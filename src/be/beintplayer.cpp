@@ -879,12 +879,12 @@ char* cBENewPlayerInterface::getRiderName(int idx)
     if (*(int*)net != 0 && idx < 2) {
         if (net->bIsHost != 0) {
             if (idx == 0)
-                return ((char*)net) + 0x488;
-            return ((char*)net) + 0x498;
+                return net->strMyName;
+            return net->strOpponentName;
         }
         if (idx == 0)
-            return ((char*)net) + 0x498;
-        return ((char*)net) + 0x488;
+            return net->strOpponentName;
+        return net->strMyName;
     }
     if (cBENewPlayerInterface_tempPlayers[cBENewPlayerInterface_getPlayerID(idx)].strUserName[0] == 0) {
         cBE_getInterface_Fv(cBE_getBE(), 4);

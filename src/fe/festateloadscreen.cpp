@@ -545,8 +545,8 @@ void cGameComm_stopSyncInput(void* self);
  */
 void cGFFinishlineState::gainFocus(int)
 {
-    cReplay_endReplay(*(void**)((char*)cGameState_mpGame + 0x28));
-    cUIStateStack_purgeNormalStates(*(char**)((char*)cGameState_mpGame + 0x48) + 0x18);
+    cReplay_endReplay(cGameState_mpGame->Replay);
+    cUIStateStack_purgeNormalStates(&cGameState_mpGame->UI->mStateStack);
     cSSXScriptEngine_ResetNISList(ScriptEngine, 0);
     mSubState = 0;
     mShowEventResultsDelay = 180;
@@ -1128,29 +1128,29 @@ void cGFEventStartState::loseFocus()
     cBERaceDB* beRaceDB = &(*(&cBENewRaceInterface_newRace));
     int mode = beRaceDB->cGameMode;
     if (mode == 0) {
-        cAI_initAIRiders(*(void**)((char*)cGameState_mpGame + 0xC));
-        cAI_resolveRace(*(void**)((char*)cGameState_mpGame + 0xC));
+        cAI_initAIRiders(cGameState_mpGame->AI);
+        cAI_resolveRace(cGameState_mpGame->AI);
     } else {
-        cAI_initFreeride(*(void**)((char*)cGameState_mpGame + 0xC));
-        cReplay_startRace(*(void**)((char*)cGameState_mpGame + 0x28));
+        cAI_initFreeride(cGameState_mpGame->AI);
+        cReplay_startRace(cGameState_mpGame->Replay);
     }
     if (mode != kGAMEMODE_FREERIDE) {
-        char* aiMan = *(char**)((char*)cGameState_mpGame + 0xC);
+        char* aiMan = (char*)cGameState_mpGame->AI;
         sVE_234750* vt = *(sVE_234750**)(aiMan + 0xCC);
         vt[5].fn(vthis(aiMan, vt[5]), 3);
-        *(int*)(*(char**)((char*)cGameState_mpGame + 0xC) + 0x14) = 1;
+        cGameState_mpGame->AI->ComputerRidersActive = 1;
     }
-    cAI_setRaceRankType(*(void**)((char*)cGameState_mpGame + 0xC), 0);
+    cAI_setRaceRankType(cGameState_mpGame->AI, 0);
     if (mode == kGAMEMODE_TIMECHALLENGE || mode == kGAMEMODE_RACE)
-        cAI_setRaceRankType(*(void**)((char*)cGameState_mpGame + 0xC), 1);
+        cAI_setRaceRankType(cGameState_mpGame->AI, 1);
     else if (mode != kGAMEMODE_FREERIDE)
-        cAI_setRaceRankType(*(void**)((char*)cGameState_mpGame + 0xC), 2);
+        cAI_setRaceRankType(cGameState_mpGame->AI, 2);
     cWScriptMan_purgeMissions(cWScriptMan_TheWScriptMan);
     cWScriptMan_setupMissions(cWScriptMan_TheWScriptMan);
-    (*(sRaceMan_234750**)((char*)cGameState_mpGame + 0xC))->f8C = 0;
-    cAI_setAIState(*(void**)((char*)cGameState_mpGame + 0xC), 3);
+    ((sRaceMan_234750*)cGameState_mpGame->AI)->f8C = 0;
+    cAI_setAIState(cGameState_mpGame->AI, 3);
     cBE_setState(1);
-    cAI_updateAnimation(*(void**)((char*)cGameState_mpGame + 0xC));
+    cAI_updateAnimation(cGameState_mpGame->AI);
     cBERaceDB* raceDB = &(*(&cBENewRaceInterface_newRace));
     if (raceDB->cGamePath != 0)
         cBEAggressionInterface_regressAggression(cBEAggressionInterface_getThis());

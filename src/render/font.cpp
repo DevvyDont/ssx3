@@ -7314,7 +7314,7 @@ void cPS2GraphicsMan::InitCharMatrices()
     packet[3] = 0x6C0A000701000101;
     packet[1] = 0;
     packet += 4;
-    cQuad128_6B40* src = (cQuad128_6B40*)(((char*)this) + 0x6BB0);
+    cQuad128_6B40* src = (cQuad128_6B40*)(&(this)->mIrradianceInfo);
     for (int i = 0; i < 10; i++) {
         ((cQuad128_6B40*)packet)[i] = src[i];
     }

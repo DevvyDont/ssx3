@@ -6338,11 +6338,11 @@ extern "C" bool cTrackFileMan_legalTrackMode(int* self, int i, void* key);
 int cTrackFileMan::getNextLocation(int start, void* key)
 {
     int n;
-    int i = (start + 1) % ((int*)this)[0];
-    for (n = 0; n < ((int*)this)[0]; n++) {
+    int i = (start + 1) % (this)->NumLocations;
+    for (n = 0; n < (this)->NumLocations; n++) {
         if (cTrackFileMan_legalTrackMode(((int*)this), i, key))
             return i;
-        i = (i + 1) % ((int*)this)[0];
+        i = (i + 1) % (this)->NumLocations;
     }
     return -1;
 }
@@ -6366,11 +6366,11 @@ extern "C" bool cTrackFileMan_legalTrackMode(int* self, int i, void* key);
 int cTrackFileMan::getPrevLocation(int start, void* key)
 {
     int n;
-    int i = (start + ((int*)this)[0] - 1) % ((int*)this)[0];
-    for (n = 0; n < ((int*)this)[0]; n++) {
+    int i = (start + (this)->NumLocations - 1) % (this)->NumLocations;
+    for (n = 0; n < (this)->NumLocations; n++) {
         if (cTrackFileMan_legalTrackMode(((int*)this), i, key))
             return i;
-        i = (i + ((int*)this)[0] - 1) % ((int*)this)[0];
+        i = (i + (this)->NumLocations - 1) % (this)->NumLocations;
     }
     return -1;
 }

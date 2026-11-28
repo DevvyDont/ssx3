@@ -3027,16 +3027,16 @@ void cBuyPopupInfo::initBuySong(int songName, int cost, int money)
 {
     int three = 3;
     int hash = GetHashValue32(str_kT_OVRSong);
-    ((int*)this)[4] = songName;
-    ((int*)this)[5] = three;
-    ((int*)this)[3] = 2;
-    ((int*)this)[6] = hash;
+    (this)->mItemName.ui = songName;
+    (this)->mItemType.eType = three;
+    (this)->mItemName.eType = 2;
+    (this)->mItemType.ui = hash;
     hash = GetHashValue32(str_kT_16BuyMusicTrack);
-    ((int*)this)[1] = money;
-    ((int*)this)[7] = three;
-    ((int*)this)[0] = cost;
-    ((int*)this)[2] = -1;
-    ((int*)this)[8] = hash;
+    (this)->mMoney = money;
+    (this)->mQuestion.eType = three;
+    (this)->mCost = cost;
+    (this)->mCreditsLeft = -1;
+    (this)->mQuestion.ui = hash;
 }
 #endif
 
@@ -3126,16 +3126,16 @@ void cBuyPopupInfo::initBuyBolt(int boltName, int cost, int money)
 {
     int three = 3;
     int hash = GetHashValue32(str_kT_CMNItemColon);
-    ((int*)this)[4] = boltName;
-    ((int*)this)[5] = three;
-    ((int*)this)[3] = 2;
-    ((int*)this)[6] = hash;
+    (this)->mItemName.ui = boltName;
+    (this)->mItemType.eType = three;
+    (this)->mItemName.eType = 2;
+    (this)->mItemType.ui = hash;
     hash = GetHashValue32(str_kT_OVRCMNBuyItem);
-    ((int*)this)[1] = money;
-    ((int*)this)[7] = three;
-    ((int*)this)[0] = cost;
-    ((int*)this)[2] = -1;
-    ((int*)this)[8] = hash;
+    (this)->mMoney = money;
+    (this)->mQuestion.eType = three;
+    (this)->mCost = cost;
+    (this)->mCreditsLeft = -1;
+    (this)->mQuestion.ui = hash;
 }
 #endif
 

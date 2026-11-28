@@ -1684,7 +1684,7 @@ void cUIListBox::render2D(float x, float y)
         cUIThing_applyPivot((this), &position, &size);
         cFont_text1(font, position.x, position.y, str);
     }
-    char* loc = *(char**)(*(char**)(*(char**)((char*)mpScreen + 0xD0) + 0x10) + 0x10);
+    char* loc = (char*)mpScreen->mpState->mpEngine->mpLocaleInterface;
     if (loc == 0) {
         return;
     }

@@ -27,22 +27,22 @@ extern char str_option_continue[];
  */
 void cOVState_REPLAY::onWidgetCreate(cUIThing* w)
 {
-    int id = *(int*)((char*)w + 0x38);
+    int id = w->mHashName;
     if (id == GetHashValue32(str_option_savereplay)) {
-        *(int*)((char*)w + 0x18) = 0;
+        w->mMiscData = 0;
         if (SSXApp->Game->Replay->Loaded != 0) {
             w->setEnabled(0);
             w->setStatic(1);
             w->setVisible(0);
         }
     } else {
-        int id2 = *(int*)((char*)w + 0x38);
+        int id2 = w->mHashName;
         if (id2 == GetHashValue32(str_option_exitreplay)) {
-            *(int*)((char*)w + 0x18) = 1;
+            w->mMiscData = 1;
         } else {
-            int id3 = *(int*)((char*)w + 0x38);
+            int id3 = w->mHashName;
             if (id3 == GetHashValue32(str_option_continue)) {
-                *(int*)((char*)w + 0x18) = 2;
+                w->mMiscData = 2;
             }
         }
     }

@@ -1678,7 +1678,7 @@ void cOVTemplate_Simple::onCreateScreen()
             if (i < 1) {
                 int labelIndex = cOVTemplate_Simple_optionLabelTable[i];
                 cUIText_setUnicodeStringByID((cUIText*)optionWidget, GetHashValue32(cOVState_overlayOptionTextIDs[labelIndex]));
-                *(int*)((char*)optionWidget + 0x18) = labelIndex;
+                optionWidget->mMiscData = labelIndex;
             } else {
                 optionWidget->setVisible(0);
                 optionWidget->setStatic(1);

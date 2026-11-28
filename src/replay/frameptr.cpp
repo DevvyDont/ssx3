@@ -1213,11 +1213,11 @@ void cReplay::updateCameraSelect()
     if (!isStateFA78(((int*)this), kPlaybackInput)) {
         return;
     }
-    void* input = (void*)SSXApp->Inputs[((int*)this)[40 / 4]];
+    void* input = (void*)SSXApp->Inputs[(this)->PadNum];
     if (cInput_getState(input, 108) != 0) {
         cGameViewMan_updateAll(SSXApp->Game->ViewMan);
     }
-    if (camSubset[((int*)this)[1584 / 4]] != CAMERA_ALGORITHM_CHASE_MANUAL) {
+    if (camSubset[(this)->CurrentReplayCamIndex] != CAMERA_ALGORITHM_CHASE_MANUAL) {
         return;
     }
     if (cInput_getValue(input, 49) != 0.0f || cInput_getValue(input, 0x30) != 0.0f ||

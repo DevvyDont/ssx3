@@ -2041,7 +2041,7 @@ void cFEStateOptionsController::onPopupEvent(cUIState* obj, unsigned int msg)
         break;
     }
     case cUIState::kONPOPUPDESTROY:
-        if (Is_0018C910(*(int*)((char*)obj + 0xC), str_111resetopts)) {
+        if (Is_0018C910(obj->mHashName, str_111resetopts)) {
             if (obj->getData(2) != 0) {
                 cBENewPlayerInterface_defaultCtrl(pi);
                 updateWidget();

@@ -1903,8 +1903,8 @@ INCLUDE_ASM("replay/replaycache", cReplayHighlight_reset);
  */
 void cReplayHighlight::reset()
 {
-    ((int*)this)[0] = -1;
-    ((int*)this)[176 / 4] = 0;
+    (this)->PlayerId = -1;
+    (this)->Frame = 0;
     MEM_fill(((int*)this) + 1, 0, 172);
 }
 #endif

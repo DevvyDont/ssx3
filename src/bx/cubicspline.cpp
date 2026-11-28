@@ -699,7 +699,7 @@ void* cDynamicMemMan::dlmalloc(unsigned int bytes)
         fb = &av->fastbins[(nb >> 3) - 2];
         if ((victim = *fb) != 0) {
             *fb = victim->fd;
-            return (char*)victim + 8;
+            return (char*)&victim->fd;
         }
     }
 
@@ -712,7 +712,7 @@ void* cDynamicMemMan::dlmalloc(unsigned int bytes)
             ((malloc_chunk*)((char*)victim + nb))->size |= 1;
             base[1] = bck;
             bck->fd = bin;
-            return (char*)victim + 8;
+            return (char*)&victim->fd;
         }
     } else {
         idx = largebin_index(nb);
@@ -733,7 +733,7 @@ void* cDynamicMemMan::dlmalloc(unsigned int bytes)
             victim->size = nb | 1;
             remainder->size = remainder_size | 1;
             ((malloc_chunk*)((char*)remainder + remainder_size))->prev_size = remainder_size;
-            return (char*)victim + 8;
+            return (char*)&victim->fd;
         }
 
         bin_at_E818(av, 1)->bk = bck;
@@ -741,7 +741,7 @@ void* cDynamicMemMan::dlmalloc(unsigned int bytes)
 
         if (size == nb) {
             ((malloc_chunk*)((char*)victim + size))->size |= 1;
-            return (char*)victim + 8;
+            return (char*)&victim->fd;
         }
 
         if (size < 256) {
@@ -785,7 +785,7 @@ void* cDynamicMemMan::dlmalloc(unsigned int bytes)
                 bck = victim->bk;
                 fwd->bk = bck;
                 bck->fd = fwd;
-                void* mem = (char*)victim + 8;
+                void* mem = (char*)&victim->fd;
                 if (remainder_size < 16) {
                     ((malloc_chunk*)((char*)victim + size))->size |= 1;
                     return mem;
@@ -819,14 +819,14 @@ void* cDynamicMemMan::dlmalloc(unsigned int bytes)
         }
 
         while ((bit & map) == 0) {
-            bin = (malloc_chunk*)((char*)bin + 8);
+            bin = (malloc_chunk*)(&bin->fd);
             bit <<= 1;
         }
 
         victim = bin->bk;
         if (victim == bin) {
             av->binmap[block] = map &= ~bit;
-            bin = (malloc_chunk*)((char*)bin + 8);
+            bin = (malloc_chunk*)(&bin->fd);
             bit <<= 1;
         } else {
             size = victim->size & ~3U;
@@ -836,7 +836,7 @@ void* cDynamicMemMan::dlmalloc(unsigned int bytes)
             bck->fd = bin;
             if (remainder_size < 16) {
                 ((malloc_chunk*)((char*)victim + size))->size |= 1;
-                return (char*)victim + 8;
+                return (char*)&victim->fd;
             } else {
                 remainder = (malloc_chunk*)((char*)victim + nb);
                 av->bins[3] = av->bins[2] = remainder;
@@ -846,7 +846,7 @@ void* cDynamicMemMan::dlmalloc(unsigned int bytes)
                 victim->size = nb | 1;
                 remainder->size = remainder_size | 1;
                 ((malloc_chunk*)((char*)remainder + remainder_size))->prev_size = remainder_size;
-                return (char*)victim + 8;
+                return (char*)&victim->fd;
             }
         }
     }
@@ -860,7 +860,7 @@ use_top:
         av->top = remainder;
         victim->size = nb | 1;
         remainder->size = remainder_size | 1;
-        return (char*)victim + 8;
+        return (char*)&victim->fd;
     }
     return sYSMALLOc(nb, av);
 }

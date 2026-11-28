@@ -6475,7 +6475,7 @@ int cPS2GraphicsMan::AddTexture(const SHAPE* pShp, const char* textureName, int 
         if (base->flags & 0x1000)
             pal = (char*)base + base->dataoffset;
         else
-            pal = (char*)base + 0x10;
+            pal = (char*)&base->dataoffset;
         break;
     }
     case kSHAPE_PAL8: {
@@ -6486,7 +6486,7 @@ int cPS2GraphicsMan::AddTexture(const SHAPE* pShp, const char* textureName, int 
         if (base->flags & 0x1000)
             pal = (char*)base + base->dataoffset;
         else
-            pal = (char*)base + 0x10;
+            pal = (char*)&base->dataoffset;
         break;
     }
     case kSHAPE_RGB15:
@@ -6499,7 +6499,7 @@ int cPS2GraphicsMan::AddTexture(const SHAPE* pShp, const char* textureName, int 
         break;
     }
     unsigned int flags = src->flags;
-    data = (char*)src + 0x10;
+    data = (char*)&src->dataoffset;
     if (flags & 0x1000)
         data = (char*)src + src->dataoffset;
     int textureId = AddTexture1((const char*)data, (const char*)textureName, src->width, src->height,
@@ -6929,7 +6929,7 @@ void cPS2GraphicsMan::SetNewTextureData(int textureId, const SHAPE* objp, int co
     }
     int allocated = 0;
     char* unpackedCopy = 0;
-    char* afterHeader = (char*)obj + 0x10;
+    char* afterHeader = (char*)&obj->dataoffset;
     unsigned int fC;
     char* data;
     unsigned char* ob = (unsigned char*)obj;
@@ -6950,7 +6950,7 @@ void cPS2GraphicsMan::SetNewTextureData(int textureId, const SHAPE* objp, int co
         }
     } else {
         if (obj->flags & 0x1000)
-            data = (char*)obj + *(int*)((char*)obj + 0x10);
+            data = (char*)obj + obj->dataoffset;
         else
             data = afterHeader;
         fC = obj->flags;

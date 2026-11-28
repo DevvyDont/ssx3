@@ -1003,14 +1003,14 @@ void cFERider::updateAnimModelParts()
 {
     void* iface = cBE_getInterface_Fv(cBE_getBE(), 9);
     cBEBoltDB* db = (cBEBoltDB*)cBEBoltInterface_getBoltDB_noarg();
-    cBECharProfileDB* list = (cBECharProfileDB*)cBEBoltInterface_getCharProfile(iface, ((int*)this)[1], ((int*)this)[0]);
+    cBECharProfileDB* list = (cBECharProfileDB*)cBEBoltInterface_getCharProfile(iface, (this)->mProfileIndex, (this)->mCharID);
     int n = list->mNumBolts;
     tBEProfileBolt* it = ((&list->mBolts[0]));
     cAnimModel_disableAllParts(mpAnimModel);
     int i;
     for (i = 0; i < n; i++) {
         if (it[i].flags & 0x10) {
-            tBEBoltDef* partEntry = getEntK19F780(db, db->findBoltIndex(((int*)this)[0], it[i].id));
+            tBEBoltDef* partEntry = getEntK19F780(db, db->findBoltIndex((this)->mCharID, it[i].id));
             if (partEntry->modelPart >= 0)
                 cAnimModel_setModelPartVariant(mpAnimModel, partEntry->modelPart, partEntry->variant);
         }

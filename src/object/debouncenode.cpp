@@ -1850,7 +1850,7 @@ static inline int IsLoaded_44E18(tInstanceRecord* m)
 void tCrowdBlock3d::render()
 {
     cPS2GraphicsMan* ps2GraphicsMan = cGraphicsMan_TheGraphicsMan;
-    unsigned int* ref = (unsigned int*)((char*)this + 0xC);
+    unsigned int* ref = (unsigned int*)(&(this)->mMembers[0]);
     int off = 0;
     for (int i = 0; i < 32; ref += 2, i++, off += 8)
     {

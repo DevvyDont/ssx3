@@ -1338,14 +1338,14 @@ struct sMemJobVEntry {
  */
 void cPS2ExecutionMan::runLoaderThread()
 {
-    while (WaitSema(*(int*)((char*)this + 0x14044)), *(volatile int*)((char*)this + 0x20) == 0)
+    while (WaitSema((this)->mLoadSema), *(volatile int*)&(this)->mQuit == 0)
     {
-        void* obj = *(void* volatile*)((char*)this + 0x14048);
+        void* obj = *(void*volatile*)&(this)->mpLoadModule;
         sMemJobVEntry* vt = *(sMemJobVEntry**)obj;
         vt[2].fn(vthis(obj, vt[2]));
-        *(void* volatile*)((char*)this + 0x14048) = 0;
+        *(void*volatile*)&(this)->mpLoadModule = 0;
     }
-    WakeupThread(*(int*)((char*)this + 0x10));
+    WakeupThread((this)->mMainThreadId);
     SleepThread();
 }
 #endif

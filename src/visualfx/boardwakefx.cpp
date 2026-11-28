@@ -3508,31 +3508,31 @@ void cDynamicSprayFX::tuneBurstEmitters()
     int on = mRider->mViewIndex >= 0;
     mIsPlayer = on;
     if (on) {
-        *(float*)(*(char**)(((char*)this) + 0x2C) + 0x498) = 55.0f;
-        *(float*)(*(char**)(((char*)this) + 0x2C) + 0x4A0) = 25.0f;
-        *(float*)(*(char**)(((char*)this) + 0x2C) + 0x554) = 170.0f;
-        *(float*)(*(char**)(((char*)this) + 0x2C) + 0x580) = 30.0f;
-        *(float*)(*(char**)(((char*)this) + 0x2C) + 0x588) = 20.0f;
-        *(float*)(*(char**)(((char*)this) + 0x2C) + 0x63C) = 60.0f;
+        *(float*)((char*)(this)->mSprayData + 0x498) = 55.0f;
+        *(float*)((char*)(this)->mSprayData + 0x4A0) = 25.0f;
+        *(float*)((char*)(this)->mSprayData + 0x554) = 170.0f;
+        *(float*)((char*)(this)->mSprayData + 0x580) = 30.0f;
+        *(float*)((char*)(this)->mSprayData + 0x588) = 20.0f;
+        *(float*)((char*)(this)->mSprayData + 0x63C) = 60.0f;
     } else {
-        *(float*)(*(char**)(((char*)this) + 0x2C) + 0x498) = 24.75f;
-        *(float*)(*(char**)(((char*)this) + 0x2C) + 0x4A0) = 5.0f;
-        *(float*)(*(char**)(((char*)this) + 0x2C) + 0x554) = 76.5f;
-        *(float*)(*(char**)(((char*)this) + 0x2C) + 0x580) = 19.5f;
-        *(float*)(*(char**)(((char*)this) + 0x2C) + 0x588) = 8.0f;
-        *(float*)(*(char**)(((char*)this) + 0x2C) + 0x63C) = 39.0f;
+        *(float*)((char*)(this)->mSprayData + 0x498) = 24.75f;
+        *(float*)((char*)(this)->mSprayData + 0x4A0) = 5.0f;
+        *(float*)((char*)(this)->mSprayData + 0x554) = 76.5f;
+        *(float*)((char*)(this)->mSprayData + 0x580) = 19.5f;
+        *(float*)((char*)(this)->mSprayData + 0x588) = 8.0f;
+        *(float*)((char*)(this)->mSprayData + 0x63C) = 39.0f;
     }
     {
         cDynamicColourEmitter* emitters = mEmitters;
         cDynamicColourEmitter* emitter = &emitters[5];
         sWakeVt26B8* vt = (sWakeVt26B8*)emitters[5].mVtbl;
-        vt[3].fn(vthis(emitter, vt[3]), *(char**)(((char*)this) + 0x2C) + 0x488, emitters[5].m_emitter.SeedX0);
+        vt[3].fn(vthis(emitter, vt[3]), (char*)(this)->mSprayData + 0x488, emitters[5].m_emitter.SeedX0);
     }
     {
         cDynamicColourEmitter* emitters = mEmitters;
         cDynamicColourEmitter* emitter = &emitters[6];
         sWakeVt26B8* vt = (sWakeVt26B8*)emitters[6].mVtbl;
-        vt[3].fn(vthis(emitter, vt[3]), *(char**)(((char*)this) + 0x2C) + 0x570, emitters[6].m_emitter.SeedX0);
+        vt[3].fn(vthis(emitter, vt[3]), (char*)(this)->mSprayData + 0x570, emitters[6].m_emitter.SeedX0);
     }
 }
 #endif
