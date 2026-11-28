@@ -27,6 +27,8 @@ struct cFEStateOptionsGame : public cFEState {
     char unk_04B[0x1];              // 0x04B padding
 
     // Methods bound to their retail symbols by asm labels.
+    cFEStateOptionsGame() __asm__("cFEStateOptionsGame_cFEStateOptionsGame");
+    cFEStateOptionsGame(cUIEngine* engine) __asm__("cFEStateOptionsGame_cFEStateOptionsGame1");
     void updateWidget() __asm__("cFEStateOptionsGame_updateWidget");
     virtual ~cFEStateOptionsGame();   // g++'s own symbol _$_19cFEStateOptionsGame (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateOptionsGame_onCreateScreen");

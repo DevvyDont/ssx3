@@ -56,6 +56,8 @@ struct cFEStateOptionsController : public cFEState {
     char unk_051[0x3];              // 0x051 padding
 
     // Methods bound to their retail symbols by asm labels.
+    cFEStateOptionsController() __asm__("cFEStateOptionsController_cFEStateOptionsController");
+    cFEStateOptionsController(cUIEngine* engine) __asm__("cFEStateOptionsController_cFEStateOptionsController1");
     void updateWidget() __asm__("cFEStateOptionsController_updateWidget");
     void displayPadConfig(int on) __asm__("cFEStateOptionsController_displayPadConfig");
     void vibratePad(int idx, float x, float y) __asm__("cFEStateOptionsController_vibratePad");
@@ -211,6 +213,8 @@ struct cFEStateOptions : public cFEState {
                                     //       event 13 (keyboard done) reads its text (+0x74) and clears it
 
     // Methods bound to their retail symbols by asm labels.
+    cFEStateOptions() __asm__("cFEStateOptions_cFEStateOptions");
+    cFEStateOptions(cUIEngine* engine, int reset) __asm__("cFEStateOptions_cFEStateOptions1");
     void saveOptionPrompt() __asm__("cFEStateOptions_saveOptionPrompt");
     virtual ~cFEStateOptions();   // g++'s own symbol _$_15cFEStateOptions (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateOptions_onCreateScreen");
@@ -265,7 +269,8 @@ struct cFEStateOptionsSaveLoad : public cFEState {
     char unk_049[0x3];              // 0x049 padding
 
     // Methods bound to their retail symbols by asm labels.
-    void* cFEStateOptionsSaveLoad1() __asm__("cFEStateOptionsSaveLoad_cFEStateOptionsSaveLoad1");
+    cFEStateOptionsSaveLoad() __asm__("cFEStateOptionsSaveLoad_cFEStateOptionsSaveLoad");
+    cFEStateOptionsSaveLoad(cUIEngine* engine) __asm__("cFEStateOptionsSaveLoad_cFEStateOptionsSaveLoad1");
     virtual ~cFEStateOptionsSaveLoad();   // g++'s own symbol _$_23cFEStateOptionsSaveLoad (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateOptionsSaveLoad_onCreateScreen");
     virtual void onWidgetCreate(cUIThing* widget) __asm__("cFEStateOptionsSaveLoad_onWidgetCreate");

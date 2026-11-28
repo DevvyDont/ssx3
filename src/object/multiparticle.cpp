@@ -1266,7 +1266,6 @@ void cAnimDeltaNode::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/multiparticle", cSplineModifier_cSplineModifier1);
 #ifdef SKIP_ASM
-extern char cSplineModifier_vtbl[];
 extern "C" void cSpline_init(void* ref, int id);
 extern "C" void cSplineModifier_setSpeed(void* self, float v);
 float AIrandf(float lo, float hi);
@@ -1283,44 +1282,41 @@ float AIrandf(float lo, float hi);
  * (+0x58) is set.
  *
  * @param desc  the spline data (On Tour const tAddSplineData&)
- * @return @p self
  */
-extern "C" void* cSplineModifier_cSplineModifier1(cSplineModifier* self, tAddSplineData* desc)
+cSplineModifier::cSplineModifier(tAddSplineData* desc)
 {
-    *(void**)self = cSplineModifier_vtbl;
-    self->Spline.SplineId = 0xFFFFFFFF;
-    self->Spline.Seg = 0;
-    self->Spline.SegIndex = 0;
-    self->Spline.Length = 0.0f;
-    self->Radius = 0.0f;
-    self->SequenceType = desc->Sequence;
-    self->OrientType = desc->Orient;
-    self->HeadTweak = desc->Heading * 0.01745329424738884f;
-    self->Force = desc->Force * 100.0f;
-    self->ForceTime = desc->ForceTime;
-    cSpline_init(&self->Spline, (int)desc->SplineId);
-    cSplineModifier_setSpeed(((char*)self), desc->Speed);
+    Spline.SplineId = 0xFFFFFFFF;
+    Spline.Seg = 0;
+    Spline.SegIndex = 0;
+    Spline.Length = 0.0f;
+    Radius = 0.0f;
+    SequenceType = desc->Sequence;
+    OrientType = desc->Orient;
+    HeadTweak = desc->Heading * 0.01745329424738884f;
+    Force = desc->Force * 100.0f;
+    ForceTime = desc->ForceTime;
+    cSpline_init(&Spline, (int)desc->SplineId);
+    cSplineModifier_setSpeed(this, desc->Speed);
     if (desc->Speed >= 0.0f) {
-        self->OffsetDistance = 0.0f;
+        OffsetDistance = 0.0f;
     } else {
-        self->OffsetDistance = self->Spline.Length;
+        OffsetDistance = Spline.Length;
     }
     float zeroF = 0.0f;
-    self->Start = desc->Start != 0;
-    self->Complete = 0;
+    Start = desc->Start != 0;
+    Complete = 0;
     if (desc->StartDistance != zeroF) {
-        self->OffsetDistance = desc->StartDistance;
+        OffsetDistance = desc->StartDistance;
     }
-    self->OffsetDistance += AIrandf(-1.0f, 1.0f) * desc->RandomDistance;
-    if (self->OffsetDistance < zeroF || self->Spline.Length < self->OffsetDistance) {
-        self->OffsetDistance = zeroF;
+    OffsetDistance += AIrandf(-1.0f, 1.0f) * desc->RandomDistance;
+    if (OffsetDistance < zeroF || Spline.Length < OffsetDistance) {
+        OffsetDistance = zeroF;
     }
-    self->Dir = t4vect_Zero;
-    self->DDir = t4vect_Zero;
-    self->RootTransformDirty = 1;
-    self->X2 = 0.0f;
-    self->Y2 = 0.0f;
-    return ((char*)self);
+    Dir = t4vect_Zero;
+    DDir = t4vect_Zero;
+    RootTransformDirty = 1;
+    X2 = 0.0f;
+    Y2 = 0.0f;
 }
 #endif
 

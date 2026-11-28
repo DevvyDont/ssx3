@@ -198,9 +198,7 @@ extern "C" int cScreenKeyboard_onInput(cScreenKeyboard* self, sDbgInput_180EF0* 
 //100%
 INCLUDE_ASM("fe/festatedebug", cFEStateCharSelect_cFEStateCharSelect);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self, void* owner);
 extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, signed char a1);
-extern void* cFEStateCharSelect_vtbl[];
 
 /**
  * Constructs the character-select state for one rider slot: base cUIState, cFEStateCharSelect_vtbl, state id 9.
@@ -213,26 +211,22 @@ extern void* cFEStateCharSelect_vtbl[];
  *
  * @param owner  the UI engine (mpEngine)
  * @param count  the rider slot choosing now (0 = first player); stored as mUserNum
- * @return @p self
  */
-extern "C" void* cFEStateCharSelect_cFEStateCharSelect(cFEStateCharSelect* self, cUIEngine* owner, int count)
+cFEStateCharSelect::cFEStateCharSelect(cUIEngine* owner, signed char count) : cFEState(owner)
 {
     signed char n = count;
     int i = 0;
     unsigned char mask = 0xFF;
-    cUIState_cUIState(self, owner);
-    VPTR_OF(cListNode, self) = cFEStateCharSelect_vtbl;
-    self->mHashName = 9;
-    self->mbIsFirst = 1;
-    self->mUserNum = n;
-    self->mpSelectedCharWidget = 0;
-    self->mCheatCharID = 0;
-    void* mgr = (void*)self->mpEngine->mpCustom;
+    mHashName = 9;
+    mbIsFirst = 1;
+    mUserNum = n;
+    mpSelectedCharWidget = 0;
+    mCheatCharID = 0;
+    void* mgr = (void*)mpEngine->mpCustom;
     for (; i < n; i++) {
         mask &= ~cFECustom_getPlayerCtrlMask(mgr, i);
     }
-    self->mCtrlBits = mask;
-    return ((void*)self);
+    mCtrlBits = mask;
 }
 #endif
 

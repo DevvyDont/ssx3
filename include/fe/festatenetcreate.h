@@ -83,7 +83,7 @@ struct cFEStateCreateStep1 : public cFEStateNet {
 
     // Methods bound to their retail symbols by asm labels.
     cFEStateCreateStep1(cUIEngine* pEngine, int bNewAccount) __asm__("cFEStateCreateStep1_cFEStateCreateStep1");
-    void* cFEStateCreateStep11() __asm__("cFEStateCreateStep1_cFEStateCreateStep11");
+    cFEStateCreateStep1() __asm__("cFEStateCreateStep1_cFEStateCreateStep11");
     virtual ~cFEStateCreateStep1();   // g++'s own symbol _$_19cFEStateCreateStep1 (the retail label renamed)
     virtual void onPopupEvent(cUIState*pPopup, unsigned int Event) __asm__("cFEStateCreateStep1_onPopupEvent");
     virtual void onCreateScreen() __asm__("cFEStateCreateStep1_onCreateScreen");
@@ -160,7 +160,7 @@ struct cFEStateCreateStep2 : public cFEStateNet {
 
     // Methods bound to their retail symbols by asm labels.
     cFEStateCreateStep2(cUIEngine* pEngine) __asm__("cFEStateCreateStep2_cFEStateCreateStep2");
-    void * cFEStateCreateStep21() __asm__("cFEStateCreateStep2_cFEStateCreateStep21");
+    cFEStateCreateStep2() __asm__("cFEStateCreateStep2_cFEStateCreateStep21");
     virtual ~cFEStateCreateStep2();   // g++'s own symbol _$_19cFEStateCreateStep2 (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateCreateStep2_onCreateScreen");
     virtual void onWidgetCreate(cUIThing* box) __asm__("cFEStateCreateStep2_onWidgetCreate");

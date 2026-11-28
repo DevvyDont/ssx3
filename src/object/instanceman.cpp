@@ -416,12 +416,8 @@ void cMeshAnimFrame::update(float time)
 //100%
 INCLUDE_ASM("object/instanceman", cMeshAnimFrame_transform);
 #ifdef SKIP_ASM
-struct sImMat44 {
-    float m[4][4];
-} __attribute__((aligned(16)));
-
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply, d = b * a).
-static inline void vu0MulMatIM(sImMat44* d, const sImMat44* a, const sImMat44* b)
+static inline void vu0MulMatIM(t4Matrix* d, const t4Matrix* a, const t4Matrix* b)
 {
     __asm__ __volatile__(
         "lqc2      $vf4, 0x0(%1)\n"
@@ -458,7 +454,7 @@ static inline void vu0MulMatIM(sImMat44* d, const sImMat44* a, const sImMat44* b
 }
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix copy through VU0 registers).
-static inline void vu0CopyMatIM(sImMat44* d, const sImMat44* s)
+static inline void vu0CopyMatIM(t4Matrix* d, const t4Matrix* s)
 {
     __asm__ __volatile__(
         "lqc2      $vf1, 0x0(%1)\n"
@@ -477,15 +473,15 @@ static inline void vu0CopyMatIM(sImMat44* d, const sImMat44* s)
 /**
  * Transforms a mesh animation frame's matrix by another matrix.
  *
- * Multiplies FrameMatrix (+0x90) by @p xform on VU0 and copies the product back into FrameMatrix.
+ * Multiplies FrameMatrix by @p xform on VU0 and copies the product back into FrameMatrix.
  *
  * @param xform  the transform to apply (On Tour xform)
  */
-extern "C" void cMeshAnimFrame_transform(cMeshAnimFrame* self, sImMat44* xform)
+void cMeshAnimFrame::transform(t4Matrix* xform)
 {
-    sImMat44* dst = (sImMat44*)(&self->FrameMatrix);
-    sImMat44 productCopy;
-    sImMat44 product;
+    t4Matrix* dst = &FrameMatrix;
+    t4Matrix productCopy;
+    t4Matrix product;
     vu0MulMatIM(&product, xform, dst);
     vu0CopyMatIM(&productCopy, &product);
     vu0CopyMatIM(dst, &productCopy);
@@ -656,11 +652,11 @@ static inline float absIM(float x)
 struct sImMtx {
     float m[4][4];
     sImMtx() {}
-    sImMtx(const sImMtx& o) { vu0CopyMatIM((sImMat44*)this, (const sImMat44*)&o); }
+    sImMtx(const sImMtx& o) { vu0CopyMatIM((t4Matrix*)this, (const t4Matrix*)&o); }
     sImV4 getRow(int i) const { return *(const sImV4*)m[i]; }
     sImMtx& operator=(const sImMtx& o)
     {
-        vu0CopyMatIM((sImMat44*)this, (const sImMat44*)&o);
+        vu0CopyMatIM((t4Matrix*)this, (const t4Matrix*)&o);
         return *this;
     }
 } __attribute__((aligned(16)));
@@ -674,7 +670,7 @@ static inline sImMtx mulScaledIM(const sImMtx& parent, const sImMtx& src, const 
     *(sImV4*)m.m[2] = src.getRow(2);
     *(sImV4*)m.m[3] = src.getRow(3) * s;
     sImMtx r;
-    vu0MulMatIM((sImMat44*)&r, (const sImMat44*)&parent, (const sImMat44*)&m);
+    vu0MulMatIM((t4Matrix*)&r, (const t4Matrix*)&parent, (const t4Matrix*)&m);
     return r;
 }
 

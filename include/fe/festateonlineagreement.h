@@ -62,8 +62,9 @@ struct cFEStateOnlineAgreement : public cFEStateNet {
 
     // Methods bound to their retail symbols by asm labels.
     cFEStateOnlineAgreement(cUIEngine* pEngine) __asm__("cFEStateOnlineAgreement_cFEStateOnlineAgreement");
-    void* cFEStateOnlineAgreement1() __asm__("cFEStateOnlineAgreement_cFEStateOnlineAgreement1");
-    void* cFEStateOnlineAgreement2() __asm__("cFEStateOnlineAgreement_cFEStateOnlineAgreement2");
+    cFEStateOnlineAgreement(cUIEngine* engine, cUIState* parent)
+        __asm__("cFEStateOnlineAgreement_cFEStateOnlineAgreement1");
+    cFEStateOnlineAgreement() __asm__("cFEStateOnlineAgreement_cFEStateOnlineAgreement2");
     virtual ~cFEStateOnlineAgreement();   // g++'s own symbol _$_23cFEStateOnlineAgreement (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateOnlineAgreement_onCreateScreen");
     virtual void onUpdate() __asm__("cFEStateOnlineAgreement_onUpdate");
@@ -74,7 +75,7 @@ struct cFEStateOnlineAgreement : public cFEStateNet {
         __asm__("cFEStateOnlineAgreement_onWidgetMenu");
     virtual bool onGainTransition(int) __asm__("cFEStateOnlineAgreement_onGainTransition");
     void buildTOSLines() __asm__("cFEStateOnlineAgreement_buildTOSLines");
-    void* onNetEvent() __asm__("cFEStateOnlineAgreement_onNetEvent__FPv");
+    int onNetEvent(int msg, void* data) __asm__("cFEStateOnlineAgreement_onNetEvent__FPv");
     void fillHelpPopup(cFEStateNetHelpPopup* popup) __asm__("cFEStateOnlineAgreement_fillHelpPopup");
 };
 

@@ -95,7 +95,7 @@ struct cFEStateChatRoom : public cFEStateNet {
     // Methods bound to their retail symbols by asm labels.
     cFEStateChatRoom(cUIEngine* pEngine) __asm__("cFEStateChatRoom_cFEStateChatRoom");
     virtual ~cFEStateChatRoom();   // g++'s own symbol _$_16cFEStateChatRoom (the retail label renamed)
-    void* cFEStateChatRoom1() __asm__("cFEStateChatRoom_cFEStateChatRoom1");
+    cFEStateChatRoom() __asm__("cFEStateChatRoom_cFEStateChatRoom1");
     // onUpdate stays a C function (cFEStateChatRoom_onUpdate): declared first, it is the vtable's key function, which
     // keeps the vtable out of the units defining the other overrides
     virtual void onUpdate() __asm__("cFEStateChatRoom_onUpdate");
@@ -117,7 +117,7 @@ struct cFEStateChatRoom : public cFEStateNet {
     void onChallengeReceivedPopupEvent(cUIState* popup, int event)
         __asm__("cFEStateChatRoom_onChallengeReceivedPopupEvent");
     void selectPlayerByName(void* name) __asm__("cFEStateChatRoom_selectPlayerByName");
-    void* onNetEvent(int msgId, void* data) __asm__("cFEStateChatRoom_onNetEvent");
+    int onNetEvent(int msgId, void* data) __asm__("cFEStateChatRoom_onNetEvent");
     void updateQualityIcons() __asm__("cFEStateChatRoom_updateQualityIcons");
     void highlightRow(int idx, int on) __asm__("cFEStateChatRoom_highlightRow");
     virtual void onGainFocus(cUIState* pPrevState) __asm__("cFEStateChatRoom_onGainFocus");

@@ -40,7 +40,9 @@ struct cFEStateSelectMultiplayerMode : public cFEState {
     //   mpScreen: [U] onCreateScreen stores the screen
 
     // Methods bound to their retail symbols by asm labels.
-    void* cFEStateSelectMultiplayerMode1() __asm__("cFEStateSelectMultiplayerMode_cFEStateSelectMultiplayerMode1");
+    cFEStateSelectMultiplayerMode(cUIEngine* owner)
+        __asm__("cFEStateSelectMultiplayerMode_cFEStateSelectMultiplayerMode");
+    cFEStateSelectMultiplayerMode() __asm__("cFEStateSelectMultiplayerMode_cFEStateSelectMultiplayerMode1");
     // g++'s own symbol _$_29cFEStateSelectMultiplayerMode (the retail label renamed)
     virtual ~cFEStateSelectMultiplayerMode();
     virtual void onCreateScreen() __asm__("cFEStateSelectMultiplayerMode_onCreateScreen");

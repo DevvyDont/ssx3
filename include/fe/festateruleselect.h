@@ -30,7 +30,8 @@ struct cFEStateRuleSelect : public cFEState {
     cUIPair* mpMenuItemTable[15];    // 0x060 [O]
 
     // Methods bound to their retail symbols by asm labels.
-    void* cFEStateRuleSelect1() __asm__("cFEStateRuleSelect_cFEStateRuleSelect1");
+    cFEStateRuleSelect(cUIEngine* engine) __asm__("cFEStateRuleSelect_cFEStateRuleSelect");
+    cFEStateRuleSelect() __asm__("cFEStateRuleSelect_cFEStateRuleSelect1");
     void setupMenu(signed char first) __asm__("cFEStateRuleSelect_setupMenu");
     void updateBE(int idx, int ruleValue) __asm__("cFEStateRuleSelect_updateBE");
     int getBEData(int rule) __asm__("cFEStateRuleSelect_getBEData");
@@ -162,7 +163,8 @@ struct cFEStateBraggingRights : public cFEStateNet {
     enum { kCancelChallengePopup = 2104 };
 
     // Methods bound to their retail symbols by asm labels.
-    void* cFEStateBraggingRights1() __asm__("cFEStateBraggingRights_cFEStateBraggingRights1");
+    cFEStateBraggingRights(cUIEngine* engine) __asm__("cFEStateBraggingRights_cFEStateBraggingRights");
+    cFEStateBraggingRights() __asm__("cFEStateBraggingRights_cFEStateBraggingRights1");
     void updateBE(int player, int which, int value) __asm__("cFEStateBraggingRights_updateBE");
     void updateConfirmedState() __asm__("cFEStateBraggingRights_updateConfirmedState");
     virtual ~cFEStateBraggingRights();   // g++'s own symbol _$_22cFEStateBraggingRights (the retail label renamed)
@@ -182,6 +184,7 @@ struct cFEStateBraggingRights : public cFEStateNet {
     virtual void onGainFocus(cUIState* pPrevState) __asm__("cFEStateBraggingRights_onGainFocus");
     virtual void onWidgetEvent(cUIThing* w, unsigned int event) __asm__("cFEStateBraggingRights_onWidgetEvent");
     virtual void onPopupEvent(cUIState* pPopup, unsigned int Event) __asm__("cFEStateBraggingRights_onPopupEvent");
+    virtual int onNetEvent(int msg, void* baseData) __asm__("cFEStateBraggingRights_onNetEvent");
 };
 
 CHECK_OFFSET(cFEStateBraggingRights, mMenuCtrl, 0x6D0);

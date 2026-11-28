@@ -36,6 +36,7 @@ struct cFEStateCharSelect : public cFEState {
     char unk_084[0xC];              // 0x084 padding
 
     // Methods bound to their retail symbols by asm labels.
+    cFEStateCharSelect(cUIEngine* owner, signed char count) __asm__("cFEStateCharSelect_cFEStateCharSelect");
     void updateCharacter3DPos() __asm__("cFEStateCharSelect_updateCharacter3DPos");
     virtual ~cFEStateCharSelect();   // g++'s own symbol _$_18cFEStateCharSelect (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateCharSelect_onCreateScreen");
@@ -90,9 +91,8 @@ struct cFEStateCheatCharSelect : public cFEState {
     //   [R] cFEStateCheatCharSelect_vtbl (ctor), cFEState_vtbl (dtor)
     // cFEStateCheatCharSelect's notes on cUIState's fields:
     //   mpEngine: [U] onCreateScreen adds "131cheat_char" through it; onWidgetEvent pops the engine's state stack
-    //       (+0x18)
+    //       (+0x18); the ctor looks the pictures up in its texture bank (+0x58)
     //   mCtrlBits: [R] the ctor stores cFECustom_getPlayerCtrlMask(user)
-    //   mpParentState: [U] the ctor looks the pictures up in its texture bank (+0x58)
     //   mpScreen: [U] onCreateScreen stores the screen
     //   mUserNum: [U] onWidgetEvent sets that player's cheat character
     // cFEState (fe/festate.h, 0x48)
@@ -116,6 +116,8 @@ struct cFEStateCheatCharSelect : public cFEState {
                                     //       reward entry's name; [U] onWidgetEvent shows it
 
     // Methods bound to their retail symbols by asm labels.
+    cFEStateCheatCharSelect(cUIEngine* engine, cUIState* owner, signed char player, int slot)
+        __asm__("cFEStateCheatCharSelect_cFEStateCheatCharSelect");
     void updateCharWidgets() __asm__("cFEStateCheatCharSelect_updateCharWidgets");
     int isDone() __asm__("cFEStateCheatCharSelect_isDone");
     int getCheatCharID() __asm__("cFEStateCheatCharSelect_getCheatCharID");

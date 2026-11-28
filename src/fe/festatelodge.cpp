@@ -358,27 +358,22 @@ void cFEStateLodge::onPopupEvent(cUIState* msg, unsigned int id)
 //100%
 INCLUDE_ASM("fe/festatelodge", cFEStateLodgeRiderDetail_cFEStateLodgeRiderDetail);
 #ifdef SKIP_ASM
-extern void* cFEStateLodgeRiderDetail_vtbl[];
-extern "C" void* cUIState_cUIState(void* self);
 extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, int a1);
 
 /**
  * Constructs the lodge rider-detail state: base cUIState, cFEStateLodgeRiderDetail_vtbl, state id 40, user 0.
  *
- * Runs the cUIState constructor cUIState_cUIState() (the engine passes through in the second argument register), stores the
- * vtable and mHashName 40, sets mUserNum (+0x44) to 0 and mCtrlBits (+0x15) to rider slot 0's controller mask
- * (cFECustom_getPlayerCtrlMask() on the engine's FE custom object). cFECustom_getNextState() and cFECustom_getPrevState() create it.
+ * Runs the cUIState constructor cUIState_cUIState with @p engine, stores the vtable and mHashName 40, sets mUserNum
+ * (+0x44) to 0 and mCtrlBits (+0x15) to rider slot 0's controller mask (cFECustom_getPlayerCtrlMask() on the engine's
+ * FE custom object). cFECustom_getNextState() and cFECustom_getPrevState() create it.
  *
- * @return @p self
+ * @param engine  the UI engine
  */
-extern "C" void* cFEStateLodgeRiderDetail_cFEStateLodgeRiderDetail(cFEStateLodgeRiderDetail* self)
+cFEStateLodgeRiderDetail::cFEStateLodgeRiderDetail(cUIEngine* engine) : cFEState(engine)
 {
-    cUIState_cUIState(self);
-    VPTR_OF(cListNode, self) = cFEStateLodgeRiderDetail_vtbl;
-    self->mHashName = 40;
-    self->mUserNum = 0;
-    self->mCtrlBits = cFECustom_getPlayerCtrlMask((void*)self->mpEngine->mpCustom, 0);
-    return ((void*)self);
+    mHashName = 40;
+    mUserNum = 0;
+    mCtrlBits = cFECustom_getPlayerCtrlMask((void*)mpEngine->mpCustom, 0);
 }
 #endif
 

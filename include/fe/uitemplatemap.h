@@ -140,7 +140,8 @@ struct cUITemplate_MAP {
     void onWidgetCreate(cUIThing* menu) __asm__("cUITemplate_MAP_onWidgetCreate");
     bool onGainTransition(int on) __asm__("cUITemplate_MAP_onGainTransition");
     bool isMapEventCompleted(tMapLocation ev, int peak) __asm__("cUITemplate_MAP_isMapEventCompleted");
-    int onInputBegin() __asm__("cUITemplate_MAP_onInputBegin__FPv");
+    // the states' onInputBegin overrides return it (with their input still in the argument register)
+    bool onInputBegin(cUIInput* input) __asm__("cUITemplate_MAP_onInputBegin__FPv");
     void onInputAlways(cUIInput* menu) __asm__("cUITemplate_MAP_onInputAlways");
 };
 

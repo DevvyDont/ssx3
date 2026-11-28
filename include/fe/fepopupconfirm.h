@@ -61,8 +61,10 @@ struct cFEPopupConfirm : public cScreenPopup {
                                     //       setButtonText stores 3 for a third button and tests >= 2
 
     // Methods bound to their retail symbols by asm labels.
+    cFEPopupConfirm(cUIEngine* engine, cUIState* owner, void* ustrDisplay, int bYesOnly, int bNoButtons,
+            int layerOffset, int passUpdate, int bSnowFlake) __asm__("cFEPopupConfirm_cFEPopupConfirm");
     virtual ~cFEPopupConfirm();   // g++'s own symbol _$_15cFEPopupConfirm (the retail label renamed)
-    void * cFEPopupConfirm1() __asm__("cFEPopupConfirm_cFEPopupConfirm1");
+    cFEPopupConfirm() __asm__("cFEPopupConfirm_cFEPopupConfirm1");
 };
 
 CHECK_OFFSET(cFEPopupConfirm, mDisplayText, 0x360);

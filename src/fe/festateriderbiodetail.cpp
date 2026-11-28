@@ -361,29 +361,23 @@ void cFEStateRiderBio::onWidgetEvent(cUIThing* item, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/festateriderbiodetail", cFEStateRuleSelect_cFEStateRuleSelect);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self);
 extern "C" char cFECustom_getPlayerCtrlMask(void* p, int a);
-extern void* cFEStateRuleSelect_vtbl[];
 
 /**
  * Constructs the custom race rules state (allocated as "cFEStateRuleSelect", 156 bytes).
  *
- * Runs cUIState's constructor (cUIState_cUIState; the engine argument reaches it untouched in the second argument
- * register), stores cFEStateRuleSelect_vtbl, clears +0x48 (On Tour mpGameEventMapping), sets mUserNum to 0 and
- * mCtrlBits to user 0's controller bits (cFECustom_getPlayerCtrlMask on the engine's front end) and mHashName to 20. It lives in the
- * rider-bio unit.
+ * Runs cUIState's constructor (cUIState_cUIState) with @p engine, stores cFEStateRuleSelect_vtbl, clears +0x48 (On Tour
+ * mpGameEventMapping), sets mUserNum to 0 and mCtrlBits to user 0's controller bits (cFECustom_getPlayerCtrlMask on
+ * the engine's front end) and mHashName to 20. It lives in the rider-bio unit.
  *
- * @return @p self
+ * @param engine  the UI engine
  */
-extern "C" void* cFEStateRuleSelect_cFEStateRuleSelect(cFEStateRuleSelect* self)
+cFEStateRuleSelect::cFEStateRuleSelect(cUIEngine* engine) : cFEState(engine)
 {
-    cUIState_cUIState(self);
-    VPTR_OF(cListNode, self) = cFEStateRuleSelect_vtbl;
-    self->mpGameEventMapping = 0;
-    self->mUserNum = 0;
-    self->mCtrlBits = cFECustom_getPlayerCtrlMask((void*)self->mpEngine->mpCustom, 0);
-    self->mHashName = 20;
-    return ((void*)self);
+    mpGameEventMapping = 0;
+    mUserNum = 0;
+    mCtrlBits = cFECustom_getPlayerCtrlMask((void*)mpEngine->mpCustom, 0);
+    mHashName = 20;
 }
 #endif
 

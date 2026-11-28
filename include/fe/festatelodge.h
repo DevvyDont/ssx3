@@ -32,6 +32,8 @@ struct cFEStateLodge : public cFEState {
     enum { kPathQuit = 6, kPathSaveProgress = 0x10, kPathSaveBeforeQuit = 0x11 };
 
     // Methods bound to their retail symbols by asm labels.
+    cFEStateLodge(cUIEngine* engine) __asm__("cFEStateLodge_cFEStateLodge");
+    cFEStateLodge() __asm__("cFEStateLodge_cFEStateLodge1");
     virtual ~cFEStateLodge();   // g++'s own symbol _$_13cFEStateLodge (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateLodge_onCreateScreen");
     virtual void onWidgetCreate(cUIThing* w) __asm__("cFEStateLodge_onWidgetCreate");

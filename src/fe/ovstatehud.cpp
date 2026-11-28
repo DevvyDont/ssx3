@@ -2617,39 +2617,33 @@ void cBXLoadIndicator::Hide(int bit)
 //100%
 INCLUDE_ASM("fe/ovstatehud", cFEStateLodge_cFEStateLodge);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int cBENewPlayerInterface_getPlayerCtrlID(void* self, int a1);
 extern "C" void cFECustom_setPlayerCtrlMask(void* self, int a1, int val);
-extern void* cFEStateLodge_vtbl[];
 
 /**
  * Constructs the lodge front-end state.
  *
- * Runs the cUIState constructor cUIState_cUIState (the engine the callers pass as a second argument reaches it untouched in
- * $a1; this declaration takes only the memory), sets mHashName to 39 and mVtbl to cFEStateLodge_vtbl and sets mUserNum
- * to 0. When the engine's first word (an object) is set, the state is limited to player 0's controller: mCtrlBits = 1
- * << cBENewPlayerInterface_getPlayerCtrlID(player 0), and the same mask is stored in that object's byte at +0x8
- * (cFECustom_setPlayerCtrlMask, index 0). The callers allocate 88 bytes tagged "cFEStateLodge".
+ * Runs the cUIState constructor cUIState_cUIState with @p engine, sets mHashName to 39 and mVtbl to cFEStateLodge_vtbl
+ * and sets mUserNum to 0. When the engine's first word (an object) is set, the state is limited to player 0's
+ * controller: mCtrlBits = 1 << cBENewPlayerInterface_getPlayerCtrlID(player 0), and the same mask is stored in that
+ * object's byte at +0x8 (cFECustom_setPlayerCtrlMask, index 0). The callers allocate 88 bytes tagged "cFEStateLodge".
  *
- * @return @p self
+ * @param engine  the UI engine
  */
-extern "C" void* cFEStateLodge_cFEStateLodge(cFEStateLodge* self)
+cFEStateLodge::cFEStateLodge(cUIEngine* engine) : cFEState(engine)
 {
-    cUIState_cUIState(self);
-    self->mHashName = 39;
-    VPTR_OF(cListNode, self) = cFEStateLodge_vtbl;
+    mHashName = 39;
     int idx = cBENewPlayerInterface_getPlayerCtrlID(cBE_getInterface_Fv(cBE_getBE(), 1), 0);
-    self->mUserNum = 0;
-    void* factory = (void*)self->mpEngine->mpCustom;
+    mUserNum = 0;
+    void* factory = (void*)mpEngine->mpCustom;
     if (factory != 0) {
         unsigned char mask = 1 << idx;
         cFECustom_setPlayerCtrlMask(factory, 0, mask);
-        self->mCtrlBits = mask;
+        mCtrlBits = mask;
     }
-    return ((void*)self);
 }
 #endif
 

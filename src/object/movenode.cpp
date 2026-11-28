@@ -476,8 +476,9 @@ extern "C" void cMoveNode_addTransformModifier(cMoveNode* self, cTransformModifi
  */
 void cMoveNode::addParent(tInstanceRecord* parentinst, int mesh, const t4Vector* pos)
 {
-    addTransformModifier((cTransformModifier*)((cParentModifier*)cMemMan_alloc(176, str_ParentModifier, 0x20000000, 0))
-                             ->cParentModifier1(parentinst, mesh, pos));
+    void* mem = cMemMan_alloc(176, str_ParentModifier, 0x20000000, 0);
+    addTransformModifier((cTransformModifier*)cParentModifier_cParentModifier1((cParentModifier*)mem, parentinst, mesh,
+                                                                                pos));
 }
 #endif
 
@@ -1853,8 +1854,6 @@ INCLUDE_ASM("object/movenode", cPositionModifier_cPositionModifier);
 struct sMoveQuad {
     float v[4];
 } __attribute__((aligned(16)));
-
-extern void* cPositionModifier_vtbl[];
 extern sMoveQuad t4mat_Identity[];
 
 /**
@@ -1864,13 +1863,11 @@ extern sMoveQuad t4mat_Identity[];
  * and puts Offset in Transform's translation row.
  *
  * @param pos  offset
- * @return self
  */
-extern "C" void* cPositionModifier_cPositionModifier(cPositionModifier* self, const t4Vector* pos)
+cPositionModifier::cPositionModifier(const t4Vector* pos)
 {
-    *(void***)self = cPositionModifier_vtbl;
-    self->Offset = *pos;
-    // PORT: PS2-only VU0 inline asm (4x4 matrix copy, t4mat_Identity -> self+0x50).
+    Offset = *pos;
+    // PORT: PS2-only VU0 inline asm (4x4 matrix copy, t4mat_Identity -> this+0x50).
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2      $vf1, 0x0(%1)\n"
@@ -1883,19 +1880,16 @@ extern "C" void* cPositionModifier_cPositionModifier(cPositionModifier* self, co
         "sqc2      $vf4, 0x30(%0)\n"
         ".set reorder\n"
         :
-        : "r"((char*)&self->Transform), "r"(t4mat_Identity)
+        : "r"((char*)&Transform), "r"(t4mat_Identity)
         : "memory");
-    self->RootTransformDirty = 1;
-    self->Transform.row[3] = self->Offset;
-    return ((void*)self);
+    RootTransformDirty = 1;
+    Transform.row[3] = Offset;
 }
 #endif
 
 //100%
 INCLUDE_ASM("object/movenode", cPositionModifier_cPositionModifier1);
 #ifdef SKIP_ASM
-extern void* cPositionModifier_vtbl[];
-
 /**
  * Constructs a position modifier from a matrix.
  *
@@ -1903,14 +1897,12 @@ extern void* cPositionModifier_vtbl[];
  * Transform and sets RootTransformDirty.
  *
  * @param src  matrix (t4Matrix)
- * @return self
  */
-extern "C" void* cPositionModifier_cPositionModifier1(cPositionModifier* self, t4Matrix* src)
+cPositionModifier::cPositionModifier(t4Matrix* src)
 {
-    *(void***)self = cPositionModifier_vtbl;
     t4Vector translation = src->row[3];
-    self->Offset = translation;
-    // PORT: PS2-only VU0 inline asm (4x4 matrix copy, src -> self+0x50).
+    Offset = translation;
+    // PORT: PS2-only VU0 inline asm (4x4 matrix copy, src -> this+0x50).
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2      $vf1, 0x0(%1)\n"
@@ -1923,19 +1915,15 @@ extern "C" void* cPositionModifier_cPositionModifier1(cPositionModifier* self, t
         "sqc2      $vf4, 0x30(%0)\n"
         ".set reorder\n"
         :
-        : "r"((char*)&self->Transform), "r"(((void*)src))
+        : "r"((char*)&Transform), "r"(((void*)src))
         : "memory");
-    self->RootTransformDirty = 1;
-    return ((void*)self);
+    RootTransformDirty = 1;
 }
 #endif
 
 //100%
 INCLUDE_ASM("object/movenode", cPositionModifier_cPositionModifier2);
 #ifdef SKIP_ASM
-
-// PORT: callers declare this void; the body returns self, so bind it via an asm label.
-extern "C" void* cPositionModifier_cPositionModifier2_ret(void* self, cBxReplayFrame* stream) __asm__("cPositionModifier_cPositionModifier2");
 /**
  * Constructs a position modifier from a replay frame.
  *
@@ -1943,14 +1931,11 @@ extern "C" void* cPositionModifier_cPositionModifier2_ret(void* self, cBxReplayF
  * through the stream's read slot (vtable entry 2), copies t4mat_Identity into Transform and sets RootTransformDirty.
  *
  * @param stream  replay stream to read from
- * @return self
  */
-extern "C" void* cPositionModifier_cPositionModifier2_ret(void* vself, cBxReplayFrame* stream)
+cPositionModifier::cPositionModifier(cBxReplayFrame* stream)
 {
-    cPositionModifier* self = (cPositionModifier*)vself;
-    *(void***)self = cPositionModifier_vtbl;
-    stream->read((char*)&self->BoundBox, 0x40);
-    // PORT: PS2-only VU0 inline asm (4x4 matrix copy, t4mat_Identity -> self+0x50).
+    stream->read((char*)&BoundBox, 0x40);
+    // PORT: PS2-only VU0 inline asm (4x4 matrix copy, t4mat_Identity -> this+0x50).
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2      $vf1, 0x0(%1)\n"
@@ -1963,10 +1948,9 @@ extern "C" void* cPositionModifier_cPositionModifier2_ret(void* vself, cBxReplay
         "sqc2      $vf4, 0x30(%0)\n"
         ".set reorder\n"
         :
-        : "r"((char*)&self->Transform), "r"(t4mat_Identity)
+        : "r"((char*)&Transform), "r"(t4mat_Identity)
         : "memory");
-    self->RootTransformDirty = 1;
-    return ((void*)self);
+    RootTransformDirty = 1;
 }
 #endif
 
@@ -2005,8 +1989,6 @@ void cPositionModifier::writeToReplayFrame(cBxReplayFrame* obj)
 //100%
 INCLUDE_ASM("object/movenode", cParentModifier_cParentModifier1);
 #ifdef SKIP_ASM
-extern char cParentModifier_vtbl[];
-
 /**
  * Constructs a parent modifier: an offset that follows a mesh of another instance.
  *
@@ -2016,25 +1998,18 @@ extern char cParentModifier_vtbl[];
  * @param parentInstance  instance record to follow
  * @param meshIndex  mesh of that instance
  * @param pos  offset from it
- * @return self
  */
-void* cParentModifier::cParentModifier1(tInstanceRecord* parentInstance, int meshIndex, const t4Vector* pos)
+cParentModifier::cParentModifier(tInstanceRecord* parentInstance, int meshIndex, const t4Vector* pos)
+    : cPositionModifier(pos)
 {
-    cPositionModifier_cPositionModifier((cPositionModifier*)this, pos);
-    VPTR_AT(this, 0) = (void**)cParentModifier_vtbl;
     ParentInst = parentInstance;
     Mesh = meshIndex;
-    return ((void*)this);
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cParentModifier_cParentModifier);
 #ifdef SKIP_ASM
-
-
-extern "C" void cPositionModifier_cPositionModifier2(void* self, void* stream);
-extern char cParentModifier_vtbl[];
 
 /**
  * Constructs a parent modifier from a replay frame: the position-modifier part, then Mesh and ParentInst.
@@ -2043,15 +2018,11 @@ extern char cParentModifier_vtbl[];
  * Mesh (+0x90, frame slot 2) and ParentInst (slot 3).
  *
  * @param stream  the replay frame to read from (On Tour cBxReplayFrame* data)
- * @return @p self
  */
-extern "C" void* cParentModifier_cParentModifier(cParentModifier* self, cBxReplayFrame* stream)
+cParentModifier::cParentModifier(cBxReplayFrame* stream) : cPositionModifier(stream)
 {
-    cPositionModifier_cPositionModifier2(self, stream);
-    VPTR_AT(self, 0) = (void**)cParentModifier_vtbl;
-    stream->read((char*)&self->Mesh, 4);
-    self->ParentInst = (tInstanceRecord*)(void*)stream->readReplayInstance();
-    return ((void*)self);
+    stream->read((char*)&Mesh, 4);
+    ParentInst = (tInstanceRecord*)(void*)stream->readReplayInstance();
 }
 #endif
 
@@ -2201,8 +2172,6 @@ void cParentModifier::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/movenode", cMagnetModifier_cMagnetModifier);
 #ifdef SKIP_ASM
-extern char cMagnetModifier_vtbl[];
-
 /**
  * Constructs a magnet modifier that pulls riders toward a point.
  *
@@ -2213,18 +2182,16 @@ extern char cMagnetModifier_vtbl[];
  * @param mat  magnet transform
  * @param radius  pull radius
  * @param speed  pull speed (scaled by 100/3.6)
- * @return self
  */
-extern "C" void* cMagnetModifier_cMagnetModifier(cMagnetModifier* self, tInstanceRecord* inst, t4Matrix* mat, float radius, float speed)
+cMagnetModifier::cMagnetModifier(tInstanceRecord* inst, t4Matrix* mat, float radius, float speed)
 {
-    *(void**)self = cMagnetModifier_vtbl;
-    self->Instance = (tInstanceRecord*)inst;
-    self->Radius = radius;
-    self->Speed = speed * 27.77777862548828f;
-    self->Being = -1;
-    self->Time = 0.0f;
-    self->AllowCollide = 0;
-    // PORT: PS2-only VU0 inline asm (4x4 matrix copy, mat -> self+0x60).
+    Instance = (tInstanceRecord*)inst;
+    Radius = radius;
+    Speed = speed * 27.77777862548828f;
+    Being = -1;
+    Time = 0.0f;
+    AllowCollide = 0;
+    // PORT: PS2-only VU0 inline asm (4x4 matrix copy, mat -> this+0x60).
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2      $vf1, 0x0(%1)\n"
@@ -2237,22 +2204,17 @@ extern "C" void* cMagnetModifier_cMagnetModifier(cMagnetModifier* self, tInstanc
         "sqc2      $vf4, 0x30(%0)\n"
         ".set reorder\n"
         :
-        : "r"((char*)&self->Transform), "r"(((void*)mat))
+        : "r"((char*)&Transform), "r"(((void*)mat))
         : "memory");
-    self->RootTransformDirty = 1;
-    t4Vector translation = self->Transform.row[3];
-    self->Offset = translation;
-    return ((void*)self);
+    RootTransformDirty = 1;
+    t4Vector translation = Transform.row[3];
+    Offset = translation;
 }
 #endif
 
 //100%
 INCLUDE_ASM("object/movenode", cMagnetModifier_cMagnetModifier1);
 #ifdef SKIP_ASM
-
-
-extern char cMagnetModifier_vtbl[];
-
 /**
  * Constructs a magnet modifier from a replay frame.
  *
@@ -2260,17 +2222,14 @@ extern char cMagnetModifier_vtbl[];
  * +0x10 and 0x40 bytes at +0x60, and sets RootTransformDirty.
  *
  * @param stream  replay stream to read from
- * @return self
  */
-extern "C" void* cMagnetModifier_cMagnetModifier1(cMagnetModifier* self, cBxReplayFrame* stream)
+cMagnetModifier::cMagnetModifier(cBxReplayFrame* stream)
 {
-    char* payload = (char*)&self->Offset;
-    *(void**)self = cMagnetModifier_vtbl;
-    self->Instance = (tInstanceRecord*)(void*)stream->readReplayInstance();
+    char* payload = (char*)&Offset;
+    Instance = (tInstanceRecord*)(void*)stream->readReplayInstance();
     stream->read(payload, 80);
-    stream->read((char*)&self->Transform, 0x40);
-    self->RootTransformDirty = 1;
-    return ((void*)self);
+    stream->read((char*)&Transform, 0x40);
+    RootTransformDirty = 1;
 }
 #endif
 
@@ -2455,23 +2414,19 @@ void cMagnetModifier::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/movenode", cAvaSplineModifier_cAvaSplineModifier);
 #ifdef SKIP_ASM
-extern void* cAvaSplineModifier_vtbl[];
-
 /**
  * Constructs an avalanche spline modifier for an instance.
  *
  * Installs cAvaSplineModifier_vtbl, stores Instance, zeroes Radius and copies the instance's matrix into the transform.
  *
  * @param src  instance record
- * @return self
  */
 // PORT: PS2-only VU0 inline asm (4x4 matrix copy, src+0x10 -> self+0x40); the PC
 // port needs a plain 64-byte copy.
-extern "C" void* cAvaSplineModifier_cAvaSplineModifier(cAvaSplineModifier* self, tInstanceRecord* src)
+cAvaSplineModifier::cAvaSplineModifier(tInstanceRecord* src)
 {
-    *(void***)self = cAvaSplineModifier_vtbl;
-    self->Instance = (tInstanceRecord*)src;
-    self->Radius = 0.0f;
+    Instance = (tInstanceRecord*)src;
+    Radius = 0.0f;
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2      $vf1, 0x0(%1)\n"
@@ -2484,16 +2439,14 @@ extern "C" void* cAvaSplineModifier_cAvaSplineModifier(cAvaSplineModifier* self,
         "sqc2      $vf4, 0x30(%0)\n"
         ".set reorder\n"
         :
-        : "r"((char*)&self->Transform), "r"((char*)&src->m_fmTransform)
+        : "r"((char*)&Transform), "r"((char*)&src->m_fmTransform)
         : "memory");
-    return ((void*)self);
 }
 #endif
 
 //100%
 INCLUDE_ASM("object/movenode", cAvaSplineModifier_cAvaSplineModifier1);
 #ifdef SKIP_ASM
-
 
 // PORT: the project names this cObjectInterface_getAvaSplineTransform__FPv (one void* arg), but it is a
 // pass-through wrapper and this caller passes two args (prototype mismatch).
@@ -2506,16 +2459,13 @@ void* cObjectInterface_getAvaSplineTransform_2(void*, void*) __asm__("cObjectInt
  * instance transform into +0x40 (cObjectInterface_getAvaSplineTransform).
  *
  * @param stream  replay stream to read from
- * @return self
  */
-extern "C" void* cAvaSplineModifier_cAvaSplineModifier1(cAvaSplineModifier* self, cBxReplayFrame* stream)
+cAvaSplineModifier::cAvaSplineModifier(cBxReplayFrame* stream)
 {
-    char* payload = (char*)&self->BoundBox;
-    *(void***)self = cAvaSplineModifier_vtbl;
-    self->Instance = (tInstanceRecord*)(void*)stream->readReplayInstance();
+    char* payload = (char*)&BoundBox;
+    Instance = (tInstanceRecord*)(void*)stream->readReplayInstance();
     stream->read(payload, 0x30);
-    cObjectInterface_getAvaSplineTransform_2(self->Instance, (char*)&self->Transform);
-    return ((void*)self);
+    cObjectInterface_getAvaSplineTransform_2(Instance, (char*)&Transform);
 }
 #endif
 

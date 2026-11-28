@@ -78,7 +78,8 @@ struct cFEStateNetHelpPopup : public cUIState {
                                     //       which does not fit; see the header comment)
 
     // Methods bound to their retail symbols by asm labels.
-    void* cFEStateNetHelpPopup1() __asm__("cFEStateNetHelpPopup_cFEStateNetHelpPopup1");
+    cFEStateNetHelpPopup(cUIEngine* engine, cUIState* owner) __asm__("cFEStateNetHelpPopup_cFEStateNetHelpPopup");
+    cFEStateNetHelpPopup() __asm__("cFEStateNetHelpPopup_cFEStateNetHelpPopup1");
     void setScreenName(int value) __asm__("cFEStateNetHelpPopup_setScreenName");
     void setBottomText(int value) __asm__("cFEStateNetHelpPopup_setBottomText");
     void setReferEventsToParent(int value) __asm__("cFEStateNetHelpPopup_setReferEventsToParent");

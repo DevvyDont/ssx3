@@ -138,6 +138,8 @@ struct cSplineModifier : public cTransformModifier {
     char unk_E8[0x8];               // 0xE8 padding to the 0xF0 allocation
 
     // Methods bound to their retail symbols by asm labels.
+    cSplineModifier(cBxReplayFrame* stream) __asm__("cSplineModifier_cSplineModifier");
+    cSplineModifier(tAddSplineData* desc) __asm__("cSplineModifier_cSplineModifier1");
     virtual ~cSplineModifier();   // g++'s own symbol _$_15cSplineModifier (the retail label renamed)
     virtual void update() __asm__("cSplineModifier_update");
     virtual void updateRootTransform() __asm__("cSplineModifier_updateRootTransform");

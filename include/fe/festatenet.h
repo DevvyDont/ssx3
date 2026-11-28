@@ -62,6 +62,8 @@ struct cUIListBox;
 struct online_ErrorEvent;
 struct online_NetErrorEvent;
 
+struct cFEStateNetHelpPopup;
+
 struct cFEStateNet : public cUIState {
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
     //   [R] _vt$11cFEStateNet cFEStateNet_vtbl, stored by cFEStateNet_cFEStateNet/cFEStateNet_cFEStateNet1; subclasses
@@ -139,22 +141,24 @@ struct cFEStateNet : public cUIState {
     enum { kFEPathOffline = 0, kFEPathOnline = 1 };
 
     // Methods bound to their retail symbols by asm labels.
-    void* cFEStateNet1() __asm__("cFEStateNet_cFEStateNet1");
-    // The constructors as the subclass constructors call them (cFEStateNet1 above and the C function
-    // cFEStateNet_cFEStateNet define them: their cUIState part has no constructor here).
     cFEStateNet() __asm__("cFEStateNet_cFEStateNet1");
     cFEStateNet(cUIEngine* engine, cUIState* owner) __asm__("cFEStateNet_cFEStateNet");
-    int isProcessingEvents() __asm__("cFEStateNet_isProcessingEvents");
     virtual ~cFEStateNet();   // g++'s own symbol _$_11cFEStateNet (the retail label renamed; still a C function)
     virtual void onCreateScreen() __asm__("cFEStateNet_onCreateScreen__FPv");
     virtual void onUpdate() __asm__("cFEStateNet_onUpdate");
     virtual bool onGainTransition(int) __asm__("cFEStateNet_onGainTransition__FPv");
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int msg) __asm__("cFEStateNet_onWidgetEvent");
     virtual void onPopupEvent(cUIState* popup, unsigned int event) __asm__("cFEStateNet_onPopupEvent");
+    // Its own virtuals, slots 25-32 of cFEStateNet_vtbl (the subclasses' vtables name 25 and 29):
+    virtual void fillHelpPopup(cFEStateNetHelpPopup* popup) __asm__("func_001DE868");     // 25 (empty)
+    virtual void* validatePushState(cUIState* msg) __asm__("cFEStateNet_validatePushState");  // 26
+    virtual void pollPendingMessages() __asm__("cFEStateNet_pollPendingMessages");        // 27
+    virtual void blinkPendingHints() __asm__("cFEStateNet_blinkPendingHints");            // 28
+    virtual int isOnlineState() __asm__("func_001DE870");                                 // 29 (returns 1)
+    virtual int isProcessingEvents() __asm__("cFEStateNet_isProcessingEvents");           // 30
+    virtual int onNetEvent(int msg, void* data) __asm__("cFEStateNet_onNetEvent");        // 31
+    virtual void publishPresence() __asm__("cFEStateNet_publishPresence");                // 32
     void showBuddyPresence(const char* name, int mode) __asm__("cFEStateNet_showBuddyPresence");
-    void publishPresence() __asm__("cFEStateNet_publishPresence");
-    void* validatePushState(cUIState* msg) __asm__("cFEStateNet_validatePushState");
-    int onNetEvent(int msg, void* data) __asm__("cFEStateNet_onNetEvent");
     void showNetInterruptedAndLogOut() __asm__("cFEStateNet_showNetInterruptedAndLogOut");
     void openKeyboardWithAsciiLabel(void* textObj, const char* staticLabel, char* inputText, int password, int popupId,
                                     int maxChars)
@@ -186,8 +190,6 @@ struct cFEStateNet : public cUIState {
     void showPopup(cScreenPopup* popup) __asm__("cFEStateNet_showPopup");
     void* createPopup() __asm__("cFEStateNet_createPopup");
     void buildErrorPopup(void** popup, void* owner, online_ErrorEvent* data) __asm__("cFEStateNet_buildErrorPopup");
-    void blinkPendingHints() __asm__("cFEStateNet_blinkPendingHints");
-    void pollPendingMessages() __asm__("cFEStateNet_pollPendingMessages");
     int getNetErrorText(online_NetErrorEvent* msg) __asm__("cFEStateNet_getNetErrorText");
     void showWaitPlayerPopup() __asm__("cFEStateNet_showWaitPlayerPopup");
     void showChallengeErrorPopup(int err) __asm__("cFEStateNet_showChallengeErrorPopup");

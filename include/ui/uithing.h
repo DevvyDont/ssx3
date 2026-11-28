@@ -170,6 +170,8 @@ struct cUIThing : public cListNode {
     virtual char getType() = 0;                                           // 22 __pure_virtual
 
     // Methods bound to their retail symbols by asm labels.
+    // callers pass 3-float positions and sizes (mPosition / mSize copies); only x and y are used
+    void applyPivot(t3Vector* pos, const t3Vector* size) __asm__("cUIThing_applyPivot");
     void playAnimation(void* anim, unsigned char mode, unsigned short frameNum) __asm__("cUIThing_playAnimation");
     void deleteAnimation() __asm__("cUIThing_deleteAnimation");
     void setFrameByPercent(float fraction) __asm__("cUIThing_setFrameByPercent");

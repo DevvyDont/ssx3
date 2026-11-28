@@ -52,6 +52,7 @@ struct cFEStateCharSetup : public cFEState {
                                     //       updateCharacter3DPos poses the rider only while it is set
 
     // Methods bound to their retail symbols by asm labels.
+    cFEStateCharSetup(cUIEngine* engine, signed char idx) __asm__("cFEStateCharSetup_cFEStateCharSetup");
     void updateWidget() __asm__("cFEStateCharSetup_updateWidget");
     void updateCharacter3DPos() __asm__("cFEStateCharSetup_updateCharacter3DPos");
     void show3DCharacter(int on) __asm__("cFEStateCharSetup_show3DCharacter");

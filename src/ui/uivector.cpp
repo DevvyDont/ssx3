@@ -1778,30 +1778,27 @@ void cUIIcon::setTexture(int textureId)
 //100%
 INCLUDE_ASM("ui/uivector", cUIIcon_getTileUV);
 #ifdef SKIP_ASM
-struct sVec2 { float x; float y; };
 /**
- * Copies the icon's tile counts (mTileUV, two floats: repeats across and down) into @p out and returns @p out.
+ * Returns the icon's tile counts (mTileUV, two floats: repeats across and down).
  *
- * @param out  the result buffer (g++'s hidden return pointer for a t2Vector returned by value)
- * @return @p out
+ * @return the tile counts (u, v)
  */
-extern "C" sVec2* cUIIcon_getTileUV(sVec2* out, cUIIcon* self)
+t2Vector cUIIcon::getTileUV()
 {
-    *out = *(sVec2*)&self->mTileUV[0];
-    return out;
+    return mTileUV;
 }
 #endif
 //100%
 INCLUDE_ASM("ui/uivector", cUIIcon_setTileUV);
 #ifdef SKIP_ASM
 /**
- * Sets the icon's tile counts (mTileUV) from the two floats at @p in (repeats across, repeats down).
+ * Sets the icon's tile counts (mTileUV) from @p uv (repeats across, repeats down).
  *
- * @param in  the new tile counts (u, v)
+ * @param uv  the new tile counts (u, v)
  */
-extern "C" void cUIIcon_setTileUV(cUIIcon* self, sVec2* in)
+void cUIIcon::setTileUV(t2Vector uv)
 {
-    *(sVec2*)&self->mTileUV[0] = *in;
+    mTileUV = uv;
 }
 #endif
 //100%
@@ -1813,12 +1810,12 @@ INCLUDE_ASM("ui/uivector", cUIIcon_setTileUV1);
  * @param x  how many times the texture repeats across
  * @param y  how many times the texture repeats down
  */
-void cUIIcon::setTileUV1(float x, float y)
+void cUIIcon::setTileUV(float x, float y)
 {
-    sVec2 tileUv;
+    t2Vector tileUv;
     tileUv.x = x;
     tileUv.y = y;
-    *(sVec2*)&mTileUV[0] = tileUv;
+    mTileUV = tileUv;
 }
 #endif
 //100%

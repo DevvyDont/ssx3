@@ -172,6 +172,9 @@ struct cOVState_ViewPopup : public cUIState {
                                     //       (str_pct_d_j); cOVState_ViewPopup_showNextMessage increments / recomputes it
 
     // Methods bound to their retail symbols by asm labels.
+    cOVState_ViewPopup() __asm__("cOVState_ViewPopup_cOVState_ViewPopup1");
+    cOVState_ViewPopup(cUIEngine* engine, cOVState_MESSAGECENTER* owner, int message, int number)
+        __asm__("cOVState_ViewPopup_cOVState_ViewPopup");
     virtual ~cOVState_ViewPopup();   // g++'s own symbol _$_18cOVState_ViewPopup (the retail label renamed)
     virtual void onCreateScreen() __asm__("cOVState_ViewPopup_onCreateScreen");
     virtual bool onGainTransition(int on) __asm__("cOVState_ViewPopup_onGainTransition");

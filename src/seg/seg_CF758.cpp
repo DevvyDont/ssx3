@@ -5,6 +5,7 @@
 #include "main/ssxapp.h"
 #include "be/beintplayer.h"
 #include "util/locale.h"
+#include "fe/festaterewards.h"
 //100%
 INCLUDE_ASM("seg/seg_CF758", setChallengeName);
 #ifdef SKIP_ASM
@@ -290,46 +291,11 @@ extern "C" void getChallengeMedal(int profileIndex, int charId, int peakNum, int
 INCLUDE_ASM("seg/seg_CF758", cFEStateRewardGalleryBase_cFEStateRewardGalleryBase);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void* cUIState_cUIState(void* self, void* parent);
 extern "C" signed char cFECustom_getPlayerCtrlMask(void* mgr, int player);
 signed char cBENewPlayerInterface_getPlayerCharID(void* self, int index);
 int cBELibrary_getRiderIndex(int flag);
 extern "C" int cBENewPlayerInterface_getLastHub(void* self, int index);
 extern "C" int cBEEconInterface_getMoney(void* self, int a, int b);
-extern char cFEStateRewardGalleryBase_vtbl[];
-
-struct sChallenge_1CEEA0 {
-    char pad0[0x8];
-    void* vtbl;              // 0x8
-    int type;                // 0xC
-    void** mgr;              // 0x10
-    char f14;
-    signed char f15;         // 0x15
-    char pad16[0x2E];
-    signed char player;      // 0x44
-    char pad45[3];
-    int f48;                 // 0x48
-    int f4C;                 // 0x4C
-    int charId;              // 0x50
-    int f54;                 // 0x54
-    int f58;                 // 0x58
-    int f5C;                 // 0x5C
-    int f60;
-    int f64;                 // 0x64
-    int f68;                 // 0x68
-    int f6C;                 // 0x6C
-    int f70;                 // 0x70
-    int f74;                 // 0x74
-    int f78;                 // 0x78
-    char pad7C[0x8EC - 0x7C];
-    int f8EC;                // 0x8EC
-    int f8F0;                // 0x8F0
-    int f8F4;                // 0x8F4
-    int f8F8;                // 0x8F8
-    int f8FC[10];            // 0x8FC
-    int a[4][8];             // 0x924
-    int b[4][8];             // 0x9A4
-};
 
 /**
  * Constructs the reward gallery base state for a player.
@@ -338,71 +304,68 @@ struct sChallenge_1CEEA0 {
  * controller mask (cFECustom_getPlayerCtrlMask) in mCtrlBits, mRewardType = @p rewardType, 4 rows by 8 columns
  * (mMaxRewardRows, mMaxRewardColumns) and mIconsFileIndex = -2, and clears the loading state, counts, highlighter
  * offsets, menu and text pointers and the 4 x 8 icon and icon-back tables. mCharID comes from new-player interface 1
- * (cBENewPlayerInterface_getPlayerCharID). With @p rank set (opened in a store) mStoreNum follows the player's last hub
- * (cBENewPlayerInterface_getLastHub: 17-18 -> 1, 19-20 -> 2, 21 -> 3, else 1); otherwise it is -1. Then it calls the
- * interface's virtual slot 2 and reads mMoney from economy interface 11 (cBEEconInterface_getMoney). The poster,
+ * (cBENewPlayerInterface_getPlayerCharID). With @p inStore set (opened in a store) mStoreNum follows the player's last
+ * hub (cBENewPlayerInterface_getLastHub: 17-18 -> 1, 19-20 -> 2, 21 -> 3, else 1); otherwise it is -1. Then it calls
+ * the interface's virtual slot 2 and reads mMoney from economy interface 11 (cBEEconInterface_getMoney). The poster,
  * trading card, concept art, video, toy and cheat character galleries call it as their base constructor.
  *
- * @param parent  the UI engine
- * @param player  user number
- * @param rank  non-zero when the gallery is opened from a store (lodge); not a rank
+ * @param engine      the UI engine
+ * @param player      user number
+ * @param inStore     non-zero when the gallery is opened from a store (lodge)
  * @param rewardType  reward type (3-8 from the subclasses)
- * @return @p self
  */
-extern "C" sChallenge_1CEEA0* cFEStateRewardGalleryBase_cFEStateRewardGalleryBase(sChallenge_1CEEA0* self, cUIEngine* parent, signed char player, int rank, int rewardType)
+cFEStateRewardGalleryBase::cFEStateRewardGalleryBase(cUIEngine* engine, signed char player, int inStore, int rewardType)
+    : cFEState(engine)
 {
     int i;
     int j;
-    cUIState_cUIState(self, parent);
-    self->type = 47;
-    self->vtbl = cFEStateRewardGalleryBase_vtbl;
-    self->player = player;
-    self->f15 = cFECustom_getPlayerCtrlMask(*self->mgr, player);
-    self->f4C = rewardType;
-    self->f58 = 4;
-    self->f5C = 8;
-    self->f8EC = -2;
-    self->f48 = 0;
-    self->f64 = 0;
-    self->f8F4 = 0;
-    self->f8F8 = 0;
-    self->f70 = 0;
-    self->f74 = 0;
-    self->f8FC[0] = 0;
-    self->f8FC[1] = 0;
-    self->f8FC[2] = 0;
-    self->f8FC[3] = 0;
-    self->f8FC[4] = 0;
-    self->f8FC[5] = 0;
-    self->f8FC[6] = 0;
-    self->f8FC[7] = 0;
-    self->f8FC[8] = 0;
-    self->f8FC[9] = 0;
-    self->f68 = 0;
-    self->f6C = 0;
-    self->f78 = 0;
+    mHashName = 47;
+    mUserNum = player;
+    mCtrlBits = cFECustom_getPlayerCtrlMask((void*)mpEngine->mpCustom, player);
+    mRewardType = rewardType;
+    mMaxRewardRows = 4;
+    mMaxRewardColumns = 8;
+    mIconsFileIndex = -2;
+    mLoadingState = 0;
+    mFirstVisibleRow = 0;
+    mpMenu = 0;
+    mpHilighter = 0;
+    mHorizHilighterOffset = 0;
+    mVertHilighterOffset = 0;
+    mpSelected = 0;
+    mpHelpText = 0;
+    mpPageNumberText = 0;
+    mpRewardNameText = 0;
+    mpRewardCostText = 0;
+    mpAvailableCashText = 0;
+    mpNumRewards = 0;
+    mpTotalRewards = 0;
+    mpArrowUp = 0;
+    mpArrowDown = 0;
+    mNumTotalRewards = 0;
+    mNumUnlockedRewards = 0;
+    mNumIcons = 0;
     for (i = 0; i < 4; i++) {
         for (j = 0; j < 8; j++) {
-            self->a[i][j] = 0;
-            self->b[i][j] = 0;
+            mpIcons[i][j] = 0;
+            mpIconBacks[i][j] = 0;
         }
     }
     cBEInterface* iface = cBE_getInterface_ED90(cBE_getBE(), 1);
-    self->charId = cBENewPlayerInterface_getPlayerCharID(iface, self->player);
-    if (rank != 0) {
-        switch (cBENewPlayerInterface_getLastHub(iface, cBELibrary_getRiderIndex(self->player))) {
-        case 17: self->f8F0 = 1; break;
-        case 18: self->f8F0 = 1; break;
-        case 19: self->f8F0 = 2; break;
-        case 20: self->f8F0 = 2; break;
-        case 21: self->f8F0 = 3; break;
-        default: self->f8F0 = 1; break;
+    mCharID = cBENewPlayerInterface_getPlayerCharID(iface, mUserNum);
+    if (inStore != 0) {
+        switch (cBENewPlayerInterface_getLastHub(iface, cBELibrary_getRiderIndex(mUserNum))) {
+        case 17: mStoreNum = 1; break;
+        case 18: mStoreNum = 1; break;
+        case 19: mStoreNum = 2; break;
+        case 20: mStoreNum = 2; break;
+        case 21: mStoreNum = 3; break;
+        default: mStoreNum = 1; break;
         }
     } else {
-        self->f8F0 = -1;
+        mStoreNum = -1;
     }
     iface->discard();
-    self->f54 = cBEEconInterface_getMoney(cBE_getInterface_ED90(cBE_getBE(), 11), self->player, self->charId);
-    return self;
+    mMoney = cBEEconInterface_getMoney(cBE_getInterface_ED90(cBE_getBE(), 11), mUserNum, mCharID);
 }
 #endif

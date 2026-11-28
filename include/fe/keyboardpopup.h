@@ -149,6 +149,8 @@ struct cKeyboardPopup : public cUIState {
     enum { kSearchFromCursor = -1 };
 
     // Methods bound to their retail symbols by asm labels.
+    cKeyboardPopup(cUIEngine* engine, cUIState* owner, int Password, unsigned char CtrlBits)
+        __asm__("cKeyboardPopup_cKeyboardPopup");
     void setInputText(const char* str) __asm__("cKeyboardPopup_setInputText");
     void kbMoveLeft(int bControllerInput) __asm__("cKeyboardPopup_kbMoveLeft");
     void kbMoveRight(int bControllerInput) __asm__("cKeyboardPopup_kbMoveRight");
@@ -188,7 +190,7 @@ struct cKeyboardPopup : public cUIState {
     void checkAndFixConflict() __asm__("cKeyboardPopup_checkAndFixConflict");
     int allowSelection(int idx, int out) __asm__("cKeyboardPopup_allowSelection");
     void handleQuickKeyPress(int key) __asm__("cKeyboardPopup_handleQuickKeyPress");
-    cKeyboardPopup * cKeyboardPopup1() __asm__("cKeyboardPopup_cKeyboardPopup1");
+    cKeyboardPopup() __asm__("cKeyboardPopup_cKeyboardPopup1");
     int getCurrentKey() __asm__("cKeyboardPopup_getCurrentKey");
     void setCurrentKey(int currentKey) __asm__("cKeyboardPopup_setCurrentKey");
     void setKeyboardType(int keyboardType) __asm__("cKeyboardPopup_setKeyboardType");

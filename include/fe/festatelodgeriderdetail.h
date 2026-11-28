@@ -24,6 +24,8 @@ struct cFEStateLodgeRiderDetail : public cFEState {
     int mbCheatCharEnable;          // 0x048 [O] bool
 
     // Methods bound to their retail symbols by asm labels.
+    cFEStateLodgeRiderDetail(cUIEngine* engine) __asm__("cFEStateLodgeRiderDetail_cFEStateLodgeRiderDetail");
+    cFEStateLodgeRiderDetail() __asm__("cFEStateLodgeRiderDetail_cFEStateLodgeRiderDetail1");
     virtual ~cFEStateLodgeRiderDetail();   // g++'s own symbol _$_24cFEStateLodgeRiderDetail (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateLodgeRiderDetail_onCreateScreen");
     virtual void onWidgetCreate(cUIThing* w) __asm__("cFEStateLodgeRiderDetail_onWidgetCreate");

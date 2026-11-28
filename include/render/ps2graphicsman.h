@@ -374,6 +374,7 @@ public:
     virtual void InitCharMatrices() __asm__("cPS2GraphicsMan_InitCharMatrices");
 
     // Methods bound to their retail symbols by asm labels.
+    tARGB getConstantColour(tARGB v, int idx) __asm__("cPS2GraphicsMan_getConstantColour"); // v unused
     int GetNumProjTextures() __asm__("cPS2GraphicsMan_GetNumProjTextures");
     char* GetProjTexInfo(int idx) __asm__("cPS2GraphicsMan_GetProjTexInfo");
     void SetVifCodeState(int value) __asm__("cPS2GraphicsMan_SetVifCodeState");

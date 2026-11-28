@@ -610,27 +610,22 @@ extern "C" void func_001F54A8(void) {
 //100%
 INCLUDE_ASM("fe/festatebuyattrib", cFEStateCareerStats_cFEStateCareerStats);
 #ifdef SKIP_ASM
-extern void* cFEStateCareerStats_vtbl[];
-extern "C" void* cUIState_cUIState(void* self);
 extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, int a1);
 
 /**
  * Constructs a career-stats state.
  *
- * Runs the cUIState constructor cUIState_cUIState (the engine reaches it in the second argument register), stores
- * cFEStateCareerStats_vtbl, sets the state id (+0xC) to 42 and the user (+0x44) to 0, and copies player 0's control
- * mask from the custom interface (cFECustom_getPlayerCtrlMask) into +0x15, without checking that the interface exists.
+ * Runs the cUIState constructor cUIState_cUIState with @p engine, stores cFEStateCareerStats_vtbl, sets the state id
+ * (+0xC) to 42 and the user (+0x44) to 0, and copies player 0's control mask from the custom interface
+ * (cFECustom_getPlayerCtrlMask) into +0x15, without checking that the interface exists.
  *
- * @return @p self
+ * @param engine  the UI engine
  */
-extern "C" void* cFEStateCareerStats_cFEStateCareerStats(cFEStateCareerStats* self)
+cFEStateCareerStats::cFEStateCareerStats(cUIEngine* engine) : cFEState(engine)
 {
-    cUIState_cUIState(self);
-    VPTR_OF(cListNode, self) = cFEStateCareerStats_vtbl;
-    self->mHashName = 42;
-    self->mUserNum = 0;
-    self->mCtrlBits = cFECustom_getPlayerCtrlMask((void*)self->mpEngine->mpCustom, 0);
-    return ((void*)self);
+    mHashName = 42;
+    mUserNum = 0;
+    mCtrlBits = cFECustom_getPlayerCtrlMask((void*)mpEngine->mpCustom, 0);
 }
 #endif
 

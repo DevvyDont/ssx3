@@ -935,7 +935,7 @@ void cUIIcon::setUIData(tUIBaseObject* pObj)
     mAttrIcon.mIconRotate = (unsigned char)data->mIconFlags;
     mpTextureElem = (const cTextureElement*)mpScreen->mpState->mpEngine->mTextureBank.getElementByHashname(
         data->mTextureID);
-    *(t2Vector*)&mTileUV[0] = t2Vector(data->mTiledU * 0.01f, data->mTiledV * 0.01f);
+    mTileUV = t2Vector(data->mTiledU * 0.01f, data->mTiledV * 0.01f);
 }
 #endif
 

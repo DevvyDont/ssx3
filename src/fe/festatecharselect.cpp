@@ -766,80 +766,57 @@ extern "C" void* cBECharacterInterface_getShortNameByCharacter(void* self, int p
 extern "C" int cBERewardInterface_isCheatCharOwned(void* iface, int a1, int a2, int a3);
 extern "C" cBERewardDB* cBERewardInterface_getDB();
 extern "C" int cUITextureBank_getElementByHashname(void* self, int id);
-extern "C" void* cUIState_cUIState1(void* self, void* engine, void* owner);
 extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, int a1);
-extern void* cFEStateCheatCharSelect_vtbl[];
 extern char* D_00440F78[];
-
-struct sCharSel_2220 {
-    char pad0[0x8];
-    void** vt;                  // 0x8
-    int fC;                     // 0xC
-    char* owner;                // 0x10
-    char f14;
-    unsigned char f15;          // 0x15
-    char pad16[0x44 - 0x16];
-    signed char player;         // 0x44
-    char pad45[0x54 - 0x45];
-    int sel[6];                 // 0x54
-    int f6C;
-    int f70;                    // 0x70
-    int f74;                    // 0x74
-    int count;                  // 0x78
-    int ids[30];                // 0x7C
-    int hashes[30];             // 0xF4
-    char* names[30];            // 0x16C
-};
 
 /**
  * Constructs the cheat-character select state for a user and a base character.
  *
- * Builds the UI state (cUIState_cUIState1), sets state id 10, the cFEStateCheatCharSelect_vtbl vtable and the user. Entry 0
- * is the base character itself: id 0, its face picture (D_00440F78[@p slot], looked up in the owner's texture bank at
- * +0x58) and its name (cBECharacterInterface_getShortNameByCharacter on interface 2). Then every reward-database character (cBERewardInterface_getDB)
- * that cBERewardInterface_isCheatCharOwned reports as owned by the user for @p slot is appended with its id, picture and name (count +0x78;
- * ids +0x7C, pictures +0xF4, names +0x16C, 30 entries). Clears +0x70, the six picture slots (+0x54) and +0x74, and
- * stores cFECustom_getPlayerCtrlMask's value for the user at +0x15.
+ * Builds the UI state (cUIState_cUIState1), sets state id 10, the cFEStateCheatCharSelect_vtbl vtable and the user.
+ * Entry 0 is the base character itself: id 0, its face picture (D_00440F78[@p slot], looked up in the engine's texture
+ * bank) and its name (cBECharacterInterface_getShortNameByCharacter on interface 2). Then every reward-database
+ * character (cBERewardInterface_getDB) that cBERewardInterface_isCheatCharOwned reports as owned by the user for @p
+ * slot is appended with its id, picture and name (30 entries at most). Clears mCheatCharID, the six picture widgets and
+ * mDone, and stores cFECustom_getPlayerCtrlMask's value for the user in mCtrlBits.
  *
  * @param engine  the UI engine
- * @param owner  the parent state
+ * @param owner   the parent state
  * @param player  the user (controller) index
- * @param slot  the base character id
- * @return @p self
+ * @param slot    the base character id
  */
-extern "C" sCharSel_2220* cFEStateCheatCharSelect_cFEStateCheatCharSelect(sCharSel_2220* self, cUIEngine* engine, cUIState* owner, signed char player, int slot)
+cFEStateCheatCharSelect::cFEStateCheatCharSelect(cUIEngine* engine, cUIState* owner, signed char player, int slot)
+    : cFEState(engine, owner)
 {
-    cUIState_cUIState1(self, engine, owner);
-    self->fC = 10;
-    self->vt = cFEStateCheatCharSelect_vtbl;
-    self->player = player;
-    self->count = 1;
-    self->f70 = 0;
-    self->ids[0] = 0;
-    char* ownerState = self->owner;
+    mHashName = 10;
+    mUserNum = player;
+    mNumCharacters = 1;
+    mCheatCharID = 0;
+    mCharIDs[0] = 0;
+    cUIEngine* ui = mpEngine;
     int faceHash = GetHashValue32(D_00440F78[slot]);
-    self->hashes[0] = cUITextureBank_getElementByHashname(ownerState + 0x58, faceHash);
+    mpCharElem[0] = (cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank, faceHash);
     void* iface = cBE_getInterface_Fv(cBE_getBE(), 13);
     cBERewardDB* list = cBERewardInterface_getDB();
     int n = list->mNumCheatChars;
     for (int i = 0; i < n; i++) {
         tCheatCharInfo* charEntry = &(list->mpCheatChars)[i];
-        if (cBERewardInterface_isCheatCharOwned(iface, self->player, slot, charEntry->mCheatCharID)) {
+        if (cBERewardInterface_isCheatCharOwned(iface, mUserNum, slot, charEntry->mCheatCharID)) {
             char* lbl = charEntry->mpIconName;
-            self->ids[self->count] = charEntry->mCheatCharID;
-            char* entryOwner = self->owner;
+            mCharIDs[mNumCharacters] = charEntry->mCheatCharID;
+            cUIEngine* entryEngine = mpEngine;
             int labelHash = GetHashValue32(lbl);
-            self->hashes[self->count] = cUITextureBank_getElementByHashname(entryOwner + 0x58, labelHash);
-            self->names[self->count] = charEntry->mNameStringID;
-            self->count++;
+            mpCharElem[mNumCharacters] =
+                (cTextureElement*)cUITextureBank_getElementByHashname(&entryEngine->mTextureBank, labelHash);
+            mpCharNames[mNumCharacters] = charEntry->mNameStringID;
+            mNumCharacters++;
         }
     }
-    self->names[0] = (char*)cBECharacterInterface_getShortNameByCharacter(cBE_getInterface_Fv(cBE_getBE(), 2), slot, 0);
+    mpCharNames[0] = (const char*)cBECharacterInterface_getShortNameByCharacter(cBE_getInterface_Fv(cBE_getBE(), 2),
+                                                                                 slot, 0);
     for (int j = 5; j >= 0; j--)
-        self->sel[j] = 0;
-    self->f74 = 0;
-    self->f15 = cFECustom_getPlayerCtrlMask(*(void**)self->owner, self->player);
-    return self;
+        mpCharWidget[j] = 0;
+    mDone = 0;
+    mCtrlBits = cFECustom_getPlayerCtrlMask((void*)mpEngine->mpCustom, mUserNum);
 }
 #endif
 
@@ -1079,9 +1056,7 @@ void cFEStateCheatCharSelect::updateCharWidgets()
 //100%
 INCLUDE_ASM("fe/festatecharselect", cFEStateCharSetup_cFEStateCharSetup);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self, void* engine);
 extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, int a1);
-extern void* cFEStateCharSetup_vtbl[];
 
 /**
  * Constructs the character-setup state for a user.
@@ -1091,17 +1066,13 @@ extern void* cFEStateCharSetup_vtbl[];
  *
  * @param engine  the UI engine
  * @param idx  the user (controller) index
- * @return @p self
  */
-extern "C" void* cFEStateCharSetup_cFEStateCharSetup(cFEStateCharSetup* self, cUIEngine* engine, signed char idx)
+cFEStateCharSetup::cFEStateCharSetup(cUIEngine* engine, signed char idx) : cFEState(engine)
 {
-    cUIState_cUIState(self, engine);
-    self->mHashName = 0xC;
-    VPTR_OF(cListNode, self) = cFEStateCharSetup_vtbl;
-    self->mUserNum = idx;
-    self->mCtrlBits = cFECustom_getPlayerCtrlMask((void*)self->mpEngine->mpCustom, idx);
-    self->mbDraw3D = 0;
-    return ((void*)self);
+    mHashName = 0xC;
+    mUserNum = idx;
+    mCtrlBits = cFECustom_getPlayerCtrlMask((void*)mpEngine->mpCustom, idx);
+    mbDraw3D = 0;
 }
 #endif
 

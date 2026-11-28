@@ -39,7 +39,6 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 extern "C" void* cUIState_cUIState(void* self, void* owner);
 extern "C" void cUIStateStack_pushExplicit(void* stack, void* state);
 extern char str_cFEStateTransition[];
-extern void* cFECustom_vtbl[];
 extern sVE0720 cFEStateTransition_vtbl[];
 
 /**
@@ -50,24 +49,21 @@ extern sVE0720 cFEStateTransition_vtbl[];
  * with cUIStateStack_pushExplicit().
  *
  * @param owner  the UI engine
- * @return @p self
  */
-extern "C" void* cFECustom_cFECustom(cFECustom* self, cUIEngine* owner)
+cFECustom::cFECustom(cUIEngine* owner)
 {
-    self->mpEngine = (cUIEngine*)((void*)owner);
-    self->mpTransitionState = 0;
-    VPTR_OF(cUICustomInterface, self) = cFECustom_vtbl;
+    mpEngine = owner;
+    mpTransitionState = 0;
     cFEStateTransition* transition = (cFEStateTransition*)cMemMan_alloc(80, str_cFEStateTransition, 0, 0);
-    cUIState_cUIState(transition, self->mpEngine);
+    cUIState_cUIState(transition, mpEngine);
     transition->mpSnow = 0;
     transition->mpWhite = 0;
     VPTR_OF(cListNode, transition) = (void**)cFEStateTransition_vtbl;
-    self->mpTransitionState = (cFEStateTransition*)transition;
+    mpTransitionState = (cFEStateTransition*)transition;
     if (((char*)transition) != 0) {
         cFEStateTransition_vtbl[4].fn(vthis(transition, cFEStateTransition_vtbl[4]));
-        cUIStateStack_pushExplicit(&self->mpEngine->mStateStack, self->mpTransitionState);
+        cUIStateStack_pushExplicit(&mpEngine->mStateStack, mpTransitionState);
     }
-    return ((void*)self);
 }
 #endif
 
@@ -1701,22 +1697,16 @@ void cOVSound::playSound(int sel)
 //100%
 INCLUDE_ASM("fe/fereal", cFEStateSelectMultiplayerMode_cFEStateSelectMultiplayerMode);
 #ifdef SKIP_ASM
-extern void* cFEStateSelectMultiplayerMode_vtbl[];
-
 /**
  * Constructs a select-multiplayer-mode state.
  *
- * Runs the cUIState constructor cUIState_cUIState(self, owner), sets the state id (+0xC) to 22 and stores
+ * Runs the cUIState constructor cUIState_cUIState(owner), sets the state id (+0xC) to 22 and stores
  * cFEStateSelectMultiplayerMode_vtbl.
  *
  * @param owner  the UI engine
- * @return @p self
  */
-extern "C" void* cFEStateSelectMultiplayerMode_cFEStateSelectMultiplayerMode(cFEStateSelectMultiplayerMode* self, cUIEngine* owner)
+cFEStateSelectMultiplayerMode::cFEStateSelectMultiplayerMode(cUIEngine* owner) : cFEState(owner)
 {
-    cUIState_cUIState(self, owner);
-    self->mHashName = 22;
-    VPTR_OF(cListNode, self) = cFEStateSelectMultiplayerMode_vtbl;
-    return ((void*)self);
+    mHashName = 22;
 }
 #endif

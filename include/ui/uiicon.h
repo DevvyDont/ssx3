@@ -18,6 +18,7 @@
 
 #include "layout.h"
 #include "ui/uithing.h"
+#include "bx/math3d.h"
 
 struct cTextureElement;
 
@@ -43,8 +44,9 @@ struct cUIIcon : public cUIThing {
                                      //       (sw, clears mpTextureElem), cUIIcon_setElement stores -1; render2D
     const cTextureElement* mpTextureElem; // 0x07C [O]; [R] = 0; [U] cUIIcon_getElement getElement (lw), cUIIcon_setElement
                                      //       setElement (sw); cUIIcon_setTextureByHashValue / cUIIcon_setUIData look it up by id; render2D
-    float mTileUV[2];                // 0x080 [O] t2Vector (x, y); [U] cUIIcon_getTileUV getTileUV, cUIIcon_setTileUV / cUIIcon_setTileUV1
-                                     //       setTileUV (8-byte ldl/ldr copies); cUIIcon_setUIData; render2D
+    t2Vector mTileUV;                // 0x080 [O]; [U] cUIIcon_getTileUV getTileUV, cUIIcon_setTileUV /
+                                     //       cUIIcon_setTileUV1 setTileUV (8-byte ldl/ldr copies); cUIIcon_setUIData;
+                                     //       render2D
 
     // Methods bound to their retail symbols by asm labels.
     virtual ~cUIIcon();   // g++'s own symbol _$_7cUIIcon (the retail label renamed)
@@ -60,7 +62,9 @@ struct cUIIcon : public cUIThing {
     void setElement(const cTextureElement* textureElem) __asm__("cUIIcon_setElement");
     int getTexture() __asm__("cUIIcon_getTexture");
     void setTexture(int textureId) __asm__("cUIIcon_setTexture");
-    void setTileUV1(float x, float y) __asm__("cUIIcon_setTileUV1");
+    t2Vector getTileUV() __asm__("cUIIcon_getTileUV");
+    void setTileUV(t2Vector uv) __asm__("cUIIcon_setTileUV");
+    void setTileUV(float x, float y) __asm__("cUIIcon_setTileUV1");
     virtual void setUIData(tUIBaseObject* pObj) __asm__("cUIIcon_setUIData");
 };
 

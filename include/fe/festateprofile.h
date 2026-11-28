@@ -161,7 +161,8 @@ struct cFEStateProfileSelect : public cFEState {
     //   mpScreen: [U] onCreateScreen stores the screen
 
     // Methods bound to their retail symbols by asm labels.
-    void* cFEStateProfileSelect1() __asm__("cFEStateProfileSelect_cFEStateProfileSelect1");
+    cFEStateProfileSelect() __asm__("cFEStateProfileSelect_cFEStateProfileSelect");
+    cFEStateProfileSelect(cUIEngine* engine) __asm__("cFEStateProfileSelect_cFEStateProfileSelect1");
     virtual ~cFEStateProfileSelect();   // g++'s own symbol _$_21cFEStateProfileSelect (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateProfileSelect_onCreateScreen");
     virtual void onWidgetEvent(cUIThing* menu, unsigned int msg) __asm__("cFEStateProfileSelect_onWidgetEvent");

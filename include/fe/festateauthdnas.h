@@ -91,7 +91,7 @@ struct cFEStateAuthDNAS : public cFEStateNet {
 
     // Methods bound to their retail symbols by asm labels.
     cFEStateAuthDNAS(cUIEngine* pEngine, cFEStateNet* pParentState) __asm__("cFEStateAuthDNAS_cFEStateAuthDNAS");
-    void* cFEStateAuthDNAS1() __asm__("cFEStateAuthDNAS_cFEStateAuthDNAS1");
+    cFEStateAuthDNAS() __asm__("cFEStateAuthDNAS_cFEStateAuthDNAS1");
     virtual ~cFEStateAuthDNAS();   // g++'s own symbol _$_16cFEStateAuthDNAS (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateAuthDNAS_onCreateScreen");
     virtual bool onInputBegin(cUIInput* obj) __asm__("cFEStateAuthDNAS_onInputBegin");
@@ -103,6 +103,7 @@ struct cFEStateAuthDNAS : public cFEStateNet {
     int isOnlineState() __asm__("cFEStateAuthDNAS_isOnlineState__FPv");
     virtual int handleEvent(int msg, void* pParam) __asm__("cFEStateAuthDNAS_handleEvent");
     virtual bool onGainTransition(int) __asm__("cFEStateAuthDNAS_onGainTransition__FPv");
+    virtual void publishPresence() __asm__("cFEStateAuthDNAS_publishPresence__FPv");
 };
 
 CHECK_OFFSET(cFEStateAuthDNAS, mpAuth, 0x6D0);
@@ -151,7 +152,7 @@ struct cFEStateAuthDNASError : public cFEStateNet {
         unsigned short* pustrFooter, unsigned short* pustrTitle)
         __asm__("cFEStateAuthDNASError_cFEStateAuthDNASError");
     virtual ~cFEStateAuthDNASError();   // g++'s own symbol _$_21cFEStateAuthDNASError (the retail label renamed)
-    void* cFEStateAuthDNASError1() __asm__("cFEStateAuthDNASError_cFEStateAuthDNASError1");
+    cFEStateAuthDNASError() __asm__("cFEStateAuthDNASError_cFEStateAuthDNASError1");
     // onWidgetCreate stays a C function (cFEStateAuthDNASError_onWidgetCreate): declared first, it is the vtable's key
     // function, which keeps the vtable out of the units defining the other overrides
     virtual void onWidgetCreate(cUIThing* obj) __asm__("cFEStateAuthDNASError_onWidgetCreate");
@@ -163,6 +164,7 @@ struct cFEStateAuthDNASError : public cFEStateNet {
     int isOnlineState() __asm__("cFEStateAuthDNASError_isOnlineState__FPv");
     virtual int handleEvent(int msg, void* pParam) __asm__("cFEStateAuthDNASError_handleEvent");
     virtual void onCreateScreen() __asm__("cFEStateAuthDNASError_onCreateScreen");
+    virtual void publishPresence() __asm__("cFEStateAuthDNASError_publishPresence__FPv");
 };
 
 CHECK_OFFSET(cFEStateAuthDNASError, mpustrBody, 0x6D0);

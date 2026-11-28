@@ -97,7 +97,7 @@ struct cFEStateLobbyMenu : public cFEStateNet {
 
     // Methods bound to their retail symbols by asm labels.
     cFEStateLobbyMenu(cUIEngine* pEngine) __asm__("cFEStateLobbyMenu_cFEStateLobbyMenu");
-    void* cFEStateLobbyMenu1() __asm__("cFEStateLobbyMenu_cFEStateLobbyMenu1");
+    cFEStateLobbyMenu() __asm__("cFEStateLobbyMenu_cFEStateLobbyMenu1");
     virtual ~cFEStateLobbyMenu();   // g++'s own symbol _$_17cFEStateLobbyMenu (the retail label renamed)
     virtual void onPopupEvent(cUIState*pPopup, unsigned int Event) __asm__("cFEStateLobbyMenu_onPopupEvent");
     virtual void onCreateScreen() __asm__("cFEStateLobbyMenu_onCreateScreen");
@@ -112,7 +112,7 @@ struct cFEStateLobbyMenu : public cFEStateNet {
     void joinRoomByName(const char* roomName, void* password) __asm__("cFEStateLobbyMenu_joinRoomByName");
     void createRoom(const char* namePtr, char* channelName, const char* extraPtr)
         __asm__("cFEStateLobbyMenu_createRoom");
-    void* onNetEvent(int msgId, void* data) __asm__("cFEStateLobbyMenu_onNetEvent");
+    int onNetEvent(int msgId, void* data) __asm__("cFEStateLobbyMenu_onNetEvent");
     void handleErrorEvent(int msgId, void* data) __asm__("cFEStateLobbyMenu_handleErrorEvent");
     void handleJoinRoomError(void* msgPtr) __asm__("cFEStateLobbyMenu_handleJoinRoomError");
     void handleCreateRoomError(void* msgPtr) __asm__("cFEStateLobbyMenu_handleCreateRoomError");

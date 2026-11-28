@@ -476,37 +476,31 @@ void cFEStateTrophyRoom::purgeTextures()
 //100%
 INCLUDE_ASM("fe/festatetrophyroom", cFEStateRewardsRoom_cFEStateRewardsRoom);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self);
 extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, signed char a1);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 int cBENewPlayerInterface_getPlayerCharID(void* self, int index);
-extern void* cFEStateRewardsRoom_vtbl[];
 
 /**
  * Constructs the rewards-room state for a user (allocated as "cFEStateRewardsRoom", 80 bytes).
  *
- * Runs cUIState's constructor (cUIState_cUIState; @p engine reaches it untouched in the second argument register), stores
- * mHashName 46 and cFEStateRewardsRoom_vtbl, sets mUserNum to @p idx and mCtrlBits to that user's controller bits
- * (cFECustom_getPlayerCtrlMask on the engine's front end), +0x4C to @p inStore (On Tour mInStore) and +0x48 to the user's character
+ * Runs cUIState's constructor (cUIState_cUIState) with @p engine, stores mHashName 46 and cFEStateRewardsRoom_vtbl,
+ * sets mUserNum to @p idx and mCtrlBits to that user's controller bits (cFECustom_getPlayerCtrlMask on the engine's
+ * front end), +0x4C to @p inStore (On Tour mInStore) and +0x48 to the user's character
  * (cBENewPlayerInterface_getPlayerCharID; On Tour mCharID).
  *
  * @param engine  the UI engine (only passed on to cUIState's constructor)
  * @param idx  the user number
  * @param inStore  the in-store flag; the front end's factories pass 1
- * @return @p self
  */
-extern "C" void* cFEStateRewardsRoom_cFEStateRewardsRoom(cFEStateRewardsRoom* self, int engine, signed char idx, int inStore)
+cFEStateRewardsRoom::cFEStateRewardsRoom(cUIEngine* engine, signed char idx, int inStore) : cFEState(engine)
 {
-    cUIState_cUIState(self);
-    self->mHashName = 46;
-    VPTR_OF(cListNode, self) = cFEStateRewardsRoom_vtbl;
-    self->mUserNum = idx;
-    self->mCtrlBits = cFECustom_getPlayerCtrlMask((void*)self->mpEngine->mpCustom, idx);
-    self->mInStore = inStore;
-    self->mCharID = cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(cBE_getBE(), 1), self->mUserNum);
-    return ((void*)self);
+    mHashName = 46;
+    mUserNum = idx;
+    mCtrlBits = cFECustom_getPlayerCtrlMask((void*)mpEngine->mpCustom, idx);
+    mInStore = inStore;
+    mCharID = cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(cBE_getBE(), 1), mUserNum);
 }
 #endif
 

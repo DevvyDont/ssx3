@@ -84,7 +84,7 @@ struct cTexFlipModifier {
     };
 
     // Methods bound to their retail symbols by asm labels.
-    void* cTexFlipModifier1(cBxReplayFrame* obj) __asm__("cTexFlipModifier_cTexFlipModifier1");
+    cTexFlipModifier(cBxReplayFrame* obj) __asm__("cTexFlipModifier_cTexFlipModifier1");
     void setupTexFlip() __asm__("cTexFlipModifier_setupTexFlip");
     void setTexIndex(int i) __asm__("cTexFlipModifier_setTexIndex");
     void setupMaterialRecords() __asm__("cTexFlipModifier_setupMaterialRecords");

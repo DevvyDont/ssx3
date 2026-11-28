@@ -30,7 +30,8 @@ struct cFEStateMainMenu : public cFEState {
     char unk_056[0x2];                 // 0x056 padding
 
     // Methods bound to their retail symbols by asm labels.
-    void* cFEStateMainMenu1() __asm__("cFEStateMainMenu_cFEStateMainMenu1");
+    cFEStateMainMenu() __asm__("cFEStateMainMenu_cFEStateMainMenu");
+    cFEStateMainMenu(cUIEngine* engine) __asm__("cFEStateMainMenu_cFEStateMainMenu1");
     virtual ~cFEStateMainMenu();   // g++'s own symbol _$_16cFEStateMainMenu (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateMainMenu_onCreateScreen");
     virtual void onPreRender2D() __asm__("cFEStateMainMenu_onPreRender2D");

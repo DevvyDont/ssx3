@@ -101,23 +101,16 @@ void cFEStateSelectMultiplayerMode::onWidgetEvent(cUIThing* item, unsigned int m
 //100%
 INCLUDE_ASM("fe/festateselectmp", cFEStateMPCircuit_cFEStateMPCircuit);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self);
-extern void* cFEStateMPCircuit_vtbl[];
-
 /**
  * Constructs the multiplayer circuit state (allocated as "cFEStateMPCircuit", 72 bytes).
  *
- * Runs cUIState's constructor (cUIState_cUIState; the engine argument reaches it untouched in the second argument
- * register), then stores cFEStateMPCircuit_vtbl and mHashName 23.
+ * Runs cUIState's constructor (cUIState_cUIState) with @p engine, then stores cFEStateMPCircuit_vtbl and mHashName 23.
  *
- * @return @p self
+ * @param engine  the UI engine
  */
-extern "C" void* cFEStateMPCircuit_cFEStateMPCircuit(cFEStateMPCircuit* self)
+cFEStateMPCircuit::cFEStateMPCircuit(cUIEngine* engine) : cFEState(engine)
 {
-    cUIState_cUIState(self);
-    VPTR_OF(cListNode, self) = cFEStateMPCircuit_vtbl;
-    self->mHashName = 23;
-    return ((void*)self);
+    mHashName = 23;
 }
 #endif
 

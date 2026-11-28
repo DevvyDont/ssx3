@@ -22,6 +22,7 @@
 struct cMenuItem;
 struct cMenuSys;
 struct cFont;
+struct tARGB;
 
 struct cMenu {
     int NumItems;                    // 0x000 [P] getNumItems (lw 0x0); [R] zeroed by cMenu_cMenu; [U] item count in cMenu_addItem, cMenu_nextFocus (modulus)
@@ -42,6 +43,7 @@ struct cMenu {
     void prevFocus() __asm__("cMenu_prevFocus");
     int input() __asm__("cMenu_input");
     void render() __asm__("cMenu_render");
+    void drawBox(float* rect, const tARGB* col) __asm__("cMenu_drawBox");   // [R] vtable slot 8
     void drawBox1(void* rect, int on) __asm__("cMenu_drawBox1");
     void renderUpArrow(float* rect) __asm__("cMenu_renderUpArrow");
     void renderDownArrow(float* rect) __asm__("cMenu_renderDownArrow");
@@ -88,7 +90,6 @@ enum tMIGainFocus {
 // cRGBTitleMenuItem, cExpandMenuItem, ...; each derived constructor stores its own vtable at +0x10). Size 0x14: On
 // Tour's, and retail's methods reach the vptr at +0x10 (g++ 2.95 puts it after the members). Member names are EA's,
 // from On Tour's DWARF ([O]); [R] retail's constructor cMenuItem_cMenuItem; [U] how retail code uses the field.
-struct tARGB;
 struct tRect;
 
 struct cMenuItem {

@@ -44,6 +44,12 @@ struct cFEState : public cUIState {
     //   mCtrlBits: [U] setControllerFilter stores the mask of the controllers not taken by users 0 .. n-1 (sb)
     //   mScreens: [U] onGainFocus / onLoseFocus look "Menu" up on cList_first(&mScreens)
 
+    // Inline: every subclass constructor inlines them (they call cUIState's directly); retail's out-of-line copies
+    // cFEState_cFEState / cFEState_cFEState1 / cFEState_cFEState2 stay C functions.
+    cFEState() : cUIState(0) {}
+    cFEState(cUIEngine* engine) : cUIState(engine) {}
+    cFEState(cUIEngine* engine, cUIState* parent) : cUIState(engine, parent) {}
+
     // Methods bound to their retail symbols by asm labels.
     void setControllerFilter(signed char n) __asm__("cFEState_setControllerFilter");
     void setControllerMask(signed char userNum, signed char controllerNum) __asm__("cFEState_setControllerMask");

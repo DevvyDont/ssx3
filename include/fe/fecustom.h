@@ -46,6 +46,7 @@ struct cFECustom : public cUICustomInterface {
                                     //       getNextState reads it
 
     // Methods bound to their retail symbols by asm labels.
+    cFECustom(cUIEngine* owner) __asm__("cFECustom_cFECustom");
     void setPlayerCtrlMask(int index, int val) __asm__("cFECustom_setPlayerCtrlMask");
     unsigned char getPlayerCtrlMask(int index) __asm__("cFECustom_getPlayerCtrlMask");
     void * cFECustom1() __asm__("cFECustom_cFECustom1");

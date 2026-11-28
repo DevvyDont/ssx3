@@ -1033,22 +1033,16 @@ bool cFEStateMemCard::onInputBegin(cUIInput*)
 //100%
 INCLUDE_ASM("fe/fememcard", cFEStateLegal_cFEStateLegal1);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState1(void* self);
-extern char cFEStateLegal_vtbl[];
-
 /**
  * Constructs a legal-screen state: runs the cUIState constructor, clears +0x48 and stores cFEStateLegal_vtbl at +0x8.
  *
- * The cUIState(engine, parent) constructor cUIState_cUIState1 gets the caller's second and third argument registers
- * untouched (the C definition declares only @p self); +0x48 is On Tour's cFEStateLegal mDisplayTicks.
+ * The cUIState(engine, parent) constructor is cUIState_cUIState1; +0x48 is On Tour's cFEStateLegal mDisplayTicks.
  *
- * @return @p self
+ * @param engine  the UI engine
+ * @param parent  the parent state
  */
-extern "C" void* cFEStateLegal_cFEStateLegal1(cFEStateLegal* self)
+cFEStateLegal::cFEStateLegal(cUIEngine* engine, cUIState* parent) : cUIState(engine, parent)
 {
-    cUIState_cUIState1(self);
-    self->mDisplayTicks = 0;
-    VPTR_OF(cListNode, self) = (void**)cFEStateLegal_vtbl;
-    return ((void*)self);
+    mDisplayTicks = 0;
 }
 #endif

@@ -5,6 +5,7 @@
 #include "vtable.h"
 #include "object/deadnode.h"
 #include "object/instancenode.h"
+#include "world/worldview.h"
 #include "replay/bxreplayframe.h"
 
 //100%
@@ -576,15 +577,10 @@ void cInstanceNode::makeAnimMats(const t4Matrix*parent, t4Matrix*out)
 //100%
 INCLUDE_ASM("object/instancenode", cInstanceNode_getBoundBoxInfo);
 #ifdef SKIP_ASM
-struct sIbVec4
-{
-    float x, y, z, w;
-} __attribute__((aligned(16)));
-
 // PORT: PS2-only VU0 inline asm (vector subtract).
-static inline sIbVec4 IbSub(const sIbVec4& a, const sIbVec4& b)
+static inline t4Vector IbSub(const t4Vector& a, const t4Vector& b)
 {
-    sIbVec4 r;
+    t4Vector r;
     __asm__(
         "lqc2      $vf3, %1\n"
         "lqc2      $vf4, %2\n"
@@ -596,7 +592,7 @@ static inline sIbVec4 IbSub(const sIbVec4& a, const sIbVec4& b)
 }
 
 // PORT: PS2-only VU0 inline asm (dot product).
-static inline float IbDot(const sIbVec4& a, const sIbVec4& b)
+static inline float IbDot(const t4Vector& a, const t4Vector& b)
 {
     float r;
     int t;
@@ -626,39 +622,39 @@ static inline float IbSqrt(float v)
 /**
  * Reports the instance's bound box and the radius around the instance's position that holds all of it.
  *
- * box[0] and box[1] get the record's min (+0x60) and max (+0x6C) corners with w = 1; the radius is the
+ * The box gets the record's min (+0x60) and max (+0x6C) corners with w = 1; the radius is the
  * largest distance from the record's position (+0x40) to any of the box's eight corners.
  *
  * @param box     receives the min and max corners (On Tour tBoundBox&)
  * @param radius  receives the radius
  */
 // Writes the model's bounding box (min, max) and the radius of the sphere around its centre that holds every corner.
-extern "C" void cInstanceNode_getBoundBoxInfo(cInstanceNode* self, sIbVec4* box, float* radius)
+void cInstanceNode::getBoundBoxInfo(tBoundBox* box, float* radius)
 {
-    sIbVec4 point;
-    point.x = self->Instance->m_fvMin.m[0];
-    point.y = self->Instance->m_fvMin.m[1];
-    point.z = self->Instance->m_fvMin.m[2];
+    t4Vector point;
+    point.x = Instance->m_fvMin.m[0];
+    point.y = Instance->m_fvMin.m[1];
+    point.z = Instance->m_fvMin.m[2];
     point.w = 1.0f;
-    box[0] = point;
-    point.x = self->Instance->m_fvMax.m[0];
-    point.y = self->Instance->m_fvMax.m[1];
-    point.z = self->Instance->m_fvMax.m[2];
-    box[1] = point;
-    point = *(sIbVec4*)&self->Instance->m_fmTransform.m[3][0];
-    sIbVec4* mx = &box[1];
-    sIbVec4* ctr = &point;
+    box->MinPoint = point;
+    point.x = Instance->m_fvMax.m[0];
+    point.y = Instance->m_fvMax.m[1];
+    point.z = Instance->m_fvMax.m[2];
+    box->MaxPoint = point;
+    point = *(t4Vector*)&Instance->m_fmTransform.m[3][0];
+    t4Vector* mx = &box->MaxPoint;
+    t4Vector* ctr = &point;
     float best = 0.0f;
     for (int i = 0; i < 8; i++) {
-        float x = (i & 1) ? box[0].x : mx->x;
-        float y = (i & 2) ? box[0].y : mx->y;
-        float z = (i & 4) ? box[0].z : mx->z;
-        sIbVec4 corner;
+        float x = (i & 1) ? box->MinPoint.x : mx->x;
+        float y = (i & 2) ? box->MinPoint.y : mx->y;
+        float z = (i & 4) ? box->MinPoint.z : mx->z;
+        t4Vector corner;
         corner.x = x;
         corner.y = y;
         corner.z = z;
         corner.w = 1.0f;
-        sIbVec4 delta = IbSub(corner, *ctr);
+        t4Vector delta = IbSub(corner, *ctr);
         float distSq = IbDot(delta, delta);
         if (best < distSq) best = distSq;
     }

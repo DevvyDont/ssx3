@@ -494,15 +494,8 @@ struct cMenuItem_textRender1_sVec3 {
 extern cMenuItem_textRender1_sVec3 kTextSelectedColor;
 extern cMenuItem_textRender1_sVec3 kTextUnselectedColor;
 
-struct cMenuItem_textRender1_sColor {
-    float a;
-    float r;
-    float g;
-    float b;
-};
-
 extern "C" void* cMenuItem_textRender(void* self, int a1, const char* a2, const char* a3, void* a4, char* style,
-        cMenuItem_textRender1_sColor* col);
+        tARGB* col);
 
 // PORT: the unit's 4-arg declaration of cMenuItem_textRender1 is wrong: the body reads $8 (5th arg).
 void* cMenuItem_textRender1_5(void*, int, const char*, const char*, void*) __asm__("cMenuItem_textRender1");
@@ -525,11 +518,11 @@ void* cMenuItem::textRender1(int rect, const char* leftText, const char* centerT
     int focused = this == ((cMenu*)(*(void**)this))->getFocusItem();
     char* style = focused ? kBoxSelectedColor : kBoxUnselectedColor;
     cMenuItem_textRender1_sVec3* textRgb = focused ? &kTextSelectedColor : &kTextUnselectedColor;
-    cMenuItem_textRender1_sColor textColor;
-    textColor.a = 1.0f;
-    textColor.r = textRgb->x;
-    textColor.g = textRgb->y;
-    textColor.b = textRgb->z;
+    tARGB textColor;
+    textColor.A = 1.0f;
+    textColor.R = textRgb->x;
+    textColor.G = textRgb->y;
+    textColor.B = textRgb->z;
     return cMenuItem_textRender(this, rect, leftText, centerText, rightText, style, &textColor);
 }
 #endif
@@ -1041,24 +1034,24 @@ static inline void cMenu_drawBox_setF8_5(sDrawState* state, int v)
  * the borders and its middle 0.5 for the rest. Restores the bit field at the end. cMenu's vtable slot 8.
  *
  * @param rect  the box (x, y, w, h)
- * @param col  the box colour, a tARGB (a, r, g, b)
+ * @param col  the box colour
  */
-extern "C" void cMenu_drawBox(cMenu* self, float* rect, cMenuItem_textRender1_sColor* col)
+void cMenu::drawBox(float* rect, const tARGB* col)
 {
     tBxVertex quadVerts[4];
     int i;
     for (i = 0; i < 4; i++) {
-        quadVerts[i].a = (int)(col->a * 128.0f);
-        quadVerts[i].r = (int)(col->r * 128.0f);
-        quadVerts[i].g = (int)(col->g * 128.0f);
-        quadVerts[i].b = (int)(col->b * 128.0f);
+        quadVerts[i].a = (int)(col->A * 128.0f);
+        quadVerts[i].r = (int)(col->R * 128.0f);
+        quadVerts[i].g = (int)(col->G * 128.0f);
+        quadVerts[i].b = (int)(col->B * 128.0f);
         quadVerts[i].one = 1.0f;
     }
     int old = cMenu_drawBox_getF8_5(GrMan->m_pCurrentDrawState);
     cMenu_drawBox_setF8_5(GrMan->m_pCurrentDrawState, old - 2);
     GrMan->m_pCurrentDrawState->m_bitGroups[1] =
         ((int)GrMan->m_pCurrentDrawState->m_bitGroups[1] & ~0x7C) | (5 << 2);
-    int id = self->MenuSys->BoxTexture;
+    int id = MenuSys->BoxTexture;
     GrMan->m_pCurrentDrawState->m_textureState.m_texid[0] = id;
     float pieceRect[4];
     float pieceUv[4];
@@ -4187,12 +4180,12 @@ void cTextMenuItem::render(float* rect)
     }
     cMenuItem_textRender1_sVec3* col =
         ((void*)this) == Menu->getFocusItem() ? &kTextSelectedColor : &kTextUnselectedColor;
-    cMenuItem_textRender1_sColor textColor;
-    textColor.a = 1.0f;
-    textColor.r = col->x;
-    textColor.g = col->y;
-    textColor.b = col->z;
-    *(cMenuItem_textRender1_sColor*)Menu->MenuSys->Font->Color = textColor;
+    tARGB textColor;
+    textColor.A = 1.0f;
+    textColor.R = col->x;
+    textColor.G = col->y;
+    textColor.B = col->z;
+    *(tARGB*)Menu->MenuSys->Font->Color = textColor;
     // Same-layout cast: cFont::ShadowOffset is On Tour's t2Vector, kept as float[2] in render/font.h.
     *(t2Vector*)Menu->MenuSys->Font->ShadowOffset = t2Vector(2.0f, 2.0f);
     char* label = (char*)Caption;
@@ -4224,9 +4217,9 @@ void cTextMenuItem::render(float* rect)
         cursorVerts[0].v = zero;
         cursorVerts[0].u = zero;
         cursorVerts[0].one = one;
-        cursorVerts[0].r = (int)(textColor.r * 127.0f);
-        cursorVerts[0].g = (int)(textColor.g * 127.0f);
-        cursorVerts[0].b = (int)(textColor.b * 127.0f);
+        cursorVerts[0].r = (int)(textColor.R * 127.0f);
+        cursorVerts[0].g = (int)(textColor.G * 127.0f);
+        cursorVerts[0].b = (int)(textColor.B * 127.0f);
         cursorVerts[0].a = 0x7F;
         cursorVerts[0].p = vertexPos;
         vertexPos.x = x1;
@@ -4451,12 +4444,12 @@ void cColorMenuItem::render(float* rect)
     float textX = barX - 16.0f;
     cMenuItem_textRender1_sVec3* col =
         ((void*)this) == Menu->getFocusItem() ? &kTextSelectedColor : &kTextUnselectedColor;
-    cMenuItem_textRender1_sColor textClr;
-    textClr.a = 1.0f;
-    textClr.r = col->x;
-    textClr.g = col->y;
-    textClr.b = col->z;
-    *(cMenuItem_textRender1_sColor*)Menu->MenuSys->Font->Color = textClr;
+    tARGB textClr;
+    textClr.A = 1.0f;
+    textClr.R = col->x;
+    textClr.G = col->y;
+    textClr.B = col->z;
+    *(tARGB*)Menu->MenuSys->Font->Color = textClr;
     // Same-layout cast: cFont::ShadowOffset is On Tour's t2Vector, kept as float[2] in render/font.h.
     *(t2Vector*)Menu->MenuSys->Font->ShadowOffset = t2Vector(2.0f, 2.0f);
     cFont_text(Menu->MenuSys->Font, rect[0] + 16.0f, rect[1] + 6.0f - 1.0f,
@@ -4541,19 +4534,19 @@ void cColorMenuItem::render(float* rect)
     GrMan->RenderTriStrip(4, verts, 0);
 
     float mx = barRect.X + barRect.W * colorChannel(Color, Adjust);
-    verts[0].r = (int)(textClr.r * 128.0f);
-    verts[0].g = (int)(textClr.g * 128.0f);
-    verts[0].b = (int)(textClr.b * 128.0f);
+    verts[0].r = (int)(textClr.R * 128.0f);
+    verts[0].g = (int)(textClr.G * 128.0f);
+    verts[0].b = (int)(textClr.B * 128.0f);
     vertPos.x = mx - 5.0f; vertPos.y = barRect.Y - 7.0f; vertPos.z = 0.0f; vertPos.w = 1.0f;
     verts[0].p = vertPos;
-    verts[1].r = (int)(textClr.r * 128.0f);
-    verts[1].g = (int)(textClr.g * 128.0f);
-    verts[1].b = (int)(textClr.b * 128.0f);
+    verts[1].r = (int)(textClr.R * 128.0f);
+    verts[1].g = (int)(textClr.G * 128.0f);
+    verts[1].b = (int)(textClr.B * 128.0f);
     vertPos.x = mx; vertPos.y = barRect.Y - 2.0f; vertPos.z = 0.0f; vertPos.w = 1.0f;
     verts[1].p = vertPos;
-    verts[2].r = (int)(textClr.r * 128.0f);
-    verts[2].g = (int)(textClr.g * 128.0f);
-    verts[2].b = (int)(textClr.b * 128.0f);
+    verts[2].r = (int)(textClr.R * 128.0f);
+    verts[2].g = (int)(textClr.G * 128.0f);
+    verts[2].b = (int)(textClr.B * 128.0f);
     vertPos.x = mx + 5.0f; vertPos.y = barRect.Y - 7.0f; vertPos.z = 0.0f; vertPos.w = 1.0f;
     verts[2].p = vertPos;
     GrMan->RenderTriStrip(3, verts, 0);

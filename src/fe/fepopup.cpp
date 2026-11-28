@@ -28,10 +28,8 @@
 //100%
 INCLUDE_ASM("fe/fepopup", cScreenPopup_cScreenPopup);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState1(void* self, void* engine, void* owner);
 extern "C" void cPopupInfo_cPopupInfo(void* self);
 extern "C" void memset(void* dst, int c, int n);
-extern void* cScreenPopup_vtbl[];
 extern int cBXString_EmptyString;
 // A t3Vector with EA's inline constructor t3Vector(float, float, float) (ours has none): built in a temporary on the
 // stack and copied, as retail does.
@@ -58,54 +56,50 @@ extern tARGB gPopupBlack;
  *
  * @param engine  the UI engine that owns the state
  * @param owner  the parent state that receives the popup's events (mpParentState)
- * @return @p self
  */
-extern "C" void* cScreenPopup_cScreenPopup(cScreenPopup* self, cUIEngine* engine, cUIState* owner)
+cScreenPopup::cScreenPopup(cUIEngine* engine, cUIState* owner) : cUIState(engine, owner)
 {
-    cUIState_cUIState1(self, engine, owner);
-    VPTR_OF(cListNode, self) = cScreenPopup_vtbl;
-    cPopupInfo_cPopupInfo((char*)&self->info);
+    cPopupInfo_cPopupInfo((char*)&info);
     int defaultStr = cBXString_EmptyString;
-    self->mszInputText.Str = (char*)defaultStr;
-    self->mszStaticText.Str = (char*)defaultStr;
-    self->miDefaultOption = -1;
-    self->mpKeyboard = 0;
-    self->mbShowing = 0;
-    self->mbFirstGainTran = 0;
-    self->meType = 0;
-    self->mbPassUpdate = 0;
-    self->miLayerOffset = 0;
+    mszInputText.Str = (char*)defaultStr;
+    mszStaticText.Str = (char*)defaultStr;
+    miDefaultOption = -1;
+    mpKeyboard = 0;
+    mbShowing = 0;
+    mbFirstGainTran = 0;
+    meType = 0;
+    mbPassUpdate = 0;
+    miLayerOffset = 0;
     for (int j = 0; j < 5; j++)
-        memset(&self->mtConfirmation[j], 0, sizeof(tConfirmElement));
-    self->mbReceivePrev = 1;
-    self->mpBackGroundWhite = 0;
-    self->mpBackGroundRed = 0;
-    self->mpMenu = 0;
-    self->mpButtonGroup = 0;
-    self->mpMessageText = 0;
-    self->mpPostText = 0;
-    self->mpTitleText = 0;
-    self->mpEnterBox = 0;
-    self->mpTextBoxPair = 0;
-    self->mpStaticBox = 0;
-    self->mpEnterBoxBackground = 0;
-    self->mpBackGroundGreyFade = 0;
-    self->mpBackGroundLarge = 0;
-    self->mpBackGroundLargeOutline = 0;
-    self->mpBackGroundSmall = 0;
-    self->mpBackGroundSmallOutline = 0;
-    self->mpBackGroundShadow = 0;
-    self->mpBackGroundBlack = 0;
+        memset(&mtConfirmation[j], 0, sizeof(tConfirmElement));
+    mbReceivePrev = 1;
+    mpBackGroundWhite = 0;
+    mpBackGroundRed = 0;
+    mpMenu = 0;
+    mpButtonGroup = 0;
+    mpMessageText = 0;
+    mpPostText = 0;
+    mpTitleText = 0;
+    mpEnterBox = 0;
+    mpTextBoxPair = 0;
+    mpStaticBox = 0;
+    mpEnterBoxBackground = 0;
+    mpBackGroundGreyFade = 0;
+    mpBackGroundLarge = 0;
+    mpBackGroundLargeOutline = 0;
+    mpBackGroundSmall = 0;
+    mpBackGroundSmallOutline = 0;
+    mpBackGroundShadow = 0;
+    mpBackGroundBlack = 0;
     for (int i = 0; i < 5; i++)
-        self->mpOptions[i] = 0;
-    self->meBackgroundType = 0;
-    self->mvCurrentScale = t3VectorInit(1.0f, 1.0f, 1.0f);
-    self->mbCenterOptions = 0;
-    self->mbCenterText = 0;
-    self->mtHighlightedColor = gPopupWhite;
-    self->mtUnhighlightColor = gPopupBlack;
-    self->miMaxChars = 0x3F;
-    return ((void*)self);
+        mpOptions[i] = 0;
+    meBackgroundType = 0;
+    mvCurrentScale = t3VectorInit(1.0f, 1.0f, 1.0f);
+    mbCenterOptions = 0;
+    mbCenterText = 0;
+    mtHighlightedColor = gPopupWhite;
+    mtUnhighlightColor = gPopupBlack;
+    miMaxChars = 0x3F;
 }
 #endif
 
@@ -3148,10 +3142,8 @@ void cBuyPopupInfo::initBuyBolt(int boltName, int cost, int money)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/fepopup", cUIStateBuyPopup_cUIStateBuyPopup);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState1(void* self, void* engine, void* owner);
 extern "C" void cBuyPopupInfo_clear(cBuyPopupInfo* self);
 extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, signed char a1);
-extern void* cUIStateBuyPopup_vtbl[];
 
 /**
  * Constructs the buy-confirmation popup state for one user.
@@ -3163,21 +3155,17 @@ extern void* cUIStateBuyPopup_vtbl[];
  * @param engine  the UI engine (On Tour pEngine)
  * @param owner  the parent state (On Tour pParentState)
  * @param idx  the user the popup belongs to (On Tour userNum)
- * @return @p self
  */
-extern "C" void* cUIStateBuyPopup_cUIStateBuyPopup(cUIStateBuyPopup* self, cUIEngine* engine, cUIState* owner, signed char idx)
+cUIStateBuyPopup::cUIStateBuyPopup(cUIEngine* engine, cUIState* owner, signed char idx) : cFEState(engine, owner)
 {
-    cUIState_cUIState1(self, engine, owner);
-    VPTR_OF(cListNode, self) = cUIStateBuyPopup_vtbl;
-    self->mInfo.clear();
-    self->mUserNum = idx;
-    self->mHashName = 7;
-    void* custom = (void*)self->mpEngine->mpCustom;
+    mInfo.clear();
+    mUserNum = idx;
+    mHashName = 7;
+    void* custom = (void*)mpEngine->mpCustom;
     if (custom != 0) {
-        self->mCtrlBits = cFECustom_getPlayerCtrlMask(custom, idx);
+        mCtrlBits = cFECustom_getPlayerCtrlMask(custom, idx);
     }
-    self->mInfo.clear();
-    return ((void*)self);
+    mInfo.clear();
 }
 #endif
 
@@ -3417,12 +3405,10 @@ void cUIStateBuyPopup::initBuyAttributes(int pAttrName, int cost, int money)
 //100%
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_cKeyboardPopup);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState1(void* self, void* engine, void* owner);
 extern "C" void cBXString_Reset(void* self);
 extern "C" void cKeyboardPopup_fillSelectableKeys(cKeyboardPopup* self);
 extern int cBXString_EmptyString;
 extern void* Keyboard;
-extern void* cKeyboardPopup_vtbl[];
 
 /**
  * Constructs the on-screen keyboard popup: caps on, cursor at key 29, a 63-character limit and the default key set.
@@ -3437,48 +3423,45 @@ extern void* cKeyboardPopup_vtbl[];
  * @param owner  the parent state (On Tour pParentState)
  * @param Password  nonzero for a password entry (On Tour Password; stored in mbPassword)
  * @param CtrlBits  the controller bits (On Tour CtrlBits; stored in mCtrlBits)
- * @return @p self
  */
-extern "C" void* cKeyboardPopup_cKeyboardPopup(cKeyboardPopup* self, cUIEngine* engine, cUIState* owner, int Password, unsigned char CtrlBits)
+cKeyboardPopup::cKeyboardPopup(cUIEngine* engine, cUIState* owner, int Password, unsigned char CtrlBits)
+    : cUIState(engine, owner)
 {
-    cUIState_cUIState1(self, engine, owner);
     int defaultStr = cBXString_EmptyString;
-    self->mCtrlBits = CtrlBits;
-    self->mbPassword = Password;
-    self->mbSetInputText = 0;
-    self->mbTransistionDone = 0;
-    self->mbPopOnEnd = 1;
-    self->miMinCharacters = 0;
-    self->mbShiftOn = 0;
-    self->mbCapsOn = 1;
-    self->mszEditString[0] = 0;
-    self->miCursorPos = 0;
-    self->miViewableStartIndex = 0;
-    self->miViewableEndIndex = 0;
-    self->mbClearOnFirst = 0;
-    self->mbDisableForFirst = 0;
-    VPTR_OF(cListNode, self) = cKeyboardPopup_vtbl;
-    self->miCurrentKey = 29;
-    self->mszStatic.Str = (char*)defaultStr;
-    self->miMaxCharacters = 0x3F;
-    cBXString_Reset(&self->mszStatic);
+    mCtrlBits = CtrlBits;
+    mbPassword = Password;
+    mbSetInputText = 0;
+    mbTransistionDone = 0;
+    mbPopOnEnd = 1;
+    miMinCharacters = 0;
+    mbShiftOn = 0;
+    mbCapsOn = 1;
+    mszEditString[0] = 0;
+    miCursorPos = 0;
+    miViewableStartIndex = 0;
+    miViewableEndIndex = 0;
+    mbClearOnFirst = 0;
+    mbDisableForFirst = 0;
+    miCurrentKey = 29;
+    mszStatic.Str = (char*)defaultStr;
+    miMaxCharacters = 0x3F;
+    cBXString_Reset(&mszStatic);
     cUsbKeyboard* bx = (cUsbKeyboard*)Keyboard;
-    self->meSkipState = 2;
-    self->miLastKey = 43;
-    self->meType = 1;
-    self->mpustrStatic = 0;
-    self->muiStatic = (unsigned int)0;
-    self->meLastDirection = 0;
-    self->mbReferEventsToParent = 0;
-    self->mpBackCompact = 0;
-    self->mpBackRegular = 0;
-    self->mpBackExpand = 0;
+    meSkipState = 2;
+    miLastKey = 43;
+    meType = 1;
+    mpustrStatic = 0;
+    muiStatic = (unsigned int)0;
+    meLastDirection = 0;
+    mbReferEventsToParent = 0;
+    mpBackCompact = 0;
+    mpBackRegular = 0;
+    mpBackExpand = 0;
     if (((void*)bx) != 0)
-        self->mbCapsOn = (bx->mSlots[0].mFlags >> 1) & 1;
-    self->fillSelectableKeys();
-    self->mbCallParentsUpdate = 0;
-    self->mbAcceptText = 0;
-    return ((void*)self);
+        mbCapsOn = (bx->mSlots[0].mFlags >> 1) & 1;
+    fillSelectableKeys();
+    mbCallParentsUpdate = 0;
+    mbAcceptText = 0;
 }
 #endif
 

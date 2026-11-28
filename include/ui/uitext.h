@@ -89,6 +89,7 @@ struct cUIText : public cUIThing {
     unsigned short mLineSize;        // 0x0BA [O]; [R] = 0; [U] = mNumLines when there are 2+ lines (cUIText_setUnicodeStringPrivate)
 
     // Methods bound to their retail symbols by asm labels.
+    void getTextExtent(t3Vector* out) __asm__("cUIText_getTextExtent");
     virtual ~cUIText();   // g++'s own symbol _$_7cUIText (the retail label renamed)
     void render2D(float x, float y) __asm__("cUIText_render2D");
     void deleteText() __asm__("cUIText_deleteText");

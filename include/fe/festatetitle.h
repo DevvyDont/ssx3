@@ -24,6 +24,7 @@ struct cFEStateTitle : public cFEState {
     int mNumTicksIdle;              // 0x048 [O]
 
     // Methods bound to their retail symbols by asm labels.
+    cFEStateTitle() __asm__("cFEStateTitle_cFEStateTitle");
     void* cFEStateTitle1() __asm__("cFEStateTitle_cFEStateTitle1");
     virtual ~cFEStateTitle();   // g++'s own symbol _$_13cFEStateTitle (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateTitle_onCreateScreen");

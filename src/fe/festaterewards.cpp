@@ -1565,17 +1565,14 @@ extern void* cFEStateRewardGalleryTradingCards_vtbl[];
  * @param idx     user number
  * @param inStore      nonzero when opened from the lodge (cFECustom_getNextState passes gInLodge); cFEStateRewardGalleryBase_cFEStateRewardGalleryBase then sets
  *                the store number (+0x8F0) from the player's last hub
- * @return @p self
  */
-extern "C" void* cFEStateRewardGalleryTradingCards_cFEStateRewardGalleryTradingCards(cFEStateRewardGalleryTradingCards* self, cUIEngine* engine, signed char idx, int inStore)
+cFEStateRewardGalleryTradingCards::cFEStateRewardGalleryTradingCards(cUIEngine* engine, signed char idx, int inStore)
+    : cFEStateRewardGalleryBase(engine, idx, inStore, 4)
 {
-    cFEStateRewardGalleryBase_cFEStateRewardGalleryBase(self, engine, idx, inStore, 4);
-    VPTR_OF(cListNode, self) = cFEStateRewardGalleryTradingCards_vtbl;
-    self->mpDBTradingCards = 0;
+    mpDBTradingCards = 0;
     for (int i = 115; i >= 0; i--) {
-        self->mpTradingCards[i] = 0;
+        mpTradingCards[i] = 0;
     }
-    return ((void*)self);
 }
 #endif
 
@@ -1690,17 +1687,14 @@ extern void* cFEStateRewardGalleryConceptArts_vtbl[];
  * @param idx     user number
  * @param inStore      nonzero when opened from the lodge (cFECustom_getNextState passes gInLodge); cFEStateRewardGalleryBase_cFEStateRewardGalleryBase then sets
  *                the store number (+0x8F0) from the player's last hub
- * @return @p self
  */
-extern "C" void* cFEStateRewardGalleryConceptArts_cFEStateRewardGalleryConceptArts(cFEStateRewardGalleryConceptArts* self, cUIEngine* engine, signed char idx, int inStore)
+cFEStateRewardGalleryConceptArts::cFEStateRewardGalleryConceptArts(cUIEngine* engine, signed char idx, int inStore)
+    : cFEStateRewardGalleryBase(engine, idx, inStore, 5)
 {
-    cFEStateRewardGalleryBase_cFEStateRewardGalleryBase(self, engine, idx, inStore, 5);
-    VPTR_OF(cListNode, self) = cFEStateRewardGalleryConceptArts_vtbl;
-    self->mpDBConceptArts = 0;
+    mpDBConceptArts = 0;
     for (int i = 99; i >= 0; i--) {
-        self->mpConceptArts[i] = 0;
+        mpConceptArts[i] = 0;
     }
-    return ((void*)self);
 }
 #endif
 
@@ -2047,9 +2041,6 @@ void cFEStateRewardGalleryToys::purgeRewards()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryCheatChars_cFEStateRewardGalleryCheatChars);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateRewardGalleryBase_cFEStateRewardGalleryBase(void* self, void* engine, signed char idx, int a3, int kind);
-extern void* cFEStateRewardGalleryCheatChars_vtbl[];
-
 /**
  * Constructs the cheat-character reward gallery (reward type kRewardCheatChar), which cFECustom_getNextState allocates
  * (2712 bytes) under the tag "cFEStateRewardGalleryCheatChars".
@@ -2063,17 +2054,14 @@ extern void* cFEStateRewardGalleryCheatChars_vtbl[];
  * @param idx     user number
  * @param inStore      nonzero when opened from the lodge (cFECustom_getNextState passes gInLodge); cFEStateRewardGalleryBase_cFEStateRewardGalleryBase then sets
  *                the store number (+0x8F0) from the player's last hub
- * @return @p self
  */
-extern "C" void* cFEStateRewardGalleryCheatChars_cFEStateRewardGalleryCheatChars(cFEStateRewardGalleryCheatChars* self, cUIEngine* engine, signed char idx, int inStore)
+cFEStateRewardGalleryCheatChars::cFEStateRewardGalleryCheatChars(cUIEngine* engine, signed char idx, int inStore)
+    : cFEStateRewardGalleryBase(engine, idx, inStore, 8)
 {
-    cFEStateRewardGalleryBase_cFEStateRewardGalleryBase(self, engine, idx, inStore, 8);
-    VPTR_OF(cListNode, self) = cFEStateRewardGalleryCheatChars_vtbl;
-    self->mpDBCheatChars = 0;
+    mpDBCheatChars = 0;
     for (int i = 27; i >= 0; i--) {
-        self->mpCheatChars[i] = 0;
+        mpCheatChars[i] = 0;
     }
-    return ((void*)self);
 }
 #endif
 
@@ -2155,18 +2143,11 @@ const cTextureElement* cFEStateRewardGalleryCheatChars::getTextureElement(int i)
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStatePreviewReward_cFEStatePreviewReward);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState1(void* self, void* engine, void* owner);
 extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, signed char a1);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 int cBENewPlayerInterface_getPlayerCharID(void* self, int player);
-extern void* cFEStatePreviewReward_vtbl[];
-struct sRewardState_1AA0 {
-    char pad_0x0[0x48];
-    int a[3];   // 0x48
-    int b[3];   // 0x54
-};
 
 /**
  * Constructs the reward preview state (vtable cFEStatePreviewReward_vtbl, state id 0x30) for a user.
@@ -2180,29 +2161,26 @@ struct sRewardState_1AA0 {
  * @param engine  the UI engine
  * @param owner   the parent state (the reward gallery)
  * @param player  user number
- * @return @p self
  */
-extern "C" void* cFEStatePreviewReward_cFEStatePreviewReward(cFEStatePreviewReward* self, cUIEngine* engine, cUIState* owner, int player)
+cFEStatePreviewReward::cFEStatePreviewReward(cUIEngine* engine, cUIState* owner, signed char player)
+    : cFEState(engine, owner)
 {
     signed char idx = player;
     int i;
-    cUIState_cUIState1(self, engine, owner);
-    self->mHashName = 0x30;
-    VPTR_OF(cListNode, self) = cFEStatePreviewReward_vtbl;
-    self->mUserNum = idx;
-    self->mCtrlBits = cFECustom_getPlayerCtrlMask((void*)self->mpEngine->mpCustom, idx);
+    mHashName = 0x30;
+    mUserNum = idx;
+    mCtrlBits = cFECustom_getPlayerCtrlMask((void*)mpEngine->mpCustom, idx);
     for (i = 0; i < 3; i++) {
-        ((sRewardState_1AA0*)self)->a[i] = 0;
-        ((sRewardState_1AA0*)self)->b[i] = 0;
+        mpIcon[i] = 0;
+        mpGroup[i] = 0;
     }
-    self->mpReward = 0;
-    self->mCharID = cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(cBE_getBE(), 1),
-                                                                         self->mUserNum);
-    self->mRewardType = -1;
-    self->mTextureFileIndex = -1;
-    self->mTextureID = -1;
-    self->mOrientation = -1;
-    return ((void*)self);
+    mpReward = 0;
+    mCharID = cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(cBE_getBE(), 1),
+                                                                         mUserNum);
+    mRewardType = -1;
+    mTextureFileIndex = -1;
+    mTextureID = -1;
+    mOrientation = -1;
 }
 #endif
 
@@ -2639,9 +2617,7 @@ void cFEStatePreviewReward::updateTextureLoad()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateVideoPlayer_cFEStateVideoPlayer);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState1(void* self, void* engine, void* owner);
 extern "C" void tMoviePlayOptions_SetDefaults(void* p);
-extern void* cFEStateVideoPlayer_vtbl[];
 
 /**
  * Constructs the full-screen video player state (state id 6, vtable cFEStateVideoPlayer_vtbl) used for reward videos and bonus
@@ -2653,31 +2629,27 @@ extern void* cFEStateVideoPlayer_vtbl[];
  * points its first two words at the two file-name buffers. cFEStateRewardGalleryBase_showReward and
  * cFEStateBonusMaterial_onWidgetEvent allocate it (640 bytes) under the tag "cFEStateVideoPlayer".
  *
- * @param vself   the memory for the state
  * @param engine  the UI engine
  * @param owner   the parent state
  * @param player  user number
- * @return @p vself
  */
-extern "C" void* cFEStateVideoPlayer_cFEStateVideoPlayer(cFEStateVideoPlayer* vself, cUIEngine* engine, cUIState* owner, signed char player)
+cFEStateVideoPlayer::cFEStateVideoPlayer(cUIEngine* engine, cUIState* owner, signed char player)
+    : cFEState(engine, owner)
 {
-    cUIState_cUIState1(((char*)vself), engine, owner);
-    char* title = vself->mVideoFileName;
-    char* body = vself->mAudioFileName;
-    vself->mUserNum = player;
+    char* title = mVideoFileName;
+    char* body = mAudioFileName;
+    mUserNum = player;
     title[0] = 0;
     body[0] = 0;
-    vself->mUpdatedOnce = 0;
-    vself->mRenderOnce = 0;
-    vself->mStopPending = 0;
-    vself->mpMoviePlayer = 0;
-    VPTR_OF(cListNode, vself) = cFEStateVideoPlayer_vtbl;
-    vself->mHashName = 6;
-    vself->mInterruptible = 1;
-    tMoviePlayOptions_SetDefaults(&vself->mOptions);
-    *(char**)&vself->mOptions = title;
-    vself->mOptions.sAudioFileName = (const char*)body;
-    return ((char*)vself);
+    mUpdatedOnce = 0;
+    mRenderOnce = 0;
+    mStopPending = 0;
+    mpMoviePlayer = 0;
+    mHashName = 6;
+    mInterruptible = 1;
+    tMoviePlayOptions_SetDefaults(&mOptions);
+    *(char**)&mOptions = title;
+    mOptions.sAudioFileName = (const char*)body;
 }
 #endif
 

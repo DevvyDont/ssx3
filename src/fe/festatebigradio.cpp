@@ -957,7 +957,6 @@ extern char str_cFEStateOnlineMainMenu[];
 extern char str_11[];
 extern char str_21[];
 
-
 struct sRadioMsg_41B0 {
     char pad0[8];
     int panel;           // 0x8
@@ -968,7 +967,7 @@ struct sRadioMsg_41B0 {
 /**
  * Handles the online messages of the bragging-rights screen (vtable word 63, cFEStateNet entry 31).
  *
- * 251 selects row @p data's idx in the given panel's menu. 252 finds the list entry whose data is the message's key in
+ * 251 selects the data's row idx in the given panel's menu. 252 finds the list entry whose data is the message's key in
  * the given panel's list idx, selects it and stores the value for the row's rule (+0x738 table; cFEStateBraggingRights_updateBE) unless
  * the rule is kNoRule. 253 locks the panel (cBraggingRightsMenu_setConfirmed with 1) and refreshes the wait labels
  * (cFEStateBraggingRights_updateConfirmedState). 254 unlocks it, recolours it (cBraggingRightsMenu_setEnableItem),
@@ -977,61 +976,64 @@ struct sRadioMsg_41B0 {
  * else a new online main menu (1744 bytes). Others go to cFEStateNet_onNetEvent.
  *
  * @param msg   the message
- * @param data  the message data (+0x8 panel, +0xC row or list index, +0x10 key)
+ * @param baseData  the message data (+0x8 panel, +0xC row or list index, +0x10 key)
  * @return 0, or cFEStateNet_onNetEvent's result for other messages
  */
-extern "C" int cFEStateBraggingRights_onNetEvent(cFEStateBraggingRights* self, int msg, sRadioMsg_41B0* data)
+int cFEStateBraggingRights::onNetEvent(int msg, void* baseData)
 {
+    sRadioMsg_41B0* data = (sRadioMsg_41B0*)baseData;
     switch (msg) {
     case 251:
-        cUIMenu_setSelectedByIndex_41B0(((void*)(((&self->mMenuCtrl[0])))[data->panel].mpPlayerMenu), *(unsigned char*)&data->idx);
+        cUIMenu_setSelectedByIndex_41B0(((void*)(((&mMenuCtrl[0])))[data->panel].mpPlayerMenu),
+                                        *(unsigned char*)&data->idx);
         break;
     case 252: {
         unsigned char out;
-        void* item = (&(((&self->mMenuCtrl[0])))[data->panel].mpListBox[0])[data->idx];
+        void* item = (&(((&mMenuCtrl[0])))[data->panel].mpListBox[0])[data->idx];
         if (!cUIListBox_getEntryByData_41B0(item, data->key, &out)) {
             break;
         }
         cUIListBox_setCurrentEntryByIndex_41B0(item, out);
-        int slot = cBraggingRightsMenu_findListBoxP_41B0(&(((&self->mMenuCtrl[0])))[data->panel], item);
-        int which = ((signed char*)self->mpGameEventMapping)[slot];
+        int slot = cBraggingRightsMenu_findListBoxP_41B0(&(((&mMenuCtrl[0])))[data->panel], item);
+        int which = ((signed char*)mpGameEventMapping)[slot];
         if (which == cFEStateBraggingRights::kNoRule) {
             break;
         }
         int panel = data->panel;
-        self->updateBE(panel, which, cUIListBox_getCurrentEntryData_41B0(item));
+        updateBE(panel, which, cUIListBox_getCurrentEntryData_41B0(item));
         break;
     }
     case 253:
-        cBraggingRightsMenu_setConfirmed_41B0(&(((&self->mMenuCtrl[0])))[data->panel], 1);
-        self->updateConfirmedState();
+        cBraggingRightsMenu_setConfirmed_41B0(&(((&mMenuCtrl[0])))[data->panel], 1);
+        updateConfirmedState();
         break;
     case 238: case 241: case 248: case 250: case 274: case 275:
-        cFEStateNet_showChallengeLostPopup_41B0(((char*)self));
+        cFEStateNet_showChallengeLostPopup_41B0(((char*)this));
         break;
     case 268:
         if (LobbyMan_getRoomName_41B0(LobbyMan_mLobbyMan)) {
-            cFEStateNet_pushState_41B0(((char*)self), cFEStateChatRoom_cFEStateChatRoom_41B0(cMemMan_alloc_41B0(1852,
-                    str_cFEStateChatRoom, 0, 0), self->mpEngine));
+            cFEStateNet_pushState_41B0(((char*)this), cFEStateChatRoom_cFEStateChatRoom_41B0(cMemMan_alloc_41B0(1852,
+                    str_cFEStateChatRoom, 0, 0), mpEngine));
         } else {
-            cFEStateNet_pushState_41B0(((char*)self),
+            cFEStateNet_pushState_41B0(((char*)this),
                     cFEStateOnlineMainMenu_cFEStateOnlineMainMenu_41B0(cMemMan_alloc_41B0(1744,
-                    str_cFEStateOnlineMainMenu, 0, 0), self->mpEngine));
+                    str_cFEStateOnlineMainMenu, 0, 0), mpEngine));
         }
         break;
     case 254: {
-        cBraggingRightsMenu_setConfirmed_41B0(&(((&self->mMenuCtrl[0])))[data->panel], 0);
-        cBraggingRightsMenu_setEnableItem_41B0(&(((&self->mMenuCtrl[0])))[data->panel], self->mpScreen);
-        cUIMenu_setSelectedByIndex_41B0(((void*)(((&self->mMenuCtrl[0])))[data->panel].mpPlayerMenu), 0);
-        int frame = data->panel == 0 ? cUIScreen_getFrameByLabel(self->mpScreen, GetHashValue32(str_11)) : cUIScreen_getFrameByLabel(self->mpScreen, GetHashValue32(str_21));
+        cBraggingRightsMenu_setConfirmed_41B0(&(((&mMenuCtrl[0])))[data->panel], 0);
+        cBraggingRightsMenu_setEnableItem_41B0(&(((&mMenuCtrl[0])))[data->panel], mpScreen);
+        cUIMenu_setSelectedByIndex_41B0(((void*)(((&mMenuCtrl[0])))[data->panel].mpPlayerMenu), 0);
+        int frame = data->panel == 0 ? cUIScreen_getFrameByLabel(mpScreen, GetHashValue32(str_11))
+                                     : cUIScreen_getFrameByLabel(mpScreen, GetHashValue32(str_21));
         if (frame == cUIScreen::kNoFrame) {
             break;
         }
-        cUIScreen_playFrame(self->mpScreen, frame, 1);
+        cUIScreen_playFrame(mpScreen, frame, 1);
         break;
     }
     default:
-        return cFEStateNet_onNetEvent_41B0(((char*)self), msg, data);
+        return cFEStateNet_onNetEvent_41B0(((char*)this), msg, data);
     }
     return 0;
 }

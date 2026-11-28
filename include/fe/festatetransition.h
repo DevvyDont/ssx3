@@ -23,6 +23,8 @@ struct cFEStateTransition : public cUIState {
     cUIScreen* mpWhite;             // 0x04C [O]
 
     // Methods bound to their retail symbols by asm labels.
+    cFEStateTransition(cUIEngine* engine) __asm__("cFEStateTransition_cFEStateTransition");
+    cFEStateTransition() __asm__("cFEStateTransition_cFEStateTransition1");
     virtual ~cFEStateTransition();   // g++'s own symbol _$_18cFEStateTransition (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateTransition_onCreateScreen");
     virtual bool onScreenEvent(cUIScreen* screen, unsigned int id) __asm__("cFEStateTransition_onScreenEvent");
@@ -57,6 +59,8 @@ struct cFEStateBackground : public cUIState {
     //   mpEngine: [U] onCreateScreen adds "snowanim" through it and plays it (mpScreen is not set)
 
     // Methods bound to their retail symbols by asm labels.
+    cFEStateBackground(cUIEngine* engine) __asm__("cFEStateBackground_cFEStateBackground");
+    cFEStateBackground() __asm__("cFEStateBackground_cFEStateBackground1");
     virtual ~cFEStateBackground();   // g++'s own symbol _$_18cFEStateBackground (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateBackground_onCreateScreen");
 };

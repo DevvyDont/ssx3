@@ -72,7 +72,7 @@ struct cFEStateCreateDuplicate : public cFEStateNet {
     // Methods bound to their retail symbols by asm labels.
     cFEStateCreateDuplicate(cUIEngine* pEngine, int bAccount)
         __asm__("cFEStateCreateDuplicate_cFEStateCreateDuplicate");
-    void * cFEStateCreateDuplicate1() __asm__("cFEStateCreateDuplicate_cFEStateCreateDuplicate1");
+    cFEStateCreateDuplicate() __asm__("cFEStateCreateDuplicate_cFEStateCreateDuplicate1");
     virtual ~cFEStateCreateDuplicate();   // g++'s own symbol _$_23cFEStateCreateDuplicate (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateCreateDuplicate_onCreateScreen");
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int msg) __asm__("cFEStateCreateDuplicate_onWidgetEvent");

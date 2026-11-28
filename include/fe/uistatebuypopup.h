@@ -61,9 +61,10 @@ struct cUIStateBuyPopup : public cFEState {
     enum { kStateID = 7 };
 
     // Methods bound to their retail symbols by asm labels.
+    cUIStateBuyPopup(cUIEngine* engine, cUIState* owner, signed char idx) __asm__("cUIStateBuyPopup_cUIStateBuyPopup");
     void initBuyTrick(int trick, int cost, int money) __asm__("cUIStateBuyPopup_initBuyTrick");
     void initBuyAttributes(int pAttrName, int cost, int money) __asm__("cUIStateBuyPopup_initBuyAttributes");
-    void * cUIStateBuyPopup1() __asm__("cUIStateBuyPopup_cUIStateBuyPopup1");
+    cUIStateBuyPopup() __asm__("cUIStateBuyPopup_cUIStateBuyPopup1");
     int isAccept() __asm__("cUIStateBuyPopup_isAccept");
     virtual ~cUIStateBuyPopup();   // g++'s own symbol _$_16cUIStateBuyPopup (the retail label renamed)
     virtual void onCreateScreen() __asm__("cUIStateBuyPopup_onCreateScreen");

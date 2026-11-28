@@ -1037,8 +1037,6 @@ void cFEStateProfileLoad::initSaveScreen()
 //100%
 INCLUDE_ASM("fe/festateprofile", cFEStateRiderBio_cFEStateRiderBio);
 #ifdef SKIP_ASM
-extern void* cFEStateRiderBio_vtbl[];
-extern "C" void* cUIState_cUIState(void* self);
 extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, int a1);
 
 /**
@@ -1050,17 +1048,13 @@ extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, int a1);
  *
  * @param engine  the UI engine
  * @param userNum  the user number
- * @return @p self
  */
-extern "C" void* cFEStateRiderBio_cFEStateRiderBio(cFEStateRiderBio* self, int engine, int userNum)
+cFEStateRiderBio::cFEStateRiderBio(cUIEngine* engine, signed char userNum) : cFEState(engine)
 {
     signed char idx = userNum;
-    cUIState_cUIState(self);
-    VPTR_OF(cListNode, self) = cFEStateRiderBio_vtbl;
-    self->mHashName = 0xF;
-    self->mUserNum = idx;
-    self->mCtrlBits = cFECustom_getPlayerCtrlMask((void*)self->mpEngine->mpCustom, idx);
-    return ((void*)self);
+    mHashName = 0xF;
+    mUserNum = idx;
+    mCtrlBits = cFECustom_getPlayerCtrlMask((void*)mpEngine->mpCustom, idx);
 }
 #endif
 

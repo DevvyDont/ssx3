@@ -42,6 +42,8 @@ struct cFEStateLegal : public cUIState {
     enum { kDisplayTicks = 240 };
 
     // Methods bound to their retail symbols by asm labels.
+    cFEStateLegal() __asm__("cFEStateLegal_cFEStateLegal");
+    cFEStateLegal(cUIEngine* engine, cUIState* parent) __asm__("cFEStateLegal_cFEStateLegal1");
     virtual ~cFEStateLegal();   // g++'s own symbol _$_13cFEStateLegal (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateLegal_onCreateScreen");
     virtual void onUpdate() __asm__("cFEStateLegal_onUpdate");

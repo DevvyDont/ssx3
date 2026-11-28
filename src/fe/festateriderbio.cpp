@@ -316,34 +316,28 @@ void cFEStateRiderDetail::onWidgetEvent(cUIThing* item, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/festateriderbio", cFEStateUberTrick_cFEStateUberTrick);
 #ifdef SKIP_ASM
-extern void* cFEStateUberTrick_vtbl[];
-extern "C" void* cUIState_cUIState(void* self);
 extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, int a1);
 
 /**
  * Constructs the uber-trick store state for a user (allocated as "cFEStateUberTrick", 0x60 bytes).
  *
- * Runs cUIState's constructor (cUIState_cUIState; @p engine reaches it untouched in the second argument register as the
- * engine), stores the vtable cFEStateUberTrick_vtbl and mHashName 18, sets mUserNum to @p userNum and mCtrlBits to that user's
- * controller bits (cFECustom_getPlayerCtrlMask on the engine's front end), and clears the two menu pointers +0x4C and +0x50 (On Tour
- * mpMainMenu, mpTrickMenu) and the rider-shown flag +0x48 (On Tour mbModelVisible).
+ * Runs cUIState's constructor (cUIState_cUIState) with @p engine, stores the vtable cFEStateUberTrick_vtbl and
+ * mHashName 18, sets mUserNum to @p userNum and mCtrlBits to that user's controller bits (cFECustom_getPlayerCtrlMask
+ * on the engine's front end), and clears the two menu pointers +0x4C and +0x50 (On Tour mpMainMenu, mpTrickMenu) and
+ * the rider-shown flag +0x48 (On Tour mbModelVisible).
  *
  * @param engine  the UI engine (only passed on to cUIState's constructor)
  * @param userNum  the user number
- * @return @p self
  */
-extern "C" void* cFEStateUberTrick_cFEStateUberTrick(cFEStateUberTrick* self, int engine, int userNum)
+cFEStateUberTrick::cFEStateUberTrick(cUIEngine* engine, signed char userNum) : cFEState(engine)
 {
     signed char idx = userNum;
-    cUIState_cUIState(self);
-    VPTR_OF(cListNode, self) = cFEStateUberTrick_vtbl;
-    self->mHashName = 18;
-    self->mUserNum = idx;
-    self->mCtrlBits = cFECustom_getPlayerCtrlMask((void*)self->mpEngine->mpCustom, idx);
-    self->mpMainMenu = 0;
-    self->mpTrickMenu = 0;
-    self->mbModelVisible = 0;
-    return ((void*)self);
+    mHashName = 18;
+    mUserNum = idx;
+    mCtrlBits = cFECustom_getPlayerCtrlMask((void*)mpEngine->mpCustom, idx);
+    mpMainMenu = 0;
+    mpTrickMenu = 0;
+    mbModelVisible = 0;
 }
 #endif
 

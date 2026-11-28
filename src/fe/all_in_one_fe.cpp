@@ -44,8 +44,6 @@ INCLUDE_ASM("fe/all_in_one_fe", __sti__all_in_one_fe_cpp);
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_cOVState1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cUIState_cUIState_xi(void*, int) __asm__("cUIState_cUIState");
 extern char cOVState_vtbl[];
 /**
  * Constructs a bare cOVState without an engine: runs the cUIState constructor cUIState_cUIState with a null engine and
@@ -53,46 +51,37 @@ extern char cOVState_vtbl[];
  *
  * None of the cOVState fields (mOVID, the flags, mszChatBuff) are set, unlike cOVState_cOVState. Out-of-line copy with no
  * callers.
- *
- * @return the object
  */
-extern "C" void* cOVState_cOVState1(cOVState* self) {
-    cUIState_cUIState_xi(self, 0);
-    VPTR_OF(cListNode, self) = (void**)cOVState_vtbl;
-    return ((void*)self);
+cOVState::cOVState() : cUIState(0)
+{
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_cOVState);
 #ifdef SKIP_ASM
-extern "C" void *cUIState_cUIState(void*, ...);
 extern char cOVState_vtbl[];
 extern unsigned short str_sp_b[];
 
 /**
- * Constructs a cOVState for engine @p engine and overlay id @p overlayId.
+ * Constructs a cOVState for engine @p engine and overlay id @p id.
  *
- * Runs the cUIState constructor cUIState_cUIState with the engine still in the second argument register (the C never names
- * it), then sets mOVID (0x98) to @p overlayId, clears mDoneTransition (0x48), mAllowPauseMenu (0x4C) and mRemovePDA (0x54),
- * stores the cOVState vtable cOVState_vtbl and copies " " into mszChatBuff (0x58) as one halfword read from str_sp_b.
+ * Runs the cUIState constructor cUIState_cUIState with @p engine, then sets mOVID (0x98) to @p id, clears
+ * mDoneTransition (0x48), mAllowPauseMenu (0x4C) and mRemovePDA (0x54), stores the cOVState vtable cOVState_vtbl and
+ * copies " " into mszChatBuff (0x58) as one halfword read from str_sp_b.
  * Every overlay-state constructor in this unit and cOVStateManager_triggerOverlay inline the same steps.
  *
- * @param ovState  the object to construct
  * @param engine  the UI engine, passed through to cUIState_cUIState
- * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
- * @return @p ovState
+ * @param id      the overlay id, stored in mOVID
  */
-extern "C" void *cOVState_cOVState(cOVState* ovState, int engine, int overlayId) {
-    cUIState_cUIState(ovState);
-    ovState->mOVID = overlayId;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
+cOVState::cOVState(cUIEngine* engine, tOVStateEnum id) : cUIState(engine)
+{
+    mOVID = id;
+    mDoneTransition = 0;
+    mAllowPauseMenu = 0;
+    mRemovePDA = 0;
     unsigned short chatInit = str_sp_b[0];
-    (*(unsigned short *)ovState->mszChatBuff) = chatInit;
-    return ((void*)ovState);
+    (*(unsigned short *)mszChatBuff) = chatInit;
 }
 #endif
 
@@ -578,22 +567,15 @@ cOVState_MESSAGECENTER::~cOVState_MESSAGECENTER()
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_ViewPopup_cOVState_ViewPopup1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cUIState_cUIState_xi(void*, int) __asm__("cUIState_cUIState");
-extern char cOVState_ViewPopup_vtbl[];
 /**
  * Constructs a cOVState_ViewPopup without an engine: runs the cUIState constructor cUIState_cUIState with a null engine and
  * installs cOVState_ViewPopup_vtbl.
  *
  * Nothing else is set (the real constructor, cOVState_ViewPopup_cOVState_ViewPopup, also takes the parent state, the
  * message and its number). Out-of-line copy with no callers.
- *
- * @return the object
  */
-extern "C" void* cOVState_ViewPopup_cOVState_ViewPopup1(cOVState_ViewPopup* self) {
-    cUIState_cUIState_xi(self, 0);
-    VPTR_OF(cListNode, self) = (void**)cOVState_ViewPopup_vtbl;
-    return ((void*)self);
+cOVState_ViewPopup::cOVState_ViewPopup() : cUIState(0)
+{
 }
 #endif
 
@@ -2888,21 +2870,14 @@ void cOVStateHUD1P::renderNISSkipMessage(char* obj, float progress)
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cFEStateLodge_cFEStateLodge1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cUIState_cUIState_xi(void*, int) __asm__("cUIState_cUIState");
-extern char cFEStateLodge_vtbl[];
 /**
  * Constructs a cFEStateLodge without an engine: runs the cUIState constructor cUIState_cUIState with a null engine and
  * installs cFEStateLodge_vtbl.
  *
  * Nothing else is set. Out-of-line copy with no callers; it directly precedes cFEStateLodge__cFEStateLodge.
- *
- * @return the object
  */
-extern "C" void* cFEStateLodge_cFEStateLodge1(cFEStateLodge* self) {
-    cUIState_cUIState_xi(self, 0);
-    VPTR_OF(cListNode, self) = (void**)cFEStateLodge_vtbl;
-    return ((void*)self);
+cFEStateLodge::cFEStateLodge() : cFEState(0)
+{
 }
 #endif
 
@@ -2921,22 +2896,15 @@ cFEStateLodge::~cFEStateLodge()
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cFEStateLodgeRiderDetail_cFEStateLodgeRiderDetail1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cUIState_cUIState_xi(void*, int) __asm__("cUIState_cUIState");
-extern char cFEStateLodgeRiderDetail_vtbl[];
 /**
  * Constructs a cFEStateLodgeRiderDetail without an engine: runs the cUIState constructor cUIState_cUIState with a null
  * engine and installs cFEStateLodgeRiderDetail_vtbl.
  *
  * Nothing else is set. Out-of-line copy with no callers; it directly precedes
  * cFEStateLodgeRiderDetail__cFEStateLodgeRiderDetail.
- *
- * @return the object
  */
-extern "C" void* cFEStateLodgeRiderDetail_cFEStateLodgeRiderDetail1(cFEStateLodgeRiderDetail* self) {
-    cUIState_cUIState_xi(self, 0);
-    VPTR_OF(cListNode, self) = (void**)cFEStateLodgeRiderDetail_vtbl;
-    return ((void*)self);
+cFEStateLodgeRiderDetail::cFEStateLodgeRiderDetail() : cFEState(0)
+{
 }
 #endif
 
@@ -2955,21 +2923,14 @@ cFEStateLodgeRiderDetail::~cFEStateLodgeRiderDetail()
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cFEStateBuyAttrib_cFEStateBuyAttrib1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cUIState_cUIState_xi(void*, int) __asm__("cUIState_cUIState");
-extern char cFEStateBuyAttrib_vtbl[];
 /**
  * Constructs a cFEStateBuyAttrib without an engine: runs the cUIState constructor cUIState_cUIState with a null engine and
  * installs cFEStateBuyAttrib_vtbl.
  *
  * Nothing else is set. Out-of-line copy with no callers; it directly precedes cFEStateBuyAttrib__cFEStateBuyAttrib.
- *
- * @return the object
  */
-extern "C" void* cFEStateBuyAttrib_cFEStateBuyAttrib1(cFEStateBuyAttrib* self) {
-    cUIState_cUIState_xi(self, 0);
-    VPTR_OF(cListNode, self) = (void**)cFEStateBuyAttrib_vtbl;
-    return ((void*)self);
+cFEStateBuyAttrib::cFEStateBuyAttrib() : cFEState(0)
+{
 }
 #endif
 

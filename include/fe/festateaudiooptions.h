@@ -78,7 +78,9 @@ struct cFEStateAudioOptions : public cFEState {
     enum { kRowEditRequests = 4 };
 
     // Methods bound to their retail symbols by asm labels.
-    void* cFEStateAudioOptions1() __asm__("cFEStateAudioOptions_cFEStateAudioOptions1");
+    cFEStateAudioOptions(cUIEngine* engine, signed char idx, int inStore)
+        __asm__("cFEStateAudioOptions_cFEStateAudioOptions");
+    cFEStateAudioOptions() __asm__("cFEStateAudioOptions_cFEStateAudioOptions1");
     int isInStore() __asm__("cFEStateAudioOptions_isInStore");
     virtual ~cFEStateAudioOptions();   // g++'s own symbol _$_20cFEStateAudioOptions (the retail label renamed)
     virtual void onWidgetCreate(cUIThing* w) __asm__("cFEStateAudioOptions_onWidgetCreate");

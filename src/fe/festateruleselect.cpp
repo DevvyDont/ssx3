@@ -970,9 +970,6 @@ extern "C" void cBraggingRightsMenu_setEnableItem(sOwner_00192970* self, cUIScre
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/festateruleselect", cFEStateBraggingRights_cFEStateBraggingRights);
 #ifdef SKIP_ASM
-extern void* cFEStateBraggingRights_vtbl[];
-extern "C" void* cFEStateNet_cFEStateNet(void* self, int a1, int a2);
-
 /**
  * Constructs the bragging-rights state (allocated as "cFEStateBraggingRights", 1852 bytes).
  *
@@ -980,21 +977,17 @@ extern "C" void* cFEStateNet_cFEStateNet(void* self, int a1, int a2);
  * at +0x6D0 and +0x704 (cBraggingRightsMenu_cBraggingRightsMenu), sets mHashName 20 and clears +0x738.
  *
  * @param engine  the UI engine
- * @return @p self
  */
-extern "C" void* cFEStateBraggingRights_cFEStateBraggingRights(cFEStateBraggingRights* self, int engine)
+cFEStateBraggingRights::cFEStateBraggingRights(cUIEngine* engine) : cFEStateNet(engine, 0)
 {
     char* ruleSel;
     int i;
-    cFEStateNet_cFEStateNet(self, engine, 0);
-    VPTR_OF(cListNode, self) = cFEStateBraggingRights_vtbl;
-    ruleSel = (char*)&self->mMenuCtrl[0];
+    ruleSel = (char*)&mMenuCtrl[0];
     for (i = 1; i != -1; i--, ruleSel += 0x34) {
         cBraggingRightsMenu_cBraggingRightsMenu((cBraggingRightsMenu*)ruleSel);
     }
-    self->mHashName = 20;
-    self->mpGameEventMapping = 0;
-    return ((void*)self);
+    mHashName = 20;
+    mpGameEventMapping = 0;
 }
 #endif
 

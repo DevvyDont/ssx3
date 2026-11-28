@@ -183,6 +183,12 @@ struct cUIState : public cListNode {
     virtual int handleEvent(int msg, void* pParam)
         __asm__("cUIState_handleEvent__FPv");                                   // 24
 
+    // The constructors as the subclass constructors call them (the C function cUIState_cUIState and the cUIState1 /
+    // cUIState2 members below define them: the list node part and mScreens have no constructors here).
+    cUIState() __asm__("cUIState_cUIState2");
+    cUIState(cUIEngine* engine) __asm__("cUIState_cUIState");
+    cUIState(cUIEngine* engine, cUIState* parent) __asm__("cUIState_cUIState1");
+
     // Methods bound to their retail symbols by asm labels.
     void* cUIState1(int engine, int parentState) __asm__("cUIState_cUIState1");
     void setCtrlBitsByCtrlIndex(signed char bit) __asm__("cUIState_setCtrlBitsByCtrlIndex");

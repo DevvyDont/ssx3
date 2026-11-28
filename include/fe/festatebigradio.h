@@ -94,7 +94,7 @@ struct cFEStateRequestLine : public cFEState {
     cTextureElement* mpDollarSign;  // 0x20C [O]; [R] "yell_dollar_sign"
 
     // Methods bound to their retail symbols by asm labels.
-    void* cFEStateRequestLine1() __asm__("cFEStateRequestLine_cFEStateRequestLine1");
+    cFEStateRequestLine() __asm__("cFEStateRequestLine_cFEStateRequestLine1");
     int isInStore() __asm__("cFEStateRequestLine_isInStore");
     int countBits(unsigned long bits) __asm__("cFEStateRequestLine_countBits");
     void selectSong(int bit) __asm__("cFEStateRequestLine_selectSong");

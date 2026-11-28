@@ -467,12 +467,7 @@ INCLUDE_ASM("ui/uitext", cUIText_getTextExtent);
 extern "C" void* cUIText_getFont(void* self);
 extern "C" float cFont_textExtent1(void* font, int str, void* out, int flags, float sx, float sy);
 
-struct cUIText_getTextExtent_sVec3 {
-    float x;
-    float y;
-    float z;
-};
-extern cUIText_getTextExtent_sVec3 t3vect_Zero;
+extern t3Vector t3vect_Zero;
 
 struct cUIText_getTextExtent_sRect {
     float x0;
@@ -491,16 +486,16 @@ struct cUIText_getTextExtent_sRect {
  *
  * @param out  receives the size (x, y)
  */
-extern "C" void cUIText_getTextExtent(cUIText* self, cUIText_getTextExtent_sVec3* out)
+void cUIText::getTextExtent(t3Vector* out)
 {
-    if ((int)self->mpString == 0 || ((self->mAttr >> 2) & 1) == 0) {
-        self->updateLocale();
+    if ((int)mpString == 0 || ((mAttr >> 2) & 1) == 0) {
+        updateLocale();
     }
-    void* font = cUIText_getFont(self);
-    int str = (int)self->mpString;
+    void* font = cUIText_getFont(this);
+    int str = (int)mpString;
     if (str != 0 && font != 0) {
         cUIText_getTextExtent_sRect textRect;
-        cFont_textExtent1(font, str, &textRect, 0, self->mScale.x, self->mScale.y);
+        cFont_textExtent1(font, str, &textRect, 0, mScale.x, mScale.y);
         out->x = textRect.x1;
         out->y = textRect.y1;
     } else {

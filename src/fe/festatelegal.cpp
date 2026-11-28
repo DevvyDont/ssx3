@@ -279,8 +279,6 @@ struct sFlowState_887A0 {
 };
 // NOTE: placeholder for the object at $gp+0x1D90 (no symbol in the target)
 extern sFlowState_887A0 gFlowState;
-extern void* cFEStateOptions_vtbl[];
-extern "C" void* cUIState_cUIState(void* self);
 extern "C" void cFEFlowState_setValue(void* self, int a1, int a2);
 
 /**
@@ -293,17 +291,13 @@ extern "C" void cFEFlowState_setValue(void* self, int a1, int a2);
  *
  * @param engine  the UI engine (passed to the base constructor)
  * @param reset  non-zero to clear the options entry in gFlowState
- * @return @p self
  */
-extern "C" void* cFEStateOptions_cFEStateOptions1(cFEStateOptions* self, int engine, int reset)
+cFEStateOptions::cFEStateOptions(cUIEngine* engine, int reset) : cFEState(engine)
 {
-    cUIState_cUIState(self);
-    self->mHashName = 0x18;
-    VPTR_OF(cListNode, self) = cFEStateOptions_vtbl;
+    mHashName = 0x18;
     if (reset != 0) {
         cFEFlowState_setValue(&gFlowState, 0x18, 0);
     }
-    return ((void*)self);
 }
 #endif
 

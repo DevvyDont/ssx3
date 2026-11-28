@@ -58,8 +58,9 @@ struct cFEStateStats : public cFEStateNet {
                                     //       cFEStateStats_fillResultRows prints the score as a time (cFEStateStats_formatTime) when set, else as points
 
     // Methods bound to their retail symbols by asm labels.
+    void setMode(int mode) __asm__("cFEStateStats_setMode");   // hides cUIState::setMode
     cFEStateStats(cUIEngine* pEngine) __asm__("cFEStateStats_cFEStateStats");
-    void* cFEStateStats1() __asm__("cFEStateStats_cFEStateStats1");
+    cFEStateStats() __asm__("cFEStateStats_cFEStateStats1");
     virtual ~cFEStateStats();   // g++'s own symbol _$_13cFEStateStats (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateStats_onCreateScreen");
     virtual void onWidgetCreate(cUIThing* obj) __asm__("cFEStateStats_onWidgetCreate");
@@ -75,7 +76,7 @@ struct cFEStateStats : public cFEStateNet {
     void fillEventList() __asm__("cFEStateStats_fillEventList");
     void fillCourseList() __asm__("cFEStateStats_fillCourseList");
     void requestResults(int slot) __asm__("cFEStateStats_requestResults");
-    void* onNetEvent(int msg) __asm__("cFEStateStats_onNetEvent");
+    int onNetEvent(int msg, void* data) __asm__("cFEStateStats_onNetEvent");
     void focusNextMenu() __asm__("cFEStateStats_focusNextMenu");
     void focusPrevMenu() __asm__("cFEStateStats_focusPrevMenu");
     void formatTime(char* buf, int frames) __asm__("cFEStateStats_formatTime");

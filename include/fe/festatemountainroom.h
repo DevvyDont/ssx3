@@ -46,7 +46,8 @@ struct cFEStateMountainRoom : public cFEState {
     int mFrontTextureID;                       // 0x0C4 [O]
 
     // Methods bound to their retail symbols by asm labels.
-    void* cFEStateMountainRoom1() __asm__("cFEStateMountainRoom_cFEStateMountainRoom1");
+    cFEStateMountainRoom(cUIEngine* ui, signed char idx) __asm__("cFEStateMountainRoom_cFEStateMountainRoom");
+    cFEStateMountainRoom() __asm__("cFEStateMountainRoom_cFEStateMountainRoom1");
     bool isPeakPassLoaded() __asm__("cFEStateMountainRoom_isPeakPassLoaded");
     void hidePass() __asm__("cFEStateMountainRoom_hidePass");
     int isPassVisible() __asm__("cFEStateMountainRoom_isPassVisible");

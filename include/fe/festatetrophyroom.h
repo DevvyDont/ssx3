@@ -71,7 +71,9 @@ struct cFEStateTrophyRoom : public cFEState {
                                     //       row's misc data; updateTexturesLoad redraws it
 
     // Methods bound to their retail symbols by asm labels.
-    void* cFEStateTrophyRoom1() __asm__("cFEStateTrophyRoom_cFEStateTrophyRoom1");
+    cFEStateTrophyRoom(cUIEngine* engine, signed char userNum, int peakNum, int trophyType)
+        __asm__("cFEStateTrophyRoom_cFEStateTrophyRoom");
+    cFEStateTrophyRoom() __asm__("cFEStateTrophyRoom_cFEStateTrophyRoom1");
     void updateBigArt(int index) __asm__("cFEStateTrophyRoom_updateBigArt");
     void updateStats(int index) __asm__("cFEStateTrophyRoom_updateStats");
     void loadTextures() __asm__("cFEStateTrophyRoom_loadTextures");

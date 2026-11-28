@@ -29,9 +29,11 @@ struct cFEInput : public cUIInput {
     cInput* mpInput;                // 0x18 [O]; [R] ctor = 0; [U] update, the camera queries
 
     // Methods bound to their retail symbols by asm labels.
+    cFEInput() __asm__("cFEInput_cFEInput");
     cInput* getInput() __asm__("cFEInput_getInput");
     virtual ~cFEInput();   // g++'s own symbol _$_8cFEInput (the retail label renamed)
     virtual bool isActive() __asm__("cFEInput_isActive");
+    virtual bool getState(char k) const __asm__("cFEInput_getState");
     virtual int getAsciiKey() const __asm__("cFEInput_getAsciiKey");
     virtual bool keyPressed() const __asm__("cFEInput_keyPressed");
     virtual void update() __asm__("cFEInput_update");

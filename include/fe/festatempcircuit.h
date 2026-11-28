@@ -23,7 +23,8 @@ struct cFEStateMPCircuit : public cFEState {
     // --- cFEStateMPCircuit
 
     // Methods bound to their retail symbols by asm labels.
-    void* cFEStateMPCircuit1() __asm__("cFEStateMPCircuit_cFEStateMPCircuit1");
+    cFEStateMPCircuit(cUIEngine* engine) __asm__("cFEStateMPCircuit_cFEStateMPCircuit");
+    cFEStateMPCircuit() __asm__("cFEStateMPCircuit_cFEStateMPCircuit1");
     virtual ~cFEStateMPCircuit();   // g++'s own symbol _$_17cFEStateMPCircuit (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateMPCircuit_onCreateScreen");
     virtual void onWidgetEvent(cUIThing* item, unsigned int msg) __asm__("cFEStateMPCircuit_onWidgetEvent");

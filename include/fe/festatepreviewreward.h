@@ -34,7 +34,9 @@ struct cFEStatePreviewReward : public cFEState {
     int mOrientation;               // 0x074 [O]
 
     // Methods bound to their retail symbols by asm labels.
-    void* cFEStatePreviewReward1() __asm__("cFEStatePreviewReward_cFEStatePreviewReward1");
+    cFEStatePreviewReward(cUIEngine* engine, cUIState* owner, signed char player)
+        __asm__("cFEStatePreviewReward_cFEStatePreviewReward");
+    cFEStatePreviewReward() __asm__("cFEStatePreviewReward_cFEStatePreviewReward1");
     void setReward(int kind, void* data) __asm__("cFEStatePreviewReward_setReward");
     void loadTexture(const char* fileName) __asm__("cFEStatePreviewReward_loadTexture");
     void updateTextureLoad() __asm__("cFEStatePreviewReward_updateTextureLoad");

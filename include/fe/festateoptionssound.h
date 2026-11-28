@@ -28,6 +28,8 @@ struct cFEStateOptionsSound : public cFEState {
     enum { kSpeakerStereo = 0, kSpeakerSurround = 1, kSpeakerMono = 2, kSpeakerDTS = 3 };
 
     // Methods bound to their retail symbols by asm labels.
+    cFEStateOptionsSound() __asm__("cFEStateOptionsSound_cFEStateOptionsSound");
+    cFEStateOptionsSound(cUIEngine* engine) __asm__("cFEStateOptionsSound_cFEStateOptionsSound1");
     void updateWidget() __asm__("cFEStateOptionsSound_updateWidget");
     void setSoundMode(unsigned int mode) __asm__("cFEStateOptionsSound_setSoundMode");
     virtual ~cFEStateOptionsSound();   // g++'s own symbol _$_20cFEStateOptionsSound (the retail label renamed)

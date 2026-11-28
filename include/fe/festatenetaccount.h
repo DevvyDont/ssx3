@@ -87,7 +87,7 @@ struct cFEUseExistingAccount : public cFEStateNet {
 
     // Methods bound to their retail symbols by asm labels.
     cFEUseExistingAccount(cUIEngine* pEngine) __asm__("cFEUseExistingAccount_cFEUseExistingAccount");
-    void* cFEUseExistingAccount1() __asm__("cFEUseExistingAccount_cFEUseExistingAccount1");
+    cFEUseExistingAccount() __asm__("cFEUseExistingAccount_cFEUseExistingAccount1");
     virtual ~cFEUseExistingAccount();   // g++'s own symbol _$_21cFEUseExistingAccount (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEUseExistingAccount_onCreateScreen");
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int msg) __asm__("cFEUseExistingAccount_onWidgetEvent");
@@ -148,7 +148,7 @@ struct cFEStateSelectPersona : public cFEStateNet {
 
     // Methods bound to their retail symbols by asm labels.
     cFEStateSelectPersona(cUIEngine* pEngine) __asm__("cFEStateSelectPersona_cFEStateSelectPersona");
-    void * cFEStateSelectPersona1() __asm__("cFEStateSelectPersona_cFEStateSelectPersona1");
+    cFEStateSelectPersona() __asm__("cFEStateSelectPersona_cFEStateSelectPersona1");
     virtual ~cFEStateSelectPersona();   // g++'s own symbol _$_21cFEStateSelectPersona (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateSelectPersona_onCreateScreen");
     virtual void onUpdate() __asm__("cFEStateSelectPersona_onUpdate__FPv");
@@ -163,6 +163,7 @@ struct cFEStateSelectPersona : public cFEStateNet {
     int onNetEvent(int msgId, void* data) __asm__("cFEStateSelectPersona_onNetEvent");
     void handlePersonaError(void* msgPtr) __asm__("cFEStateSelectPersona_handlePersonaError");
     int isOnlineState() __asm__("cFEStateSelectPersona_isOnlineState__FPv");
+    virtual void publishPresence() __asm__("cFEStateSelectPersona_publishPresence__FPv");
 };
 
 CHECK_OFFSET(cFEStateSelectPersona, mbExistingPersona, 0x6D0);

@@ -251,17 +251,19 @@ int cFEStateEventSelect::onWidgetMenu(cUIMenu* menu, unsigned int event, unsigne
 }
 #endif
 
-void cUITemplate_MAP_onInputBegin(void*);
-
 //100%
 INCLUDE_ASM("fe/festateload", cFEStateEventSelect_onInputBegin);
 #ifdef SKIP_ASM
 /**
- * Passes the start of input handling to the map template (+0x48) through cUITemplate_MAP_onInputBegin(), which returns 0.
+ * Passes the start of input handling to the map template (mMap) through cUITemplate_MAP_onInputBegin(), which returns
+ * false.
+ *
+ * @param input  the input, passed on to the template
+ * @return the template's result
  */
-extern "C" void cFEStateEventSelect_onInputBegin(cFEStateEventSelect* self)
+bool cFEStateEventSelect::onInputBegin(cUIInput* input)
 {
-    cUITemplate_MAP_onInputBegin((char*)&self->mMap);
+    return mMap.onInputBegin(input);
 }
 #endif
 

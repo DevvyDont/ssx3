@@ -41,7 +41,7 @@ struct cUVScrollModifier {
     };
 
     // Methods bound to their retail symbols by asm labels.
-    void* cUVScrollModifier1(cBxReplayFrame* stream) __asm__("cUVScrollModifier_cUVScrollModifier1");
+    cUVScrollModifier(cBxReplayFrame* stream) __asm__("cUVScrollModifier_cUVScrollModifier1");
     void update() __asm__("cUVScrollModifier_update");
     void signal(int id, float value) __asm__("cUVScrollModifier_signal");
     t4Matrix* getTextureMat(t4Matrix* mat) __asm__("cUVScrollModifier_getTextureMat");

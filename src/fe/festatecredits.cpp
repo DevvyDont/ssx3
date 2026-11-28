@@ -474,28 +474,22 @@ void cFEState::onLoseFocus(cUIState*)
 //100%
 INCLUDE_ASM("fe/festatecredits", cFEStateEventSelect_cFEStateEventSelect1);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self);
 extern "C" void cUITemplate_MAP_init(void* self);
-extern void* cFEStateEventSelect_vtbl[];
 
 /**
  * Constructs the event-select state with an engine, as built by the state factory (cFECustom_getNextState).
  *
- * Builds the UI state (cUIState_cUIState; the caller's engine argument reaches it unchanged in the second argument
- * register, since the C declares only self), sets state id 19 and the cFEStateEventSelect_vtbl vtable, and calls
- * cUITemplate_MAP_init on +0x48 (its definition takes no argument and, for map styles 2 and up, sets cUITemplate_MAP_mPeak to
- * the current race location's peak). cFEStateEventSelect_cFEStateEventSelect is the null-engine variant of this
- * constructor, which does not set the state id.
+ * Builds the UI state (cUIState_cUIState with @p engine), sets state id 19 and the cFEStateEventSelect_vtbl vtable, and
+ * calls cUITemplate_MAP_init on +0x48 (its definition takes no argument and, for map styles 2 and up, sets
+ * cUITemplate_MAP_mPeak to the current race location's peak). cFEStateEventSelect_cFEStateEventSelect is the
+ * null-engine variant of this constructor, which does not set the state id.
  *
- * @return @p self
+ * @param engine  the UI engine
  */
-void* cFEStateEventSelect::cFEStateEventSelect1()
+cFEStateEventSelect::cFEStateEventSelect(cUIEngine* engine) : cFEState(engine)
 {
-    cUIState_cUIState(this);
     mHashName = 19;
-    VPTR_OF(cListNode, this) = cFEStateEventSelect_vtbl;
     cUITemplate_MAP_init((char*)&mMap);
-    return ((void*)this);
 }
 #endif
 

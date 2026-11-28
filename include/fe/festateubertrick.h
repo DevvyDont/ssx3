@@ -31,6 +31,7 @@ struct cFEStateUberTrick : public cFEState {
     cTextureElement* mpDollarSign;  // 0x05C [O]
 
     // Methods bound to their retail symbols by asm labels.
+    cFEStateUberTrick(cUIEngine* engine, signed char userNum) __asm__("cFEStateUberTrick_cFEStateUberTrick");
     void activateMainMenu() __asm__("cFEStateUberTrick_activateMainMenu");
     void activateTrickMenu() __asm__("cFEStateUberTrick_activateTrickMenu");
     void costVisible(int on) __asm__("cFEStateUberTrick_costVisible");

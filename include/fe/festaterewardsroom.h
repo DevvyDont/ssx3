@@ -27,7 +27,9 @@ struct cFEStateRewardsRoom : public cFEState {
     int mInStore;                   // 0x04C [O] bool
 
     // Methods bound to their retail symbols by asm labels.
-    void* cFEStateRewardsRoom1() __asm__("cFEStateRewardsRoom_cFEStateRewardsRoom1");
+    cFEStateRewardsRoom(cUIEngine* engine, signed char idx, int inStore)
+        __asm__("cFEStateRewardsRoom_cFEStateRewardsRoom");
+    cFEStateRewardsRoom() __asm__("cFEStateRewardsRoom_cFEStateRewardsRoom1");
     int isInStore() __asm__("cFEStateRewardsRoom_isInStore");
     void setRewardsWidgetText(int index, cUIText* text) __asm__("cFEStateRewardsRoom_setRewardsWidgetText");
     virtual ~cFEStateRewardsRoom();   // g++'s own symbol _$_19cFEStateRewardsRoom (the retail label renamed)

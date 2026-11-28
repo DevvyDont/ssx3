@@ -52,7 +52,8 @@ struct cFEStateEventSelect : public cFEState {
                                     //       &mMap (addiu 0x48) to the same-named cUITemplate_MAP_* method
 
     // Methods bound to their retail symbols by asm labels.
-    void* cFEStateEventSelect1() __asm__("cFEStateEventSelect_cFEStateEventSelect1");
+    cFEStateEventSelect() __asm__("cFEStateEventSelect_cFEStateEventSelect");
+    cFEStateEventSelect(cUIEngine* engine) __asm__("cFEStateEventSelect_cFEStateEventSelect1");
     virtual ~cFEStateEventSelect();   // g++'s own symbol _$_19cFEStateEventSelect (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateEventSelect_onCreateScreen");
     virtual void onDestroyScreen() __asm__("cFEStateEventSelect_onDestroyScreen");
@@ -63,6 +64,7 @@ struct cFEStateEventSelect : public cFEState {
     virtual int onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int)
         __asm__("cFEStateEventSelect_onWidgetMenu");
     virtual void onInputAlways(cUIInput* pInput) __asm__("cFEStateEventSelect_onInputAlways");
+    virtual bool onInputBegin(cUIInput* input) __asm__("cFEStateEventSelect_onInputBegin");
     virtual bool onGainTransition(int) __asm__("cFEStateEventSelect_onGainTransition__FPv");
 };
 

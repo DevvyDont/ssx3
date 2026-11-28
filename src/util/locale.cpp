@@ -408,7 +408,6 @@ unsigned short* cFELocale::getStringByIndex(unsigned int stringIndex)
 //100%
 INCLUDE_ASM("util/locale", cFEStateAudioOptions_cFEStateAudioOptions);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self, void* engine);
 extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, signed char a1);
 extern "C" void* cUITextureBank_getElementByHashname(void* self, int id);
 extern "C" int cBERewardInterface_getRadioMode(void* self, int a1, int a2);
@@ -418,7 +417,6 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 int cBENewPlayerInterface_getPlayerCharID(void* self, int index);
 int GetHashValue32(char*);
-extern void* cFEStateAudioOptions_vtbl[];
 extern char str_checkbox[];
 extern char str_empty_box[];
 
@@ -433,37 +431,33 @@ extern char str_empty_box[];
  * @param engine   the UI engine
  * @param idx      player (user) number (On Tour userNum)
  * @param inStore  nonzero when opened from the store (+0x74)
- * @return self
  */
-extern "C" void* cFEStateAudioOptions_cFEStateAudioOptions(cFEStateAudioOptions* self, cUIEngine* engine, signed char idx, int inStore)
+cFEStateAudioOptions::cFEStateAudioOptions(cUIEngine* engine, signed char idx, int inStore) : cFEState(engine)
 {
-    cUIState_cUIState(self, engine);
-    self->mHashName = 0x10;
-    VPTR_OF(cListNode, self) = cFEStateAudioOptions_vtbl;
-    self->mUserNum = idx;
-    void* feCustom = (void*)self->mpEngine->mpCustom;
+    mHashName = 0x10;
+    mUserNum = idx;
+    void* feCustom = (void*)mpEngine->mpCustom;
     if (feCustom != 0) {
-        self->mCtrlBits = cFECustom_getPlayerCtrlMask(feCustom, idx);
+        mCtrlBits = cFECustom_getPlayerCtrlMask(feCustom, idx);
     }
-    self->mpHelpText = 0;
-    self->mpEditRequestOption = 0;
-    self->mpRequestLineOption = 0;
-    self->mpPlaylistOption = 0;
+    mpHelpText = 0;
+    mpEditRequestOption = 0;
+    mpRequestLineOption = 0;
+    mpPlaylistOption = 0;
     for (int i = 3; i >= 0; i--) {
-        ((int*)(&self->mpChecks[0]))[i] = 0;
+        ((int*)(&mpChecks[0]))[i] = 0;
     }
-    self->mInStore = inStore;
-    cUIEngine* engineObj = self->mpEngine;
+    mInStore = inStore;
+    cUIEngine* engineObj = mpEngine;
     int hash = GetHashValue32(str_checkbox);
-    self->mpCheckBox = (cTextureElement*)cUITextureBank_getElementByHashname(&engineObj->mTextureBank, hash);
-    cUIEngine* engineObj2 = self->mpEngine;
+    mpCheckBox = (cTextureElement*)cUITextureBank_getElementByHashname(&engineObj->mTextureBank, hash);
+    cUIEngine* engineObj2 = mpEngine;
     int emptyBoxHash = GetHashValue32(str_empty_box);
-    self->mpEmptyBox = (cTextureElement*)cUITextureBank_getElementByHashname(&engineObj2->mTextureBank, emptyBoxHash);
-    self->mCharID = cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(cBE_getBE(), 1), self->mUserNum);
+    mpEmptyBox = (cTextureElement*)cUITextureBank_getElementByHashname(&engineObj2->mTextureBank, emptyBoxHash);
+    mCharID = cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(cBE_getBE(), 1), mUserNum);
     void* ri = cBE_getInterface_Fv(cBE_getBE(), 13);
-    self->mRadioMode = cBERewardInterface_getRadioMode(ri, self->mUserNum, self->mCharID);
-    self->mCreatedRequestList = cBERewardInterface_getNumSongsInPlayList(ri, self->mUserNum, self->mCharID) > 0;
-    return ((void*)self);
+    mRadioMode = cBERewardInterface_getRadioMode(ri, mUserNum, mCharID);
+    mCreatedRequestList = cBERewardInterface_getNumSongsInPlayList(ri, mUserNum, mCharID) > 0;
 }
 #endif
 

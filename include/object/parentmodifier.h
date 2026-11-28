@@ -35,11 +35,12 @@ struct cParentModifier : public cPositionModifier {
     char unk_A4[0xc];               // 0xA4 padding to the 0xB0 allocation
 
     // Methods bound to their retail symbols by asm labels.
+    cParentModifier(cBxReplayFrame* stream) __asm__("cParentModifier_cParentModifier");
     void setParent(tInstanceRecord* parentInst) __asm__("cParentModifier_setParent");
     virtual ~cParentModifier();   // g++'s own symbol _$_15cParentModifier (the retail label renamed)
     virtual void updateRootTransform() __asm__("cParentModifier_updateRootTransform");
     virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cParentModifier_writeToReplayFrame");
-    void* cParentModifier1(tInstanceRecord* parentInstance, int meshIndex, const t4Vector* pos)
+    cParentModifier(tInstanceRecord* parentInstance, int meshIndex, const t4Vector* pos)
         __asm__("cParentModifier_cParentModifier1");
     virtual void update() __asm__("cParentModifier_update__FPv");
     virtual int getMesh() const __asm__("cParentModifier_getMesh__FPv");

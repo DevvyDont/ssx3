@@ -39,7 +39,8 @@ struct cFEStatePeakRoom : public cFEState {
     int mPeakNum;                        // 0x0E0 [O]
 
     // Methods bound to their retail symbols by asm labels.
-    void* cFEStatePeakRoom1() __asm__("cFEStatePeakRoom_cFEStatePeakRoom1");
+    cFEStatePeakRoom() __asm__("cFEStatePeakRoom_cFEStatePeakRoom1");
+    cFEStatePeakRoom(cUIEngine* engine, signed char userNum, int peakNum) __asm__("cFEStatePeakRoom_cFEStatePeakRoom");
     void updateHelpText(int index) __asm__("cFEStatePeakRoom_updateHelpText");
     void updateMedalsList(int peak) __asm__("cFEStatePeakRoom_updateMedalsList");
     virtual ~cFEStatePeakRoom();   // g++'s own symbol _$_16cFEStatePeakRoom (the retail label renamed)

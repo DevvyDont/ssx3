@@ -2300,26 +2300,19 @@ extern "C" void AbortMenu__AbortMenu(void* object, int flags) {
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEInput_cFEInput);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void* cFEInput_vtbl_D508[] __asm__("cFEInput_vtbl");
-
 /**
  * Constructs a front-end input reader: no key ready, no keys, no input device.
  *
  * Clears the pad-number byte at +0x4, stores cFEInput_vtbl at +0x8 and zeroes the words at +0xC (key ready), +0x10
  * (virtual key), +0x14 (ASCII key) and +0x18 (input device pointer). The load screens build the same object inline.
- *
- * @param self  the object
- * @return @p self
  */
-extern "C" void *cFEInput_cFEInput(cFEInput* self) {
-    self->mPadNum = 0;
-    VPTR_OF(cUIInput, self) = cFEInput_vtbl_D508;
-    self->mpInput = 0;
-    self->mbKeyReady = 0;
-    self->miVKey = 0;
-    self->miAsciiKey = 0;
-    return ((void*)self);
+cFEInput::cFEInput()
+{
+    mPadNum = 0;
+    mpInput = 0;
+    mbKeyReady = 0;
+    miVKey = 0;
+    miAsciiKey = 0;
 }
 #endif
 
@@ -3547,9 +3540,7 @@ int cPopupInfo::getDeferEventsFlag()
 INCLUDE_ASM("main/all_in_one_main", cScreenPopup_cScreenPopup1);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void *cUIState_cUIState1_DBD0(void *, int, int) __asm__("cUIState_cUIState1");
 extern "C" void cPopupInfo_cPopupInfo_DBD0(void *) __asm__("cPopupInfo_cPopupInfo");
-extern int cScreenPopup_vtbl[];
 extern char* cBXString_EmptyString;
 
 /**
@@ -3558,17 +3549,12 @@ extern char* cBXString_EmptyString;
  * Runs cUIState's two-argument constructor (cUIState_cUIState1) with null engine and parent, stores cScreenPopup_vtbl at
  * +0x8, constructs the popup description at +0xBC (cPopupInfo_cPopupInfo) and sets the input and static text strings
  * (+0x2B0, +0x2B4) to the empty cBXString.
- *
- * @return @p self
  */
-cScreenPopup * cScreenPopup::cScreenPopup1()
+cScreenPopup::cScreenPopup() : cUIState(0, 0)
 {
-    cUIState_cUIState1_DBD0((this), 0, 0);
-    VPTR_OF(cListNode, this) = (void**)cScreenPopup_vtbl;
     cPopupInfo_cPopupInfo_DBD0((char*)&info);
     mszInputText.Str = cBXString_EmptyString;
     mszStaticText.Str = cBXString_EmptyString;
-    return (this);
 }
 #endif
 
@@ -3647,24 +3633,17 @@ int cScreenPopup::isShowing()
 INCLUDE_ASM("main/all_in_one_main", cUIStateBuyPopup_cUIStateBuyPopup1);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void *cUIState_cUIState1_DC48(void *, int, int) __asm__("cUIState_cUIState1");
 extern "C" void cBuyPopupInfo_clear_DC48(void *) __asm__("cBuyPopupInfo_clear");
-extern int cUIStateBuyPopup_vtbl[];
 
 /**
  * Constructs a buy popup with no engine and no parent (the default constructor).
  *
  * Runs cUIState's two-argument constructor (cUIState_cUIState1) with null engine and parent, stores cUIStateBuyPopup_vtbl
  * and clears the purchase description at +0x48 with cBuyPopupInfo_clear.
- *
- * @return @p self
  */
-void * cUIStateBuyPopup::cUIStateBuyPopup1()
+cUIStateBuyPopup::cUIStateBuyPopup() : cFEState(0, 0)
 {
-    cUIState_cUIState1_DC48(this, 0, 0);
-    VPTR_OF(cListNode, this) = (void**)cUIStateBuyPopup_vtbl;
     cBuyPopupInfo_clear_DC48((char*)&mInfo);
-    return ((void*)this);
 }
 #endif
 
@@ -4065,22 +4044,13 @@ void * cFEMemCard::cFEMemCard1()
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEPopupConfirm_cFEPopupConfirm1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void *cScreenPopup_cScreenPopup_DE78(void *, int, int) __asm__("cScreenPopup_cScreenPopup");
-extern int cFEPopupConfirm_vtbl[];
-
 /**
  * Constructs a confirmation popup with no engine and no parent (the default constructor).
  *
  * Runs cScreenPopup_cScreenPopup with null engine and parent, then stores cFEPopupConfirm_vtbl at +0x8.
- *
- * @return @p self
  */
-void * cFEPopupConfirm::cFEPopupConfirm1()
+cFEPopupConfirm::cFEPopupConfirm() : cScreenPopup(0, 0)
 {
-    cScreenPopup_cScreenPopup_DE78(this, 0, 0);
-    VPTR_OF(cListNode, this) = (void**)cFEPopupConfirm_vtbl;
-    return ((void*)this);
 }
 #endif
 
@@ -4113,20 +4083,12 @@ extern "C" void cFEPopupConfirm_setUsePreFE(int usePreFe) {
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEStateOptions_cFEStateOptions);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cUIState_cUIState_DEE8(void*, int) __asm__("cUIState_cUIState");
-extern void* cFEStateOptions_vtbl[];
-
 /**
  * Constructs the options menu state with no engine: runs cUIState's constructor (cUIState_cUIState) with a null engine,
  * then stores cFEStateOptions_vtbl at +0x8.
- *
- * @return @p self
  */
-extern "C" void* cFEStateOptions_cFEStateOptions(cFEStateOptions* self) {
-    cUIState_cUIState_DEE8(self, 0);
-    VPTR_OF(cListNode, self) = cFEStateOptions_vtbl;
-    return ((void*)self);
+cFEStateOptions::cFEStateOptions() : cFEState(0)
+{
 }
 #endif
 
@@ -4145,20 +4107,12 @@ cFEStateOptions::~cFEStateOptions()
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEStateOptionsGame_cFEStateOptionsGame);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cUIState_cUIState_DF48(void*, int) __asm__("cUIState_cUIState");
-extern void* cFEStateOptionsGame_vtbl[];
-
 /**
  * Constructs the game options state with no engine: runs cUIState's constructor (cUIState_cUIState) with a null engine,
  * then stores cFEStateOptionsGame_vtbl at +0x8.
- *
- * @return @p self
  */
-extern "C" void* cFEStateOptionsGame_cFEStateOptionsGame(cFEStateOptionsGame* self) {
-    cUIState_cUIState_DF48(self, 0);
-    VPTR_OF(cListNode, self) = cFEStateOptionsGame_vtbl;
-    return ((void*)self);
+cFEStateOptionsGame::cFEStateOptionsGame() : cFEState(0)
+{
 }
 #endif
 
@@ -4183,20 +4137,12 @@ extern "C" void cFEStateOptionsGame_onLoseFocus(void) {
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEStateOptionsSound_cFEStateOptionsSound);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cUIState_cUIState_DFB0(void*, int) __asm__("cUIState_cUIState");
-extern void* cFEStateOptionsSound_vtbl[];
-
 /**
  * Constructs the sound options state with no engine: runs cUIState's constructor (cUIState_cUIState) with a null engine,
  * then stores cFEStateOptionsSound_vtbl at +0x8.
- *
- * @return @p self
  */
-extern "C" void* cFEStateOptionsSound_cFEStateOptionsSound(cFEStateOptionsSound* self) {
-    cUIState_cUIState_DFB0(self, 0);
-    VPTR_OF(cListNode, self) = cFEStateOptionsSound_vtbl;
-    return ((void*)self);
+cFEStateOptionsSound::cFEStateOptionsSound() : cFEState(0)
+{
 }
 #endif
 
@@ -4221,22 +4167,14 @@ extern "C" void cFEStateOptionsSound_onLoseFocus(void) {
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEStateOptionsHUD_cFEStateOptionsHUD);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cUIState_cUIState_E018(void*, int) __asm__("cUIState_cUIState");
-extern void* cFEStateOptionsHUD_vtbl[];
-
 /**
  * Constructs the HUD options state with no engine: runs cUIState's constructor (cUIState_cUIState) with a null engine, then
  * stores its vtable cFEStateOptionsHUD_vtbl at +0x8.
  *
  * cFEStateOptionsHUD_vtbl is the vtable cFEStateOptionsHUD_cFEStateOptionsHUD1 stores in the state fereal.cpp allocates as "cFEStateOptionsHUD".
- *
- * @return @p self
  */
-extern "C" void* cFEStateOptionsHUD_cFEStateOptionsHUD(cFEStateOptionsHUD* self) {
-    cUIState_cUIState_E018(self, 0);
-    VPTR_OF(cListNode, self) = cFEStateOptionsHUD_vtbl;
-    return ((void*)self);
+cFEStateOptionsHUD::cFEStateOptionsHUD() : cFEState(0)
+{
 }
 #endif
 
@@ -4261,23 +4199,15 @@ extern "C" void cFEStateOptionsHUD_onLoseFocus(void) {
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEStateOptionsController_cFEStateOptionsController);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void *cUIState_cUIState_E080(void *, int) __asm__("cUIState_cUIState");
-extern int cFEStateOptionsController_vtbl[];
-
 /**
  * Constructs the controller options state with no engine.
  *
  * Runs cUIState's constructor (cUIState_cUIState) with a null engine, stores cFEStateOptionsController_vtbl at +0x8 and
  * clears the byte at +0x50 (On Tour's mVibrateOn).
- *
- * @return @p self
  */
-extern "C" void *cFEStateOptionsController_cFEStateOptionsController(cFEStateOptionsController* self) {
-    cUIState_cUIState_E080(self, 0);
-    VPTR_OF(cListNode, self) = (void**)cFEStateOptionsController_vtbl;
-    self->mVibrateOn = 0;
-    return ((void*)self);
+cFEStateOptionsController::cFEStateOptionsController() : cFEState(0)
+{
+    mVibrateOn = 0;
 }
 #endif
 
@@ -4302,20 +4232,12 @@ extern "C" void cFEStateOptionsController_onLoseFocus(void) {
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEStateOptionsSaveLoad_cFEStateOptionsSaveLoad);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void *cUIState_cUIState_E0F0(void *, int) __asm__("cUIState_cUIState");
-extern int cFEStateOptionsSaveLoad_vtbl[];
-
 /**
  * Constructs the save/load options state with no engine: runs cUIState's constructor (cUIState_cUIState) with a null
  * engine, then stores cFEStateOptionsSaveLoad_vtbl at +0x8.
- *
- * @return @p self
  */
-extern "C" void *cFEStateOptionsSaveLoad_cFEStateOptionsSaveLoad(cFEStateOptionsSaveLoad* self) {
-    cUIState_cUIState_E0F0(self, 0);
-    VPTR_OF(cListNode, self) = (void**)cFEStateOptionsSaveLoad_vtbl;
-    return ((void*)self);
+cFEStateOptionsSaveLoad::cFEStateOptionsSaveLoad() : cFEState(0)
+{
 }
 #endif
 
@@ -4360,20 +4282,12 @@ cFEStateOptionsDeviceSelect::cFEStateOptionsDeviceSelect() : cFEMemCard(0, 0)
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEStateProfileSelect_cFEStateProfileSelect);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void *cUIState_cUIState_E1B8(void *, int) __asm__("cUIState_cUIState");
-extern int cFEStateProfileSelect_vtbl[];
-
 /**
  * Constructs the profile select state with no engine: runs cUIState's constructor (cUIState_cUIState) with a null engine,
  * then stores cFEStateProfileSelect_vtbl at +0x8.
- *
- * @return @p self
  */
-extern "C" void *cFEStateProfileSelect_cFEStateProfileSelect(cFEStateProfileSelect* self) {
-    cUIState_cUIState_E1B8(self, 0);
-    VPTR_OF(cListNode, self) = (void**)cFEStateProfileSelect_vtbl;
-    return ((void*)self);
+cFEStateProfileSelect::cFEStateProfileSelect() : cFEState(0)
+{
 }
 #endif
 
@@ -4438,9 +4352,6 @@ void cFEStateProfileLoad::setQuitPath(int action)
 //100%
 INCLUDE_ASM("main/all_in_one_main", cKeyboardPopup_cKeyboardPopup1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void *cUIState_cUIState1_E288(void *, int, int) __asm__("cUIState_cUIState1");
-extern int cKeyboardPopup_vtbl[];
 extern char* cBXString_EmptyString;
 
 /**
@@ -4448,16 +4359,11 @@ extern char* cBXString_EmptyString;
  *
  * Runs cUIState's two-argument constructor (cUIState_cUIState1) with null engine and parent, stores cKeyboardPopup_vtbl,
  * sets miMaxCharacters (+0x60) to 63 and mszStatic (+0x424) to the empty cBXString.
- *
- * @return @p self
  */
-cKeyboardPopup * cKeyboardPopup::cKeyboardPopup1()
+cKeyboardPopup::cKeyboardPopup() : cUIState(0, 0)
 {
-    cUIState_cUIState1_E288((this), 0, 0);
-    VPTR_OF(cListNode, this) = (void**)cKeyboardPopup_vtbl;
     miMaxCharacters = 0x3F;
     mszStatic.Str = cBXString_EmptyString;
-    return (this);
 }
 #endif
 
@@ -4862,20 +4768,12 @@ void cKeyboardPopup::cursorLeft()
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEStateCredits_cFEStateCredits);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void *cUIState_cUIState_E4B0(void *, int) __asm__("cUIState_cUIState");
-extern int cFEStateCredits_vtbl[];
-
 /**
  * Constructs the credits state with no engine: runs cUIState's constructor (cUIState_cUIState) with a null engine, then
  * stores cFEStateCredits_vtbl at +0x8.
- *
- * @return @p self
  */
-extern "C" void *cFEStateCredits_cFEStateCredits(cFEStateCredits* self) {
-    cUIState_cUIState_E4B0(self, 0);
-    VPTR_OF(cListNode, self) = (void**)cFEStateCredits_vtbl;
-    return ((void*)self);
+cFEStateCredits::cFEStateCredits() : cFEState(0)
+{
 }
 #endif
 
@@ -4883,23 +4781,17 @@ extern "C" void *cFEStateCredits_cFEStateCredits(cFEStateCredits* self) {
 INCLUDE_ASM("main/all_in_one_main", cFEStateEventSelect_cFEStateEventSelect);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void *cUIState_cUIState_E4E8(void *, int) __asm__("cUIState_cUIState");
 extern "C" void cUITemplate_MAP_init_E4E8(void *) __asm__("cUITemplate_MAP_init");
-extern int cFEStateEventSelect_vtbl[];
 
 /**
  * Constructs the event select state with no engine.
  *
  * Runs cUIState's constructor (cUIState_cUIState) with a null engine, stores cFEStateEventSelect_vtbl at +0x8 and
  * constructs the member at +0x48 with cUITemplate_MAP_init (On Tour keeps its cUITemplate_MAP mMap there).
- *
- * @return @p self
  */
-extern "C" void *cFEStateEventSelect_cFEStateEventSelect(cFEStateEventSelect* self) {
-    cUIState_cUIState_E4E8(self, 0);
-    VPTR_OF(cListNode, self) = (void**)cFEStateEventSelect_vtbl;
-    cUITemplate_MAP_init_E4E8((char*)&self->mMap);
-    return ((void*)self);
+cFEStateEventSelect::cFEStateEventSelect() : cFEState(0)
+{
+    cUITemplate_MAP_init_E4E8((char*)&mMap);
 }
 #endif
 
@@ -4924,42 +4816,26 @@ extern "C" void cFEStateEventSelect_onMenuGainFocus(void) {
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEStateBackground_cFEStateBackground1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void *cUIState_cUIState_E558(void *, int) __asm__("cUIState_cUIState");
-extern int cFEStateBackground_vtbl_E558[] __asm__("cFEStateBackground_vtbl");
-
 /**
  * Constructs the front-end background state with no engine (the default constructor): runs cUIState's constructor
  * (cUIState_cUIState) with a null engine, then stores cFEStateBackground_vtbl at +0x8.
- *
- * @return @p self
  */
-extern "C" void *cFEStateBackground_cFEStateBackground1(cFEStateBackground* self) {
-    cUIState_cUIState_E558(self, 0);
-    VPTR_OF(cListNode, self) = (void**)cFEStateBackground_vtbl_E558;
-    return ((void*)self);
+cFEStateBackground::cFEStateBackground() : cUIState(0)
+{
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEStateBackground_cFEStateBackground);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cUIState_cUIState_E590(void*) __asm__("cUIState_cUIState");
-extern void* cFEStateBackground_vtbl[];
-
 /**
  * Constructs the front-end background state for a UI engine: runs cUIState's constructor (cUIState_cUIState) with the
  * engine, then stores cFEStateBackground_vtbl at +0x8.
  *
- * The engine argument passes through untouched in the second argument register.
- *
- * @return @p self
+ * @param engine  the UI engine
  */
-extern "C" void* cFEStateBackground_cFEStateBackground(cFEStateBackground* self) {
-    cUIState_cUIState_E590(self);
-    VPTR_OF(cListNode, self) = cFEStateBackground_vtbl;
-    return ((void*)self);
+cFEStateBackground::cFEStateBackground(cUIEngine* engine) : cUIState(engine)
+{
 }
 #endif
 
@@ -4978,46 +4854,32 @@ cFEStateBackground::~cFEStateBackground()
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEStateTransition_cFEStateTransition1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void *cUIState_cUIState_E5F0(void *, int) __asm__("cUIState_cUIState");
-extern int cFEStateTransition_vtbl_E5F0[] __asm__("cFEStateTransition_vtbl");
-
 /**
  * Constructs the screen transition state with no engine (the default constructor): runs cUIState's constructor
  * (cUIState_cUIState) with a null engine, then stores cFEStateTransition_vtbl at +0x8.
  *
  * Unlike cFEStateTransition_cFEStateTransition it leaves the two screen pointers (+0x48, +0x4C) unset.
- *
- * @return @p self
  */
-extern "C" void *cFEStateTransition_cFEStateTransition1(cFEStateTransition* self) {
-    cUIState_cUIState_E5F0(self, 0);
-    VPTR_OF(cListNode, self) = (void**)cFEStateTransition_vtbl_E5F0;
-    return ((void*)self);
+cFEStateTransition::cFEStateTransition() : cUIState(0)
+{
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEStateTransition_cFEStateTransition);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void *cUIState_cUIState_E628(void *) __asm__("cUIState_cUIState");
-extern int cFEStateTransition_vtbl_E628[] __asm__("cFEStateTransition_vtbl");
-
 /**
  * Constructs the screen transition state for a UI engine.
  *
- * Runs cUIState's constructor (cUIState_cUIState) with the engine (passed through in the second argument register), stores
- * cFEStateTransition_vtbl at +0x8 and clears the two screen pointers at +0x48 and +0x4C (On Tour's mpSnow and mpWhite).
+ * Runs cUIState's constructor (cUIState_cUIState) with @p engine, stores cFEStateTransition_vtbl at +0x8 and clears the
+ * two screen pointers at +0x48 and +0x4C (On Tour's mpSnow and mpWhite).
  *
- * @return @p self
+ * @param engine  the UI engine
  */
-extern "C" void *cFEStateTransition_cFEStateTransition(cFEStateTransition* self) {
-    cUIState_cUIState_E628(self);
-    VPTR_OF(cListNode, self) = (void**)cFEStateTransition_vtbl_E628;
-    self->mpSnow = 0;
-    self->mpWhite = 0;
-    return ((void*)self);
+cFEStateTransition::cFEStateTransition(cUIEngine* engine) : cUIState(engine)
+{
+    mpSnow = 0;
+    mpWhite = 0;
 }
 #endif
 
@@ -5036,20 +4898,12 @@ cFEStateTransition::~cFEStateTransition()
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEStateTitle_cFEStateTitle);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void *cUIState_cUIState_E690(void *, int) __asm__("cUIState_cUIState");
-extern int cFEStateTitle_vtbl[];
-
 /**
  * Constructs the title screen state with no engine: runs cUIState's constructor (cUIState_cUIState) with a null engine,
  * then stores cFEStateTitle_vtbl at +0x8.
- *
- * @return @p self
  */
-extern "C" void *cFEStateTitle_cFEStateTitle(cFEStateTitle* self) {
-    cUIState_cUIState_E690(self, 0);
-    VPTR_OF(cListNode, self) = (void**)cFEStateTitle_vtbl;
-    return ((void*)self);
+cFEStateTitle::cFEStateTitle() : cFEState(0)
+{
 }
 #endif
 
@@ -5068,20 +4922,12 @@ cFEStateTitle::~cFEStateTitle()
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEStateMainMenu_cFEStateMainMenu);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void *cUIState_cUIState_E6F0(void *, int) __asm__("cUIState_cUIState");
-extern int cFEStateMainMenu_vtbl[];
-
 /**
  * Constructs the main menu state with no engine: runs cUIState's constructor (cUIState_cUIState) with a null engine, then
  * stores cFEStateMainMenu_vtbl at +0x8.
- *
- * @return @p self
  */
-extern "C" void *cFEStateMainMenu_cFEStateMainMenu(cFEStateMainMenu* self) {
-    cUIState_cUIState_E6F0(self, 0);
-    VPTR_OF(cListNode, self) = (void**)cFEStateMainMenu_vtbl;
-    return ((void*)self);
+cFEStateMainMenu::cFEStateMainMenu() : cFEState(0)
+{
 }
 #endif
 
@@ -5100,20 +4946,12 @@ cFEStateMainMenu::~cFEStateMainMenu()
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEStateBonusMaterial_cFEStateBonusMaterial);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void *cUIState_cUIState_E750(void *, int) __asm__("cUIState_cUIState");
-extern int cFEStateBonusMaterial_vtbl[];
-
 /**
  * Constructs the bonus material state with no engine: runs cUIState's constructor (cUIState_cUIState) with a null engine,
  * then stores cFEStateBonusMaterial_vtbl at +0x8.
- *
- * @return @p self
  */
-extern "C" void *cFEStateBonusMaterial_cFEStateBonusMaterial(cFEStateBonusMaterial* self) {
-    cUIState_cUIState_E750(self, 0);
-    VPTR_OF(cListNode, self) = (void**)cFEStateBonusMaterial_vtbl;
-    return ((void*)self);
+cFEStateBonusMaterial::cFEStateBonusMaterial() : cFEState(0)
+{
 }
 #endif
 
@@ -5133,10 +4971,8 @@ cFEStateBonusMaterial::~cFEStateBonusMaterial()
 INCLUDE_ASM("main/all_in_one_main", cFEStateNet_cFEStateNet1);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void* cUIState_cUIState1_E7B0(void* self, int a1, int a2) __asm__("cUIState_cUIState1");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cBXString_cBXString2(void* self, const char* str);
-extern void* cFEStateNet_vtbl[];
 extern char str_sp_E7B0[] __asm__("str_sp");
 extern char str_StlBlock[];
 
@@ -5159,14 +4995,11 @@ struct sList_E7B0 {
  * to 2, stores the cFEStateNet vtable cFEStateNet_vtbl, builds mszTargetUser from the empty string str_sp
  * (cBXString_cBXString2) and allocates the pending-message list's sentinel node (cMemMan_alloc(0xC, "StlBlock")),
  * linking it to itself.
- *
- * @return @p self
  */
-void* cFEStateNet::cFEStateNet1()
+cFEStateNet::cFEStateNet() : cUIState(0, 0)
 {
     // An unused 16-byte local is needed to reproduce the 0x40-byte frame.
     int framePad[4];
-    cUIState_cUIState1_E7B0(this, 0, 0);
     sList_E7B0* msgList = (sList_E7B0*)(&mMsgList);
     mHasFocus = 0;
     mBlockInput = 0;
@@ -5176,12 +5009,10 @@ void* cFEStateNet::cFEStateNet1()
     mLeavingOnline = 0;
     mpPopupTextBuf = 0;
     mPopupResult = 2;
-    VPTR_OF(cListNode, this) = cFEStateNet_vtbl;
     cBXString_cBXString2(&mszTargetUser, str_sp_E7B0);
     mMsgList.mpNode = (void*)((sListNode_E7B0*)cMemMan_alloc(0xC, str_StlBlock, 0x20000000, 0));
     msgList->head->next = (sListNode_E7B0*)mMsgList.mpNode;
     msgList->head->prev = (sListNode_E7B0*)mMsgList.mpNode;
-    return ((void*)this);
 }
 #endif
 
@@ -5393,20 +5224,12 @@ cFEStateMemCard::cFEStateMemCard() : cFEMemCard(0, 0)
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEStateLegal_cFEStateLegal);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void *cUIState_cUIState_E990(void *, int) __asm__("cUIState_cUIState");
-extern int cFEStateLegal_vtbl_E990[] __asm__("cFEStateLegal_vtbl");
-
 /**
  * Constructs the legal screen state with no engine: runs cUIState's constructor (cUIState_cUIState) with a null engine,
  * then stores cFEStateLegal_vtbl at +0x8.
- *
- * @return @p self
  */
-extern "C" void *cFEStateLegal_cFEStateLegal(cFEStateLegal* self) {
-    cUIState_cUIState_E990(self, 0);
-    VPTR_OF(cListNode, self) = (void**)cFEStateLegal_vtbl_E990;
-    return ((void*)self);
+cFEStateLegal::cFEStateLegal() : cUIState(0)
+{
 }
 #endif
 

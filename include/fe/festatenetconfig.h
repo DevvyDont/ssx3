@@ -99,7 +99,7 @@ struct cFEStateNetConfig : public cFEStateNet {
                                     //       cFEStateNetConfig_showCardErrorPopup that becomes the popup's message (+ 0xC4); extent: to the end of the object
 
     // Methods bound to their retail symbols by asm labels.
-    void* cFEStateNetConfig1() __asm__("cFEStateNetConfig_cFEStateNetConfig1");
+    cFEStateNetConfig() __asm__("cFEStateNetConfig_cFEStateNetConfig1");
     virtual ~cFEStateNetConfig();   // g++'s own symbol _$_17cFEStateNetConfig (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateNetConfig_onCreateScreen");
     virtual void onDestroyScreen() __asm__("cFEStateNetConfig_onDestroyScreen");
@@ -132,6 +132,7 @@ struct cFEStateNetConfig : public cFEStateNet {
     int onNetEvent(int id, void* msgPtr) __asm__("cFEStateNetConfig_onNetEvent");
     int isOnlineState() __asm__("cFEStateNetConfig_isOnlineState__FPv");
     void showCheckingCardPopup(int cardSlot) __asm__("cFEStateNetConfig_showCheckingCardPopup");
+    virtual void publishPresence() __asm__("cFEStateNetConfig_publishPresence__FPv");
 };
 
 CHECK_OFFSET(cFEStateNetConfig, miSelectedSetting, 0x6D0);

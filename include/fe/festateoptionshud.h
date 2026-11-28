@@ -23,6 +23,8 @@ struct cFEStateOptionsHUD : public cFEState {
     // --- cFEStateOptionsHUD
 
     // Methods bound to their retail symbols by asm labels.
+    cFEStateOptionsHUD() __asm__("cFEStateOptionsHUD_cFEStateOptionsHUD");
+    cFEStateOptionsHUD(cUIEngine* engine) __asm__("cFEStateOptionsHUD_cFEStateOptionsHUD1");
     void updateWidget() __asm__("cFEStateOptionsHUD_updateWidget");
     virtual ~cFEStateOptionsHUD();   // g++'s own symbol _$_18cFEStateOptionsHUD (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateOptionsHUD_onCreateScreen");

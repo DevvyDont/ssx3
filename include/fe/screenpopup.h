@@ -139,6 +139,8 @@ struct cScreenPopup : public cUIState {
     enum { kNoConfirmationResult = -1 };
 
     // Methods bound to their retail symbols by asm labels.
+    cScreenPopup(cUIEngine* engine, cUIState* owner) __asm__("cScreenPopup_cScreenPopup");
+    cScreenPopup() __asm__("cScreenPopup_cScreenPopup1");
     void redrawPopup() __asm__("cScreenPopup_redrawPopup");
     void SetTextObjectsVisibility(int visible) __asm__("cScreenPopup_SetTextObjectsVisibility");
     void SetTextObjectsAlpha(float fAlpha) __asm__("cScreenPopup_SetTextObjectsAlpha");
@@ -186,7 +188,6 @@ struct cScreenPopup : public cUIState {
     void hideWidgetSafe(cUIThing* obj) __asm__("cScreenPopup_hideWidgetSafe");
     void showWidgetSafe(cUIThing* obj) __asm__("cScreenPopup_showWidgetSafe");
     void checkAndFixTextEntry(cUIText* text, const char* str) __asm__("cScreenPopup_checkAndFixTextEntry");
-    cScreenPopup * cScreenPopup1() __asm__("cScreenPopup_cScreenPopup1");
     void setPassUpdate(int passUpdate) __asm__("cScreenPopup_setPassUpdate");
     int getPassUpdate() __asm__("cScreenPopup_getPassUpdate");
     char* getEntryBoxText() __asm__("cScreenPopup_getEntryBoxText");

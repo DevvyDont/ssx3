@@ -398,26 +398,20 @@ void cFEStateOptions::saveOptionPrompt()
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsGame_cFEStateOptionsGame1);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self);
-extern void* cFEStateOptionsGame_vtbl[];
-
 /**
  * Constructs the game options state (tag "cFEStateOptionsGame", 76 bytes), which cFECustom_getNextState creates for
  * state 28.
  *
- * Runs cUIState's constructor cUIState_cUIState (the engine pointer the caller passes in the second argument register goes
- * straight through; it is not declared here), stores cFEStateOptionsGame_vtbl in mVtbl (+0x8) and sets mHashName (+0xC)
- * to 0x1C. Unlike the sound, HUD and controller constructors it leaves its changed flag cFEStateOptions_gameChangedFlag alone.
- * cFEStateOptionsGame_cFEStateOptionsGame is the variant built with a null engine.
+ * Runs cUIState's constructor cUIState_cUIState with @p engine, stores cFEStateOptionsGame_vtbl in mVtbl (+0x8) and
+ * sets mHashName (+0xC) to 0x1C. Unlike the sound, HUD and controller constructors it leaves its changed flag
+ * cFEStateOptions_gameChangedFlag alone. cFEStateOptionsGame_cFEStateOptionsGame is the variant built with a null
+ * engine.
  *
- * @return @p self
+ * @param engine  the UI engine
  */
-extern "C" void* cFEStateOptionsGame_cFEStateOptionsGame1(cFEStateOptionsGame* self)
+cFEStateOptionsGame::cFEStateOptionsGame(cUIEngine* engine) : cFEState(engine)
 {
-    cUIState_cUIState(self);
-    VPTR_OF(cListNode, self) = cFEStateOptionsGame_vtbl;
-    self->mHashName = 0x1C;
-    return ((void*)self);
+    mHashName = 0x1C;
 }
 #endif
 
@@ -994,28 +988,22 @@ void cFEStateOptionsGame::updateWidget()
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsSound_cFEStateOptionsSound1);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self);
-extern void* cFEStateOptionsSound_vtbl[];
 extern int cFEStateOptions_soundChangedFlag;
 
 /**
  * Constructs the sound options state (tag "cFEStateOptionsSound", 72 bytes), which cFECustom_getNextState creates for
  * state 29.
  *
- * Runs cUIState's constructor cUIState_cUIState (the engine pointer from the second argument register goes straight
- * through; it is not declared here), stores cFEStateOptionsSound_vtbl in mVtbl (+0x8), sets mHashName (+0xC) to 29 and
- * clears the sound changed flag cFEStateOptions_soundChangedFlag. cFEStateOptionsSound_cFEStateOptionsSound is the variant built with a null
- * engine.
+ * Runs cUIState's constructor cUIState_cUIState with @p engine, stores cFEStateOptionsSound_vtbl in mVtbl (+0x8), sets
+ * mHashName (+0xC) to 29 and clears the sound changed flag cFEStateOptions_soundChangedFlag.
+ * cFEStateOptionsSound_cFEStateOptionsSound is the variant built with a null engine.
  *
- * @return @p self
+ * @param engine  the UI engine
  */
-extern "C" void* cFEStateOptionsSound_cFEStateOptionsSound1(cFEStateOptionsSound* self)
+cFEStateOptionsSound::cFEStateOptionsSound(cUIEngine* engine) : cFEState(engine)
 {
-    cUIState_cUIState(self);
-    VPTR_OF(cListNode, self) = cFEStateOptionsSound_vtbl;
-    self->mHashName = 29;
+    mHashName = 29;
     cFEStateOptions_soundChangedFlag = 0;
-    return ((void*)self);
 }
 #endif
 
@@ -1611,28 +1599,22 @@ void cFEStateOptionsSound::setSoundMode(unsigned int mode)
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsHUD_cFEStateOptionsHUD1);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self);
-extern void* cFEStateOptionsHUD_vtbl[];
 extern int cFEStateOptions_hudChangedFlag;
 
 /**
  * Constructs the HUD options state (tag "cFEStateOptionsHUD", 72 bytes), which cFECustom_getNextState creates for state
  * 30.
  *
- * Runs cUIState's constructor cUIState_cUIState (the engine pointer from the second argument register goes straight
- * through; it is not declared here), stores the vtable cFEStateOptionsHUD_vtbl in mVtbl (+0x8), sets mHashName (+0xC) to 0x1E and
- * clears the HUD changed flag cFEStateOptions_hudChangedFlag. cFEStateOptionsHUD_cFEStateOptionsHUD is the variant built with a null
- * engine.
+ * Runs cUIState's constructor cUIState_cUIState with @p engine, stores the vtable cFEStateOptionsHUD_vtbl in mVtbl
+ * (+0x8), sets mHashName (+0xC) to 0x1E and clears the HUD changed flag cFEStateOptions_hudChangedFlag.
+ * cFEStateOptionsHUD_cFEStateOptionsHUD is the variant built with a null engine.
  *
- * @return @p self
+ * @param engine  the UI engine
  */
-extern "C" void* cFEStateOptionsHUD_cFEStateOptionsHUD1(cFEStateOptionsHUD* self)
+cFEStateOptionsHUD::cFEStateOptionsHUD(cUIEngine* engine) : cFEState(engine)
 {
-    cUIState_cUIState(self);
-    VPTR_OF(cListNode, self) = cFEStateOptionsHUD_vtbl;
-    self->mHashName = 0x1E;
+    mHashName = 0x1E;
     cFEStateOptions_hudChangedFlag = 0;
-    return ((void*)self);
 }
 #endif
 
@@ -1892,29 +1874,23 @@ void cFEStateOptionsHUD::updateWidget()
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsController_cFEStateOptionsController1);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self);
-extern void* cFEStateOptionsController_vtbl[];
 extern int cFEStateOptions_controllerChangedFlag;
 
 /**
  * Constructs the controller options state (tag "cFEStateOptionsController", 84 bytes), which cFECustom_getNextState
  * creates for state 31.
  *
- * Runs cUIState's constructor cUIState_cUIState (the engine pointer from the second argument register goes straight
- * through; it is not declared here), stores cFEStateOptionsController_vtbl in mVtbl (+0x8), sets mHashName (+0xC) to
- * 0x1F, clears the byte at +0x50 (the pads whose test vibration is running) and clears the controller changed flag
- * cFEStateOptions_controllerChangedFlag.
+ * Runs cUIState's constructor cUIState_cUIState with @p engine, stores cFEStateOptionsController_vtbl in mVtbl (+0x8),
+ * sets mHashName (+0xC) to 0x1F, clears the byte at +0x50 (the pads whose test vibration is running) and clears the
+ * controller changed flag cFEStateOptions_controllerChangedFlag.
  *
- * @return @p self
+ * @param engine  the UI engine
  */
-extern "C" void* cFEStateOptionsController_cFEStateOptionsController1(cFEStateOptionsController* self)
+cFEStateOptionsController::cFEStateOptionsController(cUIEngine* engine) : cFEState(engine)
 {
-    cUIState_cUIState(self);
-    VPTR_OF(cListNode, self) = cFEStateOptionsController_vtbl;
-    self->mHashName = 0x1F;
-    self->mVibrateOn = 0;
+    mHashName = 0x1F;
+    mVibrateOn = 0;
     cFEStateOptions_controllerChangedFlag = 0;
-    return ((void*)self);
 }
 #endif
 
@@ -2439,25 +2415,19 @@ void cFEStateOptionsController::vibratePad(int idx, float x, float y)
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsSaveLoad_cFEStateOptionsSaveLoad1);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self);
-extern void* cFEStateOptionsSaveLoad_vtbl[];
-
 /**
  * Constructs the save/load options state on the engine the caller passes.
  *
- * Runs the cUIState constructor (cUIState_cUIState; the engine argument stays in place in the second argument register),
- * sets the state id (+0xC) to 0x20, installs cFEStateOptionsSaveLoad_vtbl and clears the byte at +0x48. The front end's
- * next-state choosers (cFECustom_getNextState, cFECustom_getPrevState) allocate it as "cFEStateOptionsSaveLoad" (76 bytes).
+ * Runs the cUIState constructor (cUIState_cUIState) with @p engine, sets the state id (+0xC) to 0x20, installs
+ * cFEStateOptionsSaveLoad_vtbl and clears the byte at +0x48. The front end's next-state choosers
+ * (cFECustom_getNextState, cFECustom_getPrevState) allocate it as "cFEStateOptionsSaveLoad" (76 bytes).
  *
- * @return @p self
+ * @param engine  the UI engine
  */
-void* cFEStateOptionsSaveLoad::cFEStateOptionsSaveLoad1()
+cFEStateOptionsSaveLoad::cFEStateOptionsSaveLoad(cUIEngine* engine) : cFEState(engine)
 {
-    cUIState_cUIState(this);
     mHashName = 0x20;
-    VPTR_OF(cListNode, this) = cFEStateOptionsSaveLoad_vtbl;
     mSaveLoadCurrentCtrl = 0;
-    return ((void*)this);
 }
 #endif
 
@@ -3312,22 +3282,16 @@ void cFEStateOptionsDeviceSelect::displayStatus()
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateProfileSelect_cFEStateProfileSelect1);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self);
-extern void* cFEStateProfileSelect_vtbl[];
-
 /**
  * Constructs the profile select state on the engine the caller passes.
  *
- * Runs the cUIState constructor (cUIState_cUIState; the engine argument stays in place in the second argument register),
- * installs cFEStateProfileSelect_vtbl and sets the state id (+0xC) to 8. No caller in the source references it.
+ * Runs the cUIState constructor (cUIState_cUIState) with @p engine, installs cFEStateProfileSelect_vtbl and sets the
+ * state id (+0xC) to 8. No caller in the source references it.
  *
- * @return @p self
+ * @param engine  the UI engine
  */
-void* cFEStateProfileSelect::cFEStateProfileSelect1()
+cFEStateProfileSelect::cFEStateProfileSelect(cUIEngine* engine) : cFEState(engine)
 {
-    cUIState_cUIState(this);
-    VPTR_OF(cListNode, this) = cFEStateProfileSelect_vtbl;
     mHashName = 8;
-    return ((void*)this);
 }
 #endif

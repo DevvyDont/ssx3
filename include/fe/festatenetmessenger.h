@@ -115,7 +115,7 @@ struct cFEStateNetMessenger : public cFEStateNet {
     // Methods bound to their retail symbols by asm labels.
     cFEStateNetMessenger(cUIEngine* pEngine, cFEStateNet* pParentState)
         __asm__("cFEStateNetMessenger_cFEStateNetMessenger");
-    void* cFEStateNetMessenger1() __asm__("cFEStateNetMessenger_cFEStateNetMessenger1");
+    cFEStateNetMessenger() __asm__("cFEStateNetMessenger_cFEStateNetMessenger1");
     virtual ~cFEStateNetMessenger();   // g++'s own symbol _$_20cFEStateNetMessenger (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateNetMessenger_onCreateScreen");
     virtual void onUpdate() __asm__("cFEStateNetMessenger_onUpdate");
@@ -140,7 +140,7 @@ struct cFEStateNetMessenger : public cFEStateNet {
     void showLookingForSelfPopup() __asm__("cFEStateNetMessenger_showLookingForSelfPopup");
     void showFindUserError(online_ErrorEvent* msg) __asm__("cFEStateNetMessenger_showFindUserError");
     void handleErrorEvent(int msgId, void* data) __asm__("cFEStateNetMessenger_handleErrorEvent");
-    void* onNetEvent(int eventType, void* eventData) __asm__("cFEStateNetMessenger_onNetEvent");
+    int onNetEvent(int eventType, void* eventData) __asm__("cFEStateNetMessenger_onNetEvent");
     void placeScrollThumb(int pos, int count) __asm__("cFEStateNetMessenger_placeScrollThumb");
     void selectPendingBuddy() __asm__("cFEStateNetMessenger_selectPendingBuddy");
     void clearNames() __asm__("cFEStateNetMessenger_clearNames");

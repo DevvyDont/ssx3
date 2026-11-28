@@ -78,7 +78,7 @@ struct cFEStateNetCreateRoomPopup : public cFEStateNet {
     // Methods bound to their retail symbols by asm labels.
     cFEStateNetCreateRoomPopup(cUIEngine* pEngine, cFEStateNet* pParentState)
         __asm__("cFEStateNetCreateRoomPopup_cFEStateNetCreateRoomPopup");
-    void* cFEStateNetCreateRoomPopup1() __asm__("cFEStateNetCreateRoomPopup_cFEStateNetCreateRoomPopup1");
+    cFEStateNetCreateRoomPopup() __asm__("cFEStateNetCreateRoomPopup_cFEStateNetCreateRoomPopup1");
     char* getRoomName() __asm__("cFEStateNetCreateRoomPopup_getRoomName");
     char* getChannelName() __asm__("cFEStateNetCreateRoomPopup_getChannelName");
     char* getPassword() __asm__("cFEStateNetCreateRoomPopup_getPassword");

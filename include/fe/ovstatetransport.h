@@ -60,6 +60,7 @@ struct cOVState_TRANSPORT : public cOVState {
     virtual void onGainFocus(cUIState*) __asm__("cOVState_TRANSPORT_onGainFocus");
     virtual void onWidgetEvent(cUIThing*, unsigned int) __asm__("cOVState_TRANSPORT_onWidgetEvent");
     virtual void onInputAlways(cUIInput*) __asm__("cOVState_TRANSPORT_onInputAlways__FPv");
+    virtual bool onInputBegin(cUIInput* input) __asm__("cOVState_TRANSPORT_onInputBegin");
     virtual void onCreateScreen() __asm__("cOVState_TRANSPORT_onCreateScreen");
     virtual void onDestroyScreen() __asm__("cOVState_TRANSPORT_onDestroyScreen");
     virtual void onUpdate() __asm__("cOVState_TRANSPORT_onUpdate");

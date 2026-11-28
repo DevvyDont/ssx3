@@ -372,6 +372,7 @@ public:
     virtual void PlatformUploadTextures() = 0;                                                           // slot 121: [R] cPS2GraphicsMan_PlatformUploadTextures__FPv; parameters [O]
 
     // Methods bound to their retail symbols by asm labels.
+    void SetConstantColour(tARGB colour, int idx) __asm__("cGraphicsMan_SetConstantColour");
     void SetNumViews(int numViews) __asm__("cGraphicsMan_SetNumViews");
     int GetNumViews() __asm__("cGraphicsMan_GetNumViews");
     void SetViewIndex(int viewIndex) __asm__("cGraphicsMan_SetViewIndex");

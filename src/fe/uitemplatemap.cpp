@@ -694,16 +694,15 @@ int cUITemplate_MAP::onWidgetMenu(cUIMenu* pMenu, unsigned int event)
 //100%
 INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_onInputBegin__FPv);
 #ifdef SKIP_ASM
-int cUITemplate_MAP_onInputBegin(void* self);
-
 /**
  * Map template's input hook: lets the input through unhandled.
  *
- * @return always 0
+ * @param input  the input (unused)
+ * @return always false
  */
-int cUITemplate_MAP::onInputBegin()
+bool cUITemplate_MAP::onInputBegin(cUIInput* input)
 {
-    return 0;
+    return false;
 }
 #endif
 
@@ -3005,11 +3004,14 @@ int cOVState_TRANSPORT::onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned
 INCLUDE_ASM("fe/uitemplatemap", cOVState_TRANSPORT_onInputBegin);
 #ifdef SKIP_ASM
 /**
- * Transport overlay's input hook: calls the map template's (cUITemplate_MAP_onInputBegin on +0x9C) and drops its result.
+ * Transport overlay's input hook: returns the map template's (cUITemplate_MAP_onInputBegin on mMap).
+ *
+ * @param input  the input, passed on to the template
+ * @return the template's result
  */
-extern "C" void cOVState_TRANSPORT_onInputBegin(cOVState_TRANSPORT* self)
+bool cOVState_TRANSPORT::onInputBegin(cUIInput* input)
 {
-    cUITemplate_MAP_onInputBegin((char*)&self->mMap);
+    return mMap.onInputBegin(input);
 }
 #endif
 

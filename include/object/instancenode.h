@@ -106,6 +106,7 @@ struct cInstanceNode : public cSortObjNode {
                                  //       its record arg; [U] record flags at +0x8, root transform at +0x10, model at +0x80
 
     // Methods bound to their retail symbols by asm labels.
+    void getBoundBoxInfo(tBoundBox* box, float* radius) __asm__("cInstanceNode_getBoundBoxInfo");
     virtual ~cInstanceNode();   // g++'s own symbol _$_13cInstanceNode (the retail label renamed)
     void* cInstanceNode1(void* bucket, int type, cInstanceNode* node) __asm__("cInstanceNode_cInstanceNode1");
     void setActiveNode(tInstanceRecord* inst) __asm__("cInstanceNode_setActiveNode");

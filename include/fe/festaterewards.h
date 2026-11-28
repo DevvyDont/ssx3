@@ -130,7 +130,9 @@ struct cFEStateRewardGalleryBase : public cFEState {
     cUIThing* mpIconBacks[4][8];    // 0x9A4 [O] ([8][4] in On Tour); [U] [row][col], 0x20 row stride (as mpIcons)
 
     // Methods bound to their retail symbols by asm labels.
-    void* cFEStateRewardGalleryBase1() __asm__("cFEStateRewardGalleryBase_cFEStateRewardGalleryBase1");
+    cFEStateRewardGalleryBase() __asm__("cFEStateRewardGalleryBase_cFEStateRewardGalleryBase1");
+    cFEStateRewardGalleryBase(cUIEngine* engine, signed char player, int inStore, int rewardType)
+        __asm__("cFEStateRewardGalleryBase_cFEStateRewardGalleryBase");
     int getStoreNum() __asm__("cFEStateRewardGalleryBase_getStoreNum");
     unsigned int isInStore() __asm__("cFEStateRewardGalleryBase_isInStore");
     int isIconsLoaded() __asm__("cFEStateRewardGalleryBase_isIconsLoaded");
@@ -263,6 +265,8 @@ struct cFEStateRewardGalleryTradingCards : public cFEStateRewardGalleryBase {
                                     //       returns one, getIconID reads its icon name
 
     // Methods bound to their retail symbols by asm labels.
+    cFEStateRewardGalleryTradingCards(cUIEngine* engine, signed char idx, int inStore)
+        __asm__("cFEStateRewardGalleryTradingCards_cFEStateRewardGalleryTradingCards");
     void* cFEStateRewardGalleryTradingCards1()
         __asm__("cFEStateRewardGalleryTradingCards_cFEStateRewardGalleryTradingCards1");
 
@@ -303,6 +307,8 @@ struct cFEStateRewardGalleryConceptArts : public cFEStateRewardGalleryBase {
                                     //       returns one, getIconID reads its icon name
 
     // Methods bound to their retail symbols by asm labels.
+    cFEStateRewardGalleryConceptArts(cUIEngine* engine, signed char idx, int inStore)
+        __asm__("cFEStateRewardGalleryConceptArts_cFEStateRewardGalleryConceptArts");
     void* cFEStateRewardGalleryConceptArts1()
         __asm__("cFEStateRewardGalleryConceptArts_cFEStateRewardGalleryConceptArts1");
 
@@ -411,6 +417,8 @@ struct cFEStateRewardGalleryCheatChars : public cFEStateRewardGalleryBase {
                                     //       returns one; getTextureElement looks up its texture
 
     // Methods bound to their retail symbols by asm labels.
+    cFEStateRewardGalleryCheatChars(cUIEngine* engine, signed char idx, int inStore)
+        __asm__("cFEStateRewardGalleryCheatChars_cFEStateRewardGalleryCheatChars");
     void* cFEStateRewardGalleryCheatChars1()
         __asm__("cFEStateRewardGalleryCheatChars_cFEStateRewardGalleryCheatChars1");
 

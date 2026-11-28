@@ -21,11 +21,6 @@
 //100%
 INCLUDE_ASM("object/splinemodifier", cSplineModifier_cSplineModifier);
 #ifdef SKIP_ASM
-
-
-
-
-extern void* cSplineModifier_vtbl[];
 extern t4Vector t4vect_Zero;
 extern "C" void cSpline_readFromReplayFrame(cSpline* self, cBxReplayFrame* stream);
 
@@ -38,24 +33,21 @@ extern "C" void cSpline_readFromReplayFrame(cSpline* self, cBxReplayFrame* strea
  * (+0xD0/+0xD4) and sets RootTransformDirty (+0x58) so the transform is rebuilt.
  *
  * @param stream  replay frame to read from (On Tour cBxReplayFrame*)
- * @return @p self
  */
-extern "C" cSplineModifier* cSplineModifier_cSplineModifier(cSplineModifier* self, cBxReplayFrame* stream)
+cSplineModifier::cSplineModifier(cBxReplayFrame* stream)
 {
-    VPTR_AT(self, 0) = cSplineModifier_vtbl;
-    cSpline* follower = &(*(&self->Spline));
-    self->Spline.SplineId = 0xFFFFFFFF;
-    self->Spline.Seg = 0;
-    self->Spline.SegIndex = 0;
-    self->Spline.Length = 0;
-    stream->read((char*)&self->BoundBox, 80);
+    cSpline* follower = &(*(&Spline));
+    Spline.SplineId = 0xFFFFFFFF;
+    Spline.Seg = 0;
+    Spline.SegIndex = 0;
+    Spline.Length = 0;
+    stream->read((char*)&BoundBox, 80);
     cSpline_readFromReplayFrame(follower, stream);
-    *(&self->Dir) = t4vect_Zero;
-    *(&self->DDir) = t4vect_Zero;
-    self->RootTransformDirty = 1;
-    self->X2 = 0.0f;
-    self->Y2 = 0.0f;
-    return (self);
+    *(&Dir) = t4vect_Zero;
+    *(&DDir) = t4vect_Zero;
+    RootTransformDirty = 1;
+    X2 = 0.0f;
+    Y2 = 0.0f;
 }
 #endif
 
@@ -630,8 +622,6 @@ INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_cMultiSplineModifier);
 struct tARGBInit : tARGB {
     tARGBInit(float a, float r, float g, float b) { A = a; R = r; G = g; B = b; }
 };
-
-extern void* cMultiSplineModifier_vtbl[];
 extern "C" void cSpline_init(void* ref, int id);
 extern "C" void cMultiSplineModifier_setSpeed(cMultiSplineModifier* self, float v);
 extern "C" void cMultiSplineModifier_allocInstances(cMultiSplineModifier* self);
@@ -653,57 +643,50 @@ extern "C" void* cMultiSplineModifier_updateNodes(cMultiSplineModifier* self);
  *
  * @param desc   the multi-spline data (On Tour const tAddMultiSplineData&)
  * @param model  the instance to copy along the spline (On Tour tInstanceRecord* inst)
- * @return @p self
  */
-extern "C" void* cMultiSplineModifier_cMultiSplineModifier(cMultiSplineModifier* self, tAddMultiSplineData* desc, tInstanceRecord* model)
+cMultiSplineModifier::cMultiSplineModifier(tAddMultiSplineData* desc, tInstanceRecord* model)
 {
-    self->Instance = (tInstanceRecord*)model;
-    *(void***)self = cMultiSplineModifier_vtbl;
-    self->Spline.SplineId = 0xFFFFFFFF;
-    self->Spline.Seg = 0;
-    self->Spline.SegIndex = 0;
-    self->Spline.Length = 0.0f;
-    self->Radius = 0.0f;
-    self->NumModels = desc->NumModels;
-    self->OrientType = desc->Orient;
-    self->HeadTweak = desc->Heading * 0.01745329424738884f;
-    cSpline_init(&self->Spline, (int)desc->SplineId);
-    self->setSpeed(desc->Speed);
+    Instance = (tInstanceRecord*)model;
+    Spline.SplineId = 0xFFFFFFFF;
+    Spline.Seg = 0;
+    Spline.SegIndex = 0;
+    Spline.Length = 0.0f;
+    Radius = 0.0f;
+    NumModels = desc->NumModels;
+    OrientType = desc->Orient;
+    HeadTweak = desc->Heading * 0.01745329424738884f;
+    cSpline_init(&Spline, (int)desc->SplineId);
+    setSpeed(desc->Speed);
     if (desc->Speed >= 0.0f) {
-        self->OffsetDistance = 0.0f;
+        OffsetDistance = 0.0f;
     } else {
-        self->OffsetDistance = self->Spline.Length;
+        OffsetDistance = Spline.Length;
     }
-    self->DrawPath = desc->DrawSpline != 0;
+    DrawPath = desc->DrawSpline != 0;
     float zeroF = 0.0f;
-    self->Colour = tARGBInit(desc->ColourA, desc->ColourR, desc->ColourG, desc->ColourB);
+    Colour = tARGBInit(desc->ColourA, desc->ColourR, desc->ColourG, desc->ColourB);
     if (desc->StartDistance != zeroF) {
-        self->OffsetDistance = desc->StartDistance;
+        OffsetDistance = desc->StartDistance;
     }
-    if (self->OffsetDistance < zeroF || self->Spline.Length < self->OffsetDistance) {
-        self->OffsetDistance = zeroF;
+    if (OffsetDistance < zeroF || Spline.Length < OffsetDistance) {
+        OffsetDistance = zeroF;
     }
-    self->allocNodes();
-    self->allocInstances();
-    self->setupNodes();
-    self->updateNodes();
-    self->setupOverlapSystem();
-    if (self->Instance->m_iFlags & 0x100) {
-        self->FocusCount = 1;
+    allocNodes();
+    allocInstances();
+    setupNodes();
+    updateNodes();
+    setupOverlapSystem();
+    if (Instance->m_iFlags & 0x100) {
+        FocusCount = 1;
     } else {
-        self->FocusCount = 0;
+        FocusCount = 0;
     }
-    return ((char*)self);
 }
 #endif
 
 //100%
 INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_cMultiSplineModifier1);
 #ifdef SKIP_ASM
-
-
-
-extern void* cMultiSplineModifier_vtbl[];
 extern "C" void cMultiSplineModifier_allocNodes(cMultiSplineModifier* self);
 extern "C" void cMultiSplineModifier_setupNodes(cMultiSplineModifier* self);
 extern "C" void cMultiSplineModifier_setupOverlapSystem(cMultiSplineModifier* self);
@@ -719,11 +702,9 @@ extern "C" void* cInstanceMan_allocInstance(void* man, unsigned int id);
  * RootTransformDirty (+0x30).
  *
  * @param stream  replay frame to read from (On Tour cBxReplayFrame*)
- * @return @p self
  */
-cMultiSplineModifier* cMultiSplineModifier::cMultiSplineModifier1(cBxReplayFrame* stream)
+cMultiSplineModifier::cMultiSplineModifier(cBxReplayFrame* stream)
 {
-    VPTR_AT(this, 0) = cMultiSplineModifier_vtbl;
     cSpline* follower = &(*(&Spline));
     Spline.SplineId = 0xFFFFFFFF;
     Spline.Seg = 0;
@@ -741,7 +722,6 @@ cMultiSplineModifier* cMultiSplineModifier::cMultiSplineModifier1(cBxReplayFrame
     setupNodes();
     setupOverlapSystem();
     RootTransformDirty = 1;
-    return (this);
 }
 #endif
 

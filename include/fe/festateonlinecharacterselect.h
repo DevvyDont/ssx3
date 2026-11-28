@@ -73,7 +73,7 @@ struct cFEStateOnlineCharacterSelect : public cFEStateNet {
     // Methods bound to their retail symbols by asm labels.
     cFEStateOnlineCharacterSelect(cUIEngine* pEngine)
         __asm__("cFEStateOnlineCharacterSelect_cFEStateOnlineCharacterSelect");
-    void * cFEStateOnlineCharacterSelect1() __asm__("cFEStateOnlineCharacterSelect_cFEStateOnlineCharacterSelect1");
+    cFEStateOnlineCharacterSelect() __asm__("cFEStateOnlineCharacterSelect_cFEStateOnlineCharacterSelect1");
     // g++'s own symbol _$_29cFEStateOnlineCharacterSelect (the retail label renamed)
     virtual ~cFEStateOnlineCharacterSelect();
     virtual void onPopupEvent(cUIState*pPopup, unsigned int Event)
@@ -86,7 +86,7 @@ struct cFEStateOnlineCharacterSelect : public cFEStateNet {
     virtual void onUpdate() __asm__("cFEStateOnlineCharacterSelect_onUpdate__FPv");
     virtual void onWidgetCreate(cUIThing* pWidget) __asm__("cFEStateOnlineCharacterSelect_onWidgetCreate");
     void fillHelpPopup(cFEStateNetHelpPopup* popup) __asm__("cFEStateOnlineCharacterSelect_fillHelpPopup");
-    void* onNetEvent(int eventType, void* eventData) __asm__("cFEStateOnlineCharacterSelect_onNetEvent");
+    int onNetEvent(int eventType, void* eventData) __asm__("cFEStateOnlineCharacterSelect_onNetEvent");
     void showOpponentRiderName(int player) __asm__("cFEStateOnlineCharacterSelect_showOpponentRiderName");
     void showPlayerNamesAndRanks() __asm__("cFEStateOnlineCharacterSelect_showPlayerNamesAndRanks");
     void moveFrameLayer(int up, int highlight) __asm__("cFEStateOnlineCharacterSelect_moveFrameLayer");

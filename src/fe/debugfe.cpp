@@ -2213,12 +2213,12 @@ bool cInput_getState(cInput*, int) __asm__("cInput_getState__FPvi");
 /**
  * Reads one of the eight front-end input states: maps @p k 0-7 to input ids 0x72-0x79 for cInput_getState(mpInput).
  *
- * Any other @p k reads id 0. The result is left in the return register although the function is declared void here
- * (On Tour's getState returns bool).
+ * Any other @p k reads id 0.
  *
  * @param k  the state index, 0-7 (On Tour char state)
+ * @return whether that input state is on
  */
-extern "C" void cFEInput_getState(cFEInput* self, signed char k)
+bool cFEInput::getState(char k) const
 {
     int id = 0;
     switch (k) {
@@ -2231,7 +2231,7 @@ extern "C" void cFEInput_getState(cFEInput* self, signed char k)
     case 6: id = 0x78; break;
     case 7: id = 121; break;
     }
-    cInput_getState(self->mpInput, id);
+    return cInput_getState(mpInput, id);
 }
 #endif
 

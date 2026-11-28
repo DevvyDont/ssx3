@@ -211,25 +211,19 @@ int cFEStateTitle::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int
 //100%
 INCLUDE_ASM("fe/ovstates", cFEStateMainMenu_cFEStateMainMenu1);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void*);
-extern void* cFEStateMainMenu_vtbl[];
-
 /**
  * Constructs the front end's main menu state.
  *
- * Runs the cUIState constructor (cUIState_cUIState; the engine reaches it in the second argument register, which this
- * definition does not declare), sets mHashName to 2 and the vtable cFEStateMainMenu_vtbl, and clears +0x48 and +0x4C.
+ * Runs the cUIState constructor (cUIState_cUIState) with @p engine, sets mHashName to 2 and the vtable
+ * cFEStateMainMenu_vtbl, and clears +0x48 and +0x4C.
  *
- * @return @p self
+ * @param engine  the UI engine
  */
-void* cFEStateMainMenu::cFEStateMainMenu1()
+cFEStateMainMenu::cFEStateMainMenu(cUIEngine* engine) : cFEState(engine)
 {
-    cUIState_cUIState(this);
     mHashName = 2;
-    VPTR_OF(cListNode, this) = cFEStateMainMenu_vtbl;
     mGoToNextState = 0;
     mpSelectMultiModeWidget = 0;
-    return ((void*)this);
 }
 #endif
 
@@ -669,21 +663,15 @@ void cFEStateMainMenu::onPopupEvent(cUIState* obj, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/ovstates", cFEStateBonusMaterial_cFEStateBonusMaterial1);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void*);
-extern char cFEStateBonusMaterial_vtbl[];
-
 /**
- * Constructs the front end's bonus material state: the cUIState constructor (cUIState_cUIState, with the engine left in the
- * second argument register), the vtable cFEStateBonusMaterial_vtbl and mHashName 5.
+ * Constructs the front end's bonus material state: the cUIState constructor (cUIState_cUIState) with @p engine, the
+ * vtable cFEStateBonusMaterial_vtbl and mHashName 5.
  *
- * @return @p self
+ * @param engine  the UI engine
  */
-void* cFEStateBonusMaterial::cFEStateBonusMaterial1()
+cFEStateBonusMaterial::cFEStateBonusMaterial(cUIEngine* engine) : cFEState(engine)
 {
-    cUIState_cUIState(this);
-    VPTR_OF(cListNode, this) = (void**)cFEStateBonusMaterial_vtbl;
     mHashName = 5;
-    return ((void*)this);
 }
 #endif
 

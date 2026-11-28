@@ -25,7 +25,6 @@
 INCLUDE_ASM("fe/ovstatelodge", cFEStateMountainRoom_cFEStateMountainRoom);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void* cUIState_cUIState_Room(void *, cUIEngine*) __asm__("cUIState_cUIState");
 
 extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, int a1);
 
@@ -40,8 +39,6 @@ extern "C" int cUITextureBank_getElementByHashname(void* self, int id);
 
 int GetHashValue32(char* str);
 
-extern void* cFEStateMountainRoom_vtbl[];
-
 extern "C" int cBENewPlayerInterface_isPeakLocked(void* self, int a, int b, int peak);
 int cBELibrary_getRiderIndex(int rider) __asm__("cBELibrary_getRiderIndex__Fi");
 extern "C" int cBEStatInterface_getStatLevel(void* iface, int rider);
@@ -49,7 +46,6 @@ extern "C" char* cBERewardInterface_getPeakPass(void* self, int a1, int a2);
 extern "C" void cFEStateMountainRoom_loadPeakPass_Room(void* self) __asm__("cFEStateMountainRoom_loadPeakPass");
 extern char str_dot_loc_arrow[];
 extern char str_dot_visit_arrow[];
-
 
 /**
  * Constructs the lodge's mountain (trophy) room state for a player and starts loading the character's peak
@@ -62,17 +58,14 @@ extern char str_dot_visit_arrow[];
  *
  * @param ui  the UI engine (On Tour cUIEngine* pEngine)
  * @param idx  the player number (On Tour userNum)
- * @return @p self
  */
-extern "C" void* cFEStateMountainRoom_cFEStateMountainRoom(cFEStateMountainRoom* self, cUIEngine* ui, int idx)
+cFEStateMountainRoom::cFEStateMountainRoom(cUIEngine* ui, signed char idx) : cFEState(ui)
 {
     signed char pl = idx;
-    cUIState_cUIState_Room(self, ui);
-    self->mHashName = 43;
-    VPTR_OF(cListNode, self) = cFEStateMountainRoom_vtbl;
-    cFEStateMountainRoom* room = self;
+    mHashName = 43;
+    cFEStateMountainRoom* room = this;
     room->mUserNum = pl;
-    self->mCtrlBits = cFECustom_getPlayerCtrlMask((void*)self->mpEngine->mpCustom, pl);
+    mCtrlBits = cFECustom_getPlayerCtrlMask((void*)mpEngine->mpCustom, pl);
     room->mpPassGroup = 0;
     room->mpPassIcon = 0;
     room->mpHelpText = 0;
@@ -116,8 +109,7 @@ extern "C" void* cFEStateMountainRoom_cFEStateMountainRoom(cFEStateMountainRoom*
     room->mpPeakPassInfo = (tPeakPassInfo*)item;
     (*(int*)&room->mpNotDoneElem) = cUITextureBank_getElementByHashname((char*)&ui->mTextureBank, GetHashValue32(str_dot_loc_arrow));
     (*(int*)&room->mpDoneElem) = cUITextureBank_getElementByHashname((char*)&ui->mTextureBank, GetHashValue32(str_dot_visit_arrow));
-    cFEStateMountainRoom_loadPeakPass_Room(self);
-    return ((void*)self);
+    cFEStateMountainRoom_loadPeakPass_Room(this);
 }
 #endif
 
@@ -814,62 +806,45 @@ void cFEStateMountainRoom::updateMarkers()
 //100%
 INCLUDE_ASM("fe/ovstatelodge", cFEStatePeakRoom_cFEStatePeakRoom);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self);
 extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, int a1);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 int cBENewPlayerInterface_getPlayerCharID(void* self, int index);
-extern void* cFEStatePeakRoom_vtbl[];
-
-struct sLodge_3780 {
-    char pad_0x0[0x48];
-    int slots[4];       // 0x48
-    int grid[6][5];     // 0x58
-    int fD0;            // 0xD0
-    char pad_0xD4[0x8];
-    int charID;         // 0xDC
-    int fE0;            // 0xE0
-};
 
 /**
  * Constructs the lodge's peak room state (the list of one peak's trophies) for a player.
  *
  * Runs the cUIState constructor (cUIState_cUIState), sets mHashName to 44 and the vtable cFEStatePeakRoom_vtbl, stores the
- * player number (low byte of @p userNum) in mUserNum and that player's controller mask (cFECustom_getPlayerCtrlMask on the engine's first
- * word) in mCtrlBits. The character id (+0xDC) comes from the player interface (back-end interface 1,
+ * player number @p userNum in mUserNum and that player's controller mask (cFECustom_getPlayerCtrlMask on the engine's
+ * first word) in mCtrlBits. The character id (+0xDC) comes from the player interface (back-end interface 1,
  * cBENewPlayerInterface_getPlayerCharID), the peak (+0xE0) is @p peakNum; the widget pointers from +0x48 to +0xD0 are
  * cleared.
  *
  * @param engine  the UI engine (passed through to the cUIState constructor)
  * @param userNum  the player number (On Tour userNum)
  * @param peakNum  the peak (On Tour peakNum)
- * @return @p self
  */
-extern "C" void* cFEStatePeakRoom_cFEStatePeakRoom(cFEStatePeakRoom* self, int engine, int userNum, int peakNum)
+cFEStatePeakRoom::cFEStatePeakRoom(cUIEngine* engine, signed char userNum, int peakNum) : cFEState(engine)
 {
     signed char idx = userNum;
-    cUIState_cUIState(self);
-    self->mHashName = 44;
-    VPTR_OF(cListNode, self) = cFEStatePeakRoom_vtbl;
-    self->mUserNum = idx;
-    self->mCtrlBits = cFECustom_getPlayerCtrlMask((void*)self->mpEngine->mpCustom, idx);
-    sLodge_3780* peakRoom = (sLodge_3780*)self;
-    peakRoom->charID = cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(cBE_getBE(), 1), self->mUserNum);
-    peakRoom->fE0 = peakNum;
+    mHashName = 44;
+    mUserNum = idx;
+    mCtrlBits = cFECustom_getPlayerCtrlMask((void*)mpEngine->mpCustom, idx);
+    mCharID = cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(cBE_getBE(), 1), mUserNum);
+    mPeakNum = peakNum;
     for (int i = 3; i >= 0; i--) {
-        peakRoom->slots[i] = 0;
+        mpTrophyIcons[i] = 0;
     }
     for (int j = 0; j < 5; j++) {
-        peakRoom->grid[0][j] = 0;
-        peakRoom->grid[1][j] = 0;
-        peakRoom->grid[2][j] = 0;
-        peakRoom->grid[3][j] = 0;
-        peakRoom->grid[4][j] = 0;
-        peakRoom->grid[5][j] = 0;
+        mpMedals[j] = 0;
+        mpMedalsBackground[j] = 0;
+        mpMedalsText[j] = 0;
+        mpMedalsTextBackground[j] = 0;
+        mpMedalsCheckMark[j] = 0;
+        mpMedalsCrossMark[j] = 0;
     }
-    peakRoom->fD0 = 0;
-    return ((void*)self);
+    mpHelpText = 0;
 }
 #endif
 
@@ -1287,16 +1262,12 @@ void cFEStatePeakRoom::updateMedalsList(int peak)
 //100%
 INCLUDE_ASM("fe/ovstatelodge", cFEStateTrophyRoom_cFEStateTrophyRoom);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self);
 extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, int a1);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 int cBENewPlayerInterface_getPlayerCharID(void* self, int index);
 extern "C" void cFEStateTrophyRoom_loadTextures(void* self);
-extern void* cFEStateTrophyRoom_vtbl[];
-
-
 
 /**
  * Constructs the lodge's trophy room state (one trophy and its medals) and starts loading their pictures.
@@ -1314,20 +1285,18 @@ extern void* cFEStateTrophyRoom_vtbl[];
  * @param userNum  the player number (On Tour userNum)
  * @param peakNum  the peak (On Tour peakNum)
  * @param trophyType  the trophy within the peak (On Tour trophyType)
- * @return @p self
  */
-extern "C" void* cFEStateTrophyRoom_cFEStateTrophyRoom(cFEStateTrophyRoom* self, int engine, int userNum, int peakNum, int trophyType)
+cFEStateTrophyRoom::cFEStateTrophyRoom(cUIEngine* engine, signed char userNum, int peakNum, int trophyType)
+    : cFEState(engine)
 {
     signed char idx = userNum;
-    cUIState_cUIState(self);
-    self->mHashName = 45;
-    VPTR_OF(cListNode, self) = cFEStateTrophyRoom_vtbl;
-    self->mUserNum = idx;
-    self->mCtrlBits = cFECustom_getPlayerCtrlMask((void*)self->mpEngine->mpCustom, idx);
-    cFEStateTrophyRoom* trophyRoom = self;
+    mHashName = 45;
+    mUserNum = idx;
+    mCtrlBits = cFECustom_getPlayerCtrlMask((void*)mpEngine->mpCustom, idx);
+    cFEStateTrophyRoom* trophyRoom = this;
     trophyRoom->mpBigIcon = 0;
     cBEInterface* pi = cBE_getInterface_Fv(cBE_getBE(), 1);
-    trophyRoom->mCharID = cBENewPlayerInterface_getPlayerCharID(pi, self->mUserNum);
+    trophyRoom->mCharID = cBENewPlayerInterface_getPlayerCharID(pi, mUserNum);
     pi->discard();
     trophyRoom->mPeakNum = peakNum;
     trophyRoom->mTrophyType = trophyType;
@@ -1337,8 +1306,7 @@ extern "C" void* cFEStateTrophyRoom_cFEStateTrophyRoom(cFEStateTrophyRoom* self,
         trophyRoom->mTextureFileIndex[i] = -1;
     }
     trophyRoom->mCurSelection = -1;
-    cFEStateTrophyRoom_loadTextures(self);
-    return ((void*)self);
+    cFEStateTrophyRoom_loadTextures(this);
 }
 #endif
 

@@ -36,7 +36,8 @@ struct cFEStateCredits : public cFEState {
     int mPixelDelta;                // 0x064 [O]
 
     // Methods bound to their retail symbols by asm labels.
-    void* cFEStateCredits1() __asm__("cFEStateCredits_cFEStateCredits1");
+    cFEStateCredits() __asm__("cFEStateCredits_cFEStateCredits");
+    cFEStateCredits(cUIEngine* engine) __asm__("cFEStateCredits_cFEStateCredits1");
     // onCreateScreen stays a C function (cFEStateCredits_onCreateScreen): declared first, it is the vtable's key
     // function, which keeps the vtable out of the units defining the other overrides
     virtual void onCreateScreen() __asm__("cFEStateCredits_onCreateScreen");

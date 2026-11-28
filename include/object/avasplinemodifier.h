@@ -36,6 +36,8 @@ struct cAvaSplineModifier : public cTransformModifier {
     char unk_84[0xc];               // 0x84 padding to the 0x90 allocation
 
     // Methods bound to their retail symbols by asm labels.
+    cAvaSplineModifier(cBxReplayFrame* stream) __asm__("cAvaSplineModifier_cAvaSplineModifier1");
+    cAvaSplineModifier(tInstanceRecord* src) __asm__("cAvaSplineModifier_cAvaSplineModifier");
     virtual ~cAvaSplineModifier();   // g++'s own symbol _$_18cAvaSplineModifier (the retail label renamed)
     virtual void update() __asm__("cAvaSplineModifier_update");
     virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cAvaSplineModifier_writeToReplayFrame");

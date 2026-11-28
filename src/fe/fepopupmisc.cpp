@@ -184,11 +184,9 @@ bool cFEPopupVideoCalibration::onInputBegin(cUIInput* in)
     return true;
 }
 
-extern void* cFEPopupScreenPos_vtbl[];
 extern "C" void* cUIState__cUIState(void*) __asm__("_$_8cUIState");
 #endif
 
-extern void* cFEPopupScreenPos_vtbl[];
 extern "C" void* cUIState__cUIState(void*) __asm__("_$_8cUIState");
 
 //100%
@@ -390,22 +388,14 @@ extern "C" void* cUIState__cUIState(void*) __asm__("_$_8cUIState");
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateRiderBio_cFEStateRiderBio1);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self, void* engine);
-extern void* cFEStateRiderBio_vtbl[];
-
 /**
  * Constructs a rider-bio state with no engine (the default-constructor copy).
  *
- * Runs the cUIState constructor cUIState_cUIState(self, 0) and stores cFEStateRiderBio_vtbl; nothing else is set (the full
+ * Runs the cUIState constructor cUIState_cUIState(0) and stores cFEStateRiderBio_vtbl; nothing else is set (the full
  * constructor cFEStateRiderBio_cFEStateRiderBio also stores the user number and controller bits).
- *
- * @return @p self
  */
-void* cFEStateRiderBio::cFEStateRiderBio1()
+cFEStateRiderBio::cFEStateRiderBio() : cFEState(0)
 {
-    cUIState_cUIState(this, 0);
-    VPTR_OF(cListNode, this) = cFEStateRiderBio_vtbl;
-    return ((void*)this);
 }
 #endif
 
@@ -426,22 +416,14 @@ extern "C" void* cUIState__cUIState(void*) __asm__("_$_8cUIState");
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateRuleSelect_cFEStateRuleSelect1);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self, void* engine);
-extern void* cFEStateRuleSelect_vtbl[];
-
 /**
  * Constructs a rule-select state with no engine (the default-constructor copy).
  *
- * Runs the cUIState constructor cUIState_cUIState(self, 0) and stores cFEStateRuleSelect_vtbl; nothing else is set (the
+ * Runs the cUIState constructor cUIState_cUIState(0) and stores cFEStateRuleSelect_vtbl; nothing else is set (the
  * full constructor is cFEStateRuleSelect_cFEStateRuleSelect).
- *
- * @return @p self
  */
-void* cFEStateRuleSelect::cFEStateRuleSelect1()
+cFEStateRuleSelect::cFEStateRuleSelect() : cFEState(0)
 {
-    cUIState_cUIState(this, 0);
-    VPTR_OF(cListNode, this) = cFEStateRuleSelect_vtbl;
-    return ((void*)this);
 }
 #endif
 
@@ -485,9 +467,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateBraggingRights_cFEStateBraggingRights1);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 inline void* operator new[](unsigned int, void* p) { return p; }
-extern "C" void* cFEStateNet_cFEStateNet(void*, int, int);
 extern "C" void cBraggingRightsMenu_cBraggingRightsMenu(void* self);
-extern void* cFEStateBraggingRights_vtbl[];
 
 // cBraggingRightsMenu with its constructor (cBraggingRightsMenu_cBraggingRightsMenu), for the mMenuCtrl[2] array.
 struct cBraggingRightsMenuArr : cBraggingRightsMenu {
@@ -497,18 +477,13 @@ struct cBraggingRightsMenuArr : cBraggingRightsMenu {
 /**
  * Constructs a bragging-rights state with no engine (the default-constructor copy).
  *
- * Runs the cFEStateNet constructor cFEStateNet_cFEStateNet(self, 0, 0), stores cFEStateBraggingRights_vtbl and builds
+ * Runs the cFEStateNet constructor cFEStateNet_cFEStateNet(0, 0), stores cFEStateBraggingRights_vtbl and builds
  * the two rule-select columns mMenuCtrl[2] (0x34 bytes each) with cBraggingRightsMenu_cBraggingRightsMenu. The full
  * constructor cFEStateBraggingRights_cFEStateBraggingRights also sets mHashName and clears mpGameEventMapping.
- *
- * @return @p self
  */
-void* cFEStateBraggingRights::cFEStateBraggingRights1()
+cFEStateBraggingRights::cFEStateBraggingRights() : cFEStateNet(0, 0)
 {
-    cFEStateNet_cFEStateNet(this, 0, 0);
-    VPTR_OF(cListNode, this) = cFEStateBraggingRights_vtbl;
     new (mMenuCtrl) cBraggingRightsMenuArr[2];
-    return ((void*)this);
 }
 #endif
 
@@ -549,22 +524,14 @@ void cFEStateBraggingRights::onMenuGainFocus(cUIGroup*)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateChatRoom_cFEStateChatRoom1);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateNet_cFEStateNet(void*, int, int);
-extern void* cFEStateChatRoom_vtbl[];
-
 /**
  * Constructs a chat-room state with no engine (the default-constructor copy).
  *
- * Runs cFEStateNet_cFEStateNet(self, 0, 0), clears +0x6F8 and stores cFEStateChatRoom_vtbl.
- *
- * @return @p self
+ * Runs cFEStateNet_cFEStateNet(0, 0), clears +0x6F8 and stores cFEStateChatRoom_vtbl.
  */
-void* cFEStateChatRoom::cFEStateChatRoom1()
+cFEStateChatRoom::cFEStateChatRoom() : cFEStateNet(0, 0)
 {
-    cFEStateNet_cFEStateNet(this, 0, 0);
     mbExiting = 0;
-    VPTR_OF(cListNode, this) = cFEStateChatRoom_vtbl;
-    return this;
 }
 #endif
 
@@ -641,20 +608,13 @@ extern "C" void* cFEStateNet__cFEStateNet(void*) __asm__("_$_11cFEStateNet");
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateNetQuickPlayPopup_cFEStateNetQuickPlayPopup1);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateNet_cFEStateNet(void*, int, int);
-
 /**
- * Constructs the quick-play popup without an engine or owner: cFEStateNet_cFEStateNet(self, 0, 0), then clears
+ * Constructs the quick-play popup without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then clears
  * mbSearching and installs cFEStateNetQuickPlayPopup_vtbl.
- *
- * @return @p self
  */
-void * cFEStateNetQuickPlayPopup::cFEStateNetQuickPlayPopup1()
+cFEStateNetQuickPlayPopup::cFEStateNetQuickPlayPopup() : cFEStateNet(0, 0)
 {
-    cFEStateNet_cFEStateNet(this, 0, 0);
     mbSearching = 0;
-    VPTR_OF(cListNode, this) = cFEStateNetQuickPlayPopup_vtbl;
-    return ((void*)this);
 }
 #endif
 
@@ -730,19 +690,12 @@ extern "C" void* cFEStateNet__cFEStateNet(void*) __asm__("_$_11cFEStateNet");
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateNetQuickMessages_cFEStateNetQuickMessages1);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateNet_cFEStateNet(void*, int, int);
-
 /**
- * Constructs the quick-messages state without an engine or owner: cFEStateNet_cFEStateNet(self, 0, 0), then installs
+ * Constructs the quick-messages state without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then installs
  * cFEStateNetQuickMessages_vtbl.
- *
- * @return @p self
  */
-void * cFEStateNetQuickMessages::cFEStateNetQuickMessages1()
+cFEStateNetQuickMessages::cFEStateNetQuickMessages() : cFEStateNet(0, 0)
 {
-    cFEStateNet_cFEStateNet(this, 0, 0);
-    VPTR_OF(cListNode, this) = cFEStateNetQuickMessages_vtbl;
-    return ((void*)this);
 }
 #endif
 
@@ -777,24 +730,17 @@ int cFEStateNetQuickMessages::isChanged()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateLobbyMenu_cFEStateLobbyMenu1);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateNet_cFEStateNet(void*, int, int);
-extern void* cFEStateLobbyMenu_vtbl[];
 extern char* cBXString_EmptyString;
 
 /**
- * Constructs the lobby menu without an engine or owner: cFEStateNet_cFEStateNet(self, 0, 0), then installs
+ * Constructs the lobby menu without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then installs
  * cFEStateLobbyMenu_vtbl and sets mszChannelName and mszRoomName to cBXString_EmptyString.
- *
- * @return @p self
  */
-void* cFEStateLobbyMenu::cFEStateLobbyMenu1()
+cFEStateLobbyMenu::cFEStateLobbyMenu() : cFEStateNet(0, 0)
 {
-    cFEStateNet_cFEStateNet(this, 0, 0);
     char* emptyStr = cBXString_EmptyString;
-    VPTR_OF(cListNode, this) = cFEStateLobbyMenu_vtbl;
     mszChannelName = emptyStr;
     mszRoomName = emptyStr;
-    return ((void*)this);
 }
 #endif
 
@@ -817,25 +763,18 @@ cFEStateLobbyMenu::~cFEStateLobbyMenu()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateNetCreateRoomPopup_cFEStateNetCreateRoomPopup1);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateNet_cFEStateNet(void*, int, int);
-extern void* cFEStateNetCreateRoomPopup_vtbl[];
 extern char* cBXString_EmptyString;
 
 /**
- * Constructs the create-room popup without an engine or owner: cFEStateNet_cFEStateNet(self, 0, 0), then installs
+ * Constructs the create-room popup without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then installs
  * cFEStateNetCreateRoomPopup_vtbl and sets mszRoomName, mszChannelName and mszPassword to cBXString_EmptyString.
- *
- * @return @p self
  */
-void* cFEStateNetCreateRoomPopup::cFEStateNetCreateRoomPopup1()
+cFEStateNetCreateRoomPopup::cFEStateNetCreateRoomPopup() : cFEStateNet(0, 0)
 {
-    cFEStateNet_cFEStateNet(this, 0, 0);
     char* emptyStr = cBXString_EmptyString;
-    VPTR_OF(cListNode, this) = cFEStateNetCreateRoomPopup_vtbl;
     mszRoomName = emptyStr;
     mszChannelName = emptyStr;
     mszPassword = emptyStr;
-    return ((void*)this);
 }
 #endif
 
@@ -916,8 +855,6 @@ char* cFEStateNetCreateRoomPopup::getPassword()
 INCLUDE_ASM("fe/fepopupmisc", cFEStateNetHelpPopup_cFEStateNetHelpPopup1);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void* cUIState_cUIState(void* self, void* engine);
-extern void* cFEStateNetHelpPopup_vtbl[];
 
 // Element type of an inline-constructed array; its empty constructor leaves only the loop counters.
 struct sSlot_F900 {
@@ -928,17 +865,12 @@ struct sSlot_F900 {
 /**
  * Constructs a network help popup with no engine or parent (the default-constructor copy).
  *
- * Runs the cUIState constructor cUIState_cUIState(self, 0), stores cFEStateNetHelpPopup_vtbl and runs the empty constructor
+ * Runs the cUIState constructor cUIState_cUIState(0), stores cFEStateNetHelpPopup_vtbl and runs the empty constructor
  * of a 7-element array at +0x20 (only the loop is left). The full constructor is cFEStateNetHelpPopup_cFEStateNetHelpPopup.
- *
- * @return @p self
  */
-void* cFEStateNetHelpPopup::cFEStateNetHelpPopup1()
+cFEStateNetHelpPopup::cFEStateNetHelpPopup() : cUIState(0)
 {
-    cUIState_cUIState(this, 0);
-    VPTR_OF(cListNode, this) = cFEStateNetHelpPopup_vtbl;
     new ((char*)&mpParentState) sSlot_F900[7];
-    return ((void*)this);
 }
 #endif
 
@@ -1099,21 +1031,16 @@ int cFEStateCharEquip::canSwitchEquipMode()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateRewardGalleryBase_cFEStateRewardGalleryBase1);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self, void* engine);
 extern void* cFEStateRewardGalleryBase_vtbl[];
 
 /**
  * Constructs a reward-gallery base state with no engine (the default-constructor copy).
  *
- * Runs the cUIState constructor cUIState_cUIState(self, 0) and stores the reward-gallery base vtable cFEStateRewardGalleryBase_vtbl.
- *
- * @return @p self
+ * Runs the cUIState constructor cUIState_cUIState(0) and stores the reward-gallery base vtable
+ * cFEStateRewardGalleryBase_vtbl.
  */
-void* cFEStateRewardGalleryBase::cFEStateRewardGalleryBase1()
+cFEStateRewardGalleryBase::cFEStateRewardGalleryBase() : cFEState(0)
 {
-    cUIState_cUIState(this, 0);
-    VPTR_OF(cListNode, this) = cFEStateRewardGalleryBase_vtbl;
-    return ((void*)this);
 }
 #endif
 
@@ -2012,22 +1939,14 @@ const char* cFEStateRewardGalleryCheatChars::getRewardName(const void* other)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStatePreviewReward_cFEStatePreviewReward1);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self, void* engine);
-extern void* cFEStatePreviewReward_vtbl[];
-
 /**
  * Constructs a reward-preview state with no engine (the default-constructor copy).
  *
- * Runs the cUIState constructor cUIState_cUIState(self, 0) and stores cFEStatePreviewReward_vtbl. The full constructor is
+ * Runs the cUIState constructor cUIState_cUIState(0) and stores cFEStatePreviewReward_vtbl. The full constructor is
  * cFEStatePreviewReward_cFEStatePreviewReward.
- *
- * @return @p self
  */
-void* cFEStatePreviewReward::cFEStatePreviewReward1()
+cFEStatePreviewReward::cFEStatePreviewReward() : cFEState(0)
 {
-    cUIState_cUIState(this, 0);
-    VPTR_OF(cListNode, this) = cFEStatePreviewReward_vtbl;
-    return ((void*)this);
 }
 #endif
 //100%
@@ -2171,22 +2090,14 @@ void cFEStateVideoPlayer::setOptions(const tMoviePlayOptions* src)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateMountainRoom_cFEStateMountainRoom1);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self, void* engine);
-extern void* cFEStateMountainRoom_vtbl[];
-
 /**
  * Constructs a mountain-room state with no engine (the default-constructor copy).
  *
- * Runs the cUIState constructor cUIState_cUIState(self, 0) and stores cFEStateMountainRoom_vtbl; the full constructor is
+ * Runs the cUIState constructor cUIState_cUIState(0) and stores cFEStateMountainRoom_vtbl; the full constructor is
  * cFEStateMountainRoom_cFEStateMountainRoom.
- *
- * @return @p self
  */
-void* cFEStateMountainRoom::cFEStateMountainRoom1()
+cFEStateMountainRoom::cFEStateMountainRoom() : cFEState(0)
 {
-    cUIState_cUIState(this, 0);
-    VPTR_OF(cListNode, this) = cFEStateMountainRoom_vtbl;
-    return ((void*)this);
 }
 #endif
 //100%
@@ -2282,21 +2193,13 @@ int cFEStateMountainRoom::isPassFrontVisible()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStatePeakRoom_cFEStatePeakRoom1);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self, void* engine);
-extern void* cFEStatePeakRoom_vtbl[];
-
 /**
  * Constructs a peak-room state with no engine (the default-constructor copy).
  *
- * Runs the cUIState constructor cUIState_cUIState(self, 0) and stores cFEStatePeakRoom_vtbl.
- *
- * @return @p self
+ * Runs the cUIState constructor cUIState_cUIState(0) and stores cFEStatePeakRoom_vtbl.
  */
-void* cFEStatePeakRoom::cFEStatePeakRoom1()
+cFEStatePeakRoom::cFEStatePeakRoom() : cFEState(0)
 {
-    cUIState_cUIState(this, 0);
-    VPTR_OF(cListNode, this) = cFEStatePeakRoom_vtbl;
-    return ((void*)this);
 }
 #endif
 
@@ -2315,21 +2218,13 @@ cFEStatePeakRoom::~cFEStatePeakRoom()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateTrophyRoom_cFEStateTrophyRoom1);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self, void* engine);
-extern void* cFEStateTrophyRoom_vtbl[];
-
 /**
  * Constructs a trophy-room state with no engine (the default-constructor copy).
  *
- * Runs the cUIState constructor cUIState_cUIState(self, 0) and stores cFEStateTrophyRoom_vtbl.
- *
- * @return @p self
+ * Runs the cUIState constructor cUIState_cUIState(0) and stores cFEStateTrophyRoom_vtbl.
  */
-void* cFEStateTrophyRoom::cFEStateTrophyRoom1()
+cFEStateTrophyRoom::cFEStateTrophyRoom() : cFEState(0)
 {
-    cUIState_cUIState(this, 0);
-    VPTR_OF(cListNode, this) = cFEStateTrophyRoom_vtbl;
-    return ((void*)this);
 }
 #endif
 
@@ -2349,22 +2244,14 @@ cFEStateTrophyRoom::~cFEStateTrophyRoom()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateRewardsRoom_cFEStateRewardsRoom1);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self, void* engine);
-extern void* cFEStateRewardsRoom_vtbl[];
-
 /**
  * Constructs a rewards-room state with no engine (the default-constructor copy).
  *
- * Runs the cUIState constructor cUIState_cUIState(self, 0) and stores cFEStateRewardsRoom_vtbl. The full constructor is
+ * Runs the cUIState constructor cUIState_cUIState(0) and stores cFEStateRewardsRoom_vtbl. The full constructor is
  * cFEStateRewardsRoom_cFEStateRewardsRoom.
- *
- * @return @p self
  */
-void* cFEStateRewardsRoom::cFEStateRewardsRoom1()
+cFEStateRewardsRoom::cFEStateRewardsRoom() : cFEState(0)
 {
-    cUIState_cUIState(this, 0);
-    VPTR_OF(cListNode, this) = cFEStateRewardsRoom_vtbl;
-    return ((void*)this);
 }
 #endif
 
@@ -2380,7 +2267,6 @@ cFEStateRewardsRoom::~cFEStateRewardsRoom()
 }
 #endif
 
-extern void* cFEPopupSelectMultiplayerMode_vtbl[];
 extern "C" void* cUIState__cUIState(void*) __asm__("_$_8cUIState");
 
 //100%
@@ -2595,22 +2481,14 @@ bool cFEPopupSelectMultiplayerMode::onLoseTransition()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateAudioOptions_cFEStateAudioOptions1);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self, void* engine);
-extern void* cFEStateAudioOptions_vtbl[];
-
 /**
  * Constructs an audio-options state with no engine (the default-constructor copy).
  *
- * Runs the cUIState constructor cUIState_cUIState(self, 0) and stores cFEStateAudioOptions_vtbl; the full constructor is
+ * Runs the cUIState constructor cUIState_cUIState(0) and stores cFEStateAudioOptions_vtbl; the full constructor is
  * cFEStateAudioOptions_cFEStateAudioOptions.
- *
- * @return @p self
  */
-void* cFEStateAudioOptions::cFEStateAudioOptions1()
+cFEStateAudioOptions::cFEStateAudioOptions() : cFEState(0)
 {
-    cUIState_cUIState(this, 0);
-    VPTR_OF(cListNode, this) = cFEStateAudioOptions_vtbl;
-    return ((void*)this);
 }
 #endif
 
@@ -2644,21 +2522,13 @@ int cFEStateAudioOptions::isInStore()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateRequestLine_cFEStateRequestLine1);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self, void* engine);
-extern void* cFEStateRequestLine_vtbl[];
-
 /**
  * Constructs a request-line (radio playlist) state with no engine (the default-constructor copy).
  *
- * Runs the cUIState constructor cUIState_cUIState(self, 0) and stores cFEStateRequestLine_vtbl.
- *
- * @return @p self
+ * Runs the cUIState constructor cUIState_cUIState(0) and stores cFEStateRequestLine_vtbl.
  */
-void* cFEStateRequestLine::cFEStateRequestLine1()
+cFEStateRequestLine::cFEStateRequestLine() : cFEState(0)
 {
-    cUIState_cUIState(this, 0);
-    VPTR_OF(cListNode, this) = cFEStateRequestLine_vtbl;
-    return ((void*)this);
 }
 #endif
 
@@ -2955,21 +2825,13 @@ void cOVSound::soundShutdown()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateSelectMultiplayerMode_cFEStateSelectMultiplayerMode1);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self, void* engine);
-extern void* cFEStateSelectMultiplayerMode_vtbl[];
-
 /**
  * Constructs a select-multiplayer-mode state with no engine (the default-constructor copy).
  *
- * Runs the cUIState constructor cUIState_cUIState(self, 0) and stores cFEStateSelectMultiplayerMode_vtbl.
- *
- * @return @p self
+ * Runs the cUIState constructor cUIState_cUIState(0) and stores cFEStateSelectMultiplayerMode_vtbl.
  */
-void* cFEStateSelectMultiplayerMode::cFEStateSelectMultiplayerMode1()
+cFEStateSelectMultiplayerMode::cFEStateSelectMultiplayerMode() : cFEState(0)
 {
-    cUIState_cUIState(this, 0);
-    VPTR_OF(cListNode, this) = cFEStateSelectMultiplayerMode_vtbl;
-    return ((void*)this);
 }
 #endif
 
@@ -2988,21 +2850,13 @@ cFEStateSelectMultiplayerMode::~cFEStateSelectMultiplayerMode()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateMPCircuit_cFEStateMPCircuit1);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self, void* engine);
-extern void* cFEStateMPCircuit_vtbl[];
-
 /**
  * Constructs a multiplayer-circuit state with no engine (the default-constructor copy).
  *
- * Runs the cUIState constructor cUIState_cUIState(self, 0) and stores cFEStateMPCircuit_vtbl.
- *
- * @return @p self
+ * Runs the cUIState constructor cUIState_cUIState(0) and stores cFEStateMPCircuit_vtbl.
  */
-void* cFEStateMPCircuit::cFEStateMPCircuit1()
+cFEStateMPCircuit::cFEStateMPCircuit() : cFEState(0)
 {
-    cUIState_cUIState(this, 0);
-    VPTR_OF(cListNode, this) = cFEStateMPCircuit_vtbl;
-    return ((void*)this);
 }
 #endif
 
@@ -3021,26 +2875,19 @@ cFEStateMPCircuit::~cFEStateMPCircuit()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEUseExistingAccount_cFEUseExistingAccount1);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateNet_cFEStateNet(void*, int, int);
-extern void* cFEUseExistingAccount_vtbl[];
 extern char* cBXString_EmptyString;
 
 /**
- * Constructs the use-existing-account state without an engine or owner: cFEStateNet_cFEStateNet(self, 0, 0), then
+ * Constructs the use-existing-account state without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then
  * installs cFEUseExistingAccount_vtbl, sets mszEmail to cBXString_EmptyString and clears unk_6D0 and
  * mpTextForgotPassword.
- *
- * @return @p self
  */
-void* cFEUseExistingAccount::cFEUseExistingAccount1()
+cFEUseExistingAccount::cFEUseExistingAccount() : cFEStateNet(0, 0)
 {
-    cFEStateNet_cFEStateNet(this, 0, 0);
     char* emptyString = cBXString_EmptyString;
-    VPTR_OF(cListNode, this) = cFEUseExistingAccount_vtbl;
     mszEmail = emptyString;
     unk_6D0 = 0;
     mpTextForgotPassword = 0;
-    return ((void*)this);
 }
 #endif
 
@@ -3067,19 +2914,12 @@ extern "C" void* cFEStateNet__cFEStateNet(void*) __asm__("_$_11cFEStateNet");
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateSelectPersona_cFEStateSelectPersona1);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateNet_cFEStateNet(void*, int, int);
-
 /**
- * Constructs the persona selection state without an engine or owner: cFEStateNet_cFEStateNet(self, 0, 0), then installs
+ * Constructs the persona selection state without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then installs
  * cFEStateSelectPersona_vtbl.
- *
- * @return @p self
  */
-void * cFEStateSelectPersona::cFEStateSelectPersona1()
+cFEStateSelectPersona::cFEStateSelectPersona() : cFEStateNet(0, 0)
 {
-    cFEStateNet_cFEStateNet(this, 0, 0);
-    VPTR_OF(cListNode, this) = cFEStateSelectPersona_vtbl;
-    return ((void*)this);
 }
 #endif
 
@@ -3121,7 +2961,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateSelectPersona_publishPresence__FPv);
  * Entry 32 (+0x104) of cFEStateSelectPersona_vtbl, replacing cFEStateNet's cFEStateNet_publishPresence, which cFEStateNet_onGainFocus
  * calls.
  */
-void cFEStateSelectPersona_publishPresence(void* self)
+void cFEStateSelectPersona::publishPresence()
 {
 }
 #endif
@@ -3129,23 +2969,16 @@ void cFEStateSelectPersona_publishPresence(void* self)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateChallengePopup_cFEStateChallengePopup1);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateNet_cFEStateNet(void*, int, int);
-extern void* cFEStateChallengePopup_vtbl[];
 extern int cFEStateChallengePopup_defaultEventOptions[];
 
 /**
- * Constructs the challenge popup without an engine or owner: cFEStateNet_cFEStateNet(self, 0, 0), then installs
+ * Constructs the challenge popup without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then installs
  * cFEStateChallengePopup_vtbl, points mpEventOptions at the default table cFEStateChallengePopup_defaultEventOptions and clears mbChallengeSent.
- *
- * @return @p self
  */
-void* cFEStateChallengePopup::cFEStateChallengePopup1()
+cFEStateChallengePopup::cFEStateChallengePopup() : cFEStateNet(0, 0)
 {
-    cFEStateNet_cFEStateNet(this, 0, 0);
-    VPTR_OF(cListNode, this) = cFEStateChallengePopup_vtbl;
     mpEventOptions = cFEStateChallengePopup_defaultEventOptions;
     mbChallengeSent = 0;
-    return ((void*)this);
 }
 #endif
 
@@ -3183,23 +3016,16 @@ bool cFEStateChallengePopup::onLoseTransition()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateChallengeReceivedPopup_cFEStateChallengeReceivedPopup1);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateNet_cFEStateNet(void*, int, int);
-extern void* cFEStateChallengeReceivedPopup_vtbl[];
 extern char* cBXString_EmptyString;
 
 /**
- * Constructs the challenge-received popup without an engine or owner: cFEStateNet_cFEStateNet(self, 0, 0), then
+ * Constructs the challenge-received popup without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then
  * installs cFEStateChallengeReceivedPopup_vtbl and sets mszChallenger to cBXString_EmptyString.
- *
- * @return @p self
  */
-void* cFEStateChallengeReceivedPopup::cFEStateChallengeReceivedPopup1()
+cFEStateChallengeReceivedPopup::cFEStateChallengeReceivedPopup() : cFEStateNet(0, 0)
 {
-    cFEStateNet_cFEStateNet(this, 0, 0);
     char* emptyStr = cBXString_EmptyString;
-    VPTR_OF(cListNode, this) = cFEStateChallengeReceivedPopup_vtbl;
     mszChallenger = emptyStr;
-    return ((void*)this);
 }
 #endif
 
@@ -3241,20 +3067,13 @@ extern "C" void* cFEStateNet__cFEStateNet(void*) __asm__("_$_11cFEStateNet");
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateOnlineCharacterSelect_cFEStateOnlineCharacterSelect1);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateNet_cFEStateNet(void*, int, int);
-
 /**
- * Constructs the online character select without an engine or owner: cFEStateNet_cFEStateNet(self, 0, 0), then clears
+ * Constructs the online character select without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then clears
  * mbConfirmed and installs cFEStateOnlineCharacterSelect_vtbl.
- *
- * @return @p self
  */
-void * cFEStateOnlineCharacterSelect::cFEStateOnlineCharacterSelect1()
+cFEStateOnlineCharacterSelect::cFEStateOnlineCharacterSelect() : cFEStateNet(0, 0)
 {
-    cFEStateNet_cFEStateNet(this, 0, 0);
     mbConfirmed = 0;
-    VPTR_OF(cListNode, this) = cFEStateOnlineCharacterSelect_vtbl;
-    return ((void*)this);
 }
 #endif
 
@@ -3273,22 +3092,15 @@ cFEStateOnlineCharacterSelect::~cFEStateOnlineCharacterSelect()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateNetConfig_cFEStateNetConfig1);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateNet_cFEStateNet(void*, int, int);
-extern void* cFEStateNetConfig_vtbl[];
-
 /**
- * Constructs the network configuration state without an engine or owner: cFEStateNet_cFEStateNet(self, 0, 0), then
+ * Constructs the network configuration state without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then
  * installs cFEStateNetConfig_vtbl and clears its fields: miSelectedSetting, miNumSettings, mbCancelled, mbPushLogin,
  * mpLBAdapters, mpLBSettings, unk_6F0, mpMenuConfig, mpConfigRectangle, mpNoConfiguration, mbAuthFailed,
  * mpustrPopupText and the three mpustrAuthError entries.
- *
- * @return @p self
  */
-void* cFEStateNetConfig::cFEStateNetConfig1()
+cFEStateNetConfig::cFEStateNetConfig() : cFEStateNet(0, 0)
 {
-    cFEStateNet_cFEStateNet(this, 0, 0);
     miSelectedSetting = 0;
-    VPTR_OF(cListNode, this) = cFEStateNetConfig_vtbl;
     miNumSettings = 0;
     mbCancelled = 0;
     mbPushLogin = 0;
@@ -3303,7 +3115,6 @@ void* cFEStateNetConfig::cFEStateNetConfig1()
     mpustrAuthError[0] = 0;
     mpustrAuthError[1] = 0;
     mpustrAuthError[2] = 0;
-    return ((void*)this);
 }
 #endif
 
@@ -3316,7 +3127,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateNetConfig_publishPresence__FPv);
  * Entry 32 (+0x104) of cFEStateNetConfig_vtbl, replacing cFEStateNet's cFEStateNet_publishPresence, which cFEStateNet_onGainFocus
  * calls.
  */
-void cFEStateNetConfig_publishPresence(void* self)
+void cFEStateNetConfig::publishPresence()
 {
 }
 #endif
@@ -3340,27 +3151,19 @@ int cFEStateNetConfig::isOnlineState()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateAuthDNAS_cFEStateAuthDNAS1);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateNet_cFEStateNet(void*, int, int);
-extern void* cFEStateAuthDNAS_vtbl[];
-
 /**
- * Constructs the DNAS authentication state without an engine or owner: cFEStateNet_cFEStateNet(self, 0, 0), then
+ * Constructs the DNAS authentication state without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then
  * installs cFEStateAuthDNAS_vtbl, clears mpAuth, mpTextAuth, miState and mpustrText, and sets unk_6F4 to 2 and unk_6F8
  * to 30.
- *
- * @return @p self
  */
-void* cFEStateAuthDNAS::cFEStateAuthDNAS1()
+cFEStateAuthDNAS::cFEStateAuthDNAS() : cFEStateNet(0, 0)
 {
-    cFEStateNet_cFEStateNet(this, 0, 0);
-    VPTR_OF(cListNode, this) = cFEStateAuthDNAS_vtbl;
     mpAuth = 0;
     mpTextAuth = 0;
     miState = 0;
     unk_6F4 = 2;
     unk_6F8 = 0x1E;
     mpustrText = 0;
-    return ((void*)this);
 }
 #endif
 
@@ -3401,7 +3204,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateAuthDNAS_publishPresence__FPv);
  * Entry 32 (+0x104) of cFEStateAuthDNAS_vtbl, replacing cFEStateNet's cFEStateNet_publishPresence, which cFEStateNet_onGainFocus
  * calls.
  */
-void cFEStateAuthDNAS_publishPresence(void* self)
+void cFEStateAuthDNAS::publishPresence()
 {
 }
 #endif
@@ -3425,23 +3228,15 @@ int cFEStateAuthDNAS::isOnlineState()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateAuthDNASError_cFEStateAuthDNASError1);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateNet_cFEStateNet(void*, int, int);
-extern void* cFEStateAuthDNASError_vtbl[];
-
 /**
- * Constructs the DNAS authentication error popup without an engine or owner: cFEStateNet_cFEStateNet(self, 0, 0), then
+ * Constructs the DNAS authentication error popup without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then
  * installs cFEStateAuthDNASError_vtbl and clears mpustrTitle, mpustrBody and mpustrFooter.
- *
- * @return @p self
  */
-void* cFEStateAuthDNASError::cFEStateAuthDNASError1()
+cFEStateAuthDNASError::cFEStateAuthDNASError() : cFEStateNet(0, 0)
 {
-    cFEStateNet_cFEStateNet(this, 0, 0);
     mpustrBody = 0;
-    VPTR_OF(cListNode, this) = cFEStateAuthDNASError_vtbl;
     mpustrFooter = 0;
     mpustrTitle = 0;
-    return ((void*)this);
 }
 #endif
 
@@ -3468,7 +3263,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateAuthDNASError_publishPresence__FPv);
  * Entry 32 (+0x104) of cFEStateAuthDNASError_vtbl, replacing cFEStateNet's cFEStateNet_publishPresence, which cFEStateNet_onGainFocus
  * calls.
  */
-void cFEStateAuthDNASError_publishPresence(void* self)
+void cFEStateAuthDNASError::publishPresence()
 {
 }
 #endif
@@ -3520,29 +3315,22 @@ bool cFEStateNetAccountMem::onLoseTransition()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateCreateStep1_cFEStateCreateStep11);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateNet_cFEStateNet(void*, int, int);
-extern void* cFEStateCreateStep1_vtbl[];
 extern char* cBXString_EmptyString;
 
 /**
  * Constructs an account-creation step-1 state with no engine (the default-constructor copy).
  *
- * Runs cFEStateNet_cFEStateNet(self, 0, 0), stores cFEStateCreateStep1_vtbl, points mszSavedPassword, mszSavedConfirm
+ * Runs cFEStateNet_cFEStateNet(0, 0), stores cFEStateCreateStep1_vtbl, points mszSavedPassword, mszSavedConfirm
  * and mszSavedMail at the empty cBXString rep, sets mbEditAccount to 1 and clears mpStaticContinue.
- *
- * @return @p self
  */
-void* cFEStateCreateStep1::cFEStateCreateStep11()
+cFEStateCreateStep1::cFEStateCreateStep1() : cFEStateNet(0, 0)
 {
-    cFEStateNet_cFEStateNet(this, 0, 0);
     char* emptyStr = cBXString_EmptyString;
-    VPTR_OF(cListNode, this) = cFEStateCreateStep1_vtbl;
     mszSavedPassword = emptyStr;
     mszSavedConfirm = emptyStr;
     mszSavedMail = emptyStr;
     mbEditAccount = 1;
     mpStaticContinue = 0;
-    return ((void*)this);
 }
 #endif
 
@@ -3586,20 +3374,13 @@ extern "C" void* cFEStateNet__cFEStateNet(void*) __asm__("_$_11cFEStateNet");
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateCreateStep2_cFEStateCreateStep21);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateNet_cFEStateNet(void*, int, int);
-
 /**
  * Constructs an account-creation step-2 state with no engine (the default-constructor copy).
  *
- * Runs cFEStateNet_cFEStateNet(self, 0, 0) and stores cFEStateCreateStep2_vtbl.
- *
- * @return @p self
+ * Runs cFEStateNet_cFEStateNet(0, 0) and stores cFEStateCreateStep2_vtbl.
  */
-void * cFEStateCreateStep2::cFEStateCreateStep21()
+cFEStateCreateStep2::cFEStateCreateStep2() : cFEStateNet(0, 0)
 {
-    cFEStateNet_cFEStateNet(this, 0, 0);
-    VPTR_OF(cListNode, this) = cFEStateCreateStep2_vtbl;
-    return ((void*)this);
 }
 #endif
 
@@ -3637,19 +3418,12 @@ extern "C" void* cFEStateNet__cFEStateNet(void*) __asm__("_$_11cFEStateNet");
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateCreateDuplicate_cFEStateCreateDuplicate1);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateNet_cFEStateNet(void*, int, int);
-
 /**
- * Constructs the duplicate-account popup without an engine or owner: cFEStateNet_cFEStateNet(self, 0, 0), then installs
+ * Constructs the duplicate-account popup without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then installs
  * cFEStateCreateDuplicate_vtbl.
- *
- * @return @p self
  */
-void * cFEStateCreateDuplicate::cFEStateCreateDuplicate1()
+cFEStateCreateDuplicate::cFEStateCreateDuplicate() : cFEStateNet(0, 0)
 {
-    cFEStateNet_cFEStateNet(this, 0, 0);
-    VPTR_OF(cListNode, this) = cFEStateCreateDuplicate_vtbl;
-    return ((void*)this);
 }
 #endif
 
@@ -3684,21 +3458,13 @@ int cFEStateCreateDuplicate::isOnlineState()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateLogin_cFEStateLogin1);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateNet_cFEStateNet(void*, int, int);
-extern void* cFEStateLogin_vtbl[];
-
 /**
- * Constructs the login state without an engine or owner: cFEStateNet_cFEStateNet(self, 0, 0), then clears
+ * Constructs the login state without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then clears
  * mpustrDisconnect and installs cFEStateLogin_vtbl.
- *
- * @return @p self
  */
-void* cFEStateLogin::cFEStateLogin1()
+cFEStateLogin::cFEStateLogin() : cFEStateNet(0, 0)
 {
-    cFEStateNet_cFEStateNet(this, 0, 0);
     mpustrDisconnect = 0;
-    VPTR_OF(cListNode, this) = cFEStateLogin_vtbl;
-    return ((void*)this);
 }
 #endif
 
@@ -3711,7 +3477,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateLogin_publishPresence__FPv);
  * Entry 32 (+0x104) of cFEStateLogin_vtbl and cFEStateRelogin_vtbl, replacing cFEStateNet's cFEStateNet_publishPresence, which
  * cFEStateNet_onGainFocus calls.
  */
-void cFEStateLogin_publishPresence(void* self)
+void cFEStateLogin::publishPresence()
 {
 }
 #endif
@@ -3854,8 +3620,6 @@ int cFEStateRelogin_onLoseTransition(void* vself)
 INCLUDE_ASM("fe/fepopupmisc", cFEStateNetMessenger_cFEStateNetMessenger1);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern "C" void* cFEStateNet_cFEStateNet(void* self, int a1, int a2);
-extern void* cFEStateNetMessenger_vtbl[];
 extern char* cBXString_EmptyString;
 
 struct sAlloc_E0F60 {
@@ -3875,22 +3639,17 @@ static inline void InitVec_E0F60(void* vvself, const sAlloc_E0F60& a = sAlloc_E0
 }
 
 /**
- * Constructs the messenger state without an engine or owner: cFEStateNet_cFEStateNet(self, 0, 0), then installs its
+ * Constructs the messenger state without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then installs its
  * vtable cFEStateNetMessenger_vtbl, sets mszFoundName, mszSearchName and mszShownName to cBXString_EmptyString and
  * clears the three words at +0x6E8 (a vector's begin, end and capacity).
- *
- * @return @p self
  */
-void* cFEStateNetMessenger::cFEStateNetMessenger1()
+cFEStateNetMessenger::cFEStateNetMessenger() : cFEStateNet(0, 0)
 {
-    cFEStateNet_cFEStateNet(this, 0, 0);
     char* emptyString = cBXString_EmptyString;
-    VPTR_OF(cListNode, this) = cFEStateNetMessenger_vtbl;
     mszFoundName = emptyString;
     mszSearchName = emptyString;
     mszShownName = emptyString;
     InitVec_E0F60(this);
-    return ((void*)this);
 }
 #endif
 
@@ -3930,8 +3689,6 @@ bool cFEStateNetMessenger::onGainTransition(int)
 INCLUDE_ASM("fe/fepopupmisc", cFEStateReadMessagePopup_cFEStateReadMessagePopup1);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern "C" void* cFEStateNet_cFEStateNet(void* self, int a1, int a2);
-extern void* cFEStateReadMessagePopup_vtbl[];
 extern char* cBXString_EmptyString;
 
 struct sAlloc_E0FF0 {
@@ -3951,19 +3708,14 @@ static inline void InitVec_E0FF0(cFEStateReadMessagePopup* self, const sAlloc_E0
 /**
  * Constructs a read-message popup with no engine (the default-constructor copy).
  *
- * Runs cFEStateNet_cFEStateNet(self, 0, 0), stores cFEStateReadMessagePopup_vtbl, points mszSender at the empty
+ * Runs cFEStateNet_cFEStateNet(0, 0), stores cFEStateReadMessagePopup_vtbl, points mszSender at the empty
  * cBXString rep and zeroes the message vector mMessages (mpStart, mpFinish, mpEndOfStorage).
- *
- * @return @p self
  */
-void* cFEStateReadMessagePopup::cFEStateReadMessagePopup1()
+cFEStateReadMessagePopup::cFEStateReadMessagePopup() : cFEStateNet(0, 0)
 {
-    cFEStateNet_cFEStateNet(this, 0, 0);
     char* emptyStr = cBXString_EmptyString;
-    VPTR_OF(cListNode, this) = cFEStateReadMessagePopup_vtbl;
     mszSender = emptyStr;
     InitVec_E0FF0(this);
-    return this;
 }
 #endif
 
@@ -8134,9 +7886,6 @@ void cOVState_MESSAGECENTER::deleteMessage(int idx)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_ViewPopup_cOVState_ViewPopup);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState1(void* self, void* engine, void* owner);
-extern void* cOVState_ViewPopup_vtbl[];
-
 /**
  * Constructs the popup that shows one saved message (screen "113ViewMessage").
  *
@@ -8147,23 +7896,20 @@ extern void* cOVState_ViewPopup_vtbl[];
  * @param owner  the parent state (the cOVState_MESSAGECENTER)
  * @param message  the message's index in the saved list messageCenter_messageTable (miMessage)
  * @param number  the number shown for it (miNumber)
- * @return @p self
  */
-extern "C" void* cOVState_ViewPopup_cOVState_ViewPopup(cOVState_ViewPopup* self, cUIEngine* engine, cOVState_MESSAGECENTER* owner, int message, int number)
+cOVState_ViewPopup::cOVState_ViewPopup(cUIEngine* engine, cOVState_MESSAGECENTER* owner, int message, int number)
+    : cUIState(engine, owner)
 {
-    cUIState_cUIState1(self, engine, owner);
-    self->miMessage = message;
-    self->miNumber = number;
-    VPTR_OF(cListNode, self) = cOVState_ViewPopup_vtbl;
-    self->mpNumberLabel = 0;
-    self->mpNumber = 0;
-    self->mpFrom = 0;
-    self->mpSubject = 0;
-    self->mpButtonSquare = 0;
-    self->mpDeleteMessage = 0;
-    self->mpKeepMessage = 0;
-    self->mpMessageLine0 = 0;
-    return ((void*)self);
+    miMessage = message;
+    miNumber = number;
+    mpNumberLabel = 0;
+    mpNumber = 0;
+    mpFrom = 0;
+    mpSubject = 0;
+    mpButtonSquare = 0;
+    mpDeleteMessage = 0;
+    mpKeepMessage = 0;
+    mpMessageLine0 = 0;
 }
 #endif
 

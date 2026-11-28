@@ -69,6 +69,8 @@ struct cFEStateVideoPlayer : public cFEState {
                                     //       tests it, Stop clears it
 
     // Methods bound to their retail symbols by asm labels.
+    cFEStateVideoPlayer(cUIEngine* engine, cUIState* owner, signed char player)
+        __asm__("cFEStateVideoPlayer_cFEStateVideoPlayer");
     void setInterruptible(int value) __asm__("cFEStateVideoPlayer_setInterruptible");
     void setFullScreen(int value) __asm__("cFEStateVideoPlayer_setFullScreen");
     void setSound(int value) __asm__("cFEStateVideoPlayer_setSound");

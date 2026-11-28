@@ -838,29 +838,23 @@ int cFEStateUberTrick::onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned 
 //100%
 INCLUDE_ASM("fe/festatestore", cFEStateCredits_cFEStateCredits1);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self);
-extern void* cFEStateCredits_vtbl[];
-
 /**
  * Constructs the credits state (allocated as "cFEOptionsCredits", 104 bytes).
  *
- * Runs cUIState's constructor (cUIState_cUIState; the engine argument reaches it untouched in the second argument
- * register), stores cFEStateCredits_vtbl and mHashName 36, sets +0x60 to -100 and +0x64 to 1 (On Tour mPixelOffset,
- * mPixelDelta) and clears +0x48, +0x58 and +0x5C (On Tour mpWidget, mpDolbyIcon, mpTextScroll).
+ * Runs cUIState's constructor (cUIState_cUIState) with @p engine, stores cFEStateCredits_vtbl and mHashName 36, sets
+ * +0x60 to -100 and +0x64 to 1 (On Tour mPixelOffset, mPixelDelta) and clears +0x48, +0x58 and +0x5C (On Tour mpWidget,
+ * mpDolbyIcon, mpTextScroll).
  *
- * @return @p self
+ * @param engine  the UI engine
  */
-void* cFEStateCredits::cFEStateCredits1()
+cFEStateCredits::cFEStateCredits(cUIEngine* engine) : cFEState(engine)
 {
-    cUIState_cUIState(this);
-    VPTR_OF(cListNode, this) = cFEStateCredits_vtbl;
     mPixelOffset = -100;
     mPixelDelta = 1;
     mHashName = 36;
     mpDolbyIcon = 0;
     mpTextScroll = 0;
     mpWidget = 0;
-    return ((void*)this);
 }
 #endif
 

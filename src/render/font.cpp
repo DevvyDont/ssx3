@@ -8,6 +8,7 @@
 #include "bx/bxstring.h"
 #include "render/bxps2tex.h"
 #include "ui/uianimation.h"
+#include "ui/uithing.h"   // tARGB
 #include "render/simpletube.h"
 #include "bx/math3d.h"
 #include "render/ps2gridmesh.h"
@@ -2083,10 +2084,6 @@ void cGraphicsMan::SetDrawLayer(int value)
 //100%
 INCLUDE_ASM("render/font", cGraphicsMan_SetConstantColour);
 #ifdef SKIP_ASM
-struct sFontV4 {
-    float x, y, z, w;
-};
-
 /**
  * Stores @p colour in constant-colour slot @p idx (16-byte entries at +0xF04, m_constantColours). @p idx is not
  * range-checked.
@@ -2094,9 +2091,9 @@ struct sFontV4 {
  * @param colour  the colour, passed by value as a 16-byte vector
  * @param idx  the constant-colour slot
  */
-extern "C" void cGraphicsMan_SetConstantColour(cGraphicsMan* self, sFontV4 colour, int idx)
+void cGraphicsMan::SetConstantColour(tARGB colour, int idx)
 {
-    *(sFontV4*)self->m_constantColours[idx] = colour;
+    *(tARGB*)m_constantColours[idx] = colour;
 }
 #endif
 //100%
@@ -2113,9 +2110,9 @@ INCLUDE_ASM("render/font", cPS2GraphicsMan_getConstantColour);
  * @param idx  the constant colour slot (On Tour eGMConstantColourId; 0 or 1)
  * @return the colour in m_constantColours[@p idx]
  */
-extern "C" sFontV4 cPS2GraphicsMan_getConstantColour(cPS2GraphicsMan* self, sFontV4 v, int idx)
+tARGB cPS2GraphicsMan::getConstantColour(tARGB v, int idx)
 {
-    return *(sFontV4*)self->m_constantColours[idx];
+    return *(tARGB*)m_constantColours[idx];
 }
 #endif
 //100%

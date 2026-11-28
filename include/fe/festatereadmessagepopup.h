@@ -94,7 +94,7 @@ struct cFEStateReadMessagePopup : public cFEStateNet {
     // Methods bound to their retail symbols by asm labels.
     cFEStateReadMessagePopup(cUIEngine* engine, cFEStateNet* owner, const char* name)
         __asm__("cFEStateReadMessagePopup_cFEStateReadMessagePopup");
-    void* cFEStateReadMessagePopup1() __asm__("cFEStateReadMessagePopup_cFEStateReadMessagePopup1");
+    cFEStateReadMessagePopup() __asm__("cFEStateReadMessagePopup_cFEStateReadMessagePopup1");
     virtual ~cFEStateReadMessagePopup();   // g++'s own symbol _$_24cFEStateReadMessagePopup (the retail label renamed)
     virtual int onWidgetMenu(cUIMenu*pMenu, unsigned int Event, unsigned int index)
         __asm__("cFEStateReadMessagePopup_onWidgetMenu");
@@ -104,7 +104,7 @@ struct cFEStateReadMessagePopup : public cFEStateNet {
     virtual void onUpdate() __asm__("cFEStateReadMessagePopup_onUpdate__FPv");
     virtual void onWidgetCreate(cUIThing*) __asm__("cFEStateReadMessagePopup_onWidgetCreate__FPv");
     virtual bool onGainTransition(int) __asm__("cFEStateReadMessagePopup_onGainTransition");
-    void* onNetEvent(int msg) __asm__("cFEStateReadMessagePopup_onNetEvent");
+    int onNetEvent(int msg, void* data) __asm__("cFEStateReadMessagePopup_onNetEvent");
     void addMessage(void* item) __asm__("cFEStateReadMessagePopup_addMessage");
     void addOwnReply(const char* name) __asm__("cFEStateReadMessagePopup_addOwnReply");
     void collectSenderMessages() __asm__("cFEStateReadMessagePopup_collectSenderMessages");

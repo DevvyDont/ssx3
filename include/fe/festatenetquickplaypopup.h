@@ -96,7 +96,7 @@ struct cFEStateNetQuickPlayPopup : public cFEStateNet {
     // Methods bound to their retail symbols by asm labels.
     cFEStateNetQuickPlayPopup(cUIEngine* pEngine, cFEStateNet* pParentState)
         __asm__("cFEStateNetQuickPlayPopup_cFEStateNetQuickPlayPopup");
-    void * cFEStateNetQuickPlayPopup1() __asm__("cFEStateNetQuickPlayPopup_cFEStateNetQuickPlayPopup1");
+    cFEStateNetQuickPlayPopup() __asm__("cFEStateNetQuickPlayPopup_cFEStateNetQuickPlayPopup1");
     // g++'s own symbol _$_25cFEStateNetQuickPlayPopup (the retail label renamed)
     virtual ~cFEStateNetQuickPlayPopup();
     virtual void onCreateScreen() __asm__("cFEStateNetQuickPlayPopup_onCreateScreen");
@@ -110,7 +110,7 @@ struct cFEStateNetQuickPlayPopup : public cFEStateNet {
     void showOptionsHint(int show) __asm__("cFEStateNetQuickPlayPopup_showOptionsHint");
     void fillHelpPopup(cFEStateNetHelpPopup* popup) __asm__("cFEStateNetQuickPlayPopup_fillHelpPopup");
     void setOptionsLocked(int on) __asm__("cFEStateNetQuickPlayPopup_setOptionsLocked");
-    void* onNetEvent(int netEvent, void* eventData) __asm__("cFEStateNetQuickPlayPopup_onNetEvent");
+    int onNetEvent(int netEvent, void* eventData) __asm__("cFEStateNetQuickPlayPopup_onNetEvent");
     int onTimeoutPopupEvent(cFEStateNetQuickPlayPopup* popup, int event)
         __asm__("cFEStateNetQuickPlayPopup_onTimeoutPopupEvent");
     virtual void onPopupEvent(cUIState* popup, unsigned int Event) __asm__("cFEStateNetQuickPlayPopup_onPopupEvent");

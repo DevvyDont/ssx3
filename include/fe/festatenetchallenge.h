@@ -118,7 +118,8 @@ struct cFEStateChallengePopup : public cFEStateNet {
                                     //       cBERules_mRules
 
     // Methods bound to their retail symbols by asm labels.
-    void* cFEStateChallengePopup1() __asm__("cFEStateChallengePopup_cFEStateChallengePopup1");
+    cFEStateChallengePopup(cUIEngine* engine, cUIState* owner) __asm__("cFEStateChallengePopup_cFEStateChallengePopup");
+    cFEStateChallengePopup() __asm__("cFEStateChallengePopup_cFEStateChallengePopup1");
     virtual ~cFEStateChallengePopup();   // g++'s own symbol _$_22cFEStateChallengePopup (the retail label renamed)
     virtual void onPopupEvent(cUIState*pPopup, unsigned int Event) __asm__("cFEStateChallengePopup_onPopupEvent");
     virtual void onCreateScreen() __asm__("cFEStateChallengePopup_onCreateScreen");
@@ -134,7 +135,7 @@ struct cFEStateChallengePopup : public cFEStateNet {
     void setOptionListBoxes(int all) __asm__("cFEStateChallengePopup_setOptionListBoxes");
     void showListBoxArrows(cUIText* item, int on) __asm__("cFEStateChallengePopup_showListBoxArrows");
     int onErrorPopupEvent(void* popup, int event) __asm__("cFEStateChallengePopup_onErrorPopupEvent");
-    void* onNetEvent(int msgId, void* data) __asm__("cFEStateChallengePopup_onNetEvent");
+    int onNetEvent(int msgId, void* data) __asm__("cFEStateChallengePopup_onNetEvent");
     void clearChallengeSent() __asm__("cFEStateChallengePopup_clearChallengeSent");
     void fillRaceTexts(cBENewRaceInterface* iface, cUIScreen* screen) __asm__("cFEStateChallengePopup_fillRaceTexts");
     virtual void onGainFocus(cUIState* pPrevState) __asm__("cFEStateChallengePopup_onGainFocus");
@@ -190,7 +191,7 @@ struct cFEStateChallengeReceivedPopup : public cFEStateNet {
     // Methods bound to their retail symbols by asm labels.
     cFEStateChallengeReceivedPopup(cUIEngine* pEngine, cFEStateNet* pParentState, const char* name)
         __asm__("cFEStateChallengeReceivedPopup_cFEStateChallengeReceivedPopup");
-    void* cFEStateChallengeReceivedPopup1() __asm__("cFEStateChallengeReceivedPopup_cFEStateChallengeReceivedPopup1");
+    cFEStateChallengeReceivedPopup() __asm__("cFEStateChallengeReceivedPopup_cFEStateChallengeReceivedPopup1");
     // g++'s own symbol _$_30cFEStateChallengeReceivedPopup (the retail label renamed)
     virtual ~cFEStateChallengeReceivedPopup();
     virtual bool onGainTransition(int bFirstTime) __asm__("cFEStateChallengeReceivedPopup_onGainTransition");
@@ -205,7 +206,7 @@ struct cFEStateChallengeReceivedPopup : public cFEStateNet {
         __asm__("cFEStateChallengeReceivedPopup_onWidgetMenu");
     void publishPresence() __asm__("cFEStateChallengeReceivedPopup_publishPresence");
     int onErrorPopupEvent(void* popup, int event) __asm__("cFEStateChallengeReceivedPopup_onErrorPopupEvent");
-    void* onNetEvent(int msgId, void* data) __asm__("cFEStateChallengeReceivedPopup_onNetEvent");
+    int onNetEvent(int msgId, void* data) __asm__("cFEStateChallengeReceivedPopup_onNetEvent");
     void fillRaceTexts(void* iface, cUIScreen* screen) __asm__("cFEStateChallengeReceivedPopup_fillRaceTexts");
     void setAccepted() __asm__("cFEStateChallengeReceivedPopup_setAccepted");
     void clearAccepted() __asm__("cFEStateChallengeReceivedPopup_clearAccepted");

@@ -2132,11 +2132,8 @@ void cFEMemCard::createReadBuffer(unsigned int size)
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEPopupConfirm_cFEPopupConfirm);
 #ifdef SKIP_ASM
-extern "C" void* cScreenPopup_cScreenPopup(void* mem, void* engine, void* owner);
 extern "C" void cFEPopupConfirm_initPopup(cFEPopupConfirm* self, void* a1, int a2, int a3, int a4, int a5, int a6);
-extern char cFEPopupConfirm_vtbl[];
 extern int cFEPopupConfirm_mUsePreFE;
-
 
 /**
  * Constructs a confirmation popup: builds the cScreenPopup base, picks its background, then runs initPopup().
@@ -2153,21 +2150,18 @@ extern int cFEPopupConfirm_mUsePreFE;
  * @param layerOffset  draw-layer offset of the popup
  * @param passUpdate  nonzero to keep updating the parent state while the popup is up
  * @param bSnowFlake  passed on to initPopup(), which ignores it
- * @return @p self
  */
-extern "C" cFEPopupConfirm* cFEPopupConfirm_cFEPopupConfirm(cFEPopupConfirm* self, cUIEngine* engine, cUIState* owner,
-        void* ustrDisplay, int bYesOnly, int bNoButtons, int layerOffset, int passUpdate, int bSnowFlake)
+cFEPopupConfirm::cFEPopupConfirm(cUIEngine* engine, cUIState* owner, void* ustrDisplay, int bYesOnly, int bNoButtons,
+        int layerOffset, int passUpdate, int bSnowFlake)
+    : cScreenPopup(engine, owner)
 {
-    cScreenPopup_cScreenPopup((self), engine, owner);
-    VPTR_OF(cListNode, self) = (void**)cFEPopupConfirm_vtbl;
     if (cFEPopupConfirm_mUsePreFE == 0) {
-        self->info.meBackgroundType = 1;
+        info.meBackgroundType = 1;
     } else {
-        self->info.meBackgroundType = 2;
-        self->info.miLayerOffset = 4;
+        info.meBackgroundType = 2;
+        info.miLayerOffset = 4;
     }
-    cFEPopupConfirm_initPopup(self, ustrDisplay, bYesOnly, bNoButtons, layerOffset, passUpdate, bSnowFlake);
-    return (self);
+    cFEPopupConfirm_initPopup(this, ustrDisplay, bYesOnly, bNoButtons, layerOffset, passUpdate, bSnowFlake);
 }
 #endif
 
@@ -2344,9 +2338,7 @@ void cFEPopupConfirm::setDefaultButton(unsigned int uiButton)
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEStateNetHelpPopup_cFEStateNetHelpPopup);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState1(void* self, void* engine, void* owner);
 extern "C" void cFEStateNetHelpPopup_clear(void* self);
-extern char cFEStateNetHelpPopup_vtbl[];
 
 inline void* operator new[](unsigned int, void* p) { return p; }
 
@@ -2358,25 +2350,21 @@ struct sMcSlot9D48 {
 /**
  * Constructs a network help popup state owned by another state.
  *
- * Runs the cUIState constructor cUIState_cUIState1(self, engine, owner), stores cFEStateNetHelpPopup_vtbl, runs the empty
+ * Runs the cUIState constructor cUIState_cUIState1(engine, owner), stores cFEStateNetHelpPopup_vtbl, runs the empty
  * constructor of a 7-element array at +0x54 (8-byte elements), clears +0x4C and +0x50 (the flag that makes
  * cFEStateNetHelpPopup_handleEvent forward events to the owner), sets mHashName (+0xC) to 76 and clears the popup's
  * texts and options with cFEStateNetHelpPopup_clear().
  *
  * @param engine  the UI engine
  * @param owner   the parent state (mpParentState)
- * @return @p self
  */
-extern "C" void* cFEStateNetHelpPopup_cFEStateNetHelpPopup(cFEStateNetHelpPopup* self, cUIEngine* engine, cUIState* owner)
+cFEStateNetHelpPopup::cFEStateNetHelpPopup(cUIEngine* engine, cUIState* owner) : cUIState(engine, owner)
 {
-    cUIState_cUIState1(self, engine, owner);
-    VPTR_OF(cListNode, self) = (void**)cFEStateNetHelpPopup_vtbl;
-    new ((char*)&self->muiScreenName) sMcSlot9D48[7];
-    self->miReleasedCount = 0;
-    self->mbReferEventsToParent = 0;
-    self->mHashName = 76;
-    cFEStateNetHelpPopup_clear(self);
-    return ((void*)self);
+    new ((char*)&muiScreenName) sMcSlot9D48[7];
+    miReleasedCount = 0;
+    mbReferEventsToParent = 0;
+    mHashName = 76;
+    cFEStateNetHelpPopup_clear(this);
 }
 #endif
 

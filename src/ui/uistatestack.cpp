@@ -882,11 +882,6 @@ struct sUIAlignFlags14 {
     unsigned int align : 6;
 };
 
-struct sUIVec2 {
-    float x;
-    float y;
-};
-
 static inline unsigned int getUIAlign(void* self)
 {
     return ((sUIAlignFlags14*)((char*)self + 0x14))->align;
@@ -898,12 +893,12 @@ static inline unsigned int getUIAlign(void* self)
  * Unless alignment bit 0 (top) is set, y moves up by the full height (bit 2, bottom) or half of it (centre). Unless bit
  * 3 (left) is set, x moves left by the full width (bit 5, right) or half of it.
  *
- * @param pos  the position to adjust in place (On Tour pNewPosition)
+ * @param pos   the position to adjust in place (On Tour pNewPosition)
  * @param size  the widget's size
  */
-extern "C" void cUIThing_applyPivot(cUIThing* self, sUIVec2* pos, sUIVec2* size)
+void cUIThing::applyPivot(t3Vector* pos, const t3Vector* size)
 {
-    unsigned int align = getUIAlign(self);
+    unsigned int align = getUIAlign(this);
     if ((align & 1) == 0) {
         if (align & 4) {
             float height = size->y;

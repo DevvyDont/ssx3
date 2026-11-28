@@ -2328,14 +2328,12 @@ extern "C" void cTexFlipModifier_setupTexFlip(cTexFlipModifier* self);
  * cTexFlipModifier_setupTexFlip.
  *
  * @param obj  replay stream to read from
- * @return self
  */
-void* cTexFlipModifier::cTexFlipModifier1(cBxReplayFrame* obj)
+cTexFlipModifier::cTexFlipModifier(cBxReplayFrame* obj)
 {
     obj->read((char*)this, 0x18);
     Instance = (tInstanceRecord*)(void*)obj->readReplayInstance();
     setupTexFlip();
-    return ((void*)this);
 }
 #endif
 
@@ -2680,12 +2678,10 @@ struct sRailSerVEntry {
  * Constructs a UV-scroll modifier from a replay frame by reading the whole 80-byte object.
  *
  * @param stream  replay stream to read from
- * @return self
  */
-void* cUVScrollModifier::cUVScrollModifier1(cBxReplayFrame* stream)
+cUVScrollModifier::cUVScrollModifier(cBxReplayFrame* stream)
 {
     stream->read((char*)this, 80);
-    return ((void*)this);
 }
 #endif
 

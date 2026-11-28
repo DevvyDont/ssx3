@@ -25,7 +25,8 @@ struct cFEStateRiderBio : public cFEState {
     int mScreen;                    // 0x04C [O]
 
     // Methods bound to their retail symbols by asm labels.
-    void* cFEStateRiderBio1() __asm__("cFEStateRiderBio_cFEStateRiderBio1");
+    cFEStateRiderBio(cUIEngine* engine, signed char userNum) __asm__("cFEStateRiderBio_cFEStateRiderBio");
+    cFEStateRiderBio() __asm__("cFEStateRiderBio_cFEStateRiderBio1");
     void setupBioScreen() __asm__("cFEStateRiderBio_setupBioScreen");
     void setupCharPics() __asm__("cFEStateRiderBio_setupCharPics");
     void fillDNAInfo() __asm__("cFEStateRiderBio_fillDNAInfo");

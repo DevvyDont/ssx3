@@ -137,6 +137,7 @@ struct cMeshAnimFrame : public cAnimFrame {
     virtual void update(float time) __asm__("cMeshAnimFrame_update");  // 2
     void* cMeshAnimFrame1() __asm__("cMeshAnimFrame_cMeshAnimFrame1");
     void init() __asm__("cMeshAnimFrame_init");
+    void transform(t4Matrix* xform) __asm__("cMeshAnimFrame_transform");
 };
 
 CHECK_OFFSET(cMeshAnimFrame, FrameMatrix, 0x090);

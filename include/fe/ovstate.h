@@ -56,6 +56,9 @@ struct cUIThing;
 struct cOVState : public cUIState {
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
     //   [R] _vt$8cOVState cOVState_vtbl, stored by cOVState_cOVState after the base ctor
+    // The default constructor is retail's uncalled out-of-line copy cOVState_cOVState1 (null engine, no fields set).
+    cOVState() __asm__("cOVState_cOVState1");
+    cOVState(cUIEngine* engine, tOVStateEnum id) __asm__("cOVState_cOVState");
     // cOVState's notes on cUIState's fields:
     //   mpEngine: [R] the ctor's engine argument; [U] cUIStateStack_findState(mpEngine + 0x18)
     //   mCtrlBits: [R] ctor stores 0xF; [U] masks in cUIState_setCtrlBitsByCtrlIndex / cFEState_setControllerFilter

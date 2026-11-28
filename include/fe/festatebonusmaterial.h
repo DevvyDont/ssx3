@@ -23,7 +23,8 @@ struct cFEStateBonusMaterial : public cFEState {
     // --- cFEStateBonusMaterial
 
     // Methods bound to their retail symbols by asm labels.
-    void* cFEStateBonusMaterial1() __asm__("cFEStateBonusMaterial_cFEStateBonusMaterial1");
+    cFEStateBonusMaterial() __asm__("cFEStateBonusMaterial_cFEStateBonusMaterial");
+    cFEStateBonusMaterial(cUIEngine* engine) __asm__("cFEStateBonusMaterial_cFEStateBonusMaterial1");
     virtual ~cFEStateBonusMaterial();   // g++'s own symbol _$_21cFEStateBonusMaterial (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateBonusMaterial_onCreateScreen");
     virtual void onWidgetCreate(cUIThing* menu) __asm__("cFEStateBonusMaterial_onWidgetCreate");
