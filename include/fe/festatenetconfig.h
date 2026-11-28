@@ -39,6 +39,7 @@
 #include "layout.h"
 #include "ui/uistate.h"
 #include "fe/festatenet.h"
+#include "fe/feblankpopup.h"
 
 struct cUIThing;
 struct cUIMenu;
@@ -157,7 +158,7 @@ CHECK_OFFSET(cFEStateNetConfig, mustrPopupText, 0x71C);
 CHECK_SIZE(cFEStateNetConfig, 0x91C);
 __asm__("_vt$17cFEStateNetConfig = cFEStateNetConfig_vtbl");   // g++'s name for the retail vtable
 
-struct cFEStateNetAccountMem : public cFEStateNet {
+struct cFEStateNetAccountMem : public cFEBlankPopup {
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
     //   [R] cFEStateNetAccountMem_vtbl (24 slots), stored by cFEStateNetAccountMem_cFEStateNetAccountMem after
     //       cFEBlankPopup's ctor (cFEBlankPopup_cFEBlankPopup, vtable cFEBlankPopup_vtbl) and by the destructor
@@ -171,7 +172,7 @@ struct cFEStateNetAccountMem : public cFEStateNet {
     //   mpScreen: [U] cUIEngine_addScreenByHashName result (onCreateScreen overrides),
     //       cUIScreen_getObjectByHashName(mpScreen, ...) everywhere
     //   mUserNum: [R] cUIState ctor -1, then cFEStateNet_cFEStateNet stores 0 (sb)
-    // cFEStateNet (fe/festatenet.h, 0x6D0)
+    // cFEStateNet (fe/festatenet.h, 0x6D0), cFEBlankPopup (fe/feblankpopup.h, no members)
     // --- cFEStateNetAccountMem
     int miResult;                   // 0x6D0 [U] onPopupEvent cFEStateNetAccountMem_onPopupEvent: the event (0xF/0x10/0x11) reported to mpParentState's
                                     //       onPopupEvent (slot 17) when the popup closes (0x16)
@@ -201,6 +202,8 @@ struct cFEStateNetAccountMem : public cFEStateNet {
                                     //       [U] cFEStateNetAccountMem_onPopupEvent restarts from it
 
     // Methods bound to their retail symbols by asm labels.
+    cFEStateNetAccountMem(cUIEngine* pEngine, cUIState* owner, int mode, const char* name, const char* name2)
+            __asm__("cFEStateNetAccountMem_cFEStateNetAccountMem");
     // retail's destructor cFEStateNetAccountMem__cFEStateNetAccountMem stays a C function (g++ 2.95 takes no asm label
     // on a destructor); declared first, it keeps the vtable out of the units defining the overrides
     virtual ~cFEStateNetAccountMem();
@@ -209,6 +212,8 @@ struct cFEStateNetAccountMem : public cFEStateNet {
     virtual bool onLoseTransition() __asm__("cFEStateNetAccountMem_onLoseTransition__FPv");
     void* clearAccount() __asm__("cFEStateNetAccountMem_clearAccount__FPv");
     void setStep(int state) __asm__("cFEStateNetAccountMem_setStep");
+    void showPopup(int popupId, int defaultSel, int firstButton, int secondButton, const unsigned short* titleText,
+            const unsigned short* bodyText) __asm__("cFEStateNetAccountMem_showPopup");
     void* copyToAccountData() __asm__("cFEStateNetAccountMem_copyToAccountData");
     void* updateCheckCardStep() __asm__("cFEStateNetAccountMem_updateCheckCardStep__FPv");
     void updateLoadReadStep() __asm__("cFEStateNetAccountMem_updateLoadReadStep");
@@ -241,5 +246,6 @@ CHECK_OFFSET(cFEStateNetAccountMem, mbCardBusy, 0xB04);
 CHECK_OFFSET(cFEStateNetAccountMem, mbAccountMismatch, 0xB08);
 CHECK_OFFSET(cFEStateNetAccountMem, miStartState, 0xB0C);
 CHECK_SIZE(cFEStateNetAccountMem, 0xB10);
+__asm__("_vt$21cFEStateNetAccountMem = cFEStateNetAccountMem_vtbl");   // g++'s name for the retail vtable
 
 #endif /* FE_FESTATENETCONFIG_H */

@@ -6,6 +6,7 @@
 #include "sound/ssxaudio.h"
 #include "fe/fereal.h"
 #include "fe/festatelogin.h"
+#include "fe/festaterelogin.h"
 #include "fe/festatetrophyroom.h"
 #include "ui/uithing.h"
 #include "ui/uitext.h"
@@ -691,24 +692,14 @@ void cFEStateRewardsRoom::setRewardsWidgetText(int index, cUIText* text)
 //100%
 INCLUDE_ASM("fe/festatetrophyroom", cFEStateRelogin_cFEStateRelogin);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateLogin_cFEStateLogin(void* self);
-extern void* cFEStateRelogin_vtbl[];
-
 /**
- * Constructs the relogin state: runs cFEStateLogin_cFEStateLogin, installs cFEStateRelogin_vtbl (+0x8) and sets
- * mHashName (+0xC) to 52.
+ * Constructs the relogin state: the cFEStateLogin constructor, cFEStateRelogin_vtbl and mHashName 52.
  *
- * The C call passes only @p self, so the caller's engine argument (cRealFE passes its UI) reaches the login constructor
- * unchanged.
- *
- * @return @p self
+ * @param pEngine  the UI engine (cRealFE passes its UI)
  */
-extern "C" void* cFEStateRelogin_cFEStateRelogin(cFEStateLogin* self)
+cFEStateRelogin::cFEStateRelogin(cUIEngine* pEngine) : cFEStateLogin(pEngine)
 {
-    cFEStateLogin_cFEStateLogin(self);
-    VPTR_OF(cListNode, self) = cFEStateRelogin_vtbl;
-    self->mHashName = 52;
-    return ((void*)self);
+    mHashName = 52;
 }
 #endif
 
@@ -724,11 +715,11 @@ extern char str_248lobby_reconnect[];
  * Creates the relogin screen: adds the "248lobby_reconnect" screen to the engine (+0x10) with
  * cUIEngine_addScreenByHashName, stores it in the screen pointer (+0x40) and plays it from frame 0.
  */
-extern "C" void cFEStateRelogin_onCreateScreen(cFEStateLogin* self)
+void cFEStateRelogin::onCreateScreen()
 {
-    void* engine = self->mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, self, GetHashValue32(str_248lobby_reconnect), 0);
-    self->mpScreen = (cUIScreen*)screen;
+    void* engine = mpEngine;
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_248lobby_reconnect), 0);
+    mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
     }
@@ -748,10 +739,11 @@ extern char str_kT_POPUPCMNReconnecting[];
  * Fills in the relogin screen's text: the widget named "TextReconnecting" (hash at +0x38) gets the localised
  * "kT_POPUPCMNReconnecting" string (cUIText_setUnicodeStringByID).
  *
- * @param item  the widget being created
+ * @param pWidget  the widget being created
  */
-extern "C" void cFEStateRelogin_onWidgetCreate(cFEStateLogin* self, cUIText* item)
+void cFEStateRelogin::onWidgetCreate(cUIThing* pWidget)
 {
+    cUIText* item = (cUIText*)pWidget;
     int id = item->mHashName;
     if (id == GetHashValue32(str_TextReconnecting)) {
         cUIText_setUnicodeStringByID(item, GetHashValue32(str_kT_POPUPCMNReconnecting));
@@ -766,7 +758,6 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cFEStateNet_pushState(void* self, void* obj);
-extern "C" int cFEStateLogin_onNetEvent(void* self, int msg);
 extern "C" void* cFEStateOnlineMainMenu_cFEStateOnlineMainMenu(void* mem, cUIEngine* a1);
 extern "C" void LobbyMan_authenticate(void* mgr);
 extern "C" void* LobbyMan_selectPersona(void*, char*);
@@ -784,9 +775,10 @@ extern char str_cFEStateOnlineMainMenu[];
  * cFEStateLogin_onNetEvent. Lobby event slot (+0xFC) of cFEStateRelogin_vtbl.
  *
  * @param msg  the lobby event id
+ * @param data  the event's data, passed on to cFEStateLogin's handler
  * @return 0 for the handled events, else cFEStateLogin_onNetEvent's result
  */
-extern "C" int cFEStateRelogin_onNetEvent(cFEStateLogin* self, int msg)
+int cFEStateRelogin::onNetEvent(int msg, void* data)
 {
     switch (msg) {
     case kNetEvent_LobbyConnect:
@@ -796,8 +788,8 @@ extern "C" int cFEStateRelogin_onNetEvent(cFEStateLogin* self, int msg)
         LobbyMan_selectPersona(LobbyMan_mLobbyMan, (LobbyMan_mLobbyMan->mPersona));
         break;
     case 257:
-        cFEStateNet_pushState(self, cFEStateOnlineMainMenu_cFEStateOnlineMainMenu(cMemMan_alloc(1744,
-                str_cFEStateOnlineMainMenu, 0, 0), self->mpEngine));
+        cFEStateNet_pushState(this, cFEStateOnlineMainMenu_cFEStateOnlineMainMenu(cMemMan_alloc(1744,
+                str_cFEStateOnlineMainMenu, 0, 0), mpEngine));
         break;
     case 273: {
         cBE_getInterface_Fv(SSXApp->BE, 7);
@@ -806,7 +798,7 @@ extern "C" int cFEStateRelogin_onNetEvent(cFEStateLogin* self, int msg)
         break;
     }
     default:
-        return cFEStateLogin_onNetEvent(self, msg);
+        return cFEStateLogin::onNetEvent(msg, data);
     }
     return 0;
 }
@@ -815,8 +807,6 @@ extern "C" int cFEStateRelogin_onNetEvent(cFEStateLogin* self, int msg)
 //100%
 INCLUDE_ASM("fe/festatetrophyroom", cFEStateRelogin_onPopupEvent);
 #ifdef SKIP_ASM
-extern "C" int cFEStateNet_onDisconnectedPopupEvent(void* self, void* a1, int a2);
-extern "C" int cFEStateLogin_onPopupEvent(void* self, void* a1, int a2);
 
 /**
  * Handles a popup event: popup id 258 (+0x18) goes to cFEStateNet_onDisconnectedPopupEvent (close the popups and push a new login), every
@@ -824,26 +814,21 @@ extern "C" int cFEStateLogin_onPopupEvent(void* self, void* a1, int a2);
  *
  * @param popup  the popup state
  * @param event  the popup event
- * @return the handler's result
  */
-extern "C" int cFEStateRelogin_onPopupEvent(cFEStateLogin* self, cUIState* popup, int event)
+void cFEStateRelogin::onPopupEvent(cUIState* popup, unsigned int event)
 {
-    int result;
     if (popup->miMiscData == 258) {
-        result = cFEStateNet_onDisconnectedPopupEvent(self, popup, event);
+        onDisconnectedPopupEvent(popup, event);
     } else {
-        result = cFEStateLogin_onPopupEvent(self, popup, event);
+        cFEStateLogin::onPopupEvent(popup, event);
     }
-    return result;
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festatetrophyroom", cFEStateRelogin_onVerifyPopupEvent);
 #ifdef SKIP_ASM
-extern "C" int cFEStateNet_onPopupEvent(void* self, void* a1, int a2);
 extern "C" int cUIStateStack_popToState(void* p);
-extern "C" void* cUIStateStack_getCurrentState(void* self);
 extern "C" void* lobbyman_getConnMan();
 extern "C" void cConnMan_disconnect(void* p, int a1);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
@@ -863,17 +848,17 @@ extern char str_cFEStateNetConfig[];
  * @param item  the popup that sent the event
  * @param msg  the popup event
  */
-extern "C" void cFEStateRelogin_onVerifyPopupEvent(cFEStateLogin* self, void* item, int msg)
+void cFEStateRelogin::onVerifyPopupEvent(void* item, int msg)
 {
     if (msg == cUIState::kONSCREENPOPUPOPTION0 || msg == cUIState::kONSCREENPOPUPPREV) {
-        cFEStateNet_onPopupEvent(self, item, msg);
-        cUIStateStack_popToState(&self->mpEngine->mStateStack);
-        cUIState* state = (cUIState*)cUIStateStack_getCurrentState(&self->mpEngine->mStateStack);
+        cFEStateNet::onPopupEvent((cUIState*)item, msg);
+        cUIStateStack_popToState(&mpEngine->mStateStack);
+        cUIState* state = (cUIState*)mpEngine->mStateStack.getCurrentState();
         state->mAttrState |= 0x80;
         cConnMan_disconnect(lobbyman_getConnMan(), 0);
-        cFEStateNet_pushState(self, cFEStateNetConfig_cFEStateNetConfig(cMemMan_alloc(2332, str_cFEStateNetConfig, 0, 0), self->mpEngine));
+        cFEStateNet_pushState(this, cFEStateNetConfig_cFEStateNetConfig(cMemMan_alloc(2332, str_cFEStateNetConfig, 0, 0), mpEngine));
     } else {
-        cFEStateNet_onPopupEvent(self, item, msg);
+        cFEStateNet::onPopupEvent((cUIState*)item, msg);
     }
 }
 #endif

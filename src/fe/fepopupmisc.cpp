@@ -40,6 +40,7 @@
 #include "fe/festaterewards.h"
 #include "fe/festatenet.h"
 #include "fe/festatelogin.h"
+#include "fe/festaterelogin.h"
 #include "fe/festatenetcreateroompopup.h"
 #include "fe/festateauthdnas.h"
 #include "fe/festatenetquickmessages.h"
@@ -63,6 +64,9 @@
 #include "main/ssxapp.h"
 #include "ai/ai.h"
 #include "ai/rider.h"
+#include "fe/festatenetnews.h"
+#include "fe/festateonlinemainmenu.h"
+#include "fe/festatenetssxworld.h"
 
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEPopupVideoCalibration_onCreateScreen);
@@ -554,37 +558,22 @@ extern "C" void* cFEStateNet__cFEStateNet(void*) __asm__("_$_11cFEStateNet");
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateOnlineMainMenu_cFEStateOnlineMainMenu1);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateNet_cFEStateNet(void*, int, int);
-
 /**
- * Constructs the online main menu without an engine or owner: cFEStateNet_cFEStateNet(self, 0, 0), then installs
- * cFEStateOnlineMainMenu_vtbl.
- *
- * @return @p self
+ * Constructs a cFEStateOnlineMainMenu without an engine or owner: the cFEStateNet constructor with (0, 0), then its vtable.
  */
-extern "C" void *cFEStateOnlineMainMenu_cFEStateOnlineMainMenu1(cFEStateNet* self) {
-    cFEStateNet_cFEStateNet(self, 0, 0);
-    VPTR_OF(cListNode, self) = cFEStateOnlineMainMenu_vtbl;
-    return ((void*)self);
+cFEStateOnlineMainMenu::cFEStateOnlineMainMenu() : cFEStateNet(0, 0)
+{
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopupmisc", cFEStateOnlineMainMenu__cFEStateOnlineMainMenu__FPv);
+INCLUDE_ASM("fe/fepopupmisc", _$_22cFEStateOnlineMainMenu);
 #ifdef SKIP_ASM
 /**
- * Destroys the online main-menu state: restores its vtable and runs the cFEStateNet destructor (cFEStateNet__cFEStateNet).
- *
- * The g++ destructor flags are not declared here: they stay in $a1 and reach cFEStateNet__cFEStateNet unchanged, which frees the
- * object when bit 0 is set.
- *
- * @return cFEStateNet__cFEStateNet()'s result (declared void* here)
+ * Destroys the state: its vtable, then the cFEStateNet destructor (which frees the object when asked to).
  */
-void* cFEStateOnlineMainMenu__cFEStateOnlineMainMenu(void* vself)
+cFEStateOnlineMainMenu::~cFEStateOnlineMainMenu()
 {
-    cFEStateNet* self = (cFEStateNet*)vself;
-    VPTR_OF(cListNode, self) = cFEStateOnlineMainMenu_vtbl;
-    return cFEStateNet__cFEStateNet(self);
 }
 #endif
 
@@ -650,37 +639,22 @@ extern "C" void* cFEStateNet__cFEStateNet(void*) __asm__("_$_11cFEStateNet");
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateNetSSXWorld_cFEStateNetSSXWorld1);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateNet_cFEStateNet(void*, int, int);
-
 /**
- * Constructs the SSX World state without an engine or owner: cFEStateNet_cFEStateNet(self, 0, 0), then installs
- * cFEStateNetSSXWorld_vtbl.
- *
- * @return @p self
+ * Constructs a cFEStateNetSSXWorld without an engine or owner: the cFEStateNet constructor with (0, 0), then its vtable.
  */
-extern "C" void *cFEStateNetSSXWorld_cFEStateNetSSXWorld1(cFEStateNet* self) {
-    cFEStateNet_cFEStateNet(self, 0, 0);
-    VPTR_OF(cListNode, self) = cFEStateNetSSXWorld_vtbl;
-    return ((void*)self);
+cFEStateNetSSXWorld::cFEStateNetSSXWorld() : cFEStateNet(0, 0)
+{
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopupmisc", cFEStateNetSSXWorld__cFEStateNetSSXWorld__FPv);
+INCLUDE_ASM("fe/fepopupmisc", _$_19cFEStateNetSSXWorld);
 #ifdef SKIP_ASM
 /**
- * Destroys the SSX World hub state: restores its vtable and runs the cFEStateNet destructor (cFEStateNet__cFEStateNet).
- *
- * The g++ destructor flags are not declared here: they stay in $a1 and reach cFEStateNet__cFEStateNet unchanged, which frees the
- * object when bit 0 is set.
- *
- * @return cFEStateNet__cFEStateNet()'s result (declared void* here)
+ * Destroys the state: its vtable, then the cFEStateNet destructor (which frees the object when asked to).
  */
-void* cFEStateNetSSXWorld__cFEStateNetSSXWorld(void* vself)
+cFEStateNetSSXWorld::~cFEStateNetSSXWorld()
 {
-    cFEStateNet* self = (cFEStateNet*)vself;
-    VPTR_OF(cListNode, self) = cFEStateNetSSXWorld_vtbl;
-    return cFEStateNet__cFEStateNet(self);
 }
 #endif
 
@@ -3529,21 +3503,13 @@ extern void* cFEStateNetNews_vtbl[];
 extern "C" void* cFEStateNet__cFEStateNet(void*) __asm__("_$_11cFEStateNet");
 
 //100%
-INCLUDE_ASM("fe/fepopupmisc", cFEStateNetNews__cFEStateNetNews__FPv);
+INCLUDE_ASM("fe/fepopupmisc", _$_15cFEStateNetNews);
 #ifdef SKIP_ASM
 /**
- * Destroys the server-news state: restores its vtable and runs the cFEStateNet destructor (cFEStateNet__cFEStateNet).
- *
- * The g++ destructor flags are not declared here: they stay in $a1 and reach cFEStateNet__cFEStateNet unchanged, which frees the
- * object when bit 0 is set.
- *
- * @return cFEStateNet__cFEStateNet()'s result (declared void* here)
+ * Destroys the state: its vtable, then the cFEStateNet destructor (which frees the object when asked to).
  */
-void* cFEStateNetNews__cFEStateNetNews(void* vself)
+cFEStateNetNews::~cFEStateNetNews()
 {
-    cFEStateNet* self = (cFEStateNet*)vself;
-    VPTR_OF(cListNode, self) = cFEStateNetNews_vtbl;
-    return cFEStateNet__cFEStateNet(self);
 }
 #endif
 
@@ -3553,11 +3519,11 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateNetNews_onLoseTransition__FPv);
 /**
  * Leaving transition of the server-news state: nothing to animate, so it reports the transition done at once.
  *
- * @return 1 (done)
+ * @return true (done)
  */
-int cFEStateNetNews_onLoseTransition(void* self)
+bool cFEStateNetNews::onLoseTransition()
 {
-    return 0x1;
+    return true;
 }
 #endif
 
@@ -3567,37 +3533,22 @@ extern "C" void* cFEStateLogin__cFEStateLogin(void*) __asm__("_$_13cFEStateLogin
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateRelogin_cFEStateRelogin1);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateLogin_cFEStateLogin(void* self, int);
-extern void* cFEStateRelogin_vtbl[];
-
 /**
- * Constructs the relogin state without an engine: cFEStateLogin_cFEStateLogin(self, 0), then installs
- * cFEStateRelogin_vtbl (+0x8).
- *
- * @return @p self
+ * Constructs the relogin state without an engine: the cFEStateLogin constructor with 0, then cFEStateRelogin_vtbl.
  */
-extern "C" void* cFEStateRelogin_cFEStateRelogin1(cFEStateLogin* self)
+cFEStateRelogin::cFEStateRelogin() : cFEStateLogin(0)
 {
-    cFEStateLogin_cFEStateLogin(self, 0);
-    VPTR_OF(cListNode, self) = cFEStateRelogin_vtbl;
-    return ((void*)self);
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopupmisc", cFEStateRelogin__cFEStateRelogin__FPv);
+INCLUDE_ASM("fe/fepopupmisc", _$_15cFEStateRelogin);
 #ifdef SKIP_ASM
 /**
- * Destroys the relogin state: installs cFEStateRelogin_vtbl (+0x8) and runs the login state's destructor
- * (cFEStateLogin__cFEStateLogin), which receives the caller's destructor flags in its second register.
- *
- * @return cFEStateLogin__cFEStateLogin's result
+ * Destroys the relogin state: its vtable, then the login state's destructor (which frees the object when asked to).
  */
-void* cFEStateRelogin__cFEStateRelogin(void* vself)
+cFEStateRelogin::~cFEStateRelogin()
 {
-    cFEStateLogin* self = (cFEStateLogin*)vself;
-    VPTR_OF(cListNode, self) = cFEStateRelogin_vtbl;
-    return cFEStateLogin__cFEStateLogin(self);
 }
 #endif
 
@@ -3607,12 +3558,11 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateRelogin_onLoseTransition__FPv);
 /**
  * Lets the transition away from the relogin state proceed at once.
  *
- * @return 1
+ * @return true (done)
  */
-int cFEStateRelogin_onLoseTransition(void* vself)
+bool cFEStateRelogin::onLoseTransition()
 {
-    cFEStateLogin* self = (cFEStateLogin*)vself;
-    return 0x1;
+    return true;
 }
 #endif
 

@@ -43,6 +43,7 @@
 #include "fe/screenpopup.h"
 #include "fe/uistatebuypopup.h"
 #include "fe/festatenet.h"
+#include "fe/feblankpopup.h"
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", ChallengeResponseMenu_ChallengeResponseMenu);
@@ -5108,20 +5109,12 @@ int cFEStateNet::isProcessingEvents()
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEBlankPopup_cFEBlankPopup1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void *cFEStateNet_cFEStateNet_E8C8(void *, int, int) __asm__("cFEStateNet_cFEStateNet");
-extern int cFEBlankPopup_vtbl_E8C8[] __asm__("cFEBlankPopup_vtbl");
-
 /**
- * Constructs a blank online popup with no engine and no parent (the default constructor): runs cFEStateNet_cFEStateNet
- * with null engine and parent, then stores cFEBlankPopup_vtbl at +0x8.
- *
- * @return @p self
+ * Constructs a blank online popup with no engine and no parent (the default constructor): the cFEStateNet
+ * constructor with (0, 0), then cFEBlankPopup_vtbl.
  */
-extern "C" void *cFEBlankPopup_cFEBlankPopup1(cFEStateNet* self) {
-    cFEStateNet_cFEStateNet_E8C8(self, 0, 0);
-    VPTR_OF(cListNode, self) = (void**)cFEBlankPopup_vtbl_E8C8;
-    return ((void*)self);
+cFEBlankPopup::cFEBlankPopup() : cFEStateNet(0, 0)
+{
 }
 #endif
 
@@ -5147,21 +5140,13 @@ extern "C" void func_001DE910(void) {
 }
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cFEBlankPopup__cFEBlankPopup);
+INCLUDE_ASM("main/all_in_one_main", _$_13cFEBlankPopup);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void* cFEStateNet__cFEStateNet_E918(void*) __asm__("_$_11cFEStateNet");
-extern void* cFEBlankPopup_vtbl[];
-
 /**
- * Destroys a blank popup state: installs cFEBlankPopup_vtbl (+0x8) and runs cFEStateNet__cFEStateNet, which receives
- * the caller's destructor flags in its second register.
- *
- * @return cFEStateNet__cFEStateNet's result
+ * Destroys a blank popup state: its vtable, then the cFEStateNet destructor (which frees the object when asked to).
  */
-extern "C" void* cFEBlankPopup__cFEBlankPopup(cFEStateNet* self) {
-    VPTR_OF(cListNode, self) = cFEBlankPopup_vtbl;
-    return cFEStateNet__cFEStateNet_E918(self);
+cFEBlankPopup::~cFEBlankPopup()
+{
 }
 #endif
 

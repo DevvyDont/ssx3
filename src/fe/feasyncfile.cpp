@@ -59,6 +59,10 @@
 #include "online/gamecomm.h"
 #include "main/ssxapp.h"
 #include "ai/rider.h"
+#include "fe/festatenetnews.h"
+#include "fe/festateonlinemainmenu.h"
+#include "fe/festatenetssxworld.h"
+#include "fe/feblankpopup.h"
 
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEAsyncManager_Load3PeakPic);
@@ -6368,22 +6372,14 @@ void cFEStateNet::showMaxBuddiesPopup()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEBlankPopup_cFEBlankPopup);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateNet_cFEStateNet(void* self);
-extern void* cFEBlankPopup_vtbl[];
-
 /**
- * Constructs a blank popup state: runs cFEStateNet_cFEStateNet and installs cFEBlankPopup_vtbl.
+ * Constructs a blank popup state: the cFEStateNet constructor, then cFEBlankPopup_vtbl.
  *
- * The C call passes only @p self, so the caller's engine and owner arguments reach the base constructor in their
- * registers unchanged.
- *
- * @return @p self
+ * @param pEngine  the UI engine
+ * @param owner  the parent state (mpParentState)
  */
-extern "C" void* cFEBlankPopup_cFEBlankPopup(cFEStateNet* self)
+cFEBlankPopup::cFEBlankPopup(cUIEngine* pEngine, cUIState* owner) : cFEStateNet(pEngine, owner)
 {
-    cFEStateNet_cFEStateNet(self);
-    VPTR_OF(cListNode, self) = cFEBlankPopup_vtbl;
-    return ((void*)self);
 }
 #endif
 
@@ -6398,18 +6394,15 @@ extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag)
 /**
  * Creates the popup's screen: adds the "Blank" screen (cUIEngine_addScreenByHashName with its hash) to mpEngine, stores
  * it in mpScreen and plays it from frame 0 (cUIScreen_playFrame).
- *
- * @return cUIScreen_playFrame's result, or 0 when no screen was added
  */
-extern "C" void* cFEBlankPopup_onCreateScreen(cFEStateNet* self)
+void cFEBlankPopup::onCreateScreen()
 {
-    void* engine = self->mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, self, GetHashValue32(str_Blank), 0);
-    self->mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_Blank), 0);
+    mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
-        screen = cUIScreen_playFrame(screen, 0, 0);
+        cUIScreen_playFrame(screen, 0, 0);
     }
-    return screen;
 }
 #endif
 
@@ -14623,13 +14616,8 @@ int cFEStateAuthDNASError::onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsign
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetAccountMem_cFEStateNetAccountMem);
 #ifdef SKIP_ASM
-extern "C" void* cFEBlankPopup_cFEBlankPopup(cFEStateNet* self);
-extern "C" void* cFEStateNetAccountMem_setStep(void*, int);
-// PORT: the unit declares cFEStateNetAccountMem_setStep as returning void*; it returns nothing useful
-extern "C" void cFEStateNetAccountMem_setStep_v(void* self, int state) __asm__("cFEStateNetAccountMem_setStep");
 extern "C" void cSharedLoginMan_createInstance();
 extern "C" char* strcpy(char* dst, const char* src);
-extern void* cFEStateNetAccountMem_vtbl[];
 extern char AccountData[];
 
 static inline void SetNames_001B6ED0(char* buf1, char* buf2, const char* a, const char* b)
@@ -14645,9 +14633,8 @@ static inline void SetNames_001B6ED0(char* buf1, char* buf2, const char* a, cons
 /**
  * Constructs the online-account memory-card popup state and picks its first card step from the mode.
  *
- * Runs the cFEBlankPopup constructor (cFEBlankPopup_cFEBlankPopup; the C call passes only self, so @p pEngine and @p owner reach it
- * untouched in $a1/$a2 and a port must pass them), stores cFEStateNetAccountMem_vtbl, clears the name, password,
- * errors and flags, copies @p name and @p name2 into mszUserName / mszPassword, and starts cFEStateNetAccountMem_setStep at the
+ * Runs the cFEBlankPopup constructor, stores cFEStateNetAccountMem_vtbl, clears the name, password, errors and flags,
+ * copies @p name and @p name2 into mszUserName / mszPassword, and starts cFEStateNetAccountMem_setStep at the
  * mode's step: 0 -> 0, 1 -> 5, 2 -> 0xB, 3 -> 0x13 (mode 3 copies the names from AccountData instead), stored in
  * miStartState. Finally creates the card object SharedLoginMan (cSharedLoginMan_createInstance).
  *
@@ -14656,43 +14643,39 @@ static inline void SetNames_001B6ED0(char* buf1, char* buf2, const char* a, cons
  * @param mode  which card operation to run (0, 1, 2 or 3; see above)
  * @param name  the account name (LobbyMan mUserName / tLobbyAccount mName at the call sites)
  * @param name2  the account password
- * @return @p self
  */
-extern "C" void* cFEStateNetAccountMem_cFEStateNetAccountMem(cFEStateNetAccountMem* self, cUIEngine* pEngine,
-        void* owner, int mode, const char* name, const char* name2)
+cFEStateNetAccountMem::cFEStateNetAccountMem(cUIEngine* pEngine, cUIState* owner, int mode, const char* name,
+        const char* name2) : cFEBlankPopup(pEngine, owner)
 {
-    char* buf1 = self->mszUserName;
-    cFEBlankPopup_cFEBlankPopup((cFEStateNet*)self);
-    char* buf2 = self->mszPassword;
-    VPTR_OF(cListNode, self) = cFEStateNetAccountMem_vtbl;
-    self->mszUserName[0] = 0;
-    self->mszPassword[0] = 0;
-    self->miError = 0;
-    self->mbCardError = 0;
-    self->mbCardBusy = 0;
-    self->mbAccountMismatch = 0;
+    char* buf1 = mszUserName;
+    char* buf2 = mszPassword;
+    mszUserName[0] = 0;
+    mszPassword[0] = 0;
+    miError = 0;
+    mbCardError = 0;
+    mbCardBusy = 0;
+    mbAccountMismatch = 0;
     SetNames_001B6ED0(buf1, buf2, name, name2);
     switch (mode) {
     case 0:
-        self->setStep(0);
-        self->miStartState = 0;
+        setStep(0);
+        miStartState = 0;
         break;
     case 1:
-        self->setStep(5);
-        self->miStartState = 5;
+        setStep(5);
+        miStartState = 5;
         break;
     case 2:
-        self->setStep(11);
-        self->miStartState = 11;
+        setStep(11);
+        miStartState = 11;
         break;
     case 3:
         SetNames_001B6ED0(buf1, buf2, AccountData, AccountData + 0x11);
-        self->setStep(19);
-        self->miStartState = 19;
+        setStep(19);
+        miStartState = 19;
         break;
     }
     cSharedLoginMan_createInstance();
-    return ((void*)self);
 }
 #endif
 
@@ -14761,8 +14744,6 @@ void* cFEStateNetAccountMem::clearAccount()
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetAccountMem_setStep);
 #ifdef SKIP_ASM
 int GetHashValue32(char* str);
-extern "C" void cFEStateNetAccountMem_showPopup(cFEStateNetAccountMem* self, int a1, int a2, int b0, int b1, const unsigned short* a5,
-    const unsigned short* a6);
 // PORT: the unit declares cFEStateNetAccountMem_copyToAccountData as returning void*; the result is unused here
 extern "C" void cFEStateNetAccountMem_copyToAccountData_v(void* self) __asm__("cFEStateNetAccountMem_copyToAccountData");
 extern "C" void cFEStateNetAccountMem_showErrorPopup(char* self, unsigned int msg);
@@ -14838,7 +14819,7 @@ void cFEStateNetAccountMem::setStep(int state)
         cSharedLoginMan_clearCardChanged(SharedLoginMan);
         cSharedLoginMan_requestReadAccount(SharedLoginMan);
         sprintf1_1B70D0(text, Loc1B70D0(str_kT_MEMFECheckingCardPS2), buf);
-        cFEStateNetAccountMem_showPopup((cFEStateNetAccountMem*)this, 0, 0, 0, 0, 0, text);
+        showPopup(0, 0, 0, 0, 0, text);
         break;
     }
     case 6: {
@@ -14846,7 +14827,7 @@ void cFEStateNetAccountMem::setStep(int state)
         cSharedLoginMan_clearCardChanged(SharedLoginMan);
         cSharedLoginMan_requestReadAccount(SharedLoginMan);
         sprintf1_1B70D0(text, Loc1B70D0(str_kT_MEMFECheckingCardPS2), buf);
-        cFEStateNetAccountMem_showPopup((cFEStateNetAccountMem*)this, 0, 0, 0, 0, 0, text);
+        showPopup(0, 0, 0, 0, 0, text);
         break;
     }
     case 7: {
@@ -14857,7 +14838,7 @@ void cFEStateNetAccountMem::setStep(int state)
         sprintf1_1B70D0(text, Loc1B70D0(str_kT_MEMOVOverWriteFile), str);
         int yesId = GetHashValue32(str_kT_CMNYes);
         int noId = GetHashValue32(str_kT_CMNNo);
-        cFEStateNetAccountMem_showPopup((cFEStateNetAccountMem*)this, 8, 1, yesId, noId, 0, text);
+        showPopup(8, 1, yesId, noId, 0, text);
         break;
     }
     case 8: {
@@ -14870,7 +14851,7 @@ void cFEStateNetAccountMem::setStep(int state)
         unsigned short* text = mustrText;
         cSharedLoginMan_requestSaveAccount(SharedLoginMan);
         sprintf1_1B70D0(text, Loc1B70D0(str_kT_MEMOVSaveSavingPS2NGC), buf);
-        cFEStateNetAccountMem_showPopup((cFEStateNetAccountMem*)this, 0, 0, 0, 0, 0, text);
+        showPopup(0, 0, 0, 0, 0, text);
         break;
     }
     case 12: {
@@ -14878,7 +14859,7 @@ void cFEStateNetAccountMem::setStep(int state)
         cSharedLoginMan_clearCardChanged(SharedLoginMan);
         cSharedLoginMan_requestReadAccount(SharedLoginMan);
         sprintf1_1B70D0(text, Loc1B70D0(str_kT_MEMFECheckingCardPS2), buf);
-        cFEStateNetAccountMem_showPopup((cFEStateNetAccountMem*)this, 0, 0, 0, 0, 0, text);
+        showPopup(0, 0, 0, 0, 0, text);
         break;
     }
     case 13: {
@@ -14889,7 +14870,7 @@ void cFEStateNetAccountMem::setStep(int state)
         sprintf1_1B70D0(text, Loc1B70D0(str_kT_MEMFormatCardPS2), buf);
         int yesId = GetHashValue32(str_kT_CMNYes);
         int noId = GetHashValue32(str_kT_CMNNo);
-        cFEStateNetAccountMem_showPopup((cFEStateNetAccountMem*)this, 0xE, 1, yesId, noId, 0, text);
+        showPopup(0xE, 1, yesId, noId, 0, text);
         break;
     }
     case 14: {
@@ -14897,7 +14878,7 @@ void cFEStateNetAccountMem::setStep(int state)
         unsigned short* text = mustrText;
         cSharedLoginMan_requestFormat(SharedLoginMan);
         sprintf1_1B70D0(text, Loc1B70D0(str_kT_MEMFormattingPS2), buf);
-        cFEStateNetAccountMem_showPopup((cFEStateNetAccountMem*)this, 0, 0, 0, 0, 0, text);
+        showPopup(0, 0, 0, 0, 0, text);
         break;
     }
     case 16: {
@@ -14912,7 +14893,7 @@ void cFEStateNetAccountMem::setStep(int state)
         cFEStateNetAccountMem_copyToAccountData_v(this);
         cSharedLoginMan_requestCreateAccount(SharedLoginMan);
         sprintf1_1B70D0(text, Loc1B70D0(str_kT_MEMOVSaveSavingPS2NGC), buf);
-        cFEStateNetAccountMem_showPopup((cFEStateNetAccountMem*)this, 0, 0, 0, 0, 0, text);
+        showPopup(0, 0, 0, 0, 0, text);
         break;
     }
     case 0:
@@ -14928,7 +14909,7 @@ void cFEStateNetAccountMem::setStep(int state)
         cSharedLoginMan_clearCardChanged(SharedLoginMan);
         cSharedLoginMan_requestReadAccount(SharedLoginMan);
         sprintf1_1B70D0(text, Loc1B70D0(str_kT_MEMFECheckingCardPS2), buf);
-        cFEStateNetAccountMem_showPopup((cFEStateNetAccountMem*)this, 0, 0, 0, 0, 0, text);
+        showPopup(0, 0, 0, 0, 0, text);
         break;
     }
     case 21: {
@@ -14939,7 +14920,7 @@ void cFEStateNetAccountMem::setStep(int state)
         strcpy1(text, Loc1B70D0(str_kT_POPUPTITLEDeleteAccount));
         int yesId = GetHashValue32(str_kT_CMNYes);
         int noId = GetHashValue32(str_kT_CMNNo);
-        cFEStateNetAccountMem_showPopup((cFEStateNetAccountMem*)this, 22, 1, yesId, noId, 0, text);
+        showPopup(22, 1, yesId, noId, 0, text);
         break;
     }
     case 22: {
@@ -14951,7 +14932,7 @@ void cFEStateNetAccountMem::setStep(int state)
         unsigned short* text = mustrText;
         func_00265E20(SharedLoginMan);
         strcpy1(text, Loc1B70D0(str_kT_MEMDeletingPS2));
-        cFEStateNetAccountMem_showPopup((cFEStateNetAccountMem*)this, 0, 0, 0, 0, 0, text);
+        showPopup(0, 0, 0, 0, 0, text);
         break;
     }
     case 23:
@@ -14970,7 +14951,7 @@ void cFEStateNetAccountMem::setStep(int state)
         sprintf1_1B70D0(text, Loc1B70D0(str_kT_MEMOVDamagedDataPS2), buf);
         int yesId = GetHashValue32(str_kT_CMNYes);
         int noId = GetHashValue32(str_kT_CMNNo);
-        cFEStateNetAccountMem_showPopup((cFEStateNetAccountMem*)this, 26, 1, yesId, noId, 0, text);
+        showPopup(26, 1, yesId, noId, 0, text);
         break;
     }
     case 26: {
@@ -14982,7 +14963,7 @@ void cFEStateNetAccountMem::setStep(int state)
         unsigned short* text = mustrText;
         func_00265E20(SharedLoginMan);
         sprintf1_1B70D0(text, Loc1B70D0(str_kT_MEMOVSaveSavingPS2NGC), buf);
-        cFEStateNetAccountMem_showPopup((cFEStateNetAccountMem*)this, 0, 0, 0, 0, 0, text);
+        showPopup(0, 0, 0, 0, 0, text);
         break;
     }
     case 27: {
@@ -14991,7 +14972,7 @@ void cFEStateNetAccountMem::setStep(int state)
         cFEStateNetAccountMem_copyToAccountData_v(this);
         cSharedLoginMan_requestCreateAccount(SharedLoginMan);
         sprintf1_1B70D0(text, Loc1B70D0(str_kT_MEMOVSaveSavingPS2NGC), buf);
-        cFEStateNetAccountMem_showPopup((cFEStateNetAccountMem*)this, 0, 0, 0, 0, 0, text);
+        showPopup(0, 0, 0, 0, 0, text);
         break;
     }
     case 4:
@@ -15029,11 +15010,10 @@ void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2);
  * @param titleText  unicode title, or 0
  * @param bodyText  unicode message, or 0
  */
-extern "C" void cFEStateNetAccountMem_showPopup(cFEStateNetAccountMem* self, int popupId, int defaultSel, int firstButton,
-        int secondButton,
-    const unsigned short* titleText, const unsigned short* bodyText)
+void cFEStateNetAccountMem::showPopup(int popupId, int defaultSel, int firstButton, int secondButton,
+        const unsigned short* titleText, const unsigned short* bodyText)
 {
-    cScreenPopup* popup = (cScreenPopup*)self->createPopup();
+    cScreenPopup* popup = (cScreenPopup*)createPopup();
     cPopupInfo* sub = &popup->info;
     if (firstButton != 0) {
         if (secondButton != 0) {
@@ -15062,7 +15042,7 @@ extern "C" void cFEStateNetAccountMem_showPopup(cFEStateNetAccountMem* self, int
     sub->miMiscData = popupId;
     sub->mbReceivePrev = 0;
     sub->mbPassUpdate = 1;
-    self->showPopup(popup);
+    cFEStateNet::showPopup(popup);
 }
 #endif
 
@@ -15651,7 +15631,7 @@ void cFEStateNetAccountMem::showErrorPopup(unsigned int mode)
         secondOption = 0;
         firstOption = GetHashValue32(str_kT_CMNContinue);
     }
-    cFEStateNetAccountMem_showPopup((cFEStateNetAccountMem*)this, popupId, 0, firstOption, secondOption, 0, cur);
+    showPopup(popupId, 0, firstOption, secondOption, 0, cur);
 }
 #endif
 
@@ -21407,7 +21387,7 @@ extern "C" void cFEStateLogin_onNetConfigPopupEvent(cFEStateLogin* self, cUIStat
 /**
  * Hands a popup's event on the login screen to the handler for that popup's id.
  *
- * 0x80E goes to its slot 33, 0x82C (account memory card) to cFEStateLogin_onAccountMemPopupEvent, 0x848 to cFEStateLogin_onNetConfigPopupEvent, any other to the
+ * 0x80E goes to onVerifyPopupEvent (its slot 33), 0x82C (account memory card) to cFEStateLogin_onAccountMemPopupEvent, 0x848 to cFEStateLogin_onNetConfigPopupEvent, any other to the
  * cFEStateNet handler (cFEStateNet_onPopupEvent).
  *
  * @param pPopup  the popup state that sent the event (On Tour pPopup)
@@ -21417,10 +21397,7 @@ void cFEStateLogin::onPopupEvent(cUIState* pPopup, unsigned int Event)
 {
     switch ((unsigned int)pPopup->miMiscData) {
     case 2062:
-        {
-            sVEntry<void(void*, void*, int)>* vt = (sVEntry<void(void*, void*, int)>*)VPTR_OF(cListNode, this);
-            vt[33].fn(vthis(this, vt[33]), pPopup, Event);
-        }
+        onVerifyPopupEvent(pPopup, Event);
         break;
     case 2092:
         this->onAccountMemPopupEvent(pPopup, Event);
@@ -21608,22 +21585,14 @@ void cFEStateLogin::fillHelpPopup(cFEStateNetHelpPopup* popup)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateOnlineMainMenu_cFEStateOnlineMainMenu);
 #ifdef SKIP_ASM
-extern void* cFEStateOnlineMainMenu_vtbl[];
-// PORT: cFEStateNet_cFEStateNet takes (self, a1, a2); the unit declares it with one arg
-void* cFEStateNet_cFEStateNet_3(void* self, cUIEngine* a1, cFEStateNet* a2) __asm__("cFEStateNet_cFEStateNet");
-
 /**
  * Constructs the online main-menu state: the cFEStateNet constructor with no parent, mHashName 0x3B and its vtable.
  *
  * @param pEngine  the UI engine (On Tour cUIState's pEngine)
- * @return @p self
  */
-extern "C" void* cFEStateOnlineMainMenu_cFEStateOnlineMainMenu(cFEStateNet* self, cUIEngine* pEngine)
+cFEStateOnlineMainMenu::cFEStateOnlineMainMenu(cUIEngine* pEngine) : cFEStateNet(pEngine, 0)
 {
-    cFEStateNet_cFEStateNet_3(self, pEngine, 0);
-    self->mHashName = 59;
-    VPTR_OF(cListNode, self) = cFEStateOnlineMainMenu_vtbl;
-    return ((void*)self);
+    mHashName = 59;
 }
 #endif
 
@@ -21645,16 +21614,16 @@ extern char str_230online_main_menu[];
  * Adds and plays the screen, opens the disconnected popup (cFEStateNet_showDisconnectPopup) when LobbyMan's mState is 0, calls
  * cGameComm_destroy when a cGameComm exists, and calls cSSXAudio_SetFrontEndMusicMode(cAudioInterface_bxAudio(), 1).
  */
-extern "C" void cFEStateOnlineMainMenu_onCreateScreen(cFEStateNet* self)
+void cFEStateOnlineMainMenu::onCreateScreen()
 {
-    void* engine = self->mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, self, GetHashValue32(str_230online_main_menu), 0);
-    self->mpScreen = (cUIScreen*)screen;
+    void* engine = mpEngine;
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_230online_main_menu), 0);
+    mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
     }
     if (LobbyMan_mLobbyMan->mState == 0) {
-        self->showDisconnectPopup();
+        showDisconnectPopup();
     }
     if (cGameComm_mGameComm != 0) {
         cGameComm_destroy();
@@ -21667,13 +21636,11 @@ extern "C" void cFEStateOnlineMainMenu_onCreateScreen(cFEStateNet* self)
 INCLUDE_ASM("fe/feasyncfile", cFEStateOnlineMainMenu_onUpdate__FPv);
 #ifdef SKIP_ASM
 /**
- * Updates the online main menu: just the cFEStateNet update (cFEStateNet_onUpdate).
- *
- * @return cFEStateNet_onUpdate()'s result (declared void* here)
+ * Updates the state: just the cFEStateNet update.
  */
-void* cFEStateOnlineMainMenu_onUpdate(void* self)
+void cFEStateOnlineMainMenu::onUpdate()
 {
-    return cFEStateNet_onUpdate((cFEStateNet*)self);
+    cFEStateNet::onUpdate();
 }
 #endif
 
@@ -21698,7 +21665,7 @@ static inline int IsHash1BFCC0(int id, char* name) { return id == GetHashValue32
  *
  * @param obj  the widget being created (On Tour pWidget)
  */
-extern "C" void cFEStateOnlineMainMenu_onWidgetCreate(cFEStateNet* self, cUIThing* obj)
+void cFEStateOnlineMainMenu::onWidgetCreate(cUIThing* obj)
 {
     if (IsHash1BFCC0(obj->mHashName, str_TextQuickMatchup)) {
         obj->mMiscData = 1;
@@ -21739,7 +21706,7 @@ extern char str_kT_HELP230ReturnToMainMenu[];
  *
  * @param popup  the help popup to fill
  */
-extern "C" void cFEStateOnlineMainMenu_fillHelpPopup(cFEStateNet* self, cFEStateNetHelpPopup* popup)
+void cFEStateOnlineMainMenu::fillHelpPopup(cFEStateNetHelpPopup* popup)
 {
     cFEStateNetHelpPopup_setNumHelpOptions(popup, 4);
     popup->muiScreenName = GetHashValue32(str_kT_HELP230OnlineMainMenu);
@@ -21791,7 +21758,7 @@ public:
  * @param pWidget  the widget (On Tour pWidget); null is ignored
  * @param Event  the widget event (On Tour Event)
  */
-extern "C" void cFEStateOnlineMainMenu_onWidgetEvent(cFEStateNet* self, cUIThing* pWidget, unsigned int Event)
+void cFEStateOnlineMainMenu::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
 {
     if (pWidget == 0) {
         return;
@@ -21801,33 +21768,33 @@ extern "C" void cFEStateOnlineMainMenu_onWidgetEvent(cFEStateNet* self, cUIThing
         switch ((unsigned int)pWidget->mMiscData) {
         case 1: {
             cFEStateChallengePopup_raceSetup = 1;
-            cScreenPopup* popup = (cScreenPopup*)cFEStateNetQuickPlayPopup_cFEStateNetQuickPlayPopup_FE70(cMemMan_alloc(1844, str_cFEStateNetQuickPlayPopup, 0, 0), self->mpEngine, self);
+            cScreenPopup* popup = (cScreenPopup*)cFEStateNetQuickPlayPopup_cFEStateNetQuickPlayPopup_FE70(cMemMan_alloc(1844, str_cFEStateNetQuickPlayPopup, 0, 0), mpEngine, this);
             popup->miMiscData = 2094;
-            cUIStateStack_pushPopup(&self->mpScreen->mpState->mpEngine->mStateStack, popup);
+            cUIStateStack_pushPopup(&mpScreen->mpState->mpEngine->mStateStack, popup);
             break;
         }
         case 2:
-            cFEStateNet_pushState(self, cFEStateLobbyMenu_cFEStateLobbyMenu_FE70(cMemMan_alloc(2948, str_cFEStateLobbyMenu, 0,
-                    0), self->mpEngine));
+            cFEStateNet_pushState(this, cFEStateLobbyMenu_cFEStateLobbyMenu_FE70(cMemMan_alloc(2948, str_cFEStateLobbyMenu, 0,
+                    0), mpEngine));
             break;
         case 3:
-            cFEStateNet_pushState(self, cFEStateStats_cFEStateStats_FE70(cMemMan_alloc(1776, str_cFEStateStats, 0, 0),
-                    self->mpEngine));
+            cFEStateNet_pushState(this, cFEStateStats_cFEStateStats_FE70(cMemMan_alloc(1776, str_cFEStateStats, 0, 0),
+                    mpEngine));
             break;
         case 0: {
-            void* obj = (*(cFEFactory_001BFE70**)self->mpEngine)->create(self, 0);
+            void* obj = (*(cFEFactory_001BFE70**)mpEngine)->create(this, 0);
             if (obj == 0) {
                 break;
             }
-            cFEStateNet_pushState(self, obj);
+            cFEStateNet_pushState(this, obj);
             break;
         }
         case 4:
-            cFEStateNet_pushState(self, cFEStateNetSSXWorld_cFEStateNetSSXWorld_FE70(cMemMan_alloc(1744,
-                    str_cFEStateNetSSXWorld, 0, 0), self->mpEngine));
+            cFEStateNet_pushState(this, cFEStateNetSSXWorld_cFEStateNetSSXWorld_FE70(cMemMan_alloc(1744,
+                    str_cFEStateNetSSXWorld, 0, 0), mpEngine));
             break;
         case 5: {
-            cScreenPopup* popup = (cScreenPopup*)self->createPopup();
+            cScreenPopup* popup = (cScreenPopup*)createPopup();
             cPopupInfo* sub = &popup->info;
             popup->info.meType = 2;
             popup->info.mtMessage.ui = GetHashValue32(str_kT_POPUP230WarningLeaving);
@@ -21835,13 +21802,13 @@ extern "C" void cFEStateOnlineMainMenu_onWidgetEvent(cFEStateNet* self, cUIThing
             sub->setPopupOptionNames2(0, GetHashValue32(str_kT_BTNOK));
             sub->setPopupOptionNames2(1, GetHashValue32(str_kT_BTNCancel));
             popup->info.miMiscData = 2093;
-            self->showPopup(popup);
+            showPopup(popup);
             break;
         }
         }
         break;
     case cUIState::kONPREV: {
-        cScreenPopup* popup = (cScreenPopup*)self->createPopup();
+        cScreenPopup* popup = (cScreenPopup*)createPopup();
         cPopupInfo* sub = &popup->info;
         popup->info.meType = 2;
         popup->info.mtMessage.ui = GetHashValue32(str_kT_POPUPCMNDisconnectServer);
@@ -21849,16 +21816,16 @@ extern "C" void cFEStateOnlineMainMenu_onWidgetEvent(cFEStateNet* self, cUIThing
         sub->setPopupOptionNames2(0, GetHashValue32(str_kT_CMNYes));
         sub->setPopupOptionNames2(1, GetHashValue32(str_kT_CMNNo));
         popup->info.miMiscData = 2118;
-        self->showPopup(popup);
+        showPopup(popup);
         break;
     }
     case cUIState::kONMISC:
-        if ((self->mAttrState & 6) == 0) {
-            self->openMessenger();
+        if ((mAttrState & 6) == 0) {
+            openMessenger();
         }
         break;
     default:
-        cFEStateNet_onWidgetEvent(self, pWidget, Event);
+        cFEStateNet_onWidgetEvent(this, pWidget, Event);
         break;
     }
 }
@@ -21908,19 +21875,19 @@ static inline void* GetSession_001C0138()
  * @param popup  the popup that sent the event
  * @param event  the popup event
  */
-extern "C" void cFEStateOnlineMainMenu_onLogOffPopupEvent(cFEStateNet* self, cUIState* popup, int event)
+void cFEStateOnlineMainMenu::onLogOffPopupEvent(cUIState* popup, int event)
 {
     if (event == cUIState::kONSCREENPOPUPOPTION0) {
-        cFEStateNet_onPopupEvent_v(self, popup, cUIState::kONSCREENPOPUPOPTION0);
-        self->mLeavingOnline = 1;
-        if (cFEStateNet_pushState_r(self, cFEStateMainMenu_cFEStateMainMenu1(cMemMan_alloc(88, str_cFEStateMainMenu, 0, 0),
-                self->mpEngine)) != 0) {
+        cFEStateNet_onPopupEvent_v(this, popup, cUIState::kONSCREENPOPUPOPTION0);
+        mLeavingOnline = 1;
+        if (cFEStateNet_pushState_r(this, cFEStateMainMenu_cFEStateMainMenu1(cMemMan_alloc(88, str_cFEStateMainMenu, 0, 0),
+                mpEngine)) != 0) {
             BuddyMan_disconnect(GetSession_001C0138());
             LobbyMan_disconnect(LobbyMan_mLobbyMan);
             cConnMan_disconnect(lobbyman_getConnMan(), 0);
         }
     } else {
-        cFEStateNet_onPopupEvent_v(self, popup, event);
+        cFEStateNet_onPopupEvent_v(this, popup, event);
     }
 }
 #endif
@@ -21975,19 +21942,19 @@ extern char str_cFEStateNetAccountMem[];
  * @param popup  the popup that sent the event
  * @param event  the popup event
  */
-extern "C" void cFEStateOnlineMainMenu_onDisconnectPopupEvent(cFEStateNet* self, cUIState* popup, int event)
+void cFEStateOnlineMainMenu::onDisconnectPopupEvent(cUIState* popup, int event)
 {
     if (event == cUIState::kONSCREENPOPUPOPTION0) {
-        cFEStateNet_onPopupEvent_v(self, popup, cUIState::kONSCREENPOPUPOPTION0);
+        cFEStateNet_onPopupEvent_v(this, popup, cUIState::kONSCREENPOPUPOPTION0);
         BuddyMan_disconnect(BuddyMan_mBuddyMan);
         BuddyMan_deleteMessages(BuddyMan_mBuddyMan);
         BuddyMan_clearConnectSettings(BuddyMan_mBuddyMan);
         LobbyMan_disconnect(LobbyMan_mLobbyMan);
-        cFEStateNetAccountMem* accountMem = (cFEStateNetAccountMem*)cFEStateNetAccountMem_cFEStateNetAccountMem((cFEStateNetAccountMem*)cMemMan_alloc(2832, str_cFEStateNetAccountMem, 0, 0), self->mpEngine, self, 0, 0, 0);
+        cFEStateNetAccountMem* accountMem = (cFEStateNetAccountMem*)cFEStateNetAccountMem_cFEStateNetAccountMem((cFEStateNetAccountMem*)cMemMan_alloc(2832, str_cFEStateNetAccountMem, 0, 0), mpEngine, this, 0, 0, 0);
         accountMem->miMiscData = 2098;
-        cUIStateStack_pushPopup(&self->mpScreen->mpState->mpEngine->mStateStack, accountMem);
+        cUIStateStack_pushPopup(&mpScreen->mpState->mpEngine->mStateStack, accountMem);
     } else {
-        cFEStateNet_onPopupEvent_v(self, popup, event);
+        cFEStateNet_onPopupEvent_v(this, popup, event);
     }
 }
 #endif
@@ -22007,17 +21974,17 @@ extern "C" void cFEStateOnlineMainMenu_onDisconnectPopupEvent(cFEStateNet* self,
  * @param pPopup  the popup state that sent the event (On Tour pPopup)
  * @param Event  the popup event (On Tour Event)
  */
-extern "C" void cFEStateOnlineMainMenu_onPopupEvent(cFEStateNet* self, cUIState* pPopup, int Event)
+void cFEStateOnlineMainMenu::onPopupEvent(cUIState* pPopup, unsigned int Event)
 {
     switch (pPopup->miMiscData) {
     case 2093:
-        cFEStateOnlineMainMenu_onLogOffPopupEvent((cFEStateNet*)self, pPopup, Event);
+        cFEStateOnlineMainMenu_onLogOffPopupEvent((cFEStateNet*)this, pPopup, Event);
         break;
     case 2118:
-        cFEStateOnlineMainMenu_onDisconnectPopupEvent((cFEStateNet*)self, pPopup, Event);
+        cFEStateOnlineMainMenu_onDisconnectPopupEvent((cFEStateNet*)this, pPopup, Event);
         break;
     default:
-        cFEStateNet_onPopupEvent(self, pPopup, Event);
+        cFEStateNet_onPopupEvent(this, pPopup, Event);
         break;
     }
 }
@@ -22027,7 +21994,6 @@ extern "C" void cFEStateOnlineMainMenu_onPopupEvent(cFEStateNet* self, cUIState*
 INCLUDE_ASM("fe/feasyncfile", cFEStateOnlineMainMenu_onNetEvent);
 #ifdef SKIP_ASM
 // PORT: unit declares cFEStateNet_onNetEvent with one arg; the handler passes (self, a1, a2) through
-extern "C" void* cFEStateNet_onNetEvent_3(void* self, int a1, void* a2) __asm__("cFEStateNet_onNetEvent");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFEStateOnlineCharacterSelect_cFEStateOnlineCharacterSelect(cFEStateOnlineCharacterSelect* self,
         cUIEngine* a1);
@@ -22044,14 +22010,14 @@ extern const char str_cFEStateOnlineCharacterSelect[];
  * @param data  the event's data
  * @return 0 for 243 and 239, else cFEStateNet_onNetEvent's result
  */
-extern "C" void* cFEStateOnlineMainMenu_onNetEvent(cFEStateNet* self, int msgId, void* data)
+int cFEStateOnlineMainMenu::onNetEvent(int msgId, void* data)
 {
     switch (msgId) {
     default:
-        return cFEStateNet_onNetEvent_3(self, msgId, data);
+        return cFEStateNet::onNetEvent(msgId, data);
     case 243:
-        cFEStateNet_pushState(self,
-                cFEStateOnlineCharacterSelect_cFEStateOnlineCharacterSelect((cFEStateOnlineCharacterSelect*)cMemMan_alloc(1764, str_cFEStateOnlineCharacterSelect, 0x100, 0), self->mpEngine));
+        cFEStateNet_pushState(this,
+                cFEStateOnlineCharacterSelect_cFEStateOnlineCharacterSelect((cFEStateOnlineCharacterSelect*)cMemMan_alloc(1764, str_cFEStateOnlineCharacterSelect, 0x100, 0), mpEngine));
         break;
     case 239:
         break;
@@ -23064,22 +23030,14 @@ int cFEStateNetQuickPlayPopup::onTimeoutPopupEvent(cFEStateNetQuickPlayPopup* po
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetSSXWorld_cFEStateNetSSXWorld);
 #ifdef SKIP_ASM
-extern void* cFEStateNetSSXWorld_vtbl[];
-// PORT: cFEStateNet_cFEStateNet takes (self, a1, a2); the unit declares it with one arg
-void* cFEStateNet_cFEStateNet_3(void* self, cUIEngine* a1, cFEStateNet* a2) __asm__("cFEStateNet_cFEStateNet");
-
 /**
  * Constructs the "SSX World" online hub state: cFEStateNet constructor with no parent, mHashName 0x4A, its vtable.
  *
  * @param pEngine  the UI engine (On Tour cUIState's pEngine)
- * @return @p self
  */
-extern "C" void* cFEStateNetSSXWorld_cFEStateNetSSXWorld(cFEStateNet* self, cUIEngine* pEngine)
+cFEStateNetSSXWorld::cFEStateNetSSXWorld(cUIEngine* pEngine) : cFEStateNet(pEngine, 0)
 {
-    cFEStateNet_cFEStateNet_3(self, pEngine, 0);
-    self->mHashName = 74;
-    VPTR_OF(cListNode, self) = cFEStateNetSSXWorld_vtbl;
-    return ((void*)self);
+    mHashName = 74;
 }
 #endif
 
@@ -23096,16 +23054,16 @@ extern char str_234SSXWorld[];
  * Creates and plays the "234SSXWorld" screen; opens the disconnected popup (cFEStateNet_showDisconnectPopup) when LobbyMan's mState is
  * 0.
  */
-extern "C" void cFEStateNetSSXWorld_onCreateScreen(cFEStateNet* self)
+void cFEStateNetSSXWorld::onCreateScreen()
 {
-    void* engine = self->mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, self, GetHashValue32(str_234SSXWorld), 0);
-    self->mpScreen = (cUIScreen*)screen;
+    void* engine = mpEngine;
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_234SSXWorld), 0);
+    mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
     }
     if (LobbyMan_mLobbyMan->mState == 0) {
-        self->showDisconnectPopup();
+        showDisconnectPopup();
     }
 }
 #endif
@@ -23114,13 +23072,11 @@ extern "C" void cFEStateNetSSXWorld_onCreateScreen(cFEStateNet* self)
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetSSXWorld_onUpdate__FPv);
 #ifdef SKIP_ASM
 /**
- * Updates the SSX World hub: just the cFEStateNet update (cFEStateNet_onUpdate).
- *
- * @return cFEStateNet_onUpdate()'s result (declared void* here)
+ * Updates the state: just the cFEStateNet update.
  */
-void* cFEStateNetSSXWorld_onUpdate(void* self)
+void cFEStateNetSSXWorld::onUpdate()
 {
-    return cFEStateNet_onUpdate((cFEStateNet*)self);
+    cFEStateNet::onUpdate();
 }
 #endif
 
@@ -23147,7 +23103,7 @@ extern char str_kT_HELPCmnPrevious[];
  *
  * @param popup  the help popup to fill
  */
-extern "C" void cFEStateNetSSXWorld_fillHelpPopup(cFEStateNet* self, cFEStateNetHelpPopup* popup)
+void cFEStateNetSSXWorld::fillHelpPopup(cFEStateNetHelpPopup* popup)
 {
     cFEStateNetHelpPopup_setNumHelpOptions(popup, 4);
     popup->muiScreenName = GetHashValue32(str_kT_HELP234SSXWorld);
@@ -23177,7 +23133,7 @@ static inline int IsHash1C1E08(int id, char* name) { return id == GetHashValue32
  *
  * @param obj  the widget being created (On Tour pWidget)
  */
-extern "C" void cFEStateNetSSXWorld_onWidgetCreate(cFEStateNet* self, cUIThing* obj)
+void cFEStateNetSSXWorld::onWidgetCreate(cUIThing* obj)
 {
     if (IsHash1C1E08(obj->mHashName, str_TextServerNews)) {
         obj->mMiscData = 0;
@@ -23219,7 +23175,7 @@ extern const char str_FEOptions[];
  * @param msg  the widget (On Tour pWidget); null is ignored
  * @param ev  the widget event (On Tour Event)
  */
-extern "C" void cFEStateNetSSXWorld_onWidgetEvent(cFEStateNet* self, cUIThing* msg, int ev)
+void cFEStateNetSSXWorld::onWidgetEvent(cUIThing* msg, unsigned int ev)
 {
     if (((char*)msg) == 0) {
         return;
@@ -23228,34 +23184,34 @@ extern "C" void cFEStateNetSSXWorld_onWidgetEvent(cFEStateNet* self, cUIThing* m
     case cUIState::kONNEXT:
         switch (msg->mMiscData) {
         case 0:
-            cFEStateNet_pushState(((char*)self), cFEStateNetNews_cFEStateNetNews((cFEStateNet*)cMemMan_alloc(1744,
-                    str_cFEStateNetNews, 0, 0), self->mpEngine));
+            cFEStateNet_pushState(((char*)this), cFEStateNetNews_cFEStateNetNews((cFEStateNet*)cMemMan_alloc(1744,
+                    str_cFEStateNetNews, 0, 0), mpEngine));
             break;
         case 1:
-            cFEStateNet_pushState(((char*)self),
-                    cFEStateNetQuickMessages_cFEStateNetQuickMessages((cFEStateNetQuickMessages*)((cFEStateNet*)cMemMan_alloc(1788, str_cFEStateNetQuickMessages, 0, 0)), self->mpEngine));
+            cFEStateNet_pushState(((char*)this),
+                    cFEStateNetQuickMessages_cFEStateNetQuickMessages((cFEStateNetQuickMessages*)((cFEStateNet*)cMemMan_alloc(1788, str_cFEStateNetQuickMessages, 0, 0)), mpEngine));
             break;
         case 2: {
             cUIState* agreement = (cUIState*)cFEStateOnlineAgreement_cFEStateOnlineAgreement(
                     (cFEStateOnlineAgreement*)cMemMan_alloc(1756, str_cFEStateOnlineAgreement, 0x100, 0),
-                    self->mpEngine);
+                    mpEngine);
             agreement->miMiscData = 19;
-            cFEStateNet_pushState(((char*)self), agreement);
+            cFEStateNet_pushState(((char*)this), agreement);
             break;
         }
         case 3:
-            if ((self->mAttrState & 6) == 0) {
+            if ((mAttrState & 6) == 0) {
                 cFEStateOptions* optionsState = (cFEStateOptions*)cFEStateOptions_cFEStateOptions1(cMemMan_alloc(84, str_FEOptions, 0x100,
-                        0), self->mpEngine, 0);
+                        0), mpEngine, 0);
                 optionsState->mAttrState = (optionsState->mAttrState & ~0x3F00) | 0x100;
-                cUIStateStack_pushSpecial(&self->mpEngine->mStateStack, optionsState, 0, 0);
+                cUIStateStack_pushSpecial(&mpEngine->mStateStack, optionsState, 0, 0);
             }
             break;
         }
         break;
     case cUIState::kONPREV:
-        cFEStateNet_pushState(((char*)self), cFEStateOnlineMainMenu_cFEStateOnlineMainMenu((cFEStateNet*)cMemMan_alloc(1744,
-                str_cFEStateOnlineMainMenu, 0, 0), self->mpEngine));
+        cFEStateNet_pushState(((char*)this), cFEStateOnlineMainMenu_cFEStateOnlineMainMenu((cFEStateNet*)cMemMan_alloc(1744,
+                str_cFEStateOnlineMainMenu, 0, 0), mpEngine));
         break;
     case cUIState::kONGAINFOCUS: {
         tARGB color;
@@ -23280,12 +23236,12 @@ extern "C" void cFEStateNetSSXWorld_onWidgetEvent(cFEStateNet* self, cUIThing* m
         break;
     }
     case cUIState::kONMISC:
-        if ((self->mAttrState & 6) == 0) {
-            self->openMessenger();
+        if ((mAttrState & 6) == 0) {
+            openMessenger();
         }
         break;
     default:
-        cFEStateNet_onWidgetEvent(self, msg, ev);
+        cFEStateNet_onWidgetEvent(this, msg, ev);
         break;
     }
 }
@@ -25110,45 +25066,27 @@ void cFEStateStats::formatTime(char* buf, int frames)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetNews_cFEStateNetNews);
 #ifdef SKIP_ASM
-extern void* cFEStateNetNews_vtbl[];
-// PORT: cFEStateNet_cFEStateNet takes (self, a1, a2); the unit declares it with one arg
-void* cFEStateNet_cFEStateNet_3(void* self, cUIEngine* a1, cFEStateNet* a2) __asm__("cFEStateNet_cFEStateNet");
-
 /**
  * Constructs the server-news state: cFEStateNet constructor with no parent, mHashName 0x43 and its vtable.
  *
  * 0x43 is also cFEStateOnlineAgreement's mHashName.
  *
  * @param pEngine  the UI engine (On Tour cUIState's pEngine)
- * @return @p self
  */
-extern "C" void* cFEStateNetNews_cFEStateNetNews(cFEStateNet* self, cUIEngine* pEngine)
+cFEStateNetNews::cFEStateNetNews(cUIEngine* pEngine) : cFEStateNet(pEngine, 0)
 {
-    cFEStateNet_cFEStateNet_3(self, pEngine, 0);
-    self->mHashName = 67;
-    VPTR_OF(cListNode, self) = cFEStateNetNews_vtbl;
-    return ((void*)self);
+    mHashName = 67;
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetNews_cFEStateNetNews1);
 #ifdef SKIP_ASM
-extern void* cFEStateNetNews_vtbl[];
-// PORT: cFEStateNet_cFEStateNet takes (self, a1, a2); the unit declares it with one arg
-void* cFEStateNet_cFEStateNet_3(void* self, cUIEngine* a1, cFEStateNet* a2) __asm__("cFEStateNet_cFEStateNet");
-
 /**
- * Constructs a cFEStateNetNews without an engine or owner: cFEStateNet_cFEStateNet(self, 0, 0), then installs
- * cFEStateNetNews_vtbl.
- *
- * @return @p self
+ * Constructs a cFEStateNetNews without an engine or owner: the cFEStateNet constructor with (0, 0), then its vtable.
  */
-extern "C" void* cFEStateNetNews_cFEStateNetNews1(cFEStateNet* self)
+cFEStateNetNews::cFEStateNetNews() : cFEStateNet(0, 0)
 {
-    cFEStateNet_cFEStateNet_3(self, 0, 0);
-    VPTR_OF(cListNode, self) = cFEStateNetNews_vtbl;
-    return ((void*)self);
 }
 #endif
 
@@ -25164,11 +25102,11 @@ extern char str_252News[];
 /**
  * Creates the "252News" screen; when it exists, plays it and asks LobbyMan for the news (LobbyMan_requestNews(.., 1)).
  */
-extern "C" void cFEStateNetNews_onCreateScreen(cFEStateNet* self)
+void cFEStateNetNews::onCreateScreen()
 {
-    void* engine = self->mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, self, GetHashValue32(str_252News), 0);
-    self->mpScreen = (cUIScreen*)screen;
+    void* engine = mpEngine;
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_252News), 0);
+    mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
         LobbyMan_requestNews(LobbyMan_mLobbyMan, 1);
@@ -25209,13 +25147,11 @@ extern "C" void cFEStateNetNews_publishPresence()
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetNews_onUpdate__FPv);
 #ifdef SKIP_ASM
 /**
- * Updates the server-news state: just the cFEStateNet update (cFEStateNet_onUpdate).
- *
- * @return cFEStateNet_onUpdate()'s result (declared void* here)
+ * Updates the state: just the cFEStateNet update.
  */
-void* cFEStateNetNews_onUpdate(void* self)
+void cFEStateNetNews::onUpdate()
 {
-    return cFEStateNet_onUpdate((cFEStateNet*)self);
+    cFEStateNet::onUpdate();
 }
 #endif
 
@@ -25246,13 +25182,13 @@ extern char str_bot_arrow[];
  * @param on  nonzero the first time the state opens (On Tour bFirstTime)
  * @return 0
  */
-extern "C" int cFEStateNetNews_onGainTransition(cFEStateNet* self, int on)
+bool cFEStateNetNews::onGainTransition(int on)
 {
     if (on) {
-        cUIScrollBar* scrollBar = (cUIScrollBar*)cUIScreen_getObjectByHashName(self->mpScreen, GetHashValue32(str_NewsSlider));
-        cUIText* uiText = cUIScreen_getObjectByHashName(self->mpScreen, GetHashValue32(str_ChatUpArrow));
-        cUIText* downArrow = cUIScreen_getObjectByHashName(self->mpScreen, GetHashValue32(str_ChatDownArrow));
-        cUIText* hideOnEmpty = cUIScreen_getObjectByHashName(self->mpScreen, GetHashValue32(str_slideroutline2));
+        cUIScrollBar* scrollBar = (cUIScrollBar*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_NewsSlider));
+        cUIText* uiText = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ChatUpArrow));
+        cUIText* downArrow = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ChatDownArrow));
+        cUIText* hideOnEmpty = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_slideroutline2));
         scrollBar->mpUpArrow = (cUIThing*)uiText;
         scrollBar->mpDownArrow = (cUIThing*)downArrow;
         if ((unsigned int)strlen(str_top_arrow) > 24) {
@@ -25267,14 +25203,14 @@ extern "C" int cFEStateNetNews_onGainTransition(cFEStateNet* self, int on)
         }
         scrollBar->mpHideOnEmpty = (cUIThing*)hideOnEmpty;
         cUITextScroll* textScroll =
-                (cUITextScroll*)cUIScreen_getObjectByHashName(self->mpScreen, GetHashValue32(str_TextScroll_News));
+                (cUITextScroll*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_TextScroll_News));
         textScroll->mpScrollBar = scrollBar;
         textScroll->setFocus(1);
         if (scrollBar) {
             scrollBar->setVisible(1);
         }
     }
-    return 0;
+    return false;
 }
 #endif
 
@@ -25289,7 +25225,7 @@ int GetHashValue32(char* str);
  *
  * @param item  the widget being created (On Tour pWidget)
  */
-extern "C" void cFEStateNetNews_onWidgetCreate(cFEStateNet* self, cUIThing* item)
+void cFEStateNetNews::onWidgetCreate(cUIThing* item)
 {
     int hash = item->mHashName;
     if (hash == GetHashValue32(str_NewsMenu)) {
@@ -25317,23 +25253,23 @@ extern const char str_cFEStateNetSSXWorld[];
  * @param pWidget  the widget (On Tour pWidget); null is ignored
  * @param msg  the widget event (On Tour Event)
  */
-extern "C" void cFEStateNetNews_onWidgetEvent(cFEStateNet* self, cUIThing* pWidget, unsigned int msg)
+void cFEStateNetNews::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 {
     if (pWidget != 0) {
         switch (msg) {
         case cUIState::kONMISC:
-            if ((self->mAttrState & 6) == 0) {
-                self->openMessenger();
+            if ((mAttrState & 6) == 0) {
+                openMessenger();
             }
             break;
         case cUIState::kONPREV:
-            cFEStateNet_pushState(self, cFEStateNetSSXWorld_cFEStateNetSSXWorld((cFEStateNet*)cMemMan_alloc(1744,
-                    str_cFEStateNetSSXWorld, 0, 0), self->mpEngine));
+            cFEStateNet_pushState(this, cFEStateNetSSXWorld_cFEStateNetSSXWorld((cFEStateNet*)cMemMan_alloc(1744,
+                    str_cFEStateNetSSXWorld, 0, 0), mpEngine));
             break;
         case cUIState::kONNEXT:
             break;
         default:
-            cFEStateNet_onWidgetEvent(self, pWidget, msg);
+            cFEStateNet_onWidgetEvent(this, pWidget, msg);
             break;
         }
     }
@@ -25350,7 +25286,7 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateNetNews_onWidgetMenu);
  * @param Event  the menu event (On Tour Event)
  * @return 0 for kSCROLLUPDATE, else 0x101
  */
-extern "C" int cFEStateNetNews_onWidgetMenu(cFEStateNet* self, void* pMenu, int Event)
+int cFEStateNetNews::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int)
 {
     return Event == cUIMenu::kSCROLLUPDATE ? 0 : 257;
 }
@@ -25369,7 +25305,6 @@ int cBXString_find(cBXString* self, char ch, int len);
 extern "C" void cBXString_setAt(cBXString* self, int idx, char ch);
 extern "C" void cUITextScroll_addAsciiString(cUITextScroll* text, char* str);
 // PORT: unit declares cFEStateNet_onNetEvent with one arg; the handler passes (self, a1, a2) through
-extern "C" void* cFEStateNet_onNetEvent_3(void* self, int a1, void* a2) __asm__("cFEStateNet_onNetEvent");
 extern char str_TextScroll_News[];
 
 
@@ -25384,10 +25319,10 @@ extern char str_TextScroll_News[];
  * @param data  the event's message (an online_NewsEvent for kNetEvent_News)
  * @return 0 for kNetEvent_News, else cFEStateNet_onNetEvent's result
  */
-extern "C" void* cFEStateNetNews_onNetEvent(cFEStateNet* self, int msg, void* data)
+int cFEStateNetNews::onNetEvent(int msg, void* data)
 {
     if (msg == kNetEvent_News) {
-        cUITextScroll* text = (cUITextScroll*)cUIScreen_getObjectByHashName(self->mpScreen, GetHashValue32(str_TextScroll_News));
+        cUITextScroll* text = (cUITextScroll*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_TextScroll_News));
         if (text != 0) {
             cBXString newsStr;
             cBXString_cBXString1(&newsStr, &((online_NewsEvent*)data)->mText);
@@ -25406,7 +25341,7 @@ extern "C" void* cFEStateNetNews_onNetEvent(cFEStateNet* self, int msg, void* da
             return 0;
         }
     } else {
-        return cFEStateNet_onNetEvent_3(self, msg, data);
+        return cFEStateNet::onNetEvent(msg, data);
     }
     return 0;
 }
@@ -25434,7 +25369,7 @@ extern char str_kT_BTNEAMessenger[];
  *
  * @param popup  the help popup to fill
  */
-extern "C" void cFEStateNetNews_fillHelpPopup(cFEStateNet* self, cFEStateNetHelpPopup* popup)
+void cFEStateNetNews::fillHelpPopup(cFEStateNetHelpPopup* popup)
 {
     cFEStateNetHelpPopup_setNumHelpOptions(popup, 3);
     popup->muiScreenName = GetHashValue32(str_kT_HELP252ServerNews);

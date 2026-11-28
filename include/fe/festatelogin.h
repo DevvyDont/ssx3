@@ -66,7 +66,7 @@ struct cFEStateLogin : public cFEStateNet {
     virtual void onUpdate() __asm__("cFEStateLogin_onUpdate__FPv");
     virtual void onPopupEvent(cUIState* pPopup, unsigned int Event) __asm__("cFEStateLogin_onPopupEvent");
     int onNetEvent(int id, void* eventData) __asm__("cFEStateLogin_onNetEvent");
-    void onVerifyPopupEvent(void* popup, int event) __asm__("cFEStateLogin_onVerifyPopupEvent");
+    virtual void onVerifyPopupEvent(void* popup, int event) __asm__("cFEStateLogin_onVerifyPopupEvent");  // 33
     void onAccountMemPopupEvent(cUIState* popup, int kind) __asm__("cFEStateLogin_onAccountMemPopupEvent");
     void onNetConfigPopupEvent(cUIState* popup, int kind) __asm__("cFEStateLogin_onNetConfigPopupEvent");
     void fillHelpPopup(cFEStateNetHelpPopup* popup) __asm__("cFEStateLogin_fillHelpPopup");
