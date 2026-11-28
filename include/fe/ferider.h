@@ -32,6 +32,7 @@
 struct cAnimModel;
 struct cRiderAnim;
 struct cAttachedEmitterFX;      // visualfx/attachedemitterfx.h
+struct cBoltOnFXInterface;      // visualfx/boltonfx.h
 
 struct SHAPEFILE;
 struct cBECharProfileDB;
@@ -62,8 +63,8 @@ struct cFERider {
     tPose mBoardPose;               // 0xC50 [O]; [R] tPose_Identity; [U] setBoardPose / translateBoard / rotateBoard
     cAttachedEmitterFX* mpAttachedEmitterFX; // 0xC70 [R] 0; init: new ("AttachedEmitterFX") cAttachedEmitterFX(this);
                                     //       purge destroys it (no On Tour member; named after the allocation tag)
-    void* mpBoltOnFX;               // 0xC74 [R] 0; init: cBoltOnFXInterface_cBoltOnFXInterface1(cMemMan_alloc(200, "cBoltOnFXInterface"), this,
-                                    //       mpAttachedEmitterFX); [U] updateAnimModelParts sets its first word
+    cBoltOnFXInterface* mpBoltOnFX; // 0xC74 [R] 0; init: new ("cBoltOnFXInterface") cBoltOnFXInterface(&mCharID,
+                                    //       mpAttachedEmitterFX); [U] updateAnimModelParts marks it dirty
     int mBoltPoints;                // 0xC78 [O] order only (On Tour: after mBoardPose, before mBoneMap); [R] 0 in the
                                     //       ctor and purge, no other retail access
     int mBoneMap[14];               // 0xC7C [O]; [U] initBoneMap fills it; getBonePosition & co. index it;

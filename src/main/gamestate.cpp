@@ -1028,9 +1028,7 @@ void cGFNextHeatState::update()
             cTransitionMan* transitionMan = (cTransitionMan*)cGame_getTransitionMan(SSXApp->Game, 0);
             if (cSSXScriptEngine_IsActiveNISInTransition(ScriptEngine) != 0)
                 break;
-            // IsTransitionPending: slot 8 of the script-object part's vtable (mScriptVtbl), on that part (+0x10)
-            sVEntry<int(void*)>* vt = (sVEntry<int(void*)>*)transitionMan->mScriptVtbl;
-            if (vt[8].fn(vthis(&transitionMan->mObjType, vt[8])) != 0)
+            if (transitionMan->IsTransitionPending() != 0)
                 break;
             if (transitionMan->mbPlayingTransition != 0)
                 break;
@@ -1116,8 +1114,8 @@ extern "C" void cGame_partialRestart(void* self);
 extern "C" void cRider_putAtStartpoint(void* self, int a1, int a2);
 extern "C" void cRider_cleanupAfterPutAt(void* self, int notify);
 void* cGame_getTransitionMan(void* self, int id);
-// PORT: cTransitionObj_operator_new is the wake pool's allocator; it ignores the size the caller passes
-extern "C" void* cTransitionObj_operator_new_sz(int size) __asm__("cTransitionObj_operator_new");
+// cTransitionObj's constructor: the white fade is built by hand, as retail fills its colour after the allocation,
+// straight into the constructor's argument (EA's inline tARGB(a, r, g, b), which our tARGB lacks).
 void* cTransitionObj_cTransitionObj(void* self);
 extern "C" void cTransitionMan_StartTransition(void* self, int a1, int a2, void* a3, float f0, float f1, int a4, int a5, float f2);
 extern void* cFade_TObj_vtbl[];
@@ -1138,14 +1136,14 @@ void cGFSessionTeleportState::gainFocus(int)
     cRider_putAtStartpoint(SSXApp->Game->AI->Players[0]->mRider, iface->nextSessionID, 2);
     cRider_cleanupAfterPutAt(SSXApp->Game->AI->Players[0]->mRider, 1);
     void* transitionMan = cGame_getTransitionMan(SSXApp->Game, 0);
-    cFade_TObj* fade = (cFade_TObj*)cTransitionObj_operator_new_sz(20);
+    cFade_TObj* fade = (cFade_TObj*)cTransitionObj::operator new(sizeof(cFade_TObj));
     tARGB colour;
     colour.A = one;
     colour.R = one;
     colour.G = one;
     colour.B = one;
     cTransitionObj_cTransitionObj(fade);
-    fade->mVtbl = cFade_TObj_vtbl;
+    VPTR_AT(fade, 0) = cFade_TObj_vtbl;
     fade->mColour = colour;
     cTransitionMan_StartTransition(transitionMan, 1, 0, fade, 0.0f, 0.0f, 0, 0, one);
 }
@@ -1610,9 +1608,7 @@ void cGFSectionLoadState::update()
             break;
         }
         cTransitionMan* transitionMan = (cTransitionMan*)cGame_getTransitionMan(SSXApp->Game, 0);
-        // IsTransitionPending: slot 8 of the script-object part's vtable (mScriptVtbl), on that part (+0x10)
-        sVEntry<int(void*)>* vt = (sVEntry<int(void*)>*)transitionMan->mScriptVtbl;
-        if (vt[8].fn(vthis(&transitionMan->mObjType, vt[8])) != 0) {
+        if (transitionMan->IsTransitionPending() != 0) {
             break;
         }
         if (transitionMan->mbPlayingTransition != 0) {

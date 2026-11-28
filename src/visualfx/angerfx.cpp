@@ -544,21 +544,13 @@ extern "C" void tAvalanchePackedFrameData_setRotation(unsigned char* dest, float
 //100%
 INCLUDE_ASM("visualfx/angerfx", _$_20tActiveAvalancheNode);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-extern "C" void cDynamicColourEmitter_purge(void* p, int a1);
-extern "C" void cDynamicColourEmitter__cDynamicColourEmitter(void* p, int a1);
-
 /**
- * Destroys an active avalanche node: purges and destroys its colour emitter (+0xD0), then frees it when asked
- * to.
- *
- * The emitter is purged with cDynamicColourEmitter_purge(emitter, 1) and destroyed without being freed (flags
- * 2).
+ * Destroys an active avalanche node: purges its colour emitter (+0xD0), which g++ then destroys in place (flags 2),
+ * and frees the node when asked to.
  */
 tActiveAvalancheNode::~tActiveAvalancheNode()
 {
-    cDynamicColourEmitter_purge(&m_emitter, 1);
-    cDynamicColourEmitter__cDynamicColourEmitter(&m_emitter, 2);
+    m_emitter.purge(1);
 }
 #endif
 

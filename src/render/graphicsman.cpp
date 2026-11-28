@@ -2798,63 +2798,38 @@ void cStaticEmitter::readFromReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("render/graphicsman", cBaseClass_DynamicEmitter_cBaseClass_DynamicEmitter);
 #ifdef SKIP_ASM
-void tParticleEmitter_tParticleEmitter(void*);
 extern "C" void* memset(void* dst, int c, int n);
-extern void* cBaseClass_DynamicEmitter_vtbl[];
-
 
 /**
  * Constructs the dynamic particle emitter base: no flip textures, cBaseClass_DynamicEmitter_vtbl, the embedded
- * tParticleEmitter at +0x20 (tParticleEmitter_tParticleEmitter), m_initialized 0, m_enabled 1, m_numSubEmitters -1, m_subEmitterId 0, no
- * position or velocity buffers, m_enabledCount 0, and a draw state whose 16 flag bytes are zeroed (memset) and whose
- * two texture ids (m_textureState, +0x10) are -1.
- *
- * @return @p self
+ * tParticleEmitter at +0x20 (its constructor), m_initialized 0, m_enabled 1, m_numSubEmitters -1, m_subEmitterId 0,
+ * no position or velocity buffers, m_enabledCount 0, and a draw state whose two texture ids (m_textureState, +0x10)
+ * are -1 and whose 16 flag bytes are zeroed (memset): retail's inlined sTextureState and sDrawState constructors.
  */
-extern "C" cBaseClass_DynamicEmitter* cBaseClass_DynamicEmitter_cBaseClass_DynamicEmitter(cBaseClass_DynamicEmitter* self)
+cBaseClass_DynamicEmitter::cBaseClass_DynamicEmitter()
+    : mNumFlipTextures(0), mCurrentFlipTexture(0.0f), mFlipTextureRate(0.0f), m_initialized(0), m_enabled(1),
+      m_numSubEmitters(-1), m_subEmitterId(0), m_positions(0), m_velocities(0), m_enabledCount(0)
 {
-    self->mNumFlipTextures = 0;
-    self->mCurrentFlipTexture = 0.0f;
-    self->mFlipTextureRate = 0.0f;
-    self->mVtbl = cBaseClass_DynamicEmitter_vtbl;
-    tParticleEmitter_tParticleEmitter((char*)&self->m_emitter);
-    self->m_initialized = 0;
-    self->m_enabled = 1;
-    self->m_numSubEmitters = -1;
-    self->m_subEmitterId = 0;
-    self->m_positions = 0;
-    self->m_velocities = 0;
-    self->m_enabledCount = 0;
-    char* blk = ((char*)&self->mDrawState);
+    unsigned int* stateBits = mDrawState.m_bitGroups;
     for (unsigned int i = 0; i < 2; i++) {
-        self->mDrawState.m_textureState.m_texid[i] = -1;
+        mDrawState.m_textureState.m_texid[i] = sTextureState::kNoTexture;
     }
-    memset(blk, 0, 0x10);
-    return (self);
+    memset(stateBits, 0, sizeof(mDrawState.m_bitGroups));
 }
 #endif
 
 //100%
-INCLUDE_ASM("render/graphicsman", cBaseClass_DynamicEmitter__cBaseClass_DynamicEmitter);
+INCLUDE_ASM("render/graphicsman", _$_25cBaseClass_DynamicEmitter);
 #ifdef SKIP_ASM
-extern "C" void cBaseClass_DynamicEmitter_purge(void* self, int flag);
-void operator_delete(int* ptr);
-extern void* cBaseClass_DynamicEmitter_vtbl[];
-
 /**
  * Destroys a dynamic emitter: restores its base vtable and releases its particle buffers.
  *
- * cBaseClass_DynamicEmitter_purge(self, 1) frees the two blocks at offsets 0x1A0 and 0x1A4 and resets the emitter.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * purge(1) (called directly: the base's own) frees the two blocks at offsets 0x1A0 and 0x1A4 and resets the emitter;
+ * g++ frees the object when its destructor flags ask for it.
  */
-extern "C" void cBaseClass_DynamicEmitter__cBaseClass_DynamicEmitter(cBaseClass_DynamicEmitter* self, int flags)
+cBaseClass_DynamicEmitter::~cBaseClass_DynamicEmitter()
 {
-    self->mVtbl = cBaseClass_DynamicEmitter_vtbl;
-    cBaseClass_DynamicEmitter_purge(self, 1);
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
+    cBaseClass_DynamicEmitter::purge(1);
 }
 #endif
 

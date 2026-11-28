@@ -63,15 +63,15 @@ struct cScriptObject {
     //   the vptr 0xC [R] cScriptObject_vtbl (ctor and dtor); [P] the paired dtor stores it at 0xC in both builds; [U]
     //       PauseObjScript / ResumeObjScript call slots 6 and 7 through it
 
-    // Methods ([O] On Tour's names), each bound to its retail symbol by an asm label; the virtuals in
-    // cScriptObject_vtbl's slot order. OnStartObjectUse / OnEndObjectUse return the new use count (On Tour: void, with
-    // an unused playerID).
+    // Methods ([O] On Tour's names and parameters), each bound to its retail symbol by an asm label; the virtuals in
+    // cScriptObject_vtbl's slot order. OnStartObjectUse / OnEndObjectUse get the using player, which only the
+    // overrides read ([U] cScriptObjTransition::SetTransition passes mPlayerID).
     cScriptObject(int objType) __asm__("cScriptObject_cScriptObject__FPvi");
     virtual ~cScriptObject();                                                   // 1 (_$_13cScriptObject)
     virtual void PauseObjScript() __asm__("cScriptObject_PauseObjScript");     // 2
     virtual void ResumeObjScript() __asm__("cScriptObject_ResumeObjScript");   // 3
-    virtual int OnStartObjectUse() __asm__("cScriptObject_OnStartObjectUse__FPv"); // 4
-    virtual int OnEndObjectUse() __asm__("cScriptObject_OnEndObjectUse__FPv");     // 5
+    virtual void OnStartObjectUse(int playerID) __asm__("cScriptObject_OnStartObjectUse__FPv"); // 4
+    virtual void OnEndObjectUse(int playerID) __asm__("cScriptObject_OnEndObjectUse__FPv");     // 5
     virtual int GetNumScriptEntities() = 0;                                     // 6
     virtual cScriptEntity* GetScriptEntity(int index) = 0;                      // 7
     void InitScriptObject() __asm__("cScriptObject_InitScriptObject");

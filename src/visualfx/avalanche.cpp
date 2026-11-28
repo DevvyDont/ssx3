@@ -440,35 +440,24 @@ extern "C" t4VectorCtor cAvalanche_getColour(tInstanceRecord* inst)
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/avalanche", cAvalanche__cAvalanche);
+INCLUDE_ASM("visualfx/avalanche", _$_10cAvalanche);
 #ifdef SKIP_ASM
-extern void* cAvalanche_vtbl[];
-extern void* cVisualEffect_vtbl[];
 struct cAvalanche__cAvalanche_sElem {
     char pad[0x2F0];
 };
 extern cAvalanche__cAvalanche_sElem D_004EE840[];
-extern "C" void cAvalanche_reset(cAvalanche* self);
 extern "C" void cDynamicColourEmitter_purge(void* p, int flags);
-void operator_delete(int* ptr);
 
 /**
- * Destroys the avalanche effect: resets it, purges its 64 dynamic colour emitters (D_004EE840), restores the base
- * vtable (cVisualEffect_vtbl) and frees the object when bit 0 of @p flags is set.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * Destroys the avalanche effect: resets it and purges its 64 dynamic colour emitters (D_004EE840); the inline
+ * cVisualEffect destructor then restores cVisualEffect_vtbl and frees the object when asked.
  */
-extern "C" void cAvalanche__cAvalanche(cAvalanche* self, int flags)
+cAvalanche::~cAvalanche()
 {
-    *(void***)self = cAvalanche_vtbl;
-    ((cAvalanche*)self)->reset();
+    reset();
     int i;
     for (i = 0; i < 64; i++) {
         cDynamicColourEmitter_purge(&D_004EE840[i], 1);
-    }
-    *(void***)self = cVisualEffect_vtbl;
-    if (flags & 1) {
-        operator_delete(((int*)self));
     }
 }
 #endif
@@ -497,10 +486,10 @@ extern "C" void memset(void* dst, int c, int n);
  * Initialises the avalanche's static vertex tables and clears its state.
  *
  * Sets the 0x800 entries of vertlist to alternating black and white (alpha 0xFF, z 1.0, x / y / w 0) and the 0x20
- * entries of collisionvertlist to yellow, clears cAvalanche_m_numNodes and zeroes 0x400 bytes at cAvalanche_m_nodeList. On Tour's init is a
- * member (this); this C takes no object.
+ * entries of collisionvertlist to yellow, clears cAvalanche_m_numNodes and zeroes 0x400 bytes at
+ * cAvalanche_m_nodeList. Only statics change; the object holds nothing but its vptr.
  */
-extern "C" void cAvalanche_init(void)
+void cAvalanche::init()
 {
     int i;
     for (i = 0; i < 0x800; i++) {
@@ -1221,7 +1210,7 @@ extern "C" void tActiveAvalanche_update(void* self);
  * and the update flag (cAvalanche_m_Update) is set, updates all 16 active avalanches (tActiveAvalanche_update, On Tour
  * tActiveAvalanche::update), a negative update flag again counting as one-shot.
  */
-extern "C" void cAvalanche_update(void)
+void cAvalanche::update()
 {
     if (cAvalanche_m_Enable != 0) {
         if (cAvalanche_m_Recalc != 0) {
@@ -1580,7 +1569,7 @@ static inline void setB5_9130(sDrawState* drawState, int v)
  * Runs when the system is enabled (cAvalanche_m_Enable) and resolved, or when cPathArrow_m_Enable is set: pushes a draw state
  * set up for the camera's matrix, position and rotation and, if enabled, renders the 16 active slots.
  */
-extern "C" void cAvalanche_render(void)
+void cAvalanche::render()
 {
     if ((cAvalanche_m_Enable != 0 && cAvalanche_m_resolved != 0) || cPathArrow_m_Enable != 0)
     {

@@ -54,6 +54,7 @@ struct cAttachedEmitterFX {
     void clearDisableSnowTrailSpray() __asm__("cAttachedEmitterFX_clearDisableSnowTrailSpray");
     void render() __asm__("cAttachedEmitterFX_render");
     int createEmitter(int typeIndex, int boneIndex) __asm__("cAttachedEmitterFX_createEmitter");
+    void deleteEmitter(int idx) __asm__("cAttachedEmitterFX_deleteEmitter");
     void stopEmitter(int emitterIndex) __asm__("cAttachedEmitterFX_stopEmitter");
     void resumeEmitter(int emitterIndex) __asm__("cAttachedEmitterFX_resumeEmitter");
     void disableEmitter(int emitterIndex) __asm__("cAttachedEmitterFX_disableEmitter");

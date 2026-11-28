@@ -87,84 +87,51 @@ INCLUDE_ASM("visualfx/lensfx", tBoltOnFXEntry_tBoltOnFXEntry__FPv);
 /**
  * Constructs a bolt-on FX entry with no emitter: sets the emitter index (+0x0) to -1 (tBoltOnFXEntry::kNoEmitter).
  *
- * The two cBoltOnFXInterface constructors call it on each of their 15 entries before func_002ECAF0.
- *
- * @return @p self
+ * The two cBoltOnFXInterface constructors construct their 15 entries with it before clearEntries.
  */
-void* tBoltOnFXEntry_tBoltOnFXEntry(void* self)
+tBoltOnFXEntry::tBoltOnFXEntry() : mEmitter(kNoEmitter)
 {
-    *(int*)self = -1;
-    return self;
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/lensfx", cBoltOnFXInterface_cBoltOnFXInterface);
 #ifdef SKIP_ASM
-extern void* cBoltOnFXInterface_vtbl[];
-extern "C" void cBoltOnFXInterface_clearEntries(cBoltOnFXInterface* self);
-
 /**
  * Constructs a rider's bolt-on effect set ("cBoltOnFXInterface"): the attached particle emitters its equipment carries.
  *
- * Installs the vtable cBoltOnFXInterface_vtbl at +0xC4, marks the set dirty (+0x0 = 1), stores the rider (+0x4) and the
- * attached-emitter owner (+0xC), clears the character pointer (+0x8) and empties the 15 entries (+0x10, 0xC bytes each:
- * emitter index, item, kind) through tBoltOnFXEntry_tBoltOnFXEntry and cBoltOnFXInterface_clearEntries. cRider_cRider builds it on 200 bytes with the
- * rider's mAttachedEmitterFX and stores it as mBoltOnFX.
+ * g++ installs the vtable cBoltOnFXInterface_vtbl at +0xC4; the set starts dirty, with the rider and the
+ * attached-emitter owner and no character id; the 15 entries (emitter index, item, kind) are constructed, then
+ * emptied by clearEntries. cRider_cRider builds it on 200 bytes with the rider's mAttachedEmitterFX and stores it as
+ * mBoltOnFX.
  *
  * @param rider  the rider
  * @param emitterOwner  the attached-emitter owner the emitters are created in
- * @return @p self
  */
-extern "C" void* cBoltOnFXInterface_cBoltOnFXInterface(cBoltOnFXInterface* self, cRider* rider,
-                                                       cAttachedEmitterFX* emitterOwner)
+cBoltOnFXInterface::cBoltOnFXInterface(cRider* rider, cAttachedEmitterFX* emitterOwner)
+    : mDirty(1), mpRider(rider), mpCharId(0), mAttachedEmitterFX(emitterOwner)
 {
-    self->mVtbl = cBoltOnFXInterface_vtbl;
-    self->mDirty = 1;
-    self->mpRider = rider;
-    self->mAttachedEmitterFX = emitterOwner;
-    self->mpCharId = 0;
-    tBoltOnFXEntry* entry = &self->mEntries[0];
-    int i;
-    for (i = 14; i != -1; i--, entry++) {
-        tBoltOnFXEntry_tBoltOnFXEntry(entry);
-    }
-    self->clearEntries();
-    return ((void*)self);
+    clearEntries();
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/lensfx", cBoltOnFXInterface_cBoltOnFXInterface1);
 #ifdef SKIP_ASM
-extern void* cBoltOnFXInterface_vtbl[];
-extern "C" void cBoltOnFXInterface_clearEntries(cBoltOnFXInterface* self);
-
 /**
  * Constructs a front-end character's bolt-on effect set ("cBoltOnFXInterface"), keyed by a character id instead of a
  * rider.
  *
- * Same as cBoltOnFXInterface_cBoltOnFXInterface except that it stores a pointer to the character id (+0x8) and leaves the rider (+0x4) 0.
- * cFERider_init builds it on 200 bytes.
+ * Same as the rider constructor except that it keeps a pointer to the character id and no rider. cFERider_init
+ * builds it on 200 bytes.
  *
  * @param charIdPtr  pointer to the character id
  * @param emitterOwner  the attached-emitter owner the emitters are created in
- * @return @p self
  */
-void* cBoltOnFXInterface::cBoltOnFXInterface1(int* charIdPtr, cAttachedEmitterFX* emitterOwner)
+cBoltOnFXInterface::cBoltOnFXInterface(int* charIdPtr, cAttachedEmitterFX* emitterOwner)
+    : mDirty(1), mpRider(0), mpCharId(charIdPtr), mAttachedEmitterFX(emitterOwner)
 {
-    mVtbl = cBoltOnFXInterface_vtbl;
-    mDirty = 1;
-    mpCharId = charIdPtr;
-    mAttachedEmitterFX = emitterOwner;
-    mpRider = 0;
-    tBoltOnFXEntry* entry = &mEntries[0];
-    int i;
-    for (i = 14; i != -1; i--, entry++) {
-        tBoltOnFXEntry_tBoltOnFXEntry(entry);
-    }
-    this->clearEntries();
-    return ((void*)this);
+    clearEntries();
 }
 #endif
 
@@ -186,33 +153,25 @@ void cBoltOnFXInterface::clearEntries()
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/lensfx", cBoltOnFXInterface__cBoltOnFXInterface);
+INCLUDE_ASM("visualfx/lensfx", _$_18cBoltOnFXInterface);
 #ifdef SKIP_ASM
-extern void* cBoltOnFXInterface_vtbl[];
 extern "C" void cAttachedEmitterFX_deleteEmitter(cAttachedEmitterFX* owner, int id);
-void operator_delete(int* ptr);
 
 /**
  * Destroys a bolt-on effect set: releases every attached emitter it still holds, then frees the object when asked.
  *
- * Re-installs the vtable cBoltOnFXInterface_vtbl, releases each used entry's emitter from the owner (+0xC) with cAttachedEmitterFX_deleteEmitter and
- * marks it free, then frees the object with operator_delete when bit 0 of @p flags is set. It is the destructor slot of
+ * Releases each used entry's emitter from the owner with cAttachedEmitterFX_deleteEmitter and marks it free; g++
+ * re-installs cBoltOnFXInterface_vtbl first and frees the object when asked. It is the destructor slot of
  * cBoltOnFXInterface_vtbl.
- *
- * @param flags  g++ destructor flags; bit 0 frees the object
  */
-extern "C" void cBoltOnFXInterface__cBoltOnFXInterface(cBoltOnFXInterface* self, int flags)
+cBoltOnFXInterface::~cBoltOnFXInterface()
 {
-    self->mVtbl = cBoltOnFXInterface_vtbl;
     int i;
     for (i = 0; i < 15; i++) {
-        if (self->mEntries[i].mEmitter != tBoltOnFXEntry::kNoEmitter) {
-            cAttachedEmitterFX_deleteEmitter(self->mAttachedEmitterFX, self->mEntries[i].mEmitter);
-            self->mEntries[i].mEmitter = tBoltOnFXEntry::kNoEmitter;
+        if (mEntries[i].mEmitter != tBoltOnFXEntry::kNoEmitter) {
+            cAttachedEmitterFX_deleteEmitter(mAttachedEmitterFX, mEntries[i].mEmitter);
+            mEntries[i].mEmitter = tBoltOnFXEntry::kNoEmitter;
         }
-    }
-    if (flags & 1) {
-        operator_delete((int*)self);
     }
 }
 #endif

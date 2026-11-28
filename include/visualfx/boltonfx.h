@@ -1,5 +1,6 @@
 #ifndef VISUALFX_BOLTONFX_H
 #define VISUALFX_BOLTONFX_H
+#pragma interface
 
 // cBoltOnFXInterface: a rider's (or a front-end character's) bolt-on effect set - the attached particle emitters its
 // equipment ("bolts": board, outfit and accessory parts) carries. It keeps up to 15 emitters, each created on an item
@@ -10,16 +11,16 @@
 // (0x2EC9D0..0x2ECFA0).
 // Class name: [R] the allocation tag "cBoltOnFXInterface" (cRider_cRider and cFERider_init: cMemMan_alloc(200,
 // "cBoltOnFXInterface") + its constructor) and the preview's vtable _vt$18cBoltOnFXInterface (builds/x/v2: its slot 1
-// matches cBoltOnFXInterface__cBoltOnFXInterface).
+// matches _$_18cBoltOnFXInterface).
 //
 // Size 0xC8 [R] (cMemMan_alloc(200, ...)). No base class; the class declares a virtual destructor, so g++ 2.95 puts
-// the vptr after its data, at +0xC4. Vtable cBoltOnFXInterface_vtbl (1 slot: the destructor cBoltOnFXInterface__cBoltOnFXInterface), stored by both
+// the vptr after its data, at +0xC4. Vtable cBoltOnFXInterface_vtbl (1 slot: the destructor _$_18cBoltOnFXInterface), stored by both
 // constructors and the destructor.
 // Owners: cRider::mBoltOnFX (+0x890, ai/rider.h; built with the rider's mAttachedEmitterFX), cFERider::mpBoltOnFX
 // (+0xC74, fe/ferider.h). Each frame cRider_updateSplitMiscFX / cFERider_update call cBoltOnFXInterface_updateIfDirty (rebuild when dirty).
 //
-// A FLAT layout, like main/game.h. Evidence tags:
-//   [R] the constructors cBoltOnFXInterface_cBoltOnFXInterface (rider) / cBoltOnFXInterface_cBoltOnFXInterface1 (front-end character id), the destructor cBoltOnFXInterface__cBoltOnFXInterface,
+// A real class (the vptr is g++'s, bound to cBoltOnFXInterface_vtbl by the equate below). Evidence tags:
+//   [R] the constructors cBoltOnFXInterface_cBoltOnFXInterface (rider) / cBoltOnFXInterface_cBoltOnFXInterface1 (front-end character id), the destructor _$_18cBoltOnFXInterface,
 //       the allocation;
 //   [P] the preview's assert strings (member names);
 //   [U] how retail code uses the field.
@@ -37,9 +38,11 @@ struct tBoltOnFXEntry {
     // cBoltOnFXInterface_rebuild treat it as no emitter.
     enum { kNoEmitter = -1 };
     int mEmitter;   // 0x0 (our name) the cAttachedEmitterFX emitter index, -1 = free: [U] cBoltOnFXInterface_createEntry stores
-                    //     cAttachedEmitterFX_createEmitter's result; cBoltOnFXInterface__cBoltOnFXInterface / cBoltOnFXInterface_rebuild release it with cAttachedEmitterFX_deleteEmitter
+                    //     cAttachedEmitterFX_createEmitter's result; _$_18cBoltOnFXInterface / cBoltOnFXInterface_rebuild release it with cAttachedEmitterFX_deleteEmitter
     int mItem;      // 0x4 (our name) the item (attach point) id: [U] cBoltOnFXInterface_createEntry stores, cBoltOnFXInterface_findOrCreateEntry matches
     int mKind;      // 0x8 (our name) the particle effect kind: [U] cBoltOnFXInterface_createEntry stores, cBoltOnFXInterface_findOrCreateEntry matches
+
+    tBoltOnFXEntry() __asm__("tBoltOnFXEntry_tBoltOnFXEntry__FPv");
 };
 
 struct cBoltOnFXInterface {
@@ -55,19 +58,23 @@ struct cBoltOnFXInterface {
                                             //      [U] passed to cAttachedEmitterFX_createEmitter / cAttachedEmitterFX_deleteEmitter (create / release)
     tBoltOnFXEntry mEntries[15];            // 0x10 (our name) [R] ctors construct 15 (tBoltOnFXEntry_tBoltOnFXEntry) and free them
                                             //      (cBoltOnFXInterface_clearEntries); [U] cBoltOnFXInterface_findOrCreateEntry / cBoltOnFXInterface_createEntry / cBoltOnFXInterface_rebuild /
-                                            //      cBoltOnFXInterface__cBoltOnFXInterface walk 15; [P] "Ran out of bolt on emitters"
-    void** mVtbl;                           // 0xC4 [R] cBoltOnFXInterface_vtbl (_vt$18cBoltOnFXInterface), stored by the ctors / dtor
+                                            //      _$_18cBoltOnFXInterface walk 15; [P] "Ran out of bolt on emitters"
+    //   the vptr 0xC4 [R] cBoltOnFXInterface_vtbl (_vt$18cBoltOnFXInterface), stored by the ctors / dtor
 
     // Methods bound to their retail symbols by asm labels.
-    void* cBoltOnFXInterface1(int* charIdPtr, cAttachedEmitterFX* emitterOwner)
+    cBoltOnFXInterface(cRider* rider, cAttachedEmitterFX* emitterOwner)
+        __asm__("cBoltOnFXInterface_cBoltOnFXInterface");
+    cBoltOnFXInterface(int* charIdPtr, cAttachedEmitterFX* emitterOwner)
         __asm__("cBoltOnFXInterface_cBoltOnFXInterface1");
-
-    // Methods bound to their retail symbols by asm labels.
+    virtual ~cBoltOnFXInterface();          // 1 (_$_18cBoltOnFXInterface)
     void clearEntries() __asm__("cBoltOnFXInterface_clearEntries");
     int findOrCreateEntry(int kind, int itemId) __asm__("cBoltOnFXInterface_findOrCreateEntry");
     int createEntry(int x, int y) __asm__("cBoltOnFXInterface_createEntry");
     void rebuild() __asm__("cBoltOnFXInterface_rebuild");
     void updateIfDirty() __asm__("cBoltOnFXInterface_updateIfDirty");
+    // Marks the set dirty (rebuilt by the next updateIfDirty); inline ([R] the out-of-line copy
+    // cBoltOnFXInterface_BoltOnsHaveBeenUpdated; cFERider_updateAnimModelParts inlines it).
+    void BoltOnsHaveBeenUpdated() { mDirty = 1; }
 };
 
 CHECK_OFFSET(tBoltOnFXEntry, mEmitter, 0x0);
@@ -80,7 +87,7 @@ CHECK_OFFSET(cBoltOnFXInterface, mpRider, 0x04);
 CHECK_OFFSET(cBoltOnFXInterface, mpCharId, 0x08);
 CHECK_OFFSET(cBoltOnFXInterface, mAttachedEmitterFX, 0x0C);
 CHECK_OFFSET(cBoltOnFXInterface, mEntries, 0x10);
-CHECK_OFFSET(cBoltOnFXInterface, mVtbl, 0xC4);
 CHECK_SIZE(cBoltOnFXInterface, 0xC8);
+__asm__("_vt$18cBoltOnFXInterface = cBoltOnFXInterface_vtbl");   // g++'s name for the retail vtable
 
 #endif /* VISUALFX_BOLTONFX_H */

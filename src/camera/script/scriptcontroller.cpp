@@ -36,7 +36,6 @@ INCLUDE_ASM("camera/script/scriptcontroller", cScriptCameraController_cScriptCam
 extern "C" void* cCameraController_cCameraController(void* self, void* arg);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cScriptObjCamera_cScriptObjCamera(void* mem, void* script);
-extern "C" void cScriptObject_InitScriptObject(void* p);
 // PORT: operator_new__FUi takes (size, tag, flags, align) here.
 void* operator_new_K2(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern void* cScriptCameraController_vtbl[];
@@ -47,8 +46,8 @@ extern char str_ScriptObjCam[];
  * Constructs the script camera controller with its two ScriptObjCam objects.
  *
  * The second argument is really the view index (cCamera_cCamera passes it; On Tour: viewIndex): it goes to
- * each ScriptObjCam (cScriptObjCamera_cScriptObjCamera, 0x80 bytes), which is then set up by cScriptObject_InitScriptObject. Type 3, not active
- * (+0x18 = 0).
+ * each ScriptObjCam (cScriptObjCamera_cScriptObjCamera, 0x80 bytes), which then registers itself (InitScriptObject).
+ * Type 3, not active (+0x18 = 0).
  *
  * @param script  the view index (misnamed)
  * @param camera  the owning cCamera
@@ -64,7 +63,7 @@ extern "C" void* cScriptCameraController_cScriptCameraController(cScriptCameraCo
     for (i = 0; i < 2; i++) {
         void** slot = (void**)((i << 2) + (int)self->ScriptObj);
         *slot = cScriptObjCamera_cScriptObjCamera(cMemMan_alloc(0x80, str_ScriptObjCam, 0, 0), script);
-        cScriptObject_InitScriptObject(self->ScriptObj[i]);
+        self->ScriptObj[i]->InitScriptObject();
     }
     self->IsActive = 0;
     return ((void*)self);
@@ -74,24 +73,16 @@ extern "C" void* cScriptCameraController_cScriptCameraController(cScriptCameraCo
 //100%
 INCLUDE_ASM("camera/script/scriptcontroller", cScriptCameraController__cScriptCameraController);
 #ifdef SKIP_ASM
-extern "C" void cScriptObject_DeInitScriptObject(void* p);
 extern "C" void cCameraController__cCameraController(void* self, int flags) __asm__("_$_17cCameraController");
 void cMemMan_free(void* p);
 extern void* cScriptCameraController_vtbl[];
-
-class cScrCamScriptK2 {
-public:
-    char pad_0x00[0xC];
-    // vptr at 0xC
-    virtual ~cScrCamScriptK2();
-};
 
 /**
  * Destroys a script camera controller: releases its two script objects, then runs the cCameraController
  * destructor.
  *
  * Stores the vtable at +0x14; each of the two script objects in the array at +0x1C (On Tour ScriptObj) is
- * de-initialised with cScriptObject_DeInitScriptObject() and deleted, then the array itself is freed.
+ * de-initialised (DeInitScriptObject) and deleted, then the array itself is freed.
  *
  * @param flags  g++ destructor flags, passed to cCameraController__cCameraController()
  */
@@ -100,8 +91,8 @@ extern "C" void cScriptCameraController__cScriptCameraController(cScriptCameraCo
     int i;
     self->mVtbl = cScriptCameraController_vtbl;
     for (i = 0; i < 2; i++) {
-        cScriptObject_DeInitScriptObject(((cScrCamScriptK2*)self->ScriptObj[i]));
-        delete ((cScrCamScriptK2*)self->ScriptObj[i]);
+        self->ScriptObj[i]->DeInitScriptObject();
+        delete self->ScriptObj[i];
     }
     if (self->ScriptObj != 0)
         cMemMan_free(self->ScriptObj);

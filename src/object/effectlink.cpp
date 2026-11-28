@@ -365,9 +365,6 @@ INCLUDE_ASM("object/effectlink", cDynamicParticleModifier_cDynamicParticleModifi
 #ifdef SKIP_ASM
 extern "C" void* cEffectModifier_cEffectModifier(cEffectModifier* self, int a1);
 extern "C" void* cBaseClass_DynamicEmitter_cBaseClass_DynamicEmitter(void* self);
-extern "C" void cBaseClass_DynamicEmitter_setupEmitter(void* self, void* target, float t);
-struct sEffectLink5EF8;
-extern "C" void cDynamicParticleModifier_updatePosition(cDynamicParticleModifier* self);
 extern int cDynamicParticleModifier_DynamicParticleCount;
 extern void* cDynamicParticleModifier_vtbl[];
 extern void* cDynamicEmitter_vtbl[];
@@ -401,7 +398,7 @@ cDynamicParticleModifier* cDynamicParticleModifier::cDynamicParticleModifier1(tP
     cEffectModifier_cEffectModifier((cEffectModifier*)this, owner);
     VPTR_OF(cEffectLink, this) = cDynamicParticleModifier_vtbl;
     cBaseClass_DynamicEmitter_cBaseClass_DynamicEmitter(((char*)&Emitter));
-    Emitter.mVtbl = cDynamicEmitter_vtbl;
+    VPTR_AT(&Emitter, cBaseClass_DynamicEmitter::kVptrOffset) = cDynamicEmitter_vtbl;
     ParticleData = (tParticleData*)particleDesc;
     Mesh = bone;
     Offset = *pos;
@@ -410,7 +407,7 @@ cDynamicParticleModifier* cDynamicParticleModifier::cDynamicParticleModifier1(tP
     particleDesc->VelX = 0.0f;
     particleDesc->VelY = 0.0f;
     particleDesc->VelZ = 0.0f;
-    cBaseClass_DynamicEmitter_setupEmitter(((char*)&Emitter), ParticleData, -1.0f);
+    Emitter.setupEmitter(ParticleData, -1.0f);
     updatePosition();
     cDynamicParticleModifier_DynamicParticleCount++;
     Complete = 0;
@@ -422,8 +419,6 @@ cDynamicParticleModifier* cDynamicParticleModifier::cDynamicParticleModifier1(tP
 INCLUDE_ASM("object/effectlink", cDynamicParticleModifier_cDynamicParticleModifier);
 #ifdef SKIP_ASM
 void* operator_new1(int size);
-extern "C" void cBaseClass_DynamicEmitter_readFromReplayFrame(void* self, cBxReplayFrame* stream);
-extern "C" void cBaseClass_DynamicEmitter_updateBASE(void* sub, void* a, void* b, int flag, float dt);
 
 
 /**
@@ -448,15 +443,15 @@ extern "C" cDynamicParticleModifier* cDynamicParticleModifier_cDynamicParticleMo
     VPTR_OF(cEffectLink, self) = cDynamicParticleModifier_vtbl;
     void* data = &self->Mesh;
     cBaseClass_DynamicEmitter_cBaseClass_DynamicEmitter(((char*)&self->Emitter));
-    self->Emitter.mVtbl = cDynamicEmitter_vtbl;
+    VPTR_AT(&self->Emitter, cBaseClass_DynamicEmitter::kVptrOffset) = cDynamicEmitter_vtbl;
     stream->read((char*)data, 80);
     if (self->Complete == 0) {
         void* particleData = operator_new1(216);
         self->ParticleData = (tParticleData*)((tParticleData*)particleData);
         stream->read((char*)particleData, 216);
-        cBaseClass_DynamicEmitter_setupEmitter(((char*)&self->Emitter), self->ParticleData, -1.0f);
-        cBaseClass_DynamicEmitter_readFromReplayFrame(((char*)&self->Emitter), stream);
-        cBaseClass_DynamicEmitter_updateBASE(((char*)&self->Emitter), &self->Pos, &self->Vel, 1, 0.01666666753590107f);
+        self->Emitter.setupEmitter(self->ParticleData, -1.0f);
+        self->Emitter.readFromReplayFrame(stream);
+        self->Emitter.updateBASE(&self->Pos, &self->Vel, 1, 0.01666666753590107f);
     } else {
         self->ParticleData = 0;
     }
@@ -470,12 +465,11 @@ INCLUDE_ASM("object/effectlink", _$_24cDynamicParticleModifier);
 #ifdef SKIP_ASM
 extern int cDynamicParticleModifier_DynamicParticleCount;
 void operator_delete(int*);
-extern "C" void cBaseClass_DynamicEmitter__cBaseClass_DynamicEmitter(void* self, int flags);
 
 /**
- * Destroys a dynamic particle modifier: frees its 0xD8-byte particle buffer, decrements the live count
- * (cDynamicParticleModifier_DynamicParticleCount) and destroys the embedded dynamic emitter; the cEffectModifier part
- * does the rest and frees it when asked.
+ * Destroys a dynamic particle modifier: frees its 0xD8-byte particle buffer and decrements the live count
+ * (cDynamicParticleModifier_DynamicParticleCount); g++ then destroys the embedded dynamic emitter (flags 2) and the
+ * cEffectModifier part, which frees it when asked.
  */
 cDynamicParticleModifier::~cDynamicParticleModifier()
 {
@@ -484,7 +478,6 @@ cDynamicParticleModifier::~cDynamicParticleModifier()
         operator_delete(buf);
     }
     cDynamicParticleModifier_DynamicParticleCount--;
-    cBaseClass_DynamicEmitter__cBaseClass_DynamicEmitter(&Emitter, 2);
 }
 #endif
 
@@ -552,9 +545,6 @@ void cDynamicParticleModifier::updatePosition()
 //100%
 INCLUDE_ASM("object/effectlink", cDynamicParticleModifier_update);
 #ifdef SKIP_ASM
-struct sEffectLink5EF8;
-extern "C" void cDynamicParticleModifier_updatePosition(cDynamicParticleModifier* self);
-extern "C" void cBaseClass_DynamicEmitter_updateBASE(void* sub, void* a, void* b, int flag, float dt);
 
 /**
  * Advances a dynamic particle effect by one 1/60 s step and marks it finished when it is done.
@@ -571,18 +561,18 @@ void cDynamicParticleModifier::update()
     }
     updatePosition();
     if (Fade > 0) {
-        float* sub = (float*)(&Emitter);
+        cDynamicEmitter* emitter = &Emitter;
         if (Emitter.m_enabledCount > 0) {
-            cBaseClass_DynamicEmitter_updateBASE(sub, &Pos, &Vel, 0, 0.01666666753590107f);
+            emitter->updateBASE(&Pos, &Vel, 0, 0.01666666753590107f);
             return;
         }
     } else {
-        float* sub = (float*)(&Emitter);
+        cDynamicEmitter* emitter = &Emitter;
         if (Emitter.Duration < 0.0f) {
-            cBaseClass_DynamicEmitter_updateBASE(sub, &Pos, &Vel, 1, 0.01666666753590107f);
+            emitter->updateBASE(&Pos, &Vel, 1, 0.01666666753590107f);
             return;
         }
-        cBaseClass_DynamicEmitter_updateBASE(sub, &Pos, &Vel, 1, 0.01666666753590107f);
+        emitter->updateBASE(&Pos, &Vel, 1, 0.01666666753590107f);
         if (!(Emitter.Duration <= 0.0f)) {
             return;
         }
@@ -609,7 +599,6 @@ void cDynamicParticleModifier::fadeEffect()
 //100%
 INCLUDE_ASM("object/effectlink", cDynamicParticleModifier_render);
 #ifdef SKIP_ASM
-extern "C" void cDynamicEmitter_render(void*, int);
 
 /**
  * Renders the dynamic particle modifier's emitter unless the effect has finished.
@@ -620,7 +609,7 @@ extern "C" void cDynamicEmitter_render(void*, int);
 void cDynamicParticleModifier::render()
 {
     if (Complete == 0) {
-        cDynamicEmitter_render((char*)&Emitter, 7);
+        Emitter.render(7);
     }
 }
 #endif
@@ -629,7 +618,6 @@ void cDynamicParticleModifier::render()
 INCLUDE_ASM("object/effectlink", cDynamicParticleModifier_writeToReplayFrame);
 #ifdef SKIP_ASM
 
-extern "C" void cBaseClass_DynamicEmitter_writeToReplayFrame(void* self, void* stream);
 
 /**
  * Writes a dynamic particle modifier's state to a replay frame.
@@ -645,7 +633,7 @@ void cDynamicParticleModifier::writeToReplayFrame(cBxReplayFrame* stream)
     stream->write((const char*)&Mesh, 80);
     if (Complete == 0) {
         stream->write((const char*)ParticleData, 216);
-        cBaseClass_DynamicEmitter_writeToReplayFrame((char*)&Emitter, stream);
+        Emitter.writeToReplayFrame(stream);
     }
 }
 #endif

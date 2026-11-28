@@ -10,6 +10,7 @@
 #include "world/worldview.h"
 #include "object/flexbridgenode.h"
 #include "object/flexrailnode.h"
+#include "render/simpletube.h"
 #include "render/ps2graphicsman.h"
 #include "world/world.h"
 #include "replay/bxreplayframe.h"
@@ -1106,8 +1107,8 @@ void cFlexBridgeNode::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/flexbridgenode", cFlexRailNode_cFlexRailNode);
 #ifdef SKIP_ASM
-extern "C" void* cSimpleTube_cSimpleTube(void* self, int n);
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
+// EA's placement form of operator new (bx/memman: the tagged cMemMan allocation).
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
 extern char str_FlexNodeMats[];
@@ -1125,8 +1126,7 @@ struct tFlexNodeMat : public t4Matrix {
  *
  * Runs the record constructor cInstanceNode_cInstanceNode1, installs the flex-rail vtable cFlexRailNode_vtbl, sets RailFlags (+0x24) from def
  * +0x44 and NumNodes (+0x20) to the number of the 8 instance ids (def +0x4..+0x20) that are not -1. Allocates NumNodes
- * - 1 segment matrices ("FlexNodeMats", +0x50) and a "Tube" object (+0x58) built by cSimpleTube_cSimpleTube with NumNodes * 8 -
- * 9.
+ * - 1 segment matrices ("FlexNodeMats", +0x50) and a "Tube" cSimpleTube (+0x58) with NumNodes * 8 - 9 segments.
  *
  * @param nodeType  node type (20 float rail, 21 spring rail)
  * @param instRecord  rail instance record
@@ -1145,7 +1145,7 @@ cFlexRailNode::cFlexRailNode(tObjNodeType nodeType, tInstanceRecord* instRecord,
     }
     t4Matrix** segs = &Mats;
     *segs = new (str_FlexNodeMats, 0x20000000, 0) tFlexNodeMat[NumNodes - 1];
-    Tube = (cSimpleTube*)cSimpleTube_cSimpleTube(cMemMan_alloc(0xC, str_Tube_b, 0x20000000, 0), NumNodes * 8 - 9);
+    Tube = new (str_Tube_b, 0x20000000, 0) cSimpleTube(NumNodes * 8 - 9);
 }
 #endif
 
@@ -1169,7 +1169,7 @@ cFlexRailNode::cFlexRailNode(int bucket, cBxReplayFrame* stream) : cInstanceNode
     t4Matrix** segs = &Mats;
     stream->read((char*)&NumNodes, 0x30);
     *segs = new (str_FlexNodeMats, 0x20000000, 0) tFlexNodeMat[NumNodes - 1];
-    Tube = (cSimpleTube*)cSimpleTube_cSimpleTube(cMemMan_alloc(0xC, str_Tube_b, 0x20000000, 0), NumNodes * 8 - 9);
+    Tube = new (str_Tube_b, 0x20000000, 0) cSimpleTube(NumNodes * 8 - 9);
 }
 #endif
 
@@ -1189,11 +1189,7 @@ cFlexRailNode::~cFlexRailNode()
     if (buf != 0) {
         cMemMan_free(buf);
     }
-    void* obj = Tube;
-    if (obj != 0) {
-        sVEntry<void(void*, int)>* vt = *(sVEntry<void(void*, int)>**)obj;
-        vt[1].fn(vthis(obj, vt[1]), 3);
-    }
+    delete Tube;
 }
 #endif
 

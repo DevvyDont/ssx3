@@ -4996,16 +4996,13 @@ void* cTransitionObj_cTransitionObj(void* self);
 extern "C" void cTransitionMan_StartTransition(void* self, int a1, void* a2, void* a3, float f0, float f1, float f2, int a4, void* a5);
 extern void* cFade_TObj_vtbl[];
 
-
-
-// PORT: the wake-fx pool allocator ignores its argument; callers pass the object size.
-extern "C" void* cTransitionObj_operator_new_sz(unsigned size) __asm__("cTransitionObj_operator_new");
-
+// The white fades are built by hand: retail fills their colour after the allocation, straight into the
+// constructor's argument (EA's inline tARGB(a, r, g, b), which our tARGB lacks).
 static inline cFade_TObj* initFx_12F230(cFade_TObj* p, const tARGB& col)
 {
     cTransitionObj_cTransitionObj(p);
-    p->mVtbl = cFade_TObj_vtbl;
-    (*(&p->mColour)) = col;
+    VPTR_AT(p, 0) = cFade_TObj_vtbl;
+    p->mColour = col;
     return p;
 }
 
@@ -5028,14 +5025,14 @@ void cResetControl::gainFocus()
         cTransitionMan* obj = (cTransitionMan*)cGame_getTransitionMan(SSXApp->Game, mRider->mViewIndex);
         if (obj->mbPlayingTransition)
             cTransitionMan_EndTransition(obj);
-        cFade_TObj* firstFade = (cFade_TObj*)cTransitionObj_operator_new_sz(20);
+        cFade_TObj* firstFade = (cFade_TObj*)cTransitionObj::operator new(sizeof(cFade_TObj));
         tARGB ca;
         ca.A = 1.0f;
         ca.R = 1.0f;
         ca.G = 1.0f;
         ca.B = 1.0f;
         initFx_12F230(firstFade, ca);
-        cFade_TObj* secondFade = (cFade_TObj*)cTransitionObj_operator_new_sz(20);
+        cFade_TObj* secondFade = (cFade_TObj*)cTransitionObj::operator new(sizeof(cFade_TObj));
         tARGB cb;
         cb.A = 1.0f;
         cb.R = 1.0f;

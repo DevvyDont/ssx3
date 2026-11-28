@@ -13,6 +13,7 @@
 #include "visualfx/snowfall.h"
 #include "visualfx/lensfx.h"
 #include "visualfx/transitionman.h"
+#include "visualfx/transitionobj.h"
 #include "be/beintnewrace.h"
 #include "visualfx/snowbox.h"
 #include "ai/riderhandler.h"
@@ -1815,10 +1816,16 @@ INCLUDE_ASM("visualfx/boardwakefx", cDynamicSprayFX_reinitEmitters);
 #ifdef SKIP_ASM
 
 
+// One of the ten spray settings (0xE8 bytes): an emitter's particle data, then four velocity scales (names ours).
+struct cDynamicSprayFX_reinitEmitters_sSpray {
+    tParticleData mParticleData;    // 0x00
+    float mVelocityScales[4];       // 0xD8
+};
+
 struct cDynamicSprayFX_reinitEmitters_sFx {
     char pad0[0x28];
     cDynamicColourEmitter* elems;     // 0x28
-    char* data;                     // 0x2C
+    cDynamicSprayFX_reinitEmitters_sSpray* data; // 0x2C
     char pad30[0x60 - 0x30];
     int mbReinitEmitters;           // 0x60
 };
@@ -1834,8 +1841,7 @@ extern "C" void cDynamicSprayFX_reinitEmitters(cDynamicSprayFX_reinitEmitters_sF
 {
     int i;
     for (i = 0; i < 10; i++) {
-        sVEntry<void(void*, void*, float)>* vt = ((sVEntry<void (void*, void*, float)>*)self->elems[i].mVtbl);
-        vt[3].fn(vthis(&self->elems[i], vt[3]), self->data + i * 232, self->elems[i].m_emitter.SeedX0);
+        self->elems[i].setupEmitter(&self->data[i].mParticleData, self->elems[i].m_emitter.SeedX0);
     }
     self->mbReinitEmitters = 0;
 }
@@ -3491,8 +3497,6 @@ void cDynamicSprayFX::selectEmittersForLOD()
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cDynamicSprayFX_tuneBurstEmitters);
 #ifdef SKIP_ASM
-struct sWakeVt26B8 { short delta; short index; void (*fn)(void*, void*, float); };
-
 /**
  * Tunes the burst emitters 5 and 6 for a player or a computer rider and re-initialises them.
  *
@@ -3524,15 +3528,11 @@ void cDynamicSprayFX::tuneBurstEmitters()
     }
     {
         cDynamicColourEmitter* emitters = mEmitters;
-        cDynamicColourEmitter* emitter = &emitters[5];
-        sWakeVt26B8* vt = (sWakeVt26B8*)emitters[5].mVtbl;
-        vt[3].fn(vthis(emitter, vt[3]), (char*)(this)->mSprayData + 0x488, emitters[5].m_emitter.SeedX0);
+        emitters[5].setupEmitter((tParticleData*)((char*)mSprayData + 0x488), emitters[5].m_emitter.SeedX0);
     }
     {
         cDynamicColourEmitter* emitters = mEmitters;
-        cDynamicColourEmitter* emitter = &emitters[6];
-        sWakeVt26B8* vt = (sWakeVt26B8*)emitters[6].mVtbl;
-        vt[3].fn(vthis(emitter, vt[3]), (char*)(this)->mSprayData + 0x570, emitters[6].m_emitter.SeedX0);
+        emitters[6].setupEmitter((tParticleData*)((char*)mSprayData + 0x570), emitters[6].m_emitter.SeedX0);
     }
 }
 #endif
@@ -4730,81 +4730,56 @@ void cPlayerIndicatorFX::render()
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cTransitionMan_cTransitionMan);
 #ifdef SKIP_ASM
-extern "C" void* cObjNode_cObjNode1(void* self, void* a1);
-extern "C" void* cScriptObjTransition_cScriptObjTransition(void* self);
-extern "C" void cScriptObject_InitScriptObject(void* self);
-extern "C" void cTransitionObj_InitializeBuffers(void);
-extern void* cTransitionMan_cScriptObjTransition_vtbl[];
-extern void* cTransitionMan_vtbl[];
-
 /**
  * Constructs the screen transition manager for one view.
  *
- * Runs cObjNode_cObjNode1 with the bucket and the script-object constructor (cScriptObjTransition_cScriptObjTransition) on +0x10, stores the view
- * index at +0x74, zeroes the transition fields, sets the vtables (cTransitionMan_cScriptObjTransition_vtbl at +0x1C, cTransitionMan_vtbl at +0xC) and
- * the screen-grab handle at +0x6C to -1, then calls cTransitionObj_InitializeBuffers and cScriptObject_InitScriptObject on the script object.
+ * Runs the cObjNode constructor with the bucket and the cScriptObjTransition one on its script part (+0x10), stores
+ * the view index, zeroes the transition fields, frees the screen-grab handle (texture id -1), then frees the
+ * transition object buffers (cTransitionObj::InitializeBuffers) and registers the script object (InitScriptObject).
  *
  * @param bucket  object bucket for the node (On Tour bucket)
  * @param viewIndex  the view it serves (On Tour viewIndex)
- * @return this
  */
-extern "C" void* cTransitionMan_cTransitionMan(cTransitionMan* self, void* bucket, int viewIndex)
+cTransitionMan::cTransitionMan(int bucket, int viewIndex) : cObjNode(bucket)
 {
-    cObjNode_cObjNode1(self, bucket);
-    cScriptObjTransition_cScriptObjTransition((char*)&self->mObjType);
-    self->mViewIndex = viewIndex;
-    self->mNumPause = 0;
-    self->mbPlayingTransition = 0;
-    self->mTransitionIn = 0;
-    self->mTransitionOut = 0;
-    self->mUsingScreenGrab = 0;
-    self->mRequestingScreenGrab = 0;
-    self->mScreenGrabHandle.mMemory = 0;
-    self->mExternalTimePercentage = 0;
-    self->mCurrentInitiator = 0;
-    self->mRequestingDelete = 0;
-    self->mRequestDeleteFrame = 0;
-    self->mScriptVtbl = cTransitionMan_cScriptObjTransition_vtbl;
-    VPTR_OF(cObjNode, self) = cTransitionMan_vtbl;
-    self->mScreenGrabHandle.mTextureId = -1;
-    cTransitionObj_InitializeBuffers();
-    cScriptObject_InitScriptObject((char*)&self->mObjType);
-    return ((void*)self);
+    mViewIndex = viewIndex;
+    mNumPause = 0;
+    mbPlayingTransition = 0;
+    mTransitionIn = 0;
+    mTransitionOut = 0;
+    mUsingScreenGrab = 0;
+    mRequestingScreenGrab = 0;
+    mScreenGrabHandle.mMemory = 0;
+    mExternalTimePercentage = 0;
+    mCurrentInitiator = eTransitionInitiator_Invalid;
+    mRequestingDelete = 0;
+    mRequestDeleteFrame = 0;
+    mScreenGrabHandle.mTextureId = tScreenGrabHandle::kNoScreenGrab;
+    cTransitionObj::InitializeBuffers();
+    InitScriptObject();
 }
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/boardwakefx", cTransitionMan__cTransitionMan);
+INCLUDE_ASM("visualfx/boardwakefx", _$_14cTransitionMan);
 #ifdef SKIP_ASM
-extern char* cGraphicsMan_TheGraphicsMan_boardwakefx __asm__("cGraphicsMan_TheGraphicsMan");
-extern "C" void cTransitionMan_EndTransition(cTransitionMan* self);
-extern "C" void cScriptObject_DeInitScriptObject(void* self);
-extern "C" void cScriptObject__cScriptObject(void* self, int flags) __asm__("_$_13cScriptObject");
-extern "C" void cObjNode__cObjNode(void* self, int flags) __asm__("_$_8cObjNode");
-
 /**
  * Destroys a transition manager: ends the transition and releases its held texture.
  *
- * The texture at +0x68 goes back through graphics manager slot 60. It then shuts down and destroys the script
- * object part (+0x10) and runs the cObjNode destructor.
- *
- * @param self   the transition manager
- * @param flags  g++ destructor flags, passed on (bit 0 frees the object)
+ * A screen grab still waiting for release (mRequestingDelete) goes back through the graphics manager
+ * (RemoveScreenGrabTexture). It then deregisters the script object (DeInitScriptObject) through the script-part
+ * pointer it took first; g++ runs the cScriptObjTransition / cScriptObject and cObjNode destructors after the body.
  */
-extern "C" void cTransitionMan__cTransitionMan(cTransitionMan* self, int flags)
+cTransitionMan::~cTransitionMan()
 {
-    self->mScriptVtbl = cTransitionMan_cScriptObjTransition_vtbl;
-    VPTR_OF(cObjNode, self) = cTransitionMan_vtbl;
-    char* scriptObj = (char*)&self->mObjType;
-    self->EndTransition();
-    if (self->mRequestingDelete != 0) {
+    cScriptObjTransition* scriptObject = this;
+    EndTransition();
+    if (mRequestingDelete != 0) {
         cPS2GraphicsMan* obj = cGraphicsMan_TheGraphicsMan;
-        obj->RemoveScreenGrabTexture(self->mScreenGrabHandle);
-        self->mRequestingDelete = 0;
+        obj->RemoveScreenGrabTexture(mScreenGrabHandle);
+        mRequestingDelete = 0;
     }
-    cScriptObject_DeInitScriptObject(scriptObj);
-    cScriptObject__cScriptObject(scriptObj, 0);
-    cObjNode__cObjNode(self, flags);
+    scriptObject->DeInitScriptObject();
 }
 #endif
 
@@ -4825,8 +4800,8 @@ extern "C" bool cTransitionMan_StartTransition_def(void* self, int a1, void* o1,
  *
  * If a transition is active (+0x44) it is ended first (cTransitionMan_EndTransition). The initiator goes to +0x78 and the external
  * time pointer to +0x70. With a screen grab, a 0x100 x 0x100 grab texture is requested through the graphics manager's
- * virtual slot 59 if the handle at +0x6C is unset; if it stays unset, both transition objects get their virtual slot 1
- * with 3 and the call fails. Otherwise the objects (+0x4C, +0x50) and times (+0x54..+0x5C) are stored and the
+ * virtual slot 59 if the handle at +0x6C is unset; if it stays unset, both transition objects are deleted and the
+ * call fails. Otherwise the objects (+0x4C, +0x50) and times (+0x54..+0x5C) are stored and the
  * transition is marked active from time 0.
  *
  * @param initiator  who started it (On Tour initiator)
@@ -4839,8 +4814,9 @@ extern "C" bool cTransitionMan_StartTransition_def(void* self, int a1, void* o1,
  * @param externalTimePercentage  optional float that drives the progress from outside (On Tour externalTimePercentage)
  * @return true when the transition started, false when the screen grab could not be set up
  */
-bool cTransitionMan::StartTransition(int initiator, void* transitionIn, void* transitionOut, float inTime,
-                                     float holdTime, float outTime, int useScreenGrab, float* externalTimePercentage)
+bool cTransitionMan::StartTransition(int initiator, cTransitionObj* transitionIn, cTransitionObj* transitionOut,
+                                     float inTime, float holdTime, float outTime, int useScreenGrab,
+                                     float* externalTimePercentage)
 {
     if (mbPlayingTransition != 0) {
         EndTransition();
@@ -4856,20 +4832,14 @@ bool cTransitionMan::StartTransition(int initiator, void* transitionIn, void* tr
             cPS2GraphicsMan* obj = cGraphicsMan_TheGraphicsMan;
             obj->CreateScreenGrabTexture(*(tScreenGrabHandle*)ref, 0x100, 0x100);
             if (~mScreenGrabHandle.mTextureId == 0) {
-                if (transitionIn != 0) {
-                    sVEntry<void(void*, int)>* vt = *(sVEntry<void(void*, int)>**)transitionIn;
-                    vt[1].fn(vthis(transitionIn, vt[1]), 3);
-                }
-                if (transitionOut != 0) {
-                    sVEntry<void(void*, int)>* vt = *(sVEntry<void(void*, int)>**)transitionOut;
-                    vt[1].fn(vthis(transitionOut, vt[1]), 3);
-                }
+                delete transitionIn;
+                delete transitionOut;
                 return false;
             }
         }
     }
-    mTransitionIn = (cTransitionObj*)transitionIn;
-    mTransitionOut = (cTransitionObj*)transitionOut;
+    mTransitionIn = transitionIn;
+    mTransitionOut = transitionOut;
     mfInTime = inTime;
     mfHoldTime = holdTime;
     mfOutTime = outTime;
@@ -4975,8 +4945,7 @@ extern char* cGraphicsMan_TheGraphicsMan_boardwakefx __asm__("cGraphicsMan_TheGr
  * Ends the current transition: deletes its in and out objects and resets the transition state.
  *
  * Does nothing unless a transition is active (+0x44). Clears +0x44 and the pause count (+0x40), deletes the in (+0x4C)
- * and out (+0x50) objects through their deleting destructor (virtual slot 1, flags 3) and clears both pointers and
- * +0x70. When a screen-grab handle is held (+0x6C not -1) it sets +0x7C, stores GrMan virtual slot 114's result at
+ * and out (+0x50) objects and clears both pointers and +0x70. When a screen-grab handle is held (+0x6C not -1) it sets +0x7C, stores GrMan virtual slot 114's result at
  * +0x80 and clears +0x60 and +0x64. Finally clears +0x78. Script commands, the rider and AI code, cTransitionMan_update
  * and cTransitionMan_OnEndObjectUse call it.
  */
@@ -4985,17 +4954,9 @@ void cTransitionMan::EndTransition()
     if (mbPlayingTransition != 0) {
         mbPlayingTransition = 0;
         mNumPause = 0;
-        char* object = (char*)mTransitionIn;
-        if (object != 0) {
-            sVEntry<void(void*, int)>* entry = &(*(sVEntry<void(void*, int)>**)object)[1];
-            entry->fn(vthis(object, *entry), 3);
-        }
+        delete mTransitionIn;
         mTransitionIn = 0;
-        object = (char*)mTransitionOut;
-        if (object != 0) {
-            sVEntry<void(void*, int)>* entry = &(*(sVEntry<void(void*, int)>**)object)[1];
-            entry->fn(vthis(object, *entry), 3);
-        }
+        delete mTransitionOut;
         mTransitionOut = 0;
         mExternalTimePercentage = 0;
         if (~mScreenGrabHandle.mTextureId != 0) {
@@ -5111,9 +5072,6 @@ void cWorldPainterMan_reset_47E8() __asm__("cWorldPainterMan_reset__FPv");
 
 
 
-// cTransitionObj's slot 2, Draw(float amount) (visualfx/transitionobj.h).
-typedef sVEntry<void(void*, float)> tTransitionDrawSlot;
-
 
 static inline void rsSetA47E8(cPS2GraphicsMan* ctx, int mask, int shift, int v)
 {
@@ -5198,8 +5156,7 @@ void cTransitionMan::render()
         ctx->m_pCurrentDrawState->m_textureState.m_texid[0] = -1;
     }
     if (mUsingScreenGrab == 0 || mRequestingScreenGrab == 0) {
-        tTransitionDrawSlot* ov = *(tTransitionDrawSlot**)transition; // its vptr, at 0x0
-        ov[2].fn(vthis(transition, ov[2]), clamped);
+        transition->Draw(clamped);
     }
     ctx->PopView();
     ctx->PopViewport();
@@ -5211,7 +5168,6 @@ void cTransitionMan::render()
 INCLUDE_ASM("visualfx/boardwakefx", cTransitionMan_OnStartObjectUse);
 #ifdef SKIP_ASM
 
-void cScriptObject_OnStartObjectUse(void* self);
 extern "C" cTransitionObj* cSSXScriptEngine_MakeTransitionObject(void* tbl, int mode, int id);
 extern "C" void cTransitionMan_StartTransition(void* self, int initiator, cTransitionObj* transitionIn,
                                                cTransitionObj* transitionOut, float f0, float f1, int useScreenGrab,
@@ -5223,15 +5179,17 @@ extern "C" void cTransitionMan_StartTransitionScreenGrab(cTransitionMan* self, i
 /**
  * Starts the transition a script object describes when a player starts using it.
  *
- * Calls the cScriptObject hook cScriptObject_OnStartObjectUse__FPv on the script object at +0x10. For a transition type (+0x28) other than 7
- * it makes an in and an out object with cSSXScriptEngine_MakeTransitionObject and starts a transition (initiator 2)
- * with in, hold and out times from +0x34, +0x30 and +0x2C. Type 7 starts a screen-grab transition with one object and
- * the time at +0x34. The level at +0x3C is then copied to +0x48.
+ * Runs cScriptObject's OnStartObjectUse on the script part first. For a transition (mInfo.transition) other than
+ * CrossFade (7) it makes an in and an out object with cSSXScriptEngine_MakeTransitionObject and starts a transition
+ * (initiator NIS) with the info's out, hold and in times. CrossFade starts a screen-grab transition with one object
+ * and the out time. The info's clock (mInfo.currTime) is then copied to mfCurrentTime.
+ *
+ * @param playerID  the player starting the transition (passed on to cScriptObject)
  */
-void cTransitionMan::OnStartObjectUse()
+void cTransitionMan::OnStartObjectUse(int playerID)
 {
     tScriptObjTransitionInfo* transitionInfo = (&mInfo);
-    cScriptObject_OnStartObjectUse((char*)&mObjType);
+    cScriptObjTransition::OnStartObjectUse(playerID);
     if (mInfo.transition != keScriptTransition_CrossFade) {
         cTransitionObj* transitionIn = cSSXScriptEngine_MakeTransitionObject(ScriptEngine, mInfo.transition,
                 mInfo.transitionColour);
@@ -5250,18 +5208,17 @@ void cTransitionMan::OnStartObjectUse()
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cTransitionMan_OnEndObjectUse);
 #ifdef SKIP_ASM
-void cScriptObject_OnEndObjectUse(void*);
-extern "C" void cTransitionMan_EndTransition(cTransitionMan* self);
-
 /**
  * Ends the transition when a player stops using the transition script object.
  *
- * Runs cScriptObject_OnEndObjectUse on the script object at +0x10, then cTransitionMan_EndTransition. It sits in the
- * cScriptObjTransition part's vtable (cTransitionMan_cScriptObjTransition_vtbl) right after cTransitionMan_OnStartObjectUse.
+ * Runs cScriptObject's OnEndObjectUse on the script part, then EndTransition. It sits in the cScriptObjTransition
+ * part's vtable (cTransitionMan_cScriptObjTransition_vtbl) right after cTransitionMan_OnStartObjectUse.
+ *
+ * @param playerID  the player that stops using it (passed on to cScriptObject)
  */
-void cTransitionMan::OnEndObjectUse()
+void cTransitionMan::OnEndObjectUse(int playerID)
 {
-    cScriptObject_OnEndObjectUse((char*)&mObjType);
+    cScriptObjTransition::OnEndObjectUse(playerID);
     EndTransition();
 }
 #endif
@@ -5297,7 +5254,7 @@ extern int cTransitionObj_mbBufferUsed[];
  *
  * Clears the four in-use flags at cTransitionObj_mbBufferUsed.
  */
-extern "C" void cTransitionObj_InitializeBuffers(void)
+void cTransitionObj::InitializeBuffers()
 {
     int i;
     for (i = 0; i < 4; i++) {
@@ -5322,12 +5279,13 @@ extern sWakePoolEntry* cTransitionObj_operator_new_no_warnings;
 /**
  * Allocates a transition object from the fixed pool of four buffers.
  *
- * Returns the first buffer of cTransitionObj_mBuffer whose in-use flag in cTransitionObj_mbBufferUsed is clear, marking it used, or the pointer in
- * cTransitionObj_operator_new_no_warnings when all four are taken.
+ * Returns the first buffer of cTransitionObj_mBuffer whose in-use flag in cTransitionObj_mbBufferUsed is clear,
+ * marking it used, or the pointer in cTransitionObj_operator_new_no_warnings when all four are taken.
  *
+ * @param size  the object's size (unused: every buffer holds 0x64 bytes)
  * @return the buffer for the new object
  */
-extern "C" sWakePoolEntry* cTransitionObj_operator_new(void)
+void* cTransitionObj::operator new(unsigned int size)
 {
     for (int i = 0; i < 4; i++) {
         if (cTransitionObj_mbBufferUsed[i] == 0) {
@@ -5357,7 +5315,7 @@ extern int cTransitionObj_mbBufferUsed[];
  *
  * @param memory  the object's memory (On Tour memory)
  */
-extern "C" void cTransitionObj_operator_delete(void* memory)
+void cTransitionObj::operator delete(void* memory)
 {
     int i;
     if (memory == 0) {
@@ -5372,23 +5330,17 @@ extern "C" void cTransitionObj_operator_delete(void* memory)
 }
 #endif
 
-extern void* cTransitionObj_vtbl[];
-
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cTransitionObj_cTransitionObj__FPv);
 #ifdef SKIP_ASM
 /**
- * Constructs a transition object: installs cTransitionObj_vtbl.
+ * Constructs a transition object; g++ installs cTransitionObj_vtbl.
  *
- * The wipe and circle constructors (cWipe_TObj_cWipe_TObj, cCircle_TObj_cCircle_TObj1, cCircle_TObj_cCircle_TObj), the fade object code and
- * cSSXScriptEngine_MakeTransitionObject run it as the base constructor.
- *
- * @return @p self
+ * The wipe and circle constructors (cWipe_TObj_cWipe_TObj, cCircle_TObj_cCircle_TObj1, cCircle_TObj_cCircle_TObj)
+ * and the inline cFade_TObj one run it as the base constructor.
  */
-void* cTransitionObj_cTransitionObj(void* self)
+cTransitionObj::cTransitionObj()
 {
-    VPTR_AT(self, 0) = cTransitionObj_vtbl;
-    return self;
 }
 #endif
 

@@ -1683,32 +1683,20 @@ void cFade_TObj::Draw(float amount)
 //100%
 INCLUDE_ASM("visualfx/boardtrailfx", cWipe_TObj_cWipe_TObj);
 #ifdef SKIP_ASM
-void cTransitionObj_cTransitionObj(void* self);
-extern void* cWipe_TObj_vtbl[];
-
-
 /**
  * Constructs a wipe transition object with a colour and a horizontal and vertical direction.
  *
- * Runs the cTransitionObj base constructor cTransitionObj_cTransitionObj, installs cWipe_TObj_vtbl and stores the colour (+0x4) and the
- * directions (+0x14, +0x18), which cWipe_TObj_Draw uses to slide the rectangle in.
- * cSSXScriptEngine_MakeTransitionObject builds it on 0x1C bytes with (-1, 0), (1, 0), (0, -1) or (0, 1).
+ * Runs the cTransitionObj base constructor (g++ then installs cWipe_TObj_vtbl) and stores the colour and the
+ * directions, which Draw uses to slide the rectangle in. cSSXScriptEngine_MakeTransitionObject builds it with
+ * (-1, 0), (1, 0), (0, -1) or (0, 1).
  *
  * @param colour  the colour (alpha first)
  * @param horizontalDir  horizontal direction: -1, 0 or 1
  * @param verticalDir  vertical direction: -1, 0 or 1
- * @return @p self
  */
-extern "C" cWipe_TObj* cWipe_TObj_cWipe_TObj(cWipe_TObj* self, const tARGB& colour, int horizontalDir,
-                                             int verticalDir)
+cWipe_TObj::cWipe_TObj(tARGB colour, int horizontalDir, int verticalDir)
+    : mColour(colour), mHDir(horizontalDir), mVDir(verticalDir)
 {
-    tARGB vecCopy = colour;
-    cTransitionObj_cTransitionObj(self);
-    self->mVtbl = cWipe_TObj_vtbl;
-    self->mColour = vecCopy;
-    self->mHDir = horizontalDir;
-    self->mVDir = verticalDir;
-    return (self);
 }
 #endif
 
@@ -1779,29 +1767,20 @@ void cWipe_TObj::Draw(float amount)
 //100%
 INCLUDE_ASM("visualfx/boardtrailfx", cCircle_TObj_cCircle_TObj1);
 #ifdef SKIP_ASM
-
-extern void* cCircle_TObj_vtbl[];
-
 /**
  * Constructs a circle transition object with a colour and an explicit circle centre.
  *
- * Runs the cTransitionObj base constructor cTransitionObj_cTransitionObj, installs cCircle_TObj_vtbl and stores the colour (+0x4) and
- * the centre (+0x14, +0x18) that cCircle_TObj_Draw closes the circle around. Nothing in the retail code references it;
- * cCircle_TObj_cCircle_TObj is the variant with a random centre.
+ * Runs the cTransitionObj base constructor (g++ then installs cCircle_TObj_vtbl) and stores the colour and the
+ * centre that Draw closes the circle around. Nothing in the retail code references it; cCircle_TObj_cCircle_TObj is
+ * the variant with a random centre.
  *
- * @param rect  the colour (alpha first)
- * @param posX  centre x in screen units (0..640)
- * @param posY  centre y in screen units (0..480)
- * @return @p self
+ * @param screenColour  the colour (alpha first)
+ * @param originX  centre x in screen units (0..640)
+ * @param originY  centre y in screen units (0..480)
  */
-extern "C" void* cCircle_TObj_cCircle_TObj1(cCircle_TObj* self, tARGB rect, float posX, float posY)
+cCircle_TObj::cCircle_TObj(tARGB screenColour, float originX, float originY)
+    : mScreenColour(screenColour), mOriginX(originX), mOriginY(originY)
 {
-    cTransitionObj_cTransitionObj(self);
-    *(void***)self = cCircle_TObj_vtbl;
-    *(&self->mScreenColour) = rect;
-    self->mOriginX = posX;
-    self->mOriginY = posY;
-    return ((void*)self);
 }
 #endif
 
@@ -1810,33 +1789,24 @@ INCLUDE_ASM("visualfx/boardtrailfx", cCircle_TObj_cCircle_TObj);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 unsigned int BXrand();
-// base ctor returns this; the unit declares it void
-void* cTransitionObj_cTransitionObj_r(void* self) __asm__("cTransitionObj_cTransitionObj__FPv");
-extern void* cCircle_TObj_vtbl[];
-
 
 /**
  * Constructs a circle transition object with a colour and a random circle centre.
  *
- * Runs the cTransitionObj base constructor cTransitionObj_cTransitionObj, installs cCircle_TObj_vtbl, stores the colour (+0x4) and
- * picks the centre with BXrand: x = (rand % 1000) * 0.64 (+0x14) and y = (rand % 1000) * 0.48 (+0x18), so within the
- * 640x480 screen. cSSXScriptEngine_MakeTransitionObject builds it on 0x1C bytes.
+ * Runs the cTransitionObj base constructor (g++ then installs cCircle_TObj_vtbl), stores the colour and picks the
+ * centre with BXrand: x = (rand % 1000) * 0.64 and y = (rand % 1000) * 0.48, so within the 640x480 screen.
+ * cSSXScriptEngine_MakeTransitionObject builds it.
  *
- * @param rect  the colour (alpha first)
- * @return @p self
+ * @param screenColour  the colour (alpha first)
  */
-extern "C" void* cCircle_TObj_cCircle_TObj(cCircle_TObj* self, tARGB rect)
+cCircle_TObj::cCircle_TObj(tARGB screenColour) : mScreenColour(screenColour)
 {
-    cTransitionObj_cTransitionObj_r(self);
-    *(void***)self = cCircle_TObj_vtbl;
-    self->mScreenColour = rect;
     unsigned int randX = BXrand() % 1000;
-    float* outX = (float*)(&self->mOriginX);
+    float* outX = &mOriginX;
     *outX = (float)randX * 0.64000004529953f;
     unsigned int randY = BXrand() % 1000;
-    float* outY = (float*)(&self->mOriginY);
+    float* outY = &mOriginY;
     *outY = (float)randY * 0.48000001907348633f;
-    return ((void*)self);
 }
 #endif
 

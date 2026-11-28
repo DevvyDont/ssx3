@@ -2133,10 +2133,10 @@ void cVisualEffect::deferredRender()
 INCLUDE_ASM("visualfx/worldlightman", cAvalanche_cAvalanche);
 #ifdef SKIP_ASM
 extern void* cAvalanche_vtbl[];
-extern "C" void* cAvalanche_init(void* self);
 
 /**
- * Constructs an avalanche manager: installs cAvalanche_vtbl and runs cAvalanche_init.
+ * Constructs an avalanche manager: installs cAvalanche_vtbl and runs init; the out-of-line copy of the inline
+ * cAvalanche constructor.
  *
  * Nothing in the retail code references it.
  *
@@ -2144,8 +2144,8 @@ extern "C" void* cAvalanche_init(void* self);
  */
 extern "C" void* cAvalanche_cAvalanche(cAvalanche* self)
 {
-    *(void***)self = cAvalanche_vtbl;
-    cAvalanche_init(self);
+    VPTR_AT(self, 0) = cAvalanche_vtbl;
+    self->cAvalanche::init();
     return ((void*)self);
 }
 #endif
@@ -3211,7 +3211,8 @@ int cCutSceneTransitionMan::GetCurrentState()
 INCLUDE_ASM("visualfx/worldlightman", cBoltOnFXInterface_BoltOnsHaveBeenUpdated);
 #ifdef SKIP_ASM
 /**
- * Stores 1 in the int at @p arg0.
+ * Stores 1 in the int at @p arg0: the out-of-line copy of the inline cBoltOnFXInterface::BoltOnsHaveBeenUpdated
+ * (the int is the set's mDirty).
  *
  * Nothing in the retail code references it.
  *
@@ -3301,7 +3302,7 @@ extern void* cVisualEffectsMan_vtbl[];
 void operator_delete(int*);
 
 /**
- * Destroys the visual effects manager base.
+ * Destroys the visual effects manager base: the out-of-line copy of the inline ~cVisualEffectsMan.
  *
  * Stores cVisualEffectsMan_vtbl back at +0x44 (the vptr) and frees the object when bit 0 of @p flags is set.
  *
@@ -3309,7 +3310,7 @@ void operator_delete(int*);
  */
 extern "C" void cVisualEffectsMan__cVisualEffectsMan(cVisualEffectsMan* self, int flags)
 {
-    self->mVtbl = cVisualEffectsMan_vtbl;
+    VPTR_OF(cVisualEffectsMan, self) = cVisualEffectsMan_vtbl;
     if (flags & 1) {
         operator_delete((int*)self);
     }

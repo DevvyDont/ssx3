@@ -1588,7 +1588,7 @@ extern "C" int cScriptObjCameraManager_SetTransitionObject(cScriptObjCameraManag
  *
  * A camera (keScriptObjectType_Camera) joins the camera manager its word at +0x7C selects; a transition
  * (keScriptObjectType_Transition) is set on the
- * camera manager its virtual slot 9 names.
+ * camera manager of the view its GetViewIndex names.
  *
  * @param obj  the script object
  * @return the object's database ID
@@ -1600,10 +1600,8 @@ int cSSXScriptEngine::AddObject(cScriptObject* obj)
         cScriptObjCamera* camera = (cScriptObjCamera*)obj;
         mObjectCameraManager[camera->mViewIndex].AddCameraObject(camera);
     } else if (obj->mObjType == keScriptObjectType_Transition) {
-        // cScriptObjTransition's slot 9, GetViewIndex (pure virtual there)
         cScriptObjTransition* transition = (cScriptObjTransition*)obj;
-        sVEntry<int(void*)>* vt = (sVEntry<int(void*)>*)transition->mVtbl;
-        (mObjectCameraManager[vt[9].fn(vthis(transition, vt[9]))]).SetTransitionObject(obj);
+        mObjectCameraManager[transition->GetViewIndex()].SetTransitionObject(obj);
     }
     return result;
 }
@@ -1631,10 +1629,8 @@ void cSSXScriptEngine::RemoveObject(int idx)
         cScriptObjCamera* camera = (cScriptObjCamera*)obj;
         cScriptObjCameraManager_RemoveCameraObject(&mObjectCameraManager[camera->mViewIndex], obj);
     } else if (obj->mObjType == keScriptObjectType_Transition) {
-        // cScriptObjTransition's slot 9, GetViewIndex (pure virtual there)
         cScriptObjTransition* transition = (cScriptObjTransition*)obj;
-        sVEntry<int(void*)>* vt = (sVEntry<int(void*)>*)transition->mVtbl;
-        (mObjectCameraManager[vt[9].fn(vthis(transition, vt[9]))]).SetTransitionObject(0);
+        mObjectCameraManager[transition->GetViewIndex()].SetTransitionObject(0);
     }
     ((cScriptDatabaseObject*)(this))->RemoveObject(idx);
 }
@@ -1646,7 +1642,6 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_IsObjInUseByPlayer);
 cScriptObject* cScriptDatabaseObject_GetObject(void* self, int i);
 extern "C" int cScriptObjCamera_IsInUseByPlayer(cScriptObjCamera* self, int val);
 extern "C" void cScriptDatabaseObject_IsObjInUseByPlayer(void* self, int i, int val);
-extern "C" void cScriptObjTransition_IsInUseByPlayer(void* obj, int val);
 
 /**
  * Asks whether a script object is in use by a player, through the check for the object's type.
@@ -1666,7 +1661,7 @@ void cSSXScriptEngine::IsObjInUseByPlayer(int i, int val)
     } else if (type != keScriptObjectType_Transition) {
         cScriptDatabaseObject_IsObjInUseByPlayer(this, i, val);
     } else {
-        cScriptObjTransition_IsInUseByPlayer(obj, val);
+        ((cScriptObjTransition*)obj)->IsInUseByPlayer(val);
     }
 }
 #endif
@@ -1988,21 +1983,17 @@ extern "C" void cSSXScriptEngine_GetAnchorOrientation_impl(char* self, int id, v
 INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_MakeTransitionObject);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
+// cTransitionObj's constructor, called on a fade's buffer. Retail fills the white fade's colour after the
+// allocation, straight into the constructor's argument (EA's inline tARGB(a, r, g, b), which our tARGB lacks), and
+// shares that code with the coloured fade, so both fades are built by hand.
 void* cTransitionObj_cTransitionObj(void* self);
 extern void* cFade_TObj_vtbl[];
-// PORT: the wake-fx pool allocator ignores its argument; callers pass the object size.
-extern "C" void* cTransitionObj_operator_new_sz(unsigned size) __asm__("cTransitionObj_operator_new");
-
-
-
-extern "C" void* cWipe_TObj_cWipe_TObj(void* self, const tARGB* col, int dx, int dy);
-extern "C" void* cCircle_TObj_cCircle_TObj(void* self, const tARGB* col);
 
 static inline cFade_TObj* initFx_27A4A0(cFade_TObj* p, const tARGB& col)
 {
     cTransitionObj_cTransitionObj(p);
-    p->mVtbl = cFade_TObj_vtbl;
-    (*(&p->mColour)) = col;
+    VPTR_AT(p, 0) = cFade_TObj_vtbl;
+    p->mColour = col;
     return p;
 }
 
@@ -2036,22 +2027,22 @@ void* cSSXScriptEngine::MakeTransitionObject(int type, int mode)
     }
     switch (type) {
     case keScriptTransition_Fade: {
-        cFade_TObj* fxObj = (cFade_TObj*)cTransitionObj_operator_new_sz(20);
+        cFade_TObj* fxObj = (cFade_TObj*)cTransitionObj::operator new(sizeof(cFade_TObj));
         tARGB fxColor = color;
         return initFx_27A4A0(fxObj, fxColor);
     }
     case keScriptTransition_WipeLeft:
-        return cWipe_TObj_cWipe_TObj(cTransitionObj_operator_new_sz(0x1C), &color, -1, 0);
+        return new cWipe_TObj(color, -1, 0);
     case keScriptTransition_WipeRight:
-        return cWipe_TObj_cWipe_TObj(cTransitionObj_operator_new_sz(0x1C), &color, 1, 0);
+        return new cWipe_TObj(color, 1, 0);
     case keScriptTransition_WipeUp:
-        return cWipe_TObj_cWipe_TObj(cTransitionObj_operator_new_sz(0x1C), &color, 0, -1);
+        return new cWipe_TObj(color, 0, -1);
     case keScriptTransition_WipeDown:
-        return cWipe_TObj_cWipe_TObj(cTransitionObj_operator_new_sz(0x1C), &color, 0, 1);
+        return new cWipe_TObj(color, 0, 1);
     case keScriptTransition_WipeCircle:
-        return cCircle_TObj_cCircle_TObj(cTransitionObj_operator_new_sz(0x1C), &color);
+        return new cCircle_TObj(color);
     case keScriptTransition_CrossFade: {
-        cFade_TObj* fxObj = (cFade_TObj*)cTransitionObj_operator_new_sz(20);
+        cFade_TObj* fxObj = (cFade_TObj*)cTransitionObj::operator new(sizeof(cFade_TObj));
         tARGB fxColor;
         fxColor.A = 1.0f;
         fxColor.R = 1.0f;
@@ -4634,31 +4625,25 @@ int cScriptDatabaseObject::GetAvailableEntities(int key, cScriptEntity** out, in
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cScriptObjCamera_cScriptObjCamera);
 #ifdef SKIP_ASM
-void* cScriptObject_cScriptObject(void*, int);
-extern char cScriptObjCamera_vtbl[];
 extern t4Matrix t4mat_Identity;
 
 /**
  * Constructs a script camera object for one view.
  *
- * Builds the cScriptObject base with object type 1 (cScriptObject_cScriptObject), installs cScriptObjCamera_vtbl
- * (+0xC), clears the camera manager, camera entity and weight words (+0x10..+0x18), sets the player ID (+0x20) to -1,
- * copies t4mat_Identity into the base transform (+0x30, VU0 quad copy), zeroes the base rotations (+0x70..+0x78) and
- * stores the view index (+0x7C).
+ * Builds the cScriptObject base with object type 1 (camera; g++ then installs cScriptObjCamera_vtbl), clears the
+ * camera manager, camera entity and weight, sets the player ID to -1, copies t4mat_Identity into the base transform
+ * (VU0 quad copy), zeroes the base rotations and stores the view index.
  *
  * @param viewIndex  the view (viewport) index
- * @return the object (self)
  */
 // PORT: PS2-only VU0 inline asm (lqc2/sqc2 matrix copy of t4mat_Identity, likely identity);
 // the PC port needs a plain 64-byte copy.
-extern "C" void* cScriptObjCamera_cScriptObjCamera(cScriptObjCamera* self, int viewIndex)
+cScriptObjCamera::cScriptObjCamera(int viewIndex) : cScriptObject(keScriptObjectType_Camera)
 {
-    cScriptObject_cScriptObject(self, keScriptObjectType_Camera);
-    self->mVtbl = (void**)cScriptObjCamera_vtbl;
-    self->mPlayerID = -1;
-    self->mpCameraManager = 0;
-    self->mpCameraEntity = 0;
-    self->mWeight = 0.0f;
+    mPlayerID = -1;
+    mpCameraManager = 0;
+    mpCameraEntity = 0;
+    mWeight = 0.0f;
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2      $vf1, 0x0(%1)\n"
@@ -4671,13 +4656,12 @@ extern "C" void* cScriptObjCamera_cScriptObjCamera(cScriptObjCamera* self, int v
         "sqc2      $vf4, 0x30(%0)\n"
         ".set reorder\n"
         :
-        : "r"((char*)&self->mBaseTransform), "r"(&t4mat_Identity)
+        : "r"((char*)&mBaseTransform), "r"(&t4mat_Identity)
         : "memory");
-    self->mViewIndex = viewIndex;
-    self->mBaseRotX = 0.0f;
-    self->mBaseRotY = 0.0f;
-    self->mBaseRotZ = 0.0f;
-    return ((void*)self);
+    mViewIndex = viewIndex;
+    mBaseRotX = 0.0f;
+    mBaseRotY = 0.0f;
+    mBaseRotZ = 0.0f;
 }
 #endif
 
@@ -4705,10 +4689,9 @@ extern t4Matrix t4mat_Identity;
  * Binds a script camera object to camera entity @p anim, or unbinds it when @p anim is 0.
  *
  * Binding: the player using the entity (cScriptDatabaseObject_GetPlayerIDByEntity on the database) becomes the object's
- * player (+0x20); an entity already bound (+0x14) first ends its use with the object's virtual slot 5 (OnEndObjectUse)
- * for the old player, and the new use starts with slot 4 (OnStartObjectUse). Unbinding a bound object resets the base
- * transform (+0x30) to t4mat_Identity and the base rotations (+0x70-+0x78) to 0, ends the use (slot 5), and clears the
- * entity and player (-1).
+ * player (mPlayerID); an entity already bound (mpCameraEntity) first ends its use (virtual OnEndObjectUse) for the old
+ * player, and the new use starts with OnStartObjectUse. Unbinding a bound object resets the base transform to
+ * t4mat_Identity and the base rotations to 0, ends the use (OnEndObjectUse), and clears the entity and player (-1).
  *
  * @param anim  the camera entity (cScriptEntityCamera), or 0
  */
@@ -4719,13 +4702,11 @@ void cScriptObjCamera::SetCameraEntity(void* anim)
     if (anim != 0) {
         int id = cScriptDatabaseObject_GetDatabaseObject()->GetPlayerIDByEntity((cScriptEntity*)anim);
         if (mpCameraEntity != 0) {
-            sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)mVtbl;
-            vt[5].fn(vthis(this, vt[5]), mPlayerID);
+            OnEndObjectUse(mPlayerID);
         }
         mpCameraEntity = (cScriptEntityCamera*)anim;
         mPlayerID = id;
-        sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)mVtbl;
-        vt[4].fn(vthis(this, vt[4]), id);
+        OnStartObjectUse(id);
     } else if (mpCameraEntity != 0) {
         __asm__ __volatile__(
             ".set noreorder\n"
@@ -4744,8 +4725,7 @@ void cScriptObjCamera::SetCameraEntity(void* anim)
         mBaseRotX = 0.0f;
         mBaseRotY = 0.0f;
         mBaseRotZ = 0.0f;
-        sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)mVtbl;
-        vt[5].fn(vthis(this, vt[5]), mPlayerID);
+        OnEndObjectUse(mPlayerID);
         mpCameraEntity = 0;
         mPlayerID = -1;
     }
@@ -4827,7 +4807,6 @@ void cScriptObjCamera::ResumeObjScript()
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cScriptObjCamera_OnStartObjectUse);
 #ifdef SKIP_ASM
-void cScriptObject_OnStartObjectUse(void* self);
 extern "C" void cScriptObjCamera_CalculateBaseTransform(void* self, cScriptEntityCamera* cameraEntity);
 extern "C" void cScriptCameraController_addCamera(void* ctrl, void* script);
 extern "C" void cCamera_setCurrentController(void* self, int mode);
@@ -4835,14 +4814,16 @@ extern "C" void cCamera_setCurrentController(void* self, int mode);
 /**
  * Starts using a script camera: hands it to the script camera controller of the camera it belongs to.
  *
- * First counts the use with the base handler cScriptObject_OnStartObjectUse (use count mInUse). Only while a game
+ * First counts the use with cScriptObject's OnStartObjectUse (use count mInUse). Only while a game
  * exists: sets mWeight to 1.0, builds the camera's matrix and angles from its script record
  * (cScriptObjCamera_CalculateBaseTransform), adds this object to the ScriptController of the view manager's camera
  * mViewIndex, and makes controller 3 current on that camera when the controller is active (IsActive).
+ *
+ * @param playerID  the player starting to use it (passed on to cScriptObject)
  */
-void cScriptObjCamera::OnStartObjectUse()
+void cScriptObjCamera::OnStartObjectUse(int playerID)
 {
-    cScriptObject_OnStartObjectUse(this);
+    cScriptObject::OnStartObjectUse(playerID);
     if ((void*)SSXApp->Game != 0) {
         mWeight = 1.0f;
         cScriptObjCamera_CalculateBaseTransform(this, mpCameraEntity);
@@ -4858,7 +4839,6 @@ void cScriptObjCamera::OnStartObjectUse()
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cScriptObjCamera_OnEndObjectUse);
 #ifdef SKIP_ASM
-void cScriptObject_OnEndObjectUse(void*);
 extern "C" void cScriptCameraController_removeCamera(void* self, void* algo);
 extern "C" void cCamera_setCurrentController(void* self, int mode);
 extern "C" void* cChaseCameraController_switchCamera_Restart(void* self);
@@ -4867,15 +4847,16 @@ extern "C" void* cChaseCameraController_switchCamera_Restart(void* self);
  * Releases a script camera when its sequence stops using it, returning the view's camera to the chase camera when
  * no script camera is left.
  *
- * Drops the use count (cScriptObject_OnEndObjectUse). During a game it clears mWeight, takes the camera of view
+ * Drops the use count (cScriptObject's OnEndObjectUse). During a game it clears mWeight, takes the camera of view
  * mViewIndex from the game's ViewMan, removes this object from the camera's ScriptController
  * (cScriptCameraController_removeCamera) and, when that controller is no longer active (IsActive 0), switches the
  * camera to controller 2 (chase), restarts the chase camera and calls the current Controller's slot 4 (snapCurrent).
- * On Tour passes a playerID; this C takes none.
+ *
+ * @param playerID  the player that stops using it (passed on to cScriptObject)
  */
-void cScriptObjCamera::OnEndObjectUse()
+void cScriptObjCamera::OnEndObjectUse(int playerID)
 {
-    cScriptObject_OnEndObjectUse(this);
+    cScriptObject::OnEndObjectUse(playerID);
     cSSXApp* app = SSXApp;
     if (app->Game != 0) {
         mWeight = 0.0f;
@@ -6303,20 +6284,12 @@ bool cScriptObjCameraManager::RemoveCameraObject(cScriptObjCamera* key)
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cScriptObjCameraManager_SetTransitionObject);
 #ifdef SKIP_ASM
-// PORT: cScriptObjTransition_SetTransition forwards four float args in $f12..$f15 (declared (void*, int, int)
-// in bxscriptengine); cScriptObjTransition_SetCameraManager stores an owner pointer in an int field. Both bound
-// by asm label with the real argument types.
-void* cScriptObjTransition_SetTransition_f(void* self, int a1, int a2, float f0, float f1, float f2, float f3)
-    __asm__("cScriptObjTransition_SetTransition__FPvii");
-void cScriptObjTransition_SetCameraManager_p(void* self, void* owner) __asm__("cScriptObjTransition_SetCameraManager__FPvi");
-
 /**
- * Sets or clears the camera manager's transition object (+0xD8).
+ * Sets or clears the camera manager's transition object (mpTransitionObject).
  *
- * @p obj 0 clears it: a transition in use (+0x8) is stopped (cScriptObjTransition_SetTransition with player -1 and
- * transition 9, none) and +0xE8 (in transition) cleared, then the object's camera manager is cleared
- * (cScriptObjTransition_SetCameraManager) and the slot emptied. Otherwise @p obj is stored, when no object is set yet,
- * and given this manager.
+ * @p obj 0 clears it: a transition in use (mInUse) is stopped (SetTransition with player -1 and transition Num, none)
+ * and mInTransition cleared, then the object's camera manager is cleared (SetCameraManager) and the slot emptied.
+ * Otherwise @p obj is stored, when no object is set yet, and given this manager.
  *
  * Likely bug: clearing when no transition object is set dereferences a null pointer.
  *
@@ -6328,10 +6301,10 @@ bool cScriptObjCameraManager::SetTransitionObject(void* obj)
     if (obj == 0) {
         cScriptObjTransition* cur = mpTransitionObject;
         if (cur->mInUse > 0) {
-            cScriptObjTransition_SetTransition_f(cur, -1, 9, 0.0f, 0.0f, 0.0f, 0.0f);
+            cur->SetTransition(-1, keScriptTransition_Num, 0.0f, 0.0f, 0.0f, 0.0f);
             mInTransition = 0;
         }
-        cScriptObjTransition_SetCameraManager_p(mpTransitionObject, 0);
+        mpTransitionObject->SetCameraManager(0);
         mpTransitionObject = 0;
         return true;
     }
@@ -6339,7 +6312,7 @@ bool cScriptObjCameraManager::SetTransitionObject(void* obj)
         return false;
     }
     mpTransitionObject = (cScriptObjTransition*)obj;
-    cScriptObjTransition_SetCameraManager_p(obj, this);
+    mpTransitionObject->SetCameraManager(this);
     return true;
 }
 #endif
@@ -6388,10 +6361,6 @@ extern "C" void cScriptDatabaseObject_MarkObjectAsUnreserved(cScriptDatabaseObje
 extern "C" void cScriptObjCamera_SetCameraEntity(cScriptObjCamera* self, void* anim);
 extern "C" void cScriptObjCameraManager_ResetScriptManagementVars(void* self);
 extern "C" void cFocusMan_removebox(void* a, void* b, void* c);
-// PORT: cScriptObjTransition_SetTransition's mangled signature is (void*, int, int); it also takes four floats (same
-// alias as cScriptObjCameraManager_SetTransitionObject).
-void* cScriptObjTransition_SetTransition_f(void* self, int a1, int a2, float f0, float f1, float f2, float f3)
-    __asm__("cScriptObjTransition_SetTransition__FPvii");
 // PORT: the unit declares cScriptObject_OnEndObjectUse(void*); this caller passes a second argument.
 void cScriptObject_OnEndObjectUse_2(void* self, int a1) __asm__("cScriptObject_OnEndObjectUse__FPv");
 
@@ -6402,8 +6371,7 @@ void cScriptObject_OnEndObjectUse_2(void* self, int a1) __asm__("cScriptObject_O
  * cScriptDatabaseObject_GetDatabaseObject(), On Tour MarkObjectAsUnreserved), clears the camera entity
  * (cScriptObjCamera_SetCameraEntity, On Tour cScriptObjCamera::SetCameraEntity) of each attached camera (indices in
  * mAttachedCameraObject into mpCameraObjects) and sets its index to -1, resets the transition object
- * (mpTransitionObject) with cScriptObjTransition_SetTransition(-1, 9, 0.0, 0.0, 0.0, 0.0) (On Tour
- * cScriptObjTransition::SetTransition), removes the focus box (mFocusBox) from the AI's focus manager when it was added
+ * (mpTransitionObject) with SetTransition(-1, Num, 0.0, 0.0, 0.0, 0.0), removes the focus box (mFocusBox) from the AI's focus manager when it was added
  * (mUseFocusBox; cFocusMan_removebox, On Tour cFocusMan::removebox), resets the state
  * (cScriptObjCameraManager_ResetScriptManagementVars) and drops one use (cScriptObject_OnEndObjectUse).
  *
@@ -6420,7 +6388,7 @@ void cScriptObjCameraManager::OnEndObjectUse(int playerID)
         }
     }
     if (mpTransitionObject != 0) {
-        cScriptObjTransition_SetTransition_f(mpTransitionObject, -1, 9, 0.0f, 0.0f, 0.0f, 0.0f);
+        mpTransitionObject->SetTransition(-1, keScriptTransition_Num, 0.0f, 0.0f, 0.0f, 0.0f);
     }
     if (mUseFocusBox != 0) {
         cAI* lvl = SSXApp->Game->AI;
@@ -6439,10 +6407,6 @@ extern "C" void GetSSXCameraManagerFrame(void* self, tSSXFrameCameraManager* fra
 extern "C" void cScriptObjCameraManager_SetupCameraObject(cScriptObjCameraManager* self, int a1, int a2);
 extern "C" void cScriptObjCameraManager_DoCameraTransition(cScriptObjCameraManager* self, tSSXFrameCameraManager* frame,
                                                           float t);
-// PORT: cScriptObjTransition_SetTransition's mangled signature is (void*, int, int); it also takes four floats (same
-// alias as cScriptObjCameraManager_SetTransitionObject).
-void* cScriptObjTransition_SetTransition_f(void* self, int a1, int a2, float f0, float f1, float f2, float f3)
-    __asm__("cScriptObjTransition_SetTransition__FPvii");
 
 /**
  * Handles an in-sequence key event for the camera manager: starts camera transitions and releases unused tracks.
@@ -6452,7 +6416,7 @@ void* cScriptObjTransition_SetTransition_f(void* self, int a1, int a2, float f0,
  * that with music sync on (the header's musicSync, GetSSXCameraManagerHeader), 2 or more active cameras, no beat yet
  * (mBeatOccurred) and that camera's transition-in 8, it only marks a cut as pending on the beat (mCutOnBeat). - Bit 8:
  * with no active cameras, stops the transition object (mpTransitionObject;
- * cScriptObjTransition_SetTransition, transition 9) and releases both tracks (cScriptObjCameraManager_SetupCameraObject
+ * SetTransition, transition Num) and releases both tracks (cScriptObjCameraManager_SetupCameraObject
  * with 9). Otherwise runs a pending cut and clears it, then releases each track no active camera uses.
  *
  * @param obj  the InSeq player entity
@@ -6486,9 +6450,9 @@ void cScriptObjCameraManager::OnInSeqKeyEvent(cScriptPlayerEntity* obj, int type
     {
         if (frame.numActiveCamera == 0)
         {
-            void* fade = mpTransitionObject;
+            cScriptObjTransition* fade = mpTransitionObject;
             if (fade)
-                cScriptObjTransition_SetTransition_f(fade, -1, 9, 0.0f, 0.0f, 0.0f, 0.0f);
+                fade->SetTransition(-1, keScriptTransition_Num, 0.0f, 0.0f, 0.0f, 0.0f);
             for (int i = 0; i < 2; i++)
                 SetupCameraObject(i, 9);
             return;
@@ -6518,7 +6482,6 @@ void cScriptObjCamera_SetCameraWeight(void* self, float val);
 extern "C" int cScriptObjCameraManager_GetCameraObjectByTrack(cScriptObjCameraManager* self, int i);
 extern "C" void cScriptObjCameraManager_DoCameraTransition(cScriptObjCameraManager* self, tSSXFrameCameraManager* frame,
                                                           float t);
-extern "C" void cScriptObjTransition_Update(void* self, float dt);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" float cMusicSys_GetTimeToNextBeat(void* p);
 
@@ -6602,7 +6565,7 @@ void cScriptObjCameraManager::OnInSeqUpdate(void* obj, float currFrame, float dt
     case keScriptTransition_WipeCircle: {
         cScriptObjCamera* camera = GetCameraObjectByTrack(n->data.track);
         cScriptObjCamera* otherCamera = GetCameraObjectByTrack(1 - n->data.track);
-        cScriptObjTransition_Update(mpTransitionObject, dt);
+        mpTransitionObject->Update(dt);
         if (mpTransitionObject->mInUse <= 0) {
             mInTransition = 0;
         }
@@ -6619,7 +6582,7 @@ void cScriptObjCameraManager::OnInSeqUpdate(void* obj, float currFrame, float dt
         break;
     }
     case keScriptTransition_CrossFade:
-        cScriptObjTransition_Update(mpTransitionObject, dt);
+        mpTransitionObject->Update(dt);
         if (mpTransitionObject->mInUse <= 0) {
             mInTransition = 0;
         }
@@ -6793,11 +6756,6 @@ extern "C" void cScriptObjCameraManager_SetupCameraObject(cScriptObjCameraManage
 // PORT: cScriptObjCameraManager_GetCameraObjectByTrack is defined returning int, but it returns a pointer here; bound
 // by asm label.
 extern "C" void* cScriptObjCameraManager_GetCameraObjectByTrack_p(void* self, int i) __asm__("cScriptObjCameraManager_GetCameraObjectByTrack");
-// PORT: cScriptObjTransition_SetTransition's mangled signature is (void*, int, int); it also takes four floats (same
-// alias as cScriptObjCameraManager_SetTransitionObject).
-void* cScriptObjTransition_SetTransition_f(void* self, int a1, int a2, float f0, float f1, float f2, float f3)
-    __asm__("cScriptObjTransition_SetTransition__FPvii");
-extern "C" void cScriptObjTransition_SetTransition1(void* self, int id, int a, int b, float f0, float f1, float f2, float f3);
 
 /**
  * Starts the camera transition to the first active camera of a camera-manager frame.
@@ -6806,8 +6764,8 @@ extern "C" void cScriptObjTransition_SetTransition1(void* self, int id, int a, i
  * (cScriptObjCameraManager_SetupCameraObject with 9), else its camera's weight is set to 0. The camera's own track is
  * set up for its value (cScriptObjCameraManager_SetupCameraObject). The in-transition flag (mInTransition) is then set
  * unless the transition-in is 8 (cut) or the overlap is 0 frames. For 7 and 9 the transition object
- * (mpTransitionObject) gets cScriptObjTransition_SetTransition, and for 1-6 cScriptObjTransition_SetTransition1 (with
- * colour, out and hold frames), with the player using the manager's entity (cScriptDatabaseObject_GetPlayerIDByEntity)
+ * (mpTransitionObject) gets SetTransition, and for 1-6 the SetTransition overload with the colour, out and hold
+ * frames, with the player using the manager's entity (cScriptDatabaseObject_GetPlayerIDByEntity)
  * and the frames since start; with no transition object the flag is cleared. 0 (blend) needs no object.
  *
  * @param frame  the camera-manager frame (active camera count, active camera list)
@@ -6840,31 +6798,30 @@ void cScriptObjCameraManager::DoCameraTransition(tSSXFrameCameraManager* frame, 
     int k = node->pCustom->transitionIn;
     if (k >= 7)
     {
-        void** pf = (void**)&mpTransitionObject;
+        cScriptObjTransition** pf = &mpTransitionObject;
         if (*pf == 0)
         {
             mInTransition = 0;
             return;
         }
         int id = cScriptDatabaseObject_GetDatabaseObject()->GetPlayerIDByEntity((cScriptEntity*)((char*)&mEntityVtbl));
-        cScriptObjTransition_SetTransition_f(*pf, id, node->pCustom->transitionIn,
-                                             currFrame - (float)node->data.scriptStartFrame,
-                                             (float)node->data.overlapInFrames, 0.0f, 0.0f);
+        (*pf)->SetTransition(id, (eScriptTransition)node->pCustom->transitionIn,
+                             currFrame - (float)node->data.scriptStartFrame, (float)node->data.overlapInFrames, 0.0f,
+                             0.0f);
     }
     else if (k > 0)
     {
-        void** pf = (void**)&mpTransitionObject;
+        cScriptObjTransition** pf = &mpTransitionObject;
         if (*pf == 0)
         {
             mInTransition = 0;
             return;
         }
         int id = cScriptDatabaseObject_GetDatabaseObject()->GetPlayerIDByEntity((cScriptEntity*)((char*)&mEntityVtbl));
-        cScriptObjTransition_SetTransition1(*pf, id, node->pCustom->transitionIn, node->pCustom->transitionColour,
-                                            currFrame - (float)node->data.scriptStartFrame,
-                                            (float)node->pCustom->transitionOutFrames,
-                                            (float)node->data.overlapInFrames,
-                                            (float)node->pCustom->transitionHoldFrames);
+        (*pf)->SetTransition(id, (eScriptTransition)node->pCustom->transitionIn, node->pCustom->transitionColour,
+                             currFrame - (float)node->data.scriptStartFrame,
+                             (float)node->pCustom->transitionOutFrames, (float)node->data.overlapInFrames,
+                             (float)node->pCustom->transitionHoldFrames);
     }
 }
 #endif

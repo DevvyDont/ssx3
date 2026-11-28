@@ -1,5 +1,6 @@
 #ifndef VISUALFX_AVALANCHE_H
 #define VISUALFX_AVALANCHE_H
+#pragma interface
 
 // cAvalanche: the avalanche visual effect - recorded avalanches (a list of tAvalanche, each a list of tAvalancheNode:
 // an instance of the track that falls, with its packed per-frame history from the avalanche data file) played back by
@@ -18,13 +19,13 @@
 //   tAvalancheNode        0x120 [R] cAvalanche_addAvalancheNode: cMemMan_alloc(0x120, "AvalancheNode"); [O] 0x120.
 //   tActiveAvalanche      0x1C  [U] cAvalanche_m_activeAvalanches is walked with stride 0x1C, 16 slots
 //                               (write/readFromReplayFrame, triggerAvalanche, end); [O] 0x1C.
-//   tActiveAvalancheNode  0x2F0 [R] cAvalanche__cAvalanche purges the 64 nodes' emitters at cAvalanche_m_activeNodes + 0xD0
+//   tActiveAvalancheNode  0x2F0 [R] _$_10cAvalanche purges the 64 nodes' emitters at cAvalanche_m_activeNodes + 0xD0
 //                               stepping 0x2F0 (0xBC00 bytes); [O] 0x2F0.
 //   tAvalanchePackedFrameData 0xA [U] cAvalanche_resolveDataPointers advances its file cursor by m_life * 10 per node;
 //                               the three setters in visualfx/angerfx write bytes 0..9; [O] 0xA.
-// Base: cAvalanche derives from cVisualEffect (vptr only; its vtable cVisualEffect_vtbl is restored by cAvalanche__cAvalanche);
+// Base: cAvalanche derives from cVisualEffect (vptr only; its vtable cVisualEffect_vtbl is restored by _$_10cAvalanche);
 // the t* structs have no bases and no vtables.
-// Vtable cAvalanche_vtbl (D_00488648, 5 slots): 1 dtor cAvalanche__cAvalanche, 2 cAvalanche_update, 3 cAvalanche_render,
+// Vtable cAvalanche_vtbl (D_00488648, 5 slots): 1 dtor _$_10cAvalanche, 2 cAvalanche_update, 3 cAvalanche_render,
 // 4 cVisualEffect_deferredRender, 5 cAvalanche_init.
 //
 // Statics (not declared here; the .cpp files declare them with differing types): cAvalanche_m_activeNodes
@@ -32,35 +33,43 @@
 // cAvalanche_m_nodeList (0x00538450, tAvalancheNode*[256]), cAvalanche_m_avalancheList (tAvalanche*),
 // cAvalanche_m_filedata, m_resolved, m_fileDataDeleteable, m_numNodes, m_badCookie and the m_Enable .. m_Seed tunables.
 //
-// A FLAT layout, like main/game.h. Tags: [R] retail allocations / constructors; [U] how retail code uses the field;
+// cAvalanche is a real cVisualEffect subclass; its constructor is inline (cPS2AIVisualEffectsMan's builds it in
+// place), so the out-of-line copy cAvalanche_cAvalanche stays a C function. The t* structs are flat layouts.
+// Tags: [R] retail allocations / constructors; [U] how retail code uses the field;
 // [O] SSX On Tour's DWARF (all six types; the same sizes and, here, the same offsets: no bools before the vectors).
 // [P]: the preview keeps only cAvalanche's static getters (isBadCookie, Seed, ...); layout_xlate.py sees only the vptr.
 
 #include "layout.h"
 #include "bx/math3d.h"
 #include "render/particle.h"   /* cDynamicColourEmitter */
+#include "visualfx/visualeffectsman.h"   /* cVisualEffect */
 
 struct tInstanceRecord;
 struct tAvalanche;
 struct tAvalancheNode;
 struct tActiveAvalancheNode;
 
-struct cAvalanche {
+struct cAvalanche : cVisualEffect {
     // Constants (names ours). [U] cAvalanche_SaveData writes kFileMagic as the .sav file's first word,
     // cAvalanche_LoadData and cAvalanche_resolve reject data without it; cAvalanche_triggerAvalanche fills at most
     // kMaxActiveNodes tActiveAvalancheNodes (cAvalanche_m_activeNodes[64]).
     enum { kFileMagic = 0x2BEEF00, kMaxActiveNodes = 64 };
 
-    // --- cVisualEffect (vptr only)
-    void** mVtbl;                   // 0x000 [R] cAvalanche_vtbl (cAvalanche_cAvalanche, the allocation above);
-                                    //       cAvalanche__cAvalanche stores it, then cVisualEffect's cVisualEffect_vtbl
+    // cVisualEffect (vptr only): the vptr 0x000 [R] cAvalanche_vtbl (cAvalanche_cAvalanche, the allocation above);
+    //   the destructor stores it, then cVisualEffect's cVisualEffect_vtbl
 
-    // Methods bound to their retail symbols by asm labels.
+    // Methods bound to their retail symbols by asm labels; the virtuals in cAvalanche_vtbl's slot order (4 is
+    // cVisualEffect's deferredRender). The constructor calls init directly, as retail does.
+    cAvalanche() { cAvalanche::init(); }
+    virtual ~cAvalanche();                                  // 1 (_$_10cAvalanche)
+    virtual void update() __asm__("cAvalanche_update");     // 2
+    virtual void render() __asm__("cAvalanche_render");     // 3
+    virtual void init() __asm__("cAvalanche_init");         // 5
     void reset() __asm__("cAvalanche_reset");
 };
 
-CHECK_OFFSET(cAvalanche, mVtbl, 0x000);
 CHECK_SIZE(cAvalanche, 0x004);
+__asm__("_vt$10cAvalanche = cAvalanche_vtbl");   // g++'s name for the retail vtable
 
 // One frame of a node's recorded history (file data, 10 bytes per frame).
 struct tAvalanchePackedFrameData {

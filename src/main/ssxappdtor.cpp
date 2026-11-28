@@ -1759,49 +1759,27 @@ void cInput::setMap(int val)
 //100%
 INCLUDE_ASM("main/ssxappdtor", _$_21cVisualEffectsObjNode);
 #ifdef SKIP_ASM
-extern void* cVisualEffectsObjNode_vtbl[];
-struct sVEntry_cVisualEffectsObjNode__cVisualEffectsObjNode {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
-
 /**
  * Destroys the visual-effects object node: deletes the cVisualEffectsMan it owns (VisualEffectsMan, through its virtual
- * destructor: slot 1, vptr at +0x44, flags 3) when there is one; the cObjNode part does the rest and frees it when
- * asked.
+ * destructor) when there is one; the cObjNode part does the rest and frees it when asked.
  */
 cVisualEffectsObjNode::~cVisualEffectsObjNode()
 {
-    cVisualEffectsMan* obj = VisualEffectsMan;
-    if (((void*)obj) != 0) {
-        sVEntry_cVisualEffectsObjNode__cVisualEffectsObjNode* vt = (sVEntry_cVisualEffectsObjNode__cVisualEffectsObjNode*)obj->mVtbl;
-        vt[1].fn(vthis(obj, vt[1]), 3);
-    }
+    delete VisualEffectsMan;
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/ssxappdtor", cVisualEffectsObjNode_update);
 #ifdef SKIP_ASM
-class cAppDtorVirt44 {
-public:
-    char pad[0x44];
-    // vptr lands at 0x44 (g++ 2.95 places it after the class's own data);
-    // slot N lives at vtable offset N*8 (delta at +0, function at +4)
-    virtual void v01();
-    virtual void update();
-    virtual void render();
-};
-
 /**
- * Updates the visual-effects object node: calls the owned cVisualEffectsMan's (+0x10) virtual slot 2 (vptr at +0x44).
+ * Updates the visual-effects object node: calls the owned cVisualEffectsMan's (+0x10) update (virtual slot 2).
  *
  * Slot +0x14 (update) of cVisualEffectsObjNode_vtbl.
  */
 void cVisualEffectsObjNode::update()
 {
-    ((cAppDtorVirt44*)VisualEffectsMan)->update();
+    VisualEffectsMan->update();
 }
 #endif
 
@@ -1809,13 +1787,13 @@ void cVisualEffectsObjNode::update()
 INCLUDE_ASM("main/ssxappdtor", cVisualEffectsObjNode_render);
 #ifdef SKIP_ASM
 /**
- * Renders the visual-effects object node: calls the owned cVisualEffectsMan's (+0x10) virtual slot 3 (vptr at +0x44).
+ * Renders the visual-effects object node: calls the owned cVisualEffectsMan's (+0x10) render (virtual slot 3).
  *
  * Slot +0x24 (render) of cVisualEffectsObjNode_vtbl.
  */
 void cVisualEffectsObjNode::render()
 {
-    ((cAppDtorVirt44*)VisualEffectsMan)->render();
+    VisualEffectsMan->render();
 }
 #endif
 

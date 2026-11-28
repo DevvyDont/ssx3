@@ -112,8 +112,8 @@ struct cFlexRailNode : public cInstanceNode {
                                  //       +0x8, this at +0xC (On Tour cFlexRailSpaceNode::FlexNode), inserted in Nash
                                  //       list 2; remSpaceHash / updateSpaceHash pass it to nash_Cell_remnode /
                                  //       nash_Nash_movenode
-    cSimpleTube* Tube;           // 0x058 [O]; [R] cSimpleTube_cSimpleTube(cMemMan_alloc(0xC, "Tube"), NumNodes * 8 -
-                                 //       9); [U] the destructor calls its slot 1 (flags 3)
+    cSimpleTube* Tube;           // 0x058 [O]; [R] new (0xC, "Tube") cSimpleTube(NumNodes * 8 - 9); [U] the
+                                 //       destructor deletes it
     char unk_05C[0x4];           // 0x05C tail padding to the 16-byte-aligned size 0x60 (never accessed)
 
     // Methods bound to their retail symbols by asm labels.

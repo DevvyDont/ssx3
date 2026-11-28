@@ -21,6 +21,7 @@
 #include "render/occlusionman.h"
 #include "ai/riderhandler.h"
 #include "visualfx/attachedemitterfx.h"
+#include "visualfx/boltonfx.h"
 #include "main/gamemode.h"
 #include "animation/mdfarchive.h"
 #include "world/worldview.h"
@@ -56,7 +57,6 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void cRiderState_cRiderState(void* self);
 extern "C" void* cScriptObjRider_cScriptObjRider(void* self);
-extern "C" void* cBoltOnFXInterface_cBoltOnFXInterface(void* self, cRider* rider, void* emitterOwner);
 void* cPlayerShadow_cPlayerShadow(void* self);
 extern "C" void cScriptObject_InitScriptObject(void* rig);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
@@ -134,8 +134,7 @@ extern "C" void* cRider_cRider_impl(cRider* self)
     aux->numtyped = none;
     self->mOverlapList = aux;
     self->mAttachedEmitterFX = new (str_AttachedEmitterFX, 0, 0) cAttachedEmitterFX(self);
-    self->mBoltOnFX = cBoltOnFXInterface_cBoltOnFXInterface(cMemMan_alloc(200, str_cBoltOnFXInterface, 0, 0), self,
-                                                            self->mAttachedEmitterFX);
+    self->mBoltOnFX = new (str_cBoltOnFXInterface, 0, 0) cBoltOnFXInterface(self, self->mAttachedEmitterFX);
     self->mLineHint = (tIntHint*)cMemMan_alloc(0x10, str_Line_Intersect_Hint, 0, 0);
     self->mWallHint = (tIntHint*)cMemMan_alloc(0x10, str_Wall_Intersect_Hint, 0, 0);
     MEM_fill_v(self->ActiveLights, 0, 0x20);
@@ -255,9 +254,7 @@ extern "C" void cRider__cRider(cRider* self, int flags)
     operator_delete((int*)self->mOverlapList);
     operator_delete((int*)self->mWallHint);
     operator_delete((int*)self->mLineHint);
-    polyMember = (char*)self->mBoltOnFX;
-    if (polyMember != 0)
-        vdel_11B978(polyMember, 196);
+    delete self->mBoltOnFX;
     delete self->mAttachedEmitterFX;
     member = self->mShadow;
     if (member != 0)
@@ -3007,15 +3004,14 @@ void cRider::updateOverlapList()
 INCLUDE_ASM("ai/rider", cRider_updateSplitMiscFX);
 #ifdef SKIP_ASM
 extern "C" void cAttachedEmitterFX_update(void*);
-extern "C" void cBoltOnFXInterface_updateIfDirty(void*);
 
 /**
- * Updates the rider's attached-emitter FX (cAttachedEmitterFX_update) and bolt-on FX (cBoltOnFXInterface_updateIfDirty).
+ * Updates the rider's attached-emitter FX (cAttachedEmitterFX_update) and bolt-on FX (rebuilt when dirty).
  */
 void cRider::updateSplitMiscFX()
 {
     cAttachedEmitterFX_update(mAttachedEmitterFX);
-    cBoltOnFXInterface_updateIfDirty(mBoltOnFX);
+    mBoltOnFX->updateIfDirty();
 }
 #endif
 

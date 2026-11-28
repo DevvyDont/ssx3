@@ -25,11 +25,8 @@
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cPS2VisualEffectsMan_cPS2VisualEffectsMan);
 #ifdef SKIP_ASM
-extern "C" void *cMemMan_alloc(int, const char *, int, int);
-extern "C" void* cVisualEffectsMan_cVisualEffectsMan(void*);
-extern "C" void* cPathArrow_cPathArrow(void*);
-void* cDetailSystem_cDetailSystem(void*);
-extern char cPS2VisualEffectsMan_vtbl[];
+// EA's placement form of operator new (bx/memman: the tagged cMemMan allocation).
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern char str_RenderToggles[];
 extern char str_VisualEffectsTest[];
 extern char str_LightGlow[];
@@ -43,151 +40,107 @@ extern char str_PowerUpFXToggles[];
 extern char str_SnowfallToggles[];
 extern char str_SplashToggles[];
 extern char str_PathArrow[];
-extern char cFlags_vtbl[];
-extern char cSnowSurface_vtbl[];
-extern char cShadow_vtbl[];
-extern char cHeightFog_vtbl[];
-extern char cDepthFog_vtbl[];
-extern char cLightGlow_vtbl[];
-extern char cBoardTrail_vtbl[];
-extern char cSnowfallToggles_vtbl[];
-extern char cSplashToggles_vtbl[];
-extern char cPowerUpFXToggles_vtbl[];
-extern char cScreenTint_vtbl[];
-extern char cVisualEffectsTest_vtbl[];
-extern char cTube_vtbl[];
-extern char cPlants_vtbl[];
-extern char cRenderToggles_vtbl[];
 extern char str_Plants_b[];
 extern char str_Shadow_c[];
 extern char str_Flags_b[];
 extern char str_Tube[];
 
-
 /**
  * Constructs the platform visual-effects manager: the base manager plus its 17 effect-control objects.
  *
- * Runs cVisualEffectsMan_cVisualEffectsMan(), stores this class's vtable (+0x44) and allocates objs[0..16],
- * 4-byte objects (mostly just a vtable) tagged RenderToggles, VisualEffectsTest, LightGlow, Plants, DepthFog,
- * HeightFog, DetailSystem, ScreenTint, Shadow, SnowSurface, BoardTrail, Flags, PowerUpFXToggles,
- * SnowfallToggles, SplashToggles, Tube and PathArrow. The name is On Tour's (PSP); retail tags the allocation
- * "PS2VisualEffectsMan".
- *
- * @return self
+ * After the cVisualEffectsMan constructor (g++ then installs cPS2VisualEffectsMan_vtbl) it allocates the 17 effects,
+ * 4-byte objects holding only their vtable, tagged with their member names (RenderToggles .. PathArrow).
+ * cDetailSystem and cPathArrow run their own constructors; the others (cTube included) are inline. The name is On
+ * Tour's (PSP); retail tags the allocation "PS2VisualEffectsMan".
  */
-extern "C" cPS2VisualEffectsMan* cPS2VisualEffectsMan_cPS2VisualEffectsMan(cPS2VisualEffectsMan* self)
+cPS2VisualEffectsMan::cPS2VisualEffectsMan()
 {
-    cVisualEffectsMan_cVisualEffectsMan(self);
-    self->mVtbl = (void**)cPS2VisualEffectsMan_vtbl;
-    { void* effect = cMemMan_alloc(4, str_RenderToggles, 0, 0); *(char**)effect = cRenderToggles_vtbl; (&self->m_RenderToggles)[0] = (cRenderToggles*)effect; }
-    { void* effect = cMemMan_alloc(4, str_VisualEffectsTest, 0, 0); *(char**)effect = cVisualEffectsTest_vtbl; (&self->m_RenderToggles)[1] = (cRenderToggles*)effect; }
-    { void* effect = cMemMan_alloc(4, str_LightGlow, 0, 0); *(char**)effect = cLightGlow_vtbl; (&self->m_RenderToggles)[2] = (cRenderToggles*)effect; }
-    { void* effect = cMemMan_alloc(4, str_Plants_b, 0, 0); *(char**)effect = cPlants_vtbl; (&self->m_RenderToggles)[3] = (cRenderToggles*)effect; }
-    { void* effect = cMemMan_alloc(4, str_DepthFog, 0, 0); *(char**)effect = cDepthFog_vtbl; (&self->m_RenderToggles)[4] = (cRenderToggles*)effect; }
-    { void* effect = cMemMan_alloc(4, str_HeightFog, 0, 0); *(char**)effect = cHeightFog_vtbl; (&self->m_RenderToggles)[5] = (cRenderToggles*)effect; }
-    (&self->m_RenderToggles)[6] = (cRenderToggles*)cDetailSystem_cDetailSystem(cMemMan_alloc(4, str_DetailSystem, 0, 0));
-    { void* effect = cMemMan_alloc(4, str_ScreenTint, 0, 0); *(char**)effect = cScreenTint_vtbl; (&self->m_RenderToggles)[7] = (cRenderToggles*)effect; }
-    { void* effect = cMemMan_alloc(4, str_Shadow_c, 0, 0); *(char**)effect = cShadow_vtbl; (&self->m_RenderToggles)[8] = (cRenderToggles*)effect; }
-    { void* effect = cMemMan_alloc(4, str_SnowSurface, 0, 0); *(char**)effect = cSnowSurface_vtbl; (&self->m_RenderToggles)[9] = (cRenderToggles*)effect; }
-    { void* effect = cMemMan_alloc(4, str_BoardTrail, 0, 0); *(char**)effect = cBoardTrail_vtbl; (&self->m_RenderToggles)[10] = (cRenderToggles*)effect; }
-    { void* effect = cMemMan_alloc(4, str_Flags_b, 0, 0); *(char**)effect = cFlags_vtbl; (&self->m_RenderToggles)[11] = (cRenderToggles*)effect; }
-    { void* effect = cMemMan_alloc(4, str_PowerUpFXToggles, 0, 0); *(char**)effect = cPowerUpFXToggles_vtbl; (&self->m_RenderToggles)[12] = (cRenderToggles*)effect; }
-    { void* effect = cMemMan_alloc(4, str_SnowfallToggles, 0, 0); *(char**)effect = cSnowfallToggles_vtbl; (&self->m_RenderToggles)[13] = (cRenderToggles*)effect; }
-    { void* effect = cMemMan_alloc(4, str_SplashToggles, 0, 0); *(char**)effect = cSplashToggles_vtbl; (&self->m_RenderToggles)[14] = (cRenderToggles*)effect; }
-    { void* effect = cMemMan_alloc(4, str_Tube, 0, 0); *(char**)effect = cTube_vtbl; (&self->m_RenderToggles)[15] = (cRenderToggles*)effect; }
-    (&self->m_RenderToggles)[16] = (cRenderToggles*)cPathArrow_cPathArrow(cMemMan_alloc(4, str_PathArrow, 0, 0));
-    return (self);
+    m_RenderToggles = new (str_RenderToggles, 0, 0) cRenderToggles;
+    m_VisualEffectsTest = new (str_VisualEffectsTest, 0, 0) cVisualEffectsTest;
+    m_LightGlow = new (str_LightGlow, 0, 0) cLightGlow;
+    m_Plants = new (str_Plants_b, 0, 0) cPlants;
+    m_DepthFog = new (str_DepthFog, 0, 0) cDepthFog;
+    m_HeightFog = new (str_HeightFog, 0, 0) cHeightFog;
+    m_DetailSystem = new (str_DetailSystem, 0, 0) cDetailSystem;
+    m_ScreenTint = new (str_ScreenTint, 0, 0) cScreenTint;
+    m_Shadow = new (str_Shadow_c, 0, 0) cShadow;
+    m_SnowSurface = new (str_SnowSurface, 0, 0) cSnowSurface;
+    m_BoardTrail = new (str_BoardTrail, 0, 0) cBoardTrail;
+    m_Flags = new (str_Flags_b, 0, 0) cFlags;
+    m_PowerUpFXToggles = new (str_PowerUpFXToggles, 0, 0) cPowerUpFXToggles;
+    m_SnowfallToggles = new (str_SnowfallToggles, 0, 0) cSnowfallToggles;
+    m_SplashToggles = new (str_SplashToggles, 0, 0) cSplashToggles;
+    m_Tube = new (str_Tube, 0, 0) cTube;
+    m_PathArrow = new (str_PathArrow, 0, 0) cPathArrow;
 }
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1F1548", cPS2VisualEffectsMan__cPS2VisualEffectsMan);
+INCLUDE_ASM("seg/seg_1F1548", _$_20cPS2VisualEffectsMan);
 #ifdef SKIP_ASM
-void operator_delete(int *);
-extern char cPS2VisualEffectsMan_vtbl[];
-extern char cVisualEffectsMan_vtbl[];
-
 /**
  * Destroys the visual effects manager: deletes its 17 effect components, then the base part.
  *
- * Stores its vtable cPS2VisualEffectsMan_vtbl (mVtbl), deletes each of the 17 component pointers (+0x00..+0x40; On Tour
- * m_RenderToggles .. m_PathArrow) through their virtual destructors (null ones skipped), stores cVisualEffectsMan_vtbl
- * and frees the object when bit 0 of @p flags is set.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * Deletes each of the 17 component pointers (m_RenderToggles .. m_PathArrow) through their virtual destructors (null
+ * ones skipped); the inline cVisualEffectsMan destructor then stores cVisualEffectsMan_vtbl and frees the object when
+ * asked.
  */
-extern "C" void cPS2VisualEffectsMan__cPS2VisualEffectsMan(cPS2VisualEffectsMan* self, int flags)
+cPS2VisualEffectsMan::~cPS2VisualEffectsMan()
 {
-    self->mVtbl = (void**)cPS2VisualEffectsMan_vtbl;
-    delete self->m_RenderToggles;
-    delete self->m_VisualEffectsTest;
-    delete self->m_LightGlow;
-    delete self->m_Plants;
-    delete self->m_DepthFog;
-    delete self->m_HeightFog;
-    delete self->m_DetailSystem;
-    delete self->m_ScreenTint;
-    delete self->m_Shadow;
-    delete self->m_SnowSurface;
-    delete self->m_BoardTrail;
-    delete self->m_Flags;
-    delete self->m_PowerUpFXToggles;
-    delete self->m_SnowfallToggles;
-    delete self->m_SplashToggles;
-    delete self->m_Tube;
-    delete self->m_PathArrow;
-    self->mVtbl = (void**)cVisualEffectsMan_vtbl;
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
+    delete m_RenderToggles;
+    delete m_VisualEffectsTest;
+    delete m_LightGlow;
+    delete m_Plants;
+    delete m_DepthFog;
+    delete m_HeightFog;
+    delete m_DetailSystem;
+    delete m_ScreenTint;
+    delete m_Shadow;
+    delete m_SnowSurface;
+    delete m_BoardTrail;
+    delete m_Flags;
+    delete m_PowerUpFXToggles;
+    delete m_SnowfallToggles;
+    delete m_SplashToggles;
+    delete m_Tube;
+    delete m_PathArrow;
 }
 #endif
 
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cPS2VisualEffectsMan_update);
 #ifdef SKIP_ASM
-class cObj_0A98 {
-public:
-    virtual void v0();
-    virtual void Reset();
-};
-
-struct sMgr_0A98 {
-    cObj_0A98* objs[17];
-};
-
 extern int cPS2VisualEffectsMan_viewQueryIds;
-extern "C" void cVisualEffectsMan_commonUpdate(void*, int);
 
 /**
  * Updates the visual effects: each effect component, then the per-view common update.
  *
- * Calls each of the 17 components' vtable slot +0x10 (their update; the view names it Reset). Then, for each view
- * (SSXApp->Game->ViewMan +0x10), runs cVisualEffectsMan_commonUpdate (On Tour's commonUpdate) with that view's render-state query ID
- * from cPS2VisualEffectsMan_viewQueryIds and a virtual of GrMan (the cPS2GraphicsMan) with the view index. On Tour passes the query ID as view
- * + 6.
+ * Calls each of the 17 components' update (cVisualEffect slot 2). Then, for each view (SSXApp->Game->ViewMan
+ * +0x10), runs commonUpdate with that view's render-state query ID from cPS2VisualEffectsMan_viewQueryIds and the
+ * graphics manager's UpdateFullScreenEffects with the view index. On Tour passes the query ID as view + 6.
  */
 void cPS2VisualEffectsMan::update()
 {
-    ((cObj_0A98*)(&m_RenderToggles)[0])->Reset();
-    ((cObj_0A98*)(&m_RenderToggles)[1])->Reset();
-    ((cObj_0A98*)(&m_RenderToggles)[2])->Reset();
-    ((cObj_0A98*)(&m_RenderToggles)[3])->Reset();
-    ((cObj_0A98*)(&m_RenderToggles)[4])->Reset();
-    ((cObj_0A98*)(&m_RenderToggles)[5])->Reset();
-    ((cObj_0A98*)(&m_RenderToggles)[6])->Reset();
-    ((cObj_0A98*)(&m_RenderToggles)[7])->Reset();
-    ((cObj_0A98*)(&m_RenderToggles)[8])->Reset();
-    ((cObj_0A98*)(&m_RenderToggles)[9])->Reset();
-    ((cObj_0A98*)(&m_RenderToggles)[10])->Reset();
-    ((cObj_0A98*)(&m_RenderToggles)[11])->Reset();
-    ((cObj_0A98*)(&m_RenderToggles)[12])->Reset();
-    ((cObj_0A98*)(&m_RenderToggles)[13])->Reset();
-    ((cObj_0A98*)(&m_RenderToggles)[14])->Reset();
-    ((cObj_0A98*)(&m_RenderToggles)[15])->Reset();
-    ((cObj_0A98*)(&m_RenderToggles)[16])->Reset();
+    m_RenderToggles->update();
+    m_VisualEffectsTest->update();
+    m_LightGlow->update();
+    m_Plants->update();
+    m_DepthFog->update();
+    m_HeightFog->update();
+    m_DetailSystem->update();
+    m_ScreenTint->update();
+    m_Shadow->update();
+    m_SnowSurface->update();
+    m_BoardTrail->update();
+    m_Flags->update();
+    m_PowerUpFXToggles->update();
+    m_SnowfallToggles->update();
+    m_SplashToggles->update();
+    m_Tube->update();
+    m_PathArrow->update();
     for (int i = 0; i < (int)SSXApp->Game->ViewMan->m_uiNumView; i++) {
-        cVisualEffectsMan_commonUpdate(this, (&cPS2VisualEffectsMan_viewQueryIds)[i]); // PORT: cPS2VisualEffectsMan_viewQueryIds is an int array ($gp-addressed)
+        // PORT: cPS2VisualEffectsMan_viewQueryIds is an int array ($gp-addressed)
+        commonUpdate((&cPS2VisualEffectsMan_viewQueryIds)[i]);
         GrMan->UpdateFullScreenEffects(i);
     }
 }
@@ -196,42 +149,28 @@ void cPS2VisualEffectsMan::update()
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cPS2VisualEffectsMan_render);
 #ifdef SKIP_ASM
-class cObj_0CD0 {
-public:
-    virtual void v0();
-    virtual void v1();
-    virtual void Update();
-};
-
-struct sMgr_0CD0 {
-    cObj_0CD0* objs[17];
-};
-
 /**
- * Renders the visual effects: calls each effect component's render.
- *
- * Calls vtable slot +0x18 of each of the 17 components in member order (+0x00..+0x40); per On Tour that slot is the
- * component's render (the retail view names it Update).
+ * Renders the visual effects: calls each effect component's render (cVisualEffect slot 3) in member order.
  */
 void cPS2VisualEffectsMan::render()
 {
-    ((cObj_0CD0*)(&m_RenderToggles)[0])->Update();
-    ((cObj_0CD0*)(&m_RenderToggles)[1])->Update();
-    ((cObj_0CD0*)(&m_RenderToggles)[2])->Update();
-    ((cObj_0CD0*)(&m_RenderToggles)[3])->Update();
-    ((cObj_0CD0*)(&m_RenderToggles)[4])->Update();
-    ((cObj_0CD0*)(&m_RenderToggles)[5])->Update();
-    ((cObj_0CD0*)(&m_RenderToggles)[6])->Update();
-    ((cObj_0CD0*)(&m_RenderToggles)[7])->Update();
-    ((cObj_0CD0*)(&m_RenderToggles)[8])->Update();
-    ((cObj_0CD0*)(&m_RenderToggles)[9])->Update();
-    ((cObj_0CD0*)(&m_RenderToggles)[10])->Update();
-    ((cObj_0CD0*)(&m_RenderToggles)[11])->Update();
-    ((cObj_0CD0*)(&m_RenderToggles)[12])->Update();
-    ((cObj_0CD0*)(&m_RenderToggles)[13])->Update();
-    ((cObj_0CD0*)(&m_RenderToggles)[14])->Update();
-    ((cObj_0CD0*)(&m_RenderToggles)[15])->Update();
-    ((cObj_0CD0*)(&m_RenderToggles)[16])->Update();
+    m_RenderToggles->render();
+    m_VisualEffectsTest->render();
+    m_LightGlow->render();
+    m_Plants->render();
+    m_DepthFog->render();
+    m_HeightFog->render();
+    m_DetailSystem->render();
+    m_ScreenTint->render();
+    m_Shadow->render();
+    m_SnowSurface->render();
+    m_BoardTrail->render();
+    m_Flags->render();
+    m_PowerUpFXToggles->render();
+    m_SnowfallToggles->render();
+    m_SplashToggles->render();
+    m_Tube->render();
+    m_PathArrow->render();
 }
 #endif
 
@@ -531,47 +470,28 @@ void cPunchFX::render()
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cAttachedDynamicEmitter_cAttachedDynamicEmitter);
 #ifdef SKIP_ASM
-extern "C" void cBaseClass_DynamicEmitter_cBaseClass_DynamicEmitter();
-extern char cAttachedDynamicEmitter_vtbl[];
-
 /**
- * Constructs an attached dynamic emitter (0x210 bytes, "cAttachedDynamicEmitter") on @p emitter and returns it.
+ * Constructs an attached dynamic emitter (0x210 bytes, "cAttachedDynamicEmitter").
  *
  * Runs the cBaseClass_DynamicEmitter constructor, then installs the subclass vtable cAttachedDynamicEmitter_vtbl
- * (mVtbl) and zeroes the attach-bone index (mBoneIndex), the stopped flag (mStopped) and the pulse phase (mPhase).
+ * and zeroes the attach-bone index (mBoneIndex), the stopped flag (mStopped) and the pulse phase (mPhase).
  * cAttachedEmitterFX_createEmitter is its only caller.
- *
- * @param emitter  the memory to construct in
- * @return the constructed emitter (@p emitter)
  */
-extern "C" void *cAttachedDynamicEmitter_cAttachedDynamicEmitter(cAttachedDynamicEmitter* emitter) {
-    cBaseClass_DynamicEmitter_cBaseClass_DynamicEmitter();
-    emitter->mBoneIndex = 0;
-    emitter->mVtbl = (void**)cAttachedDynamicEmitter_vtbl;
-    emitter->mStopped = 0;
-    emitter->mPhase = 0.0f;
-    return emitter;
+cAttachedDynamicEmitter::cAttachedDynamicEmitter() : mBoneIndex(0), mStopped(0), mPhase(0.0f)
+{
 }
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1F1548", cAttachedDynamicEmitter__cAttachedDynamicEmitter);
+INCLUDE_ASM("seg/seg_1F1548", _$_23cAttachedDynamicEmitter);
 #ifdef SKIP_ASM
-extern "C" void cBaseClass_DynamicEmitter__cBaseClass_DynamicEmitter(void *);
-extern char cAttachedDynamicEmitter_vtbl[];
-
 /**
- * Destroys an attached dynamic emitter: restores its vtable cAttachedDynamicEmitter_vtbl (mVtbl), then runs the base
- * destructor.
- *
- * Slot 4 of cAttachedDynamicEmitter_vtbl. The g++ delete flags arrive in the second argument register, which this body leaves alone, so
- * cBaseClass_DynamicEmitter__cBaseClass_DynamicEmitter receives them and frees the object when bit 0 is set.
- *
- * @param emitter  the emitter
+ * Destroys an attached dynamic emitter: restores its vtable cAttachedDynamicEmitter_vtbl, then runs the base
+ * destructor, which gets the g++ destructor flags and frees the object when bit 0 is set (slot 4 of
+ * cAttachedDynamicEmitter_vtbl).
  */
-extern "C" void cAttachedDynamicEmitter__cAttachedDynamicEmitter(cBaseClass_DynamicEmitter* emitter) {
-    emitter->mVtbl = (void**)cAttachedDynamicEmitter_vtbl;
-    cBaseClass_DynamicEmitter__cBaseClass_DynamicEmitter(emitter);
+cAttachedDynamicEmitter::~cAttachedDynamicEmitter()
+{
 }
 #endif
 
@@ -698,13 +618,6 @@ INCLUDE_ASM("seg/seg_1F1548", _$_18cAttachedEmitterFX);
 #ifdef SKIP_ASM
 extern "C" void cAttachedEmitterFX_freeEmitterTypes();
 extern int cAttachedEmitterFX_mInstanceCount;
-struct Base1940 { char pad[0x1F8]; };
-struct Obj1940 : Base1940 {
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual ~Obj1940();
-};
 
 /**
  * Destroys an attached-emitter FX object: deletes its emitters and, with the last instance, the type table.
@@ -721,16 +634,10 @@ cAttachedEmitterFX::~cAttachedEmitterFX()
     if (remaining == 0) {
         cAttachedEmitterFX_freeEmitterTypes();
     }
-    Obj1940 **slot = (Obj1940 **)mEmitters;
-    int n = 9;
-    do {
-        if (*slot != 0) {
-            delete *slot;
-        }
-        *slot = 0;
-        n--;
-        slot++;
-    } while (n >= 0);
+    for (int i = 0; i < 10; i++) {
+        delete mEmitters[i];
+        mEmitters[i] = 0;
+    }
 }
 #endif
 
@@ -1065,14 +972,7 @@ void cAttachedEmitterFX::render()
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cAttachedEmitterFX_createEmitter);
 #ifdef SKIP_ASM
-struct Base2130 { char pad[0x1F8]; };
-struct Obj2130 : Base2130 {
-    virtual void v0();
-    virtual void v1();
-    virtual void v2(int, float);
-};
-extern "C" void *cMemMan_alloc(int, const char *, int, int);
-extern "C" void *cAttachedDynamicEmitter_cAttachedDynamicEmitter(cAttachedDynamicEmitter*);
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern char str_cAttachedDynamicEmitter[];
 extern char* cAttachedEmitterFX_mEmitterDataArray;  /* the 20 attached-emitter type records (0x110 bytes each) */
 
@@ -1090,21 +990,19 @@ extern char* cAttachedEmitterFX_mEmitterDataArray;  /* the 20 attached-emitter t
  */
 int cAttachedEmitterFX::createEmitter(int typeIndex, int boneIndex)
 {
-    Obj2130 **slot = (Obj2130 **)mEmitters;
+    cBaseClass_DynamicEmitter** slot = mEmitters;
     int i;
     for (i = 0; i < 10; i++, slot++) {
         if (*slot == 0) {
-            Obj2130 *n = (Obj2130 *)cAttachedDynamicEmitter_cAttachedDynamicEmitter(
-                (cAttachedDynamicEmitter*)cMemMan_alloc(528, str_cAttachedDynamicEmitter, 0, 0));
+            cAttachedDynamicEmitter* n = new (str_cAttachedDynamicEmitter, 0, 0) cAttachedDynamicEmitter;
             char* typeData = cAttachedEmitterFX_mEmitterDataArray + typeIndex * 272;
             *slot = n;
-            // +0x200 bone, +0x204 stopped flag, +0x20C type record: cAttachedDynamicEmitter's own fields (no header)
-            *(int *)((char*)*slot + 0x200) = boneIndex;
-            *(int *)((char*)*slot + 0x204) = 0;
-            *(char **)((char*)*slot + 0x20C) = typeData;
-            Obj2130 *emitter = *slot;
-            emitter->v2(*(int *)((char*)emitter + 0x20C), ((cBaseClass_DynamicEmitter*)emitter)->m_emitter.SeedX0);
-            (*slot)->v1();
+            ((cAttachedDynamicEmitter*)*slot)->mBoneIndex = boneIndex;
+            ((cAttachedDynamicEmitter*)*slot)->mStopped = 0;
+            ((cAttachedDynamicEmitter*)*slot)->mTypeData = typeData;
+            cAttachedDynamicEmitter* emitter = (cAttachedDynamicEmitter*)*slot;
+            emitter->setupEmitter((tParticleData*)emitter->mTypeData, emitter->m_emitter.SeedX0);
+            (*slot)->reset();
             return i;
         }
     }
@@ -1115,12 +1013,6 @@ int cAttachedEmitterFX::createEmitter(int typeIndex, int boneIndex)
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cAttachedEmitterFX_deleteEmitter);
 #ifdef SKIP_ASM
-struct sVE_2F2218 {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
-
 /**
  * Deletes the emitter in one slot of an attached-emitter FX object and clears the slot.
  *
@@ -1129,18 +1021,10 @@ struct sVE_2F2218 {
  *
  * @param idx  the slot index (0-9)
  */
-extern "C" void cAttachedEmitterFX_deleteEmitter(char* self, int idx)
+void cAttachedEmitterFX::deleteEmitter(int idx)
 {
-    // retail adds 0x6C (mEmitters) to self before the scaled index; the typed &self->mEmitters[idx] folds them
-    int off = idx * 4;
-    self += 0x6C;
-    char** slot = (char**)(self + off);
-    char* emitter = *slot;
-    if (emitter != 0) {
-        sVE_2F2218* vt = *(sVE_2F2218**)(emitter + 0x1F8);
-        vt[4].fn(vthis(emitter, vt[4]), 3);
-    }
-    *slot = 0;
+    delete mEmitters[idx];
+    mEmitters[idx] = 0;
 }
 #endif
 

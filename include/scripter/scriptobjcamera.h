@@ -1,30 +1,29 @@
 #ifndef SCRIPTER_SCRIPTOBJCAMERA_H
 #define SCRIPTER_SCRIPTOBJCAMERA_H
+#pragma interface
 
 // cScriptObjCamera: a script-driven camera object: a camera entity (mpCameraEntity), its weight in the camera
 // manager's blend (mWeight), the algorithm that moves it (mpCameraAlgorithm), the player it serves and its base
 // transform / rotation. The camera manager points at two (On Tour cScriptObjCameraManager::mpCameraObjects[2]).
 // Methods in scripter/ssxscriptengine and scripter/all_in_one_scripter.
 //
-// Size 0x80 (On Tour's; retail's methods reach mViewIndex at size - 4). A FLAT layout, like main/game.h: member names,
-// order and offsets are EA's, from SSX On Tour's PSP DWARF ([O]), and every retail access in the methods
-// falls on a member start. Enums and bools are words; members of class type are byte arrays (type in
-// the comment).
+// Size 0x80 (On Tour's; retail's methods reach mViewIndex at size - 4). Base cScriptObject (scripter/scriptobj.h,
+// 0x10; the ctor gets 1, keScriptObjectType_Camera) with its vptr at 0xC: cScriptObjCamera_vtbl (7 slots: 1 the
+// implicit destructor, out of line as cScriptObjCamera__cScriptObjCamera; 2-7 this class's overrides). Member names,
+// order and offsets are EA's, from SSX On Tour's PSP DWARF ([O]), and every retail access in the methods falls on a
+// member start. Enums and bools are words.
 
 #include "layout.h"
 #include "bx/math3d.h"
+#include "scripter/scriptobj.h"
 
 struct cScriptAlgorithm;
 struct cScriptEntityCamera;
 struct cScriptObjCameraManager;
 
-struct cScriptObjCamera {
-    // --- cScriptObject (scripter/scriptobj.h, 0xC of data; [R] the ctor runs cScriptObject_cScriptObject(self, 1))
-    int mObjType;                             // 0x000 [O] cScriptObject; [R] cScriptObject ctor stores 1 (camera)
-    int mObjID;                               // 0x004 [O] cScriptObject; [R] cScriptObject ctor -1; [U]
-                                              //       cScriptObjCameraManager_RemoveCameraObject matches cameras by it
-    int mInUse;                               // 0x008 [O] cScriptObject; [R] cScriptObject ctor 0
-    void** mVtbl;                             // 0x00C [R] ctor = cScriptObjCamera_vtbl; [U] SetCameraEntity's virtual call
+struct cScriptObjCamera : public cScriptObject {
+    // cScriptObject: [R] the ctor's base gets type 1 (camera); [U] cScriptObjCameraManager_RemoveCameraObject matches
+    //   cameras by mObjID; the vptr 0xC [R] cScriptObjCamera_vtbl (ctor); [U] SetCameraEntity's virtual calls
     cScriptObjCameraManager* mpCameraManager; // 0x010 [O]
     cScriptEntityCamera* mpCameraEntity;      // 0x014 [O]
     float mWeight;                            // 0x018 [O]
@@ -37,16 +36,20 @@ struct cScriptObjCamera {
     float mBaseRotZ;                          // 0x078 [O]
     int mViewIndex;                           // 0x07C [O]
 
-    // Methods bound to their retail symbols by asm labels.
+    // Methods bound to their retail symbols by asm labels; the virtuals in cScriptObjCamera_vtbl's slot order.
+    cScriptObjCamera(int viewIndex) __asm__("cScriptObjCamera_cScriptObjCamera");
+    virtual void PauseObjScript() __asm__("cScriptObjCamera_PauseObjScript");                       // 2
+    virtual void ResumeObjScript() __asm__("cScriptObjCamera_ResumeObjScript");                     // 3
+    virtual void OnStartObjectUse(int playerID) __asm__("cScriptObjCamera_OnStartObjectUse");       // 4
+    virtual void OnEndObjectUse(int playerID) __asm__("cScriptObjCamera_OnEndObjectUse");           // 5
+    virtual int GetNumScriptEntities() __asm__("cScriptObjCamera_GetNumScriptEntities");            // 6
+    virtual cScriptEntity* GetScriptEntity(int index) __asm__("cScriptObjCamera_GetScriptEntity");  // 7
     void SetCameraManager(cScriptObjCameraManager* val) __asm__("cScriptObjCamera_SetCameraManager__FPvi");
     void SetCameraEntity(void* anim) __asm__("cScriptObjCamera_SetCameraEntity");
     void SetCameraWeight(float val) __asm__("cScriptObjCamera_SetCameraWeight__FPvf");
     int IsInUseByPlayer(int val) __asm__("cScriptObjCamera_IsInUseByPlayer");
-    void PauseObjScript() __asm__("cScriptObjCamera_PauseObjScript");
-    void ResumeObjScript() __asm__("cScriptObjCamera_ResumeObjScript");
-    void OnStartObjectUse() __asm__("cScriptObjCamera_OnStartObjectUse");
-    void OnEndObjectUse() __asm__("cScriptObjCamera_OnEndObjectUse");
     cScriptEntityCamera* GetCameraEntity() __asm__("cScriptObjCamera_GetCameraEntity");
+    t4Matrix* GetBaseTransform() __asm__("cScriptObjCamera_GetBaseTransform");
     float GetCameraWeight() __asm__("cScriptObjCamera_GetCameraWeight");
     float GetBaseRotX() __asm__("cScriptObjCamera_GetBaseRotX");
     float GetBaseRotY() __asm__("cScriptObjCamera_GetBaseRotY");
@@ -57,10 +60,6 @@ struct cScriptObjCamera {
     cScriptAlgorithm* GetCameraAlgorithm() __asm__("cScriptObjCamera_GetCameraAlgorithm");
 };
 
-CHECK_OFFSET(cScriptObjCamera, mObjType, 0x000);
-CHECK_OFFSET(cScriptObjCamera, mObjID, 0x004);
-CHECK_OFFSET(cScriptObjCamera, mInUse, 0x008);
-CHECK_OFFSET(cScriptObjCamera, mVtbl, 0x00C);
 CHECK_OFFSET(cScriptObjCamera, mpCameraManager, 0x010);
 CHECK_OFFSET(cScriptObjCamera, mpCameraEntity, 0x014);
 CHECK_OFFSET(cScriptObjCamera, mWeight, 0x018);
@@ -72,5 +71,6 @@ CHECK_OFFSET(cScriptObjCamera, mBaseRotY, 0x074);
 CHECK_OFFSET(cScriptObjCamera, mBaseRotZ, 0x078);
 CHECK_OFFSET(cScriptObjCamera, mViewIndex, 0x07C);
 CHECK_SIZE(cScriptObjCamera, 0x80);
+__asm__("_vt$16cScriptObjCamera = cScriptObjCamera_vtbl");   // g++'s name for the retail vtable
 
 #endif

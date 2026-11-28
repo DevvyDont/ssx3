@@ -8,6 +8,7 @@
 #include "vtable.h"
 #include "visualfx/visualeffectsman.h"
 #include "visualfx/aivisualeffectsman.h"
+#include "visualfx/avalanche.h"
 #include "ai/riderhandler.h"
 #include "render/ps2graphicsman.h"
 #include "main/ssxapp.h"
@@ -1542,7 +1543,6 @@ struct sRSEntry_002EFF98 {
     int f8;
     int pad[5];
 };
-extern char cVisualEffectsMan_vtbl[];
 extern sRSEntry_002EFF98* cGraphicsMan_TheGraphicsMan_renderstateman __asm__("cGraphicsMan_TheGraphicsMan");
 struct sShadowCfg_002EFF98 {
     int texIndex;
@@ -1554,36 +1554,19 @@ extern cVisualEffectsMan* gVisualEffectsMan;
 /**
  * Constructs the visual-effects manager base: empty effect slots, default effect textures, global pointer.
  *
- * Sets the vtable (+0x44), clears the 17 effect-object slots, stores 0x37 in cBoardTrail_m_Texture and 0x30 in
- * D_004A443C and makes itself the manager gVisualEffectsMan. On the graphics manager it sets view 6's specular,
- * patch specular, snow sparkle and rim texture ids (0x2E, 0x31, 0x44, 0x2F) and zeroes views 6 and 7 of the
- * per-view arrays m_isInNIS through m_ScreenTintOffsetB.
- *
- * @return self
+ * g++ sets the vtable (+0x44); the constructor clears the 17 effect-object slots, stores 0x37 in
+ * cBoardTrail_m_Texture and 0x30 in D_004A443C and makes itself the manager gVisualEffectsMan. On the graphics manager
+ * it sets view 6's specular, patch specular, snow sparkle and rim texture ids (0x2E, 0x31, 0x44, 0x2F) and zeroes
+ * views 6 and 7 of the per-view arrays m_isInNIS through m_ScreenTintOffsetB.
  */
-extern "C" void* cVisualEffectsMan_cVisualEffectsMan(cVisualEffectsMan* self)
+cVisualEffectsMan::cVisualEffectsMan()
+    : m_RenderToggles(0), m_VisualEffectsTest(0), m_LightGlow(0), m_Plants(0), m_DepthFog(0), m_HeightFog(0),
+      m_DetailSystem(0), m_ScreenTint(0), m_Shadow(0), m_SnowSurface(0), m_BoardTrail(0), m_Flags(0),
+      m_PowerUpFXToggles(0), m_SnowfallToggles(0), m_SplashToggles(0), m_Tube(0), m_PathArrow(0)
 {
-    self->mVtbl = (void**)cVisualEffectsMan_vtbl;
-    self->m_RenderToggles = 0;
-    self->m_VisualEffectsTest = 0;
-    self->m_LightGlow = 0;
-    self->m_Plants = 0;
-    self->m_DepthFog = 0;
-    self->m_HeightFog = 0;
-    self->m_DetailSystem = 0;
-    self->m_ScreenTint = 0;
-    self->m_Shadow = 0;
-    self->m_SnowSurface = 0;
-    self->m_BoardTrail = 0;
-    self->m_Flags = 0;
-    self->m_PowerUpFXToggles = 0;
-    self->m_SnowfallToggles = 0;
-    self->m_SplashToggles = 0;
-    self->m_Tube = 0;
-    self->m_PathArrow = 0;
     cBoardTrail_m_Texture.texIndex = 55;
     D_004A443C = 0x30;
-    gVisualEffectsMan = self;
+    gVisualEffectsMan = this;
     sRSEntry_002EFF98* rsEntries = cGraphicsMan_TheGraphicsMan_renderstateman;
     rsEntries[1].f4 = 46;
     rsEntries[2].f4 = 49;
@@ -1604,7 +1587,6 @@ extern "C" void* cVisualEffectsMan_cVisualEffectsMan(cVisualEffectsMan* self)
     rsEntries[17].f4 = 0; rsEntries[17].f8 = 0;
     rsEntries[18].f4 = 0; rsEntries[18].f8 = 0;
     rsEntries[19].f4 = 0; rsEntries[19].f8 = 0;
-    return self;
 }
 #endif
 
@@ -1811,71 +1793,44 @@ extern "C" void* cAIVisualEffectsMan_construct(void)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/renderstateman", cPS2AIVisualEffectsMan_cPS2AIVisualEffectsMan);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void cAvalanche_init(void* self);
 extern char str_Avalanche[];
-extern void* cAvalanche_vtbl[];
 
 /**
  * Constructs the PS2 AI visual effects manager with its avalanche effect.
  *
- * Runs cAIVisualEffectsMan_cAIVisualEffectsMan, sets the vtable cPS2AIVisualEffectsMan_vtbl at +0x4, allocates the avalanche object ("Avalanche", 4 bytes), gives
- * it cAvalanche_vtbl, runs cAvalanche_init on it and keeps it at +0x0.
- *
- * @return this
+ * Runs cAIVisualEffectsMan_cAIVisualEffectsMan (g++ then sets cPS2AIVisualEffectsMan_vtbl at +0x4) and keeps a new
+ * cAvalanche ("Avalanche", 4 bytes; its inline constructor runs init) in m_Avalanche.
  */
 cPS2AIVisualEffectsMan::cPS2AIVisualEffectsMan()
 {
-    void** avalanche = (void**)cMemMan_alloc(4, str_Avalanche, 0, 0);
-    *avalanche = cAvalanche_vtbl;
-    cAvalanche_init(avalanche);
-    m_Avalanche = (cAvalanche*)avalanche;
+    m_Avalanche = new (str_Avalanche, 0, 0) cAvalanche;
 }
 #endif
 
 //100%
 INCLUDE_ASM("visualfx/renderstateman", _$_22cPS2AIVisualEffectsMan);
 #ifdef SKIP_ASM
-
-class cPS2AIVisualEffectsMan__cPS2AIVisualEffectsMan_cVirt {
-public:
-    // vptr at 0x0; slot N at vtable offset N*8
-    virtual ~cPS2AIVisualEffectsMan__cPS2AIVisualEffectsMan_cVirt();
-};
-
 /**
  * Destroys the PS2 AI visual effects manager and its avalanche effect.
  *
- * Restores cPS2AIVisualEffectsMan_vtbl, destroys the object at +0x0 (if any) through its virtual slot 1 with flag 3, switches to the
- * base vtable cAIVisualEffectsMan_vtbl and calls operator delete when bit 0 of @p flags is set.
- *
- * @param flags  g++ in-charge flags; bit 0 deletes the object
+ * g++ restores cPS2AIVisualEffectsMan_vtbl, the avalanche (if any) is deleted through its virtual destructor, then the
+ * inline base destructor switches to cAIVisualEffectsMan_vtbl and calls operator delete when asked.
  */
 cPS2AIVisualEffectsMan::~cPS2AIVisualEffectsMan()
 {
-    delete (cPS2AIVisualEffectsMan__cPS2AIVisualEffectsMan_cVirt*)m_Avalanche;
+    delete m_Avalanche;
 }
 #endif
 
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cPS2AIVisualEffectsMan_update);
 #ifdef SKIP_ASM
-class cPS2AIVisualEffectsMan_update_cObj {
-public:
-    // vptr at 0x0; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void update();  // slot 2 (names ours, from cPS2AIVisualEffectsMan_update / _render)
-    virtual void render();  // slot 3
-};
-
 /**
- * Updates the AI-driven visual effects (the avalanche) for this frame.
- *
- * Calls virtual slot 2 of the object at +0x0.
+ * Updates the AI-driven visual effects (the avalanche) for this frame: the avalanche's update (virtual slot 2).
  */
 void cPS2AIVisualEffectsMan::update()
 {
-    ((cPS2AIVisualEffectsMan_update_cObj*)m_Avalanche)->update();
+    m_Avalanche->update();
 }
 #endif
 
@@ -1883,26 +1838,21 @@ void cPS2AIVisualEffectsMan::update()
 INCLUDE_ASM("visualfx/renderstateman", cPS2AIVisualEffectsMan_render);
 #ifdef SKIP_ASM
 /**
- * Draws the AI-driven visual effects (the avalanche).
- *
- * Calls virtual slot 3 of the object at +0x0.
+ * Draws the AI-driven visual effects: the avalanche's render (virtual slot 3).
  */
 void cPS2AIVisualEffectsMan::render()
 {
-    ((cPS2AIVisualEffectsMan_update_cObj*)m_Avalanche)->render();
+    m_Avalanche->render();
 }
 #endif
 
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cVisualEffectsMan_construct);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* cPS2VisualEffectsMan_cPS2VisualEffectsMan(void* self);
 extern char str_PS2VisualEffectsMan[];
 
 /**
- * Creates the visual-effects manager: allocates 0x48 bytes tagged "PS2VisualEffectsMan" and constructs a
- * cPS2VisualEffectsMan there.
+ * Creates the visual-effects manager: a cPS2VisualEffectsMan (0x48 bytes) tagged "PS2VisualEffectsMan".
  *
  * The base constructor records it in gVisualEffectsMan; this function stores it nowhere itself.
  *
@@ -1910,7 +1860,7 @@ extern char str_PS2VisualEffectsMan[];
  */
 extern "C" void* cVisualEffectsMan_construct(void)
 {
-    return cPS2VisualEffectsMan_cPS2VisualEffectsMan(cMemMan_alloc(72, str_PS2VisualEffectsMan, 0, 0));
+    return new (str_PS2VisualEffectsMan, 0, 0) cPS2VisualEffectsMan;
 }
 #endif
 

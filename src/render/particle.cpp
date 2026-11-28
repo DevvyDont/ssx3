@@ -121,10 +121,6 @@ extern t4Matrix t4mat_Identity;
 
 extern sDrawState sDrawState_s_defaultDrawState_0DC8 __asm__("sDrawState_s_defaultDrawState");
 
-// The emitter's virtual slots setupEmitter calls (cBaseClass_DynamicEmitter_vtbl: 1 purge(int), 2 reset, 5 Allocate).
-typedef sVEntry<void(void*, int)> tEmitterPurgeSlot;
-typedef sVEntry<void(void*)> tEmitterSlot;
-
 // Sets one field of a draw-state word.
 static inline void setDrawStateBits(unsigned int& word, int mask, int shift, int v)
 {
@@ -218,12 +214,9 @@ void cBaseClass_DynamicEmitter::setupEmitter(tParticleData* def, float seed)
                   def->BlurStep, def->Damp);
     tParticleEmitter_setupEmitter(&m_emitter, &t4mat_Identity, def, &m_boundBox, seed);
     if (changed) {
-        tEmitterPurgeSlot* purgeSlot = (tEmitterPurgeSlot*)mVtbl;
-        purgeSlot[1].fn(vthis(this, purgeSlot[1]), 0);
-        tEmitterSlot* vt = (tEmitterSlot*)mVtbl;
-        vt[5].fn(vthis(this, vt[5]));
-        tEmitterSlot* vtReset = (tEmitterSlot*)mVtbl;
-        vtReset[2].fn(vthis(this, vtReset[2]));
+        purge(0);
+        Allocate();
+        reset();
     }
     m_initialized = 1;
     mDrawState = sDrawState_s_defaultDrawState_0DC8;
@@ -430,43 +423,27 @@ void cDynamicEmitter::render(int blend)
 //100%
 INCLUDE_ASM("render/particle", cDynamicColourEmitter_cDynamicColourEmitter);
 #ifdef SKIP_ASM
-extern "C" void* cBaseClass_DynamicEmitter_cBaseClass_DynamicEmitter(void* self);
-extern void* cDynamicColourEmitter_vtbl[];
-
 /**
- * Constructs a dynamic colour emitter: clears m_IsAvalanche and m_colours.
- *
- * @return @p self
+ * Constructs a dynamic colour emitter: the base emitter, then cDynamicColourEmitter_vtbl; clears m_IsAvalanche and
+ * m_colours.
  */
-extern "C" void* cDynamicColourEmitter_cDynamicColourEmitter(cDynamicColourEmitter* self)
+cDynamicColourEmitter::cDynamicColourEmitter() : m_IsAvalanche(0), m_colours(0)
 {
-    cBaseClass_DynamicEmitter_cBaseClass_DynamicEmitter(self);
-    self->mVtbl = cDynamicColourEmitter_vtbl;
-    self->m_IsAvalanche = 0;
-    self->m_colours = 0;
-    return ((void*)self);
 }
 #endif
 
 //100%
-INCLUDE_ASM("render/particle", cDynamicColourEmitter__cDynamicColourEmitter);
+INCLUDE_ASM("render/particle", _$_21cDynamicColourEmitter);
 #ifdef SKIP_ASM
-extern void* cDynamicColourEmitter_vtbl[];
-extern "C" void cDynamicColourEmitter_purge(cDynamicColourEmitter* self, int a1);
-extern "C" void cBaseClass_DynamicEmitter__cBaseClass_DynamicEmitter(void* self, int flags);
-
 /**
  * Destroys a dynamic colour emitter: purges its particles, then runs the base emitter destructor.
  *
- * Stores cDynamicColourEmitter's vtable at +0x1F8 and calls cDynamicColourEmitter_purge(self, 0) first.
- *
- * @param flags  g++ destructor flags, passed to cBaseClass_DynamicEmitter__cBaseClass_DynamicEmitter()
+ * Stores cDynamicColourEmitter's vtable at +0x1F8 and calls its own purge(0) directly first; the base destructor
+ * gets the g++ destructor flags and frees the object when asked.
  */
-extern "C" void cDynamicColourEmitter__cDynamicColourEmitter(cDynamicColourEmitter* self, int flags)
+cDynamicColourEmitter::~cDynamicColourEmitter()
 {
-    self->mVtbl = cDynamicColourEmitter_vtbl;
-    self->purge(0);
-    cBaseClass_DynamicEmitter__cBaseClass_DynamicEmitter(self, flags);
+    cDynamicColourEmitter::purge(0);
 }
 #endif
 
@@ -485,7 +462,7 @@ extern char str_DynEmitterData_Colours[];
 void cDynamicColourEmitter::Allocate()
 {
     tPackedRGBA** pc = (tPackedRGBA**)(&m_colours);
-    ((cBaseClass_DynamicEmitter*)this)->Allocate();
+    cBaseClass_DynamicEmitter::Allocate();
     *pc = new (str_DynEmitterData_Colours, 0, 0) tPackedRGBA[m_numSubEmitters];
 }
 #endif
@@ -494,7 +471,6 @@ void cDynamicColourEmitter::Allocate()
 INCLUDE_ASM("render/particle", cDynamicColourEmitter_purge);
 #ifdef SKIP_ASM
 void cMemMan_free(void* p);
-extern "C" void cBaseClass_DynamicEmitter_purge(cBaseClass_DynamicEmitter* self, int a1);
 
 /**
  * Frees a colour emitter's colour array, then its base arrays.
@@ -511,7 +487,7 @@ void cDynamicColourEmitter::purge(int resetEmitter)
         cMemMan_free(colours);
         m_colours = 0;
     }
-    ((cBaseClass_DynamicEmitter*)this)->purge(resetEmitter);
+    cBaseClass_DynamicEmitter::purge(resetEmitter);
 }
 #endif
 
@@ -535,7 +511,7 @@ extern int D_004A599C;
 void cDynamicColourEmitter::reset()
 {
     int i;
-    ((cBaseClass_DynamicEmitter*)this)->reset();
+    cBaseClass_DynamicEmitter::reset();
     for (i = 0; i < m_numSubEmitters; i++) {
         if (D_004A599C == 0) {
             D_004A5998 = 0;
@@ -1226,28 +1202,23 @@ extern int cSimpleTube_m_initialized;
 extern int cTube_m_R;
 extern int cTube_m_G;
 extern int cTube_m_B;
-extern void* cSimpleTube_vtbl[];
-
 extern tBxVertex cSimpleTube_m_vertices[];
 
 
 /**
- * Constructs a segmented tube effect with @p owner segments and, the first time, fills the shared tube vertex array.
+ * Constructs a segmented tube effect with @p numSegments segments and, the first time, fills the shared tube vertex
+ * array.
  *
- * Stores @p owner at +0x4, the tube vtable cSimpleTube_vtbl and a null point array at +0x8. While the flag cSimpleTube_m_initialized is
- * clear it sets up all 262 shared vertices of cSimpleTube_m_vertices: alpha 0xFF, red/green/blue from the tube colour cTube_m_R,
- * cTube_m_G and cTube_m_B, position x 0, z 1 and w 0, and y alternating 0 (even) and 1 (odd); then sets the flag.
- * cFlexBridgeNode's constructors build one (0xC bytes, "Tube") with NumNodes * 8 - 9 segments.
+ * g++ installs cSimpleTube_vtbl; the tube starts with no point array. While the flag cSimpleTube_m_initialized is
+ * clear it sets up all 262 shared vertices of cSimpleTube_m_vertices: alpha 0xFF, red/green/blue from the tube colour
+ * cTube_m_R, cTube_m_G and cTube_m_B, position x 0, z 1 and w 0, and y alternating 0 (even) and 1 (odd); then sets
+ * the flag. cFlexBridgeNode's constructors build one (0xC bytes, "Tube") with NumNodes * 8 - 9 segments.
  *
- * @param owner  the number of segments (misnamed: an int count, not an owner pointer)
- * @return @p self
+ * @param numSegments  the number of segments
  */
-extern "C" void* cSimpleTube_cSimpleTube(cSimpleTube* self, void* owner)
+cSimpleTube::cSimpleTube(int numSegments) : m_numSegments(numSegments), m_positions(0)
 {
     int i;
-    self->m_numSegments = (int)owner;
-    self->mVtbl = cSimpleTube_vtbl;
-    self->m_positions = 0;
     if (cSimpleTube_m_initialized == 0) {
         tBxVertex* vertex = cSimpleTube_m_vertices;
         for (i = 0; i < 262; i++, vertex++) {
@@ -1266,7 +1237,6 @@ extern "C" void* cSimpleTube_cSimpleTube(cSimpleTube* self, void* owner)
         }
         cSimpleTube_m_initialized = 1;
     }
-    return (self);
 }
 #endif
 
@@ -1304,30 +1274,20 @@ void* cSimpleTube::updateColours()
 #endif
 
 //100%
-INCLUDE_ASM("render/particle", cSimpleTube__cSimpleTube);
+INCLUDE_ASM("render/particle", _$_11cSimpleTube);
 #ifdef SKIP_ASM
 void cMemMan_free(void* p);
-void operator_delete(int* ptr);
-extern void* cSimpleTube_vtbl[];
-extern void* cVisualEffect_vtbl[];
 
 /**
  * Destroys a segmented tube effect: frees its point array and the object itself when asked.
  *
- * Re-installs the tube vtable cSimpleTube_vtbl, frees the array at +0x8 with cMemMan_free when it is set, installs the base
- * visual-effect vtable cVisualEffect_vtbl and calls operator_delete when bit 0 of @p flags is set. Slot 1 of cSimpleTube_vtbl.
- *
- * @param flags  g++ destructor flags; bit 0 frees the object
+ * g++ re-installs cSimpleTube_vtbl; the point array is freed with cMemMan_free when it is set; the inline base
+ * destructors then install cVisualEffect_vtbl and free the object when asked. Slot 1 of cSimpleTube_vtbl.
  */
-extern "C" void cSimpleTube__cSimpleTube(cSimpleTube* self, int flags)
+cSimpleTube::~cSimpleTube()
 {
-    *(void***)self = cSimpleTube_vtbl;
-    if (self->m_positions != 0) {
-        cMemMan_free(self->m_positions);
-    }
-    *(void***)self = cVisualEffect_vtbl;
-    if (flags & 1) {
-        operator_delete((int*)self);
+    if (m_positions != 0) {
+        cMemMan_free(m_positions);
     }
 }
 #endif

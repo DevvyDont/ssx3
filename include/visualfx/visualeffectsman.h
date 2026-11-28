@@ -22,7 +22,8 @@
 // No base class; g++ 2.95 puts the vptr after the class's data: 0x44. Vtables (3 slots: 1 dtor, 2 update, 3 render):
 // cVisualEffectsMan_vtbl 0x00487DA0 (slots 2 / 3 pure), cPS2VisualEffectsMan_vtbl 0x00487D28.
 //
-// A FLAT layout, like main/game.h; cPS2VisualEffectsMan repeats the base's members. Evidence tags:
+// Real classes (cPS2VisualEffectsMan : cVisualEffectsMan). cVisualEffectsMan's destructor is inline (the PS2 one
+// inlines it); its out-of-line copy cVisualEffectsMan__cVisualEffectsMan stays a C function. Evidence tags:
 //   [R] retail ctors cVisualEffectsMan_cVisualEffectsMan (clears 0x0-0x40) and cPS2VisualEffectsMan_cPS2VisualEffectsMan
 //       (cMemMan_alloc(4, "<name>") per slot: the tags are On Tour's member names without "m_"), the dtors and the
 //       72-byte allocation;
@@ -43,7 +44,7 @@ struct cVisualEffect {
     virtual ~cVisualEffect() {}   // 1 [O]; [U] the manager's dtor deletes each effect through it
     virtual void update() __asm__("cVisualEffect_update__FPv");      // 2 [O]; [U] cPS2VisualEffectsMan_update
     virtual void render() __asm__("cVisualEffect_render__FPv");      // 3 [O]; [U] cPS2VisualEffectsMan_render
-    void deferredRender() __asm__("cVisualEffect_deferredRender__FPv");
+    virtual void deferredRender() __asm__("cVisualEffect_deferredRender__FPv");   // 4 [R] cVisualEffect_vtbl
 };
 
 CHECK_SIZE(cVisualEffect, 0x4);
@@ -86,9 +87,11 @@ struct cSnowfallToggles : cVisualEffect { virtual ~cSnowfallToggles(); };
 __asm__("_vt$16cSnowfallToggles = cSnowfallToggles_vtbl");   // g++'s name for the retail vtable
 struct cSplashToggles : cVisualEffect { virtual ~cSplashToggles(); };
 __asm__("_vt$14cSplashToggles = cSplashToggles_vtbl");   // g++'s name for the retail vtable
+// cTube's constructor and destructor are inline ([R] the PS2 manager's ctor and cSimpleTube's ctor / dtor inline
+// them); their out-of-line copies cTube_cTube and _$_5cTube stay C functions.
 struct cTube : cVisualEffect {
-    cTube() __asm__("cTube_cTube");
-    virtual ~cTube();
+    cTube() {}
+    virtual ~cTube() {}
     virtual void render() __asm__("cTube_render__FPv");
     virtual void update() __asm__("cTube_update__FPv");
 };
@@ -119,10 +122,13 @@ struct cVisualEffectsMan {
     cSplashToggles* m_SplashToggles;        // 0x38 [O]; [R] ctor 0; PS2 ctor "SplashToggles" (cSplashToggles_vtbl)
     cTube* m_Tube;                          // 0x3C [O]; [R] ctor 0; PS2 ctor "Tube" (cTube_vtbl)
     cPathArrow* m_PathArrow;                // 0x40 [O]; [R] ctor 0; PS2 ctor "PathArrow" (cPathArrow_cPathArrow)
-    void** mVtbl;                           // 0x44 [R] cVisualEffectsMan_vtbl (ctor and dtor); [U] cVisualEffectsObjNode
-                                            //      calls slots 1-3 through it
+    //   the vptr 0x44 [R] cVisualEffectsMan_vtbl (ctor and dtor); [U] cVisualEffectsObjNode calls slots 1-3
 
-    // Methods bound to their retail symbols by asm labels.
+    // Methods bound to their retail symbols by asm labels; the virtuals in cVisualEffectsMan_vtbl's slot order.
+    cVisualEffectsMan() __asm__("cVisualEffectsMan_cVisualEffectsMan");
+    virtual ~cVisualEffectsMan() {}         // 1
+    virtual void update() = 0;              // 2
+    virtual void render() = 0;              // 3
     void commonUpdate(int i) __asm__("cVisualEffectsMan_commonUpdate");
 };
 
@@ -143,57 +149,24 @@ CHECK_OFFSET(cVisualEffectsMan, m_SnowfallToggles, 0x34);
 CHECK_OFFSET(cVisualEffectsMan, m_SplashToggles, 0x38);
 CHECK_OFFSET(cVisualEffectsMan, m_Tube, 0x3C);
 CHECK_OFFSET(cVisualEffectsMan, m_PathArrow, 0x40);
-CHECK_OFFSET(cVisualEffectsMan, mVtbl, 0x44);
 CHECK_SIZE(cVisualEffectsMan, 0x48);
+__asm__("_vt$17cVisualEffectsMan = cVisualEffectsMan_vtbl");   // g++'s name for the retail vtable
 
 // cPS2VisualEffectsMan: the PS2 platform class (On Tour's PSP twin is cPSPVisualEffectsMan); adds no members. [U] its
 // dtor deletes all 17 objects through their slot 1, update calls each one's slot 2 then commonUpdate per camera, render
 // each one's slot 3 (all 17 read; preview == retail per tools/layout_xlate.py).
-struct cPS2VisualEffectsMan {
-    // --- cVisualEffectsMan (0x48)
-    cRenderToggles* m_RenderToggles;        // 0x00 [O] cVisualEffectsMan::m_RenderToggles; [R] "RenderToggles"
-    cVisualEffectsTest* m_VisualEffectsTest; // 0x04 [O]; [R] "VisualEffectsTest"
-    cLightGlow* m_LightGlow;                // 0x08 [O]; [R] "LightGlow"
-    cPlants* m_Plants;                      // 0x0C [O]; [R] "Plants"
-    cDepthFog* m_DepthFog;                  // 0x10 [O]; [R] "DepthFog"
-    cHeightFog* m_HeightFog;                // 0x14 [O]; [R] "HeightFog"
-    cDetailSystem* m_DetailSystem;          // 0x18 [O]; [R] "DetailSystem"
-    cScreenTint* m_ScreenTint;              // 0x1C [O]; [R] "ScreenTint"
-    cShadow* m_Shadow;                      // 0x20 [O]; [R] "Shadow"
-    cSnowSurface* m_SnowSurface;            // 0x24 [O]; [R] "SnowSurface"
-    cBoardTrail* m_BoardTrail;              // 0x28 [O]; [R] "BoardTrail"
-    cFlags* m_Flags;                        // 0x2C [O]; [R] "Flags"
-    cPowerUpFXToggles* m_PowerUpFXToggles;  // 0x30 [O]; [R] "PowerUpFXToggles"
-    cSnowfallToggles* m_SnowfallToggles;    // 0x34 [O]; [R] "SnowfallToggles"
-    cSplashToggles* m_SplashToggles;        // 0x38 [O]; [R] "SplashToggles"
-    cTube* m_Tube;                          // 0x3C [O]; [R] "Tube"
-    cPathArrow* m_PathArrow;                // 0x40 [O]; [R] "PathArrow"
-    void** mVtbl;                           // 0x44 [R] cPS2VisualEffectsMan_vtbl (ctor; dtor, which then stores
-                                            //      cVisualEffectsMan_vtbl)
+struct cPS2VisualEffectsMan : cVisualEffectsMan {
+    // cVisualEffectsMan: the vptr 0x44 [R] cPS2VisualEffectsMan_vtbl (ctor; dtor, which then stores
+    //   cVisualEffectsMan_vtbl); the ctor allocates the 17 effects ([R] the tags are the member names)
 
     // Methods bound to their retail symbols by asm labels.
-    void update() __asm__("cPS2VisualEffectsMan_update");
-    void render() __asm__("cPS2VisualEffectsMan_render");
+    cPS2VisualEffectsMan() __asm__("cPS2VisualEffectsMan_cPS2VisualEffectsMan");
+    virtual ~cPS2VisualEffectsMan();        // 1 (_$_20cPS2VisualEffectsMan)
+    virtual void update() __asm__("cPS2VisualEffectsMan_update");   // 2
+    virtual void render() __asm__("cPS2VisualEffectsMan_render");   // 3
 };
 
-CHECK_OFFSET(cPS2VisualEffectsMan, m_RenderToggles, 0x00);
-CHECK_OFFSET(cPS2VisualEffectsMan, m_VisualEffectsTest, 0x04);
-CHECK_OFFSET(cPS2VisualEffectsMan, m_LightGlow, 0x08);
-CHECK_OFFSET(cPS2VisualEffectsMan, m_Plants, 0x0C);
-CHECK_OFFSET(cPS2VisualEffectsMan, m_DepthFog, 0x10);
-CHECK_OFFSET(cPS2VisualEffectsMan, m_HeightFog, 0x14);
-CHECK_OFFSET(cPS2VisualEffectsMan, m_DetailSystem, 0x18);
-CHECK_OFFSET(cPS2VisualEffectsMan, m_ScreenTint, 0x1C);
-CHECK_OFFSET(cPS2VisualEffectsMan, m_Shadow, 0x20);
-CHECK_OFFSET(cPS2VisualEffectsMan, m_SnowSurface, 0x24);
-CHECK_OFFSET(cPS2VisualEffectsMan, m_BoardTrail, 0x28);
-CHECK_OFFSET(cPS2VisualEffectsMan, m_Flags, 0x2C);
-CHECK_OFFSET(cPS2VisualEffectsMan, m_PowerUpFXToggles, 0x30);
-CHECK_OFFSET(cPS2VisualEffectsMan, m_SnowfallToggles, 0x34);
-CHECK_OFFSET(cPS2VisualEffectsMan, m_SplashToggles, 0x38);
-CHECK_OFFSET(cPS2VisualEffectsMan, m_Tube, 0x3C);
-CHECK_OFFSET(cPS2VisualEffectsMan, m_PathArrow, 0x40);
-CHECK_OFFSET(cPS2VisualEffectsMan, mVtbl, 0x44);
 CHECK_SIZE(cPS2VisualEffectsMan, 0x48);
+__asm__("_vt$20cPS2VisualEffectsMan = cPS2VisualEffectsMan_vtbl");   // g++'s name for the retail vtable
 
 #endif /* VISUALFX_VISUALEFFECTSMAN_H */

@@ -1,5 +1,6 @@
 #ifndef RENDER_SIMPLETUBE_H
 #define RENDER_SIMPLETUBE_H
+#pragma interface
 
 // cSimpleTube: a segmented tube (a ribbon strip with sides) drawn through a chain of points - the flex rails' and flex
 // bridges' "Tube" (cFlexRailNode::Tube, object/flexrailnode.h +0x58; cFlexBridgeNode's ctors build one with
@@ -10,16 +11,16 @@
 // render/all_in_one_render.cpp and retail keeps it in splat unit render/particle (0x00372520 ctor .. 0x003726C8
 // render), plus setPosition (cSimpleTube_setPosition) in render/font, hence render/.
 //
-// Size 0xC: [R] cFlexBridgeNode's two ctors do cMemMan_alloc(0xC, "Tube") + cSimpleTube_cSimpleTube(p, segments)
+// Size 0xC: [R] cFlexBridgeNode's two ctors do new (0xC, "Tube") cSimpleTube(segments)
 // (src/object/flexbridgenode.cpp); the ctor writes 0x0-0x8. On Tour: 0xC, same offsets.
-// Bases: cVisualEffect (vptr only; the dtor ends by storing its vtable cVisualEffect_vtbl) and, judging by slot 2
-// (cTube_update__FPv, shared with cTube_vtbl), cTube (vptr only, statics only; its dtor stores no vtable of its own).
+// Base: cTube (slot 2 cTube_update__FPv is shared with cTube_vtbl), itself a cVisualEffect (vptr only, statics only;
+// the inline base destructors leave cVisualEffect_vtbl: cTube's own vtable store is dead).
 // g++ 2.95 puts the vptr at 0x0 (the first class with virtuals has no data). Vtable cSimpleTube_vtbl (0x00493068,
-// 5 slots): 1 dtor cSimpleTube__cSimpleTube, 2 update cTube_update__FPv (calls updateColours), 3 render
+// 5 slots): 1 dtor _$_11cSimpleTube, 2 update cTube_update__FPv (calls updateColours), 3 render
 // cSimpleTube_render, 4 deferredRender cVisualEffect_deferredRender__FPv, 5 setPosition cSimpleTube_setPosition.
 //
-// A FLAT layout, like main/game.h. Evidence tags:
-//   [R] retail ctor cSimpleTube_cSimpleTube, dtor cSimpleTube__cSimpleTube and the 0xC allocation;
+// A real class (g++'s vptr bound to cSimpleTube_vtbl by the equate below). Evidence tags:
+//   [R] retail ctor cSimpleTube_cSimpleTube, dtor _$_11cSimpleTube and the 0xC allocation;
 //   [P] none (no paired methods, no inline accessors);
 //   [U] how retail code uses the field;
 //   [O] SSX On Tour's DWARF (class cSimpleTube 0xC: m_numSegments 0x4, m_positions 0x8; static m_vertices[262],
@@ -27,26 +28,28 @@
 
 #include "layout.h"
 #include "bx/math3d.h"
+#include "visualfx/visualeffectsman.h"   /* cTube */
 
-struct cSimpleTube {
-    // --- cVisualEffect / cTube (vptr only)
-    void** mVtbl;                   // 0x0 [R] cSimpleTube_vtbl (ctor; dtor, which then stores cVisualEffect's
-                                    //     cVisualEffect_vtbl)
-    // --- cSimpleTube
+struct cSimpleTube : cTube {
+    // cTube / cVisualEffect (vptr only): the vptr 0x0 [R] cSimpleTube_vtbl (ctor; dtor, after which the inline base
+    //   destructors store cVisualEffect_vtbl)
     int m_numSegments;              // 0x4 [O]; [R] the ctor stores its count argument; [U] render: the strips use
                                     //     m_numSegments + 1 points (m_positions[0 .. m_numSegments])
     t4Vector* m_positions;          // 0x8 [O]; [R] ctor 0; [U] the dtor frees it (cMemMan_free) when set, render reads
                                     //     the points (lq), setPosition (cSimpleTube_setPosition) stores m_positions[id]
 
-    // Methods bound to their retail symbols by asm labels.
-    void setPosition(int index, void* src) __asm__("cSimpleTube_setPosition");
+    // Methods bound to their retail symbols by asm labels; the virtuals in cSimpleTube_vtbl's slot order (2 is
+    // cTube's update, 4 cVisualEffect's deferredRender).
+    cSimpleTube(int numSegments) __asm__("cSimpleTube_cSimpleTube");
+    virtual ~cSimpleTube();                                                         // 1
+    virtual void render() __asm__("cSimpleTube_render");                            // 3
+    virtual void setPosition(int index, void* src) __asm__("cSimpleTube_setPosition"); // 5
     void* updateColours() __asm__("cSimpleTube_updateColours");
-    void render() __asm__("cSimpleTube_render");
 };
 
-CHECK_OFFSET(cSimpleTube, mVtbl, 0x0);
 CHECK_OFFSET(cSimpleTube, m_numSegments, 0x4);
 CHECK_OFFSET(cSimpleTube, m_positions, 0x8);
 CHECK_SIZE(cSimpleTube, 0xC);
+__asm__("_vt$11cSimpleTube = cSimpleTube_vtbl");   // g++'s name for the retail vtable
 
 #endif /* RENDER_SIMPLETUBE_H */

@@ -1,5 +1,6 @@
 #ifndef VISUALFX_TRANSITIONOBJ_H
 #define VISUALFX_TRANSITIONOBJ_H
+#pragma interface
 
 // The screen-transition objects cTransitionMan draws (visualfx/transitionman.h: mTransitionIn / mTransitionOut): each
 // is a cTransitionObj whose Draw(amount) covers the screen in a colour, amount 0..1 being how far the transition has
@@ -24,7 +25,9 @@
 // Vtables (2 slots: 1 dtor, 2 Draw): cFade_TObj_vtbl 0x004880C0, cWipe_TObj_vtbl 0x004880A0, cCircle_TObj_vtbl
 // 0x00488080.
 //
-// A FLAT layout, like main/game.h: every field at its retail offset, the base's vptr written out inline. Evidence tags:
+// Real classes: cTransitionObj has no data, so its vptr is at 0x0 (g++ 2.95), and each subclass's members follow it
+// at their retail offsets. The destructors are inline (each subclass's implicit one stores only cTransitionObj_vtbl),
+// as is cFade_TObj's constructor; their out-of-line copies (visualfx/worldlightman) stay C functions. Evidence tags:
 //   [R] retail ctors (cFade_TObj_cFade_TObj, cWipe_TObj_cWipe_TObj, cCircle_TObj_cCircle_TObj, cCircle_TObj_cCircle_TObj1), dtors and
 //       the pool allocation sizes;
 //   [P] the preview has the same ctor __10cFade_TObjG5tARGB (colour by value); tools/layout_xlate.py pairs the dtors
@@ -36,27 +39,38 @@
 #include "layout.h"
 #include "ui/uithing.h" // tARGB (4-byte aligned on the PS2)
 
-struct cFade_TObj {
-    // --- cTransitionObj (0x4)
-    void** mVtbl;                   // 0x00 [R] cTransitionObj_vtbl (cTransitionObj_cTransitionObj__FPv), then
-                                    //      cFade_TObj_vtbl (ctor); the dtor stores cTransitionObj_vtbl
-    // --- cFade_TObj
+struct cTransitionObj {
+    // no data; the vptr 0x00 [R] cTransitionObj_vtbl (ctor; every destructor stores it back)
+
+    // Methods bound to their retail symbols by asm labels; the virtuals in cTransitionObj_vtbl's slot order. The
+    // buffer pool (operator new / delete) is in visualfx/boardwakefx.
+    cTransitionObj() __asm__("cTransitionObj_cTransitionObj__FPv");
+    virtual ~cTransitionObj() {}                // 1 (out of line: cTransitionObj__cTransitionObj)
+    virtual void Draw(float amount) = 0;        // 2
+    static void* operator new(unsigned int size) __asm__("cTransitionObj_operator_new");
+    static void operator delete(void* memory) __asm__("cTransitionObj_operator_delete");
+    static void InitializeBuffers() __asm__("cTransitionObj_InitializeBuffers");
+};
+
+CHECK_SIZE(cTransitionObj, 0x4);
+__asm__("_vt$14cTransitionObj = cTransitionObj_vtbl");   // g++'s names for the retail vtables
+
+struct cFade_TObj : public cTransitionObj {
+    // cTransitionObj: the vptr 0x00 [R] cFade_TObj_vtbl (ctor)
     tARGB mColour;                  // 0x04 [O]; [R] ctor stores the colour (A, R, G, B); [U] Draw draws it with
                                     //      A * amount (lwc1 0x4)
 
-    // Methods bound to their retail symbols by asm labels.
-    void Draw(float amount) __asm__("cFade_TObj_Draw");
+    // [P] the preview's __10cFade_TObjG5tARGB (the colour by value); inline, as retail builds it in its callers
+    cFade_TObj(tARGB colour) : mColour(colour) {}
+    virtual void Draw(float amount) __asm__("cFade_TObj_Draw");
 };
 
-CHECK_OFFSET(cFade_TObj, mVtbl, 0x00);
 CHECK_OFFSET(cFade_TObj, mColour, 0x04);
 CHECK_SIZE(cFade_TObj, 0x14);
+__asm__("_vt$10cFade_TObj = cFade_TObj_vtbl");
 
-struct cWipe_TObj {
-    // --- cTransitionObj (0x4)
-    void** mVtbl;                   // 0x00 [R] cTransitionObj_vtbl, then cWipe_TObj_vtbl (ctor); the dtor stores
-                                    //      cTransitionObj_vtbl
-    // --- cWipe_TObj
+struct cWipe_TObj : public cTransitionObj {
+    // cTransitionObj: the vptr 0x00 [R] cWipe_TObj_vtbl (ctor)
     tARGB mColour;                  // 0x04 [O]; [R] ctor; [U] Draw passes its address as the rectangle colour
     int mHDir;                      // 0x14 [O] eTransitionHorizontal; [R] ctor (MakeTransitionObject passes -1 / 1 / 0);
                                     //      [U] Draw: x offset = mHDir * (1 - amount) * 640 (lwc1 + cvt.s.w)
@@ -64,33 +78,35 @@ struct cWipe_TObj {
                                     //      * -480 (lwc1 + cvt.s.w)
 
     // Methods bound to their retail symbols by asm labels.
-    void Draw(float amount) __asm__("cWipe_TObj_Draw");
+    cWipe_TObj(tARGB colour, int horizontalDir, int verticalDir) __asm__("cWipe_TObj_cWipe_TObj");
+    virtual void Draw(float amount) __asm__("cWipe_TObj_Draw");
 };
 
-CHECK_OFFSET(cWipe_TObj, mVtbl, 0x00);
 CHECK_OFFSET(cWipe_TObj, mColour, 0x04);
 CHECK_OFFSET(cWipe_TObj, mHDir, 0x14);
 CHECK_OFFSET(cWipe_TObj, mVDir, 0x18);
 CHECK_SIZE(cWipe_TObj, 0x1C);
+__asm__("_vt$10cWipe_TObj = cWipe_TObj_vtbl");
 
-struct cCircle_TObj {
-    // --- cTransitionObj (0x4)
-    void** mVtbl;                   // 0x00 [R] cTransitionObj_vtbl, then cCircle_TObj_vtbl (both ctors); the dtor
-                                    //      stores cTransitionObj_vtbl
-    // --- cCircle_TObj
+struct cCircle_TObj : public cTransitionObj {
+    // cTransitionObj: the vptr 0x00 [R] cCircle_TObj_vtbl (both ctors)
     tARGB mScreenColour;            // 0x04 [O]; [R] both ctors; [U] Draw passes its address to the rectangle and
                                     //      vertex helpers (func_002EB938, InitVertex)
-    float mOriginX;                 // 0x14 [O]; [R] ctor (rand % 1000) * 0.64, cCircle_TObj_cCircle_TObj1 originX; [U] Draw (lwc1)
-    float mOriginY;                 // 0x18 [O]; [R] ctor (rand % 1000) * 0.48, cCircle_TObj_cCircle_TObj1 originY; [U] Draw (lwc1)
+    float mOriginX;                 // 0x14 [O]; [R] ctor (rand % 1000) * 0.64, cCircle_TObj_cCircle_TObj1 originX; [U]
+                                    //      Draw (lwc1)
+    float mOriginY;                 // 0x18 [O]; [R] ctor (rand % 1000) * 0.48, cCircle_TObj_cCircle_TObj1 originY; [U]
+                                    //      Draw (lwc1)
 
     // Methods bound to their retail symbols by asm labels.
-    void Draw(float amount) __asm__("cCircle_TObj_Draw");
+    cCircle_TObj(tARGB screenColour) __asm__("cCircle_TObj_cCircle_TObj");
+    cCircle_TObj(tARGB screenColour, float originX, float originY) __asm__("cCircle_TObj_cCircle_TObj1");
+    virtual void Draw(float amount) __asm__("cCircle_TObj_Draw");
 };
 
-CHECK_OFFSET(cCircle_TObj, mVtbl, 0x00);
 CHECK_OFFSET(cCircle_TObj, mScreenColour, 0x04);
 CHECK_OFFSET(cCircle_TObj, mOriginX, 0x14);
 CHECK_OFFSET(cCircle_TObj, mOriginY, 0x18);
 CHECK_SIZE(cCircle_TObj, 0x1C);
+__asm__("_vt$12cCircle_TObj = cCircle_TObj_vtbl");
 
 #endif /* VISUALFX_TRANSITIONOBJ_H */

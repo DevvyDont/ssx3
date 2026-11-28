@@ -39,6 +39,7 @@
 class cRiderAnim;
 struct cAirPredictor;
 struct cAttachedEmitterFX;          // visualfx/attachedemitterfx.h
+struct cBoltOnFXInterface;          // visualfx/boltonfx.h
 class cRiderMetrix;
 class cRiderHandler;
 
@@ -586,7 +587,7 @@ struct cRider : public cRiderState, public cBeing {
     /* 0x888 */ int mSafeRenderTick; // [P] getSafeRenderTick (bracketed +0x114); kSafeRenderTickUnset (-1) = unset
                 // (cRider_isSafeToDelete)
     /* 0x88C */ cAttachedEmitterFX* mAttachedEmitterFX; // [X] object with its vptr at +0xA4
-    /* 0x890 */ void* mBoltOnFX; // [X] object with its vptr at +0xC4
+    /* 0x890 */ cBoltOnFXInterface* mBoltOnFX; // [R] the ctor's new "cBoltOnFXInterface" (vptr at +0xC4)
     /* 0x894 */ void* mLoadList; // [X] anim name table; two different views in cRider_addPartModelsToLoadList / cRider_addPartTexturesToLoadList
     // mLOD values (names ours). [U] cRider_updateLOD picks them by the scaled depth in front of the camera (below 6, below
     // 10, else); cDynamicSprayFX_selectEmittersForLOD runs all spray emitters at kLOD_Near, fewer at kLOD_Mid, two at kLOD_Far.

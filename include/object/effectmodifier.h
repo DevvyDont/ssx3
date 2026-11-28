@@ -119,8 +119,10 @@ struct cDynamicParticleModifier : public cEffectModifier {
     t4Vector InitVel;               // 0x050 [O] (state); [R] ctor takes the particle data's +0x48 vector (w = 0) and
                                     //       zeroes it in the data
     // --- cDynamicParticleModifier
-    cDynamicEmitter Emitter;        // 0x060 [O]; [R] ctor cBaseClass_DynamicEmitter_cBaseClass_DynamicEmitter(this + 0x60) + cDynamicEmitter_vtbl at +0x258;
-                                    //       dtor cBaseClass_DynamicEmitter__cBaseClass_DynamicEmitter(this + 0x60, 2)
+    cDynamicEmitter Emitter;        // 0x060 [O]; [R] ctor cBaseClass_DynamicEmitter_cBaseClass_DynamicEmitter
+                                    //       (this + 0x60) + cDynamicEmitter_vtbl at +0x258; dtor
+                                    //       _$_25cBaseClass_DynamicEmitter(this + 0x60, 2) (cDynamicEmitter's implicit
+                                    //       destructor)
     tParticleData* ParticleData;    // 0x260 [O]; [R] ctor stores pdata (owned), the replay ctor allocates 0xD8; dtor
                                     //       deletes it; [U] setupEmitter, writeToReplayFrame
     char unk_264[0xC];              // 0x264 padding to the 16-byte size

@@ -140,7 +140,6 @@ extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
 extern "C" void cFERider_purge(cFERider* self);
 extern "C" void cFERider_queueLoadExtraTextures(cFERider* self);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* cBoltOnFXInterface_cBoltOnFXInterface1(void* mem, void* owner, void* a2);
 extern "C" void cAnimModel_init(void* pool, int a1, int a2);
 extern "C" void cAttachedEmitterFX_setModel(void* a, void* b);
 // PORT: these are defined later in the unit with struct-typed params; bind void* views by asm label
@@ -189,7 +188,8 @@ extern "C" int cFERider_init_impl(int* self, int profile, int character, int slo
     self[3108 / 4] = -1;
     self[3268 / 4] = dirty;
     *(void**)&self[3184 / 4] = new (str_AttachedEmitterFX_b, 0, 0) cAttachedEmitterFX((cFERider*)self);
-    *(void**)&self[3188 / 4] = cBoltOnFXInterface_cBoltOnFXInterface1(cMemMan_alloc(200, str_cBoltOnFXInterface_b, 0, 0), self, *(void**)&self[3184 / 4]);
+    ((cFERider*)self)->mpBoltOnFX = new (str_cBoltOnFXInterface_b, 0, 0)
+        cBoltOnFXInterface(self, ((cFERider*)self)->mpAttachedEmitterFX);
     *(void**)&self[2] = new (str_AnimModel, 0, 0) cAnimModel;
     cAnimModel_init(*(void**)&self[2], 100, 15);
     cAttachedEmitterFX_setModel(*(void**)&self[3184 / 4], *(void**)&self[2]);
@@ -219,8 +219,6 @@ extern "C" int cFERider_init_impl(int* self, int profile, int character, int slo
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_purge);
 #ifdef SKIP_ASM
-// The virtual destructor (slot 1) of the three owned objects, called with flags 3 (destroy and free).
-typedef sVEntry<void(void*, int)> tDtorSlot;
 extern "C" void cAnimModel__cAnimModel(void* p, int flags);
 extern "C" void cFERider_cancelAllFiles(cFERider* self);
 
@@ -239,11 +237,7 @@ void cFERider::purge()
         cAnimModel__cAnimModel(animModel, 3);
     }
     delete mpRiderAnim;
-    cBoltOnFXInterface* boltOnFX = (cBoltOnFXInterface*)mpBoltOnFX;
-    if (boltOnFX != 0) {
-        tDtorSlot* vt = (tDtorSlot*)boltOnFX->mVtbl;
-        vt[1].fn(vthis(boltOnFX, vt[1]), 3);
-    }
+    delete mpBoltOnFX;
     delete mpAttachedEmitterFX;
     mpAnimModel = 0;
     mpRiderAnim = 0;
@@ -506,7 +500,6 @@ extern "C" void cFERider_updateModelPose(cFERider* self);
 extern "C" void cRiderAnimBase_updateAnimation(void* anim, int a1, float blend);
 extern "C" void cRiderAnimBase_expireAnimation(void* anim);
 extern "C" void cAttachedEmitterFX_update(void* p);
-extern "C" void cBoltOnFXInterface_updateIfDirty(void* p);
 
 
 
@@ -558,7 +551,7 @@ void cFERider::update()
         }
         self->updateModelPose();
         cAttachedEmitterFX_update(self->mpAttachedEmitterFX);
-        cBoltOnFXInterface_updateIfDirty(self->mpBoltOnFX);
+        self->mpBoltOnFX->updateIfDirty();
     }
 }
 #endif
@@ -1010,7 +1003,7 @@ void cFERider::updateAnimModelParts()
                 cAnimModel_setModelPartVariant(mpAnimModel, partEntry->modelPart, partEntry->variant);
         }
     }
-    *(int*)mpBoltOnFX = 1;
+    mpBoltOnFX->BoltOnsHaveBeenUpdated();
 }
 #endif
 

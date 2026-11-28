@@ -4639,23 +4639,22 @@ int cPhysicsModifier::getPhysicsType()
 }
 #endif
 
-extern "C" void* cBaseClass_DynamicEmitter__cBaseClass_DynamicEmitter(void* self);
+extern "C" void _$_25cBaseClass_DynamicEmitter(void* self);
 
 //100%
 INCLUDE_ASM("object/railmodifier", cDynamicEmitter__cDynamicEmitter__FPv);
 #ifdef SKIP_ASM
 /**
- * Destroys a dynamic emitter through its base-class destructor.
+ * Destroys a dynamic emitter through its base-class destructor: the out-of-line copy of cDynamicEmitter's implicit
+ * destructor (slot 4 of cDynamicEmitter_vtbl; g++ stores no vptr in it).
  *
- * Calls cBaseClass_DynamicEmitter__cBaseClass_DynamicEmitter(); only @p self is declared here, so any further
- * argument the caller passed (such as destructor flags) reaches it unchanged in its register.
- *
- * @return the base destructor's result
+ * Calls _$_25cBaseClass_DynamicEmitter (~cBaseClass_DynamicEmitter); only @p self is declared here, so the destructor
+ * flags the caller passed reach it unchanged in their register.
  */
-void* cDynamicEmitter__cDynamicEmitter(void* vself)
+void cDynamicEmitter__cDynamicEmitter(void* vself)
 {
     cDynamicEmitter* self = (cDynamicEmitter*)vself;
-    return cBaseClass_DynamicEmitter__cBaseClass_DynamicEmitter(self);
+    _$_25cBaseClass_DynamicEmitter(self);
 }
 #endif
 

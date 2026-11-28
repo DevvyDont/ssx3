@@ -1021,22 +1021,15 @@ tScriptRequestInfo* cBXScriptEngine::GetRequest(int requestHandle)
 //100%
 INCLUDE_ASM("scripter/bxscriptengine", cScriptObjTransition_cScriptObjTransition);
 #ifdef SKIP_ASM
-// cScriptObject's constructor (below), called as the base-class part: the flat layout has no C++ base class.
-void* cScriptObject_cScriptObject(void* self, int objType);
-extern void* cScriptObjTransition_vtbl[];
-
 /**
  * Constructs a script transition object with no transition running.
  *
- * Runs the cScriptObject constructor with object type 2 (transition), installs cScriptObjTransition_vtbl, clears the
- * camera manager, sets the player ID to -1 and the transition to Num (none), and zeroes the in, hold and out times,
- * the colour and the clock.
+ * Runs the cScriptObject constructor with object type 2 (transition) (g++ then installs cScriptObjTransition_vtbl),
+ * clears the camera manager, sets the player ID to -1 and the transition to Num (none), and zeroes the in, hold and
+ * out times, the colour and the clock.
  */
-cScriptObjTransition::cScriptObjTransition()
+cScriptObjTransition::cScriptObjTransition() : cScriptObject(keScriptObjectType_Transition), mpCameraManager(0)
 {
-    cScriptObject_cScriptObject(this, keScriptObjectType_Transition);
-    mVtbl = cScriptObjTransition_vtbl;
-    mpCameraManager = 0;
     mInfo.currTime = 0.0f;
     mPlayerID = -1;
     mInfo.transition = keScriptTransition_Num;
@@ -1129,9 +1122,7 @@ void cScriptObjTransition::SetTransition(int playerID, eScriptTransition transit
                                          float currFrame, float outFrames, float inFrames, float holdFrames)
 {
     if (mInfo.transition != keScriptTransition_Num) {
-        // vtable slot 5: OnEndObjectUse
-        sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)mVtbl;
-        vt[5].fn(vthis(this, vt[5]), mPlayerID);
+        OnEndObjectUse(mPlayerID);
     }
     if (transition == keScriptTransition_Num || inFrames + holdFrames + outFrames <= currFrame) {
         mInfo.transition = keScriptTransition_Num;
@@ -1148,9 +1139,7 @@ void cScriptObjTransition::SetTransition(int playerID, eScriptTransition transit
         mInfo.inTime = inFrames * 0.01666666753590107f;
         mInfo.holdTime = holdFrames * 0.01666666753590107f;
         mInfo.outTime = outFrames * 0.01666666753590107f;
-        // vtable slot 4: OnStartObjectUse
-        sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)mVtbl;
-        vt[4].fn(vthis(this, vt[4]), mPlayerID);
+        OnStartObjectUse(mPlayerID);
     }
 }
 #endif
@@ -1554,19 +1543,17 @@ void cScriptObject::ResumeObjScript()
 INCLUDE_ASM("scripter/bxscriptengine", cScriptObject_OnStartObjectUse__FPv);
 #ifdef SKIP_ASM
 /**
- * Marks a script object as taken by one more user: increments its use count.
+ * Marks a script object as taken by one more user: increments its use count (mInUse).
  *
- * Adds 1 to the in-use count (mInUse). The player ID argument is ignored, so the C declares only the object. The
- * subclass overrides (cScriptObjCamera_OnStartObjectUse, cScriptObjRider_OnStartObjectUse,
- * cScriptObjEvent_OnStartObjectUse, cScriptObjCameraManager_OnStartObjectUse) call it on their cScriptObject part.
+ * The subclass overrides (cScriptObjCamera_OnStartObjectUse, cScriptObjRider_OnStartObjectUse,
+ * cScriptObjEvent_OnStartObjectUse, cScriptObjCameraManager_OnStartObjectUse, cTransitionMan::OnStartObjectUse) call
+ * it on their cScriptObject part.
  *
- * @return the new use count (left in $v0 by the code; On Tour's method is void)
+ * @param playerID  the player starting to use it (unused here)
  */
-int cScriptObject::OnStartObjectUse()
+void cScriptObject::OnStartObjectUse(int playerID)
 {
-    int useCount = mInUse + 1;
-    mInUse = useCount;
-    return useCount;
+    mInUse++;
 }
 #endif
 
@@ -1576,12 +1563,10 @@ INCLUDE_ASM("scripter/bxscriptengine", cScriptObject_OnEndObjectUse__FPv);
 /**
  * Drops a script object's use count (mInUse) by one.
  *
- * @return the new use count
+ * @param playerID  the player that stops using it (unused here)
  */
-int cScriptObject::OnEndObjectUse()
+void cScriptObject::OnEndObjectUse(int playerID)
 {
-    int useCount = mInUse - 1;
-    mInUse = useCount;
-    return useCount;
+    mInUse--;
 }
 #endif

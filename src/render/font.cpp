@@ -6586,25 +6586,42 @@ tPackedRGBA cDynamicColourEmitter::getSubEmitterColour(int idx)
 //100%
 INCLUDE_ASM("render/font", cTube_cTube);
 #ifdef SKIP_ASM
+extern void* cTube_vtbl[];
+
 /**
- * Constructs the tube visual effect; it has no data of its own.
+ * Constructs the tube visual effect (it has no data of its own): the out-of-line copy of the inline cTube
+ * constructor.
  *
- * No caller: cPS2VisualEffectsMan_cPS2VisualEffectsMan builds the effect it allocates as "Tube" inline.
+ * No caller: cPS2VisualEffectsMan_cPS2VisualEffectsMan and cSimpleTube's constructor inline it.
+ *
+ * @return @p self
  */
-cTube::cTube()
+extern "C" cTube* cTube_cTube(cTube* self)
 {
+    VPTR_AT(self, 0) = cTube_vtbl;
+    return self;
 }
 #endif
 
 //100%
 INCLUDE_ASM("render/font", _$_5cTube);
 #ifdef SKIP_ASM
+void operator_delete(int* ptr);
+extern "C" void cTube_destroy(cTube* self, int flags) __asm__("_$_5cTube");
+
 /**
- * Destroys the "Tube" visual effect (slot 1 of cTube_vtbl); it owns nothing (its tweak values are statics), so this
- * only frees the object when asked.
+ * Destroys the "Tube" visual effect (slot 1 of cTube_vtbl): the out-of-line copy of the inline cTube destructor. It
+ * owns nothing (its tweak values are statics), so after the base cVisualEffect_vtbl store (cTube's own store is dead)
+ * it only frees the object when bit 0 of @p flags is set.
+ *
+ * @param flags  g++ destructor flags; bit 0 set frees the object
  */
-cTube::~cTube()
+extern "C" void cTube_destroy(cTube* self, int flags)
 {
+    VPTR_AT(self, 0) = (void**)cVisualEffect_vtbl;
+    if (flags & 1) {
+        operator_delete((int*)self);
+    }
 }
 #endif
 
@@ -6727,8 +6744,7 @@ INCLUDE_ASM("render/font", cSimpleTube_setPosition);
 /**
  * Copies the 16-byte vector at @p src into entry @p index of the array at +0x8.
  *
- * Slot 5 of vtable cSimpleTube_vtbl (the object cSimpleTube_cSimpleTube builds; its destructor cSimpleTube__cSimpleTube frees the same +0x8
- * array). No bounds check.
+ * Slot 5 of vtable cSimpleTube_vtbl (its destructor _$_11cSimpleTube frees the same +0x8 array). No bounds check.
  *
  * @param index  the entry
  * @param src  the vector to store

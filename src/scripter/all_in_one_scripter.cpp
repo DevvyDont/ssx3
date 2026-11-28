@@ -722,13 +722,13 @@ float cScriptObjCamera::GetCameraWeight()
 INCLUDE_ASM("scripter/all_in_one_scripter", cScriptObjCamera_GetBaseTransform);
 #ifdef SKIP_ASM
 /**
- * Returns the address of a script camera object's base transform matrix (+0x30, On Tour's mBaseTransform).
+ * Returns a script camera object's base transform matrix (On Tour's mBaseTransform).
  *
- * @param cameraObj  the camera object
- * @return @p cameraObj + 0x30
+ * @return its base transform
  */
-extern "C" int cScriptObjCamera_GetBaseTransform(int cameraObj) {
-    return cameraObj + 0x30;
+t4Matrix* cScriptObjCamera::GetBaseTransform()
+{
+    return &mBaseTransform;
 }
 #endif
 
@@ -808,12 +808,13 @@ INCLUDE_ASM("scripter/all_in_one_scripter", cScriptObjCamera_GetNumScriptEntitie
 /**
  * Reports that a script camera object owns no script entities.
  *
- * Slot 6 of cScriptObjCamera_vtbl (cScriptObject's GetNumScriptEntities); the object pointer is not read, so the C
- * declares no parameters. Same code as cScriptObjTransition_GetNumScriptEntities.
+ * Slot 6 of cScriptObjCamera_vtbl (cScriptObject's GetNumScriptEntities). Same code as
+ * cScriptObjTransition_GetNumScriptEntities.
  *
  * @return 0
  */
-extern "C" int cScriptObjCamera_GetNumScriptEntities(void) {
+int cScriptObjCamera::GetNumScriptEntities()
+{
     return 0;
 }
 #endif
@@ -824,12 +825,14 @@ INCLUDE_ASM("scripter/all_in_one_scripter", cScriptObjCamera_GetScriptEntity);
 /**
  * Returns no script entity: a script camera object owns none.
  *
- * Slot 7 of cScriptObjCamera_vtbl (cScriptObject's GetScriptEntity(index)); neither the object nor the index is read,
- * so the C declares no parameters. Same code as cScriptObjTransition_GetScriptEntity.
+ * Slot 7 of cScriptObjCamera_vtbl (cScriptObject's GetScriptEntity(index)). Same code as
+ * cScriptObjTransition_GetScriptEntity.
  *
+ * @param index  the entity index (unused)
  * @return 0 (no entity)
  */
-extern "C" int cScriptObjCamera_GetScriptEntity(void) {
+cScriptEntity* cScriptObjCamera::GetScriptEntity(int index)
+{
     return 0;
 }
 #endif
@@ -883,13 +886,13 @@ extern "C" void cScriptObjTransition__cScriptObjTransition(void) {
 INCLUDE_ASM("scripter/all_in_one_scripter", cScriptObjTransition_GetTransitionInfo);
 #ifdef SKIP_ASM
 /**
- * Returns the address of a script transition object's transition info (+0x18, On Tour's cScriptObjTransition::mInfo).
+ * Returns a script transition object's transition info (mInfo).
  *
- * @param transitionObj  the transition object
- * @return @p transitionObj + 0x18
+ * @return its transition info
  */
-extern "C" int cScriptObjTransition_GetTransitionInfo(int transitionObj) {
-    return transitionObj + 0x18;
+tScriptObjTransitionInfo* cScriptObjTransition::GetTransitionInfo()
+{
+    return &mInfo;
 }
 #endif
 
@@ -915,7 +918,8 @@ INCLUDE_ASM("scripter/all_in_one_scripter", cScriptObjTransition_GetNumScriptEnt
  *
  * @return always 0
  */
-extern "C" int cScriptObjTransition_GetNumScriptEntities(void) {
+int cScriptObjTransition::GetNumScriptEntities()
+{
     return 0;
 }
 #endif
@@ -926,9 +930,11 @@ INCLUDE_ASM("scripter/all_in_one_scripter", cScriptObjTransition_GetScriptEntity
 /**
  * Returns no script entity for a script transition object.
  *
+ * @param index  the entity index (unused)
  * @return always 0
  */
-extern "C" int cScriptObjTransition_GetScriptEntity(void) {
+cScriptEntity* cScriptObjTransition::GetScriptEntity(int index)
+{
     return 0;
 }
 #endif

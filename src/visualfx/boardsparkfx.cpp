@@ -37,7 +37,7 @@ extern char str_Board_Spark_Emitter[];
 
 extern "C" void cRider_cRider(void* self);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* cDynamicColourEmitter_cDynamicColourEmitter(void* self);
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 void* tParticleEmitter_tParticleEmitter(void* self);
 extern "C" void tParticleEmitter_randomize(void* self);
 extern "C" void tParticleEmitter_setSize(void* self, float a, float b, float c);
@@ -115,18 +115,6 @@ struct sBsParams {
     float fD4;          // 0xD4
 };
 
-struct sBsVE {
-    short delta;
-    short index;
-    void (*fn)(void*, sBsParams*, float);
-};
-
-struct sBsEmitter {
-    char pad0[0x58];
-    float rate;         // 0x58
-    char pad5C[0x1F8 - 0x5C];
-    sBsVE* vt;          // 0x1F8
-};
 
 
 /**
@@ -173,7 +161,7 @@ extern "C" void* cBoardSparkFX_cBoardSparkFX(cBoardSparkFX* self, int inChrg)
     new (&(*(sBsSlot*)&self->mSparkDrawState)) sBsSlot;
     new (&(*(sBsSlot*)&self->mSparkFlashDrawState)) sBsSlot;
     float zeroF = 0.0f;
-    (*(sBsEmitter**)&self->mEmitter) = (sBsEmitter*)cDynamicColourEmitter_cDynamicColourEmitter(cMemMan_alloc(528, str_mEmitter, 0, 0));
+    self->mEmitter = new (str_mEmitter, 0, 0) cDynamicColourEmitter;
     (*(sBsParams**)&self->mEmitterData) = (sBsParams*)cMemMan_alloc(216, str_mEmitterData, 0, 0);
     (*(void**)&self->mSparkEmitter) = tParticleEmitter_tParticleEmitter(cMemMan_alloc(336, str_Board_Spark_Emitter, 0, 0));
     tParticleEmitter_randomize(((void*)self->mSparkEmitter));
@@ -242,8 +230,8 @@ extern "C" void* cBoardSparkFX_cBoardSparkFX(cBoardSparkFX* self, int inChrg)
     ((sBsParams*)self->mEmitterData)->fD0 = 8;
     ((sBsParams*)self->mEmitterData)->fD4 = 27.0f;
     ((sBsParams*)self->mEmitterData)->count = 14;
-    sBsEmitter* em = ((sBsEmitter*)self->mEmitter);
-    em->vt[3].fn(vthis(em, em->vt[3]), ((sBsParams*)self->mEmitterData), em->rate);
+    cDynamicColourEmitter* em = self->mEmitter;
+    em->setupEmitter(self->mEmitterData, em->m_emitter.SeedX0);
     self->mSetupEmitters = 0;
     self->reset();
     return self;
@@ -364,18 +352,6 @@ struct sEnt_ABC8 {
     char pad10[0xE0];
 };
 
-struct sEmVE_ABC8 {
-    short delta;
-    short index;
-    void (*fn)(void*, void*, float);
-};
-
-struct sEmitter_ABC8 {
-    char pad0[0x58];
-    float rate;                 // 0x58
-    char pad5C[0x1F8 - 0x5C];
-    sEmVE_ABC8* vt;             // 0x1F8
-};
 
 struct sRiderVE_ABC8 {
     short delta;
@@ -387,7 +363,7 @@ struct sSparkFx_ABC8 {
     char* rider;                // 0x00 (cRider*)
     char pad04[0xC];
     sV4_ABC8 pos;               // 0x10
-    sEmitter_ABC8* emitter;     // 0x20
+    cDynamicColourEmitter* emitter; // 0x20
     void* params;               // 0x24
     void* gfx;                  // 0x28
     char pad2C[0x4];
@@ -537,8 +513,8 @@ extern "C" void cBoardSparkFX_update(sSparkFx_ABC8* self)
     tSurfData* surfaceData = &SSXApp->Game->SurfPropCache->SurfData[rider->mSurfaceType];
     tParticleEmitter_stepContinous(self->gfx, dt);
     if (self->active) {
-        sEmitter_ABC8* em = self->emitter;
-        em->vt[3].fn(vthis(em, em->vt[3]), self->params, em->rate);
+        cDynamicColourEmitter* em = self->emitter;
+        em->setupEmitter((tParticleData*)self->params, em->m_emitter.SeedX0);
         self->active = 1;
     }
     self->f70 = 0;
