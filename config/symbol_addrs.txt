@@ -20859,6 +20859,7 @@ heapsize = 0x005157B0;
 
 // SSX On Tour (PSP, ULKS-46038) dev-build global names, round round_newlib (docs/ontour_globals.tsv)
 _impure_ptr = 0x00454944;
+_ctype_ = 0x00499C80;
 errno = 0x004A5BB8;
 
 // Retail vtable names (each from its named slot-1 destructor), round ovstate_vtbls_2026-11-23 (docs/ontour_globals.tsv)

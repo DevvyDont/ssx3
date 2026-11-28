@@ -5947,7 +5947,7 @@ void FILE_loadpackat(void) {
 INCLUDE_ASM("ealib/seg_2DCAE8", BIG_stricmp);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern unsigned char D_00499C81_2490[] __asm__("D_00499C81");
+extern unsigned char _ctype__2490[] __asm__("_ctype_");
 static inline int low_2490(unsigned char *t, int c) {
     int r = c;
     if (*(unsigned char *)(c + (int)t) & 1) r = c + 0x20;
@@ -5955,7 +5955,7 @@ static inline int low_2490(unsigned char *t, int c) {
 }
 
 /**
- * Compares two strings ignoring case (upper-case letters per the ctype table D_00499C81 fold to lower case); returns
+ * Compares two strings ignoring case (upper-case letters per the ctype table (_ctype_ + 1) fold to lower case); returns
  * the difference at the first mismatch, 0 when equal.
  *
  * @param lhs  the first string
@@ -5963,7 +5963,7 @@ static inline int low_2490(unsigned char *t, int c) {
  * @return the difference
  */
 int BIG_stricmp(signed char *lhs, signed char *rhs) {
-    unsigned char *ctypeTable = D_00499C81_2490;
+    unsigned char *ctypeTable = (_ctype__2490 + 1);
     signed char *lhsPtr = lhs;
     signed char *rhsPtr = rhs;
     signed char lhsChar = *lhsPtr;

@@ -1259,11 +1259,11 @@ int RCMP_AV_SUBTITLE_ARRAY::GetNumberOfSubtitle()
 INCLUDE_ASM("ealib/seg_2AEDC0", SkipWhiteSpace);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern unsigned char D_00499C81[];
+extern unsigned char _ctype_[];
 /**
  * Skips leading whitespace in a text span.
  *
- * Advances the text pointer past characters whose D_00499C81 class byte has bit 3 (space) set and shortens the length
+ * Advances the text pointer past characters whose _ctype_ + 1 class byte has bit 3 (space) set and shortens the length
  * to match. Used by FindFirstCommand in the subtitle-file parser.
  *
  * @param pp  in/out: the text pointer
@@ -1273,7 +1273,7 @@ extern "C" void SkipWhiteSpace(char** pp, unsigned int* plen)
 {
     unsigned int i;
     char* String = *pp;
-    for (i = 0; i < *plen && ((D_00499C81 + String[i])[0] & 8) != 0; i++) {
+    for (i = 0; i < *plen && ((_ctype_ + 1)[String[i]] & 8) != 0; i++) {
     }
     *pp = String + i;
     *plen -= i;
@@ -1283,13 +1283,13 @@ extern "C" void SkipWhiteSpace(char** pp, unsigned int* plen)
 INCLUDE_ASM("ealib/seg_2AEDC0", MyStrCmpi);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern unsigned char D_00499C81[];
+extern unsigned char _ctype_[];
 
-static inline int to_lower_3AF378(int c) { if (D_00499C81[c] & 1) return c + 0x20; return c; }
+static inline int to_lower_3AF378(int c) { if ((_ctype_ + 1)[c] & 1) return c + 0x20; return c; }
 /**
  * Compares two strings ignoring case.
  *
- * Lowers characters whose D_00499C81 class byte has bit 0 (upper case) by adding 0x20. Quirk: the difference is summed,
+ * Lowers characters whose _ctype_ + 1 class byte has bit 0 (upper case) by adding 0x20. Quirk: the difference is summed,
  * and once a string ends it returns the raw difference of the last characters. Used by FindJust.
  *
  * @param lhs  first string

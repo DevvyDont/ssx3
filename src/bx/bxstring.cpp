@@ -913,15 +913,15 @@ int cBXString::find1(int subString, int start)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("bx/bxstring", cBXString_makeUpper);
 #ifdef SKIP_ASM
-extern unsigned char D_00499C81[];
-static inline int to_upper(int c) { if (D_00499C81[c] & 2) return c - 0x20; return c; }
+extern unsigned char _ctype_[];
+static inline int to_upper(int c) { if ((_ctype_ + 1)[c] & 2) return c - 0x20; return c; }
 /**
  * Converts the string to upper case in place.
  *
  * Unshares the buffer first (cBXString_copyBeforeWrite()), then subtracts 0x20 from each character that the
- * ctype table D_00499C81 marks lower-case (mask 2).
+ * ctype table (_ctype_ + 1) marks lower-case (mask 2).
  */
-// In-place upper-case; D_00499C81 is the ctype table (+1), bit 2 = lower-case.
+// In-place upper-case; _ctype_ + 1 is the ctype table, bit 2 = lower-case.
 void cBXString::makeUpper()
 {
     copyBeforeWrite();
@@ -938,12 +938,12 @@ void cBXString::makeUpper()
 //100%
 INCLUDE_ASM("bx/bxstring", cBXString_makeLower);
 #ifdef SKIP_ASM
-extern unsigned char D_00499C81[];
-static inline int to_lower(int c) { if (D_00499C81[c] & 1) return c + 0x20; return c; }
+extern unsigned char _ctype_[];
+static inline int to_lower(int c) { if ((_ctype_ + 1)[c] & 1) return c + 0x20; return c; }
 /**
  * Converts the string to lower case in place, after detaching it from any shared copy (cBXString_copyBeforeWrite).
  */
-// In-place lower-case; D_00499C81 is the ctype table (+1), bit 1 = upper-case.
+// In-place lower-case; _ctype_ + 1 is the ctype table, bit 1 = upper-case.
 void cBXString::makeLower()
 {
     copyBeforeWrite();

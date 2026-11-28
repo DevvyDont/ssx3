@@ -166,15 +166,15 @@ extern "C" void cBXString_printf(void* str, const char* fmt, ...)
 INCLUDE_ASM("seg/seg_21A1C0", cBXString_trimRight);
 #ifdef SKIP_ASM
 extern "C" void cBXString_copyBeforeWrite(void* self);
-extern unsigned char D_00499C81[];
+extern unsigned char _ctype_[];
 
 /**
  * Removes trailing white space from a string.
  *
  * Makes the text unshared (cBXString_copyBeforeWrite), finds where the last run of white space (bit 3 of the ctype
- * table D_00499C81) starts, cuts the text there and sets the header's DataLength (text - 8). No retail code calls it.
+ * table _ctype_ + 1) starts, cuts the text there and sets the header's DataLength (text - 8). No retail code calls it.
  */
-// Strips trailing white space (D_00499C81 is the ctype table + 1, bit 8 = space).
+// Strips trailing white space (_ctype_ + 1 is the ctype table, bit 8 = space).
 void cBXString::trimRight()
 {
     cBXString_copyBeforeWrite(this);
@@ -183,7 +183,7 @@ void cBXString::trimRight()
     for (scanPos = Str; *scanPos != 0; scanPos++) {
         if (end == 0)
             end = scanPos;
-        if (!(D_00499C81[(int)*scanPos] & 8))
+        if (!((_ctype_ + 1)[(int)*scanPos] & 8))
             end = 0;
     }
     if (end != 0) {
@@ -198,13 +198,13 @@ INCLUDE_ASM("seg/seg_21A1C0", cBXString_trimLeft);
 #ifdef SKIP_ASM
 extern "C" void cBXString_copyBeforeWrite(void* self);
 extern "C" void* func_0041610C(void* dst, const void* src, int n);
-extern unsigned char D_00499C81[];
+extern unsigned char _ctype_[];
 
 /**
  * Removes leading white space from a string.
  *
  * Makes the text unshared (cBXString_copyBeforeWrite), skips the leading white space (bit 3 of the ctype table
- * D_00499C81), moves the rest (with its terminator) to the front (func_0041610C) and sets the header's DataLength (text
+ * _ctype_ + 1), moves the rest (with its terminator) to the front (func_0041610C) and sets the header's DataLength (text
  * - 8). No retail code calls it.
  */
 // Strips leading white space.
@@ -212,7 +212,7 @@ void cBXString::trimLeft()
 {
     cBXString_copyBeforeWrite(this);
     char* textStart = Str;
-    while (D_00499C81[(int)*textStart] & 8)
+    while ((_ctype_ + 1)[(int)*textStart] & 8)
         textStart++;
     int len = getData()->DataLength - (textStart - Str);
     func_0041610C(Str, textStart, len + 1);
