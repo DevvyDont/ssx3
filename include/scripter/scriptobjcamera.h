@@ -47,7 +47,7 @@ struct cScriptObjCamera : public cScriptObject {
     void SetCameraManager(cScriptObjCameraManager* val) __asm__("cScriptObjCamera_SetCameraManager__FPvi");
     void SetCameraEntity(void* anim) __asm__("cScriptObjCamera_SetCameraEntity");
     void SetCameraWeight(float val) __asm__("cScriptObjCamera_SetCameraWeight__FPvf");
-    int IsInUseByPlayer(int val) __asm__("cScriptObjCamera_IsInUseByPlayer");
+    bool IsInUseByPlayer(int val) __asm__("cScriptObjCamera_IsInUseByPlayer");
     cScriptEntityCamera* GetCameraEntity() __asm__("cScriptObjCamera_GetCameraEntity");
     t4Matrix* GetBaseTransform() __asm__("cScriptObjCamera_GetBaseTransform");
     float GetCameraWeight() __asm__("cScriptObjCamera_GetCameraWeight");

@@ -423,7 +423,7 @@ void cSSXScriptEngine::ForceEndScriptsAll()
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_ForcePlayUpdate);
 #ifdef SKIP_ASM
-extern "C" int cBXScriptEngine_ForcePlayUpdate(void* self, int key);
+extern "C" bool cBXScriptEngine_ForcePlayUpdate(void* self, int key);
 extern "C" cScriptPlayerMain* cBXScriptEngine_GetRequestPlayerByReqHandle(void* self, int requestHandle);
 extern "C" void cScriptObjCameraManager_Update(cScriptObjCameraManager* slot);
 
@@ -446,11 +446,11 @@ struct sScrSlot8AD0 {
  * uses (engine vtable slot 4) is updated with cScriptObjCameraManager_Update().
  *
  * @param key  request handle (On Tour requestHandle)
- * @return cBXScriptEngine_ForcePlayUpdate()'s result: nonzero when the request was played
+ * @return cBXScriptEngine_ForcePlayUpdate()'s result: true when the request was played
  */
-int cSSXScriptEngine::ForcePlayUpdate(int key)
+bool cSSXScriptEngine::ForcePlayUpdate(int key)
 {
-    int result = cBXScriptEngine_ForcePlayUpdate(this, key);
+    bool result = cBXScriptEngine_ForcePlayUpdate(this, key);
     if (result != 0) {
         sScrSlot8AD0* slot = (sScrSlot8AD0*)&mObjectCameraManager;
         for (int i = 0; i < 2; i++, slot++) {
@@ -1346,14 +1346,14 @@ extern const char str_data_scripts_scdat_big_data_scripts[];
  * the first free bank from 2 up (cSSXScriptEngine_GetNextAvailableAsyncBankID, which gives -1 when all are in use).
  *
  * @param key  the script data identifier that is not available (On Tour: scriptDataIndex)
- * @return always 1
+ * @return always true
  */
-int cSSXScriptEngine::OnDataUnavailable(int key)
+bool cSSXScriptEngine::OnDataUnavailable(int key)
 {
     char buf[128];
     sprintf(buf, str_pct_spct_08d_big, str_data_scripts_scdat_big_data_scripts, key);
     AsyncLoadScriptBank(GetNextAvailableAsyncBankID(), buf, 0x100, key, 0, 0);
-    return 1;
+    return true;
 }
 #endif
 
@@ -1506,11 +1506,12 @@ extern int kRoleToFilterEnumMappingTable[];
  *
  * @param script  the script player starting the script
  * @param idx  the script's master-table index
- * @param players  the request's setup info: the three AI indices of the cast
+ * @param pUserData  the request's setup info: the three AI indices of the cast
  */
 // Picks a random option for every choice event of a script, honouring the per-slot team flags.
-void cSSXScriptEngine::OnStartScript(cScriptPlayerMain* script, int idx, int* players)
+void cSSXScriptEngine::OnStartScript(cScriptPlayerMain* script, int idx, void* pUserData)
 {
+    int* players = (int*)pUserData;
     int flags[21];
     int cands[32];
     unsigned int all = 0;
@@ -1618,11 +1619,10 @@ extern "C" int cScriptDatabaseObject_RemoveObject(cScriptDatabaseObject* self, i
 /**
  * Removes a script object from the database, first unhooking a camera or transition from its camera manager.
  *
- * On Tour returns a bool; this declaration is void.
- *
  * @param idx  the object's database ID
+ * @return cScriptDatabaseObject::RemoveObject's result
  */
-void cSSXScriptEngine::RemoveObject(int idx)
+bool cSSXScriptEngine::RemoveObject(int idx)
 {
     cScriptObject* obj = cScriptDatabaseObject_GetObject(this, idx);
     if (obj->mObjType == keScriptObjectType_Camera) {
@@ -1632,7 +1632,7 @@ void cSSXScriptEngine::RemoveObject(int idx)
         cScriptObjTransition* transition = (cScriptObjTransition*)obj;
         mObjectCameraManager[transition->GetViewIndex()].SetTransitionObject(0);
     }
-    ((cScriptDatabaseObject*)(this))->cScriptDatabaseObject::RemoveObject(idx);
+    return ((cScriptDatabaseObject*)(this))->cScriptDatabaseObject::RemoveObject(idx);
 }
 #endif
 
@@ -4183,7 +4183,7 @@ struct sScrOwnersCEA8 {
  * @param scriptObject  the script object
  * @return the object ID (slot index)
  */
-int cScriptDatabaseObject::AddObject(void* scriptObject)
+int cScriptDatabaseObject::AddObject(cScriptObject* scriptObject)
 {
     sScrOwnersCEA8* self = (sScrOwnersCEA8*)this;
     cScriptOwnerCEA8* obj = (cScriptOwnerCEA8*)scriptObject;
@@ -4738,12 +4738,12 @@ extern "C" int cScriptDatabaseObject_IsEntityInUseByPlayer(cScriptDatabaseObject
  * (cScriptDatabaseObject_IsEntityInUseByPlayer on the database with the entity's database ID).
  *
  * @param val  the player ID
- * @return 1 when it is, 0 otherwise or when no entity is bound
+ * @return true when it is, false otherwise or when no entity is bound
  */
-int cScriptObjCamera::IsInUseByPlayer(int val)
+bool cScriptObjCamera::IsInUseByPlayer(int val)
 {
     if (mpCameraEntity == 0) {
-        return 0;
+        return false;
     }
     return cScriptDatabaseObject_GetDatabaseObject()->IsEntityInUseByPlayer(mpCameraEntity->mDBID, val);
 }

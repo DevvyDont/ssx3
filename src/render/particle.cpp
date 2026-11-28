@@ -3679,7 +3679,7 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_SetViewportZBias);
 
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix * vector); the PC port needs a C fallback.
-static inline t4VectorInit MulMat7278(const t4Matrix* m, const t4VectorInit& v)
+static inline t4VectorInit MulMat7278(const t4Matrix* m, const t4Vector& v)
 {
     t4VectorInit r;
     __asm__(
@@ -3700,7 +3700,7 @@ static inline t4VectorInit MulMat7278(const t4Matrix* m, const t4VectorInit& v)
 }
 
 // PORT: PS2-only VU0 inline asm (vector * scalar); the PC port needs a C fallback.
-static inline t4VectorInit Scale7278(const t4VectorInit& v, float s)
+static inline t4VectorInit Scale7278(const t4Vector& v, float s)
 {
     t4VectorInit r;
     int t;
@@ -3717,7 +3717,7 @@ static inline t4VectorInit Scale7278(const t4VectorInit& v, float s)
 }
 
 // PORT: PS2-only VU0 inline asm (vector add); the PC port needs a C fallback.
-static inline t4VectorInit Add7278(const t4VectorInit& a, const t4VectorInit& b)
+static inline t4VectorInit Add7278(const t4Vector& a, const t4Vector& b)
 {
     t4VectorInit r;
     __asm__(
@@ -3733,12 +3733,12 @@ static inline t4VectorInit Add7278(const t4VectorInit& a, const t4VectorInit& b)
 
 extern "C" void cPS2GraphicsMan_computeMatrices(cPS2GraphicsMan* self);
 
-static inline float DepthOffset7278(cPS2GraphicsMan* self, t4VectorInit* pos, float dist)
+static inline float DepthOffset7278(cPS2GraphicsMan* self, const t4Vector& pos, float dist)
 {
     if (dist != 0.0f) {
     t4VectorInit dir(self->mCurrentView->row[0].z, self->mCurrentView->row[1].z, self->mCurrentView->row[2].z, 0.0f);
-    t4VectorInit a = MulMat7278((&self->mNetMatrix), *pos);
-    t4VectorInit c = MulMat7278((&self->mNetMatrix), Add7278(*pos, Scale7278(dir, dist)));
+    t4VectorInit a = MulMat7278((&self->mNetMatrix), pos);
+    t4VectorInit c = MulMat7278((&self->mNetMatrix), Add7278(pos, Scale7278(dir, dist)));
     float za = a.z / a.w;
     float zc = c.z / c.w;
     if (-1.0f <= za && za <= 1.0f && -1.0f <= zc && zc <= 1.0f) {
@@ -3758,22 +3758,22 @@ static inline float DepthOffset7278(cPS2GraphicsMan* self, t4VectorInit* pos, fl
  * @param pos  the world position the bias is measured at
  * @param dist  the bias distance in world units
  */
-extern "C" void cPS2GraphicsMan_SetViewportZBias(cPS2GraphicsMan* self, t4VectorInit* pos, float dist)
+void cPS2GraphicsMan::SetViewportZBias(float dist, const t4Vector& pos)
 {
-    sViewportStack* view = &((&self->mViewportStack[0]))[self->mViewportDepth];
-    if (self->mMatricesValid == 0) {
-        self->computeMatrices();
+    sViewportStack* view = &((&mViewportStack[0]))[mViewportDepth];
+    if (mMatricesValid == 0) {
+        computeMatrices();
     }
-    float depthOffset = DepthOffset7278(self, pos, dist);
+    float depthOffset = DepthOffset7278(this, pos, dist);
     if (depthOffset != view->mZBias) {
         view->mZBias = depthOffset;
         float k = 32767.5f;
-        if (self->mCurrentZBFormat == kGS_PSMZ24) {
+        if (mCurrentZBFormat == kGS_PSMZ24) {
             k = 8388467.5f;
         }
-        self->mScreenOffset.z = k + depthOffset;
-        self->mGuardOffset.z = k + view->mZBias;
-        self->mMatricesValid = 0;
+        mScreenOffset.z = k + depthOffset;
+        mGuardOffset.z = k + view->mZBias;
+        mMatricesValid = 0;
     }
 }
 #endif

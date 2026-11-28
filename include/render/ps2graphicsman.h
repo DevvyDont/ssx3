@@ -401,6 +401,7 @@ public:
     int projOutCode(t4Vector* vec) __asm__("cPS2GraphicsMan_projOutCode");
     void PageFlip(int arg1) __asm__("cPS2GraphicsMan_PageFlip");
     virtual void ClearProjTextures() __asm__("cPS2GraphicsMan_ClearProjTextures__FPv");
+    virtual void SetViewportZBias(float worldBias, const t4Vector& wpos) __asm__("cPS2GraphicsMan_SetViewportZBias");
     virtual void Purge() __asm__("cPS2GraphicsMan_Purge");
     virtual bool SetDisplayMode1(int idx) __asm__("cPS2GraphicsMan_SetDisplayMode1");
     virtual const char* GetDisplayModeName(int mode) __asm__("cPS2GraphicsMan_GetDisplayModeName");

@@ -575,7 +575,7 @@ struct cRider : public cRiderState, public cBeing {
     /* 0x868 */ tIntHint* mWallHint; // [O] cRider::WallHint (tIntHint*); [R] ctor: cMemMan_alloc(0x10, "Wall Intersect Hint")
     /* 0x86C */ int mAIIndex; // [R] getAIIndex (cRider_getAIIndex); also the character/stat lookup index
     /* 0x870 */ int mViewIndex; // [P] getViewIndex (bracketed +0x114); < 2 = has a split-screen view
-    /* 0x874 */ int mIsHuman; // [R] isHuman (cRider_isHuman); isComputer = !mIsHuman
+    /* 0x874 */ bool mIsHuman; // [R] isHuman (cRider_isHuman, no normalisation: a 4-byte bool); isComputer = !it
     /* 0x878 */ int mIsActor; // [P] isActor (bracketed +0x114)
     /* 0x87C */ int mIsLocal; // [P] isLocal (bracketed +0x114)
     // mLoadStep once cRider_loadRider has finished (name ours). [U] cRider_initOnce calls cRider_loadRider until
@@ -869,6 +869,8 @@ struct cRider : public cRiderState, public cBeing {
     virtual void initForMission(t4Matrix* mat) __asm__("cRider_initForMission");
     virtual void applyBoost(t4Vector* impulse) __asm__("cRider_applyBoost");
     virtual bool isIntersecting(tInstanceRecord* instance) __asm__("cRider_isIntersecting");
+    virtual bool isHuman() __asm__("cRider_isHuman__FPv");     // cBeing slot 8
+    virtual bool isComputer() __asm__("cRider_isComputer");    // cBeing slot 9
     void checkTrackPathSwitch(int skipCur) __asm__("cRider_checkTrackPathSwitch");
     void* GetAttachedRider() __asm__("cRider_GetAttachedRider__FPv");
     int isVertZoneApplicable() __asm__("cRider_isVertZoneApplicable__FPv");

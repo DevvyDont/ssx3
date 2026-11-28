@@ -6259,12 +6259,12 @@ void cRider::setViewIndex(int viewIndex)
 INCLUDE_ASM("ai/control/handplantcontrol", cRider_setHuman);
 #ifdef SKIP_ASM
 /**
- * Marks the rider as human: mIsHuman = 1.
+ * Marks the rider as human: mIsHuman = true.
  *
  */
 void cRider::setHuman()
 {
-    mIsHuman = 1;
+    mIsHuman = true;
 }
 #endif
 //100%
@@ -6286,12 +6286,11 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRider_isHuman__FPv);
 /**
  * Tells whether the rider is controlled by a human player.
  *
- * @return mIsHuman (cRider offset 0x874): nonzero for a human rider, 0 for a computer one
+ * @return mIsHuman (cRider offset 0x874): true for a human rider, false for a computer one
  */
-int cRider_isHuman(void* vself)
+bool cRider::isHuman()
 {
-    cRider* self = (cRider*)vself;
-    return self->mIsHuman;
+    return mIsHuman;
 }
 #endif
 
@@ -6301,11 +6300,11 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRider_isComputer);
 /**
  * Whether this rider is driven by the computer rather than a player.
  *
- * @return 1 for an AI rider, 0 for a human one (the inverse of mIsHuman)
+ * @return true for an AI rider, false for a human one (the inverse of mIsHuman)
  */
-extern "C" int cRider_isComputer(cRider* self)
+bool cRider::isComputer()
 {
-    return self->mIsHuman ^ 1;
+    return !mIsHuman;
 }
 #endif
 

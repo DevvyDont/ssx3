@@ -3093,10 +3093,7 @@ extern int cRenderToggles_m_DisableAIVisualFX;
 void cRiderHandler::updateRiderFX()
 {
     if (cRenderToggles_m_DisableAIVisualFX != 0) {
-        cRider* rider = GroundMotion.mRider;
-        char* riderBeing = (char*)&VPTR_AT(rider, sizeof(cRiderState));
-        sVEntry<int(void*)>* isComputerSlot = &(*(sVEntry<int(void*)>**)riderBeing)[kRiderVt_isComputer];
-        if (isComputerSlot->fn(vthis(riderBeing, *isComputerSlot)) != 0)
+        if (GroundMotion.mRider->isComputer())
             return;
     }
     cPlayerLights_Clear((char*)&PlayerLights);
@@ -3138,10 +3135,7 @@ extern int cRenderToggles_m_DisableAIVisualFX;
 void cRiderHandler::renderRiderFX()
 {
     if (cRenderToggles_m_DisableAIVisualFX != 0) {
-        cRider* rider = GroundMotion.mRider;
-        char* riderBeing = (char*)&VPTR_AT(rider, sizeof(cRiderState));
-        sVEntry<int(void*)>* isComputerSlot = &(*(sVEntry<int(void*)>**)riderBeing)[kRiderVt_isComputer];
-        if (isComputerSlot->fn(vthis(riderBeing, *isComputerSlot)) != 0)
+        if (GroundMotion.mRider->isComputer())
             return;
     }
     cBoardWakeFX_render((char*)&BoardWakeFX);

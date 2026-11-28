@@ -114,7 +114,7 @@ extern "C" void* cRider_cRider_impl(cRider* self)
     self->mGroundMaterial = 49;
     self->mLoadStep = 0;
     self->mRenderFlag = one;
-    self->mIsHuman = 0;
+    self->mIsHuman = false;
     self->mIsActor = 0;
     self->mIsLocal = one;
     self->mRiderAnim = 0;
@@ -1364,12 +1364,10 @@ void cRider::cleanupAfterPutAt(int notify)
     cRiderHandler_resetRiderFX(mRiderHandler);
     if (notify != 0)
     {
-        char* sub = (char*)&VPTR_AT(this, sizeof(cRiderState));
-        sVEntry<int(void*)>* vtA = *(sVEntry<int(void*)>**)sub;
         cCameraController* ctrl = SSXApp->Game->ViewMan->PlayerCamera[0]->Controller;
         sVEntry<void(void*, int)>* vtB = (sVEntry<void(void*, int)>*)VPTR_OF(cCameraController, ctrl); // slot 3: snap
         void* objB = vthis(ctrl, vtB[3]);
-        vtB[3].fn(objB, vtA[kRiderVt_getAIIndex].fn(sub + vtA[kRiderVt_getAIIndex].delta));
+        vtB[3].fn(objB, getAIIndex());
     }
     cWScriptMan_eventReset(cWScriptMan_TheWScriptMan);
 }
@@ -2647,9 +2645,7 @@ void cRider::updateBoost()
     if (0.01666666753590107f < mPowerUpTrickTimer || getMotionState() != MS_Air) {
         mPowerUpTrickTimer = decay_1200D0(mPowerUpTrickTimer, step);
     }
-    char* sub = (char*)&VPTR_AT(this, sizeof(cRiderState));
-    sVEntry<int(void*)>* vtEntry = &(*(sVEntry<int(void*)>**)sub)[kRiderVt_isComputer];
-    vtEntry->fn(vthis(sub, *vtEntry));
+    isComputer();
     if ((getMotionState() == MS_Air || getControlState() == CS_UberGrind) && 0.0f < mUberTimer
         && mUberTimer <= 0.01666666753590107f) {
         mUberTimer = 0.01666666753590107f;
@@ -4845,12 +4841,10 @@ void cRider::transport(t4Matrix* mat)
     cRider_setMotionState_impl(this, 0);
     cRider_setControlState_impl(this, 0);
     cancelRiderTransitions();
-    char* sub = (char*)&VPTR_AT(this, sizeof(cRiderState));
-    sVEntry<int(void*)>* vtA = *(sVEntry<int(void*)>**)sub;
     cCameraController* ctrl = SSXApp->Game->ViewMan->PlayerCamera[0]->Controller;
     sVEntry<void(void*, int)>* vtB = (sVEntry<void(void*, int)>*)VPTR_OF(cCameraController, ctrl); // slot 3: snap
     void* objB = vthis(ctrl, vtB[3]);
-    vtB[3].fn(objB, vtA[kRiderVt_getAIIndex].fn(sub + vtA[kRiderVt_getAIIndex].delta));
+    vtB[3].fn(objB, getAIIndex());
     float len = Length_3210(*(sVec4*)&mVelocity);
     SetPath_3210(this, &pos, &dir);
     mVelocity = Scale_3210(sVec4(*(sVec4*)&mMatrix.row[1]), len);
@@ -5751,9 +5745,7 @@ static inline t4Vector SubV_42B0(sVecP_42B0 a, const t4Vector& b)
  */
 void cRider::SetNISGroundVectors(void* pRiderPos)
 {
-    char* vtObj = (char*)&VPTR_AT(this, sizeof(cRiderState));
-    sVEntry<t4Vector*(void*)>* ve = &(*(sVEntry<t4Vector*(void*)>**)vtObj)[kRiderVt_getVelocity];
-    float speed = Length_42B0(*ve->fn(vthis(vtObj, *ve)));
+    float speed = Length_42B0(*getVelocity());
     float sideOffset = mAnimModel->ScaleVect.x * (mSlewed[0].cur * 45.0f);
     t4Vector probeBase = Add_42B0(*(t4Vector*)pRiderPos, Scale_42B0(*(&mGroundSide), sideOffset));
     t4Vector lo = Add_42B0(probeBase, Scale_42B0(*(&mGroundNormal), -100.0f));
@@ -6763,7 +6755,7 @@ extern "C" void* cPlayer_cPlayer(cPlayer* self, int inChrg)
     self->Pad = 0;
     self->mVibrationBump = 0;
     self->mVibrationRumble = 0;
-    self->mRider->mIsHuman = 1;
+    self->mRider->mIsHuman = true;
     self->ReplayCache = (cReplayCache*)cReplay_addCache(SSXApp->Game->Replay);
     return self;
 }

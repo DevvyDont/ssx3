@@ -54,7 +54,7 @@ struct cScriptDatabaseObject {
     cScriptDatabaseObject() __asm__("cScriptDatabaseObject_cScriptDatabaseObject");
     // The virtuals in cScriptDatabaseObject_vtbl's slot order (cSSXScriptEngine overrides slots 2-4).
     virtual ~cScriptDatabaseObject();                                                               // 1
-    virtual int AddObject(void* scriptObject) __asm__("cScriptDatabaseObject_AddObject");          // 2
+    virtual int AddObject(cScriptObject* scriptObject) __asm__("cScriptDatabaseObject_AddObject"); // 2
     virtual bool RemoveObject(int idx) __asm__("cScriptDatabaseObject_RemoveObject");              // 3
     virtual bool IsObjInUseByPlayer(int idx, int val) __asm__("cScriptDatabaseObject_IsObjInUseByPlayer"); // 4
 

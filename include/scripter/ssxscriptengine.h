@@ -662,7 +662,7 @@ struct cSSXScriptEngine {
     void AttachAnchorDataTable(int key, unsigned int* val) __asm__("cSSXScriptEngine_AttachAnchorDataTable");
     void DetachAnchorDataTable(int key) __asm__("cSSXScriptEngine_DetachAnchorDataTable");
     void ForceEndScriptsAll() __asm__("cSSXScriptEngine_ForceEndScriptsAll");
-    int ForcePlayUpdate(int key) __asm__("cSSXScriptEngine_ForcePlayUpdate");
+    bool ForcePlayUpdate(int key) __asm__("cSSXScriptEngine_ForcePlayUpdate");
     void AsyncLoadTrack() __asm__("cSSXScriptEngine_AsyncLoadTrack");
     void PurgeTrack() __asm__("cSSXScriptEngine_PurgeTrack");
     int IsLoadTrackComplete() __asm__("cSSXScriptEngine_IsLoadTrackComplete");
@@ -714,16 +714,16 @@ struct cSSXScriptEngine {
         __asm__("cSSXScriptEngine_RequestScriptByHashID");
     void PlayRequestScript(int val, int key, int autoRecycle, int loop) __asm__("cSSXScriptEngine_PlayRequestScript");
     int SelectScriptFromCategory(int category) __asm__("cSSXScriptEngine_SelectScriptFromCategory");
-    int OnDataUnavailable(int key) __asm__("cSSXScriptEngine_OnDataUnavailable");
+    bool OnDataUnavailable(int key) __asm__("cSSXScriptEngine_OnDataUnavailable");
     void OnPendingDataCancelled(int scriptDataIndex) __asm__("cSSXScriptEngine_OnPendingDataCancelled");
     void OnScriptDataReleased(int scriptDataIndex) __asm__("cSSXScriptEngine_OnScriptDataReleased");
     void OnAttachData(const char* ext, void* data, int dataSize, int* kind, int* bank)
         __asm__("cSSXScriptEngine_OnAttachData");
     void OnDetachData(void* obj, int dataSize, int type, int id) __asm__("cSSXScriptEngine_OnDetachData");
-    void OnStartScript(cScriptPlayerMain* script, int idx, int* players) __asm__("cSSXScriptEngine_OnStartScript");
+    void OnStartScript(cScriptPlayerMain* script, int idx, void* pUserData) __asm__("cSSXScriptEngine_OnStartScript");
     void OnReleaseRequest(int requestHandle, void* pUserData) __asm__("cSSXScriptEngine_OnReleaseRequest");
     int AddObject(cScriptObject* obj) __asm__("cSSXScriptEngine_AddObject");
-    void RemoveObject(int idx) __asm__("cSSXScriptEngine_RemoveObject");
+    bool RemoveObject(int idx) __asm__("cSSXScriptEngine_RemoveObject");
     void IsObjInUseByPlayer(int i, int val) __asm__("cSSXScriptEngine_IsObjInUseByPlayer");
     void* GetAnimationBankInfo() __asm__("cSSXScriptEngine_GetAnimationBankInfo__FPv");
     void* GetSoundBankInfo() __asm__("cSSXScriptEngine_GetSoundBankInfo__FPv");

@@ -1605,9 +1605,7 @@ int cAI::isReadyToPurgeExpiredRiders()
     int ok = 1;
     for (i = 0; i < NumberOfComputersAllocated; i++) {
         if (cRider_isSafeToDelete(Computers[i]->RiderHandler.GroundMotion.mRider) == 0) {
-            char* obj = (char*)&VPTR_AT(Computers[i]->RiderHandler.GroundMotion.mRider, sizeof(cRiderState));
-            sVEntry<int(void*)>* vt = *(sVEntry<int(void*)>**)obj;
-            if (isRiderCharacterRanked(vt[kRiderVt_getAIIndex].fn(vthis(obj, vt[kRiderVt_getAIIndex]))) != 0)
+            if (isRiderCharacterRanked(Computers[i]->RiderHandler.GroundMotion.mRider->getAIIndex()) != 0)
                 ok = 0;
         }
     }
