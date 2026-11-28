@@ -2825,15 +2825,15 @@ struct sVEntry_13C650 { short delta; short index; void* fn; };
 struct sVtbl9_13C650 { sVEntry_13C650 e[9]; } __attribute__((aligned(8)));
 struct sVtbl22_13C650 { sVEntry_13C650 e[22]; } __attribute__((aligned(8)));
 
-extern const sVtbl9_13C650 D_00459A98;
+extern const sVtbl9_13C650 cGroundMotion_cScriptObject_vtbl;
 extern char cRider_cScriptObjRider_vtbl[];
-extern const sVtbl22_13C650 D_00459AE0;
+extern const sVtbl22_13C650 cGroundMotion_cRider_vtbl;
 
 /**
  * Constructs the ground-motion part: sets up its virtual cRider base and clears the AI ticks.
  *
  * When in charge it points mRider at self + 0x20 and constructs the cRider there. It then stores
- * cGroundMotion's vtables in the cRider (D_00459A98 at +0x6E8, cRider_cScriptObjRider_vtbl at +0x6D0, D_00459AE0 at +0x6C0),
+ * cGroundMotion's vtables in the cRider (cGroundMotion_cScriptObject_vtbl at +0x6E8, cRider_cScriptObjRider_vtbl at +0x6D0, cGroundMotion_cRider_vtbl at +0x6C0),
  * using stack copies with adjusted this-deltas when not in charge (g++ 2.95 virtual-base code), and zeroes
  * AITickOnGainFocus, AITickOnLoseFocus and rider +0x31C (the board chatter value).
  *
@@ -2852,19 +2852,19 @@ extern "C" void* cGroundMotion_cGroundMotion(cGroundMotion* self, int inChrg)
         self->mRider = (cRider*)vb;
         cRider_cRider(vb);
     }
-    self->mRider->mScriptObjectVtbl = (void*)&D_00459A98;
+    self->mRider->mScriptObjectVtbl = (void*)&cGroundMotion_cScriptObject_vtbl;
     self->mRider->mScriptObjRiderVtbl = cRider_cScriptObjRider_vtbl;
-    VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&D_00459AE0;
+    VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&cGroundMotion_cRider_vtbl;
     if (!inChrg)
     {
-        sVtbl9_13C650 scriptObjVtbl = D_00459A98;
+        sVtbl9_13C650 scriptObjVtbl = cGroundMotion_cScriptObject_vtbl;
         self->mRider->mScriptObjectVtbl = &scriptObjVtbl;
         char* base = (char*)self->mRider - 0x20;
         int baseDelta = (char*)self - base;
-        scriptObjVtbl.e[1].delta = D_00459A98.e[1].delta + baseDelta;
-        sVtbl22_13C650 riderVtbl = D_00459AE0;
+        scriptObjVtbl.e[1].delta = cGroundMotion_cScriptObject_vtbl.e[1].delta + baseDelta;
+        sVtbl22_13C650 riderVtbl = cGroundMotion_cRider_vtbl;
         VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&riderVtbl;
-        riderVtbl.e[1].delta = D_00459AE0.e[1].delta + baseDelta;
+        riderVtbl.e[1].delta = cGroundMotion_cRider_vtbl.e[1].delta + baseDelta;
     }
     self->AITickOnLoseFocus = 0;
     self->AITickOnGainFocus = 0;
@@ -6854,7 +6854,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cGroundMotion__cGroundMotion);
 /**
  * Destroys a cGroundMotion part; the source body is empty, so all the work is compiler-generated.
  *
- * The generated code points the cRider's vtables back at cGroundMotion's (D_00459A98 at +0x6E8, D_00459AE0 at
+ * The generated code points the cRider's vtables back at cGroundMotion's (cGroundMotion_cScriptObject_vtbl at +0x6E8, cGroundMotion_cRider_vtbl at
  * +0x6C0, the shared cRider_cScriptObjRider_vtbl at +0x6D0; stack copies with adjusted this-deltas when the flags are 0),
  * destroys the virtual cRider base with cRider__cRider() when bit 1 of the destructor flags is set, and frees
  * the object when bit 0 is set.
@@ -6873,8 +6873,8 @@ __asm__("_$_12cRiderVb_hpc = cRider__cRider\n");
 __asm__("_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor00140D80$13cRiderVbC_hpc = D_00459A98\n"
-        "_vt$15cVbDtor00140D80$12cRiderVb_hpc = D_00459AE0\n");
+__asm__("_vt$15cVbDtor00140D80$13cRiderVbC_hpc = cGroundMotion_cScriptObject_vtbl\n"
+        "_vt$15cVbDtor00140D80$12cRiderVb_hpc = cGroundMotion_cRider_vtbl\n");
 #endif
 
 //100%
@@ -6886,7 +6886,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cAirMotion__cAirMotion);
 /**
  * Destroys a cAirMotion part; the source body is empty, so all the work is compiler-generated.
  *
- * The generated code points the cRider's vtables back at cAirMotion's (D_004599A0 at +0x6E8, D_004599E8 at
+ * The generated code points the cRider's vtables back at cAirMotion's (cAirMotion_cScriptObject_vtbl at +0x6E8, cAirMotion_cRider_vtbl at
  * +0x6C0, the shared cRider_cScriptObjRider_vtbl at +0x6D0; stack copies with adjusted this-deltas when the flags are 0),
  * destroys the virtual cRider base with cRider__cRider() when bit 1 of the destructor flags is set, and frees
  * the object when bit 0 is set.
@@ -6899,9 +6899,9 @@ cVbDtor00140EE0::~cVbDtor00140EE0()
 __asm__(".globl cAirMotion__cAirMotion\n.type cAirMotion__cAirMotion,@function\ncAirMotion__cAirMotion = _$_15cVbDtor00140EE0\n.size cAirMotion__cAirMotion,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor00140EE0$13cRiderVbC_hpc = D_004599A0\n"
+__asm__("_vt$15cVbDtor00140EE0$13cRiderVbC_hpc = cAirMotion_cScriptObject_vtbl\n"
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor00140EE0$12cRiderVb_hpc = D_004599E8\n"
+        "_vt$15cVbDtor00140EE0$12cRiderVb_hpc = cAirMotion_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = cRider__cRider\n");
 #endif
 
@@ -6914,7 +6914,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRailslideMotion__cRailslideMotion);
 /**
  * Destroys a cRailslideMotion part; the source body is empty, so all the work is compiler-generated.
  *
- * The generated code points the cRider's vtables back at cRailslideMotion's (D_004598A8 at +0x6E8, D_004598F0
+ * The generated code points the cRider's vtables back at cRailslideMotion's (cRailslideMotion_cScriptObject_vtbl at +0x6E8, cRailslideMotion_cRider_vtbl
  * at +0x6C0, the shared cRider_cScriptObjRider_vtbl at +0x6D0; stack copies with adjusted this-deltas when the flags are 0),
  * destroys the virtual cRider base with cRider__cRider() when bit 1 of the destructor flags is set, and frees
  * the object when bit 0 is set.
@@ -6927,9 +6927,9 @@ cVbDtor00141040::~cVbDtor00141040()
 __asm__(".globl cRailslideMotion__cRailslideMotion\n.type cRailslideMotion__cRailslideMotion,@function\ncRailslideMotion__cRailslideMotion = _$_15cVbDtor00141040\n.size cRailslideMotion__cRailslideMotion,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor00141040$13cRiderVbC_hpc = D_004598A8\n"
+__asm__("_vt$15cVbDtor00141040$13cRiderVbC_hpc = cRailslideMotion_cScriptObject_vtbl\n"
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor00141040$12cRiderVb_hpc = D_004598F0\n"
+        "_vt$15cVbDtor00141040$12cRiderVb_hpc = cRailslideMotion_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = cRider__cRider\n");
 #endif
 
@@ -6994,7 +6994,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cStaticMotion__cStaticMotion);
 /**
  * Destroys a cStaticMotion part; the source body is empty, so all the work is compiler-generated.
  *
- * The generated code points the cRider's vtables back at cStaticMotion's (D_004596B8 at +0x6E8, D_00459700 at
+ * The generated code points the cRider's vtables back at cStaticMotion's (cStaticMotion_cScriptObject_vtbl at +0x6E8, cStaticMotion_cRider_vtbl at
  * +0x6C0, the shared cRider_cScriptObjRider_vtbl at +0x6D0; stack copies with adjusted this-deltas when the flags are 0),
  * destroys the virtual cRider base with cRider__cRider() when bit 1 of the destructor flags is set, and frees
  * the object when bit 0 is set.
@@ -7007,9 +7007,9 @@ cHandPlant11C0::~cHandPlant11C0()
 __asm__(".globl cStaticMotion__cStaticMotion\n.type cStaticMotion__cStaticMotion,@function\ncStaticMotion__cStaticMotion = _$_14cHandPlant11C0\n.size cStaticMotion__cStaticMotion,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$14cHandPlant11C0$13cRiderVbC_hpc = D_004596B8\n"
+__asm__("_vt$14cHandPlant11C0$13cRiderVbC_hpc = cStaticMotion_cScriptObject_vtbl\n"
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
-        "_vt$14cHandPlant11C0$12cRiderVb_hpc = D_00459700\n"
+        "_vt$14cHandPlant11C0$12cRiderVb_hpc = cStaticMotion_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = cRider__cRider\n");
 #endif
 
@@ -7022,7 +7022,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cHandplantMotion__cHandplantMotion);
 /**
  * Destroys a cHandplantMotion part; the source body is empty, so all the work is compiler-generated.
  *
- * The generated code points the cRider's vtables back at cHandplantMotion's (D_004595C0 at +0x6E8, D_00459608
+ * The generated code points the cRider's vtables back at cHandplantMotion's (cHandplantMotion_cScriptObject_vtbl at +0x6E8, cHandplantMotion_cRider_vtbl
  * at +0x6C0, the shared cRider_cScriptObjRider_vtbl at +0x6D0; stack copies with adjusted this-deltas when the flags are 0),
  * destroys the virtual cRider base with cRider__cRider() when bit 1 of the destructor flags is set, and frees
  * the object when bit 0 is set.
@@ -7035,9 +7035,9 @@ cVbDtor00141320::~cVbDtor00141320()
 __asm__(".globl cHandplantMotion__cHandplantMotion\n.type cHandplantMotion__cHandplantMotion,@function\ncHandplantMotion__cHandplantMotion = _$_15cVbDtor00141320\n.size cHandplantMotion__cHandplantMotion,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor00141320$13cRiderVbC_hpc = D_004595C0\n"
+__asm__("_vt$15cVbDtor00141320$13cRiderVbC_hpc = cHandplantMotion_cScriptObject_vtbl\n"
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor00141320$12cRiderVb_hpc = D_00459608\n"
+        "_vt$15cVbDtor00141320$12cRiderVb_hpc = cHandplantMotion_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = cRider__cRider\n");
 #endif
 
@@ -7050,15 +7050,15 @@ struct sVEntry_00141480 { short delta; short index; void* fn; };
 struct sVtblA_00141480 { sVEntry_00141480 e[9]; } __attribute__((aligned(8)));
 struct sVtblB_00141480 { sVEntry_00141480 e[22]; } __attribute__((aligned(8)));
 
-extern const sVtblA_00141480 D_004595C0_00141480 __asm__("D_004595C0");
+extern const sVtblA_00141480 cHandplantMotion_cScriptObject_vtbl_00141480 __asm__("cHandplantMotion_cScriptObject_vtbl");
 extern char cRider_cScriptObjRider_vtbl[];
-extern const sVtblB_00141480 D_00459608_00141480 __asm__("D_00459608");
+extern const sVtblB_00141480 cHandplantMotion_cRider_vtbl_00141480 __asm__("cHandplantMotion_cRider_vtbl");
 
 /**
  * Constructs the handplant-motion part: sets up its virtual cRider base.
  *
  * When in charge it points mRider at self + 0xB0 and constructs the cRider there. It then stores
- * cHandplantMotion's vtables in the cRider (D_004595C0 at +0x6E8, cRider_cScriptObjRider_vtbl at +0x6D0, D_00459608 at
+ * cHandplantMotion's vtables in the cRider (cHandplantMotion_cScriptObject_vtbl at +0x6E8, cRider_cScriptObjRider_vtbl at +0x6D0, cHandplantMotion_cRider_vtbl at
  * +0x6C0), using stack copies with adjusted this-deltas when not in charge (g++ 2.95 virtual-base code). No
  * state member is initialised here.
  *
@@ -7077,19 +7077,19 @@ extern "C" void* cHandplantMotion_cHandplantMotion(cHandplantMotion* self, int i
         self->mRider = (cRider*)vb;
         cRider_cRider(vb);
     }
-    self->mRider->mScriptObjectVtbl = (void*)&D_004595C0_00141480;
+    self->mRider->mScriptObjectVtbl = (void*)&cHandplantMotion_cScriptObject_vtbl_00141480;
     self->mRider->mScriptObjRiderVtbl = cRider_cScriptObjRider_vtbl;
-    VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&D_00459608_00141480;
+    VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&cHandplantMotion_cRider_vtbl_00141480;
     if (!inChrg)
     {
-        sVtblA_00141480 scriptObjVtbl = D_004595C0_00141480;
+        sVtblA_00141480 scriptObjVtbl = cHandplantMotion_cScriptObject_vtbl_00141480;
         self->mRider->mScriptObjectVtbl = &scriptObjVtbl;
         char* base = (char*)self->mRider - 0xB0;
         int baseDelta = (char*)self - base;
-        scriptObjVtbl.e[1].delta = D_004595C0_00141480.e[1].delta + baseDelta;
-        sVtblB_00141480 riderVtbl = D_00459608_00141480;
+        scriptObjVtbl.e[1].delta = cHandplantMotion_cScriptObject_vtbl_00141480.e[1].delta + baseDelta;
+        sVtblB_00141480 riderVtbl = cHandplantMotion_cRider_vtbl_00141480;
         VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&riderVtbl;
-        riderVtbl.e[1].delta = D_00459608_00141480.e[1].delta + baseDelta;
+        riderVtbl.e[1].delta = cHandplantMotion_cRider_vtbl_00141480.e[1].delta + baseDelta;
     }
     return ((void*)self);
 }
@@ -7104,7 +7104,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cCruiseControl__cCruiseControl);
 /**
  * Destroys a cCruiseControl part; the source body is empty, so all the work is compiler-generated.
  *
- * The generated code points the cRider's vtables back at cCruiseControl's (D_004594C8 at +0x6E8, D_00459510
+ * The generated code points the cRider's vtables back at cCruiseControl's (cCruiseControl_cScriptObject_vtbl at +0x6E8, cCruiseControl_cRider_vtbl
  * at +0x6C0, the shared cRider_cScriptObjRider_vtbl at +0x6D0; stack copies with adjusted this-deltas when the flags are 0),
  * destroys the virtual cRider base with cRider__cRider() when bit 1 of the destructor flags is set, and frees
  * the object when bit 0 is set.
@@ -7117,9 +7117,9 @@ cVbDtor001415C8::~cVbDtor001415C8()
 __asm__(".globl cCruiseControl__cCruiseControl\n.type cCruiseControl__cCruiseControl,@function\ncCruiseControl__cCruiseControl = _$_15cVbDtor001415C8\n.size cCruiseControl__cCruiseControl,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor001415C8$13cRiderVbC_hpc = D_004594C8\n"
+__asm__("_vt$15cVbDtor001415C8$13cRiderVbC_hpc = cCruiseControl_cScriptObject_vtbl\n"
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor001415C8$12cRiderVb_hpc = D_00459510\n"
+        "_vt$15cVbDtor001415C8$12cRiderVb_hpc = cCruiseControl_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = cRider__cRider\n");
 #endif
 
@@ -7132,8 +7132,8 @@ INCLUDE_ASM("ai/control/handplantcontrol", cBoardPressControl__cBoardPressContro
 /**
  * Destroys a cBoardPressControl part; the source body is empty, so all the work is compiler-generated.
  *
- * The generated code points the cRider's vtables back at cBoardPressControl's (D_004593D0 at +0x6E8,
- * D_00459418 at +0x6C0, the shared cRider_cScriptObjRider_vtbl at +0x6D0; stack copies with adjusted this-deltas when the
+ * The generated code points the cRider's vtables back at cBoardPressControl's (cBoardPressControl_cScriptObject_vtbl at +0x6E8,
+ * cBoardPressControl_cRider_vtbl at +0x6C0, the shared cRider_cScriptObjRider_vtbl at +0x6D0; stack copies with adjusted this-deltas when the
  * flags are 0), destroys the virtual cRider base with cRider__cRider() when bit 1 of the destructor flags is
  * set, and frees the object when bit 0 is set.
  */
@@ -7145,9 +7145,9 @@ cVbDtor00141728::~cVbDtor00141728()
 __asm__(".globl cBoardPressControl__cBoardPressControl\n.type cBoardPressControl__cBoardPressControl,@function\ncBoardPressControl__cBoardPressControl = _$_15cVbDtor00141728\n.size cBoardPressControl__cBoardPressControl,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor00141728$13cRiderVbC_hpc = D_004593D0\n"
+__asm__("_vt$15cVbDtor00141728$13cRiderVbC_hpc = cBoardPressControl_cScriptObject_vtbl\n"
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor00141728$12cRiderVb_hpc = D_00459418\n"
+        "_vt$15cVbDtor00141728$12cRiderVb_hpc = cBoardPressControl_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = cRider__cRider\n");
 #endif
 
@@ -7160,7 +7160,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cPrewindControl__cPrewindControl);
 /**
  * Destroys a cPrewindControl part; the source body is empty, so all the work is compiler-generated.
  *
- * The generated code points the cRider's vtables back at cPrewindControl's (D_004592D8 at +0x6E8, D_00459320
+ * The generated code points the cRider's vtables back at cPrewindControl's (cPrewindControl_cScriptObject_vtbl at +0x6E8, cPrewindControl_cRider_vtbl
  * at +0x6C0, the shared cRider_cScriptObjRider_vtbl at +0x6D0; stack copies with adjusted this-deltas when the flags are 0),
  * destroys the virtual cRider base with cRider__cRider() when bit 1 of the destructor flags is set, and frees
  * the object when bit 0 is set.
@@ -7173,9 +7173,9 @@ cVbDtor00141888::~cVbDtor00141888()
 __asm__(".globl cPrewindControl__cPrewindControl\n.type cPrewindControl__cPrewindControl,@function\ncPrewindControl__cPrewindControl = _$_15cVbDtor00141888\n.size cPrewindControl__cPrewindControl,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor00141888$13cRiderVbC_hpc = D_004592D8\n"
+__asm__("_vt$15cVbDtor00141888$13cRiderVbC_hpc = cPrewindControl_cScriptObject_vtbl\n"
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor00141888$12cRiderVb_hpc = D_00459320\n"
+        "_vt$15cVbDtor00141888$12cRiderVb_hpc = cPrewindControl_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = cRider__cRider\n");
 #endif
 
@@ -7188,7 +7188,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cBumpControl__cBumpControl);
 /**
  * Destroys a cBumpControl part; the source body is empty, so all the work is compiler-generated.
  *
- * The generated code points the cRider's vtables back at cBumpControl's (D_004591E0 at +0x6E8, D_00459228 at
+ * The generated code points the cRider's vtables back at cBumpControl's (cBumpControl_cScriptObject_vtbl at +0x6E8, cBumpControl_cRider_vtbl at
  * +0x6C0, the shared cRider_cScriptObjRider_vtbl at +0x6D0; stack copies with adjusted this-deltas when the flags are 0),
  * destroys the virtual cRider base with cRider__cRider() when bit 1 of the destructor flags is set, and frees
  * the object when bit 0 is set.
@@ -7201,9 +7201,9 @@ cVbDtor001419E8::~cVbDtor001419E8()
 __asm__(".globl cBumpControl__cBumpControl\n.type cBumpControl__cBumpControl,@function\ncBumpControl__cBumpControl = _$_15cVbDtor001419E8\n.size cBumpControl__cBumpControl,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor001419E8$13cRiderVbC_hpc = D_004591E0\n"
+__asm__("_vt$15cVbDtor001419E8$13cRiderVbC_hpc = cBumpControl_cScriptObject_vtbl\n"
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor001419E8$12cRiderVb_hpc = D_00459228\n"
+        "_vt$15cVbDtor001419E8$12cRiderVb_hpc = cBumpControl_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = cRider__cRider\n");
 #endif
 
@@ -7216,8 +7216,8 @@ INCLUDE_ASM("ai/control/handplantcontrol", cNaturalAirControl__cNaturalAirContro
 /**
  * Destroys a cNaturalAirControl part; the source body is empty, so all the work is compiler-generated.
  *
- * The generated code points the cRider's vtables back at cNaturalAirControl's (D_004590E8 at +0x6E8,
- * D_00459130 at +0x6C0, the shared cRider_cScriptObjRider_vtbl at +0x6D0; stack copies with adjusted this-deltas when the
+ * The generated code points the cRider's vtables back at cNaturalAirControl's (cNaturalAirControl_cScriptObject_vtbl at +0x6E8,
+ * cNaturalAirControl_cRider_vtbl at +0x6C0, the shared cRider_cScriptObjRider_vtbl at +0x6D0; stack copies with adjusted this-deltas when the
  * flags are 0), destroys the virtual cRider base with cRider__cRider() when bit 1 of the destructor flags is
  * set, and frees the object when bit 0 is set.
  */
@@ -7229,9 +7229,9 @@ cVbDtor00141B48::~cVbDtor00141B48()
 __asm__(".globl cNaturalAirControl__cNaturalAirControl\n.type cNaturalAirControl__cNaturalAirControl,@function\ncNaturalAirControl__cNaturalAirControl = _$_15cVbDtor00141B48\n.size cNaturalAirControl__cNaturalAirControl,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor00141B48$13cRiderVbC_hpc = D_004590E8\n"
+__asm__("_vt$15cVbDtor00141B48$13cRiderVbC_hpc = cNaturalAirControl_cScriptObject_vtbl\n"
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor00141B48$12cRiderVb_hpc = D_00459130\n"
+        "_vt$15cVbDtor00141B48$12cRiderVb_hpc = cNaturalAirControl_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = cRider__cRider\n");
 #endif
 
@@ -7244,7 +7244,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cSpinControl__cSpinControl);
 /**
  * Destroys a cSpinControl part; the source body is empty, so all the work is compiler-generated.
  *
- * The generated code points the cRider's vtables back at cSpinControl's (D_00458FF0 at +0x6E8, D_00459038 at
+ * The generated code points the cRider's vtables back at cSpinControl's (cSpinControl_cScriptObject_vtbl at +0x6E8, cSpinControl_cRider_vtbl at
  * +0x6C0, the shared cRider_cScriptObjRider_vtbl at +0x6D0; stack copies with adjusted this-deltas when the flags are 0),
  * destroys the virtual cRider base with cRider__cRider() when bit 1 of the destructor flags is set, and frees
  * the object when bit 0 is set.
@@ -7257,9 +7257,9 @@ cVbDtor00141CA8::~cVbDtor00141CA8()
 __asm__(".globl cSpinControl__cSpinControl\n.type cSpinControl__cSpinControl,@function\ncSpinControl__cSpinControl = _$_15cVbDtor00141CA8\n.size cSpinControl__cSpinControl,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor00141CA8$13cRiderVbC_hpc = D_00458FF0\n"
+__asm__("_vt$15cVbDtor00141CA8$13cRiderVbC_hpc = cSpinControl_cScriptObject_vtbl\n"
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor00141CA8$12cRiderVb_hpc = D_00459038\n"
+        "_vt$15cVbDtor00141CA8$12cRiderVb_hpc = cSpinControl_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = cRider__cRider\n");
 #endif
 
@@ -7272,7 +7272,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cGateControl__cGateControl);
 /**
  * Destroys a cGateControl part; the source body is empty, so all the work is compiler-generated.
  *
- * The generated code points the cRider's vtables back at cGateControl's (D_00458EF8 at +0x6E8, D_00458F40 at
+ * The generated code points the cRider's vtables back at cGateControl's (cGateControl_cScriptObject_vtbl at +0x6E8, cGateControl_cRider_vtbl at
  * +0x6C0, the shared cRider_cScriptObjRider_vtbl at +0x6D0; stack copies with adjusted this-deltas when the flags are 0),
  * destroys the virtual cRider base with cRider__cRider() when bit 1 of the destructor flags is set, and frees
  * the object when bit 0 is set.
@@ -7285,9 +7285,9 @@ cVbDtor00141E08::~cVbDtor00141E08()
 __asm__(".globl cGateControl__cGateControl\n.type cGateControl__cGateControl,@function\ncGateControl__cGateControl = _$_15cVbDtor00141E08\n.size cGateControl__cGateControl,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor00141E08$13cRiderVbC_hpc = D_00458EF8\n"
+__asm__("_vt$15cVbDtor00141E08$13cRiderVbC_hpc = cGateControl_cScriptObject_vtbl\n"
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor00141E08$12cRiderVb_hpc = D_00458F40\n"
+        "_vt$15cVbDtor00141E08$12cRiderVb_hpc = cGateControl_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = cRider__cRider\n");
 #endif
 
@@ -7300,8 +7300,8 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRailslideControl__cRailslideControl)
 /**
  * Destroys a cRailslideControl part; the source body is empty, so all the work is compiler-generated.
  *
- * The generated code points the cRider's vtables back at cRailslideControl's (D_00458E00 at +0x6E8,
- * D_00458E48 at +0x6C0, the shared cRider_cScriptObjRider_vtbl at +0x6D0; stack copies with adjusted this-deltas when the
+ * The generated code points the cRider's vtables back at cRailslideControl's (cRailslideControl_cScriptObject_vtbl at +0x6E8,
+ * cRailslideControl_cRider_vtbl at +0x6C0, the shared cRider_cScriptObjRider_vtbl at +0x6D0; stack copies with adjusted this-deltas when the
  * flags are 0), destroys the virtual cRider base with cRider__cRider() when bit 1 of the destructor flags is
  * set, and frees the object when bit 0 is set.
  */
@@ -7313,9 +7313,9 @@ cVbDtor00141F68::~cVbDtor00141F68()
 __asm__(".globl cRailslideControl__cRailslideControl\n.type cRailslideControl__cRailslideControl,@function\ncRailslideControl__cRailslideControl = _$_15cVbDtor00141F68\n.size cRailslideControl__cRailslideControl,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor00141F68$13cRiderVbC_hpc = D_00458E00\n"
+__asm__("_vt$15cVbDtor00141F68$13cRiderVbC_hpc = cRailslideControl_cScriptObject_vtbl\n"
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor00141F68$12cRiderVb_hpc = D_00458E48\n"
+        "_vt$15cVbDtor00141F68$12cRiderVb_hpc = cRailslideControl_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = cRider__cRider\n");
 #endif
 
@@ -7328,8 +7328,8 @@ INCLUDE_ASM("ai/control/handplantcontrol", cUberGrindControl__cUberGrindControl)
 /**
  * Destroys a cUberGrindControl part; the source body is empty, so all the work is compiler-generated.
  *
- * The generated code points the cRider's vtables back at cUberGrindControl's (D_00458D08 at +0x6E8,
- * D_00458D50 at +0x6C0, the shared cRider_cScriptObjRider_vtbl at +0x6D0; stack copies with adjusted this-deltas when the
+ * The generated code points the cRider's vtables back at cUberGrindControl's (cUberGrindControl_cScriptObject_vtbl at +0x6E8,
+ * cUberGrindControl_cRider_vtbl at +0x6C0, the shared cRider_cScriptObjRider_vtbl at +0x6D0; stack copies with adjusted this-deltas when the
  * flags are 0), destroys the virtual cRider base with cRider__cRider() when bit 1 of the destructor flags is
  * set, and frees the object when bit 0 is set.
  */
@@ -7341,9 +7341,9 @@ cVbDtor001420C8::~cVbDtor001420C8()
 __asm__(".globl cUberGrindControl__cUberGrindControl\n.type cUberGrindControl__cUberGrindControl,@function\ncUberGrindControl__cUberGrindControl = _$_15cVbDtor001420C8\n.size cUberGrindControl__cUberGrindControl,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor001420C8$13cRiderVbC_hpc = D_00458D08\n"
+__asm__("_vt$15cVbDtor001420C8$13cRiderVbC_hpc = cUberGrindControl_cScriptObject_vtbl\n"
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor001420C8$12cRiderVb_hpc = D_00458D50\n"
+        "_vt$15cVbDtor001420C8$12cRiderVb_hpc = cUberGrindControl_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = cRider__cRider\n");
 #endif
 
@@ -7356,7 +7356,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cWipeoutControl__cWipeoutControl);
 /**
  * Destroys a cWipeoutControl part; the source body is empty, so all the work is compiler-generated.
  *
- * The generated code points the cRider's vtables back at cWipeoutControl's (D_00458C10 at +0x6E8, D_00458C58
+ * The generated code points the cRider's vtables back at cWipeoutControl's (cWipeoutControl_cScriptObject_vtbl at +0x6E8, cWipeoutControl_cRider_vtbl
  * at +0x6C0, the shared cRider_cScriptObjRider_vtbl at +0x6D0; stack copies with adjusted this-deltas when the flags are 0),
  * destroys the virtual cRider base with cRider__cRider() when bit 1 of the destructor flags is set, and frees
  * the object when bit 0 is set.
@@ -7369,9 +7369,9 @@ cVbDtor00142228::~cVbDtor00142228()
 __asm__(".globl cWipeoutControl__cWipeoutControl\n.type cWipeoutControl__cWipeoutControl,@function\ncWipeoutControl__cWipeoutControl = _$_15cVbDtor00142228\n.size cWipeoutControl__cWipeoutControl,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor00142228$13cRiderVbC_hpc = D_00458C10\n"
+__asm__("_vt$15cVbDtor00142228$13cRiderVbC_hpc = cWipeoutControl_cScriptObject_vtbl\n"
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor00142228$12cRiderVb_hpc = D_00458C58\n"
+        "_vt$15cVbDtor00142228$12cRiderVb_hpc = cWipeoutControl_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = cRider__cRider\n");
 #endif
 
@@ -7384,15 +7384,15 @@ struct sVEntry_00142388 { short delta; short index; void* fn; };
 struct sVtblA_00142388 { sVEntry_00142388 e[9]; } __attribute__((aligned(8)));
 struct sVtblB_00142388 { sVEntry_00142388 e[22]; } __attribute__((aligned(8)));
 
-extern const sVtblA_00142388 D_00458C10_00142388 __asm__("D_00458C10");
+extern const sVtblA_00142388 cWipeoutControl_cScriptObject_vtbl_00142388 __asm__("cWipeoutControl_cScriptObject_vtbl");
 extern char cRider_cScriptObjRider_vtbl[];
-extern const sVtblB_00142388 D_00458C58_00142388 __asm__("D_00458C58");
+extern const sVtblB_00142388 cWipeoutControl_cRider_vtbl_00142388 __asm__("cWipeoutControl_cRider_vtbl");
 
 /**
  * Constructs the wipeout-control part: sets up its virtual cRider base.
  *
  * When in charge it points mRider at self + 0x90 and constructs the cRider there. It then stores
- * cWipeoutControl's vtables in the cRider (D_00458C10 at +0x6E8, cRider_cScriptObjRider_vtbl at +0x6D0, D_00458C58 at +0x6C0),
+ * cWipeoutControl's vtables in the cRider (cWipeoutControl_cScriptObject_vtbl at +0x6E8, cRider_cScriptObjRider_vtbl at +0x6D0, cWipeoutControl_cRider_vtbl at +0x6C0),
  * using stack copies with adjusted this-deltas when not in charge (g++ 2.95 virtual-base code). No state
  * member is initialised here.
  *
@@ -7411,19 +7411,19 @@ extern "C" void* cWipeoutControl_cWipeoutControl(cWipeoutControl* self, int inCh
         self->mRider = (cRider*)vb;
         cRider_cRider(vb);
     }
-    self->mRider->mScriptObjectVtbl = (void*)&D_00458C10_00142388;
+    self->mRider->mScriptObjectVtbl = (void*)&cWipeoutControl_cScriptObject_vtbl_00142388;
     self->mRider->mScriptObjRiderVtbl = cRider_cScriptObjRider_vtbl;
-    VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&D_00458C58_00142388;
+    VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&cWipeoutControl_cRider_vtbl_00142388;
     if (!inChrg)
     {
-        sVtblA_00142388 scriptObjVtbl = D_00458C10_00142388;
+        sVtblA_00142388 scriptObjVtbl = cWipeoutControl_cScriptObject_vtbl_00142388;
         self->mRider->mScriptObjectVtbl = &scriptObjVtbl;
         char* base = (char*)self->mRider - 0x90;
         int baseDelta = (char*)self - base;
-        scriptObjVtbl.e[1].delta = D_00458C10_00142388.e[1].delta + baseDelta;
-        sVtblB_00142388 riderVtbl = D_00458C58_00142388;
+        scriptObjVtbl.e[1].delta = cWipeoutControl_cScriptObject_vtbl_00142388.e[1].delta + baseDelta;
+        sVtblB_00142388 riderVtbl = cWipeoutControl_cRider_vtbl_00142388;
         VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&riderVtbl;
-        riderVtbl.e[1].delta = D_00458C58_00142388.e[1].delta + baseDelta;
+        riderVtbl.e[1].delta = cWipeoutControl_cRider_vtbl_00142388.e[1].delta + baseDelta;
     }
     return ((void*)self);
 }
@@ -7438,8 +7438,8 @@ INCLUDE_ASM("ai/control/handplantcontrol", cFinishLineControl__cFinishLineContro
 /**
  * Destroys a cFinishLineControl part; the source body is empty, so all the work is compiler-generated.
  *
- * The generated code points the cRider's vtables back at cFinishLineControl's (D_00458B18 at +0x6E8,
- * D_00458B60 at +0x6C0, the shared cRider_cScriptObjRider_vtbl at +0x6D0; stack copies with adjusted this-deltas when the
+ * The generated code points the cRider's vtables back at cFinishLineControl's (cFinishLineControl_cScriptObject_vtbl at +0x6E8,
+ * cFinishLineControl_cRider_vtbl at +0x6C0, the shared cRider_cScriptObjRider_vtbl at +0x6D0; stack copies with adjusted this-deltas when the
  * flags are 0), destroys the virtual cRider base with cRider__cRider() when bit 1 of the destructor flags is
  * set, and frees the object when bit 0 is set.
  */
@@ -7451,9 +7451,9 @@ cVbDtor001424D0::~cVbDtor001424D0()
 __asm__(".globl cFinishLineControl__cFinishLineControl\n.type cFinishLineControl__cFinishLineControl,@function\ncFinishLineControl__cFinishLineControl = _$_15cVbDtor001424D0\n.size cFinishLineControl__cFinishLineControl,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor001424D0$13cRiderVbC_hpc = D_00458B18\n"
+__asm__("_vt$15cVbDtor001424D0$13cRiderVbC_hpc = cFinishLineControl_cScriptObject_vtbl\n"
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor001424D0$12cRiderVb_hpc = D_00458B60\n"
+        "_vt$15cVbDtor001424D0$12cRiderVb_hpc = cFinishLineControl_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = cRider__cRider\n");
 #endif
 
@@ -7466,7 +7466,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cResetControl__cResetControl);
 /**
  * Destroys a cResetControl part; the source body is empty, so all the work is compiler-generated.
  *
- * The generated code points the cRider's vtables back at cResetControl's (D_00458A20 at +0x6E8, D_00458A68 at
+ * The generated code points the cRider's vtables back at cResetControl's (cResetControl_cScriptObject_vtbl at +0x6E8, cResetControl_cRider_vtbl at
  * +0x6C0, the shared cRider_cScriptObjRider_vtbl at +0x6D0; stack copies with adjusted this-deltas when the flags are 0),
  * destroys the virtual cRider base with cRider__cRider() when bit 1 of the destructor flags is set, and frees
  * the object when bit 0 is set.
@@ -7479,9 +7479,9 @@ cVbDtor00142630::~cVbDtor00142630()
 __asm__(".globl cResetControl__cResetControl\n.type cResetControl__cResetControl,@function\ncResetControl__cResetControl = _$_15cVbDtor00142630\n.size cResetControl__cResetControl,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor00142630$13cRiderVbC_hpc = D_00458A20\n"
+__asm__("_vt$15cVbDtor00142630$13cRiderVbC_hpc = cResetControl_cScriptObject_vtbl\n"
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor00142630$12cRiderVb_hpc = D_00458A68\n"
+        "_vt$15cVbDtor00142630$12cRiderVb_hpc = cResetControl_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = cRider__cRider\n");
 #endif
 
@@ -7494,7 +7494,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cVoidControl__cVoidControl);
 /**
  * Destroys a cVoidControl part; the source body is empty, so all the work is compiler-generated.
  *
- * The generated code points the cRider's vtables back at cVoidControl's (D_00458928 at +0x6E8, D_00458970 at
+ * The generated code points the cRider's vtables back at cVoidControl's (cVoidControl_cScriptObject_vtbl at +0x6E8, cVoidControl_cRider_vtbl at
  * +0x6C0, the shared cRider_cScriptObjRider_vtbl at +0x6D0; stack copies with adjusted this-deltas when the flags are 0),
  * destroys the virtual cRider base with cRider__cRider() when bit 1 of the destructor flags is set, and frees
  * the object when bit 0 is set.
@@ -7507,9 +7507,9 @@ cVbDtor00142790::~cVbDtor00142790()
 __asm__(".globl cVoidControl__cVoidControl\n.type cVoidControl__cVoidControl,@function\ncVoidControl__cVoidControl = _$_15cVbDtor00142790\n.size cVoidControl__cVoidControl,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor00142790$13cRiderVbC_hpc = D_00458928\n"
+__asm__("_vt$15cVbDtor00142790$13cRiderVbC_hpc = cVoidControl_cScriptObject_vtbl\n"
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor00142790$12cRiderVb_hpc = D_00458970\n"
+        "_vt$15cVbDtor00142790$12cRiderVb_hpc = cVoidControl_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = cRider__cRider\n");
 #endif
 
@@ -7522,8 +7522,8 @@ INCLUDE_ASM("ai/control/handplantcontrol", cHandplantControl__cHandplantControl)
 /**
  * Destroys a cHandplantControl part; the source body is empty, so all the work is compiler-generated.
  *
- * The generated code points the cRider's vtables back at cHandplantControl's (D_00458830 at +0x6E8,
- * D_00458878 at +0x6C0, the shared cRider_cScriptObjRider_vtbl at +0x6D0; stack copies with adjusted this-deltas when the
+ * The generated code points the cRider's vtables back at cHandplantControl's (cHandplantControl_cScriptObject_vtbl at +0x6E8,
+ * cHandplantControl_cRider_vtbl at +0x6C0, the shared cRider_cScriptObjRider_vtbl at +0x6D0; stack copies with adjusted this-deltas when the
  * flags are 0), destroys the virtual cRider base with cRider__cRider() when bit 1 of the destructor flags is
  * set, and frees the object when bit 0 is set.
  */
@@ -7535,9 +7535,9 @@ cVbDtor001428F0::~cVbDtor001428F0()
 __asm__(".globl cHandplantControl__cHandplantControl\n.type cHandplantControl__cHandplantControl,@function\ncHandplantControl__cHandplantControl = _$_15cVbDtor001428F0\n.size cHandplantControl__cHandplantControl,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor001428F0$13cRiderVbC_hpc = D_00458830\n"
+__asm__("_vt$15cVbDtor001428F0$13cRiderVbC_hpc = cHandplantControl_cScriptObject_vtbl\n"
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor001428F0$12cRiderVb_hpc = D_00458878\n"
+        "_vt$15cVbDtor001428F0$12cRiderVb_hpc = cHandplantControl_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = cRider__cRider\n");
 #endif
 
@@ -7565,8 +7565,8 @@ __asm__(".globl cRiderHandler__cRiderHandler\n.type cRiderHandler__cRiderHandler
 
 // PORT: the retail names of the vtables and dtors g++ references here.
 __asm__("_vt$15cVbDtor00142A50 = cRiderHandler_vtbl\n"
-        "_vt$15cVbDtor00142A50$13cRiderVbC_hpc = D_00458738\n"
-        "_vt$15cVbDtor00142A50$12cRiderVb_hpc = D_00458780\n"
+        "_vt$15cVbDtor00142A50$13cRiderVbC_hpc = cRiderHandler_cScriptObject_vtbl\n"
+        "_vt$15cVbDtor00142A50$12cRiderVb_hpc = cRiderHandler_cRider_vtbl\n"
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
         "_$_15cVbDtor002F6388 = cCheatFX__cCheatFX\n"
         "_$_15cVbDtor002F0FE8 = cPunchFX__cPunchFX\n"
@@ -7579,45 +7579,45 @@ __asm__("_vt$15cVbDtor00142A50 = cRiderHandler_vtbl\n"
         "_$_15cVbDtor002E83F0 = cBoardTrailFX__cBoardTrailFX\n"
         "_$_15cVbDtor002DA8E8 = cBoardSparkFX__cBoardSparkFX\n"
         "_$_15cVbDtor002DCDA0 = cBoardWakeFX__cBoardWakeFX\n"
-        "_vt$13cVbIn00142790$13cRiderVbC_hpc = D_00458928\n"
-        "_vt$13cVbIn00142790$12cRiderVb_hpc = D_00458970\n"
-        "_vt$13cVbIn001420C8$13cRiderVbC_hpc = D_00458D08\n"
-        "_vt$13cVbIn001420C8$12cRiderVb_hpc = D_00458D50\n"
-        "_vt$13cVbIn001428F0$13cRiderVbC_hpc = D_00458830\n"
-        "_vt$13cVbIn001428F0$12cRiderVb_hpc = D_00458878\n"
-        "_vt$13cVbIn001424D0$13cRiderVbC_hpc = D_00458B18\n"
-        "_vt$13cVbIn001424D0$12cRiderVb_hpc = D_00458B60\n"
-        "_vt$13cVbIn00142630$13cRiderVbC_hpc = D_00458A20\n"
-        "_vt$13cVbIn00142630$12cRiderVb_hpc = D_00458A68\n"
-        "_vt$13cVbIn00142228$13cRiderVbC_hpc = D_00458C10\n"
-        "_vt$13cVbIn00142228$12cRiderVb_hpc = D_00458C58\n"
-        "_vt$13cVbIn00141F68$13cRiderVbC_hpc = D_00458E00\n"
-        "_vt$13cVbIn00141F68$12cRiderVb_hpc = D_00458E48\n"
-        "_vt$13cVbIn00141E08$13cRiderVbC_hpc = D_00458EF8\n"
-        "_vt$13cVbIn00141E08$12cRiderVb_hpc = D_00458F40\n"
-        "_vt$13cVbIn00141CA8$13cRiderVbC_hpc = D_00458FF0\n"
-        "_vt$13cVbIn00141CA8$12cRiderVb_hpc = D_00459038\n"
-        "_vt$13cVbIn00141B48$13cRiderVbC_hpc = D_004590E8\n"
-        "_vt$13cVbIn00141B48$12cRiderVb_hpc = D_00459130\n"
-        "_vt$13cVbIn001419E8$13cRiderVbC_hpc = D_004591E0\n"
-        "_vt$13cVbIn001419E8$12cRiderVb_hpc = D_00459228\n"
-        "_vt$13cVbIn00141888$13cRiderVbC_hpc = D_004592D8\n"
-        "_vt$13cVbIn00141888$12cRiderVb_hpc = D_00459320\n"
-        "_vt$13cVbIn00141728$13cRiderVbC_hpc = D_004593D0\n"
-        "_vt$13cVbIn00141728$12cRiderVb_hpc = D_00459418\n"
-        "_vt$13cVbIn001415C8$13cRiderVbC_hpc = D_004594C8\n"
-        "_vt$13cVbIn001415C8$12cRiderVb_hpc = D_00459510\n"
-        "_vt$13cVbIn00141320$13cRiderVbC_hpc = D_004595C0\n"
-        "_vt$13cVbIn00141320$12cRiderVb_hpc = D_00459608\n"
-        "_vt$13cVbIn00141040$13cRiderVbC_hpc = D_004598A8\n"
-        "_vt$13cVbIn00141040$12cRiderVb_hpc = D_004598F0\n"
-        "_vt$13cVbIn001411C0$13cRiderVbC_hpc = D_004596B8\n"
-        "_vt$13cVbIn001411C0$12cRiderVb_hpc = D_00459700\n"
+        "_vt$13cVbIn00142790$13cRiderVbC_hpc = cVoidControl_cScriptObject_vtbl\n"
+        "_vt$13cVbIn00142790$12cRiderVb_hpc = cVoidControl_cRider_vtbl\n"
+        "_vt$13cVbIn001420C8$13cRiderVbC_hpc = cUberGrindControl_cScriptObject_vtbl\n"
+        "_vt$13cVbIn001420C8$12cRiderVb_hpc = cUberGrindControl_cRider_vtbl\n"
+        "_vt$13cVbIn001428F0$13cRiderVbC_hpc = cHandplantControl_cScriptObject_vtbl\n"
+        "_vt$13cVbIn001428F0$12cRiderVb_hpc = cHandplantControl_cRider_vtbl\n"
+        "_vt$13cVbIn001424D0$13cRiderVbC_hpc = cFinishLineControl_cScriptObject_vtbl\n"
+        "_vt$13cVbIn001424D0$12cRiderVb_hpc = cFinishLineControl_cRider_vtbl\n"
+        "_vt$13cVbIn00142630$13cRiderVbC_hpc = cResetControl_cScriptObject_vtbl\n"
+        "_vt$13cVbIn00142630$12cRiderVb_hpc = cResetControl_cRider_vtbl\n"
+        "_vt$13cVbIn00142228$13cRiderVbC_hpc = cWipeoutControl_cScriptObject_vtbl\n"
+        "_vt$13cVbIn00142228$12cRiderVb_hpc = cWipeoutControl_cRider_vtbl\n"
+        "_vt$13cVbIn00141F68$13cRiderVbC_hpc = cRailslideControl_cScriptObject_vtbl\n"
+        "_vt$13cVbIn00141F68$12cRiderVb_hpc = cRailslideControl_cRider_vtbl\n"
+        "_vt$13cVbIn00141E08$13cRiderVbC_hpc = cGateControl_cScriptObject_vtbl\n"
+        "_vt$13cVbIn00141E08$12cRiderVb_hpc = cGateControl_cRider_vtbl\n"
+        "_vt$13cVbIn00141CA8$13cRiderVbC_hpc = cSpinControl_cScriptObject_vtbl\n"
+        "_vt$13cVbIn00141CA8$12cRiderVb_hpc = cSpinControl_cRider_vtbl\n"
+        "_vt$13cVbIn00141B48$13cRiderVbC_hpc = cNaturalAirControl_cScriptObject_vtbl\n"
+        "_vt$13cVbIn00141B48$12cRiderVb_hpc = cNaturalAirControl_cRider_vtbl\n"
+        "_vt$13cVbIn001419E8$13cRiderVbC_hpc = cBumpControl_cScriptObject_vtbl\n"
+        "_vt$13cVbIn001419E8$12cRiderVb_hpc = cBumpControl_cRider_vtbl\n"
+        "_vt$13cVbIn00141888$13cRiderVbC_hpc = cPrewindControl_cScriptObject_vtbl\n"
+        "_vt$13cVbIn00141888$12cRiderVb_hpc = cPrewindControl_cRider_vtbl\n"
+        "_vt$13cVbIn00141728$13cRiderVbC_hpc = cBoardPressControl_cScriptObject_vtbl\n"
+        "_vt$13cVbIn00141728$12cRiderVb_hpc = cBoardPressControl_cRider_vtbl\n"
+        "_vt$13cVbIn001415C8$13cRiderVbC_hpc = cCruiseControl_cScriptObject_vtbl\n"
+        "_vt$13cVbIn001415C8$12cRiderVb_hpc = cCruiseControl_cRider_vtbl\n"
+        "_vt$13cVbIn00141320$13cRiderVbC_hpc = cHandplantMotion_cScriptObject_vtbl\n"
+        "_vt$13cVbIn00141320$12cRiderVb_hpc = cHandplantMotion_cRider_vtbl\n"
+        "_vt$13cVbIn00141040$13cRiderVbC_hpc = cRailslideMotion_cScriptObject_vtbl\n"
+        "_vt$13cVbIn00141040$12cRiderVb_hpc = cRailslideMotion_cRider_vtbl\n"
+        "_vt$13cVbIn001411C0$13cRiderVbC_hpc = cStaticMotion_cScriptObject_vtbl\n"
+        "_vt$13cVbIn001411C0$12cRiderVb_hpc = cStaticMotion_cRider_vtbl\n"
         "_$_15cVbDtor00136AD0 = cWipeoutMotion__cWipeoutMotion\n"
-        "_vt$13cVbIn00140EE0$13cRiderVbC_hpc = D_004599A0\n"
-        "_vt$13cVbIn00140EE0$12cRiderVb_hpc = D_004599E8\n"
-        "_vt$13cVbIn00140D80$13cRiderVbC_hpc = D_00459A98\n"
-        "_vt$13cVbIn00140D80$12cRiderVb_hpc = D_00459AE0\n"
+        "_vt$13cVbIn00140EE0$13cRiderVbC_hpc = cAirMotion_cScriptObject_vtbl\n"
+        "_vt$13cVbIn00140EE0$12cRiderVb_hpc = cAirMotion_cRider_vtbl\n"
+        "_vt$13cVbIn00140D80$13cRiderVbC_hpc = cGroundMotion_cScriptObject_vtbl\n"
+        "_vt$13cVbIn00140D80$12cRiderVb_hpc = cGroundMotion_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = cRider__cRider\n");
 #endif
 
@@ -8423,9 +8423,9 @@ __asm__(".globl cMissionRider__cMissionRider\n.type cMissionRider__cMissionRider
 
 // PORT: the retail names of the vtables and dtors g++ references here.
 __asm__("_vt$12cHpD1_1446F8 = cPlayer_vtbl\n"
-        "_vt$11cHpD_1446F8$13cRiderVbC_hpc = D_00458240\n"
+        "_vt$11cHpD_1446F8$13cRiderVbC_hpc = cMissionRider_cScriptObject_vtbl\n"
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
-        "_vt$11cHpD_1446F8$12cRiderVb_hpc = D_00458288\n"
+        "_vt$11cHpD_1446F8$12cRiderVb_hpc = cMissionRider_cRider_vtbl\n"
         "_$_12cHpD1_1446F8 = cPlayer__cPlayer\n"
         "_$_12cRiderVb_hpc = cRider__cRider\n");
 #endif

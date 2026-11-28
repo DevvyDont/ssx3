@@ -734,8 +734,8 @@ struct sVt22_6238 {
     sVtEnt6238 e[22];
 } __attribute__((aligned(8)));
 
-extern const sVt9_6238 D_004886E0;
-extern const sVt22_6238 D_00488728;
+extern const sVt9_6238 cCheatFX_cScriptObject_vtbl;
+extern const sVt22_6238 cCheatFX_cRider_vtbl;
 extern char cRider_cScriptObjRider_vtbl[];
 
 extern "C" void cRider_cRider(void* self);
@@ -760,21 +760,21 @@ cCheatFX::cCheatFX(int inChrg)
         *(void**)this = (char*)this + 0x10;
         cRider_cRider((char*)this + 0x10);
     }
-    *(void**)(*(char**)this + 0x6E8) = (void*)&D_004886E0;
+    *(void**)(*(char**)this + 0x6E8) = (void*)&cCheatFX_cScriptObject_vtbl;
     *(void**)(*(char**)this + 0x6D0) = cRider_cScriptObjRider_vtbl;
-    *(void**)(*(char**)this + 0x6C0) = (void*)&D_00488728;
+    *(void**)(*(char**)this + 0x6C0) = (void*)&cCheatFX_cRider_vtbl;
     if (inChrg == 0) {
         int vc;
-        ctorVtbl9 = D_004886E0;
+        ctorVtbl9 = cCheatFX_cScriptObject_vtbl;
         *(void**)(*(char**)this + 0x6E8) = &ctorVtbl9;
         {
             char* vbo = *(char**)this - 0x10;
             vc = (char*)this - vbo;
         }
-        ctorVtbl9.e[1].delta = D_004886E0.e[1].delta + vc;
-        ctorVtbl22 = D_00488728;
+        ctorVtbl9.e[1].delta = cCheatFX_cScriptObject_vtbl.e[1].delta + vc;
+        ctorVtbl22 = cCheatFX_cRider_vtbl;
         *(void**)(*(char**)this + 0x6C0) = &ctorVtbl22;
-        ctorVtbl22.e[1].delta = D_00488728.e[1].delta + vc;
+        ctorVtbl22.e[1].delta = cCheatFX_cRider_vtbl.e[1].delta + vc;
     }
     resetStates();
 }
@@ -799,9 +799,9 @@ cVbDtor002F6388::~cVbDtor002F6388()
 __asm__(".globl cCheatFX__cCheatFX\n.type cCheatFX__cCheatFX,@function\ncCheatFX__cCheatFX = _$_15cVbDtor002F6388\n.size cCheatFX__cCheatFX,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor002F6388$13cRiderVbC_wlm = D_004886E0\n"
+__asm__("_vt$15cVbDtor002F6388$13cRiderVbC_wlm = cCheatFX_cScriptObject_vtbl\n"
         "_vt$15cVbDtor002F6388$14cRiderVbBC_wlm = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor002F6388$12cRiderVb_wlm = D_00488728\n"
+        "_vt$15cVbDtor002F6388$12cRiderVb_wlm = cCheatFX_cRider_vtbl\n"
         "_$_12cRiderVb_wlm = cRider__cRider\n");
 #endif
 

@@ -15,7 +15,7 @@
 // sound/ssxaudio.h). The only instance is cSSXAudio + 0x0; the ctor stores it in gBankSys (EA name unknown).
 // Vtables: cBankSys_vtbl is cBankSys's primary vtable (preview _vt$8cBankSys). cMidiSys adds no primary-table virtual, so
 // its ctor/dtor (cMidiSys_cMidiSys, cMidiSys__cMidiSys) store the same cBankSys_vtbl at 0xC; cBankSys's dtor lives in
-// its virtual-base tables D_00483A60 (_vt$8cBankSys$9cSoundSys) and D_00483A80 (_vt$8cBankSys$12cBankManager).
+// its virtual-base tables cBankSys_cSoundSys_vtbl (_vt$8cBankSys$9cSoundSys) and cBankSys_cBankManager_vtbl (_vt$8cBankSys$12cBankManager).
 //
 // A FLAT layout, like main/game.h. Evidence tags:
 //   [R] retail constructor cBankSys_cBankSys (allocation tags) and destructor cBankSys__cBankSys;

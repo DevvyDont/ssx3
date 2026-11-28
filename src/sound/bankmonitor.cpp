@@ -3563,14 +3563,14 @@ struct sBmonVtblB07F8 {
     sBmonVEntry07F8 e[7];
 } __attribute__((aligned(8)));
 // The unit declares these vtables later with its own types; bind views by asm label.
-extern const sBmonVtblA07F8 D_004838A0_07F8 __asm__("D_004838A0");
-extern const sBmonVtblB07F8 D_004838C0_07F8 __asm__("D_004838C0");
+extern const sBmonVtblA07F8 cSpeechSys_cSoundSys_vtbl_07F8 __asm__("cSpeechSys_cSoundSys_vtbl");
+extern const sBmonVtblB07F8 cSpeechSys_cBankManager_vtbl_07F8 __asm__("cSpeechSys_cBankManager_vtbl");
 
 /**
  * Constructs the speech system.
  *
  * When @p inchrg is set it builds the virtual bases first (cSpeechSysComplete): cSoundSys at +0x1C0, cBankManager at
- * +0x1C8 and cStreamSys at +0xC98. Installs the cSpeechSys vtables (cSpeechSys_vtbl at mVtbl, D_004838A0 / D_004838C0
+ * +0x1C8 and cStreamSys at +0xC98. Installs the cSpeechSys vtables (cSpeechSys_vtbl at mVtbl, cSpeechSys_cSoundSys_vtbl / cSpeechSys_cBankManager_vtbl
  * in the virtual bases, adjusted on the stack when not in charge), sets mCallbackInstance -1, clears mpBankMem and
  * mCallback, stores itself in cSpeechSys_instance, allocates the two-entry mSpeechInstance array (both empty), clears the
  * request table (cSpeechSys_ClearRequests) and copies the five speech .big file names into mBigFileName.
@@ -3595,20 +3595,20 @@ extern "C" char* cSpeechSys_cSpeechSys(cSpeechSys* self, int inchrg, int maxBank
         cBankManager_cBankManager(complete->mStreamSys.mpVBankManager, 0, maxBanks, heap);
         cStreamSys_cStreamSys(self->mpVStreamSys, 0, maxBanks, maxStreams, heap);
     }
-    VPTR_OF(cSoundSys, self->mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&D_004838A0_07F8;
+    VPTR_OF(cSoundSys, self->mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&cSpeechSys_cSoundSys_vtbl_07F8;
     self->mpVStreamSys->mpVBankManager->BankMonitor.mVtbl = cBankMonitor_vtbl;
-    self->mpVStreamSys->mpVBankManager->mVtbl = (void**)&D_004838C0_07F8;
+    self->mpVStreamSys->mpVBankManager->mVtbl = (void**)&cSpeechSys_cBankManager_vtbl_07F8;
     if (inchrg == 0) {
-        sBmonVtblA07F8 soundSysVtbl = D_004838A0_07F8;
+        sBmonVtblA07F8 soundSysVtbl = cSpeechSys_cSoundSys_vtbl_07F8;
         VPTR_OF(cSoundSys, self->mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&soundSysVtbl;
         char* base1 = (char*)self->mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys - 0x1C0;
         int soundSysAdjust = ((char*)self) - base1;
-        soundSysVtbl.e[1].delta = D_004838A0_07F8.e[1].delta + soundSysAdjust;
-        sBmonVtblB07F8 bankMgrVtbl = D_004838C0_07F8;
+        soundSysVtbl.e[1].delta = cSpeechSys_cSoundSys_vtbl_07F8.e[1].delta + soundSysAdjust;
+        sBmonVtblB07F8 bankMgrVtbl = cSpeechSys_cBankManager_vtbl_07F8;
         self->mpVStreamSys->mpVBankManager->mVtbl = (void**)&bankMgrVtbl;
         char* base2 = (char*)self->mpVStreamSys->mpVBankManager - 0x1C8;
         int bankMgrAdjust = ((char*)self) - base2;
-        bankMgrVtbl.e[1].delta = D_004838C0_07F8.e[1].delta + bankMgrAdjust;
+        bankMgrVtbl.e[1].delta = cSpeechSys_cBankManager_vtbl_07F8.e[1].delta + bankMgrAdjust;
     }
     self->mVtbl = cSpeechSys_vtbl;
     self->mCallbackInstance = -1;
@@ -3650,8 +3650,8 @@ struct sBmonVtblA0AE8 {
 struct sBmonVtblB0AE8 {
     sBmonVEntry0AE8 e[7];
 } __attribute__((aligned(8)));
-extern const sBmonVtblA0AE8 D_004838A0;
-extern const sBmonVtblB0AE8 D_004838C0;
+extern const sBmonVtblA0AE8 cSpeechSys_cSoundSys_vtbl;
+extern const sBmonVtblB0AE8 cSpeechSys_cBankManager_vtbl;
 
 /**
  * Destroys the speech system.
@@ -3666,20 +3666,20 @@ extern const sBmonVtblB0AE8 D_004838C0;
 extern "C" void cSpeechSys__cSpeechSys(cSpeechSys* self, int flags)
 {
     self->mVtbl = cSpeechSys_vtbl;
-    VPTR_OF(cSoundSys, self->mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&D_004838A0;
+    VPTR_OF(cSoundSys, self->mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&cSpeechSys_cSoundSys_vtbl;
     self->mpVStreamSys->mpVBankManager->BankMonitor.mVtbl = cBankMonitor_vtbl;
-    self->mpVStreamSys->mpVBankManager->mVtbl = (void**)&D_004838C0;
+    self->mpVStreamSys->mpVBankManager->mVtbl = (void**)&cSpeechSys_cBankManager_vtbl;
     if (flags == 0) {
-        sBmonVtblA0AE8 soundSysVtbl = D_004838A0;
+        sBmonVtblA0AE8 soundSysVtbl = cSpeechSys_cSoundSys_vtbl;
         VPTR_OF(cSoundSys, self->mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&soundSysVtbl;
         char* base1 = (char*)self->mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys - 0x1C0;
         int soundSysAdjust = ((char*)self) - base1;
-        soundSysVtbl.e[1].delta = D_004838A0.e[1].delta + soundSysAdjust;
-        sBmonVtblB0AE8 bankMgrVtbl = D_004838C0;
+        soundSysVtbl.e[1].delta = cSpeechSys_cSoundSys_vtbl.e[1].delta + soundSysAdjust;
+        sBmonVtblB0AE8 bankMgrVtbl = cSpeechSys_cBankManager_vtbl;
         self->mpVStreamSys->mpVBankManager->mVtbl = (void**)&bankMgrVtbl;
         char* base2 = (char*)self->mpVStreamSys->mpVBankManager - 0x1C8;
         int bankMgrAdjust = ((char*)self) - base2;
-        bankMgrVtbl.e[1].delta = D_004838C0.e[1].delta + bankMgrAdjust;
+        bankMgrVtbl.e[1].delta = cSpeechSys_cBankManager_vtbl.e[1].delta + bankMgrAdjust;
     }
     if (self->mSpeechInstance != 0) {
         cMemMan_free(self->mSpeechInstance);
@@ -5369,8 +5369,8 @@ struct sSndVtbl7 {
 
 // Virtual-base vtable images patched by the ctors / dtors below.
 extern void* cMusicSys_vtbl[] __asm__("cMusicSys_vtbl");
-extern const sSndVtbl4 D_00483928_v __asm__("D_00483928");
-extern const sSndVtbl7 D_00483948_v __asm__("D_00483948");
+extern const sSndVtbl4 cMusicSys_cSoundSys_vtbl_v __asm__("cMusicSys_cSoundSys_vtbl");
+extern const sSndVtbl7 cMusicSys_cBankManager_vtbl_v __asm__("cMusicSys_cBankManager_vtbl");
 // One entry of cSndPlayOpts' option stack (mCurrent[], 0x18 bytes); byte 0 seeds mBaseVol.
 // One cSndPlayOpts mDelay[] entry (reset to 100 / 0 / 90 / 50 on every push).
 // cSndPlayOpts (prototype class, as in sound/soundsys): the play-option stack; push = cur++ and copy def into
@@ -5434,8 +5434,8 @@ static inline int* Row_28C0(int (*g)[5], int i)
  * Constructs cMusicSys: sets up its sound bases, then reads music.inf into the song list and song configurations.
  *
  * When in charge it constructs the virtual bases (cMusicSysComplete: cSoundSys at +0x5448, cBankManager, cStreamSys)
- * with the bank and stream counts; it installs the cSoundSys and cBankManager vtables (D_00483928, cBankMonitor_vtbl,
- * D_00483948), and when not in charge points the objects at stack copies with adjusted this deltas. Clears the counts,
+ * with the bank and stream counts; it installs the cSoundSys and cBankManager vtables (cMusicSys_cSoundSys_vtbl, cBankMonitor_vtbl,
+ * cMusicSys_cBankManager_vtbl), and when not in charge points the objects at stack copies with adjusted this deltas. Clears the counts,
  * sets the vptr cMusicSys_vtbl and gMusicSys = self, allocates the 25600-byte "MPF data file" buffer (mMPFFile), clears
  * mCategory / mCategoryCount and empties every title, artist and album.
  *
@@ -5466,20 +5466,20 @@ extern "C" char* cMusicSys_cMusicSys(cMusicSys* self, int inchrg, int maxBanks, 
         cBankManager_cBankManager(complete->mStreamSys.mpVBankManager, 0, maxBanks, heap);
         cStreamSys_cStreamSys(self->mpVStreamSys, 0, maxBanks, maxStreams, heap);
     }
-    VPTR_OF(cSoundSys, self->mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&D_00483928_v;
+    VPTR_OF(cSoundSys, self->mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&cMusicSys_cSoundSys_vtbl_v;
     self->mpVStreamSys->mpVBankManager->BankMonitor.mVtbl = cBankMonitor_vtbl;
-    self->mpVStreamSys->mpVBankManager->mVtbl = (void**)&D_00483948_v;
+    self->mpVStreamSys->mpVBankManager->mVtbl = (void**)&cMusicSys_cBankManager_vtbl_v;
     if (inchrg == 0) {
-        sSndVtbl4 soundSysVtbl = D_00483928_v;
+        sSndVtbl4 soundSysVtbl = cMusicSys_cSoundSys_vtbl_v;
         VPTR_OF(cSoundSys, self->mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&soundSysVtbl;
         char* base1 = (char*)self->mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys - 0x5448;
         int soundSysDelta = ((char*)self) - base1;
-        soundSysVtbl.e[1].delta = D_00483928_v.e[1].delta + soundSysDelta;
-        sSndVtbl7 bankManagerVtbl = D_00483948_v;
+        soundSysVtbl.e[1].delta = cMusicSys_cSoundSys_vtbl_v.e[1].delta + soundSysDelta;
+        sSndVtbl7 bankManagerVtbl = cMusicSys_cBankManager_vtbl_v;
         self->mpVStreamSys->mpVBankManager->mVtbl = (void**)&bankManagerVtbl;
         char* base2 = (char*)self->mpVStreamSys->mpVBankManager - 0x5450;
         int bankManagerDelta = ((char*)self) - base2;
-        bankManagerVtbl.e[1].delta = D_00483948_v.e[1].delta + bankManagerDelta;
+        bankManagerVtbl.e[1].delta = cMusicSys_cBankManager_vtbl_v.e[1].delta + bankManagerDelta;
     }
     self->mNumSongs = 0;
     self->mNumActiveSongs = 0;
@@ -5646,8 +5646,8 @@ struct sBmonVtblA3398 {
 struct sBmonVtblB3398 {
     sBmonVEntry3398 e[7];
 } __attribute__((aligned(8)));
-extern const sBmonVtblA3398 D_00483928;
-extern const sBmonVtblB3398 D_00483948;
+extern const sBmonVtblA3398 cMusicSys_cSoundSys_vtbl;
+extern const sBmonVtblB3398 cMusicSys_cBankManager_vtbl;
 
 struct sBmonVcall3398 { short delta; short index; void (*fn)(void*, int); };
 
@@ -5664,20 +5664,20 @@ struct sBmonVcall3398 { short delta; short index; void (*fn)(void*, int); };
 extern "C" void cMusicSys__cMusicSys(cMusicSys* self, int flags)
 {
     self->mVtbl = cMusicSys_vtbl;
-    VPTR_OF(cSoundSys, self->mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&D_00483928;
+    VPTR_OF(cSoundSys, self->mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&cMusicSys_cSoundSys_vtbl;
     self->mpVStreamSys->mpVBankManager->BankMonitor.mVtbl = cBankMonitor_vtbl;
-    self->mpVStreamSys->mpVBankManager->mVtbl = (void**)&D_00483948;
+    self->mpVStreamSys->mpVBankManager->mVtbl = (void**)&cMusicSys_cBankManager_vtbl;
     if (flags == 0) {
-        sBmonVtblA3398 soundSysVtbl = D_00483928;
+        sBmonVtblA3398 soundSysVtbl = cMusicSys_cSoundSys_vtbl;
         VPTR_OF(cSoundSys, self->mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&soundSysVtbl;
         char* base1 = (char*)self->mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys - 0x5448;
         int soundSysDelta = ((char*)self) - base1;
-        soundSysVtbl.e[1].delta = D_00483928.e[1].delta + soundSysDelta;
-        sBmonVtblB3398 bankManagerVtbl = D_00483948;
+        soundSysVtbl.e[1].delta = cMusicSys_cSoundSys_vtbl.e[1].delta + soundSysDelta;
+        sBmonVtblB3398 bankManagerVtbl = cMusicSys_cBankManager_vtbl;
         self->mpVStreamSys->mpVBankManager->mVtbl = (void**)&bankManagerVtbl;
         char* base2 = (char*)self->mpVStreamSys->mpVBankManager - 0x5450;
         int bankManagerDelta = ((char*)self) - base2;
-        bankManagerVtbl.e[1].delta = D_00483948.e[1].delta + bankManagerDelta;
+        bankManagerVtbl.e[1].delta = cMusicSys_cBankManager_vtbl.e[1].delta + bankManagerDelta;
     }
     for (int i = 0; i < self->mNumSongs; i++) {
         cSongConfiguration* songConfig = self->mSongConfig[i];

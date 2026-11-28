@@ -681,7 +681,7 @@ extern "C" void cBankInstance_OnBeginAsyncLoad(cBankInstance*);
  * Async-loader callback for the start of a bank load: forwards it to that bank's instance.
  *
  * Calls cBankInstance_OnBeginAsyncLoad (On Tour cBankInstance::OnBeginAsyncLoad) on mBank[handle] (array at +0xACC, 0x60-byte records).
- * Slot 2 of the cAsyncSys interface vtable D_00483728.
+ * Slot 2 of the cAsyncSys interface vtable cSSXAudio_cBankManager_vtbl.
  *
  * @param i  the user handle given to the loader: the bank number
  */
@@ -701,7 +701,7 @@ extern "C" void cBankInstance_OnAsyncMainMemAlloc(void* inst, int a, int b);
  *
  * Calls cBankInstance_OnAsyncMainMemAlloc on mBank[handle] (+0xACC, 0x60-byte records) with the size and memory flags.
  * On Tour returns the buffer; the C is declared void, so the pointer only passes back in $v0. Slot 3 of the cAsyncSys
- * interface vtable D_00483728.
+ * interface vtable cSSXAudio_cBankManager_vtbl.
  *
  * @param i  the user handle given to the loader: the bank number
  * @param size  the buffer size in bytes
@@ -722,7 +722,7 @@ int cBankInstance_OnAsyncMainMemSize(void*);
  * Async-loader callback asking for the size of a bank's main-memory buffer: forwards it to that bank's instance.
  *
  * Calls cBankInstance_OnAsyncMainMemSize__FPv (On Tour cBankInstance::OnAsyncMainMemSize) on mBank[handle] (+0xACC, 0x60-byte records); the C
- * is declared void, so the size only passes back in $v0. Slot 4 of the cAsyncSys interface vtable D_00483728.
+ * is declared void, so the size only passes back in $v0. Slot 4 of the cAsyncSys interface vtable cSSXAudio_cBankManager_vtbl.
  *
  * @param i  the user handle given to the loader: the bank number
  */
@@ -741,7 +741,7 @@ extern "C" void cBankInstance_OnEndAsyncLoad(cBankInstance* inst, int a, int b, 
  * Async-loader callback for the end of a bank load: forwards the outcome to that bank's instance.
  *
  * Calls cBankInstance_OnEndAsyncLoad (On Tour cBankInstance::OnEndAsyncLoad) on mBank[handle] (+0xACC, 0x60-byte records) with the
- * other five arguments unchanged. Slot 5 of the cAsyncSys interface vtable D_00483728.
+ * other five arguments unchanged. Slot 5 of the cAsyncSys interface vtable cSSXAudio_cBankManager_vtbl.
  *
  * @param i  the user handle given to the loader: the bank number
  * @param soundHandle  the sound handle the load produced
@@ -982,7 +982,7 @@ static inline void bmPush_C430(cSSXAudio* audio, int kind, int data)
 
 /**
  * Plays one beat of the current song's loop bank: cSSXAudio's override of cMusicSys virtual slot 1, which cMusicSys
- * leaves pure (word 3 of cSSXAudio's cMusicSys vtable D_00483688).
+ * leaves pure (word 3 of cSSXAudio's cMusicSys vtable cSSXAudio_cMusicSys_vtbl).
  *
  * The cMusicSys timed callback cMusicSys_OverlayBeatCallback forwards to it with the cMonitorInstance that cMusicSys_ArmBeatCallback created: mPtr
  * the cSongInstance, mData1 a random phrase start (cSongInstance_GetRandomPhraseStart), mData2 the beat index, mData3 the beat length in ms.
@@ -2584,7 +2584,7 @@ public:
  * cSSXAudio's override of cMusicSys virtual slot 3: calls cMusicSys_SendMusicEvent, then handles codes 10, 11 and 18.
  *
  * When the current song has no tag (cMusicSys_GetSongTag == kSONGTAG_None) and code is 10, 11 or 18 it calls cMusicSys's
- * virtual slot 3 with 8 (only while cSSXAudio_prevLongAirFlag is set) and clears mSongPlaying. Slot 3 of D_00483688.
+ * virtual slot 3 with 8 (only while cSSXAudio_prevLongAirFlag is set) and clears mSongPlaying. Slot 3 of cSSXAudio_cMusicSys_vtbl.
  *
  * @param code  the music state
  */
@@ -2612,7 +2612,7 @@ extern "C" int cMusicSys_SetMusicState(void* self, int v);
  * cSSXAudio's override of cMusicSys virtual slot 4: sets the music state (cMusicSys_SetMusicState), then as cSSXAudio_SendMusicEvent.
  *
  * When the current song has no tag (kSONGTAG_None) and code is 10, 11 or 18 it calls virtual slot 3 with 8 (only while
- * cSSXAudio_prevLongAirFlag is set) and clears mSongPlaying. Slot 4 of D_00483688; the music code calls it to change state.
+ * cSSXAudio_prevLongAirFlag is set) and clears mSongPlaying. Slot 4 of cSSXAudio_cMusicSys_vtbl; the music code calls it to change state.
  *
  * @param code  the new music state
  * @return cMusicSys_SetMusicState's result (whether the state changed)
@@ -2676,7 +2676,7 @@ extern "C" cUiObj_F478* cUIStateStack_findState(void* list, int hash);
  * cSSXAudio's override of cMusicSys virtual slot 2: plays the song (cMusicSys_PlaySong), then refreshes the HUD.
  *
  * When music volume control 1 (cSSXAudio_GetCurrAppliedVolume(self, 1, 0)) is above 0 it finds the "hud" state on the game's UI state
- * stack (cUIStateStack_findState) and calls its virtual slot 24 with (5, 0). Slot 2 of D_00483688.
+ * stack (cUIStateStack_findState) and calls its virtual slot 24 with (5, 0). Slot 2 of cSSXAudio_cMusicSys_vtbl.
  */
 void cSSXAudio::PlaySong()
 {

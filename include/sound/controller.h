@@ -13,7 +13,7 @@
 // Primary vptr at 0xC: the ctor and dtor store _vt$9cCrowdSys (cCrowdSys_vtbl; slot 2 stays pure, so cController is
 // abstract; cSSXAudio_vtbl replaces it). The secondary vptrs are the bases' own: cMusicSys's at 0x5558 (cMusicSys_vtbl) and
 // cSpeechSys's at 0x571C (cSpeechSys_vtbl). The ctor also installs _vt$11cController$9cSoundSys / $12cBankMonitor /
-// $12cBankManager (D_004837D8 / D_00483760 / D_004837A0) inside the shared virtual bases.
+// $12cBankManager (cController_cSoundSys_vtbl / cController_cBankMonitor_vtbl / cController_cBankManager_vtbl) inside the shared virtual bases.
 //
 // Non-virtual part 0x5728 [R]: in a complete cController the ctor (embedded != 0) puts cSoundSys at +0x5728,
 // cBankManager at +0x5730 and cStreamSys at +0x6200; in cSSXAudio (the only user, which passes embedded = 0) cSSXAudio's

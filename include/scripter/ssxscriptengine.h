@@ -577,7 +577,7 @@ struct cSSXScriptEngine {
     void** mVtbl;                                // 0x2A8 [R] _vt$16cSSXScriptEngine (cSSXScriptEngine_vtbl), stored by the ctor
                                                  //       over _vt$15cBXScriptEngine; [U] cSSXScriptEngine_ForcePlayUpdate calls slot 4
     // --- cInSeqComm (second base of cBXScriptEngine: a vptr only)
-    void** mInSeqCommVtbl;                       // 0x2AC [R] _vt$16cSSXScriptEngine$10cInSeqComm (D_00482100);
+    void** mInSeqCommVtbl;                       // 0x2AC [R] _vt$16cSSXScriptEngine$10cInSeqComm (cSSXScriptEngine_cInSeqComm_vtbl);
                                                  //       SetupBXEngine hands self+0x2AC to cInSeq::cInSeq
     // --- cBXScriptEngine (ctor cBXScriptEngine_cBXScriptEngine; methods in scripter/bxscriptengine)
     tBXScriptState* mpScriptDatabase;            // 0x2B0 [O]; [R] SetupBXEngine: new (count * 8, "BXScriptDatabase")
@@ -596,12 +596,12 @@ struct cSSXScriptEngine {
                                                  //       ResetVideoEngine restores it (scripter/videngine.h)
     int mRestoreCutSceneMode;                    // 0x514 [U] cVidEngine_PlayVideo: 1 unless the cut-scene transition
                                                  //       state is 0 or 2; ResetVideoEngine clears it
-    void** mVidEngineVtbl;                       // 0x518 [R] _vt$16cSSXScriptEngine$10cVidEngine (D_004821A0)
+    void** mVidEngineVtbl;                       // 0x518 [R] _vt$16cSSXScriptEngine$10cVidEngine (cSSXScriptEngine_cVidEngine_vtbl)
     // --- cDataManager (ctor cDataManager_cDataManager(self+0x51C, 0, 0x100))
     int mMaxDataInstances;                       // 0x51C [O]; [R] the ctor stores 0x100
     tDataInstanceInfo* mpDataInstanceHeap;       // 0x520 [O]; [R] new (0x100 * 0x18, "tDataInstanceInfo")
     tDataInstanceInfo* mpEmptyDataInstanceList;  // 0x524 [O]; [R] zeroed, then filled by AddToEmptyInstanceList
-    void** mDataManagerVtbl;                     // 0x528 [R] _vt$16cSSXScriptEngine$12cDataManager (D_00482168)
+    void** mDataManagerVtbl;                     // 0x528 [R] _vt$16cSSXScriptEngine$12cDataManager (cSSXScriptEngine_cDataManager_vtbl)
     // --- cSSXScriptEngine's own members
     tSSXHiveScriptMasterTableHeader* mpMasterTableHeader; // 0x52C [O]; [R] InitOnce: FILE_loadz(kpScriptMasterTableFilename);
                                                  //       [U] its first word is the script count

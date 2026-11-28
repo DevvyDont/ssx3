@@ -410,7 +410,7 @@ extern "C" void* cUIState__cUIState(void* self) __asm__("_$_8cUIState");
 INCLUDE_ASM("fe/festateloadhint", cUIStateDisplayModePopup__cUIStateDisplayModePopup__FPv);
 #ifdef SKIP_ASM
 /**
- * Destroys the display-mode popup state (vtable D_0047DA58) by running the cUIState destructor cUIState__cUIState().
+ * Destroys the display-mode popup state (vtable cUIStateDisplayModePopup_vtbl) by running the cUIState destructor cUIState__cUIState().
  *
  * The g++ delete flags pass through untouched in the second argument register.
  *
@@ -440,7 +440,7 @@ extern char str_The_display_mode_has_been_switched_to_Pr[];
 extern char str_The_display_mode_has_been_set_to_interla[];
 extern char str_kT_CMNContinue_c[];
 
-// The display-mode popup's UI state (vtable D_0047DA58; the class name is not known, ours): a cUIState and two fields.
+// The display-mode popup's UI state (vtable cUIStateDisplayModePopup_vtbl; the class name is not known, ours): a cUIState and two fields.
 // [R] cFEStateProgressive_onWidgetEvent allocates 0x50 bytes for it and sets mInterlaced; [U] cUIStateDisplayModePopup_onCreateScreen / cUIStateDisplayModePopup_onUpdate.
 struct cUIStateDisplayModePopup : public cUIState {
     signed char mInterlaced;        // 0x48 (name ours) [U] 0: the popup says the mode was switched to progressive
@@ -449,7 +449,7 @@ struct cUIStateDisplayModePopup : public cUIState {
 
 /**
  * Creates the display-mode popup's "supopup" screen and fills in its message and buttons (onCreateScreen slot of
- * D_0047DA58).
+ * cUIStateDisplayModePopup_vtbl).
  *
  * Adds the screen through the engine (cUIEngine_addScreenByHashName()), stores it in mpScreen (+0x40) and plays frame
  * 0. The "Title" text gets "The display mode has been switched to Pr..." when the flag at +0x48 is 0, or "The display
@@ -505,7 +505,7 @@ extern char str_kT_CMNContinue_c[];
 
 /**
  * Counts down the display-mode popup's confirm timer and, when it runs out unanswered, switches back to interlaced
- * output (onUpdate slot of D_0047DA58).
+ * output (onUpdate slot of cUIStateDisplayModePopup_vtbl).
  *
  * When the counter at +0x4C reaches 0 while the flag at +0x48 is 0 (the "switched to progressive" message), sets the
  * flag to 1, rewrites "Title", "yes" and "no" as cUIStateDisplayModePopup_onCreateScreen() does (so the text now says the mode was set to
@@ -559,7 +559,7 @@ extern char str_cFEStateMemCard[];
  * Handles a button press on the display-mode popup: "yes" (accept, kONNEXT) pushes a new memory-card load state.
  *
  * The state is a 584-byte "cFEStateMemCard" built by cFEStateMemCard_cFEStateMemCard1() on this state's engine and pushed on its state
- * stack (mpEngine +0x18). Other buttons and events do nothing. onWidgetEvent slot of D_0047DA58.
+ * stack (mpEngine +0x18). Other buttons and events do nothing. onWidgetEvent slot of cUIStateDisplayModePopup_vtbl.
  *
  * @param item  the widget (ignored when 0); its hash name is at +0x38
  * @param msg  the widget event
@@ -582,7 +582,7 @@ extern "C" void cUIStateDisplayModePopup_onWidgetEvent(cUIState* self, void* ite
 INCLUDE_ASM("fe/festateloadhint", cUIStateDisplayModePopup_onWidgetMenu);
 #ifdef SKIP_ASM
 /**
- * Answers 257 to menu event kONNEXT and 0 to everything else (onWidgetMenu slot of D_0047DA58).
+ * Answers 257 to menu event kONNEXT and 0 to everything else (onWidgetMenu slot of cUIStateDisplayModePopup_vtbl).
  *
  * @param menu  the menu (unused)
  * @param event  the menu event

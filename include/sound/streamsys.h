@@ -16,8 +16,8 @@
 // this + 0x14 (sw this + 0x14 into 0x0, this + 0xC into cBankManager + 0x1D8 = 0x1EC); [U] in cSSXAudio the
 // object ends at 0x7774 (then tail padding). A complete cStreamSys is 0xC + 0x8 (cSoundSys) + 0xAD0 (cBankManager) =
 // 0xAE4, which is On Tour's DWARF size. cStreamSys declares no virtuals of its own (no vptr in the non-virtual part);
-// its ctor / dtor store the virtual-base tables _vt$10cStreamSys$9cSoundSys (D_00483998, at cSoundSys + 0x4),
-// _vt$10cStreamSys$12cBankManager (D_004839B8, at cBankManager + 0x1D4) and cBankMonitor_vtbl (cBankManager + 0xAB0).
+// its ctor / dtor store the virtual-base tables _vt$10cStreamSys$9cSoundSys (cStreamSys_cSoundSys_vtbl, at cSoundSys + 0x4),
+// _vt$10cStreamSys$12cBankManager (cStreamSys_cBankManager_vtbl, at cBankManager + 0x1D4) and cBankMonitor_vtbl (cBankManager + 0xAB0).
 // The struct below is the NON-VIRTUAL part, so it can be embedded where the object lives (like cMusicSys / cBankSys).
 //
 // A FLAT layout, like main/game.h. Evidence tags:

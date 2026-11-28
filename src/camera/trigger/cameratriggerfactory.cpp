@@ -656,7 +656,7 @@ static inline t4Vector Center_171FA8(const tBoundBox& b)
  * It then halves the inside/outside bracket (int)logf(length / @p step) + 1 times and returns the outside end.
  * When @p pos is already outside, the bracket is simply the centre and @p pos.
  *
- * It fills slot 8 of the cCTVolume vtable D_0045C3A0 and of both concrete volume vtables (ellipse cCTVolumeEllipse_vtbl, box
+ * It fills slot 8 of the cCTVolume vtable cCTVolume_vtbl and of both concrete volume vtables (ellipse cCTVolumeEllipse_vtbl, box
  * cCTVolumeBox_vtbl). Likely bug: logf is the natural logarithm, so the step count is ln(length / step) + 1 rather
  * than log2, and the final bracket can stay wider than @p step.
  *
@@ -3384,19 +3384,19 @@ t3Vector* cCTObject::scale()
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cCTVolume_cCTVolume);
 #ifdef SKIP_ASM
-extern void* D_0045C3A0[];
+extern void* cCTVolume_vtbl[];
 inline void* operator new(unsigned int, void* p) { return p; }
 
 // The abstract volume's constructor (cCTObject defaults, then its own vtable), like sCTVolEllG / sCTVolBoxG.
 struct sCTVolumeG : sCTBoundObjG {
-    sCTVolumeG() : sCTBoundObjG(sCTVec3G(1.0f, 1.0f, 1.0f), D_0045C3A0) {}
+    sCTVolumeG() : sCTBoundObjG(sCTVec3G(1.0f, 1.0f, 1.0f), cCTVolume_vtbl) {}
 };
 
 /**
  * Constructs a trigger volume base object: the cCTObject defaults plus the abstract volume vtable.
  *
  * Stores the cCTObject vtable cCTObject_vtbl as mVtbl, zeroes Pos (t3vect_Zero) and Heading, Pitch and Roll, sets
- * Scale to (1, 1, 1) and then installs D_0045C3A0, whose slots 6 and 7 (boundBox,
+ * Scale to (1, 1, 1) and then installs cCTVolume_vtbl, whose slots 6 and 7 (boundBox,
  * containsPoint) are empty and slot 8 is cCTVolume_getBoundaryPointClosestTo. Type is not set. Nothing calls it.
  *
  * @return @p self

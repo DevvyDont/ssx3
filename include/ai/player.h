@@ -15,7 +15,7 @@
 //                ControlState and its vptr, at its end. Shared with cComputer (ai/computer.h): same offsets.
 //   0xDF0-0xE10  cPlayer's own fields.
 //   0xE10-0x1950 cRider, the virtual base (ai/rider.h); cRider's vtables there are _vt$7cPlayer$6cRider
-//                (D_004583A8, deltas -0xE10/-0x14D0) and _vt$7cPlayer$13cScriptObject (D_00458360). cPlayer's
+//                (cPlayer_cRider_vtbl, deltas -0xE10/-0x14D0) and _vt$7cPlayer$13cScriptObject (cPlayer_cScriptObject_vtbl). cPlayer's
 //                overrides in the cRider vtable include slots 16-19 vibrationReset/Bump/Rumble/Update (cPlayer_vibrationReset,
 //                cPlayer_vibrationBump, cPlayer_vibrationRumble, cPlayer_vibrationUpdate; names from builds/x/v2/name_map_v2.tsv, preview slots).
 //

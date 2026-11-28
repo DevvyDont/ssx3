@@ -1107,9 +1107,9 @@ __asm__(".globl cAirStreamerFX_cAirStreamerFX\n.type cAirStreamerFX_cAirStreamer
 
 // PORT: the retail names of the vtables and dtors g++ references here.
 __asm__("__12cRiderVb_rsm = cRider_cRider\n"
-        "_vt$11cRsm_2EF3B0$13cRiderVbC_rsm = D_004888D0\n"
+        "_vt$11cRsm_2EF3B0$13cRiderVbC_rsm = cAirStreamerFX_cScriptObject_vtbl\n"
         "_vt$11cRsm_2EF3B0$14cRiderVbBC_rsm = cRider_cScriptObjRider_vtbl\n"
-        "_vt$11cRsm_2EF3B0$12cRiderVb_rsm = D_00488918\n");
+        "_vt$11cRsm_2EF3B0$12cRiderVb_rsm = cAirStreamerFX_cRider_vtbl\n");
 #endif
 
 //100%
@@ -1133,9 +1133,9 @@ cVbDtor002EF530::~cVbDtor002EF530()
 __asm__(".globl cAirStreamerFX__cAirStreamerFX\n.type cAirStreamerFX__cAirStreamerFX,@function\ncAirStreamerFX__cAirStreamerFX = _$_15cVbDtor002EF530\n.size cAirStreamerFX__cAirStreamerFX,0x170\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor002EF530$13cRiderVbC_rsm = D_004888D0\n"
+__asm__("_vt$15cVbDtor002EF530$13cRiderVbC_rsm = cAirStreamerFX_cScriptObject_vtbl\n"
         "_vt$15cVbDtor002EF530$14cRiderVbBC_rsm = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor002EF530$12cRiderVb_rsm = D_00488918\n"
+        "_vt$15cVbDtor002EF530$12cRiderVb_rsm = cAirStreamerFX_cRider_vtbl\n"
         "_$_12cRiderVb_rsm = cRider__cRider\n");
 #endif
 

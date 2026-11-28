@@ -3033,7 +3033,7 @@ extern "C" void cUIState_cUIState(void* self, void* owner);
 extern "C" void cUIStateStack_push(void* list, void* item);
 extern char D_0047B9C0[];
 extern char str_yes_c[];
-extern void* D_0047DA58[];
+extern void* cUIStateDisplayModePopup_vtbl[];
 
 struct sUIObj_2452D8 {
     int f0;
@@ -3063,7 +3063,7 @@ static inline sUIObj_2452D8* newUIObj_2452D8(void* owner, char flag)
 {
     sUIObj_2452D8* o = new (D_0047B9C0, 0, 0) sUIObj_2452D8;
     cUIState_cUIState(o, *(void**)((char*)owner + 0x10));
-    o->vt = D_0047DA58;
+    o->vt = cUIStateDisplayModePopup_vtbl;
     o->flag48 = flag;
     return o;
 }
@@ -3072,7 +3072,7 @@ static inline sUIObj_2452D8* newUIObj_2452D8(void* owner, char flag)
  * Handles the progressive-scan popup's answer: pushes a new UI state that records it.
  *
  * Only widget events of type cUIState::kONNEXT with a message count. A new 0x50-byte UI state (cUIState_cUIState on the
- * UI engine, vtable D_0047DA58) is pushed on the UI state stack (engine + 0x18) with its flag at +0x48 cleared for
+ * UI engine, vtable cUIStateDisplayModePopup_vtbl) is pushed on the UI state stack (engine + 0x18) with its flag at +0x48 cleared for
  * "yes" (the message hash at +0x38) or set otherwise; "yes" also calls cGraphicsMan_TheGraphicsMan's vtable slot 8 with
  * 1. Slot +0x9C (onWidgetEvent) of cFEStateProgressive_vtbl.
  *

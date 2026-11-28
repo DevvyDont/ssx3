@@ -132,7 +132,7 @@ extern "C" void __sti__all_in_one_scripter_cpp(int init, int prio)
 /**
  * Does nothing: the base cDataManager hook for attached data (slot 2 of cDataManager_vtbl).
  *
- * cSSXScriptEngine replaces it with cSSXScriptEngine_OnAttachData in its cDataManager table (D_00482168).
+ * cSSXScriptEngine replaces it with cSSXScriptEngine_OnAttachData in its cDataManager table (cSSXScriptEngine_cDataManager_vtbl).
  */
 extern "C" void cDataManager_OnAttachData(void) {
 }
@@ -140,7 +140,7 @@ extern "C" void cDataManager_OnAttachData(void) {
 /**
  * Does nothing: the base cDataManager hook for detached data (slot 3 of cDataManager_vtbl).
  *
- * cSSXScriptEngine replaces it with cSSXScriptEngine_OnDetachData in its cDataManager table (D_00482168).
+ * cSSXScriptEngine replaces it with cSSXScriptEngine_OnDetachData in its cDataManager table (cSSXScriptEngine_cDataManager_vtbl).
  */
 extern "C" void cDataManager_OnDetachData(void) {
 }
@@ -148,7 +148,7 @@ extern "C" void cDataManager_OnDetachData(void) {
 /**
  * Does nothing: the base cDataManager hook for data attached from a big file (slot 4 of cDataManager_vtbl).
  *
- * cSSXScriptEngine keeps it (slot 4 of D_00482168).
+ * cSSXScriptEngine keeps it (slot 4 of cSSXScriptEngine_cDataManager_vtbl).
  */
 extern "C" void cDataManager_OnAttachDataBigFile(void) {
 }
@@ -156,7 +156,7 @@ extern "C" void cDataManager_OnAttachDataBigFile(void) {
 /**
  * Does nothing: the base cDataManager hook for data detached from a big file (slot 5 of cDataManager_vtbl).
  *
- * cSSXScriptEngine keeps it (slot 5 of D_00482168).
+ * cSSXScriptEngine keeps it (slot 5 of cSSXScriptEngine_cDataManager_vtbl).
  */
 extern "C" void cDataManager_OnDetachDataBigFile(void) {
 }
@@ -206,7 +206,7 @@ bool cScriptObject::IsInUse()
 /**
  * Does nothing: cBXScriptEngine's per-frame InSeq player update hook (slot 2 of its cInSeqComm table, cBXScriptEngine_cInSeqComm_vtbl).
  *
- * cSSXScriptEngine replaces it with cSSXScriptEngine_OnInSeqUpdate (D_00482100).
+ * cSSXScriptEngine replaces it with cSSXScriptEngine_OnInSeqUpdate (cSSXScriptEngine_cInSeqComm_vtbl).
  */
 extern "C" void cBXScriptEngine_OnInSeqUpdate(void) {
 }
@@ -215,7 +215,7 @@ extern "C" void cBXScriptEngine_OnInSeqUpdate(void) {
  * Does nothing: cBXScriptEngine's hook for an InSeq player that is stopping (slot 3 of its cInSeqComm table,
  * cBXScriptEngine_cInSeqComm_vtbl).
  *
- * cSSXScriptEngine replaces it with cSSXScriptEngine_OnInSeqPlayStopping (D_00482100).
+ * cSSXScriptEngine replaces it with cSSXScriptEngine_OnInSeqPlayStopping (cSSXScriptEngine_cInSeqComm_vtbl).
  */
 extern "C" void cBXScriptEngine_OnInSeqPlayStopping(void) {
 }
@@ -224,7 +224,7 @@ extern "C" void cBXScriptEngine_OnInSeqPlayStopping(void) {
 INCLUDE_ASM("scripter/all_in_one_scripter", cBXScriptEngine_OnInSeqLoop);
 #ifdef SKIP_ASM
 /**
- * Returns 1: the script engine's InSeq loop hook (slot 5 of the cInSeqComm tables cBXScriptEngine_cInSeqComm_vtbl and D_00482100).
+ * Returns 1: the script engine's InSeq loop hook (slot 5 of the cInSeqComm tables cBXScriptEngine_cInSeqComm_vtbl and cSSXScriptEngine_cInSeqComm_vtbl).
  *
  * @return always 1
  */
@@ -235,14 +235,14 @@ extern "C" int cBXScriptEngine_OnInSeqLoop(void) {
 
 /**
  * Does nothing: the script engine's InSeq remote-disconnect hook (slot 7 of the cInSeqComm tables cBXScriptEngine_cInSeqComm_vtbl and
- * D_00482100).
+ * cSSXScriptEngine_cInSeqComm_vtbl).
  */
 extern "C" void cBXScriptEngine_OnInSeqRemoteDisconnect(void) {
 }
 
 /**
  * Does nothing: the script engine's InSeq remote-message hook (slot 8 of the cInSeqComm tables cBXScriptEngine_cInSeqComm_vtbl and
- * D_00482100).
+ * cSSXScriptEngine_cInSeqComm_vtbl).
  */
 extern "C" void cBXScriptEngine_OnInSeqRemoteMessageSend(void) {
 }
@@ -252,7 +252,7 @@ INCLUDE_ASM("scripter/all_in_one_scripter", cBXScriptEngine_IsInSeqReadyForRemot
 #ifdef SKIP_ASM
 /**
  * Returns 1: the script engine's answer to whether InSeq is ready for remote play commands (last slot of the cInSeqComm
- * tables cBXScriptEngine_cInSeqComm_vtbl and D_00482100).
+ * tables cBXScriptEngine_cInSeqComm_vtbl and cSSXScriptEngine_cInSeqComm_vtbl).
  *
  * @return always 1
  */

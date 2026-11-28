@@ -99,9 +99,9 @@ extern "C" void cSpeechSys_CreateInstance(void* self, int a, int b, char* name, 
 extern "C" void cSSXAudio_LoadLoadingScreenBank(void* self);
 extern char str_CircFIFOBuff[];
 extern char str_CHAR[];
-extern void* D_00483688[];
+extern void* cSSXAudio_cMusicSys_vtbl[];
 extern void* cSSXAudio_vtbl[];
-extern void* D_004836D8[];
+extern void* cSSXAudio_cSpeechSys_vtbl[];
 
 struct sSaVEntry4C68 {
     short delta;
@@ -117,9 +117,9 @@ struct sSaVtbl8_4C68 {
 struct sSaVtbl7_4C68 {
     sSaVEntry4C68 e[7];
 } __attribute__((aligned(8)));
-extern const sSaVtbl4_4C68 D_00483708_4C68 __asm__("D_00483708");
-extern const sSaVtbl8_4C68 D_00483648_4C68 __asm__("D_00483648");
-extern const sSaVtbl7_4C68 D_00483728_4C68 __asm__("D_00483728");
+extern const sSaVtbl4_4C68 cSSXAudio_cSoundSys_vtbl_4C68 __asm__("cSSXAudio_cSoundSys_vtbl");
+extern const sSaVtbl8_4C68 cSSXAudio_cBankMonitor_vtbl_4C68 __asm__("cSSXAudio_cBankMonitor_vtbl");
+extern const sSaVtbl7_4C68 cSSXAudio_cBankManager_vtbl_4C68 __asm__("cSSXAudio_cBankManager_vtbl");
 
 // Member arrays whose element class has an empty constructor (only the vec_new loop counter remains;
 // element counts 30 and 3 come from the binary, element sizes and offsets are unknown and only placeholders).
@@ -183,31 +183,31 @@ extern "C" char* cSSXAudio_cSSXAudio(cSSXAudio* self, int inchrg, int maxBanks, 
         cStreamSys_cStreamSys(*(void**)&self->SpeechSys, 0, maxBanks, maxStreams, heap);
     }
     cController_cController(S_4C68, 0, maxBanks, maxStreams, heap);
-    *(const sSaVtbl4_4C68**)(*(char**)(BM_4C68 + 0x1D8) + 4) = &D_00483708_4C68;
-    *(const sSaVtbl8_4C68**)(BM_4C68 + 0xAB0) = &D_00483648_4C68;
-    *(const sSaVtbl7_4C68**)(BM_4C68 + 0x1D4) = &D_00483728_4C68;
+    *(const sSaVtbl4_4C68**)(*(char**)(BM_4C68 + 0x1D8) + 4) = &cSSXAudio_cSoundSys_vtbl_4C68;
+    *(const sSaVtbl8_4C68**)(BM_4C68 + 0xAB0) = &cSSXAudio_cBankMonitor_vtbl_4C68;
+    *(const sSaVtbl7_4C68**)(BM_4C68 + 0x1D4) = &cSSXAudio_cBankManager_vtbl_4C68;
     if (inchrg == 0) {
-        sSaVtbl4_4C68 vtbl1 = D_00483708_4C68;
+        sSaVtbl4_4C68 vtbl1 = cSSXAudio_cSoundSys_vtbl_4C68;
         *(sSaVtbl4_4C68**)(*(char**)(BM_4C68 + 0x1D8) + 4) = &vtbl1;
         char* base1 = *(char**)(BM_4C68 + 0x1D8) - 0x6C90;
         int delta1 = S_4C68 - base1;
-        vtbl1.e[1].delta = D_00483708_4C68.e[1].delta + delta1;
-        vtbl1.e[2].delta = D_00483708_4C68.e[2].delta + delta1;
-        sSaVtbl8_4C68 vtbl2 = D_00483648_4C68;
+        vtbl1.e[1].delta = cSSXAudio_cSoundSys_vtbl_4C68.e[1].delta + delta1;
+        vtbl1.e[2].delta = cSSXAudio_cSoundSys_vtbl_4C68.e[2].delta + delta1;
+        sSaVtbl8_4C68 vtbl2 = cSSXAudio_cBankMonitor_vtbl_4C68;
         *(sSaVtbl8_4C68**)(BM_4C68 + 0xAB0) = &vtbl2;
         char* base2 = BM_4C68 - 0x6C98;
         int delta2 = S_4C68 - base2;
-        vtbl2.e[1].delta = D_00483648_4C68.e[1].delta + delta2;
-        vtbl2.e[2].delta = D_00483648_4C68.e[2].delta + delta2;
-        vtbl2.e[3].delta = D_00483648_4C68.e[3].delta + delta2;
-        vtbl2.e[5].delta = D_00483648_4C68.e[5].delta + delta2;
-        vtbl2.e[6].delta = D_00483648_4C68.e[6].delta + delta2;
-        sSaVtbl7_4C68 vtbl3 = D_00483728_4C68;
+        vtbl2.e[1].delta = cSSXAudio_cBankMonitor_vtbl_4C68.e[1].delta + delta2;
+        vtbl2.e[2].delta = cSSXAudio_cBankMonitor_vtbl_4C68.e[2].delta + delta2;
+        vtbl2.e[3].delta = cSSXAudio_cBankMonitor_vtbl_4C68.e[3].delta + delta2;
+        vtbl2.e[5].delta = cSSXAudio_cBankMonitor_vtbl_4C68.e[5].delta + delta2;
+        vtbl2.e[6].delta = cSSXAudio_cBankMonitor_vtbl_4C68.e[6].delta + delta2;
+        sSaVtbl7_4C68 vtbl3 = cSSXAudio_cBankManager_vtbl_4C68;
         *(sSaVtbl7_4C68**)(BM_4C68 + 0x1D4) = &vtbl3;
-        vtbl3.e[1].delta = D_00483728_4C68.e[1].delta + delta2;
+        vtbl3.e[1].delta = cSSXAudio_cBankManager_vtbl_4C68.e[1].delta + delta2;
     }
-    self->MusicSys.mVtbl = D_00483688;
-    self->SpeechSys.mVtbl = D_004836D8;
+    self->MusicSys.mVtbl = cSSXAudio_cMusicSys_vtbl;
+    self->SpeechSys.mVtbl = cSSXAudio_cSpeechSys_vtbl;
     self->mVtbl = cSSXAudio_vtbl;
     self->mLanguageBigFile = 0;
     self->mSpeechLanguage = -1;
@@ -327,9 +327,9 @@ extern "C" void cController__cController(void* self, int flags);
 extern "C" void cStreamSys__cStreamSys(void* self, int flags);
 extern "C" void cBankManager__cBankManager(void* self, int flags);
 extern "C" void cSoundSys__cSoundSys(void* self, int flags) __asm__("_$_9cSoundSys");
-extern void* D_00483688[];
+extern void* cSSXAudio_cMusicSys_vtbl[];
 extern void* cSSXAudio_vtbl[];
-extern void* D_004836D8[];
+extern void* cSSXAudio_cSpeechSys_vtbl[];
 
 struct sSaVEntry285210 {
     short delta;
@@ -345,9 +345,9 @@ struct sSaVtbl8_285210 {
 struct sSaVtbl7_285210 {
     sSaVEntry285210 e[7];
 } __attribute__((aligned(8)));
-extern const sSaVtbl4_285210 D_00483708_285210 __asm__("D_00483708");
-extern const sSaVtbl8_285210 D_00483648_285210 __asm__("D_00483648");
-extern const sSaVtbl7_285210 D_00483728_285210 __asm__("D_00483728");
+extern const sSaVtbl4_285210 cSSXAudio_cSoundSys_vtbl_285210 __asm__("cSSXAudio_cSoundSys_vtbl");
+extern const sSaVtbl8_285210 cSSXAudio_cBankMonitor_vtbl_285210 __asm__("cSSXAudio_cBankMonitor_vtbl");
+extern const sSaVtbl7_285210 cSSXAudio_cBankManager_vtbl_285210 __asm__("cSSXAudio_cBankManager_vtbl");
 
 #define S_285210 ((char*)self)
 #define BM_285210 (**(char***)(S_285210 + 0x118))
@@ -365,32 +365,32 @@ extern const sSaVtbl7_285210 D_00483728_285210 __asm__("D_00483728");
 extern "C" void cSSXAudio__cSSXAudio(cSSXAudio* self, int flags)
 {
     char* speechSys = S_285210 + 0x5560;
-    self->MusicSys.mVtbl = D_00483688;
-    self->SpeechSys.mVtbl = D_004836D8;
+    self->MusicSys.mVtbl = cSSXAudio_cMusicSys_vtbl;
+    self->SpeechSys.mVtbl = cSSXAudio_cSpeechSys_vtbl;
     self->mVtbl = cSSXAudio_vtbl;
-    *(const sSaVtbl4_285210**)(*(char**)(BM_285210 + 0x1D8) + 4) = &D_00483708_285210;
-    *(const sSaVtbl8_285210**)(BM_285210 + 0xAB0) = &D_00483648_285210;
-    *(const sSaVtbl7_285210**)(BM_285210 + 0x1D4) = &D_00483728_285210;
+    *(const sSaVtbl4_285210**)(*(char**)(BM_285210 + 0x1D8) + 4) = &cSSXAudio_cSoundSys_vtbl_285210;
+    *(const sSaVtbl8_285210**)(BM_285210 + 0xAB0) = &cSSXAudio_cBankMonitor_vtbl_285210;
+    *(const sSaVtbl7_285210**)(BM_285210 + 0x1D4) = &cSSXAudio_cBankManager_vtbl_285210;
     if (flags == 0) {
         // PORT: g++ 2.95 virtual-base this-adjust fix-up (copied vtables on the stack), written out by hand.
-        sSaVtbl4_285210 vtbl1 = D_00483708_285210;
+        sSaVtbl4_285210 vtbl1 = cSSXAudio_cSoundSys_vtbl_285210;
         *(sSaVtbl4_285210**)(*(char**)(BM_285210 + 0x1D8) + 4) = &vtbl1;
         char* base1 = *(char**)(BM_285210 + 0x1D8) - 0x6C90;
         int delta1 = S_285210 - base1;
-        vtbl1.e[1].delta = D_00483708_285210.e[1].delta + delta1;
-        vtbl1.e[2].delta = D_00483708_285210.e[2].delta + delta1;
-        sSaVtbl8_285210 vtbl2 = D_00483648_285210;
+        vtbl1.e[1].delta = cSSXAudio_cSoundSys_vtbl_285210.e[1].delta + delta1;
+        vtbl1.e[2].delta = cSSXAudio_cSoundSys_vtbl_285210.e[2].delta + delta1;
+        sSaVtbl8_285210 vtbl2 = cSSXAudio_cBankMonitor_vtbl_285210;
         *(sSaVtbl8_285210**)(BM_285210 + 0xAB0) = &vtbl2;
         char* base2 = BM_285210 - 0x6C98;
         int delta2 = S_285210 - base2;
-        vtbl2.e[1].delta = D_00483648_285210.e[1].delta + delta2;
-        vtbl2.e[2].delta = D_00483648_285210.e[2].delta + delta2;
-        vtbl2.e[3].delta = D_00483648_285210.e[3].delta + delta2;
-        vtbl2.e[5].delta = D_00483648_285210.e[5].delta + delta2;
-        vtbl2.e[6].delta = D_00483648_285210.e[6].delta + delta2;
-        sSaVtbl7_285210 vtbl3 = D_00483728_285210;
+        vtbl2.e[1].delta = cSSXAudio_cBankMonitor_vtbl_285210.e[1].delta + delta2;
+        vtbl2.e[2].delta = cSSXAudio_cBankMonitor_vtbl_285210.e[2].delta + delta2;
+        vtbl2.e[3].delta = cSSXAudio_cBankMonitor_vtbl_285210.e[3].delta + delta2;
+        vtbl2.e[5].delta = cSSXAudio_cBankMonitor_vtbl_285210.e[5].delta + delta2;
+        vtbl2.e[6].delta = cSSXAudio_cBankMonitor_vtbl_285210.e[6].delta + delta2;
+        sSaVtbl7_285210 vtbl3 = cSSXAudio_cBankManager_vtbl_285210;
         *(sSaVtbl7_285210**)(BM_285210 + 0x1D4) = &vtbl3;
-        vtbl3.e[1].delta = D_00483728_285210.e[1].delta + delta2;
+        vtbl3.e[1].delta = cSSXAudio_cBankManager_vtbl_285210.e[1].delta + delta2;
     }
     cSSXAudio_UnloadLoadingScreenBank(self);
     SNDSYS_removeuserdataclient(cSSXAudio_HandleUserChunk);
@@ -485,7 +485,7 @@ static inline void pushPlayOptsLevel(cBankManager* bankMgr)
  * position @p position, follows it on the closest view (cSSXAudio_GetClosestCamera). In the multiplayer game path a human speaker's voice
  * is panned to its side @p viewport (two-player pan). The handle goes to cBankMonitor_BANKMONITOR_Create(.., 0x7F, type 3)
  * and cBankMonitorInstance_SetStream records the stream's slot, file and offset on the instance; the level is popped. It fills slot 1 of
- * cSSXAudio's cSpeechSys vtable (D_004836D8; pure virtual in cSpeechSys), which cSpeechInstance_PlayEvent calls to start a speech
+ * cSSXAudio's cSpeechSys vtable (cSSXAudio_cSpeechSys_vtbl; pure virtual in cSpeechSys), which cSpeechInstance_PlayEvent calls to start a speech
  * line.
  *
  * @param streamIndex  the stream index

@@ -28,8 +28,8 @@ struct sVt22_BS {
     sVtEntBS e[22];
 } __attribute__((aligned(8)));
 
-extern const sVt9_BS D_00488CB0;
-extern const sVt22_BS D_00488CF8;
+extern const sVt9_BS cBoardSparkFX_cScriptObject_vtbl;
+extern const sVt22_BS cBoardSparkFX_cRider_vtbl;
 extern char cRider_cScriptObjRider_vtbl[];
 extern char str_mEmitter[];
 extern char str_mEmitterData[];
@@ -140,21 +140,21 @@ extern "C" void* cBoardSparkFX_cBoardSparkFX(cBoardSparkFX* self, int inChrg)
         (*(char**)&self->mRider) = (char*)self + 0xB0;
         cRider_cRider((char*)self + 0xB0);
     }
-    self->mRider->mScriptObjectVtbl = (void*)(&D_00488CB0);
+    self->mRider->mScriptObjectVtbl = (void*)(&cBoardSparkFX_cScriptObject_vtbl);
     self->mRider->mScriptObjRiderVtbl = cRider_cScriptObjRider_vtbl;
-    VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)(&D_00488CF8);
+    VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)(&cBoardSparkFX_cRider_vtbl);
     if (inChrg == 0) {
         int vc;
-        vtbl1 = D_00488CB0;
+        vtbl1 = cBoardSparkFX_cScriptObject_vtbl;
         self->mRider->mScriptObjectVtbl = &vtbl1;
         {
             char* vbo = ((char*)self->mRider) - 0xB0;
             vc = (char*)self - vbo;
         }
-        vtbl1.e[1].delta = D_00488CB0.e[1].delta + vc;
-        vtbl2 = D_00488CF8;
+        vtbl1.e[1].delta = cBoardSparkFX_cScriptObject_vtbl.e[1].delta + vc;
+        vtbl2 = cBoardSparkFX_cRider_vtbl;
         VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&vtbl2;
-        vtbl2.e[1].delta = D_00488CF8.e[1].delta + vc;
+        vtbl2.e[1].delta = cBoardSparkFX_cRider_vtbl.e[1].delta + vc;
     }
     new ((char*)self + 0x2C) sBsElem[3];
     self->mSetupEmitters = 1;
@@ -260,9 +260,9 @@ cVbDtor002DA8E8::~cVbDtor002DA8E8()
 __asm__(".globl cBoardSparkFX__cBoardSparkFX\n.type cBoardSparkFX__cBoardSparkFX,@function\ncBoardSparkFX__cBoardSparkFX = _$_15cVbDtor002DA8E8\n.size cBoardSparkFX__cBoardSparkFX,0x18C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor002DA8E8$13cRiderVbC_bsf = D_00488CB0\n"
+__asm__("_vt$15cVbDtor002DA8E8$13cRiderVbC_bsf = cBoardSparkFX_cScriptObject_vtbl\n"
         "_vt$15cVbDtor002DA8E8$14cRiderVbBC_bsf = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor002DA8E8$12cRiderVb_bsf = D_00488CF8\n"
+        "_vt$15cVbDtor002DA8E8$12cRiderVb_bsf = cBoardSparkFX_cRider_vtbl\n"
         "_$_12cRiderVb_bsf = cRider__cRider\n");
 #endif
 

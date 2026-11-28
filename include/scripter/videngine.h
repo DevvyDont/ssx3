@@ -43,7 +43,7 @@ struct cVidEngine {
                                 //      (+0x10) is neither 0 nor 2, then forces regular mode; ResetVideoEngine clears it
                                 //      and calls cCutSceneTransitionMan_ForceToCutSceneMode
     void** mVtbl;               // 0x18 [R] cVidEngine_cVidEngine and cVidEngine__cVidEngine store cVidEngine_vtbl
-                                //      (D_00482228); cSSXScriptEngine overwrites it with D_004821A0; [P] preview 0x10
+                                //      (D_00482228); cSSXScriptEngine overwrites it with cSSXScriptEngine_cVidEngine_vtbl; [P] preview 0x10
 
     // Methods bound to their retail symbols by asm labels.
     int IsVideoEnginePlaying() __asm__("cVidEngine_IsVideoEnginePlaying");

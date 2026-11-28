@@ -363,7 +363,7 @@ __asm__("_vt$8ChatMenu = ChatMenu_vtbl");   // g++'s name for the retail vtable
 
 // ChallengeResponseMenu<cDebugLobbyScreen::OnAcceptChallenge, cDebugLobbyScreen::OnDeclineChallenge> (0x1EC):
 // "You've been Challenged!", "by", the challenger line, a spacer and Accept / Decline. Preview vtable pairs with retail
-// D_0046D3D0; ctor at 0x001DB148 (misnamed ChallengeResponseMenu_ChallengeResponseMenu in retail symbols), onCommand ChallengeResponseMenu_onCommand,
+// ChallengeResponseMenu_vtbl; ctor at 0x001DB148 (misnamed ChallengeResponseMenu_ChallengeResponseMenu in retail symbols), onCommand ChallengeResponseMenu_onCommand,
 // dtor ChallengeResponseMenu__ChallengeResponseMenu. cDebugLobbyScreen +0x18C0.
 
 struct cMenuItem;
@@ -373,7 +373,7 @@ struct ChallengeResponseMenu : cMenu {
     // kItem_Accept and mDeclineItem with kItem_Decline; onCommand answers or declines the challenge by them.
     enum { kItem_Accept = 0, kItem_Decline = 1 };
     // inherited from cMenu (util/menu.h, 0x000-0x12F): NumItems, FocusItem, TopItem, Items (cMenu_addItem
-    //   appends each row below), MenuSys, DrawLayer; the vptr 0x12C [R] ctor (0x001DB148) stores D_0046D3D0
+    //   appends each row below), MenuSys, DrawLayer; the vptr 0x12C [R] ctor (0x001DB148) stores ChallengeResponseMenu_vtbl
     cDebugLobbyScreen* mAcceptScreen; // 0x130 [R] ctor stores the first word of its functor argument (preview template
                                      //       argument cDebugLobbyScreen::OnAcceptChallenge: the owning screen); [U]
                                      //       ChallengeResponseMenu_onCommand ID 0 calls cDebugLobbyScreen_acceptChallenge with it

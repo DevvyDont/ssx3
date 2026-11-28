@@ -10,7 +10,7 @@
 // bx/seg_1BA100).
 //   cCrowdSys : cMidiSys (0x0) : cBankSys, virtual cBankManager
 // cCrowdSys non-virtual part 0x118 [R]: its ctor cCrowdSys_cCrowdSys (inchrg != 0) puts cSoundSys at this + 0x118 and
-// cBankManager at this + 0x120 (vtables D_00483818 / D_00483838 have deltas -0x118 / -0x120), stores vtable
+// cBankManager at this + 0x120 (vtables cCrowdSys_cSoundSys_vtbl / cCrowdSys_cBankManager_vtbl have deltas -0x118 / -0x120), stores vtable
 // cCrowdSys_vtbl at 0xC (_vt$9cCrowdSys: slot 1 cBankSys's cBankSys_SFX_Play2D, slot 2 pure virtual) and itself in
 // gpCrowdSys (EA name gpCrowdSys). In cSSXAudio the next base, cMusicSys, starts at 0x118 (sound/ssxaudio.h). The struct
 // below is the NON-VIRTUAL part. The preview's cCrowdSys / cCrowdInstance offsets agree with retail (asserts checked

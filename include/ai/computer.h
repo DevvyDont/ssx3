@@ -16,8 +16,8 @@
 //                at 0xE70, clears the three 0x3C tables at 0xE7C/0xEB8/0xEF4 and mCruiseLogicID (sh) at 0xF38 - every
 //                one at On Tour's offset re-computed with 4-byte bools and 15-entry tables from 0xDF0.
 //   0xF40-0xF50  cComputer's own fields (Input, cruiseLogic).
-//   0xF50-0x1A90 cRider, the virtual base (ai/rider.h); its vtables there are _vt$9cComputer$6cRider (D_00458660,
-//                deltas -0xF50/-0x1610) and _vt$9cComputer$13cScriptObject (D_00458618).
+//   0xF50-0x1A90 cRider, the virtual base (ai/rider.h); its vtables there are _vt$9cComputer$6cRider (cComputer_cRider_vtbl,
+//                deltas -0xF50/-0x1610) and _vt$9cComputer$13cScriptObject (cComputer_cScriptObject_vtbl).
 //
 // Member names are EA's, from SSX On Tour's PSP DWARF (cComputer, cComputerState, cRiderHandler), placed by:
 //   [P] the July 2003 preview's inline accessors (getCurrentTarget lw 0xE20, setInput sw 0xEF0, setCruiseLogic

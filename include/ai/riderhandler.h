@@ -9,7 +9,7 @@
 // and its vptr. EA's source: d:/ssx/code/source/ai/riderhandler.cpp (preview assert path; the parts have their own
 // files, ai/motion/<x>motion.cpp, ai/control/<x>control.cpp, visualfx/<x>fx.cpp, and could get their own headers).
 //
-// Size 0xDF0: [R] _vt$13cRiderHandler$6cRider (D_00458780) has offset-to-top -0xDF0, and the constructor
+// Size 0xDF0: [R] _vt$13cRiderHandler$6cRider (cRiderHandler_cRider_vtbl) has offset-to-top -0xDF0, and the constructor
 // cRiderHandler_cRiderHandler constructs the cRider at this + 0xDF0 when in charge; cPlayer and cComputer put their
 // own fields at 0xDF0. Part order and offsets: [R] that constructor (each part's vbptr store, the out-of-line part
 // constructors with their in-charge vbase offsets, and the part vtables' offset-to-top), [R] the state dispatchers
@@ -18,7 +18,7 @@
 // tables cRiderHandler_motionStateNames ("Ground" .. "Handplant") and ControlStateNames ("Cruise" .. "Void"). The class names are EA's: the
 // preview's _vt$<n><Class>$6cRider vtables and On Tour's base list `class cRiderHandler : cRider, cAirMotion,
 // cWipeoutMotion, ... cCheatFX` (same order). NOTE builds/x/v2/vtables_v2.tsv mislabels several retail part vtables
-// (e.g. D_00458A68 is cResetControl's, not cHandplantMotion's); src/ai/computer.cpp's equates are right.
+// (e.g. cResetControl_cRider_vtbl is cResetControl's, not cHandplantMotion's); src/ai/computer.cpp's equates are right.
 //
 // Each motion/control part is [state][vbptr][pad]: g++ 2.95 lays a class out as non-virtual bases, then the vbase
 // pointers, then its own members, and EA wrote `class cGroundMotion : public cGroundMotionState, virtual public
@@ -127,7 +127,7 @@ struct cBxReplayFrame;
 struct cAirMotion {
     int IsLandVelAlign; // 0x00 [O] cAirMotionState (bool; a word in retail); [U] gainFocus sw, step lw
     cRider* mRider;     // 0x04 [R] virtual-base pointer to the shared cRider; [R] vtable offset-to-top -0x10
-                        //      (D_004599E8)
+                        //      (cAirMotion_cRider_vtbl)
     char pad_08[0x8];   // 0x08
 
     // Methods bound to their retail symbols by asm labels.
@@ -206,7 +206,7 @@ CHECK_SIZE(cWipeoutMotion, 0x70);
 
 // cStaticMotion (cRiderHandler + 0x0A0, 0x10 bytes): motion state 3 (MS_Static). No state base.
 struct cStaticMotion {
-    cRider* mRider;   // 0x00 [R] virtual-base pointer to the shared cRider; [R] vtable offset-to-top -0x10 (D_00459700)
+    cRider* mRider;   // 0x00 [R] virtual-base pointer to the shared cRider; [R] vtable offset-to-top -0x10 (cStaticMotion_cRider_vtbl)
     char pad_04[0xC]; // 0x04
 
     // Methods bound to their retail symbols by asm labels.
@@ -236,7 +236,7 @@ struct cRailslideMotion {
     float StuckSec;          // 0x40 [O]; [U] float
     char pad_44[0xC];        // 0x44
     cRider* mRider;          // 0x50 [R] virtual-base pointer to the shared cRider; [R] vtable offset-to-top -0x60
-                             //      (D_004598F0)
+                             //      (cRailslideMotion_cRider_vtbl)
     char pad_54[0xC];        // 0x54
 
     // Methods bound to their retail symbols by asm labels.
@@ -326,7 +326,7 @@ CHECK_SIZE(cHandplantMotion, 0xB0);
 struct tCruiseCmd;
 
 struct cCruiseControl {
-    cRider* mRider;   // 0x00 [R] virtual-base pointer to the shared cRider; [R] vtable offset-to-top -0x10 (D_00459510)
+    cRider* mRider;   // 0x00 [R] virtual-base pointer to the shared cRider; [R] vtable offset-to-top -0x10 (cCruiseControl_cRider_vtbl)
     char pad_04[0xC]; // 0x04
 
     // Methods bound to their retail symbols by asm labels.
@@ -357,7 +357,7 @@ struct cBoardPressControl {
     float PressTimer;    // 0x0C [O]; [U] float
     int IsOllieHeld;     // 0x10 [O] bool (word); [U] lw/sw
     cRider* mRider;      // 0x14 [R] virtual-base pointer to the shared cRider; [R] vtable offset-to-top -0x20
-                         //      (D_00459418)
+                         //      (cBoardPressControl_cRider_vtbl)
     char pad_18[0x8];    // 0x18
 
     // Methods bound to their retail symbols by asm labels.
@@ -395,7 +395,7 @@ CHECK_SIZE(cBoardPressControl, 0x20);
 struct tPrewindCmd;
 
 struct cPrewindControl {
-    cRider* mRider;   // 0x00 [R] virtual-base pointer to the shared cRider; [R] vtable offset-to-top -0x10 (D_00459320)
+    cRider* mRider;   // 0x00 [R] virtual-base pointer to the shared cRider; [R] vtable offset-to-top -0x10 (cPrewindControl_cRider_vtbl)
     char pad_04[0xC]; // 0x04
 
     // Methods bound to their retail symbols by asm labels.
@@ -414,7 +414,7 @@ CHECK_SIZE(cPrewindControl, 0x10);
 struct tBumpCmd;
 
 struct cBumpControl {
-    cRider* mRider;   // 0x00 [R] virtual-base pointer to the shared cRider; [R] vtable offset-to-top -0x10 (D_00459228)
+    cRider* mRider;   // 0x00 [R] virtual-base pointer to the shared cRider; [R] vtable offset-to-top -0x10 (cBumpControl_cRider_vtbl)
     char pad_04[0xC]; // 0x04
 
     // Methods bound to their retail symbols by asm labels.
@@ -440,7 +440,7 @@ struct cNaturalAirControl {
     // GrabID of -1 as released.
     enum { kNoGrab = -1 };
     int InitGrabHeld; // 0x10 [O]; [U] lw/sw; a grab id or kNoGrab
-    cRider* mRider;   // 0x14 [R] virtual-base pointer to the shared cRider; [R] vtable offset-to-top -0x20 (D_00459130)
+    cRider* mRider;   // 0x14 [R] virtual-base pointer to the shared cRider; [R] vtable offset-to-top -0x20 (cNaturalAirControl_cRider_vtbl)
     char pad_18[0x8]; // 0x18
 
     // Methods bound to their retail symbols by asm labels.
@@ -504,7 +504,7 @@ struct cSpinControl {
     float FlipSpinInputAng;     // 0x50 [O]; [U] getFlipSpinInputAng (cSpinControl_getFlipSpinInputAng: 1e30 = none)
     float NullFlipSpinInputSec; // 0x54 [O]; [U] float
     cRider* mRider;             // 0x58 [R] virtual-base pointer to the shared cRider; [R] vtable offset-to-top -0x60
-                                //      (D_00459038)
+                                //      (cSpinControl_cRider_vtbl)
     char pad_5C[0x4];           // 0x5C
 
     // Methods bound to their retail symbols by asm labels.
@@ -571,7 +571,7 @@ struct cGateControl {
     float CurThrustMax;     // 0x0C [O]; [U] float
     float GateAnticipate;   // 0x10 [O]; [U] read via handler+0x2A0 (getGateAnticipate)
     cRider* mRider;         // 0x14 [R] virtual-base pointer to the shared cRider; [R] vtable offset-to-top -0x20
-                            //      (D_00458F40)
+                            //      (cGateControl_cRider_vtbl)
     char pad_18[0x8];       // 0x18
 
     // Methods bound to their retail symbols by asm labels.
@@ -609,7 +609,7 @@ struct cRailslideControl {
     enum { kNoGrind = -1 };
     int PrevGrindHeld; // 0x04 [O]; [U] lw/sw; a grind id or kNoGrind
     cRider* mRider;    // 0x08 [R] virtual-base pointer to the shared cRider; [R] vtable offset-to-top -0x10
-                       //      (D_00458E48)
+                       //      (cRailslideControl_cRider_vtbl)
     char pad_0C[0x4];  // 0x0C
 
     // Methods bound to their retail symbols by asm labels.
@@ -700,7 +700,7 @@ struct cResetControl {
     int IsAutoReset;   // 0x00 [O] bool (word); [U] lw; set via handler+0x350 (setIsAutoReset)
     float FadePercent; // 0x04 [O]; [U] float
     cRider* mRider;    // 0x08 [R] virtual-base pointer to the shared cRider; [R] vtable offset-to-top -0x10
-                       //      (D_00458A68)
+                       //      (cResetControl_cRider_vtbl)
     char pad_0C[0x4];  // 0x0C
 
     // Methods bound to their retail symbols by asm labels.
@@ -730,7 +730,7 @@ struct cFinishLineControl {
 
     int FinishState;  // 0x00 [O] eFinishState (kFINISH_Brake 0, kFINISH_IntoStance 1, kFINISH_Reaction 2,
                       //      kFINISH_Done 3); [U] lw/sw
-    cRider* mRider;   // 0x04 [R] virtual-base pointer to the shared cRider; [R] vtable offset-to-top -0x10 (D_00458B60)
+    cRider* mRider;   // 0x04 [R] virtual-base pointer to the shared cRider; [R] vtable offset-to-top -0x10 (cFinishLineControl_cRider_vtbl)
     char pad_08[0x8]; // 0x08
 
     // Methods bound to their retail symbols by asm labels.
@@ -762,7 +762,7 @@ struct cHandplantControl {
     int IsRailSpline;      // 0x0C [O] bool (word); [U] lw/sw
     int HandplantType;     // 0x10 [O] eHandplantType (kHT_HS 0, kHT_TS 1); [U] lw/sw
     cRider* mRider;        // 0x14 [R] virtual-base pointer to the shared cRider; [R] vtable offset-to-top -0x20
-                           //      (D_00458878)
+                           //      (cHandplantControl_cRider_vtbl)
     char pad_18[0x8];      // 0x18
 
     // Methods bound to their retail symbols by asm labels.
@@ -808,7 +808,7 @@ struct cUberGrindControl {
 
     int GrindState;   // 0x00 [O] eGrindState (kGS_Locked 0, kGS_Hold 1, kGS_Over 2); [U] lw/sw
     int CurrentGrind; // 0x04 [O]; [U] lw; read/written via handler+0x394 (get/setCurrentGrind)
-    cRider* mRider;   // 0x08 [R] virtual-base pointer to the shared cRider; [R] vtable offset-to-top -0x10 (D_00458D50)
+    cRider* mRider;   // 0x08 [R] virtual-base pointer to the shared cRider; [R] vtable offset-to-top -0x10 (cUberGrindControl_cRider_vtbl)
     char pad_0C[0x4]; // 0x0C
 
     // Methods bound to their retail symbols by asm labels.
@@ -826,7 +826,7 @@ CHECK_SIZE(cUberGrindControl, 0x10);
 
 // cVoidControl (cRiderHandler + 0x3A0, 0x10 bytes): control state 13 (CS_Void). No state base.
 struct cVoidControl {
-    cRider* mRider;   // 0x00 [R] virtual-base pointer to the shared cRider; [R] vtable offset-to-top -0x10 (D_00458970)
+    cRider* mRider;   // 0x00 [R] virtual-base pointer to the shared cRider; [R] vtable offset-to-top -0x10 (cVoidControl_cRider_vtbl)
     char pad_04[0xC]; // 0x04
 };
 
@@ -863,7 +863,7 @@ CHECK_OFFSET(tBoardWakeVertex, p, 0x20);
 CHECK_SIZE(tBoardWakeVertex, 0x30);
 
 // cBoardWakeFX (cRiderHandler + 0x3B0, 0xC0 bytes): FX part; ctor cBoardWakeFX_cBoardWakeFX (in charge: cRider at this
-// + 0xC0); vtable cBoardWakeFX$6cRider D_00488DF0.
+// + 0xC0); vtable cBoardWakeFX$6cRider cBoardWakeFX_cRider_vtbl.
 // Members: [O] On Tour's cBoardWakeFX (same order; retail has 5 vertex rows where On Tour has 4, so mWakeVerts and
 // mPreCalculatedGravityMultiplier have 5 entries and the members after them sit 8 bytes higher until mLastWakePos;
 // retail has no mWorldOffset). [P] the preview's IsWakeActive / GetChunkySprayVelocity and its asserts
@@ -956,7 +956,7 @@ CHECK_OFFSET(cBoardWakeFX, mWakeLife, 0xBC);
 CHECK_SIZE(cBoardWakeFX, 0xC0);
 
 // cBoardSparkFX (cRiderHandler + 0x470, 0xB0 bytes): FX part; ctor cBoardSparkFX_cBoardSparkFX (in charge: cRider at
-// this + 0xB0); vtable cBoardSparkFX$6cRider D_00488CF8.
+// this + 0xB0); vtable cBoardSparkFX$6cRider cBoardSparkFX_cRider_vtbl.
 // Members: [O] On Tour's cBoardSparkFX (same order and, up to mSparkEmitter, the same offsets; retail keeps the three
 // flash sprites as 3 positions + 3 sizes instead of On Tour's tSpriteBasic mFlashSprites[3], its bools are words and
 // its sDrawState is 0x14 bytes). [R] the ctor's allocation tags ("mEmitter", "mEmitterData" are the member names).
@@ -1010,7 +1010,7 @@ CHECK_OFFSET(cBoardSparkFX, pad_A4, 0xA4);
 CHECK_SIZE(cBoardSparkFX, 0xB0);
 
 // cBoardTrailFX (cRiderHandler + 0x520, 0xF0 bytes): FX part; ctor cBoardTrailFX_initialize (in charge: cRider at this
-// + 0xF0); vtable cBoardTrailFX$6cRider D_00488C00.
+// + 0xF0); vtable cBoardTrailFX$6cRider cBoardTrailFX_cRider_vtbl.
 // Members: On Tour class cBoardTrailFX (0x110) in the same order. Retail has the virtual-base pointer first (so the
 // first four members sit 4 bytes later) and lacks On Tour's m_L2WOffset and the three index-buffer pointer pairs
 // (0x24 bytes), so from CurSliceCap on every member sits 0x20 bytes before On Tour's. Placed by [U]
@@ -1077,7 +1077,7 @@ CHECK_OFFSET(cBoardTrailFX, unk_0E4, 0xE4);
 CHECK_SIZE(cBoardTrailFX, 0xF0);
 
 // cSpeedBoostFX (cRiderHandler + 0x610, 0x3B0 bytes): FX part; ctor cSpeedBoostFX_cSpeedBoostFX (in charge: cRider at
-// this + 0x3B0); vtable cSpeedBoostFX$6cRider D_00488598.
+// this + 0x3B0); vtable cSpeedBoostFX$6cRider cSpeedBoostFX_cRider_vtbl.
 // On Tour's tSpeedBoostTrailSeg (0x30 there: t4Vector ends); retail 0x1C: [U] cSpeedBoostFX_UpdateSpeedBoostTrail
 // stores the two ends as 3-float values (t3Vector) at +0x4 / +0x10, the ctor's 30-entry loop strides 0x1C.
 struct tSpeedBoostTrailSeg {
@@ -1166,7 +1166,7 @@ CHECK_OFFSET(cSpeedBoostFX, mStreamBuf, 0x3AC);
 CHECK_SIZE(cSpeedBoostFX, 0x3B0);
 
 // cTrickBoostFX (cRiderHandler + 0x9C0, 0x110 bytes): FX part; ctor cTrickBoostFX_cTrickBoostFX (in charge: cRider at this + 0x110);
-// vtable cTrickBoostFX$6cRider D_004884A0.
+// vtable cTrickBoostFX$6cRider cTrickBoostFX_cRider_vtbl.
 // Members: [O] On Tour's cTrickBoostFX (same order; no vbptr there, so retail's members sit 4 bytes higher, and 0x10
 // higher from the 16-aligned mPositionBuffer on). [U] cTrickBoostFX_reset__FPv and the views of cTrickBoostFX_update /
 // cTrickBoostFX_render (sTrail_2EADD0).
@@ -1202,7 +1202,7 @@ CHECK_OFFSET(cTrickBoostFX, unk_100, 0x100);
 CHECK_SIZE(cTrickBoostFX, 0x110);
 
 // cAirStreamerFX (cRiderHandler + 0xAD0, 0x20 bytes): FX part; ctor cAirStreamerFX_cAirStreamerFX (in charge: cRider
-// at this + 0x20); vtable cAirStreamerFX$6cRider D_00488918.
+// at this + 0x20); vtable cAirStreamerFX$6cRider cAirStreamerFX_cRider_vtbl.
 // On Tour's tAirStreamerSeg (0x20, same in retail): one air-streamer ribbon step.
 struct tAirStreamerSeg {
     t4Vector l; // 0x00 [O]; [U] cAirStreamerFX_update: board point + board axis * 90 (sRsSeg_EF6D0.p0)
@@ -1245,7 +1245,7 @@ CHECK_OFFSET(cAirStreamerFX, pad_18, 0x18);
 CHECK_SIZE(cAirStreamerFX, 0x20);
 
 // cAngerFX (cRiderHandler + 0xAF0, 0x10 bytes): FX part; ctor cAngerFX_cAngerFX (in charge: cRider at this + 0x10);
-// vtable cAngerFX$6cRider D_00488B08.
+// vtable cAngerFX$6cRider cAngerFX_cRider_vtbl.
 struct cAngerFX {
     cRider* mRider;    // 0x00 [R] virtual-base pointer to the shared cRider; [R] cAngerFX_cAngerFX
     char unk_004[0xC]; // 0x04 not laid out yet (see the unit's local view)
@@ -1259,7 +1259,7 @@ CHECK_OFFSET(cAngerFX, unk_004, 0x04);
 CHECK_SIZE(cAngerFX, 0x10);
 
 // cPlayerIndicatorFX (cRiderHandler + 0xB00, 0x40 bytes): FX part; ctor cPlayerIndicatorFX_cPlayerIndicatorFX (in charge: cRider at this +
-// 0x40); vtable cPlayerIndicatorFX$6cRider D_00488A10.
+// 0x40); vtable cPlayerIndicatorFX$6cRider cPlayerIndicatorFX_cRider_vtbl.
 // Members from On Tour's DWARF (class cPlayerIndicatorFX : virtual cRider: PulseAng, MinColor, MaxColor, CurColor);
 // retail's tARGB is only 4-aligned, so the colours sit at 0x08 / 0x18 / 0x28 (On Tour 0x10 / 0x20 / 0x30).
 struct cPlayerIndicatorFX {
@@ -1286,7 +1286,7 @@ CHECK_OFFSET(cPlayerIndicatorFX, unk_038, 0x38);
 CHECK_SIZE(cPlayerIndicatorFX, 0x40);
 
 // cDynamicSprayFX (cRiderHandler + 0xB40, 0x130 bytes): FX part; ctor cDynamicSprayFX_cDynamicSprayFX (in charge: cRider at this +
-// 0x130); vtable cDynamicSprayFX$6cRider D_004883A8.
+// 0x130); vtable cDynamicSprayFX$6cRider cDynamicSprayFX_cRider_vtbl.
 // Members: partly laid out (names ours); the gaps are still covered by the unit's local views (src/visualfx/
 // boardwakefx.cpp: sSprayFxE4A8, sWakeFxF920, ...).
 struct cDynamicSprayFX {
@@ -1428,7 +1428,7 @@ CHECK_OFFSET(cDynamicSprayFX, mLeanSide, 0x12C);
 CHECK_SIZE(cDynamicSprayFX, 0x130);
 
 // cPunchFX (cRiderHandler + 0xC70, 0xB0 bytes): FX part; ctor cPunchFX_cPunchFX (in charge: cRider at this + 0xB0); vtable
-// _vt$8cPunchFX$6cRider D_00488820.
+// _vt$8cPunchFX$6cRider cPunchFX_cRider_vtbl.
 struct cPunchFX {
     cRider* mRider;     // 0x00 [R] virtual-base pointer to the shared cRider; [R] cPunchFX_cPunchFX
     char pad_04[0xC];   // 0x04 (mSpritePos is 16-aligned)
@@ -1455,7 +1455,7 @@ CHECK_OFFSET(cPunchFX, mActive, 0xA0);
 CHECK_SIZE(cPunchFX, 0xB0);
 
 // cCheatFX (cRiderHandler + 0xD20, 0x10 bytes): FX part, new in retail (no preview vtable); [O] On Tour's last
-// cRiderHandler base. ctor cCheatFX::cCheatFX (in charge: cRider at this + 0x10), vtables D_004886E0/D_00488728.
+// cRiderHandler base. ctor cCheatFX::cCheatFX (in charge: cRider at this + 0x10), vtables cCheatFX_cScriptObject_vtbl/cCheatFX_cRider_vtbl.
 struct cCheatFX {
     cRider* mRider;           // 0x00 [R] virtual-base pointer to the shared cRider; [R] cCheatFX::cCheatFX
     tCheatState m_cheatState; // 0x04 [O]; [R] ctor -> resetStates (cCheatFX_resetStates: memset(this + 4, 0, 4)); [U]

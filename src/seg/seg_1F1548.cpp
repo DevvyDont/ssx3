@@ -197,9 +197,9 @@ __asm__(".globl cPunchFX_cPunchFX\n.type cPunchFX_cPunchFX,@function\ncPunchFX_c
 
 // PORT: the retail names of the vtables and dtors g++ references here.
 __asm__("__12cRiderVb_s1f = cRider_cRider\n"
-        "_vt$11cSeg_2F0E88$13cRiderVbC_s1f = D_004887D8\n"
+        "_vt$11cSeg_2F0E88$13cRiderVbC_s1f = cPunchFX_cScriptObject_vtbl\n"
         "_vt$11cSeg_2F0E88$14cRiderVbBC_s1f = cRider_cScriptObjRider_vtbl\n"
-        "_vt$11cSeg_2F0E88$12cRiderVb_s1f = D_00488820\n");
+        "_vt$11cSeg_2F0E88$12cRiderVb_s1f = cPunchFX_cRider_vtbl\n");
 #endif
 
 //100%
@@ -222,9 +222,9 @@ cVbDtor002F0FE8::~cVbDtor002F0FE8()
 __asm__(".globl cPunchFX__cPunchFX\n.type cPunchFX__cPunchFX,@function\ncPunchFX__cPunchFX = _$_15cVbDtor002F0FE8\n.size cPunchFX__cPunchFX,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor002F0FE8$13cRiderVbC_s1f = D_004887D8\n"
+__asm__("_vt$15cVbDtor002F0FE8$13cRiderVbC_s1f = cPunchFX_cScriptObject_vtbl\n"
         "_vt$15cVbDtor002F0FE8$14cRiderVbBC_s1f = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor002F0FE8$12cRiderVb_s1f = D_00488820\n"
+        "_vt$15cVbDtor002F0FE8$12cRiderVb_s1f = cPunchFX_cRider_vtbl\n"
         "_$_12cRiderVb_s1f = cRider__cRider\n");
 #endif
 

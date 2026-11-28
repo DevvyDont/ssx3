@@ -11,7 +11,7 @@
 // Non-virtual part 0x5448 [R]: in a complete cMusicSys the ctor (inchrg != 0) puts cSoundSys at +0x5448, cBankManager
 // at +0x5450 and cStreamSys at +0x5F20 (and the vptr at +0x5440 is the last non-virtual field); in cSSXAudio the next
 // base (cSpeechSys) starts at 0x118 + 0x5448 = 0x5560. Vtable cMusicSys_vtbl (cMusicSys / cController),
-// D_00483688 (cSSXAudio). The struct below is the NON-VIRTUAL part, so it can be embedded where the object lives.
+// cSSXAudio_cMusicSys_vtbl (cSSXAudio). The struct below is the NON-VIRTUAL part, so it can be embedded where the object lives.
 //
 // A FLAT layout, like main/game.h: every field at its retail offset, no C++ inheritance. Evidence tags:
 //   [R] retail constructor cMusicSys_cMusicSys (zeroes the fields, allocates "MPF data file", parses the music .ini: section
@@ -79,7 +79,7 @@ struct cMusicSys {
     void* mpMpfFile;                          // 0x5438 (our name) [R] ctor 0; [U] cMusicSys_LoadMPFFile: async file handle of
                                               //        the MPF load (ASYNCFILE_cancel/release), cMusicSys_IsMPFLoaded polls it
     int mShortcut;                            // 0x543C [R] ctor 0; [P] SetShortcut / GetOnShortcut (preview 0x5540, bracketed 0x5434..0x5440)
-    void** mVtbl;                             // 0x5440 [R] cMusicSys vptr: cMusicSys_vtbl (cMusicSys ctor/dtor), D_00483688 in cSSXAudio; [U] cMusicSys_SetMusicState/cMusicSys_OverlayBeatCallback/cMusicSys_PreviewSong call through it
+    void** mVtbl;                             // 0x5440 [R] cMusicSys vptr: cMusicSys_vtbl (cMusicSys ctor/dtor), cSSXAudio_cMusicSys_vtbl in cSSXAudio; [U] cMusicSys_SetMusicState/cMusicSys_OverlayBeatCallback/cMusicSys_PreviewSong call through it
     char unk_5444[0x4];                       // 0x5444 padding (the class is 8-aligned: unsigned long members)
 
     // Methods bound to their retail symbols by asm labels.

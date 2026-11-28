@@ -10,7 +10,7 @@
 //   cSpeechSys : virtual cStreamSys (: virtual cBankManager : cAsyncSys, cBankMonitor, virtual cSoundSys)
 // Non-virtual part 0x1C0 [R]: in a complete cSpeechSys the ctor (inchrg != 0) puts cSoundSys at +0x1C0, cBankManager
 // at +0x1C8 and cStreamSys at +0xC98; in cSSXAudio the cController data starts at 0x5560 + 0x1C0 = 0x5720. Vtable
-// cSpeechSys_vtbl (cSpeechSys / cController), D_004836D8 (cSSXAudio). The struct below is the NON-VIRTUAL part.
+// cSpeechSys_vtbl (cSpeechSys / cController), cSSXAudio_cSpeechSys_vtbl (cSSXAudio). The struct below is the NON-VIRTUAL part.
 //
 // A FLAT layout, like main/game.h: every field at its retail offset, no C++ inheritance. Evidence tags:
 //   [R] retail constructor cSpeechSys_cSpeechSys and destructor cSpeechSys__cSpeechSys;
@@ -55,7 +55,7 @@ struct cSpeechSys {
     char unk_014[0x4];                  // 0x014 no access found
     tSpeechRequest mRequest[10];        // 0x018 [R] ctor clears every used flag (cSpeechSys_ClearRequests); [U] cSpeechSys_AddRequest/cSpeechSys_ApplyRequest/cSpeechSys_RemoveRequest/cSpeechSys_AgeRequests
     char mBigFileName[5][0x14];         // 0x158 [R] ctor copies "audio/speech.big", "audio/english.big", "audio/french.big", "audio/german.big", "audio/spanish.big"; [U] retail accessor cSpeechSys_getBigFileName returns this + 0x158 + 20 * i
-    void** mVtbl;                       // 0x1BC [R] cSpeechSys vptr: cSpeechSys_vtbl (cSpeechSys ctor/dtor), D_004836D8 in cSSXAudio; [U] cSpeechSys_ApplyVolumeCallback calls slot 3 through it
+    void** mVtbl;                       // 0x1BC [R] cSpeechSys vptr: cSpeechSys_vtbl (cSpeechSys ctor/dtor), cSSXAudio_cSpeechSys_vtbl in cSSXAudio; [U] cSpeechSys_ApplyVolumeCallback calls slot 3 through it
 
     // Methods bound to their retail symbols by asm labels.
     char* getBigFileName(int i) __asm__("cSpeechSys_getBigFileName");

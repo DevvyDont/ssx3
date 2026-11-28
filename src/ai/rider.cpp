@@ -67,7 +67,7 @@ extern "C" void* MEM_fill(void* dst, int value, int size);
 extern "C" void MEM_fill_v(void* dst, int value, int size) __asm__("MEM_fill");
 extern void* cRider_vtbl[];
 extern char cRider_cScriptObjRider_vtbl[];
-extern void* D_00459BD0[];
+extern void* cRider_cScriptObject_vtbl[];
 extern void* cBeing_vtbl[];
 extern const char str_Track_path_intersect_info[];
 extern const char str_AI_path_intersect_info[];
@@ -105,7 +105,7 @@ extern "C" void* cRider_cRider_impl(cRider* self)
     cRiderState_cRiderState(self);
     VPTR_AT(self, sizeof(cRiderState)) = cBeing_vtbl;
     cScriptObjRider_cScriptObjRider(&self->mScriptObjRiderVtbl);
-    self->mScriptObjectVtbl = D_00459BD0;
+    self->mScriptObjectVtbl = cRider_cScriptObject_vtbl;
     self->mAIIndex = -1;
     self->mViewIndex = -1;
     self->mSafeRenderTick = -1;
@@ -201,7 +201,7 @@ extern "C" void _$_13cPlayerShadow(void* p, int flags);
 void operator_delete(int* p);
 extern void* cRider_vtbl[];
 extern char cRider_cScriptObjRider_vtbl[];
-extern void* D_00459BD0[];
+extern void* cRider_cScriptObject_vtbl[];
 extern void* cScriptObjRider_cScriptObject_vtbl[];
 extern void* cScriptObjRider_vtbl[];
 extern void* cBeing_vtbl[];
@@ -225,7 +225,7 @@ static inline void vdel_11B978(char* o, int off)
  */
 extern "C" void cRider__cRider(cRider* self, int flags)
 {
-    self->mScriptObjectVtbl = D_00459BD0;
+    self->mScriptObjectVtbl = cRider_cScriptObject_vtbl;
     self->mScriptObjRiderVtbl = cRider_cScriptObjRider_vtbl;
     VPTR_AT(self, sizeof(cRiderState)) = cRider_vtbl;
     cSSXAudio_RiderDeleted_impl(cAudioInterface_bxAudio(), self);
@@ -6672,8 +6672,8 @@ struct sVt9_125C70 {
 struct sVt22_125C70 {
     sVtEnt_125C70 e[22];
 } __attribute__((aligned(8)));
-extern const sVt9_125C70 D_00458360;
-extern const sVt22_125C70 D_004583A8;
+extern const sVt9_125C70 cPlayer_cScriptObject_vtbl;
+extern const sVt22_125C70 cPlayer_cRider_vtbl;
 extern char cRider_cScriptObjRider_vtbl[];
 extern char cPlayer_vtbl[];
 extern "C" void cRider_cRider(void* self);
@@ -6738,26 +6738,26 @@ extern "C" void* cPlayer_cPlayer(cPlayer* self, int inChrg)
         cRider_cRider(vb);
     }
     cRiderHandler_cRiderHandler(self, 0);
-    self->mRider->mScriptObjectVtbl = (void*)&D_00458360;
+    self->mRider->mScriptObjectVtbl = (void*)&cPlayer_cScriptObject_vtbl;
     self->mRider->mScriptObjRiderVtbl = cRider_cScriptObjRider_vtbl;
-    VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&D_004583A8;
+    VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&cPlayer_cRider_vtbl;
     if (inChrg == 0) {
         int vc;
-        ctorVtbl9 = D_00458360;
+        ctorVtbl9 = cPlayer_cScriptObject_vtbl;
         self->mRider->mScriptObjectVtbl = &ctorVtbl9;
         {
             char* vbo = (char*)self->mRider - 0xE10;
             vc = (char*)self - vbo;
         }
-        ctorVtbl9.e[1].delta = D_00458360.e[1].delta + vc;
-        ctorVtbl22 = D_004583A8;
+        ctorVtbl9.e[1].delta = cPlayer_cScriptObject_vtbl.e[1].delta + vc;
+        ctorVtbl22 = cPlayer_cRider_vtbl;
         VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&ctorVtbl22;
-        ctorVtbl22.e[1].delta = D_004583A8.e[1].delta + vc;
-        ctorVtbl22.e[16].delta = D_004583A8.e[16].delta + vc;
-        ctorVtbl22.e[17].delta = D_004583A8.e[17].delta + vc;
-        ctorVtbl22.e[18].delta = D_004583A8.e[18].delta + vc;
-        ctorVtbl22.e[19].delta = D_004583A8.e[19].delta + vc;
-        ctorVtbl22.e[20].delta = D_004583A8.e[20].delta + vc;
+        ctorVtbl22.e[1].delta = cPlayer_cRider_vtbl.e[1].delta + vc;
+        ctorVtbl22.e[16].delta = cPlayer_cRider_vtbl.e[16].delta + vc;
+        ctorVtbl22.e[17].delta = cPlayer_cRider_vtbl.e[17].delta + vc;
+        ctorVtbl22.e[18].delta = cPlayer_cRider_vtbl.e[18].delta + vc;
+        ctorVtbl22.e[19].delta = cPlayer_cRider_vtbl.e[19].delta + vc;
+        ctorVtbl22.e[20].delta = cPlayer_cRider_vtbl.e[20].delta + vc;
     }
     self->mVtbl = (void**)cPlayer_vtbl;
     self->Pad = 0;
@@ -6810,50 +6810,50 @@ __asm__("_$_14cRiderVb_rider = cRider__cRider\n"
 
 // PORT: the retail names of the vtables and dtors g++ references here.
 __asm__("_vt$13cRider_125EB8 = cPlayer_vtbl\n"
-        "_vt$13cRider_125EB8$15cRiderVbC_rider = D_00458360\n"
-        "_vt$13cRider_125EB8$14cRiderVb_rider = D_004583A8\n"
+        "_vt$13cRider_125EB8$15cRiderVbC_rider = cPlayer_cScriptObject_vtbl\n"
+        "_vt$13cRider_125EB8$14cRiderVb_rider = cPlayer_cRider_vtbl\n"
         "_vt$17cRiderBase_125EB8 = cRiderHandler_vtbl\n"
         "_vt$16cRiderVbB0_rider = cRider_cScriptObjRider_vtbl\n"
-        "_vt$16cVbPart3A0_rider$15cRiderVbC_rider = D_00458928\n"
-        "_vt$16cVbPart3A0_rider$14cRiderVb_rider = D_00458970\n"
-        "_vt$16cVbPart390_rider$15cRiderVbC_rider = D_00458D08\n"
-        "_vt$16cVbPart390_rider$14cRiderVb_rider = D_00458D50\n"
-        "_vt$16cVbPart370_rider$15cRiderVbC_rider = D_00458830\n"
-        "_vt$16cVbPart370_rider$14cRiderVb_rider = D_00458878\n"
-        "_vt$16cVbPart360_rider$15cRiderVbC_rider = D_00458B18\n"
-        "_vt$16cVbPart360_rider$14cRiderVb_rider = D_00458B60\n"
-        "_vt$16cVbPart350_rider$15cRiderVbC_rider = D_00458A20\n"
-        "_vt$16cVbPart350_rider$14cRiderVb_rider = D_00458A68\n"
-        "_vt$16cVbPart2C0_rider$14cRiderVb_rider = D_00458C58\n"
-        "_vt$16cVbPart2C0_rider$15cRiderVbC_rider = D_00458C10\n"
-        "_vt$16cVbPart2B0_rider$14cRiderVb_rider = D_00458E48\n"
-        "_vt$16cVbPart2B0_rider$15cRiderVbC_rider = D_00458E00\n"
-        "_vt$16cVbPart290_rider$14cRiderVb_rider = D_00458F40\n"
-        "_vt$16cVbPart290_rider$15cRiderVbC_rider = D_00458EF8\n"
-        "_vt$16cVbPart230_rider$15cRiderVbC_rider = D_00458FF0\n"
-        "_vt$16cVbPart230_rider$14cRiderVb_rider = D_00459038\n"
-        "_vt$16cVbPart210_rider$15cRiderVbC_rider = D_004590E8\n"
-        "_vt$16cVbPart210_rider$14cRiderVb_rider = D_00459130\n"
-        "_vt$16cVbPart200_rider$15cRiderVbC_rider = D_004591E0\n"
-        "_vt$16cVbPart200_rider$14cRiderVb_rider = D_00459228\n"
-        "_vt$16cVbPart1F0_rider$15cRiderVbC_rider = D_004592D8\n"
-        "_vt$16cVbPart1F0_rider$14cRiderVb_rider = D_00459320\n"
-        "_vt$16cVbPart1D0_rider$15cRiderVbC_rider = D_004593D0\n"
-        "_vt$16cVbPart1D0_rider$14cRiderVb_rider = D_00459418\n"
-        "_vt$16cVbPart1C0_rider$15cRiderVbC_rider = D_004594C8\n"
-        "_vt$16cVbPart1C0_rider$14cRiderVb_rider = D_00459510\n"
-        "_vt$16cVbPart110_rider$15cRiderVbC_rider = D_004595C0\n"
-        "_vt$16cVbPart110_rider$14cRiderVb_rider = D_00459608\n"
-        "_vt$16cVbPart0B0_rider$15cRiderVbC_rider = D_004598A8\n"
-        "_vt$16cVbPart0B0_rider$14cRiderVb_rider = D_004598F0\n"
-        "_vt$16cVbPart0A0_rider$15cRiderVbC_rider = D_004596B8\n"
-        "_vt$16cVbPart0A0_rider$14cRiderVb_rider = D_00459700\n"
-        "_vt$16cVbPart020_rider$15cRiderVbC_rider = D_004599A0\n"
-        "_vt$16cVbPart020_rider$14cRiderVb_rider = D_004599E8\n"
-        "_vt$16cVbPart000_rider$15cRiderVbC_rider = D_00459A98\n"
-        "_vt$16cVbPart000_rider$14cRiderVb_rider = D_00459AE0\n"
-        "_vt$17cRiderBase_125EB8$15cRiderVbC_rider = D_00458738\n"
-        "_vt$17cRiderBase_125EB8$14cRiderVb_rider = D_00458780\n");
+        "_vt$16cVbPart3A0_rider$15cRiderVbC_rider = cVoidControl_cScriptObject_vtbl\n"
+        "_vt$16cVbPart3A0_rider$14cRiderVb_rider = cVoidControl_cRider_vtbl\n"
+        "_vt$16cVbPart390_rider$15cRiderVbC_rider = cUberGrindControl_cScriptObject_vtbl\n"
+        "_vt$16cVbPart390_rider$14cRiderVb_rider = cUberGrindControl_cRider_vtbl\n"
+        "_vt$16cVbPart370_rider$15cRiderVbC_rider = cHandplantControl_cScriptObject_vtbl\n"
+        "_vt$16cVbPart370_rider$14cRiderVb_rider = cHandplantControl_cRider_vtbl\n"
+        "_vt$16cVbPart360_rider$15cRiderVbC_rider = cFinishLineControl_cScriptObject_vtbl\n"
+        "_vt$16cVbPart360_rider$14cRiderVb_rider = cFinishLineControl_cRider_vtbl\n"
+        "_vt$16cVbPart350_rider$15cRiderVbC_rider = cResetControl_cScriptObject_vtbl\n"
+        "_vt$16cVbPart350_rider$14cRiderVb_rider = cResetControl_cRider_vtbl\n"
+        "_vt$16cVbPart2C0_rider$14cRiderVb_rider = cWipeoutControl_cRider_vtbl\n"
+        "_vt$16cVbPart2C0_rider$15cRiderVbC_rider = cWipeoutControl_cScriptObject_vtbl\n"
+        "_vt$16cVbPart2B0_rider$14cRiderVb_rider = cRailslideControl_cRider_vtbl\n"
+        "_vt$16cVbPart2B0_rider$15cRiderVbC_rider = cRailslideControl_cScriptObject_vtbl\n"
+        "_vt$16cVbPart290_rider$14cRiderVb_rider = cGateControl_cRider_vtbl\n"
+        "_vt$16cVbPart290_rider$15cRiderVbC_rider = cGateControl_cScriptObject_vtbl\n"
+        "_vt$16cVbPart230_rider$15cRiderVbC_rider = cSpinControl_cScriptObject_vtbl\n"
+        "_vt$16cVbPart230_rider$14cRiderVb_rider = cSpinControl_cRider_vtbl\n"
+        "_vt$16cVbPart210_rider$15cRiderVbC_rider = cNaturalAirControl_cScriptObject_vtbl\n"
+        "_vt$16cVbPart210_rider$14cRiderVb_rider = cNaturalAirControl_cRider_vtbl\n"
+        "_vt$16cVbPart200_rider$15cRiderVbC_rider = cBumpControl_cScriptObject_vtbl\n"
+        "_vt$16cVbPart200_rider$14cRiderVb_rider = cBumpControl_cRider_vtbl\n"
+        "_vt$16cVbPart1F0_rider$15cRiderVbC_rider = cPrewindControl_cScriptObject_vtbl\n"
+        "_vt$16cVbPart1F0_rider$14cRiderVb_rider = cPrewindControl_cRider_vtbl\n"
+        "_vt$16cVbPart1D0_rider$15cRiderVbC_rider = cBoardPressControl_cScriptObject_vtbl\n"
+        "_vt$16cVbPart1D0_rider$14cRiderVb_rider = cBoardPressControl_cRider_vtbl\n"
+        "_vt$16cVbPart1C0_rider$15cRiderVbC_rider = cCruiseControl_cScriptObject_vtbl\n"
+        "_vt$16cVbPart1C0_rider$14cRiderVb_rider = cCruiseControl_cRider_vtbl\n"
+        "_vt$16cVbPart110_rider$15cRiderVbC_rider = cHandplantMotion_cScriptObject_vtbl\n"
+        "_vt$16cVbPart110_rider$14cRiderVb_rider = cHandplantMotion_cRider_vtbl\n"
+        "_vt$16cVbPart0B0_rider$15cRiderVbC_rider = cRailslideMotion_cScriptObject_vtbl\n"
+        "_vt$16cVbPart0B0_rider$14cRiderVb_rider = cRailslideMotion_cRider_vtbl\n"
+        "_vt$16cVbPart0A0_rider$15cRiderVbC_rider = cStaticMotion_cScriptObject_vtbl\n"
+        "_vt$16cVbPart0A0_rider$14cRiderVb_rider = cStaticMotion_cRider_vtbl\n"
+        "_vt$16cVbPart020_rider$15cRiderVbC_rider = cAirMotion_cScriptObject_vtbl\n"
+        "_vt$16cVbPart020_rider$14cRiderVb_rider = cAirMotion_cRider_vtbl\n"
+        "_vt$16cVbPart000_rider$15cRiderVbC_rider = cGroundMotion_cScriptObject_vtbl\n"
+        "_vt$16cVbPart000_rider$14cRiderVb_rider = cGroundMotion_cRider_vtbl\n"
+        "_vt$17cRiderBase_125EB8$15cRiderVbC_rider = cRiderHandler_cScriptObject_vtbl\n"
+        "_vt$17cRiderBase_125EB8$14cRiderVb_rider = cRiderHandler_cRider_vtbl\n");
 #endif
 
 //100%

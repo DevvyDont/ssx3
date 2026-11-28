@@ -56,7 +56,7 @@ extern "C" void cCommandMenuItem_cCommandMenuItem2(char*, int, int *, int);
 void cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* label);
 void cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* height);
 
-extern char D_0046D3D0[];
+extern char ChallengeResponseMenu_vtbl[];
 extern char str_You_ve_been_Challenged[];
 extern char str_by[];
 extern char D_00467DC8[];
@@ -85,7 +85,7 @@ extern "C" char* ChallengeResponseMenu_ChallengeResponseMenu(ChallengeResponseMe
     char* item4 = (char*)&self->mAcceptItem;
     char* item5 = (char*)&self->mDeclineItem;
     cMenu_cMenu(self);
-    VPTR_OF(cMenu, self) = (void**)D_0046D3D0;
+    VPTR_OF(cMenu, self) = (void**)ChallengeResponseMenu_vtbl;
     self->mAcceptScreen = *acceptOwner;
     self->mDeclineScreen = *declineOwner;
     cNullMenuItem_cNullMenuItem((cNullMenuItem*)item0, str_You_ve_been_Challenged);
@@ -533,7 +533,7 @@ extern "C" void cDebugLobbyScreen_declineChallenge(cDebugLobbyScreen* screen);
 /**
  * Handles the debug challenge menu's commands: Accept or Decline.
  *
- * It is the onCommand slot of the challenge menu's vtable D_0046D3D0 (built by
+ * It is the onCommand slot of the challenge menu's vtable ChallengeResponseMenu_vtbl (built by
  * ChallengeResponseMenu_ChallengeResponseMenu). Item ID kItem_Accept calls cDebugLobbyScreen_acceptChallenge with the owner at +0x130,
  * which answers the challenge through LobbyMan_lockChallenge; ID kItem_Decline calls cDebugLobbyScreen_declineChallenge with the owner at +0x134,
  * which declines through LobbyMan_sendDecline.
@@ -2242,7 +2242,7 @@ extern "C" void cMenuItem__cMenuItem(void* item, int flags) __asm__("_$_9cMenuIt
 extern "C" void cMenu__cMenu(void* menu, int flags) __asm__("_$_5cMenu");
 
 /**
- * Destroys the debug lobby's challenge menu (vtable D_0046D3D0, built by ChallengeResponseMenu_ChallengeResponseMenu).
+ * Destroys the debug lobby's challenge menu (vtable ChallengeResponseMenu_vtbl, built by ChallengeResponseMenu_ChallengeResponseMenu).
  *
  * Destroys its six items in reverse order (+0x1C8 Decline, +0x1A4 Accept, +0x18C spacer, +0x170 empty line, +0x154
  * "by", +0x138 "You've been Challenged!") with cMenuItem__cMenuItem (flags 2), then runs cMenu__cMenu with the caller's

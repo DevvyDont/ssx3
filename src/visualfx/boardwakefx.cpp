@@ -45,8 +45,8 @@ struct sVt22_BW {
     sVtEntBW e[22];
 } __attribute__((aligned(8)));
 
-extern const sVt9_BW D_00488DA8;
-extern const sVt22_BW D_00488DF0;
+extern const sVt9_BW cBoardWakeFX_cScriptObject_vtbl;
+extern const sVt22_BW cBoardWakeFX_cRider_vtbl;
 extern char cRider_cScriptObjRider_vtbl[];
 extern char str_WakeLines_cBoardWakeFX[];
 extern char str_WakeVerts_cBoardWakeFX[];
@@ -94,21 +94,21 @@ extern "C" void* cBoardWakeFX_cBoardWakeFX(cBoardWakeFX* self, int inChrg)
         (*(char**)&self->mRider) = (char*)self + 0xC0;
         cRider_cRider((char*)self + 0xC0);
     }
-    self->mRider->mScriptObjectVtbl = (void*)&D_00488DA8;
+    self->mRider->mScriptObjectVtbl = (void*)&cBoardWakeFX_cScriptObject_vtbl;
     self->mRider->mScriptObjRiderVtbl = cRider_cScriptObjRider_vtbl;
-    VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&D_00488DF0;
+    VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&cBoardWakeFX_cRider_vtbl;
     if (inChrg == 0) {
         int vc;
-        vtbl1 = D_00488DA8;
+        vtbl1 = cBoardWakeFX_cScriptObject_vtbl;
         self->mRider->mScriptObjectVtbl = &vtbl1;
         {
             char* vbo = ((char*)self->mRider) - 0xC0;
             vc = (char*)self - vbo;
         }
-        vtbl1.e[1].delta = D_00488DA8.e[1].delta + vc;
-        vtbl2 = D_00488DF0;
+        vtbl1.e[1].delta = cBoardWakeFX_cScriptObject_vtbl.e[1].delta + vc;
+        vtbl2 = cBoardWakeFX_cRider_vtbl;
         VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&vtbl2;
-        vtbl2.e[1].delta = D_00488DF0.e[1].delta + vc;
+        vtbl2.e[1].delta = cBoardWakeFX_cRider_vtbl.e[1].delta + vc;
     }
     sWakeStripBW*& strips = (sWakeStripBW*)self->mWakeLines;
     strips = new (str_WakeLines_cBoardWakeFX, 0, 0) sWakeStripBW[32];
@@ -142,9 +142,9 @@ cVbDtor002DCDA0::~cVbDtor002DCDA0()
 __asm__(".globl cBoardWakeFX__cBoardWakeFX\n.type cBoardWakeFX__cBoardWakeFX,@function\ncBoardWakeFX__cBoardWakeFX = _$_15cVbDtor002DCDA0\n.size cBoardWakeFX__cBoardWakeFX,0x184\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor002DCDA0$13cRiderVbC_bwf = D_00488DA8\n"
+__asm__("_vt$15cVbDtor002DCDA0$13cRiderVbC_bwf = cBoardWakeFX_cScriptObject_vtbl\n"
         "_vt$15cVbDtor002DCDA0$14cRiderVbBC_bwf = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor002DCDA0$12cRiderVb_bwf = D_00488DF0\n"
+        "_vt$15cVbDtor002DCDA0$12cRiderVb_bwf = cBoardWakeFX_cRider_vtbl\n"
         "_$_12cRiderVb_bwf = cRider__cRider\n");
 #endif
 
@@ -1093,8 +1093,8 @@ struct sSprayFxE4A8 {
     sSprayParams* SprayData() { return p2C; }
 };
 
-extern const sVt9_BW D_00488360;
-extern const sVt22_BW D_004883A8;
+extern const sVt9_BW cDynamicSprayFX_cScriptObject_vtbl;
+extern const sVt22_BW cDynamicSprayFX_cRider_vtbl;
 extern char str_DynamicSprayEmitter[];
 extern char str_DynamicSprayData[];
 extern char str_BoneIndicies[];
@@ -1127,22 +1127,22 @@ extern "C" void* cDynamicSprayFX_cDynamicSprayFX(sSprayFxE4A8* self, int inChrg)
         self->vbase = (char*)self + 0x130;
         cRider_cRider((char*)self + 0x130);
     }
-    *(void**)(self->vbase + 0x6E8) = (void*)&D_00488360;
+    *(void**)(self->vbase + 0x6E8) = (void*)&cDynamicSprayFX_cScriptObject_vtbl;
     *(void**)(self->vbase + 0x6D0) = cRider_cScriptObjRider_vtbl;
-    *(void**)(self->vbase + 0x6C0) = (void*)&D_004883A8;
+    *(void**)(self->vbase + 0x6C0) = (void*)&cDynamicSprayFX_cRider_vtbl;
     sEmitterE4A8*& em = self->em;
     if (inChrg == 0) {
         int vc;
-        vtbl1 = D_00488360;
+        vtbl1 = cDynamicSprayFX_cScriptObject_vtbl;
         *(void**)(self->vbase + 0x6E8) = &vtbl1;
         {
             char* vbo = self->vbase - 0x130;
             vc = (char*)self - vbo;
         }
-        vtbl1.e[1].delta = D_00488360.e[1].delta + vc;
-        vtbl2 = D_004883A8;
+        vtbl1.e[1].delta = cDynamicSprayFX_cScriptObject_vtbl.e[1].delta + vc;
+        vtbl2 = cDynamicSprayFX_cRider_vtbl;
         *(void**)(self->vbase + 0x6C0) = &vtbl2;
-        vtbl2.e[1].delta = D_004883A8.e[1].delta + vc;
+        vtbl2.e[1].delta = cDynamicSprayFX_cRider_vtbl.e[1].delta + vc;
     }
     self->i10 = 0;
     self->i14 = 0;
@@ -1765,9 +1765,9 @@ cVbDtor002DF1C8::~cVbDtor002DF1C8()
 __asm__(".globl cDynamicSprayFX__cDynamicSprayFX\n.type cDynamicSprayFX__cDynamicSprayFX,@function\ncDynamicSprayFX__cDynamicSprayFX = _$_15cVbDtor002DF1C8\n.size cDynamicSprayFX__cDynamicSprayFX,0x1E8\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor002DF1C8$13cRiderVbC_bwf = D_00488360\n"
+__asm__("_vt$15cVbDtor002DF1C8$13cRiderVbC_bwf = cDynamicSprayFX_cScriptObject_vtbl\n"
         "_vt$15cVbDtor002DF1C8$14cRiderVbBC_bwf = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor002DF1C8$12cRiderVb_bwf = D_004883A8\n"
+        "_vt$15cVbDtor002DF1C8$12cRiderVb_bwf = cDynamicSprayFX_cRider_vtbl\n"
         "_$_12cRiderVb_bwf = cRider__cRider\n");
 #endif
 
@@ -4258,8 +4258,8 @@ struct sVt22_3680 {
     sVtEnt3680 e[22];
 } __attribute__((aligned(8)));
 
-extern const sVt9_3680 D_004889C8;
-extern const sVt22_3680 D_00488A10;
+extern const sVt9_3680 cPlayerIndicatorFX_cScriptObject_vtbl;
+extern const sVt22_3680 cPlayerIndicatorFX_cRider_vtbl;
 extern char cRider_cScriptObjRider_vtbl[];
 
 struct sWakeFade_3930;
@@ -4285,21 +4285,21 @@ extern "C" void* cPlayerIndicatorFX_cPlayerIndicatorFX(cPlayerIndicatorFX* self,
         (*(char**)&self->mRider) = (char*)self + 0x40;
         cRider_cRider((char*)self + 0x40);
     }
-    self->mRider->mScriptObjectVtbl = (void*)&D_004889C8;
+    self->mRider->mScriptObjectVtbl = (void*)&cPlayerIndicatorFX_cScriptObject_vtbl;
     self->mRider->mScriptObjRiderVtbl = cRider_cScriptObjRider_vtbl;
-    VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&D_00488A10;
+    VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&cPlayerIndicatorFX_cRider_vtbl;
     if (inChrg == 0) {
         int vc;
-        vtbl1 = D_004889C8;
+        vtbl1 = cPlayerIndicatorFX_cScriptObject_vtbl;
         self->mRider->mScriptObjectVtbl = &vtbl1;
         {
             char* vbo = ((char*)self->mRider) - 0x40;
             vc = (char*)self - vbo;
         }
-        vtbl1.e[1].delta = D_004889C8.e[1].delta + vc;
-        vtbl2 = D_00488A10;
+        vtbl1.e[1].delta = cPlayerIndicatorFX_cScriptObject_vtbl.e[1].delta + vc;
+        vtbl2 = cPlayerIndicatorFX_cRider_vtbl;
         VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&vtbl2;
-        vtbl2.e[1].delta = D_00488A10.e[1].delta + vc;
+        vtbl2.e[1].delta = cPlayerIndicatorFX_cRider_vtbl.e[1].delta + vc;
     }
     self->reset();
     return ((void*)self);
@@ -4323,9 +4323,9 @@ cVbDtor002E37D0::~cVbDtor002E37D0()
 __asm__(".globl cPlayerIndicatorFX__cPlayerIndicatorFX\n.type cPlayerIndicatorFX__cPlayerIndicatorFX,@function\ncPlayerIndicatorFX__cPlayerIndicatorFX = _$_15cVbDtor002E37D0\n.size cPlayerIndicatorFX__cPlayerIndicatorFX,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor002E37D0$13cRiderVbC_bwf = D_004889C8\n"
+__asm__("_vt$15cVbDtor002E37D0$13cRiderVbC_bwf = cPlayerIndicatorFX_cScriptObject_vtbl\n"
         "_vt$15cVbDtor002E37D0$14cRiderVbBC_bwf = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor002E37D0$12cRiderVb_bwf = D_00488A10\n"
+        "_vt$15cVbDtor002E37D0$12cRiderVb_bwf = cPlayerIndicatorFX_cRider_vtbl\n"
         "_$_12cRiderVb_bwf = cRider__cRider\n");
 #endif
 
@@ -6230,8 +6230,8 @@ void cSnowFall::readFromReplayFrame(cBxReplayFrame*)
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cSpeedBoostFX_cSpeedBoostFX);
 #ifdef SKIP_ASM
-extern const sVt9_3680 D_00488550;
-extern const sVt22_3680 D_00488598;
+extern const sVt9_3680 cSpeedBoostFX_cScriptObject_vtbl;
+extern const sVt22_3680 cSpeedBoostFX_cRider_vtbl;
 extern char str_cSpeedBoostStreamerFX[];
 extern "C" void cSpeedBoostFX_reset(cSpeedBoostFX* self);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
@@ -6269,21 +6269,21 @@ extern "C" void* cSpeedBoostFX_cSpeedBoostFX(cSpeedBoostFX* self, int inChrg)
         (*(char**)&self->mRider) = (char*)self + 0x3B0;
         cRider_cRider((char*)self + 0x3B0);
     }
-    self->mRider->mScriptObjectVtbl = (void*)&D_00488550;
+    self->mRider->mScriptObjectVtbl = (void*)&cSpeedBoostFX_cScriptObject_vtbl;
     self->mRider->mScriptObjRiderVtbl = cRider_cScriptObjRider_vtbl;
-    VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&D_00488598;
+    VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&cSpeedBoostFX_cRider_vtbl;
     if (inChrg == 0) {
         int vc;
-        vtbl1 = D_00488550;
+        vtbl1 = cSpeedBoostFX_cScriptObject_vtbl;
         self->mRider->mScriptObjectVtbl = &vtbl1;
         {
             char* vbo = ((char*)self->mRider) - 0x3B0;
             vc = (char*)self - vbo;
         }
-        vtbl1.e[1].delta = D_00488550.e[1].delta + vc;
-        vtbl2 = D_00488598;
+        vtbl1.e[1].delta = cSpeedBoostFX_cScriptObject_vtbl.e[1].delta + vc;
+        vtbl2 = cSpeedBoostFX_cRider_vtbl;
         VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&vtbl2;
-        vtbl2.e[1].delta = D_00488598.e[1].delta + vc;
+        vtbl2.e[1].delta = cSpeedBoostFX_cRider_vtbl.e[1].delta + vc;
     }
     new ((char*)&self->mSpeedBoostTrail[0]) sWakeSeg_6320[30];
     sWakePt_6320*& pts = (sWakePt_6320*)self->mStreamBuf;
@@ -6313,9 +6313,9 @@ cVbDtor002E64C0::~cVbDtor002E64C0()
 __asm__(".globl cSpeedBoostFX__cSpeedBoostFX\n.type cSpeedBoostFX__cSpeedBoostFX,@function\ncSpeedBoostFX__cSpeedBoostFX = _$_15cVbDtor002E64C0\n.size cSpeedBoostFX__cSpeedBoostFX,0x17C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor002E64C0$13cRiderVbC_bwf = D_00488550\n"
+__asm__("_vt$15cVbDtor002E64C0$13cRiderVbC_bwf = cSpeedBoostFX_cScriptObject_vtbl\n"
         "_vt$15cVbDtor002E64C0$14cRiderVbBC_bwf = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor002E64C0$12cRiderVb_bwf = D_00488598\n"
+        "_vt$15cVbDtor002E64C0$12cRiderVb_bwf = cSpeedBoostFX_cRider_vtbl\n"
         "_$_12cRiderVb_bwf = cRider__cRider\n");
 #endif
 

@@ -34,9 +34,9 @@ __asm__(".globl cAngerFX_cAngerFX\n.type cAngerFX_cAngerFX,@function\ncAngerFX_c
 
 // PORT: the retail names of the vtables and dtors g++ references here.
 __asm__("__12cRiderVb_agf = cRider_cRider\n"
-        "_vt$12cAngerFX_ang$13cRiderVbC_agf = D_00488AC0\n"
+        "_vt$12cAngerFX_ang$13cRiderVbC_agf = cAngerFX_cScriptObject_vtbl\n"
         "_vt$12cAngerFX_ang$14cRiderVbBC_agf = cRider_cScriptObjRider_vtbl\n"
-        "_vt$12cAngerFX_ang$12cRiderVb_agf = D_00488B08\n");
+        "_vt$12cAngerFX_ang$12cRiderVb_agf = cAngerFX_cRider_vtbl\n");
 #endif
 
 //100%
@@ -58,9 +58,9 @@ cVbDtor002D4A70::~cVbDtor002D4A70()
 __asm__(".globl cAngerFX__cAngerFX\n.type cAngerFX__cAngerFX,@function\ncAngerFX__cAngerFX = _$_15cVbDtor002D4A70\n.size cAngerFX__cAngerFX,0x170\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor002D4A70$13cRiderVbC_agf = D_00488AC0\n"
+__asm__("_vt$15cVbDtor002D4A70$13cRiderVbC_agf = cAngerFX_cScriptObject_vtbl\n"
         "_vt$15cVbDtor002D4A70$14cRiderVbBC_agf = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor002D4A70$12cRiderVb_agf = D_00488B08\n"
+        "_vt$15cVbDtor002D4A70$12cRiderVb_agf = cAngerFX_cRider_vtbl\n"
         "_$_12cRiderVb_agf = cRider__cRider\n");
 #endif
 

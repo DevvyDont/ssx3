@@ -39,7 +39,7 @@ enum eSOUNDMANAGER_SETMODE {
 struct cSoundSys {
     cPS2SoundManager* pManager; // 0x0 [O] cSoundSys::pManager (On Tour type cSoundManager*); [R] ctor = cSoundManager::Construct() (cSoundManager_Construct, a cPS2SoundManager) and calls its Init; dtor calls its Shutdown and deletes it; [U] SetMode (cSoundSys_SetMode) calls its slot 2
     //   the vptr 0x4 [R] cSoundSys_vtbl (ctor/dtor); the classes that have it as a virtual base point it at their own
-    //       copies (e.g. D_00483A60 in cBankSys)
+    //       copies (e.g. cBankSys_cSoundSys_vtbl in cBankSys)
 
     // Methods bound to their retail symbols by asm labels; the virtuals in cSoundSys_vtbl's slot order.
     cSoundSys(int audioMode) __asm__("cSoundSys_cSoundSys");

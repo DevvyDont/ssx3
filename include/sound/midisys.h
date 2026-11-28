@@ -9,7 +9,7 @@
 // Non-virtual part 0x14 [R]: the ctor (cMidiSys_cMidiSys, 0x2A8140; the
 // preview names its dtor cMidiSys__cMidiSys cMidiSys::<virtual slot 1>) puts cSoundSys at this + 0x14 and cBankManager at
 // this + 0x1C in a complete cMidiSys, calls cBankSys_cBankSys(this, 0, ...) and stores cBankSys_vtbl at 0xC (cBankSys's
-// vtable; cMidiSys's own dtor sits in its virtual-base tables D_004839F0 / D_00483A10). The struct below is the
+// vtable; cMidiSys's own dtor sits in its virtual-base tables cMidiSys_cSoundSys_vtbl / cMidiSys_cBankManager_vtbl). The struct below is the
 // NON-VIRTUAL part: cCrowdSys (sound/crowdsys.h) and so cSSXAudio start with it. The ctor stores the instance in
 // cMidiSys_instance (EA name unknown).
 //

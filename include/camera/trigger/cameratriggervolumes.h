@@ -7,7 +7,7 @@
 // slots 1-5 are the cCTObject accessors pos / heading / pitch / roll / scale (all inline in EA's headers; retail keeps
 // out-of-line copies cCTObject_pos__FPv .. cCTObject_scale__FPv at 0x176440-0x176460).
 //   cCTObject (0x28)                 Pos, Heading, Pitch, Roll, Scale; vptr at 0x24
-//    +- cCTVolume (0x2C)             + Type (eCTVolumeType); vtable D_0045C3A0 (slots 6-7 __pure_virtual)
+//    +- cCTVolume (0x2C)             + Type (eCTVolumeType); vtable cCTVolume_vtbl (slots 6-7 __pure_virtual)
 //    |   +- cCTVolumeEllipse (0x2C)  "Camera Sphere Trigger", Type 0 (eCTVolumeEllipse); vtable cCTVolumeEllipse_vtbl
 //    |   +- cCTVolumeBox (0x2C)      "Camera Box Trigger", Type 1 (not in this header)
 //    +- cCTBoundObj (0x2C)           + Type (eCTBoundObjType), slot 6 limitPoint (no retail vtable of its own)
@@ -20,7 +20,7 @@
 // get_cCTVolumeEllipse 0x172FE0 reads it; boundBox 0x1721C0, containsPoint 0x172278; ctor copy 0x1764E8, uncalled).
 //
 // Real C++ classes (`#pragma interface`; the equates after the classes bind g++'s vtable names to the retail tables;
-// cCTVolume's D_0045C3A0 is not equated, and cCTBoundObj has no retail table: both are only ever inline bases).
+// cCTVolume's cCTVolume_vtbl is not equated, and cCTBoundObj has no retail table: both are only ever inline bases).
 // Retail builds every shape inline (the get_* factories) and keeps out-of-line copies of the inline ctors; those and
 // the factories' construction are written with the views in camera/trigger/cameratriggerfactory.cpp.
 // Member names, types and order are On Tour's (offsets equal retail's). Evidence tags:
@@ -76,15 +76,15 @@ enum eCTBoundObjType {
     eCTBoundObjEllipse = 0, eCTBoundObjBox = 1, eCTBoundObjLine = 2, eCTBoundObjPoint = 3, eCTBoundObjNum = 4
 };
 
-// Vtable D_0045C3A0 (slots 6 boundBox and 7 containsPoint __pure_virtual, slot 8 cCTVolume_getBoundaryPointClosestTo).
-// [R] cCTVolume_cCTVolume (uncalled ctor copy): the cCTObject defaults, cCTObject_vtbl then D_0045C3A0; it leaves Type
+// Vtable cCTVolume_vtbl (slots 6 boundBox and 7 containsPoint __pure_virtual, slot 8 cCTVolume_getBoundaryPointClosestTo).
+// [R] cCTVolume_cCTVolume (uncalled ctor copy): the cCTObject defaults, cCTObject_vtbl then cCTVolume_vtbl; it leaves Type
 // unset. [Staged by views group A.]
 struct cCTVolume : cCTObject {
     // inherited from cCTObject (0x00-0x27): Pos, Heading, Pitch, Roll, Scale (the defaults), the vptr (0x24: [R]
-    // cCTObject_vtbl, then D_0045C3A0 in cCTVolume_cCTVolume)
+    // cCTObject_vtbl, then cCTVolume_vtbl in cCTVolume_cCTVolume)
     int Type;                   // 0x28 [O] eCTVolumeType; [R] the subclass ctors store it (ellipse 0, box 1)
 
-    // The cCTVolume virtuals (slots 6-8; 6 and 7 are __pure_virtual in D_0045C3A0).
+    // The cCTVolume virtuals (slots 6-8; 6 and 7 are __pure_virtual in cCTVolume_vtbl).
     virtual tBoundBox boundBox() = 0;
     virtual bool containsPoint(t4Vector* point) = 0;
     virtual t4Vector getBoundaryPointClosestTo(t4Vector* pos, float step)

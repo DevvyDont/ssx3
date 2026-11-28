@@ -38,8 +38,8 @@ struct sBTVt22 {
     sBTVtEnt e[22];
 } __attribute__((aligned(8)));
 
-extern const sBTVt9 D_00488BB8;
-extern const sBTVt22 D_00488C00;
+extern const sBTVt9 cBoardTrailFX_cScriptObject_vtbl;
+extern const sBTVt22 cBoardTrailFX_cRider_vtbl;
 
 struct sBTTrailVtx {
     float v[12];
@@ -66,21 +66,21 @@ void* cBoardTrailFX::initialize(int inChrg)
         (*(char**)&mRider) = (char*)this + 0xF0;
         cRider_cRider((char*)this + 0xF0);
     }
-    mRider->mScriptObjectVtbl = (void*)(&D_00488BB8);
+    mRider->mScriptObjectVtbl = (void*)(&cBoardTrailFX_cScriptObject_vtbl);
     mRider->mScriptObjRiderVtbl = cRider_cScriptObjRider_vtbl;
-    VPTR_AT(mRider, sizeof(cRiderState)) = (void**)&D_00488C00;
+    VPTR_AT(mRider, sizeof(cRiderState)) = (void**)&cBoardTrailFX_cRider_vtbl;
     if (inChrg == 0) {
         int vc;
-        sBTVt9 vtbl1 = D_00488BB8;
+        sBTVt9 vtbl1 = cBoardTrailFX_cScriptObject_vtbl;
         mRider->mScriptObjectVtbl = &vtbl1;
         {
             char* vbo = ((char*)mRider) - 0xF0;
             vc = (char*)this - vbo;
         }
-        vtbl1.e[1].delta = D_00488BB8.e[1].delta + vc;
-        sBTVt22 vtbl2 = D_00488C00;
+        vtbl1.e[1].delta = cBoardTrailFX_cScriptObject_vtbl.e[1].delta + vc;
+        sBTVt22 vtbl2 = cBoardTrailFX_cRider_vtbl;
         VPTR_AT(mRider, sizeof(cRiderState)) = (void**)&vtbl2;
-        vtbl2.e[1].delta = D_00488C00.e[1].delta + vc;
+        vtbl2.e[1].delta = cBoardTrailFX_cRider_vtbl.e[1].delta + vc;
     }
     CurSliceCap = 0;
     short neg = -1;
@@ -120,9 +120,9 @@ cVbDtor002E83F0::~cVbDtor002E83F0()
 __asm__(".globl cBoardTrailFX__cBoardTrailFX\n.type cBoardTrailFX__cBoardTrailFX,@function\ncBoardTrailFX__cBoardTrailFX = _$_15cVbDtor002E83F0\n.size cBoardTrailFX__cBoardTrailFX,0x170\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor002E83F0$13cRiderVbC_btf = D_00488BB8\n"
+__asm__("_vt$15cVbDtor002E83F0$13cRiderVbC_btf = cBoardTrailFX_cScriptObject_vtbl\n"
         "_vt$15cVbDtor002E83F0$14cRiderVbBC_btf = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor002E83F0$12cRiderVb_btf = D_00488C00\n"
+        "_vt$15cVbDtor002E83F0$12cRiderVb_btf = cBoardTrailFX_cRider_vtbl\n"
         "_$_12cRiderVb_btf = cRider__cRider\n");
 #endif
 
@@ -1309,9 +1309,9 @@ __asm__("__12cRiderVb_btf = cRider_cRider\n");
 __asm__(".globl cTrickBoostFX_cTrickBoostFX\n.type cTrickBoostFX_cTrickBoostFX,@function\ncTrickBoostFX_cTrickBoostFX = __11cBtf_2EAAE0i\n.size cTrickBoostFX_cTrickBoostFX,0x180\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$11cBtf_2EAAE0$13cRiderVbC_btf = D_00488458\n"
+__asm__("_vt$11cBtf_2EAAE0$13cRiderVbC_btf = cTrickBoostFX_cScriptObject_vtbl\n"
         "_vt$11cBtf_2EAAE0$14cRiderVbBC_btf = cRider_cScriptObjRider_vtbl\n"
-        "_vt$11cBtf_2EAAE0$12cRiderVb_btf = D_004884A0\n");
+        "_vt$11cBtf_2EAAE0$12cRiderVb_btf = cTrickBoostFX_cRider_vtbl\n");
 #endif
 
 //100%
@@ -1333,9 +1333,9 @@ cVbDtor002EAC60::~cVbDtor002EAC60()
 __asm__(".globl cTrickBoostFX__cTrickBoostFX\n.type cTrickBoostFX__cTrickBoostFX,@function\ncTrickBoostFX__cTrickBoostFX = _$_15cVbDtor002EAC60\n.size cTrickBoostFX__cTrickBoostFX,0x15C\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor002EAC60$13cRiderVbC_btf = D_00488458\n"
+__asm__("_vt$15cVbDtor002EAC60$13cRiderVbC_btf = cTrickBoostFX_cScriptObject_vtbl\n"
         "_vt$15cVbDtor002EAC60$14cRiderVbBC_btf = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor002EAC60$12cRiderVb_btf = D_004884A0\n"
+        "_vt$15cVbDtor002EAC60$12cRiderVb_btf = cTrickBoostFX_cRider_vtbl\n"
         "_$_12cRiderVb_btf = cRider__cRider\n");
 #endif
 

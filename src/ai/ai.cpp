@@ -815,9 +815,9 @@ struct sVEntry_MR { short delta; short index; void* fn; };
 struct sVtbl9_MR { sVEntry_MR e[9]; } __attribute__((aligned(8)));
 struct sVtbl22_MR { sVEntry_MR e[22]; } __attribute__((aligned(8)));
 
-extern const sVtbl9_MR D_00458240;
+extern const sVtbl9_MR cMissionRider_cScriptObject_vtbl;
 extern char cRider_cScriptObjRider_vtbl[];
-extern const sVtbl22_MR D_00458288;
+extern const sVtbl22_MR cMissionRider_cRider_vtbl;
 extern char cPlayer_vtbl[];
 
 // PORT: g++ 2.95 most-derived constructor of a class deriving virtually from cRider (vbase at +0xE10,
@@ -864,20 +864,20 @@ static inline char* cMissionRider_ctor(char* vself, int inChrg)
         cRider_cRider(vb);
     }
     cPlayer_cPlayer(self, 0);
-    self->mRider->mScriptObjectVtbl = (void*)(&D_00458240);
+    self->mRider->mScriptObjectVtbl = (void*)(&cMissionRider_cScriptObject_vtbl);
     self->mRider->mScriptObjRiderVtbl = cRider_cScriptObjRider_vtbl;
-    VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)(&D_00458288);
+    VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)(&cMissionRider_cRider_vtbl);
     self->mVtbl = (void**)cPlayer_vtbl;
     if (!inChrg)
     {
-        sVtbl9_MR t1 = D_00458240;
+        sVtbl9_MR t1 = cMissionRider_cScriptObject_vtbl;
         self->mRider->mScriptObjectVtbl = &t1;
         char* base = (char*)self->mRider - 0xE10;
         int d = ((char*)self) - base;
-        t1.e[1].delta = D_00458240.e[1].delta + d;
-        sVtbl22_MR t2 = D_00458288;
+        t1.e[1].delta = cMissionRider_cScriptObject_vtbl.e[1].delta + d;
+        sVtbl22_MR t2 = cMissionRider_cRider_vtbl;
         VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&t2;
-        t2.e[1].delta = D_00458288.e[1].delta + d;
+        t2.e[1].delta = cMissionRider_cRider_vtbl.e[1].delta + d;
     }
     return ((char*)self);
 }
@@ -9684,9 +9684,9 @@ struct sVEntry_136980 { short delta; short index; void* fn; };
 struct sVtbl9_136980 { sVEntry_136980 e[9]; } __attribute__((aligned(8)));
 struct sVtbl22_136980 { sVEntry_136980 e[22]; } __attribute__((aligned(8)));
 
-extern const sVtbl9_136980 D_004597B0;
+extern const sVtbl9_136980 cWipeoutMotion_cScriptObject_vtbl;
 extern char cRider_cScriptObjRider_vtbl[];
-extern const sVtbl22_136980 D_004597F8;
+extern const sVtbl22_136980 cWipeoutMotion_cRider_vtbl;
 
 /**
  * Constructs the wipeout motion part, building the shared cRider first when it is the complete object.
@@ -9709,19 +9709,19 @@ extern "C" void* cWipeoutMotion_cWipeoutMotion(cWipeoutMotion* self, int inChrg)
         self->mRider = vb;
         cRider_cRider(vb);
     }
-    self->mRider->mScriptObjectVtbl = (void*)&D_004597B0;
+    self->mRider->mScriptObjectVtbl = (void*)&cWipeoutMotion_cScriptObject_vtbl;
     self->mRider->mScriptObjRiderVtbl = cRider_cScriptObjRider_vtbl;
-    VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&D_004597F8;
+    VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&cWipeoutMotion_cRider_vtbl;
     if (!inChrg)
     {
-        sVtbl9_136980 scriptVtbl = D_004597B0;
+        sVtbl9_136980 scriptVtbl = cWipeoutMotion_cScriptObject_vtbl;
         self->mRider->mScriptObjectVtbl = &scriptVtbl;
         char* base = (char*)self->mRider - 0x70;
         int thisDelta = (char*)self - base;
-        scriptVtbl.e[1].delta = D_004597B0.e[1].delta + thisDelta;
-        sVtbl22_136980 riderVtbl = D_004597F8;
+        scriptVtbl.e[1].delta = cWipeoutMotion_cScriptObject_vtbl.e[1].delta + thisDelta;
+        sVtbl22_136980 riderVtbl = cWipeoutMotion_cRider_vtbl;
         VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&riderVtbl;
-        riderVtbl.e[1].delta = D_004597F8.e[1].delta + thisDelta;
+        riderVtbl.e[1].delta = cWipeoutMotion_cRider_vtbl.e[1].delta + thisDelta;
     }
     self->BoardSphereTree = 0;
     return ((void*)self);
@@ -9752,9 +9752,9 @@ cVbDtor00136AD0::~cVbDtor00136AD0()
 __asm__(".globl cWipeoutMotion__cWipeoutMotion\n.type cWipeoutMotion__cWipeoutMotion,@function\ncWipeoutMotion__cWipeoutMotion = _$_15cVbDtor00136AD0\n.size cWipeoutMotion__cWipeoutMotion,0x170\n");
 
 // PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor00136AD0$12cRiderVbC_ai = D_004597B0\n"
+__asm__("_vt$15cVbDtor00136AD0$12cRiderVbC_ai = cWipeoutMotion_cScriptObject_vtbl\n"
         "_vt$15cVbDtor00136AD0$13cRiderVbBC_ai = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor00136AD0$11cRiderVb_ai = D_004597F8\n"
+        "_vt$15cVbDtor00136AD0$11cRiderVb_ai = cWipeoutMotion_cRider_vtbl\n"
         "_$_17cVbMember00136AD0 = cRiderSphereTree__cRiderSphereTree\n"
         "_$_11cRiderVb_ai = cRider__cRider\n");
 #endif

@@ -2272,9 +2272,9 @@ extern "C" void cScriptObjEvent_cScriptObjEvent(void* self);
 extern "C" void cScriptAnimBankManager_cScriptAnimBankManager(void* self, int flags, int a2, int a3);
 extern "C" void cScriptSoundBankManager_cScriptSoundBankManager(void* self, int flags, int a2, int a3);
 void cScriptObjCameraManager_SetViewIndex(void* self, int i);
-extern void* D_00482100[];
-extern void* D_004821A0[];
-extern void* D_00482168[];
+extern void* cSSXScriptEngine_cInSeqComm_vtbl[];
+extern void* cSSXScriptEngine_cVidEngine_vtbl[];
+extern void* cSSXScriptEngine_cDataManager_vtbl[];
 extern void* cSSXScriptEngine_vtbl[];
 extern void* D_004A34B0;
 
@@ -2299,9 +2299,9 @@ extern "C" cSSXScriptEngine* cSSXScriptEngine_cSSXScriptEngine(cSSXScriptEngine*
     cBXScriptEngine_cBXScriptEngine(self);
     cVidEngine_cVidEngine(&self->mpPlayer);
     cDataManager_cDataManager((cDataManager*)(&self->mMaxDataInstances), 0, 0x100);
-    self->mInSeqCommVtbl = D_00482100;
-    self->mVidEngineVtbl = D_004821A0;
-    self->mDataManagerVtbl = D_00482168;
+    self->mInSeqCommVtbl = cSSXScriptEngine_cInSeqComm_vtbl;
+    self->mVidEngineVtbl = cSSXScriptEngine_cVidEngine_vtbl;
+    self->mDataManagerVtbl = cSSXScriptEngine_cDataManager_vtbl;
     self->mVtbl = cSSXScriptEngine_vtbl;
     new (self->mObjectCameraManager) cScriptObjCameraManagerCtor[2];
     cScriptObjGS_cScriptObjGS(&self->mObjectGameState);
@@ -2362,9 +2362,9 @@ extern "C" void cBXScriptEngine__cBXScriptEngine(void* self, int flags);
 // Script manager destructor: members in reverse order, then the base.
 extern "C" void cSSXScriptEngine__cSSXScriptEngine(cSSXScriptEngine* self, int flags)
 {
-    self->mInSeqCommVtbl = D_00482100;
-    self->mVidEngineVtbl = D_004821A0;
-    self->mDataManagerVtbl = D_00482168;
+    self->mInSeqCommVtbl = cSSXScriptEngine_cInSeqComm_vtbl;
+    self->mVidEngineVtbl = cSSXScriptEngine_cVidEngine_vtbl;
+    self->mDataManagerVtbl = cSSXScriptEngine_cDataManager_vtbl;
     self->mVtbl = cSSXScriptEngine_vtbl;
     if (self->mpMasterTableHeader != 0) {
         self->DeInitOnce();

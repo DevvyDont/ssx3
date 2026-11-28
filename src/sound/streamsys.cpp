@@ -676,8 +676,8 @@ struct sSsVtblAA490 {
 struct sSsVtblBA490 {
     sSsVEntryA490 e[7];
 } __attribute__((aligned(8)));
-extern const sSsVtblAA490 D_00483998;
-extern const sSsVtblBA490 D_004839B8;
+extern const sSsVtblAA490 cStreamSys_cSoundSys_vtbl;
+extern const sSsVtblBA490 cStreamSys_cBankManager_vtbl;
 
 // A complete cStreamSys (the in-charge ctor builds it): g++ 2.95 puts the virtual bases after the non-virtual part.
 struct cStreamSysComplete {
@@ -707,21 +707,21 @@ extern "C" cStreamSys* cStreamSys_cStreamSys(cStreamSys* self, int inchrg, int b
         cSoundSys_cSoundSys(&complete->mSoundSys, heap);
         cBankManager_cBankManager(self->mpVBankManager, 0, banks, heap);
     }
-    VPTR_OF(cSoundSys, self->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&D_00483998;
+    VPTR_OF(cSoundSys, self->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&cStreamSys_cSoundSys_vtbl;
     self->mpVBankManager->BankMonitor.mVtbl = cBankMonitor_vtbl;
-    self->mpVBankManager->mVtbl = (void**)&D_004839B8;
+    self->mpVBankManager->mVtbl = (void**)&cStreamSys_cBankManager_vtbl;
     if (!inchrg) {
         // PORT: g++ 2.95 virtual-base this-adjust fix-ups (copied vtables on the stack), written out by hand.
-        sSsVtblAA490 vtCopyA = D_00483998;
+        sSsVtblAA490 vtCopyA = cStreamSys_cSoundSys_vtbl;
         VPTR_OF(cSoundSys, self->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&vtCopyA;
         char* base1 = (char*)self->mpVBankManager->BankMonitor.mpVSoundSys - 0xC;
         int adjustA = (char*)self - base1;
-        vtCopyA.e[1].delta = D_00483998.e[1].delta + adjustA;
-        sSsVtblBA490 vtCopyB = D_004839B8;
+        vtCopyA.e[1].delta = cStreamSys_cSoundSys_vtbl.e[1].delta + adjustA;
+        sSsVtblBA490 vtCopyB = cStreamSys_cBankManager_vtbl;
         self->mpVBankManager->mVtbl = (void**)&vtCopyB;
         char* base2 = (char*)self->mpVBankManager - 0x14;
         int adjustB = (char*)self - base2;
-        vtCopyB.e[1].delta = D_004839B8.e[1].delta + adjustB;
+        vtCopyB.e[1].delta = cStreamSys_cBankManager_vtbl.e[1].delta + adjustB;
     }
     self->mNumStreams = count;
     self->mStreamInstance = (cStreamInstance**)new (str_StreamArray, 0, 0) void*[count];
@@ -753,8 +753,8 @@ struct sSsVtblBA648 {
     sSsVEntryA648 e[7];
 } __attribute__((aligned(8)));
 // Views of the vtables cStreamSys_cStreamSys (earlier in this unit) declares with its own types.
-extern const sSsVtblAA648 D_00483998_A648 __asm__("D_00483998");
-extern const sSsVtblBA648 D_004839B8_A648 __asm__("D_004839B8");
+extern const sSsVtblAA648 cStreamSys_cSoundSys_vtbl_A648 __asm__("cStreamSys_cSoundSys_vtbl");
+extern const sSsVtblBA648 cStreamSys_cBankManager_vtbl_A648 __asm__("cStreamSys_cBankManager_vtbl");
 
 /**
  * Destroys the stream system: re-installs its vtables, destroys every stream instance and frees the array; with bit 1
@@ -769,20 +769,20 @@ extern const sSsVtblBA648 D_004839B8_A648 __asm__("D_004839B8");
 // PORT: g++ 2.95 virtual-base destruction with stack vtable this-adjust fix-ups, written out by hand.
 extern "C" void cStreamSys__cStreamSys(cStreamSys* streamSysObj, int flags)
 {
-    VPTR_OF(cSoundSys, streamSysObj->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&D_00483998_A648;
+    VPTR_OF(cSoundSys, streamSysObj->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&cStreamSys_cSoundSys_vtbl_A648;
     streamSysObj->mpVBankManager->BankMonitor.mVtbl = cBankMonitor_vtbl;
-    streamSysObj->mpVBankManager->mVtbl = (void**)&D_004839B8_A648;
+    streamSysObj->mpVBankManager->mVtbl = (void**)&cStreamSys_cBankManager_vtbl_A648;
     if (flags == 0) {
-        sSsVtblAA648 soundSysVtbl = D_00483998_A648;
+        sSsVtblAA648 soundSysVtbl = cStreamSys_cSoundSys_vtbl_A648;
         VPTR_OF(cSoundSys, streamSysObj->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&soundSysVtbl;
         char* base1 = (char*)streamSysObj->mpVBankManager->BankMonitor.mpVSoundSys - 0xC;
         int soundSysDelta = ((char*)streamSysObj) - base1;
-        soundSysVtbl.e[1].delta = D_00483998_A648.e[1].delta + soundSysDelta;
-        sSsVtblBA648 bankMgrVtbl = D_004839B8_A648;
+        soundSysVtbl.e[1].delta = cStreamSys_cSoundSys_vtbl_A648.e[1].delta + soundSysDelta;
+        sSsVtblBA648 bankMgrVtbl = cStreamSys_cBankManager_vtbl_A648;
         streamSysObj->mpVBankManager->mVtbl = (void**)&bankMgrVtbl;
         char* base2 = (char*)streamSysObj->mpVBankManager - 0x14;
         int bankMgrDelta = ((char*)streamSysObj) - base2;
-        bankMgrVtbl.e[1].delta = D_004839B8_A648.e[1].delta + bankMgrDelta;
+        bankMgrVtbl.e[1].delta = cStreamSys_cBankManager_vtbl_A648.e[1].delta + bankMgrDelta;
     }
     for (int i = 0; i < streamSysObj->mNumStreams; i++) {
         cStreamInstance* streamInst = streamSysObj->mStreamInstance[i];
@@ -1413,9 +1413,9 @@ struct sSsVtblBB200 {
 struct sSsVtblCB200 {
     sSsVEntryB200 e[7];
 } __attribute__((aligned(8)));
-extern const sSsVtblAB200 D_004837D8_B200 __asm__("D_004837D8");
-extern const sSsVtblBB200 D_00483760_B200 __asm__("D_00483760");
-extern const sSsVtblCB200 D_004837A0_B200 __asm__("D_004837A0");
+extern const sSsVtblAB200 cController_cSoundSys_vtbl_B200 __asm__("cController_cSoundSys_vtbl");
+extern const sSsVtblBB200 cController_cBankMonitor_vtbl_B200 __asm__("cController_cBankMonitor_vtbl");
+extern const sSsVtblCB200 cController_cBankManager_vtbl_B200 __asm__("cController_cBankManager_vtbl");
 
 // A complete cController (the in-charge ctor builds it): g++ 2.95 puts the virtual bases after the non-virtual part.
 struct cControllerComplete {
@@ -1431,8 +1431,8 @@ struct cControllerComplete {
  *
  * With @p embedded set it wires the virtual-base pointers inside the object and constructs cSoundSys (at +0x5728),
  * cBankManager (+0x5730) and cStreamSys (+0x6200). Then cCrowdSys_cCrowdSys, the music system (cMusicSys_cMusicSys on
- * MusicSys) and cSpeechSys_cSpeechSys (SpeechSys) run, and the cController vtables D_004837D8, D_00483760 and
- * D_004837A0 are installed on the bases (temporary copies with adjusted deltas when not complete). Finally the primary
+ * MusicSys) and cSpeechSys_cSpeechSys (SpeechSys) run, and the cController vtables cController_cSoundSys_vtbl, cController_cBankMonitor_vtbl and
+ * cController_cBankManager_vtbl are installed on the bases (temporary copies with adjusted deltas when not complete). Finally the primary
  * vtables cMusicSys_vtbl, cSpeechSys_vtbl and cCrowdSys_vtbl are stored and execFlag is cleared.
  *
  * @param embedded  nonzero to also construct the virtual bases (the in-charge flag)
@@ -1458,25 +1458,25 @@ extern "C" char* cController_cController(cController* self, int embedded, int ma
     cCrowdSys_cCrowdSys(((char*)self), 0, maxBanks, maxStreams, heap);
     cMusicSys_cMusicSys(&self->MusicSys, 0, maxBanks, maxStreams, heap);
     cSpeechSys_cSpeechSys(&self->SpeechSys, 0, maxBanks, maxStreams, heap);
-    VPTR_OF(cSoundSys, self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&D_004837D8_B200;
-    self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mVtbl = (void**)&D_00483760_B200;
-    self->MusicSys.mpVStreamSys->mpVBankManager->mVtbl = (void**)&D_004837A0_B200;
+    VPTR_OF(cSoundSys, self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&cController_cSoundSys_vtbl_B200;
+    self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mVtbl = (void**)&cController_cBankMonitor_vtbl_B200;
+    self->MusicSys.mpVStreamSys->mpVBankManager->mVtbl = (void**)&cController_cBankManager_vtbl_B200;
     if (embedded == 0) {
-        sSsVtblAB200 soundSysVtbl = D_004837D8_B200;
+        sSsVtblAB200 soundSysVtbl = cController_cSoundSys_vtbl_B200;
         VPTR_OF(cSoundSys, self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys) =
             (void**)&soundSysVtbl;
         char* base1 = (char*)self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys - 0x5728;
         int soundSysDelta = ((char*)self) - base1;
-        soundSysVtbl.e[1].delta = D_004837D8_B200.e[1].delta + soundSysDelta;
-        sSsVtblBB200 monitorVtbl = D_00483760_B200;
+        soundSysVtbl.e[1].delta = cController_cSoundSys_vtbl_B200.e[1].delta + soundSysDelta;
+        sSsVtblBB200 monitorVtbl = cController_cBankMonitor_vtbl_B200;
         self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mVtbl = (void**)&monitorVtbl;
         char* base2 = (char*)self->MusicSys.mpVStreamSys->mpVBankManager - 0x5730;
         int bankMgrDelta = ((char*)self) - base2;
-        monitorVtbl.e[1].delta = D_00483760_B200.e[1].delta + bankMgrDelta;
-        monitorVtbl.e[5].delta = D_00483760_B200.e[5].delta + bankMgrDelta;
-        sSsVtblCB200 bankMgrVtbl = D_004837A0_B200;
+        monitorVtbl.e[1].delta = cController_cBankMonitor_vtbl_B200.e[1].delta + bankMgrDelta;
+        monitorVtbl.e[5].delta = cController_cBankMonitor_vtbl_B200.e[5].delta + bankMgrDelta;
+        sSsVtblCB200 bankMgrVtbl = cController_cBankManager_vtbl_B200;
         self->MusicSys.mpVStreamSys->mpVBankManager->mVtbl = (void**)&bankMgrVtbl;
-        bankMgrVtbl.e[1].delta = D_004837A0_B200.e[1].delta + bankMgrDelta;
+        bankMgrVtbl.e[1].delta = cController_cBankManager_vtbl_B200.e[1].delta + bankMgrDelta;
     }
     self->MusicSys.mVtbl = cMusicSys_vtbl;
     self->SpeechSys.mVtbl = cSpeechSys_vtbl;
@@ -1514,9 +1514,9 @@ struct sSsVtblBB478 {
 struct sSsVtblCB478 {
     sSsVEntryB478 e[7];
 } __attribute__((aligned(8)));
-extern const sSsVtblAB478 D_004837D8;
-extern const sSsVtblBB478 D_00483760;
-extern const sSsVtblCB478 D_004837A0;
+extern const sSsVtblAB478 cController_cSoundSys_vtbl;
+extern const sSsVtblBB478 cController_cBankMonitor_vtbl;
+extern const sSsVtblCB478 cController_cBankManager_vtbl;
 
 /**
  * Destroys the sound controller and its bank, stream and monitor sub-systems.
@@ -1537,25 +1537,25 @@ extern "C" void cController__cController(cController* self, int flags)
     self->MusicSys.mVtbl = cMusicSys_vtbl;
     self->SpeechSys.mVtbl = cSpeechSys_vtbl;
     self->mVtbl = cCrowdSys_vtbl;
-    VPTR_OF(cSoundSys, self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&D_004837D8;
-    self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mVtbl = (void**)&D_00483760;
-    self->MusicSys.mpVStreamSys->mpVBankManager->mVtbl = (void**)&D_004837A0;
+    VPTR_OF(cSoundSys, self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&cController_cSoundSys_vtbl;
+    self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mVtbl = (void**)&cController_cBankMonitor_vtbl;
+    self->MusicSys.mpVStreamSys->mpVBankManager->mVtbl = (void**)&cController_cBankManager_vtbl;
     if (flags == 0) {
-        sSsVtblAB478 soundSysVtbl = D_004837D8;
+        sSsVtblAB478 soundSysVtbl = cController_cSoundSys_vtbl;
         VPTR_OF(cSoundSys, self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys) =
             (void**)&soundSysVtbl;
         char* base1 = (char*)self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys - 0x5728;
         int soundSysAdjust = ((char*)self) - base1;
-        soundSysVtbl.e[1].delta = D_004837D8.e[1].delta + soundSysAdjust;
-        sSsVtblBB478 bankMonitorVtbl = D_00483760;
+        soundSysVtbl.e[1].delta = cController_cSoundSys_vtbl.e[1].delta + soundSysAdjust;
+        sSsVtblBB478 bankMonitorVtbl = cController_cBankMonitor_vtbl;
         self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mVtbl = (void**)&bankMonitorVtbl;
         char* base2 = (char*)self->MusicSys.mpVStreamSys->mpVBankManager - 0x5730;
         int bankMgrAdjust = ((char*)self) - base2;
-        bankMonitorVtbl.e[1].delta = D_00483760.e[1].delta + bankMgrAdjust;
-        bankMonitorVtbl.e[5].delta = D_00483760.e[5].delta + bankMgrAdjust;
-        sSsVtblCB478 bankMgrVtbl = D_004837A0;
+        bankMonitorVtbl.e[1].delta = cController_cBankMonitor_vtbl.e[1].delta + bankMgrAdjust;
+        bankMonitorVtbl.e[5].delta = cController_cBankMonitor_vtbl.e[5].delta + bankMgrAdjust;
+        sSsVtblCB478 bankMgrVtbl = cController_cBankManager_vtbl;
         self->MusicSys.mpVStreamSys->mpVBankManager->mVtbl = (void**)&bankMgrVtbl;
-        bankMgrVtbl.e[1].delta = D_004837A0.e[1].delta + bankMgrAdjust;
+        bankMgrVtbl.e[1].delta = cController_cBankManager_vtbl.e[1].delta + bankMgrAdjust;
     }
     cSpeechSys__cSpeechSys(bank, 0);
     cMusicSys__cMusicSys(mon, 0);
