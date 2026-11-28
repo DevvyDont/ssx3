@@ -657,7 +657,7 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_getTotalNumSongs__FPv);
  */
 int cBERewardInterface::getTotalNumSongs()
 {
-    return cAudioInterface_bxAudio(this)->MusicSys.mNumFESongs;
+    return cAudioInterface_bxAudio(this)->mNumFESongs;
 }
 #endif
 

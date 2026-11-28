@@ -311,9 +311,8 @@ extern "C" void cFEStateRequestLine_onWidgetEvent(void* requestLine, cUIThing* i
         cSSXAudio_SetRadioPlayList(cAudioInterface_bxAudio(), self->mPlaylist);
         if (self->mInStore != 0) {
             cSSXAudio* pl = cAudioInterface_bxAudio();
-            sVEntry<void(void*, int)>* vt = (sVEntry<void (void*, int)>*)pl->MusicSys.mVtbl;
-            char* obj = (char*)&pl->MusicSys;
-            vt[3].fn(vthis(obj, vt[3]), 10);
+            cMusicSys& obj = *pl;
+            pl->SendMusicEvent(10);
         }
         if ((int)SSXApp->Game != 0) {
             cUIStateStack_pop(&self->mpEngine->mStateStack, 1);
@@ -404,11 +403,11 @@ extern "C" int cFEStateRequestLine_onWidgetMenu(void* requestLine, cUIMenu* item
                 ret10:
                     return 0x10;
                 }
-                cAudioInterface_bxAudio()->MusicSys.mCurrentSongNum = idx;
+                cAudioInterface_bxAudio()->mCurrentSongNum = idx;
                 cSSXAudio_StartLocationMusic(cAudioInterface_bxAudio(), 0, 0, -1, 1);
                 cFEStateRequestLine_updateCurrentlyPlaying_77D0(self);
             } else {
-                cMusicSys_PreviewSong(&cAudioInterface_bxAudio()->MusicSys, idx);
+                cAudioInterface_bxAudio()->PreviewSong(idx);
             }
         }
         break;
@@ -664,10 +663,10 @@ void cFEStateRequestLine::updateCurrentlyPlaying()
     if (self->mpCurSongTitle == 0 || self->mpCurSongArtist == 0) {
         return;
     }
-    int cur = cAudioInterface_bxAudio()->MusicSys.mCurrentSongNum;
-    if (cur < cAudioInterface_bxAudio()->MusicSys.mNumFESongs) {
-        char* name = (char*)cMusicSys_GetSongTitle(&cAudioInterface_bxAudio()->MusicSys, cur);
-        char* artist = (char*)cMusicSys_GetSongArtist(&cAudioInterface_bxAudio()->MusicSys, cur);
+    int cur = cAudioInterface_bxAudio()->mCurrentSongNum;
+    if (cur < cAudioInterface_bxAudio()->mNumFESongs) {
+        char* name = (char*)cAudioInterface_bxAudio()->GetSongTitle(cur);
+        char* artist = (char*)cAudioInterface_bxAudio()->GetSongArtist(cur);
         if (strlen(name) != 0) {
             self->mpCurSongTitle->setVisible(1);
             cFELocale* db = SSXApp->FELocale;
@@ -1143,7 +1142,7 @@ extern "C" void* cMusicSys_GetSongTitle(void* self, int i);
  */
 void* cFEStateRequestLine::getSongTitle(int i)
 {
-    return cMusicSys_GetSongTitle(&cAudioInterface_bxAudio()->MusicSys, i);
+    return cAudioInterface_bxAudio()->GetSongTitle(i);
 }
 #endif
 
@@ -1162,7 +1161,7 @@ extern "C" void* cMusicSys_GetSongArtist(void* self, int i);
  */
 void* cFEStateRequestLine::getSongArtist(int i)
 {
-    return cMusicSys_GetSongArtist(&cAudioInterface_bxAudio()->MusicSys, i);
+    return cAudioInterface_bxAudio()->GetSongArtist(i);
 }
 #endif
 

@@ -20,143 +20,50 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 INCLUDE_ASM("sound/bankmonitor", cBankMonitor_cBankMonitor);
 #ifdef SKIP_ASM
 struct sSndPlayerD9C8;
-extern "C" sSndPlayerD9C8* cMonitor_cMonitor(sSndPlayerD9C8* self, int inchrg, int heap);
 extern "C" void* cSoundSys_cSoundSys(cSoundSys* self, int a);
-extern "C" void* __20cBankMonitorInstance(void* self);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern const char str_mBankMonitorInstance[];
 extern void* cBankMonitor_vtbl[];
 
-struct sBmVEntryCD08 {
-    short delta;
-    short index;
-    void* fn;
-};
-struct sBmVtblCD08 {
-    sBmVEntryCD08 e[4];
-} __attribute__((aligned(8)));
-extern const sBmVtblCD08 cBankMonitor_cSoundSys_vtbl;
-
-struct sBmVoiceCD08 {
-    char pad_0x0[0xC0];
-    sBmVoiceCD08() { __20cBankMonitorInstance(this); }
-    void operator delete[](void* p, unsigned int size);
-};
-
-// The constructor's view of a cBankMonitor; the fields from mReEntry on carry the class's member names at the same
-// offsets (sound/bankmonitor.h).
-struct sBankMonitorCD08 {
-    char* vbase;            // 0x0
-    char pad_0x4[0x8D8 - 0x4];
-    void** vtbl;            // 0x8D8
-    volatile int mReEntry;  // 0x8DC
-    int mDopplerEnable;     // 0x8E0
-    int mPositionalEnable;  // 0x8E4
-    int mBankMonitorPaused; // 0x8E8
-    sBmVoiceCD08* voices;   // 0x8EC
-    char vb[0x4];           // 0x8F0
-};
-
 /**
  * Constructs a bank monitor: the cMonitor part and 64 bank-sound instances ("mBankMonitorInstance").
  *
- * When @p inchrg is set it also constructs the cSoundSys virtual base at +0x8F0. Doppler and positional sound
- * start on (+0x8E0, +0x8E4) and the re-entry count at 0.
+ * In a complete cBankMonitor it also constructs the cSoundSys virtual base at +0x8F0 (g++ 2.95 does that, and the
+ * vtable fix-up of a not-in-charge construction, itself). Doppler and positional sound start on and the re-entry
+ * count at 0.
  *
- * @param inchrg  nonzero when this object is complete and must construct its virtual base
- * @param heap    the audio mode passed to the cSoundSys base (On Tour audioMode)
- * @return self
+ * @param audioMode  the audio mode passed to the cSoundSys base and cMonitor (On Tour audioMode)
  */
-extern "C" sBankMonitorCD08* cBankMonitor_cBankMonitor(sBankMonitorCD08* self, int inchrg, int heap)
+cBankMonitor::cBankMonitor(int audioMode) : cSoundSys(audioMode), cMonitor(audioMode)
 {
-    if (inchrg) {
-        self->vbase = self->vb;
-        cSoundSys_cSoundSys((cSoundSys*)self->vb, heap);
-    }
-    cMonitor_cMonitor((sSndPlayerD9C8*)self, 0, heap);
-    VPTR_OF(cSoundSys, (cSoundSys*)self->vbase) = (void**)&cBankMonitor_cSoundSys_vtbl;
-    if (!inchrg) {
-        // PORT: g++ 2.95 virtual-base this-adjust fix-up (copied vtable on the stack), written out by hand.
-        sBmVtblCD08 vt = cBankMonitor_cSoundSys_vtbl;
-        VPTR_OF(cSoundSys, (cSoundSys*)self->vbase) = (void**)&vt;
-        char* base = self->vbase - 0x8F0;
-        int thisAdjust = (char*)self - base;
-        vt.e[1].delta = cBankMonitor_cSoundSys_vtbl.e[1].delta + thisAdjust;
-    }
-    self->vtbl = cBankMonitor_vtbl;
-    self->mReEntry = 0;
-    self->mDopplerEnable = 1;
-    self->mPositionalEnable = 1;
-    sBmVoiceCD08** slot = &self->voices;
-    *slot = new (str_mBankMonitorInstance, 0, 0) sBmVoiceCD08[64];
-    return self;
+    mReEntry = 0;
+    mDopplerEnable = 1;
+    mPositionalEnable = 1;
+    cBankMonitorInstance** slot = &mBankMonitorInstance;
+    *slot = new (str_mBankMonitorInstance, 0, 0) cBankMonitorInstance[64];
 }
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmonitor", cBankMonitor__cBankMonitor);
+INCLUDE_ASM("sound/bankmonitor", _$_12cBankMonitor);
 #ifdef SKIP_ASM
 void cMemMan_free(void*);
-void operator_delete(int* ptr);
 extern "C" void _$_20cBankMonitorInstance(void* self, int flags);
-struct sSndPlayerDAC8;
-extern "C" void cMonitor__cMonitor(cMonitor* self, int flags);
-extern "C" void cSoundSys__cSoundSys(cSoundSys* self, int flags) __asm__("_$_9cSoundSys");
-extern void* cBankMonitor_vtbl[];
-
-struct sBmVEntryE40 {
-    short delta;
-    short index;
-    void* fn;
-};
-struct sBmVtblE40 {
-    sBmVEntryE40 e[4];
-} __attribute__((aligned(8)));
-extern const sBmVtblE40 cBankMonitor_cSoundSys_vtbl_E40 __asm__("cBankMonitor_cSoundSys_vtbl");
-
-
-struct sBankMonitorE40 {
-    char* vbase;                // 0x0
-    char pad_0x4[0x8D8 - 0x4];
-    void** vtbl;                // 0x8D8
-    char pad_0x8DC[0x8EC - 0x8DC];
-    cBankMonitorInstance* voices;        // 0x8EC
-};
 
 /**
- * Destroys a bank monitor: its 64 instances, then the cMonitor part.
- *
- * With bit 1 of @p flags it also destroys the cSoundSys virtual base.
- *
- * @param flags  g++ destructor flags: bit 1 destroys the virtual base, bit 0 frees the object
+ * Destroys a bank monitor: its 64 instances (last first; the count is the word 0x10 bytes before the array), then
+ * g++ 2.95 destroys the cMonitor part (and the cSoundSys virtual base in a complete object).
  */
-extern "C" void cBankMonitor__cBankMonitor(cBankMonitor* self, int flags)
+cBankMonitor::~cBankMonitor()
 {
-    self->mVtbl = cBankMonitor_vtbl;
-    VPTR_OF(cSoundSys, self->mpVSoundSys) = (void**)(&cBankMonitor_cSoundSys_vtbl_E40);
-    if (flags == 0) {
-        // PORT: g++ 2.95 virtual-base this-adjust fix-up (copied vtable on the stack), written out by hand.
-        sBmVtblE40 vt = cBankMonitor_cSoundSys_vtbl_E40;
-        VPTR_OF(cSoundSys, self->mpVSoundSys) = (void**)(&vt);
-        char* base = (char*)self->mpVSoundSys - 0x8F0;
-        int thisAdjust = (char*)self - base;
-        vt.e[1].delta = cBankMonitor_cSoundSys_vtbl_E40.e[1].delta + thisAdjust;
-    }
-    if (self->mBankMonitorInstance != 0) {
-        cBankMonitorInstance* bankInstance = self->mBankMonitorInstance + ((int*)self->mBankMonitorInstance)[-4];
-        while (self->mBankMonitorInstance != bankInstance) {
+    if (mBankMonitorInstance != 0) {
+        cBankMonitorInstance* bankInstance = mBankMonitorInstance + ((int*)mBankMonitorInstance)[-4];
+        while (mBankMonitorInstance != bankInstance) {
             bankInstance--;
             _$_20cBankMonitorInstance(bankInstance, 0);
         }
-        cMemMan_free((char*)self->mBankMonitorInstance - 0x10);
-    }
-    cMonitor__cMonitor((cMonitor*)(self), 0);
-    if (flags & 2) {
-        cSoundSys__cSoundSys((cSoundSys*)self->mpVSoundSys, 0);
-    }
-    if (flags & 1) {
-        operator_delete((int*)self);
+        cMemMan_free((char*)mBankMonitorInstance - 0x10);
     }
 }
 #endif
@@ -241,22 +148,6 @@ struct sSndPlayOptsView {
     int* mCloseOnEnd;          // 0x7C
     int* mTwoPlayerPan;        // 0x80
     int* mTwoPlayerSide;       // 0x84
-};
-
-// A complete cSpeechSys (the in-charge ctor builds it): g++ 2.95 puts the virtual bases after the non-virtual part.
-struct cSpeechSysComplete {
-    cSpeechSys mSpeechSys;          // 0x000
-    cSoundSys mSoundSys;            // 0x1C0
-    cBankManager mBankManager;      // 0x1C8
-    cStreamSys mStreamSys;          // 0xC98
-};
-
-// A complete cMusicSys (the in-charge ctor builds it): its virtual bases follow the 0x5448-byte non-virtual part.
-struct cMusicSysComplete {
-    cMusicSys mMusicSys;            // 0x0000
-    cSoundSys mSoundSys;            // 0x5448
-    cBankManager mBankManager;      // 0x5450
-    cStreamSys mStreamSys;          // 0x5F20
 };
 #endif
 
@@ -559,7 +450,7 @@ INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_GetHandle);
  * @param key  the monitor type (+0x0; On Tour eMonitorType: 1 bank, 2 MIDI, 3 stream)
  * @return the instance, or 0 if none matches
  */
-void* cBankMonitor::BANKMONITOR_GetHandle(int idx, int key)
+cBankMonitorInstance* cBankMonitor::BANKMONITOR_GetHandle(int idx, int key)
 {
     for (int i = 0; i < 64; i++) {
         if (cBankMonitorInstance_IsFree(&mBankMonitorInstance[i]) == 0
@@ -730,7 +621,7 @@ extern "C" void _$_16cMonitorInstance(cMonitorInstance* self, int flags);
 /**
  * Destroys a cMonitorInstance (g++ 2.95 destructor): nothing to clean up; frees the object when bit 0 of flags is set.
  *
- * cMonitor__cMonitor calls it with 0 on each of its 48 mMonitorInstance entries.
+ * _$_8cMonitor calls it with 0 on each of its 48 mMonitorInstance entries.
  */
 cMonitorInstance::~cMonitorInstance()
 {
@@ -866,7 +757,7 @@ public:
  * The sound driver's 100 Hz tick for the monitor: calls the current monitor's virtual slot 1 (cMonitor_MONITOR_Update).
  *
  * A real virtual call through gMonitor's vptr (+0x8D8). cMonitor_MONITOR_BeginMonitoring registers it with
- * SNDSYS_add100hzclient and cMonitor__cMonitor removes it.
+ * SNDSYS_add100hzclient and _$_8cMonitor removes it.
  */
 extern "C" void cMonitor_Tick100Hz()
 {
@@ -949,7 +840,7 @@ extern "C" sSndPlayerD9C8* cMonitor_cMonitor(sSndPlayerD9C8* self, int inchrg, i
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmonitor", cMonitor__cMonitor);
+INCLUDE_ASM("sound/bankmonitor", _$_8cMonitor);
 #ifdef SKIP_ASM
 void operator_delete(int* ptr);
 extern "C" void SNDSYS_remove100hzclient(int id);
@@ -977,7 +868,10 @@ extern const sBmVtblDAC8 cMonitor_cSoundSys_vtbl_DAC8 __asm__("cMonitor_cSoundSy
  *
  * @param flags  g++ destructor flags: bit 1 destroys the virtual base, bit 0 frees the object
  */
-extern "C" void cMonitor__cMonitor(cMonitor* self, int flags)
+// PORT: hand-written g++ 2.95 destructor: retail computes the end of mMonitorInstance before the vtable stores,
+// which g++'s own ~cMonitor() does not.
+extern "C" void cMonitor_destroy(cMonitor* self, int flags) __asm__("_$_8cMonitor");
+extern "C" void cMonitor_destroy(cMonitor* self, int flags)
 {
     cMonitorInstance* end = ((&self->mMonitorInstance[0])) + 48;
     // PORT: g++ 2.95's virtual-base pointer (this + 0) read by hand: the conversion to cSoundSys adds a null check.
@@ -2966,7 +2860,8 @@ cSpeechInstance::cSpeechInstance(int instanceIndex, int streamId, int section, i
         self->mEventFile[i].mpData = 0;
         self->mEventFile[i].mOwned = 0;
     }
-    cStreamSys_STREAM_Create(cSpeechSys_instance->mpVStreamSys, self->mStreamId, memType, 0, 0x20000);
+    cStreamSys& speechStreams = *cSpeechSys_instance;
+    cStreamSys_STREAM_Create(&speechStreams, self->mStreamId, memType, 0, 0x20000);
     self->ReadConfig(instanceIndex, section, loadLangHead);
 }
 #endif
@@ -3005,7 +2900,7 @@ cSpeechInstance::~cSpeechInstance()
             mEventFile[i].mpData = 0;
         }
     }
-    cStreamSys_STREAM_Destroy(cSpeechSys_instance->mpVStreamSys, mStreamId);
+    cSpeechSys_instance->STREAM_Destroy(mStreamId);
 }
 #endif
 
@@ -3234,7 +3129,7 @@ void cSpeechInstance::ReadConfig(int instanceIndex, int section, int loadLangHea
             if (strcasecmp(str_BIGFILE, key) == 0)
             {
                 FileParser_AssignString(parser, str_BIGFILE, bigFileName);
-                cStreamSys_STREAM_SetBigFile_2B0088(cSpeechSys_instance->mpVStreamSys, mStreamId, bigFileName);
+                cSpeechSys_instance->STREAM_SetBigFile(mStreamId, bigFileName);
             }
             if (strcasecmp(str_BASEPATH, key) == 0)
             {
@@ -3278,17 +3173,17 @@ extern "C" int cStreamSys_STREAM_Playing(void* self, int i);
  */
 int cSpeechInstance::CanTakeSpeech()
 {
-    int state = cStreamSys_STREAM_Requests(cSpeechSys_instance->mpVStreamSys, mStreamId);
+    int state = cSpeechSys_instance->STREAM_Requests(mStreamId);
     if (state == 0) {
         return 1;
     }
     if (state != 1) {
         return 0;
     }
-    if (cStreamSys_STREAM_Playing(cSpeechSys_instance->mpVStreamSys, mStreamId) == 0) {
+    if (cSpeechSys_instance->STREAM_Playing(mStreamId) == 0) {
         return 0;
     }
-    int ok = (int)cStreamSys_STREAM_TimeRemaining(cSpeechSys_instance->mpVStreamSys, mStreamId) < 500;
+    int ok = (int)cSpeechSys_instance->STREAM_TimeRemaining(mStreamId) < 500;
     int canPlay = 0;
     if (ok) {
         canPlay = state;
@@ -3310,7 +3205,7 @@ extern "C" void cStreamSys_STREAM_Purge(void* self, int i);
  */
 void cSpeechInstance::Purge()
 {
-    cStreamSys_STREAM_Purge(cSpeechSys_instance->mpVStreamSys, mStreamId);
+    cSpeechSys_instance->STREAM_Purge(mStreamId);
 }
 #endif
 
@@ -3441,47 +3336,50 @@ extern "C" int cSpeechInstance_PlayEvent_impl(cSpeechInstance* self, sBmArgs_04D
         sprintf(buf, str_pct_spct_spct_s_dat, str_data_b, (char*)&cSpeechSys_instance->mBigFileName[0] + lang * 20,
                 (*slot)->mName);
         cSpeechSys* speechSys = cSpeechSys_instance;
-        sSndVtSlot* vt0 = (sSndVtSlot*)speechSys->mVtbl;
+        sSndVtSlot* vt0 = (sSndVtSlot*)VPTR_AT(speechSys, SPEECHSYS_VPTR);
         int volumeId = ((int (*)(void*, int, int))vt0[2].fn)(vthis(speechSys, vt0[2]), self->mIndex,
                                                              (int)(*slot)->mShortName);
         cSpeechSys* speechBase;
         sSndVtSlot* vt;
-        int remainingMs = (int)cStreamSys_STREAM_TimeRemaining(cSpeechSys_instance->mpVStreamSys, self->mStreamId);
+        int remainingMs = (int)cSpeechSys_instance->STREAM_TimeRemaining(self->mStreamId);
         int playHandle;
-        if (cStreamSys_STREAM_Requests(cSpeechSys_instance->mpVStreamSys, self->mStreamId) != 0) {
-            if (cStreamSys_STREAM_Playing(cSpeechSys_instance->mpVStreamSys, self->mStreamId) != 0) {
+        if (cSpeechSys_instance->STREAM_Requests(self->mStreamId) != 0) {
+            if (cSpeechSys_instance->STREAM_Playing(self->mStreamId) != 0) {
                 speechBase = cSpeechSys_instance;
-                vt = (sSndVtSlot*)speechBase->mVtbl;
+                vt = (sSndVtSlot*)VPTR_AT(speechBase, SPEECHSYS_VPTR);
                 playHandle = ((Fn1_04D8)vt[1].fn)(vthis(speechBase, vt[1]), self->mStreamId, buf,
                         speechEvent->fileOffset,
                                                   self->mPosition, -1, self->mUserInfo, self->mRadius, self->mIsHuman,
                                                   self->mViewport);
                 if (playHandle >= 0) {
-                    cMonitor_MONITOR_Create_c(&cSpeechSys_instance->mpVStreamSys->mpVBankManager->BankMonitor, remainingMs,
+                    cBankMonitor& speechMonitor = *cSpeechSys_instance;
+                    cMonitor_MONITOR_Create_c(&speechMonitor, remainingMs,
                                               D_004A37D8[0], (int)self, playHandle, volumeId, 0, 0);
                 }
                 return playHandle;
             }
             speechBase = cSpeechSys_instance;
-            vt = (sSndVtSlot*)speechBase->mVtbl;
+            vt = (sSndVtSlot*)VPTR_AT(speechBase, SPEECHSYS_VPTR);
             playHandle = ((Fn1_04D8)vt[1].fn)(vthis(speechBase, vt[1]), self->mStreamId, buf, speechEvent->fileOffset,
                                               self->mPosition, -1, self->mUserInfo, self->mRadius, self->mIsHuman,
                                               self->mViewport);
             if (playHandle >= 0) {
-                cMonitor_MONITOR_Create_c(&cSpeechSys_instance->mpVStreamSys->mpVBankManager->BankMonitor, 200, D_004A37E0[0],
+                cBankMonitor& speechMonitor = *cSpeechSys_instance;
+                cMonitor_MONITOR_Create_c(&speechMonitor, 200, D_004A37E0[0],
                                           (int)self, playHandle, volumeId, 0, 0);
             }
             return playHandle;
         }
         speechBase = cSpeechSys_instance;
-        vt = (sSndVtSlot*)speechBase->mVtbl;
+        vt = (sSndVtSlot*)VPTR_AT(speechBase, SPEECHSYS_VPTR);
         int w = ((int (*)(void*, int, int, int))vt[3].fn)(vthis(speechBase, vt[3]), self->mIndex, volumeId,
                                                           self->mUserInfo);
         if (w != 0) {
-            cStreamSys_STREAM_SetVolControl(cSpeechSys_instance->mpVStreamSys, self->mStreamId, w);
+            cStreamSys& speechStreams = *cSpeechSys_instance;
+            cStreamSys_STREAM_SetVolControl(&speechStreams, self->mStreamId, w);
         }
         cSpeechSys* speechSystem = cSpeechSys_instance;
-        sSndVtSlot* vt2 = (sSndVtSlot*)speechSystem->mVtbl;
+        sSndVtSlot* vt2 = (sSndVtSlot*)VPTR_AT(speechSystem, SPEECHSYS_VPTR);
         return ((Fn1_04D8)vt2[1].fn)(vthis(speechSystem, vt2[1]), self->mStreamId, buf, speechEvent->fileOffset,
                 self->mPosition,
                                      self->mHoldTime, self->mUserInfo, self->mRadius, self->mIsHuman, self->mViewport);
@@ -3501,7 +3399,7 @@ INCLUDE_ASM("sound/bankmonitor", cSpeechInstance_IsPlaying);
  */
 void cSpeechInstance::IsPlaying()
 {
-    cStreamSys_STREAM_Playing(cSpeechSys_instance->mpVStreamSys, mStreamId);
+    cSpeechSys_instance->STREAM_Playing(mStreamId);
 }
 #endif
 //100%
@@ -3538,6 +3436,7 @@ void cSpeechInstance::SetHoldTime(int holdValue)
 //100%
 INCLUDE_ASM("sound/bankmonitor", cSpeechSys_cSpeechSys);
 #ifdef SKIP_ASM
+extern "C" void* cSoundSys_cSoundSys(cSoundSys* self, int a);
 extern "C" void* cBankManager_cBankManager(void* self, int embedded, int count, int heap);
 extern "C" void* cStreamSys_cStreamSys(void* self, int inchrg, int banks, int count, int heap);
 struct sBankSlots;
@@ -3569,11 +3468,19 @@ struct sBmonVtblB07F8 {
 extern const sBmonVtblA07F8 cSpeechSys_cSoundSys_vtbl_07F8 __asm__("cSpeechSys_cSoundSys_vtbl");
 extern const sBmonVtblB07F8 cSpeechSys_cBankManager_vtbl_07F8 __asm__("cSpeechSys_cBankManager_vtbl");
 
+// The shared virtual bases of a cSpeechSys or cMusicSys as their hand-written constructors reach them (g++ 2.95's
+// layout): the virtual-base pointer to cStreamSys at +0x0, cStreamSys's to cBankManager at +0x0 of it, and the
+// cBankMonitor base's to cSoundSys at +0x1D8 of the cBankManager.
+#define SND_STREAMSYS(sys) (*(cStreamSys**)(sys))
+#define SND_BANKMANAGER(sys) (*(cBankManager**)SND_STREAMSYS(sys))
+#define SND_SOUNDSYS(sys) (*(cSoundSys**)((char*)SND_BANKMANAGER(sys) + 0x1D8))
+
 /**
  * Constructs the speech system.
  *
- * When @p inchrg is set it builds the virtual bases first (cSpeechSysComplete): cSoundSys at +0x1C0, cBankManager at
- * +0x1C8 and cStreamSys at +0xC98. Installs the cSpeechSys vtables (cSpeechSys_vtbl at mVtbl, cSpeechSys_cSoundSys_vtbl / cSpeechSys_cBankManager_vtbl
+ * When @p inchrg is set it builds the virtual bases first (the complete object): cSoundSys at +0x1C0, cBankManager at
+ * +0x1C8 and cStreamSys at +0xC98. Installs the cSpeechSys vtables (cSpeechSys_vtbl at its vptr,
+ * cSpeechSys_cSoundSys_vtbl / cSpeechSys_cBankManager_vtbl
  * in the virtual bases, adjusted on the stack when not in charge), sets mCallbackInstance -1, clears mpBankMem and
  * mCallback, stores itself in cSpeechSys_instance, allocates the two-entry mSpeechInstance array (both empty), clears the
  * request table (cSpeechSys_ClearRequests) and copies the five speech .big file names into mBigFileName.
@@ -3588,32 +3495,34 @@ extern const sBmonVtblB07F8 cSpeechSys_cBankManager_vtbl_07F8 __asm__("cSpeechSy
 extern "C" char* cSpeechSys_cSpeechSys(cSpeechSys* self, int inchrg, int maxBanks, int maxStreams, int heap)
 {
     if (inchrg) {
-        cSpeechSysComplete* complete = (cSpeechSysComplete*)self;
-        cSoundSys* vb = &complete->mSoundSys;
-        cStreamSys* vb2 = &complete->mStreamSys;
-        complete->mStreamSys.mpVBankManager = &complete->mBankManager;
-        self->mpVStreamSys = vb2;
-        complete->mBankManager.BankMonitor.mpVSoundSys = vb;
+        // the complete object: the shared virtual bases follow the 0x1C0-byte non-virtual part (cSoundSys, then
+        // cBankManager at +0x1C8 and cStreamSys at +0xC98), each one pointed at through a g++ 2.95 virtual-base pointer
+        char* complete = (char*)self;
+        cSoundSys* vb = (cSoundSys*)(complete + 0x1C0);
+        cStreamSys* vb2 = (cStreamSys*)(complete + 0xC98);
+        *(cBankManager**)(complete + 0xC98) = (cBankManager*)(complete + 0x1C8);
+        SND_STREAMSYS(self) = vb2;
+        *(cSoundSys**)(complete + 0x1C8 + 0x1D8) = vb;
         cSoundSys_cSoundSys(vb, heap);
-        cBankManager_cBankManager(complete->mStreamSys.mpVBankManager, 0, maxBanks, heap);
-        cStreamSys_cStreamSys(self->mpVStreamSys, 0, maxBanks, maxStreams, heap);
+        cBankManager_cBankManager(*(cBankManager**)(complete + 0xC98), 0, maxBanks, heap);
+        cStreamSys_cStreamSys(SND_STREAMSYS(self), 0, maxBanks, maxStreams, heap);
     }
-    VPTR_OF(cSoundSys, self->mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&cSpeechSys_cSoundSys_vtbl_07F8;
-    self->mpVStreamSys->mpVBankManager->BankMonitor.mVtbl = cBankMonitor_vtbl;
-    self->mpVStreamSys->mpVBankManager->mVtbl = (void**)&cSpeechSys_cBankManager_vtbl_07F8;
+    VPTR_OF(cSoundSys, SND_SOUNDSYS(self)) = (void**)&cSpeechSys_cSoundSys_vtbl_07F8;
+    VPTR_AT(SND_BANKMANAGER(self), BANKMANAGER_MONITOR_VPTR) = cBankMonitor_vtbl;
+    VPTR_AT(SND_BANKMANAGER(self), BANKMANAGER_VPTR) = (void**)&cSpeechSys_cBankManager_vtbl_07F8;
     if (inchrg == 0) {
         sBmonVtblA07F8 soundSysVtbl = cSpeechSys_cSoundSys_vtbl_07F8;
-        VPTR_OF(cSoundSys, self->mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&soundSysVtbl;
-        char* base1 = (char*)self->mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys - 0x1C0;
+        VPTR_OF(cSoundSys, SND_SOUNDSYS(self)) = (void**)&soundSysVtbl;
+        char* base1 = (char*)SND_SOUNDSYS(self) - 0x1C0;
         int soundSysAdjust = ((char*)self) - base1;
         soundSysVtbl.e[1].delta = cSpeechSys_cSoundSys_vtbl_07F8.e[1].delta + soundSysAdjust;
         sBmonVtblB07F8 bankMgrVtbl = cSpeechSys_cBankManager_vtbl_07F8;
-        self->mpVStreamSys->mpVBankManager->mVtbl = (void**)&bankMgrVtbl;
-        char* base2 = (char*)self->mpVStreamSys->mpVBankManager - 0x1C8;
+        VPTR_AT(SND_BANKMANAGER(self), BANKMANAGER_VPTR) = (void**)&bankMgrVtbl;
+        char* base2 = (char*)SND_BANKMANAGER(self) - 0x1C8;
         int bankMgrAdjust = ((char*)self) - base2;
         bankMgrVtbl.e[1].delta = cSpeechSys_cBankManager_vtbl_07F8.e[1].delta + bankMgrAdjust;
     }
-    self->mVtbl = cSpeechSys_vtbl;
+    VPTR_AT(self, SPEECHSYS_VPTR) = cSpeechSys_vtbl;
     self->mCallbackInstance = -1;
     self->mpBankMem = 0;
     self->mCallback = 0;
@@ -3632,70 +3541,23 @@ extern "C" char* cSpeechSys_cSpeechSys(cSpeechSys* self, int inchrg, int maxBank
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmonitor", cSpeechSys__cSpeechSys);
+INCLUDE_ASM("sound/bankmonitor", _$_10cSpeechSys);
 #ifdef SKIP_ASM
 void cMemMan_free(void*);
-void operator_delete(int* ptr);
-extern "C" void cBankManager__cBankManager(void* self, int flags);
-extern "C" void cStreamSys__cStreamSys(void* self, int flags);
-extern "C" void cSoundSys__cSoundSys(cSoundSys* self, int flags) __asm__("_$_9cSoundSys");
-extern void* cSpeechSys_vtbl[];
-extern void* cBankMonitor_vtbl[];
-
-struct sBmonVEntry0AE8 {
-    short delta;
-    short index;
-    void* fn;
-};
-struct sBmonVtblA0AE8 {
-    sBmonVEntry0AE8 e[4];
-} __attribute__((aligned(8)));
-struct sBmonVtblB0AE8 {
-    sBmonVEntry0AE8 e[7];
-} __attribute__((aligned(8)));
-extern const sBmonVtblA0AE8 cSpeechSys_cSoundSys_vtbl;
-extern const sBmonVtblB0AE8 cSpeechSys_cBankManager_vtbl;
 
 /**
  * Destroys the speech system.
  *
- * Re-installs the cSpeechSys vtables, frees the mSpeechInstance array (the instances themselves are destroyed by
- * cSpeechSys_Shutdown), clears cSpeechSys_instance, destroys the virtual bases (cStreamSys via cStreamSys__cStreamSys, cBankManager, cSoundSys)
- * when bit 1 of @p flags is set and frees the object when bit 0 is set.
- *
- * @param flags  destructor flags: bit 1 destroys the virtual bases, bit 0 frees the object
+ * Frees the mSpeechInstance array (the instances themselves are destroyed by cSpeechSys_Shutdown) and clears
+ * cSpeechSys_instance; g++ 2.95 re-installs the cSpeechSys vtables first and destroys the shared virtual bases
+ * (cStreamSys, cBankManager, cSoundSys) of a complete object after.
  */
-// PORT: g++ 2.95 virtual-base destruction with stack vtable this-adjust fix-ups, written out by hand.
-extern "C" void cSpeechSys__cSpeechSys(cSpeechSys* self, int flags)
+cSpeechSys::~cSpeechSys()
 {
-    self->mVtbl = cSpeechSys_vtbl;
-    VPTR_OF(cSoundSys, self->mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&cSpeechSys_cSoundSys_vtbl;
-    self->mpVStreamSys->mpVBankManager->BankMonitor.mVtbl = cBankMonitor_vtbl;
-    self->mpVStreamSys->mpVBankManager->mVtbl = (void**)&cSpeechSys_cBankManager_vtbl;
-    if (flags == 0) {
-        sBmonVtblA0AE8 soundSysVtbl = cSpeechSys_cSoundSys_vtbl;
-        VPTR_OF(cSoundSys, self->mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&soundSysVtbl;
-        char* base1 = (char*)self->mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys - 0x1C0;
-        int soundSysAdjust = ((char*)self) - base1;
-        soundSysVtbl.e[1].delta = cSpeechSys_cSoundSys_vtbl.e[1].delta + soundSysAdjust;
-        sBmonVtblB0AE8 bankMgrVtbl = cSpeechSys_cBankManager_vtbl;
-        self->mpVStreamSys->mpVBankManager->mVtbl = (void**)&bankMgrVtbl;
-        char* base2 = (char*)self->mpVStreamSys->mpVBankManager - 0x1C8;
-        int bankMgrAdjust = ((char*)self) - base2;
-        bankMgrVtbl.e[1].delta = cSpeechSys_cBankManager_vtbl.e[1].delta + bankMgrAdjust;
-    }
-    if (self->mSpeechInstance != 0) {
-        cMemMan_free(self->mSpeechInstance);
+    if (mSpeechInstance != 0) {
+        cMemMan_free(mSpeechInstance);
     }
     cSpeechSys_instance = 0;
-    if (flags & 2) {
-        cStreamSys__cStreamSys(self->mpVStreamSys, 0);
-        cBankManager__cBankManager(self->mpVStreamSys->mpVBankManager, 0);
-        cSoundSys__cSoundSys(self->mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys, 0);
-    }
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
 }
 #endif
 
@@ -3751,7 +3613,8 @@ extern char str_bank_mem[];
 extern "C" void SPCH_Init(cSpeechSys* self)
 {
     int buf = SPCH_getBufferSize(22050, 0x10, 1);
-    int seed = cSoundSys_SndRand_a(self->mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys);
+    cSoundSys& soundSys = *self;
+    int seed = cSoundSys_SndRand_a(&soundSys);
     bxLogPrint(str_SPCH_Init_rNum_pct_d, seed);
     SPCH_initDriver((void*)SPCH_StartSpeechCallback, seed, buf);
     int n = SPCH_getTableListSize(500);
@@ -4065,7 +3928,7 @@ extern "C" void cStreamSys_STREAM_ReleaseHoldCallback(cStreamSys* streamSys);
  */
 void cSpeechSys::ReleaseHoldCallback()
 {
-    cStreamSys_STREAM_ReleaseHoldCallback(mpVStreamSys);
+    cStreamSys_STREAM_ReleaseHoldCallback(static_cast<cStreamSys*>(this));
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
@@ -4096,17 +3959,18 @@ int cSpeechSys::ApplyVolumeCallback(cMonitorInstance* msg)
 {
     cSpeechInstance* ent = (cSpeechInstance*)msg->mPtr;
     int channel = cSpeechSys_instance->GetStreamId(ent->mIndex);
-    if (cStreamSys_STREAM_GetCurrActiveSampleHandle(mpVStreamSys, channel) != msg->mData1) {
-        cMonitor_MONITOR_Create(&cSpeechSys_instance->mpVStreamSys->mpVBankManager->BankMonitor, 200,
+    if (cStreamSys_STREAM_GetCurrActiveSampleHandle(static_cast<cStreamSys*>(this), channel) != msg->mData1) {
+        cBankMonitor& speechMonitor = *cSpeechSys_instance;
+        cMonitor_MONITOR_Create(&speechMonitor, 200,
                                 D_004A37E0_2B1268[0].v, msg->mPtr, msg->mData1, msg->mData2, 0, 0);
         return 1;
     }
     int slot = msg->mData2;
     if (slot != -1) {
-        sVE1268* vt = (sVE1268*)mVtbl;
+        sVE1268* vt = (sVE1268*)VPTR_AT(this, SPEECHSYS_VPTR);
         int speechVolume = vt[3].fn(vthis(this, vt[3]), ent->mIndex, slot, ent->mUserInfo);
         if (speechVolume != 0) {
-            cStreamSys_STREAM_SetVolControl(mpVStreamSys, ent->mStreamId, speechVolume);
+            cStreamSys_STREAM_SetVolControl(static_cast<cStreamSys*>(this), ent->mStreamId, speechVolume);
         }
     }
     return cSpeechSys_ReleaseHoldCallback_pp(this, msg);
@@ -4137,15 +4001,16 @@ extern "C" int cSpeechSys_ApplyVolumeCallback(cSpeechSys* self, cMonitorInstance
 int cSpeechSys::PollStreamCallback(cMonitorInstance* msg)
 {
     cSpeechInstance* ent = (cSpeechInstance*)((char*)msg->mPtr);
-    if (cStreamSys_STREAM_Requests(mpVStreamSys, ent->mStreamId) - 1 > 0) {
-        if (cStreamSys_STREAM_Playing(mpVStreamSys, ent->mStreamId) != 0) {
-            float remainingMs = cStreamSys_STREAM_TimeRemaining(mpVStreamSys, ent->mStreamId);
-            cMonitor_MONITOR_Create(&cSpeechSys_instance->mpVStreamSys->mpVBankManager->BankMonitor, (int)remainingMs,
+    if (cStreamSys_STREAM_Requests(static_cast<cStreamSys*>(this), ent->mStreamId) - 1 > 0) {
+        if (cStreamSys_STREAM_Playing(static_cast<cStreamSys*>(this), ent->mStreamId) != 0) {
+            float remainingMs = cStreamSys_STREAM_TimeRemaining(static_cast<cStreamSys*>(this), ent->mStreamId);
+            cBankMonitor& speechMonitor = *cSpeechSys_instance;
+            cMonitor_MONITOR_Create(&speechMonitor, (int)remainingMs,
                                     D_004A37D8_2B1348[0].v, ent, msg->mData1, msg->mData2, 0, 0);
             return 1;
         }
         int channel = cSpeechSys_instance->GetStreamId(ent->mIndex);
-        if (cStreamSys_STREAM_GetCurrActiveSampleHandle(mpVStreamSys, channel) != msg->mData1) {
+        if (cStreamSys_STREAM_GetCurrActiveSampleHandle(static_cast<cStreamSys*>(this), channel) != msg->mData1) {
             return 0;
         }
         return ApplyVolumeCallback(msg);
@@ -4434,37 +4299,38 @@ extern "C" int cStreamSys_STREAM_GetHandle(void* self, int idx);
  */
 extern "C" int cMusicSys_OpenStream(SNDPLAYOPTS* entry, int n, int maxChunks, char* mem, int size)
 {
-    cBankManager* mg = gMusicSys->mpVStreamSys->mpVBankManager;
-    cBankMonitor* st = &mg->BankMonitor;
-    mg->BankMonitor.mInst++;
-    st->mCurrent[mg->BankMonitor.mInst] = mg->BankMonitor.mDefault;
-    mg->BankMonitor.mPosition[mg->BankMonitor.mInst] = 0;
-    st->mPosStatic[mg->BankMonitor.mInst] = 0;
-    st->mBaseVol[mg->BankMonitor.mInst] = st->mCurrent[mg->BankMonitor.mInst].vol;
-    st->mVolControl[mg->BankMonitor.mInst] = 0;
-    memset((char*)st + mg->BankMonitor.mInst * 8 + 0x40, 0, 8);
-    st->mPtr[mg->BankMonitor.mInst] = 0;
-    st->mViewport[mg->BankMonitor.mInst] = 0;
-    st->mVanish[mg->BankMonitor.mInst] = 0;
-    st->mRadius[mg->BankMonitor.mInst] = 0;
-    st->mDelay[mg->BankMonitor.mInst].mCount = 0;
-    st->mDelay[mg->BankMonitor.mInst].mTime = 100;
-    st->mDelay[mg->BankMonitor.mInst].mFeedback = 90;
-    st->mDelay[mg->BankMonitor.mInst].mLevel = 50;
-    st->mExternalVol[mg->BankMonitor.mInst] = 0;
-    st->mTwoPlayerPan[mg->BankMonitor.mInst] = 0;
-    st->mTwoPlayerSide[mg->BankMonitor.mInst] = 0;
-    st->mMapToMaxVol[mg->BankMonitor.mInst] = 127;
-    st->mCloseOnEnd[mg->BankMonitor.mInst] = 1;
+    cBankManager& mg = *gMusicSys;
+    cBankMonitor& st = mg;
+    mg.mInst++;
+    st.mCurrent[mg.mInst] = mg.mDefault;
+    mg.mPosition[mg.mInst] = 0;
+    st.mPosStatic[mg.mInst] = 0;
+    st.mBaseVol[mg.mInst] = st.mCurrent[mg.mInst].vol;
+    st.mVolControl[mg.mInst] = 0;
+    memset((char*)&st + mg.mInst * 8 + 0x40, 0, 8);
+    st.mPtr[mg.mInst] = 0;
+    st.mViewport[mg.mInst] = 0;
+    st.mVanish[mg.mInst] = 0;
+    st.mRadius[mg.mInst] = 0;
+    st.mDelay[mg.mInst].mCount = 0;
+    st.mDelay[mg.mInst].mTime = 100;
+    st.mDelay[mg.mInst].mFeedback = 90;
+    st.mDelay[mg.mInst].mLevel = 50;
+    st.mExternalVol[mg.mInst] = 0;
+    st.mTwoPlayerPan[mg.mInst] = 0;
+    st.mTwoPlayerSide[mg.mInst] = 0;
+    st.mMapToMaxVol[mg.mInst] = 127;
+    st.mCloseOnEnd[mg.mInst] = 1;
     {
-        cBankManager* bankManager = gMusicSys->mpVStreamSys->mpVBankManager;
+        cBankManager& bankManager = *gMusicSys;
         // through a pointer to the entry: retail adds base first (mCurrent[i] = *entry puts the index first)
-        SNDPLAYOPTS* level = &bankManager->BankMonitor.mCurrent[bankManager->BankMonitor.mInst];
+        SNDPLAYOPTS* level = &bankManager.mCurrent[bankManager.mInst];
         *level = *entry;
     }
-    cStreamSys_STREAM_CreateInstance1(gMusicSys->mpVStreamSys, 2, 0, mem, size, n, maxChunks);
-    gMusicSys->mpVStreamSys->mpVBankManager->BankMonitor.mInst--;
-    return cStreamSys_STREAM_GetHandle(gMusicSys->mpVStreamSys, 2);
+    cStreamSys& musicStreams = *gMusicSys;
+    cStreamSys_STREAM_CreateInstance1(&musicStreams, 2, 0, mem, size, n, maxChunks);
+    gMusicSys->mInst--;
+    return gMusicSys->STREAM_GetHandle(2);
 }
 #endif
 //100%
@@ -4475,7 +4341,7 @@ INCLUDE_ASM("sound/bankmonitor", cMusicSys_PurgeStream);
  * Purges cStreamSys stream 2 (cStreamSys_STREAM_Purge on gMusicSys's stream system).
  */
 extern "C" void cMusicSys_PurgeStream(void) {
-    cStreamSys_STREAM_Purge(((void**)gMusicSys->mpVStreamSys), 2);
+    gMusicSys->STREAM_Purge(2);
 }
 #endif
 
@@ -4734,7 +4600,7 @@ void operator_delete(int* ptr);
  */
 cSongInstance::~cSongInstance()
 {
-    cAsyncSys_ASYNCSYS_Cancel(*((void**)gMusicSys->mpVStreamSys), mBankIndex);
+    gMusicSys->ASYNCSYS_Cancel(mBankIndex);
     PATH_closeVoice(0x11000001);
     if (mpConfig->mNumBankData > 0) {
         PATH_closeVoice(0x11000002);
@@ -5436,7 +5302,7 @@ static inline int* Row_28C0(int (*g)[5], int i)
 /**
  * Constructs cMusicSys: sets up its sound bases, then reads music.inf into the song list and song configurations.
  *
- * When in charge it constructs the virtual bases (cMusicSysComplete: cSoundSys at +0x5448, cBankManager, cStreamSys)
+ * When in charge it constructs the virtual bases (the complete object: cSoundSys at +0x5448, cBankManager, cStreamSys)
  * with the bank and stream counts; it installs the cSoundSys and cBankManager vtables (cMusicSys_cSoundSys_vtbl, cBankMonitor_vtbl,
  * cMusicSys_cBankManager_vtbl), and when not in charge points the objects at stack copies with adjusted this deltas. Clears the counts,
  * sets the vptr cMusicSys_vtbl and gMusicSys = self, allocates the 25600-byte "MPF data file" buffer (mMPFFile), clears
@@ -5459,34 +5325,37 @@ static inline int* Row_28C0(int (*g)[5], int i)
 extern "C" char* cMusicSys_cMusicSys(cMusicSys* self, int inchrg, int maxBanks, int maxStreams, int heap)
 {
     if (inchrg) {
-        cMusicSysComplete* complete = (cMusicSysComplete*)self;
-        cSoundSys* vb = &complete->mSoundSys;
-        cStreamSys* vb2 = &complete->mStreamSys;
-        complete->mStreamSys.mpVBankManager = &complete->mBankManager;
-        self->mpVStreamSys = vb2;
-        complete->mBankManager.BankMonitor.mpVSoundSys = vb;
+        // the complete object: the shared virtual bases follow the 0x5448-byte non-virtual part (cSoundSys, then
+        // cBankManager at +0x5450 and cStreamSys at +0x5F20), each one pointed at through a g++ 2.95 virtual-base
+        // pointer
+        char* complete = (char*)self;
+        cSoundSys* vb = (cSoundSys*)(complete + 0x5448);
+        cStreamSys* vb2 = (cStreamSys*)(complete + 0x5F20);
+        *(cBankManager**)(complete + 0x5F20) = (cBankManager*)(complete + 0x5450);
+        SND_STREAMSYS(self) = vb2;
+        *(cSoundSys**)(complete + 0x5450 + 0x1D8) = vb;
         cSoundSys_cSoundSys(vb, heap);
-        cBankManager_cBankManager(complete->mStreamSys.mpVBankManager, 0, maxBanks, heap);
-        cStreamSys_cStreamSys(self->mpVStreamSys, 0, maxBanks, maxStreams, heap);
+        cBankManager_cBankManager(*(cBankManager**)(complete + 0x5F20), 0, maxBanks, heap);
+        cStreamSys_cStreamSys(SND_STREAMSYS(self), 0, maxBanks, maxStreams, heap);
     }
-    VPTR_OF(cSoundSys, self->mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&cMusicSys_cSoundSys_vtbl_v;
-    self->mpVStreamSys->mpVBankManager->BankMonitor.mVtbl = cBankMonitor_vtbl;
-    self->mpVStreamSys->mpVBankManager->mVtbl = (void**)&cMusicSys_cBankManager_vtbl_v;
+    VPTR_OF(cSoundSys, SND_SOUNDSYS(self)) = (void**)&cMusicSys_cSoundSys_vtbl_v;
+    VPTR_AT(SND_BANKMANAGER(self), BANKMANAGER_MONITOR_VPTR) = cBankMonitor_vtbl;
+    VPTR_AT(SND_BANKMANAGER(self), BANKMANAGER_VPTR) = (void**)&cMusicSys_cBankManager_vtbl_v;
     if (inchrg == 0) {
         sSndVtbl4 soundSysVtbl = cMusicSys_cSoundSys_vtbl_v;
-        VPTR_OF(cSoundSys, self->mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&soundSysVtbl;
-        char* base1 = (char*)self->mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys - 0x5448;
+        VPTR_OF(cSoundSys, SND_SOUNDSYS(self)) = (void**)&soundSysVtbl;
+        char* base1 = (char*)SND_SOUNDSYS(self) - 0x5448;
         int soundSysDelta = ((char*)self) - base1;
         soundSysVtbl.e[1].delta = cMusicSys_cSoundSys_vtbl_v.e[1].delta + soundSysDelta;
         sSndVtbl7 bankManagerVtbl = cMusicSys_cBankManager_vtbl_v;
-        self->mpVStreamSys->mpVBankManager->mVtbl = (void**)&bankManagerVtbl;
-        char* base2 = (char*)self->mpVStreamSys->mpVBankManager - 0x5450;
+        VPTR_AT(SND_BANKMANAGER(self), BANKMANAGER_VPTR) = (void**)&bankManagerVtbl;
+        char* base2 = (char*)SND_BANKMANAGER(self) - 0x5450;
         int bankManagerDelta = ((char*)self) - base2;
         bankManagerVtbl.e[1].delta = cMusicSys_cBankManager_vtbl_v.e[1].delta + bankManagerDelta;
     }
     self->mNumSongs = 0;
     self->mNumActiveSongs = 0;
-    self->mVtbl = cMusicSys_vtbl;
+    VPTR_AT(self, MUSICSYS_VPTR) = cMusicSys_vtbl;
     self->mNumFESongs = 0;
     self->mCurrentSongNum = 0;
     *(long*)&self->mActiveMap = 0;
@@ -5627,81 +5496,32 @@ extern "C" char* cMusicSys_cMusicSys(cMusicSys* self, int inchrg, int maxBanks, 
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmonitor", cMusicSys__cMusicSys);
+INCLUDE_ASM("sound/bankmonitor", _$_9cMusicSys);
 #ifdef SKIP_ASM
 void cMemMan_free(void*);
-void operator_delete(int* ptr);
-extern "C" void cBankManager__cBankManager(void* self, int flags);
-extern "C" void cStreamSys__cStreamSys(void* self, int flags);
-extern "C" void cSoundSys__cSoundSys(cSoundSys* self, int flags) __asm__("_$_9cSoundSys");
-extern "C" void _$_13cSongInstance(cSongInstance* self, int flags);
-extern void* cMusicSys_vtbl[];
-extern void* cBankMonitor_vtbl[];
-
-struct sBmonVEntry3398 {
-    short delta;
-    short index;
-    void* fn;
-};
-struct sBmonVtblA3398 {
-    sBmonVEntry3398 e[4];
-} __attribute__((aligned(8)));
-struct sBmonVtblB3398 {
-    sBmonVEntry3398 e[7];
-} __attribute__((aligned(8)));
-extern const sBmonVtblA3398 cMusicSys_cSoundSys_vtbl;
-extern const sBmonVtblB3398 cMusicSys_cBankManager_vtbl;
-
 struct sBmonVcall3398 { short delta; short index; void (*fn)(void*, int); };
 
 /**
- * Destroys cMusicSys: deletes the song configurations, the MPF buffer and the current song, then the bases.
+ * Destroys the music system.
  *
- * Restores the vtables as the constructor does (stack copies when flags is 0), calls each song configuration's virtual
- * destructor with 3, frees mMPFFile, destroys mSongInstance (cSongInstance::~cSongInstance with 3) and clears gMusicSys. With bit 1 of flags
- * it destroys cStreamSys (cStreamSys__cStreamSys), cBankManager and cSoundSys; bit 0 deletes the object.
- *
- * @param flags  g++ 2.95 destructor flags (bit 1: destroy the virtual bases, bit 0: operator delete)
+ * Deletes every song configuration (its virtual destructor, slot 1, with flags 3), frees the MPF data file and the
+ * song instance and clears gMusicSys; g++ 2.95 re-installs the cMusicSys vtables first and destroys the shared
+ * virtual bases (cStreamSys, cBankManager, cSoundSys) of a complete object after.
  */
-// PORT: g++ 2.95 virtual-base destruction with stack vtable this-adjust fix-ups, written out by hand.
-extern "C" void cMusicSys__cMusicSys(cMusicSys* self, int flags)
+cMusicSys::~cMusicSys()
 {
-    self->mVtbl = cMusicSys_vtbl;
-    VPTR_OF(cSoundSys, self->mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&cMusicSys_cSoundSys_vtbl;
-    self->mpVStreamSys->mpVBankManager->BankMonitor.mVtbl = cBankMonitor_vtbl;
-    self->mpVStreamSys->mpVBankManager->mVtbl = (void**)&cMusicSys_cBankManager_vtbl;
-    if (flags == 0) {
-        sBmonVtblA3398 soundSysVtbl = cMusicSys_cSoundSys_vtbl;
-        VPTR_OF(cSoundSys, self->mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&soundSysVtbl;
-        char* base1 = (char*)self->mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys - 0x5448;
-        int soundSysDelta = ((char*)self) - base1;
-        soundSysVtbl.e[1].delta = cMusicSys_cSoundSys_vtbl.e[1].delta + soundSysDelta;
-        sBmonVtblB3398 bankManagerVtbl = cMusicSys_cBankManager_vtbl;
-        self->mpVStreamSys->mpVBankManager->mVtbl = (void**)&bankManagerVtbl;
-        char* base2 = (char*)self->mpVStreamSys->mpVBankManager - 0x5450;
-        int bankManagerDelta = ((char*)self) - base2;
-        bankManagerVtbl.e[1].delta = cMusicSys_cBankManager_vtbl.e[1].delta + bankManagerDelta;
-    }
-    for (int i = 0; i < self->mNumSongs; i++) {
-        cSongConfiguration* songConfig = self->mSongConfig[i];
+    for (int i = 0; i < mNumSongs; i++) {
+        cSongConfiguration* songConfig = mSongConfig[i];
         if (((char*)songConfig) != 0) {
             sBmonVcall3398* dtorSlot = &((sBmonVcall3398*)songConfig->mVtbl)[1];
             dtorSlot->fn(vthis(songConfig, *dtorSlot), 3);
         }
     }
-    if (self->mMPFFile != 0) {
-        cMemMan_free(self->mMPFFile);
+    if (mMPFFile != 0) {
+        cMemMan_free(mMPFFile);
     }
-    delete (cSongInstance*)(self->mSongInstance);
+    delete (cSongInstance*)(mSongInstance);
     gMusicSys = 0;
-    if (flags & 2) {
-        cStreamSys__cStreamSys(self->mpVStreamSys, 0);
-        cBankManager__cBankManager(self->mpVStreamSys->mpVBankManager, 0);
-        cSoundSys__cSoundSys(self->mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys, 0);
-    }
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
 }
 #endif
 
@@ -5723,33 +5543,33 @@ extern "C" void cMusicSys_StartSong(cMusicSys* self, int a1, int a2, int a3);
  */
 void cMusicSys::PlaySong(int songName, int bankIndex, int volumeControl, int syncLoad)
 {
-    cBankManager* bankManager = mpVStreamSys->mpVBankManager;
-    cBankMonitor* playOpts = &bankManager->BankMonitor;
-    bankManager->BankMonitor.mInst++;
-    playOpts->mCurrent[bankManager->BankMonitor.mInst] = playOpts->mDefault;
-    bankManager->BankMonitor.mPosition[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mPosStatic[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mBaseVol[bankManager->BankMonitor.mInst] = playOpts->mCurrent[bankManager->BankMonitor.mInst].vol;
-    playOpts->mVolControl[bankManager->BankMonitor.mInst] = 0;
-    memset((char*)playOpts + bankManager->BankMonitor.mInst * 8 + 0x40, 0, 8);
-    playOpts->mPtr[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mViewport[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mVanish[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mRadius[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mCount = 0;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mTime = 100;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mFeedback = 90;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mLevel = 50;
-    playOpts->mExternalVol[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mTwoPlayerPan[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mTwoPlayerSide[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mMapToMaxVol[bankManager->BankMonitor.mInst] = 0x7F;
-    playOpts->mCloseOnEnd[bankManager->BankMonitor.mInst] = 1;
-    cBankManager* volManager = mpVStreamSys->mpVBankManager;
-    volManager->BankMonitor.mVolControl[volManager->BankMonitor.mInst] = (float*)volumeControl;
+    cBankManager& bankManager = *static_cast<cStreamSys*>(this);
+    cBankMonitor& playOpts = bankManager;
+    bankManager.mInst++;
+    playOpts.mCurrent[bankManager.mInst] = playOpts.mDefault;
+    bankManager.mPosition[bankManager.mInst] = 0;
+    playOpts.mPosStatic[bankManager.mInst] = 0;
+    playOpts.mBaseVol[bankManager.mInst] = playOpts.mCurrent[bankManager.mInst].vol;
+    playOpts.mVolControl[bankManager.mInst] = 0;
+    memset((char*)&playOpts + bankManager.mInst * 8 + 0x40, 0, 8);
+    playOpts.mPtr[bankManager.mInst] = 0;
+    playOpts.mViewport[bankManager.mInst] = 0;
+    playOpts.mVanish[bankManager.mInst] = 0;
+    playOpts.mRadius[bankManager.mInst] = 0;
+    playOpts.mDelay[bankManager.mInst].mCount = 0;
+    playOpts.mDelay[bankManager.mInst].mTime = 100;
+    playOpts.mDelay[bankManager.mInst].mFeedback = 90;
+    playOpts.mDelay[bankManager.mInst].mLevel = 50;
+    playOpts.mExternalVol[bankManager.mInst] = 0;
+    playOpts.mTwoPlayerPan[bankManager.mInst] = 0;
+    playOpts.mTwoPlayerSide[bankManager.mInst] = 0;
+    playOpts.mMapToMaxVol[bankManager.mInst] = 0x7F;
+    playOpts.mCloseOnEnd[bankManager.mInst] = 1;
+    cBankManager& volManager = *static_cast<cStreamSys*>(this);
+    volManager.mVolControl[volManager.mInst] = (float*)volumeControl;
     StartSong(songName, bankIndex, syncLoad);
-    cBankManager* popManager = mpVStreamSys->mpVBankManager;
-    popManager->BankMonitor.mInst--;
+    cBankManager& popManager = *static_cast<cStreamSys*>(this);
+    popManager.mInst--;
 }
 #endif
 
@@ -5773,7 +5593,7 @@ struct sBankEntry64_3838 {
     char data[0x64];
 };
 
-// The speech-bank monitor (cMusicSys__cMusicSys dtor): up to 64 named banks, the selection mask and per-kind counts.
+// The speech-bank monitor (_$_9cMusicSys dtor): up to 64 named banks, the selection mask and per-kind counts.
 // PORT: 64-bit `long` mask (8 bytes on EE, 4 on Windows); use uint64_t off-PS2.
 extern "C" void SNDSYS_leavecritical(void);
 extern "C" void SNDSYS_entercritical(void);
@@ -5814,16 +5634,16 @@ void cMusicSys::StartSong(int songName, int bankIndex, int syncLoad)
     int name;
     int base;
     StopSong();
-    bankManager = mpVStreamSys->mpVBankManager;
-    sub = &bankManager->BankMonitor;
+    bankManager = static_cast<cBankManager*>(this);
+    sub = static_cast<cBankMonitor*>(this);
     baseVol = sub->mBaseVol[sub->mInst];
     pf = sub->mVolControl[sub->mInst];
     if (pf != 0) {
         float scaledVol = (float)baseVol * *pf;
         scaledVol = bmMax3838(bmMin3838(scaledVol, 127.0f), 0.0f);
-        sub->mBaseVol[bankManager->BankMonitor.mInst] = (char)(int)scaledVol;
+        sub->mBaseVol[bankManager->mInst] = (char)(int)scaledVol;
         {
-            signed char* levelVol = &((sSndOptsRec*)(bankManager->BankMonitor.mInst * 24 + (int)sub->mCurrent))->vol;
+            signed char* levelVol = &((sSndOptsRec*)(bankManager->mInst * 24 + (int)sub->mCurrent))->vol;
             unsigned char clampedVol;
             if (sub->mBaseVol[sub->mInst] > 0x7E || sub->mBaseVol[sub->mInst] >= 0) {
                 clampedVol = sub->mBaseVol[sub->mInst] < 0x7F ? (unsigned char)sub->mBaseVol[sub->mInst] : 0x7F;
@@ -5843,14 +5663,14 @@ void cMusicSys::StartSong(int songName, int bankIndex, int syncLoad)
         }
         mCurrentSongNum = idx;
         name = songName;
-        base = (int)&mpVStreamSys->mpVBankManager->BankMonitor;
+        base = (int)static_cast<cBankMonitor*>(this);
         mSongInstance = (cSongInstance*)cSongInstance_Create((int)mBasePath, name, (int)mSongConfig[idx],
                                                             base, baseVol, (int)pf, bankIndex, syncLoad);
     } else {
         int k = mCurrentSongNum;
         name = (int)mSongName[k];
         songConfig = (int)mSongConfig[k];
-        base = (int)&mpVStreamSys->mpVBankManager->BankMonitor;
+        base = (int)static_cast<cBankMonitor*>(this);
         mSongInstance = (cSongInstance*)cSongInstance_Create((int)mBasePath, name, songConfig, base, baseVol,
                                                             (int)pf, bankIndex, syncLoad);
     }
@@ -5920,12 +5740,12 @@ extern "C" void _$_13cSongInstance(cSongInstance* self, int flags);
 // PORT: 64-bit long sound keys
 void cMusicSys::StopSong()
 {
-    cMonitor_MONITOR_DestroyAll1_3AC0(&mpVStreamSys->mpVBankManager->BankMonitor, D_004A3838[0].v);
-    cMonitor_MONITOR_DestroyAll1_3AC0(&mpVStreamSys->mpVBankManager->BankMonitor, D_004A3840[0].v);
-    cMonitor_MONITOR_DestroyAll1_3AC0(&mpVStreamSys->mpVBankManager->BankMonitor, D_004A3848[0].v);
+    cMonitor_MONITOR_DestroyAll1_3AC0(static_cast<cBankMonitor*>(this), D_004A3838[0].v);
+    cMonitor_MONITOR_DestroyAll1_3AC0(static_cast<cBankMonitor*>(this), D_004A3840[0].v);
+    cMonitor_MONITOR_DestroyAll1_3AC0(static_cast<cBankMonitor*>(this), D_004A3848[0].v);
     if (mSongInstance != 0) {
-        cAsyncSys_ASYNCSYS_Cancel(mpVStreamSys->mpVBankManager, mSongInstance->mBankIndex);
-        cBankManager_BANK_UnLoad(mpVStreamSys->mpVBankManager, mSongInstance->mBankIndex);
+        cAsyncSys_ASYNCSYS_Cancel(static_cast<cBankManager*>(this), mSongInstance->mBankIndex);
+        cBankManager_BANK_UnLoad(static_cast<cBankManager*>(this), mSongInstance->mBankIndex);
     }
     ResumeSong();
     mSongPlaying = 0;
@@ -5976,8 +5796,7 @@ int cMusicSys::SetMusicState(int musicState)
 {
     int changed = 0;
     if (mSongPlaying != 0 && musicState != mMusicState) {
-        sBankMonVEntry* vt = (sBankMonVEntry*)mVtbl;
-        vt[3].fn(vthis(this, vt[3]));
+        SendMusicEvent(musicState);
         mMusicState = musicState;
         changed = 1;
     }
@@ -6156,7 +5975,7 @@ void cMusicSys::FadeBaseVolume(signed char target, float duration)
         mFadeTarget = target;
         mFadeVolume = (float)cur;
         mFadeStep = (float)steps / duration;
-        cMonitor_MONITOR_Create_3D80(&mpVStreamSys->mpVBankManager->BankMonitor, 40, D_004A3850_3D80[0].v,
+        cMonitor_MONITOR_Create_3D80(static_cast<cBankMonitor*>(this), 40, D_004A3850_3D80[0].v,
                                      0, 0, 0, 0, 0);
     }
 }
@@ -6558,7 +6377,7 @@ void cMusicSys::LoadRandomLoopBank()
             int n = songInstance->GetRandomLoopBank();
             cSongInstance* currentSong = mSongInstance;
             sprintf(buf, str_pct_spct_s_c, currentSong->mPath, currentSong->mpConfig->mBankData[n]);
-            cBankManager_BANK_AsyncLoad(mpVStreamSys->mpVBankManager, bank, buf, 0x100);
+            cBankManager_BANK_AsyncLoad(static_cast<cBankManager*>(this), bank, buf, 0x100);
             mSongInstance->mLoopBankState = 1;
         }
     }
@@ -6583,7 +6402,7 @@ void cMusicSys::ArmOverlay()
     cSongInstance* songInstance = mSongInstance;
     if (((void*)songInstance) != 0 && songInstance->mOverlayArmed == 0) {
         songInstance->mOverlayArmed = 1;
-        cMonitor_MONITOR_Create_4470(&mpVStreamSys->mpVBankManager->BankMonitor, 0, D_004A3838_4470[0].v,
+        cMonitor_MONITOR_Create_4470(static_cast<cBankMonitor*>(this), 0, D_004A3838_4470[0].v,
                                      0, 0, 0, 0, 0);
     }
 }
@@ -6608,8 +6427,8 @@ extern "C" void cMusicSys_ClearOverlayArmed(cMusicSys* self);
 void cMusicSys::CancelOverlay()
 {
     if (mSongInstance != 0) {
-        cMonitor_MONITOR_DestroyAll1(&mpVStreamSys->mpVBankManager->BankMonitor, D_004A3838_2B44D8[0].v);
-        cMonitor_MONITOR_DestroyAll1(&mpVStreamSys->mpVBankManager->BankMonitor, D_004A3840_2B44D8[0].v);
+        cMonitor_MONITOR_DestroyAll1(static_cast<cBankMonitor*>(this), D_004A3838_2B44D8[0].v);
+        cMonitor_MONITOR_DestroyAll1(static_cast<cBankMonitor*>(this), D_004A3840_2B44D8[0].v);
         ClearOverlayArmed();
     }
 }
@@ -6664,7 +6483,7 @@ void cMusicSys::ArmBeatCallback(cSongInstance* ent)
         float timeToBeat = ent->GetTimeToNextBeat();
         int nextBeat = ent->GetCurrentBeat() + 1;
         int phraseStart = ent->GetRandomPhraseStart();
-        cMonitor_MONITOR_Create(&mpVStreamSys->mpVBankManager->BankMonitor, (int)timeToBeat,
+        cMonitor_MONITOR_Create(static_cast<cBankMonitor*>(this), (int)timeToBeat,
                                 D_004A3840_2B4568[0].v, mSongInstance, phraseStart, nextBeat, (int)beatLength, 0);
     }
 }
@@ -6703,7 +6522,7 @@ int cMusicSys::StartOverlay()
     if (st == one) {
         // PORT: pointer arithmetic through int (index first, as retail adds it)
         cBankInstance* bankInst =
-            (cBankInstance*)(curSong->mBankIndex * 0x60 + (int)mpVStreamSys->mpVBankManager->mBank);
+            (cBankInstance*)(curSong->mBankIndex * 0x60 + (int)mBank);
         if (cMusicSys_StartOverlay_ready(bankInst)) {
             PATH_requestPart(0x11000002, 0, bankInst->mBankHandle);
             mSongInstance->mLoopBankState = 2;
@@ -6797,7 +6616,7 @@ extern "C" void cMusicSys_ArmBeatCallback(cMusicSys* self, cSongInstance* ent);
 bool cMusicSys::WaitLoopBankCallback()
 {
     cSongInstance* ent = mSongInstance;
-    cBankInstance* table = mpVStreamSys->mpVBankManager->mBank;
+    cBankInstance* table = mBank;
     int state = table[ent->mBankIndex].mBankStatus;
     switch (state) {
     case EMPTY:
@@ -6829,11 +6648,11 @@ bool cMusicSys::CheckLoopBankCallback()
 {
     int ok = 0;
     int slot = mSongInstance->mBankIndex;
-    cBankManager* other = mpVStreamSys->mpVBankManager;
+    cBankManager& other = *static_cast<cStreamSys*>(this);
     SNDSYS_entercritical();
-    bool notReady = other->mBank[slot].mBankStatus != USED;
+    bool notReady = other.mBank[slot].mBankStatus != USED;
     if (!notReady) {
-        ok = SNDbankinuse(cBankManager_BANK_Handle(other, slot)) == true;
+        ok = SNDbankinuse(cBankManager_BANK_Handle(&other, slot)) == true;
     }
     SNDSYS_leavecritical();
     if (ok == 0) {

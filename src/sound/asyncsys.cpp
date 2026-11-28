@@ -971,7 +971,7 @@ extern "C" void cBankInstance_DeallocMem(void* self);
  * Destroys a sound-bank instance: unloads it (cBankInstance_Unload), then runs cBankInstance_UnshareBank and cBankInstance_DeallocMem, and frees it
  * with operator_delete when bit 0 of g++'s delete flag is set.
  *
- * cBankManager__cBankManager destroys its bank table with it.
+ * _$_12cBankManager destroys its bank table with it.
  */
 cBankInstance::~cBankInstance()
 {
@@ -1067,7 +1067,7 @@ void cBankInstance::SyncLoad(const char* file, int align)
         break;
     }
     if (mAllocLocation == keSoundMemLocation_Sound) {
-        ((cSoundManager*)gpBankManager->BankMonitor.mpVSoundSys->pManager)->SetSoundMemLoadLimits(mSoundMemHandle);
+        ((cSoundManager*)gpBankManager->pManager)->SetSoundMemLoadLimits(mSoundMemHandle);
     }
     switch (SNDbankadd(&mBankHandle, data)) {
     case kSNDBANKADD_Uploaded: {
@@ -1098,7 +1098,7 @@ void cBankInstance::SyncLoad(const char* file, int align)
         mBankStatus = EMPTY;
         break;
     }
-    ((cSoundManager*)gpBankManager->BankMonitor.mpVSoundSys->pManager)->RestoreSoundMemLoadLimits();
+    ((cSoundManager*)gpBankManager->pManager)->RestoreSoundMemLoadLimits();
     strcpy(mBankFilename, file);
 }
 #endif

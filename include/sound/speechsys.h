@@ -1,5 +1,6 @@
 #ifndef SOUND_SPEECHSYS_H
 #define SOUND_SPEECHSYS_H
+#pragma interface
 
 // cSpeechSys: the speech (DJ / PA / character) streaming system: two speech instances (one per stream), the per-
 // language speech .big files, and a short table of pending speech requests. EA source
@@ -10,18 +11,17 @@
 //   cSpeechSys : virtual cStreamSys (: virtual cBankManager : cAsyncSys, cBankMonitor, virtual cSoundSys)
 // Non-virtual part 0x1C0 [R]: in a complete cSpeechSys the ctor (inchrg != 0) puts cSoundSys at +0x1C0, cBankManager
 // at +0x1C8 and cStreamSys at +0xC98; in cSSXAudio the cController data starts at 0x5560 + 0x1C0 = 0x5720. Vtable
-// cSpeechSys_vtbl (cSpeechSys / cController), cSSXAudio_cSpeechSys_vtbl (cSSXAudio). The struct below is the NON-VIRTUAL part.
+// cSpeechSys_vtbl (cSpeechSys / cController), cSSXAudio_cSpeechSys_vtbl (cSSXAudio).
 //
-// A FLAT layout, like main/game.h: every field at its retail offset, no C++ inheritance. Evidence tags:
-//   [R] retail constructor cSpeechSys_cSpeechSys and destructor cSpeechSys__cSpeechSys;
+// A real C++ class with real virtual inheritance (`#pragma interface`; equates after the class). Evidence tags:
+//   [R] retail constructor cSpeechSys_cSpeechSys and destructor _$_10cSpeechSys;
 //   [U] how retail code uses the field.
 // The preview's cSpeechSys accessors (UpdateSpeechVolume, GetSpeechVolumeIdentifier) touch no field; layout_xlate.py
 // pairs only the vptr (preview 0x158 -> retail 0x1BC: retail added 0x64 bytes, the .big-file name table fits that).
 // On Tour has no cSpeechSys. Names come from allocation tags where they exist, otherwise unk_.
 
 #include "layout.h"
-
-struct cStreamSys;
+#include "sound/streamsys.h"   // the virtual base
 struct cSpeechInstance;  // sound/speechinstance.h
 
 // One pending speech request (0x20; our name). [U] cSpeechSys_AddRequest adds one (timer 180 frames; refreshes a match),
@@ -40,8 +40,9 @@ struct tSpeechRequest { // member names are ours, from use
 
 struct cMonitorInstance;
 
-struct cSpeechSys {
-    cStreamSys* mpVStreamSys;           // 0x000 [R] g++ 2.95 virtual-base pointer to cStreamSys (= this + 0xC98 in a complete object; cSSXAudio + 0x7768); [U] methods reach cBankManager as **(this) and its cBankMonitor as **(this) + 0x1D8
+struct cSpeechSys : virtual cStreamSys {
+    // 0x000: g++ 2.95's virtual-base pointer to cStreamSys (= this + 0xC98 in a complete object; cSSXAudio + 0x7768);
+    //        [U] methods reach cBankManager as **(this) and its cBankMonitor as **(this) + 0x1D8
     cSpeechInstance** mSpeechInstance;  // 0x004 [R] operator new[](2 x 4, "mSpeechInstance"), both 0; [U] cSpeechSys_CreateInstance
                                         //       fills slot i with cMemMan_alloc(0x904, "SpeechInstance") + ctor
                                         //       cSpeechInstance::cSpeechInstance; the dtor frees the array
@@ -55,7 +56,22 @@ struct cSpeechSys {
     char unk_014[0x4];                  // 0x014 no access found
     tSpeechRequest mRequest[10];        // 0x018 [R] ctor clears every used flag (cSpeechSys_ClearRequests); [U] cSpeechSys_AddRequest/cSpeechSys_ApplyRequest/cSpeechSys_RemoveRequest/cSpeechSys_AgeRequests
     char mBigFileName[5][0x14];         // 0x158 [R] ctor copies "audio/speech.big", "audio/english.big", "audio/french.big", "audio/german.big", "audio/spanish.big"; [U] retail accessor cSpeechSys_getBigFileName returns this + 0x158 + 20 * i
-    void** mVtbl;                       // 0x1BC [R] cSpeechSys vptr: cSpeechSys_vtbl (cSpeechSys ctor/dtor), cSSXAudio_cSpeechSys_vtbl in cSSXAudio; [U] cSpeechSys_ApplyVolumeCallback calls slot 3 through it
+    // 0x1BC: g++ 2.95's vptr ([R] cSpeechSys_vtbl in the cSpeechSys ctor/dtor, cSSXAudio_cSpeechSys_vtbl in cSSXAudio;
+    //        [U] cSpeechSys_ApplyVolumeCallback calls slot 3 through it)
+
+    cSpeechSys(int maxBanks, int maxStreams, int audioMode) __asm__("cSpeechSys_cSpeechSys");
+    // overrides the virtual-base dtors (cSpeechSys_cSoundSys_vtbl, cSpeechSys_cBankManager_vtbl slot 1)
+    ~cSpeechSys();
+
+    // The virtuals in cSpeechSys_vtbl's slot order (slots 1 and 4 are pure here; cSSXAudio_cSpeechSys_vtbl fills them
+    // with cSSXAudio_PlayPositional and cSSXAudio_PlayPendingDJLine).
+    virtual int PlayPositional(int streamIndex, const char* fileName, int fileOffset, int position, int holdTime,
+                               int userInfo, int isHuman, float radius, int viewport) = 0;                 // 1
+    virtual int GetSpeechVolumeIdentifier(int instanceIndex, const char* name)
+        __asm__("cSpeechSys_GetSpeechVolumeIdentifier");                                                 // 2
+    virtual void* UpdateSpeechVolume(int instanceIndex, int type, int charIndex)
+        __asm__("cSpeechSys_UpdateSpeechVolume");                                                        // 3
+    virtual void PlayPendingDJLine() = 0;                                                                // 4
 
     // Methods bound to their retail symbols by asm labels.
     char* getBigFileName(int i) __asm__("cSpeechSys_getBigFileName");
@@ -92,7 +108,6 @@ CHECK_OFFSET(tSpeechRequest, unk_18, 0x18);
 CHECK_OFFSET(tSpeechRequest, callback, 0x1C);
 CHECK_SIZE(tSpeechRequest, 0x20);
 
-CHECK_OFFSET(cSpeechSys, mpVStreamSys, 0x000);
 CHECK_OFFSET(cSpeechSys, mSpeechInstance, 0x004);
 CHECK_OFFSET(cSpeechSys, mpBankMem, 0x008);
 CHECK_OFFSET(cSpeechSys, mCallback, 0x00C);
@@ -100,8 +115,14 @@ CHECK_OFFSET(cSpeechSys, mCallbackInstance, 0x010);
 CHECK_OFFSET(cSpeechSys, unk_014, 0x014);
 CHECK_OFFSET(cSpeechSys, mRequest, 0x018);
 CHECK_OFFSET(cSpeechSys, mBigFileName, 0x158);
-CHECK_OFFSET(cSpeechSys, mVtbl, 0x1BC);
-CHECK_SIZE(cSpeechSys, 0x1C0);
+CHECK_SIZE(cSpeechSys, 0x1C0 + sizeof(cStreamSys));
+// g++'s vptr offset, for the hand vtable calls whose arguments hold a call (a real virtual call keeps &vt[k] live
+// there, where retail kept vt): they read the table through VPTR_AT(speech, SPEECHSYS_VPTR).
+#define SPEECHSYS_VPTR 0x1BC
+__asm__("_vt$10cSpeechSys = cSpeechSys_vtbl");   // g++'s name for the retail vtable
+__asm__("_vt$10cSpeechSys$9cSoundSys = cSpeechSys_cSoundSys_vtbl");          // the cSoundSys-in-cSpeechSys vtable
+__asm__("_vt$10cSpeechSys$12cBankManager = cSpeechSys_cBankManager_vtbl");   // the cBankManager-in-cSpeechSys vtable
+__asm__("_vt$10cSpeechSys$12cBankMonitor = cBankMonitor_vtbl");   // retail stores cBankMonitor's own table there
 
 // The speech system inside the audio system (cSSXAudio::SpeechSys): its constructor stores itself here, its
 // destructor clears it. EA's name for it is unknown.

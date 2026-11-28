@@ -48,141 +48,47 @@ extern "C" void* cBankManager_cBankManager(void* self, int embedded, int count, 
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 #include "ai/ridermetrix.h"
-struct sSndBsVtEnt {
-    short delta;
-    short index;
-    void* fn;
-};
-struct sSndBsVt4 {
-    sSndBsVtEnt e[4];
-} __attribute__((aligned(8)));
-struct sSndBsVt7 {
-    sSndBsVtEnt e[7];
-} __attribute__((aligned(8)));
 
 extern char cBankSys_vtbl[];
 extern char cBankMonitor_vtbl[];
 extern const char str_mBank[];
 extern const char str_mPath[];
-extern const sSndBsVt4 cBankSys_cSoundSys_vtbl_bs __asm__("cBankSys_cSoundSys_vtbl");
-extern const sSndBsVt7 cBankSys_cBankManager_vtbl_bs __asm__("cBankSys_cBankManager_vtbl");
-// A complete cBankSys (the in-charge ctor builds it): g++ 2.95 puts the virtual bases after the non-virtual part.
-struct cBankSysComplete {
-    cBankSys mBankSys;           // 0x00
-    cSoundSys mSoundSys;         // 0x10
-    cBankManager mBankManager;   // 0x18
-};
 
 /**
  * Constructs the cBankSys part of the audio system and allocates its bank and patch tables.
  *
- * When @p embedded is set it first builds the shared virtual bases (cSoundSys, cBankManager); otherwise it
- * patches
- * stack copies of the base vtables with this object's offset. Records the instance in gBankSys and
- * allocates
- * the 16-byte "mBank" and "mPath" tables.
+ * In a complete cBankSys it also builds the shared virtual bases (cSoundSys, cBankManager); g++ 2.95 does that, and
+ * the vtable fix-up of a not-in-charge construction, itself. Records the instance in gBankSys and allocates the
+ * 4-entry "mBank" and "mPath" tables (one entry per play-option level).
  *
- * @param embedded  g++ in-charge flag: nonzero when the virtual bases are built here (the complete object)
- * @param count  maximum number of banks (On Tour MaxBanks)
- * @param heap  audio mode (On Tour eSOUNDDEF_MODE audioMode), passed to the base constructors
- * @return @p self
+ * @param count      maximum number of banks (On Tour MaxBanks), passed to cBankManager
+ * @param audioMode  the audio mode (On Tour eSOUNDDEF_MODE), passed to the base constructors
  */
-// PORT: hand-expanded g++ 2.95 virtual-base ctor (vtable upcast-offset fixup on stack copies).
-extern "C" char* cBankSys_cBankSys(cBankSys* self, int embedded, int count, int heap)
+cBankSys::cBankSys(int count, int audioMode) : cSoundSys(audioMode), cBankManager(count, audioMode)
 {
-    if (embedded) {
-        cBankSysComplete* complete = (cBankSysComplete*)self;
-        cSoundSys* soundSys = &complete->mSoundSys;
-        self->mpVBankManager = &complete->mBankManager;
-        complete->mBankManager.BankMonitor.mpVSoundSys = soundSys;
-        cSoundSys_cSoundSys(soundSys, heap);
-        cBankManager_cBankManager(self->mpVBankManager, 0, count, heap);
-    }
-    VPTR_OF(cSoundSys, self->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&cBankSys_cSoundSys_vtbl_bs;
-    self->mpVBankManager->BankMonitor.mVtbl = (void**)cBankMonitor_vtbl;
-    self->mpVBankManager->mVtbl = (void**)&cBankSys_cBankManager_vtbl_bs;
-    if (!embedded) {
-        sSndBsVt4 vtbl1 = cBankSys_cSoundSys_vtbl_bs;
-        VPTR_OF(cSoundSys, self->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&vtbl1;
-        char* base1 = (char*)self->mpVBankManager->BankMonitor.mpVSoundSys - 0x10;
-        int adj1 = ((char*)self) - base1;
-        vtbl1.e[1].delta = cBankSys_cSoundSys_vtbl_bs.e[1].delta + adj1;
-        sSndBsVt7 vtbl2 = cBankSys_cBankManager_vtbl_bs;
-        self->mpVBankManager->mVtbl = (void**)&vtbl2;
-        char* base2 = (char*)self->mpVBankManager - 0x18;
-        int adj2 = ((char*)self) - base2;
-        vtbl2.e[1].delta = cBankSys_cBankManager_vtbl_bs.e[1].delta + adj2;
-    }
-    self->mVtbl = (void**)cBankSys_vtbl;
-    gBankSys = (cBankSys*)((int)self);
-    self->mBank = (int*)(new (str_mBank, 0, 0) char[0x10]);
-    self->mPatch = (int*)(new (str_mPath, 0, 0) char[0x10]);
-    return ((char*)self);
+    gBankSys = this;
+    mBank = new (str_mBank, 0, 0) int[4];
+    mPatch = new (str_mPath, 0, 0) int[4];
 }
 #endif
 
 //100%
-INCLUDE_ASM("sound/soundsys", cBankSys__cBankSys);
+INCLUDE_ASM("sound/soundsys", _$_8cBankSys);
 #ifdef SKIP_ASM
 void cMemMan_free(void*);
 void operator_delete(int*);
-extern "C" void cBankManager__cBankManager(void* self, int flags);
-extern "C" void cSoundSys__cSoundSys(void* self, int flags) __asm__("_$_9cSoundSys");
-
-struct sSndDtVtEnt {
-    short delta;
-    short index;
-    void* fn;
-};
-struct sSndDtVt4 {
-    sSndDtVtEnt e[4];
-} __attribute__((aligned(8)));
-struct sSndDtVt7 {
-    sSndDtVtEnt e[7];
-} __attribute__((aligned(8)));
-
-extern char cBankSys_vtbl[];
-extern const sSndDtVt4 cBankSys_cSoundSys_vtbl;
-extern const sSndDtVt7 cBankSys_cBankManager_vtbl;
-extern char cBankMonitor_vtbl[];
 
 /**
- * Destroys the bank SFX system (g++ 2.95 destructor with virtual bases cSoundSys and cBankManager).
+ * Destroys the bank SFX system: frees mBank and mPatch and clears gBankSys.
  *
- * Restores the class's vtables (cBankSys_vtbl, cBankSys_cSoundSys_vtbl, cBankMonitor_vtbl, cBankSys_cBankManager_vtbl); when called from a derived
- * class (@p flags 0) it fixes up stack copies of the virtual-base tables for the offsets. Frees mBank and mPatch and
- * clears gBankSys. Flags bit 1 also destroys the virtual bases (cBankManager__cBankManager, cBankManager::~cBankManager, then
- * cSoundSys__cSoundSys); bit 0 frees the object.
- *
- * @param flags  destructor flags: bit 1 destroys the virtual bases, bit 0 frees the object
+ * g++ 2.95 restores the class's vtables first (the stack-copy fix-up when a derived class destroys it) and, for a
+ * complete object, destroys the virtual bases cBankManager and cSoundSys afterwards.
  */
-// PORT: hand-expanded g++ 2.95 virtual-base dtor (vtable upcast-offset fixup on stack copies).
-extern "C" void cBankSys__cBankSys(cBankSys* self, int flags)
+cBankSys::~cBankSys()
 {
-    self->mVtbl = (void**)cBankSys_vtbl;
-    VPTR_OF(cSoundSys, self->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&cBankSys_cSoundSys_vtbl;
-    self->mpVBankManager->BankMonitor.mVtbl = (void**)cBankMonitor_vtbl;
-    self->mpVBankManager->mVtbl = (void**)&cBankSys_cBankManager_vtbl;
-    if (flags == 0) {
-        sSndDtVt4 soundSysVtbl = cBankSys_cSoundSys_vtbl;
-        VPTR_OF(cSoundSys, self->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&soundSysVtbl;
-        char* soundSysBase = (char*)self->mpVBankManager->BankMonitor.mpVSoundSys - 0x10;
-        int adj1 = ((char*)self) - soundSysBase;
-        soundSysVtbl.e[1].delta = cBankSys_cSoundSys_vtbl.e[1].delta + adj1;
-        sSndDtVt7 bankMgrVtbl = cBankSys_cBankManager_vtbl;
-        self->mpVBankManager->mVtbl = (void**)&bankMgrVtbl;
-        char* bankMgrBase = (char*)self->mpVBankManager - 0x18;
-        int adj2 = ((char*)self) - bankMgrBase;
-        bankMgrVtbl.e[1].delta = cBankSys_cBankManager_vtbl.e[1].delta + adj2;
-    }
-    if (self->mBank) cMemMan_free(self->mBank);
-    if (self->mPatch) cMemMan_free(self->mPatch);
+    if (mBank) cMemMan_free(mBank);
+    if (mPatch) cMemMan_free(mPatch);
     gBankSys = 0;
-    if (flags & 2) {
-        cBankManager__cBankManager(self->mpVBankManager, 0);
-        cSoundSys__cSoundSys(self->mpVBankManager->BankMonitor.mpVSoundSys, 0);
-    }
-    if (flags & 1) operator_delete((int*)self);
 }
 #endif
 
@@ -201,30 +107,30 @@ extern "C" int cBankSys_SFX_End(cBankSys* self);
 static inline void snd0018AddVoice(void* vself, int a, int b)
 {
     cBankSys* self = (cBankSys*)vself;
-    cBankManager* m = ((cBankManager*)self->mpVBankManager);
-    cBankMonitor* s = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    s->mPosStatic[m->BankMonitor.mInst] = 0;
-    s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-    s->mVolControl[m->BankMonitor.mInst] = 0;
-    s->mCallback[m->BankMonitor.mInst] = 0;
-    s->mPtr[m->BankMonitor.mInst] = 0;
-    s->mViewport[m->BankMonitor.mInst] = 0;
-    s->mVanish[m->BankMonitor.mInst] = 0;
-    s->mRadius[m->BankMonitor.mInst] = 0;
-    s->mDelay[m->BankMonitor.mInst].mCount = 0;
-    s->mDelay[m->BankMonitor.mInst].mTime = 100;
-    s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    s->mExternalVol[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-    s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    self->mBank[((cBankManager*)self->mpVBankManager)->BankMonitor.mInst] = a;
-    self->mPatch[((cBankManager*)self->mpVBankManager)->BankMonitor.mInst] = b;
+    cBankManager& m = *self;
+    cBankMonitor& s = m;
+    m.mInst++;
+    s.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    s.mPosStatic[m.mInst] = 0;
+    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+    s.mVolControl[m.mInst] = 0;
+    s.mCallback[m.mInst] = 0;
+    s.mPtr[m.mInst] = 0;
+    s.mViewport[m.mInst] = 0;
+    s.mVanish[m.mInst] = 0;
+    s.mRadius[m.mInst] = 0;
+    s.mDelay[m.mInst].mCount = 0;
+    s.mDelay[m.mInst].mTime = 100;
+    s.mDelay[m.mInst].mFeedback = 90;
+    s.mDelay[m.mInst].mLevel = 50;
+    s.mExternalVol[m.mInst] = 0;
+    s.mTwoPlayerPan[m.mInst] = 0;
+    s.mTwoPlayerSide[m.mInst] = 0;
+    s.mMapToMaxVol[m.mInst] = 0x7F;
+    s.mCloseOnEnd[m.mInst] = 1;
+    self->mBank[self->mInst] = a;
+    self->mPatch[self->mInst] = b;
 }
 
 /**
@@ -240,13 +146,13 @@ static inline void snd0018AddVoice(void* vself, int a, int b)
 int cBankSys::Play2DCallback(cMonitorInstance* req)
 {
     snd0018AddVoice(gBankSys, req->mData1, req->mData2);
-    cBankManager* bankMgr = gBankSys->mpVBankManager;
-    bankMgr->BankMonitor.mVolControl[bankMgr->BankMonitor.mInst] = (float*)req->mPtr;
-    cBankManager* bankMgrVol = gBankSys->mpVBankManager;
-    cBankMonitor* playOpts = &bankMgrVol->BankMonitor;
-    playOpts->mBaseVol[bankMgrVol->BankMonitor.mInst] = req->mData3;
-    playOpts->mCurrent[bankMgrVol->BankMonitor.mInst].vol =
-        SND_0018_MAX(0, SND_0018_MIN(playOpts->mBaseVol[playOpts->mInst], 0x7F));
+    cBankManager& bankMgr = *gBankSys;
+    bankMgr.mVolControl[bankMgr.mInst] = (float*)req->mPtr;
+    cBankManager& bankMgrVol = *gBankSys;
+    cBankMonitor& playOpts = bankMgrVol;
+    playOpts.mBaseVol[bankMgrVol.mInst] = req->mData3;
+    playOpts.mCurrent[bankMgrVol.mInst].vol =
+        SND_0018_MAX(0, SND_0018_MIN(playOpts.mBaseVol[playOpts.mInst], 0x7F));
     gBankSys->SFX_End();
     return 1;
 }
@@ -266,30 +172,30 @@ extern "C" int cBankSys_SFX_End(cBankSys* self);
 static inline void snd0358AddVoice(void* vself, int a, int b)
 {
     cBankSys* self = (cBankSys*)vself;
-    cBankManager* m = ((cBankManager*)self->mpVBankManager);
-    cBankMonitor* s = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    s->mPosStatic[m->BankMonitor.mInst] = 0;
-    s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-    s->mVolControl[m->BankMonitor.mInst] = 0;
-    s->mCallback[m->BankMonitor.mInst] = 0;
-    s->mPtr[m->BankMonitor.mInst] = 0;
-    s->mViewport[m->BankMonitor.mInst] = 0;
-    s->mVanish[m->BankMonitor.mInst] = 0;
-    s->mRadius[m->BankMonitor.mInst] = 0;
-    s->mDelay[m->BankMonitor.mInst].mCount = 0;
-    s->mDelay[m->BankMonitor.mInst].mTime = 100;
-    s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    s->mExternalVol[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-    s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    self->mBank[((cBankManager*)self->mpVBankManager)->BankMonitor.mInst] = a;
-    self->mPatch[((cBankManager*)self->mpVBankManager)->BankMonitor.mInst] = b;
+    cBankManager& m = *self;
+    cBankMonitor& s = m;
+    m.mInst++;
+    s.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    s.mPosStatic[m.mInst] = 0;
+    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+    s.mVolControl[m.mInst] = 0;
+    s.mCallback[m.mInst] = 0;
+    s.mPtr[m.mInst] = 0;
+    s.mViewport[m.mInst] = 0;
+    s.mVanish[m.mInst] = 0;
+    s.mRadius[m.mInst] = 0;
+    s.mDelay[m.mInst].mCount = 0;
+    s.mDelay[m.mInst].mTime = 100;
+    s.mDelay[m.mInst].mFeedback = 90;
+    s.mDelay[m.mInst].mLevel = 50;
+    s.mExternalVol[m.mInst] = 0;
+    s.mTwoPlayerPan[m.mInst] = 0;
+    s.mTwoPlayerSide[m.mInst] = 0;
+    s.mMapToMaxVol[m.mInst] = 0x7F;
+    s.mCloseOnEnd[m.mInst] = 1;
+    self->mBank[self->mInst] = a;
+    self->mPatch[self->mInst] = b;
 }
 
 /**
@@ -306,15 +212,15 @@ static inline void snd0358AddVoice(void* vself, int a, int b)
 int cBankSys::Play2DCallbackWithPitchMult(cMonitorInstance* req)
 {
     snd0358AddVoice(gBankSys, req->mData1, req->mData2);
-    cBankManager* bankMgr = gBankSys->mpVBankManager;
-    bankMgr->BankMonitor.mVolControl[bankMgr->BankMonitor.mInst] = (float*)req->mPtr;
-    cBankManager* bankMgrVol = gBankSys->mpVBankManager;
-    cBankMonitor* playOpts = &bankMgrVol->BankMonitor;
-    playOpts->mBaseVol[bankMgrVol->BankMonitor.mInst] = req->mData3;
-    playOpts->mCurrent[bankMgrVol->BankMonitor.mInst].vol =
-        SND_0358_MAX(0, SND_0358_MIN(playOpts->mBaseVol[playOpts->mInst], 0x7F));
-    cBankManager* bankMgrPitch = gBankSys->mpVBankManager;
-    bankMgrPitch->BankMonitor.mCurrent[bankMgrPitch->BankMonitor.mInst].pitchmult = req->mData4;
+    cBankManager& bankMgr = *gBankSys;
+    bankMgr.mVolControl[bankMgr.mInst] = (float*)req->mPtr;
+    cBankManager& bankMgrVol = *gBankSys;
+    cBankMonitor& playOpts = bankMgrVol;
+    playOpts.mBaseVol[bankMgrVol.mInst] = req->mData3;
+    playOpts.mCurrent[bankMgrVol.mInst].vol =
+        SND_0358_MAX(0, SND_0358_MIN(playOpts.mBaseVol[playOpts.mInst], 0x7F));
+    cBankManager& bankMgrPitch = *gBankSys;
+    bankMgrPitch.mCurrent[bankMgrPitch.mInst].pitchmult = req->mData4;
     gBankSys->SFX_End();
     return 1;
 }
@@ -381,36 +287,36 @@ static inline int snd06B8CloseOnEnd(cBankMonitor* o)
 int cBankSys::SFX_End()
 {
     cBankSys* self = this;
-    cBankManager* bankMgr = ((cBankManager*)self->mpVBankManager);
-    cBankMonitor* playOpts = &bankMgr->BankMonitor;
-    int BaseVol = playOpts->mBaseVol[playOpts->mInst];
-    if (bankMgr->BankMonitor.mPosition[bankMgr->BankMonitor.mInst] != 0) {
-        playOpts->mBaseVol[bankMgr->BankMonitor.mInst] = 0;
-        playOpts->mCurrent[bankMgr->BankMonitor.mInst].vol = SND_06B8_MAX(0,
-                SND_06B8_MIN(playOpts->mBaseVol[playOpts->mInst], 0x7F));
-    } else if (playOpts->mVolControl[playOpts->mInst] != 0) {
-        float gain = *(float*)playOpts->mVolControl[playOpts->mInst];
-        playOpts->mBaseVol[bankMgr->BankMonitor.mInst] =
-                (int)SND_06B8_FMAX(SND_06B8_MIN((float)playOpts->mBaseVol[playOpts->mInst] * gain, 127.0f), 0.0f);
-        playOpts->mCurrent[playOpts->mInst].vol = SND_06B8_MAX(0, SND_06B8_MIN(playOpts->mBaseVol[playOpts->mInst],
+    cBankManager& bankMgr = *self;
+    cBankMonitor& playOpts = bankMgr;
+    int BaseVol = playOpts.mBaseVol[playOpts.mInst];
+    if (bankMgr.mPosition[bankMgr.mInst] != 0) {
+        playOpts.mBaseVol[bankMgr.mInst] = 0;
+        playOpts.mCurrent[bankMgr.mInst].vol = SND_06B8_MAX(0,
+                SND_06B8_MIN(playOpts.mBaseVol[playOpts.mInst], 0x7F));
+    } else if (playOpts.mVolControl[playOpts.mInst] != 0) {
+        float gain = *(float*)playOpts.mVolControl[playOpts.mInst];
+        playOpts.mBaseVol[bankMgr.mInst] =
+                (int)SND_06B8_FMAX(SND_06B8_MIN((float)playOpts.mBaseVol[playOpts.mInst] * gain, 127.0f), 0.0f);
+        playOpts.mCurrent[playOpts.mInst].vol = SND_06B8_MAX(0, SND_06B8_MIN(playOpts.mBaseVol[playOpts.mInst],
                 0x7F));
     }
-    int Inst = ((cBankManager*)self->mpVBankManager)->BankMonitor.mInst;
+    int Inst = mInst;
     SNDSYS_entercritical();
-    int Handle = SNDBANK_play(snd06B8Handle(((cBankManager*)self->mpVBankManager), self->mBank[Inst]),
+    int Handle = SNDBANK_play(snd06B8Handle((static_cast<cBankManager*>(this)), self->mBank[Inst]),
             self->mPatch[Inst],
-            &((cBankManager*)self->mpVBankManager)->BankMonitor.mCurrent[
-                    ((cBankManager*)self->mpVBankManager)->BankMonitor.mInst]);
+            &mCurrent[
+                    mInst]);
     SNDSYS_leavecritical();
-    if (Handle >= 0 || !snd06B8CloseOnEnd(&((cBankManager*)self->mpVBankManager)->BankMonitor)) {
-        void* Mon = cBankMonitor_BANKMONITOR_Create(&((cBankManager*)self->mpVBankManager)->BankMonitor, Handle,
+    if (Handle >= 0 || !snd06B8CloseOnEnd(static_cast<cBankMonitor*>(this))) {
+        void* Mon = cBankMonitor_BANKMONITOR_Create(static_cast<cBankMonitor*>(this), Handle,
                 BaseVol, 1);
         if (Mon != 0) {
-            cBankMonitorInstance_SetBank(Mon, snd06B8Handle(((cBankManager*)self->mpVBankManager), self->mBank[Inst]),
+            cBankMonitorInstance_SetBank(Mon, snd06B8Handle((static_cast<cBankManager*>(this)), self->mBank[Inst]),
                     self->mPatch[Inst]);
         }
-        cDelayOpts* Delay = &((cBankManager*)self->mpVBankManager)->BankMonitor.mDelay[
-                ((cBankManager*)self->mpVBankManager)->BankMonitor.mInst];
+        cDelayOpts* Delay = &mDelay[
+                mInst];
         if (Delay->mCount > 0) {
             int DelayTime = 0;
             int Vol = BaseVol * Delay->mLevel / 100;
@@ -421,13 +327,13 @@ int cBankSys::SFX_End()
                 if (Vol > 0x7F) Vol = 0x7F;
                 if (Vol < 0) Vol = 0;
                 if (Vol == 0) break;
-                cBankMonitor* opts = &((cBankManager*)self->mpVBankManager)->BankMonitor;
-                cMonitor_MONITOR_Create(opts, DelayTime, D_004A3678_06B8->v, opts->mVolControl[opts->mInst],
+                cBankMonitor& opts = *self;
+                cMonitor_MONITOR_Create(&opts, DelayTime, D_004A3678_06B8->v, opts.mVolControl[opts.mInst],
                         self->mBank[Inst], self->mPatch[Inst], Vol, 0);
             }
         }
     }
-    ((cBankManager*)self->mpVBankManager)->BankMonitor.mInst--;
+    mInst--;
     return Handle;
 }
 #endif
@@ -558,9 +464,9 @@ int cSSXAudio::SFX_Play2D(int bank, int patch)
 {
     cSSXAudio* self = this;
     snd0018AddVoice(self, bank, patch);
-    cStreamSys* streamSys = self->MusicSys.mpVStreamSys;
+    cStreamSys& streamSys = *self;
     float* volumePtr = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, 5, 0);
-    streamSys->mpVBankManager->BankMonitor.mVolControl[streamSys->mpVBankManager->BankMonitor.mInst] = volumePtr;
+    streamSys.mVolControl[streamSys.mInst] = volumePtr;
     return ((cBankSys*)self)->SFX_End();
 }
 #endif
@@ -648,30 +554,30 @@ extern "C" int cBankSys_SFX_End(cBankSys* self);
 static inline void snd10E0Init(void* vself, int a, int b)
 {
     cSSXAudio* self = (cSSXAudio*)vself;
-    cBankManager* m = ((cBankManager*)self->mpVBankManager);
-    cBankMonitor* s = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    s->mPosStatic[m->BankMonitor.mInst] = 0;
-    s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-    s->mVolControl[m->BankMonitor.mInst] = 0;
-    s->mCallback[m->BankMonitor.mInst] = 0;
-    s->mPtr[m->BankMonitor.mInst] = 0;
-    s->mViewport[m->BankMonitor.mInst] = 0;
-    s->mVanish[m->BankMonitor.mInst] = 0;
-    s->mRadius[m->BankMonitor.mInst] = 0;
-    s->mDelay[m->BankMonitor.mInst].mCount = 0;
-    s->mDelay[m->BankMonitor.mInst].mTime = 100;
-    s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    s->mExternalVol[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-    s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    self->mBank[((cBankManager*)self->mpVBankManager)->BankMonitor.mInst] = a;
-    self->mPatch[((cBankManager*)self->mpVBankManager)->BankMonitor.mInst] = b;
+    cBankManager& m = *(cBankSys*)self;
+    cBankMonitor& s = m;
+    m.mInst++;
+    s.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    s.mPosStatic[m.mInst] = 0;
+    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+    s.mVolControl[m.mInst] = 0;
+    s.mCallback[m.mInst] = 0;
+    s.mPtr[m.mInst] = 0;
+    s.mViewport[m.mInst] = 0;
+    s.mVanish[m.mInst] = 0;
+    s.mRadius[m.mInst] = 0;
+    s.mDelay[m.mInst].mCount = 0;
+    s.mDelay[m.mInst].mTime = 100;
+    s.mDelay[m.mInst].mFeedback = 90;
+    s.mDelay[m.mInst].mLevel = 50;
+    s.mExternalVol[m.mInst] = 0;
+    s.mTwoPlayerPan[m.mInst] = 0;
+    s.mTwoPlayerSide[m.mInst] = 0;
+    s.mMapToMaxVol[m.mInst] = 0x7F;
+    s.mCloseOnEnd[m.mInst] = 1;
+    self->mBank[self->cBankSys::mInst] = a;
+    self->mPatch[self->cBankSys::mInst] = b;
 }
 
 
@@ -695,14 +601,14 @@ void cSSXAudio::BeginWind()
         return;
     }
     snd10E0Init(self, 0, 0x20);
-    self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mVolControl[
-            self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mInst] = &self->mWindVolume;
-    self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mCloseOnEnd[
-            self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mInst] = 0;
-    cBankManager* bankManager = self->MusicSys.mpVStreamSys->mpVBankManager;
+    mVolControl[
+            mInst] = &self->mWindVolume;
+    mCloseOnEnd[
+            mInst] = 0;
+    cBankManager& bankManager = *self;
     tSndCallback k = D_004A3680[0];
-    cBankMonitor* playOpts = &bankManager->BankMonitor;
-    playOpts->mCallback[bankManager->BankMonitor.mInst] = k;
+    cBankMonitor& playOpts = bankManager;
+    playOpts.mCallback[bankManager.mInst] = k;
     ((cBankSys*)self)->SFX_End();
     self->mWindPlaying = 1;
 }
@@ -721,10 +627,10 @@ extern const sSndKey8 D_004A3680_13D8[] __asm__("D_004A3680");
 // PORT: 64-bit long sound key
 void cSSXAudio::EndWind()
 {
-    cBankManager* bankManager = MusicSys.mpVStreamSys->mpVBankManager;
-    sVEntry<void(void*, long)>* vt = (sVEntry<void(void*, long)>*)bankManager->BankMonitor.mVtbl;
-    cBankMonitor* monitor = &bankManager->BankMonitor;
-    vt[3].fn(vthis(monitor, vt[3]), D_004A3680_13D8->v);
+    cBankManager* bankManager = this;
+    sVEntry<void(void*, long)>* vt = (sVEntry<void(void*, long)>*)VPTR_AT(bankManager, BANKMANAGER_MONITOR_VPTR);
+    cBankMonitor& monitor = *bankManager;
+    vt[3].fn(vthis(&monitor, vt[3]), D_004A3680_13D8->v);
     mWindVolume = 0.0f;
     mWindPlaying = 0;
 }
@@ -754,33 +660,33 @@ extern "C" int cBankSys_SFX_End(cBankSys* self);
 static inline int snd1438AddVoice(void* vself, int a, int b, int type)
 {
     cSSXAudio* self = (cSSXAudio*)vself;
-    cBankManager* m = self->mpVBankManager;
-    cBankMonitor* s = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    s->mPosStatic[m->BankMonitor.mInst] = 0;
-    s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-    s->mVolControl[m->BankMonitor.mInst] = 0;
-    s->mCallback[m->BankMonitor.mInst] = 0;
-    s->mPtr[m->BankMonitor.mInst] = 0;
-    s->mViewport[m->BankMonitor.mInst] = 0;
-    s->mVanish[m->BankMonitor.mInst] = 0;
-    s->mRadius[m->BankMonitor.mInst] = 0;
-    s->mDelay[m->BankMonitor.mInst].mCount = 0;
-    s->mDelay[m->BankMonitor.mInst].mTime = 100;
-    s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    s->mExternalVol[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-    s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    self->mBank[self->mpVBankManager->BankMonitor.mInst] = a;
-    self->mPatch[self->mpVBankManager->BankMonitor.mInst] = b;
-    cBankManager** pp = &self->MusicSys.mpVStreamSys->mpVBankManager;
+    cBankManager& m = *(cBankSys*)self;
+    cBankMonitor& s = m;
+    m.mInst++;
+    s.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    s.mPosStatic[m.mInst] = 0;
+    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+    s.mVolControl[m.mInst] = 0;
+    s.mCallback[m.mInst] = 0;
+    s.mPtr[m.mInst] = 0;
+    s.mViewport[m.mInst] = 0;
+    s.mVanish[m.mInst] = 0;
+    s.mRadius[m.mInst] = 0;
+    s.mDelay[m.mInst].mCount = 0;
+    s.mDelay[m.mInst].mTime = 100;
+    s.mDelay[m.mInst].mFeedback = 90;
+    s.mDelay[m.mInst].mLevel = 50;
+    s.mExternalVol[m.mInst] = 0;
+    s.mTwoPlayerPan[m.mInst] = 0;
+    s.mTwoPlayerSide[m.mInst] = 0;
+    s.mMapToMaxVol[m.mInst] = 0x7F;
+    s.mCloseOnEnd[m.mInst] = 1;
+    self->mBank[self->cBankSys::mInst] = a;
+    self->mPatch[self->cBankSys::mInst] = b;
+    cStreamSys& pp = *self;
     float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
-    (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = r;
+    pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
 
@@ -800,7 +706,7 @@ void cSSXAudio::PlayThunder()
     int soundFinished = SNDover(mThunderHandle) != 0;
     SNDSYS_leavecritical();
     if (!soundFinished) {
-        cBankMonitor_BANKMONITOR_StopHandle(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+        cBankMonitor_BANKMONITOR_StopHandle(static_cast<cBankMonitor*>(this),
                                             mThunderHandle, 1, 0.0f);
     }
     mThunderHandle = snd1438AddVoice(this, 8, 0x10, 5);
@@ -919,67 +825,67 @@ void cSSXAudio::BeginChatter(cRider* obj)
         flag = cSSXAudio_ReplayMode(this) == 0;
     }
     int boardBank = GetBoardBank(0);
-    cBankManager* bankManager = ((cBankManager*)mpVBankManager);
-    cBankMonitor* playOpts = &bankManager->BankMonitor;
-    bankManager->BankMonitor.mInst++;
-    playOpts->mCurrent[bankManager->BankMonitor.mInst] = bankManager->BankMonitor.mDefault;
-    bankManager->BankMonitor.mPosition[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mPosStatic[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mBaseVol[bankManager->BankMonitor.mInst] = playOpts->mCurrent[bankManager->BankMonitor.mInst].vol;
-    playOpts->mVolControl[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mCallback[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mPtr[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mViewport[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mVanish[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mRadius[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mCount = 0;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mTime = 100;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mFeedback = 90;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mLevel = 50;
-    playOpts->mExternalVol[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mTwoPlayerPan[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mTwoPlayerSide[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mMapToMaxVol[bankManager->BankMonitor.mInst] = 0x7F;
-    playOpts->mCloseOnEnd[bankManager->BankMonitor.mInst] = 1;
-    mBank[((cBankManager*)mpVBankManager)->BankMonitor.mInst] = boardBank;
-    mPatch[((cBankManager*)mpVBankManager)->BankMonitor.mInst] = 0;
-    cBankManager* volumeManager = MusicSys.mpVStreamSys->mpVBankManager;
-    cBankMonitor* volumeOpts = &volumeManager->BankMonitor;
-    volumeOpts->mBaseVol[volumeManager->BankMonitor.mInst] = 0;
-    volumeOpts->mCurrent[volumeManager->BankMonitor.mInst].vol
-            = (volumeOpts->mBaseVol[volumeOpts->mInst] < 0x7F && volumeOpts->mBaseVol[volumeOpts->mInst] < 0) ? 0
-            : (volumeOpts->mBaseVol[volumeOpts->mInst] < 0x7F ? (unsigned char)volumeOpts->mBaseVol[volumeOpts->mInst]
+    cBankManager& bankManager = *(cBankSys*)this;
+    cBankMonitor& playOpts = bankManager;
+    bankManager.mInst++;
+    playOpts.mCurrent[bankManager.mInst] = bankManager.mDefault;
+    bankManager.mPosition[bankManager.mInst] = 0;
+    playOpts.mPosStatic[bankManager.mInst] = 0;
+    playOpts.mBaseVol[bankManager.mInst] = playOpts.mCurrent[bankManager.mInst].vol;
+    playOpts.mVolControl[bankManager.mInst] = 0;
+    playOpts.mCallback[bankManager.mInst] = 0;
+    playOpts.mPtr[bankManager.mInst] = 0;
+    playOpts.mViewport[bankManager.mInst] = 0;
+    playOpts.mVanish[bankManager.mInst] = 0;
+    playOpts.mRadius[bankManager.mInst] = 0;
+    playOpts.mDelay[bankManager.mInst].mCount = 0;
+    playOpts.mDelay[bankManager.mInst].mTime = 100;
+    playOpts.mDelay[bankManager.mInst].mFeedback = 90;
+    playOpts.mDelay[bankManager.mInst].mLevel = 50;
+    playOpts.mExternalVol[bankManager.mInst] = 0;
+    playOpts.mTwoPlayerPan[bankManager.mInst] = 0;
+    playOpts.mTwoPlayerSide[bankManager.mInst] = 0;
+    playOpts.mMapToMaxVol[bankManager.mInst] = 0x7F;
+    playOpts.mCloseOnEnd[bankManager.mInst] = 1;
+    mBank[this->cBankSys::mInst] = boardBank;
+    mPatch[this->cBankSys::mInst] = 0;
+    cBankManager* volumeManager = this;
+    cBankMonitor& volumeOpts = *volumeManager;
+    volumeOpts.mBaseVol[volumeManager->mInst] = 0;
+    volumeOpts.mCurrent[volumeManager->mInst].vol
+            = (volumeOpts.mBaseVol[volumeOpts.mInst] < 0x7F && volumeOpts.mBaseVol[volumeOpts.mInst] < 0) ? 0
+            : (volumeOpts.mBaseVol[volumeOpts.mInst] < 0x7F ? (unsigned char)volumeOpts.mBaseVol[volumeOpts.mInst]
             : 0x7F);
-    cBankManager** pp = (&MusicSys.mpVStreamSys->mpVBankManager);
+    cStreamSys* pp = this;
     float* volumeControl = (float*)cSSXAudio_GetCurrAppliedVolumePtr(this, 6, 0);
-    (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = volumeControl;
+    pp->mVolControl[pp->mInst] = volumeControl;
     {
-        cBankManager* optsManager = MusicSys.mpVStreamSys->mpVBankManager;
-        optsManager->BankMonitor.mPosition[optsManager->BankMonitor.mInst] = &obj->mPosition;
+        cBankManager* optsManager = this;
+        optsManager->mPosition[optsManager->mInst] = &obj->mPosition;
     }
     {
-        cBankManager* optsManager = MusicSys.mpVStreamSys->mpVBankManager;
+        cBankManager* optsManager = this;
         tSndCallback k = D_004A3688_17D0[0];
-        cBankMonitor* callbackOpts = &optsManager->BankMonitor;
-        callbackOpts->mCallback[optsManager->BankMonitor.mInst] = k;
+        cBankMonitor& callbackOpts = *optsManager;
+        callbackOpts.mCallback[optsManager->mInst] = k;
     }
     {
-        cBankManager* optsManager = MusicSys.mpVStreamSys->mpVBankManager;
-        optsManager->BankMonitor.mPtr[optsManager->BankMonitor.mInst] = obj;
+        cBankManager* optsManager = this;
+        optsManager->mPtr[optsManager->mInst] = obj;
     }
     {
-        cBankManager** pq = (&MusicSys.mpVStreamSys->mpVBankManager);
+        cStreamSys* pq = this;
         int listenerView = cSSXAudio_GetClosestCamera1(this, obj);
-        (*pq)->BankMonitor.mViewport[(*pq)->BankMonitor.mInst] = listenerView;
+        pq->mViewport[pq->mInst] = listenerView;
     }
-    cSndPlayOpts_OPTS_Radius(&(MusicSys.mpVStreamSys->mpVBankManager)->BankMonitor, 100.0f, -1.0f);
-    MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mCloseOnEnd[
-            MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mInst] = 0;
+    cSndPlayOpts_OPTS_Radius(static_cast<cBankMonitor*>(this), 100.0f, -1.0f);
+    mCloseOnEnd[
+            mInst] = 0;
     if (flag) {
-        MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mTwoPlayerPan[
-                MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mInst] = 1;
-        MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mTwoPlayerSide[
-                MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mInst] =
+        mTwoPlayerPan[
+                mInst] = 1;
+        mTwoPlayerSide[
+                mInst] =
             obj->mViewIndex;
     }
     ((cBankSys*)this)->SFX_End();
@@ -1004,30 +910,30 @@ extern tSndCallback D_004A3698_1C88[] __asm__("D_004A3698");
 
 static inline void snd1C88AddVoice(cSSXAudio* self, int a, int b)
 {
-    cBankManager* m = self->mpVBankManager;
-    cBankMonitor* s = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    s->mPosStatic[m->BankMonitor.mInst] = 0;
-    s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-    s->mVolControl[m->BankMonitor.mInst] = 0;
-    s->mCallback[m->BankMonitor.mInst] = 0;
-    s->mPtr[m->BankMonitor.mInst] = 0;
-    s->mViewport[m->BankMonitor.mInst] = 0;
-    s->mVanish[m->BankMonitor.mInst] = 0;
-    s->mRadius[m->BankMonitor.mInst] = 0;
-    s->mDelay[m->BankMonitor.mInst].mCount = 0;
-    s->mDelay[m->BankMonitor.mInst].mTime = 100;
-    s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    s->mExternalVol[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-    s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    self->mBank[self->mpVBankManager->BankMonitor.mInst] = a;
-    self->mPatch[self->mpVBankManager->BankMonitor.mInst] = b;
+    cBankManager& m = *(cBankSys*)self;
+    cBankMonitor& s = m;
+    m.mInst++;
+    s.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    s.mPosStatic[m.mInst] = 0;
+    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+    s.mVolControl[m.mInst] = 0;
+    s.mCallback[m.mInst] = 0;
+    s.mPtr[m.mInst] = 0;
+    s.mViewport[m.mInst] = 0;
+    s.mVanish[m.mInst] = 0;
+    s.mRadius[m.mInst] = 0;
+    s.mDelay[m.mInst].mCount = 0;
+    s.mDelay[m.mInst].mTime = 100;
+    s.mDelay[m.mInst].mFeedback = 90;
+    s.mDelay[m.mInst].mLevel = 50;
+    s.mExternalVol[m.mInst] = 0;
+    s.mTwoPlayerPan[m.mInst] = 0;
+    s.mTwoPlayerSide[m.mInst] = 0;
+    s.mMapToMaxVol[m.mInst] = 0x7F;
+    s.mCloseOnEnd[m.mInst] = 1;
+    self->mBank[self->cBankSys::mInst] = a;
+    self->mPatch[self->cBankSys::mInst] = b;
 }
 
 // PORT: 64-bit long sound key
@@ -1059,76 +965,76 @@ void cSSXAudio::BeginGlide(cRider* obj, int n)
         int boardBank = ((cSSXAudio*)this)->GetBoardBank(n);
         int patchNum = n * 8 + 4;
         snd1C88AddVoice(this, boardBank, patchNum);
-        cBankManager* volumeManager = MusicSys.mpVStreamSys->mpVBankManager;
-        cBankMonitor* volumeOpts = &volumeManager->BankMonitor;
-        volumeOpts->mBaseVol[volumeManager->BankMonitor.mInst] = 0;
-        volumeOpts->mCurrent[volumeManager->BankMonitor.mInst].vol
-                = (volumeOpts->mBaseVol[volumeOpts->mInst] < 0x7F && volumeOpts->mBaseVol[volumeOpts->mInst] < 0) ? 0
-                : (volumeOpts->mBaseVol[volumeOpts->mInst] < 0x7F
-                ? (unsigned char)volumeOpts->mBaseVol[volumeOpts->mInst] : 0x7F);
-        cBankManager** pp = &MusicSys.mpVStreamSys->mpVBankManager;
+        cBankManager* volumeManager = this;
+        cBankMonitor& volumeOpts = *volumeManager;
+        volumeOpts.mBaseVol[volumeManager->mInst] = 0;
+        volumeOpts.mCurrent[volumeManager->mInst].vol
+                = (volumeOpts.mBaseVol[volumeOpts.mInst] < 0x7F && volumeOpts.mBaseVol[volumeOpts.mInst] < 0) ? 0
+                : (volumeOpts.mBaseVol[volumeOpts.mInst] < 0x7F
+                ? (unsigned char)volumeOpts.mBaseVol[volumeOpts.mInst] : 0x7F);
+        cStreamSys* pp = this;
         float* volumeControl = (float*)cSSXAudio_GetCurrAppliedVolumePtr(this, 6, 0);
-        (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = volumeControl;
+        pp->mVolControl[pp->mInst] = volumeControl;
         {
-            cBankManager* optsManager = MusicSys.mpVStreamSys->mpVBankManager;
-            optsManager->BankMonitor.mPosition[optsManager->BankMonitor.mInst] = &obj->mPosition;
+            cBankManager* optsManager = this;
+            optsManager->mPosition[optsManager->mInst] = &obj->mPosition;
         }
         {
-            cBankManager* optsManager = MusicSys.mpVStreamSys->mpVBankManager;
+            cBankManager* optsManager = this;
             tSndCallback k = D_004A3690_1C88[0];
-            cBankMonitor* callbackOpts = &optsManager->BankMonitor;
-            callbackOpts->mCallback[optsManager->BankMonitor.mInst] = k;
+            cBankMonitor& callbackOpts = *optsManager;
+            callbackOpts.mCallback[optsManager->mInst] = k;
         }
         {
-            cBankManager* optsManager = MusicSys.mpVStreamSys->mpVBankManager;
-            optsManager->BankMonitor.mPtr[optsManager->BankMonitor.mInst] = obj;
+            cBankManager* optsManager = this;
+            optsManager->mPtr[optsManager->mInst] = obj;
         }
         {
-            cBankManager** pq = &MusicSys.mpVStreamSys->mpVBankManager;
+            cStreamSys* pq = this;
             int listenerView = cSSXAudio_GetClosestCamera1(this, obj);
-            (*pq)->BankMonitor.mViewport[(*pq)->BankMonitor.mInst] = listenerView;
+            pq->mViewport[pq->mInst] = listenerView;
         }
-        MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mCloseOnEnd[
-                MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mInst] = 0;
-        cSndPlayOpts_OPTS_Radius(&(MusicSys.mpVStreamSys->mpVBankManager)->BankMonitor, 100.0f, -1.0f);
+        mCloseOnEnd[
+                mInst] = 0;
+        cSndPlayOpts_OPTS_Radius(static_cast<cBankMonitor*>(this), 100.0f, -1.0f);
         if (flag) {
-            MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mTwoPlayerPan[
-                    MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mInst] = 1;
-            MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mTwoPlayerSide[
-                    MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mInst] = obj->mViewIndex;
+            mTwoPlayerPan[
+                    mInst] = 1;
+            mTwoPlayerSide[
+                    mInst] = obj->mViewIndex;
         }
         ((cBankSys*)this)->SFX_End();
     } else {
         int boardBank = ((cSSXAudio*)this)->GetBoardBank(n);
         int patchNum = n * 8 + 6;
         snd1C88AddVoice(this, boardBank, patchNum);
-        cBankManager* volumeManager = MusicSys.mpVStreamSys->mpVBankManager;
-        cBankMonitor* volumeOpts = &volumeManager->BankMonitor;
-        volumeOpts->mBaseVol[volumeManager->BankMonitor.mInst] = 0;
-        volumeOpts->mCurrent[volumeManager->BankMonitor.mInst].vol
-                = (volumeOpts->mBaseVol[volumeOpts->mInst] < 0x7F && volumeOpts->mBaseVol[volumeOpts->mInst] < 0) ? 0
-                : (volumeOpts->mBaseVol[volumeOpts->mInst] < 0x7F
-                ? (unsigned char)volumeOpts->mBaseVol[volumeOpts->mInst] : 0x7F);
-        cBankManager** pp = &MusicSys.mpVStreamSys->mpVBankManager;
+        cBankManager* volumeManager = this;
+        cBankMonitor& volumeOpts = *volumeManager;
+        volumeOpts.mBaseVol[volumeManager->mInst] = 0;
+        volumeOpts.mCurrent[volumeManager->mInst].vol
+                = (volumeOpts.mBaseVol[volumeOpts.mInst] < 0x7F && volumeOpts.mBaseVol[volumeOpts.mInst] < 0) ? 0
+                : (volumeOpts.mBaseVol[volumeOpts.mInst] < 0x7F
+                ? (unsigned char)volumeOpts.mBaseVol[volumeOpts.mInst] : 0x7F);
+        cStreamSys* pp = this;
         float* volumeControl = (float*)cSSXAudio_GetCurrAppliedVolumePtr(this, 6, 0);
-        (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = volumeControl;
+        pp->mVolControl[pp->mInst] = volumeControl;
         {
-            cBankManager* optsManager = MusicSys.mpVStreamSys->mpVBankManager;
-            optsManager->BankMonitor.mPosition[optsManager->BankMonitor.mInst] = &obj->mPosition;
+            cBankManager* optsManager = this;
+            optsManager->mPosition[optsManager->mInst] = &obj->mPosition;
         }
         {
-            cBankManager* optsManager = MusicSys.mpVStreamSys->mpVBankManager;
+            cBankManager* optsManager = this;
             tSndCallback k = D_004A3698_1C88[0];
-            cBankMonitor* callbackOpts = &optsManager->BankMonitor;
-            callbackOpts->mCallback[optsManager->BankMonitor.mInst] = k;
+            cBankMonitor& callbackOpts = *optsManager;
+            callbackOpts.mCallback[optsManager->mInst] = k;
         }
-        MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mCloseOnEnd[
-                MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mInst] = 0;
+        mCloseOnEnd[
+                mInst] = 0;
         {
-            cBankManager* optsManager = MusicSys.mpVStreamSys->mpVBankManager;
-            optsManager->BankMonitor.mPtr[optsManager->BankMonitor.mInst] = obj;
+            cBankManager* optsManager = this;
+            optsManager->mPtr[optsManager->mInst] = obj;
         }
-        cSndPlayOpts_OPTS_Radius(&(MusicSys.mpVStreamSys->mpVBankManager)->BankMonitor, 100.0f, -1.0f);
+        cSndPlayOpts_OPTS_Radius(static_cast<cBankMonitor*>(this), 100.0f, -1.0f);
         ((cBankSys*)this)->SFX_End();
     }
 }
@@ -1176,67 +1082,67 @@ void cSSXAudio::BeginCarve(cRider* obj, int n)
     }
     int boardBank = ((cSSXAudio*)this)->GetBoardBank(n);
     int patchNum = n * 8 + 3;
-    cBankManager* bankManager = mpVBankManager;
-    cBankMonitor* playOpts = &bankManager->BankMonitor;
-    bankManager->BankMonitor.mInst++;
-    playOpts->mCurrent[bankManager->BankMonitor.mInst] = bankManager->BankMonitor.mDefault;
-    bankManager->BankMonitor.mPosition[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mPosStatic[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mBaseVol[bankManager->BankMonitor.mInst] = playOpts->mCurrent[bankManager->BankMonitor.mInst].vol;
-    playOpts->mVolControl[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mCallback[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mPtr[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mViewport[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mVanish[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mRadius[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mCount = 0;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mTime = 100;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mFeedback = 90;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mLevel = 50;
-    playOpts->mExternalVol[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mTwoPlayerPan[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mTwoPlayerSide[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mMapToMaxVol[bankManager->BankMonitor.mInst] = 0x7F;
-    playOpts->mCloseOnEnd[bankManager->BankMonitor.mInst] = 1;
-    mBank[mpVBankManager->BankMonitor.mInst] = boardBank;
-    mPatch[mpVBankManager->BankMonitor.mInst] = patchNum;
-    cBankManager* volumeManager = MusicSys.mpVStreamSys->mpVBankManager;
-    cBankMonitor* volumeOpts = &volumeManager->BankMonitor;
-    volumeOpts->mBaseVol[volumeManager->BankMonitor.mInst] = 0;
-    volumeOpts->mCurrent[volumeManager->BankMonitor.mInst].vol
-            = (volumeOpts->mBaseVol[volumeOpts->mInst] < 0x7F && volumeOpts->mBaseVol[volumeOpts->mInst] < 0) ? 0
-            : (volumeOpts->mBaseVol[volumeOpts->mInst] < 0x7F ? (unsigned char)volumeOpts->mBaseVol[volumeOpts->mInst]
+    cBankManager& bankManager = *(cBankSys*)this;
+    cBankMonitor& playOpts = bankManager;
+    bankManager.mInst++;
+    playOpts.mCurrent[bankManager.mInst] = bankManager.mDefault;
+    bankManager.mPosition[bankManager.mInst] = 0;
+    playOpts.mPosStatic[bankManager.mInst] = 0;
+    playOpts.mBaseVol[bankManager.mInst] = playOpts.mCurrent[bankManager.mInst].vol;
+    playOpts.mVolControl[bankManager.mInst] = 0;
+    playOpts.mCallback[bankManager.mInst] = 0;
+    playOpts.mPtr[bankManager.mInst] = 0;
+    playOpts.mViewport[bankManager.mInst] = 0;
+    playOpts.mVanish[bankManager.mInst] = 0;
+    playOpts.mRadius[bankManager.mInst] = 0;
+    playOpts.mDelay[bankManager.mInst].mCount = 0;
+    playOpts.mDelay[bankManager.mInst].mTime = 100;
+    playOpts.mDelay[bankManager.mInst].mFeedback = 90;
+    playOpts.mDelay[bankManager.mInst].mLevel = 50;
+    playOpts.mExternalVol[bankManager.mInst] = 0;
+    playOpts.mTwoPlayerPan[bankManager.mInst] = 0;
+    playOpts.mTwoPlayerSide[bankManager.mInst] = 0;
+    playOpts.mMapToMaxVol[bankManager.mInst] = 0x7F;
+    playOpts.mCloseOnEnd[bankManager.mInst] = 1;
+    mBank[this->cBankSys::mInst] = boardBank;
+    mPatch[this->cBankSys::mInst] = patchNum;
+    cBankManager* volumeManager = this;
+    cBankMonitor& volumeOpts = *volumeManager;
+    volumeOpts.mBaseVol[volumeManager->mInst] = 0;
+    volumeOpts.mCurrent[volumeManager->mInst].vol
+            = (volumeOpts.mBaseVol[volumeOpts.mInst] < 0x7F && volumeOpts.mBaseVol[volumeOpts.mInst] < 0) ? 0
+            : (volumeOpts.mBaseVol[volumeOpts.mInst] < 0x7F ? (unsigned char)volumeOpts.mBaseVol[volumeOpts.mInst]
             : 0x7F);
-    cBankManager** pp = &MusicSys.mpVStreamSys->mpVBankManager;
+    cStreamSys* pp = this;
     float* volumeControl = (float*)cSSXAudio_GetCurrAppliedVolumePtr(this, 6, 0);
-    (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = volumeControl;
+    pp->mVolControl[pp->mInst] = volumeControl;
     {
-        cBankManager* optsManager = MusicSys.mpVStreamSys->mpVBankManager;
-        optsManager->BankMonitor.mPosition[optsManager->BankMonitor.mInst] = &obj->mPosition;
+        cBankManager* optsManager = this;
+        optsManager->mPosition[optsManager->mInst] = &obj->mPosition;
     }
     {
-        cBankManager* optsManager = MusicSys.mpVStreamSys->mpVBankManager;
+        cBankManager* optsManager = this;
         tSndCallback k = D_004A36A0_2508[0];
-        cBankMonitor* callbackOpts = &optsManager->BankMonitor;
-        callbackOpts->mCallback[optsManager->BankMonitor.mInst] = k;
+        cBankMonitor& callbackOpts = *optsManager;
+        callbackOpts.mCallback[optsManager->mInst] = k;
     }
-    MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mCloseOnEnd[
-            MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mInst] = 0;
+    mCloseOnEnd[
+            mInst] = 0;
     {
-        cBankManager* optsManager = MusicSys.mpVStreamSys->mpVBankManager;
-        optsManager->BankMonitor.mPtr[optsManager->BankMonitor.mInst] = obj;
+        cBankManager* optsManager = this;
+        optsManager->mPtr[optsManager->mInst] = obj;
     }
     {
-        cBankManager** pq = &MusicSys.mpVStreamSys->mpVBankManager;
+        cStreamSys* pq = this;
         int listenerView = cSSXAudio_GetClosestCamera1(this, obj);
-        (*pq)->BankMonitor.mViewport[(*pq)->BankMonitor.mInst] = listenerView;
+        pq->mViewport[pq->mInst] = listenerView;
     }
-    cSndPlayOpts_OPTS_Radius(&(MusicSys.mpVStreamSys->mpVBankManager)->BankMonitor, 100.0f, -1.0f);
+    cSndPlayOpts_OPTS_Radius(static_cast<cBankMonitor*>(this), 100.0f, -1.0f);
     if (flag) {
-        MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mTwoPlayerPan[
-                MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mInst] = 1;
-        MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mTwoPlayerSide[
-                MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mInst] = obj->mViewIndex;
+        mTwoPlayerPan[
+                mInst] = 1;
+        mTwoPlayerSide[
+                mInst] = obj->mViewIndex;
     }
     ((cBankSys*)this)->SFX_End();
 }
@@ -1311,11 +1217,11 @@ extern "C" void cMonitor_MONITOR_DestroyAll1(void* bank, long id);
 // PORT: the 8-byte stream id is passed by value from an unaligned global (64-bit `long`).
 void cSSXAudio::StopRiderSound(int Rider)
 {
-    cBankManager* bankManager = MusicSys.mpVStreamSys->mpVBankManager;
-    sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)bankManager->BankMonitor.mVtbl;
-    cBankMonitor* monitor = &bankManager->BankMonitor;
-    vt[4].fn(vthis(monitor, vt[4]), Rider);
-    cMonitor_MONITOR_DestroyAll1(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor, D_004A36A8[0].v);
+    cBankManager* bankManager = this;
+    sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)VPTR_AT(bankManager, BANKMANAGER_MONITOR_VPTR);
+    cBankMonitor& monitor = *bankManager;
+    vt[4].fn(vthis(&monitor, vt[4]), Rider);
+    cMonitor_MONITOR_DestroyAll1(static_cast<cBankMonitor*>(this), D_004A36A8[0].v);
 }
 #endif
 
@@ -1350,7 +1256,8 @@ extern "C" void cMonitor_MONITOR_DestroyAll1(void* p, long key);
 
 static inline void sndKeyCall(cSSXAudio* self, long key)
 {
-    ((cSndObj292B48*)self->MusicSys.mpVStreamSys->mpVBankManager)->v03(key);
+    cBankManager& bankManager = *self;
+    ((cSndObj292B48*)&bankManager)->v03(key);
 }
 
 /**
@@ -1371,9 +1278,9 @@ void cSSXAudio::StopAllRiderSounds()
     sndKeyCall(this, D_004A3690[0].v);
     sndKeyCall(this, D_004A3698[0].v);
     sndKeyCall(this, D_004A36A0[0].v);
-    cMonitor_MONITOR_DestroyAll1(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor, D_004A36A8_b48[0].v);
+    cMonitor_MONITOR_DestroyAll1(static_cast<cBankMonitor*>(this), D_004A36A8_b48[0].v);
     if (mTurboRef > 0) {
-        cBankMonitor_BANKMONITOR_StopHandle(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+        cBankMonitor_BANKMONITOR_StopHandle(static_cast<cBankMonitor*>(this),
                                             mTurboHandle, 1, 0.0f);
         mTurboRef = 0;
     }
@@ -2225,7 +2132,7 @@ extern "C" void cSSXAudio_Lift(cSSXAudio* self, cRider* obj)
         int soundFinished = SNDover(self->mCharLiftHandle) != 0;
         SNDSYS_leavecritical();
         if (!soundFinished) {
-            cBankMonitor_BANKMONITOR_StopHandle(*(char**)self->MusicSys.mpVStreamSys + 0x1D8, self->mCharLiftHandle, 1, 0.0f);
+            self->BANKMONITOR_StopHandle(self->mCharLiftHandle, 1, 0.0f);
         }
         int flag = 0;
         bool ok2 = obj->mIsHuman && obj->mIsLocal;
@@ -2465,7 +2372,7 @@ void cSSXAudio::Land(cRider* rider, float powerupGained)
     int soundFinished = SNDover(self->mCharLandHandle) != 0;
     SNDSYS_leavecritical();
     if (!soundFinished) {
-        cBankMonitor_BANKMONITOR_StopHandle(&(self->MusicSys.mpVStreamSys->mpVBankManager)->BankMonitor,
+        cBankMonitor_BANKMONITOR_StopHandle(static_cast<cBankMonitor*>(this),
                 self->mCharLandHandle, 1, 0.0f);
     }
     int flag = 0;
@@ -2477,55 +2384,55 @@ void cSSXAudio::Land(cRider* rider, float powerupGained)
         }
     }
     int bank = 10;
-    cBankManager* bankMgr = ((cBankManager*)self->mpVBankManager);
-    cBankMonitor* monitor = &bankMgr->BankMonitor;
-    bankMgr->BankMonitor.mInst++;
-    monitor->mCurrent[bankMgr->BankMonitor.mInst] = bankMgr->BankMonitor.mDefault;
-    bankMgr->BankMonitor.mPosition[bankMgr->BankMonitor.mInst] = 0;
-    monitor->mPosStatic[bankMgr->BankMonitor.mInst] = 0;
-    monitor->mBaseVol[bankMgr->BankMonitor.mInst] = monitor->mCurrent[bankMgr->BankMonitor.mInst].vol;
-    monitor->mVolControl[bankMgr->BankMonitor.mInst] = 0;
-    monitor->mCallback[bankMgr->BankMonitor.mInst] = 0;
-    monitor->mPtr[bankMgr->BankMonitor.mInst] = 0;
-    monitor->mViewport[bankMgr->BankMonitor.mInst] = 0;
-    monitor->mVanish[bankMgr->BankMonitor.mInst] = 0;
-    monitor->mRadius[bankMgr->BankMonitor.mInst] = 0;
-    monitor->mDelay[bankMgr->BankMonitor.mInst].mCount = 0;
-    monitor->mDelay[bankMgr->BankMonitor.mInst].mTime = 100;
-    monitor->mDelay[bankMgr->BankMonitor.mInst].mFeedback = 90;
-    monitor->mDelay[bankMgr->BankMonitor.mInst].mLevel = 50;
-    monitor->mExternalVol[bankMgr->BankMonitor.mInst] = 0;
-    monitor->mTwoPlayerPan[bankMgr->BankMonitor.mInst] = 0;
-    monitor->mTwoPlayerSide[bankMgr->BankMonitor.mInst] = 0;
-    monitor->mMapToMaxVol[bankMgr->BankMonitor.mInst] = 0x7F;
-    monitor->mCloseOnEnd[bankMgr->BankMonitor.mInst] = 1;
-    self->mBank[((cBankManager*)self->mpVBankManager)->BankMonitor.mInst] = bank;
-    self->mPatch[((cBankManager*)self->mpVBankManager)->BankMonitor.mInst] = patchNum;
-    cBankManager* bankMgrVol = self->MusicSys.mpVStreamSys->mpVBankManager;
-    cBankMonitor* volMonitor = &bankMgrVol->BankMonitor;
-    volMonitor->mBaseVol[bankMgrVol->BankMonitor.mInst] = vol;
-    volMonitor->mCurrent[bankMgrVol->BankMonitor.mInst].vol
-            = (volMonitor->mBaseVol[volMonitor->mInst] < 0x7F && volMonitor->mBaseVol[volMonitor->mInst] < 0) ? 0
-            : (volMonitor->mBaseVol[volMonitor->mInst] < 0x7F ? (unsigned char)volMonitor->mBaseVol[volMonitor->mInst]
+    cBankManager& bankMgr = *(cBankSys*)self;
+    cBankMonitor& monitor = bankMgr;
+    bankMgr.mInst++;
+    monitor.mCurrent[bankMgr.mInst] = bankMgr.mDefault;
+    bankMgr.mPosition[bankMgr.mInst] = 0;
+    monitor.mPosStatic[bankMgr.mInst] = 0;
+    monitor.mBaseVol[bankMgr.mInst] = monitor.mCurrent[bankMgr.mInst].vol;
+    monitor.mVolControl[bankMgr.mInst] = 0;
+    monitor.mCallback[bankMgr.mInst] = 0;
+    monitor.mPtr[bankMgr.mInst] = 0;
+    monitor.mViewport[bankMgr.mInst] = 0;
+    monitor.mVanish[bankMgr.mInst] = 0;
+    monitor.mRadius[bankMgr.mInst] = 0;
+    monitor.mDelay[bankMgr.mInst].mCount = 0;
+    monitor.mDelay[bankMgr.mInst].mTime = 100;
+    monitor.mDelay[bankMgr.mInst].mFeedback = 90;
+    monitor.mDelay[bankMgr.mInst].mLevel = 50;
+    monitor.mExternalVol[bankMgr.mInst] = 0;
+    monitor.mTwoPlayerPan[bankMgr.mInst] = 0;
+    monitor.mTwoPlayerSide[bankMgr.mInst] = 0;
+    monitor.mMapToMaxVol[bankMgr.mInst] = 0x7F;
+    monitor.mCloseOnEnd[bankMgr.mInst] = 1;
+    self->mBank[this->cBankSys::mInst] = bank;
+    self->mPatch[this->cBankSys::mInst] = patchNum;
+    cBankManager& bankMgrVol = *self;
+    cBankMonitor& volMonitor = bankMgrVol;
+    volMonitor.mBaseVol[bankMgrVol.mInst] = vol;
+    volMonitor.mCurrent[bankMgrVol.mInst].vol
+            = (volMonitor.mBaseVol[volMonitor.mInst] < 0x7F && volMonitor.mBaseVol[volMonitor.mInst] < 0) ? 0
+            : (volMonitor.mBaseVol[volMonitor.mInst] < 0x7F ? (unsigned char)volMonitor.mBaseVol[volMonitor.mInst]
             : 0x7F);
-    cBankManager** pp = (&self->MusicSys.mpVStreamSys->mpVBankManager);
+    cStreamSys& pp = *self;
     float* volumePtr = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, 6, 0);
-    (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = volumePtr;
-    cSndPlayOpts_OPTS_Radius(&(self->MusicSys.mpVStreamSys->mpVBankManager)->BankMonitor, 30.0f, -1.0f);
+    pp.mVolControl[pp.mInst] = volumePtr;
+    cSndPlayOpts_OPTS_Radius(static_cast<cBankMonitor*>(this), 30.0f, -1.0f);
     {
-        cBankManager* bankMgrPos = self->MusicSys.mpVStreamSys->mpVBankManager;
-        bankMgrPos->BankMonitor.mPosition[bankMgrPos->BankMonitor.mInst] = &rider->mPosition;
+        cBankManager& bankMgrPos = *self;
+        bankMgrPos.mPosition[bankMgrPos.mInst] = &rider->mPosition;
     }
     {
-        cBankManager** pq = (&self->MusicSys.mpVStreamSys->mpVBankManager);
+        cStreamSys& pq = *self;
         int viewport = cSSXAudio_GetClosestCamera1(self, rider);
-        (*pq)->BankMonitor.mViewport[(*pq)->BankMonitor.mInst] = viewport;
+        pq.mViewport[pq.mInst] = viewport;
     }
     if (flag) {
-        self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mTwoPlayerPan[
-                self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mInst] = 1;
-        self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mTwoPlayerSide[
-                self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mInst] = rider->mViewIndex;
+        mTwoPlayerPan[
+                mInst] = 1;
+        mTwoPlayerSide[
+                mInst] = rider->mViewIndex;
     }
     self->mCharLandHandle = ((cBankSys*)self)->SFX_End();
 }
@@ -2544,8 +2451,7 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_PlayPauseSound);
  */
 int cSSXAudio::PlayPauseSound()
 {
-    sVEntry<int(void*, int, int)>* vt = (sVEntry<int(void*, int, int)>*)mVtbl;
-    return vt[1].fn(vthis(this, vt[1]), 0, 0);
+    return SFX_Play2D(0, 0);
 }
 #endif
 
@@ -2600,8 +2506,7 @@ void cSSXAudio::MenuSound(int cue)
         break;
     }
     if (id != kNoMenuSoundID) {
-        sVEntry<int(void*, int, int)>* vt = (sVEntry<int(void*, int, int)>*)mVtbl;
-        vt[1].fn(vthis(this, vt[1]), 0, id);
+        SFX_Play2D(0, id);
     }
 }
 #endif
@@ -2647,7 +2552,7 @@ bool cSSXAudio::PlayHistoryExists(int Ptr, int Hull)
         if (Ptr == x && Hull == y) {
             int handle = ring5028Get(self, i + 1);
             if (handle != 0 &&
-                cBankMonitor_BANKMONITOR_GetHandle(&self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+                cBankMonitor_BANKMONITOR_GetHandle(static_cast<cBankMonitor*>(this),
                                                    handle, 1) == 0) continue;
             return true;
         }
@@ -2710,11 +2615,11 @@ void cSSXAudio::PlayHistoryUpdate()
         int stop = sndRingPop_5208(self);
         int idx = sndRingPop_5208(self);
         if (handle < 0) continue;
-        if (handle != 0 && cBankMonitor_BANKMONITOR_GetHandle(&self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+        if (handle != 0 && cBankMonitor_BANKMONITOR_GetHandle(static_cast<cBankMonitor*>(this),
                                                               handle, 1) == 0) continue;
-        cBankManager* mgr = self->MusicSys.mpVStreamSys->mpVBankManager;
-        cBankMonitor* bank = &mgr->BankMonitor;
-        if (mgr->BankMonitor.mCounter < fireTime) {
+        cBankManager& mgr = *self;
+        cBankMonitor& bank = mgr;
+        if (mgr.mCounter < fireTime) {
             sndRingPush_5208(self, eventId);
             sndRingPush_5208(self, handle);
             sndRingPush_5208(self, fireTime);
@@ -2727,7 +2632,7 @@ void cSSXAudio::PlayHistoryUpdate()
             sndRingPush_5208(self, stop);
             sndRingPush_5208(self, idx);
         } else if (stop != 0) {
-            cBankMonitor_BANKMONITOR_StopHandle(bank, handle, 1, 0.0f);
+            cBankMonitor_BANKMONITOR_StopHandle(&bank, handle, 1, 0.0f);
         }
     }
 }
@@ -2775,7 +2680,7 @@ void cSSXAudio::PlayHistoryAdd(void* evt, int Handle, int Time, int Looping, int
     cSSXAudio* self = this;
     if (ring5628Full(self)) {
         ring5628Pop(self);
-        cBankMonitor_BANKMONITOR_StopHandle(&self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+        cBankMonitor_BANKMONITOR_StopHandle(static_cast<cBankMonitor*>(this),
                                             ring5628Pop(self), 1, 0.0f);
         ring5628Pop(self);
         ring5628Pop(self);
@@ -2888,7 +2793,7 @@ void cSSXAudio::PlayHistoryTimeout(int evt)
         int idx = ring5CC8Pop(self);
         if (evt == eventId) {
             if (stop != 0) {
-                cBankMonitor_BANKMONITOR_StopHandle(&self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+                cBankMonitor_BANKMONITOR_StopHandle(static_cast<cBankMonitor*>(this),
                                                     handle, 1, 0.0f);
             }
         } else {
@@ -2943,7 +2848,7 @@ void cSSXAudio::CollisionSound(cRider* rider, tInstanceRecord* evt, int idx)
     int handle = cWorldTriggerManager_HandleCollision(gWorldTriggerManager, evt, *trigger, ((char*)rider), volume);
     if (handle < 0) return;
     PlayHistoryAdd(evt, handle,
-                             MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mCounter + 1000, 0, idx);
+                             mCounter + 1000, 0, idx);
 }
 #endif
 
@@ -3040,8 +2945,13 @@ struct sSndPair {
     int a;
     int b;
 };
-struct sSndSys8140 : public cBankSys {
-    sSndPair* e10;           // 0x10
+struct sSndSys8140 {              // cBankSys's non-virtual part (g++ 2.95 layout), then cMidiSys's first field
+    cBankManager* mpVBankManager; // 0x00 the virtual-base pointer to the shared cBankManager
+    int* mBank;                   // 0x04 cBankSys::mBank
+    int* mPatch;                  // 0x08 cBankSys::mPatch
+    void** mVtbl;                 // 0x0C the primary vptr
+    sSndPair* e10;                // 0x10
+    int SFX_End() __asm__("cBankSys_SFX_End");   // cBankSys::SFX_End on the viewed object
 };
 struct sSndSys69A0 : public sSndSys8140 {
     int f14;                 // 0x14
@@ -3078,10 +2988,10 @@ struct sSSXAudioView : public sSndSys69A0 {  // a view of cSSXAudio (sound/ssxau
 };
 
 // cSndPlayOpts::OPTS_Callback (prototype name): sets the handler of the voice being pushed.
-static inline void OPTS_Callback(cBankManager* m, sSndCallback cb)
+static inline void OPTS_Callback(cBankManager& m, sSndCallback cb)
 {
-    cBankMonitor* s = &m->BankMonitor;
-    s->mCallback[m->BankMonitor.mInst] = cb;
+    cBankMonitor& s = m;
+    s.mCallback[m.mInst] = cb;
 }
 
 // Callees declared by several functions below.
@@ -3099,37 +3009,37 @@ unsigned int cSoundSys_SndRand(void* rng);
 
 static inline void optsVol_6310(struct cBankManager* m, int v)
 {
-    struct cBankMonitor* o = &m->BankMonitor;
-    o->mBaseVol[m->BankMonitor.mInst] = v;
-    o->mCurrent[m->BankMonitor.mInst].vol = SND_MAX(0, SND_MIN(o->mBaseVol[o->mInst], 0x7F));
+    cBankMonitor& o = *m;
+    o.mBaseVol[m->mInst] = v;
+    o.mCurrent[m->mInst].vol = SND_MAX(0, SND_MIN(o.mBaseVol[o.mInst], 0x7F));
 }
 
 static inline void sfxBegin_6310(struct sSSXAudioView* self, int a, int b)
 {
-    struct cBankManager* m = self->mpVBankManager;
-    struct cBankMonitor* s = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    s->mPosStatic[m->BankMonitor.mInst] = 0;
-    s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-    s->mVolControl[m->BankMonitor.mInst] = 0;
-    s->mCallback[m->BankMonitor.mInst] = 0;
-    s->mPtr[m->BankMonitor.mInst] = 0;
-    s->mViewport[m->BankMonitor.mInst] = 0;
-    s->mVanish[m->BankMonitor.mInst] = 0;
-    s->mRadius[m->BankMonitor.mInst] = 0;
-    s->mDelay[m->BankMonitor.mInst].mCount = 0;
-    s->mDelay[m->BankMonitor.mInst].mTime = 100;
-    s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    s->mExternalVol[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-    s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    self->mBank[self->mpVBankManager->BankMonitor.mInst] = a;
-    self->mPatch[self->mpVBankManager->BankMonitor.mInst] = b;
+    cBankManager* m = self->mpVBankManager;
+    cBankMonitor& s = *m;
+    m->mInst++;
+    s.mCurrent[m->mInst] = m->mDefault;
+    m->mPosition[m->mInst] = 0;
+    s.mPosStatic[m->mInst] = 0;
+    s.mBaseVol[m->mInst] = s.mCurrent[m->mInst].vol;
+    s.mVolControl[m->mInst] = 0;
+    s.mCallback[m->mInst] = 0;
+    s.mPtr[m->mInst] = 0;
+    s.mViewport[m->mInst] = 0;
+    s.mVanish[m->mInst] = 0;
+    s.mRadius[m->mInst] = 0;
+    s.mDelay[m->mInst].mCount = 0;
+    s.mDelay[m->mInst].mTime = 100;
+    s.mDelay[m->mInst].mFeedback = 90;
+    s.mDelay[m->mInst].mLevel = 50;
+    s.mExternalVol[m->mInst] = 0;
+    s.mTwoPlayerPan[m->mInst] = 0;
+    s.mTwoPlayerSide[m->mInst] = 0;
+    s.mMapToMaxVol[m->mInst] = 0x7F;
+    s.mCloseOnEnd[m->mInst] = 1;
+    self->mBank[self->mpVBankManager->mInst] = a;
+    self->mPatch[self->mpVBankManager->mInst] = b;
 }
 
 extern AudioTable cSSXAudio_wipeoutVolumeCurve;
@@ -3175,7 +3085,8 @@ state23:
         bankNum = 10;
         patchNum = 9;
     } else {
-        patchNum = (cSoundSys_SndRand((*self->mpVStreamSys)->BankMonitor.mpVSoundSys) & 0x7FFF) * 3 / 0x7FFF + 0x30;
+        cSoundSys& soundSys = **self->mpVStreamSys;
+        patchNum = (cSoundSys_SndRand(&soundSys) & 0x7FFF) * 3 / 0x7FFF + 0x30;
     }
     int flag = 0;
     int ok = obj->mIsHuman && obj->mIsLocal;
@@ -3187,21 +3098,21 @@ state23:
     }
     sfxBegin_6310(self, bankNum, patchNum);
     optsVol_6310(*self->mpVStreamSys, vol);
-    struct cBankManager** pp = self->mpVStreamSys;
+    cBankManager** pp = self->mpVStreamSys;
     float* volumeControl = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, 5, 0);
-    (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = volumeControl;
+    (*pp)->mVolControl[(*pp)->mInst] = volumeControl;
     {
-        struct cBankManager* optsManager = *self->mpVStreamSys;
-        optsManager->BankMonitor.mPosition[optsManager->BankMonitor.mInst] = &obj->mPosition;
+        cBankManager* optsManager = *self->mpVStreamSys;
+        optsManager->mPosition[optsManager->mInst] = &obj->mPosition;
     }
     {
-        struct cBankManager** pq = self->mpVStreamSys;
+        cBankManager** pq = self->mpVStreamSys;
         int listenerView = cSSXAudio_GetClosestCamera1(self, ((char*)obj));
-        (*pq)->BankMonitor.mViewport[(*pq)->BankMonitor.mInst] = listenerView;
+        (*pq)->mViewport[(*pq)->mInst] = listenerView;
     }
     if (flag) {
-        (*self->mpVStreamSys)->BankMonitor.mTwoPlayerPan[(*self->mpVStreamSys)->BankMonitor.mInst] = 1;
-        (*self->mpVStreamSys)->BankMonitor.mTwoPlayerSide[(*self->mpVStreamSys)->BankMonitor.mInst] = obj->mViewIndex;
+        (*self->mpVStreamSys)->mTwoPlayerPan[(*self->mpVStreamSys)->mInst] = 1;
+        (*self->mpVStreamSys)->mTwoPlayerSide[(*self->mpVStreamSys)->mInst] = obj->mViewIndex;
     }
     self->SFX_End();
 }
@@ -3282,57 +3193,57 @@ void cSSXAudio::WipeoutSlideStart(cWipeoutControl* wipeoutControl)
         }
     }
     cBankManager* bankManager = self->mpVBankManager;
-    cBankMonitor* playOpts = &bankManager->BankMonitor;
-    bankManager->BankMonitor.mInst++;
-    playOpts->mCurrent[bankManager->BankMonitor.mInst] = bankManager->BankMonitor.mDefault;
-    bankManager->BankMonitor.mPosition[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mPosStatic[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mBaseVol[bankManager->BankMonitor.mInst] = playOpts->mCurrent[bankManager->BankMonitor.mInst].vol;
-    playOpts->mVolControl[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mCallback[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mPtr[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mViewport[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mVanish[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mRadius[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mCount = 0;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mTime = 100;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mFeedback = 90;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mLevel = 50;
-    playOpts->mExternalVol[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mTwoPlayerPan[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mTwoPlayerSide[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mMapToMaxVol[bankManager->BankMonitor.mInst] = 0x7F;
-    playOpts->mCloseOnEnd[bankManager->BankMonitor.mInst] = 1;
-    self->mBank[self->mpVBankManager->BankMonitor.mInst] = 0;
-    self->mPatch[self->mpVBankManager->BankMonitor.mInst] = patchNum;
+    cBankMonitor& playOpts = *bankManager;
+    bankManager->mInst++;
+    playOpts.mCurrent[bankManager->mInst] = bankManager->mDefault;
+    bankManager->mPosition[bankManager->mInst] = 0;
+    playOpts.mPosStatic[bankManager->mInst] = 0;
+    playOpts.mBaseVol[bankManager->mInst] = playOpts.mCurrent[bankManager->mInst].vol;
+    playOpts.mVolControl[bankManager->mInst] = 0;
+    playOpts.mCallback[bankManager->mInst] = 0;
+    playOpts.mPtr[bankManager->mInst] = 0;
+    playOpts.mViewport[bankManager->mInst] = 0;
+    playOpts.mVanish[bankManager->mInst] = 0;
+    playOpts.mRadius[bankManager->mInst] = 0;
+    playOpts.mDelay[bankManager->mInst].mCount = 0;
+    playOpts.mDelay[bankManager->mInst].mTime = 100;
+    playOpts.mDelay[bankManager->mInst].mFeedback = 90;
+    playOpts.mDelay[bankManager->mInst].mLevel = 50;
+    playOpts.mExternalVol[bankManager->mInst] = 0;
+    playOpts.mTwoPlayerPan[bankManager->mInst] = 0;
+    playOpts.mTwoPlayerSide[bankManager->mInst] = 0;
+    playOpts.mMapToMaxVol[bankManager->mInst] = 0x7F;
+    playOpts.mCloseOnEnd[bankManager->mInst] = 1;
+    self->mBank[self->mpVBankManager->mInst] = 0;
+    self->mPatch[self->mpVBankManager->mInst] = patchNum;
     cBankManager* volumeManager = *self->mpVStreamSys;
-    cBankMonitor* volumeOpts = &volumeManager->BankMonitor;
-    volumeOpts->mBaseVol[volumeManager->BankMonitor.mInst] = vol;
-    volumeOpts->mCurrent[volumeManager->BankMonitor.mInst].vol
-            = (volumeOpts->mBaseVol[volumeOpts->mInst] < 0x7F && volumeOpts->mBaseVol[volumeOpts->mInst] < 0) ? 0
-            : (volumeOpts->mBaseVol[volumeOpts->mInst] < 0x7F ? (unsigned char)volumeOpts->mBaseVol[volumeOpts->mInst]
+    cBankMonitor& volumeOpts = *volumeManager;
+    volumeOpts.mBaseVol[volumeManager->mInst] = vol;
+    volumeOpts.mCurrent[volumeManager->mInst].vol
+            = (volumeOpts.mBaseVol[volumeOpts.mInst] < 0x7F && volumeOpts.mBaseVol[volumeOpts.mInst] < 0) ? 0
+            : (volumeOpts.mBaseVol[volumeOpts.mInst] < 0x7F ? (unsigned char)volumeOpts.mBaseVol[volumeOpts.mInst]
             : 0x7F);
     cBankManager** pp = self->mpVStreamSys;
     float* volumeControl = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, 5, 0);
-    (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = volumeControl;
+    (*pp)->mVolControl[(*pp)->mInst] = volumeControl;
     {
         cBankManager* optsManager = *self->mpVStreamSys;
-        optsManager->BankMonitor.mPosition[optsManager->BankMonitor.mInst] = &wipeoutControl->mRider->mPosition;
+        optsManager->mPosition[optsManager->mInst] = &wipeoutControl->mRider->mPosition;
     }
     {
         cBankManager** pq = self->mpVStreamSys;
         int listenerView = cSSXAudio_GetClosestCamera1(self, wipeoutControl ? wipeoutControl->mRider : 0);
-        (*pq)->BankMonitor.mViewport[(*pq)->BankMonitor.mInst] = listenerView;
+        (*pq)->mViewport[(*pq)->mInst] = listenerView;
     }
     {
         cBankManager* optsManager = *self->mpVStreamSys;
-        optsManager->BankMonitor.mPtr[optsManager->BankMonitor.mInst] = wipeoutControl;
+        optsManager->mPtr[optsManager->mInst] = wipeoutControl;
     }
-    OPTS_Callback(*self->mpVStreamSys, D_004A36B0_cb[0]);
-    (*self->mpVStreamSys)->BankMonitor.mCloseOnEnd[(*self->mpVStreamSys)->BankMonitor.mInst] = 0;
+    ::OPTS_Callback(**self->mpVStreamSys, D_004A36B0_cb[0]);
+    (*self->mpVStreamSys)->mCloseOnEnd[(*self->mpVStreamSys)->mInst] = 0;
     if (flag) {
-        (*self->mpVStreamSys)->BankMonitor.mTwoPlayerPan[(*self->mpVStreamSys)->BankMonitor.mInst] = 1;
-        (*self->mpVStreamSys)->BankMonitor.mTwoPlayerSide[(*self->mpVStreamSys)->BankMonitor.mInst]
+        (*self->mpVStreamSys)->mTwoPlayerPan[(*self->mpVStreamSys)->mInst] = 1;
+        (*self->mpVStreamSys)->mTwoPlayerSide[(*self->mpVStreamSys)->mInst]
                 = wipeoutControl->mRider->mViewIndex;
     }
     wipeoutControl->mRider->mWipeoutSlideHandle = self->SFX_End();
@@ -3370,8 +3281,7 @@ extern "C" void cBankMonitor_BANKMONITOR_StopHandle(void* p, int idx, int a2, fl
 void cSSXAudio::WipeoutSlideEnd(cRider* obj)
 {
     if (obj->mWipeoutSlideHandle >= 0) {
-        cBankMonitor_BANKMONITOR_StopHandle(
-            &cAudioInterface_bxAudio()->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+        cAudioInterface_bxAudio()->BANKMONITOR_StopHandle(
             obj->mWipeoutSlideHandle, 1, 0.75f);
         obj->mWipeoutSlideHandle = -1;
     }
@@ -3452,56 +3362,56 @@ void cSSXAudio::WipeoutTumbleStart(cWipeoutControl* wipeoutControl)
         }
     }
     cBankManager* bankManager = self->mpVBankManager;
-    cBankMonitor* playOpts = &bankManager->BankMonitor;
-    bankManager->BankMonitor.mInst++;
-    playOpts->mCurrent[bankManager->BankMonitor.mInst] = bankManager->BankMonitor.mDefault;
-    bankManager->BankMonitor.mPosition[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mPosStatic[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mBaseVol[bankManager->BankMonitor.mInst] = playOpts->mCurrent[bankManager->BankMonitor.mInst].vol;
-    playOpts->mVolControl[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mCallback[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mPtr[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mViewport[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mVanish[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mRadius[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mCount = 0;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mTime = 100;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mFeedback = 90;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mLevel = 50;
-    playOpts->mExternalVol[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mTwoPlayerPan[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mTwoPlayerSide[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mMapToMaxVol[bankManager->BankMonitor.mInst] = 0x7F;
-    playOpts->mCloseOnEnd[bankManager->BankMonitor.mInst] = 1;
-    self->mBank[self->mpVBankManager->BankMonitor.mInst] = 0;
-    self->mPatch[self->mpVBankManager->BankMonitor.mInst] = patchNum;
+    cBankMonitor& playOpts = *bankManager;
+    bankManager->mInst++;
+    playOpts.mCurrent[bankManager->mInst] = bankManager->mDefault;
+    bankManager->mPosition[bankManager->mInst] = 0;
+    playOpts.mPosStatic[bankManager->mInst] = 0;
+    playOpts.mBaseVol[bankManager->mInst] = playOpts.mCurrent[bankManager->mInst].vol;
+    playOpts.mVolControl[bankManager->mInst] = 0;
+    playOpts.mCallback[bankManager->mInst] = 0;
+    playOpts.mPtr[bankManager->mInst] = 0;
+    playOpts.mViewport[bankManager->mInst] = 0;
+    playOpts.mVanish[bankManager->mInst] = 0;
+    playOpts.mRadius[bankManager->mInst] = 0;
+    playOpts.mDelay[bankManager->mInst].mCount = 0;
+    playOpts.mDelay[bankManager->mInst].mTime = 100;
+    playOpts.mDelay[bankManager->mInst].mFeedback = 90;
+    playOpts.mDelay[bankManager->mInst].mLevel = 50;
+    playOpts.mExternalVol[bankManager->mInst] = 0;
+    playOpts.mTwoPlayerPan[bankManager->mInst] = 0;
+    playOpts.mTwoPlayerSide[bankManager->mInst] = 0;
+    playOpts.mMapToMaxVol[bankManager->mInst] = 0x7F;
+    playOpts.mCloseOnEnd[bankManager->mInst] = 1;
+    self->mBank[self->mpVBankManager->mInst] = 0;
+    self->mPatch[self->mpVBankManager->mInst] = patchNum;
     cBankManager* volManager = *self->mpVStreamSys;
-    cBankMonitor* volOpts = &volManager->BankMonitor;
-    volOpts->mBaseVol[volManager->BankMonitor.mInst] = vol;
-    volOpts->mCurrent[volManager->BankMonitor.mInst].vol
-            = (volOpts->mBaseVol[volOpts->mInst] < 0x7F && volOpts->mBaseVol[volOpts->mInst] < 0) ? 0
-            : (volOpts->mBaseVol[volOpts->mInst] < 0x7F ? (unsigned char)volOpts->mBaseVol[volOpts->mInst] : 0x7F);
+    cBankMonitor& volOpts = *volManager;
+    volOpts.mBaseVol[volManager->mInst] = vol;
+    volOpts.mCurrent[volManager->mInst].vol
+            = (volOpts.mBaseVol[volOpts.mInst] < 0x7F && volOpts.mBaseVol[volOpts.mInst] < 0) ? 0
+            : (volOpts.mBaseVol[volOpts.mInst] < 0x7F ? (unsigned char)volOpts.mBaseVol[volOpts.mInst] : 0x7F);
     cBankManager** pp = self->mpVStreamSys;
     float* volControl = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, 5, 0);
-    (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = volControl;
+    (*pp)->mVolControl[(*pp)->mInst] = volControl;
     {
         cBankManager* levelManager = *self->mpVStreamSys;
-        levelManager->BankMonitor.mPosition[levelManager->BankMonitor.mInst] = &wipeoutControl->mRider->mPosition;
+        levelManager->mPosition[levelManager->mInst] = &wipeoutControl->mRider->mPosition;
     }
     {
         cBankManager** pq = self->mpVStreamSys;
         int viewIndex = cSSXAudio_GetClosestCamera1(self, wipeoutControl ? wipeoutControl->mRider : 0);
-        (*pq)->BankMonitor.mViewport[(*pq)->BankMonitor.mInst] = viewIndex;
+        (*pq)->mViewport[(*pq)->mInst] = viewIndex;
     }
     {
         cBankManager* levelManager = *self->mpVStreamSys;
-        levelManager->BankMonitor.mPtr[levelManager->BankMonitor.mInst] = wipeoutControl;
+        levelManager->mPtr[levelManager->mInst] = wipeoutControl;
     }
-    OPTS_Callback(*self->mpVStreamSys, D_004A36B8_cb[0]);
-    (*self->mpVStreamSys)->BankMonitor.mCloseOnEnd[(*self->mpVStreamSys)->BankMonitor.mInst] = 0;
+    ::OPTS_Callback(**self->mpVStreamSys, D_004A36B8_cb[0]);
+    (*self->mpVStreamSys)->mCloseOnEnd[(*self->mpVStreamSys)->mInst] = 0;
     if (flag) {
-        (*self->mpVStreamSys)->BankMonitor.mTwoPlayerPan[(*self->mpVStreamSys)->BankMonitor.mInst] = 1;
-        (*self->mpVStreamSys)->BankMonitor.mTwoPlayerSide[(*self->mpVStreamSys)->BankMonitor.mInst]
+        (*self->mpVStreamSys)->mTwoPlayerPan[(*self->mpVStreamSys)->mInst] = 1;
+        (*self->mpVStreamSys)->mTwoPlayerSide[(*self->mpVStreamSys)->mInst]
                 = wipeoutControl->mRider->mViewIndex;
     }
     wipeoutControl->mRider->mWipeoutTumbleHandle = self->SFX_End();
@@ -3539,8 +3449,7 @@ extern "C" void cBankMonitor_BANKMONITOR_StopHandle(void* p, int idx, int a2, fl
 void cSSXAudio::WipeoutTumbleEnd(cRider* obj)
 {
     if (obj->mWipeoutTumbleHandle >= 0) {
-        cBankMonitor_BANKMONITOR_StopHandle(
-            &cAudioInterface_bxAudio()->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+        cAudioInterface_bxAudio()->BANKMONITOR_StopHandle(
             obj->mWipeoutTumbleHandle, 1, 0.75f);
         obj->mWipeoutTumbleHandle = -1;
     }
@@ -3577,37 +3486,37 @@ extern "C" int cSSXAudio_GetClosestCamera(void* self, t4Vector* pos);
 static inline void snd74A0AddVoice(void* vself, int a, int b, int type)
 {
     cSSXAudio* self = (cSSXAudio*)vself;
-    cBankManager* m = ((cBankManager*)self->mpVBankManager);
-    cBankMonitor* s = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    s->mPosStatic[m->BankMonitor.mInst] = 0;
-    s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-    s->mVolControl[m->BankMonitor.mInst] = 0;
-    s->mCallback[m->BankMonitor.mInst] = 0;
-    s->mPtr[m->BankMonitor.mInst] = 0;
-    s->mViewport[m->BankMonitor.mInst] = 0;
-    s->mVanish[m->BankMonitor.mInst] = 0;
-    s->mRadius[m->BankMonitor.mInst] = 0;
-    s->mDelay[m->BankMonitor.mInst].mCount = 0;
-    s->mDelay[m->BankMonitor.mInst].mTime = 100;
-    s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    s->mExternalVol[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-    s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    self->mBank[((cBankManager*)self->mpVBankManager)->BankMonitor.mInst] = a;
-    self->mPatch[((cBankManager*)self->mpVBankManager)->BankMonitor.mInst] = b;
-    cBankManager* m2 = self->MusicSys.mpVStreamSys->mpVBankManager;
-    cBankMonitor* s2 = &m2->BankMonitor;
-    s2->mBaseVol[m2->BankMonitor.mInst] = 0x7F;
-    s2->mCurrent[m2->BankMonitor.mInst].vol = SND_74A0_MAX(0, SND_74A0_MIN(s2->mBaseVol[s2->mInst], 0x7F));
-    cBankManager** pp = (&self->MusicSys.mpVStreamSys->mpVBankManager);
+    cBankManager& m = *(cBankSys*)self;
+    cBankMonitor& s = m;
+    m.mInst++;
+    s.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    s.mPosStatic[m.mInst] = 0;
+    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+    s.mVolControl[m.mInst] = 0;
+    s.mCallback[m.mInst] = 0;
+    s.mPtr[m.mInst] = 0;
+    s.mViewport[m.mInst] = 0;
+    s.mVanish[m.mInst] = 0;
+    s.mRadius[m.mInst] = 0;
+    s.mDelay[m.mInst].mCount = 0;
+    s.mDelay[m.mInst].mTime = 100;
+    s.mDelay[m.mInst].mFeedback = 90;
+    s.mDelay[m.mInst].mLevel = 50;
+    s.mExternalVol[m.mInst] = 0;
+    s.mTwoPlayerPan[m.mInst] = 0;
+    s.mTwoPlayerSide[m.mInst] = 0;
+    s.mMapToMaxVol[m.mInst] = 0x7F;
+    s.mCloseOnEnd[m.mInst] = 1;
+    self->mBank[self->cBankSys::mInst] = a;
+    self->mPatch[self->cBankSys::mInst] = b;
+    cBankManager& m2 = *self;
+    cBankMonitor& s2 = m2;
+    s2.mBaseVol[m2.mInst] = 0x7F;
+    s2.mCurrent[m2.mInst].vol = SND_74A0_MAX(0, SND_74A0_MIN(s2.mBaseVol[s2.mInst], 0x7F));
+    cStreamSys& pp = *self;
     float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
-    (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = r;
+    pp.mVolControl[pp.mInst] = r;
 }
 
 
@@ -3657,19 +3566,19 @@ void cSSXAudio::WorldSound(tInstanceRecord* evt, int n)
     cStreamSys* streamSys;
     int closestCamera;
     cSSXAudio* sys = this;
-    cBankManager* voiceMgr = sys->MusicSys.mpVStreamSys->mpVBankManager;
-    voiceMgr->BankMonitor.mPosition[voiceMgr->BankMonitor.mInst] = &pos;
-    cBankManager* voiceMgr2 = sys->MusicSys.mpVStreamSys->mpVBankManager;
-    voiceMgr2->BankMonitor.mPosStatic[voiceMgr2->BankMonitor.mInst] = 1;
-    cSndPlayOpts_OPTS_Radius(&sys->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor, 300.0f, -1.0f);
-    streamSys = sys->MusicSys.mpVStreamSys;
+    cBankManager& voiceMgr = *sys;
+    voiceMgr.mPosition[voiceMgr.mInst] = &pos;
+    cBankManager& voiceMgr2 = *sys;
+    voiceMgr2.mPosStatic[voiceMgr2.mInst] = 1;
+    cSndPlayOpts_OPTS_Radius(static_cast<cBankMonitor*>(this), 300.0f, -1.0f);
+    streamSys = static_cast<cStreamSys*>(this);
     closestCamera = cSSXAudio_GetClosestCamera(sys, &pos);
-    streamSys->mpVBankManager->BankMonitor.mViewport[streamSys->mpVBankManager->BankMonitor.mInst] = closestCamera;
-    cBankManager* voiceMgr3 = sys->MusicSys.mpVStreamSys->mpVBankManager;
-    voiceMgr3->BankMonitor.mMapToMaxVol[voiceMgr3->BankMonitor.mInst] = pri;
+    streamSys->mViewport[streamSys->mInst] = closestCamera;
+    cBankManager& voiceMgr3 = *sys;
+    voiceMgr3.mMapToMaxVol[voiceMgr3.mInst] = pri;
     int sfxHandle = ((cBankSys*)this)->SFX_End();
     PlayHistoryAdd(evt, sfxHandle,
-                             MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mCounter + 50, 0, 0);
+                             mCounter + 50, 0, 0);
 }
 #endif
 
@@ -3700,30 +3609,30 @@ extern "C" void* cBankManager_cBankManager(void* self, int embedded, int count, 
 static inline void sndPushVoice(void* vself, int a, int b)
 {
     cBankSys* self = (cBankSys*)vself;
-    cBankManager* m = self->mpVBankManager;
-    cBankMonitor* s = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    s->mPosStatic[m->BankMonitor.mInst] = 0;
-    s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-    s->mVolControl[m->BankMonitor.mInst] = 0;
-    s->mCallback[m->BankMonitor.mInst] = 0;
-    s->mPtr[m->BankMonitor.mInst] = 0;
-    s->mViewport[m->BankMonitor.mInst] = 0;
-    s->mVanish[m->BankMonitor.mInst] = 0;
-    s->mRadius[m->BankMonitor.mInst] = 0;
-    s->mDelay[m->BankMonitor.mInst].mCount = 0;
-    s->mDelay[m->BankMonitor.mInst].mTime = 100;
-    s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    s->mExternalVol[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-    s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    self->mBank[self->mpVBankManager->BankMonitor.mInst] = a;
-    self->mPatch[self->mpVBankManager->BankMonitor.mInst] = b;
+    cBankManager& m = *self;
+    cBankMonitor& s = m;
+    m.mInst++;
+    s.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    s.mPosStatic[m.mInst] = 0;
+    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+    s.mVolControl[m.mInst] = 0;
+    s.mCallback[m.mInst] = 0;
+    s.mPtr[m.mInst] = 0;
+    s.mViewport[m.mInst] = 0;
+    s.mVanish[m.mInst] = 0;
+    s.mRadius[m.mInst] = 0;
+    s.mDelay[m.mInst].mCount = 0;
+    s.mDelay[m.mInst].mTime = 100;
+    s.mDelay[m.mInst].mFeedback = 90;
+    s.mDelay[m.mInst].mLevel = 50;
+    s.mExternalVol[m.mInst] = 0;
+    s.mTwoPlayerPan[m.mInst] = 0;
+    s.mTwoPlayerSide[m.mInst] = 0;
+    s.mMapToMaxVol[m.mInst] = 0x7F;
+    s.mCloseOnEnd[m.mInst] = 1;
+    self->mBank[self->mInst] = a;
+    self->mPatch[self->mInst] = b;
 }
 
 extern "C" int* cBENewRaceInterface_getLocation(void* p);
@@ -3732,9 +3641,9 @@ extern "C" void* cAudioInterface_getBE();
 static inline int snd7950Commit(void* vself, void* tgt, float f, int pri)
 {
     sSSXAudioView* self = (sSSXAudioView*)vself;
-    (*self->mpVStreamSys)->BankMonitor.mPosition[(*self->mpVStreamSys)->BankMonitor.mInst] = (const t4Vector*)tgt;
-    cSndPlayOpts_OPTS_Radius(&(*self->mpVStreamSys)->BankMonitor, f, -1.0f);
-    (*self->mpVStreamSys)->BankMonitor.mMapToMaxVol[(*self->mpVStreamSys)->BankMonitor.mInst] = pri;
+    (*self->mpVStreamSys)->mPosition[(*self->mpVStreamSys)->mInst] = (const t4Vector*)tgt;
+    (*self->mpVStreamSys)->OPTS_Radius(f, -1.0f);
+    (*self->mpVStreamSys)->mMapToMaxVol[(*self->mpVStreamSys)->mInst] = pri;
     return self->SFX_End();
 }
 
@@ -3767,7 +3676,7 @@ void cSSXAudio::AttachSound(tInstanceRecord* obj, int type, int id)
     for (i = 0; i < 30; i++) {
         if (AttachedSounds[i].used == true && AttachedSounds[i].inst == obj &&
             AttachedSounds[i].patch == type) {
-            cBankMonitor_BANKMONITOR_StopHandle(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+            cBankMonitor_BANKMONITOR_StopHandle(static_cast<cBankMonitor*>(this),
                                                 AttachedSounds[i].handle, 1, 0.0f);
             AttachedSounds[i].used = 0;
             break;
@@ -3823,9 +3732,9 @@ void cSSXAudio::AttachSound(tInstanceRecord* obj, int type, int id)
         }
     }
     sndPushVoice(((sSSXAudioView*)this), curBank, curPatch);
-    cStreamSys* streamSys = MusicSys.mpVStreamSys;
+    cStreamSys* streamSys = this;
     float* volumePtr = (float*)cSSXAudio_GetCurrAppliedVolumePtr(((sSSXAudioView*)this), 5, 0);
-    streamSys->mpVBankManager->BankMonitor.mVolControl[streamSys->mpVBankManager->BankMonitor.mInst] = volumePtr;
+    streamSys->mVolControl[streamSys->mInst] = volumePtr;
     AttachedSounds[i].handle = snd7950Commit(((sSSXAudioView*)this), &AttachedSounds[i].pos, radius, pri);
 }
 #endif
@@ -3847,7 +3756,7 @@ void cSSXAudio::DetachSound(tInstanceRecord* inst, int patch)
         if (AttachedSounds[i].used == true &&
             AttachedSounds[i].inst == inst &&
             AttachedSounds[i].patch == patch) {
-            cBankMonitor_BANKMONITOR_StopHandle(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+            cBankMonitor_BANKMONITOR_StopHandle(static_cast<cBankMonitor*>(this),
                                                 AttachedSounds[i].handle, 1, 0.0f);
             AttachedSounds[i].used = 0;
         }
@@ -3887,7 +3796,7 @@ void cSSXAudio::UpdateAttachedSounds()
         if (AttachedSounds[i].used != true) continue;
         cInstanceNode* node = AttachedSounds[i].inst->m_pActiveNode;
         if (node == 0) {
-            cBankMonitor_BANKMONITOR_StopHandle(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+            cBankMonitor_BANKMONITOR_StopHandle(static_cast<cBankMonitor*>(this),
                                                 AttachedSounds[i].handle, 1, 0.0f);
             AttachedSounds[i].used = 0;
         } else if (AttachedSounds[i].mesh == tAttachSoundStruct::kModelMesh) {
@@ -3923,7 +3832,7 @@ void cSSXAudio::ResetAttachedSounds()
     int i;
     for (i = 0; i < 30; i++) {
         if (AttachedSounds[i].used == true) {
-            cBankMonitor_BANKMONITOR_StopHandle(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+            cBankMonitor_BANKMONITOR_StopHandle(static_cast<cBankMonitor*>(this),
                                                 AttachedSounds[i].handle, 1, 0.0f);
             AttachedSounds[i].used = 0;
         }
@@ -3951,38 +3860,38 @@ static inline bool snd8138Active(cRider* o)
 static inline int snd8138AddVoice(void* vself, cRider* obj, int a, int b, int type)
 {
     cSSXAudio* self = (cSSXAudio*)vself;
-    cBankManager* m = self->mpVBankManager;
-    cBankMonitor* s = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    s->mPosStatic[m->BankMonitor.mInst] = 0;
-    s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-    s->mVolControl[m->BankMonitor.mInst] = 0;
-    s->mCallback[m->BankMonitor.mInst] = 0;
-    s->mPtr[m->BankMonitor.mInst] = 0;
-    s->mViewport[m->BankMonitor.mInst] = 0;
-    s->mVanish[m->BankMonitor.mInst] = 0;
-    s->mRadius[m->BankMonitor.mInst] = 0;
-    s->mDelay[m->BankMonitor.mInst].mCount = 0;
-    s->mDelay[m->BankMonitor.mInst].mTime = 100;
-    s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    s->mExternalVol[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-    s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    self->mBank[self->mpVBankManager->BankMonitor.mInst] = a;
-    self->mPatch[self->mpVBankManager->BankMonitor.mInst] = b;
-    cBankManager** pp = &self->MusicSys.mpVStreamSys->mpVBankManager;
+    cBankManager& m = *(cBankSys*)self;
+    cBankMonitor& s = m;
+    m.mInst++;
+    s.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    s.mPosStatic[m.mInst] = 0;
+    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+    s.mVolControl[m.mInst] = 0;
+    s.mCallback[m.mInst] = 0;
+    s.mPtr[m.mInst] = 0;
+    s.mViewport[m.mInst] = 0;
+    s.mVanish[m.mInst] = 0;
+    s.mRadius[m.mInst] = 0;
+    s.mDelay[m.mInst].mCount = 0;
+    s.mDelay[m.mInst].mTime = 100;
+    s.mDelay[m.mInst].mFeedback = 90;
+    s.mDelay[m.mInst].mLevel = 50;
+    s.mExternalVol[m.mInst] = 0;
+    s.mTwoPlayerPan[m.mInst] = 0;
+    s.mTwoPlayerSide[m.mInst] = 0;
+    s.mMapToMaxVol[m.mInst] = 0x7F;
+    s.mCloseOnEnd[m.mInst] = 1;
+    self->mBank[self->cBankSys::mInst] = a;
+    self->mPatch[self->cBankSys::mInst] = b;
+    cStreamSys& pp = *self;
     float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
-    (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = r;
-    cBankManager* m2 = self->MusicSys.mpVStreamSys->mpVBankManager;
-    m2->BankMonitor.mPosition[m2->BankMonitor.mInst] = &obj->mPosition;
-    pp = &self->MusicSys.mpVStreamSys->mpVBankManager;
+    pp.mVolControl[pp.mInst] = r;
+    cBankManager& m2 = *self;
+    m2.mPosition[m2.mInst] = &obj->mPosition;
+    cStreamSys& viewOpts = *self;
     int listenerView = cSSXAudio_GetClosestCamera1(self, obj);
-    (*pp)->BankMonitor.mViewport[(*pp)->BankMonitor.mInst] = listenerView;
+    viewOpts.mViewport[viewOpts.mInst] = listenerView;
     return ((cBankSys*)self)->SFX_End();
 }
 
@@ -4003,7 +3912,7 @@ void cSSXAudio::Punch(cRider* obj, cRider* obj2)
     }
     int handle = snd8138AddVoice(this, obj, 0, 90, 5);
     PlayHistoryAdd((void*)5, handle,
-                             MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mCounter + 50, 0, 0);
+                             mCounter + 50, 0, 0);
 }
 #endif
 
@@ -4063,44 +3972,44 @@ static inline float vu0Length_8488(const t4Vector& v)
 static inline int snd8488Add(void* vself, cRider* obj, int a, int b, int c)
 {
     cSSXAudio* self = (cSSXAudio*)vself;
-    cBankManager* m = self->mpVBankManager;
-    cBankMonitor* s = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    s->mPosStatic[m->BankMonitor.mInst] = 0;
-    s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-    s->mVolControl[m->BankMonitor.mInst] = 0;
-    s->mCallback[m->BankMonitor.mInst] = 0;
-    s->mPtr[m->BankMonitor.mInst] = 0;
-    s->mViewport[m->BankMonitor.mInst] = 0;
-    s->mVanish[m->BankMonitor.mInst] = 0;
-    s->mRadius[m->BankMonitor.mInst] = 0;
-    s->mDelay[m->BankMonitor.mInst].mCount = 0;
-    s->mDelay[m->BankMonitor.mInst].mTime = 100;
-    s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    s->mExternalVol[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-    s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    self->mBank[self->mpVBankManager->BankMonitor.mInst] = a;
-    self->mPatch[self->mpVBankManager->BankMonitor.mInst] = b;
-    cBankManager* m3 = self->MusicSys.mpVStreamSys->mpVBankManager;
-    cBankMonitor* s3 = &m3->BankMonitor;
-    s3->mBaseVol[m3->BankMonitor.mInst] = c;
-    s3->mCurrent[m3->BankMonitor.mInst].vol = (s3->mBaseVol[s3->mInst] < 0x7F && s3->mBaseVol[s3->mInst] < 0) ? 0
-            : (s3->mBaseVol[s3->mInst] < 0x7F ? (unsigned char)s3->mBaseVol[s3->mInst] : 0x7F);
-    cBankManager** pp = &self->MusicSys.mpVStreamSys->mpVBankManager;
+    cBankManager& m = *(cBankSys*)self;
+    cBankMonitor& s = m;
+    m.mInst++;
+    s.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    s.mPosStatic[m.mInst] = 0;
+    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+    s.mVolControl[m.mInst] = 0;
+    s.mCallback[m.mInst] = 0;
+    s.mPtr[m.mInst] = 0;
+    s.mViewport[m.mInst] = 0;
+    s.mVanish[m.mInst] = 0;
+    s.mRadius[m.mInst] = 0;
+    s.mDelay[m.mInst].mCount = 0;
+    s.mDelay[m.mInst].mTime = 100;
+    s.mDelay[m.mInst].mFeedback = 90;
+    s.mDelay[m.mInst].mLevel = 50;
+    s.mExternalVol[m.mInst] = 0;
+    s.mTwoPlayerPan[m.mInst] = 0;
+    s.mTwoPlayerSide[m.mInst] = 0;
+    s.mMapToMaxVol[m.mInst] = 0x7F;
+    s.mCloseOnEnd[m.mInst] = 1;
+    self->mBank[self->cBankSys::mInst] = a;
+    self->mPatch[self->cBankSys::mInst] = b;
+    cBankManager& m3 = *self;
+    cBankMonitor& s3 = m3;
+    s3.mBaseVol[m3.mInst] = c;
+    s3.mCurrent[m3.mInst].vol = (s3.mBaseVol[s3.mInst] < 0x7F && s3.mBaseVol[s3.mInst] < 0) ? 0
+            : (s3.mBaseVol[s3.mInst] < 0x7F ? (unsigned char)s3.mBaseVol[s3.mInst] : 0x7F);
+    cStreamSys& pp = *self;
     float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, 5, 0);
-    (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = r;
-    cSndPlayOpts_OPTS_Radius(&(self->MusicSys.mpVStreamSys->mpVBankManager)->BankMonitor, 100.0f, -1.0f);
-    pp = &self->MusicSys.mpVStreamSys->mpVBankManager;
+    pp.mVolControl[pp.mInst] = r;
+    self->OPTS_Radius(100.0f, -1.0f);
+    cStreamSys& viewOpts = *self;
     int listenerView = cSSXAudio_GetClosestCamera1(self, obj);
-    (*pp)->BankMonitor.mViewport[(*pp)->BankMonitor.mInst] = listenerView;
-    cBankManager* m2 = self->MusicSys.mpVStreamSys->mpVBankManager;
-    m2->BankMonitor.mPosition[m2->BankMonitor.mInst] = &obj->mPosition;
+    viewOpts.mViewport[viewOpts.mInst] = listenerView;
+    cBankManager& m2 = *self;
+    m2.mPosition[m2.mInst] = &obj->mPosition;
     return ((cBankSys*)self)->SFX_End();
 }
 
@@ -4132,7 +4041,7 @@ void cSSXAudio::RiderCollision(cRider* rider, cRider* opponent)
     int volume = (int)AudioTable_evaluateByIndex(1, (float)(int)vu0Length_8488(sum));
     int handle = snd8488Add(this, rider, 0, 54, volume);
     PlayHistoryAdd((void*)7, handle,
-                             MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mCounter + 50, 0, 0);
+                             mCounter + 50, 0, 0);
 }
 #endif
 
@@ -4152,39 +4061,39 @@ extern "C" void cSndPlayOpts_OPTS_Radius(void* self, float a, float b);
 static inline int snd89A8AddVoice(void* vself, cRider* obj, int a, int b, int type)
 {
     cSSXAudio* self = (cSSXAudio*)vself;
-    cBankManager* m = self->mpVBankManager;
-    cBankMonitor* s = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    s->mPosStatic[m->BankMonitor.mInst] = 0;
-    s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-    s->mVolControl[m->BankMonitor.mInst] = 0;
-    s->mCallback[m->BankMonitor.mInst] = 0;
-    s->mPtr[m->BankMonitor.mInst] = 0;
-    s->mViewport[m->BankMonitor.mInst] = 0;
-    s->mVanish[m->BankMonitor.mInst] = 0;
-    s->mRadius[m->BankMonitor.mInst] = 0;
-    s->mDelay[m->BankMonitor.mInst].mCount = 0;
-    s->mDelay[m->BankMonitor.mInst].mTime = 100;
-    s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    s->mExternalVol[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-    s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    self->mBank[self->mpVBankManager->BankMonitor.mInst] = a;
-    self->mPatch[self->mpVBankManager->BankMonitor.mInst] = b;
-    cBankManager** pp = &self->MusicSys.mpVStreamSys->mpVBankManager;
+    cBankManager& m = *(cBankSys*)self;
+    cBankMonitor& s = m;
+    m.mInst++;
+    s.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    s.mPosStatic[m.mInst] = 0;
+    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+    s.mVolControl[m.mInst] = 0;
+    s.mCallback[m.mInst] = 0;
+    s.mPtr[m.mInst] = 0;
+    s.mViewport[m.mInst] = 0;
+    s.mVanish[m.mInst] = 0;
+    s.mRadius[m.mInst] = 0;
+    s.mDelay[m.mInst].mCount = 0;
+    s.mDelay[m.mInst].mTime = 100;
+    s.mDelay[m.mInst].mFeedback = 90;
+    s.mDelay[m.mInst].mLevel = 50;
+    s.mExternalVol[m.mInst] = 0;
+    s.mTwoPlayerPan[m.mInst] = 0;
+    s.mTwoPlayerSide[m.mInst] = 0;
+    s.mMapToMaxVol[m.mInst] = 0x7F;
+    s.mCloseOnEnd[m.mInst] = 1;
+    self->mBank[self->cBankSys::mInst] = a;
+    self->mPatch[self->cBankSys::mInst] = b;
+    cStreamSys& pp = *self;
     float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
-    (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = r;
-    cSndPlayOpts_OPTS_Radius(&(self->MusicSys.mpVStreamSys->mpVBankManager)->BankMonitor, 100.0f, -1.0f);
-    pp = &self->MusicSys.mpVStreamSys->mpVBankManager;
+    pp.mVolControl[pp.mInst] = r;
+    self->OPTS_Radius(100.0f, -1.0f);
+    cStreamSys& viewOpts = *self;
     int listenerView = cSSXAudio_GetClosestCamera1(self, obj);
-    (*pp)->BankMonitor.mViewport[(*pp)->BankMonitor.mInst] = listenerView;
-    cBankManager* m2 = self->MusicSys.mpVStreamSys->mpVBankManager;
-    m2->BankMonitor.mPosition[m2->BankMonitor.mInst] = &obj->mPosition;
+    viewOpts.mViewport[viewOpts.mInst] = listenerView;
+    cBankManager& m2 = *self;
+    m2.mPosition[m2.mInst] = &obj->mPosition;
     return ((cBankSys*)self)->SFX_End();
 }
 
@@ -4204,7 +4113,7 @@ void cSSXAudio::WallCollision(cRider* obj)
     }
     int handle = snd89A8AddVoice(this, obj, 0, 54, 5);
     PlayHistoryAdd((void*)6, handle,
-                             MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mCounter + 50, 0, 0);
+                             mCounter + 50, 0, 0);
 }
 #endif
 
@@ -4225,7 +4134,7 @@ void cSSXAudio::KnockdownSFX(cRider* obj)
 {
     bool ok = obj->mIsHuman && obj->mIsLocal;
     if (ok) {
-        cBankMonitor* bankMon = &MusicSys.mpVStreamSys->mpVBankManager->BankMonitor;
+        cBankMonitor* bankMon = this;
         sSndKey8* key = D_004A3678;
         float* volumePtr = (float*)cSSXAudio_GetCurrAppliedVolumePtr(this, 9, 0);
         cMonitor_MONITOR_Create(bankMon, 250, key->v, volumePtr, 0, 114, 0x7F, 0);
@@ -4264,66 +4173,66 @@ extern const sSndKey8 D_004A36A8_8D90[] __asm__("D_004A36A8");
 static inline int snd8D90Add(void* vself, int a, int b)
 {
     cSSXAudio* self = (cSSXAudio*)vself;
-    cBankManager* m = ((cBankManager*)self->mpVBankManager);
-    cBankMonitor* s = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    s->mPosStatic[m->BankMonitor.mInst] = 0;
-    s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-    s->mVolControl[m->BankMonitor.mInst] = 0;
-    s->mCallback[m->BankMonitor.mInst] = 0;
-    s->mPtr[m->BankMonitor.mInst] = 0;
-    s->mViewport[m->BankMonitor.mInst] = 0;
-    s->mVanish[m->BankMonitor.mInst] = 0;
-    s->mRadius[m->BankMonitor.mInst] = 0;
-    s->mDelay[m->BankMonitor.mInst].mCount = 0;
-    s->mDelay[m->BankMonitor.mInst].mTime = 100;
-    s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    s->mExternalVol[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-    s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    self->mBank[((cBankManager*)self->mpVBankManager)->BankMonitor.mInst] = a;
-    self->mPatch[((cBankManager*)self->mpVBankManager)->BankMonitor.mInst] = b;
-    cBankManager** pp = (&self->MusicSys.mpVStreamSys->mpVBankManager);
+    cBankManager& m = *(cBankSys*)self;
+    cBankMonitor& s = m;
+    m.mInst++;
+    s.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    s.mPosStatic[m.mInst] = 0;
+    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+    s.mVolControl[m.mInst] = 0;
+    s.mCallback[m.mInst] = 0;
+    s.mPtr[m.mInst] = 0;
+    s.mViewport[m.mInst] = 0;
+    s.mVanish[m.mInst] = 0;
+    s.mRadius[m.mInst] = 0;
+    s.mDelay[m.mInst].mCount = 0;
+    s.mDelay[m.mInst].mTime = 100;
+    s.mDelay[m.mInst].mFeedback = 90;
+    s.mDelay[m.mInst].mLevel = 50;
+    s.mExternalVol[m.mInst] = 0;
+    s.mTwoPlayerPan[m.mInst] = 0;
+    s.mTwoPlayerSide[m.mInst] = 0;
+    s.mMapToMaxVol[m.mInst] = 0x7F;
+    s.mCloseOnEnd[m.mInst] = 1;
+    self->mBank[self->cBankSys::mInst] = a;
+    self->mPatch[self->cBankSys::mInst] = b;
+    cStreamSys& pp = *self;
     float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, 9, 0);
-    (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = r;
+    pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
 
 static inline void snd8D90Start(cSSXAudio* self, int a, int b)
 {
     if (self->mTurboRef == 0) {
-        cBankManager* m = ((cBankManager*)self->mpVBankManager);
-        cBankMonitor* s = &m->BankMonitor;
-        m->BankMonitor.mInst++;
-        s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-        m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-        s->mPosStatic[m->BankMonitor.mInst] = 0;
-        s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-        s->mVolControl[m->BankMonitor.mInst] = 0;
-        s->mCallback[m->BankMonitor.mInst] = 0;
-        s->mPtr[m->BankMonitor.mInst] = 0;
-        s->mViewport[m->BankMonitor.mInst] = 0;
-        s->mVanish[m->BankMonitor.mInst] = 0;
-        s->mRadius[m->BankMonitor.mInst] = 0;
-        s->mDelay[m->BankMonitor.mInst].mCount = 0;
-        s->mDelay[m->BankMonitor.mInst].mTime = 100;
-        s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-        s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-        s->mExternalVol[m->BankMonitor.mInst] = 0;
-        s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-        s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-        s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-        s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-        self->mBank[((cBankManager*)self->mpVBankManager)->BankMonitor.mInst] = a;
-        self->mPatch[((cBankManager*)self->mpVBankManager)->BankMonitor.mInst] = b;
-        cBankManager** pp = (&self->MusicSys.mpVStreamSys->mpVBankManager);
+        cBankManager& m = *(cBankSys*)self;
+        cBankMonitor& s = m;
+        m.mInst++;
+        s.mCurrent[m.mInst] = m.mDefault;
+        m.mPosition[m.mInst] = 0;
+        s.mPosStatic[m.mInst] = 0;
+        s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+        s.mVolControl[m.mInst] = 0;
+        s.mCallback[m.mInst] = 0;
+        s.mPtr[m.mInst] = 0;
+        s.mViewport[m.mInst] = 0;
+        s.mVanish[m.mInst] = 0;
+        s.mRadius[m.mInst] = 0;
+        s.mDelay[m.mInst].mCount = 0;
+        s.mDelay[m.mInst].mTime = 100;
+        s.mDelay[m.mInst].mFeedback = 90;
+        s.mDelay[m.mInst].mLevel = 50;
+        s.mExternalVol[m.mInst] = 0;
+        s.mTwoPlayerPan[m.mInst] = 0;
+        s.mTwoPlayerSide[m.mInst] = 0;
+        s.mMapToMaxVol[m.mInst] = 0x7F;
+        s.mCloseOnEnd[m.mInst] = 1;
+        self->mBank[self->cBankSys::mInst] = a;
+        self->mPatch[self->cBankSys::mInst] = b;
+        cStreamSys& pp = *self;
         float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, 9, 0);
-        (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = r;
+        pp.mVolControl[pp.mInst] = r;
         self->mTurboHandle = ((cBankSys*)self)->SFX_End();
     }
 }
@@ -4349,7 +4258,7 @@ void cSSXAudio::TurboOn(cRider* obj, int flag)
     bool ok = obj->mIsHuman && obj->mIsLocal;
     if (!ok) return;
     const sSndKey8* key = D_004A36A8_8D90;
-    cMonitor_MONITOR_DestroyAll1_8D90(&(self->MusicSys.mpVStreamSys->mpVBankManager)->BankMonitor, key->v);
+    cMonitor_MONITOR_DestroyAll1_8D90(static_cast<cBankMonitor*>(this), key->v);
     snd8D90Start(self, 0, 122);
     if (flag != 0) {
         snd8D90Add(self, 0, 74);
@@ -4383,7 +4292,7 @@ void cSSXAudio::TurboOff(cRider* obj)
         int n = --mTurboRef;
         if (n <= 0) {
             if (n == 0) {
-                cBankMonitor_BANKMONITOR_StopHandle(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+                cBankMonitor_BANKMONITOR_StopHandle(static_cast<cBankMonitor*>(this),
                                                     mTurboHandle, 1, 0.0f);
             }
             mTurboRef = 0;
@@ -4412,33 +4321,33 @@ static inline int IsReady299368(cRider* obj)
 
 static inline void AddVoice299368(cSSXAudio* self, int a, int bb, int type)
 {
-    cBankManager* m = ((cBankManager*)self->mpVBankManager);
-    cBankMonitor* s = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    s->mPosStatic[m->BankMonitor.mInst] = 0;
-    s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-    s->mVolControl[m->BankMonitor.mInst] = 0;
-    s->mCallback[m->BankMonitor.mInst] = 0;
-    s->mPtr[m->BankMonitor.mInst] = 0;
-    s->mViewport[m->BankMonitor.mInst] = 0;
-    s->mVanish[m->BankMonitor.mInst] = 0;
-    s->mRadius[m->BankMonitor.mInst] = 0;
-    s->mDelay[m->BankMonitor.mInst].mCount = 0;
-    s->mDelay[m->BankMonitor.mInst].mTime = 100;
-    s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    s->mExternalVol[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-    s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    self->mBank[((cBankManager*)self->mpVBankManager)->BankMonitor.mInst] = a;
-    self->mPatch[((cBankManager*)self->mpVBankManager)->BankMonitor.mInst] = bb;
-    cBankManager** pp = ((cBankManager**)self->MusicSys.mpVStreamSys);
+    cBankManager& m = *(cBankSys*)self;
+    cBankMonitor& s = m;
+    m.mInst++;
+    s.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    s.mPosStatic[m.mInst] = 0;
+    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+    s.mVolControl[m.mInst] = 0;
+    s.mCallback[m.mInst] = 0;
+    s.mPtr[m.mInst] = 0;
+    s.mViewport[m.mInst] = 0;
+    s.mVanish[m.mInst] = 0;
+    s.mRadius[m.mInst] = 0;
+    s.mDelay[m.mInst].mCount = 0;
+    s.mDelay[m.mInst].mTime = 100;
+    s.mDelay[m.mInst].mFeedback = 90;
+    s.mDelay[m.mInst].mLevel = 50;
+    s.mExternalVol[m.mInst] = 0;
+    s.mTwoPlayerPan[m.mInst] = 0;
+    s.mTwoPlayerSide[m.mInst] = 0;
+    s.mMapToMaxVol[m.mInst] = 0x7F;
+    s.mCloseOnEnd[m.mInst] = 1;
+    self->mBank[self->cBankSys::mInst] = a;
+    self->mPatch[self->cBankSys::mInst] = bb;
+    cStreamSys& pp = *self;
     float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
-    (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = r;
+    pp.mVolControl[pp.mInst] = r;
 }
 
 /**
@@ -4457,7 +4366,7 @@ void cSSXAudio::TurboDeny(cRider* obj)
     if (!IsReady299368(obj)) {
         return;
     }
-    cMonitor_MONITOR_DestroyAll1(&(*(cBankManager**)MusicSys.mpVStreamSys)->BankMonitor, D_004A36A8_9368[0].v);
+    cMonitor_MONITOR_DestroyAll1(static_cast<cBankMonitor*>(this), D_004A36A8_9368[0].v);
     AddVoice299368((this), 0, 108, 9);
     ((cBankSys*)(this))->SFX_End();
 }
@@ -4502,7 +4411,7 @@ void cSSXAudio::MaxPowerEvent(cRider* obj)
     if (up) {
         return;
     }
-    cBankMonitor* bankMonitor = &MusicSys.mpVStreamSys->mpVBankManager->BankMonitor;
+    cBankMonitor* bankMonitor = this;
     sSndKey8* key = D_004A3678_key;
     float* volControl = (float*)cSSXAudio_GetCurrAppliedVolumePtr(this, 9, 0);
     cMonitor_MONITOR_Create_key(bankMonitor, 400, key->v, volControl, 0, 107, 0x7F, 0);
@@ -4515,11 +4424,11 @@ void cSSXAudio::MaxPowerEvent(cRider* obj)
         this->SpeakArcadeResult((cRider*)(((char*)obj)), 0x4);
     }
     long id = D_004A36A8_key[0].v;
-    cMonitor_MONITOR_DestroyAll1_key(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor, id);
+    cMonitor_MONITOR_DestroyAll1_key(static_cast<cBankMonitor*>(this), id);
     if (mTurboRef != 0) {
         return;
     }
-    cMonitor_MONITOR_Create_key(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+    cMonitor_MONITOR_Create_key(static_cast<cBankMonitor*>(this),
                                 3000, id, obj, 0, 0, 0, 0);
 }
 #endif
@@ -4540,37 +4449,37 @@ extern "C" int cSSXAudio_GetClosestCamera1(void* self, void* obj);
 static inline int snd97B8AddVoice(void* vself, int a, int b, int type)
 {
     cSSXAudio* self = (cSSXAudio*)vself;
-    cBankManager* m = self->mpVBankManager;
-    cBankMonitor* s = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    s->mPosStatic[m->BankMonitor.mInst] = 0;
-    s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-    s->mVolControl[m->BankMonitor.mInst] = 0;
-    s->mCallback[m->BankMonitor.mInst] = 0;
-    s->mPtr[m->BankMonitor.mInst] = 0;
-    s->mViewport[m->BankMonitor.mInst] = 0;
-    s->mVanish[m->BankMonitor.mInst] = 0;
-    s->mRadius[m->BankMonitor.mInst] = 0;
-    s->mDelay[m->BankMonitor.mInst].mCount = 0;
-    s->mDelay[m->BankMonitor.mInst].mTime = 100;
-    s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    s->mExternalVol[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-    s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    self->mBank[self->mpVBankManager->BankMonitor.mInst] = a;
-    self->mPatch[self->mpVBankManager->BankMonitor.mInst] = b;
-    cBankManager* m2 = self->MusicSys.mpVStreamSys->mpVBankManager;
-    cBankMonitor* s2 = &m2->BankMonitor;
-    s2->mBaseVol[m2->BankMonitor.mInst] = 0x7F;
-    s2->mCurrent[m2->BankMonitor.mInst].vol = SND_97B8_MAX(0, SND_97B8_MIN(s2->mBaseVol[s2->mInst], 0x7F));
-    cBankManager** pp = &self->MusicSys.mpVStreamSys->mpVBankManager;
+    cBankManager& m = *(cBankSys*)self;
+    cBankMonitor& s = m;
+    m.mInst++;
+    s.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    s.mPosStatic[m.mInst] = 0;
+    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+    s.mVolControl[m.mInst] = 0;
+    s.mCallback[m.mInst] = 0;
+    s.mPtr[m.mInst] = 0;
+    s.mViewport[m.mInst] = 0;
+    s.mVanish[m.mInst] = 0;
+    s.mRadius[m.mInst] = 0;
+    s.mDelay[m.mInst].mCount = 0;
+    s.mDelay[m.mInst].mTime = 100;
+    s.mDelay[m.mInst].mFeedback = 90;
+    s.mDelay[m.mInst].mLevel = 50;
+    s.mExternalVol[m.mInst] = 0;
+    s.mTwoPlayerPan[m.mInst] = 0;
+    s.mTwoPlayerSide[m.mInst] = 0;
+    s.mMapToMaxVol[m.mInst] = 0x7F;
+    s.mCloseOnEnd[m.mInst] = 1;
+    self->mBank[self->cBankSys::mInst] = a;
+    self->mPatch[self->cBankSys::mInst] = b;
+    cBankManager& m2 = *self;
+    cBankMonitor& s2 = m2;
+    s2.mBaseVol[m2.mInst] = 0x7F;
+    s2.mCurrent[m2.mInst].vol = SND_97B8_MAX(0, SND_97B8_MIN(s2.mBaseVol[s2.mInst], 0x7F));
+    cStreamSys& pp = *self;
     float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
-    (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = r;
+    pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
 
@@ -4618,33 +4527,33 @@ extern "C" int cBankSys_SFX_End(cBankSys* self);
 static inline int snd9B70AddVoice(void* vself, int a, int b, int type)
 {
     cSSXAudio* self = (cSSXAudio*)vself;
-    cBankManager* m = self->mpVBankManager;
-    cBankMonitor* s = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    s->mPosStatic[m->BankMonitor.mInst] = 0;
-    s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-    s->mVolControl[m->BankMonitor.mInst] = 0;
-    s->mCallback[m->BankMonitor.mInst] = 0;
-    s->mPtr[m->BankMonitor.mInst] = 0;
-    s->mViewport[m->BankMonitor.mInst] = 0;
-    s->mVanish[m->BankMonitor.mInst] = 0;
-    s->mRadius[m->BankMonitor.mInst] = 0;
-    s->mDelay[m->BankMonitor.mInst].mCount = 0;
-    s->mDelay[m->BankMonitor.mInst].mTime = 100;
-    s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    s->mExternalVol[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-    s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    self->mBank[self->mpVBankManager->BankMonitor.mInst] = a;
-    self->mPatch[self->mpVBankManager->BankMonitor.mInst] = b;
-    cBankManager** pp = &self->MusicSys.mpVStreamSys->mpVBankManager;
+    cBankManager& m = *(cBankSys*)self;
+    cBankMonitor& s = m;
+    m.mInst++;
+    s.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    s.mPosStatic[m.mInst] = 0;
+    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+    s.mVolControl[m.mInst] = 0;
+    s.mCallback[m.mInst] = 0;
+    s.mPtr[m.mInst] = 0;
+    s.mViewport[m.mInst] = 0;
+    s.mVanish[m.mInst] = 0;
+    s.mRadius[m.mInst] = 0;
+    s.mDelay[m.mInst].mCount = 0;
+    s.mDelay[m.mInst].mTime = 100;
+    s.mDelay[m.mInst].mFeedback = 90;
+    s.mDelay[m.mInst].mLevel = 50;
+    s.mExternalVol[m.mInst] = 0;
+    s.mTwoPlayerPan[m.mInst] = 0;
+    s.mTwoPlayerSide[m.mInst] = 0;
+    s.mMapToMaxVol[m.mInst] = 0x7F;
+    s.mCloseOnEnd[m.mInst] = 1;
+    self->mBank[self->cBankSys::mInst] = a;
+    self->mPatch[self->cBankSys::mInst] = b;
+    cStreamSys& pp = *self;
     float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
-    (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = r;
+    pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
 
@@ -4678,33 +4587,33 @@ extern "C" int cBankSys_SFX_End(cBankSys* self);
 static inline int snd9E28AddVoice(void* vself, int a, int b, int type)
 {
     cSSXAudio* self = (cSSXAudio*)vself;
-    cBankManager* m = self->mpVBankManager;
-    cBankMonitor* s = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    s->mPosStatic[m->BankMonitor.mInst] = 0;
-    s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-    s->mVolControl[m->BankMonitor.mInst] = 0;
-    s->mCallback[m->BankMonitor.mInst] = 0;
-    s->mPtr[m->BankMonitor.mInst] = 0;
-    s->mViewport[m->BankMonitor.mInst] = 0;
-    s->mVanish[m->BankMonitor.mInst] = 0;
-    s->mRadius[m->BankMonitor.mInst] = 0;
-    s->mDelay[m->BankMonitor.mInst].mCount = 0;
-    s->mDelay[m->BankMonitor.mInst].mTime = 100;
-    s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    s->mExternalVol[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-    s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    self->mBank[self->mpVBankManager->BankMonitor.mInst] = a;
-    self->mPatch[self->mpVBankManager->BankMonitor.mInst] = b;
-    cBankManager** pp = &self->MusicSys.mpVStreamSys->mpVBankManager;
+    cBankManager& m = *(cBankSys*)self;
+    cBankMonitor& s = m;
+    m.mInst++;
+    s.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    s.mPosStatic[m.mInst] = 0;
+    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+    s.mVolControl[m.mInst] = 0;
+    s.mCallback[m.mInst] = 0;
+    s.mPtr[m.mInst] = 0;
+    s.mViewport[m.mInst] = 0;
+    s.mVanish[m.mInst] = 0;
+    s.mRadius[m.mInst] = 0;
+    s.mDelay[m.mInst].mCount = 0;
+    s.mDelay[m.mInst].mTime = 100;
+    s.mDelay[m.mInst].mFeedback = 90;
+    s.mDelay[m.mInst].mLevel = 50;
+    s.mExternalVol[m.mInst] = 0;
+    s.mTwoPlayerPan[m.mInst] = 0;
+    s.mTwoPlayerSide[m.mInst] = 0;
+    s.mMapToMaxVol[m.mInst] = 0x7F;
+    s.mCloseOnEnd[m.mInst] = 1;
+    self->mBank[self->cBankSys::mInst] = a;
+    self->mPatch[self->cBankSys::mInst] = b;
+    cStreamSys& pp = *self;
     float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
-    (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = r;
+    pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
 
@@ -4755,7 +4664,7 @@ void cSSXAudio::ChangePosition(cRider* obj, cRider* pPrevPosRider, cRider* pNext
     if (n == 0 && PlayHistoryExists(1, 0) == 0 && cSSXAudio_ReplayMode(this) == 0) {
         int handle = snd9E28AddVoice(this, 0, 109, 9);
         PlayHistoryAdd((void*)1, handle,
-                                 MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mCounter + 200, 0, 0);
+                                 mCounter + 200, 0, 0);
     }
     if (n < lim) {
         if (((void*)pPrevPosRider) != 0) {
@@ -4781,33 +4690,33 @@ extern "C" int cBankSys_SFX_End(cBankSys* self);
 static inline int sndA220AddVoice(void* vself, int a, int b, int type)
 {
     cSSXAudio* self = (cSSXAudio*)vself;
-    cBankManager* m = self->mpVBankManager;
-    cBankMonitor* s = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    s->mPosStatic[m->BankMonitor.mInst] = 0;
-    s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-    s->mVolControl[m->BankMonitor.mInst] = 0;
-    s->mCallback[m->BankMonitor.mInst] = 0;
-    s->mPtr[m->BankMonitor.mInst] = 0;
-    s->mViewport[m->BankMonitor.mInst] = 0;
-    s->mVanish[m->BankMonitor.mInst] = 0;
-    s->mRadius[m->BankMonitor.mInst] = 0;
-    s->mDelay[m->BankMonitor.mInst].mCount = 0;
-    s->mDelay[m->BankMonitor.mInst].mTime = 100;
-    s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    s->mExternalVol[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-    s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    self->mBank[self->mpVBankManager->BankMonitor.mInst] = a;
-    self->mPatch[self->mpVBankManager->BankMonitor.mInst] = b;
-    cBankManager** pp = &self->MusicSys.mpVStreamSys->mpVBankManager;
+    cBankManager& m = *(cBankSys*)self;
+    cBankMonitor& s = m;
+    m.mInst++;
+    s.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    s.mPosStatic[m.mInst] = 0;
+    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+    s.mVolControl[m.mInst] = 0;
+    s.mCallback[m.mInst] = 0;
+    s.mPtr[m.mInst] = 0;
+    s.mViewport[m.mInst] = 0;
+    s.mVanish[m.mInst] = 0;
+    s.mRadius[m.mInst] = 0;
+    s.mDelay[m.mInst].mCount = 0;
+    s.mDelay[m.mInst].mTime = 100;
+    s.mDelay[m.mInst].mFeedback = 90;
+    s.mDelay[m.mInst].mLevel = 50;
+    s.mExternalVol[m.mInst] = 0;
+    s.mTwoPlayerPan[m.mInst] = 0;
+    s.mTwoPlayerSide[m.mInst] = 0;
+    s.mMapToMaxVol[m.mInst] = 0x7F;
+    s.mCloseOnEnd[m.mInst] = 1;
+    self->mBank[self->cBankSys::mInst] = a;
+    self->mPatch[self->cBankSys::mInst] = b;
+    cStreamSys& pp = *self;
     float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
-    (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = r;
+    pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
 
@@ -4857,33 +4766,33 @@ extern "C" int cBankSys_SFX_End(cBankSys* self);
 static inline int sndA530AddVoice(void* vself, int a, int b, int type)
 {
     cSSXAudio* self = (cSSXAudio*)vself;
-    cBankManager* m = self->mpVBankManager;
-    cBankMonitor* s = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    s->mPosStatic[m->BankMonitor.mInst] = 0;
-    s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-    s->mVolControl[m->BankMonitor.mInst] = 0;
-    s->mCallback[m->BankMonitor.mInst] = 0;
-    s->mPtr[m->BankMonitor.mInst] = 0;
-    s->mViewport[m->BankMonitor.mInst] = 0;
-    s->mVanish[m->BankMonitor.mInst] = 0;
-    s->mRadius[m->BankMonitor.mInst] = 0;
-    s->mDelay[m->BankMonitor.mInst].mCount = 0;
-    s->mDelay[m->BankMonitor.mInst].mTime = 100;
-    s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    s->mExternalVol[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-    s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    self->mBank[self->mpVBankManager->BankMonitor.mInst] = a;
-    self->mPatch[self->mpVBankManager->BankMonitor.mInst] = b;
-    cBankManager** pp = &self->MusicSys.mpVStreamSys->mpVBankManager;
+    cBankManager& m = *(cBankSys*)self;
+    cBankMonitor& s = m;
+    m.mInst++;
+    s.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    s.mPosStatic[m.mInst] = 0;
+    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+    s.mVolControl[m.mInst] = 0;
+    s.mCallback[m.mInst] = 0;
+    s.mPtr[m.mInst] = 0;
+    s.mViewport[m.mInst] = 0;
+    s.mVanish[m.mInst] = 0;
+    s.mRadius[m.mInst] = 0;
+    s.mDelay[m.mInst].mCount = 0;
+    s.mDelay[m.mInst].mTime = 100;
+    s.mDelay[m.mInst].mFeedback = 90;
+    s.mDelay[m.mInst].mLevel = 50;
+    s.mExternalVol[m.mInst] = 0;
+    s.mTwoPlayerPan[m.mInst] = 0;
+    s.mTwoPlayerSide[m.mInst] = 0;
+    s.mMapToMaxVol[m.mInst] = 0x7F;
+    s.mCloseOnEnd[m.mInst] = 1;
+    self->mBank[self->cBankSys::mInst] = a;
+    self->mPatch[self->cBankSys::mInst] = b;
+    cStreamSys& pp = *self;
     float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
-    (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = r;
+    pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
 
@@ -4912,33 +4821,33 @@ extern "C" int cBankSys_SFX_End(cBankSys* self);
 static inline int sndA7D8AddVoice(void* vself, int a, int b, int type)
 {
     cSSXAudio* self = (cSSXAudio*)vself;
-    cBankManager* m = self->mpVBankManager;
-    cBankMonitor* s = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    s->mPosStatic[m->BankMonitor.mInst] = 0;
-    s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-    s->mVolControl[m->BankMonitor.mInst] = 0;
-    s->mCallback[m->BankMonitor.mInst] = 0;
-    s->mPtr[m->BankMonitor.mInst] = 0;
-    s->mViewport[m->BankMonitor.mInst] = 0;
-    s->mVanish[m->BankMonitor.mInst] = 0;
-    s->mRadius[m->BankMonitor.mInst] = 0;
-    s->mDelay[m->BankMonitor.mInst].mCount = 0;
-    s->mDelay[m->BankMonitor.mInst].mTime = 100;
-    s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    s->mExternalVol[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-    s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    self->mBank[self->mpVBankManager->BankMonitor.mInst] = a;
-    self->mPatch[self->mpVBankManager->BankMonitor.mInst] = b;
-    cBankManager** pp = &self->MusicSys.mpVStreamSys->mpVBankManager;
+    cBankManager& m = *(cBankSys*)self;
+    cBankMonitor& s = m;
+    m.mInst++;
+    s.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    s.mPosStatic[m.mInst] = 0;
+    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+    s.mVolControl[m.mInst] = 0;
+    s.mCallback[m.mInst] = 0;
+    s.mPtr[m.mInst] = 0;
+    s.mViewport[m.mInst] = 0;
+    s.mVanish[m.mInst] = 0;
+    s.mRadius[m.mInst] = 0;
+    s.mDelay[m.mInst].mCount = 0;
+    s.mDelay[m.mInst].mTime = 100;
+    s.mDelay[m.mInst].mFeedback = 90;
+    s.mDelay[m.mInst].mLevel = 50;
+    s.mExternalVol[m.mInst] = 0;
+    s.mTwoPlayerPan[m.mInst] = 0;
+    s.mTwoPlayerSide[m.mInst] = 0;
+    s.mMapToMaxVol[m.mInst] = 0x7F;
+    s.mCloseOnEnd[m.mInst] = 1;
+    self->mBank[self->cBankSys::mInst] = a;
+    self->mPatch[self->cBankSys::mInst] = b;
+    cStreamSys& pp = *self;
     float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
-    (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = r;
+    pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
 
@@ -4970,7 +4879,7 @@ void cSSXAudio::PointsEvent(cRider* obj, int n)
             int soundFinished = SNDover(mPointsEventHandle) != 0;
             SNDSYS_leavecritical();
             if (!soundFinished) {
-                cBankMonitor_BANKMONITOR_StopHandle(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+                cBankMonitor_BANKMONITOR_StopHandle(static_cast<cBankMonitor*>(this),
                                                     mPointsEventHandle, 1, 0.0f);
             }
             mPointsEventHandle = sndA7D8AddVoice(this, 0, 77, 9);
@@ -5054,37 +4963,37 @@ struct sMon790_AB40 {
 static inline int sndAB40Add(void* vself, int a, int b, int type)
 {
     cSSXAudio* self = (cSSXAudio*)vself;
-    cBankManager* m = ((cBankManager*)self->mpVBankManager);
-    cBankMonitor* s = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    s->mPosStatic[m->BankMonitor.mInst] = 0;
-    s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-    s->mVolControl[m->BankMonitor.mInst] = 0;
-    s->mCallback[m->BankMonitor.mInst] = 0;
-    s->mPtr[m->BankMonitor.mInst] = 0;
-    s->mViewport[m->BankMonitor.mInst] = 0;
-    s->mVanish[m->BankMonitor.mInst] = 0;
-    s->mRadius[m->BankMonitor.mInst] = 0;
-    s->mDelay[m->BankMonitor.mInst].mCount = 0;
-    s->mDelay[m->BankMonitor.mInst].mTime = 100;
-    s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    s->mExternalVol[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-    s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    self->mBank[((cBankManager*)self->mpVBankManager)->BankMonitor.mInst] = a;
-    self->mPatch[((cBankManager*)self->mpVBankManager)->BankMonitor.mInst] = b;
-    cBankManager* m2 = self->MusicSys.mpVStreamSys->mpVBankManager;
-    cBankMonitor* s2 = &m2->BankMonitor;
-    s2->mBaseVol[m2->BankMonitor.mInst] = 0x7F;
-    s2->mCurrent[m2->BankMonitor.mInst].vol = SND_AB40_MAX(0, SND_AB40_MIN(s2->mBaseVol[s2->mInst], 0x7F));
-    cBankManager** pp = (&self->MusicSys.mpVStreamSys->mpVBankManager);
+    cBankManager& m = *(cBankSys*)self;
+    cBankMonitor& s = m;
+    m.mInst++;
+    s.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    s.mPosStatic[m.mInst] = 0;
+    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+    s.mVolControl[m.mInst] = 0;
+    s.mCallback[m.mInst] = 0;
+    s.mPtr[m.mInst] = 0;
+    s.mViewport[m.mInst] = 0;
+    s.mVanish[m.mInst] = 0;
+    s.mRadius[m.mInst] = 0;
+    s.mDelay[m.mInst].mCount = 0;
+    s.mDelay[m.mInst].mTime = 100;
+    s.mDelay[m.mInst].mFeedback = 90;
+    s.mDelay[m.mInst].mLevel = 50;
+    s.mExternalVol[m.mInst] = 0;
+    s.mTwoPlayerPan[m.mInst] = 0;
+    s.mTwoPlayerSide[m.mInst] = 0;
+    s.mMapToMaxVol[m.mInst] = 0x7F;
+    s.mCloseOnEnd[m.mInst] = 1;
+    self->mBank[self->cBankSys::mInst] = a;
+    self->mPatch[self->cBankSys::mInst] = b;
+    cBankManager& m2 = *self;
+    cBankMonitor& s2 = m2;
+    s2.mBaseVol[m2.mInst] = 0x7F;
+    s2.mCurrent[m2.mInst].vol = SND_AB40_MAX(0, SND_AB40_MIN(s2.mBaseVol[s2.mInst], 0x7F));
+    cStreamSys& pp = *self;
     float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
-    (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = r;
+    pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
 
@@ -5120,7 +5029,7 @@ void cSSXAudio::UpdateBoostBar()
         sMon_AB40* mp = mon ? &mon->m : 0;
         int barTenths = (int)ffloor_AB40(mp->CurDecay / mp->MaxDecay * 10.0f);
         if (self->mBoostBarPreviousValue[i] < barTenths && barTenths > 0) {
-            void* sub = &(self->MusicSys.mpVStreamSys->mpVBankManager)->BankMonitor;
+            void* sub = static_cast<cBankMonitor*>(this);
             float* volControl = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, 9, 0);
             cMonitor_MONITOR_Create_AB40(sub, 150, D_004A36C0_AB40[0].v, volControl, 0, 101, 0x7F, self->mBoostBarPitchMult[rider->mViewIndex]);
             self->mBoostBarPitchMult[rider->mViewIndex] += 0x100;
@@ -5159,33 +5068,33 @@ extern "C" int cBankSys_SFX_End(cBankSys* self);
 static inline int sndB0E0AddVoice(void* vself, int a, int b, int type)
 {
     cSSXAudio* self = (cSSXAudio*)vself;
-    cBankManager* m = self->mpVBankManager;
-    cBankMonitor* s = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    s->mPosStatic[m->BankMonitor.mInst] = 0;
-    s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-    s->mVolControl[m->BankMonitor.mInst] = 0;
-    s->mCallback[m->BankMonitor.mInst] = 0;
-    s->mPtr[m->BankMonitor.mInst] = 0;
-    s->mViewport[m->BankMonitor.mInst] = 0;
-    s->mVanish[m->BankMonitor.mInst] = 0;
-    s->mRadius[m->BankMonitor.mInst] = 0;
-    s->mDelay[m->BankMonitor.mInst].mCount = 0;
-    s->mDelay[m->BankMonitor.mInst].mTime = 100;
-    s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    s->mExternalVol[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-    s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    self->mBank[self->mpVBankManager->BankMonitor.mInst] = a;
-    self->mPatch[self->mpVBankManager->BankMonitor.mInst] = b;
-    cBankManager** pp = &self->MusicSys.mpVStreamSys->mpVBankManager;
+    cBankManager& m = *(cBankSys*)self;
+    cBankMonitor& s = m;
+    m.mInst++;
+    s.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    s.mPosStatic[m.mInst] = 0;
+    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+    s.mVolControl[m.mInst] = 0;
+    s.mCallback[m.mInst] = 0;
+    s.mPtr[m.mInst] = 0;
+    s.mViewport[m.mInst] = 0;
+    s.mVanish[m.mInst] = 0;
+    s.mRadius[m.mInst] = 0;
+    s.mDelay[m.mInst].mCount = 0;
+    s.mDelay[m.mInst].mTime = 100;
+    s.mDelay[m.mInst].mFeedback = 90;
+    s.mDelay[m.mInst].mLevel = 50;
+    s.mExternalVol[m.mInst] = 0;
+    s.mTwoPlayerPan[m.mInst] = 0;
+    s.mTwoPlayerSide[m.mInst] = 0;
+    s.mMapToMaxVol[m.mInst] = 0x7F;
+    s.mCloseOnEnd[m.mInst] = 1;
+    self->mBank[self->cBankSys::mInst] = a;
+    self->mPatch[self->cBankSys::mInst] = b;
+    cStreamSys& pp = *self;
     float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
-    (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = r;
+    pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
 
@@ -5206,7 +5115,7 @@ void cSSXAudio::StartUberSpin(cRider* obj)
     bool ok = obj->mIsHuman && obj->mIsLocal;
     if (ok) {
         if (mUberSpinHandle != kNoUberSpinHandle) {
-            cBankMonitor_BANKMONITOR_StopHandle(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+            cBankMonitor_BANKMONITOR_StopHandle(static_cast<cBankMonitor*>(this),
                                                 mUberSpinHandle, 1, 0.0f);
         }
         mUberSpinHandle = sndB0E0AddVoice(this, 0, 102, 9);
@@ -5236,7 +5145,7 @@ void cSSXAudio::EndUberSpin(cRider* obj)
         }
     }
     if (mUberSpinHandle != kNoUberSpinHandle) {
-        cBankMonitor_BANKMONITOR_StopHandle(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+        cBankMonitor_BANKMONITOR_StopHandle(static_cast<cBankMonitor*>(this),
                                             mUberSpinHandle, 1, 0.0f);
         mUberSpinHandle = -1;
     }
@@ -5254,33 +5163,33 @@ extern "C" int cBankSys_SFX_End(cBankSys* self);
 static inline int sndB430AddVoice(void* vself, int a, int b, int type)
 {
     cSSXAudio* self = (cSSXAudio*)vself;
-    cBankManager* m = self->mpVBankManager;
-    cBankMonitor* s = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    s->mPosStatic[m->BankMonitor.mInst] = 0;
-    s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-    s->mVolControl[m->BankMonitor.mInst] = 0;
-    s->mCallback[m->BankMonitor.mInst] = 0;
-    s->mPtr[m->BankMonitor.mInst] = 0;
-    s->mViewport[m->BankMonitor.mInst] = 0;
-    s->mVanish[m->BankMonitor.mInst] = 0;
-    s->mRadius[m->BankMonitor.mInst] = 0;
-    s->mDelay[m->BankMonitor.mInst].mCount = 0;
-    s->mDelay[m->BankMonitor.mInst].mTime = 100;
-    s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    s->mExternalVol[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-    s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    self->mBank[self->mpVBankManager->BankMonitor.mInst] = a;
-    self->mPatch[self->mpVBankManager->BankMonitor.mInst] = b;
-    cBankManager** pp = &self->MusicSys.mpVStreamSys->mpVBankManager;
+    cBankManager& m = *(cBankSys*)self;
+    cBankMonitor& s = m;
+    m.mInst++;
+    s.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    s.mPosStatic[m.mInst] = 0;
+    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+    s.mVolControl[m.mInst] = 0;
+    s.mCallback[m.mInst] = 0;
+    s.mPtr[m.mInst] = 0;
+    s.mViewport[m.mInst] = 0;
+    s.mVanish[m.mInst] = 0;
+    s.mRadius[m.mInst] = 0;
+    s.mDelay[m.mInst].mCount = 0;
+    s.mDelay[m.mInst].mTime = 100;
+    s.mDelay[m.mInst].mFeedback = 90;
+    s.mDelay[m.mInst].mLevel = 50;
+    s.mExternalVol[m.mInst] = 0;
+    s.mTwoPlayerPan[m.mInst] = 0;
+    s.mTwoPlayerSide[m.mInst] = 0;
+    s.mMapToMaxVol[m.mInst] = 0x7F;
+    s.mCloseOnEnd[m.mInst] = 1;
+    self->mBank[self->cBankSys::mInst] = a;
+    self->mPatch[self->cBankSys::mInst] = b;
+    cStreamSys& pp = *self;
     float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
-    (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = r;
+    pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
 
@@ -5404,42 +5313,42 @@ extern "C" int cSSXAudio_GetClosestCamera1(void* self, void* obj);
 static inline int sndB968AddVoice(void* vself, cRider* obj, int a, int b, int type)
 {
     cSSXAudio* self = (cSSXAudio*)vself;
-    cBankManager* m = self->mpVBankManager;
-    cBankMonitor* s = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    s->mPosStatic[m->BankMonitor.mInst] = 0;
-    s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-    s->mVolControl[m->BankMonitor.mInst] = 0;
-    s->mCallback[m->BankMonitor.mInst] = 0;
-    s->mPtr[m->BankMonitor.mInst] = 0;
-    s->mViewport[m->BankMonitor.mInst] = 0;
-    s->mVanish[m->BankMonitor.mInst] = 0;
-    s->mRadius[m->BankMonitor.mInst] = 0;
-    s->mDelay[m->BankMonitor.mInst].mCount = 0;
-    s->mDelay[m->BankMonitor.mInst].mTime = 100;
-    s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    s->mExternalVol[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-    s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    self->mBank[self->mpVBankManager->BankMonitor.mInst] = a;
-    self->mPatch[self->mpVBankManager->BankMonitor.mInst] = b;
-    cBankManager* m2 = self->MusicSys.mpVStreamSys->mpVBankManager;
-    cBankMonitor* s2 = &m2->BankMonitor;
-    s2->mBaseVol[m2->BankMonitor.mInst] = 0x7F;
-    s2->mCurrent[m2->BankMonitor.mInst].vol = SND_B968_MAX(0, SND_B968_MIN(s2->mBaseVol[s2->mInst], 0x7F));
-    cBankManager** pp = &self->MusicSys.mpVStreamSys->mpVBankManager;
+    cBankManager& m = *(cBankSys*)self;
+    cBankMonitor& s = m;
+    m.mInst++;
+    s.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    s.mPosStatic[m.mInst] = 0;
+    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+    s.mVolControl[m.mInst] = 0;
+    s.mCallback[m.mInst] = 0;
+    s.mPtr[m.mInst] = 0;
+    s.mViewport[m.mInst] = 0;
+    s.mVanish[m.mInst] = 0;
+    s.mRadius[m.mInst] = 0;
+    s.mDelay[m.mInst].mCount = 0;
+    s.mDelay[m.mInst].mTime = 100;
+    s.mDelay[m.mInst].mFeedback = 90;
+    s.mDelay[m.mInst].mLevel = 50;
+    s.mExternalVol[m.mInst] = 0;
+    s.mTwoPlayerPan[m.mInst] = 0;
+    s.mTwoPlayerSide[m.mInst] = 0;
+    s.mMapToMaxVol[m.mInst] = 0x7F;
+    s.mCloseOnEnd[m.mInst] = 1;
+    self->mBank[self->cBankSys::mInst] = a;
+    self->mPatch[self->cBankSys::mInst] = b;
+    cBankManager& m2 = *self;
+    cBankMonitor& s2 = m2;
+    s2.mBaseVol[m2.mInst] = 0x7F;
+    s2.mCurrent[m2.mInst].vol = SND_B968_MAX(0, SND_B968_MIN(s2.mBaseVol[s2.mInst], 0x7F));
+    cStreamSys& pp = *self;
     float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
-    (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = r;
-    cBankManager* m3 = self->MusicSys.mpVStreamSys->mpVBankManager;
-    m3->BankMonitor.mPosition[m3->BankMonitor.mInst] = &obj->mPosition;
-    pp = &self->MusicSys.mpVStreamSys->mpVBankManager;
+    pp.mVolControl[pp.mInst] = r;
+    cBankManager& m3 = *self;
+    m3.mPosition[m3.mInst] = &obj->mPosition;
+    cStreamSys& viewOpts = *self;
     int listenerView = cSSXAudio_GetClosestCamera1(self, obj);
-    (*pp)->BankMonitor.mViewport[(*pp)->BankMonitor.mInst] = listenerView;
+    viewOpts.mViewport[viewOpts.mInst] = listenerView;
     return ((cBankSys*)self)->SFX_End();
 }
 
@@ -5473,42 +5382,42 @@ extern "C" int cSSXAudio_GetClosestCamera1(void* self, void* obj);
 static inline int sndBCF8AddVoice(void* vself, cRider* obj, int a, int b, int type)
 {
     cSSXAudio* self = (cSSXAudio*)vself;
-    cBankManager* m = self->mpVBankManager;
-    cBankMonitor* s = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    s->mPosStatic[m->BankMonitor.mInst] = 0;
-    s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-    s->mVolControl[m->BankMonitor.mInst] = 0;
-    s->mCallback[m->BankMonitor.mInst] = 0;
-    s->mPtr[m->BankMonitor.mInst] = 0;
-    s->mViewport[m->BankMonitor.mInst] = 0;
-    s->mVanish[m->BankMonitor.mInst] = 0;
-    s->mRadius[m->BankMonitor.mInst] = 0;
-    s->mDelay[m->BankMonitor.mInst].mCount = 0;
-    s->mDelay[m->BankMonitor.mInst].mTime = 100;
-    s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    s->mExternalVol[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-    s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    self->mBank[self->mpVBankManager->BankMonitor.mInst] = a;
-    self->mPatch[self->mpVBankManager->BankMonitor.mInst] = b;
-    cBankManager* m2 = self->MusicSys.mpVStreamSys->mpVBankManager;
-    cBankMonitor* s2 = &m2->BankMonitor;
-    s2->mBaseVol[m2->BankMonitor.mInst] = 0x7F;
-    s2->mCurrent[m2->BankMonitor.mInst].vol = SND_BCF8_MAX(0, SND_BCF8_MIN(s2->mBaseVol[s2->mInst], 0x7F));
-    cBankManager** pp = &self->MusicSys.mpVStreamSys->mpVBankManager;
+    cBankManager& m = *(cBankSys*)self;
+    cBankMonitor& s = m;
+    m.mInst++;
+    s.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    s.mPosStatic[m.mInst] = 0;
+    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+    s.mVolControl[m.mInst] = 0;
+    s.mCallback[m.mInst] = 0;
+    s.mPtr[m.mInst] = 0;
+    s.mViewport[m.mInst] = 0;
+    s.mVanish[m.mInst] = 0;
+    s.mRadius[m.mInst] = 0;
+    s.mDelay[m.mInst].mCount = 0;
+    s.mDelay[m.mInst].mTime = 100;
+    s.mDelay[m.mInst].mFeedback = 90;
+    s.mDelay[m.mInst].mLevel = 50;
+    s.mExternalVol[m.mInst] = 0;
+    s.mTwoPlayerPan[m.mInst] = 0;
+    s.mTwoPlayerSide[m.mInst] = 0;
+    s.mMapToMaxVol[m.mInst] = 0x7F;
+    s.mCloseOnEnd[m.mInst] = 1;
+    self->mBank[self->cBankSys::mInst] = a;
+    self->mPatch[self->cBankSys::mInst] = b;
+    cBankManager& m2 = *self;
+    cBankMonitor& s2 = m2;
+    s2.mBaseVol[m2.mInst] = 0x7F;
+    s2.mCurrent[m2.mInst].vol = SND_BCF8_MAX(0, SND_BCF8_MIN(s2.mBaseVol[s2.mInst], 0x7F));
+    cStreamSys& pp = *self;
     float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
-    (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = r;
-    cBankManager* m3 = self->MusicSys.mpVStreamSys->mpVBankManager;
-    m3->BankMonitor.mPosition[m3->BankMonitor.mInst] = &obj->mPosition;
-    pp = &self->MusicSys.mpVStreamSys->mpVBankManager;
+    pp.mVolControl[pp.mInst] = r;
+    cBankManager& m3 = *self;
+    m3.mPosition[m3.mInst] = &obj->mPosition;
+    cStreamSys& viewOpts = *self;
     int listenerView = cSSXAudio_GetClosestCamera1(self, obj);
-    (*pp)->BankMonitor.mViewport[(*pp)->BankMonitor.mInst] = listenerView;
+    viewOpts.mViewport[viewOpts.mInst] = listenerView;
     return ((cBankSys*)self)->SFX_End();
 }
 
@@ -5542,42 +5451,42 @@ extern "C" int cSSXAudio_GetClosestCamera1(void* self, void* obj);
 static inline int sndC088AddVoice(void* vself, cRider* obj, int a, int b, int type)
 {
     cSSXAudio* self = (cSSXAudio*)vself;
-    cBankManager* m = self->mpVBankManager;
-    cBankMonitor* s = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    s->mPosStatic[m->BankMonitor.mInst] = 0;
-    s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-    s->mVolControl[m->BankMonitor.mInst] = 0;
-    s->mCallback[m->BankMonitor.mInst] = 0;
-    s->mPtr[m->BankMonitor.mInst] = 0;
-    s->mViewport[m->BankMonitor.mInst] = 0;
-    s->mVanish[m->BankMonitor.mInst] = 0;
-    s->mRadius[m->BankMonitor.mInst] = 0;
-    s->mDelay[m->BankMonitor.mInst].mCount = 0;
-    s->mDelay[m->BankMonitor.mInst].mTime = 100;
-    s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    s->mExternalVol[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-    s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    self->mBank[self->mpVBankManager->BankMonitor.mInst] = a;
-    self->mPatch[self->mpVBankManager->BankMonitor.mInst] = b;
-    cBankManager* m2 = self->MusicSys.mpVStreamSys->mpVBankManager;
-    cBankMonitor* s2 = &m2->BankMonitor;
-    s2->mBaseVol[m2->BankMonitor.mInst] = 0x7F;
-    s2->mCurrent[m2->BankMonitor.mInst].vol = SND_C088_MAX(0, SND_C088_MIN(s2->mBaseVol[s2->mInst], 0x7F));
-    cBankManager** pp = &self->MusicSys.mpVStreamSys->mpVBankManager;
+    cBankManager& m = *(cBankSys*)self;
+    cBankMonitor& s = m;
+    m.mInst++;
+    s.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    s.mPosStatic[m.mInst] = 0;
+    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+    s.mVolControl[m.mInst] = 0;
+    s.mCallback[m.mInst] = 0;
+    s.mPtr[m.mInst] = 0;
+    s.mViewport[m.mInst] = 0;
+    s.mVanish[m.mInst] = 0;
+    s.mRadius[m.mInst] = 0;
+    s.mDelay[m.mInst].mCount = 0;
+    s.mDelay[m.mInst].mTime = 100;
+    s.mDelay[m.mInst].mFeedback = 90;
+    s.mDelay[m.mInst].mLevel = 50;
+    s.mExternalVol[m.mInst] = 0;
+    s.mTwoPlayerPan[m.mInst] = 0;
+    s.mTwoPlayerSide[m.mInst] = 0;
+    s.mMapToMaxVol[m.mInst] = 0x7F;
+    s.mCloseOnEnd[m.mInst] = 1;
+    self->mBank[self->cBankSys::mInst] = a;
+    self->mPatch[self->cBankSys::mInst] = b;
+    cBankManager& m2 = *self;
+    cBankMonitor& s2 = m2;
+    s2.mBaseVol[m2.mInst] = 0x7F;
+    s2.mCurrent[m2.mInst].vol = SND_C088_MAX(0, SND_C088_MIN(s2.mBaseVol[s2.mInst], 0x7F));
+    cStreamSys& pp = *self;
     float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
-    (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = r;
-    cBankManager* m3 = self->MusicSys.mpVStreamSys->mpVBankManager;
-    m3->BankMonitor.mPosition[m3->BankMonitor.mInst] = &obj->mPosition;
-    pp = &self->MusicSys.mpVStreamSys->mpVBankManager;
+    pp.mVolControl[pp.mInst] = r;
+    cBankManager& m3 = *self;
+    m3.mPosition[m3.mInst] = &obj->mPosition;
+    cStreamSys& viewOpts = *self;
     int listenerView = cSSXAudio_GetClosestCamera1(self, obj);
-    (*pp)->BankMonitor.mViewport[(*pp)->BankMonitor.mInst] = listenerView;
+    viewOpts.mViewport[viewOpts.mInst] = listenerView;
     return ((cBankSys*)self)->SFX_End();
 }
 
@@ -5616,36 +5525,36 @@ extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
 extern "C" int cBankSys_SFX_End(cBankSys* self);
 
 
-static inline int sndC420AddVoice(void* vself, char* mon, int a, int b, int type)
+static inline int sndC420AddVoice(void* vself, cMusicSys* mon, int a, int b, int type)
 {
     cSSXAudio* self = (cSSXAudio*)vself;
-    cBankManager* m = self->mpVBankManager;
-    cBankMonitor* s = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    s->mPosStatic[m->BankMonitor.mInst] = 0;
-    s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-    s->mVolControl[m->BankMonitor.mInst] = 0;
-    s->mCallback[m->BankMonitor.mInst] = 0;
-    s->mPtr[m->BankMonitor.mInst] = 0;
-    s->mViewport[m->BankMonitor.mInst] = 0;
-    s->mVanish[m->BankMonitor.mInst] = 0;
-    s->mRadius[m->BankMonitor.mInst] = 0;
-    s->mDelay[m->BankMonitor.mInst].mCount = 0;
-    s->mDelay[m->BankMonitor.mInst].mTime = 100;
-    s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    s->mExternalVol[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-    s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    self->mBank[self->mpVBankManager->BankMonitor.mInst] = a;
-    self->mPatch[self->mpVBankManager->BankMonitor.mInst] = b;
-    cBankManager** pp = *(cBankManager***)mon;
+    cBankManager& m = *(cBankSys*)self;
+    cBankMonitor& s = m;
+    m.mInst++;
+    s.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    s.mPosStatic[m.mInst] = 0;
+    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+    s.mVolControl[m.mInst] = 0;
+    s.mCallback[m.mInst] = 0;
+    s.mPtr[m.mInst] = 0;
+    s.mViewport[m.mInst] = 0;
+    s.mVanish[m.mInst] = 0;
+    s.mRadius[m.mInst] = 0;
+    s.mDelay[m.mInst].mCount = 0;
+    s.mDelay[m.mInst].mTime = 100;
+    s.mDelay[m.mInst].mFeedback = 90;
+    s.mDelay[m.mInst].mLevel = 50;
+    s.mExternalVol[m.mInst] = 0;
+    s.mTwoPlayerPan[m.mInst] = 0;
+    s.mTwoPlayerSide[m.mInst] = 0;
+    s.mMapToMaxVol[m.mInst] = 0x7F;
+    s.mCloseOnEnd[m.mInst] = 1;
+    self->mBank[self->cBankSys::mInst] = a;
+    self->mPatch[self->cBankSys::mInst] = b;
+    cStreamSys& pp = *mon;
     float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
-    (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = r;
+    pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
 
@@ -5672,24 +5581,24 @@ void cSSXAudio::CountdownBeep(int mode)
     if (cSSXAudio_ReplayMode(this) != 0) {
         return;
     }
-    char* mon = (char*)&MusicSys;
+    cMusicSys* mon = this;
     sndC420AddVoice(this, mon, 0, 78, 5);
     if (mode == 3) {
-        int st = cMusicSys_GetSongTag((char*)&MusicSys);
+        int st = cMusicSys_GetSongTag((char*)static_cast<cMusicSys*>(this));
         if (st == kSONGTAG_CharTune || st == kSONGTAG_Peak1 || st == kSONGTAG_Peak2 || st == kSONGTAG_Peak3) {
             if (mRaceMusicOn != 0) {
-                cMusicSys_FadeOut((char*)&MusicSys, 2.0f);
+                cMusicSys_FadeOut((char*)static_cast<cMusicSys*>(this), 2.0f);
             }
         }
     }
     if (mode == 1) {
-        int st = cMusicSys_GetSongTag((char*)&MusicSys);
-        if (MusicSys.mSongPlaying == 0 || st == kSONGTAG_CharTune || st == kSONGTAG_Peak1 || st == kSONGTAG_Peak2
+        int st = cMusicSys_GetSongTag((char*)static_cast<cMusicSys*>(this));
+        if (mSongPlaying == 0 || st == kSONGTAG_CharTune || st == kSONGTAG_Peak1 || st == kSONGTAG_Peak2
             || st == kSONGTAG_Peak3) {
             if (mRaceMusicOn != 0) {
                 cSSXAudio_PickRandomSong(this);
                 cSSXAudio_StartLocationMusic(this, 0, 0, kPEAKBIT_FromLocation, 0);
-                cMusicSys_PauseSong((char*)&MusicSys);
+                cMusicSys_PauseSong((char*)static_cast<cMusicSys*>(this));
             }
         }
     }
@@ -5735,38 +5644,38 @@ public:
 static inline int snd7B0Add(void* vself, int a, int b)
 {
     cSSXAudio* self = (cSSXAudio*)vself;
-        cBankManager* m = ((cBankManager*)self->mpVBankManager);
-        cBankMonitor* s = &m->BankMonitor;
-        m->BankMonitor.mInst++;
-        s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-        m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-        s->mPosStatic[m->BankMonitor.mInst] = 0;
-        s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-        s->mVolControl[m->BankMonitor.mInst] = 0;
-        s->mCallback[m->BankMonitor.mInst] = 0;
-        s->mPtr[m->BankMonitor.mInst] = 0;
-        s->mViewport[m->BankMonitor.mInst] = 0;
-        s->mVanish[m->BankMonitor.mInst] = 0;
-        s->mRadius[m->BankMonitor.mInst] = 0;
-        s->mDelay[m->BankMonitor.mInst].mCount = 0;
-        s->mDelay[m->BankMonitor.mInst].mTime = 100;
-        s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-        s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-        s->mExternalVol[m->BankMonitor.mInst] = 0;
-        s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-        s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-        s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-        s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-        self->mBank[((cBankManager*)self->mpVBankManager)->BankMonitor.mInst] = a;
-        self->mPatch[((cBankManager*)self->mpVBankManager)->BankMonitor.mInst] = b;
-        cBankManager* m3 = self->MusicSys.mpVStreamSys->mpVBankManager;
-        cBankMonitor* s3 = &m3->BankMonitor;
-        s3->mBaseVol[m3->BankMonitor.mInst] = 0x7F;
-        s3->mCurrent[m3->BankMonitor.mInst].vol = (s3->mBaseVol[s3->mInst] < 0x7F && s3->mBaseVol[s3->mInst] < 0) ? 0
-                : (s3->mBaseVol[s3->mInst] < 0x7F ? (unsigned char)s3->mBaseVol[s3->mInst] : 0x7F);
-        cBankManager** pp = (&self->MusicSys.mpVStreamSys->mpVBankManager);
+        cBankManager& m = *(cBankSys*)self;
+        cBankMonitor& s = m;
+        m.mInst++;
+        s.mCurrent[m.mInst] = m.mDefault;
+        m.mPosition[m.mInst] = 0;
+        s.mPosStatic[m.mInst] = 0;
+        s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+        s.mVolControl[m.mInst] = 0;
+        s.mCallback[m.mInst] = 0;
+        s.mPtr[m.mInst] = 0;
+        s.mViewport[m.mInst] = 0;
+        s.mVanish[m.mInst] = 0;
+        s.mRadius[m.mInst] = 0;
+        s.mDelay[m.mInst].mCount = 0;
+        s.mDelay[m.mInst].mTime = 100;
+        s.mDelay[m.mInst].mFeedback = 90;
+        s.mDelay[m.mInst].mLevel = 50;
+        s.mExternalVol[m.mInst] = 0;
+        s.mTwoPlayerPan[m.mInst] = 0;
+        s.mTwoPlayerSide[m.mInst] = 0;
+        s.mMapToMaxVol[m.mInst] = 0x7F;
+        s.mCloseOnEnd[m.mInst] = 1;
+        self->mBank[self->cBankSys::mInst] = a;
+        self->mPatch[self->cBankSys::mInst] = b;
+        cBankManager& m3 = *self;
+        cBankMonitor& s3 = m3;
+        s3.mBaseVol[m3.mInst] = 0x7F;
+        s3.mCurrent[m3.mInst].vol = (s3.mBaseVol[s3.mInst] < 0x7F && s3.mBaseVol[s3.mInst] < 0) ? 0
+                : (s3.mBaseVol[s3.mInst] < 0x7F ? (unsigned char)s3.mBaseVol[s3.mInst] : 0x7F);
+        cStreamSys& pp = *self;
         float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, 9, 0);
-        (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = r;
+        pp.mVolControl[pp.mInst] = r;
         return ((cBankSys*)self)->SFX_End();
 }
 
@@ -5789,7 +5698,7 @@ void cSSXAudio::CountdownGateDrop()
 {
     cSSXAudio* self = this;
     cSSXAudio* base = (cSSXAudio*)this;
-    cMusicSys_ResumeSong_C7B0(&base->MusicSys);
+    cMusicSys_ResumeSong_C7B0(static_cast<cMusicSys*>(this));
     cSSXAudio_ResetLastMusicState_C7B0(this);
     base->mGruntCycle = cAudioInterface_getGame()->AI->AITick;
     ((sSs7B0Self*)this)->SFX_Play2D(0, 98);
@@ -5797,7 +5706,7 @@ void cSSXAudio::CountdownGateDrop()
         snd7B0Add(this, 0, 94);
     }
     if (base->mRaceMusicOn != 0) {
-        ((sSs7B0Obj*)(&base->MusicSys))->SetMusicState(0);
+        base->SetMusicState(0);
     }
     cBE_getInterface_Fv(cBE_getBE(), 0);
     if (PlayHistoryExists(0, 0) == 0) {
@@ -5810,20 +5719,20 @@ void cSSXAudio::CountdownGateDrop()
             int* gameModeMan = (int*)SSXApp->GameModeMan;
             if (gameModeMan[152 / 4] != 0) {
                 this->SpeakPALine8387();
-                cSpeechSys_StartNextSpeech(&base->SpeechSys, 0);
+                cSpeechSys_StartNextSpeech(static_cast<cSpeechSys*>(this), 0);
                 if (this->IsRaceEvent() != 0 || this->IsSlopestyleEvent() != 0) {
                     base->mSongAnnouncePending = 1;
-                    base->mSongAnnounceNum = cMusicSys_GetCurrentSongSedValue(&base->MusicSys);
+                    base->mSongAnnounceNum = cMusicSys_GetCurrentSongSedValue(static_cast<cMusicSys*>(this));
                 }
             } else {
                 int heatNum = gameModeMan[0];
                 if (heatNum == cGameModeMan::kHeat1) {
                     base->mSongAnnouncePending = 1;
-                    base->mSongAnnounceNum = cMusicSys_GetCurrentSongSedValue(&base->MusicSys);
+                    base->mSongAnnounceNum = cMusicSys_GetCurrentSongSedValue(static_cast<cMusicSys*>(this));
                 } else if (heatNum == cGameModeMan::kHeat2) {
                     if (this->IsRaceEvent() != 0 || this->IsSlopestyleEvent() != 0) {
                         base->mSongAnnouncePending = 1;
-                        base->mSongAnnounceNum = cMusicSys_GetCurrentSongSedValue(&base->MusicSys);
+                        base->mSongAnnounceNum = cMusicSys_GetCurrentSongSedValue(static_cast<cMusicSys*>(this));
                     }
                 }
             }
@@ -5832,13 +5741,13 @@ void cSSXAudio::CountdownGateDrop()
     if (base->mRaceMusicOn == 0) {
         if (cSSXAudio_ReplayMode(this) == 0) {
             base->mRaceMusicOn = 1;
-            ((sSs7B0Obj*)(&base->MusicSys))->SetMusicState(37);
+            base->SetMusicState(37);
         } else if (base->mReplaySongPlaying != 0) {
-            ((sSs7B0Obj*)(&base->MusicSys))->SetMusicState(37);
+            base->SetMusicState(37);
         }
     }
     PlayHistoryUpdateTime(0,
-                                    base->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mCounter + 50, 0);
+                                    mCounter + 50, 0);
     base->mGateDropHeat = *(int*)SSXApp->GameModeMan;
 }
 #endif
@@ -5883,7 +5792,7 @@ void cSSXAudio::UpdateTimedEvent()
         return;
     }
     if (secsLeft != mLastTime && secsLeft < 11 && (secsLeft == 10 || secsLeft == 8 || secsLeft == 6 || secsLeft < 5)) {
-        cBankMonitor* bankMon = &MusicSys.mpVStreamSys->mpVBankManager->BankMonitor;
+        cBankMonitor* bankMon = this;
         sSndKey8* key = D_004A3678;
         float* volumePtr = (float*)cSSXAudio_GetCurrAppliedVolumePtr(((char*)this), 9, 0);
         cMonitor_MONITOR_Create(bankMon, 450, key->v, volumePtr, 0, 78, 0x7F, 0);
@@ -5904,8 +5813,8 @@ void cSSXAudio::PauseSFX()
 {
     if (mSFXPaused == 0) {
         mSFXPaused = 1;
-        MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mPaused = 1;
-        cBankMonitor_BANKMONITOR_Pause(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor);
+        mPaused = 1;
+        cBankMonitor_BANKMONITOR_Pause(static_cast<cBankMonitor*>(this));
     }
 }
 #endif
@@ -5924,9 +5833,9 @@ void cSSXAudio::ResumeSFX()
 {
     if (mSFXPaused != 0) {
         mSFXPaused = 0;
-        cBankMonitor_BANKMONITOR_Resume(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor);
-        MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mPaused = 0;
-        cBankMonitor_BANKMONITOR_CameraChange(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor);
+        cBankMonitor_BANKMONITOR_Resume(static_cast<cBankMonitor*>(this));
+        mPaused = 0;
+        cBankMonitor_BANKMONITOR_CameraChange(static_cast<cBankMonitor*>(this));
         cWorldTriggerManager_TouchAllUsed(gWorldTriggerManager);
     }
 }
@@ -5943,33 +5852,33 @@ extern "C" int cBankSys_SFX_End(cBankSys* self);
 static inline int sndCED8AddVoice(void* vself, int a, int b, int type)
 {
     cSSXAudio* self = (cSSXAudio*)vself;
-    cBankManager* m = self->mpVBankManager;
-    cBankMonitor* s = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    s->mPosStatic[m->BankMonitor.mInst] = 0;
-    s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-    s->mVolControl[m->BankMonitor.mInst] = 0;
-    s->mCallback[m->BankMonitor.mInst] = 0;
-    s->mPtr[m->BankMonitor.mInst] = 0;
-    s->mViewport[m->BankMonitor.mInst] = 0;
-    s->mVanish[m->BankMonitor.mInst] = 0;
-    s->mRadius[m->BankMonitor.mInst] = 0;
-    s->mDelay[m->BankMonitor.mInst].mCount = 0;
-    s->mDelay[m->BankMonitor.mInst].mTime = 100;
-    s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    s->mExternalVol[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-    s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    self->mBank[self->mpVBankManager->BankMonitor.mInst] = a;
-    self->mPatch[self->mpVBankManager->BankMonitor.mInst] = b;
-    cBankManager** pp = &self->MusicSys.mpVStreamSys->mpVBankManager;
+    cBankManager& m = *(cBankSys*)self;
+    cBankMonitor& s = m;
+    m.mInst++;
+    s.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    s.mPosStatic[m.mInst] = 0;
+    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+    s.mVolControl[m.mInst] = 0;
+    s.mCallback[m.mInst] = 0;
+    s.mPtr[m.mInst] = 0;
+    s.mViewport[m.mInst] = 0;
+    s.mVanish[m.mInst] = 0;
+    s.mRadius[m.mInst] = 0;
+    s.mDelay[m.mInst].mCount = 0;
+    s.mDelay[m.mInst].mTime = 100;
+    s.mDelay[m.mInst].mFeedback = 90;
+    s.mDelay[m.mInst].mLevel = 50;
+    s.mExternalVol[m.mInst] = 0;
+    s.mTwoPlayerPan[m.mInst] = 0;
+    s.mTwoPlayerSide[m.mInst] = 0;
+    s.mMapToMaxVol[m.mInst] = 0x7F;
+    s.mCloseOnEnd[m.mInst] = 1;
+    self->mBank[self->cBankSys::mInst] = a;
+    self->mPatch[self->cBankSys::mInst] = b;
+    cStreamSys& pp = *self;
     float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
-    (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = r;
+    pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
 
@@ -6052,19 +5961,19 @@ void cSSXAudio::UpdateTrackBanks()
             } else {
                 StopTone(5.029983997344971f);
 
-                cBankManager* bankMgr = MusicSys.mpVStreamSys->mpVBankManager;
-                cBankMonitor* bm = &bankMgr->BankMonitor;
+                cBankManager* bankMgr = this;
+                cBankMonitor& bm = *bankMgr;
                 cBankInstance* banks = bankMgr->mBank;
                 int id = sndIsOn(&banks[8]);
                 if (id) id = banks[8].mBankHandle; else id = -1;
-                cBankMonitor_BANKMONITOR_StopBank(bm, id, 5.029983997344971f);
+                cBankMonitor_BANKMONITOR_StopBank(&bm, id, 5.029983997344971f);
 
-                cBankManager* bankMgr2 = MusicSys.mpVStreamSys->mpVBankManager;
-                cBankMonitor* bm2 = &bankMgr2->BankMonitor;
+                cBankManager* bankMgr2 = this;
+                cBankMonitor& bm2 = *bankMgr2;
                 cBankInstance* banks2 = bankMgr2->mBank;
                 int id2 = sndIsOn(&banks2[9]);
                 if (id2) id2 = banks2[9].mBankHandle; else id2 = -1;
-                cBankMonitor_BANKMONITOR_StopBank(bm2, id2, 5.029983997344971f);
+                cBankMonitor_BANKMONITOR_StopBank(&bm2, id2, 5.029983997344971f);
             }
         }
     }
@@ -6082,33 +5991,33 @@ extern "C" int cBankSys_SFX_End(cBankSys* self);
 static inline int sndD370AddVoice(void* vself, int a, int b)
 {
     cSSXAudio* self = (cSSXAudio*)vself;
-    cBankManager* m = self->mpVBankManager;
-    cBankMonitor* s = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    s->mPosStatic[m->BankMonitor.mInst] = 0;
-    s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-    s->mVolControl[m->BankMonitor.mInst] = 0;
-    s->mCallback[m->BankMonitor.mInst] = 0;
-    s->mPtr[m->BankMonitor.mInst] = 0;
-    s->mViewport[m->BankMonitor.mInst] = 0;
-    s->mVanish[m->BankMonitor.mInst] = 0;
-    s->mRadius[m->BankMonitor.mInst] = 0;
-    s->mDelay[m->BankMonitor.mInst].mCount = 0;
-    s->mDelay[m->BankMonitor.mInst].mTime = 100;
-    s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    s->mExternalVol[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-    s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    self->mBank[self->mpVBankManager->BankMonitor.mInst] = a;
-    self->mPatch[self->mpVBankManager->BankMonitor.mInst] = b;
-    cBankManager** pp = &self->MusicSys.mpVStreamSys->mpVBankManager;
+    cBankManager& m = *(cBankSys*)self;
+    cBankMonitor& s = m;
+    m.mInst++;
+    s.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    s.mPosStatic[m.mInst] = 0;
+    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+    s.mVolControl[m.mInst] = 0;
+    s.mCallback[m.mInst] = 0;
+    s.mPtr[m.mInst] = 0;
+    s.mViewport[m.mInst] = 0;
+    s.mVanish[m.mInst] = 0;
+    s.mRadius[m.mInst] = 0;
+    s.mDelay[m.mInst].mCount = 0;
+    s.mDelay[m.mInst].mTime = 100;
+    s.mDelay[m.mInst].mFeedback = 90;
+    s.mDelay[m.mInst].mLevel = 50;
+    s.mExternalVol[m.mInst] = 0;
+    s.mTwoPlayerPan[m.mInst] = 0;
+    s.mTwoPlayerSide[m.mInst] = 0;
+    s.mMapToMaxVol[m.mInst] = 0x7F;
+    s.mCloseOnEnd[m.mInst] = 1;
+    self->mBank[self->cBankSys::mInst] = a;
+    self->mPatch[self->cBankSys::mInst] = b;
+    cStreamSys& pp = *self;
     float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, 5, 0);
-    (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = r;
+    pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
 
@@ -6169,7 +6078,7 @@ void cSSXAudio::StopTone(float FadeTime)
     if (mPlayingTone != 0) {
         int idx = mToneHandle;
         if (idx >= 0) {
-            cBankMonitor_BANKMONITOR_StopHandle(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+            cBankMonitor_BANKMONITOR_StopHandle(static_cast<cBankMonitor*>(this),
                                                 idx, 1, FadeTime);
             mToneHandle = -1;
         }
@@ -6197,10 +6106,11 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_BigChallengeBegin);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-// FAKEMATCH: a non-empty `do { ... } while (0)` around the final monitor block, and a second pointer local `mon` (self
-// + 0x118, the same address as `bank`) for the vt[4] call; plain form 97.52% UNPOSITIONED (99.61% without the wrapper
-// only, 96.72% UNPOSITIONED without `mon` only). Byte-identical and behaves like the plain form; landed marked under
-// the 2026-11-14 ruling (portable, behaviour-preserving steering only); replace it when an honest spelling matches.
+// FAKEMATCH: a non-empty `do { ... } while (0)` around the final monitor block; without it $17 / $18 swap. (Before
+// the bank chain was real C++ (2026-11-28) it also needed a second pointer local `mon` for the hand vt[4] call; the
+// real SetMusicState call doesn't. Scores then: 97.52% UNPOSITIONED plain, 99.61% without the wrapper only; not
+// re-measured.) Byte-identical and behaves like the plain form; landed marked under the 2026-11-14 ruling (portable,
+// behaviour-preserving steering only); replace it when an honest spelling matches.
 // OPTS_Callback handlers handed to cSndPlayOpts: 8-byte pointer-to-member constants.
 extern sSndCallback D_004A3648[];
 
@@ -6252,25 +6162,24 @@ extern "C" int cSSXAudio_SetLastMusicState_D6E0(void* self, int a1) __asm__("cSS
  */
 extern "C" void cSSXAudio_BigChallengeBegin(cSSXAudio* self, int mission)
 {
-    char* bank = (char*)&self->MusicSys;
+    cMusicSys& bank = *self;
     self->mBigChallengeStarting = 0;
     cSSXAudio_WipeoutSlideEnd((cSSXAudio*)self, ((cAI*)cAudioInterface_getAI())->Riders[0]);
     cSSXAudio_WipeoutTumbleEnd((cSSXAudio*)self, ((cAI*)cAudioInterface_getAI())->Riders[0]);
     cSSXAudio_EndUberSpin_D6E0(((char*)self), 0);
-    if (cMusicSys_IsOverlayArmed(bank) != 0) {
+    if (cMusicSys_IsOverlayArmed(&bank) != 0) {
         if (cSSXAudio_IsMusicRadioMode(((char*)self)) != 0) {
-            sSndVtVI_D6E0* vt = (sSndVtVI_D6E0*)self->MusicSys.mVtbl;
-            vt[3].fn(vthis(bank, vt[3]), 8);
+            self->SendMusicEvent(8);
         }
-        cMusicSys_ClearOverlayArmed(bank);
+        cMusicSys_ClearOverlayArmed(&bank);
     }
     if (self->mRadioModeID == 2) {
         return;
     }
-    if ((unsigned int)(cMusicSys_GetSongTag(&self->MusicSys) - 1) < 3) {
-        cMonitor_MONITOR_DestroyAll1_D6E0(**(char***)&self->MusicSys + 0x1D8, D_004A3648[0]);
-        cMonitor_MONITOR_DestroyAll1_D6E0(**(char***)&self->MusicSys + 0x1D8, D_004A3650_D6E0[0]);
-        cMonitor_MONITOR_DestroyAll1_D6E0(**(char***)&self->MusicSys + 0x1D8, D_004A3658[0]);
+    if ((unsigned int)(self->GetSongTag() - 1) < 3) {
+        self->MONITOR_DestroyAll1(D_004A3648[0]);
+        self->MONITOR_DestroyAll1(D_004A3650_D6E0[0]);
+        self->MONITOR_DestroyAll1(D_004A3658[0]);
         cSSXAudio_SetLastMusicState_D6E0(((char*)self), 18);
         cSSXAudio_PickRandomSong(((char*)self));
         cSSXAudio_StartLocationMusic(((char*)self), 0, 0, -1, 0);
@@ -6287,13 +6196,11 @@ extern "C" void cSSXAudio_BigChallengeBegin(cSSXAudio* self, int mission)
     case 4: track = -1; break;
     }
     do {
-        if (cMusicSys_StartOverlay(&self->MusicSys) != 0) {
-            sSndVtVI_D6E0* vt = (sSndVtVI_D6E0*)self->MusicSys.mVtbl;
-            char* mon = (char*)&self->MusicSys;
-            ((int (*)(void*, int))vt[4].fn)(vthis(mon, vt[4]), track);
+        if (self->StartOverlay() != 0) {
+            self->SetMusicState(track);
             self->mInBigChallenge = 1;
         }
-        cMusicSys_ClearOverlayArmed(&self->MusicSys);
+        self->ClearOverlayArmed();
     } while (0);
 }
 #endif
@@ -6309,33 +6216,33 @@ extern "C" int cBankSys_SFX_End(cBankSys* self);
 static inline int sndD8E0AddVoice(void* vself, int a, int b, int type)
 {
     cSSXAudio* self = (cSSXAudio*)vself;
-    cBankManager* m = self->mpVBankManager;
-    cBankMonitor* s = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    s->mPosStatic[m->BankMonitor.mInst] = 0;
-    s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-    s->mVolControl[m->BankMonitor.mInst] = 0;
-    s->mCallback[m->BankMonitor.mInst] = 0;
-    s->mPtr[m->BankMonitor.mInst] = 0;
-    s->mViewport[m->BankMonitor.mInst] = 0;
-    s->mVanish[m->BankMonitor.mInst] = 0;
-    s->mRadius[m->BankMonitor.mInst] = 0;
-    s->mDelay[m->BankMonitor.mInst].mCount = 0;
-    s->mDelay[m->BankMonitor.mInst].mTime = 100;
-    s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    s->mExternalVol[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-    s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    self->mBank[self->mpVBankManager->BankMonitor.mInst] = a;
-    self->mPatch[self->mpVBankManager->BankMonitor.mInst] = b;
-    cBankManager** pp = &self->MusicSys.mpVStreamSys->mpVBankManager;
+    cBankManager& m = *(cBankSys*)self;
+    cBankMonitor& s = m;
+    m.mInst++;
+    s.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    s.mPosStatic[m.mInst] = 0;
+    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+    s.mVolControl[m.mInst] = 0;
+    s.mCallback[m.mInst] = 0;
+    s.mPtr[m.mInst] = 0;
+    s.mViewport[m.mInst] = 0;
+    s.mVanish[m.mInst] = 0;
+    s.mRadius[m.mInst] = 0;
+    s.mDelay[m.mInst].mCount = 0;
+    s.mDelay[m.mInst].mTime = 100;
+    s.mDelay[m.mInst].mFeedback = 90;
+    s.mDelay[m.mInst].mLevel = 50;
+    s.mExternalVol[m.mInst] = 0;
+    s.mTwoPlayerPan[m.mInst] = 0;
+    s.mTwoPlayerSide[m.mInst] = 0;
+    s.mMapToMaxVol[m.mInst] = 0x7F;
+    s.mCloseOnEnd[m.mInst] = 1;
+    self->mBank[self->cBankSys::mInst] = a;
+    self->mPatch[self->cBankSys::mInst] = b;
+    cStreamSys& pp = *self;
     float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
-    (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = r;
+    pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
 
@@ -6354,9 +6261,7 @@ struct sSndVtEntD8E0 { short delta; short index; void (*fn)(void*, int); };
 void cSSXAudio::BigChallengeComplete()
 {
     if (mInBigChallenge != 0) {
-        char* musicSys = (char*)&MusicSys;
-        sSndVtEntD8E0* entry = &((sSndVtEntD8E0*)MusicSys.mVtbl)[4];
-        entry->fn(vthis(musicSys, *entry), 39);
+        SetMusicState(39);
         mCurBigChallengeType = 0;
         mInBigChallenge = 0;
     }
@@ -6394,9 +6299,7 @@ void cSSXAudio::BigChallengeFailed(int keep)
         WipeoutSlideEnd(((cAI*)cAudioInterface_getAI())->Riders[0]);
         WipeoutTumbleEnd(((cAI*)cAudioInterface_getAI())->Riders[0]);
         EndUberSpin(0);
-        char* musicSys = (char*)&MusicSys;
-        sSndVtEnt* vtblEntry = &((sSndVtEnt*)MusicSys.mVtbl)[4];
-        vtblEntry->fn(vthis(musicSys, *vtblEntry), 39);
+        SetMusicState(39);
         mCurBigChallengeType = 0;
         mInBigChallenge = 0;
     }
@@ -6414,33 +6317,33 @@ extern "C" int cBankSys_SFX_End(cBankSys* self);
 static inline int sndDC48AddVoice(void* vself, int a, int b, int type)
 {
     cSSXAudio* self = (cSSXAudio*)vself;
-    cBankManager* m = self->mpVBankManager;
-    cBankMonitor* s = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    s->mPosStatic[m->BankMonitor.mInst] = 0;
-    s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-    s->mVolControl[m->BankMonitor.mInst] = 0;
-    s->mCallback[m->BankMonitor.mInst] = 0;
-    s->mPtr[m->BankMonitor.mInst] = 0;
-    s->mViewport[m->BankMonitor.mInst] = 0;
-    s->mVanish[m->BankMonitor.mInst] = 0;
-    s->mRadius[m->BankMonitor.mInst] = 0;
-    s->mDelay[m->BankMonitor.mInst].mCount = 0;
-    s->mDelay[m->BankMonitor.mInst].mTime = 100;
-    s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    s->mExternalVol[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-    s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    self->mBank[self->mpVBankManager->BankMonitor.mInst] = a;
-    self->mPatch[self->mpVBankManager->BankMonitor.mInst] = b;
-    cBankManager** pp = &self->MusicSys.mpVStreamSys->mpVBankManager;
+    cBankManager& m = *(cBankSys*)self;
+    cBankMonitor& s = m;
+    m.mInst++;
+    s.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    s.mPosStatic[m.mInst] = 0;
+    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+    s.mVolControl[m.mInst] = 0;
+    s.mCallback[m.mInst] = 0;
+    s.mPtr[m.mInst] = 0;
+    s.mViewport[m.mInst] = 0;
+    s.mVanish[m.mInst] = 0;
+    s.mRadius[m.mInst] = 0;
+    s.mDelay[m.mInst].mCount = 0;
+    s.mDelay[m.mInst].mTime = 100;
+    s.mDelay[m.mInst].mFeedback = 90;
+    s.mDelay[m.mInst].mLevel = 50;
+    s.mExternalVol[m.mInst] = 0;
+    s.mTwoPlayerPan[m.mInst] = 0;
+    s.mTwoPlayerSide[m.mInst] = 0;
+    s.mMapToMaxVol[m.mInst] = 0x7F;
+    s.mCloseOnEnd[m.mInst] = 1;
+    self->mBank[self->cBankSys::mInst] = a;
+    self->mPatch[self->cBankSys::mInst] = b;
+    cStreamSys& pp = *self;
     float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
-    (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = r;
+    pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
 
@@ -6491,29 +6394,29 @@ struct sSndVtCb { short delta; short index; void (*fn)(void*, sSndCallback); };
 static inline void sndBeginVoice(sSSXAudioView* self, int a, int b)
 {
     cBankManager* m = self->mpVBankManager;
-    cBankMonitor* s = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    s->mPosStatic[m->BankMonitor.mInst] = 0;
-    s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-    s->mVolControl[m->BankMonitor.mInst] = 0;
-    s->mCallback[m->BankMonitor.mInst] = 0;
-    s->mPtr[m->BankMonitor.mInst] = 0;
-    s->mViewport[m->BankMonitor.mInst] = 0;
-    s->mVanish[m->BankMonitor.mInst] = 0;
-    s->mRadius[m->BankMonitor.mInst] = 0;
-    s->mDelay[m->BankMonitor.mInst].mCount = 0;
-    s->mDelay[m->BankMonitor.mInst].mTime = 100;
-    s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    s->mExternalVol[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-    s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    self->mBank[self->mpVBankManager->BankMonitor.mInst] = a;
-    self->mPatch[self->mpVBankManager->BankMonitor.mInst] = b;
+    cBankMonitor& s = *m;
+    m->mInst++;
+    s.mCurrent[m->mInst] = m->mDefault;
+    m->mPosition[m->mInst] = 0;
+    s.mPosStatic[m->mInst] = 0;
+    s.mBaseVol[m->mInst] = s.mCurrent[m->mInst].vol;
+    s.mVolControl[m->mInst] = 0;
+    s.mCallback[m->mInst] = 0;
+    s.mPtr[m->mInst] = 0;
+    s.mViewport[m->mInst] = 0;
+    s.mVanish[m->mInst] = 0;
+    s.mRadius[m->mInst] = 0;
+    s.mDelay[m->mInst].mCount = 0;
+    s.mDelay[m->mInst].mTime = 100;
+    s.mDelay[m->mInst].mFeedback = 90;
+    s.mDelay[m->mInst].mLevel = 50;
+    s.mExternalVol[m->mInst] = 0;
+    s.mTwoPlayerPan[m->mInst] = 0;
+    s.mTwoPlayerSide[m->mInst] = 0;
+    s.mMapToMaxVol[m->mInst] = 0x7F;
+    s.mCloseOnEnd[m->mInst] = 1;
+    self->mBank[self->mpVBankManager->mInst] = a;
+    self->mPatch[self->mpVBankManager->mInst] = b;
 }
 
 extern "C" int cSSXAudio_GetAvalancheVolume(cSSXAudio* self, tAvalanchePositionalData* blk);
@@ -6565,36 +6468,36 @@ void cSSXAudio::Avalanche(int on)
             cBankManager** bankManagerRef = self->mpVStreamSys;
             int volume = ((cSSXAudio*)self)->GetAvalancheVolume((tAvalanchePositionalData*)&self->xf);
             cBankManager* volManager = *bankManagerRef;
-            cBankMonitor* volOpts = &volManager->BankMonitor;
-            volOpts->mBaseVol[volManager->BankMonitor.mInst] = volume;
-            volOpts->mCurrent[volManager->BankMonitor.mInst].vol
-                    = (volOpts->mBaseVol[volOpts->mInst] < 0x7F && volOpts->mBaseVol[volOpts->mInst] < 0) ? 0
-                    : (volOpts->mBaseVol[volOpts->mInst] < 0x7F ? (unsigned char)volOpts->mBaseVol[volOpts->mInst]
+            cBankMonitor& volOpts = *volManager;
+            volOpts.mBaseVol[volManager->mInst] = volume;
+            volOpts.mCurrent[volManager->mInst].vol
+                    = (volOpts.mBaseVol[volOpts.mInst] < 0x7F && volOpts.mBaseVol[volOpts.mInst] < 0) ? 0
+                    : (volOpts.mBaseVol[volOpts.mInst] < 0x7F ? (unsigned char)volOpts.mBaseVol[volOpts.mInst]
                     : 0x7F);
             cBankManager** pp = self->mpVStreamSys;
             float* volControl = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, 5, 0);
-            (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = volControl;
+            (*pp)->mVolControl[(*pp)->mInst] = volControl;
             {
                 cBankManager* levelManager = *self->mpVStreamSys;
-                levelManager->BankMonitor.mPosition[levelManager->BankMonitor.mInst] = (const t4Vector*)&self->xf;
+                levelManager->mPosition[levelManager->mInst] = (const t4Vector*)&self->xf;
             }
-            cSndPlayOpts_OPTS_Radius(&(*self->mpVStreamSys)->BankMonitor, 100.0f, -1.0f);
-            OPTS_Callback(*self->mpVStreamSys, D_004A36D0_cb[0]);
+            (*self->mpVStreamSys)->OPTS_Radius(100.0f, -1.0f);
+            ::OPTS_Callback(**self->mpVStreamSys, D_004A36D0_cb[0]);
             {
                 cBankManager** pq = self->mpVStreamSys;
                 int viewIndex = cSSXAudio_GetClosestCamera1(self, rider);
-                (*pq)->BankMonitor.mViewport[(*pq)->BankMonitor.mInst] = viewIndex;
+                (*pq)->mViewport[(*pq)->mInst] = viewIndex;
             }
-            (*self->mpVStreamSys)->BankMonitor.mExternalVol[(*self->mpVStreamSys)->BankMonitor.mInst] = 1;
+            (*self->mpVStreamSys)->mExternalVol[(*self->mpVStreamSys)->mInst] = 1;
             self->handle5FF4 = self->SFX_End();
         }
     } else {
         if (--self->users == 0) {
-            cBankMonitor_BANKMONITOR_StopHandle(&(*self->mpVStreamSys)->BankMonitor, self->handle5FF4, 1, 2.0f);
+            (*self->mpVStreamSys)->BANKMONITOR_StopHandle(self->handle5FF4, 1, 2.0f);
             cBankManager* mg = *self->mpVStreamSys;
-            sSndVtCb* vt = (sSndVtCb*)mg->BankMonitor.mVtbl;
-            char* sub = (char*)&mg->BankMonitor;
-            vt[3].fn(vthis(sub, vt[3]), D_004A36D0_cb[0]);
+            sSndVtCb* vt = (sSndVtCb*)VPTR_AT(mg, BANKMANAGER_MONITOR_VPTR);
+            cBankMonitor& sub = *mg;
+            vt[3].fn(vthis(&sub, vt[3]), D_004A36D0_cb[0]);
             for (int i = 2; i >= 0; i--) {
                 self->slots[i] = -1;
             }
@@ -6732,39 +6635,39 @@ extern "C" int cSSXAudio_GetClosestCamera1(void* self, void* obj);
 static inline int sndE590AddVoice(void* vself, int a, int b, int type, unsigned short pitch)
 {
     cSSXAudio* self = (cSSXAudio*)vself;
-    cBankManager* m = self->mpVBankManager;
-    cBankMonitor* s = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    s->mPosStatic[m->BankMonitor.mInst] = 0;
-    s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-    s->mVolControl[m->BankMonitor.mInst] = 0;
-    s->mCallback[m->BankMonitor.mInst] = 0;
-    s->mPtr[m->BankMonitor.mInst] = 0;
-    s->mViewport[m->BankMonitor.mInst] = 0;
-    s->mVanish[m->BankMonitor.mInst] = 0;
-    s->mRadius[m->BankMonitor.mInst] = 0;
-    s->mDelay[m->BankMonitor.mInst].mCount = 0;
-    s->mDelay[m->BankMonitor.mInst].mTime = 100;
-    s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    s->mExternalVol[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-    s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    self->mBank[self->mpVBankManager->BankMonitor.mInst] = a;
-    self->mPatch[self->mpVBankManager->BankMonitor.mInst] = b;
-    cBankManager* m2 = self->MusicSys.mpVStreamSys->mpVBankManager;
-    cBankMonitor* s2 = &m2->BankMonitor;
-    s2->mBaseVol[m2->BankMonitor.mInst] = 0x7F;
-    s2->mCurrent[m2->BankMonitor.mInst].vol = SND_E590_MAX(0, SND_E590_MIN(s2->mBaseVol[s2->mInst], 0x7F));
-    cBankManager** pp = &self->MusicSys.mpVStreamSys->mpVBankManager;
+    cBankManager& m = *(cBankSys*)self;
+    cBankMonitor& s = m;
+    m.mInst++;
+    s.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    s.mPosStatic[m.mInst] = 0;
+    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+    s.mVolControl[m.mInst] = 0;
+    s.mCallback[m.mInst] = 0;
+    s.mPtr[m.mInst] = 0;
+    s.mViewport[m.mInst] = 0;
+    s.mVanish[m.mInst] = 0;
+    s.mRadius[m.mInst] = 0;
+    s.mDelay[m.mInst].mCount = 0;
+    s.mDelay[m.mInst].mTime = 100;
+    s.mDelay[m.mInst].mFeedback = 90;
+    s.mDelay[m.mInst].mLevel = 50;
+    s.mExternalVol[m.mInst] = 0;
+    s.mTwoPlayerPan[m.mInst] = 0;
+    s.mTwoPlayerSide[m.mInst] = 0;
+    s.mMapToMaxVol[m.mInst] = 0x7F;
+    s.mCloseOnEnd[m.mInst] = 1;
+    self->mBank[self->cBankSys::mInst] = a;
+    self->mPatch[self->cBankSys::mInst] = b;
+    cBankManager& m2 = *self;
+    cBankMonitor& s2 = m2;
+    s2.mBaseVol[m2.mInst] = 0x7F;
+    s2.mCurrent[m2.mInst].vol = SND_E590_MAX(0, SND_E590_MIN(s2.mBaseVol[s2.mInst], 0x7F));
+    cStreamSys& pp = *self;
     float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
-    (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = r;
-    cBankManager* m3 = self->MusicSys.mpVStreamSys->mpVBankManager;
-    m3->BankMonitor.mCurrent[m3->BankMonitor.mInst].pitchmult = pitch;
+    pp.mVolControl[pp.mInst] = r;
+    cBankManager& m3 = *self;
+    m3.mCurrent[m3.mInst].pitchmult = pitch;
     return ((cBankSys*)self)->SFX_End();
 }
 
@@ -6812,37 +6715,37 @@ extern "C" int cSSXAudio_GetClosestCamera1(void* self, void* obj);
 static inline int sndE970AddVoice(void* vself, int a, int b, int type)
 {
     cSSXAudio* self = (cSSXAudio*)vself;
-    cBankManager* m = self->mpVBankManager;
-    cBankMonitor* s = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    s->mPosStatic[m->BankMonitor.mInst] = 0;
-    s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-    s->mVolControl[m->BankMonitor.mInst] = 0;
-    s->mCallback[m->BankMonitor.mInst] = 0;
-    s->mPtr[m->BankMonitor.mInst] = 0;
-    s->mViewport[m->BankMonitor.mInst] = 0;
-    s->mVanish[m->BankMonitor.mInst] = 0;
-    s->mRadius[m->BankMonitor.mInst] = 0;
-    s->mDelay[m->BankMonitor.mInst].mCount = 0;
-    s->mDelay[m->BankMonitor.mInst].mTime = 100;
-    s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    s->mExternalVol[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-    s->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    self->mBank[self->mpVBankManager->BankMonitor.mInst] = a;
-    self->mPatch[self->mpVBankManager->BankMonitor.mInst] = b;
-    cBankManager* m2 = self->MusicSys.mpVStreamSys->mpVBankManager;
-    cBankMonitor* s2 = &m2->BankMonitor;
-    s2->mBaseVol[m2->BankMonitor.mInst] = 0x7F;
-    s2->mCurrent[m2->BankMonitor.mInst].vol = SND_E970_MAX(0, SND_E970_MIN(s2->mBaseVol[s2->mInst], 0x7F));
-    cBankManager** pp = &self->MusicSys.mpVStreamSys->mpVBankManager;
+    cBankManager& m = *(cBankSys*)self;
+    cBankMonitor& s = m;
+    m.mInst++;
+    s.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    s.mPosStatic[m.mInst] = 0;
+    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+    s.mVolControl[m.mInst] = 0;
+    s.mCallback[m.mInst] = 0;
+    s.mPtr[m.mInst] = 0;
+    s.mViewport[m.mInst] = 0;
+    s.mVanish[m.mInst] = 0;
+    s.mRadius[m.mInst] = 0;
+    s.mDelay[m.mInst].mCount = 0;
+    s.mDelay[m.mInst].mTime = 100;
+    s.mDelay[m.mInst].mFeedback = 90;
+    s.mDelay[m.mInst].mLevel = 50;
+    s.mExternalVol[m.mInst] = 0;
+    s.mTwoPlayerPan[m.mInst] = 0;
+    s.mTwoPlayerSide[m.mInst] = 0;
+    s.mMapToMaxVol[m.mInst] = 0x7F;
+    s.mCloseOnEnd[m.mInst] = 1;
+    self->mBank[self->cBankSys::mInst] = a;
+    self->mPatch[self->cBankSys::mInst] = b;
+    cBankManager& m2 = *self;
+    cBankMonitor& s2 = m2;
+    s2.mBaseVol[m2.mInst] = 0x7F;
+    s2.mCurrent[m2.mInst].vol = SND_E970_MAX(0, SND_E970_MIN(s2.mBaseVol[s2.mInst], 0x7F));
+    cStreamSys& pp = *self;
     float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
-    (*pp)->BankMonitor.mVolControl[(*pp)->BankMonitor.mInst] = r;
+    pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
 
@@ -6890,7 +6793,7 @@ void cSSXAudio::StopRiderLoops()
     WipeoutTumbleEnd(((cAI*)cAudioInterface_getAI())->Riders[0]);
     EndUberSpin(0);
     if (mTurboRef > 0) {
-        cBankMonitor_BANKMONITOR_StopHandle(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+        cBankMonitor_BANKMONITOR_StopHandle(static_cast<cBankMonitor*>(this),
                                             mTurboHandle, 1, 0.0f);
         mTurboRef = 0;
     }
@@ -6941,7 +6844,7 @@ void cSSXAudio::OpenSpeechLanguage(int restart)
         return;
     }
     if (restart) {
-        cSpeechSys_Shutdown(&SpeechSys);
+        cSpeechSys_Shutdown(static_cast<cSpeechSys*>(this));
     }
     void** streamHandle = (void**)(&mLanguageBigFile);
     if (*streamHandle) {
@@ -6958,8 +6861,9 @@ void cSSXAudio::OpenSpeechLanguage(int restart)
     }
     mSpeechLanguage = mode;
     if (restart) {
-        SPCH_Init(&SpeechSys);
-        cSpeechSys_CreateInstance(&SpeechSys, 0, 0, str_CHAR, (float*)cSSXAudio_GetCurrAppliedVolumePtr(this, 4, 0), 1, -1);
+        SPCH_Init(static_cast<cSpeechSys*>(this));
+        cSpeechSys_CreateInstance(static_cast<cSpeechSys*>(this), 0, 0, str_CHAR,
+                (float*)cSSXAudio_GetCurrAppliedVolumePtr(this, 4, 0), 1, -1);
     }
 }
 #endif
@@ -7320,9 +7224,9 @@ void cSSXAudio::LoadGruntBanks()
     case kCHAR_ALLEGRA: sprintf(buf, str_pct_spct_s_c, str_data_audio, str_GRNT_ari_bnk); break;
     default: sprintf(buf, str_pct_spct_s_c, str_data_audio, str_GRNT_none_bnk); break;
     }
-    cBankManager_BANK_SyncLoad(*(void**)MusicSys.mpVStreamSys, 0xE, buf, 0);
+    cBankManager_BANK_SyncLoad(*(void**)static_cast<cStreamSys*>(this), 0xE, buf, 0);
     sprintf(buf, str_pct_spct_s_c, str_data_audio, str_GRNT_AI_bnk);
-    cBankManager_BANK_SyncLoad(*(void**)MusicSys.mpVStreamSys, 0xF, buf, 0);
+    cBankManager_BANK_SyncLoad(*(void**)static_cast<cStreamSys*>(this), 0xF, buf, 0);
 }
 #endif
 
@@ -7336,8 +7240,8 @@ extern "C" void cBankManager_BANK_UnLoad(void* self, int i);
  */
 void cSSXAudio::UnloadGruntBanks()
 {
-    cBankManager_BANK_UnLoad(*(void**)MusicSys.mpVStreamSys, 0xE);
-    cBankManager_BANK_UnLoad(*(void**)MusicSys.mpVStreamSys, 0xF);
+    cBankManager_BANK_UnLoad(*(void**)static_cast<cStreamSys*>(this), 0xE);
+    cBankManager_BANK_UnLoad(*(void**)static_cast<cStreamSys*>(this), 0xF);
 }
 #endif
 
@@ -7402,10 +7306,10 @@ void cSSXAudio::PlayGrunt(cRider* vrider, int length, int allowAI)
     int prio;
     if (kind == 0xE) {
         if (length == keCharGruntLength_Long) {
-            prio = (cSoundSys_SndRand(self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys) & 0x7FFF)
+            prio = (cSoundSys_SndRand(static_cast<cSoundSys*>(this)) & 0x7FFF)
                    * 3 / 0x7FFF;
         } else if (length == keCharGruntLength_Short) {
-            prio = (cSoundSys_SndRand(self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys) & 0x7FFF)
+            prio = (cSoundSys_SndRand(static_cast<cSoundSys*>(this)) & 0x7FFF)
                    * 3 / 0x7FFF + 3;
         } else {
             prio = self->mGruntPatchCycle;
@@ -7429,45 +7333,43 @@ void cSSXAudio::PlayGrunt(cRider* vrider, int length, int allowAI)
     }
     int vol = self->GetGruntVol(rider);
     snd0018AddVoice(self, kind, prio);
-    cBankManager* curVoiceMgr = self->MusicSys.mpVStreamSys->mpVBankManager;
-    cBankMonitor* curVoiceSub = &curVoiceMgr->BankMonitor;
-    curVoiceSub->mBaseVol[curVoiceMgr->BankMonitor.mInst] = vol;
-    curVoiceSub->mCurrent[curVoiceMgr->BankMonitor.mInst].vol =
-        (curVoiceSub->mBaseVol[curVoiceSub->mInst] < 0x7F && curVoiceSub->mBaseVol[curVoiceSub->mInst] < 0)
+    cBankManager& curVoiceMgr = *self;
+    cBankMonitor& curVoiceSub = curVoiceMgr;
+    curVoiceSub.mBaseVol[curVoiceMgr.mInst] = vol;
+    curVoiceSub.mCurrent[curVoiceMgr.mInst].vol =
+        (curVoiceSub.mBaseVol[curVoiceSub.mInst] < 0x7F && curVoiceSub.mBaseVol[curVoiceSub.mInst] < 0)
             ? 0
-            : (curVoiceSub->mBaseVol[curVoiceSub->mInst] < 0x7F
-                   ? (unsigned char)curVoiceSub->mBaseVol[curVoiceSub->mInst]
+            : (curVoiceSub.mBaseVol[curVoiceSub.mInst] < 0x7F
+                   ? (unsigned char)curVoiceSub.mBaseVol[curVoiceSub.mInst]
                    : 0x7F);
     {
-        cStreamSys* pq = self->MusicSys.mpVStreamSys;
+        cStreamSys& pq = *self;
         int closestCamera = cSSXAudio_GetClosestCamera1(self, rider);
-        pq->mpVBankManager->BankMonitor.mViewport[pq->mpVBankManager->BankMonitor.mInst] = closestCamera;
+        pq.mViewport[pq.mInst] = closestCamera;
     }
     {
-        cStreamSys* pp = self->MusicSys.mpVStreamSys;
+        cStreamSys& pp = *self;
         float* volumePtr = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, 4, cRider_getIdentity(rider));
-        pp->mpVBankManager->BankMonitor.mVolControl[pp->mpVBankManager->BankMonitor.mInst] = volumePtr;
+        pp.mVolControl[pp.mInst] = volumePtr;
     }
     int ok3 = rider->mIsHuman != 0 && rider->mIsLocal != 0;
     if (ok3) {
-        cSndPlayOpts_OPTS_Radius(&self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor, 29.997713088989258f, -1.0f);
+        cSndPlayOpts_OPTS_Radius(static_cast<cBankMonitor*>(this), 29.997713088989258f, -1.0f);
     } else {
-        cSndPlayOpts_OPTS_Radius(&self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor, 100.0f, -1.0f);
+        cSndPlayOpts_OPTS_Radius(static_cast<cBankMonitor*>(this), 100.0f, -1.0f);
     }
     {
-        cStreamSys* pt = self->MusicSys.mpVStreamSys;
+        cStreamSys& pt = *self;
         t4Vector* pos = rider->getPosition();
-        pt->mpVBankManager->BankMonitor.mPosition[pt->mpVBankManager->BankMonitor.mInst] = pos;
+        pt.mPosition[pt.mInst] = pos;
     }
     if (flag) {
-        self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor
-            .mTwoPlayerPan[self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mInst] = 1;
-        self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor
-            .mTwoPlayerSide[self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mInst] = rider->mViewIndex;
+        mTwoPlayerPan[mInst] = 1;
+        mTwoPlayerSide[mInst] = rider->mViewIndex;
     }
     int sfxHandle = ((cBankSys*)self)->SFX_End();
     self->PlayHistoryAdd((void*)3, sfxHandle,
-                             self->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mCounter + 50, 0, 0);
+                             mCounter + 50, 0, 0);
 }
 #endif
 
@@ -7520,7 +7422,7 @@ void cSSXAudio::SpeakBigAir(cRider* rider)
     float zero = 0.0f;
     int pos2 = finishTime >= zero;
     if (pos2) return;
-    char* snd = (char*)&SpeechSys;
+    cSpeechSys* snd = this;
     if (cSpeechSys_CanTakeSpeech(snd, 0) == 0) return;
     int speakerBit = cSSXAudio_GetRiderSpeechBit_i(rider);
     if (cSSXAudio_CameraInRange(this, rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
@@ -7587,30 +7489,36 @@ void cSSXAudio::SpeakCheer(cRider* rider, int alt)
     if (alt != 0) {
         int sel = GetLocationPeakBit(*cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
         if (sel == 1) {
-            if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8336, rider, cRider_getIdentity(rider), 0, 0, 0.0f) != 0) {
+            if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8336, rider, cRider_getIdentity(rider),
+                    0, 0, 0.0f) != 0) {
                 SPCH_postRequestHook(SPCH_makeKey(1, 0, 8336), 1, speakerBit);
             }
         } else if (sel == 2) {
-            if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8347, rider, cRider_getIdentity(rider), 0, 0, 0.0f) != 0) {
+            if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8347, rider, cRider_getIdentity(rider),
+                    0, 0, 0.0f) != 0) {
                 SPCH_postRequestHook(SPCH_makeKey(1, 0, 8347), 1, speakerBit);
             }
         } else {
-            if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8349, rider, cRider_getIdentity(rider), 0, 0, 0.0f) != 0) {
+            if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8349, rider, cRider_getIdentity(rider),
+                    0, 0, 0.0f) != 0) {
                 SPCH_postRequestHook(SPCH_makeKey(1, 0, 8349), 1, speakerBit);
             }
         }
     } else {
         int sel = GetLocationPeakBit(*cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
         if (sel == 1) {
-            if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8322, rider, cRider_getIdentity(rider), 0, 0, 0.0f) != 0) {
+            if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8322, rider, cRider_getIdentity(rider),
+                    0, 0, 0.0f) != 0) {
                 SPCH_postRequestHook(SPCH_makeKey(1, 0, 8322), 1, speakerBit);
             }
         } else if (sel == 2) {
-            if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8346, rider, cRider_getIdentity(rider), 0, 0, 0.0f) != 0) {
+            if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8346, rider, cRider_getIdentity(rider),
+                    0, 0, 0.0f) != 0) {
                 SPCH_postRequestHook(SPCH_makeKey(1, 0, 8346), 1, speakerBit);
             }
         } else {
-            if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8348, rider, cRider_getIdentity(rider), 0, 0, 0.0f) != 0) {
+            if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8348, rider, cRider_getIdentity(rider),
+                    0, 0, 0.0f) != 0) {
                 SPCH_postRequestHook(SPCH_makeKey(1, 0, 8348), 1, speakerBit);
             }
         }
@@ -7660,7 +7568,7 @@ void cSSXAudio::SpeakWipeout(cRider* rider)
     int chk = 0;
     if (rider->isComputer() != 0 || rider->mIsLocal == 0) chk = 1;
     if (chk && cSSXAudio_GetFocusRider_p(this, -1) != rider) return;
-    if (cSpeechSys_CanTakeSpeech((char*)&SpeechSys, 0) == 0) return;
+    if (cSpeechSys_CanTakeSpeech((char*)static_cast<cSpeechSys*>(this), 0) == 0) return;
     int speakerBit = cSSXAudio_GetRiderSpeechBit_i(rider);
     int mode;
     if (IsAtHub() != 0 || IsFreeride() != 0) {
@@ -7671,15 +7579,18 @@ void cSSXAudio::SpeakWipeout(cRider* rider)
     if (cSSXAudio_CameraInRange(this, rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
     int sel = GetLocationPeakBit(*cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
     if (sel == 1) {
-        if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8328, rider, cRider_getIdentity(rider), 0, 0, 0.0f) != 0) {
+        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8328, rider, cRider_getIdentity(rider), 0,
+                0, 0.0f) != 0) {
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8328), 2, speakerBit, mode);
         }
     } else if (sel == 2) {
-        if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8352, rider, cRider_getIdentity(rider), 0, 0, 0.0f) != 0) {
+        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8352, rider, cRider_getIdentity(rider), 0,
+                0, 0.0f) != 0) {
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8352), 2, speakerBit, mode);
         }
     } else {
-        if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8353, rider, cRider_getIdentity(rider), 0, 0, 0.0f) != 0) {
+        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8353, rider, cRider_getIdentity(rider), 0,
+                0, 0.0f) != 0) {
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8353), 2, speakerBit, mode);
         }
     }
@@ -7770,7 +7681,7 @@ void cSSXAudio::SpeakOvertake(cRider* passer, cRider* passed)
     if (passed->isComputer() != 0 || passed->mIsLocal == 0) chkB = 1;
     void* pl = cSSXAudio_GetFocusRider_p(this, -1);
     if (chkA && chkB && passer != pl && passed != pl) return;
-    cSpeechSys* snd = &SpeechSys;
+    cSpeechSys* snd = this;
     if (cSpeechSys_CanTakeSpeech(snd, 0) == 0) return;
     int okA = cSSXAudio_CameraInRange(this, passer->getPosition(), cSSXAudio_speechCameraRange);
     if (okA < 0) return;
@@ -7874,7 +7785,7 @@ void cSSXAudio::SpeakRiderHit(cRider* attacker, cRider* victim, int isBump, int 
     void* pl = cSSXAudio_GetFocusRider_p(this, -1);
     if (chkA && chkB && attacker != pl && victim != pl) return;
     PlayGrunt((cRider*)victim, 0, 1);
-    char* snd = (char*)&SpeechSys;
+    cSpeechSys* snd = this;
     if (cSpeechSys_CanTakeSpeech(snd, 0) == 0) return;
     int okB = cSSXAudio_CameraInRange(this, victim->getPosition(), cSSXAudio_speechCameraRange) >= 0;
     int okA = cSSXAudio_CameraInRange(this, attacker->getPosition(), cSSXAudio_speechCameraRange) >= 0;
@@ -7947,7 +7858,7 @@ void cSSXAudio::SpeakBump(cRider* rider, int play)
     float zero = 0.0f;
     int pos = finishTime >= zero;
     if (pos) return;
-    char* snd = (char*)&SpeechSys;
+    cSpeechSys* snd = this;
     if (cSpeechSys_CanTakeSpeech(snd, 0) == 0) return;
     if (cSSXAudio_CameraInRange(this, rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
     PlayGrunt((cRider*)rider, 2, 0);
@@ -7981,17 +7892,18 @@ extern "C" void cSpeechSys_PurgeInstance(void*, int);
  */
 bool cSSXAudio::StopCharacterSpeech(int id)
 {
-    int idx = cStreamSys_STREAM_GetCurrActiveSampleHandle(MusicSys.mpVStreamSys, cSpeechSys_GetStreamId((char*)&SpeechSys, 0));
+    int idx = cStreamSys_STREAM_GetCurrActiveSampleHandle(static_cast<cStreamSys*>(this),
+            cSpeechSys_GetStreamId((char*)static_cast<cSpeechSys*>(this), 0));
     if (idx < 0) {
         return true;
     }
     cBankMonitorInstance* voice =
-        cBankMonitor_BANKMONITOR_GetHandle(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor, idx, 3);
+        cBankMonitor_BANKMONITOR_GetHandle(static_cast<cBankMonitor*>(this), idx, 3);
     if (voice == 0) {
         return false;
     }
     if ((int)voice->mPtr == id) {
-        cSpeechSys_PurgeInstance((char*)&SpeechSys, 0);
+        cSpeechSys_PurgeInstance((char*)static_cast<cSpeechSys*>(this), 0);
         return true;
     }
     return false;
@@ -8017,12 +7929,13 @@ extern "C" cBankMonitorInstance* cBankMonitor_BANKMONITOR_GetHandle(void* self, 
  */
 bool cSSXAudio::IsCharacterSpeaking(int id)
 {
-    int idx = cStreamSys_STREAM_GetCurrActiveSampleHandle(MusicSys.mpVStreamSys, cSpeechSys_GetStreamId((char*)&SpeechSys, 0));
+    int idx = cStreamSys_STREAM_GetCurrActiveSampleHandle(static_cast<cStreamSys*>(this),
+            cSpeechSys_GetStreamId((char*)static_cast<cSpeechSys*>(this), 0));
     if (idx < 0) {
         return false;
     }
     cBankMonitorInstance* voice =
-        cBankMonitor_BANKMONITOR_GetHandle(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor, idx, 3);
+        cBankMonitor_BANKMONITOR_GetHandle(static_cast<cBankMonitor*>(this), idx, 3);
     if (voice == 0) {
         return false;
     }
@@ -8065,7 +7978,8 @@ void cSSXAudio::SpeakScriptEventType0(cRider* rider, void* obj)
     if (rider == 0) rider = ((cAI*)cAudioInterface_getAI())->Riders[1];
     if (obj == 0) obj = ((cAI*)cAudioInterface_getAI())->Riders[0];
     if (cSSXAudio_CameraInRange(this, rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
-    if (cSpeechSys_AddRequest(&SpeechSys, 0, 8403, rider, cRider_getIdentity(rider), 0, 0, 0.0f) == 0) return;
+    if (cSpeechSys_AddRequest(static_cast<cSpeechSys*>(this), 0, 8403, rider, cRider_getIdentity(rider), 0, 0,
+            0.0f) == 0) return;
     int speakerBit = cSSXAudio_GetRiderSpeechBit_i(rider);
     int subjectBit = cSSXAudio_GetRiderSubjectBit_i(this, obj);
     SPCH_postRequestHook_5(SPCH_makeKey(1, 0, 8403), 3, speakerBit, subjectBit, 4);
@@ -8103,7 +8017,8 @@ void cSSXAudio::SpeakScriptEventType1(cRider* rider, void* obj)
     if (IsCharacterSpeechOn() == 0) return;
     if (cSSXAudio_ReplayMode(this) != 0) return;
     if (cSSXAudio_CameraInRange(this, rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
-    if (cSpeechSys_AddRequest(&SpeechSys, 0, 8404, rider, cRider_getIdentity(rider), 0, 0, 0.0f) == 0) return;
+    if (cSpeechSys_AddRequest(static_cast<cSpeechSys*>(this), 0, 8404, rider, cRider_getIdentity(rider), 0, 0,
+            0.0f) == 0) return;
     int speakerBit = cSSXAudio_GetRiderSpeechBit_i(rider);
     int subjectBit = cSSXAudio_GetRiderSubjectBit_i(this, obj);
     SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8404), 2, speakerBit, subjectBit);
@@ -8164,7 +8079,8 @@ void cSSXAudio::SpeakPlace(cRider* rider)
     if (IsCharacterSpeechOn() == 0) return;
     if (cSSXAudio_ReplayMode(this) != 0) return;
     if (cSSXAudio_CameraInRange(this, rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
-    if (cSpeechSys_AddRequest(&SpeechSys, 0, 8377, rider, cRider_getIdentity(rider), 0, 0, 0.0f) == 0) return;
+    if (cSpeechSys_AddRequest(static_cast<cSpeechSys*>(this), 0, 8377, rider, cRider_getIdentity(rider), 0, 0,
+            0.0f) == 0) return;
     int speakerBit = cSSXAudio_GetRiderSpeechBit_i(rider);
     int k = GetRiderPlaceBit(rider);
     cBE_getInterface_Fv(cBE_getBE(), 0);
@@ -8207,7 +8123,7 @@ void cSSXAudio::SpeakOffBalance(cRider* rider)
     int check = 0;
     if (rider->isComputer() != 0 || rider->mIsLocal == 0) check = 1;
     if (check && cSSXAudio_GetFocusRider_p(this, -1) != rider) return;
-    char* bm = (char*)&SpeechSys;
+    cSpeechSys* bm = this;
     if (cSpeechSys_CanTakeSpeech(bm, 0) == 0) return;
     if (cSSXAudio_CameraInRange(this, rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
     if (cSpeechSys_AddRequest(bm, 0, 8376, rider, cRider_getIdentity(rider), 0, 0, 0.0f) == 0) return;
@@ -8242,7 +8158,7 @@ extern void (*SPCH_postRequestHook)(void*, int, int);
 void cSSXAudio::SpeakCharacterSelect(int identity)
 {
     if (IsCharacterSpeechOn() != 0) {
-        char* bm = (char*)&SpeechSys;
+        cSpeechSys* bm = this;
         if (cSpeechSys_CanTakeSpeech(bm, 0) != 0) {
             cBE_getInterface_Fv(cBE_getBE(), 0);
             if (cBENewRaceInterface_newRace.cGamePath != 0) {
@@ -8280,7 +8196,7 @@ extern void (*SPCH_postRequestHook)(void*, int, int);
 void cSSXAudio::SpeakCustomize(int identity)
 {
     if (IsCharacterSpeechOn() != 0) {
-        char* bm = (char*)&SpeechSys;
+        cSpeechSys* bm = this;
         if (cSpeechSys_CanTakeSpeech(bm, 0) != 0) {
             if (cSpeechSys_AddRequest(bm, 0, 8381, 0, identity, 0, 1, 0.0f) != 0) {
                 int speakerBit = cSSXAudio_GetCharacterSpeechBit_r(identity, 0);
@@ -8363,9 +8279,9 @@ bool cSSXAudio::PlayScriptSpeechEvent(int ev)
 {
     if (ev == 0) {
         SpeakPAEventStart();
-        if (MusicSys.mSongPlaying == 0) {
+        if (mSongPlaying == 0) {
             cSSXAudio_PickRandomSong(this);
-            cMonitor_MONITOR_Create(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+            cMonitor_MONITOR_Create(static_cast<cBankMonitor*>(this),
                                     10, D_004A3648_19D8[0].v, 0, 3, 1, 0, 0);
         }
     } else if (ev == 1) {
@@ -8761,7 +8677,7 @@ extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRe
 void cSSXAudio::SpeakDJLine8392()
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8392, 0, 10, 0, 0, 0.0f) != 0) {
+        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8392, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int peakBit = GetLocationPeakBit(
                     *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
@@ -8796,7 +8712,7 @@ extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRe
 void cSSXAudio::SpeakDJLine8393()
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8393, 0, 10, 0, 0, 0.0f) != 0) {
+        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8393, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int peakBit = GetLocationPeakBit(
                     *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
@@ -8834,7 +8750,7 @@ extern void (*SPCH_postRequestHook_5)(void*, int, int, int, int) __asm__("SPCH_p
 void cSSXAudio::SpeakDJLine8394()
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8394, 0, 10, 0, 0, 0.0f) != 0) {
+        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8394, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int riderBit = cSSXAudio_GetRiderSubjectBit_r(this, ((cAI*)cAudioInterface_getAI())->Riders[0]);
             int peakBit = GetLocationPeakBit(
@@ -8869,7 +8785,7 @@ extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRe
 void cSSXAudio::SpeakDJLine8423()
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8423, 0, 10, 0, 0, 0.0f) != 0) {
+        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8423, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int peakBit = GetLocationPeakBit(
                     *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
@@ -8903,7 +8819,7 @@ extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRe
 void cSSXAudio::SpeakDJLine8424()
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8424, 0, 10, 0, 0, 0.0f) != 0) {
+        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8424, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int peakBit = GetLocationPeakBit(
                     *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
@@ -8944,7 +8860,7 @@ enum { kCurrentLocation = -1 };
 void cSSXAudio::SpeakDJLine8425(int mode)
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8425, 0, 10, 0, 0, 0.0f) != 0) {
+        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8425, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int peakBit;
             if (mode == kCurrentLocation) {
@@ -8983,7 +8899,7 @@ extern void (*SPCH_postRequestHook_5)(void*, int, int, int, int) __asm__("SPCH_p
 void cSSXAudio::SpeakDJLocation(int location)
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8396, 0, 10, 0, 0, 0.0f) != 0) {
+        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8396, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int locationBit = GetLocationSpeechBit(location, -1);
             SPCH_postRequestHook_5(SPCH_makeKey(1, 0, 8396), 3, languageBit, locationBit, 3);
@@ -9019,7 +8935,7 @@ extern void (*SPCH_postRequestHook_5)(void*, int, int, int, int) __asm__("SPCH_p
 void cSSXAudio::SpeakDJCurrentLocation(int subLocation)
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8396, 0, 10, 0, 0, 0.0f) != 0) {
+        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8396, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int locationBit = GetLocationSpeechBit(
                     *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)), subLocation);
@@ -9054,7 +8970,7 @@ extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRe
 void cSSXAudio::SpeakDJLine8378()
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8378, 0, 10, 0, 0, 0.0f) != 0) {
+        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8378, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int peakBit = GetLocationPeakBit(
                     *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
@@ -9091,7 +9007,7 @@ extern void (*SPCH_postRequestHook_5)(void*, int, int, int, int) __asm__("SPCH_p
 void cSSXAudio::SpeakDJChoiceLine(int firstChoice, int secondChoice)
 {
     if (IsDJSpeechOn() != 0) {
-        char* bm = (char*)&SpeechSys;
+        cSpeechSys* bm = this;
         cSpeechSys_PurgeInstance(bm, 0);
         if (cSpeechSys_AddRequest(bm, 0, 8421, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
@@ -9127,7 +9043,7 @@ extern void (*SPCH_postRequestHook)(void*, int, int);
 void cSSXAudio::SpeakDJLine8422()
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8422, 0, 10, 0, 0, 0.0f) != 0) {
+        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8422, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             SPCH_postRequestHook(SPCH_makeKey(1, 0, 8422), 1, languageBit);
         }
@@ -9160,7 +9076,7 @@ extern void (*SPCH_postRequestHook_6)(void*, int, int, int, int, int) __asm__("S
 void cSSXAudio::SpeakDJSongAnnouncement(int n)
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8399, 0, 10, 0, 0, 0.0f) != 0) {
+        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8399, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int lo = 0;
             int hi = 0;
@@ -9206,7 +9122,7 @@ extern void (*SPCH_postRequestHook_5)(void*, int, int, int, int) __asm__("SPCH_p
 void cSSXAudio::SpeakDJWinner()
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8450, 0, 10, 0, 0, 0.0f) != 0) {
+        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8450, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int riderBit = cSSXAudio_GetRiderSubjectBit_r(this, ((cAI*)cAudioInterface_getAI())->Riders[0]);
             int peakBit = GetLocationPeakBit(
@@ -9243,7 +9159,7 @@ extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRe
 void cSSXAudio::SpeakDJRival()
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8459, 0, 10, 0, 0, 0.0f) != 0) {
+        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8459, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int rivalBit = cSSXAudio_GetSubjectCharacterBit_r(this, cBENewRaceInterface_getRival(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)), 0);
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8459), 2, languageBit, rivalBit);
@@ -9277,7 +9193,7 @@ extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRe
 void cSSXAudio::SpeakDJLine8491()
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8491, 0, 10, 0, 0, 0.0f) != 0) {
+        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8491, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int peakBit = GetLocationPeakBit(
                     *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
@@ -9309,7 +9225,7 @@ extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRe
 void cSSXAudio::SpeakDJLine8492()
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest(&SpeechSys, 0, 8492, 0, 10, 0, 0, 0.0f) != 0) {
+        if (cSpeechSys_AddRequest(static_cast<cSpeechSys*>(this), 0, 8492, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int playedBefore = mLine8492Played;
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8492), 2, languageBit, playedBefore);
@@ -9344,7 +9260,7 @@ extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRe
 void cSSXAudio::SpeakDJLine8493()
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8493, 0, 10, 0, 0, 0.0f) != 0) {
+        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8493, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int locationBit = GetLocationSpeechBit(
                     *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)), -1);
@@ -9378,7 +9294,7 @@ extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRe
 void cSSXAudio::SpeakDJFragsResult(int location)
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8494, 0, 10, 0, 0, 0.0f) != 0) {
+        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8494, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int locationBit = GetLocationSpeechBit(location, -1);
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8494), 2, languageBit, locationBit);
@@ -9411,7 +9327,7 @@ extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRe
 void cSSXAudio::SpeakDJUberTricksResult(int location)
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8495, 0, 10, 0, 0, 0.0f) != 0) {
+        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8495, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int locationBit = GetLocationSpeechBit(location, -1);
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8495), 2, languageBit, locationBit);
@@ -9499,7 +9415,7 @@ void cSSXAudio::SpeakDJBetweenEvents(int bonus)
                 }
             }
             int nthUnplayed =
-                (cSoundSys_SndRand(MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys) & 0x7FFF)
+                (cSoundSys_SndRand(static_cast<cSoundSys*>(this)) & 0x7FFF)
                 * left / 0x7FFF + 1;
             int cnt = 0;
             while (cnt < nthUnplayed) {
@@ -9509,7 +9425,7 @@ void cSSXAudio::SpeakDJBetweenEvents(int bonus)
         }
     }
     mUsedBetweenEventsPicks |= 1 << pick;
-    char* snd = (char*)&SpeechSys;
+    cSpeechSys* snd = this;
     switch (pick) {
     case 0:
         SpeakDJLine8394();
@@ -9557,9 +9473,9 @@ int cMusicSys_GetCurrentSongSedValue(void* self);
 void cSSXAudio::StartDJIntro()
 {
     SpeakDJChoiceLine(0, 0);
-    cSpeechSys_StartNextSpeech(&SpeechSys, 0);
+    cSpeechSys_StartNextSpeech(static_cast<cSpeechSys*>(this), 0);
     mSongAnnouncePending = 1;
-    mSongAnnounceNum = cMusicSys_GetCurrentSongSedValue(&MusicSys);
+    mSongAnnounceNum = cMusicSys_GetCurrentSongSedValue(static_cast<cMusicSys*>(this));
 }
 #endif
 
@@ -9594,7 +9510,7 @@ void cSSXAudio::SpeakPAEventStart()
     if (cBENewRaceInterface_newRace.cGamePath != 0) return;
     if (*(int*)SSXApp->GameModeMan < 2) {
         if (PlayHistoryExists(0, 0) != 0) return;
-        if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8384, 0, 11, 0, 0, 0.0f) == 0) return;
+        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8384, 0, 11, 0, 0, 0.0f) == 0) return;
         int languageBit = GetSpeechLanguage();
         SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8384), 2, languageBit, 1);
     }
@@ -9625,7 +9541,7 @@ extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRe
 void cSSXAudio::SpeakPALine8385()
 {
     if (IsPASpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8385, 0, 11, 0, 0, 0.0f) != 0) {
+        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8385, 0, 11, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int riderBit = cSSXAudio_GetRiderSubjectBit_r(this, ((cAI*)cAudioInterface_getAI())->Riders[0]);
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8385), 2, languageBit, riderBit);
@@ -9658,7 +9574,7 @@ extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRe
 void cSSXAudio::SpeakPALine8386()
 {
     if (IsPASpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8386, 0, 11, 0, 0, 0.0f) != 0) {
+        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8386, 0, 11, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int riderBit = cSSXAudio_GetRiderSubjectBit_r(this, ((cAI*)cAudioInterface_getAI())->Riders[0]);
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8386), 2, languageBit, riderBit);
@@ -9694,7 +9610,7 @@ void cSSXAudio::SpeakPALine8387()
 {
     if (IsPASpeechOn() == 0) return;
     if (cSSXAudio_ReplayMode(this) != 0) return;
-    if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8387, 0, 11, 0, 0, 0.0f) == 0) return;
+    if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8387, 0, 11, 0, 0, 0.0f) == 0) return;
     int languageBit = GetSpeechLanguage();
     int locationBit = GetLocationSpeechBit(
             *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)), -1);
@@ -9746,7 +9662,7 @@ bool cSSXAudio::SpeakPAPlace(cRider *rider, int flag, int which)
     if (cSSXAudio_IsRivalEvent_p(((char*)this)) != 0 && rider != 0) {
         sSndKey8 *key = &D_004A36E8_p[0];
         cBeing& being = *rider;
-        cBankMonitor* dst = &MusicSys.mpVStreamSys->mpVBankManager->BankMonitor;
+        cBankMonitor* dst = this;
         int idx = being.getAIIndex();
         cMonitor_MONITOR_Create_i(dst, 1000, key->v, 0, idx, 0, 0, 0);
         return true;
@@ -9755,7 +9671,7 @@ bool cSSXAudio::SpeakPAPlace(cRider *rider, int flag, int which)
         return true;
     }
     if (flag != 0) {
-        if (cSpeechSys_CanTakeSpeech(&SpeechSys, 0) == 0) {
+        if (cSpeechSys_CanTakeSpeech(static_cast<cSpeechSys*>(this), 0) == 0) {
             return false;
         }
     }
@@ -9773,7 +9689,7 @@ bool cSSXAudio::SpeakPAPlace(cRider *rider, int flag, int which)
     if (cRider_getCheatIdentity(rider) != 0) {
         return true;
     }
-    if (cSpeechSys_AddRequest_f(&SpeechSys, 0, 8388, 0, 11, 0.0f, 0, 0) == 0) {
+    if (cSpeechSys_AddRequest_f(static_cast<cSpeechSys*>(this), 0, 8388, 0, 11, 0.0f, 0, 0) == 0) {
         return true;
     }
     languageBit = GetSpeechLanguage();
@@ -9841,13 +9757,13 @@ void cSSXAudio::SpeakPARiderPlace(cRider* rider)
     if (cRider_getCheatIdentity(rider) != 0) return;
     if (cSSXAudio_IsRivalEvent_s(this) != 0) {
         cBeing& being = *rider;
-        cBankMonitor* bankMonitor = &MusicSys.mpVStreamSys->mpVBankManager->BankMonitor;
+        cBankMonitor* bankMonitor = this;
         sSndKey8* key = D_004A36E8;
         int aiIndex = being.getAIIndex();
         cMonitor_MONITOR_Create(bankMonitor, 1000, key->v, 0, aiIndex, 0, 0, 0);
         return;
     }
-    if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8389, 0, 11, 0, 0, 0.0f) == 0) return;
+    if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8389, 0, 11, 0, 0, 0.0f) == 0) return;
     int languageBit = GetSpeechLanguage();
     int riderBit = cSSXAudio_GetRiderSubjectBit_i(this, rider);
     int placeBit = GetRiderPlaceBit(rider);
@@ -9892,7 +9808,8 @@ extern "C" void cSSXAudio_SpeakPAResult(cSSXAudio* self)
     if (newRaceBytes[0x49] == 2) {
         n = cGameModeMan_iRanking[1] < cGameModeMan_iRanking[0];
     }
-    if (cSpeechSys_AddRequest((char*)&self->SpeechSys, 0, 8391, 0, 11, 0, 0, 0.0f) == 0) return;
+    cSpeechSys& speechSys = *self;
+    if (cSpeechSys_AddRequest((char*)&speechSys, 0, 8391, 0, 11, 0, 0, 0.0f) == 0) return;
     int languageBit = cSSXAudio_GetSpeechLanguage(self);
     sSndRiderList3860* lst = (sSndRiderList3860*)((char*)cAudioInterface_getAI() + 0x28);
     FM_OPAQUE(lst);
@@ -9941,7 +9858,7 @@ extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRe
 void cSSXAudio::SpeakPALine8379()
 {
     if (IsPASpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8379, 0, 11, 0, 0, 0.0f) != 0) {
+        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8379, 0, 11, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int locationBit = GetLocationSpeechBit(
                     *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)), -1);
@@ -10014,7 +9931,7 @@ void cSSXAudio::SpeakArcadeBoost(cRider* obj, int eventValue)
     if (done) return;
     if (((void*)obj) != cSSXAudio_GetFocusRider_p(this, -1)) return;
     if (cSSXAudio_ReplayMode(this) != 0) return;
-    if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8359, 0, 0xC, 0, 0, 0.0f) != 0) {
+    if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8359, 0, 0xC, 0, 0, 0.0f) != 0) {
         SPCH_postRequestHook(SPCH_makeKey(1, 0, 8359), 1, eventValue);
     }
 }
@@ -10054,7 +9971,7 @@ void cSSXAudio::SpeakArcadeResult(cRider* obj, int resultBit)
     }
     if (((void*)obj) != cSSXAudio_GetFocusRider_p(this, -1)) return;
     if (cSSXAudio_ReplayMode(this) != 0) return;
-    if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8360, 0, 0xC, 0, 0, 0.0f) != 0) {
+    if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8360, 0, 0xC, 0, 0, 0.0f) != 0) {
         SPCH_postRequestHook(SPCH_makeKey(1, 0, 8360), 1, resultBit);
     }
 }
@@ -10091,7 +10008,7 @@ void cSSXAudio::SpeakArcadeCheckpoint(cRider* rider, int n)
     if (n != 1 && rider != cSSXAudio_GetFocusRider_p(this, -1)) return;
     if (cSSXAudio_ReplayMode(this) != 0) return;
     if (n == 0) return;
-    if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8361, 0, 0xC, 0, 0, zero) != 0) {
+    if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8361, 0, 0xC, 0, 0, zero) != 0) {
         SPCH_postRequestHook(SPCH_makeKey(1, 0, 8361), 1, n);
     }
 }
@@ -10124,7 +10041,7 @@ void cSSXAudio::SpeakArcadeUberMilestone(cRider* obj, int ev)
     int done = obj->mFinishTime >= 0.0f;
     if (done) return;
     if (cSSXAudio_ReplayMode(this) != 0) return;
-    if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8499, 0, 0xC, 0, 0, 0.0f) != 0) {
+    if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8499, 0, 0xC, 0, 0, 0.0f) != 0) {
         SPCH_postRequestHook(SPCH_makeKey(1, 0, 8499), 1, ev);
     }
 }
@@ -10156,7 +10073,7 @@ void cSSXAudio::SpeakArcadeMultiplier(cRider* obj, int ev)
     int done = obj->mFinishTime >= 0.0f;
     if (done) return;
     if (cSSXAudio_ReplayMode(this) != 0) return;
-    if (cSpeechSys_AddRequest((char*)&SpeechSys, 0, 8517, 0, 0xC, 0, 0, 0.0f) != 0) {
+    if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8517, 0, 0xC, 0, 0, 0.0f) != 0) {
         SPCH_postRequestHook(SPCH_makeKey(1, 0, 8517), 1, ev);
     }
 }
@@ -10867,7 +10784,7 @@ bool cSSXAudio::SpeakDJEventResult()
             }
         }
         int pick = -1;
-        int k = (cSoundSys_SndRand(MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys) & 0x7FFF)
+        int k = (cSoundSys_SndRand(static_cast<cSoundSys*>(this)) & 0x7FFF)
                 * n / 0x7FFF + 1;
         while (k > 0) {
             pick++;
@@ -10911,7 +10828,7 @@ extern "C" void cMonitor_MONITOR_Create(void* bank, int a1, long id, void* a3, i
 void cSSXAudio::BeginScriptedDJLine()
 {
     mScriptedDJLine = 1;
-    cMonitor_MONITOR_Create(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+    cMonitor_MONITOR_Create(static_cast<cBankMonitor*>(this),
                             30000, D_004A36F0[0].v, 0, 0, 0, 0, 0);
 }
 #endif
@@ -10978,12 +10895,12 @@ void cSSXAudio::ScheduleDJOpening()
     if (mFirstTimeOnPeak == 0 && cBENewRaceInterface_newRace.cGamePath == 0) {
         if (IsAtHub() != 0) {
             cSSXAudio_SetLastMusicState(this, 13);
-            cMonitor_MONITOR_Create(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+            cMonitor_MONITOR_Create(static_cast<cBankMonitor*>(this),
                                     2, D_004A3650->v, 0, 2, 0, 0, 0);
         } else {
-            cBankMonitor* bankMonitor = &MusicSys.mpVStreamSys->mpVBankManager->BankMonitor;
+            cBankMonitor* bankMonitor = this;
             const sSndKey8* key = D_004A3650;
-            int songValue = cMusicSys_GetCurrentSongSedValue(&MusicSys);
+            int songValue = cMusicSys_GetCurrentSongSedValue(static_cast<cMusicSys*>(this));
             cMonitor_MONITOR_Create(bankMonitor, 2, key->v, 0, 4, songValue, 0, 0);
         }
     }
@@ -11003,8 +10920,8 @@ extern "C" void cSpeechSys_PurgeInstance(void*, int);
  */
 void cSSXAudio::StopSpeechForPkTrans()
 {
-    if (cMusicSys_GetSongTag((char*)&MusicSys) == kSONGTAG_PkTrans) {
-        cSpeechSys_PurgeInstance((char*)&SpeechSys, 0);
+    if (cMusicSys_GetSongTag((char*)static_cast<cMusicSys*>(this)) == kSONGTAG_PkTrans) {
+        cSpeechSys_PurgeInstance((char*)static_cast<cSpeechSys*>(this), 0);
     }
 }
 #endif
@@ -11036,7 +10953,7 @@ void operator_delete(int*);
 /**
  * Destroys a crowd sample list: frees its samples (tCrowdEventData_FreeSamples) and, with bit 0 of g++'s delete flag, the list itself.
  *
- * cCrowdSys__cCrowdSys runs it for each list.
+ * _$_9cCrowdSys runs it for each list.
  */
 tCrowdEventData::~tCrowdEventData()
 {
@@ -11247,30 +11164,30 @@ struct sCrowdVec {
 static inline void crowdBegin(void* vself, int a, int b, int closeOnEnd)
 {
     cBankSys* self = (cBankSys*)vself;
-    cBankManager* m = self->mpVBankManager;
-    cBankMonitor* s = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    s->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    s->mPosStatic[m->BankMonitor.mInst] = 0;
-    s->mBaseVol[m->BankMonitor.mInst] = s->mCurrent[m->BankMonitor.mInst].vol;
-    s->mVolControl[m->BankMonitor.mInst] = 0;
-    s->mCallback[m->BankMonitor.mInst] = 0;
-    s->mPtr[m->BankMonitor.mInst] = 0;
-    s->mViewport[m->BankMonitor.mInst] = 0;
-    s->mVanish[m->BankMonitor.mInst] = 0;
-    s->mRadius[m->BankMonitor.mInst] = 0;
-    s->mDelay[m->BankMonitor.mInst].mCount = 0;
-    s->mDelay[m->BankMonitor.mInst].mTime = 100;
-    s->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    s->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    s->mExternalVol[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    s->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    s->mMapToMaxVol[m->BankMonitor.mInst] = 0x7F;
-    s->mCloseOnEnd[m->BankMonitor.mInst] = closeOnEnd;
-    self->mBank[self->mpVBankManager->BankMonitor.mInst] = a;
-    self->mPatch[self->mpVBankManager->BankMonitor.mInst] = b;
+    cBankManager& m = *self;
+    cBankMonitor& s = m;
+    m.mInst++;
+    s.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    s.mPosStatic[m.mInst] = 0;
+    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+    s.mVolControl[m.mInst] = 0;
+    s.mCallback[m.mInst] = 0;
+    s.mPtr[m.mInst] = 0;
+    s.mViewport[m.mInst] = 0;
+    s.mVanish[m.mInst] = 0;
+    s.mRadius[m.mInst] = 0;
+    s.mDelay[m.mInst].mCount = 0;
+    s.mDelay[m.mInst].mTime = 100;
+    s.mDelay[m.mInst].mFeedback = 90;
+    s.mDelay[m.mInst].mLevel = 50;
+    s.mExternalVol[m.mInst] = 0;
+    s.mTwoPlayerPan[m.mInst] = 0;
+    s.mTwoPlayerSide[m.mInst] = 0;
+    s.mMapToMaxVol[m.mInst] = 0x7F;
+    s.mCloseOnEnd[m.mInst] = closeOnEnd;
+    self->mBank[self->mInst] = a;
+    self->mPatch[self->mInst] = b;
 }
 
 // The crowd sound object (sound/crowdsys.cpp in the prototype; member names from its asserts where known).
@@ -11406,40 +11323,40 @@ void cCrowdInstance_Update_c(sCrowd4E88* self)
             sCrowdVec* pos = &pCurrAmbientInfo->vec;
             pCurrAmbientInfo->vec = mean;
             sCrowdVoice* voiceInst
-                    = (sCrowdVoice*)cBankMonitor_BANKMONITOR_GetHandle(&gpCrowdSys->mpVBankManager->BankMonitor,
+                    = (sCrowdVoice*)gpCrowdSys->BANKMONITOR_GetHandle(
                     pCurrAmbientInfo->handle, 1);
             if (voiceInst == 0) {
                 crowdBegin((sSndSys69A0*)gpCrowdSys, self->mCrowdBank, pCurrAmbientInfo->key, 1);
                 {
-                    cBankManager* bankMgr = gpCrowdSys->mpVBankManager;
-                    bankMgr->BankMonitor.mPosition[bankMgr->BankMonitor.mInst] = (const t4Vector*)pos;
+                    cBankManager& bankMgr = *gpCrowdSys;
+                    bankMgr.mPosition[bankMgr.mInst] = (const t4Vector*)pos;
                 }
                 {
-                    cBankManager* bankMgr = gpCrowdSys->mpVBankManager;
-                    cBankMonitor* ss = &bankMgr->BankMonitor;
-                    ss->mBaseVol[bankMgr->BankMonitor.mInst] = best;
-                    ss->mCurrent[bankMgr->BankMonitor.mInst].vol = SND_MAX(0, SND_MIN(ss->mBaseVol[ss->mInst], 0x7F));
+                    cBankManager& bankMgr = *gpCrowdSys;
+                    cBankMonitor& ss = bankMgr;
+                    ss.mBaseVol[bankMgr.mInst] = best;
+                    ss.mCurrent[bankMgr.mInst].vol = SND_MAX(0, SND_MIN(ss.mBaseVol[ss.mInst], 0x7F));
                 }
                 {
-                    cBankManager* bankMgr = gpCrowdSys->mpVBankManager;
-                    bankMgr->BankMonitor.mVolControl[bankMgr->BankMonitor.mInst] = self->mpVolControl;
+                    cBankManager& bankMgr = *gpCrowdSys;
+                    bankMgr.mVolControl[bankMgr.mInst] = self->mpVolControl;
                 }
                 {
-                    cBankManager* bankMgr = gpCrowdSys->mpVBankManager;
-                    bankMgr->BankMonitor.mExternalVol[bankMgr->BankMonitor.mInst] = 1;
+                    cBankManager& bankMgr = *gpCrowdSys;
+                    bankMgr.mExternalVol[bankMgr.mInst] = 1;
                 }
-                OPTS_Callback(gpCrowdSys->mpVBankManager, D_004A3700_cb[0]);
+                ::OPTS_Callback(*gpCrowdSys, D_004A3700_cb[0]);
                 {
-                    cBankManager* bankMgr = gpCrowdSys->mpVBankManager;
-                    bankMgr->BankMonitor.mPtr[bankMgr->BankMonitor.mInst] = self;
-                }
-                {
-                    cBankManager* bankMgr = gpCrowdSys->mpVBankManager;
-                    bankMgr->BankMonitor.mCloseOnEnd[bankMgr->BankMonitor.mInst] = 0;
+                    cBankManager& bankMgr = *gpCrowdSys;
+                    bankMgr.mPtr[bankMgr.mInst] = self;
                 }
                 {
-                    cBankManager* bankMgr = gpCrowdSys->mpVBankManager;
-                    bankMgr->BankMonitor.mViewport[bankMgr->BankMonitor.mInst] = self->mViewPort;
+                    cBankManager& bankMgr = *gpCrowdSys;
+                    bankMgr.mCloseOnEnd[bankMgr.mInst] = 0;
+                }
+                {
+                    cBankManager& bankMgr = *gpCrowdSys;
+                    bankMgr.mViewport[bankMgr.mInst] = self->mViewPort;
                 }
                 pCurrAmbientInfo->handle = ((cBankSys*)gpCrowdSys)->SFX_End();
             } else {
@@ -11453,42 +11370,42 @@ void cCrowdInstance_Update_c(sCrowd4E88* self)
                 sCrowdVec* pos = &pCurrAmbientInfo->vec;
                 pCurrAmbientInfo->vec = chanPos[pCurrAmbientInfo->idx];
                 sCrowdVoice* voiceInst
-                        = (sCrowdVoice*)cBankMonitor_BANKMONITOR_GetHandle(&gpCrowdSys->mpVBankManager->BankMonitor,
+                        = (sCrowdVoice*)gpCrowdSys->BANKMONITOR_GetHandle(
                         pCurrAmbientInfo->handle, 1);
                 if (voiceInst == 0) {
                     crowdBegin((sSndSys69A0*)gpCrowdSys, self->mCrowdBank, pCurrAmbientInfo->key, 1);
                     {
-                        cBankManager* bankMgr = gpCrowdSys->mpVBankManager;
-                        bankMgr->BankMonitor.mPosition[bankMgr->BankMonitor.mInst] = (const t4Vector*)pos;
+                        cBankManager& bankMgr = *gpCrowdSys;
+                        bankMgr.mPosition[bankMgr.mInst] = (const t4Vector*)pos;
                     }
                     {
-                        cBankManager* bankMgr = gpCrowdSys->mpVBankManager;
-                        cBankMonitor* ss = &bankMgr->BankMonitor;
-                        ss->mBaseVol[bankMgr->BankMonitor.mInst] = chanDist[pCurrAmbientInfo->idx]
+                        cBankManager& bankMgr = *gpCrowdSys;
+                        cBankMonitor& ss = bankMgr;
+                        ss.mBaseVol[bankMgr.mInst] = chanDist[pCurrAmbientInfo->idx]
                                 + chanSum[pCurrAmbientInfo->idx];
-                        ss->mCurrent[bankMgr->BankMonitor.mInst].vol = SND_MAX(0, SND_MIN(ss->mBaseVol[ss->mInst],
+                        ss.mCurrent[bankMgr.mInst].vol = SND_MAX(0, SND_MIN(ss.mBaseVol[ss.mInst],
                                 0x7F));
                     }
                     {
-                        cBankManager* bankMgr = gpCrowdSys->mpVBankManager;
-                        bankMgr->BankMonitor.mVolControl[bankMgr->BankMonitor.mInst] = self->mpVolControl;
+                        cBankManager& bankMgr = *gpCrowdSys;
+                        bankMgr.mVolControl[bankMgr.mInst] = self->mpVolControl;
                     }
                     {
-                        cBankManager* bankMgr = gpCrowdSys->mpVBankManager;
-                        bankMgr->BankMonitor.mExternalVol[bankMgr->BankMonitor.mInst] = 1;
+                        cBankManager& bankMgr = *gpCrowdSys;
+                        bankMgr.mExternalVol[bankMgr.mInst] = 1;
                     }
                     {
-                        cBankManager* bankMgr = gpCrowdSys->mpVBankManager;
-                        bankMgr->BankMonitor.mViewport[bankMgr->BankMonitor.mInst] = self->mViewPort;
+                        cBankManager& bankMgr = *gpCrowdSys;
+                        bankMgr.mViewport[bankMgr.mInst] = self->mViewPort;
                     }
-                    OPTS_Callback(gpCrowdSys->mpVBankManager, D_004A3700_cb[0]);
+                    ::OPTS_Callback(*gpCrowdSys, D_004A3700_cb[0]);
                     {
-                        cBankManager* bankMgr = gpCrowdSys->mpVBankManager;
-                        bankMgr->BankMonitor.mPtr[bankMgr->BankMonitor.mInst] = self;
+                        cBankManager& bankMgr = *gpCrowdSys;
+                        bankMgr.mPtr[bankMgr.mInst] = self;
                     }
                     {
-                        cBankManager* bankMgr = gpCrowdSys->mpVBankManager;
-                        bankMgr->BankMonitor.mCloseOnEnd[bankMgr->BankMonitor.mInst] = 0;
+                        cBankManager& bankMgr = *gpCrowdSys;
+                        bankMgr.mCloseOnEnd[bankMgr.mInst] = 0;
                     }
                     pCurrAmbientInfo->handle = ((cBankSys*)gpCrowdSys)->SFX_End();
                 } else {
@@ -11501,7 +11418,7 @@ void cCrowdInstance_Update_c(sCrowd4E88* self)
     int outB = 0x1000;
     if (self->state != 0) {
         cCrowdSys* sys = gpCrowdSys;
-        sCrowdVt4E88* vt = (sCrowdVt4E88*)((void*)sys->mVtbl);
+        sCrowdVt4E88* vt = (sCrowdVt4E88*)VPTR_AT(sys, BANKSYS_VPTR);
         int anticipateLevel = vt[2].fn(vthis(sys, vt[2]), self->mViewPort, &outA, &outB);
         if (anticipateLevel == 1 || anticipateLevel == 2) {
             self->mCurrentCheer = anticipateLevel;
@@ -11512,26 +11429,26 @@ void cCrowdInstance_Update_c(sCrowd4E88* self)
             if (cheerSample != 0) {
                 cMidiSys_OpenMidiOpts_c((sSndSys69A0*)gpCrowdSys, self->mCrowdBank, cheerSample);
                 {
-                    cBankManager* bankMgr = gpCrowdSys->mpVBankManager;
-                    bankMgr->BankMonitor.mPosition[bankMgr->BankMonitor.mInst] = (const t4Vector*)&self->vec10;
+                    cBankManager& bankMgr = *gpCrowdSys;
+                    bankMgr.mPosition[bankMgr.mInst] = (const t4Vector*)&self->vec10;
                 }
                 {
-                    cBankManager* bankMgr = gpCrowdSys->mpVBankManager;
-                    cBankMonitor* ss = &bankMgr->BankMonitor;
-                    ss->mBaseVol[bankMgr->BankMonitor.mInst] = best * outB >> 12;
-                    ss->mCurrent[bankMgr->BankMonitor.mInst].vol = SND_MAX(0, SND_MIN(ss->mBaseVol[ss->mInst], 0x7F));
+                    cBankManager& bankMgr = *gpCrowdSys;
+                    cBankMonitor& ss = bankMgr;
+                    ss.mBaseVol[bankMgr.mInst] = best * outB >> 12;
+                    ss.mCurrent[bankMgr.mInst].vol = SND_MAX(0, SND_MIN(ss.mBaseVol[ss.mInst], 0x7F));
                 }
                 {
-                    cBankManager* bankMgr = gpCrowdSys->mpVBankManager;
-                    bankMgr->BankMonitor.mVolControl[bankMgr->BankMonitor.mInst] = self->mpVolControl;
+                    cBankManager& bankMgr = *gpCrowdSys;
+                    bankMgr.mVolControl[bankMgr.mInst] = self->mpVolControl;
                 }
                 {
-                    cBankManager* bankMgr = gpCrowdSys->mpVBankManager;
-                    bankMgr->BankMonitor.mExternalVol[bankMgr->BankMonitor.mInst] = 1;
+                    cBankManager& bankMgr = *gpCrowdSys;
+                    bankMgr.mExternalVol[bankMgr.mInst] = 1;
                 }
                 {
-                    cBankManager* bankMgr = gpCrowdSys->mpVBankManager;
-                    bankMgr->BankMonitor.mViewport[bankMgr->BankMonitor.mInst] = self->mViewPort;
+                    cBankManager& bankMgr = *gpCrowdSys;
+                    bankMgr.mViewport[bankMgr.mInst] = self->mViewPort;
                 }
                 self->handle = cMidiSys_PlayMidi_c((sSndSys69A0*)gpCrowdSys);
                 if (self->handle >= 0) {
@@ -11542,7 +11459,7 @@ void cCrowdInstance_Update_c(sCrowd4E88* self)
     }
     if (self->handle >= 0) {
         sCrowdVoice* voiceInst
-                = (sCrowdVoice*)cBankMonitor_BANKMONITOR_GetHandle(&gpCrowdSys->mpVBankManager->BankMonitor,
+                = (sCrowdVoice*)gpCrowdSys->BANKMONITOR_GetHandle(
                 self->handle, 2);
         if (voiceInst == 0) {
             ((cCrowdInstance*)self)->StopCheer();
@@ -11672,66 +11589,66 @@ int cCrowdInstance::AddObject(cBankMonitor* objectOpts, int key)
         } while (groupIndex < 3);
         found->pInfo->averagePos = *((t4Vector*)found->pCrowdObjectPos);
         cCrowdSys* sys = gpCrowdSys;
-        cBankManager* bankMgr = (cBankManager*)sys->mpVBankManager;
+        cBankManager& bankMgr = *sys;
         int crowdBank = mCrowdBank;
-        cBankMonitor* playOpts = &bankMgr->BankMonitor;
-        bankMgr->BankMonitor.mInst++;
-        playOpts->mCurrent[bankMgr->BankMonitor.mInst] = bankMgr->BankMonitor.mDefault;
-        bankMgr->BankMonitor.mPosition[bankMgr->BankMonitor.mInst] = 0;
-        playOpts->mPosStatic[bankMgr->BankMonitor.mInst] = 0;
-        playOpts->mBaseVol[bankMgr->BankMonitor.mInst] = playOpts->mCurrent[bankMgr->BankMonitor.mInst].vol;
-        playOpts->mVolControl[bankMgr->BankMonitor.mInst] = 0;
-        playOpts->mCallback[bankMgr->BankMonitor.mInst] = 0;
-        playOpts->mPtr[bankMgr->BankMonitor.mInst] = 0;
-        playOpts->mViewport[bankMgr->BankMonitor.mInst] = 0;
-        playOpts->mVanish[bankMgr->BankMonitor.mInst] = 0;
-        playOpts->mRadius[bankMgr->BankMonitor.mInst] = 0;
-        playOpts->mDelay[bankMgr->BankMonitor.mInst].mCount = 0;
-        playOpts->mDelay[bankMgr->BankMonitor.mInst].mTime = 100;
-        playOpts->mDelay[bankMgr->BankMonitor.mInst].mFeedback = 90;
-        playOpts->mDelay[bankMgr->BankMonitor.mInst].mLevel = 50;
-        playOpts->mExternalVol[bankMgr->BankMonitor.mInst] = 0;
-        playOpts->mTwoPlayerPan[bankMgr->BankMonitor.mInst] = 0;
-        playOpts->mTwoPlayerSide[bankMgr->BankMonitor.mInst] = 0;
-        playOpts->mMapToMaxVol[bankMgr->BankMonitor.mInst] = 0x7F;
-        playOpts->mCloseOnEnd[bankMgr->BankMonitor.mInst] = 1;
-        sys->mBank[((cBankManager*)sys->mpVBankManager)->BankMonitor.mInst] = crowdBank;
-        sys->mPatch[((cBankManager*)sys->mpVBankManager)->BankMonitor.mInst] = key;
+        cBankMonitor& playOpts = bankMgr;
+        bankMgr.mInst++;
+        playOpts.mCurrent[bankMgr.mInst] = bankMgr.mDefault;
+        bankMgr.mPosition[bankMgr.mInst] = 0;
+        playOpts.mPosStatic[bankMgr.mInst] = 0;
+        playOpts.mBaseVol[bankMgr.mInst] = playOpts.mCurrent[bankMgr.mInst].vol;
+        playOpts.mVolControl[bankMgr.mInst] = 0;
+        playOpts.mCallback[bankMgr.mInst] = 0;
+        playOpts.mPtr[bankMgr.mInst] = 0;
+        playOpts.mViewport[bankMgr.mInst] = 0;
+        playOpts.mVanish[bankMgr.mInst] = 0;
+        playOpts.mRadius[bankMgr.mInst] = 0;
+        playOpts.mDelay[bankMgr.mInst].mCount = 0;
+        playOpts.mDelay[bankMgr.mInst].mTime = 100;
+        playOpts.mDelay[bankMgr.mInst].mFeedback = 90;
+        playOpts.mDelay[bankMgr.mInst].mLevel = 50;
+        playOpts.mExternalVol[bankMgr.mInst] = 0;
+        playOpts.mTwoPlayerPan[bankMgr.mInst] = 0;
+        playOpts.mTwoPlayerSide[bankMgr.mInst] = 0;
+        playOpts.mMapToMaxVol[bankMgr.mInst] = 0x7F;
+        playOpts.mCloseOnEnd[bankMgr.mInst] = 1;
+        sys->mBank[sys->mInst] = crowdBank;
+        sys->mPatch[sys->mInst] = key;
         {
             cCrowdSys* crowdSys = gpCrowdSys;
-            ((cBankManager*)crowdSys->mpVBankManager)->BankMonitor.mPosition[
-                    ((cBankManager*)crowdSys->mpVBankManager)->BankMonitor.mInst] = &found->pInfo->averagePos;
-            cBankManager* curBankMgr = (cBankManager*)crowdSys->mpVBankManager;
-            cBankMonitor* ss = &curBankMgr->BankMonitor;
-            ss->mBaseVol[curBankMgr->BankMonitor.mInst] = found->loudness;
-            ss->mCurrent[curBankMgr->BankMonitor.mInst].vol = SND_5D08_MAX(0, SND_5D08_MIN(ss->mBaseVol[ss->mInst],
+            crowdSys->mPosition[
+                    crowdSys->mInst] = &found->pInfo->averagePos;
+            cBankManager& curBankMgr = *crowdSys;
+            cBankMonitor& ss = curBankMgr;
+            ss.mBaseVol[curBankMgr.mInst] = found->loudness;
+            ss.mCurrent[curBankMgr.mInst].vol = SND_5D08_MAX(0, SND_5D08_MIN(ss.mBaseVol[ss.mInst],
                     0x7F));
         }
         {
-            cBankManager* curBankMgr = (cBankManager*)gpCrowdSys->mpVBankManager;
-            curBankMgr->BankMonitor.mVolControl[curBankMgr->BankMonitor.mInst] = mpVolControl;
+            cBankManager& curBankMgr = *gpCrowdSys;
+            curBankMgr.mVolControl[curBankMgr.mInst] = mpVolControl;
         }
         {
-            cBankManager* curBankMgr = (cBankManager*)gpCrowdSys->mpVBankManager;
-            curBankMgr->BankMonitor.mExternalVol[curBankMgr->BankMonitor.mInst] = 1;
+            cBankManager& curBankMgr = *gpCrowdSys;
+            curBankMgr.mExternalVol[curBankMgr.mInst] = 1;
         }
         {
-            cBankManager* curBankMgr = (cBankManager*)gpCrowdSys->mpVBankManager;
-            curBankMgr->BankMonitor.mViewport[curBankMgr->BankMonitor.mInst] = mViewPort;
+            cBankManager& curBankMgr = *gpCrowdSys;
+            curBankMgr.mViewport[curBankMgr.mInst] = mViewPort;
         }
         {
-            cBankManager* curBankMgr = (cBankManager*)gpCrowdSys->mpVBankManager;
+            cBankManager& curBankMgr = *gpCrowdSys;
             tSndCallback k = D_004A3700_5D08[0];
-            cBankMonitor* callbackOpts = &curBankMgr->BankMonitor;
-            callbackOpts->mCallback[curBankMgr->BankMonitor.mInst] = k;
+            cBankMonitor& callbackOpts = curBankMgr;
+            callbackOpts.mCallback[curBankMgr.mInst] = k;
         }
         {
-            cBankManager* curBankMgr = (cBankManager*)gpCrowdSys->mpVBankManager;
-            curBankMgr->BankMonitor.mPtr[curBankMgr->BankMonitor.mInst] = this;
+            cBankManager& curBankMgr = *gpCrowdSys;
+            curBankMgr.mPtr[curBankMgr.mInst] = this;
         }
         {
-            cBankManager* curBankMgr = (cBankManager*)gpCrowdSys->mpVBankManager;
-            curBankMgr->BankMonitor.mCloseOnEnd[curBankMgr->BankMonitor.mInst] = 0;
+            cBankManager& curBankMgr = *gpCrowdSys;
+            curBankMgr.mCloseOnEnd[curBankMgr.mInst] = 0;
         }
         found->pInfo->handle = ((cBankSys*)gpCrowdSys)->SFX_End();
     }
@@ -11785,7 +11702,7 @@ void cCrowdInstance::RemoveObject(int idx, float fade)
     self->ent[idx].v = 0;
     if (--ambientInfo->refs == 0) {
         if (ambientInfo->id >= 0) {
-            cBankMonitor_BANKMONITOR_StopHandle(&gpCrowdSys->mpVBankManager->BankMonitor, ambientInfo->id, 1, fade);
+            gpCrowdSys->BANKMONITOR_StopHandle(ambientInfo->id, 1, fade);
         }
         ambientInfo->id = -1;
         ambientInfo->sampleID = -1;
@@ -11796,7 +11713,7 @@ void cCrowdInstance::RemoveObject(int idx, float fade)
     if (self->vol > 0.25f) self->vol = 0.25f;
     if (self->id >= 0) {
         if (fade == 0.0f) {
-            cBankMonitor_BANKMONITOR_StopHandle(&gpCrowdSys->mpVBankManager->BankMonitor, self->id, 2, fade);
+            gpCrowdSys->BANKMONITOR_StopHandle(self->id, 2, fade);
         }
         self->id = -1;
         if (self->state == 2) self->state = 1;
@@ -11870,17 +11787,17 @@ void cCrowdInstance::PlayTrickCheer(int idx)
     int cheerSample = tCrowdEventData_GetRandomSample((sSndRandList*)crowdData);
     if (cheerSample == 0) return;
     cMidiSys_OpenMidiOpts((char**)gpCrowdSys, mCrowdBank, cheerSample);
-    cBankManager* posMgr = gpCrowdSys->mpVBankManager;
-    posMgr->BankMonitor.mPosition[posMgr->BankMonitor.mInst] = &mCrowdPos;
-    cBankManager* volMgr = gpCrowdSys->mpVBankManager;
-    crowdOptsSetVol64A0(&volMgr->BankMonitor, volMgr->BankMonitor.mInst, mLoudness);
-    crowdOptsUpdate64A0(&volMgr->BankMonitor, volMgr->BankMonitor.mInst);
-    cBankManager* ctlMgr = gpCrowdSys->mpVBankManager;
-    ctlMgr->BankMonitor.mVolControl[ctlMgr->BankMonitor.mInst] = mpVolControl;
-    cBankManager* extMgr = gpCrowdSys->mpVBankManager;
-    extMgr->BankMonitor.mExternalVol[extMgr->BankMonitor.mInst] = 1;
-    cBankManager* viewMgr = gpCrowdSys->mpVBankManager;
-    viewMgr->BankMonitor.mViewport[viewMgr->BankMonitor.mInst] = mViewPort;
+    cBankManager& posMgr = *gpCrowdSys;
+    posMgr.mPosition[posMgr.mInst] = &mCrowdPos;
+    cBankManager& volMgr = *gpCrowdSys;
+    crowdOptsSetVol64A0(&volMgr, volMgr.mInst, mLoudness);
+    crowdOptsUpdate64A0(&volMgr, volMgr.mInst);
+    cBankManager& ctlMgr = *gpCrowdSys;
+    ctlMgr.mVolControl[ctlMgr.mInst] = mpVolControl;
+    cBankManager& extMgr = *gpCrowdSys;
+    extMgr.mExternalVol[extMgr.mInst] = 1;
+    cBankManager& viewMgr = *gpCrowdSys;
+    viewMgr.mViewport[viewMgr.mInst] = mViewPort;
     mCheerHandle = cMidiSys_PlayMidi((char**)gpCrowdSys);
     mCurrentCheer = idx + 1;
 }
@@ -11927,17 +11844,17 @@ void cCrowdInstance::PlayFallCheer(int idx)
     int cheerSample = tCrowdEventData_GetRandomSample((sSndRandList*)&crowdData->mFall);
     if (cheerSample == 0) return;
     cMidiSys_OpenMidiOpts((char**)gpCrowdSys, mCrowdBank, cheerSample);
-    cBankManager* posMgr = gpCrowdSys->mpVBankManager;
-    posMgr->BankMonitor.mPosition[posMgr->BankMonitor.mInst] = &mCrowdPos;
-    cBankManager* volMgr = gpCrowdSys->mpVBankManager;
-    crowdOptsSetVol6648(&volMgr->BankMonitor, volMgr->BankMonitor.mInst, mLoudness);
-    crowdOptsUpdate6648(&volMgr->BankMonitor, volMgr->BankMonitor.mInst);
-    cBankManager* ctlMgr = gpCrowdSys->mpVBankManager;
-    ctlMgr->BankMonitor.mVolControl[ctlMgr->BankMonitor.mInst] = mpVolControl;
-    cBankManager* extMgr = gpCrowdSys->mpVBankManager;
-    extMgr->BankMonitor.mExternalVol[extMgr->BankMonitor.mInst] = 1;
-    cBankManager* viewMgr = gpCrowdSys->mpVBankManager;
-    viewMgr->BankMonitor.mViewport[viewMgr->BankMonitor.mInst] = mViewPort;
+    cBankManager& posMgr = *gpCrowdSys;
+    posMgr.mPosition[posMgr.mInst] = &mCrowdPos;
+    cBankManager& volMgr = *gpCrowdSys;
+    crowdOptsSetVol6648(&volMgr, volMgr.mInst, mLoudness);
+    crowdOptsUpdate6648(&volMgr, volMgr.mInst);
+    cBankManager& ctlMgr = *gpCrowdSys;
+    ctlMgr.mVolControl[ctlMgr.mInst] = mpVolControl;
+    cBankManager& extMgr = *gpCrowdSys;
+    extMgr.mExternalVol[extMgr.mInst] = 1;
+    cBankManager& viewMgr = *gpCrowdSys;
+    viewMgr.mViewport[viewMgr.mInst] = mViewPort;
     mCheerHandle = cMidiSys_PlayMidi((char**)gpCrowdSys);
     mCurrentCheer = ~idx;
 }
@@ -11994,7 +11911,7 @@ void cCrowdInstance::StopCheer()
     }
     mCheerState = 0;
     if (mCheerHandle >= 0) {
-        cBankMonitor_BANKMONITOR_StopHandle(&gpCrowdSys->mpVBankManager->BankMonitor, mCheerHandle, 2, 0.0f);
+        gpCrowdSys->BANKMONITOR_StopHandle(mCheerHandle, 2, 0.0f);
         mCheerHandle = -1;
     }
 }
@@ -12052,170 +11969,45 @@ INCLUDE_ASM("sound/soundsys", cCrowdSys_cCrowdSys);
 #ifdef SKIP_ASM
 extern "C" void* cSoundSys_cSoundSys(void* self, int heap);
 extern "C" void* cBankManager_cBankManager(void* self, int embedded, int count, int heap);
-extern "C" char* cMidiSys_cMidiSys(cMidiSys* self, int embedded, int count, int heap);
 extern "C" void* __15tCrowdEventData(tCrowdEventData* self);
-
-struct sSnd69VtEnt {
-    short delta;
-    short index;
-    void* fn;
-};
-struct sSnd69Vt4 {
-    sSnd69VtEnt e[4];
-} __attribute__((aligned(8)));
-struct sSnd69Vt7 {
-    sSnd69VtEnt e[7];
-} __attribute__((aligned(8)));
-
-struct sSnd69List {
-    char pad0[0x18];
-    sSnd69List() { __15tCrowdEventData((tCrowdEventData*)(this)); }
-};
-struct sSnd69Ent {
-    sSnd69List a;
-    sSnd69List b;
-    sSnd69List c;
-    float f48;
-    float f4C;
-    int f50;
-    void* operator new[](unsigned int, void* p) { return p; }
-};
 
 extern char cCrowdSys_vtbl[];
 extern char cBankMonitor_vtbl[];
-extern const sSnd69Vt4 cCrowdSys_cSoundSys_vtbl_69 __asm__("cCrowdSys_cSoundSys_vtbl");
-// A complete cCrowdSys (the in-charge ctor builds it): g++ 2.95 puts the virtual bases after the non-virtual part.
-struct cCrowdSysComplete {
-    cCrowdSys mCrowdSys;         // 0x000
-    cSoundSys mSoundSys;         // 0x118
-    cBankManager mBankManager;   // 0x120
-};
-extern const sSnd69Vt7 cCrowdSys_cBankManager_vtbl_69 __asm__("cCrowdSys_cBankManager_vtbl");
-
 
 /**
  * Constructs the crowd sound system.
  *
- * When @p embedded is set (a complete object) it builds the virtual bases first: cSoundSys at +0x118 and cBankManager
- * at +0x120. Then constructs the cMidiSys base (cMidiSys_cMidiSys), installs the cCrowdSys vtables (cCrowdSys_vtbl at
- * mVtbl, cCrowdSys_cSoundSys_vtbl / cCrowdSys_cBankManager_vtbl in the virtual bases, adjusted on the stack when not in charge), clears mNumInstances
- * and mpCrowdInstances, constructs the three tCrowdData sample lists (mCrowdData) and stores itself in gpCrowdSys.
+ * Builds the cMidiSys base (and, in a complete cCrowdSys, the virtual bases cSoundSys at +0x118 and cBankManager at
+ * +0x120: g++ 2.95 does that and the vtable fix-up itself), starts with no crowd instances, constructs the three
+ * tCrowdData sample lists (mCrowdData) and stores itself in gpCrowdSys.
  *
- * @param embedded  g++ in-charge flag: nonzero when the virtual bases are built here (the complete object)
- * @param count  maximum number of banks (On Tour MaxBanks of the base constructors)
+ * @param count       maximum number of banks (On Tour MaxBanks of the base constructors)
  * @param maxStreams  not used
- * @param heap  audio mode (On Tour eSOUNDDEF_MODE audioMode), passed to the base constructors
- * @return @p self
+ * @param audioMode   the audio mode (On Tour eSOUNDDEF_MODE), passed to the base constructors
  */
-// PORT: hand-expanded g++ 2.95 virtual-base ctor (vtable upcast-offset fixup on stack copies).
-extern "C" char* cCrowdSys_cCrowdSys(cCrowdSys* self, int embedded, int count, int maxStreams, int heap)
+cCrowdSys::cCrowdSys(int count, int maxStreams, int audioMode)
+    : cSoundSys(audioMode), cBankManager(count, audioMode), cMidiSys(count, audioMode), mNumInstances(0),
+      mpCrowdInstances(0)
 {
-    if (embedded) {
-        cCrowdSysComplete* complete = (cCrowdSysComplete*)self;
-        cSoundSys* soundSys = &complete->mSoundSys;
-        self->mpVBankManager = &complete->mBankManager;
-        complete->mBankManager.BankMonitor.mpVSoundSys = soundSys;
-        cSoundSys_cSoundSys(soundSys, heap);
-        cBankManager_cBankManager(self->mpVBankManager, 0, count, heap);
-    }
-    cMidiSys_cMidiSys((cMidiSys*)self, 0, count, heap);
-    VPTR_OF(cSoundSys, self->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&cCrowdSys_cSoundSys_vtbl_69;
-    self->mpVBankManager->BankMonitor.mVtbl = (void**)cBankMonitor_vtbl;
-    self->mpVBankManager->mVtbl = (void**)&cCrowdSys_cBankManager_vtbl_69;
-    if (!embedded) {
-        sSnd69Vt4 soundSysVtbl = cCrowdSys_cSoundSys_vtbl_69;
-        VPTR_OF(cSoundSys, self->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&soundSysVtbl;
-        char* soundSysBase = (char*)self->mpVBankManager->BankMonitor.mpVSoundSys - 0x118;
-        int adj1 = ((char*)self) - soundSysBase;
-        soundSysVtbl.e[1].delta = cCrowdSys_cSoundSys_vtbl_69.e[1].delta + adj1;
-        sSnd69Vt7 bankMgrVtbl = cCrowdSys_cBankManager_vtbl_69;
-        self->mpVBankManager->mVtbl = (void**)&bankMgrVtbl;
-        char* bankMgrBase = (char*)self->mpVBankManager - 0x120;
-        int adj2 = ((char*)self) - bankMgrBase;
-        bankMgrVtbl.e[1].delta = cCrowdSys_cBankManager_vtbl_69.e[1].delta + adj2;
-    }
-    self->mVtbl = (void**)cCrowdSys_vtbl;
-    self->mNumInstances = 0;
-    self->mpCrowdInstances = 0;
-    new ((char*)&self->mCrowdData[0]) sSnd69Ent[3];
-    gpCrowdSys = (cCrowdSys*)((char**)self);
-    return ((char*)self);
+    gpCrowdSys = this;
 }
 #endif
 
 //100%
-INCLUDE_ASM("sound/soundsys", cCrowdSys__cCrowdSys);
+INCLUDE_ASM("sound/soundsys", _$_9cCrowdSys);
 #ifdef SKIP_ASM
-extern "C" void cBankManager__cBankManager(void* self, int flags);
-extern "C" void cSoundSys__cSoundSys(void* self, int flags) __asm__("_$_9cSoundSys");
 void operator_delete(int*);
-extern "C" void _$_15tCrowdEventData(tCrowdEventData* self, int flags);
-extern "C" void cCrowdSys_Shutdown(cCrowdSys* self);
-extern "C" void cMidiSys__cMidiSys(cMidiSys* self, int flags);
-
-struct sSnd6BVtEnt {
-    short delta;
-    short index;
-    void* fn;
-};
-struct sSnd6BVt4 {
-    sSnd6BVtEnt e[4];
-} __attribute__((aligned(8)));
-struct sSnd6BVt7 {
-    sSnd6BVtEnt e[7];
-} __attribute__((aligned(8)));
-
-extern char cCrowdSys_vtbl[];
-extern char cBankMonitor_vtbl[];
-extern const sSnd6BVt4 cCrowdSys_cSoundSys_vtbl_6B __asm__("cCrowdSys_cSoundSys_vtbl");
-extern const sSnd6BVt7 cCrowdSys_cBankManager_vtbl_6B __asm__("cCrowdSys_cBankManager_vtbl");
 
 /**
- * Destroys the crowd sound system.
+ * Destroys the crowd sound system: releases the crowd instances and sample banks (Shutdown) and clears gpCrowdSys.
  *
- * Re-installs the cCrowdSys vtables, releases the crowd instances and sample banks (cCrowdSys_Shutdown), clears gpCrowdSys,
- * destroys the three tCrowdData sample lists in reverse order (tCrowdEventData::~tCrowdEventData), runs the cMidiSys base destructor
- * cMidiSys__cMidiSys, destroys the virtual bases (cBankManager, cSoundSys) when bit 1 of @p flags is set and frees the
- * object when bit 0 is set.
- *
- * @param flags  destructor flags: bit 1 destroys the virtual bases, bit 0 frees the object
+ * g++ 2.95 then destroys the three tCrowdData sample lists in reverse order (tCrowdEventData::~tCrowdEventData), runs
+ * the cMidiSys base destructor and, for a complete object, destroys the virtual bases (cBankManager, cSoundSys).
  */
-// PORT: hand-expanded g++ 2.95 virtual-base dtor (vtable upcast-offset fixup on stack copies).
-extern "C" void cCrowdSys__cCrowdSys(cCrowdSys* self, int flags)
+cCrowdSys::~cCrowdSys()
 {
-    self->mVtbl = (void**)cCrowdSys_vtbl;
-    VPTR_OF(cSoundSys, self->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&cCrowdSys_cSoundSys_vtbl_6B;
-    self->mpVBankManager->BankMonitor.mVtbl = (void**)cBankMonitor_vtbl;
-    self->mpVBankManager->mVtbl = (void**)&cCrowdSys_cBankManager_vtbl_6B;
-    if (flags == 0) {
-        sSnd6BVt4 soundSysVtbl = cCrowdSys_cSoundSys_vtbl_6B;
-        VPTR_OF(cSoundSys, self->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&soundSysVtbl;
-        char* soundSysBase = (char*)self->mpVBankManager->BankMonitor.mpVSoundSys - 0x118;
-        int adj1 = ((char*)self) - soundSysBase;
-        soundSysVtbl.e[1].delta = cCrowdSys_cSoundSys_vtbl_6B.e[1].delta + adj1;
-        sSnd6BVt7 bankMgrVtbl = cCrowdSys_cBankManager_vtbl_6B;
-        self->mpVBankManager->mVtbl = (void**)&bankMgrVtbl;
-        char* bankMgrBase = (char*)self->mpVBankManager - 0x120;
-        int adj2 = ((char*)self) - bankMgrBase;
-        bankMgrVtbl.e[1].delta = cCrowdSys_cBankManager_vtbl_6B.e[1].delta + adj2;
-    }
-    self->Shutdown();
+    Shutdown();
     gpCrowdSys = 0;
-    if (self->mCrowdData != 0) {
-        tCrowdData* crowdEntry = self->mCrowdData + 3;
-        while (self->mCrowdData != crowdEntry) {
-            crowdEntry--;
-            _$_15tCrowdEventData(&crowdEntry->mAnticipate, 2);
-            _$_15tCrowdEventData(&crowdEntry->mFall, 2);
-            _$_15tCrowdEventData(&crowdEntry->mTrick, 2);
-        }
-    }
-    cMidiSys__cMidiSys((cMidiSys*)self, 0);
-    if (flags & 2) {
-        cBankManager__cBankManager(self->mpVBankManager, 0);
-        cSoundSys__cSoundSys(self->mpVBankManager->BankMonitor.mpVSoundSys, 0);
-    }
-    if (flags & 1) operator_delete((int*)self);
 }
 #endif
 
@@ -12316,7 +12108,7 @@ extern "C" void _$_14cCrowdInstance(cCrowdInstance* p, int flags);
  * Calls cCrowdSys_RemoveAllObjects, destroys each instance from the last one down (cCrowdInstance::~cCrowdInstance(.., 0)), frees the array
  * (cMemMan_free at its -0x10 header) and clears mpCrowdInstances and mNumInstances, then clears every intensity's
  * mAttack, mDecay, mMaxBend and its ANTICIPATE, FALL and TRICK lists (tCrowdEventData_FreeSamples). cSSXAudio_InGamePurge and
- * cCrowdSys__cCrowdSys call it.
+ * _$_9cCrowdSys call it.
  */
 void cCrowdSys::Shutdown()
 {
@@ -12594,27 +12386,27 @@ struct sSnd7468Pair {
 extern "C" void cCrowdSys_OpenObjectOpts(char** sys)
 {
     cBankManager* bankMgr = *(cBankManager**)sys;
-    cBankMonitor* playOpts = &bankMgr->BankMonitor;
-    bankMgr->BankMonitor.mInst++;
-    playOpts->mCurrent[bankMgr->BankMonitor.mInst] = playOpts->mDefault;
-    bankMgr->BankMonitor.mPosition[bankMgr->BankMonitor.mInst] = 0;
-    playOpts->mPosStatic[bankMgr->BankMonitor.mInst] = 0;
-    playOpts->mBaseVol[bankMgr->BankMonitor.mInst] = playOpts->mCurrent[bankMgr->BankMonitor.mInst].vol;
-    playOpts->mVolControl[bankMgr->BankMonitor.mInst] = 0;
-    playOpts->mCallback[bankMgr->BankMonitor.mInst] = 0;
-    playOpts->mPtr[bankMgr->BankMonitor.mInst] = 0;
-    playOpts->mViewport[bankMgr->BankMonitor.mInst] = 0;
-    playOpts->mVanish[bankMgr->BankMonitor.mInst] = 0;
-    playOpts->mRadius[bankMgr->BankMonitor.mInst] = 0;
-    playOpts->mDelay[bankMgr->BankMonitor.mInst].mCount = 0;
-    playOpts->mDelay[bankMgr->BankMonitor.mInst].mTime = 100;
-    playOpts->mDelay[bankMgr->BankMonitor.mInst].mFeedback = 90;
-    playOpts->mDelay[bankMgr->BankMonitor.mInst].mLevel = 50;
-    playOpts->mExternalVol[bankMgr->BankMonitor.mInst] = 0;
-    playOpts->mTwoPlayerPan[bankMgr->BankMonitor.mInst] = 0;
-    playOpts->mTwoPlayerSide[bankMgr->BankMonitor.mInst] = 0;
-    playOpts->mMapToMaxVol[bankMgr->BankMonitor.mInst] = 0x7F;
-    playOpts->mCloseOnEnd[bankMgr->BankMonitor.mInst] = 1;
+    cBankMonitor& playOpts = *bankMgr;
+    bankMgr->mInst++;
+    playOpts.mCurrent[bankMgr->mInst] = playOpts.mDefault;
+    bankMgr->mPosition[bankMgr->mInst] = 0;
+    playOpts.mPosStatic[bankMgr->mInst] = 0;
+    playOpts.mBaseVol[bankMgr->mInst] = playOpts.mCurrent[bankMgr->mInst].vol;
+    playOpts.mVolControl[bankMgr->mInst] = 0;
+    playOpts.mCallback[bankMgr->mInst] = 0;
+    playOpts.mPtr[bankMgr->mInst] = 0;
+    playOpts.mViewport[bankMgr->mInst] = 0;
+    playOpts.mVanish[bankMgr->mInst] = 0;
+    playOpts.mRadius[bankMgr->mInst] = 0;
+    playOpts.mDelay[bankMgr->mInst].mCount = 0;
+    playOpts.mDelay[bankMgr->mInst].mTime = 100;
+    playOpts.mDelay[bankMgr->mInst].mFeedback = 90;
+    playOpts.mDelay[bankMgr->mInst].mLevel = 50;
+    playOpts.mExternalVol[bankMgr->mInst] = 0;
+    playOpts.mTwoPlayerPan[bankMgr->mInst] = 0;
+    playOpts.mTwoPlayerSide[bankMgr->mInst] = 0;
+    playOpts.mMapToMaxVol[bankMgr->mInst] = 0x7F;
+    playOpts.mCloseOnEnd[bankMgr->mInst] = 1;
 }
 #endif
 
@@ -12638,13 +12430,14 @@ int cCrowdSys::AddObject(int ambientPatch)
     if (crowdInstance == 0) {
         return -1;
     }
-    cBankMonitor* bankMonitor = &mpVBankManager->BankMonitor;
-    int packedId = cCrowdInstance_AddObject(&crowdInstance[bankMonitor->mViewport[bankMonitor->mInst]], bankMonitor, ambientPatch);
+    cBankMonitor& bankMonitor = *static_cast<cBankManager*>(this);
+    int packedId = cCrowdInstance_AddObject(&crowdInstance[bankMonitor.mViewport[bankMonitor.mInst]], &bankMonitor,
+            ambientPatch);
     if (packedId >= 0) {
-        cBankMonitor* monitor = &mpVBankManager->BankMonitor;
-        packedId = (packedId << 8) | monitor->mViewport[monitor->mInst];
+        cBankMonitor& monitor = *static_cast<cBankManager*>(this);
+        packedId = (packedId << 8) | monitor.mViewport[monitor.mInst];
     }
-    mpVBankManager->BankMonitor.mInst--;
+    mInst--;
     return packedId;
 }
 #endif
@@ -12669,10 +12462,10 @@ void cCrowdSys::RemoveAllObjects()
     for (int i = 0; i < mNumInstances; i++) {
         mpCrowdInstances[i].RemoveAllObjects(0.0f);
     }
-    cBankManager* bankManager = mpVBankManager;
-    sVEntry<void(void*, long)>* vt = (sVEntry<void(void*, long)>*)bankManager->BankMonitor.mVtbl;
-    cBankMonitor* monitor = &bankManager->BankMonitor;
-    vt[3].fn(vthis(monitor, vt[3]), D_004A3700->v);
+    cBankManager* bankManager = this;
+    sVEntry<void(void*, long)>* vt = (sVEntry<void(void*, long)>*)VPTR_AT(bankManager, BANKMANAGER_MONITOR_VPTR);
+    cBankMonitor& monitor = *bankManager;
+    vt[3].fn(vthis(&monitor, vt[3]), D_004A3700->v);
 }
 #endif
 
@@ -13239,146 +13032,51 @@ INCLUDE_ASM("sound/soundsys", cMidiSys_cMidiSys);
 #ifdef SKIP_ASM
 extern "C" void* cSoundSys_cSoundSys(void* self, int heap);
 extern "C" void* cBankManager_cBankManager(void* self, int embedded, int count, int heap);
-extern "C" char* cBankSys_cBankSys(cBankSys* self, int embedded, int count, int heap);
 extern "C" void SNDmidiinit();
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
-struct sSndCtVtEnt {
-    short delta;
-    short index;
-    void* fn;
-};
-struct sSndCtVt4 {
-    sSndCtVtEnt e[4];
-} __attribute__((aligned(8)));
-struct sSndCtVt7 {
-    sSndCtVtEnt e[7];
-} __attribute__((aligned(8)));
-
 extern char cBankSys_vtbl[];
 extern char cBankMonitor_vtbl[];
 extern const char str_MIDIBANKS[];
-extern const sSndCtVt4 cMidiSys_cSoundSys_vtbl_ct __asm__("cMidiSys_cSoundSys_vtbl");
-extern const sSndCtVt7 cMidiSys_cBankManager_vtbl_ct __asm__("cMidiSys_cBankManager_vtbl");
-// A complete cMidiSys (the in-charge ctor builds it): g++ 2.95 puts the virtual bases after the non-virtual part.
-struct cMidiSysComplete {
-    cMidiSys mMidiSys;           // 0x00
-    cSoundSys mSoundSys;         // 0x14
-    cBankManager mBankManager;   // 0x1C
-};
 
 /**
  * Constructs a cMidiSys, the MIDI part of the audio system.
  *
- * Builds cBankSys first (and, with @p embedded, the shared virtual bases), fixes up the base vtables, then
- * allocates the 0x20-byte "MIDIBANKS" table and records the instance in cMidiSys_instance.
+ * Builds cBankSys first (and, in a complete cMidiSys, the shared virtual bases: g++ 2.95 does that and the vtable
+ * fix-up itself), initialises the MIDI player (SNDmidiinit), allocates the 4-entry "MIDIBANKS" table and records the
+ * instance in cMidiSys_instance.
  *
- * @param embedded  g++ in-charge flag: nonzero when the virtual bases are built here (the complete object)
- * @param count  maximum number of banks
- * @param heap  audio mode (eSOUNDDEF_MODE), passed to the base constructors
- * @return @p self
+ * @param count      maximum number of banks
+ * @param audioMode  the audio mode (eSOUNDDEF_MODE), passed to the base constructors
  */
-// PORT: hand-expanded g++ 2.95 virtual-base ctor (vtable upcast-offset fixup on stack copies).
-extern "C" char* cMidiSys_cMidiSys(cMidiSys* self, int embedded, int count, int heap)
+cMidiSys::cMidiSys(int count, int audioMode)
+    : cSoundSys(audioMode), cBankManager(count, audioMode), cBankSys(count, audioMode)
 {
-    if (embedded) {
-        cMidiSysComplete* complete = (cMidiSysComplete*)self;
-        cSoundSys* soundSys = &complete->mSoundSys;
-        self->mpVBankManager = &complete->mBankManager;
-        complete->mBankManager.BankMonitor.mpVSoundSys = soundSys;
-        cSoundSys_cSoundSys(soundSys, heap);
-        cBankManager_cBankManager(self->mpVBankManager, 0, count, heap);
-    }
-    cBankSys_cBankSys((cBankSys*)self, 0, count, heap);
-    VPTR_OF(cSoundSys, self->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&cMidiSys_cSoundSys_vtbl_ct;
-    self->mpVBankManager->BankMonitor.mVtbl = (void**)cBankMonitor_vtbl;
-    self->mpVBankManager->mVtbl = (void**)&cMidiSys_cBankManager_vtbl_ct;
-    if (!embedded) {
-        sSndCtVt4 vtbl1 = cMidiSys_cSoundSys_vtbl_ct;
-        VPTR_OF(cSoundSys, self->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&vtbl1;
-        char* base1 = (char*)self->mpVBankManager->BankMonitor.mpVSoundSys - 0x14;
-        int adj1 = ((char*)self) - base1;
-        vtbl1.e[1].delta = cMidiSys_cSoundSys_vtbl_ct.e[1].delta + adj1;
-        sSndCtVt7 vtbl2 = cMidiSys_cBankManager_vtbl_ct;
-        self->mpVBankManager->mVtbl = (void**)&vtbl2;
-        char* base2 = (char*)self->mpVBankManager - 0x1C;
-        int adj2 = ((char*)self) - base2;
-        vtbl2.e[1].delta = cMidiSys_cBankManager_vtbl_ct.e[1].delta + adj2;
-    }
-    self->mVtbl = (void**)cBankSys_vtbl;
     SNDmidiinit();
-    self->mMidiBanks = (tMidiBank*)(new (str_MIDIBANKS, 0, 0) char[0x20]) ;
-    cMidiSys_instance = (cMidiSys*)((int)self);
-    return ((char*)self);
+    mMidiBanks = new (str_MIDIBANKS, 0, 0) tMidiBank[4];
+    cMidiSys_instance = this;
 }
 #endif
 
 //100%
-INCLUDE_ASM("sound/soundsys", cMidiSys__cMidiSys);
+INCLUDE_ASM("sound/soundsys", _$_8cMidiSys);
 #ifdef SKIP_ASM
 void cMemMan_free(void*);
 void operator_delete(int*);
-extern "C" void cBankManager__cBankManager(void* self, int flags);
-extern "C" void cSoundSys__cSoundSys(void* self, int flags) __asm__("_$_9cSoundSys");
-extern "C" void cBankSys__cBankSys(cBankSys* self, int flags);
 extern "C" void SNDmidirestore();
 
-struct sSndDtBVtEnt {
-    short delta;
-    short index;
-    void* fn;
-};
-struct sSndDtBVt4 {
-    sSndDtBVtEnt e[4];
-} __attribute__((aligned(8)));
-struct sSndDtBVt7 {
-    sSndDtBVtEnt e[7];
-} __attribute__((aligned(8)));
-
-extern char cBankSys_vtbl[];
-extern const sSndDtBVt4 cMidiSys_cSoundSys_vtbl;
-extern const sSndDtBVt7 cMidiSys_cBankManager_vtbl;
-extern char cBankMonitor_vtbl[];
-
 /**
- * Destroys the MIDI sound system.
+ * Destroys the MIDI sound system: frees mMidiBanks, clears cMidiSys_instance (the instance the ctor stored) and shuts
+ * the MIDI player down (SNDmidirestore).
  *
- * Re-installs the cMidiSys vtables (cBankSys_vtbl at mVtbl, cMidiSys_cSoundSys_vtbl / cMidiSys_cBankManager_vtbl in the virtual bases, adjusted on the
- * stack when not in charge), frees mMidiBanks, clears cMidiSys_instance (the instance the ctor stored), calls SNDmidirestore,
- * runs the cBankSys base destructor, destroys the virtual bases when bit 1 of @p flags is set and frees the object when
- * bit 0 is set. The matching constructor is cMidiSys_cMidiSys.
- *
- * @param flags  destructor flags: bit 1 destroys the virtual bases, bit 0 frees the object
+ * g++ 2.95 then runs the cBankSys base destructor and, for a complete object, destroys the virtual bases.
  */
-// PORT: hand-expanded g++ 2.95 virtual-base dtor (vtable upcast-offset fixup on stack copies).
-extern "C" void cMidiSys__cMidiSys(cMidiSys* self, int flags)
+cMidiSys::~cMidiSys()
 {
-    self->mVtbl = (void**)cBankSys_vtbl;
-    VPTR_OF(cSoundSys, self->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&cMidiSys_cSoundSys_vtbl;
-    self->mpVBankManager->BankMonitor.mVtbl = (void**)cBankMonitor_vtbl;
-    self->mpVBankManager->mVtbl = (void**)&cMidiSys_cBankManager_vtbl;
-    if (flags == 0) {
-        sSndDtBVt4 soundSysVtbl = cMidiSys_cSoundSys_vtbl;
-        VPTR_OF(cSoundSys, self->mpVBankManager->BankMonitor.mpVSoundSys) = (void**)&soundSysVtbl;
-        char* soundSysBase = (char*)self->mpVBankManager->BankMonitor.mpVSoundSys - 0x14;
-        int adj1 = ((char*)self) - soundSysBase;
-        soundSysVtbl.e[1].delta = cMidiSys_cSoundSys_vtbl.e[1].delta + adj1;
-        sSndDtBVt7 bankMgrVtbl = cMidiSys_cBankManager_vtbl;
-        self->mpVBankManager->mVtbl = (void**)&bankMgrVtbl;
-        char* bankMgrBase = (char*)self->mpVBankManager - 0x1C;
-        int adj2 = ((char*)self) - bankMgrBase;
-        bankMgrVtbl.e[1].delta = cMidiSys_cBankManager_vtbl.e[1].delta + adj2;
-    }
-    if (self->mMidiBanks) cMemMan_free(self->mMidiBanks);
+    if (mMidiBanks) cMemMan_free(mMidiBanks);
     cMidiSys_instance = 0;
     SNDmidirestore();
-    cBankSys__cBankSys((cBankSys*)self, 0);
-    if (flags & 2) {
-        cBankManager__cBankManager(self->mpVBankManager, 0);
-        cSoundSys__cSoundSys(self->mpVBankManager->BankMonitor.mpVSoundSys, 0);
-    }
-    if (flags & 1) operator_delete((int*)self);
 }
 #endif
 
@@ -13411,29 +13109,29 @@ extern "C" void cMidiSys_OpenMidiOpts(char** sys, int bankIndex, int midiData)
 {
     sSnd8450Sys* self = (sSnd8450Sys*)sys;
     cBankManager* bankMgr = self->mpVBankManager;
-    cBankMonitor* playOpts = &bankMgr->BankMonitor;
-    bankMgr->BankMonitor.mInst++;
-    playOpts->mCurrent[bankMgr->BankMonitor.mInst] = bankMgr->BankMonitor.mDefault;
-    bankMgr->BankMonitor.mPosition[bankMgr->BankMonitor.mInst] = 0;
-    playOpts->mPosStatic[bankMgr->BankMonitor.mInst] = 0;
-    playOpts->mBaseVol[bankMgr->BankMonitor.mInst] = playOpts->mCurrent[bankMgr->BankMonitor.mInst].vol;
-    playOpts->mVolControl[bankMgr->BankMonitor.mInst] = 0;
-    playOpts->mCallback[bankMgr->BankMonitor.mInst] = 0;
-    playOpts->mPtr[bankMgr->BankMonitor.mInst] = 0;
-    playOpts->mViewport[bankMgr->BankMonitor.mInst] = 0;
-    playOpts->mVanish[bankMgr->BankMonitor.mInst] = 0;
-    playOpts->mRadius[bankMgr->BankMonitor.mInst] = 0;
-    playOpts->mDelay[bankMgr->BankMonitor.mInst].mCount = 0;
-    playOpts->mDelay[bankMgr->BankMonitor.mInst].mTime = 100;
-    playOpts->mDelay[bankMgr->BankMonitor.mInst].mFeedback = 90;
-    playOpts->mDelay[bankMgr->BankMonitor.mInst].mLevel = 50;
-    playOpts->mExternalVol[bankMgr->BankMonitor.mInst] = 0;
-    playOpts->mTwoPlayerPan[bankMgr->BankMonitor.mInst] = 0;
-    playOpts->mTwoPlayerSide[bankMgr->BankMonitor.mInst] = 0;
-    playOpts->mMapToMaxVol[bankMgr->BankMonitor.mInst] = 0x7F;
-    playOpts->mCloseOnEnd[bankMgr->BankMonitor.mInst] = 1;
-    self->mMidiBanks[self->mpVBankManager->BankMonitor.mInst].mBank = bankIndex;
-    self->mMidiBanks[self->mpVBankManager->BankMonitor.mInst].mpData = midiData;
+    cBankMonitor& playOpts = *bankMgr;
+    bankMgr->mInst++;
+    playOpts.mCurrent[bankMgr->mInst] = bankMgr->mDefault;
+    bankMgr->mPosition[bankMgr->mInst] = 0;
+    playOpts.mPosStatic[bankMgr->mInst] = 0;
+    playOpts.mBaseVol[bankMgr->mInst] = playOpts.mCurrent[bankMgr->mInst].vol;
+    playOpts.mVolControl[bankMgr->mInst] = 0;
+    playOpts.mCallback[bankMgr->mInst] = 0;
+    playOpts.mPtr[bankMgr->mInst] = 0;
+    playOpts.mViewport[bankMgr->mInst] = 0;
+    playOpts.mVanish[bankMgr->mInst] = 0;
+    playOpts.mRadius[bankMgr->mInst] = 0;
+    playOpts.mDelay[bankMgr->mInst].mCount = 0;
+    playOpts.mDelay[bankMgr->mInst].mTime = 100;
+    playOpts.mDelay[bankMgr->mInst].mFeedback = 90;
+    playOpts.mDelay[bankMgr->mInst].mLevel = 50;
+    playOpts.mExternalVol[bankMgr->mInst] = 0;
+    playOpts.mTwoPlayerPan[bankMgr->mInst] = 0;
+    playOpts.mTwoPlayerSide[bankMgr->mInst] = 0;
+    playOpts.mMapToMaxVol[bankMgr->mInst] = 0x7F;
+    playOpts.mCloseOnEnd[bankMgr->mInst] = 1;
+    self->mMidiBanks[self->mpVBankManager->mInst].mBank = bankIndex;
+    self->mMidiBanks[self->mpVBankManager->mInst].mpData = midiData;
 }
 #endif
 
@@ -13508,35 +13206,36 @@ extern "C" int cMidiSys_PlayMidi(char** vself)
 {
     sSnd86B8Sys* self = (sSnd86B8Sys*)vself;
     cBankManager* bankMgr = self->mpVBankManager;
-    cBankMonitor* playOpts = &bankMgr->BankMonitor;
-    int BaseVol = playOpts->mBaseVol[playOpts->mInst];
-    if (bankMgr->BankMonitor.mPosition[bankMgr->BankMonitor.mInst] != 0) {
-        playOpts->mBaseVol[bankMgr->BankMonitor.mInst] = 0;
-        playOpts->mCurrent[bankMgr->BankMonitor.mInst].vol = SND_86B8_MAX(0,
-                SND_86B8_MIN(playOpts->mBaseVol[playOpts->mInst], 0x7F));
-    } else if (playOpts->mVolControl[playOpts->mInst] != 0) {
-        float gain = *(float*)playOpts->mVolControl[playOpts->mInst];
-        playOpts->mBaseVol[bankMgr->BankMonitor.mInst] =
-                (int)SND_86B8_FMAX(SND_86B8_MIN((float)playOpts->mBaseVol[playOpts->mInst] * gain, 127.0f), 0.0f);
-        playOpts->mCurrent[playOpts->mInst].vol = SND_86B8_MAX(0, SND_86B8_MIN(playOpts->mBaseVol[playOpts->mInst],
+    cBankMonitor& playOpts = *bankMgr;
+    int BaseVol = playOpts.mBaseVol[playOpts.mInst];
+    if (bankMgr->mPosition[bankMgr->mInst] != 0) {
+        playOpts.mBaseVol[bankMgr->mInst] = 0;
+        playOpts.mCurrent[bankMgr->mInst].vol = SND_86B8_MAX(0,
+                SND_86B8_MIN(playOpts.mBaseVol[playOpts.mInst], 0x7F));
+    } else if (playOpts.mVolControl[playOpts.mInst] != 0) {
+        float gain = *(float*)playOpts.mVolControl[playOpts.mInst];
+        playOpts.mBaseVol[bankMgr->mInst] =
+                (int)SND_86B8_FMAX(SND_86B8_MIN((float)playOpts.mBaseVol[playOpts.mInst] * gain, 127.0f), 0.0f);
+        playOpts.mCurrent[playOpts.mInst].vol = SND_86B8_MAX(0, SND_86B8_MIN(playOpts.mBaseVol[playOpts.mInst],
                 0x7F));
     }
-    int Inst = self->mpVBankManager->BankMonitor.mInst;
+    int Inst = self->mpVBankManager->mInst;
     int Handle = -1;
     int bank = snd86B8Handle(self->mpVBankManager, self->mMidiBanks[Inst].mBank);
-    cBankMonitor* levelOpts = &self->mpVBankManager->BankMonitor;
-    if (levelOpts->mRadius[levelOpts->mInst] == 0.0f && bank >= 0) {
+    cBankMonitor& levelOpts = *self->mpVBankManager;
+    if (levelOpts.mRadius[levelOpts.mInst] == 0.0f && bank >= 0) {
         int sound = self->mMidiBanks[Inst].mpData;
         SNDSYS_entercritical();
-        Handle = SNDMIDI_play(&self->mpVBankManager->BankMonitor.mCurrent[self->mpVBankManager->BankMonitor.mInst],
+        Handle = SNDMIDI_play(&self->mpVBankManager->mCurrent[self->mpVBankManager->mInst],
                 sound, bank, -1);
         SNDSYS_leavecritical();
     }
-    void* Mon = cBankMonitor_BANKMONITOR_Create(&self->mpVBankManager->BankMonitor, Handle, BaseVol, 2);
+    cBankMonitor& monitor = *self->mpVBankManager;
+    void* Mon = cBankMonitor_BANKMONITOR_Create(&monitor, Handle, BaseVol, 2);
     if (Mon != 0) {
         cBankMonitorInstance_SetMIDI(Mon, self->mMidiBanks[Inst].mpData, bank);
     }
-    cDelayOpts* Delay = &self->mpVBankManager->BankMonitor.mDelay[self->mpVBankManager->BankMonitor.mInst];
+    cDelayOpts* Delay = &self->mpVBankManager->mDelay[self->mpVBankManager->mInst];
     if (Delay->mCount > 0) {
         int DelayTime = 0;
         int Vol = BaseVol * Delay->mLevel / 100;
@@ -13547,12 +13246,12 @@ extern "C" int cMidiSys_PlayMidi(char** vself)
             if (Vol > 0x7F) Vol = 0x7F;
             if (Vol < 0) Vol = 0;
             if (Vol == 0) break;
-            cBankMonitor* opts = &self->mpVBankManager->BankMonitor;
-            cMonitor_MONITOR_Create(opts, DelayTime, D_004A3748_86B8->v, opts->mVolControl[opts->mInst],
+            cBankMonitor& opts = *self->mpVBankManager;
+            cMonitor_MONITOR_Create(&opts, DelayTime, D_004A3748_86B8->v, opts.mVolControl[opts.mInst],
                     self->mMidiBanks[Inst].mBank, self->mMidiBanks[Inst].mpData, Vol, 0);
         }
     }
-    self->mpVBankManager->BankMonitor.mInst--;
+    self->mpVBankManager->mInst--;
     return Handle;
 }
 #endif
@@ -13576,14 +13275,14 @@ extern "C" int cMidiSys_PlayMidi(char** sys);
 int cMidiSys::EchoCallback(cMonitorInstance* obj)
 {
     cMidiSys_OpenMidiOpts((char**)cMidiSys_instance, obj->mData1, obj->mData2);
-    cBankManager* ctlMgr = (cBankManager*)cMidiSys_instance->mpVBankManager;
-    ctlMgr->BankMonitor.mVolControl[ctlMgr->BankMonitor.mInst] = (float*)obj->mPtr;
-    cBankManager* volMgr = (cBankManager*)cMidiSys_instance->mpVBankManager;
-    cBankMonitor* playOpts = &volMgr->BankMonitor;
-    playOpts->mBaseVol[volMgr->BankMonitor.mInst] = obj->mData3;
-#define SND_X (playOpts->mBaseVol[playOpts->mInst])
+    cBankManager& ctlMgr = *cMidiSys_instance;
+    ctlMgr.mVolControl[ctlMgr.mInst] = (float*)obj->mPtr;
+    cBankManager& volMgr = *cMidiSys_instance;
+    cBankMonitor& playOpts = volMgr;
+    playOpts.mBaseVol[volMgr.mInst] = obj->mData3;
+#define SND_X (playOpts.mBaseVol[playOpts.mInst])
 #define SND_MIN127 (SND_X < 0x7F ? SND_X : 0x7F)
-    playOpts->mCurrent[volMgr->BankMonitor.mInst].vol = SND_MIN127 < 0 ? 0 : SND_MIN127;
+    playOpts.mCurrent[volMgr.mInst].vol = SND_MIN127 < 0 ? 0 : SND_MIN127;
     cMidiSys_PlayMidi((char**)cMidiSys_instance);
     return 1;
 }

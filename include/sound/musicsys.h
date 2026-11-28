@@ -1,5 +1,6 @@
 #ifndef SOUND_MUSICSYS_H
 #define SOUND_MUSICSYS_H
+#pragma interface
 
 // cMusicSys: the interactive music system (song list from the music .ini, the active-song playlist, the current song's
 // streams and loops). EA source d:/ssx/code/source/sound/musicsys.cpp (preview assert strings, with
@@ -11,12 +12,12 @@
 // Non-virtual part 0x5448 [R]: in a complete cMusicSys the ctor (inchrg != 0) puts cSoundSys at +0x5448, cBankManager
 // at +0x5450 and cStreamSys at +0x5F20 (and the vptr at +0x5440 is the last non-virtual field); in cSSXAudio the next
 // base (cSpeechSys) starts at 0x118 + 0x5448 = 0x5560. Vtable cMusicSys_vtbl (cMusicSys / cController),
-// cSSXAudio_cMusicSys_vtbl (cSSXAudio). The struct below is the NON-VIRTUAL part, so it can be embedded where the object lives.
+// cSSXAudio_cMusicSys_vtbl (cSSXAudio).
 //
-// A FLAT layout, like main/game.h: every field at its retail offset, no C++ inheritance. Evidence tags:
+// A real C++ class with real virtual inheritance (`#pragma interface`; equates after the class). Evidence tags:
 //   [R] retail constructor cMusicSys_cMusicSys (zeroes the fields, allocates "MPF data file", parses the music .ini: section
 //       GLOBAL key BASEPATH, then one section per song with keys TITLE ARTIST ALBUM ADDTOFE CATEGORY PATHDATA MUSDATA
-//       LOOPDATA ... into a cMemMan_alloc(0xAC, "cSongConfiguration") per song) and destructor cMusicSys__cMusicSys;
+//       LOOPDATA ... into a cMemMan_alloc(0xAC, "cSongConfiguration") per song) and destructor _$_9cMusicSys;
 //   [P] the July 2003 preview's inline accessors (MUSIC_*, IsSongPlaying, Get/SetShortcut), retail copies at
 //       0x2BAC30..0x2BACE8 (preview and retail offsets agree up to 0x418; tools/layout_xlate.py: the tail moved -0x104);
 //   [U] how retail code uses the field.
@@ -24,8 +25,7 @@
 // names where [P] gives them; the others are named after the .ini key or allocation tag that fills them, or unk_.
 
 #include "layout.h"
-
-struct cStreamSys;
+#include "sound/streamsys.h"   // the virtual base
 struct cSongConfiguration;
 struct cSongInstance;  // sound/songinstance.h
 
@@ -48,9 +48,11 @@ enum eSongTag {
 enum { kNoSedValue = -1 };
 
 struct cSongInstance;
+struct cMonitorInstance;
 
-struct cMusicSys {
-    cStreamSys* mpVStreamSys;                 // 0x0000 [R] g++ 2.95 virtual-base pointer to cStreamSys (= this + 0x5F20 in a complete object; cSSXAudio + 0x7768); [U] every method reaches cBankManager as **(this) and its cBankMonitor as **(this) + 0x1D8
+struct cMusicSys : virtual cStreamSys {
+    // 0x0000: g++ 2.95's virtual-base pointer to cStreamSys (= this + 0x5F20 in a complete object; cSSXAudio + 0x7768);
+    //         [U] every method reaches cBankManager as **(this) and its cBankMonitor as **(this) + 0x1D8
     cSongConfiguration* mSongConfig[64];      // 0x0004 [R] one cMemMan_alloc(0xAC, "cSongConfiguration") + ctor cSongConfiguration_cSongConfiguration per song (PATHDATA/MUSDATA/LOOPDATA/BeatsPerMeasure.. go into it); dtor deletes each through its vtable (+0xA8); [U] cMusicSys_StartSong, cMusicSys_GetCurrentSongSedValue__FPv, cMusicSys_PreviewSong
     char mBasePath[0x20];                     // 0x0104 [R] ini GLOBAL/BASEPATH; [U] cMusicSys_StartSong passes it to the song instance ctor
     char mSongName[64][11];                   // 0x0124 [P] MUSIC_SongName returns this + 0x124 + 11 * mCurrentSongNum; [R] ctor copies each song's section name; [U] cMusicSys_StartSong/cMusicSys_AddActiveSongByName search it
@@ -79,8 +81,20 @@ struct cMusicSys {
     void* mpMpfFile;                          // 0x5438 (our name) [R] ctor 0; [U] cMusicSys_LoadMPFFile: async file handle of
                                               //        the MPF load (ASYNCFILE_cancel/release), cMusicSys_IsMPFLoaded polls it
     int mShortcut;                            // 0x543C [R] ctor 0; [P] SetShortcut / GetOnShortcut (preview 0x5540, bracketed 0x5434..0x5440)
-    void** mVtbl;                             // 0x5440 [R] cMusicSys vptr: cMusicSys_vtbl (cMusicSys ctor/dtor), cSSXAudio_cMusicSys_vtbl in cSSXAudio; [U] cMusicSys_SetMusicState/cMusicSys_OverlayBeatCallback/cMusicSys_PreviewSong call through it
-    char unk_5444[0x4];                       // 0x5444 padding (the class is 8-aligned: unsigned long members)
+    // 0x5440: g++ 2.95's vptr ([R] cMusicSys_vtbl in the cMusicSys ctor/dtor, cSSXAudio_cMusicSys_vtbl in cSSXAudio;
+    //         [U] cMusicSys_SetMusicState / cMusicSys_OverlayBeatCallback / cMusicSys_PreviewSong call through it),
+    //         then 4 bytes of padding (the class is 8-aligned: unsigned long members)
+
+    cMusicSys(int maxBanks, int maxStreams, int audioMode) __asm__("cMusicSys_cMusicSys");
+    ~cMusicSys();    // overrides the virtual-base dtors (cMusicSys_cSoundSys_vtbl, cMusicSys_cBankManager_vtbl slot 1)
+
+    // The virtuals in cMusicSys_vtbl's slot order (slot 1 is pure here; cSSXAudio_cMusicSys_vtbl:
+    // cSSXAudio_PlayLoopBeat).
+    virtual int PlayLoopBeat(cMonitorInstance* cue) = 0;                                                       // 1
+    virtual void PlaySong(int songName, int bankIndex, int volumeControl,
+            int syncLoad) __asm__("cMusicSys_PlaySong"); // 2
+    virtual void SendMusicEvent(int musicEvent) __asm__("cMusicSys_SendMusicEvent");                           // 3
+    virtual int SetMusicState(int musicState) __asm__("cMusicSys_SetMusicState");                              // 4
 
     // Methods bound to their retail symbols by asm labels.
     cSongInstance* MUSIC_Current() __asm__("cMusicSys_MUSIC_Current");
@@ -99,13 +113,13 @@ struct cMusicSys {
     int GetMPFFile() __asm__("cMusicSys_GetMPFFile__FPv");
     void clearSongPlaying() __asm__("cMusicSys_clearSongPlaying");
     int getMusicState() __asm__("cMusicSys_getMusicState");
-    void PlaySong(int songName, int bankIndex, int volumeControl, int syncLoad) __asm__("cMusicSys_PlaySong");
     void StartSong(int songName, int bankIndex, int syncLoad) __asm__("cMusicSys_StartSong");
+    void PreviewSong(int songNum) __asm__("cMusicSys_PreviewSong");
+    char* GetSongTitle(int songNum) __asm__("cMusicSys_GetSongTitle");
+    char* GetSongArtist(int songNum) __asm__("cMusicSys_GetSongArtist");
     void PauseSong() __asm__("cMusicSys_PauseSong");
     void ResumeSong() __asm__("cMusicSys_ResumeSong");
     void StopSong() __asm__("cMusicSys_StopSong");
-    void SendMusicEvent(int musicEvent) __asm__("cMusicSys_SendMusicEvent");
-    int SetMusicState(int musicState) __asm__("cMusicSys_SetMusicState");
     void SetVolume() __asm__("cMusicSys_SetVolume");
     void SetBaseVolume(signed char baseVol) __asm__("cMusicSys_SetBaseVolume");
     void SetVolumeEnabled(int enabled) __asm__("cMusicSys_SetVolumeEnabled");
@@ -144,7 +158,6 @@ struct cMusicSys {
     ulong IsCurrentSongActive() __asm__("cMusicSys_IsCurrentSongActive");
 };
 
-CHECK_OFFSET(cMusicSys, mpVStreamSys, 0x0000);
 CHECK_OFFSET(cMusicSys, mSongConfig, 0x0004);
 CHECK_OFFSET(cMusicSys, mBasePath, 0x0104);
 CHECK_OFFSET(cMusicSys, mSongName, 0x0124);
@@ -169,9 +182,14 @@ CHECK_OFFSET(cMusicSys, mDisplaySongAlbum, 0x3B34);
 CHECK_OFFSET(cMusicSys, mMPFFile, 0x5434);
 CHECK_OFFSET(cMusicSys, mpMpfFile, 0x5438);
 CHECK_OFFSET(cMusicSys, mShortcut, 0x543C);
-CHECK_OFFSET(cMusicSys, mVtbl, 0x5440);
-CHECK_OFFSET(cMusicSys, unk_5444, 0x5444);
-CHECK_SIZE(cMusicSys, 0x5448);
+CHECK_SIZE(cMusicSys, 0x5F30);   // 0x5448 + the virtual bases (cStreamSys 0xAE4), 8-aligned
+// g++'s vptr offset, for the hand vtable calls whose arguments hold a call (a real virtual call keeps &vt[k] live
+// there, where retail kept vt): they read the table through VPTR_AT(music, MUSICSYS_VPTR).
+#define MUSICSYS_VPTR 0x5440
+__asm__("_vt$9cMusicSys = cMusicSys_vtbl");   // g++'s name for the retail vtable
+__asm__("_vt$9cMusicSys$9cSoundSys = cMusicSys_cSoundSys_vtbl");          // the cSoundSys-in-cMusicSys vtable
+__asm__("_vt$9cMusicSys$12cBankManager = cMusicSys_cBankManager_vtbl");   // the cBankManager-in-cMusicSys vtable
+__asm__("_vt$9cMusicSys$12cBankMonitor = cBankMonitor_vtbl");   // retail stores cBankMonitor's own table there
 
 // The music system inside the audio system (cSSXAudio::MusicSys): its constructor stores itself here (preview
 // assert "gMusicSys->GetMPFFile() != NULL"), its destructor clears it.

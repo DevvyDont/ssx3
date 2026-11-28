@@ -42,7 +42,7 @@ void* cBankInstance::AllocMem(int size, int extra, int tag)
     if (size != 0 || extra != 0) {
         mAllocLocation = keSoundMemLocation_Main;
         if (extra != 0) {
-            int id = ((cSoundManager*)gpBankManager->BankMonitor.mpVSoundSys->pManager)->AllocSoundMem(extra);
+            int id = ((cSoundManager*)gpBankManager->pManager)->AllocSoundMem(extra);
             if (id >= 0) {
                 mSoundMemHandle = id;
                 mAllocLocation = keSoundMemLocation_Sound;
@@ -79,7 +79,7 @@ void cBankInstance::DeallocMem()
     int state = mAllocLocation;
     if (state != 0) {
         if (state == keSoundMemLocation_Sound) {
-            ((cSoundManager*)gpBankManager->BankMonitor.mpVSoundSys->pManager)->DeallocSoundMem(mSoundMemHandle);
+            ((cSoundManager*)gpBankManager->pManager)->DeallocSoundMem(mSoundMemHandle);
             mSoundMemHandle = -1;
         }
         MEM_free(mpMainMemData);
@@ -260,7 +260,7 @@ void cBankInstance::OnBeginAsyncLoad()
     cBankInstance_SharedUnload(this);
     mBankStatus = LOADING;
     if (mAllocLocation == keSoundMemLocation_Sound) {
-        ((cSoundManager*)gpBankManager->BankMonitor.mpVSoundSys->pManager)->SetSoundMemLoadLimits(mSoundMemHandle);
+        ((cSoundManager*)gpBankManager->pManager)->SetSoundMemLoadLimits(mSoundMemHandle);
     }
 }
 #endif
@@ -330,7 +330,7 @@ extern cBankManager* gpBankManager;
  */
 void cBankInstance::OnEndAsyncLoad(int id, int flag, const char* name, void* pBuffer, int dataSize)
 {
-    ((cSoundManager*)gpBankManager->BankMonitor.mpVSoundSys->pManager)->RestoreSoundMemLoadLimits();
+    ((cSoundManager*)gpBankManager->pManager)->RestoreSoundMemLoadLimits();
     mBankHandle = id;
     if (flag == 0) {
         mBankStatus = USED;
@@ -344,145 +344,51 @@ void cBankInstance::OnEndAsyncLoad(int id, int flag, const char* name, void* pBu
 //100%
 INCLUDE_ASM("sound/bankmanager", cBankManager_cBankManager);
 #ifdef SKIP_ASM
-extern "C" void* cBankMonitor_cBankMonitor(void* self, int a1, int heap);
-extern "C" void* cAsyncSys_cAsyncSys(void* self);
-extern "C" void* __13cBankInstance(void* self);
-extern "C" void* cSoundSys_cSoundSys(void* self, int heap);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern cBankManager* gpBankManager;
 extern const char str_BankInstances[];
-extern void* cBankMonitor_vtbl[];
-extern void* cBankManager_vtbl[];
-
-struct sBmVEntry {
-    short delta;
-    short index;
-    void* fn;
-};
-struct sBmVtbl {
-    sBmVEntry e[4];
-} __attribute__((aligned(8)));
-extern const sBmVtbl cBankManager_cSoundSys_vtbl;
-
-struct sBmBank {
-    char pad_0x0[0x60];
-    sBmBank() { __13cBankInstance(this); }
-    void operator delete[](void* p, unsigned int size);
-};
-
-// A complete cBankManager (the in-charge ctor builds it): g++ 2.95 puts the cSoundSys virtual base after the
-// non-virtual part.
-struct cBankManagerComplete {
-    cBankManager mBankManager;  // 0x000
-    cSoundSys mSoundSys;        // 0xAD0
-};
 
 /**
- * Constructs the bank manager: async and bank-monitor parts, the bank table, and the global gpBankManager.
+ * Constructs the bank manager: its cAsyncSys and cBankMonitor bases, the bank table and the global gpBankManager.
  *
- * With @p embedded set it also builds the cSoundSys virtual base; otherwise it patches a stack copy of the
- * bank
- * monitor's vtable with this object's offset. Allocates @p count banks ("BankInstances").
+ * In a complete cBankManager it also builds the shared cSoundSys virtual base (g++ 2.95 does that, and the vtable
+ * fix-up of a not-in-charge construction, itself). Allocates @p count banks ("BankInstances").
  *
- * @param embedded  g++ in-charge flag: nonzero when the virtual base is built here
- * @param count  maximum number of banks (On Tour MaxBanks)
- * @param heap  audio mode (eSOUNDDEF_MODE), passed to cSoundSys and the bank monitor
- * @return @p self
+ * @param count      maximum number of banks (On Tour MaxBanks)
+ * @param audioMode  the audio mode (eSOUNDDEF_MODE), passed to cSoundSys and the bank monitor
  */
-extern "C" cBankManager* cBankManager_cBankManager(cBankManager* self, int embedded, int count, int heap)
+cBankManager::cBankManager(int count, int audioMode) : cSoundSys(audioMode), cBankMonitor(audioMode)
 {
-    if (embedded) {
-        self->BankMonitor.mpVSoundSys = &((cBankManagerComplete*)self)->mSoundSys;
-        cSoundSys_cSoundSys(&((cBankManagerComplete*)self)->mSoundSys, heap);
-    }
-    cAsyncSys_cAsyncSys(self);
-    cBankMonitor_cBankMonitor(&self->BankMonitor, 0, heap);
-    *(const sBmVtbl**)&VPTR_OF(cSoundSys, self->BankMonitor.mpVSoundSys) = &cBankManager_cSoundSys_vtbl;
-    if (!embedded) {
-        // PORT: g++ 2.95 virtual-base this-adjust fix-up (copied vtable on the stack), written out by hand.
-        sBmVtbl vt = cBankManager_cSoundSys_vtbl;
-        *(sBmVtbl**)&VPTR_OF(cSoundSys, self->BankMonitor.mpVSoundSys) = &vt;
-        int base = (int)self->BankMonitor.mpVSoundSys - sizeof(cBankManager);
-        int thisDelta = (int)self - base;
-        vt.e[1].delta = cBankManager_cSoundSys_vtbl.e[1].delta + thisDelta;
-    }
-    self->mMaxBanks = count;
-    self->BankMonitor.mVtbl = cBankMonitor_vtbl;
-    self->mVtbl = cBankManager_vtbl;
-    sBmBank** slot = (sBmBank**)&self->mBank;
-    *slot = new (str_BankInstances, 0, 0) sBmBank[count];
-    gpBankManager = (cBankManager*)self;
-    return self;
+    mMaxBanks = count;
+    cBankInstance** slot = &mBank;
+    *slot = new (str_BankInstances, 0, 0) cBankInstance[count];
+    gpBankManager = this;
 }
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmanager", cBankManager__cBankManager);
+INCLUDE_ASM("sound/bankmanager", _$_12cBankManager);
 #ifdef SKIP_ASM
 void cMemMan_free(void*);
-void operator_delete(int* ptr);
-extern "C" void cAsyncSys_destroy(void* self, int flags) __asm__("_$_9cAsyncSys");   // ~cAsyncSys()
 extern "C" void _$_13cBankInstance(void* self, int flags);
-extern "C" void cBankMonitor__cBankMonitor(void* self, int flags);
-extern "C" void cSoundSys__cSoundSys(void* self, int flags) __asm__("_$_9cSoundSys");
-extern cBankManager* gpBankManager;
-extern void* cBankMonitor_vtbl[];
-extern void* cBankManager_vtbl[];
-
-struct sBmVEntryBB10 {
-    short delta;
-    short index;
-    void* fn;
-};
-struct sBmVtblBB10 {
-    sBmVEntryBB10 e[4];
-} __attribute__((aligned(8)));
-extern const sBmVtblBB10 cBankManager_cSoundSys_vtbl_BB10 __asm__("cBankManager_cSoundSys_vtbl");
-
-
 
 /**
- * Destroys the bank manager: frees its bank instances, tears down its monitor and async-loader parts and clears
- * gpBankManager.
+ * Destroys the bank manager: frees its bank instances and clears gpBankManager.
  *
- * Restores the cBankManager and cBankMonitor vtables and the virtual base's vtable (cBankManager_cSoundSys_vtbl; with flags 0 the g++
- * 2.95 virtual-base this-adjust fix-up runs on a stack copy), clears gpBankManager, destroys the cBankInstance array
- * mBank last-first with cBankInstance::~cBankInstance (its count is the word 0x10 bytes before it) and frees it, then
- * runs cBankMonitor__cBankMonitor on BankMonitor and ~cAsyncSys (_$_9cAsyncSys) on the object.
- * cSoundSys__cSoundSys destroys the virtual base only when flags bit 1 is set.
- *
- * @param flags  g++ destructor flags; bit 0 frees the object's memory, bit 1 destroys the cSoundSys virtual base
+ * Destroys the cBankInstance array mBank last-first with cBankInstance::~cBankInstance (its count is the word 0x10
+ * bytes before it) and frees it; g++ 2.95 then destroys the cBankMonitor and cAsyncSys bases (and the cSoundSys
+ * virtual base in a complete object).
  */
-extern "C" void cBankManager__cBankManager(cBankManager* self, int flags)
+cBankManager::~cBankManager()
 {
-    self->BankMonitor.mVtbl = cBankMonitor_vtbl;
-    self->mVtbl = cBankManager_vtbl;
-    VPTR_OF(cSoundSys, self->BankMonitor.mpVSoundSys) = (void**)&cBankManager_cSoundSys_vtbl_BB10;
-    if (flags == 0) {
-        // PORT: g++ 2.95 virtual-base this-adjust fix-up (copied vtable on the stack), written out by hand.
-        sBmVtblBB10 vt = cBankManager_cSoundSys_vtbl_BB10;
-        VPTR_OF(cSoundSys, self->BankMonitor.mpVSoundSys) = (void**)&vt;
-        char* base = (char*)self->BankMonitor.mpVSoundSys - sizeof(cBankManager);
-        int soundSysAdjust = (char*)self - base;
-        vt.e[1].delta = cBankManager_cSoundSys_vtbl_BB10.e[1].delta + soundSysAdjust;
-    }
     gpBankManager = 0;
-    if (self->mBank != 0) {
-        cBankInstance* bankInstance = self->mBank + ((int*)self->mBank)[-4];
-        while (self->mBank != bankInstance) {
+    if (mBank != 0) {
+        cBankInstance* bankInstance = mBank + ((int*)mBank)[-4];
+        while (mBank != bankInstance) {
             bankInstance--;
             _$_13cBankInstance(bankInstance, 0);
         }
-        cMemMan_free((char*)self->mBank - 0x10);
-    }
-    cBankMonitor__cBankMonitor(&self->BankMonitor, 0);
-    cAsyncSys_destroy((self), 0);
-    if (flags & 2) {
-        cSoundSys__cSoundSys(self->BankMonitor.mpVSoundSys, 0);
-    }
-    if (flags & 1) {
-        operator_delete((int*)self);
+        cMemMan_free((char*)mBank - 0x10);
     }
 }
 #endif
@@ -694,22 +600,21 @@ void cBankManager::ASYNCSYS_OnBeginAsyncLoad(int i)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmanager", cBankManager_ASYNCSYS_OnAsyncMainMemAlloc);
 #ifdef SKIP_ASM
-extern "C" void cBankInstance_OnAsyncMainMemAlloc(void* inst, int a, int b);
 
 /**
  * Async-loader callback that allocates a bank's main-memory buffer: forwards it to that bank's instance.
  *
- * Calls cBankInstance_OnAsyncMainMemAlloc on mBank[handle] (+0xACC, 0x60-byte records) with the size and memory flags.
- * On Tour returns the buffer; the C is declared void, so the pointer only passes back in $v0. Slot 3 of the cAsyncSys
- * interface vtable cSSXAudio_cBankManager_vtbl.
+ * Calls cBankInstance::OnAsyncMainMemAlloc on mBank[handle] (+0xACC, 0x60-byte records) with the size and memory
+ * flags. Slot 3 of the cAsyncSys interface vtable cSSXAudio_cBankManager_vtbl.
  *
  * @param i  the user handle given to the loader: the bank number
  * @param size  the buffer size in bytes
  * @param memflags  the allocation flags
+ * @return the bank's main-memory buffer
  */
-void cBankManager::ASYNCSYS_OnAsyncMainMemAlloc(int i, int size, int memflags)
+void* cBankManager::ASYNCSYS_OnAsyncMainMemAlloc(int i, int size, int memflags)
 {
-    cBankInstance_OnAsyncMainMemAlloc(&mBank[i], size, memflags);
+    return mBank[i].OnAsyncMainMemAlloc(size, memflags);
 }
 #endif
 
@@ -721,14 +626,15 @@ int cBankInstance_OnAsyncMainMemSize(void*);
 /**
  * Async-loader callback asking for the size of a bank's main-memory buffer: forwards it to that bank's instance.
  *
- * Calls cBankInstance_OnAsyncMainMemSize__FPv (On Tour cBankInstance::OnAsyncMainMemSize) on mBank[handle] (+0xACC, 0x60-byte records); the C
- * is declared void, so the size only passes back in $v0. Slot 4 of the cAsyncSys interface vtable cSSXAudio_cBankManager_vtbl.
+ * Calls cBankInstance::OnAsyncMainMemSize (cBankInstance_OnAsyncMainMemSize__FPv) on mBank[handle] (+0xACC, 0x60-byte
+ * records). Slot 4 of the cAsyncSys interface vtable cSSXAudio_cBankManager_vtbl.
  *
  * @param i  the user handle given to the loader: the bank number
+ * @return the size of the bank's main-memory buffer
  */
-void cBankManager::ASYNCSYS_OnAsyncMainMemSize(int i)
+int cBankManager::ASYNCSYS_OnAsyncMainMemSize(int i)
 {
-    mBank[i].OnAsyncMainMemSize();
+    return mBank[i].OnAsyncMainMemSize();
 }
 #endif
 
@@ -805,15 +711,15 @@ void cSSXAudio::SetRadioMode(int state)
     mRadioModeID = state;
     switch (state) {
     case kRADIOMODE_RADIO: {
-        cMusicSys_SetActiveSongs_BF78(&MusicSys, *(long*)&MusicSys.mDefaultActiveMap);
+        cMusicSys_SetActiveSongs_BF78(static_cast<cMusicSys*>(this), *(long*)&mDefaultActiveMap);
         cBE_getInterface_Fv(cBE_getBE(), 4);
         sCfg_BF78 cfg = cBEOptionInterface_mOption_BF78;
         cSSXAudio_SetDJSpeech(this, (cfg.flags >> 17) & 1);
         if (cAudioInterface_isInGame() == 0)
             return;
-        if (MusicSys.mSongPlaying == 0)
+        if (mSongPlaying == 0)
             return;
-        if ((unsigned int)(cMusicSys_GetSongTag(&MusicSys) - kSONGTAG_Peak1Amb) >= 3)
+        if ((unsigned int)(cMusicSys_GetSongTag(static_cast<cMusicSys*>(this)) - kSONGTAG_Peak1Amb) >= 3)
             return;
         PickRandomSong();
         StartLocationMusic(0, 0, -1, 0);
@@ -821,7 +727,7 @@ void cSSXAudio::SetRadioMode(int state)
     }
     case kRADIOMODE_REQUESTLINE:
     case kRADIOMODE_PLAYLIST: {
-        cMusicSys_SetActiveSongs_BF78(&MusicSys, *(long*)&mRadioPlayList);
+        cMusicSys_SetActiveSongs_BF78(static_cast<cMusicSys*>(this), *(long*)&mRadioPlayList);
         cBE_getInterface_Fv(cBE_getBE(), 4);
         sCfg_BF78 cfg = cBEOptionInterface_mOption_BF78;
         cSSXAudio_SetDJSpeech(this, (cfg.flags >> 17) & 1);
@@ -829,12 +735,12 @@ void cSSXAudio::SetRadioMode(int state)
             return;
         if (cAudioInterface_isInGame() == 0)
             return;
-        if (MusicSys.mSongPlaying == 0)
+        if (mSongPlaying == 0)
             return;
-        int st = cMusicSys_GetSongTag(&MusicSys);
+        int st = cMusicSys_GetSongTag(static_cast<cMusicSys*>(this));
         if ((unsigned int)(st - kSONGTAG_Peak1) < 3)
             return;
-        if (cMusicSys_IsCurrentSongActive(&MusicSys) != 0 && st != kSONGTAG_CharSel)
+        if (cMusicSys_IsCurrentSongActive(static_cast<cMusicSys*>(this)) != 0 && st != kSONGTAG_CharSel)
             return;
         PickRandomSong();
         StartLocationMusic(0, 0, kPEAKBIT_FromLocation, 0);
@@ -844,7 +750,7 @@ void cSSXAudio::SetRadioMode(int state)
         cSSXAudio_SetDJSpeech(this, 0);
         if (cAudioInterface_isInGame() == 0)
             return;
-        if ((unsigned int)(cMusicSys_GetSongTag(&MusicSys) - kSONGTAG_Peak1Amb) < 3)
+        if ((unsigned int)(cMusicSys_GetSongTag(static_cast<cMusicSys*>(this)) - kSONGTAG_Peak1Amb) < 3)
             return;
         StartLocationMusic(0, 0, kPEAKBIT_FromLocation, 0);
         mInBigChallenge = 0;
@@ -869,15 +775,15 @@ static inline void bmRestartC2D0(cSSXAudio* self)
     if (cAudioInterface_isInGame() == 0) {
         return;
     }
-    if (self->MusicSys.mSongPlaying == 0) {
+    if (self->mSongPlaying == 0) {
         return;
     }
-    cMusicSys* mon = &self->MusicSys;
-    int st = cMusicSys_GetSongTag(mon);
+    cMusicSys& mon = *self;
+    int st = cMusicSys_GetSongTag(&mon);
     if ((unsigned int)(st - kSONGTAG_Peak1) < 3) {
         return;
     }
-    if (cMusicSys_IsCurrentSongActive(mon) != 0 && st != kSONGTAG_CharSel) {
+    if (cMusicSys_IsCurrentSongActive(&mon) != 0 && st != kSONGTAG_CharSel) {
         return;
     }
     self->PickRandomSong();
@@ -905,7 +811,7 @@ void cSSXAudio::SetRadioPlayList(long key)
         *(long*)&mRadioPlayList = key;
         int state = mRadioModeID;
         if (state == kRADIOMODE_REQUESTLINE || state == kRADIOMODE_PLAYLIST) {
-            cMusicSys_SetActiveSongs(&MusicSys);
+            cMusicSys_SetActiveSongs(static_cast<cMusicSys*>(this));
             bmRestartC2D0(this);
         }
     } else {
@@ -951,30 +857,30 @@ struct sCue_C430 {
 // patch.
 static inline void bmPush_C430(cSSXAudio* audio, int kind, int data)
 {
-    cBankManager* m = audio->mpVBankManager;
-    cBankMonitor* st = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    st->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    st->mPosStatic[m->BankMonitor.mInst] = 0;
-    st->mBaseVol[m->BankMonitor.mInst] = st->mCurrent[m->BankMonitor.mInst].vol;
-    st->mVolControl[m->BankMonitor.mInst] = 0;
-    memset((char*)st + m->BankMonitor.mInst * 8 + 0x40, 0, 8);
-    st->mPtr[m->BankMonitor.mInst] = 0;
-    st->mViewport[m->BankMonitor.mInst] = 0;
-    st->mVanish[m->BankMonitor.mInst] = 0;
-    st->mRadius[m->BankMonitor.mInst] = 0;
-    st->mDelay[m->BankMonitor.mInst].mCount = 0;
-    st->mDelay[m->BankMonitor.mInst].mTime = 100;
-    st->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    st->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    st->mExternalVol[m->BankMonitor.mInst] = 0;
-    st->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    st->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    st->mMapToMaxVol[m->BankMonitor.mInst] = 127;
-    st->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    audio->mBank[audio->mpVBankManager->BankMonitor.mInst] = kind;
-    audio->mPatch[audio->mpVBankManager->BankMonitor.mInst] = data;
+    cBankManager& m = *(cBankSys*)audio;
+    cBankMonitor& st = m;
+    m.mInst++;
+    st.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    st.mPosStatic[m.mInst] = 0;
+    st.mBaseVol[m.mInst] = st.mCurrent[m.mInst].vol;
+    st.mVolControl[m.mInst] = 0;
+    memset((char*)&st + m.mInst * 8 + 0x40, 0, 8);
+    st.mPtr[m.mInst] = 0;
+    st.mViewport[m.mInst] = 0;
+    st.mVanish[m.mInst] = 0;
+    st.mRadius[m.mInst] = 0;
+    st.mDelay[m.mInst].mCount = 0;
+    st.mDelay[m.mInst].mTime = 100;
+    st.mDelay[m.mInst].mFeedback = 90;
+    st.mDelay[m.mInst].mLevel = 50;
+    st.mExternalVol[m.mInst] = 0;
+    st.mTwoPlayerPan[m.mInst] = 0;
+    st.mTwoPlayerSide[m.mInst] = 0;
+    st.mMapToMaxVol[m.mInst] = 127;
+    st.mCloseOnEnd[m.mInst] = 1;
+    audio->mBank[audio->cBankSys::mInst] = kind;
+    audio->mPatch[audio->cBankSys::mInst] = data;
 }
 
 #define BM_MIN_C430(a, b) ((a) < (b) ? (a) : (b))
@@ -1017,15 +923,16 @@ extern "C" int cSSXAudio_PlayLoopBeat(cSSXAudio* audio, sCue_C430* cue)
         while (idx < 0)
             idx += count;
         bmPush_C430(audio, kind, (int)(data + idx));
-        cStreamSys* streamSys = audio->MusicSys.mpVStreamSys;
-        streamSys->mpVBankManager->BankMonitor.mVolControl[streamSys->mpVBankManager->BankMonitor.mInst] =
+        cStreamSys& streamSys = *audio;
+        streamSys.mVolControl[streamSys.mInst] =
             &audio->mOverlayLevel;
-        cBankManager* bankManager = audio->MusicSys.mpVStreamSys->mpVBankManager;
-        cBankMonitor* st2 = &bankManager->BankMonitor;
-        st2->mBaseVol[bankManager->BankMonitor.mInst] =
-            (int)BM_MAX_C430(BM_MIN_C430(st2->mBaseVol[st2->mInst] * (vol * 0.009999999776482582f), 127.0f), 0.0f);
-        st2->mCurrent[st2->mInst].vol = BM_MAX_C430(BM_MIN_C430(st2->mBaseVol[st2->mInst], 127), 0);
-        cSongInstance_ApplyDelay(audio->MusicSys.mSongInstance, &audio->MusicSys);
+        cBankManager& bankManager = *audio;
+        cBankMonitor& st2 = bankManager;
+        st2.mBaseVol[bankManager.mInst] =
+            (int)BM_MAX_C430(BM_MIN_C430(st2.mBaseVol[st2.mInst] * (vol * 0.009999999776482582f), 127.0f), 0.0f);
+        st2.mCurrent[st2.mInst].vol = BM_MAX_C430(BM_MIN_C430(st2.mBaseVol[st2.mInst], 127), 0);
+        cMusicSys& music = *audio;
+        cSongInstance_ApplyDelay(audio->mSongInstance, &music);
         cBankSys_SFX_End(audio);
         (*pidx)++;
         cue->mCountReset = saved;
@@ -1149,7 +1056,7 @@ have:
     cSSXAudio_prevLongAirFlag = cSSXAudio_longAirFlag;
     cSSXAudio_longAirFlag = 0;
     if (3.9994986057281494f < airTime) {
-        int duckToLoops = cMusicSys_GetDuckToLoops(&MusicSys);
+        int duckToLoops = cMusicSys_GetDuckToLoops(static_cast<cMusicSys*>(this));
         if (duckToLoops == true && !cSSXAudio_IsBigAirEvent(this) && !cSSXAudio_IsHalfpipeEvent(this)) {
             if (!GetRiderMusicEvent())
                 play = duckToLoops;
@@ -1185,43 +1092,41 @@ have:
                     int volumeAboveMin = clampedVolume - 20;
                     float musicLevel = (float)(full - volumeAboveMin) * (k * inv);
                     mOverlayLevel = musicLevel;
-                    cMusicSys_SetOverlayLevel(&MusicSys, (int)(musicLevel * 100.0f));
+                    cMusicSys_SetOverlayLevel(static_cast<cMusicSys*>(this), (int)(musicLevel * 100.0f));
                 }
                 rawVolume = vmax - (vmax - vol) * ratio;
                 clampedVolume = (int)((rawVolume <? vmax) >? vol);
                 mWindVolume = (float)(full - clampedVolume) * inv;
                 if (play)
-                    cMusicSys_SetBaseVolume(&MusicSys, clampedVolume);
+                    cMusicSys_SetBaseVolume(static_cast<cMusicSys*>(this), clampedVolume);
             } else {
                 mWindVolume = (vmax - vol) * inv;
                 if (play) {
-                    cMusicSys_SetBaseVolume(&MusicSys, (int)vol);
+                    cMusicSys_SetBaseVolume(static_cast<cMusicSys*>(this), (int)vol);
                     float k = *(float*)cSSXAudio_GetCurrAppliedVolumePtr(this, 1, 0);
                     mOverlayLevel = k;
-                    cMusicSys_SetOverlayLevel(&MusicSys, (int)(k * 100.0f));
+                    cMusicSys_SetOverlayLevel(static_cast<cMusicSys*>(this), (int)(k * 100.0f));
                 }
             }
             mWindVolume = mWindVolume * *(float*)cSSXAudio_GetCurrAppliedVolumePtr(this, 5, 0);
             if (cSSXAudio_prevLongAirFlag == 0) {
                 cSSXAudio_BeginWind(this);
                 if (play) {
-                    char* mon = (char*)&MusicSys;
+                    cMusicSys* mon = this;
                     if (cMusicSys_StartOverlay(mon) && IsMusicRadioMode()) {
-                        sBmVtC8C8* musicVt = (sBmVtC8C8*)MusicSys.mVtbl;
-                        musicVt[3].fn(vthis(mon, musicVt[3]), 7);
+                        SendMusicEvent(7);
                     }
                 }
             }
             return;
         }
     }
-    char* mon = (char*)&MusicSys;
+    cMusicSys* mon = this;
     if (cSSXAudio_prevLongAirFlag == true) {
         cSSXAudio_EndWind(this);
         if (cMusicSys_IsOverlayArmed(mon)) {
             if (IsMusicRadioMode()) {
-                sBmVtC8C8* musicVt = (sBmVtC8C8*)MusicSys.mVtbl;
-                musicVt[3].fn(vthis(mon, musicVt[3]), 8);
+                SendMusicEvent(8);
             }
             cMusicSys_ClearOverlayArmed(mon);
         }
@@ -1257,12 +1162,11 @@ typedef int (*tBmSetCD48)(void*, int);
  */
 void cSSXAudio::PlayPkTransSong()
 {
-    char* mon = (char*)&MusicSys;
-    sBmVtCD48* vt = (sBmVtCD48*)MusicSys.mVtbl;
+    cMusicSys* mon = this;
+    sBmVtCD48* vt = (sBmVtCD48*)VPTR_AT(static_cast<cMusicSys*>(this), MUSICSYS_VPTR);
     ((tBmLoadCD48)vt[2].fn)(vthis(mon, vt[2]), str_pktrans, 0xC, cSSXAudio_GetCurrAppliedVolumePtr(this, 1, 0), 1);
     cMusicSys_SetSongTag(mon, kSONGTAG_PkTrans);
-    sBmVtCD48* vt2 = (sBmVtCD48*)MusicSys.mVtbl;
-    ((tBmSetCD48)vt2[4].fn)(vthis(mon, vt2[4]), 1);
+    SetMusicState(1);
     cMusicSys_SetVolume(mon, 0x7F);
 }
 #endif
@@ -1324,13 +1228,12 @@ void cSSXAudio::PlayCharTune()
     if (track < 0) {
         return;
     }
-    char* mon = (char*)&MusicSys;
-    mSavedSongNum = MusicSys.mCurrentSongNum;
-    sBmVtCD48* vt = (sBmVtCD48*)MusicSys.mVtbl;
+    cMusicSys* mon = this;
+    mSavedSongNum = mCurrentSongNum;
+    sBmVtCD48* vt = (sBmVtCD48*)VPTR_AT(static_cast<cMusicSys*>(this), MUSICSYS_VPTR);
     ((tBmLoadCD48)vt[2].fn)(vthis(mon, vt[2]), str_chartune, 0xC, cSSXAudio_GetCurrAppliedVolumePtr(this, 1, 0), 0);
     cMusicSys_SetSongTag(mon, kSONGTAG_CharTune);
-    sBmVtCD48* vt2 = (sBmVtCD48*)MusicSys.mVtbl;
-    ((tBmSetCD48)vt2[4].fn)(vthis(mon, vt2[4]), track);
+    SetMusicState(track);
     cMusicSys_SetHoldEvents(mon, 1);
     cMusicSys_SetVolume(mon, 0x7F);
 }
@@ -1361,10 +1264,10 @@ extern char str_Peak3_b[];
 
 static inline void bmLoad_CF98(cSSXAudio* self, char* name, int bank, int id)
 {
-    char* mon = (char*)&self->MusicSys;
-    sBmVtCD48* vt = (sBmVtCD48*)self->MusicSys.mVtbl;
-    ((tBmLoadCD48)vt[2].fn)(vthis(mon, vt[2]), name, 0xC, cSSXAudio_GetCurrAppliedVolumePtr(self, bank, 0), 0);
-    cMusicSys_SetSongTag(mon, id);
+    cMusicSys& mon = *self;
+    sBmVtCD48* vt = (sBmVtCD48*)VPTR_AT(self, SSXAUDIO_MUSICSYS_VPTR);
+    ((tBmLoadCD48)vt[2].fn)(vthis(&mon, vt[2]), name, 0xC, cSSXAudio_GetCurrAppliedVolumePtr(self, bank, 0), 0);
+    cMusicSys_SetSongTag(&mon, id);
 }
 
 /**
@@ -1410,7 +1313,7 @@ void cSSXAudio::StartLocationMusic(int startEvent, int skipPeakTheme, int type, 
         } else {
             bmLoad_CF98(this, str_Peak3Amb, 8, kSONGTAG_Peak3Amb);
         }
-        char* mon = (char*)&MusicSys;
+        cMusicSys* mon = this;
         cMusicSys_RequestOverlay(mon);
         mPathfinderCanChangeVolume = 1;
         cMusicSys_SetVolumeEnabled(mon, 0);
@@ -1418,7 +1321,7 @@ void cSSXAudio::StartLocationMusic(int startEvent, int skipPeakTheme, int type, 
         return;
     }
     tBELocationDB info = *(tBELocationDB*)cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cBE_getBE(), 0));
-    char* mon = (char*)&MusicSys;
+    cMusicSys* mon = this;
     if (info.locationID >= kLOCATION_HUB_A && skipPeakTheme == 0 && requestLine == 0 && cSSXAudio_IsPeakChallengeEvent(this) == 0) {
         int peakNumber = cSSXAudio_GetLocationPeakBit(this, *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
         if (peakNumber == kPEAKBIT_Peak1) {
@@ -1429,21 +1332,19 @@ void cSSXAudio::StartLocationMusic(int startEvent, int skipPeakTheme, int type, 
             bmLoad_CF98(this, str_Peak3_b, 1, kSONGTAG_Peak3);
         }
         cMusicSys_SetVolumeEnabled(mon, 1);
-        sBmVtCD48* vt2 = (sBmVtCD48*)MusicSys.mVtbl;
-        ((tBmSetCD48)vt2[4].fn)(vthis(mon, vt2[4]), 0xC);
+        SetMusicState(0xC);
         cMusicSys_SetVolume(mon, 0x7F);
         return;
     }
-    sBmVtCD48* vt = (sBmVtCD48*)MusicSys.mVtbl;
+    sBmVtCD48* vt = (sBmVtCD48*)VPTR_AT(static_cast<cMusicSys*>(this), MUSICSYS_VPTR);
     ((tBmLoadCD48)vt[2].fn)(vthis(mon, vt[2]), 0, 0xC, cSSXAudio_GetCurrAppliedVolumePtr(this, 1, 0), 0);
-    mLastPlaylistSong = MusicSys.mCurrentSongNum;
+    mLastPlaylistSong = mCurrentSongNum;
     mSongAnnounceNum = cMusicSys_GetCurrentSongSedValue(mon);
     cMusicSys_SetVolumeEnabled(mon, 1);
     if (requestLine != 0 && info.locationID >= 17) {
         startEvent = 36;
     }
-    sBmVtCD48* vt2 = (sBmVtCD48*)MusicSys.mVtbl;
-    ((tBmSetCD48)vt2[4].fn)(vthis(mon, vt2[4]), startEvent);
+    SetMusicState(startEvent);
     func_0028F108(this, cSSXAudio_GetFocusRider(this, -1));
 }
 #endif
@@ -1466,17 +1367,17 @@ extern "C" void cMusicSys_NextActiveSong(void* q, int a, int b);
  */
 void cSSXAudio::PickRandomSong()
 {
-    unsigned int count = (unsigned int)MusicSys.mNumFESongs;
+    unsigned int count = (unsigned int)mNumFESongs;
     int prev = mLastPlaylistSong;
-    MusicSys.mCurrentSongNum = ((cSoundSys_SndRand(MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys) & 0x7FFF) * count) / 0x7FFF;
-    int n = ((cSoundSys_SndRand(MusicSys.mpVStreamSys->mpVBankManager->BankMonitor.mpVSoundSys) & 0x7FFF) * 10) / 0x7FFF + 1;
+    mCurrentSongNum = ((cSoundSys_SndRand(static_cast<cSoundSys*>(this)) & 0x7FFF) * count) / 0x7FFF;
+    int n = ((cSoundSys_SndRand(static_cast<cSoundSys*>(this)) & 0x7FFF) * 10) / 0x7FFF + 1;
     int i;
     for (i = 0; i < n; i++)
-        cMusicSys_NextActiveSong(&MusicSys, 1, GetSongCategory());
-    char* monitor = (char*)&MusicSys;
-    if (prev == MusicSys.mCurrentSongNum) {
+        cMusicSys_NextActiveSong(static_cast<cMusicSys*>(this), 1, GetSongCategory());
+    cMusicSys* monitor = this;
+    if (prev == mCurrentSongNum) {
         cMusicSys_NextActiveSong(monitor, 1, GetSongCategory());
-        if (prev == MusicSys.mCurrentSongNum)
+        if (prev == mCurrentSongNum)
             cMusicSys_NextActiveSong(monitor, 0, 0);
     }
 }
@@ -1507,7 +1408,7 @@ void cSSXAudio::RefreshPeakAmbience(int id)
     if (mTransportTrack == kMAX_LOCATIONS) {
         return;
     }
-    cur = cMusicSys_GetSongTag(&MusicSys);
+    cur = cMusicSys_GetSongTag(static_cast<cMusicSys*>(this));
     type = cSSXAudio_GetLocationPeakBit(this, id);
     if (type == kPEAKBIT_Peak1) {
         want = kSONGTAG_Peak1Amb;
@@ -1560,16 +1461,13 @@ void cSSXAudio::StartRiderMusicEvent(int id, cRider* obj)
     }
     if (ok) {
         int n = mRiderMusicEvent;
-        char* mon = (char*)&MusicSys;
         if (n != 0) {
-            sBmVt630b* vt = (sBmVt630b*)MusicSys.mVtbl;
-            vt[4].fn(vthis(mon, vt[4]), n + 1);
+            SetMusicState(n + 1);
         }
         mRiderMusicEvent = id;
         mNextRiderMusicEvent = 0;
         {
-            sBmVt630b* vt = (sBmVt630b*)MusicSys.mVtbl;
-            vt[4].fn(vthis(mon, vt[4]), id);
+            SetMusicState(id);
         }
     }
 }
@@ -1650,9 +1548,7 @@ int cSSXAudio::ReleaseRiderMusicEvent(cRider* obj)
     if (ok) {
         int n = mRiderMusicEvent;
         if (n != 0) {
-            char* mon = (char*)&MusicSys;
-            sBmVtD7D8* vt = (sBmVtD7D8*)MusicSys.mVtbl;
-            vt[4].fn(vthis(mon, vt[4]), n + 1);
+            SetMusicState(n + 1);
             mRiderMusicEvent = 0;
             mNextRiderMusicEvent = 0;
         }
@@ -1816,22 +1712,21 @@ int cSSXAudio::SwitchToNextSong(int quiet)
 {
     int ok = 0;
     if (cSSXAudio_IsCharacterSpeaking(this, 10) == 0) {
-        char* mon = (char*)&MusicSys;
+        cMusicSys* mon = this;
         if (mDJSpeech == 0) {
             cMusicSys_FadeOut(mon, 2.0f);
         }
-        sBmVtDF18* vt = (sBmVtDF18*)MusicSys.mVtbl;
         ok = 1;
-        ((tBmSetDF18)vt[4].fn)(vthis(mon, vt[4]), 18);
+        SetMusicState(18);
         PickRandomSong();
-        cMonitor_MONITOR_Create_DF18(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+        cMonitor_MONITOR_Create_DF18(static_cast<cBankMonitor*>(this),
                                      2000, D_004A3648_DF18->v, 0, 1, 1, 0, 0);
-        cBankMonitor* bankMonitor = &MusicSys.mpVStreamSys->mpVBankManager->BankMonitor;
+        cBankMonitor* bankMonitor = this;
         const sSndKey8_DF18* key = D_004A3650_DF18;
         int sedValue = cMusicSys_GetCurrentSongSedValue(mon);
         cMonitor_MONITOR_Create_DF18(bankMonitor, 1500, key->v, 0, 3, sedValue, 0, 0);
     } else if (quiet == 0) {
-        cMonitor_MONITOR_Create_DF18(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+        cMonitor_MONITOR_Create_DF18(static_cast<cBankMonitor*>(this),
                                      100, D_004A3658_DF18->v, 0, 0, 0, 0, 0);
     }
     return ok;
@@ -1871,7 +1766,7 @@ bool cSSXAudio::PostMusicRequest(cMonitorInstance* event)
     int obj;
     int eventValue;
 
-    obj = (int)MusicSys.mSongInstance;
+    obj = (int)mSongInstance;
     if (obj == 0 || cSongInstance_GetPathStatus(obj) == -1) {
         mMusicRequestPending = 1;
         mMusicRequest = event->mData1;
@@ -1917,10 +1812,10 @@ typedef int (*tBmSetE100)(void*, int);
 
 static inline void bmLoad_E100(cSSXAudio* self, char* bank, int n)
 {
-    char* mon = (char*)&self->MusicSys;
-    sBmVtE100* vt = (sBmVtE100*)self->MusicSys.mVtbl;
-    ((tBmLoadE100)vt[2].fn)(vthis(mon, vt[2]), bank, 0xC, cSSXAudio_GetCurrAppliedVolumePtr(self, 1, 0), 0);
-    cMusicSys_SetSongTag(mon, n);
+    cMusicSys& mon = *self;
+    sBmVtE100* vt = (sBmVtE100*)VPTR_AT(self, SSXAUDIO_MUSICSYS_VPTR);
+    ((tBmLoadE100)vt[2].fn)(vthis(&mon, vt[2]), bank, 0xC, cSSXAudio_GetCurrAppliedVolumePtr(self, 1, 0), 0);
+    cMusicSys_SetSongTag(&mon, n);
 }
 
 static inline void bmLoadBank_E100(cSSXAudio* self, int t)
@@ -1932,10 +1827,9 @@ static inline void bmLoadBank_E100(cSSXAudio* self, int t)
     } else {
         bmLoad_E100(self, str_Peak3_b, kSONGTAG_Peak3);
     }
-    char* mon = (char*)&self->MusicSys;
-    sBmVtE100* vt2 = (sBmVtE100*)self->MusicSys.mVtbl;
-    ((tBmSetE100)vt2[4].fn)(vthis(mon, vt2[4]), 0xC);
-    cMusicSys_SetVolume(mon, 0x7F);
+    cMusicSys& mon = *self;
+    self->SetMusicState(0xC);
+    cMusicSys_SetVolume(&mon, 0x7F);
 }
 
 /**
@@ -2013,9 +1907,7 @@ struct sBmVtE510 { short delta; short index; int (*fn)(void*, int); };
  */
 int cSSXAudio::SetMusicStateCallback(cMonitorInstance* ev)
 {
-    char* mon = (char*)&MusicSys;
-    sBmVtE510* vt = (sBmVtE510*)MusicSys.mVtbl;
-    vt[4].fn(vthis(mon, vt[4]), ev->mData1);
+    SetMusicState(ev->mData1);
     return 1;
 }
 #endif
@@ -2064,7 +1956,7 @@ int cSSXAudio::HandleMusicChangeEvent(cMonitorInstance* ev)
 {
     int st = ev->mData1;
     if (st == 0) {
-        char* mon = (char*)&SpeechSys;
+        cSpeechSys* mon = this;
         cSpeechSys_PurgeInstance(mon, 0);
         cSSXAudio_SpeakDJChoiceLine(this, 1, 0);
         cSpeechSys_StartNextSpeech(mon, 0);
@@ -2078,23 +1970,23 @@ int cSSXAudio::HandleMusicChangeEvent(cMonitorInstance* ev)
             }
         }
     } else if (st == 1 || st == 2) {
-        cSpeechSys_PurgeInstance(&SpeechSys, 0);
+        cSpeechSys_PurgeInstance(static_cast<cSpeechSys*>(this), 0);
         if (ev->mData1 == 2)
             cSSXAudio_SpeakDJChoiceLine(this, 0, 1);
         else
             cSSXAudio_SpeakDJChoiceLine(this, 1, 1);
-        cSpeechSys_StartNextSpeech(&SpeechSys, 0);
+        cSpeechSys_StartNextSpeech(static_cast<cSpeechSys*>(this), 0);
         if (cSSXAudio_IsPeakChallengeEvent(this) == 0)
             mPendingBetweenEventsLine = 1;
     } else if (st == 3 || st == 5 || st == 4) {
         if (ev->mData2 != kNoSedValue) {
         if (ev->mData1 == 3 || ev->mData1 == 4) {
-            cSpeechSys_PurgeInstance(&SpeechSys, 0);
+            cSpeechSys_PurgeInstance(static_cast<cSpeechSys*>(this), 0);
             if (ev->mData1 == 4)
                 cSSXAudio_SpeakDJChoiceLine(this, 0, 0);
             else
                 cSSXAudio_SpeakDJChoiceLine(this, 1, 0);
-            cSpeechSys_StartNextSpeech(&SpeechSys, 0);
+            cSpeechSys_StartNextSpeech(static_cast<cSpeechSys*>(this), 0);
         }
         if (cSSXAudio_IsPeakChallengeEvent(this) == 0 && cBENewPlayerInterface_isPeakLocked1(cBE_getInterface_Fv(cBE_getBE(), 1), 0, 1) != 0) {
             int id = *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0));
@@ -2112,13 +2004,13 @@ int cSSXAudio::HandleMusicChangeEvent(cMonitorInstance* ev)
         mSongAnnounceNum = ev->mData2;
         }
     } else if (st == 7) {
-        char* mon = (char*)&SpeechSys;
+        cSpeechSys* mon = this;
         cSpeechSys_PurgeInstance(mon, 0);
         cSSXAudio_SpeakDJChoiceLine(this, 1, 0);
         cSpeechSys_StartNextSpeech(mon, 0);
         mPendingPeakLine8491 = 1;
         mSongAnnouncePending = 1;
-        mSongAnnounceNum = cMusicSys_GetCurrentSongSedValue(&MusicSys);
+        mSongAnnounceNum = cMusicSys_GetCurrentSongSedValue(static_cast<cMusicSys*>(this));
         if (cSSXAudio_GetLocationPeakBit(this, *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)))
             == kPEAKBIT_Peak2)
             mFirstTimeOnTrack[kLOCATION_DBC2] = 0;
@@ -2226,18 +2118,18 @@ void cSSXAudio::HandleMusicEvent(int id, int transportCall)
                 int mode = cBENewRaceInterface_newRace.cGameMode;
                 if (mode != kGAMEMODE_TIMECHALLENGE && mode != kGAMEMODE_PNTSCHALLENGE) {
                     if (mBonusLineQueued == 0) {
-                        cBankMonitor* monitor = &MusicSys.mpVStreamSys->mpVBankManager->BankMonitor;
+                        cBankMonitor* monitor = this;
                         const sSndKey8_E8C0* key = D_004A3650_E8C0;
-                        int sedValue = cMusicSys_GetCurrentSongSedValue(&MusicSys);
+                        int sedValue = cMusicSys_GetCurrentSongSedValue(static_cast<cMusicSys*>(this));
                         cMonitor_MONITOR_Create(monitor, 0, key->v, 0, 4, sedValue, 0, 0);
                     } else {
-                        cBankMonitor* monitor = &MusicSys.mpVStreamSys->mpVBankManager->BankMonitor;
+                        cBankMonitor* monitor = this;
                         const sSndKey8_E8C0* key = D_004A3650_E8C0;
-                        int sedValue = cMusicSys_GetCurrentSongSedValue(&MusicSys);
+                        int sedValue = cMusicSys_GetCurrentSongSedValue(static_cast<cMusicSys*>(this));
                         cMonitor_MONITOR_Create(monitor, 0, key->v, 0, 5, sedValue, 0, 0);
                     }
-                    char* mon = (char*)&MusicSys;
-                    sBmVtE8C0* vt = (sBmVtE8C0*)MusicSys.mVtbl;
+                    cMusicSys* mon = this;
+                    sBmVtE8C0* vt = (sBmVtE8C0*)VPTR_AT(static_cast<cMusicSys*>(this), MUSICSYS_VPTR);
                     ((tBmSetE8C0)vt[4].fn)(vthis(mon, vt[4]), 0);
                 }
             }
@@ -2249,28 +2141,28 @@ void cSSXAudio::HandleMusicEvent(int id, int transportCall)
                         ((char*)this),
                         *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
                 if (mDJSpeech == 0) {
-                    cMusicSys_FadeOut(&MusicSys, 2.0f);
+                    cMusicSys_FadeOut(static_cast<cMusicSys*>(this), 2.0f);
                 }
                 if (locationGroup == wantType) {
                     if (SetLastMusicState(11)) {
-                        cMonitor_MONITOR_Create(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+                        cMonitor_MONITOR_Create(static_cast<cBankMonitor*>(this),
                                                 3000, D_004A3648_E8C0->v, 0, 0, 1, 0, 0);
-                        cMonitor_MONITOR_Create(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+                        cMonitor_MONITOR_Create(static_cast<cBankMonitor*>(this),
                                                 2500, D_004A3650_E8C0->v, 0, 0, 0, 0, 0);
                     }
                 } else {
                     cSSXAudio_ResetLastMusicState(((char*)this));
                     PickRandomSong();
-                    cMonitor_MONITOR_Create(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+                    cMonitor_MONITOR_Create(static_cast<cBankMonitor*>(this),
                                             2000, D_004A3648_E8C0->v, 0, 1, 1, 0, 0);
-                    cMonitor_MONITOR_Create(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+                    cMonitor_MONITOR_Create(static_cast<cBankMonitor*>(this),
                                             1500, D_004A3650_E8C0->v, 0, 7, 0, 0, 0);
                 }
             }
         } else {
             if (cSSXAudio_IsAtHub(((char*)this)) && mBonusLineQueued == 0) {
                 cSSXAudio_SpeakDJChoiceLine(((char*)this), 0, 1);
-                cSpeechSys_StartNextSpeech(&SpeechSys, 0);
+                cSpeechSys_StartNextSpeech(static_cast<cSpeechSys*>(this), 0);
                 mPendingBetweenEventsLine = 1;
             }
         }
@@ -2282,14 +2174,14 @@ void cSSXAudio::HandleMusicEvent(int id, int transportCall)
             mInTransport = 1;
             mLastTransportTrack = mTransportTrack;
             cSSXAudio_ResetLastMusicState(((char*)this));
-            char* mon = (char*)&MusicSys;
+            cMusicSys* mon = this;
             mFirstTimeOnPeak = 0;
             cSSXAudio_ClearPendingLines(((char*)this));
             long key = D_004A3648_E8C0->v;
-            cMonitor_MONITOR_DestroyAll1(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor, key);
-            cMonitor_MONITOR_DestroyAll1(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+            cMonitor_MONITOR_DestroyAll1(static_cast<cBankMonitor*>(this), key);
+            cMonitor_MONITOR_DestroyAll1(static_cast<cBankMonitor*>(this),
                                          D_004A3650_E8C0->v);
-            cMonitor_MONITOR_DestroyAll1(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+            cMonitor_MONITOR_DestroyAll1(static_cast<cBankMonitor*>(this),
                                          D_004A3658_E8C0->v);
             cSSXAudio_StopTone(((char*)this), 5.029983997344971f);
             cSSXAudio_WipeoutSlideEnd(((char*)this), (int)((cAI*)cAudioInterface_getAI())->Riders[0]);
@@ -2302,7 +2194,7 @@ void cSSXAudio::HandleMusicEvent(int id, int transportCall)
                         if (*(int*)SSXApp->GameModeMan >= 2) {
                             PickRandomSong();
                             flag = 0;
-                            cMonitor_MONITOR_Create(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+                            cMonitor_MONITOR_Create(static_cast<cBankMonitor*>(this),
                                                     10, key, 0, 3, 1, 0, 0);
                         }
                     }
@@ -2312,30 +2204,30 @@ void cSSXAudio::HandleMusicEvent(int id, int transportCall)
                     || mFirstTimeOnTrack[mTransportTrack] != true) {
                     if (flag && mTransportTrack != kMAX_LOCATIONS) {
                         PickRandomSong();
-                        cMonitor_MONITOR_Create(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+                        cMonitor_MONITOR_Create(static_cast<cBankMonitor*>(this),
                                                 10, D_004A3648_E8C0->v, 0, 2, 1, 0, 0);
                     }
                     if (cSSXAudio_HasTransportTrackChanged(((char*)this))
                         && cSSXAudio_IsScriptedDJLinePlaying(((char*)this)) == 0) {
                         cSSXAudio_SpeakDJChoiceLine(((char*)this), 0, 1);
-                        cSpeechSys_StartNextSpeech(&SpeechSys, 0);
+                        cSpeechSys_StartNextSpeech(static_cast<cSpeechSys*>(this), 0);
                         mPendingBonusBetweenEventsLine = 1;
                         mBonusLineQueued = 1;
                     }
                 } else {
-                    char* mon2 = (char*)&MusicSys;
+                    cMusicSys* mon2 = this;
                     if (cSSXAudio_IsScriptedDJLinePlaying(((char*)this)) == 0) {
-                        cSpeechSys_PurgeInstance(&SpeechSys, 0);
+                        cSpeechSys_PurgeInstance(static_cast<cSpeechSys*>(this), 0);
                     }
-                    sBmVtE8C0* vt = (sBmVtE8C0*)MusicSys.mVtbl;
+                    sBmVtE8C0* vt = (sBmVtE8C0*)VPTR_AT(static_cast<cMusicSys*>(this), MUSICSYS_VPTR);
                     ((tBmLoadE8C0)vt[2].fn)(vthis(mon2, vt[2]), str_pktrans, 0xC,
                                             cSSXAudio_GetCurrAppliedVolumePtr(((char*)this), 1, 0), 1);
                     cMusicSys_SetSongTag(mon2, kSONGTAG_PkTrans);
                     if (cSSXAudio_GetLocationPeakBit(((char*)this), mTransportTrack) == kPEAKBIT_Peak2) {
-                        sBmVtE8C0* vt2 = (sBmVtE8C0*)MusicSys.mVtbl;
+                        sBmVtE8C0* vt2 = (sBmVtE8C0*)VPTR_AT(static_cast<cMusicSys*>(this), MUSICSYS_VPTR);
                         ((tBmSetE8C0)vt2[4].fn)(vthis(mon2, vt2[4]), 2);
                     } else {
-                        sBmVtE8C0* vt2 = (sBmVtE8C0*)MusicSys.mVtbl;
+                        sBmVtE8C0* vt2 = (sBmVtE8C0*)VPTR_AT(static_cast<cMusicSys*>(this), MUSICSYS_VPTR);
                         ((tBmSetE8C0)vt2[4].fn)(vthis(mon2, vt2[4]), 3);
                     }
                     cMusicSys_SetVolume(mon2, 0x7F);
@@ -2343,7 +2235,7 @@ void cSSXAudio::HandleMusicEvent(int id, int transportCall)
                 }
             } else {
                 RefreshPeakAmbience(mTransportTrack);
-                sBmVtE8C0* vt = (sBmVtE8C0*)MusicSys.mVtbl;
+                sBmVtE8C0* vt = (sBmVtE8C0*)VPTR_AT(static_cast<cMusicSys*>(this), MUSICSYS_VPTR);
                 ((tBmSetE8C0)vt[4].fn)(vthis(mon, vt[4]), 0x1E);
             }
             mRaceMusicOn = 1;
@@ -2351,13 +2243,13 @@ void cSSXAudio::HandleMusicEvent(int id, int transportCall)
     } else if (id >= 21 && id <= 25) {
         if (IsMusicRadioMode()) {
             PickRandomSong();
-            cMusicSys_FadeOut(&MusicSys, 1.0f);
-            cMonitor_MONITOR_Create(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+            cMusicSys_FadeOut(static_cast<cMusicSys*>(this), 1.0f);
+            cMonitor_MONITOR_Create(static_cast<cBankMonitor*>(this),
                                     3000, D_004A3648_E8C0->v, 0, 3, 1, 0, 0);
         }
     } else {
-        char* mon = (char*)&MusicSys;
-        sBmVtE8C0* vt = (sBmVtE8C0*)MusicSys.mVtbl;
+        cMusicSys* mon = this;
+        sBmVtE8C0* vt = (sBmVtE8C0*)VPTR_AT(static_cast<cMusicSys*>(this), MUSICSYS_VPTR);
         ((tBmSetE8C0)vt[4].fn)(vthis(mon, vt[4]), id);
     }
 }
@@ -2388,7 +2280,7 @@ void cSSXAudio::RestartLocationMusic()
     ResetLastMusicState();
     mFirstTimeOnPeak = 0;
     PickRandomSong();
-    cMonitor_MONITOR_Create(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+    cMonitor_MONITOR_Create(static_cast<cBankMonitor*>(this),
                             10, D_004A3648_EF90->v, 0, 2, 1, 0, 0);
 }
 #endif
@@ -2410,7 +2302,7 @@ extern "C" int cSSXAudio_GetCharacterLevel(void* self, int rider);
  */
 void cSSXAudio::UpdateMusicRamp()
 {
-    char* mon = (char*)&MusicSys;
+    cMusicSys* mon = this;
     int st = cMusicSys_GetSongTag(mon);
     if (st >= kSONGTAG_Peak1 && st <= kSONGTAG_Peak3) {
         cMusicSys_SetVolume(mon, 0x7F);
@@ -2436,7 +2328,7 @@ void cSSXAudio::UpdateMusicRamp()
     }
     ratio = ratio <? 1.0f;
     ratio = ratio >? 0.0f;
-    cMusicSys_SetVolume(&MusicSys, (int)(ratio * 127.0f));
+    cMusicSys_SetVolume(static_cast<cMusicSys*>(this), (int)(ratio * 127.0f));
 }
 #endif
 
@@ -2471,7 +2363,7 @@ void cSSXAudio::SetFrontEndMusicMode(int mode)
     mFrontEndMusicMode = mode;
     switch (mode) {
     case 0:
-        bank = (MusicSys.mMusicState == -1) ? 0 : 9;
+        bank = (mMusicState == -1) ? 0 : 9;
         break;
     case 1: bank = 1; break;
     case 3: bank = 3; break;
@@ -2485,9 +2377,7 @@ void cSSXAudio::SetFrontEndMusicMode(int mode)
     default: bank = -1; break;
     }
     if (bank >= 0) {
-        char* mon = (char*)&MusicSys;
-        sBmVtF140* vt = (sBmVtF140*)MusicSys.mVtbl;
-        ((tBmSetF140)vt[4].fn)(vthis(mon, vt[4]), bank);
+        SetMusicState(bank);
     }
 }
 #endif
@@ -2515,15 +2405,15 @@ extern const sSndKeyF200 D_004A3648[];
 // PORT: 64-bit long sound key
 void cSSXAudio::BeginReplayMusic()
 {
-    char* mon = (char*)&MusicSys;
+    cMusicSys* mon = this;
     mReplayMusicStarted = 0;
     mReplaySongPlaying = 0;
-    if (MusicSys.mSongPlaying == 0 || cMusicSys_GetSongTag(mon) == kSONGTAG_CharTune) {
+    if (mSongPlaying == 0 || cMusicSys_GetSongTag(mon) == kSONGTAG_CharTune) {
         if (IsMusicRadioMode()) {
             if (cMusicSys_GetSongTag(mon) == kSONGTAG_CharTune) {
-                MusicSys.mCurrentSongNum = mSavedSongNum;
+                mCurrentSongNum = mSavedSongNum;
             }
-            cMonitor_MONITOR_Create(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+            cMonitor_MONITOR_Create(static_cast<cBankMonitor*>(this),
                                     10, D_004A3648[0].v, 0, 3, 1, 0, 0);
         }
         mReplayMusicStarted = 1;
@@ -2553,11 +2443,9 @@ struct sBankMgrVEntry {
 void cSSXAudio::EndReplayMusic()
 {
     if (mReplayMusicStarted != 0) {
-        cMusicSys_StopSong(&MusicSys);
+        cMusicSys_StopSong(static_cast<cMusicSys*>(this));
     } else if (mReplaySongPlaying != 0) {
-        char* obj = (char*)&MusicSys;
-        sBankMgrVEntry* vt = (sBankMgrVEntry*)MusicSys.mVtbl;
-        vt[4].fn(vthis(obj, vt[4]), 36);
+        SetMusicState(36);
     }
     mReplayMusicStarted = 0;
     mReplaySongPlaying = 0;
@@ -2590,14 +2478,14 @@ public:
  */
 void cSSXAudio::SendMusicEvent(int code)
 {
-    void* monitor = (char*)&MusicSys;
+    cMusicSys* monitor = this;
     cMusicSys_SendMusicEvent(monitor, code);
     if (cMusicSys_GetSongTag(monitor) == kSONGTAG_None) {
         if ((unsigned)(code - 10) < 2 || code == 18) {
             if (cSSXAudio_prevLongAirFlag == true) {
-                ((cBankMonitor_F328*)(&MusicSys))->SendMusicEvent(8);
+                SendMusicEvent(8);
             }
-            MusicSys.mSongPlaying = 0;
+            mSongPlaying = 0;
         }
     }
 }
@@ -2619,14 +2507,14 @@ extern "C" int cMusicSys_SetMusicState(void* self, int v);
  */
 int cSSXAudio::SetMusicState(int code)
 {
-    void* monitor = (char*)&MusicSys;
+    cMusicSys* monitor = this;
     int changed = cMusicSys_SetMusicState(monitor, code);
     if (cMusicSys_GetSongTag(monitor) == kSONGTAG_None) {
         if ((unsigned)(code - 10) < 2 || code == 18) {
             if (cSSXAudio_prevLongAirFlag == true) {
-                ((cBankMonitor_F328*)(&MusicSys))->SendMusicEvent(8);
+                SendMusicEvent(8);
             }
-            MusicSys.mSongPlaying = 0;
+            mSongPlaying = 0;
         }
     }
     return changed;
@@ -2668,7 +2556,6 @@ public:
 
 int GetHashValue32(char*);
 extern char str_hud_f[];
-extern "C" void cMusicSys_PlaySong(void* monitor);
 extern "C" float cSSXAudio_GetCurrAppliedVolume(void* self, int a, int b);
 extern "C" cUiObj_F478* cUIStateStack_findState(void* list, int hash);
 
@@ -2677,10 +2564,15 @@ extern "C" cUiObj_F478* cUIStateStack_findState(void* list, int hash);
  *
  * When music volume control 1 (cSSXAudio_GetCurrAppliedVolume(self, 1, 0)) is above 0 it finds the "hud" state on the game's UI state
  * stack (cUIStateStack_findState) and calls its virtual slot 24 with (5, 0). Slot 2 of cSSXAudio_cMusicSys_vtbl.
+ *
+ * @param songName       the song (section) name, or 0 for the current song (as cMusicSys::PlaySong)
+ * @param bankIndex      the cBankManager bank for its loop overlay
+ * @param volumeControl  the volume control (float*)
+ * @param syncLoad       nonzero to load and open the streams at once
  */
-void cSSXAudio::PlaySong()
+void cSSXAudio::PlaySong(int songName, int bankIndex, int volumeControl, int syncLoad)
 {
-    cMusicSys_PlaySong(&MusicSys);
+    cMusicSys::PlaySong(songName, bankIndex, volumeControl, syncLoad);
     if (cSSXAudio_GetCurrAppliedVolume(this, 1, 0) > 0.0f) {
         cGame* game = SSXApp->Game;
         if (game != 0) {
@@ -2711,7 +2603,7 @@ extern "C" void* cMusicSys_StopSong(void*);
 void cSSXAudio::StopRadioSong()
 {
     if (IsMusicRadioMode() != 0) {
-        cMusicSys_StopSong(&MusicSys);
+        cMusicSys_StopSong(static_cast<cMusicSys*>(this));
     }
 }
 #endif
@@ -2779,11 +2671,10 @@ void cSSXAudio::EnterMapScreen()
     }
     cSSXAudio_MenuSound(this, 9);
     if (mRadioModeID != kRADIOMODE_MOUNTAIN) {
-        char* mon = (char*)&MusicSys;
+        cMusicSys* mon = this;
         cMusicSys_FadeOut(mon, 1.0f);
         StartLoadingLoop();
-        sBmVtF5B8* vt = (sBmVtF5B8*)MusicSys.mVtbl;
-        vt[4].fn(vthis(mon, vt[4]), 0);
+        SetMusicState(0);
         cMusicSys_SetVolume(mon, 0x7F);
     }
 }
@@ -2834,7 +2725,7 @@ extern void* cSSXAudio_loadingScreenBankName;
  */
 void cSSXAudio::LoadLoadingScreenBank()
 {
-    MusicSys.mpVStreamSys->mpVBankManager->BANK_SyncLoad(13, cSSXAudio_loadingScreenBankName, 0);
+    BANK_SyncLoad(13, cSSXAudio_loadingScreenBankName, 0);
 }
 #endif
 
@@ -2852,7 +2743,7 @@ extern "C" void cBankManager_BANK_UnLoad(cBankManager* self, int i);
 void cSSXAudio::UnloadLoadingScreenBank()
 {
     StopLoadingLoop(0.0f);
-    MusicSys.mpVStreamSys->mpVBankManager->BANK_UnLoad(0);
+    BANK_UnLoad(0);
 }
 #endif
 
@@ -2867,30 +2758,30 @@ extern "C" int cBankSys_SFX_End(void* self);
 // bank / patch.
 static inline void bmPush_F768(cSSXAudio* audio, int kind)
 {
-    cBankManager* m = audio->mpVBankManager;
-    cBankMonitor* st = &m->BankMonitor;
-    m->BankMonitor.mInst++;
-    st->mCurrent[m->BankMonitor.mInst] = m->BankMonitor.mDefault;
-    m->BankMonitor.mPosition[m->BankMonitor.mInst] = 0;
-    st->mPosStatic[m->BankMonitor.mInst] = 0;
-    st->mBaseVol[m->BankMonitor.mInst] = st->mCurrent[m->BankMonitor.mInst].vol;
-    st->mVolControl[m->BankMonitor.mInst] = 0;
-    memset((char*)st + m->BankMonitor.mInst * 8 + 0x40, 0, 8);
-    st->mPtr[m->BankMonitor.mInst] = 0;
-    st->mViewport[m->BankMonitor.mInst] = 0;
-    st->mVanish[m->BankMonitor.mInst] = 0;
-    st->mRadius[m->BankMonitor.mInst] = 0;
-    st->mDelay[m->BankMonitor.mInst].mCount = 0;
-    st->mDelay[m->BankMonitor.mInst].mTime = 100;
-    st->mDelay[m->BankMonitor.mInst].mFeedback = 90;
-    st->mDelay[m->BankMonitor.mInst].mLevel = 50;
-    st->mExternalVol[m->BankMonitor.mInst] = 0;
-    st->mTwoPlayerPan[m->BankMonitor.mInst] = 0;
-    st->mTwoPlayerSide[m->BankMonitor.mInst] = 0;
-    st->mMapToMaxVol[m->BankMonitor.mInst] = 127;
-    st->mCloseOnEnd[m->BankMonitor.mInst] = 1;
-    audio->mBank[audio->mpVBankManager->BankMonitor.mInst] = kind;
-    audio->mPatch[audio->mpVBankManager->BankMonitor.mInst] = 0;
+    cBankManager& m = *(cBankSys*)audio;
+    cBankMonitor& st = m;
+    m.mInst++;
+    st.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    st.mPosStatic[m.mInst] = 0;
+    st.mBaseVol[m.mInst] = st.mCurrent[m.mInst].vol;
+    st.mVolControl[m.mInst] = 0;
+    memset((char*)&st + m.mInst * 8 + 0x40, 0, 8);
+    st.mPtr[m.mInst] = 0;
+    st.mViewport[m.mInst] = 0;
+    st.mVanish[m.mInst] = 0;
+    st.mRadius[m.mInst] = 0;
+    st.mDelay[m.mInst].mCount = 0;
+    st.mDelay[m.mInst].mTime = 100;
+    st.mDelay[m.mInst].mFeedback = 90;
+    st.mDelay[m.mInst].mLevel = 50;
+    st.mExternalVol[m.mInst] = 0;
+    st.mTwoPlayerPan[m.mInst] = 0;
+    st.mTwoPlayerSide[m.mInst] = 0;
+    st.mMapToMaxVol[m.mInst] = 127;
+    st.mCloseOnEnd[m.mInst] = 1;
+    audio->mBank[audio->cBankSys::mInst] = kind;
+    audio->mPatch[audio->cBankSys::mInst] = 0;
 }
 
 #define BM_MIN_F768(a, b) ((a) < (b) ? (a) : (b))
@@ -2907,12 +2798,12 @@ static inline void bmPush_F768(cSSXAudio* audio, int kind)
 void cSSXAudio::StartLoadingLoop()
 {
     bmPush_F768(this, 13);
-    cBankManager* bankManager = MusicSys.mpVStreamSys->mpVBankManager;
-    cBankMonitor* st2 = &bankManager->BankMonitor;
-    st2->mBaseVol[bankManager->BankMonitor.mInst] = 127;
-    st2->mCurrent[bankManager->BankMonitor.mInst].vol = BM_MAX_F768(BM_MIN_F768(st2->mBaseVol[st2->mInst], 127), 0);
-    cStreamSys* streamSys = MusicSys.mpVStreamSys;
-    streamSys->mpVBankManager->BankMonitor.mVolControl[streamSys->mpVBankManager->BankMonitor.mInst] =
+    cBankManager* bankManager = this;
+    cBankMonitor& st2 = *bankManager;
+    st2.mBaseVol[bankManager->mInst] = 127;
+    st2.mCurrent[bankManager->mInst].vol = BM_MAX_F768(BM_MIN_F768(st2.mBaseVol[st2.mInst], 127), 0);
+    cStreamSys* streamSys = this;
+    streamSys->mVolControl[streamSys->mInst] =
         (float*)cSSXAudio_GetCurrAppliedVolumePtr(this, 1, 0);
     mLoadingLoopHandle = cBankSys_SFX_End(this);
 }
@@ -2934,7 +2825,7 @@ void cSSXAudio::StopLoadingLoop(float fadeTime)
 {
     int idx = mLoadingLoopHandle;
     if (idx >= 0) {
-        cBankMonitor_BANKMONITOR_StopHandle(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor, idx, 1, fadeTime);
+        cBankMonitor_BANKMONITOR_StopHandle(static_cast<cBankMonitor*>(this), idx, 1, fadeTime);
         mLoadingLoopHandle = -1;
     }
 }
@@ -2975,19 +2866,19 @@ void cSSXAudio::RestartMusicAfterMap()
     if (IsMusicRadioMode() == 0) {
         return;
     }
-    cMonitor_MONITOR_DestroyAll1(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor, D_004A3648_FAE0[0].v);
-    cMonitor_MONITOR_DestroyAll1(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor, D_004A3650_FAE0[0].v);
-    cMonitor_MONITOR_DestroyAll1(&MusicSys.mpVStreamSys->mpVBankManager->BankMonitor, D_004A3658_FAE0[0].v);
-    int st = cMusicSys_GetSongTag(&MusicSys);
-    if ((unsigned int)(st - kSONGTAG_Peak1) < 3 || st == kSONGTAG_PkTrans || MusicSys.mSongPlaying == 0) {
+    cMonitor_MONITOR_DestroyAll1(static_cast<cBankMonitor*>(this), D_004A3648_FAE0[0].v);
+    cMonitor_MONITOR_DestroyAll1(static_cast<cBankMonitor*>(this), D_004A3650_FAE0[0].v);
+    cMonitor_MONITOR_DestroyAll1(static_cast<cBankMonitor*>(this), D_004A3658_FAE0[0].v);
+    int st = cMusicSys_GetSongTag(static_cast<cMusicSys*>(this));
+    if ((unsigned int)(st - kSONGTAG_Peak1) < 3 || st == kSONGTAG_PkTrans || mSongPlaying == 0) {
         SetLastMusicState(18);
         mStopSpeechOnResume = 1;
-        cMusicSys_StopSong(&MusicSys);
+        cMusicSys_StopSong(static_cast<cMusicSys*>(this));
         PickRandomSong();
         StartLocationMusic(0, 0, kPEAKBIT_FromLocation, 0);
-        cBankMonitor* bankMonitor = &MusicSys.mpVStreamSys->mpVBankManager->BankMonitor;
+        cBankMonitor* bankMonitor = this;
         const sBmKeyFAE0* key = D_004A3650_FAE0;
-        int sedValue = cMusicSys_GetCurrentSongSedValue(&MusicSys);
+        int sedValue = cMusicSys_GetCurrentSongSedValue(static_cast<cMusicSys*>(this));
         cMonitor_MONITOR_Create_FAE0(bankMonitor, 3000, key->v, 0, 4, sedValue, 0, 0);
     }
 }
@@ -3007,7 +2898,7 @@ INCLUDE_ASM("sound/bankmanager", cSSXAudio_StopSong__FPv);
  */
 void* cSSXAudio::StopSong()
 {
-    return cMusicSys_StopSong(&MusicSys);
+    return cMusicSys_StopSong(static_cast<cMusicSys*>(this));
 }
 #endif
 
@@ -3035,12 +2926,11 @@ typedef int (*tBmSetFC58)(void*, int);
  */
 void cSSXAudio::PlayCharSelSong()
 {
-    char* mon = (char*)&MusicSys;
-    sBmVtFC58* vt = (sBmVtFC58*)MusicSys.mVtbl;
+    cMusicSys* mon = this;
+    sBmVtFC58* vt = (sBmVtFC58*)VPTR_AT(static_cast<cMusicSys*>(this), MUSICSYS_VPTR);
     ((tBmLoadFC58)vt[2].fn)(vthis(mon, vt[2]), str_charsel, 0xC, cSSXAudio_GetCurrAppliedVolumePtr(this, 1, 0), 1);
     cMusicSys_SetSongTag(mon, kSONGTAG_CharSel);
-    sBmVtFC58* vt2 = (sBmVtFC58*)MusicSys.mVtbl;
-    ((tBmSetFC58)vt2[4].fn)(vthis(mon, vt2[4]), mFrontEndMusicMode);
+    SetMusicState(mFrontEndMusicMode);
 }
 #endif
 

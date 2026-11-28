@@ -1618,7 +1618,7 @@ extern "C" void cFEMemCard_setSoundMode(unsigned int mode)
         float musicVolume = cSSXAudio_GetSpeechVolumeSetting(cAudioInterface_bxAudio());
         int djSpeech = cAudioInterface_bxAudio()->mDJSpeech;
         int arcadeSfx = cAudioInterface_bxAudio()->mArcadeSFX;
-        int saved534 = cAudioInterface_bxAudio()->MusicSys.mMusicState;
+        int saved534 = cAudioInterface_bxAudio()->mMusicState;
         cSSXAudio_FrontEndPurge(cAudioInterface_bxAudio());
         SSXAUDIO_DeInit();
         SSXAUDIO_Init(lang);

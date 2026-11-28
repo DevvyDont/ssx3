@@ -1,5 +1,6 @@
 #ifndef SOUND_CROWDSYS_H
 #define SOUND_CROWDSYS_H
+#pragma interface
 
 // cCrowdSys and cCrowdInstance: the crowd ambience / cheer system. One cCrowdInstance per viewport tracks up to 15
 // crowd objects (world positions registered by the crowd managers), groups them into 3 ambient loops and plays
@@ -12,12 +13,11 @@
 // cCrowdSys non-virtual part 0x118 [R]: its ctor cCrowdSys_cCrowdSys (inchrg != 0) puts cSoundSys at this + 0x118 and
 // cBankManager at this + 0x120 (vtables cCrowdSys_cSoundSys_vtbl / cCrowdSys_cBankManager_vtbl have deltas -0x118 / -0x120), stores vtable
 // cCrowdSys_vtbl at 0xC (_vt$9cCrowdSys: slot 1 cBankSys's cBankSys_SFX_Play2D, slot 2 pure virtual) and itself in
-// gpCrowdSys (EA name gpCrowdSys). In cSSXAudio the next base, cMusicSys, starts at 0x118 (sound/ssxaudio.h). The struct
-// below is the NON-VIRTUAL part. The preview's cCrowdSys / cCrowdInstance offsets agree with retail (asserts checked
-// at preview 0x275AF8..0x278E0C).
+// gpCrowdSys (EA name gpCrowdSys). In cSSXAudio the next base, cMusicSys, starts at 0x118 (sound/ssxaudio.h). The
+// preview's cCrowdSys / cCrowdInstance offsets agree with retail (asserts checked at preview 0x275AF8..0x278E0C).
 //
-// A FLAT layout, like main/game.h: every field at its retail offset, bases written out inline. Evidence tags:
-//   [R] retail constructors / destructors (cCrowdSys_cCrowdSys / cCrowdSys__cCrowdSys, cCrowdInstance cCrowdInstance_cCrowdInstance /
+// cCrowdSys is a real C++ class (`#pragma interface`; equates after the class) over cMidiSys. Evidence tags:
+//   [R] retail constructors / destructors (cCrowdSys_cCrowdSys / _$_9cCrowdSys, cCrowdInstance cCrowdInstance_cCrowdInstance /
 //       cCrowdInstance::~cCrowdInstance), allocation tags, the crowd.inf keys cCrowdSys_ReadSection parses;
 //   [P] the July 2003 preview: assert strings next to the field they test, CROWD_GetData's linkonce;
 //   [U] how the retail methods use the field.
@@ -25,9 +25,7 @@
 
 #include "layout.h"
 #include "bx/math3d.h"
-
-struct cBankManager;
-struct tMidiBank;
+#include "sound/midisys.h"   // the base
 
 // One crowd sample list (0x18; our name): up to 5 loaded sample banks (kCROWDSYS_MAXVARIATIONS_PER_CATEGORY), one
 // picked at random. Methods: ctor tCrowdEventData::tCrowdEventData, dtor tCrowdEventData::~tCrowdEventData, Add tCrowdEventData_LoadSample (FILE_loadz the file),
@@ -140,18 +138,18 @@ struct cCrowdInstance {
 
 struct cBankMonitorInstance;
 
-struct cCrowdSys {
-    // --- cBankSys (non-virtual part 0x10; sound/banksys.h)
-    cBankManager* mpVBankManager;      // 0x000 [R] virtual-base pointer (this + 0x120 in a complete cCrowdSys; cSSXAudio + 0x6C98)
-    int* mBank;                        // 0x004 [O] cBankSys::mBank; [R] cBankSys ctor "mBank"
-    int* mPatch;                       // 0x008 [O] cBankSys::mPatch; [R] cBankSys ctor "mPath"
-    void** mVtbl;                      // 0x00C [R] cCrowdSys_vtbl (cCrowdSys ctor/dtor); cSSXAudio_vtbl in cSSXAudio
-    // --- cMidiSys (sound/midisys.h)
-    tMidiBank* mMidiBanks;             // 0x010 [R] cMidiSys ctor operator new(0x20, "MIDIBANKS")
-    // --- cCrowdSys
+struct cCrowdSys : cMidiSys {
+    // 0x000 .. 0x013: cMidiSys (sound/midisys.h; the vptr at 0xC holds [R] cCrowdSys_vtbl in the cCrowdSys ctor/dtor,
+    //        cSSXAudio_vtbl in cSSXAudio)
     int mNumInstances;                 // 0x014 [P] "viewport >= 0 && viewport < mNumInstances" (preview lw 0x14); [R] ctor 0; Init (cCrowdSys_Init) stores n; [U] cCrowdSys_Update / cCrowdSys_RemoveAllObjects / cCrowdSys_GetCurrentCheer loop to it
     cCrowdInstance* mpCrowdInstances;  // 0x018 [P] "mpCrowdInstances == NULL" (preview lw 0x18); [R] ctor 0; Init: operator new[](n x 0x190, "CrowdInstances"); DeInit cCrowdSys_Shutdown destroys and frees them
     tCrowdData mCrowdData[3];          // 0x01C [P] CROWD_GetData(eCrowdIntensity) returns this + 0x1C + i * 0x54; [R] ctor constructs 3 (each list by tCrowdEventData::tCrowdEventData); Init/DeInit clear them
+
+    cCrowdSys(int count, int streams, int audioMode) __asm__("cCrowdSys_cCrowdSys");
+    ~cCrowdSys();     // overrides the virtual-base dtors (cCrowdSys_cSoundSys_vtbl, cCrowdSys_cBankManager_vtbl slot 1)
+
+    // The virtual cCrowdSys adds in its slot 2 (cCrowdSys_vtbl: pure; cSSXAudio_vtbl: cSSXAudio_GetTrickPowerLevel).
+    virtual int GetTrickPowerLevel(int which) = 0;   // 2
 
     // Methods bound to their retail symbols by asm labels.
     tCrowdData* CROWD_GetData(int i) __asm__("cCrowdSys_CROWD_GetData");
@@ -210,17 +208,16 @@ CHECK_OFFSET(cCrowdInstance, mAmbientCheerIntensity, 0x184);
 CHECK_OFFSET(cCrowdInstance, mCheerTimeLeft, 0x188);
 CHECK_OFFSET(cCrowdInstance, mCurrentCheer, 0x18C);
 CHECK_SIZE(cCrowdInstance, 0x190);
-CHECK_OFFSET(cCrowdSys, mpVBankManager, 0x000);
-CHECK_OFFSET(cCrowdSys, mBank, 0x004);
-CHECK_OFFSET(cCrowdSys, mPatch, 0x008);
-CHECK_OFFSET(cCrowdSys, mVtbl, 0x00C);
-CHECK_OFFSET(cCrowdSys, mMidiBanks, 0x010);
 CHECK_OFFSET(cCrowdSys, mNumInstances, 0x014);
 CHECK_OFFSET(cCrowdSys, mpCrowdInstances, 0x018);
 CHECK_OFFSET(cCrowdSys, mCrowdData, 0x01C);
-CHECK_SIZE(cCrowdSys, 0x118);
+CHECK_SIZE(cCrowdSys, 0x118 + sizeof(cBankManager));
+__asm__("_vt$9cCrowdSys = cCrowdSys_vtbl");   // g++'s name for the retail vtable
+__asm__("_vt$9cCrowdSys$9cSoundSys = cCrowdSys_cSoundSys_vtbl");          // the cSoundSys-in-cCrowdSys vtable
+__asm__("_vt$9cCrowdSys$12cBankManager = cCrowdSys_cBankManager_vtbl");   // the cBankManager-in-cCrowdSys vtable
+__asm__("_vt$9cCrowdSys$12cBankMonitor = cBankMonitor_vtbl");   // retail stores cBankMonitor's own table there
 
-// The crowd system: cCrowdSys_cCrowdSys stores itself here, cCrowdSys__cCrowdSys clears it. EA name gpCrowdSys (preview assert
+// The crowd system: cCrowdSys_cCrowdSys stores itself here, _$_9cCrowdSys clears it. EA name gpCrowdSys (preview assert
 // "gpCrowdSys" on the same gp-relative global; candidate for a symbol_addrs rename gpCrowdSys -> gpCrowdSys).
 extern cCrowdSys* gpCrowdSys;       // [R] the cCrowdSys ctor cCrowdSys_cCrowdSys stores self, its dtor clears it
 

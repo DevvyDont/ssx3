@@ -519,7 +519,7 @@ extern "C" void cGFTrackStartState_preloadUpdate(cGFTrackStartState* self)
             if (locationId == 14) {
                 cSSXScriptEngine_AddToNISListByVideoCategory(ScriptEngine, 1, 29, 3);
                 cSSXAudio_PlayPkTransSong(cAudioInterface_bxAudio());
-                cMusicSys_PauseSong(&cAudioInterface_bxAudio()->MusicSys);
+                cAudioInterface_bxAudio()->PauseSong();
                 cSSXScriptEngine_AddToNISListByScriptCategory(ScriptEngine, 1, 0, 3, 0, -1, -1, -1);
                 cSSXScriptEngine_AddToNISListByScriptCategory(ScriptEngine, 1, 1, 3, 0, -1, -1, -1);
             } else {
@@ -737,7 +737,7 @@ void cGFTrackStartState::gainFocus(int)
     } else if (mPlayFirstTimeBCVideo) {
         cSSXScriptEngine_PlayNISList(ScriptEngine, 1, 1, 0);
     }
-    cMusicSys_ResumeSong(&cAudioInterface_bxAudio()->MusicSys);
+    cAudioInterface_bxAudio()->ResumeSong();
     cSSXAudio_StopSpeechForPkTrans(cAudioInterface_bxAudio());
 }
 #endif

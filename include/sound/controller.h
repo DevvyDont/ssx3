@@ -1,5 +1,6 @@
 #ifndef SOUND_CONTROLLER_H
 #define SOUND_CONTROLLER_H
+#pragma interface
 
 // cController: the sound controller, the base of the game's audio system cSSXAudio (sound/ssxaudio.h: cSSXAudio's
 // cController part is 0x0-0x5728). It joins the crowd, music and speech systems over the shared stream system / bank
@@ -15,14 +16,13 @@
 // cSpeechSys's at 0x571C (cSpeechSys_vtbl). The ctor also installs _vt$11cController$9cSoundSys / $12cBankMonitor /
 // $12cBankManager (cController_cSoundSys_vtbl / cController_cBankMonitor_vtbl / cController_cBankManager_vtbl) inside the shared virtual bases.
 //
-// Non-virtual part 0x5728 [R]: in a complete cController the ctor (embedded != 0) puts cSoundSys at +0x5728,
-// cBankManager at +0x5730 and cStreamSys at +0x6200; in cSSXAudio (the only user, which passes embedded = 0) cSSXAudio's
-// own data starts at 0x5728. The struct below is the NON-VIRTUAL part (like sound/crowdsys.h, musicsys.h, speechsys.h);
-// the virtual bases are reached through the mpV* pointers.
+// Non-virtual part 0x5728 [R]: in a complete cController the ctor (in charge) puts cSoundSys at +0x5728, cBankManager
+// at +0x5730 and cStreamSys at +0x6200; in cSSXAudio (the only user, whose ctor builds it not in charge) cSSXAudio's
+// own data starts at 0x5728.
 //
-// A FLAT layout, like main/game.h: every field at its retail offset, bases written out inline (cMusicSys and
-// cSpeechSys as their existing non-virtual structs). Evidence tags:
-//   [R] retail ctor cController_cController and dtor cController__cController;
+// A real C++ class (`#pragma interface`; equates after the class): g++ 2.95 builds the three bases, and the virtual
+// bases when in charge, and installs every vtable itself. Evidence tags:
+//   [R] retail ctor cController_cController and dtor _$_11cController;
 //   [U] how retail code uses the field;
 //   [O] SSX On Tour's DWARF: cController's only own member is `int execFlag` (On Tour restructured the audio bases,
 //       so only the name and type carry over).
@@ -33,49 +33,39 @@
 #include "sound/musicsys.h"
 #include "sound/speechsys.h"
 
-struct cBankManager;
-
-struct cController {
-    // --- cCrowdSys (sound/crowdsys.h, non-virtual 0x118), with its bases cMidiSys and cBankSys
-    cBankManager* mpVBankManager;   // 0x0000 [R] cBankSys: g++ 2.95 virtual-base pointer to the shared cBankManager; the
-                                    //        ctor's in-charge branch stores this + 0x5730
-    int* mBank;                     // 0x0004 [R] cBankSys ctor (see sound/banksys.h)
-    int* mPatch;                    // 0x0008 [R] cBankSys ctor
-    void** mVtbl;                   // 0x000C [R] ctor / dtor store _vt$9cCrowdSys (cCrowdSys_vtbl); cSSXAudio_vtbl in cSSXAudio
-    tMidiBank* mMidiBanks;          // 0x0010 [R] cMidiSys ctor (see sound/midisys.h)
-    int mNumInstances;              // 0x0014 [R] cCrowdSys ctor 0 (sound/crowdsys.h)
-    cCrowdInstance* mpCrowdInstances; // 0x0018 [R] cCrowdSys ctor 0 (sound/crowdsys.h)
-    tCrowdData mCrowdData[3];       // 0x001C [R] cCrowdSys ctor (sound/crowdsys.h)
-    // --- cMusicSys (sound/musicsys.h, non-virtual 0x5448; ctor cMusicSys_cMusicSys(this + 0x118))
-    cMusicSys MusicSys;             // 0x0118 [R] ctor cMusicSys_cMusicSys(this + 0x118, 0, ...); [U] every cController method reaches
-                                    //        cBankManager as **(this + 0x118) (MusicSys.mpVStreamSys, then the cStreamSys's own
-                                    //        vbase pointer); the ctor / dtor store MusicSys.mVtbl (0x5558) = cMusicSys_vtbl
-    // --- cSpeechSys (sound/speechsys.h, non-virtual 0x1C0)
-    cSpeechSys SpeechSys;           // 0x5560 [R] ctor cSpeechSys_cSpeechSys(this + 0x5560, 0, ...); the ctor / dtor store
-                                    //        SpeechSys.mVtbl (0x571C) = cSpeechSys_vtbl; [U] cController_Update passes
-                                    //        this + 0x5560 to the speech update (cSpeechSys_Update)
-    // --- cController
+struct cController : cCrowdSys, cMusicSys, cSpeechSys {
+    // 0x0000 .. 0x0117: cCrowdSys (sound/crowdsys.h; with cMidiSys and cBankSys: the virtual-base pointer to the shared
+    //         cBankManager at 0x0, the vptr at 0xC: [R] _vt$9cCrowdSys (cCrowdSys_vtbl) in the ctor and dtor)
+    // 0x0118 .. 0x555F: cMusicSys (sound/musicsys.h; its virtual-base pointer to cStreamSys at 0x118, its vptr at
+    //         0x5558: cMusicSys_vtbl); [U] every cController method reaches cBankManager as **(this + 0x118)
+    // 0x5560 .. 0x571F: cSpeechSys (sound/speechsys.h; its vptr at 0x571C: cSpeechSys_vtbl); [U] cController_Update
+    //         passes this + 0x5560 to the speech update (cSpeechSys_Update)
     int execFlag;                   // 0x5720 [O] (cController's only member in On Tour); [R] ctor 0
-    char unk_5724[0x4];             // 0x5724 padding (the non-virtual part ends 8-aligned; cSoundSys starts at 0x5728)
+    // 0x5724: padding (the non-virtual part ends 8-aligned; cSoundSys starts at 0x5728)
+
+    cController(int maxBanks, int maxStreams, int audioMode) __asm__("cController_cController");
+    ~cController();  // overrides the virtual-base dtors (cController_cSoundSys_vtbl, cController_cBankManager_vtbl)
+
+    // cBankMonitor's virtuals (cController_cBankMonitor_vtbl slots 1 and 5).
+    void MONITOR_Update() __asm__("cController_MONITOR_Update");
+    void BANKMONITOR_Update(float time) __asm__("cController_BANKMONITOR_Update");
 
     // Methods bound to their retail symbols by asm labels.
-    void BANKMONITOR_Update(float time) __asm__("cController_BANKMONITOR_Update");
-    void MONITOR_Update() __asm__("cController_MONITOR_Update");
     void Update(float frameTime) __asm__("cController_Update");
 };
 
-CHECK_OFFSET(cController, mpVBankManager, 0x0000);
-CHECK_OFFSET(cController, mBank, 0x0004);
-CHECK_OFFSET(cController, mPatch, 0x0008);
-CHECK_OFFSET(cController, mVtbl, 0x000C);
-CHECK_OFFSET(cController, mMidiBanks, 0x0010);
-CHECK_OFFSET(cController, mNumInstances, 0x0014);
-CHECK_OFFSET(cController, mpCrowdInstances, 0x0018);
-CHECK_OFFSET(cController, mCrowdData, 0x001C);
-CHECK_OFFSET(cController, MusicSys, 0x0118);
-CHECK_OFFSET(cController, SpeechSys, 0x5560);
 CHECK_OFFSET(cController, execFlag, 0x5720);
-CHECK_OFFSET(cController, unk_5724, 0x5724);
-CHECK_SIZE(cController, 0x5728);
+CHECK_SIZE(cController, 0x6210);   // 0x5728 + the virtual bases (cStreamSys 0xAE4), 8-aligned
+// The vptrs of cController's cMusicSys (at 0x118) and cSpeechSys (at 0x5560) bases, for the hand-written dtor.
+#define CONTROLLER_MUSICSYS_VPTR (0x118 + MUSICSYS_VPTR)
+#define CONTROLLER_SPEECHSYS_VPTR (0x5560 + SPEECHSYS_VPTR)
+// cController adds no primary-table virtual: retail stores the bases' own tables in its primary, cMusicSys and
+// cSpeechSys vptrs (cCrowdSys_vtbl, cMusicSys_vtbl, cSpeechSys_vtbl), so g++'s separate names are bound to them.
+__asm__("_vt$11cController = cCrowdSys_vtbl");
+__asm__("_vt$11cController$9cMusicSys = cMusicSys_vtbl");
+__asm__("_vt$11cController$10cSpeechSys = cSpeechSys_vtbl");
+__asm__("_vt$11cController$9cSoundSys = cController_cSoundSys_vtbl");          // the cSoundSys-in-cController vtable
+__asm__("_vt$11cController$12cBankManager = cController_cBankManager_vtbl");   // the cBankManager-in-cController vtable
+__asm__("_vt$11cController$12cBankMonitor = cController_cBankMonitor_vtbl");   // the cBankMonitor-in-cController vtable
 
 #endif /* SOUND_CONTROLLER_H */

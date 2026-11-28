@@ -1150,7 +1150,7 @@ INCLUDE_ASM("bx/seg_1BA100", cBankSys_SFX_Bank);
 void cBankSys::SFX_Bank(int bank)
 {
     int *base = mBank;
-    base[mpVBankManager->BankMonitor.mInst] = bank;
+    base[mInst] = bank;
 }
 #endif
 
@@ -1167,7 +1167,7 @@ INCLUDE_ASM("bx/seg_1BA100", cBankSys_SFX_Patch);
 void cBankSys::SFX_Patch(int patch)
 {
     int *base = mPatch;
-    base[mpVBankManager->BankMonitor.mInst] = patch;
+    base[mInst] = patch;
 }
 #endif
 
@@ -1184,29 +1184,29 @@ INCLUDE_ASM("bx/seg_1BA100", cBankSys_SFX_Begin);
  */
 void cBankSys::SFX_Begin()
 {
-    cBankManager* bankManager = mpVBankManager;
-    cBankMonitor* playOpts = &bankManager->BankMonitor;
-    bankManager->BankMonitor.mInst++;
-    playOpts->mCurrent[bankManager->BankMonitor.mInst] = bankManager->BankMonitor.mDefault;
-    bankManager->BankMonitor.mPosition[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mPosStatic[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mBaseVol[bankManager->BankMonitor.mInst] = playOpts->mCurrent[bankManager->BankMonitor.mInst].vol;
-    playOpts->mVolControl[bankManager->BankMonitor.mInst] = 0;
+    cBankManager* bankManager = this;
+    cBankMonitor& playOpts = *bankManager;
+    bankManager->mInst++;
+    playOpts.mCurrent[bankManager->mInst] = bankManager->mDefault;
+    bankManager->mPosition[bankManager->mInst] = 0;
+    playOpts.mPosStatic[bankManager->mInst] = 0;
+    playOpts.mBaseVol[bankManager->mInst] = playOpts.mCurrent[bankManager->mInst].vol;
+    playOpts.mVolControl[bankManager->mInst] = 0;
     // a null member-function pointer: g++ 2.95 clears the 8 bytes with memset(&mCallback[mInst], 0, 8)
-    playOpts->mCallback[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mPtr[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mViewport[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mVanish[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mRadius[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mCount = 0;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mTime = 100;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mFeedback = 90;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mLevel = 50;
-    playOpts->mExternalVol[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mTwoPlayerPan[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mTwoPlayerSide[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mMapToMaxVol[bankManager->BankMonitor.mInst] = 127;
-    playOpts->mCloseOnEnd[bankManager->BankMonitor.mInst] = 1;
+    playOpts.mCallback[bankManager->mInst] = 0;
+    playOpts.mPtr[bankManager->mInst] = 0;
+    playOpts.mViewport[bankManager->mInst] = 0;
+    playOpts.mVanish[bankManager->mInst] = 0;
+    playOpts.mRadius[bankManager->mInst] = 0;
+    playOpts.mDelay[bankManager->mInst].mCount = 0;
+    playOpts.mDelay[bankManager->mInst].mTime = 100;
+    playOpts.mDelay[bankManager->mInst].mFeedback = 90;
+    playOpts.mDelay[bankManager->mInst].mLevel = 50;
+    playOpts.mExternalVol[bankManager->mInst] = 0;
+    playOpts.mTwoPlayerPan[bankManager->mInst] = 0;
+    playOpts.mTwoPlayerSide[bankManager->mInst] = 0;
+    playOpts.mMapToMaxVol[bankManager->mInst] = 127;
+    playOpts.mCloseOnEnd[bankManager->mInst] = 1;
 }
 #endif
 
@@ -1225,30 +1225,30 @@ INCLUDE_ASM("bx/seg_1BA100", cBankSys_SFX_Begin1);
  */
 void cBankSys::SFX_Begin1(int bank)
 {
-    cBankManager* bankManager = mpVBankManager;
-    cBankMonitor* playOpts = &bankManager->BankMonitor;
-    bankManager->BankMonitor.mInst++;
-    playOpts->mCurrent[bankManager->BankMonitor.mInst] = bankManager->BankMonitor.mDefault;
-    bankManager->BankMonitor.mPosition[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mPosStatic[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mBaseVol[bankManager->BankMonitor.mInst] = playOpts->mCurrent[bankManager->BankMonitor.mInst].vol;
-    playOpts->mVolControl[bankManager->BankMonitor.mInst] = 0;
+    cBankManager* bankManager = this;
+    cBankMonitor& playOpts = *bankManager;
+    bankManager->mInst++;
+    playOpts.mCurrent[bankManager->mInst] = bankManager->mDefault;
+    bankManager->mPosition[bankManager->mInst] = 0;
+    playOpts.mPosStatic[bankManager->mInst] = 0;
+    playOpts.mBaseVol[bankManager->mInst] = playOpts.mCurrent[bankManager->mInst].vol;
+    playOpts.mVolControl[bankManager->mInst] = 0;
     // a null member-function pointer: g++ 2.95 clears the 8 bytes with memset(&mCallback[mInst], 0, 8)
-    playOpts->mCallback[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mPtr[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mViewport[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mVanish[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mRadius[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mCount = 0;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mTime = 100;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mFeedback = 90;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mLevel = 50;
-    playOpts->mExternalVol[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mTwoPlayerPan[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mTwoPlayerSide[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mMapToMaxVol[bankManager->BankMonitor.mInst] = 127;
-    playOpts->mCloseOnEnd[bankManager->BankMonitor.mInst] = 1;
-    mBank[mpVBankManager->BankMonitor.mInst] = bank;
+    playOpts.mCallback[bankManager->mInst] = 0;
+    playOpts.mPtr[bankManager->mInst] = 0;
+    playOpts.mViewport[bankManager->mInst] = 0;
+    playOpts.mVanish[bankManager->mInst] = 0;
+    playOpts.mRadius[bankManager->mInst] = 0;
+    playOpts.mDelay[bankManager->mInst].mCount = 0;
+    playOpts.mDelay[bankManager->mInst].mTime = 100;
+    playOpts.mDelay[bankManager->mInst].mFeedback = 90;
+    playOpts.mDelay[bankManager->mInst].mLevel = 50;
+    playOpts.mExternalVol[bankManager->mInst] = 0;
+    playOpts.mTwoPlayerPan[bankManager->mInst] = 0;
+    playOpts.mTwoPlayerSide[bankManager->mInst] = 0;
+    playOpts.mMapToMaxVol[bankManager->mInst] = 127;
+    playOpts.mCloseOnEnd[bankManager->mInst] = 1;
+    mBank[mInst] = bank;
 }
 #endif
 
@@ -1269,31 +1269,31 @@ INCLUDE_ASM("bx/seg_1BA100", cBankSys_SFX_Begin2);
  */
 void cBankSys::SFX_Begin2(int bank, int patch)
 {
-    cBankManager* bankManager = mpVBankManager;
-    cBankMonitor* playOpts = &bankManager->BankMonitor;
-    bankManager->BankMonitor.mInst++;
-    playOpts->mCurrent[bankManager->BankMonitor.mInst] = bankManager->BankMonitor.mDefault;
-    bankManager->BankMonitor.mPosition[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mPosStatic[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mBaseVol[bankManager->BankMonitor.mInst] = playOpts->mCurrent[bankManager->BankMonitor.mInst].vol;
-    playOpts->mVolControl[bankManager->BankMonitor.mInst] = 0;
+    cBankManager* bankManager = this;
+    cBankMonitor& playOpts = *bankManager;
+    bankManager->mInst++;
+    playOpts.mCurrent[bankManager->mInst] = bankManager->mDefault;
+    bankManager->mPosition[bankManager->mInst] = 0;
+    playOpts.mPosStatic[bankManager->mInst] = 0;
+    playOpts.mBaseVol[bankManager->mInst] = playOpts.mCurrent[bankManager->mInst].vol;
+    playOpts.mVolControl[bankManager->mInst] = 0;
     // a null member-function pointer: g++ 2.95 clears the 8 bytes with memset(&mCallback[mInst], 0, 8)
-    playOpts->mCallback[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mPtr[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mViewport[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mVanish[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mRadius[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mCount = 0;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mTime = 100;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mFeedback = 90;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mLevel = 50;
-    playOpts->mExternalVol[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mTwoPlayerPan[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mTwoPlayerSide[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mMapToMaxVol[bankManager->BankMonitor.mInst] = 127;
-    playOpts->mCloseOnEnd[bankManager->BankMonitor.mInst] = 1;
-    mBank[mpVBankManager->BankMonitor.mInst] = bank;
-    mPatch[mpVBankManager->BankMonitor.mInst] = patch;
+    playOpts.mCallback[bankManager->mInst] = 0;
+    playOpts.mPtr[bankManager->mInst] = 0;
+    playOpts.mViewport[bankManager->mInst] = 0;
+    playOpts.mVanish[bankManager->mInst] = 0;
+    playOpts.mRadius[bankManager->mInst] = 0;
+    playOpts.mDelay[bankManager->mInst].mCount = 0;
+    playOpts.mDelay[bankManager->mInst].mTime = 100;
+    playOpts.mDelay[bankManager->mInst].mFeedback = 90;
+    playOpts.mDelay[bankManager->mInst].mLevel = 50;
+    playOpts.mExternalVol[bankManager->mInst] = 0;
+    playOpts.mTwoPlayerPan[bankManager->mInst] = 0;
+    playOpts.mTwoPlayerSide[bankManager->mInst] = 0;
+    playOpts.mMapToMaxVol[bankManager->mInst] = 127;
+    playOpts.mCloseOnEnd[bankManager->mInst] = 1;
+    mBank[mInst] = bank;
+    mPatch[mInst] = patch;
 }
 #endif
 
@@ -1312,35 +1312,36 @@ extern "C" int cBankSys_SFX_End(void*);
  *
  * @param bank  the bank index
  * @param patch  the patch index
+ * @return the voice handle (cBankSys_SFX_End), negative when the play failed
  */
-void cBankSys::SFX_Play2D(int bank, int patch)
+int cBankSys::SFX_Play2D(int bank, int patch)
 {
-    cBankManager* bankManager = mpVBankManager;
-    cBankMonitor* playOpts = &bankManager->BankMonitor;
-    bankManager->BankMonitor.mInst++;
-    playOpts->mCurrent[bankManager->BankMonitor.mInst] = bankManager->BankMonitor.mDefault;
-    bankManager->BankMonitor.mPosition[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mPosStatic[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mBaseVol[bankManager->BankMonitor.mInst] = playOpts->mCurrent[bankManager->BankMonitor.mInst].vol;
-    playOpts->mVolControl[bankManager->BankMonitor.mInst] = 0;
+    cBankManager* bankManager = this;
+    cBankMonitor& playOpts = *bankManager;
+    bankManager->mInst++;
+    playOpts.mCurrent[bankManager->mInst] = bankManager->mDefault;
+    bankManager->mPosition[bankManager->mInst] = 0;
+    playOpts.mPosStatic[bankManager->mInst] = 0;
+    playOpts.mBaseVol[bankManager->mInst] = playOpts.mCurrent[bankManager->mInst].vol;
+    playOpts.mVolControl[bankManager->mInst] = 0;
     // a null member-function pointer: g++ 2.95 clears the 8 bytes with memset(&mCallback[mInst], 0, 8)
-    playOpts->mCallback[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mPtr[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mViewport[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mVanish[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mRadius[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mCount = 0;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mTime = 100;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mFeedback = 90;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mLevel = 50;
-    playOpts->mExternalVol[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mTwoPlayerPan[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mTwoPlayerSide[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mMapToMaxVol[bankManager->BankMonitor.mInst] = 127;
-    playOpts->mCloseOnEnd[bankManager->BankMonitor.mInst] = 1;
-    mBank[mpVBankManager->BankMonitor.mInst] = bank;
-    mPatch[mpVBankManager->BankMonitor.mInst] = patch;
-    cBankSys_SFX_End(this);
+    playOpts.mCallback[bankManager->mInst] = 0;
+    playOpts.mPtr[bankManager->mInst] = 0;
+    playOpts.mViewport[bankManager->mInst] = 0;
+    playOpts.mVanish[bankManager->mInst] = 0;
+    playOpts.mRadius[bankManager->mInst] = 0;
+    playOpts.mDelay[bankManager->mInst].mCount = 0;
+    playOpts.mDelay[bankManager->mInst].mTime = 100;
+    playOpts.mDelay[bankManager->mInst].mFeedback = 90;
+    playOpts.mDelay[bankManager->mInst].mLevel = 50;
+    playOpts.mExternalVol[bankManager->mInst] = 0;
+    playOpts.mTwoPlayerPan[bankManager->mInst] = 0;
+    playOpts.mTwoPlayerSide[bankManager->mInst] = 0;
+    playOpts.mMapToMaxVol[bankManager->mInst] = 127;
+    playOpts.mCloseOnEnd[bankManager->mInst] = 1;
+    mBank[mInst] = bank;
+    mPatch[mInst] = patch;
+    return cBankSys_SFX_End(this);
 }
 #endif
 
@@ -1366,37 +1367,37 @@ extern "C" int cBankSys_SFX_End(void*);
  */
 void cBankSys::SFX_Play2DVol(int bank, int patch, int volume)
 {
-    cBankManager* bankManager = mpVBankManager;
-    cBankMonitor* playOpts = &bankManager->BankMonitor;
-    bankManager->BankMonitor.mInst++;
-    playOpts->mCurrent[bankManager->BankMonitor.mInst] = bankManager->BankMonitor.mDefault;
-    bankManager->BankMonitor.mPosition[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mPosStatic[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mBaseVol[bankManager->BankMonitor.mInst] = playOpts->mCurrent[bankManager->BankMonitor.mInst].vol;
-    playOpts->mVolControl[bankManager->BankMonitor.mInst] = 0;
+    cBankManager* bankManager = this;
+    cBankMonitor& playOpts = *bankManager;
+    bankManager->mInst++;
+    playOpts.mCurrent[bankManager->mInst] = bankManager->mDefault;
+    bankManager->mPosition[bankManager->mInst] = 0;
+    playOpts.mPosStatic[bankManager->mInst] = 0;
+    playOpts.mBaseVol[bankManager->mInst] = playOpts.mCurrent[bankManager->mInst].vol;
+    playOpts.mVolControl[bankManager->mInst] = 0;
     // a null member-function pointer: g++ 2.95 clears the 8 bytes with memset(&mCallback[mInst], 0, 8)
-    playOpts->mCallback[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mPtr[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mViewport[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mVanish[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mRadius[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mCount = 0;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mTime = 100;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mFeedback = 90;
-    playOpts->mDelay[bankManager->BankMonitor.mInst].mLevel = 50;
-    playOpts->mExternalVol[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mTwoPlayerPan[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mTwoPlayerSide[bankManager->BankMonitor.mInst] = 0;
-    playOpts->mMapToMaxVol[bankManager->BankMonitor.mInst] = 127;
-    playOpts->mCloseOnEnd[bankManager->BankMonitor.mInst] = 1;
-    mBank[mpVBankManager->BankMonitor.mInst] = bank;
-    mPatch[mpVBankManager->BankMonitor.mInst] = patch;
+    playOpts.mCallback[bankManager->mInst] = 0;
+    playOpts.mPtr[bankManager->mInst] = 0;
+    playOpts.mViewport[bankManager->mInst] = 0;
+    playOpts.mVanish[bankManager->mInst] = 0;
+    playOpts.mRadius[bankManager->mInst] = 0;
+    playOpts.mDelay[bankManager->mInst].mCount = 0;
+    playOpts.mDelay[bankManager->mInst].mTime = 100;
+    playOpts.mDelay[bankManager->mInst].mFeedback = 90;
+    playOpts.mDelay[bankManager->mInst].mLevel = 50;
+    playOpts.mExternalVol[bankManager->mInst] = 0;
+    playOpts.mTwoPlayerPan[bankManager->mInst] = 0;
+    playOpts.mTwoPlayerSide[bankManager->mInst] = 0;
+    playOpts.mMapToMaxVol[bankManager->mInst] = 127;
+    playOpts.mCloseOnEnd[bankManager->mInst] = 1;
+    mBank[mInst] = bank;
+    mPatch[mInst] = patch;
     {
-        cBankManager* volBankManager = mpVBankManager;
-        cBankMonitor* volPlayOpts = &volBankManager->BankMonitor;
-        volPlayOpts->mBaseVol[volBankManager->BankMonitor.mInst] = volume;
-        volPlayOpts->mCurrent[volBankManager->BankMonitor.mInst].vol =
-            MAX_A920(MIN_A920(volPlayOpts->mBaseVol[volPlayOpts->mInst], 127), 0);
+        cBankManager* volBankManager = this;
+        cBankMonitor& volPlayOpts = *volBankManager;
+        volPlayOpts.mBaseVol[volBankManager->mInst] = volume;
+        volPlayOpts.mCurrent[volBankManager->mInst].vol =
+            MAX_A920(MIN_A920(volPlayOpts.mBaseVol[volPlayOpts.mInst], 127), 0);
     }
     cBankSys_SFX_End(this);
 }

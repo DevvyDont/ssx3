@@ -1570,15 +1570,13 @@ void cFEStateOptionsSound::setSoundMode(unsigned int mode)
         audioMode = keSOUNDDEF_MODE_STEREO;
         break;
     }
-    char* obj = *(char**)(**(char***)&cAudioInterface_bxAudio()->MusicSys + 0x1D8);
-    sVEntry<int(void*, int)>* vt = *(sVEntry<int(void*, int)>**)(obj + 4);
-    if (vt[2].fn(vthis(obj, vt[2]), audioMode) == keSOUNDMANAGER_SETMODE_RESTART) {
+    if (cAudioInterface_bxAudio()->SetMode(audioMode) == keSOUNDMANAGER_SETMODE_RESTART) {
         float sfxVolume = cSSXAudio_GetMusicVolumeSetting(cAudioInterface_bxAudio());
         float speechVolume = cSSXAudio_GetSFXVolume(cAudioInterface_bxAudio());
         float musicVolume = cSSXAudio_GetSpeechVolumeSetting(cAudioInterface_bxAudio());
         int djSpeech = cAudioInterface_bxAudio()->mDJSpeech;
         int arcadeSfx = cAudioInterface_bxAudio()->mArcadeSFX;
-        int saved534 = cAudioInterface_bxAudio()->MusicSys.mMusicState;
+        int saved534 = cAudioInterface_bxAudio()->mMusicState;
         cSSXAudio_FrontEndPurge(cAudioInterface_bxAudio());
         SSXAUDIO_DeInit();
         SSXAUDIO_Init(audioMode);
@@ -1589,9 +1587,8 @@ void cFEStateOptionsSound::setSoundMode(unsigned int mode)
         cSSXAudio_SetArcadeSFX(cAudioInterface_bxAudio(), arcadeSfx);
         cSSXAudio_FrontEndLoad(cAudioInterface_bxAudio());
         cSSXAudio* snd = cAudioInterface_bxAudio();
-        sVEntry<void(void*, int)>* vt2 = (sVEntry<void (void*, int)>*)snd->MusicSys.mVtbl;
-        char* sub = (char*)&snd->MusicSys;
-        vt2[4].fn(vthis(sub, vt2[4]), saved534);
+        cMusicSys& sub = *snd;
+        snd->SetMusicState(saved534);
     }
 }
 #endif

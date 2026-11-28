@@ -5260,8 +5260,7 @@ void cRider::OnEndObjectUse()
     int j;
     for (j = 0; j < 4; j++) {
         if (ids[j] >= 0) {
-            cBankMonitor_BANKMONITOR_StopHandle(
-                    &cAudioInterface_bxAudio()->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+            cAudioInterface_bxAudio()->BANKMONITOR_StopHandle(
                     ids[j], 1, 0.0f);
         }
         ids[j] = -1;
@@ -6386,7 +6385,7 @@ void cRider::DoInSeqSoundUpdate(void* vobj, float when, float frameDelta, int fl
     int i;
     for (i = 0; i < 4; i++) {
         if (ids[i] >= 0) {
-            if (cBankMonitor_BANKMONITOR_GetHandle(&snd->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor, ids[i],
+            if (snd->BANKMONITOR_GetHandle(ids[i],
                                                    1) == 0)
                 ids[i] = -1;
         }
@@ -6403,48 +6402,48 @@ void cRider::DoInSeqSoundUpdate(void* vobj, float when, float frameDelta, int fl
             int tp = type;
             int ar = gameSoundIndex;
             // the play-option push (cSndPlayOpts_OPTS_Open) inlined on the bank manager's cBankMonitor
-            cBankManager* curTrack = snd->mpVBankManager;
-            cBankMonitor* trackSub = &curTrack->BankMonitor;
-            curTrack->BankMonitor.mInst++;
-            trackSub->mCurrent[curTrack->BankMonitor.mInst] = trackSub->mDefault;
-            curTrack->BankMonitor.mPosition[curTrack->BankMonitor.mInst] = 0;
-            trackSub->mPosStatic[curTrack->BankMonitor.mInst] = 0;
-            trackSub->mBaseVol[curTrack->BankMonitor.mInst] = trackSub->mCurrent[curTrack->BankMonitor.mInst].vol;
-            trackSub->mVolControl[curTrack->BankMonitor.mInst] = 0;
-            trackSub->mCallback[curTrack->BankMonitor.mInst] = 0;
-            trackSub->mPtr[curTrack->BankMonitor.mInst] = 0;
-            trackSub->mViewport[curTrack->BankMonitor.mInst] = 0;
-            trackSub->mVanish[curTrack->BankMonitor.mInst] = 0;
-            trackSub->mRadius[curTrack->BankMonitor.mInst] = 0;
-            trackSub->mDelay[curTrack->BankMonitor.mInst].mCount = 0;
-            trackSub->mDelay[curTrack->BankMonitor.mInst].mTime = 100;
-            trackSub->mDelay[curTrack->BankMonitor.mInst].mFeedback = 90;
-            trackSub->mDelay[curTrack->BankMonitor.mInst].mLevel = 50;
-            trackSub->mExternalVol[curTrack->BankMonitor.mInst] = 0;
-            trackSub->mTwoPlayerPan[curTrack->BankMonitor.mInst] = 0;
-            trackSub->mTwoPlayerSide[curTrack->BankMonitor.mInst] = 0;
-            trackSub->mMapToMaxVol[curTrack->BankMonitor.mInst] = 0x7F;
-            trackSub->mCloseOnEnd[curTrack->BankMonitor.mInst] = 1;
-            snd->mBank[snd->mpVBankManager->BankMonitor.mInst] = tp;
-            snd->mPatch[snd->mpVBankManager->BankMonitor.mInst] = ar;
+            cBankManager& curTrack = *(cBankSys*)snd;
+            cBankMonitor& trackSub = curTrack;
+            curTrack.mInst++;
+            trackSub.mCurrent[curTrack.mInst] = trackSub.mDefault;
+            curTrack.mPosition[curTrack.mInst] = 0;
+            trackSub.mPosStatic[curTrack.mInst] = 0;
+            trackSub.mBaseVol[curTrack.mInst] = trackSub.mCurrent[curTrack.mInst].vol;
+            trackSub.mVolControl[curTrack.mInst] = 0;
+            trackSub.mCallback[curTrack.mInst] = 0;
+            trackSub.mPtr[curTrack.mInst] = 0;
+            trackSub.mViewport[curTrack.mInst] = 0;
+            trackSub.mVanish[curTrack.mInst] = 0;
+            trackSub.mRadius[curTrack.mInst] = 0;
+            trackSub.mDelay[curTrack.mInst].mCount = 0;
+            trackSub.mDelay[curTrack.mInst].mTime = 100;
+            trackSub.mDelay[curTrack.mInst].mFeedback = 90;
+            trackSub.mDelay[curTrack.mInst].mLevel = 50;
+            trackSub.mExternalVol[curTrack.mInst] = 0;
+            trackSub.mTwoPlayerPan[curTrack.mInst] = 0;
+            trackSub.mTwoPlayerSide[curTrack.mInst] = 0;
+            trackSub.mMapToMaxVol[curTrack.mInst] = 0x7F;
+            trackSub.mCloseOnEnd[curTrack.mInst] = 1;
+            snd->mBank[snd->cBankSys::mInst] = tp;
+            snd->mPatch[snd->cBankSys::mInst] = ar;
             {
-                cBankManager* volTrack = snd->MusicSys.mpVStreamSys->mpVBankManager;
-                cBankMonitor* volOpts = &volTrack->BankMonitor;
-                volOpts->mBaseVol[volTrack->BankMonitor.mInst] = curSound->pCustom->volume;
-                volOpts->mCurrent[volTrack->BankMonitor.mInst].vol =
-                    MAX_5448(MIN_5448(volOpts->mBaseVol[volOpts->mInst], 0x7F), 0);
+                cBankManager& volTrack = *snd;
+                cBankMonitor& volOpts = volTrack;
+                volOpts.mBaseVol[volTrack.mInst] = curSound->pCustom->volume;
+                volOpts.mCurrent[volTrack.mInst].vol =
+                    MAX_5448(MIN_5448(volOpts.mBaseVol[volOpts.mInst], 0x7F), 0);
             }
             {
-                cBankManager** pt = &snd->MusicSys.mpVStreamSys->mpVBankManager;
+                cStreamSys& pt = *snd;
                 float* volControl = cSSXAudio_GetCurrAppliedVolumePtr(snd, 4, 0);
-                (*pt)->BankMonitor.mVolControl[(*pt)->BankMonitor.mInst] = volControl;
+                pt.mVolControl[pt.mInst] = volControl;
             }
             {
-                cBankManager* posTrack = snd->MusicSys.mpVStreamSys->mpVBankManager;
-                posTrack->BankMonitor.mPosition[posTrack->BankMonitor.mInst] = riderPos;
-                cBankManager** pt = &snd->MusicSys.mpVStreamSys->mpVBankManager;
+                cBankManager& posTrack = *snd;
+                posTrack.mPosition[posTrack.mInst] = riderPos;
+                cStreamSys& pt = *snd;
                 int camera = cSSXAudio_GetClosestCamera1(snd, self);
-                (*pt)->BankMonitor.mViewport[(*pt)->BankMonitor.mInst] = camera;
+                pt.mViewport[pt.mInst] = camera;
             }
             int handle = cBankSys_SFX_End(snd);
             int& handleSlot = ids[curSound->data.trackIndex];
@@ -6463,7 +6462,7 @@ void cRider::DoInSeqSoundUpdate(void* vobj, float when, float frameDelta, int fl
         for (i = 0; i < 4; i++) {
             if (keep[i] != 0) {
                 if (ids[i] >= 0) {
-                    cBankMonitor_BANKMONITOR_StopHandle(&snd->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+                    snd->BANKMONITOR_StopHandle(
                                                         ids[i], 1, 0.0f);
                     ids[i] = -1;
                 }

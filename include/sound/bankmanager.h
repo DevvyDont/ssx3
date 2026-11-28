@@ -1,5 +1,6 @@
 #ifndef SOUND_BANKMANAGER_H
 #define SOUND_BANKMANAGER_H
+#pragma interface
 
 // cBankManager and cBankInstance: the sound-bank table. cBankManager owns mMaxBanks cBankInstance slots (one per
 // loaded .bnk file), loads them synchronously (BANK_SyncLoad) or through its cAsyncSys base (BANK_AsyncLoad, then the
@@ -26,12 +27,10 @@
 // ASYNCSYS_On* overrides), cBankMonitor_vtbl (0x483B48) at 0xAB0 (the cBankMonitor's vptr), and cBankManager_cSoundSys_vtbl (the
 // cSoundSys-in-cBankManager table, stored at cSoundSys + 0x4).
 //
-// The struct below is the NON-VIRTUAL part, so it can be embedded where the object lives (cSSXAudio + 0x6C98). The
-// cAsyncSys base is written out inline (its fields keep cAsyncSys's names, sound/asyncsys.h); the cBankMonitor base is
-// embedded as the struct from sound/bankmonitor.h, as sound/ssxaudio.h already does, since callers pass
-// &BankMonitor (gpBankManager + 0x1D8) to the cBankMonitor / cSndPlayOpts methods.
-//
-// A FLAT layout, like main/game.h. Evidence tags:
+// A real C++ class (`#pragma interface`: no unit emits its vtables; the equates after the class bind g++'s names to
+// the retail tables): cAsyncSys and cBankMonitor are its real bases, and cSoundSys, cBankMonitor's virtual base, is
+// shared. g++ 2.95 builds cSoundSys only when the constructor is in charge (a complete cBankManager), and both
+// cBankSys and cStreamSys (sound/banksys.h, sound/streamsys.h) have the class as a virtual base. Evidence tags:
 //   [R] retail constructors cBankManager_cBankManager / cBankInstance::cBankInstance, destructors, allocation tags;
 //   [P] the July 2003 preview's out-of-line inlines BANK_Status / Used / Loading / Handle (preview mBank 0xAC0) and
 //       ASYNCSYS_Busy / GetCurrOperationUserHandle, carried to retail by tools/layout_xlate.py;
@@ -101,26 +100,12 @@ struct cBankInstance {
     static void operator delete(void* p) { operator_delete((int*)p); }
 };
 
-struct cBankManager {
-    // --- cAsyncSys (base at 0x0; sound/asyncsys.h; data 0x1D4, then the shared vptr)
-    int mHandle;                // 0x000 [O] cAsyncSys::mHandle (ASYNCFILE handle of the current load)
-    int mBusy;                  // 0x004 [O] cAsyncSys::mBusy; [P] ASYNCSYS_Busy (preview lw 0x4)
-    int mFileIndex;             // 0x008 [O] cAsyncSys::mFileIndex
-    char mFilename[6][64];      // 0x00C [O] cAsyncSys::mFilename
-    cCircBuffer mUserHandle;    // 0x18C [O] cAsyncSys::mUserHandle (bank numbers); [P] GetCurrOperationUserHandle
-    cCircBuffer mFilenameIndex; // 0x19C [O] cAsyncSys::mFilenameIndex
-    cCircBuffer mMemType;       // 0x1AC [O] cAsyncSys::mMemType
-    cCircBuffer mMainMemFlags;  // 0x1BC [O] cAsyncSys::mMainMemFlags
-    char* mpBuffer;             // 0x1CC [O] cAsyncSys::mpBuffer ("AsyncSysBuffer")
-    int mBufferSize;            // 0x1D0 [O] cAsyncSys::mBufferSize
-    void** mVtbl;               // 0x1D4 [R] cBankManager_vtbl (ctor / dtor; cAsyncSys's vptr slot, cAsyncSys_vtbl while
-                                //       the base is built)
-    // --- cBankMonitor (base at 0x1D8; sound/bankmonitor.h, non-virtual part 0x8F0)
-    cBankMonitor BankMonitor;   // 0x1D8 [R] ctor cBankMonitor_cBankMonitor(this + 0x1D8, 0, mode), dtor
-                                //       cBankMonitor__cBankMonitor(this + 0x1D8, 0); BankMonitor.mpVSoundSys (0x1D8) is
-                                //       cBankManager's own cSoundSys pointer (in-charge ctor: this + 0xAD0),
-                                //       BankMonitor.mVtbl (0xAB0) gets cBankMonitor_vtbl; [U] gpBankManager + 0x1D8 is
-                                //       how every sound class reaches the play options and monitors
+struct cBankManager : cAsyncSys, cBankMonitor {
+    // 0x000 .. 0x1D7: cAsyncSys (sound/asyncsys.h; its vptr at 0x1D4 holds [R] cBankManager_vtbl, cAsyncSys_vtbl while
+    //        the base is built)
+    // 0x1D8 .. 0xAC7: cBankMonitor (sound/bankmonitor.h; its virtual-base pointer at 0x1D8 is this + 0xAD0 in a
+    //        complete cBankManager, its vptr at 0xAB0 holds cBankMonitor_vtbl); [U] the cBankMonitor part
+    //        (gpBankManager + 0x1D8) is how every sound class reaches the play options and monitors
     // --- cBankManager
     int mMaxBanks;              // 0xAC8 [O]; [R] ctor stores its count argument
     cBankInstance* mBank;       // 0xACC [O]; [R] operator new[](count x 0x60, "BankInstances") with
@@ -128,6 +113,9 @@ struct cBankManager {
                                 //       cookie, cBankInstance::~cBankInstance) and frees it; [P] BANK_Status / Used /
                                 //       Loading / Handle (preview 0xAC0, seen); [U] every BANK_* / ASYNCSYS_On* method
                                 //       indexes it by bank number
+
+    cBankManager(int count, int audioMode) __asm__("cBankManager_cBankManager");
+    ~cBankManager();     // overrides ~cAsyncSys (cBankManager_vtbl slot 1) and ~cSoundSys (cBankManager_cSoundSys_vtbl)
 
     // Methods bound to their retail symbols by asm labels.
     int BANK_Status(int bankId) __asm__("cBankManager_BANK_Status");
@@ -144,10 +132,11 @@ struct cBankManager {
     void BANK_UnshareBank(int i) __asm__("cBankManager_BANK_UnshareBank");
     void BANK_Attach(int i, void* mainMemData, int mainMemSize) __asm__("cBankManager_BANK_Attach");
     void BANK_UnAttach(int i) __asm__("cBankManager_BANK_UnAttach");
+    // cAsyncSys's load hooks (cBankManager_vtbl slots 2..5).
     void ASYNCSYS_OnBeginAsyncLoad(int i) __asm__("cBankManager_ASYNCSYS_OnBeginAsyncLoad");
-    void ASYNCSYS_OnAsyncMainMemAlloc(int i, int size, int memflags)
+    void* ASYNCSYS_OnAsyncMainMemAlloc(int i, int size, int memflags)
         __asm__("cBankManager_ASYNCSYS_OnAsyncMainMemAlloc");
-    void ASYNCSYS_OnAsyncMainMemSize(int i) __asm__("cBankManager_ASYNCSYS_OnAsyncMainMemSize");
+    int ASYNCSYS_OnAsyncMainMemSize(int i) __asm__("cBankManager_ASYNCSYS_OnAsyncMainMemSize");
     void ASYNCSYS_OnEndAsyncLoad(int i, int soundHandle, int endState, const char* pFilename, void* pBuffer,
                                  int dataSize)
         __asm__("cBankManager_ASYNCSYS_OnEndAsyncLoad");
@@ -164,20 +153,21 @@ CHECK_OFFSET(cBankInstance, mpPrev, 0x1C);
 CHECK_OFFSET(cBankInstance, mBankFilename, 0x20);
 CHECK_SIZE(cBankInstance, 0x60);
 
-CHECK_OFFSET(cBankManager, mHandle, 0x000);
-CHECK_OFFSET(cBankManager, mBusy, 0x004);
-CHECK_OFFSET(cBankManager, mFileIndex, 0x008);
-CHECK_OFFSET(cBankManager, mFilename, 0x00C);
-CHECK_OFFSET(cBankManager, mUserHandle, 0x18C);
-CHECK_OFFSET(cBankManager, mFilenameIndex, 0x19C);
-CHECK_OFFSET(cBankManager, mMemType, 0x1AC);
-CHECK_OFFSET(cBankManager, mMainMemFlags, 0x1BC);
-CHECK_OFFSET(cBankManager, mpBuffer, 0x1CC);
-CHECK_OFFSET(cBankManager, mBufferSize, 0x1D0);
-CHECK_OFFSET(cBankManager, mVtbl, 0x1D4);
-CHECK_OFFSET(cBankManager, BankMonitor, 0x1D8);
 CHECK_OFFSET(cBankManager, mMaxBanks, 0xAC8);
 CHECK_OFFSET(cBankManager, mBank, 0xACC);
-CHECK_SIZE(cBankManager, 0xAD0);
+CHECK_SIZE(cBankManager, 0xAD0 + sizeof(cSoundSys));
+// cBankManager's own vptr (the last word of its cAsyncSys base), for the hand-written ctors and dtors.
+#define BANKMANAGER_VPTR 0x1D4
+// The vptr of a cBankManager's cBankMonitor base (at 0x1D8), for hand vtable calls through a cBankManager*.
+#define BANKMANAGER_MONITOR_VPTR (0x1D8 + BANKMONITOR_VPTR)
+__asm__("_vt$12cBankManager = cBankManager_vtbl");   // g++'s name for the retail vtable
+__asm__("_vt$12cBankManager$9cSoundSys = cBankManager_cSoundSys_vtbl");   // the cSoundSys-in-cBankManager vtable
+// The cBankMonitor-in-cBankManager vtable: retail stores cBankMonitor's own table (cBankMonitor_vtbl) there, so g++'s
+// separate name is bound to it.
+__asm__("_vt$12cBankManager$12cBankMonitor = cBankMonitor_vtbl");
+
+// The one bank manager (the cBankManager base of the one cSSXAudio): its constructor stores itself here, its
+// destructor clears it. [O] On Tour static gpBankManager.
+extern cBankManager* gpBankManager;
 
 #endif /* SOUND_BANKMANAGER_H */

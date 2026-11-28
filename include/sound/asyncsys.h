@@ -75,6 +75,8 @@ struct cAsyncSys {
     // 0x1D4: g++ 2.95's vptr ([R] cAsyncSys_vtbl in the ctor / dtor; cBankManager_vtbl (0x483AD8) in the
     //        cBankManager); DoCancel / ASYNCSYS_Update call slots 2..5 through it
 
+    cAsyncSys() __asm__("cAsyncSys_cAsyncSys");
+
     // The virtuals in cAsyncSys_vtbl's slot order: slot 1 the dtor, slots 2..5 the load hooks (pure here; [R]
     // cBankManager_vtbl's overrides cBankManager_ASYNCSYS_On*; [O] On Tour's names).
     virtual ~cAsyncSys();                                                                 // 1 (_$_9cAsyncSys)

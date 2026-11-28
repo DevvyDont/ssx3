@@ -7,17 +7,17 @@
 //   cSndPlayOpts : virtual cSoundSys          the play-option stack (ctor cSndPlayOpts_cSndPlayOpts 0x2A9350, in
 //                                            sound/ps2soundman; non-virtual part 0x88)
 //   cMonitor : cSndPlayOpts                  48 timed callbacks (cMonitorInstance); ctor cMonitor_cMonitor, dtor
-//                                            cMonitor__cMonitor; vtable cMonitor_vtbl (0x483BA8); non-virtual part
+//                                            _$_8cMonitor; vtable cMonitor_vtbl (0x483BA8); non-virtual part
 //       0x8DC
 //   cBankMonitor : cMonitor                  64 monitored sounds (cBankMonitorInstance, 0xC0 each, defined with the
 //                                            streamsys unit's methods 0x2AB9E0..); ctor cBankMonitor_cBankMonitor,
-//                                            dtor cBankMonitor__cBankMonitor; vtable cBankMonitor_vtbl (0x483B48);
+//                                            dtor _$_12cBankMonitor; vtable cBankMonitor_vtbl (0x483B48);
 //       non-virtual 0x8F0
 // cSoundSys (0x8: pManager + its vptr) is a virtual base: g++ 2.95 puts it after the non-virtual part of the complete
 // object (cMonitor + 0x8DC, cBankMonitor + 0x8F0; On Tour sizes 0x8E4 / 0x8F4) and gives the class a pointer to it at
 // 0x0. The structs below are the NON-VIRTUAL parts, so they can be embedded where the object lives: the only
 // cBankMonitor is the one inside cBankManager (+0x1D8), i.e. cSSXAudio + 0x6E70 (sound/ssxaudio.h). gMonitor is the
-// current cMonitor (cMonitor_cMonitor stores this, cMonitor__cMonitor clears it; the static tick cMonitor_Tick100Hz calls
+// current cMonitor (cMonitor_cMonitor stores this, _$_8cMonitor clears it; the static tick cMonitor_Tick100Hz calls
 // its
 // virtual slot 1, MONITOR_Update).
 //
@@ -391,40 +391,15 @@ struct cMonitor : cSndPlayOpts {
     int MONITOR_GetFreeInstance(int n) __asm__("cMonitor_MONITOR_GetFreeInstance");
     void MONITOR_Destroy(int idx) __asm__("cMonitor_MONITOR_Destroy");
     void MONITOR_DestroyAll() __asm__("cMonitor_MONITOR_DestroyAll");
+    void MONITOR_DestroyAll1(tSndCallback callback) __asm__("cMonitor_MONITOR_DestroyAll1");
     void* MONITOR_BeginMonitoring() __asm__("cMonitor_MONITOR_BeginMonitoring__FPv");
 };
 
-struct cBankMonitor {
-    cSoundSys* mpVSoundSys;          // 0x000 [R] virtual-base pointer (= this + 0x8F0 in a complete cBankMonitor;
-                                     //       cBankManager points it at the shared cSoundSys)
-    // --- cSndPlayOpts (see cMonitor)
-    SNDPLAYOPTS mDefault;            // 0x004 [O]
-    volatile int mInst;              // 0x01C [O]; [U] BANKMONITOR_Create indexes every array with it
-    SNDPLAYOPTS* mCurrent;           // 0x020 [R] "mCurrent"
-    const t4Vector* mPosition[4];    // 0x024 [O]; [U] BANKMONITOR_Create
-    int* mPosStatic;                 // 0x034 [R] "mPosStatic"; [U] BANKMONITOR_Create copies the position when set
-    int* mBaseVol;                   // 0x038 [R] "mBaseVol"
-    float** mVolControl;             // 0x03C [R] "mVolControl"; [U] BANKMONITOR_Create
-    tSndCallback mCallback[4];       // 0x040 [O]; [U] BANKMONITOR_Create (OPTS_GetCallback)
-    void** mPtr;                     // 0x060 [R] "mPtr"; [U] BANKMONITOR_Create
-    int* mViewport;                  // 0x064 [R] "mViewport"; [U] BANKMONITOR_Create
-    float* mVanish;                  // 0x068 [R] "mVanish"; [U] BANKMONITOR_Create
-    float* mRadius;                  // 0x06C [R] "mRadius"; [U] BANKMONITOR_Create
-    cDelayOpts* mDelay;              // 0x070 [R] "mDelay"
-    int* mExternalVol;               // 0x074 [R] "mExternalVol"; [U] BANKMONITOR_Create
-    int* mMapToMaxVol;               // 0x078 [R] "mMapToMaxVol"; [U] BANKMONITOR_Create
-    int* mCloseOnEnd;                // 0x07C [R] "mCloseOnEnd"; [U] BANKMONITOR_Create
-    int* mTwoPlayerPan;              // 0x080 [R] "mTwoPlayerPan"; [U] BANKMONITOR_Create
-    int* mTwoPlayerSide;             // 0x084 [R] "mTwoPlayerSide"; [U] BANKMONITOR_Create
-    // --- cMonitor (see cMonitor)
-    volatile int mCounter;           // 0x088 [P] MONITOR_Counter
-    volatile int mLastCounter;       // 0x08C [P] MONITOR_Delta
-    volatile int mReEntryCheck;      // 0x090 [O]
-    int mPaused;                     // 0x094 [P] MONITOR_Paused
-    cMonitorInstance mMonitorInstance[48]; // 0x098 [O]
-    void** mVtbl;                    // 0x8D8 [R] cBankMonitor_vtbl (cBankMonitor ctor, cBankMonitor__cBankMonitor, and
-                                     //       every ctor/dtor of a class that contains a cBankManager)
-    // --- cBankMonitor
+struct cBankMonitor : cMonitor {
+    // 0x000 .. 0x8DB: cMonitor (cSndPlayOpts's virtual-base pointer to cSoundSys at 0x000, this + 0x8F0 in a complete
+    //        cBankMonitor; cBankManager points it at the shared cSoundSys). The vptr at 0x8D8 is cMonitor's: [R]
+    //        cBankMonitor_vtbl (cBankMonitor ctor / dtor, and every ctor / dtor of a class that contains a
+    //        cBankManager)
     volatile int mReEntry;           // 0x8DC [O] (volatile); [R] ctor 0; [U] BANKMONITOR_Create ++/-- around the
                                      //       instance search
     int mDopplerEnable;              // 0x8E0 [O] (On Tour bool); [R] ctor 1; [P] BANKMONITOR_DopplerEnabled/SetDoppler
@@ -438,6 +413,17 @@ struct cBankMonitor {
     cBankMonitorInstance* mBankMonitorInstance; // 0x8EC [O]; [R] operator new[](64 x 0xC0, "mBankMonitorInstance"); [P]
                                                 //       BANKMONITOR_GetInstance (preview 0x8E0 -> 0x8EC, seen)
 
+    cBankMonitor(int audioMode) __asm__("cBankMonitor_cBankMonitor");
+    ~cBankMonitor();     // overrides ~cSoundSys in the cSoundSys vtable (cBankMonitor_cSoundSys_vtbl slot 1)
+
+    // The virtuals in cBankMonitor_vtbl's slot order, after cMonitor's MONITOR_Update (slot 1); slots 5 and 6 are
+    // pure here ([R] __pure_virtual; cController / cSSXAudio override them).
+    virtual void BANKMONITOR_DestroyAll() __asm__("cBankMonitor_BANKMONITOR_DestroyAll");                // 2
+    virtual void BANKMONITOR_DestroyAll1(tSndCallback callback) __asm__("cBankMonitor_BANKMONITOR_DestroyAll1"); // 3
+    virtual void BANKMONITOR_DestroyAllWithPtr(int id) __asm__("cBankMonitor_BANKMONITOR_DestroyAllWithPtr");  // 4
+    virtual void BANKMONITOR_Update(float time) = 0;                                                    // 5
+    virtual float Calc3DPos(cBankMonitorInstance* source, SNDPLAYOPTS* outAngles) = 0;                  // 6
+
     // Methods bound to their retail symbols by asm labels.
     cBankMonitorInstance* BANKMONITOR_GetInstance(int instance) __asm__("cBankMonitor_BANKMONITOR_GetInstance");
     int BANKMONITOR_Paused() __asm__("cBankMonitor_BANKMONITOR_Paused");
@@ -450,9 +436,7 @@ struct cBankMonitor {
     void BANKMONITOR_Resume() __asm__("cBankMonitor_BANKMONITOR_Resume");
     void BANKMONITOR_FadeOut(int idx, int type, float FadeTime) __asm__("cBankMonitor_BANKMONITOR_FadeOut");
     void BANKMONITOR_Destroy(int i) __asm__("cBankMonitor_BANKMONITOR_Destroy");
-    void BANKMONITOR_DestroyAll() __asm__("cBankMonitor_BANKMONITOR_DestroyAll");
-    void BANKMONITOR_DestroyAllWithPtr(int id) __asm__("cBankMonitor_BANKMONITOR_DestroyAllWithPtr");
-    void* BANKMONITOR_GetHandle(int idx, int key) __asm__("cBankMonitor_BANKMONITOR_GetHandle");
+    cBankMonitorInstance* BANKMONITOR_GetHandle(int idx, int key) __asm__("cBankMonitor_BANKMONITOR_GetHandle");
     void BANKMONITOR_StopHandle(int idx, int type, float FadeTime) __asm__("cBankMonitor_BANKMONITOR_StopHandle");
     void BANKMONITOR_StopBank(int id, float FadeTime) __asm__("cBankMonitor_BANKMONITOR_StopBank");
     int BANKMONITOR_Active() __asm__("cBankMonitor_BANKMONITOR_Active");
@@ -481,39 +465,19 @@ CHECK_OFFSET(cMonitor, mMonitorInstance, 0x098);
 CHECK_SIZE(cMonitor, 0x8DC + sizeof(cSoundSys));
 __asm__("_vt$8cMonitor = cMonitor_vtbl");   // g++'s name for the retail vtable
 
-CHECK_OFFSET(cBankMonitor, mpVSoundSys, 0x000);
-CHECK_OFFSET(cBankMonitor, mDefault, 0x004);
-CHECK_OFFSET(cBankMonitor, mInst, 0x01C);
-CHECK_OFFSET(cBankMonitor, mCurrent, 0x020);
-CHECK_OFFSET(cBankMonitor, mPosition, 0x024);
-CHECK_OFFSET(cBankMonitor, mPosStatic, 0x034);
-CHECK_OFFSET(cBankMonitor, mBaseVol, 0x038);
-CHECK_OFFSET(cBankMonitor, mVolControl, 0x03C);
-CHECK_OFFSET(cBankMonitor, mCallback, 0x040);
-CHECK_OFFSET(cBankMonitor, mPtr, 0x060);
-CHECK_OFFSET(cBankMonitor, mViewport, 0x064);
-CHECK_OFFSET(cBankMonitor, mVanish, 0x068);
-CHECK_OFFSET(cBankMonitor, mRadius, 0x06C);
-CHECK_OFFSET(cBankMonitor, mDelay, 0x070);
-CHECK_OFFSET(cBankMonitor, mExternalVol, 0x074);
-CHECK_OFFSET(cBankMonitor, mMapToMaxVol, 0x078);
-CHECK_OFFSET(cBankMonitor, mCloseOnEnd, 0x07C);
-CHECK_OFFSET(cBankMonitor, mTwoPlayerPan, 0x080);
-CHECK_OFFSET(cBankMonitor, mTwoPlayerSide, 0x084);
-CHECK_OFFSET(cBankMonitor, mCounter, 0x088);
-CHECK_OFFSET(cBankMonitor, mLastCounter, 0x08C);
-CHECK_OFFSET(cBankMonitor, mReEntryCheck, 0x090);
-CHECK_OFFSET(cBankMonitor, mPaused, 0x094);
-CHECK_OFFSET(cBankMonitor, mMonitorInstance, 0x098);
-CHECK_OFFSET(cBankMonitor, mVtbl, 0x8D8);
 CHECK_OFFSET(cBankMonitor, mReEntry, 0x8DC);
 CHECK_OFFSET(cBankMonitor, mDopplerEnable, 0x8E0);
 CHECK_OFFSET(cBankMonitor, mPositionalEnable, 0x8E4);
 CHECK_OFFSET(cBankMonitor, mBankMonitorPaused, 0x8E8);
 CHECK_OFFSET(cBankMonitor, mBankMonitorInstance, 0x8EC);
-CHECK_SIZE(cBankMonitor, 0x8F0);
+CHECK_SIZE(cBankMonitor, 0x8F0 + sizeof(cSoundSys));
+// cMonitor's vptr in a cMonitor / cBankMonitor (g++ 2.95 puts it after cMonitor's own fields), for the hand vtable
+// calls that keep their C form: they read the table through VPTR_AT(monitor, BANKMONITOR_VPTR).
+#define BANKMONITOR_VPTR 0x8D8
+__asm__("_vt$12cBankMonitor = cBankMonitor_vtbl");   // g++'s name for the retail vtable
+__asm__("_vt$12cBankMonitor$9cSoundSys = cBankMonitor_cSoundSys_vtbl");   // the cSoundSys-in-cBankMonitor vtable
 
-// The sound monitor (On Tour: static cMonitor* gMonitor): cMonitor_cMonitor stores itself here, cMonitor__cMonitor
+// The sound monitor (On Tour: static cMonitor* gMonitor): cMonitor_cMonitor stores itself here, _$_8cMonitor
 // clears it.
 extern cMonitor* gMonitor;
 

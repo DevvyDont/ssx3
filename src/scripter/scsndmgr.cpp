@@ -102,7 +102,7 @@ int cScriptSoundBankManager::LinkBank(int id, void* data, int dataSize)
         bankInfo = GetEmptyBankInfo();
         bankInfo->userID = id;
         bankInfo->pData = (char*)data;
-        cBankManager_BANK_Attach(**(void***)&cAudioInterface_bxAudio()->MusicSys, bankInfo->bankNum, data, dataSize);
+        cAudioInterface_bxAudio()->BANK_Attach(bankInfo->bankNum, data, dataSize);
     }
     return bankInfo->bankNum;
 }
@@ -201,7 +201,7 @@ extern "C" void cBankManager_BANK_UnAttach(void* bank, int handle);
  */
 void cScriptSoundBankManager::UnlinkBank(tScriptSoundBankInfo* pBankInfo)
 {
-    cBankManager_BANK_UnAttach(**(void***)&cAudioInterface_bxAudio()->MusicSys, pBankInfo->bankNum);
+    cAudioInterface_bxAudio()->BANK_UnAttach(pBankInfo->bankNum);
     pBankInfo->userID = -1;
     pBankInfo->pData = 0;
 }

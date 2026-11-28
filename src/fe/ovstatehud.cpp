@@ -1112,7 +1112,7 @@ int cOVStateHUD1P::handleEvent(int msg, void* pParam)
         break;
     case 5: {
         mRenderFlags &= ~0x10000;
-        char* name = (char*)cMusicSys_GetSongTitle(&cAudioInterface_bxAudio()->MusicSys, -1);
+        char* name = (char*)cAudioInterface_bxAudio()->GetSongTitle(-1);
         unsigned int hash = 0xF0000000;
         if (name != 0 && *name != 0) {
             mRenderFlags |= 0x10000;

@@ -1333,7 +1333,7 @@ void cRealFE::update()
     if (mpMoviePlayer == 0) {
         if (cRealFE_mMovieList != 0) {
             mpMoviePlayer = new (str_MoviePlayer, 0x100, 0) cMoviePlayer;
-            cMusicSys_PauseSong(&cAudioInterface_bxAudio()->MusicSys);
+            cAudioInterface_bxAudio()->PauseSong();
             tMoviePlayOptions info;
             tMoviePlayOptions_SetDefaults(&info);
             int movieBits = cRealFE_mMovieList;
@@ -1390,7 +1390,7 @@ void cRealFE::update()
     mpMoviePlayer = 0;
     mMovieSkippable = 0;
     if (movieBits == 0) {
-        cMusicSys_ResumeSong(&cAudioInterface_bxAudio()->MusicSys);
+        cAudioInterface_bxAudio()->ResumeSong();
     }
     return;
     }

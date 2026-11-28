@@ -1,5 +1,6 @@
 #ifndef SOUND_SSXAUDIO_H
 #define SOUND_SSXAUDIO_H
+#pragma interface
 
 // cSSXAudio: the game's audio system (SFX, rider board/carve sounds, wind, crowd, music, speech/DJ, mixes and ducking).
 // One instance, gSSXAudio (D_004A3500), created by SSXAUDIO_Init: cMemMan_alloc(0x7780, "SSXAudioSystem", ...) +
@@ -9,18 +10,16 @@
 //
 // Hierarchy (retail; class names from the July 2003 preview's vtable/mangled names, see builds/x/v2/name_map_v2.tsv):
 //   cSSXAudio : cController
-//   cController : cCrowdSys (0x0), cMusicSys (0x118), cSpeechSys (0x5560)     (ctor cController_cController, dtor cController__cController)
+//   cController : cCrowdSys (0x0), cMusicSys (0x118), cSpeechSys (0x5560)     (ctor cController_cController, dtor _$_11cController)
 //   cCrowdSys : cMidiSys : cBankSys : virtual cBankManager                    (ctors cCrowdSys_cCrowdSys / 0x2A8140 / 0x28FD00)
 //   cMusicSys, cSpeechSys : virtual cStreamSys : virtual cBankManager
 //   cBankManager : cAsyncSys (0x0), cBankMonitor (0x1D8), virtual cSoundSys; cBankMonitor : cMonitor : virtual cSoundSys
 // g++ 2.95 places the shared virtual bases at the end: cSoundSys 0x6C90, cBankManager 0x6C98, cStreamSys 0x7768, and
-// gives each class with virtual bases a pointer to them (the mpV* fields; *(this + 0x118) is the usual way to cBankManager:
-// **(char***)(self + 0x118) + 0x1D8 is the cBankMonitor). The cMidiSys constructor is cMidiSys_cMidiSys (0x2A8140,
-// formerly misnamed cController_cController); the real cController constructor is cController_cController.
+// gives each class with virtual bases a pointer to them (*(this + 0x118) is the usual way to cBankManager: **(this +
+// 0x118) + 0x1D8 is the cBankMonitor).
 //
-// A FLAT layout, like main/game.h: every field at its retail offset, bases written out inline, no C++ inheritance.
-// Evidence tags:
-//   [R] retail constructors (cSSXAudio_cSSXAudio, the base ctors named above), the destructor cSSXAudio__cSSXAudio, tags;
+// A real C++ class over cController (`#pragma interface`; equates after the class). Evidence tags:
+//   [R] retail constructors (cSSXAudio_cSSXAudio, the base ctors named above), the destructor _$_9cSSXAudio, tags;
 //   [P] the July 2003 preview's out-of-line accessors (retail keeps the same accessors at 0x2BAC30..0x2BADD0);
 //   [U] how retail code uses the field (asm of the 220 cSSXAudio methods);
 //   [O] SSX On Tour's DWARF (class cSSXAudio, 0x1D00): from mGruntCycle (0x582C) to mPlayIntroMovieWithDJ (0x6C88) retail
@@ -35,6 +34,7 @@
 #include "sound/speechsys.h"
 #include "sound/bankmonitor.h"
 #include "sound/crowdsys.h"
+#include "sound/controller.h"   // the base
 
 struct cBankManager;
 struct cStreamSys;
@@ -241,25 +241,11 @@ enum { kNoMusicEventOwner = -1 };
 
 struct cMonitorInstance;
 
-struct cSSXAudio {
-    // --- cBankSys (non-virtual part 0x10; ctor cBankSys_cBankSys 0x28FD00, dtor cBankSys__cBankSys; vtable cBankSys_vtbl)
-    cBankManager* mpVBankManager;       // 0x000 [R] g++ 2.95 virtual-base pointer to the shared cBankManager (= this + 0x6C98); every ctor in the chain stores it; [U] the inlined SFX_Begin/SFX_Play2D path loads it (39 methods)
-    int* mBank;                         // 0x004 [O] cBankSys::mBank; [R] cBankSys ctor: operator new(0x10, "mBank")
-    int* mPatch;                        // 0x008 [O] cBankSys::mPatch; [R] operator new(0x10, "mPath") (EA's tag spelling)
-    void** mVtbl;                       // 0x00C [R] primary vptr: cSSXAudio_vtbl (cSSXAudio ctor/dtor), cCrowdSys_vtbl (cController/cCrowdSys), cBankSys_vtbl (cBankSys/cMidiSys)
-    // --- cMidiSys (EA name from the preview: cMidiSys__cMidiSys = cMidiSys's virtual slot 1, the dtor; its ctor is cMidiSys_cMidiSys 0x2A8140)
-    void* mMidiBanks;                   // 0x010 [R] operator new(0x20, "MIDIBANKS") in the cMidiSys ctor (named after the tag); [U] cMidiSys_OpenMidiOpts/cMidiSys_PlayMidi
-    // --- cCrowdSys (preview: cCrowdSys__cCrowdSys = cCrowdSys's dtor; ctor cCrowdSys_cCrowdSys stores the instance in gpCrowdSys)
-    int mNumCrowdInstances;             // 0x014 [R] cCrowdSys ctor 0; [U] cCrowdSys_Init stores n and allocates n mCrowdInstances; cCrowdSys_Update/cCrowdSys_RemoveAllObjects/cCrowdSys_GetCurrentCheer loop to it
-    void* mCrowdInstances;              // 0x018 [R] cCrowdSys ctor 0; cCrowdSys_Init: operator new[](n, "CrowdInstances"); [U] cCrowdSys_RemoveObject..cCrowdSys_GetCurrentCheer
-    tCrowdData mCrowdData[3];           // 0x01C [R] ctor constructs 3 (tCrowdEventData::tCrowdEventData x3 each); [P] CROWD_GetData(eCrowdIntensity) returns this + 0x1C + i * 0x54
-    // --- cMusicSys (preview: cMusicSys__cMusicSys = cMusicSys's dtor; ctor cMusicSys_cMusicSys(this + 0x118); non-virtual part 0x5448, its methods in sound/bankmonitor.cpp take this + 0x118)
-    cMusicSys MusicSys;                 // 0x118 cMusicSys base (sound/musicsys.h; non-virtual part 0x5448)
-    // --- cSpeechSys (preview: cSpeechSys__cSpeechSys = cSpeechSys's dtor; ctor cSpeechSys_cSpeechSys(this + 0x5560) stores the instance in cSpeechSys_instance; non-virtual part 0x1C0)
-    cSpeechSys SpeechSys;               // 0x5560 cSpeechSys base (sound/speechsys.h; non-virtual part 0x1C0)
-    // --- cController (preview: cController__cController = cController's virtual slot 1; ctor cController_cController = cCrowdSys + cMusicSys + cSpeechSys)
-    int unk_5720;                       // 0x5720 [R] cController ctor 0
-    char unk_5724[0x4];                 // 0x5724 padding (cController's non-virtual part ends 8-aligned)
+struct cSSXAudio : cController {
+    // 0x0000 .. 0x5727: cController (sound/controller.h): cCrowdSys at 0x0 (cMidiSys, cBankSys; the primary vptr at
+    //         0xC: [R] cSSXAudio_vtbl), cMusicSys at 0x118 (vptr 0x5558: cSSXAudio_cMusicSys_vtbl), cSpeechSys at
+    //         0x5560 (vptr 0x571C: cSSXAudio_cSpeechSys_vtbl), execFlag at 0x5720; [U] the inlined SFX_Begin /
+    //         SFX_Play2D path loads the cBankSys virtual-base pointer at 0x0 (39 methods)
     // --- cSSXAudio (own fields 0x5728..0x6C90; fields from mGruntCycle on follow On Tour's cSSXAudio member order, retail-only fields before it)
     void* mLanguageBigFile;             // 0x5728 (name ours) [R] ctor 0; dtor closes it with FILESYS_delbigsync(h,
                                         //        100); [U] cSSXAudio_OpenSpeechLanguage opens the chosen language's speech file
@@ -581,20 +567,12 @@ struct cSSXAudio {
                                         //        cSSXAudio_UpdateAudioWorldPainter queries
     int mPlayIntroMovieWithDJ;          // 0x6C88 [O] (On Tour bool, the last member); [R] ctor 1; [U] cSSXAudio_PlayIntroMovieWithDJ
     char unk_6C8C[0x4];                 // 0x6C8C no retail access seen (or padding)
-    // --- virtual base cSoundSys (0x8; ctor cSoundSys_cSoundSys(this + 0x6C90))
-    void* pManager;                     // 0x6C90 [O] cSoundSys::pManager; [R] cSoundSys ctor stores cSoundManager_Construct() (the PS2 sound manager)
-    void** mSoundSysVtbl;               // 0x6C94 [R] cSoundSys vptr; the ctors in the chain point it at their stack-patched copies
-    // --- virtual base cBankManager (0xAD0; ctor cBankManager_cBankManager(this + 0x6C98)): cAsyncSys at 0, cBankMonitor at 0x1D8
-    char mAsyncSys[468];                // 0x6C98 cAsyncSys data (On Tour 0x1D4: mHandle .. mBufferSize; ctor cAsyncSys_cAsyncSys)
-    void** mBankManagerVtbl;            // 0x6E6C [R] cBankManager ctor stores cBankManager_vtbl (cAsyncSys's vptr slot, cBankManager+0x1D4)
-    cBankMonitor BankMonitor;           // 0x6E70 cBankManager's cBankMonitor (sound/bankmonitor.h; non-virtual part 0x8F0)
-    int mMaxBanks;                      // 0x7760 [O] cBankManager::mMaxBanks; [R] cBankManager ctor stores its count argument
-    void* mBankManagerBank;             // 0x7764 [O] cBankManager::mBank (renamed: cBankSys::mBank at 0x4); [R] operator new[](count x 0x60)
-    // --- virtual base cStreamSys (0xC; ctor cStreamSys_cStreamSys(this + 0x7768))
-    cBankManager* mpStreamVBankManager; // 0x7768 [R] cStreamSys's virtual-base pointer (= this + 0x6C98)
-    int mNumStreams;                    // 0x776C [O]; [R] cStreamSys ctor stores its count
-    void** mStreamInstance;             // 0x7770 [O] cStreamInstance**; [R] operator new[](count x 4, "StreamArray")
-    char unk_7774[0xC];                 // 0x7774 tail padding (the class is 16-aligned: t4Vector members)
+    // 0x6C90: the virtual bases (g++ 2.95 puts them after the non-virtual part): cSoundSys 0x6C90 (ctor
+    //         cSoundSys_cSoundSys), cBankManager 0x6C98 (cAsyncSys at 0, cBankMonitor at 0x1D8), cStreamSys 0x7768,
+    //         then tail padding (the class is 16-aligned: t4Vector members)
+
+    cSSXAudio(int maxBanks, int maxStreams, int audioMode) __asm__("cSSXAudio_cSSXAudio");
+    ~cSSXAudio();    // overrides the virtual-base dtors (cSSXAudio_cSoundSys_vtbl, cSSXAudio_cBankManager_vtbl slot 1)
 
     // Methods bound to their retail symbols by asm labels.
     void SetRailSurface(int railType) __asm__("cSSXAudio_SetRailSurface");
@@ -827,7 +805,7 @@ struct cSSXAudio {
     void EndReplayMusic() __asm__("cSSXAudio_EndReplayMusic");
     void SendMusicEvent(int code) __asm__("cSSXAudio_SendMusicEvent");
     int SetMusicState(int code) __asm__("cSSXAudio_SetMusicState");
-    void PlaySong() __asm__("cSSXAudio_PlaySong");
+    void PlaySong(int songName, int bankIndex, int volumeControl, int syncLoad) __asm__("cSSXAudio_PlaySong");
     void StopRadioSong() __asm__("cSSXAudio_StopRadioSong");
     void SetTransportTrack(int id) __asm__("cSSXAudio_SetTransportTrack");
     void EnterMapScreen() __asm__("cSSXAudio_EnterMapScreen");
@@ -946,18 +924,6 @@ struct cSSXAudio {
     void SelectPlayList(const char* name) __asm__("cSSXAudio_SelectPlayList");
 };
 
-CHECK_OFFSET(cSSXAudio, mpVBankManager, 0x0);
-CHECK_OFFSET(cSSXAudio, mBank, 0x4);
-CHECK_OFFSET(cSSXAudio, mPatch, 0x8);
-CHECK_OFFSET(cSSXAudio, mVtbl, 0xC);
-CHECK_OFFSET(cSSXAudio, mMidiBanks, 0x10);
-CHECK_OFFSET(cSSXAudio, mNumCrowdInstances, 0x14);
-CHECK_OFFSET(cSSXAudio, mCrowdInstances, 0x18);
-CHECK_OFFSET(cSSXAudio, mCrowdData, 0x1C);
-CHECK_OFFSET(cSSXAudio, MusicSys, 0x118);
-CHECK_OFFSET(cSSXAudio, SpeechSys, 0x5560);
-CHECK_OFFSET(cSSXAudio, unk_5720, 0x5720);
-CHECK_OFFSET(cSSXAudio, unk_5724, 0x5724);
 CHECK_OFFSET(cSSXAudio, mLanguageBigFile, 0x5728);
 CHECK_OFFSET(cSSXAudio, mSpeechLanguage, 0x572C);
 CHECK_OFFSET(cSSXAudio, mFrontEndDJVolume, 0x5730);
@@ -1122,18 +1088,18 @@ CHECK_OFFSET(cSSXAudio, mTrackBankLoadedSection, 0x6C78);
 CHECK_OFFSET(cSSXAudio, mpMixQuery, 0x6C80);
 CHECK_OFFSET(cSSXAudio, mPlayIntroMovieWithDJ, 0x6C88);
 CHECK_OFFSET(cSSXAudio, unk_6C8C, 0x6C8C);
-CHECK_OFFSET(cSSXAudio, pManager, 0x6C90);
-CHECK_OFFSET(cSSXAudio, mSoundSysVtbl, 0x6C94);
-CHECK_OFFSET(cSSXAudio, mAsyncSys, 0x6C98);
-CHECK_OFFSET(cSSXAudio, mBankManagerVtbl, 0x6E6C);
-CHECK_OFFSET(cSSXAudio, BankMonitor, 0x6E70);
-CHECK_OFFSET(cSSXAudio, mMaxBanks, 0x7760);
-CHECK_OFFSET(cSSXAudio, mBankManagerBank, 0x7764);
-CHECK_OFFSET(cSSXAudio, mpStreamVBankManager, 0x7768);
-CHECK_OFFSET(cSSXAudio, mNumStreams, 0x776C);
-CHECK_OFFSET(cSSXAudio, mStreamInstance, 0x7770);
-CHECK_OFFSET(cSSXAudio, unk_7774, 0x7774);
 CHECK_SIZE(cSSXAudio, 0x7780);
+// The vptrs of cSSXAudio's cMusicSys (at 0x118) and cSpeechSys (at 0x5560) bases, for hand vtable calls in helpers
+// that take the audio system (reading it from the helper's cSSXAudio* folds the base offset into the load, as retail
+// does) and the hand-written ctor / dtor.
+#define SSXAUDIO_MUSICSYS_VPTR (0x118 + MUSICSYS_VPTR)
+#define SSXAUDIO_SPEECHSYS_VPTR (0x5560 + SPEECHSYS_VPTR)
+__asm__("_vt$9cSSXAudio = cSSXAudio_vtbl");   // g++'s name for the retail vtable
+__asm__("_vt$9cSSXAudio$9cMusicSys = cSSXAudio_cMusicSys_vtbl");        // the cMusicSys-in-cSSXAudio vtable
+__asm__("_vt$9cSSXAudio$10cSpeechSys = cSSXAudio_cSpeechSys_vtbl");      // the cSpeechSys-in-cSSXAudio vtable
+__asm__("_vt$9cSSXAudio$9cSoundSys = cSSXAudio_cSoundSys_vtbl");        // the cSoundSys-in-cSSXAudio vtable
+__asm__("_vt$9cSSXAudio$12cBankManager = cSSXAudio_cBankManager_vtbl");  // the cBankManager-in-cSSXAudio vtable
+__asm__("_vt$9cSSXAudio$12cBankMonitor = cSSXAudio_cBankMonitor_vtbl");  // the cBankMonitor-in-cSSXAudio vtable
 
 // The one audio system, created by SSXAUDIO_Init.
 extern cSSXAudio* gSSXAudio;

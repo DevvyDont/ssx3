@@ -2828,7 +2828,7 @@ extern "C" void cMoviePlayer_asyncPlay(void* p);
  */
 void cFEStateVideoPlayer::Start()
 {
-    cMusicSys_PauseSong(&cAudioInterface_bxAudio()->MusicSys);
+    cAudioInterface_bxAudio()->PauseSong();
     mOptions.bSoundOn = 1;
     cMoviePlayer_init(mpMoviePlayer, (char*)&mOptions);
     cMoviePlayer_asyncPlay(mpMoviePlayer);
@@ -2853,7 +2853,7 @@ extern "C" void cUIStateStack_pop(void* self, int a1);
  */
 void cFEStateVideoPlayer::Stop()
 {
-    cMusicSys_ResumeSong(&cAudioInterface_bxAudio()->MusicSys);
+    cAudioInterface_bxAudio()->ResumeSong();
     mStopPending = 0;
     cUIStateStack_pop(&mpEngine->mStateStack, 1);
 }

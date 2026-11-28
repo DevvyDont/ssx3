@@ -495,7 +495,7 @@ extern "C" void* cFEStateRequestLine_cFEStateRequestLine(cFEStateRequestLine* re
     void* ifc = cBE_getInterface_Fv(cBE_getBE(), 13);
     self->f160 = cBERewardInterface_getOwnedSongList(ifc, *(signed char*)((char*)self + 0x44), *(int*)((char*)self + 0x48));
     self->f158 = cBERewardInterface_getPlayList(ifc, *(signed char*)((char*)self + 0x44), *(int*)((char*)self + 0x48));
-    self->f14C = cAudioInterface_bxAudio()->MusicSys.mNumFESongs;
+    self->f14C = cAudioInterface_bxAudio()->mNumFESongs;
     cFEStateRequestLine_generatePlayList(self);
     return self;
 }

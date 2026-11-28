@@ -1786,9 +1786,8 @@ void tNISList::RemoveFromHead(int n)
                     }
                     if (snd >= 0) {
                         cSSXAudio* soundMan = cAudioInterface_bxAudio();
-                        sVEntry<void(void*, int)>* vt = (sVEntry<void (void*, int)>*)soundMan->MusicSys.mVtbl;
-                        char* sys = (char*)&soundMan->MusicSys;
-                        vt[4].fn(vthis(sys, vt[4]), snd);
+                        cMusicSys& sys = *soundMan;
+                        soundMan->SetMusicState(snd);
                     }
                 }
                 cVidEngine_ResetVideoEngine(&mpNISEngine->mpPlayer);

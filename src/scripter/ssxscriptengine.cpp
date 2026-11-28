@@ -5661,12 +5661,12 @@ void cScriptObjEvent::Update()
         tScriptObjEventSound* soundSlot = &((&mSounds[0]))[i];
         if (soundSlot->soundHandle >= 0) {
             if (soundSlot->endSound != 0) {
-                cBankMonitor_BANKMONITOR_StopHandle(&snd->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+                snd->BANKMONITOR_StopHandle(
                         soundSlot->soundHandle, 1, 0.0f);
                 soundSlot->soundID = -1;
                 soundSlot->soundHandle = -1;
                 soundSlot->endSound = 0;
-            } else if (cBankMonitor_BANKMONITOR_GetHandle(&snd->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+            } else if (snd->BANKMONITOR_GetHandle(
                                                        soundSlot->soundHandle, 1) == 0) {
                 soundSlot->soundID = -1;
                 soundSlot->soundHandle = -1;
@@ -5676,7 +5676,7 @@ void cScriptObjEvent::Update()
     }
     if (mCheckForStopOnSpeechEnd != 0) {
         mCheckForStopOnSpeechEnd = 0;
-        if (cSpeechSys_CanTakeSpeech(&snd->SpeechSys, 0) != 0) {
+        if (snd->CanTakeSpeech(0) != 0) {
             ScriptEngine->SkipNISListScripts(ScriptEngine->mPlayingNISList, 1, 1);
         }
     }
@@ -5757,8 +5757,7 @@ void cScriptObjEvent::OnEndObjectUse()
     for (int i = 0; i < 4; i++) {
         int id = mSounds[i].soundHandle;
         if (id >= 0) {
-            cBankMonitor_BANKMONITOR_StopHandle(
-                    &cAudioInterface_bxAudio()->MusicSys.mpVStreamSys->mpVBankManager->BankMonitor,
+            cAudioInterface_bxAudio()->BANKMONITOR_StopHandle(
                     id, 1, 0.0f);
         }
         tScriptObjEventSound* soundSlot = &mSounds[i];
@@ -6011,7 +6010,7 @@ extern "C" void cScriptObjEvent_OnInSeqKeyEvent(sSeEngine_08E8* self, cScriptPla
             if (self->sounds[slot].id >= 0) {
                 play = 0;
                 if (self->sounds[slot].target != soundEntry->id) {
-                    cBankMonitor_BANKMONITOR_StopHandle((char*)*(*(sWtTrack_08E8***)&snd->MusicSys) + 0x1D8, self->sounds[slot].id, 1, 0.0f);
+                    snd->BANKMONITOR_StopHandle(self->sounds[slot].id, 1, 0.0f);
                     play = 1;
                 }
             }
@@ -6020,7 +6019,7 @@ extern "C" void cScriptObjEvent_OnInSeqKeyEvent(sSeEngine_08E8* self, cScriptPla
                 cScriptObjEvent_ScriptSoundIDToGameSoundInfo(self, soundEntry->id, &gameSoundIndex, &type);
                 int tp = type;
                 int ar = gameSoundIndex;
-                sWtTrack_08E8* pushSystem = ((sWtTrack_08E8*)snd->mpVBankManager);
+                sWtTrack_08E8* pushSystem = (*(sWtTrack_08E8**)snd);
                 sWtSub_08E8* sb = &pushSystem->sub;
                 pushSystem->sub.cur++;
                 sb->ents[pushSystem->sub.cur] = sb->cfg;
@@ -6042,21 +6041,21 @@ extern "C" void cScriptObjEvent_OnInSeqKeyEvent(sSeEngine_08E8* self, cScriptPla
                 sb->p84[pushSystem->sub.cur] = 0;
                 sb->p78[pushSystem->sub.cur] = 0x7F;
                 sb->p7C[pushSystem->sub.cur] = 1;
-                snd->mBank[((sWtTrack_08E8*)snd->mpVBankManager)->sub.cur] = tp;
-                snd->mPatch[((sWtTrack_08E8*)snd->mpVBankManager)->sub.cur] = ar;
+                snd->mBank[(*(sWtTrack_08E8**)snd)->sub.cur] = tp;
+                snd->mPatch[(*(sWtTrack_08E8**)snd)->sub.cur] = ar;
                 {
-                    sWtTrack_08E8* volumeSystem = *(*(sWtTrack_08E8***)&snd->MusicSys);
+                    sWtTrack_08E8* volumeSystem = *(*(sWtTrack_08E8***)((char*)snd + 0x118));
                     sWtSub_08E8* s2 = &volumeSystem->sub;
                     s2->p38[volumeSystem->sub.cur] = *soundEntry->vol;
                     s2->ents[volumeSystem->sub.cur].b0 = MAX_08E8(MIN_08E8(s2->p38[s2->cur], 0x7F), 0);
                 }
                 {
-                    sWtTrack_08E8** pt = (*(sWtTrack_08E8***)&snd->MusicSys);
+                    sWtTrack_08E8** pt = (*(sWtTrack_08E8***)((char*)snd + 0x118));
                     int volumeSetting = cSSXAudio_GetCurrAppliedVolumePtr(snd, 4, 0);
                     (*pt)->sub.p3C[(*pt)->sub.cur] = volumeSetting;
                 }
                 {
-                    sWtTrack_08E8* resetSystem = *(*(sWtTrack_08E8***)&snd->MusicSys);
+                    sWtTrack_08E8* resetSystem = *(*(sWtTrack_08E8***)((char*)snd + 0x118));
                     resetSystem->sub.p64[resetSystem->sub.cur] = 0;
                 }
                 self->sounds[slot].id = cBankSys_SFX_End(snd);
@@ -6495,9 +6494,9 @@ void cScriptObjCameraManager::OnInSeqUpdate(void* obj, float currFrame, float dt
     if (GetSSXCameraManagerHeader(obj)->musicSync != 0) {
         mBeatOccurred = 0;
         cSSXAudio* soundMan = cAudioInterface_bxAudio();
-        void* timer = (char*)&soundMan->MusicSys;
-        if (soundMan->MusicSys.mSongPlaying != 0) {
-            float now = cMusicSys_GetTimeToNextBeat(timer);
+        cMusicSys& timer = *soundMan;
+        if (soundMan->mSongPlaying != 0) {
+            float now = cMusicSys_GetTimeToNextBeat(&timer);
             if (mLastBeatTimeLeft < now) {
                 mBeatOccurred = 1;
                 if (mCutOnBeat != 0) {
