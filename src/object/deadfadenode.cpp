@@ -14,10 +14,8 @@
 INCLUDE_ASM("object/deadfadenode", cDeadFadeNode_cDeadFadeNode);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void* cInstanceNode_cInstanceNode1(void* self, int a1, int type, void* a3);
 extern "C" float cObjectInterface_getUpdateTime();
 extern "C" void MEM_copy(void* dst, void* src, int size);
-extern char cDeadFadeNode_vtbl[];
 extern char str_DeadFadeAnimMats[];
 
 // PORT: array new bound to the tagged allocator
@@ -153,31 +151,29 @@ typedef void (*DfSetFn_0750)(void*, int);
  * @param obj     the world instance (On Tour tInstanceRecord*)
  * @param desc    the fade data (On Tour tMakeDeadFadeData*)
  * @param other   the instance's previous node, or 0 (On Tour pOldNode); it is deleted here
- * @return self
  */
-extern "C" cDeadFadeNode* cDeadFadeNode_cDeadFadeNode(cDeadFadeNode* self, int bucket, void* obj, tMakeDeadFadeData* desc, cInstanceNode* other)
+cDeadFadeNode::cDeadFadeNode(int bucket, tInstanceRecord* obj, tMakeDeadFadeData* desc, cInstanceNode* other)
+    : cInstanceNode(bucket, ATYPE_DEADFADE, obj)
 {
-    sDfMatElem_0750** pm = (sDfMatElem_0750**)&self->AnimMats;
-    cInstanceNode_cInstanceNode1(self, bucket, 22, obj);
-    *(void**)&VPTR_OF(cObjNode, self) = cDeadFadeNode_vtbl;
-    ((unsigned int*)&(*(&self->Data)).InstId)[0] = 0xFFFFFFFF;
-    *(&self->Data) = *(tMakeDeadData*)desc;
-    self->FadeRate = cObjectInterface_getUpdateTime() / desc->FadeTime;
-    self->DistRate = desc->ZVel * cObjectInterface_getUpdateTime();
-    self->Dist = 0.0f;
-    self->Fade = 1.0f;
-    sDfModel_0750* model = ((sDfModel_0750*)(self->Instance)->m_Model);
+    sDfMatElem_0750** pm = (sDfMatElem_0750**)&AnimMats;
+    ((unsigned int*)&(*(&Data)).InstId)[0] = 0xFFFFFFFF;
+    *(&Data) = *(tMakeDeadData*)desc;
+    FadeRate = cObjectInterface_getUpdateTime() / desc->FadeTime;
+    DistRate = desc->ZVel * cObjectInterface_getUpdateTime();
+    Dist = 0.0f;
+    Fade = 1.0f;
+    sDfModel_0750* model = ((sDfModel_0750*)(Instance)->m_Model);
     *pm = new (str_DeadFadeAnimMats, 0x20000000, 0) sDfMatElem_0750[model->count];
     if (other != 0 && other->hasAnimMats()) {
         sDfMat_0750* src = (sDfMat_0750*)other->getAnimMats();
-        MEM_copy(((sDfMatElem_0750*)self->AnimMats), src, model->count << 6);
+        MEM_copy(((sDfMatElem_0750*)AnimMats), src, model->count << 6);
     } else {
-        sDfMat_0750* base = &(*(sDfMat_0750*)&self->Instance->m_fmTransform);
+        sDfMat_0750* base = &(*(sDfMat_0750*)&Instance->m_fmTransform);
         if (other != 0) {
             base = (sDfMat_0750*)other->getRootTransform();
         }
         sDfPart_0750* part = model->parts;
-        float k = self->Instance->m_fScale;
+        float k = Instance->m_fScale;
         t4Vector scaleVec;
         scaleVec.x = k;
         scaleVec.y = k;
@@ -187,29 +183,25 @@ extern "C" cDeadFadeNode* cDeadFadeNode_cDeadFadeNode(cDeadFadeNode* self, int b
         for (int i = 0; i < model->count; i++, part++) {
             int parent = part->parent;
             if (parent != tMeshHeirarchyRecord::kNoParent) {
-                partMat_0750(&partMatrix, &((sDfMatElem_0750*)self->AnimMats)[parent], part->mat, scaleVec);
-                vu0CopyMat_0750(&((sDfMatElem_0750*)self->AnimMats)[i], &partMatrix);
+                partMat_0750(&partMatrix, &((sDfMatElem_0750*)AnimMats)[parent], part->mat, scaleVec);
+                vu0CopyMat_0750(&((sDfMatElem_0750*)AnimMats)[i], &partMatrix);
             } else {
                 partMat_0750(&partMatrix, base, part->mat, scaleVec);
-                vu0CopyMat_0750(&((sDfMatElem_0750*)self->AnimMats)[i], &partMatrix);
+                vu0CopyMat_0750(&((sDfMatElem_0750*)AnimMats)[i], &partMatrix);
             }
         }
     }
     if (other != 0) {
         delete other;
     }
-    (*(unsigned int*)&self->Instance->m_iFlags) &= ~0x60;
-    self->Instance->m_iFlags = (((unsigned int)(self->Instance)->m_iFlags) & ~2) | 4;
-    return self;
+    (*(unsigned int*)&Instance->m_iFlags) &= ~0x60;
+    Instance->m_iFlags = (((unsigned int)(Instance)->m_iFlags) & ~2) | 4;
 }
 #endif
 
 //100%
 INCLUDE_ASM("object/deadfadenode", cDeadFadeNode_cDeadFadeNode1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-void* cInstanceNode_ctor_v(void* self) __asm__("cInstanceNode_cInstanceNode");
-extern char cDeadFadeNode_vtbl[];
 
 /**
  * Reconstructs a dead-fade node from a replay frame.
@@ -218,15 +210,13 @@ extern char cDeadFadeNode_vtbl[];
  * at +0x1C to -1 and clears the word at +0x38. The replay loader calls it for node type 22 on a cMemMan_alloc(0x3C,
  * "DeadFade") block and deletes the node again at once.
  *
- * @return @p self
+ * @param bucket  update bucket
+ * @param stream  the replay frame, passed on to the cInstanceNode replay constructor
  */
-void* cDeadFadeNode::cDeadFadeNode1()
+cDeadFadeNode::cDeadFadeNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(bucket, stream)
 {
-    cInstanceNode_ctor_v(this);
-    VPTR_OF(cObjNode, this) = (void**)cDeadFadeNode_vtbl;
     Data.InstId = 0xFFFFFFFFU;
     AnimMats = 0;
-    return ((void*)this);
 }
 #endif
 
@@ -442,8 +432,6 @@ void cDeadFadeNode::writeToReplayFrame(cBxReplayFrame*)
 //100%
 INCLUDE_ASM("object/deadfadenode", cHideNode_cHideNode);
 #ifdef SKIP_ASM
-extern "C" void* cInstanceNode_cInstanceNode1(void* self, int a1, int type, void* a3);
-extern char cHideNode_vtbl[];
 
 /**
  * Constructs a hide node for an instance record (node type 16, bucket 1).
@@ -453,25 +441,19 @@ extern char cHideNode_vtbl[];
  * script code (src/seg/seg_1FBE38.cpp) calls it on a cMemMan_alloc(0x1C) block.
  *
  * @param instRecord  the instance record to hide
- * @return @p self
  */
-extern "C" void* cHideNode_cHideNode(cHideNode* self, void* instRecord)
+cHideNode::cHideNode(tInstanceRecord* instRecord) : cInstanceNode(1, ATYPE_HIDE, instRecord)
 {
-    cInstanceNode_cInstanceNode1(self, 1, 0x10, instRecord);
-    VPTR_OF(cObjNode, self) = (void**)cHideNode_vtbl;
-    unsigned int* recordFlags = (unsigned int*)(&self->Instance->m_iFlags);
+    unsigned int* recordFlags = (unsigned int*)(&Instance->m_iFlags);
     *recordFlags &= 0xFFFFFF9F;
-    recordFlags = (unsigned int*)(&self->Instance->m_iFlags);
+    recordFlags = (unsigned int*)(&Instance->m_iFlags);
     *recordFlags = (*recordFlags & 0xFFFFFFFD) | 4;
-    return ((void*)self);
 }
 #endif
 
 //100%
 INCLUDE_ASM("object/deadfadenode", cHideNode_cHideNode1);
 #ifdef SKIP_ASM
-extern "C" void cInstanceNode_cInstanceNode(void* self);
-extern char cHideNode_vtbl[];
 
 /**
  * Reconstructs a hide node from a replay frame.
@@ -479,13 +461,11 @@ extern char cHideNode_vtbl[];
  * Runs the replay cInstanceNode constructor (cInstanceNode_cInstanceNode) and installs the hide node vtable cHideNode_vtbl.
  * The replay loader calls it for node type 16 on a cMemMan_alloc(0x1C, "Hide") block.
  *
- * @return @p self
+ * @param bucket  update bucket
+ * @param stream  the replay frame, passed on to the cInstanceNode replay constructor
  */
-void* cHideNode::cHideNode1()
+cHideNode::cHideNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(bucket, stream)
 {
-    cInstanceNode_cInstanceNode(this);
-    VPTR_OF(cObjNode, this) = (void**)cHideNode_vtbl;
-    return ((void*)this);
 }
 #endif
 
@@ -506,8 +486,6 @@ void cHideNode::writeToReplayFrame(cBxReplayFrame*)
 //100%
 INCLUDE_ASM("object/deadfadenode", cRestoreNode_cRestoreNode);
 #ifdef SKIP_ASM
-extern "C" void* cInstanceNode_cInstanceNode1(void* self, int a1, int type, void* a3);
-extern char cRestoreNode_vtbl[];
 
 /**
  * Constructs a restore node for an instance record (node type 19, bucket 1).
@@ -517,25 +495,19 @@ extern char cRestoreNode_vtbl[];
  * and the debounce node code call it on a cMemMan_alloc(0x1C, "RestoreNode") block.
  *
  * @param instRecord  the instance record to restore
- * @return @p self
  */
-extern "C" void* cRestoreNode_cRestoreNode(cRestoreNode* self, void* instRecord)
+cRestoreNode::cRestoreNode(tInstanceRecord* instRecord) : cInstanceNode(1, ATYPE_RESTORE, instRecord)
 {
-    cInstanceNode_cInstanceNode1(self, 1, 19, instRecord);
-    VPTR_OF(cObjNode, self) = (void**)cRestoreNode_vtbl;
-    unsigned int* recordFlags = (unsigned int*)(&self->Instance->m_iFlags);
+    unsigned int* recordFlags = (unsigned int*)(&Instance->m_iFlags);
     *recordFlags &= 0xFFFFFF9F;
-    recordFlags = (unsigned int*)(&self->Instance->m_iFlags);
+    recordFlags = (unsigned int*)(&Instance->m_iFlags);
     *recordFlags = (*recordFlags & 0xFFFFFFFD) | 4;
-    return ((void*)self);
 }
 #endif
 
 //100%
 INCLUDE_ASM("object/deadfadenode", cRestoreNode_cRestoreNode1);
 #ifdef SKIP_ASM
-extern "C" void cInstanceNode_cInstanceNode(void* self);
-extern char cRestoreNode_vtbl[];
 
 /**
  * Reconstructs a restore node from a replay frame.
@@ -543,13 +515,11 @@ extern char cRestoreNode_vtbl[];
  * Runs the replay cInstanceNode constructor (cInstanceNode_cInstanceNode) and installs the restore node vtable
  * cRestoreNode_vtbl. The replay loader calls it for node type 19 on a cMemMan_alloc(0x1C, "Restore") block.
  *
- * @return @p self
+ * @param bucket  update bucket
+ * @param stream  the replay frame, passed on to the cInstanceNode replay constructor
  */
-void* cRestoreNode::cRestoreNode1()
+cRestoreNode::cRestoreNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(bucket, stream)
 {
-    cInstanceNode_cInstanceNode(this);
-    VPTR_OF(cObjNode, this) = (void**)cRestoreNode_vtbl;
-    return ((void*)this);
 }
 #endif
 

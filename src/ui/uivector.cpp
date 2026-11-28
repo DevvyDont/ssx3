@@ -1571,26 +1571,20 @@ void* cUIIcon::cUIIcon1()
 //100%
 INCLUDE_ASM("ui/uivector", cUIIcon_cUIIcon);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void* cUIThing_cUIThing_self(void* self) __asm__("cUIThing_cUIThing");
 extern "C" void* tAttrIcon_tAttrIcon1(void* p);
-extern void* cUIIcon_vtbl[];
 
 /**
- * Constructs a UI icon: the cUIThing constructor (cUIThing_cUIThing, declared with only self, so the screen and parent
- * pass through in $a1 / $a2), cUIIcon_vtbl, the icon attributes at +0x74 (tAttrIcon_tAttrIcon1), mTextureID -1 and
- * mpTextureElem 0.
+ * Constructs a UI icon: the cUIThing constructor (cUIThing_cUIThing) with the screen and parent, cUIIcon_vtbl, the
+ * icon attributes at +0x74 (tAttrIcon_tAttrIcon1), mTextureID -1 and mpTextureElem 0.
  *
- * @return @p self
+ * @param pScreen  the screen that owns the widget (On Tour pScreen)
+ * @param pParent  the parent widget, or 0 (On Tour pParent)
  */
-extern "C" void* cUIIcon_cUIIcon(cUIIcon* self)
+cUIIcon::cUIIcon(cUIScreen* pScreen, cUIThing* pParent) : cUIThing(pScreen, pParent)
 {
-    cUIThing_cUIThing_self(((char*)self));
-    VPTR_OF(cListNode, self) = cUIIcon_vtbl;
-    tAttrIcon_tAttrIcon1(&self->mAttrIcon);
-    self->mTextureID = -1;
-    self->mpTextureElem = 0;
-    return ((char*)self);
+    tAttrIcon_tAttrIcon1(&mAttrIcon);
+    mTextureID = -1;
+    mpTextureElem = 0;
 }
 #endif
 
@@ -2025,37 +2019,27 @@ void* cUIGroup::traverseRecurse(cListOperator* pOperator)
 //100%
 INCLUDE_ASM("ui/uivector", cUIMenu_cUIMenu);
 #ifdef SKIP_ASM
-extern void* cUIMenu_vtbl[];
-// PORT: the other ctor in the unit calls this base ctor with (self, 0, 0)
-extern "C" void* cUIThing_cUIThing_self(void* self) __asm__("cUIThing_cUIThing");
-extern "C" void* cList_cList(void* p);
-extern "C" void* __9tAttrMenu(tAttrMenu* self);
 
 /**
  * Constructs an empty menu.
  *
- * Runs the cUIThing constructor (cUIThing_cUIThing; the screen and parent, On Tour pScreen / parent, are not declared
- * here and stay in $a1/$a2), stores cUIGroup_vtbl and constructs the item list (+0x74), then stores cUIMenu_vtbl,
- * constructs mAttrMenu (tAttrMenu::tAttrMenu), sets mStoredIndex 0xFF and clears mScrollItemCurrent, mScrollItemNum,
- * mScrollItemNumVisible, mScrollItemOffset, mpScrollBar and mpSelected.
+ * Runs the cUIGroup constructor (inline: the cUIThing constructor cUIThing_cUIThing with the screen and parent,
+ * cUIGroup_vtbl, the item list at +0x74), then stores cUIMenu_vtbl, constructs mAttrMenu (tAttrMenu::tAttrMenu), sets
+ * mStoredIndex 0xFF and clears mScrollItemCurrent, mScrollItemNum, mScrollItemNumVisible, mScrollItemOffset,
+ * mpScrollBar and mpSelected.
  *
- * @return @p self
+ * @param pScreen  the screen that owns the menu (On Tour pScreen)
+ * @param pParent  the parent widget, or 0 (On Tour pParent)
  */
-extern "C" void* cUIMenu_cUIMenu(cUIMenu* self)
+cUIMenu::cUIMenu(cUIScreen* pScreen, cUIThing* pParent) : cUIGroup(pScreen, pParent)
 {
-    cUIThing_cUIThing_self(((char*)self));
-    VPTR_OF(cListNode, self) = cUIGroup_vtbl;
-    cList_cList(&self->mList);
-    VPTR_OF(cListNode, self) = cUIMenu_vtbl;
-    __9tAttrMenu(&self->mAttrMenu);
-    self->mStoredIndex = 0xFF;
-    self->mScrollItemCurrent = 0;
-    self->mScrollItemNum = 0;
-    self->mScrollItemNumVisible = 0;
-    self->mScrollItemOffset = 0;
-    self->mpScrollBar = 0;
-    self->mpSelected = 0;
-    return ((char*)self);
+    mStoredIndex = 0xFF;
+    mScrollItemCurrent = 0;
+    mScrollItemNum = 0;
+    mScrollItemNumVisible = 0;
+    mScrollItemOffset = 0;
+    mpScrollBar = 0;
+    mpSelected = 0;
 }
 #endif
 
@@ -2329,26 +2313,18 @@ void* cUIPair::cUIPair1()
 //100%
 INCLUDE_ASM("ui/uivector", cUIPair_cUIPair);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void* cUIThing_cUIThing_self(void* self) __asm__("cUIThing_cUIThing");
-extern "C" void* __9tAttrPair(tAttrPair* self);
-extern void* cUIPair_vtbl[];
 
 /**
- * Constructs a UI pair: the cUIThing constructor (cUIThing_cUIThing; the screen and parent pass through in $a1 / $a2),
- * cUIPair_vtbl, its tAttrPair (tAttrPair::tAttrPair), no entry or widget, and sets mActive (bit 1 of mAttr).
+ * Constructs a UI pair: the cUIThing constructor (cUIThing_cUIThing) with the screen and parent, cUIPair_vtbl, its tAttrPair (tAttrPair::tAttrPair), no entry or widget, and sets mActive (bit 1 of mAttr).
  *
- * @return @p self
+ * @param pScreen  the screen that owns the widget (On Tour pScreen)
+ * @param pParent  the parent widget, or 0 (On Tour pParent)
  */
-extern "C" void* cUIPair_cUIPair(cUIPair* self)
+cUIPair::cUIPair(cUIScreen* pScreen, cUIThing* pParent) : cUIThing(pScreen, pParent)
 {
-    cUIThing_cUIThing_self(((char*)self));
-    VPTR_OF(cListNode, self) = cUIPair_vtbl;
-    __9tAttrPair(&self->mAttrPair);
-    self->mpEntry = 0;
-    self->mpWidget = 0;
-    ((sUIVectorFlags*)(&self->mAttr))->bit1 = true;
-    return ((char*)self);
+    mpEntry = 0;
+    mpWidget = 0;
+    ((sUIVectorFlags*)(&mAttr))->bit1 = true;
 }
 #endif
 
@@ -3877,33 +3853,28 @@ void* cUIScrollBar::cUIScrollBar1()
 //100%
 INCLUDE_ASM("ui/uivector", cUIScrollBar_cUIScrollBar);
 #ifdef SKIP_ASM
-extern void* cUIScrollBar_vtbl[];
-// PORT: the other ctors in the unit call this base ctor with (self, 0, 0)
-extern "C" void* cUIThing_cUIThing_self(void* self) __asm__("cUIThing_cUIThing");
 
 /**
- * Constructs a UI scroll bar: the cUIThing constructor (cUIThing_cUIThing; the screen and parent pass through in $a1 /
- * $a2), cUIScrollBar_vtbl, no background, knob, arrows or hide-on-empty object, meHideState, mValue, mNumValues and
+ * Constructs a UI scroll bar: the cUIThing constructor (cUIThing_cUIThing) with the screen and parent,
+ * cUIScrollBar_vtbl, no background, knob, arrows or hide-on-empty object, meHideState, mValue, mNumValues and
  * mPage 0, and empty up / down animation names.
  *
- * @return @p self
+ * @param pScreen  the screen that owns the widget (On Tour pScreen)
+ * @param pParent  the parent widget, or 0 (On Tour pParent)
  */
-extern "C" void* cUIScrollBar_cUIScrollBar(cUIScrollBar* self)
+cUIScrollBar::cUIScrollBar(cUIScreen* pScreen, cUIThing* pParent) : cUIThing(pScreen, pParent)
 {
-    cUIThing_cUIThing_self(((char*)self));
-    self->mpObjBackground = 0;
-    VPTR_OF(cListNode, self) = cUIScrollBar_vtbl;
-    self->mpObjKnob = 0;
-    self->mpUpArrow = 0;
-    self->mpDownArrow = 0;
-    self->mpHideOnEmpty = 0;
-    self->meHideState = 0;
-    self->mValue = 0;
-    self->mNumValues = 0;
-    self->mPage = 0;
-    self->mszUpAnimation[0] = 0;
-    self->mszDownAnimation[0] = 0;
-    return ((char*)self);
+    mpObjBackground = 0;
+    mpObjKnob = 0;
+    mpUpArrow = 0;
+    mpDownArrow = 0;
+    mpHideOnEmpty = 0;
+    meHideState = 0;
+    mValue = 0;
+    mNumValues = 0;
+    mPage = 0;
+    mszUpAnimation[0] = 0;
+    mszDownAnimation[0] = 0;
 }
 #endif
 
@@ -4078,26 +4049,21 @@ void* cUIProgress::cUIProgress1()
 //100%
 INCLUDE_ASM("ui/uivector", cUIProgress_cUIProgress);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void* cUIThing_cUIThing_self(void* self) __asm__("cUIThing_cUIThing");
-extern void* cUIProgress_vtbl[];
 
 /**
- * Constructs a UI progress bar: the cUIThing constructor (cUIThing_cUIThing; the screen and parent pass through in $a1 /
- * $a2), cUIProgress_vtbl, no background or knob, mValue, mNumValues and mBackWidth 0.
+ * Constructs a UI progress bar: the cUIThing constructor (cUIThing_cUIThing) with the screen and parent,
+ * cUIProgress_vtbl, no background or knob, mValue, mNumValues and mBackWidth 0.
  *
- * @return @p self
+ * @param pScreen  the screen that owns the widget (On Tour pScreen)
+ * @param pParent  the parent widget, or 0 (On Tour pParent)
  */
-extern "C" void* cUIProgress_cUIProgress(cUIProgress* self)
+cUIProgress::cUIProgress(cUIScreen* pScreen, cUIThing* pParent) : cUIThing(pScreen, pParent)
 {
-    cUIThing_cUIThing_self(((char*)self));
-    VPTR_OF(cListNode, self) = cUIProgress_vtbl;
-    self->mpObjBackground = 0;
-    self->mpObjKnob = 0;
-    self->mValue = 0;
-    self->mNumValues = 0;
-    self->mBackWidth = 0;
-    return ((char*)self);
+    mpObjBackground = 0;
+    mpObjKnob = 0;
+    mValue = 0;
+    mNumValues = 0;
+    mBackWidth = 0;
 }
 #endif
 
@@ -4189,27 +4155,21 @@ void* cUISlider::cUISlider1()
 //100%
 INCLUDE_ASM("ui/uivector", cUISlider_cUISlider);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void* cUIThing_cUIThing_self(void* self) __asm__("cUIThing_cUIThing");
-extern void* cUISlider_vtbl[];
 
 /**
- * Constructs a UI slider: the cUIThing constructor (cUIThing_cUIThing; the screen and parent pass through in $a1 / $a2),
- * cUISlider_vtbl, mValue, mNumValues, mStartPixel and mBackWidth 0, no background or knob.
+ * Constructs a UI slider: the cUIThing constructor (cUIThing_cUIThing) with the screen and parent, cUISlider_vtbl, mValue, mNumValues, mStartPixel and mBackWidth 0, no background or knob.
  *
- * @return @p self
+ * @param pScreen  the screen that owns the widget (On Tour pScreen)
+ * @param pParent  the parent widget, or 0 (On Tour pParent)
  */
-extern "C" void* cUISlider_cUISlider(cUISlider* self)
+cUISlider::cUISlider(cUIScreen* pScreen, cUIThing* pParent) : cUIThing(pScreen, pParent)
 {
-    cUIThing_cUIThing_self(((char*)self));
-    VPTR_OF(cListNode, self) = cUISlider_vtbl;
-    self->mValue = 0;
-    self->mNumValues = 0;
-    self->mStartPixel = 0;
-    self->mBackWidth = 0;
-    self->mpObjBackground = 0;
-    self->mpObjKnob = 0;
-    return ((char*)self);
+    mValue = 0;
+    mNumValues = 0;
+    mStartPixel = 0;
+    mBackWidth = 0;
+    mpObjBackground = 0;
+    mpObjKnob = 0;
 }
 #endif
 

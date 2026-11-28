@@ -34,6 +34,7 @@ struct cUIProgress : public cUIThing {
     // Methods bound to their retail symbols by asm labels.
     virtual ~cUIProgress();   // g++'s own symbol _$_11cUIProgress (the retail label renamed)
     void setValue(int pos) __asm__("cUIProgress_setValue");
+    cUIProgress(cUIScreen* pScreen, cUIThing* pParent) __asm__("cUIProgress_cUIProgress");
     void* cUIProgress1() __asm__("cUIProgress_cUIProgress1");
     void setBackgroundObject(cUIThing* background) __asm__("cUIProgress_setBackgroundObject");
     void setKnobObject(cUIThing* knob) __asm__("cUIProgress_setKnobObject");

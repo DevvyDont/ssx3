@@ -105,8 +105,9 @@ struct cBoostNode : public cInstanceNode {
 
     // Methods bound to their retail symbols by asm labels.
     virtual ~cBoostNode();   // g++'s own symbol _$_10cBoostNode (the retail label renamed)
-    cBoostNode* cBoostNode1(void* bucket, int nodeType, void* instance, tMakeBoostData* def)
+    cBoostNode(int bucket, tObjNodeType nodeType, tInstanceRecord* instance, tMakeBoostData* def)
         __asm__("cBoostNode_cBoostNode1");
+    cBoostNode(int bucket, cBxReplayFrame* stream) __asm__("cBoostNode_cBoostNode");
     void applyDrag(cBeing* obj) __asm__("cBoostNode_applyDrag");
     void applyBoost(cBeing* obj) __asm__("cBoostNode_applyBoost");
     void boostStart() __asm__("cBoostNode_boostStart__FPv");

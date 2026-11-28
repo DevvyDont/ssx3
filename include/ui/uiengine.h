@@ -111,6 +111,8 @@ public:
     // slot 1; inline and empty: cFESound's and cOVSound's destructors inline it (retail's out-of-line copy
     // cUISoundInterface__cUISoundInterface stays a C function)
     virtual ~cUISoundInterface() {}
+    // the constructor: out of line ([R] cUISoundInterface_cUISoundInterface__FPv, ui/uiscreen.cpp)
+    cUISoundInterface() __asm__("cUISoundInterface_cUISoundInterface__FPv");
     virtual void playSound(int e) __asm__("cUISoundInterface_playSound__FPv");     // slot 2
     virtual void soundInitialize() __asm__("cUISoundInterface_soundInitialize__FPv");    // slot 3
     virtual void soundShutdown() __asm__("cUISoundInterface_soundShutdown__FPv");      // slot 4

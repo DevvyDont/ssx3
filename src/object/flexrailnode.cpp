@@ -106,16 +106,10 @@ void cFlexRailNode::remSpaceHash()
 //100%
 INCLUDE_ASM("object/flexrailnode", cFloatRailNode_cFloatRailNode);
 #ifdef SKIP_ASM
-extern "C" void cFlexRailNode_cFlexRailNode(void* self, int type, void* a1, void* desc);
-extern "C" void cFloatRailNode_updateMats(cFloatRailNode* self);
 struct sFrBoxRail;
-extern "C" void cFloatRailNode_updateBoundBox(cFloatRailNode* self);
-extern "C" void cFlexRailNode_addSpaceHash(cFlexRailNode* self);
 struct sFrNode9220;
-extern "C" void cFloatRailNode_getPosition(cFloatRailNode* self, tFloatRailNode* node);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
-extern char cFloatRailNode_vtbl[];
 extern char str_FloatRailNodes[];
 
 extern t4Vector t4vect_Zero;
@@ -142,15 +136,13 @@ struct tFloatRailNodeInit : public tFloatRailNode {
  *
  * @param instRecord  rail instance record
  * @param desc  float rail make-data
- * @return self
  */
-extern "C" void* cFloatRailNode_cFloatRailNode(cFloatRailNode* self, void* instRecord, tMakeFloatRailData* desc)
+cFloatRailNode::cFloatRailNode(tInstanceRecord* instRecord, tMakeFloatRailData* desc)
+    : cFlexRailNode(ATYPE_FLOATRAIL, instRecord, (tMakeFlexRailData*)desc)
 {
-    cFlexRailNode_cFlexRailNode(((char*)self), 20, instRecord, desc);
-    VPTR_OF(cObjNode, self) = (void**)cFloatRailNode_vtbl;
-    self->LSpring = desc->LSpring;
-    self->LDamp = desc->LDamp;
-    self->ForceScale = desc->ForceScale;
+    LSpring = desc->LSpring;
+    LDamp = desc->LDamp;
+    ForceScale = desc->ForceScale;
     tRailInstId refs[8];
     int bones[8];
     int n = 0;
@@ -164,34 +156,28 @@ extern "C" void* cFloatRailNode_cFloatRailNode(cFloatRailNode* self, void* instR
             n++;
         }
     }
-    tFloatRailNode*& nodes = self->Nodes;
-    nodes = new (str_FloatRailNodes, 0x20000000, 0) tFloatRailNodeInit[self->NumNodes];
-    for (int j = 0; j < self->NumNodes; j++) {
-        self->Nodes[j].InstId = refs[j].m_uiRID;
-        self->Nodes[j].Mesh = bones[j];
-        self->Nodes[j].Vel = t4vect_Zero;
-        self->Nodes[j].Force = t4vect_Zero;
-        self->getPosition(&self->Nodes[j]);
-        self->Nodes[j].OPos = self->Nodes[j].Pos;
+    tFloatRailNode*& nodes = Nodes;
+    nodes = new (str_FloatRailNodes, 0x20000000, 0) tFloatRailNodeInit[NumNodes];
+    for (int j = 0; j < NumNodes; j++) {
+        Nodes[j].InstId = refs[j].m_uiRID;
+        Nodes[j].Mesh = bones[j];
+        Nodes[j].Vel = t4vect_Zero;
+        Nodes[j].Force = t4vect_Zero;
+        getPosition(&Nodes[j]);
+        Nodes[j].OPos = Nodes[j].Pos;
     }
-    self->cFloatRailNode::updateMats();
-    self->cFloatRailNode::updateBoundBox();
-    self->addSpaceHash();
-    return ((char*)self);
+    cFloatRailNode::updateMats();
+    cFloatRailNode::updateBoundBox();
+    addSpaceHash();
 }
 #endif
 
 //100%
 INCLUDE_ASM("object/flexrailnode", cFloatRailNode_cFloatRailNode1);
 #ifdef SKIP_ASM
-extern "C" void* cFlexRailNode_cFlexRailNode1(void* self, void* a1, void* stream);
-extern "C" void cFloatRailNode_updateMats(cFloatRailNode* self);
 struct sFrBoxRail;
-extern "C" void cFloatRailNode_updateBoundBox(cFloatRailNode* self);
-extern "C" void cFlexRailNode_addSpaceHash(cFlexRailNode* self);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
-extern char cFloatRailNode_vtbl[];
 extern char str_FloatRailNodes[];
 
 
@@ -206,12 +192,9 @@ extern char str_FloatRailNodes[];
  *
  * @param bucket  update bucket
  * @param stream  replay stream to read from
- * @return self
  */
-void* cFloatRailNode::cFloatRailNode1(void* bucket, cBxReplayFrame* stream)
+cFloatRailNode::cFloatRailNode(int bucket, cBxReplayFrame* stream) : cFlexRailNode(bucket, stream)
 {
-    cFlexRailNode_cFlexRailNode1(((char*)this), bucket, stream);
-    VPTR_OF(cObjNode, this) = (void**)cFloatRailNode_vtbl;
     stream->read((char*)&LSpring, 0xC);
     tFloatRailNode** nodes = &Nodes;
     *nodes = new (str_FloatRailNodes, 0x20000000, 0) tFloatRailNodeInit[NumNodes];
@@ -219,7 +202,6 @@ void* cFloatRailNode::cFloatRailNode1(void* bucket, cBxReplayFrame* stream)
     this->cFloatRailNode::updateMats();
     this->cFloatRailNode::updateBoundBox();
     this->addSpaceHash();
-    return ((char*)this);
 }
 #endif
 
@@ -698,13 +680,8 @@ void cFloatRailNode::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/flexrailnode", cSpringRailNode_cSpringRailNode);
 #ifdef SKIP_ASM
-extern "C" void cFlexRailNode_cFlexRailNode(void* self, int type, void* a1, void* desc);
-extern "C" void cSpringRailNode_updateMats(cSpringRailNode* self);
 struct sFrBoxRail60;
-extern "C" void cSpringRailNode_updateBoundBox(cSpringRailNode* self);
 struct sFrNodeA028;
-extern "C" void cSpringRailNode_getPosition(cSpringRailNode* self, tSpringRailNode* node);
-extern char cSpringRailNode_vtbl[];
 extern char str_SpringRailNodes[];
 
 extern t4Vector t4vect_Zero_9B48 __asm__("t4vect_Zero");
@@ -740,15 +717,13 @@ struct tSpringRailNodeInit : public tSpringRailNode {
  *
  * @param instRecord  rail instance record
  * @param desc  spring rail make-data
- * @return self
  */
-extern "C" void* cSpringRailNode_cSpringRailNode(cSpringRailNode* self, void* instRecord, tMakeSpringRailData* desc)
+cSpringRailNode::cSpringRailNode(tInstanceRecord* instRecord, tMakeSpringRailData* desc)
+    : cFlexRailNode(ATYPE_SPRINGRAIL, instRecord, (tMakeFlexRailData*)desc)
 {
-    cFlexRailNode_cFlexRailNode(((char*)self), 21, instRecord, desc);
-    VPTR_OF(cObjNode, self) = (void**)cSpringRailNode_vtbl;
-    self->ASpring = desc->ASpring;
-    self->ADamp = desc->ADamp;
-    self->TorqueScale = desc->TorqueScale;
+    ASpring = desc->ASpring;
+    ADamp = desc->ADamp;
+    TorqueScale = desc->TorqueScale;
     tRailInstId refs[8];
     int bones[8];
     int n = 0;
@@ -762,36 +737,31 @@ extern "C" void* cSpringRailNode_cSpringRailNode(cSpringRailNode* self, void* in
             n++;
         }
     }
-    tSpringRailNode*& nodes = self->Nodes;
-    nodes = new (str_SpringRailNodes, 0x20000000, 0) tSpringRailNodeInit[self->NumNodes];
-    for (int j = 0; j < self->NumNodes; j++) {
-        self->Nodes[j].InstId = refs[j].m_uiRID;
-        self->Nodes[j].Mesh = bones[j];
-        self->Nodes[j].W = t4vect_Zero_9B48;
-        self->Nodes[j].T = t4vect_Zero_9B48;
-        self->Nodes[j].O = t4vect_Zero_9B48;
-        self->Nodes[j].V = t4vect_Zero_9B48;
-        self->getPosition(&self->Nodes[j]);
+    tSpringRailNode*& nodes = Nodes;
+    nodes = new (str_SpringRailNodes, 0x20000000, 0) tSpringRailNodeInit[NumNodes];
+    for (int j = 0; j < NumNodes; j++) {
+        Nodes[j].InstId = refs[j].m_uiRID;
+        Nodes[j].Mesh = bones[j];
+        Nodes[j].W = t4vect_Zero_9B48;
+        Nodes[j].T = t4vect_Zero_9B48;
+        Nodes[j].O = t4vect_Zero_9B48;
+        Nodes[j].V = t4vect_Zero_9B48;
+        getPosition(&Nodes[j]);
     }
-    for (int k = 0; k < self->NumNodes - 1; k++) {
-        self->Nodes[k].V = Sub_9B48(self->Nodes[k + 1].P, self->Nodes[k].P);
+    for (int k = 0; k < NumNodes - 1; k++) {
+        Nodes[k].V = Sub_9B48(Nodes[k + 1].P, Nodes[k].P);
     }
-    self->cSpringRailNode::updateMats();
-    self->cSpringRailNode::updateBoundBox();
-    self->addSpaceHash();
-    return ((char*)self);
+    cSpringRailNode::updateMats();
+    cSpringRailNode::updateBoundBox();
+    addSpaceHash();
 }
 #endif
 
 //100%
 INCLUDE_ASM("object/flexrailnode", cSpringRailNode_cSpringRailNode1);
 #ifdef SKIP_ASM
-extern "C" void* cFlexRailNode_cFlexRailNode1(void* self, void* a1, void* stream);
-extern "C" void cSpringRailNode_updateMats(cSpringRailNode* self);
-extern "C" void cFlexRailNode_addSpaceHash(cFlexRailNode* self);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
-extern char cSpringRailNode_vtbl[];
 extern char str_SpringRailNodes[];
 
 
@@ -806,19 +776,15 @@ extern char str_SpringRailNodes[];
  *
  * @param bucket  update bucket
  * @param stream  replay stream to read from
- * @return self
  */
-void* cSpringRailNode::cSpringRailNode1(void* bucket, cBxReplayFrame* stream)
+cSpringRailNode::cSpringRailNode(int bucket, cBxReplayFrame* stream) : cFlexRailNode(bucket, stream)
 {
-    cFlexRailNode_cFlexRailNode1(((char*)this), bucket, stream);
-    VPTR_OF(cObjNode, this) = (void**)cSpringRailNode_vtbl;
     stream->read((char*)&ASpring, 0xC);
     tSpringRailNode** nodes = &Nodes;
     *nodes = new (str_SpringRailNodes, 0x20000000, 0) tSpringRailNodeInit[NumNodes];
     stream->read((char*)Nodes, NumNodes * 0x60);
     this->cSpringRailNode::updateMats();
     this->addSpaceHash();
-    return ((char*)this);
 }
 #endif
 
@@ -1534,9 +1500,7 @@ extern "C" tFlagState* tFlagState_tFlagState(tFlagState* out, void* src)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/flexrailnode", cFlagNode_cFlagNode1);
 #ifdef SKIP_ASM
-extern "C" void* cInstanceNode_cInstanceNode1(void* self, void* a1, int type, void* a3);
 extern "C" void* cObjectInterface_getFlagManager(void);
-extern char cFlagNode_vtbl[];
 
 extern "C" tFlagState* tFlagState_tFlagState(tFlagState* out, void* src);
 extern "C" void cFlagManager_AddFlag(void* mgr, tInstanceRecord* node, tFlagState* desc);
@@ -1551,39 +1515,31 @@ extern "C" void cFlagManager_AddFlag(void* mgr, tInstanceRecord* node, tFlagStat
  * @param bucket  update bucket
  * @param node  flag instance record
  * @param src  flag make-data
- * @return self
  */
-void* cFlagNode::cFlagNode1(void* bucket, tInstanceRecord* node, void* src)
+cFlagNode::cFlagNode(int bucket, tInstanceRecord* node, void* src) : cInstanceNode(bucket, ATYPE_FLAG, node)
 {
     tFlagState desc;
-    cInstanceNode_cInstanceNode1(this, bucket, 10, node);
-    VPTR_OF(cObjNode, this) = (void**)cFlagNode_vtbl;
     node->m_iFlags = (node->m_iFlags & 0xFFFFFFFD) | 4;
     tFlagState_tFlagState(&desc, src);
     cFlagManager_AddFlag(cObjectInterface_getFlagManager(), node, &desc);
-    return ((void*)this);
 }
 #endif
 
 //100%
 INCLUDE_ASM("object/flexrailnode", cFlagNode_cFlagNode);
 #ifdef SKIP_ASM
-extern "C" void cInstanceNode_cInstanceNode(void* self);
-extern char cFlagNode_vtbl[];
 
 /**
  * Constructs a flag node on top of the instance-node constructor.
  *
- * Runs cInstanceNode_cInstanceNode(), then stores cFlagNode's vtable. Only @p self is declared; the constructor
- * arguments the caller passed reach cInstanceNode_cInstanceNode() unchanged in their registers.
+ * Runs the cInstanceNode replay constructor (cInstanceNode_cInstanceNode) with the bucket and frame, then stores
+ * cFlagNode's vtable.
  *
- * @return @p self
+ * @param bucket  update bucket
+ * @param stream  the replay frame, passed on to the cInstanceNode replay constructor
  */
-extern "C" void* cFlagNode_cFlagNode(cFlagNode* self)
+cFlagNode::cFlagNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(bucket, stream)
 {
-    cInstanceNode_cInstanceNode(self);
-    VPTR_OF(cObjNode, self) = (void**)cFlagNode_vtbl;
-    return ((void*)self);
 }
 #endif
 

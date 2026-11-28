@@ -109,7 +109,8 @@ struct cMoveNode : public cInstanceNode {
 
     // Methods bound to their retail symbols by asm labels.
     virtual ~cMoveNode();   // g++'s own symbol _$_9cMoveNode (the retail label renamed)
-    void* cMoveNode1(void* bucket, int type, void* instRecord) __asm__("cMoveNode_cMoveNode1");
+    cMoveNode(int bucket, tObjNodeType type, tInstanceRecord* instRecord) __asm__("cMoveNode_cMoveNode1");
+    cMoveNode(int bucket, cBxReplayFrame* stream) __asm__("cMoveNode_cMoveNode");
     void addModifierBlock() __asm__("cMoveNode_addModifierBlock__FP9cMoveNode");
     void addTransformModifier(cTransformModifier* mod) __asm__("cMoveNode_addTransformModifier");
     void addUVScrollModifier(cUVScrollModifier* modifier) __asm__("cMoveNode_addUVScrollModifier");

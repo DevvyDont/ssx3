@@ -886,8 +886,6 @@ extern "C" sImInst* cMeshAnimNode_cMeshAnimNode1(sImInst* self, void* bucket, vo
 //100%
 INCLUDE_ASM("object/instanceman", cMeshAnimNode_cMeshAnimNode);
 #ifdef SKIP_ASM
-extern "C" void* cInstanceNode_cInstanceNode(void* self, void* a1, void* stream);
-extern void* cMeshAnimNode_vtbl[];
 
 inline void* operator new[](unsigned int, void* p) { return p; }
 
@@ -902,19 +900,15 @@ inline void* operator new[](unsigned int, void* p) { return p; }
  *
  * @param bucket  bucket index, passed on to cInstanceNode_cInstanceNode()
  * @param stream  replay frame to read from (On Tour cBxReplayFrame*)
- * @return @p self
  */
-extern "C" void* cMeshAnimNode_cMeshAnimNode(cMeshAnimNode* self, void* bucket, cBxReplayFrame* stream)
+cMeshAnimNode::cMeshAnimNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(bucket, stream)
 {
-    cInstanceNode_cInstanceNode(self, bucket, stream);
-    VPTR_OF(cObjNode, self) = cMeshAnimNode_vtbl;
-    new ((char*)&self->Qrot[0]) t4VectorCtor[24];
-    new ((char*)&self->Axis[0]) t4VectorCtor[24];
-    new ((char*)&self->Angle[0]) t4VectorCtor[24];
-    new ((char*)&self->Pos[16]) t4VectorCtor[24];
-    stream->read((char*)&self->Life, 0xC);
-    self->Life = -1.0f;
-    return ((void*)self);
+    new ((char*)&Qrot[0]) t4VectorCtor[24];
+    new ((char*)&Axis[0]) t4VectorCtor[24];
+    new ((char*)&Angle[0]) t4VectorCtor[24];
+    new ((char*)&Pos[16]) t4VectorCtor[24];
+    stream->read((char*)&Life, 0xC);
+    Life = -1.0f;
 }
 #endif
 

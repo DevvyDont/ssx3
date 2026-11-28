@@ -1519,8 +1519,6 @@ void cUISlider::render2D(float dx, float dy)
 }
 #endif
 
-extern void* cUISoundInterface_vtbl[];
-
 //100%
 INCLUDE_ASM("ui/uiscreen", cUISoundInterface_cUISoundInterface__FPv);
 #ifdef SKIP_ASM
@@ -1528,14 +1526,9 @@ INCLUDE_ASM("ui/uiscreen", cUISoundInterface_cUISoundInterface__FPv);
  * Constructs a UI sound interface: installs the base sound-interface vtable cUISoundInterface_vtbl.
  *
  * cFESound_cFESound runs it as its base constructor, and the static gUISoundNull is built with it.
- *
- * @return @p self
  */
-void* cUISoundInterface_cUISoundInterface(void* vself)
+cUISoundInterface::cUISoundInterface()
 {
-    cUISoundInterface* self = (cUISoundInterface*)vself;
-    *(int*)self = (int)(void*)cUISoundInterface_vtbl;
-    return ((void*)self);
 }
 #endif
 

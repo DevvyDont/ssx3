@@ -48,6 +48,8 @@ struct tAttrLocale {
     unsigned char mTextBox : 1;     // bit 2 [O]
     unsigned char mTextNumChar : 1; // bit 3 [O]; [U] cUILocaleInterface_setTextNumCharFlag (bit 27 of word 0)
     unsigned char mTextRefresh : 1; // bit 4 [O]
+
+    tAttrLocale() __asm__("tAttrLocale_tAttrLocale");   // out of line (src/main/all_in_one_main.cpp)
 };
 
 class cUILocaleInterface {
@@ -70,6 +72,8 @@ public:
     // inline: cFELocale's destructor inlines it (retail's out-of-line copy cUILocaleInterface__cUILocaleInterface
     // stays a C function)
     virtual ~cUILocaleInterface() {}                                 // slot 1
+    // inline too ([R] cFELocale_cFELocale stores the three zeroes and this vtable itself; no out-of-line copy)
+    cUILocaleInterface() : mDisplayMode(0), mLanguage(0), mNumLanguages(0) {}
     virtual void setDisplayMode(signed char mode)
         __asm__("cUILocaleInterface_setDisplayMode");                   // slot 2 cUILocaleInterface_setDisplayMode
     virtual void setLanguage(signed char language);                  // slot 3 cUILocaleInterface_setLanguage
@@ -101,6 +105,7 @@ public:
                                     //       it
     char unk_0BE[0x2];              // 0x0BE tail padding
     // cFELocale_vtbl (0x0046BF98) [R]; slot 2 stays cUILocaleInterface_setDisplayMode
+    cFELocale() __asm__("cFELocale_cFELocale");
     virtual ~cFELocale();             // slot 1; g++'s own symbol _$_9cFELocale (the retail label renamed)
     virtual void setLanguage(signed char language)
         __asm__("cFELocale_setLanguage");                  // slot 3 cFELocale_setLanguage

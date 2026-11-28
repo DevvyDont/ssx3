@@ -16,6 +16,7 @@
 #include "object/movenode.h"
 #include "world/worldview.h"
 #include "bx/math3d.h"
+#include "wscript/wscriptnull.h"
 
 struct cObjNode;
 struct tInstanceRecord;
@@ -23,6 +24,30 @@ struct tModifierBlock;
 struct tFloatBoundBoxInfo;
 
 struct cBxReplayFrame;
+
+// World-script data that makes a floating node (On Tour tMakeFloatingData, 0x20; same offsets): MakeFloatingFunc
+// (src/seg/seg_1FBE38.cpp) fills it, the cFloatingNode constructor (cFloatingNode_cFloatingNode) reads it.
+struct tMakeFloatingData {
+    unsigned int InstId;            // 0x00 [O] tResourceID
+    float LSpring;                  // 0x04 [O]
+    float LDamp;                    // 0x08 [O]
+    float ASpring;                  // 0x0C [O]
+    float ADamp;                    // 0x10 [O]
+    float ForceScale;               // 0x14 [O]
+    float TorqueScale;              // 0x18 [O]
+    WScriptNullType null;           // 0x1C [O]
+    char unk_01D[0x3];              // 0x1D padding
+};
+
+CHECK_OFFSET(tMakeFloatingData, InstId, 0x00);
+CHECK_OFFSET(tMakeFloatingData, LSpring, 0x04);
+CHECK_OFFSET(tMakeFloatingData, LDamp, 0x08);
+CHECK_OFFSET(tMakeFloatingData, ASpring, 0x0C);
+CHECK_OFFSET(tMakeFloatingData, ADamp, 0x10);
+CHECK_OFFSET(tMakeFloatingData, ForceScale, 0x14);
+CHECK_OFFSET(tMakeFloatingData, TorqueScale, 0x18);
+CHECK_OFFSET(tMakeFloatingData, null, 0x1C);
+CHECK_SIZE(tMakeFloatingData, 0x20);
 
 struct cFloatingNode : public cMoveNode {
     // cMoveNode (object/movenode.h, 0x2C): the vptr at 0x0C:
@@ -53,7 +78,9 @@ struct cFloatingNode : public cMoveNode {
                                     //      getBoundBox, purgeInfo, update/restoreOverlapSystem
 
     // Methods bound to their retail symbols by asm labels.
-    void* cFloatingNode1(void* bucket, cBxReplayFrame* stream) __asm__("cFloatingNode_cFloatingNode1");
+    cFloatingNode(int bucket, tInstanceRecord* instRecord, tMakeFloatingData* info)
+        __asm__("cFloatingNode_cFloatingNode");
+    cFloatingNode(int bucket, cBxReplayFrame* stream) __asm__("cFloatingNode_cFloatingNode1");
     void initInfo() __asm__("cFloatingNode_initInfo__FP13cFloatingNode");
     void purgeInfo() __asm__("cFloatingNode_purgeInfo");
     virtual ~cFloatingNode();   // g++'s own symbol _$_13cFloatingNode (the retail label renamed)

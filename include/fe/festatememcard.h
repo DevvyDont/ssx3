@@ -87,6 +87,7 @@ struct cFEStateMemCard : public cFEMemCard {
 
     // Methods bound to their retail symbols by asm labels.
     cFEStateMemCard() __asm__("cFEStateMemCard_cFEStateMemCard");
+    cFEStateMemCard(cUIEngine* engine) __asm__("cFEStateMemCard_cFEStateMemCard1");
     void terminateFreeSpaceCheck() __asm__("cFEStateMemCard_terminateFreeSpaceCheck");
     void exitScreen() __asm__("cFEStateMemCard_exitScreen");
     void updateFreeSpaceCheckState() __asm__("cFEStateMemCard_updateFreeSpaceCheckState");

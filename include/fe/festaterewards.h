@@ -231,6 +231,8 @@ struct cFEStateRewardGalleryPosters : public cFEStateRewardGalleryBase {
                                     //       returns one, getIconID reads its icon name
 
     // Methods bound to their retail symbols by asm labels.
+    cFEStateRewardGalleryPosters(cUIEngine* engine, signed char idx, int inStore)
+        __asm__("cFEStateRewardGalleryPosters_cFEStateRewardGalleryPosters");
     void* cFEStateRewardGalleryPosters1() __asm__("cFEStateRewardGalleryPosters_cFEStateRewardGalleryPosters1");
     // g++'s own symbol _$_28cFEStateRewardGalleryPosters (the retail label renamed)
     virtual ~cFEStateRewardGalleryPosters();
@@ -349,6 +351,8 @@ struct cFEStateRewardGalleryVideos : public cFEStateRewardGalleryBase {
                                     //       returns one, getIconID reads its icon name
 
     // Methods bound to their retail symbols by asm labels.
+    cFEStateRewardGalleryVideos(cUIEngine* engine, signed char idx, int inStore)
+        __asm__("cFEStateRewardGalleryVideos_cFEStateRewardGalleryVideos");
     void* cFEStateRewardGalleryVideos1() __asm__("cFEStateRewardGalleryVideos_cFEStateRewardGalleryVideos1");
     // g++'s own symbol _$_27cFEStateRewardGalleryVideos (the retail label renamed)
     virtual ~cFEStateRewardGalleryVideos();
@@ -383,6 +387,8 @@ struct cFEStateRewardGalleryToys : public cFEStateRewardGalleryBase {
                                     //       returns one, getIconID reads its icon name
 
     // Methods bound to their retail symbols by asm labels.
+    cFEStateRewardGalleryToys(cUIEngine* engine, signed char idx, int inStore)
+        __asm__("cFEStateRewardGalleryToys_cFEStateRewardGalleryToys");
     void* cFEStateRewardGalleryToys1() __asm__("cFEStateRewardGalleryToys_cFEStateRewardGalleryToys1");
     // g++'s own symbol _$_25cFEStateRewardGalleryToys (the retail label renamed)
     virtual ~cFEStateRewardGalleryToys();

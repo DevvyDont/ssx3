@@ -51,6 +51,7 @@ struct cUIIcon : public cUIThing {
     // Methods bound to their retail symbols by asm labels.
     virtual ~cUIIcon();   // g++'s own symbol _$_7cUIIcon (the retail label renamed)
     void setTextureByHashValue(int id) __asm__("cUIIcon_setTextureByHashValue");
+    cUIIcon(cUIScreen* pScreen, cUIThing* pParent) __asm__("cUIIcon_cUIIcon");
     void* cUIIcon1() __asm__("cUIIcon_cUIIcon1");
     int isTiled() __asm__("cUIIcon_isTiled");
     void setTiled(int tiled) __asm__("cUIIcon_setTiled");

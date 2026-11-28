@@ -41,7 +41,8 @@ struct cRestoreNode : public cInstanceNode {
 
     // Methods bound to their retail symbols by asm labels.
     virtual ~cRestoreNode();   // g++'s own symbol _$_12cRestoreNode (the retail label renamed)
-    void* cRestoreNode1() __asm__("cRestoreNode_cRestoreNode1");
+    cRestoreNode(tInstanceRecord* instRecord) __asm__("cRestoreNode_cRestoreNode");
+    cRestoreNode(int bucket, cBxReplayFrame* stream) __asm__("cRestoreNode_cRestoreNode1");
     // expire stays a C function (cRestoreNode_expire): declared first, it is the vtable's key function, which keeps the
     // vtable out of the units defining the other overrides
     virtual void expire(int) __asm__("cRestoreNode_expire__FPv");

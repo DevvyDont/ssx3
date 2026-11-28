@@ -6053,7 +6053,6 @@ void cSnowBox::render(const t4Matrix* snowMatrix, float x, float y, float z)
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cSnowFall_cSnowFall);
 #ifdef SKIP_ASM
-extern void* cSnowFall_vtbl[];
 extern "C" void cMemMan_validate(void);
 extern char str_SnowBox[];
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
@@ -6065,36 +6064,32 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
  * (probably the fluff). cMemMan_validate (unknown) is called before and after.
  *
  * @param bucket  update bucket (On Tour const int bucket)
- * @return self
  */
-extern "C" void* cSnowFall_cSnowFall(cSnowFall* self, void* bucket)
+cSnowFall::cSnowFall(int bucket) : cObjNode(bucket)
 {
-    cObjNode_cObjNode1(self, bucket);
-    VPTR_OF(cObjNode, self) = cSnowFall_vtbl;
-    new (self->mLastCameraPosition) t4VectorCtor[2];
+    new (mLastCameraPosition) t4VectorCtor[2];
     cMemMan_validate();
     for (int i = 11; i >= 0; i--) {
-        self->mSnowBoxes[i] = 0;
+        mSnowBoxes[i] = 0;
     }
     for (int j = 0; j < 2; j++) {
-        self->mLastCameraPosition[j] = t4VectorCtor(0.0f, 0.0f, 0.0f, 1.0f);
+        mLastCameraPosition[j] = t4VectorCtor(0.0f, 0.0f, 0.0f, 1.0f);
     }
-    self->mSnowBoxes[0] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 0, 0, 1500.0f, 3.0f, 1.0f, -200.0f);
-    self->mSnowBoxes[1] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 0, 0, 1500.0f, 3.0f, 1.0f, -200.0f);
-    self->mSnowBoxes[2] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 0, 0, 2000.0f, 3.0f, 1.0f, -200.0f);
-    self->mSnowBoxes[3] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 0, 0, 3000.0f, 3.0f, 1.0f, -200.0f);
-    self->mSnowBoxes[4] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 0, 1, 2000.0f, 600.0f, 0.05999999865889549f, -100.0f);
-    self->mSnowBoxes[5] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 0, 1, 2000.0f, 600.0f, 0.05999999865889549f, -100.0f);
+    mSnowBoxes[0] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 0, 0, 1500.0f, 3.0f, 1.0f, -200.0f);
+    mSnowBoxes[1] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 0, 0, 1500.0f, 3.0f, 1.0f, -200.0f);
+    mSnowBoxes[2] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 0, 0, 2000.0f, 3.0f, 1.0f, -200.0f);
+    mSnowBoxes[3] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 0, 0, 3000.0f, 3.0f, 1.0f, -200.0f);
+    mSnowBoxes[4] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 0, 1, 2000.0f, 600.0f, 0.05999999865889549f, -100.0f);
+    mSnowBoxes[5] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 0, 1, 2000.0f, 600.0f, 0.05999999865889549f, -100.0f);
     if (SSXApp->Game->AI->NumberOfPlayersAllocated >= 2) {
-        self->mSnowBoxes[6] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 1, 0, 1500.0f, 3.0f, 1.0f, -200.0f);
-        self->mSnowBoxes[7] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 1, 0, 1500.0f, 3.0f, 1.0f, -200.0f);
-        self->mSnowBoxes[8] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 1, 0, 2000.0f, 3.0f, 1.0f, -200.0f);
-        self->mSnowBoxes[9] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 1, 0, 3000.0f, 3.0f, 1.0f, -200.0f);
-        self->mSnowBoxes[10] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 1, 1, 2000.0f, 600.0f, 0.05999999865889549f, -100.0f);
-        self->mSnowBoxes[11] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 1, 1, 2000.0f, 600.0f, 0.05999999865889549f, -100.0f);
+        mSnowBoxes[6] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 1, 0, 1500.0f, 3.0f, 1.0f, -200.0f);
+        mSnowBoxes[7] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 1, 0, 1500.0f, 3.0f, 1.0f, -200.0f);
+        mSnowBoxes[8] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 1, 0, 2000.0f, 3.0f, 1.0f, -200.0f);
+        mSnowBoxes[9] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 1, 0, 3000.0f, 3.0f, 1.0f, -200.0f);
+        mSnowBoxes[10] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 1, 1, 2000.0f, 600.0f, 0.05999999865889549f, -100.0f);
+        mSnowBoxes[11] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 1, 1, 2000.0f, 600.0f, 0.05999999865889549f, -100.0f);
     }
     cMemMan_validate();
-    return (self);
 }
 #endif
 

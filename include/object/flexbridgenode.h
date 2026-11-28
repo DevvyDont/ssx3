@@ -175,7 +175,8 @@ struct cFlexBridgeNode : public cInstanceNode {
                                     //      removes it
 
     // Methods bound to their retail symbols by asm labels.
-    void* cFlexBridgeNode1(void* bucket, cBxReplayFrame* stream) __asm__("cFlexBridgeNode_cFlexBridgeNode1");
+    cFlexBridgeNode(int bucket, tInstanceRecord* pInst, int tdata) __asm__("cFlexBridgeNode_cFlexBridgeNode");
+    cFlexBridgeNode(int bucket, cBxReplayFrame* stream) __asm__("cFlexBridgeNode_cFlexBridgeNode1");
     void updateGrid() __asm__("cFlexBridgeNode_updateGrid");
     virtual ~cFlexBridgeNode();   // g++'s own symbol _$_15cFlexBridgeNode (the retail label renamed)
     virtual void update() __asm__("cFlexBridgeNode_update");

@@ -40,7 +40,8 @@ struct cHideNode : public cInstanceNode {
 
     // Methods bound to their retail symbols by asm labels.
     virtual ~cHideNode();   // g++'s own symbol _$_9cHideNode (the retail label renamed)
-    void* cHideNode1() __asm__("cHideNode_cHideNode1");
+    cHideNode(tInstanceRecord* instRecord) __asm__("cHideNode_cHideNode");
+    cHideNode(int bucket, cBxReplayFrame* stream) __asm__("cHideNode_cHideNode1");
     virtual void loseFocus() __asm__("cHideNode_loseFocus__FPv");
     virtual void expire(int) __asm__("cHideNode_expire__FPv");
     virtual void signal(int, float) __asm__("cHideNode_signal__FPv");

@@ -40,7 +40,8 @@ struct cFlagNode : public cInstanceNode {
     //   Instance: [R] the dtor passes it to cFlagManager_RemoveFlag (lw 0x18)
 
     // Methods bound to their retail symbols by asm labels.
-    void* cFlagNode1(void* bucket, tInstanceRecord* node, void* src) __asm__("cFlagNode_cFlagNode1");
+    cFlagNode(int bucket, tInstanceRecord* node, void* src) __asm__("cFlagNode_cFlagNode1");
+    cFlagNode(int bucket, cBxReplayFrame* stream) __asm__("cFlagNode_cFlagNode");
     virtual ~cFlagNode();   // g++'s own symbol _$_9cFlagNode (the retail label renamed)
     virtual void render() __asm__("cFlagNode_render__FPv");
     virtual void writeToReplayFrame(cBxReplayFrame*) __asm__("cFlagNode_writeToReplayFrame__FPv");

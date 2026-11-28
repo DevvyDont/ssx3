@@ -42,6 +42,7 @@ struct cDeadNode : public cInstanceNode {
     //   Instance: [R] the ctor marks the record's flags (+0x8) through it (lw 0x18 twice)
 
     // Methods bound to their retail symbols by asm labels.
+    cDeadNode(tInstanceRecord* pInst) __asm__("cDeadNode_cDeadNode");
     virtual ~cDeadNode();   // g++'s own symbol _$_9cDeadNode (the retail label renamed)
     virtual void loseFocus() __asm__("cDeadNode_loseFocus__FPv");
     virtual void expire(int) __asm__("cDeadNode_expire__FPv");

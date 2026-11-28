@@ -68,7 +68,9 @@ struct cCounterNode : public cInstanceNode {
 
     // Methods bound to their retail symbols by asm labels.
     virtual ~cCounterNode();   // g++'s own symbol _$_12cCounterNode (the retail label renamed)
-    void* cCounterNode1(void* bucket, void* inst, tMakeCounterData* counterData) __asm__("cCounterNode_cCounterNode1");
+    cCounterNode(int bucket, tInstanceRecord* inst, tMakeCounterData* counterData)
+        __asm__("cCounterNode_cCounterNode1");
+    cCounterNode(int bucket, cBxReplayFrame* stream) __asm__("cCounterNode_cCounterNode");
     // update stays a C function (cCounterNode_update): declared first, it is the vtable's key function, which keeps the
     // vtable out of the units defining the other overrides
     virtual void update() __asm__("cCounterNode_update");

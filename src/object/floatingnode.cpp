@@ -708,10 +708,8 @@ void cFloatingNode::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/floatingnode", cInstanceNode_cInstanceNode1);
 #ifdef SKIP_ASM
-extern "C" void* cSortObjNode_cSortObjNode1(void* self, void* a1, int type);
 extern "C" void cInstanceNode_setActiveNode(void* self, void* node);
 extern "C" void cObjectInterface_addToFocusBox(void* node);
-extern char cInstanceNode_vtbl[];
 
 /**
  * Constructs the instance-node base of a node for a placed instance.
@@ -723,20 +721,16 @@ extern char cInstanceNode_vtbl[];
  * @param bucket  update bucket
  * @param type  node type (tObjNodeType)
  * @param node  instance record the node drives
- * @return self
  */
-void* cInstanceNode::cInstanceNode1(void* bucket, int type, cInstanceNode* node)
+cInstanceNode::cInstanceNode(int bucket, tObjNodeType type, tInstanceRecord* node) : cSortObjNode(bucket, type)
 {
-    cSortObjNode_cSortObjNode1(this, bucket, type);
-    Instance = (tInstanceRecord*)node;
-    VPTR_OF(cObjNode, this) = (void**)cInstanceNode_vtbl;
+    Instance = node;
     cInstanceNode_setActiveNode(this, node);
-    if (((int)node->Prev & 0x100) == 0) {
+    if ((node->m_iFlags & 0x100) == 0) {
         if (type != ATYPE_DEAD && type != ATYPE_HIDE && type != ATYPE_DEADFADE) {
             cObjectInterface_addToFocusBox(node);
         }
     }
-    return ((void*)this);
 }
 #endif
 

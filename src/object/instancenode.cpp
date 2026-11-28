@@ -17,8 +17,6 @@ struct sInstNodeCtorVEntry {
     int (*fn)(void*, void*);
 };
 
-extern "C" void* cSortObjNode_cSortObjNode(void* self, void* a1, void* stream);
-extern char cInstanceNode_vtbl[];
 
 /**
  * Rebuilds an instance node from a replay frame: the cSortObjNode part, its vtable and its instance record.
@@ -27,14 +25,10 @@ extern char cInstanceNode_vtbl[];
  *
  * @param bucket      bucket index, passed on to the cSortObjNode constructor (On Tour const int bucket)
  * @param stream  replay frame to read from (On Tour cBxReplayFrame*)
- * @return @p self
  */
-extern "C" void* cInstanceNode_cInstanceNode(cInstanceNode* self, void* bucket, cBxReplayFrame* stream)
+cInstanceNode::cInstanceNode(int bucket, cBxReplayFrame* stream) : cSortObjNode(bucket, stream)
 {
-    cSortObjNode_cSortObjNode(self, bucket, stream);
-    VPTR_OF(cObjNode, self) = (void**)cInstanceNode_vtbl;
-    self->Instance = stream->readReplayInstance(self);
-    return ((void*)self);
+    Instance = stream->readReplayInstance(this);
 }
 #endif
 
@@ -693,8 +687,6 @@ extern "C" bool hasAnimationChannels(tInstanceRecord* self)
 //100%
 INCLUDE_ASM("object/instancenode", cDeadNode_cDeadNode);
 #ifdef SKIP_ASM
-extern "C" void* cInstanceNode_cInstanceNode1(void* self, int bucket, int type, tInstanceRecord* inst);
-extern char cDeadNode_vtbl[];
 
 /**
  * Constructs a dead node: the placeholder that keeps an expired or collected instance out of the world.
@@ -704,17 +696,13 @@ extern char cDeadNode_vtbl[];
  * 0x1C bytes ("DeadNode") by cInstanceNode_makeThisDead, the debounce node and the world scripts.
  *
  * @param pInst  the instance record (On Tour pInst)
- * @return the constructed node (self)
  */
-extern "C" void* cDeadNode_cDeadNode(cDeadNode* self, tInstanceRecord* pInst)
+cDeadNode::cDeadNode(tInstanceRecord* pInst) : cInstanceNode(8, ATYPE_DEAD, pInst)
 {
-    cInstanceNode_cInstanceNode1(self, 8, 6, pInst);
-    VPTR_OF(cObjNode, self) = (void**)cDeadNode_vtbl;
-    unsigned int* recordFlags = (unsigned int*)(&self->Instance->m_iFlags);
+    unsigned int* recordFlags = (unsigned int*)(&Instance->m_iFlags);
     *recordFlags &= 0xFFFFFF9F;
-    recordFlags = (unsigned int*)(&self->Instance->m_iFlags);
+    recordFlags = (unsigned int*)(&Instance->m_iFlags);
     *recordFlags = (*recordFlags & 0xFFFFFFFD) | 4;
-    return ((void*)self);
 }
 #endif
 

@@ -72,6 +72,7 @@ public:
     cListNode mEnd;             // 0x0C [O] end sentinel; [R] ditto; [U] cList_last last() (lw 0xC),
                                 //      cList_addToEnd (lw/sw 0xC)
     // 0x18: the vptr. [R] cList_vtbl D_00494C98 (ctor cList_cList, dtor cList__cList); slots [R], names [O]:
+    cList() __asm__("cList_cList");   // out of line (src/util/list.cpp)
     virtual ~cList() { destroyList(); }                          // 1 inline (copy: cList__cList); then
                                                                  //   ~mEnd and ~mStart
     virtual void* traverseFlat(cListOperator* pOperator) __asm__("cList_traverseFlat");        // 2 cList_traverseFlat

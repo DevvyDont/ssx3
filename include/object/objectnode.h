@@ -39,7 +39,9 @@ struct cObjectNode : public cMoveNode {
 
     // Methods bound to their retail symbols by asm labels.
     virtual ~cObjectNode();   // g++'s own symbol _$_11cObjectNode (the retail label renamed)
-    void* cObjectNode1() __asm__("cObjectNode_cObjectNode1");
+    cObjectNode(int bucket, tInstanceRecord* instRecord, int isSolid, int forceVisible)
+        __asm__("cObjectNode_cObjectNode");
+    cObjectNode(int bucket, cBxReplayFrame* stream) __asm__("cObjectNode_cObjectNode1");
     // writeToReplayFrame stays a C function (cObjectNode_writeToReplayFrame): declared first, it is the vtable's key
     // function, which keeps the vtable out of the units defining the other overrides
     virtual void writeToReplayFrame(cBxReplayFrame*) __asm__("cObjectNode_writeToReplayFrame__FPv");

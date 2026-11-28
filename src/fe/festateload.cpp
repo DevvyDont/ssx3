@@ -306,9 +306,7 @@ void cFEStateEventSelect::onUpdate()
 INCLUDE_ASM("fe/festateload", cFEStateMemCard_cFEStateMemCard1);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void* cFEMemCard_cFEMemCard2(void* self, void* a1, int a2);
 extern "C" void* cSSXApp_getMCManager(void* p);
-extern void* cFEStateMemCard_vtbl[];
 // cFEStateMemCard_mInstance holds the active load state (the unit declares it as int elsewhere).
 extern void* cFEStateMemCard_mInstance_K186A08 __asm__("cFEStateMemCard_mInstance");
 extern int cFEStateMemCard_mProfileFile;
@@ -336,26 +334,23 @@ extern "C" void cFEStateMemCard_callbackConfirmNoFreeBlocks();
  * cFEStateMemCard_callbackConfirmNoFreeBlocks). Callers allocate 584 bytes ("cFEStateMemCard").
  *
  * @param engine  the UI engine
- * @return @p self
  */
-extern "C" cFEStateMemCard* cFEStateMemCard_cFEStateMemCard1(cFEStateMemCard* self, cUIEngine* engine)
+cFEStateMemCard::cFEStateMemCard(cUIEngine* engine) : cFEMemCard(engine, 2)
 {
-    cFEMemCard_cFEMemCard2((self), engine, 2);
     int one = 1;
-    VPTR_OF(cListNode, self) = cFEStateMemCard_vtbl;
-    cFEStateMemCard_mInstance_K186A08 = (self);
+    cFEStateMemCard_mInstance_K186A08 = this;
     cFEStateMemCard_mProfileFile = 0;
     cFEStateMemCard_mStage = 0;
-    self->mAutoLoadOn = one;
-    self->mHashName = one;
-    self->mCard1Available = one;
-    self->mTotalSpaceRequired = 0;
-    self->mFreespaceCheckDone = 0;
-    self->mCard1Full = 0;
-    self->mCard1Error = 0;
-    self->mPopupType = 26;
-    self->mMissingSavedFileTypeFlags = -1;
-    self->mCard1MissingSavedFileTypeFlags = -1;
+    mAutoLoadOn = one;
+    mHashName = one;
+    mCard1Available = one;
+    mTotalSpaceRequired = 0;
+    mFreespaceCheckDone = 0;
+    mCard1Full = 0;
+    mCard1Error = 0;
+    mPopupType = 26;
+    mMissingSavedFileTypeFlags = -1;
+    mCard1MissingSavedFileTypeFlags = -1;
     cMCOverlayManager* mc = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
     mc->mRetryToInit = one;
     mc->mPollForNoCard = one;
@@ -372,7 +367,6 @@ extern "C" cFEStateMemCard* cFEStateMemCard_cFEStateMemCard1(cFEStateMemCard* se
     mc->callbackConfirmNoFreeBlocks = (void (*)())((void*)cFEStateMemCard_callbackConfirmNoFreeBlocks);
     mc->mShowCardChangeNotify = 0;
     mc->mPollForFullCard = 0;
-    return (self);
 }
 #endif
 

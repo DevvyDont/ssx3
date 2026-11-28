@@ -2949,22 +2949,14 @@ cFEStateBuyAttrib::~cFEStateBuyAttrib()
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cFEStateCareerStats_cFEStateCareerStats1);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void*, ...);
-extern char cFEStateCareerStats_vtbl[];
-
 /**
  * Constructs a cFEStateCareerStats without an engine: runs the cUIState constructor cUIState_cUIState with a null engine
  * and installs cFEStateCareerStats_vtbl.
  *
  * Nothing else is set. Out-of-line copy with no callers; it directly precedes cFEStateCareerStats__cFEStateCareerStats.
- *
- * @param state  the object to construct
- * @return @p state
  */
-extern "C" void *cFEStateCareerStats_cFEStateCareerStats1(cFEStateCareerStats* state) {
-    cUIState_cUIState(state, 0);
-    VPTR_OF(cListNode, state) = (void**)cFEStateCareerStats_vtbl;
-    return ((void*)state);
+cFEStateCareerStats::cFEStateCareerStats()
+{
 }
 #endif
 

@@ -693,13 +693,11 @@ void cFEStateLodgeRiderDetail::onWidgetEvent(cUIThing* w, unsigned int event)
 INCLUDE_ASM("fe/festatelodge", cFEStateBuyAttrib_cFEStateBuyAttrib);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void* cUIState_cUIState_4728(void* self, int a1) __asm__("cUIState_cUIState");
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" unsigned char cFECustom_getPlayerCtrlMask_4728(void* p, int a1) __asm__("cFECustom_getPlayerCtrlMask");
 extern "C" int cBEStatInterface_getStatFromProfile_4728(void* iface, int a1, int stat) __asm__("cBEStatInterface_getStatFromProfile");
 extern "C" void MEM_fill(void* dst, int c, int n);
-extern void* cFEStateBuyAttrib_vtbl[];
 extern const int cFEStateBuyAttrib_attributeOrder[];
 
 
@@ -712,25 +710,19 @@ extern const int cFEStateBuyAttrib_attributeOrder[];
  * each of the seven attributes listed in cFEStateBuyAttrib_attributeOrder it stores cBEStatInterface_getStatFromProfile() (player interface, rider 0) at +0x4C[i]
  * and that value / 5 (the level) at +0x68[i]. cFECustom_getNextState() creates it.
  *
- * @param stateMemory  the memory for the state
  * @param engine  the UI engine
- * @return @p stateMemory
  */
-extern "C" void* cFEStateBuyAttrib_cFEStateBuyAttrib(cFEStateBuyAttrib* stateMemory, int engine)
+cFEStateBuyAttrib::cFEStateBuyAttrib(cUIEngine* engine) : cFEState(engine)
 {
-    cFEStateBuyAttrib* self = stateMemory;
-    cUIState_cUIState_4728(self, engine);
-    stateMemory->mHashName = 41;
-    VPTR_OF(cListNode, stateMemory) = cFEStateBuyAttrib_vtbl;
-    stateMemory->mUserNum = 0;
-    stateMemory->mCtrlBits = cFECustom_getPlayerCtrlMask_4728((void*)stateMemory->mpEngine->mpCustom, 0);
+    mHashName = 41;
+    mUserNum = 0;
+    mCtrlBits = cFECustom_getPlayerCtrlMask_4728((void*)mpEngine->mpCustom, 0);
     void* iface = cBE_getInterface_Fv(cBE_getBE(), 3);
-    MEM_fill(&stateMemory->mPotentialExperience[0], 0, 0x1C);
+    MEM_fill(&mPotentialExperience[0], 0, 0x1C);
     for (int i = 0; i < 7; i++) {
-        self->mExperience[i] = cBEStatInterface_getStatFromProfile_4728(iface, 0, cFEStateBuyAttrib_attributeOrder[i]);
-        self->mExperienceLevel[i] = (signed char)(cBEStatInterface_getStatFromProfile_4728(iface, 0, cFEStateBuyAttrib_attributeOrder[i]) / 5);
+        mExperience[i] = cBEStatInterface_getStatFromProfile_4728(iface, 0, cFEStateBuyAttrib_attributeOrder[i]);
+        mExperienceLevel[i] = (signed char)(cBEStatInterface_getStatFromProfile_4728(iface, 0, cFEStateBuyAttrib_attributeOrder[i]) / 5);
     }
-    return ((void*)stateMemory);
 }
 #endif
 

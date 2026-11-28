@@ -103,6 +103,7 @@ struct cUIText : public cUIThing {
     void setUnicodeStringByID(int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
     int getNumLinesOfString() __asm__("cUIText_getNumLinesOfString");
     int getFont() __asm__("cUIText_getFont");
+    cUIText(cUIScreen* pScreen, cUIThing* pParent) __asm__("cUIText_cUIText");
     void* cUIText1() __asm__("cUIText_cUIText1");
     void setFontIndex(int fontIndex) __asm__("cUIText_setFontIndex");
     int hasShadow() __asm__("cUIText_hasShadow");

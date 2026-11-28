@@ -3115,19 +3115,14 @@ extern "C" void __sti__all_in_one_object_cpp_init(int initialize, int priority)
 //100%
 INCLUDE_ASM("object/railmodifier", cObjNode_cObjNode2);
 #ifdef SKIP_ASM
-extern void* cObjNode_vtbl[];
 
 /**
  * Constructs a bare object node: Next (+0x4) and Prev (+0x8) = 0, vtable cObjNode_vtbl.
- *
- * @return self
  */
-void* cObjNode::cObjNode2()
+cObjNode::cObjNode()
 {
     Next = 0;
-    VPTR_OF(cObjNode, this) = cObjNode_vtbl;
     Prev = 0;
-    return ((void*)this);
 }
 #endif
 

@@ -139,7 +139,8 @@ struct cSpringRailNode : public cFlexRailNode {
     char unk_074[0xC];              // 0x074 tail padding to the 16-byte-aligned size 0x80 (never accessed)
 
     // Methods bound to their retail symbols by asm labels.
-    void* cSpringRailNode1(void* bucket, cBxReplayFrame* stream) __asm__("cSpringRailNode_cSpringRailNode1");
+    cSpringRailNode(tInstanceRecord* instRecord, tMakeSpringRailData* desc) __asm__("cSpringRailNode_cSpringRailNode");
+    cSpringRailNode(int bucket, cBxReplayFrame* stream) __asm__("cSpringRailNode_cSpringRailNode1");
     void getPosition(tSpringRailNode* node) __asm__("cSpringRailNode_getPosition");
     virtual ~cSpringRailNode();   // g++'s own symbol _$_15cSpringRailNode (the retail label renamed)
     virtual void updateBoundBox() __asm__("cSpringRailNode_updateBoundBox");

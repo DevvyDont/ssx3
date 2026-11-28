@@ -277,8 +277,6 @@ void cUIThing::setSound(int soundIndex, int sound)
 //100%
 INCLUDE_ASM("ui/uithing", cUIText_cUIText);
 #ifdef SKIP_ASM
-extern "C" void* cUIThing_cUIThing(void* self);
-extern void* cUIText_vtbl[];
 
 struct cUIText_cUIText_sQuad {
     int a, b, c, d;
@@ -287,30 +285,28 @@ extern cUIText_cUIText_sQuad gStaticColour;
 
 
 /**
- * Constructs a cUIText in place and returns it.
+ * Constructs a cUIText in place.
  *
- * Runs the cUIThing constructor (cUIThing_cUIThing; the screen and parent the caller passes in a1/a2 go straight
- * through), stores cUIText_vtbl, sets tAttrText's shadow bit (bit 2) and clears bits 3-6 (unicode, static colour,
- * disabled colour, ellipses), zeroes mNumLines, mpLineOffset, mStringID, mpString, mStringSize and mLineSize, and
- * copies the default colour gStaticColour into mStaticColour and mDisabledColour. cUIScreen_createObjectByStruct calls it
- * on a 0xBC-byte "UIText" allocation; cUIText_cUIText1 is the default constructor.
+ * Runs the cUIThing constructor (cUIThing_cUIThing) with the screen and parent, stores cUIText_vtbl, sets tAttrText's
+ * shadow bit (bit 2) and clears bits 3-6 (unicode, static colour, disabled colour, ellipses), zeroes mNumLines,
+ * mpLineOffset, mStringID, mpString, mStringSize and mLineSize, and copies the default colour gStaticColour into
+ * mStaticColour and mDisabledColour. cUIScreen_createObjectByStruct calls it on a 0xBC-byte "UIText" allocation;
+ * cUIText_cUIText1 is the default constructor.
  *
- * @return the object
+ * @param pScreen  the screen that owns the widget (On Tour pScreen)
+ * @param pParent  the parent widget, or 0 (On Tour pParent)
  */
-extern "C" cUIText* cUIText_cUIText(cUIText* self)
+cUIText::cUIText(cUIScreen* pScreen, cUIThing* pParent) : cUIThing(pScreen, pParent)
 {
-    cUIThing_cUIThing(self);
-    VPTR_OF(cListNode, self) = cUIText_vtbl;
-    (*(unsigned char*)&self->mAttrText) = ((*(unsigned char*)&self->mAttrText) | 4) & 0x87;
-    self->mNumLines = 0;
-    self->mpLineOffset = 0;
-    self->mStringID = 0;
-    self->mpString = 0;
-    self->mStringSize = 0;
-    self->mLineSize = 0;
-    (*(cUIText_cUIText_sQuad*)&self->mStaticColour) = gStaticColour;
-    (*(cUIText_cUIText_sQuad*)&self->mDisabledColour) = gStaticColour;
-    return self;
+    (*(unsigned char*)&mAttrText) = ((*(unsigned char*)&mAttrText) | 4) & 0x87;
+    mNumLines = 0;
+    mpLineOffset = 0;
+    mStringID = 0;
+    mpString = 0;
+    mStringSize = 0;
+    mLineSize = 0;
+    (*(cUIText_cUIText_sQuad*)&mStaticColour) = gStaticColour;
+    (*(cUIText_cUIText_sQuad*)&mDisabledColour) = gStaticColour;
 }
 #endif
 

@@ -480,22 +480,15 @@ int cAnimNode::frameUpdateEvent(float frame)
 INCLUDE_ASM("object/animnode", cFloatingNode_cFloatingNode);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void* cMoveNode_cMoveNode1(void* self, void* a1, int type, void* a2);
 struct cFloatingNode;
 void cFloatingNode_initInfo(cFloatingNode* self);
 extern char str_FloatingMats[];
-extern void* cFloatingNode_vtbl[];
 
 struct sAnimFrame_EC58 {
     char data[0x40];
     sAnimFrame_EC58() {}
 };
 
-
-struct sAnimInfo_EC58 {
-    int f0;
-    float f4, f8, fC, f10, f14, f18;
-};
 
 /**
  * Constructs a floating node from a placed instance and its floating parameters.
@@ -511,48 +504,43 @@ struct sAnimInfo_EC58 {
  *
  * @param bucket  the bucket the node is added to
  * @param instRecord  the instance record (tInstanceRecord) the node animates
- * @param info  the floating parameters: spring, damping and scale values at +0x4..+0x18
- * @return @p self
+ * @param info  the floating parameters (tMakeFloatingData): spring, damping and scale values at +0x4..+0x18
  */
-extern "C" void* cFloatingNode_cFloatingNode(cFloatingNode* self, void* bucket, void* instRecord, sAnimInfo_EC58* info)
+cFloatingNode::cFloatingNode(int bucket, tInstanceRecord* instRecord, tMakeFloatingData* info)
+    : cMoveNode(bucket, ATYPE_FLOATING, instRecord)
 {
-    cMoveNode_cMoveNode1(self, bucket, 0xE, instRecord);
-    VPTR_OF(cObjNode, self) = cFloatingNode_vtbl;
-    self->ZSpring = info->f4;
-    self->ZDamp = info->f8;
-    self->ForceScale = info->f14;
-    self->ASpring = info->fC;
-    self->ADamp = info->f10;
-    self->TorqueScale = info->f18 * 1e-6f;
-    t4Vector rootPos = *(t4Vector*)&self->Instance->m_fmTransform.m[3][0];
-    *(int*)&self->OX = 0;
-    *(int*)&self->WX = 0;
-    *(int*)&self->TX = 0;
-    *(int*)&self->OY = 0;
-    *(int*)&self->WY = 0;
-    *(int*)&self->TY = 0;
-    *(int*)&self->Vel = 0;
-    *(int*)&self->Force = 0;
-    self->Info = 0;
-    self->Zo = rootPos.z;
-    self->Z = rootPos.z;
-    cFloatingNode_initInfo((cFloatingNode*)self);
-    sAnimFrame_EC58** pf = (sAnimFrame_EC58**)(&self->AnimMats);
-    *pf = new (str_FloatingMats, 0x20000000, 0) sAnimFrame_EC58[self->Instance->m_Model->m_iNumMeshes];
-    self->Flags |= 1;
-    tInstanceRecord* record = self->Instance;
+    ZSpring = info->LSpring;
+    ZDamp = info->LDamp;
+    ForceScale = info->ForceScale;
+    ASpring = info->ASpring;
+    ADamp = info->ADamp;
+    TorqueScale = info->TorqueScale * 1e-6f;
+    t4Vector rootPos = *(t4Vector*)&Instance->m_fmTransform.m[3][0];
+    *(int*)&OX = 0;
+    *(int*)&WX = 0;
+    *(int*)&TX = 0;
+    *(int*)&OY = 0;
+    *(int*)&WY = 0;
+    *(int*)&TY = 0;
+    *(int*)&Vel = 0;
+    *(int*)&Force = 0;
+    Info = 0;
+    Zo = rootPos.z;
+    Z = rootPos.z;
+    cFloatingNode_initInfo(this);
+    sAnimFrame_EC58** pf = (sAnimFrame_EC58**)(&AnimMats);
+    *pf = new (str_FloatingMats, 0x20000000, 0) sAnimFrame_EC58[Instance->m_Model->m_iNumMeshes];
+    Flags |= 1;
+    tInstanceRecord* record = Instance;
     record->m_iFlags = ((unsigned int)record->m_iFlags & 0xFFFFFFFD) | 4;
-    return ((void*)self);
 }
 #endif
 
 //100%
 INCLUDE_ASM("object/animnode", cFloatingNode_cFloatingNode1);
 #ifdef SKIP_ASM
-extern "C" void* cMoveNode_cMoveNode(void* self, void* a1, void* stream);
 struct cFloatingNode;
 void cFloatingNode_initInfo(cFloatingNode* self);
-extern void* cFloatingNode_vtbl[];
 extern char str_FloatingMats[];
 
 // Element type with an empty constructor; the array new leaves only its loop counters.
@@ -573,14 +561,11 @@ struct sAnimFrame_ED88 {
  *
  * @param bucket  the bucket the node is added to
  * @param stream  the replay frame to read from
- * @return @p self
  */
-void* cFloatingNode::cFloatingNode1(void* bucket, cBxReplayFrame* stream)
+cFloatingNode::cFloatingNode(int bucket, cBxReplayFrame* stream) : cMoveNode(bucket, stream)
 {
     int hasInfo;
-    cMoveNode_cMoveNode(this, bucket, stream);
     Info = 0;
-    VPTR_OF(cObjNode, this) = cFloatingNode_vtbl;
     stream->read((char*)&hasInfo, 4);
     if (hasInfo != 0) {
         cFloatingNode_initInfo((cFloatingNode*)this);
@@ -589,7 +574,6 @@ void* cFloatingNode::cFloatingNode1(void* bucket, cBxReplayFrame* stream)
     sAnimFrame_ED88** pf = (sAnimFrame_ED88**)(&AnimMats);
     *pf = new (str_FloatingMats, 0x20000000, 0) sAnimFrame_ED88[Instance->m_Model->m_iNumMeshes];
     Flags |= 1;
-    return ((void*)this);
 }
 #endif
 

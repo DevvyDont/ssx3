@@ -182,6 +182,9 @@ struct cUIThing : public cListNode {
     void getAbsPosition(t3Vector* out) __asm__("cUIThing_getAbsPosition");
     int getSound(int soundIndex) __asm__("cUIThing_getSound");
     void setSound(int soundIndex, int sound) __asm__("cUIThing_setSound");
+    // the constructor: out of line ([R] cUIThing_cUIThing, a C function: it inlines tAttrThing's constructor); the
+    // engine-less copies cUIIcon_cUIIcon1, ... pass (0, 0)
+    cUIThing(cUIScreen* pScreen = 0, cUIThing* pParent = 0) __asm__("cUIThing_cUIThing");
     void* cUIThing1() __asm__("cUIThing_cUIThing1");
     bool isPlayingAnimation() __asm__("cUIThing_isPlayingAnimation");
     cUIAnimation* getAnimation() __asm__("cUIThing_getAnimation");

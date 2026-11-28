@@ -59,8 +59,9 @@ struct cObjNode {
     virtual void readFromReplayFrame(cBxReplayFrame* data) __asm__("cObjNode_readFromReplayFrame__FPv");         // 13
 
     // Methods bound to their retail symbols by asm labels.
-    void* cObjNode2() __asm__("cObjNode_cObjNode2");
-    cObjNode* cObjNode1(void* bucket) __asm__("cObjNode_cObjNode1");
+    cObjNode() __asm__("cObjNode_cObjNode2");
+    cObjNode(int bucket) __asm__("cObjNode_cObjNode1");
+    cObjNode(int bucket, cBxReplayFrame* frame) __asm__("cObjNode_cObjNode__FP8cObjNodePv");
 };
 
 CHECK_OFFSET(cObjNode, unk_00, 0x00);
@@ -141,7 +142,8 @@ struct cTypeObjNode : public cObjNode {
 
     // Methods bound to their retail symbols by asm labels.
     virtual ~cTypeObjNode();   // g++'s own symbol _$_12cTypeObjNode (the retail label renamed)
-    void* cTypeObjNode1(void* bucket, int type) __asm__("cTypeObjNode_cTypeObjNode1");
+    cTypeObjNode(int bucket, tObjNodeType type) __asm__("cTypeObjNode_cTypeObjNode1");
+    cTypeObjNode(int bucket, cBxReplayFrame* stream) __asm__("cTypeObjNode_cTypeObjNode");
     short getType() __asm__("cTypeObjNode_getType");
     void setRootTransformDirty() __asm__("cTypeObjNode_setRootTransformDirty");
     int isRootTransformDirty() __asm__("cTypeObjNode_isRootTransformDirty");
@@ -196,7 +198,8 @@ struct cSortObjNode : public cTypeObjNode {
 
     // Methods bound to their retail symbols by asm labels.
     virtual ~cSortObjNode();   // g++'s own symbol _$_12cSortObjNode (the retail label renamed)
-    void* cSortObjNode1(void* bucket, int type) __asm__("cSortObjNode_cSortObjNode1");
+    cSortObjNode(int bucket, tObjNodeType type) __asm__("cSortObjNode_cSortObjNode1");
+    cSortObjNode(int bucket, cBxReplayFrame* stream) __asm__("cSortObjNode_cSortObjNode");
     // getSortIndex stays a C function (cSortObjNode_getSortIndex): declared first, it is the vtable's key function,
     // which keeps the vtable out of the units defining the other overrides
     virtual unsigned int getSortIndex() const __asm__("cSortObjNode_getSortIndex__FPv");

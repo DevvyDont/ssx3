@@ -4,7 +4,7 @@
 #include "object/objnode.h"
 #include "replay/bxreplayframe.h"
 
-extern "C" void cBucketMan_add(void* mgr, void* node, void* param);
+extern "C" void cBucketMan_add(void* mgr, void* node, int bucket);
 extern void* cObjNode_vtbl[16];
 extern char gBucketMan;
 
@@ -16,13 +16,11 @@ INCLUDE_ASM("object/objnode", cObjNode_cObjNode__FP8cObjNodePv);
  * Constructs a scene object node and adds it to a bucket of the global bucket manager (gBucketMan).
  *
  * @param bucket  the bucket to add the node to (On Tour: const int bucket)
- * @return @p self
+ * @param frame  the replay frame; unused here (the derived constructors read their state from it)
  */
-cObjNode* cObjNode_cObjNode(cObjNode* self, void* bucket)
+cObjNode::cObjNode(int bucket, cBxReplayFrame* frame)
 {
-    (*(void**)&VPTR_OF(cObjNode, self)) = cObjNode_vtbl;
-    cBucketMan_add(&gBucketMan, self, bucket);
-    return self;
+    cBucketMan_add(&gBucketMan, this, bucket);
 }
 #endif
 
@@ -44,9 +42,7 @@ cObjNode::~cObjNode()
 //100%
 INCLUDE_ASM("object/objnode", cTypeObjNode_cTypeObjNode1);
 #ifdef SKIP_ASM
-extern void* cTypeObjNode_vtbl[];
 extern int cTypeObjNode_ObjNodeCount[];
-extern "C" void* cObjNode_cObjNode1(void* self, void* a1);
 
 /**
  * Constructs the typed object-node base of a node.
@@ -56,16 +52,12 @@ extern "C" void* cObjNode_cObjNode1(void* self, void* a1);
  *
  * @param bucket  update bucket
  * @param type  node type (tObjNodeType)
- * @return self
  */
-void* cTypeObjNode::cTypeObjNode1(void* bucket, int type)
+cTypeObjNode::cTypeObjNode(int bucket, tObjNodeType type) : cObjNode(bucket)
 {
-    cObjNode_cObjNode1(this, bucket);
-    VPTR_OF(cObjNode, this) = cTypeObjNode_vtbl;
     ObjNodeType = type;
-    *(short*)&Flags = 0;
+    Flags = 0;
     cTypeObjNode_ObjNodeCount[ObjNodeType]++;
-    return ((void*)this);
 }
 #endif
 
@@ -73,25 +65,18 @@ void* cTypeObjNode::cTypeObjNode1(void* bucket, int type)
 INCLUDE_ASM("object/objnode", cTypeObjNode_cTypeObjNode);
 #ifdef SKIP_ASM
 
-extern void* cTypeObjNode_vtbl[];
 extern int cTypeObjNode_ObjNodeCount[];
-// PORT: cObjNode_cObjNode takes (self, param2); this caller also leaves the stream in $6.
-cObjNode* cObjNode_cObjNode_3(cObjNode* self, void* param2, void* stream) __asm__("cObjNode_cObjNode__FP8cObjNodePv");
 
 /**
  * Recreates a typed object node from a replay frame and counts it in the per-type live counts (cTypeObjNode_ObjNodeCount).
  *
  * @param bucket  the bucket the node belongs to (On Tour const int bucket)
  * @param stream  the replay frame (On Tour cBxReplayFrame* data)
- * @return @p self
  */
-extern "C" void* cTypeObjNode_cTypeObjNode(cTypeObjNode* self, void* bucket, cBxReplayFrame* stream)
+cTypeObjNode::cTypeObjNode(int bucket, cBxReplayFrame* stream) : cObjNode(bucket, stream)
 {
-    cObjNode_cObjNode_3((cObjNode*)self, bucket, stream);
-    VPTR_OF(cObjNode, self) = cTypeObjNode_vtbl;
-    stream->read((char*)&self->ObjNodeType, 4);
-    cTypeObjNode_ObjNodeCount[self->ObjNodeType]++;
-    return ((void*)self);
+    stream->read((char*)&ObjNodeType, 4);
+    cTypeObjNode_ObjNodeCount[ObjNodeType]++;
 }
 #endif
 
@@ -115,7 +100,6 @@ INCLUDE_ASM("object/objnode", cSortObjNode_cSortObjNode1);
 #ifdef SKIP_ASM
 extern int cSortObjNode_ObjNodeSortIndex;
 extern int cSortObjNode_ObjNodeNoSortIndex;
-extern void* cSortObjNode_vtbl[];
 
 static inline int objNextId_4850(int* c)
 {
@@ -131,20 +115,16 @@ static inline int objNextId_4850(int* c)
  *
  * @param bucket  update bucket
  * @param type  node type
- * @return self
  */
-void* cSortObjNode::cSortObjNode1(void* bucket, int type)
+cSortObjNode::cSortObjNode(int bucket, tObjNodeType type) : cTypeObjNode(bucket, type)
 {
     int id;
-    this->cTypeObjNode1(bucket, type);
-    VPTR_OF(cObjNode, this) = cSortObjNode_vtbl;
     if (type == ATYPE_DEAD) {
         id = objNextId_4850(&cSortObjNode_ObjNodeNoSortIndex);
     } else {
         id = objNextId_4850(&cSortObjNode_ObjNodeSortIndex);
     }
     SortIndex = (unsigned int)id;
-    return ((void*)this);
 }
 #endif
 
@@ -157,22 +137,16 @@ struct sVEntryCSortObjNode {
     void (*fn)(void*, void*, int);
 };
 
-extern void* cSortObjNode_vtbl[];
-extern "C" void* cTypeObjNode_cTypeObjNode(cTypeObjNode* self, void* a, cBxReplayFrame* stream);
 
 /**
  * Recreates a sorted object node from a replay frame: the typed-node part and its sort index.
  *
  * @param bucket  the bucket the node belongs to (On Tour const int bucket)
  * @param stream  the replay frame (On Tour cBxReplayFrame* data)
- * @return @p self
  */
-extern "C" void* cSortObjNode_cSortObjNode(cSortObjNode* self, void* bucket, cBxReplayFrame* stream)
+cSortObjNode::cSortObjNode(int bucket, cBxReplayFrame* stream) : cTypeObjNode(bucket, stream)
 {
-    cTypeObjNode_cTypeObjNode((cTypeObjNode*)self, bucket, stream);
-    VPTR_OF(cObjNode, self) = cSortObjNode_vtbl;
-    stream->read((char*)&self->SortIndex, 4);
-    return ((void*)self);
+    stream->read((char*)&SortIndex, 4);
 }
 #endif
 

@@ -322,8 +322,6 @@ void cPhysicsModifier::writeToReplayFrame(cBxReplayFrame* obj)
 INCLUDE_ASM("object/multiparticle", cRailManNode_cRailManNode1);
 #ifdef SKIP_ASM
 extern void* cRailManNode_ActiveNode;
-extern void* cRailManNode_vtbl[];
-extern "C" void* cSortObjNode_cSortObjNode1(void* self, void* a1, int type);
 
 /**
  * Constructs the rail manager node (node type 18) and makes it the active one.
@@ -332,22 +330,14 @@ extern "C" void* cSortObjNode_cSortObjNode1(void* self, void* a1, int type);
  * stores itself in cRailManNode_ActiveNode (the active rail manager) and clears the slots again.
  *
  * @param bucket  update bucket
- * @return self
  */
-void* cRailManNode::cRailManNode1(void* bucket)
+cRailManNode::cRailManNode(int bucket) : cSortObjNode(bucket, ATYPE_RAILMAN)
 {
     int i;
-    cSortObjNode_cSortObjNode1(this, bucket, 18);
-    VPTR_OF(cObjNode, this) = cRailManNode_vtbl;
-    unsigned int* railSlot = &RailInfo[0].RailRID.m_uiRID;
-    for (i = 0x7F; i != -1; i--, railSlot++) {
-        *railSlot = 0xFFFFFFFF;
-    }
     cRailManNode_ActiveNode = ((void*)this);
     for (i = 0; i < 0x80; i++) {
         RailInfo[i].RailRID = tResourceID::Invalid();
     }
-    return ((void*)this);
 }
 #endif
 
@@ -355,9 +345,6 @@ void* cRailManNode::cRailManNode1(void* bucket)
 INCLUDE_ASM("object/multiparticle", cRailManNode_cRailManNode);
 #ifdef SKIP_ASM
 extern void* cRailManNode_ActiveNode;
-extern void* cRailManNode_vtbl[];
-extern "C" void* cSortObjNode_cSortObjNode(void* self, void* a1, void* stream);
-extern "C" void cRailManNode_disableRail(cRailManNode* self, int idx);
 
 /**
  * Rebuilds the rail manager node from a replay frame and disables again every rail it had disabled.
@@ -369,26 +356,17 @@ extern "C" void cRailManNode_disableRail(cRailManNode* self, int idx);
  *
  * @param bucket  bucket index, passed on to the cSortObjNode constructor
  * @param stream  replay frame to read from (On Tour cBxReplayFrame*)
- * @return @p self
  */
-extern "C" void* cRailManNode_cRailManNode(cRailManNode* self, void* bucket, cBxReplayFrame* stream)
+cRailManNode::cRailManNode(int bucket, cBxReplayFrame* stream) : cSortObjNode(bucket, stream)
 {
     int i;
-    int j;
-    cSortObjNode_cSortObjNode(self, bucket, stream);
-    VPTR_OF(cObjNode, self) = cRailManNode_vtbl;
-    unsigned int* slot = &self->RailInfo[0].RailRID.m_uiRID;
-    for (j = 0x7F; j != -1; j--, slot++) {
-        *slot = 0xFFFFFFFF;
-    }
-    cRailManNode_ActiveNode = ((void*)self);
-    stream->read((char*)&self->RailInfo[0], 0x200);
+    cRailManNode_ActiveNode = (this);
+    stream->read((char*)&RailInfo[0], 0x200);
     for (i = 0; i < 0x80; i++) {
-        if (self->RailInfo[i].RailRID != tResourceID::Invalid()) {
-            self->disableRail(i);
+        if (RailInfo[i].RailRID != tResourceID::Invalid()) {
+            disableRail(i);
         }
     }
-    return ((void*)self);
 }
 #endif
 
@@ -664,8 +642,7 @@ INCLUDE_ASM("object/multiparticle", cRailManNode_addRail);
 extern void* cRailManNode_ActiveNode;
 extern cRailManNode* cRailManNode_ActiveNode_mgr8B28 __asm__("cRailManNode_ActiveNode");
 extern char str_RailMan_b[];
-extern "C" void* cMemMan_alloc(unsigned int size, const char* tag, int flags, int d);
-extern "C" void* cRailManNode_cRailManNode1(cRailManNode* self, void* a1);
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void cRailManNode_disableRail(cRailManNode* self, int idx);
 extern "C" void cRailManNode_enableRail(cRailManNode* self, int idx);
 
@@ -682,7 +659,7 @@ extern "C" void cRailManNode_enableRail(cRailManNode* self, int idx);
 extern "C" void cRailManNode_addRail(tResourceID key, int add)
 {
     if (cRailManNode_ActiveNode == 0) {
-        ((cRailManNode*)cMemMan_alloc(536, str_RailMan_b, 0x20000000, 0))->cRailManNode1((void*)1);
+        new (str_RailMan_b, 0x20000000, 0) cRailManNode(1);
     }
     tRailInfo kFree;
     int idx = cRailManNode::kNoSlot;

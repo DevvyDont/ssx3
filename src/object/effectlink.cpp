@@ -797,13 +797,11 @@ struct tARGBCtor : tARGB {
     tARGBCtor() {}
 };
 
-extern "C" void* cInstanceNode_cInstanceNode1(void* self, int a1, int a2, int a3);
 void cSpring_cSpring(void* self);
 extern "C" void cSpring_setupSpring(void* self, int a1, float len);
 extern "C" void cFlexBridgeNode_initSpringNodes(void* self);
 extern "C" void cFlexBridgeNode_setupGrid(void* self);
 extern "C" void cFlexBridgeNode_updateGrid(void*);
-extern void* cFlexBridgeNode_vtbl[];
 
 // PORT: SN sqrt.s asm helper (PS2 FPU).
 static inline float sqrtf_346350(float x)
@@ -833,43 +831,38 @@ struct sEffFlags_346350 {
  * @param bucket  update bucket
  * @param pInst   the world instance (On Tour tInstanceRecord*)
  * @param tdata   the bridge data (On Tour tMakeFlexBridgeData*)
- * @return self
  */
-extern "C" void* cFlexBridgeNode_cFlexBridgeNode(cFlexBridgeNode* self, int bucket, int pInst, int tdata)
+cFlexBridgeNode::cFlexBridgeNode(int bucket, tInstanceRecord* pInst, int tdata)
+    : cInstanceNode(bucket, ATYPE_FLEXBRIDGE, pInst)
 {
-    cInstanceNode_cInstanceNode1(self, bucket, 5, pInst);
-    VPTR_OF(cObjNode, self) = cFlexBridgeNode_vtbl;
-    cSpring_cSpring((char*)&self->Mesh);
-    self->TextureId = 12;
-    self->RailHeight = 100.0f;
+    cSpring_cSpring((char*)&Mesh);
+    TextureId = 12;
+    RailHeight = 100.0f;
     t3VectorCtor pts[4];
     t2Vector uv[4];
     tARGBCtor col[4];
-    cGraphicsMan_TheGraphicsMan->GetMeshQuad(self->Instance, 0, pts, uv, col);
+    cGraphicsMan_TheGraphicsMan->GetMeshQuad(Instance, 0, pts, uv, col);
     t3VectorCtor span;
     span.x = pts[1].x - pts[0].x;
     span.y = pts[1].y - pts[0].y;
     span.z = pts[1].z - pts[0].z;
-    cSpring_setupSpring((char*)&self->Mesh, tdata, sqrtf_346350(span.x * span.x + span.y * span.y + span.z * span.z));
-    cFlexBridgeNode_setupGrid(self);
-    cFlexBridgeNode_initSpringNodes(self);
-    cFlexBridgeNode_updateGrid(self);
-    unsigned int* flags = (unsigned int*)(&self->Instance->m_iFlags);
+    cSpring_setupSpring((char*)&Mesh, tdata, sqrtf_346350(span.x * span.x + span.y * span.y + span.z * span.z));
+    cFlexBridgeNode_setupGrid(this);
+    cFlexBridgeNode_initSpringNodes(this);
+    cFlexBridgeNode_updateGrid(this);
+    unsigned int* flags = (unsigned int*)(&Instance->m_iFlags);
     *flags = (*flags & 0xFFFFFFFD) | 4;
-    flags = (unsigned int*)(&self->Instance->m_iFlags);
+    flags = (unsigned int*)(&Instance->m_iFlags);
     *flags = (*flags & 0xFFFFFFDF) | 0x40;
-    return ((void*)self);
 }
 #endif
 
 //100%
 INCLUDE_ASM("object/effectlink", cFlexBridgeNode_cFlexBridgeNode1);
 #ifdef SKIP_ASM
-extern "C" void* cInstanceNode_cInstanceNode(void* self, void* a1, void* stream);
 extern "C" void* cSpring_cSpring1(void* self, void* stream);
 extern "C" void cFlexBridgeNode_setupGrid(void* self);
 extern "C" void cFlexBridgeNode_updateGrid(void*);
-extern void* cFlexBridgeNode_vtbl[];
 
 
 /**
@@ -880,18 +873,14 @@ extern void* cFlexBridgeNode_vtbl[];
  *
  * @param bucket  update bucket
  * @param stream  the replay frame to read (On Tour cBxReplayFrame*)
- * @return self
  */
-void* cFlexBridgeNode::cFlexBridgeNode1(void* bucket, cBxReplayFrame* stream)
+cFlexBridgeNode::cFlexBridgeNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(bucket, stream)
 {
     void* payload = (char*)&BottomLeftOffset;
-    cInstanceNode_cInstanceNode(this, bucket, stream);
-    VPTR_OF(cObjNode, this) = cFlexBridgeNode_vtbl;
     cSpring_cSpring1((char*)&Mesh, stream);
     cFlexBridgeNode_setupGrid(this);
     stream->read((char*)payload, 0x30);
     cFlexBridgeNode_updateGrid(this);
-    return ((void*)this);
 }
 #endif
 

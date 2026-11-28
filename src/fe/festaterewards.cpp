@@ -1426,7 +1426,6 @@ void cFEStateRewardGalleryBase::updateArrows()
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryPosters_cFEStateRewardGalleryPosters);
 #ifdef SKIP_ASM
 extern "C" void* cFEStateRewardGalleryBase_cFEStateRewardGalleryBase(void* self, void* engine, signed char idx, int a3, int kind);
-extern void* cFEStateRewardGalleryPosters_vtbl[];
 
 /**
  * Constructs the posters reward gallery (reward type kRewardPoster), which cFECustom_getNextState allocates (2772
@@ -1440,18 +1439,15 @@ extern void* cFEStateRewardGalleryPosters_vtbl[];
  * @param idx     user number
  * @param inStore      nonzero when opened from the lodge (cFECustom_getNextState passes gInLodge); cFEStateRewardGalleryBase_cFEStateRewardGalleryBase then sets
  *                the store number (+0x8F0) from the player's last hub
- * @return @p self
  */
-extern "C" void* cFEStateRewardGalleryPosters_cFEStateRewardGalleryPosters(cFEStateRewardGalleryPosters* self, cUIEngine* engine, signed char idx, int inStore)
+cFEStateRewardGalleryPosters::cFEStateRewardGalleryPosters(cUIEngine* engine, signed char idx, int inStore)
+    : cFEStateRewardGalleryBase(engine, idx, inStore, 3)
 {
-    cFEStateRewardGalleryBase_cFEStateRewardGalleryBase(self, engine, idx, inStore, 3);
-    VPTR_OF(cListNode, self) = cFEStateRewardGalleryPosters_vtbl;
-    self->mNumTotalRewards = 0;
-    self->mpDBPosters = 0;
+    mNumTotalRewards = 0;
+    mpDBPosters = 0;
     for (int i = 42; i >= 0; i--) {
-        self->mpPosters[i] = 0;
+        mpPosters[i] = 0;
     }
-    return ((void*)self);
 }
 #endif
 
@@ -1794,7 +1790,6 @@ void cFEStateRewardGalleryConceptArts::purgeRewards()
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryVideos_cFEStateRewardGalleryVideos);
 #ifdef SKIP_ASM
 extern "C" void* cFEStateRewardGalleryBase_cFEStateRewardGalleryBase(void* self, void* engine, signed char idx, int a3, int kind);
-extern void* cFEStateRewardGalleryVideos_vtbl[];
 
 /**
  * Constructs the video reward gallery (reward type kRewardVideo), which cFECustom_getNextState allocates (2608 bytes)
@@ -1808,17 +1803,14 @@ extern void* cFEStateRewardGalleryVideos_vtbl[];
  * @param idx     user number
  * @param inStore      nonzero when opened from the lodge (cFECustom_getNextState passes gInLodge); cFEStateRewardGalleryBase_cFEStateRewardGalleryBase then sets
  *                the store number (+0x8F0) from the player's last hub
- * @return @p self
  */
-extern "C" void* cFEStateRewardGalleryVideos_cFEStateRewardGalleryVideos(cFEStateRewardGalleryVideos* self, cUIEngine* engine, signed char idx, int inStore)
+cFEStateRewardGalleryVideos::cFEStateRewardGalleryVideos(cUIEngine* engine, signed char idx, int inStore)
+    : cFEStateRewardGalleryBase(engine, idx, inStore, 6)
 {
-    cFEStateRewardGalleryBase_cFEStateRewardGalleryBase(self, engine, idx, inStore, 6);
-    VPTR_OF(cListNode, self) = cFEStateRewardGalleryVideos_vtbl;
-    self->mpDBVideos = 0;
+    mpDBVideos = 0;
     for (int i = 1; i >= 0; i--) {
-        self->mpVideos[i] = 0;
+        mpVideos[i] = 0;
     }
-    return ((void*)self);
 }
 #endif
 
@@ -1919,7 +1911,6 @@ void cFEStateRewardGalleryVideos::purgeRewards()
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryToys_cFEStateRewardGalleryToys);
 #ifdef SKIP_ASM
 extern "C" void* cFEStateRewardGalleryBase_cFEStateRewardGalleryBase(void* self, void* engine, signed char idx, int a3, int kind);
-extern void* cFEStateRewardGalleryToys_vtbl[];
 
 /**
  * Constructs the toy reward gallery (reward type kRewardToy), which cFECustom_getNextState allocates (2712 bytes) under
@@ -1932,17 +1923,14 @@ extern void* cFEStateRewardGalleryToys_vtbl[];
  * @param idx     user number
  * @param inStore      nonzero when opened from the lodge (cFECustom_getNextState passes gInLodge); cFEStateRewardGalleryBase_cFEStateRewardGalleryBase then sets
  *                the store number (+0x8F0) from the player's last hub
- * @return @p self
  */
-extern "C" void* cFEStateRewardGalleryToys_cFEStateRewardGalleryToys(cFEStateRewardGalleryToys* self, cUIEngine* engine, signed char idx, int inStore)
+cFEStateRewardGalleryToys::cFEStateRewardGalleryToys(cUIEngine* engine, signed char idx, int inStore)
+    : cFEStateRewardGalleryBase(engine, idx, inStore, 7)
 {
-    cFEStateRewardGalleryBase_cFEStateRewardGalleryBase(self, engine, idx, inStore, 7);
-    VPTR_OF(cListNode, self) = cFEStateRewardGalleryToys_vtbl;
-    self->mpDBToys = 0;
+    mpDBToys = 0;
     for (int i = 27; i >= 0; i--) {
-        self->mpToys[i] = 0;
+        mpToys[i] = 0;
     }
-    return ((void*)self);
 }
 #endif
 

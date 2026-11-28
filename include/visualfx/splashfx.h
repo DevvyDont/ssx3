@@ -41,6 +41,8 @@ struct tDrop {
     float mColour[4];               // 0x024 [O] tARGB {A, R, G, B}; [U] init, render (ldl/ldr)
     float mRotation;                // 0x034 [O]; [U] init, render
     float mRotationChangeOverLifetime; // 0x038 [O]; [U] init, render
+
+    tDrop() __asm__("tDrop_tDrop");
 };
 
 CHECK_OFFSET(tDrop, mActive, 0x000);
@@ -116,6 +118,7 @@ struct cSplashManager : public cObjNode {
     char unk_102C[0x4];             // 0x102C tail padding to the 16-byte-aligned size 0x1030
 
     // Methods bound to their retail symbols by asm labels.
+    cSplashManager(int bucket, unsigned int viewIndex) __asm__("cSplashManager_cSplashManager");
     virtual ~cSplashManager();   // g++'s own symbol _$_14cSplashManager (the retail label renamed)
     void AddCrystal(t2Vector* basePos, int n) __asm__("cSplashManager_AddCrystal");
     void AddSplashes() __asm__("cSplashManager_AddSplashes");

@@ -4810,9 +4810,7 @@ struct t4VectorXYZW : t4Vector {
     t4VectorXYZW(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
 };
 
-extern void* cBoostNode_vtbl[];
 extern t4Vector t4vect_YAxis[];
-extern "C" void* cInstanceNode_cInstanceNode1(void* self, void* a1, int type, void* a3);
 
 // PORT: PS2-only VU0 inline asm (v / |v|).
 static inline t4VectorXYZW vu0Normalize_341388(const t4Vector& v)
@@ -4891,12 +4889,10 @@ static inline t4VectorXYZW vu0Xform_341388(const t4Vector& v, const char* m)
  * @param nodeType  the object-node type (8)
  * @param instance  the instance record
  * @param def  the script's boost data (On Tour tMakeBoostData)
- * @return @p self
  */
-cBoostNode* cBoostNode::cBoostNode1(void* bucket, int nodeType, void* instance, tMakeBoostData* def)
+cBoostNode::cBoostNode(int bucket, tObjNodeType nodeType, tInstanceRecord* instance, tMakeBoostData* def)
+    : cInstanceNode(bucket, nodeType, instance)
 {
-    cInstanceNode_cInstanceNode1((this), bucket, nodeType, instance);
-    VPTR_OF(cObjNode, this) = cBoostNode_vtbl;
     int type = (short)def->Type;
     Type = type;
     BoostTime = (int)(def->BoostTime * (float)cAppMan_TheAppMan->TimerHz);
@@ -4917,15 +4913,12 @@ cBoostNode* cBoostNode::cBoostNode1(void* bucket, int nodeType, void* instance, 
         Boost = vu0Xform_341388(vu0Scale_341388(Boost, -1.0f), instMatrix);
         MaxSpeed = -MaxSpeed;
     }
-    return (this);
 }
 #endif
 
 //100%
 INCLUDE_ASM("intersect/worldsphtree", cBoostNode_cBoostNode);
 #ifdef SKIP_ASM
-extern "C" void* cInstanceNode_cInstanceNode(void* self, void* a1, void* stream);
-extern void* cBoostNode_vtbl[];
 struct sVEntry_cBoostNode_cBoostNode {
     short delta;
     short index;
@@ -4942,15 +4935,11 @@ struct sVEntry_cBoostNode_cBoostNode {
  *
  * @param bucket  bucket list the node joins, passed to cInstanceNode_cInstanceNode()
  * @param stream  the replay frame to read from (On Tour cBxReplayFrame* data)
- * @return @p self
  */
-extern "C" void* cBoostNode_cBoostNode(cBoostNode* self, void* bucket, void* stream)
+cBoostNode::cBoostNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(bucket, stream)
 {
-    cInstanceNode_cInstanceNode(self, bucket, stream);
-    VPTR_OF(cObjNode, self) = cBoostNode_vtbl;
     sVEntry_cBoostNode_cBoostNode* vt = *(sVEntry_cBoostNode_cBoostNode**)stream;
-    vt[2].fn(vthis(stream, vt[2]), (char*)&self->Boost, 0x30);
-    return ((void*)self);
+    vt[2].fn(vthis(stream, vt[2]), (char*)&Boost, 0x30);
 }
 #endif
 
@@ -6382,9 +6371,7 @@ void cBoostModifier::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("intersect/worldsphtree", cDebounceNode_cDebounceNode1);
 #ifdef SKIP_ASM
-extern "C" void* cMoveNode_cMoveNode1(void* self, void* a1, int type, void* a3);
 extern "C" void cMoveNode_transferFromOld(void* self, void* a1);
-extern void* cDebounceNode_vtbl[];
 
 
 
@@ -6405,12 +6392,10 @@ extern void* cDebounceNode_vtbl[];
  * @param instance  the instance record
  * @param def  the script's debounce data (On Tour tMakeDebounceData)
  * @param oldNode  the node it replaces (On Tour pOldNode)
- * @return @p self
  */
-void* cDebounceNode::cDebounceNode1(void* bucket, void* instance, tMakeDebounceData* def, void* oldNode)
+cDebounceNode::cDebounceNode(int bucket, tInstanceRecord* instance, tMakeDebounceData* def, void* oldNode)
+    : cMoveNode(bucket, ATYPE_DEBOUNCE, instance)
 {
-    cMoveNode_cMoveNode1(this, bucket, 0, instance);
-    VPTR_OF(cObjNode, this) = cDebounceNode_vtbl;
     Life = (int)(def->Time * (float)cAppMan_TheAppMan->TimerHz);
     Type = def->Type;
     cMoveNode_transferFromOld(this, oldNode);
@@ -6425,7 +6410,6 @@ void* cDebounceNode::cDebounceNode1(void* bucket, void* instance, tMakeDebounceD
             n->m_iFlags = (((unsigned int)n->m_iFlags) & ~2u) | 4;
         }
     }
-    return this;
 }
 #endif
 

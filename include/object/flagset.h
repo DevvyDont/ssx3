@@ -164,6 +164,7 @@ struct cFlagManager : public cObjNode {
                                     //       write/readFromReplayFrame call the sets' replay methods
 
     // Methods bound to their retail symbols by asm labels.
+    cFlagManager(int bucket) __asm__("cFlagManager_cFlagManager");
     void AddFlag(cFlagNode* node, void* desc) __asm__("cFlagManager_AddFlag");
     void RemoveFlag(tInstanceRecord* instRecord) __asm__("cFlagManager_RemoveFlag");
     float GetWindFactor() __asm__("cFlagManager_GetWindFactor");

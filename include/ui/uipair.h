@@ -56,6 +56,7 @@ struct cUIPair : public cUIThing {
     // Methods bound to their retail symbols by asm labels.
     virtual ~cUIPair();   // g++'s own symbol _$_7cUIPair (the retail label renamed)
     void destroyPair() __asm__("cUIPair_destroyPair");
+    cUIPair(cUIScreen* pScreen, cUIThing* pParent) __asm__("cUIPair_cUIPair");
     void* cUIPair1() __asm__("cUIPair_cUIPair1");
     cUIThing* getEntry() __asm__("cUIPair_getEntry");
     void setEntry(cUIThing* obj) __asm__("cUIPair_setEntry");

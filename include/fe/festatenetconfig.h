@@ -99,6 +99,7 @@ struct cFEStateNetConfig : public cFEStateNet {
                                     //       cFEStateNetConfig_showCardErrorPopup that becomes the popup's message (+ 0xC4); extent: to the end of the object
 
     // Methods bound to their retail symbols by asm labels.
+    cFEStateNetConfig(cUIEngine* pEngine) __asm__("cFEStateNetConfig_cFEStateNetConfig");
     cFEStateNetConfig() __asm__("cFEStateNetConfig_cFEStateNetConfig1");
     virtual ~cFEStateNetConfig();   // g++'s own symbol _$_17cFEStateNetConfig (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateNetConfig_onCreateScreen");

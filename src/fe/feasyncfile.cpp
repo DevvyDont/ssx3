@@ -12190,11 +12190,8 @@ public:
     virtual void Init();
 };
 
-extern void* cFEStateNetConfig_vtbl[];
 extern cFEVObj_001B3F78* cFEStateNetConfig_memCard;
 extern "C" cFEVObj_001B3F78* cMemCard_CreateInstance();
-// PORT: cFEStateNet_cFEStateNet takes (self, a1, a2); the unit declares it with one arg
-void* cFEStateNet_cFEStateNet_3(void* self, cUIEngine* a1, cFEStateNet* a2) __asm__("cFEStateNet_cFEStateNet");
 
 /**
  * Constructs the network-configuration screen state ("200net_config") and creates the network configuration object.
@@ -12205,35 +12202,30 @@ void* cFEStateNet_cFEStateNet_3(void* self, cUIEngine* a1, cFEStateNet* a2) __as
  * its delete, cMemCard_DeleteInstance, matches On Tour's cMemCard::DeleteInstance) and calls its slot 2. miWaitFrames starts
  * at -1.
  *
- * @param mem  the 0x91C-byte block to construct in
  * @param pEngine  the UI engine (On Tour cUIState ctor pEngine), passed to the cFEStateNet constructor
- * @return @p mem
  */
-extern "C" void* cFEStateNetConfig_cFEStateNetConfig(cFEStateNetConfig* mem, cUIEngine* pEngine)
+cFEStateNetConfig::cFEStateNetConfig(cUIEngine* pEngine) : cFEStateNet(pEngine, 0)
 {
-    cFEStateNet_cFEStateNet_3(mem, pEngine, 0);
-    mem->miSelectedSetting = 0;
-    mem->miNumSettings = 0;
-    mem->mbCancelled = 0;
-    mem->mpLBAdapters = 0;
-    mem->mpLBSettings = 0;
-    mem->mpMenuConfig = 0;
-    mem->mpConfigRectangle = 0;
-    mem->mpNoConfiguration = 0;
-    mem->mbAuthFailed = 0;
-    mem->mpustrPopupText = 0;
-    mem->miState = 0;
-    mem->mpustrAuthError[0] = 0;
-    mem->mpustrAuthError[1] = 0;
-    mem->mpustrAuthError[2] = 0;
-    mem->mNeedsLobby = 0;
-    VPTR_OF(cListNode, mem) = cFEStateNetConfig_vtbl;
-    mem->mHashName = 49;
+    miSelectedSetting = 0;
+    miNumSettings = 0;
+    mbCancelled = 0;
+    mpLBAdapters = 0;
+    mpLBSettings = 0;
+    mpMenuConfig = 0;
+    mpConfigRectangle = 0;
+    mpNoConfiguration = 0;
+    mbAuthFailed = 0;
+    mpustrPopupText = 0;
+    miState = 0;
+    mpustrAuthError[0] = 0;
+    mpustrAuthError[1] = 0;
+    mpustrAuthError[2] = 0;
+    mNeedsLobby = 0;
+    mHashName = 49;
     cFEVObj_001B3F78* memCard = cMemCard_CreateInstance();
     cFEStateNetConfig_memCard = memCard;
     memCard->Init();
-    mem->miWaitFrames = -1;
-    return ((void*)mem);
+    miWaitFrames = -1;
 }
 #endif
 

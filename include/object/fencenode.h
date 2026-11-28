@@ -111,6 +111,9 @@ struct cFenceNode : public cInstanceNode {
     // Methods bound to their retail symbols by asm labels.
     cFenceNode* cFenceNode1(int bucket, void* pInst, tMakeFenceData* tdata, tCollideInfo* info)
         __asm__("cFenceNode_cFenceNode1");
+    // The replay constructor; its definition is still the C function cFenceNode_cFenceNode (FenceData.InstId = -1
+    // is stored at member-init time, before the vptr, which a constructor body cannot reproduce)
+    cFenceNode(int bucket, cBxReplayFrame* stream) __asm__("cFenceNode_cFenceNode");
     void makeNeighbour(tInstanceRecord* obj, int flag) __asm__("cFenceNode_makeNeighbour");
     void neighbourCollide(int on, float dt) __asm__("cFenceNode_neighbourCollide");
     void updateGrid() __asm__("cFenceNode_updateGrid");

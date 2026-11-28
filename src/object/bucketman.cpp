@@ -486,8 +486,6 @@ void cBucketMan::setsortflag(int bucket)
 //100%
 INCLUDE_ASM("object/bucketman", cMoveNode_cMoveNode1);
 #ifdef SKIP_ASM
-extern void* cMoveNode_vtbl[];
-extern "C" void* cInstanceNode_cInstanceNode1(void* self, void* a1, int type, void* a3);
 
 /**
  * Constructs a cMoveNode for a placed instance.
@@ -499,18 +497,15 @@ extern "C" void* cInstanceNode_cInstanceNode1(void* self, void* a1, int type, vo
  * @param bucket  the bucket the node is added to
  * @param type  the node type (tObjNodeType)
  * @param instRecord  the instance record the node belongs to
- * @return @p self
  */
-void* cMoveNode::cMoveNode1(void* bucket, int type, void* instRecord)
+cMoveNode::cMoveNode(int bucket, tObjNodeType type, tInstanceRecord* instRecord)
+    : cInstanceNode(bucket, type, instRecord)
 {
-    cInstanceNode_cInstanceNode1(this, bucket, type, instRecord);
-    VPTR_OF(cObjNode, this) = cMoveNode_vtbl;
     Fade = 1.0f;
     Flags |= 1;
     ModifierBlock = 0;
     Debounce = 0;
     TransferHack = 0;
-    return ((void*)this);
 }
 #endif
 

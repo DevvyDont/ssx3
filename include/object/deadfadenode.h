@@ -98,7 +98,9 @@ struct cDeadFadeNode : public cInstanceNode {
                                     //      render passes it as the mesh matrices
 
     // Methods bound to their retail symbols by asm labels.
-    void* cDeadFadeNode1() __asm__("cDeadFadeNode_cDeadFadeNode1");
+    cDeadFadeNode(int bucket, tInstanceRecord* obj, tMakeDeadFadeData* desc, cInstanceNode* other)
+        __asm__("cDeadFadeNode_cDeadFadeNode");
+    cDeadFadeNode(int bucket, cBxReplayFrame* stream) __asm__("cDeadFadeNode_cDeadFadeNode1");
     virtual ~cDeadFadeNode();   // g++'s own symbol _$_13cDeadFadeNode (the retail label renamed)
     virtual void update() __asm__("cDeadFadeNode_update");
     virtual void loseFocus() __asm__("cDeadFadeNode_loseFocus");

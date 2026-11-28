@@ -93,9 +93,6 @@ cFE::~cFE()
 //100%
 INCLUDE_ASM("fe/festatecharequip", cFELocale_cFELocale);
 #ifdef SKIP_ASM
-extern void* cFELocale_vtbl[];
-extern void* cUILocaleInterface_vtbl[];
-extern "C" void* tAttrLocale_tAttrLocale(void* p);
 extern "C" void memset(void* dst, int value, int size);
 
 /**
@@ -104,21 +101,11 @@ extern "C" void memset(void* dst, int value, int size);
  * Zeroes the base's first three bytes, stores the base vtable, clears the low 5 bits of byte 3
  * (tAttrLocale_tAttrLocale) and byte 0x58, then stores the cFELocale vtable, sets byte 2 to 4 and zeroes the 20 file
  * slots at +0x8.
- *
- * @return @p self
  */
-extern "C" void* cFELocale_cFELocale(cFELocale* self)
+cFELocale::cFELocale() : mModule(kModuleNone)
 {
-    self->mDisplayMode = 0;
-    self->mLanguage = 0;
-    self->mNumLanguages = 0;
-    VPTR_OF(cUILocaleInterface, self) = cUILocaleInterface_vtbl;
-    tAttrLocale_tAttrLocale((char*)&self->mAttrLocale);
-    self->mModule = 0;
-    VPTR_OF(cUILocaleInterface, self) = cFELocale_vtbl;
-    self->mNumLanguages = 4;
-    memset((char*)&self->mpLocaleFile, 0, 80);
-    return ((void*)self);
+    mNumLanguages = 4;
+    memset(mpLocaleFile, 0, sizeof(mpLocaleFile));
 }
 #endif
 

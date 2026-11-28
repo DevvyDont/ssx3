@@ -118,7 +118,9 @@ struct cFlexRailNode : public cInstanceNode {
 
     // Methods bound to their retail symbols by asm labels.
     virtual ~cFlexRailNode();   // g++'s own symbol _$_13cFlexRailNode (the retail label renamed)
-    void* cFlexRailNode1(void* bucket, cBxReplayFrame* stream) __asm__("cFlexRailNode_cFlexRailNode1");
+    cFlexRailNode(tObjNodeType nodeType, tInstanceRecord* instRecord, tMakeFlexRailData* def)
+        __asm__("cFlexRailNode_cFlexRailNode");
+    cFlexRailNode(int bucket, cBxReplayFrame* stream) __asm__("cFlexRailNode_cFlexRailNode1");
     void updateSpaceHash() __asm__("cFlexRailNode_updateSpaceHash");
     void addSpaceHash() __asm__("cFlexRailNode_addSpaceHash");
     void remSpaceHash() __asm__("cFlexRailNode_remSpaceHash");

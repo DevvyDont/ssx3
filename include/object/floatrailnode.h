@@ -137,7 +137,8 @@ struct cFloatRailNode : public cFlexRailNode {
     char unk_074[0xC];              // 0x074 tail padding to the 16-byte-aligned size 0x80 (never accessed)
 
     // Methods bound to their retail symbols by asm labels.
-    void* cFloatRailNode1(void* bucket, cBxReplayFrame* stream) __asm__("cFloatRailNode_cFloatRailNode1");
+    cFloatRailNode(tInstanceRecord* instRecord, tMakeFloatRailData* desc) __asm__("cFloatRailNode_cFloatRailNode");
+    cFloatRailNode(int bucket, cBxReplayFrame* stream) __asm__("cFloatRailNode_cFloatRailNode1");
     void getPosition(tFloatRailNode* node) __asm__("cFloatRailNode_getPosition");
     virtual ~cFloatRailNode();   // g++'s own symbol _$_14cFloatRailNode (the retail label renamed)
     virtual void updateBoundBox() __asm__("cFloatRailNode_updateBoundBox");

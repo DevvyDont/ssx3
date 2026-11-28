@@ -1574,22 +1574,14 @@ void cRealFE::loadStartState()
 //100%
 INCLUDE_ASM("fe/fereal", cFESound_cFESound);
 #ifdef SKIP_ASM
-void* cUISoundInterface_cUISoundInterface(void* self);
-extern void* cFESound_vtbl[];
-
 /**
  * Constructs the front end's sound interface.
  *
- * Runs the base constructor cUISoundInterface_cUISoundInterface, stores the vtable cFESound_vtbl and zeroes +0x4.
- *
- * @return @p self
+ * Runs the base constructor (cUISoundInterface_cUISoundInterface), stores the vtable cFESound_vtbl and zeroes +0x4.
  */
-extern "C" void* cFESound_cFESound(cFESound* self)
+cFESound::cFESound()
 {
-    cUISoundInterface_cUISoundInterface(self);
-    *(void***)self = cFESound_vtbl;
-    self->mDummyVar = 0;
-    return ((void*)self);
+    mDummyVar = 0;
 }
 #endif
 
@@ -1635,22 +1627,14 @@ void cFESound::playSound(int sel)
 //100%
 INCLUDE_ASM("fe/fereal", cOVSound_cOVSound);
 #ifdef SKIP_ASM
-void* cUISoundInterface_cUISoundInterface(void* self);
-extern void* cOVSound_vtbl[];
-
 /**
  * Constructs the overlay sound interface.
  *
  * Runs cUISoundInterface_cUISoundInterface (the UI sound interface base), installs cOVSound_vtbl at +0x0 and clears +0x4.
- *
- * @return @p self
  */
-extern "C" void* cOVSound_cOVSound(cOVSound* self)
+cOVSound::cOVSound()
 {
-    cUISoundInterface_cUISoundInterface(self);
-    *(void***)self = cOVSound_vtbl;
-    self->mDummyVar = 0;
-    return ((void*)self);
+    mDummyVar = 0;
 }
 #endif
 

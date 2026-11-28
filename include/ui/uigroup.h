@@ -32,6 +32,10 @@ struct cUIGroup : public cUIThing {
                                      //       [U] cUIGroup_first..cUIGroup_addToEnd (first/last/getByIndex/addToFront/addToEnd
                                      //       on this + 0x74), every cUIGroup_* walker
 
+    // inline: cUIMenu's constructor inlines it (retail's out-of-line copies cUIGroup_cUIGroup / cUIGroup_cUIGroup1
+    // stay as they are); the engine-less copy passes (0, 0)
+    cUIGroup(cUIScreen* pScreen = 0, cUIThing* pParent = 0) : cUIThing(pScreen, pParent) {}
+
     // Methods bound to their retail symbols by asm labels.
     void* cUIGroup1() __asm__("cUIGroup_cUIGroup1");
     virtual void setFocus(int on) __asm__("cUIGroup_setFocus");
@@ -48,5 +52,6 @@ struct cUIGroup : public cUIThing {
 
 CHECK_OFFSET(cUIGroup, mList, 0x074);
 CHECK_SIZE(cUIGroup, 0x90);
+__asm__("_vt$8cUIGroup = cUIGroup_vtbl");   // g++'s name for the retail vtable
 
 #endif /* UI_UIGROUP_H */

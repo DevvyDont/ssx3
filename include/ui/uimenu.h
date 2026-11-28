@@ -118,6 +118,7 @@ struct cUIMenu : public cUIGroup {
     char unk_0A5[0x3];               // 0x0A5 padding (placed by the 0xA8 allocation)
 
     // Methods bound to their retail symbols by asm labels.
+    cUIMenu(cUIScreen* pScreen, cUIThing* pParent) __asm__("cUIMenu_cUIMenu");
     void setInputMap(char value) __asm__("cUIMenu_setInputMap");
     unsigned char getNext() __asm__("cUIMenu_getNext");
     unsigned char getPrev() __asm__("cUIMenu_getPrev");
@@ -160,5 +161,6 @@ CHECK_OFFSET(cUIMenu, mpSelected, 0x0A0);
 CHECK_OFFSET(cUIMenu, mStoredIndex, 0x0A4);
 CHECK_OFFSET(cUIMenu, unk_0A5, 0x0A5);
 CHECK_SIZE(cUIMenu, 0xA8);
+__asm__("_vt$7cUIMenu = cUIMenu_vtbl");   // g++'s name for the retail vtable
 
 #endif /* UI_UIMENU_H */

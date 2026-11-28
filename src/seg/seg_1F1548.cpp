@@ -1311,14 +1311,11 @@ extern "C" void cAttachedEmitterFX_lookUpBones(sObj_22C8* self)
 INCLUDE_ASM("seg/seg_1F1548", tDrop_tDrop);
 #ifdef SKIP_ASM
 /**
- * Constructs a screen-splash drop: clears its active flag and returns it.
- *
- * @param drop  the drop (0x3C bytes)
- * @return the drop
+ * Constructs a screen-splash drop (0x3C bytes): clears its active flag.
  */
-extern "C" int *tDrop_tDrop(int *drop) {
-    *drop = 0;
-    return drop;
+tDrop::tDrop()
+{
+    mActive = 0;
 }
 #endif
 
@@ -2091,12 +2088,6 @@ void tCrystal::render(const t2Vector* off)
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cSplashManager_cSplashManager);
 #ifdef SKIP_ASM
-extern "C" void* cObjNode_cObjNode1(void* self, void* a1);
-extern "C" int* tDrop_tDrop(int* arg0);
-extern "C" void* __8tCrystal(tCrystal* arg0);
-extern "C" void cSplashManager_reset(cSplashManager* arg0);
-extern char cSplashManager_vtbl[];
-
 /**
  * Constructs a splash manager for one view: an object node with empty pools of drops and ice crystals.
  *
@@ -2104,46 +2095,21 @@ extern char cSplashManager_vtbl[];
  * drops (0x3C bytes from +0x1C) and 30 ice crystals (0x4C bytes from +0x724), clears the rest of the state
  * (+0x101C = 1.0) and resets it (cSplashManager_reset). Drop and crystal are the SplashToggles debug menu's words.
  *
- * @param splashManager          the object to construct (this)
  * @param bucket     passed to the cObjNode constructor (On Tour: const int bucket)
  * @param viewIndex  the view whose camera the splashes belong to
- * @return the constructed object (@p splashManager)
  */
 // Particle emitter constructor: builds the two 30-entry element pools and resets the emitter state.
-extern "C" void* cSplashManager_cSplashManager(cSplashManager* splashManager, void* bucket, int viewIndex)
+cSplashManager::cSplashManager(int bucket, unsigned int viewIndex)
+    : cObjNode(bucket), mViewIndex(viewIndex), mNumActiveDrops(0), mNumActiveCrystals(0)
 {
-    cObjNode_cObjNode1(((char*)splashManager), bucket);
-    splashManager->mViewIndex = (unsigned int)viewIndex;
-    splashManager->mNumActiveDrops = 0;
-    VPTR_OF(cObjNode, splashManager) = (void**)cSplashManager_vtbl;
-    splashManager->mNumActiveCrystals = 0;
-    {
-        char* entry = (char*)&splashManager->mDropList[0];
-        int i = 29;
-        do {
-            tDrop_tDrop((int*)entry);
-            i--;
-            entry += 0x3C;
-        } while (i != -1);
-    }
-    {
-        char* entry = (char*)&splashManager->mCrystalList[0];
-        int i = 29;
-        do {
-            __8tCrystal((tCrystal*)entry);
-            i--;
-            entry += 0x4C;
-        } while (i != -1);
-    }
-    splashManager->mLastCameraPositionValid = 0;
-    splashManager->mLastCameraPosition.x = 0.0f;
-    splashManager->mLastCameraPosition.y = 0.0f;
-    splashManager->mLastCameraPosition.z = 0.0f;
-    splashManager->mLastCameraPosition.w = 1.0f;
-    splashManager->mLastCameraSpeed = 0.0f;
-    splashManager->mNumSplashesToAdd = 0.0f;
-    splashManager->cSplashManager::reset();
-    return ((char*)splashManager);
+    mLastCameraPositionValid = 0;
+    mLastCameraPosition.x = 0.0f;
+    mLastCameraPosition.y = 0.0f;
+    mLastCameraPosition.z = 0.0f;
+    mLastCameraPosition.w = 1.0f;
+    mLastCameraSpeed = 0.0f;
+    mNumSplashesToAdd = 0.0f;
+    cSplashManager::reset();
 }
 #endif
 

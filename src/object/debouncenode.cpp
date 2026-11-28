@@ -22,8 +22,6 @@
 INCLUDE_ASM("object/debouncenode", cDebounceNode_cDebounceNode);
 #ifdef SKIP_ASM
 
-extern "C" void* cMoveNode_cMoveNode(void* self, void*, void*);
-extern char cDebounceNode_vtbl[];
 
 /**
  * Constructs a debounce node from a replay frame.
@@ -33,15 +31,11 @@ extern char cDebounceNode_vtbl[];
  *
  * @param bucket  update bucket
  * @param stream  the replay frame to read (On Tour cBxReplayFrame*)
- * @return self
  */
-extern "C" void* cDebounceNode_cDebounceNode(cDebounceNode* self, void* bucket, cBxReplayFrame* stream)
+cDebounceNode::cDebounceNode(int bucket, cBxReplayFrame* stream) : cMoveNode(bucket, stream)
 {
-    cMoveNode_cMoveNode(self, bucket, stream);
-    VPTR_OF(cObjNode, self) = (void**)cDebounceNode_vtbl;
-    stream->read((char*)&self->Life, 4);
-    stream->read((char*)&self->Type, 4);
-    return ((void*)self);
+    stream->read((char*)&Life, 4);
+    stream->read((char*)&Type, 4);
 }
 #endif
 
@@ -185,8 +179,6 @@ INCLUDE_ASM("object/debouncenode", cConveyorNode_cConveyorNode);
 #ifdef SKIP_ASM
 
 
-extern char cConveyorNode_vtbl[];
-extern "C" void* cInstanceNode_cInstanceNode1(void* self, void* a1, int type, void* a3);
 
 /**
  * Constructs a conveyor node (node type 0xF) for a placed instance from its make-data.
@@ -199,25 +191,21 @@ extern "C" void* cInstanceNode_cInstanceNode1(void* self, void* a1, int type, vo
  * @param bucket  update bucket the node joins
  * @param instRecord  instance record the node drives
  * @param desc  conveyor make-data (Vel, UScroll, VScroll, Rotate0..7)
- * @return self
  */
-extern "C" void* cConveyorNode_cConveyorNode(cConveyorNode* self, void* bucket, void* instRecord,
-                                             tMakeConveyorData* desc)
+cConveyorNode::cConveyorNode(int bucket, tInstanceRecord* instRecord, tMakeConveyorData* desc)
+    : cInstanceNode(bucket, ATYPE_CONVEYOR, instRecord)
 {
-    cInstanceNode_cInstanceNode1(self, bucket, 0xF, instRecord);
-    VPTR_OF(cObjNode, self) = (void**)cConveyorNode_vtbl;
-    self->Vel = desc->Vel;
+    Vel = desc->Vel;
     t2Vector uvScroll;
     uvScroll.x = desc->UScroll;
     uvScroll.y = desc->VScroll;
-    self->UVScroll = uvScroll;
-    self->UV.x = 0.0f;
-    self->UV.y = 0.0f;
+    UVScroll = uvScroll;
+    UV.x = 0.0f;
+    UV.y = 0.0f;
     for (int i = 0; i < 8; i++) {
-        self->Rotate[i] = ((int*)&desc->Rotate0)[i];
+        Rotate[i] = ((int*)&desc->Rotate0)[i];
     }
-    self->Instance->m_iFlags = (self->Instance->m_iFlags & ~2u) | 4;
-    return self;
+    Instance->m_iFlags = (Instance->m_iFlags & ~2u) | 4;
 }
 #endif
 
@@ -225,8 +213,6 @@ extern "C" void* cConveyorNode_cConveyorNode(cConveyorNode* self, void* bucket, 
 INCLUDE_ASM("object/debouncenode", cConveyorNode_cConveyorNode1);
 #ifdef SKIP_ASM
 
-extern "C" void* cInstanceNode_cInstanceNode(void* self, void*, void*);
-extern char cConveyorNode_vtbl[];
 
 /**
  * Constructs a conveyor node from a replay frame.
@@ -236,14 +222,10 @@ extern char cConveyorNode_vtbl[];
  *
  * @param bucket  update bucket, passed on to cInstanceNode_cInstanceNode
  * @param stream  replay stream to read from
- * @return self
  */
-void* cConveyorNode::cConveyorNode1(void* bucket, cBxReplayFrame* stream)
+cConveyorNode::cConveyorNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(bucket, stream)
 {
-    cInstanceNode_cInstanceNode(this, bucket, stream);
-    VPTR_OF(cObjNode, this) = (void**)cConveyorNode_vtbl;
     stream->read((char*)&Vel, 44);
-    return ((void*)this);
 }
 #endif
 
@@ -664,8 +646,6 @@ void cConveyorNode::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/debouncenode", cCounterNode_cCounterNode1);
 #ifdef SKIP_ASM
-extern "C" void* cInstanceNode_cInstanceNode1(void* self, void* a1, int type, void* a3);
-extern char cCounterNode_vtbl[];
 
 /**
  * Constructs a counter node (node type 7) for a placed instance.
@@ -676,15 +656,12 @@ extern char cCounterNode_vtbl[];
  * @param bucket  update bucket the node joins
  * @param inst  instance record the node belongs to
  * @param counterData  counter make-data (StartCount at +0x4)
- * @return self
  */
-void* cCounterNode::cCounterNode1(void* bucket, void* inst, tMakeCounterData* counterData)
+cCounterNode::cCounterNode(int bucket, tInstanceRecord* inst, tMakeCounterData* counterData)
+    : cInstanceNode(bucket, ATYPE_COUNTER, inst)
 {
-    cInstanceNode_cInstanceNode1(this, bucket, 7, inst);
-    VPTR_OF(cObjNode, this) = (void**)cCounterNode_vtbl;
     Count = (short)counterData->StartCount;
     Counted = 0;
-    return ((void*)this);
 }
 #endif
 
@@ -692,8 +669,6 @@ void* cCounterNode::cCounterNode1(void* bucket, void* inst, tMakeCounterData* co
 INCLUDE_ASM("object/debouncenode", cCounterNode_cCounterNode);
 #ifdef SKIP_ASM
 
-extern "C" void* cInstanceNode_cInstanceNode(void* self, void*, void*);
-extern char cCounterNode_vtbl[];
 
 /**
  * Constructs a counter node from a replay frame.
@@ -703,14 +678,10 @@ extern char cCounterNode_vtbl[];
  *
  * @param bucket  update bucket
  * @param stream  the replay frame to read (On Tour cBxReplayFrame*)
- * @return self
  */
-extern "C" void* cCounterNode_cCounterNode(cCounterNode* self, void* bucket, cBxReplayFrame* stream)
+cCounterNode::cCounterNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(bucket, stream)
 {
-    cInstanceNode_cInstanceNode(self, bucket, stream);
-    VPTR_OF(cObjNode, self) = (void**)cCounterNode_vtbl;
-    stream->read((char*)&self->Count, 0x8);
-    return ((void*)self);
+    stream->read((char*)&Count, 0x8);
 }
 #endif
 

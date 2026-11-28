@@ -32,6 +32,7 @@ struct cFEStateBuyAttrib : public cFEState {
     cUIMenu* pAttribMenu;           // 0x0AC [O]
 
     // Methods bound to their retail symbols by asm labels.
+    cFEStateBuyAttrib(cUIEngine* engine) __asm__("cFEStateBuyAttrib_cFEStateBuyAttrib");
     cFEStateBuyAttrib() __asm__("cFEStateBuyAttrib_cFEStateBuyAttrib1");
     void updateLevels() __asm__("cFEStateBuyAttrib_updateLevels");
     void updateCostPerLevel() __asm__("cFEStateBuyAttrib_updateCostPerLevel");

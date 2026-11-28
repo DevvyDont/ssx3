@@ -85,8 +85,9 @@ struct cDebounceNode : public cMoveNode {
 
     // Methods bound to their retail symbols by asm labels.
     virtual ~cDebounceNode();   // g++'s own symbol _$_13cDebounceNode (the retail label renamed)
-    void* cDebounceNode1(void* bucket, void* instance, tMakeDebounceData* def, void* oldNode)
+    cDebounceNode(int bucket, tInstanceRecord* instance, tMakeDebounceData* def, void* oldNode)
         __asm__("cDebounceNode_cDebounceNode1");
+    cDebounceNode(int bucket, cBxReplayFrame* stream) __asm__("cDebounceNode_cDebounceNode");
 
     // Methods bound to their retail symbols by asm labels.
     // updateNode stays a C function (cDebounceNode_updateNode): declared first, it is the vtable's key function, which

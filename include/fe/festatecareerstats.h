@@ -46,6 +46,7 @@ struct cFEStateCareerStats : public cFEState {
 
     // Methods bound to their retail symbols by asm labels.
     cFEStateCareerStats(cUIEngine* engine) __asm__("cFEStateCareerStats_cFEStateCareerStats");
+    cFEStateCareerStats() __asm__("cFEStateCareerStats_cFEStateCareerStats1");   // the engine-less copy
     void setupLayout() __asm__("cFEStateCareerStats_setupLayout");
     void setupMenuFocus(int menu) __asm__("cFEStateCareerStats_setupMenuFocus");
     void setupHighlightsList() __asm__("cFEStateCareerStats_setupHighlightsList");

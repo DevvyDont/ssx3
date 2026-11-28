@@ -578,9 +578,7 @@ void cFlagSet::readFromReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/flagset", cFlagManager_cFlagManager);
 #ifdef SKIP_ASM
-extern "C" void* cObjNode_cObjNode1(void* self, void* a1);
 extern "C" void* cFlagSet_cFlagSet(void* self);
-extern void* cFlagManager_vtbl[];
 
 
 
@@ -588,22 +586,18 @@ extern void* cFlagManager_vtbl[];
  * Constructs the flag manager object node with 15 empty flag sets and its wind at base 0.5, delta 0.25.
  *
  * @param bucket  the bucket the node belongs to
- * @return @p self
  */
-extern "C" cFlagManager* cFlagManager_cFlagManager(cFlagManager* self, void* bucket)
+cFlagManager::cFlagManager(int bucket) : cObjNode(bucket)
 {
     int i;
-    cFlagSet* elem = ((&self->mFlagSets[0]));
-    cObjNode_cObjNode1((self), bucket);
-    VPTR_OF(cObjNode, self) = cFlagManager_vtbl;
+    cFlagSet* elem = ((&mFlagSets[0]));
     for (i = 14; i != -1; i--, elem++) {
         cFlagSet_cFlagSet(elem);
     }
-    self->mWindBase = 0.5f;
-    self->mWindDelta = 0.25f;
-    self->mWindTime = 0.0f;
-    self->mCurrentWindFactor = 0.0f;
-    return (self);
+    mWindBase = 0.5f;
+    mWindDelta = 0.25f;
+    mWindTime = 0.0f;
+    mCurrentWindFactor = 0.0f;
 }
 #endif
 

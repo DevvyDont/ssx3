@@ -36,15 +36,10 @@ INCLUDE_ASM("object/movenode", cMoveNode_cMoveNode);
 #ifdef SKIP_ASM
 
 struct cMoveNode;
-void cMoveNode_addModifierBlock(cMoveNode* self);
-extern "C" void* cInstanceNode_cInstanceNode(void* self, void* a, void* stream);
 extern "C" void tModifierBlock_readFromReplayFrame(void* block, void* stream);
-extern "C" void cMoveNode_setupOverlapSystem(cMoveNode* self);
-extern char cMoveNode_vtbl[];
 
 // PORT: the unit declares cMoveNode_cMoveNode(void*) (1 arg) for its callers; the body reads a1/a2
 // (forwarded to cInstanceNode_cInstanceNode), so the 3-arg body is bound by asm label.
-void* cMoveNode_cMoveNode_3(void* self, void* a, void* stream) __asm__("cMoveNode_cMoveNode");
 
 /**
  * Recreates a moving world object from a replay frame: the instance-node part, debounce, fade and transfer
@@ -56,30 +51,25 @@ void* cMoveNode_cMoveNode_3(void* self, void* a, void* stream) __asm__("cMoveNod
  *
  * @param bucket  the bucket the node belongs to (On Tour const int bucket)
  * @param stream  the replay frame (On Tour cBxReplayFrame* data)
- * @return @p self
  */
-void* cMoveNode_cMoveNode_3(void* vself, void* bucket, void* stream)
+cMoveNode::cMoveNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(bucket, stream)
 {
-    cMoveNode* self = (cMoveNode*)vself;
     int flag;
-    cInstanceNode_cInstanceNode(self, bucket, stream);
-    self->ModifierBlock = 0;
-    VPTR_OF(cObjNode, self) = (void**)cMoveNode_vtbl;
+    ModifierBlock = 0;
     sVEntry<void(void*, void*, int)>* readEntry = &(*(sVEntry<void(void*, void*, int)>**)stream)[2];
-    readEntry->fn(vthis(stream, *readEntry), (char*)&self->Debounce, 4);
+    readEntry->fn(vthis(stream, *readEntry), (char*)&Debounce, 4);
     readEntry = &(*(sVEntry<void(void*, void*, int)>**)stream)[2];
-    readEntry->fn(vthis(stream, *readEntry), (char*)&self->Fade, 4);
+    readEntry->fn(vthis(stream, *readEntry), (char*)&Fade, 4);
     readEntry = &(*(sVEntry<void(void*, void*, int)>**)stream)[2];
-    readEntry->fn(vthis(stream, *readEntry), (char*)&self->TransferHack, 4);
+    readEntry->fn(vthis(stream, *readEntry), (char*)&TransferHack, 4);
     readEntry = &(*(sVEntry<void(void*, void*, int)>**)stream)[2];
     readEntry->fn(vthis(stream, *readEntry), &flag, 4);
     if (flag) {
-        self->addModifierBlock();
-        tModifierBlock_readFromReplayFrame(self->ModifierBlock, stream);
+        addModifierBlock();
+        tModifierBlock_readFromReplayFrame(ModifierBlock, stream);
     }
-    self->cMoveNode::setupOverlapSystem();
-    self->Flags |= 1;
-    return ((void*)self);
+    cMoveNode::setupOverlapSystem();
+    Flags |= 1;
 }
 #endif
 
@@ -1783,8 +1773,6 @@ struct sMoveFlags_6DB0 {
     unsigned int w;     // 0x8
 };
 
-extern void* cObjectNode_vtbl[];
-extern "C" void* cMoveNode_cMoveNode1(void* self, void* a1, int type, void* a3);
 
 /**
  * Constructs an object node (node type 17) for a placed instance.
@@ -1797,40 +1785,33 @@ extern "C" void* cMoveNode_cMoveNode1(void* self, void* a1, int type, void* a3);
  * @param instRecord  instance record
  * @param isSolid  solid flag
  * @param forceVisible  force the instance visible
- * @return self
  */
-extern "C" void* cObjectNode_cObjectNode(cObjectNode* self, void* bucket, void* instRecord, int isSolid, int forceVisible)
+cObjectNode::cObjectNode(int bucket, tInstanceRecord* instRecord, int isSolid, int forceVisible)
+    : cMoveNode(bucket, ATYPE_OBJECT, instRecord)
 {
-    cMoveNode_cMoveNode1(self, bucket, 17, instRecord);
-    VPTR_OF(cObjNode, self) = cObjectNode_vtbl;
-    if (forceVisible != 0 || (((sMoveFlags_6DB0*)self->Instance)->w & 3) == 3) {
-        sMoveFlags_6DB0* recordFlags = (sMoveFlags_6DB0*)self->Instance;
+    if (forceVisible != 0 || (((sMoveFlags_6DB0*)Instance)->w & 3) == 3) {
+        sMoveFlags_6DB0* recordFlags = (sMoveFlags_6DB0*)Instance;
         recordFlags->w = (recordFlags->w & ~2) | 4;
     }
     if (isSolid != 0) {
-        sMoveFlags_6DB0* recordFlags = (sMoveFlags_6DB0*)self->Instance;
+        sMoveFlags_6DB0* recordFlags = (sMoveFlags_6DB0*)Instance;
         recordFlags->w = (recordFlags->w & ~0x40) | 0x20;
     }
-    return ((void*)self);
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cObjectNode_cObjectNode1);
 #ifdef SKIP_ASM
-extern "C" void* cMoveNode_cMoveNode(void* self);
-extern void* cObjectNode_vtbl[];
 
 /**
  * Constructs an object node from a replay frame: cMoveNode_cMoveNode, then installs cObjectNode_vtbl.
  *
- * @return self
+ * @param bucket  update bucket
+ * @param stream  the replay frame, passed on to the cMoveNode replay constructor
  */
-void* cObjectNode::cObjectNode1()
+cObjectNode::cObjectNode(int bucket, cBxReplayFrame* stream) : cMoveNode(bucket, stream)
 {
-    cMoveNode_cMoveNode(this);
-    VPTR_OF(cObjNode, this) = cObjectNode_vtbl;
-    return ((void*)this);
 }
 #endif
 
@@ -2507,9 +2488,6 @@ void cAvaSplineModifier::writeToReplayFrame(cBxReplayFrame* stream)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cParticleNode_cParticleNode1);
 #ifdef SKIP_ASM
-extern "C" void* cMoveNode_cMoveNode1(void* self, void* a1, int type, void* a3);
-extern "C" void cMoveNode_transferFromOld(cMoveNode* self, cInstanceNode* a1);
-extern void* cParticleNode_vtbl[];
 
 /**
  * Constructs a particle node (node type 13) for an instance that takes over from its old node.
@@ -2521,23 +2499,18 @@ extern void* cParticleNode_vtbl[];
  * @param instRecord  instance record
  * @param particle  particle make-data
  * @param oldNode  node the instance had before
- * @return self
  */
-void* cParticleNode::cParticleNode1(void* bucket, void* instRecord, void* particle, void* oldNode)
+cParticleNode::cParticleNode(int bucket, tInstanceRecord* instRecord, void* particle, void* oldNode)
+    : cMoveNode(bucket, ATYPE_PARTICLE, instRecord)
 {
-    cMoveNode_cMoveNode1(((cMoveNode*)this), bucket, 13, instRecord);
-    VPTR_OF(cObjNode, this) = cParticleNode_vtbl;
     this->transferFromOld((cInstanceNode*)oldNode);
     this->addParticle(particle);
-    return ((cMoveNode*)this);
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cParticleNode_cParticleNode);
 #ifdef SKIP_ASM
-extern "C" void* cMoveNode_cMoveNode(void* self);
-extern void* cParticleNode_vtbl[];
 
 /**
  * Constructs a particle node: runs the cMoveNode constructor, then stores cParticleNode's vtable at +0xC.
@@ -2545,13 +2518,11 @@ extern void* cParticleNode_vtbl[];
  * On Tour's version takes a bucket and a replay frame; they pass through in their registers to
  * cMoveNode_cMoveNode().
  *
- * @return @p self
+ * @param bucket  update bucket
+ * @param stream  the replay frame, passed on to the cMoveNode replay constructor
  */
-extern "C" void* cParticleNode_cParticleNode(cParticleNode* self)
+cParticleNode::cParticleNode(int bucket, cBxReplayFrame* stream) : cMoveNode(bucket, stream)
 {
-    cMoveNode_cMoveNode(self);
-    VPTR_OF(cObjNode, self) = cParticleNode_vtbl;
-    return ((void*)self);
 }
 #endif
 

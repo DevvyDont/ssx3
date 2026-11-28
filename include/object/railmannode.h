@@ -63,7 +63,8 @@ struct cRailManNode : public cSortObjNode {
                                     //      cRailManNode_unloadSection scan it (lw 0x18 + 4i, lbu for the section byte)
 
     // Methods bound to their retail symbols by asm labels.
-    void* cRailManNode1(void* bucket) __asm__("cRailManNode_cRailManNode1");
+    cRailManNode(int bucket) __asm__("cRailManNode_cRailManNode1");
+    cRailManNode(int bucket, cBxReplayFrame* stream) __asm__("cRailManNode_cRailManNode");
     void disableRail(int idx) __asm__("cRailManNode_disableRail");
     void enableRail(int idx) __asm__("cRailManNode_enableRail");
     virtual ~cRailManNode();   // g++'s own symbol _$_12cRailManNode (the retail label renamed)

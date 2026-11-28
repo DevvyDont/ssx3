@@ -48,6 +48,7 @@ struct cSnowFall : public cObjNode {
                                         //      is the boxes' move this frame, then it is overwritten
 
     // Methods bound to their retail symbols by asm labels.
+    cSnowFall(int bucket) __asm__("cSnowFall_cSnowFall");
     virtual ~cSnowFall();   // g++'s own symbol _$_9cSnowFall (the retail label renamed)
     virtual void update() __asm__("cSnowFall_update");
     virtual void render() __asm__("cSnowFall_render");

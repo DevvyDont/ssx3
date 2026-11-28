@@ -1121,12 +1121,10 @@ void cFlexBridgeNode::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/flexbridgenode", cFlexRailNode_cFlexRailNode);
 #ifdef SKIP_ASM
-extern "C" void* cInstanceNode_cInstanceNode1(void* self, int type, void* a2, void* a3);
 extern "C" void* cSimpleTube_cSimpleTube(void* self, int n);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
-extern char cFlexRailNode_vtbl[];
 extern char str_FlexNodeMats[];
 extern char str_Tube_b[];
 
@@ -1148,24 +1146,21 @@ struct tFlexNodeMat : public t4Matrix {
  * @param nodeType  node type (20 float rail, 21 spring rail)
  * @param instRecord  rail instance record
  * @param def  rail make-data
- * @return self
  */
-extern "C" void* cFlexRailNode_cFlexRailNode(cFlexRailNode* self, void* nodeType, void* instRecord, tMakeFlexRailData* def)
+cFlexRailNode::cFlexRailNode(tObjNodeType nodeType, tInstanceRecord* instRecord, tMakeFlexRailData* def)
+    : cInstanceNode(1, nodeType, instRecord)
 {
-    cInstanceNode_cInstanceNode1(((char*)self), 1, nodeType, instRecord);
-    VPTR_OF(cObjNode, self) = (void**)cFlexRailNode_vtbl;
     int len = def->Flags;
-    self->NumNodes = 0;
-    self->RailFlags = len;
+    NumNodes = 0;
+    RailFlags = len;
     for (int i = 0; i < 8; i++) {
         if ((&def->InstId1)[i] != tResourceID::kInvalidRID) {
-            self->NumNodes += 1;
+            NumNodes += 1;
         }
     }
-    t4Matrix** segs = &self->Mats;
-    *segs = new (str_FlexNodeMats, 0x20000000, 0) tFlexNodeMat[self->NumNodes - 1];
-    self->Tube = (cSimpleTube*)cSimpleTube_cSimpleTube(cMemMan_alloc(0xC, str_Tube_b, 0x20000000, 0), self->NumNodes * 8 - 9);
-    return ((char*)self);
+    t4Matrix** segs = &Mats;
+    *segs = new (str_FlexNodeMats, 0x20000000, 0) tFlexNodeMat[NumNodes - 1];
+    Tube = (cSimpleTube*)cSimpleTube_cSimpleTube(cMemMan_alloc(0xC, str_Tube_b, 0x20000000, 0), NumNodes * 8 - 9);
 }
 #endif
 
@@ -1173,7 +1168,6 @@ extern "C" void* cFlexRailNode_cFlexRailNode(cFlexRailNode* self, void* nodeType
 INCLUDE_ASM("object/flexbridgenode", cFlexRailNode_cFlexRailNode1);
 #ifdef SKIP_ASM
 
-extern "C" void* cInstanceNode_cInstanceNode(void* self, void* a, void* stream);
 
 /**
  * Constructs the flex-rail base of a float or spring rail from a replay frame.
@@ -1184,17 +1178,13 @@ extern "C" void* cInstanceNode_cInstanceNode(void* self, void* a, void* stream);
  *
  * @param bucket  update bucket
  * @param stream  replay stream to read from
- * @return self
  */
-void* cFlexRailNode::cFlexRailNode1(void* bucket, cBxReplayFrame* stream)
+cFlexRailNode::cFlexRailNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(bucket, stream)
 {
     t4Matrix** segs = &Mats;
-    cInstanceNode_cInstanceNode(((char*)this), bucket, stream);
-    VPTR_OF(cObjNode, this) = (void**)cFlexRailNode_vtbl;
     stream->read((char*)&NumNodes, 0x30);
     *segs = new (str_FlexNodeMats, 0x20000000, 0) tFlexNodeMat[NumNodes - 1];
     Tube = (cSimpleTube*)cSimpleTube_cSimpleTube(cMemMan_alloc(0xC, str_Tube_b, 0x20000000, 0), NumNodes * 8 - 9);
-    return ((char*)this);
 }
 #endif
 

@@ -271,8 +271,7 @@ void cSpring::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/spring", cObjNode_cObjNode1);
 #ifdef SKIP_ASM
-extern "C" void cBucketMan_add(void* mgr, void* node, void* param);
-extern void* cObjNode_vtbl[16];
+extern "C" void cBucketMan_add(void* mgr, void* node, int bucket);
 extern char gBucketMan;
 
 
@@ -283,13 +282,10 @@ extern char gBucketMan;
  * of that bucket's two lists depending on the bucket's flags.
  *
  * @param bucket  bucket index (callers pass 3, 4, 6 and others)
- * @return @p self
  */
-cObjNode* cObjNode::cObjNode1(void* bucket)
+cObjNode::cObjNode(int bucket)
 {
-    (*(void**)&VPTR_OF(cObjNode, this)) = cObjNode_vtbl;
     cBucketMan_add(&gBucketMan, this, bucket);
-    return this;
 }
 #endif
 

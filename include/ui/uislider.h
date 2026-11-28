@@ -38,6 +38,7 @@ struct cUISlider : public cUIThing {
 
     // Methods bound to their retail symbols by asm labels.
     virtual ~cUISlider();   // g++'s own symbol _$_9cUISlider (the retail label renamed)
+    cUISlider(cUIScreen* pScreen, cUIThing* pParent) __asm__("cUISlider_cUISlider");
     void* cUISlider1() __asm__("cUISlider_cUISlider1");
     int getValue() __asm__("cUISlider_getValue");
     void setValue(int value) __asm__("cUISlider_setValue");
