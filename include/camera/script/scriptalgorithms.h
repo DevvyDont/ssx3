@@ -183,7 +183,8 @@ struct cScriptManualAlgorithm : public cScriptAlgorithm {
     // cScriptAlgorithm (camera/script/scriptalgorithms.h, 0x30): the vptr at 0x10:
     //   [R] cScriptManualAlgorithm_vtbl (ctor); the dtor stores cCameraAlgorithm_vtbl
     // --- cScriptManualAlgorithm
-    virtual tPose getPose();                                                        // 2 ([R] cScriptManualAlgorithm_vtbl: cScriptManualAlgorithm_getPose)
+    virtual tPose getPose()
+        __asm__("cScriptManualAlgorithm_getPose");                                                        // 2 ([R] cScriptManualAlgorithm_vtbl: cScriptManualAlgorithm_getPose)
     t4Vector Position;          // 0x30 [O]; [R] = t4vect_Origin (sq); [U] update (sq, lqc2), getPose (lqc2)
     float Roll;                 // 0x40 [O]; [R] 0 (sw $0); [U] update (swc1), getPose (lwc1)
     float Heading;              // 0x44 [O]; [R] 0; [U] update: yaw of Target - Position (swc1); getPose (lwc1)
@@ -218,7 +219,8 @@ struct cScriptPointAlgorithm : public cScriptAlgorithm {
     // cScriptAlgorithm (camera/script/scriptalgorithms.h, 0x30): the vptr at 0x10:
     //   [R] cScriptPointAlgorithm_vtbl (ctor); the dtor stores cCameraAlgorithm_vtbl
     // --- cScriptPointAlgorithm
-    virtual tPose getPose();                                                        // 2 ([R] cScriptPointAlgorithm_vtbl: cScriptPointAlgorithm_getPose)
+    virtual tPose getPose()
+        __asm__("cScriptPointAlgorithm_getPose");                                                        // 2 ([R] cScriptPointAlgorithm_vtbl: cScriptPointAlgorithm_getPose)
     t4Vector Position;          // 0x30 [O]; [R] = t4vect_Origin (sq); [U] update: Target - direction x targetDistance
                                 //      (sq); getPose (lqc2)
     float Roll;                 // 0x40 [O]; [R] 0; [U] update (swc1), getPose (lwc1)
@@ -252,7 +254,8 @@ struct cScriptTargetAlgorithm : public cScriptAlgorithm {
     // cScriptAlgorithm (camera/script/scriptalgorithms.h, 0x30): the vptr at 0x10:
     //   [R] cScriptTargetAlgorithm_vtbl (ctor); the dtor stores cCameraAlgorithm_vtbl
     // --- cScriptTargetAlgorithm
-    virtual tPose getPose();                                                        // 2 ([R] cScriptTargetAlgorithm_vtbl: cScriptTargetAlgorithm_getPose)
+    virtual tPose getPose()
+        __asm__("cScriptTargetAlgorithm_getPose");                                                        // 2 ([R] cScriptTargetAlgorithm_vtbl: cScriptTargetAlgorithm_getPose)
     t4Vector Position;          // 0x30 [O]; [R] = t4vect_Origin (sq); [U] update keeps .w (lwc1 +0x3C), stores the
                                 //      transformed position (sq); getPose (lqc2)
     float Roll;                 // 0x40 [O]; [R] 0; [U] update (swc1), getPose (lwc1)

@@ -16,6 +16,7 @@
 //   [U] the update / get functions.
 
 #include "layout.h"
+#include "bx/math3d.h"
 
 struct cCameraJitterer {
     float OldRandomSideJitter;      // 0x00 [O]; [R] = 0 (sw); [U] updatePositionalJitter copies RandomSideJitter here;
@@ -39,6 +40,7 @@ struct cCameraJitterer {
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cCameraJitterer();
+    t4Vector getPositionalJitter(float heading, float pitch) __asm__("cCameraJitterer_getPositionalJitter");
 };
 
 CHECK_OFFSET(cCameraJitterer, OldRandomSideJitter, 0x00);

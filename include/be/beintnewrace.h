@@ -1,5 +1,6 @@
 #ifndef BE_BEINTNEWRACE_H
 #define BE_BEINTNEWRACE_H
+#pragma interface
 
 // cBERaceDB: the settings of the race being set up / run - the rider slot maps, how many riders, humans, mission
 // riders and AI riders, the location, race time and the game mode / path / event bytes. It is not allocated: the one
@@ -102,6 +103,7 @@ struct cBENewRaceInterface : public cBEInterface {
     //       cBENetworkInterface_setSyncData
 
     // Methods bound to their retail symbols by asm labels.
+    cBENewRaceInterface() __asm__("cBENewRaceInterface_cBENewRaceInterface");
     void setRaceTime(int raceTime) __asm__("cBENewRaceInterface_setRaceTime");
     void setLocationID(int locationIndex) __asm__("cBENewRaceInterface_setLocationID");
     void setNextLocationID(int nextLocation) __asm__("cBENewRaceInterface_setNextLocationID");
@@ -144,6 +146,7 @@ struct cBENewRaceInterface : public cBEInterface {
 };
 
 CHECK_SIZE(cBENewRaceInterface, 0x10);
+__asm__("_vt$19cBENewRaceInterface = cBENewRaceInterface_vtbl");   // g++'s name for the retail vtable
 
 // The one new-race interface (On Tour: cBENewRaceInterface::instance), created by cBENewRaceInterface_getThis.
 extern cBENewRaceInterface* cBENewRaceInterface_instance;

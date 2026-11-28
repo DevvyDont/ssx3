@@ -49,6 +49,8 @@ struct cOVState_HEAT_STANDINGS : public cOVState {
     // cOVState (fe/ovstate.h, 0x9C)
 
     // Methods bound to their retail symbols by asm labels.
+    cOVState_HEAT_STANDINGS(cUIEngine* engine, tOVStateEnum overlayId)
+        __asm__("cOVState_HEAT_STANDINGS_cOVState_HEAT_STANDINGS");
     virtual ~cOVState_HEAT_STANDINGS();   // g++'s own symbol _$_23cOVState_HEAT_STANDINGS (the retail label renamed)
     virtual void onCreateScreen() __asm__("cOVState_HEAT_STANDINGS_onCreateScreen");
     virtual bool onInputBegin(cUIInput* input) __asm__("cOVState_HEAT_STANDINGS_onInputBegin");
@@ -79,6 +81,8 @@ struct cOVState_FINAL_STANDINGS : public cOVState {
                                      //       (lw/sw: a word, as retail bools are)
 
     // Methods bound to their retail symbols by asm labels.
+    cOVState_FINAL_STANDINGS(cUIEngine* engine, tOVStateEnum overlayId)
+        __asm__("cOVState_FINAL_STANDINGS_cOVState_FINAL_STANDINGS");
     virtual ~cOVState_FINAL_STANDINGS();   // g++'s own symbol _$_24cOVState_FINAL_STANDINGS (the retail label renamed)
     virtual void onCreateScreen() __asm__("cOVState_FINAL_STANDINGS_onCreateScreen");
     virtual void onWidgetCreate(cUIThing* menu) __asm__("cOVState_FINAL_STANDINGS_onWidgetCreate");
@@ -116,6 +120,8 @@ struct cOVState_RACE_FINISHOV : public cOVState {
                                      //       same store of 1 in its ctor and the same handleEvent
 
     // Methods bound to their retail symbols by asm labels.
+    cOVState_RACE_FINISHOV(cUIEngine* engine, tOVStateEnum overlayId)
+        __asm__("cOVState_RACE_FINISHOV_cOVState_RACE_FINISHOV");
     virtual ~cOVState_RACE_FINISHOV();   // g++'s own symbol _$_22cOVState_RACE_FINISHOV (the retail label renamed)
     virtual void onCreateScreen() __asm__("cOVState_RACE_FINISHOV_onCreateScreen");
     virtual void onUpdate() __asm__("cOVState_RACE_FINISHOV_onUpdate");
@@ -151,6 +157,8 @@ struct cOVState_BASSSP_QUAL_FINISHOV : public cOVState {
                                      //       same store of 1 in its ctor and the same handleEvent
 
     // Methods bound to their retail symbols by asm labels.
+    cOVState_BASSSP_QUAL_FINISHOV(cUIEngine* engine, tOVStateEnum overlayId)
+        __asm__("cOVState_BASSSP_QUAL_FINISHOV_cOVState_BASSSP_QUAL_FINISHOV");
     // g++'s own symbol _$_29cOVState_BASSSP_QUAL_FINISHOV (the retail label renamed)
     virtual ~cOVState_BASSSP_QUAL_FINISHOV();
     virtual void onCreateScreen() __asm__("cOVState_BASSSP_QUAL_FINISHOV_onCreateScreen");
@@ -180,6 +188,8 @@ struct cOVState_TOURNAMENT_STANDINGS : public cOVState {
     // cOVState (fe/ovstate.h, 0x9C)
 
     // Methods bound to their retail symbols by asm labels.
+    cOVState_TOURNAMENT_STANDINGS(cUIEngine* engine, tOVStateEnum overlayId)
+        __asm__("cOVState_TOURNAMENT_STANDINGS_cOVState_TOURNAMENT_STANDINGS");
     // g++'s own symbol _$_29cOVState_TOURNAMENT_STANDINGS (the retail label renamed)
     virtual ~cOVState_TOURNAMENT_STANDINGS();
     virtual void onCreateScreen() __asm__("cOVState_TOURNAMENT_STANDINGS_onCreateScreen");

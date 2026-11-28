@@ -1694,14 +1694,13 @@ extern "C" void cDynamicMemMan_malloc_consolidate(cDynamicMemMan* ms, malloc_sta
  * Counts the fast bins and walks every regular bin; unlike dlmalloc it stops a bin walk early when the links loop back
  * on themselves. A state with no top yet is set up first (cDynamicMemMan_malloc_consolidate). The structure is returned by value.
  *
- * @param ms  the heap manager; its first word points to the malloc state
  * @return the statistics
  */
-extern "C" mallinfo cDynamicMemMan_dlmallinfo(cDynamicMemMan* ms)
+mallinfo cDynamicMemMan::dlmallinfo()
 {
     // ORIGINAL-PTR: dlmalloc 2.7's bin_at: each bin is a fake chunk 8 bytes before its bins[] pair, so its fd / bk
     // land on the pair; the bins are walked in 8-byte steps (a byte heap)
-    malloc_state* av = *(malloc_state**)ms;
+    malloc_state* av = *(malloc_state**)this;
     mallinfo mi;
     int i;
     malloc_chunk* binHead;
@@ -1712,7 +1711,7 @@ extern "C" mallinfo cDynamicMemMan_dlmallinfo(cDynamicMemMan* ms)
     int nfastblocks;
 
     if (av->top == 0) {
-        ms->malloc_consolidate((malloc_state*)av);
+        malloc_consolidate((malloc_state*)av);
     }
 
     avail = av->top->size & ~3U;

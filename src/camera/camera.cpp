@@ -1484,10 +1484,9 @@ INCLUDE_ASM("camera/camera", cRiderCameraTarget_getLean__FPv);
  *
  * @return the lean value
  */
-float cRiderCameraTarget_getLean(void* vself)
+float cRiderCameraTarget::getLean() const
 {
-    cRiderCameraTarget* self = (cRiderCameraTarget*)vself;
-    return self->Rider->mSlewed[0].cur;
+    return Rider->mSlewed[0].cur;
 }
 #endif
 
@@ -2427,22 +2426,21 @@ static inline t4VectorJitter Cross_00160228(const t4VectorJitter& a, const t4Vec
  * side, and returns (side * sx + up * sy) * FocusJitterFactor * 10, where k = CurrFocusJitterTime / FocusJitterTime,
  * sx = k * (RandomSideJitter - OldRandomSideJitter) and sy = k * (RandomUpJitter - OldRandomUpJitter).
  *
- * @param jitterer  the jitterer
  * @param heading  the view heading (radians)
  * @param pitch  the view pitch (radians)
  * @return the offset (w = 0)
  */
-extern "C" t4Vector cCameraJitterer_getPositionalJitter(cCameraJitterer* jitterer, float heading, float pitch)
+t4Vector cCameraJitterer::getPositionalJitter(float heading, float pitch)
 {
     float zero = 0.0f;
-    if (jitterer->FocusJitterFactor == zero) return t4vect_Zero;
+    if (FocusJitterFactor == zero) return t4vect_Zero;
     t4VectorJitter fwd(fCos(pitch) * fCos(heading), fCos(pitch) * fSin(heading), -fSin(pitch), zero);
     t4VectorJitter right(fSin(heading), -fCos(heading), zero, zero);
     t4VectorJitter up = Cross_00160228(fwd, right);
-    float k = jitterer->CurrFocusJitterTime / jitterer->FocusJitterTime;
-    float sx = k * (jitterer->RandomSideJitter - jitterer->OldRandomSideJitter);
-    float sy = k * (jitterer->RandomUpJitter - jitterer->OldRandomUpJitter);
-    float sz = jitterer->FocusJitterFactor * 10.0f;
+    float k = CurrFocusJitterTime / FocusJitterTime;
+    float sx = k * (RandomSideJitter - OldRandomSideJitter);
+    float sy = k * (RandomUpJitter - OldRandomUpJitter);
+    float sz = FocusJitterFactor * 10.0f;
     t4VectorJitter res = Scale_00160228(Add_00160228(Scale_00160228(right, sx), Scale_00160228(up, sy)), sz);
     return res;
 }

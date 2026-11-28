@@ -1,5 +1,6 @@
 #ifndef BE_BEINTSCORE_H
 #define BE_BEINTSCORE_H
+#pragma interface
 
 // cBEScoreInterface: the back end's score interface - processes a finished event for each human rider (the event
 // stats, the event's top-5 high-score table, the character's best records and medals) and keeps, per profile, the last
@@ -95,6 +96,7 @@ struct cBEScoreInterface : public cBEInterface {
                                      //       retail access to [2] (0x180-0x22F) seen
 
     // Methods bound to their retail symbols by asm labels.
+    cBEScoreInterface() __asm__("cBEScoreInterface_cBEScoreInterface");
     int isNewPersonalHighScore() __asm__("cBEScoreInterface_isNewPersonalHighScore");
     int isNewTrackHighScore() __asm__("cBEScoreInterface_isNewTrackHighScore");
     int convertRankToMedal(int rank) __asm__("cBEScoreInterface_convertRankToMedal");
@@ -112,8 +114,6 @@ struct cBEScoreInterface : public cBEInterface {
     void setBestMedalOnTrack(int rider, int locationID, int eventID, int medal)
         __asm__("cBEScoreInterface_setBestMedalOnTrack");
     signed char getCurrentHighlightLevel(int highlight) __asm__("cBEScoreInterface_getCurrentHighlightLevel__FPvi");
-    // submit stays a C function (cBEScoreInterface_submit): declared first, it is the vtable's key function, which
-    // keeps the vtable out of the units defining the other overrides
     virtual void submit() __asm__("cBEScoreInterface_submit__FPv");
     virtual void discard() __asm__("cBEScoreInterface_discard");
     virtual void writeToReplayFrame(cBxReplayFrame*) __asm__("cBEScoreInterface_writeToReplayFrame__FPv");
@@ -128,6 +128,7 @@ CHECK_OFFSET(cBEScoreInterface, bNewHighScore, 0x10);
 CHECK_OFFSET(cBEScoreInterface, mNewTrackHighScoreIndex, 0x18);
 CHECK_OFFSET(cBEScoreInterface, LastEventStats, 0x20);
 CHECK_SIZE(cBEScoreInterface, 0x230);
+__asm__("_vt$17cBEScoreInterface = cBEScoreInterface_vtbl");   // g++'s name for the retail vtable
 
 // The one score interface (On Tour: cBEScoreInterface::instance), created by cBEScoreInterface_getThis.
 extern cBEScoreInterface* cBEScoreInterface_instance;

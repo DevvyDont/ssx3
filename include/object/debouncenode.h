@@ -90,8 +90,6 @@ struct cDebounceNode : public cMoveNode {
     cDebounceNode(int bucket, cBxReplayFrame* stream) __asm__("cDebounceNode_cDebounceNode");
 
     // Methods bound to their retail symbols by asm labels.
-    // updateNode stays a C function (cDebounceNode_updateNode): declared first, it is the vtable's key function, which
-    // keeps the vtable out of the units defining the other overrides
     virtual bool updateNode() __asm__("cDebounceNode_updateNode");
     virtual void loseFocus() __asm__("cDebounceNode_loseFocus");
     virtual void expire(int check) __asm__("cDebounceNode_expire");

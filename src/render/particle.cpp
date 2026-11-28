@@ -2823,16 +2823,12 @@ INCLUDE_ASM("render/particle", cPlayerShadow_cPlayerShadow__FPv);
  * Sets mLockTexture (+0x170) to -1 and mShadowTexWidth/mShadowTexHeight (+0x174/+0x178) to 0x80, the values On Tour's
  * constructor stores at the same offsets. cRider_cRider_impl builds its mShadow with it on a 0x1A0-byte "BoaderShadow"
  * block.
- *
- * @return the constructed shadow (self)
  */
-void* cPlayerShadow_cPlayerShadow(void* vself)
+cPlayerShadow::cPlayerShadow()
 {
-    cPlayerShadow* self = (cPlayerShadow*)vself;
-    self->mLockTexture = -1;
-    self->mShadowTexWidth = 0x80;
-    self->mShadowTexHeight = 0x80;
-    return ((void*)self);
+    mLockTexture = -1;
+    mShadowTexWidth = 0x80;
+    mShadowTexHeight = 0x80;
 }
 #endif
 
@@ -3078,13 +3074,13 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_SetDisplayMode);
  *
  * @return slot 4's result (1), or 0 when no mode matches
  */
-extern "C" void* cPS2GraphicsMan_SetDisplayMode(cPS2GraphicsMan* self)
+void* cPS2GraphicsMan::SetDisplayMode()
 {
-    sVEntry<void>* vt = (sVEntry<void>*)VPTR_OF(cGraphicsMan, self);
-    int i = ((int (*)(void*))vt[123].fn)(vthis(self, vt[123]));
+    sVEntry<void>* vt = (sVEntry<void>*)VPTR_OF(cGraphicsMan, this);
+    int i = ((int (*)(void*))vt[123].fn)(vthis(this, vt[123]));
     if (i >= 0) {
-        vt = (sVEntry<void>*)VPTR_OF(cGraphicsMan, self);
-        return ((void* (*)(void*, int))vt[4].fn)(vthis(self, vt[4]), i);
+        vt = (sVEntry<void>*)VPTR_OF(cGraphicsMan, this);
+        return ((void* (*)(void*, int))vt[4].fn)(vthis(this, vt[4]), i);
     }
     return 0;
 }

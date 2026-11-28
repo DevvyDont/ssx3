@@ -117,27 +117,24 @@ INCLUDE_ASM("fe/ovstatetrophy", cHUDRadar_cHUDRadar);
 #ifdef SKIP_ASM
 extern char cHUDRadar_vtbl[];
 extern int cHUDRadar_instanceCount;
-extern "C" void cHUDRadar_calcLayout(cHUDRadar* self, tRect* a, tRect* r);
 
 /**
  * Constructs a course-progress tracker, the 0x3C-byte object at +0x8 of each cOVStateHUD1P panel.
  *
- * Installs its vtable cHUDRadar_vtbl at +0x38, lays it out over the whole 640 x 480 screen with cHUDRadar_calcLayout and counts
- * the instance in cHUDRadar_instanceCount (cHUDRadar__cHUDRadar drops the count). cOVStateHUD1P_cOVStateHUD1P and cOVStateHUD1P_cOVStateHUD1P1 call it.
- *
- * @return @p self
+ * Installs its vtable cHUDRadar_vtbl at +0x38, lays it out over the whole 640 x 480 screen with calcLayout and
+ * counts the instance in cHUDRadar_instanceCount (cHUDRadar__cHUDRadar drops the count). Both cOVStateHUD1P
+ * constructors build their two mRiderInfo members' radars with it.
  */
-extern "C" void* cHUDRadar_cHUDRadar(cHUDRadar* self)
+cHUDRadar::cHUDRadar()
 {
     tRect screenRect;
-    self->mVtbl = (void**)cHUDRadar_vtbl;
+    mVtbl = (void**)cHUDRadar_vtbl;
     screenRect.X = 0.0f;
     screenRect.Y = 0.0f;
     screenRect.W = 640.0f;
     screenRect.H = 480.0f;
-    self->calcLayout(&screenRect, &screenRect);
+    calcLayout(&screenRect, &screenRect);
     cHUDRadar_instanceCount++;
-    return ((void*)self);
 }
 #endif
 

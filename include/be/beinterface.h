@@ -1,14 +1,15 @@
 #ifndef BE_BEINTERFACE_H
 #define BE_BEINTERFACE_H
+#pragma interface
 
 // cBEInterface: the base of every back-end interface (cBENewPlayerInterface, cBEMissionInterface, cBEOptionInterface,
 // BEBoltInt, ...). cBE::getInterface(kind) (cBE_getInterface__Fv) hands one out by kind through the current
 // cBEState; callers that only submit or discard it hold it as a cBEInterface*: `iface->submit()`.
 //
 // A real polymorphic class: three bools, then the vptr. ee-gcc 2.95.3 puts the vptr after the own data of the class
-// that declares the first virtual, so it lands at 0xC; nothing defines a member here, so no vtable or type_info is
-// emitted. The interfaces' own headers (be/beint*.h) stay flat (their bools and `mVtbl` written out at the same
-// offsets); their getThis functions store the vtables.
+// that declares the first virtual, so it lands at 0xC; under `#pragma interface` no vtable or type_info is emitted
+// (the interfaces' headers bind g++'s vtable names to the retail vtables with equates). The interfaces (be/beint*.h)
+// derive from it; their getThis functions store the vtables themselves.
 // Evidence:
 //   [R] every interface's getThis allocates 0x10 + its own data and stores its vtable at 0xC; cBEInterface_vtbl
 //       (4 slots, no destructor): cBEInterface_submit, _discard, _writeToReplayFrame, _readFromReplayFrame (all
@@ -38,7 +39,7 @@ public:
     int bDataChanged;                                            // 0x004 [O] bool; no retail access seen
     int bIsActive;                                               // 0x008 [O] bool; [R] the getThis functions set 0
     // 0x00C: the vptr. Slots [R] cBEInterface_vtbl, names and order [O]:
-    virtual void submit();                                       // slot 1 cBEInterface_submit (empty)
+    virtual void submit() __asm__("cBEInterface_submit__FPv");   // slot 1 cBEInterface_submit (empty)
     virtual void discard() __asm__("cBEInterface_discard__FPv"); // slot 2 cBEInterface_discard (empty)
     virtual void writeToReplayFrame(cBxReplayFrame* data)
         __asm__("cBEInterface_writeToReplayFrame__FPv");       // slot 3 cBEInterface_writeToReplayFrame (empty)

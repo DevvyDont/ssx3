@@ -706,19 +706,19 @@ extern int kAnimIDInvalid;
  * @return the first 0x50-byte blend state (On Tour tAnimBlendFrame)
  */
 // Samples anim at time t on a scratch sequencer and returns the first resulting state.
-extern "C" tAnimBlendFrame cRiderAnimBase_getAIAnimFrame(cRiderAnimBase* self, int anim, int animid, float startFrameTime)
+tAnimBlendFrame cRiderAnimBase::getAIAnimFrame(int anim, int animid, float startFrameTime)
 {
     tAnimBlendFrame states[0x40];
     cAnimSequencer seq;
     cAnimSequencer_init(&seq);
     if (animid == kAnimIDInvalid)
     {
-        sVEntry<int(void*, int)>* vt = (sVEntry<int(void*, int)>*)self->mVtbl;
+        sVEntry<int(void*, int)>* vt = (sVEntry<int(void*, int)>*)mVtbl;
         // GameAnimMap + gad, not GameAnimMap[gad]: the subscript puts the base first in the addu (retail: index
         // first).
-        animid = *(cGameAnimMap_TheGameAnimMap->GameAnimMap + vt[4].fn(vthis(self, vt[4]), anim));
+        animid = *(cGameAnimMap_TheGameAnimMap->GameAnimMap + vt[4].fn(vthis(this, vt[4]), anim));
     }
-    self->onInput(&seq, anim, animid, 1, 0, 0.0f);
+    onInput(&seq, anim, animid, 1, 0, 0.0f);
     cAnimSequence_setSubAnimTime(cAnimSequencer_getSequence(&seq, 0), 0, startFrameTime);
     cAnimSequencer_getAnimBlendFrames(&seq, (tAnimBlendFrame*)states, 0x40);
     cAnimSequencer_expireAll(&seq);

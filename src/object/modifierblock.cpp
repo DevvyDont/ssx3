@@ -1131,14 +1131,10 @@ INCLUDE_ASM("object/modifierblock", cSpring_cSpring__FPv);
 #ifdef SKIP_ASM
 /**
  * Constructs a spring with no node array (Nodes, +0x24, = 0).
- *
- * @return self
  */
-void* cSpring_cSpring(void* vself)
+cSpring::cSpring()
 {
-    cSpring* self = (cSpring*)vself;
-    self->Nodes = 0;
-    return ((void*)self);
+    Nodes = 0;
 }
 #endif
 
@@ -1198,24 +1194,19 @@ void cSpring::setupSpring(tSpringData* sdata, float len)
 //100%
 INCLUDE_ASM("object/modifierblock", cSpring_cSpring1);
 #ifdef SKIP_ASM
-
-extern "C" void cSpring_setupNodes(void* self);
-
 /**
  * Constructs a spring from a replay frame.
  *
- * Reads the 36-byte spring header (node count first) through the stream's read slot (vtable entry 2), allocates the
- * nodes (cSpring_setupNodes) and reads count * 80 bytes into Nodes (+0x24).
+ * Reads the 36-byte spring header (Width first) through the stream's read slot (vtable entry 2), allocates the
+ * nodes (setupNodes) and reads Width * 80 bytes into Nodes (+0x24).
  *
  * @param stream  replay stream to read from
- * @return self
  */
-void* cSpring::cSpring1(cBxReplayFrame* stream)
+cSpring::cSpring(cBxReplayFrame* stream)
 {
     stream->read((char*)this, 36);
-    cSpring_setupNodes(this);
-    stream->read((char*)Nodes, *(int*)this * 80);
-    return ((void*)this);
+    setupNodes();
+    stream->read((char*)Nodes, Width * 80);
 }
 #endif
 

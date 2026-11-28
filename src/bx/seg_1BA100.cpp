@@ -3763,283 +3763,231 @@ extern "C" int tWPInGameData_PointRate(void) {
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_MusicTrigger_tWPInGameData_MusicTrigger);
 #ifdef SKIP_ASM
-extern char tWPInGameData_MusicTrigger_vtbl[];
 /**
- * Constructs a tWPInGameData_MusicTrigger: vtable tWPInGameData_MusicTrigger_vtbl, m_wpTravelDistance -99999.0f (no position yet), and
- * m_Type, m_lastType, m_Value and m_lastValue -1.
- *
- * @param musicTrigger  the object (0x18 bytes; cWorldPainterQuery_cWorldPainterQuery allocates it with tag
- *              "tWPIGD_MusicTrigger")
- * @return @p musicTrigger
+ * Constructs a tWPInGameData_MusicTrigger: m_wpTravelDistance -99999.0f (no position yet), and m_Type, m_lastType,
+ * m_Value and m_lastValue -1. Size 0x18 bytes; cWorldPainterQuery_cWorldPainterQuery allocates it with tag
+ * "tWPIGD_MusicTrigger".
  */
-extern "C" void *tWPInGameData_MusicTrigger_tWPInGameData_MusicTrigger(tWPInGameData_MusicTrigger* musicTrigger) {
-    VPTR_OF(tWPInGameData, musicTrigger) = (void**)tWPInGameData_MusicTrigger_vtbl;
-    musicTrigger->m_wpTravelDistance = -99999.0f;
-    musicTrigger->m_lastType = -1;
-    musicTrigger->m_Type = -1;
-    musicTrigger->m_lastValue = -1;
-    musicTrigger->m_Value = -1;
-    return ((void*)musicTrigger);
+tWPInGameData_MusicTrigger::tWPInGameData_MusicTrigger()
+{
+    m_wpTravelDistance = -99999.0f;
+    m_lastType = -1;
+    m_Type = -1;
+    m_lastValue = -1;
+    m_Value = -1;
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Mix_tWPInGameData_Mix);
 #ifdef SKIP_ASM
-extern char tWPInGameData_Mix_vtbl[];
 /**
- * Constructs a tWPInGameData_Mix: vtable tWPInGameData_Mix_vtbl, m_wpTravelDistance -99999.0f (no position yet), and m_MixPreset
- * and m_lastMixPreset -1.
- *
- * @param mix  the object (0x10 bytes; cWorldPainterQuery_cWorldPainterQuery allocates it with tag "tWPIGD_Mix")
- * @return @p mix
+ * Constructs a tWPInGameData_Mix: m_wpTravelDistance -99999.0f (no position yet), and m_MixPreset and m_lastMixPreset
+ * -1. Size 0x10 bytes; cWorldPainterQuery_cWorldPainterQuery allocates it with tag "tWPIGD_Mix".
  */
-extern "C" void *tWPInGameData_Mix_tWPInGameData_Mix(tWPInGameData_Mix* mix) {
-    VPTR_OF(tWPInGameData, mix) = (void**)tWPInGameData_Mix_vtbl;
-    mix->m_wpTravelDistance = -99999.0f;
-    mix->m_lastMixPreset = -1;
-    mix->m_MixPreset = -1;
-    return ((void*)mix);
+tWPInGameData_Mix::tWPInGameData_Mix()
+{
+    m_wpTravelDistance = -99999.0f;
+    m_lastMixPreset = -1;
+    m_MixPreset = -1;
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Ambience_tWPInGameData_Ambience);
 #ifdef SKIP_ASM
-extern char tWPInGameData_Ambience_vtbl[];
 /**
- * Constructs a tWPInGameData_Ambience: vtable tWPInGameData_Ambience_vtbl, m_wpTravelDistance -99999.0f (no position yet), and m_BankID
- * and m_lastBankID -1.
- *
- * @param ambience  the object (0x10 bytes; cWorldPainterQuery_cWorldPainterQuery allocates it with tag "tWPIGD_Ambience")
- * @return @p ambience
+ * Constructs a tWPInGameData_Ambience: m_wpTravelDistance -99999.0f (no position yet), and m_BankID and m_lastBankID
+ * -1. Size 0x10 bytes; cWorldPainterQuery_cWorldPainterQuery allocates it with tag "tWPIGD_Ambience".
  */
-extern "C" void *tWPInGameData_Ambience_tWPInGameData_Ambience(tWPInGameData_Ambience* ambience) {
-    VPTR_OF(tWPInGameData, ambience) = (void**)tWPInGameData_Ambience_vtbl;
-    ambience->m_wpTravelDistance = -99999.0f;
-    ambience->m_lastBankID = -1;
-    ambience->m_BankID = -1;
-    return ((void*)ambience);
+tWPInGameData_Ambience::tWPInGameData_Ambience()
+{
+    m_wpTravelDistance = -99999.0f;
+    m_lastBankID = -1;
+    m_BankID = -1;
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Speech_tWPInGameData_Speech);
 #ifdef SKIP_ASM
-extern char tWPInGameData_Speech_vtbl[];
 /**
- * Constructs a tWPInGameData_Speech: vtable tWPInGameData_Speech_vtbl, m_wpTravelDistance -99999.0f (no position yet), and m_SpeechID
- * and m_lastSpeechID -1.
- *
- * @param speech  the object (0x10 bytes; cWorldPainterQuery_cWorldPainterQuery allocates it with tag "tWPIGD_Speech")
- * @return @p speech
+ * Constructs a tWPInGameData_Speech: m_wpTravelDistance -99999.0f (no position yet), and m_SpeechID and m_lastSpeechID
+ * -1. Size 0x10 bytes; cWorldPainterQuery_cWorldPainterQuery allocates it with tag "tWPIGD_Speech".
  */
-extern "C" void *tWPInGameData_Speech_tWPInGameData_Speech(tWPInGameData_Speech* speech) {
-    VPTR_OF(tWPInGameData, speech) = (void**)tWPInGameData_Speech_vtbl;
-    speech->m_wpTravelDistance = -99999.0f;
-    speech->m_lastSpeechID = -1;
-    speech->m_SpeechID = -1;
-    return ((void*)speech);
+tWPInGameData_Speech::tWPInGameData_Speech()
+{
+    m_wpTravelDistance = -99999.0f;
+    m_lastSpeechID = -1;
+    m_SpeechID = -1;
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Camera_tWPInGameData_Camera);
 #ifdef SKIP_ASM
-extern char tWPInGameData_Camera_vtbl[];
 /**
- * Constructs a tWPInGameData_Camera: vtable tWPInGameData_Camera_vtbl, m_wpTravelDistance -99999.0f (no position yet), and
- * m_DrawDistance and m_lastDrawDistance 30000.0f.
- *
- * @param camera  the object (0x10 bytes; cWorldPainterQuery_cWorldPainterQuery allocates it with tag "tWPIGD_Camera")
- * @return @p camera
+ * Constructs a tWPInGameData_Camera: m_wpTravelDistance -99999.0f (no position yet), and m_DrawDistance and
+ * m_lastDrawDistance 30000.0f. Size 0x10 bytes; cWorldPainterQuery_cWorldPainterQuery allocates it with tag
+ * "tWPIGD_Camera".
  */
-extern "C" void *tWPInGameData_Camera_tWPInGameData_Camera(tWPInGameData_Camera* camera) {
-    VPTR_OF(tWPInGameData, camera) = (void**)tWPInGameData_Camera_vtbl;
-    camera->m_lastDrawDistance = 30000.0f;
-    camera->m_wpTravelDistance = -99999.0f;
-    camera->m_DrawDistance = 30000.0f;
-    return ((void*)camera);
+tWPInGameData_Camera::tWPInGameData_Camera()
+{
+    m_lastDrawDistance = 30000.0f;
+    m_wpTravelDistance = -99999.0f;
+    m_DrawDistance = 30000.0f;
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Fog_tWPInGameData_Fog);
 #ifdef SKIP_ASM
-extern char tWPInGameData_Fog_vtbl[];
 /**
- * Constructs a tWPInGameData_Fog: vtable tWPInGameData_Fog_vtbl, m_wpTravelDistance -99999.0f (no position yet), and both the
- * current and the last values of m_FogDensity (0), m_FogNear (3000), m_FogFar (30000) and the fog colour (0.43, 0.55,
- * 0.71).
- *
- * @param fog  the object (0x38 bytes; cWorldPainterQuery_cWorldPainterQuery allocates it with tag "tWPIGD_Fog")
- * @return @p fog
+ * Constructs a tWPInGameData_Fog: m_wpTravelDistance -99999.0f (no position yet), and both the current and the last
+ * values of m_FogDensity (0), m_FogNear (3000), m_FogFar (30000) and the fog colour (0.43, 0.55, 0.71). Size 0x38
+ * bytes; cWorldPainterQuery_cWorldPainterQuery allocates it with tag "tWPIGD_Fog".
  */
-extern "C" void *tWPInGameData_Fog_tWPInGameData_Fog(tWPInGameData_Fog* fog) {
+tWPInGameData_Fog::tWPInGameData_Fog()
+{
     float zero = 0.0f;
     float fogNear = 3000.0f, fogFar = 30000.0f, fogRed = 0.43f, fogGreen = 0.55f, fogBlue = 0.71f;
-    VPTR_OF(tWPInGameData, fog) = (void**)((int*)tWPInGameData_Fog_vtbl);
-    fog->m_wpTravelDistance = -99999.0f;
-    fog->m_lastFogDensity = zero;
-    fog->m_lastFogNear = fogNear;
-    fog->m_lastFogFar = fogFar;
-    fog->m_lastFogColourR = fogRed;
-    fog->m_lastFogColourG = fogGreen;
-    fog->m_lastFogColourB = fogBlue;
-    fog->m_FogDensity = zero;
-    fog->m_FogNear = fogNear;
-    fog->m_FogFar = fogFar;
-    fog->m_FogColourR = fogRed;
-    fog->m_FogColourG = fogGreen;
-    fog->m_FogColourB = fogBlue;
-    return ((void*)fog);
+    m_wpTravelDistance = -99999.0f;
+    m_lastFogDensity = zero;
+    m_lastFogNear = fogNear;
+    m_lastFogFar = fogFar;
+    m_lastFogColourR = fogRed;
+    m_lastFogColourG = fogGreen;
+    m_lastFogColourB = fogBlue;
+    m_FogDensity = zero;
+    m_FogNear = fogNear;
+    m_FogFar = fogFar;
+    m_FogColourR = fogRed;
+    m_FogColourG = fogGreen;
+    m_FogColourB = fogBlue;
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_LightGlow_tWPInGameData_LightGlow);
 #ifdef SKIP_ASM
-extern char tWPInGameData_LightGlow_vtbl[];
 /**
  * Constructs the blended light-glow values with their defaults.
  *
- * Stores the vtable tWPInGameData_LightGlow_vtbl and -99999 in m_wpTravelDistance; sets the cutoff, cutoff scale, copy, source and
- * frame intensities (and their m_last copies) to 1, and m_LightGlowBlend2 / m_LightGlowBlend3 (and lasts) to 0.
- *
- * @return @p self
+ * Stores -99999 in m_wpTravelDistance; sets the cutoff, cutoff scale, copy, source and frame intensities (and their
+ * m_last copies) to 1, and m_LightGlowBlend2 / m_LightGlowBlend3 (and lasts) to 0.
  */
-extern "C" void *tWPInGameData_LightGlow_tWPInGameData_LightGlow(tWPInGameData_LightGlow* self) {
+tWPInGameData_LightGlow::tWPInGameData_LightGlow()
+{
     float one = 1.0f, zeroF = 0.0f;
-    float *floats = (float*)self;
-    floats[0] = -99999.0f;
-    VPTR_OF(tWPInGameData, self) = (void**)tWPInGameData_LightGlow_vtbl;
-    floats[3] = one;
-    floats[2] = one;
-    floats[5] = one;
-    floats[4] = one;
-    floats[7] = one;
-    floats[6] = one;
-    floats[9] = one;
-    floats[8] = one;
-    floats[11] = one;
-    floats[10] = one;
-    floats[13] = zeroF;
-    floats[12] = zeroF;
-    floats[15] = zeroF;
-    floats[14] = zeroF;
-    return ((void*)self);
+    m_wpTravelDistance = -99999.0f;
+    m_lastLightGlowCutoff = one;
+    m_LightGlowCutoff = one;
+    m_lastLightGlowCutoffScale = one;
+    m_LightGlowCutoffScale = one;
+    m_lastLightGlowCopyIntensity = one;
+    m_LightGlowCopyIntensity = one;
+    m_lastLightGlowSourceIntensity = one;
+    m_LightGlowSourceIntensity = one;
+    m_lastLightGlowFrameIntensity = one;
+    m_LightGlowFrameIntensity = one;
+    m_lastLightGlowBlend2 = zeroF;
+    m_LightGlowBlend2 = zeroF;
+    m_lastLightGlowBlend3 = zeroF;
+    m_LightGlowBlend3 = zeroF;
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_ScreenTint_tWPInGameData_ScreenTint);
 #ifdef SKIP_ASM
-extern char tWPInGameData_ScreenTint_vtbl[];
 /**
  * Constructs the blended screen-tint values with their defaults: scale RGB 1, offset RGB 0.
  *
- * Stores the vtable tWPInGameData_ScreenTint_vtbl and -99999 in m_wpTravelDistance; each m_last copy gets the same default.
- *
- * @return @p self
+ * Stores -99999 in m_wpTravelDistance; each m_last copy gets the same default.
  */
-extern "C" void *tWPInGameData_ScreenTint_tWPInGameData_ScreenTint(tWPInGameData_ScreenTint* self) {
+tWPInGameData_ScreenTint::tWPInGameData_ScreenTint()
+{
     float one = 1.0f, zeroF = 0.0f;
-    float *floats = (float*)self;
-    floats[0] = -99999.0f;
-    VPTR_OF(tWPInGameData, self) = (void**)tWPInGameData_ScreenTint_vtbl;
-    floats[3] = one;
-    floats[2] = one;
-    floats[5] = one;
-    floats[4] = one;
-    floats[7] = one;
-    floats[6] = one;
-    floats[9] = zeroF;
-    floats[8] = zeroF;
-    floats[11] = zeroF;
-    floats[10] = zeroF;
-    floats[13] = zeroF;
-    floats[12] = zeroF;
-    return ((void*)self);
+    m_wpTravelDistance = -99999.0f;
+    m_lastScreenTintScaleR = one;
+    m_ScreenTintScaleR = one;
+    m_lastScreenTintScaleG = one;
+    m_ScreenTintScaleG = one;
+    m_lastScreenTintScaleB = one;
+    m_ScreenTintScaleB = one;
+    m_lastScreenTintOffsetR = zeroF;
+    m_ScreenTintOffsetR = zeroF;
+    m_lastScreenTintOffsetG = zeroF;
+    m_ScreenTintOffsetG = zeroF;
+    m_lastScreenTintOffsetB = zeroF;
+    m_ScreenTintOffsetB = zeroF;
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_SkyBox_tWPInGameData_SkyBox);
 #ifdef SKIP_ASM
-extern char tWPInGameData_SkyBox_vtbl[];
 /**
- * Constructs a tWPInGameData_SkyBox: vtable tWPInGameData_SkyBox_vtbl, m_wpTravelDistance -99999.0f (no position yet), and
- * m_SkyBoxRotation and m_lastSkyBoxRotation 0.
- *
- * @param skyBox  the object (0x10 bytes; cWorldPainterQuery_cWorldPainterQuery allocates it with tag "tWPIGD_SkyBox")
- * @return @p skyBox
+ * Constructs a tWPInGameData_SkyBox: m_wpTravelDistance -99999.0f (no position yet), and m_SkyBoxRotation and
+ * m_lastSkyBoxRotation 0. Size 0x10 bytes; cWorldPainterQuery_cWorldPainterQuery allocates it with tag "tWPIGD_SkyBox".
  */
-extern "C" void *tWPInGameData_SkyBox_tWPInGameData_SkyBox(tWPInGameData_SkyBox* skyBox) {
+tWPInGameData_SkyBox::tWPInGameData_SkyBox()
+{
     float zero = 0.0f;
-    VPTR_OF(tWPInGameData, skyBox) = (void**)tWPInGameData_SkyBox_vtbl;
-    skyBox->m_lastSkyBoxRotation = zero;
-    skyBox->m_wpTravelDistance = -99999.0f;
-    skyBox->m_SkyBoxRotation = zero;
-    return ((void*)skyBox);
+    m_lastSkyBoxRotation = zero;
+    m_wpTravelDistance = -99999.0f;
+    m_SkyBoxRotation = zero;
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Sun_tWPInGameData_Sun);
 #ifdef SKIP_ASM
-extern char tWPInGameData_Sun_vtbl[];
 /**
  * Constructs the blended sun values with their defaults.
  *
- * Stores the vtable tWPInGameData_Sun_vtbl and -99999 in m_wpTravelDistance; pitch and yaw offsets 0, colour RGB and intensity 1,
- * m_SunType 0, lens intensity and radius 1, each m_last copy the same.
- *
- * @return @p self
+ * Stores -99999 in m_wpTravelDistance; pitch and yaw offsets 0, colour RGB and intensity 1, m_SunType 0, lens intensity
+ * and radius 1, each m_last copy the same.
  */
-extern "C" void *tWPInGameData_Sun_tWPInGameData_Sun(tWPInGameData_Sun* self) {
+tWPInGameData_Sun::tWPInGameData_Sun()
+{
     float one = 1.0f, zeroF = 0.0f;
-    self->m_wpTravelDistance = -99999.0f;
-    VPTR_OF(tWPInGameData, self) = (void**)tWPInGameData_Sun_vtbl;
-    self->m_lastSunPitchOffset = zeroF;
-    self->m_SunPitchOffset = zeroF;
-    self->m_lastSunYawOffset = zeroF;
-    self->m_SunYawOffset = zeroF;
-    self->m_lastSunColorR = one;
-    self->m_SunColorR = one;
-    self->m_lastSunColorG = one;
-    self->m_SunColorG = one;
-    self->m_lastSunColorB = one;
-    self->m_SunColorB = one;
-    self->m_lastSunIntensity = one;
-    self->m_SunIntensity = one;
-    self->m_lastSunType = 0;
-    self->m_SunType = 0;
-    self->m_lastLensIntensity = one;
-    self->m_LensIntensity = one;
-    self->m_lastSunRadius = one;
-    self->m_SunRadius = one;
-    return ((void*)self);
+    m_wpTravelDistance = -99999.0f;
+    m_lastSunPitchOffset = zeroF;
+    m_SunPitchOffset = zeroF;
+    m_lastSunYawOffset = zeroF;
+    m_SunYawOffset = zeroF;
+    m_lastSunColorR = one;
+    m_SunColorR = one;
+    m_lastSunColorG = one;
+    m_SunColorG = one;
+    m_lastSunColorB = one;
+    m_SunColorB = one;
+    m_lastSunIntensity = one;
+    m_SunIntensity = one;
+    m_lastSunType = 0;
+    m_SunType = 0;
+    m_lastLensIntensity = one;
+    m_LensIntensity = one;
+    m_lastSunRadius = one;
+    m_SunRadius = one;
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Surface_tWPInGameData_Surface);
 #ifdef SKIP_ASM
-extern char tWPInGameData_Surface_vtbl[];
 /**
- * Constructs a tWPInGameData_Surface: vtable tWPInGameData_Surface_vtbl, m_wpTravelDistance -99999.0f (no position yet), and
- * m_SnowSparkleDensity and m_lastSnowSparkleDensity 1.0f.
- *
- * @param surface  the object (0x10 bytes; cWorldPainterQuery_cWorldPainterQuery allocates it with tag "tWPIGD_Surface")
- * @return @p surface
+ * Constructs a tWPInGameData_Surface: m_wpTravelDistance -99999.0f (no position yet), and m_SnowSparkleDensity and
+ * m_lastSnowSparkleDensity 1.0f. Size 0x10 bytes; cWorldPainterQuery_cWorldPainterQuery allocates it with tag
+ * "tWPIGD_Surface".
  */
-extern "C" void *tWPInGameData_Surface_tWPInGameData_Surface(tWPInGameData_Surface* surface) {
+tWPInGameData_Surface::tWPInGameData_Surface()
+{
     float one = 1.0f;
-    VPTR_OF(tWPInGameData, surface) = (void**)tWPInGameData_Surface_vtbl;
-    surface->m_lastSnowSparkleDensity = one;
-    surface->m_wpTravelDistance = -99999.0f;
-    surface->m_SnowSparkleDensity = one;
-    return ((void*)surface);
+    m_lastSnowSparkleDensity = one;
+    m_wpTravelDistance = -99999.0f;
+    m_SnowSparkleDensity = one;
 }
 #endif
 
@@ -4047,77 +3995,68 @@ extern "C" void *tWPInGameData_Surface_tWPInGameData_Surface(tWPInGameData_Surfa
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Lighting_tWPInGameData_Lighting);
 #ifdef SKIP_ASM
 extern tWPNameField kNullNameField_2BC9B0 __asm__("kNullNameField");
-extern char tWPInGameData_Lighting_vtbl[];
 /**
- * Constructs a tWPInGameData_Lighting: vtable tWPInGameData_Lighting_vtbl, m_wpTravelDistance -99999.0f (no position yet), the four
- * irradiance names and their m_last copies (eight tWPNameFields from m_LightIrradianceName on) zeroed word by word and
- * then set to the null name kNullNameField (which the worldpainterquery static initializer func_002C0B70 zeroes), and
- * m_AmbientLightIntensityOffset 1.0f and m_RimLightIntensityOffset 0.75f (current and last).
- *
- * @param lighting  the object (0x58 bytes; cWorldPainterQuery_cWorldPainterQuery allocates it with tag "tWPIGD_Lighting")
- * @return @p lighting
+ * Constructs a tWPInGameData_Lighting: m_wpTravelDistance -99999.0f (no position yet), the four irradiance names and
+ * their m_last copies (eight tWPNameFields from m_LightIrradianceName on) zeroed word by word and then set to the null
+ * name kNullNameField (which the worldpainterquery static initializer func_002C0B70 zeroes), and
+ * m_AmbientLightIntensityOffset 1.0f and m_RimLightIntensityOffset 0.75f (current and last). Size 0x58 bytes;
+ * cWorldPainterQuery_cWorldPainterQuery allocates it with tag "tWPIGD_Lighting".
  */
-extern "C" void* tWPInGameData_Lighting_tWPInGameData_Lighting(tWPInGameData_Lighting* lighting)
+tWPInGameData_Lighting::tWPInGameData_Lighting()
 {
-    VPTR_OF(tWPInGameData, lighting) = (void**)tWPInGameData_Lighting_vtbl;
-    lighting->m_wpTravelDistance = -99999.0f;
-    ((&lighting->m_LightIrradianceName))[0].m_nameId[0] = ((&lighting->m_LightIrradianceName))[0].m_nameId[1] = 0;
-    ((&lighting->m_LightIrradianceName))[1].m_nameId[0] = ((&lighting->m_LightIrradianceName))[1].m_nameId[1] = 0;
-    ((&lighting->m_LightIrradianceName))[2].m_nameId[0] = ((&lighting->m_LightIrradianceName))[2].m_nameId[1] = 0;
-    ((&lighting->m_LightIrradianceName))[3].m_nameId[0] = ((&lighting->m_LightIrradianceName))[3].m_nameId[1] = 0;
-    ((&lighting->m_LightIrradianceName))[4].m_nameId[0] = ((&lighting->m_LightIrradianceName))[4].m_nameId[1] = 0;
-    ((&lighting->m_LightIrradianceName))[5].m_nameId[0] = ((&lighting->m_LightIrradianceName))[5].m_nameId[1] = 0;
-    ((&lighting->m_LightIrradianceName))[6].m_nameId[0] = ((&lighting->m_LightIrradianceName))[6].m_nameId[1] = 0;
-    ((&lighting->m_LightIrradianceName))[7].m_nameId[0] = ((&lighting->m_LightIrradianceName))[7].m_nameId[1] = 0;
-    { tWPNameField nullName = kNullNameField_2BC9B0; ((&lighting->m_LightIrradianceName))[0] = ((&lighting->m_LightIrradianceName))[1] = nullName; }
-    { tWPNameField nullName = kNullNameField_2BC9B0; ((&lighting->m_LightIrradianceName))[2] = ((&lighting->m_LightIrradianceName))[3] = nullName; }
-    { tWPNameField nullName = kNullNameField_2BC9B0; ((&lighting->m_LightIrradianceName))[4] = ((&lighting->m_LightIrradianceName))[5] = nullName; }
-    { tWPNameField nullName = kNullNameField_2BC9B0; ((&lighting->m_LightIrradianceName))[6] = ((&lighting->m_LightIrradianceName))[7] = nullName; }
-    lighting->m_lastAmbientLightIntensityOffset = 1.0f;
-    lighting->m_lastRimLightIntensityOffset = 0.75f;
-    lighting->m_AmbientLightIntensityOffset = 1.0f;
-    lighting->m_RimLightIntensityOffset = 0.75f;
-    return (lighting);
+    m_wpTravelDistance = -99999.0f;
+    (&m_LightIrradianceName)[0].m_nameId[0] = (&m_LightIrradianceName)[0].m_nameId[1] = 0;
+    (&m_LightIrradianceName)[1].m_nameId[0] = (&m_LightIrradianceName)[1].m_nameId[1] = 0;
+    (&m_LightIrradianceName)[2].m_nameId[0] = (&m_LightIrradianceName)[2].m_nameId[1] = 0;
+    (&m_LightIrradianceName)[3].m_nameId[0] = (&m_LightIrradianceName)[3].m_nameId[1] = 0;
+    (&m_LightIrradianceName)[4].m_nameId[0] = (&m_LightIrradianceName)[4].m_nameId[1] = 0;
+    (&m_LightIrradianceName)[5].m_nameId[0] = (&m_LightIrradianceName)[5].m_nameId[1] = 0;
+    (&m_LightIrradianceName)[6].m_nameId[0] = (&m_LightIrradianceName)[6].m_nameId[1] = 0;
+    (&m_LightIrradianceName)[7].m_nameId[0] = (&m_LightIrradianceName)[7].m_nameId[1] = 0;
+    { tWPNameField nullName = kNullNameField_2BC9B0; (&m_LightIrradianceName)[0] = (&m_LightIrradianceName)[1] = nullName; }
+    { tWPNameField nullName = kNullNameField_2BC9B0; (&m_LightIrradianceName)[2] = (&m_LightIrradianceName)[3] = nullName; }
+    { tWPNameField nullName = kNullNameField_2BC9B0; (&m_LightIrradianceName)[4] = (&m_LightIrradianceName)[5] = nullName; }
+    { tWPNameField nullName = kNullNameField_2BC9B0; (&m_LightIrradianceName)[6] = (&m_LightIrradianceName)[7] = nullName; }
+    m_lastAmbientLightIntensityOffset = 1.0f;
+    m_lastRimLightIntensityOffset = 0.75f;
+    m_AmbientLightIntensityOffset = 1.0f;
+    m_RimLightIntensityOffset = 0.75f;
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Weather_tWPInGameData_Weather);
 #ifdef SKIP_ASM
-extern char tWPInGameData_Weather_vtbl[];
 
 /**
- * Constructs a tWPInGameData_Weather: vtable tWPInGameData_Weather_vtbl, m_wpTravelDistance -99999.0f (no position yet), and both the
- * current and the last value of each weather field: m_SnowIntensity 0, m_FlakeSize 6, m_WindIntensity, m_WindRotation
- * and m_PlayerWindIntensity 0, m_Temperature 10, m_SnowFlurries and m_SnowGravityMultiplier 1, m_SnowFluffItensity,
+ * Constructs a tWPInGameData_Weather: m_wpTravelDistance -99999.0f (no position yet), and both the current and the last
+ * value of each weather field: m_SnowIntensity 0, m_FlakeSize 6, m_WindIntensity, m_WindRotation and
+ * m_PlayerWindIntensity 0, m_Temperature 10, m_SnowFlurries and m_SnowGravityMultiplier 1, m_SnowFluffItensity,
  * m_SnowFluffWindIntensity and m_LightningChance 0, the snow-flake colour (A, R, G, B) all 1, and the snow-fluff colour
- * A 0.06 with R, G, B 1. Written through raw offsets.
- *
- * @return @p self (0xA0 bytes; cWorldPainterQuery_cWorldPainterQuery allocates it with tag "tWPIGD_Weather")
+ * A 0.06 with R, G, B 1. Size 0xA0 bytes; cWorldPainterQuery_cWorldPainterQuery allocates it with tag "tWPIGD_Weather".
  */
-extern "C" void* tWPInGameData_Weather_tWPInGameData_Weather(tWPInGameData_Weather* self) {
-    VPTR_OF(tWPInGameData, self) = (void**)tWPInGameData_Weather_vtbl;
-    self->m_wpTravelDistance = -99999.0f;
-    self->m_SnowIntensity = self->m_lastSnowIntensity = 0.0f;
-    self->m_FlakeSize = self->m_lastFlakeSize = 6.0f;
-    self->m_WindIntensity = self->m_lastWindIntensity = 0.0f;
-    self->m_WindRotation = self->m_lastWindRotation = 0.0f;
-    self->m_PlayerWindIntensity = self->m_lastPlayerWindIntensity = 0.0f;
-    self->m_Temperature = self->m_lastTemperature = 10.0f;
-    self->m_SnowFlurries = self->m_lastSnowFlurries = 1.0f;
-    self->m_SnowGravityMultiplier = self->m_lastSnowGravityMultiplier = 1.0f;
-    self->m_SnowFluffItensity = self->m_lastSnowFluffItensity = 0.0f;
-    self->m_SnowFluffWindIntensity = self->m_lastSnowFluffWindIntensity = 0.0f;
-    self->m_LightningChance = self->m_lastLightningChance = 0.0f;
-    self->m_SnowFlakeColourA = self->m_lastSnowFlakeColourA = 1.0f;
-    self->m_SnowFlakeColourR = self->m_lastSnowFlakeColourR = 1.0f;
-    self->m_SnowFlakeColourG = self->m_lastSnowFlakeColourG = 1.0f;
-    self->m_SnowFlakeColourB = self->m_lastSnowFlakeColourB = 1.0f;
-    self->m_SnowFluffColourA = self->m_lastSnowFluffColourA = 0.05999999865889549f;
-    self->m_SnowFluffColourR = self->m_lastSnowFluffColourR = 1.0f;
-    self->m_SnowFluffColourG = self->m_lastSnowFluffColourG = 1.0f;
-    self->m_SnowFluffColourB = self->m_lastSnowFluffColourB = 1.0f;
-    return self;
+tWPInGameData_Weather::tWPInGameData_Weather()
+{
+    m_wpTravelDistance = -99999.0f;
+    m_SnowIntensity = m_lastSnowIntensity = 0.0f;
+    m_FlakeSize = m_lastFlakeSize = 6.0f;
+    m_WindIntensity = m_lastWindIntensity = 0.0f;
+    m_WindRotation = m_lastWindRotation = 0.0f;
+    m_PlayerWindIntensity = m_lastPlayerWindIntensity = 0.0f;
+    m_Temperature = m_lastTemperature = 10.0f;
+    m_SnowFlurries = m_lastSnowFlurries = 1.0f;
+    m_SnowGravityMultiplier = m_lastSnowGravityMultiplier = 1.0f;
+    m_SnowFluffItensity = m_lastSnowFluffItensity = 0.0f;
+    m_SnowFluffWindIntensity = m_lastSnowFluffWindIntensity = 0.0f;
+    m_LightningChance = m_lastLightningChance = 0.0f;
+    m_SnowFlakeColourA = m_lastSnowFlakeColourA = 1.0f;
+    m_SnowFlakeColourR = m_lastSnowFlakeColourR = 1.0f;
+    m_SnowFlakeColourG = m_lastSnowFlakeColourG = 1.0f;
+    m_SnowFlakeColourB = m_lastSnowFlakeColourB = 1.0f;
+    m_SnowFluffColourA = m_lastSnowFluffColourA = 0.05999999865889549f;
+    m_SnowFluffColourR = m_lastSnowFluffColourR = 1.0f;
+    m_SnowFluffColourG = m_lastSnowFluffColourG = 1.0f;
+    m_SnowFluffColourB = m_lastSnowFluffColourB = 1.0f;
 }
 #undef F_CAF8
 #endif
@@ -4125,23 +4064,19 @@ extern "C" void* tWPInGameData_Weather_tWPInGameData_Weather(tWPInGameData_Weath
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Danger_tWPInGameData_Danger);
 #ifdef SKIP_ASM
-extern char tWPInGameData_Danger_vtbl[];
 /**
- * Constructs a tWPInGameData_Danger: vtable tWPInGameData_Danger_vtbl, m_wpTravelDistance -99999.0f (no position yet), and m_Level,
- * m_lastLevel, m_PointRate and m_lastPointRate 0.
- *
- * @param danger  the object (0x18 bytes; cWorldPainterQuery_cWorldPainterQuery allocates it with tag "tWPIGD_Danger")
- * @return @p danger
+ * Constructs a tWPInGameData_Danger: m_wpTravelDistance -99999.0f (no position yet), and m_Level, m_lastLevel,
+ * m_PointRate and m_lastPointRate 0. Size 0x18 bytes; cWorldPainterQuery_cWorldPainterQuery allocates it with tag
+ * "tWPIGD_Danger".
  */
-extern "C" void *tWPInGameData_Danger_tWPInGameData_Danger(tWPInGameData_Danger* danger) {
+tWPInGameData_Danger::tWPInGameData_Danger()
+{
     float zero = 0.0f;
-    VPTR_OF(tWPInGameData, danger) = (void**)tWPInGameData_Danger_vtbl;
-    danger->m_lastLevel = 0;
-    danger->m_Level = 0;
-    danger->m_wpTravelDistance = -99999.0f;
-    danger->m_lastPointRate = zero;
-    danger->m_PointRate = zero;
-    return ((void*)danger);
+    m_lastLevel = 0;
+    m_Level = 0;
+    m_wpTravelDistance = -99999.0f;
+    m_lastPointRate = zero;
+    m_PointRate = zero;
 }
 #endif
 
@@ -5074,13 +5009,12 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_MusicTrigger_setDefaults);
  *
  * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery_reset use -99999.0f). Slot 69 of
  * tWPInGameData_MusicTrigger's vtable tWPInGameData_MusicTrigger_vtbl.
- *
- * @param musicTrigger  the in-game data
  */
-extern "C" void tWPInGameData_MusicTrigger_setDefaults(tWPInGameData_MusicTrigger* musicTrigger) {
-    musicTrigger->m_wpTravelDistance = 0.0f;
-    musicTrigger->m_Type = -1;
-    musicTrigger->m_Value = -1;
+void tWPInGameData_MusicTrigger::setDefaults()
+{
+    m_wpTravelDistance = 0.0f;
+    m_Type = -1;
+    m_Value = -1;
 }
 #endif
 
@@ -5092,12 +5026,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Mix_setDefaults);
  *
  * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery_reset use -99999.0f). Slot 69 of
  * tWPInGameData_Mix's vtable tWPInGameData_Mix_vtbl.
- *
- * @param mix  the in-game data
  */
-extern "C" void tWPInGameData_Mix_setDefaults(tWPInGameData_Mix* mix) {
-    mix->m_wpTravelDistance = 0.0f;
-    mix->m_MixPreset = -1;
+void tWPInGameData_Mix::setDefaults()
+{
+    m_wpTravelDistance = 0.0f;
+    m_MixPreset = -1;
 }
 #endif
 
@@ -5109,12 +5042,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Ambience_setDefaults);
  *
  * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery_reset use -99999.0f). Slot 69 of
  * tWPInGameData_Ambience's vtable tWPInGameData_Ambience_vtbl.
- *
- * @param ambience  the in-game data
  */
-extern "C" void tWPInGameData_Ambience_setDefaults(tWPInGameData_Ambience* ambience) {
-    ambience->m_wpTravelDistance = 0.0f;
-    ambience->m_BankID = -1;
+void tWPInGameData_Ambience::setDefaults()
+{
+    m_wpTravelDistance = 0.0f;
+    m_BankID = -1;
 }
 #endif
 
@@ -5126,12 +5058,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Speech_setDefaults);
  *
  * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery_reset use -99999.0f). Slot 69 of
  * tWPInGameData_Speech's vtable tWPInGameData_Speech_vtbl.
- *
- * @param speech  the in-game data
  */
-extern "C" void tWPInGameData_Speech_setDefaults(tWPInGameData_Speech* speech) {
-    speech->m_wpTravelDistance = 0.0f;
-    speech->m_SpeechID = -1;
+void tWPInGameData_Speech::setDefaults()
+{
+    m_wpTravelDistance = 0.0f;
+    m_SpeechID = -1;
 }
 #endif
 
@@ -5144,12 +5075,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Camera_setDefaults);
  *
  * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery_reset use -99999.0f). Slot 69 of
  * tWPInGameData_Camera's vtable tWPInGameData_Camera_vtbl.
- *
- * @param camera  the in-game data
  */
-extern "C" void tWPInGameData_Camera_setDefaults(tWPInGameData_Camera* camera) {
-    camera->m_wpTravelDistance = 0.0f;
-    camera->m_DrawDistance = 30000.0f;
+void tWPInGameData_Camera::setDefaults()
+{
+    m_wpTravelDistance = 0.0f;
+    m_DrawDistance = 30000.0f;
 }
 #endif
 
@@ -5162,17 +5092,16 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Fog_setDefaults);
  *
  * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery_reset use -99999.0f). Slot 69 of
  * tWPInGameData_Fog's vtable tWPInGameData_Fog_vtbl.
- *
- * @param fog  the in-game data
  */
-extern "C" void tWPInGameData_Fog_setDefaults(tWPInGameData_Fog* fog) {
-    fog->m_FogNear = 3000.0f;
-    fog->m_FogFar = 30000.0f;
-    fog->m_FogColourR = 0.43f;
-    fog->m_FogColourG = 0.55f;
-    fog->m_FogColourB = 0.71f;
-    fog->m_FogDensity = 0.0f;
-    fog->m_wpTravelDistance = 0.0f;
+void tWPInGameData_Fog::setDefaults()
+{
+    m_FogNear = 3000.0f;
+    m_FogFar = 30000.0f;
+    m_FogColourR = 0.43f;
+    m_FogColourG = 0.55f;
+    m_FogColourB = 0.71f;
+    m_FogDensity = 0.0f;
+    m_wpTravelDistance = 0.0f;
 }
 #endif
 
@@ -5186,18 +5115,17 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_LightGlow_setDefaults);
  *
  * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery_reset use -99999.0f). Slot 69 of
  * tWPInGameData_LightGlow's vtable tWPInGameData_LightGlow_vtbl.
- *
- * @param lightGlow  the in-game data
  */
-extern "C" void tWPInGameData_LightGlow_setDefaults(tWPInGameData_LightGlow* lightGlow) {
-    lightGlow->m_LightGlowCutoff = 1.0f;
-    lightGlow->m_LightGlowCutoffScale = 1.0f;
-    lightGlow->m_LightGlowCopyIntensity = 1.0f;
-    lightGlow->m_LightGlowSourceIntensity = 1.0f;
-    lightGlow->m_LightGlowFrameIntensity = 1.0f;
-    lightGlow->m_LightGlowBlend2 = 0.0f;
-    lightGlow->m_LightGlowBlend3 = 0.0f;
-    lightGlow->m_wpTravelDistance = 0.0f;
+void tWPInGameData_LightGlow::setDefaults()
+{
+    m_LightGlowCutoff = 1.0f;
+    m_LightGlowCutoffScale = 1.0f;
+    m_LightGlowCopyIntensity = 1.0f;
+    m_LightGlowSourceIntensity = 1.0f;
+    m_LightGlowFrameIntensity = 1.0f;
+    m_LightGlowBlend2 = 0.0f;
+    m_LightGlowBlend3 = 0.0f;
+    m_wpTravelDistance = 0.0f;
 }
 #endif
 
@@ -5210,17 +5138,16 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_ScreenTint_setDefaults);
  *
  * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery_reset use -99999.0f). Slot 69 of
  * tWPInGameData_ScreenTint's vtable tWPInGameData_ScreenTint_vtbl.
- *
- * @param screenTint  the in-game data
  */
-extern "C" void tWPInGameData_ScreenTint_setDefaults(tWPInGameData_ScreenTint* screenTint) {
-    screenTint->m_ScreenTintScaleR = 1.0f;
-    screenTint->m_ScreenTintScaleG = 1.0f;
-    screenTint->m_ScreenTintScaleB = 1.0f;
-    screenTint->m_ScreenTintOffsetR = 0.0f;
-    screenTint->m_ScreenTintOffsetG = 0.0f;
-    screenTint->m_ScreenTintOffsetB = 0.0f;
-    screenTint->m_wpTravelDistance = 0.0f;
+void tWPInGameData_ScreenTint::setDefaults()
+{
+    m_ScreenTintScaleR = 1.0f;
+    m_ScreenTintScaleG = 1.0f;
+    m_ScreenTintScaleB = 1.0f;
+    m_ScreenTintOffsetR = 0.0f;
+    m_ScreenTintOffsetG = 0.0f;
+    m_ScreenTintOffsetB = 0.0f;
+    m_wpTravelDistance = 0.0f;
 }
 #endif
 
@@ -5232,12 +5159,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_SkyBox_setDefaults);
  *
  * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery_reset use -99999.0f). Slot 69 of
  * tWPInGameData_SkyBox's vtable tWPInGameData_SkyBox_vtbl.
- *
- * @param skyBox  the in-game data
  */
-extern "C" void tWPInGameData_SkyBox_setDefaults(tWPInGameData_SkyBox* skyBox) {
-    skyBox->m_SkyBoxRotation = 0.0f;
-    skyBox->m_wpTravelDistance = 0.0f;
+void tWPInGameData_SkyBox::setDefaults()
+{
+    m_SkyBoxRotation = 0.0f;
+    m_wpTravelDistance = 0.0f;
 }
 #endif
 
@@ -5250,20 +5176,19 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Sun_setDefaults);
  *
  * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery_reset use -99999.0f). Slot 69 of
  * tWPInGameData_Sun's vtable tWPInGameData_Sun_vtbl.
- *
- * @param sun  the in-game data
  */
-extern "C" void tWPInGameData_Sun_setDefaults(tWPInGameData_Sun* sun) {
-    sun->m_SunPitchOffset = 0.0f;
-    sun->m_SunYawOffset = 0.0f;
-    sun->m_SunColorR = 1.0f;
-    sun->m_SunColorG = 1.0f;
-    sun->m_SunColorB = 1.0f;
-    sun->m_SunIntensity = 1.0f;
-    sun->m_SunType = 0;
-    sun->m_LensIntensity = 1.0f;
-    sun->m_SunRadius = 1.0f;
-    sun->m_wpTravelDistance = 0.0f;
+void tWPInGameData_Sun::setDefaults()
+{
+    m_SunPitchOffset = 0.0f;
+    m_SunYawOffset = 0.0f;
+    m_SunColorR = 1.0f;
+    m_SunColorG = 1.0f;
+    m_SunColorB = 1.0f;
+    m_SunIntensity = 1.0f;
+    m_SunType = 0;
+    m_LensIntensity = 1.0f;
+    m_SunRadius = 1.0f;
+    m_wpTravelDistance = 0.0f;
 }
 #endif
 
@@ -5276,12 +5201,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Surface_setDefaults);
  *
  * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery_reset use -99999.0f). Slot 69 of
  * tWPInGameData_Surface's vtable tWPInGameData_Surface_vtbl.
- *
- * @param surface  the in-game data
  */
-extern "C" void tWPInGameData_Surface_setDefaults(tWPInGameData_Surface* surface) {
-    surface->m_wpTravelDistance = 0.0f;
-    surface->m_SnowSparkleDensity = 1.0f;
+void tWPInGameData_Surface::setDefaults()
+{
+    m_wpTravelDistance = 0.0f;
+    m_SnowSparkleDensity = 1.0f;
 }
 #endif
 
@@ -5312,18 +5236,16 @@ struct sPairSet_002BE1F8
  *
  * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery_reset use -99999.0f). Slot 69 of
  * tWPInGameData_Lighting's vtable tWPInGameData_Lighting_vtbl.
- *
- * @param lighting  the in-game data
  */
-extern "C" void tWPInGameData_Lighting_setDefaults(tWPInGameData_Lighting* lighting)
+void tWPInGameData_Lighting::setDefaults()
 {
-    (*(&lighting->m_LightIrradianceName)) = kNullNameField;
-    (*(&lighting->m_ShadowIrradianceName)) = kNullNameField;
-    (*(&lighting->m_TunnelIrradianceName)) = kNullNameField;
-    (*(&lighting->m_ObjectIrradianceName)) = kNullNameField;
-    lighting->m_AmbientLightIntensityOffset = 1.0f;
-    lighting->m_RimLightIntensityOffset = 0.75f;
-    lighting->m_wpTravelDistance = 0.0f;
+    (*(&m_LightIrradianceName)) = kNullNameField;
+    (*(&m_ShadowIrradianceName)) = kNullNameField;
+    (*(&m_TunnelIrradianceName)) = kNullNameField;
+    (*(&m_ObjectIrradianceName)) = kNullNameField;
+    m_AmbientLightIntensityOffset = 1.0f;
+    m_RimLightIntensityOffset = 0.75f;
+    m_wpTravelDistance = 0.0f;
 }
 #endif
 
@@ -5337,30 +5259,29 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Weather_setDefaults);
  *
  * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery_reset use -99999.0f). Slot 69 of
  * tWPInGameData_Weather's vtable tWPInGameData_Weather_vtbl.
- *
- * @param weather  the in-game data
  */
-extern "C" void tWPInGameData_Weather_setDefaults(tWPInGameData_Weather* weather) {
-    weather->m_SnowIntensity = 0.0f;
-    weather->m_FlakeSize = 6.0f;
-    weather->m_WindIntensity = 0.0f;
-    weather->m_WindRotation = 0.0f;
-    weather->m_PlayerWindIntensity = 0.0f;
-    weather->m_Temperature = 10.0f;
-    weather->m_SnowFlurries = 1.0f;
-    weather->m_SnowGravityMultiplier = 1.0f;
-    weather->m_SnowFluffItensity = 0.0f;
-    weather->m_SnowFluffWindIntensity = 0.0f;
-    weather->m_LightningChance = 0.0f;
-    weather->m_SnowFlakeColourA = 1.0f;
-    weather->m_SnowFlakeColourR = 1.0f;
-    weather->m_SnowFlakeColourG = 1.0f;
-    weather->m_SnowFlakeColourB = 1.0f;
-    weather->m_SnowFluffColourA = 0.06f;
-    weather->m_SnowFluffColourR = 1.0f;
-    weather->m_SnowFluffColourG = 1.0f;
-    weather->m_SnowFluffColourB = 1.0f;
-    weather->m_wpTravelDistance = 0.0f;
+void tWPInGameData_Weather::setDefaults()
+{
+    m_SnowIntensity = 0.0f;
+    m_FlakeSize = 6.0f;
+    m_WindIntensity = 0.0f;
+    m_WindRotation = 0.0f;
+    m_PlayerWindIntensity = 0.0f;
+    m_Temperature = 10.0f;
+    m_SnowFlurries = 1.0f;
+    m_SnowGravityMultiplier = 1.0f;
+    m_SnowFluffItensity = 0.0f;
+    m_SnowFluffWindIntensity = 0.0f;
+    m_LightningChance = 0.0f;
+    m_SnowFlakeColourA = 1.0f;
+    m_SnowFlakeColourR = 1.0f;
+    m_SnowFlakeColourG = 1.0f;
+    m_SnowFlakeColourB = 1.0f;
+    m_SnowFluffColourA = 0.06f;
+    m_SnowFluffColourR = 1.0f;
+    m_SnowFluffColourG = 1.0f;
+    m_SnowFluffColourB = 1.0f;
+    m_wpTravelDistance = 0.0f;
 }
 #endif
 
@@ -5373,13 +5294,12 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Danger_setDefaults);
  *
  * Also sets m_wpTravelDistance to 0 (the constructor and cWorldPainterQuery_reset use -99999.0f). Slot 69 of
  * tWPInGameData_Danger's vtable tWPInGameData_Danger_vtbl.
- *
- * @param danger  the in-game data
  */
-extern "C" void tWPInGameData_Danger_setDefaults(tWPInGameData_Danger* danger) {
-    danger->m_Level = 0;
-    danger->m_PointRate = 0.0f;
-    danger->m_wpTravelDistance = 0.0f;
+void tWPInGameData_Danger::setDefaults()
+{
+    m_Level = 0;
+    m_PointRate = 0.0f;
+    m_wpTravelDistance = 0.0f;
 }
 #endif
 

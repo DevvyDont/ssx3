@@ -132,6 +132,7 @@ struct cPS2BezierMan {
     void addSnowSparklePass(void* obj, tBezierPatchEntry* patch, unsigned int* handle)
         __asm__("cPS2BezierMan_addSnowSparklePass");
     void drawSnowSparkles(unsigned int* packetHandle) __asm__("cPS2BezierMan_drawSnowSparkles");
+    void invokeClearPatches() __asm__("cPS2BezierMan_invokeClearPatches");
 };
 
 CHECK_OFFSET(cPS2BezierMan, m_currPatchDist, 0x0000);

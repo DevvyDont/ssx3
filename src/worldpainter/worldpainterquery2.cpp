@@ -2,7 +2,7 @@
 
 INCLUDE_ASM("worldpainter/worldpainterquery2", cWorldPainterQuery_cWorldPainterQuery);
 
-INCLUDE_ASM("worldpainter/worldpainterquery2", cWorldPainterQuery__cWorldPainterQuery);
+INCLUDE_ASM("worldpainter/worldpainterquery2", _$_18cWorldPainterQuery);
 
 INCLUDE_ASM("worldpainter/worldpainterquery2", cWorldPainterQuery_queryPosition);
 

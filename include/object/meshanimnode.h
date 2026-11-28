@@ -87,8 +87,6 @@ struct cMeshAnimNode : public cInstanceNode {
     cMeshAnimNode(int bucket, cBxReplayFrame* stream) __asm__("cMeshAnimNode_cMeshAnimNode");
     virtual ~cMeshAnimNode();   // g++'s own symbol _$_13cMeshAnimNode (the retail label renamed)
     void init() __asm__("cMeshAnimNode_init");
-    // update stays a C function (cMeshAnimNode_update): declared first, it is the vtable's key function, which keeps
-    // the vtable out of the units defining the other overrides
     virtual void update() __asm__("cMeshAnimNode_update");
     virtual void expire(int check) __asm__("cMeshAnimNode_expire");
     virtual void loseFocus() __asm__("cMeshAnimNode_loseFocus");

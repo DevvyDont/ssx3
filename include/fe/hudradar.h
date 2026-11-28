@@ -50,6 +50,7 @@ struct cHUDRadar {
                                      //       [P] _vt$9cHUDRadar
 
     // Methods bound to their retail symbols by asm labels.
+    cHUDRadar() __asm__("cHUDRadar_cHUDRadar");
     void init(tRect* screenRect, tRect* area) __asm__("cHUDRadar_init");
     void calcLayout(tRect* screenRect, tRect* area) __asm__("cHUDRadar_calcLayout");
     void renderTracker(cRider* rider) __asm__("cHUDRadar_renderTracker");

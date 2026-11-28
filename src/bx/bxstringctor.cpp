@@ -1804,7 +1804,7 @@ extern "C" t4Vector cAIPath_getResetPos(cPath* path, float* pathParam)
         *pathParam = lo;
     else
         *pathParam = hi;
-    return cPath_getPathPos(path, 0, *pathParam);
+    return path->getPathPos(0, *pathParam);
 }
 #endif
 
@@ -2676,19 +2676,19 @@ static inline t4Vector bxVu0Add(const t4Vector& a, t4Vector b)
  * @param pathParam  the distance along the path (On Tour param)
  * @return the position (w = 1)
  */
-extern "C" t4Vector cPath_getPathPos(cPath* self, int* inRange, float pathParam)
+t4Vector cPath::getPathPos(int* inRange, float pathParam)
 {
     t4Vector pos;
-    pos.x = self->Start[0];
-    pos.y = self->Start[1];
-    pos.z = self->Start[2];
+    pos.x = Start[0];
+    pos.y = Start[1];
+    pos.z = Start[2];
     pos.w = 1.0f;
     if (inRange) {
         *inRange = 1;
     }
     for (int i = 0;; ) {
-        sBXPathSeg* seg = &((sBXPathSeg*)self->Nodes)[i];
-        if (i == self->NumNodes) {
+        sBXPathSeg* seg = &((sBXPathSeg*)Nodes)[i];
+        if (i == NumNodes) {
             if (inRange) {
                 *inRange = 0;
             }

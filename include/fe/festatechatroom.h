@@ -96,8 +96,6 @@ struct cFEStateChatRoom : public cFEStateNet {
     cFEStateChatRoom(cUIEngine* pEngine) __asm__("cFEStateChatRoom_cFEStateChatRoom");
     virtual ~cFEStateChatRoom();   // g++'s own symbol _$_16cFEStateChatRoom (the retail label renamed)
     cFEStateChatRoom() __asm__("cFEStateChatRoom_cFEStateChatRoom1");
-    // onUpdate stays a C function (cFEStateChatRoom_onUpdate): declared first, it is the vtable's key function, which
-    // keeps the vtable out of the units defining the other overrides
     virtual void onUpdate() __asm__("cFEStateChatRoom_onUpdate");
     virtual void onWidgetCreate(cUIThing* obj) __asm__("cFEStateChatRoom_onWidgetCreate");
     virtual bool onGainTransition(int bFirstTime) __asm__("cFEStateChatRoom_onGainTransition");

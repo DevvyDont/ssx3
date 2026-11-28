@@ -1,5 +1,6 @@
 #ifndef WORLDPAINTER_WORLDPAINTERQUERY_H
 #define WORLDPAINTER_WORLDPAINTERQUERY_H
+#pragma interface
 
 // The world painter's query side. A system that wants painted values at a position (lens flares, audio ambience
 // and mix, the rider's lighting, ...) asks cWorldPainterMan::getQuery(kWPR_<X>) for a cWorldPainterQuery (0x18 bytes,
@@ -492,8 +493,7 @@ struct tWPInGameData_MusicTrigger : public tWPInGameData {
     int m_lastValue;                 // 0x14 [O]; [R] ctor default; [U] blend stores the target
 
     // Methods bound to their retail symbols by asm labels.
-    // setDefaults stays a C function (tWPInGameData_MusicTrigger_setDefaults): declared first, it is the vtable's key
-    // function, which keeps the vtable out of the units defining the other overrides
+    tWPInGameData_MusicTrigger() __asm__("tWPInGameData_MusicTrigger_tWPInGameData_MusicTrigger");
     virtual void setDefaults() __asm__("tWPInGameData_MusicTrigger_setDefaults");
     virtual void readFromReplayFrame(cReplayFramePtr* frame) __asm__("tWPInGameData_MusicTrigger_readFromReplayFrame");
     virtual void writeToReplayFrame(cReplayFramePtr* frame) const
@@ -507,6 +507,7 @@ CHECK_OFFSET(tWPInGameData_MusicTrigger, m_lastType, 0x0C);
 CHECK_OFFSET(tWPInGameData_MusicTrigger, m_Value, 0x10);
 CHECK_OFFSET(tWPInGameData_MusicTrigger, m_lastValue, 0x14);
 CHECK_SIZE(tWPInGameData_MusicTrigger, 0x18);
+__asm__("_vt$26tWPInGameData_MusicTrigger = tWPInGameData_MusicTrigger_vtbl");   // g++'s name for the retail vtable
 
 struct tWPInGameData_Mix : public tWPInGameData {
     // tWPInGameData (worldpainter/worldpainterquery.h, 0x8): the vptr at 0x4:
@@ -516,8 +517,7 @@ struct tWPInGameData_Mix : public tWPInGameData {
     int m_lastMixPreset;             // 0x0C [O]; [R] ctor default; [U] blend stores the target
 
     // Methods bound to their retail symbols by asm labels.
-    // setDefaults stays a C function (tWPInGameData_Mix_setDefaults): declared first, it is the vtable's key function,
-    // which keeps the vtable out of the units defining the other overrides
+    tWPInGameData_Mix() __asm__("tWPInGameData_Mix_tWPInGameData_Mix");
     virtual void setDefaults() __asm__("tWPInGameData_Mix_setDefaults");
     virtual void readFromReplayFrame(cReplayFramePtr* frame) __asm__("tWPInGameData_Mix_readFromReplayFrame");
     virtual void writeToReplayFrame(cReplayFramePtr* frame) const __asm__("tWPInGameData_Mix_writeToReplayFrame");
@@ -528,6 +528,7 @@ struct tWPInGameData_Mix : public tWPInGameData {
 CHECK_OFFSET(tWPInGameData_Mix, m_MixPreset, 0x08);
 CHECK_OFFSET(tWPInGameData_Mix, m_lastMixPreset, 0x0C);
 CHECK_SIZE(tWPInGameData_Mix, 0x10);
+__asm__("_vt$17tWPInGameData_Mix = tWPInGameData_Mix_vtbl");   // g++'s name for the retail vtable
 
 struct tWPInGameData_Ambience : public tWPInGameData {
     // tWPInGameData (worldpainter/worldpainterquery.h, 0x8): the vptr at 0x4:
@@ -537,8 +538,7 @@ struct tWPInGameData_Ambience : public tWPInGameData {
     int m_lastBankID;                // 0x0C [O]; [R] ctor default; [U] blend stores the target
 
     // Methods bound to their retail symbols by asm labels.
-    // setDefaults stays a C function (tWPInGameData_Ambience_setDefaults): declared first, it is the vtable's key
-    // function, which keeps the vtable out of the units defining the other overrides
+    tWPInGameData_Ambience() __asm__("tWPInGameData_Ambience_tWPInGameData_Ambience");
     virtual void setDefaults() __asm__("tWPInGameData_Ambience_setDefaults");
     virtual void readFromReplayFrame(cReplayFramePtr* frame) __asm__("tWPInGameData_Ambience_readFromReplayFrame");
     virtual void writeToReplayFrame(cReplayFramePtr* frame) const __asm__("tWPInGameData_Ambience_writeToReplayFrame");
@@ -549,6 +549,7 @@ struct tWPInGameData_Ambience : public tWPInGameData {
 CHECK_OFFSET(tWPInGameData_Ambience, m_BankID, 0x08);
 CHECK_OFFSET(tWPInGameData_Ambience, m_lastBankID, 0x0C);
 CHECK_SIZE(tWPInGameData_Ambience, 0x10);
+__asm__("_vt$22tWPInGameData_Ambience = tWPInGameData_Ambience_vtbl");   // g++'s name for the retail vtable
 
 struct tWPInGameData_Speech : public tWPInGameData {
     // tWPInGameData (worldpainter/worldpainterquery.h, 0x8): the vptr at 0x4:
@@ -558,8 +559,7 @@ struct tWPInGameData_Speech : public tWPInGameData {
     int m_lastSpeechID;              // 0x0C [O]; [R] ctor default; [U] blend stores the target
 
     // Methods bound to their retail symbols by asm labels.
-    // setDefaults stays a C function (tWPInGameData_Speech_setDefaults): declared first, it is the vtable's key
-    // function, which keeps the vtable out of the units defining the other overrides
+    tWPInGameData_Speech() __asm__("tWPInGameData_Speech_tWPInGameData_Speech");
     virtual void setDefaults() __asm__("tWPInGameData_Speech_setDefaults");
     virtual void readFromReplayFrame(cReplayFramePtr* frame) __asm__("tWPInGameData_Speech_readFromReplayFrame");
     virtual void writeToReplayFrame(cReplayFramePtr* frame) const __asm__("tWPInGameData_Speech_writeToReplayFrame");
@@ -570,6 +570,7 @@ struct tWPInGameData_Speech : public tWPInGameData {
 CHECK_OFFSET(tWPInGameData_Speech, m_SpeechID, 0x08);
 CHECK_OFFSET(tWPInGameData_Speech, m_lastSpeechID, 0x0C);
 CHECK_SIZE(tWPInGameData_Speech, 0x10);
+__asm__("_vt$20tWPInGameData_Speech = tWPInGameData_Speech_vtbl");   // g++'s name for the retail vtable
 
 struct tWPInGameData_Camera : public tWPInGameData {
     // tWPInGameData (worldpainter/worldpainterquery.h, 0x8): the vptr at 0x4:
@@ -579,8 +580,7 @@ struct tWPInGameData_Camera : public tWPInGameData {
     float m_lastDrawDistance;        // 0x0C [O]; [R] ctor default; [U] blend stores the target
 
     // Methods bound to their retail symbols by asm labels.
-    // setDefaults stays a C function (tWPInGameData_Camera_setDefaults): declared first, it is the vtable's key
-    // function, which keeps the vtable out of the units defining the other overrides
+    tWPInGameData_Camera() __asm__("tWPInGameData_Camera_tWPInGameData_Camera");
     virtual void setDefaults() __asm__("tWPInGameData_Camera_setDefaults");
     virtual void readFromReplayFrame(cReplayFramePtr* frame) __asm__("tWPInGameData_Camera_readFromReplayFrame");
     virtual void writeToReplayFrame(cReplayFramePtr* frame) const __asm__("tWPInGameData_Camera_writeToReplayFrame");
@@ -591,6 +591,7 @@ struct tWPInGameData_Camera : public tWPInGameData {
 CHECK_OFFSET(tWPInGameData_Camera, m_DrawDistance, 0x08);
 CHECK_OFFSET(tWPInGameData_Camera, m_lastDrawDistance, 0x0C);
 CHECK_SIZE(tWPInGameData_Camera, 0x10);
+__asm__("_vt$20tWPInGameData_Camera = tWPInGameData_Camera_vtbl");   // g++'s name for the retail vtable
 
 struct tWPInGameData_Fog : public tWPInGameData {
     // tWPInGameData (worldpainter/worldpainterquery.h, 0x8): the vptr at 0x4:
@@ -610,8 +611,7 @@ struct tWPInGameData_Fog : public tWPInGameData {
     float m_lastFogColourB;          // 0x34 [O]; [R] ctor default; [U] blend stores the target
 
     // Methods bound to their retail symbols by asm labels.
-    // setDefaults stays a C function (tWPInGameData_Fog_setDefaults): declared first, it is the vtable's key function,
-    // which keeps the vtable out of the units defining the other overrides
+    tWPInGameData_Fog() __asm__("tWPInGameData_Fog_tWPInGameData_Fog");
     virtual void setDefaults() __asm__("tWPInGameData_Fog_setDefaults");
     virtual void readFromReplayFrame(cReplayFramePtr* frame) __asm__("tWPInGameData_Fog_readFromReplayFrame");
     virtual void blend(const tWPData* data, float blendFactor) __asm__("tWPInGameData_Fog_blend");
@@ -632,6 +632,7 @@ CHECK_OFFSET(tWPInGameData_Fog, m_lastFogColourG, 0x2C);
 CHECK_OFFSET(tWPInGameData_Fog, m_FogColourB, 0x30);
 CHECK_OFFSET(tWPInGameData_Fog, m_lastFogColourB, 0x34);
 CHECK_SIZE(tWPInGameData_Fog, 0x38);
+__asm__("_vt$17tWPInGameData_Fog = tWPInGameData_Fog_vtbl");   // g++'s name for the retail vtable
 
 struct tWPInGameData_LightGlow : public tWPInGameData {
     // tWPInGameData (worldpainter/worldpainterquery.h, 0x8): the vptr at 0x4:
@@ -653,8 +654,7 @@ struct tWPInGameData_LightGlow : public tWPInGameData {
     float m_lastLightGlowBlend3;     // 0x3C [O]; [R] ctor default; [U] blend stores the target
 
     // Methods bound to their retail symbols by asm labels.
-    // setDefaults stays a C function (tWPInGameData_LightGlow_setDefaults): declared first, it is the vtable's key
-    // function, which keeps the vtable out of the units defining the other overrides
+    tWPInGameData_LightGlow() __asm__("tWPInGameData_LightGlow_tWPInGameData_LightGlow");
     virtual void setDefaults() __asm__("tWPInGameData_LightGlow_setDefaults");
     virtual void readFromReplayFrame(cReplayFramePtr* frame) __asm__("tWPInGameData_LightGlow_readFromReplayFrame");
     virtual void blend(const tWPData* data, float blendFactor) __asm__("tWPInGameData_LightGlow_blend");
@@ -677,6 +677,7 @@ CHECK_OFFSET(tWPInGameData_LightGlow, m_lastLightGlowBlend2, 0x34);
 CHECK_OFFSET(tWPInGameData_LightGlow, m_LightGlowBlend3, 0x38);
 CHECK_OFFSET(tWPInGameData_LightGlow, m_lastLightGlowBlend3, 0x3C);
 CHECK_SIZE(tWPInGameData_LightGlow, 0x40);
+__asm__("_vt$23tWPInGameData_LightGlow = tWPInGameData_LightGlow_vtbl");   // g++'s name for the retail vtable
 
 struct tWPInGameData_ScreenTint : public tWPInGameData {
     // tWPInGameData (worldpainter/worldpainterquery.h, 0x8): the vptr at 0x4:
@@ -696,8 +697,7 @@ struct tWPInGameData_ScreenTint : public tWPInGameData {
     float m_lastScreenTintOffsetB;   // 0x34 [O]; [R] ctor default; [U] blend stores the target
 
     // Methods bound to their retail symbols by asm labels.
-    // setDefaults stays a C function (tWPInGameData_ScreenTint_setDefaults): declared first, it is the vtable's key
-    // function, which keeps the vtable out of the units defining the other overrides
+    tWPInGameData_ScreenTint() __asm__("tWPInGameData_ScreenTint_tWPInGameData_ScreenTint");
     virtual void setDefaults() __asm__("tWPInGameData_ScreenTint_setDefaults");
     virtual void readFromReplayFrame(cReplayFramePtr* frame) __asm__("tWPInGameData_ScreenTint_readFromReplayFrame");
     virtual void blend(const tWPData* data, float blendFactor) __asm__("tWPInGameData_ScreenTint_blend");
@@ -719,6 +719,7 @@ CHECK_OFFSET(tWPInGameData_ScreenTint, m_lastScreenTintOffsetG, 0x2C);
 CHECK_OFFSET(tWPInGameData_ScreenTint, m_ScreenTintOffsetB, 0x30);
 CHECK_OFFSET(tWPInGameData_ScreenTint, m_lastScreenTintOffsetB, 0x34);
 CHECK_SIZE(tWPInGameData_ScreenTint, 0x38);
+__asm__("_vt$24tWPInGameData_ScreenTint = tWPInGameData_ScreenTint_vtbl");   // g++'s name for the retail vtable
 
 struct tWPInGameData_SkyBox : public tWPInGameData {
     // tWPInGameData (worldpainter/worldpainterquery.h, 0x8): the vptr at 0x4:
@@ -728,8 +729,7 @@ struct tWPInGameData_SkyBox : public tWPInGameData {
     float m_lastSkyBoxRotation;      // 0x0C [O]; [R] ctor default; [U] blend stores the target
 
     // Methods bound to their retail symbols by asm labels.
-    // setDefaults stays a C function (tWPInGameData_SkyBox_setDefaults): declared first, it is the vtable's key
-    // function, which keeps the vtable out of the units defining the other overrides
+    tWPInGameData_SkyBox() __asm__("tWPInGameData_SkyBox_tWPInGameData_SkyBox");
     virtual void setDefaults() __asm__("tWPInGameData_SkyBox_setDefaults");
     virtual void readFromReplayFrame(cReplayFramePtr* frame) __asm__("tWPInGameData_SkyBox_readFromReplayFrame");
     virtual void writeToReplayFrame(cReplayFramePtr* frame) const __asm__("tWPInGameData_SkyBox_writeToReplayFrame");
@@ -740,6 +740,7 @@ struct tWPInGameData_SkyBox : public tWPInGameData {
 CHECK_OFFSET(tWPInGameData_SkyBox, m_SkyBoxRotation, 0x08);
 CHECK_OFFSET(tWPInGameData_SkyBox, m_lastSkyBoxRotation, 0x0C);
 CHECK_SIZE(tWPInGameData_SkyBox, 0x10);
+__asm__("_vt$20tWPInGameData_SkyBox = tWPInGameData_SkyBox_vtbl");   // g++'s name for the retail vtable
 
 struct tWPInGameData_Sun : public tWPInGameData {
     // tWPInGameData (worldpainter/worldpainterquery.h, 0x8): the vptr at 0x4:
@@ -765,8 +766,7 @@ struct tWPInGameData_Sun : public tWPInGameData {
     float m_lastSunRadius;           // 0x4C [O]; [R] ctor default; [U] blend stores the target
 
     // Methods bound to their retail symbols by asm labels.
-    // setDefaults stays a C function (tWPInGameData_Sun_setDefaults): declared first, it is the vtable's key function,
-    // which keeps the vtable out of the units defining the other overrides
+    tWPInGameData_Sun() __asm__("tWPInGameData_Sun_tWPInGameData_Sun");
     virtual void setDefaults() __asm__("tWPInGameData_Sun_setDefaults");
     virtual void blend(const tWPData* data, float blendFactor) __asm__("tWPInGameData_Sun_blend");
     virtual bool isEqual(const tWPData* data) __asm__("tWPInGameData_Sun_isEqual");
@@ -793,6 +793,7 @@ CHECK_OFFSET(tWPInGameData_Sun, m_lastLensIntensity, 0x44);
 CHECK_OFFSET(tWPInGameData_Sun, m_SunRadius, 0x48);
 CHECK_OFFSET(tWPInGameData_Sun, m_lastSunRadius, 0x4C);
 CHECK_SIZE(tWPInGameData_Sun, 0x50);
+__asm__("_vt$17tWPInGameData_Sun = tWPInGameData_Sun_vtbl");   // g++'s name for the retail vtable
 
 struct tWPInGameData_Surface : public tWPInGameData {
     // tWPInGameData (worldpainter/worldpainterquery.h, 0x8): the vptr at 0x4:
@@ -802,8 +803,7 @@ struct tWPInGameData_Surface : public tWPInGameData {
     float m_lastSnowSparkleDensity;  // 0x0C [O]; [R] ctor default; [U] blend stores the target
 
     // Methods bound to their retail symbols by asm labels.
-    // setDefaults stays a C function (tWPInGameData_Surface_setDefaults): declared first, it is the vtable's key
-    // function, which keeps the vtable out of the units defining the other overrides
+    tWPInGameData_Surface() __asm__("tWPInGameData_Surface_tWPInGameData_Surface");
     virtual void setDefaults() __asm__("tWPInGameData_Surface_setDefaults");
     virtual void readFromReplayFrame(cReplayFramePtr* frame) __asm__("tWPInGameData_Surface_readFromReplayFrame");
     virtual void writeToReplayFrame(cReplayFramePtr* frame) const __asm__("tWPInGameData_Surface_writeToReplayFrame");
@@ -814,6 +814,7 @@ struct tWPInGameData_Surface : public tWPInGameData {
 CHECK_OFFSET(tWPInGameData_Surface, m_SnowSparkleDensity, 0x08);
 CHECK_OFFSET(tWPInGameData_Surface, m_lastSnowSparkleDensity, 0x0C);
 CHECK_SIZE(tWPInGameData_Surface, 0x10);
+__asm__("_vt$21tWPInGameData_Surface = tWPInGameData_Surface_vtbl");   // g++'s name for the retail vtable
 
 struct tWPInGameData_Lighting : public tWPInGameData {
     // tWPInGameData (worldpainter/worldpainterquery.h, 0x8): the vptr at 0x4:
@@ -833,8 +834,7 @@ struct tWPInGameData_Lighting : public tWPInGameData {
     float m_lastRimLightIntensityOffset; // 0x54 [O]; [R] ctor default; [U] blend stores the target
 
     // Methods bound to their retail symbols by asm labels.
-    // setDefaults stays a C function (tWPInGameData_Lighting_setDefaults): declared first, it is the vtable's key
-    // function, which keeps the vtable out of the units defining the other overrides
+    tWPInGameData_Lighting() __asm__("tWPInGameData_Lighting_tWPInGameData_Lighting");
     virtual void setDefaults() __asm__("tWPInGameData_Lighting_setDefaults");
     virtual void blend(const tWPData* data, float blendFactor) __asm__("tWPInGameData_Lighting_blend");
     virtual bool isEqual(const tWPData* data) __asm__("tWPInGameData_Lighting_isEqual");
@@ -856,6 +856,7 @@ CHECK_OFFSET(tWPInGameData_Lighting, m_lastAmbientLightIntensityOffset, 0x4C);
 CHECK_OFFSET(tWPInGameData_Lighting, m_RimLightIntensityOffset, 0x50);
 CHECK_OFFSET(tWPInGameData_Lighting, m_lastRimLightIntensityOffset, 0x54);
 CHECK_SIZE(tWPInGameData_Lighting, 0x58);
+__asm__("_vt$22tWPInGameData_Lighting = tWPInGameData_Lighting_vtbl");   // g++'s name for the retail vtable
 
 struct tWPInGameData_Weather : public tWPInGameData {
     // tWPInGameData (worldpainter/worldpainterquery.h, 0x8): the vptr at 0x4:
@@ -901,8 +902,7 @@ struct tWPInGameData_Weather : public tWPInGameData {
     float m_lastSnowFluffColourB;    // 0x9C [O]; [R] ctor default; [U] blend stores the target
 
     // Methods bound to their retail symbols by asm labels.
-    // setDefaults stays a C function (tWPInGameData_Weather_setDefaults): declared first, it is the vtable's key
-    // function, which keeps the vtable out of the units defining the other overrides
+    tWPInGameData_Weather() __asm__("tWPInGameData_Weather_tWPInGameData_Weather");
     virtual void setDefaults() __asm__("tWPInGameData_Weather_setDefaults");
     virtual void blend(const tWPData* data, float blendFactor) __asm__("tWPInGameData_Weather_blend");
     virtual bool isEqual(const tWPData* data) __asm__("tWPInGameData_Weather_isEqual");
@@ -950,6 +950,7 @@ CHECK_OFFSET(tWPInGameData_Weather, m_lastSnowFluffColourG, 0x94);
 CHECK_OFFSET(tWPInGameData_Weather, m_SnowFluffColourB, 0x98);
 CHECK_OFFSET(tWPInGameData_Weather, m_lastSnowFluffColourB, 0x9C);
 CHECK_SIZE(tWPInGameData_Weather, 0xA0);
+__asm__("_vt$21tWPInGameData_Weather = tWPInGameData_Weather_vtbl");   // g++'s name for the retail vtable
 
 struct tWPInGameData_Danger : public tWPInGameData {
     // tWPInGameData (worldpainter/worldpainterquery.h, 0x8): the vptr at 0x4:
@@ -961,8 +962,7 @@ struct tWPInGameData_Danger : public tWPInGameData {
     float m_lastPointRate;           // 0x14 [O]; [R] ctor default; [U] blend stores the target
 
     // Methods bound to their retail symbols by asm labels.
-    // setDefaults stays a C function (tWPInGameData_Danger_setDefaults): declared first, it is the vtable's key
-    // function, which keeps the vtable out of the units defining the other overrides
+    tWPInGameData_Danger() __asm__("tWPInGameData_Danger_tWPInGameData_Danger");
     virtual void setDefaults() __asm__("tWPInGameData_Danger_setDefaults");
     virtual void readFromReplayFrame(cReplayFramePtr* frame) __asm__("tWPInGameData_Danger_readFromReplayFrame");
     virtual void writeToReplayFrame(cReplayFramePtr* frame) const __asm__("tWPInGameData_Danger_writeToReplayFrame");
@@ -975,18 +975,23 @@ CHECK_OFFSET(tWPInGameData_Danger, m_lastLevel, 0x0C);
 CHECK_OFFSET(tWPInGameData_Danger, m_PointRate, 0x10);
 CHECK_OFFSET(tWPInGameData_Danger, m_lastPointRate, 0x14);
 CHECK_SIZE(tWPInGameData_Danger, 0x18);
+__asm__("_vt$20tWPInGameData_Danger = tWPInGameData_Danger_vtbl");   // g++'s name for the retail vtable
 
 // ---- The queries.
 // On Tour: tWorldPainterQuery, 8 bytes (m_data, then the vptr of its virtual dtor / queryPosition).
 struct tWorldPainterQuery {
     tWPInGameData* m_data;          // 0x0 [O]
     // 0x4: the vptr. [R] tWorldPainterQuery__tWorldPainterQuery (dtor) stores tWorldPainterQuery_vtbl. Slots:
-    virtual ~tWorldPainterQuery();                              // 1  ([R] tWorldPainterQuery_vtbl {dtor, pure queryPosition})
+    // 1 ([R] tWorldPainterQuery_vtbl {dtor, pure queryPosition}). Inline: cWorldPainterQuery's destructor inlines it
+    // (stores tWorldPainterQuery_vtbl last); retail's out-of-line copy tWorldPainterQuery__tWorldPainterQuery stays a
+    // C function
+    virtual ~tWorldPainterQuery() {}
     virtual const tWPInGameData* queryPosition(float fx, float fy, float blend) = 0; // 2 (types [O])
 };
 
 CHECK_OFFSET(tWorldPainterQuery, m_data, 0x0);
 CHECK_SIZE(tWorldPainterQuery, 0x8);
+__asm__("_vt$18tWorldPainterQuery = tWorldPainterQuery_vtbl");   // g++'s name for the retail vtable
 
 struct cWorldPainterQuery : public tWorldPainterQuery {
     // tWorldPainterQuery (worldpainter/worldpainterquery.h, 0x8): the vptr at 0x4:
@@ -1000,9 +1005,9 @@ struct cWorldPainterQuery : public tWorldPainterQuery {
                                     //       [U] reset walks the list
 
     // Methods bound to their retail symbols by asm labels.
-    // retail's destructor cWorldPainterQuery__cWorldPainterQuery stays a C function (g++ 2.95 takes no asm label on a
-    // destructor); declared first, it keeps the vtable out of the units defining the overrides
-    virtual ~cWorldPainterQuery();
+    // type: a tWorldPainterRegionType's word (layer in the low byte, id above it)
+    cWorldPainterQuery(unsigned int type) __asm__("cWorldPainterQuery_cWorldPainterQuery");
+    virtual ~cWorldPainterQuery();   // g++'s own symbol _$_18cWorldPainterQuery (the retail label renamed)
     virtual const tWPInGameData* queryPosition(float x, float z, float blend)
         __asm__("cWorldPainterQuery_queryPosition");
 };
@@ -1012,5 +1017,6 @@ CHECK_OFFSET(cWorldPainterQuery, m_y, 0x0C);
 CHECK_OFFSET(cWorldPainterQuery, m_regionType, 0x10);
 CHECK_OFFSET(cWorldPainterQuery, m_next, 0x14);
 CHECK_SIZE(cWorldPainterQuery, 0x18);
+__asm__("_vt$18cWorldPainterQuery = cWorldPainterQuery_vtbl");   // g++'s name for the retail vtable
 
 #endif /* WORLDPAINTER_WORLDPAINTERQUERY_H */

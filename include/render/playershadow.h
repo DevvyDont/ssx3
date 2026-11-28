@@ -39,11 +39,12 @@ struct cPlayerShadow {
     char unk_194[0xC];              // 0x194 padding
 
     // Methods bound to their retail symbols by asm labels.
+    cPlayerShadow() __asm__("cPlayerShadow_cPlayerShadow__FPv");
     void InitBones(int head, int lHand, int rHand, int lFoot, int rFoot, int hips) __asm__("cPlayerShadow_InitBones");
     void AddShadow() __asm__("cPlayerShadow_AddShadow");
     void LockShadowTexture() __asm__("cPlayerShadow_LockShadowTexture");
 
-    // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
+    // Destructor: g++ 2.95 names its symbol itself (_$_<n>cX).
     ~cPlayerShadow();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };

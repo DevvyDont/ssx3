@@ -111,13 +111,14 @@ struct cSpring {
                                     //      setupNodes / update walk them; the cFlexBridgeNode methods read +0x74
 
     // Methods bound to their retail symbols by asm labels.
+    cSpring() __asm__("cSpring_cSpring__FPv");
+    cSpring(cBxReplayFrame* stream) __asm__("cSpring_cSpring1");
     void setupSpring(tSpringData* sdata, float len) __asm__("cSpring_setupSpring");
-    void* cSpring1(cBxReplayFrame* stream) __asm__("cSpring_cSpring1");
     void setupNodes() __asm__("cSpring_setupNodes");
     void update() __asm__("cSpring_update");
     void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cSpring_writeToReplayFrame");
 
-    // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
+    // Destructor: g++ 2.95 names its symbol itself (_$_<n>cX).
     ~cSpring();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };

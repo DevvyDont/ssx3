@@ -8,10 +8,9 @@
 //100%
 INCLUDE_ASM("worldpainter/worldpainterqueryctor", cWorldPainterQuery_cWorldPainterQuery);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern char cWorldPainterQuery_vtbl[];
+// PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern char str_tWPIGD_MusicTrigger[];
 extern char str_tWPIGD_Mix[];
 extern char str_tWPIGD_Ambience[];
@@ -26,26 +25,6 @@ extern char str_tWPIGD_Surface[];
 extern char str_tWPIGD_Lighting[];
 extern char str_tWPIGD_Weather[];
 extern char str_tWPIGD_Danger[];
-extern "C" void* tWPInGameData_MusicTrigger_tWPInGameData_MusicTrigger(void* p);
-extern "C" void* tWPInGameData_Mix_tWPInGameData_Mix(void* p);
-extern "C" void* tWPInGameData_Ambience_tWPInGameData_Ambience(void* p);
-extern "C" void* tWPInGameData_Speech_tWPInGameData_Speech(void* p);
-extern "C" void* tWPInGameData_Camera_tWPInGameData_Camera(void* p);
-extern "C" void* tWPInGameData_Fog_tWPInGameData_Fog(void* p);
-extern "C" void* tWPInGameData_LightGlow_tWPInGameData_LightGlow(void* p);
-extern "C" void* tWPInGameData_ScreenTint_tWPInGameData_ScreenTint(void* p);
-extern "C" void* tWPInGameData_SkyBox_tWPInGameData_SkyBox(void* p);
-extern "C" void* tWPInGameData_Sun_tWPInGameData_Sun(void* p);
-extern "C" void* tWPInGameData_Surface_tWPInGameData_Surface(void* p);
-extern "C" void* tWPInGameData_Lighting_tWPInGameData_Lighting(void* p);
-extern "C" void* tWPInGameData_Weather_tWPInGameData_Weather(void* p);
-extern "C" void* tWPInGameData_Danger_tWPInGameData_Danger(void* p);
-
-struct sWPQueryType {
-    unsigned int flags : 8;
-    unsigned int kind : 24;
-};
-
 
 extern cWorldPainterQuery* cWorldPainterQuery_m_queryListStart_0410 __asm__("cWorldPainterQuery_m_queryListStart");
 
@@ -53,109 +32,95 @@ extern cWorldPainterQuery* cWorldPainterQuery_m_queryListStart_0410 __asm__("cWo
  * Constructs a world painter query for a region type, creates the matching query implementation and links the
  * query into the global query list.
  *
- * Kinds kWPRID_MusicTrigger to kWPRID_Danger (0-13) get a new implementation at +0x0: tWPIGD_MusicTrigger, Mix,
- * Ambience, Speech, Camera, Fog, LightGlow, ScreenTint, SkyBox, Sun, Surface, Lighting, Weather, Danger; other kinds
- * leave it unset. Both distances (+0x8, +0xC) start at 4286578688.0, the integer 0xFF800000 (the bit pattern of
- * -infinity) converted to float. The query becomes the head of the list at cWorldPainterQuery_m_queryListStart.
+ * Kinds kWPRID_MusicTrigger to kWPRID_Danger (0-13) get a new implementation in m_data: tWPIGD_MusicTrigger, Mix,
+ * Ambience, Speech, Camera, Fog, LightGlow, ScreenTint, SkyBox, Sun, Surface, Lighting, Weather, Danger (each
+ * allocated with its tag); other kinds leave it unset. Both distances m_x / m_y start at 4286578688.0, the integer
+ * 0xFF800000 (the bit pattern of -infinity) converted to float. The query becomes the head of the list at
+ * cWorldPainterQuery_m_queryListStart.
  *
- * @param type  the region type (On Tour tWorldPainterRegionType): low byte kept as flags, the kind above it
- * @return @p self
+ * @param type  the region type (On Tour tWorldPainterRegionType): low byte the layer, the id above it
  */
-// Creates the query implementation for the requested kind and links the query into the global list.
-extern "C" cWorldPainterQuery* cWorldPainterQuery_cWorldPainterQuery(cWorldPainterQuery* self, unsigned int type)
+cWorldPainterQuery::cWorldPainterQuery(unsigned int type) : m_regionType(type, type >> 8)
 {
-    (*(sWPQueryType*)&self->m_regionType).flags = type;
-    (*(sWPQueryType*)&self->m_regionType).kind = type >> 8;
-    VPTR_OF(tWorldPainterQuery, self) = (void**)cWorldPainterQuery_vtbl;
-    self->m_x = 4286578688.0f;
-    self->m_y = 4286578688.0f;
-    switch ((*(sWPQueryType*)&self->m_regionType).kind) {
+    m_x = 4286578688.0f;
+    m_y = 4286578688.0f;
+    switch (m_regionType.m_id) {
     case kWPRID_MusicTrigger:
-        self->m_data = (tWPInGameData*)tWPInGameData_MusicTrigger_tWPInGameData_MusicTrigger(cMemMan_alloc(0x18, str_tWPIGD_MusicTrigger, 0, 0));
+        m_data = new (str_tWPIGD_MusicTrigger, 0, 0) tWPInGameData_MusicTrigger;
         break;
     case kWPRID_Mix:
-        self->m_data = (tWPInGameData*)tWPInGameData_Mix_tWPInGameData_Mix(cMemMan_alloc(0x10, str_tWPIGD_Mix, 0, 0));
+        m_data = new (str_tWPIGD_Mix, 0, 0) tWPInGameData_Mix;
         break;
     case kWPRID_Ambience:
-        self->m_data = (tWPInGameData*)tWPInGameData_Ambience_tWPInGameData_Ambience(cMemMan_alloc(0x10, str_tWPIGD_Ambience, 0, 0));
+        m_data = new (str_tWPIGD_Ambience, 0, 0) tWPInGameData_Ambience;
         break;
     case kWPRID_Speech:
-        self->m_data = (tWPInGameData*)tWPInGameData_Speech_tWPInGameData_Speech(cMemMan_alloc(0x10, str_tWPIGD_Speech, 0, 0));
+        m_data = new (str_tWPIGD_Speech, 0, 0) tWPInGameData_Speech;
         break;
     case kWPRID_Camera:
-        self->m_data = (tWPInGameData*)tWPInGameData_Camera_tWPInGameData_Camera(cMemMan_alloc(0x10, str_tWPIGD_Camera, 0, 0));
+        m_data = new (str_tWPIGD_Camera, 0, 0) tWPInGameData_Camera;
         break;
     case kWPRID_Fog:
-        self->m_data = (tWPInGameData*)tWPInGameData_Fog_tWPInGameData_Fog(cMemMan_alloc(0x38, str_tWPIGD_Fog, 0, 0));
+        m_data = new (str_tWPIGD_Fog, 0, 0) tWPInGameData_Fog;
         break;
     case kWPRID_LightGlow:
-        self->m_data = (tWPInGameData*)tWPInGameData_LightGlow_tWPInGameData_LightGlow(cMemMan_alloc(0x40, str_tWPIGD_LightGlow, 0, 0));
+        m_data = new (str_tWPIGD_LightGlow, 0, 0) tWPInGameData_LightGlow;
         break;
     case kWPRID_ScreenTint:
-        self->m_data = (tWPInGameData*)tWPInGameData_ScreenTint_tWPInGameData_ScreenTint(cMemMan_alloc(0x38, str_tWPIGD_ScreenTint, 0, 0));
+        m_data = new (str_tWPIGD_ScreenTint, 0, 0) tWPInGameData_ScreenTint;
         break;
     case kWPRID_SkyBox:
-        self->m_data = (tWPInGameData*)tWPInGameData_SkyBox_tWPInGameData_SkyBox(cMemMan_alloc(0x10, str_tWPIGD_SkyBox, 0, 0));
+        m_data = new (str_tWPIGD_SkyBox, 0, 0) tWPInGameData_SkyBox;
         break;
     case kWPRID_Sun:
-        self->m_data = (tWPInGameData*)tWPInGameData_Sun_tWPInGameData_Sun(cMemMan_alloc(80, str_tWPIGD_Sun, 0, 0));
+        m_data = new (str_tWPIGD_Sun, 0, 0) tWPInGameData_Sun;
         break;
     case kWPRID_Surface:
-        self->m_data = (tWPInGameData*)tWPInGameData_Surface_tWPInGameData_Surface(cMemMan_alloc(0x10, str_tWPIGD_Surface, 0, 0));
+        m_data = new (str_tWPIGD_Surface, 0, 0) tWPInGameData_Surface;
         break;
     case kWPRID_Lighting:
-        self->m_data = (tWPInGameData*)tWPInGameData_Lighting_tWPInGameData_Lighting(cMemMan_alloc(88, str_tWPIGD_Lighting, 0, 0));
+        m_data = new (str_tWPIGD_Lighting, 0, 0) tWPInGameData_Lighting;
         break;
     case kWPRID_Weather:
-        self->m_data = (tWPInGameData*)tWPInGameData_Weather_tWPInGameData_Weather(cMemMan_alloc(160, str_tWPIGD_Weather, 0, 0));
+        m_data = new (str_tWPIGD_Weather, 0, 0) tWPInGameData_Weather;
         break;
     case kWPRID_Danger:
-        self->m_data = (tWPInGameData*)tWPInGameData_Danger_tWPInGameData_Danger(cMemMan_alloc(0x18, str_tWPIGD_Danger, 0, 0));
+        m_data = new (str_tWPIGD_Danger, 0, 0) tWPInGameData_Danger;
         break;
     }
-    self->m_next = (cWorldPainterQuery*)cWorldPainterQuery_m_queryListStart_0410;
-    cWorldPainterQuery_m_queryListStart_0410 = (self);
-    return (self);
+    m_next = (cWorldPainterQuery*)cWorldPainterQuery_m_queryListStart_0410;
+    cWorldPainterQuery_m_queryListStart_0410 = this;
 }
 #endif
 
 //100%
-INCLUDE_ASM("worldpainter/worldpainterqueryctor", cWorldPainterQuery__cWorldPainterQuery);
+INCLUDE_ASM("worldpainter/worldpainterqueryctor", _$_18cWorldPainterQuery);
 #ifdef SKIP_ASM
 void operator_delete(int* p);
-extern char cWorldPainterQuery_vtbl[];
-extern char tWorldPainterQuery_vtbl[];
-
 
 extern cWorldPainterQuery* cWorldPainterQuery_m_queryListStart;
 
 /**
- * Destroys a world painter query: frees its data and unlinks it from the global query list (cWorldPainterQuery_m_queryListStart).
+ * Destroys a world painter query: frees its data and unlinks it from the global query list
+ * (cWorldPainterQuery_m_queryListStart).
  *
  * When the query is not the list's head the list is walked until the entry before it; the null test after that walk
- * is useless (the walk dereferences each entry first). Restores the base vtable (tWorldPainterQuery_vtbl) and frees the object
- * when bit 0 of @p flags is set.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * is useless (the walk dereferences each entry first). The inline tWorldPainterQuery destructor then restores the
+ * base vtable (tWorldPainterQuery_vtbl), and the object is freed when asked.
  */
-extern "C" void cWorldPainterQuery__cWorldPainterQuery(cWorldPainterQuery* self, int flags)
+cWorldPainterQuery::~cWorldPainterQuery()
 {
-    VPTR_OF(tWorldPainterQuery, self) = (void**)cWorldPainterQuery_vtbl;
-    operator_delete((int*)self->m_data);
+    operator_delete((int*)m_data);
     cWorldPainterQuery* query = cWorldPainterQuery_m_queryListStart;
-    if (query == (self)) {
-        cWorldPainterQuery_m_queryListStart = self->m_next;
+    if (query == this) {
+        cWorldPainterQuery_m_queryListStart = m_next;
     } else {
-        while (query->m_next != (self)) {
+        while (query->m_next != this) {
             query = query->m_next;
         }
         if (query != 0) {
-            query->m_next = self->m_next;
+            query->m_next = m_next;
         }
-    }
-    VPTR_OF(tWorldPainterQuery, self) = (void**)tWorldPainterQuery_vtbl;
-    if (flags & 1) {
-        operator_delete((int*)self);
     }
 }
 #endif

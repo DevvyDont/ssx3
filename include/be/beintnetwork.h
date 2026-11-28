@@ -1,5 +1,6 @@
 #ifndef BE_BEINTNETWORK_H
 #define BE_BEINTNETWORK_H
+#pragma interface
 
 // cBENetworkInterface: the back end's network-game interface. Its object carries no network data of its own: like
 // every BE interface it is a cBEInterface (three bools + vptr, 0x10 bytes), and its accessors read and write the
@@ -97,6 +98,7 @@ struct cBENetworkInterface : public cBEInterface {
     //       1 (submit) through it
 
     // Methods bound to their retail symbols by asm labels.
+    cBENetworkInterface() __asm__("cBENetworkInterface_cBENetworkInterface");
     void setIsNetworkGame(int isNetworkGame) __asm__("cBENetworkInterface_setIsNetworkGame");
     void setIsRankedGame(int isRanked) __asm__("cBENetworkInterface_setIsRankedGame");
     void setIsHost(int isHost) __asm__("cBENetworkInterface_setIsHost");
@@ -142,6 +144,7 @@ CHECK_OFFSET(tBENetworkDB, unk_4AF, 0x4AF);
 CHECK_SIZE(tBENetworkDB, 0x4B0);
 
 CHECK_SIZE(cBENetworkInterface, 0x10);
+__asm__("_vt$19cBENetworkInterface = cBENetworkInterface_vtbl");   // g++'s name for the retail vtable
 
 // The one network interface (On Tour: cBENetworkInterface::instance), created by cBENetworkInterface_getThis,
 // and its static network options (cBENetworkInterface::networkOpt).

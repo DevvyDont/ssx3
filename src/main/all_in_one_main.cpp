@@ -4010,34 +4010,15 @@ extern "C" void cFEMemCard_hideMainButton(void) {
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEMemCard_cFEMemCard1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void *cUIState_cUIState_DE18(void *, int) __asm__("cUIState_cUIState");
-extern int cFEMemCard_vtbl[];
-extern int cOVState_vtbl[];
-extern unsigned short str_sp[];
-
 /**
  * Constructs a memory-card screen base with no engine (the default constructor).
  *
- * Runs cUIState's constructor (cUIState_cUIState) with a null engine, stores the cOVState vtable cOVState_vtbl and then
- * cFEMemCard_vtbl at +0x8, clears +0x48, +0x4C, +0x54 and +0x98 and copies the empty string str_sp into +0x58. Unlike
- * the constructor that takes an engine and a type, it does not run cFEMemCard_initFEMemCard, so cFEMemCard_mInstance is left
- * alone.
- *
- * @return @p self
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with a null engine and overlay id 0 (kOVSTATE_NULL):
+ * mOVID, mDoneTransition, mAllowPauseMenu and mRemovePDA are cleared and mszChatBuff gets " ". Unlike the constructor
+ * that takes an engine and a type, it does not run initFEMemCard, so cFEMemCard_mInstance is left alone.
  */
-void * cFEMemCard::cFEMemCard1()
+cFEMemCard::cFEMemCard() : cOVState(0, kOVSTATE_NULL)
 {
-    cUIState_cUIState_DE18(this, 0);
-    mOVID = 0;
-    mDoneTransition = 0;
-    VPTR_OF(cListNode, this) = (void**)cOVState_vtbl;
-    mAllowPauseMenu = 0;
-    mRemovePDA = 0;
-    unsigned short emptyChar = str_sp[0];
-    VPTR_OF(cListNode, this) = (void**)cFEMemCard_vtbl;
-    *(unsigned short*)mszChatBuff = emptyChar;
-    return ((void*)this);
 }
 #endif
 

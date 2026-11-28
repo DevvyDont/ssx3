@@ -71,8 +71,6 @@ struct cCounterNode : public cInstanceNode {
     cCounterNode(int bucket, tInstanceRecord* inst, tMakeCounterData* counterData)
         __asm__("cCounterNode_cCounterNode1");
     cCounterNode(int bucket, cBxReplayFrame* stream) __asm__("cCounterNode_cCounterNode");
-    // update stays a C function (cCounterNode_update): declared first, it is the vtable's key function, which keeps the
-    // vtable out of the units defining the other overrides
     virtual void update() __asm__("cCounterNode_update");
     virtual void signal(int msg, float level) __asm__("cCounterNode_signal");
     virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cCounterNode_writeToReplayFrame");

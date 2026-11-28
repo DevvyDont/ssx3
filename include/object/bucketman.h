@@ -66,6 +66,7 @@ struct cBucketMan {
     void purgeBucket(int index) __asm__("cBucketMan_purgeBucket");
     void purgeBucket1(int index, int key) __asm__("cBucketMan_purgeBucket1");
     void setsortflag(int bucket) __asm__("cBucketMan_setsortflag");
+    void* next(void* vnode, int index) __asm__("cBucketMan_next__FP10cBucketManPvi");
 };
 
 CHECK_OFFSET(cBucketMan, NumBuckets, 0x000);

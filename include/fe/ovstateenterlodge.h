@@ -39,6 +39,7 @@ struct cOVState_ENTERLODGE : public cOVState {
     //   mRemovePDA: [U] onWidgetEvent sets it on No / Triangle
 
     // Methods bound to their retail symbols by asm labels.
+    cOVState_ENTERLODGE(cUIEngine* engine, tOVStateEnum overlayId) __asm__("cOVState_ENTERLODGE_cOVState_ENTERLODGE");
     virtual ~cOVState_ENTERLODGE();   // g++'s own symbol _$_19cOVState_ENTERLODGE (the retail label renamed)
     virtual void onCreateScreen() __asm__("cOVState_ENTERLODGE_onCreateScreen");
     virtual void onGainFocus(cUIState* pPrevState) __asm__("cOVState_ENTERLODGE_onGainFocus");

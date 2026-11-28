@@ -62,6 +62,7 @@ struct cPath {
     float getLength() __asm__("cPath_getLength");
     bool isPathInBox(float* lo, float* hi) __asm__("cPath_isPathInBox");
     tPathEventNode* getAllEvents() __asm__("cPath_getAllEvents");
+    t4Vector getPathPos(int* inRange, float pathParam) __asm__("cPath_getPathPos");
 };
 
 CHECK_OFFSET(cPath, NumEvents, 0x000);

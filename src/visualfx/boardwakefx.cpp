@@ -3567,17 +3567,13 @@ extern "C" float cLensFxMan_getHaloRadius(int type)
 INCLUDE_ASM("visualfx/boardwakefx", cHalo_cHalo__FPv);
 #ifdef SKIP_ASM
 /**
- * Constructs a halo: does nothing and returns @p self.
+ * Constructs a halo: does nothing.
  *
  * cLensFxMan_cLensFxMan runs it on each of its halo slots, and the sun halo constructor (src/seg/seg_1F1548.cpp) on its
  * base.
- *
- * @return @p self
  */
-void* cHalo_cHalo(void* vself)
+cHalo::cHalo()
 {
-    cHalo* self = (cHalo*)vself;
-    return ((void*)self);
 }
 #endif
 

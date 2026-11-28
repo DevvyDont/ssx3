@@ -92,8 +92,6 @@ struct cConveyorNode : public cInstanceNode {
     cConveyorNode(int bucket, tInstanceRecord* instRecord, tMakeConveyorData* desc)
         __asm__("cConveyorNode_cConveyorNode");
     cConveyorNode(int bucket, cBxReplayFrame* stream) __asm__("cConveyorNode_cConveyorNode1");
-    // update stays a C function (cConveyorNode_update): declared first, it is the vtable's key function, which keeps
-    // the vtable out of the units defining the other overrides
     virtual void update() __asm__("cConveyorNode_update");
     virtual void render() __asm__("cConveyorNode_render");
     virtual void* getNodeState() __asm__("cConveyorNode_getNodeState__FPv");

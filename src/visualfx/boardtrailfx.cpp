@@ -1014,27 +1014,20 @@ extern "C" void renderBoardTrails(char** trails, int n)
 //100%
 INCLUDE_ASM("visualfx/boardtrailfx", cCutSceneTransitionMan_cCutSceneTransitionMan);
 #ifdef SKIP_ASM
-extern void* cCutSceneTransitionMan_vtbl[];
-extern "C" void* cObjNode_cObjNode1(void* self);
-extern "C" void cCutSceneTransitionMan_FindTVParameters(cCutSceneTransitionMan* self);
-
 /**
  * Constructs the cut-scene transition manager as a render object.
  *
- * Runs cObjNode_cObjNode1() (the caller's bucket, 3, reaches it in the second argument register), stores the
- * vtable, clears the words at 0x10 and 0x1C, and calls cCutSceneTransitionMan_FindTVParameters(), which saves the
- * graphics manager's current display settings and picks the ones to use during a transition.
+ * Runs the cObjNode constructor with @p bucket (the caller passes 3), clears mCurrentState and mNumPause, and calls
+ * FindTVParameters(), which saves the graphics manager's current display settings and picks the ones to use during
+ * a transition.
  *
- * @return @p self
+ * @param bucket  the object bucket
  */
-extern "C" void* cCutSceneTransitionMan_cCutSceneTransitionMan(cCutSceneTransitionMan* self)
+cCutSceneTransitionMan::cCutSceneTransitionMan(int bucket) : cObjNode(bucket)
 {
-    cObjNode_cObjNode1(self);
-    VPTR_OF(cObjNode, self) = cCutSceneTransitionMan_vtbl;
-    self->mCurrentState = 0;
-    self->mNumPause = 0;
-    self->FindTVParameters();
-    return ((void*)self);
+    mCurrentState = kRegularMode;
+    mNumPause = 0;
+    FindTVParameters();
 }
 #endif
 
@@ -1226,31 +1219,31 @@ struct sFade_A900 {
  * (cCutSceneTransitionMan_ForceToCutSceneMode). Otherwise it lerps the four floats of the regular (+0x20) and cut-scene (+0x34) formats
  * and applies them through the graphics manager's virtual slot 41.
  */
-extern "C" void cCutSceneTransitionMan_update(cCutSceneTransitionMan* self)
+void cCutSceneTransitionMan::update()
 {
-    if (self->mNumPause != 0)
+    if (mNumPause != 0)
         return;
-    int mode = self->mCurrentState;
+    int mode = mCurrentState;
     if (mode != cCutSceneTransitionMan::kTransitionToRegularMode &&
         mode != cCutSceneTransitionMan::kTransitionToCutSceneMode)
         return;
-    self->mfCurrentTime += 1.0f / (float)cAppMan_TheAppMan->TimerHz;
-    if (self->mfLengthOfTime < self->mfCurrentTime) {
+    mfCurrentTime += 1.0f / (float)cAppMan_TheAppMan->TimerHz;
+    if (mfLengthOfTime < mfCurrentTime) {
         if (mode == cCutSceneTransitionMan::kTransitionToRegularMode)
-            self->ForceToRegularMode();
+            ForceToRegularMode();
         else
-            self->ForceToCutSceneMode();
+            ForceToCutSceneMode();
         return;
     }
-    float k = self->mfCurrentTime / self->mfLengthOfTime;
+    float k = mfCurrentTime / mfLengthOfTime;
     if (mode == cCutSceneTransitionMan::kTransitionToRegularMode)
         k = 1.0f - k;
     tTVDisplayFormat col;
-    col.mDisplayFormat = self->mRegularTVFormat.mDisplayFormat;
-    ((float*)&col.mfTVYOffset)[2] = ((float*)&self->mRegularTVFormat.mfTVYOffset)[2] + (((float*)&self->mCutSceneTVFormat.mfTVYOffset)[2] - ((float*)&self->mRegularTVFormat.mfTVYOffset)[2]) * k;
-    ((float*)&col.mfTVYOffset)[3] = ((float*)&self->mRegularTVFormat.mfTVYOffset)[3] + (((float*)&self->mCutSceneTVFormat.mfTVYOffset)[3] - ((float*)&self->mRegularTVFormat.mfTVYOffset)[3]) * k;
-    ((float*)&col.mfTVYOffset)[0] = ((float*)&self->mRegularTVFormat.mfTVYOffset)[0] + (((float*)&self->mCutSceneTVFormat.mfTVYOffset)[0] - ((float*)&self->mRegularTVFormat.mfTVYOffset)[0]) * k;
-    ((float*)&col.mfTVYOffset)[1] = ((float*)&self->mRegularTVFormat.mfTVYOffset)[1] + (((float*)&self->mCutSceneTVFormat.mfTVYOffset)[1] - ((float*)&self->mRegularTVFormat.mfTVYOffset)[1]) * k;
+    col.mDisplayFormat = mRegularTVFormat.mDisplayFormat;
+    ((float*)&col.mfTVYOffset)[2] = ((float*)&mRegularTVFormat.mfTVYOffset)[2] + (((float*)&mCutSceneTVFormat.mfTVYOffset)[2] - ((float*)&mRegularTVFormat.mfTVYOffset)[2]) * k;
+    ((float*)&col.mfTVYOffset)[3] = ((float*)&mRegularTVFormat.mfTVYOffset)[3] + (((float*)&mCutSceneTVFormat.mfTVYOffset)[3] - ((float*)&mRegularTVFormat.mfTVYOffset)[3]) * k;
+    ((float*)&col.mfTVYOffset)[0] = ((float*)&mRegularTVFormat.mfTVYOffset)[0] + (((float*)&mCutSceneTVFormat.mfTVYOffset)[0] - ((float*)&mRegularTVFormat.mfTVYOffset)[0]) * k;
+    ((float*)&col.mfTVYOffset)[1] = ((float*)&mRegularTVFormat.mfTVYOffset)[1] + (((float*)&mCutSceneTVFormat.mfTVYOffset)[1] - ((float*)&mRegularTVFormat.mfTVYOffset)[1]) * k;
     cPS2GraphicsMan* ps2GraphicsMan = cGraphicsMan_TheGraphicsMan;
     ps2GraphicsMan->SetTVDisplayFormat1(col);
 }

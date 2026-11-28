@@ -1,5 +1,6 @@
 #ifndef BE_BEINTAGGRESSION_H
 #define BE_BEINTAGGRESSION_H
+#pragma interface
 
 // cBEAggressionInterface: the back end's rider-aggression interface - how each rider feels about the others (getState:
 // friend / neutral / rival / enemy) and how hard they go after them (getAggression: none ... chase), raised by bumps
@@ -44,11 +45,10 @@ struct cBEAggressionInterface : public cBEInterface {
     //       cBEAggressionInterface_vtbl; [P] __22cBEAggressionInterface
 
     // Methods bound to their retail symbols by asm labels.
+    cBEAggressionInterface() __asm__("cBEAggressionInterface_cBEAggressionInterface");
     int getAggression(int targetRider, int rider) __asm__("cBEAggressionInterface_getAggression");
     void applyAggression(int iRider1, int iRider2, int event) __asm__("cBEAggressionInterface_applyAggression");
     int getState(int targetRider, int rider) __asm__("cBEAggressionInterface_getState");
-    // submit stays a C function (cBEAggressionInterface_submit): declared first, it is the vtable's key function, which
-    // keeps the vtable out of the units defining the other overrides
     virtual void submit() __asm__("cBEAggressionInterface_submit__FPv");
     virtual void discard() __asm__("cBEAggressionInterface_discard__FPv");
     virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cBEAggressionInterface_writeToReplayFrame");
@@ -56,6 +56,7 @@ struct cBEAggressionInterface : public cBEInterface {
 };
 
 CHECK_SIZE(cBEAggressionInterface, 0x10);
+__asm__("_vt$22cBEAggressionInterface = cBEAggressionInterface_vtbl");   // g++'s name for the retail vtable
 
 // The one aggression interface (On Tour: cBEAggressionInterface::instance), created by cBEAggressionInterface_getThis.
 extern cBEAggressionInterface* cBEAggressionInterface_instance;

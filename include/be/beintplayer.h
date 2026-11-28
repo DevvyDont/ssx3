@@ -1,5 +1,6 @@
 #ifndef BE_BEINTPLAYER_H
 #define BE_BEINTPLAYER_H
+#pragma interface
 
 // cBENewPlayerInterface: the back end's player interface - who the riders of the next race are (character, cheat
 // character, controller, name, board/skis/skin, the difficulty level) and their career flags (first time on a track,
@@ -43,6 +44,7 @@ struct cBENewPlayerInterface : public cBEInterface {
     //       cBENewPlayerInterface_defaultCtrl, ...)
 
     // Methods bound to their retail symbols by asm labels.
+    cBENewPlayerInterface() __asm__("cBENewPlayerInterface_cBENewPlayerInterface__FP25cBENewPlayerInterfaceCtor");
     void defaultCtrl() __asm__("cBENewPlayerInterface_defaultCtrl");
     int isFirstTimeWC(int index) __asm__("cBENewPlayerInterface_isFirstTimeWC");
     void setIsFirstTimeWC(int index, int value) __asm__("cBENewPlayerInterface_setIsFirstTimeWC");
@@ -94,8 +96,6 @@ struct cBENewPlayerInterface : public cBEInterface {
     short getDifficultyDifference(int flag) __asm__("cBENewPlayerInterface_getDifficultyDifference");
     signed char getRiderCharID(int riderIndex) __asm__("cBENewPlayerInterface_getRiderCharID__FPvi");
     signed char getPlayerCharID(int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
-    // submit stays a C function (cBENewPlayerInterface_submit): declared first, it is the vtable's key function, which
-    // keeps the vtable out of the units defining the other overrides
     virtual void submit() __asm__("cBENewPlayerInterface_submit");
     virtual void discard() __asm__("cBENewPlayerInterface_discard");
     void setRiderName(int index, const char* name) __asm__("cBENewPlayerInterface_setRiderName");
@@ -112,6 +112,7 @@ struct cBENewPlayerInterface : public cBEInterface {
 extern cBENewPlayerInterface* cBENewPlayerInterface_instance;
 
 CHECK_SIZE(cBENewPlayerInterface, 0x10);
+__asm__("_vt$21cBENewPlayerInterface = cBENewPlayerInterface_vtbl");   // g++'s name for the retail vtable
 
 // The one player interface (On Tour: cBENewPlayerInterface::instance), created by cBENewPlayerInterface_getThis.
 

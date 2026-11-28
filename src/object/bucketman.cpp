@@ -291,12 +291,12 @@ INCLUDE_ASM("object/bucketman", cBucketMan_next__FP10cBucketManPvi);
  * @param index  bucket index
  * @return the next node, or 0
  */
-void* cBucketMan_next(cBucketMan* self, void* vnode, int index)
+void* cBucketMan::next(void* vnode, int index)
 {
     cObjNode* node = (cObjNode*)vnode;
-    tBucketHeader* bucket = &self->Buckets[index];
-    void* next = node->Next;
-    return (next == (void*)(&bucket->Tail)) ? 0 : next;
+    tBucketHeader* bucket = &Buckets[index];
+    void* nextNode = node->Next;
+    return (nextNode == (void*)(&bucket->Tail)) ? 0 : nextNode;
 }
 #endif
 
@@ -368,7 +368,7 @@ void cBucketMan::updateBucket(int index)
 {
     cObjNode* node = (cObjNode*)first(index);
     while (((void*)node) != 0) {
-        void* next = cBucketMan_next(this, node, index);
+        void* next = this->next(node, index);
         node->update();
         node = (cObjNode*)next;
     }
@@ -390,7 +390,7 @@ void cBucketMan::applyBucket(int index)
     cObjNode* node = (cObjNode*)first(index);
     while (((void*)node) != 0) {
         node->apply();
-        node = (cObjNode*)cBucketMan_next(this, node, index);
+        node = (cObjNode*)this->next(node, index);
     }
 }
 #endif
@@ -409,7 +409,7 @@ void cBucketMan::renderBucket(int index)
     cObjNode* node = (cObjNode*)first(index);
     while (((void*)node) != 0) {
         node->render();
-        node = (cObjNode*)cBucketMan_next(this, node, index);
+        node = (cObjNode*)this->next(node, index);
     }
 }
 #endif
@@ -426,7 +426,7 @@ void cBucketMan::purgeBucket(int index)
 {
     cObjNode* node = (cObjNode*)first(index);
     while (((void*)node) != 0) {
-        void* next = cBucketMan_next(this, node, index);
+        void* next = this->next(node, index);
         delete node;
         node = (cObjNode*)next;
     }
@@ -456,7 +456,7 @@ void cBucketMan::purgeBucket1(int index, int key)
 {
     cObjNode* node = (cObjNode*)first(index);
     while (((void*)node) != 0) {
-        void* next = cBucketMan_next(this, node, index);
+        void* next = this->next(node, index);
         if (node->getSectionId() == key) {
             delete node;
         }

@@ -1147,7 +1147,7 @@ INCLUDE_ASM("be/beintmission", cBEMissionInterface_getPictureDBRecord);
  * @param id  the location (On Tour eBELocationID locID)
  * @return the record (by value)
  */
-extern "C" tBEPictureDB cBEMissionInterface_getPictureDBRecord(cBEMissionInterface* self, int id)
+tBEPictureDB cBEMissionInterface::getPictureDBRecord(int id)
 {
     for (int i = 0; i < 22; i++)
     {

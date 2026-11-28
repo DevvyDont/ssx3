@@ -78,7 +78,7 @@ void cPS2BezierMan::Init()
     unk_0358 = 8.0f;
     mNearLODcm = 3000.0f;
     mFarLODcm = 15000.0f;
-    cPS2BezierMan_invokeClearPatches(this);
+    this->invokeClearPatches();
     for (int i = 0; i < 6; i++) {
         for (int j = 0; j < 6; j++) {
             sUV_AF30 gridUV;
@@ -1625,10 +1625,10 @@ INCLUDE_ASM("render/bezierman", cPS2BezierMan_invokeClearPatches);
  *
  * cPS2BezierMan_Init calls it after setting up the caches.
  */
-extern "C" void cPS2BezierMan_invokeClearPatches(cPS2BezierMan* self)
+void cPS2BezierMan::invokeClearPatches()
 {
-    sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)self->mVtbl;
-    vt[kBezierManVt_ClearPatches].fn(vthis(self, vt[kBezierManVt_ClearPatches]));
+    sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)mVtbl;
+    vt[kBezierManVt_ClearPatches].fn(vthis(this, vt[kBezierManVt_ClearPatches]));
 }
 #endif
 

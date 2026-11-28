@@ -1896,9 +1896,8 @@ INCLUDE_ASM("ui/uivector", cUIGroup_getType__FPv);
  *
  * @return always 0x10 (vectors return 0x18)
  */
-int cUIGroup_getType(void* vself)
+char cUIGroup::getType()
 {
-    cUIGroup* self = (cUIGroup*)vself;
     return 0x10;
 }
 #endif
@@ -2083,9 +2082,8 @@ INCLUDE_ASM("ui/uivector", cUIMenu_getType__FPv);
  *
  * @return always 0x13 (icons return 0x11, pairs 0x15)
  */
-int cUIMenu_getType(void* vself)
+char cUIMenu::getType()
 {
-    cUIMenu* self = (cUIMenu*)vself;
     return 19;
 }
 #endif
@@ -4323,9 +4321,8 @@ INCLUDE_ASM("ui/uivector", cUITextScroll_getType__FPv);
  *
  * @return always 0x20 (32)
  */
-int cUITextScroll_getType(void* vself)
+char cUITextScroll::getType()
 {
-    cUITextScroll* self = (cUITextScroll*)vself;
     return 0x20;
 }
 #endif

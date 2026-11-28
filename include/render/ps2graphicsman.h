@@ -1,5 +1,6 @@
 #ifndef RENDER_PS2GRAPHICSMAN_H
 #define RENDER_PS2GRAPHICSMAN_H
+#pragma interface
 
 // cPS2GraphicsMan: the PS2 renderer (one instance). It owns the matrix/viewport stacks, the projective textures,
 // the deferred draw list (cPS2DeferManager), the texture manager, the VIF/GIF double buffers and the DMA kick thread
@@ -367,7 +368,7 @@ public:
     char unk_6D18[0x8];             // 0x6D18 padding to 16
     sViewportStack mViewportStack[4]; // 0x6D20 [P] sViewportStack; [R] ctor's fifth array loop (4); [U] mViewportDepth
     // [R] cPS2GraphicsMan_vtbl's slots past cGraphicsMan_vtbl's 121
-    virtual void* SetDisplayMode();                                                                      // slot 122: [R] cPS2GraphicsMan_SetDisplayMode
+    virtual void* SetDisplayMode() __asm__("cPS2GraphicsMan_SetDisplayMode");   // slot 122
     virtual int GetDisplayMode(int width, int height, unsigned int bpp, unsigned int clutBpp, int fmt, int id)
         __asm__("cPS2GraphicsMan_GetDisplayMode"); // slot 123: [R] cPS2GraphicsMan_GetDisplayMode
     // slot 124: [R] cPS2GraphicsMan_InitCharMatrices

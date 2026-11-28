@@ -37,6 +37,8 @@ struct cOVStateTrophy : public cOVState {
     // cOVState (fe/ovstate.h, 0x9C)
 
     // Methods bound to their retail symbols by asm labels.
+    cOVStateTrophy() __asm__("cOVStateTrophy_cOVStateTrophy1");
+    cOVStateTrophy(cUIEngine* engine, tOVStateEnum overlayId) __asm__("cOVStateTrophy_cOVStateTrophy");
     virtual ~cOVStateTrophy();   // g++'s own symbol _$_14cOVStateTrophy (the retail label renamed)
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int msg) __asm__("cOVStateTrophy_onWidgetEvent");
     virtual void onCreateScreen() __asm__("cOVStateTrophy_onCreateScreen");

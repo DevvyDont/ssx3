@@ -224,13 +224,11 @@ struct cFEMemCard : public cOVState {
     int checkNextAvailableDevice(cMCOverlayManager* list, int idx, int back)
         __asm__("cFEMemCard_checkNextAvailableDevice");
     void createReadBuffer(unsigned int size) __asm__("cFEMemCard_createReadBuffer");
-    void* cFEMemCard2(int pEngine, int iType) __asm__("cFEMemCard_cFEMemCard2");
-    // The two constructors as the subclass constructors call them (cFEMemCard2 above and the C function
-    // cFEMemCard_cFEMemCard define them: their inlined cOVState / cUIState part has no constructor here).
+    // The constructors run cOVState's inline one; the default one is retail's uncalled engine-less copy.
+    cFEMemCard() __asm__("cFEMemCard_cFEMemCard1");
     cFEMemCard(cUIEngine* engine, int iType) __asm__("cFEMemCard_cFEMemCard2");
-    cFEMemCard(cUIEngine* engine, int iType, int eOVState) __asm__("cFEMemCard_cFEMemCard");
+    cFEMemCard(cUIEngine* engine, int iType, tOVStateEnum eOVState) __asm__("cFEMemCard_cFEMemCard");
     void initFEMemCard(int mode) __asm__("cFEMemCard_initFEMemCard");
-    void * cFEMemCard1() __asm__("cFEMemCard_cFEMemCard1");
     virtual bool onInputBegin(cUIInput* input) __asm__("cFEMemCard_onInputBegin");
     virtual void onUpdate() __asm__("cFEMemCard_onUpdate");
     virtual bool onLoseTransition() __asm__("cFEMemCard_onLoseTransition");

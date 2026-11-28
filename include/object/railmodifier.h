@@ -1,5 +1,6 @@
 #ifndef OBJECT_RAILMODIFIER_H
 #define OBJECT_RAILMODIFIER_H
+#pragma interface
 
 // cRailModifier: one grindable rail spline attached to a placed instance (a cMoveNode's rail list / a replay
 // tModifierBlock's list). It keeps the spline's world bound box in the Nash rail-space octree through a 0x10-byte
@@ -46,7 +47,7 @@ struct cRailModifier : public cRailLink {
     //       it
     //   Prev: [R] both ctors zero it
     // cRailModifier's own slots ([R] cRailModifier_vtbl; types [O] On Tour's class cRailModifier):
-    virtual void update();                                      // 3
+    virtual void update() __asm__("cRailModifier_update");      // 3
     virtual void render() __asm__("cRailModifier_render__FPv");                                      // 4
     char unk_0C[0x4];             // 0x0C padding (BoundBox is 16-byte aligned)
     // --- cRailModifierState (On Tour 0x30; [R] cRailModifier_cRailModifier1 reads and cRailModifier_writeToReplayFrame writes these

@@ -70,8 +70,14 @@ struct cOVTemplate_Dialog : public cOVState {
         kDialogQuitCompetition = 4, kDialogGiveUp = 5, kDialogSavePrompt = 6
     };
 
+    // inline: retail's cOVState_QUIT constructor and cOVStateManager_triggerOverlay inline it; its out-of-line copy
+    // cOVTemplate_Dialog_cOVTemplate_Dialog stays a C function
+    cOVTemplate_Dialog(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId) {}
+
     // Methods bound to their retail symbols by asm labels.
-    virtual ~cOVTemplate_Dialog();   // g++'s own symbol _$_18cOVTemplate_Dialog (the retail label renamed)
+    // inline and empty: the seven dialogs' destructors inline it; retail's out-of-line copy
+    // cOVTemplate_Dialog__cOVTemplate_Dialog stays a C function
+    virtual ~cOVTemplate_Dialog() {}
     virtual void onWidgetCreate(cUIThing* item) __asm__("cOVTemplate_Dialog_onWidgetCreate");
     virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int) __asm__("cOVTemplate_Dialog_onWidgetMenu");
     virtual void onWidgetEvent(cUIThing* w, unsigned int ev) __asm__("cOVTemplate_Dialog_onWidgetEvent");
@@ -83,14 +89,93 @@ CHECK_SIZE(cOVTemplate_Dialog, 0xA0);
 __asm__("_vt$18cOVTemplate_Dialog = cOVTemplate_Dialog_vtbl");   // g++'s name for the retail vtable
 
 // cOVState_QUIT: the quit dialog (overlay id 24, dialog kind 1; table above). No members of its own (the template's
-// 0xA0); its only own slot is onUpdate. Its constructor and destructor (fe/all_in_one_fe.cpp) stay C functions.
+// 0xA0); its only own slot is onUpdate. Constructor and destructor in fe/all_in_one_fe.cpp.
 struct cOVState_QUIT : public cOVTemplate_Dialog {
     // the vptr: [R] cOVState_QUIT_vtbl (0x004748F8)
+    cOVState_QUIT(cUIEngine* engine, tOVStateEnum overlayId) __asm__("cOVState_QUIT_cOVState_QUIT");
+    virtual ~cOVState_QUIT();   // g++'s own symbol _$_13cOVState_QUIT (the retail label renamed)
     virtual void onUpdate() __asm__("cOVState_QUIT_onUpdate");
 };
 
 CHECK_SIZE(cOVState_QUIT, 0xA0);
 __asm__("_vt$13cOVState_QUIT = cOVState_QUIT_vtbl");   // g++'s name for the retail vtable
+
+// The other six dialogs (overlay ids 23, 25-28 and 38; dialog kinds in the table above): no members and no slots of
+// their own (cMemMan_alloc(0xA0, "cOVStateOverlay")); only their destructors are out of line (fe/all_in_one_fe.cpp).
+// [R] cOVStateManager_triggerOverlay builds each inline: the template's constructor, then the dialog kind.
+
+struct cOVState_RESTART : public cOVTemplate_Dialog {
+    // the vptr: [R] cOVState_RESTART_vtbl (0x004749D0), overlay id 23: the restart-event dialog
+    cOVState_RESTART(cUIEngine* engine, tOVStateEnum overlayId) : cOVTemplate_Dialog(engine, overlayId)
+    {
+        mDialogType = kDialogRestart;
+    }
+    virtual ~cOVState_RESTART();   // g++'s own symbol _$_16cOVState_RESTART (the retail label renamed)
+};
+
+CHECK_SIZE(cOVState_RESTART, 0xA0);
+__asm__("_vt$16cOVState_RESTART = cOVState_RESTART_vtbl");   // g++'s name for the retail vtable
+
+struct cOVState_RESTARTCHALLENGE : public cOVTemplate_Dialog {
+    // the vptr: [R] cOVState_RESTARTCHALLENGE_vtbl (0x00474820), overlay id 25: the restart-challenge dialog
+    cOVState_RESTARTCHALLENGE(cUIEngine* engine, tOVStateEnum overlayId) : cOVTemplate_Dialog(engine, overlayId)
+    {
+        mDialogType = kDialogRestartChallenge;
+    }
+    // g++'s own symbol _$_25cOVState_RESTARTCHALLENGE (the retail label renamed)
+    virtual ~cOVState_RESTARTCHALLENGE();
+};
+
+CHECK_SIZE(cOVState_RESTARTCHALLENGE, 0xA0);
+__asm__("_vt$25cOVState_RESTARTCHALLENGE = cOVState_RESTARTCHALLENGE_vtbl");   // g++'s name for the retail vtable
+
+struct cOVState_QUITCHALLENGE : public cOVTemplate_Dialog {
+    // the vptr: [R] cOVState_QUITCHALLENGE_vtbl (0x00474748), overlay id 26: the quit-challenge dialog
+    cOVState_QUITCHALLENGE(cUIEngine* engine, tOVStateEnum overlayId) : cOVTemplate_Dialog(engine, overlayId)
+    {
+        mDialogType = kDialogQuitChallenge;
+    }
+    virtual ~cOVState_QUITCHALLENGE();   // g++'s own symbol _$_22cOVState_QUITCHALLENGE (the retail label renamed)
+};
+
+CHECK_SIZE(cOVState_QUITCHALLENGE, 0xA0);
+__asm__("_vt$22cOVState_QUITCHALLENGE = cOVState_QUITCHALLENGE_vtbl");   // g++'s name for the retail vtable
+
+struct cOVState_QUITCOMPETITION : public cOVTemplate_Dialog {
+    // the vptr: [R] cOVState_QUITCOMPETITION_vtbl (0x00474670), overlay id 27: the quit-competition dialog
+    cOVState_QUITCOMPETITION(cUIEngine* engine, tOVStateEnum overlayId) : cOVTemplate_Dialog(engine, overlayId)
+    {
+        mDialogType = kDialogQuitCompetition;
+    }
+    virtual ~cOVState_QUITCOMPETITION();   // g++'s own symbol _$_24cOVState_QUITCOMPETITION (the retail label renamed)
+};
+
+CHECK_SIZE(cOVState_QUITCOMPETITION, 0xA0);
+__asm__("_vt$24cOVState_QUITCOMPETITION = cOVState_QUITCOMPETITION_vtbl");   // g++'s name for the retail vtable
+
+struct cOVState_GIVEUP : public cOVTemplate_Dialog {
+    // the vptr: [R] cOVState_GIVEUP_vtbl (0x00474598), overlay id 28: the give-up dialog
+    cOVState_GIVEUP(cUIEngine* engine, tOVStateEnum overlayId) : cOVTemplate_Dialog(engine, overlayId)
+    {
+        mDialogType = kDialogGiveUp;
+    }
+    virtual ~cOVState_GIVEUP();   // g++'s own symbol _$_15cOVState_GIVEUP (the retail label renamed)
+};
+
+CHECK_SIZE(cOVState_GIVEUP, 0xA0);
+__asm__("_vt$15cOVState_GIVEUP = cOVState_GIVEUP_vtbl");   // g++'s name for the retail vtable
+
+struct cOVState_SAVEPROMPT : public cOVTemplate_Dialog {
+    // the vptr: [R] cOVState_SAVEPROMPT_vtbl (0x004744C0), overlay id 38: the save-before-quit dialog
+    cOVState_SAVEPROMPT(cUIEngine* engine, tOVStateEnum overlayId) : cOVTemplate_Dialog(engine, overlayId)
+    {
+        mDialogType = kDialogSavePrompt;
+    }
+    virtual ~cOVState_SAVEPROMPT();   // g++'s own symbol _$_19cOVState_SAVEPROMPT (the retail label renamed)
+};
+
+CHECK_SIZE(cOVState_SAVEPROMPT, 0xA0);
+__asm__("_vt$19cOVState_SAVEPROMPT = cOVState_SAVEPROMPT_vtbl");   // g++'s name for the retail vtable
 
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -117,13 +202,16 @@ struct cPDATemplate : public cUIState {
     //   mpScreen: [U] onCreateScreen stores the "PDATemplate" screen and looks "temperature" up on it
 
     // Methods bound to their retail symbols by asm labels.
-    // retail's destructor cPDATemplate__cPDATemplate stays a C function (g++ 2.95 takes no asm label on a destructor);
-    // declared first, it keeps the vtable out of the units defining the overrides
+    cPDATemplate(cUIEngine* engine) __asm__("cPDATemplate_cPDATemplate");
+    // retail's destructor cPDATemplate__cPDATemplate stays a C function: it stores no vptr (an implicit destructor's
+    // codegen), and g++ 2.95's `cPDATemplate::~cPDATemplate() {}` stores cPDATemplate_vtbl first; declared first, it
+    // keeps the vtable out of the units defining the overrides
     virtual ~cPDATemplate();
     virtual void onCreateScreen() __asm__("cPDATemplate_onCreateScreen");
 };
 
 CHECK_SIZE(cPDATemplate, 0x48);
+__asm__("_vt$12cPDATemplate = cPDATemplate_vtbl");   // g++'s name for the retail vtable
 
 
 // ---------------------------------------------------------------------------------------------------------------------

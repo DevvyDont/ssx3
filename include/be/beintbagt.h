@@ -1,5 +1,6 @@
 #ifndef BE_BEINTBAGT_H
 #define BE_BEINTBAGT_H
+#pragma interface
 
 // cBEBAGTInterface: the back end's grab/tweak/uber-trick interface (On Tour's name; its methods: getGrabAnim,
 // getGrabCycleAnim, getGrabName, getTweak*, getUber*, getGrabPoints, getGrabPointsPerSec, chooseUberVar) - which
@@ -39,6 +40,7 @@ struct cBEBAGTInterface : public cBEInterface {
     //       setSyncData, cBESaveInterface_generateSaveProfile / loadSaveProfile call slot 2 (discard)
 
     // Methods bound to their retail symbols by asm labels.
+    cBEBAGTInterface() __asm__("cBEBAGTInterface_cBEBAGTInterface");
     int chooseUberVar(int rider, int idx, int second) __asm__("cBEBAGTInterface_chooseUberVar");
     unsigned short getGrabAnim(int rider, int grabIndex) __asm__("cBEBAGTInterface_getGrabAnim");
     unsigned short getGrabCycleAnim(int rider, int grabIndex) __asm__("cBEBAGTInterface_getGrabCycleAnim");
@@ -61,6 +63,7 @@ struct cBEBAGTInterface : public cBEInterface {
 extern cBEBAGTInterface* cBEBAGTInterface_instance;
 
 CHECK_SIZE(cBEBAGTInterface, 0x10);
+__asm__("_vt$16cBEBAGTInterface = cBEBAGTInterface_vtbl");   // g++'s name for the retail vtable
 
 // The one BAGT interface (On Tour: cBEBAGTInterface::instance), created by cBEBAGTInterface_getThis.
 

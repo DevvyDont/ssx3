@@ -1,5 +1,6 @@
 #ifndef BE_BEINTSTAT_H
 #define BE_BEINTSTAT_H
+#pragma interface
 
 // cBEStatInterface: the back end's rider-attribute interface - each rider's and each human profile's attribute levels
 // (speed, acceleration, trick, edging, spin, toughness, stability, the stat level) and the physics values derived from
@@ -40,6 +41,7 @@ struct cBEStatInterface : public cBEInterface {
     //       cBESaveInterface_generateSaveProfile / loadSaveProfile and cGameComm_gameExit
 
     // Methods bound to their retail symbols by asm labels.
+    cBEStatInterface() __asm__("cBEStatInterface_cBEStatInterface");
     float getAccelerationAttrib(int rider, int value) __asm__("cBEStatInterface_getAccelerationAttrib");
     int getStatFromProfile(int profile, unsigned int stat) __asm__("cBEStatInterface_getStatFromProfile");
     void setSpeed(int rider, int value) __asm__("cBEStatInterface_setSpeed");
@@ -88,6 +90,7 @@ struct cBEStatInterface : public cBEInterface {
 extern cBEStatInterface* cBEStatInterface_instance;
 
 CHECK_SIZE(cBEStatInterface, 0x10);
+__asm__("_vt$16cBEStatInterface = cBEStatInterface_vtbl");   // g++'s name for the retail vtable
 
 // The one stat interface (On Tour: cBEStatInterface::instance), created by cBEStatInterface_getThis.
 

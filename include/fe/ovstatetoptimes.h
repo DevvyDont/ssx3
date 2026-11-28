@@ -47,6 +47,7 @@ struct cOVState_TOPTIMES : public cOVState {
                                     //       19)
 
     // Methods bound to their retail symbols by asm labels.
+    cOVState_TOPTIMES(cUIEngine* engine, tOVStateEnum overlayId) __asm__("cOVState_TOPTIMES_cOVState_TOPTIMES");
     void handleNext(cUIThing* pWidget) __asm__("cOVState_TOPTIMES_handleNext");
     virtual ~cOVState_TOPTIMES();   // g++'s own symbol _$_17cOVState_TOPTIMES (the retail label renamed)
     virtual void onCreateScreen() __asm__("cOVState_TOPTIMES_onCreateScreen");

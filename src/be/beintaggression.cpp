@@ -41,9 +41,8 @@ INCLUDE_ASM("be/beintaggression", cBEAggressionInterface_submit__FPv);
 /**
  * Does nothing: the aggression interface's submit (slot 1 of its vtable cBEAggressionInterface_vtbl).
  */
-void cBEAggressionInterface_submit(void* vself)
+void cBEAggressionInterface::submit()
 {
-    cBEAggressionInterface* self = (cBEAggressionInterface*)vself;
 }
 #endif
 

@@ -141,7 +141,7 @@ struct cFEStateOptionsDeviceSelect : public cFEMemCard {
 
     // Methods bound to their retail symbols by asm labels.
     cFEStateOptionsDeviceSelect() __asm__("cFEStateOptionsDeviceSelect_cFEStateOptionsDeviceSelect");
-    void* cFEStateOptionsDeviceSelect1(int engine, int cardMode, int isSave, int isOnline)
+    cFEStateOptionsDeviceSelect(cUIEngine* engine, int cardMode, int isSave, int isOnline)
         __asm__("cFEStateOptionsDeviceSelect_cFEStateOptionsDeviceSelect1");
 
     // Methods bound to their retail symbols by asm labels.

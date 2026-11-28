@@ -1,5 +1,6 @@
 #ifndef UI_UITEXTSCROLL_H
 #define UI_UITEXTSCROLL_H
+#pragma interface
 
 // cUITextScroll: a scrolling multi-line text box (record type 0x20), word-wrapped into lines and optionally driven by
 // a cUIScrollBar. Size 0xD0: cUIScreen_createObjectByStruct does operator new(0xD0, str_cUITextScroll) + the ctor
@@ -44,7 +45,7 @@ struct cUITextScroll : public cUIThing {
     //       cUITextScroll__cUITextScroll)
     // --- cUITextScroll
     // cUITextScroll's own slots ([R] cUITextScroll_vtbl; types [O] On Tour's class cUITextScroll):
-    virtual char getType();                                               // 22 cUITextScroll_getType__FPv
+    virtual char getType() __asm__("cUITextScroll_getType__FPv");   // 22 cUITextScroll_getType__FPv
     virtual void setShadow(int a)
         __asm__("cUITextScroll_setShadow");                                        // 23 cUITextScroll_setShadow
     virtual void setUnicode(int a)

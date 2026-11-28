@@ -665,17 +665,16 @@ static inline void RotAxis_9828(t4Matrix* m, const t4Vector& axis, float angle)
  * by Heading, and splits the matrix into a position and a rotation quaternion with tPose_tPose. The four script
  * algorithms share this body; only the jitterer offset differs.
  *
- * @param algorithm  the cScriptManualAlgorithm (this)
  * @return the pose: position and rotation quaternion (On Tour tPose), returned by value
  */
-extern "C" tPose cScriptManualAlgorithm_getPose(cScriptManualAlgorithm* algorithm)
+tPose cScriptManualAlgorithm::getPose()
 {
     t4Matrix mat;
     vu0CopyMtx_9828(&mat, &t4mat_Identity_9828);
-    vu0TransMtx_9828(&mat, Add_9828(*(&algorithm->Position), cCameraJitterer_getPositionalJitter_9828((char*)&algorithm->Jitterer, algorithm->Heading, algorithm->Pitch)));
-    RotAxis_9828(&mat, t4vect_XAxis_9828, algorithm->Roll + cCameraJitterer_getRollJitter(&algorithm->Jitterer));
-    RotAxis_9828(&mat, t4vect_YAxis_9828, -algorithm->Pitch);
-    RotAxis_9828(&mat, t4vect_ZAxis_9828, algorithm->Heading);
+    vu0TransMtx_9828(&mat, Add_9828(*(&Position), cCameraJitterer_getPositionalJitter_9828((char*)&Jitterer, Heading, Pitch)));
+    RotAxis_9828(&mat, t4vect_XAxis_9828, Roll + cCameraJitterer_getRollJitter(&Jitterer));
+    RotAxis_9828(&mat, t4vect_YAxis_9828, -Pitch);
+    RotAxis_9828(&mat, t4vect_ZAxis_9828, Heading);
     return tPose_tPose_9828(&mat);
 }
 #endif
@@ -997,17 +996,16 @@ static inline void RotAxis_9F88(t4Matrix* m, const t4Vector& axis, float angle)
  * by Heading, and splits the matrix into a position and a rotation quaternion with tPose_tPose. The four script
  * algorithms share this body; only the jitterer offset differs.
  *
- * @param algorithm  the cScriptPointAlgorithm (this)
  * @return the pose: position and rotation quaternion (On Tour tPose), returned by value
  */
-extern "C" tPose cScriptPointAlgorithm_getPose(cScriptPointAlgorithm* algorithm)
+tPose cScriptPointAlgorithm::getPose()
 {
     t4Matrix mat;
     vu0CopyMtx_9F88(&mat, &t4mat_Identity_9F88);
-    vu0TransMtx_9F88(&mat, Add_9F88(*(&algorithm->Position), cCameraJitterer_getPositionalJitter_9F88((char*)&algorithm->Jitterer, algorithm->Heading, algorithm->Pitch)));
-    RotAxis_9F88(&mat, t4vect_XAxis_9F88, algorithm->Roll + cCameraJitterer_getRollJitter(&algorithm->Jitterer));
-    RotAxis_9F88(&mat, t4vect_YAxis_9F88, -algorithm->Pitch);
-    RotAxis_9F88(&mat, t4vect_ZAxis_9F88, algorithm->Heading);
+    vu0TransMtx_9F88(&mat, Add_9F88(*(&Position), cCameraJitterer_getPositionalJitter_9F88((char*)&Jitterer, Heading, Pitch)));
+    RotAxis_9F88(&mat, t4vect_XAxis_9F88, Roll + cCameraJitterer_getRollJitter(&Jitterer));
+    RotAxis_9F88(&mat, t4vect_YAxis_9F88, -Pitch);
+    RotAxis_9F88(&mat, t4vect_ZAxis_9F88, Heading);
     return tPose_tPose_9F88(&mat);
 }
 #endif
@@ -1405,17 +1403,16 @@ static inline void RotAxis_A868(t4Matrix* m, const t4Vector& axis, float angle)
  * by Heading, and splits the matrix into a position and a rotation quaternion with tPose_tPose. The four script
  * algorithms share this body; only the jitterer offset differs.
  *
- * @param algorithm  the cScriptTargetAlgorithm (this)
  * @return the pose: position and rotation quaternion (On Tour tPose), returned by value
  */
-extern "C" tPose cScriptTargetAlgorithm_getPose(cScriptTargetAlgorithm* algorithm)
+tPose cScriptTargetAlgorithm::getPose()
 {
     t4Matrix mat;
     vu0CopyMtx_A868(&mat, &t4mat_Identity_A868);
-    vu0TransMtx_A868(&mat, Add_A868(*(&algorithm->Position), cCameraJitterer_getPositionalJitter_A868((char*)&algorithm->Jitterer, algorithm->Heading, algorithm->Pitch)));
-    RotAxis_A868(&mat, t4vect_XAxis_A868, algorithm->Roll + cCameraJitterer_getRollJitter(&algorithm->Jitterer));
-    RotAxis_A868(&mat, t4vect_YAxis_A868, -algorithm->Pitch);
-    RotAxis_A868(&mat, t4vect_ZAxis_A868, algorithm->Heading);
+    vu0TransMtx_A868(&mat, Add_A868(*(&Position), cCameraJitterer_getPositionalJitter_A868((char*)&Jitterer, Heading, Pitch)));
+    RotAxis_A868(&mat, t4vect_XAxis_A868, Roll + cCameraJitterer_getRollJitter(&Jitterer));
+    RotAxis_A868(&mat, t4vect_YAxis_A868, -Pitch);
+    RotAxis_A868(&mat, t4vect_ZAxis_A868, Heading);
     return tPose_tPose_A868(&mat);
 }
 #endif

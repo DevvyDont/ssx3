@@ -531,45 +531,27 @@ extern "C" void drawTextPictLine(tTextPictLine* self, float* pos, float* scale, 
 //100%
 INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_cOVStateHUD1P);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void* cUIState_cUIState_9A30(void* self, int a1) __asm__("cUIState_cUIState");
-extern "C" void cHUDRadar_cHUDRadar(void*);
-extern char cOVStateHUD1P_vtbl[];
-
-// tHUDRiderInfo with EA's inline constructor (ours has none): it constructs the rider's course tracker.
-struct tHUDRiderInfoInit : tHUDRiderInfo {
-    void* operator new[](unsigned int, void* p) { return p; }
-    tHUDRiderInfoInit() { cHUDRadar_cHUDRadar(&radar); }
-};
-
 /**
  * Constructs the one-player HUD overlay state.
  *
- * Runs the cUIState constructor (cUIState_cUIState) with @p pEngine, installs cOVStateHUD1P_vtbl at +0x8, constructs the
- * two rider infos mRiderInfo (cHUDRadar_cHUDRadar on each one's radar), sets mGlow.mSourceShape to -1, clears
- * mbHideHUD, mHideHUDOV, mGlow.mTop and mGlow.mLeft and sets mGlow's mWidth, mHeight, mRight and mBottom to 1.0. The
- * caller (gameload) passes a third argument, 0, which is not used.
+ * Runs the cUIState constructor with @p engine; the two rider infos mRiderInfo are built as members (each one's
+ * radar by its cHUDRadar constructor). Then sets mGlow.mSourceShape to -1, clears mbHideHUD, mHideHUDOV, mGlow.mTop
+ * and mGlow.mLeft and sets mGlow's mWidth, mHeight, mRight and mBottom to 1.0. The caller (gameload) allocates 3224
+ * bytes and passes a third argument, 0, which is not used.
  *
- * @param hud     the memory for the state (this; the caller allocates 3224 bytes)
- * @param pEngine  the UI engine
- * @return @p hud
+ * @param engine  the UI engine
  */
-// HUD overlay state constructor: base state, vtable, the two sub-panels and default scales.
-extern "C" void* cOVStateHUD1P_cOVStateHUD1P(cOVStateHUD1P* hud, int pEngine)
+cOVStateHUD1P::cOVStateHUD1P(cUIEngine* engine) : cUIState(engine)
 {
-    cUIState_cUIState_9A30(((char*)hud), pEngine);
-    VPTR_OF(cListNode, hud) = (void**)cOVStateHUD1P_vtbl;
-    new ((char*)&hud->mRiderInfo[0]) tHUDRiderInfoInit[2];
-    hud->mGlow.mSourceShape = -1;
-    hud->mbHideHUD = 0;
-    hud->mHideHUDOV = 0;
-    hud->mGlow.mWidth = 1.0f;
-    hud->mGlow.mHeight = 1.0f;
-    hud->mGlow.mTop = 0.0f;
-    hud->mGlow.mLeft = 0.0f;
-    hud->mGlow.mRight = 1.0f;
-    hud->mGlow.mBottom = 1.0f;
-    return ((void*)hud);
+    mGlow.mSourceShape = -1;
+    mbHideHUD = 0;
+    mHideHUDOV = 0;
+    mGlow.mWidth = 1.0f;
+    mGlow.mHeight = 1.0f;
+    mGlow.mTop = 0.0f;
+    mGlow.mLeft = 0.0f;
+    mGlow.mRight = 1.0f;
+    mGlow.mBottom = 1.0f;
 }
 #endif
 

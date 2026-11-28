@@ -1,5 +1,6 @@
 #ifndef BE_BEINTECON_H
 #define BE_BEINTECON_H
+#pragma interface
 
 // cBEEconInterface: the back end's economy interface - each profile's money (get/set/add/reduce, total earned), peak
 // passes, buying and selling attribute levels and their costs, and the cash rewards for medals, collectibles and
@@ -53,8 +54,6 @@ struct cBEEconInterface : public cBEInterface {
         __asm__("cBEEconInterface_getCostForNextIncrement");
     int getTotalMoneyEarned(int iHuman, int charType) __asm__("cBEEconInterface_getTotalMoneyEarned__FPvii");
     int getAttribCost(int levelIndex) __asm__("cBEEconInterface_getAttribCost__FPvi");
-    // submit stays a C function (cBEEconInterface_submit): declared first, it is the vtable's key function, which keeps
-    // the vtable out of the units defining the other overrides
     virtual void submit() __asm__("cBEEconInterface_submit__FPv");
     virtual void discard() __asm__("cBEEconInterface_discard__FPv");
 };

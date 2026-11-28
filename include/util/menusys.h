@@ -83,6 +83,7 @@ struct cMenuSys {
     cMenuSys();
     ~cMenuSys();
     static void operator delete(void* p) { operator_delete((int*)p); }
+    void input() __asm__("cMenuSys_input");
 };
 
 CHECK_OFFSET(cMenuSys, MenuDepth, 0x000);

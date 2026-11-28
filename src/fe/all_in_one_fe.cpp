@@ -60,28 +60,35 @@ cOVState::cOVState() : cUIState(0)
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_cOVState);
 #ifdef SKIP_ASM
+extern "C" void* cUIState_cUIState_ov(cUIState* state, cUIEngine* engine) __asm__("cUIState_cUIState");
 extern char cOVState_vtbl[];
 extern unsigned short str_sp_b[];
 
 /**
- * Constructs a cOVState for engine @p engine and overlay id @p id.
+ * Constructs a cOVState for engine @p engine and overlay id @p id: retail's out-of-line copy of the inline
+ * constructor cOVState(cUIEngine*, tOVStateEnum) in fe/ovstate.h, which every overlay constructor and
+ * cOVStateManager_triggerOverlay inline. It stays a C function: g++ never emits an inline constructor out of line here.
  *
  * Runs the cUIState constructor cUIState_cUIState with @p engine, then sets mOVID (0x98) to @p id, clears
  * mDoneTransition (0x48), mAllowPauseMenu (0x4C) and mRemovePDA (0x54), stores the cOVState vtable cOVState_vtbl and
  * copies " " into mszChatBuff (0x58) as one halfword read from str_sp_b.
- * Every overlay-state constructor in this unit and cOVStateManager_triggerOverlay inline the same steps.
  *
- * @param engine  the UI engine, passed through to cUIState_cUIState
- * @param id      the overlay id, stored in mOVID
+ * @param ovState  the object to construct
+ * @param engine   the UI engine, passed through to cUIState_cUIState
+ * @param id       the overlay id, stored in mOVID
+ * @return @p ovState
  */
-cOVState::cOVState(cUIEngine* engine, tOVStateEnum id) : cUIState(engine)
+extern "C" void* cOVState_cOVState(cOVState* ovState, cUIEngine* engine, tOVStateEnum id)
 {
-    mOVID = id;
-    mDoneTransition = 0;
-    mAllowPauseMenu = 0;
-    mRemovePDA = 0;
+    cUIState_cUIState_ov(ovState, engine);
+    ovState->mOVID = id;
+    ovState->mDoneTransition = 0;
+    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
+    ovState->mAllowPauseMenu = 0;
+    ovState->mRemovePDA = 0;
     unsigned short chatInit = str_sp_b[0];
-    (*(unsigned short *)mszChatBuff) = chatInit;
+    (*(unsigned short *)ovState->mszChatBuff) = chatInit;
+    return ((void*)ovState);
 }
 #endif
 
@@ -125,10 +132,6 @@ extern "C" int cOVState_allowPauseMenu(cOVState* self) {
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", _$_18cOVTemplate_Simple);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cUIState__cUIState_a(void *) __asm__("_$_8cUIState");
-extern char cOVState_vtbl[];
-
 /**
  * Destroys the one-option overlay menu; it owns nothing of its own, so its cOVState and cUIState parts do the work and
  * free it when asked.
@@ -175,18 +178,26 @@ extern "C" void *cOVTemplate_Simple_cOVTemplate_Simple(cOVState* ovState, int en
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_fe", _$_18cOVTemplate_Dialog);
+INCLUDE_ASM("fe/all_in_one_fe", cOVTemplate_Dialog__cOVTemplate_Dialog);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cUIState__cUIState_a(void *) __asm__("_$_8cUIState");
 extern char cOVState_vtbl[];
 
 /**
- * Destroys the dialog-template overlay; it owns nothing of its own, so its cOVState and cUIState parts do the work and
- * free it when asked.
+ * Destroys the dialog-template overlay: retail's out-of-line copy of the inline destructor ~cOVTemplate_Dialog
+ * (fe/ovtemplatedialog.h), which the seven dialogs' destructors inline; it stays a C function.
+ *
+ * Stores the cOVState vtable cOVState_vtbl and runs the cUIState destructor (_$_8cUIState), which frees the object when
+ * the g++ delete flags (left untouched in the second argument register) have bit 0 set. The class tears down nothing of
+ * its own.
+ *
+ * @param dialog  the object being destroyed
  */
-cOVTemplate_Dialog::~cOVTemplate_Dialog()
+extern "C" void cOVTemplate_Dialog__cOVTemplate_Dialog(cOVTemplate_Dialog* dialog)
 {
+    VPTR_OF(cListNode, dialog) = (void**)cOVState_vtbl;
+    cUIState__cUIState_a(dialog);
 }
 #endif
 
@@ -244,34 +255,20 @@ extern "C" void cOVTemplate_Dialog_onUpdate(void) {
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_fe", cOVState_EMPTY__cOVState_EMPTY);
+INCLUDE_ASM("fe/all_in_one_fe", _$_14cOVState_EMPTY);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cUIState__cUIState_a(void *) __asm__("_$_8cUIState");
-extern char cOVState_vtbl[];
-
 /**
- * Destroys the overlay with vtable cOVState_EMPTY_vtbl (overlay id 14).
- *
- * Stores the cOVState vtable cOVState_vtbl and runs the cUIState destructor cUIState__cUIState, which frees the object when the
- * g++ delete flags (left untouched in the second argument register) have bit 0 set. The class tears down nothing of its
- * own. It is the destructor slot (+0xC) of cOVState_EMPTY_vtbl.
- *
+ * Destroys the overlay cOVState_EMPTY (overlay id 14); it owns nothing of its own, so its cOVState and cUIState parts
+ * do the work and free it when asked.
  */
-void cOVState::EMPTY()
+cOVState_EMPTY::~cOVState_EMPTY()
 {
-    VPTR_OF(cListNode, this) = (void**)cOVState_vtbl;
-    cUIState__cUIState_a(this);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", _$_15cOVState_REPLAY);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cUIState__cUIState_a(void *) __asm__("_$_8cUIState");
-extern char cOVState_vtbl[];
-
 /**
  * Destroys the replay overlay state; it owns nothing of its own, so its cOVState and cUIState parts do the work and
  * free it when asked.
@@ -284,230 +281,124 @@ cOVState_REPLAY::~cOVState_REPLAY()
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_REPLAY_cOVState_REPLAY);
 #ifdef SKIP_ASM
-extern "C" void *cUIState_cUIState(void*, ...);
-extern char cOVState_REPLAY_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs a cOVState_REPLAY for engine @p engine and overlay id @p overlayId; installs cOVState_REPLAY_vtbl.
+ * Constructs a cOVState_REPLAY for engine @p engine and overlay id @p overlayId.
  *
- * Runs the cUIState constructor cUIState_cUIState with the engine still in the second argument register (the C never names
- * it). The inlined cOVState part sets mOVID (0x98) to the overlay id, clears mDoneTransition (0x48), mAllowPauseMenu
- * (0x4C) and mRemovePDA (0x54), copies " " into mszChatBuff (0x58) as one halfword read from str_sp_b, and stores the
- * cOVState vtable cOVState_vtbl before the class's own. cOVStateManager_triggerOverlay builds overlay id 17 inline with
- * the same steps; this out-of-line copy has no callers.
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with @p engine, stores @p overlayId in mOVID, clears
+ * mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into mszChatBuff. cOVStateManager_triggerOverlay
+ * builds overlay id 17 inline with the same steps; this out-of-line copy has no callers.
  *
- * @param ovState  the object to construct
- * @param engine  the UI engine, passed through to cUIState_cUIState
- * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
- * @return @p ovState
+ * @param engine  the UI engine, passed on to cUIState's constructor
+ * @param overlayId  the overlay id, stored in mOVID
  */
-extern "C" void *cOVState_REPLAY_cOVState_REPLAY(cOVState_REPLAY* ovState, int engine, int overlayId) {
-    cUIState_cUIState(ovState);
-    ovState->mOVID = overlayId;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_REPLAY_vtbl;
-    (*(unsigned short *)ovState->mszChatBuff) = chatInit;
-    return ((void*)ovState);
+cOVState_REPLAY::cOVState_REPLAY(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId)
+{
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_fe", cOVState_RESTART__cOVState_RESTART);
+INCLUDE_ASM("fe/all_in_one_fe", _$_16cOVState_RESTART);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cUIState__cUIState_a(void *) __asm__("_$_8cUIState");
-extern char cOVState_vtbl[];
-
 /**
- * Destroys the dialog overlay with vtable cOVState_RESTART_vtbl (overlay id 23, dialog kind 0 at 0x9C).
- *
- * Stores the cOVState vtable cOVState_vtbl and runs the cUIState destructor cUIState__cUIState, which frees the object when the
- * g++ delete flags (left untouched in the second argument register) have bit 0 set. The class tears down nothing of its
- * own. It is the destructor slot (+0xC) of cOVState_RESTART_vtbl.
- *
- * @param ovState  the object being destroyed
+ * Destroys the dialog overlay cOVState_RESTART (overlay id 23, dialog kind 0 at 0x9C); it owns nothing of its own, so
+ * its cOVTemplate_Dialog, cOVState and cUIState parts do the work and free it when asked.
  */
-extern "C" void cOVState_RESTART__cOVState_RESTART(cOVTemplate_Dialog* ovState) {
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    cUIState__cUIState_a(ovState);
+cOVState_RESTART::~cOVState_RESTART()
+{
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_fe", cOVState_QUIT__cOVState_QUIT);
+INCLUDE_ASM("fe/all_in_one_fe", _$_13cOVState_QUIT);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cUIState__cUIState_a(void *) __asm__("_$_8cUIState");
-extern char cOVState_vtbl[];
-
 /**
- * Destroys the dialog overlay with vtable cOVState_QUIT_vtbl (overlay id 24, dialog kind 1 at 0x9C).
- *
- * Stores the cOVState vtable cOVState_vtbl and runs the cUIState destructor cUIState__cUIState, which frees the object when the
- * g++ delete flags (left untouched in the second argument register) have bit 0 set. The class tears down nothing of its
- * own. It is the destructor slot (+0xC) of cOVState_QUIT_vtbl.
- *
- * @param ovState  the object being destroyed
+ * Destroys the dialog overlay cOVState_QUIT (overlay id 24, dialog kind 1 at 0x9C); it owns nothing of its own, so its
+ * cOVTemplate_Dialog, cOVState and cUIState parts do the work and free it when asked.
  */
-extern "C" void cOVState_QUIT__cOVState_QUIT(cOVTemplate_Dialog* ovState) {
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    cUIState__cUIState_a(ovState);
+cOVState_QUIT::~cOVState_QUIT()
+{
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_QUIT_cOVState_QUIT);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void *cUIState_cUIState_C950(void*) __asm__("cUIState_cUIState");
-extern char cOVState_QUIT_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs the dialog overlay with vtable cOVState_QUIT_vtbl for engine @p engine and overlay id @p overlayId and sets its dialog
- * kind (0x9C) to 1.
+ * Constructs the dialog overlay cOVState_QUIT for engine @p engine and overlay id @p overlayId and sets its dialog kind
+ * (0x9C) to 1.
  *
- * Runs the cUIState constructor cUIState_cUIState with the engine still in the second argument register (the C never names
- * it). The inlined cOVState part sets mOVID (0x98) to the overlay id, clears mDoneTransition (0x48), mAllowPauseMenu
- * (0x4C) and mRemovePDA (0x54), copies " " into mszChatBuff (0x58) as one halfword read from str_sp_b, and stores the
- * cOVState vtable cOVState_vtbl before the class's own. cOVStateManager_triggerOverlay builds overlay id 24 inline with
- * the same steps; this out-of-line copy has no callers. Its slots are those of the dialog template cOVTemplate_Dialog_vtbl except
- * the destructor; the dialog kind picks the text.
+ * The inline cOVTemplate_Dialog constructor runs the inline cOVState one (fe/ovstate.h), which runs cUIState's with @p
+ * engine, stores @p overlayId in mOVID, clears mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into
+ * mszChatBuff. cOVStateManager_triggerOverlay builds overlay id 24 inline with the same steps; this out-of-line copy
+ * has no callers. Its slots are those of the dialog template cOVTemplate_Dialog_vtbl except the destructor; the dialog
+ * kind picks the text.
  *
- * @param ovState  the object to construct
- * @param engine  the UI engine, passed through to cUIState_cUIState
- * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
- * @return @p ovState
+ * @param engine  the UI engine, passed on to cUIState's constructor
+ * @param overlayId  the overlay id, stored in mOVID
  */
-extern "C" void *cOVState_QUIT_cOVState_QUIT(cOVTemplate_Dialog* ovState, int engine, int overlayId) {
-    cUIState_cUIState_C950(ovState);
-    ovState->mOVID = overlayId;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_QUIT_vtbl;
-    (*(unsigned short *)ovState->mszChatBuff) = chatInit;
-    ovState->mDialogType = 1;
-    return ((void*)ovState);
+cOVState_QUIT::cOVState_QUIT(cUIEngine* engine, tOVStateEnum overlayId) : cOVTemplate_Dialog(engine, overlayId)
+{
+    mDialogType = kDialogQuit;
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_fe", cOVState_RESTARTCHALLENGE__cOVState_RESTARTCHALLENGE);
+INCLUDE_ASM("fe/all_in_one_fe", _$_25cOVState_RESTARTCHALLENGE);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cUIState__cUIState_a(void *) __asm__("_$_8cUIState");
-extern char cOVState_vtbl[];
-
 /**
- * Destroys the dialog overlay with vtable cOVState_RESTARTCHALLENGE_vtbl (overlay id 25, dialog kind 2 at 0x9C).
- *
- * Stores the cOVState vtable cOVState_vtbl and runs the cUIState destructor cUIState__cUIState, which frees the object when the
- * g++ delete flags (left untouched in the second argument register) have bit 0 set. The class tears down nothing of its
- * own. It is the destructor slot (+0xC) of cOVState_RESTARTCHALLENGE_vtbl.
- *
- * @param ovState  the object being destroyed
+ * Destroys the dialog overlay cOVState_RESTARTCHALLENGE (overlay id 25, dialog kind 2 at 0x9C); it owns nothing of its
+ * own, so its cOVTemplate_Dialog, cOVState and cUIState parts do the work and free it when asked.
  */
-extern "C" void cOVState_RESTARTCHALLENGE__cOVState_RESTARTCHALLENGE(cOVTemplate_Dialog* ovState) {
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    cUIState__cUIState_a(ovState);
+cOVState_RESTARTCHALLENGE::~cOVState_RESTARTCHALLENGE()
+{
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_fe", cOVState_QUITCHALLENGE__cOVState_QUITCHALLENGE);
+INCLUDE_ASM("fe/all_in_one_fe", _$_22cOVState_QUITCHALLENGE);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cUIState__cUIState_a(void *) __asm__("_$_8cUIState");
-extern char cOVState_vtbl[];
-
 /**
- * Destroys the dialog overlay with vtable cOVState_QUITCHALLENGE_vtbl (overlay id 26, dialog kind 3 at 0x9C).
- *
- * Stores the cOVState vtable cOVState_vtbl and runs the cUIState destructor cUIState__cUIState, which frees the object when the
- * g++ delete flags (left untouched in the second argument register) have bit 0 set. The class tears down nothing of its
- * own. It is the destructor slot (+0xC) of cOVState_QUITCHALLENGE_vtbl.
- *
- * @param ovState  the object being destroyed
+ * Destroys the dialog overlay cOVState_QUITCHALLENGE (overlay id 26, dialog kind 3 at 0x9C); it owns nothing of its
+ * own, so its cOVTemplate_Dialog, cOVState and cUIState parts do the work and free it when asked.
  */
-extern "C" void cOVState_QUITCHALLENGE__cOVState_QUITCHALLENGE(cOVTemplate_Dialog* ovState) {
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    cUIState__cUIState_a(ovState);
+cOVState_QUITCHALLENGE::~cOVState_QUITCHALLENGE()
+{
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_fe", cOVState_QUITCOMPETITION__cOVState_QUITCOMPETITION);
+INCLUDE_ASM("fe/all_in_one_fe", _$_24cOVState_QUITCOMPETITION);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cUIState__cUIState_a(void *) __asm__("_$_8cUIState");
-extern char cOVState_vtbl[];
-
 /**
- * Destroys the dialog overlay with vtable cOVState_QUITCOMPETITION_vtbl (overlay id 27, dialog kind 4 at 0x9C).
- *
- * Stores the cOVState vtable cOVState_vtbl and runs the cUIState destructor cUIState__cUIState, which frees the object when the
- * g++ delete flags (left untouched in the second argument register) have bit 0 set. The class tears down nothing of its
- * own. It is the destructor slot (+0xC) of cOVState_QUITCOMPETITION_vtbl.
- *
- * @param ovState  the object being destroyed
+ * Destroys the dialog overlay cOVState_QUITCOMPETITION (overlay id 27, dialog kind 4 at 0x9C); it owns nothing of its
+ * own, so its cOVTemplate_Dialog, cOVState and cUIState parts do the work and free it when asked.
  */
-extern "C" void cOVState_QUITCOMPETITION__cOVState_QUITCOMPETITION(cOVTemplate_Dialog* ovState) {
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    cUIState__cUIState_a(ovState);
+cOVState_QUITCOMPETITION::~cOVState_QUITCOMPETITION()
+{
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_fe", cOVState_GIVEUP__cOVState_GIVEUP);
+INCLUDE_ASM("fe/all_in_one_fe", _$_15cOVState_GIVEUP);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cUIState__cUIState_a(void *) __asm__("_$_8cUIState");
-extern char cOVState_vtbl[];
-
 /**
- * Destroys the dialog overlay with vtable cOVState_GIVEUP_vtbl (overlay id 28, dialog kind 5 at 0x9C).
- *
- * Stores the cOVState vtable cOVState_vtbl and runs the cUIState destructor cUIState__cUIState, which frees the object when the
- * g++ delete flags (left untouched in the second argument register) have bit 0 set. The class tears down nothing of its
- * own. It is the destructor slot (+0xC) of cOVState_GIVEUP_vtbl.
- *
- * @param ovState  the object being destroyed
+ * Destroys the dialog overlay cOVState_GIVEUP (overlay id 28, dialog kind 5 at 0x9C); it owns nothing of its own, so
+ * its cOVTemplate_Dialog, cOVState and cUIState parts do the work and free it when asked.
  */
-extern "C" void cOVState_GIVEUP__cOVState_GIVEUP(cOVTemplate_Dialog* ovState) {
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    cUIState__cUIState_a(ovState);
+cOVState_GIVEUP::~cOVState_GIVEUP()
+{
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_fe", cOVState_SAVEPROMPT__cOVState_SAVEPROMPT);
+INCLUDE_ASM("fe/all_in_one_fe", _$_19cOVState_SAVEPROMPT);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cUIState__cUIState_a(void *) __asm__("_$_8cUIState");
-extern char cOVState_vtbl[];
-
 /**
- * Destroys the dialog overlay with vtable cOVState_SAVEPROMPT_vtbl (overlay id 38, dialog kind 6 at 0x9C).
- *
- * Stores the cOVState vtable cOVState_vtbl and runs the cUIState destructor cUIState__cUIState, which frees the object when the
- * g++ delete flags (left untouched in the second argument register) have bit 0 set. The class tears down nothing of its
- * own. It is the destructor slot (+0xC) of cOVState_SAVEPROMPT_vtbl.
- *
- * @param ovState  the object being destroyed
+ * Destroys the dialog overlay cOVState_SAVEPROMPT (overlay id 38, dialog kind 6 at 0x9C); it owns nothing of its own,
+ * so its cOVTemplate_Dialog, cOVState and cUIState parts do the work and free it when asked.
  */
-extern "C" void cOVState_SAVEPROMPT__cOVState_SAVEPROMPT(cOVTemplate_Dialog* ovState) {
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    cUIState__cUIState_a(ovState);
+cOVState_SAVEPROMPT::~cOVState_SAVEPROMPT()
+{
 }
 #endif
 
@@ -530,31 +421,20 @@ extern "C" void cPDATemplate__cPDATemplate(void) {
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cPDATemplate_cPDATemplate);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cUIState_cUIState_x(void*) __asm__("cUIState_cUIState");
-extern char cPDATemplate_vtbl[];
 /**
- * Constructs a cPDATemplate: runs the cUIState constructor cUIState_cUIState and installs cPDATemplate_vtbl.
+ * Constructs a cPDATemplate: runs the cUIState constructor with @p engine. No callers
+ * (cOVStateManager_addPDATemplate builds its own copy inline).
  *
- * The engine argument is not declared here but reaches cUIState_cUIState untouched in the second argument register. No
- * callers.
- *
- * @return the object
+ * @param engine  the UI engine
  */
-extern "C" void* cPDATemplate_cPDATemplate(cPDATemplate* self) {
-    cUIState_cUIState_x(self);
-    VPTR_OF(cListNode, self) = (void**)cPDATemplate_vtbl;
-    return ((void*)self);
+cPDATemplate::cPDATemplate(cUIEngine* engine) : cUIState(engine)
+{
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", _$_22cOVState_MESSAGECENTER);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cUIState__cUIState_a(void *) __asm__("_$_8cUIState");
-extern char cOVState_vtbl[];
-
 /**
  * Destroys the message-center overlay state; it owns nothing of its own, so its cOVState and cUIState parts do the work
  * and free it when asked.
@@ -663,40 +543,23 @@ extern "C" int cHUDRadar_IsRadarShown(void) {
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVStateHUD1P_cOVStateHUD1P1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void *cUIState_cUIState_CBA0(void*, int) __asm__("cUIState_cUIState");
-extern "C" void cHUDRadar_cHUDRadar(void*);
-extern char cOVStateHUD1P_vtbl[];
-struct sElem_CBA0 {
-    void* operator new[](unsigned int, void* p) { return p; }
-    char pad[8];
-    char sub[0x84];
-    sElem_CBA0() { cHUDRadar_cHUDRadar(sub); }
-};
-
 /**
- * Constructs a cOVStateHUD1P without an engine and installs cOVStateHUD1P_vtbl.
+ * Constructs a cOVStateHUD1P without an engine.
  *
- * Runs the cUIState constructor cUIState_cUIState with a null engine, constructs the two 0x8C-byte elements at 0x48 with
- * cHUDRadar_cHUDRadar, sets 0x474 to -1, 0x478 / 0x47C / 0x488 / 0x48C to 1.0f and 0x480 / 0x484 to 0. The real constructor
- * cOVStateHUD1P_cOVStateHUD1P does the same with an engine and also clears 0x3D4 and 0x3D8. Out-of-line copy with no
- * callers.
- *
- * @param state  the object to construct
- * @return @p state
+ * Runs the cUIState constructor with a null engine; the two rider infos mRiderInfo are built as members (each one's
+ * radar by its cHUDRadar constructor). Then sets mGlow.mSourceShape to -1, mGlow's mWidth, mHeight, mRight and mBottom
+ * to 1.0f and mTop / mLeft to 0. The real constructor cOVStateHUD1P_cOVStateHUD1P does the same with an engine and
+ * also clears mbHideHUD and mHideHUDOV. Out-of-line copy with no callers.
  */
-extern "C" void *cOVStateHUD1P_cOVStateHUD1P1(cOVStateHUD1P* state) {
-    cUIState_cUIState_CBA0(((char*)state), 0);
-    VPTR_OF(cListNode, state) = (void**)cOVStateHUD1P_vtbl;
-    new ((char*)&state->mRiderInfo[0]) sElem_CBA0[2];
-    state->mGlow.mSourceShape = -1;
-    state->mGlow.mWidth = 1.0f;
-    state->mGlow.mHeight = 1.0f;
-    state->mGlow.mTop = 0.0f;
-    state->mGlow.mLeft = 0.0f;
-    state->mGlow.mRight = 1.0f;
-    state->mGlow.mBottom = 1.0f;
-    return ((void*)state);
+cOVStateHUD1P::cOVStateHUD1P() : cUIState(0)
+{
+    mGlow.mSourceShape = -1;
+    mGlow.mWidth = 1.0f;
+    mGlow.mHeight = 1.0f;
+    mGlow.mTop = 0.0f;
+    mGlow.mLeft = 0.0f;
+    mGlow.mRight = 1.0f;
+    mGlow.mBottom = 1.0f;
 }
 #endif
 
@@ -743,10 +606,6 @@ extern "C" unsigned char *tAttrIcon_tAttrIcon1(unsigned char *flags) {
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", _$_23cOVState_HEAT_STANDINGS);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cUIState__cUIState_a(void *) __asm__("_$_8cUIState");
-extern char cOVState_vtbl[];
-
 /**
  * Destroys the heat-standings overlay (overlay id 10); it owns nothing of its own, so its cOVState and cUIState parts
  * do the work and free it when asked.
@@ -759,46 +618,25 @@ cOVState_HEAT_STANDINGS::~cOVState_HEAT_STANDINGS()
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_HEAT_STANDINGS_cOVState_HEAT_STANDINGS);
 #ifdef SKIP_ASM
-extern "C" void *cUIState_cUIState(void*, ...);
-extern char cOVState_HEAT_STANDINGS_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs the overlay with vtable cOVState_HEAT_STANDINGS_vtbl for engine @p engine and overlay id @p overlayId.
+ * Constructs the overlay cOVState_HEAT_STANDINGS for engine @p engine and overlay id @p overlayId.
  *
- * Runs the cUIState constructor cUIState_cUIState with the engine still in the second argument register (the C never names
- * it). The inlined cOVState part sets mOVID (0x98) to the overlay id, clears mDoneTransition (0x48), mAllowPauseMenu
- * (0x4C) and mRemovePDA (0x54), copies " " into mszChatBuff (0x58) as one halfword read from str_sp_b, and stores the
- * cOVState vtable cOVState_vtbl before the class's own. cOVStateManager_triggerOverlay builds overlay id 10 inline with
- * the same steps; this out-of-line copy has no callers.
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with @p engine, stores @p overlayId in mOVID, clears
+ * mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into mszChatBuff. cOVStateManager_triggerOverlay
+ * builds overlay id 10 inline with the same steps; this out-of-line copy has no callers.
  *
- * @param ovState  the object to construct
- * @param engine  the UI engine, passed through to cUIState_cUIState
- * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
- * @return @p ovState
+ * @param engine  the UI engine, passed on to cUIState's constructor
+ * @param overlayId  the overlay id, stored in mOVID
  */
-extern "C" void *cOVState_HEAT_STANDINGS_cOVState_HEAT_STANDINGS(cOVState_HEAT_STANDINGS* ovState, int engine, int overlayId) {
-    cUIState_cUIState(ovState);
-    ovState->mOVID = overlayId;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_HEAT_STANDINGS_vtbl;
-    *(unsigned short*)ovState->mszChatBuff = chatInit;
-    return ((void*)ovState);
+cOVState_HEAT_STANDINGS::cOVState_HEAT_STANDINGS(cUIEngine* engine, tOVStateEnum overlayId)
+    : cOVState(engine, overlayId)
+{
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", _$_24cOVState_FINAL_STANDINGS);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cUIState__cUIState_a(void *) __asm__("_$_8cUIState");
-extern char cOVState_vtbl[];
-
 /**
  * Destroys the final-standings overlay (overlay id 11); it owns nothing of its own, so its cOVState and cUIState parts
  * do the work and free it when asked.
@@ -811,95 +649,50 @@ cOVState_FINAL_STANDINGS::~cOVState_FINAL_STANDINGS()
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_FINAL_STANDINGS_cOVState_FINAL_STANDINGS);
 #ifdef SKIP_ASM
-extern "C" void *cUIState_cUIState(void*, ...);
-extern char cOVState_FINAL_STANDINGS_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs the overlay with vtable cOVState_FINAL_STANDINGS_vtbl for engine @p engine and overlay id @p overlayId.
+ * Constructs the overlay cOVState_FINAL_STANDINGS for engine @p engine and overlay id @p overlayId.
  *
- * Runs the cUIState constructor cUIState_cUIState with the engine still in the second argument register (the C never names
- * it). The inlined cOVState part sets mOVID (0x98) to the overlay id, clears mDoneTransition (0x48), mAllowPauseMenu
- * (0x4C) and mRemovePDA (0x54), copies " " into mszChatBuff (0x58) as one halfword read from str_sp_b, and stores the
- * cOVState vtable cOVState_vtbl before the class's own. cOVStateManager_triggerOverlay builds overlay id 11 inline with
- * the same steps; this out-of-line copy has no callers.
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with @p engine, stores @p overlayId in mOVID, clears
+ * mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into mszChatBuff. cOVStateManager_triggerOverlay
+ * builds overlay id 11 inline with the same steps; this out-of-line copy has no callers.
  *
- * @param ovState  the object to construct
- * @param engine  the UI engine, passed through to cUIState_cUIState
- * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
- * @return @p ovState
+ * @param engine  the UI engine, passed on to cUIState's constructor
+ * @param overlayId  the overlay id, stored in mOVID
  */
-extern "C" void *cOVState_FINAL_STANDINGS_cOVState_FINAL_STANDINGS(cOVState_FINAL_STANDINGS* ovState, int engine, int overlayId) {
-    cUIState_cUIState(ovState);
-    ovState->mOVID = overlayId;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_FINAL_STANDINGS_vtbl;
-    *(unsigned short*)ovState->mszChatBuff = chatInit;
-    return ((void*)ovState);
+cOVState_FINAL_STANDINGS::cOVState_FINAL_STANDINGS(cUIEngine* engine, tOVStateEnum overlayId)
+    : cOVState(engine, overlayId)
+{
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_fe", cOVState_PEAKCHAL_RESULTS__cOVState_PEAKCHAL_RESULTS);
+INCLUDE_ASM("fe/all_in_one_fe", _$_25cOVState_PEAKCHAL_RESULTS);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cUIState__cUIState_a(void *) __asm__("_$_8cUIState");
-extern char cOVState_vtbl[];
-
 /**
- * Destroys the overlay with vtable cOVState_PEAKCHAL_RESULTS_vtbl (overlay id 22).
- *
- * Stores the cOVState vtable cOVState_vtbl and runs the cUIState destructor cUIState__cUIState, which frees the object when the
- * g++ delete flags (left untouched in the second argument register) have bit 0 set. The class tears down nothing of its
- * own. It is the destructor slot (+0xC) of cOVState_PEAKCHAL_RESULTS_vtbl.
- *
+ * Destroys the overlay cOVState_PEAKCHAL_RESULTS (overlay id 22); it owns nothing of its own, so its cOVState and
+ * cUIState parts do the work and free it when asked.
  */
-void cOVState::PEAKCHAL_RESULTS()
+cOVState_PEAKCHAL_RESULTS::~cOVState_PEAKCHAL_RESULTS()
 {
-    VPTR_OF(cListNode, this) = (void**)cOVState_vtbl;
-    cUIState__cUIState_a(this);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_PEAKCHAL_RESULTS_cOVState_PEAKCHAL_RESULTS);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void *cUIState_cUIState_CE28(void*) __asm__("cUIState_cUIState");
-extern char cOVState_PEAKCHAL_RESULTS_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs the overlay with vtable cOVState_PEAKCHAL_RESULTS_vtbl for engine @p engine and overlay id @p overlayId.
+ * Constructs the overlay cOVState_PEAKCHAL_RESULTS for engine @p engine and overlay id @p overlayId.
  *
- * Runs the cUIState constructor cUIState_cUIState with the engine still in the second argument register (the C never names
- * it). The inlined cOVState part sets mOVID (0x98) to the overlay id, clears mDoneTransition (0x48), mAllowPauseMenu
- * (0x4C) and mRemovePDA (0x54), copies " " into mszChatBuff (0x58) as one halfword read from str_sp_b, and stores the
- * cOVState vtable cOVState_vtbl before the class's own. cOVStateManager_triggerOverlay builds overlay id 22 inline with
- * the same steps; this out-of-line copy has no callers.
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with @p engine, stores @p overlayId in mOVID, clears
+ * mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into mszChatBuff. cOVStateManager_triggerOverlay
+ * builds overlay id 22 inline with the same steps; this out-of-line copy has no callers.
  *
- * @param engine  the UI engine, passed through to cUIState_cUIState
- * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
- * @return @p ovState
+ * @param engine  the UI engine, passed on to cUIState's constructor
+ * @param overlayId  the overlay id, stored in mOVID
  */
-void * cOVState::PEAKCHAL_RESULTS_cOVState_PEAKCHAL_RESULTS(int engine, int overlayId)
+cOVState_PEAKCHAL_RESULTS::cOVState_PEAKCHAL_RESULTS(cUIEngine* engine, tOVStateEnum overlayId)
+    : cOVState(engine, overlayId)
 {
-    cUIState_cUIState_CE28(this);
-    mOVID = overlayId;
-    mDoneTransition = 0;
-    VPTR_OF(cListNode, this) = (void**)cOVState_vtbl;
-    mAllowPauseMenu = 0;
-    mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, this) = (void**)cOVState_PEAKCHAL_RESULTS_vtbl;
-    *(unsigned short*)mszChatBuff = chatInit;
-    return ((void*)this);
 }
 #endif
 
@@ -920,42 +713,24 @@ cOVState_RACE_FINISHOV::~cOVState_RACE_FINISHOV()
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_RACE_FINISHOV_cOVState_RACE_FINISHOV);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void *cUIState_cUIState_CEB8(void*) __asm__("cUIState_cUIState");
 int GetHashValue32(char*);
-extern char cOVState_RACE_FINISHOV_vtbl[];
-extern char cOVState_vtbl[];
 extern char str_finishov[];
-extern unsigned short str_sp_b[];
 
 /**
- * Constructs the finish overlay with vtable cOVState_RACE_FINISHOV_vtbl for engine @p engine and overlay id @p overlayId, sets the word at 0xA0
- * to 1 and names the state "finishov" (mHashName, 0xC, = GetHashValue32).
+ * Constructs the finish overlay cOVState_RACE_FINISHOV for engine @p engine and overlay id @p overlayId, sets the word
+ * at 0xA0 to 1 and names the state "finishov" (mHashName, 0xC, = GetHashValue32).
  *
- * Runs the cUIState constructor cUIState_cUIState with the engine still in the second argument register (the C never names
- * it). The inlined cOVState part sets mOVID (0x98) to the overlay id, clears mDoneTransition (0x48), mAllowPauseMenu
- * (0x4C) and mRemovePDA (0x54), copies " " into mszChatBuff (0x58) as one halfword read from str_sp_b, and stores the
- * cOVState vtable cOVState_vtbl before the class's own. cOVStateManager_triggerOverlay builds overlay id 12 inline with
- * the same steps; this out-of-line copy has no callers.
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with @p engine, stores @p overlayId in mOVID, clears
+ * mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into mszChatBuff. cOVStateManager_triggerOverlay
+ * builds overlay id 12 inline with the same steps; this out-of-line copy has no callers.
  *
- * @param ovState  the object to construct
- * @param engine  the UI engine, passed through to cUIState_cUIState
- * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
- * @return @p ovState
+ * @param engine  the UI engine, passed on to cUIState's constructor
+ * @param overlayId  the overlay id, stored in mOVID
  */
-extern "C" void *cOVState_RACE_FINISHOV_cOVState_RACE_FINISHOV(cOVState_RACE_FINISHOV* ovState, int engine, int overlayId) {
-    cUIState_cUIState_CEB8(ovState);
-    ovState->mOVID = overlayId;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    *(unsigned short*)ovState->mszChatBuff = chatInit;
-    ovState->mCanContinue = 1;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_RACE_FINISHOV_vtbl;
-    ovState->mHashName = GetHashValue32(str_finishov);
-    return ((void*)ovState);
+cOVState_RACE_FINISHOV::cOVState_RACE_FINISHOV(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId)
+{
+    mCanContinue = 1;
+    mHashName = GetHashValue32(str_finishov);
 }
 #endif
 
@@ -976,42 +751,25 @@ cOVState_BASSSP_QUAL_FINISHOV::~cOVState_BASSSP_QUAL_FINISHOV()
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_BASSSP_QUAL_FINISHOV_cOVState_BASSSP_QUAL_FINISHOV);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void *cUIState_cUIState_CF60(void*) __asm__("cUIState_cUIState");
 int GetHashValue32(char*);
-extern char cOVState_BASSSP_QUAL_FINISHOV_vtbl[];
-extern char cOVState_vtbl[];
 extern char str_finishov[];
-extern unsigned short str_sp_b[];
 
 /**
- * Constructs the finish overlay with vtable cOVState_BASSSP_QUAL_FINISHOV_vtbl for engine @p engine and overlay id @p overlayId, sets the word at 0xA0
- * to 1 and names the state "finishov" (mHashName, 0xC, = GetHashValue32).
+ * Constructs the finish overlay cOVState_BASSSP_QUAL_FINISHOV for engine @p engine and overlay id @p overlayId, sets
+ * the word at 0xA0 to 1 and names the state "finishov" (mHashName, 0xC, = GetHashValue32).
  *
- * Runs the cUIState constructor cUIState_cUIState with the engine still in the second argument register (the C never names
- * it). The inlined cOVState part sets mOVID (0x98) to the overlay id, clears mDoneTransition (0x48), mAllowPauseMenu
- * (0x4C) and mRemovePDA (0x54), copies " " into mszChatBuff (0x58) as one halfword read from str_sp_b, and stores the
- * cOVState vtable cOVState_vtbl before the class's own. cOVStateManager_triggerOverlay builds overlay id 13 inline with
- * the same steps; this out-of-line copy has no callers.
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with @p engine, stores @p overlayId in mOVID, clears
+ * mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into mszChatBuff. cOVStateManager_triggerOverlay
+ * builds overlay id 13 inline with the same steps; this out-of-line copy has no callers.
  *
- * @param ovState  the object to construct
- * @param engine  the UI engine, passed through to cUIState_cUIState
- * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
- * @return @p ovState
+ * @param engine  the UI engine, passed on to cUIState's constructor
+ * @param overlayId  the overlay id, stored in mOVID
  */
-extern "C" void *cOVState_BASSSP_QUAL_FINISHOV_cOVState_BASSSP_QUAL_FINISHOV(cOVState_BASSSP_QUAL_FINISHOV* ovState, int engine, int overlayId) {
-    cUIState_cUIState_CF60(ovState);
-    ovState->mOVID = overlayId;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    *(unsigned short*)ovState->mszChatBuff = chatInit;
-    ovState->mCanContinue = 1;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_BASSSP_QUAL_FINISHOV_vtbl;
-    ovState->mHashName = GetHashValue32(str_finishov);
-    return ((void*)ovState);
+cOVState_BASSSP_QUAL_FINISHOV::cOVState_BASSSP_QUAL_FINISHOV(cUIEngine* engine, tOVStateEnum overlayId)
+    : cOVState(engine, overlayId)
+{
+    mCanContinue = 1;
+    mHashName = GetHashValue32(str_finishov);
 }
 #endif
 
@@ -1032,106 +790,51 @@ cOVState_TOURNAMENT_STANDINGS::~cOVState_TOURNAMENT_STANDINGS()
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_TOURNAMENT_STANDINGS_cOVState_TOURNAMENT_STANDINGS);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void *cUIState_cUIState_D008(void*) __asm__("cUIState_cUIState");
-extern char cOVState_TOURNAMENT_STANDINGS_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs the overlay with vtable cOVState_TOURNAMENT_STANDINGS_vtbl for engine @p engine and overlay id @p overlayId.
+ * Constructs the overlay cOVState_TOURNAMENT_STANDINGS for engine @p engine and overlay id @p overlayId.
  *
- * Runs the cUIState constructor cUIState_cUIState with the engine still in the second argument register (the C never names
- * it). The inlined cOVState part sets mOVID (0x98) to the overlay id, clears mDoneTransition (0x48), mAllowPauseMenu
- * (0x4C) and mRemovePDA (0x54), copies " " into mszChatBuff (0x58) as one halfword read from str_sp_b, and stores the
- * cOVState vtable cOVState_vtbl before the class's own. cOVStateManager_triggerOverlay builds overlay id 35 inline with
- * the same steps; this out-of-line copy has no callers.
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with @p engine, stores @p overlayId in mOVID, clears
+ * mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into mszChatBuff. cOVStateManager_triggerOverlay
+ * builds overlay id 35 inline with the same steps; this out-of-line copy has no callers.
  *
- * @param ovState  the object to construct
- * @param engine  the UI engine, passed through to cUIState_cUIState
- * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
- * @return @p ovState
+ * @param engine  the UI engine, passed on to cUIState's constructor
+ * @param overlayId  the overlay id, stored in mOVID
  */
-extern "C" void *cOVState_TOURNAMENT_STANDINGS_cOVState_TOURNAMENT_STANDINGS(cOVState_TOURNAMENT_STANDINGS* ovState, int engine, int overlayId) {
-    cUIState_cUIState_D008(ovState);
-    ovState->mOVID = overlayId;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_TOURNAMENT_STANDINGS_vtbl;
-    *(unsigned short*)ovState->mszChatBuff = chatInit;
-    return ((void*)ovState);
+cOVState_TOURNAMENT_STANDINGS::cOVState_TOURNAMENT_STANDINGS(cUIEngine* engine, tOVStateEnum overlayId)
+    : cOVState(engine, overlayId)
+{
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVStateHiScoreList_cOVStateHiScoreList1);
 #ifdef SKIP_ASM
-extern "C" void *cUIState_cUIState(void*, ...);
-extern char cOVStateHiScoreList_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs a cOVStateHiScoreList without an engine; installs cOVStateHiScoreList_vtbl.
+ * Constructs a cOVStateHiScoreList without an engine.
  *
- * Runs cUIState_cUIState with a null engine, then the inlined cOVState part with overlay id 0: mOVID (0x98),
- * mDoneTransition (0x48), mAllowPauseMenu (0x4C) and mRemovePDA (0x54) are cleared, mszChatBuff (0x58) gets " " (one
- * halfword from str_sp_b) and the cOVState vtable cOVState_vtbl is stored before the class's own. Out-of-line copy with
- * no callers.
- *
- * @param ovState  the object to construct
- * @return @p ovState
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with a null engine and overlay id 0 (kOVSTATE_NULL):
+ * mOVID, mDoneTransition, mAllowPauseMenu and mRemovePDA are cleared and mszChatBuff gets " ". Out-of-line copy with no
+ * callers.
  */
-extern "C" void *cOVStateHiScoreList_cOVStateHiScoreList1(cOVStateHiScoreList* ovState) {
-    cUIState_cUIState(ovState, 0);
-    ovState->mOVID = 0;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVStateHiScoreList_vtbl;
-    *(unsigned short*)ovState->mszChatBuff = chatInit;
-    return ((void*)ovState);
+cOVStateHiScoreList::cOVStateHiScoreList() : cOVState(0, kOVSTATE_NULL)
+{
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVStateHiScoreList_cOVStateHiScoreList);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void *cUIState_cUIState_D0D0(void*) __asm__("cUIState_cUIState");
-extern char cOVStateHiScoreList_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs a cOVStateHiScoreList for engine @p engine and overlay id @p overlayId; installs cOVStateHiScoreList_vtbl.
+ * Constructs a cOVStateHiScoreList for engine @p engine and overlay id @p overlayId.
  *
- * Runs the cUIState constructor cUIState_cUIState with the engine still in the second argument register (the C never names
- * it). The inlined cOVState part sets mOVID (0x98) to the overlay id, clears mDoneTransition (0x48), mAllowPauseMenu
- * (0x4C) and mRemovePDA (0x54), copies " " into mszChatBuff (0x58) as one halfword read from str_sp_b, and stores the
- * cOVState vtable cOVState_vtbl before the class's own. Out-of-line copy with no callers.
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with @p engine, stores @p overlayId in mOVID, clears
+ * mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into mszChatBuff. Out-of-line copy with no callers.
  *
- * @param ovState  the object to construct
- * @param engine  the UI engine, passed through to cUIState_cUIState
- * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
- * @return @p ovState
+ * @param engine  the UI engine, passed on to cUIState's constructor
+ * @param overlayId  the overlay id, stored in mOVID
  */
-extern "C" void *cOVStateHiScoreList_cOVStateHiScoreList(cOVStateHiScoreList* ovState, int engine, int overlayId) {
-    cUIState_cUIState_D0D0(ovState);
-    ovState->mOVID = overlayId;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVStateHiScoreList_vtbl;
-    *(unsigned short*)ovState->mszChatBuff = chatInit;
-    return ((void*)ovState);
+cOVStateHiScoreList::cOVStateHiScoreList(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId)
+{
 }
 #endif
 
@@ -2989,110 +2692,55 @@ cOVState_ENTERLODGE::~cOVState_ENTERLODGE()
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_ENTERLODGE_cOVState_ENTERLODGE);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void *cUIState_cUIState_0EE0(void*) __asm__("cUIState_cUIState");
-extern char cOVState_ENTERLODGE_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs a cOVState_ENTERLODGE for engine @p engine and overlay id @p overlayId; installs cOVState_ENTERLODGE_vtbl.
+ * Constructs a cOVState_ENTERLODGE for engine @p engine and overlay id @p overlayId.
  *
- * Runs the cUIState constructor cUIState_cUIState with the engine still in the second argument register (the C never names
- * it). The inlined cOVState part sets mOVID (0x98) to the overlay id, clears mDoneTransition (0x48), mAllowPauseMenu
- * (0x4C) and mRemovePDA (0x54), copies " " into mszChatBuff (0x58) as one halfword read from str_sp_b, and stores the
- * cOVState vtable cOVState_vtbl before the class's own. cOVStateManager_triggerOverlay builds overlay id 31 inline with
- * the same steps; this out-of-line copy has no callers.
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with @p engine, stores @p overlayId in mOVID, clears
+ * mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into mszChatBuff. cOVStateManager_triggerOverlay
+ * builds overlay id 31 inline with the same steps; this out-of-line copy has no callers.
  *
- * @param ovState  the object to construct
- * @param engine  the UI engine, passed through to cUIState_cUIState
- * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
- * @return @p ovState
+ * @param engine  the UI engine, passed on to cUIState's constructor
+ * @param overlayId  the overlay id, stored in mOVID
  */
-extern "C" void *cOVState_ENTERLODGE_cOVState_ENTERLODGE(cOVState_ENTERLODGE* ovState, int engine, int overlayId) {
-    cUIState_cUIState_0EE0(ovState);
-    ovState->mOVID = overlayId;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_ENTERLODGE_vtbl;
-    (*(unsigned short *)ovState->mszChatBuff) = chatInit;
-    return ((void*)ovState);
+cOVState_ENTERLODGE::cOVState_ENTERLODGE(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId)
+{
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_BIGCHALLENGE_START_cOVState_BIGCHALLENGE_START1);
 #ifdef SKIP_ASM
-extern "C" void *cUIState_cUIState(void*, ...);
-extern char cOVState_BIGCHALLENGE_START_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs a cOVState_BIGCHALLENGE_START without an engine; installs cOVState_BIGCHALLENGE_START_vtbl.
+ * Constructs a cOVState_BIGCHALLENGE_START without an engine.
  *
- * Runs cUIState_cUIState with a null engine, then the inlined cOVState part with overlay id 0: mOVID (0x98),
- * mDoneTransition (0x48), mAllowPauseMenu (0x4C) and mRemovePDA (0x54) are cleared, mszChatBuff (0x58) gets " " (one
- * halfword from str_sp_b) and the cOVState vtable cOVState_vtbl is stored before the class's own. Unlike cOVState_BIGCHALLENGE_START_cOVState_BIGCHALLENGE_START
- * it does not call cOVState_BIGCHALLENGE_START_getChallengeData. Out-of-line copy with no callers.
- *
- * @param ovState  the object to construct
- * @return @p ovState
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with a null engine and overlay id 0 (kOVSTATE_NULL):
+ * mOVID, mDoneTransition, mAllowPauseMenu and mRemovePDA are cleared and mszChatBuff gets " ". Unlike
+ * cOVState_BIGCHALLENGE_START_cOVState_BIGCHALLENGE_START it does not call
+ * cOVState_BIGCHALLENGE_START_getChallengeData. Out-of-line copy with no callers.
  */
-extern "C" void *cOVState_BIGCHALLENGE_START_cOVState_BIGCHALLENGE_START1(cOVState_BIGCHALLENGE_START* ovState) {
-    cUIState_cUIState(ovState, 0);
-    ovState->mOVID = 0;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_BIGCHALLENGE_START_vtbl;
-    (*(unsigned short *)ovState->mszChatBuff) = chatInit;
-    return ((void*)ovState);
+cOVState_BIGCHALLENGE_START::cOVState_BIGCHALLENGE_START() : cOVState(0, kOVSTATE_NULL)
+{
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_BIGCHALLENGE_START_cOVState_BIGCHALLENGE_START);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void *cOVState_BIGCHALLENGE_START_getChallengeData(void*);
-extern void *cUIState_cUIState_0FA8(void*) __asm__("cUIState_cUIState");
-extern char cOVState_BIGCHALLENGE_START_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs a cOVState_BIGCHALLENGE_START for engine @p engine and overlay id @p overlayId; installs
- * cOVState_BIGCHALLENGE_START_vtbl, then runs cOVState_BIGCHALLENGE_START_getChallengeData on it.
+ * Constructs a cOVState_BIGCHALLENGE_START for engine @p engine and overlay id @p overlayId, then runs
+ * cOVState_BIGCHALLENGE_START_getChallengeData on it.
  *
- * Runs the cUIState constructor cUIState_cUIState with the engine still in the second argument register (the C never names
- * it). The inlined cOVState part sets mOVID (0x98) to the overlay id, clears mDoneTransition (0x48), mAllowPauseMenu
- * (0x4C) and mRemovePDA (0x54), copies " " into mszChatBuff (0x58) as one halfword read from str_sp_b, and stores the
- * cOVState vtable cOVState_vtbl before the class's own. cOVStateManager_triggerOverlay builds overlay id 29 inline with
- * the same steps; this out-of-line copy has no callers.
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with @p engine, stores @p overlayId in mOVID, clears
+ * mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into mszChatBuff. cOVStateManager_triggerOverlay
+ * builds overlay id 29 inline with the same steps; this out-of-line copy has no callers.
  *
- * @param ovState  the object to construct
- * @param engine  the UI engine, passed through to cUIState_cUIState
- * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
- * @return @p ovState
+ * @param engine  the UI engine, passed on to cUIState's constructor
+ * @param overlayId  the overlay id, stored in mOVID
  */
-extern "C" void *cOVState_BIGCHALLENGE_START_cOVState_BIGCHALLENGE_START(cOVState_BIGCHALLENGE_START* ovState, int engine, int overlayId) {
-    cUIState_cUIState_0FA8(ovState);
-    ovState->mOVID = overlayId;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_BIGCHALLENGE_START_vtbl;
-    (*(unsigned short *)ovState->mszChatBuff) = chatInit;
-    cOVState_BIGCHALLENGE_START_getChallengeData(ovState);
-    return ((void*)ovState);
+cOVState_BIGCHALLENGE_START::cOVState_BIGCHALLENGE_START(cUIEngine* engine, tOVStateEnum overlayId)
+    : cOVState(engine, overlayId)
+{
+    getChallengeData();
 }
 #endif
 
@@ -3113,74 +2761,39 @@ cOVState_BIGCHALLENGE_START::~cOVState_BIGCHALLENGE_START()
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_BIGCHALLENGE_FAIL_cOVState_BIGCHALLENGE_FAIL);
 #ifdef SKIP_ASM
-extern "C" void *cUIState_cUIState(void*, ...);
-extern char cOVState_BIGCHALLENGE_FAIL_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs the big-challenge overlay with vtable cOVState_BIGCHALLENGE_FAIL_vtbl (overlay id 30) without an engine.
+ * Constructs the big-challenge overlay cOVState_BIGCHALLENGE_FAIL (overlay id 30) without an engine.
  *
- * Runs cUIState_cUIState with a null engine, then the inlined cOVState part with overlay id 0: mOVID (0x98),
- * mDoneTransition (0x48), mAllowPauseMenu (0x4C) and mRemovePDA (0x54) are cleared, mszChatBuff (0x58) gets " " (one
- * halfword from str_sp_b) and the cOVState vtable cOVState_vtbl is stored before the class's own. Unlike cOVState_BIGCHALLENGE_FAIL_cOVState_BIGCHALLENGE_FAIL_2
- * it does not call cOVState_BIGCHALLENGE_FAIL_getChallengeData. Out-of-line copy with no callers.
- *
- * @param ovState  the object to construct
- * @return @p ovState
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with a null engine and overlay id 0 (kOVSTATE_NULL):
+ * mOVID, mDoneTransition, mAllowPauseMenu and mRemovePDA are cleared and mszChatBuff gets " ". Unlike
+ * cOVState_BIGCHALLENGE_FAIL_cOVState_BIGCHALLENGE_FAIL_2 it does not call cOVState_BIGCHALLENGE_FAIL_getChallengeData.
+ * Out-of-line copy with no callers.
  */
-extern "C" void *cOVState_BIGCHALLENGE_FAIL_cOVState_BIGCHALLENGE_FAIL(cOVState_BIGCHALLENGE_FAIL* ovState) {
-    cUIState_cUIState(ovState, 0);
-    ovState->mOVID = 0;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_BIGCHALLENGE_FAIL_vtbl;
-    (*(unsigned short *)ovState->mszChatBuff) = chatInit;
-    return ((void*)ovState);
+cOVState_BIGCHALLENGE_FAIL::cOVState_BIGCHALLENGE_FAIL() : cOVState(0, kOVSTATE_NULL)
+{
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_BIGCHALLENGE_FAIL_cOVState_BIGCHALLENGE_FAIL_2);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void *cOVState_BIGCHALLENGE_FAIL_getChallengeData(void*);
-extern void *cUIState_cUIState_10A0(void*) __asm__("cUIState_cUIState");
-extern char cOVState_BIGCHALLENGE_FAIL_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs the big-challenge overlay with vtable cOVState_BIGCHALLENGE_FAIL_vtbl for engine @p engine and overlay id @p overlayId, then runs
- * cOVState_BIGCHALLENGE_FAIL_getChallengeData on it.
+ * Constructs the big-challenge overlay cOVState_BIGCHALLENGE_FAIL for engine @p engine and overlay id @p overlayId,
+ * then runs cOVState_BIGCHALLENGE_FAIL_getChallengeData on it.
  *
- * Runs the cUIState constructor cUIState_cUIState with the engine still in the second argument register (the C never names
- * it). The inlined cOVState part sets mOVID (0x98) to the overlay id, clears mDoneTransition (0x48), mAllowPauseMenu
- * (0x4C) and mRemovePDA (0x54), copies " " into mszChatBuff (0x58) as one halfword read from str_sp_b, and stores the
- * cOVState vtable cOVState_vtbl before the class's own. cOVStateManager_triggerOverlay builds overlay id 30 inline with
- * the same steps; this out-of-line copy has no callers. cOVState_BIGCHALLENGE_FAIL_getChallengeData lives next to cOVState_BIGCHALLENGE_START_getChallengeData, which the
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with @p engine, stores @p overlayId in mOVID, clears
+ * mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into mszChatBuff. cOVStateManager_triggerOverlay
+ * builds overlay id 30 inline with the same steps; this out-of-line copy has no callers.
+ * cOVState_BIGCHALLENGE_FAIL_getChallengeData lives next to cOVState_BIGCHALLENGE_START_getChallengeData, which the
  * cOVState_BIGCHALLENGE_START constructor calls the same way.
  *
- * @param engine  the UI engine, passed through to cUIState_cUIState
- * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
- * @return @p ovState
+ * @param engine  the UI engine, passed on to cUIState's constructor
+ * @param overlayId  the overlay id, stored in mOVID
  */
-void * cOVState_BIGCHALLENGE_FAIL::cOVState_BIGCHALLENGE_FAIL_2(int engine, int overlayId)
+cOVState_BIGCHALLENGE_FAIL::cOVState_BIGCHALLENGE_FAIL(cUIEngine* engine, tOVStateEnum overlayId)
+    : cOVState(engine, overlayId)
 {
-    cUIState_cUIState_10A0(this);
-    mOVID = overlayId;
-    mDoneTransition = 0;
-    VPTR_OF(cListNode, this) = (void**)cOVState_vtbl;
-    mAllowPauseMenu = 0;
-    mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, this) = (void**)cOVState_BIGCHALLENGE_FAIL_vtbl;
-    (*(unsigned short *)mszChatBuff) = chatInit;
-    cOVState_BIGCHALLENGE_FAIL_getChallengeData(this);
-    return ((void*)this);
+    getChallengeData();
 }
 #endif
 
@@ -3215,70 +2828,34 @@ cOVState_TOPTIMES::~cOVState_TOPTIMES()
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_TOPTIMES_cOVState_TOPTIMES);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void *cUIState_cUIState_1160(void*) __asm__("cUIState_cUIState");
-extern char cOVState_TOPTIMES_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs a cOVState_TOPTIMES for engine @p engine and overlay id @p overlayId; installs cOVState_TOPTIMES_vtbl.
+ * Constructs a cOVState_TOPTIMES for engine @p engine and overlay id @p overlayId.
  *
- * Runs the cUIState constructor cUIState_cUIState with the engine still in the second argument register (the C never names
- * it). The inlined cOVState part sets mOVID (0x98) to the overlay id, clears mDoneTransition (0x48), mAllowPauseMenu
- * (0x4C) and mRemovePDA (0x54), copies " " into mszChatBuff (0x58) as one halfword read from str_sp_b, and stores the
- * cOVState vtable cOVState_vtbl before the class's own. cOVStateManager_triggerOverlay builds overlay id 15 inline with
- * the same steps; this out-of-line copy has no callers.
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with @p engine, stores @p overlayId in mOVID, clears
+ * mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into mszChatBuff. cOVStateManager_triggerOverlay
+ * builds overlay id 15 inline with the same steps; this out-of-line copy has no callers.
  *
- * @param ovState  the object to construct
- * @param engine  the UI engine, passed through to cUIState_cUIState
- * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
- * @return @p ovState
+ * @param engine  the UI engine, passed on to cUIState's constructor
+ * @param overlayId  the overlay id, stored in mOVID
  */
-extern "C" void *cOVState_TOPTIMES_cOVState_TOPTIMES(cOVState_TOPTIMES* ovState, int engine, int overlayId) {
-    cUIState_cUIState_1160(ovState);
-    ovState->mOVID = overlayId;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_TOPTIMES_vtbl;
-    (*(unsigned short *)ovState->mszChatBuff) = chatInit;
-    return ((void*)ovState);
+cOVState_TOPTIMES::cOVState_TOPTIMES(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId)
+{
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_TRANSPORT_cOVState_TRANSPORT);
 #ifdef SKIP_ASM
-extern "C" void *cUIState_cUIState(void*, ...);
-extern char cOVState_TRANSPORT_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs the overlay with vtable cOVState_TRANSPORT_vtbl (overlay id 33) without an engine.
+ * Constructs the overlay cOVState_TRANSPORT (overlay id 33) without an engine.
  *
- * Runs cUIState_cUIState with a null engine, then the inlined cOVState part with overlay id 0: mOVID (0x98),
- * mDoneTransition (0x48), mAllowPauseMenu (0x4C) and mRemovePDA (0x54) are cleared, mszChatBuff (0x58) gets " " (one
- * halfword from str_sp_b) and the cOVState vtable cOVState_vtbl is stored before the class's own. Unlike cOVState_TRANSPORT_cOVState_TRANSPORT_2
- * it does not run cUITemplate_MAP_init on the member at 0x9C. Out-of-line copy with no callers.
- *
- * @param ovState  the object to construct
- * @return @p ovState
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with a null engine and overlay id 0 (kOVSTATE_NULL):
+ * mOVID, mDoneTransition, mAllowPauseMenu and mRemovePDA are cleared and mszChatBuff gets " ". Unlike
+ * cOVState_TRANSPORT_cOVState_TRANSPORT_2 it does not run cUITemplate_MAP_init on the member at 0x9C. Out-of-line copy
+ * with no callers.
  */
-extern "C" void *cOVState_TRANSPORT_cOVState_TRANSPORT(cOVState_TRANSPORT* ovState) {
-    cUIState_cUIState(ovState, 0);
-    ovState->mOVID = 0;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_TRANSPORT_vtbl;
-    (*(unsigned short *)ovState->mszChatBuff) = chatInit;
-    return ((void*)ovState);
+cOVState_TRANSPORT::cOVState_TRANSPORT() : cOVState(0, kOVSTATE_NULL)
+{
 }
 #endif
 
@@ -3287,48 +2864,29 @@ INCLUDE_ASM("fe/all_in_one_fe", cOVState_TRANSPORT_cOVState_TRANSPORT_2);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void *cUITemplate_MAP_init(void*);
-extern void *cUIState_cUIState_1228(void*) __asm__("cUIState_cUIState");
-extern char cOVState_TRANSPORT_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
 
 /**
- * Constructs the overlay with vtable cOVState_TRANSPORT_vtbl for engine @p engine and overlay id @p overlayId, then runs cUITemplate_MAP_init on
- * its member at 0x9C.
+ * Constructs the overlay cOVState_TRANSPORT for engine @p engine and overlay id @p overlayId, then runs
+ * cUITemplate_MAP_init on its member at 0x9C.
  *
- * Runs the cUIState constructor cUIState_cUIState with the engine still in the second argument register (the C never names
- * it). The inlined cOVState part sets mOVID (0x98) to the overlay id, clears mDoneTransition (0x48), mAllowPauseMenu
- * (0x4C) and mRemovePDA (0x54), copies " " into mszChatBuff (0x58) as one halfword read from str_sp_b, and stores the
- * cOVState vtable cOVState_vtbl before the class's own. cOVStateManager_triggerOverlay builds overlay id 33 inline with
- * the same steps; this out-of-line copy has no callers. cUITemplate_MAP_init (declared without arguments) refreshes
- * cUITemplate_MAP_mPeak from the race location when cUITemplate_MAP_mMapStyle is 2 or more.
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with @p engine, stores @p overlayId in mOVID, clears
+ * mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into mszChatBuff. cOVStateManager_triggerOverlay
+ * builds overlay id 33 inline with the same steps; this out-of-line copy has no callers. cUITemplate_MAP_init (declared
+ * without arguments) refreshes cUITemplate_MAP_mPeak from the race location when cUITemplate_MAP_mMapStyle is 2 or
+ * more.
  *
- * @param engine  the UI engine, passed through to cUIState_cUIState
- * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
- * @return @p ovState
+ * @param engine  the UI engine, passed on to cUIState's constructor
+ * @param overlayId  the overlay id, stored in mOVID
  */
-void * cOVState_TRANSPORT::cOVState_TRANSPORT_2(int engine, int overlayId)
+cOVState_TRANSPORT::cOVState_TRANSPORT(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId)
 {
-    cUIState_cUIState_1228(this);
-    mOVID = overlayId;
-    mDoneTransition = 0;
-    VPTR_OF(cListNode, this) = (void**)cOVState_vtbl;
-    mAllowPauseMenu = 0;
-    mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, this) = (void**)cOVState_TRANSPORT_vtbl;
-    (*(unsigned short *)mszChatBuff) = chatInit;
     cUITemplate_MAP_init((char*)&mMap);
-    return ((void*)this);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", _$_18cOVState_TRANSPORT);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void* cUIState__cUIState_x(void*) __asm__("_$_8cUIState");
-extern char cOVState_vtbl[];
 /**
  * Destroys the transport overlay (overlay id 33); it owns nothing of its own, so its cOVState and cUIState parts do the
  * work and free it when asked.
@@ -3424,9 +2982,6 @@ extern "C" void *cOVState_MAP_cOVState_MAP(cOVState_MAP* ovState, int engine, in
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", _$_12cOVState_MAP);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void* cUIState__cUIState_x(void*) __asm__("_$_8cUIState");
-extern char cOVState_vtbl[];
 /**
  * Destroys the map overlay state; it owns nothing of its own, so its cOVState and cUIState parts do the work and free
  * it when asked.
@@ -3446,125 +3001,62 @@ extern "C" void cOVState_MAP_onMenuGainFocus(void) {
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_PRIVATEMESSAGE_cOVState_PRIVATEMESSAGE1);
 #ifdef SKIP_ASM
-extern "C" void *cUIState_cUIState(void*, ...);
-extern char cOVState_PRIVATEMESSAGE_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs the overlay with vtable cOVState_PRIVATEMESSAGE_vtbl (overlay id 40) without an engine.
+ * Constructs the overlay cOVState_PRIVATEMESSAGE (overlay id 40) without an engine.
  *
- * Runs cUIState_cUIState with a null engine, then the inlined cOVState part with overlay id 0: mOVID (0x98),
- * mDoneTransition (0x48), mAllowPauseMenu (0x4C) and mRemovePDA (0x54) are cleared, mszChatBuff (0x58) gets " " (one
- * halfword from str_sp_b) and the cOVState vtable cOVState_vtbl is stored before the class's own. Out-of-line copy with
- * no callers.
- *
- * @return @p ovState
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with a null engine and overlay id 0 (kOVSTATE_NULL):
+ * mOVID, mDoneTransition, mAllowPauseMenu and mRemovePDA are cleared and mszChatBuff gets " ". Out-of-line copy with no
+ * callers.
  */
-void * cOVState::PRIVATEMESSAGE_cOVState_PRIVATEMESSAGE1()
+cOVState_PRIVATEMESSAGE::cOVState_PRIVATEMESSAGE() : cOVState(0, kOVSTATE_NULL)
 {
-    cUIState_cUIState(this, 0);
-    mOVID = 0;
-    mDoneTransition = 0;
-    VPTR_OF(cListNode, this) = (void**)cOVState_vtbl;
-    mAllowPauseMenu = 0;
-    mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, this) = (void**)cOVState_PRIVATEMESSAGE_vtbl;
-    *(unsigned short*)mszChatBuff = chatInit;
-    return ((void*)this);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_PRIVATEMESSAGE_cOVState_PRIVATEMESSAGE);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void *cUIState_cUIState_1468(void*) __asm__("cUIState_cUIState");
-extern char cOVState_PRIVATEMESSAGE_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs the overlay with vtable cOVState_PRIVATEMESSAGE_vtbl for engine @p engine and overlay id @p overlayId.
+ * Constructs the overlay cOVState_PRIVATEMESSAGE for engine @p engine and overlay id @p overlayId.
  *
- * Runs the cUIState constructor cUIState_cUIState with the engine still in the second argument register (the C never names
- * it). The inlined cOVState part sets mOVID (0x98) to the overlay id, clears mDoneTransition (0x48), mAllowPauseMenu
- * (0x4C) and mRemovePDA (0x54), copies " " into mszChatBuff (0x58) as one halfword read from str_sp_b, and stores the
- * cOVState vtable cOVState_vtbl before the class's own. cOVStateManager_triggerOverlay builds overlay id 40 inline with
- * the same steps; this out-of-line copy has no callers.
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with @p engine, stores @p overlayId in mOVID, clears
+ * mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into mszChatBuff. cOVStateManager_triggerOverlay
+ * builds overlay id 40 inline with the same steps; this out-of-line copy has no callers.
  *
- * @param engine  the UI engine, passed through to cUIState_cUIState
- * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
- * @return @p ovState
+ * @param engine  the UI engine, passed on to cUIState's constructor
+ * @param overlayId  the overlay id, stored in mOVID
  */
-void * cOVState::PRIVATEMESSAGE_cOVState_PRIVATEMESSAGE(int engine, int overlayId)
+cOVState_PRIVATEMESSAGE::cOVState_PRIVATEMESSAGE(cUIEngine* engine, tOVStateEnum overlayId)
+    : cOVState(engine, overlayId)
 {
-    cUIState_cUIState_1468(this);
-    mOVID = overlayId;
-    mDoneTransition = 0;
-    VPTR_OF(cListNode, this) = (void**)cOVState_vtbl;
-    mAllowPauseMenu = 0;
-    mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, this) = (void**)cOVState_PRIVATEMESSAGE_vtbl;
-    *(unsigned short*)mszChatBuff = chatInit;
-    return ((void*)this);
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_fe", cOVState_PRIVATEMESSAGE__cOVState_PRIVATEMESSAGE);
+INCLUDE_ASM("fe/all_in_one_fe", _$_23cOVState_PRIVATEMESSAGE);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void* cUIState__cUIState_x(void*) __asm__("_$_8cUIState");
-extern char cOVState_vtbl[];
 /**
- * Destroys the overlay with vtable cOVState_PRIVATEMESSAGE_vtbl (overlay id 40).
- *
- * Stores the cOVState vtable cOVState_vtbl and runs the cUIState destructor cUIState__cUIState, which frees the object when the
- * g++ delete flags (left untouched in the second argument register) have bit 0 set. The class tears down nothing of its
- * own. It is the destructor slot (+0xC) of cOVState_PRIVATEMESSAGE_vtbl.
- *
- * @return whatever cUIState__cUIState returns
+ * Destroys the overlay cOVState_PRIVATEMESSAGE (overlay id 40); it owns nothing of its own, so its cOVState and
+ * cUIState parts do the work and free it when asked.
  */
-void* cOVState::PRIVATEMESSAGE()
+cOVState_PRIVATEMESSAGE::~cOVState_PRIVATEMESSAGE()
 {
-    VPTR_OF(cListNode, this) = (void**)cOVState_vtbl;
-    return cUIState__cUIState_x(this);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVTemplate_PauseMenu_cOVTemplate_PauseMenu1);
 #ifdef SKIP_ASM
-extern "C" void *cUIState_cUIState(void*, ...);
-extern char cOVTemplate_PauseMenu_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs a cOVTemplate_PauseMenu without an engine; installs cOVTemplate_PauseMenu_vtbl.
+ * Constructs a cOVTemplate_PauseMenu without an engine.
  *
- * Runs cUIState_cUIState with a null engine, then the inlined cOVState part with overlay id 0: mOVID (0x98),
- * mDoneTransition (0x48), mAllowPauseMenu (0x4C) and mRemovePDA (0x54) are cleared, mszChatBuff (0x58) gets " " (one
- * halfword from str_sp_b) and the cOVState vtable cOVState_vtbl is stored before the class's own. Unlike cOVTemplate_PauseMenu_cOVTemplate_PauseMenu
- * and the pause-menu subclasses' constructors, it leaves the word at 0xC4 alone. Out-of-line copy with no callers.
- *
- * @param ovState  the object to construct
- * @return @p ovState
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with a null engine and overlay id 0 (kOVSTATE_NULL):
+ * mOVID, mDoneTransition, mAllowPauseMenu and mRemovePDA are cleared and mszChatBuff gets " ". Unlike
+ * cOVTemplate_PauseMenu_cOVTemplate_PauseMenu and the pause-menu subclasses' constructors, it leaves the word at 0xC4
+ * alone. Out-of-line copy with no callers.
  */
-extern "C" void *cOVTemplate_PauseMenu_cOVTemplate_PauseMenu1(cOVTemplate_PauseMenu* ovState) {
-    cUIState_cUIState(ovState, 0);
-    ovState->mOVID = 0;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVTemplate_PauseMenu_vtbl;
-    (*(unsigned short *)ovState->mszChatBuff) = chatInit;
-    return ((void*)ovState);
+cOVTemplate_PauseMenu::cOVTemplate_PauseMenu() : cOVState(0, kOVSTATE_NULL)
+{
 }
 #endif
 
@@ -3607,595 +3099,325 @@ extern "C" void *cOVTemplate_PauseMenu_cOVTemplate_PauseMenu(cOVTemplate_PauseMe
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_fe", _$_21cOVTemplate_PauseMenu);
+INCLUDE_ASM("fe/all_in_one_fe", cOVTemplate_PauseMenu__cOVTemplate_PauseMenu);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cUIState__cUIState_x(void*) __asm__("_$_8cUIState");
 extern char cOVState_vtbl[];
 /**
- * Destroys the pause-menu overlay template; it owns nothing of its own, so its cOVState and cUIState parts do the work
- * and free it when asked.
+ * Destroys the pause-menu overlay template: retail's out-of-line copy of the inline destructor ~cOVTemplate_PauseMenu
+ * (fe/ovstatepause.h), which the six pause menus' destructors inline; it stays a C function.
+ *
+ * Stores the cOVState vtable cOVState_vtbl and runs the cUIState destructor (_$_8cUIState), which frees the object when
+ * the g++ delete flags (left untouched in the second argument register) have bit 0 set. The class tears down nothing of
+ * its own.
+ *
+ * @param pauseMenu  the object being destroyed
+ * @return whatever the cUIState destructor returns
  */
-cOVTemplate_PauseMenu::~cOVTemplate_PauseMenu()
+extern "C" void* cOVTemplate_PauseMenu__cOVTemplate_PauseMenu(cOVTemplate_PauseMenu* pauseMenu)
 {
+    VPTR_OF(cListNode, pauseMenu) = (void**)cOVState_vtbl;
+    return cUIState__cUIState_x(pauseMenu);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_PAUSE_COMPETE_cOVState_PAUSE_COMPETE1);
 #ifdef SKIP_ASM
-extern "C" void *cUIState_cUIState(void*, ...);
-extern char cOVState_PAUSE_COMPETE_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs the pause menu with vtable cOVState_PAUSE_COMPETE_vtbl (overlay id 1, a cOVTemplate_PauseMenu subclass) without an engine
- * and clears the word at 0xC4.
+ * Constructs the pause menu cOVState_PAUSE_COMPETE (overlay id 1, a cOVTemplate_PauseMenu subclass) without an engine
+ * and clears mpThread (0xC4).
  *
- * Runs cUIState_cUIState with a null engine, then the inlined cOVState part with overlay id 0: mOVID (0x98),
- * mDoneTransition (0x48), mAllowPauseMenu (0x4C) and mRemovePDA (0x54) are cleared, mszChatBuff (0x58) gets " " (one
- * halfword from str_sp_b) and the cOVState vtable cOVState_vtbl is stored before the class's own. Out-of-line copy with
- * no callers.
- *
- * @param ovState  the object to construct
- * @return @p ovState
+ * The inline cOVTemplate_PauseMenu constructor runs the inline cOVState one (fe/ovstate.h) with a null engine and
+ * overlay id 0 (kOVSTATE_NULL): mOVID, mDoneTransition, mAllowPauseMenu and mRemovePDA are cleared and mszChatBuff gets
+ * " "; the template's then clears mpThread. Out-of-line copy with no callers.
  */
-extern "C" void *cOVState_PAUSE_COMPETE_cOVState_PAUSE_COMPETE1(cOVTemplate_PauseMenu* ovState) {
-    cUIState_cUIState(ovState, 0);
-    ovState->mOVID = 0;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_PAUSE_COMPETE_vtbl;
-    *(unsigned short*)ovState->mszChatBuff = chatInit;
-    ovState->mpThread = 0;
-    return ((void*)ovState);
+cOVState_PAUSE_COMPETE::cOVState_PAUSE_COMPETE() : cOVTemplate_PauseMenu(0, kOVSTATE_NULL)
+{
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_PAUSE_COMPETE_cOVState_PAUSE_COMPETE);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void *cUIState_cUIState_1658(void*) __asm__("cUIState_cUIState");
-extern char cOVState_PAUSE_COMPETE_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs the pause menu with vtable cOVState_PAUSE_COMPETE_vtbl for engine @p engine and overlay id @p overlayId and clears the word at
- * 0xC4.
+ * Constructs the pause menu cOVState_PAUSE_COMPETE for engine @p engine and overlay id @p overlayId and clears mpThread
+ * (0xC4).
  *
- * Runs the cUIState constructor cUIState_cUIState with the engine still in the second argument register (the C never names
- * it). The inlined cOVState part sets mOVID (0x98) to the overlay id, clears mDoneTransition (0x48), mAllowPauseMenu
- * (0x4C) and mRemovePDA (0x54), copies " " into mszChatBuff (0x58) as one halfword read from str_sp_b, and stores the
- * cOVState vtable cOVState_vtbl before the class's own. cOVStateManager_triggerOverlay builds overlay id 1 inline with the
+ * The inline cOVTemplate_PauseMenu constructor runs the inline cOVState one (fe/ovstate.h), which runs cUIState's with
+ * @p engine, stores @p overlayId in mOVID, clears mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into
+ * mszChatBuff; the template's then clears mpThread. cOVStateManager_triggerOverlay builds overlay id 1 inline with the
  * same steps; this out-of-line copy has no callers.
  *
- * @param ovState  the object to construct
- * @param engine  the UI engine, passed through to cUIState_cUIState
- * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
- * @return @p ovState
+ * @param engine  the UI engine, passed on to cUIState's constructor
+ * @param overlayId  the overlay id, stored in mOVID
  */
-extern "C" void *cOVState_PAUSE_COMPETE_cOVState_PAUSE_COMPETE(cOVTemplate_PauseMenu* ovState, int engine, int overlayId) {
-    cUIState_cUIState_1658(ovState);
-    ovState->mOVID = overlayId;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_PAUSE_COMPETE_vtbl;
-    *(unsigned short*)ovState->mszChatBuff = chatInit;
-    ovState->mpThread = 0;
-    return ((void*)ovState);
+cOVState_PAUSE_COMPETE::cOVState_PAUSE_COMPETE(cUIEngine* engine, tOVStateEnum overlayId)
+    : cOVTemplate_PauseMenu(engine, overlayId)
+{
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_fe", cOVState_PAUSE_COMPETE__cOVState_PAUSE_COMPETE);
+INCLUDE_ASM("fe/all_in_one_fe", _$_22cOVState_PAUSE_COMPETE);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void* cUIState__cUIState_x(void*) __asm__("_$_8cUIState");
-extern char cOVState_vtbl[];
 /**
- * Destroys the pause menu with vtable cOVState_PAUSE_COMPETE_vtbl (overlay id 1, a cOVTemplate_PauseMenu subclass).
- *
- * Stores the cOVState vtable cOVState_vtbl and runs the cUIState destructor cUIState__cUIState, which frees the object when the
- * g++ delete flags (left untouched in the second argument register) have bit 0 set. The class tears down nothing of its
- * own. It is the destructor slot (+0xC) of cOVState_PAUSE_COMPETE_vtbl.
- *
- * @return whatever cUIState__cUIState returns
+ * Destroys the pause menu cOVState_PAUSE_COMPETE (overlay id 1, a cOVTemplate_PauseMenu subclass); it owns nothing of
+ * its own, so its cOVTemplate_PauseMenu, cOVState and cUIState parts do the work and free it when asked.
  */
-extern "C" void* cOVState_PAUSE_COMPETE__cOVState_PAUSE_COMPETE(cOVTemplate_PauseMenu* self) {
-    VPTR_OF(cListNode, self) = (void**)cOVState_vtbl;
-    return cUIState__cUIState_x(self);
+cOVState_PAUSE_COMPETE::~cOVState_PAUSE_COMPETE()
+{
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_PAUSE_BIGCHAL_cOVState_PAUSE_BIGCHAL1);
 #ifdef SKIP_ASM
-extern "C" void *cUIState_cUIState(void*, ...);
-extern char cOVState_PAUSE_BIGCHAL_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs the pause menu with vtable cOVState_PAUSE_BIGCHAL_vtbl (overlay id 2, a cOVTemplate_PauseMenu subclass) without an engine
- * and clears the word at 0xC4.
+ * Constructs the pause menu cOVState_PAUSE_BIGCHAL (overlay id 2, a cOVTemplate_PauseMenu subclass) without an engine
+ * and clears mpThread (0xC4).
  *
- * Runs cUIState_cUIState with a null engine, then the inlined cOVState part with overlay id 0: mOVID (0x98),
- * mDoneTransition (0x48), mAllowPauseMenu (0x4C) and mRemovePDA (0x54) are cleared, mszChatBuff (0x58) gets " " (one
- * halfword from str_sp_b) and the cOVState vtable cOVState_vtbl is stored before the class's own. Out-of-line copy with
- * no callers.
- *
- * @param ovState  the object to construct
- * @return @p ovState
+ * The inline cOVTemplate_PauseMenu constructor runs the inline cOVState one (fe/ovstate.h) with a null engine and
+ * overlay id 0 (kOVSTATE_NULL): mOVID, mDoneTransition, mAllowPauseMenu and mRemovePDA are cleared and mszChatBuff gets
+ * " "; the template's then clears mpThread. Out-of-line copy with no callers.
  */
-extern "C" void *cOVState_PAUSE_BIGCHAL_cOVState_PAUSE_BIGCHAL1(cOVTemplate_PauseMenu* ovState) {
-    cUIState_cUIState(ovState, 0);
-    ovState->mOVID = 0;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_PAUSE_BIGCHAL_vtbl;
-    *(unsigned short*)ovState->mszChatBuff = chatInit;
-    ovState->mpThread = 0;
-    return ((void*)ovState);
+cOVState_PAUSE_BIGCHAL::cOVState_PAUSE_BIGCHAL() : cOVTemplate_PauseMenu(0, kOVSTATE_NULL)
+{
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_PAUSE_BIGCHAL_cOVState_PAUSE_BIGCHAL);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void *cUIState_cUIState_1758(void*) __asm__("cUIState_cUIState");
-extern char cOVState_PAUSE_BIGCHAL_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs the pause menu with vtable cOVState_PAUSE_BIGCHAL_vtbl for engine @p engine and overlay id @p overlayId and clears the word at
- * 0xC4.
+ * Constructs the pause menu cOVState_PAUSE_BIGCHAL for engine @p engine and overlay id @p overlayId and clears mpThread
+ * (0xC4).
  *
- * Runs the cUIState constructor cUIState_cUIState with the engine still in the second argument register (the C never names
- * it). The inlined cOVState part sets mOVID (0x98) to the overlay id, clears mDoneTransition (0x48), mAllowPauseMenu
- * (0x4C) and mRemovePDA (0x54), copies " " into mszChatBuff (0x58) as one halfword read from str_sp_b, and stores the
- * cOVState vtable cOVState_vtbl before the class's own. cOVStateManager_triggerOverlay builds overlay id 2 inline with the
+ * The inline cOVTemplate_PauseMenu constructor runs the inline cOVState one (fe/ovstate.h), which runs cUIState's with
+ * @p engine, stores @p overlayId in mOVID, clears mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into
+ * mszChatBuff; the template's then clears mpThread. cOVStateManager_triggerOverlay builds overlay id 2 inline with the
  * same steps; this out-of-line copy has no callers.
  *
- * @param ovState  the object to construct
- * @param engine  the UI engine, passed through to cUIState_cUIState
- * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
- * @return @p ovState
+ * @param engine  the UI engine, passed on to cUIState's constructor
+ * @param overlayId  the overlay id, stored in mOVID
  */
-extern "C" void *cOVState_PAUSE_BIGCHAL_cOVState_PAUSE_BIGCHAL(cOVTemplate_PauseMenu* ovState, int engine, int overlayId) {
-    cUIState_cUIState_1758(ovState);
-    ovState->mOVID = overlayId;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_PAUSE_BIGCHAL_vtbl;
-    *(unsigned short*)ovState->mszChatBuff = chatInit;
-    ovState->mpThread = 0;
-    return ((void*)ovState);
+cOVState_PAUSE_BIGCHAL::cOVState_PAUSE_BIGCHAL(cUIEngine* engine, tOVStateEnum overlayId)
+    : cOVTemplate_PauseMenu(engine, overlayId)
+{
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_fe", cOVState_PAUSE_BIGCHAL__cOVState_PAUSE_BIGCHAL);
+INCLUDE_ASM("fe/all_in_one_fe", _$_22cOVState_PAUSE_BIGCHAL);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void* cUIState__cUIState_x(void*) __asm__("_$_8cUIState");
-extern char cOVState_vtbl[];
 /**
- * Destroys the pause menu with vtable cOVState_PAUSE_BIGCHAL_vtbl (overlay id 2, a cOVTemplate_PauseMenu subclass).
- *
- * Stores the cOVState vtable cOVState_vtbl and runs the cUIState destructor cUIState__cUIState, which frees the object when the
- * g++ delete flags (left untouched in the second argument register) have bit 0 set. The class tears down nothing of its
- * own. It is the destructor slot (+0xC) of cOVState_PAUSE_BIGCHAL_vtbl.
- *
- * @return whatever cUIState__cUIState returns
+ * Destroys the pause menu cOVState_PAUSE_BIGCHAL (overlay id 2, a cOVTemplate_PauseMenu subclass); it owns nothing of
+ * its own, so its cOVTemplate_PauseMenu, cOVState and cUIState parts do the work and free it when asked.
  */
-extern "C" void* cOVState_PAUSE_BIGCHAL__cOVState_PAUSE_BIGCHAL(cOVTemplate_PauseMenu* self) {
-    VPTR_OF(cListNode, self) = (void**)cOVState_vtbl;
-    return cUIState__cUIState_x(self);
+cOVState_PAUSE_BIGCHAL::~cOVState_PAUSE_BIGCHAL()
+{
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_PAUSE_FREERIDE_cOVState_PAUSE_FREERIDE1);
 #ifdef SKIP_ASM
-extern "C" void *cUIState_cUIState(void*, ...);
-extern char cOVState_PAUSE_FREERIDE_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs the pause menu with vtable cOVState_PAUSE_FREERIDE_vtbl (overlay id 3, a cOVTemplate_PauseMenu subclass) without an engine
- * and clears the word at 0xC4.
+ * Constructs the pause menu cOVState_PAUSE_FREERIDE (overlay id 3, a cOVTemplate_PauseMenu subclass) without an engine
+ * and clears mpThread (0xC4).
  *
- * Runs cUIState_cUIState with a null engine, then the inlined cOVState part with overlay id 0: mOVID (0x98),
- * mDoneTransition (0x48), mAllowPauseMenu (0x4C) and mRemovePDA (0x54) are cleared, mszChatBuff (0x58) gets " " (one
- * halfword from str_sp_b) and the cOVState vtable cOVState_vtbl is stored before the class's own. Out-of-line copy with
- * no callers.
- *
- * @param ovState  the object to construct
- * @return @p ovState
+ * The inline cOVTemplate_PauseMenu constructor runs the inline cOVState one (fe/ovstate.h) with a null engine and
+ * overlay id 0 (kOVSTATE_NULL): mOVID, mDoneTransition, mAllowPauseMenu and mRemovePDA are cleared and mszChatBuff gets
+ * " "; the template's then clears mpThread. Out-of-line copy with no callers.
  */
-extern "C" void *cOVState_PAUSE_FREERIDE_cOVState_PAUSE_FREERIDE1(cOVTemplate_PauseMenu* ovState) {
-    cUIState_cUIState(ovState, 0);
-    ovState->mOVID = 0;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_PAUSE_FREERIDE_vtbl;
-    *(unsigned short*)ovState->mszChatBuff = chatInit;
-    ovState->mpThread = 0;
-    return ((void*)ovState);
+cOVState_PAUSE_FREERIDE::cOVState_PAUSE_FREERIDE() : cOVTemplate_PauseMenu(0, kOVSTATE_NULL)
+{
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_PAUSE_FREERIDE_cOVState_PAUSE_FREERIDE);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void *cUIState_cUIState_1858(void*) __asm__("cUIState_cUIState");
-extern char cOVState_PAUSE_FREERIDE_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs the pause menu with vtable cOVState_PAUSE_FREERIDE_vtbl for engine @p engine and overlay id @p overlayId and clears the word at
- * 0xC4.
+ * Constructs the pause menu cOVState_PAUSE_FREERIDE for engine @p engine and overlay id @p overlayId and clears
+ * mpThread (0xC4).
  *
- * Runs the cUIState constructor cUIState_cUIState with the engine still in the second argument register (the C never names
- * it). The inlined cOVState part sets mOVID (0x98) to the overlay id, clears mDoneTransition (0x48), mAllowPauseMenu
- * (0x4C) and mRemovePDA (0x54), copies " " into mszChatBuff (0x58) as one halfword read from str_sp_b, and stores the
- * cOVState vtable cOVState_vtbl before the class's own. cOVStateManager_triggerOverlay builds overlay id 3 inline with the
+ * The inline cOVTemplate_PauseMenu constructor runs the inline cOVState one (fe/ovstate.h), which runs cUIState's with
+ * @p engine, stores @p overlayId in mOVID, clears mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into
+ * mszChatBuff; the template's then clears mpThread. cOVStateManager_triggerOverlay builds overlay id 3 inline with the
  * same steps; this out-of-line copy has no callers.
  *
- * @param ovState  the object to construct
- * @param engine  the UI engine, passed through to cUIState_cUIState
- * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
- * @return @p ovState
+ * @param engine  the UI engine, passed on to cUIState's constructor
+ * @param overlayId  the overlay id, stored in mOVID
  */
-extern "C" void *cOVState_PAUSE_FREERIDE_cOVState_PAUSE_FREERIDE(cOVTemplate_PauseMenu* ovState, int engine, int overlayId) {
-    cUIState_cUIState_1858(ovState);
-    ovState->mOVID = overlayId;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_PAUSE_FREERIDE_vtbl;
-    *(unsigned short*)ovState->mszChatBuff = chatInit;
-    ovState->mpThread = 0;
-    return ((void*)ovState);
+cOVState_PAUSE_FREERIDE::cOVState_PAUSE_FREERIDE(cUIEngine* engine, tOVStateEnum overlayId)
+    : cOVTemplate_PauseMenu(engine, overlayId)
+{
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_fe", cOVState_PAUSE_FREERIDE__cOVState_PAUSE_FREERIDE);
+INCLUDE_ASM("fe/all_in_one_fe", _$_23cOVState_PAUSE_FREERIDE);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void* cUIState__cUIState_x(void*) __asm__("_$_8cUIState");
-extern char cOVState_vtbl[];
 /**
- * Destroys the pause menu with vtable cOVState_PAUSE_FREERIDE_vtbl (overlay id 3, a cOVTemplate_PauseMenu subclass).
- *
- * Stores the cOVState vtable cOVState_vtbl and runs the cUIState destructor cUIState__cUIState, which frees the object when the
- * g++ delete flags (left untouched in the second argument register) have bit 0 set. The class tears down nothing of its
- * own. It is the destructor slot (+0xC) of cOVState_PAUSE_FREERIDE_vtbl.
- *
- * @return whatever cUIState__cUIState returns
+ * Destroys the pause menu cOVState_PAUSE_FREERIDE (overlay id 3, a cOVTemplate_PauseMenu subclass); it owns nothing of
+ * its own, so its cOVTemplate_PauseMenu, cOVState and cUIState parts do the work and free it when asked.
  */
-extern "C" void* cOVState_PAUSE_FREERIDE__cOVState_PAUSE_FREERIDE(cOVTemplate_PauseMenu* self) {
-    VPTR_OF(cListNode, self) = (void**)cOVState_vtbl;
-    return cUIState__cUIState_x(self);
+cOVState_PAUSE_FREERIDE::~cOVState_PAUSE_FREERIDE()
+{
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_PAUSE_SPOKE_cOVState_PAUSE_SPOKE1);
 #ifdef SKIP_ASM
-extern "C" void *cUIState_cUIState(void*, ...);
-extern char cOVState_PAUSE_SPOKE_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs the pause menu with vtable cOVState_PAUSE_SPOKE_vtbl (overlay id 4, a cOVTemplate_PauseMenu subclass) without an engine
- * and clears the word at 0xC4.
+ * Constructs the pause menu cOVState_PAUSE_SPOKE (overlay id 4, a cOVTemplate_PauseMenu subclass) without an engine and
+ * clears mpThread (0xC4).
  *
- * Runs cUIState_cUIState with a null engine, then the inlined cOVState part with overlay id 0: mOVID (0x98),
- * mDoneTransition (0x48), mAllowPauseMenu (0x4C) and mRemovePDA (0x54) are cleared, mszChatBuff (0x58) gets " " (one
- * halfword from str_sp_b) and the cOVState vtable cOVState_vtbl is stored before the class's own. Out-of-line copy with
- * no callers.
- *
- * @param ovState  the object to construct
- * @return @p ovState
+ * The inline cOVTemplate_PauseMenu constructor runs the inline cOVState one (fe/ovstate.h) with a null engine and
+ * overlay id 0 (kOVSTATE_NULL): mOVID, mDoneTransition, mAllowPauseMenu and mRemovePDA are cleared and mszChatBuff gets
+ * " "; the template's then clears mpThread. Out-of-line copy with no callers.
  */
-extern "C" void *cOVState_PAUSE_SPOKE_cOVState_PAUSE_SPOKE1(cOVTemplate_PauseMenu* ovState) {
-    cUIState_cUIState(ovState, 0);
-    ovState->mOVID = 0;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_PAUSE_SPOKE_vtbl;
-    *(unsigned short*)ovState->mszChatBuff = chatInit;
-    ovState->mpThread = 0;
-    return ((void*)ovState);
+cOVState_PAUSE_SPOKE::cOVState_PAUSE_SPOKE() : cOVTemplate_PauseMenu(0, kOVSTATE_NULL)
+{
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_PAUSE_SPOKE_cOVState_PAUSE_SPOKE);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void *cUIState_cUIState_1958(void*) __asm__("cUIState_cUIState");
-extern char cOVState_PAUSE_SPOKE_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs the pause menu with vtable cOVState_PAUSE_SPOKE_vtbl for engine @p engine and overlay id @p overlayId and clears the word at
- * 0xC4.
+ * Constructs the pause menu cOVState_PAUSE_SPOKE for engine @p engine and overlay id @p overlayId and clears mpThread
+ * (0xC4).
  *
- * Runs the cUIState constructor cUIState_cUIState with the engine still in the second argument register (the C never names
- * it). The inlined cOVState part sets mOVID (0x98) to the overlay id, clears mDoneTransition (0x48), mAllowPauseMenu
- * (0x4C) and mRemovePDA (0x54), copies " " into mszChatBuff (0x58) as one halfword read from str_sp_b, and stores the
- * cOVState vtable cOVState_vtbl before the class's own. cOVStateManager_triggerOverlay builds overlay id 4 inline with the
+ * The inline cOVTemplate_PauseMenu constructor runs the inline cOVState one (fe/ovstate.h), which runs cUIState's with
+ * @p engine, stores @p overlayId in mOVID, clears mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into
+ * mszChatBuff; the template's then clears mpThread. cOVStateManager_triggerOverlay builds overlay id 4 inline with the
  * same steps; this out-of-line copy has no callers.
  *
- * @param ovState  the object to construct
- * @param engine  the UI engine, passed through to cUIState_cUIState
- * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
- * @return @p ovState
+ * @param engine  the UI engine, passed on to cUIState's constructor
+ * @param overlayId  the overlay id, stored in mOVID
  */
-extern "C" void *cOVState_PAUSE_SPOKE_cOVState_PAUSE_SPOKE(cOVTemplate_PauseMenu* ovState, int engine, int overlayId) {
-    cUIState_cUIState_1958(ovState);
-    ovState->mOVID = overlayId;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_PAUSE_SPOKE_vtbl;
-    *(unsigned short*)ovState->mszChatBuff = chatInit;
-    ovState->mpThread = 0;
-    return ((void*)ovState);
+cOVState_PAUSE_SPOKE::cOVState_PAUSE_SPOKE(cUIEngine* engine, tOVStateEnum overlayId)
+    : cOVTemplate_PauseMenu(engine, overlayId)
+{
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_fe", cOVState_PAUSE_SPOKE__cOVState_PAUSE_SPOKE);
+INCLUDE_ASM("fe/all_in_one_fe", _$_20cOVState_PAUSE_SPOKE);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void* cUIState__cUIState_x(void*) __asm__("_$_8cUIState");
-extern char cOVState_vtbl[];
 /**
- * Destroys the pause menu with vtable cOVState_PAUSE_SPOKE_vtbl (overlay id 4, a cOVTemplate_PauseMenu subclass).
- *
- * Stores the cOVState vtable cOVState_vtbl and runs the cUIState destructor cUIState__cUIState, which frees the object when the
- * g++ delete flags (left untouched in the second argument register) have bit 0 set. The class tears down nothing of its
- * own. It is the destructor slot (+0xC) of cOVState_PAUSE_SPOKE_vtbl.
- *
- * @return whatever cUIState__cUIState returns
+ * Destroys the pause menu cOVState_PAUSE_SPOKE (overlay id 4, a cOVTemplate_PauseMenu subclass); it owns nothing of its
+ * own, so its cOVTemplate_PauseMenu, cOVState and cUIState parts do the work and free it when asked.
  */
-extern "C" void* cOVState_PAUSE_SPOKE__cOVState_PAUSE_SPOKE(cOVTemplate_PauseMenu* self) {
-    VPTR_OF(cListNode, self) = (void**)cOVState_vtbl;
-    return cUIState__cUIState_x(self);
+cOVState_PAUSE_SPOKE::~cOVState_PAUSE_SPOKE()
+{
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_PAUSE_QUICKPLAY_cOVState_PAUSE_QUICKPLAY1);
 #ifdef SKIP_ASM
-extern "C" void *cUIState_cUIState(void*, ...);
-extern char cOVState_PAUSE_QUICKPLAY_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs the pause menu with vtable cOVState_PAUSE_QUICKPLAY_vtbl (overlay id 5, a cOVTemplate_PauseMenu subclass) without an engine
- * and clears the word at 0xC4.
+ * Constructs the pause menu cOVState_PAUSE_QUICKPLAY (overlay id 5, a cOVTemplate_PauseMenu subclass) without an engine
+ * and clears mpThread (0xC4).
  *
- * Runs cUIState_cUIState with a null engine, then the inlined cOVState part with overlay id 0: mOVID (0x98),
- * mDoneTransition (0x48), mAllowPauseMenu (0x4C) and mRemovePDA (0x54) are cleared, mszChatBuff (0x58) gets " " (one
- * halfword from str_sp_b) and the cOVState vtable cOVState_vtbl is stored before the class's own. Out-of-line copy with
- * no callers.
- *
- * @param ovState  the object to construct
- * @return @p ovState
+ * The inline cOVTemplate_PauseMenu constructor runs the inline cOVState one (fe/ovstate.h) with a null engine and
+ * overlay id 0 (kOVSTATE_NULL): mOVID, mDoneTransition, mAllowPauseMenu and mRemovePDA are cleared and mszChatBuff gets
+ * " "; the template's then clears mpThread. Out-of-line copy with no callers.
  */
-extern "C" void *cOVState_PAUSE_QUICKPLAY_cOVState_PAUSE_QUICKPLAY1(cOVTemplate_PauseMenu* ovState) {
-    cUIState_cUIState(ovState, 0);
-    ovState->mOVID = 0;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_PAUSE_QUICKPLAY_vtbl;
-    *(unsigned short*)ovState->mszChatBuff = chatInit;
-    ovState->mpThread = 0;
-    return ((void*)ovState);
+cOVState_PAUSE_QUICKPLAY::cOVState_PAUSE_QUICKPLAY() : cOVTemplate_PauseMenu(0, kOVSTATE_NULL)
+{
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_PAUSE_QUICKPLAY_cOVState_PAUSE_QUICKPLAY);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void *cUIState_cUIState_1A58(void*) __asm__("cUIState_cUIState");
-extern char cOVState_PAUSE_QUICKPLAY_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs the pause menu with vtable cOVState_PAUSE_QUICKPLAY_vtbl for engine @p engine and overlay id @p overlayId and clears the word at
- * 0xC4.
+ * Constructs the pause menu cOVState_PAUSE_QUICKPLAY for engine @p engine and overlay id @p overlayId and clears
+ * mpThread (0xC4).
  *
- * Runs the cUIState constructor cUIState_cUIState with the engine still in the second argument register (the C never names
- * it). The inlined cOVState part sets mOVID (0x98) to the overlay id, clears mDoneTransition (0x48), mAllowPauseMenu
- * (0x4C) and mRemovePDA (0x54), copies " " into mszChatBuff (0x58) as one halfword read from str_sp_b, and stores the
- * cOVState vtable cOVState_vtbl before the class's own. cOVStateManager_triggerOverlay builds overlay id 5 inline with the
+ * The inline cOVTemplate_PauseMenu constructor runs the inline cOVState one (fe/ovstate.h), which runs cUIState's with
+ * @p engine, stores @p overlayId in mOVID, clears mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into
+ * mszChatBuff; the template's then clears mpThread. cOVStateManager_triggerOverlay builds overlay id 5 inline with the
  * same steps; this out-of-line copy has no callers.
  *
- * @param ovState  the object to construct
- * @param engine  the UI engine, passed through to cUIState_cUIState
- * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
- * @return @p ovState
+ * @param engine  the UI engine, passed on to cUIState's constructor
+ * @param overlayId  the overlay id, stored in mOVID
  */
-extern "C" void *cOVState_PAUSE_QUICKPLAY_cOVState_PAUSE_QUICKPLAY(cOVTemplate_PauseMenu* ovState, int engine, int overlayId) {
-    cUIState_cUIState_1A58(ovState);
-    ovState->mOVID = overlayId;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_PAUSE_QUICKPLAY_vtbl;
-    *(unsigned short*)ovState->mszChatBuff = chatInit;
-    ovState->mpThread = 0;
-    return ((void*)ovState);
+cOVState_PAUSE_QUICKPLAY::cOVState_PAUSE_QUICKPLAY(cUIEngine* engine, tOVStateEnum overlayId)
+    : cOVTemplate_PauseMenu(engine, overlayId)
+{
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_fe", cOVState_PAUSE_QUICKPLAY__cOVState_PAUSE_QUICKPLAY);
+INCLUDE_ASM("fe/all_in_one_fe", _$_24cOVState_PAUSE_QUICKPLAY);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void* cUIState__cUIState_x(void*) __asm__("_$_8cUIState");
-extern char cOVState_vtbl[];
 /**
- * Destroys the pause menu with vtable cOVState_PAUSE_QUICKPLAY_vtbl (overlay id 5, a cOVTemplate_PauseMenu subclass).
- *
- * Stores the cOVState vtable cOVState_vtbl and runs the cUIState destructor cUIState__cUIState, which frees the object when the
- * g++ delete flags (left untouched in the second argument register) have bit 0 set. The class tears down nothing of its
- * own. It is the destructor slot (+0xC) of cOVState_PAUSE_QUICKPLAY_vtbl.
- *
- * @return whatever cUIState__cUIState returns
+ * Destroys the pause menu cOVState_PAUSE_QUICKPLAY (overlay id 5, a cOVTemplate_PauseMenu subclass); it owns nothing of
+ * its own, so its cOVTemplate_PauseMenu, cOVState and cUIState parts do the work and free it when asked.
  */
-extern "C" void* cOVState_PAUSE_QUICKPLAY__cOVState_PAUSE_QUICKPLAY(cOVTemplate_PauseMenu* self) {
-    VPTR_OF(cListNode, self) = (void**)cOVState_vtbl;
-    return cUIState__cUIState_x(self);
+cOVState_PAUSE_QUICKPLAY::~cOVState_PAUSE_QUICKPLAY()
+{
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_PAUSE_ONLINE_cOVState_PAUSE_ONLINE1);
 #ifdef SKIP_ASM
-extern "C" void *cUIState_cUIState(void*, ...);
-extern char cOVState_PAUSE_ONLINE_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs a cOVState_PAUSE_ONLINE without an engine; installs cOVState_PAUSE_ONLINE_vtbl and clears the word at 0xC4.
+ * Constructs a cOVState_PAUSE_ONLINE without an engine and clears mpThread (0xC4).
  *
- * Runs cUIState_cUIState with a null engine, then the inlined cOVState part with overlay id 0: mOVID (0x98),
- * mDoneTransition (0x48), mAllowPauseMenu (0x4C) and mRemovePDA (0x54) are cleared, mszChatBuff (0x58) gets " " (one
- * halfword from str_sp_b) and the cOVState vtable cOVState_vtbl is stored before the class's own. cOVState_PAUSE_ONLINE_vtbl's
- * destructor slot is cOVState_PAUSE_ONLINE__cOVState_PAUSE_ONLINE. Out-of-line copy with no callers.
- *
- * @param ovState  the object to construct
- * @return @p ovState
+ * The inline cOVTemplate_PauseMenu constructor runs the inline cOVState one (fe/ovstate.h) with a null engine and
+ * overlay id 0 (kOVSTATE_NULL): mOVID, mDoneTransition, mAllowPauseMenu and mRemovePDA are cleared and mszChatBuff gets
+ * " "; the template's then clears mpThread. cOVState_PAUSE_ONLINE_vtbl's destructor slot is
+ * cOVState_PAUSE_ONLINE__cOVState_PAUSE_ONLINE. Out-of-line copy with no callers.
  */
-extern "C" void *cOVState_PAUSE_ONLINE_cOVState_PAUSE_ONLINE1(cOVTemplate_PauseMenu* ovState) {
-    cUIState_cUIState(ovState, 0);
-    ovState->mOVID = 0;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_PAUSE_ONLINE_vtbl;
-    *(unsigned short*)ovState->mszChatBuff = chatInit;
-    ovState->mpThread = 0;
-    return ((void*)ovState);
+cOVState_PAUSE_ONLINE::cOVState_PAUSE_ONLINE() : cOVTemplate_PauseMenu(0, kOVSTATE_NULL)
+{
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_PAUSE_ONLINE_cOVState_PAUSE_ONLINE);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void *cUIState_cUIState_1B58(void*) __asm__("cUIState_cUIState");
-extern char cOVState_PAUSE_ONLINE_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs a cOVState_PAUSE_ONLINE for engine @p engine and overlay id @p overlayId; installs cOVState_PAUSE_ONLINE_vtbl and clears the word
- * at 0xC4.
+ * Constructs a cOVState_PAUSE_ONLINE for engine @p engine and overlay id @p overlayId and clears mpThread (0xC4).
  *
- * Runs the cUIState constructor cUIState_cUIState with the engine still in the second argument register (the C never names
- * it). The inlined cOVState part sets mOVID (0x98) to the overlay id, clears mDoneTransition (0x48), mAllowPauseMenu
- * (0x4C) and mRemovePDA (0x54), copies " " into mszChatBuff (0x58) as one halfword read from str_sp_b, and stores the
- * cOVState vtable cOVState_vtbl before the class's own. cOVStateManager_triggerOverlay builds overlay id 6 inline with the
+ * The inline cOVTemplate_PauseMenu constructor runs the inline cOVState one (fe/ovstate.h), which runs cUIState's with
+ * @p engine, stores @p overlayId in mOVID, clears mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into
+ * mszChatBuff; the template's then clears mpThread. cOVStateManager_triggerOverlay builds overlay id 6 inline with the
  * same steps; this out-of-line copy has no callers.
  *
- * @param ovState  the object to construct
- * @param engine  the UI engine, passed through to cUIState_cUIState
- * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
- * @return @p ovState
+ * @param engine  the UI engine, passed on to cUIState's constructor
+ * @param overlayId  the overlay id, stored in mOVID
  */
-extern "C" void *cOVState_PAUSE_ONLINE_cOVState_PAUSE_ONLINE(cOVTemplate_PauseMenu* ovState, int engine, int overlayId) {
-    cUIState_cUIState_1B58(ovState);
-    ovState->mOVID = overlayId;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_PAUSE_ONLINE_vtbl;
-    *(unsigned short*)ovState->mszChatBuff = chatInit;
-    ovState->mpThread = 0;
-    return ((void*)ovState);
+cOVState_PAUSE_ONLINE::cOVState_PAUSE_ONLINE(cUIEngine* engine, tOVStateEnum overlayId)
+    : cOVTemplate_PauseMenu(engine, overlayId)
+{
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_fe", cOVState_PAUSE_ONLINE__cOVState_PAUSE_ONLINE);
+INCLUDE_ASM("fe/all_in_one_fe", _$_21cOVState_PAUSE_ONLINE);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void* cUIState__cUIState_x(void*) __asm__("_$_8cUIState");
-extern char cOVState_vtbl[];
 /**
- * Destroys the online pause overlay state through the cOVState and cUIState destructors.
- *
- * Stores the cOVState vtable (cOVState_vtbl) at +0x8, then calls the cUIState destructor cUIState__cUIState: the same body as
- * cOVState's own destructor cOVState__cOVState, so the class tears down nothing of its own (the store of its own vtable
- * cOVState_PAUSE_ONLINE_vtbl is dropped). The g++ delete flags reach cUIState__cUIState untouched in the second argument register.
- *
- * @return no meaningful value (cUIState__cUIState returns nothing)
+ * Destroys the online pause menu cOVState_PAUSE_ONLINE (overlay id 6, a cOVTemplate_PauseMenu subclass); it owns
+ * nothing of its own, so its cOVTemplate_PauseMenu, cOVState and cUIState parts do the work and free it when asked.
  */
-extern "C" void* cOVState_PAUSE_ONLINE__cOVState_PAUSE_ONLINE(cOVTemplate_PauseMenu* self) {
-    VPTR_OF(cListNode, self) = (void**)cOVState_vtbl;
-    return cUIState__cUIState_x(self);
+cOVState_PAUSE_ONLINE::~cOVState_PAUSE_ONLINE()
+{
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", _$_22cOVState_PAUSE_OPTIONS);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void* cUIState__cUIState_x(void*) __asm__("_$_8cUIState");
-extern char cOVState_vtbl[];
 /**
  * Destroys the pause-options overlay state; it owns nothing of its own, so its cOVState and cUIState parts do the work
  * and free it when asked.
@@ -4208,119 +3430,62 @@ cOVState_PAUSE_OPTIONS::~cOVState_PAUSE_OPTIONS()
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_PAUSE_OPTIONS_cOVState_PAUSE_OPTIONS);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void *cUIState_cUIState_1C18(void*) __asm__("cUIState_cUIState");
-extern char cOVState_PAUSE_OPTIONS_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs a cOVState_PAUSE_OPTIONS for engine @p engine and overlay id @p overlayId; installs cOVState_PAUSE_OPTIONS_vtbl.
+ * Constructs a cOVState_PAUSE_OPTIONS for engine @p engine and overlay id @p overlayId.
  *
- * Runs the cUIState constructor cUIState_cUIState with the engine still in the second argument register (the C never names
- * it). The inlined cOVState part sets mOVID (0x98) to the overlay id, clears mDoneTransition (0x48), mAllowPauseMenu
- * (0x4C) and mRemovePDA (0x54), copies " " into mszChatBuff (0x58) as one halfword read from str_sp_b, and stores the
- * cOVState vtable cOVState_vtbl before the class's own. cOVStateManager_triggerOverlay builds overlay id 7 inline with the
- * same steps; this out-of-line copy has no callers.
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with @p engine, stores @p overlayId in mOVID, clears
+ * mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into mszChatBuff. cOVStateManager_triggerOverlay
+ * builds overlay id 7 inline with the same steps; this out-of-line copy has no callers.
  *
- * @param ovState  the object to construct
- * @param engine  the UI engine, passed through to cUIState_cUIState
- * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
- * @return @p ovState
+ * @param engine  the UI engine, passed on to cUIState's constructor
+ * @param overlayId  the overlay id, stored in mOVID
  */
-extern "C" void *cOVState_PAUSE_OPTIONS_cOVState_PAUSE_OPTIONS(cOVState_PAUSE_OPTIONS* ovState, int engine, int overlayId) {
-    cUIState_cUIState_1C18(ovState);
-    ovState->mOVID = overlayId;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_PAUSE_OPTIONS_vtbl;
-    (*(unsigned short *)ovState->mszChatBuff) = chatInit;
-    return ((void*)ovState);
+cOVState_PAUSE_OPTIONS::cOVState_PAUSE_OPTIONS(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId)
+{
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_PAUSE_ONLINE_ERROR_cOVState_PAUSE_ONLINE_ERROR1);
 #ifdef SKIP_ASM
-extern "C" void *cUIState_cUIState(void*, ...);
-extern char cOVState_PAUSE_ONLINE_ERROR_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs a cOVState_PAUSE_ONLINE_ERROR without an engine; installs cOVState_PAUSE_ONLINE_ERROR_vtbl.
+ * Constructs a cOVState_PAUSE_ONLINE_ERROR without an engine.
  *
- * Runs cUIState_cUIState with a null engine, then the inlined cOVState part with overlay id 0: mOVID (0x98),
- * mDoneTransition (0x48), mAllowPauseMenu (0x4C) and mRemovePDA (0x54) are cleared, mszChatBuff (0x58) gets " " (one
- * halfword from str_sp_b) and the cOVState vtable cOVState_vtbl is stored before the class's own. Unlike cOVState_PAUSE_ONLINE_ERROR_cOVState_PAUSE_ONLINE_ERROR
- * it leaves the words at 0x9C and 0xA0 alone. Out-of-line copy with no callers.
- *
- * @param ovState  the object to construct
- * @return @p ovState
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with a null engine and overlay id 0 (kOVSTATE_NULL):
+ * mOVID, mDoneTransition, mAllowPauseMenu and mRemovePDA are cleared and mszChatBuff gets " ". Unlike
+ * cOVState_PAUSE_ONLINE_ERROR_cOVState_PAUSE_ONLINE_ERROR it leaves the words at 0x9C and 0xA0 alone. Out-of-line copy
+ * with no callers.
  */
-extern "C" void *cOVState_PAUSE_ONLINE_ERROR_cOVState_PAUSE_ONLINE_ERROR1(cOVState_PAUSE_ONLINE_ERROR* ovState) {
-    cUIState_cUIState(ovState, 0);
-    ovState->mOVID = 0;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_PAUSE_ONLINE_ERROR_vtbl;
-    (*(unsigned short *)ovState->mszChatBuff) = chatInit;
-    return ((void*)ovState);
+cOVState_PAUSE_ONLINE_ERROR::cOVState_PAUSE_ONLINE_ERROR() : cOVState(0, kOVSTATE_NULL)
+{
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_PAUSE_ONLINE_ERROR_cOVState_PAUSE_ONLINE_ERROR);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void *cUIState_cUIState_1CE0(void*) __asm__("cUIState_cUIState");
-extern char cOVState_PAUSE_ONLINE_ERROR_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs a cOVState_PAUSE_ONLINE_ERROR for engine @p engine and overlay id @p overlayId; installs
- * cOVState_PAUSE_ONLINE_ERROR_vtbl, sets the word at 0xA0 to 1 and clears the one at 0x9C.
+ * Constructs a cOVState_PAUSE_ONLINE_ERROR for engine @p engine and overlay id @p overlayId, sets the word at 0xA0 to 1
+ * and clears the one at 0x9C.
  *
- * Runs the cUIState constructor cUIState_cUIState with the engine still in the second argument register (the C never names
- * it). The inlined cOVState part sets mOVID (0x98) to the overlay id, clears mDoneTransition (0x48), mAllowPauseMenu
- * (0x4C) and mRemovePDA (0x54), copies " " into mszChatBuff (0x58) as one halfword read from str_sp_b, and stores the
- * cOVState vtable cOVState_vtbl before the class's own. cOVStateManager_triggerOverlay builds overlay id 39 inline with
- * the same steps; this out-of-line copy has no callers.
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with @p engine, stores @p overlayId in mOVID, clears
+ * mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into mszChatBuff. cOVStateManager_triggerOverlay
+ * builds overlay id 39 inline with the same steps; this out-of-line copy has no callers.
  *
- * @param ovState  the object to construct
- * @param engine  the UI engine, passed through to cUIState_cUIState
- * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
- * @return @p ovState
+ * @param engine  the UI engine, passed on to cUIState's constructor
+ * @param overlayId  the overlay id, stored in mOVID
  */
-extern "C" void *cOVState_PAUSE_ONLINE_ERROR_cOVState_PAUSE_ONLINE_ERROR(cOVState_PAUSE_ONLINE_ERROR* ovState, int engine, int overlayId) {
-    cUIState_cUIState_1CE0(ovState);
-    ovState->mOVID = overlayId;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_PAUSE_ONLINE_ERROR_vtbl;
-    (*(unsigned short *)ovState->mszChatBuff) = chatInit;
-    ovState->mbShouldDisplayAuxInfo = 1;
-    ((int)ovState->miStartPingTick) = 0;
-    return ((void*)ovState);
+cOVState_PAUSE_ONLINE_ERROR::cOVState_PAUSE_ONLINE_ERROR(cUIEngine* engine, tOVStateEnum overlayId)
+    : cOVState(engine, overlayId)
+{
+    mbShouldDisplayAuxInfo = 1;
+    miStartPingTick = 0;
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", _$_27cOVState_PAUSE_ONLINE_ERROR);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void* cUIState__cUIState_x(void*) __asm__("_$_8cUIState");
-extern char cOVState_vtbl[];
 /**
  * Destroys the pause online-error overlay state; it owns nothing of its own, so its cOVState and cUIState parts do the
  * work and free it when asked.
@@ -4353,31 +3518,20 @@ cOVState_PROFILE::~cOVState_PROFILE()
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_PROFILE_cOVState_PROFILE1);
 #ifdef SKIP_ASM
-extern "C" void* cFEMemCard_cFEMemCard2(void* self, int a1, int a2);
-extern char cOVState_PROFILE_vtbl[];
-
 /**
- * Constructs a cOVState_PROFILE without an engine: runs cFEMemCard_cFEMemCard2(@p state, 0, 0) and installs
- * cOVState_PROFILE_vtbl.
+ * Constructs a cOVState_PROFILE without an engine: runs cFEMemCard's constructor cFEMemCard_cFEMemCard2 with a null
+ * engine and type 0.
  *
  * Out-of-line copy with no callers; the real constructor is cOVState_PROFILE_cOVState_PROFILE.
- *
- * @param state  the object to construct
- * @return @p state
  */
-extern "C" void *cOVState_PROFILE_cOVState_PROFILE1(cOVState_PROFILE* state) {
-    cFEMemCard_cFEMemCard2(state, 0, 0);
-    VPTR_OF(cListNode, state) = (void**)cOVState_PROFILE_vtbl;
-    return ((void*)state);
+cOVState_PROFILE::cOVState_PROFILE() : cFEMemCard(0, 0)
+{
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", _$_22cOVState_HEAT_PREEVENT);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void* cUIState__cUIState_x(void*) __asm__("_$_8cUIState");
-extern char cOVState_vtbl[];
 /**
  * Destroys the heat pre-event overlay (overlay id 8); it owns nothing of its own, so its cOVState and cUIState parts do
  * the work and free it when asked.
@@ -4390,214 +3544,111 @@ cOVState_HEAT_PREEVENT::~cOVState_HEAT_PREEVENT()
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_HEAT_PREEVENT_cOVState_HEAT_PREEVENT);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void *cUIState_cUIState_1E18(void*) __asm__("cUIState_cUIState");
-extern char cOVState_HEAT_PREEVENT_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs the overlay with vtable cOVState_HEAT_PREEVENT_vtbl for engine @p engine and overlay id @p overlayId.
+ * Constructs the overlay cOVState_HEAT_PREEVENT for engine @p engine and overlay id @p overlayId.
  *
- * Runs the cUIState constructor cUIState_cUIState with the engine still in the second argument register (the C never names
- * it). The inlined cOVState part sets mOVID (0x98) to the overlay id, clears mDoneTransition (0x48), mAllowPauseMenu
- * (0x4C) and mRemovePDA (0x54), copies " " into mszChatBuff (0x58) as one halfword read from str_sp_b, and stores the
- * cOVState vtable cOVState_vtbl before the class's own. cOVStateManager_triggerOverlay builds overlay id 8 inline with the
- * same steps; this out-of-line copy has no callers.
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with @p engine, stores @p overlayId in mOVID, clears
+ * mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into mszChatBuff. cOVStateManager_triggerOverlay
+ * builds overlay id 8 inline with the same steps; this out-of-line copy has no callers.
  *
- * @param ovState  the object to construct
- * @param engine  the UI engine, passed through to cUIState_cUIState
- * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
- * @return @p ovState
+ * @param engine  the UI engine, passed on to cUIState's constructor
+ * @param overlayId  the overlay id, stored in mOVID
  */
-extern "C" void *cOVState_HEAT_PREEVENT_cOVState_HEAT_PREEVENT(cOVState_HEAT_PREEVENT* ovState, int engine, int overlayId) {
-    cUIState_cUIState_1E18(ovState);
-    ovState->mOVID = overlayId;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_HEAT_PREEVENT_vtbl;
-    (*(unsigned short *)ovState->mszChatBuff) = chatInit;
-    return ((void*)ovState);
+cOVState_HEAT_PREEVENT::cOVState_HEAT_PREEVENT(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId)
+{
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_fe", cOVState_FREESTYLE_PREEVENT__cOVState_FREESTYLE_PREEVENT);
+INCLUDE_ASM("fe/all_in_one_fe", _$_27cOVState_FREESTYLE_PREEVENT);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void* cUIState__cUIState_x(void*) __asm__("_$_8cUIState");
-extern char cOVState_vtbl[];
 /**
- * Destroys the overlay with vtable cOVState_FREESTYLE_PREEVENT_vtbl (overlay id 9).
- *
- * Stores the cOVState vtable cOVState_vtbl and runs the cUIState destructor cUIState__cUIState, which frees the object when the
- * g++ delete flags (left untouched in the second argument register) have bit 0 set. The class tears down nothing of its
- * own. It is the destructor slot (+0xC) of cOVState_FREESTYLE_PREEVENT_vtbl.
- *
- * @return whatever cUIState__cUIState returns
+ * Destroys the overlay cOVState_FREESTYLE_PREEVENT (overlay id 9); it owns nothing of its own, so its cOVState and
+ * cUIState parts do the work and free it when asked.
  */
-void* cOVState::FREESTYLE_PREEVENT()
+cOVState_FREESTYLE_PREEVENT::~cOVState_FREESTYLE_PREEVENT()
 {
-    VPTR_OF(cListNode, this) = (void**)cOVState_vtbl;
-    return cUIState__cUIState_x(this);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_FREESTYLE_PREEVENT_cOVState_FREESTYLE_PREEVENT);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void *cUIState_cUIState_1EA8(void*) __asm__("cUIState_cUIState");
-extern char cOVState_FREESTYLE_PREEVENT_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs the overlay with vtable cOVState_FREESTYLE_PREEVENT_vtbl for engine @p engine and overlay id @p overlayId.
+ * Constructs the overlay cOVState_FREESTYLE_PREEVENT for engine @p engine and overlay id @p overlayId.
  *
- * Runs the cUIState constructor cUIState_cUIState with the engine still in the second argument register (the C never names
- * it). The inlined cOVState part sets mOVID (0x98) to the overlay id, clears mDoneTransition (0x48), mAllowPauseMenu
- * (0x4C) and mRemovePDA (0x54), copies " " into mszChatBuff (0x58) as one halfword read from str_sp_b, and stores the
- * cOVState vtable cOVState_vtbl before the class's own. cOVStateManager_triggerOverlay builds overlay id 9 inline with the
- * same steps; this out-of-line copy has no callers.
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with @p engine, stores @p overlayId in mOVID, clears
+ * mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into mszChatBuff. cOVStateManager_triggerOverlay
+ * builds overlay id 9 inline with the same steps; this out-of-line copy has no callers.
  *
- * @param engine  the UI engine, passed through to cUIState_cUIState
- * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
- * @return @p ovState
+ * @param engine  the UI engine, passed on to cUIState's constructor
+ * @param overlayId  the overlay id, stored in mOVID
  */
-void * cOVState::FREESTYLE_PREEVENT_cOVState_FREESTYLE_PREEVENT(int engine, int overlayId)
+cOVState_FREESTYLE_PREEVENT::cOVState_FREESTYLE_PREEVENT(cUIEngine* engine, tOVStateEnum overlayId)
+    : cOVState(engine, overlayId)
 {
-    cUIState_cUIState_1EA8(this);
-    mOVID = overlayId;
-    mDoneTransition = 0;
-    VPTR_OF(cListNode, this) = (void**)cOVState_vtbl;
-    mAllowPauseMenu = 0;
-    mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, this) = (void**)cOVState_FREESTYLE_PREEVENT_vtbl;
-    *(unsigned short*)mszChatBuff = chatInit;
-    return ((void*)this);
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_fe", cOVState_MULTI_PREEVENT__cOVState_MULTI_PREEVENT);
+INCLUDE_ASM("fe/all_in_one_fe", _$_23cOVState_MULTI_PREEVENT);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void* cUIState__cUIState_x(void*) __asm__("_$_8cUIState");
-extern char cOVState_vtbl[];
 /**
- * Destroys the overlay with vtable cOVState_MULTI_PREEVENT_vtbl (overlay id 21).
- *
- * Stores the cOVState vtable cOVState_vtbl and runs the cUIState destructor cUIState__cUIState, which frees the object when the
- * g++ delete flags (left untouched in the second argument register) have bit 0 set. The class tears down nothing of its
- * own. It is the destructor slot (+0xC) of cOVState_MULTI_PREEVENT_vtbl.
- *
- * @return whatever cUIState__cUIState returns
+ * Destroys the overlay cOVState_MULTI_PREEVENT (overlay id 21); it owns nothing of its own, so its cOVState and
+ * cUIState parts do the work and free it when asked.
  */
-void* cOVState::MULTI_PREEVENT()
+cOVState_MULTI_PREEVENT::~cOVState_MULTI_PREEVENT()
 {
-    VPTR_OF(cListNode, this) = (void**)cOVState_vtbl;
-    return cUIState__cUIState_x(this);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_MULTI_PREEVENT_cOVState_MULTI_PREEVENT);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void *cUIState_cUIState_1F38(void*) __asm__("cUIState_cUIState");
-extern char cOVState_MULTI_PREEVENT_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs the overlay with vtable cOVState_MULTI_PREEVENT_vtbl for engine @p engine and overlay id @p overlayId.
+ * Constructs the overlay cOVState_MULTI_PREEVENT for engine @p engine and overlay id @p overlayId.
  *
- * Runs the cUIState constructor cUIState_cUIState with the engine still in the second argument register (the C never names
- * it). The inlined cOVState part sets mOVID (0x98) to the overlay id, clears mDoneTransition (0x48), mAllowPauseMenu
- * (0x4C) and mRemovePDA (0x54), copies " " into mszChatBuff (0x58) as one halfword read from str_sp_b, and stores the
- * cOVState vtable cOVState_vtbl before the class's own. cOVStateManager_triggerOverlay builds overlay id 21 inline with
- * the same steps; this out-of-line copy has no callers.
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with @p engine, stores @p overlayId in mOVID, clears
+ * mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into mszChatBuff. cOVStateManager_triggerOverlay
+ * builds overlay id 21 inline with the same steps; this out-of-line copy has no callers.
  *
- * @param engine  the UI engine, passed through to cUIState_cUIState
- * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
- * @return @p ovState
+ * @param engine  the UI engine, passed on to cUIState's constructor
+ * @param overlayId  the overlay id, stored in mOVID
  */
-void * cOVState::MULTI_PREEVENT_cOVState_MULTI_PREEVENT(int engine, int overlayId)
+cOVState_MULTI_PREEVENT::cOVState_MULTI_PREEVENT(cUIEngine* engine, tOVStateEnum overlayId)
+    : cOVState(engine, overlayId)
 {
-    cUIState_cUIState_1F38(this);
-    mOVID = overlayId;
-    mDoneTransition = 0;
-    VPTR_OF(cListNode, this) = (void**)cOVState_vtbl;
-    mAllowPauseMenu = 0;
-    mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, this) = (void**)cOVState_MULTI_PREEVENT_vtbl;
-    *(unsigned short*)mszChatBuff = chatInit;
-    return ((void*)this);
 }
 #endif
 
 //100%
-INCLUDE_ASM("fe/all_in_one_fe", cOVState_CHALLENGE_PREEVENT__cOVState_CHALLENGE_PREEVENT);
+INCLUDE_ASM("fe/all_in_one_fe", _$_27cOVState_CHALLENGE_PREEVENT);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void* cUIState__cUIState_x(void*) __asm__("_$_8cUIState");
-extern char cOVState_vtbl[];
 /**
- * Destroys the overlay with vtable cOVState_CHALLENGE_PREEVENT_vtbl (overlay id 20).
- *
- * Stores the cOVState vtable cOVState_vtbl and runs the cUIState destructor cUIState__cUIState, which frees the object when the
- * g++ delete flags (left untouched in the second argument register) have bit 0 set. The class tears down nothing of its
- * own. It is the destructor slot (+0xC) of cOVState_CHALLENGE_PREEVENT_vtbl.
- *
- * @return whatever cUIState__cUIState returns
+ * Destroys the overlay cOVState_CHALLENGE_PREEVENT (overlay id 20); it owns nothing of its own, so its cOVState and
+ * cUIState parts do the work and free it when asked.
  */
-void* cOVState::CHALLENGE_PREEVENT()
+cOVState_CHALLENGE_PREEVENT::~cOVState_CHALLENGE_PREEVENT()
 {
-    VPTR_OF(cListNode, this) = (void**)cOVState_vtbl;
-    return cUIState__cUIState_x(this);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_CHALLENGE_PREEVENT_cOVState_CHALLENGE_PREEVENT);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void *cUIState_cUIState_1FC8(void*) __asm__("cUIState_cUIState");
-extern char cOVState_CHALLENGE_PREEVENT_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs the overlay with vtable cOVState_CHALLENGE_PREEVENT_vtbl for engine @p engine and overlay id @p overlayId.
+ * Constructs the overlay cOVState_CHALLENGE_PREEVENT for engine @p engine and overlay id @p overlayId.
  *
- * Runs the cUIState constructor cUIState_cUIState with the engine still in the second argument register (the C never names
- * it). The inlined cOVState part sets mOVID (0x98) to the overlay id, clears mDoneTransition (0x48), mAllowPauseMenu
- * (0x4C) and mRemovePDA (0x54), copies " " into mszChatBuff (0x58) as one halfword read from str_sp_b, and stores the
- * cOVState vtable cOVState_vtbl before the class's own. cOVStateManager_triggerOverlay builds overlay id 20 inline with
- * the same steps; this out-of-line copy has no callers.
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with @p engine, stores @p overlayId in mOVID, clears
+ * mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into mszChatBuff. cOVStateManager_triggerOverlay
+ * builds overlay id 20 inline with the same steps; this out-of-line copy has no callers.
  *
- * @param engine  the UI engine, passed through to cUIState_cUIState
- * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
- * @return @p ovState
+ * @param engine  the UI engine, passed on to cUIState's constructor
+ * @param overlayId  the overlay id, stored in mOVID
  */
-void * cOVState::CHALLENGE_PREEVENT_cOVState_CHALLENGE_PREEVENT(int engine, int overlayId)
+cOVState_CHALLENGE_PREEVENT::cOVState_CHALLENGE_PREEVENT(cUIEngine* engine, tOVStateEnum overlayId)
+    : cOVState(engine, overlayId)
 {
-    cUIState_cUIState_1FC8(this);
-    mOVID = overlayId;
-    mDoneTransition = 0;
-    VPTR_OF(cListNode, this) = (void**)cOVState_vtbl;
-    mAllowPauseMenu = 0;
-    mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, this) = (void**)cOVState_CHALLENGE_PREEVENT_vtbl;
-    *(unsigned short*)mszChatBuff = chatInit;
-    return ((void*)this);
 }
 #endif
 
@@ -4618,22 +3669,15 @@ cOVState_SAVEREPLAY::~cOVState_SAVEREPLAY()
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_SAVEREPLAY_cOVState_SAVEREPLAY1);
 #ifdef SKIP_ASM
-extern "C" void* cFEMemCard_cFEMemCard2(void* self, int a1, int a2);
-extern char cOVState_SAVEREPLAY_vtbl[];
-
 /**
- * Constructs the memory-card save overlay with vtable cOVState_SAVEREPLAY_vtbl (overlay id 18) without an engine: runs
- * cFEMemCard_cFEMemCard2(@p ovState, 0, 0) and installs cOVState_SAVEREPLAY_vtbl.
+ * Constructs the replay save overlay (overlay id 18) without an engine: runs cFEMemCard's constructor
+ * cFEMemCard_cFEMemCard2 with a null engine and type 0.
  *
- * Out-of-line copy with no callers; cOVStateManager_triggerOverlay builds id 18 through cOVState_SAVEREPLAY_cOVState_SAVEREPLAY instead.
- *
- * @param ovState  the object to construct
- * @return @p ovState
+ * Out-of-line copy with no callers; cOVStateManager_triggerOverlay builds id 18 through
+ * cOVState_SAVEREPLAY_cOVState_SAVEREPLAY instead.
  */
-extern "C" void *cOVState_SAVEREPLAY_cOVState_SAVEREPLAY1(cOVState_SAVEREPLAY* ovState) {
-    cFEMemCard_cFEMemCard2(ovState, 0, 0);
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_SAVEREPLAY_vtbl;
-    return ((void*)ovState);
+cOVState_SAVEREPLAY::cOVState_SAVEREPLAY() : cFEMemCard(0, 0)
+{
 }
 #endif
 
@@ -4654,91 +3698,47 @@ cOVState_SAVEOPTIONS::~cOVState_SAVEOPTIONS()
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_SAVEOPTIONS_cOVState_SAVEOPTIONS1);
 #ifdef SKIP_ASM
-extern "C" void* cFEMemCard_cFEMemCard2(void* self, int a1, int a2);
-extern char cOVState_SAVEOPTIONS_vtbl[];
-
 /**
- * Constructs the memory-card save overlay with vtable cOVState_SAVEOPTIONS_vtbl (overlay id 19) without an engine: runs
- * cFEMemCard_cFEMemCard2(@p ovState, 0, 0) and installs cOVState_SAVEOPTIONS_vtbl.
+ * Constructs the options save overlay (overlay id 19) without an engine: runs cFEMemCard's constructor
+ * cFEMemCard_cFEMemCard2 with a null engine and type 0.
  *
- * Out-of-line copy with no callers; cOVStateManager_triggerOverlay builds id 19 through cOVState_SAVEOPTIONS_cOVState_SAVEOPTIONS instead.
- *
- * @param ovState  the object to construct
- * @return @p ovState
+ * Out-of-line copy with no callers; cOVStateManager_triggerOverlay builds id 19 through
+ * cOVState_SAVEOPTIONS_cOVState_SAVEOPTIONS instead.
  */
-extern "C" void *cOVState_SAVEOPTIONS_cOVState_SAVEOPTIONS1(cOVState_SAVEOPTIONS* ovState) {
-    cFEMemCard_cFEMemCard2(ovState, 0, 0);
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_SAVEOPTIONS_vtbl;
-    return ((void*)ovState);
+cOVState_SAVEOPTIONS::cOVState_SAVEOPTIONS() : cFEMemCard(0, 0)
+{
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVStateRewardsList_cOVStateRewardsList1);
 #ifdef SKIP_ASM
-extern "C" void *cUIState_cUIState(void*, ...);
-extern char cOVStateRewardsList_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs a cOVStateRewardsList without an engine; installs cOVStateRewardsList_vtbl.
+ * Constructs a cOVStateRewardsList without an engine.
  *
- * Runs cUIState_cUIState with a null engine, then the inlined cOVState part with overlay id 0: mOVID (0x98),
- * mDoneTransition (0x48), mAllowPauseMenu (0x4C) and mRemovePDA (0x54) are cleared, mszChatBuff (0x58) gets " " (one
- * halfword from str_sp_b) and the cOVState vtable cOVState_vtbl is stored before the class's own. Out-of-line copy with
- * no callers.
- *
- * @param ovState  the object to construct
- * @return @p ovState
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with a null engine and overlay id 0 (kOVSTATE_NULL):
+ * mOVID, mDoneTransition, mAllowPauseMenu and mRemovePDA are cleared and mszChatBuff gets " ". Out-of-line copy with no
+ * callers.
  */
-extern "C" void *cOVStateRewardsList_cOVStateRewardsList1(cOVStateRewardsList* ovState) {
-    cUIState_cUIState(ovState, 0);
-    ovState->mOVID = 0;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVStateRewardsList_vtbl;
-    *(unsigned short*)ovState->mszChatBuff = chatInit;
-    return ((void*)ovState);
+cOVStateRewardsList::cOVStateRewardsList() : cOVState(0, kOVSTATE_NULL)
+{
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVStateRewardsList_cOVStateRewardsList);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void *cUIState_cUIState_2160(void*) __asm__("cUIState_cUIState");
-extern char cOVStateRewardsList_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs a cOVStateRewardsList for engine @p engine and overlay id @p overlayId; installs cOVStateRewardsList_vtbl.
+ * Constructs a cOVStateRewardsList for engine @p engine and overlay id @p overlayId.
  *
- * Runs the cUIState constructor cUIState_cUIState with the engine still in the second argument register (the C never names
- * it). The inlined cOVState part sets mOVID (0x98) to the overlay id, clears mDoneTransition (0x48), mAllowPauseMenu
- * (0x4C) and mRemovePDA (0x54), copies " " into mszChatBuff (0x58) as one halfword read from str_sp_b, and stores the
- * cOVState vtable cOVState_vtbl before the class's own. Out-of-line copy with no callers.
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with @p engine, stores @p overlayId in mOVID, clears
+ * mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into mszChatBuff. Out-of-line copy with no callers.
  *
- * @param ovState  the object to construct
- * @param engine  the UI engine, passed through to cUIState_cUIState
- * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
- * @return @p ovState
+ * @param engine  the UI engine, passed on to cUIState's constructor
+ * @param overlayId  the overlay id, stored in mOVID
  */
-extern "C" void *cOVStateRewardsList_cOVStateRewardsList(cOVStateRewardsList* ovState, int engine, int overlayId) {
-    cUIState_cUIState_2160(ovState);
-    ovState->mOVID = overlayId;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVStateRewardsList_vtbl;
-    *(unsigned short*)ovState->mszChatBuff = chatInit;
-    return ((void*)ovState);
+cOVStateRewardsList::cOVStateRewardsList(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId)
+{
 }
 #endif
 
@@ -4771,37 +3771,18 @@ cOVState_REWARDS::~cOVState_REWARDS()
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_REWARDS_cOVState_REWARDS);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void *cUIState_cUIState_2218(void*) __asm__("cUIState_cUIState");
-extern char cOVState_REWARDS_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs a cOVState_REWARDS for engine @p engine and overlay id @p overlayId; installs cOVState_REWARDS_vtbl.
+ * Constructs a cOVState_REWARDS for engine @p engine and overlay id @p overlayId.
  *
- * Runs the cUIState constructor cUIState_cUIState with the engine still in the second argument register (the C never names
- * it). The inlined cOVState part sets mOVID (0x98) to the overlay id, clears mDoneTransition (0x48), mAllowPauseMenu
- * (0x4C) and mRemovePDA (0x54), copies " " into mszChatBuff (0x58) as one halfword read from str_sp_b, and stores the
- * cOVState vtable cOVState_vtbl before the class's own. cOVStateManager_triggerOverlay builds overlay id 16 inline with
- * the same steps; this out-of-line copy has no callers.
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with @p engine, stores @p overlayId in mOVID, clears
+ * mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into mszChatBuff. cOVStateManager_triggerOverlay
+ * builds overlay id 16 inline with the same steps; this out-of-line copy has no callers.
  *
- * @param ovState  the object to construct
- * @param engine  the UI engine, passed through to cUIState_cUIState
- * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
- * @return @p ovState
+ * @param engine  the UI engine, passed on to cUIState's constructor
+ * @param overlayId  the overlay id, stored in mOVID
  */
-extern "C" void *cOVState_REWARDS_cOVState_REWARDS(cOVState_REWARDS* ovState, int engine, int overlayId) {
-    cUIState_cUIState_2218(ovState);
-    ovState->mOVID = overlayId;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_REWARDS_vtbl;
-    (*(unsigned short *)ovState->mszChatBuff) = chatInit;
-    return ((void*)ovState);
+cOVState_REWARDS::cOVState_REWARDS(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId)
+{
 }
 #endif
 
@@ -4836,91 +3817,46 @@ extern "C" void cOVState_AUTOSAVE_hideActionButtons(void) {
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_AUTOSAVE_cOVState_AUTOSAVE1);
 #ifdef SKIP_ASM
-extern "C" void* cFEMemCard_cFEMemCard2(void* self, int a1, int a2);
-extern char cOVState_AUTOSAVE_vtbl[];
-
 /**
- * Constructs a cOVState_AUTOSAVE without an engine: runs cFEMemCard_cFEMemCard2(@p state, 0, 0) and installs
- * cOVState_AUTOSAVE_vtbl.
+ * Constructs a cOVState_AUTOSAVE without an engine: runs cFEMemCard's constructor cFEMemCard_cFEMemCard2 with a null
+ * engine and type 0.
  *
  * Out-of-line copy with no callers; the real constructor is cOVState_AUTOSAVE_cOVState_AUTOSAVE.
- *
- * @param state  the object to construct
- * @return @p state
  */
-extern "C" void *cOVState_AUTOSAVE_cOVState_AUTOSAVE1(cOVState_AUTOSAVE* state) {
-    cFEMemCard_cFEMemCard2(state, 0, 0);
-    VPTR_OF(cListNode, state) = (void**)cOVState_AUTOSAVE_vtbl;
-    return ((void*)state);
+cOVState_AUTOSAVE::cOVState_AUTOSAVE() : cFEMemCard(0, 0)
+{
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVStateTrophy_cOVStateTrophy1);
 #ifdef SKIP_ASM
-extern "C" void *cUIState_cUIState(void*, ...);
-extern char cOVStateTrophy_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs a cOVStateTrophy without an engine; installs cOVStateTrophy_vtbl.
+ * Constructs a cOVStateTrophy without an engine.
  *
- * Runs cUIState_cUIState with a null engine, then the inlined cOVState part with overlay id 0: mOVID (0x98),
- * mDoneTransition (0x48), mAllowPauseMenu (0x4C) and mRemovePDA (0x54) are cleared, mszChatBuff (0x58) gets " " (one
- * halfword from str_sp_b) and the cOVState vtable cOVState_vtbl is stored before the class's own. Out-of-line copy with
- * no callers.
- *
- * @param ovState  the object to construct
- * @return @p ovState
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with a null engine and overlay id 0 (kOVSTATE_NULL):
+ * mOVID, mDoneTransition, mAllowPauseMenu and mRemovePDA are cleared and mszChatBuff gets " ". Out-of-line copy with no
+ * callers.
  */
-extern "C" void *cOVStateTrophy_cOVStateTrophy1(cOVStateTrophy* ovState) {
-    cUIState_cUIState(ovState, 0);
-    ovState->mOVID = 0;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVStateTrophy_vtbl;
-    *(unsigned short*)ovState->mszChatBuff = chatInit;
-    return ((void*)ovState);
+cOVStateTrophy::cOVStateTrophy() : cOVState(0, kOVSTATE_NULL)
+{
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVStateTrophy_cOVStateTrophy);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void *cUIState_cUIState_2358(void*) __asm__("cUIState_cUIState");
-extern char cOVStateTrophy_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
- * Constructs a cOVStateTrophy for engine @p engine and overlay id @p overlayId; installs cOVStateTrophy_vtbl.
+ * Constructs a cOVStateTrophy for engine @p engine and overlay id @p overlayId.
  *
- * Runs the cUIState constructor cUIState_cUIState with the engine still in the second argument register (the C never names
- * it). The inlined cOVState part sets mOVID (0x98) to the overlay id, clears mDoneTransition (0x48), mAllowPauseMenu
- * (0x4C) and mRemovePDA (0x54), copies " " into mszChatBuff (0x58) as one halfword read from str_sp_b, and stores the
- * cOVState vtable cOVState_vtbl before the class's own. Out-of-line copy with no callers.
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with @p engine, stores @p overlayId in mOVID, clears
+ * mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into mszChatBuff. Out-of-line copy with no callers.
  *
- * @param ovState  the object to construct
- * @param engine  the UI engine, passed through to cUIState_cUIState
- * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
- * @return @p ovState
+ * @param engine  the UI engine, passed on to cUIState's constructor
+ * @param overlayId  the overlay id, stored in mOVID
  */
-extern "C" void *cOVStateTrophy_cOVStateTrophy(cOVStateTrophy* ovState, int engine, int overlayId) {
-    cUIState_cUIState_2358(ovState);
-    ovState->mOVID = overlayId;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVStateTrophy_vtbl;
-    *(unsigned short*)ovState->mszChatBuff = chatInit;
-    return ((void*)ovState);
+cOVStateTrophy::cOVStateTrophy(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId)
+{
 }
 #endif
 

@@ -46,27 +46,15 @@ void* cBEScoreInterface_getThis()
 //100%
 INCLUDE_ASM("be/beintscore", cBEScoreInterface_cBEScoreInterface);
 #ifdef SKIP_ASM
-extern "C" void cBEScoreInterface_discard(cBEScoreInterface* self);
-extern void* cBEScoreInterface_vtbl[];
-
-// PORT: the unit declares cBEScoreInterface_cBEScoreInterface as returning void (used by getThis);
-// the body returns self, so it is bound to the symbol with an asm label.
-void* cBEScoreInterface_cBEScoreInterface_impl(void* self) __asm__("cBEScoreInterface_cBEScoreInterface");
-
 /**
- * Constructs the back end's score interface: stores its vtable at +0xC and resets its score state.
+ * Constructs the back end's score interface (its vptr at +0xC: cBEScoreInterface_vtbl) and resets its score state.
  *
- * The reset, cBEScoreInterface_discard(), zeroes the words at +0x10 and +0x14, sets +0x18 and +0x1C to -1, and clears both
- * 0xB0-byte slots at +0x20, setting each slot's last word to -1.
- *
- * @return @p self
+ * The reset, cBEScoreInterface_discard(), zeroes the words at +0x10 and +0x14, sets +0x18 and +0x1C to -1, and clears
+ * both 0xB0-byte slots at +0x20, setting each slot's last word to -1.
  */
-void* cBEScoreInterface_cBEScoreInterface_impl(void* vself)
+cBEScoreInterface::cBEScoreInterface()
 {
-    cBEScoreInterface* self = (cBEScoreInterface*)vself;
-    VPTR_OF(cBEInterface, self) = cBEScoreInterface_vtbl;
-    self->cBEScoreInterface::discard();
-    return ((void*)self);
+    cBEScoreInterface::discard();
 }
 #endif
 
@@ -79,9 +67,8 @@ INCLUDE_ASM("be/beintscore", cBEScoreInterface_submit__FPv);
  * The first virtual of the back-end interfaces (submit, discard, writeToReplayFrame, readFromReplayFrame). On Tour's
  * version only asserts that the score interface is active (instance->bIsActive); without asserts the body is empty.
  */
-void cBEScoreInterface_submit(void* vself)
+void cBEScoreInterface::submit()
 {
-    cBEScoreInterface* self = (cBEScoreInterface*)vself;
 }
 #endif
 

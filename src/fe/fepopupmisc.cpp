@@ -6741,99 +6741,71 @@ extern "C" void vibratePad(int idx, float x, float y)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_MESSAGECENTER_cOVState_MESSAGECENTER);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self, void* engine);
 extern "C" int cUITextureBank_getElementByHashname(void* self, int hash);
 extern "C" bool isMessageFlagSet(int group);
 extern "C" void setMessageFlag(int a, int b);
 int GetHashValue32(char* str);
-extern void* cOVState_vtbl[];
-extern void* cOVState_MESSAGECENTER_vtbl[];
-extern unsigned short str_sp_b[];
 extern char str_folder[];
 extern char str_minus_folder[];
 extern char str_questmark_b[];
 extern int cOVState_MESSAGECENTER_openRequest;
 
-struct sObj_3C00 {
-    char pad_0x0[0x9C];
-    int mpUnreadMail[8];    // 0x9C (cOVState_MESSAGECENTER's names)
-    int mpFAQIcon[8];       // 0xBC
-    int mpFrom[8];          // 0xDC
-    int mpSubject[8];       // 0xFC
-    int mpNumber[8];        // 0x11C
-    char pad_0x13C[0x164 - 0x13C];
-    int miFolderTex;        // 0x164
-    int miMinusFolderTex;   // 0x168
-    int miQuestionMarkTex;  // 0x16C
-};
-
 /**
  * Constructs the in-game message center overlay: clears its widget tables and looks up its folder icons.
  *
- * Runs the cUIState constructor (cUIState_cUIState), then the inlined cOVState part (mOVID = @p id, vtable cOVState_vtbl,
- * mDoneTransition, mAllowPauseMenu and mRemovePDA 0, chat buffer " "), stores cOVState_MESSAGECENTER_vtbl, zeroes the eight-row
- * widget tables (unread mail, FAQ icon, from, subject, number) and the labels, menu, buttons and arrows (not
- * mpNoMessage), and looks up the "folder", "minus folder" and "questmark" textures in the engine's texture bank
- * (+0x58, cUITextureBank_getElementByHashname). miMiscData becomes the opening mode: 2 when cOVState_MESSAGECENTER_openRequest is -1, else 0 or 1 by whether
- * new-player hint 7 is set (isMessageFlagSet), which it then sets (setMessageFlag(7, 1)).
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with @p engine, stores @p id in mOVID, clears
+ * mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into mszChatBuff. Then the eight-row widget tables
+ * (unread mail, FAQ icon, from, subject, number) and the labels, menu, buttons and arrows (not mpNoMessage) are zeroed,
+ * and the "folder", "minus folder" and "questmark" textures are looked up in the engine's texture bank
+ * (cUITextureBank_getElementByHashname). miMiscData becomes the opening mode: 2 when cOVState_MESSAGECENTER_openRequest
+ * is -1, else 0 or 1 by whether new-player hint 7 is set (isMessageFlagSet), which it then sets (setMessageFlag(7, 1)).
  *
  * @param engine  the UI engine (On Tour pEngine)
  * @param id  the overlay's id (On Tour cOVState ctor tOVStateEnum id; the overlay factory passes 0x22)
- * @return @p self
  */
-extern "C" void* cOVState_MESSAGECENTER_cOVState_MESSAGECENTER(cOVState_MESSAGECENTER* self, cUIEngine* engine, int id)
+cOVState_MESSAGECENTER::cOVState_MESSAGECENTER(cUIEngine* engine, tOVStateEnum id) : cOVState(engine, id)
 {
-    sObj_3C00* stateView = (sObj_3C00*)self;
-    cUIState_cUIState(self, engine);
-    self->mOVID = id;
-    VPTR_OF(cListNode, self) = cOVState_vtbl;
-    self->mDoneTransition = 0;
-    self->mAllowPauseMenu = 0;
-    self->mRemovePDA = 0;
-    *(unsigned short*)((char*)self + 0x58) = str_sp_b[0];
-    VPTR_OF(cListNode, self) = cOVState_MESSAGECENTER_vtbl;
     int i;
     for (i = 0; i < 8; i++) {
-        stateView->mpUnreadMail[i] = 0;
-        stateView->mpFAQIcon[i] = 0;
-        stateView->mpFrom[i] = 0;
-        stateView->mpSubject[i] = 0;
-        stateView->mpNumber[i] = 0;
+        mpUnreadMail[i] = 0;
+        mpFAQIcon[i] = 0;
+        mpFrom[i] = 0;
+        mpSubject[i] = 0;
+        mpNumber[i] = 0;
     }
-    self->mpTotalMessagesLabel = 0;
-    self->mpUnreadMessagesLabel = 0;
-    self->mpMenu = 0;
-    self->mpButtonSquare = 0;
-    self->mpButtonText3 = 0;
-    self->mpButtonCross = 0;
-    self->mpButtonText1 = 0;
-    self->mpArrowUp = 0;
-    self->mpArrowDown = 0;
+    mpTotalMessagesLabel = 0;
+    mpUnreadMessagesLabel = 0;
+    mpMenu = 0;
+    mpButtonSquare = 0;
+    mpButtonText3 = 0;
+    mpButtonCross = 0;
+    mpButtonText1 = 0;
+    mpArrowUp = 0;
+    mpArrowDown = 0;
     {
-        cUIEngine* eng = self->mpEngine;
+        cUIEngine* eng = mpEngine;
         int nameHash = GetHashValue32(str_folder);
-        stateView->miFolderTex = cUITextureBank_getElementByHashname(&eng->mTextureBank, nameHash);
+        miFolderTex = cUITextureBank_getElementByHashname(&eng->mTextureBank, nameHash);
     }
     {
-        cUIEngine* eng = self->mpEngine;
+        cUIEngine* eng = mpEngine;
         int nameHash = GetHashValue32(str_minus_folder);
-        stateView->miMinusFolderTex = cUITextureBank_getElementByHashname(&eng->mTextureBank, nameHash);
+        miMinusFolderTex = cUITextureBank_getElementByHashname(&eng->mTextureBank, nameHash);
     }
     {
-        cUIEngine* eng = self->mpEngine;
+        cUIEngine* eng = mpEngine;
         int nameHash = GetHashValue32(str_questmark_b);
-        stateView->miQuestionMarkTex = cUITextureBank_getElementByHashname(&eng->mTextureBank, nameHash);
+        miQuestionMarkTex = cUITextureBank_getElementByHashname(&eng->mTextureBank, nameHash);
     }
     if (~cOVState_MESSAGECENTER_openRequest != 0) {
         if (isMessageFlagSet(7) != 0)
-            self->miMiscData = 0;
+            miMiscData = 0;
         else
-            self->miMiscData = 1;
+            miMiscData = 1;
         setMessageFlag(7, 1);
     } else {
-        self->miMiscData = 2;
+        miMiscData = 2;
     }
-    return ((void*)self);
 }
 #endif
 

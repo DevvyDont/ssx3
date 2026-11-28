@@ -1,5 +1,6 @@
 #ifndef CAMERA_CAMERA_H
 #define CAMERA_CAMERA_H
+#pragma interface
 
 // cSimpleCamera and cCamera (EA: d:/ssx/code/source/camera/camera.h and camera.cpp, from the July 2003 preview's
 // assert strings; camera.h asserts "maxFar>MinNear" / "minNear<MaxFar" are cSimpleCamera's setters).
@@ -87,8 +88,6 @@ struct cRiderCameraTarget : public cCameraTarget {
     // Methods bound to their retail symbols by asm labels.
     void setRider(cRider* rider) __asm__("cRiderCameraTarget_setRider");
     cRider* getRider() __asm__("cRiderCameraTarget_getRider");
-    // getLean stays a C function (cRiderCameraTarget_getLean): declared first, it is the vtable's key function, which
-    // keeps the vtable out of the units defining the other overrides
     virtual float getLean() const __asm__("cRiderCameraTarget_getLean__FPv");
     virtual float getTotalAirTime() const __asm__("cRiderCameraTarget_getTotalAirTime__FPv");
     virtual float getRemainingAirTime() const __asm__("cRiderCameraTarget_getRemainingAirTime");

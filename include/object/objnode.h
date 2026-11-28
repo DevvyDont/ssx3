@@ -200,8 +200,6 @@ struct cSortObjNode : public cTypeObjNode {
     virtual ~cSortObjNode();   // g++'s own symbol _$_12cSortObjNode (the retail label renamed)
     cSortObjNode(int bucket, tObjNodeType type) __asm__("cSortObjNode_cSortObjNode1");
     cSortObjNode(int bucket, cBxReplayFrame* stream) __asm__("cSortObjNode_cSortObjNode");
-    // getSortIndex stays a C function (cSortObjNode_getSortIndex): declared first, it is the vtable's key function,
-    // which keeps the vtable out of the units defining the other overrides
     virtual unsigned int getSortIndex() const __asm__("cSortObjNode_getSortIndex__FPv");
     virtual bool compare(const cObjNode* obj) __asm__("cSortObjNode_compare");
     virtual bool equal(const cObjNode* obj) __asm__("cSortObjNode_equal");

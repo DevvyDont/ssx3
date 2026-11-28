@@ -602,23 +602,22 @@ static inline t4Vector amMulMat_0458(const t4Matrix* m, const t4Vector& v)
  * The part's point table (unk_3C) holds 16-byte entries: x, y, z and a bone number relative to the part's firstBone.
  * The point (x, y, z, 1) is multiplied on VU0 by the matrix of bone firstBone + bone in unk_034.
  *
- * @param model  the animated model
  * @param id  the sAnimModelPart::id to look for
  * @param index  the point's index in the part's table
  * @return the transformed point, or t4vect_Origin when no part has @p id
  */
 // Returns point `index` of the part with this id, transformed by its bone matrix (unk_034),
 // or t4vect_Origin when no part has the id.
-extern "C" t4Vector cAnimModel_transformHotSpot(cAnimModel* model, int id, int index)
+t4Vector cAnimModel::transformHotSpot(int id, int index)
 {
-    for (int i = 0; i < model->numParts; i++)
+    for (int i = 0; i < numParts; i++)
     {
         // PORT: pointer arithmetic through int (offset-first addu).
-        sAnimModelPart* part = (sAnimModelPart*)(i * (int)sizeof(sAnimModelPart) + (int)model->parts);
+        sAnimModelPart* part = (sAnimModelPart*)(i * (int)sizeof(sAnimModelPart) + (int)parts);
         if (part->id == id)
         {
             tMdfHotSpot* pt = (tMdfHotSpot*)((index << 4) + (int)part->HotSpots);
-            t4Matrix* boneMatrix = (t4Matrix*)(((pt->mBoneId + part->firstBone) << 6) + (int)model->SkelMatricesScaled);
+            t4Matrix* boneMatrix = (t4Matrix*)(((pt->mBoneId + part->firstBone) << 6) + (int)SkelMatricesScaled);
             t4Vector localPoint;
             localPoint.x = pt->mOffset[0];
             localPoint.y = pt->mOffset[1];

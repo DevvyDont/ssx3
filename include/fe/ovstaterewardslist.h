@@ -37,6 +37,8 @@ struct cOVStateRewardsList : public cOVState {
     // cOVState (fe/ovstate.h, 0x9C)
 
     // Methods bound to their retail symbols by asm labels.
+    cOVStateRewardsList() __asm__("cOVStateRewardsList_cOVStateRewardsList1");
+    cOVStateRewardsList(cUIEngine* engine, tOVStateEnum overlayId) __asm__("cOVStateRewardsList_cOVStateRewardsList");
     virtual ~cOVStateRewardsList();   // g++'s own symbol _$_19cOVStateRewardsList (the retail label renamed)
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int msg) __asm__("cOVStateRewardsList_onWidgetEvent");
     virtual void onCreateScreen() __asm__("cOVStateRewardsList_onCreateScreen");

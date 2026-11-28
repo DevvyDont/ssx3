@@ -881,73 +881,41 @@ extern "C" void cFEStateRelogin_onVerifyPopupEvent(cFEStateLogin* self, void* it
 //100%
 INCLUDE_ASM("fe/festatetrophyroom", cFEMemCard_cFEMemCard);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self);
-extern "C" void cFEMemCard_initFEMemCard(cFEMemCard* self, int a1);
-extern void* cOVState_vtbl[];
-extern void* cFEMemCard_vtbl[];
-extern unsigned short str_sp[];
-
 /**
- * Constructs a memory-card overlay state with an overlay id: cFEMemCard_cFEMemCard2's work, but with mOVID (+0x98) = @p
- * a3.
+ * Constructs a memory-card overlay state of type @p memCardType for overlay id @p overlayId: cFEMemCard_cFEMemCard2's
+ * work, but with mOVID = @p overlayId.
  *
- * Runs cUIState's constructor (cUIState_cUIState; @p engine reaches it untouched in the second argument register as the
- * engine), the inlined cOVState part (vtable cOVState_vtbl; mDoneTransition, mAllowPauseMenu and mRemovePDA 0; mszChatBuff
- * " " from str_sp), stores cFEMemCard's vtable cFEMemCard_vtbl and runs cFEMemCard_initFEMemCard with @p memCardType. cOVState_SAVEREPLAY_cOVState_SAVEREPLAY and
- * cOVState_SAVEOPTIONS_cOVState_SAVEOPTIONS (fe/ovstatepause) call it with types 1 and 2.
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with @p engine, stores @p overlayId in mOVID, clears
+ * mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into mszChatBuff; then initFEMemCard sets the screen
+ * up for @p memCardType. cOVState_SAVEREPLAY_cOVState_SAVEREPLAY and cOVState_SAVEOPTIONS_cOVState_SAVEOPTIONS
+ * (fe/ovstatepause) call it with types 1 and 2.
  *
- * @param engine  the UI engine (only passed on to cUIState's constructor)
+ * @param engine  the UI engine, passed on to cUIState's constructor
  * @param memCardType  the memory-card screen type, passed to cFEMemCard_initFEMemCard
- * @param overlayId  the overlay id stored in mOVID
- * @return @p self
+ * @param overlayId  the overlay id, stored in mOVID
  */
-extern "C" void* cFEMemCard_cFEMemCard(cFEMemCard* self, int engine, int memCardType, int overlayId)
+cFEMemCard::cFEMemCard(cUIEngine* engine, int memCardType, tOVStateEnum overlayId) : cOVState(engine, overlayId)
 {
-    cUIState_cUIState(self);
-    self->mOVID = overlayId;
-    VPTR_OF(cListNode, self) = cOVState_vtbl;
-    self->mDoneTransition = 0;
-    self->mAllowPauseMenu = 0;
-    self->mRemovePDA = 0;
-    *(unsigned short*)self->mszChatBuff = str_sp[0];
-    VPTR_OF(cListNode, self) = cFEMemCard_vtbl;
-    self->initFEMemCard(memCardType);
-    return ((void*)self);
+    initFEMemCard(memCardType);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festatetrophyroom", cFEMemCard_cFEMemCard2);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self);
-extern "C" void cFEMemCard_initFEMemCard(cFEMemCard* self, int a1);
-extern void* cOVState_vtbl[];
-extern void* cFEMemCard_vtbl[];
-extern unsigned short str_sp[];
-
 /**
  * Constructs the memory card screen base used by the profile, autosave and save screens.
  *
- * Runs the cUIState constructor, installs the cOVState vtable (cOVState_vtbl) and then this class's (cFEMemCard_vtbl),
- * clears +0x48, +0x4C, +0x54 and +0x98, copies the empty string str_sp into +0x58, and runs cFEMemCard_initFEMemCard
- * (On Tour initFEMemCard) with @p iType. The engine argument is not used.
+ * The inline cOVState constructor (fe/ovstate.h) runs cUIState's with @p engine and overlay id 0 (kOVSTATE_NULL):
+ * mOVID, mDoneTransition, mAllowPauseMenu and mRemovePDA are cleared and mszChatBuff gets " "; then initFEMemCard (On
+ * Tour initFEMemCard) sets the screen up for @p iType.
  *
- * @param pEngine  the UI engine (unused)
+ * @param engine  the UI engine, passed on to cUIState's constructor
  * @param iType  what the screen is for (On Tour iType)
- * @return @p self
  */
-void* cFEMemCard::cFEMemCard2(int pEngine, int iType)
+cFEMemCard::cFEMemCard(cUIEngine* engine, int iType) : cOVState(engine, kOVSTATE_NULL)
 {
-    cUIState_cUIState(this);
-    mOVID = 0;
-    VPTR_OF(cListNode, this) = cOVState_vtbl;
-    mDoneTransition = 0;
-    mAllowPauseMenu = 0;
-    mRemovePDA = 0;
-    *(unsigned short*)mszChatBuff = str_sp[0];
-    VPTR_OF(cListNode, this) = cFEMemCard_vtbl;
     initFEMemCard(iType);
-    return ((void*)this);
 }
 #endif
 

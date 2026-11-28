@@ -2300,7 +2300,7 @@ INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEREPLAY_cOVState_SAVEREPLAY);
  * @param engine  the UI engine (On Tour pEngine)
  * @param ovStateId  the overlay id, 18 (On Tour tOVStateEnum eOVState)
  */
-cOVState_SAVEREPLAY::cOVState_SAVEREPLAY(cUIEngine* engine, int ovStateId) : cFEMemCard(engine, 1, ovStateId)
+cOVState_SAVEREPLAY::cOVState_SAVEREPLAY(cUIEngine* engine, tOVStateEnum ovStateId) : cFEMemCard(engine, 1, ovStateId)
 {
     mIsHidden = 0;
 }
@@ -2831,7 +2831,7 @@ INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEOPTIONS_cOVState_SAVEOPTIONS);
  * @param engine  the UI engine (On Tour pEngine)
  * @param ovStateId  the overlay id, 19 (On Tour tOVStateEnum eOVState)
  */
-cOVState_SAVEOPTIONS::cOVState_SAVEOPTIONS(cUIEngine* engine, int ovStateId) : cFEMemCard(engine, 2, ovStateId)
+cOVState_SAVEOPTIONS::cOVState_SAVEOPTIONS(cUIEngine* engine, tOVStateEnum ovStateId) : cFEMemCard(engine, 2, ovStateId)
 {
     mIsHidden = 0;
 }

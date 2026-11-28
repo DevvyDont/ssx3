@@ -1,5 +1,6 @@
 #ifndef VISUALFX_CUTSCENETRANSITIONMAN_H
 #define VISUALFX_CUTSCENETRANSITIONMAN_H
+#pragma interface
 
 // cCutSceneTransitionMan: blends the TV display format between regular play and cut-scene (letterbox) mode. A scene
 // node (cObjNode) whose update slot advances the blend; cGame_load creates the only instance
@@ -64,6 +65,7 @@ struct cCutSceneTransitionMan : public cObjNode {
                                         //      its address to slot 41; update lerps to its four floats
 
     // Methods bound to their retail symbols by asm labels.
+    cCutSceneTransitionMan(int bucket) __asm__("cCutSceneTransitionMan_cCutSceneTransitionMan");
     void StartCutScene(float dur) __asm__("cCutSceneTransitionMan_StartCutScene");
     void EndCutScene(float fadeTime) __asm__("cCutSceneTransitionMan_EndCutScene");
     void ForceToRegularMode() __asm__("cCutSceneTransitionMan_ForceToRegularMode");
@@ -71,6 +73,7 @@ struct cCutSceneTransitionMan : public cObjNode {
     void Pause(int up) __asm__("cCutSceneTransitionMan_Pause");
     void FindTVParameters() __asm__("cCutSceneTransitionMan_FindTVParameters");
     int GetCurrentState() __asm__("cCutSceneTransitionMan_GetCurrentState");
+    virtual void update() __asm__("cCutSceneTransitionMan_update");
 };
 
 CHECK_OFFSET(cCutSceneTransitionMan, mCurrentState, 0x10);
@@ -80,5 +83,6 @@ CHECK_OFFSET(cCutSceneTransitionMan, mNumPause, 0x1C);
 CHECK_OFFSET(cCutSceneTransitionMan, mRegularTVFormat, 0x20);
 CHECK_OFFSET(cCutSceneTransitionMan, mCutSceneTVFormat, 0x34);
 CHECK_SIZE(cCutSceneTransitionMan, 0x48);
+__asm__("_vt$22cCutSceneTransitionMan = cCutSceneTransitionMan_vtbl");   // g++'s name for the retail vtable
 
 #endif /* VISUALFX_CUTSCENETRANSITIONMAN_H */

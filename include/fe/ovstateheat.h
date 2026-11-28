@@ -41,6 +41,8 @@ struct cOVState_HEAT_PREEVENT : public cOVState {
     // --- cOVTemplate_Simple (vtable 0x474D30; On Tour 0x90): no members
 
     // Methods bound to their retail symbols by asm labels.
+    cOVState_HEAT_PREEVENT(cUIEngine* engine, tOVStateEnum overlayId)
+        __asm__("cOVState_HEAT_PREEVENT_cOVState_HEAT_PREEVENT");
     virtual ~cOVState_HEAT_PREEVENT();   // g++'s own symbol _$_22cOVState_HEAT_PREEVENT (the retail label renamed)
     virtual void onUpdate() __asm__("cOVState_HEAT_PREEVENT_onUpdate");
     virtual void onGainFocus(cUIState*) __asm__("cOVState_HEAT_PREEVENT_onGainFocus");

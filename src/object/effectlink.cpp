@@ -797,7 +797,6 @@ struct tARGBCtor : tARGB {
     tARGBCtor() {}
 };
 
-void cSpring_cSpring(void* self);
 extern "C" void cSpring_setupSpring(void* self, int a1, float len);
 extern "C" void cFlexBridgeNode_initSpringNodes(void* self);
 extern "C" void cFlexBridgeNode_setupGrid(void* self);
@@ -835,7 +834,6 @@ struct sEffFlags_346350 {
 cFlexBridgeNode::cFlexBridgeNode(int bucket, tInstanceRecord* pInst, int tdata)
     : cInstanceNode(bucket, ATYPE_FLEXBRIDGE, pInst)
 {
-    cSpring_cSpring((char*)&Mesh);
     TextureId = 12;
     RailHeight = 100.0f;
     t3VectorCtor pts[4];
@@ -860,7 +858,6 @@ cFlexBridgeNode::cFlexBridgeNode(int bucket, tInstanceRecord* pInst, int tdata)
 //100%
 INCLUDE_ASM("object/effectlink", cFlexBridgeNode_cFlexBridgeNode1);
 #ifdef SKIP_ASM
-extern "C" void* cSpring_cSpring1(void* self, void* stream);
 extern "C" void cFlexBridgeNode_setupGrid(void* self);
 extern "C" void cFlexBridgeNode_updateGrid(void*);
 
@@ -868,16 +865,15 @@ extern "C" void cFlexBridgeNode_updateGrid(void*);
 /**
  * Constructs a flexible bridge node from a replay frame.
  *
- * Runs the cInstanceNode replay constructor, reads the spring chain (cSpring_cSpring1), sets up the strip mesh,
- * reads 0x30 bytes at +0x20 and poses the strip.
+ * Runs the cInstanceNode replay constructor, reads the spring chain (Mesh's replay constructor), sets up the strip
+ * mesh, reads 0x30 bytes at +0x20 and poses the strip.
  *
  * @param bucket  update bucket
  * @param stream  the replay frame to read (On Tour cBxReplayFrame*)
  */
-cFlexBridgeNode::cFlexBridgeNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(bucket, stream)
+cFlexBridgeNode::cFlexBridgeNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(bucket, stream), Mesh(stream)
 {
     void* payload = (char*)&BottomLeftOffset;
-    cSpring_cSpring1((char*)&Mesh, stream);
     cFlexBridgeNode_setupGrid(this);
     stream->read((char*)payload, 0x30);
     cFlexBridgeNode_updateGrid(this);

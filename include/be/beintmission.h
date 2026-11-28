@@ -1,5 +1,6 @@
 #ifndef BE_BEINTMISSION_H
 #define BE_BEINTMISSION_H
+#pragma interface
 
 // cBEMissionInterface: the back end's mission interface - collectibles (totals and found counts per section, peak and
 // mountain; the found bits), the missions (names, descriptions, location, points, difficulty, locked / ready /
@@ -34,6 +35,32 @@
 #include "layout.h"
 #include "be/beinterface.h"
 
+// tBEPictureDB: one location's map picture record (the 22-entry static table cBELibrary_pictureDB). [O] On Tour
+// struct tBEPictureDB (0x2C), the record of the static cBEMissionInterface::pictureDB[22] that
+// cBEMissionInterface::getPictureDBRecord(eBELocationID) returns by value; [R] retail's cBEMissionInterface_getPictureDBRecord
+// returns record i of a 22-entry, 0x2C-stride table the same way (record 0 when no id matches). [U] the id is matched by
+// the session-count lookups (be/beintmission.cpp's view sMissionEntry {id 0x0, value 0x18} is this record),
+// getPictureFileName returns +0x4, and cOVState_MAP_setupLocalSessionList maps session points into the picture
+// with the four floats (fe/ovstatemap.cpp's view sBounds_96A8 minX / minY / maxX / maxY).
+struct tBEPictureDB {
+    int iLocationID;                // 0x00 [O] eBELocationID; [U] getPictureDBRecord / the session-count lookups
+    char strFileName[20];           // 0x04 [O]; [U] cBEMissionInterface_getPictureFileName returns it
+    int numSessionPoints;           // 0x18 [O]; [U] the session count read by the lookups after the id
+    float world_topleft_x;          // 0x1C [O]; [U] setupLocalSessionList (the picture's world bounds)
+    float world_topleft_y;          // 0x20 [O]
+    float world_bottomright_x;      // 0x24 [O]
+    float world_bottomright_y;      // 0x28 [O]
+};
+
+CHECK_OFFSET(tBEPictureDB, iLocationID, 0x00);
+CHECK_OFFSET(tBEPictureDB, strFileName, 0x04);
+CHECK_OFFSET(tBEPictureDB, numSessionPoints, 0x18);
+CHECK_OFFSET(tBEPictureDB, world_topleft_x, 0x1C);
+CHECK_OFFSET(tBEPictureDB, world_topleft_y, 0x20);
+CHECK_OFFSET(tBEPictureDB, world_bottomright_x, 0x24);
+CHECK_OFFSET(tBEPictureDB, world_bottomright_y, 0x28);
+CHECK_SIZE(tBEPictureDB, 0x2C);
+
 struct cBEMissionInterface : public cBEInterface {
     // cBEInterface (0x00-0x0F, be/beinterface.h):
     //   bIsActive: [R] getThis sets 0; [P] setMissionActive; [U] cBEMissionInterface_setMissionActive (static:
@@ -54,6 +81,7 @@ struct cBEMissionInterface : public cBEInterface {
                                      //       too
 
     // Methods bound to their retail symbols by asm labels.
+    cBEMissionInterface() __asm__("cBEMissionInterface_cBEMissionInterface");
     int getNextSessionID() __asm__("cBEMissionInterface_getNextSessionID");
     void setNextSessionID(int sessionID) __asm__("cBEMissionInterface_setNextSessionID");
     int getTotalCollectForMnt(int start) __asm__("cBEMissionInterface_getTotalCollectForMnt");
@@ -104,46 +132,20 @@ struct cBEMissionInterface : public cBEInterface {
     void remStreamData() __asm__("cBEMissionInterface_remStreamData__FPv");
     void* getPictureFileName(int id) __asm__("cBEMissionInterface_getPictureFileName");
     int getAudioType(int id) __asm__("cBEMissionInterface_getAudioType");
-    // submit stays a C function (cBEMissionInterface_submit): declared first, it is the vtable's key function, which
-    // keeps the vtable out of the units defining the other overrides
     virtual void submit() __asm__("cBEMissionInterface_submit__FPv");
     virtual void discard() __asm__("cBEMissionInterface_discard__FPv");
     virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cBEMissionInterface_writeToReplayFrame");
     virtual void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cBEMissionInterface_readFromReplayFrame");
+    tBEPictureDB getPictureDBRecord(int id) __asm__("cBEMissionInterface_getPictureDBRecord");
 };
 
 extern cBEMissionInterface* cBEMissionInterface_instance;
 
 CHECK_OFFSET(cBEMissionInterface, nextSessionID, 0x10);
 CHECK_SIZE(cBEMissionInterface, 0x14);
+__asm__("_vt$19cBEMissionInterface = cBEMissionInterface_vtbl");   // g++'s name for the retail vtable
 
 // The one mission interface (On Tour: cBEMissionInterface::instance), created by cBEMissionInterface_getThis.
-
-// tBEPictureDB: one location's map picture record (the 22-entry static table cBELibrary_pictureDB). [O] On Tour
-// struct tBEPictureDB (0x2C), the record of the static cBEMissionInterface::pictureDB[22] that
-// cBEMissionInterface::getPictureDBRecord(eBELocationID) returns by value; [R] retail's cBEMissionInterface_getPictureDBRecord
-// returns record i of a 22-entry, 0x2C-stride table the same way (record 0 when no id matches). [U] the id is matched by
-// the session-count lookups (be/beintmission.cpp's view sMissionEntry {id 0x0, value 0x18} is this record),
-// getPictureFileName returns +0x4, and cOVState_MAP_setupLocalSessionList maps session points into the picture
-// with the four floats (fe/ovstatemap.cpp's view sBounds_96A8 minX / minY / maxX / maxY).
-struct tBEPictureDB {
-    int iLocationID;                // 0x00 [O] eBELocationID; [U] getPictureDBRecord / the session-count lookups
-    char strFileName[20];           // 0x04 [O]; [U] cBEMissionInterface_getPictureFileName returns it
-    int numSessionPoints;           // 0x18 [O]; [U] the session count read by the lookups after the id
-    float world_topleft_x;          // 0x1C [O]; [U] setupLocalSessionList (the picture's world bounds)
-    float world_topleft_y;          // 0x20 [O]
-    float world_bottomright_x;      // 0x24 [O]
-    float world_bottomright_y;      // 0x28 [O]
-};
-
-CHECK_OFFSET(tBEPictureDB, iLocationID, 0x00);
-CHECK_OFFSET(tBEPictureDB, strFileName, 0x04);
-CHECK_OFFSET(tBEPictureDB, numSessionPoints, 0x18);
-CHECK_OFFSET(tBEPictureDB, world_topleft_x, 0x1C);
-CHECK_OFFSET(tBEPictureDB, world_topleft_y, 0x20);
-CHECK_OFFSET(tBEPictureDB, world_bottomright_x, 0x24);
-CHECK_OFFSET(tBEPictureDB, world_bottomright_y, 0x28);
-CHECK_SIZE(tBEPictureDB, 0x2C);
 
 // tBEMissionInfo: one mission's static record, the 88-entry table cBELibrary_missionInfo (retail D_0043EE10, 0xC60
 // bytes: 88 x 0x24). Type and member names ours; [U] be/beintmission.cpp's getters read one field each (index from

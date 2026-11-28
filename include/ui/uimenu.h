@@ -1,5 +1,6 @@
 #ifndef UI_UIMENU_H
 #define UI_UIMENU_H
+#pragma interface
 
 // cUIMenu: a UI group whose children are selectable items (the "Menu0000" / "MenuFroms" widgets of the FE and overlay
 // screens). EA's source is d:/ssx/code/source/ui/uimenu.cpp (preview assert path). Retail spreads its code over
@@ -94,7 +95,7 @@ struct cUIMenu : public cUIGroup {
     enum { kNoItem = 0xFF };
 
     // cUIMenu's own slots ([R] cUIMenu_vtbl; types [O] On Tour's class cUIMenu):
-    virtual char getType();                                               // 22 cUIMenu_getType__FPv
+    virtual char getType() __asm__("cUIMenu_getType__FPv");   // 22 cUIMenu_getType__FPv
     tAttrMenu mAttrMenu;             // 0x090 [O] tAttrMenu; [P] isFlipInput/setFlipInput (bit 1, lw/sw the word at 0x90;
                                      //       retail cUIMenu_isFlipInput/cUIMenu_setFlipInput); [R] tAttrMenu() tAttrMenu::tAttrMenu clears
                                      //       bits 0-3 (byte); [U] cUIMenu_getNext / onInput / setScrollableMenu (bit 2)

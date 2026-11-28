@@ -1,5 +1,6 @@
 #ifndef BE_BEINTSAVEFILE_H
 #define BE_BEINTSAVEFILE_H
+#pragma interface
 
 // cBESaveInterface: the back end's memory-card save interface - builds and loads the game save (settings and high
 // scores, 0xCCC bytes: generateSaveGame / loadSaveGame / getSaveGameSize) and the per-profile save (0x9B61 bytes:
@@ -45,8 +46,6 @@ struct cBESaveInterface : public cBEInterface {
     bool loadSaveGame(char* buf) __asm__("cBESaveInterface_loadSaveGame");
     bool loadSaveProfile(char* buf, int idx) __asm__("cBESaveInterface_loadSaveProfile");
     int getSaveGameSize() __asm__("cBESaveInterface_getSaveGameSize__FPv");
-    // submit stays a C function (cBESaveInterface_submit): declared first, it is the vtable's key function, which keeps
-    // the vtable out of the units defining the other overrides
     virtual void submit() __asm__("cBESaveInterface_submit__FPv");
     virtual void discard() __asm__("cBESaveInterface_discard__FPv");
 };

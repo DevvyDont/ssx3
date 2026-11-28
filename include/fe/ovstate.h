@@ -21,6 +21,8 @@
 #include "layout.h"
 #include "ui/uistate.h"
 
+extern "C" char* strcpy(char* dst, const char* src);
+
 struct cListNode;
 struct cUIEngine;
 struct cUIState;
@@ -58,7 +60,16 @@ struct cOVState : public cUIState {
     //   [R] _vt$8cOVState cOVState_vtbl, stored by cOVState_cOVState after the base ctor
     // The default constructor is retail's uncalled out-of-line copy cOVState_cOVState1 (null engine, no fields set).
     cOVState() __asm__("cOVState_cOVState1");
-    cOVState(cUIEngine* engine, tOVStateEnum id) __asm__("cOVState_cOVState");
+    // inline: every overlay constructor (and cOVStateManager_triggerOverlay) inlines it; retail's out-of-line copy
+    // cOVState_cOVState stays a C function
+    cOVState(cUIEngine* engine, tOVStateEnum id) : cUIState(engine)
+    {
+        mOVID = id;
+        mDoneTransition = 0;
+        mAllowPauseMenu = 0;
+        mRemovePDA = 0;
+        strcpy(mszChatBuff, " ");
+    }
     // cOVState's notes on cUIState's fields:
     //   mpEngine: [R] the ctor's engine argument; [U] cUIStateStack_findState(mpEngine + 0x18)
     //   mCtrlBits: [R] ctor stores 0xF; [U] masks in cUIState_setCtrlBitsByCtrlIndex / cFEState_setControllerFilter
@@ -91,23 +102,6 @@ struct cOVState : public cUIState {
     void* SAVEOPTIONS_onDestroyScreen() __asm__("cOVState_SAVEOPTIONS_onDestroyScreen__FPv");
     int AUTOSAVE_onInputBegin() __asm__("cOVState_AUTOSAVE_onInputBegin__FPv");
     void* ViewPopup_onUpdate() __asm__("cOVState_ViewPopup_onUpdate__FPv");
-    void EMPTY() __asm__("cOVState_EMPTY__cOVState_EMPTY");
-    void PEAKCHAL_RESULTS() __asm__("cOVState_PEAKCHAL_RESULTS__cOVState_PEAKCHAL_RESULTS");
-    void * PEAKCHAL_RESULTS_cOVState_PEAKCHAL_RESULTS(int engine, int overlayId)
-        __asm__("cOVState_PEAKCHAL_RESULTS_cOVState_PEAKCHAL_RESULTS");
-    void * PRIVATEMESSAGE_cOVState_PRIVATEMESSAGE1() __asm__("cOVState_PRIVATEMESSAGE_cOVState_PRIVATEMESSAGE1");
-    void * PRIVATEMESSAGE_cOVState_PRIVATEMESSAGE(int engine, int overlayId)
-        __asm__("cOVState_PRIVATEMESSAGE_cOVState_PRIVATEMESSAGE");
-    void* PRIVATEMESSAGE() __asm__("cOVState_PRIVATEMESSAGE__cOVState_PRIVATEMESSAGE");
-    void* FREESTYLE_PREEVENT() __asm__("cOVState_FREESTYLE_PREEVENT__cOVState_FREESTYLE_PREEVENT");
-    void * FREESTYLE_PREEVENT_cOVState_FREESTYLE_PREEVENT(int engine, int overlayId)
-        __asm__("cOVState_FREESTYLE_PREEVENT_cOVState_FREESTYLE_PREEVENT");
-    void* MULTI_PREEVENT() __asm__("cOVState_MULTI_PREEVENT__cOVState_MULTI_PREEVENT");
-    void * MULTI_PREEVENT_cOVState_MULTI_PREEVENT(int engine, int overlayId)
-        __asm__("cOVState_MULTI_PREEVENT_cOVState_MULTI_PREEVENT");
-    void* CHALLENGE_PREEVENT() __asm__("cOVState_CHALLENGE_PREEVENT__cOVState_CHALLENGE_PREEVENT");
-    void * CHALLENGE_PREEVENT_cOVState_CHALLENGE_PREEVENT(int engine, int overlayId)
-        __asm__("cOVState_CHALLENGE_PREEVENT_cOVState_CHALLENGE_PREEVENT");
     void PEAKCHAL_RESULTS_onCreateScreen() __asm__("cOVState_PEAKCHAL_RESULTS_onCreateScreen");
     void* PEAKCHAL_RESULTS_onUpdate() __asm__("cOVState_PEAKCHAL_RESULTS_onUpdate__FPv");
     int PEAKCHAL_RESULTS_onInputBegin() __asm__("cOVState_PEAKCHAL_RESULTS_onInputBegin__FPv");
@@ -145,5 +139,81 @@ CHECK_OFFSET(cOVState, mszChatBuff, 0x58);
 CHECK_OFFSET(cOVState, mOVID, 0x98);
 CHECK_SIZE(cOVState, 0x9C);
 __asm__("_vt$8cOVState = cOVState_vtbl");   // g++'s name for the retail vtable
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Six overlays that have no header of their own yet (names from their retail vtables; ids from tOVStateEnum above;
+// their other methods are still declared on cOVState as <NAME>_method). All but cOVState_PRIVATEMESSAGE (0xE4: members
+// not identified) have no members: [R] cMemMan_alloc(0x9C, "cOVStateOverlay") in cOVStateManager_triggerOverlay, which
+// builds each inline. Constructors and destructors in fe/all_in_one_fe.cpp. The vtables of FREESTYLE_PREEVENT and
+// MULTI_PREEVENT reuse cOVTemplate_Simple_onWidgetEvent / onWidgetMenu, so EA derives them from cOVTemplate_Simple
+// (fe/ovtemplatedialog.h) like cOVState_HEAT_PREEVENT (fe/ovstateheat.h); here, as there, they derive from cOVState.
+
+// cOVState_EMPTY: overlay id 14, a bare cOVState: its vtable overrides nothing but the destructor.
+struct cOVState_EMPTY : public cOVState {
+    // the vptr: [R] cOVState_EMPTY_vtbl; cOVStateManager_triggerOverlay builds it inline (no out-of-line constructor)
+    cOVState_EMPTY(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId) {}
+    virtual ~cOVState_EMPTY();   // g++'s own symbol _$_14cOVState_EMPTY (the retail label renamed)
+};
+
+CHECK_SIZE(cOVState_EMPTY, 0x9C);
+__asm__("_vt$14cOVState_EMPTY = cOVState_EMPTY_vtbl");   // g++'s name for the retail vtable
+
+// cOVState_FREESTYLE_PREEVENT: overlay id 9, the freestyle pre-event screen (onCreateScreen adds "41freestyle_pre").
+struct cOVState_FREESTYLE_PREEVENT : public cOVState {
+    // the vptr: [R] cOVState_FREESTYLE_PREEVENT_vtbl, stored after cOVState_vtbl by the constructors
+    cOVState_FREESTYLE_PREEVENT(cUIEngine* engine, tOVStateEnum overlayId)
+        __asm__("cOVState_FREESTYLE_PREEVENT_cOVState_FREESTYLE_PREEVENT");
+    // g++'s own symbol _$_27cOVState_FREESTYLE_PREEVENT (the retail label renamed)
+    virtual ~cOVState_FREESTYLE_PREEVENT();
+};
+
+CHECK_SIZE(cOVState_FREESTYLE_PREEVENT, 0x9C);
+__asm__("_vt$27cOVState_FREESTYLE_PREEVENT = cOVState_FREESTYLE_PREEVENT_vtbl");   // g++'s name for the retail vtable
+
+// cOVState_CHALLENGE_PREEVENT: overlay id 20, the rival / peak challenge pre-event screen ("68rival_pre").
+struct cOVState_CHALLENGE_PREEVENT : public cOVState {
+    // the vptr: [R] cOVState_CHALLENGE_PREEVENT_vtbl, stored after cOVState_vtbl by the constructors
+    cOVState_CHALLENGE_PREEVENT(cUIEngine* engine, tOVStateEnum overlayId)
+        __asm__("cOVState_CHALLENGE_PREEVENT_cOVState_CHALLENGE_PREEVENT");
+    // g++'s own symbol _$_27cOVState_CHALLENGE_PREEVENT (the retail label renamed)
+    virtual ~cOVState_CHALLENGE_PREEVENT();
+};
+
+CHECK_SIZE(cOVState_CHALLENGE_PREEVENT, 0x9C);
+__asm__("_vt$27cOVState_CHALLENGE_PREEVENT = cOVState_CHALLENGE_PREEVENT_vtbl");   // g++'s name for the retail vtable
+
+// cOVState_MULTI_PREEVENT: overlay id 21, the multiplayer pre-event screen (onCreateScreen adds "50multifs_pre").
+struct cOVState_MULTI_PREEVENT : public cOVState {
+    // the vptr: [R] cOVState_MULTI_PREEVENT_vtbl, stored after cOVState_vtbl by the constructors
+    cOVState_MULTI_PREEVENT(cUIEngine* engine, tOVStateEnum overlayId)
+        __asm__("cOVState_MULTI_PREEVENT_cOVState_MULTI_PREEVENT");
+    virtual ~cOVState_MULTI_PREEVENT();   // g++'s own symbol _$_23cOVState_MULTI_PREEVENT (the retail label renamed)
+};
+
+CHECK_SIZE(cOVState_MULTI_PREEVENT, 0x9C);
+__asm__("_vt$23cOVState_MULTI_PREEVENT = cOVState_MULTI_PREEVENT_vtbl");   // g++'s name for the retail vtable
+
+// cOVState_PEAKCHAL_RESULTS: overlay id 22, the peak-challenge results screen ("70peakchal_results").
+struct cOVState_PEAKCHAL_RESULTS : public cOVState {
+    // the vptr: [R] cOVState_PEAKCHAL_RESULTS_vtbl, stored after cOVState_vtbl by the constructors
+    cOVState_PEAKCHAL_RESULTS(cUIEngine* engine, tOVStateEnum overlayId)
+        __asm__("cOVState_PEAKCHAL_RESULTS_cOVState_PEAKCHAL_RESULTS");
+    // g++'s own symbol _$_25cOVState_PEAKCHAL_RESULTS (the retail label renamed)
+    virtual ~cOVState_PEAKCHAL_RESULTS();
+};
+
+CHECK_SIZE(cOVState_PEAKCHAL_RESULTS, 0x9C);
+__asm__("_vt$25cOVState_PEAKCHAL_RESULTS = cOVState_PEAKCHAL_RESULTS_vtbl");   // g++'s name for the retail vtable
+
+// cOVState_PRIVATEMESSAGE: overlay id 40, the private-message screen ("282ReadPrivateMessage").
+struct cOVState_PRIVATEMESSAGE : public cOVState {
+    // the vptr: [R] cOVState_PRIVATEMESSAGE_vtbl, stored after cOVState_vtbl by the constructors
+    cOVState_PRIVATEMESSAGE() __asm__("cOVState_PRIVATEMESSAGE_cOVState_PRIVATEMESSAGE1");
+    cOVState_PRIVATEMESSAGE(cUIEngine* engine, tOVStateEnum overlayId)
+        __asm__("cOVState_PRIVATEMESSAGE_cOVState_PRIVATEMESSAGE");
+    virtual ~cOVState_PRIVATEMESSAGE();   // g++'s own symbol _$_23cOVState_PRIVATEMESSAGE (the retail label renamed)
+};
+
+__asm__("_vt$23cOVState_PRIVATEMESSAGE = cOVState_PRIVATEMESSAGE_vtbl");   // g++'s name for the retail vtable
 
 #endif /* FE_OVSTATE_H */

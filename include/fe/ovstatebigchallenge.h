@@ -51,6 +51,9 @@ struct cOVState_BIGCHALLENGE_START : public cOVState {
                                     //       onGainTransition / onWidgetEvent read it
 
     // Methods bound to their retail symbols by asm labels.
+    cOVState_BIGCHALLENGE_START() __asm__("cOVState_BIGCHALLENGE_START_cOVState_BIGCHALLENGE_START1");
+    cOVState_BIGCHALLENGE_START(cUIEngine* engine, tOVStateEnum overlayId)
+        __asm__("cOVState_BIGCHALLENGE_START_cOVState_BIGCHALLENGE_START");
     void getChallengeData() __asm__("cOVState_BIGCHALLENGE_START_getChallengeData");
     // g++'s own symbol _$_27cOVState_BIGCHALLENGE_START (the retail label renamed)
     virtual ~cOVState_BIGCHALLENGE_START();
@@ -81,10 +84,9 @@ struct cOVState_BIGCHALLENGE_FAIL : public cOVState {
                                     //       no retail code reads or writes it
 
     // Methods bound to their retail symbols by asm labels.
-    void * cOVState_BIGCHALLENGE_FAIL_2(int engine, int overlayId)
+    cOVState_BIGCHALLENGE_FAIL() __asm__("cOVState_BIGCHALLENGE_FAIL_cOVState_BIGCHALLENGE_FAIL");
+    cOVState_BIGCHALLENGE_FAIL(cUIEngine* engine, tOVStateEnum overlayId)
         __asm__("cOVState_BIGCHALLENGE_FAIL_cOVState_BIGCHALLENGE_FAIL_2");
-
-    // Methods bound to their retail symbols by asm labels.
     void getChallengeData() __asm__("cOVState_BIGCHALLENGE_FAIL_getChallengeData");
     // g++'s own symbol _$_26cOVState_BIGCHALLENGE_FAIL (the retail label renamed)
     virtual ~cOVState_BIGCHALLENGE_FAIL();

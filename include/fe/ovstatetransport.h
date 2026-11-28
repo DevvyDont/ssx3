@@ -54,7 +54,8 @@ struct cOVState_TRANSPORT : public cOVState {
                                     //       method
 
     // Methods bound to their retail symbols by asm labels.
-    void * cOVState_TRANSPORT_2(int engine, int overlayId) __asm__("cOVState_TRANSPORT_cOVState_TRANSPORT_2");
+    cOVState_TRANSPORT() __asm__("cOVState_TRANSPORT_cOVState_TRANSPORT");
+    cOVState_TRANSPORT(cUIEngine* engine, tOVStateEnum overlayId) __asm__("cOVState_TRANSPORT_cOVState_TRANSPORT_2");
     virtual ~cOVState_TRANSPORT();   // g++'s own symbol _$_18cOVState_TRANSPORT (the retail label renamed)
     virtual void onWidgetCreate(cUIThing*) __asm__("cOVState_TRANSPORT_onWidgetCreate__FPv");
     virtual void onGainFocus(cUIState*) __asm__("cOVState_TRANSPORT_onGainFocus");

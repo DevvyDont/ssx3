@@ -1,5 +1,6 @@
 #ifndef BE_BEINTOPTION_H
 #define BE_BEINTOPTION_H
+#pragma interface
 
 // cBEOptionInterface: the back end's options interface - language, units, widescreen, brightness, replay, autosave,
 // the sound settings (mode, mix, volumes, arcade effects, DJ speech, voice chat), the HUD detail, the screen offsets
@@ -40,6 +41,7 @@ struct cBEOptionInterface : public cBEInterface {
     //       (submit) through it, cBESaveInterface_loadSaveGame slot 2 (discard)
 
     // Methods bound to their retail symbols by asm labels.
+    cBEOptionInterface() __asm__("cBEOptionInterface_cBEOptionInterface");
     void setUseMetricUnits(int useMetricUnits) __asm__("cBEOptionInterface_setUseMetricUnits");
     void setUseWidescreen(int widescreen) __asm__("cBEOptionInterface_setUseWidescreen");
     void setLanguage(int language) __asm__("cBEOptionInterface_setLanguage");
@@ -72,6 +74,7 @@ struct cBEOptionInterface : public cBEInterface {
 extern cBEOptionInterface* cBEOptionInterface_instance;
 
 CHECK_SIZE(cBEOptionInterface, 0x10);
+__asm__("_vt$18cBEOptionInterface = cBEOptionInterface_vtbl");   // g++'s name for the retail vtable
 
 // The one options interface (On Tour: cBEOptionInterface::instance), created by cBEOptionInterface_getThis.
 

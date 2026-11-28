@@ -115,6 +115,9 @@ struct cHalo {
                                     //       it; [R] cSunHalo::cSunHalo zeroes it
     unsigned short mbRequestZSample; // 0x02E [O]; [U] Process sets it when the halo is far enough to sample;
                                     //       SampleLens samples only these; Render picks the sampled alpha by it
+
+    // Methods bound to their retail symbols by asm labels.
+    cHalo() __asm__("cHalo_cHalo__FPv");
 };
 
 CHECK_OFFSET(cHalo, mZRect, 0x000);

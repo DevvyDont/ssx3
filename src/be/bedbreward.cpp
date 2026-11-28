@@ -231,9 +231,8 @@ INCLUDE_ASM("be/bedbreward", cBEInterface_submit__FPv);
 /**
  * Does nothing: the base back-end interface's submit (vtable slot 1 of cBEInterface's vtable cBEInterface_vtbl).
  */
-void cBEInterface_submit(void* vself)
+void cBEInterface::submit()
 {
-    cBEInterface* self = (cBEInterface*)vself;
 }
 #endif
 
@@ -527,20 +526,14 @@ extern "C" void cBENewRaceInterface_setNewRaceActive(int isActive) {
 //100%
 INCLUDE_ASM("be/bedbreward", cBENewRaceInterface_cBENewRaceInterface);
 #ifdef SKIP_ASM
-extern char cBENewRaceInterface_vtbl[];
-
 /**
- * Constructs the new-race interface in place: stores its vtable cBENewRaceInterface_vtbl at +0xC and returns @p self.
+ * Constructs the new-race interface in place (its vptr at +0xC: cBENewRaceInterface_vtbl).
  *
- * The vtable's submit and discard (slots 1, 2) are cBENewRaceInterface_submit and cBENewRaceInterface_discard; the replay slots are
- * cBEInterface's.
- *
- * @return @p self
+ * The vtable's submit and discard (slots 1, 2) are cBENewRaceInterface_submit and cBENewRaceInterface_discard; the
+ * replay slots are cBEInterface's.
  */
-extern "C" void* cBENewRaceInterface_cBENewRaceInterface(cBENewRaceInterface* self)
+cBENewRaceInterface::cBENewRaceInterface()
 {
-    VPTR_OF(cBEInterface, self) = (void**)cBENewRaceInterface_vtbl;
-    return ((void*)self);
 }
 #endif
 //100%
@@ -578,9 +571,8 @@ INCLUDE_ASM("be/bedbreward", cBEMissionInterface_submit__FPv);
 /**
  * Does nothing: the mission interface's submit (slot 1 of its vtable cBEMissionInterface_vtbl).
  */
-void cBEMissionInterface_submit(void* vself)
+void cBEMissionInterface::submit()
 {
-    cBEMissionInterface* self = (cBEMissionInterface*)vself;
 }
 #endif
 
@@ -652,20 +644,14 @@ extern "C" void cBEMissionInterface_setMissionActive(int isActive) {
 //100%
 INCLUDE_ASM("be/bedbreward", cBEMissionInterface_cBEMissionInterface);
 #ifdef SKIP_ASM
-extern char cBEMissionInterface_vtbl[];
-
 /**
- * Constructs the mission interface in place: stores its vtable cBEMissionInterface_vtbl at +0xC and returns @p self.
+ * Constructs the mission interface in place (its vptr at +0xC: cBEMissionInterface_vtbl).
  *
- * The vtable holds cBEMissionInterface_submit / cBEMissionInterface_discard (submit, discard) and cBEMissionInterface_writeToReplayFrame / cBEMissionInterface_readFromReplayFrame (replay write,
- * read).
- *
- * @return @p self
+ * The vtable holds cBEMissionInterface_submit / cBEMissionInterface_discard (submit, discard) and
+ * cBEMissionInterface_writeToReplayFrame / cBEMissionInterface_readFromReplayFrame (replay write, read).
  */
-extern "C" void* cBEMissionInterface_cBEMissionInterface(cBEMissionInterface* self)
+cBEMissionInterface::cBEMissionInterface()
 {
-    VPTR_OF(cBEInterface, self) = (void**)cBEMissionInterface_vtbl;
-    return ((void*)self);
 }
 #endif
 //100%
@@ -1134,19 +1120,14 @@ extern "C" void cBEOptionInterface_setOptionActive(int isActive) {
 //100%
 INCLUDE_ASM("be/bedbreward", cBEOptionInterface_cBEOptionInterface);
 #ifdef SKIP_ASM
-extern char cBEOptionInterface_vtbl[];
-
 /**
- * Constructs the option interface in place: stores its vtable cBEOptionInterface_vtbl at +0xC and returns @p self.
+ * Constructs the option interface in place (its vptr at +0xC: cBEOptionInterface_vtbl).
  *
- * The vtable's submit and discard are cBEOptionInterface_submit and cBEOptionInterface_discard; the replay slots are cBEInterface's.
- *
- * @return @p self
+ * The vtable's submit and discard are cBEOptionInterface_submit and cBEOptionInterface_discard; the replay slots are
+ * cBEInterface's.
  */
-extern "C" void* cBEOptionInterface_cBEOptionInterface(cBEOptionInterface* self)
+cBEOptionInterface::cBEOptionInterface()
 {
-    VPTR_OF(cBEInterface, self) = (void**)cBEOptionInterface_vtbl;
-    return ((void*)self);
 }
 #endif
 
@@ -1647,19 +1628,14 @@ extern "C" int cBENetworkInterface_getOverallOpponentLevel(void)
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_cBENetworkInterface);
 #ifdef SKIP_ASM
-extern char cBENetworkInterface_vtbl[];
-
 /**
- * Constructs the network interface in place: stores its vtable cBENetworkInterface_vtbl at +0xC and returns @p self.
+ * Constructs the network interface in place (its vptr at +0xC: cBENetworkInterface_vtbl).
  *
- * The vtable's submit and discard are cBENetworkInterface_submit / cBENetworkInterface_discard (copy networkOpt to and from the library).
- *
- * @return @p self
+ * The vtable's submit and discard are cBENetworkInterface_submit / cBENetworkInterface_discard (copy networkOpt to and
+ * from the library).
  */
-extern "C" void* cBENetworkInterface_cBENetworkInterface(cBENetworkInterface* self)
+cBENetworkInterface::cBENetworkInterface()
 {
-    VPTR_OF(cBEInterface, self) = (void**)cBENetworkInterface_vtbl;
-    return ((void*)self);
 }
 #endif
 //100%
@@ -1692,17 +1668,11 @@ extern "C" void cBEStatInterface_setStatActive(int isActive) {
 //100%
 INCLUDE_ASM("be/bedbreward", cBEStatInterface_cBEStatInterface);
 #ifdef SKIP_ASM
-extern char cBEStatInterface_vtbl[];
-
 /**
- * Constructs the stat interface in place: stores cBEStatInterface_vtbl at +0xC and returns @p self.
- *
- * @return @p self
+ * Constructs the stat interface in place (its vptr at +0xC: cBEStatInterface_vtbl).
  */
-extern "C" void* cBEStatInterface_cBEStatInterface(cBEStatInterface* self)
+cBEStatInterface::cBEStatInterface()
 {
-    VPTR_OF(cBEInterface, self) = (void**)cBEStatInterface_vtbl;
-    return ((void*)self);
 }
 #endif
 
@@ -1712,9 +1682,8 @@ INCLUDE_ASM("be/bedbreward", cBECharacterInterface_submit__FPv);
 /**
  * Does nothing: the character interface's submit (slot 1 of its vtable cBECharacterInterface_vtbl).
  */
-void cBECharacterInterface_submit(void* vself)
+void cBECharacterInterface::submit()
 {
-    cBECharacterInterface* self = (cBECharacterInterface*)vself;
 }
 #endif
 
@@ -1735,9 +1704,8 @@ INCLUDE_ASM("be/bedbreward", cBESaveInterface_submit__FPv);
 /**
  * Does nothing: the save interface's submit (slot 1 of its vtable cBESaveInterface_vtbl).
  */
-void cBESaveInterface_submit(void* vself)
+void cBESaveInterface::submit()
 {
-    cBESaveInterface* self = (cBESaveInterface*)vself;
 }
 #endif
 
@@ -1783,19 +1751,13 @@ extern "C" void cBEBAGTInterface_setBAGTActive(int isActive) {
 //100%
 INCLUDE_ASM("be/bedbreward", cBEBAGTInterface_cBEBAGTInterface);
 #ifdef SKIP_ASM
-extern char cBEBAGTInterface_vtbl[];
-
 /**
- * Constructs the BAGT interface in place: stores its vtable cBEBAGTInterface_vtbl at +0xC and returns @p self.
+ * Constructs the BAGT interface in place (its vptr at +0xC: cBEBAGTInterface_vtbl).
  *
  * The vtable's submit and discard are cBEBAGTInterface_submit and cBEBAGTInterface_discard.
- *
- * @return @p self
  */
-extern "C" void* cBEBAGTInterface_cBEBAGTInterface(cBEBAGTInterface* self)
+cBEBAGTInterface::cBEBAGTInterface()
 {
-    VPTR_OF(cBEInterface, self) = (void**)cBEBAGTInterface_vtbl;
-    return ((void*)self);
 }
 #endif
 //100%
@@ -1888,9 +1850,8 @@ INCLUDE_ASM("be/bedbreward", cBEEconInterface_submit__FPv);
 /**
  * Does nothing: the economy interface's submit (slot 1 of its vtable cBEEconInterface_vtbl).
  */
-void cBEEconInterface_submit(void* vself)
+void cBEEconInterface::submit()
 {
-    cBEEconInterface* self = (cBEEconInterface*)vself;
 }
 #endif
 
@@ -1936,17 +1897,11 @@ extern "C" void cBEAggressionInterface_setAggressionActive(int isActive) {
 //100%
 INCLUDE_ASM("be/bedbreward", cBEAggressionInterface_cBEAggressionInterface);
 #ifdef SKIP_ASM
-extern char cBEAggressionInterface_vtbl[];
-
 /**
- * Constructs the aggression interface in place: stores its vtable cBEAggressionInterface_vtbl at +0xC and returns @p self.
- *
- * @return @p self
+ * Constructs the aggression interface in place (its vptr at +0xC: cBEAggressionInterface_vtbl).
  */
-extern "C" void* cBEAggressionInterface_cBEAggressionInterface(cBEAggressionInterface* self)
+cBEAggressionInterface::cBEAggressionInterface()
 {
-    VPTR_OF(cBEInterface, self) = (void**)cBEAggressionInterface_vtbl;
-    return ((void*)self);
 }
 #endif
 

@@ -100,6 +100,8 @@ struct cOVState_MESSAGECENTER : public cOVState {
                                     //       plays its "TransitionOut" frame
 
     // Methods bound to their retail symbols by asm labels.
+    cOVState_MESSAGECENTER(cUIEngine* engine, tOVStateEnum id)
+        __asm__("cOVState_MESSAGECENTER_cOVState_MESSAGECENTER");
     virtual ~cOVState_MESSAGECENTER();   // g++'s own symbol _$_22cOVState_MESSAGECENTER (the retail label renamed)
     virtual void onCreateScreen() __asm__("cOVState_MESSAGECENTER_onCreateScreen");
     virtual void onDestroyScreen() __asm__("cOVState_MESSAGECENTER_onDestroyScreen");

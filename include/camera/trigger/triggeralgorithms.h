@@ -111,8 +111,6 @@ struct cBoundedAlgorithm : public cTriggerAlgorithm {
     // Methods bound to their retail symbols by asm labels.
     void setBoundAction(cCTActionBoundedCam* boundAction) __asm__("cBoundedAlgorithm_setBoundAction");
     cCTActionBoundedCam* getBoundAction() __asm__("cBoundedAlgorithm_getBoundAction");
-    // snap stays a C function (cBoundedAlgorithm_snap): declared first, it is the vtable's key function, which keeps
-    // the vtable out of the units defining the other overrides
     virtual void snap(int subjectId) __asm__("cBoundedAlgorithm_snap");
     virtual void snapCurrent() __asm__("cBoundedAlgorithm_snapCurrent");
     virtual void update() __asm__("cBoundedAlgorithm_update");

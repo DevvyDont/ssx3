@@ -1,5 +1,6 @@
 #ifndef BE_BEINTCHARACTER_H
 #define BE_BEINTCHARACTER_H
+#pragma interface
 
 // cBECharacterInterface: the back end's character-bio interface - a rider's character name, short name, nickname,
 // weight, stance (goofy), scale, blood type, sex, age, height, nationality and voice. The object holds no character
@@ -53,8 +54,6 @@ struct cBECharacterInterface : public cBEInterface {
     void* getShortNameByCharacter(int player, int index) __asm__("cBECharacterInterface_getShortNameByCharacter");
     void* getNickName(int rider) __asm__("cBECharacterInterface_getNickName");
     int getWeight(int riderIndex) __asm__("cBECharacterInterface_getWeight__FPvi");
-    // submit stays a C function (cBECharacterInterface_submit): declared first, it is the vtable's key function, which
-    // keeps the vtable out of the units defining the other overrides
     virtual void submit() __asm__("cBECharacterInterface_submit__FPv");
     virtual void discard() __asm__("cBECharacterInterface_discard__FPv");
 };

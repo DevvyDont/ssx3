@@ -126,6 +126,7 @@ struct cAnimModel {
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cAnimModel();
+    t4Vector transformHotSpot(int id, int index) __asm__("cAnimModel_transformHotSpot");
 };
 
 CHECK_OFFSET(sAnimModelPart, mask, 0x10);

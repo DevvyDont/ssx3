@@ -245,6 +245,8 @@ struct cOVStateHUD1P : public cUIState {
     float mNISSkipMessageFrame;     // 0xC94 [O]; [U] -1.0 (onCreateScreen); onUpdate / onRender2D
 
     // Methods bound to their retail symbols by asm labels.
+    cOVStateHUD1P() __asm__("cOVStateHUD1P_cOVStateHUD1P1");
+    cOVStateHUD1P(cUIEngine* engine) __asm__("cOVStateHUD1P_cOVStateHUD1P");
     void renderRank(char* obj, int* rider, int x) __asm__("cOVStateHUD1P_renderRank");
     void renderTrickLevel(char* obj, int n, int x, t2Vector* pos, t2Vector* scale, float alpha)
         __asm__("cOVStateHUD1P_renderTrickLevel");
@@ -434,6 +436,8 @@ struct cOVStateHiScoreList : public cOVState {
     // cOVState (fe/ovstate.h, 0x9C)
 
     // Methods bound to their retail symbols by asm labels.
+    cOVStateHiScoreList() __asm__("cOVStateHiScoreList_cOVStateHiScoreList1");
+    cOVStateHiScoreList(cUIEngine* engine, tOVStateEnum overlayId) __asm__("cOVStateHiScoreList_cOVStateHiScoreList");
     virtual ~cOVStateHiScoreList();   // g++'s own symbol _$_19cOVStateHiScoreList (the retail label renamed)
     virtual void onCreateScreen() __asm__("cOVStateHiScoreList_onCreateScreen");
     virtual void onWidgetEvent(cUIThing* item, unsigned int Event) __asm__("cOVStateHiScoreList_onWidgetEvent");

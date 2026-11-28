@@ -56,6 +56,7 @@ struct cOVState_REPLAY : public cOVState {
                                     //       onInputBegin's Save / Exit test it
 
     // Methods bound to their retail symbols by asm labels.
+    cOVState_REPLAY(cUIEngine* engine, tOVStateEnum overlayId) __asm__("cOVState_REPLAY_cOVState_REPLAY");
     void setupCameraName() __asm__("cOVState_REPLAY_setupCameraName");
     void setupTicker() __asm__("cOVState_REPLAY_setupTicker");
     virtual ~cOVState_REPLAY();   // g++'s own symbol _$_15cOVState_REPLAY (the retail label renamed)

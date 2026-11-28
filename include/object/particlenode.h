@@ -42,8 +42,6 @@ struct cParticleNode : public cMoveNode {
     cParticleNode(int bucket, cBxReplayFrame* stream) __asm__("cParticleNode_cParticleNode");
 
     // Methods bound to their retail symbols by asm labels.
-    // update stays a C function (cParticleNode_update): declared first, it is the vtable's key function, which keeps
-    // the vtable out of the units defining the other overrides
     virtual void update() __asm__("cParticleNode_update");
     virtual void writeToReplayFrame(cBxReplayFrame*) __asm__("cParticleNode_writeToReplayFrame__FPv");
 };

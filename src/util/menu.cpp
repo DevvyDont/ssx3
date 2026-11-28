@@ -1613,45 +1613,45 @@ static inline int padHasButtons(cInput* input)
  * menu keys up, down, left, right, Opt1, Opt2, select and cancel. Then calls the top menu's vtable slot 2 (input):
  * MIR_PopMenu pops one menu (cMenuSys_popMenu), MIR_ExitMenu pops until none is left.
  */
-extern "C" void cMenuSys_input(cMenuSys* self)
+void cMenuSys::input()
 {
-    if (self->MenuDepth == 0) {
+    if (MenuDepth == 0) {
         return;
     }
-    if (!padHasButtons(self->Input)) {
+    if (!padHasButtons(Input)) {
         return;
     }
-    int input = (int)cInput_getValue_f(self->Input, 61);
-    int* key = &self->VKey;
-    int* chr = &self->AsciiKey;
+    int menuKey = (int)cInput_getValue_f(Input, 61);
+    int* key = &VKey;
+    int* chr = &AsciiKey;
     *key = cMenuSys::kNoKey;
     *chr = cMenuSys::kNoKey;
-    self->Key = input;
-    if (input == cMenuSys::kNoKey && Keyboard != 0 && cUsbKeyboard_readKey(Keyboard, 0, key, chr) != 0) {
-        if (self->AsciiKey < 0x20) {
-            self->AsciiKey = input;
+    Key = menuKey;
+    if (menuKey == cMenuSys::kNoKey && Keyboard != 0 && cUsbKeyboard_readKey(Keyboard, 0, key, chr) != 0) {
+        if (AsciiKey < 0x20) {
+            AsciiKey = menuKey;
         }
-        switch (self->VKey) {
-        case kVK_Up: self->Key = kMenuKeyUp; break;
-        case kVK_Down: self->Key = kMenuKeyDown; break;
-        case kVK_Left: self->Key = kMenuKeyLeft; break;
-        case kVK_Right: self->Key = kMenuKeyRight; break;
-        case kVK_Insert: self->Key = kMenuKeyOpt1; break;
-        case kVK_Delete: self->Key = kMenuKeyOpt2; break;
-        case kVK_Return: self->Key = kMenuKeySelect; break;
-        case kVK_Escape: self->Key = kMenuKeyCancel; break;
+        switch (VKey) {
+        case kVK_Up: Key = kMenuKeyUp; break;
+        case kVK_Down: Key = kMenuKeyDown; break;
+        case kVK_Left: Key = kMenuKeyLeft; break;
+        case kVK_Right: Key = kMenuKeyRight; break;
+        case kVK_Insert: Key = kMenuKeyOpt1; break;
+        case kVK_Delete: Key = kMenuKeyOpt2; break;
+        case kVK_Return: Key = kMenuKeySelect; break;
+        case kVK_Escape: Key = kMenuKeyCancel; break;
         }
     }
-    cMenu* menu = self->MenuStack[self->MenuDepth - 1];
+    cMenu* menu = MenuStack[MenuDepth - 1];
     // cMenu entry 2: input
     sVEntry<int(void*)>* vt = (sVEntry<int(void*)>*)menu->mVtbl;
     switch (vt[2].fn(vthis(menu, vt[2]))) {
     case MIR_PopMenu:
-        self->popMenu();
+        popMenu();
         break;
     case MIR_ExitMenu:
-        while (self->MenuDepth != 0) {
-            self->popMenu();
+        while (MenuDepth != 0) {
+            popMenu();
         }
         break;
     }

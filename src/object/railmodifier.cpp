@@ -330,12 +330,12 @@ extern "C" void nash_Nash_movenode(void* world, int type, void* node, tBoundBox*
  *
  * Calls cRailModifier_updateBoundBox, then nash_Nash_movenode(Nash, 2 (the rail space), Node, new box, old box).
  */
-extern "C" void cRailModifier_update(cRailModifier* self)
+void cRailModifier::update()
 {
-    tBoundBox* box = (&self->BoundBox);
-    tBoundBox old = *(&self->BoundBox);
-    cRailModifier_updateBoundBox((self));
-    nash_Nash_movenode(cObjectInterface_getNash(), 2, self->Node, box, &old);
+    tBoundBox* box = (&BoundBox);
+    tBoundBox old = *(&BoundBox);
+    cRailModifier_updateBoundBox((this));
+    nash_Nash_movenode(cObjectInterface_getNash(), 2, Node, box, &old);
 }
 #endif
 

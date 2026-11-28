@@ -21,6 +21,7 @@
 
 #include "layout.h"
 #include "bx/math3d.h"
+#include "animation/animsequencer.h"   // tAnimBlendFrame (getAIAnimFrame)
 
 struct cAnimSequencer;
 struct cAnimModel;
@@ -251,6 +252,7 @@ struct cRiderAnimBase {
     int playInto(cAnimSequencer* seq, cAnimSequence* node, int anim) __asm__("cRiderAnimBase_playInto");
     void playBlendIn(void* sequencer, cAnimSequence* sequence, int anim) __asm__("cRiderAnimBase_playBlendIn");
     int play(int anim, int flags, float blend) __asm__("cRiderAnimBase_play");
+    tAnimBlendFrame getAIAnimFrame(int anim, int animid, float startFrameTime) __asm__("cRiderAnimBase_getAIAnimFrame");
 };
 
 CHECK_OFFSET(cRiderAnimBase, CurrentAnimID, 0x00);

@@ -15,7 +15,6 @@ extern int cBELibrary_raceDB[];
 
 extern "C" void cBENewPlayerInterface_discard(cBENewPlayerInterface* self);
 extern "C" void cBENewPlayerInterface_defaultCtrl(cBENewPlayerInterface* self);
-extern void* cBENewPlayerInterface_vtbl[16];
 
 struct cBENewPlayerInterfaceCtor {
     char pad_0x00[8];
@@ -29,19 +28,18 @@ INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_cBENewPlayerInterface__FP25c
 /**
  * Constructs the back end's player interface and resets its player records and controller assignments.
  *
- * Zeroes bIsActive (+0x8), stores the vtable, then calls cBENewPlayerInterface_discard() and
- * cBENewPlayerInterface_defaultCtrl().
- *
- * @return @p self
+ * Zeroes bIsActive (+0x8), then calls cBENewPlayerInterface_discard() and cBENewPlayerInterface_defaultCtrl(). Its
+ * retail symbol is mangled for a one-argument function of the view cBENewPlayerInterfaceCtor, which getThis still
+ * calls through.
  */
-cBENewPlayerInterfaceCtor* cBENewPlayerInterface_cBENewPlayerInterface(cBENewPlayerInterfaceCtor* self)
+cBENewPlayerInterface::cBENewPlayerInterface()
 {
-    self->bIsActive = 0;
-    self->vtable = cBENewPlayerInterface_vtbl;
-    ((cBENewPlayerInterface*)self)->cBENewPlayerInterface::discard();
-    ((cBENewPlayerInterface*)self)->defaultCtrl();
-    return self;
+    bIsActive = 0;
+    cBENewPlayerInterface::discard();
+    defaultCtrl();
 }
+// getThis's view of the constructor (same symbol)
+cBENewPlayerInterfaceCtor* cBENewPlayerInterface_cBENewPlayerInterface(cBENewPlayerInterfaceCtor* self);
 #endif
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
@@ -80,12 +78,12 @@ extern "C" void cBENewPlayerInterface_ingameSubmit_59B8(void* self) __asm__("cBE
  * When the player interface singleton's flag at +0x8 is set the whole 0xA8-byte table is copied; otherwise
  * only the names and iUseDualShock (flag bit 1) of the six entries (cBENewPlayerInterface_ingameSubmit).
  */
-extern "C" void cBENewPlayerInterface_submit(cBENewPlayerInterface* self)
+void cBENewPlayerInterface::submit()
 {
     if (cBENewPlayerInterface_instance->bIsActive != 0) {
         memcpy(cBELibrary_playerDB, cBENewPlayerInterface_tempPlayers, sizeof(cBELibrary_playerDB));
     } else {
-        cBENewPlayerInterface_ingameSubmit_59B8(self);
+        cBENewPlayerInterface_ingameSubmit_59B8(this);
     }
 }
 #endif
