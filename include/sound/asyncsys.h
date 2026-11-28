@@ -1,5 +1,6 @@
 #ifndef SOUND_ASYNCSYS_H
 #define SOUND_ASYNCSYS_H
+#pragma interface
 
 // cAsyncSys: the asynchronous sound-bank loader. It queues bank loads (user handle = bank number, file-name slot,
 // memory location, main-memory flags) in four 6-entry FIFOs and runs them one at a time through ASYNCFILE_*; when a
@@ -7,7 +8,7 @@
 // OnAsyncMainMemSize / OnEndAsyncLoad, which cBankManager overrides (cBankManager is the only cAsyncSys: its primary
 // base at offset 0, sound/bankmanager.h). EA source d:/ssx/code/source/sound/asyncsys.cpp (the July 2003 preview's
 // assert strings "mpBuffer == NULL", "AsyncSysBuffer", "Size < mBufferSize", "mMemType.Peek() == ..."); retail
-// methods: cAsyncSys_cAsyncSys / cAsyncSys__cAsyncSys / cAsyncSys_DoCancel (0x289DF0..0x28A1E8, in the splat unit
+// methods: cAsyncSys_cAsyncSys / _$_9cAsyncSys / cAsyncSys_DoCancel (0x289DF0..0x28A1E8, in the splat unit
 // sound/ssxAudio), ASYNCSYS_Init .. ASYNCSYS_OnCurAsyncMainMemAlloc (sound/asyncsys) and the out-of-line inlines
 // ASYNCSYS_Busy / GetCurrOperationUserHandle / CancelCurrent / CancelAll (bx/seg_1BA100).
 //
@@ -19,7 +20,8 @@
 // cCircBuffer is defined here because cAsyncSys embeds four of them; it used to live in sound/ssxaudio.h (cSSXAudio's
 // mPlayHistory), which must include this header instead of defining it again.
 //
-// A FLAT layout, like main/game.h. Evidence tags:
+// A real C++ class (`#pragma interface`: no unit emits its vtable; the equate after the class binds g++'s name to the
+// retail table). cBankManager (sound/bankmanager.h) is still a flat layout that repeats these fields. Evidence tags:
 //   [R] retail constructor cAsyncSys_cAsyncSys (four operator new[](0x18, "CircFIFOBuff") buffers) and destructor;
 //   [P] the July 2003 preview's out-of-line inlines (ASYNCSYS_Busy, ASYNCSYS_GetCurrOperationUserHandle), carried to
 //       retail by tools/layout_xlate.py (every observed offset unchanged);
@@ -48,6 +50,7 @@ struct cCircBuffer {
     int* Array;    // 0x4 [O]; [R] operator new(ArraySize * 4, "CircFIFOBuff")
     int Head;      // 0x8 [O]; [U] the push index (QueueLoad writes Array[Head]); cAsyncSys ctor 0
     int Tail;      // 0xC [O]; [U] the pop / peek index (DoCancel, GetCurrOperationUserHandle read Array[Tail]); ctor 0
+
 };
 
 struct cAsyncSys {
@@ -69,8 +72,17 @@ struct cAsyncSys {
     char* mpBuffer;             // 0x1CC [O]; [R] ctor 0; [U] ASYNCSYS_Init allocates it (operator new(size,
                                 //       "AsyncSysBuffer")), DeInit frees it
     int mBufferSize;            // 0x1D0 [O]; [R] ctor 0; [U] ASYNCSYS_Init stores the size, DeInit clears it
-    void** mVtbl;               // 0x1D4 [R] cAsyncSys_vtbl (ctor / dtor); cBankManager_vtbl (0x483AD8) in the
-                                //       cBankManager; DoCancel / ASYNCSYS_Update call slots 2..5 through it
+    // 0x1D4: g++ 2.95's vptr ([R] cAsyncSys_vtbl in the ctor / dtor; cBankManager_vtbl (0x483AD8) in the
+    //        cBankManager); DoCancel / ASYNCSYS_Update call slots 2..5 through it
+
+    // The virtuals in cAsyncSys_vtbl's slot order: slot 1 the dtor, slots 2..5 the load hooks (pure here; [R]
+    // cBankManager_vtbl's overrides cBankManager_ASYNCSYS_On*; [O] On Tour's names).
+    virtual ~cAsyncSys();                                                                 // 1 (_$_9cAsyncSys)
+    virtual void ASYNCSYS_OnBeginAsyncLoad(int userHandle) = 0;                           // 2
+    virtual void* ASYNCSYS_OnAsyncMainMemAlloc(int userHandle, int size, int memFlags) = 0; // 3: the memory
+    virtual int ASYNCSYS_OnAsyncMainMemSize(int userHandle) = 0;                          // 4: its size
+    virtual void ASYNCSYS_OnEndAsyncLoad(int userHandle, int soundHandle, int endState, const char* pFilename,
+                                         void* pBuffer, int dataSize) = 0;               // 5
 
     // Methods bound to their retail symbols by asm labels.
     int ASYNCSYS_Busy() __asm__("cAsyncSys_ASYNCSYS_Busy");
@@ -104,7 +116,8 @@ CHECK_OFFSET(cAsyncSys, mMemType, 0x1AC);
 CHECK_OFFSET(cAsyncSys, mMainMemFlags, 0x1BC);
 CHECK_OFFSET(cAsyncSys, mpBuffer, 0x1CC);
 CHECK_OFFSET(cAsyncSys, mBufferSize, 0x1D0);
-CHECK_OFFSET(cAsyncSys, mVtbl, 0x1D4);
 CHECK_SIZE(cAsyncSys, 0x1D8);
+
+__asm__("_vt$9cAsyncSys = cAsyncSys_vtbl");   // g++'s name for the retail vtable
 
 #endif /* SOUND_ASYNCSYS_H */

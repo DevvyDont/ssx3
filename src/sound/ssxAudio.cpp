@@ -3746,9 +3746,6 @@ extern "C" int ASYNCFILE_cancel(int h);
 extern "C" int ASYNCFILE_release(int h, int a, int b);
 extern "C" void cAsyncSys_ASYNCSYS_StartLoad(void* self);
 
-// cAsyncSys virtual slot 5, ASYNCSYS_OnEndAsyncLoad (cBankManager_ASYNCSYS_OnEndAsyncLoad overrides it).
-typedef void tAsyncOnEndLoad(void* self, int userHandle, int soundHandle, int endState, char* fileName, void* buffer,
-                             int dataSize);
 
 /**
  * Cancels the current asynchronous bank load, optionally the whole queue, then starts the next one.
@@ -3812,20 +3809,20 @@ void cAsyncSys::DoCancel(int flush)
         case keSoundMemLocation_Sound: {
             int cancelResult = ASYNCFILE_cancel(asyncSys->mHandle);
             ASYNCFILE_release(asyncSys->mHandle, 0, 0);
-            sVEntry<tAsyncOnEndLoad>* vt = (sVEntry<tAsyncOnEndLoad>*)asyncSys->mVtbl;
-            vt[5].fn(vthis(asyncSys, vt[5]), id, -1,
-                     cancelResult == kASYNCFILE_Ok ? keAsyncSysEndState_Cancelled : keAsyncSysEndState_Error,
-                     asyncSys->mFilename[slot], 0, 0);
+            asyncSys->ASYNCSYS_OnEndAsyncLoad(id, -1,
+                                              cancelResult == kASYNCFILE_Ok ? keAsyncSysEndState_Cancelled
+                                                                            : keAsyncSysEndState_Error,
+                                              asyncSys->mFilename[slot], 0, 0);
             asyncSys->mBusy = 0;
             break;
         }
         case keSoundMemLocation_Main: {
             int cancelResult = ASYNCFILE_cancel(asyncSys->mHandle);
             ASYNCFILE_release(asyncSys->mHandle, 0, 0);
-            sVEntry<tAsyncOnEndLoad>* vt = (sVEntry<tAsyncOnEndLoad>*)asyncSys->mVtbl;
-            vt[5].fn(vthis(asyncSys, vt[5]), id, -1,
-                     cancelResult == kASYNCFILE_Ok ? keAsyncSysEndState_Cancelled : keAsyncSysEndState_Error,
-                     asyncSys->mFilename[slot], 0, 0);
+            asyncSys->ASYNCSYS_OnEndAsyncLoad(id, -1,
+                                              cancelResult == kASYNCFILE_Ok ? keAsyncSysEndState_Cancelled
+                                                                            : keAsyncSysEndState_Error,
+                                              asyncSys->mFilename[slot], 0, 0);
             asyncSys->mBusy = 0;
             break;
         }
@@ -3866,7 +3863,7 @@ extern "C" void* cAsyncSys_cAsyncSys(cAsyncSys* self)
     self->mFileIndex = 0;
     self->mUserHandle.Head = 0;
     self->mUserHandle.Tail = 0;
-    self->mVtbl = (void**)cAsyncSys_vtbl;
+    VPTR_OF(cAsyncSys, self) = (void**)cAsyncSys_vtbl;
     self->mUserHandle.Array = (int*)operator_new_tag(0x18, str_CircFIFOBuff, 0, 0);
     self->mFilenameIndex.ArraySize = 6;
     self->mFilenameIndex.Head = 0;
@@ -3888,42 +3885,32 @@ extern "C" void* cAsyncSys_cAsyncSys(cAsyncSys* self)
 #endif
 
 //100%
-INCLUDE_ASM("sound/ssxAudio", cAsyncSys__cAsyncSys);
+INCLUDE_ASM("sound/ssxAudio", _$_9cAsyncSys);
 #ifdef SKIP_ASM
-extern "C" void cAsyncSys_ASYNCSYS_DeInit(void*);
 void cMemMan_free(void*);
-void operator_delete(int*);
-extern char cAsyncSys_vtbl[];
 extern void* gpAsyncSys;
-
 
 /**
  * Destroys the asynchronous sound-bank loader.
  *
- * Calls cAsyncSys_ASYNCSYS_DeInit, clears the singleton gpAsyncSys, frees the FIFO buffers at +0x1C0, +0x1B0, +0x1A0
- * and +0x190 and deletes the object when bit 0 of @p flags is set.
- *
- * @param flags  g++ 2.95 in-charge flags; bit 0 deletes the object
+ * Calls ASYNCSYS_DeInit, clears the singleton gpAsyncSys and frees the FIFO buffers at +0x1C0, +0x1B0, +0x1A0 and
+ * +0x190 (the delete when bit 0 of the in-charge flags is set is g++'s).
  */
-extern "C" void cAsyncSys__cAsyncSys(cAsyncSys* self, int flags)
+cAsyncSys::~cAsyncSys()
 {
-    self->mVtbl = (void**)cAsyncSys_vtbl;
-    cAsyncSys_ASYNCSYS_DeInit((self));
+    ASYNCSYS_DeInit();
     gpAsyncSys = 0;
-    if (self->mMainMemFlags.Array != 0) {
-        cMemMan_free(self->mMainMemFlags.Array);
+    if (mMainMemFlags.Array != 0) {
+        cMemMan_free(mMainMemFlags.Array);
     }
-    if (self->mMemType.Array != 0) {
-        cMemMan_free(self->mMemType.Array);
+    if (mMemType.Array != 0) {
+        cMemMan_free(mMemType.Array);
     }
-    if (self->mFilenameIndex.Array != 0) {
-        cMemMan_free(self->mFilenameIndex.Array);
+    if (mFilenameIndex.Array != 0) {
+        cMemMan_free(mFilenameIndex.Array);
     }
-    if (self->mUserHandle.Array != 0) {
-        cMemMan_free(self->mUserHandle.Array);
-    }
-    if (flags & 1) {
-        operator_delete((int*)self);
+    if (mUserHandle.Array != 0) {
+        cMemMan_free(mUserHandle.Array);
     }
 }
 #endif

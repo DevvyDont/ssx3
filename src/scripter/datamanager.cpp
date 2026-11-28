@@ -20,8 +20,6 @@ INCLUDE_ASM("scripter/datamanager", cDataManager_cDataManager);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-void cDataManager_AddToEmptyInstanceList(void* self, void* node);
-extern char cDataManager_vtbl[];
 extern const char str_tDataInstanceInfo[];
 
 
@@ -29,48 +27,34 @@ extern const char str_tDataInstanceInfo[];
 /**
  * Constructs a data manager with a pool of data-instance records, all placed on the empty list.
  *
- * @param flags  memory flags for the record pool ("tDataInstanceInfo")
- * @param count  number of instance records (On Tour maxDataInstances)
- * @return @p self
+ * @param memFlags  memory flags for the record pool ("tDataInstanceInfo")
+ * @param maxDataInstances  number of instance records
  */
-extern "C" cDataManager* cDataManager_cDataManager(cDataManager* self, int flags, int count)
+cDataManager::cDataManager(int memFlags, int maxDataInstances)
 {
-    self->mVtbl = (void**)cDataManager_vtbl;
-    self->mMaxDataInstances = count;
-    self->mpDataInstanceHeap =
-        (tDataInstanceInfo*)operator_new_tag(count * sizeof(tDataInstanceInfo), str_tDataInstanceInfo, flags, 0);
-    self->mpEmptyDataInstanceList = 0;
-    for (int i = 0; i < count; i++) {
-        self->AddToEmptyInstanceList(&(self->mpDataInstanceHeap)[i]);
+    mMaxDataInstances = maxDataInstances;
+    mpDataInstanceHeap = (tDataInstanceInfo*)operator_new_tag(maxDataInstances * sizeof(tDataInstanceInfo),
+                                                              str_tDataInstanceInfo, memFlags, 0);
+    mpEmptyDataInstanceList = 0;
+    for (int i = 0; i < maxDataInstances; i++) {
+        AddToEmptyInstanceList(&mpDataInstanceHeap[i]);
     }
-    return self;
 }
 #endif
 
 //100%
-INCLUDE_ASM("scripter/datamanager", cDataManager__cDataManager);
+INCLUDE_ASM("scripter/datamanager", _$_12cDataManager);
 #ifdef SKIP_ASM
 void cMemMan_free(void*);
-void operator_delete(int* ptr);
-extern char cDataManager_vtbl[];
 
 /**
- * Destroys the data manager.
- *
- * Restores cDataManager_vtbl (its vptr is at +0xC), frees the instance heap at +0x4 with cMemMan_free() when there is
- * one, and frees the object with operator_delete() when bit 0 of @p flags is set.
- *
- * @param flags  the destructor flags (bit 0: free the memory)
+ * Destroys the data manager: frees the instance heap (+0x4) with cMemMan_free() when there is one.
  */
-extern "C" void cDataManager__cDataManager(cDataManager* self, int flags)
+cDataManager::~cDataManager()
 {
-    self->mVtbl = (void**)cDataManager_vtbl;
-    void* instanceHeap = self->mpDataInstanceHeap;
+    void* instanceHeap = mpDataInstanceHeap;
     if (instanceHeap != 0) {
         cMemMan_free(instanceHeap);
-    }
-    if (flags & 1) {
-        operator_delete((int*)self);
     }
 }
 #endif
@@ -102,7 +86,7 @@ extern int REALabortflag[];
  * @param size  its size in bytes
  * @return the instance record (the data handle)
  */
-tDataInstanceInfo* cDataManager::AttachData(int pName, void* data, int size)
+tDataInstanceInfo* cDataManager::AttachData(const char* pName, void* data, int size)
 {
     tDataInstanceInfo* n = (tDataInstanceInfo*)GetEmptyInstance();
     int saved = REALabortflag[0];
@@ -113,14 +97,10 @@ tDataInstanceInfo* cDataManager::AttachData(int pName, void* data, int size)
     int big = BIG_sizeofheader(data);
     REALabortflag[0] = saved;
     if (big != 0) {
-        sVEntry<void(void*, int, void*, int, void*, void*)>* vt = (sVEntry<void(void*, int, void*, int, void*,
-                void*)>*)mVtbl;
-        vt[4].fn(vthis(this, vt[4]), pName, data, size, n, &n->pUserData2);
+        OnAttachDataBigFile(pName, data, size, n->pUserData1, n->pUserData2);
         AttachDataFromBigfile((char*)data, n);
     } else {
-        sVEntry<void(void*, int, void*, int, void*, void*)>* vt = (sVEntry<void(void*, int, void*, int, void*,
-                void*)>*)mVtbl;
-        vt[2].fn(vthis(this, vt[2]), pName, data, size, n, &n->pUserData2);
+        OnAttachData(pName, data, size, n->pUserData1, n->pUserData2);
     }
     return n;
 }
@@ -131,10 +111,6 @@ INCLUDE_ASM("scripter/datamanager", cDataManager_DetachData);
 #ifdef SKIP_ASM
 void cDataManager_AddToEmptyInstanceList(void* self, void* node);
 
-
-// A detach hook's vtable slot: OnDetachData (slot 3) / OnDetachDataBigFile (slot 5) get the record's pData, dataSize,
-// pUserData1 and pUserData2.
-typedef sVEntry<void(void*, void*, int, void*, void*)> tDetachHookSlot;
 
 // PORT: the unit declares cDataManager_DetachData as returning void; it really returns the entry's key.
 
@@ -154,16 +130,13 @@ void* cDataManager::DetachData(tDataInstanceInfo* entry)
         tDataInstanceInfo* n = first;
         do {
             tDataInstanceInfo* next = n->pNext;
-            tDetachHookSlot* vt = (tDetachHookSlot*)mVtbl;
-            vt[3].fn(vthis(this, vt[3]), n->pData, n->dataSize, n->pUserData1, n->pUserData2); // OnDetachData
+            OnDetachData(n->pData, n->dataSize, n->pUserData1, n->pUserData2);
             AddToEmptyInstanceList(n);
             n = next;
         } while (n != 0);
-        tDetachHookSlot* vt = (tDetachHookSlot*)mVtbl;
-        vt[5].fn(vthis(this, vt[5]), entry->pData, entry->dataSize, entry->pUserData1, entry->pUserData2);
+        OnDetachDataBigFile(entry->pData, entry->dataSize, entry->pUserData1, entry->pUserData2);
     } else {
-        tDetachHookSlot* vt = (tDetachHookSlot*)mVtbl;
-        vt[3].fn(vthis(this, vt[3]), entry->pData, entry->dataSize, entry->pUserData1, entry->pUserData2);
+        OnDetachData(entry->pData, entry->dataSize, entry->pUserData1, entry->pUserData2);
     }
     void* data = entry->pData;
     AddToEmptyInstanceList(entry);
@@ -271,9 +244,7 @@ tDataInstanceInfo* cDataManager::AttachDataFromBigfile(char* big, tDataInstanceI
             n->dataSize = ent[1];
             prev->pNext = n;
             prev = n;
-            sVEntry<void(void*, char*, char*, int, void*, void*)>* vt = (sVEntry<void(void*, char*, char*, int, void*,
-                    void*)>*)mVtbl;
-            vt[2].fn(vthis(this, vt[2]), name, sub, ent[1], prev, &prev->pUserData2);
+            OnAttachData(name, sub, ent[1], prev->pUserData1, prev->pUserData2);
         }
         name = BIG_locateentryz(big, 0, i++, &ent[0], 0);
     }
@@ -2266,6 +2237,9 @@ INCLUDE_ASM("scripter/datamanager", cSSXScriptEngine_cSSXScriptEngine);
 #ifdef SKIP_ASM
 extern "C" void cBXScriptEngine_cBXScriptEngine(void* self);
 extern "C" void cVidEngine_cVidEngine(void* self);
+// cDataManager::cDataManager(memFlags, maxDataInstances), called on the base in place
+extern "C" cDataManager* cDataManager_construct(void* self, int memFlags, int maxDataInstances)
+    __asm__("cDataManager_cDataManager");
 extern "C" void cScriptObjCameraManager_cScriptObjCameraManager(void* self);
 extern "C" void cScriptObjGS_cScriptObjGS(void* self);
 extern "C" void cScriptObjEvent_cScriptObjEvent(void* self);
@@ -2298,7 +2272,7 @@ extern "C" cSSXScriptEngine* cSSXScriptEngine_cSSXScriptEngine(cSSXScriptEngine*
 {
     cBXScriptEngine_cBXScriptEngine(self);
     cVidEngine_cVidEngine(&self->mpPlayer);
-    cDataManager_cDataManager((cDataManager*)(&self->mMaxDataInstances), 0, 0x100);
+    cDataManager_construct((cDataManager*)(&self->mMaxDataInstances), 0, 0x100);
     self->mInSeqCommVtbl = cSSXScriptEngine_cInSeqComm_vtbl;
     self->mVidEngineVtbl = cSSXScriptEngine_cVidEngine_vtbl;
     self->mDataManagerVtbl = cSSXScriptEngine_cDataManager_vtbl;
@@ -2348,9 +2322,9 @@ extern "C" void cSSXScriptEngine_DeInitOnce(cSSXScriptEngine* self);
 extern "C" void cScriptSoundBankManager__cScriptSoundBankManager(void* self, int flags);
 extern "C" void cScriptAnimBankManager__cScriptAnimBankManager(void* self, int flags);
 extern "C" void cScriptObject__cScriptObject(void* self, int flags) __asm__("_$_13cScriptObject");
-extern "C" void cDataManager__cDataManager(cDataManager* self, int flags);
-extern "C" void cVidEngine__cVidEngine(void* self, int flags);
-extern "C" void cBXScriptEngine__cBXScriptEngine(void* self, int flags);
+extern "C" void cDataManager_destroy(void* self, int flags) __asm__("_$_12cDataManager");   // ~cDataManager()
+extern "C" void cVidEngine_destroy(void* self, int flags) __asm__("_$_10cVidEngine");   // ~cVidEngine()
+extern "C" void cBXScriptEngine_destroy(void* self, int flags) __asm__("_$_15cBXScriptEngine");   // ~cBXScriptEngine()
 
 
 /**
@@ -2389,9 +2363,9 @@ extern "C" void cSSXScriptEngine__cSSXScriptEngine(cSSXScriptEngine* self, int f
             }
         } while (0);
     }
-    cDataManager__cDataManager((cDataManager*)(&self->mMaxDataInstances), 0);
-    cVidEngine__cVidEngine(&self->mpPlayer, 0);
-    cBXScriptEngine__cBXScriptEngine(((char*)self), flags);
+    cDataManager_destroy((cDataManager*)(&self->mMaxDataInstances), 0);
+    cVidEngine_destroy(&self->mpPlayer, 0);
+    cBXScriptEngine_destroy(((char*)self), flags);
 }
 #endif
 

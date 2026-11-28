@@ -245,31 +245,20 @@ extern "C" void* cVidEngine_cVidEngine(cVidEngine* self)
     self->mNumPause = 0;
     self->mSavedDisplayFormat = 0;
     self->mRestoreCutSceneMode = 0;
-    self->mVtbl = (void**)cVidEngine_vtbl;
+    VPTR_OF(cVidEngine, self) = (void**)cVidEngine_vtbl;
     return ((void*)self);
 }
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scsndmgr", cVidEngine__cVidEngine);
+INCLUDE_ASM("scripter/scsndmgr", _$_10cVidEngine);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-extern "C" void cVidEngine_ResetVideoEngine(cVidEngine* self);
-extern char cVidEngine_vtbl[];
-
 /**
- * Destroys the video engine: restores its vtable (+0x18), resets it (cVidEngine_ResetVideoEngine) and frees the
- * object when bit 0 of @p flags is set.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * Destroys the video engine: resets it (ResetVideoEngine).
  */
-extern "C" void cVidEngine__cVidEngine(cVidEngine* self, int flags)
+cVidEngine::~cVidEngine()
 {
-    self->mVtbl = (void**)cVidEngine_vtbl;
-    self->ResetVideoEngine();
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
+    ResetVideoEngine();
 }
 #endif
 

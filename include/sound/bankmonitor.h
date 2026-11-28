@@ -21,9 +21,10 @@
 // its
 // virtual slot 1, MONITOR_Update).
 //
-// cSndPlayOpts is a real C++ class (`#pragma interface`: no unit emits its vtable; real virtual inheritance from
-// cSoundSys). cMonitor / cBankMonitor are still FLAT layouts, like main/game.h: every field at its retail offset,
-// bases written out inline, no C++ inheritance. Evidence tags:
+// cSndPlayOpts and cMonitor are real C++ classes (`#pragma interface`: no unit emits their vtables; real virtual
+// inheritance from cSoundSys). cBankMonitor is still a FLAT layout, like main/game.h: every field at its retail
+// offset, bases written out inline, no C++ inheritance (cBankManager embeds it as a member, so it can only become a
+// real cMonitor together with cBankManager and the classes built on it). Evidence tags:
 //   [R] retail constructors (cSndPlayOpts_cSndPlayOpts allocates each per-level array with operator new[](n, "<member
 //       name>"), cMonitor_cMonitor, cBankMonitor_cBankMonitor) and destructors;
 //   [P] the July 2003 preview's inline accessors (MONITOR_*, BANKMONITOR_*), carried to retail by
@@ -361,31 +362,8 @@ CHECK_OFFSET(cSndPlayOpts, mTwoPlayerSide, 0x084);
 CHECK_SIZE(cSndPlayOpts, 0x88 + sizeof(cSoundSys));
 __asm__("_vt$12cSndPlayOpts$9cSoundSys = cSndPlayOpts_cSoundSys_vtbl");   // the cSoundSys-in-cSndPlayOpts vtable
 
-struct cMonitor {
-    cSoundSys* mpVSoundSys;          // 0x000 [R] g++ 2.95 virtual-base pointer to cSoundSys (= this + 0x8DC in a
-                                     //       complete cMonitor); every ctor/dtor in the chain loads it to patch the
-                                     //       cSoundSys vptr
-    // --- cSndPlayOpts (non-virtual part 0x88; ctor cSndPlayOpts_cSndPlayOpts 0x2A9350; up to 4 nested option levels)
-    SNDPLAYOPTS mDefault;            // 0x004 [O]; [U] OPTS push copies it into mCurrent[++mInst] (cMusicSys_PlaySong)
-    volatile int mInst;              // 0x01C [O] (volatile); [R] ctor; [U] every OPTS_ access indexes the arrays below
-                                     //       with it
-    SNDPLAYOPTS* mCurrent;           // 0x020 [R] operator new[](0x60, "mCurrent") (4 levels)
-    const t4Vector* mPosition[4];    // 0x024 [O]; [U] BANKMONITOR_Create copies mPosition[mInst]
-    int* mPosStatic;                 // 0x034 [R] operator new[](0x10, "mPosStatic") (On Tour bool*: retail words)
-    int* mBaseVol;                   // 0x038 [R] operator new[](0x10, "mBaseVol")
-    float** mVolControl;             // 0x03C [R] operator new[](0x10, "mVolControl")
-    tSndCallback mCallback[4];       // 0x040 [O]; [P] OPTS_Callback stores mCallback[mInst] (sdl/sdr)
-    void** mPtr;                     // 0x060 [R] operator new[](0x10, "mPtr")
-    int* mViewport;                  // 0x064 [R] operator new[](0x10, "mViewport")
-    float* mVanish;                  // 0x068 [R] operator new[](0x10, "mVanish")
-    float* mRadius;                  // 0x06C [R] operator new[](0x10, "mRadius")
-    cDelayOpts* mDelay;              // 0x070 [R] operator new[](0x40, "mDelay")
-    int* mExternalVol;               // 0x074 [R] operator new[](0x10, "mExternalVol") (On Tour bool*); [P]
-                                     //       OPTS_ExternalVol
-    int* mMapToMaxVol;               // 0x078 [R] operator new[](0x10, "mMapToMaxVol")
-    int* mCloseOnEnd;                // 0x07C [R] operator new[](0x10, "mCloseOnEnd") (On Tour bool*)
-    int* mTwoPlayerPan;              // 0x080 [R] operator new[](0x10, "mTwoPlayerPan") (On Tour bool*)
-    int* mTwoPlayerSide;             // 0x084 [R] operator new[](0x10, "mTwoPlayerSide")
+struct cMonitor : cSndPlayOpts {
+    // 0x000 .. 0x087: cSndPlayOpts (its virtual-base pointer to cSoundSys is this + 0x8DC in a complete cMonitor)
     // --- cMonitor (On Tour: mCounter 0x8C .. mMonitorInstance 0x9C, 4 bytes later than retail)
     volatile int mCounter;           // 0x088 [P] MONITOR_Counter / MONITOR_Delta (preview 0x7C, seen); [R] ctor 0; [U]
                                      //       MONITOR_Update (cMonitor_MONITOR_Update) increments it unless paused
@@ -397,8 +375,12 @@ struct cMonitor {
     cMonitorInstance mMonitorInstance[48]; // 0x098 [O]; [R] ctor constructs 48 (cMonitorInstance_cMonitorInstance),
                                            //       dtor destroys them; [U]
                                            //       cMonitor_MONITOR_GetFreeInstance/cMonitor_MONITOR_Create/cMonitor_MONITOR_Destroy/cMonitor_MONITOR_DestroyAll/cMonitor_MONITOR_DestroyAll1
-    void** mVtbl;                    // 0x8D8 [R] cMonitor_vtbl (cMonitor ctor/dtor); cBankMonitor_vtbl in a
-                                     //       cBankMonitor (shared primary vptr)
+    // 0x8D8: g++ 2.95's vptr ([R] cMonitor_vtbl in the cMonitor ctor / dtor; cBankMonitor_vtbl in a cBankMonitor)
+
+    // The virtual in cMonitor_vtbl's slot 1 (the dtor overrides ~cSoundSys in cMonitor_cSoundSys_vtbl instead).
+    cMonitor(int audioMode) __asm__("cMonitor_cMonitor");
+    virtual void MONITOR_Update() __asm__("cMonitor_MONITOR_Update");   // 1
+    ~cMonitor();
 
     // Methods bound to their retail symbols by asm labels.
     void MONITOR_Pause() __asm__("cMonitor_MONITOR_Pause");
@@ -406,7 +388,6 @@ struct cMonitor {
     int MONITOR_Paused() __asm__("cMonitor_MONITOR_Paused");
     int MONITOR_Counter() __asm__("cMonitor_MONITOR_Counter");
     float MONITOR_Delta() __asm__("cMonitor_MONITOR_Delta");
-    void MONITOR_Update() __asm__("cMonitor_MONITOR_Update");
     int MONITOR_GetFreeInstance(int n) __asm__("cMonitor_MONITOR_GetFreeInstance");
     void MONITOR_Destroy(int idx) __asm__("cMonitor_MONITOR_Destroy");
     void MONITOR_DestroyAll() __asm__("cMonitor_MONITOR_DestroyAll");
@@ -492,32 +473,13 @@ CHECK_OFFSET(cMonitorInstance, mData3, 0x24);
 CHECK_OFFSET(cMonitorInstance, mData4, 0x28);
 CHECK_SIZE(cMonitorInstance, 0x2C);
 
-CHECK_OFFSET(cMonitor, mpVSoundSys, 0x000);
-CHECK_OFFSET(cMonitor, mDefault, 0x004);
-CHECK_OFFSET(cMonitor, mInst, 0x01C);
-CHECK_OFFSET(cMonitor, mCurrent, 0x020);
-CHECK_OFFSET(cMonitor, mPosition, 0x024);
-CHECK_OFFSET(cMonitor, mPosStatic, 0x034);
-CHECK_OFFSET(cMonitor, mBaseVol, 0x038);
-CHECK_OFFSET(cMonitor, mVolControl, 0x03C);
-CHECK_OFFSET(cMonitor, mCallback, 0x040);
-CHECK_OFFSET(cMonitor, mPtr, 0x060);
-CHECK_OFFSET(cMonitor, mViewport, 0x064);
-CHECK_OFFSET(cMonitor, mVanish, 0x068);
-CHECK_OFFSET(cMonitor, mRadius, 0x06C);
-CHECK_OFFSET(cMonitor, mDelay, 0x070);
-CHECK_OFFSET(cMonitor, mExternalVol, 0x074);
-CHECK_OFFSET(cMonitor, mMapToMaxVol, 0x078);
-CHECK_OFFSET(cMonitor, mCloseOnEnd, 0x07C);
-CHECK_OFFSET(cMonitor, mTwoPlayerPan, 0x080);
-CHECK_OFFSET(cMonitor, mTwoPlayerSide, 0x084);
 CHECK_OFFSET(cMonitor, mCounter, 0x088);
 CHECK_OFFSET(cMonitor, mLastCounter, 0x08C);
 CHECK_OFFSET(cMonitor, mReEntryCheck, 0x090);
 CHECK_OFFSET(cMonitor, mPaused, 0x094);
 CHECK_OFFSET(cMonitor, mMonitorInstance, 0x098);
-CHECK_OFFSET(cMonitor, mVtbl, 0x8D8);
-CHECK_SIZE(cMonitor, 0x8DC);
+CHECK_SIZE(cMonitor, 0x8DC + sizeof(cSoundSys));
+__asm__("_vt$8cMonitor = cMonitor_vtbl");   // g++'s name for the retail vtable
 
 CHECK_OFFSET(cBankMonitor, mpVSoundSys, 0x000);
 CHECK_OFFSET(cBankMonitor, mDefault, 0x004);

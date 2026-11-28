@@ -1,5 +1,6 @@
 #ifndef SCRIPTER_VIDENGINE_H
 #define SCRIPTER_VIDENGINE_H
+#pragma interface
 
 // cVidEngine: the script engine's full-motion-video player. It owns one cMoviePlayer while a NIS video is readied or
 // playing, pauses the game (pause state 10), the sound effects and the cut-scene letterbox for it, and undoes all of
@@ -11,11 +12,11 @@
 // which zeroes 0x0-0x14 and stores the vtable at 0x18; the next base (cDataManager) starts at 0x51C. No standalone
 // allocation exists. [O] On Tour's cVidEngine is 0x10 (two 1-byte bools, no saved-state words; its vptr is not in
 // the dump). No bases; the class declares virtuals (a virtual destructor only: _vt$10cVidEngine D_00482228 has one
-// slot, cVidEngine__cVidEngine), so the vptr follows its data at 0x18.
+// slot, ~cVidEngine), so the vptr follows its data at 0x18.
 // The same fields are written out inline in scripter/ssxscriptengine.h (cSSXScriptEngine + 0x500).
 //
-// A FLAT layout: every field at its retail offset, no C++ inheritance or virtuals.
-// Tags: [R] cVidEngine_cVidEngine / cVidEngine_ReadyVideo; [P] the July 2003 preview (IsVideoEngineBusy lw 0x0,
+// A real C++ class (`#pragma interface`: no unit emits its vtable; the equate after the class binds g++'s name to the
+// retail table). Tags: [R] cVidEngine_cVidEngine / cVidEngine_ReadyVideo; [P] the July 2003 preview (IsVideoEngineBusy lw 0x0,
 // IsVideoEnginePlaying lw 0x4; its destructor stores the vptr at 0x10: the preview class has no 0x10 / 0x14 words,
 // retail
 // added them, tools/layout_xlate.py "0x10 -> 0x18"); [U] how retail code uses the field; [O] On Tour's DWARF.
@@ -42,8 +43,10 @@ struct cVidEngine {
     int mRestoreCutSceneMode;   // 0x14 [U] cVidEngine_PlayVideo sets 1 when the cut-scene transition manager's state
                                 //      (+0x10) is neither 0 nor 2, then forces regular mode; ResetVideoEngine clears it
                                 //      and calls cCutSceneTransitionMan_ForceToCutSceneMode
-    void** mVtbl;               // 0x18 [R] cVidEngine_cVidEngine and cVidEngine__cVidEngine store cVidEngine_vtbl
-                                //      (D_00482228); cSSXScriptEngine overwrites it with cSSXScriptEngine_cVidEngine_vtbl; [P] preview 0x10
+    // 0x18: g++ 2.95's vptr ([R] cVidEngine_cVidEngine and ~cVidEngine store cVidEngine_vtbl (D_00482228);
+    //       cSSXScriptEngine overwrites it with cSSXScriptEngine_cVidEngine_vtbl; [P] preview 0x10)
+
+    virtual ~cVidEngine();   // 1 (cVidEngine_vtbl's only slot)
 
     // Methods bound to their retail symbols by asm labels.
     int IsVideoEnginePlaying() __asm__("cVidEngine_IsVideoEnginePlaying");
@@ -61,7 +64,8 @@ CHECK_OFFSET(cVidEngine, mFrameUpdated, 0x08);
 CHECK_OFFSET(cVidEngine, mNumPause, 0x0C);
 CHECK_OFFSET(cVidEngine, mSavedDisplayFormat, 0x10);
 CHECK_OFFSET(cVidEngine, mRestoreCutSceneMode, 0x14);
-CHECK_OFFSET(cVidEngine, mVtbl, 0x18);
 CHECK_SIZE(cVidEngine, 0x1C);
+
+__asm__("_vt$10cVidEngine = cVidEngine_vtbl");   // g++'s name for the retail vtable
 
 #endif /* SCRIPTER_VIDENGINE_H */

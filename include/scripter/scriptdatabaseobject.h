@@ -1,11 +1,13 @@
 #ifndef SCRIPTER_SCRIPTDATABASEOBJECT_H
 #define SCRIPTER_SCRIPTDATABASEOBJECT_H
+#pragma interface
 
 // cScriptDatabaseObject: the script engine's object and entity database (scripter/ssxscriptengine): 20 script objects
 // and 30 entity records, each reserved / used / freed per player. Methods: AddObject, AddEntity, GetObject, the Mark*
 // reservation calls, IsObjInUseByPlayer, IsEntityInUseByPlayer.
 //
-// Size 0x2AC (On Tour's). A FLAT layout, like main/game.h: member names, order and offsets are EA's, from SSX On Tour's
+// Size 0x2AC (On Tour's). A real C++ class (`#pragma interface`: no unit emits its vtable; the equate after the class
+// binds g++'s name to the retail table): member names, order and offsets are EA's, from SSX On Tour's
 // PSP DWARF ([O]), and every retail access through `this` in the methods falls on a member start
 // (tools/gen/self_offsets.py). Members of class type are byte arrays (type in the comment). g++ 2.95 puts the class's
 // vptr after its own data: 0x2A8 ([R] the dtor stores cScriptDatabaseObject_vtbl there; RemoveObjectAll and the
@@ -47,11 +49,16 @@ struct cScriptDatabaseObject {
     cScriptObject* mpObjectDatabase[20]; // 0x000 [O]
     tScriptEntityRecord mEntityDatabase[30]; // 0x050 [O] tScriptEntityRecord[30] {pEntity, objID, playerID, relation,
                                          //       reservedPlayerID}
-    void** mVtbl;                        // 0x2A8 [R] cScriptDatabaseObject_vtbl
+    // 0x2A8: g++ 2.95's vptr ([R] cScriptDatabaseObject_vtbl)
+
+    cScriptDatabaseObject() __asm__("cScriptDatabaseObject_cScriptDatabaseObject");
+    // The virtuals in cScriptDatabaseObject_vtbl's slot order (cSSXScriptEngine overrides slots 2-4).
+    virtual ~cScriptDatabaseObject();                                                               // 1
+    virtual int AddObject(void* scriptObject) __asm__("cScriptDatabaseObject_AddObject");          // 2
+    virtual bool RemoveObject(int idx) __asm__("cScriptDatabaseObject_RemoveObject");              // 3
+    virtual bool IsObjInUseByPlayer(int idx, int val) __asm__("cScriptDatabaseObject_IsObjInUseByPlayer"); // 4
 
     // Methods bound to their retail symbols by asm labels.
-    int AddObject(void* scriptObject) __asm__("cScriptDatabaseObject_AddObject");
-    bool RemoveObject(int idx) __asm__("cScriptDatabaseObject_RemoveObject");
     void RemoveObjectAll() __asm__("cScriptDatabaseObject_RemoveObjectAll");
     void MarkObjectAsReserved(int idx, int val) __asm__("cScriptDatabaseObject_MarkObjectAsReserved");
     void MarkObjectAsUnreserved(int idx) __asm__("cScriptDatabaseObject_MarkObjectAsUnreserved");
@@ -66,12 +73,12 @@ struct cScriptDatabaseObject {
     void MarkEntityAsUnreserved(void* entity) __asm__("cScriptDatabaseObject_MarkEntityAsUnreserved");
     int GetAvailableEntities(int key, cScriptEntity** out,
             int max) __asm__("cScriptDatabaseObject_GetAvailableEntities");
-    bool IsObjInUseByPlayer(int idx, int val) __asm__("cScriptDatabaseObject_IsObjInUseByPlayer");
 };
 
 CHECK_OFFSET(cScriptDatabaseObject, mpObjectDatabase, 0x000);
 CHECK_OFFSET(cScriptDatabaseObject, mEntityDatabase, 0x050);
-CHECK_OFFSET(cScriptDatabaseObject, mVtbl, 0x2A8);
 CHECK_SIZE(cScriptDatabaseObject, 0x2AC);
+
+__asm__("_vt$21cScriptDatabaseObject = cScriptDatabaseObject_vtbl");   // g++'s name for the retail vtable
 
 #endif

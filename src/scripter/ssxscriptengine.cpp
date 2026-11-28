@@ -1595,7 +1595,7 @@ extern "C" int cScriptObjCameraManager_SetTransitionObject(cScriptObjCameraManag
  */
 int cSSXScriptEngine::AddObject(cScriptObject* obj)
 {
-    int result = ((cScriptDatabaseObject*)(this))->AddObject(obj);
+    int result = ((cScriptDatabaseObject*)(this))->cScriptDatabaseObject::AddObject(obj);
     if (obj->mObjType == keScriptObjectType_Camera) {
         cScriptObjCamera* camera = (cScriptObjCamera*)obj;
         mObjectCameraManager[camera->mViewIndex].AddCameraObject(camera);
@@ -1632,7 +1632,7 @@ void cSSXScriptEngine::RemoveObject(int idx)
         cScriptObjTransition* transition = (cScriptObjTransition*)obj;
         mObjectCameraManager[transition->GetViewIndex()].SetTransitionObject(0);
     }
-    ((cScriptDatabaseObject*)(this))->RemoveObject(idx);
+    ((cScriptDatabaseObject*)(this))->cScriptDatabaseObject::RemoveObject(idx);
 }
 #endif
 
@@ -4131,31 +4131,19 @@ extern "C" void* cScriptDatabaseObject_cScriptDatabaseObject(cScriptDatabaseObje
 #endif
 
 //100%
-INCLUDE_ASM("scripter/ssxscriptengine", cScriptDatabaseObject__cScriptDatabaseObject);
+INCLUDE_ASM("scripter/ssxscriptengine", _$_21cScriptDatabaseObject);
 #ifdef SKIP_ASM
-extern "C" void cScriptDatabaseObject_RemoveObjectAll(cScriptDatabaseObject* self);
-void operator_delete(int*);
-extern char cScriptDatabaseObject_vtbl[];
 extern cScriptDatabaseObject* cScriptDatabaseObject_mpDatabaseObject;
 
 /**
- * Destroys the script database: removes every registered object and clears the global database pointer.
- *
- * Restores the cScriptDatabaseObject vtable (cScriptDatabaseObject_vtbl) at +0x2A8, calls
- * cScriptDatabaseObject_RemoveObjectAll() and zeroes cScriptDatabaseObject_mpDatabaseObject (On Tour
- * cScriptDatabaseObject::mpDatabaseObject, the object cScriptDatabaseObject_GetDatabaseObject returns), then frees the
- * object when asked. cBXScriptEngine__cBXScriptEngine chains to it.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * Destroys the script database: removes every registered object (RemoveObjectAll) and clears the global database
+ * pointer cScriptDatabaseObject_mpDatabaseObject (On Tour cScriptDatabaseObject::mpDatabaseObject, the object
+ * cScriptDatabaseObject_GetDatabaseObject returns). ~cBXScriptEngine chains to it.
  */
-extern "C" void cScriptDatabaseObject__cScriptDatabaseObject(cScriptDatabaseObject* self, int flags)
+cScriptDatabaseObject::~cScriptDatabaseObject()
 {
-    self->mVtbl = (void**)cScriptDatabaseObject_vtbl;
-    self->RemoveObjectAll();
+    RemoveObjectAll();
     cScriptDatabaseObject_mpDatabaseObject = 0;
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
 }
 #endif
 
@@ -4271,8 +4259,7 @@ void cScriptDatabaseObject::RemoveObjectAll()
     int i;
     for (i = 0; i < 20; i++) {
         if (mpObjectDatabase[i] != 0) {
-            sVEntry<int(void*, int)>* vt = (sVEntry<int(void*, int)>*)mVtbl;
-            vt[3].fn(vthis(this, vt[3]), i);
+            RemoveObject(i);
         }
     }
 }
@@ -4522,12 +4509,9 @@ INCLUDE_ASM("scripter/ssxscriptengine", cScriptDatabaseObject_MarkEntityAsUsed);
  */
 void cScriptDatabaseObject::MarkEntityAsUsed(cScriptEntity* key, int value)
 {
-    sVEntry<int(void*, int, int)>* vt = (sVEntry<int(void*, int, int)>*)mVtbl;
     tScriptEntityRecord* record = &mEntityDatabase[key->mDBID];
-    if (vt[4].fn(vthis(this, vt[4]), record->objID, value) == 0) {
-        cScriptObject* obj = mpObjectDatabase[record->objID];
-        sVEntry<void(void*, int)>* vt2 = (sVEntry<void(void*, int)>*)VPTR_OF(cScriptObject, obj);
-        vt2[4].fn(vthis(obj, vt2[4]), value);
+    if (!IsObjInUseByPlayer(record->objID, value)) {
+        mpObjectDatabase[record->objID]->OnStartObjectUse(value);
     }
     record->playerID = value;
     record->relation = keScriptEntityRelation_InUse;
@@ -4552,11 +4536,8 @@ void cScriptDatabaseObject::MarkEntityAsFree(cScriptEntity* key)
     int old = record->playerID;
     record->playerID = -1;
     record->relation = keScriptEntityRelation_None;
-    sVEntry<int(void*, int, int)>* vt = (sVEntry<int(void*, int, int)>*)mVtbl;
-    if (vt[4].fn(vthis(this, vt[4]), record->objID, old) == 0) {
-        cScriptObject* obj = mpObjectDatabase[record->objID];
-        sVEntry<void(void*, int)>* vt2 = (sVEntry<void(void*, int)>*)VPTR_OF(cScriptObject, obj);
-        vt2[5].fn(vthis(obj, vt2[5]), old);
+    if (!IsObjInUseByPlayer(record->objID, old)) {
+        mpObjectDatabase[record->objID]->OnEndObjectUse(old);
     }
 }
 #endif
@@ -6829,54 +6810,33 @@ void cScriptObjCameraManager::DoCameraTransition(tSSXFrameCameraManager* frame, 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cBXScriptEngine_cBXScriptEngine);
 #ifdef SKIP_ASM
-extern "C" void* cScriptDatabaseObject_cScriptDatabaseObject(cScriptDatabaseObject* self);
-extern "C" void cBXScriptEngine_ResetInstVars(void* self);
-extern char cBXScriptEngine_cInSeqComm_vtbl[];
-extern char cBXScriptEngine_vtbl[];
 extern void* cBXScriptEngine_mpScriptEngine;
 
 /**
  * Constructs the base script engine: database part, vtables, global instance pointer, empty script database.
- *
- * @return @p self
  */
-extern "C" void* cBXScriptEngine_cBXScriptEngine(cBXScriptEngine* self)
+cBXScriptEngine::cBXScriptEngine()
 {
-    cScriptDatabaseObject_cScriptDatabaseObject((cScriptDatabaseObject*)self);
-    self->mInSeqCommVtbl = (void**)cBXScriptEngine_cInSeqComm_vtbl;
-    self->mVtbl = (void**)cBXScriptEngine_vtbl;
-    cBXScriptEngine_mpScriptEngine = ((void*)self);
-    self->mpScriptDatabase = 0;
-    self->mScriptDatabaseSize = 0;
-    cBXScriptEngine_ResetInstVars(self);
-    return ((void*)self);
+    cBXScriptEngine_mpScriptEngine = this;
+    mpScriptDatabase = 0;
+    mScriptDatabaseSize = 0;
+    ResetInstVars();
 }
 #endif
 
 //100%
-INCLUDE_ASM("scripter/ssxscriptengine", cBXScriptEngine__cBXScriptEngine);
+INCLUDE_ASM("scripter/ssxscriptengine", _$_15cBXScriptEngine);
 #ifdef SKIP_ASM
-extern "C" void cScriptDatabaseObject__cScriptDatabaseObject(cScriptDatabaseObject* self, int flags);
-extern "C" void cBXScriptEngine_PurgeBXEngine(void* self);
-extern char cBXScriptEngine_cInSeqComm_vtbl[];
-extern char cBXScriptEngine_vtbl[];
 extern void* cBXScriptEngine_mpScriptEngine;
 
 /**
- * Destroys the base script engine: restores its vtables, purges it and clears the global instance pointer.
- *
- * Then runs the database destructor (cScriptDatabaseObject__cScriptDatabaseObject), which frees the object when asked
- * to.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * Destroys the base script engine: purges it and clears the global instance pointer; the database base's destructor
+ * then runs (and frees the object when asked to).
  */
-extern "C" void cBXScriptEngine__cBXScriptEngine(cBXScriptEngine* self, int flags)
+cBXScriptEngine::~cBXScriptEngine()
 {
-    self->mInSeqCommVtbl = (void**)cBXScriptEngine_cInSeqComm_vtbl;
-    self->mVtbl = (void**)cBXScriptEngine_vtbl;
-    cBXScriptEngine_PurgeBXEngine(self);
+    PurgeBXEngine();
     cBXScriptEngine_mpScriptEngine = 0;
-    cScriptDatabaseObject__cScriptDatabaseObject((cScriptDatabaseObject*)self, flags);
 }
 #endif
 

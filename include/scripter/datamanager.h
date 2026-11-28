@@ -1,5 +1,6 @@
 #ifndef SCRIPTER_DATAMANAGER_H
 #define SCRIPTER_DATAMANAGER_H
+#pragma interface
 
 // cDataManager: a pool of attached-data records (tDataInstanceInfo). AttachData registers a loaded block (and, for a
 // BIG archive, every member of it, chained through pNext) and calls the virtual OnAttachData / OnAttachDataBigFile
@@ -14,8 +15,8 @@
 // OnAttachData__12cDataManagerPCcPviRPvT4 ...).
 // The same fields are written out inline in scripter/ssxscriptengine.h (cSSXScriptEngine + 0x51C).
 //
-// A FLAT layout: every field at its retail offset, no C++ inheritance or virtuals.
-// Tags: [R] cDataManager_cDataManager; [U] how retail code uses the field; [O] On Tour's DWARF.
+// A real C++ class (`#pragma interface`: no unit emits its vtable; the equate after the class binds g++'s name to the
+// retail table). Tags: [R] cDataManager_cDataManager; [U] how retail code uses the field; [O] On Tour's DWARF.
 
 #include "layout.h"
 
@@ -49,12 +50,25 @@ struct cDataManager {
                                                 //      [U] the destructor frees it, DetachAll walks it
     tDataInstanceInfo* mpEmptyDataInstanceList; // 0x8 [O]; [R] 0, then every record pushed (AddToEmptyInstanceList);
                                                 //      [U] GetEmptyInstance pops (no empty check)
-    void** mVtbl;                               // 0xC [R] the ctor and destructor store cDataManager_vtbl (D_004825A0);
-                                                //      [U] AttachData calls slot 2 / 4, DetachData slot 3 / 5,
-                                                //      AttachDataFromBigfile slot 2
+    // 0xC: g++ 2.95's vptr ([R] the ctor and destructor store cDataManager_vtbl (D_004825A0); [U] AttachData calls
+    //      slot 2 / 4, DetachData slot 3 / 5, AttachDataFromBigfile slot 2)
+
+    cDataManager(int memFlags, int maxDataInstances) __asm__("cDataManager_cDataManager");
+    // The virtuals in cDataManager_vtbl's slot order; the hooks' parameters are the preview's
+    // (OnAttachData__12cDataManagerPCcPviRPvT4) and On Tour's. The base hooks do nothing
+    // (scripter/all_in_one_scripter).
+    virtual ~cDataManager();                                                                     // 1
+    virtual void OnAttachData(const char* pName, void* pData, int dataSize, void*& pUserData1, void*& pUserData2)
+        __asm__("cDataManager_OnAttachData");                                                        // 2
+    virtual void OnDetachData(void* pData, int dataSize, void* pUserData1, void* pUserData2)
+        __asm__("cDataManager_OnDetachData");                                                        // 3
+    virtual void OnAttachDataBigFile(const char* pName, void* pData, int dataSize, void*& pUserData1,
+                                     void*& pUserData2) __asm__("cDataManager_OnAttachDataBigFile");  // 4
+    virtual void OnDetachDataBigFile(void* pData, int dataSize, void* pUserData1, void* pUserData2)
+        __asm__("cDataManager_OnDetachDataBigFile");                                                 // 5
 
     // Methods bound to their retail symbols by asm labels.
-    tDataInstanceInfo* AttachData(int pName, void* data, int size) __asm__("cDataManager_AttachData");
+    tDataInstanceInfo* AttachData(const char* pName, void* data, int size) __asm__("cDataManager_AttachData");
     void DetachAll() __asm__("cDataManager_DetachAll");
     const void* GetData(tDataInstanceInfo* dataHandle) __asm__("cDataManager_GetData");
     void GetDataUserData(tDataInstanceInfo* dataHandle, void** out0, void** out1)
@@ -69,7 +83,8 @@ struct cDataManager {
 CHECK_OFFSET(cDataManager, mMaxDataInstances, 0x0);
 CHECK_OFFSET(cDataManager, mpDataInstanceHeap, 0x4);
 CHECK_OFFSET(cDataManager, mpEmptyDataInstanceList, 0x8);
-CHECK_OFFSET(cDataManager, mVtbl, 0xC);
 CHECK_SIZE(cDataManager, 0x10);
+
+__asm__("_vt$12cDataManager = cDataManager_vtbl");   // g++'s name for the retail vtable
 
 #endif /* SCRIPTER_DATAMANAGER_H */

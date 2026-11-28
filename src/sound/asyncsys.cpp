@@ -104,8 +104,7 @@ void cAsyncSys::ASYNCSYS_StartLoad()
         return;
     }
     asyncSys->mBusy = 1;
-    sVEntry<void(void*, int)>* vtBegin = (sVEntry<void(void*, int)>*)asyncSys->mVtbl;
-    vtBegin[2].fn(vthis(this, vtBegin[2]), userHandleQueue->Array[userHandleQueue->Tail]);
+    ASYNCSYS_OnBeginAsyncLoad(userHandleQueue->Array[userHandleQueue->Tail]);
     int kind;
     {
         cCircBuffer* peekQueue = (&asyncSys->mMemType);
@@ -151,7 +150,8 @@ void cAsyncSys::ASYNCSYS_StartLoad()
         char* name = asyncSys->mFilename[idx];
         int allocHandle, allocFlags;
         // PORT: g++ 2.95 virtual calls (vptr at 0x1D4) written out by hand: delta + saved &pfn, args evaluated after.
-        sVEntry<void*(void*, int, int, int)>* vt = ((sVEntry<void*(void*, int, int, int)>*)asyncSys->mVtbl);
+        sVEntry<void*(void*, int, int, int)>* vt =
+            ((sVEntry<void*(void*, int, int, int)>*)VPTR_OF(cAsyncSys, asyncSys));
         void* thisp = vthis(asyncSys, vt[3]);
         void* (**pf)(void*, int, int, int) = &vt[3].fn;
         if ((*(&asyncSys->mUserHandle)).Head == (*(&asyncSys->mUserHandle)).Tail) {
@@ -166,7 +166,7 @@ void cAsyncSys::ASYNCSYS_StartLoad()
             allocFlags = flagQueue->Array[flagQueue->Tail];
         }
         void* allocBuffer = (*pf)(thisp, allocHandle, -1, allocFlags);
-        sVEntry<int(void*, int)>* vt2 = ((sVEntry<int(void*, int)>*)asyncSys->mVtbl);
+        sVEntry<int(void*, int)>* vt2 = ((sVEntry<int(void*, int)>*)VPTR_OF(cAsyncSys, asyncSys));
         void* thisp2 = vthis(asyncSys, vt2[4]);
         int (**pf2)(void*, int) = &vt2[4].fn;
         int sizeHandle;
@@ -494,7 +494,7 @@ void cAsyncSys::ASYNCSYS_Update()
                 if (SNDbankadd(&mHandle, buf) != kSNDBANKADD_Uploaded) {
                     SNDbankremove(mHandle);
                     cCircBuffer* userHandleQueue = &mUserHandle;
-                    sVEntry<tAsyncMainMemAllocFn>* vt = (sVEntry<tAsyncMainMemAllocFn>*)mVtbl;
+                    sVEntry<tAsyncMainMemAllocFn>* vt = (sVEntry<tAsyncMainMemAllocFn>*)VPTR_OF(cAsyncSys, this);
                     void* thisp = vthis(this, vt[3]);
                     tAsyncMainMemAllocFn** pf = &vt[3].fn;
                     int allocHandle;
@@ -516,7 +516,7 @@ void cAsyncSys::ASYNCSYS_Update()
                     void* allocBuffer = (*pf)(thisp, allocHandle, n, allocFlags);
                     MEM_copy(allocBuffer, buf, size);
                     SNDbankadd(&mHandle, allocBuffer);
-                    sVEntry<tAsyncEndLoadFn>* vt2 = (sVEntry<tAsyncEndLoadFn>*)mVtbl;
+                    sVEntry<tAsyncEndLoadFn>* vt2 = (sVEntry<tAsyncEndLoadFn>*)VPTR_OF(cAsyncSys, this);
                     void* thisp2 = vthis(this, vt2[5]);
                     tAsyncEndLoadFn** pf2 = &vt2[5].fn;
                     int endHandle;
@@ -539,7 +539,7 @@ void cAsyncSys::ASYNCSYS_Update()
                     int id = SNDbankheadersize(mHandle);
                     cCircBuffer* userHandleQueue = &mUserHandle;
                     // PORT: g++ 2.95 virtual calls (vptr at 0x1D4) written out by hand: delta + saved &pfn, args evaluated after.
-                    sVEntry<tAsyncMainMemAllocFn>* vt = (sVEntry<tAsyncMainMemAllocFn>*)mVtbl;
+                    sVEntry<tAsyncMainMemAllocFn>* vt = (sVEntry<tAsyncMainMemAllocFn>*)VPTR_OF(cAsyncSys, this);
                     void* thisp = vthis(this, vt[3]);
                     tAsyncMainMemAllocFn** pf = &vt[3].fn;
                     int allocHandle;
@@ -559,7 +559,7 @@ void cAsyncSys::ASYNCSYS_Update()
                     }
                     void* allocBuffer = (*pf)(thisp, allocHandle, id, allocFlags);
                     SNDbankheadercopy(allocBuffer, mHandle);
-                    sVEntry<tAsyncEndLoadFn>* vt2 = (sVEntry<tAsyncEndLoadFn>*)mVtbl;
+                    sVEntry<tAsyncEndLoadFn>* vt2 = (sVEntry<tAsyncEndLoadFn>*)VPTR_OF(cAsyncSys, this);
                     void* thisp2 = vthis(this, vt2[5]);
                     tAsyncEndLoadFn** pf2 = &vt2[5].fn;
                     int endHandle;
@@ -581,7 +581,7 @@ void cAsyncSys::ASYNCSYS_Update()
                 }
             } else {
                 cCircBuffer* userHandleQueue = &mUserHandle;
-                sVEntry<tAsyncEndLoadFn>* vt2 = (sVEntry<tAsyncEndLoadFn>*)mVtbl;
+                sVEntry<tAsyncEndLoadFn>* vt2 = (sVEntry<tAsyncEndLoadFn>*)VPTR_OF(cAsyncSys, this);
                 void* thisp2 = vthis(this, vt2[5]);
                 tAsyncEndLoadFn** pf2 = &vt2[5].fn;
                 int endHandle;
@@ -642,7 +642,7 @@ void cAsyncSys::ASYNCSYS_Update()
             if (size > 0) {
                 SNDbankadd(&mHandle, buf);
                 cCircBuffer* userHandleQueue = &mUserHandle;
-                sVEntry<tAsyncEndLoadFn>* vt2 = (sVEntry<tAsyncEndLoadFn>*)mVtbl;
+                sVEntry<tAsyncEndLoadFn>* vt2 = (sVEntry<tAsyncEndLoadFn>*)VPTR_OF(cAsyncSys, this);
                 void* thisp2 = vthis(this, vt2[5]);
                 tAsyncEndLoadFn** pf2 = &vt2[5].fn;
                 int endHandle;
@@ -663,7 +663,7 @@ void cAsyncSys::ASYNCSYS_Update()
                 (*pf2)(thisp2, endHandle, mHandle, 0, mFilename[idx], buf, size);
             } else {
                 cCircBuffer* userHandleQueue = &mUserHandle;
-                sVEntry<tAsyncEndLoadFn>* vt2 = (sVEntry<tAsyncEndLoadFn>*)mVtbl;
+                sVEntry<tAsyncEndLoadFn>* vt2 = (sVEntry<tAsyncEndLoadFn>*)VPTR_OF(cAsyncSys, this);
                 void* thisp2 = vthis(this, vt2[5]);
                 tAsyncEndLoadFn** pf2 = &vt2[5].fn;
                 int endHandle;
@@ -732,7 +732,7 @@ INCLUDE_ASM("sound/asyncsys", cAsyncSys_ASYNCSYS_OnCurAsyncMainMemAlloc);
  */
 void cAsyncSys::ASYNCSYS_OnCurAsyncMainMemAlloc(int size)
 {
-    sVEntry<void(void*, int, int, int)>* vtEntry = &((sVEntry<void(void*, int, int, int)>*)mVtbl)[3];
+    sVEntry<void(void*, int, int, int)>* vtEntry = &((sVEntry<void(void*, int, int, int)>*)VPTR_OF(cAsyncSys, this))[3];
     void (**pf)(void*, int, int, int) = &vtEntry->fn;
     void* thisp = vthis(this, *vtEntry);
     cCircBuffer* handleQueue = &(*(&mUserHandle));

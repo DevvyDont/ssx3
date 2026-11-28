@@ -36,7 +36,7 @@ void cBXScriptEngine::SetupBXEngine(int scriptDatabaseSize, int maxUniqueAnimPla
 {
     mpInSeqHeap = (char*)operator_new_tag(heapSize, str_InSeqHeap, 0, 0);
     mpInSeq = (cInSeq*)__6cInSeqPvT1Uii(cMemMan_alloc(0x20, str_InSeq, 0, 0),
-        mpInSeqHeap, heapSize, maxUniqueAnimPlayers, (char*)&mInSeqCommVtbl);
+        mpInSeqHeap, heapSize, maxUniqueAnimPlayers, (cInSeqComm*)this);
     mScriptDatabaseSize = scriptDatabaseSize;
     mpScriptDatabase = (tBXScriptState*)operator_new_tag(scriptDatabaseSize * 8, str_BXScriptDatabase, 0, 0);
     for (int i = 0; i < mScriptDatabaseSize; i++) {
@@ -204,10 +204,7 @@ int cBXScriptEngine::RequestAnimationScript(int scriptIndex, void* pUserData)
         request->loadingScriptIndex = scriptIndex;
         request->state = keScriptRequestState_DataPending;
         request->loadPending = 1;
-        // vtable slot 7: OnDataUnavailable
-        sVEntry<int(void*, int)>* vtable = (sVEntry<int(void*, int)>*)mVtbl;
-        sVEntry<int(void*, int)>* vtableEntry = &vtable[7];
-        if (vtableEntry->fn(vthis(this, *vtableEntry), scriptIndex) == 0) {
+        if (!OnDataUnavailable(scriptIndex)) {
             request->state = keScriptRequestState_Reset;
             ResetRequest(request);
             return -1;
@@ -460,9 +457,7 @@ eScriptRequestState cBXScriptEngine::ReleaseRequest(int requestHandle)
         {
             tBXScriptState* loadingState = mpScriptDatabase + request->loadingScriptIndex;
             if (loadingState->pScriptData == 0) {
-                // vtable slot 8: OnPendingDataCancelled
-                sVEntry<void(void*, int)>* cancelVtable = (sVEntry<void(void*, int)>*)mVtbl;
-                cancelVtable[8].fn(vthis(this, cancelVtable[8]), request->loadingScriptIndex);
+                OnPendingDataCancelled(request->loadingScriptIndex);
             }
         }
         break;
@@ -476,9 +471,7 @@ eScriptRequestState cBXScriptEngine::ReleaseRequest(int requestHandle)
     case keScriptRequestState_Released:
         break;
     }
-    // vtable slot 12: OnReleaseRequest
-    sVEntry<void(void*, int, void*)>* releaseVtable = (sVEntry<void(void*, int, void*)>*)mVtbl;
-    releaseVtable[12].fn(vthis(this, releaseVtable[12]), requestHandle, request->pUserData);
+    OnReleaseRequest(requestHandle, request->pUserData);
     if (request->pPlayer != 0) {
         cScriptPlayerMain_SetUserData(request->pPlayer, 0);
         cInSeq_RecyclePlayer(mpInSeq, request->pPlayer->mID);
@@ -486,9 +479,7 @@ eScriptRequestState cBXScriptEngine::ReleaseRequest(int requestHandle)
     if (request->data.animFields.animScriptIndex >= 0) {
         tBXScriptState* scriptState = mpScriptDatabase + request->data.animFields.animScriptIndex;
         if (--scriptState->numLocks == 0) {
-            // vtable slot 9: OnScriptDataReleased
-            sVEntry<void(void*, int)>* releasedVtable = (sVEntry<void(void*, int)>*)mVtbl;
-            releasedVtable[9].fn(vthis(this, releasedVtable[9]), request->data.animFields.animScriptIndex);
+            OnScriptDataReleased(request->data.animFields.animScriptIndex);
         }
     }
     request->state = keScriptRequestState_Reset;
@@ -747,10 +738,7 @@ INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_OnInSeqPlay);
 void cBXScriptEngine::OnInSeqPlay(cScriptPlayerMain* pPlayer)
 {
     tScriptRequestInfo* request = (tScriptRequestInfo*)pPlayer->mpUserData;
-    // vtable slot 10: OnStartScript
-    sVEntry<void(void*, cScriptPlayerMain*, int, void*)>* vt =
-        (sVEntry<void(void*, cScriptPlayerMain*, int, void*)>*)mVtbl;
-    vt[10].fn(vthis(this, vt[10]), pPlayer, request->data.animFields.animScriptIndex, request->pUserData);
+    OnStartScript(pPlayer, request->data.animFields.animScriptIndex, request->pUserData);
     request->state = keScriptRequestState_Playing;
 }
 #endif
@@ -771,10 +759,7 @@ INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_OnInSeqStop);
 void cBXScriptEngine::OnInSeqStop(cScriptPlayerMain* pPlayer)
 {
     tScriptRequestInfo* request = (tScriptRequestInfo*)pPlayer->mpUserData;
-    // vtable slot 11: OnStopScript
-    sVEntry<void(void*, cScriptPlayerMain*, int, void*)>* vt =
-        (sVEntry<void(void*, cScriptPlayerMain*, int, void*)>*)mVtbl;
-    vt[11].fn(vthis(this, vt[11]), pPlayer, request->data.animFields.animScriptIndex, request->pUserData);
+    OnStopScript(pPlayer, request->data.animFields.animScriptIndex, request->pUserData);
     request->state = keScriptRequestState_Ready;
     if (request->purgeAfterPlay != 0) {
         ReleaseRequest(request->requestHandle);
@@ -798,7 +783,7 @@ extern "C" int cScriptDatabaseObject_GetAvailableEntities(void* self, int key, v
  * @param type  the entity type passed to the match test
  * @return the matching script entity, or 0
  */
-cScriptEntity* cBXScriptEngine::OnInSeqRequestEntityCommInterface(cScriptPlayerEntity* pEntity, int type)
+cInSeqCommEntity* cBXScriptEngine::OnInSeqRequestEntityCommInterface(cScriptPlayerEntity* pEntity, int type)
 {
     cScriptEntity* buf[30];
     cScriptEntity* found = 0;
@@ -813,7 +798,7 @@ cScriptEntity* cBXScriptEngine::OnInSeqRequestEntityCommInterface(cScriptPlayerE
             break;
         }
     }
-    return found;
+    return (cInSeqCommEntity*)found;
 }
 #endif
 
@@ -1473,9 +1458,7 @@ INCLUDE_ASM("scripter/bxscriptengine", cScriptObject_InitScriptObject);
 void cScriptObject::InitScriptObject()
 {
     cScriptDatabaseObject* database = (cScriptDatabaseObject*)cScriptDatabaseObject_GetDatabaseObject();
-    // vtable slot 2: AddObject
-    sVEntry<int(void*, cScriptObject*)>* vt = (sVEntry<int(void*, cScriptObject*)>*)database->mVtbl;
-    mObjID = vt[2].fn(vthis(database, vt[2]), this);
+    mObjID = database->AddObject(this);
 }
 #endif
 
@@ -1492,9 +1475,7 @@ INCLUDE_ASM("scripter/bxscriptengine", cScriptObject_DeInitScriptObject);
 void cScriptObject::DeInitScriptObject()
 {
     cScriptDatabaseObject* database = (cScriptDatabaseObject*)cScriptDatabaseObject_GetDatabaseObject();
-    // vtable slot 3: RemoveObject
-    sVEntry<int(void*, int)>* vt = (sVEntry<int(void*, int)>*)database->mVtbl;
-    vt[3].fn(vthis(database, vt[3]), mObjID);
+    database->RemoveObject(mObjID);
     mObjID = kScriptObjectID_None;
 }
 #endif

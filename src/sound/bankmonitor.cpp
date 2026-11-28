@@ -854,6 +854,7 @@ void cMonitorInstance::Disable()
 //100%
 INCLUDE_ASM("sound/bankmonitor", cMonitor_Tick100Hz);
 #ifdef SKIP_ASM
+// The polymorphic view cMonitor_cMonitor below casts through (cMonitor itself is real now).
 class cMonitor_Tick100Hz_cObj {
 public:
     char data[0x8D8];
@@ -864,12 +865,12 @@ public:
 /**
  * The sound driver's 100 Hz tick for the monitor: calls the current monitor's virtual slot 1 (cMonitor_MONITOR_Update).
  *
- * Calls through gMonitor's vptr (mVtbl, +0x8D8). cMonitor_MONITOR_BeginMonitoring registers it with
+ * A real virtual call through gMonitor's vptr (+0x8D8). cMonitor_MONITOR_BeginMonitoring registers it with
  * SNDSYS_add100hzclient and cMonitor__cMonitor removes it.
  */
 extern "C" void cMonitor_Tick100Hz()
 {
-    ((cMonitor_Tick100Hz_cObj*)gMonitor)->MONITOR_Update();
+    gMonitor->MONITOR_Update();
 }
 #endif
 
@@ -979,13 +980,15 @@ extern const sBmVtblDAC8 cMonitor_cSoundSys_vtbl_DAC8 __asm__("cMonitor_cSoundSy
 extern "C" void cMonitor__cMonitor(cMonitor* self, int flags)
 {
     cMonitorInstance* end = ((&self->mMonitorInstance[0])) + 48;
-    self->mVtbl = cMonitor_vtbl;
-    VPTR_OF(cSoundSys, self->mpVSoundSys) = (void**)(&cMonitor_cSoundSys_vtbl_DAC8);
+    // PORT: g++ 2.95's virtual-base pointer (this + 0) read by hand: the conversion to cSoundSys adds a null check.
+    cSoundSys** vbase = (cSoundSys**)self;
+    VPTR_AT(self, sizeof(cMonitor) - sizeof(cSoundSys) - sizeof(void**)) = cMonitor_vtbl;
+    VPTR_OF(cSoundSys, *vbase) = (void**)(&cMonitor_cSoundSys_vtbl_DAC8);
     if (flags == 0) {
         // PORT: g++ 2.95 virtual-base this-adjust fix-up (copied vtable on the stack), written out by hand.
         sBmVtblDAC8 vt = cMonitor_cSoundSys_vtbl_DAC8;
-        VPTR_OF(cSoundSys, self->mpVSoundSys) = (void**)(&vt);
-        char* base = (char*)self->mpVSoundSys - 0x8DC;
+        VPTR_OF(cSoundSys, *vbase) = (void**)(&vt);
+        char* base = (char*)*vbase - 0x8DC;
         int thisAdjust = (char*)self - base;
         vt.e[1].delta = cMonitor_cSoundSys_vtbl_DAC8.e[1].delta + thisAdjust;
     }
@@ -1001,7 +1004,7 @@ extern "C" void cMonitor__cMonitor(cMonitor* self, int flags)
     }
     _$_12cSndPlayOpts(((cBankMonitor*)self), 0);
     if (flags & 2) {
-        cSoundSys__cSoundSys((cSoundSys*)self->mpVSoundSys, 0);
+        cSoundSys__cSoundSys(*vbase, 0);
     }
     if (flags & 1) {
         operator_delete((int*)self);

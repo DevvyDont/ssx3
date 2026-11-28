@@ -1,5 +1,6 @@
 #ifndef SCRIPTER_BXSCRIPTENGINE_H
 #define SCRIPTER_BXSCRIPTENGINE_H
+#pragma interface
 
 // cBXScriptEngine: the generic script (in-sequence animation) engine: a database of attached script data, the cInSeq
 // player manager and 16 play requests. Its only retail instance is the cSSXScriptEngine (scripter/ssxscriptengine.h),
@@ -21,8 +22,8 @@
 // overwrites both. The class static cBXScriptEngine::mpScriptEngine is cBXScriptEngine_mpScriptEngine (ctor sets it, dtor clears it,
 // cBXScriptEngine_GetScriptEngine returns it; still unnamed in config/symbol_addrs.txt).
 //
-// A FLAT layout, like main/game.h: every field at its retail offset, no C++ inheritance or virtuals yet.
-// Evidence tags:
+// A real C++ class with real multiple inheritance (`#pragma interface`: no unit emits its vtables; the equates after
+// the class bind g++'s names to the retail tables). cSSXScriptEngine is still a flat layout. Evidence tags:
 //   [R] retail's ctor (cBXScriptEngine_cBXScriptEngine), SetupBXEngine (allocation tags "InSeqHeap", "InSeq" 0x20,
 //       "BXScriptDatabase" count * 8), ResetInstVars and ResetRequest;
 //   [U] how retail code uses the field;
@@ -31,6 +32,7 @@
 
 #include "layout.h"
 #include "scripter/scriptdatabaseobject.h"
+#include "inseq/scriptplayermain.h"   // cInSeqComm
 
 struct cScriptObject;
 struct cScriptPlayerMain;
@@ -118,24 +120,10 @@ CHECK_OFFSET(tScriptRequestInfo, requestHandle, 0x1C);
 CHECK_OFFSET(tScriptRequestInfo, requestType, 0x20);
 CHECK_SIZE(tScriptRequestInfo, 0x24);
 
-struct cBXScriptEngine {
-    // --- cScriptDatabaseObject (primary base; ctor cScriptDatabaseObject_cScriptDatabaseObject, vtable slots 2-4 are
-    //     its AddObject / RemoveObject / IsObjInUseByPlayer)
-    cScriptObject* mpObjectDatabase[20];    // 0x000 [O]; [R] cScriptDatabaseObject_cScriptDatabaseObject zeroes 20
-                                            //       words
-    tScriptEntityRecord mEntityDatabase[30]; // 0x050 [O] tScriptEntityRecord[30] {pEntity, objID, playerID, relation,
-                                            //       reservedPlayerID}; [R] the base ctor sets each to {0, -1, -1, 0,
-                                            //       -1}
-    void** mVtbl;                           // 0x2A8 [R] cBXScriptEngine_vtbl (_vt$15cBXScriptEngine), stored by the
-                                            //       ctor
-                                            //       and dtor; [U] OnInSeqPlay, ReleaseRequest and
-                                            //       RequestAnimationScript
-                                            //       make virtual calls through it
-    // --- cInSeqComm (second base: a vptr only)
-    void** mInSeqCommVtbl;                  // 0x2AC [R] _vt$15cBXScriptEngine$10cInSeqComm (cBXScriptEngine_cInSeqComm_vtbl); [U]
-                                            //       SetupBXEngine
-                                            //       hands self + 0x2AC to cInSeq::cInSeq as the comm interface
-    // --- cBXScriptEngine
+struct cBXScriptEngine : cScriptDatabaseObject, cInSeqComm {
+    // 0x000 cScriptDatabaseObject (its vptr at 0x2A8 is the primary one: cBXScriptEngine_vtbl, stored by the ctor and
+    //       dtor); 0x2AC cInSeqComm (a vptr only: cBXScriptEngine_cInSeqComm_vtbl; SetupBXEngine hands this sub-object
+    //       to cInSeq::cInSeq as the comm interface)
     tBXScriptState* mpScriptDatabase;       // 0x2B0 [O]; [R] SetupBXEngine: new (count * 8, "BXScriptDatabase");
                                             //       PurgeBXEngine frees it
     int mScriptDatabaseSize;                // 0x2B4 [O]; [R] SetupBXEngine stores the count; [U] GetScriptDatabaseSize
@@ -147,12 +135,27 @@ struct cBXScriptEngine {
                                             //       cInSeq
     tScriptRequestInfo mScriptRequests[16]; // 0x2C0 [O]; [R] ResetInstVars: 16 x 0x24
 
-    // Methods ([O] On Tour's names and parameters). Each keeps its retail symbol through an asm label; the virtual
-    // ones (the cInSeqComm hooks) are declared as plain members, since the layout above is flat.
+    // The virtuals cBXScriptEngine adds, in cBXScriptEngine_vtbl's slot order (1-4 are cScriptDatabaseObject's: the
+    // dtor and the inherited AddObject / RemoveObject / IsObjInUseByPlayer); the base hooks 7-12 do nothing
+    // (scripter/all_in_one_scripter); cSSXScriptEngine overrides most of them.
+    cBXScriptEngine() __asm__("cBXScriptEngine_cBXScriptEngine");
+    virtual ~cBXScriptEngine();                                                                     // 1
+    virtual void Update() __asm__("cBXScriptEngine_Update");                                        // 5
+    virtual bool ForcePlayUpdate(int requestHandle) __asm__("cBXScriptEngine_ForcePlayUpdate");     // 6
+    virtual bool OnDataUnavailable(int scriptIndex) __asm__("cBXScriptEngine_OnDataUnavailable");   // 7
+    virtual void OnPendingDataCancelled(int scriptIndex) __asm__("cBXScriptEngine_OnPendingDataCancelled"); // 8
+    virtual void OnScriptDataReleased(int scriptIndex) __asm__("cBXScriptEngine_OnScriptDataReleased");     // 9
+    virtual void OnStartScript(cScriptPlayerMain* pPlayer, int scriptIndex, void* pUserData)
+        __asm__("cBXScriptEngine_OnStartScript");                                                   // 10
+    virtual void OnStopScript(cScriptPlayerMain* pPlayer, int scriptIndex, void* pUserData)
+        __asm__("cBXScriptEngine_OnStopScript");                                                    // 11
+    virtual void OnReleaseRequest(int requestHandle, void* pUserData) __asm__("cBXScriptEngine_OnReleaseRequest"); // 12
+
+    // Methods ([O] On Tour's names and parameters). Each keeps its retail symbol through an asm label; OnInSeqPlay,
+    // OnInSeqStop and OnInSeqRequestEntityCommInterface override cInSeqComm's slots 1, 4 and 6.
     void SetupBXEngine(int scriptDatabaseSize, int maxUniqueAnimPlayers, int heapSize)
         __asm__("cBXScriptEngine_SetupBXEngine");
     void PurgeBXEngine() __asm__("cBXScriptEngine_PurgeBXEngine");
-    void Update() __asm__("cBXScriptEngine_Update");
     bool AttachScript(void* pScriptData, int scriptIndex) __asm__("cBXScriptEngine_AttachScript");
     void* DetachScript(int scriptIndex) __asm__("cBXScriptEngine_DetachScript");
     int RequestAnimationScript(int scriptIndex, void* pUserData) __asm__("cBXScriptEngine_RequestAnimationScript");
@@ -161,7 +164,6 @@ struct cBXScriptEngine {
     void StopScriptAll() __asm__("cBXScriptEngine_StopScriptAll");
     eScriptRequestState ReleaseRequest(int requestHandle) __asm__("cBXScriptEngine_ReleaseRequest");
     void ReleaseRequestAll() __asm__("cBXScriptEngine_ReleaseRequestAll");
-    bool ForcePlayUpdate(int requestHandle) __asm__("cBXScriptEngine_ForcePlayUpdate");
     bool SetScriptPlayRate(int requestHandle, float playRate) __asm__("cBXScriptEngine_SetScriptPlayRate");
     void* SetRequestUserData(cScriptPlayerMain* pPlayer, void* pUserData) __asm__("cBXScriptEngine_SetRequestUserData");
     void* SetRequestUserData(int requestHandle, void* pUserData) __asm__("cBXScriptEngine_SetRequestUserData1");
@@ -182,7 +184,7 @@ struct cBXScriptEngine {
         __asm__("cBXScriptEngine_GetRequestPlayerByPlayerID__FPv");
     void OnInSeqPlay(cScriptPlayerMain* pPlayer) __asm__("cBXScriptEngine_OnInSeqPlay");
     void OnInSeqStop(cScriptPlayerMain* pPlayer) __asm__("cBXScriptEngine_OnInSeqStop");
-    cScriptEntity* OnInSeqRequestEntityCommInterface(cScriptPlayerEntity* pEntity, int type)
+    cInSeqCommEntity* OnInSeqRequestEntityCommInterface(cScriptPlayerEntity* pEntity, int type)
         __asm__("cBXScriptEngine_OnInSeqRequestEntityCommInterface");
     void OnInSeqRemoteScriptPlayerReady(cScriptPlayerMain* pPlayer)
         __asm__("cBXScriptEngine_OnInSeqRemoteScriptPlayerReady");
@@ -196,15 +198,14 @@ struct cBXScriptEngine {
     int GetScriptDatabaseSize() __asm__("cBXScriptEngine_GetScriptDatabaseSize");
 };
 
-CHECK_OFFSET(cBXScriptEngine, mpObjectDatabase, 0x000);
-CHECK_OFFSET(cBXScriptEngine, mEntityDatabase, 0x050);
-CHECK_OFFSET(cBXScriptEngine, mVtbl, 0x2A8);
-CHECK_OFFSET(cBXScriptEngine, mInSeqCommVtbl, 0x2AC);
 CHECK_OFFSET(cBXScriptEngine, mpScriptDatabase, 0x2B0);
 CHECK_OFFSET(cBXScriptEngine, mScriptDatabaseSize, 0x2B4);
 CHECK_OFFSET(cBXScriptEngine, mpInSeq, 0x2B8);
 CHECK_OFFSET(cBXScriptEngine, mpInSeqHeap, 0x2BC);
 CHECK_OFFSET(cBXScriptEngine, mScriptRequests, 0x2C0);
 CHECK_SIZE(cBXScriptEngine, 0x500);
+
+__asm__("_vt$15cBXScriptEngine = cBXScriptEngine_vtbl");   // g++'s names for the retail vtables
+__asm__("_vt$15cBXScriptEngine$10cInSeqComm = cBXScriptEngine_cInSeqComm_vtbl");
 
 #endif /* SCRIPTER_BXSCRIPTENGINE_H */

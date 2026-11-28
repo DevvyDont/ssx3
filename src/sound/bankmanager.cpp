@@ -422,7 +422,7 @@ INCLUDE_ASM("sound/bankmanager", cBankManager__cBankManager);
 #ifdef SKIP_ASM
 void cMemMan_free(void*);
 void operator_delete(int* ptr);
-extern "C" void cAsyncSys__cAsyncSys(void* self, int flags);
+extern "C" void cAsyncSys_destroy(void* self, int flags) __asm__("_$_9cAsyncSys");   // ~cAsyncSys()
 extern "C" void _$_13cBankInstance(void* self, int flags);
 extern "C" void cBankMonitor__cBankMonitor(void* self, int flags);
 extern "C" void cSoundSys__cSoundSys(void* self, int flags) __asm__("_$_9cSoundSys");
@@ -449,7 +449,7 @@ extern const sBmVtblBB10 cBankManager_cSoundSys_vtbl_BB10 __asm__("cBankManager_
  * Restores the cBankManager and cBankMonitor vtables and the virtual base's vtable (cBankManager_cSoundSys_vtbl; with flags 0 the g++
  * 2.95 virtual-base this-adjust fix-up runs on a stack copy), clears gpBankManager, destroys the cBankInstance array
  * mBank last-first with cBankInstance::~cBankInstance (its count is the word 0x10 bytes before it) and frees it, then
- * runs cBankMonitor__cBankMonitor on BankMonitor and cAsyncSys__cAsyncSys (On Tour ~cAsyncSys) on the object.
+ * runs cBankMonitor__cBankMonitor on BankMonitor and ~cAsyncSys (_$_9cAsyncSys) on the object.
  * cSoundSys__cSoundSys destroys the virtual base only when flags bit 1 is set.
  *
  * @param flags  g++ destructor flags; bit 0 frees the object's memory, bit 1 destroys the cSoundSys virtual base
@@ -477,7 +477,7 @@ extern "C" void cBankManager__cBankManager(cBankManager* self, int flags)
         cMemMan_free((char*)self->mBank - 0x10);
     }
     cBankMonitor__cBankMonitor(&self->BankMonitor, 0);
-    cAsyncSys__cAsyncSys((self), 0);
+    cAsyncSys_destroy((self), 0);
     if (flags & 2) {
         cSoundSys__cSoundSys(self->BankMonitor.mpVSoundSys, 0);
     }
