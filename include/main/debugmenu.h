@@ -1,5 +1,6 @@
 #ifndef MAIN_DEBUGMENU_H
 #define MAIN_DEBUGMENU_H
+#pragma interface
 
 // The visual-effects debug menus: 21 cMenu subclasses (util/menu.h) of the retail unit main/debugmenu, one per effect
 // system (render toggles, light glow, fogs, screen tint, snow, board trail, splash, path arrow, avalanche, ...) plus
@@ -10,15 +11,16 @@
 // z:/main/game/source/main/{visualeffectsmenu,aivisualeffectsmenu}.cpp. This header is named after the retail unit.
 //
 // Every class has the same shape:
-//   - base cMenu (0x000-0x12F, written out flat below; its vptr at 0x12C, as in util/menu.h);
-//   - the constructor <Class>_<Class> (extern "C", returns this) calls cMenu_cMenu(this), stores <Class>_vtbl at 0x12C,
-//     constructs every row (a cNullMenuItem title at 0x130, a cSpaceMenuItem of 40 at 0x14C, then the editing rows
-//     bound to the effect's tuning globals) and cMenu_addItem()s them in order;
+//   - base cMenu (0x000-0x12F, a C++ base; its vptr at 0x12C, as in util/menu.h);
+//   - the constructor <Class>::<Class>() (asm label <Class>_<Class>) builds every row as a mem-initializer (a
+//     cNullMenuItem title at 0x130, a cSpaceMenuItem of 40 at 0x14C, then the editing rows bound to the effect's
+//     tuning globals) and addItem()s them in order;
 //   - the destructor <Class>__<Class>(this, flags) (vtable entry 1) runs cMenuItem__cMenuItem(row, 2) on every row in
 //     reverse (the cARGBMenuItem rows are torn down inline: their 4 channel rows and title row, cMenu__cMenu on their
 //     ExpandMenu at +0x18, then the row), then cMenu__cMenu(this, flags);
 //   - the vtable (9 entries) is cMenu's with entries 1 (destructor), 6 (onGainFocus) and 7 (onLoseFocus) overridden;
-//     <Class>_onGainFocus / _onLoseFocus (C++ linkage, __FPv) only forward to cMenu_onGainFocus / cMenu_onLoseFocus.
+//     <Class>::onGainFocus / onLoseFocus (retail labels <Class>_onGainFocus__FPv / _onLoseFocus__FPv) only call
+//     cMenu::onGainFocus / cMenu::onLoseFocus.
 // The rows' types are util/menu.h's (cNullMenuItem 0x1C, cSpaceMenuItem 0x18, cIntMenuItem 0x30, cFloatMenuItem 0x34,
 // cSubMenuItem 0x1C, cARGBMenuItem 0x65C); consecutive rows follow those sizes exactly, with no padding.
 //
@@ -27,8 +29,8 @@
 // names, all starting at 0x130) agrees for 18 classes; for cDepthFogMenu, cDetailSystemMenu and cBoardTrailMenu
 // On Tour has extra (PSP / ski) rows, and retail's rows are named by On Tour's order and the retail row captions.
 //
-// A FLAT layout, like main/game.h and util/menu.h's cErrorMenu: every field at its retail offset, no C++ inheritance
-// or virtuals. Evidence tags:
+// Real C++ classes (`#pragma interface`; the vtable equates after each class bind g++'s vtable names to the
+// <Class>_vtbl tables): every field at its retail offset. Evidence tags:
 //   [R] retail constructor / destructor (the C bodies in src/main/debugmenu.cpp, all 100%, and their asm), the static
 //       instances' addresses (__sti__visualeffectsmenu_cpp / __sti__aivisualeffectsmenu_cpp);
 //   [U] how retail code uses the field;
@@ -46,20 +48,10 @@
 // 0xA48.
 // Base cMenu. Vtable cRenderTogglesMenu_vtbl (0x0047FCE0); destructor cRenderTogglesMenu__cRenderTogglesMenu. EA
 // source: main/visualeffectsmenu.cpp.
-struct cRenderTogglesMenu {
-    // cMenu (0x000-0x12F)
-    int NumItems;                                    // 0x000 [O] cMenu::NumItems; [R] cMenu_cMenu (the constructor's
-                                                     //       first call)
-    int FocusItem;                                   // 0x004 [O] cMenu::FocusItem; [R] cMenu_cMenu
-    int TopItem;                                     // 0x008 [O] cMenu::TopItem; [R] cMenu_cMenu
-    cMenuItem* Items[70];                            // 0x00C [O] cMenu::Items; [U] the constructor cMenu_addItem()s
-                                                     //       every row
-    cMenuSys* MenuSys;                               // 0x124 [O] cMenu::MenuSys; [R] cMenu_cMenu; [U]
-                                                     //       onGainFocus/onLoseFocus forward to cMenu's, which
-                                                     //       set/clear it
-    int DrawLayer;                                   // 0x128 [O] cMenu::DrawLayer
-    void** mVtbl;                                    // 0x12C [R] the constructor stores cRenderTogglesMenu_vtbl
-                                                     //       (0x0047FCE0)
+struct cRenderTogglesMenu : cMenu {
+    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
+    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
+    //   the constructor stores cRenderTogglesMenu_vtbl (0x0047FCE0)
     // cRenderTogglesMenu's rows (0x130-0xA47)
     cNullMenuItem TitleItem;                         // 0x130 [O]; [R] ctor ("Render Toggles Menu")
     cSpaceMenuItem SpaceItem;                        // 0x14C [O]; [R] ctor (space 40)
@@ -146,17 +138,12 @@ struct cRenderTogglesMenu {
                                                      //       0..1)
 
     // Methods bound to their retail symbols by asm labels.
-    void* onGainFocus() __asm__("cRenderTogglesMenu_onGainFocus__FPv");
-    void* onLoseFocus() __asm__("cRenderTogglesMenu_onLoseFocus__FPv");
+    cRenderTogglesMenu() __asm__("cRenderTogglesMenu_cRenderTogglesMenu");
+    // The cMenu virtuals it overrides (cRenderTogglesMenu_vtbl slots 6 and 7).
+    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cRenderTogglesMenu_onGainFocus__FPv");
+    virtual void onLoseFocus() __asm__("cRenderTogglesMenu_onLoseFocus__FPv");
 };
 
-CHECK_OFFSET(cRenderTogglesMenu, NumItems, 0x000);
-CHECK_OFFSET(cRenderTogglesMenu, FocusItem, 0x004);
-CHECK_OFFSET(cRenderTogglesMenu, TopItem, 0x008);
-CHECK_OFFSET(cRenderTogglesMenu, Items, 0x00C);
-CHECK_OFFSET(cRenderTogglesMenu, MenuSys, 0x124);
-CHECK_OFFSET(cRenderTogglesMenu, DrawLayer, 0x128);
-CHECK_OFFSET(cRenderTogglesMenu, mVtbl, 0x12C);
 CHECK_OFFSET(cRenderTogglesMenu, TitleItem, 0x130);
 CHECK_OFFSET(cRenderTogglesMenu, SpaceItem, 0x14C);
 CHECK_OFFSET(cRenderTogglesMenu, AIUpdatesPerRenderItem, 0x164);
@@ -207,22 +194,17 @@ CHECK_OFFSET(cRenderTogglesMenu, DebugGameModeInfoItem, 0x9B8);
 CHECK_OFFSET(cRenderTogglesMenu, ProfileIndividualFXItem, 0x9E8);
 CHECK_OFFSET(cRenderTogglesMenu, ShowSurfaceTypesItem, 0xA18);
 CHECK_SIZE(cRenderTogglesMenu, 0xA48);
+__asm__("_vt$18cRenderTogglesMenu = cRenderTogglesMenu_vtbl");   // g++'s name for the retail vtable
 
 // cVisualEffectsTestMenu (0x494): the "Visual Effects Test Menu" debug menu: a title, a spacer and 17 editing rows.
 // Size: [R] the constructor's last row, cIntMenuItem LayerIdItem, is at 0x464 and ends at 0x494; the static instance
 // __VisualEffectsTestMenu (built by __sti__visualeffectsmenu_cpp) ends at the next object, __LightGlowMenu (+0x498); [O] size 0x494.
 // Base cMenu. Vtable cVisualEffectsTestMenu_vtbl (0x0047FC88); destructor
 // cVisualEffectsTestMenu__cVisualEffectsTestMenu. EA source: main/visualeffectsmenu.cpp.
-struct cVisualEffectsTestMenu {
-    // cMenu (0x000-0x12F)
-    int NumItems;                        // 0x000 [O] cMenu::NumItems; [R] cMenu_cMenu (the constructor's first call)
-    int FocusItem;                       // 0x004 [O] cMenu::FocusItem; [R] cMenu_cMenu
-    int TopItem;                         // 0x008 [O] cMenu::TopItem; [R] cMenu_cMenu
-    cMenuItem* Items[70];                // 0x00C [O] cMenu::Items; [U] the constructor cMenu_addItem()s every row
-    cMenuSys* MenuSys;                   // 0x124 [O] cMenu::MenuSys; [R] cMenu_cMenu; [U] onGainFocus/onLoseFocus
-                                         //       forward to cMenu's, which set/clear it
-    int DrawLayer;                       // 0x128 [O] cMenu::DrawLayer
-    void** mVtbl;                        // 0x12C [R] the constructor stores cVisualEffectsTestMenu_vtbl (0x0047FC88)
+struct cVisualEffectsTestMenu : cMenu {
+    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
+    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
+    //   the constructor stores cVisualEffectsTestMenu_vtbl (0x0047FC88)
     // cVisualEffectsTestMenu's rows (0x130-0x493)
     cNullMenuItem TitleItem;             // 0x130 [O]; [R] ctor ("Visual Effects Test Menu")
     cSpaceMenuItem SpaceItem;            // 0x14C [O]; [R] ctor (space 40)
@@ -247,17 +229,12 @@ struct cVisualEffectsTestMenu {
                                          //       &cVisualEffectsTest_m_LayerId, 0..100)
 
     // Methods bound to their retail symbols by asm labels.
-    void* onGainFocus() __asm__("cVisualEffectsTestMenu_onGainFocus__FPv");
-    void* onLoseFocus() __asm__("cVisualEffectsTestMenu_onLoseFocus__FPv");
+    cVisualEffectsTestMenu() __asm__("cVisualEffectsTestMenu_cVisualEffectsTestMenu");
+    // The cMenu virtuals it overrides (cVisualEffectsTestMenu_vtbl slots 6 and 7).
+    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cVisualEffectsTestMenu_onGainFocus__FPv");
+    virtual void onLoseFocus() __asm__("cVisualEffectsTestMenu_onLoseFocus__FPv");
 };
 
-CHECK_OFFSET(cVisualEffectsTestMenu, NumItems, 0x000);
-CHECK_OFFSET(cVisualEffectsTestMenu, FocusItem, 0x004);
-CHECK_OFFSET(cVisualEffectsTestMenu, TopItem, 0x008);
-CHECK_OFFSET(cVisualEffectsTestMenu, Items, 0x00C);
-CHECK_OFFSET(cVisualEffectsTestMenu, MenuSys, 0x124);
-CHECK_OFFSET(cVisualEffectsTestMenu, DrawLayer, 0x128);
-CHECK_OFFSET(cVisualEffectsTestMenu, mVtbl, 0x12C);
 CHECK_OFFSET(cVisualEffectsTestMenu, TitleItem, 0x130);
 CHECK_OFFSET(cVisualEffectsTestMenu, SpaceItem, 0x14C);
 CHECK_OFFSET(cVisualEffectsTestMenu, HUDEnableItem, 0x164);
@@ -278,6 +255,7 @@ CHECK_OFFSET(cVisualEffectsTestMenu, LayerOffsetItem, 0x404);
 CHECK_OFFSET(cVisualEffectsTestMenu, EnableItem, 0x434);
 CHECK_OFFSET(cVisualEffectsTestMenu, LayerIdItem, 0x464);
 CHECK_SIZE(cVisualEffectsTestMenu, 0x494);
+__asm__("_vt$22cVisualEffectsTestMenu = cVisualEffectsTestMenu_vtbl");   // g++'s name for the retail vtable
 
 // cPlantsMenu (0x3CC): the "Plants Menu" debug menu: a title, a spacer and 12 editing rows.
 // Size: [R] the constructor's last row, cFloatMenuItem BranchDirectionItem, is at 0x398 and ends at 0x3CC; the static
@@ -285,16 +263,10 @@ CHECK_SIZE(cVisualEffectsTestMenu, 0x494);
 // 0x3CC.
 // Base cMenu. Vtable cPlantsMenu_vtbl (0x0047FC30); destructor cPlantsMenu__cPlantsMenu (the static instance's
 // destruction in __sti__visualeffectsmenu_cpp inlines it). EA source: main/visualeffectsmenu.cpp.
-struct cPlantsMenu {
-    // cMenu (0x000-0x12F)
-    int NumItems;                         // 0x000 [O] cMenu::NumItems; [R] cMenu_cMenu (the constructor's first call)
-    int FocusItem;                        // 0x004 [O] cMenu::FocusItem; [R] cMenu_cMenu
-    int TopItem;                          // 0x008 [O] cMenu::TopItem; [R] cMenu_cMenu
-    cMenuItem* Items[70];                 // 0x00C [O] cMenu::Items; [U] the constructor cMenu_addItem()s every row
-    cMenuSys* MenuSys;                    // 0x124 [O] cMenu::MenuSys; [R] cMenu_cMenu; [U] onGainFocus/onLoseFocus
-                                          //       forward to cMenu's, which set/clear it
-    int DrawLayer;                        // 0x128 [O] cMenu::DrawLayer
-    void** mVtbl;                         // 0x12C [R] the constructor stores cPlantsMenu_vtbl (0x0047FC30)
+struct cPlantsMenu : cMenu {
+    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
+    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
+    //   the constructor stores cPlantsMenu_vtbl (0x0047FC30)
     // cPlantsMenu's rows (0x130-0x3CB)
     cNullMenuItem TitleItem;              // 0x130 [O]; [R] ctor ("Plants Menu")
     cSpaceMenuItem SpaceItem;             // 0x14C [O]; [R] ctor (space 40)
@@ -313,17 +285,12 @@ struct cPlantsMenu {
     cFloatMenuItem BranchDirectionItem;   // 0x398 [O]; [R] ctor (11, "Branch Direction", &cPlants_m_BranchDirection, 0..360)
 
     // Methods bound to their retail symbols by asm labels.
-    void* onGainFocus() __asm__("cPlantsMenu_onGainFocus__FPv");
-    void* onLoseFocus() __asm__("cPlantsMenu_onLoseFocus__FPv");
+    cPlantsMenu() __asm__("cPlantsMenu_cPlantsMenu");
+    // The cMenu virtuals it overrides (cPlantsMenu_vtbl slots 6 and 7).
+    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cPlantsMenu_onGainFocus__FPv");
+    virtual void onLoseFocus() __asm__("cPlantsMenu_onLoseFocus__FPv");
 };
 
-CHECK_OFFSET(cPlantsMenu, NumItems, 0x000);
-CHECK_OFFSET(cPlantsMenu, FocusItem, 0x004);
-CHECK_OFFSET(cPlantsMenu, TopItem, 0x008);
-CHECK_OFFSET(cPlantsMenu, Items, 0x00C);
-CHECK_OFFSET(cPlantsMenu, MenuSys, 0x124);
-CHECK_OFFSET(cPlantsMenu, DrawLayer, 0x128);
-CHECK_OFFSET(cPlantsMenu, mVtbl, 0x12C);
 CHECK_OFFSET(cPlantsMenu, TitleItem, 0x130);
 CHECK_OFFSET(cPlantsMenu, SpaceItem, 0x14C);
 CHECK_OFFSET(cPlantsMenu, EnableItem, 0x164);
@@ -339,6 +306,7 @@ CHECK_OFFSET(cPlantsMenu, BranchFrequency2Item, 0x330);
 CHECK_OFFSET(cPlantsMenu, SwayDirectionItem, 0x364);
 CHECK_OFFSET(cPlantsMenu, BranchDirectionItem, 0x398);
 CHECK_SIZE(cPlantsMenu, 0x3CC);
+__asm__("_vt$11cPlantsMenu = cPlantsMenu_vtbl");   // g++'s name for the retail vtable
 
 // cLightGlowMenu (0x734): the "Light Glow Menu" debug menu: a title, a spacer and 29 editing rows.
 // Size: [R] the constructor's last row, cFloatMenuItem IntensityScaleItem, is at 0x700 and ends at 0x734; the static
@@ -346,16 +314,10 @@ CHECK_SIZE(cPlantsMenu, 0x3CC);
 // 0x734.
 // Base cMenu. Vtable cLightGlowMenu_vtbl (0x0047FBD8); destructor cLightGlowMenu__cLightGlowMenu. EA source:
 // main/visualeffectsmenu.cpp.
-struct cLightGlowMenu {
-    // cMenu (0x000-0x12F)
-    int NumItems;                        // 0x000 [O] cMenu::NumItems; [R] cMenu_cMenu (the constructor's first call)
-    int FocusItem;                       // 0x004 [O] cMenu::FocusItem; [R] cMenu_cMenu
-    int TopItem;                         // 0x008 [O] cMenu::TopItem; [R] cMenu_cMenu
-    cMenuItem* Items[70];                // 0x00C [O] cMenu::Items; [U] the constructor cMenu_addItem()s every row
-    cMenuSys* MenuSys;                   // 0x124 [O] cMenu::MenuSys; [R] cMenu_cMenu; [U] onGainFocus/onLoseFocus
-                                         //       forward to cMenu's, which set/clear it
-    int DrawLayer;                       // 0x128 [O] cMenu::DrawLayer
-    void** mVtbl;                        // 0x12C [R] the constructor stores cLightGlowMenu_vtbl (0x0047FBD8)
+struct cLightGlowMenu : cMenu {
+    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
+    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
+    //   the constructor stores cLightGlowMenu_vtbl (0x0047FBD8)
     // cLightGlowMenu's rows (0x130-0x733)
     cNullMenuItem TitleItem;             // 0x130 [O]; [R] ctor ("Light Glow Menu")
     cSpaceMenuItem SpaceItem;            // 0x14C [O]; [R] ctor (space 40)
@@ -398,17 +360,12 @@ struct cLightGlowMenu {
     cFloatMenuItem IntensityScaleItem;   // 0x700 [O]; [R] ctor (28, "Intensity Scale", &cLightGlow_m_IntensityScale, 0..1)
 
     // Methods bound to their retail symbols by asm labels.
-    void* onGainFocus() __asm__("cLightGlowMenu_onGainFocus__FPv");
-    void* onLoseFocus() __asm__("cLightGlowMenu_onLoseFocus__FPv");
+    cLightGlowMenu() __asm__("cLightGlowMenu_cLightGlowMenu");
+    // The cMenu virtuals it overrides (cLightGlowMenu_vtbl slots 6 and 7).
+    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cLightGlowMenu_onGainFocus__FPv");
+    virtual void onLoseFocus() __asm__("cLightGlowMenu_onLoseFocus__FPv");
 };
 
-CHECK_OFFSET(cLightGlowMenu, NumItems, 0x000);
-CHECK_OFFSET(cLightGlowMenu, FocusItem, 0x004);
-CHECK_OFFSET(cLightGlowMenu, TopItem, 0x008);
-CHECK_OFFSET(cLightGlowMenu, Items, 0x00C);
-CHECK_OFFSET(cLightGlowMenu, MenuSys, 0x124);
-CHECK_OFFSET(cLightGlowMenu, DrawLayer, 0x128);
-CHECK_OFFSET(cLightGlowMenu, mVtbl, 0x12C);
 CHECK_OFFSET(cLightGlowMenu, TitleItem, 0x130);
 CHECK_OFFSET(cLightGlowMenu, SpaceItem, 0x14C);
 CHECK_OFFSET(cLightGlowMenu, EnableItem, 0x164);
@@ -441,6 +398,7 @@ CHECK_OFFSET(cLightGlowMenu, IntensityBItem, 0x698);
 CHECK_OFFSET(cLightGlowMenu, IntensityAItem, 0x6CC);
 CHECK_OFFSET(cLightGlowMenu, IntensityScaleItem, 0x700);
 CHECK_SIZE(cLightGlowMenu, 0x734);
+__asm__("_vt$14cLightGlowMenu = cLightGlowMenu_vtbl");   // g++'s name for the retail vtable
 
 // cDepthFogMenu (0x920): the "Depth Fog Menu" debug menu: a title, a spacer and 8 editing rows.
 // Size: [R] the constructor's last row, cARGBMenuItem ColourItem, is at 0x2C4 and ends at 0x920; the static instance
@@ -448,16 +406,10 @@ CHECK_SIZE(cLightGlowMenu, 0x734);
 // is 0x954, with PSPDensityScaleItem that retail does not have.
 // Base cMenu. Vtable cDepthFogMenu_vtbl (0x0047FB80); destructor cDepthFogMenu__cDepthFogMenu. EA source:
 // main/visualeffectsmenu.cpp.
-struct cDepthFogMenu {
-    // cMenu (0x000-0x12F)
-    int NumItems;                        // 0x000 [O] cMenu::NumItems; [R] cMenu_cMenu (the constructor's first call)
-    int FocusItem;                       // 0x004 [O] cMenu::FocusItem; [R] cMenu_cMenu
-    int TopItem;                         // 0x008 [O] cMenu::TopItem; [R] cMenu_cMenu
-    cMenuItem* Items[70];                // 0x00C [O] cMenu::Items; [U] the constructor cMenu_addItem()s every row
-    cMenuSys* MenuSys;                   // 0x124 [O] cMenu::MenuSys; [R] cMenu_cMenu; [U] onGainFocus/onLoseFocus
-                                         //       forward to cMenu's, which set/clear it
-    int DrawLayer;                       // 0x128 [O] cMenu::DrawLayer
-    void** mVtbl;                        // 0x12C [R] the constructor stores cDepthFogMenu_vtbl (0x0047FB80)
+struct cDepthFogMenu : cMenu {
+    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
+    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
+    //   the constructor stores cDepthFogMenu_vtbl (0x0047FB80)
     // cDepthFogMenu's rows (0x130-0x91F)
     cNullMenuItem TitleItem;             // 0x130 [O]; [R] ctor ("Depth Fog Menu")
     cSpaceMenuItem SpaceItem;            // 0x14C [O]; [R] ctor (space 40)
@@ -474,17 +426,12 @@ struct cDepthFogMenu {
                                          //       ctor (7, "Colour", &cDepthFog_m_Colour); the dtor tears it down inline
 
     // Methods bound to their retail symbols by asm labels.
-    void* onGainFocus() __asm__("cDepthFogMenu_onGainFocus__FPv");
-    void* onLoseFocus() __asm__("cDepthFogMenu_onLoseFocus__FPv");
+    cDepthFogMenu() __asm__("cDepthFogMenu_cDepthFogMenu");
+    // The cMenu virtuals it overrides (cDepthFogMenu_vtbl slots 6 and 7).
+    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cDepthFogMenu_onGainFocus__FPv");
+    virtual void onLoseFocus() __asm__("cDepthFogMenu_onLoseFocus__FPv");
 };
 
-CHECK_OFFSET(cDepthFogMenu, NumItems, 0x000);
-CHECK_OFFSET(cDepthFogMenu, FocusItem, 0x004);
-CHECK_OFFSET(cDepthFogMenu, TopItem, 0x008);
-CHECK_OFFSET(cDepthFogMenu, Items, 0x00C);
-CHECK_OFFSET(cDepthFogMenu, MenuSys, 0x124);
-CHECK_OFFSET(cDepthFogMenu, DrawLayer, 0x128);
-CHECK_OFFSET(cDepthFogMenu, mVtbl, 0x12C);
 CHECK_OFFSET(cDepthFogMenu, TitleItem, 0x130);
 CHECK_OFFSET(cDepthFogMenu, SpaceItem, 0x14C);
 CHECK_OFFSET(cDepthFogMenu, EnableItem, 0x164);
@@ -496,6 +443,7 @@ CHECK_OFFSET(cDepthFogMenu, DensityItem, 0x25C);
 CHECK_OFFSET(cDepthFogMenu, XBoxDensityScaleItem, 0x290);
 CHECK_OFFSET(cDepthFogMenu, ColourItem, 0x2C4);
 CHECK_SIZE(cDepthFogMenu, 0x920);
+__asm__("_vt$13cDepthFogMenu = cDepthFogMenu_vtbl");   // g++'s name for the retail vtable
 
 // cHeightFogMenu (0x1FC): the "Height Fog Menu" debug menu: a title, a spacer and 3 editing rows.
 // Size: [R] the constructor's last row, cFloatMenuItem ThicknessItem, is at 0x1C8 and ends at 0x1FC; the static
@@ -503,16 +451,10 @@ CHECK_SIZE(cDepthFogMenu, 0x920);
 // 0x1FC.
 // Base cMenu. Vtable cHeightFogMenu_vtbl (0x0047FB28); destructor cHeightFogMenu__cHeightFogMenu (the static instance's
 // destruction in __sti__visualeffectsmenu_cpp inlines it). EA source: main/visualeffectsmenu.cpp.
-struct cHeightFogMenu {
-    // cMenu (0x000-0x12F)
-    int NumItems;                    // 0x000 [O] cMenu::NumItems; [R] cMenu_cMenu (the constructor's first call)
-    int FocusItem;                   // 0x004 [O] cMenu::FocusItem; [R] cMenu_cMenu
-    int TopItem;                     // 0x008 [O] cMenu::TopItem; [R] cMenu_cMenu
-    cMenuItem* Items[70];            // 0x00C [O] cMenu::Items; [U] the constructor cMenu_addItem()s every row
-    cMenuSys* MenuSys;               // 0x124 [O] cMenu::MenuSys; [R] cMenu_cMenu; [U] onGainFocus/onLoseFocus forward
-                                     //       to cMenu's, which set/clear it
-    int DrawLayer;                   // 0x128 [O] cMenu::DrawLayer
-    void** mVtbl;                    // 0x12C [R] the constructor stores cHeightFogMenu_vtbl (0x0047FB28)
+struct cHeightFogMenu : cMenu {
+    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
+    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
+    //   the constructor stores cHeightFogMenu_vtbl (0x0047FB28)
     // cHeightFogMenu's rows (0x130-0x1FB)
     cNullMenuItem TitleItem;         // 0x130 [O]; [R] ctor ("Height Fog Menu")
     cSpaceMenuItem SpaceItem;        // 0x14C [O]; [R] ctor (space 40)
@@ -521,23 +463,19 @@ struct cHeightFogMenu {
     cFloatMenuItem ThicknessItem;    // 0x1C8 [O]; [R] ctor (2, "Thickness", &cHeightFog_m_Thickness, 0.0001..10000)
 
     // Methods bound to their retail symbols by asm labels.
-    void* onGainFocus() __asm__("cHeightFogMenu_onGainFocus__FPv");
-    void* onLoseFocus() __asm__("cHeightFogMenu_onLoseFocus__FPv");
+    cHeightFogMenu() __asm__("cHeightFogMenu_cHeightFogMenu");
+    // The cMenu virtuals it overrides (cHeightFogMenu_vtbl slots 6 and 7).
+    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cHeightFogMenu_onGainFocus__FPv");
+    virtual void onLoseFocus() __asm__("cHeightFogMenu_onLoseFocus__FPv");
 };
 
-CHECK_OFFSET(cHeightFogMenu, NumItems, 0x000);
-CHECK_OFFSET(cHeightFogMenu, FocusItem, 0x004);
-CHECK_OFFSET(cHeightFogMenu, TopItem, 0x008);
-CHECK_OFFSET(cHeightFogMenu, Items, 0x00C);
-CHECK_OFFSET(cHeightFogMenu, MenuSys, 0x124);
-CHECK_OFFSET(cHeightFogMenu, DrawLayer, 0x128);
-CHECK_OFFSET(cHeightFogMenu, mVtbl, 0x12C);
 CHECK_OFFSET(cHeightFogMenu, TitleItem, 0x130);
 CHECK_OFFSET(cHeightFogMenu, SpaceItem, 0x14C);
 CHECK_OFFSET(cHeightFogMenu, EnableItem, 0x164);
 CHECK_OFFSET(cHeightFogMenu, StartHeightItem, 0x194);
 CHECK_OFFSET(cHeightFogMenu, ThicknessItem, 0x1C8);
 CHECK_SIZE(cHeightFogMenu, 0x1FC);
+__asm__("_vt$14cHeightFogMenu = cHeightFogMenu_vtbl");   // g++'s name for the retail vtable
 
 // cDetailSystemMenu (0x368): the "Detail System Menu" debug menu: a title, a spacer and 10 editing rows.
 // Size: [R] the constructor's last row, cFloatMenuItem XBoxMaxSizeItem, is at 0x334 and ends at 0x368; the static
@@ -546,16 +484,10 @@ CHECK_SIZE(cHeightFogMenu, 0x1FC);
 // have.
 // Base cMenu. Vtable cDetailSystemMenu_vtbl (0x0047FAD0); destructor cDetailSystemMenu__cDetailSystemMenu (the static
 // instance's destruction in __sti__visualeffectsmenu_cpp inlines it). EA source: main/visualeffectsmenu.cpp.
-struct cDetailSystemMenu {
-    // cMenu (0x000-0x12F)
-    int NumItems;                         // 0x000 [O] cMenu::NumItems; [R] cMenu_cMenu (the constructor's first call)
-    int FocusItem;                        // 0x004 [O] cMenu::FocusItem; [R] cMenu_cMenu
-    int TopItem;                          // 0x008 [O] cMenu::TopItem; [R] cMenu_cMenu
-    cMenuItem* Items[70];                 // 0x00C [O] cMenu::Items; [U] the constructor cMenu_addItem()s every row
-    cMenuSys* MenuSys;                    // 0x124 [O] cMenu::MenuSys; [R] cMenu_cMenu; [U] onGainFocus/onLoseFocus
-                                          //       forward to cMenu's, which set/clear it
-    int DrawLayer;                        // 0x128 [O] cMenu::DrawLayer
-    void** mVtbl;                         // 0x12C [R] the constructor stores cDetailSystemMenu_vtbl (0x0047FAD0)
+struct cDetailSystemMenu : cMenu {
+    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
+    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
+    //   the constructor stores cDetailSystemMenu_vtbl (0x0047FAD0)
     // cDetailSystemMenu's rows (0x130-0x367)
     cNullMenuItem TitleItem;              // 0x130 [O]; [R] ctor ("Detail System Menu")
     cSpaceMenuItem SpaceItem;             // 0x14C [O]; [R] ctor (space 40)
@@ -571,17 +503,12 @@ struct cDetailSystemMenu {
     cFloatMenuItem XBoxMaxSizeItem;       // 0x334 [O]; [R] ctor (9, "XBox - Max Screen Size", &cDetailSystem_m_XBoxMaxSize, 0..100)
 
     // Methods bound to their retail symbols by asm labels.
-    void* onGainFocus() __asm__("cDetailSystemMenu_onGainFocus__FPv");
-    void* onLoseFocus() __asm__("cDetailSystemMenu_onLoseFocus__FPv");
+    cDetailSystemMenu() __asm__("cDetailSystemMenu_cDetailSystemMenu");
+    // The cMenu virtuals it overrides (cDetailSystemMenu_vtbl slots 6 and 7).
+    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cDetailSystemMenu_onGainFocus__FPv");
+    virtual void onLoseFocus() __asm__("cDetailSystemMenu_onLoseFocus__FPv");
 };
 
-CHECK_OFFSET(cDetailSystemMenu, NumItems, 0x000);
-CHECK_OFFSET(cDetailSystemMenu, FocusItem, 0x004);
-CHECK_OFFSET(cDetailSystemMenu, TopItem, 0x008);
-CHECK_OFFSET(cDetailSystemMenu, Items, 0x00C);
-CHECK_OFFSET(cDetailSystemMenu, MenuSys, 0x124);
-CHECK_OFFSET(cDetailSystemMenu, DrawLayer, 0x128);
-CHECK_OFFSET(cDetailSystemMenu, mVtbl, 0x12C);
 CHECK_OFFSET(cDetailSystemMenu, TitleItem, 0x130);
 CHECK_OFFSET(cDetailSystemMenu, SpaceItem, 0x14C);
 CHECK_OFFSET(cDetailSystemMenu, EnableItem, 0x164);
@@ -595,22 +522,17 @@ CHECK_OFFSET(cDetailSystemMenu, XBoxSizeItem, 0x2CC);
 CHECK_OFFSET(cDetailSystemMenu, XBoxMinSizeItem, 0x300);
 CHECK_OFFSET(cDetailSystemMenu, XBoxMaxSizeItem, 0x334);
 CHECK_SIZE(cDetailSystemMenu, 0x368);
+__asm__("_vt$17cDetailSystemMenu = cDetailSystemMenu_vtbl");   // g++'s name for the retail vtable
 
 // cShellRendererMenu (0x31C): the "Shell Renderer Menu" debug menu: a title, a spacer and 9 editing rows.
 // Size: [R] the constructor's last row, cIntMenuItem MaxShellsItem, is at 0x2EC and ends at 0x31C; no static instance
 // (no retail caller of the constructor); [O] size 0x31C.
 // Base cMenu. Vtable cShellRendererMenu_vtbl (0x0047FA78); destructor cShellRendererMenu__cShellRendererMenu. EA
 // source: main/visualeffectsmenu.cpp.
-struct cShellRendererMenu {
-    // cMenu (0x000-0x12F)
-    int NumItems;                       // 0x000 [O] cMenu::NumItems; [R] cMenu_cMenu (the constructor's first call)
-    int FocusItem;                      // 0x004 [O] cMenu::FocusItem; [R] cMenu_cMenu
-    int TopItem;                        // 0x008 [O] cMenu::TopItem; [R] cMenu_cMenu
-    cMenuItem* Items[70];               // 0x00C [O] cMenu::Items; [U] the constructor cMenu_addItem()s every row
-    cMenuSys* MenuSys;                  // 0x124 [O] cMenu::MenuSys; [R] cMenu_cMenu; [U] onGainFocus/onLoseFocus
-                                        //       forward to cMenu's, which set/clear it
-    int DrawLayer;                      // 0x128 [O] cMenu::DrawLayer
-    void** mVtbl;                       // 0x12C [R] the constructor stores cShellRendererMenu_vtbl (0x0047FA78)
+struct cShellRendererMenu : cMenu {
+    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
+    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
+    //   the constructor stores cShellRendererMenu_vtbl (0x0047FA78)
     // cShellRendererMenu's rows (0x130-0x31B)
     cNullMenuItem TitleItem;            // 0x130 [O]; [R] ctor ("Shell Renderer Menu")
     cSpaceMenuItem SpaceItem;           // 0x14C [O]; [R] ctor (space 40)
@@ -625,17 +547,12 @@ struct cShellRendererMenu {
     cIntMenuItem MaxShellsItem;         // 0x2EC [O]; [R] ctor (8, "Max Shells", &D_004A46D8, 1..64)
 
     // Methods bound to their retail symbols by asm labels.
-    void* onGainFocus() __asm__("cShellRendererMenu_onGainFocus__FPv");
-    void* onLoseFocus() __asm__("cShellRendererMenu_onLoseFocus__FPv");
+    cShellRendererMenu() __asm__("cShellRendererMenu_cShellRendererMenu");
+    // The cMenu virtuals it overrides (cShellRendererMenu_vtbl slots 6 and 7).
+    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cShellRendererMenu_onGainFocus__FPv");
+    virtual void onLoseFocus() __asm__("cShellRendererMenu_onLoseFocus__FPv");
 };
 
-CHECK_OFFSET(cShellRendererMenu, NumItems, 0x000);
-CHECK_OFFSET(cShellRendererMenu, FocusItem, 0x004);
-CHECK_OFFSET(cShellRendererMenu, TopItem, 0x008);
-CHECK_OFFSET(cShellRendererMenu, Items, 0x00C);
-CHECK_OFFSET(cShellRendererMenu, MenuSys, 0x124);
-CHECK_OFFSET(cShellRendererMenu, DrawLayer, 0x128);
-CHECK_OFFSET(cShellRendererMenu, mVtbl, 0x12C);
 CHECK_OFFSET(cShellRendererMenu, TitleItem, 0x130);
 CHECK_OFFSET(cShellRendererMenu, SpaceItem, 0x14C);
 CHECK_OFFSET(cShellRendererMenu, EnableItem, 0x164);
@@ -648,6 +565,7 @@ CHECK_OFFSET(cShellRendererMenu, DepthScaleItem, 0x284);
 CHECK_OFFSET(cShellRendererMenu, DepthBrightnessItem, 0x2B8);
 CHECK_OFFSET(cShellRendererMenu, MaxShellsItem, 0x2EC);
 CHECK_SIZE(cShellRendererMenu, 0x31C);
+__asm__("_vt$18cShellRendererMenu = cShellRendererMenu_vtbl");   // g++'s name for the retail vtable
 
 // cScreenTintMenu (0x95C): the "Screen Tint Menu" debug menu: a title, a spacer and 40 editing rows.
 // Size: [R] the constructor's last row, cFloatMenuItem GammaFillBItem, is at 0x928 and ends at 0x95C; the static
@@ -655,16 +573,10 @@ CHECK_SIZE(cShellRendererMenu, 0x31C);
 // 0x95C.
 // Base cMenu. Vtable cScreenTintMenu_vtbl (0x0047FA20); destructor cScreenTintMenu__cScreenTintMenu. EA source:
 // main/visualeffectsmenu.cpp.
-struct cScreenTintMenu {
-    // cMenu (0x000-0x12F)
-    int NumItems;                         // 0x000 [O] cMenu::NumItems; [R] cMenu_cMenu (the constructor's first call)
-    int FocusItem;                        // 0x004 [O] cMenu::FocusItem; [R] cMenu_cMenu
-    int TopItem;                          // 0x008 [O] cMenu::TopItem; [R] cMenu_cMenu
-    cMenuItem* Items[70];                 // 0x00C [O] cMenu::Items; [U] the constructor cMenu_addItem()s every row
-    cMenuSys* MenuSys;                    // 0x124 [O] cMenu::MenuSys; [R] cMenu_cMenu; [U] onGainFocus/onLoseFocus
-                                          //       forward to cMenu's, which set/clear it
-    int DrawLayer;                        // 0x128 [O] cMenu::DrawLayer
-    void** mVtbl;                         // 0x12C [R] the constructor stores cScreenTintMenu_vtbl (0x0047FA20)
+struct cScreenTintMenu : cMenu {
+    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
+    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
+    //   the constructor stores cScreenTintMenu_vtbl (0x0047FA20)
     // cScreenTintMenu's rows (0x130-0x95B)
     cNullMenuItem TitleItem;              // 0x130 [O]; [R] ctor ("Screen Tint Menu")
     cSpaceMenuItem SpaceItem;             // 0x14C [O]; [R] ctor (space 40)
@@ -714,17 +626,12 @@ struct cScreenTintMenu {
     cFloatMenuItem GammaFillBItem;        // 0x928 [O]; [R] ctor (39, "Gamma Fill Blue", &cScreenTint_m_GammaFillB, 0..1)
 
     // Methods bound to their retail symbols by asm labels.
-    void* onGainFocus() __asm__("cScreenTintMenu_onGainFocus__FPv");
-    void* onLoseFocus() __asm__("cScreenTintMenu_onLoseFocus__FPv");
+    cScreenTintMenu() __asm__("cScreenTintMenu_cScreenTintMenu");
+    // The cMenu virtuals it overrides (cScreenTintMenu_vtbl slots 6 and 7).
+    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cScreenTintMenu_onGainFocus__FPv");
+    virtual void onLoseFocus() __asm__("cScreenTintMenu_onLoseFocus__FPv");
 };
 
-CHECK_OFFSET(cScreenTintMenu, NumItems, 0x000);
-CHECK_OFFSET(cScreenTintMenu, FocusItem, 0x004);
-CHECK_OFFSET(cScreenTintMenu, TopItem, 0x008);
-CHECK_OFFSET(cScreenTintMenu, Items, 0x00C);
-CHECK_OFFSET(cScreenTintMenu, MenuSys, 0x124);
-CHECK_OFFSET(cScreenTintMenu, DrawLayer, 0x128);
-CHECK_OFFSET(cScreenTintMenu, mVtbl, 0x12C);
 CHECK_OFFSET(cScreenTintMenu, TitleItem, 0x130);
 CHECK_OFFSET(cScreenTintMenu, SpaceItem, 0x14C);
 CHECK_OFFSET(cScreenTintMenu, EnableItem, 0x164);
@@ -768,22 +675,17 @@ CHECK_OFFSET(cScreenTintMenu, GammaFillRItem, 0x8C0);
 CHECK_OFFSET(cScreenTintMenu, GammaFillGItem, 0x8F4);
 CHECK_OFFSET(cScreenTintMenu, GammaFillBItem, 0x928);
 CHECK_SIZE(cScreenTintMenu, 0x95C);
+__asm__("_vt$15cScreenTintMenu = cScreenTintMenu_vtbl");   // g++'s name for the retail vtable
 
 // cShadowMenu (0x330): the "Shadow Menu" debug menu: a title, a spacer and 9 editing rows.
 // Size: [R] the constructor's last row, cFloatMenuItem EndUVItem, is at 0x2FC and ends at 0x330; the static instance
 // __ShadowMenu (built by __sti__visualeffectsmenu_cpp) ends at the next object, __SnowSurfaceMenu (+0x330); [O] size 0x330.
 // Base cMenu. Vtable cShadowMenu_vtbl (0x0047F9C8); destructor cShadowMenu__cShadowMenu (the static instance's
 // destruction in __sti__visualeffectsmenu_cpp inlines it). EA source: main/visualeffectsmenu.cpp.
-struct cShadowMenu {
-    // cMenu (0x000-0x12F)
-    int NumItems;                     // 0x000 [O] cMenu::NumItems; [R] cMenu_cMenu (the constructor's first call)
-    int FocusItem;                    // 0x004 [O] cMenu::FocusItem; [R] cMenu_cMenu
-    int TopItem;                      // 0x008 [O] cMenu::TopItem; [R] cMenu_cMenu
-    cMenuItem* Items[70];             // 0x00C [O] cMenu::Items; [U] the constructor cMenu_addItem()s every row
-    cMenuSys* MenuSys;                // 0x124 [O] cMenu::MenuSys; [R] cMenu_cMenu; [U] onGainFocus/onLoseFocus forward
-                                      //       to cMenu's, which set/clear it
-    int DrawLayer;                    // 0x128 [O] cMenu::DrawLayer
-    void** mVtbl;                     // 0x12C [R] the constructor stores cShadowMenu_vtbl (0x0047F9C8)
+struct cShadowMenu : cMenu {
+    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
+    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
+    //   the constructor stores cShadowMenu_vtbl (0x0047F9C8)
     // cShadowMenu's rows (0x130-0x32F)
     cNullMenuItem TitleItem;          // 0x130 [O]; [R] ctor ("Shadow Menu")
     cSpaceMenuItem SpaceItem;         // 0x14C [O]; [R] ctor (space 40)
@@ -798,17 +700,12 @@ struct cShadowMenu {
     cFloatMenuItem EndUVItem;         // 0x2FC [O]; [R] ctor (8, "End UV", &cShadow_m_EndUV, -64..64)
 
     // Methods bound to their retail symbols by asm labels.
-    void* onGainFocus() __asm__("cShadowMenu_onGainFocus__FPv");
-    void* onLoseFocus() __asm__("cShadowMenu_onLoseFocus__FPv");
+    cShadowMenu() __asm__("cShadowMenu_cShadowMenu");
+    // The cMenu virtuals it overrides (cShadowMenu_vtbl slots 6 and 7).
+    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cShadowMenu_onGainFocus__FPv");
+    virtual void onLoseFocus() __asm__("cShadowMenu_onLoseFocus__FPv");
 };
 
-CHECK_OFFSET(cShadowMenu, NumItems, 0x000);
-CHECK_OFFSET(cShadowMenu, FocusItem, 0x004);
-CHECK_OFFSET(cShadowMenu, TopItem, 0x008);
-CHECK_OFFSET(cShadowMenu, Items, 0x00C);
-CHECK_OFFSET(cShadowMenu, MenuSys, 0x124);
-CHECK_OFFSET(cShadowMenu, DrawLayer, 0x128);
-CHECK_OFFSET(cShadowMenu, mVtbl, 0x12C);
 CHECK_OFFSET(cShadowMenu, TitleItem, 0x130);
 CHECK_OFFSET(cShadowMenu, SpaceItem, 0x14C);
 CHECK_OFFSET(cShadowMenu, EnableItem, 0x164);
@@ -821,6 +718,7 @@ CHECK_OFFSET(cShadowMenu, IntensityItem, 0x294);
 CHECK_OFFSET(cShadowMenu, StartUVItem, 0x2C8);
 CHECK_OFFSET(cShadowMenu, EndUVItem, 0x2FC);
 CHECK_SIZE(cShadowMenu, 0x330);
+__asm__("_vt$11cShadowMenu = cShadowMenu_vtbl");   // g++'s name for the retail vtable
 
 // cSnowSurfaceMenu (0x2C8): the "Snow Surface Menu" debug menu: a title, a spacer and 7 editing rows.
 // Size: [R] the constructor's last row, cFloatMenuItem MaxColourScaleItem, is at 0x294 and ends at 0x2C8; the static
@@ -828,16 +726,10 @@ CHECK_SIZE(cShadowMenu, 0x330);
 // 0x2C8.
 // Base cMenu. Vtable cSnowSurfaceMenu_vtbl (0x0047F970); destructor cSnowSurfaceMenu__cSnowSurfaceMenu (the static
 // instance's destruction in __sti__visualeffectsmenu_cpp inlines it). EA source: main/visualeffectsmenu.cpp.
-struct cSnowSurfaceMenu {
-    // cMenu (0x000-0x12F)
-    int NumItems;                        // 0x000 [O] cMenu::NumItems; [R] cMenu_cMenu (the constructor's first call)
-    int FocusItem;                       // 0x004 [O] cMenu::FocusItem; [R] cMenu_cMenu
-    int TopItem;                         // 0x008 [O] cMenu::TopItem; [R] cMenu_cMenu
-    cMenuItem* Items[70];                // 0x00C [O] cMenu::Items; [U] the constructor cMenu_addItem()s every row
-    cMenuSys* MenuSys;                   // 0x124 [O] cMenu::MenuSys; [R] cMenu_cMenu; [U] onGainFocus/onLoseFocus
-                                         //       forward to cMenu's, which set/clear it
-    int DrawLayer;                       // 0x128 [O] cMenu::DrawLayer
-    void** mVtbl;                        // 0x12C [R] the constructor stores cSnowSurfaceMenu_vtbl (0x0047F970)
+struct cSnowSurfaceMenu : cMenu {
+    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
+    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
+    //   the constructor stores cSnowSurfaceMenu_vtbl (0x0047F970)
     // cSnowSurfaceMenu's rows (0x130-0x2C7)
     cNullMenuItem TitleItem;             // 0x130 [O]; [R] ctor ("Snow Surface Menu")
     cSpaceMenuItem SpaceItem;            // 0x14C [O]; [R] ctor (space 40)
@@ -850,17 +742,12 @@ struct cSnowSurfaceMenu {
     cFloatMenuItem MaxColourScaleItem;   // 0x294 [O]; [R] ctor (6, "Max Colour Scale", &cSnowSurface_m_MaxColourScale, 0..3)
 
     // Methods bound to their retail symbols by asm labels.
-    void* onGainFocus() __asm__("cSnowSurfaceMenu_onGainFocus__FPv");
-    void* onLoseFocus() __asm__("cSnowSurfaceMenu_onLoseFocus__FPv");
+    cSnowSurfaceMenu() __asm__("cSnowSurfaceMenu_cSnowSurfaceMenu");
+    // The cMenu virtuals it overrides (cSnowSurfaceMenu_vtbl slots 6 and 7).
+    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cSnowSurfaceMenu_onGainFocus__FPv");
+    virtual void onLoseFocus() __asm__("cSnowSurfaceMenu_onLoseFocus__FPv");
 };
 
-CHECK_OFFSET(cSnowSurfaceMenu, NumItems, 0x000);
-CHECK_OFFSET(cSnowSurfaceMenu, FocusItem, 0x004);
-CHECK_OFFSET(cSnowSurfaceMenu, TopItem, 0x008);
-CHECK_OFFSET(cSnowSurfaceMenu, Items, 0x00C);
-CHECK_OFFSET(cSnowSurfaceMenu, MenuSys, 0x124);
-CHECK_OFFSET(cSnowSurfaceMenu, DrawLayer, 0x128);
-CHECK_OFFSET(cSnowSurfaceMenu, mVtbl, 0x12C);
 CHECK_OFFSET(cSnowSurfaceMenu, TitleItem, 0x130);
 CHECK_OFFSET(cSnowSurfaceMenu, SpaceItem, 0x14C);
 CHECK_OFFSET(cSnowSurfaceMenu, EnableItem, 0x164);
@@ -871,6 +758,7 @@ CHECK_OFFSET(cSnowSurfaceMenu, NoiseItem, 0x22C);
 CHECK_OFFSET(cSnowSurfaceMenu, MinColourScaleItem, 0x260);
 CHECK_OFFSET(cSnowSurfaceMenu, MaxColourScaleItem, 0x294);
 CHECK_SIZE(cSnowSurfaceMenu, 0x2C8);
+__asm__("_vt$16cSnowSurfaceMenu = cSnowSurfaceMenu_vtbl");   // g++'s name for the retail vtable
 
 // cBoardTrailMenu (0x5CC): the "Board Trail Menu" debug menu: a title, a spacer and 22 editing rows.
 // Size: [R] the constructor's last row, cIntMenuItem UseSliceCapsItem, is at 0x59C and ends at 0x5CC; the static
@@ -879,17 +767,10 @@ CHECK_SIZE(cSnowSurfaceMenu, 0x2C8);
 // SkiDepth2HeightScaleItem, SkiWidthScaleItem, SkiMinWidthItem that retail does not have.
 // Base cMenu. Vtable cBoardTrailMenu_vtbl (0x0047F918); destructor cBoardTrailMenu__cBoardTrailMenu. EA source:
 // main/visualeffectsmenu.cpp.
-struct cBoardTrailMenu {
-    // cMenu (0x000-0x12F)
-    int NumItems;                            // 0x000 [O] cMenu::NumItems; [R] cMenu_cMenu (the constructor's first
-                                             //       call)
-    int FocusItem;                           // 0x004 [O] cMenu::FocusItem; [R] cMenu_cMenu
-    int TopItem;                             // 0x008 [O] cMenu::TopItem; [R] cMenu_cMenu
-    cMenuItem* Items[70];                    // 0x00C [O] cMenu::Items; [U] the constructor cMenu_addItem()s every row
-    cMenuSys* MenuSys;                       // 0x124 [O] cMenu::MenuSys; [R] cMenu_cMenu; [U] onGainFocus/onLoseFocus
-                                             //       forward to cMenu's, which set/clear it
-    int DrawLayer;                           // 0x128 [O] cMenu::DrawLayer
-    void** mVtbl;                            // 0x12C [R] the constructor stores cBoardTrailMenu_vtbl (0x0047F918)
+struct cBoardTrailMenu : cMenu {
+    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
+    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
+    //   the constructor stores cBoardTrailMenu_vtbl (0x0047F918)
     // cBoardTrailMenu's rows (0x130-0x5CB)
     cNullMenuItem TitleItem;                 // 0x130 [O]; [R] ctor ("Board Trail Menu")
     cSpaceMenuItem SpaceItem;                // 0x14C [O]; [R] ctor (space 40)
@@ -934,17 +815,12 @@ struct cBoardTrailMenu {
                                              //       [R] ctor (21, "Use Slice Caps", &cBoardTrail_m_UseSliceCaps, 0..1)
 
     // Methods bound to their retail symbols by asm labels.
-    void* onGainFocus() __asm__("cBoardTrailMenu_onGainFocus__FPv");
-    void* onLoseFocus() __asm__("cBoardTrailMenu_onLoseFocus__FPv");
+    cBoardTrailMenu() __asm__("cBoardTrailMenu_cBoardTrailMenu");
+    // The cMenu virtuals it overrides (cBoardTrailMenu_vtbl slots 6 and 7).
+    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cBoardTrailMenu_onGainFocus__FPv");
+    virtual void onLoseFocus() __asm__("cBoardTrailMenu_onLoseFocus__FPv");
 };
 
-CHECK_OFFSET(cBoardTrailMenu, NumItems, 0x000);
-CHECK_OFFSET(cBoardTrailMenu, FocusItem, 0x004);
-CHECK_OFFSET(cBoardTrailMenu, TopItem, 0x008);
-CHECK_OFFSET(cBoardTrailMenu, Items, 0x00C);
-CHECK_OFFSET(cBoardTrailMenu, MenuSys, 0x124);
-CHECK_OFFSET(cBoardTrailMenu, DrawLayer, 0x128);
-CHECK_OFFSET(cBoardTrailMenu, mVtbl, 0x12C);
 CHECK_OFFSET(cBoardTrailMenu, TitleItem, 0x130);
 CHECK_OFFSET(cBoardTrailMenu, SpaceItem, 0x14C);
 CHECK_OFFSET(cBoardTrailMenu, EnableItem, 0x164);
@@ -970,6 +846,7 @@ CHECK_OFFSET(cBoardTrailMenu, NumFadeSegmentsItem, 0x53C);
 CHECK_OFFSET(cBoardTrailMenu, DrawFixupLayerItem, 0x56C);
 CHECK_OFFSET(cBoardTrailMenu, UseSliceCapsItem, 0x59C);
 CHECK_SIZE(cBoardTrailMenu, 0x5CC);
+__asm__("_vt$15cBoardTrailMenu = cBoardTrailMenu_vtbl");   // g++'s name for the retail vtable
 
 // cFlagsMenu (0x1C4): the "Flags Menu" debug menu: a title, a spacer and 2 editing rows.
 // Size: [R] the constructor's last row, cIntMenuItem EnableRenderItem, is at 0x194 and ends at 0x1C4; the static
@@ -977,16 +854,10 @@ CHECK_SIZE(cBoardTrailMenu, 0x5CC);
 // 0x1C4.
 // Base cMenu. Vtable cFlagsMenu_vtbl (0x0047F8C0); destructor cFlagsMenu__cFlagsMenu (the static instance's destruction
 // in __sti__visualeffectsmenu_cpp inlines it). EA source: main/visualeffectsmenu.cpp.
-struct cFlagsMenu {
-    // cMenu (0x000-0x12F)
-    int NumItems;                    // 0x000 [O] cMenu::NumItems; [R] cMenu_cMenu (the constructor's first call)
-    int FocusItem;                   // 0x004 [O] cMenu::FocusItem; [R] cMenu_cMenu
-    int TopItem;                     // 0x008 [O] cMenu::TopItem; [R] cMenu_cMenu
-    cMenuItem* Items[70];            // 0x00C [O] cMenu::Items; [U] the constructor cMenu_addItem()s every row
-    cMenuSys* MenuSys;               // 0x124 [O] cMenu::MenuSys; [R] cMenu_cMenu; [U] onGainFocus/onLoseFocus forward
-                                     //       to cMenu's, which set/clear it
-    int DrawLayer;                   // 0x128 [O] cMenu::DrawLayer
-    void** mVtbl;                    // 0x12C [R] the constructor stores cFlagsMenu_vtbl (0x0047F8C0)
+struct cFlagsMenu : cMenu {
+    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
+    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
+    //   the constructor stores cFlagsMenu_vtbl (0x0047F8C0)
     // cFlagsMenu's rows (0x130-0x1C3)
     cNullMenuItem TitleItem;         // 0x130 [O]; [R] ctor ("Flags Menu")
     cSpaceMenuItem SpaceItem;        // 0x14C [O]; [R] ctor (space 40)
@@ -994,22 +865,18 @@ struct cFlagsMenu {
     cIntMenuItem EnableRenderItem;   // 0x194 [O]; [R] ctor (1, "EnableRender", &cFlags_m_EnableRender, 0..1)
 
     // Methods bound to their retail symbols by asm labels.
-    void* onGainFocus() __asm__("cFlagsMenu_onGainFocus__FPv");
-    void* onLoseFocus() __asm__("cFlagsMenu_onLoseFocus__FPv");
+    cFlagsMenu() __asm__("cFlagsMenu_cFlagsMenu");
+    // The cMenu virtuals it overrides (cFlagsMenu_vtbl slots 6 and 7).
+    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cFlagsMenu_onGainFocus__FPv");
+    virtual void onLoseFocus() __asm__("cFlagsMenu_onLoseFocus__FPv");
 };
 
-CHECK_OFFSET(cFlagsMenu, NumItems, 0x000);
-CHECK_OFFSET(cFlagsMenu, FocusItem, 0x004);
-CHECK_OFFSET(cFlagsMenu, TopItem, 0x008);
-CHECK_OFFSET(cFlagsMenu, Items, 0x00C);
-CHECK_OFFSET(cFlagsMenu, MenuSys, 0x124);
-CHECK_OFFSET(cFlagsMenu, DrawLayer, 0x128);
-CHECK_OFFSET(cFlagsMenu, mVtbl, 0x12C);
 CHECK_OFFSET(cFlagsMenu, TitleItem, 0x130);
 CHECK_OFFSET(cFlagsMenu, SpaceItem, 0x14C);
 CHECK_OFFSET(cFlagsMenu, EnableUpdateItem, 0x164);
 CHECK_OFFSET(cFlagsMenu, EnableRenderItem, 0x194);
 CHECK_SIZE(cFlagsMenu, 0x1C4);
+__asm__("_vt$10cFlagsMenu = cFlagsMenu_vtbl");   // g++'s name for the retail vtable
 
 // cPowerUpFXTogglesMenu (0x448): the "PowerUpFXToggles Menu" debug menu: a title, a spacer and 15 editing rows.
 // Size: [R] the constructor's last row, cIntMenuItem TestOrangeRibbonItem, is at 0x418 and ends at 0x448; the static
@@ -1017,20 +884,10 @@ CHECK_SIZE(cFlagsMenu, 0x1C4);
 // 0x448.
 // Base cMenu. Vtable cPowerUpFXTogglesMenu_vtbl (0x0047F868); destructor cPowerUpFXTogglesMenu__cPowerUpFXTogglesMenu.
 // EA source: main/visualeffectsmenu.cpp.
-struct cPowerUpFXTogglesMenu {
-    // cMenu (0x000-0x12F)
-    int NumItems;                                        // 0x000 [O] cMenu::NumItems; [R] cMenu_cMenu (the
-                                                         //       constructor's first call)
-    int FocusItem;                                       // 0x004 [O] cMenu::FocusItem; [R] cMenu_cMenu
-    int TopItem;                                         // 0x008 [O] cMenu::TopItem; [R] cMenu_cMenu
-    cMenuItem* Items[70];                                // 0x00C [O] cMenu::Items; [U] the constructor cMenu_addItem()s
-                                                         //       every row
-    cMenuSys* MenuSys;                                   // 0x124 [O] cMenu::MenuSys; [R] cMenu_cMenu; [U]
-                                                         //       onGainFocus/onLoseFocus forward to cMenu's, which
-                                                         //       set/clear it
-    int DrawLayer;                                       // 0x128 [O] cMenu::DrawLayer
-    void** mVtbl;                                        // 0x12C [R] the constructor stores cPowerUpFXTogglesMenu_vtbl
-                                                         //       (0x0047F868)
+struct cPowerUpFXTogglesMenu : cMenu {
+    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
+    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
+    //   the constructor stores cPowerUpFXTogglesMenu_vtbl (0x0047F868)
     // cPowerUpFXTogglesMenu's rows (0x130-0x447)
     cNullMenuItem TitleItem;                             // 0x130 [O]; [R] ctor ("PowerUpFXToggles Menu")
     cSpaceMenuItem SpaceItem;                            // 0x14C [O]; [R] ctor (space 40)
@@ -1071,17 +928,12 @@ struct cPowerUpFXTogglesMenu {
                                                          //       &cPowerUpFXToggles_m_TestOrangeRibbon, 0..1)
 
     // Methods bound to their retail symbols by asm labels.
-    void* onGainFocus() __asm__("cPowerUpFXTogglesMenu_onGainFocus__FPv");
-    void* onLoseFocus() __asm__("cPowerUpFXTogglesMenu_onLoseFocus__FPv");
+    cPowerUpFXTogglesMenu() __asm__("cPowerUpFXTogglesMenu_cPowerUpFXTogglesMenu");
+    // The cMenu virtuals it overrides (cPowerUpFXTogglesMenu_vtbl slots 6 and 7).
+    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cPowerUpFXTogglesMenu_onGainFocus__FPv");
+    virtual void onLoseFocus() __asm__("cPowerUpFXTogglesMenu_onLoseFocus__FPv");
 };
 
-CHECK_OFFSET(cPowerUpFXTogglesMenu, NumItems, 0x000);
-CHECK_OFFSET(cPowerUpFXTogglesMenu, FocusItem, 0x004);
-CHECK_OFFSET(cPowerUpFXTogglesMenu, TopItem, 0x008);
-CHECK_OFFSET(cPowerUpFXTogglesMenu, Items, 0x00C);
-CHECK_OFFSET(cPowerUpFXTogglesMenu, MenuSys, 0x124);
-CHECK_OFFSET(cPowerUpFXTogglesMenu, DrawLayer, 0x128);
-CHECK_OFFSET(cPowerUpFXTogglesMenu, mVtbl, 0x12C);
 CHECK_OFFSET(cPowerUpFXTogglesMenu, TitleItem, 0x130);
 CHECK_OFFSET(cPowerUpFXTogglesMenu, SpaceItem, 0x14C);
 CHECK_OFFSET(cPowerUpFXTogglesMenu, EnableSpeedBoostStreamersItem, 0x164);
@@ -1100,6 +952,7 @@ CHECK_OFFSET(cPowerUpFXTogglesMenu, TestSpeedBoostRibbonItem, 0x3B8);
 CHECK_OFFSET(cPowerUpFXTogglesMenu, TestRedRibbonItem, 0x3E8);
 CHECK_OFFSET(cPowerUpFXTogglesMenu, TestOrangeRibbonItem, 0x418);
 CHECK_SIZE(cPowerUpFXTogglesMenu, 0x448);
+__asm__("_vt$21cPowerUpFXTogglesMenu = cPowerUpFXTogglesMenu_vtbl");   // g++'s name for the retail vtable
 
 // cSnowfallTogglesMenu (0x101C): the "Snowfall Toggles" debug menu: a title, a spacer and 12 editing rows.
 // Size: [R] the constructor's last row, cIntMenuItem TestAdditiveItem, is at 0xFEC and ends at 0x101C; the static
@@ -1107,18 +960,10 @@ CHECK_SIZE(cPowerUpFXTogglesMenu, 0x448);
 // 0x101C.
 // Base cMenu. Vtable cSnowfallTogglesMenu_vtbl (0x0047F810); destructor cSnowfallTogglesMenu__cSnowfallTogglesMenu. EA
 // source: main/visualeffectsmenu.cpp.
-struct cSnowfallTogglesMenu {
-    // cMenu (0x000-0x12F)
-    int NumItems;                              // 0x000 [O] cMenu::NumItems; [R] cMenu_cMenu (the constructor's first
-                                               //       call)
-    int FocusItem;                             // 0x004 [O] cMenu::FocusItem; [R] cMenu_cMenu
-    int TopItem;                               // 0x008 [O] cMenu::TopItem; [R] cMenu_cMenu
-    cMenuItem* Items[70];                      // 0x00C [O] cMenu::Items; [U] the constructor cMenu_addItem()s every row
-    cMenuSys* MenuSys;                         // 0x124 [O] cMenu::MenuSys; [R] cMenu_cMenu; [U] onGainFocus/onLoseFocus
-                                               //       forward to cMenu's, which set/clear it
-    int DrawLayer;                             // 0x128 [O] cMenu::DrawLayer
-    void** mVtbl;                              // 0x12C [R] the constructor stores cSnowfallTogglesMenu_vtbl
-                                               //       (0x0047F810)
+struct cSnowfallTogglesMenu : cMenu {
+    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
+    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
+    //   the constructor stores cSnowfallTogglesMenu_vtbl (0x0047F810)
     // cSnowfallTogglesMenu's rows (0x130-0x101B)
     cNullMenuItem TitleItem;                   // 0x130 [O]; [R] ctor ("Snowfall Toggles")
     cSpaceMenuItem SpaceItem;                  // 0x14C [O]; [R] ctor (space 40)
@@ -1150,17 +995,12 @@ struct cSnowfallTogglesMenu {
                                                //       &cSnowfallToggles_m_TestAdditive, 0..1)
 
     // Methods bound to their retail symbols by asm labels.
-    void* onGainFocus() __asm__("cSnowfallTogglesMenu_onGainFocus__FPv");
-    void* onLoseFocus() __asm__("cSnowfallTogglesMenu_onLoseFocus__FPv");
+    cSnowfallTogglesMenu() __asm__("cSnowfallTogglesMenu_cSnowfallTogglesMenu");
+    // The cMenu virtuals it overrides (cSnowfallTogglesMenu_vtbl slots 6 and 7).
+    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cSnowfallTogglesMenu_onGainFocus__FPv");
+    virtual void onLoseFocus() __asm__("cSnowfallTogglesMenu_onLoseFocus__FPv");
 };
 
-CHECK_OFFSET(cSnowfallTogglesMenu, NumItems, 0x000);
-CHECK_OFFSET(cSnowfallTogglesMenu, FocusItem, 0x004);
-CHECK_OFFSET(cSnowfallTogglesMenu, TopItem, 0x008);
-CHECK_OFFSET(cSnowfallTogglesMenu, Items, 0x00C);
-CHECK_OFFSET(cSnowfallTogglesMenu, MenuSys, 0x124);
-CHECK_OFFSET(cSnowfallTogglesMenu, DrawLayer, 0x128);
-CHECK_OFFSET(cSnowfallTogglesMenu, mVtbl, 0x12C);
 CHECK_OFFSET(cSnowfallTogglesMenu, TitleItem, 0x130);
 CHECK_OFFSET(cSnowfallTogglesMenu, SpaceItem, 0x14C);
 CHECK_OFFSET(cSnowfallTogglesMenu, EnableTestItem, 0x164);
@@ -1176,6 +1016,7 @@ CHECK_OFFSET(cSnowfallTogglesMenu, SnowFlakeColourItem, 0x334);
 CHECK_OFFSET(cSnowfallTogglesMenu, SnowFluffColourItem, 0x990);
 CHECK_OFFSET(cSnowfallTogglesMenu, TestAdditiveItem, 0xFEC);
 CHECK_SIZE(cSnowfallTogglesMenu, 0x101C);
+__asm__("_vt$20cSnowfallTogglesMenu = cSnowfallTogglesMenu_vtbl");   // g++'s name for the retail vtable
 
 // cSplashTogglesMenu (0x2548): the "Camera Splash Menu" debug menu: a title, a spacer and 56 editing rows.
 // Size: [R] the constructor's last row, cARGBMenuItem CrystalTintMaxItem, is at 0x1EEC and ends at 0x2548; the static
@@ -1183,20 +1024,10 @@ CHECK_SIZE(cSnowfallTogglesMenu, 0x101C);
 // 0x2548.
 // Base cMenu. Vtable cSplashTogglesMenu_vtbl (0x0047F7B8); destructor cSplashTogglesMenu__cSplashTogglesMenu. EA
 // source: main/visualeffectsmenu.cpp.
-struct cSplashTogglesMenu {
-    // cMenu (0x000-0x12F)
-    int NumItems;                                       // 0x000 [O] cMenu::NumItems; [R] cMenu_cMenu (the constructor's
-                                                        //       first call)
-    int FocusItem;                                      // 0x004 [O] cMenu::FocusItem; [R] cMenu_cMenu
-    int TopItem;                                        // 0x008 [O] cMenu::TopItem; [R] cMenu_cMenu
-    cMenuItem* Items[70];                               // 0x00C [O] cMenu::Items; [U] the constructor cMenu_addItem()s
-                                                        //       every row
-    cMenuSys* MenuSys;                                  // 0x124 [O] cMenu::MenuSys; [R] cMenu_cMenu; [U]
-                                                        //       onGainFocus/onLoseFocus forward to cMenu's, which
-                                                        //       set/clear it
-    int DrawLayer;                                      // 0x128 [O] cMenu::DrawLayer
-    void** mVtbl;                                       // 0x12C [R] the constructor stores cSplashTogglesMenu_vtbl
-                                                        //       (0x0047F7B8)
+struct cSplashTogglesMenu : cMenu {
+    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
+    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
+    //   the constructor stores cSplashTogglesMenu_vtbl (0x0047F7B8)
     // cSplashTogglesMenu's rows (0x130-0x2547)
     cNullMenuItem TitleItem;                            // 0x130 [O]; [R] ctor ("Camera Splash Menu")
     cSpaceMenuItem SpaceItem;                           // 0x14C [O]; [R] ctor (space 40)
@@ -1308,17 +1139,12 @@ struct cSplashTogglesMenu {
                                                         //       the dtor tears it down inline
 
     // Methods bound to their retail symbols by asm labels.
-    void* onGainFocus() __asm__("cSplashTogglesMenu_onGainFocus__FPv");
-    void* onLoseFocus() __asm__("cSplashTogglesMenu_onLoseFocus__FPv");
+    cSplashTogglesMenu() __asm__("cSplashTogglesMenu_cSplashTogglesMenu");
+    // The cMenu virtuals it overrides (cSplashTogglesMenu_vtbl slots 6 and 7).
+    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cSplashTogglesMenu_onGainFocus__FPv");
+    virtual void onLoseFocus() __asm__("cSplashTogglesMenu_onLoseFocus__FPv");
 };
 
-CHECK_OFFSET(cSplashTogglesMenu, NumItems, 0x000);
-CHECK_OFFSET(cSplashTogglesMenu, FocusItem, 0x004);
-CHECK_OFFSET(cSplashTogglesMenu, TopItem, 0x008);
-CHECK_OFFSET(cSplashTogglesMenu, Items, 0x00C);
-CHECK_OFFSET(cSplashTogglesMenu, MenuSys, 0x124);
-CHECK_OFFSET(cSplashTogglesMenu, DrawLayer, 0x128);
-CHECK_OFFSET(cSplashTogglesMenu, mVtbl, 0x12C);
 CHECK_OFFSET(cSplashTogglesMenu, TitleItem, 0x130);
 CHECK_OFFSET(cSplashTogglesMenu, SpaceItem, 0x14C);
 CHECK_OFFSET(cSplashTogglesMenu, EnableItem, 0x164);
@@ -1378,22 +1204,17 @@ CHECK_OFFSET(cSplashTogglesMenu, CrystalMaxRotationChangeItem, 0x185C);
 CHECK_OFFSET(cSplashTogglesMenu, CrystalTintMinItem, 0x1890);
 CHECK_OFFSET(cSplashTogglesMenu, CrystalTintMaxItem, 0x1EEC);
 CHECK_SIZE(cSplashTogglesMenu, 0x2548);
+__asm__("_vt$18cSplashTogglesMenu = cSplashTogglesMenu_vtbl");   // g++'s name for the retail vtable
 
 // cTubeMenu (0x28C): the "Tube Menu" debug menu: a title, a spacer and 6 editing rows.
 // Size: [R] the constructor's last row, cIntMenuItem BItem, is at 0x25C and ends at 0x28C; the static instance
 // __TubeMenu (built by __sti__visualeffectsmenu_cpp) ends at the next object, __PathArrowMenu (+0x290); [O] size 0x28C.
 // Base cMenu. Vtable cTubeMenu_vtbl (0x0047F760); destructor cTubeMenu__cTubeMenu (the static instance's destruction in
 // __sti__visualeffectsmenu_cpp inlines it). EA source: main/visualeffectsmenu.cpp.
-struct cTubeMenu {
-    // cMenu (0x000-0x12F)
-    int NumItems;                    // 0x000 [O] cMenu::NumItems; [R] cMenu_cMenu (the constructor's first call)
-    int FocusItem;                   // 0x004 [O] cMenu::FocusItem; [R] cMenu_cMenu
-    int TopItem;                     // 0x008 [O] cMenu::TopItem; [R] cMenu_cMenu
-    cMenuItem* Items[70];            // 0x00C [O] cMenu::Items; [U] the constructor cMenu_addItem()s every row
-    cMenuSys* MenuSys;               // 0x124 [O] cMenu::MenuSys; [R] cMenu_cMenu; [U] onGainFocus/onLoseFocus forward
-                                     //       to cMenu's, which set/clear it
-    int DrawLayer;                   // 0x128 [O] cMenu::DrawLayer
-    void** mVtbl;                    // 0x12C [R] the constructor stores cTubeMenu_vtbl (0x0047F760)
+struct cTubeMenu : cMenu {
+    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
+    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
+    //   the constructor stores cTubeMenu_vtbl (0x0047F760)
     // cTubeMenu's rows (0x130-0x28B)
     cNullMenuItem TitleItem;         // 0x130 [O]; [R] ctor ("Tube Menu")
     cSpaceMenuItem SpaceItem;        // 0x14C [O]; [R] ctor (space 40)
@@ -1405,17 +1226,12 @@ struct cTubeMenu {
     cIntMenuItem BItem;              // 0x25C [O]; [R] ctor (5, "B", &cTube_m_B, 0..255)
 
     // Methods bound to their retail symbols by asm labels.
-    void* onGainFocus() __asm__("cTubeMenu_onGainFocus__FPv");
-    void* onLoseFocus() __asm__("cTubeMenu_onLoseFocus__FPv");
+    cTubeMenu() __asm__("cTubeMenu_cTubeMenu");
+    // The cMenu virtuals it overrides (cTubeMenu_vtbl slots 6 and 7).
+    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cTubeMenu_onGainFocus__FPv");
+    virtual void onLoseFocus() __asm__("cTubeMenu_onLoseFocus__FPv");
 };
 
-CHECK_OFFSET(cTubeMenu, NumItems, 0x000);
-CHECK_OFFSET(cTubeMenu, FocusItem, 0x004);
-CHECK_OFFSET(cTubeMenu, TopItem, 0x008);
-CHECK_OFFSET(cTubeMenu, Items, 0x00C);
-CHECK_OFFSET(cTubeMenu, MenuSys, 0x124);
-CHECK_OFFSET(cTubeMenu, DrawLayer, 0x128);
-CHECK_OFFSET(cTubeMenu, mVtbl, 0x12C);
 CHECK_OFFSET(cTubeMenu, TitleItem, 0x130);
 CHECK_OFFSET(cTubeMenu, SpaceItem, 0x14C);
 CHECK_OFFSET(cTubeMenu, EnableItem, 0x164);
@@ -1425,22 +1241,17 @@ CHECK_OFFSET(cTubeMenu, RItem, 0x1FC);
 CHECK_OFFSET(cTubeMenu, GItem, 0x22C);
 CHECK_OFFSET(cTubeMenu, BItem, 0x25C);
 CHECK_SIZE(cTubeMenu, 0x28C);
+__asm__("_vt$9cTubeMenu = cTubeMenu_vtbl");   // g++'s name for the retail vtable
 
 // cPathArrowMenu (0x488): the "PathArrow Menu" debug menu: a title, a spacer and 16 editing rows.
 // Size: [R] the constructor's last row, cIntMenuItem MaxTickItem, is at 0x458 and ends at 0x488; the static instance
 // __PathArrowMenu (built by __sti__visualeffectsmenu_cpp) ends at the next object, __AvalancheMenu (+0x808); [O] size 0x488.
 // Base cMenu. Vtable cPathArrowMenu_vtbl (0x0047F708); destructor cPathArrowMenu__cPathArrowMenu. EA source:
 // main/visualeffectsmenu.cpp.
-struct cPathArrowMenu {
-    // cMenu (0x000-0x12F)
-    int NumItems;                         // 0x000 [O] cMenu::NumItems; [R] cMenu_cMenu (the constructor's first call)
-    int FocusItem;                        // 0x004 [O] cMenu::FocusItem; [R] cMenu_cMenu
-    int TopItem;                          // 0x008 [O] cMenu::TopItem; [R] cMenu_cMenu
-    cMenuItem* Items[70];                 // 0x00C [O] cMenu::Items; [U] the constructor cMenu_addItem()s every row
-    cMenuSys* MenuSys;                    // 0x124 [O] cMenu::MenuSys; [R] cMenu_cMenu; [U] onGainFocus/onLoseFocus
-                                          //       forward to cMenu's, which set/clear it
-    int DrawLayer;                        // 0x128 [O] cMenu::DrawLayer
-    void** mVtbl;                         // 0x12C [R] the constructor stores cPathArrowMenu_vtbl (0x0047F708)
+struct cPathArrowMenu : cMenu {
+    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
+    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
+    //   the constructor stores cPathArrowMenu_vtbl (0x0047F708)
     // cPathArrowMenu's rows (0x130-0x487)
     cNullMenuItem TitleItem;              // 0x130 [O]; [R] ctor ("PathArrow Menu")
     cSpaceMenuItem SpaceItem;             // 0x14C [O]; [R] ctor (space 40)
@@ -1462,17 +1273,12 @@ struct cPathArrowMenu {
     cIntMenuItem MaxTickItem;             // 0x458 [O]; [R] ctor (15, "Max Tick", &cPathArrow_m_MaxTick, 1..18000)
 
     // Methods bound to their retail symbols by asm labels.
-    void* onGainFocus() __asm__("cPathArrowMenu_onGainFocus__FPv");
-    void* onLoseFocus() __asm__("cPathArrowMenu_onLoseFocus__FPv");
+    cPathArrowMenu() __asm__("cPathArrowMenu_cPathArrowMenu");
+    // The cMenu virtuals it overrides (cPathArrowMenu_vtbl slots 6 and 7).
+    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cPathArrowMenu_onGainFocus__FPv");
+    virtual void onLoseFocus() __asm__("cPathArrowMenu_onLoseFocus__FPv");
 };
 
-CHECK_OFFSET(cPathArrowMenu, NumItems, 0x000);
-CHECK_OFFSET(cPathArrowMenu, FocusItem, 0x004);
-CHECK_OFFSET(cPathArrowMenu, TopItem, 0x008);
-CHECK_OFFSET(cPathArrowMenu, Items, 0x00C);
-CHECK_OFFSET(cPathArrowMenu, MenuSys, 0x124);
-CHECK_OFFSET(cPathArrowMenu, DrawLayer, 0x128);
-CHECK_OFFSET(cPathArrowMenu, mVtbl, 0x12C);
 CHECK_OFFSET(cPathArrowMenu, TitleItem, 0x130);
 CHECK_OFFSET(cPathArrowMenu, SpaceItem, 0x14C);
 CHECK_OFFSET(cPathArrowMenu, EnableItem, 0x164);
@@ -1492,6 +1298,7 @@ CHECK_OFFSET(cPathArrowMenu, DistanceItem, 0x3F4);
 CHECK_OFFSET(cPathArrowMenu, PathIdItem, 0x428);
 CHECK_OFFSET(cPathArrowMenu, MaxTickItem, 0x458);
 CHECK_SIZE(cPathArrowMenu, 0x488);
+__asm__("_vt$14cPathArrowMenu = cPathArrowMenu_vtbl");   // g++'s name for the retail vtable
 
 // cVisualEffectsMainMenu (0x340): the "Visual Effects Main Menu" debug menu: a title, a spacer and one cSubMenuItem per
 // effect menu (17, each opening one of the static menus below).
@@ -1499,17 +1306,10 @@ CHECK_SIZE(cPathArrowMenu, 0x488);
 // (no retail caller of the constructor); [O] size 0x340.
 // Base cMenu. Vtable cVisualEffectsMainMenu_vtbl (0x0047F6B0); destructor
 // cVisualEffectsMainMenu__cVisualEffectsMainMenu. EA source: main/visualeffectsmenu.cpp.
-struct cVisualEffectsMainMenu {
-    // cMenu (0x000-0x12F)
-    int NumItems;                       // 0x000 [O] cMenu::NumItems; [R] cMenu_cMenu (the constructor's first call)
-    int FocusItem;                      // 0x004 [O] cMenu::FocusItem; [R] cMenu_cMenu
-    int TopItem;                        // 0x008 [O] cMenu::TopItem; [R] cMenu_cMenu
-    cMenuItem* Items[70];               // 0x00C [O] cMenu::Items; [U] the constructor cMenu_addItem()s the sub-menu
-                                        //       rows only (not the title and spacer)
-    cMenuSys* MenuSys;                  // 0x124 [O] cMenu::MenuSys; [R] cMenu_cMenu; [U] onGainFocus/onLoseFocus
-                                        //       forward to cMenu's, which set/clear it
-    int DrawLayer;                      // 0x128 [O] cMenu::DrawLayer
-    void** mVtbl;                       // 0x12C [R] the constructor stores cVisualEffectsMainMenu_vtbl (0x0047F6B0)
+struct cVisualEffectsMainMenu : cMenu {
+    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
+    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
+    //   the constructor stores cVisualEffectsMainMenu_vtbl (0x0047F6B0)
     // cVisualEffectsMainMenu's rows (0x130-0x33F)
     cNullMenuItem TitleItem;            // 0x130 [O]; [R] ctor ("Visual Effects Main Menu"); not added to the menu
     cSpaceMenuItem SpaceItem;           // 0x14C [O]; [R] ctor (space 40); not added to the menu
@@ -1545,17 +1345,12 @@ struct cVisualEffectsMainMenu {
                                         //       cPathArrowMenu)
 
     // Methods bound to their retail symbols by asm labels.
-    void* onGainFocus() __asm__("cVisualEffectsMainMenu_onGainFocus__FPv");
-    void* onLoseFocus() __asm__("cVisualEffectsMainMenu_onLoseFocus__FPv");
+    cVisualEffectsMainMenu() __asm__("cVisualEffectsMainMenu_cVisualEffectsMainMenu");
+    // The cMenu virtuals it overrides (cVisualEffectsMainMenu_vtbl slots 6 and 7).
+    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cVisualEffectsMainMenu_onGainFocus__FPv");
+    virtual void onLoseFocus() __asm__("cVisualEffectsMainMenu_onLoseFocus__FPv");
 };
 
-CHECK_OFFSET(cVisualEffectsMainMenu, NumItems, 0x000);
-CHECK_OFFSET(cVisualEffectsMainMenu, FocusItem, 0x004);
-CHECK_OFFSET(cVisualEffectsMainMenu, TopItem, 0x008);
-CHECK_OFFSET(cVisualEffectsMainMenu, Items, 0x00C);
-CHECK_OFFSET(cVisualEffectsMainMenu, MenuSys, 0x124);
-CHECK_OFFSET(cVisualEffectsMainMenu, DrawLayer, 0x128);
-CHECK_OFFSET(cVisualEffectsMainMenu, mVtbl, 0x12C);
 CHECK_OFFSET(cVisualEffectsMainMenu, TitleItem, 0x130);
 CHECK_OFFSET(cVisualEffectsMainMenu, SpaceItem, 0x14C);
 CHECK_OFFSET(cVisualEffectsMainMenu, RenderTogglesItem, 0x164);
@@ -1576,25 +1371,17 @@ CHECK_OFFSET(cVisualEffectsMainMenu, SplashTogglesItem, 0x2EC);
 CHECK_OFFSET(cVisualEffectsMainMenu, TubeItem, 0x308);
 CHECK_OFFSET(cVisualEffectsMainMenu, PathArrowItem, 0x324);
 CHECK_SIZE(cVisualEffectsMainMenu, 0x340);
+__asm__("_vt$22cVisualEffectsMainMenu = cVisualEffectsMainMenu_vtbl");   // g++'s name for the retail vtable
 
 // cAvalancheMenu (0x7B0): the "Avalanche Menu" debug menu: a title, a spacer and 32 editing rows.
 // Size: [R] the constructor's last row, cFloatMenuItem SeedItem, is at 0x77C and ends at 0x7B0; the static instance
 // __AvalancheMenu (built by __sti__aivisualeffectsmenu_cpp) ends at the next object, memclass (+0x7B0); [O] size 0x7B0.
 // Base cMenu. Vtable cAvalancheMenu_vtbl (0x00480040); destructor cAvalancheMenu__cAvalancheMenu. EA source:
 // main/aivisualeffectsmenu.cpp.
-struct cAvalancheMenu {
-    // cMenu (0x000-0x12F)
-    int NumItems;                                   // 0x000 [O] cMenu::NumItems; [R] cMenu_cMenu (the constructor's
-                                                    //       first call)
-    int FocusItem;                                  // 0x004 [O] cMenu::FocusItem; [R] cMenu_cMenu
-    int TopItem;                                    // 0x008 [O] cMenu::TopItem; [R] cMenu_cMenu
-    cMenuItem* Items[70];                           // 0x00C [O] cMenu::Items; [U] the constructor cMenu_addItem()s
-                                                    //       every row
-    cMenuSys* MenuSys;                              // 0x124 [O] cMenu::MenuSys; [R] cMenu_cMenu; [U]
-                                                    //       onGainFocus/onLoseFocus forward to cMenu's, which set/clear
-                                                    //       it
-    int DrawLayer;                                  // 0x128 [O] cMenu::DrawLayer
-    void** mVtbl;                                   // 0x12C [R] the constructor stores cAvalancheMenu_vtbl (0x00480040)
+struct cAvalancheMenu : cMenu {
+    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
+    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
+    //   the constructor stores cAvalancheMenu_vtbl (0x00480040)
     // cAvalancheMenu's rows (0x130-0x7AF)
     cNullMenuItem TitleItem;                        // 0x130 [O]; [R] ctor ("Avalanche Menu")
     cSpaceMenuItem SpaceItem;                       // 0x14C [O]; [R] ctor (space 40)
@@ -1648,17 +1435,12 @@ struct cAvalancheMenu {
     cFloatMenuItem SeedItem;                        // 0x77C [O]; [R] ctor (31, "Seed", &cAvalanche_m_Seed, -1..1000)
 
     // Methods bound to their retail symbols by asm labels.
-    void* onGainFocus() __asm__("cAvalancheMenu_onGainFocus__FPv");
-    void* onLoseFocus() __asm__("cAvalancheMenu_onLoseFocus__FPv");
+    cAvalancheMenu() __asm__("cAvalancheMenu_cAvalancheMenu");
+    // The cMenu virtuals it overrides (cAvalancheMenu_vtbl slots 6 and 7).
+    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cAvalancheMenu_onGainFocus__FPv");
+    virtual void onLoseFocus() __asm__("cAvalancheMenu_onLoseFocus__FPv");
 };
 
-CHECK_OFFSET(cAvalancheMenu, NumItems, 0x000);
-CHECK_OFFSET(cAvalancheMenu, FocusItem, 0x004);
-CHECK_OFFSET(cAvalancheMenu, TopItem, 0x008);
-CHECK_OFFSET(cAvalancheMenu, Items, 0x00C);
-CHECK_OFFSET(cAvalancheMenu, MenuSys, 0x124);
-CHECK_OFFSET(cAvalancheMenu, DrawLayer, 0x128);
-CHECK_OFFSET(cAvalancheMenu, mVtbl, 0x12C);
 CHECK_OFFSET(cAvalancheMenu, TitleItem, 0x130);
 CHECK_OFFSET(cAvalancheMenu, SpaceItem, 0x14C);
 CHECK_OFFSET(cAvalancheMenu, EnableItem, 0x164);
@@ -1694,6 +1476,7 @@ CHECK_OFFSET(cAvalancheMenu, PatchColourScaleItem, 0x714);
 CHECK_OFFSET(cAvalancheMenu, PatchColourScale2Item, 0x748);
 CHECK_OFFSET(cAvalancheMenu, SeedItem, 0x77C);
 CHECK_SIZE(cAvalancheMenu, 0x7B0);
+__asm__("_vt$14cAvalancheMenu = cAvalancheMenu_vtbl");   // g++'s name for the retail vtable
 
 // cAIVisualEffectsMainMenu (0x180): the "AIVisual Effects Main Menu" debug menu: a title, a spacer and one cSubMenuItem
 // that opens the static cAvalancheMenu.
@@ -1701,17 +1484,10 @@ CHECK_SIZE(cAvalancheMenu, 0x7B0);
 // (no retail caller of the constructor); [O] size 0x180.
 // Base cMenu. Vtable cAIVisualEffectsMainMenu_vtbl (0x0047FFE8); destructor
 // cAIVisualEffectsMainMenu__cAIVisualEffectsMainMenu. EA source: main/aivisualeffectsmenu.cpp.
-struct cAIVisualEffectsMainMenu {
-    // cMenu (0x000-0x12F)
-    int NumItems;                    // 0x000 [O] cMenu::NumItems; [R] cMenu_cMenu (the constructor's first call)
-    int FocusItem;                   // 0x004 [O] cMenu::FocusItem; [R] cMenu_cMenu
-    int TopItem;                     // 0x008 [O] cMenu::TopItem; [R] cMenu_cMenu
-    cMenuItem* Items[70];            // 0x00C [O] cMenu::Items; [U] the constructor cMenu_addItem()s the sub-menu rows
-                                     //       only (not the title and spacer)
-    cMenuSys* MenuSys;               // 0x124 [O] cMenu::MenuSys; [R] cMenu_cMenu; [U] onGainFocus/onLoseFocus forward
-                                     //       to cMenu's, which set/clear it
-    int DrawLayer;                   // 0x128 [O] cMenu::DrawLayer
-    void** mVtbl;                    // 0x12C [R] the constructor stores cAIVisualEffectsMainMenu_vtbl (0x0047FFE8)
+struct cAIVisualEffectsMainMenu : cMenu {
+    // inherited from cMenu (0x000-0x12F): NumItems, FocusItem, TopItem, Items (the constructor adds the rows),
+    //   MenuSys (onGainFocus / onLoseFocus forward to cMenu's, which set / clear it), DrawLayer; the vptr 0x12C [R]
+    //   the constructor stores cAIVisualEffectsMainMenu_vtbl (0x0047FFE8)
     // cAIVisualEffectsMainMenu's rows (0x130-0x17F)
     cNullMenuItem TitleItem;         // 0x130 [O]; [R] ctor ("AIVisual Effects Main Menu"); not added to the menu
     cSpaceMenuItem SpaceItem;        // 0x14C [O]; [R] ctor (space 40); not added to the menu
@@ -1719,20 +1495,16 @@ struct cAIVisualEffectsMainMenu {
                                      //       cAvalancheMenu)
 
     // Methods bound to their retail symbols by asm labels.
-    void* onGainFocus() __asm__("cAIVisualEffectsMainMenu_onGainFocus__FPv");
-    void* onLoseFocus() __asm__("cAIVisualEffectsMainMenu_onLoseFocus__FPv");
+    cAIVisualEffectsMainMenu() __asm__("cAIVisualEffectsMainMenu_cAIVisualEffectsMainMenu");
+    // The cMenu virtuals it overrides (cAIVisualEffectsMainMenu_vtbl slots 6 and 7).
+    virtual void onGainFocus(cMenuSys* menuSys) __asm__("cAIVisualEffectsMainMenu_onGainFocus__FPv");
+    virtual void onLoseFocus() __asm__("cAIVisualEffectsMainMenu_onLoseFocus__FPv");
 };
 
-CHECK_OFFSET(cAIVisualEffectsMainMenu, NumItems, 0x000);
-CHECK_OFFSET(cAIVisualEffectsMainMenu, FocusItem, 0x004);
-CHECK_OFFSET(cAIVisualEffectsMainMenu, TopItem, 0x008);
-CHECK_OFFSET(cAIVisualEffectsMainMenu, Items, 0x00C);
-CHECK_OFFSET(cAIVisualEffectsMainMenu, MenuSys, 0x124);
-CHECK_OFFSET(cAIVisualEffectsMainMenu, DrawLayer, 0x128);
-CHECK_OFFSET(cAIVisualEffectsMainMenu, mVtbl, 0x12C);
 CHECK_OFFSET(cAIVisualEffectsMainMenu, TitleItem, 0x130);
 CHECK_OFFSET(cAIVisualEffectsMainMenu, SpaceItem, 0x14C);
 CHECK_OFFSET(cAIVisualEffectsMainMenu, AvalancheItem, 0x164);
 CHECK_SIZE(cAIVisualEffectsMainMenu, 0x180);
+__asm__("_vt$24cAIVisualEffectsMainMenu = cAIVisualEffectsMainMenu_vtbl");   // g++'s name for the retail vtable
 
 #endif /* MAIN_DEBUGMENU_H */

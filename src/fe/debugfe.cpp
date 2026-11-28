@@ -373,28 +373,17 @@ int cDebugMenuScreen::getMaxAIRiders(int path, int mode)
 //100%
 INCLUDE_ASM("fe/debugfe", ContinueMenu_ContinueMenu);
 #ifdef SKIP_ASM
-extern void* ContinueMenu_vtbl[];
 extern char str_Continue[];
-void* cMenu_cMenu(void* self);
-extern "C" void* cPopMenuItem_cPopMenuItem(void* self, void* text);
-extern "C" void cMenu_addItem(void* menu, void* item, int index);
 
 /**
- * Constructs the debug lobby's "Continue" menu: a cMenu with a single "Continue" command item.
+ * Constructs the debug lobby's "Continue" menu: a cMenu with a single "Continue" command item, added as its only row.
  *
- * Runs cMenu_cMenu, stores the menu's vtable ContinueMenu_vtbl at +0x12C (its destructor is ContinueMenu__ContinueMenu), builds the item at
- * +0x130 with cPopMenuItem_cPopMenuItem and str_Continue and appends it (cMenu_addItem, index -1). The debug lobby screen
- * (cDebugLobbyScreen_cDebugLobbyScreen) keeps it at +0x604 and pushes it under every error and "declined" message.
- *
- * @return @p self
+ * Its destructor is ContinueMenu__ContinueMenu. The debug lobby screen keeps it at +0x604 and pushes it under every
+ * error and "declined" message.
  */
-extern "C" void* ContinueMenu_ContinueMenu(ContinueMenu* self)
+ContinueMenu::ContinueMenu() : mContinueItem(str_Continue)
 {
-    cMenu_cMenu(self);
-    self->mVtbl = ContinueMenu_vtbl;
-    cPopMenuItem_cPopMenuItem(&self->mContinueItem, str_Continue);
-    cMenu_addItem(self, &self->mContinueItem, -1);
-    return ((void*)self);
+    addItem(&mContinueItem, -1);
 }
 #endif
 
@@ -427,68 +416,25 @@ INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_cDebugLobbyScreen);
 #ifdef SKIP_ASM
 extern int cBXString_EmptyString;
 extern void* cDebugLobbyScreen_instance;
-extern "C" void* AccountMenu_AccountMenu(void* self, void* a, void* b);
-extern "C" void* PersonaMenu_PersonaMenu(void* self, void* a, void* b, void* c);
-extern "C" void* LobbyMenu_LobbyMenu(void* self, void* a);
-extern "C" void* RoomMenu_RoomMenu(void* self, void* a, void* b);
-extern "C" void* ChatMenu_ChatMenu(void* self, void* a);
-extern "C" void* ChallengeResponseMenu_ChallengeResponseMenu(void* self, void* a, void* b);
-extern "C" void* AbortMenu_AbortMenu(void* self, void* a);
 
 
 /**
  * Constructs the debug front end's lobby screen (cDebugLobbyScreen in the July 2003 preview) with its eight menus.
  *
- * Stores the vtable cDebugLobbyScreen_vtbl (slots: destructor cDebugLobbyScreen__cDebugLobbyScreen, update
- * cDebugLobbyScreen_update, draw cDebugLobbyScreen_draw), zeroes the state mState and builds the menu system mMenuSys
- * (its constructor, cMenuSys::cMenuSys). Each menu gets a one-pointer functor holding
- * this screen, which its command handler calls back: the account menu "Login Method" at +0x70 (AccountMenu_AccountMenu, Create
- * Account and Login), the "Continue" menu at +0x604 (ContinueMenu_ContinueMenu), "Select Persona" at +0x74C (PersonaMenu_PersonaMenu, with
- * Create Persona and Delete Persona), "Select Room" at +0xD2C (LobbyMenu_LobbyMenu), "Room Occupants" at +0x1044
- * (RoomMenu_RoomMenu, occupants and Chat), the chat menu at +0x1534 (ChatMenu_ChatMenu), the "You've been Challenged!" menu at
- * +0x18C0 (ChallengeResponseMenu_ChallengeResponseMenu, Accept and Decline) and the "Abort" menu at +0x1AAC (AbortMenu_AbortMenu). The three
+ * Zeroes the state mState, builds the menu system mMenuSys and the menus, each handed this screen as its callback
+ * functor (one word, built on the stack and passed by reference): the account menu "Login Method" at +0x70 (Create
+ * Account and Login), the "Continue" menu at +0x604, "Select Persona" at +0x74C (with Create Persona and Delete
+ * Persona), "Select Room" at +0xD2C, "Room Occupants" at +0x1044 (occupants and Chat), the chat menu at +0x1534, the
+ * "You've been Challenged!" menu at +0x18C0 (Accept and Decline) and the "Abort" menu at +0x1AAC. The three
  * cBXStrings at +0x1C04 (typed user name), +0x1C08 (typed password) and +0x1C0C (challenger's name) start empty. The
- * menu system's font, input and box texture (its +0x58, +0x5C, +0x60, here +0x60, +0x64, +0x68) are taken from the
- * debug front end's font (+0x18), SSXApp->Inputs[0] and its box texture (+0x20). Finally the screen registers itself in
- * cDebugLobbyScreen_instance, which dispatchLobbyEvent uses to deliver lobby events. cDebugFE_load allocates it (7192 bytes, "LobbyMenu") as
- * its second screen.
- *
+ * menu system's font, input and box texture are taken from the debug front end's font, SSXApp->Inputs[0] and its box
+ * texture. Finally the screen registers itself in cDebugLobbyScreen_instance, which dispatchLobbyEvent uses to deliver
+ * lobby events. cDebugFE_load allocates it (7192 bytes, "LobbyMenu") as its second screen.
  */
 cDebugLobbyScreen::cDebugLobbyScreen()
-    : mState(0)
+    : mState(0), mLoginMenu(this, this), mPersonaMenu(this, this, this), mRoomMenu(this), mOccupantsMenu(this, this),
+      mChatMenu(this), mChallengedMenu(this, this), mAbortMenu(this)
 {
-    cDebugLobbyScreen::OnCreate onCreate;
-    onCreate.unk_0 = this;
-    cDebugLobbyScreen::OnCreate onLogin;
-    onLogin.unk_0 = this;
-    AccountMenu_AccountMenu(&mLoginMenu, &onCreate, &onLogin);
-    ContinueMenu_ContinueMenu(&mContinueMenu);
-    cDebugLobbyScreen::OnCreate onSelectPersona;
-    onSelectPersona.unk_0 = this;
-    cDebugLobbyScreen::OnCreate onCreatePersona;
-    onCreatePersona.unk_0 = this;
-    cDebugLobbyScreen::OnCreate onDeletePersona;
-    onDeletePersona.unk_0 = this;
-    PersonaMenu_PersonaMenu(&mPersonaMenu, &onSelectPersona, &onCreatePersona, &onDeletePersona);
-    cDebugLobbyScreen::OnCreate onSelectRoom;
-    onSelectRoom.unk_0 = this;
-    LobbyMenu_LobbyMenu(&mRoomMenu, &onSelectRoom);
-    cDebugLobbyScreen::OnCreate onSelectUser;
-    onSelectUser.unk_0 = this;
-    cDebugLobbyScreen::OnCreate onChat;
-    onChat.unk_0 = this;
-    RoomMenu_RoomMenu(&mOccupantsMenu, &onSelectUser, &onChat);
-    cDebugLobbyScreen::OnCreate onMessage;
-    onMessage.unk_0 = this;
-    ChatMenu_ChatMenu(&mChatMenu, &onMessage);
-    cDebugLobbyScreen::OnCreate onAcceptChallenge;
-    onAcceptChallenge.unk_0 = this;
-    cDebugLobbyScreen::OnCreate onDeclineChallenge;
-    onDeclineChallenge.unk_0 = this;
-    ChallengeResponseMenu_ChallengeResponseMenu(&mChallengedMenu, &onAcceptChallenge, &onDeclineChallenge);
-    cDebugLobbyScreen::OnCreate onAbortChallenge;
-    onAbortChallenge.unk_0 = this;
-    AbortMenu_AbortMenu(&mAbortMenu, &onAbortChallenge);
     int emptyText = cBXString_EmptyString;
     cSSXApp* app = SSXApp;
     mUserName = (char*)emptyText;

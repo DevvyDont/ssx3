@@ -4,17 +4,6 @@
 //100%
 INCLUDE_ASM("main/debugmenu", cRenderTogglesMenu_cRenderTogglesMenu);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-struct cNullMenuItem;
-struct cSpaceMenuItem;
-void* cMenu_cMenu(void* self);
-cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text);
-cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text);
-extern "C" void* cIntMenuItem_cIntMenuItem(void* self, int a1, void* var, int a3, int a4, void* text);
-void* cFloatMenuItem_ctor(void* self, int a1, void* var, float lo, float hi, void* text) __asm__("cFloatMenuItem_cFloatMenuItem");
-extern "C" void* cARGBMenuItem_cARGBMenuItem(void* self, int a1, void* text, void* color);
-extern "C" void cMenu_addItem(void* menu, void* item, int index);
-extern void* cRenderTogglesMenu_vtbl[];
 extern char str_Render_Toggles_Menu[];
 extern char str_AI_Frames_per_Render_Frame[];
 extern char str_Display_Render_Stats[];
@@ -115,130 +104,116 @@ extern int cRenderToggles_m_ShowSurfaceTypes;
  * Builds the "Render Toggles Menu" debug menu: a title, a spacer and 47 int and float items bound to render
  * debug globals: AI frames per render frame, render stats, one "Disable ..." toggle per render pass, test
  * values and the build, NIS-memory and game-flow info overlays.
- *
- * @return @p self
  */
-extern "C" void* cRenderTogglesMenu_cRenderTogglesMenu(cRenderTogglesMenu* self)
+cRenderTogglesMenu::cRenderTogglesMenu()
+    : TitleItem(str_Render_Toggles_Menu), SpaceItem(40),
+      AIUpdatesPerRenderItem(0, &cRenderToggles_m_AIUpdatesPerRender, 0, 0x3c, str_AI_Frames_per_Render_Frame),
+      DisplayRenderStatsItem(1, &cRenderToggles_m_DisplayRenderStats, 0, 1, str_Display_Render_Stats),
+      ResetStatsItem(2, &cRenderToggles_m_ResetStats, 0, 1, str_Reset_Stats),
+      UseSmallTexture0Item(3, &cRenderToggles_m_UseSmallTexture0, 0, 1, str_Use_Small_Texture_0),
+      UseSmallTexture1Item(4, &cRenderToggles_m_UseSmallTexture1, 0, 1, str_Use_Small_Texture_1),
+      DisablePatchesItem(5, &cRenderToggles_m_DisablePatches, 0, 1, str_Disable_Patches),
+      DisablePatchReflectionItem(6, &cRenderToggles_m_DisablePatchReflection, 0, 1, str_Disable_Patch_Reflection),
+      DisablePatchShadowItem(7, &cRenderToggles_m_DisablePatchShadow, 0, 1, str_Disable_Patch_Shadows),
+      DisableSparklesItem(8, &cRenderToggles_m_DisableSparkles, 0, 1, str_Disable_Sparkles),
+      DisableLineStripsItem(9, &cRenderToggles_m_DisableLineStrips, 0, 1, str_Disable_Line_Strips),
+      DisableTriStripsItem(10, &cRenderToggles_m_DisableTriStrips, 0, 3, str_Disable_Tri_Strips),
+      DisableTransformStripsItem(11, &cRenderToggles_m_DisableTransformStrips, 0, 1, str_Disable_Transform_Strips),
+      DisableMeshesItem(0xc, &cRenderToggles_m_DisableMeshes, 0, 1, str_Disable_Meshes),
+      DisableMeshReflectionItem(13, &cRenderToggles_m_DisableMeshReflection, 0, 1, str_Disable_Mesh_Reflection),
+      DisableStaticEmittersItem(0xe, &cRenderToggles_m_DisableStaticEmitters, 0, 1, str_Disable_Static_Emitters),
+      DisableDynamicEmittersItem(0xf, &cRenderToggles_m_DisableDynamicEmitters, 0, 1, str_Disable_Dynamic_Emitters),
+      DisableDynamicColourEmittersItem(0x10, &cRenderToggles_m_DisableDynamicColourEmitters, 0, 1,
+          str_Disable_Dynamic_Colour_Emitters),
+      DisableSpritesItem(17, &cRenderToggles_m_DisableSprites, 0, 1, str_Disable_Sprites),
+      Disable3DSpritesItem(18, &cRenderToggles_m_Disable3DSprites, 0, 1, str_Disable_3D_Sprites),
+      DisableTextureRectsItem(19, &cRenderToggles_m_DisableTextureRects, 0, 1, str_Disable_Texture_Rects),
+      DisablePlayerStripsItem(20, &cRenderToggles_m_DisablePlayerStrips, 0, 1, str_Disable_Player_Strips),
+      DisableShadowsItem(21, &cRenderToggles_m_DisableShadows, 0, 1, str_Disable_Shadows),
+      DisableBoardTrailItem(22, &cRenderToggles_m_DisableBoardTrail, 0, 1, str_Disable_Board_Trail),
+      DisableAIBoardTrailItem(23, &cRenderToggles_m_DisableAIBoardTrail, 0, 1, str_Disable_AI_Board_Trail),
+      DisableVisibilityRectsItem(0x18, &cRenderToggles_m_DisableVisibilityRects, 0, 1, str_Disable_Visibility_Rects),
+      DisableSnowFallItem(25, &cRenderToggles_m_DisableSnowFall, 0, 1, str_Disable_Snowfall),
+      DisableBoardWakeItem(26, &cRenderToggles_m_DisableBoardWake, 0, 1, str_Disable_Board_Wake),
+      DisableSkyBoxItem(27, &cRenderToggles_m_DisableSkyBox, 0, 1, str_Disable_Sky_Box),
+      DisableCharacterSpecularItem(0x1c, &cRenderToggles_m_DisableCharacterSpecular, 0, 1,
+          str_Disable_Character_Specular),
+      DisableAIVisualFXItem(29, &cRenderToggles_m_DisableAIVisualFX, 0, 1, str_Disable_AI_Visual_FX),
+      DisableBoundingBoxesItem(0x1e, &cRenderToggles_m_DisableBoundingBoxes, 0, 1, str_Disable_Bounding_Boxes),
+      UseReflectionVectorItem(0x1f, &cRenderToggles_m_UseReflectionVector, 0, 1,
+          str_Use_Reflection_Vector_for_Sphere_Map),
+      DisableHUDItem(0x20, &cRenderToggles_m_DisableHUD, 0, 1, str_Disable_HUD_elements),
+      TestTunnelItem(33, &cRenderToggles_m_TestTunnel, 0, 1, str_Test_Tunnel),
+      ParticleSizeScaleItem(34, &cRenderToggles_m_ParticleSizeScale, 1.0f, 2000.0f, str_Particle_Size_Scale),
+      TestSurfaceTypesItem(35, &cRenderToggles_m_TestSurfaceTypes, 0, 1, str_Test_Surface_Types),
+      SoftwareDynamicParticleSystemsItem(36, &cRenderToggles_m_SoftwareDynamicParticleSystems, 0, 1,
+          str_Software_Based_Dynamic_Systems),
+      TempIntItem(37, &cRenderToggles_m_TempInt, 0, 20, str_Temp_Int),
+      Prog2xItem(38, &cRenderToggles_m_Prog2x, -10.0f, 10.0f, str_PROG2_x),
+      Prog2yItem(39, &cRenderToggles_m_Prog2y, -10.0f, 10.0f, str_PROG2_y),
+      Prog2zItem(40, &cRenderToggles_m_Prog2z, -10.0f, 10.0f, str_PROG2_z),
+      Prog2wItem(41, &cRenderToggles_m_Prog2w, -10.0f, 10.0f, str_PROG2_w),
+      DebugInfoItem(42, &cRenderToggles_m_DebugInfo, 0, 1, str_Enable_Build_Info),
+      DebugNISMemInfoItem(43, &cRenderToggles_m_DebugNISMemInfo, 0, 1, str_Enable_NIS_Mem_Usage_Info),
+      DebugGameModeInfoItem(44, &cRenderToggles_m_DebugGameModeInfo, 0, 1, str_Enable_Gameflow_Info),
+      ProfileIndividualFXItem(45, &cRenderToggles_m_ProfileIndividualFX, 0, 1, str_Profile_Individual_Effects),
+      ShowSurfaceTypesItem(46, &cRenderToggles_m_ShowSurfaceTypes, 0, 1, str_Show_Surface_Types)
 {
-    cMenu_cMenu(self);
-    self->mVtbl = cRenderTogglesMenu_vtbl;
-    cNullMenuItem_cNullMenuItem((cNullMenuItem*)(&self->TitleItem), str_Render_Toggles_Menu);
-    cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)(&self->SpaceItem), (void*)40);
-    cIntMenuItem_cIntMenuItem(&self->AIUpdatesPerRenderItem, 0, &cRenderToggles_m_AIUpdatesPerRender, 0, 0x3c, str_AI_Frames_per_Render_Frame);
-    cIntMenuItem_cIntMenuItem(&self->DisplayRenderStatsItem, 1, &cRenderToggles_m_DisplayRenderStats, 0, 1, str_Display_Render_Stats);
-    cIntMenuItem_cIntMenuItem(&self->ResetStatsItem, 2, &cRenderToggles_m_ResetStats, 0, 1, str_Reset_Stats);
-    cIntMenuItem_cIntMenuItem(&self->UseSmallTexture0Item, 3, &cRenderToggles_m_UseSmallTexture0, 0, 1, str_Use_Small_Texture_0);
-    cIntMenuItem_cIntMenuItem(&self->UseSmallTexture1Item, 4, &cRenderToggles_m_UseSmallTexture1, 0, 1, str_Use_Small_Texture_1);
-    cIntMenuItem_cIntMenuItem(&self->DisablePatchesItem, 5, &cRenderToggles_m_DisablePatches, 0, 1, str_Disable_Patches);
-    cIntMenuItem_cIntMenuItem(&self->DisablePatchReflectionItem, 6, &cRenderToggles_m_DisablePatchReflection, 0, 1, str_Disable_Patch_Reflection);
-    cIntMenuItem_cIntMenuItem(&self->DisablePatchShadowItem, 7, &cRenderToggles_m_DisablePatchShadow, 0, 1, str_Disable_Patch_Shadows);
-    cIntMenuItem_cIntMenuItem(&self->DisableSparklesItem, 8, &cRenderToggles_m_DisableSparkles, 0, 1, str_Disable_Sparkles);
-    cIntMenuItem_cIntMenuItem(&self->DisableLineStripsItem, 9, &cRenderToggles_m_DisableLineStrips, 0, 1, str_Disable_Line_Strips);
-    cIntMenuItem_cIntMenuItem(&self->DisableTriStripsItem, 10, &cRenderToggles_m_DisableTriStrips, 0, 3, str_Disable_Tri_Strips);
-    cIntMenuItem_cIntMenuItem(&self->DisableTransformStripsItem, 11, &cRenderToggles_m_DisableTransformStrips, 0, 1, str_Disable_Transform_Strips);
-    cIntMenuItem_cIntMenuItem(&self->DisableMeshesItem, 0xc, &cRenderToggles_m_DisableMeshes, 0, 1, str_Disable_Meshes);
-    cIntMenuItem_cIntMenuItem(&self->DisableMeshReflectionItem, 13, &cRenderToggles_m_DisableMeshReflection, 0, 1, str_Disable_Mesh_Reflection);
-    cIntMenuItem_cIntMenuItem(&self->DisableStaticEmittersItem, 0xe, &cRenderToggles_m_DisableStaticEmitters, 0, 1, str_Disable_Static_Emitters);
-    cIntMenuItem_cIntMenuItem(&self->DisableDynamicEmittersItem, 0xf, &cRenderToggles_m_DisableDynamicEmitters, 0, 1, str_Disable_Dynamic_Emitters);
-    cIntMenuItem_cIntMenuItem(&self->DisableDynamicColourEmittersItem, 0x10, &cRenderToggles_m_DisableDynamicColourEmitters, 0, 1, str_Disable_Dynamic_Colour_Emitters);
-    cIntMenuItem_cIntMenuItem(&self->DisableSpritesItem, 17, &cRenderToggles_m_DisableSprites, 0, 1, str_Disable_Sprites);
-    cIntMenuItem_cIntMenuItem(&self->Disable3DSpritesItem, 18, &cRenderToggles_m_Disable3DSprites, 0, 1, str_Disable_3D_Sprites);
-    cIntMenuItem_cIntMenuItem(&self->DisableTextureRectsItem, 19, &cRenderToggles_m_DisableTextureRects, 0, 1, str_Disable_Texture_Rects);
-    cIntMenuItem_cIntMenuItem(&self->DisablePlayerStripsItem, 20, &cRenderToggles_m_DisablePlayerStrips, 0, 1, str_Disable_Player_Strips);
-    cIntMenuItem_cIntMenuItem(&self->DisableShadowsItem, 21, &cRenderToggles_m_DisableShadows, 0, 1, str_Disable_Shadows);
-    cIntMenuItem_cIntMenuItem(&self->DisableBoardTrailItem, 22, &cRenderToggles_m_DisableBoardTrail, 0, 1, str_Disable_Board_Trail);
-    cIntMenuItem_cIntMenuItem(&self->DisableAIBoardTrailItem, 23, &cRenderToggles_m_DisableAIBoardTrail, 0, 1, str_Disable_AI_Board_Trail);
-    cIntMenuItem_cIntMenuItem(&self->DisableVisibilityRectsItem, 0x18, &cRenderToggles_m_DisableVisibilityRects, 0, 1, str_Disable_Visibility_Rects);
-    cIntMenuItem_cIntMenuItem(&self->DisableSnowFallItem, 25, &cRenderToggles_m_DisableSnowFall, 0, 1, str_Disable_Snowfall);
-    cIntMenuItem_cIntMenuItem(&self->DisableBoardWakeItem, 26, &cRenderToggles_m_DisableBoardWake, 0, 1, str_Disable_Board_Wake);
-    cIntMenuItem_cIntMenuItem(&self->DisableSkyBoxItem, 27, &cRenderToggles_m_DisableSkyBox, 0, 1, str_Disable_Sky_Box);
-    cIntMenuItem_cIntMenuItem(&self->DisableCharacterSpecularItem, 0x1c, &cRenderToggles_m_DisableCharacterSpecular, 0, 1, str_Disable_Character_Specular);
-    cIntMenuItem_cIntMenuItem(&self->DisableAIVisualFXItem, 29, &cRenderToggles_m_DisableAIVisualFX, 0, 1, str_Disable_AI_Visual_FX);
-    cIntMenuItem_cIntMenuItem(&self->DisableBoundingBoxesItem, 0x1e, &cRenderToggles_m_DisableBoundingBoxes, 0, 1, str_Disable_Bounding_Boxes);
-    cIntMenuItem_cIntMenuItem(&self->UseReflectionVectorItem, 0x1f, &cRenderToggles_m_UseReflectionVector, 0, 1, str_Use_Reflection_Vector_for_Sphere_Map);
-    cIntMenuItem_cIntMenuItem(&self->DisableHUDItem, 0x20, &cRenderToggles_m_DisableHUD, 0, 1, str_Disable_HUD_elements);
-    cIntMenuItem_cIntMenuItem(&self->TestTunnelItem, 33, &cRenderToggles_m_TestTunnel, 0, 1, str_Test_Tunnel);
-    cFloatMenuItem_ctor(&self->ParticleSizeScaleItem, 34, &cRenderToggles_m_ParticleSizeScale, 1.0f, 2000.0f, str_Particle_Size_Scale);
-    cIntMenuItem_cIntMenuItem(&self->TestSurfaceTypesItem, 35, &cRenderToggles_m_TestSurfaceTypes, 0, 1, str_Test_Surface_Types);
-    cIntMenuItem_cIntMenuItem(&self->SoftwareDynamicParticleSystemsItem, 36, &cRenderToggles_m_SoftwareDynamicParticleSystems, 0, 1, str_Software_Based_Dynamic_Systems);
-    cIntMenuItem_cIntMenuItem(&self->TempIntItem, 37, &cRenderToggles_m_TempInt, 0, 20, str_Temp_Int);
-    cFloatMenuItem_ctor(&self->Prog2xItem, 38, &cRenderToggles_m_Prog2x, -10.0f, 10.0f, str_PROG2_x);
-    cFloatMenuItem_ctor(&self->Prog2yItem, 39, &cRenderToggles_m_Prog2y, -10.0f, 10.0f, str_PROG2_y);
-    cFloatMenuItem_ctor(&self->Prog2zItem, 40, &cRenderToggles_m_Prog2z, -10.0f, 10.0f, str_PROG2_z);
-    cFloatMenuItem_ctor(&self->Prog2wItem, 41, &cRenderToggles_m_Prog2w, -10.0f, 10.0f, str_PROG2_w);
-    cIntMenuItem_cIntMenuItem(&self->DebugInfoItem, 42, &cRenderToggles_m_DebugInfo, 0, 1, str_Enable_Build_Info);
-    cIntMenuItem_cIntMenuItem(&self->DebugNISMemInfoItem, 43, &cRenderToggles_m_DebugNISMemInfo, 0, 1, str_Enable_NIS_Mem_Usage_Info);
-    cIntMenuItem_cIntMenuItem(&self->DebugGameModeInfoItem, 44, &cRenderToggles_m_DebugGameModeInfo, 0, 1, str_Enable_Gameflow_Info);
-    cIntMenuItem_cIntMenuItem(&self->ProfileIndividualFXItem, 45, &cRenderToggles_m_ProfileIndividualFX, 0, 1, str_Profile_Individual_Effects);
-    cIntMenuItem_cIntMenuItem(&self->ShowSurfaceTypesItem, 46, &cRenderToggles_m_ShowSurfaceTypes, 0, 1, str_Show_Surface_Types);
-    cMenu_addItem(self, &self->TitleItem, -1);
-    cMenu_addItem(self, &self->SpaceItem, -1);
-    cMenu_addItem(self, &self->AIUpdatesPerRenderItem, -1);
-    cMenu_addItem(self, &self->DisplayRenderStatsItem, -1);
-    cMenu_addItem(self, &self->ResetStatsItem, -1);
-    cMenu_addItem(self, &self->UseSmallTexture0Item, -1);
-    cMenu_addItem(self, &self->UseSmallTexture1Item, -1);
-    cMenu_addItem(self, &self->DisablePatchesItem, -1);
-    cMenu_addItem(self, &self->DisablePatchReflectionItem, -1);
-    cMenu_addItem(self, &self->DisablePatchShadowItem, -1);
-    cMenu_addItem(self, &self->DisableSparklesItem, -1);
-    cMenu_addItem(self, &self->DisableLineStripsItem, -1);
-    cMenu_addItem(self, &self->DisableTriStripsItem, -1);
-    cMenu_addItem(self, &self->DisableTransformStripsItem, -1);
-    cMenu_addItem(self, &self->DisableMeshesItem, -1);
-    cMenu_addItem(self, &self->DisableMeshReflectionItem, -1);
-    cMenu_addItem(self, &self->DisableStaticEmittersItem, -1);
-    cMenu_addItem(self, &self->DisableDynamicEmittersItem, -1);
-    cMenu_addItem(self, &self->DisableDynamicColourEmittersItem, -1);
-    cMenu_addItem(self, &self->DisableSpritesItem, -1);
-    cMenu_addItem(self, &self->Disable3DSpritesItem, -1);
-    cMenu_addItem(self, &self->DisableTextureRectsItem, -1);
-    cMenu_addItem(self, &self->DisablePlayerStripsItem, -1);
-    cMenu_addItem(self, &self->DisableShadowsItem, -1);
-    cMenu_addItem(self, &self->DisableBoardTrailItem, -1);
-    cMenu_addItem(self, &self->DisableAIBoardTrailItem, -1);
-    cMenu_addItem(self, &self->DisableVisibilityRectsItem, -1);
-    cMenu_addItem(self, &self->DisableSnowFallItem, -1);
-    cMenu_addItem(self, &self->DisableBoardWakeItem, -1);
-    cMenu_addItem(self, &self->DisableSkyBoxItem, -1);
-    cMenu_addItem(self, &self->DisableCharacterSpecularItem, -1);
-    cMenu_addItem(self, &self->DisableAIVisualFXItem, -1);
-    cMenu_addItem(self, &self->DisableBoundingBoxesItem, -1);
-    cMenu_addItem(self, &self->UseReflectionVectorItem, -1);
-    cMenu_addItem(self, &self->DisableHUDItem, -1);
-    cMenu_addItem(self, &self->TestTunnelItem, -1);
-    cMenu_addItem(self, &self->ParticleSizeScaleItem, -1);
-    cMenu_addItem(self, &self->TestSurfaceTypesItem, -1);
-    cMenu_addItem(self, &self->SoftwareDynamicParticleSystemsItem, -1);
-    cMenu_addItem(self, &self->TempIntItem, -1);
-    cMenu_addItem(self, &self->Prog2xItem, -1);
-    cMenu_addItem(self, &self->Prog2yItem, -1);
-    cMenu_addItem(self, &self->Prog2zItem, -1);
-    cMenu_addItem(self, &self->Prog2wItem, -1);
-    cMenu_addItem(self, &self->DebugInfoItem, -1);
-    cMenu_addItem(self, &self->DebugNISMemInfoItem, -1);
-    cMenu_addItem(self, &self->DebugGameModeInfoItem, -1);
-    cMenu_addItem(self, &self->ProfileIndividualFXItem, -1);
-    cMenu_addItem(self, &self->ShowSurfaceTypesItem, -1);
-    return ((void*)self);
+    addItem(&TitleItem, -1);
+    addItem(&SpaceItem, -1);
+    addItem(&AIUpdatesPerRenderItem, -1);
+    addItem(&DisplayRenderStatsItem, -1);
+    addItem(&ResetStatsItem, -1);
+    addItem(&UseSmallTexture0Item, -1);
+    addItem(&UseSmallTexture1Item, -1);
+    addItem(&DisablePatchesItem, -1);
+    addItem(&DisablePatchReflectionItem, -1);
+    addItem(&DisablePatchShadowItem, -1);
+    addItem(&DisableSparklesItem, -1);
+    addItem(&DisableLineStripsItem, -1);
+    addItem(&DisableTriStripsItem, -1);
+    addItem(&DisableTransformStripsItem, -1);
+    addItem(&DisableMeshesItem, -1);
+    addItem(&DisableMeshReflectionItem, -1);
+    addItem(&DisableStaticEmittersItem, -1);
+    addItem(&DisableDynamicEmittersItem, -1);
+    addItem(&DisableDynamicColourEmittersItem, -1);
+    addItem(&DisableSpritesItem, -1);
+    addItem(&Disable3DSpritesItem, -1);
+    addItem(&DisableTextureRectsItem, -1);
+    addItem(&DisablePlayerStripsItem, -1);
+    addItem(&DisableShadowsItem, -1);
+    addItem(&DisableBoardTrailItem, -1);
+    addItem(&DisableAIBoardTrailItem, -1);
+    addItem(&DisableVisibilityRectsItem, -1);
+    addItem(&DisableSnowFallItem, -1);
+    addItem(&DisableBoardWakeItem, -1);
+    addItem(&DisableSkyBoxItem, -1);
+    addItem(&DisableCharacterSpecularItem, -1);
+    addItem(&DisableAIVisualFXItem, -1);
+    addItem(&DisableBoundingBoxesItem, -1);
+    addItem(&UseReflectionVectorItem, -1);
+    addItem(&DisableHUDItem, -1);
+    addItem(&TestTunnelItem, -1);
+    addItem(&ParticleSizeScaleItem, -1);
+    addItem(&TestSurfaceTypesItem, -1);
+    addItem(&SoftwareDynamicParticleSystemsItem, -1);
+    addItem(&TempIntItem, -1);
+    addItem(&Prog2xItem, -1);
+    addItem(&Prog2yItem, -1);
+    addItem(&Prog2zItem, -1);
+    addItem(&Prog2wItem, -1);
+    addItem(&DebugInfoItem, -1);
+    addItem(&DebugNISMemInfoItem, -1);
+    addItem(&DebugGameModeInfoItem, -1);
+    addItem(&ProfileIndividualFXItem, -1);
+    addItem(&ShowSurfaceTypesItem, -1);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/debugmenu", cVisualEffectsTestMenu_cVisualEffectsTestMenu);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-struct cNullMenuItem;
-struct cSpaceMenuItem;
-void* cMenu_cMenu(void* self);
-cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text);
-cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text);
-extern "C" void* cIntMenuItem_cIntMenuItem(void* self, int a1, void* var, int a3, int a4, void* text);
-void* cFloatMenuItem_ctor(void* self, int a1, void* var, float lo, float hi, void* text) __asm__("cFloatMenuItem_cFloatMenuItem");
-extern "C" void* cSubMenuItem_cSubMenuItem(void* self, void* a1, void* a2);
-extern "C" void* cARGBMenuItem_cARGBMenuItem(void* self, int a1, void* text, void* color);
-extern "C" void cMenu_addItem(void* menu, void* item, int index);
-extern void* cVisualEffectsTestMenu_vtbl[];
 extern char str_Visual_Effects_Test_Menu[];
 extern char str_Show_All_HUD_Graphics[];
 extern char str_Show_Current_Element[];
@@ -279,70 +254,52 @@ extern int cVisualEffectsTest_m_LayerId;
  * Builds the "Visual Effects Test Menu" debug menu: a title, a spacer and 17 int items for inspecting HUD
  * graphics (show all, current element, output HUD data, its position, size, scale, colour and layer) and the
  * world painter display.
- *
- * @return @p self
  */
-extern "C" void* cVisualEffectsTestMenu_cVisualEffectsTestMenu(cVisualEffectsTestMenu* self)
+cVisualEffectsTestMenu::cVisualEffectsTestMenu()
+    : TitleItem(str_Visual_Effects_Test_Menu), SpaceItem(40),
+      HUDEnableItem(0, &cVisualEffectsTest_m_HUDEnable, 0, 1, str_Show_All_HUD_Graphics),
+      ShowCurrentElementItem(1, &cVisualEffectsTest_m_ShowCurrentElement, 0, 1, str_Show_Current_Element),
+      HUDPrintItem(2, &cVisualEffectsTest_m_HUDPrint, 0, 1, str_Output_HUD_Data),
+      CurrElementItem(3, &cVisualEffectsTest_m_CurrElement, 0, 1000, str_Current_Element_Id),
+      PositionXItem(4, &cVisualEffectsTest_m_PositionX, -640, 640, str_Position_X),
+      PositionYItem(5, &cVisualEffectsTest_m_PositionY, -480, 0x1e0, str_Position_Y),
+      SizeXItem(6, &cVisualEffectsTest_m_SizeX, -640, 640, str_Size_X),
+      SizeYItem(7, &cVisualEffectsTest_m_SizeY, -640, 640, str_Size_Y),
+      ScaleXItem(8, &cVisualEffectsTest_m_ScaleX, -1, 1000, str_Scale_X),
+      ScaleYItem(9, &cVisualEffectsTest_m_ScaleY, -1, 1000, str_Scale_Y),
+      AlphaItem(10, &cVisualEffectsTest_m_Alpha, -255, 0xff, str_Alpha),
+      RedItem(11, &cVisualEffectsTest_m_Red, -255, 0xff, str_Red),
+      GreenItem(0xc, &cVisualEffectsTest_m_Green, -255, 0xff, str_Green),
+      BlueItem(13, &cVisualEffectsTest_m_Blue, -255, 0xff, str_Blue),
+      LayerOffsetItem(0xe, &cVisualEffectsTest_m_LayerOffset, -16, 0x10, str_Layer_Offset),
+      EnableItem(0xf, &cVisualEffectsTest_m_Enable, 0, 1, str_World_Painter_Display_Enable),
+      LayerIdItem(0x10, &cVisualEffectsTest_m_LayerId, 0, 100, str_World_Painter_LayerId)
 {
-    cMenu_cMenu(self);
-    self->mVtbl = cVisualEffectsTestMenu_vtbl;
-    cNullMenuItem_cNullMenuItem((cNullMenuItem*)(&self->TitleItem), str_Visual_Effects_Test_Menu);
-    cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)(&self->SpaceItem), (void*)40);
-    cIntMenuItem_cIntMenuItem(&self->HUDEnableItem, 0, &cVisualEffectsTest_m_HUDEnable, 0, 1, str_Show_All_HUD_Graphics);
-    cIntMenuItem_cIntMenuItem(&self->ShowCurrentElementItem, 1, &cVisualEffectsTest_m_ShowCurrentElement, 0, 1, str_Show_Current_Element);
-    cIntMenuItem_cIntMenuItem(&self->HUDPrintItem, 2, &cVisualEffectsTest_m_HUDPrint, 0, 1, str_Output_HUD_Data);
-    cIntMenuItem_cIntMenuItem(&self->CurrElementItem, 3, &cVisualEffectsTest_m_CurrElement, 0, 1000, str_Current_Element_Id);
-    cIntMenuItem_cIntMenuItem(&self->PositionXItem, 4, &cVisualEffectsTest_m_PositionX, -640, 640, str_Position_X);
-    cIntMenuItem_cIntMenuItem(&self->PositionYItem, 5, &cVisualEffectsTest_m_PositionY, -480, 0x1e0, str_Position_Y);
-    cIntMenuItem_cIntMenuItem(&self->SizeXItem, 6, &cVisualEffectsTest_m_SizeX, -640, 640, str_Size_X);
-    cIntMenuItem_cIntMenuItem(&self->SizeYItem, 7, &cVisualEffectsTest_m_SizeY, -640, 640, str_Size_Y);
-    cIntMenuItem_cIntMenuItem(&self->ScaleXItem, 8, &cVisualEffectsTest_m_ScaleX, -1, 1000, str_Scale_X);
-    cIntMenuItem_cIntMenuItem(&self->ScaleYItem, 9, &cVisualEffectsTest_m_ScaleY, -1, 1000, str_Scale_Y);
-    cIntMenuItem_cIntMenuItem(&self->AlphaItem, 10, &cVisualEffectsTest_m_Alpha, -255, 0xff, str_Alpha);
-    cIntMenuItem_cIntMenuItem(&self->RedItem, 11, &cVisualEffectsTest_m_Red, -255, 0xff, str_Red);
-    cIntMenuItem_cIntMenuItem(&self->GreenItem, 0xc, &cVisualEffectsTest_m_Green, -255, 0xff, str_Green);
-    cIntMenuItem_cIntMenuItem(&self->BlueItem, 13, &cVisualEffectsTest_m_Blue, -255, 0xff, str_Blue);
-    cIntMenuItem_cIntMenuItem(&self->LayerOffsetItem, 0xe, &cVisualEffectsTest_m_LayerOffset, -16, 0x10, str_Layer_Offset);
-    cIntMenuItem_cIntMenuItem(&self->EnableItem, 0xf, &cVisualEffectsTest_m_Enable, 0, 1, str_World_Painter_Display_Enable);
-    cIntMenuItem_cIntMenuItem(&self->LayerIdItem, 0x10, &cVisualEffectsTest_m_LayerId, 0, 100, str_World_Painter_LayerId);
-    cMenu_addItem(self, &self->TitleItem, -1);
-    cMenu_addItem(self, &self->SpaceItem, -1);
-    cMenu_addItem(self, &self->HUDEnableItem, -1);
-    cMenu_addItem(self, &self->ShowCurrentElementItem, -1);
-    cMenu_addItem(self, &self->HUDPrintItem, -1);
-    cMenu_addItem(self, &self->CurrElementItem, -1);
-    cMenu_addItem(self, &self->PositionXItem, -1);
-    cMenu_addItem(self, &self->PositionYItem, -1);
-    cMenu_addItem(self, &self->SizeXItem, -1);
-    cMenu_addItem(self, &self->SizeYItem, -1);
-    cMenu_addItem(self, &self->ScaleXItem, -1);
-    cMenu_addItem(self, &self->ScaleYItem, -1);
-    cMenu_addItem(self, &self->AlphaItem, -1);
-    cMenu_addItem(self, &self->RedItem, -1);
-    cMenu_addItem(self, &self->GreenItem, -1);
-    cMenu_addItem(self, &self->BlueItem, -1);
-    cMenu_addItem(self, &self->LayerOffsetItem, -1);
-    cMenu_addItem(self, &self->EnableItem, -1);
-    cMenu_addItem(self, &self->LayerIdItem, -1);
-    return ((void*)self);
+    addItem(&TitleItem, -1);
+    addItem(&SpaceItem, -1);
+    addItem(&HUDEnableItem, -1);
+    addItem(&ShowCurrentElementItem, -1);
+    addItem(&HUDPrintItem, -1);
+    addItem(&CurrElementItem, -1);
+    addItem(&PositionXItem, -1);
+    addItem(&PositionYItem, -1);
+    addItem(&SizeXItem, -1);
+    addItem(&SizeYItem, -1);
+    addItem(&ScaleXItem, -1);
+    addItem(&ScaleYItem, -1);
+    addItem(&AlphaItem, -1);
+    addItem(&RedItem, -1);
+    addItem(&GreenItem, -1);
+    addItem(&BlueItem, -1);
+    addItem(&LayerOffsetItem, -1);
+    addItem(&EnableItem, -1);
+    addItem(&LayerIdItem, -1);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/debugmenu", cPlantsMenu_cPlantsMenu);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-struct cNullMenuItem;
-struct cSpaceMenuItem;
-void* cMenu_cMenu(void* self);
-cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text);
-cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text);
-extern "C" void* cIntMenuItem_cIntMenuItem(void* self, int a1, void* var, int a3, int a4, void* text);
-void* cFloatMenuItem_ctor(void* self, int a1, void* var, float lo, float hi, void* text) __asm__("cFloatMenuItem_cFloatMenuItem");
-extern "C" void* cSubMenuItem_cSubMenuItem(void* self, void* a1, void* a2);
-extern "C" void* cARGBMenuItem_cARGBMenuItem(void* self, int a1, void* text, void* color);
-extern "C" void cMenu_addItem(void* menu, void* item, int index);
-extern void* cPlantsMenu_vtbl[];
 extern char str_Plants_Menu[];
 extern char str_Sway_Amplitude[];
 extern char str_Sway_Offset[];
@@ -372,58 +329,41 @@ extern float cPlants_m_BranchDirection;
 /**
  * Builds the "Plants Menu" debug menu: a title, a spacer and an enable switch and 11 items for the plant sway
  * and branch animation (amplitudes, frequencies, directions).
- *
- * @return @p self
  */
-extern "C" void* cPlantsMenu_cPlantsMenu(cPlantsMenu* self)
+cPlantsMenu::cPlantsMenu()
+    : TitleItem(str_Plants_Menu), SpaceItem(40), EnableItem(0, &cPlants_m_Enable, 0, 2, str_Enable),
+      SwayAmplitudeItem(1, &cPlants_m_SwayAmplitude, 0.0f, 2.0f, str_Sway_Amplitude),
+      SwayOffsetItem(2, &cPlants_m_SwayOffset, -5.0f, 5.0f, str_Sway_Offset),
+      BranchAmplitudeItem(3, &cPlants_m_BranchAmplitude, 0.0f, 2.0f, str_Branch_Amplitude),
+      RotationAmplitudeItem(4, &cPlants_m_RotationAmplitude, 0.0f, 2.0f, str_Rotation_Amplitude),
+      PositionScaleItem(5, &cPlants_m_PositionScale, 0.0f, 1000.0f, str_Position_Scale),
+      SwayFrequencyItem(6, &cPlants_m_SwayFrequency, 0, 6000, str_Sway_Frequency_x_600_Hz),
+      RotationFrequencyItem(7, &cPlants_m_RotationFrequency, 0.0f, 6000.0f, str_Rotation_Frequency),
+      BranchFrequencyItem(8, &cPlants_m_BranchFrequency, 0.0f, 6000.0f, str_Branch_Frequency_x_600_Hz),
+      BranchFrequency2Item(9, &cPlants_m_BranchFrequency2, 0.0f, 6000.0f, str_Branch_Frequency_2_x_600_Hz),
+      SwayDirectionItem(10, &cPlants_m_SwayDirection, 0.0f, 360.0f, str_Sway_Direction),
+      BranchDirectionItem(11, &cPlants_m_BranchDirection, 0.0f, 360.0f, str_Branch_Direction)
 {
-    cMenu_cMenu(self);
-    self->mVtbl = cPlantsMenu_vtbl;
-    cNullMenuItem_cNullMenuItem((cNullMenuItem*)(&self->TitleItem), str_Plants_Menu);
-    cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)(&self->SpaceItem), (void*)40);
-    cIntMenuItem_cIntMenuItem(&self->EnableItem, 0, &cPlants_m_Enable, 0, 2, str_Enable);
-    cFloatMenuItem_ctor(&self->SwayAmplitudeItem, 1, &cPlants_m_SwayAmplitude, 0.0f, 2.0f, str_Sway_Amplitude);
-    cFloatMenuItem_ctor(&self->SwayOffsetItem, 2, &cPlants_m_SwayOffset, -5.0f, 5.0f, str_Sway_Offset);
-    cFloatMenuItem_ctor(&self->BranchAmplitudeItem, 3, &cPlants_m_BranchAmplitude, 0.0f, 2.0f, str_Branch_Amplitude);
-    cFloatMenuItem_ctor(&self->RotationAmplitudeItem, 4, &cPlants_m_RotationAmplitude, 0.0f, 2.0f, str_Rotation_Amplitude);
-    cFloatMenuItem_ctor(&self->PositionScaleItem, 5, &cPlants_m_PositionScale, 0.0f, 1000.0f, str_Position_Scale);
-    cIntMenuItem_cIntMenuItem(&self->SwayFrequencyItem, 6, &cPlants_m_SwayFrequency, 0, 6000, str_Sway_Frequency_x_600_Hz);
-    cFloatMenuItem_ctor(&self->RotationFrequencyItem, 7, &cPlants_m_RotationFrequency, 0.0f, 6000.0f, str_Rotation_Frequency);
-    cFloatMenuItem_ctor(&self->BranchFrequencyItem, 8, &cPlants_m_BranchFrequency, 0.0f, 6000.0f, str_Branch_Frequency_x_600_Hz);
-    cFloatMenuItem_ctor(&self->BranchFrequency2Item, 9, &cPlants_m_BranchFrequency2, 0.0f, 6000.0f, str_Branch_Frequency_2_x_600_Hz);
-    cFloatMenuItem_ctor(&self->SwayDirectionItem, 10, &cPlants_m_SwayDirection, 0.0f, 360.0f, str_Sway_Direction);
-    cFloatMenuItem_ctor(&self->BranchDirectionItem, 11, &cPlants_m_BranchDirection, 0.0f, 360.0f, str_Branch_Direction);
-    cMenu_addItem(self, &self->TitleItem, -1);
-    cMenu_addItem(self, &self->SpaceItem, -1);
-    cMenu_addItem(self, &self->EnableItem, -1);
-    cMenu_addItem(self, &self->SwayAmplitudeItem, -1);
-    cMenu_addItem(self, &self->SwayOffsetItem, -1);
-    cMenu_addItem(self, &self->BranchAmplitudeItem, -1);
-    cMenu_addItem(self, &self->RotationAmplitudeItem, -1);
-    cMenu_addItem(self, &self->PositionScaleItem, -1);
-    cMenu_addItem(self, &self->SwayFrequencyItem, -1);
-    cMenu_addItem(self, &self->RotationFrequencyItem, -1);
-    cMenu_addItem(self, &self->BranchFrequencyItem, -1);
-    cMenu_addItem(self, &self->BranchFrequency2Item, -1);
-    cMenu_addItem(self, &self->SwayDirectionItem, -1);
-    cMenu_addItem(self, &self->BranchDirectionItem, -1);
-    return ((void*)self);
+    addItem(&TitleItem, -1);
+    addItem(&SpaceItem, -1);
+    addItem(&EnableItem, -1);
+    addItem(&SwayAmplitudeItem, -1);
+    addItem(&SwayOffsetItem, -1);
+    addItem(&BranchAmplitudeItem, -1);
+    addItem(&RotationAmplitudeItem, -1);
+    addItem(&PositionScaleItem, -1);
+    addItem(&SwayFrequencyItem, -1);
+    addItem(&RotationFrequencyItem, -1);
+    addItem(&BranchFrequencyItem, -1);
+    addItem(&BranchFrequency2Item, -1);
+    addItem(&SwayDirectionItem, -1);
+    addItem(&BranchDirectionItem, -1);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/debugmenu", cLightGlowMenu_cLightGlowMenu);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-struct cNullMenuItem;
-struct cSpaceMenuItem;
-void* cMenu_cMenu(void* self);
-cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text);
-cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text);
-extern "C" void* cIntMenuItem_cIntMenuItem(void* self, int a1, void* var, int a3, int a4, void* text);
-void* cFloatMenuItem_ctor(void* self, int a1, void* var, float lo, float hi, void* text) __asm__("cFloatMenuItem_cFloatMenuItem");
-extern "C" void cMenu_addItem(void* menu, void* item, int index);
-extern void* cLightGlowMenu_vtbl[];
 extern char str_Light_Glow_Menu[];
 extern char str_Override_World_Painter[];
 extern char str_PS2_Capture_Size_2_x[];
@@ -487,94 +427,75 @@ extern float cLightGlow_m_IntensityScale;
 /**
  * Builds the "Light Glow Menu" debug menu: a title, a spacer and 29 items for the light glow effect: enable,
  * world painter override, the PS2 capture and blend settings, and glow size, colour and intensity curves.
- *
- * @return @p self
  */
-extern "C" void* cLightGlowMenu_cLightGlowMenu(cLightGlowMenu* self)
+cLightGlowMenu::cLightGlowMenu()
+    : TitleItem(str_Light_Glow_Menu), SpaceItem(40), EnableItem(0, &cLightGlow_m_Enable, 0, 1, str_Enable),
+      OverrideWPItem(1, &cLightGlow_m_OverrideWP, 0, 1, str_Override_World_Painter),
+      PS2CaptureSizeItem(2, &cLightGlow_m_PS2CaptureSize, 4, 8, str_PS2_Capture_Size_2_x),
+      PS2MinIntensityItem(3, &cLightGlow_m_PS2MinIntensity, 0.0f, 2.0f, str_PS2_Minimum_Intensity_Cutoff),
+      PS2ModIntensityItem(4, &cLightGlow_m_PS2ModIntensity, 0.0f, 2.0f, str_PS2_Post_Cutoff_Scale),
+      PS2CopyIntensityItem(5, &cLightGlow_m_PS2CopyIntensity, 0.0f, 8.0f, str_PS2_Copy_Intensity),
+      PS2FrameSrcScaleItem(6, &cLightGlow_m_PS2FrameSrcScale, 0.0f, 2.0f, str_PS2_Frame_Source_Intensity),
+      PS2FrameDstScaleItem(7, &cLightGlow_m_PS2FrameDstScale, 0.0f, 2.0f, str_PS2_Frame_Blend_Intensity),
+      PS2IntensityTex0Item(8, &cLightGlow_m_PS2IntensityTex0, 0.0f, 2.0f, str_PS2_Blend_Texture_0),
+      PS2IntensityTex1Item(9, &cLightGlow_m_PS2IntensityTex1, 0.0f, 2.0f, str_PS2_Blend_Texture_1),
+      PS2IntensityTex2Item(10, &cLightGlow_m_PS2IntensityTex2, 0.0f, 2.0f, str_PS2_Blend_Texture_2),
+      PS2IntensityTex3Item(11, &cLightGlow_m_PS2IntensityTex3, 0.0f, 2.0f, str_PS2_Blend_Texture_3),
+      PS2JitterTexItem(12, &cLightGlow_m_PS2JitterTex, 0.0f, 8.0f, str_PS2_Texture_Jitter),
+      PS2ShowTexturesItem(13, &cLightGlow_m_PS2ShowTextures, 0, 1, str_PS2_Show_Textures),
+      SizeItem(14, &cLightGlow_m_Size, 0.0f, 64.0f, str_Size),
+      CutoffItem(15, &cLightGlow_m_Cutoff, 0.0f, 1.0f, str_Cutoff),
+      ColourPowerItem(16, &cLightGlow_m_ColourPower, 0.0f, 4.0f, str_Colour_Power),
+      ColourScaleItem(17, &cLightGlow_m_ColourScale, 0.0f, 64.0f, str_Colour_Scale),
+      ColourAmbientItem(18, &cLightGlow_m_ColourAmbient, 0.0f, 16.0f, str_Colour_Ambient),
+      SizePowerItem(19, &cLightGlow_m_SizePower, 0.0f, 4.0f, str_Size_Power),
+      SizeScaleItem(20, &cLightGlow_m_SizeScale, 0.0f, 64.0f, str_Size_Scale),
+      SizeAmbientItem(21, &cLightGlow_m_SizeAmbient, 0.0f, 64.0f, str_Size_Ambient),
+      FadeRateItem(22, &cLightGlow_m_FadeRate, 0.0f, 1.0f, str_Fade_Rate),
+      ClearAlphaItem(23, &cLightGlow_m_ClearAlpha, 0, 255, str_Background_Alpha),
+      IntensityRItem(24, &cLightGlow_m_IntensityR, 0.0f, 1.0f, str_Intensity_Red),
+      IntensityGItem(25, &cLightGlow_m_IntensityG, 0.0f, 1.0f, str_Intensity_Green),
+      IntensityBItem(26, &cLightGlow_m_IntensityB, 0.0f, 1.0f, str_Intensity_Blue),
+      IntensityAItem(27, &cLightGlow_m_IntensityA, 0.0f, 1.0f, str_Intensity_Alpha),
+      IntensityScaleItem(28, &cLightGlow_m_IntensityScale, 0.0f, 1.0f, str_Intensity_Scale)
 {
-    cMenu_cMenu(self);
-    self->mVtbl = cLightGlowMenu_vtbl;
-    cNullMenuItem_cNullMenuItem((cNullMenuItem*)(&self->TitleItem), str_Light_Glow_Menu);
-    cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)(&self->SpaceItem), (void*)40);
-    cIntMenuItem_cIntMenuItem(&self->EnableItem, 0, &cLightGlow_m_Enable, 0, 1, str_Enable);
-    cIntMenuItem_cIntMenuItem(&self->OverrideWPItem, 1, &cLightGlow_m_OverrideWP, 0, 1, str_Override_World_Painter);
-    cIntMenuItem_cIntMenuItem(&self->PS2CaptureSizeItem, 2, &cLightGlow_m_PS2CaptureSize, 4, 8, str_PS2_Capture_Size_2_x);
-    cFloatMenuItem_ctor(&self->PS2MinIntensityItem, 3, &cLightGlow_m_PS2MinIntensity, 0.0f, 2.0f, str_PS2_Minimum_Intensity_Cutoff);
-    cFloatMenuItem_ctor(&self->PS2ModIntensityItem, 4, &cLightGlow_m_PS2ModIntensity, 0.0f, 2.0f, str_PS2_Post_Cutoff_Scale);
-    cFloatMenuItem_ctor(&self->PS2CopyIntensityItem, 5, &cLightGlow_m_PS2CopyIntensity, 0.0f, 8.0f, str_PS2_Copy_Intensity);
-    cFloatMenuItem_ctor(&self->PS2FrameSrcScaleItem, 6, &cLightGlow_m_PS2FrameSrcScale, 0.0f, 2.0f, str_PS2_Frame_Source_Intensity);
-    cFloatMenuItem_ctor(&self->PS2FrameDstScaleItem, 7, &cLightGlow_m_PS2FrameDstScale, 0.0f, 2.0f, str_PS2_Frame_Blend_Intensity);
-    cFloatMenuItem_ctor(&self->PS2IntensityTex0Item, 8, &cLightGlow_m_PS2IntensityTex0, 0.0f, 2.0f, str_PS2_Blend_Texture_0);
-    cFloatMenuItem_ctor(&self->PS2IntensityTex1Item, 9, &cLightGlow_m_PS2IntensityTex1, 0.0f, 2.0f, str_PS2_Blend_Texture_1);
-    cFloatMenuItem_ctor(&self->PS2IntensityTex2Item, 10, &cLightGlow_m_PS2IntensityTex2, 0.0f, 2.0f, str_PS2_Blend_Texture_2);
-    cFloatMenuItem_ctor(&self->PS2IntensityTex3Item, 11, &cLightGlow_m_PS2IntensityTex3, 0.0f, 2.0f, str_PS2_Blend_Texture_3);
-    cFloatMenuItem_ctor(&self->PS2JitterTexItem, 12, &cLightGlow_m_PS2JitterTex, 0.0f, 8.0f, str_PS2_Texture_Jitter);
-    cIntMenuItem_cIntMenuItem(&self->PS2ShowTexturesItem, 13, &cLightGlow_m_PS2ShowTextures, 0, 1, str_PS2_Show_Textures);
-    cFloatMenuItem_ctor(&self->SizeItem, 14, &cLightGlow_m_Size, 0.0f, 64.0f, str_Size);
-    cFloatMenuItem_ctor(&self->CutoffItem, 15, &cLightGlow_m_Cutoff, 0.0f, 1.0f, str_Cutoff);
-    cFloatMenuItem_ctor(&self->ColourPowerItem, 16, &cLightGlow_m_ColourPower, 0.0f, 4.0f, str_Colour_Power);
-    cFloatMenuItem_ctor(&self->ColourScaleItem, 17, &cLightGlow_m_ColourScale, 0.0f, 64.0f, str_Colour_Scale);
-    cFloatMenuItem_ctor(&self->ColourAmbientItem, 18, &cLightGlow_m_ColourAmbient, 0.0f, 16.0f, str_Colour_Ambient);
-    cFloatMenuItem_ctor(&self->SizePowerItem, 19, &cLightGlow_m_SizePower, 0.0f, 4.0f, str_Size_Power);
-    cFloatMenuItem_ctor(&self->SizeScaleItem, 20, &cLightGlow_m_SizeScale, 0.0f, 64.0f, str_Size_Scale);
-    cFloatMenuItem_ctor(&self->SizeAmbientItem, 21, &cLightGlow_m_SizeAmbient, 0.0f, 64.0f, str_Size_Ambient);
-    cFloatMenuItem_ctor(&self->FadeRateItem, 22, &cLightGlow_m_FadeRate, 0.0f, 1.0f, str_Fade_Rate);
-    cIntMenuItem_cIntMenuItem(&self->ClearAlphaItem, 23, &cLightGlow_m_ClearAlpha, 0, 255, str_Background_Alpha);
-    cFloatMenuItem_ctor(&self->IntensityRItem, 24, &cLightGlow_m_IntensityR, 0.0f, 1.0f, str_Intensity_Red);
-    cFloatMenuItem_ctor(&self->IntensityGItem, 25, &cLightGlow_m_IntensityG, 0.0f, 1.0f, str_Intensity_Green);
-    cFloatMenuItem_ctor(&self->IntensityBItem, 26, &cLightGlow_m_IntensityB, 0.0f, 1.0f, str_Intensity_Blue);
-    cFloatMenuItem_ctor(&self->IntensityAItem, 27, &cLightGlow_m_IntensityA, 0.0f, 1.0f, str_Intensity_Alpha);
-    cFloatMenuItem_ctor(&self->IntensityScaleItem, 28, &cLightGlow_m_IntensityScale, 0.0f, 1.0f, str_Intensity_Scale);
-    cMenu_addItem(self, &self->TitleItem, -1);
-    cMenu_addItem(self, &self->SpaceItem, -1);
-    cMenu_addItem(self, &self->EnableItem, -1);
-    cMenu_addItem(self, &self->OverrideWPItem, -1);
-    cMenu_addItem(self, &self->PS2CaptureSizeItem, -1);
-    cMenu_addItem(self, &self->PS2MinIntensityItem, -1);
-    cMenu_addItem(self, &self->PS2ModIntensityItem, -1);
-    cMenu_addItem(self, &self->PS2CopyIntensityItem, -1);
-    cMenu_addItem(self, &self->PS2FrameSrcScaleItem, -1);
-    cMenu_addItem(self, &self->PS2FrameDstScaleItem, -1);
-    cMenu_addItem(self, &self->PS2IntensityTex0Item, -1);
-    cMenu_addItem(self, &self->PS2IntensityTex1Item, -1);
-    cMenu_addItem(self, &self->PS2IntensityTex2Item, -1);
-    cMenu_addItem(self, &self->PS2IntensityTex3Item, -1);
-    cMenu_addItem(self, &self->PS2JitterTexItem, -1);
-    cMenu_addItem(self, &self->PS2ShowTexturesItem, -1);
-    cMenu_addItem(self, &self->SizeItem, -1);
-    cMenu_addItem(self, &self->CutoffItem, -1);
-    cMenu_addItem(self, &self->ColourPowerItem, -1);
-    cMenu_addItem(self, &self->ColourScaleItem, -1);
-    cMenu_addItem(self, &self->ColourAmbientItem, -1);
-    cMenu_addItem(self, &self->SizePowerItem, -1);
-    cMenu_addItem(self, &self->SizeScaleItem, -1);
-    cMenu_addItem(self, &self->SizeAmbientItem, -1);
-    cMenu_addItem(self, &self->FadeRateItem, -1);
-    cMenu_addItem(self, &self->ClearAlphaItem, -1);
-    cMenu_addItem(self, &self->IntensityRItem, -1);
-    cMenu_addItem(self, &self->IntensityGItem, -1);
-    cMenu_addItem(self, &self->IntensityBItem, -1);
-    cMenu_addItem(self, &self->IntensityAItem, -1);
-    cMenu_addItem(self, &self->IntensityScaleItem, -1);
-    return ((void*)self);
+    addItem(&TitleItem, -1);
+    addItem(&SpaceItem, -1);
+    addItem(&EnableItem, -1);
+    addItem(&OverrideWPItem, -1);
+    addItem(&PS2CaptureSizeItem, -1);
+    addItem(&PS2MinIntensityItem, -1);
+    addItem(&PS2ModIntensityItem, -1);
+    addItem(&PS2CopyIntensityItem, -1);
+    addItem(&PS2FrameSrcScaleItem, -1);
+    addItem(&PS2FrameDstScaleItem, -1);
+    addItem(&PS2IntensityTex0Item, -1);
+    addItem(&PS2IntensityTex1Item, -1);
+    addItem(&PS2IntensityTex2Item, -1);
+    addItem(&PS2IntensityTex3Item, -1);
+    addItem(&PS2JitterTexItem, -1);
+    addItem(&PS2ShowTexturesItem, -1);
+    addItem(&SizeItem, -1);
+    addItem(&CutoffItem, -1);
+    addItem(&ColourPowerItem, -1);
+    addItem(&ColourScaleItem, -1);
+    addItem(&ColourAmbientItem, -1);
+    addItem(&SizePowerItem, -1);
+    addItem(&SizeScaleItem, -1);
+    addItem(&SizeAmbientItem, -1);
+    addItem(&FadeRateItem, -1);
+    addItem(&ClearAlphaItem, -1);
+    addItem(&IntensityRItem, -1);
+    addItem(&IntensityGItem, -1);
+    addItem(&IntensityBItem, -1);
+    addItem(&IntensityAItem, -1);
+    addItem(&IntensityScaleItem, -1);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/debugmenu", cDepthFogMenu_cDepthFogMenu);
 #ifdef SKIP_ASM
-struct cNullMenuItem;
-struct cSpaceMenuItem;
-void* cMenu_cMenu(void* self);
-cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text);
-cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text);
-extern "C" void* cIntMenuItem_cIntMenuItem(void* self, int a1, void* var, int a3, int a4, void* text);
-// PORT: the unit declares cFloatMenuItem_ctor(self, id, var, lo, hi, text); the real parameter order is
-// (self, id, var, lo, hi, text) like cIntMenuItem (it decides the arg-move order and FP register allocation here).
-void* cFloatMenuItem_ctor(void* self, int a1, void* var, float lo, float hi, void* text) __asm__("cFloatMenuItem_cFloatMenuItem");
-extern "C" void* cARGBMenuItem_cARGBMenuItem(void* self, int a1, void* text, void* color);
-extern "C" void cMenu_addItem(void* menu, void* item, int index);
-extern void* cDepthFogMenu_vtbl[];
 extern char str_Depth_Fog_Menu[];
 extern char str_Enable[];
 extern char str_Override_World_Painter[];
@@ -596,49 +517,33 @@ extern float cDepthFog_m_XBoxDensityScale;
 /**
  * Builds the "Depth Fog Menu" debug menu: a title, a spacer and 7 items: enable, world painter override, near
  * and far planes, exponent, density, colour and the Xbox skybox density scale.
- *
- * @return @p self
  */
-extern "C" void* cDepthFogMenu_cDepthFogMenu(cDepthFogMenu* self)
+cDepthFogMenu::cDepthFogMenu()
+    : TitleItem(str_Depth_Fog_Menu), SpaceItem(40), EnableItem(0, &cDepthFog_m_Enable, 0, 1, str_Enable),
+      OverrideWPItem(1, &cDepthFog_m_OverrideWP, 0, 1, str_Override_World_Painter),
+      NearPlaneItem(2, &cDepthFog_m_NearPlane, 1.0f, 100000.0f, str_Near_Plane),
+      FarPlaneItem(3, &cDepthFog_m_FarPlane, 1.0f, 100000.0f, str_Far_Plane),
+      ExponentItem(4, &cDepthFog_m_Exponent, 0, 2, str_Exponent),
+      DensityItem(5, &cDepthFog_m_Density, 0.0f, 100.0f, str_Density),
+      XBoxDensityScaleItem(6, &cDepthFog_m_XBoxDensityScale, 0.0f, 1.0f, str_XBox_Skybox_Density_Scale),
+      ColourItem(7, str_Colour, (tARGB*)cDepthFog_m_Colour)
 {
-    cMenu_cMenu(self);
-    self->mVtbl = cDepthFogMenu_vtbl;
-    cNullMenuItem_cNullMenuItem((cNullMenuItem*)(&self->TitleItem), str_Depth_Fog_Menu);
-    cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)(&self->SpaceItem), (void*)40);
-    cIntMenuItem_cIntMenuItem(&self->EnableItem, 0, &cDepthFog_m_Enable, 0, 1, str_Enable);
-    cIntMenuItem_cIntMenuItem(&self->OverrideWPItem, 1, &cDepthFog_m_OverrideWP, 0, 1, str_Override_World_Painter);
-    cFloatMenuItem_ctor(&self->NearPlaneItem, 2, &cDepthFog_m_NearPlane, 1.0f, 100000.0f, str_Near_Plane);
-    cFloatMenuItem_ctor(&self->FarPlaneItem, 3, &cDepthFog_m_FarPlane, 1.0f, 100000.0f, str_Far_Plane);
-    cIntMenuItem_cIntMenuItem(&self->ExponentItem, 4, &cDepthFog_m_Exponent, 0, 2, str_Exponent);
-    cFloatMenuItem_ctor(&self->DensityItem, 5, &cDepthFog_m_Density, 0.0f, 100.0f, str_Density);
-    cFloatMenuItem_ctor(&self->XBoxDensityScaleItem, 6, &cDepthFog_m_XBoxDensityScale, 0.0f, 1.0f, str_XBox_Skybox_Density_Scale);
-    cARGBMenuItem_cARGBMenuItem(&self->ColourItem, 7, str_Colour, cDepthFog_m_Colour);
-    cMenu_addItem(self, &self->TitleItem, -1);
-    cMenu_addItem(self, &self->SpaceItem, -1);
-    cMenu_addItem(self, &self->EnableItem, -1);
-    cMenu_addItem(self, &self->OverrideWPItem, -1);
-    cMenu_addItem(self, &self->NearPlaneItem, -1);
-    cMenu_addItem(self, &self->FarPlaneItem, -1);
-    cMenu_addItem(self, &self->ExponentItem, -1);
-    cMenu_addItem(self, &self->DensityItem, -1);
-    cMenu_addItem(self, &self->XBoxDensityScaleItem, -1);
-    cMenu_addItem(self, &self->ColourItem, -1);
-    return ((void*)self);
+    addItem(&TitleItem, -1);
+    addItem(&SpaceItem, -1);
+    addItem(&EnableItem, -1);
+    addItem(&OverrideWPItem, -1);
+    addItem(&NearPlaneItem, -1);
+    addItem(&FarPlaneItem, -1);
+    addItem(&ExponentItem, -1);
+    addItem(&DensityItem, -1);
+    addItem(&XBoxDensityScaleItem, -1);
+    addItem(&ColourItem, -1);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/debugmenu", cHeightFogMenu_cHeightFogMenu);
 #ifdef SKIP_ASM
-struct cNullMenuItem;
-struct cSpaceMenuItem;
-void* cMenu_cMenu(void* self);
-cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text);
-cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text);
-extern "C" void* cIntMenuItem_cIntMenuItem(void* self, int a1, void* var, int a3, int a4, void* text);
-extern "C" void* cFloatMenuItem_cFloatMenuItem(void* self, int a1, void* var, void* text, float lo, float hi);
-extern "C" void cMenu_addItem(void* menu, void* item, int index);
-extern void* cHeightFogMenu_vtbl[];
 extern char str_Height_Fog_Menu[];
 extern char str_Enable[];
 extern char str_Start_Height[];
@@ -650,42 +555,23 @@ extern float cHeightFog_m_Thickness;
 /**
  * Builds the "Height Fog Menu" debug menu: a title, a spacer and an enable switch, start height and
  * thickness.
- *
- * @return @p self
  */
-extern "C" void* cHeightFogMenu_cHeightFogMenu(cHeightFogMenu* self)
+cHeightFogMenu::cHeightFogMenu()
+    : TitleItem(str_Height_Fog_Menu), SpaceItem(40), EnableItem(0, &cHeightFog_m_Enable, 0, 1, str_Enable),
+      StartHeightItem(1, &cHeightFog_m_StartHeight, -100000.0f, 100000.0f, str_Start_Height),
+      ThicknessItem(2, &cHeightFog_m_Thickness, 9.999999747378752e-05f, 10000.0f, str_Thickness)
 {
-    cMenu_cMenu(self);
-    self->mVtbl = cHeightFogMenu_vtbl;
-    cNullMenuItem_cNullMenuItem((cNullMenuItem*)(&self->TitleItem), str_Height_Fog_Menu);
-    cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)(&self->SpaceItem), (void*)40);
-    cIntMenuItem_cIntMenuItem(&self->EnableItem, 0, &cHeightFog_m_Enable, 0, 1, str_Enable);
-    cFloatMenuItem_cFloatMenuItem(&self->StartHeightItem, 1, &cHeightFog_m_StartHeight, str_Start_Height, -100000.0f, 100000.0f);
-    cFloatMenuItem_cFloatMenuItem(&self->ThicknessItem, 2, &cHeightFog_m_Thickness, str_Thickness, 9.999999747378752e-05f, 10000.0f);
-    cMenu_addItem(self, &self->TitleItem, -1);
-    cMenu_addItem(self, &self->SpaceItem, -1);
-    cMenu_addItem(self, &self->EnableItem, -1);
-    cMenu_addItem(self, &self->StartHeightItem, -1);
-    cMenu_addItem(self, &self->ThicknessItem, -1);
-    return ((void*)self);
+    addItem(&TitleItem, -1);
+    addItem(&SpaceItem, -1);
+    addItem(&EnableItem, -1);
+    addItem(&StartHeightItem, -1);
+    addItem(&ThicknessItem, -1);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/debugmenu", cDetailSystemMenu_cDetailSystemMenu);
 #ifdef SKIP_ASM
-struct cNullMenuItem;
-struct cSpaceMenuItem;
-void* cMenu_cMenu(void* self);
-cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text);
-cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text);
-extern "C" void* cIntMenuItem_cIntMenuItem(void* self, int a1, void* var, int a3, int a4, void* text);
-// PORT: the unit declares cFloatMenuItem_ctor(self, id, var, lo, hi, text); the real parameter order is
-// (self, id, var, lo, hi, text) like cIntMenuItem (it decides the arg-move order and FP register allocation here).
-void* cFloatMenuItem_ctor(void* self, int a1, void* var, float lo, float hi, void* text) __asm__("cFloatMenuItem_cFloatMenuItem");
-extern "C" void* cARGBMenuItem_cARGBMenuItem(void* self, int a1, void* text, void* color);
-extern "C" void cMenu_addItem(void* menu, void* item, int index);
-extern void* cDetailSystemMenu_vtbl[];
 extern char str_Detail_System_Menu[];
 extern char str_Sparkle_Spin_Scale[];
 extern char str_PS2_Sparkle_Count[];
@@ -711,56 +597,37 @@ extern float cDetailSystem_m_XBoxMaxSize;
 /**
  * Builds the "Detail System Menu" debug menu: a title, a spacer and an enable switch and the sparkle settings
  * for PS2 and Xbox (count, world size, screen size limits).
- *
- * @return @p self
  */
-extern "C" void* cDetailSystemMenu_cDetailSystemMenu(cDetailSystemMenu* self)
+cDetailSystemMenu::cDetailSystemMenu()
+    : TitleItem(str_Detail_System_Menu), SpaceItem(40), EnableItem(0, &cDetailSystem_m_Enable, 0, 1, str_Enable),
+      SpinScaleItem(1, &cDetailSystem_m_SpinScale, -1.0f, 1.0f, str_Sparkle_Spin_Scale),
+      PS2SparkleCountItem(2, &cDetailSystem_m_PS2SparkleCount, 0.0f, 20.0f, str_PS2_Sparkle_Count),
+      PS2SparkleSizeItem(3, &cDetailSystem_m_PS2SparkleSize, 0.0f, 500.0f, str_PS2_Sparkle_World_Size),
+      PS2MinSparkleSizeItem(4, &cDetailSystem_m_PS2MinSparkleSize, 0.0f, 100.0f, str_PS2_Min_Sparkle_Screen_Size),
+      PS2MaxSparkleSizeItem(5, &cDetailSystem_m_PS2MaxSparkleSize, 0.0f, 100.0f, str_PS2_Max_Sparkle_Screen_Size),
+      XBoxNumSparklesItem(6, &cDetailSystem_m_XBoxNumSparkles, 1.0f, 300.0f, str_XBox_Sparkle_Count),
+      XBoxSizeItem(7, &cDetailSystem_m_XBoxSize, 0.0f, 500.0f, str_XBox_World_Size),
+      XBoxMinSizeItem(8, &cDetailSystem_m_XBoxMinSize, 0.0f, 100.0f, str_XBox_Min_Screen_Size),
+      XBoxMaxSizeItem(9, &cDetailSystem_m_XBoxMaxSize, 0.0f, 100.0f, str_XBox_Max_Screen_Size)
 {
-    cMenu_cMenu(self);
-    self->mVtbl = cDetailSystemMenu_vtbl;
-    cNullMenuItem_cNullMenuItem((cNullMenuItem*)(&self->TitleItem), str_Detail_System_Menu);
-    cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)(&self->SpaceItem), (void*)40);
-    cIntMenuItem_cIntMenuItem(&self->EnableItem, 0, &cDetailSystem_m_Enable, 0, 1, str_Enable);
-    cFloatMenuItem_ctor(&self->SpinScaleItem, 1, &cDetailSystem_m_SpinScale, -1.0f, 1.0f, str_Sparkle_Spin_Scale);
-    cFloatMenuItem_ctor(&self->PS2SparkleCountItem, 2, &cDetailSystem_m_PS2SparkleCount, 0.0f, 20.0f, str_PS2_Sparkle_Count);
-    cFloatMenuItem_ctor(&self->PS2SparkleSizeItem, 3, &cDetailSystem_m_PS2SparkleSize, 0.0f, 500.0f, str_PS2_Sparkle_World_Size);
-    cFloatMenuItem_ctor(&self->PS2MinSparkleSizeItem, 4, &cDetailSystem_m_PS2MinSparkleSize, 0.0f, 100.0f, str_PS2_Min_Sparkle_Screen_Size);
-    cFloatMenuItem_ctor(&self->PS2MaxSparkleSizeItem, 5, &cDetailSystem_m_PS2MaxSparkleSize, 0.0f, 100.0f, str_PS2_Max_Sparkle_Screen_Size);
-    cFloatMenuItem_ctor(&self->XBoxNumSparklesItem, 6, &cDetailSystem_m_XBoxNumSparkles, 1.0f, 300.0f, str_XBox_Sparkle_Count);
-    cFloatMenuItem_ctor(&self->XBoxSizeItem, 7, &cDetailSystem_m_XBoxSize, 0.0f, 500.0f, str_XBox_World_Size);
-    cFloatMenuItem_ctor(&self->XBoxMinSizeItem, 8, &cDetailSystem_m_XBoxMinSize, 0.0f, 100.0f, str_XBox_Min_Screen_Size);
-    cFloatMenuItem_ctor(&self->XBoxMaxSizeItem, 9, &cDetailSystem_m_XBoxMaxSize, 0.0f, 100.0f, str_XBox_Max_Screen_Size);
-    cMenu_addItem(self, &self->TitleItem, -1);
-    cMenu_addItem(self, &self->SpaceItem, -1);
-    cMenu_addItem(self, &self->EnableItem, -1);
-    cMenu_addItem(self, &self->SpinScaleItem, -1);
-    cMenu_addItem(self, &self->PS2SparkleCountItem, -1);
-    cMenu_addItem(self, &self->PS2SparkleSizeItem, -1);
-    cMenu_addItem(self, &self->PS2MinSparkleSizeItem, -1);
-    cMenu_addItem(self, &self->PS2MaxSparkleSizeItem, -1);
-    cMenu_addItem(self, &self->XBoxNumSparklesItem, -1);
-    cMenu_addItem(self, &self->XBoxSizeItem, -1);
-    cMenu_addItem(self, &self->XBoxMinSizeItem, -1);
-    cMenu_addItem(self, &self->XBoxMaxSizeItem, -1);
-    return ((void*)self);
+    addItem(&TitleItem, -1);
+    addItem(&SpaceItem, -1);
+    addItem(&EnableItem, -1);
+    addItem(&SpinScaleItem, -1);
+    addItem(&PS2SparkleCountItem, -1);
+    addItem(&PS2SparkleSizeItem, -1);
+    addItem(&PS2MinSparkleSizeItem, -1);
+    addItem(&PS2MaxSparkleSizeItem, -1);
+    addItem(&XBoxNumSparklesItem, -1);
+    addItem(&XBoxSizeItem, -1);
+    addItem(&XBoxMinSizeItem, -1);
+    addItem(&XBoxMaxSizeItem, -1);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/debugmenu", cShellRendererMenu_cShellRendererMenu);
 #ifdef SKIP_ASM
-struct cNullMenuItem;
-struct cSpaceMenuItem;
-void* cMenu_cMenu(void* self);
-cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text);
-cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text);
-extern "C" void* cIntMenuItem_cIntMenuItem(void* self, int a1, void* var, int a3, int a4, void* text);
-// PORT: the unit declares cFloatMenuItem_ctor(self, id, var, lo, hi, text); the real parameter order is
-// (self, id, var, lo, hi, text) like cIntMenuItem (it decides the arg-move order and FP register allocation here).
-void* cFloatMenuItem_ctor(void* self, int a1, void* var, float lo, float hi, void* text) __asm__("cFloatMenuItem_cFloatMenuItem");
-extern "C" void* cARGBMenuItem_cARGBMenuItem(void* self, int a1, void* text, void* color);
-extern "C" void cMenu_addItem(void* menu, void* item, int index);
-extern void* cShellRendererMenu_vtbl[];
 extern char str_Near_Plane[];
 extern char str_Far_Plane[];
 extern char str_Shell_Renderer_Menu[];
@@ -785,53 +652,34 @@ extern int D_004A46D8;
  * Builds the "Shell Renderer Menu" debug menu: a title, a spacer and 9 items for the shell renderer: enable,
  * model and shell texture IDs, near and far planes, distance and depth scales, depth brightness and the shell
  * count.
- *
- * @return @p self
  */
-extern "C" void* cShellRendererMenu_cShellRendererMenu(cShellRendererMenu* self)
+cShellRendererMenu::cShellRendererMenu()
+    : TitleItem(str_Shell_Renderer_Menu), SpaceItem(40), EnableItem(0, &D_004A46B8, 0, 1, str_Enable),
+      ModelTextureIdItem(1, &D_004A46BC, 0, 200, str_Model_Texture_Id),
+      ShellTextureIdItem(2, &D_004A46C0, 0, 200, str_Shell_Texture_Id),
+      NearPlaneItem(3, &D_004A46C4, 1, 10000, str_Near_Plane), FarPlaneItem(4, &D_004A46C8, 1, 10000, str_Far_Plane),
+      DistScaleItem(5, &D_004A46CC, 1, 0x186a0, str_DistScale),
+      DepthScaleItem(6, &D_004A46D0, 1e-05f, 2.0f, str_Depth_Scale),
+      DepthBrightnessItem(7, &D_004A46D4, 0.0f, 1.0f, str_Depth_Brightness),
+      MaxShellsItem(8, &D_004A46D8, 1, 0x40, str_Max_Shells)
 {
-    cMenu_cMenu(self);
-    self->mVtbl = cShellRendererMenu_vtbl;
-    cNullMenuItem_cNullMenuItem((cNullMenuItem*)(&self->TitleItem), str_Shell_Renderer_Menu);
-    cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)(&self->SpaceItem), (void*)40);
-    cIntMenuItem_cIntMenuItem(&self->EnableItem, 0, &D_004A46B8, 0, 1, str_Enable);
-    cIntMenuItem_cIntMenuItem(&self->ModelTextureIdItem, 1, &D_004A46BC, 0, 200, str_Model_Texture_Id);
-    cIntMenuItem_cIntMenuItem(&self->ShellTextureIdItem, 2, &D_004A46C0, 0, 200, str_Shell_Texture_Id);
-    cIntMenuItem_cIntMenuItem(&self->NearPlaneItem, 3, &D_004A46C4, 1, 10000, str_Near_Plane);
-    cIntMenuItem_cIntMenuItem(&self->FarPlaneItem, 4, &D_004A46C8, 1, 10000, str_Far_Plane);
-    cIntMenuItem_cIntMenuItem(&self->DistScaleItem, 5, &D_004A46CC, 1, 0x186a0, str_DistScale);
-    cFloatMenuItem_ctor(&self->DepthScaleItem, 6, &D_004A46D0, 1e-05f, 2.0f, str_Depth_Scale);
-    cFloatMenuItem_ctor(&self->DepthBrightnessItem, 7, &D_004A46D4, 0.0f, 1.0f, str_Depth_Brightness);
-    cIntMenuItem_cIntMenuItem(&self->MaxShellsItem, 8, &D_004A46D8, 1, 0x40, str_Max_Shells);
-    cMenu_addItem(self, &self->TitleItem, -1);
-    cMenu_addItem(self, &self->SpaceItem, -1);
-    cMenu_addItem(self, &self->EnableItem, -1);
-    cMenu_addItem(self, &self->ModelTextureIdItem, -1);
-    cMenu_addItem(self, &self->ShellTextureIdItem, -1);
-    cMenu_addItem(self, &self->NearPlaneItem, -1);
-    cMenu_addItem(self, &self->FarPlaneItem, -1);
-    cMenu_addItem(self, &self->DistScaleItem, -1);
-    cMenu_addItem(self, &self->DepthScaleItem, -1);
-    cMenu_addItem(self, &self->DepthBrightnessItem, -1);
-    cMenu_addItem(self, &self->MaxShellsItem, -1);
-    return ((void*)self);
+    addItem(&TitleItem, -1);
+    addItem(&SpaceItem, -1);
+    addItem(&EnableItem, -1);
+    addItem(&ModelTextureIdItem, -1);
+    addItem(&ShellTextureIdItem, -1);
+    addItem(&NearPlaneItem, -1);
+    addItem(&FarPlaneItem, -1);
+    addItem(&DistScaleItem, -1);
+    addItem(&DepthScaleItem, -1);
+    addItem(&DepthBrightnessItem, -1);
+    addItem(&MaxShellsItem, -1);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/debugmenu", cScreenTintMenu_cScreenTintMenu);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-struct cNullMenuItem;
-struct cSpaceMenuItem;
-void* cMenu_cMenu(void* self);
-cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text);
-cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text);
-extern "C" void* cIntMenuItem_cIntMenuItem(void* self, int a1, void* var, int a3, int a4, void* text);
-void* cFloatMenuItem_ctor(void* self, int a1, void* var, float lo, float hi, void* text) __asm__("cFloatMenuItem_cFloatMenuItem");
-extern "C" void* cARGBMenuItem_cARGBMenuItem(void* self, int a1, void* text, void* color);
-extern "C" void cMenu_addItem(void* menu, void* item, int index);
-extern void* cScreenTintMenu_vtbl[];
 extern char str_Override_World_Painter[];
 extern char str_Screen_Tint_Menu[];
 extern char str_Display_Values[];
@@ -917,116 +765,97 @@ extern float cScreenTint_m_GammaFillB;
 /**
  * Builds the "Screen Tint Menu" debug menu: a title, a spacer and 40 items for the screen tint and fill
  * colours, the lightning flash (chance, fade, sustain, inverse and recover tints) and gamma correction.
- *
- * @return @p self
  */
-extern "C" void* cScreenTintMenu_cScreenTintMenu(cScreenTintMenu* self)
+cScreenTintMenu::cScreenTintMenu()
+    : TitleItem(str_Screen_Tint_Menu), SpaceItem(40), EnableItem(0, &cScreenTint_m_Enable, 0, 1, str_Enable),
+      OverrideWPItem(1, &cScreenTint_m_OverrideWP, 0, 1, str_Override_World_Painter),
+      DisplayValuesItem(2, &cScreenTint_m_DisplayValues, 0, 1, str_Display_Values),
+      ColourRItem(3, &cScreenTint_m_ColourR, 0.0f, 2.0f, str_Tint_Red),
+      ColourGItem(4, &cScreenTint_m_ColourG, 0.0f, 2.0f, str_Tint_Green),
+      ColourBItem(5, &cScreenTint_m_ColourB, 0.0f, 2.0f, str_Tint_Blue),
+      FillRItem(6, &cScreenTint_m_FillR, 0.0f, 1.0f, str_Fill_Red),
+      FillGItem(7, &cScreenTint_m_FillG, 0.0f, 1.0f, str_Fill_Green),
+      FillBItem(8, &cScreenTint_m_FillB, 0.0f, 1.0f, str_Fill_Blue),
+      XNColourRItem(9, &cScreenTint_m_XNColourR, 0.0f, 2.0f, str_XN_Tint_Red),
+      XNColourGItem(10, &cScreenTint_m_XNColourG, 0.0f, 2.0f, str_XN_Tint_Green),
+      XNColourBItem(11, &cScreenTint_m_XNColourB, 0.0f, 2.0f, str_XN_Tint_Blue),
+      XNLerpItem(0xc, &cScreenTint_m_XNLerp, 0.0f, 2.0f, str_XN_Lerp),
+      LightningEnableItem(13, &cScreenTint_m_LightningEnable, 0, 1, str_Enable_Lightning),
+      FrameIdItem(0xe, &cScreenTint_m_FrameId, -1, 1000, str_Frame_Id),
+      LightningChanceItem(0xf, &cScreenTint_m_LightningChance, 0.0f, 1.0f, str_Lightning_Chance),
+      LightningFadeInItem(0x10, &cScreenTint_m_LightningFadeIn, 0, 600, str_Flash_Fade_In),
+      LightningFadeOutItem(17, &cScreenTint_m_LightningFadeOut, 0, 600, str_Flash_Sustain),
+      LightningFadeIn2Item(18, &cScreenTint_m_LightningFadeIn2, 0, 600, str_Inverse_Duration),
+      LightningFadeIn3Item(19, &cScreenTint_m_LightningFadeIn3, 0, 600, str_Recover_Fade_In),
+      LightningScaleItem(20, &cScreenTint_m_LightningScale, 0.0f, 2.0f, str_Flash_Scale),
+      LightningScale2Item(21, &cScreenTint_m_LightningScale2, 0.0f, 2.0f, str_Inverse_Scale),
+      LightningScale3Item(22, &cScreenTint_m_LightningScale3, 0.0f, 2.0f, str_Recover_Scale),
+      LightningColourRItem(23, &cScreenTint_m_LightningColourR, 0.0f, 2.0f, str_Flash_Tint_Red),
+      LightningColourGItem(0x18, &cScreenTint_m_LightningColourG, 0.0f, 2.0f, str_Flash_Tint_Green),
+      LightningColourBItem(25, &cScreenTint_m_LightningColourB, 0.0f, 2.0f, str_Flash_Tint_Blue),
+      LightningColour2RItem(26, &cScreenTint_m_LightningColour2R, 0.0f, 2.0f, str_Inverse_Tint_Red),
+      LightningColour2GItem(27, &cScreenTint_m_LightningColour2G, 0.0f, 2.0f, str_Inverse_Tint_Green),
+      LightningColour2BItem(0x1c, &cScreenTint_m_LightningColour2B, 0.0f, 2.0f, str_Inverse_Tint_Blue),
+      LightningColour3RItem(29, &cScreenTint_m_LightningColour3R, 0.0f, 2.0f, str_Recover_Tint_Red),
+      LightningColour3GItem(0x1e, &cScreenTint_m_LightningColour3G, 0.0f, 2.0f, str_Recover_Tint_Green),
+      LightningColour3BItem(0x1f, &cScreenTint_m_LightningColour3B, 0.0f, 2.0f, str_Recover_Tint_Blue),
+      GammaEnableItem(0x20, &cScreenTint_m_GammaEnable, 0, 1, str_Gamma_Enable),
+      GammaPowerItem(33, &cScreenTint_m_GammaPower, 0.0f, 2.0f, str_Gamma_Power),
+      GammaColourRItem(34, &cScreenTint_m_GammaColourR, 0.0f, 2.0f, str_Gamma_Tint_Red),
+      GammaColourGItem(35, &cScreenTint_m_GammaColourG, 0.0f, 2.0f, str_Gamma_Tint_Green),
+      GammaColourBItem(36, &cScreenTint_m_GammaColourB, 0.0f, 2.0f, str_Gamma_Tint_Blue),
+      GammaFillRItem(37, &cScreenTint_m_GammaFillR, 0.0f, 1.0f, str_Gamma_Fill_Red),
+      GammaFillGItem(38, &cScreenTint_m_GammaFillG, 0.0f, 1.0f, str_Gamma_Fill_Green),
+      GammaFillBItem(39, &cScreenTint_m_GammaFillB, 0.0f, 1.0f, str_Gamma_Fill_Blue)
 {
-    cMenu_cMenu(self);
-    self->mVtbl = cScreenTintMenu_vtbl;
-    cNullMenuItem_cNullMenuItem((cNullMenuItem*)(&self->TitleItem), str_Screen_Tint_Menu);
-    cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)(&self->SpaceItem), (void*)40);
-    cIntMenuItem_cIntMenuItem(&self->EnableItem, 0, &cScreenTint_m_Enable, 0, 1, str_Enable);
-    cIntMenuItem_cIntMenuItem(&self->OverrideWPItem, 1, &cScreenTint_m_OverrideWP, 0, 1, str_Override_World_Painter);
-    cIntMenuItem_cIntMenuItem(&self->DisplayValuesItem, 2, &cScreenTint_m_DisplayValues, 0, 1, str_Display_Values);
-    cFloatMenuItem_ctor(&self->ColourRItem, 3, &cScreenTint_m_ColourR, 0.0f, 2.0f, str_Tint_Red);
-    cFloatMenuItem_ctor(&self->ColourGItem, 4, &cScreenTint_m_ColourG, 0.0f, 2.0f, str_Tint_Green);
-    cFloatMenuItem_ctor(&self->ColourBItem, 5, &cScreenTint_m_ColourB, 0.0f, 2.0f, str_Tint_Blue);
-    cFloatMenuItem_ctor(&self->FillRItem, 6, &cScreenTint_m_FillR, 0.0f, 1.0f, str_Fill_Red);
-    cFloatMenuItem_ctor(&self->FillGItem, 7, &cScreenTint_m_FillG, 0.0f, 1.0f, str_Fill_Green);
-    cFloatMenuItem_ctor(&self->FillBItem, 8, &cScreenTint_m_FillB, 0.0f, 1.0f, str_Fill_Blue);
-    cFloatMenuItem_ctor(&self->XNColourRItem, 9, &cScreenTint_m_XNColourR, 0.0f, 2.0f, str_XN_Tint_Red);
-    cFloatMenuItem_ctor(&self->XNColourGItem, 10, &cScreenTint_m_XNColourG, 0.0f, 2.0f, str_XN_Tint_Green);
-    cFloatMenuItem_ctor(&self->XNColourBItem, 11, &cScreenTint_m_XNColourB, 0.0f, 2.0f, str_XN_Tint_Blue);
-    cFloatMenuItem_ctor(&self->XNLerpItem, 0xc, &cScreenTint_m_XNLerp, 0.0f, 2.0f, str_XN_Lerp);
-    cIntMenuItem_cIntMenuItem(&self->LightningEnableItem, 13, &cScreenTint_m_LightningEnable, 0, 1, str_Enable_Lightning);
-    cIntMenuItem_cIntMenuItem(&self->FrameIdItem, 0xe, &cScreenTint_m_FrameId, -1, 1000, str_Frame_Id);
-    cFloatMenuItem_ctor(&self->LightningChanceItem, 0xf, &cScreenTint_m_LightningChance, 0.0f, 1.0f, str_Lightning_Chance);
-    cIntMenuItem_cIntMenuItem(&self->LightningFadeInItem, 0x10, &cScreenTint_m_LightningFadeIn, 0, 600, str_Flash_Fade_In);
-    cIntMenuItem_cIntMenuItem(&self->LightningFadeOutItem, 17, &cScreenTint_m_LightningFadeOut, 0, 600, str_Flash_Sustain);
-    cIntMenuItem_cIntMenuItem(&self->LightningFadeIn2Item, 18, &cScreenTint_m_LightningFadeIn2, 0, 600, str_Inverse_Duration);
-    cIntMenuItem_cIntMenuItem(&self->LightningFadeIn3Item, 19, &cScreenTint_m_LightningFadeIn3, 0, 600, str_Recover_Fade_In);
-    cFloatMenuItem_ctor(&self->LightningScaleItem, 20, &cScreenTint_m_LightningScale, 0.0f, 2.0f, str_Flash_Scale);
-    cFloatMenuItem_ctor(&self->LightningScale2Item, 21, &cScreenTint_m_LightningScale2, 0.0f, 2.0f, str_Inverse_Scale);
-    cFloatMenuItem_ctor(&self->LightningScale3Item, 22, &cScreenTint_m_LightningScale3, 0.0f, 2.0f, str_Recover_Scale);
-    cFloatMenuItem_ctor(&self->LightningColourRItem, 23, &cScreenTint_m_LightningColourR, 0.0f, 2.0f, str_Flash_Tint_Red);
-    cFloatMenuItem_ctor(&self->LightningColourGItem, 0x18, &cScreenTint_m_LightningColourG, 0.0f, 2.0f, str_Flash_Tint_Green);
-    cFloatMenuItem_ctor(&self->LightningColourBItem, 25, &cScreenTint_m_LightningColourB, 0.0f, 2.0f, str_Flash_Tint_Blue);
-    cFloatMenuItem_ctor(&self->LightningColour2RItem, 26, &cScreenTint_m_LightningColour2R, 0.0f, 2.0f, str_Inverse_Tint_Red);
-    cFloatMenuItem_ctor(&self->LightningColour2GItem, 27, &cScreenTint_m_LightningColour2G, 0.0f, 2.0f, str_Inverse_Tint_Green);
-    cFloatMenuItem_ctor(&self->LightningColour2BItem, 0x1c, &cScreenTint_m_LightningColour2B, 0.0f, 2.0f, str_Inverse_Tint_Blue);
-    cFloatMenuItem_ctor(&self->LightningColour3RItem, 29, &cScreenTint_m_LightningColour3R, 0.0f, 2.0f, str_Recover_Tint_Red);
-    cFloatMenuItem_ctor(&self->LightningColour3GItem, 0x1e, &cScreenTint_m_LightningColour3G, 0.0f, 2.0f, str_Recover_Tint_Green);
-    cFloatMenuItem_ctor(&self->LightningColour3BItem, 0x1f, &cScreenTint_m_LightningColour3B, 0.0f, 2.0f, str_Recover_Tint_Blue);
-    cIntMenuItem_cIntMenuItem(&self->GammaEnableItem, 0x20, &cScreenTint_m_GammaEnable, 0, 1, str_Gamma_Enable);
-    cFloatMenuItem_ctor(&self->GammaPowerItem, 33, &cScreenTint_m_GammaPower, 0.0f, 2.0f, str_Gamma_Power);
-    cFloatMenuItem_ctor(&self->GammaColourRItem, 34, &cScreenTint_m_GammaColourR, 0.0f, 2.0f, str_Gamma_Tint_Red);
-    cFloatMenuItem_ctor(&self->GammaColourGItem, 35, &cScreenTint_m_GammaColourG, 0.0f, 2.0f, str_Gamma_Tint_Green);
-    cFloatMenuItem_ctor(&self->GammaColourBItem, 36, &cScreenTint_m_GammaColourB, 0.0f, 2.0f, str_Gamma_Tint_Blue);
-    cFloatMenuItem_ctor(&self->GammaFillRItem, 37, &cScreenTint_m_GammaFillR, 0.0f, 1.0f, str_Gamma_Fill_Red);
-    cFloatMenuItem_ctor(&self->GammaFillGItem, 38, &cScreenTint_m_GammaFillG, 0.0f, 1.0f, str_Gamma_Fill_Green);
-    cFloatMenuItem_ctor(&self->GammaFillBItem, 39, &cScreenTint_m_GammaFillB, 0.0f, 1.0f, str_Gamma_Fill_Blue);
-    cMenu_addItem(self, &self->TitleItem, -1);
-    cMenu_addItem(self, &self->SpaceItem, -1);
-    cMenu_addItem(self, &self->EnableItem, -1);
-    cMenu_addItem(self, &self->OverrideWPItem, -1);
-    cMenu_addItem(self, &self->DisplayValuesItem, -1);
-    cMenu_addItem(self, &self->ColourRItem, -1);
-    cMenu_addItem(self, &self->ColourGItem, -1);
-    cMenu_addItem(self, &self->ColourBItem, -1);
-    cMenu_addItem(self, &self->FillRItem, -1);
-    cMenu_addItem(self, &self->FillGItem, -1);
-    cMenu_addItem(self, &self->FillBItem, -1);
-    cMenu_addItem(self, &self->XNColourRItem, -1);
-    cMenu_addItem(self, &self->XNColourGItem, -1);
-    cMenu_addItem(self, &self->XNColourBItem, -1);
-    cMenu_addItem(self, &self->XNLerpItem, -1);
-    cMenu_addItem(self, &self->LightningEnableItem, -1);
-    cMenu_addItem(self, &self->FrameIdItem, -1);
-    cMenu_addItem(self, &self->LightningChanceItem, -1);
-    cMenu_addItem(self, &self->LightningFadeInItem, -1);
-    cMenu_addItem(self, &self->LightningFadeOutItem, -1);
-    cMenu_addItem(self, &self->LightningFadeIn2Item, -1);
-    cMenu_addItem(self, &self->LightningFadeIn3Item, -1);
-    cMenu_addItem(self, &self->LightningScaleItem, -1);
-    cMenu_addItem(self, &self->LightningScale2Item, -1);
-    cMenu_addItem(self, &self->LightningScale3Item, -1);
-    cMenu_addItem(self, &self->LightningColourRItem, -1);
-    cMenu_addItem(self, &self->LightningColourGItem, -1);
-    cMenu_addItem(self, &self->LightningColourBItem, -1);
-    cMenu_addItem(self, &self->LightningColour2RItem, -1);
-    cMenu_addItem(self, &self->LightningColour2GItem, -1);
-    cMenu_addItem(self, &self->LightningColour2BItem, -1);
-    cMenu_addItem(self, &self->LightningColour3RItem, -1);
-    cMenu_addItem(self, &self->LightningColour3GItem, -1);
-    cMenu_addItem(self, &self->LightningColour3BItem, -1);
-    cMenu_addItem(self, &self->GammaEnableItem, -1);
-    cMenu_addItem(self, &self->GammaPowerItem, -1);
-    cMenu_addItem(self, &self->GammaColourRItem, -1);
-    cMenu_addItem(self, &self->GammaColourGItem, -1);
-    cMenu_addItem(self, &self->GammaColourBItem, -1);
-    cMenu_addItem(self, &self->GammaFillRItem, -1);
-    cMenu_addItem(self, &self->GammaFillGItem, -1);
-    cMenu_addItem(self, &self->GammaFillBItem, -1);
-    return ((void*)self);
+    addItem(&TitleItem, -1);
+    addItem(&SpaceItem, -1);
+    addItem(&EnableItem, -1);
+    addItem(&OverrideWPItem, -1);
+    addItem(&DisplayValuesItem, -1);
+    addItem(&ColourRItem, -1);
+    addItem(&ColourGItem, -1);
+    addItem(&ColourBItem, -1);
+    addItem(&FillRItem, -1);
+    addItem(&FillGItem, -1);
+    addItem(&FillBItem, -1);
+    addItem(&XNColourRItem, -1);
+    addItem(&XNColourGItem, -1);
+    addItem(&XNColourBItem, -1);
+    addItem(&XNLerpItem, -1);
+    addItem(&LightningEnableItem, -1);
+    addItem(&FrameIdItem, -1);
+    addItem(&LightningChanceItem, -1);
+    addItem(&LightningFadeInItem, -1);
+    addItem(&LightningFadeOutItem, -1);
+    addItem(&LightningFadeIn2Item, -1);
+    addItem(&LightningFadeIn3Item, -1);
+    addItem(&LightningScaleItem, -1);
+    addItem(&LightningScale2Item, -1);
+    addItem(&LightningScale3Item, -1);
+    addItem(&LightningColourRItem, -1);
+    addItem(&LightningColourGItem, -1);
+    addItem(&LightningColourBItem, -1);
+    addItem(&LightningColour2RItem, -1);
+    addItem(&LightningColour2GItem, -1);
+    addItem(&LightningColour2BItem, -1);
+    addItem(&LightningColour3RItem, -1);
+    addItem(&LightningColour3GItem, -1);
+    addItem(&LightningColour3BItem, -1);
+    addItem(&GammaEnableItem, -1);
+    addItem(&GammaPowerItem, -1);
+    addItem(&GammaColourRItem, -1);
+    addItem(&GammaColourGItem, -1);
+    addItem(&GammaColourBItem, -1);
+    addItem(&GammaFillRItem, -1);
+    addItem(&GammaFillGItem, -1);
+    addItem(&GammaFillBItem, -1);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/debugmenu", cShadowMenu_cShadowMenu);
 #ifdef SKIP_ASM
-struct cNullMenuItem;
-struct cSpaceMenuItem;
-void* cMenu_cMenu(void* self);
-cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text);
-cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text);
-extern "C" void* cIntMenuItem_cIntMenuItem(void* self, int a1, void* var, int a3, int a4, void* text);
-// PORT: the unit declares cFloatMenuItem_ctor(self, id, var, lo, hi, text); the real parameter order is
-// (self, id, var, lo, hi, text) like cIntMenuItem (it decides the arg-move order and FP register allocation here).
-void* cFloatMenuItem_ctor(void* self, int a1, void* var, float lo, float hi, void* text) __asm__("cFloatMenuItem_cFloatMenuItem");
-extern "C" void* cARGBMenuItem_cARGBMenuItem(void* self, int a1, void* text, void* color);
-extern "C" void cMenu_addItem(void* menu, void* item, int index);
-extern void* cShadowMenu_vtbl[];
 extern char str_Shadow_Menu[];
 extern char str_Show_Shadow_Polys[];
 extern char str_Shadow_Dir_X[];
@@ -1050,51 +879,35 @@ extern float cShadow_m_EndUV;
 /**
  * Builds the "Shadow Menu" debug menu: a title, a spacer and 9 items: enable, show shadow polys, the shadow
  * direction, length, intensity and UV range.
- *
- * @return @p self
  */
-extern "C" void* cShadowMenu_cShadowMenu(cShadowMenu* self)
+cShadowMenu::cShadowMenu()
+    : TitleItem(str_Shadow_Menu), SpaceItem(40), EnableItem(0, &cShadow_m_Enable, 0, 1, str_Enable),
+      ShowShadowPolysItem(1, &cShadow_m_ShowShadowPolys, 0, 1, str_Show_Shadow_Polys),
+      ShadowDirXItem(2, &cShadow_m_ShadowDirX, -1.0f, 1.0f, str_Shadow_Dir_X),
+      ShadowDirYItem(3, &cShadow_m_ShadowDirY, -1.0f, 1.0f, str_Shadow_Dir_Y),
+      ShadowDirZItem(4, &cShadow_m_ShadowDirZ, -1.0f, 1.0f, str_Shadow_Dir_Z),
+      LengthItem(5, &cShadow_m_Length, 0.1f, 100000.0f, str_Length),
+      IntensityItem(6, &cShadow_m_Intensity, 0.0f, 1.0f, str_Intensity),
+      StartUVItem(7, &cShadow_m_StartUV, -64.0f, 64.0f, str_Start_UV),
+      EndUVItem(8, &cShadow_m_EndUV, -64.0f, 64.0f, str_End_UV)
 {
-    cMenu_cMenu(self);
-    self->mVtbl = cShadowMenu_vtbl;
-    cNullMenuItem_cNullMenuItem((cNullMenuItem*)(&self->TitleItem), str_Shadow_Menu);
-    cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)(&self->SpaceItem), (void*)40);
-    cIntMenuItem_cIntMenuItem(&self->EnableItem, 0, &cShadow_m_Enable, 0, 1, str_Enable);
-    cIntMenuItem_cIntMenuItem(&self->ShowShadowPolysItem, 1, &cShadow_m_ShowShadowPolys, 0, 1, str_Show_Shadow_Polys);
-    cFloatMenuItem_ctor(&self->ShadowDirXItem, 2, &cShadow_m_ShadowDirX, -1.0f, 1.0f, str_Shadow_Dir_X);
-    cFloatMenuItem_ctor(&self->ShadowDirYItem, 3, &cShadow_m_ShadowDirY, -1.0f, 1.0f, str_Shadow_Dir_Y);
-    cFloatMenuItem_ctor(&self->ShadowDirZItem, 4, &cShadow_m_ShadowDirZ, -1.0f, 1.0f, str_Shadow_Dir_Z);
-    cFloatMenuItem_ctor(&self->LengthItem, 5, &cShadow_m_Length, 0.1f, 100000.0f, str_Length);
-    cFloatMenuItem_ctor(&self->IntensityItem, 6, &cShadow_m_Intensity, 0.0f, 1.0f, str_Intensity);
-    cFloatMenuItem_ctor(&self->StartUVItem, 7, &cShadow_m_StartUV, -64.0f, 64.0f, str_Start_UV);
-    cFloatMenuItem_ctor(&self->EndUVItem, 8, &cShadow_m_EndUV, -64.0f, 64.0f, str_End_UV);
-    cMenu_addItem(self, &self->TitleItem, -1);
-    cMenu_addItem(self, &self->SpaceItem, -1);
-    cMenu_addItem(self, &self->EnableItem, -1);
-    cMenu_addItem(self, &self->ShowShadowPolysItem, -1);
-    cMenu_addItem(self, &self->ShadowDirXItem, -1);
-    cMenu_addItem(self, &self->ShadowDirYItem, -1);
-    cMenu_addItem(self, &self->ShadowDirZItem, -1);
-    cMenu_addItem(self, &self->LengthItem, -1);
-    cMenu_addItem(self, &self->IntensityItem, -1);
-    cMenu_addItem(self, &self->StartUVItem, -1);
-    cMenu_addItem(self, &self->EndUVItem, -1);
-    return ((void*)self);
+    addItem(&TitleItem, -1);
+    addItem(&SpaceItem, -1);
+    addItem(&EnableItem, -1);
+    addItem(&ShowShadowPolysItem, -1);
+    addItem(&ShadowDirXItem, -1);
+    addItem(&ShadowDirYItem, -1);
+    addItem(&ShadowDirZItem, -1);
+    addItem(&LengthItem, -1);
+    addItem(&IntensityItem, -1);
+    addItem(&StartUVItem, -1);
+    addItem(&EndUVItem, -1);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/debugmenu", cSnowSurfaceMenu_cSnowSurfaceMenu);
 #ifdef SKIP_ASM
-struct cNullMenuItem;
-struct cSpaceMenuItem;
-void* cMenu_cMenu(void* self);
-cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text);
-cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text);
-extern "C" void* cIntMenuItem_cIntMenuItem(void* self, int a1, void* var, int a3, int a4, void* text);
-extern "C" void* cFloatMenuItem_cFloatMenuItem(void* self, int a1, void* var, void* text, float lo, float hi);
-extern "C" void cMenu_addItem(void* menu, void* item, int index);
-extern void* cSnowSurfaceMenu_vtbl[];
 extern char str_Snow_Surface_Menu[];
 extern char str_Enable[];
 extern char str_Enable_Patch_Reflect[];
@@ -1114,48 +927,31 @@ extern float cSnowSurface_m_MaxColourScale;
 /**
  * Builds the "Snow Surface Menu" debug menu: a title, a spacer and an enable switch, patch reflection, the
  * colour add and scale limits and base, bump and noise values.
- *
- * @return @p self
  */
-extern "C" void* cSnowSurfaceMenu_cSnowSurfaceMenu(cSnowSurfaceMenu* self)
+cSnowSurfaceMenu::cSnowSurfaceMenu()
+    : TitleItem(str_Snow_Surface_Menu), SpaceItem(40), EnableItem(0, &cSnowSurface_m_Enable, 0, 1, str_Enable),
+      EnablePatchReflectItem(1, &cSnowSurface_m_EnablePatchReflect, 0, 1, str_Enable_Patch_Reflect),
+      BaseItem(2, &cSnowSurface_m_Base, 0.0f, 32.0f, str_Base),
+      BumpItem(3, &cSnowSurface_m_Bump, 0.0f, 32.0f, str_Bump),
+      NoiseItem(4, &cSnowSurface_m_Noise, 0.0f, 32.0f, str_Noise),
+      MinColourScaleItem(5, &cSnowSurface_m_MinColourScale, 0.0f, 3.0f, str_Min_Colour_Add),
+      MaxColourScaleItem(6, &cSnowSurface_m_MaxColourScale, 0.0f, 3.0f, str_Max_Colour_Scale)
 {
-    cMenu_cMenu(self);
-    self->mVtbl = cSnowSurfaceMenu_vtbl;
-    cNullMenuItem_cNullMenuItem((cNullMenuItem*)(&self->TitleItem), str_Snow_Surface_Menu);
-    cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)(&self->SpaceItem), (void*)40);
-    cIntMenuItem_cIntMenuItem(&self->EnableItem, 0, &cSnowSurface_m_Enable, 0, 1, str_Enable);
-    cIntMenuItem_cIntMenuItem(&self->EnablePatchReflectItem, 1, &cSnowSurface_m_EnablePatchReflect, 0, 1, str_Enable_Patch_Reflect);
-    cFloatMenuItem_cFloatMenuItem(&self->BaseItem, 2, &cSnowSurface_m_Base, str_Base, 0.0f, 32.0f);
-    cFloatMenuItem_cFloatMenuItem(&self->BumpItem, 3, &cSnowSurface_m_Bump, str_Bump, 0.0f, 32.0f);
-    cFloatMenuItem_cFloatMenuItem(&self->NoiseItem, 4, &cSnowSurface_m_Noise, str_Noise, 0.0f, 32.0f);
-    cFloatMenuItem_cFloatMenuItem(&self->MinColourScaleItem, 5, &cSnowSurface_m_MinColourScale, str_Min_Colour_Add, 0.0f, 3.0f);
-    cFloatMenuItem_cFloatMenuItem(&self->MaxColourScaleItem, 6, &cSnowSurface_m_MaxColourScale, str_Max_Colour_Scale, 0.0f, 3.0f);
-    cMenu_addItem(self, &self->TitleItem, -1);
-    cMenu_addItem(self, &self->SpaceItem, -1);
-    cMenu_addItem(self, &self->EnableItem, -1);
-    cMenu_addItem(self, &self->EnablePatchReflectItem, -1);
-    cMenu_addItem(self, &self->BaseItem, -1);
-    cMenu_addItem(self, &self->BumpItem, -1);
-    cMenu_addItem(self, &self->NoiseItem, -1);
-    cMenu_addItem(self, &self->MinColourScaleItem, -1);
-    cMenu_addItem(self, &self->MaxColourScaleItem, -1);
-    return ((void*)self);
+    addItem(&TitleItem, -1);
+    addItem(&SpaceItem, -1);
+    addItem(&EnableItem, -1);
+    addItem(&EnablePatchReflectItem, -1);
+    addItem(&BaseItem, -1);
+    addItem(&BumpItem, -1);
+    addItem(&NoiseItem, -1);
+    addItem(&MinColourScaleItem, -1);
+    addItem(&MaxColourScaleItem, -1);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/debugmenu", cBoardTrailMenu_cBoardTrailMenu);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-struct cNullMenuItem;
-struct cSpaceMenuItem;
-void* cMenu_cMenu(void* self);
-cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text);
-cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text);
-extern "C" void* cIntMenuItem_cIntMenuItem(void* self, int a1, void* var, int a3, int a4, void* text);
-void* cFloatMenuItem_ctor(void* self, int a1, void* var, float lo, float hi, void* text) __asm__("cFloatMenuItem_cFloatMenuItem");
-extern "C" void cMenu_addItem(void* menu, void* item, int index);
-extern void* cBoardTrailMenu_vtbl[];
 extern char str_Board_Trail_Menu[];
 extern char str_Inner_Width_Scale[];
 extern char str_Outer_Width_Scale[];
@@ -1208,76 +1004,61 @@ extern float cBoardTrail_m_BaseNormalOffset;
 /**
  * Builds the "Board Trail Menu" debug menu: a title, a spacer and 22 items for the board trail mesh: widths,
  * depth per snow type, top biases, UVs, normal offsets, fade segments and slice caps.
- *
- * @return @p self
  */
-extern "C" void* cBoardTrailMenu_cBoardTrailMenu(cBoardTrailMenu* self)
+cBoardTrailMenu::cBoardTrailMenu()
+    : TitleItem(str_Board_Trail_Menu), SpaceItem(40), EnableItem(0, &cBoardTrail_m_Enable, 0, 0x1, str_Enable),
+      InnerWidthScaleItem(1, &cBoardTrail_m_InnerWidthScale, -100.0f, 100.0f, str_Inner_Width_Scale),
+      OuterWidthScaleItem(2, &cBoardTrail_m_OuterWidthScale, -1000.0f, 1000.0f, str_Outer_Width_Scale),
+      HeightScaleItem(3, &cBoardTrail_m_HeightScale, -20.0f, 20.0f, str_Height_Scale),
+      Depth2HeightScaleItem(4, &cBoardTrail_m_Depth2HeightScale, 0.0f, 1.0f, str_Depth_to_Height_Scale),
+      PackedDepthScaleItem(5, &cBoardTrail_m_PackedDepthScale, -100.0f, 100.0f, str_Packed_Depth_Scale),
+      LooseDepthScaleItem(6, &cBoardTrail_m_LooseDepthScale, -100.0f, 100.0f, str_Loose_Depth_Scale),
+      PowderDepthScaleItem(7, &cBoardTrail_m_PowderDepthScale, -1000.0f, 1000.0f, str_Powder_Depth_Scale),
+      DeepPowderDepthScaleItem(8, &cBoardTrail_m_DeepPowderDepthScale, -1000.0f, 1000.0f, str_Deep_Powder_Depth_Scale),
+      TopBiasFrontItem(9, &cBoardTrail_m_TopBiasFront, -1000.0f, 1000.0f, str_Top_Bias_Front),
+      TopBiasBehindItem(10, &cBoardTrail_m_TopBiasBehind, -1000.0f, 1000.0f, str_Top_Bias_Behind),
+      TopBiasClearItem(11, &cBoardTrail_m_TopBiasClear, -16777215.0f, 16777215.0f, str_Top_Bias_Clear),
+      InnerPositionJitterItem(12, &cBoardTrail_m_InnerPositionJitter, -10.0f, 10.0f, str_Inner_Position_Jitter),
+      BaseUItem(13, &cBoardTrail_m_BaseU, 0.0f, 1.0f, str_Base_U),
+      InnerUItem(14, &cBoardTrail_m_InnerU, 0.0f, 1.0f, str_Inner_U),
+      OuterUItem(15, &cBoardTrail_m_OuterU, 0.0f, 1.0f, str_Outer_U),
+      OuterNormalOffsetItem(16, &cBoardTrail_m_OuterNormalOffset, -10.0f, 10.0f, str_Outer_Normal_Offset),
+      InnerNormalOffsetItem(17, &cBoardTrail_m_InnerNormalOffset, -10.0f, 10.0f, str_Inner_Normal_Offset),
+      BaseNormalOffsetItem(18, &cBoardTrail_m_BaseNormalOffset, -10.0f, 10.0f, str_Base_Normal_Offset),
+      NumFadeSegmentsItem(19, &cBoardTrail_m_NumFadeSegments, 0, 0x40, str_Num_Fade_Segments),
+      DrawFixupLayerItem(20, &cBoardTrail_m_DrawFixupLayer.fba, 0, 0x1, str_Draw_Fixup_Layer),
+      UseSliceCapsItem(21, &cBoardTrail_m_UseSliceCaps, 0, 0x1, str_Use_Slice_Caps)
 {
-    cMenu_cMenu(self);
-    self->mVtbl = cBoardTrailMenu_vtbl;
-    cNullMenuItem_cNullMenuItem((cNullMenuItem*)(&self->TitleItem), str_Board_Trail_Menu);
-    cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)(&self->SpaceItem), (void*)40);
-    cIntMenuItem_cIntMenuItem(&self->EnableItem, 0, &cBoardTrail_m_Enable, 0, 0x1, str_Enable);
-    cFloatMenuItem_ctor(&self->InnerWidthScaleItem, 1, &cBoardTrail_m_InnerWidthScale, -100.0f, 100.0f, str_Inner_Width_Scale);
-    cFloatMenuItem_ctor(&self->OuterWidthScaleItem, 2, &cBoardTrail_m_OuterWidthScale, -1000.0f, 1000.0f, str_Outer_Width_Scale);
-    cFloatMenuItem_ctor(&self->HeightScaleItem, 3, &cBoardTrail_m_HeightScale, -20.0f, 20.0f, str_Height_Scale);
-    cFloatMenuItem_ctor(&self->Depth2HeightScaleItem, 4, &cBoardTrail_m_Depth2HeightScale, 0.0f, 1.0f, str_Depth_to_Height_Scale);
-    cFloatMenuItem_ctor(&self->PackedDepthScaleItem, 5, &cBoardTrail_m_PackedDepthScale, -100.0f, 100.0f, str_Packed_Depth_Scale);
-    cFloatMenuItem_ctor(&self->LooseDepthScaleItem, 6, &cBoardTrail_m_LooseDepthScale, -100.0f, 100.0f, str_Loose_Depth_Scale);
-    cFloatMenuItem_ctor(&self->PowderDepthScaleItem, 7, &cBoardTrail_m_PowderDepthScale, -1000.0f, 1000.0f, str_Powder_Depth_Scale);
-    cFloatMenuItem_ctor(&self->DeepPowderDepthScaleItem, 8, &cBoardTrail_m_DeepPowderDepthScale, -1000.0f, 1000.0f, str_Deep_Powder_Depth_Scale);
-    cFloatMenuItem_ctor(&self->TopBiasFrontItem, 9, &cBoardTrail_m_TopBiasFront, -1000.0f, 1000.0f, str_Top_Bias_Front);
-    cFloatMenuItem_ctor(&self->TopBiasBehindItem, 10, &cBoardTrail_m_TopBiasBehind, -1000.0f, 1000.0f, str_Top_Bias_Behind);
-    cFloatMenuItem_ctor(&self->TopBiasClearItem, 11, &cBoardTrail_m_TopBiasClear, -16777215.0f, 16777215.0f, str_Top_Bias_Clear);
-    cFloatMenuItem_ctor(&self->InnerPositionJitterItem, 12, &cBoardTrail_m_InnerPositionJitter, -10.0f, 10.0f, str_Inner_Position_Jitter);
-    cFloatMenuItem_ctor(&self->BaseUItem, 13, &cBoardTrail_m_BaseU, 0.0f, 1.0f, str_Base_U);
-    cFloatMenuItem_ctor(&self->InnerUItem, 14, &cBoardTrail_m_InnerU, 0.0f, 1.0f, str_Inner_U);
-    cFloatMenuItem_ctor(&self->OuterUItem, 15, &cBoardTrail_m_OuterU, 0.0f, 1.0f, str_Outer_U);
-    cFloatMenuItem_ctor(&self->OuterNormalOffsetItem, 16, &cBoardTrail_m_OuterNormalOffset, -10.0f, 10.0f, str_Outer_Normal_Offset);
-    cFloatMenuItem_ctor(&self->InnerNormalOffsetItem, 17, &cBoardTrail_m_InnerNormalOffset, -10.0f, 10.0f, str_Inner_Normal_Offset);
-    cFloatMenuItem_ctor(&self->BaseNormalOffsetItem, 18, &cBoardTrail_m_BaseNormalOffset, -10.0f, 10.0f, str_Base_Normal_Offset);
-    cIntMenuItem_cIntMenuItem(&self->NumFadeSegmentsItem, 19, &cBoardTrail_m_NumFadeSegments, 0, 0x40, str_Num_Fade_Segments);
-    cIntMenuItem_cIntMenuItem(&self->DrawFixupLayerItem, 20, &cBoardTrail_m_DrawFixupLayer.fba, 0, 0x1, str_Draw_Fixup_Layer);
-    cIntMenuItem_cIntMenuItem(&self->UseSliceCapsItem, 21, &cBoardTrail_m_UseSliceCaps, 0, 0x1, str_Use_Slice_Caps);
-    cMenu_addItem(self, &self->TitleItem, -1);
-    cMenu_addItem(self, &self->SpaceItem, -1);
-    cMenu_addItem(self, &self->EnableItem, -1);
-    cMenu_addItem(self, &self->InnerWidthScaleItem, -1);
-    cMenu_addItem(self, &self->OuterWidthScaleItem, -1);
-    cMenu_addItem(self, &self->HeightScaleItem, -1);
-    cMenu_addItem(self, &self->Depth2HeightScaleItem, -1);
-    cMenu_addItem(self, &self->PackedDepthScaleItem, -1);
-    cMenu_addItem(self, &self->LooseDepthScaleItem, -1);
-    cMenu_addItem(self, &self->PowderDepthScaleItem, -1);
-    cMenu_addItem(self, &self->DeepPowderDepthScaleItem, -1);
-    cMenu_addItem(self, &self->TopBiasFrontItem, -1);
-    cMenu_addItem(self, &self->TopBiasBehindItem, -1);
-    cMenu_addItem(self, &self->TopBiasClearItem, -1);
-    cMenu_addItem(self, &self->InnerPositionJitterItem, -1);
-    cMenu_addItem(self, &self->BaseUItem, -1);
-    cMenu_addItem(self, &self->InnerUItem, -1);
-    cMenu_addItem(self, &self->OuterUItem, -1);
-    cMenu_addItem(self, &self->OuterNormalOffsetItem, -1);
-    cMenu_addItem(self, &self->InnerNormalOffsetItem, -1);
-    cMenu_addItem(self, &self->BaseNormalOffsetItem, -1);
-    cMenu_addItem(self, &self->NumFadeSegmentsItem, -1);
-    cMenu_addItem(self, &self->DrawFixupLayerItem, -1);
-    cMenu_addItem(self, &self->UseSliceCapsItem, -1);
-    return ((void*)self);
+    addItem(&TitleItem, -1);
+    addItem(&SpaceItem, -1);
+    addItem(&EnableItem, -1);
+    addItem(&InnerWidthScaleItem, -1);
+    addItem(&OuterWidthScaleItem, -1);
+    addItem(&HeightScaleItem, -1);
+    addItem(&Depth2HeightScaleItem, -1);
+    addItem(&PackedDepthScaleItem, -1);
+    addItem(&LooseDepthScaleItem, -1);
+    addItem(&PowderDepthScaleItem, -1);
+    addItem(&DeepPowderDepthScaleItem, -1);
+    addItem(&TopBiasFrontItem, -1);
+    addItem(&TopBiasBehindItem, -1);
+    addItem(&TopBiasClearItem, -1);
+    addItem(&InnerPositionJitterItem, -1);
+    addItem(&BaseUItem, -1);
+    addItem(&InnerUItem, -1);
+    addItem(&OuterUItem, -1);
+    addItem(&OuterNormalOffsetItem, -1);
+    addItem(&InnerNormalOffsetItem, -1);
+    addItem(&BaseNormalOffsetItem, -1);
+    addItem(&NumFadeSegmentsItem, -1);
+    addItem(&DrawFixupLayerItem, -1);
+    addItem(&UseSliceCapsItem, -1);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/debugmenu", cFlagsMenu_cFlagsMenu);
 #ifdef SKIP_ASM
-struct cNullMenuItem;
-struct cSpaceMenuItem;
-void* cMenu_cMenu(void* self);
-cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text);
-cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text);
-extern "C" void* cIntMenuItem_cIntMenuItem(void* self, int a1, void* var, int a3, int a4, void* text);
-extern "C" void cMenu_addItem(void* menu, void* item, int index);
-extern void* cFlagsMenu_vtbl[];
 extern char str_Flags_Menu[];
 extern char str_EnableUpdate[];
 extern char str_EnableRender[];
@@ -1286,40 +1067,21 @@ extern int cFlags_m_EnableRender;
 
 /**
  * Builds the "Flags Menu" debug menu: a title, a spacer and two toggles, EnableUpdate and EnableRender.
- *
- * @return @p self
  */
-extern "C" void* cFlagsMenu_cFlagsMenu(cFlagsMenu* self)
+cFlagsMenu::cFlagsMenu()
+    : TitleItem(str_Flags_Menu), SpaceItem(40), EnableUpdateItem(0, &cFlags_m_EnableUpdate, 0, 1, str_EnableUpdate),
+      EnableRenderItem(1, &cFlags_m_EnableRender, 0, 1, str_EnableRender)
 {
-    cMenu_cMenu(self);
-    self->mVtbl = cFlagsMenu_vtbl;
-    cNullMenuItem_cNullMenuItem((cNullMenuItem*)(&self->TitleItem), str_Flags_Menu);
-    cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)(&self->SpaceItem), (void*)40);
-    cIntMenuItem_cIntMenuItem(&self->EnableUpdateItem, 0, &cFlags_m_EnableUpdate, 0, 1, str_EnableUpdate);
-    cIntMenuItem_cIntMenuItem(&self->EnableRenderItem, 1, &cFlags_m_EnableRender, 0, 1, str_EnableRender);
-    cMenu_addItem(self, &self->TitleItem, -1);
-    cMenu_addItem(self, &self->SpaceItem, -1);
-    cMenu_addItem(self, &self->EnableUpdateItem, -1);
-    cMenu_addItem(self, &self->EnableRenderItem, -1);
-    return ((void*)self);
+    addItem(&TitleItem, -1);
+    addItem(&SpaceItem, -1);
+    addItem(&EnableUpdateItem, -1);
+    addItem(&EnableRenderItem, -1);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/debugmenu", cPowerUpFXTogglesMenu_cPowerUpFXTogglesMenu);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-struct cNullMenuItem;
-struct cSpaceMenuItem;
-void* cMenu_cMenu(void* self);
-cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text);
-cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text);
-extern "C" void* cIntMenuItem_cIntMenuItem(void* self, int a1, void* var, int a3, int a4, void* text);
-void* cFloatMenuItem_ctor(void* self, int a1, void* var, float lo, float hi, void* text) __asm__("cFloatMenuItem_cFloatMenuItem");
-extern "C" void* cSubMenuItem_cSubMenuItem(void* self, void* a1, void* a2);
-extern "C" void* cARGBMenuItem_cARGBMenuItem(void* self, int a1, void* text, void* color);
-extern "C" void cMenu_addItem(void* menu, void* item, int index);
-extern void* cPowerUpFXTogglesMenu_vtbl[];
 extern char str_PowerUpFXToggles_Menu[];
 extern char str_Enable_Speed_Boost_Streamers[];
 extern char str_Enable_Speed_Boost_Screen_Blur[];
@@ -1356,66 +1118,56 @@ extern int cPowerUpFXToggles_m_TestOrangeRibbon;
  * Builds the "PowerUpFXToggles Menu" debug menu: a title, a spacer and 15 items for the speed-boost effects
  * (streamers, screen blur and its speed range) and test switches for the trick boost, uber states and boost
  * ribbons.
- *
- * @return @p self
  */
-extern "C" void* cPowerUpFXTogglesMenu_cPowerUpFXTogglesMenu(cPowerUpFXTogglesMenu* self)
+cPowerUpFXTogglesMenu::cPowerUpFXTogglesMenu()
+    : TitleItem(str_PowerUpFXToggles_Menu), SpaceItem(40),
+      EnableSpeedBoostStreamersItem(0, &cPowerUpFXToggles_m_EnableSpeedBoostStreamers, 0, 1,
+          str_Enable_Speed_Boost_Streamers),
+      EnableSpeedBoostScreenBlurItem(1, &cPowerUpFXToggles_m_EnableSpeedBoostScreenBlur, 0, 1,
+          str_Enable_Speed_Boost_Screen_Blur),
+      SpeedBoostScreenBlurMaxPercentItem(2, &cPowerUpFXToggles_m_SpeedBoostScreenBlurMaxPercent, 0.0f, 1.0f,
+          str_Max_Screen_Blur_Percent),
+      SpeedBoostScreenBlurIncreaseRateItem(3, &cPowerUpFXToggles_m_SpeedBoostScreenBlurIncreaseRate, 0.0f, 60.0f,
+          str_Screen_Blur_Transition_On_Rate),
+      SpeedBoostScreenBlurDecreaseRateItem(4, &cPowerUpFXToggles_m_SpeedBoostScreenBlurDecreaseRate, 0.0f, 60.0f,
+          str_Screen_Blur_Transition_Off_Rate),
+      SpeedBoostMinSpeedItem(5, &cPowerUpFXToggles_m_SpeedBoostMinSpeed, 0.0f, 120.0f,
+          str_Screen_Blur_is_not_active_at_this_speed),
+      SpeedBoostMaxSpeedItem(6, &cPowerUpFXToggles_m_SpeedBoostMaxSpeed, 0.0f, 120.0f,
+          str_Screen_Blur_is_full_at_this_speed),
+      MinSpeedBoostTimeBeforeBlurItem(7, &cPowerUpFXToggles_m_MinSpeedBoostTimeBeforeBlur, 0, 100,
+          str_Speed_Boost_Time_before_Blur),
+      TestTrickBoostItem(8, &cPowerUpFXToggles_m_TestTrickBoost, 0, 1, str_Test_Trick_Boost),
+      EnableSpeedBoostFXItem(9, &cPowerUpFXToggles_m_EnableSpeedBoostFX, 0, 1, str_Enable_SpeedBoostFX),
+      UberStateTestItem(10, &cPowerUpFXToggles_m_UberStateTest, 0, 1, str_Uber_State_Test),
+      SuperUberStateTestItem(11, &cPowerUpFXToggles_m_SuperUberStateTest, 0, 1, str_Super_Uber_State_Test),
+      TestSpeedBoostRibbonItem(0xc, &cPowerUpFXToggles_m_TestSpeedBoostRibbon, 0, 1, str_Test_Speed_Boost_Ribbon),
+      TestRedRibbonItem(13, &cPowerUpFXToggles_m_TestRedRibbon, 0, 1, str_Test_Red_Ribbon),
+      TestOrangeRibbonItem(0xe, &cPowerUpFXToggles_m_TestOrangeRibbon, 0, 1, str_Test_Orange_Ribbon)
 {
-    cMenu_cMenu(self);
-    self->mVtbl = cPowerUpFXTogglesMenu_vtbl;
-    cNullMenuItem_cNullMenuItem((cNullMenuItem*)(&self->TitleItem), str_PowerUpFXToggles_Menu);
-    cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)(&self->SpaceItem), (void*)40);
-    cIntMenuItem_cIntMenuItem(&self->EnableSpeedBoostStreamersItem, 0, &cPowerUpFXToggles_m_EnableSpeedBoostStreamers, 0, 1, str_Enable_Speed_Boost_Streamers);
-    cIntMenuItem_cIntMenuItem(&self->EnableSpeedBoostScreenBlurItem, 1, &cPowerUpFXToggles_m_EnableSpeedBoostScreenBlur, 0, 1, str_Enable_Speed_Boost_Screen_Blur);
-    cFloatMenuItem_ctor(&self->SpeedBoostScreenBlurMaxPercentItem, 2, &cPowerUpFXToggles_m_SpeedBoostScreenBlurMaxPercent, 0.0f, 1.0f, str_Max_Screen_Blur_Percent);
-    cFloatMenuItem_ctor(&self->SpeedBoostScreenBlurIncreaseRateItem, 3, &cPowerUpFXToggles_m_SpeedBoostScreenBlurIncreaseRate, 0.0f, 60.0f, str_Screen_Blur_Transition_On_Rate);
-    cFloatMenuItem_ctor(&self->SpeedBoostScreenBlurDecreaseRateItem, 4, &cPowerUpFXToggles_m_SpeedBoostScreenBlurDecreaseRate, 0.0f, 60.0f, str_Screen_Blur_Transition_Off_Rate);
-    cFloatMenuItem_ctor(&self->SpeedBoostMinSpeedItem, 5, &cPowerUpFXToggles_m_SpeedBoostMinSpeed, 0.0f, 120.0f, str_Screen_Blur_is_not_active_at_this_speed);
-    cFloatMenuItem_ctor(&self->SpeedBoostMaxSpeedItem, 6, &cPowerUpFXToggles_m_SpeedBoostMaxSpeed, 0.0f, 120.0f, str_Screen_Blur_is_full_at_this_speed);
-    cIntMenuItem_cIntMenuItem(&self->MinSpeedBoostTimeBeforeBlurItem, 7, &cPowerUpFXToggles_m_MinSpeedBoostTimeBeforeBlur, 0, 100, str_Speed_Boost_Time_before_Blur);
-    cIntMenuItem_cIntMenuItem(&self->TestTrickBoostItem, 8, &cPowerUpFXToggles_m_TestTrickBoost, 0, 1, str_Test_Trick_Boost);
-    cIntMenuItem_cIntMenuItem(&self->EnableSpeedBoostFXItem, 9, &cPowerUpFXToggles_m_EnableSpeedBoostFX, 0, 1, str_Enable_SpeedBoostFX);
-    cIntMenuItem_cIntMenuItem(&self->UberStateTestItem, 10, &cPowerUpFXToggles_m_UberStateTest, 0, 1, str_Uber_State_Test);
-    cIntMenuItem_cIntMenuItem(&self->SuperUberStateTestItem, 11, &cPowerUpFXToggles_m_SuperUberStateTest, 0, 1, str_Super_Uber_State_Test);
-    cIntMenuItem_cIntMenuItem(&self->TestSpeedBoostRibbonItem, 0xc, &cPowerUpFXToggles_m_TestSpeedBoostRibbon, 0, 1, str_Test_Speed_Boost_Ribbon);
-    cIntMenuItem_cIntMenuItem(&self->TestRedRibbonItem, 13, &cPowerUpFXToggles_m_TestRedRibbon, 0, 1, str_Test_Red_Ribbon);
-    cIntMenuItem_cIntMenuItem(&self->TestOrangeRibbonItem, 0xe, &cPowerUpFXToggles_m_TestOrangeRibbon, 0, 1, str_Test_Orange_Ribbon);
-    cMenu_addItem(self, &self->TitleItem, -1);
-    cMenu_addItem(self, &self->SpaceItem, -1);
-    cMenu_addItem(self, &self->EnableSpeedBoostStreamersItem, -1);
-    cMenu_addItem(self, &self->EnableSpeedBoostScreenBlurItem, -1);
-    cMenu_addItem(self, &self->SpeedBoostScreenBlurMaxPercentItem, -1);
-    cMenu_addItem(self, &self->SpeedBoostScreenBlurIncreaseRateItem, -1);
-    cMenu_addItem(self, &self->SpeedBoostScreenBlurDecreaseRateItem, -1);
-    cMenu_addItem(self, &self->SpeedBoostMinSpeedItem, -1);
-    cMenu_addItem(self, &self->SpeedBoostMaxSpeedItem, -1);
-    cMenu_addItem(self, &self->MinSpeedBoostTimeBeforeBlurItem, -1);
-    cMenu_addItem(self, &self->TestTrickBoostItem, -1);
-    cMenu_addItem(self, &self->EnableSpeedBoostFXItem, -1);
-    cMenu_addItem(self, &self->UberStateTestItem, -1);
-    cMenu_addItem(self, &self->SuperUberStateTestItem, -1);
-    cMenu_addItem(self, &self->TestSpeedBoostRibbonItem, -1);
-    cMenu_addItem(self, &self->TestRedRibbonItem, -1);
-    cMenu_addItem(self, &self->TestOrangeRibbonItem, -1);
-    return ((void*)self);
+    addItem(&TitleItem, -1);
+    addItem(&SpaceItem, -1);
+    addItem(&EnableSpeedBoostStreamersItem, -1);
+    addItem(&EnableSpeedBoostScreenBlurItem, -1);
+    addItem(&SpeedBoostScreenBlurMaxPercentItem, -1);
+    addItem(&SpeedBoostScreenBlurIncreaseRateItem, -1);
+    addItem(&SpeedBoostScreenBlurDecreaseRateItem, -1);
+    addItem(&SpeedBoostMinSpeedItem, -1);
+    addItem(&SpeedBoostMaxSpeedItem, -1);
+    addItem(&MinSpeedBoostTimeBeforeBlurItem, -1);
+    addItem(&TestTrickBoostItem, -1);
+    addItem(&EnableSpeedBoostFXItem, -1);
+    addItem(&UberStateTestItem, -1);
+    addItem(&SuperUberStateTestItem, -1);
+    addItem(&TestSpeedBoostRibbonItem, -1);
+    addItem(&TestRedRibbonItem, -1);
+    addItem(&TestOrangeRibbonItem, -1);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/debugmenu", cSnowfallTogglesMenu_cSnowfallTogglesMenu);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-struct cNullMenuItem;
-struct cSpaceMenuItem;
-void* cMenu_cMenu(void* self);
-cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text);
-cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text);
-extern "C" void* cIntMenuItem_cIntMenuItem(void* self, int a1, void* var, int a3, int a4, void* text);
-void* cFloatMenuItem_ctor(void* self, int a1, void* var, float lo, float hi, void* text) __asm__("cFloatMenuItem_cFloatMenuItem");
-extern "C" void* cSubMenuItem_cSubMenuItem(void* self, void* a1, void* a2);
-extern "C" void* cARGBMenuItem_cARGBMenuItem(void* self, int a1, void* text, void* color);
-extern "C" void cMenu_addItem(void* menu, void* item, int index);
-extern void* cSnowfallTogglesMenu_vtbl[];
 extern char str_Snowfall_Toggles[];
 extern char str_Enable_Test_Values[];
 extern char str_Test_Snowfall_Intensity[];
@@ -1445,59 +1197,43 @@ extern int cSnowfallToggles_m_TestAdditive;
 /**
  * Builds the "Snowfall Toggles" debug menu: a title, a spacer and 10 test values for snowfall intensity,
  * wind, flake size, flurries, gravity and fluff.
- *
- * @return @p self
  */
-extern "C" void* cSnowfallTogglesMenu_cSnowfallTogglesMenu(cSnowfallTogglesMenu* self)
+cSnowfallTogglesMenu::cSnowfallTogglesMenu()
+    : TitleItem(str_Snowfall_Toggles), SpaceItem(40),
+      EnableTestItem(0, &cSnowfallToggles_m_EnableTest, 0, 1, str_Enable_Test_Values),
+      TestSnowIntensityItem(1, &cSnowfallToggles_m_TestSnowIntensity, 0.0f, 4.0f, str_Test_Snowfall_Intensity),
+      TestWindIntensityItem(2, &cSnowfallToggles_m_TestWindIntensity, 0.0f, 100.0f, str_Test_Snowfall_Wind),
+      TestFlakeSizeItem(3, &cSnowfallToggles_m_TestFlakeSize, 0.1f, 10.0f, str_Test_Snowflake_Size),
+      TestWindRotationItem(4, &cSnowfallToggles_m_TestWindRotation, 0.0f, 360.0f, str_Test_Wind_Rotation),
+      TestSnowFlurriesItem(5, &cSnowfallToggles_m_TestSnowFlurries, 0.0f, 1.0f, str_Test_Snow_Flurries),
+      SnowGravityMultiplierItem(6, &cSnowfallToggles_m_SnowGravityMultiplier, -2.0f, 5.0f, str_Snow_Gravity_Multiplier),
+      SnowFluffItensityItem(7, &cSnowfallToggles_m_SnowFluffItensity, 0.0f, 1.0f, str_Snow_Fluff_Intensity),
+      SnowFluffWindIntensityItem(8, &cSnowfallToggles_m_SnowFluffWindIntensity, 0.0f, 100.0f,
+          str_Snow_Fluff_Wind_Intensity),
+      SnowFlakeColourItem(9, str_Snow_Flake_Colour, (tARGB*)cSnowfallToggles_m_SnowFlakeColour),
+      SnowFluffColourItem(10, str_Snow_Fluff_Colour, (tARGB*)cSnowfallToggles_m_SnowFluffColour),
+      TestAdditiveItem(11, &cSnowfallToggles_m_TestAdditive, 0, 1, str_Test_Additive_Snowfall)
 {
-    cMenu_cMenu(self);
-    self->mVtbl = cSnowfallTogglesMenu_vtbl;
-    cNullMenuItem_cNullMenuItem((cNullMenuItem*)(&self->TitleItem), str_Snowfall_Toggles);
-    cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)(&self->SpaceItem), (void*)40);
-    cIntMenuItem_cIntMenuItem(&self->EnableTestItem, 0, &cSnowfallToggles_m_EnableTest, 0, 1, str_Enable_Test_Values);
-    cFloatMenuItem_ctor(&self->TestSnowIntensityItem, 1, &cSnowfallToggles_m_TestSnowIntensity, 0.0f, 4.0f, str_Test_Snowfall_Intensity);
-    cFloatMenuItem_ctor(&self->TestWindIntensityItem, 2, &cSnowfallToggles_m_TestWindIntensity, 0.0f, 100.0f, str_Test_Snowfall_Wind);
-    cFloatMenuItem_ctor(&self->TestFlakeSizeItem, 3, &cSnowfallToggles_m_TestFlakeSize, 0.1f, 10.0f, str_Test_Snowflake_Size);
-    cFloatMenuItem_ctor(&self->TestWindRotationItem, 4, &cSnowfallToggles_m_TestWindRotation, 0.0f, 360.0f, str_Test_Wind_Rotation);
-    cFloatMenuItem_ctor(&self->TestSnowFlurriesItem, 5, &cSnowfallToggles_m_TestSnowFlurries, 0.0f, 1.0f, str_Test_Snow_Flurries);
-    cFloatMenuItem_ctor(&self->SnowGravityMultiplierItem, 6, &cSnowfallToggles_m_SnowGravityMultiplier, -2.0f, 5.0f, str_Snow_Gravity_Multiplier);
-    cFloatMenuItem_ctor(&self->SnowFluffItensityItem, 7, &cSnowfallToggles_m_SnowFluffItensity, 0.0f, 1.0f, str_Snow_Fluff_Intensity);
-    cFloatMenuItem_ctor(&self->SnowFluffWindIntensityItem, 8, &cSnowfallToggles_m_SnowFluffWindIntensity, 0.0f, 100.0f, str_Snow_Fluff_Wind_Intensity);
-    cARGBMenuItem_cARGBMenuItem(&self->SnowFlakeColourItem, 9, str_Snow_Flake_Colour, cSnowfallToggles_m_SnowFlakeColour);
-    cARGBMenuItem_cARGBMenuItem(&self->SnowFluffColourItem, 10, str_Snow_Fluff_Colour, cSnowfallToggles_m_SnowFluffColour);
-    cIntMenuItem_cIntMenuItem(&self->TestAdditiveItem, 11, &cSnowfallToggles_m_TestAdditive, 0, 1, str_Test_Additive_Snowfall);
-    cMenu_addItem(self, &self->TitleItem, -1);
-    cMenu_addItem(self, &self->SpaceItem, -1);
-    cMenu_addItem(self, &self->EnableTestItem, -1);
-    cMenu_addItem(self, &self->TestSnowIntensityItem, -1);
-    cMenu_addItem(self, &self->TestWindIntensityItem, -1);
-    cMenu_addItem(self, &self->TestFlakeSizeItem, -1);
-    cMenu_addItem(self, &self->TestWindRotationItem, -1);
-    cMenu_addItem(self, &self->TestSnowFlurriesItem, -1);
-    cMenu_addItem(self, &self->SnowGravityMultiplierItem, -1);
-    cMenu_addItem(self, &self->SnowFluffItensityItem, -1);
-    cMenu_addItem(self, &self->SnowFluffWindIntensityItem, -1);
-    cMenu_addItem(self, &self->SnowFlakeColourItem, -1);
-    cMenu_addItem(self, &self->SnowFluffColourItem, -1);
-    cMenu_addItem(self, &self->TestAdditiveItem, -1);
-    return ((void*)self);
+    addItem(&TitleItem, -1);
+    addItem(&SpaceItem, -1);
+    addItem(&EnableTestItem, -1);
+    addItem(&TestSnowIntensityItem, -1);
+    addItem(&TestWindIntensityItem, -1);
+    addItem(&TestFlakeSizeItem, -1);
+    addItem(&TestWindRotationItem, -1);
+    addItem(&TestSnowFlurriesItem, -1);
+    addItem(&SnowGravityMultiplierItem, -1);
+    addItem(&SnowFluffItensityItem, -1);
+    addItem(&SnowFluffWindIntensityItem, -1);
+    addItem(&SnowFlakeColourItem, -1);
+    addItem(&SnowFluffColourItem, -1);
+    addItem(&TestAdditiveItem, -1);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/debugmenu", cSplashTogglesMenu_cSplashTogglesMenu);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-struct cNullMenuItem;
-struct cSpaceMenuItem;
-void* cMenu_cMenu(void* self);
-cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text);
-cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text);
-extern "C" void* cIntMenuItem_cIntMenuItem(void* self, int a1, void* var, int a3, int a4, void* text);
-void* cFloatMenuItem_ctor(void* self, int a1, void* var, float lo, float hi, void* text) __asm__("cFloatMenuItem_cFloatMenuItem");
-extern "C" void* cARGBMenuItem_cARGBMenuItem(void* self, int a1, void* text, void* color);
-extern "C" void cMenu_addItem(void* menu, void* item, int index);
-extern void* cSplashTogglesMenu_vtbl[];
 extern char str_Camera_Splash_Menu[];
 extern char str_Max_Drops[];
 extern char str_Max_Crystals[];
@@ -1615,145 +1351,150 @@ extern float cSplashToggles_m_CrystalMaxRotationChange;
  * Builds the "Camera Splash Menu" debug menu: a title, a spacer and 52 items for snow drops and ice crystals
  * hitting the camera: counts, spawn chances, impact limits, life spans, sizes, jiggle, push-off and velocity
  * ranges.
- *
- * @return @p self
  */
-extern "C" void* cSplashTogglesMenu_cSplashTogglesMenu(cSplashTogglesMenu* self)
+cSplashTogglesMenu::cSplashTogglesMenu()
+    : TitleItem(str_Camera_Splash_Menu), SpaceItem(40), EnableItem(0, &cSplashToggles_m_Enable, 0, 1, str_Enable),
+      RenderItem(1, &cSplashToggles_m_Render, 0, 1, str_Render),
+      NumDropsItem(2, &cSplashToggles_m_NumDrops, 1, 0x1e, str_Max_Drops),
+      NumIceCrystalsItem(3, &cSplashToggles_m_NumIceCrystals, 1, 0x1e, str_Max_Crystals),
+      PercentageIceCrystalItem(4, &cSplashToggles_m_PercentageIceCrystal, 0.0f, 1.0f, str_Percentage_Ice_Crystals),
+      PercentageIceCrystalSpawnChanceItem(5, &cSplashToggles_m_PercentageIceCrystalSpawnChance, 0.0f, 1.0f,
+          str_Percentage_Ice_Crystal_Spawn),
+      IceCrystalMinGroupingItem(6, &cSplashToggles_m_IceCrystalMinGrouping, 1, 10, str_Ice_Crystal_Minimum_in_Group),
+      IceCrystalMaxGroupingItem(7, &cSplashToggles_m_IceCrystalMaxGrouping, 1, 10, str_Ice_Crystal_Maximum_in_Group),
+      MaxSpawnPerCrystalItem(8, &cSplashToggles_m_MaxSpawnPerCrystal, 1, 10, str_Max_Spawn_Per_Crystal),
+      FarthestImpactDistanceItem(9, &cSplashToggles_m_FarthestImpactDistance, 0.0f, 2000.0f,
+          str_Farthest_Impact_Distance),
+      LowestImpactItensityItem(10, &cSplashToggles_m_LowestImpactItensity, 0.0f, 120.0f, str_Lowest_Impact_Intensity),
+      MinimumSnowfallForImpactsItem(11, &cSplashToggles_m_MinimumSnowfallForImpacts, 0.0f, 10.0f,
+          str_Lowest_Snowfall_For_Impacts),
+      ImpactMultiplierItem(0xc, &cSplashToggles_m_ImpactMultiplier, 0.0f, 10.0f, str_Impact_Multiplier),
+      LowestSnowfallAmountItem(13, &cSplashToggles_m_LowestSnowfallAmount, 0.0f, 10.0f, str_Lowest_Snowfall_Amount),
+      SnowfallMultiplierItem(0xe, &cSplashToggles_m_SnowfallMultiplier, 0.0f, 10.0f, str_Snowfall_Multiplier),
+      MinVelocityForPushoffItem(0xf, &cSplashToggles_m_MinVelocityForPushoff, 0.0f, 10.0f,
+          str_Min_Velocity_For_Pushoff),
+      DropMinLifeSpanItem(0x10, &cSplashToggles_m_DropMinLifeSpan, 0.0f, 100.0f, str_Drop_Min_Life_Span),
+      DropMaxLifeSpanItem(17, &cSplashToggles_m_DropMaxLifeSpan, 0.0f, 100.0f, str_Drop_Max_Life_Span),
+      DropMinSizeItem(18, &cSplashToggles_m_DropMinSize, 0.0f, 40.0f, str_Drop_Min_Size),
+      DropMaxSizeItem(19, &cSplashToggles_m_DropMaxSize, 0.0f, 40.0f, str_Drop_Max_Size),
+      DropMaxWidthHeightDifferenceItem(20, &cSplashToggles_m_DropMaxWidthHeightDifference, 0.0f, 10.0f,
+          str_Drop_Max_Width_Height_Difference),
+      DropMinVelocityJiggleXItem(21, &cSplashToggles_m_DropMinVelocityJiggleX, -10.0f, 10.0f,
+          str_Drop_Min_Velocity_Jiggle_X),
+      DropMaxVelocityJiggleXItem(22, &cSplashToggles_m_DropMaxVelocityJiggleX, -10.0f, 10.0f,
+          str_Drop_Max_Velocity_Jiggle_X),
+      DropMinVelocityJiggleYItem(23, &cSplashToggles_m_DropMinVelocityJiggleY, -10.0f, 10.0f,
+          str_Drop_Min_Velocity_Jiggle_Y),
+      DropMaxVelocityJiggleYItem(0x18, &cSplashToggles_m_DropMaxVelocityJiggleY, -10.0f, 10.0f,
+          str_Drop_Max_Velocity_Jiggle_Y),
+      DropMinSizeGrowthItem(25, &cSplashToggles_m_DropMinSizeGrowth, -10.0f, 10.0f, str_Drop_Min_Size_Growth),
+      DropMaxSizeGrowthItem(26, &cSplashToggles_m_DropMaxSizeGrowth, -10.0f, 10.0f, str_Drop_Max_Size_Growth),
+      DropMinPushOffSpeedItem(27, &cSplashToggles_m_DropMinPushOffSpeed, 0.0f, 10.0f, str_Drop_Min_Push_Off_Speed),
+      DropMaxPushOffSpeedItem(0x1c, &cSplashToggles_m_DropMaxPushOffSpeed, 0.0f, 10.0f, str_Drop_Max_Push_Off_Speed),
+      DropMaxVelocityItem(29, &cSplashToggles_m_DropMaxVelocity, 0.0f, 100.0f, str_Drop_Maximum_Velocity),
+      DropMinVelocityUsageItem(0x1e, &cSplashToggles_m_DropMinVelocityUsage, 0.0f, 10.0f, str_Drop_Min_Velocity_Usage),
+      DropMaxVelocityUsageItem(0x1f, &cSplashToggles_m_DropMaxVelocityUsage, 0.0f, 10.0f, str_Drop_Max_Velocity_Usage),
+      DropMaxRotationChangeItem(0x20, &cSplashToggles_m_DropMaxRotationChange, 0.0f, 720.0f,
+          str_Crystal_Max_Rotation_Overall_Change),
+      DropTintMinItem(33, str_Drop_Tint_Min, (tARGB*)D_005046E0), DropTintMaxItem(34, str_Drop_Tint_Max,
+          (tARGB*)D_005046F0),
+      CrystalGroupSpacingXItem(35, &cSplashToggles_m_CrystalGroupSpacingX, 0.0f, 100.0f, str_Crystal_Group_Spacing_X),
+      CrystalGroupSpacingYItem(36, &cSplashToggles_m_CrystalGroupSpacingY, 0.0f, 100.0f, str_Crystal_Group_Spacing_Y),
+      CrystalMinLifeSpanItem(37, &cSplashToggles_m_CrystalMinLifeSpan, 0.0f, 100.0f, str_Crystal_Min_Life_Span),
+      CrystalMaxLifeSpanItem(38, &cSplashToggles_m_CrystalMaxLifeSpan, 0.0f, 100.0f, str_Crystal_Max_Life_Span),
+      CrystalMinSizeItem(39, &cSplashToggles_m_CrystalMinSize, 0.0f, 40.0f, str_Crystal_Min_Size),
+      CrystalMaxSizeItem(40, &cSplashToggles_m_CrystalMaxSize, 0.0f, 40.0f, str_Crystal_Max_Size),
+      CrystalMaxWidthHeightDifferenceItem(41, &cSplashToggles_m_CrystalMaxWidthHeightDifference, 0.0f, 10.0f,
+          str_Crystal_Max_Width_Height_Difference),
+      CrystalMinVelocityJiggleXItem(42, &cSplashToggles_m_CrystalMinVelocityJiggleX, -10.0f, 10.0f,
+          str_Crystal_Min_Velocity_Jiggle_X),
+      CrystalMaxVelocityJiggleXItem(43, &cSplashToggles_m_CrystalMaxVelocityJiggleX, -10.0f, 10.0f,
+          str_Crystal_Max_Velocity_Jiggle_X),
+      CrystalMinVelocityJiggleYItem(44, &cSplashToggles_m_CrystalMinVelocityJiggleY, -10.0f, 10.0f,
+          str_Crystal_Min_Velocity_Jiggle_Y),
+      CrystalMaxVelocityJiggleYItem(45, &cSplashToggles_m_CrystalMaxVelocityJiggleY, -10.0f, 10.0f,
+          str_Crystal_Max_Velocity_Jiggle_Y),
+      CrystalMinJiggleTimeItem(46, &cSplashToggles_m_CrystalMinJiggleTime, 0.0f, 10.0f,
+          str_Crsytal_Min_Time_In_One_Jiggle_Direction),
+      CrystalMaxJiggleTimeItem(47, &cSplashToggles_m_CrystalMaxJiggleTime, 0.0f, 10.0f,
+          str_Crsytal_Max_Time_In_One_Jiggle_Direction),
+      CrystalMinSizeGrowthItem(0x30, &cSplashToggles_m_CrystalMinSizeGrowth, -10.0f, 10.0f,
+          str_Crystal_Min_Size_Growth),
+      CrystalMaxSizeGrowthItem(49, &cSplashToggles_m_CrystalMaxSizeGrowth, -10.0f, 10.0f, str_Crystal_Max_Size_Growth),
+      CrystalMinPushOffSpeedItem(50, &cSplashToggles_m_CrystalMinPushOffSpeed, 0.0f, 10.0f,
+          str_Crystal_Min_Push_Off_Speed),
+      CrystalMaxPushOffSpeedItem(51, &cSplashToggles_m_CrystalMaxPushOffSpeed, 0.0f, 10.0f,
+          str_Crystal_Max_Push_Off_Speed),
+      CrystalMaxVelocityItem(52, &cSplashToggles_m_CrystalMaxVelocity, 0.0f, 100.0f, str_Crystal_Maximum_Velocity),
+      CrystalMaxRotationChangeItem(53, &cSplashToggles_m_CrystalMaxRotationChange, 0.0f, 720.0f,
+          str_Crystal_Max_Rotation_Overall_Change),
+      CrystalTintMinItem(54, str_Crystal_Tint_Min, (tARGB*)D_00504700),
+      CrystalTintMaxItem(55, str_Crystal_Tint_Max, (tARGB*)D_00504710)
 {
-    cMenu_cMenu(self);
-    self->mVtbl = cSplashTogglesMenu_vtbl;
-    cNullMenuItem_cNullMenuItem((cNullMenuItem*)(&self->TitleItem), str_Camera_Splash_Menu);
-    cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)(&self->SpaceItem), (void*)40);
-    cIntMenuItem_cIntMenuItem(&self->EnableItem, 0, &cSplashToggles_m_Enable, 0, 1, str_Enable);
-    cIntMenuItem_cIntMenuItem(&self->RenderItem, 1, &cSplashToggles_m_Render, 0, 1, str_Render);
-    cIntMenuItem_cIntMenuItem(&self->NumDropsItem, 2, &cSplashToggles_m_NumDrops, 1, 0x1e, str_Max_Drops);
-    cIntMenuItem_cIntMenuItem(&self->NumIceCrystalsItem, 3, &cSplashToggles_m_NumIceCrystals, 1, 0x1e, str_Max_Crystals);
-    cFloatMenuItem_ctor(&self->PercentageIceCrystalItem, 4, &cSplashToggles_m_PercentageIceCrystal, 0.0f, 1.0f, str_Percentage_Ice_Crystals);
-    cFloatMenuItem_ctor(&self->PercentageIceCrystalSpawnChanceItem, 5, &cSplashToggles_m_PercentageIceCrystalSpawnChance, 0.0f, 1.0f, str_Percentage_Ice_Crystal_Spawn);
-    cIntMenuItem_cIntMenuItem(&self->IceCrystalMinGroupingItem, 6, &cSplashToggles_m_IceCrystalMinGrouping, 1, 10, str_Ice_Crystal_Minimum_in_Group);
-    cIntMenuItem_cIntMenuItem(&self->IceCrystalMaxGroupingItem, 7, &cSplashToggles_m_IceCrystalMaxGrouping, 1, 10, str_Ice_Crystal_Maximum_in_Group);
-    cIntMenuItem_cIntMenuItem(&self->MaxSpawnPerCrystalItem, 8, &cSplashToggles_m_MaxSpawnPerCrystal, 1, 10, str_Max_Spawn_Per_Crystal);
-    cFloatMenuItem_ctor(&self->FarthestImpactDistanceItem, 9, &cSplashToggles_m_FarthestImpactDistance, 0.0f, 2000.0f, str_Farthest_Impact_Distance);
-    cFloatMenuItem_ctor(&self->LowestImpactItensityItem, 10, &cSplashToggles_m_LowestImpactItensity, 0.0f, 120.0f, str_Lowest_Impact_Intensity);
-    cFloatMenuItem_ctor(&self->MinimumSnowfallForImpactsItem, 11, &cSplashToggles_m_MinimumSnowfallForImpacts, 0.0f, 10.0f, str_Lowest_Snowfall_For_Impacts);
-    cFloatMenuItem_ctor(&self->ImpactMultiplierItem, 0xc, &cSplashToggles_m_ImpactMultiplier, 0.0f, 10.0f, str_Impact_Multiplier);
-    cFloatMenuItem_ctor(&self->LowestSnowfallAmountItem, 13, &cSplashToggles_m_LowestSnowfallAmount, 0.0f, 10.0f, str_Lowest_Snowfall_Amount);
-    cFloatMenuItem_ctor(&self->SnowfallMultiplierItem, 0xe, &cSplashToggles_m_SnowfallMultiplier, 0.0f, 10.0f, str_Snowfall_Multiplier);
-    cFloatMenuItem_ctor(&self->MinVelocityForPushoffItem, 0xf, &cSplashToggles_m_MinVelocityForPushoff, 0.0f, 10.0f, str_Min_Velocity_For_Pushoff);
-    cFloatMenuItem_ctor(&self->DropMinLifeSpanItem, 0x10, &cSplashToggles_m_DropMinLifeSpan, 0.0f, 100.0f, str_Drop_Min_Life_Span);
-    cFloatMenuItem_ctor(&self->DropMaxLifeSpanItem, 17, &cSplashToggles_m_DropMaxLifeSpan, 0.0f, 100.0f, str_Drop_Max_Life_Span);
-    cFloatMenuItem_ctor(&self->DropMinSizeItem, 18, &cSplashToggles_m_DropMinSize, 0.0f, 40.0f, str_Drop_Min_Size);
-    cFloatMenuItem_ctor(&self->DropMaxSizeItem, 19, &cSplashToggles_m_DropMaxSize, 0.0f, 40.0f, str_Drop_Max_Size);
-    cFloatMenuItem_ctor(&self->DropMaxWidthHeightDifferenceItem, 20, &cSplashToggles_m_DropMaxWidthHeightDifference, 0.0f, 10.0f, str_Drop_Max_Width_Height_Difference);
-    cFloatMenuItem_ctor(&self->DropMinVelocityJiggleXItem, 21, &cSplashToggles_m_DropMinVelocityJiggleX, -10.0f, 10.0f, str_Drop_Min_Velocity_Jiggle_X);
-    cFloatMenuItem_ctor(&self->DropMaxVelocityJiggleXItem, 22, &cSplashToggles_m_DropMaxVelocityJiggleX, -10.0f, 10.0f, str_Drop_Max_Velocity_Jiggle_X);
-    cFloatMenuItem_ctor(&self->DropMinVelocityJiggleYItem, 23, &cSplashToggles_m_DropMinVelocityJiggleY, -10.0f, 10.0f, str_Drop_Min_Velocity_Jiggle_Y);
-    cFloatMenuItem_ctor(&self->DropMaxVelocityJiggleYItem, 0x18, &cSplashToggles_m_DropMaxVelocityJiggleY, -10.0f, 10.0f, str_Drop_Max_Velocity_Jiggle_Y);
-    cFloatMenuItem_ctor(&self->DropMinSizeGrowthItem, 25, &cSplashToggles_m_DropMinSizeGrowth, -10.0f, 10.0f, str_Drop_Min_Size_Growth);
-    cFloatMenuItem_ctor(&self->DropMaxSizeGrowthItem, 26, &cSplashToggles_m_DropMaxSizeGrowth, -10.0f, 10.0f, str_Drop_Max_Size_Growth);
-    cFloatMenuItem_ctor(&self->DropMinPushOffSpeedItem, 27, &cSplashToggles_m_DropMinPushOffSpeed, 0.0f, 10.0f, str_Drop_Min_Push_Off_Speed);
-    cFloatMenuItem_ctor(&self->DropMaxPushOffSpeedItem, 0x1c, &cSplashToggles_m_DropMaxPushOffSpeed, 0.0f, 10.0f, str_Drop_Max_Push_Off_Speed);
-    cFloatMenuItem_ctor(&self->DropMaxVelocityItem, 29, &cSplashToggles_m_DropMaxVelocity, 0.0f, 100.0f, str_Drop_Maximum_Velocity);
-    cFloatMenuItem_ctor(&self->DropMinVelocityUsageItem, 0x1e, &cSplashToggles_m_DropMinVelocityUsage, 0.0f, 10.0f, str_Drop_Min_Velocity_Usage);
-    cFloatMenuItem_ctor(&self->DropMaxVelocityUsageItem, 0x1f, &cSplashToggles_m_DropMaxVelocityUsage, 0.0f, 10.0f, str_Drop_Max_Velocity_Usage);
-    cFloatMenuItem_ctor(&self->DropMaxRotationChangeItem, 0x20, &cSplashToggles_m_DropMaxRotationChange, 0.0f, 720.0f, str_Crystal_Max_Rotation_Overall_Change);
-    cARGBMenuItem_cARGBMenuItem(&self->DropTintMinItem, 33, str_Drop_Tint_Min, D_005046E0);
-    cARGBMenuItem_cARGBMenuItem(&self->DropTintMaxItem, 34, str_Drop_Tint_Max, D_005046F0);
-    cFloatMenuItem_ctor(&self->CrystalGroupSpacingXItem, 35, &cSplashToggles_m_CrystalGroupSpacingX, 0.0f, 100.0f, str_Crystal_Group_Spacing_X);
-    cFloatMenuItem_ctor(&self->CrystalGroupSpacingYItem, 36, &cSplashToggles_m_CrystalGroupSpacingY, 0.0f, 100.0f, str_Crystal_Group_Spacing_Y);
-    cFloatMenuItem_ctor(&self->CrystalMinLifeSpanItem, 37, &cSplashToggles_m_CrystalMinLifeSpan, 0.0f, 100.0f, str_Crystal_Min_Life_Span);
-    cFloatMenuItem_ctor(&self->CrystalMaxLifeSpanItem, 38, &cSplashToggles_m_CrystalMaxLifeSpan, 0.0f, 100.0f, str_Crystal_Max_Life_Span);
-    cFloatMenuItem_ctor(&self->CrystalMinSizeItem, 39, &cSplashToggles_m_CrystalMinSize, 0.0f, 40.0f, str_Crystal_Min_Size);
-    cFloatMenuItem_ctor(&self->CrystalMaxSizeItem, 40, &cSplashToggles_m_CrystalMaxSize, 0.0f, 40.0f, str_Crystal_Max_Size);
-    cFloatMenuItem_ctor(&self->CrystalMaxWidthHeightDifferenceItem, 41, &cSplashToggles_m_CrystalMaxWidthHeightDifference, 0.0f, 10.0f, str_Crystal_Max_Width_Height_Difference);
-    cFloatMenuItem_ctor(&self->CrystalMinVelocityJiggleXItem, 42, &cSplashToggles_m_CrystalMinVelocityJiggleX, -10.0f, 10.0f, str_Crystal_Min_Velocity_Jiggle_X);
-    cFloatMenuItem_ctor(&self->CrystalMaxVelocityJiggleXItem, 43, &cSplashToggles_m_CrystalMaxVelocityJiggleX, -10.0f, 10.0f, str_Crystal_Max_Velocity_Jiggle_X);
-    cFloatMenuItem_ctor(&self->CrystalMinVelocityJiggleYItem, 44, &cSplashToggles_m_CrystalMinVelocityJiggleY, -10.0f, 10.0f, str_Crystal_Min_Velocity_Jiggle_Y);
-    cFloatMenuItem_ctor(&self->CrystalMaxVelocityJiggleYItem, 45, &cSplashToggles_m_CrystalMaxVelocityJiggleY, -10.0f, 10.0f, str_Crystal_Max_Velocity_Jiggle_Y);
-    cFloatMenuItem_ctor(&self->CrystalMinJiggleTimeItem, 46, &cSplashToggles_m_CrystalMinJiggleTime, 0.0f, 10.0f, str_Crsytal_Min_Time_In_One_Jiggle_Direction);
-    cFloatMenuItem_ctor(&self->CrystalMaxJiggleTimeItem, 47, &cSplashToggles_m_CrystalMaxJiggleTime, 0.0f, 10.0f, str_Crsytal_Max_Time_In_One_Jiggle_Direction);
-    cFloatMenuItem_ctor(&self->CrystalMinSizeGrowthItem, 0x30, &cSplashToggles_m_CrystalMinSizeGrowth, -10.0f, 10.0f, str_Crystal_Min_Size_Growth);
-    cFloatMenuItem_ctor(&self->CrystalMaxSizeGrowthItem, 49, &cSplashToggles_m_CrystalMaxSizeGrowth, -10.0f, 10.0f, str_Crystal_Max_Size_Growth);
-    cFloatMenuItem_ctor(&self->CrystalMinPushOffSpeedItem, 50, &cSplashToggles_m_CrystalMinPushOffSpeed, 0.0f, 10.0f, str_Crystal_Min_Push_Off_Speed);
-    cFloatMenuItem_ctor(&self->CrystalMaxPushOffSpeedItem, 51, &cSplashToggles_m_CrystalMaxPushOffSpeed, 0.0f, 10.0f, str_Crystal_Max_Push_Off_Speed);
-    cFloatMenuItem_ctor(&self->CrystalMaxVelocityItem, 52, &cSplashToggles_m_CrystalMaxVelocity, 0.0f, 100.0f, str_Crystal_Maximum_Velocity);
-    cFloatMenuItem_ctor(&self->CrystalMaxRotationChangeItem, 53, &cSplashToggles_m_CrystalMaxRotationChange, 0.0f, 720.0f, str_Crystal_Max_Rotation_Overall_Change);
-    cARGBMenuItem_cARGBMenuItem(&self->CrystalTintMinItem, 54, str_Crystal_Tint_Min, D_00504700);
-    cARGBMenuItem_cARGBMenuItem(&self->CrystalTintMaxItem, 55, str_Crystal_Tint_Max, D_00504710);
-    cMenu_addItem(self, &self->TitleItem, -1);
-    cMenu_addItem(self, &self->SpaceItem, -1);
-    cMenu_addItem(self, &self->EnableItem, -1);
-    cMenu_addItem(self, &self->RenderItem, -1);
-    cMenu_addItem(self, &self->NumDropsItem, -1);
-    cMenu_addItem(self, &self->NumIceCrystalsItem, -1);
-    cMenu_addItem(self, &self->PercentageIceCrystalItem, -1);
-    cMenu_addItem(self, &self->PercentageIceCrystalSpawnChanceItem, -1);
-    cMenu_addItem(self, &self->IceCrystalMinGroupingItem, -1);
-    cMenu_addItem(self, &self->IceCrystalMaxGroupingItem, -1);
-    cMenu_addItem(self, &self->MaxSpawnPerCrystalItem, -1);
-    cMenu_addItem(self, &self->FarthestImpactDistanceItem, -1);
-    cMenu_addItem(self, &self->LowestImpactItensityItem, -1);
-    cMenu_addItem(self, &self->MinimumSnowfallForImpactsItem, -1);
-    cMenu_addItem(self, &self->ImpactMultiplierItem, -1);
-    cMenu_addItem(self, &self->LowestSnowfallAmountItem, -1);
-    cMenu_addItem(self, &self->SnowfallMultiplierItem, -1);
-    cMenu_addItem(self, &self->MinVelocityForPushoffItem, -1);
-    cMenu_addItem(self, &self->DropMinLifeSpanItem, -1);
-    cMenu_addItem(self, &self->DropMaxLifeSpanItem, -1);
-    cMenu_addItem(self, &self->DropMinSizeItem, -1);
-    cMenu_addItem(self, &self->DropMaxSizeItem, -1);
-    cMenu_addItem(self, &self->DropMaxWidthHeightDifferenceItem, -1);
-    cMenu_addItem(self, &self->DropMinVelocityJiggleXItem, -1);
-    cMenu_addItem(self, &self->DropMaxVelocityJiggleXItem, -1);
-    cMenu_addItem(self, &self->DropMinVelocityJiggleYItem, -1);
-    cMenu_addItem(self, &self->DropMaxVelocityJiggleYItem, -1);
-    cMenu_addItem(self, &self->DropMinSizeGrowthItem, -1);
-    cMenu_addItem(self, &self->DropMaxSizeGrowthItem, -1);
-    cMenu_addItem(self, &self->DropMinPushOffSpeedItem, -1);
-    cMenu_addItem(self, &self->DropMaxPushOffSpeedItem, -1);
-    cMenu_addItem(self, &self->DropMaxVelocityItem, -1);
-    cMenu_addItem(self, &self->DropMinVelocityUsageItem, -1);
-    cMenu_addItem(self, &self->DropMaxVelocityUsageItem, -1);
-    cMenu_addItem(self, &self->DropMaxRotationChangeItem, -1);
-    cMenu_addItem(self, &self->DropTintMinItem, -1);
-    cMenu_addItem(self, &self->DropTintMaxItem, -1);
-    cMenu_addItem(self, &self->CrystalGroupSpacingXItem, -1);
-    cMenu_addItem(self, &self->CrystalGroupSpacingYItem, -1);
-    cMenu_addItem(self, &self->CrystalMinLifeSpanItem, -1);
-    cMenu_addItem(self, &self->CrystalMaxLifeSpanItem, -1);
-    cMenu_addItem(self, &self->CrystalMinSizeItem, -1);
-    cMenu_addItem(self, &self->CrystalMaxSizeItem, -1);
-    cMenu_addItem(self, &self->CrystalMaxWidthHeightDifferenceItem, -1);
-    cMenu_addItem(self, &self->CrystalMinVelocityJiggleXItem, -1);
-    cMenu_addItem(self, &self->CrystalMaxVelocityJiggleXItem, -1);
-    cMenu_addItem(self, &self->CrystalMinVelocityJiggleYItem, -1);
-    cMenu_addItem(self, &self->CrystalMaxVelocityJiggleYItem, -1);
-    cMenu_addItem(self, &self->CrystalMinJiggleTimeItem, -1);
-    cMenu_addItem(self, &self->CrystalMaxJiggleTimeItem, -1);
-    cMenu_addItem(self, &self->CrystalMinSizeGrowthItem, -1);
-    cMenu_addItem(self, &self->CrystalMaxSizeGrowthItem, -1);
-    cMenu_addItem(self, &self->CrystalMinPushOffSpeedItem, -1);
-    cMenu_addItem(self, &self->CrystalMaxPushOffSpeedItem, -1);
-    cMenu_addItem(self, &self->CrystalMaxVelocityItem, -1);
-    cMenu_addItem(self, &self->CrystalMaxRotationChangeItem, -1);
-    cMenu_addItem(self, &self->CrystalTintMinItem, -1);
-    cMenu_addItem(self, &self->CrystalTintMaxItem, -1);
-    return ((void*)self);
+    addItem(&TitleItem, -1);
+    addItem(&SpaceItem, -1);
+    addItem(&EnableItem, -1);
+    addItem(&RenderItem, -1);
+    addItem(&NumDropsItem, -1);
+    addItem(&NumIceCrystalsItem, -1);
+    addItem(&PercentageIceCrystalItem, -1);
+    addItem(&PercentageIceCrystalSpawnChanceItem, -1);
+    addItem(&IceCrystalMinGroupingItem, -1);
+    addItem(&IceCrystalMaxGroupingItem, -1);
+    addItem(&MaxSpawnPerCrystalItem, -1);
+    addItem(&FarthestImpactDistanceItem, -1);
+    addItem(&LowestImpactItensityItem, -1);
+    addItem(&MinimumSnowfallForImpactsItem, -1);
+    addItem(&ImpactMultiplierItem, -1);
+    addItem(&LowestSnowfallAmountItem, -1);
+    addItem(&SnowfallMultiplierItem, -1);
+    addItem(&MinVelocityForPushoffItem, -1);
+    addItem(&DropMinLifeSpanItem, -1);
+    addItem(&DropMaxLifeSpanItem, -1);
+    addItem(&DropMinSizeItem, -1);
+    addItem(&DropMaxSizeItem, -1);
+    addItem(&DropMaxWidthHeightDifferenceItem, -1);
+    addItem(&DropMinVelocityJiggleXItem, -1);
+    addItem(&DropMaxVelocityJiggleXItem, -1);
+    addItem(&DropMinVelocityJiggleYItem, -1);
+    addItem(&DropMaxVelocityJiggleYItem, -1);
+    addItem(&DropMinSizeGrowthItem, -1);
+    addItem(&DropMaxSizeGrowthItem, -1);
+    addItem(&DropMinPushOffSpeedItem, -1);
+    addItem(&DropMaxPushOffSpeedItem, -1);
+    addItem(&DropMaxVelocityItem, -1);
+    addItem(&DropMinVelocityUsageItem, -1);
+    addItem(&DropMaxVelocityUsageItem, -1);
+    addItem(&DropMaxRotationChangeItem, -1);
+    addItem(&DropTintMinItem, -1);
+    addItem(&DropTintMaxItem, -1);
+    addItem(&CrystalGroupSpacingXItem, -1);
+    addItem(&CrystalGroupSpacingYItem, -1);
+    addItem(&CrystalMinLifeSpanItem, -1);
+    addItem(&CrystalMaxLifeSpanItem, -1);
+    addItem(&CrystalMinSizeItem, -1);
+    addItem(&CrystalMaxSizeItem, -1);
+    addItem(&CrystalMaxWidthHeightDifferenceItem, -1);
+    addItem(&CrystalMinVelocityJiggleXItem, -1);
+    addItem(&CrystalMaxVelocityJiggleXItem, -1);
+    addItem(&CrystalMinVelocityJiggleYItem, -1);
+    addItem(&CrystalMaxVelocityJiggleYItem, -1);
+    addItem(&CrystalMinJiggleTimeItem, -1);
+    addItem(&CrystalMaxJiggleTimeItem, -1);
+    addItem(&CrystalMinSizeGrowthItem, -1);
+    addItem(&CrystalMaxSizeGrowthItem, -1);
+    addItem(&CrystalMinPushOffSpeedItem, -1);
+    addItem(&CrystalMaxPushOffSpeedItem, -1);
+    addItem(&CrystalMaxVelocityItem, -1);
+    addItem(&CrystalMaxRotationChangeItem, -1);
+    addItem(&CrystalTintMinItem, -1);
+    addItem(&CrystalTintMaxItem, -1);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/debugmenu", cTubeMenu_cTubeMenu);
 #ifdef SKIP_ASM
-struct cNullMenuItem;
-struct cSpaceMenuItem;
-void* cMenu_cMenu(void* self);
-cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text);
-cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text);
-extern "C" void* cIntMenuItem_cIntMenuItem(void* self, int a1, void* var, int a3, int a4, void* text);
-extern "C" void* cFloatMenuItem_cFloatMenuItem(void* self, int a1, void* var, void* text, float lo, float hi);
-extern "C" void cMenu_addItem(void* menu, void* item, int index);
-extern void* cTubeMenu_vtbl[];
 extern char str_Tube_Menu[];
 extern char str_Enable[];
 extern char str_Scale_Width[];
@@ -1771,48 +1512,28 @@ extern int cTube_m_B;
 /**
  * Builds the "Tube Menu" debug menu: a title, a spacer and 6 items: enable, width and height scales and the
  * R, G and B colour.
- *
- * @return @p self
  */
-extern "C" void* cTubeMenu_cTubeMenu(cTubeMenu* self)
+cTubeMenu::cTubeMenu()
+    : TitleItem(str_Tube_Menu), SpaceItem(40), EnableItem(0, &cTube_m_Enable, 0, 1, str_Enable),
+      ScaleWidthItem(1, &cTube_m_ScaleWidth, 0.0f, 1000.0f, str_Scale_Width),
+      ScaleHeightItem(2, &cTube_m_ScaleHeight, 0.0f, 1000.0f, str_Scale_Height),
+      RItem(3, &cTube_m_R, 0, 0xFF, D_004A2DA8), GItem(4, &cTube_m_G, 0, 0xFF, D_004A2DB0),
+      BItem(5, &cTube_m_B, 0, 0xFF, D_004A2DB8)
 {
-    cMenu_cMenu(self);
-    self->mVtbl = cTubeMenu_vtbl;
-    cNullMenuItem_cNullMenuItem((cNullMenuItem*)(&self->TitleItem), str_Tube_Menu);
-    cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)(&self->SpaceItem), (void*)40);
-    cIntMenuItem_cIntMenuItem(&self->EnableItem, 0, &cTube_m_Enable, 0, 1, str_Enable);
-    cFloatMenuItem_cFloatMenuItem(&self->ScaleWidthItem, 1, &cTube_m_ScaleWidth, str_Scale_Width, 0.0f, 1000.0f);
-    cFloatMenuItem_cFloatMenuItem(&self->ScaleHeightItem, 2, &cTube_m_ScaleHeight, str_Scale_Height, 0.0f, 1000.0f);
-    cIntMenuItem_cIntMenuItem(&self->RItem, 3, &cTube_m_R, 0, 0xFF, D_004A2DA8);
-    cIntMenuItem_cIntMenuItem(&self->GItem, 4, &cTube_m_G, 0, 0xFF, D_004A2DB0);
-    cIntMenuItem_cIntMenuItem(&self->BItem, 5, &cTube_m_B, 0, 0xFF, D_004A2DB8);
-    cMenu_addItem(self, &self->TitleItem, -1);
-    cMenu_addItem(self, &self->SpaceItem, -1);
-    cMenu_addItem(self, &self->EnableItem, -1);
-    cMenu_addItem(self, &self->ScaleWidthItem, -1);
-    cMenu_addItem(self, &self->ScaleHeightItem, -1);
-    cMenu_addItem(self, &self->RItem, -1);
-    cMenu_addItem(self, &self->GItem, -1);
-    cMenu_addItem(self, &self->BItem, -1);
-    return ((void*)self);
+    addItem(&TitleItem, -1);
+    addItem(&SpaceItem, -1);
+    addItem(&EnableItem, -1);
+    addItem(&ScaleWidthItem, -1);
+    addItem(&ScaleHeightItem, -1);
+    addItem(&RItem, -1);
+    addItem(&GItem, -1);
+    addItem(&BItem, -1);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/debugmenu", cPathArrowMenu_cPathArrowMenu);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-struct cNullMenuItem;
-struct cSpaceMenuItem;
-void* cMenu_cMenu(void* self);
-cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text);
-cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text);
-extern "C" void* cIntMenuItem_cIntMenuItem(void* self, int a1, void* var, int a3, int a4, void* text);
-void* cFloatMenuItem_ctor(void* self, int a1, void* var, float lo, float hi, void* text) __asm__("cFloatMenuItem_cFloatMenuItem");
-extern "C" void* cSubMenuItem_cSubMenuItem(void* self, void* a1, void* a2);
-extern "C" void* cARGBMenuItem_cARGBMenuItem(void* self, int a1, void* text, void* color);
-extern "C" void cMenu_addItem(void* menu, void* item, int index);
-extern void* cPathArrowMenu_vtbl[];
 extern char str_PathArrow_Menu[];
 extern char str_Forward_Width[];
 extern char str_Middle_Width[];
@@ -1850,68 +1571,47 @@ extern int cPathArrow_m_MaxTick;
 /**
  * Builds the "PathArrow Menu" debug menu: a title, a spacer and 16 items for the path arrow: enable, widths,
  * lengths, height, RGBA colour, speeds, distance, path ID and maximum tick.
- *
- * @return @p self
  */
-extern "C" void* cPathArrowMenu_cPathArrowMenu(cPathArrowMenu* self)
+cPathArrowMenu::cPathArrowMenu()
+    : TitleItem(str_PathArrow_Menu), SpaceItem(40), EnableItem(0, &cPathArrow_m_Enable, 0, 1, str_Enable),
+      ScaleForwardWidthItem(1, &cPathArrow_m_ScaleForwardWidth, 0.0f, 1000.0f, str_Forward_Width),
+      ScaleMiddleWidthItem(2, &cPathArrow_m_ScaleMiddleWidth, 0.0f, 1000.0f, str_Middle_Width),
+      ScaleRearWidthItem(3, &cPathArrow_m_ScaleRearWidth, 0.0f, 1000.0f, str_Rear_Width),
+      ScaleFowardLengthItem(4, &cPathArrow_m_ScaleFowardLength, 0.0f, 1000.0f, str_Forward_Length),
+      ScaleRearLengthItem(5, &cPathArrow_m_ScaleRearLength, 0.0f, 1000.0f, str_Rear_Length),
+      ScaleHeightItem(6, &cPathArrow_m_ScaleHeight, 0.0f, 1000.0f, str_Height),
+      RItem(7, &cPathArrow_m_R, 0, 0xff, D_004A2DA8), GItem(8, &cPathArrow_m_G, 0, 0xff, D_004A2DB0),
+      BItem(9, &cPathArrow_m_B, 0, 0xff, D_004A2DB8), AItem(10, &cPathArrow_m_A, 0, 0xff, D_004A2DC8),
+      MoveSpeedItem(11, &cPathArrow_m_MoveSpeed, 0.0f, 1000.0f, str_Move_Speed),
+      DrawSpeedItem(0xc, &cPathArrow_m_DrawSpeed, 0.0f, 1000.0f, str_Draw_Speed),
+      DistanceItem(13, &cPathArrow_m_Distance, 50.0f, 1000.0f, str_Distance),
+      PathIdItem(0xe, &cPathArrow_m_PathId, 0, 1000, str_Path_Id),
+      MaxTickItem(0xf, &cPathArrow_m_MaxTick, 1, 18000, str_Max_Tick)
 {
-    cMenu_cMenu(self);
-    self->mVtbl = cPathArrowMenu_vtbl;
-    cNullMenuItem_cNullMenuItem((cNullMenuItem*)(&self->TitleItem), str_PathArrow_Menu);
-    cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)(&self->SpaceItem), (void*)40);
-    cIntMenuItem_cIntMenuItem(&self->EnableItem, 0, &cPathArrow_m_Enable, 0, 1, str_Enable);
-    cFloatMenuItem_ctor(&self->ScaleForwardWidthItem, 1, &cPathArrow_m_ScaleForwardWidth, 0.0f, 1000.0f, str_Forward_Width);
-    cFloatMenuItem_ctor(&self->ScaleMiddleWidthItem, 2, &cPathArrow_m_ScaleMiddleWidth, 0.0f, 1000.0f, str_Middle_Width);
-    cFloatMenuItem_ctor(&self->ScaleRearWidthItem, 3, &cPathArrow_m_ScaleRearWidth, 0.0f, 1000.0f, str_Rear_Width);
-    cFloatMenuItem_ctor(&self->ScaleFowardLengthItem, 4, &cPathArrow_m_ScaleFowardLength, 0.0f, 1000.0f, str_Forward_Length);
-    cFloatMenuItem_ctor(&self->ScaleRearLengthItem, 5, &cPathArrow_m_ScaleRearLength, 0.0f, 1000.0f, str_Rear_Length);
-    cFloatMenuItem_ctor(&self->ScaleHeightItem, 6, &cPathArrow_m_ScaleHeight, 0.0f, 1000.0f, str_Height);
-    cIntMenuItem_cIntMenuItem(&self->RItem, 7, &cPathArrow_m_R, 0, 0xff, D_004A2DA8);
-    cIntMenuItem_cIntMenuItem(&self->GItem, 8, &cPathArrow_m_G, 0, 0xff, D_004A2DB0);
-    cIntMenuItem_cIntMenuItem(&self->BItem, 9, &cPathArrow_m_B, 0, 0xff, D_004A2DB8);
-    cIntMenuItem_cIntMenuItem(&self->AItem, 10, &cPathArrow_m_A, 0, 0xff, D_004A2DC8);
-    cFloatMenuItem_ctor(&self->MoveSpeedItem, 11, &cPathArrow_m_MoveSpeed, 0.0f, 1000.0f, str_Move_Speed);
-    cFloatMenuItem_ctor(&self->DrawSpeedItem, 0xc, &cPathArrow_m_DrawSpeed, 0.0f, 1000.0f, str_Draw_Speed);
-    cFloatMenuItem_ctor(&self->DistanceItem, 13, &cPathArrow_m_Distance, 50.0f, 1000.0f, str_Distance);
-    cIntMenuItem_cIntMenuItem(&self->PathIdItem, 0xe, &cPathArrow_m_PathId, 0, 1000, str_Path_Id);
-    cIntMenuItem_cIntMenuItem(&self->MaxTickItem, 0xf, &cPathArrow_m_MaxTick, 1, 18000, str_Max_Tick);
-    cMenu_addItem(self, &self->TitleItem, -1);
-    cMenu_addItem(self, &self->SpaceItem, -1);
-    cMenu_addItem(self, &self->EnableItem, -1);
-    cMenu_addItem(self, &self->ScaleForwardWidthItem, -1);
-    cMenu_addItem(self, &self->ScaleMiddleWidthItem, -1);
-    cMenu_addItem(self, &self->ScaleRearWidthItem, -1);
-    cMenu_addItem(self, &self->ScaleFowardLengthItem, -1);
-    cMenu_addItem(self, &self->ScaleRearLengthItem, -1);
-    cMenu_addItem(self, &self->ScaleHeightItem, -1);
-    cMenu_addItem(self, &self->RItem, -1);
-    cMenu_addItem(self, &self->GItem, -1);
-    cMenu_addItem(self, &self->BItem, -1);
-    cMenu_addItem(self, &self->AItem, -1);
-    cMenu_addItem(self, &self->MoveSpeedItem, -1);
-    cMenu_addItem(self, &self->DrawSpeedItem, -1);
-    cMenu_addItem(self, &self->DistanceItem, -1);
-    cMenu_addItem(self, &self->PathIdItem, -1);
-    cMenu_addItem(self, &self->MaxTickItem, -1);
-    return ((void*)self);
+    addItem(&TitleItem, -1);
+    addItem(&SpaceItem, -1);
+    addItem(&EnableItem, -1);
+    addItem(&ScaleForwardWidthItem, -1);
+    addItem(&ScaleMiddleWidthItem, -1);
+    addItem(&ScaleRearWidthItem, -1);
+    addItem(&ScaleFowardLengthItem, -1);
+    addItem(&ScaleRearLengthItem, -1);
+    addItem(&ScaleHeightItem, -1);
+    addItem(&RItem, -1);
+    addItem(&GItem, -1);
+    addItem(&BItem, -1);
+    addItem(&AItem, -1);
+    addItem(&MoveSpeedItem, -1);
+    addItem(&DrawSpeedItem, -1);
+    addItem(&DistanceItem, -1);
+    addItem(&PathIdItem, -1);
+    addItem(&MaxTickItem, -1);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/debugmenu", cVisualEffectsMainMenu_cVisualEffectsMainMenu);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-struct cNullMenuItem;
-struct cSpaceMenuItem;
-void* cMenu_cMenu(void* self);
-cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text);
-cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text);
-extern "C" void* cIntMenuItem_cIntMenuItem(void* self, int a1, void* var, int a3, int a4, void* text);
-void* cFloatMenuItem_ctor(void* self, int a1, void* var, float lo, float hi, void* text) __asm__("cFloatMenuItem_cFloatMenuItem");
-extern "C" void* cSubMenuItem_cSubMenuItem(void* self, void* a1, void* a2);
-extern "C" void* cARGBMenuItem_cARGBMenuItem(void* self, int a1, void* text, void* color);
-extern "C" void cMenu_addItem(void* menu, void* item, int index);
-extern void* cVisualEffectsMainMenu_vtbl[];
 extern char str_Visual_Effects_Main_Menu[];
 extern char str_Render_Toggles[];
 extern char str_Visual_Effects_Test[];
@@ -1951,85 +1651,67 @@ extern char __PathArrowMenu[];
 /**
  * Builds the "Visual Effects Main Menu" debug menu: one submenu entry for each of the 17 visual effects
  * menus.
- *
- * @return @p self
  */
-extern "C" void* cVisualEffectsMainMenu_cVisualEffectsMainMenu(cVisualEffectsMainMenu* self)
+cVisualEffectsMainMenu::cVisualEffectsMainMenu()
+    : TitleItem(str_Visual_Effects_Main_Menu), SpaceItem(40),
+      RenderTogglesItem((cMenu*)__RenderTogglesMenu, str_Render_Toggles),
+      VisualEffectsTestItem((cMenu*)__VisualEffectsTestMenu, str_Visual_Effects_Test),
+      LightGlowItem((cMenu*)__LightGlowMenu, str_Light_Glow), PlantsItem((cMenu*)__PlantsMenu, str_Plants),
+      DepthFogItem((cMenu*)__DepthFogMenu, str_Depth_Fog), HeightFogItem((cMenu*)__HeightFogMenu, str_Height_Fog),
+      DetailSystemItem((cMenu*)__DetailSystemMenu, str_Detail_System),
+      ScreenTintItem((cMenu*)__ScreenTintMenu, str_Screen_Tint), ShadowItem((cMenu*)__ShadowMenu, str_Shadow_b),
+      SnowSurfaceItem((cMenu*)__SnowSurfaceMenu, str_Snow_Surface),
+      BoardTrailItem((cMenu*)__BoardTrailMenu, str_Board_Trail), FlagsItem((cMenu*)__FlagsMenu, str_Flags),
+      PowerUpFXTogglesItem((cMenu*)D_004CD840, str_Power_Up_Effects_Toggles),
+      SnowfallTogglesItem((cMenu*)D_004CDC88, str_Snowfall_Test_Effects),
+      SplashTogglesItem((cMenu*)__SplashTogglesMenu, str_Camera_Snow_Splash_Effects),
+      TubeItem((cMenu*)__TubeMenu, str_Tube_Effects), PathArrowItem((cMenu*)__PathArrowMenu, str_Path_Arrow_Effects)
 {
-    cMenu_cMenu(self);
-    self->mVtbl = cVisualEffectsMainMenu_vtbl;
-    cNullMenuItem_cNullMenuItem((cNullMenuItem*)(&self->TitleItem), str_Visual_Effects_Main_Menu);
-    cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)(&self->SpaceItem), (void*)40);
-    cSubMenuItem_cSubMenuItem(&self->RenderTogglesItem, __RenderTogglesMenu, str_Render_Toggles);
-    cSubMenuItem_cSubMenuItem(&self->VisualEffectsTestItem, __VisualEffectsTestMenu, str_Visual_Effects_Test);
-    cSubMenuItem_cSubMenuItem(&self->LightGlowItem, __LightGlowMenu, str_Light_Glow);
-    cSubMenuItem_cSubMenuItem(&self->PlantsItem, __PlantsMenu, str_Plants);
-    cSubMenuItem_cSubMenuItem(&self->DepthFogItem, __DepthFogMenu, str_Depth_Fog);
-    cSubMenuItem_cSubMenuItem(&self->HeightFogItem, __HeightFogMenu, str_Height_Fog);
-    cSubMenuItem_cSubMenuItem(&self->DetailSystemItem, __DetailSystemMenu, str_Detail_System);
-    cSubMenuItem_cSubMenuItem(&self->ScreenTintItem, __ScreenTintMenu, str_Screen_Tint);
-    cSubMenuItem_cSubMenuItem(&self->ShadowItem, __ShadowMenu, str_Shadow_b);
-    cSubMenuItem_cSubMenuItem(&self->SnowSurfaceItem, __SnowSurfaceMenu, str_Snow_Surface);
-    cSubMenuItem_cSubMenuItem(&self->BoardTrailItem, __BoardTrailMenu, str_Board_Trail);
-    cSubMenuItem_cSubMenuItem(&self->FlagsItem, __FlagsMenu, str_Flags);
-    cSubMenuItem_cSubMenuItem(&self->PowerUpFXTogglesItem, D_004CD840, str_Power_Up_Effects_Toggles);
-    cSubMenuItem_cSubMenuItem(&self->SnowfallTogglesItem, D_004CDC88, str_Snowfall_Test_Effects);
-    cSubMenuItem_cSubMenuItem(&self->SplashTogglesItem, __SplashTogglesMenu, str_Camera_Snow_Splash_Effects);
-    cSubMenuItem_cSubMenuItem(&self->TubeItem, __TubeMenu, str_Tube_Effects);
-    cSubMenuItem_cSubMenuItem(&self->PathArrowItem, __PathArrowMenu, str_Path_Arrow_Effects);
-    cMenu_addItem(self, &self->RenderTogglesItem, -1);
-    cMenu_addItem(self, &self->VisualEffectsTestItem, -1);
-    cMenu_addItem(self, &self->LightGlowItem, -1);
-    cMenu_addItem(self, &self->PlantsItem, -1);
-    cMenu_addItem(self, &self->DepthFogItem, -1);
-    cMenu_addItem(self, &self->HeightFogItem, -1);
-    cMenu_addItem(self, &self->DetailSystemItem, -1);
-    cMenu_addItem(self, &self->ScreenTintItem, -1);
-    cMenu_addItem(self, &self->ShadowItem, -1);
-    cMenu_addItem(self, &self->SnowSurfaceItem, -1);
-    cMenu_addItem(self, &self->BoardTrailItem, -1);
-    cMenu_addItem(self, &self->FlagsItem, -1);
-    cMenu_addItem(self, &self->PowerUpFXTogglesItem, -1);
-    cMenu_addItem(self, &self->SnowfallTogglesItem, -1);
-    cMenu_addItem(self, &self->SplashTogglesItem, -1);
-    cMenu_addItem(self, &self->TubeItem, -1);
-    cMenu_addItem(self, &self->PathArrowItem, -1);
-    return ((void*)self);
+    addItem(&RenderTogglesItem, -1);
+    addItem(&VisualEffectsTestItem, -1);
+    addItem(&LightGlowItem, -1);
+    addItem(&PlantsItem, -1);
+    addItem(&DepthFogItem, -1);
+    addItem(&HeightFogItem, -1);
+    addItem(&DetailSystemItem, -1);
+    addItem(&ScreenTintItem, -1);
+    addItem(&ShadowItem, -1);
+    addItem(&SnowSurfaceItem, -1);
+    addItem(&BoardTrailItem, -1);
+    addItem(&FlagsItem, -1);
+    addItem(&PowerUpFXTogglesItem, -1);
+    addItem(&SnowfallTogglesItem, -1);
+    addItem(&SplashTogglesItem, -1);
+    addItem(&TubeItem, -1);
+    addItem(&PathArrowItem, -1);
 }
 #endif
 
-extern "C" void* cMenu_onGainFocus(void* self);
 
 //100%
 INCLUDE_ASM("main/debugmenu", cVisualEffectsMainMenu_onGainFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Gives the "Visual Effects Main Menu" debug menu focus through the base cMenu_onGainFocus().
+ * Gives the "Visual Effects Main Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
  *
- * Only @p self is declared; the cMenuSys pointer the caller passes second reaches cMenu_onGainFocus() unchanged
- * in its register.
- *
- * @return no meaningful value (cMenu_onGainFocus() returns nothing)
+ * @param menuSys  the menu system taking this menu
  */
-void* cVisualEffectsMainMenu::onGainFocus()
+void cVisualEffectsMainMenu::onGainFocus(cMenuSys* menuSys)
 {
-    return cMenu_onGainFocus(this);
+    cMenu::onGainFocus(menuSys);
 }
 #endif
 
-extern "C" void* cMenu_onLoseFocus(void* self);
 
 //100%
 INCLUDE_ASM("main/debugmenu", cVisualEffectsMainMenu_onLoseFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Takes focus away from the "Visual Effects Main Menu" debug menu through the base cMenu_onLoseFocus().
- *
- * @return no meaningful value (cMenu_onLoseFocus() returns nothing)
+ * Takes focus away from the "Visual Effects Main Menu" debug menu: the base cMenu::onLoseFocus.
  */
-void* cVisualEffectsMainMenu::onLoseFocus()
+void cVisualEffectsMainMenu::onLoseFocus()
 {
-    return cMenu_onLoseFocus(this);
+    cMenu::onLoseFocus();
 }
 #endif
 
@@ -2862,13 +2544,17 @@ extern "C" void __sti__visualeffectsmenu_cpp_impl(int init, int prio)
             new (&cfm_sav_Render_Halo_SUN_kSunColour) sV4_E8D8(1.0f, 1.0f, 1.0f, 0.5f);
             new (&cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour) sV4_E8D8(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
             new (&cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour) sV4_E8D8(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
-            new (&cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour) sV4_E8D8(0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
-            new (&cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour) sV4_E8D8(0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
+            new (&cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour) sV4_E8D8(0.22426900267601013f, 0.9402310252189636f,
+          0.5425059795379639f, 0.0004030000127386302f);
+            new (&cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour) sV4_E8D8(0.4652079939842224f, 0.32170501351356506f,
+          0.9943439960479736f, 0.0f);
             new (&cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour) sV4_E8D8(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
-            new (&D_004C95C0) sV4_E8D8(0.4411740005016327f, 0.41388601064682007f, 0.3211260139942169f, 0.4398239850997925f);
+            new (&D_004C95C0) sV4_E8D8(0.4411740005016327f, 0.41388601064682007f, 0.3211260139942169f,
+          0.4398239850997925f);
             new (&D_004C95D0) sV4_E8D8(0.500997006893158f, 0.24849599599838257f, 1.0f, 1.0f);
             new (&D_004C95E0) sV4_E8D8(0.27687299251556396f, 0.6395620107650757f, 0.13423900306224823f, 0.0f);
-            new (&D_004C95F0) sV4_E8D8(0.8936439752578735f, 0.5263469815254211f, 0.5051450133323669f, 0.8687300086021423f);
+            new (&D_004C95F0) sV4_E8D8(0.8936439752578735f, 0.5263469815254211f, 0.5051450133323669f,
+          0.8687300086021423f);
             new (&D_004C9600) sV4_E8D8(1.0f, 1.0f, 1.0f, 1.0f);
             new (&D_004C9610) sV4_E8D8(1.0f, 0.0f, 0.0f, 0.0f);
             new (&D_004C9620) sV4_E8D8(1.0f, 0.550000011920929f, 0.5350000262260437f, 0.550000011920929f);
@@ -3018,16 +2704,15 @@ extern "C" void cVisualEffectsMainMenu__cVisualEffectsMainMenu(cVisualEffectsMai
 INCLUDE_ASM("main/debugmenu", cRenderTogglesMenu_onGainFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Gives the "Render Toggles Menu" debug menu focus through the base cMenu_onGainFocus().
+ * Gives the "Render Toggles Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
  *
- * The "Visual Effects Main Menu" debug menu lists it as "Render Toggles". Only @p self is declared; the cMenuSys
- * pointer the caller passes second reaches cMenu_onGainFocus() unchanged in its register.
+ * The "Visual Effects Main Menu" debug menu lists it as "Render Toggles".
  *
- * @return no meaningful value (cMenu_onGainFocus() returns nothing)
+ * @param menuSys  the menu system taking this menu
  */
-void* cRenderTogglesMenu::onGainFocus()
+void cRenderTogglesMenu::onGainFocus(cMenuSys* menuSys)
 {
-    return cMenu_onGainFocus(this);
+    cMenu::onGainFocus(menuSys);
 }
 #endif
 
@@ -3035,13 +2720,11 @@ void* cRenderTogglesMenu::onGainFocus()
 INCLUDE_ASM("main/debugmenu", cRenderTogglesMenu_onLoseFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Takes focus away from the "Render Toggles Menu" debug menu through the base cMenu_onLoseFocus().
- *
- * @return no meaningful value (cMenu_onLoseFocus() returns nothing)
+ * Takes focus away from the "Render Toggles Menu" debug menu: the base cMenu::onLoseFocus.
  */
-void* cRenderTogglesMenu::onLoseFocus()
+void cRenderTogglesMenu::onLoseFocus()
 {
-    return cMenu_onLoseFocus(this);
+    cMenu::onLoseFocus();
 }
 #endif
 
@@ -3049,16 +2732,15 @@ void* cRenderTogglesMenu::onLoseFocus()
 INCLUDE_ASM("main/debugmenu", cVisualEffectsTestMenu_onGainFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Gives the "Visual Effects Test Menu" debug menu focus through the base cMenu_onGainFocus().
+ * Gives the "Visual Effects Test Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
  *
- * The "Visual Effects Main Menu" debug menu lists it as "Visual Effects Test". Only @p self is declared; the
- * cMenuSys pointer the caller passes second reaches cMenu_onGainFocus() unchanged in its register.
+ * The "Visual Effects Main Menu" debug menu lists it as "Visual Effects Test".
  *
- * @return no meaningful value (cMenu_onGainFocus() returns nothing)
+ * @param menuSys  the menu system taking this menu
  */
-void* cVisualEffectsTestMenu::onGainFocus()
+void cVisualEffectsTestMenu::onGainFocus(cMenuSys* menuSys)
 {
-    return cMenu_onGainFocus(this);
+    cMenu::onGainFocus(menuSys);
 }
 #endif
 
@@ -3066,13 +2748,11 @@ void* cVisualEffectsTestMenu::onGainFocus()
 INCLUDE_ASM("main/debugmenu", cVisualEffectsTestMenu_onLoseFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Takes focus away from the "Visual Effects Test Menu" debug menu through the base cMenu_onLoseFocus().
- *
- * @return no meaningful value (cMenu_onLoseFocus() returns nothing)
+ * Takes focus away from the "Visual Effects Test Menu" debug menu: the base cMenu::onLoseFocus.
  */
-void* cVisualEffectsTestMenu::onLoseFocus()
+void cVisualEffectsTestMenu::onLoseFocus()
 {
-    return cMenu_onLoseFocus(this);
+    cMenu::onLoseFocus();
 }
 #endif
 
@@ -3117,16 +2797,15 @@ extern "C" void cPlantsMenu__cPlantsMenu(cPlantsMenu* self, int flags)
 INCLUDE_ASM("main/debugmenu", cPlantsMenu_onGainFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Gives the "Plants Menu" debug menu focus through the base cMenu_onGainFocus().
+ * Gives the "Plants Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
  *
- * The "Visual Effects Main Menu" debug menu lists it as "Plants". Only @p self is declared; the cMenuSys pointer
- * the caller passes second reaches cMenu_onGainFocus() unchanged in its register.
+ * The "Visual Effects Main Menu" debug menu lists it as "Plants".
  *
- * @return no meaningful value (cMenu_onGainFocus() returns nothing)
+ * @param menuSys  the menu system taking this menu
  */
-void* cPlantsMenu::onGainFocus()
+void cPlantsMenu::onGainFocus(cMenuSys* menuSys)
 {
-    return cMenu_onGainFocus(this);
+    cMenu::onGainFocus(menuSys);
 }
 #endif
 
@@ -3134,13 +2813,11 @@ void* cPlantsMenu::onGainFocus()
 INCLUDE_ASM("main/debugmenu", cPlantsMenu_onLoseFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Takes focus away from the "Plants Menu" debug menu through the base cMenu_onLoseFocus().
- *
- * @return no meaningful value (cMenu_onLoseFocus() returns nothing)
+ * Takes focus away from the "Plants Menu" debug menu: the base cMenu::onLoseFocus.
  */
-void* cPlantsMenu::onLoseFocus()
+void cPlantsMenu::onLoseFocus()
 {
-    return cMenu_onLoseFocus(this);
+    cMenu::onLoseFocus();
 }
 #endif
 
@@ -3148,16 +2825,15 @@ void* cPlantsMenu::onLoseFocus()
 INCLUDE_ASM("main/debugmenu", cLightGlowMenu_onGainFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Gives the "Light Glow Menu" debug menu focus through the base cMenu_onGainFocus().
+ * Gives the "Light Glow Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
  *
- * The "Visual Effects Main Menu" debug menu lists it as "Light Glow". Only @p self is declared; the cMenuSys
- * pointer the caller passes second reaches cMenu_onGainFocus() unchanged in its register.
+ * The "Visual Effects Main Menu" debug menu lists it as "Light Glow".
  *
- * @return no meaningful value (cMenu_onGainFocus() returns nothing)
+ * @param menuSys  the menu system taking this menu
  */
-void* cLightGlowMenu::onGainFocus()
+void cLightGlowMenu::onGainFocus(cMenuSys* menuSys)
 {
-    return cMenu_onGainFocus(this);
+    cMenu::onGainFocus(menuSys);
 }
 #endif
 
@@ -3165,13 +2841,11 @@ void* cLightGlowMenu::onGainFocus()
 INCLUDE_ASM("main/debugmenu", cLightGlowMenu_onLoseFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Takes focus away from the "Light Glow Menu" debug menu through the base cMenu_onLoseFocus().
- *
- * @return no meaningful value (cMenu_onLoseFocus() returns nothing)
+ * Takes focus away from the "Light Glow Menu" debug menu: the base cMenu::onLoseFocus.
  */
-void* cLightGlowMenu::onLoseFocus()
+void cLightGlowMenu::onLoseFocus()
 {
-    return cMenu_onLoseFocus(this);
+    cMenu::onLoseFocus();
 }
 #endif
 
@@ -3179,16 +2853,15 @@ void* cLightGlowMenu::onLoseFocus()
 INCLUDE_ASM("main/debugmenu", cDepthFogMenu_onGainFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Gives the "Depth Fog Menu" debug menu focus through the base cMenu_onGainFocus().
+ * Gives the "Depth Fog Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
  *
- * The "Visual Effects Main Menu" debug menu lists it as "Depth Fog". Only @p self is declared; the cMenuSys
- * pointer the caller passes second reaches cMenu_onGainFocus() unchanged in its register.
+ * The "Visual Effects Main Menu" debug menu lists it as "Depth Fog".
  *
- * @return no meaningful value (cMenu_onGainFocus() returns nothing)
+ * @param menuSys  the menu system taking this menu
  */
-void* cDepthFogMenu::onGainFocus()
+void cDepthFogMenu::onGainFocus(cMenuSys* menuSys)
 {
-    return cMenu_onGainFocus(this);
+    cMenu::onGainFocus(menuSys);
 }
 #endif
 
@@ -3196,13 +2869,11 @@ void* cDepthFogMenu::onGainFocus()
 INCLUDE_ASM("main/debugmenu", cDepthFogMenu_onLoseFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Takes focus away from the "Depth Fog Menu" debug menu through the base cMenu_onLoseFocus().
- *
- * @return no meaningful value (cMenu_onLoseFocus() returns nothing)
+ * Takes focus away from the "Depth Fog Menu" debug menu: the base cMenu::onLoseFocus.
  */
-void* cDepthFogMenu::onLoseFocus()
+void cDepthFogMenu::onLoseFocus()
 {
-    return cMenu_onLoseFocus(this);
+    cMenu::onLoseFocus();
 }
 #endif
 
@@ -3238,16 +2909,15 @@ extern "C" void cHeightFogMenu__cHeightFogMenu(cHeightFogMenu* self, int flags)
 INCLUDE_ASM("main/debugmenu", cHeightFogMenu_onGainFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Gives the "Height Fog Menu" debug menu focus through the base cMenu_onGainFocus().
+ * Gives the "Height Fog Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
  *
- * The "Visual Effects Main Menu" debug menu lists it as "Height Fog". Only @p self is declared; the cMenuSys
- * pointer the caller passes second reaches cMenu_onGainFocus() unchanged in its register.
+ * The "Visual Effects Main Menu" debug menu lists it as "Height Fog".
  *
- * @return no meaningful value (cMenu_onGainFocus() returns nothing)
+ * @param menuSys  the menu system taking this menu
  */
-void* cHeightFogMenu::onGainFocus()
+void cHeightFogMenu::onGainFocus(cMenuSys* menuSys)
 {
-    return cMenu_onGainFocus(this);
+    cMenu::onGainFocus(menuSys);
 }
 #endif
 
@@ -3255,13 +2925,11 @@ void* cHeightFogMenu::onGainFocus()
 INCLUDE_ASM("main/debugmenu", cHeightFogMenu_onLoseFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Takes focus away from the "Height Fog Menu" debug menu through the base cMenu_onLoseFocus().
- *
- * @return no meaningful value (cMenu_onLoseFocus() returns nothing)
+ * Takes focus away from the "Height Fog Menu" debug menu: the base cMenu::onLoseFocus.
  */
-void* cHeightFogMenu::onLoseFocus()
+void cHeightFogMenu::onLoseFocus()
 {
-    return cMenu_onLoseFocus(this);
+    cMenu::onLoseFocus();
 }
 #endif
 
@@ -3305,16 +2973,15 @@ extern "C" void cDetailSystemMenu__cDetailSystemMenu(cDetailSystemMenu* self, in
 INCLUDE_ASM("main/debugmenu", cDetailSystemMenu_onGainFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Gives the "Detail System Menu" debug menu focus through the base cMenu_onGainFocus().
+ * Gives the "Detail System Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
  *
- * The "Visual Effects Main Menu" debug menu lists it as "Detail System". Only @p self is declared; the cMenuSys
- * pointer the caller passes second reaches cMenu_onGainFocus() unchanged in its register.
+ * The "Visual Effects Main Menu" debug menu lists it as "Detail System".
  *
- * @return no meaningful value (cMenu_onGainFocus() returns nothing)
+ * @param menuSys  the menu system taking this menu
  */
-void* cDetailSystemMenu::onGainFocus()
+void cDetailSystemMenu::onGainFocus(cMenuSys* menuSys)
 {
-    return cMenu_onGainFocus(this);
+    cMenu::onGainFocus(menuSys);
 }
 #endif
 
@@ -3322,13 +2989,11 @@ void* cDetailSystemMenu::onGainFocus()
 INCLUDE_ASM("main/debugmenu", cDetailSystemMenu_onLoseFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Takes focus away from the "Detail System Menu" debug menu through the base cMenu_onLoseFocus().
- *
- * @return no meaningful value (cMenu_onLoseFocus() returns nothing)
+ * Takes focus away from the "Detail System Menu" debug menu: the base cMenu::onLoseFocus.
  */
-void* cDetailSystemMenu::onLoseFocus()
+void cDetailSystemMenu::onLoseFocus()
 {
-    return cMenu_onLoseFocus(this);
+    cMenu::onLoseFocus();
 }
 #endif
 
@@ -3370,16 +3035,13 @@ extern "C" void cShellRendererMenu__cShellRendererMenu(cShellRendererMenu* self,
 INCLUDE_ASM("main/debugmenu", cShellRendererMenu_onGainFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Gives the "Shell Renderer Menu" debug menu focus through the base cMenu_onGainFocus().
+ * Gives the "Shell Renderer Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
  *
- * Only @p self is declared; the cMenuSys pointer the caller passes second reaches cMenu_onGainFocus() unchanged
- * in its register.
- *
- * @return no meaningful value (cMenu_onGainFocus() returns nothing)
+ * @param menuSys  the menu system taking this menu
  */
-void* cShellRendererMenu::onGainFocus()
+void cShellRendererMenu::onGainFocus(cMenuSys* menuSys)
 {
-    return cMenu_onGainFocus(this);
+    cMenu::onGainFocus(menuSys);
 }
 #endif
 
@@ -3387,13 +3049,11 @@ void* cShellRendererMenu::onGainFocus()
 INCLUDE_ASM("main/debugmenu", cShellRendererMenu_onLoseFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Takes focus away from the "Shell Renderer Menu" debug menu through the base cMenu_onLoseFocus().
- *
- * @return no meaningful value (cMenu_onLoseFocus() returns nothing)
+ * Takes focus away from the "Shell Renderer Menu" debug menu: the base cMenu::onLoseFocus.
  */
-void* cShellRendererMenu::onLoseFocus()
+void cShellRendererMenu::onLoseFocus()
 {
-    return cMenu_onLoseFocus(this);
+    cMenu::onLoseFocus();
 }
 #endif
 
@@ -3401,16 +3061,15 @@ void* cShellRendererMenu::onLoseFocus()
 INCLUDE_ASM("main/debugmenu", cScreenTintMenu_onGainFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Gives the "Screen Tint Menu" debug menu focus through the base cMenu_onGainFocus().
+ * Gives the "Screen Tint Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
  *
- * The "Visual Effects Main Menu" debug menu lists it as "Screen Tint". Only @p self is declared; the cMenuSys
- * pointer the caller passes second reaches cMenu_onGainFocus() unchanged in its register.
+ * The "Visual Effects Main Menu" debug menu lists it as "Screen Tint".
  *
- * @return no meaningful value (cMenu_onGainFocus() returns nothing)
+ * @param menuSys  the menu system taking this menu
  */
-void* cScreenTintMenu::onGainFocus()
+void cScreenTintMenu::onGainFocus(cMenuSys* menuSys)
 {
-    return cMenu_onGainFocus(this);
+    cMenu::onGainFocus(menuSys);
 }
 #endif
 
@@ -3418,13 +3077,11 @@ void* cScreenTintMenu::onGainFocus()
 INCLUDE_ASM("main/debugmenu", cScreenTintMenu_onLoseFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Takes focus away from the "Screen Tint Menu" debug menu through the base cMenu_onLoseFocus().
- *
- * @return no meaningful value (cMenu_onLoseFocus() returns nothing)
+ * Takes focus away from the "Screen Tint Menu" debug menu: the base cMenu::onLoseFocus.
  */
-void* cScreenTintMenu::onLoseFocus()
+void cScreenTintMenu::onLoseFocus()
 {
-    return cMenu_onLoseFocus(this);
+    cMenu::onLoseFocus();
 }
 #endif
 
@@ -3466,16 +3123,15 @@ extern "C" void cShadowMenu__cShadowMenu(cShadowMenu* self, int flags)
 INCLUDE_ASM("main/debugmenu", cShadowMenu_onGainFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Gives the "Shadow Menu" debug menu focus through the base cMenu_onGainFocus().
+ * Gives the "Shadow Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
  *
- * The "Visual Effects Main Menu" debug menu lists it as "Shadow". Only @p self is declared; the cMenuSys pointer
- * the caller passes second reaches cMenu_onGainFocus() unchanged in its register.
+ * The "Visual Effects Main Menu" debug menu lists it as "Shadow".
  *
- * @return no meaningful value (cMenu_onGainFocus() returns nothing)
+ * @param menuSys  the menu system taking this menu
  */
-void* cShadowMenu::onGainFocus()
+void cShadowMenu::onGainFocus(cMenuSys* menuSys)
 {
-    return cMenu_onGainFocus(this);
+    cMenu::onGainFocus(menuSys);
 }
 #endif
 
@@ -3483,13 +3139,11 @@ void* cShadowMenu::onGainFocus()
 INCLUDE_ASM("main/debugmenu", cShadowMenu_onLoseFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Takes focus away from the "Shadow Menu" debug menu through the base cMenu_onLoseFocus().
- *
- * @return no meaningful value (cMenu_onLoseFocus() returns nothing)
+ * Takes focus away from the "Shadow Menu" debug menu: the base cMenu::onLoseFocus.
  */
-void* cShadowMenu::onLoseFocus()
+void cShadowMenu::onLoseFocus()
 {
-    return cMenu_onLoseFocus(this);
+    cMenu::onLoseFocus();
 }
 #endif
 
@@ -3529,16 +3183,15 @@ extern "C" void cSnowSurfaceMenu__cSnowSurfaceMenu(cSnowSurfaceMenu* self, int f
 INCLUDE_ASM("main/debugmenu", cSnowSurfaceMenu_onGainFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Gives the "Snow Surface Menu" debug menu focus through the base cMenu_onGainFocus().
+ * Gives the "Snow Surface Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
  *
- * The "Visual Effects Main Menu" debug menu lists it as "Snow Surface". Only @p self is declared; the cMenuSys
- * pointer the caller passes second reaches cMenu_onGainFocus() unchanged in its register.
+ * The "Visual Effects Main Menu" debug menu lists it as "Snow Surface".
  *
- * @return no meaningful value (cMenu_onGainFocus() returns nothing)
+ * @param menuSys  the menu system taking this menu
  */
-void* cSnowSurfaceMenu::onGainFocus()
+void cSnowSurfaceMenu::onGainFocus(cMenuSys* menuSys)
 {
-    return cMenu_onGainFocus(this);
+    cMenu::onGainFocus(menuSys);
 }
 #endif
 
@@ -3546,13 +3199,11 @@ void* cSnowSurfaceMenu::onGainFocus()
 INCLUDE_ASM("main/debugmenu", cSnowSurfaceMenu_onLoseFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Takes focus away from the "Snow Surface Menu" debug menu through the base cMenu_onLoseFocus().
- *
- * @return no meaningful value (cMenu_onLoseFocus() returns nothing)
+ * Takes focus away from the "Snow Surface Menu" debug menu: the base cMenu::onLoseFocus.
  */
-void* cSnowSurfaceMenu::onLoseFocus()
+void cSnowSurfaceMenu::onLoseFocus()
 {
-    return cMenu_onLoseFocus(this);
+    cMenu::onLoseFocus();
 }
 #endif
 
@@ -3560,16 +3211,15 @@ void* cSnowSurfaceMenu::onLoseFocus()
 INCLUDE_ASM("main/debugmenu", cBoardTrailMenu_onGainFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Gives the "Board Trail Menu" debug menu focus through the base cMenu_onGainFocus().
+ * Gives the "Board Trail Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
  *
- * The "Visual Effects Main Menu" debug menu lists it as "Board Trail". Only @p self is declared; the cMenuSys
- * pointer the caller passes second reaches cMenu_onGainFocus() unchanged in its register.
+ * The "Visual Effects Main Menu" debug menu lists it as "Board Trail".
  *
- * @return no meaningful value (cMenu_onGainFocus() returns nothing)
+ * @param menuSys  the menu system taking this menu
  */
-void* cBoardTrailMenu::onGainFocus()
+void cBoardTrailMenu::onGainFocus(cMenuSys* menuSys)
 {
-    return cMenu_onGainFocus(this);
+    cMenu::onGainFocus(menuSys);
 }
 #endif
 
@@ -3577,13 +3227,11 @@ void* cBoardTrailMenu::onGainFocus()
 INCLUDE_ASM("main/debugmenu", cBoardTrailMenu_onLoseFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Takes focus away from the "Board Trail Menu" debug menu through the base cMenu_onLoseFocus().
- *
- * @return no meaningful value (cMenu_onLoseFocus() returns nothing)
+ * Takes focus away from the "Board Trail Menu" debug menu: the base cMenu::onLoseFocus.
  */
-void* cBoardTrailMenu::onLoseFocus()
+void cBoardTrailMenu::onLoseFocus()
 {
-    return cMenu_onLoseFocus(this);
+    cMenu::onLoseFocus();
 }
 #endif
 
@@ -3618,16 +3266,15 @@ extern "C" void cFlagsMenu__cFlagsMenu(cFlagsMenu* self, int flags)
 INCLUDE_ASM("main/debugmenu", cFlagsMenu_onGainFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Gives the "Flags Menu" debug menu focus through the base cMenu_onGainFocus().
+ * Gives the "Flags Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
  *
- * The "Visual Effects Main Menu" debug menu lists it as "Flags". Only @p self is declared; the cMenuSys pointer
- * the caller passes second reaches cMenu_onGainFocus() unchanged in its register.
+ * The "Visual Effects Main Menu" debug menu lists it as "Flags".
  *
- * @return no meaningful value (cMenu_onGainFocus() returns nothing)
+ * @param menuSys  the menu system taking this menu
  */
-void* cFlagsMenu::onGainFocus()
+void cFlagsMenu::onGainFocus(cMenuSys* menuSys)
 {
-    return cMenu_onGainFocus(this);
+    cMenu::onGainFocus(menuSys);
 }
 #endif
 
@@ -3635,13 +3282,11 @@ void* cFlagsMenu::onGainFocus()
 INCLUDE_ASM("main/debugmenu", cFlagsMenu_onLoseFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Takes focus away from the "Flags Menu" debug menu through the base cMenu_onLoseFocus().
- *
- * @return no meaningful value (cMenu_onLoseFocus() returns nothing)
+ * Takes focus away from the "Flags Menu" debug menu: the base cMenu::onLoseFocus.
  */
-void* cFlagsMenu::onLoseFocus()
+void cFlagsMenu::onLoseFocus()
 {
-    return cMenu_onLoseFocus(this);
+    cMenu::onLoseFocus();
 }
 #endif
 
@@ -3649,16 +3294,15 @@ void* cFlagsMenu::onLoseFocus()
 INCLUDE_ASM("main/debugmenu", cPowerUpFXTogglesMenu_onGainFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Gives the "PowerUpFXToggles Menu" debug menu focus through the base cMenu_onGainFocus().
+ * Gives the "PowerUpFXToggles Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
  *
- * The "Visual Effects Main Menu" debug menu lists it as "Power Up Effects Toggles". Only @p self is declared;
- * the cMenuSys pointer the caller passes second reaches cMenu_onGainFocus() unchanged in its register.
+ * The "Visual Effects Main Menu" debug menu lists it as "Power Up Effects Toggles".
  *
- * @return no meaningful value (cMenu_onGainFocus() returns nothing)
+ * @param menuSys  the menu system taking this menu
  */
-void* cPowerUpFXTogglesMenu::onGainFocus()
+void cPowerUpFXTogglesMenu::onGainFocus(cMenuSys* menuSys)
 {
-    return cMenu_onGainFocus(this);
+    cMenu::onGainFocus(menuSys);
 }
 #endif
 
@@ -3666,13 +3310,11 @@ void* cPowerUpFXTogglesMenu::onGainFocus()
 INCLUDE_ASM("main/debugmenu", cPowerUpFXTogglesMenu_onLoseFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Takes focus away from the "PowerUpFXToggles Menu" debug menu through the base cMenu_onLoseFocus().
- *
- * @return no meaningful value (cMenu_onLoseFocus() returns nothing)
+ * Takes focus away from the "PowerUpFXToggles Menu" debug menu: the base cMenu::onLoseFocus.
  */
-void* cPowerUpFXTogglesMenu::onLoseFocus()
+void cPowerUpFXTogglesMenu::onLoseFocus()
 {
-    return cMenu_onLoseFocus(this);
+    cMenu::onLoseFocus();
 }
 #endif
 
@@ -3680,16 +3322,15 @@ void* cPowerUpFXTogglesMenu::onLoseFocus()
 INCLUDE_ASM("main/debugmenu", cSnowfallTogglesMenu_onGainFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Gives the "Snowfall Toggles" debug menu focus through the base cMenu_onGainFocus().
+ * Gives the "Snowfall Toggles" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
  *
- * The "Visual Effects Main Menu" debug menu lists it as "Snowfall Test Effects". Only @p self is declared; the
- * cMenuSys pointer the caller passes second reaches cMenu_onGainFocus() unchanged in its register.
+ * The "Visual Effects Main Menu" debug menu lists it as "Snowfall Test Effects".
  *
- * @return no meaningful value (cMenu_onGainFocus() returns nothing)
+ * @param menuSys  the menu system taking this menu
  */
-void* cSnowfallTogglesMenu::onGainFocus()
+void cSnowfallTogglesMenu::onGainFocus(cMenuSys* menuSys)
 {
-    return cMenu_onGainFocus(this);
+    cMenu::onGainFocus(menuSys);
 }
 #endif
 
@@ -3697,13 +3338,11 @@ void* cSnowfallTogglesMenu::onGainFocus()
 INCLUDE_ASM("main/debugmenu", cSnowfallTogglesMenu_onLoseFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Takes focus away from the "Snowfall Toggles" debug menu through the base cMenu_onLoseFocus().
- *
- * @return no meaningful value (cMenu_onLoseFocus() returns nothing)
+ * Takes focus away from the "Snowfall Toggles" debug menu: the base cMenu::onLoseFocus.
  */
-void* cSnowfallTogglesMenu::onLoseFocus()
+void cSnowfallTogglesMenu::onLoseFocus()
 {
-    return cMenu_onLoseFocus(this);
+    cMenu::onLoseFocus();
 }
 #endif
 
@@ -3711,13 +3350,13 @@ void* cSnowfallTogglesMenu::onLoseFocus()
 INCLUDE_ASM("main/debugmenu", cSplashTogglesMenu_onGainFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Gives the splash toggles menu focus using the base cMenu_onGainFocus().
+ * Gives the splash toggles menu focus: the base cMenu::onGainFocus with @p menuSys.
  *
- * @return no meaningful value (cMenu_onGainFocus() returns nothing)
+ * @param menuSys  the menu system taking this menu
  */
-void* cSplashTogglesMenu::onGainFocus()
+void cSplashTogglesMenu::onGainFocus(cMenuSys* menuSys)
 {
-    return cMenu_onGainFocus(this);
+    cMenu::onGainFocus(menuSys);
 }
 #endif
 
@@ -3725,13 +3364,11 @@ void* cSplashTogglesMenu::onGainFocus()
 INCLUDE_ASM("main/debugmenu", cSplashTogglesMenu_onLoseFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Removes focus from the splash toggles menu using the base cMenu_onLoseFocus().
- *
- * @return no meaningful value (cMenu_onLoseFocus() returns nothing)
+ * Takes focus away from the splash toggles menu: the base cMenu::onLoseFocus.
  */
-void* cSplashTogglesMenu::onLoseFocus()
+void cSplashTogglesMenu::onLoseFocus()
 {
-    return cMenu_onLoseFocus(this);
+    cMenu::onLoseFocus();
 }
 #endif
 
@@ -3767,16 +3404,15 @@ extern "C" void cTubeMenu__cTubeMenu(cTubeMenu* self, int flags)
 INCLUDE_ASM("main/debugmenu", cTubeMenu_onGainFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Gives the "Tube Menu" debug menu focus through the base cMenu_onGainFocus().
+ * Gives the "Tube Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
  *
- * The "Visual Effects Main Menu" debug menu lists it as "Tube Effects". Only @p self is declared; the cMenuSys
- * pointer the caller passes second reaches cMenu_onGainFocus() unchanged in its register.
+ * The "Visual Effects Main Menu" debug menu lists it as "Tube Effects".
  *
- * @return no meaningful value (cMenu_onGainFocus() returns nothing)
+ * @param menuSys  the menu system taking this menu
  */
-void* cTubeMenu::onGainFocus()
+void cTubeMenu::onGainFocus(cMenuSys* menuSys)
 {
-    return cMenu_onGainFocus(this);
+    cMenu::onGainFocus(menuSys);
 }
 #endif
 
@@ -3784,13 +3420,11 @@ void* cTubeMenu::onGainFocus()
 INCLUDE_ASM("main/debugmenu", cTubeMenu_onLoseFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Takes focus away from the "Tube Menu" debug menu through the base cMenu_onLoseFocus().
- *
- * @return no meaningful value (cMenu_onLoseFocus() returns nothing)
+ * Takes focus away from the "Tube Menu" debug menu: the base cMenu::onLoseFocus.
  */
-void* cTubeMenu::onLoseFocus()
+void cTubeMenu::onLoseFocus()
 {
-    return cMenu_onLoseFocus(this);
+    cMenu::onLoseFocus();
 }
 #endif
 
@@ -3798,16 +3432,15 @@ void* cTubeMenu::onLoseFocus()
 INCLUDE_ASM("main/debugmenu", cPathArrowMenu_onGainFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Gives the "PathArrow Menu" debug menu focus through the base cMenu_onGainFocus().
+ * Gives the "PathArrow Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
  *
- * The "Visual Effects Main Menu" debug menu lists it as "Path Arrow Effects". Only @p self is declared; the
- * cMenuSys pointer the caller passes second reaches cMenu_onGainFocus() unchanged in its register.
+ * The "Visual Effects Main Menu" debug menu lists it as "Path Arrow Effects".
  *
- * @return no meaningful value (cMenu_onGainFocus() returns nothing)
+ * @param menuSys  the menu system taking this menu
  */
-void* cPathArrowMenu::onGainFocus()
+void cPathArrowMenu::onGainFocus(cMenuSys* menuSys)
 {
-    return cMenu_onGainFocus(this);
+    cMenu::onGainFocus(menuSys);
 }
 #endif
 
@@ -3815,13 +3448,11 @@ void* cPathArrowMenu::onGainFocus()
 INCLUDE_ASM("main/debugmenu", cPathArrowMenu_onLoseFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Takes focus away from the "PathArrow Menu" debug menu through the base cMenu_onLoseFocus().
- *
- * @return no meaningful value (cMenu_onLoseFocus() returns nothing)
+ * Takes focus away from the "PathArrow Menu" debug menu: the base cMenu::onLoseFocus.
  */
-void* cPathArrowMenu::onLoseFocus()
+void cPathArrowMenu::onLoseFocus()
 {
-    return cMenu_onLoseFocus(this);
+    cMenu::onLoseFocus();
 }
 #endif
 
@@ -3866,16 +3497,6 @@ void* func_002501C8(void* self)
 //100%
 INCLUDE_ASM("main/debugmenu", cAvalancheMenu_cAvalancheMenu);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-struct cNullMenuItem;
-struct cSpaceMenuItem;
-void* cMenu_cMenu(void* self);
-cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text);
-cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text);
-extern "C" void* cIntMenuItem_cIntMenuItem(void* self, int a1, void* var, int a3, int a4, void* text);
-void* cFloatMenuItem_ctor(void* self, int a1, void* var, float lo, float hi, void* text) __asm__("cFloatMenuItem_cFloatMenuItem");
-extern "C" void cMenu_addItem(void* menu, void* item, int index);
-extern void* cAvalancheMenu_vtbl[];
 extern char str_Avalanche_Menu[];
 extern char str_Brightness[];
 extern char str_Use_Light_Map_Colour[];
@@ -3946,114 +3567,96 @@ extern float cAvalanche_m_Seed;
  * Builds the "Avalanche Menu" debug menu: a title, a spacer and 32 items for the avalanche effect: enable,
  * recalc, save and load, trigger, update step, bounce and velocity scales, particle count, size, colour
  * scales and seed.
- *
- * @return @p self
  */
-extern "C" void* cAvalancheMenu_cAvalancheMenu(cAvalancheMenu* self)
+cAvalancheMenu::cAvalancheMenu()
+    : TitleItem(str_Avalanche_Menu), SpaceItem(40), EnableItem(0, &cAvalanche_m_Enable, 0, 1, str_Enable_b),
+      RecalcItem(1, &cAvalanche_m_Recalc, -1, 1, str_Recalc),
+      BrightnessItem(2, &cAvalanche_m_Brightness, 0.0f, 4.0f, str_Brightness),
+      UseLightMapColourItem(3, &cAvalanche_m_UseLightMapColour, 0, 1, str_Use_Light_Map_Colour),
+      UseEndColourItem(4, &cAvalanche_m_UseEndColour, 0, 1, str_Use_End_Colour),
+      SquareLerpItem(5, &cAvalanche_m_SquareLerp, 0, 1, str_Square_Lerp_Value),
+      SaveItem(6, &cAvalanche_m_Save, 0, 1, str_Save), LoadItem(7, &cAvalanche_m_Load, 0, 1, str_Load),
+      MinImpactVelocityItem(8, &cAvalanche_m_MinImpactVelocity, 0.0f, 120.0f, str_Min_Impact_Velocity),
+      RenderEmittersItem(9, &cAvalanche_m_RenderEmitters, 0, 1, str_Render_Emitters),
+      RenderLinesItem(10, &cAvalanche_m_RenderLines, 0, 0x3F, str_Render_N_Lines),
+      TriggerItem(11, &cAvalanche_m_Trigger, -1, 1, str_Trigger_Avalanche),
+      UpdateItem(0xC, &cAvalanche_m_Update, -1, 1, str_Update),
+      UpdateTimeStepItem(13, &cAvalanche_m_UpdateTimeStep, 0.0f, 1.0f, str_Update_Time_Step),
+      RotationalVelocityScaleItem(0xE, &cAvalanche_m_RotationalVelocityScale, 0.0f, 1000.0f,
+          str_Rotational_Velocity_Scale),
+      RandomBounceChanceItem(0xF, &cAvalanche_m_RandomBounceChance, 0.0f, 1.0f, str_Random_Bounce_Chance),
+      RandomBounceVelocityScaleXYItem(0x10, &cAvalanche_m_RandomBounceVelocityScaleXY, 0.0f, 1000.0f,
+          str_Random_Bounce_Velocity_Scale_XY),
+      RandomBounceVelocityScaleZItem(17, &cAvalanche_m_RandomBounceVelocityScaleZ, 0.0f, 1000.0f,
+          str_Random_Bounce_Velocity_Scale_Z),
+      RandomBounceVelocityScaleItem(18, &cAvalanche_m_RandomBounceVelocityScale, 1.0f, 1000.0f,
+          str_Random_Bounce_Velocity_Scale),
+      AvalancheIdItem(19, &cAvalanche_m_AvalancheId, 0, 1000, str_Avalanche_Id),
+      GravityItem(20, &cAvalanche_m_Gravity, 0.0f, 127.0f, str_Gravity),
+      VelocityDampingItem(21, &cAvalanche_m_VelocityDamping, 0.0f, 1.0f, str_Velocity_Damping),
+      NormalVelocityScaleItem(22, &cAvalanche_m_NormalVelocityScale, 0.0f, 1.0f, str_Normal_Velocity_Scale),
+      ForwardVelocityScaleItem(23, &cAvalanche_m_ForwardVelocityScale, 0.0f, 1.0f, str_Forward_Velocity_Scale),
+      NormalToForwardScaleItem(0x18, &cAvalanche_m_NormalToForwardScale, 0.0f, 1.0f, str_Normal_To_Forward_Scale),
+      MaxVelocityItem(25, &cAvalanche_m_MaxVelocity, 1.0f, 119.0f, str_Max_Velocity),
+      DampingItem(26, &cAvalanche_m_Damping, 0.0f, 1.0f, str_Damping),
+      NumParticlesItem(27, &cAvalanche_m_NumParticles, 1, 0x400, str_Num_Particles),
+      DefaultSizeItem(0x1C, &cAvalanche_m_DefaultSize, 1.0f, 1000.0f, str_Default_Size),
+      PatchColourScaleItem(29, &cAvalanche_m_PatchColourScale, 0.0f, 10.0f, str_Patch_Colour_Scale),
+      PatchColourScale2Item(0x1E, &cAvalanche_m_PatchColourScale2, 0.0f, 10.0f, str_Patch_Colour_Scale_2),
+      SeedItem(0x1F, &cAvalanche_m_Seed, -1.0f, 1000.0f, str_Seed_b)
 {
-    cMenu_cMenu(self);
-    self->mVtbl = cAvalancheMenu_vtbl;
-    cNullMenuItem_cNullMenuItem((cNullMenuItem*)(&self->TitleItem), str_Avalanche_Menu);
-    cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)(&self->SpaceItem), (void*)40);
-    cIntMenuItem_cIntMenuItem(&self->EnableItem, 0, &cAvalanche_m_Enable, 0, 1, str_Enable_b);
-    cIntMenuItem_cIntMenuItem(&self->RecalcItem, 1, &cAvalanche_m_Recalc, -1, 1, str_Recalc);
-    cFloatMenuItem_ctor(&self->BrightnessItem, 2, &cAvalanche_m_Brightness, 0.0f, 4.0f, str_Brightness);
-    cIntMenuItem_cIntMenuItem(&self->UseLightMapColourItem, 3, &cAvalanche_m_UseLightMapColour, 0, 1, str_Use_Light_Map_Colour);
-    cIntMenuItem_cIntMenuItem(&self->UseEndColourItem, 4, &cAvalanche_m_UseEndColour, 0, 1, str_Use_End_Colour);
-    cIntMenuItem_cIntMenuItem(&self->SquareLerpItem, 5, &cAvalanche_m_SquareLerp, 0, 1, str_Square_Lerp_Value);
-    cIntMenuItem_cIntMenuItem(&self->SaveItem, 6, &cAvalanche_m_Save, 0, 1, str_Save);
-    cIntMenuItem_cIntMenuItem(&self->LoadItem, 7, &cAvalanche_m_Load, 0, 1, str_Load);
-    cFloatMenuItem_ctor(&self->MinImpactVelocityItem, 8, &cAvalanche_m_MinImpactVelocity, 0.0f, 120.0f, str_Min_Impact_Velocity);
-    cIntMenuItem_cIntMenuItem(&self->RenderEmittersItem, 9, &cAvalanche_m_RenderEmitters, 0, 1, str_Render_Emitters);
-    cIntMenuItem_cIntMenuItem(&self->RenderLinesItem, 10, &cAvalanche_m_RenderLines, 0, 0x3F, str_Render_N_Lines);
-    cIntMenuItem_cIntMenuItem(&self->TriggerItem, 11, &cAvalanche_m_Trigger, -1, 1, str_Trigger_Avalanche);
-    cIntMenuItem_cIntMenuItem(&self->UpdateItem, 0xC, &cAvalanche_m_Update, -1, 1, str_Update);
-    cFloatMenuItem_ctor(&self->UpdateTimeStepItem, 13, &cAvalanche_m_UpdateTimeStep, 0.0f, 1.0f, str_Update_Time_Step);
-    cFloatMenuItem_ctor(&self->RotationalVelocityScaleItem, 0xE, &cAvalanche_m_RotationalVelocityScale, 0.0f, 1000.0f, str_Rotational_Velocity_Scale);
-    cFloatMenuItem_ctor(&self->RandomBounceChanceItem, 0xF, &cAvalanche_m_RandomBounceChance, 0.0f, 1.0f, str_Random_Bounce_Chance);
-    cFloatMenuItem_ctor(&self->RandomBounceVelocityScaleXYItem, 0x10, &cAvalanche_m_RandomBounceVelocityScaleXY, 0.0f, 1000.0f, str_Random_Bounce_Velocity_Scale_XY);
-    cFloatMenuItem_ctor(&self->RandomBounceVelocityScaleZItem, 17, &cAvalanche_m_RandomBounceVelocityScaleZ, 0.0f, 1000.0f, str_Random_Bounce_Velocity_Scale_Z);
-    cFloatMenuItem_ctor(&self->RandomBounceVelocityScaleItem, 18, &cAvalanche_m_RandomBounceVelocityScale, 1.0f, 1000.0f, str_Random_Bounce_Velocity_Scale);
-    cIntMenuItem_cIntMenuItem(&self->AvalancheIdItem, 19, &cAvalanche_m_AvalancheId, 0, 1000, str_Avalanche_Id);
-    cFloatMenuItem_ctor(&self->GravityItem, 20, &cAvalanche_m_Gravity, 0.0f, 127.0f, str_Gravity);
-    cFloatMenuItem_ctor(&self->VelocityDampingItem, 21, &cAvalanche_m_VelocityDamping, 0.0f, 1.0f, str_Velocity_Damping);
-    cFloatMenuItem_ctor(&self->NormalVelocityScaleItem, 22, &cAvalanche_m_NormalVelocityScale, 0.0f, 1.0f, str_Normal_Velocity_Scale);
-    cFloatMenuItem_ctor(&self->ForwardVelocityScaleItem, 23, &cAvalanche_m_ForwardVelocityScale, 0.0f, 1.0f, str_Forward_Velocity_Scale);
-    cFloatMenuItem_ctor(&self->NormalToForwardScaleItem, 0x18, &cAvalanche_m_NormalToForwardScale, 0.0f, 1.0f, str_Normal_To_Forward_Scale);
-    cFloatMenuItem_ctor(&self->MaxVelocityItem, 25, &cAvalanche_m_MaxVelocity, 1.0f, 119.0f, str_Max_Velocity);
-    cFloatMenuItem_ctor(&self->DampingItem, 26, &cAvalanche_m_Damping, 0.0f, 1.0f, str_Damping);
-    cIntMenuItem_cIntMenuItem(&self->NumParticlesItem, 27, &cAvalanche_m_NumParticles, 1, 0x400, str_Num_Particles);
-    cFloatMenuItem_ctor(&self->DefaultSizeItem, 0x1C, &cAvalanche_m_DefaultSize, 1.0f, 1000.0f, str_Default_Size);
-    cFloatMenuItem_ctor(&self->PatchColourScaleItem, 29, &cAvalanche_m_PatchColourScale, 0.0f, 10.0f, str_Patch_Colour_Scale);
-    cFloatMenuItem_ctor(&self->PatchColourScale2Item, 0x1E, &cAvalanche_m_PatchColourScale2, 0.0f, 10.0f, str_Patch_Colour_Scale_2);
-    cFloatMenuItem_ctor(&self->SeedItem, 0x1F, &cAvalanche_m_Seed, -1.0f, 1000.0f, str_Seed_b);
-    cMenu_addItem(self, &self->TitleItem, -1);
-    cMenu_addItem(self, &self->SpaceItem, -1);
-    cMenu_addItem(self, &self->EnableItem, -1);
-    cMenu_addItem(self, &self->RecalcItem, -1);
-    cMenu_addItem(self, &self->BrightnessItem, -1);
-    cMenu_addItem(self, &self->UseLightMapColourItem, -1);
-    cMenu_addItem(self, &self->UseEndColourItem, -1);
-    cMenu_addItem(self, &self->SquareLerpItem, -1);
-    cMenu_addItem(self, &self->SaveItem, -1);
-    cMenu_addItem(self, &self->LoadItem, -1);
-    cMenu_addItem(self, &self->MinImpactVelocityItem, -1);
-    cMenu_addItem(self, &self->RenderEmittersItem, -1);
-    cMenu_addItem(self, &self->RenderLinesItem, -1);
-    cMenu_addItem(self, &self->TriggerItem, -1);
-    cMenu_addItem(self, &self->UpdateItem, -1);
-    cMenu_addItem(self, &self->UpdateTimeStepItem, -1);
-    cMenu_addItem(self, &self->RotationalVelocityScaleItem, -1);
-    cMenu_addItem(self, &self->RandomBounceChanceItem, -1);
-    cMenu_addItem(self, &self->RandomBounceVelocityScaleXYItem, -1);
-    cMenu_addItem(self, &self->RandomBounceVelocityScaleZItem, -1);
-    cMenu_addItem(self, &self->RandomBounceVelocityScaleItem, -1);
-    cMenu_addItem(self, &self->AvalancheIdItem, -1);
-    cMenu_addItem(self, &self->GravityItem, -1);
-    cMenu_addItem(self, &self->VelocityDampingItem, -1);
-    cMenu_addItem(self, &self->NormalVelocityScaleItem, -1);
-    cMenu_addItem(self, &self->ForwardVelocityScaleItem, -1);
-    cMenu_addItem(self, &self->NormalToForwardScaleItem, -1);
-    cMenu_addItem(self, &self->MaxVelocityItem, -1);
-    cMenu_addItem(self, &self->DampingItem, -1);
-    cMenu_addItem(self, &self->NumParticlesItem, -1);
-    cMenu_addItem(self, &self->DefaultSizeItem, -1);
-    cMenu_addItem(self, &self->PatchColourScaleItem, -1);
-    cMenu_addItem(self, &self->PatchColourScale2Item, -1);
-    cMenu_addItem(self, &self->SeedItem, -1);
-    return ((void*)self);
+    addItem(&TitleItem, -1);
+    addItem(&SpaceItem, -1);
+    addItem(&EnableItem, -1);
+    addItem(&RecalcItem, -1);
+    addItem(&BrightnessItem, -1);
+    addItem(&UseLightMapColourItem, -1);
+    addItem(&UseEndColourItem, -1);
+    addItem(&SquareLerpItem, -1);
+    addItem(&SaveItem, -1);
+    addItem(&LoadItem, -1);
+    addItem(&MinImpactVelocityItem, -1);
+    addItem(&RenderEmittersItem, -1);
+    addItem(&RenderLinesItem, -1);
+    addItem(&TriggerItem, -1);
+    addItem(&UpdateItem, -1);
+    addItem(&UpdateTimeStepItem, -1);
+    addItem(&RotationalVelocityScaleItem, -1);
+    addItem(&RandomBounceChanceItem, -1);
+    addItem(&RandomBounceVelocityScaleXYItem, -1);
+    addItem(&RandomBounceVelocityScaleZItem, -1);
+    addItem(&RandomBounceVelocityScaleItem, -1);
+    addItem(&AvalancheIdItem, -1);
+    addItem(&GravityItem, -1);
+    addItem(&VelocityDampingItem, -1);
+    addItem(&NormalVelocityScaleItem, -1);
+    addItem(&ForwardVelocityScaleItem, -1);
+    addItem(&NormalToForwardScaleItem, -1);
+    addItem(&MaxVelocityItem, -1);
+    addItem(&DampingItem, -1);
+    addItem(&NumParticlesItem, -1);
+    addItem(&DefaultSizeItem, -1);
+    addItem(&PatchColourScaleItem, -1);
+    addItem(&PatchColourScale2Item, -1);
+    addItem(&SeedItem, -1);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/debugmenu", cAIVisualEffectsMainMenu_cAIVisualEffectsMainMenu);
 #ifdef SKIP_ASM
-struct cNullMenuItem;
-struct cSpaceMenuItem;
-void* cMenu_cMenu(void* self);
-cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text);
-cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text);
-extern "C" void* cSubMenuItem_cSubMenuItem(void* self, void* a1, void* a2);
-extern "C" void cMenu_addItem(void* menu, void* item, int index);
-extern void* cAIVisualEffectsMainMenu_vtbl[];
 extern char str_AIVisual_Effects_Main_Menu[];
 extern char __AvalancheMenu[];
 extern char str_Avalanche_Effects[];
 
 /**
  * Builds the "AIVisual Effects Main Menu" debug menu, whose only entry opens the avalanche effects menu.
- *
- * @return @p self
  */
-extern "C" void* cAIVisualEffectsMainMenu_cAIVisualEffectsMainMenu(cAIVisualEffectsMainMenu* self)
+cAIVisualEffectsMainMenu::cAIVisualEffectsMainMenu()
+    : TitleItem(str_AIVisual_Effects_Main_Menu), SpaceItem(40),
+      AvalancheItem((cMenu*)__AvalancheMenu, str_Avalanche_Effects)
 {
-    cMenu_cMenu(self);
-    self->mVtbl = cAIVisualEffectsMainMenu_vtbl;
-    cNullMenuItem_cNullMenuItem((cNullMenuItem*)(&self->TitleItem), str_AIVisual_Effects_Main_Menu);
-    cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)(&self->SpaceItem), (void*)40);
-    cSubMenuItem_cSubMenuItem(&self->AvalancheItem, __AvalancheMenu, str_Avalanche_Effects);
-    cMenu_addItem(self, &self->AvalancheItem, -1);
-    return ((void*)self);
+    addItem(&AvalancheItem, -1);
 }
 #endif
 
@@ -4061,16 +3664,13 @@ extern "C" void* cAIVisualEffectsMainMenu_cAIVisualEffectsMainMenu(cAIVisualEffe
 INCLUDE_ASM("main/debugmenu", cAIVisualEffectsMainMenu_onGainFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Gives the "AIVisual Effects Main Menu" debug menu focus through the base cMenu_onGainFocus().
+ * Gives the "AIVisual Effects Main Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
  *
- * Only @p self is declared; the cMenuSys pointer the caller passes second reaches cMenu_onGainFocus() unchanged
- * in its register.
- *
- * @return no meaningful value (cMenu_onGainFocus() returns nothing)
+ * @param menuSys  the menu system taking this menu
  */
-void* cAIVisualEffectsMainMenu::onGainFocus()
+void cAIVisualEffectsMainMenu::onGainFocus(cMenuSys* menuSys)
 {
-    return cMenu_onGainFocus(this);
+    cMenu::onGainFocus(menuSys);
 }
 #endif
 
@@ -4078,13 +3678,11 @@ void* cAIVisualEffectsMainMenu::onGainFocus()
 INCLUDE_ASM("main/debugmenu", cAIVisualEffectsMainMenu_onLoseFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Takes focus away from the "AIVisual Effects Main Menu" debug menu through the base cMenu_onLoseFocus().
- *
- * @return no meaningful value (cMenu_onLoseFocus() returns nothing)
+ * Takes focus away from the "AIVisual Effects Main Menu" debug menu: the base cMenu::onLoseFocus.
  */
-void* cAIVisualEffectsMainMenu::onLoseFocus()
+void cAIVisualEffectsMainMenu::onLoseFocus()
 {
-    return cMenu_onLoseFocus(this);
+    cMenu::onLoseFocus();
 }
 #endif
 
@@ -4209,13 +3807,17 @@ extern "C" void __sti__aivisualeffectsmenu_cpp_impl(int init, int prio)
             new (cfm_sav_Render_Halo_SUN_kSunColour_2) sV4_0CB0(1.0f, 1.0f, 1.0f, 0.5f);
             new (cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_2) sV4_0CB0(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
             new (cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_2) sV4_0CB0(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
-            new (cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_2) sV4_0CB0(0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
-            new (cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_2) sV4_0CB0(0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
+            new (cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_2) sV4_0CB0(0.22426900267601013f, 0.9402310252189636f,
+          0.5425059795379639f, 0.0004030000127386302f);
+            new (cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_2) sV4_0CB0(0.4652079939842224f, 0.32170501351356506f,
+          0.9943439960479736f, 0.0f);
             new (cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_2) sV4_0CB0(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
-            new (D_004D1968) sV4_0CB0(0.4411740005016327f, 0.41388601064682007f, 0.3211260139942169f, 0.4398239850997925f);
+            new (D_004D1968) sV4_0CB0(0.4411740005016327f, 0.41388601064682007f, 0.3211260139942169f,
+          0.4398239850997925f);
             new (D_004D1978) sV4_0CB0(0.500997006893158f, 0.24849599599838257f, 1.0f, 1.0f);
             new (D_004D1988) sV4_0CB0(0.27687299251556396f, 0.6395620107650757f, 0.13423900306224823f, 0.0f);
-            new (D_004D1998) sV4_0CB0(0.8936439752578735f, 0.5263469815254211f, 0.5051450133323669f, 0.8687300086021423f);
+            new (D_004D1998) sV4_0CB0(0.8936439752578735f, 0.5263469815254211f, 0.5051450133323669f,
+          0.8687300086021423f);
             new (D_004D19A8) sV4_0CB0(1.0f, 1.0f, 1.0f, 1.0f);
             new (D_004D19B8) sV4_0CB0(1.0f, 0.0f, 0.0f, 0.0f);
             new (D_004D19C8) sV4_0CB0(1.0f, 0.550000011920929f, 0.5350000262260437f, 0.550000011920929f);
@@ -4290,16 +3892,15 @@ extern "C" void __sti__aivisualeffectsmenu_cpp_impl(int init, int prio)
 INCLUDE_ASM("main/debugmenu", cAvalancheMenu_onGainFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Gives the "Avalanche Menu" debug menu focus through the base cMenu_onGainFocus().
+ * Gives the "Avalanche Menu" debug menu focus: the base cMenu::onGainFocus with @p menuSys.
  *
- * The "AIVisual Effects Main Menu" debug menu lists it as "Avalanche Effects". Only @p self is declared; the
- * cMenuSys pointer the caller passes second reaches cMenu_onGainFocus() unchanged in its register.
+ * The "AIVisual Effects Main Menu" debug menu lists it as "Avalanche Effects".
  *
- * @return no meaningful value (cMenu_onGainFocus() returns nothing)
+ * @param menuSys  the menu system taking this menu
  */
-void* cAvalancheMenu::onGainFocus()
+void cAvalancheMenu::onGainFocus(cMenuSys* menuSys)
 {
-    return cMenu_onGainFocus(this);
+    cMenu::onGainFocus(menuSys);
 }
 #endif
 
@@ -4307,13 +3908,11 @@ void* cAvalancheMenu::onGainFocus()
 INCLUDE_ASM("main/debugmenu", cAvalancheMenu_onLoseFocus__FPv);
 #ifdef SKIP_ASM
 /**
- * Takes focus away from the "Avalanche Menu" debug menu through the base cMenu_onLoseFocus().
- *
- * @return no meaningful value (cMenu_onLoseFocus() returns nothing)
+ * Takes focus away from the "Avalanche Menu" debug menu: the base cMenu::onLoseFocus.
  */
-void* cAvalancheMenu::onLoseFocus()
+void cAvalancheMenu::onLoseFocus()
 {
-    return cMenu_onLoseFocus(this);
+    cMenu::onLoseFocus();
 }
 #endif
 

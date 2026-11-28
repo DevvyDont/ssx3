@@ -549,7 +549,7 @@ static inline void copyName_1DA648(char* dst, const char* src)
 extern "C" void* AccountDetailsMenu_AccountDetailsMenu(AccountDetailsMenu* self, void* vinfo, void* actionLabel)
 {
     cMenu_cMenu(self);
-    self->mVtbl = AccountDetailsMenu_vtbl;
+    VPTR_OF(cMenu, self) = AccountDetailsMenu_vtbl;
     self->mScreen = (cDebugLobbyScreen*)(*(int*)vinfo);
     cNullMenuItem_cNullMenuItem((cNullMenuItem*)(&self->mTitleItem), str_Create_Account);
     cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)(&self->mSpaceItem), (void*)10);
@@ -611,7 +611,7 @@ static inline void copyName_1DA7E8(char* dst, const char* src)
 void* AccountDetailsMenu::AccountDetailsMenu1(void* vinfo, void* actionLabel)
 {
     cMenu_cMenu(this);
-    mVtbl = AccountDetailsMenu1_vtbl;
+    VPTR_OF(cMenu, this) = AccountDetailsMenu1_vtbl;
     mScreen = (cDebugLobbyScreen*)(*(int*)vinfo);
     cNullMenuItem_cNullMenuItem((cNullMenuItem*)(&mTitleItem), str_Create_Account);
     cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)(&mSpaceItem), (void*)10);
@@ -663,7 +663,7 @@ extern char str_Login_Method[];
 extern "C" void* AccountMenu_AccountMenu(AccountMenu* self, void* createOwner, void* loginOwner)
 {
     cMenu_cMenu(self);
-    self->mVtbl = AccountMenu_vtbl;
+    VPTR_OF(cMenu, self) = AccountMenu_vtbl;
     AccountDetailsMenu_AccountDetailsMenu((AccountDetailsMenu*)(&self->mCreateAccountMenu), createOwner, str_Create_Account);
     self->mLoginMenu.AccountDetailsMenu1(loginOwner, str_Login);
     cNullMenuItem_cNullMenuItem((cNullMenuItem*)(&self->mTitleItem), str_Login_Method);
@@ -681,15 +681,6 @@ extern "C" void* AccountMenu_AccountMenu(AccountMenu* self, void* createOwner, v
 //100%
 INCLUDE_ASM("fe/festatenethelppopup", CreatePersonaMenu_CreatePersonaMenu);
 #ifdef SKIP_ASM
-struct cNullMenuItem;
-struct cSpaceMenuItem;
-void* cMenu_cMenu(void* self);
-cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text);
-cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text);
-extern "C" void* cTextMenuItem_cTextMenuItem(void* self, void* a1, const char* name);
-extern "C" void* cCommandMenuItem_cCommandMenuItem2(void* self, int a1, void* a2, int a3);
-extern "C" void cMenu_addItem(void* menu, void* item, int index);
-extern void* CreatePersonaMenu_vtbl[];
 extern char str_Create_Persona[];
 extern char str_Persona_Name[];
 extern char str_empty_d[];
@@ -698,250 +689,143 @@ extern char str_Create[];
 /**
  * Constructs the debug "Create Persona" menu: a title, a spacer, a "Persona Name" entry and a "Create" item.
  *
- * Runs cMenu_cMenu(), stores vtable CreatePersonaMenu_vtbl (onCommand CreatePersonaMenu_onCommand, which creates the persona) and the owner from
- * @p info at +0x130, builds the "Create Persona" title, a spacer of 14, a text entry labelled "Persona Name"
- * (cTextMenuItem_cTextMenuItem(), +0x168) and a "Create" action item (cCommandMenuItem_cCommandMenuItem2(), +0x194), and adds them in that order.
+ * Keeps the screen from @p screen (onCommand, CreatePersonaMenu_onCommand, creates the persona through it), builds the
+ * "Create Persona" title, a spacer of 14, a text entry labelled "Persona Name" and a "Create" action item, and adds
+ * them in that order.
  *
- * @param info  a holder whose first word (the debug front end) is stored at +0x130
- * @return @p self
+ * @param screen  the preview's OnCreatePersona functor (one word: the owning screen), by reference
  */
-extern "C" void* CreatePersonaMenu_CreatePersonaMenu(CreatePersonaMenu* self, int* info)
+CreatePersonaMenu::CreatePersonaMenu(cDebugLobbyScreen* const& screen)
+    : mScreen(screen), mTitleItem(str_Create_Persona), mSpaceItem(14), mPersonaNameItem(str_Persona_Name, str_empty_d),
+      mCreateItem(0, str_Create, 0)
 {
-    cMenu_cMenu(self);
-    self->mVtbl = CreatePersonaMenu_vtbl;
-    self->mScreen = (cDebugLobbyScreen*)(*info);
-    cNullMenuItem_cNullMenuItem((cNullMenuItem*)(&self->mTitleItem), str_Create_Persona);
-    cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)(&self->mSpaceItem), (void*)0xE);
-    cTextMenuItem_cTextMenuItem(&self->mPersonaNameItem, str_Persona_Name, str_empty_d);
-    cCommandMenuItem_cCommandMenuItem2(&self->mCreateItem, 0, str_Create, 0);
-    cMenu_addItem(self, &self->mTitleItem, -1);
-    cMenu_addItem(self, &self->mSpaceItem, -1);
-    cMenu_addItem(self, &self->mPersonaNameItem, -1);
-    cMenu_addItem(self, &self->mCreateItem, -1);
-    return ((void*)self);
+    addItem(&mTitleItem, -1);
+    addItem(&mSpaceItem, -1);
+    addItem(&mPersonaNameItem, -1);
+    addItem(&mCreateItem, -1);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festatenethelppopup", DeletePersonaMenu_DeletePersonaMenu);
 #ifdef SKIP_ASM
-struct cNullMenuItem;
-struct cSpaceMenuItem;
-void* cMenu_cMenu(void* self);
-cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text);
-cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text);
-extern "C" void* cCommandMenuItem_cCommandMenuItem(void* self);
-extern "C" void cMenu_addItem(void* menu, void* item, int index);
-extern void* DeletePersonaMenu_vtbl[];
 extern char str_Delete_Persona[];
 
 /**
  * Constructs the debug "Delete Persona" menu: a title, a spacer and four blank persona lines.
  *
- * Runs cMenu_cMenu(), stores vtable DeletePersonaMenu_vtbl (onCommand DeletePersonaMenu_onCommand, which deletes the chosen persona) and the
- * owner from @p info at +0x130, builds the "Delete Persona" title and a spacer of 14, constructs four empty command
- * items (cCommandMenuItem_cCommandMenuItem()) at +0x168 (0x24 bytes apart) and adds all six. DeletePersonaMenu_setpersonas later fills in the persona
- * lines.
+ * Keeps the screen from @p screen (onCommand, DeletePersonaMenu_onCommand, deletes the chosen persona through it),
+ * builds the "Delete Persona" title and a spacer of 14 (the four command items are default-constructed) and adds all
+ * six. DeletePersonaMenu_setpersonas later fills in the persona lines.
  *
- * @param info  a holder whose first word (the debug front end) is stored at +0x130
- * @return @p self
+ * @param screen  the preview's OnDeletePersona functor (one word: the owning screen), by reference
  */
-extern "C" void* DeletePersonaMenu_DeletePersonaMenu(DeletePersonaMenu* self, int* info)
+DeletePersonaMenu::DeletePersonaMenu(cDebugLobbyScreen* const& screen)
+    : mScreen(screen), mTitleItem(str_Delete_Persona), mSpaceItem(14)
 {
-    char* personaItem = (char*)&self->mPersonaItems[0];
-    int i = 3;
-    cMenu_cMenu(self);
-    self->mVtbl = DeletePersonaMenu_vtbl;
-    self->mScreen = (cDebugLobbyScreen*)(*info);
-    cNullMenuItem_cNullMenuItem((cNullMenuItem*)(&self->mTitleItem), str_Delete_Persona);
-    cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)(&self->mSpaceItem), (void*)0xE);
-    for (; i != -1; i--) {
-        cCommandMenuItem_cCommandMenuItem(personaItem);
-        personaItem += 0x24;
-    }
-    cMenu_addItem(self, &self->mTitleItem, -1);
-    cMenu_addItem(self, &self->mSpaceItem, -1);
+    addItem(&mTitleItem, -1);
+    addItem(&mSpaceItem, -1);
     int j;
     for (j = 0; j < 4; j++) {
-        cMenu_addItem(self, &self->mPersonaItems[j], -1);
+        addItem(&mPersonaItems[j], -1);
     }
-    return ((void*)self);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festatenethelppopup", PersonaMenu_PersonaMenu);
 #ifdef SKIP_ASM
-struct cNullMenuItem;
-struct cSpaceMenuItem;
-void* cMenu_cMenu(void* self);
-cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text);
-cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text);
-extern "C" void* cSubMenuItem_cSubMenuItem(void* self, void* a1, void* a2);
-// PORT: the member ctors return self, but this caller treats them as void
-void CreatePersonaMenu_CreatePersonaMenu_v(void* self, int* info) __asm__("CreatePersonaMenu_CreatePersonaMenu");
-void DeletePersonaMenu_DeletePersonaMenu_v(void* self, int* info) __asm__("DeletePersonaMenu_DeletePersonaMenu");
-extern "C" void* cCommandMenuItem_cCommandMenuItem(void* self);
-extern "C" void cMenu_addItem(void* menu, void* item, int index);
-extern void* PersonaMenu_vtbl[];
 extern char str_Select_Persona[];
 extern char str_Create_Persona[];
 extern char str_Delete_Persona[];
 
-
 /**
  * Constructs the debug "Select Persona" menu with four persona lines and "Create Persona" / "Delete Persona" sub-menus.
  *
- * Runs cMenu_cMenu(), stores vtable PersonaMenu_vtbl (onCommand PersonaMenu_onCommand, which selects the chosen persona), builds the
- * Create Persona menu (CreatePersonaMenu_CreatePersonaMenu()) at +0x130 and the Delete Persona menu (DeletePersonaMenu_DeletePersonaMenu()) at +0x2E8, stores the
- * owner from @p info at +0x4E0, then builds the "Select Persona" title, a spacer of 14, four empty command items
- * (cCommandMenuItem_cCommandMenuItem()) at +0x518 and cSubMenuItems for the two sub-menus, adding them in that order. PersonaMenu_setpersonas fills
- * in the persona lines; cDebugLobbyScreen_cDebugLobbyScreen() builds it at +0x74C of the debug front end.
+ * Builds the Create Persona and Delete Persona menus with their functors, keeps the screen from @p selectScreen
+ * (onCommand, PersonaMenu_onCommand, selects the chosen persona through it), then builds the "Select Persona" title, a
+ * spacer of 14, four empty command items and cSubMenuItems for the two sub-menus, adding them in that order.
+ * PersonaMenu_setpersonas fills in the persona lines; cDebugLobbyScreen's constructor builds it at +0x74C.
  *
- * @param info  a holder whose first word (the debug front end) is stored at +0x4E0
- * @param createOwner  owner holder passed to the Create Persona menu
- * @param deleteOwner  owner holder passed to the Delete Persona menu
- * @return @p self
+ * @param selectScreen  the preview's OnSelectPersona functor (one word: the owning screen), by reference
+ * @param createScreen  the OnCreatePersona functor, passed to the Create Persona menu
+ * @param deleteScreen  the OnDeletePersona functor, passed to the Delete Persona menu
  */
-extern "C" void* PersonaMenu_PersonaMenu(PersonaMenu* self, int* info, int* createOwner, int* deleteOwner)
+PersonaMenu::PersonaMenu(cDebugLobbyScreen* const& selectScreen, cDebugLobbyScreen* const& createScreen,
+                         cDebugLobbyScreen* const& deleteScreen)
+    : mCreatePersonaMenu(createScreen), mDeletePersonaMenu(deleteScreen), mScreen(selectScreen),
+      mTitleItem(str_Select_Persona), mSpaceItem(14), mCreatePersonaItem(&mCreatePersonaMenu, str_Create_Persona),
+      mDeletePersonaItem(&mDeletePersonaMenu, str_Delete_Persona)
 {
-    cMenu_cMenu(self);
-    self->mVtbl = PersonaMenu_vtbl;
-    CreatePersonaMenu_CreatePersonaMenu_v(&self->mCreatePersonaMenu, createOwner);
-    DeletePersonaMenu_DeletePersonaMenu_v(&self->mDeletePersonaMenu, deleteOwner);
-    self->mScreen = (cDebugLobbyScreen*)(*info);
-    cNullMenuItem_cNullMenuItem((cNullMenuItem*)(&self->mTitleItem), str_Select_Persona);
-    cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)(&self->mSpaceItem), (void*)0xE);
-    char* personaItem = (char*)&self->mPersonaItems[0];
-    for (int i = 3; i != -1; i--) {
-        cCommandMenuItem_cCommandMenuItem(personaItem);
-        personaItem += 0x24;
-    }
-    cSubMenuItem_cSubMenuItem(&self->mCreatePersonaItem, &self->mCreatePersonaMenu, str_Create_Persona);
-    cSubMenuItem_cSubMenuItem(&self->mDeletePersonaItem, &self->mDeletePersonaMenu, str_Delete_Persona);
-    cMenu_addItem(self, &self->mTitleItem, -1);
-    cMenu_addItem(self, &self->mSpaceItem, -1);
+    addItem(&mTitleItem, -1);
+    addItem(&mSpaceItem, -1);
     int j;
     for (j = 0; j < 4; j++) {
-        cMenu_addItem(self, &self->mPersonaItems[j], -1);
+        addItem(&mPersonaItems[j], -1);
     }
-    cMenu_addItem(self, &self->mCreatePersonaItem, -1);
-    cMenu_addItem(self, &self->mDeletePersonaItem, -1);
-    return ((void*)self);
+    addItem(&mCreatePersonaItem, -1);
+    addItem(&mDeletePersonaItem, -1);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festatenethelppopup", LobbyMenu_LobbyMenu);
 #ifdef SKIP_ASM
-struct cNullMenuItem;
-struct cSpaceMenuItem;
-void* cMenu_cMenu(void* self);
-cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text);
-cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text);
-extern "C" void* cCommandMenuItem_cCommandMenuItem(void* self);
-extern "C" void cMenu_addItem(void* menu, void* item, int index);
-extern void* LobbyMenu_vtbl[];
 extern char str_Select_Room[];
 
 /**
  * Constructs the debug "Select Room" menu: a title, a spacer and twelve blank room lines.
  *
- * Runs cMenu_cMenu(), stores vtable LobbyMenu_vtbl (onCommand LobbyMenu_onCommand, which joins the chosen room) and the owner
- * from @p info at +0x130, builds the "Select Room" title and a spacer of 14, constructs twelve empty command items
- * (cCommandMenuItem_cCommandMenuItem()) at +0x168 (0x24 bytes apart) and adds all fourteen. LobbyMenu_updaterooms fills in the room names.
+ * Keeps the screen from @p screen (onCommand, LobbyMenu_onCommand, joins the chosen room through it), builds the
+ * "Select Room" title and a spacer of 14 (the twelve command items are default-constructed) and adds all fourteen.
+ * LobbyMenu_updaterooms fills in the room names.
  *
- * @param info  a holder whose first word (the debug front end) is stored at +0x130
- * @return @p self
+ * @param screen  the preview's OnSelectRoom functor (one word: the owning screen), by reference
  */
-extern "C" void* LobbyMenu_LobbyMenu(LobbyMenu* self, int* info)
+LobbyMenu::LobbyMenu(cDebugLobbyScreen* const& screen) : mScreen(screen), mTitleItem(str_Select_Room), mSpaceItem(14)
 {
-    char* roomItem = (char*)&self->mRoomItems[0];
-    int i = 11;
-    cMenu_cMenu(self);
-    self->mVtbl = LobbyMenu_vtbl;
-    self->mScreen = (cDebugLobbyScreen*)(*info);
-    cNullMenuItem_cNullMenuItem((cNullMenuItem*)(&self->mTitleItem), str_Select_Room);
-    cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)(&self->mSpaceItem), (void*)0xE);
-    for (; i != -1; i--) {
-        cCommandMenuItem_cCommandMenuItem(roomItem);
-        roomItem += 0x24;
-    }
-    cMenu_addItem(self, &self->mTitleItem, -1);
-    cMenu_addItem(self, &self->mSpaceItem, -1);
+    addItem(&mTitleItem, -1);
+    addItem(&mSpaceItem, -1);
     int j;
     for (j = 0; j < 12; j++) {
-        cMenu_addItem(self, &self->mRoomItems[j], -1);
+        addItem(&mRoomItems[j], -1);
     }
-    return ((void*)self);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festatenethelppopup", RoomMenu_RoomMenu);
 #ifdef SKIP_ASM
-struct cNullMenuItem;
-struct cSpaceMenuItem;
-void* cMenu_cMenu(void* self);
-cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text);
-cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text);
-extern "C" void* cCommandMenuItem_cCommandMenuItem(void* self);
-extern "C" void* cCommandMenuItem_cCommandMenuItem2(void* self, int a1, void* a2, int a3);
-extern "C" void cMenu_addItem(void* menu, void* item, int index);
-extern void* RoomMenu_vtbl[];
 extern char str_Room_Occupants[];
 extern char str_Chat[];
 
 /**
  * Constructs the debug "Room Occupants" menu: a title, a spacer, 24 blank occupant lines and a "Chat" item.
  *
- * Runs cMenu_cMenu(), stores vtable RoomMenu_vtbl (onCommand RoomMenu_onCommand) and the owners from @p occupantOwner (+0x130, used for an
- * occupant) and @p chatOwner (+0x134, used by "Chat"), builds the "Room Occupants" title and a spacer of 14, 24 empty command
- * items (cCommandMenuItem_cCommandMenuItem()) at +0x16C (0x24 bytes apart) and a "Chat" action item with id -2 (cCommandMenuItem_cCommandMenuItem2(), +0x4CC),
- * and adds them in that order. RoomMenu_updateusers fills in the occupants.
+ * Keeps the screens from @p selectUserScreen (used for an occupant) and @p chatScreen (used by "Chat"; onCommand is
+ * RoomMenu_onCommand), builds the "Room Occupants" title, a spacer of 14, 24 empty command items and a "Chat" action
+ * item with ID kItem_Chat, and adds them in that order. RoomMenu_updateusers fills in the occupants.
  *
- * @param occupantOwner  holder whose first word is stored at +0x130 (owner for an occupant command)
- * @param chatOwner  holder whose first word is stored at +0x134 (owner for the "Chat" command)
- * @return @p self
+ * @param selectUserScreen  the preview's OnSelectUser functor (one word: the owning screen), by reference
+ * @param chatScreen  the OnChat functor, by reference
  */
-extern "C" void* RoomMenu_RoomMenu(RoomMenu* self, int* occupantOwner, int* chatOwner)
+RoomMenu::RoomMenu(cDebugLobbyScreen* const& selectUserScreen, cDebugLobbyScreen* const& chatScreen)
+    : mSelectUserScreen(selectUserScreen), mChatScreen(chatScreen), mTitleItem(str_Room_Occupants), mSpaceItem(14),
+      mChatItem(kItem_Chat, str_Chat, 0)
 {
-    char* occupantItem = (char*)&self->mUserItems[0];
-    int i = 23;
-    cMenu_cMenu(self);
-    self->mVtbl = RoomMenu_vtbl;
-    self->mSelectUserScreen = (cDebugLobbyScreen*)(*occupantOwner);
-    self->mChatScreen = (cDebugLobbyScreen*)(*chatOwner);
-    cNullMenuItem_cNullMenuItem((cNullMenuItem*)(&self->mTitleItem), str_Room_Occupants);
-    cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)(&self->mSpaceItem), (void*)0xE);
-    for (; i != -1; i--) {
-        cCommandMenuItem_cCommandMenuItem(occupantItem);
-        occupantItem += 0x24;
-    }
-    cCommandMenuItem_cCommandMenuItem2(&self->mChatItem, -2, str_Chat, 0);
-    cMenu_addItem(self, &self->mTitleItem, -1);
-    cMenu_addItem(self, &self->mSpaceItem, -1);
+    addItem(&mTitleItem, -1);
+    addItem(&mSpaceItem, -1);
     int j;
     for (j = 0; j < 0x18; j++) {
-        cMenu_addItem(self, &self->mUserItems[j], -1);
+        addItem(&mUserItems[j], -1);
     }
-    cMenu_addItem(self, &self->mChatItem, -1);
-    return ((void*)self);
+    addItem(&mChatItem, -1);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festatenethelppopup", ChatMenu_ChatMenu);
 #ifdef SKIP_ASM
-struct cNullMenuItem;
-struct cSpaceMenuItem;
-void* cMenu_cMenu(void* self);
-cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text);
-cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text);
-extern "C" void* cCommandMenuItem_cCommandMenuItem(void* self);
-extern "C" void* cTextMenuItem_cTextMenuItem(void* self, void* a1, const char* name);
-extern "C" void cMenu_addItem(void* menu, void* item, int index);
-extern void* ChatMenu_vtbl[];
 extern char str_Chat_Menu[];
 extern char str_Enter_Chat[];
 extern char str_empty_d[];
@@ -950,39 +834,25 @@ extern int ChatMenu_cannedLines[];
 /**
  * Constructs the debug "Chat Menu": a title, a spacer, an "Enter Chat" entry and fourteen canned chat lines.
  *
- * Runs cMenu_cMenu(), stores vtable ChatMenu_vtbl (onCommand ChatMenu_onCommand, which sends the chosen line as a lobby chat
- * message) and the owner from @p info at +0x130, builds the "Chat Menu" title, a spacer of 14 and a text entry labelled
- * "Enter Chat" (cTextMenuItem_cTextMenuItem(), +0x168), then fourteen command items (cCommandMenuItem_cCommandMenuItem()) at +0x194, each with id j
- * (+0x8) and the label ChatMenu_cannedLines[j] (canned lines such as "Assassins!"). Adds the title, the spacer and the fourteen
- * lines; likely bug: the "Enter Chat" entry is built but never added to the menu.
+ * Keeps the screen from @p screen (onCommand, ChatMenu_onCommand, sends the chosen line as a lobby chat message
+ * through it), builds the "Chat Menu" title, a spacer of 14 and a text entry labelled "Enter Chat", then gives the
+ * fourteen command items ID j and the label ChatMenu_cannedLines[j] (canned lines such as "Assassins!"). Adds the
+ * title, the spacer and the fourteen lines; likely bug: the "Enter Chat" entry is built but never added to the menu.
  *
- * @param info  a holder whose first word (the debug front end) is stored at +0x130
- * @return @p self
+ * @param screen  the preview's OnMessage functor (one word: the owning screen), by reference
  */
-extern "C" void* ChatMenu_ChatMenu(ChatMenu* self, int* info)
+ChatMenu::ChatMenu(cDebugLobbyScreen* const& screen)
+    : mScreen(screen), mTitleItem(str_Chat_Menu), mSpaceItem(14), mEnterChatItem(str_Enter_Chat, str_empty_d)
 {
-    char* chatItem = (char*)&self->mMessageItems[0];
-    int i = 13;
-    cMenu_cMenu(self);
-    self->mVtbl = ChatMenu_vtbl;
-    self->mScreen = (cDebugLobbyScreen*)(*info);
-    cNullMenuItem_cNullMenuItem((cNullMenuItem*)(&self->mTitleItem), str_Chat_Menu);
-    cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)(&self->mSpaceItem), (void*)0xE);
-    cTextMenuItem_cTextMenuItem(&self->mEnterChatItem, str_Enter_Chat, str_empty_d);
-    for (; i != -1; i--) {
-        cCommandMenuItem_cCommandMenuItem(chatItem);
-        chatItem += 0x24;
-    }
-    cMenu_addItem(self, &self->mTitleItem, -1);
-    cMenu_addItem(self, &self->mSpaceItem, -1);
+    addItem(&mTitleItem, -1);
+    addItem(&mSpaceItem, -1);
     int j;
     for (j = 0; j < 0xE; j++) {
-        cCommandMenuItem* item = &self->mMessageItems[j];
+        cCommandMenuItem* item = &mMessageItems[j];
         item->ID = j;
         item->Caption = (const char*)ChatMenu_cannedLines[j];
-        cMenu_addItem(self, item, -1);
+        addItem(item, -1);
     }
-    return ((void*)self);
 }
 #endif
 

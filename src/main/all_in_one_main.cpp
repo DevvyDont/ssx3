@@ -85,7 +85,7 @@ extern "C" char* ChallengeResponseMenu_ChallengeResponseMenu(ChallengeResponseMe
     char* item4 = (char*)&self->mAcceptItem;
     char* item5 = (char*)&self->mDeclineItem;
     cMenu_cMenu(self);
-    self->mVtbl = (void**)D_0046D3D0;
+    VPTR_OF(cMenu, self) = (void**)D_0046D3D0;
     self->mAcceptScreen = *acceptOwner;
     self->mDeclineScreen = *declineOwner;
     cNullMenuItem_cNullMenuItem((cNullMenuItem*)item0, str_You_ve_been_Challenged);
@@ -107,31 +107,19 @@ extern "C" char* ChallengeResponseMenu_ChallengeResponseMenu(ChallengeResponseMe
 //100%
 INCLUDE_ASM("main/all_in_one_main", AbortMenu_AbortMenu);
 #ifdef SKIP_ASM
-void cMenu_cMenu(void*);
-extern "C" void cCommandMenuItem_cCommandMenuItem2(char*, int, int *, int);
-extern "C" void cMenu_addItem(void *, char*, int);
 extern int str_Abort[];
-extern int AbortMenu_vtbl[];
 
 /**
  * Constructs the debug online front end's "Abort" menu: a cMenu with one command item.
  *
- * Runs cMenu_cMenu, stores the menu's vtable AbortMenu_vtbl at +0x12C and the owner's first word at +0x130, builds a
- * command item (cCommandMenuItem_cCommandMenuItem2) at +0x134 with ID 0 and caption "Abort", and adds it with cMenu_addItem. Selecting it
- * runs AbortMenu_onCommand. cDebugLobbyScreen_cDebugLobbyScreen builds it at +0x1AAC of the debug front end.
+ * Keeps the screen from @p screen and adds a command item with ID 0 and caption "Abort"; selecting it runs
+ * AbortMenu_onCommand. cDebugLobbyScreen's constructor builds it at +0x1AAC.
  *
- * @param menu  the menu to construct
- * @param owner  the Abort functor (one word: the owning debug lobby screen), copied to mScreen (+0x130)
- * @return @p menu
+ * @param screen  the preview's OnAbortChallenge functor (one word: the owning debug lobby screen), by reference
  */
-extern "C" void *AbortMenu_AbortMenu(AbortMenu* menu, cDebugLobbyScreen* const* owner) {
-    cMenu_cMenu(menu);
-    char *abortItem = (char*)&menu->mAbortItem;
-    menu->mVtbl = (void**)AbortMenu_vtbl;
-    menu->mScreen = *owner;
-    cCommandMenuItem_cCommandMenuItem2(abortItem, 0, str_Abort, 0);
-    cMenu_addItem(menu, abortItem, -1);
-    return ((char*)menu);
+AbortMenu::AbortMenu(cDebugLobbyScreen* const& screen) : mScreen(screen), mAbortItem(0, (const char*)str_Abort, 0)
+{
+    addItem(&mAbortItem, -1);
 }
 #endif
 
@@ -529,7 +517,7 @@ extern "C" void cDebugLobbyScreen_abortChallenge(cDebugLobbyScreen* screen);
  *
  * @return 0
  */
-int AbortMenu::onCommand()
+int AbortMenu::onCommand(cMenuItem*, int)
 {
     cDebugLobbyScreen_abortChallenge(mScreen);
     return 0;
@@ -553,7 +541,7 @@ extern "C" void cDebugLobbyScreen_declineChallenge(cDebugLobbyScreen* screen);
  * @param item  the chosen item; its ID is at +0x8
  * @return 0
  */
-int ChallengeResponseMenu::onCommand(cMenuItem* item)
+int ChallengeResponseMenu::onCommand(cMenuItem* item, int)
 {
     int temp_3;
 
@@ -582,9 +570,9 @@ extern "C" void cDebugLobbyScreen_sendChatLine(cDebugLobbyScreen* screen, const 
  * @param item  the chosen command item
  * @return 0
  */
-int ChatMenu::onCommand(cCommandMenuItem* item)
+int ChatMenu::onCommand(cMenuItem* item, int)
 {
-    cDebugLobbyScreen_sendChatLine(mScreen, item->Caption);
+    cDebugLobbyScreen_sendChatLine(mScreen, ((cCommandMenuItem*)item)->Caption);
     return 0;
 }
 #endif
@@ -606,7 +594,7 @@ extern "C" void cDebugLobbyScreen_openChatMenu_BB48(cDebugLobbyScreen* screen) _
  * @param item  the chosen item; its ID is at +0x8
  * @return 0
  */
-int RoomMenu::onCommand(cMenuItem* item)
+int RoomMenu::onCommand(cMenuItem* item, int)
 {
     int itemValue = item->ID;
     if (itemValue == kItem_Chat) {
@@ -633,7 +621,7 @@ extern "C" void cDebugLobbyScreen_joinRoom(cDebugLobbyScreen* screen, int room);
  * @param item  the chosen item; its ID is at +0x8
  * @return 0
  */
-int LobbyMenu::onCommand(cMenuItem* item)
+int LobbyMenu::onCommand(cMenuItem* item, int)
 {
     int temp_5;
 
@@ -660,7 +648,7 @@ extern "C" void cDebugLobbyScreen_selectPersona(cDebugLobbyScreen* screen, int p
  * @param item  the chosen item; its ID is at +0x8
  * @return 0
  */
-int PersonaMenu::onCommand(cMenuItem* item)
+int PersonaMenu::onCommand(cMenuItem* item, int)
 {
     cDebugLobbyScreen_selectPersona(mScreen, item->ID);
     return 0;
@@ -682,7 +670,7 @@ extern "C" void cDebugLobbyScreen_createPersona_BBE8(cDebugLobbyScreen* screen, 
  *
  * @return 0
  */
-int CreatePersonaMenu::onCommand()
+int CreatePersonaMenu::onCommand(cMenuItem*, int)
 {
     cDebugLobbyScreen_createPersona_BBE8(mScreen, &mPersonaNameItem.Text[0]);
     return 0;
@@ -704,7 +692,7 @@ extern "C" void cDebugLobbyScreen_deletePersona(cDebugLobbyScreen* screen, int p
  * @param item  the chosen item; its ID is at +0x8
  * @return 0
  */
-int DeletePersonaMenu::onCommand(cMenuItem* item)
+int DeletePersonaMenu::onCommand(cMenuItem* item, int)
 {
     cDebugLobbyScreen_deletePersona(mScreen, item->ID);
     return 0;
@@ -729,7 +717,7 @@ extern "C" void cDebugLobbyScreen_createAccount_BC38(cDebugLobbyScreen* screen, 
  *
  * @return 0
  */
-int AccountDetailsMenu::onCommand()
+int AccountDetailsMenu::onCommand(cMenuItem*, int)
 {
     cDebugLobbyScreen_createAccount_BC38(mScreen, (char*)&mLoginNameItem.Text[0], (char*)&mPasswordItem.Text[0]);
     return 0;
@@ -754,7 +742,7 @@ extern "C" void cDebugLobbyScreen_login_BC68(cDebugLobbyScreen* screen, char* na
  *
  * @return 0
  */
-int AccountDetailsMenu::onCommand1()
+int AccountDetailsMenu::onCommand1(cMenuItem*, int)
 {
     cDebugLobbyScreen_login_BC68(mScreen, (char*)&mLoginNameItem.Text[0], (char*)&mPasswordItem.Text[0]);
     return 0;
@@ -2059,7 +2047,7 @@ extern "C" void DeletePersonaMenu__DeletePersonaMenu(DeletePersonaMenu* self, in
         cCommandMenuItem *elem = end;
         while (((&self->mPersonaItems[0])) != elem) {
             elem--;
-            ((VTab*)elem->mVtbl)->dtor.fn(vthis(elem, ((VTab*)elem->mVtbl)->dtor), 0);
+            ((VTab*)VPTR_OF(cMenuItem, elem))->dtor.fn(vthis(elem, ((VTab*)VPTR_OF(cMenuItem, elem))->dtor), 0);
         }
     }
     cMenuItem__cMenuItem(&self->mSpaceItem, 2);
@@ -2182,7 +2170,7 @@ extern "C" void LobbyMenu__LobbyMenu(LobbyMenu* self, int flags) {
         cCommandMenuItem *elem = end;
         while (((&self->mRoomItems[0])) != elem) {
             elem--;
-            ((VTab*)elem->mVtbl)->dtor.fn(vthis(elem, ((VTab*)elem->mVtbl)->dtor), 0);
+            ((VTab*)VPTR_OF(cMenuItem, elem))->dtor.fn(vthis(elem, ((VTab*)VPTR_OF(cMenuItem, elem))->dtor), 0);
         }
     }
     cMenuItem__cMenuItem(&self->mSpaceItem, 2);
@@ -2210,7 +2198,7 @@ extern "C" void RoomMenu__RoomMenu(RoomMenu* self, int flags) {
         cCommandMenuItem *elem = ((&self->mUserItems[0])) + 24;
         while (((&self->mUserItems[0])) != elem) {
             elem--;
-            ((VTab*)elem->mVtbl)->dtor.fn(vthis(elem, ((VTab*)elem->mVtbl)->dtor), 0);
+            ((VTab*)VPTR_OF(cMenuItem, elem))->dtor.fn(vthis(elem, ((VTab*)VPTR_OF(cMenuItem, elem))->dtor), 0);
         }
     }
     cMenuItem__cMenuItem(&self->mSpaceItem, 2);
@@ -2237,7 +2225,7 @@ extern "C" void ChatMenu__ChatMenu(ChatMenu* self, int flags) {
         cCommandMenuItem *elem = ((&self->mMessageItems[0])) + 14;
         while (((&self->mMessageItems[0])) != elem) {
             elem--;
-            ((VTab*)elem->mVtbl)->dtor.fn(vthis(elem, ((VTab*)elem->mVtbl)->dtor), 0);
+            ((VTab*)VPTR_OF(cMenuItem, elem))->dtor.fn(vthis(elem, ((VTab*)VPTR_OF(cMenuItem, elem))->dtor), 0);
         }
     }
     cMenuItem__cMenuItem(&self->mEnterChatItem, 2);

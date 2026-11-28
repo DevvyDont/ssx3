@@ -361,7 +361,8 @@ struct cDebugLobbyScreen : public cDebugScreen {
     // ctors take them by const reference: __t9AbortMenu1Z..RCQ217cDebugLobbyScreen16OnAbortChallenge).
     // Each is one word: [R] cDebugLobbyScreen_cDebugLobbyScreen builds each on the stack holding this screen and passes
     // its address; the menu ctors copy the first word (fe/debuglobbymenus.h: the menus' unk_130 / unk_4E0 ...).
-    // The member's name is not in evidence.
+    // The member's name is not in evidence. Our menu ctors take the screen as a `cDebugLobbyScreen* const&` in its
+    // place: one word, and the same stack copy at the call (cDebugLobbyScreen's mem-initializers).
 #ifdef __cplusplus
     struct OnCreate { cDebugLobbyScreen* unk_0; };          // 0x0 [R] the owning screen
     struct OnLogin { cDebugLobbyScreen* unk_0; };
