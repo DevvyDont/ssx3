@@ -14,12 +14,12 @@
 #include "be/beintnetwork.h"
 #include "be/beintreward.h"
 
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
+// PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 
 extern const char str_BEPreRace[];
-extern void* cBEPostRaceState_vtbl[16];
-extern void* cBEPostRaceState_instance;
+extern cBEPostRaceState* cBEPostRaceState_instance;
 
 //99.86%
 INCLUDE_ASM("be/beprepoststate", cBEPostRaceState_getState__FPv);
@@ -27,19 +27,16 @@ INCLUDE_ASM("be/beprepoststate", cBEPostRaceState_getState__FPv);
 /**
  * Returns the cBEPostRaceState singleton, creating it on first use.
  *
- * The first call allocates 8 bytes tagged "BEPreRace" (the post-race state reuses the pre-race tag), stores
- * @p self in the first word and the cBEPostRaceState vtable in the second, and keeps the object in cBEPostRaceState_instance.
- * cBE_getBE() passes the state index (2) as @p self.
+ * The first call allocates it (8 bytes, tagged "BEPreRace": the post-race state reuses the pre-race tag) with @p nextState as its next state and keeps it in
+ * cBEPostRaceState_instance. cBE_getBE() passes the state's own index (2).
  *
+ * @param nextState  the state that cBEState::gotoNextState() moves to from this one
  * @return the cBEPostRaceState object
  */
-void* cBEPostRaceState::getState()
+cBEState* cBEPostRaceState::getState(int nextState)
 {
     if (cBEPostRaceState_instance == 0) {
-        cBEState* mem = (cBEState*)cMemMan_alloc(8, str_BEPreRace, 0, 0);
-        (*(void**)&mem->nextState) = ((void*)this);
-        (*(void**)&mem->mVtbl) = cBEPostRaceState_vtbl;
-        cBEPostRaceState_instance = mem;
+        cBEPostRaceState_instance = new (str_BEPreRace, 0, 0) cBEPostRaceState(nextState);
     }
     return cBEPostRaceState_instance;
 }
@@ -119,7 +116,7 @@ INCLUDE_ASM("be/beprepoststate", cBEPostRaceState_onExit);
  * Clears the active flag of the new player, character, stat, option, save, network, cBEBoltInterface_instance (cBEBoltInterface_getThis's
  * singleton), BAGT, econ, aggression and reward interfaces; new race, score and mission are not touched.
  */
-extern "C" void cBEPostRaceState_onExit(void)
+void cBEPostRaceState::onExit()
 {
     cBENewPlayerInterface_instance->bIsActive = 0;
     cBECharacterInterface_instance->bIsActive = 0;
@@ -144,7 +141,7 @@ INCLUDE_ASM("be/beprepoststate", cBEPostRaceState_onEnter);
  * Sets the active flag of the new player, character, stat, option, save, network, cBEBoltInterface_instance (cBEBoltInterface_getThis's
  * singleton), BAGT, econ, aggression and reward interfaces (the same set cBEPostRaceState_onExit clears).
  */
-extern "C" void cBEPostRaceState_onEnter(void)
+void cBEPostRaceState::onEnter()
 {
     cBENewPlayerInterface_instance->bIsActive = 1;
     cBECharacterInterface_instance->bIsActive = 1;
@@ -160,8 +157,7 @@ extern "C" void cBEPostRaceState_onEnter(void)
 }
 #endif
 
-extern void* cBEPreRaceState_vtbl[16];
-extern void* cBEPreRaceState_instance;
+extern cBEPreRaceState* cBEPreRaceState_instance;
 
 //99.86%
 INCLUDE_ASM("be/beprepoststate", cBEPreRaceState_getState__FPv);
@@ -169,18 +165,16 @@ INCLUDE_ASM("be/beprepoststate", cBEPreRaceState_getState__FPv);
 /**
  * Returns the cBEPreRaceState singleton, creating it on first use.
  *
- * The first call allocates 8 bytes tagged "BEPreRace", stores @p self in the first word and the cBEPreRaceState
- * vtable in the second, and keeps the object in cBEPreRaceState_instance. cBE_getBE() passes the state index (0) as @p self.
+ * The first call allocates it (8 bytes, tagged "BEPreRace") with @p nextState as its next state and keeps it in
+ * cBEPreRaceState_instance. cBE_getBE() passes the state's own index (0).
  *
+ * @param nextState  the state that cBEState::gotoNextState() moves to from this one
  * @return the cBEPreRaceState object
  */
-void* cBEPreRaceState::getState()
+cBEState* cBEPreRaceState::getState(int nextState)
 {
     if (cBEPreRaceState_instance == 0) {
-        cBEState* mem = (cBEState*)cMemMan_alloc(8, str_BEPreRace, 0, 0);
-        (*(void**)&mem->nextState) = ((void*)this);
-        (*(void**)&mem->mVtbl) = cBEPreRaceState_vtbl;
-        cBEPreRaceState_instance = mem;
+        cBEPreRaceState_instance = new (str_BEPreRace, 0, 0) cBEPreRaceState(nextState);
     }
     return cBEPreRaceState_instance;
 }
@@ -259,7 +253,7 @@ INCLUDE_ASM("be/beprepoststate", cBEPreRaceState_onExit);
  * Clears the active flag of the new race, new player, character, stat, option, save, network, cBEBoltInterface_instance
  * (cBEBoltInterface_getThis's singleton), BAGT, econ, aggression and reward interfaces; score and mission are not touched.
  */
-extern "C" void cBEPreRaceState_onExit(void)
+void cBEPreRaceState::onExit()
 {
     cBENewRaceInterface_instance->bIsActive = 0;
     cBENewPlayerInterface_instance->bIsActive = 0;
@@ -286,7 +280,7 @@ INCLUDE_ASM("be/beprepoststate", cBEPreRaceState_onEnter);
  * (cBEBoltInterface_getThis's singleton), BAGT, econ, aggression and reward interfaces (the set cBEPreRaceState_onExit
  * clears).
  */
-extern "C" void cBEPreRaceState_onEnter(void)
+void cBEPreRaceState::onEnter()
 {
     cBENewRaceInterface_instance->bIsActive = 1;
     cBENewPlayerInterface_instance->bIsActive = 1;

@@ -163,14 +163,10 @@ void cGraphicsMan::FlushRenderer()
 {
     for (;;) {
         if (IsRenderIdle() != 0) break;
-        cExecutionMan* exec = cAppMan_TheAppMan->ExecutionMan;
-        tExecPauseSlot* vt = (tExecPauseSlot*)exec->mVtbl;
-        vt[11].fn(vthis(exec, vt[11]));
+        cAppMan_TheAppMan->ExecutionMan->prepause();
         SYNCTASK_run(0);
         THREAD_yield(0);
-        cExecutionMan* execAfter = cAppMan_TheAppMan->ExecutionMan;
-        tExecPauseSlot* vtAfter = (tExecPauseSlot*)execAfter->mVtbl;
-        vtAfter[12].fn(vthis(execAfter, vtAfter[12]));
+        cAppMan_TheAppMan->ExecutionMan->postpause();
     }
 }
 #endif

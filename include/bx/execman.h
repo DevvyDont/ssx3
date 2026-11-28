@@ -1,5 +1,6 @@
 #ifndef BX_EXECMAN_H
 #define BX_EXECMAN_H
+#pragma interface
 
 // cExecutionMan / cPS2ExecutionMan: EA's execution manager (the threading layer under cAppMan, bx/appman.h): the main
 // thread's sync point (wait / sync), a 60 Hz timer thread woken by an INTC handler, a loader thread that runs a
@@ -23,12 +24,18 @@
 // members are named from retail use only ([U]: the EE kernel call each value goes to or comes from); no [P] accessor
 // exists (the preview's getCurrentThreadId__16cPS2ExecutionMan only calls GetThreadId). Bools are words.
 //
-// PS2 vtable cPS2ExecutionMan_vtbl (14 slots, the cExecutionMan_vtbl order): 1 cPS2ExecutionMan__cPS2ExecutionMan, 2 init, 3
+// PS2 vtable cPS2ExecutionMan_vtbl (14 slots, the cExecutionMan_vtbl order): 1 _$_16cPS2ExecutionMan, 2 init, 3
 // purge,
 // 4 wait, 5 sync, 6 cPS2ExecutionMan_getCurrentThreadId__FPv (getCurrentThreadId: GetThreadId), 7 setTimerHz__FPv, 8 getTimerHz__FPv (60),
 // 9 load, 10 isLoadDone, 11 prepause, 12 postpause, 13 halt, 14 signalHalt. Not in it: cPS2ExecutionMan_waitHalt__FPv.
+//
+// Real C++ classes (`#pragma interface`; the vtable equates after each class bind g++'s vtable names to the retail
+// tables). cExecutionMan's destructor is inline: cPS2ExecutionMan's destructor inlines it (retail stores only
+// cExecutionMan_vtbl), and its out-of-line copy cExecutionMan__cExecutionMan__FP13cExecutionMani (bx/execman) is
+// written as a C function.
 
 #include "layout.h"
+#include "bx/memman.h"              // __builtin_delete (the destructors' delete)
 
 struct cAppModule;
 
@@ -38,7 +45,26 @@ struct cExecutionMan {
     void (*HaltCallback)(void*);    // 0x0 [O]; [R] the ctor zeroes it; [U] cExecutionMan_halt stores its callback,
                                     //     cExecutionMan_checkHalt calls it with HaltData
     void* HaltData;                 // 0x4 [O]; [R] ctor 0; [U] cExecutionMan_halt stores it, checkHalt passes it
-    void** mVtbl;                   // 0x8 [R] the ctor and dtor store cExecutionMan_vtbl; main() stores cPS2ExecutionMan_vtbl
+    // vptr at 0x8: [R] the ctor and dtor store cExecutionMan_vtbl; main()'s cPS2ExecutionMan stores
+    // cPS2ExecutionMan_vtbl
+
+    cExecutionMan() __asm__("cExecutionMan_cExecutionMan__FP13cExecutionMan");
+
+    // The virtuals, in retail slot order (cExecutionMan_vtbl; the pure ones are __pure_virtual there).
+    virtual ~cExecutionMan() {}
+    virtual void init() = 0;
+    virtual void purge() = 0;
+    virtual void wait() = 0;
+    virtual void sync() = 0;
+    virtual void* getCurrentThreadId() = 0;
+    virtual void setTimerHz() = 0;
+    virtual int getTimerHz() = 0;
+    virtual void load(cAppModule* module) = 0;
+    virtual bool isLoadDone() = 0;
+    virtual void prepause() __asm__("cExecutionMan_prepause__Fv");
+    virtual void postpause() __asm__("cExecutionMan_postpause__Fv");
+    virtual void halt() = 0;
+    virtual void signalHalt() = 0;
 
     // Methods bound to their retail symbols by asm labels.
     int checkHalt(int flag) __asm__("cExecutionMan_checkHalt__FPvi");
@@ -47,16 +73,12 @@ struct cExecutionMan {
 
 CHECK_OFFSET(cExecutionMan, HaltCallback, 0x0);
 CHECK_OFFSET(cExecutionMan, HaltData, 0x4);
-CHECK_OFFSET(cExecutionMan, mVtbl, 0x8);
 CHECK_SIZE(cExecutionMan, 0xC);
+__asm__("_vt$13cExecutionMan = cExecutionMan_vtbl");
 
-struct cPS2ExecutionMan {
-    // --- cExecutionMan
-    void (*HaltCallback)(void*);    // 0x00000 [O] cExecutionMan; see above
-    void* HaltData;                 // 0x00004 [O] cExecutionMan
-    void** mVtbl;                   // 0x00008 [R] main() stores cPS2ExecutionMan_vtbl, the dtor cPS2ExecutionMan__cPS2ExecutionMan
-                                    //         cExecutionMan_vtbl; [U] wait / halt call slots 11 / 12 / 5 through it
-    // --- cPS2ExecutionMan
+struct cPS2ExecutionMan : cExecutionMan {
+    // inherited from cExecutionMan (0x00000-0x0000B): HaltCallback, HaltData, the vptr (0x00008: [R] main() stores
+    // cPS2ExecutionMan_vtbl; [U] wait / halt call slots 11 / 12 / 5 through it)
     int mHaltSema;                  // 0x0000C [U] init: CreateSema; waitHalt__FPv WaitSema, signalHalt SignalSema,
                                     //         purge DeleteSema
     int mMainThreadId;              // 0x00010 [U] init: GetThreadId; halt compares the caller with it; the timer and
@@ -97,27 +119,31 @@ struct cPS2ExecutionMan {
                                     //         cPS2ExecutionMan_signalTimer); purge RemoveIntcHandler
     char unk_14294[0x2C];           // 0x14294 never accessed by retail code
 
+    // [R] main() inlines it: the base constructor (out of line), then cPS2ExecutionMan_vtbl.
+    cPS2ExecutionMan() {}
+
+    // The cExecutionMan virtuals it overrides (cPS2ExecutionMan_vtbl slots 1-14).
+    virtual ~cPS2ExecutionMan();
+    virtual void init() __asm__("cPS2ExecutionMan_init");
+    virtual void purge() __asm__("cPS2ExecutionMan_purge");
+    virtual void wait() __asm__("cPS2ExecutionMan_wait");
+    virtual void sync() __asm__("cPS2ExecutionMan_sync");
+    virtual void* getCurrentThreadId() __asm__("cPS2ExecutionMan_getCurrentThreadId__FPv");
+    virtual void setTimerHz() __asm__("cPS2ExecutionMan_setTimerHz__FPv");
+    virtual int getTimerHz() __asm__("cPS2ExecutionMan_getTimerHz__FPv");
+    virtual void load(cAppModule* module) __asm__("cPS2ExecutionMan_load");
+    virtual bool isLoadDone() __asm__("cPS2ExecutionMan_isLoadDone");
+    virtual void prepause() __asm__("cPS2ExecutionMan_prepause");
+    virtual void postpause() __asm__("cPS2ExecutionMan_postpause");
+    virtual void halt() __asm__("cPS2ExecutionMan_halt");
+    virtual void signalHalt() __asm__("cPS2ExecutionMan_signalHalt");
+
     // Methods bound to their retail symbols by asm labels.
-    void purge() __asm__("cPS2ExecutionMan_purge");
-    void prepause() __asm__("cPS2ExecutionMan_prepause");
-    void postpause() __asm__("cPS2ExecutionMan_postpause");
-    void wait() __asm__("cPS2ExecutionMan_wait");
-    void sync() __asm__("cPS2ExecutionMan_sync");
     void* waitHalt() __asm__("cPS2ExecutionMan_waitHalt__FPv");
-    void signalHalt() __asm__("cPS2ExecutionMan_signalHalt");
-    void halt() __asm__("cPS2ExecutionMan_halt");
-    void load(cAppModule* module) __asm__("cPS2ExecutionMan_load");
-    bool isLoadDone() __asm__("cPS2ExecutionMan_isLoadDone");
-    void* getCurrentThreadId() __asm__("cPS2ExecutionMan_getCurrentThreadId__FPv");
-    void setTimerHz() __asm__("cPS2ExecutionMan_setTimerHz__FPv");
-    int getTimerHz() __asm__("cPS2ExecutionMan_getTimerHz__FPv");
     void runTimerThread() __asm__("cPS2ExecutionMan_runTimerThread");
     void runLoaderThread() __asm__("cPS2ExecutionMan_runLoaderThread");
 };
 
-CHECK_OFFSET(cPS2ExecutionMan, HaltCallback, 0x00000);
-CHECK_OFFSET(cPS2ExecutionMan, HaltData, 0x00004);
-CHECK_OFFSET(cPS2ExecutionMan, mVtbl, 0x00008);
 CHECK_OFFSET(cPS2ExecutionMan, mHaltSema, 0x0000C);
 CHECK_OFFSET(cPS2ExecutionMan, mMainThreadId, 0x00010);
 CHECK_OFFSET(cPS2ExecutionMan, mMainThreadPriority, 0x00014);
@@ -139,5 +165,6 @@ CHECK_OFFSET(cPS2ExecutionMan, mVU0State, 0x14080);
 CHECK_OFFSET(cPS2ExecutionMan, mIntcHandlerId, 0x14290);
 CHECK_OFFSET(cPS2ExecutionMan, unk_14294, 0x14294);
 CHECK_SIZE(cPS2ExecutionMan, 0x142C0);
+__asm__("_vt$16cPS2ExecutionMan = cPS2ExecutionMan_vtbl");
 
 #endif /* BX_EXECMAN_H */

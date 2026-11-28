@@ -368,13 +368,9 @@ INCLUDE_ASM("be/beintaggression", cBEState_gotoNextState);
  */
 void cBEState::gotoNextState()
 {
-    cBEState* from = cBE_aBEState[cBE_currentState];
-    sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)from->mVtbl;
-    vt[kBEStateVt_onExit].fn(vthis(from, vt[kBEStateVt_onExit]));
+    cBE_aBEState[cBE_currentState]->onExit();
     int next = nextState;
     cBE_currentState = next;
-    cBEState* to = cBE_aBEState[next];
-    sVEntry<void(void*)>* vt2 = (sVEntry<void(void*)>*)to->mVtbl;
-    vt2[kBEStateVt_onEnter].fn(vthis(to, vt2[kBEStateVt_onEnter]));
+    cBE_aBEState[next]->onEnter();
 }
 #endif

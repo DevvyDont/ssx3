@@ -675,17 +675,16 @@ extern "C" sBXStr_7FC0* cBXString_operatorPlus1(sBXStr_7FC0* self, sBXStr_7FC0* 
 extern "C" sBXStr_7FC0* cBXString_operatorPlus2(sBXStr_7FC0* self, const char* str, sBXStr_7FC0* b);
 extern "C" void cBXString__cBXString(sBXStr_7FC0* self, int flags);
 
-struct sVE_7FC0 { short delta; short index; void (*fn)(void*, int); };
 
 /**
  * Loads a world's stream-data header (.sdb) and sets up its memory, cache tables, chunk resolver, streaming
  * and view.
  *
  * @param name  the world's base file name (On Tour baseFileName)
- * @param pNash  the overlap system the chunk resolver uses (On Tour Nash*, passed as int)
+ * @param pNash  the overlap system the chunk resolver uses (On Tour Nash*)
  * @return nonzero when the stream manager and the world view started, otherwise 0
  */
-int cWorldCache::init(const char* name, int pNash)
+int cWorldCache::init(const char* name, Nash* pNash)
 {
     m_pWorldMemMan = new (str_WORLD_MEMMAN, 0, 0) cWorldMemoryMan;
     sBXStr_7FC0 path;
@@ -706,8 +705,7 @@ int cWorldCache::init(const char* name, int pNash)
         m_pSectionCacheTable[i] = 0;
     cChunkResolve* resolver = (cChunkResolve*)cChunkResolve_construct();
     mp_ChunkResolve = resolver;
-    sVE_7FC0* vt = (sVE_7FC0*)resolver->mVtbl;
-    vt[2].fn(vthis(resolver, vt[2]), pNash);
+    resolver->init(pNash);
     if (cStreamMan_init((char*)&m_StreamMan, name, this) == 0)
         return 0;
     int viewOk = cWorldView_init_p((char*)&m_WorldView, mp_DataHeader, this);
@@ -1275,17 +1273,15 @@ void* cWorldCache::addBxStreamDataTest(int slot, int type, unsigned int key, int
 INCLUDE_ASM("world/worldcache", cWorldCache_addBxStreamDataSubmit);
 #ifdef SKIP_ASM
 extern int cStreamMan_NULLCHUNK;
-// mp_ChunkResolve's vtable slot 3 (resolve): (type, tResourceID, data) -> the resolved data.
-typedef sVEntry<void*(void*, int, unsigned int, void*)> tResolveSlot;
 
 /**
  * Registers a streamed resource of hull page @p group: records it in the page's cHullPage, resolves it and stores its
  * address in the cache table.
  *
  * The table is m_pSharedCacheTable when the RID's section byte is 0xFF, else m_pSectionCacheTable[section]. The entry
- * (type, section byte, uid) is appended at m_uiCurrentPageEntry of the page's mp_Page. mp_ChunkResolve's virtual slot 3
- * resolves the data (with 0 when @p chunk is cStreamMan_NULLCHUNK, whose address is then stored); the result >> 2 goes
- * into the high 24 bits of the m_pCacheTable[type] tag, keeping its refcount byte.
+ * (type, section byte, uid) is appended at m_uiCurrentPageEntry of the page's mp_Page. mp_ChunkResolve's resolve
+ * (slot 3) resolves the data (with 0 when @p chunk is cStreamMan_NULLCHUNK, whose address is then stored); the result
+ * >> 2 goes into the high 24 bits of the m_pCacheTable[type] tag, keeping its refcount byte.
  *
  * @param group  the hull page
  * @param id  the eBxStreamDataType
@@ -1308,13 +1304,9 @@ void cWorldCache::addBxStreamDataSubmit(int group, int id, unsigned int key, voi
     page->m_pPageEntries[page->m_uiCurrentPageEntry].m_uiGUID = key >> 8;
     page->m_uiCurrentPageEntry++;
     if (chunk == &cStreamMan_NULLCHUNK) {
-        cChunkResolve* resolver = mp_ChunkResolve;
-        tResolveSlot* vt = (tResolveSlot*)resolver->mVtbl;
-        vt[3].fn(vthis(resolver, vt[3]), id, key, 0);
+        mp_ChunkResolve->resolve(id, key, 0);
     } else {
-        cChunkResolve* resolver = mp_ChunkResolve;
-        tResolveSlot* vt = (tResolveSlot*)resolver->mVtbl;
-        chunk = vt[3].fn(vthis(resolver, vt[3]), id, key, chunk);
+        chunk = mp_ChunkResolve->resolve(id, key, (char*)chunk);
     }
     table->m_pCacheTable[id].m_pDataTag[hi].m_bfuiMemLoc = (int)chunk >> 2;  // retail shifts signed (sra)
 }
@@ -1341,12 +1333,10 @@ static inline char* release_8E20(tWorldCacheDataTag* tag)
 }
 
 extern "C" void rel_8E20(cWorldCache* self, int cell, int type, unsigned int key) __asm__("cWorldCache_removeBxStreamData");
-// mp_ChunkResolve's vtable slot 4 (unresolve): (type, tResourceID, data) -> the data to free.
-typedef sVEntry<void*(void*, int, unsigned int, char*)> tUnresolveSlot;
 /**
  * Releases one streamed resource: drops its tag's refcount and, at zero, clears the address and unresolves the data.
  *
- * The table is chosen by the RID's section byte as in cWorldCache_addBxStreamDataSubmit. mp_ChunkResolve's virtual slot 4 gets the type,
+ * The table is chosen by the RID's section byte as in cWorldCache_addBxStreamDataSubmit. mp_ChunkResolve's unresolve (slot 4) gets the type,
  * RID and data (0 for cStreamMan_NULLCHUNK); a non-null result for a shared (0xFF) resource is freed with cMemMan_free.
  * @p cell is not used.
  *
@@ -1366,13 +1356,9 @@ extern "C" void rel_8E20(cWorldCache* self, int cell, int type, unsigned int key
     char* chunk = release_8E20(&table->m_pCacheTable[type].m_pDataTag[id]);
     if (chunk != 0) {
         if (chunk == (char*)&cStreamMan_NULLCHUNK) {
-            cChunkResolve* callbackObj = (self->mp_ChunkResolve);
-            tUnresolveSlot* vt = (tUnresolveSlot*)callbackObj->mVtbl;
-            chunk = (char*)vt[4].fn(vthis(callbackObj, vt[4]), type, key, 0);
+            chunk = (char*)self->mp_ChunkResolve->unresolve(type, key, 0);
         } else {
-            cChunkResolve* callbackObj = (self->mp_ChunkResolve);
-            tUnresolveSlot* vt = (tUnresolveSlot*)callbackObj->mVtbl;
-            chunk = (char*)vt[4].fn(vthis(callbackObj, vt[4]), type, key, chunk);
+            chunk = (char*)self->mp_ChunkResolve->unresolve(type, key, chunk);
         }
         if (chunk != 0 && bank == cWorldCache::kSharedBank)
             cMemMan_free(chunk);

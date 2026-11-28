@@ -11,12 +11,12 @@
 #include "be/beintplayer.h"
 #include "be/beintreward.h"
 
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
+// PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 
 extern const char str_BERace[];
-extern void* cBERaceState_vtbl[16];
-extern void* cBERaceState_instance;
+extern cBERaceState* cBERaceState_instance;
 
 //99.86%
 INCLUDE_ASM("be/bestate", cBERaceState_getState__FPv);
@@ -24,18 +24,16 @@ INCLUDE_ASM("be/bestate", cBERaceState_getState__FPv);
 /**
  * Returns the cBERaceState singleton, creating it on first use.
  *
- * The first call allocates 8 bytes tagged "BERace", stores @p self in the first word and the cBERaceState vtable
- * in the second, and keeps the object in cBERaceState_instance. cBE_getBE() passes the state index (1) as @p self.
+ * The first call allocates it (8 bytes, tagged "BERace") with @p nextState as its next state and keeps it in
+ * cBERaceState_instance. cBE_getBE() passes the state's own index (1).
  *
+ * @param nextState  the state that cBEState::gotoNextState() moves to from this one
  * @return the cBERaceState object
  */
-void* cBERaceState::getState()
+cBEState* cBERaceState::getState(int nextState)
 {
     if (cBERaceState_instance == 0) {
-        cBERaceState* mem = (cBERaceState*)cMemMan_alloc(8, str_BERace, 0, 0);
-        (*(void**)&mem->nextState) = ((void*)this);
-        (*(void**)&mem->mVtbl) = cBERaceState_vtbl;
-        cBERaceState_instance = mem;
+        cBERaceState_instance = new (str_BERace, 0, 0) cBERaceState(nextState);
     }
     return cBERaceState_instance;
 }
@@ -117,7 +115,8 @@ INCLUDE_ASM("be/bestate", cBERaceState_onExit);
  * mission, econ, aggression, reward and save interfaces. New player and new race are cleared here although
  * cBERaceState_onEnter never sets them.
  */
-extern "C" void cBERaceState_onExit(void) {
+void cBERaceState::onExit()
+{
     cBEOptionInterface_instance->bIsActive = 0;
     cBEScoreInterface_instance->bIsActive = 0;
     cBEBoltInterface_instance->bIsActive = 0;
@@ -140,7 +139,8 @@ INCLUDE_ASM("be/bestate", cBERaceState_onEnter);
  * Sets the active word (+0x8) of the option, score, cBEBoltInterface_instance (cBEBoltInterface_getThis's singleton), mission, econ,
  * aggression, reward and save interfaces; the network, player and character interfaces stay as they were.
  */
-extern "C" void cBERaceState_onEnter(void) {
+void cBERaceState::onEnter()
+{
     cBEOptionInterface_instance->bIsActive = 1;
     cBEScoreInterface_instance->bIsActive = 1;
     cBEBoltInterface_instance->bIsActive = 1;

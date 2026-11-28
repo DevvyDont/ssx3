@@ -35,6 +35,7 @@
 #include "world/streamman.h"
 
 struct cChunkResolve;
+struct Nash;
 
 // tResourceID: a world resource handle, one word: the section in the low 8 bits, the resource's index in that
 // section's tables in the high 24 (0xFF = the shared table). Invalid() is 0xFFFFFFFF.
@@ -347,7 +348,7 @@ struct cWorldCache {
     void addBxStreamDataSubmit(int group, int id, unsigned int key, void* chunk)
         __asm__("cWorldCache_addBxStreamDataSubmit");
     void activateSectionPatches(int idx) __asm__("cWorldCache_activateSectionPatches");
-    int init(const char* name, int pNash) __asm__("cWorldCache_init");
+    int init(const char* name, Nash* pNash) __asm__("cWorldCache_init");
 };
 
 CHECK_OFFSET(cWorldCache, mp_DataHeader, 0x0000);

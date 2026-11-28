@@ -13,61 +13,46 @@ INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_cRiderAnimBase);
 // PORT: operator_new__FUi really takes (size, tag, flags, d), like cMemMan_alloc.
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 void cAnimSequencer_init(void* self);
-extern "C" void cRiderAnimBase_reset(cRiderAnimBase* self);
-extern char cRiderAnimBase_vtbl[];
 extern const char str_Sequencers[];
 
 /**
  * Constructs a rider animation player with six empty sequencers, in its reset state.
  *
- * Clears AnimModel, stores cRiderAnimBase's vtable, allocates the 0x30-byte "Sequencers" array (6 x 8 bytes,
- * each cAnimSequencer_init'ed) into Sequencer and calls cRiderAnimBase_reset().
- *
- * @return @p self
+ * Clears AnimModel, allocates the 0x30-byte "Sequencers" array (6 x 8 bytes, each cAnimSequencer_init'ed) into
+ * Sequencer and calls cRiderAnimBase_reset().
  */
-extern "C" void* cRiderAnimBase_cRiderAnimBase(cRiderAnimBase* self)
+cRiderAnimBase::cRiderAnimBase()
 {
-    self->AnimModel = (cAnimModel*)0;
-    self->mVtbl = (void**)cRiderAnimBase_vtbl;
-    self->Sequencer = (cAnimSequencer*)operator_new_tag(0x30, str_Sequencers, 0, 0);
+    AnimModel = (cAnimModel*)0;
+    Sequencer = (cAnimSequencer*)operator_new_tag(0x30, str_Sequencers, 0, 0);
     for (int i = 0; i < 6; i++)
     {
-        cAnimSequencer_init(&self->Sequencer[i]);
+        cAnimSequencer_init(&Sequencer[i]);
     }
-    self->reset();
-    return ((void*)self);
+    reset();
 }
 #endif
 
 //100%
-INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase__cRiderAnimBase);
+INCLUDE_ASM("animation/rideranimbase", _$_14cRiderAnimBase);
 #ifdef SKIP_ASM
 void cMemMan_free(void* p);
-void operator_delete(int* p);
 extern "C" void cAnimSequencer_expireAll(void* self);
-extern char cRiderAnimBase_vtbl[];
 
 /**
- * Destroys a rider animation player: expires every sequence and frees the sequencers, then the object when
- * asked to.
+ * Destroys a rider animation player: expires every sequence and frees the sequencers.
  *
- * Restores cRiderAnimBase's vtable, runs cAnimSequencer_expireAll() on each of the six sequencers and frees
- * the Sequencer array with cMemMan_free().
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * Runs cAnimSequencer_expireAll() on each of the six sequencers and frees the Sequencer array with cMemMan_free().
  */
-extern "C" void cRiderAnimBase__cRiderAnimBase(cRiderAnimBase* self, int flags)
+cRiderAnimBase::~cRiderAnimBase()
 {
-    self->mVtbl = (void**)cRiderAnimBase_vtbl;
     for (int i = 0; i < 6; i++)
     {
-        cAnimSequencer_expireAll(&self->Sequencer[i]);
+        cAnimSequencer_expireAll(&Sequencer[i]);
     }
-    void* sequencer = self->Sequencer;
+    void* sequencer = Sequencer;
     if (sequencer)
         cMemMan_free(sequencer);
-    if (flags & 1)
-        operator_delete((int*)self);
 }
 #endif
 
@@ -579,15 +564,12 @@ int cRiderAnimBase::onInput(cAnimSequencer* vseq, int anim, int animid, int isDu
 //100%
 INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_updateAnimation);
 #ifdef SKIP_ASM
-// cRiderAnimBase_vtbl slot 2 (the per-sequence update; __pure_virtual in cRiderAnimBase itself).
-typedef sVEntry<void(void*, cAnimSequencer*, cAnimSequence*, float)> tUpdateSequenceSlot;
-
 extern "C" void cRiderAnimBase_setupAnimation(cRiderAnimBase* self, int a1);
 
 /**
  * Advances every playing animation sequence by a time step and re-blends the rider's pose.
  *
- * For each of the 6 sequencers (Sequencer), calls vtable slot 2 (mVtbl) with the sequencer, the sequence and @p
+ * For each of the 6 sequencers (Sequencer), calls updateRule (vtable slot 2) with the sequencer, the sequence and @p
  * timescale; the next pointer (Next) is read first so the call may expire the sequence. Then
  * cRiderAnimBase_setupAnimation (setupAnimation) with @p animMinParts.
  *
@@ -602,8 +584,7 @@ void cRiderAnimBase::updateAnimation(int animMinParts, float timescale)
         while (node)
         {
             cAnimSequence* next = node->Next;
-            tUpdateSequenceSlot* vt = (tUpdateSequenceSlot*)mVtbl;
-            vt[2].fn(vthis(this, vt[2]), &Sequencer[i], node, timescale);
+            updateRule(&Sequencer[i], node, timescale);
             node = next;
         }
     }
@@ -616,15 +597,12 @@ INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_expireAnimation);
 #ifdef SKIP_ASM
 extern "C" int tEventFlags_isSet1(void* self, int mask);
 
-// cRiderAnimBase_vtbl slot 3 (the expire hook).
-typedef sVEntry<void(void*, cAnimSequencer*, cAnimSequence*)> tExpireSequenceSlot;
-
 
 /**
  * Expires every sequence that has reached its end trigger.
  *
  * Collects up to 32 (sequence, sequencer) pairs whose event 0x3F is set (tEventFlags_isSet1 on the sequence's Events),
- * then calls vtable slot 3 (mVtbl) on each. The release build drops On Tour's bound check on the 32-entry
+ * then calls expireRule (vtable slot 3) on each. The release build drops On Tour's bound check on the 32-entry
  * list.
  */
 void cRiderAnimBase::expireAnimation()
@@ -647,8 +625,7 @@ void cRiderAnimBase::expireAnimation()
     }
     for (int k = 0; k < n; k++)
     {
-        tExpireSequenceSlot* vt = (tExpireSequenceSlot*)mVtbl;
-        vt[3].fn(vthis(this, vt[3]), list[k].seqr, ((cAnimSequence*)list[k].seq));
+        expireRule(list[k].seqr, ((cAnimSequence*)list[k].seq));
     }
 }
 #endif
@@ -701,7 +678,7 @@ extern int kAnimIDInvalid;
  *
  * @param anim            the AI anim to sample (On Tour tAIAnimID anid)
  * @param startFrameTime  the clip to play (On Tour tAnimID animid); kAnimIDInvalid (-1) means the AI anim's own
- *                        clip, found from its index (vtable slot 4) in cGameAnimMap_TheGameAnimMap->GameAnimMap
+ *                        clip, found from its index (mapAIDToGAD) in cGameAnimMap_TheGameAnimMap->GameAnimMap
  * @param animid          the time to sample, given to cAnimSequence_setSubAnimTime (On Tour startFrameTime)
  * @return the first 0x50-byte blend state (On Tour tAnimBlendFrame)
  */
@@ -713,10 +690,9 @@ tAnimBlendFrame cRiderAnimBase::getAIAnimFrame(int anim, int animid, float start
     cAnimSequencer_init(&seq);
     if (animid == kAnimIDInvalid)
     {
-        sVEntry<int(void*, int)>* vt = (sVEntry<int(void*, int)>*)mVtbl;
         // GameAnimMap + gad, not GameAnimMap[gad]: the subscript puts the base first in the addu (retail: index
         // first).
-        animid = *(cGameAnimMap_TheGameAnimMap->GameAnimMap + vt[4].fn(vthis(this, vt[4]), anim));
+        animid = *(cGameAnimMap_TheGameAnimMap->GameAnimMap + mapAIDToGAD(anim));
     }
     onInput(&seq, anim, animid, 1, 0, 0.0f);
     cAnimSequence_setSubAnimTime(cAnimSequencer_getSequence(&seq, 0), 0, startFrameTime);
@@ -734,8 +710,8 @@ extern cGameAnimMap* cGameAnimMap_TheGameAnimMap;
 /**
  * Returns how long the clip behind an AI animation lasts, in seconds.
  *
- * Vtable slot 4 (mVtbl) gives the game anim for @p aid; kGAD_Invalid (none) returns 0. Otherwise the clip id comes from
- * cGameAnimMap_TheGameAnimMap->GameAnimMap and its length is (mNumAnimFrames - 1) / 30 from
+ * mapAIDToGAD (vtable slot 4) gives the game anim for @p aid; kGAD_Invalid (none) returns 0. Otherwise the clip id
+ * comes from cGameAnimMap_TheGameAnimMap->GameAnimMap and its length is (mNumAnimFrames - 1) / 30 from
  * cAnimDataBase_TheAnimDataBase.
  *
  * @param aid  the AI animation (On Tour aid)
@@ -743,8 +719,7 @@ extern cGameAnimMap* cGameAnimMap_TheGameAnimMap;
  */
 float cRiderAnimBase::getAIAnimDuration(int aid)
 {
-    sVEntry<int(void*, int)>* vt = (sVEntry<int(void*, int)>*)mVtbl;
-    int id = vt[4].fn(vthis(this, vt[4]), aid);
+    int id = mapAIDToGAD(aid);
     if (id == kGAD_Invalid)
         return 0.0f;
     // GameAnimMap + gad, not GameAnimMap[gad]: the subscript puts the base first in the addu (retail: index
@@ -763,7 +738,7 @@ INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_getAIAnimEventTime);
 /**
  * Returns the time in seconds of tag number @p frame in the clip that AI anim @p anim plays, or -1 if it has fewer.
  *
- * Maps the AI anim to a game animation with the virtual at vtable slot 4 (0 when that gives kGAD_Invalid), then
+ * Maps the AI anim to a game animation with mapAIDToGAD (vtable slot 4; 0 when that gives kGAD_Invalid), then
  * through the map (GameAnimMap) of cGameAnimMap_TheGameAnimMap to a bank and clip of cAnimDataBase_TheAnimDataBase.
  * The clip's tAdfAnimHeader holds the first tag (mTagIndex) and tag count (mNumTags); tag frames come from the bank's
  * Tags table, converted at 30 frames per second. ai/computer uses tags 1 and 2 as trick markers.
@@ -774,8 +749,7 @@ INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_getAIAnimEventTime);
  */
 float cRiderAnimBase::getAIAnimEventTime(int anim, int frame)
 {
-    sVEntry<int(void*, int)>* vt = (sVEntry<int(void*, int)>*)mVtbl;
-    int id = vt[4].fn(vthis(this, vt[4]), anim);
+    int id = mapAIDToGAD(anim);
     if (id == kGAD_Invalid)
         return 0.0f;
     // GameAnimMap + gad, not GameAnimMap[gad]: the subscript puts the base first in the addu (retail: index
@@ -809,10 +783,10 @@ extern cGameAnimMap* cGameAnimMap_TheGameAnimMap;
 /**
  * Starts an AI animation on its sequencer slot and records it as that slot's current anim.
  *
- * Maps @p anim through vtable slot 4; the result kGAD_Invalid means it has no animation. A negative @p blend takes
- * the anim's default blend-in time from its event-map record (cAIAnimEventMap_getAnimPlayAttr()[4]), whose [3]
- * also gives the sequencer slot; cRiderAnimBase_onInput starts the clip there with the slot's constant from kSequencerPriority
- * (3, 2, 1, 0, 0, 0).
+ * Maps @p anim through mapAIDToGAD (vtable slot 4); the result kGAD_Invalid means it has no animation. A negative
+ * @p blend takes the anim's default blend-in time from its event-map record (cAIAnimEventMap_getAnimPlayAttr()[4]),
+ * whose [3] also gives the sequencer slot; cRiderAnimBase_onInput starts the clip there with the slot's constant
+ * from kSequencerPriority (3, 2, 1, 0, 0, 0).
  *
  * @param anim   the AI anim to play (On Tour tAIAnimID anid)
  * @param flags  nonzero allows a duplicate sequence: a matching playing sequence then does not hand over its
@@ -822,8 +796,7 @@ extern cGameAnimMap* cGameAnimMap_TheGameAnimMap;
  */
 int cRiderAnimBase::play(int anim, int flags, float blend)
 {
-    sVEntry<int(void*, int)>* vt = (sVEntry<int (void*, int)>*)mVtbl;
-    int id = vt[4].fn(vthis(this, vt[4]), anim);
+    int id = mapAIDToGAD(anim);
     if (id == kGAD_Invalid)
         return kAID_Invalid;
     if (blend < 0.0f)

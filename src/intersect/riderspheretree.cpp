@@ -4368,47 +4368,41 @@ int cWorldRider::IsBoxInt(void* bMin, void* bMax, tIntersectInfo* hit)
 //100%
 INCLUDE_ASM("intersect/riderspheretree", cWorldSphere_cWorldSphere);
 #ifdef SKIP_ASM
-extern char cWorldSphere_vtbl[];
-
-
 /**
  * Constructs a world sphere query.
  *
- * Installs cWorldSphere_vtbl (+0x50), clears the flag words (+0x4, +0x8), sets the precision (+0x0) to 0 (low) when @p
- * flag is set, else 1, stores the centre (+0x60, +0x80) and radius (+0x70, +0x90), and builds the bounding box (centre
- * +/- radius, w = 1) with the centre as its centre (+0x40). Called by tAvalancheNode_calculate.
+ * Clears the flag words (isTransformed, useRejectNormal), sets the precision to low when @p flag is set, else medium,
+ * stores the centre (cen, origCen) and radius (rad, origRad), and builds the bounding box (centre +/- radius, w = 1)
+ * with the centre as its centre. Called by tAvalancheNode_calculate.
  *
  * @param sphereCenter  the centre (On Tour acen)
  * @param flag  nonzero for low precision (On Tour isLow)
  * @param sphereRadius  the radius (On Tour arad)
- * @return @p self
  */
-extern "C" cWorldSphere* cWorldSphere_cWorldSphere(cWorldSphere* self, t4Vector* sphereCenter, int flag, float sphereRadius)
+cWorldSphere::cWorldSphere(const t4Vector& sphereCenter, int flag, float sphereRadius)
 {
     t4Vector boxCorner;
-    self->mVtbl = (void**)cWorldSphere_vtbl;
-    self->useRejectNormal = 0;
-    self->isTransformed = 0;
+    useRejectNormal = 0;
+    isTransformed = 0;
     if (flag != 0) {
-        self->mPrecision = 0;
+        mPrecision = kIntPrecision_Low;
     } else {
-        self->mPrecision = 1;
+        mPrecision = kIntPrecision_Med;
     }
-    self->origCen = *sphereCenter;
-    self->cen = self->origCen;
-    self->rad = sphereRadius;
-    self->origRad = sphereRadius;
-    boxCorner.x = sphereCenter->x + sphereRadius;
-    boxCorner.y = sphereCenter->y + sphereRadius;
-    boxCorner.z = sphereCenter->z + sphereRadius;
+    origCen = sphereCenter;
+    cen = origCen;
+    rad = sphereRadius;
+    origRad = sphereRadius;
+    boxCorner.x = sphereCenter.x + sphereRadius;
+    boxCorner.y = sphereCenter.y + sphereRadius;
+    boxCorner.z = sphereCenter.z + sphereRadius;
     boxCorner.w = 1.0f;
-    self->boxMax = boxCorner;
-    boxCorner.x = sphereCenter->x - sphereRadius;
-    boxCorner.y = sphereCenter->y - sphereRadius;
-    boxCorner.z = sphereCenter->z - sphereRadius;
-    self->boxMin = boxCorner;
-    self->boxCenter = *sphereCenter;
-    return (self);
+    boxMax = boxCorner;
+    boxCorner.x = sphereCenter.x - sphereRadius;
+    boxCorner.y = sphereCenter.y - sphereRadius;
+    boxCorner.z = sphereCenter.z - sphereRadius;
+    boxMin = boxCorner;
+    boxCenter = sphereCenter;
 }
 #endif
 
@@ -4425,7 +4419,7 @@ INCLUDE_ASM("intersect/riderspheretree", cWorldSphere_IsInBoxTransformed);
 // PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (4 float subs).
 // PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (4 float adds).
 // sphere (pos 0x60, radius 0x70) overlaps the box [mn, mx]?
-bool cWorldSphere::IsInBoxTransformed(t4Vector* mn, t4Vector* mx)
+bool cWorldSphere::IsInBoxTransformed(const t3Vector& mn, const t3Vector& mx) const
 {
     t4Vector rv;
     float rad = this->rad;
@@ -4435,9 +4429,9 @@ bool cWorldSphere::IsInBoxTransformed(t4Vector* mn, t4Vector* mx)
     rv.w = 0;
     t4Vector hi = sphereCapsuleAdd((t4Vector*)&cen, &rv);
     t4Vector lo = sphereCapsuleSub((t4Vector*)&cen, &rv);
-    if ((mn->x > hi.x && lo.x < mn->x) || (mx->x < hi.x && mx->x < lo.x) ||
-        (mn->y > hi.y && lo.y < mn->y) || (mx->y < hi.y && mx->y < lo.y) ||
-        (mn->z > hi.z && lo.z < mn->z) || (mx->z < hi.z && mx->z < lo.z)) {
+    if ((mn.x > hi.x && lo.x < mn.x) || (mx.x < hi.x && mx.x < lo.x) ||
+        (mn.y > hi.y && lo.y < mn.y) || (mx.y < hi.y && mx.y < lo.y) ||
+        (mn.z > hi.z && lo.z < mn.z) || (mx.z < hi.z && mx.z < lo.z)) {
         return false;
     }
     return true;
@@ -4448,7 +4442,7 @@ bool cWorldSphere::IsInBoxTransformed(t4Vector* mn, t4Vector* mx)
 INCLUDE_ASM("intersect/riderspheretree", cWorldSphere_Transform);
 #ifdef SKIP_ASM
 // PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (4x4 matrix * vector).
-static inline t4Vector sphereMtxMulVec(t4Vector* m, t4Vector* v)
+static inline t4Vector sphereMtxMulVec(const t4Matrix& m, t4Vector* v)
 {
     t4Vector r;
     __asm__(
@@ -4466,7 +4460,7 @@ static inline t4Vector sphereMtxMulVec(t4Vector* m, t4Vector* v)
         "sqc2         $vf12, %0\n"
         ".set pop\n"
         : "=m"(r)
-        : "m"(*v), "r"(m)
+        : "m"(*v), "r"(&m)
         : "memory");
     return r;
 }
@@ -4480,7 +4474,7 @@ static inline t4Vector sphereMtxMulVec(t4Vector* m, t4Vector* v)
  * @param mat  the transform (On Tour const t4Matrix& mat)
  * @param scale  the uniform scale for the radius
  */
-void cWorldSphere::Transform(t4Vector* mat, float scale)
+void cWorldSphere::Transform(const t4Matrix& mat, float scale)
 {
     t4Vector newCenter = sphereMtxMulVec(mat, (t4Vector*)&origCen);
     isTransformed = 1;
@@ -4555,7 +4549,7 @@ extern "C" int SphereTree_IsSphereCollision(SphereTree* self, t4Vector* a1, floa
  * @param hit  receives the intersection (On Tour tIntersectInfo* ti); direction normalised, length stored
  * @return 1 on a hit (SphereTree_IsSphereCollision with the centre and radius), otherwise 0
  */
-int cWorldSphere::IsSphTreeInt(void* tree, tIntersectInfo* hit)
+int cWorldSphere::IsSphTreeInt(bxSphereTree* tree, tIntersectInfo* hit, int) const
 {
     if (((SphereTree*)tree)->IsSphereCollision((t4Vector*)&cen, rad, (t4Vector*)(&(hit->Inorm)),
             (t4Vector*)hit) != 0) {
@@ -4581,9 +4575,9 @@ extern "C" bool gIsBoxSphereInt(void* a, void* b, void* center, void* box, void*
  * @param box  receives the intersection (On Tour tIntersectInfo* ti; its +0x10 and +0x40 parts are passed too)
  * @return 1 on a hit, otherwise 0
  */
-int cWorldSphere::IsBoxInt(void* bMin, void* bMax, tIntersectInfo* box)
+int cWorldSphere::IsBoxInt(const t3Vector& bMin, const t3Vector& bMax, tIntersectInfo* box, int) const
 {
-    return gIsBoxSphereInt(bMin, bMax, (char*)&cen, box, &box->Inorm, &box->Iparam,
+    return gIsBoxSphereInt((void*)&bMin, (void*)&bMax, (char*)&cen, box, &box->Inorm, &box->Iparam,
                          rad) != 0;
 }
 #endif
@@ -4642,24 +4636,25 @@ static inline t4Vector sphereSub_32FE78(const t4Vector& a, const t4Vector& b)
  */
 // Like cWorldSphere_Is2SidedTriInt without the plane-side flip. The success tail is written out twice (jump2 merges the
 // copies); the extra self reference keeps the target's register order for self and a.
-bool cWorldSphere::IsTriInt(t4Vector* vertA, t4Vector* vertB, t4Vector* vertC, t4Vector* plane, t4Vector* outPos,
-                           t4Vector* outDir, float* outDist)
+bool cWorldSphere::IsTriInt(const t4Vector& vertA, const t4Vector& vertB, const t4Vector& vertC, const t4Vector& plane,
+                            t4Vector& outPos, t4Vector& outDir, float& outDist) const
 {
     float dist;
-    if (isIntersectingPlane(plane, vertA, &dist) == 0) {
+    if (isIntersectingPlane(&plane, &vertA, &dist) == 0) {
         return false;
     }
-    t4Vector hitPos = sphereSub_32FE78(cen, sphereScale_32FE78(*plane, dist));
-    *outPos = hitPos;
-    if (gIsPointInsideTri_tol(vertA, vertB, vertC, outPos, 9.999999747378752e-05f) != 0) {
-        *outDir = *plane;
-        *outDist = rad - dist;
+    t4Vector hitPos = sphereSub_32FE78(cen, sphereScale_32FE78(plane, dist));
+    outPos = hitPos;
+    if (gIsPointInsideTri_tol((t4Vector*)&vertA, (t4Vector*)&vertB, (t4Vector*)&vertC, &outPos,
+                              9.999999747378752e-05f) != 0) {
+        outDir = plane;
+        outDist = rad - dist;
         return true;
     }
-    if (edgeSphereCollision(vertA, vertB, vertC) == 0)
+    if (edgeSphereCollision(&vertA, &vertB, &vertC) == 0)
         return false;
-    *outDir = *plane;
-    *outDist = rad - dist;
+    outDir = plane;
+    outDist = rad - dist;
     return true;
 }
 #endif
@@ -4727,12 +4722,12 @@ static inline t4Vector sphereSub_32FFA0(const t4Vector& a, const t4Vector& b)
  * @param outDist  receives the penetration depth, radius - |t| (On Tour param)
  * @return true on a hit, otherwise false
  */
-bool cWorldSphere::Is2SidedTriInt(t4Vector* vertA, t4Vector* vertB, t4Vector* vertC, t4Vector* plane, t4Vector* outPos,
-                                 t4Vector* outDir, float* outDist)
+bool cWorldSphere::Is2SidedTriInt(const t4Vector& vertA, const t4Vector& vertB, const t4Vector& vertC,
+                                  const t4Vector& plane, t4Vector& outPos, t4Vector& outDir, float& outDist) const
 {
-    t4Vector newNorm = *plane;
+    t4Vector newNorm = plane;
     float dist;
-    if (isIntersectingPlane(plane, vertA, &dist) == 0) {
+    if (isIntersectingPlane(&plane, &vertA, &dist) == 0) {
         return false;
     }
     if (dist < 0.0f) {
@@ -4740,11 +4735,11 @@ bool cWorldSphere::Is2SidedTriInt(t4Vector* vertA, t4Vector* vertB, t4Vector* ve
         sphereScaleEq_32FFA0(newNorm, -1.0f);
     }
     t4Vector hitPos = sphereSub_32FFA0(cen, sphereScale_32FFA0(newNorm, dist));
-    *outPos = hitPos;
-    if (gIsPointInsideTri_tol(vertA, vertB, vertC, outPos, 9.999999747378752e-05f) != 0 || edgeSphereCollision(vertA,
-            vertB, vertC) != 0) {
-        *outDir = newNorm;
-        *outDist = rad - dist;
+    outPos = hitPos;
+    if (gIsPointInsideTri_tol((t4Vector*)&vertA, (t4Vector*)&vertB, (t4Vector*)&vertC, &outPos,
+                              9.999999747378752e-05f) != 0 || edgeSphereCollision(&vertA, &vertB, &vertC) != 0) {
+        outDir = newNorm;
+        outDist = rad - dist;
         return true;
     }
     return false;
@@ -4877,7 +4872,7 @@ static inline float vu0Length_30250(const t4Vector& v)
  * @return true when an edge is within the radius, else false
  */
 // does the sphere at self+0x60 (radius self+0x70) touch any edge of triangle a,b,c?
-bool cWorldSphere::edgeSphereCollision(t4Vector* vert0, t4Vector* vert1, t4Vector* vert2)
+bool cWorldSphere::edgeSphereCollision(const t4Vector* vert0, const t4Vector* vert1, const t4Vector* vert2) const
 {
     t4Vector pt;
     t4Vector tri[3];
@@ -4937,9 +4932,9 @@ static inline float sphereAbs_330360(float x)
  * @param out  out: the centre's signed distance (On Tour dist)
  * @return true when the sphere crosses the plane, else false
  */
-bool cWorldSphere::isIntersectingPlane(t4Vector* plane, t4Vector* point, float* out)
+bool cWorldSphere::isIntersectingPlane(const t4Vector* plane, const t4Vector* point, float* out) const
 {
-    float planeConst = planeDistance(plane, point);
+    float planeConst = planeDistance((t4Vector*)plane, (t4Vector*)point);
     float signedDist = sphereDot_330360(*plane, cen) + planeConst;
     *out = signedDist;
     return sphereAbs_330360(signedDist) < rad;

@@ -36,21 +36,14 @@ cMenuItem::cMenuItem(int id) : Flags(1), ID(id), Arg(0)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenuItem__cMenuItem);
+INCLUDE_ASM("util/menu", _$_9cMenuItem);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
 /**
- * Destroys a menu item: restores cMenuItem's vtable at +0x10, then frees the object when asked to.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * Destroys a menu item: nothing of its own to release (g++ restores cMenuItem's vtable and frees the object when the
+ * delete flag is set).
  */
-extern "C" void cMenuItem__cMenuItem(cMenuItem* self, int flags)
+cMenuItem::~cMenuItem()
 {
-    VPTR_OF(cMenuItem, self) = cMenuItem_vtbl;
-    if (flags & 1) {
-        operator_delete(((int*)self));
-    }
 }
 #endif
 
@@ -525,23 +518,14 @@ cMenu::cMenu() : NumItems(0), FocusItem(0), TopItem(0), MenuSys(0)
 #endif
 
 //100%
-INCLUDE_ASM("util/menu", cMenu__cMenu);
+INCLUDE_ASM("util/menu", _$_5cMenu);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
-extern void* cMenu_vtbl[];
-
 /**
- * Destroys a menu: restores cMenu's vtable at +0x12C, then frees the object when asked to.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * Destroys a menu: nothing of its own to release (g++ restores cMenu's vtable and frees the object when the delete
+ * flag is set; the items are the owners' members).
  */
-extern "C" void cMenu__cMenu(cMenu* self, int flags)
+cMenu::~cMenu()
 {
-    VPTR_OF(cMenu, self) = cMenu_vtbl;
-    if (flags & 1) {
-        operator_delete(((int*)self));
-    }
 }
 #endif
 

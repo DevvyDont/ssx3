@@ -378,38 +378,24 @@ INCLUDE_ASM("bx/appman", cAppMan_loadexecpurge);
  */
 void cAppMan::loadexecpurge()
 {
-    cExecutionMan* execMan = ExecutionMan;
-    sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)execMan->mVtbl;
-    vt[3].fn(vthis(execMan, vt[3]));
-    cExecutionMan* execMan2 = ExecutionMan;
-    if (execMan2 != 0)
-    {
-        sVEntry<void(void*, int)>* vt2 = (sVEntry<void(void*, int)>*)execMan2->mVtbl;
-        vt2[1].fn(vthis(execMan2, vt2[1]), 3);
-    }
+    ExecutionMan->purge();
+    delete ExecutionMan;
 }
 #endif
 
-
-extern void* cExecutionMan_vtbl[16];
 
 //100%
 INCLUDE_ASM("bx/appman", cExecutionMan_cExecutionMan__FP13cExecutionMan);
 #ifdef SKIP_ASM
 /**
- * Constructs the base execution manager.
+ * Constructs the base execution manager with no halt callback.
  *
- * Clears the halt callback (+0x0) and its argument (+0x4) and stores the base cExecutionMan vtable (+0x8).
- * main() calls it on the "PS2ExecutionMan" object before storing the PS2 vtable.
- *
- * @return @p self
+ * main()'s inline cPS2ExecutionMan constructor calls it before storing the PS2 vtable.
  */
-cExecutionMan* cExecutionMan_cExecutionMan(cExecutionMan* self)
+cExecutionMan::cExecutionMan()
 {
-    self->HaltCallback = 0;
-    self->mVtbl = cExecutionMan_vtbl;
-    self->HaltData = 0;
-    return self;
+    HaltCallback = 0;
+    HaltData = 0;
 }
 #endif
 
@@ -430,9 +416,8 @@ INCLUDE_ASM("bx/appman", cExecutionMan_halt);
 void cExecutionMan::halt(void (*callback)(void*), void* data)
 {
     HaltData = data;
-    sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)((void*)mVtbl);
     HaltCallback = callback;
-    vt[13].fn(vthis(this, vt[13]));
+    halt();
 }
 #endif
 
@@ -455,10 +440,7 @@ int cExecutionMan::checkHalt(int flag)
     if (fn != 0) {
         fn(HaltData);
         if (flag != 0) {
-            sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)mVtbl;
-            short delta = vt[14].delta;
-            void (*signalHalt)(void*) = vt[14].fn;
-            signalHalt(vthis(this, delta));
+            signalHalt();
         }
     }
 }

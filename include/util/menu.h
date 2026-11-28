@@ -866,7 +866,8 @@ struct cExpandMenuItem : cMenuItem {
     cMenuItem* Title;                // 0x014 [O]; [R] ctors (title or 0); [U] setTitle, remAllItems; preRender/render compare
                                      //       rows with it
     cExpandMenuItemMenu ExpandMenu;  // 0x018 [O]; [R] ctors: cMenu_cMenu(this + 0x18), vtable at 0x144, Item at 0x148;
-                                     //       destructor cMenu__cMenu(this + 0x18, 2); [U] addItem/remItem/setFocus on it
+                                     //       destructor ~cMenu (_$_5cMenu(this + 0x18, 2)); [U] addItem/remItem/
+                                     //       setFocus on it
     tRect ItemRect[70];              // 0x14C [O]; [U] preRender stores each row's rect (sq/lq at 0x14C + 16i), render
                                      //       draws each row in it
 
@@ -908,7 +909,7 @@ struct cARGBMenuItem : cExpandMenuItem {
     //   Arg 0x00C [O] cMenuItem::Arg; [R] = 0
     //   vptr 0x010 [R] cARGBMenuItem_vtbl (ctor, after cExpandMenuItem's)
     //   Title 0x014 [O] cExpandMenuItem::Title; [R] = &this->TitleItem (the expand ctor's title)
-    //   ExpandMenu 0x018 [O] cExpandMenuItem::ExpandMenu; [R] destructor cMenu__cMenu(this + 0x18, 2)
+    //   ExpandMenu 0x018 [O] cExpandMenuItem::ExpandMenu; [R] destructor ~cMenu (_$_5cMenu(this + 0x18, 2))
     //   ItemRect 0x14C [O] cExpandMenuItem::ItemRect
     tARGB* Color;                    // 0x5AC [O]; [R] ctor
     cColorMenuItem Alpha;            // 0x5B0 [O]; [R] ctor cColorMenuItem_cColorMenuItem(this + 0x5B0, color, 0), dtor
@@ -948,7 +949,7 @@ struct cVectorMenuItem : cExpandMenuItem {
     //   Arg 0x00C [O] cMenuItem::Arg; [R] = 0
     //   vptr 0x010 [R] cVectorMenuItem_vtbl (ctor, after cExpandMenuItem's)
     //   Title 0x014 [O] cExpandMenuItem::Title; [R] = &this->TitleItem (the expand ctor's title)
-    //   ExpandMenu 0x018 [O] cExpandMenuItem::ExpandMenu; [R] destructor cMenu__cMenu(this + 0x18, 2)
+    //   ExpandMenu 0x018 [O] cExpandMenuItem::ExpandMenu; [R] destructor ~cMenu (_$_5cMenu(this + 0x18, 2))
     //   ItemRect 0x14C [O] cExpandMenuItem::ItemRect
     t3Vector* Vector;                // 0x5AC [O]; [R] ctor
     float Min;                       // 0x5B0 [O]; no retail access seen (the ctor passes min/max straight to X, Y, Z)

@@ -796,7 +796,7 @@ cFont* cMenuItem::getFont()
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cBoolMenuItem__cBoolMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem();
+extern "C" void cMenuItem__cMenuItem() __asm__("_$_9cMenuItem");
 
 /**
  * Destroys an on/off menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem (they stay in
@@ -840,7 +840,7 @@ void cBoolMenuItem::setCaption(const char* value)
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cEnumMenuItem__cEnumMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem();
+extern "C" void cMenuItem__cMenuItem() __asm__("_$_9cMenuItem");
 
 /**
  * Destroys a list-choice menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem (they stay in
@@ -915,7 +915,7 @@ const char* cEnumMenuItem::getCaption()
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cSubMenuItem__cSubMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem();
+extern "C" void cMenuItem__cMenuItem() __asm__("_$_9cMenuItem");
 
 /**
  * Destroys a sub-menu item (a menu entry that opens another menu) through the base cMenuItem destructor.
@@ -959,7 +959,7 @@ cMenu* cSubMenuItem::getSubMenu()
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cPopMenuItem__cPopMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem();
+extern "C" void cMenuItem__cMenuItem() __asm__("_$_9cMenuItem");
 
 /**
  * Destroys a "back" menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem (they stay in
@@ -989,7 +989,7 @@ void cPopMenuItem::setCaption(const char* value)
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cCommandMenuItem__cCommandMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem();
+extern "C" void cMenuItem__cMenuItem() __asm__("_$_9cMenuItem");
 
 /**
  * Destroys a command menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem (they stay in
@@ -1075,7 +1075,7 @@ void* cCommandMenuItem::getData()
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cCallbackMenuItem__cCallbackMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem();
+extern "C" void cMenuItem__cMenuItem() __asm__("_$_9cMenuItem");
 
 /**
  * Destroys a callback menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem (they stay in
@@ -1119,7 +1119,7 @@ const char* cCallbackMenuItem::getCaption()
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cNullMenuItem__cNullMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem();
+extern "C" void cMenuItem__cMenuItem() __asm__("_$_9cMenuItem");
 
 /**
  * Destroys a null (empty) debug menu item: only the cMenuItem destructor, which receives the object and flags in
@@ -1161,7 +1161,7 @@ void cNullMenuItem::setStateText(const char* value)
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cSpaceMenuItem__cSpaceMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem();
+extern "C" void cMenuItem__cMenuItem() __asm__("_$_9cMenuItem");
 
 /**
  * Destroys a spacer debug menu item: only the cMenuItem destructor, which receives the object and flags in the
@@ -1175,7 +1175,7 @@ extern "C" void cSpaceMenuItem__cSpaceMenuItem(void) {
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cCharMenuItem__cCharMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem();
+extern "C" void cMenuItem__cMenuItem() __asm__("_$_9cMenuItem");
 
 /**
  * Destroys a signed-byte menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem (they stay in
@@ -1219,7 +1219,7 @@ void cCharMenuItem::setCaption(const char* value)
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cIntMenuItem__cIntMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem();
+extern "C" void cMenuItem__cMenuItem() __asm__("_$_9cMenuItem");
 
 /**
  * Destroys an integer menu item through the base cMenuItem destructor.
@@ -1263,7 +1263,7 @@ void cIntMenuItem::setCaption(const char* value)
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cFloatMenuItem__cFloatMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem();
+extern "C" void cMenuItem__cMenuItem() __asm__("_$_9cMenuItem");
 
 /**
  * Destroys a float menu item through the base cMenuItem destructor.
@@ -1370,7 +1370,7 @@ float cFloatMenuItem::getValue()
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cAngleMenuItem__cAngleMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem();
+extern "C" void cMenuItem__cMenuItem() __asm__("_$_9cMenuItem");
 
 /**
  * Destroys an angle menu item through the base cMenuItem destructor.
@@ -1430,7 +1430,7 @@ void cAngleMenuItem::setCaption(const char* value)
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cTextMenuItem__cTextMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem();
+extern "C" void cMenuItem__cMenuItem() __asm__("_$_9cMenuItem");
 
 /**
  * Destroys a text-entry menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem (they stay in
@@ -1480,7 +1480,7 @@ int cTextMenuItem::settext(int text)
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cColorMenuItem__cColorMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem();
+extern "C" void cMenuItem__cMenuItem() __asm__("_$_9cMenuItem");
 
 /**
  * Destroys a colour-channel menu item through the base cMenuItem destructor (a tail call that passes its arguments
@@ -1494,7 +1494,7 @@ extern "C" void cColorMenuItem__cColorMenuItem(void) {
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cExpandMenuItemMenu__cExpandMenuItemMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenu__cMenu();
+extern "C" void cMenu__cMenu() __asm__("_$_5cMenu");
 
 /**
  * Destroys an expand-menu-item menu through the base cMenu destructor.
@@ -1511,8 +1511,8 @@ extern "C" void cExpandMenuItemMenu__cExpandMenuItemMenu(void) {
 INCLUDE_ASM("seg/seg_1D3510", cExpandMenuItem__cExpandMenuItem);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void cMenuItem__cMenuItem_3DB0(int, int) __asm__("cMenuItem__cMenuItem");
-extern "C" void cMenu__cMenu(int, int);
+extern void cMenuItem__cMenuItem_3DB0(int, int) __asm__("_$_9cMenuItem");
+extern "C" void cMenu__cMenu(int, int) __asm__("_$_5cMenu");
 
 /**
  * Destroys an expand menu item: its embedded sub-menu, then the cMenuItem base.
@@ -1531,7 +1531,7 @@ extern "C" void cExpandMenuItem__cExpandMenuItem(int menuItem, int flags) {
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cRGBTitleMenuItem__cRGBTitleMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem();
+extern "C" void cMenuItem__cMenuItem() __asm__("_$_9cMenuItem");
 
 /**
  * Destroys a coloured-title debug menu item: only the cMenuItem destructor, which receives the object and flags in
@@ -1560,8 +1560,8 @@ void cRGBTitleMenuItem::setCaption(const char* value)
 INCLUDE_ASM("seg/seg_1D3510", cARGBMenuItem__cARGBMenuItem);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void cMenuItem__cMenuItem_3E20(int, int) __asm__("cMenuItem__cMenuItem");
-extern "C" void cMenu__cMenu(int, int);
+extern void cMenuItem__cMenuItem_3E20(int, int) __asm__("_$_9cMenuItem");
+extern "C" void cMenu__cMenu(int, int) __asm__("_$_5cMenu");
 
 /**
  * Destroys a colour (ARGB) debug-menu item: its five channel items and embedded menu, then the cMenuItem
@@ -1598,7 +1598,7 @@ void cARGBMenuItem::setCaption(const char* value)
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cVectorTitleMenuItem__cVectorTitleMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem();
+extern "C" void cMenuItem__cMenuItem() __asm__("_$_9cMenuItem");
 
 /**
  * Destroys a vector title menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem (they stay
@@ -1629,8 +1629,8 @@ void cVectorTitleMenuItem::setCaption(const char* value)
 INCLUDE_ASM("seg/seg_1D3510", cVectorMenuItem__cVectorMenuItem);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void cMenuItem__cMenuItem_3ED0(int, int) __asm__("cMenuItem__cMenuItem");
-extern "C" void cMenu__cMenu(int, int);
+extern void cMenuItem__cMenuItem_3ED0(int, int) __asm__("_$_9cMenuItem");
+extern "C" void cMenu__cMenu(int, int) __asm__("_$_5cMenu");
 
 /**
  * Destroys a vector debug-menu item: its four component items and embedded menu, then the cMenuItem base.
@@ -1665,7 +1665,7 @@ void cVectorMenuItem::setCaption(const char* value)
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cGraphMenuItem__cGraphMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem();
+extern "C" void cMenuItem__cMenuItem() __asm__("_$_9cMenuItem");
 
 /**
  * Destroys a graph menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem (they stay in their
@@ -1695,8 +1695,8 @@ void cGraphMenuItem::setCaption(const char* value)
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cErrorMenu__cErrorMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(int, int);
-extern "C" void cMenu__cMenu(int, int);
+extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
+extern "C" void cMenu__cMenu(int, int) __asm__("_$_5cMenu");
 
 /**
  * Destroys an error menu.

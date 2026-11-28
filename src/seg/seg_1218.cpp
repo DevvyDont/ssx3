@@ -1894,10 +1894,10 @@ extern "C" void cRiderAnim_checkForSoundEvents_36A0(void* self, void* anim) __as
  * @param anim  the sequence (cAnimSequence); its first word is the tAIAnimID
  * @param dt  the time step in seconds
  */
-void cRiderAnim::updateRule(void* x, int* anim, float dt)
+void cRiderAnim::updateRule(cAnimSequencer* x, cAnimSequence* anim, float dt)
 {
     int done = 0;
-    switch (cAIAnimEventMap_getAnimPlayAttr(*anim)->UpdateRule) {
+    switch (cAIAnimEventMap_getAnimPlayAttr(anim->SequenceID)->UpdateRule) {
     case kAAU_FWD:
         done = f_001048C0_36A0(((char*)this), x, anim, dt);
         break;
@@ -1996,10 +1996,10 @@ extern "C" int cRiderAnim_onExpireBLENDTO_GEAR_CYC_3918(void* self, void* ev, vo
  * @param data  the expiring sequence; its first word is the tAIAnimID
  */
 // Runs the handler for an animation event's type and stores its result in the per-event slot.
-void cRiderAnim::expireRule(cAnimSequencer* ev, int* data)
+void cRiderAnim::expireRule(cAnimSequencer* ev, cAnimSequence* data)
 {
     int idx = ev - Sequencer;
-    tAIAnimPlayAttr* info = cAIAnimEventMap_getAnimPlayAttr(*data);
+    tAIAnimPlayAttr* info = cAIAnimEventMap_getAnimPlayAttr(data->SequenceID);
     switch (info->ExpireRule) {
     case kAAE_NOP:
         CurrentAnimID[idx] = cRiderAnim_onExpireNOP_3918((this), ev, data);
@@ -3217,7 +3217,7 @@ void cRiderAnim::triggerAnimSound(int soundId)
 INCLUDE_ASM("seg/seg_1218", cRiderAnim_mapAIDToGAD);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cAIAnimEventMap_mapAIDToGAD_4CF8(int, int, int) __asm__("cAIAnimEventMap_mapAIDToGAD");
+extern "C" int cAIAnimEventMap_mapAIDToGAD_4CF8(int, int, int) __asm__("cAIAnimEventMap_mapAIDToGAD");
 extern int cRiderAnimBase_AIAnimEventMap;
 
 /**
@@ -3225,12 +3225,12 @@ extern int cRiderAnimBase_AIAnimEventMap;
  *
  * The animation filter comes from FERider (its mAnimFilter) when linked to a front-end rider, else from Rider (its
  * mAnimFilter), else 0. The result is cAIAnimEventMap_mapAIDToGAD(cRiderAnimBase_AIAnimEventMap, aid, filter) (On Tour
- * cAIAnimEventMap::mapAIDToGAD); the C view is void and the id passes through in v0. Virtual: slot 4 of
- * cRiderAnim_vtbl.
+ * cAIAnimEventMap::mapAIDToGAD). Virtual: slot 4 of cRiderAnim_vtbl.
  *
  * @param aid  the AI animation id (tAIAnimID)
+ * @return the game animation id (kGAD_Invalid when the AI animation has none)
  */
-void cRiderAnim::mapAIDToGAD(int aid)
+int cRiderAnim::mapAIDToGAD(int aid)
 {
     int animFilter;
     cFERider* feRider;
@@ -3246,7 +3246,7 @@ void cRiderAnim::mapAIDToGAD(int aid)
             animFilter = rider->mAnimFilter;
         }
     }
-    cAIAnimEventMap_mapAIDToGAD_4CF8(cRiderAnimBase_AIAnimEventMap, aid, animFilter);
+    return cAIAnimEventMap_mapAIDToGAD_4CF8(cRiderAnimBase_AIAnimEventMap, aid, animFilter);
 }
 #endif
 

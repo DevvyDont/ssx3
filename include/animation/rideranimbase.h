@@ -1,5 +1,6 @@
 #ifndef ANIMATION_RIDERANIMBASE_H
 #define ANIMATION_RIDERANIMBASE_H
+#pragma interface
 
 // cRiderAnimBase: a rider's animation player. It owns 6 animation sequencers (one per AI-anim sequencer slot), the
 // current AI-anim id of each, and the state copied into every sequence it starts (flip, frame-rate factor, grafting
@@ -10,7 +11,8 @@
 // cRiderAnimBase_cRiderAnimBase, then stores its own vtable cRiderAnim_vtbl at 0x58 and its fields at 0x60 and 0x64).
 // cRider holds one at mRiderAnim (0x784).
 //
-// A FLAT layout: every field at its retail offset, no C++ inheritance or virtuals.
+// A real C++ class (`#pragma interface`; the equate after it binds g++'s vtable name to the retail table
+// cRiderAnimBase_vtbl: slot 1 the destructor, slots 2-4 updateRule / expireRule / mapAIDToGAD, __pure_virtual here).
 // Tags: [P] the July 2003 preview's inline accessors (isFlipped lw 0x18, getFrameRateFactor lwc1 0x1C,
 // getGraftingMask ld 0x20, getOrientationOffset addiu 0x30; preview and retail agree on every offset of this class;
 // tools/layout_xlate.py's "0x18 -> 0x4" pair is a misalignment); [R] retail's constructor
@@ -22,6 +24,7 @@
 #include "layout.h"
 #include "bx/math3d.h"
 #include "animation/animsequencer.h"   // tAnimBlendFrame (getAIAnimFrame)
+#include "bx/memman.h"                  // __builtin_delete (the destructors' delete)
 
 struct cAnimSequencer;
 struct cAnimModel;
@@ -210,12 +213,20 @@ struct cRiderAnimBase {
     cAnimModel* AnimModel;          // 0x054 [O] AnimModel (follows Sequencer in On Tour); [R] the ctor stores 0;
                                     //       [U] cRiderAnimBase_setupAnimation passes it to func_0030F2B0 (animation/animmodel.cpp)
                                     //       with the states gathered from the 6 sequencers
-    void** mVtbl;                   // 0x058 [R] the ctor and destructor (cRiderAnimBase__cRiderAnimBase) store cRiderAnimBase_vtbl (slot 1 =
-                                    //       cRiderAnimBase__cRiderAnimBase; slot 2 = __pure_virtual, a stub in 5 vtables, likely
-                                    //       __pure_virtual); cRiderAnim's ctor overwrites it with
-                                    //       cRiderAnim_vtbl; [P] preview vptr at 0x58; [U] slots 2 and 4 called
-                                    //       (cRiderAnimBase_updateAnimation, cRiderAnimBase_play, cRiderAnimBase_getAIAnimFrame)
-    char unk_05C[0x4];              // 0x05C tail padding (the class is 16-byte aligned by tPose)
+    // vptr at 0x058: [R] the ctor and destructor store cRiderAnimBase_vtbl, cRiderAnim's ctor cRiderAnim_vtbl; [P]
+    // preview vptr at 0x58; [U] updateAnimation, expireAnimation, play and the getAIAnim* methods call slots 2-4.
+    // 0x05C: tail padding (the class is 16-byte aligned by tPose).
+
+    cRiderAnimBase() __asm__("cRiderAnimBase_cRiderAnimBase");
+
+    // The virtuals, in retail slot order (cRiderAnimBase_vtbl; cRiderAnim implements 2-4).
+    virtual ~cRiderAnimBase();
+    // Advances one playing sequence of a sequencer by dt (On Tour updateRule; updateAnimation calls it).
+    virtual void updateRule(cAnimSequencer* seqr, cAnimSequence* seq, float dt) = 0;
+    // Expires a sequence that reached its end trigger (On Tour expireRule; expireAnimation calls it).
+    virtual void expireRule(cAnimSequencer* seqr, cAnimSequence* seq) = 0;
+    // Maps an AI animation id to a game animation id, or kGAD_Invalid (On Tour mapAIDToGAD).
+    virtual int mapAIDToGAD(int aid) = 0;
 
     // Methods bound to their retail symbols by asm labels.
     float getFrameRateFactor() __asm__("cRiderAnimBase_getFrameRateFactor");
@@ -263,8 +274,7 @@ CHECK_OFFSET(cRiderAnimBase, unk_028, 0x28);
 CHECK_OFFSET(cRiderAnimBase, OrientationOffset, 0x30);
 CHECK_OFFSET(cRiderAnimBase, Sequencer, 0x50);
 CHECK_OFFSET(cRiderAnimBase, AnimModel, 0x54);
-CHECK_OFFSET(cRiderAnimBase, mVtbl, 0x58);
-CHECK_OFFSET(cRiderAnimBase, unk_05C, 0x5C);
 CHECK_SIZE(cRiderAnimBase, 0x60);
+__asm__("_vt$14cRiderAnimBase = cRiderAnimBase_vtbl");
 
 #endif /* ANIMATION_RIDERANIMBASE_H */

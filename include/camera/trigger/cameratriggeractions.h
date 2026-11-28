@@ -1,12 +1,13 @@
 #ifndef CAMERA_TRIGGER_CAMERATRIGGERACTIONS_H
 #define CAMERA_TRIGGER_CAMERATRIGGERACTIONS_H
+#pragma interface
 
 // Camera-trigger actions (EA: d:/ssx/code/source/camera/trigger/cameratriggeractions.h, a header path in the July 2003
 // preview's assert strings; the preview keeps purge__9cCTAction, purge__19cCTActionBoundedCam and
 // purge__15cCTActionSpline as out-of-line inlines). A trigger's enter / exit action says what the chase camera does
 // when a rider enters or leaves the trigger volume; doTriggerAction (camera/trigger/cameratriggerman.cpp) plays it.
 //   cCTAction (0x8)                    Type (eCTActionType), vptr at 0x4; vtable cCTAction_vtbl (slot 1 purge, empty)
-//    +- cCTActionSwitchCam (0x10)      Type 0, "Camera Switch Action" (not in this header)
+//    +- cCTActionSwitchCam (0x10)      Type 0, "Camera Switch Action" (no override: shares cCTAction_vtbl)
 //    +- cCTActionBoundedCam (0x34)     Type 1, "Camera Bound Action": camera type 91 (cBoundedAlgorithm, or a SUPERPIPE
 //    |                                 chase camera when the bound object is a line)
 //    +- cCTActionSpline (0x20)         Type 2, "Camera Spline Action": camera type 92 (cSplineCamAlgorithm)
@@ -16,8 +17,9 @@
 // defaults) and reads its data (get_cCTActionBoundedCam / get_cCTActionSpline). Retail vtables (1 slot each, purge):
 // cCTActionBoundedCam_vtbl cCTActionBoundedCam (cCTActionBoundedCam_purge), cCTActionSpline_vtbl cCTActionSpline (cCTActionSpline_purge).
 //
-// FLAT layouts, like main/game.h: every field at its retail offset, the cCTAction base written out inline, no C++
-// inheritance. Member names, types and order are On Tour's (offsets equal retail's). Evidence tags:
+// Real C++ classes (`#pragma interface`; the equates after the classes bind g++'s vtable names to the retail tables;
+// get_camaction's inline construction is written with views in camera/trigger/cameratriggerfactory.cpp).
+// Member names, types and order are On Tour's (offsets equal retail's). Evidence tags:
 //   [R] get_camaction's inline construction and the allocation sizes;
 //   [U] how retail code uses the field: get_cCTActionBoundedCam / get_cCTActionSpline (stream reads), the purges,
 //       doTriggerAction, cBoundedAlgorithm_update / _snap (camera/trigger/triggeralgorithms.h BoundAction),
@@ -69,41 +71,34 @@ enum eCTTargetType { eCTTargetRider = 0, eCTTargetPoint = 1, eCTTargetInstance =
 struct cCTAction {
     int Type;                   // 0x00 [O] eCTActionType; [R] get_camaction stores 0..3 per kind; [U] doTriggerAction
                                 //      switches on it
-    void** mVtbl;               // 0x04 [R] cCTAction_vtbl (slot 1 purge)
+    // vptr at 0x04: [R] cCTAction_vtbl (slot 1 purge)
 
-    // Methods bound to their retail symbols by asm labels.
-    void purge() __asm__("cCTAction_purge__FPv");
+    // Slot 1: releases what the action owns before the trigger list frees it (cCameraTriggerList::reset).
+    virtual void purge() __asm__("cCTAction_purge__FPv");
 };
 
 CHECK_OFFSET(cCTAction, Type, 0x00);
-CHECK_OFFSET(cCTAction, mVtbl, 0x04);
 CHECK_SIZE(cCTAction, 0x8);
+__asm__("_vt$9cCTAction = cCTAction_vtbl");
 
 // cCTActionSwitchCam (retail and On Tour 0x10): base cCTAction. Switches the chase camera.
 // [R] get_camaction: cMemMan_alloc(0x10, "Camera Switch Action"), Type 0; [U] get_cCTActionSwitchCam stores Type 0 and
 // reads SwitchType (get_uint, +0x8) and BlendTime (get_float, +0xC) from the stream.
-struct cCTActionSwitchCam {
-    // --- cCTAction (0x8)
-    int Type;                   // 0x00 [O] eCTActionType; [R] 0 = eCTActionSwitchCam; [U] get_cCTActionSwitchCam (sw $0)
-    void** mVtbl;               // 0x04 [R] cCTAction_vtbl, then the derived vtable
-    // --- cCTActionSwitchCam
+struct cCTActionSwitchCam : cCTAction {
+    // inherited from cCTAction (0x00-0x07): Type ([R] 0 = eCTActionSwitchCam; [U] get_cCTActionSwitchCam, sw $0), the
+    // vptr (0x04: cCTAction_vtbl, shared: the class overrides nothing)
     int SwitchType;             // 0x08 [O] eCTSwitchType; [U] get_cCTActionSwitchCam (get_uint)
     float BlendTime;            // 0x0C [O]; [U] get_cCTActionSwitchCam (get_float)
 };
 
-CHECK_OFFSET(cCTActionSwitchCam, Type, 0x00);
-CHECK_OFFSET(cCTActionSwitchCam, mVtbl, 0x04);
 CHECK_OFFSET(cCTActionSwitchCam, SwitchType, 0x08);
 CHECK_OFFSET(cCTActionSwitchCam, BlendTime, 0x0C);
 CHECK_SIZE(cCTActionSwitchCam, 0x10);
 
 // cCTActionBoundedCam (retail and On Tour 0x34): base cCTAction. A free trigger camera kept inside a bound object.
-struct cCTActionBoundedCam {
-    // --- cCTAction (0x8)
-    int Type;                   // 0x00 [O] eCTActionType; [R] 1 = eCTActionBoundedCam (sw); [U] get_cCTActionBoundedCam
-                                //      stores 1 again; doTriggerAction switches on it (lw)
-    void** mVtbl;               // 0x04 [R] cCTAction_vtbl (cCTAction), then cCTActionBoundedCam_vtbl (sw)
-    // --- cCTActionBoundedCam
+struct cCTActionBoundedCam : cCTAction {
+    // inherited from cCTAction (0x00-0x07): Type ([R] 1 = eCTActionBoundedCam; [U] get_cCTActionBoundedCam stores 1
+    // again; doTriggerAction switches on it), the vptr (0x04: [R] cCTAction_vtbl, then cCTActionBoundedCam_vtbl)
     cCTBoundObj* BoundObj;      // 0x08 [O]; [R] 0 (sw $0); [U] cCTActionBoundedCam_purge deletes it (lw);
                                 //      cBoundedAlgorithm_update / _snap call its limitPoint (slot 6 of its vtable at
                                 //      +0x24); createChaseAlgorithmBlend tests its Type (+0x28) for a line (2)
@@ -120,12 +115,10 @@ struct cCTActionBoundedCam {
     t3Vector TargetPoint;       // 0x28 [O]; [R] = t3vect_Zero (sdl/sdr + sw); [U] get (get_t3Vector); update / snap
                                 //      look at it when TargetType is 1 (lwc1 0x28/0x2C/0x30)
 
-    // Methods bound to their retail symbols by asm labels.
-    void purge() __asm__("cCTActionBoundedCam_purge");
+    // The cCTAction virtual (cCTActionBoundedCam_vtbl slot 1): deletes BoundObj.
+    virtual void purge() __asm__("cCTActionBoundedCam_purge");
 };
 
-CHECK_OFFSET(cCTActionBoundedCam, Type, 0x00);
-CHECK_OFFSET(cCTActionBoundedCam, mVtbl, 0x04);
 CHECK_OFFSET(cCTActionBoundedCam, BoundObj, 0x08);
 CHECK_OFFSET(cCTActionBoundedCam, BlendTime, 0x0C);
 CHECK_OFFSET(cCTActionBoundedCam, IdealDist, 0x10);
@@ -136,14 +129,12 @@ CHECK_OFFSET(cCTActionBoundedCam, LeadDistance, 0x20);
 CHECK_OFFSET(cCTActionBoundedCam, TargetType, 0x24);
 CHECK_OFFSET(cCTActionBoundedCam, TargetPoint, 0x28);
 CHECK_SIZE(cCTActionBoundedCam, 0x34);
+__asm__("_vt$19cCTActionBoundedCam = cCTActionBoundedCam_vtbl");
 
 // cCTActionSpline (retail and On Tour 0x20): base cCTAction. A camera that runs along a 4-point spline.
-struct cCTActionSpline {
-    // --- cCTAction (0x8)
-    int Type;                   // 0x00 [O] eCTActionType; [R] 2 = eCTActionSpline (sw); [U] get_cCTActionSpline stores
-                                //      2 again; doTriggerAction (lw)
-    void** mVtbl;               // 0x04 [R] cCTAction_vtbl (cCTAction), then cCTActionSpline_vtbl (sw)
-    // --- cCTActionSpline
+struct cCTActionSpline : cCTAction {
+    // inherited from cCTAction (0x00-0x07): Type ([R] 2 = eCTActionSpline; [U] get_cCTActionSpline stores 2 again;
+    // doTriggerAction), the vptr (0x04: [R] cCTAction_vtbl, then cCTActionSpline_vtbl)
     cCTSpline* Spline;          // 0x08 [O]; [R] 0 (sw $0); [U] cCTActionSpline_purge deletes it (lw);
                                 //      createChaseAlgorithmBlend passes it to cCTSpline_worldPoint (points 0..3)
     float BlendTime;            // 0x0C [O]; [R] 1.0f (swc1); [U] get_cCTActionSpline (get_float); doTriggerAction
@@ -153,12 +144,10 @@ struct cCTActionSpline {
     float Time;                 // 0x18 [O]; [R] 4.0f; [U] get; the ctor's time
     float HeightOffset;         // 0x1C [O]; [R] 0 (sw $0); [U] get; the ctor's heightOffset
 
-    // Methods bound to their retail symbols by asm labels.
-    void purge() __asm__("cCTActionSpline_purge");
+    // The cCTAction virtual (cCTActionSpline_vtbl slot 1): deletes Spline.
+    virtual void purge() __asm__("cCTActionSpline_purge");
 };
 
-CHECK_OFFSET(cCTActionSpline, Type, 0x00);
-CHECK_OFFSET(cCTActionSpline, mVtbl, 0x04);
 CHECK_OFFSET(cCTActionSpline, Spline, 0x08);
 CHECK_OFFSET(cCTActionSpline, BlendTime, 0x0C);
 CHECK_OFFSET(cCTActionSpline, FieldOfView, 0x10);
@@ -166,5 +155,6 @@ CHECK_OFFSET(cCTActionSpline, LeadDistance, 0x14);
 CHECK_OFFSET(cCTActionSpline, Time, 0x18);
 CHECK_OFFSET(cCTActionSpline, HeightOffset, 0x1C);
 CHECK_SIZE(cCTActionSpline, 0x20);
+__asm__("_vt$15cCTActionSpline = cCTActionSpline_vtbl");
 
 #endif /* CAMERA_TRIGGER_CAMERATRIGGERACTIONS_H */

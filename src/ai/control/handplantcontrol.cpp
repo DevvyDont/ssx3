@@ -8258,19 +8258,20 @@ void FocusCallback::operatorCall(nash_Cell* node, nash_CellKey* key)
 }
 #endif
 
-extern "C" void* cRiderAnimBase__cRiderAnimBase(void* self);
+extern "C" void* cRiderAnimBase__cRiderAnimBase(void* self) __asm__("_$_14cRiderAnimBase");
 
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cRiderAnim__cRiderAnim__FPv);
 #ifdef SKIP_ASM
 /**
- * Destroys a rider animation object by handing it to the base destructor cRiderAnimBase__cRiderAnimBase().
+ * Destroys a rider animation object by handing it to the base destructor (cRiderAnimBase::~cRiderAnimBase).
  *
  * That destructor expires the object's six animation sequencers and frees their storage, then frees the object
  * itself when bit 0 of the destructor flags is set. Only @p self is declared here: the flags the caller passed in
- * the second argument register reach cRiderAnimBase__cRiderAnimBase() unchanged.
+ * the second argument register reach the base destructor unchanged. Retail's code is g++'s implicit destructor
+ * (no vtable store), which a declared destructor does not reproduce, so cRiderAnim declares none.
  *
- * @return no meaningful value (cRiderAnimBase__cRiderAnimBase() returns nothing)
+ * @return no meaningful value (the base destructor returns nothing)
  */
 void* cRiderAnim__cRiderAnim(void* vself)
 {
@@ -8295,7 +8296,8 @@ extern "C" void* cRiderAnim_cRiderAnim(cRiderAnim* self)
 {
     cRiderAnimBase_cRiderAnimBase(((char*)self));
     self->Rider = 0;
-    self->mVtbl = cRiderAnim_vtbl;
+    // the vptr follows AnimModel: the word before the last (0x5C is tail padding), so VPTR_OF does not apply
+    VPTR_AT(self, sizeof(cRiderAnimBase) - 2 * sizeof(void**)) = cRiderAnim_vtbl;
     self->FERider = 0;
     return ((char*)self);
 }

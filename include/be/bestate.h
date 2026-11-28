@@ -1,5 +1,6 @@
 #ifndef BE_BESTATE_H
 #define BE_BESTATE_H
+#pragma interface
 
 // cBEPreRaceState / cBERaceState / cBEPostRaceState: the back end's three race states (before, during and after a race).
 // cBE (cBE_getBE) keeps one singleton of each, created by the static getState (cBEPreRaceState_getState: the first call
@@ -14,12 +15,13 @@
 //
 // Size 0x8 (each): [R] the 8-byte allocations in getState; [O] On Tour's cBEState / cBEPreRaceState / cBERaceState /
 // cBEPostRaceState are all 0x8 (nextState + vptr).
-// Base: cBEState (On Tour: nextState, then the vptr; it declares the virtuals getInterface, purgeState, onExit, onEnter),
-// written out inline; the derived classes add no members. cBEState declares the first virtual, so its vptr follows its
+// Base: cBEState (On Tour: nextState, then the vptr; it declares the virtuals getInterface, purgeState, onExit, onEnter);
+// the derived classes add no members. cBEState declares the first virtual, so its vptr follows its
 // data (g++ 2.95): 0x4. Vtables (4 slots: 1 getInterface, 2 purgeState, 3 onExit, 4 onEnter): cBEPreRaceState_vtbl
 // 0x0045AC18, cBERaceState_vtbl 0x0045ABE8, cBEPostRaceState_vtbl 0x0045ABB8.
 //
-// A FLAT layout, like main/game.h. Evidence tags:
+// Real C++ classes (`#pragma interface`: no vtable or inline copy is emitted; the equates after each class bind g++'s
+// vtable names to the retail tables). Evidence tags:
 //   [R] the inlined ctor in getState (word 0 = the argument, word 1 = the vtable) and the out-of-line ctors
 //       cBE*State_cBE*State (vtable at 0x4);
 //   [P] the preview's assert "nextState < kBESTATE_NULL" (be/bestate.cpp);
@@ -27,71 +29,85 @@
 
 #include "layout.h"
 
-struct cBEPreRaceState {
-    // --- cBEState
-    int nextState;                  // 0x0 [O] cBEState::nextState; [P] assert "nextState < kBESTATE_NULL"; [R] getState
-                                    //     stores its argument (cBE_getBE passes a state index)
-    void** mVtbl;                   // 0x4 [R] cBEPreRaceState_vtbl (getState, cBEPreRaceState_cBEPreRaceState)
-
-    // Methods bound to their retail symbols by asm labels.
-    void* getInterface(int kind) __asm__("cBEPreRaceState_getInterface");
-    void* getState() __asm__("cBEPreRaceState_getState__FPv");
-};
-
-CHECK_OFFSET(cBEPreRaceState, nextState, 0x0);
-CHECK_OFFSET(cBEPreRaceState, mVtbl, 0x4);
-CHECK_SIZE(cBEPreRaceState, 0x8);
-
-struct cBERaceState {
-    // --- cBEState
-    int nextState;                  // 0x0 [O] cBEState::nextState; [P] assert; [R] getState stores its argument
-    void** mVtbl;                   // 0x4 [R] cBERaceState_vtbl (getState, cBERaceState_cBERaceState)
-
-    // Methods bound to their retail symbols by asm labels.
-    void* getInterface(int kind) __asm__("cBERaceState_getInterface");
-    void* getState() __asm__("cBERaceState_getState__FPv");
-};
-
-CHECK_OFFSET(cBERaceState, nextState, 0x0);
-CHECK_OFFSET(cBERaceState, mVtbl, 0x4);
-CHECK_SIZE(cBERaceState, 0x8);
-
-struct cBEPostRaceState {
-    // --- cBEState
-    int nextState;                  // 0x0 [O] cBEState::nextState; [P] assert; [R] getState stores its argument
-    void** mVtbl;                   // 0x4 [R] cBEPostRaceState_vtbl (getState, cBEPostRaceState_cBEPostRaceState)
-
-    // Methods bound to their retail symbols by asm labels.
-    void* getInterface(int kind) __asm__("cBEPostRaceState_getInterface");
-    void* getState() __asm__("cBEPostRaceState_getState__FPv");
-};
-
-CHECK_OFFSET(cBEPostRaceState, nextState, 0x0);
-CHECK_OFFSET(cBEPostRaceState, mVtbl, 0x4);
-CHECK_SIZE(cBEPostRaceState, 0x8);
-
-// cBEState: the base of the three race states (views group D), for code that holds "some state" (cBE's aBEState[],
-// [P] the preview's asserts). [O] On Tour class cBEState {int nextState; vptr} (0x8) declaring getInterface,
-// purgeState, onExit, onEnter; [R] every derived state stores its vtable at 0x4 and the four slots below.
-// Calls through mVtbl: the slot's {short delta; short index; fn} entry (include/vtable.h sVEntry<F>).
+// cBEState: the base of the three race states, for code that holds "some state" (cBE's aBEState[], [P] the
+// preview's asserts). [O] On Tour class cBEState {int nextState; vptr} (0x8) declaring getInterface, purgeState,
+// onExit, onEnter; [R] every derived state stores its vtable at 0x4 and fills the four slots below. cBEState's own
+// vtable is never stored: its inline constructors' vptr store is overwritten by the derived one.
 struct cBEState {
-    int nextState;                  // 0x0 [O]; [P] assert "nextState < kBESTATE_NULL"
-    void** mVtbl;                   // 0x4 [R] the derived state's vtable
+    int nextState;                  // 0x0 [O]; [P] assert "nextState < kBESTATE_NULL"; [R] getState stores its argument
+                                    //     (cBE_getBE passes a state index)
+
+    cBEState() {}
+    cBEState(int next) : nextState(next) {}
+
+    // The virtuals, in [O] On Tour's order (retail vtable slots 1-4).
+    virtual void* getInterface(int kind) = 0;  // cBEInterface* getInterface(eBE_Interface)
+    virtual void purgeState() = 0;             // operator delete of the singleton
+    virtual void onExit() = 0;
+    virtual void onEnter() = 0;
 
     // Methods bound to their retail symbols by asm labels.
     void gotoNextState() __asm__("cBEState_gotoNextState");
 };
 
 CHECK_OFFSET(cBEState, nextState, 0x0);
-CHECK_OFFSET(cBEState, mVtbl, 0x4);
 CHECK_SIZE(cBEState, 0x8);
 
-// cBEState's vtable slots ([O] On Tour's virtual order; [R] the three retail vtables above).
-enum {
-    kBEStateVt_getInterface = 1,    // cBEInterface* getInterface(eBE_Interface)
-    kBEStateVt_purgeState = 2,      // operator delete of the singleton
-    kBEStateVt_onExit = 3,
-    kBEStateVt_onEnter = 4
+struct cBEPreRaceState : cBEState {
+    // inherited from cBEState: nextState (0x0), the vptr (0x4)
+
+    cBEPreRaceState() __asm__("cBEPreRaceState_cBEPreRaceState");
+    cBEPreRaceState(int next) : cBEState(next) {}
+
+    // The cBEState virtuals it overrides (cBEPreRaceState_vtbl slots 1-4).
+    virtual void* getInterface(int kind) __asm__("cBEPreRaceState_getInterface");
+    virtual void purgeState() __asm__("cBEPreRaceState_purgeState");
+    virtual void onExit() __asm__("cBEPreRaceState_onExit");
+    virtual void onEnter() __asm__("cBEPreRaceState_onEnter");
+
+    // Methods bound to their retail symbols by asm labels.
+    static cBEState* getState(int nextState) __asm__("cBEPreRaceState_getState__FPv");
 };
+
+CHECK_SIZE(cBEPreRaceState, 0x8);
+__asm__("_vt$15cBEPreRaceState = cBEPreRaceState_vtbl");
+
+struct cBERaceState : cBEState {
+    // inherited from cBEState: nextState (0x0), the vptr (0x4)
+
+    cBERaceState() __asm__("cBERaceState_cBERaceState");
+    cBERaceState(int next) : cBEState(next) {}
+
+    // The cBEState virtuals it overrides (cBERaceState_vtbl slots 1-4).
+    virtual void* getInterface(int kind) __asm__("cBERaceState_getInterface");
+    virtual void purgeState() __asm__("cBERaceState_purgeState");
+    virtual void onExit() __asm__("cBERaceState_onExit");
+    virtual void onEnter() __asm__("cBERaceState_onEnter");
+
+    // Methods bound to their retail symbols by asm labels.
+    static cBEState* getState(int nextState) __asm__("cBERaceState_getState__FPv");
+};
+
+CHECK_SIZE(cBERaceState, 0x8);
+__asm__("_vt$12cBERaceState = cBERaceState_vtbl");
+
+struct cBEPostRaceState : cBEState {
+    // inherited from cBEState: nextState (0x0), the vptr (0x4)
+
+    cBEPostRaceState() __asm__("cBEPostRaceState_cBEPostRaceState");
+    cBEPostRaceState(int next) : cBEState(next) {}
+
+    // The cBEState virtuals it overrides (cBEPostRaceState_vtbl slots 1-4).
+    virtual void* getInterface(int kind) __asm__("cBEPostRaceState_getInterface");
+    virtual void purgeState() __asm__("cBEPostRaceState_purgeState");
+    virtual void onExit() __asm__("cBEPostRaceState_onExit");
+    virtual void onEnter() __asm__("cBEPostRaceState_onEnter");
+
+    // Methods bound to their retail symbols by asm labels.
+    static cBEState* getState(int nextState) __asm__("cBEPostRaceState_getState__FPv");
+};
+
+CHECK_SIZE(cBEPostRaceState, 0x8);
+__asm__("_vt$16cBEPostRaceState = cBEPostRaceState_vtbl");
 
 #endif /* BE_BESTATE_H */

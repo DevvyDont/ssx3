@@ -2,6 +2,7 @@
 #include "vtable.h"
 
 #include "camera/trigger/cameratriggerlist.h"
+#include "camera/trigger/cameratriggeractions.h"
 
 void cCameraTriggerList_initHeader(cCameraTriggerList* self);
 
@@ -26,21 +27,14 @@ INCLUDE_ASM("camera/trigger/cameratriggerlist", cCameraTriggerList_reset);
 void operator_delete(int* ptr);
 void tCameraTrigger__tCameraTrigger(void* self, int flags);
 
-struct sVEntry_16BF40 { short delta; short index; void (*fn)(void*); };
-
-struct sTrigPart_16BF40
-{
-    int f0;
-    sVEntry_16BF40* vt;     // 0x4
-};
 
 
 
 /**
  * Frees every camera trigger and its parts, then re-initialises the header.
  *
- * For each trigger: frees the buffer at +0x8, destroys and deletes the parts at +0xC and +0x10 (virtual slot
- * 1), then destroys and deletes the trigger itself.
+ * For each trigger: frees its Volume, purges (cCTAction::purge, virtual slot 1) and frees its EnterAction and
+ * ExitAction, then destroys and deletes the trigger itself.
  *
  */
 void cCameraTriggerList::reset()
@@ -53,19 +47,17 @@ void cCameraTriggerList::reset()
             operator_delete(((int*)((tCameraTrigger**)self->Triggers)[i]->Volume));
             (*(int**)&((tCameraTrigger**)self->Triggers)[i]->Volume) = 0;
         }
-        if (((sTrigPart_16BF40*)((tCameraTrigger**)self->Triggers)[i]->EnterAction))
+        if (((tCameraTrigger**)self->Triggers)[i]->EnterAction)
         {
-            sTrigPart_16BF40* part = ((sTrigPart_16BF40*)((tCameraTrigger**)self->Triggers)[i]->EnterAction);
-            part->vt[1].fn(vthis(part, part->vt[1]));
-            operator_delete((int*)((sTrigPart_16BF40*)((tCameraTrigger**)self->Triggers)[i]->EnterAction));
-            (*(sTrigPart_16BF40**)&((tCameraTrigger**)self->Triggers)[i]->EnterAction) = 0;
+            ((tCameraTrigger**)self->Triggers)[i]->EnterAction->purge();
+            operator_delete((int*)((tCameraTrigger**)self->Triggers)[i]->EnterAction);
+            ((tCameraTrigger**)self->Triggers)[i]->EnterAction = 0;
         }
-        if (((sTrigPart_16BF40*)((tCameraTrigger**)self->Triggers)[i]->ExitAction))
+        if (((tCameraTrigger**)self->Triggers)[i]->ExitAction)
         {
-            sTrigPart_16BF40* part = ((sTrigPart_16BF40*)((tCameraTrigger**)self->Triggers)[i]->ExitAction);
-            part->vt[1].fn(vthis(part, part->vt[1]));
-            operator_delete((int*)((sTrigPart_16BF40*)((tCameraTrigger**)self->Triggers)[i]->ExitAction));
-            (*(sTrigPart_16BF40**)&((tCameraTrigger**)self->Triggers)[i]->ExitAction) = 0;
+            ((tCameraTrigger**)self->Triggers)[i]->ExitAction->purge();
+            operator_delete((int*)((tCameraTrigger**)self->Triggers)[i]->ExitAction);
+            ((tCameraTrigger**)self->Triggers)[i]->ExitAction = 0;
         }
         if (((tCameraTrigger**)self->Triggers)[i])
             tCameraTrigger__tCameraTrigger(((tCameraTrigger**)self->Triggers)[i], 3);

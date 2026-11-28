@@ -239,11 +239,7 @@ void cFERider::purge()
     if (animModel != 0) {
         cAnimModel__cAnimModel(animModel, 3);
     }
-    cRiderAnim* riderAnim = mpRiderAnim;
-    if (riderAnim != 0) {
-        tDtorSlot* vt = (tDtorSlot*)riderAnim->mVtbl;
-        vt[1].fn(vthis(riderAnim, vt[1]), 3);
-    }
+    delete mpRiderAnim;
     cBoltOnFXInterface* boltOnFX = (cBoltOnFXInterface*)mpBoltOnFX;
     if (boltOnFX != 0) {
         tDtorSlot* vt = (tDtorSlot*)boltOnFX->mVtbl;
@@ -323,13 +319,11 @@ INCLUDE_ASM("fe/feridermanager", cFERider_compileModel);
 void cGraphicsMan_InitTextureFiles(void* self, int a1, int a2);
 extern "C" void cGraphicsMan_SetTextureRefs(void* self, int count, void* src);
 extern "C" void cAnimModel_compile(void* self, int a1);
-extern "C" void* cRiderAnimBase_cRiderAnimBase(void* self);
 extern "C" void cRiderAnim_linkToFERider(void* anim, void* rider);
 extern "C" void cRiderAnimBase_play(void* self, int anim, int flags, float blend);
 extern "C" void cRiderAnimBase_setupAnimation(void* self, int a1);
 extern "C" void cFERider_initBoneMap(cFERider* self);
 extern char str_RiderAnim[];
-extern void* cRiderAnim_vtbl[];
 
 // tPose with the original's empty constructor (the pose pair below is an array of it; retail still runs the empty
 // array-constructor loop) and an assignment from a plain tPose.
@@ -350,7 +344,7 @@ extern "C" void cAnimModel_transform(void* model, void* pose);
  *
  * Sets mCompiledModel, prepares the graphics manager's bone setup (cGraphicsMan_InitTextureFiles,
  * cGraphicsMan_SetTextureRefs with the model's bones), compiles the anim model (cAnimModel_compile with 1), creates its
- * animation (a cRiderAnim: cRiderAnimBase with cRiderAnim_vtbl, Rider and FERider cleared, tag "RiderAnim"), binds it
+ * animation (a cRiderAnim, tag "RiderAnim"), binds it
  * to the rider (cRiderAnim_linkToFERider), plays animation 434, applies the identity pose (cAnimModel_transform with
  * tPose_Identity) and builds the bone map (cFERider_initBoneMap).
  */
@@ -361,11 +355,7 @@ void cFERider::compileModel()
     cGraphicsMan_SetTextureRefs(GrMan, mNumTextureRefs, ((char*)&mTextureRefs[0]));
     cAnimModel_compile(mpAnimModel, 1);
     cRiderAnim* anim = new (str_RiderAnim, 0, 0) cRiderAnim;
-    cRiderAnimBase_cRiderAnimBase(anim);
-    anim->mVtbl = cRiderAnim_vtbl;
-    anim->Rider = 0;
     mpRiderAnim = anim;
-    anim->FERider = 0;
     cRiderAnim_linkToFERider(anim, (this));
     cRiderAnimBase_play(mpRiderAnim, 434, 0, -1.0f);
     cRiderAnimBase_setupAnimation(mpRiderAnim, 0);

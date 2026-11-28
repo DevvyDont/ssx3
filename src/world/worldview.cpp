@@ -653,38 +653,26 @@ struct cChunkResolve_cChunkResolve_sState {
 
 extern cChunkResolve_cChunkResolve_sState cChunkResolve_cChunkResolve_colliderecord;
 
-struct cChunkResolve_cChunkResolve_sView {
-    int f00;
-    cChunkResolve_cChunkResolve_sState* state;
-    void** vt;
-};
 // splat labels cChunkResolve_cChunkResolve_colliderecord+8 separately
 extern unsigned int D_00508F58[];
 extern int D_004A5A68;
-extern void* cChunkResolve_vtbl[];
-
-// PORT: the unit declares this `void`, but the body returns self ($2); bound via asm label.
-cChunkResolve_cChunkResolve_sView* cChunkResolve_cChunkResolve_impl(cChunkResolve_cChunkResolve_sView* self) __asm__("cChunkResolve_cChunkResolve");
 
 /**
  * Constructs the stream chunk resolver and resets its shared state.
  *
- * Sets cChunkResolve_vtbl, clears +0x0, initializes the static state cChunkResolve_cChunkResolve_colliderecord on first use, points the resolver at it
- * and zeroes it with MEM_fill, then sets its ids to -1, each of its 24 entries to (1000.0, 0.5, 0, -1) and its flag
- * bits.
- *
- * @return this
+ * Clears mp_World, initializes the static record cChunkResolve_cChunkResolve_colliderecord on first use, points
+ * m_pDummyCollideRecord at it and zeroes it with MEM_fill, then sets its ids to -1, each of its 24 entries to
+ * (1000.0, 0.5, 0, -1) and its flag bits.
  */
-cChunkResolve_cChunkResolve_sView* cChunkResolve_cChunkResolve_impl(cChunkResolve_cChunkResolve_sView* self)
+cChunkResolve::cChunkResolve()
 {
-    self->vt = cChunkResolve_vtbl;
-    self->f00 = 0;
+    mp_World = 0;
     if (D_004A5A68 == 0) {
         cChunkResolve_cChunkResolve_colliderecord.f08 = 0xFFFFFFFF;
         D_004A5A68 = 1;
     }
     cChunkResolve_cChunkResolve_sState* sharedState = &cChunkResolve_cChunkResolve_colliderecord;
-    self->state = sharedState;
+    m_pDummyCollideRecord = (tCollideRecord*)sharedState;
     MEM_fill(sharedState, 0, sizeof(cChunkResolve_cChunkResolve_sState));
     D_00508F58[0] = 0xFFFFFFFF;
     sharedState->f0C = -1;
@@ -697,25 +685,12 @@ cChunkResolve_cChunkResolve_sView* cChunkResolve_cChunkResolve_impl(cChunkResolv
         sharedState->entries[i].b = -1;
     }
     cChunkResolve_cChunkResolve_colliderecord.flags = (((cChunkResolve_cChunkResolve_colliderecord.flags | 1) & ~4) | 2) << 16;
-    return self;
 }
 #endif
 
 //100%
 INCLUDE_ASM("world/worldview", cChunkResolve_resolveModel);
 #ifdef SKIP_ASM
-class cChunkResolve_resolveModel_cObj {
-public:
-    char pad00[0x8];
-    // vptr at 0x8; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual int resolveModelHeirarchy(void* a1);
-};
-
 /**
  * Fixes up a streamed model record: turns its offsets at +0x8 and +0xC into pointers, then resolves the rest
  * through virtual slot 6 (probably resolveModelHeirarchy, On Tour's next method).
@@ -728,7 +703,7 @@ int cChunkResolve::resolveModel(tModelRecord* pModel)
 {
     *(int*)&pModel->m_MeshHeirarchy += (int)pModel;
     *(int*)&pModel->m_MaterialBlock += (int)pModel;
-    ((cChunkResolve_resolveModel_cObj*)this)->resolveModelHeirarchy(pModel);
+    resolveModelHeirarchy(pModel);
     return 1;
 }
 #endif
@@ -736,23 +711,6 @@ int cChunkResolve::resolveModel(tModelRecord* pModel)
 //100%
 INCLUDE_ASM("world/worldview", cChunkResolve_resolveModelHeirarchy);
 #ifdef SKIP_ASM
-class cChunkResolve_resolveModelHeirarchy_cObj {
-public:
-    char pad00[0x8];
-    // vptr at 0x8; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual int resolveMesh(void* p, void* base);
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual int resolveAnimation(void* p, void* base);
-};
-
 
 extern t4Matrix t4mat_Identity;
 
@@ -775,7 +733,7 @@ int cChunkResolve::resolveModelHeirarchy(tModelRecord* pModel)
     for (i = 0; i < n; i++, meshHierarchy++) {
         if ((meshHierarchy->m_Mesh) != 0) {
             (*(int*)&meshHierarchy->m_Mesh) += (int)pModel;
-            ((cChunkResolve_resolveModelHeirarchy_cObj*)this)->resolveMesh((void*)((int)meshHierarchy->m_Mesh), pModel);
+            resolveMesh(meshHierarchy->m_Mesh, (int)pModel);
         }
         if (((unsigned int)meshHierarchy->m_pMeshMatrix) == kNullOffset) {
             (*(unsigned int*)&meshHierarchy->m_pMeshMatrix) = (unsigned int)&t4mat_Identity;
@@ -784,7 +742,7 @@ int cChunkResolve::resolveModelHeirarchy(tModelRecord* pModel)
         }
         if ((meshHierarchy->m_MeshAnim) != 0) {
             (*(int*)&meshHierarchy->m_MeshAnim) += (int)pModel;
-            ((cChunkResolve_resolveModelHeirarchy_cObj*)this)->resolveAnimation((void*)((int)meshHierarchy->m_MeshAnim), pModel);
+            resolveAnimation(meshHierarchy->m_MeshAnim, (int)pModel);
         }
     }
     return 1;
@@ -794,20 +752,6 @@ int cChunkResolve::resolveModelHeirarchy(tModelRecord* pModel)
 //100%
 INCLUDE_ASM("world/worldview", cChunkResolve_resolveMesh);
 #ifdef SKIP_ASM
-class cChunkResolve_resolveMesh_cObj {
-public:
-    char pad00[0x8];
-    // vptr at 0x8; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual int resolveMeshContext(void* p, int base);
-};
-
 /**
  * Fixes up a mesh's context pointers after its model is loaded.
  *
@@ -825,7 +769,7 @@ int cChunkResolve::resolveMesh(tMeshRecord* pMesh, int base)
     int* contextEntry = (int*)(*(int*)&pMesh->m_pContexts += base);
     for (; i < pMesh->m_iNumContexts; i++) {
         *contextEntry += base;
-        ((cChunkResolve_resolveMesh_cObj*)this)->resolveMeshContext((void*)*contextEntry++, base);
+        resolveMeshContext((tMeshContextRecord*)*contextEntry++, base);
     }
     return 1;
 }
@@ -834,27 +778,6 @@ int cChunkResolve::resolveMesh(tMeshRecord* pMesh, int base)
 //100%
 INCLUDE_ASM("world/worldview", cChunkResolve_resolveParticleModel);
 #ifdef SKIP_ASM
-class cChunkResolve_resolveParticleModel_cObj {
-public:
-    char pad00[0x8];
-    // vptr at 0x8; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual int resolveParticleModelHeirarchy(void* a1);
-};
-
 /**
  * Fixes up a particle model's pointers after it is loaded.
  *
@@ -867,7 +790,7 @@ public:
 int cChunkResolve::resolveParticleModel(tParticleModelRecord* pModel)
 {
     *(int*)&pModel->m_ParticleMeshHeirarchy += (int)pModel;
-    ((cChunkResolve_resolveParticleModel_cObj*)this)->resolveParticleModelHeirarchy(pModel);
+    resolveParticleModelHeirarchy(pModel);
     return 1;
 }
 #endif
@@ -875,28 +798,6 @@ int cChunkResolve::resolveParticleModel(tParticleModelRecord* pModel)
 //100%
 INCLUDE_ASM("world/worldview", cChunkResolve_resolveParticleModelHeirarchy);
 #ifdef SKIP_ASM
-class cChunkResolve_resolveParticleModelHeirarchy_cObj {
-public:
-    char pad00[0x8];
-    // vptr at 0x8; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual int resolveAnimation(void* p, void* base);
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual int resolveParticleMesh(void* p);
-};
-
 
 extern t4Matrix t4mat_Identity;
 
@@ -919,7 +820,7 @@ int cChunkResolve::resolveParticleModelHeirarchy(tParticleModelRecord* pModel)
     for (i = 0; i < n; i++, meshHierarchy++) {
         if ((meshHierarchy->m_ParticleMesh) != 0) {
             (*(int*)&meshHierarchy->m_ParticleMesh) += (int)pModel;
-            ((cChunkResolve_resolveParticleModelHeirarchy_cObj*)this)->resolveParticleMesh((void*)((int)meshHierarchy->m_ParticleMesh));
+            resolveParticleMesh(meshHierarchy->m_ParticleMesh);
         }
         if (((unsigned int)meshHierarchy->m_pParticleMeshMatrix) == kNullOffset) {
             (*(unsigned int*)&meshHierarchy->m_pParticleMeshMatrix) = (unsigned int)&t4mat_Identity;
@@ -928,7 +829,7 @@ int cChunkResolve::resolveParticleModelHeirarchy(tParticleModelRecord* pModel)
         }
         if ((meshHierarchy->m_ParticleMeshAnim) != 0) {
             (*(int*)&meshHierarchy->m_ParticleMeshAnim) += (int)pModel;
-            ((cChunkResolve_resolveParticleModelHeirarchy_cObj*)this)->resolveAnimation((void*)((int)meshHierarchy->m_ParticleMeshAnim), 0);
+            resolveAnimation(meshHierarchy->m_ParticleMeshAnim, 0);
         }
     }
     return 1;
@@ -1054,24 +955,6 @@ int cChunkResolve::resolveMaterialBlocks(int n, int* data)
 //100%
 INCLUDE_ASM("world/worldview", cChunkResolve_resolveAnimation);
 #ifdef SKIP_ASM
-class cChunkResolve_resolveAnimation_cObj {
-public:
-    char pad00[0x8];
-    // vptr at 0x8; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual int resolveChannel(void* p, int base);
-};
-
 /**
  * Fixes up an animation's channel pointers.
  *
@@ -1089,7 +972,7 @@ int cChunkResolve::resolveAnimation(tAnimRecord* pAnimation, int base)
     int* channelId = (int*)(*(int*)&pAnimation->m_pChannels += base);
     for (; i < pAnimation->m_NumChannels; i++) {
         *channelId += base;
-        ((cChunkResolve_resolveAnimation_cObj*)this)->resolveChannel((void*)*channelId++, base);
+        resolveChannel((tChannelRecord*)*channelId++, base);
     }
     return 1;
 }
@@ -1401,10 +1284,9 @@ float cChunkResolve::calcMaxLightDistance(tLightRecord* light, float divisor)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("world/worldview", cChunkResolve_construct);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void cChunkResolve_cChunkResolve(void* self);
 extern char str_cPS2ChunkResolve[];
-extern void* cPS2ChunkResolve_vtbl[];
+// PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 /**
  * Creates the PS2 chunk resolver: allocates it ("cPS2ChunkResolve", 0x14 bytes), runs the base constructor
@@ -1414,37 +1296,21 @@ extern void* cPS2ChunkResolve_vtbl[];
  */
 extern "C" void* cChunkResolve_construct()
 {
-    cPS2ChunkResolve* chunkResolve = (cPS2ChunkResolve*)cMemMan_alloc(20, str_cPS2ChunkResolve, 0, 0);
-    cChunkResolve_cChunkResolve(chunkResolve);
-    chunkResolve->mVtbl = cPS2ChunkResolve_vtbl;
-    return ((void*)chunkResolve);
+    return new (str_cPS2ChunkResolve, 0, 0) cPS2ChunkResolve;
 }
 #endif
 
 //100%
-INCLUDE_ASM("world/worldview", cPS2ChunkResolve__cPS2ChunkResolve);
+INCLUDE_ASM("world/worldview", _$_16cPS2ChunkResolve);
 #ifdef SKIP_ASM
-void cPS2ChunkResolve_purge(void*);
-void operator_delete(int*);
-extern void* cPS2ChunkResolve_vtbl[];
-extern void* cChunkResolve_vtbl[];
 
 /**
- * Destroys a PS2 chunk resolver: runs its empty cleanup, restores the base cChunkResolve vtable, then frees it.
- *
- * Stores cPS2ChunkResolve's vtable at +0x8 and calls cPS2ChunkResolve_purge(), whose body is empty. On Tour calls this
- * destructor cPspChunkResolve::~cPspChunkResolve.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * Destroys a PS2 chunk resolver: runs its cleanup (cPS2ChunkResolve_purge, whose body is empty), then the base
+ * destructor. On Tour calls this destructor cPspChunkResolve::~cPspChunkResolve.
  */
-extern "C" void cPS2ChunkResolve__cPS2ChunkResolve(cPS2ChunkResolve* self, int flags)
+cPS2ChunkResolve::~cPS2ChunkResolve()
 {
-    self->mVtbl = cPS2ChunkResolve_vtbl;
-    self->purge();
-    self->mVtbl = cChunkResolve_vtbl;
-    if (flags & 1) {
-        operator_delete(((int*)self));
-    }
+    purge();
 }
 #endif
 
@@ -1823,8 +1689,7 @@ void* cPS2ChunkResolve::unresolve(unsigned int msg, unsigned int resourceId, cha
         break;
     }
     case kBxStreamData_RealTimeLight: {
-        sVEntry<void>* vt = (sVEntry<void>*)mVtbl;
-        if (((int (*)(void*, void*))vt[22].fn)(vthis(this, vt[22]), data)) {
+        if (unresolveLight((tLightRecord*)data)) {
             *(int*)(data + 0x8) = 6;
             sWVBox_B498 box;
             WV_MAKEBOX_B498(box, data, 68);
@@ -1897,24 +1762,11 @@ struct cPS2ChunkResolve_resolveModel_sLib {
     cPS2ChunkResolve_resolveModel_sTab** tables;
 };
 
-class cPS2ChunkResolve_resolveModel_cObj {
-public:
-    cPS2ChunkResolve_resolveModel_sLib** f0;
-    int f4;
-    // vptr at 0x8; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual int resolveModelHeirarchy(void* a1);
-};
-
 extern "C" int cPS2ChunkResolve_resolveModelDma(cPS2ChunkResolve* self, cList* a1);
 
-static inline unsigned int cPS2ChunkResolve_resolveModel_lookup(cPS2ChunkResolve_resolveModel_cObj* self, unsigned int id)
+static inline unsigned int cPS2ChunkResolve_resolveModel_lookup(cPS2ChunkResolve* self, unsigned int id)
 {
-    cPS2ChunkResolve_resolveModel_sTab* t = (*self->f0)->tables[id & 0xFF];
+    cPS2ChunkResolve_resolveModel_sTab* t = (*((cPS2ChunkResolve_resolveModel_sLib**)self->mp_World))->tables[id & 0xFF];
     unsigned int r;
     unsigned int v;
     if (t == 0 || (v = t->entries[id >> 8] >> 8) == 0) {
@@ -1929,8 +1781,8 @@ static inline unsigned int cPS2ChunkResolve_resolveModel_lookup(cPS2ChunkResolve
  * Fixes up a streamed model record on the PS2.
  *
  * Turns its m_MeshHeirarchy and m_MaterialBlock offsets into pointers, replaces each resource id in the material
- * block's list (GetMaterialRecordList) with its pointer, then calls virtual slot 6 (probably resolveModelHeirarchy)
- * and cPS2ChunkResolve_resolveModelDma().
+ * block's list (GetMaterialRecordList) with its pointer, then calls resolveModelHeirarchy (virtual slot 6) and
+ * cPS2ChunkResolve_resolveModelDma().
  *
  * @param pModel  the model record (On Tour tModelRecord*)
  * @return always 1
@@ -1944,10 +1796,9 @@ int cPS2ChunkResolve::resolveModel(tModelRecord* pModel)
     tMaterialBlockRecord* block = pModel->m_MaterialBlock;
     tMaterialRecord** entry = block->GetMaterialRecordList();
     for (; i < block->m_iNumMaterials; i++, entry++) {
-        *entry = (tMaterialRecord*)cPS2ChunkResolve_resolveModel_lookup(((cPS2ChunkResolve_resolveModel_cObj*)this),
-                                                                         (unsigned int)*entry);
+        *entry = (tMaterialRecord*)cPS2ChunkResolve_resolveModel_lookup(this, (unsigned int)*entry);
     }
-    ((cPS2ChunkResolve_resolveModel_cObj*)this)->resolveModelHeirarchy(pModel);
+    resolveModelHeirarchy(pModel);
     this->resolveModelDma((cList*)pModel);
     return 1;
 }

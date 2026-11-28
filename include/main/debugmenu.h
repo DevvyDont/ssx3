@@ -15,9 +15,9 @@
 //   - the constructor <Class>::<Class>() (asm label <Class>_<Class>) builds every row as a mem-initializer (a
 //     cNullMenuItem title at 0x130, a cSpaceMenuItem of 40 at 0x14C, then the editing rows bound to the effect's
 //     tuning globals) and addItem()s them in order;
-//   - the destructor <Class>__<Class>(this, flags) (vtable entry 1) runs cMenuItem__cMenuItem(row, 2) on every row in
-//     reverse (the cARGBMenuItem rows are torn down inline: their 4 channel rows and title row, cMenu__cMenu on their
-//     ExpandMenu at +0x18, then the row), then cMenu__cMenu(this, flags);
+//   - the destructor <Class>__<Class>(this, flags) (vtable entry 1) runs ~cMenuItem (_$_9cMenuItem(row, 2)) on every
+//     row in reverse (the cARGBMenuItem rows are torn down inline: their 4 channel rows and title row, ~cMenu on
+//     their ExpandMenu at +0x18, then the row), then ~cMenu (_$_5cMenu(this, flags));
 //   - the vtable (9 entries) is cMenu's with entries 1 (destructor), 6 (onGainFocus) and 7 (onLoseFocus) overridden;
 //     <Class>::onGainFocus / onLoseFocus (retail labels <Class>_onGainFocus__FPv / _onLoseFocus__FPv) only call
 //     cMenu::onGainFocus / cMenu::onLoseFocus.

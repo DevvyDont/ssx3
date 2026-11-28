@@ -461,7 +461,6 @@ extern char str_cWorldSound[];
 extern char str_cPS2FogParticleMan[];
 extern char str_bar_b[];
 extern char str_cam[];
-extern void* cPS2FogParticleMan_vtbl[];
 
 extern "C" void* cBXString_cBXString2(cBXString* self, const char* s);
 extern "C" cBXString* cBXString_operatorPlus1(cBXString* self, cBXString* a, const char* str);
@@ -483,7 +482,6 @@ void cWorld_update(void* p);
 extern "C" void THREAD_yield(int a);
 // PORT: cCameraTriggerMan_loadTriggersIfNotStreaming__FPv also receives the path string (passed through in $5)
 void cCameraTriggerMan_loadTriggersIfNotStreaming_F6B0(void* p, const char* s) __asm__("cCameraTriggerMan_loadTriggersIfNotStreaming__FPv");
-extern "C" void cFogParticleMan_cFogParticleMan(void* p);
 cLensFxMan* cLensFxMan_construct();
 extern "C" void cRenderStateMan_init();
 
@@ -505,12 +503,6 @@ struct sTbl_F6B0 {
         return cMemMan_alloc(size, tag, flags, d);
     }
     sTbl_F6B0() {}
-};
-
-struct sElemFF_F6B0 {
-    char b[0x30];
-    sElemFF_F6B0() {}
-    static void* operator new[](unsigned int, void* p) { return p; }
 };
 
 /**
@@ -549,7 +541,7 @@ void cGame::loadTrack()
         cBXString__cBXString(&path, 2);
     }
     sTbl_F6B0*& tbl = (sTbl_F6B0*)SurfPropCache;
-    char*& ent = (char*)FogMan;
+    cFogParticleMan*& fogMan = FogMan;
     cWorld_load(World, name.Str, BXNash);
     SkyBox = cSkyBox_cSkyBox(cMemMan_alloc(0x18, str_SkyBox, 0, 0));
     SectionMan = __11cSectionMani(cMemMan_alloc(468, str_SectionMan, 0, 0), ((char*)this));
@@ -584,11 +576,7 @@ void cGame::loadTrack()
         cBXString__cBXString(&worldPath, 2);
         cBXString__cBXString(&camBasePath, 2);
     }
-    cPS2FogParticleMan* obj = (cPS2FogParticleMan*)cMemMan_alloc(12304, str_cPS2FogParticleMan, 0, 0);
-    cFogParticleMan_cFogParticleMan(obj);
-    obj->mVtbl = cPS2FogParticleMan_vtbl;
-    new ((char*)&obj->mSprites[0]) sElemFF_F6B0[256];
-    ent = ((char*)obj);
+    fogMan = new (str_cPS2FogParticleMan, 0, 0) cPS2FogParticleMan;
     LensFxMan = cLensFxMan_construct();
     cRenderStateMan_init();
     cBXString__cBXString(&dir, 2);
@@ -743,7 +731,7 @@ void cGame::purge()
     cSurfPropCache_purge(SurfPropCache);
     operator_delete((int*)SurfPropCache);
     VDelete_FA98((char*)SkyBox, 0xC, 8);
-    VDelete_FA98((char*)FogMan, 0x4, 8);
+    delete FogMan;
     VDelete_FA98((char*)LensFxMan, 25756, 8);
     cPathSys_purgePaths(gPaths);
     cBXNash_purgeTheAIFwdDiffCache(BXNash);

@@ -1,5 +1,6 @@
 #include "common.h"
 #include "bx/appman.h"
+#include "bx/execman.h"
 #include "bx/math3d.h"
 
 //100%
@@ -95,19 +96,12 @@ extern "C" void systemInit(void)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("bx/ps2main", main);
 #ifdef SKIP_ASM
-struct cExecutionMan;
-struct cExecutionManMainK {
-    int field_0x0;
-    int field_0x4;
-    void* field_0x8; // vtable
-};
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-cExecutionMan* cExecutionMan_cExecutionMan(cExecutionMan* self);
+// PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void __main(void); // __main
 extern "C" void systemInit(void);
 extern "C" int cAppMan_run(void* self, cExecutionMan* exec, int argc, char** argv);
 extern const char str_PS2ExecutionMan[];
-extern void* cPS2ExecutionMan_vtbl[];
 
 // PORT: bound to "main" by asm label so gcc doesn't emit its own __main call;
 // the target calls __main (__main) explicitly. Off-PS2 this is plain main().
@@ -116,9 +110,8 @@ int main_impl(int argc, char** argv) __asm__("main");
 /**
  * Program entry point: initialises the system, creates the PS2 execution manager and runs the application.
  *
- * Calls __main (__main) and systemInit(), allocates the 0x142C0-byte "PS2ExecutionMan", initialises it
- * with cExecutionMan_cExecutionMan() and gives it the PS2 vtable (cPS2ExecutionMan_vtbl), then hands it to cAppMan_run() on the
- * application object (cAppMan_TheAppMan).
+ * Calls __main (__main) and systemInit(), creates the 0x142C0-byte "PS2ExecutionMan" (a cPS2ExecutionMan), then
+ * hands it to cAppMan_run() on the application object (cAppMan_TheAppMan).
  *
  * @param argc  the argument count, passed to cAppMan_run()
  * @param argv  the argument strings, passed to cAppMan_run()
@@ -128,10 +121,8 @@ int main_impl(int argc, char** argv)
 {
     __main();
     systemInit();
-    cExecutionManMainK* exec = (cExecutionManMainK*)cMemMan_alloc(0x142C0, str_PS2ExecutionMan, 0, 0);
-    cExecutionMan_cExecutionMan((cExecutionMan*)exec);
-    exec->field_0x8 = cPS2ExecutionMan_vtbl;
-    return cAppMan_run(cAppMan_TheAppMan, (cExecutionMan*)exec, argc, argv);
+    cExecutionMan* exec = new (str_PS2ExecutionMan, 0, 0) cPS2ExecutionMan;
+    return cAppMan_run(cAppMan_TheAppMan, exec, argc, argv);
 }
 #endif
 

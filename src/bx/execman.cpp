@@ -1,3 +1,4 @@
+#include "vtable.h"
 #include "common.h"
 #include "bx/execman.h"
 #include "input/input.h"
@@ -17,7 +18,7 @@ INCLUDE_ASM("bx/execman", cExecutionMan__cExecutionMan__FP13cExecutionMani);
  */
 void cExecutionMan__cExecutionMan(cExecutionMan* self, int flags)
 {
-    (*(void**)&self->mVtbl) = cExecutionMan_vtbl;
+    VPTR_OF(cExecutionMan, self) = cExecutionMan_vtbl;
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -30,7 +31,7 @@ INCLUDE_ASM("bx/execman", cExecutionMan_prepause__Fv);
 /**
  * Does nothing before a pause: the execution manager's prepause hook has an empty body.
  */
-void cExecutionMan_prepause()
+void cExecutionMan::prepause()
 {
 }
 #endif
@@ -41,7 +42,7 @@ INCLUDE_ASM("bx/execman", cExecutionMan_postpause__Fv);
 /**
  * Does nothing after a pause: the execution manager's postpause hook has an empty body.
  */
-void cExecutionMan_postpause()
+void cExecutionMan::postpause()
 {
 }
 #endif
@@ -347,22 +348,14 @@ void cAppMan::lockThirtyFps(int value)
 #endif
 
 //100%
-INCLUDE_ASM("bx/execman", cPS2ExecutionMan__cPS2ExecutionMan);
+INCLUDE_ASM("bx/execman", _$_16cPS2ExecutionMan);
 #ifdef SKIP_ASM
 /**
- * Destroys the PS2 execution manager: restores cExecutionMan_vtbl at +0x8 and frees the object when bit 0 of @p flags
- * is set.
- *
- * Entry 1 (the destructor) of the PS2 execution manager's vtable cPS2ExecutionMan_vtbl; same body as cExecutionMan__cExecutionMan.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * Destroys the PS2 execution manager: nothing of its own to release (purge has closed its threads and semaphores), so
+ * only the base destructor runs (entry 1 of cPS2ExecutionMan_vtbl).
  */
-extern "C" void cPS2ExecutionMan__cPS2ExecutionMan(cPS2ExecutionMan* self, int flags)
+cPS2ExecutionMan::~cPS2ExecutionMan()
 {
-    (*(void**)&self->mVtbl) = cExecutionMan_vtbl;
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
 }
 #endif
 

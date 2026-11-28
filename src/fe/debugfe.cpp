@@ -451,8 +451,8 @@ cDebugLobbyScreen::cDebugLobbyScreen()
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen__cDebugLobbyScreen);
 #ifdef SKIP_ASM
 extern "C" void cBXString__cBXString(void* self, int flags);
-extern "C" void cMenuItem__cMenuItem(void* self, int flags);
-extern "C" void cMenu__cMenu(void* self, int flags);
+extern "C" void cMenuItem__cMenuItem(void* self, int flags) __asm__("_$_9cMenuItem");
+extern "C" void cMenu__cMenu(void* self, int flags) __asm__("_$_5cMenu");
 extern "C" void PersonaMenu__PersonaMenu(void* self, int flags);
 extern "C" void AccountMenu__AccountMenu(void* self, int flags);
 extern "C" void _$_8cMenuSys(void* self, int flags);

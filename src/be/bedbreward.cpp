@@ -1917,7 +1917,7 @@ void operator_delete(int* ptr);
  * The object goes to operator delete without a destructor call; cBEPreRaceState_instance is set to 0 so the next
  * cBEPreRaceState_getState() creates a new one.
  */
-extern "C" void cBEPreRaceState_purgeState(void)
+void cBEPreRaceState::purgeState()
 {
     operator_delete(cBEPreRaceState_instance);
     cBEPreRaceState_instance = 0;
@@ -1927,17 +1927,11 @@ extern "C" void cBEPreRaceState_purgeState(void)
 //100%
 INCLUDE_ASM("be/bedbreward", cBEPreRaceState_cBEPreRaceState);
 #ifdef SKIP_ASM
-extern char cBEPreRaceState_vtbl[];
-
 /**
- * Constructs the pre-race back-end state in place: stores cBEPreRaceState_vtbl at +0x4 and returns @p self.
- *
- * @return @p self
+ * Constructs the pre-race back-end state; its nextState is left unset (getState builds the singleton with one).
  */
-extern "C" void* cBEPreRaceState_cBEPreRaceState(cBEPreRaceState* self)
+cBEPreRaceState::cBEPreRaceState()
 {
-    self->mVtbl = (void**)cBEPreRaceState_vtbl;
-    return ((void*)self);
 }
 #endif
 
@@ -1953,7 +1947,7 @@ void operator_delete(int* ptr);
  * The object goes to operator delete without a destructor call; cBERaceState_instance is set to 0 so the next
  * cBERaceState_getState() creates a new one.
  */
-extern "C" void cBERaceState_purgeState(void)
+void cBERaceState::purgeState()
 {
     operator_delete(cBERaceState_instance);
     cBERaceState_instance = 0;
@@ -1963,17 +1957,11 @@ extern "C" void cBERaceState_purgeState(void)
 //100%
 INCLUDE_ASM("be/bedbreward", cBERaceState_cBERaceState);
 #ifdef SKIP_ASM
-extern char cBERaceState_vtbl[];
-
 /**
- * Constructs the race back-end state in place: stores cBERaceState_vtbl at +0x4 and returns @p self.
- *
- * @return @p self
+ * Constructs the race back-end state; its nextState is left unset (getState builds the singleton with one).
  */
-extern "C" void* cBERaceState_cBERaceState(cBERaceState* self)
+cBERaceState::cBERaceState()
 {
-    self->mVtbl = (void**)cBERaceState_vtbl;
-    return ((void*)self);
 }
 #endif
 
@@ -1989,7 +1977,7 @@ void operator_delete(int* ptr);
  * The object goes to operator delete without a destructor call; cBEPostRaceState_instance is set to 0 so the next
  * cBEPostRaceState_getState() creates a new one.
  */
-extern "C" void cBEPostRaceState_purgeState(void)
+void cBEPostRaceState::purgeState()
 {
     operator_delete(cBEPostRaceState_instance);
     cBEPostRaceState_instance = 0;
@@ -2001,17 +1989,11 @@ extern "C" void* __sti__all_in_one_be_cpp(int, int);
 //100%
 INCLUDE_ASM("be/bedbreward", cBEPostRaceState_cBEPostRaceState);
 #ifdef SKIP_ASM
-extern char cBEPostRaceState_vtbl[];
-
 /**
- * Constructs the post-race back-end state in place: stores cBEPostRaceState_vtbl at +0x4 and returns @p self.
- *
- * @return @p self
+ * Constructs the post-race back-end state; its nextState is left unset (getState builds the singleton with one).
  */
-extern "C" void* cBEPostRaceState_cBEPostRaceState(cBEPostRaceState* self)
+cBEPostRaceState::cBEPostRaceState()
 {
-    self->mVtbl = (void**)cBEPostRaceState_vtbl;
-    return ((void*)self);
 }
 #endif
 

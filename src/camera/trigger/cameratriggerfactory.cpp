@@ -344,16 +344,6 @@ struct sCTBoundPointG : sCTBoundObjG {
     sCTBoundPointG() : sCTBoundObjG(sCTVec3G(1.0f, 1.0f, 1.0f), cCTBoundObjPoint_vtbl) { type = 3; }
 };
 
-// The cCTObject accessors every trigger shape has (vtable slots 1-5: pos, heading, pitch, roll, scale; inline in EA's
-// headers, retail keeps out-of-line copies cCTObject_pos__FPv .. cCTObject_scale__FPv). Each returns the address of
-// one cCTObject member, which the get_* readers fill. The flat headers keep the vptr as mVtbl, so the call is by hand.
-enum eCTObjectAccessor { kCTObjectPos = 1, kCTObjectHeading, kCTObjectPitch, kCTObjectRoll, kCTObjectScale };
-
-template <class T> static inline void* ctObjectAccessor(T* obj, int slot)
-{
-    sVEntry<void*(void*)>* vt = (sVEntry<void*(void*)>*)obj->mVtbl;
-    return vt[slot].fn(vthis(obj, vt[slot]));
-}
 
 struct sBoundObjPoint;
 extern "C" int get_cCTBoundObjEllipse(void* reader, cCTBoundObjEllipse* obj);
@@ -431,11 +421,11 @@ extern "C" int get_cCTBoundObjEllipse(void* reader, cCTBoundObjEllipse* obj)
 {
     int n;
     obj->Type = 0;
-    n = get_t3Vector_n(reader, ctObjectAccessor(obj, kCTObjectPos));
-    n += get_t3Vector_n(reader, ctObjectAccessor(obj, kCTObjectScale));
-    n += get_float(reader, ctObjectAccessor(obj, kCTObjectHeading));
-    n += get_float(reader, ctObjectAccessor(obj, kCTObjectPitch));
-    n += get_float(reader, ctObjectAccessor(obj, kCTObjectRoll));
+    n = get_t3Vector_n(reader, obj->pos());
+    n += get_t3Vector_n(reader, obj->scale());
+    n += get_float(reader, obj->heading());
+    n += get_float(reader, obj->pitch());
+    n += get_float(reader, obj->roll());
     return n;
 }
 #endif
@@ -461,11 +451,11 @@ extern "C" int get_cCTBoundObjBox(void* reader, cCTBoundObj* obj)
 {
     int n;
     obj->Type = 1;
-    n = get_t3Vector_n(reader, ctObjectAccessor(obj, kCTObjectPos));
-    n += get_t3Vector_n(reader, ctObjectAccessor(obj, kCTObjectScale));
-    n += get_float(reader, ctObjectAccessor(obj, kCTObjectHeading));
-    n += get_float(reader, ctObjectAccessor(obj, kCTObjectPitch));
-    n += get_float(reader, ctObjectAccessor(obj, kCTObjectRoll));
+    n = get_t3Vector_n(reader, obj->pos());
+    n += get_t3Vector_n(reader, obj->scale());
+    n += get_float(reader, obj->heading());
+    n += get_float(reader, obj->pitch());
+    n += get_float(reader, obj->roll());
     return n;
 }
 #endif
@@ -491,11 +481,11 @@ extern "C" int get_cCTBoundObjLine(void* reader, cCTBoundObjLine* obj)
 {
     int n;
     obj->Type = 2;
-    n = get_t3Vector_n(reader, ctObjectAccessor(obj, kCTObjectPos));
-    n += get_t3Vector_n(reader, ctObjectAccessor(obj, kCTObjectScale));
-    n += get_float(reader, ctObjectAccessor(obj, kCTObjectHeading));
-    n += get_float(reader, ctObjectAccessor(obj, kCTObjectPitch));
-    n += get_float(reader, ctObjectAccessor(obj, kCTObjectRoll));
+    n = get_t3Vector_n(reader, obj->pos());
+    n += get_t3Vector_n(reader, obj->scale());
+    n += get_float(reader, obj->heading());
+    n += get_float(reader, obj->pitch());
+    n += get_float(reader, obj->roll());
     n += get_t3Vector_n(reader, &obj->Point[0]);
     n += get_t3Vector_n(reader, &obj->Point[1]);
     return n;
@@ -504,7 +494,7 @@ extern "C" int get_cCTBoundObjLine(void* reader, cCTBoundObjLine* obj)
 
 // The point bound object: a cCTBoundObj with no members of its own (named as the reader's symbol spells it,
 // get_cCTBoundObjPoint__FPvP14sBoundObjPoint).
-struct sBoundObjPoint : cCTBoundObj {
+struct sBoundObjPoint : cCTBoundObjPoint {
 };
 
 extern "C" void* get_t3Vector(void* self, void* v);
@@ -526,7 +516,7 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", get_cCTBoundObjPoint__FPvP14s
 int get_cCTBoundObjPoint(void* self, sBoundObjPoint* obj)
 {
     obj->Type = 3;
-    void* result = ctObjectAccessor(obj, kCTObjectPos);
+    t3Vector* result = obj->pos();
     return get_t3Vector_n(self, result);
 }
 #endif
@@ -565,11 +555,11 @@ extern "C" int get_camspline(void* reader, cCTSpline** out)
 {
     int n;
     *out = (cCTSpline*)new (str_Camera_Trigger_Spline, 0, 0) sCTSplineG;
-    n = get_t3Vector_n(reader, ctObjectAccessor(*out, kCTObjectPos));
-    n += get_t3Vector_n(reader, ctObjectAccessor(*out, kCTObjectScale));
-    n += get_float(reader, ctObjectAccessor(*out, kCTObjectHeading));
-    n += get_float(reader, ctObjectAccessor(*out, kCTObjectPitch));
-    n += get_float(reader, ctObjectAccessor(*out, kCTObjectRoll));
+    n = get_t3Vector_n(reader, (*out)->pos());
+    n += get_t3Vector_n(reader, (*out)->scale());
+    n += get_float(reader, (*out)->heading());
+    n += get_float(reader, (*out)->pitch());
+    n += get_float(reader, (*out)->roll());
     n += get_t3Vector_n(reader, &(*out)->Point[0]);
     n += get_t3Vector_n(reader, &(*out)->Point[1]);
     n += get_t3Vector_n(reader, &(*out)->Point[2]);
@@ -652,14 +642,6 @@ static inline float Length_171FA8(const t4Vector& v)
     return r;
 }
 
-// The volume's bounding box, from its virtual slot 6 (boundBox).
-static inline tBoundBox GetBox_171FA8(cCTVolume* o)
-{
-    sVEntry<tBoundBox(void*)>* vt = (sVEntry<tBoundBox(void*)>*)o->mVtbl;
-    sVEntry<tBoundBox(void*)>* e = &vt[6];
-    return e->fn(vthis(o, *e));
-}
-
 static inline t4Vector Center_171FA8(const tBoundBox& b)
 {
     return Scale_171FA8(Add_171FA8(b.MinPoint, b.MaxPoint), 0.5f);
@@ -668,8 +650,8 @@ static inline t4Vector Center_171FA8(const tBoundBox& b)
 /**
  * Returns the point where the ray from a trigger volume's centre through @p pos leaves the volume, found by bisection.
  *
- * Gets the volume's bounding box from its own virtual slot 6 (boundBox; the vtable is the cCTObject part's mVtbl)
- * and starts from the box centre. While the volume still contains the test point (slot 7, containsPoint) it moves the
+ * Gets the volume's bounding box (boundBox, virtual slot 6) and starts from the box centre. While the volume still
+ * contains the test point (containsPoint, slot 7) it moves the
  * test point out along centre-to-@p pos at 2, 4, 8, ... times that offset, remembering the last point that was inside.
  * It then halves the inside/outside bracket (int)logf(length / @p step) + 1 times and returns the outside end.
  * When @p pos is already outside, the bracket is simply the centre and @p pos.
@@ -684,16 +666,12 @@ static inline t4Vector Center_171FA8(const tBoundBox& b)
  */
 t4Vector cCTVolume::getBoundaryPointClosestTo(t4Vector* pos, float step)
 {
-    t4Vector center = Center_171FA8(GetBox_171FA8(this));
+    t4Vector center = Center_171FA8(boundBox());
     t4Vector dir = Sub_171FA8(*pos, center);
     t4Vector outsidePos = *pos;
     t4Vector lastInsidePos = center;
     float k = 2.0f;
-    // the volume's virtual slot 7, containsPoint
-    sVEntry<int(void*, t4Vector*)>* vt;
-    sVEntry<int(void*, t4Vector*)>* containsEntry;
-    while (vt = (sVEntry<int(void*, t4Vector*)>*)mVtbl, containsEntry = &vt[7],
-           containsEntry->fn(vthis(this, *containsEntry), &outsidePos)) {
+    while (containsPoint(&outsidePos)) {
         lastInsidePos = outsidePos;
         t4Vector off = Scale_171FA8(dir, k);
         outsidePos = Add_171FA8(center, off);
@@ -703,9 +681,7 @@ t4Vector cCTVolume::getBoundaryPointClosestTo(t4Vector* pos, float step)
     int n = (int)logf(len / step) + 1;
     for (int i = 0; i < n; i++) {
         t4Vector testPos = Scale_171FA8(Add_171FA8(outsidePos, lastInsidePos), 0.5f);
-        vt = (sVEntry<int(void*, t4Vector*)>*)mVtbl;
-        containsEntry = &vt[7];
-        if (containsEntry->fn(vthis(this, *containsEntry), &testPos)) {
+        if (containsPoint(&testPos)) {
             lastInsidePos = testPos;
         } else {
             outsidePos = testPos;
@@ -1424,11 +1400,11 @@ extern "C" int get_cCTVolumeEllipse(void* reader, cCTVolumeEllipse* obj)
 {
     int n;
     obj->Type = 0;
-    n = get_t3Vector_n(reader, ctObjectAccessor(obj, kCTObjectPos));
-    n += get_t3Vector_n(reader, ctObjectAccessor(obj, kCTObjectScale));
-    n += get_float(reader, ctObjectAccessor(obj, kCTObjectHeading));
-    n += get_float(reader, ctObjectAccessor(obj, kCTObjectPitch));
-    n += get_float(reader, ctObjectAccessor(obj, kCTObjectRoll));
+    n = get_t3Vector_n(reader, obj->pos());
+    n += get_t3Vector_n(reader, obj->scale());
+    n += get_float(reader, obj->heading());
+    n += get_float(reader, obj->pitch());
+    n += get_float(reader, obj->roll());
     return n;
 }
 #endif
@@ -1454,11 +1430,11 @@ extern "C" int get_cCTVolumeBox(void* reader, cCTVolume* obj)
 {
     int n;
     obj->Type = 1;
-    n = get_t3Vector_n(reader, ctObjectAccessor(obj, kCTObjectPos));
-    n += get_t3Vector_n(reader, ctObjectAccessor(obj, kCTObjectScale));
-    n += get_float(reader, ctObjectAccessor(obj, kCTObjectHeading));
-    n += get_float(reader, ctObjectAccessor(obj, kCTObjectPitch));
-    n += get_float(reader, ctObjectAccessor(obj, kCTObjectRoll));
+    n = get_t3Vector_n(reader, obj->pos());
+    n += get_t3Vector_n(reader, obj->scale());
+    n += get_float(reader, obj->heading());
+    n += get_float(reader, obj->pitch());
+    n += get_float(reader, obj->roll());
     return n;
 }
 #endif
@@ -2296,11 +2272,7 @@ void cBoundedAlgorithm::update()
     }
     CamTargetPos = lookTarget;
     {
-        // the bound object's virtual slot 6, limitPoint(t4Vector&)
-        cCTBoundObj* boundObj = BoundAction->BoundObj;
-        sVEntry<void(void*, t4Vector*)>* vt = (sVEntry<void(void*, t4Vector*)>*)boundObj->mVtbl;
-        sVEntry<void(void*, t4Vector*)>* limitPoint = &vt[6];
-        limitPoint->fn(vthis(boundObj, *limitPoint), &Position);
+        BoundAction->BoundObj->limitPoint(&Position);
     }
     t4Vector toTarget = Sub_174200(lookTarget, Position);
     Heading = Atan2_174200(toTarget.y, toTarget.x);
@@ -2488,11 +2460,7 @@ void cBoundedAlgorithm::snap(int subjectId)
     LeadDistance = act2->LeadDistance;
     cTriggerAlgorithm_snap(((char*)this), subjectId);
     {
-        // the bound object's virtual slot 6, limitPoint(t4Vector&)
-        cCTBoundObj* boundObj = BoundAction->BoundObj;
-        sVEntry<void(void*, t4Vector*)>* vt = (sVEntry<void(void*, t4Vector*)>*)boundObj->mVtbl;
-        sVEntry<void(void*, t4Vector*)>* limitPoint = &vt[6];
-        limitPoint->fn(vthis(boundObj, *limitPoint), &Position);
+        BoundAction->BoundObj->limitPoint(&Position);
     }
     t4Vector toTarget = Sub_1744B0(lookTarget, Position);
     Heading = Atan2_1744B0(toTarget.y, toTarget.x);
@@ -2554,8 +2522,8 @@ static inline void WalkList_4848(cCTNode* e, CameraCollisionCallback* ctx)
             tCameraTrigger* trig = e->Trigger;
             cBeing& rider = *ctx->rider;
             cCTVolume* volume = trig->Volume;
-            // the volume's containsPoint (slot 7) is called by hand
-            sVEntry<int(void*, t4Vector*)>* volumeVt = (sVEntry<int(void*, t4Vector*)>*)volume->mVtbl;
+            // containsPoint (slot 7) by hand: retail reads the vtable entry before the rider's getPosition() call
+            sVEntry<int(void*, t4Vector*)>* volumeVt = (sVEntry<int(void*, t4Vector*)>*)VPTR_OF(cCTObject, volume);
             void* volumeThis = vthis(volume, volumeVt[7]);
             t4Vector* riderPos = rider.getPosition();
             if (volumeVt[7].fn(volumeThis, riderPos)) {
@@ -3351,9 +3319,9 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cCTObject_pos__FPv);
  *
  * @return self
  */
-void* cCTObject::pos()
+t3Vector* cCTObject::pos()
 {
-    return ((void*)this);
+    return &Pos;
 }
 #endif
 
@@ -3365,9 +3333,9 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cCTObject_heading__FPv);
  *
  * @return a pointer to the heading, the float at +0x0C
  */
-void* cCTObject::heading()
+float* cCTObject::heading()
 {
-    return (char*)&Heading;
+    return &Heading;
 }
 #endif
 
@@ -3379,9 +3347,9 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cCTObject_pitch__FPv);
  *
  * @return a pointer to the pitch, the float at +0x10
  */
-void* cCTObject::pitch()
+float* cCTObject::pitch()
 {
-    return (char*)&Pitch;
+    return &Pitch;
 }
 #endif
 
@@ -3393,9 +3361,9 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cCTObject_roll__FPv);
  *
  * @return a pointer to the roll, the float at +0x14
  */
-void* cCTObject::roll()
+float* cCTObject::roll()
 {
-    return (char*)&Roll;
+    return &Roll;
 }
 #endif
 
@@ -3407,9 +3375,9 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cCTObject_scale__FPv);
  *
  * @return a pointer to the scale, the vector at +0x18 (the factory constructors set it to 1, 1, 1)
  */
-void* cCTObject::scale()
+t3Vector* cCTObject::scale()
 {
-    return (char*)&Scale;
+    return &Scale;
 }
 #endif
 
@@ -3583,37 +3551,34 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cCTBoundObjPoint_limitPoint);
 /**
  * Limits a world point to a point shape, which means replacing it with the shape's position.
  *
- * Writes the shape's x, y and z (+0x0, +0x4, +0x8) with w = 1 into @p out, whatever it held before.
+ * Writes the shape's position (Pos) with w = 1 into @p point, whatever it held before.
  *
- * @param out  the world point to limit (On Tour t4Vector& worldP); overwritten
+ * @param point  the world point to limit (On Tour t4Vector& worldP); overwritten
  */
-extern "C" void cCTBoundObjPoint_limitPoint(float* self, t4Vector* out)
+void cCTBoundObjPoint::limitPoint(t4Vector* point)
 {
     t4Vector worldPoint;
-    worldPoint.x = self[0];
-    worldPoint.y = self[1];
-    worldPoint.z = self[2];
+    worldPoint.x = Pos.x;
+    worldPoint.y = Pos.y;
+    worldPoint.z = Pos.z;
     worldPoint.w = 1.0f;
-    *out = worldPoint;
+    *point = worldPoint;
 }
 #endif
 
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cCTActionBoundedCam_purge);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
 /**
  * Frees a bounded-camera trigger action's bound object.
  *
- * Calls operator_delete on the pointer at +0x8 (On Tour cCTActionBoundedCam::BoundObj) when it is set; the pointer
- * itself is not cleared. Slot 1 of the bounded action vtable cCTActionBoundedCam_vtbl.
+ * Deletes BoundObj (+0x8) when it is set; the pointer itself is not cleared. Slot 1 of the bounded action vtable
+ * cCTActionBoundedCam_vtbl.
  */
 void cCTActionBoundedCam::purge()
 {
-    int* buffer = (int*)BoundObj;
-    if (buffer != 0) {
-        operator_delete(buffer);
+    if (BoundObj != 0) {
+        delete BoundObj;
     }
 }
 #endif
@@ -3621,19 +3586,16 @@ void cCTActionBoundedCam::purge()
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cCTActionSpline_purge);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
 /**
  * Frees a spline trigger action's spline.
  *
- * Calls operator_delete on the pointer at +0x8 (On Tour cCTActionSpline::Spline) when it is set; the pointer itself is
+ * Deletes Spline (+0x8) when it is set; the pointer itself is
  * not cleared. Slot 1 of the spline action vtable cCTActionSpline_vtbl.
  */
 void cCTActionSpline::purge()
 {
-    int* buffer = (int*)Spline;
-    if (buffer != 0) {
-        operator_delete(buffer);
+    if (Spline != 0) {
+        delete Spline;
     }
 }
 #endif
@@ -3664,8 +3626,8 @@ extern "C" void descend(nash_Cell* node, CameraCollisionCallback* ctx)
             tCameraTrigger* trig = entry->Trigger;
             cBeing& rider = *ctx->rider;
             cCTVolume* volume = trig->Volume;
-            // the volume's containsPoint (slot 7) is called by hand
-            sVEntry<int(void*, t4Vector*)>* volumeVt = (sVEntry<int(void*, t4Vector*)>*)volume->mVtbl;
+            // containsPoint (slot 7) by hand: retail reads the vtable entry before the rider's getPosition() call
+            sVEntry<int(void*, t4Vector*)>* volumeVt = (sVEntry<int(void*, t4Vector*)>*)VPTR_OF(cCTObject, volume);
             void* volumeThis = vthis(volume, volumeVt[7]);
             t4Vector* riderPos = rider.getPosition();
             if (volumeVt[7].fn(volumeThis, riderPos)) {

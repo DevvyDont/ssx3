@@ -13,9 +13,6 @@ extern char str_BE[];
 extern char str_BELibrary[];
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" cBELibrary* cBELibrary_cBELibrary(void* mem);
-void* cBEPreRaceState_getState(void* self);
-void* cBERaceState_getState(void* self);
-void* cBEPostRaceState_getState(void* self);
 
 /**
  * Returns the back end singleton, creating it and its three game-flow states on first use.
@@ -32,13 +29,11 @@ extern "C" cBE* cBE_getBE()
     {
         cBE_instance = (cBE*)cMemMan_alloc(4, str_BE, 0, 0);
         cBE_library = cBELibrary_cBELibrary(cMemMan_alloc(1, str_BELibrary, 0, 0));
-        cBE_aBEState[0] = (cBEState*)cBEPreRaceState_getState((void*)0);
-        cBE_aBEState[1] = (cBEState*)cBERaceState_getState((void*)1);
-        cBE_aBEState[2] = (cBEState*)cBEPostRaceState_getState((void*)2);
+        cBE_aBEState[0] = cBEPreRaceState::getState(0);
+        cBE_aBEState[1] = cBERaceState::getState(1);
+        cBE_aBEState[2] = cBEPostRaceState::getState(2);
         cBE_currentState = 0;
-        cBEState* state = cBE_aBEState[0];
-        sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)state->mVtbl;
-        vt[kBEStateVt_onEnter].fn(vthis(state, vt[kBEStateVt_onEnter]));
+        cBE_aBEState[0]->onEnter();
         cBE_BEInitialized = 1;
         cBEState_pBE = cBE_instance;
     }
@@ -73,9 +68,7 @@ INCLUDE_ASM("be/be", cBE_getInterface__Fv);
  */
 cBEInterface* cBE::getInterface(int kind)
 {
-    cBEState* state = cBE_aBEState[cBE_currentState];
-    sVEntry<cBEInterface*(void*, int)>* vt = (sVEntry<cBEInterface*(void*, int)>*)state->mVtbl;
-    return vt[kBEStateVt_getInterface].fn(vthis(state, vt[kBEStateVt_getInterface]), kind);
+    return (cBEInterface*)cBE_aBEState[cBE_currentState]->getInterface(kind);
 }
 #endif
 
@@ -96,15 +89,9 @@ extern "C" void cBE_purgeBE(void)
 {
     if (cBE_library)
         cBELibrary__cBELibrary(cBE_library, 3);
-    cBEState* preRace = cBE_aBEState[0];
-    sVEntry<void(void*)>* vt0 = (sVEntry<void(void*)>*)preRace->mVtbl;
-    vt0[kBEStateVt_purgeState].fn(vthis(preRace, vt0[kBEStateVt_purgeState]));
-    cBEState* race = cBE_aBEState[1];
-    sVEntry<void(void*)>* vt1 = (sVEntry<void(void*)>*)race->mVtbl;
-    vt1[kBEStateVt_purgeState].fn(vthis(race, vt1[kBEStateVt_purgeState]));
-    cBEState* postRace = cBE_aBEState[2];
-    sVEntry<void(void*)>* vt2 = (sVEntry<void(void*)>*)postRace->mVtbl;
-    vt2[kBEStateVt_purgeState].fn(vthis(postRace, vt2[kBEStateVt_purgeState]));
+    cBE_aBEState[0]->purgeState();
+    cBE_aBEState[1]->purgeState();
+    cBE_aBEState[2]->purgeState();
     operator_delete((int*)cBE_instance);
     cBE_instance = 0;
     cBE_BEInitialized = 0;
@@ -148,13 +135,9 @@ extern "C" void cBE_setState(int state)
 {
     if (cBE_currentState != state)
     {
-        cBEState* from = cBE_aBEState[cBE_currentState];
-        sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)from->mVtbl;
-        vt[kBEStateVt_onExit].fn(vthis(from, vt[kBEStateVt_onExit]));
+        cBE_aBEState[cBE_currentState]->onExit();
         cBE_currentState = state;
-        cBEState* to = cBE_aBEState[state];
-        sVEntry<void(void*)>* vt2 = (sVEntry<void(void*)>*)to->mVtbl;
-        vt2[kBEStateVt_onEnter].fn(vthis(to, vt2[kBEStateVt_onEnter]));
+        cBE_aBEState[state]->onEnter();
     }
 }
 #endif

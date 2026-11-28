@@ -1,5 +1,6 @@
 #ifndef WORLD_CHUNKRESOLVE_H
 #define WORLD_CHUNKRESOLVE_H
+#pragma interface
 
 // cChunkResolve: fixes up streamed world chunks after loading: turns the offsets in model / mesh / material /
 // animation / instance / particle / spline / collision / halo / light records into pointers (the resolve* virtuals).
@@ -20,12 +21,16 @@
 // 14 resolveParticleModel, 15 resolveParticleModelHeirarchy, 16 resolveParticleMesh, 17 resolveParticleInstance,
 // 18 resolveSpline, 19 resolveCollideModel, 20 resolveHalo, 21 resolveLight, 22 unresolveLight.
 //
-// A FLAT layout, like main/game.h. Member names and types are EA's, from SSX On Tour's PSP DWARF ([O] class
-// cChunkResolve, same offsets).
+// Real C++ classes (`#pragma interface`; the vtable equates after each class bind g++'s vtable names to the retail
+// tables). The destructor is inline: cPS2ChunkResolve's destructor inlines it (retail stores cChunkResolve_vtbl last,
+// no call), and its out-of-line copy cChunkResolve__cChunkResolve (world/wscriptcache) is written as a C function.
+// Member names and types are EA's, from SSX On Tour's PSP DWARF ([O] class cChunkResolve, same offsets).
 
 #include "layout.h"
+#include "bx/memman.h"                      // __builtin_delete (the destructors' delete)
 
 struct cWorld;
+struct Nash;                                // the world's nash cell tree / stream (On Tour Nash)
 struct tCollideRecord;      // retail: 0x130 bytes (the ctor MEM_fill's the static dummy record)
 
 struct tAnimRecord;
@@ -35,6 +40,7 @@ struct tHaloRecord;
 struct tInstanceRecord;
 struct tLightRecord;
 struct tMaterialRecord;
+struct tMeshContextRecord;
 struct tMeshRecord;
 struct tModelRecord;
 struct tParticleInstanceRecord;
@@ -50,43 +56,51 @@ struct cChunkResolve {
                                             //     initialises that record (0x130 bytes); [U]
                                             //       cPS2ChunkResolve_resolveInstance
                                             //     stores it in each instance record (+0x88)
-    void** mVtbl;                           // 0x8 [R] the ctor / dtor store cChunkResolve_vtbl, cChunkResolve_construct
-                                            //     cPS2ChunkResolve_vtbl; [U] resolveModel, resolveModelHeirarchy,
-                                            //       resolveMesh,
-                                            //     resolveAnimation and the particle resolvers make virtual calls
-                                            //       through it
+    // vptr at 0x8: [R] the ctor / dtor store cChunkResolve_vtbl, cChunkResolve_construct cPS2ChunkResolve_vtbl; [U]
+    // resolveModel, resolveModelHeirarchy, resolveMesh, resolveAnimation and the particle resolvers call through it
 
     // A streamed record's offset or index field that points nowhere, before the fix-up (name ours): [U]
     // resolveModelHeirarchy (a mesh matrix: the identity), resolveMaterial (no texture flip table), resolveSpline (no
     // previous / next segment) and resolveCollideModel (no data, list or sphere trees) turn it into 0 or a default.
     enum { kNullOffset = -1 };
 
-    // Methods bound to their retail symbols by asm labels.
-    int resolveModel(tModelRecord* pModel) __asm__("cChunkResolve_resolveModel");
-    int resolveModelHeirarchy(tModelRecord* pModel) __asm__("cChunkResolve_resolveModelHeirarchy");
-    int resolveMesh(tMeshRecord* pMesh, int base) __asm__("cChunkResolve_resolveMesh");
-    int resolveParticleModel(tParticleModelRecord* pModel) __asm__("cChunkResolve_resolveParticleModel");
-    int resolveParticleModelHeirarchy(tParticleModelRecord* pModel)
+    cChunkResolve() __asm__("cChunkResolve_cChunkResolve");
+
+    // The virtuals, in retail slot order (cChunkResolve_vtbl; init / resolve / unresolve are __pure_virtual there).
+    virtual ~cChunkResolve() {}
+    virtual void init(Nash* pNash) = 0;
+    virtual void* resolve(int msg, unsigned int RID, char* obj) = 0;
+    virtual void* unresolve(unsigned int msg, unsigned int resourceId, char* data) = 0;
+    virtual int resolveModel(tModelRecord* pModel) __asm__("cChunkResolve_resolveModel");
+    virtual int resolveModelHeirarchy(tModelRecord* pModel) __asm__("cChunkResolve_resolveModelHeirarchy");
+    virtual int resolveMesh(tMeshRecord* pMesh, int base) __asm__("cChunkResolve_resolveMesh");
+    virtual int resolveMeshContext(tMeshContextRecord* pContext, int base)
+        __asm__("cChunkResolve_resolveMeshContext__FPv");
+    virtual int resolveMaterial(tMaterialRecord* pMaterial) __asm__("cChunkResolve_resolveMaterial");
+    virtual int resolveMaterialBlocks(int n, int* data) __asm__("cChunkResolve_resolveMaterialBlocks");
+    virtual int resolveAnimation(tAnimRecord* pAnimation, int base) __asm__("cChunkResolve_resolveAnimation");
+    virtual int resolveChannel(tChannelRecord* pChannel, int pBase) __asm__("cChunkResolve_resolveChannel");
+    virtual int resolveInstance(tInstanceRecord* node) __asm__("cChunkResolve_resolveInstance");
+    virtual int resolveParticleModel(tParticleModelRecord* pModel) __asm__("cChunkResolve_resolveParticleModel");
+    virtual int resolveParticleModelHeirarchy(tParticleModelRecord* pModel)
         __asm__("cChunkResolve_resolveParticleModelHeirarchy");
-    int resolveParticleMesh(tParticleMeshRecord* pMesh) __asm__("cChunkResolve_resolveParticleMesh");
-    int resolveParticleInstance(tParticleInstanceRecord* pInstance) __asm__("cChunkResolve_resolveParticleInstance");
-    int resolveMaterial(tMaterialRecord* pMaterial) __asm__("cChunkResolve_resolveMaterial");
-    int resolveMaterialBlocks(int n, int* data) __asm__("cChunkResolve_resolveMaterialBlocks");
-    int resolveAnimation(tAnimRecord* pAnimation, int base) __asm__("cChunkResolve_resolveAnimation");
-    int resolveChannel(tChannelRecord* pChannel, int pBase) __asm__("cChunkResolve_resolveChannel");
-    int resolveInstance(tInstanceRecord* node) __asm__("cChunkResolve_resolveInstance");
-    int resolveSpline(tSplineRecord* list) __asm__("cChunkResolve_resolveSpline");
-    int resolveCollideModel(void* ctx, tCollideModelRecord* pCollideModel) __asm__("cChunkResolve_resolveCollideModel");
-    int resolveHalo(tHaloRecord* obj) __asm__("cChunkResolve_resolveHalo");
-    bool resolveLight(tLightRecord* obj) __asm__("cChunkResolve_resolveLight");
-    bool unresolveLight(tLightRecord* pRTLight) __asm__("cChunkResolve_unresolveLight");
+    virtual int resolveParticleMesh(tParticleMeshRecord* pMesh) __asm__("cChunkResolve_resolveParticleMesh");
+    virtual int resolveParticleInstance(tParticleInstanceRecord* pInstance)
+        __asm__("cChunkResolve_resolveParticleInstance");
+    virtual int resolveSpline(tSplineRecord* list) __asm__("cChunkResolve_resolveSpline");
+    virtual int resolveCollideModel(void* ctx, tCollideModelRecord* pCollideModel)
+        __asm__("cChunkResolve_resolveCollideModel");
+    virtual int resolveHalo(tHaloRecord* obj) __asm__("cChunkResolve_resolveHalo");
+    virtual bool resolveLight(tLightRecord* obj) __asm__("cChunkResolve_resolveLight");
+    virtual bool unresolveLight(tLightRecord* pRTLight) __asm__("cChunkResolve_unresolveLight");
+
+    // Methods bound to their retail symbols by asm labels.
     float calcMaxLightDistance(tLightRecord* light, float divisor) __asm__("cChunkResolve_calcMaxLightDistance");
-    int resolveMeshContext() __asm__("cChunkResolve_resolveMeshContext__FPv");
 };
 
 CHECK_OFFSET(cChunkResolve, mp_World, 0x0);
 CHECK_OFFSET(cChunkResolve, m_pDummyCollideRecord, 0x4);
-CHECK_OFFSET(cChunkResolve, mVtbl, 0x8);
 CHECK_SIZE(cChunkResolve, 0xC);
+__asm__("_vt$13cChunkResolve = cChunkResolve_vtbl");
 
 #endif /* WORLD_CHUNKRESOLVE_H */

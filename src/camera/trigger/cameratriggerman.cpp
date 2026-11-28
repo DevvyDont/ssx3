@@ -1647,11 +1647,16 @@ extern "C" void cCTBoundObjBox_limitPoint(const sXform_F068* t, t4Vector* point)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerman", cCTBoundObjLine_limitPoint);
 #ifdef SKIP_ASM
-struct sCtmV_FBB8 {
-    float x, y, z, w;
+struct sCtmV_FBB8 : t4Vector {
     sCtmV_FBB8() {}
-    sCtmV_FBB8(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
-} __attribute__((aligned(16)));
+    sCtmV_FBB8(float ax, float ay, float az, float aw)
+    {
+        x = ax;
+        y = ay;
+        z = az;
+        w = aw;
+    }
+};
 
 struct sCtmM_FBB8 {
     float m[4][4];
@@ -1849,7 +1854,7 @@ static inline void ctmRotAxis_FBB8(sCtmM_FBB8* m, const sCtmV_FBB8& axis, float 
 
 
 // PORT: PS2-only VU0 inline asm (a - b).
-static inline sCtmV_FBB8 ctmSub_FBB8(const sCtmV_FBB8& a, const sCtmV_FBB8& b)
+static inline sCtmV_FBB8 ctmSub_FBB8(const t4Vector& a, const t4Vector& b)
 {
     sCtmV_FBB8 r;
     __asm__(
@@ -1879,7 +1884,7 @@ static inline sCtmV_FBB8 ctmAdd_FBB8(const sCtmV_FBB8& a, const sCtmV_FBB8& b)
 }
 
 // PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float ctmDot_FBB8(const sCtmV_FBB8& a, const sCtmV_FBB8& b)
+static inline float ctmDot_FBB8(const t4Vector& a, const t4Vector& b)
 {
     float r;
     int t;
@@ -1923,24 +1928,23 @@ static inline sCtmV_FBB8 ctmScale_FBB8(const sCtmV_FBB8& v, float s)
  * dot(d, d). t is not clamped, so the point can land beyond either end (and a zero-length line divides by zero). Slot 6
  * (limitPoint) of the line bound-object vtable cCTBoundObjLine_vtbl.
  *
- * @param src  the line bound object (this)
  * @param point  the world point to limit; overwritten
  */
-// Projects *p onto the line through the transformed points src+0x2C and src+0x38
+// Projects *point onto the line through the transformed points Point[0] and Point[1]
 // (transform as in cCTBoundObjLine_worldPoint1).
-extern "C" void cCTBoundObjLine_limitPoint(cCTBoundObjLine* src, sCtmV_FBB8* point)
+void cCTBoundObjLine::limitPoint(t4Vector* point)
 {
     sCtmM_FBB8 xform(t4mat_Identity_FBB8);
     float one = 1.0f;
-    ctmTransMtx_FBB8(&xform, sCtmV_FBB8(src->Pos.x, src->Pos.y, src->Pos.z, one));
-    ctmRotAxis_FBB8(&xform, t4vect_XAxis_FBB8, src->Pitch);
-    ctmRotAxis_FBB8(&xform, t4vect_YAxis_FBB8, src->Roll);
-    ctmRotAxis_FBB8(&xform, t4vect_ZAxis_FBB8, src->Heading);
-    xform = ctmScaleMtx_FBB8(&xform, sCtmV_FBB8(src->Scale.x, src->Scale.y, src->Scale.z, one));
+    ctmTransMtx_FBB8(&xform, sCtmV_FBB8(Pos.x, Pos.y, Pos.z, one));
+    ctmRotAxis_FBB8(&xform, t4vect_XAxis_FBB8, Pitch);
+    ctmRotAxis_FBB8(&xform, t4vect_YAxis_FBB8, Roll);
+    ctmRotAxis_FBB8(&xform, t4vect_ZAxis_FBB8, Heading);
+    xform = ctmScaleMtx_FBB8(&xform, sCtmV_FBB8(Scale.x, Scale.y, Scale.z, one));
     sCtmV_FBB8 pts[2];
     float w1 = 1.0f;
-    pts[0] = ctmApplyMtx_FBB8(&xform, sCtmV_FBB8(src->Point[0].x, src->Point[0].y, src->Point[0].z, w1));
-    pts[1] = ctmApplyMtx_FBB8(&xform, sCtmV_FBB8(src->Point[1].x, src->Point[1].y, src->Point[1].z, w1));
+    pts[0] = ctmApplyMtx_FBB8(&xform, sCtmV_FBB8(Point[0].x, Point[0].y, Point[0].z, w1));
+    pts[1] = ctmApplyMtx_FBB8(&xform, sCtmV_FBB8(Point[1].x, Point[1].y, Point[1].z, w1));
     sCtmV_FBB8 lineDir = ctmSub_FBB8(pts[1], pts[0]);
     float lineParam = ctmDot_FBB8(ctmSub_FBB8(*point, pts[0]), lineDir) / ctmDot_FBB8(lineDir, lineDir);
     *point = ctmAdd_FBB8(pts[0], ctmScale_FBB8(lineDir, lineParam));

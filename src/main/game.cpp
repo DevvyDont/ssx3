@@ -347,12 +347,6 @@ void cGame::renderPatches(FrustumIntersector* world)
 //100%
 INCLUDE_ASM("main/game", cGame_renderFogVolumes);
 #ifdef SKIP_ASM
-struct sVEntry_renderFog {
-    short delta;
-    short index;
-    void (*fn)(void*, void*, int, int);
-};
-extern "C" void cFogParticleMan_render(void* r);
 
 /**
  * Hands the frustum query's two fog-volume lists (types 0 and 2) to the fog manager, then draws them.
@@ -364,18 +358,14 @@ void cGame::renderFogVolumes(FrustumIntersector* world)
     void* fog = (char*)&world->fogvolumesinside[0];
     int n = world->numfogvolumesinside;
     if (n != 0) {
-        cFogParticleMan* fogMan = FogMan;
-        sVEntry_renderFog* vt = (sVEntry_renderFog*)fogMan->mVtbl;
-        vt[2].fn(vthis(fogMan, vt[2]), fog, n, 0);
+        FogMan->addFogInstance(fog, n, 0);
     }
     fog = (char*)&world->fogvolumescrossing[0];
     n = world->numfogvolumescrossing;
     if (n != 0) {
-        cFogParticleMan* fogMan = FogMan;
-        sVEntry_renderFog* vt = (sVEntry_renderFog*)fogMan->mVtbl;
-        vt[2].fn(vthis(fogMan, vt[2]), fog, n, 2);
+        FogMan->addFogInstance(fog, n, 2);
     }
-    cFogParticleMan_render(FogMan);
+    FogMan->render();
 }
 #endif
 

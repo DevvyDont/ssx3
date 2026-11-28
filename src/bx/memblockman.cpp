@@ -1139,15 +1139,13 @@ struct sMemBlkVEntryB {
 void cPS2ExecutionMan::wait()
 {
     mIsWaiting = 1;
-    sMemBlkVEntryA* vt = (sMemBlkVEntryA*)mVtbl;
-    vt[11].fn(vthis(this, vt[11]));
+    prepause();
     WaitSema(mSyncSema);
     mIsWaiting = 0;
     while (PollSema(mSyncSema) == mSyncSema)
     {
     }
-    sMemBlkVEntryB* vt2 = (sMemBlkVEntryB*)mVtbl;
-    vt2[12].fn(vthis(this, vt2[12]));
+    postpause();
 }
 #endif
 
@@ -1243,8 +1241,7 @@ void cPS2ExecutionMan::halt()
         cExecutionMan_checkHalt(this, 0);
         return;
     }
-    sMbOwner_AB30* vtable = (sMbOwner_AB30*)man->mVtbl;
-    vtable->sync.fn(vthis(man, vtable->sync));
+    man->sync();
     waitHalt();
 }
 #endif

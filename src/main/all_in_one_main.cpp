@@ -1908,8 +1908,8 @@ extern "C" void cDebugMenuScreen__cDebugMenuScreen(cDebugMenuScreen* self, int f
 //100%
 INCLUDE_ASM("main/all_in_one_main", ContinueMenu__ContinueMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(void* item, int flags);
-extern "C" void cMenu__cMenu(void* menu, int flags);
+extern "C" void cMenuItem__cMenuItem(void* item, int flags) __asm__("_$_9cMenuItem");
+extern "C" void cMenu__cMenu(void* menu, int flags) __asm__("_$_5cMenu");
 
 /**
  * Destroys the debug lobby's "Continue" menu (vtable ContinueMenu_vtbl, built by ContinueMenu_ContinueMenu): its one item, then the menu.
@@ -1930,8 +1930,8 @@ extern "C" void ContinueMenu__ContinueMenu(void* object, int flags) {
 //100%
 INCLUDE_ASM("main/all_in_one_main", AccountDetailsMenu__AccountDetailsMenu1);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(void* item, int flags);
-extern "C" void cMenu__cMenu(void* menu, int flags);
+extern "C" void cMenuItem__cMenuItem(void* item, int flags) __asm__("_$_9cMenuItem");
+extern "C" void cMenu__cMenu(void* menu, int flags) __asm__("_$_5cMenu");
 
 /**
  * Destroys the debug lobby's "Login" menu (vtable AccountDetailsMenu1_vtbl, built by AccountDetailsMenu_AccountDetailsMenu1).
@@ -1958,8 +1958,8 @@ extern "C" void AccountDetailsMenu__AccountDetailsMenu1(void* object, int flags)
 //100%
 INCLUDE_ASM("main/all_in_one_main", AccountDetailsMenu__AccountDetailsMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(void* item, int flags);
-extern "C" void cMenu__cMenu(void* menu, int flags);
+extern "C" void cMenuItem__cMenuItem(void* item, int flags) __asm__("_$_9cMenuItem");
+extern "C" void cMenu__cMenu(void* menu, int flags) __asm__("_$_5cMenu");
 
 /**
  * Destroys the debug lobby's "Create Account" menu (vtable AccountDetailsMenu_vtbl, built by AccountDetailsMenu_AccountDetailsMenu).
@@ -1986,8 +1986,8 @@ extern "C" void AccountDetailsMenu__AccountDetailsMenu(void* object, int flags) 
 //100%
 INCLUDE_ASM("main/all_in_one_main", AccountMenu__AccountMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(void* item, int flags);
-extern "C" void cMenu__cMenu(void* menu, int flags);
+extern "C" void cMenuItem__cMenuItem(void* item, int flags) __asm__("_$_9cMenuItem");
+extern "C" void cMenu__cMenu(void* menu, int flags) __asm__("_$_5cMenu");
 
 // The rows of an embedded account menu (the same teardown as AccountDetailsMenu__AccountDetailsMenu, flags 2).
 static inline void destroyAccountDetailsMenu(AccountDetailsMenu* m)
@@ -2028,8 +2028,8 @@ INCLUDE_ASM("main/all_in_one_main", DeletePersonaMenu__DeletePersonaMenu);
 #ifdef SKIP_ASM
 struct VEnt { short delta; short idx; void (*fn)(void*, int); };
 struct VTab { int a; int b; VEnt dtor; };
-extern "C" void cMenuItem__cMenuItem(void* item, int flags);
-extern "C" void cMenu__cMenu(void* menu, int flags);
+extern "C" void cMenuItem__cMenuItem(void* item, int flags) __asm__("_$_9cMenuItem");
+extern "C" void cMenu__cMenu(void* menu, int flags) __asm__("_$_5cMenu");
 
 /**
  * Destroys the debug lobby's "Delete Persona" menu (vtable DeletePersonaMenu_vtbl, built by DeletePersonaMenu_DeletePersonaMenu).
@@ -2059,8 +2059,8 @@ extern "C" void DeletePersonaMenu__DeletePersonaMenu(DeletePersonaMenu* self, in
 //100%
 INCLUDE_ASM("main/all_in_one_main", CreatePersonaMenu__CreatePersonaMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(void* item, int flags);
-extern "C" void cMenu__cMenu(void* menu, int flags);
+extern "C" void cMenuItem__cMenuItem(void* item, int flags) __asm__("_$_9cMenuItem");
+extern "C" void cMenu__cMenu(void* menu, int flags) __asm__("_$_5cMenu");
 
 /**
  * Destroys the debug lobby's "Create Persona" menu (vtable CreatePersonaMenu_vtbl, built by CreatePersonaMenu_CreatePersonaMenu).
@@ -2148,7 +2148,7 @@ cPersonaMenu_DD0C8::~cPersonaMenu_DD0C8()
 }
 // PORT: the compiler names these dtors _$_<len><Class>; map them to the address-derived names.
 __asm__(".globl PersonaMenu__PersonaMenu\n.type PersonaMenu__PersonaMenu,@function\nPersonaMenu__PersonaMenu = _$_18cPersonaMenu_DD0C8\n.size PersonaMenu__PersonaMenu,0x18C\n");
-__asm__("_$_15cMenuPart_DD0C8 = cMenuItem__cMenuItem\n_$_15cMenuBase_DD0C8 = cMenu__cMenu\n");
+__asm__("_$_15cMenuPart_DD0C8 = _$_9cMenuItem\n_$_15cMenuBase_DD0C8 = _$_5cMenu\n");
 #endif
 
 //100%
@@ -2238,8 +2238,8 @@ extern "C" void ChatMenu__ChatMenu(ChatMenu* self, int flags) {
 //100%
 INCLUDE_ASM("main/all_in_one_main", ChallengeResponseMenu__ChallengeResponseMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(void* item, int flags);
-extern "C" void cMenu__cMenu(void* menu, int flags);
+extern "C" void cMenuItem__cMenuItem(void* item, int flags) __asm__("_$_9cMenuItem");
+extern "C" void cMenu__cMenu(void* menu, int flags) __asm__("_$_5cMenu");
 
 /**
  * Destroys the debug lobby's challenge menu (vtable D_0046D3D0, built by ChallengeResponseMenu_ChallengeResponseMenu).
@@ -2266,8 +2266,8 @@ extern "C" void ChallengeResponseMenu__ChallengeResponseMenu(void* object, int f
 //100%
 INCLUDE_ASM("main/all_in_one_main", AbortMenu__AbortMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(void* item, int flags);
-extern "C" void cMenu__cMenu(void* menu, int flags);
+extern "C" void cMenuItem__cMenuItem(void* item, int flags) __asm__("_$_9cMenuItem");
+extern "C" void cMenu__cMenu(void* menu, int flags) __asm__("_$_5cMenu");
 
 /**
  * Destroys the debug lobby's "Abort" menu (vtable AbortMenu_vtbl, built by AbortMenu_AbortMenu): its one item, then the menu.

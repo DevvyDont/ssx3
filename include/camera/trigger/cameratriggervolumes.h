@@ -1,5 +1,6 @@
 #ifndef CAMERA_TRIGGER_CAMERATRIGGERVOLUMES_H
 #define CAMERA_TRIGGER_CAMERATRIGGERVOLUMES_H
+#pragma interface
 
 // Camera-trigger shapes (EA: d:/ssx/code/source/camera/trigger/cameratriggervolumes.cpp, from the July 2003 preview's
 // assert strings). Every trigger shape is a cCTObject: a position, heading/pitch/roll and a scale, with a vtable whose
@@ -9,14 +10,19 @@
 //    +- cCTVolume (0x2C)             + Type (eCTVolumeType); vtable D_0045C3A0 (slots 6-7 __pure_virtual)
 //    |   +- cCTVolumeEllipse (0x2C)  "Camera Sphere Trigger", Type 0 (eCTVolumeEllipse); vtable cCTVolumeEllipse_vtbl
 //    |   +- cCTVolumeBox (0x2C)      "Camera Box Trigger", Type 1 (not in this header)
-//    +- cCTBoundObj (0x2C) and its Ellipse/Box/Line/Point subclasses, cCTSpline (0x58) (not in this header)
+//    +- cCTBoundObj (0x2C)           + Type (eCTBoundObjType), slot 6 limitPoint (no retail vtable of its own)
+//    |   +- cCTBoundObjEllipse / cCTBoundObjBox (0x2C), cCTBoundObjLine (0x44), cCTBoundObjPoint (0x2C)
+//    +- cCTSpline (0x58)             no virtuals of its own: g++ 2.95 shares cCTObject_vtbl (get_camspline stores it)
 // Retail vtables (builds/x/vtables/vtables.tsv): cCTObject_vtbl 0x0045C3F0 (5 slots, stored first by every shape ctor),
 // cCTVolumeEllipse_vtbl 0x0045C350 (8 slots: the five accessors, 6 boundBox cCTVolumeEllipse_boundBox, 7 containsPoint
 // cCTVolumeEllipse_containsPoint, 8 cCTVolume_getBoundaryPointClosestTo).
 // Retail code: the camera/trigger/cameratriggerfactory segment (get_camvolume 0x172E18 builds the ellipse inline,
 // get_cCTVolumeEllipse 0x172FE0 reads it; boundBox 0x1721C0, containsPoint 0x172278; ctor copy 0x1764E8, uncalled).
 //
-// FLAT layouts, like main/game.h: every field at its retail offset, bases written out inline, no C++ inheritance.
+// Real C++ classes (`#pragma interface`; the equates after the classes bind g++'s vtable names to the retail tables;
+// cCTVolume's D_0045C3A0 is not equated, and cCTBoundObj has no retail table: both are only ever inline bases).
+// Retail builds every shape inline (the get_* factories) and keeps out-of-line copies of the inline ctors; those and
+// the factories' construction are written with the views in camera/trigger/cameratriggerfactory.cpp.
 // Member names, types and order are On Tour's (offsets equal retail's). Evidence tags:
 //   [R] retail ctors: get_camvolume's inline construction (cMemMan_alloc(0x2C, "Camera Sphere Trigger")) and the
 //       ctor copy cCTVolumeEllipse_cCTVolumeEllipse;
@@ -28,6 +34,9 @@
 #include "layout.h"
 #include "ui/uithing.h"     // t3Vector
 
+struct t4Vector;
+struct tBoundBox;           // world/worldview.h
+
 // cCTObject (On Tour: 0x28): the base of every camera-trigger shape. Never allocated on its own; 0x28 = its vptr
 // (+0x24) + 4, and every derived class's first own member is at 0x28 ([R] cCTVolume/cCTBoundObj Type; [O] cCTSpline).
 struct cCTObject {
@@ -37,15 +46,14 @@ struct cCTObject {
     float Pitch;                // 0x10 [O]; [R] 0 (sw $0); [U] cCTObject_pitch returns &Pitch
     float Roll;                 // 0x14 [O]; [R] 0 (sw $0); [U] cCTObject_roll returns &Roll
     t3Vector Scale;             // 0x18 [O]; [R] (1, 1, 1) (sdl/sdr + sw); [U] cCTObject_scale returns &Scale
-    void** mVtbl;               // 0x24 [R] cCTObject_vtbl, then the derived vtable (both sw); [U] get_cCTVolumeEllipse
-                                //      calls slots 1-5 through it (lw +0x24)
+    // vptr at 0x24: [R] cCTObject_vtbl, then the derived vtable (both sw); [U] the get_* readers call slots 1-5
 
-    // Methods bound to their retail symbols by asm labels.
-    void* pos() __asm__("cCTObject_pos__FPv");
-    void* heading() __asm__("cCTObject_heading__FPv");
-    void* pitch() __asm__("cCTObject_pitch__FPv");
-    void* roll() __asm__("cCTObject_roll__FPv");
-    void* scale() __asm__("cCTObject_scale__FPv");
+    // The virtuals, in retail slot order (cCTObject_vtbl): the member accessors the stream readers fill.
+    virtual t3Vector* pos() __asm__("cCTObject_pos__FPv");
+    virtual float* heading() __asm__("cCTObject_heading__FPv");
+    virtual float* pitch() __asm__("cCTObject_pitch__FPv");
+    virtual float* roll() __asm__("cCTObject_roll__FPv");
+    virtual t3Vector* scale() __asm__("cCTObject_scale__FPv");
 };
 
 CHECK_OFFSET(cCTObject, Pos, 0x00);
@@ -53,8 +61,8 @@ CHECK_OFFSET(cCTObject, Heading, 0x0C);
 CHECK_OFFSET(cCTObject, Pitch, 0x10);
 CHECK_OFFSET(cCTObject, Roll, 0x14);
 CHECK_OFFSET(cCTObject, Scale, 0x18);
-CHECK_OFFSET(cCTObject, mVtbl, 0x24);
 CHECK_SIZE(cCTObject, 0x28);
+__asm__("_vt$9cCTObject = cCTObject_vtbl");
 
 // cCTVolume (retail and On Tour 0x2C): base cCTObject. The abstract trigger volume: a cCTObject plus its shape type.
 // cCTVolume::Type. [O] On Tour's enum eCTVolumeType, names and values; [R] get_camvolume builds a "Camera Sphere
@@ -69,27 +77,18 @@ enum eCTBoundObjType {
 // Vtable D_0045C3A0 (slots 6 boundBox and 7 containsPoint __pure_virtual, slot 8 cCTVolume_getBoundaryPointClosestTo).
 // [R] cCTVolume_cCTVolume (uncalled ctor copy): the cCTObject defaults, cCTObject_vtbl then D_0045C3A0; it leaves Type
 // unset. [Staged by views group A.]
-struct cCTVolume {
-    // --- cCTObject (0x28)
-    t3Vector Pos;               // 0x00 [O]; [R] = t3vect_Zero
-    float Heading;              // 0x0C [O]; [R] 0
-    float Pitch;                // 0x10 [O]; [R] 0
-    float Roll;                 // 0x14 [O]; [R] 0
-    t3Vector Scale;             // 0x18 [O]; [R] (1, 1, 1)
-    void** mVtbl;               // 0x24 [R] cCTObject_vtbl, then D_0045C3A0 (cCTVolume_cCTVolume)
-    // --- cCTVolume
+struct cCTVolume : cCTObject {
+    // inherited from cCTObject (0x00-0x27): Pos, Heading, Pitch, Roll, Scale (the defaults), the vptr (0x24: [R]
+    // cCTObject_vtbl, then D_0045C3A0 in cCTVolume_cCTVolume)
     int Type;                   // 0x28 [O] eCTVolumeType; [R] the subclass ctors store it (ellipse 0, box 1)
 
-    // Methods bound to their retail symbols by asm labels.
-    t4Vector getBoundaryPointClosestTo(t4Vector* pos, float step) __asm__("cCTVolume_getBoundaryPointClosestTo");
+    // The cCTVolume virtuals (slots 6-8; 6 and 7 are __pure_virtual in D_0045C3A0).
+    virtual tBoundBox boundBox() = 0;
+    virtual bool containsPoint(t4Vector* point) = 0;
+    virtual t4Vector getBoundaryPointClosestTo(t4Vector* pos, float step)
+        __asm__("cCTVolume_getBoundaryPointClosestTo");
 };
 
-CHECK_OFFSET(cCTVolume, Pos, 0x00);
-CHECK_OFFSET(cCTVolume, Heading, 0x0C);
-CHECK_OFFSET(cCTVolume, Pitch, 0x10);
-CHECK_OFFSET(cCTVolume, Roll, 0x14);
-CHECK_OFFSET(cCTVolume, Scale, 0x18);
-CHECK_OFFSET(cCTVolume, mVtbl, 0x24);
 CHECK_OFFSET(cCTVolume, Type, 0x28);
 CHECK_SIZE(cCTVolume, 0x2C);
 
@@ -97,139 +96,112 @@ CHECK_SIZE(cCTVolume, 0x2C);
 // sphere scaled by Scale, turned by Heading/Roll/Pitch and moved to Pos. No members of its own.
 // [R] get_camvolume case 0: cMemMan_alloc(0x2C, "Camera Sphere Trigger"), the cCTObject defaults,
 // cCTVolumeEllipse_vtbl and Type 0.
-struct t4Vector;
+struct cCTVolumeEllipse : cCTVolume {
+    // inherited (0x00-0x2B): Pos ([U] boundBox: Pos -/+ the largest scale component; containsPoint translates by
+    // -Pos), Heading / Pitch / Roll ([U] containsPoint rotates by minus each), Scale ([U] boundBox passes &Scale to
+    // GetMaxElement; containsPoint scales by 1 / Scale), the vptr (0x24: [R] cCTObject_vtbl, then
+    // cCTVolumeEllipse_vtbl), Type ([R] 0 = eCTVolumeEllipse; [U] get_cCTVolumeEllipse stores 0 again)
 
-struct cCTVolumeEllipse {
-    // --- cCTObject (0x28)
-    t3Vector Pos;               // 0x00 [O]; [R] = t3vect_Zero; [U] get_cCTVolumeEllipse reads it through slot 1;
-                                //      boundBox: Pos -/+ the largest scale component (lwc1 0x0/0x4/0x8);
-                                //      containsPoint translates by -Pos (lwc1)
-    float Heading;              // 0x0C [O]; [R] 0; [U] get (slot 2); containsPoint rotates about Z by -Heading (lwc1)
-    float Pitch;                // 0x10 [O]; [R] 0; [U] get (slot 3); containsPoint rotates about X by -Pitch (lwc1)
-    float Roll;                 // 0x14 [O]; [R] 0; [U] get (slot 4); containsPoint rotates about Y by -Roll (lwc1)
-    t3Vector Scale;             // 0x18 [O]; [R] (1, 1, 1); [U] get (slot 5); boundBox passes &Scale to GetMaxElement;
-                                //      containsPoint scales by 1 / Scale.x, .y, .z (lwc1 0x18/0x1C/0x20)
-    void** mVtbl;               // 0x24 [R] cCTObject_vtbl, then cCTVolumeEllipse_vtbl (sw); [U] get_cCTVolumeEllipse (lw)
-    // --- cCTVolume (0x2C)
-    int Type;                   // 0x28 [O] eCTVolumeType; [R] 0 = eCTVolumeEllipse (sw $0); [U] get_cCTVolumeEllipse
-                                //      stores 0 again
-
-    // Methods bound to their retail symbols by asm labels.
-    bool containsPoint(t4Vector* point) __asm__("cCTVolumeEllipse_containsPoint");
+    // The cCTVolume virtuals it implements (cCTVolumeEllipse_vtbl slots 6 and 7).
+    virtual tBoundBox boundBox() __asm__("cCTVolumeEllipse_boundBox");
+    virtual bool containsPoint(t4Vector* point) __asm__("cCTVolumeEllipse_containsPoint");
 };
 
-CHECK_OFFSET(cCTVolumeEllipse, Pos, 0x00);
-CHECK_OFFSET(cCTVolumeEllipse, Heading, 0x0C);
-CHECK_OFFSET(cCTVolumeEllipse, Pitch, 0x10);
-CHECK_OFFSET(cCTVolumeEllipse, Roll, 0x14);
-CHECK_OFFSET(cCTVolumeEllipse, Scale, 0x18);
-CHECK_OFFSET(cCTVolumeEllipse, mVtbl, 0x24);
-CHECK_OFFSET(cCTVolumeEllipse, Type, 0x28);
 CHECK_SIZE(cCTVolumeEllipse, 0x2C);
+__asm__("_vt$16cCTVolumeEllipse = cCTVolumeEllipse_vtbl");
+
+// cCTVolumeBox (retail and On Tour 0x2C): base cCTVolume <- cCTObject. A box trigger volume: the unit cube scaled,
+// turned and moved like the ellipse. No members of its own. [R] get_camvolume case 1: cMemMan_alloc(0x2C, "Camera
+// Box Trigger"), cCTVolumeBox_vtbl and Type 1. Its boundBox / containsPoint bodies (camera/trigger/
+// cameratriggerfactory) are C functions on views of the object.
+struct cCTVolumeBox : cCTVolume {
+    // The cCTVolume virtuals it implements (cCTVolumeBox_vtbl slots 6 and 7).
+    virtual tBoundBox boundBox() __asm__("cCTVolumeBox_boundBox");
+    virtual bool containsPoint(t4Vector* point) __asm__("cCTVolumeBox_containsPoint");
+};
+
+CHECK_SIZE(cCTVolumeBox, 0x2C);
+__asm__("_vt$12cCTVolumeBox = cCTVolumeBox_vtbl");
 
 // cCTBoundObj (retail and On Tour 0x2C): base cCTObject. The shape a bounded trigger camera (cCTActionBoundedCam::
 // BoundObj) is kept inside. [R] get_camboundobj (camera/trigger/cameratriggerfactory) allocates each kind with its tag
 // ("Camera Ellipse BoundObj" 0x2C Type 0, "Camera Box BoundObj" 0x2C Type 1, "Camera Line BoundObj" 0x44,
 // "Camera Point BoundObj"), the cCTObject defaults and cCTObject_vtbl then the kind's vtable (cCTBoundObjEllipse_vtbl,
 // cCTBoundObjBox_vtbl, cCTBoundObjLine_vtbl); [U] createChaseAlgorithmBlend tests Type == 2 for a line.
-struct cCTBoundObj {
-    // --- cCTObject (0x28)
-    t3Vector Pos;               // 0x00 [O]; [R] = t3vect_Zero (get_camboundobj); [U] limitPoint / worldPoint translate by it
-    float Heading;              // 0x0C [O]; [R] 0; [U] worldPoint rotates by it
-    float Pitch;                // 0x10 [O]; [R] 0; [U] worldPoint rotates by it
-    float Roll;                 // 0x14 [O]; [R] 0; [U] worldPoint rotates by it
-    t3Vector Scale;             // 0x18 [O]; [R] (1, 1, 1); [U] worldPoint scales by it
-    void** mVtbl;               // 0x24 [R] cCTObject_vtbl, then the derived vtable
-    // --- cCTBoundObj
+struct cCTBoundObj : cCTObject {
+    // inherited from cCTObject (0x00-0x27): Pos ([U] limitPoint / worldPoint translate by it), Heading / Pitch / Roll
+    // ([U] worldPoint rotates by them), Scale ([U] worldPoint scales by it), the vptr (0x24: [R] cCTObject_vtbl, then
+    // the derived vtable)
     int Type;                   // 0x28 [O] eCTBoundObjType; [R] get_camboundobj stores the kind (ellipse 0, box 1);
                                 //      [U] createChaseAlgorithmBlend: 2 = line
+
+    // Slot 6: moves @p point onto (or into) the bound shape. [U] cBoundedAlgorithm_update / _snap call it.
+    virtual void limitPoint(t4Vector* point) = 0;
 };
 
-CHECK_OFFSET(cCTBoundObj, Pos, 0x00);
-CHECK_OFFSET(cCTBoundObj, Heading, 0x0C);
-CHECK_OFFSET(cCTBoundObj, Pitch, 0x10);
-CHECK_OFFSET(cCTBoundObj, Roll, 0x14);
-CHECK_OFFSET(cCTBoundObj, Scale, 0x18);
-CHECK_OFFSET(cCTBoundObj, mVtbl, 0x24);
 CHECK_OFFSET(cCTBoundObj, Type, 0x28);
 CHECK_SIZE(cCTBoundObj, 0x2C);
 
 // cCTBoundObjEllipse (retail and On Tour 0x2C): base cCTBoundObj <- cCTObject; no members of its own.
 // [R] get_camboundobj: cMemMan_alloc(0x2C, "Camera Ellipse BoundObj"), Type 0; [O] limitPoint(cCTBoundObjEllipse*,
 // t4Vector&) = retail cCTBoundObjEllipse_limitPoint (reads Pos, Heading/Pitch/Roll, Scale).
-struct cCTBoundObjEllipse {
-    // --- cCTObject (0x28)
-    t3Vector Pos;               // 0x00 [O]; [R] = t3vect_Zero (get_camboundobj); [U] limitPoint / worldPoint translate by it
-    float Heading;              // 0x0C [O]; [R] 0; [U] worldPoint rotates by it
-    float Pitch;                // 0x10 [O]; [R] 0; [U] worldPoint rotates by it
-    float Roll;                 // 0x14 [O]; [R] 0; [U] worldPoint rotates by it
-    t3Vector Scale;             // 0x18 [O]; [R] (1, 1, 1); [U] worldPoint scales by it
-    void** mVtbl;               // 0x24 [R] cCTObject_vtbl, then the derived vtable
-    // --- cCTBoundObj (0x2C)
-    int Type;                   // 0x28 [O] eCTBoundObjType; [R] 0 (sw $0)
+struct cCTBoundObjEllipse : cCTBoundObj {
+    // inherited (0x00-0x2B): Pos, Heading / Pitch / Roll, Scale, the vptr, Type ([R] 0, sw $0)
 
-    // Methods bound to their retail symbols by asm labels.
-    void limitPoint(t4Vector* point) __asm__("cCTBoundObjEllipse_limitPoint");
+    // The cCTBoundObj virtual (cCTBoundObjEllipse_vtbl slot 6).
+    virtual void limitPoint(t4Vector* point) __asm__("cCTBoundObjEllipse_limitPoint");
 };
 
-CHECK_OFFSET(cCTBoundObjEllipse, Pos, 0x00);
-CHECK_OFFSET(cCTBoundObjEllipse, Heading, 0x0C);
-CHECK_OFFSET(cCTBoundObjEllipse, Pitch, 0x10);
-CHECK_OFFSET(cCTBoundObjEllipse, Roll, 0x14);
-CHECK_OFFSET(cCTBoundObjEllipse, Scale, 0x18);
-CHECK_OFFSET(cCTBoundObjEllipse, mVtbl, 0x24);
-CHECK_OFFSET(cCTBoundObjEllipse, Type, 0x28);
 CHECK_SIZE(cCTBoundObjEllipse, 0x2C);
+__asm__("_vt$18cCTBoundObjEllipse = cCTBoundObjEllipse_vtbl");
+
+// cCTBoundObjBox (retail and On Tour 0x2C): base cCTBoundObj <- cCTObject; no members of its own.
+// [R] get_camboundobj: cMemMan_alloc(0x2C, "Camera Box BoundObj"), Type 1. Its limitPoint body
+// (camera/trigger/cameratriggerman) is a C function on a view of the object.
+struct cCTBoundObjBox : cCTBoundObj {
+    // The cCTBoundObj virtual (cCTBoundObjBox_vtbl slot 6).
+    virtual void limitPoint(t4Vector* point) __asm__("cCTBoundObjBox_limitPoint");
+};
+
+CHECK_SIZE(cCTBoundObjBox, 0x2C);
+__asm__("_vt$14cCTBoundObjBox = cCTBoundObjBox_vtbl");
 
 // cCTBoundObjLine (retail and On Tour 0x44): base cCTBoundObj <- cCTObject. A segment between two local points.
 // [R] get_camboundobj: cMemMan_alloc(0x44, "Camera Line BoundObj"); [O] worldPoint1 / worldPoint2 / limitPoint
 // (cCTBoundObjLine*) = retail cCTBoundObjLine_worldPoint1 / _worldPoint2 / _limitPoint (Point[0] at 0x2C, Point[1] at 0x38).
-struct cCTBoundObjLine {
-    // --- cCTObject (0x28)
-    t3Vector Pos;               // 0x00 [O]; [R] = t3vect_Zero (get_camboundobj); [U] limitPoint / worldPoint translate by it
-    float Heading;              // 0x0C [O]; [R] 0; [U] worldPoint rotates by it
-    float Pitch;                // 0x10 [O]; [R] 0; [U] worldPoint rotates by it
-    float Roll;                 // 0x14 [O]; [R] 0; [U] worldPoint rotates by it
-    t3Vector Scale;             // 0x18 [O]; [R] (1, 1, 1); [U] worldPoint scales by it
-    void** mVtbl;               // 0x24 [R] cCTObject_vtbl, then the derived vtable
-    // --- cCTBoundObj (0x2C)
-    int Type;                   // 0x28 [O] eCTBoundObjType; [U] createChaseAlgorithmBlend: 2 = line
-    // --- cCTBoundObjLine
+struct cCTBoundObjLine : cCTBoundObj {
+    // inherited (0x00-0x2B): Pos, Heading / Pitch / Roll, Scale, the vptr, Type ([U] createChaseAlgorithmBlend: 2 =
+    // line)
     t3Vector Point[2];          // 0x2C [O]; [U] worldPoint1 transforms Point[0] (lwc1 0x2C/0x30/0x34), worldPoint2
                                 //      Point[1] (0x38/0x3C/0x40)
+
+    // The cCTBoundObj virtual (cCTBoundObjLine_vtbl slot 6).
+    virtual void limitPoint(t4Vector* point) __asm__("cCTBoundObjLine_limitPoint");
 };
 
-CHECK_OFFSET(cCTBoundObjLine, Pos, 0x00);
-CHECK_OFFSET(cCTBoundObjLine, Heading, 0x0C);
-CHECK_OFFSET(cCTBoundObjLine, Pitch, 0x10);
-CHECK_OFFSET(cCTBoundObjLine, Roll, 0x14);
-CHECK_OFFSET(cCTBoundObjLine, Scale, 0x18);
-CHECK_OFFSET(cCTBoundObjLine, mVtbl, 0x24);
-CHECK_OFFSET(cCTBoundObjLine, Type, 0x28);
 CHECK_OFFSET(cCTBoundObjLine, Point, 0x2C);
 CHECK_SIZE(cCTBoundObjLine, 0x44);
+__asm__("_vt$15cCTBoundObjLine = cCTBoundObjLine_vtbl");
+
+// cCTBoundObjPoint (retail 0x2C): base cCTBoundObj <- cCTObject; no members of its own: the bound is the point Pos.
+// [R] get_camboundobj: cMemMan_alloc(0x2C, "Camera Point BoundObj"), Type 3.
+struct cCTBoundObjPoint : cCTBoundObj {
+    // The cCTBoundObj virtual (cCTBoundObjPoint_vtbl slot 6).
+    virtual void limitPoint(t4Vector* point) __asm__("cCTBoundObjPoint_limitPoint");
+};
+
+CHECK_SIZE(cCTBoundObjPoint, 0x2C);
+__asm__("_vt$16cCTBoundObjPoint = cCTBoundObjPoint_vtbl");
 
 // cCTSpline (retail and On Tour 0x58): base cCTObject. The 4 control points of a spline trigger camera
 // (cCTActionSpline::Spline). [R] get_camspline: cMemMan_alloc(0x58, ...); [O] worldPoint(cCTSpline*, int i) = retail
 // cCTSpline_worldPoint (transforms Point[i]).
-struct cCTSpline {
-    // --- cCTObject (0x28)
-    t3Vector Pos;               // 0x00 [O]; [R] = t3vect_Zero (get_camboundobj); [U] limitPoint / worldPoint translate by it
-    float Heading;              // 0x0C [O]; [R] 0; [U] worldPoint rotates by it
-    float Pitch;                // 0x10 [O]; [R] 0; [U] worldPoint rotates by it
-    float Roll;                 // 0x14 [O]; [R] 0; [U] worldPoint rotates by it
-    t3Vector Scale;             // 0x18 [O]; [R] (1, 1, 1); [U] worldPoint scales by it
-    void** mVtbl;               // 0x24 [R] cCTObject_vtbl, then the derived vtable
-    // --- cCTSpline
+struct cCTSpline : cCTObject {
+    // inherited from cCTObject (0x00-0x27): Pos ([U] worldPoint translates by it), Heading / Pitch / Roll ([U]
+    // worldPoint rotates by them), Scale ([U] worldPoint scales by it), the vptr (0x24: [R] cCTObject_vtbl, twice)
     t3Vector Point[4];          // 0x28 [O]; [U] cCTSpline_worldPoint reads Point[i] (createChaseAlgorithmBlend asks for 0..3)
 };
 
-CHECK_OFFSET(cCTSpline, Pos, 0x00);
-CHECK_OFFSET(cCTSpline, Heading, 0x0C);
-CHECK_OFFSET(cCTSpline, Pitch, 0x10);
-CHECK_OFFSET(cCTSpline, Roll, 0x14);
-CHECK_OFFSET(cCTSpline, Scale, 0x18);
-CHECK_OFFSET(cCTSpline, mVtbl, 0x24);
 CHECK_OFFSET(cCTSpline, Point, 0x28);
 CHECK_SIZE(cCTSpline, 0x58);
 

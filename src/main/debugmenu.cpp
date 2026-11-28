@@ -1735,8 +1735,8 @@ extern "C" void* func_0024D6D0(void* self, ...)
 //100%
 INCLUDE_ASM("main/debugmenu", cRenderTogglesMenu__cRenderTogglesMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(void* p, int flags);
-extern "C" void cMenu__cMenu(void* self, int flags);
+extern "C" void cMenuItem__cMenuItem(void* p, int flags) __asm__("_$_9cMenuItem");
+extern "C" void cMenu__cMenu(void* self, int flags) __asm__("_$_5cMenu");
 
 /**
  * Destroys the "Render Toggles Menu" debug menu: its 49 embedded menu items in reverse order, then the cMenu
@@ -1808,8 +1808,8 @@ extern "C" void cRenderTogglesMenu__cRenderTogglesMenu(cRenderTogglesMenu* self,
 //100%
 INCLUDE_ASM("main/debugmenu", cVisualEffectsTestMenu__cVisualEffectsTestMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(void* p, int flags);
-extern "C" void cMenu__cMenu(void* self, int flags);
+extern "C" void cMenuItem__cMenuItem(void* p, int flags) __asm__("_$_9cMenuItem");
+extern "C" void cMenu__cMenu(void* self, int flags) __asm__("_$_5cMenu");
 
 /**
  * Destroys the "Visual Effects Test Menu" debug menu: its 19 embedded menu items in reverse order, then the
@@ -1851,8 +1851,8 @@ extern "C" void cVisualEffectsTestMenu__cVisualEffectsTestMenu(cVisualEffectsTes
 //100%
 INCLUDE_ASM("main/debugmenu", cLightGlowMenu__cLightGlowMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(void* p, int flags);
-extern "C" void cMenu__cMenu(void* self, int flags);
+extern "C" void cMenuItem__cMenuItem(void* p, int flags) __asm__("_$_9cMenuItem");
+extern "C" void cMenu__cMenu(void* self, int flags) __asm__("_$_5cMenu");
 
 /**
  * Destroys the "Light Glow Menu" debug menu: its 31 embedded menu items in reverse order, then the cMenu base.
@@ -1905,8 +1905,8 @@ extern "C" void cLightGlowMenu__cLightGlowMenu(cLightGlowMenu* self, int flags)
 //100%
 INCLUDE_ASM("main/debugmenu", cDepthFogMenu__cDepthFogMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(void* p, int flags);
-extern "C" void cMenu__cMenu(void* self, int flags);
+extern "C" void cMenuItem__cMenuItem(void* p, int flags) __asm__("_$_9cMenuItem");
+extern "C" void cMenu__cMenu(void* self, int flags) __asm__("_$_5cMenu");
 
 static inline void dtorSubMenuItem_24DC68(void* p)
 {
@@ -1951,8 +1951,8 @@ extern "C" void cDepthFogMenu__cDepthFogMenu(cDepthFogMenu* self, int flags)
 //100%
 INCLUDE_ASM("main/debugmenu", cScreenTintMenu__cScreenTintMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(void* p, int flags);
-extern "C" void cMenu__cMenu(void* self, int flags);
+extern "C" void cMenuItem__cMenuItem(void* p, int flags) __asm__("_$_9cMenuItem");
+extern "C" void cMenu__cMenu(void* self, int flags) __asm__("_$_5cMenu");
 
 /**
  * Destroys the "Screen Tint Menu" debug menu: its 42 embedded menu items in reverse order, then the cMenu base.
@@ -2060,8 +2060,8 @@ extern "C" void cBoardTrailMenu__cBoardTrailMenu(cBoardTrailMenu* self, int flag
 //100%
 INCLUDE_ASM("main/debugmenu", cPowerUpFXTogglesMenu__cPowerUpFXTogglesMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(void* p, int flags);
-extern "C" void cMenu__cMenu(void* self, int flags);
+extern "C" void cMenuItem__cMenuItem(void* p, int flags) __asm__("_$_9cMenuItem");
+extern "C" void cMenu__cMenu(void* self, int flags) __asm__("_$_5cMenu");
 
 /**
  * Destroys the "PowerUpFXToggles Menu" debug menu: its 17 embedded menu items in reverse order, then the cMenu
@@ -2153,8 +2153,8 @@ extern "C" void cSnowfallTogglesMenu__cSnowfallTogglesMenu(cSnowfallTogglesMenu*
 //100%
 INCLUDE_ASM("main/debugmenu", cSplashTogglesMenu__cSplashTogglesMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(void* p, int flags);
-extern "C" void cMenu__cMenu(void* self, int flags);
+extern "C" void cMenuItem__cMenuItem(void* p, int flags) __asm__("_$_9cMenuItem");
+extern "C" void cMenu__cMenu(void* self, int flags) __asm__("_$_5cMenu");
 
 static inline void dtorSubMenuItem_24E388(void* p)
 {
@@ -2263,8 +2263,8 @@ extern "C" void cSplashTogglesMenu__cSplashTogglesMenu(cSplashTogglesMenu* self,
 //100%
 INCLUDE_ASM("main/debugmenu", cPathArrowMenu__cPathArrowMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(void* p, int flags);
-extern "C" void cMenu__cMenu(void* self, int flags);
+extern "C" void cMenuItem__cMenuItem(void* p, int flags) __asm__("_$_9cMenuItem");
+extern "C" void cMenu__cMenu(void* self, int flags) __asm__("_$_5cMenu");
 
 /**
  * Destroys the "PathArrow Menu" debug menu: its 18 embedded menu items in reverse order, then the cMenu base.
@@ -2319,8 +2319,8 @@ struct sSlot_E8D8 {
     void* operator new(unsigned int, void* p) { return p; }
 };
 
-extern "C" void cMenuItem__cMenuItem(void* p, int flags);
-extern "C" void cMenu__cMenu(void* self, int flags);
+extern "C" void cMenuItem__cMenuItem(void* p, int flags) __asm__("_$_9cMenuItem");
+extern "C" void cMenu__cMenu(void* self, int flags) __asm__("_$_5cMenu");
 extern "C" void* cRenderTogglesMenu_cRenderTogglesMenu(cRenderTogglesMenu* self);
 extern "C" void cRenderTogglesMenu__cRenderTogglesMenu(cRenderTogglesMenu* self, int flags);
 extern "C" void* cVisualEffectsTestMenu_cVisualEffectsTestMenu(cVisualEffectsTestMenu* self);
@@ -2660,8 +2660,8 @@ extern "C" void __sti__visualeffectsmenu_cpp_impl(int init, int prio)
 //100%
 INCLUDE_ASM("main/debugmenu", cVisualEffectsMainMenu__cVisualEffectsMainMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(void* p, int flags);
-extern "C" void cMenu__cMenu(void* self, int flags);
+extern "C" void cMenuItem__cMenuItem(void* p, int flags) __asm__("_$_9cMenuItem");
+extern "C" void cMenu__cMenu(void* self, int flags) __asm__("_$_5cMenu");
 
 /**
  * Destroys the "Visual Effects Main Menu" debug menu: its 19 embedded menu items in reverse order, then the
@@ -2759,8 +2759,8 @@ void cVisualEffectsTestMenu::onLoseFocus()
 //100%
 INCLUDE_ASM("main/debugmenu", cPlantsMenu__cPlantsMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(void* p, int flags);
-extern "C" void cMenu__cMenu(void* self, int flags);
+extern "C" void cMenuItem__cMenuItem(void* p, int flags) __asm__("_$_9cMenuItem");
+extern "C" void cMenu__cMenu(void* self, int flags) __asm__("_$_5cMenu");
 
 /**
  * Destroys the "Plants Menu" debug menu: its 14 embedded menu items in reverse order, then the cMenu base.
@@ -2880,8 +2880,8 @@ void cDepthFogMenu::onLoseFocus()
 //100%
 INCLUDE_ASM("main/debugmenu", cHeightFogMenu__cHeightFogMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(void* p, int flags);
-extern "C" void cMenu__cMenu(void* self, int flags);
+extern "C" void cMenuItem__cMenuItem(void* p, int flags) __asm__("_$_9cMenuItem");
+extern "C" void cMenu__cMenu(void* self, int flags) __asm__("_$_5cMenu");
 
 /**
  * Destroys the "Height Fog Menu" debug menu: its 5 embedded menu items in reverse order, then the cMenu base.
@@ -2936,8 +2936,8 @@ void cHeightFogMenu::onLoseFocus()
 //100%
 INCLUDE_ASM("main/debugmenu", cDetailSystemMenu__cDetailSystemMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(void* p, int flags);
-extern "C" void cMenu__cMenu(void* self, int flags);
+extern "C" void cMenuItem__cMenuItem(void* p, int flags) __asm__("_$_9cMenuItem");
+extern "C" void cMenu__cMenu(void* self, int flags) __asm__("_$_5cMenu");
 
 /**
  * Destroys the "Detail System Menu" debug menu: its 12 embedded menu items in reverse order, then the cMenu
@@ -3000,8 +3000,8 @@ void cDetailSystemMenu::onLoseFocus()
 //100%
 INCLUDE_ASM("main/debugmenu", cShellRendererMenu__cShellRendererMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(void* p, int flags);
-extern "C" void cMenu__cMenu(void* self, int flags);
+extern "C" void cMenuItem__cMenuItem(void* p, int flags) __asm__("_$_9cMenuItem");
+extern "C" void cMenu__cMenu(void* self, int flags) __asm__("_$_5cMenu");
 
 /**
  * Destroys the "Shell Renderer Menu" debug menu: its 11 embedded menu items in reverse order, then the cMenu
@@ -3088,8 +3088,8 @@ void cScreenTintMenu::onLoseFocus()
 //100%
 INCLUDE_ASM("main/debugmenu", cShadowMenu__cShadowMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(void* p, int flags);
-extern "C" void cMenu__cMenu(void* self, int flags);
+extern "C" void cMenuItem__cMenuItem(void* p, int flags) __asm__("_$_9cMenuItem");
+extern "C" void cMenu__cMenu(void* self, int flags) __asm__("_$_5cMenu");
 
 /**
  * Destroys the "Shadow Menu" debug menu: its 11 embedded menu items in reverse order, then the cMenu base.
@@ -3150,8 +3150,8 @@ void cShadowMenu::onLoseFocus()
 //100%
 INCLUDE_ASM("main/debugmenu", cSnowSurfaceMenu__cSnowSurfaceMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(void* p, int flags);
-extern "C" void cMenu__cMenu(void* self, int flags);
+extern "C" void cMenuItem__cMenuItem(void* p, int flags) __asm__("_$_9cMenuItem");
+extern "C" void cMenu__cMenu(void* self, int flags) __asm__("_$_5cMenu");
 
 /**
  * Destroys the "Snow Surface Menu" debug menu: its 9 embedded menu items in reverse order, then the cMenu base.
@@ -3238,8 +3238,8 @@ void cBoardTrailMenu::onLoseFocus()
 //100%
 INCLUDE_ASM("main/debugmenu", cFlagsMenu__cFlagsMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(void* p, int flags);
-extern "C" void cMenu__cMenu(void* self, int flags);
+extern "C" void cMenuItem__cMenuItem(void* p, int flags) __asm__("_$_9cMenuItem");
+extern "C" void cMenu__cMenu(void* self, int flags) __asm__("_$_5cMenu");
 
 /**
  * Destroys the "Flags Menu" debug menu: its 4 embedded menu items in reverse order, then the cMenu base.
@@ -3706,8 +3706,8 @@ extern "C" void* func_00250AA0(void* self, ...)
 //100%
 INCLUDE_ASM("main/debugmenu", cAvalancheMenu__cAvalancheMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(void* p, int flags);
-extern "C" void cMenu__cMenu(void* self, int flags);
+extern "C" void cMenuItem__cMenuItem(void* p, int flags) __asm__("_$_9cMenuItem");
+extern "C" void cMenu__cMenu(void* self, int flags) __asm__("_$_5cMenu");
 
 /**
  * Destroys the "Avalanche Menu" debug menu: its 34 embedded menu items in reverse order, then the cMenu base.
@@ -3919,8 +3919,8 @@ void cAvalancheMenu::onLoseFocus()
 //100%
 INCLUDE_ASM("main/debugmenu", cAIVisualEffectsMainMenu__cAIVisualEffectsMainMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(void* p, int flags);
-extern "C" void cMenu__cMenu(void* self, int flags);
+extern "C" void cMenuItem__cMenuItem(void* p, int flags) __asm__("_$_9cMenuItem");
+extern "C" void cMenu__cMenu(void* self, int flags) __asm__("_$_5cMenu");
 
 /**
  * Destroys the "AIVisual Effects Main Menu" debug menu: its 3 embedded menu items in reverse order, then the

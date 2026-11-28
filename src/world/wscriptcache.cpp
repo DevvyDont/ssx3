@@ -1,4 +1,5 @@
 #include "common.h"
+#include "vtable.h"
 #include "ai/ai.h"
 #include "world/instancerecord.h"
 #include "world/chunkresolve.h"
@@ -984,7 +985,7 @@ void operator_delete(int*);
  */
 extern "C" void cChunkResolve__cChunkResolve(cChunkResolve* self, int flags)
 {
-    self->mVtbl = cChunkResolve_vtbl;
+    VPTR_OF(cChunkResolve, self) = cChunkResolve_vtbl;
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -1002,7 +1003,7 @@ INCLUDE_ASM("world/wscriptcache", cChunkResolve_resolveMeshContext__FPv);
  *
  * @return always 1 (resolved)
  */
-int cChunkResolve::resolveMeshContext()
+int cChunkResolve::resolveMeshContext(tMeshContextRecord*, int)
 {
     return 0x1;
 }

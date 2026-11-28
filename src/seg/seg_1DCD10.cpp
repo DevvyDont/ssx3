@@ -212,19 +212,14 @@ extern "C" void cFXLoader__cFXLoader(int *self, int flags) {
 //100%
 INCLUDE_ASM("seg/seg_1DCD10", cFogParticleMan_cFogParticleMan);
 #ifdef SKIP_ASM
-extern char cFogParticleMan_vtbl[];
 /**
- * Constructs the base fog-sprite manager: clears the sprite count miNumSphere (+0) and stores cFogParticleMan_vtbl at
- * +4.
+ * Constructs the base fog-sprite manager with no queued sprites (miNumSphere 0).
  *
- * cGame_loadTrack calls it on the 0x3010-byte cPS2FogParticleMan block, then stores the derived vtable.
- *
- * @return the object
+ * cGame_loadTrack's inline cPS2FogParticleMan constructor calls it, then stores the derived vtable.
  */
-extern "C" void *cFogParticleMan_cFogParticleMan(cFogParticleMan* self) {
-    self->miNumSphere = 0;
-    self->mVtbl = (void**)cFogParticleMan_vtbl;
-    return self;
+cFogParticleMan::cFogParticleMan()
+{
+    miNumSphere = 0;
 }
 #endif
 
@@ -256,7 +251,6 @@ struct RS_BF98 {
 struct Ctx_BF98 { char pad[0xE84]; RS_BF98* top; char pad2[0xF60 - 0xE88]; int f60; };
 extern Ctx_BF98* GrMan_seg_1DCD10 __asm__("GrMan");
 extern char cFogParticleMan_mSortKey[];
-struct VEnt_BF98 { short delta; short idx; void (*fn)(void*); };
 struct Obj_BF98 { int n; char* vt; };
 
 static inline void Push_BF98() {
@@ -303,10 +297,7 @@ void cFogParticleMan::render()
             *(short*)((char*)ctx->top + 0x12) = -1;
         }
         G3_BF98(5, 1, 0, 3, 0);
-        {
-            VEnt_BF98* vtEntry = (VEnt_BF98*)((char*)mVtbl + 0x18);
-            vtEntry->fn(vthis(this, *vtEntry));
-        }
+        platformrender();
         Pop_BF98();
         miNumSphere = 0;
     }
@@ -575,17 +566,17 @@ static inline int outcode_C190(const sCtx_C190* g, const sV4_C190& v)
  * a sprite whose two corners lie outside the same clip edge is dropped. miNumSphere counts the sprites; nothing checks
  * it against the 256 sprites of the manager. It is word 5 (slot 2) of cPS2FogParticleMan_vtbl.
  *
- * @param out  the fog-sprite manager
- * @param objs  the instances
- * @param n  how many
+ * @param instances  the fog-sphere instances (an array of instance pointers)
+ * @param count  how many
  * @param clip  nonzero to drop sprites outside the clip rectangle
  */
-extern "C" void cPS2FogParticleMan_addFogInstance(cPS2FogParticleMan* out, sObj_C190** objs, int n, int clip)
+void cPS2FogParticleMan::addFogInstance(void* instances, int count, int clip)
 {
+    sObj_C190** objs = (sObj_C190**)instances;
     sCtx_C190* graphicsMan = D_C190;
     if (graphicsMan->ready == 0)
         cPS2GraphicsMan_computeMatrices(graphicsMan);
-    for (int i = 0; i < n; i++) {
+    for (int i = 0; i < count; i++) {
         sObj_C190* obj = objs[i];
         sV4_C190 viewCentre = mulMatVec_C190(&graphicsMan->view, sV4_C190(sV3_C190(obj->min.x + obj->max.x, obj->min.y + obj->max.y, obj->min.z + obj->max.z) * 0.5f, 1.0f));
         float centreDepth = (int)viewCentre.w;
@@ -619,24 +610,24 @@ extern "C" void cPS2FogParticleMan_addFogInstance(cPS2FogParticleMan* out, sObj_
                         float alpha = fade * nearFade;
                         if (alpha != 0.0f) {
                             viewPos.w = 1.0f / viewPos.w;
-                            unsigned short id = out->miNumSphere;
+                            unsigned short id = miNumSphere;
                             cFogParticleMan_mSortKey_C190[id].idx = id;
                             cFogParticleMan_mSortKey_C190[id].depth = depth;
                             viewPos.x *= viewPos.w;
                             viewPos.y *= viewPos.w;
                             float spriteSize = vertex->size * viewPos.w;
                             sV4_C190 off(graphicsMan->sx * spriteSize, graphicsMan->sy * spriteSize);
-                            (*(sV4_C190*)&((&out->mSprites[0]))[out->miNumSphere].mTopLeft) = sub_C190(viewPos, off);
-                            (*(sV4_C190*)&((&out->mSprites[0]))[out->miNumSphere].mBottomRight) = add4_C190(viewPos, off);
+                            (*(sV4_C190*)&mSprites[miNumSphere].mTopLeft) = sub_C190(viewPos, off);
+                            (*(sV4_C190*)&mSprites[miNumSphere].mBottomRight) = add4_C190(viewPos, off);
                             if (clip != 0) {
-                                if (outcode_C190(graphicsMan, (*(sV4_C190*)&((&out->mSprites[0]))[out->miNumSphere].mTopLeft)) & outcode_C190(graphicsMan, (*(sV4_C190*)&((&out->mSprites[0]))[out->miNumSphere].mBottomRight)))
+                                if (outcode_C190(graphicsMan, (*(sV4_C190*)&mSprites[miNumSphere].mTopLeft)) & outcode_C190(graphicsMan, (*(sV4_C190*)&mSprites[miNumSphere].mBottomRight)))
                                     continue;
                             }
-                            ((&out->mSprites[0]))[out->miNumSphere].mColour[0] = alpha * 128.0f;
-                            ((&out->mSprites[0]))[out->miNumSphere].mColour[1] = vertex->col[0] * 128.0f;
-                            ((&out->mSprites[0]))[out->miNumSphere].mColour[2] = vertex->col[1] * 128.0f;
-                            ((&out->mSprites[0]))[out->miNumSphere].mColour[3] = vertex->col[2] * 128.0f;
-                            out->miNumSphere++;
+                            mSprites[miNumSphere].mColour[0] = alpha * 128.0f;
+                            mSprites[miNumSphere].mColour[1] = vertex->col[0] * 128.0f;
+                            mSprites[miNumSphere].mColour[2] = vertex->col[1] * 128.0f;
+                            mSprites[miNumSphere].mColour[3] = vertex->col[2] * 128.0f;
+                            miNumSphere++;
                         }
                     }
                 }

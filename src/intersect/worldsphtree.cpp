@@ -4480,9 +4480,9 @@ INCLUDE_ASM("intersect/worldsphtree", cWorldSphere_GetIdealParam);
  *
  * @return 2 * the radius at offset 0x70, or -1.0 if the first word is 0
  */
-float cWorldSphere::GetIdealParam()
+float cWorldSphere::GetIdealParam() const
 {
-    if (*(int*)this == 0) {
+    if (mPrecision == kIntPrecision_Low) {
         return -1.0f;
     }
     return rad * 2.0f;
