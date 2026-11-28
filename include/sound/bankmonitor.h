@@ -1,5 +1,6 @@
 #ifndef SOUND_BANKMONITOR_H
 #define SOUND_BANKMONITOR_H
+#pragma interface
 
 // cMonitor and cBankMonitor: the sound system's monitors. EA source d:/ssx/code/source/sound/bankmonitor.cpp (the
 // preview's assert strings; retail unit sound/bankmonitor, 0x2ACD08..0x2ADE88).
@@ -20,8 +21,9 @@
 // its
 // virtual slot 1, MONITOR_Update).
 //
-// A FLAT layout, like main/game.h: every field at its retail offset, bases written out inline, no C++ inheritance.
-// Evidence tags:
+// cSndPlayOpts is a real C++ class (`#pragma interface`: no unit emits its vtable; real virtual inheritance from
+// cSoundSys). cMonitor / cBankMonitor are still FLAT layouts, like main/game.h: every field at its retail offset,
+// bases written out inline, no C++ inheritance. Evidence tags:
 //   [R] retail constructors (cSndPlayOpts_cSndPlayOpts allocates each per-level array with operator new[](n, "<member
 //       name>"), cMonitor_cMonitor, cBankMonitor_cBankMonitor) and destructors;
 //   [P] the July 2003 preview's inline accessors (MONITOR_*, BANKMONITOR_*), carried to retail by
@@ -46,6 +48,7 @@
 #include "layout.h"
 #include "bx/math3d.h"
 #include "ealib/snd.h"
+#include "sound/soundsys.h"     // cSndPlayOpts's virtual base
 
 struct cSoundSys;
 class cController;
@@ -265,15 +268,15 @@ CHECK_OFFSET(cBankMonitorInstance, unk_BC, 0xBC);
 CHECK_SIZE(cBankMonitorInstance, 0xC0);
 
 // cSndPlayOpts on its own (its methods: cSndPlayOpts_* in bx/seg_1BA100 and sound/ps2soundman): the same non-virtual
-// part
-// that opens cMonitor below (0x88 bytes; the virtual base cSoundSys follows it in a complete object, so only the
-// non-virtual size is checked).
+// part that opens cMonitor below (0x88 bytes; the virtual base cSoundSys follows it in a complete object).
+// A real C++ class with real `virtual` inheritance: g++ 2.95 puts its pointer to the virtual base (_vb$9cSoundSys) at
+// 0x000, constructs the base only when in charge, and writes the vtable fix-up of the not-in-charge ctor and dtor (a
+// stack copy of cSndPlayOpts_cSoundSys_vtbl with the this-delta adjusted) itself.
 struct t4Vector;
 
-struct cSndPlayOpts {
-    cSoundSys* mpVSoundSys;          // 0x000 [R] g++ 2.95 virtual-base pointer to cSoundSys (placed after the 0x88-byte
-                                     //       non-virtual part in a complete object); every ctor/dtor in the chain loads
-                                     //       it to patch the cSoundSys vptr
+struct cSndPlayOpts : virtual cSoundSys {
+    // 0x000: g++ 2.95's virtual-base pointer to cSoundSys ([R] this + 0x88 in a complete object; every ctor/dtor in
+    //        the chain loads it to patch the cSoundSys vptr)
     SNDPLAYOPTS mDefault;            // 0x004 [O]; [U] OPTS push copies it into mCurrent[++mInst] (cMusicSys_PlaySong)
     volatile int mInst;              // 0x01C [O] (volatile); [R] ctor; [U] every OPTS_ access indexes the arrays below
                                      //       with it
@@ -294,6 +297,9 @@ struct cSndPlayOpts {
     int* mCloseOnEnd;                // 0x07C [R] operator new[](0x10, "mCloseOnEnd") (On Tour bool*)
     int* mTwoPlayerPan;              // 0x080 [R] operator new[](0x10, "mTwoPlayerPan") (On Tour bool*)
     int* mTwoPlayerSide;             // 0x084 [R] operator new[](0x10, "mTwoPlayerSide")
+
+    cSndPlayOpts(int audioMode) __asm__("cSndPlayOpts_cSndPlayOpts");
+    ~cSndPlayOpts();     // overrides ~cSoundSys in the cSoundSys vtable (cSndPlayOpts_cSoundSys_vtbl slot 1)
 
     // Methods bound to their retail symbols by asm labels.
     int OPTS_Instance() __asm__("cSndPlayOpts_OPTS_Instance");
@@ -352,7 +358,8 @@ CHECK_OFFSET(cSndPlayOpts, mDefault, 0x004);
 CHECK_OFFSET(cSndPlayOpts, mInst, 0x01C);
 CHECK_OFFSET(cSndPlayOpts, mCallback, 0x040);
 CHECK_OFFSET(cSndPlayOpts, mTwoPlayerSide, 0x084);
-CHECK_SIZE(cSndPlayOpts, 0x88);
+CHECK_SIZE(cSndPlayOpts, 0x88 + sizeof(cSoundSys));
+__asm__("_vt$12cSndPlayOpts$9cSoundSys = cSndPlayOpts_cSoundSys_vtbl");   // the cSoundSys-in-cSndPlayOpts vtable
 
 struct cMonitor {
     cSoundSys* mpVSoundSys;          // 0x000 [R] g++ 2.95 virtual-base pointer to cSoundSys (= this + 0x8DC in a

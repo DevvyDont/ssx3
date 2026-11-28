@@ -1,5 +1,6 @@
 #ifndef RENDER_PS2GRIDMESH_H
 #define RENDER_PS2GRIDMESH_H
+#pragma interface
 
 // cPS2GridMesh: the PS2 grid mesh - a width x height grid of vertices drawn as height - 1 triangle strips from
 // prebuilt VIF/GIF packets, double-buffered (Update* fills the buffer not on screen, Render swaps). Flags (cFlagSet)
@@ -19,8 +20,8 @@
 // 7 Render(BMat, material, TexMat), 8 Render(BMat, texid, TexMat), 9 SetScale); cGridMesh's cGridMesh_vtbl (dtor, 7 x
 // __pure_virtual, SetScale) and cGarbageMan's cGarbageMan_vtbl (dtor) are restored by the base destructor.
 //
-// A FLAT layout, like main/game.h: every field at its retail offset, no C++ inheritance or virtuals. Tags:
-//   [R] retail's constructor cPS2GridMesh_cPS2GridMesh, destructors cPS2GridMesh__cPS2GridMesh / cGridMesh__cGridMesh;
+// Real C++ classes (`#pragma interface`; the equates bind g++'s vtable names to the retail tables). Tags:
+//   [R] retail's constructor cPS2GridMesh_cPS2GridMesh, destructors _$_12cPS2GridMesh / _$_9cGridMesh;
 //   [P] the preview's out-of-line inlines IsOk__12cPS2GridMesh (lw 0x1C8) and SetScale__12cPS2GridMeshf (0x194, 0x198);
 //       tools/layout_xlate.py: preview == retail at 0x4, 0x194, 0x198, 0x19C, 0x1C8;
 //   [U] how retail code uses the field (Update / Update1..3, Render1, the packet helpers cPS2GridMesh_splitIntoBatches / func_00386128 /
@@ -30,22 +31,35 @@
 //       offsets do not apply.
 
 #include "layout.h"
+#include "render/garbageman.h"
 
 struct cPS2GraphicsMan;
+struct t2Vector;
+struct t3Vector;
+struct t4Matrix;
+struct tARGB;
+struct tMaterialBlockRecord;
 
 // The abstract base (On Tour class cGridMesh, size 0x8; no data of its own).
-struct cGridMesh {
-    // --- cGarbageMan
-    cGridMesh* mNext;               // 0x000 [O] cGarbageMan::mNext (no retail access seen; no ctor writes it)
-    void** mVtbl;                   // 0x004 [R] cGridMesh__cGridMesh stores cGarbageMan's vtable cGarbageMan_vtbl before delete
+struct cGridMesh : cGarbageMan {
+    // inherited from cGarbageMan (0x0-0x7): mNext (no retail access seen; no ctor writes it), the vptr (0x4: [R]
+    // _$_9cGridMesh stores cGarbageMan's vtable cGarbageMan_vtbl before delete)
 
-    // Methods bound to their retail symbols by asm labels.
-    void SetScale() __asm__("cGridMesh_SetScale__FPv");
+    // The virtuals, in retail slot order (cGridMesh_vtbl: the destructor, 7 x __pure_virtual, SetScale).
+    virtual ~cGridMesh();
+    virtual int IsOk() = 0;
+    virtual void Update(t3Vector* verts) = 0;
+    virtual void Update(t2Vector* uvs) = 0;
+    virtual void Update(t3Vector* verts, tARGB* colours) = 0;
+    virtual void Update(float* verts, float* colors, float* uvs) = 0;
+    virtual void Render(const t4Matrix* meshMatrix, const tMaterialBlockRecord* materialBlock,
+                        const t4Matrix* texMatrix) = 0;
+    virtual void Render(const t4Matrix* meshMatrix, int texId, const t4Matrix* texMatrix) = 0;
+    virtual void SetScale(float range) __asm__("cGridMesh_SetScale__FPv");
 };
 
-CHECK_OFFSET(cGridMesh, mNext, 0x000);
-CHECK_OFFSET(cGridMesh, mVtbl, 0x004);
 CHECK_SIZE(cGridMesh, 0x008);
+__asm__("_vt$9cGridMesh = cGridMesh_vtbl");
 
 struct sShortUV;
 
@@ -67,12 +81,9 @@ struct t2Vector;
 struct t3Vector;
 struct tMaterialBlockRecord;
 
-struct cPS2GridMesh {
-    // --- cGridMesh / cGarbageMan (0x8)
-    cGridMesh* mNext;               // 0x000 [O] cGarbageMan::mNext (no retail access seen)
-    void** mVtbl;                   // 0x004 [R] ctor / dtor store cPS2GridMesh_vtbl; [P] 0x4; [U] CreateGridMesh calls slot 2
-                                    //       (IsOk), Render calls slot 8 (Render1)
-    // --- cPS2GridMesh
+struct cPS2GridMesh : cGridMesh {
+    // inherited from cGridMesh (0x0-0x7): mNext (no retail access seen), the vptr (0x4: [R] ctor / dtor store
+    // cPS2GridMesh_vtbl; [P] 0x4; [U] CreateGridMesh calls slot 2)
     int unk_008;                    // 0x008 never accessed by the class's code
     int unk_00C[32][3];             // 0x00C the packet table: 32 records of 3 words {type (0x1D / 2), count, ...}; [U]
                                     //       cPS2GridMesh_splitIntoBatches builds it, func_00386128 reads it
@@ -100,20 +111,27 @@ struct cPS2GridMesh {
     int mbOK;                       // 0x1C8 [O] cPSPGridMesh::mbOK (bool; a word here); [R] 1 when the allocation
                                     //       succeeded, else 0; [P] IsOk__12cPS2GridMesh (lw 0x1C8)
 
+    cPS2GridMesh(int width, int height, cPS2GraphicsMan* graphicsMan, unsigned int memType)
+        __asm__("cPS2GridMesh_cPS2GridMesh");
+
+    // The cGridMesh virtuals it implements (cPS2GridMesh_vtbl, slots 1-9).
+    virtual ~cPS2GridMesh();
+    virtual int IsOk() __asm__("cPS2GridMesh_IsOk__FPv");
+    virtual void Update(t3Vector* verts) __asm__("cPS2GridMesh_Update");
+    virtual void Update(t2Vector* uvs) __asm__("cPS2GridMesh_Update1");
+    virtual void Update(t3Vector* verts, tARGB* colours) __asm__("cPS2GridMesh_Update2");
+    virtual void Update(float* verts, float* colors, float* uvs) __asm__("cPS2GridMesh_Update3");
+    virtual void Render(const t4Matrix* meshMatrix, const tMaterialBlockRecord* materialBlock,
+                        const t4Matrix* texMatrix) __asm__("cPS2GridMesh_Render");
+    virtual void Render(const t4Matrix* meshMatrix, int texId, const t4Matrix* texMatrix)
+        __asm__("cPS2GridMesh_Render1");
+    virtual void SetScale(float range) __asm__("cPS2GridMesh_SetScale");
+
     // Methods bound to their retail symbols by asm labels.
-    int IsOk() __asm__("cPS2GridMesh_IsOk__FPv");
-    void SetScale(float range) __asm__("cPS2GridMesh_SetScale");
-    void Update(t3Vector* verts) __asm__("cPS2GridMesh_Update");
-    void Update1(t2Vector* uvs) __asm__("cPS2GridMesh_Update1");
-    void Update3(float* verts, float* colors, float* uvs) __asm__("cPS2GridMesh_Update3");
-    void Render(int meshMatrix, const tMaterialBlockRecord* materialBlock, int texMatrix)
-        __asm__("cPS2GridMesh_Render");
     void storePosition(short* out, int i, t3Vector* src) __asm__("cPS2GridMesh_storePosition");
     void storeColour(unsigned short* buf, int idx, const float* colour) __asm__("cPS2GridMesh_storeColour");
 };
 
-CHECK_OFFSET(cPS2GridMesh, mNext, 0x000);
-CHECK_OFFSET(cPS2GridMesh, mVtbl, 0x004);
 CHECK_OFFSET(cPS2GridMesh, unk_008, 0x008);
 CHECK_OFFSET(cPS2GridMesh, unk_00C, 0x00C);
 CHECK_OFFSET(cPS2GridMesh, unk_18C, 0x18C);
@@ -132,5 +150,6 @@ CHECK_OFFSET(cPS2GridMesh, m_iStripLen, 0x1C0);
 CHECK_OFFSET(cPS2GridMesh, m_pGfxMan, 0x1C4);
 CHECK_OFFSET(cPS2GridMesh, mbOK, 0x1C8);
 CHECK_SIZE(cPS2GridMesh, 0x1CC);
+__asm__("_vt$12cPS2GridMesh = cPS2GridMesh_vtbl");
 
 #endif /* RENDER_PS2GRIDMESH_H */

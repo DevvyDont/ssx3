@@ -19,69 +19,50 @@
 #include "main/ssxapp.h"
 #include "object/being.h"
 
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* cPS2LensFxMan_cPS2LensFxMan(void* self);
 extern const char str_LensFX[];
 
 //99.23%
 INCLUDE_ASM("visualfx/lensfx", cLensFxMan_construct__Fv);
 #ifdef SKIP_ASM
+// PORT: EA's placement form of operator new (bx/memman: the tagged cMemMan allocation).
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+
 /**
  * Creates the lens effects manager ("LensFX", 0x6820 bytes) through the PS2 constructor cPS2LensFxMan_cPS2LensFxMan.
  *
  * @return the new manager
  */
-void* cLensFxMan_construct()
+cLensFxMan* cLensFxMan_construct()
 {
-    void* mem = cMemMan_alloc(26656, str_LensFX, 0, 0);
-    return cPS2LensFxMan_cPS2LensFxMan(mem);
+    return new (str_LensFX, 0, 0) cPS2LensFxMan;
 }
 #endif
 
 //100%
 INCLUDE_ASM("visualfx/lensfx", cPS2LensFxMan_cPS2LensFxMan);
 #ifdef SKIP_ASM
-extern "C" void cLensFxMan_cLensFxMan(void* self);
-extern void* cPS2LensFxMan_vtbl[];
-
-// PORT: asm label because the unit's forward declaration above has C++ linkage;
-// fix that declaration to extern "C" and this can be a plain extern "C" definition.
-void* cPS2LensFxMan_cPS2LensFxMan_impl(void* self) __asm__("cPS2LensFxMan_cPS2LensFxMan");
 /**
  * Constructs the PS2 lens flare effects manager.
  *
- * Runs cLensFxMan_cLensFxMan and stores the PS2 vtable cPS2LensFxMan_vtbl at +0x649C.
- *
- * @return this
+ * g++ runs the cLensFxMan constructor (cLensFxMan_cLensFxMan) and stores the PS2 vtable cPS2LensFxMan_vtbl at
+ * +0x649C.
  */
-void* cPS2LensFxMan_cPS2LensFxMan_impl(void* vself)
+cPS2LensFxMan::cPS2LensFxMan()
 {
-    cPS2LensFxMan* self = (cPS2LensFxMan*)vself;
-    cLensFxMan_cLensFxMan(self);
-    self->mVtbl = cPS2LensFxMan_vtbl;
-    return ((void*)self);
 }
 #endif
 
-extern void* cPS2LensFxMan_vtbl[];
-extern "C" void* cLensFxMan__cLensFxMan(void*);
-
 //100%
-INCLUDE_ASM("visualfx/lensfx", cPS2LensFxMan__cPS2LensFxMan__FPv);
+INCLUDE_ASM("visualfx/lensfx", _$_13cPS2LensFxMan);
 #ifdef SKIP_ASM
 /**
  * Destroys the PS2 lens flare effects manager.
  *
- * Stores cPS2LensFxMan_vtbl at +0x649C again and tail-calls cLensFxMan__cLensFxMan, which also frees the object when the
- * in-charge flag asks for it.
- *
- * @return cLensFxMan__cLensFxMan's result
+ * g++ stores cPS2LensFxMan_vtbl at +0x649C again and tail-calls the cLensFxMan destructor with its flags, which also
+ * frees the object when the in-charge flag asks for it.
  */
-void* cPS2LensFxMan__cPS2LensFxMan(void* vself)
+cPS2LensFxMan::~cPS2LensFxMan()
 {
-    cPS2LensFxMan* self = (cPS2LensFxMan*)vself;
-    self->mVtbl = cPS2LensFxMan_vtbl;
-    return cLensFxMan__cLensFxMan(self);
 }
 #endif
 

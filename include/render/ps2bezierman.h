@@ -1,15 +1,16 @@
 #ifndef RENDER_PS2BEZIERMAN_H
 #define RENDER_PS2BEZIERMAN_H
+#pragma interface
 
 // cPS2BezierMan: the Bezier patch manager (cBezierMan::TheBezierMan): queues the visible terrain patches per LOD
 // (4x4, 6x6, 8x8 tessellation, or mixed edges) and draws them through three VIF caches. Retail keeps On Tour's PSP
 // class name (cPS2BezierMan_cPS2BezierMan__FPv, vtables.tsv); the allocation tag says "PS2BezierMan".
 // Size 0x9C90: [R] cBezierMan_construct__Fv (render/bezierman) does cMemMan_alloc(0x9C90, "PS2BezierMan") + the ctor
 // cPS2BezierMan_cPS2BezierMan__FPv (render/ps2bezierman): cBezierMan ctor cBezierMan_cBezierMan (vtable cBezierMan_vtbl, stores
-// TheBezierMan), vtable D_00493760, cBezierCache::cBezierCache on this + 0x10, then Init (cPS2BezierMan_Init). Dtor cPS2BezierMan__cPS2BezierMan (Purge,
-// then cBezierMan dtor cBezierMan__cBezierMan, which clears TheBezierMan).
+// TheBezierMan), vtable cPS2BezierMan_vtbl, cBezierCache::cBezierCache on this + 0x10, then Init (cPS2BezierMan_Init). Dtor _$_13cPS2BezierMan (Purge,
+// then cBezierMan dtor _$_10cBezierMan, which clears TheBezierMan).
 // Bases: cBezierMan (On Tour 0x8: m_currPatchDist 0x0, then its vptr at 0x4) <- cPS2BezierMan.
-// Methods (D_00493760; the same order as On Tour's cBezierMan declarations): 0 ~ cPS2BezierMan__cPS2BezierMan, 1 Init cPS2BezierMan_Init,
+// Methods (cPS2BezierMan_vtbl; the same order as On Tour's cBezierMan declarations): 0 ~ _$_13cPS2BezierMan, 1 Init cPS2BezierMan_Init,
 // 2 Purge cPS2BezierMan_Purge, 3 Reset cPS2BezierMan_Reset__FPv, 4 UpdatePatchesCache cBezierMan_UpdatePatchesCache__FPv (empty), 5/6 SetNearLOD/
 // SetFarLOD cPS2BezierMan_SetNearLOD/C8__FPvf, 7/8 GetNearLOD/GetFarLOD cPS2BezierMan_GetNearLOD/D8__FPv, 9 SetLmapStart cPS2BezierMan_SetLmapStart__FPvi,
 // 10-12 EnableWireMode/EnableLightMaps/EnableShadows cPS2BezierMan_EnableWireMode/F0/F8__FPvi, 13-15 IsWireModeEnabled/
@@ -18,10 +19,11 @@
 // cPS2BezierMan_AddPatch, 21 cPS2BezierMan_queuePatch (queues one patch by its edge LODs). cBezierMan's own slots (cBezierMan_vtbl):
 // cBezierMan_Reset__FPv (3), cBezierMan_UpdatePatchesCache__FPv (4), cBezierMan_AddPatch (21: calls slot 20). Non-virtual accessors:
 // cPS2BezierMan_GetVifCache (cache pointer + slot), cPS2BezierMan_GetBezST (lw 0x1A0), cPS2BezierMan_GetBezdST (lw 0x320).
-// Instance global: cBezierMan_TheBezierMan (gp+0x1158) = cBezierMan::TheBezierMan (cBezierMan_cBezierMan stores it, cBezierMan__cBezierMan clears
+// Instance global: cBezierMan_TheBezierMan (gp+0x1158) = cBezierMan::TheBezierMan (cBezierMan_cBezierMan stores it, _$_10cBezierMan clears
 // it); cBezierMan_getBezierMan returns it (getBezierMan).
 //
-// FLAT layout. Members: [O] On Tour's cBezierMan / cPSPBezierMan (mNearLODcm, mFarLODcm and the four enable flags, which
+// A real C++ class (`#pragma interface`; the equate after the class binds g++'s vtable name to the retail table; the
+// constructor stays C, see render/ps2bezierman). Members: [O] On Tour's cBezierMan / cPSPBezierMan (mNearLODcm, mFarLODcm and the four enable flags, which
 // are bools there and words here), [R] Init (cPS2BezierMan_Init), [U] the accessors and the patch-queue functions. The
 // patch cache at 0x10 and the tail from 0x5364 (used by DrawPatches) are not laid out yet.
 
@@ -69,11 +71,9 @@ CHECK_SIZE(tBezierMixedPatchEntry, 0x14);
 
 struct tPatchRecord;
 
-struct cPS2BezierMan {
-    // --- cBezierMan
-    float m_currPatchDist;           // 0x0000 [O]; [U] cBezierMan_SetPatchDist SetPatchDist (swc1), cBezierMan_GetPatchDist GetPatchDist (lwc1)
-    void** mVtbl;                    // 0x0004 [R] cBezierMan_vtbl (cBezierMan ctor/dtor), D_00493760 (ctor, dtor cPS2BezierMan__cPS2BezierMan)
-    // --- cPS2BezierMan
+struct cPS2BezierMan : cBezierMan {
+    // inherited (0x0000-0x0007): m_currPatchDist ([U] cBezierMan_SetPatchDist / cBezierMan_GetPatchDist), the vptr
+    // (0x0004: [R] cPS2BezierMan_vtbl, ctor and dtor; cBezierMan_vtbl again in the base dtor)
     char unk_0008[0x8];              // 0x0008 (no retail access found)
     cBezierCache mPatchCache;        // 0x0010 [R] cBezierCache::cBezierCache / cBezierCache_allocateCaches(this + 0x10, 900, 220, 140, ...) in the
                                      //        ctor and Init, cBezierCache_clearRecords in Reset (render/beziercache.h; cPS2BezierMan_GetBezST
@@ -102,29 +102,36 @@ struct cPS2BezierMan {
     tBezierMixedPatchEntry mMixedPatches[75]; // 0x4D88 [U] cPS2BezierMan_queuePatch (edges differ)
     char unk_5364[0x492C];           // 0x5364 [U] DrawPatches cPS2BezierMan_DrawPatches (sw 0x5364, ...); not laid out
 
+    cPS2BezierMan() __asm__("cPS2BezierMan_cPS2BezierMan__FPv");
+
+    // The cBezierMan virtuals it implements (cPS2BezierMan_vtbl; slots 5, 19 and 20 stay cBezierMan's).
+    virtual ~cPS2BezierMan();                                                       // 1
+    virtual void Init() __asm__("cPS2BezierMan_Init");                              // 2
+    virtual void Purge() __asm__("cPS2BezierMan_Purge");                            // 3
+    virtual void Reset() __asm__("cPS2BezierMan_Reset__FPv");                       // 4
+    virtual void SetNearLOD(float nearLOD) __asm__("cPS2BezierMan_SetNearLOD__FPvf"); // 6
+    virtual void SetFarLOD(float farLOD) __asm__("cPS2BezierMan_SetFarLOD__FPvf");  // 7
+    virtual float GetNearLOD() __asm__("cPS2BezierMan_GetNearLOD__FPv");            // 8
+    virtual float GetFarLOD() __asm__("cPS2BezierMan_GetFarLOD__FPv");              // 9
+    virtual void SetLmapStart(int lmapStart) __asm__("cPS2BezierMan_SetLmapStart__FPvi");     // 10
+    virtual void EnableWireMode(int enable) __asm__("cPS2BezierMan_EnableWireMode__FPvi");    // 11
+    virtual void EnableLightMaps(int enable) __asm__("cPS2BezierMan_EnableLightMaps__FPvi");  // 12
+    virtual void EnableShadows(int enable) __asm__("cPS2BezierMan_EnableShadows__FPvi");      // 13
+    virtual int IsWireModeEnabled() __asm__("cPS2BezierMan_IsWireModeEnabled__FPv");          // 14
+    virtual int IsLightMapsEnabled() __asm__("cPS2BezierMan_IsLightMapsEnabled__FPv");        // 15
+    virtual int IsShadowsEnabled() __asm__("cPS2BezierMan_IsShadowsEnabled__FPv");            // 16
+    virtual void ClearPatches() __asm__("cPS2BezierMan_ClearPatches__FPv");         // 17
+    virtual void DrawPatches() __asm__("cPS2BezierMan_DrawPatches");                // 18
+    // 21: queues unless patches are disabled; 22: queues one patch by its edge LODs (the preview's 5-argument AddPatch)
+    virtual void AddPatch(tPatchRecord* patch, const unsigned char* edgeLods, const int* textureIds, int clip)
+        __asm__("cPS2BezierMan_AddPatch");
+    virtual void AddPatch(tPatchRecord* patch, const unsigned char* edgeLods, const int* textureIds, int clip,
+                          tLightMats* lightMats) __asm__("cPS2BezierMan_queuePatch");
+
     // Methods bound to their retail symbols by asm labels.
-    void Init() __asm__("cPS2BezierMan_Init");
-    void Purge() __asm__("cPS2BezierMan_Purge");
-    void* Reset() __asm__("cPS2BezierMan_Reset__FPv");
-    void ClearPatches() __asm__("cPS2BezierMan_ClearPatches__FPv");
-    void AddPatch(void* pPatch, void* edges, void* texid, void* clip) __asm__("cPS2BezierMan_AddPatch");
-    void DrawPatches() __asm__("cPS2BezierMan_DrawPatches");
-    void SetNearLOD(float nearLOD) __asm__("cPS2BezierMan_SetNearLOD__FPvf");
-    void SetFarLOD(float farLOD) __asm__("cPS2BezierMan_SetFarLOD__FPvf");
-    float GetNearLOD() __asm__("cPS2BezierMan_GetNearLOD__FPv");
-    float GetFarLOD() __asm__("cPS2BezierMan_GetFarLOD__FPv");
-    void SetLmapStart(int lmapStart) __asm__("cPS2BezierMan_SetLmapStart__FPvi");
-    void EnableWireMode(int enable) __asm__("cPS2BezierMan_EnableWireMode__FPvi");
-    void EnableLightMaps(int enable) __asm__("cPS2BezierMan_EnableLightMaps__FPvi");
-    void EnableShadows(int enable) __asm__("cPS2BezierMan_EnableShadows__FPvi");
-    int IsWireModeEnabled() __asm__("cPS2BezierMan_IsWireModeEnabled__FPv");
-    int IsLightMapsEnabled() __asm__("cPS2BezierMan_IsLightMapsEnabled__FPv");
-    int IsShadowsEnabled() __asm__("cPS2BezierMan_IsShadowsEnabled__FPv");
     int GetVifCache(int shift, int idx) __asm__("cPS2BezierMan_GetVifCache");
     int GetBezST() __asm__("cPS2BezierMan_GetBezST");
     int GetBezdST() __asm__("cPS2BezierMan_GetBezdST");
-    void queuePatch(tPatchRecord* patchRec, unsigned char* edgeLods, int ignoredArg, int extra)
-        __asm__("cPS2BezierMan_queuePatch");
     void buildVifCachePacket(int type, int idx) __asm__("cPS2BezierMan_buildVifCachePacket");
     void testProjectiveTextureHits(void* obj) __asm__("cPS2BezierMan_testProjectiveTextureHits");
     void addProjectorPasses(int kind, void* tbl, void* patch, int mask, unsigned int* handle)
@@ -135,8 +142,6 @@ struct cPS2BezierMan {
     void invokeClearPatches() __asm__("cPS2BezierMan_invokeClearPatches");
 };
 
-CHECK_OFFSET(cPS2BezierMan, m_currPatchDist, 0x0000);
-CHECK_OFFSET(cPS2BezierMan, mVtbl, 0x0004);
 CHECK_OFFSET(cPS2BezierMan, unk_0008, 0x0008);
 CHECK_OFFSET(cPS2BezierMan, mPatchCache, 0x0010);
 CHECK_OFFSET(cPS2BezierMan, unk_0330, 0x0330);
@@ -161,5 +166,6 @@ CHECK_OFFSET(cPS2BezierMan, mNumMixedPatches, 0x4D84);
 CHECK_OFFSET(cPS2BezierMan, mMixedPatches, 0x4D88);
 CHECK_OFFSET(cPS2BezierMan, unk_5364, 0x5364);
 CHECK_SIZE(cPS2BezierMan, 0x9C90);
+__asm__("_vt$13cPS2BezierMan = cPS2BezierMan_vtbl");
 
 #endif /* RENDER_PS2BEZIERMAN_H */

@@ -952,7 +952,7 @@ INCLUDE_ASM("sound/bankmonitor", cMonitor__cMonitor);
 #ifdef SKIP_ASM
 void operator_delete(int* ptr);
 extern "C" void SNDSYS_remove100hzclient(int id);
-extern "C" void cSndPlayOpts__cSndPlayOpts(void* self, int flags);
+extern "C" void _$_12cSndPlayOpts(void* self, int flags);
 extern "C" void cSoundSys__cSoundSys(cSoundSys* self, int flags) __asm__("_$_9cSoundSys");
 extern void* cMonitor_vtbl[];
 
@@ -999,7 +999,7 @@ extern "C" void cMonitor__cMonitor(cMonitor* self, int flags)
             _$_16cMonitorInstance((cMonitorInstance*)((int*)monitorInstance), 0);
         }
     }
-    cSndPlayOpts__cSndPlayOpts(((cBankMonitor*)self), 0);
+    _$_12cSndPlayOpts(((cBankMonitor*)self), 0);
     if (flags & 2) {
         cSoundSys__cSoundSys((cSoundSys*)self->mpVSoundSys, 0);
     }

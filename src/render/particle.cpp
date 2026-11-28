@@ -2713,45 +2713,30 @@ extern "C" void cBezierCache_ageRecords(sPartLists* self)
 //100%
 INCLUDE_ASM("render/particle", cBezierMan_cBezierMan);
 #ifdef SKIP_ASM
-extern void* cBezierMan_vtbl[];
-
 /**
- * Constructs the Bezier patch manager base: installs its vtable cBezierMan_vtbl and registers the object as
+ * Constructs the Bezier patch manager base: g++ installs its vtable cBezierMan_vtbl, the body registers the object as
  * cBezierMan_TheBezierMan.
  *
  * cPS2BezierMan_cPS2BezierMan__FPv calls it first.
- *
- * @return @p self
  */
-extern "C" cBezierMan* cBezierMan_cBezierMan(cBezierMan* self)
+cBezierMan::cBezierMan()
 {
-    self->mVtbl = cBezierMan_vtbl;
-    cBezierMan_TheBezierMan = self;
-    return self;
+    cBezierMan_TheBezierMan = this;
 }
 #endif
 
 //100%
-INCLUDE_ASM("render/particle", cBezierMan__cBezierMan);
+INCLUDE_ASM("render/particle", _$_10cBezierMan);
 #ifdef SKIP_ASM
-extern void* cBezierMan_vtbl[];
-void operator_delete(int* ptr);
-
 /**
- * Destroys the Bezier patch manager base: re-installs its vtable cBezierMan_vtbl, clears cBezierMan_TheBezierMan and frees
- * the object when asked.
+ * Destroys the Bezier patch manager base: g++ re-installs its vtable cBezierMan_vtbl, the body clears
+ * cBezierMan_TheBezierMan, and g++ frees the object when bit 0 of its flags is set.
  *
- * Slot 1 of cBezierMan_vtbl; cPS2BezierMan__cPS2BezierMan chains to it.
- *
- * @param flags  g++ destructor flags; bit 0 frees the object
+ * Slot 1 of cBezierMan_vtbl; the cPS2BezierMan destructor chains to it.
  */
-extern "C" void cBezierMan__cBezierMan(cBezierMan* self, int flags)
+cBezierMan::~cBezierMan()
 {
-    self->mVtbl = cBezierMan_vtbl;
     cBezierMan_TheBezierMan = 0;
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
 }
 #endif
 
@@ -5238,9 +5223,9 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_CreateGridMesh);
 
 
 
-extern "C" cGridMesh* cPS2GridMesh_cPS2GridMesh(void* mem, int width, int height, cPS2GraphicsMan* graphicsMan,
-                                                unsigned int flags);
 extern const char str_cPS2GridMesh[];
+// PORT: EA's placement form of operator new (bx/memman: the tagged cMemMan allocation).
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 /**
  * Creates a grid mesh of the given size.
@@ -5256,15 +5241,13 @@ extern const char str_cPS2GridMesh[];
  */
 cGridMesh* cPS2GraphicsMan::CreateGridMesh(int width, int height, int flags)
 {
-    cGridMesh* gridMesh = cPS2GridMesh_cPS2GridMesh(cMemMan_alloc(460, str_cPS2GridMesh, flags, 0), width, height, this, flags);
+    cGridMesh* gridMesh = new (str_cPS2GridMesh, flags, 0) cPS2GridMesh(width, height, this, flags);
     if (flags & 0x40000000) {
         if (gridMesh == 0) {
             return 0;
         }
-        sVEntry<int(void*)>* vt = (sVEntry<int(void*)>*)((void*)gridMesh->mVtbl);
-        if (vt[2].fn(vthis(gridMesh, vt[2])) == 0) {
-            sVEntry<void(void*, int)>* vt2 = (sVEntry<void(void*, int)>*)((void*)gridMesh->mVtbl);
-            vt2[1].fn(vthis(gridMesh, vt2[1]), 3);
+        if (!gridMesh->IsOk()) {
+            delete gridMesh;
             return 0;
         }
     }
@@ -10309,19 +10292,16 @@ INCLUDE_ASM("render/particle", cPS2GridMesh_cPS2GridMesh);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern void* cPS2GridMesh_vtbl[];
 extern char str_GridMeshMem[];
 extern "C" int cPS2GridMesh_splitIntoBatches(void* self, int rows, int pitch);
 extern "C" void func_00386128(void* self, int rows, int pitch, char* dst, char* src);
 
 
-// PORT: the unit declares cPS2GridMesh_cPS2GridMesh(void*, void*, void*, void*, unsigned int); the body takes ints.
-extern "C" cPS2GridMesh* cPS2GridMesh_cPS2GridMesh_impl(cPS2GridMesh* self, int w, int h, int a3, int allocFlags) __asm__("cPS2GridMesh_cPS2GridMesh");
 /**
  * Constructs a grid mesh of @p w x @p gridHeight vertices drawn as h - 1 strips, with two vertex buffers to update and draw in
  * turn.
  *
- * Sets the vtable cPS2GridMesh_vtbl, the size (+0x190, +0x192), the strip count (+0x1BC = h - 1), the vertices per strip
+ * g++ sets the vtable cPS2GridMesh_vtbl; the body sets the size (+0x190, +0x192), the strip count (+0x1BC = h - 1), the vertices per strip
  * (+0x1C0 = 2w), @p graphicsMan (+0x1C4), the range 20000 (+0x194) and the position scale 32767 / 20000 (+0x198). cPS2GridMesh_splitIntoBatches
  * gives one buffer's packet size; one allocation tagged "GridMeshMem" with @p allocFlags (+0x19C) holds the two buffers
  * (+0x1AC, +0x1B0) and two strip tables of 16 bytes per strip (+0x1B4, +0x1B8). On success it sets the OK flag +0x1C8
@@ -10333,91 +10313,74 @@ extern "C" cPS2GridMesh* cPS2GridMesh_cPS2GridMesh_impl(cPS2GridMesh* self, int 
  * @param gridHeight  number of rows of vertices
  * @param graphicsMan  the graphics manager that draws it
  * @param allocFlags  memory flags for the buffer allocation
- * @return the mesh
  */
-extern "C" cPS2GridMesh* cPS2GridMesh_cPS2GridMesh_impl(cPS2GridMesh* self, int w, int gridHeight, int graphicsMan, int allocFlags)
+cPS2GridMesh::cPS2GridMesh(int w, int gridHeight, cPS2GraphicsMan* graphicsMan, unsigned int allocFlags)
 {
     int pitch = w * 2;
     int rows = gridHeight - 1;
-    self->mVtbl = cPS2GridMesh_vtbl;
-    self->m_iNumStrip = rows;
-    self->m_iStripLen = pitch;
-    *(int*)&self->m_pGfxMan = graphicsMan;
-    self->mScale = 20000.0f;
-    self->mPosToShort = 1.638350009918213f;
-    self->m_iWidth = w;
-    self->m_iHeight = gridHeight;
-    int size = cPS2GridMesh_splitIntoBatches(self, rows, pitch);
-    char* buf = (char*)operator_new_tag(size * 2 + (self->m_iNumStrip << 5), str_GridMeshMem, allocFlags, 0);
-    self->m_pMem = buf;
+    m_iNumStrip = rows;
+    m_iStripLen = pitch;
+    m_pGfxMan = graphicsMan;
+    mScale = 20000.0f;
+    mPosToShort = 1.638350009918213f;
+    m_iWidth = w;
+    m_iHeight = gridHeight;
+    int size = cPS2GridMesh_splitIntoBatches(this, rows, pitch);
+    char* buf = (char*)operator_new_tag(size * 2 + (m_iNumStrip << 5), str_GridMeshMem, allocFlags, 0);
+    m_pMem = buf;
     if (buf == 0) {
-        self->mbOK = 0;
+        mbOK = 0;
     } else {
         char* bufCursor = buf + size;
-        int rowCount = self->m_iNumStrip;
-        self->mPacketBuffer[1] = bufCursor;
+        int rowCount = m_iNumStrip;
+        mPacketBuffer[1] = bufCursor;
         bufCursor += size;
-        *(char**)&self->mStripTable[0] = bufCursor;
-        self->mbOK = 1;
+        *(char**)&mStripTable[0] = bufCursor;
+        mbOK = 1;
         bufCursor += rowCount * 16;
-        *(char**)&self->mStripTable[1] = bufCursor;
-        self->mPacketBuffer[0] = buf;
-        func_00386128(self, rowCount, self->m_iStripLen, ((char*)self->mStripTable[0]), buf);
-        func_00386128(self, self->m_iNumStrip, self->m_iStripLen, ((char*)self->mStripTable[1]),
-                      self->mPacketBuffer[1]);
-        self->m_bUpdate = 0;
-        self->mScreenBuffer = -1;
+        *(char**)&mStripTable[1] = bufCursor;
+        mPacketBuffer[0] = buf;
+        func_00386128(this, rowCount, m_iStripLen, ((char*)mStripTable[0]), buf);
+        func_00386128(this, m_iNumStrip, m_iStripLen, ((char*)mStripTable[1]),
+                      mPacketBuffer[1]);
+        m_bUpdate = 0;
+        mScreenBuffer = -1;
     }
-    return self;
 }
 #endif
 
 //100%
-INCLUDE_ASM("render/particle", cGridMesh__cGridMesh);
+INCLUDE_ASM("render/particle", _$_9cGridMesh);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
-extern char cGarbageMan_vtbl[];
 
 /**
- * Destroys a grid mesh's base part: stores the base vtable cGarbageMan_vtbl (+0x4) and frees the object when bit 0 of
- * @p flags is set.
+ * Destroys a grid mesh's base part. The inline cGarbageMan destructor stores the base vtable cGarbageMan_vtbl (+0x4;
+ * g++ drops this class's own store under it) and g++ frees the object when bit 0 of its flags is set.
  *
  * Slot 1 of the abstract grid-mesh vtable (whose other slots are pure virtual, apart from cGridMesh_SetScale__FPv);
- * cPS2GridMesh__cPS2GridMesh calls it.
- *
- * @param flags  g++ destructor flags; bit 0 frees the object
+ * the cPS2GridMesh destructor calls it.
  */
-extern "C" void cGridMesh__cGridMesh(cGridMesh* self, int flags)
+cGridMesh::~cGridMesh()
 {
-    self->mVtbl = (void**)cGarbageMan_vtbl;
-    if (flags & 1) {
-        operator_delete(((int*)self));
-    }
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("render/particle", cPS2GridMesh__cPS2GridMesh);
+INCLUDE_ASM("render/particle", _$_12cPS2GridMesh);
 #ifdef SKIP_ASM
 void cMemMan_free(void* p);
-extern void* cPS2GridMesh_vtbl[];
 
 /**
- * Destroys a grid mesh: stores its vtable cPS2GridMesh_vtbl, frees its buffer (+0x19C, cMemMan_free) when it has one, then
- * runs the base destructor cGridMesh__cGridMesh with @p flags.
+ * Destroys a grid mesh: g++ stores its vtable cPS2GridMesh_vtbl; it frees its buffer (m_pMem, cMemMan_free) when it
+ * has one; then g++ runs the base destructor (~cGridMesh) with the same flags.
  *
  * Slot 1 of the grid-mesh vtable cPS2GridMesh_vtbl.
- *
- * @param flags  g++ destructor flags; bit 0 frees the object
  */
-extern "C" void cPS2GridMesh__cPS2GridMesh(cPS2GridMesh* self, int flags)
+cPS2GridMesh::~cPS2GridMesh()
 {
-    self->mVtbl = cPS2GridMesh_vtbl;
-    if (self->m_pMem != 0) {
-        cMemMan_free(self->m_pMem);
+    if (m_pMem != 0) {
+        cMemMan_free(m_pMem);
     }
-    cGridMesh__cGridMesh((cGridMesh*)((int*)self), flags);
 }
 #endif
 
@@ -10481,7 +10444,7 @@ extern "C" void cPS2GridMesh_storeUV(cPS2GridMesh* self, sShortUV* dst, int idx,
  *
  * @param uvs  the grid texture coordinates, row by row (u, v floats)
  */
-void cPS2GridMesh::Update1(t2Vector* uvs)
+void cPS2GridMesh::Update(t2Vector* uvs)
 {
     int idx = mScreenBuffer == 0;
     for (int i = 0; i < m_iNumStrip; i++) {
@@ -10601,7 +10564,7 @@ extern "C" void cPS2GridMesh_storeColour_col(void* self, void* dst, int idx, flo
  * @param colors  the grid colours, row by row (a, r, g, b floats, 0..1)
  * @param uvs  the grid texture coordinates, row by row (u, v floats)
  */
-void cPS2GridMesh::Update3(float* verts, float* colors, float* uvs)
+void cPS2GridMesh::Update(float* verts, float* colors, float* uvs)
 {
     int first = 0;
     if (mScreenBuffer < 0) {
@@ -10744,21 +10707,9 @@ extern "C" void cPS2GridMesh_storeUV(cPS2GridMesh* self, sShortUV* dst, int idx,
 //100%
 INCLUDE_ASM("render/particle", cPS2GridMesh_Render);
 #ifdef SKIP_ASM
-class cPartVirt {
-public:
-    int field_0x0;
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void Render1(int, int, int);
-};
-
 /**
- * Draws the mesh with a material's texture: calls virtual slot 8 (cPS2GridMesh_Render1) with @p meshMatrix, the texture
+ * Draws the mesh with a material's texture: calls the texture-id Render (virtual slot 8, cPS2GridMesh_Render1) with
+ * @p meshMatrix, the texture
  * id of @p materialBlock's first material (m_sTexture) and @p texMatrix.
  *
  * Slot 7 of the grid-mesh vtable cPS2GridMesh_vtbl.
@@ -10767,9 +10718,10 @@ public:
  * @param materialBlock  the material list (On Tour const tMaterialBlockRecord* material)
  * @param texMatrix  passed on as cPS2GridMesh_Render1's last argument (a texture matrix, or 0)
  */
-void cPS2GridMesh::Render(int meshMatrix, const tMaterialBlockRecord* materialBlock, int texMatrix)
+void cPS2GridMesh::Render(const t4Matrix* meshMatrix, const tMaterialBlockRecord* materialBlock,
+                          const t4Matrix* texMatrix)
 {
-    ((cPartVirt*)this)->Render1(meshMatrix, materialBlock->GetMaterialRecordList()[0]->m_sTexture, texMatrix);
+    Render(meshMatrix, materialBlock->GetMaterialRecordList()[0]->m_sTexture, texMatrix);
 }
 #endif
 

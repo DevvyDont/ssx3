@@ -1,4 +1,5 @@
 #include "common.h"
+#include "vtable.h"
 #include "render/ps2bezierman.h"
 
 extern "C" void cBezierMan_cBezierMan(void* self);
@@ -32,7 +33,7 @@ void* cPS2BezierMan_cPS2BezierMan(void* vself)
 {
     cPS2BezierMan* self = (cPS2BezierMan*)vself;
     cBezierMan_cBezierMan_r(self);
-    self->mVtbl = (void**)cPS2BezierMan_vtbl;
+    VPTR_OF(cBezierMan, self) = (void**)cPS2BezierMan_vtbl;
     __12cBezierCache(&self->mPatchCache);
     new ((char*)self + 0x8) sBezSlot_8AE0[2];
     cPS2BezierMan_Init(self);
@@ -41,22 +42,15 @@ void* cPS2BezierMan_cPS2BezierMan(void* vself)
 #endif
 
 //100%
-INCLUDE_ASM("render/ps2bezierman", cPS2BezierMan__cPS2BezierMan);
+INCLUDE_ASM("render/ps2bezierman", _$_13cPS2BezierMan);
 #ifdef SKIP_ASM
-extern "C" void cPS2BezierMan_Purge(void* self);
-extern "C" void cBezierMan__cBezierMan(void* self, int flags);
-
 /**
- * Destroys the Bezier patch manager: stores cPS2BezierMan_vtbl, runs Purge and chains to the base destructor
- * cBezierMan__cBezierMan with @p flags.
- *
- * @param flags  destructor flags passed to the base destructor
+ * Destroys the Bezier patch manager: g++ stores cPS2BezierMan_vtbl, the body runs Purge (qualified, so it is a direct
+ * call), then g++ chains to the base destructor with the flags.
  */
-extern "C" void cPS2BezierMan__cPS2BezierMan(cPS2BezierMan* self, int flags)
+cPS2BezierMan::~cPS2BezierMan()
 {
-    self->mVtbl = cPS2BezierMan_vtbl;
-    cPS2BezierMan_Purge(self);
-    cBezierMan__cBezierMan(self, flags);
+    cPS2BezierMan::Purge();
 }
 #endif
 

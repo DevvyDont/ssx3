@@ -1758,7 +1758,6 @@ extern "C" cAIVisualEffectsMan* aivisualEffectsMan(void) {
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cAIVisualEffectsMan_cAIVisualEffectsMan);
 #ifdef SKIP_ASM
-extern void* cAIVisualEffectsMan_vtbl[];
 extern cAIVisualEffectsMan* gAIVisualEffectsMan;
 
 /**
@@ -1768,12 +1767,10 @@ extern cAIVisualEffectsMan* gAIVisualEffectsMan;
  *
  * @return this
  */
-extern "C" void* cAIVisualEffectsMan_cAIVisualEffectsMan(cAIVisualEffectsMan* self)
+cAIVisualEffectsMan::cAIVisualEffectsMan()
 {
-    self->m_Avalanche = 0;
-    self->mVtbl = cAIVisualEffectsMan_vtbl;
-    gAIVisualEffectsMan = self;
-    return ((void*)self);
+    m_Avalanche = 0;
+    gAIVisualEffectsMan = this;
 }
 #endif
 
@@ -1794,8 +1791,8 @@ extern "C" void func_002F0388(void) {
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cAIVisualEffectsMan_construct);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* cPS2AIVisualEffectsMan_cPS2AIVisualEffectsMan(cPS2AIVisualEffectsMan* self);
+// PORT: EA's placement form of operator new (bx/memman: the tagged cMemMan allocation).
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern char str_PS2AIVisualEffectsMan[];
 
 /**
@@ -1807,7 +1804,7 @@ extern char str_PS2AIVisualEffectsMan[];
  */
 extern "C" void* cAIVisualEffectsMan_construct(void)
 {
-    return cPS2AIVisualEffectsMan_cPS2AIVisualEffectsMan((cPS2AIVisualEffectsMan*)cMemMan_alloc(8, str_PS2AIVisualEffectsMan, 0, 0));
+    return new (str_PS2AIVisualEffectsMan, 0, 0) cPS2AIVisualEffectsMan;
 }
 #endif
 
@@ -1815,10 +1812,8 @@ extern "C" void* cAIVisualEffectsMan_construct(void)
 INCLUDE_ASM("visualfx/renderstateman", cPS2AIVisualEffectsMan_cPS2AIVisualEffectsMan);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* cAIVisualEffectsMan_cAIVisualEffectsMan(cAIVisualEffectsMan* self);
 extern "C" void cAvalanche_init(void* self);
 extern char str_Avalanche[];
-extern void* cPS2AIVisualEffectsMan_vtbl[];
 extern void* cAvalanche_vtbl[];
 
 /**
@@ -1829,24 +1824,18 @@ extern void* cAvalanche_vtbl[];
  *
  * @return this
  */
-extern "C" void* cPS2AIVisualEffectsMan_cPS2AIVisualEffectsMan(cPS2AIVisualEffectsMan* self)
+cPS2AIVisualEffectsMan::cPS2AIVisualEffectsMan()
 {
-    cAIVisualEffectsMan_cAIVisualEffectsMan((cAIVisualEffectsMan*)self);
-    self->mVtbl = cPS2AIVisualEffectsMan_vtbl;
     void** avalanche = (void**)cMemMan_alloc(4, str_Avalanche, 0, 0);
     *avalanche = cAvalanche_vtbl;
     cAvalanche_init(avalanche);
-    *(void***)self = avalanche;
-    return ((void*)self);
+    m_Avalanche = (cAvalanche*)avalanche;
 }
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/renderstateman", cPS2AIVisualEffectsMan__cPS2AIVisualEffectsMan);
+INCLUDE_ASM("visualfx/renderstateman", _$_22cPS2AIVisualEffectsMan);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-extern void* cPS2AIVisualEffectsMan_vtbl[];
-extern void* cAIVisualEffectsMan_vtbl[];
 
 class cPS2AIVisualEffectsMan__cPS2AIVisualEffectsMan_cVirt {
 public:
@@ -1862,15 +1851,9 @@ public:
  *
  * @param flags  g++ in-charge flags; bit 0 deletes the object
  */
-extern "C" void cPS2AIVisualEffectsMan__cPS2AIVisualEffectsMan(cPS2AIVisualEffectsMan* self, int flags)
+cPS2AIVisualEffectsMan::~cPS2AIVisualEffectsMan()
 {
-    self->mVtbl = cPS2AIVisualEffectsMan_vtbl;
-    cPS2AIVisualEffectsMan__cPS2AIVisualEffectsMan_cVirt* avalanche = *(cPS2AIVisualEffectsMan__cPS2AIVisualEffectsMan_cVirt**)self;
-    delete avalanche;
-    self->mVtbl = cAIVisualEffectsMan_vtbl;
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
+    delete (cPS2AIVisualEffectsMan__cPS2AIVisualEffectsMan_cVirt*)m_Avalanche;
 }
 #endif
 
@@ -1890,9 +1873,9 @@ public:
  *
  * Calls virtual slot 2 of the object at +0x0.
  */
-extern "C" void cPS2AIVisualEffectsMan_update(cPS2AIVisualEffectsMan_update_cObj** self)
+void cPS2AIVisualEffectsMan::update()
 {
-    (*self)->update();
+    ((cPS2AIVisualEffectsMan_update_cObj*)m_Avalanche)->update();
 }
 #endif
 
@@ -1904,9 +1887,9 @@ INCLUDE_ASM("visualfx/renderstateman", cPS2AIVisualEffectsMan_render);
  *
  * Calls virtual slot 3 of the object at +0x0.
  */
-extern "C" void cPS2AIVisualEffectsMan_render(cPS2AIVisualEffectsMan_update_cObj** self)
+void cPS2AIVisualEffectsMan::render()
 {
-    (*self)->render();
+    ((cPS2AIVisualEffectsMan_update_cObj*)m_Avalanche)->render();
 }
 #endif
 

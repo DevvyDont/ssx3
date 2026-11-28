@@ -2484,11 +2484,6 @@ bool cGame::updateStreamFocus()
 INCLUDE_ASM("main/ssxappdtor", _$_23cAIVisualEffectsObjNode);
 #ifdef SKIP_ASM
 extern void* cAIVisualEffectsObjNode_vtbl[];
-struct sVEntry_cAIVisualEffectsObjNode__cAIVisualEffectsObjNode {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
 
 /**
  * Destroys the AI visual-effects object node: deletes the cAIVisualEffectsMan it owns (AIVisualEffectsMan, through its
@@ -2497,27 +2492,13 @@ struct sVEntry_cAIVisualEffectsObjNode__cAIVisualEffectsObjNode {
  */
 cAIVisualEffectsObjNode::~cAIVisualEffectsObjNode()
 {
-    cAIVisualEffectsMan* obj = AIVisualEffectsMan;
-    if (((void*)obj) != 0) {
-        sVEntry_cAIVisualEffectsObjNode__cAIVisualEffectsObjNode* vt = (sVEntry_cAIVisualEffectsObjNode__cAIVisualEffectsObjNode*)obj->mVtbl;
-        vt[1].fn(vthis(obj, vt[1]), 3);
-    }
+    delete AIVisualEffectsMan;
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/ssxappdtor", cAIVisualEffectsObjNode_update);
 #ifdef SKIP_ASM
-class cAppDtorVirt04 {
-public:
-    int field_0x0;
-    // vptr lands at 0x4 (g++ 2.95 places it after the class's own data);
-    // slot N lives at vtable offset N*8 (delta at +0, function at +4)
-    virtual void v01();
-    virtual void update();
-    virtual void render();
-};
-
 /**
  * Updates the AI visual-effects object node: calls the owned cAIVisualEffectsMan's (+0x10) virtual slot 2 (vptr at
  * +0x4).
@@ -2526,7 +2507,7 @@ public:
  */
 void cAIVisualEffectsObjNode::update()
 {
-    ((cAppDtorVirt04*)AIVisualEffectsMan)->update();
+    AIVisualEffectsMan->update();
 }
 #endif
 
@@ -2541,7 +2522,7 @@ INCLUDE_ASM("main/ssxappdtor", cAIVisualEffectsObjNode_render);
  */
 void cAIVisualEffectsObjNode::render()
 {
-    ((cAppDtorVirt04*)AIVisualEffectsMan)->render();
+    AIVisualEffectsMan->render();
 }
 #endif
 

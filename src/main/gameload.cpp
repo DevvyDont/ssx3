@@ -10,6 +10,7 @@
 #include "ai/player.h"
 #include "replay/replay.h"
 #include "visualfx/fog.h"
+#include "visualfx/lensfx.h"
 #include "wscript/wscriptman.h"
 #include "wscript/wscriptcache.h"
 #include "main/gameviewman.h"
@@ -44,6 +45,7 @@
 #include "object/instanceman.h"
 #include "object/multiparticle.h"
 #include "render/font.h"
+#include "render/bezierman.h"
 #include "render/occlusionman.h"
 #include "sound/icepick/worldsound.h"
 #include "visualfx/worldlightman.h"
@@ -732,7 +734,7 @@ void cGame::purge()
     operator_delete((int*)SurfPropCache);
     VDelete_FA98((char*)SkyBox, 0xC, 8);
     delete FogMan;
-    VDelete_FA98((char*)LensFxMan, 25756, 8);
+    delete LensFxMan;
     cPathSys_purgePaths(gPaths);
     cBXNash_purgeTheAIFwdDiffCache(BXNash);
     delete MenuSys;
@@ -791,27 +793,6 @@ void cGame::purge()
 //100%
 INCLUDE_ASM("main/gameload", cGame_gainFocus);
 #ifdef SKIP_ASM
-class cMgr230050 {
-public:
-    int pad;
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void Reset();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void ClearPatches();
-};
 extern "C" void cFELocale_unloadFE(void* a);
 extern "C" void cBXLoadIndicator_Init(void* a);
 void cSSXScriptEngine_Init(void* a);
@@ -820,7 +801,6 @@ extern "C" void cWorld_init(void* a);
 extern "C" void cWorldTriggerManager_Reset(void* a);
 extern "C" void cSSXAudio_InGameInit(void* a);
 extern void* cOVStateManager_mpPDATemplate;
-extern cMgr230050* cBezierMan_TheBezierMan;
 extern int cLightGlow_m_Enable;
 extern int cDepthFog_m_Enable;
 extern int cScreenTint_m_Enable;

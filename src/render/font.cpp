@@ -2978,7 +2978,8 @@ void operator_delete(int* ptr);
 extern char cGarbageMan_vtbl[];
 
 /**
- * Destructor body: stores the vtable cGarbageMan_vtbl at +4 and frees the object when bit 0 of @p flags is set.
+ * The out-of-line copy of the inline ~cGarbageMan: stores the vtable cGarbageMan_vtbl at +4 and frees the object
+ * when bit 0 of @p flags is set.
  *
  * It is the only slot (slot 1) of that one-entry vtable.
  *
@@ -2986,7 +2987,7 @@ extern char cGarbageMan_vtbl[];
  */
 extern "C" void cGarbageMan__cGarbageMan(cGarbageMan* self, int flags)
 {
-    self->mVtbl = (void**)cGarbageMan_vtbl;
+    VPTR_OF(cGarbageMan, self) = (void**)cGarbageMan_vtbl;
     if (flags & 1) {
         operator_delete(((int*)self));
     }
@@ -3001,7 +3002,7 @@ INCLUDE_ASM("render/font", cGridMesh_SetScale__FPv);
  *
  * The derived vtable cPS2GridMesh_vtbl overrides the slot with cPS2GridMesh_SetScale.
  */
-void cGridMesh::SetScale()
+void cGridMesh::SetScale(float)
 {
 }
 #endif
@@ -3092,11 +3093,10 @@ INCLUDE_ASM("render/font", cBezierMan_AddPatch);
  * @param clip  the clip flag (On Tour clip)
  * @param lightMats  the light matrices (preview tLightMats*)
  */
-void cBezierMan::AddPatch(int patchRecord, int edgeLods, int textureIds, int clip, int lightMats)
+void cBezierMan::AddPatch(tPatchRecord* patchRecord, const unsigned char* edgeLods, const int* textureIds, int clip,
+                          tLightMats* lightMats)
 {
-    sVEntry<void(void*, int, int, int, int, int)>* vt = (sVEntry<void(void*, int, int, int, int, int)>*)mVtbl;
-    vt[kBezierManVt_AddPatch2].fn(vthis(this, vt[kBezierManVt_AddPatch2]), patchRecord, edgeLods, textureIds, clip,
-                                  lightMats);
+    AddPatch(patchRecord, edgeLods, textureIds, clip, lightMats);
 }
 #endif
 

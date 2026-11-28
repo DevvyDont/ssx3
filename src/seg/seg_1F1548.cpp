@@ -611,7 +611,7 @@ extern char* cAttachedEmitterFX_mEmitterDataArray;  /* the 20 attached-emitter t
  * Frees the shared attached-emitter type table cAttachedEmitterFX_mEmitterDataArray and clears the pointer.
  *
  * Calls the two empty hooks func_002F8FF8__FPv and func_002FA5F8__FPv first and frees only a non-null table.
- * cAttachedEmitterFX__cAttachedEmitterFX calls it when the last attached-emitter FX object is destroyed.
+ * _$_18cAttachedEmitterFX calls it when the last attached-emitter FX object is destroyed.
  */
 extern "C" void cAttachedEmitterFX_freeEmitterTypes(void) {
     func_002F8FF8__FPv();
@@ -626,57 +626,46 @@ extern "C" void cAttachedEmitterFX_freeEmitterTypes(void) {
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cAttachedEmitterFX_cAttachedEmitterFX);
 #ifdef SKIP_ASM
-extern "C" void cAttachedEmitterFX_init(cAttachedEmitterFX*);
-extern char cAttachedEmitterFX_vtbl[];
 
 /**
- * Constructs an attached-emitter FX object for an in-game rider and returns it.
+ * Constructs an attached-emitter FX object for an in-game rider.
  *
  * The attached-emitter FX object (0xA8 bytes, "AttachedEmitterFX", visualfx/attachedemitterfx.h): the bone lookup,
  * 10 emitter slots, model, cRider or front-end rider, the spread flag and the vtable cAttachedEmitterFX_vtbl.
  *
- * Clears mModel and mFERider, stores @p rider as mRider and the vtable, then sets the object up with
- * cAttachedEmitterFX_init. The cRider constructor builds one into mAttachedEmitterFX.
+ * g++ stores the vtable; the body clears mModel and mFERider, stores @p rider as mRider, then sets the object up with
+ * init. The cRider constructor builds one into mAttachedEmitterFX.
  *
- * @param emitterFx  the memory to construct in (0xA8 bytes)
  * @param rider  the owning cRider
- * @return the constructed object (@p emitterFx)
  */
-extern "C" void *cAttachedEmitterFX_cAttachedEmitterFX(cAttachedEmitterFX* emitterFx, cRider* rider) {
-    emitterFx->mModel = 0;
-    emitterFx->mFERider = 0;
-    emitterFx->mVtbl = (void**)cAttachedEmitterFX_vtbl;
-    emitterFx->mRider = rider;
-    emitterFx->init();
-    return emitterFx;
+cAttachedEmitterFX::cAttachedEmitterFX(cRider* rider)
+{
+    mModel = 0;
+    mFERider = 0;
+    mRider = rider;
+    init();
 }
 #endif
 
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cAttachedEmitterFX_cAttachedEmitterFX1);
 #ifdef SKIP_ASM
-extern "C" void cAttachedEmitterFX_init(cAttachedEmitterFX*);
-extern "C" void cAttachedEmitterFX_clearDisableSnowTrailSpray(cAttachedEmitterFX*);
-extern char cAttachedEmitterFX_vtbl[];
 
 /**
- * Constructs an attached-emitter FX object for a front-end rider and returns it.
+ * Constructs an attached-emitter FX object for a front-end rider.
  *
- * Like cAttachedEmitterFX_cAttachedEmitterFX, but mRider stays 0 and @p feRider goes to mFERider; after the set-up (cAttachedEmitterFX_init)
- * it also clears the spread flag (cAttachedEmitterFX_clearDisableSnowTrailSpray). The front-end rider builds one at its +0xC70.
+ * Like the cRider constructor, but mRider stays 0 and @p feRider goes to mFERider; after the set-up (init) it also
+ * clears the spread flag (clearDisableSnowTrailSpray). The front-end rider builds one at its +0xC70.
  *
- * @param emitterFx  the memory to construct in (0xA8 bytes)
  * @param feRider  the owning front-end rider
- * @return the constructed object (@p emitterFx)
  */
-extern "C" void *cAttachedEmitterFX_cAttachedEmitterFX1(cAttachedEmitterFX* emitterFx, cFERider* feRider) {
-    emitterFx->mModel = 0;
-    emitterFx->mRider = 0;
-    emitterFx->mFERider = feRider;
-    emitterFx->mVtbl = (void**)cAttachedEmitterFX_vtbl;
-    emitterFx->init();
-    emitterFx->clearDisableSnowTrailSpray();
-    return emitterFx;
+cAttachedEmitterFX::cAttachedEmitterFX(cFERider* feRider)
+{
+    mModel = 0;
+    mRider = 0;
+    mFERider = feRider;
+    init();
+    clearDisableSnowTrailSpray();
 }
 #endif
 
@@ -705,11 +694,9 @@ void cAttachedEmitterFX::init()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1F1548", cAttachedEmitterFX__cAttachedEmitterFX);
+INCLUDE_ASM("seg/seg_1F1548", _$_18cAttachedEmitterFX);
 #ifdef SKIP_ASM
 extern "C" void cAttachedEmitterFX_freeEmitterTypes();
-void operator_delete(int *);
-extern char cAttachedEmitterFX_vtbl[];
 extern int cAttachedEmitterFX_mInstanceCount;
 struct Base1940 { char pad[0x1F8]; };
 struct Obj1940 : Base1940 {
@@ -722,21 +709,19 @@ struct Obj1940 : Base1940 {
 /**
  * Destroys an attached-emitter FX object: deletes its emitters and, with the last instance, the type table.
  *
- * Slot 1 of the vtable cAttachedEmitterFX_vtbl (restored in mVtbl first). Drops the instance count cAttachedEmitterFX_mInstanceCount and
- * calls cAttachedEmitterFX_freeEmitterTypes when it reaches 0, then deletes every emitter in mEmitters through its virtual destructor
- * and clears the slot. Frees the object when bit 0 of @p flags is set.
- *
- * @param emitterFx  the attached-emitter FX object
- * @param flags  the g++ destructor flags (bit 0: free the memory)
+ * Slot 1 of the vtable cAttachedEmitterFX_vtbl (g++ restores the vptr first). Drops the instance count
+ * cAttachedEmitterFX_mInstanceCount and calls cAttachedEmitterFX_freeEmitterTypes when it reaches 0, then deletes every
+ * emitter in mEmitters through its virtual destructor and clears the slot (g++ frees the object when bit 0 of its flags
+ * is set).
  */
-extern "C" void cAttachedEmitterFX__cAttachedEmitterFX(cAttachedEmitterFX* emitterFx, int flags) {
+cAttachedEmitterFX::~cAttachedEmitterFX()
+{
     int remaining = cAttachedEmitterFX_mInstanceCount - 1;
-    emitterFx->mVtbl = (void**)cAttachedEmitterFX_vtbl;
     cAttachedEmitterFX_mInstanceCount = remaining;
     if (remaining == 0) {
         cAttachedEmitterFX_freeEmitterTypes();
     }
-    Obj1940 **slot = (Obj1940 **)emitterFx->mEmitters;
+    Obj1940 **slot = (Obj1940 **)mEmitters;
     int n = 9;
     do {
         if (*slot != 0) {
@@ -746,9 +731,6 @@ extern "C" void cAttachedEmitterFX__cAttachedEmitterFX(cAttachedEmitterFX* emitt
         n--;
         slot++;
     } while (n >= 0);
-    if (flags & 1) {
-        operator_delete((int *)emitterFx);
-    }
 }
 #endif
 
@@ -2681,7 +2663,6 @@ void cSplashManager::ReportSnowfall(float intensity)
 //100%
 INCLUDE_ASM("seg/seg_1F1548", __8cSunHalo);
 #ifdef SKIP_ASM
-extern void cHalo_cHalo(void *);
 extern "C" void cSunHalo_InitLens(void *);
 inline void* operator new[](unsigned int, void* p) { return p; }
 
@@ -2694,13 +2675,12 @@ struct tSunLensInit : tSunLens {
 /**
  * Constructs the sun halo: the halo base, its lens-flare table and the default lens set.
  *
- * Runs cHalo_cHalo (the cHalo base constructor), constructs the 16 lens entries (mSunLens; trivial), clears the
+ * g++ runs the cHalo base constructor (cHalo_cHalo), then it constructs the 16 lens entries (mSunLens; trivial), clears the
  * occlusion factor (mfOcclude) and the halo's mbOnScreen / mbRequestZSample shorts, then calls cSunHalo_InitLens for
  * the default flare.
  */
 cSunHalo::cSunHalo()
 {
-    cHalo_cHalo(this);
     new (mSunLens) tSunLensInit[16];
     mfOcclude = 0.0f;
     mbRequestZSample = 0;

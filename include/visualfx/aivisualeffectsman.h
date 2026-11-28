@@ -1,5 +1,6 @@
 #ifndef VISUALFX_AIVISUALEFFECTSMAN_H
 #define VISUALFX_AIVISUALEFFECTSMAN_H
+#pragma interface
 
 // cAIVisualEffectsMan: the manager of the AI-driven visual effects, i.e. the avalanche (cAvalanche,
 // visualfx/avalanche.h). An abstract base (update and render are pure virtuals, func_00411530) whose ctor makes the
@@ -17,9 +18,10 @@
 // and 0x4. On Tour: cAIVisualEffectsMan 0x8 (m_Avalanche 0x0), cPSPAIVisualEffectsMan 0x8 (no members).
 // No base class; g++ 2.95 puts the vptr after the class's data: 0x4. Vtables (3 slots: 1 dtor, 2 update, 3 render):
 // cAIVisualEffectsMan_vtbl 0x00487D78 (slots 2 / 3 pure), cPS2AIVisualEffectsMan_vtbl 0x00487D50
-// (cPS2AIVisualEffectsMan__cPS2AIVisualEffectsMan, _update, _render).
+// (_$_22cPS2AIVisualEffectsMan, _update, _render).
 //
-// A FLAT layout, like main/game.h; cPS2AIVisualEffectsMan repeats the base's two members. Evidence tags:
+// Real C++ classes (`#pragma interface`; the equates bind g++'s vtable names to the retail tables; the base's inline
+// destructor keeps its out-of-line copy cAIVisualEffectsMan__cAIVisualEffectsMan as a C function). Evidence tags:
 //   [R] retail ctors cAIVisualEffectsMan_cAIVisualEffectsMan / cPS2AIVisualEffectsMan_cPS2AIVisualEffectsMan, dtors and
 //       the 8-byte allocation;
 //   [P] tools/layout_xlate.py pairs three cPS2AIVisualEffectsMan methods: 0x0 and 0x4, preview == retail; no inline
@@ -28,32 +30,42 @@
 //   [O] SSX On Tour's DWARF (class cAIVisualEffectsMan 0x8: m_Avalanche; cPSPAIVisualEffectsMan).
 
 #include "layout.h"
+#include "bx/memman.h"                  // __builtin_delete (the destructors' delete)
 
 struct cAvalanche;
 
 struct cAIVisualEffectsMan {
     cAvalanche* m_Avalanche;            // 0x0 [O]; [R] base ctor 0; the PS2 ctor stores a new 4-byte "Avalanche"
                                         //     (cAvalanche_vtbl + cAvalanche_init)
-    void** mVtbl;                       // 0x4 [R] cAIVisualEffectsMan_vtbl (ctor and dtor); [U] cAIVisualEffectsObjNode
-                                        //     calls slots 1-3 through it
+    // vptr at 0x4: [R] cAIVisualEffectsMan_vtbl (ctor and dtor); [U] cAIVisualEffectsObjNode calls slots 1-3
+
+    cAIVisualEffectsMan() __asm__("cAIVisualEffectsMan_cAIVisualEffectsMan");
+
+    // The virtuals, in retail slot order (cAIVisualEffectsMan_vtbl: the destructor, 2 x __pure_virtual).
+    virtual ~cAIVisualEffectsMan() {}
+    virtual void update() = 0;
+    virtual void render() = 0;
 };
 
 CHECK_OFFSET(cAIVisualEffectsMan, m_Avalanche, 0x0);
-CHECK_OFFSET(cAIVisualEffectsMan, mVtbl, 0x4);
 CHECK_SIZE(cAIVisualEffectsMan, 0x8);
+__asm__("_vt$19cAIVisualEffectsMan = cAIVisualEffectsMan_vtbl");
 
 // cPS2AIVisualEffectsMan: the PS2 platform class (On Tour's PSP twin is cPSPAIVisualEffectsMan); adds no members.
-struct cPS2AIVisualEffectsMan {
-    // --- cAIVisualEffectsMan (0x8)
-    cAvalanche* m_Avalanche;            // 0x0 [O] cAIVisualEffectsMan::m_Avalanche; [R] the ctor stores the new
-                                        //     "Avalanche"; [U] update / render call its slots 2 / 3, the dtor its slot 1
-                                        //     (flags 3) when non-null
-    void** mVtbl;                       // 0x4 [R] cPS2AIVisualEffectsMan_vtbl (ctor; dtor, which then stores
-                                        //     cAIVisualEffectsMan_vtbl)
+struct cPS2AIVisualEffectsMan : cAIVisualEffectsMan {
+    // inherited (0x0-0x7): m_Avalanche ([R] the ctor stores the new "Avalanche"; [U] update / render call its slots
+    // 2 / 3, the dtor its slot 1 (flags 3) when non-null), the vptr (0x4: [R] cPS2AIVisualEffectsMan_vtbl, ctor; dtor,
+    // which then stores cAIVisualEffectsMan_vtbl)
+
+    cPS2AIVisualEffectsMan() __asm__("cPS2AIVisualEffectsMan_cPS2AIVisualEffectsMan");
+
+    // The cAIVisualEffectsMan virtuals it implements (cPS2AIVisualEffectsMan_vtbl slots 1-3).
+    virtual ~cPS2AIVisualEffectsMan();
+    virtual void update() __asm__("cPS2AIVisualEffectsMan_update");
+    virtual void render() __asm__("cPS2AIVisualEffectsMan_render");
 };
 
-CHECK_OFFSET(cPS2AIVisualEffectsMan, m_Avalanche, 0x0);
-CHECK_OFFSET(cPS2AIVisualEffectsMan, mVtbl, 0x4);
 CHECK_SIZE(cPS2AIVisualEffectsMan, 0x8);
+__asm__("_vt$22cPS2AIVisualEffectsMan = cPS2AIVisualEffectsMan_vtbl");
 
 #endif /* VISUALFX_AIVISUALEFFECTSMAN_H */

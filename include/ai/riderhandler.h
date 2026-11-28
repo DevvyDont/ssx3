@@ -1548,6 +1548,13 @@ struct cRiderHandler {
     void writeToReplayFrame(cBxReplayFrame* data) __asm__("cRiderHandler_writeToReplayFrame");
     void recordSprayBurst(void* pos, void* dir, int surfaceType, float x)
         __asm__("cRiderHandler_recordSprayBurst__FPv");
+    // The state switches and accessors (the preview's _setMotionState / _getMotionState ... names).
+    void _setMotionState(int mstate) __asm__("cRiderHandler__setMotionState");
+    void _setControlState(int cstate) __asm__("cRiderHandler__setControlState");
+    const char* _getMotionStateName() __asm__("cRiderHandler__getMotionStateName");
+    const char* _getControlStateName() __asm__("cRiderHandler__getControlStateName");
+    int _getMotionState() __asm__("cRiderHandler__getMotionState");
+    int _getControlState() __asm__("cRiderHandler__getControlState");
 };
 
 // Virtual slots of _vt$13cRiderHandler (cRiderHandler_vtbl; [O] cRiderHandler's virtual order).

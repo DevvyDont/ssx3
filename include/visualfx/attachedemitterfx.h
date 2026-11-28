@@ -1,5 +1,6 @@
 #ifndef VISUALFX_ATTACHEDEMITTERFX_H
 #define VISUALFX_ATTACHEDEMITTERFX_H
+#pragma interface
 
 // cAttachedEmitterFX: a rider's attached particle emitters (the bolt-on / snow trail sprays that follow the rider's
 // bones). EA's source: d:/ssx/code/source/visualfx/attachedemitterfx.cpp (preview assert path). The class name: the
@@ -9,11 +10,13 @@
 // Size 0xA8: [R] the cRider ctor does cAttachedEmitterFX_cAttachedEmitterFX(cMemMan_alloc(168, "AttachedEmitterFX"), self) and stores the
 // result in cRider::mAttachedEmitterFX; the front-end rider builds one with cAttachedEmitterFX_cAttachedEmitterFX1 (src/seg/seg_1F1548.cpp).
 // No base class with data; the vptr sits at the end (0xA4): vtable cAttachedEmitterFX_vtbl (slot 1 the dtor
-// cAttachedEmitterFX__cAttachedEmitterFX). Methods: cAttachedEmitterFX_cAttachedEmitterFX / cAttachedEmitterFX_cAttachedEmitterFX1 (ctors), cAttachedEmitterFX_init (shared set-up),
-// cAttachedEmitterFX_clearDisableSnowTrailSpray, cAttachedEmitterFX__cAttachedEmitterFX, cAttachedEmitterFX_ShouldDisableSnowTrailSpray.
-// A FLAT layout, like main/game.h. The data members' names are ours (from their uses; no On Tour class).
+// _$_18cAttachedEmitterFX). Methods: cAttachedEmitterFX_cAttachedEmitterFX / cAttachedEmitterFX_cAttachedEmitterFX1 (ctors), cAttachedEmitterFX_init (shared set-up),
+// cAttachedEmitterFX_clearDisableSnowTrailSpray, _$_18cAttachedEmitterFX, cAttachedEmitterFX_ShouldDisableSnowTrailSpray.
+// A real C++ class (`#pragma interface`; the equate after it binds g++'s vtable name to the retail table). The data
+// members' names are ours (from their uses; no On Tour class).
 
 #include "layout.h"
+#include "bx/memman.h"          // __builtin_delete (the destructor's delete)
 
 struct cRider;
 struct cFERider;
@@ -38,7 +41,11 @@ struct cAttachedEmitterFX {
     int mDisableSnowTrailSpray;     // 0x0A0 [U] cAttachedEmitterFX_ShouldDisableSnowTrailSpray returns it;
                                     //       cAttachedEmitterFX_clearDisableSnowTrailSpray clears it; cAttachedEmitterFX_update sets it while an emitter
                                     //       sits on attach point 25 (name ours)
-    void** mVtbl;                   // 0x0A4 [R] cAttachedEmitterFX_vtbl (both ctors and the dtor store it)
+    // vptr at 0x0A4: [R] cAttachedEmitterFX_vtbl (both ctors and the dtor store it)
+
+    cAttachedEmitterFX(cRider* rider) __asm__("cAttachedEmitterFX_cAttachedEmitterFX");
+    cAttachedEmitterFX(cFERider* feRider) __asm__("cAttachedEmitterFX_cAttachedEmitterFX1");
+    virtual ~cAttachedEmitterFX();
 
     // Methods bound to their retail symbols by asm labels.
     int ShouldDisableSnowTrailSpray() __asm__("cAttachedEmitterFX_ShouldDisableSnowTrailSpray");
@@ -60,7 +67,7 @@ CHECK_OFFSET(cAttachedEmitterFX, mModel, 0x094);
 CHECK_OFFSET(cAttachedEmitterFX, mRider, 0x098);
 CHECK_OFFSET(cAttachedEmitterFX, mFERider, 0x09C);
 CHECK_OFFSET(cAttachedEmitterFX, mDisableSnowTrailSpray, 0x0A0);
-CHECK_OFFSET(cAttachedEmitterFX, mVtbl, 0x0A4);
 CHECK_SIZE(cAttachedEmitterFX, 0xA8);
+__asm__("_vt$18cAttachedEmitterFX = cAttachedEmitterFX_vtbl");
 
 #endif /* VISUALFX_ATTACHEDEMITTERFX_H */

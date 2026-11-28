@@ -1,5 +1,6 @@
 #ifndef VISUALFX_LENSFX_H
 #define VISUALFX_LENSFX_H
+#pragma interface
 
 // The lens-flare effects: cLensFxMan (the manager), its per-view light halos (cLightHalo : cHalo) and per-view sun
 // (cSunHalo : cHalo), and the view description they are processed against (tViewInfo). EA's source:
@@ -10,7 +11,9 @@
 // visualfx/lensfx.
 //
 // Retail diverges from On Tour (a later game, single view, larger cHalo): retail keeps one halo list and one sun per
-// view, so mNumHalo, mLightHalo and mSunHalo each gain a leading [2] (view) dimension, cHalo is 0x30 (no mVisTestID /
+// view, so mNumHalo, mLightHalo and mSunHalo each gain leading [1][2] (bank, view) dimensions (the bank: the
+// constructor's member-array loops have one level more than the view arrays, and SampleLens reads bank 1 as the
+// previous one), cHalo is 0x30 (no mVisTestID /
 // mNumPixels), and tSunLens is 0x1C (its tARGB is only 4-aligned). Every field below is placed by retail code; On Tour
 // supplies the names where the retail role is the same.
 //
@@ -23,11 +26,11 @@
 //       data starts at 0x64A0 (cPS2LensFxMan_sampleZBuffer's first packet); 16-aligned, so the size is 0x64A0.
 // Bases: none for cHalo and cLensFxMan; cLightHalo and cSunHalo derive from cHalo (On Tour; [R] cSunHalo::cSunHalo
 // runs cHalo_cHalo on +0x0). cLensFxMan is the first class with virtuals in its chain, so g++ 2.95 puts the vptr
-// after its data: cLensFxMan_vtbl (0x004886B0, 4 slots: 1 dtor cLensFxMan__cLensFxMan, 2 beginDrawFrame,
+// after its data: cLensFxMan_vtbl (0x004886B0, 4 slots: 1 dtor _$_10cLensFxMan, 2 beginDrawFrame,
 // 3 endDrawFrame, 4 sampleZBuffer = __pure_virtual); cPS2LensFxMan_vtbl (0x00487F00) fills slot 4.
 // The static bool cLensFxMan::mbDrawSun is the global cLensFxMan_mbDrawSun (not a member).
 //
-// A FLAT layout, like main/game.h: every field at its retail offset, no C++ inheritance or virtuals yet.
+// Real C++ classes (`#pragma interface`; the equate after cLensFxMan binds g++'s vtable name to the retail table).
 // Evidence tags:
 //   [R] retail constructors / destructor and allocation size (cMemMan_alloc(0x6820, "LensFX") in
 //       cLensFxMan_construct, for the PS2 subclass);
@@ -40,6 +43,7 @@
 #include "layout.h"
 #include "bx/math3d.h"
 #include "render/2drender.h"
+#include "bx/memman.h"          // __builtin_delete (the destructors' delete)
 
 // A world light halo (On Tour struct tHaloRecord : tHaloRecord_PSP : _tPSPHalo, 0x68; cHalo::mpHalo points at one).
 // Retail's record is more compact than the PSP one (no intensity / direction pads) and keeps one occlusion value per
@@ -129,17 +133,9 @@ CHECK_OFFSET(cHalo, mbOnScreen, 0x02C);
 CHECK_OFFSET(cHalo, mbRequestZSample, 0x02E);
 CHECK_SIZE(cHalo, 0x30);
 
-// A world light's halo (On Tour cLightHalo : cHalo, no data of its own; methods Render / Process). Same layout as
-// cHalo, written out flat.
-struct cLightHalo {
-    // --- cHalo
-    tRect mZRect;                   // 0x000 [O] (see cHalo)
-    tRect mZSRect;                  // 0x010 [O]
-    tHaloRecord* mpHalo;            // 0x020 [O]
-    float mZDist;                   // 0x024 [O]
-    float mAngle;                   // 0x028 [O]
-    unsigned short mbOnScreen;      // 0x02C [O]
-    unsigned short mbRequestZSample; // 0x02E [O]
+// A world light's halo (On Tour cLightHalo : cHalo, no data of its own; methods Render / Process).
+struct cLightHalo : cHalo {
+    // inherited from cHalo (0x00-0x2F): mZRect, mZSRect, mpHalo, mZDist, mAngle, mbOnScreen, mbRequestZSample
     // --- cLightHalo (no data)
 
     // Methods bound to their retail symbols by asm labels.
@@ -147,13 +143,6 @@ struct cLightHalo {
     void Process(tViewInfo* viewInfo) __asm__("cLightHalo_Process");
 };
 
-CHECK_OFFSET(cLightHalo, mZRect, 0x000);
-CHECK_OFFSET(cLightHalo, mZSRect, 0x010);
-CHECK_OFFSET(cLightHalo, mpHalo, 0x020);
-CHECK_OFFSET(cLightHalo, mZDist, 0x024);
-CHECK_OFFSET(cLightHalo, mAngle, 0x028);
-CHECK_OFFSET(cLightHalo, mbOnScreen, 0x02C);
-CHECK_OFFSET(cLightHalo, mbRequestZSample, 0x02E);
 CHECK_SIZE(cLightHalo, 0x30);
 
 // One element of the sun's lens flare (On Tour tSunLens, 0x20 with a 16-aligned tARGB; retail 0x1C).
@@ -173,16 +162,11 @@ CHECK_OFFSET(tSunLens, mColor, 0x00C);
 CHECK_SIZE(tSunLens, 0x1C);
 
 // The sun's halo and lens flare for one view (On Tour cSunHalo : cHalo, 0x260; retail 0x210).
-struct cSunHalo {
-    // --- cHalo (0x30)
-    tRect mZRect;                   // 0x000 [O]; [U] cSunHalo_Process: the 16 x 16 square around the sun
-    tRect mZSRect;                  // 0x010 [O]; [U] Process: a copy clamped inside the view
-    tHaloRecord* mpHalo;            // 0x020 [O]; not used by the sun's code
-    float mZDist;                   // 0x024 [O]; [U] Process stores the projected depth
-    float mAngle;                   // 0x028 [O]; not used by the sun's code
-    unsigned short mbOnScreen;      // 0x02C [O]; [R] ctor zeroes; [U] Process sets/clears; Render skips without it
-    unsigned short mbRequestZSample; // 0x02E [O]; [R] ctor zeroes; [U] Process sets/clears; SampleLens samples by it
-    // --- cSunHalo
+struct cSunHalo : cHalo {
+    // inherited from cHalo (0x00-0x2F): mZRect ([U] cSunHalo_Process: the 16 x 16 square around the sun), mZSRect
+    // ([U] Process: a copy clamped inside the view), mpHalo (not used by the sun's code), mZDist ([U] Process stores
+    // the projected depth), mAngle (unused), mbOnScreen ([R] ctor zeroes; [U] Process sets / clears; Render skips
+    // without it), mbRequestZSample ([R] ctor zeroes; [U] Process sets / clears; SampleLens samples by it)
     tSunLens mSunLens[16];          // 0x030 [O]; [U] InitLens fills entries 0..8; RenderLens draws mNumLens of them
     t4Vector mScreenPosition;       // 0x1F0 [O]; [U] Process stores GrMan slot 92's projection (sq); Render and
                                     //       RenderLens read x, y
@@ -200,13 +184,6 @@ struct cSunHalo {
     cSunHalo();
 };
 
-CHECK_OFFSET(cSunHalo, mZRect, 0x000);
-CHECK_OFFSET(cSunHalo, mZSRect, 0x010);
-CHECK_OFFSET(cSunHalo, mpHalo, 0x020);
-CHECK_OFFSET(cSunHalo, mZDist, 0x024);
-CHECK_OFFSET(cSunHalo, mAngle, 0x028);
-CHECK_OFFSET(cSunHalo, mbOnScreen, 0x02C);
-CHECK_OFFSET(cSunHalo, mbRequestZSample, 0x02E);
 CHECK_OFFSET(cSunHalo, mSunLens, 0x030);
 CHECK_OFFSET(cSunHalo, mScreenPosition, 0x1F0);
 CHECK_OFFSET(cSunHalo, mNumLens, 0x200);
@@ -219,25 +196,40 @@ CHECK_SIZE(cSunHalo, 0x210);
 struct cLensFxMan {
     tViewInfo mViewInfo;            // 0x000 [O]; [U] cLensFxMan_ProcessLens fills it; cSunHalo_Process /
                                     //       cLightHalo_Process get &mViewInfo
-    int mNumHalo[2];                // 0x060 [O] (one per view in retail); [R] ctor zeroes both; [U] Reset(view) zeroes,
-                                    //       AddHalo counts up, ProcessLens / DrawLens / SampleLens loop over it
-    cLightHalo mLightHalo[2][256];  // 0x068 [O] (per view in retail); [R] ctor runs cHalo_cHalo on each (0x30 stride,
-                                    //       0x3000 per view); [U] AddHalo fills [view][mNumHalo[view]]
+    int mNumHalo[1][2];             // 0x060 [O] ([bank][view] in retail); [R] ctor zeroes both; [U] Reset(view)
+                                    //       zeroes, AddHalo counts up, ProcessLens / DrawLens / SampleLens loop over it
+    cLightHalo mLightHalo[1][2][256]; // 0x068 [O] ([bank][view] in retail); [R] ctor runs cHalo_cHalo on each (3
+                                    //       loop levels: 0x6000 / 0x3000 / 0x30 strides); [U] AddHalo fills
+                                    //       [0][view][mNumHalo[0][view]]
     char unk_6068[0x8];             // 0x6068 padding (cSunHalo is 16-aligned)
-    cSunHalo mSunHalo[2];           // 0x6070 [O] (per view in retail); [R] ctor runs cSunHalo::cSunHalo on both;
-                                    //       [U] ProcessLens / DrawLens / SampleLens use [view]
+    cSunHalo mSunHalo[1][2];        // 0x6070 [O] ([bank][view] in retail); [R] ctor runs cSunHalo::cSunHalo on both (2
+                                    //       loop levels: 0x420 / 0x210); [U] ProcessLens / DrawLens / SampleLens use
+                                    //       [0][view]
     int mNumViews;                  // 0x6490 [O]; [P] SetNumViews (sw); [U] SampleLens's view loop bound
     int mbLocked;                   // 0x6494 [O] (bool, a word in retail); [P] Lock(bool) (sw); [R] ctor sets 1;
                                     //       [U] SampleLens does nothing while set; cGame_renderLightHalos sets it
                                     //       around its halo update
     int unk_6498;                   // 0x6498 placed by the vptr at 0x649C; no retail access (On Tour's next member
                                     //       after mbLocked is int mTexID)
-    void** mVtbl;                   // 0x649C [R] cLensFxMan_vtbl (ctor, dtor), cPS2LensFxMan_vtbl (PS2 ctor, dtor);
-                                    //       [U] DrawLens calls slots 2 / 3, SampleLens slot 4; [P] same offset
+    // vptr at 0x649C: [R] cLensFxMan_vtbl (ctor, dtor), cPS2LensFxMan_vtbl (PS2 ctor, dtor); [U] DrawLens calls
+    // slots 2 / 3, SampleLens slot 4; [P] same offset
+
+    cLensFxMan() __asm__("cLensFxMan_cLensFxMan");
+
+    // The virtuals, in retail slot order (cLensFxMan_vtbl).
+    virtual ~cLensFxMan();
+    virtual void beginDrawFrame() __asm__("cLensFxMan_beginDrawFrame");
+    virtual void endDrawFrame() __asm__("cLensFxMan_endDrawFrame");
+    // Slot 4 (__pure_virtual here; cPS2LensFxMan_sampleZBuffer): samples @p halo's depth area; nonzero with the
+    // visible fraction in *visibility, 0 when no sample is ready.
+    virtual int sampleZBuffer(cHalo* halo, float* visibility) = 0;
 
     // Methods bound to their retail symbols by asm labels.
     void Reset(int i) __asm__("cLensFxMan_Reset__FPvi");
-    void AddLightHalos(int* vals, int count, int ignored, int i) __asm__("cLensFxMan_AddLightHalos");
+    void AddHalo(tHaloRecord* haloRecord, int i) __asm__("cLensFxMan_AddHalo");
+    // The graphics manager's per-frame lens callback (registered by the ctor with the manager as its parameter).
+    static void _drawFrameCallBack(void* data) __asm__("cLensFxMan__drawFrameCallBack__FPv");
+    void AddLightHalos(tHaloRecord** halos, int count, int ignored, int i) __asm__("cLensFxMan_AddLightHalos");
     void render(int i) __asm__("cLensFxMan_render");
     void ProcessLens(int idx) __asm__("cLensFxMan_ProcessLens");
     void SetNumViews(int numViews) __asm__("cLensFxMan_SetNumViews");
@@ -252,7 +244,7 @@ CHECK_OFFSET(cLensFxMan, mSunHalo, 0x6070);
 CHECK_OFFSET(cLensFxMan, mNumViews, 0x6490);
 CHECK_OFFSET(cLensFxMan, mbLocked, 0x6494);
 CHECK_OFFSET(cLensFxMan, unk_6498, 0x6498);
-CHECK_OFFSET(cLensFxMan, mVtbl, 0x649C);
 CHECK_SIZE(cLensFxMan, 0x64A0);
+__asm__("_vt$10cLensFxMan = cLensFxMan_vtbl");
 
 #endif /* VISUALFX_LENSFX_H */

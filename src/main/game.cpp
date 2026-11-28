@@ -81,22 +81,8 @@ struct sMat_C1B0 {
     float m[4][4];
 };
 
-struct sVEm_C1B0 { short delta; short index; sMat_C1B0* (*fn)(void*); };
-struct sVEf_C1B0 { short delta; short index; float (*fn)(void*); };
-struct sVEv_C1B0 { short delta; short index; void (*fn)(void*); };
-
-struct sRCtx_C1B0 {
-    char pad0[0x10D8];
-    sVEm_C1B0* vt;      // 0x10D8
-};
-
-struct sCamObj_C1B0 {
-    char pad0[4];
-    sVEf_C1B0* vt;      // 0x4
-};
-
 struct sRenderCam_C1B0 {
-    sCamObj_C1B0* cam;  // 0x0
+    cBezierMan* cam;    // 0x0
     char pad4[0xC];
     sVec_C1B0 pos;      // 0x10
     float k;            // 0x20
@@ -144,15 +130,15 @@ sRenderCam_C1B0* patchLodContext_begin_impl(sRenderCam_C1B0* self) __asm__("patc
  *
  * Stores cBezierMan_TheBezierMan at +0x0; computes the eye position (+0x10) from GrMan's view matrix (vtable slot 35):
  * the negated translation row, multiplied by the matrix, with w = 1. Sets the level range n = 1 (+0x28) and f = 3
- * (+0x2C), reads two distances from the bezier manager (vtable slots 8 and 9), and stores k (+0x20) and c (+0x24) so
- * that c + k * d maps a summed squared distance d of 2 * near^2 to f and 2 * far^2 to n. Finally calls slot 17 of the
- * bezier manager.
+ * (+0x2C), reads two distances from the bezier manager (GetNearLOD / GetFarLOD), and stores k (+0x20) and c (+0x24)
+ * so that c + k * d maps a summed squared distance d of 2 * near^2 to f and 2 * far^2 to n. Finally calls the bezier
+ * manager's ClearPatches.
  *
  * @return @p self
  */
 sRenderCam_C1B0* patchLodContext_begin_impl(sRenderCam_C1B0* self)
 {
-    self->cam = (sCamObj_C1B0*)cBezierMan_TheBezierMan;
+    self->cam = cBezierMan_TheBezierMan;
     self->pos = Scale_C1B0(sVec_C1B0(*(sVec_C1B0*)viewMat_C1B0()->m[3]), -1.0f);
     sMat_C1B0* viewMatrix = viewMat_C1B0();
     self->pos = sVec_C1B0(self->pos.x * viewMatrix->m[0][0] + self->pos.y * viewMatrix->m[0][1] + self->pos.z * viewMatrix->m[0][2] + self->pos.w * viewMatrix->m[0][3],
@@ -162,16 +148,13 @@ sRenderCam_C1B0* patchLodContext_begin_impl(sRenderCam_C1B0* self)
     self->n = 1.0f;
     self->f = 3.0f;
     self->pos.w = 1.0f;
-    sCamObj_C1B0* bezierMan = self->cam;
-    float nearLod = bezierMan->vt[8].fn(vthis(bezierMan, bezierMan->vt[8]));
-    bezierMan = self->cam;
-    float farLod = bezierMan->vt[9].fn(vthis(bezierMan, bezierMan->vt[9]));
+    float nearLod = self->cam->GetNearLOD();
+    float farLod = self->cam->GetFarLOD();
     nearLod = nearLod * nearLod * 2.0f;
     farLod = farLod * farLod * 2.0f;
     self->k = (self->n - self->f) / (farLod - nearLod);
     self->c = self->f - self->k * nearLod;
-    bezierMan = self->cam;
-    ((sVEv_C1B0*)bezierMan->vt)[17].fn(vthis(bezierMan, bezierMan->vt[17]));
+    self->cam->ClearPatches();
     return self;
 }
 #endif
@@ -182,7 +165,7 @@ INCLUDE_ASM("main/game", patchLodContext_end);
 void operator_delete(int* ptr);
 
 /**
- * Ends a patch-render context: calls slot 18 of its bezier manager (+0x0), then frees the context when bit 0
+ * Ends a patch-render context: calls DrawPatches on its bezier manager (+0x0), then frees the context when bit 0
  * of @p flags is set.
  *
  * cGame_renderPatches calls it with flags 2 on its stack context after drawing.
@@ -191,9 +174,8 @@ void operator_delete(int* ptr);
  */
 extern "C" void patchLodContext_end(void* self, int flags)
 {
-    cPS2BezierMan* obj = (cPS2BezierMan*)(*(void**)self);
-    sVEntry<void(void*)>* vt = (sVEntry<void (void*)>*)obj->mVtbl;
-    vt[18].fn(vthis(obj, vt[18]));
+    cBezierMan* bezierMan = *(cBezierMan**)self;
+    bezierMan->DrawPatches();
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -207,13 +189,8 @@ INCLUDE_ASM("main/game", patchLodContext_submitPatch);
 // conflict with the stack stores of ids[], so the scheduler places the ids[0] store before them as retail does.
 extern const unsigned char D_004A2A10[4];
 
-struct sVEp_C410 { short delta; short index; void (*fn)(void*, void*, unsigned char*, int*, int); };
-struct sCamObj_C410 {
-    char pad0[4];
-    sVEp_C410* vt;      // 0x4
-};
 struct sRenderCam_C410 {
-    sCamObj_C410* cam;  // 0x0
+    cBezierMan* cam;    // 0x0
     char pad4[0xC];
     float px, py, pz, pw;   // 0x10
     float k;            // 0x20
@@ -250,8 +227,9 @@ extern "C" void patchLodContext_submitPatch_impl(void* vctx, sPatch_C410* patch,
  *
  * Takes the squared distances from the context's eye position to the patch's four corners (+0x170, 12 bytes each), sums
  * them per edge (corners 0-1, 2-3, 0-2, 1-3), maps each sum to c + k * sum clamped to [n, f] (the values patchLodContext_begin
- * set up), and converts each level to a byte through the table D_004A2A10 ({4, 4, 6, 8}). Then calls slot 21 of the
- * context's bezier manager with the patch, the four bytes, the patch's two ids (+0x1A0, +0x1A2, as ints) and @p flag.
+ * set up), and converts each level to a byte through the table D_004A2A10 ({4, 4, 6, 8}). Then calls the 4-argument
+ * AddPatch of the context's bezier manager with the patch, the four bytes, the patch's two ids (+0x1A0, +0x1A2, as
+ * ints) and @p flag.
  * cGame_renderPatches calls it for each patch of its two lists, with flag 0 and 1.
  *
  * @param vctx  the patch-render context (patchLodContext_begin)
@@ -300,8 +278,7 @@ void patchLodContext_submitPatch_impl(void* vctx, sPatch_C410* patch, int flag)
     fog[3] = detail13;
     ids[0] = patch->id0;
     ids[1] = patch->id1;
-    sCamObj_C410* bezierMan = ctx->cam;
-    bezierMan->vt[21].fn(vthis(bezierMan, bezierMan->vt[21]), patch, fog, ids, flag);
+    ctx->cam->AddPatch((tPatchRecord*)patch, fog, ids, flag);
 }
 #endif
 
@@ -317,7 +294,8 @@ extern "C" void patchLodContext_end(void* self, int flags);
  * Draws the visible terrain patches of the frustum query (two lists, passes 0 and 1), then flushes the patch
  * batch.
  *
- * With no second view (ViewMan + 0x14 is 0) it also calls slot 5 of cBezierMan_TheBezierMan before the flush.
+ * With no second view (ViewMan + 0x14 is 0) it also calls cBezierMan_TheBezierMan's UpdatePatchesCache before the
+ * flush.
  *
  * @param world  the frustum query results (On Tour const FrustumIntersector& fi)
  */
@@ -336,9 +314,7 @@ void cGame::renderPatches(FrustumIntersector* world)
         patchLodContext_submitPatch(ctx, items[i], 1);
     }
     if ((int)ViewMan->m_uiCurrentView == 0) {
-        cPS2BezierMan* obj = (cPS2BezierMan*)cBezierMan_TheBezierMan;
-        sVEntry<void(void*)>* vt = (sVEntry<void (void*)>*)obj->mVtbl;
-        vt[5].fn(vthis(obj, vt[5]));
+        cBezierMan_TheBezierMan->UpdatePatchesCache();
     }
     patchLodContext_end(ctx, 2);
 }

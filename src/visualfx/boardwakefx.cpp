@@ -3811,76 +3811,30 @@ void cLightHalo::Process(tViewInfo* viewInfo)
 INCLUDE_ASM("visualfx/boardwakefx", cLensFxMan_cLensFxMan);
 #ifdef SKIP_ASM
 
-extern void* cLensFxMan_vtbl[];
 extern char* cGraphicsMan_TheGraphicsMan_boardwakefx __asm__("cGraphicsMan_TheGraphicsMan");
 extern int cLensFxMan_mbDrawSun;
-void* cHalo_cHalo(void* self);
-void cLensFxMan__drawFrameCallBack(void* self);
-extern "C" void __8cSunHalo(void* self);
 
 /**
  * Constructs the lens effects manager base: its element arrays, then registers its callback with the graphics
  * manager.
  *
- * It builds the 2 x 256 halos mLightHalo (cHalo_cHalo) and the two suns mSunHalo (cSunHalo::cSunHalo), sets
- * mbLocked to 1 and clears both views' mNumHalo. It then passes cLensFxMan__drawFrameCallBack
+ * g++ builds the 2 x 256 halos mLightHalo (cHalo_cHalo) and the two suns mSunHalo (cSunHalo::cSunHalo); it sets
+ * mbLocked to 1 and clears both views' mNumHalo. It then passes _drawFrameCallBack
  * and itself to graphics manager slot 117 and sets cLensFxMan_mbDrawSun. The PS2 version's constructor
  * (cPS2LensFxMan_cPS2LensFxMan) calls this.
- *
- * @return self
  */
-// PORT: hand-written g++ 2.95 member-array construction loops (vptr at 0x649C).
-extern "C" void* cLensFxMan_cLensFxMan(cLensFxMan* self)
+cLensFxMan::cLensFxMan()
 {
-    self->mVtbl = cLensFxMan_vtbl;
+    mbLocked = 1;
     {
-        char* rowPtr = (char*)&self->mLightHalo[0];
-        int rowsLeft = 0;
-        do {
-            char* colPtr = rowPtr;
-            int colsLeft = 1;
-            do {
-                char* elemPtr = colPtr;
-                int elemsLeft = 0xFF;
-                do {
-                    cHalo_cHalo(elemPtr);
-                    elemPtr += 0x30;
-                } while (--elemsLeft != -1);
-                colPtr += 0x3000;
-            } while (--colsLeft != -1);
-            rowPtr += 0x6000;
-        } while (--rowsLeft != -1);
-    }
-    {
-        char* rowPtr = (char*)&self->mSunHalo[0];
-        int rowsLeft = 0;
-        do {
-            char* colPtr = rowPtr;
-            int colsLeft = 1;
-            do {
-                __8cSunHalo(colPtr);
-                colPtr += 0x210;
-            } while (--colsLeft != -1);
-            rowPtr += 0x420;
-        } while (--rowsLeft != -1);
-    }
-    self->mbLocked = 1;
-    {
-        // both views' halo counts, cleared a pair at a time (retail's one-pass loop keeps two strided stores)
-        int* firstViewCount = &self->mNumHalo[0];
-        int* secondViewCount = &self->mNumHalo[1];
-        int i;
-        for (i = 0; i < 1; i++) {
-            firstViewCount[i * 2] = 0;
-            secondViewCount[i * 2] = 0;
+        // both views' halo counts in each bank
+        for (int bank = 0; bank < 1; bank++) {
+            mNumHalo[bank][0] = 0;
+            mNumHalo[bank][1] = 0;
         }
     }
-    {
-        cPS2GraphicsMan* obj = cGraphicsMan_TheGraphicsMan;
-        obj->SetLensFXCallBack((void*)cLensFxMan__drawFrameCallBack, (void*)self);
-    }
+    cGraphicsMan_TheGraphicsMan->SetLensFXCallBack((void*)_drawFrameCallBack, (void*)this);
     cLensFxMan_mbDrawSun = 1;
-    return ((void*)self);
 }
 #endif
 
@@ -3896,96 +3850,69 @@ INCLUDE_ASM("visualfx/boardwakefx", cLensFxMan_Reset__FPvi);
  */
 void cLensFxMan::Reset(int i)
 {
-    mNumHalo[i] = 0;
+    mNumHalo[0][i] = 0;
 }
 #endif
 
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cLensFxMan_AddHalo);
 #ifdef SKIP_ASM
-struct sWakePoint {
-    int a;
-    int pad04;
-    int c;
-    short d;
-    short e;
-    char pad10[0x20];
-};
-
-struct sWakeFx {
-    char pad00[0x60];
-    int counts[10];
-    sWakePoint points[1][256];
-};
-
 /**
  * Adds a halo record to the lens manager's list for one view.
  *
- * Writes the next 0x30-byte halo of view @p i (count at +0x60 + 4 * @p i): its record (+0x20) is @p haloRecord and the on-screen
- * and sample flags and the word at +0x28 are cleared; then the count goes up. There is no bound check against the 256
- * slots. cLensFxMan_AddLightHalos calls it for each record.
+ * Writes the next halo of view @p i (mLightHalo[0][i][mNumHalo[0][i]]): its record is @p haloRecord, and the
+ * on-screen and sample flags and mAngle are cleared; then the count goes up. There is no bound check against the 256
+ * slots. AddLightHalos calls it for each record.
  *
  * @param haloRecord  the halo record
  * @param i  the view index
  */
-extern "C" void cLensFxMan_AddHalo(sWakeFx* self, int haloRecord, int i)
+void cLensFxMan::AddHalo(tHaloRecord* haloRecord, int i)
 {
-    int n = self->counts[i];
-    self->points[i][n].a = haloRecord;
-    self->points[i][n].d = 0;
-    self->points[i][n].e = 0;
-    self->points[i][n].c = 0;
-    self->counts[i]++;
+    int n = mNumHalo[0][i];
+    mLightHalo[0][i][n].mpHalo = haloRecord;
+    mLightHalo[0][i][n].mbOnScreen = 0;
+    mLightHalo[0][i][n].mbRequestZSample = 0;
+    mLightHalo[0][i][n].mAngle = 0;
+    mNumHalo[0][i]++;
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/boardwakefx", cLensFxMan_AddLightHalos);
 #ifdef SKIP_ASM
-extern "C" void cLensFxMan_AddHalo(sWakeFx* self, int v, int i);
-
 /**
- * Adds an array of halo records to the lens manager's list for one view (cLensFxMan_AddHalo for each).
+ * Adds an array of halo records to the lens manager's list for one view (AddHalo for each).
  *
  * cGame_renderLightHalos calls it twice, with clip codes 0 and 2.
  *
- * @param vals  the halo records
+ * @param halos  the halo records
  * @param count  number of records
  * @param ignored  the clip code, unused
  * @param i  the view index
  */
-void cLensFxMan::AddLightHalos(int* vals, int count, int ignored, int i)
+void cLensFxMan::AddLightHalos(tHaloRecord** halos, int count, int ignored, int i)
 {
     int n;
     for (n = 0; n < count; n++) {
-        cLensFxMan_AddHalo(((sWakeFx*)this), vals[n], i);
+        AddHalo(halos[n], i);
     }
 }
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/boardwakefx", cLensFxMan__cLensFxMan);
+INCLUDE_ASM("visualfx/boardwakefx", _$_10cLensFxMan);
 #ifdef SKIP_ASM
-extern void* cLensFxMan_vtbl[];
-extern char* cGraphicsMan_TheGraphicsMan_boardwakefx __asm__("cGraphicsMan_TheGraphicsMan");
 extern int cLensFxMan_mbDrawSun;
-void operator_delete(int* p);
 
 /**
  * Destroys the lens effects manager: unregisters its graphics-manager callback (GrMan slot 117 with 0, 0), clears
- * cLensFxMan_mbDrawSun and frees the object when bit 0 of @p flags is set.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * cLensFxMan_mbDrawSun (g++ frees the object when bit 0 of its flags is set).
  */
-extern "C" void cLensFxMan__cLensFxMan(cLensFxMan* self, int flags)
+cLensFxMan::~cLensFxMan()
 {
-    cPS2GraphicsMan* obj = cGraphicsMan_TheGraphicsMan;
-    self->mVtbl = cLensFxMan_vtbl;
-    obj->SetLensFXCallBack(0, (void*)(0));
+    cGraphicsMan_TheGraphicsMan->SetLensFXCallBack(0, (void*)(0));
     cLensFxMan_mbDrawSun = 0;
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
 }
 #endif
 
@@ -4018,11 +3945,12 @@ INCLUDE_ASM("visualfx/boardwakefx", cLensFxMan__drawFrameCallBack__FPv);
  * Frame callback of the lens manager: runs cLensFxMan_SampleLens (the visibility sampling) on it.
  *
  * cLensFxMan_cLensFxMan registers it with the graphics manager, passing the manager as the parameter.
+ *
+ * @param data  the lens manager (the callback's registered parameter)
  */
-void cLensFxMan__drawFrameCallBack(void* vself)
+void cLensFxMan::_drawFrameCallBack(void* data)
 {
-    cLensFxMan* self = (cLensFxMan*)vself;
-    cLensFxMan_SampleLens((cLensFxMan*)self);
+    cLensFxMan_SampleLens((cLensFxMan*)data);
 }
 #endif
 
@@ -4172,16 +4100,16 @@ void cLensFxMan::ProcessLens(int idx)
     {
         ctx->GetViewportPerspective(self->mViewInfo.mFOV, self->mViewInfo.mZNear, self->mViewInfo.mZFar);
     }
-    cSunHalo* suns = self->mSunHalo;
+    cSunHalo* suns = self->mSunHalo[0];
     cSunHalo_Process(&suns[idx], self, idx);
-    if (i < self->mNumHalo[idx]) {
-        cLightHalo (*viewHalos)[256] = self->mLightHalo;
+    if (i < self->mNumHalo[0][idx]) {
+        cLightHalo (*viewHalos)[256] = self->mLightHalo[0];
         cLightHalo* halo = viewHalos[idx];
         do {
             halo->Process(&self->mViewInfo);
             i++;
             halo++;
-        } while (i < self->mNumHalo[idx]);
+        } while (i < self->mNumHalo[0][idx]);
     }
 }
 #endif
@@ -4282,7 +4210,7 @@ static inline void setB5_3578(sWakeRCtx* c, int v) { c->top->b5 = v; }
  * Pushes the graphics manager's draw-state stack, resets the new top to sDrawState_s_defaultDrawState and changes a few
  * of its blend, depth and test bit fields.
  */
-extern "C" void cLensFxMan_beginDrawFrame(void)
+void cLensFxMan::beginDrawFrame()
 {
     sWakeRCtx* ctx = (sWakeRCtx*)cGraphicsMan_TheGraphicsMan_boardwakefx;
     ctx->top[1] = ctx->top[0];
@@ -4306,7 +4234,7 @@ extern char* GrMan_boardwakefx __asm__("GrMan");
  *
  * Pops one 0x14-byte entry off the draw-state stack (GrMan->m_pCurrentDrawState).
  */
-extern "C" void cLensFxMan_endDrawFrame(void)
+void cLensFxMan::endDrawFrame()
 {
     GrMan->m_pCurrentDrawState--;
 }

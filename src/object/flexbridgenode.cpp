@@ -97,21 +97,10 @@ static inline void gridVecAdd(sGridV4& d, const sGridV4& a, const sGridV4& b)
         : "memory");
 }
 
-struct sGridVEntryV {
-    short delta;
-    short index;
-    void (*fn)(...);
-};
-
 struct sGridDef {
     char pad_0x00[0x60];
     sGridV3 min;    // 0x60
     sGridV3 max;    // 0x6C
-};
-
-struct sGridMesh {
-    char pad_0x00[0x4];
-    sGridVEntryV* vt;
 };
 
 struct sFlexGrid {
@@ -120,7 +109,7 @@ struct sFlexGrid {
     char pad_0x1C[0x50 - 0x1C];
     int count;            // 0x50
     char pad_0x54[0x78 - 0x54];
-    sGridMesh* mesh;      // 0x78
+    cGridMesh* mesh;      // 0x78
     sGridV4* pts[2];      // 0x7C: current/previous points
     unsigned char* idx;   // 0x84
     char pad_0x88[0x90 - 0x88];
@@ -143,7 +132,7 @@ extern "C" void cFlexBridgeNode_setupGrid(sFlexGrid* self)
     int n = self->count;
     int nverts = n * 2;
     int ntris = (n - 1) * 2;
-    self->mesh = (sGridMesh*)world->CreateGridMesh(n, 2, 0x20000000);
+    self->mesh = world->CreateGridMesh(n, 2, 0x20000000);
     sGridV4*& pts0 = self->pts[0];
     pts0 = new (str_BridgeVerts, 0x20000000, 0) sGridV4[nverts];
     sGridV4*& pts1 = self->pts[1];
@@ -171,8 +160,7 @@ extern "C" void cFlexBridgeNode_setupGrid(sFlexGrid* self)
         col[n + i].g = cols[2].g + (cols[3].g - cols[2].g) * floatIndex * inv;
         col[n + i].b = cols[2].b + (cols[3].b - cols[2].b) * floatIndex * inv;
     }
-    sGridVEntryV* meshVtEntry = &self->mesh->vt[6];
-    meshVtEntry->fn(vthis(self->mesh, *meshVtEntry), pos, col, uv);
+    self->mesh->Update((float*)pos, (float*)col, (float*)uv);
     if (uv != 0) {
         cMemMan_free(uv);
     }
@@ -1022,8 +1010,7 @@ void cFlexBridgeNode::updateGrid()
     self->BoundBox.MaxPoint = corner;
     tInstanceRecord* inst = self->Instance;
     nash_Nash_movenode_75D8(cObjectInterface_getNash(), 0, inst, box, &old);
-    sVEntry<void(...)>* vt = (sVEntry<void(...)>*)self->GridMesh->mVtbl;
-    vt[3].fn(vthis(self->GridMesh, vt[3]), pos);
+    self->GridMesh->Update((t3Vector*)pos);
 }
 #endif
 
@@ -1049,7 +1036,6 @@ static inline int IsLoaded_7B80(tInstanceRecord* m)
 typedef sVEntry<t4Matrix(void*)> tGetNetMatrixSlot;
 typedef sVEntry<int(void*, t4Vector*, t4Vector*, t4Matrix*)> tClipBoundBoxSlot;
 typedef sVEntry<void(void*, tInstanceRecord*, int, int, int)> tRenderModelSlot;
-typedef sVEntry<void(void*, const t4Matrix*, tMaterialBlockRecord*, void*)> tGridMeshRenderSlot;
 
 /**
  * Draws a flexible bridge: its strip mesh with the bridge's transform, or the instance model when there is no
@@ -1084,8 +1070,7 @@ void cFlexBridgeNode::render()
     state[1].m_bitGroups[1] = ((int)state[1].m_bitGroups[1] & ~0x7C) | (5 << 2);
     cGridMesh* renderer = GridMesh;
     if (renderer != 0) {
-        tGridMeshRenderSlot* hv = (tGridMeshRenderSlot*)renderer->mVtbl;
-        hv[7].fn(vthis(renderer, hv[7]), mtx, Instance->m_MaterialBlock, 0);
+        renderer->Render(mtx, Instance->m_MaterialBlock, 0);
     } else {
         tRenderModelSlot* ctxVtbl = (tRenderModelSlot*)VPTR_OF(cGraphicsMan, ctx);
         ctxVtbl[96].fn(vthis(ctx, ctxVtbl[96]), Instance, 0, 0, 0);

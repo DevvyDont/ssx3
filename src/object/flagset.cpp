@@ -60,16 +60,6 @@ static inline float randf_CM()
     return u.f - 1.0f;
 }
 
-struct sFsMeshVE_CM {
-    short delta;
-    short index;
-    void (*fn)(void*, sFsV3_CM*, sFsCol_CM*, sFsV2_CM*);
-};
-
-struct sFsMesh_CM {
-    int pad0;
-    sFsMeshVE_CM* vt;   // 0x4
-};
 
 
 /**
@@ -133,8 +123,7 @@ void cFlagSet::CreateMesh(tInstanceRecord* item)
     }
     sFsV3_CM verts[50];
     self->updateGrid((t3Vector*)verts);
-    sFsMesh_CM* flagMesh = ((sFsMesh_CM*)self->mGridMesh);
-    flagMesh->vt[6].fn(vthis(flagMesh, flagMesh->vt[6]), verts, col, uv);
+    self->mGridMesh->Update((float*)verts, (float*)col, (float*)uv);
 }
 #endif
 
@@ -212,10 +201,7 @@ void cFlagSet::update()
     if (cObjectInterface_getAITick() % 2 == self->mFrameToUpdateGrid) {
         sFsV3_CM verts[50];
         self->updateGrid(verts);
-        cGridMesh* gridMesh = self->mGridMesh;
-        sVEntry<void(void*, void*)>* vt = (sVEntry<void(void*, void*)>*)gridMesh->mVtbl;
-        sVEntry<void(void*, void*)>* setVertsSlot = &vt[3];
-        setVertsSlot->fn(vthis(gridMesh, *setVertsSlot), verts);
+        self->mGridMesh->Update((t3Vector*)verts);
     }
     if (0.001f < self->mFlagData.mUScrollRate || 0.001f < self->mFlagData.mVScrollRate) {
         self->mScrollU += self->mFlagData.mUScrollRate;
@@ -261,7 +247,6 @@ typedef sVEntry<t4Matrix(void*)> tNetMatrixSlot;
 typedef sVEntry<int(void*, t4Vector*, t4Vector*, t4Matrix*)> tClipBoundBoxSlot;
 typedef sVEntry<void(void*, tInstanceRecord*, int, int, int)> tRenderModelSlot;
 // The grid mesh's draw slot 7: (instance matrix, material block, texture matrix).
-typedef sVEntry<void(void*, void*, void*, t4Matrix*)> tGridMeshRenderSlot;
 
 
 static inline int IsLoaded_34B9B0(tInstanceRecord* m)
@@ -342,8 +327,7 @@ void cFlagSet::render()
             mat.row[3].y = mScrollV;
             cGridMesh* gridMesh = mGridMesh;
             if (gridMesh != 0) {
-                tGridMeshRenderSlot* hv = (tGridMeshRenderSlot*)gridMesh->mVtbl;
-                hv[7].fn(vthis(gridMesh, hv[7]), pos, instRecord->m_MaterialBlock, &mat);
+                gridMesh->Render((const t4Matrix*)pos, instRecord->m_MaterialBlock, &mat);
             } else {
                 tRenderModelSlot* drawSlot = (tRenderModelSlot*)VPTR_OF(cGraphicsMan, gm);
                 drawSlot[96].fn(vthis(gm, drawSlot[96]), instRecord, 0, 0, 0);
@@ -1323,16 +1307,6 @@ static inline sFsVec3_CF98 fsAdd_CF98(const t3Vector& a, const sFsVec4_CF98& b)
     return sFsVec3_CF98(a.x + b.x, a.y + b.y, a.z + b.z);
 }
 
-struct sFlagVEntry_CF98 {
-    short delta;
-    short index;
-    void (*fn)(void*, void*);
-};
-
-struct sFlagMesh_CF98 {
-    int pad0;
-    sFlagVEntry_CF98* vt;   // 0x4
-};
 
 
 /**
@@ -1347,7 +1321,7 @@ struct sFlagMesh_CF98 {
 void cFenceNode::updateGrid()
 {
     cFenceNode* self = this;
-    if (((sFlagMesh_CF98*)self->GridMesh) == 0) {
+    if (self->GridMesh == 0) {
         return;
     }
     float swing = self->Force * self->FenceData.Flexibility;
@@ -1370,9 +1344,7 @@ void cFenceNode::updateGrid()
             pts[i + 8] = static_cast<const sFsVec3_CF98&>(self->Verts[i + 8]); // the bottom row stays at rest
         }
     }
-    sFlagMesh_CF98* gridMesh = ((sFlagMesh_CF98*)self->GridMesh);
-    sFlagVEntry_CF98* setVertsSlot = &gridMesh->vt[3];
-    setVertsSlot->fn(vthis(gridMesh, *setVertsSlot), pts);
+    self->GridMesh->Update((t3Vector*)pts);
 }
 #endif
 
@@ -1403,16 +1375,6 @@ inline sFsV2_D1E8 operator+(const sFsV2_D1E8& a, const sFsV2_D1E8& b) { return s
 inline sFsV2_D1E8 operator-(const sFsV2_D1E8& a, const sFsV2_D1E8& b) { return sFsV2_D1E8(a.x - b.x, a.y - b.y); }
 inline sFsV2_D1E8 operator*(const sFsV2_D1E8& a, float s) { return sFsV2_D1E8(a.x * s, a.y * s); }
 
-struct sFsMeshVE_D1E8 {
-    short delta;
-    short index;
-    void (*fn)(void*, sFsV3_D1E8*, sFsCol_D1E8*, sFsV2_D1E8*);
-};
-
-struct sFsMesh_D1E8 {
-    int pad0;
-    sFsMeshVE_D1E8* vt;   // 0x4
-};
 
 
 /**
@@ -1454,8 +1416,7 @@ void cFenceNode::setupFence()
         col[i + 8].G = qcol[2].G + (qcol[3].G - qcol[2].G) * column * 0.1428571492433548f;
         col[i + 8].B = qcol[2].B + (qcol[3].B - qcol[2].B) * column * 0.1428571492433548f;
     }
-    sFsMesh_D1E8* gridMesh = ((sFsMesh_D1E8*)self->GridMesh);
-    gridMesh->vt[6].fn(vthis(gridMesh, gridMesh->vt[6]), pos, col, uv);
+    self->GridMesh->Update((float*)pos, (float*)col, (float*)uv);
     self->updateGrid();
 }
 #endif
@@ -1583,8 +1544,7 @@ void cFenceNode::render()
     void* pos = &model->m_fmTransform;
     cGridMesh* gridMesh = GridMesh;
     if (gridMesh != 0) {
-        tGridMeshRenderSlot* hv = (tGridMeshRenderSlot*)gridMesh->mVtbl;
-        hv[7].fn(vthis(gridMesh, hv[7]), pos, model->m_MaterialBlock, 0);
+        gridMesh->Render((const t4Matrix*)pos, model->m_MaterialBlock, 0);
     } else {
         tRenderModelSlot* vt96 = (tRenderModelSlot*)VPTR_OF(cGraphicsMan, gm);
         vt96[96].fn(vthis(gm, vt96[96]), model, 0, 0, 0);

@@ -20,6 +20,7 @@
 #include "render/playerlights.h"
 #include "render/occlusionman.h"
 #include "ai/riderhandler.h"
+#include "visualfx/attachedemitterfx.h"
 #include "main/gamemode.h"
 #include "animation/mdfarchive.h"
 #include "world/worldview.h"
@@ -55,7 +56,6 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void cRiderState_cRiderState(void* self);
 extern "C" void* cScriptObjRider_cScriptObjRider(void* self);
-extern "C" void* cAttachedEmitterFX_cAttachedEmitterFX(void* mem, void* rider);
 extern "C" void* cBoltOnFXInterface_cBoltOnFXInterface(void* self, cRider* rider, void* emitterOwner);
 void* cPlayerShadow_cPlayerShadow(void* self);
 extern "C" void cScriptObject_InitScriptObject(void* rig);
@@ -133,7 +133,7 @@ extern "C" void* cRider_cRider_impl(cRider* self)
     aux->numpatches = none;
     aux->numtyped = none;
     self->mOverlapList = aux;
-    self->mAttachedEmitterFX = cAttachedEmitterFX_cAttachedEmitterFX(cMemMan_alloc(168, str_AttachedEmitterFX, 0, 0), self);
+    self->mAttachedEmitterFX = new (str_AttachedEmitterFX, 0, 0) cAttachedEmitterFX(self);
     self->mBoltOnFX = cBoltOnFXInterface_cBoltOnFXInterface(cMemMan_alloc(200, str_cBoltOnFXInterface, 0, 0), self,
                                                             self->mAttachedEmitterFX);
     self->mLineHint = (tIntHint*)cMemMan_alloc(0x10, str_Line_Intersect_Hint, 0, 0);
@@ -258,9 +258,7 @@ extern "C" void cRider__cRider(cRider* self, int flags)
     polyMember = (char*)self->mBoltOnFX;
     if (polyMember != 0)
         vdel_11B978(polyMember, 196);
-    polyMember = (char*)self->mAttachedEmitterFX;
-    if (polyMember != 0)
-        vdel_11B978(polyMember, 164);
+    delete self->mAttachedEmitterFX;
     member = self->mShadow;
     if (member != 0)
         _$_13cPlayerShadow(member, 3);

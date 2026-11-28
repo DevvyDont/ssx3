@@ -12,6 +12,7 @@
 #include "world/worldview.h"
 #include "render/particle.h"
 #include "render/ps2graphicsman.h"
+#include "render/ps2gridmesh.h"
 #include "replay/bxreplayframe.h"
 
 // R5900 128-bit GPR quadword, for functions that copy a 16-byte block via a
@@ -389,13 +390,11 @@ void cGraphicsMan::RenderSpline(const t4Matrix& BezMat, const tARGB& color, int 
 }
 #endif
 
-extern "C" void* cGarbageMan_Trash(void*);
-
 //100%
 INCLUDE_ASM("render/graphicsman", cGraphicsMan_DeleteGridMesh__FPvi);
 #ifdef SKIP_ASM
 /**
- * Queues a grid mesh for deferred deletion: calls cGarbageMan_Trash(@p gridMesh).
+ * Queues a grid mesh for deferred deletion: calls its cGarbageMan::Trash.
  *
  * Slot 77 of cPS2GraphicsMan_vtbl, after CreateGridMesh at slot 76.
  *
@@ -403,7 +402,7 @@ INCLUDE_ASM("render/graphicsman", cGraphicsMan_DeleteGridMesh__FPvi);
  */
 void cGraphicsMan::DeleteGridMesh(cGridMesh* gridMesh)
 {
-    cGarbageMan_Trash(gridMesh);
+    gridMesh->Trash();
 }
 #endif
 
@@ -428,52 +427,38 @@ void cGraphicsMan::CreateScreenGrabTexture(tScreenGrabHandle& screenGrabHandle, 
 INCLUDE_ASM("render/graphicsman", cGarbageMan_Trash);
 #ifdef SKIP_ASM
 extern int cGarbageMan_mCurCan;
-extern void* cGarbageMan_mCan[];
+extern cGarbageMan* cGarbageMan_mCan[];
 
 /**
- * Pushes node @p n onto the current deferred-delete list cGarbageMan_mCan[cGarbageMan_mCurCan].
+ * Pushes the object onto the current deferred-delete list cGarbageMan_mCan[cGarbageMan_mCurCan].
  *
- * Stores the old list head in the node's first word and makes the node the head. The node's second word is its vtable:
- * cGarbageMan_Update later deletes it through the virtual destructor. No return statement although declared to return void*.
- *
- * @param n  the node to queue
- * @return nothing defined (no return statement)
+ * Stores the old list head in mNext and makes the object the head; Update later deletes it through the virtual
+ * destructor.
  */
-// PORT: the unit declares this returning void*; the arg is a list node pointer.
-extern "C" void* cGarbageMan_Trash(void* n)
+void cGarbageMan::Trash()
 {
-    void** node = (void**)n;
-    void** head = &cGarbageMan_mCan[cGarbageMan_mCurCan];
-    *node = *head;
-    *head = node;
+    cGarbageMan** head = &cGarbageMan_mCan[cGarbageMan_mCurCan];
+    mNext = *head;
+    *head = this;
 }
 #endif
 
 //100%
 INCLUDE_ASM("render/graphicsman", cGarbageMan_Update);
 #ifdef SKIP_ASM
-extern int cGarbageMan_mCurCan;
-extern void* cGarbageMan_mCan[];
-
-class cGmNode_A1E8 {
-public:
-    cGmNode_A1E8* next;
-    virtual ~cGmNode_A1E8();
-};
-
 /**
  * Advances to the next of the four deferred-delete lists and deletes every object on it.
  *
- * cGarbageMan_mCurCan = (cGarbageMan_mCurCan + 1) % 4; each node of cGarbageMan_mCan[cGarbageMan_mCurCan] is deleted through its virtual destructor
- * (next pointer at +0, vtable at +4), then the list is cleared. An object queued by cGarbageMan_Trash is therefore deleted
- * on the fourth call after it was queued. cGame_render calls it once per frame.
+ * cGarbageMan_mCurCan = (cGarbageMan_mCurCan + 1) % 4; each object on cGarbageMan_mCan[cGarbageMan_mCurCan] is
+ * deleted through its virtual destructor, then the list is cleared. An object queued by Trash is therefore deleted on
+ * the fourth call after it was queued. cGame_render calls it once per frame.
  */
-extern "C" void cGarbageMan_Update()
+void cGarbageMan::Update()
 {
     cGarbageMan_mCurCan = (cGarbageMan_mCurCan + 1) % 4;
-    cGmNode_A1E8* n = (cGmNode_A1E8*)cGarbageMan_mCan[cGarbageMan_mCurCan];
+    cGarbageMan* n = cGarbageMan_mCan[cGarbageMan_mCurCan];
     while (n != 0) {
-        cGmNode_A1E8* next = n->next;
+        cGarbageMan* next = n->mNext;
         delete n;
         n = next;
     }
@@ -484,18 +469,16 @@ extern "C" void cGarbageMan_Update()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("render/graphicsman", cGarbageMan_Purge);
 #ifdef SKIP_ASM
-extern "C" void cGarbageMan_Update();
-
 /**
- * Empties all four deferred-delete lists by calling cGarbageMan_Update four times.
+ * Empties all four deferred-delete lists by calling Update four times.
  *
  * cGame_purge calls it.
  */
-extern "C" void cGarbageMan_Purge()
+void cGarbageMan::Purge()
 {
     int i;
     for (i = 0; i < 4; i++)
-        cGarbageMan_Update();
+        Update();
 }
 #endif
 

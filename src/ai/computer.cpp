@@ -2553,23 +2553,21 @@ __asm__("_vt$15cCompPart01_cmp$13cRiderVbC_cmp = D_004599A0\n"
 //100%
 INCLUDE_ASM("ai/computer", cRiderHandler__setMotionState);
 #ifdef SKIP_ASM
-extern "C" void cRiderHandler_loseMotionState();
-extern "C" void cRiderHandler_gainMotionState(cRiderHandler*, int);
 
 /**
  * Switches the rider handler to a new motion state, notifying the old and new states.
  *
- * Calls cRiderHandler_loseMotionState(), stores @p mstate in MotionState, then calls cRiderHandler_gainMotionState()
- * with the previous state.
+ * Calls loseMotionState(@p mstate), stores @p mstate in MotionState, then calls gainMotionState() with the previous
+ * state.
  *
  * @param mstate  the new motion state
  */
-extern "C" void cRiderHandler__setMotionState(cRiderHandler* self, int mstate)
+void cRiderHandler::_setMotionState(int mstate)
 {
-    cRiderHandler_loseMotionState();
-    int old = self->MotionState;
-    self->MotionState = mstate;
-    self->gainMotionState(old);
+    loseMotionState(mstate);
+    int old = MotionState;
+    MotionState = mstate;
+    gainMotionState(old);
 }
 #endif
 
@@ -2746,24 +2744,21 @@ void cRiderHandler::resolveMotion()
 //100%
 INCLUDE_ASM("ai/computer", cRiderHandler__setControlState);
 #ifdef SKIP_ASM
-extern "C" void cRiderHandler_loseControlState();
-extern "C" void cRiderHandler_gainControlState(cRiderHandler*, int);
 
 /**
  * Switches the rider handler to a new control state, telling the old and the new control part.
  *
- * Calls cRiderHandler_loseControlState() (declared without arguments, but self and @p cstate are still in the
- * argument registers, so the old part learns the next state), stores @p cstate in ControlState, then calls
- * cRiderHandler_gainControlState() with the previous state.
+ * Calls loseControlState(@p cstate) (so the old part learns the next state), stores @p cstate in ControlState, then
+ * calls gainControlState() with the previous state.
  *
  * @param cstate  the new control state (eControlState)
  */
-extern "C" void cRiderHandler__setControlState(cRiderHandler* self, int cstate)
+void cRiderHandler::_setControlState(int cstate)
 {
-    cRiderHandler_loseControlState();
-    int old = self->ControlState;
-    self->ControlState = cstate;
-    self->gainControlState(old);
+    loseControlState(cstate);
+    int old = ControlState;
+    ControlState = cstate;
+    gainControlState(old);
 }
 #endif
 
@@ -2982,9 +2977,9 @@ extern char str_Invalid[];
  *
  * @return the state's name, or " -- Invalid -- " for a state above 6
  */
-extern "C" const char* cRiderHandler__getMotionStateName(cRiderHandler* self)
+const char* cRiderHandler::_getMotionStateName()
 {
-    unsigned int state = (unsigned int)self->MotionState;
+    unsigned int state = (unsigned int)MotionState;
     if (state >= 7U) {
         return str_Invalid;
     }
@@ -3005,9 +3000,9 @@ extern char str_Invalid[];
  *
  * @return the state's name, or " -- Invalid -- " for a state above 14
  */
-extern "C" const char* cRiderHandler__getControlStateName(cRiderHandler* self)
+const char* cRiderHandler::_getControlStateName()
 {
-    unsigned int state = (unsigned int)self->ControlState;
+    unsigned int state = (unsigned int)ControlState;
     if (state >= 15U) {
         return str_Invalid;
     }

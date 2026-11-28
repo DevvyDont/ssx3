@@ -133,12 +133,10 @@ INCLUDE_ASM("render/bezierman", cPS2BezierMan_Reset__FPv);
  *
  * Calls cBezierCache_clearRecords on the patch cache at +0x10 (mPatchCache), which zero-fills its three pools and resets its
  * counters.
- *
- * @return no meaningful value (cBezierCache_clearRecords returns nothing)
  */
-void* cPS2BezierMan::Reset()
+void cPS2BezierMan::Reset()
 {
-    return cBezierCache_clearRecords(&mPatchCache);
+    cBezierCache_clearRecords(&mPatchCache);
 }
 #endif
 
@@ -187,14 +185,18 @@ struct sBezMan_B190 {
  * most 50, mLod kPatchLod_8x8, tex8 at +0x1AA); any other uniform value is dropped. Otherwise it goes to mMixedPatches
  * (at most 75) with mLod kPatchLod_8x8 when any edge is kPatchGrid_8x8 (else kPatchLod_4x4), unk_0C = tex8 and the four
  * edge LODs copied into mEdgeLods. Each entry stores @p patchRec in mpPatch and @p extra in unk_04. A full list drops
- * the patch silently. This is slot 22 of the cPS2BezierMan vtable (cPSPBezierMan_vtbl).
+ * the patch silently. This is slot 22 of the cPS2BezierMan vtable (cPSPBezierMan_vtbl): the preview's 5-argument
+ * AddPatch.
  *
  * @param patchRec  the patch record
  * @param edgeLods  the four edge LODs (ePatchGrid each)
- * @param ignoredArg  ignored
- * @param extra  stored in the entry's unk_04 (used as the patch's program/table index when the patch is drawn)
+ * @param textureIds  ignored
+ * @param extra  the clip flag, stored in the entry's unk_04 (used as the patch's program/table index when the patch
+ *               is drawn)
+ * @param lightMats  ignored
  */
-void cPS2BezierMan::queuePatch(tPatchRecord* patchRec, unsigned char* edgeLods, int ignoredArg, int extra)
+void cPS2BezierMan::AddPatch(tPatchRecord* patchRec, const unsigned char* edgeLods, const int* textureIds, int extra,
+                             tLightMats* lightMats)
 {
     if (edgeLods[0] == edgeLods[2] && edgeLods[1] == edgeLods[3] && edgeLods[0] == edgeLods[1]) {
         switch (edgeLods[0]) {
@@ -252,19 +254,17 @@ extern int cRenderToggles_m_DisablePatches;
 /**
  * Queues a Bezier patch for drawing unless patch drawing is disabled (cRenderToggles_m_DisablePatches non-zero).
  *
- * Forwards to virtual slot 22 with the same arguments and a trailing 0.
+ * Forwards to the virtual 5-argument AddPatch (slot 22) with the same arguments and no light matrices.
  *
- * @param pPatch  the patch to draw
- * @param edges  the patch's edge data
- * @param texid  the patch's texture id (passed through as a pointer-sized value)
- * @param clip  the patch's clip data
+ * @param patch  the patch to draw
+ * @param edgeLods  the patch's four edge LODs
+ * @param textureIds  the patch's texture ids
+ * @param clip  the patch's clip flag (patchLodContext_submitPatch: 1 for a patch crossing the frustum)
  */
-void cPS2BezierMan::AddPatch(void* pPatch, void* edges, void* texid, void* clip)
+void cPS2BezierMan::AddPatch(tPatchRecord* patch, const unsigned char* edgeLods, const int* textureIds, int clip)
 {
     if (cRenderToggles_m_DisablePatches == 0) {
-        sVEntry<void(void*, void*, void*, void*, void*, int)>* vt = (sVEntry<void(void*, void*, void*, void*, void*,
-                int)>*)mVtbl;
-        vt[22].fn(vthis(this, vt[22]), pPatch, edges, texid, clip, 0);
+        AddPatch(patch, edgeLods, textureIds, clip, 0);
     }
 }
 #endif
@@ -1621,14 +1621,13 @@ void cPS2BezierMan::addProjectorPasses(int kind, void* tbl, void* patch, int mas
 INCLUDE_ASM("render/bezierman", cPS2BezierMan_invokeClearPatches);
 #ifdef SKIP_ASM
 /**
- * Calls virtual slot 17 of the patch manager (cPS2BezierMan_ClearPatches, which empties the patch queues).
+ * Calls the virtual ClearPatches (slot 17: cPS2BezierMan_ClearPatches, which empties the patch queues).
  *
  * cPS2BezierMan_Init calls it after setting up the caches.
  */
 void cPS2BezierMan::invokeClearPatches()
 {
-    sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)mVtbl;
-    vt[kBezierManVt_ClearPatches].fn(vthis(this, vt[kBezierManVt_ClearPatches]));
+    ClearPatches();
 }
 #endif
 

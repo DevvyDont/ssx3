@@ -3331,7 +3331,7 @@ void operator_delete(int*);
  */
 extern "C" void cAIVisualEffectsMan__cAIVisualEffectsMan(cAIVisualEffectsMan* self, int flags)
 {
-    self->mVtbl = cAIVisualEffectsMan_vtbl;
+    VPTR_OF(cAIVisualEffectsMan, self) = cAIVisualEffectsMan_vtbl;
     if (flags & 1) {
         operator_delete((int*)self);
     }

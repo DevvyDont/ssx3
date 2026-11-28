@@ -12,7 +12,8 @@
 // The ctor cSoundSys_cSoundSys stores cSoundSys_vtbl (0x483C00: dtor, SetMode) at 0x4 and itself in SoundSys.
 //
 // A real C++ class (`#pragma interface`: no unit emits its vtable; the equate after the class binds g++'s name to the
-// retail table); the classes that have it as a virtual base still reach it through their flat views. Evidence tags:
+// retail table); cSndPlayOpts (sound/bankmonitor.h) has it as a real virtual base, the other classes that have it as
+// a virtual base still reach it through their flat views. Evidence tags:
 //   [R] the constructor cSoundSys_cSoundSys / destructor cSoundSys__cSoundSys;
 //   [O] SSX On Tour's DWARF (class cSoundSys: cSoundManager* pManager at 0x0, size 0x8);
 //   [U] how the retail methods use the field.

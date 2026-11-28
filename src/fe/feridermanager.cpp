@@ -140,7 +140,6 @@ extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
 extern "C" void cFERider_purge(cFERider* self);
 extern "C" void cFERider_queueLoadExtraTextures(cFERider* self);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* cAttachedEmitterFX_cAttachedEmitterFX1(void* mem, void* owner);
 extern "C" void* cBoltOnFXInterface_cBoltOnFXInterface1(void* mem, void* owner, void* a2);
 extern "C" void cAnimModel_init(void* pool, int a1, int a2);
 extern "C" void cAttachedEmitterFX_setModel(void* a, void* b);
@@ -189,7 +188,7 @@ extern "C" int cFERider_init_impl(int* self, int profile, int character, int slo
     self[3264 / 4] = 0;
     self[3108 / 4] = -1;
     self[3268 / 4] = dirty;
-    *(void**)&self[3184 / 4] = cAttachedEmitterFX_cAttachedEmitterFX1(cMemMan_alloc(168, str_AttachedEmitterFX_b, 0, 0), self);
+    *(void**)&self[3184 / 4] = new (str_AttachedEmitterFX_b, 0, 0) cAttachedEmitterFX((cFERider*)self);
     *(void**)&self[3188 / 4] = cBoltOnFXInterface_cBoltOnFXInterface1(cMemMan_alloc(200, str_cBoltOnFXInterface_b, 0, 0), self, *(void**)&self[3184 / 4]);
     *(void**)&self[2] = new (str_AnimModel, 0, 0) cAnimModel;
     cAnimModel_init(*(void**)&self[2], 100, 15);
@@ -245,11 +244,7 @@ void cFERider::purge()
         tDtorSlot* vt = (tDtorSlot*)boltOnFX->mVtbl;
         vt[1].fn(vthis(boltOnFX, vt[1]), 3);
     }
-    cAttachedEmitterFX* emitterFX = (cAttachedEmitterFX*)mpAttachedEmitterFX;
-    if (emitterFX != 0) {
-        tDtorSlot* vt = (tDtorSlot*)emitterFX->mVtbl;
-        vt[1].fn(vthis(emitterFX, vt[1]), 3);
-    }
+    delete mpAttachedEmitterFX;
     mpAnimModel = 0;
     mpRiderAnim = 0;
     mpAttachedEmitterFX = 0;

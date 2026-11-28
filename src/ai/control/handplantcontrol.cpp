@@ -7629,8 +7629,9 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRiderHandler__getMotionState);
  *
  * @return the eMotionState value (MS_Ground 0 .. MS_Handplant 5; MS_Num before the first state is set)
  */
-extern "C" int cRiderHandler__getMotionState(cRiderHandler* self) {
-    return (self->MotionState);
+int cRiderHandler::_getMotionState()
+{
+    return MotionState;
 }
 #endif
 //100%
@@ -7641,8 +7642,9 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRiderHandler__getControlState);
  *
  * @return the eControlState value (CS_Cruise 0 .. CS_Void 13; CS_Num before the first state is set)
  */
-extern "C" int cRiderHandler__getControlState(cRiderHandler* self) {
-    return (self->ControlState);
+int cRiderHandler::_getControlState()
+{
+    return ControlState;
 }
 #endif
 //100%

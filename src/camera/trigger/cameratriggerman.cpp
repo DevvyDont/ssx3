@@ -2161,20 +2161,19 @@ static inline void ctmRotAxis(sCtmM* m, const sCtmV& axis, float angle)
  * scale(Scale). cChaseCameraController_createChaseAlgorithmBlend uses it with
  * cCTBoundObjLine_worldPoint2 to build the superpipe camera from a line bound object.
  *
- * @param src  the line bound object (this)
  * @return the world-space point, returned by value
  */
 // World position of Point[0]: translate(Pos) * rotations(Pitch, Roll, Heading) * scale(Scale).
-extern "C" sCtmV cCTBoundObjLine_worldPoint1(cCTBoundObjLine* src)
+sCtmV cCTBoundObjLine::worldPoint1()
 {
     sCtmM transform(t4mat_Identity);
     float one = 1.0f;
-    ctmTransMtx(&transform, sCtmV(src->Pos.x, src->Pos.y, src->Pos.z, one));
-    ctmRotAxis(&transform, t4vect_XAxis, src->Pitch);
-    ctmRotAxis(&transform, t4vect_YAxis, src->Roll);
-    ctmRotAxis(&transform, t4vect_ZAxis, src->Heading);
-    transform = ctmScaleMtx(&transform, sCtmV(src->Scale.x, src->Scale.y, src->Scale.z, one));
-    return ctmApplyMtx(&transform, sCtmV(src->Point[0].x, src->Point[0].y, src->Point[0].z, one));
+    ctmTransMtx(&transform, sCtmV(Pos.x, Pos.y, Pos.z, one));
+    ctmRotAxis(&transform, t4vect_XAxis, Pitch);
+    ctmRotAxis(&transform, t4vect_YAxis, Roll);
+    ctmRotAxis(&transform, t4vect_ZAxis, Heading);
+    transform = ctmScaleMtx(&transform, sCtmV(Scale.x, Scale.y, Scale.z, one));
+    return ctmApplyMtx(&transform, sCtmV(Point[0].x, Point[0].y, Point[0].z, one));
 }
 #endif
 
@@ -2193,7 +2192,6 @@ extern "C" void fSinCos(float* s, float* c, float angle);
  * Same transform as cCTBoundObjLine_worldPoint1, applied to Point[1]. Used by
  * cChaseCameraController_createChaseAlgorithmBlend for the superpipe camera.
  *
- * @param src  the line bound object (this)
  * @return the world-space point, returned by value
  */
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
@@ -2201,16 +2199,16 @@ extern "C" void fSinCos(float* s, float* c, float angle);
 // PORT: PS2-only VU0 inline asm (scale the rows of m by v: dst.row[i] = m.row[i] * v[i]).
 // PORT: PS2-only VU0 inline asm (out = m * v).
 // World position of Point[1]: translate(Pos) * rotations(Pitch, Roll, Heading) * scale(Scale).
-extern "C" sCtmV cCTBoundObjLine_worldPoint2(cCTBoundObjLine* src)
+sCtmV cCTBoundObjLine::worldPoint2()
 {
     sCtmM transform(t4mat_Identity);
     float one = 1.0f;
-    ctmTransMtx(&transform, sCtmV(src->Pos.x, src->Pos.y, src->Pos.z, one));
-    ctmRotAxis(&transform, t4vect_XAxis, src->Pitch);
-    ctmRotAxis(&transform, t4vect_YAxis, src->Roll);
-    ctmRotAxis(&transform, t4vect_ZAxis, src->Heading);
-    transform = ctmScaleMtx(&transform, sCtmV(src->Scale.x, src->Scale.y, src->Scale.z, one));
-    return ctmApplyMtx(&transform, sCtmV(src->Point[1].x, src->Point[1].y, src->Point[1].z, one));
+    ctmTransMtx(&transform, sCtmV(Pos.x, Pos.y, Pos.z, one));
+    ctmRotAxis(&transform, t4vect_XAxis, Pitch);
+    ctmRotAxis(&transform, t4vect_YAxis, Roll);
+    ctmRotAxis(&transform, t4vect_ZAxis, Heading);
+    transform = ctmScaleMtx(&transform, sCtmV(Scale.x, Scale.y, Scale.z, one));
+    return ctmApplyMtx(&transform, sCtmV(Point[1].x, Point[1].y, Point[1].z, one));
 }
 #endif
 
@@ -2379,21 +2377,20 @@ static inline void ctmRotAxis_0D20(t4MatrixVU* m, const t4Vector& axis, float an
  * Z, and scale(Scale). cChaseCameraController_createChaseAlgorithmBlend calls it for points 0..3 of a spline action's
  * spline to build a cSplineCamAlgorithm.
  *
- * @param src  the camera spline (this, On Tour cCTSpline)
  * @param corner  which control point, 0..3 (On Tour i)
  * @return the world-space point, returned by value
  */
 // World position of Point[corner]: translate(Pos) * rotations(Pitch, Roll, Heading) * scale(Scale).
-extern "C" t4VectorCtor cCTSpline_worldPoint(cCTSpline* src, int corner)
+t4VectorCtor cCTSpline::worldPoint(int corner)
 {
     t4MatrixVU xform(t4mat_Identity_0D20);
     float one = 1.0f;
-    ctmTransMtx_0D20(&xform, t4VectorCtor(src->Pos.x, src->Pos.y, src->Pos.z, one));
-    ctmRotAxis_0D20(&xform, t4vect_XAxis_0D20, src->Pitch);
-    ctmRotAxis_0D20(&xform, t4vect_YAxis_0D20, src->Roll);
-    ctmRotAxis_0D20(&xform, t4vect_ZAxis_0D20, src->Heading);
-    xform = ctmScaleMtx_0D20(&xform, t4VectorCtor(src->Scale.x, src->Scale.y, src->Scale.z, one));
-    return ctmApplyMtx_0D20(&xform, t4VectorCtor(src->Point[corner], one));
+    ctmTransMtx_0D20(&xform, t4VectorCtor(Pos.x, Pos.y, Pos.z, one));
+    ctmRotAxis_0D20(&xform, t4vect_XAxis_0D20, Pitch);
+    ctmRotAxis_0D20(&xform, t4vect_YAxis_0D20, Roll);
+    ctmRotAxis_0D20(&xform, t4vect_ZAxis_0D20, Heading);
+    xform = ctmScaleMtx_0D20(&xform, t4VectorCtor(Scale.x, Scale.y, Scale.z, one));
+    return ctmApplyMtx_0D20(&xform, t4VectorCtor(Point[corner], one));
 }
 #endif
 
