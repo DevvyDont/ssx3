@@ -58,7 +58,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 extern "C" void cRiderState_cRiderState(void* self);
 extern "C" void* cScriptObjRider_cScriptObjRider(void* self);
 void* cPlayerShadow_cPlayerShadow(void* self);
-extern "C" void cScriptObject_InitScriptObject(void* rig);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 // PORT: cSSXAudio_RiderCreated is declared (void*) but takes (mgr, rider).
 void cSSXAudio_RiderCreated_impl(void* mgr, void* rider) __asm__("cSSXAudio_RiderCreated__FPv");
@@ -89,7 +88,7 @@ extern "C" void* cRider_cRider_impl(cRider* self) __asm__("cRider_cRider");
  * Runs cRiderState_cRiderState (clears the slewed channels and other base data) and the cScriptObjRider base
  * constructor (cScriptObjRider_cScriptObjRider), installs the cRider, cScriptObjRider and cScriptObject vtables, sets mAIIndex,
  * mViewIndex and mSafeRenderTick to -1, mGroundMaterial to 0x31, mIsLocal and mRenderFlag to 1, and registers
- * the script object (cScriptObject_InitScriptObject).
+ * the script object (cScriptObject::InitScriptObject).
  *
  * Allocates the track and AI path intersect infos, the "OverlapList" (bound to the game's Nash grid), the
  * attached-emitter and bolt-on FX, the line and wall intersect hints and the "BoaderShadow", and calls the
@@ -104,12 +103,13 @@ extern "C" void* cRider_cRider_impl(cRider* self)
     int one = 1;
     cRiderState_cRiderState(self);
     VPTR_AT(self, sizeof(cRiderState)) = cBeing_vtbl;
-    cScriptObjRider_cScriptObjRider(&self->mScriptObjRiderVtbl);
-    self->mScriptObjectVtbl = cRider_cScriptObject_vtbl;
+    cScriptObjRider& scriptObject = *self;
+    cScriptObjRider_cScriptObjRider(&scriptObject);
+    VPTR_AT(self, RIDER_SCRIPTOBJECT_VPTR) = cRider_cScriptObject_vtbl;
     self->mAIIndex = -1;
     self->mViewIndex = -1;
     self->mSafeRenderTick = -1;
-    self->mScriptObjRiderVtbl = cRider_cScriptObjRider_vtbl;
+    VPTR_AT(self, RIDER_SCRIPTOBJRIDER_VPTR) = (void**)cRider_cScriptObjRider_vtbl;
     VPTR_AT(self, sizeof(cRiderState)) = cRider_vtbl;
     self->mGroundMaterial = 49;
     self->mLoadStep = 0;
@@ -160,7 +160,7 @@ extern "C" void* cRider_cRider_impl(cRider* self)
     self->mShadowRendered = 0;
     self->mIsOnScreen = 0;
     self->mUpdateMinAnimOnly = 0;
-    cScriptObject_InitScriptObject(self->unk_6DC);
+    self->InitScriptObject();
     self->mWipeoutSlideHandle = invalidHandle;
     self->mWipeoutTumbleHandle = invalidHandle;
     cSSXAudio_RiderCreated_impl(cAudioInterface_bxAudio(), self);
@@ -190,7 +190,6 @@ struct sVE_11B978 {
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 // PORT: cSSXAudio_RiderDeleted takes (mgr, rider); the mangled name says one void* param.
 void cSSXAudio_RiderDeleted_impl(void* mgr, void* rider) __asm__("cSSXAudio_RiderDeleted__FPv");
-extern "C" void cScriptObject_DeInitScriptObject(void* p);
 extern "C" void cScriptObject__cScriptObject(void* p, int flags) __asm__("_$_13cScriptObject");
 extern "C" void cAnimModel__cAnimModel(void* p, int flags);
 extern "C" void cRiderSphereTree__cRiderSphereTree(void* p, int flags);
@@ -225,11 +224,11 @@ static inline void vdel_11B978(char* o, int off)
  */
 extern "C" void cRider__cRider(cRider* self, int flags)
 {
-    self->mScriptObjectVtbl = cRider_cScriptObject_vtbl;
-    self->mScriptObjRiderVtbl = cRider_cScriptObjRider_vtbl;
+    VPTR_AT(self, RIDER_SCRIPTOBJECT_VPTR) = cRider_cScriptObject_vtbl;
+    VPTR_AT(self, RIDER_SCRIPTOBJRIDER_VPTR) = (void**)cRider_cScriptObjRider_vtbl;
     VPTR_AT(self, sizeof(cRiderState)) = cRider_vtbl;
     cSSXAudio_RiderDeleted_impl(cAudioInterface_bxAudio(), self);
-    cScriptObject_DeInitScriptObject(self->unk_6DC);
+    self->DeInitScriptObject();
     char* polyMember = (char*)self->mRiderAnim;
     if (polyMember != 0)
         vdel_11B978(polyMember, 88);
@@ -259,9 +258,10 @@ extern "C" void cRider__cRider(cRider* self, int flags)
     member = self->mShadow;
     if (member != 0)
         _$_13cPlayerShadow(member, 3);
-    self->mScriptObjectVtbl = cScriptObjRider_cScriptObject_vtbl;
-    self->mScriptObjRiderVtbl = cScriptObjRider_vtbl;
-    cScriptObject__cScriptObject(self->unk_6DC, 0);
+    VPTR_AT(self, RIDER_SCRIPTOBJECT_VPTR) = cScriptObjRider_cScriptObject_vtbl;
+    VPTR_AT(self, RIDER_SCRIPTOBJRIDER_VPTR) = cScriptObjRider_vtbl;
+    cScriptObject& scriptObject = *self;
+    cScriptObject__cScriptObject(&scriptObject, 0);
     VPTR_AT(self, sizeof(cRiderState)) = cBeing_vtbl;
     if (flags & 1)
         operator_delete((int*)self);
@@ -4950,7 +4950,6 @@ void cRider::resetForMission()
 //100%
 INCLUDE_ASM("ai/rider", cRider_OnStartObjectUse);
 #ifdef SKIP_ASM
-extern "C" void cScriptObjRider_OnStartObjectUse(void* self);
 void cRider_setControlState_impl(void* self, int v) __asm__("cRider_setControlState__FPv");
 void cRider_setMotionState_impl(void* self, int v) __asm__("cRider_setMotionState__FPv");
 extern "C" void cRiderAnimBase_reset(void* anim);
@@ -5049,17 +5048,19 @@ static inline tBEProfileBolt* lookup_3640(cBECharProfileDB* d, int i)
  * Sets CS_Void and MS_Static, plays anim 5, sets mIsInNIS and clears the event flag and sound ids. The actor
  * header's (GetSSXActorHeader) isRidingBoard sets mNISShowBoardVisualFX (probe the ground at the board root),
  * hidden sets mHiddenNIS (rider not drawn). The entity's channels give the start position, put through
- * mScriptMatrix into mPosition, and three angles in degrees that set mRotation.
+ * mBaseTransform into mPosition, and three angles in degrees that set mRotation.
  *
  * Velocity and speed are zeroed, the FX and the 19 slewed channels reset (channel 9 to 1), parts 5, 6, 8 and
  * 9 enabled and 4 and 7 disabled at LOD 0; with hideIllegalBoltOn set, the model parts of the rider's owned
  * items (bolt slot flag 0x10) whose definition has flag 0x40 are disabled at every LOD. Ends any boost
  * (cRider_setupBoostWarp(self, 0, 0)).
+ *
+ * @param playerID  the player that takes the object (passed on to the base)
  */
-void cRider::OnStartObjectUse()
+void cRider::OnStartObjectUse(int playerID)
 {
     int buf[12];
-    cScriptObjRider_OnStartObjectUse(&mScriptObjRiderVtbl);
+    cScriptObjRider::OnStartObjectUse(playerID);
     cRider_setControlState_impl(this, 13);
     cRider_setMotionState_impl(this, 3);
     cRiderAnimBase_reset(mRiderAnim);
@@ -5088,7 +5089,7 @@ void cRider::OnStartObjectUse()
     mScriptCurrRotY = fb[10] * 0.01745329424738884f;
     mScriptCurrRotZ = fb[11] * 0.01745329424738884f;
     *(sVec4*)&mScriptCurrPosOffset = poseVec;
-    poseVec = MatMulV_3640((char*)&mScriptMatrix, *(sVec4*)&mScriptCurrPosOffset);
+    poseVec = MatMulV_3640((char*)&mBaseTransform, *(sVec4*)&mScriptCurrPosOffset);
     *(sVec4*)&mPosition = poseVec;
     float ry = mBaseRotY;
     float rz = mBaseRotX;
@@ -5154,7 +5155,6 @@ void cRider::OnStartObjectUse()
 //100%
 INCLUDE_ASM("ai/rider", cRider_OnEndObjectUse);
 #ifdef SKIP_ASM
-extern "C" void cScriptObjRider_OnEndObjectUse(void* self);
 extern "C" void cRider_initAlways(void* self);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 void func_002A1BD0(void* p);
@@ -5212,14 +5212,16 @@ static inline unsigned short itemFlags_123B48(cBECharProfileDB* db, tBEBoltDef* 
 /**
  * Ends a scripted sequence (NIS) and puts the rider back into the race.
  *
- * Ends the script object's use (cScriptObjRider_OnEndObjectUse), resets the rider (cRider_initAlways), calls the audio stub
- * func_002A1BD0 if an event fired, clears the NIS flags, disables parts 5, 6, 8, 9 and 11 and re-enables 4
+ * Ends the script object's use (cScriptObjRider::OnEndObjectUse), resets the rider (cRider_initAlways), calls the
+ * audio stub func_002A1BD0 if an event fired, clears the NIS flags, disables parts 5, 6, 8, 9 and 11 and re-enables 4
  * and 7 at LOD 0, re-enables the items cRider_OnStartObjectUse() hid, and stops the up to four sounds in
  * unk_B08.
+ *
+ * @param playerID  the player that stops using the object (passed on to the base)
  */
-void cRider::OnEndObjectUse()
+void cRider::OnEndObjectUse(int playerID)
 {
-    cScriptObjRider_OnEndObjectUse((char*)&mScriptObjRiderVtbl);
+    cScriptObjRider::OnEndObjectUse(playerID);
     cRider_initAlways(this);
     if (mHasTriggeredSpeechEvents != 0) {
         func_002A1BD0(cAudioInterface_bxAudio());
@@ -5279,17 +5281,15 @@ extern "C" void cRider_DoInSeqSoundUpdate(cRider*, void*, float, float, int);
  * Per-frame update from the in-sequence script player while the rider is in an NIS.
  *
  * Reads the entity's channel values (GetSSXActorFrame) and passes them to cRider_DoInSeqAnimUpdate (animation) and
- * cRider_DoInSeqSoundUpdate (sound), probably On Tour's DoInSeqAnimUpdate and DoInSeqSoundUpdate. The middle parameter
- * names do not match the argument registers: the two floats are On Tour's currFrame and frameDelta, the int
- * is its type.
+ * cRider_DoInSeqSoundUpdate (sound), probably On Tour's DoInSeqAnimUpdate and DoInSeqSoundUpdate.
  *
  * @param entity  the script player entity (On Tour: pEntity)
- * @param currFrame  the current frame (the first float argument; On Tour: currFrame)
- * @param frameDelta  the frame step (the second float argument; On Tour: frameDelta)
  * @param type  the entity type (On Tour: type); unused
+ * @param currFrame  the current frame (On Tour: currFrame)
+ * @param frameDelta  the frame step (On Tour: frameDelta)
  * @param flags  event bits, passed on to both updates
  */
-void cRider::OnInSeqUpdate(cScriptPlayerEntity* entity, float currFrame, float frameDelta, int type, int flags)
+void cRider::OnInSeqUpdate(cScriptPlayerEntity* entity, int type, float currFrame, float frameDelta, int flags)
 {
     int buf[12];
     if (mIsInNIS)
@@ -5321,12 +5321,11 @@ extern "C" void* cSSXScriptEngine_GetSubjectRider(void* self, int i, cScriptPlay
  * unk_AC8.
  *
  * @param entity  the script player entity (On Tour: pEntity); its mpOwner is passed to the subject lookup
- * @param currFrame  the current frame (the first float argument; On Tour: currFrame); unused
- * @param ignoredFloat  a second float argument that the caller (cScriptPlayerEntity_ExecutePlay) does not set; unused
  * @param type  the entity type (On Tour: type); unused
+ * @param currFrame  the current frame (On Tour: currFrame); unused
  * @param flags  event bits; bit 0x10 enables the event handling
  */
-void cRider::OnInSeqKeyEvent(cScriptPlayerEntity* entity, float currFrame, float ignoredFloat, int type, int flags)
+void cRider::OnInSeqKeyEvent(cScriptPlayerEntity* entity, int type, float currFrame, int flags)
 {
     tSSXFrameActor info;
     if (flags & 0x10)
@@ -5819,7 +5818,6 @@ struct tAnimID {
     tAnimID(int s, int i) { AnimID = i; SourceID = s; }
 };
 
-void cScriptObjRider_ScriptAnimIDToGameAnimInfo(void* self, int id, void* outA, void* outB);
 extern "C" void cRiderAnimBase_getAIAnimFrame(void* buf, void* anim, int id, tAnimID a3, float t);
 extern "C" void func_0030ECD8(void* xf, void* model, void* buf, int a3);
 extern "C" void cRiderAnimBase_changeOrientationOffset(void* self, void* xf);
@@ -6054,8 +6052,7 @@ void cRider::DoInSeqAnimUpdate(tSSXFrameActor* pFrameInfo, float currFrame, floa
         float startTime = pCurrMainAnim->data.currObjectFrame * 0.01666666753590107f;
         int animID;
         int sourceID;
-        cScriptObjRider_ScriptAnimIDToGameAnimInfo(&mScriptObjRiderVtbl, pCurrMainAnim->data.objectID, &animID,
-                &sourceID);
+        ScriptAnimIDToGameAnimInfo(pCurrMainAnim->data.objectID, &animID, &sourceID);
         tAnimID animInfo(sourceID, animID);
         if (pCurrMainAnimCustom->alignBody != 0) {
             char buf[80];
@@ -6113,7 +6110,7 @@ void cRider::DoInSeqAnimUpdate(tSSXFrameActor* pFrameInfo, float currFrame, floa
     mScriptCurrRotY = pFrameInfo->rotY * 0.01745329424738884f;
     mScriptCurrRotZ = pFrameInfo->rotZ * 0.01745329424738884f;
     AddEq_124788(*(sVec4*)&mPosition,
-                 MatMulV_124788((char*)&mScriptMatrix,
+                 MatMulV_124788((char*)&mBaseTransform,
                                 Sub_124788(*(sVec4*)&mScriptCurrPosOffset, oldStart)));
     sVec4 delta = Sub_124788(*(sVec4*)&mPosition, oldPos);
     *(sVec4*)&mVelocity = delta;
@@ -6352,7 +6349,6 @@ INCLUDE_ASM("ai/rider", cRider_DoInSeqSoundUpdate);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" int cBankMonitor_BANKMONITOR_GetHandle(void* bank, int id, int a);
 extern "C" void cBankMonitor_BANKMONITOR_StopHandle(void* bank, int id, int a, float f);
-void cScriptObjRider_ScriptSoundIDToGameSoundInfo(void* self, int a1, void* a2, void* a3);
 extern "C" float* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int volumeClass, int index);
 extern "C" int cSSXAudio_GetClosestCamera1(void* self, void* rider);
 extern "C" int cBankSys_SFX_End(void* self);
@@ -6398,7 +6394,7 @@ void cRider::DoInSeqSoundUpdate(void* vobj, float when, float frameDelta, int fl
             if ((float)curSound->data.scriptStartFrame != when)
                 return;
             int gameSoundIndex, type;
-            cScriptObjRider_ScriptSoundIDToGameSoundInfo(&self->mScriptObjRiderVtbl, curSound->data.objectID, &gameSoundIndex, &type);
+            self->ScriptSoundIDToGameSoundInfo(curSound->data.objectID, &gameSoundIndex, &type);
             int tp = type;
             int ar = gameSoundIndex;
             // the play-option push (cSndPlayOpts_OPTS_Open) inlined on the bank manager's cBankMonitor
@@ -6729,13 +6725,13 @@ extern "C" void* cPlayer_cPlayer(cPlayer* self, int inChrg)
         cRider_cRider(vb);
     }
     cRiderHandler_cRiderHandler(self, 0);
-    self->mRider->mScriptObjectVtbl = (void*)&cPlayer_cScriptObject_vtbl;
-    self->mRider->mScriptObjRiderVtbl = cRider_cScriptObjRider_vtbl;
+    VPTR_AT(self->mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)&cPlayer_cScriptObject_vtbl;
+    VPTR_AT(self->mRider, RIDER_SCRIPTOBJRIDER_VPTR) = (void**)cRider_cScriptObjRider_vtbl;
     VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&cPlayer_cRider_vtbl;
     if (inChrg == 0) {
         int vc;
         ctorVtbl9 = cPlayer_cScriptObject_vtbl;
-        self->mRider->mScriptObjectVtbl = &ctorVtbl9;
+        VPTR_AT(self->mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)&ctorVtbl9;
         {
             char* vbo = (char*)self->mRider - 0xE10;
             vc = (char*)self - vbo;

@@ -140,13 +140,13 @@ extern "C" void* cBoardSparkFX_cBoardSparkFX(cBoardSparkFX* self, int inChrg)
         (*(char**)&self->mRider) = (char*)self + 0xB0;
         cRider_cRider((char*)self + 0xB0);
     }
-    self->mRider->mScriptObjectVtbl = (void*)(&cBoardSparkFX_cScriptObject_vtbl);
-    self->mRider->mScriptObjRiderVtbl = cRider_cScriptObjRider_vtbl;
+    VPTR_AT(self->mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)(&cBoardSparkFX_cScriptObject_vtbl);
+    VPTR_AT(self->mRider, RIDER_SCRIPTOBJRIDER_VPTR) = (void**)cRider_cScriptObjRider_vtbl;
     VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)(&cBoardSparkFX_cRider_vtbl);
     if (inChrg == 0) {
         int vc;
         vtbl1 = cBoardSparkFX_cScriptObject_vtbl;
-        self->mRider->mScriptObjectVtbl = &vtbl1;
+        VPTR_AT(self->mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)&vtbl1;
         {
             char* vbo = ((char*)self->mRider) - 0xB0;
             vc = (char*)self - vbo;

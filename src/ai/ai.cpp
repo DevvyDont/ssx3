@@ -864,14 +864,14 @@ static inline char* cMissionRider_ctor(char* vself, int inChrg)
         cRider_cRider(vb);
     }
     cPlayer_cPlayer(self, 0);
-    self->mRider->mScriptObjectVtbl = (void*)(&cMissionRider_cScriptObject_vtbl);
-    self->mRider->mScriptObjRiderVtbl = cRider_cScriptObjRider_vtbl;
+    VPTR_AT(self->mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)(&cMissionRider_cScriptObject_vtbl);
+    VPTR_AT(self->mRider, RIDER_SCRIPTOBJRIDER_VPTR) = (void**)cRider_cScriptObjRider_vtbl;
     VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)(&cMissionRider_cRider_vtbl);
     self->mVtbl = (void**)cPlayer_vtbl;
     if (!inChrg)
     {
         sVtbl9_MR t1 = cMissionRider_cScriptObject_vtbl;
-        self->mRider->mScriptObjectVtbl = &t1;
+        VPTR_AT(self->mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)&t1;
         char* base = (char*)self->mRider - 0xE10;
         int d = ((char*)self) - base;
         t1.e[1].delta = cMissionRider_cScriptObject_vtbl.e[1].delta + d;
@@ -9707,13 +9707,13 @@ extern "C" void* cWipeoutMotion_cWipeoutMotion(cWipeoutMotion* self, int inChrg)
         self->mRider = vb;
         cRider_cRider(vb);
     }
-    self->mRider->mScriptObjectVtbl = (void*)&cWipeoutMotion_cScriptObject_vtbl;
-    self->mRider->mScriptObjRiderVtbl = cRider_cScriptObjRider_vtbl;
+    VPTR_AT(self->mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)&cWipeoutMotion_cScriptObject_vtbl;
+    VPTR_AT(self->mRider, RIDER_SCRIPTOBJRIDER_VPTR) = (void**)cRider_cScriptObjRider_vtbl;
     VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&cWipeoutMotion_cRider_vtbl;
     if (!inChrg)
     {
         sVtbl9_136980 scriptVtbl = cWipeoutMotion_cScriptObject_vtbl;
-        self->mRider->mScriptObjectVtbl = &scriptVtbl;
+        VPTR_AT(self->mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)&scriptVtbl;
         char* base = (char*)self->mRider - 0x70;
         int thisDelta = (char*)self - base;
         scriptVtbl.e[1].delta = cWipeoutMotion_cScriptObject_vtbl.e[1].delta + thisDelta;

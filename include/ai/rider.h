@@ -1,23 +1,24 @@
 #ifndef AI_RIDER_H
 #define AI_RIDER_H
+#pragma interface
 
 // cRider: one snowboarder (player, CPU or mission rider). EA's header was ../source/ai/rider.h
 // (preview build assert path).
 //
-// cRider : cRiderState, cBeing, as On Tour has it: cRiderState holds the state from 0x000 (On Tour's starts with the
-// same opponent table, tOpponentInfo Opponents[4]; retail's has 6), cBeing (object/being.h) is the vptr at 0x6C0,
-// whose virtuals cRider overrides (rider->getAIIndex()). The cScriptObjRider base and cRider's own members follow
-// as flat fields at their retail offsets. Matching code uses it through `cRider* self` and `self->field`, and
-// CHECK_OFFSET pins each field. cBeing is not at offset 0: a cRider* converts to a cBeing* with a null test, so
-// code calls the virtuals on the cRider* and reaches the vptr as VPTR_AT(rider, sizeof(cRiderState)).
+// cRider : cRiderState, cBeing, cScriptObjRider. cRiderState (On Tour) holds the state from 0x000 (On Tour's starts
+// with the same opponent table, tOpponentInfo Opponents[4]; retail's has 6). cBeing (object/being.h) is the primary
+// base, its vptr at 0x6C0, whose virtuals cRider overrides (rider->getAIIndex()). cScriptObjRider
+// (scripter/scriptobjrider.h: cScriptEntity, cScriptObject) is the rider's NIS script object at 0x6D0, whose
+// OnStart/OnEndObjectUse, OnInSeqKeyEvent / OnInSeqUpdate and GetAttachedRider cRider overrides. Source: the three
+// vtables the destructor (cRider__cRider) installs, [P] the preview's _vt$6cRider / $15cScriptObjRider /
+// $13cScriptObject. A real class (`#pragma interface`; the equates after it bind g++'s names to the retail tables);
+// cRider's own members follow at their retail offsets, each pinned by CHECK_OFFSET. cBeing is not at offset 0: a
+// cRider* converts to a cBeing* with a null test, so code calls the virtuals on the cRider* and reaches the vptr as
+// VPTR_AT(rider, sizeof(cRiderState)) (the other two as RIDER_SCRIPTOBJRIDER_VPTR / RIDER_SCRIPTOBJECT_VPTR).
 //
-// What the real class looked like (evidence, not yet modelled):
-//   - Bases: cRiderState (On Tour), cBeing (the vptr at 0x6C0) and cScriptObjRider
-//     (-> cScriptEntity, cScriptObject), whose vptrs are at 0x6D0 and 0x6E8. Source: the three
-//     vtables the destructor (cRider__cRider) installs, _vt$6cRider / $15cScriptObjRider / $13cScriptObject.
-//   - cRider is a *virtual* base of cPlayer (at cPlayer+0xE10, see cPlayer_cPlayer) and of about 30
-//     rider components (cGroundMotion, cRailslideMotion, cWipeoutMotion, cHandplantMotion, cTrickBoostFX,
-//     cAirStreamerFX, ...): their preview vtables are named _vt$<Component>$6cRider.
+// Not yet modelled: cRider is a *virtual* base of cPlayer (at cPlayer+0xE10, see cPlayer_cPlayer) and of about 30
+// rider components (cGroundMotion, cRailslideMotion, cWipeoutMotion, cHandplantMotion, cTrickBoostFX,
+// cAirStreamerFX, ...): their preview vtables are named _vt$<Component>$6cRider.
 //
 // Field names come from, in order of strength:
 //   [R] a retail accessor body (e.g. cRider_getAIIndex = cRider::getAIIndex: lw v0,0x86C(a0));
@@ -32,6 +33,7 @@
 
 #include "layout.h"
 #include "object/being.h"
+#include "scripter/scriptobjrider.h"
 #include "bx/math3d.h"
 #include "animation/animmodel.h"
 #include "render/irradiance.h"
@@ -531,22 +533,16 @@ struct tSSXFrameActor;
 
 struct tBEBoltDef;
 
-struct cRider : public cRiderState, public cBeing {
+struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     // 0x6C0: cBeing's vptr (cRider vtable _vt$6cRider, retail cRider_vtbl; object/being.h has the slots)
-    // 0x6C4-0x6CF: alignment padding; the compiler starts the derived part on a 16-byte boundary (cScriptObjRider,
-    // holding a t4Matrix, began there in the original)
-    /* 0x6D0 */ void* mScriptObjRiderVtbl; // _vt$6cRider$15cScriptObjRider; start of that base
-    /* 0x6D4 */ char unk_6D4[0x4];
-    /* 0x6D8 */ void* mpEntity;
-    /* 0x6DC */ char unk_6DC[0x8]; // cScriptObject data; its vptr follows
-    /* 0x6E4 */ int mInUse; // count or gate in the cScriptObject data: <= 0 makes cRider_GetNISEndPosition return mPosition unchanged
-    /* 0x6E8 */ void* mScriptObjectVtbl; // _vt$6cRider$13cScriptObject
-    /* 0x6EC */ char unk_6EC[0x14];
-    /* 0x700 */ t4Matrix mScriptMatrix; // [X] start transform used by a VU0 matrix*vector (cRider_OnStartObjectUse)
-    /* 0x740 */ float mBaseRotX; // [O] cScriptObjRider::mBaseRotX (the cScriptObjRider base at 0x6D0); [U] added to mScriptCurrRotX (cRider_OnStartObjectUse)
-    /* 0x744 */ float mBaseRotY; // [O] cScriptObjRider::mBaseRotY; [U] added to mScriptCurrRotY (cRider_OnStartObjectUse)
-    /* 0x748 */ float mBaseRotZ; // [O] cScriptObjRider::mBaseRotZ; [U] added to mScriptCurrRotZ (cRider_OnStartObjectUse)
-    /* 0x74C */ char unk_74C[0x4];
+    // 0x6C4-0x6CF: alignment padding: cScriptObjRider holds a t4Matrix, so it starts on a 16-byte boundary
+    // 0x6D0: the cScriptObjRider base (scripter/scriptobjrider.h, 0x80):
+    //   cScriptEntity: its vptr 0x6D0 (_vt$6cRider$15cScriptObjRider, retail cRider_cScriptObjRider_vtbl), mDBID,
+    //     mpEntity 0x6D8;
+    //   cScriptObject at 0x6DC: mObjType, mObjID, mInUse 0x6E4 ([U] <= 0 makes GetNISEndPosition return mPosition
+    //     unchanged), its vptr 0x6E8 (_vt$6cRider$13cScriptObject, retail cRider_cScriptObject_vtbl);
+    //   mpAnimBankInfo 0x6EC, mpSoundBankInfo 0x6F0, mBaseTransform 0x700 ([X] the start transform OnStartObjectUse's
+    //     VU0 matrix*vector uses), mBaseRotX/Y/Z 0x740-0x748 ([U] added to mScriptCurrRotX/Y/Z by OnStartObjectUse).
     /* 0x750 */ float mAudioBraking; // [P] getAudioBraking_0_to_1 (bracketed +0x40); cRider_SetNISGroundVectors also writes it as int 0
     /* 0x754 */ float mAudioEdging; // [P] getAudioEdging_0_to_1
     /* 0x758 */ float mAudioPressure; // [P] getAudioPressure_0_to_1
@@ -737,12 +733,14 @@ struct cRider : public cRiderState, public cBeing {
     int getIdentity() __asm__("cRider_getIdentity");
     int getCheatIdentity() __asm__("cRider_getCheatIdentity");
     int isGroundNormalValid() __asm__("cRider_isGroundNormalValid");
-    void OnStartObjectUse() __asm__("cRider_OnStartObjectUse");
-    void OnEndObjectUse() __asm__("cRider_OnEndObjectUse");
-    void OnInSeqUpdate(cScriptPlayerEntity* entity, float currFrame, float frameDelta, int type, int flags)
-        __asm__("cRider_OnInSeqUpdate");
-    void OnInSeqKeyEvent(cScriptPlayerEntity* entity, float currFrame, float ignoredFloat, int type, int flags)
+    // The overrides of the cScriptObjRider base's slots (cScriptObject 4 / 5, cScriptEntity 3 / 4 and 6):
+    virtual void OnStartObjectUse(int playerID) __asm__("cRider_OnStartObjectUse");
+    virtual void OnEndObjectUse(int playerID) __asm__("cRider_OnEndObjectUse");
+    virtual void OnInSeqUpdate(cScriptPlayerEntity* pEntity, int type, float currFrame, float frameDelta,
+                               int eventBits) __asm__("cRider_OnInSeqUpdate");
+    virtual void OnInSeqKeyEvent(cScriptPlayerEntity* pEntity, int type, float currFrame, int eventBits)
         __asm__("cRider_OnInSeqKeyEvent");
+    virtual cRider* GetAttachedRider() __asm__("cRider_GetAttachedRider__FPv");
     void cancelRiderTransitions() __asm__("cRider_cancelRiderTransitions");
     void doFinishEvent() __asm__("cRider_doFinishEvent");
     void quitEvent() __asm__("cRider_quitEvent");
@@ -872,7 +870,6 @@ struct cRider : public cRiderState, public cBeing {
     virtual bool isHuman() __asm__("cRider_isHuman__FPv");     // cBeing slot 8
     virtual bool isComputer() __asm__("cRider_isComputer");    // cBeing slot 9
     void checkTrackPathSwitch(int skipCur) __asm__("cRider_checkTrackPathSwitch");
-    void* GetAttachedRider() __asm__("cRider_GetAttachedRider__FPv");
     int isVertZoneApplicable() __asm__("cRider_isVertZoneApplicable__FPv");
     void updateTestSurface() __asm__("cRider_updateTestSurface__FPv");
     void initAlways() __asm__("cRider_initAlways");
@@ -1001,16 +998,14 @@ CHECK_OFFSET(cRiderState, RidingFlexRail, 0x5AC);
 CHECK_OFFSET(cRiderState, DangerLevel, 0x5B0);
 CHECK_OFFSET(cRiderState, mSmoothedHeading, 0x5B4);
 CHECK_OFFSET(cRiderState, mVisitedIds, 0x5B8);
-CHECK_OFFSET(cRider, mScriptObjRiderVtbl, 0x6D0);
-CHECK_OFFSET(cRider, mpEntity, 0x6D8);
-CHECK_OFFSET(cRider, unk_6DC, 0x6DC);
-CHECK_OFFSET(cRider, mInUse, 0x6E4);
-CHECK_OFFSET(cRider, mScriptObjectVtbl, 0x6E8);
-CHECK_OFFSET(cRider, mScriptMatrix, 0x700);
-CHECK_OFFSET(cRider, mBaseRotX, 0x740);
-CHECK_OFFSET(cRider, mBaseRotY, 0x744);
-CHECK_OFFSET(cRider, mBaseRotZ, 0x748);
-CHECK_OFFSET(cRider, mAudioBraking, 0x750);
+// The byte offsets of the vptrs of the cScriptObjRider base (its cScriptEntity's, at the base's start) and of that
+// base's cScriptObject part (after cScriptObject's data): for the ctors / dtors written by hand as C, which store them.
+#define RIDER_SCRIPTOBJRIDER_VPTR 0x6D0
+#define RIDER_SCRIPTOBJECT_VPTR 0x6E8
+CHECK_OFFSET(cRider, mAudioBraking, 0x750);   // right after the cScriptObjRider base (0x6D0 + 0x80)
+__asm__("_vt$6cRider = cRider_vtbl");                                      // g++'s names for the
+__asm__("_vt$6cRider$15cScriptObjRider = cRider_cScriptObjRider_vtbl");    // retail vtables
+__asm__("_vt$6cRider$13cScriptObject = cRider_cScriptObject_vtbl");
 CHECK_OFFSET(cRider, mAudioEdging, 0x754);
 CHECK_OFFSET(cRider, mAudioPressure, 0x758);
 CHECK_OFFSET(cRider, mAudioSpeed, 0x75C);

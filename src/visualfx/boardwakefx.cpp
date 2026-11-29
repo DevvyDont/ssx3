@@ -94,13 +94,13 @@ extern "C" void* cBoardWakeFX_cBoardWakeFX(cBoardWakeFX* self, int inChrg)
         (*(char**)&self->mRider) = (char*)self + 0xC0;
         cRider_cRider((char*)self + 0xC0);
     }
-    self->mRider->mScriptObjectVtbl = (void*)&cBoardWakeFX_cScriptObject_vtbl;
-    self->mRider->mScriptObjRiderVtbl = cRider_cScriptObjRider_vtbl;
+    VPTR_AT(self->mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)&cBoardWakeFX_cScriptObject_vtbl;
+    VPTR_AT(self->mRider, RIDER_SCRIPTOBJRIDER_VPTR) = (void**)cRider_cScriptObjRider_vtbl;
     VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&cBoardWakeFX_cRider_vtbl;
     if (inChrg == 0) {
         int vc;
         vtbl1 = cBoardWakeFX_cScriptObject_vtbl;
-        self->mRider->mScriptObjectVtbl = &vtbl1;
+        VPTR_AT(self->mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)&vtbl1;
         {
             char* vbo = ((char*)self->mRider) - 0xC0;
             vc = (char*)self - vbo;
@@ -4285,13 +4285,13 @@ extern "C" void* cPlayerIndicatorFX_cPlayerIndicatorFX(cPlayerIndicatorFX* self,
         (*(char**)&self->mRider) = (char*)self + 0x40;
         cRider_cRider((char*)self + 0x40);
     }
-    self->mRider->mScriptObjectVtbl = (void*)&cPlayerIndicatorFX_cScriptObject_vtbl;
-    self->mRider->mScriptObjRiderVtbl = cRider_cScriptObjRider_vtbl;
+    VPTR_AT(self->mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)&cPlayerIndicatorFX_cScriptObject_vtbl;
+    VPTR_AT(self->mRider, RIDER_SCRIPTOBJRIDER_VPTR) = (void**)cRider_cScriptObjRider_vtbl;
     VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&cPlayerIndicatorFX_cRider_vtbl;
     if (inChrg == 0) {
         int vc;
         vtbl1 = cPlayerIndicatorFX_cScriptObject_vtbl;
-        self->mRider->mScriptObjectVtbl = &vtbl1;
+        VPTR_AT(self->mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)&vtbl1;
         {
             char* vbo = ((char*)self->mRider) - 0x40;
             vc = (char*)self - vbo;
@@ -6269,13 +6269,13 @@ extern "C" void* cSpeedBoostFX_cSpeedBoostFX(cSpeedBoostFX* self, int inChrg)
         (*(char**)&self->mRider) = (char*)self + 0x3B0;
         cRider_cRider((char*)self + 0x3B0);
     }
-    self->mRider->mScriptObjectVtbl = (void*)&cSpeedBoostFX_cScriptObject_vtbl;
-    self->mRider->mScriptObjRiderVtbl = cRider_cScriptObjRider_vtbl;
+    VPTR_AT(self->mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)&cSpeedBoostFX_cScriptObject_vtbl;
+    VPTR_AT(self->mRider, RIDER_SCRIPTOBJRIDER_VPTR) = (void**)cRider_cScriptObjRider_vtbl;
     VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&cSpeedBoostFX_cRider_vtbl;
     if (inChrg == 0) {
         int vc;
         vtbl1 = cSpeedBoostFX_cScriptObject_vtbl;
-        self->mRider->mScriptObjectVtbl = &vtbl1;
+        VPTR_AT(self->mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)&vtbl1;
         {
             char* vbo = ((char*)self->mRider) - 0x3B0;
             vc = (char*)self - vbo;

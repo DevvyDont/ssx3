@@ -2852,13 +2852,13 @@ extern "C" void* cGroundMotion_cGroundMotion(cGroundMotion* self, int inChrg)
         self->mRider = (cRider*)vb;
         cRider_cRider(vb);
     }
-    self->mRider->mScriptObjectVtbl = (void*)&cGroundMotion_cScriptObject_vtbl;
-    self->mRider->mScriptObjRiderVtbl = cRider_cScriptObjRider_vtbl;
+    VPTR_AT(self->mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)&cGroundMotion_cScriptObject_vtbl;
+    VPTR_AT(self->mRider, RIDER_SCRIPTOBJRIDER_VPTR) = (void**)cRider_cScriptObjRider_vtbl;
     VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&cGroundMotion_cRider_vtbl;
     if (!inChrg)
     {
         sVtbl9_13C650 scriptObjVtbl = cGroundMotion_cScriptObject_vtbl;
-        self->mRider->mScriptObjectVtbl = &scriptObjVtbl;
+        VPTR_AT(self->mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)&scriptObjVtbl;
         char* base = (char*)self->mRider - 0x20;
         int baseDelta = (char*)self - base;
         scriptObjVtbl.e[1].delta = cGroundMotion_cScriptObject_vtbl.e[1].delta + baseDelta;
@@ -6644,13 +6644,13 @@ int cRider::IsInNIS()
 INCLUDE_ASM("ai/control/handplantcontrol", cRider_GetAttachedRider__FPv);
 #ifdef SKIP_ASM
 /**
- * Returns the rider itself.
+ * Returns the rider itself: the rider its cScriptObjRider base is attached to (that base's slot 6).
  *
- * @return self
+ * @return this rider
  */
-void* cRider::GetAttachedRider()
+cRider* cRider::GetAttachedRider()
 {
-    return ((void*)this);
+    return this;
 }
 #endif
 
@@ -7076,13 +7076,13 @@ extern "C" void* cHandplantMotion_cHandplantMotion(cHandplantMotion* self, int i
         self->mRider = (cRider*)vb;
         cRider_cRider(vb);
     }
-    self->mRider->mScriptObjectVtbl = (void*)&cHandplantMotion_cScriptObject_vtbl_00141480;
-    self->mRider->mScriptObjRiderVtbl = cRider_cScriptObjRider_vtbl;
+    VPTR_AT(self->mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)&cHandplantMotion_cScriptObject_vtbl_00141480;
+    VPTR_AT(self->mRider, RIDER_SCRIPTOBJRIDER_VPTR) = (void**)cRider_cScriptObjRider_vtbl;
     VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&cHandplantMotion_cRider_vtbl_00141480;
     if (!inChrg)
     {
         sVtblA_00141480 scriptObjVtbl = cHandplantMotion_cScriptObject_vtbl_00141480;
-        self->mRider->mScriptObjectVtbl = &scriptObjVtbl;
+        VPTR_AT(self->mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)&scriptObjVtbl;
         char* base = (char*)self->mRider - 0xB0;
         int baseDelta = (char*)self - base;
         scriptObjVtbl.e[1].delta = cHandplantMotion_cScriptObject_vtbl_00141480.e[1].delta + baseDelta;
@@ -7410,13 +7410,13 @@ extern "C" void* cWipeoutControl_cWipeoutControl(cWipeoutControl* self, int inCh
         self->mRider = (cRider*)vb;
         cRider_cRider(vb);
     }
-    self->mRider->mScriptObjectVtbl = (void*)&cWipeoutControl_cScriptObject_vtbl_00142388;
-    self->mRider->mScriptObjRiderVtbl = cRider_cScriptObjRider_vtbl;
+    VPTR_AT(self->mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)&cWipeoutControl_cScriptObject_vtbl_00142388;
+    VPTR_AT(self->mRider, RIDER_SCRIPTOBJRIDER_VPTR) = (void**)cRider_cScriptObjRider_vtbl;
     VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&cWipeoutControl_cRider_vtbl_00142388;
     if (!inChrg)
     {
         sVtblA_00142388 scriptObjVtbl = cWipeoutControl_cScriptObject_vtbl_00142388;
-        self->mRider->mScriptObjectVtbl = &scriptObjVtbl;
+        VPTR_AT(self->mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)&scriptObjVtbl;
         char* base = (char*)self->mRider - 0x90;
         int baseDelta = (char*)self - base;
         scriptObjVtbl.e[1].delta = cWipeoutControl_cScriptObject_vtbl_00142388.e[1].delta + baseDelta;

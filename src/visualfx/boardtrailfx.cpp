@@ -66,13 +66,13 @@ void* cBoardTrailFX::initialize(int inChrg)
         (*(char**)&mRider) = (char*)this + 0xF0;
         cRider_cRider((char*)this + 0xF0);
     }
-    mRider->mScriptObjectVtbl = (void*)(&cBoardTrailFX_cScriptObject_vtbl);
-    mRider->mScriptObjRiderVtbl = cRider_cScriptObjRider_vtbl;
+    VPTR_AT(mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)(&cBoardTrailFX_cScriptObject_vtbl);
+    VPTR_AT(mRider, RIDER_SCRIPTOBJRIDER_VPTR) = (void**)cRider_cScriptObjRider_vtbl;
     VPTR_AT(mRider, sizeof(cRiderState)) = (void**)&cBoardTrailFX_cRider_vtbl;
     if (inChrg == 0) {
         int vc;
         sBTVt9 vtbl1 = cBoardTrailFX_cScriptObject_vtbl;
-        mRider->mScriptObjectVtbl = &vtbl1;
+        VPTR_AT(mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)&vtbl1;
         {
             char* vbo = ((char*)mRider) - 0xF0;
             vc = (char*)this - vbo;

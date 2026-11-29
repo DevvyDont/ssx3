@@ -6409,13 +6409,13 @@ extern "C" char* cComputer_cComputer(cComputer* self, int inChrg, int actor)
         cRider_cRider(vb);
     }
     cRiderHandler_cRiderHandler(((char*)self), 0);
-    self->RiderHandler.GroundMotion.mRider->mScriptObjectVtbl = (void*)&cComputer_cScriptObject_vtbl;
-    self->RiderHandler.GroundMotion.mRider->mScriptObjRiderVtbl = cRider_cScriptObjRider_vtbl;
+    VPTR_AT(self->RiderHandler.GroundMotion.mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)&cComputer_cScriptObject_vtbl;
+    VPTR_AT(self->RiderHandler.GroundMotion.mRider, RIDER_SCRIPTOBJRIDER_VPTR) = (void**)cRider_cScriptObjRider_vtbl;
     VPTR_AT(self->RiderHandler.GroundMotion.mRider, sizeof(cRiderState)) = (void**)&cComputer_cRider_vtbl;
     if (!inChrg)
     {
         sVtbl9_108C80 ctorVtbl9 = cComputer_cScriptObject_vtbl;
-        self->RiderHandler.GroundMotion.mRider->mScriptObjectVtbl = &ctorVtbl9;
+        VPTR_AT(self->RiderHandler.GroundMotion.mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)&ctorVtbl9;
         char* base = (char*)self->RiderHandler.GroundMotion.mRider - 0xF50;
         int vbOffset = ((char*)self) - base;
         ctorVtbl9.e[1].delta = cComputer_cScriptObject_vtbl.e[1].delta + vbOffset;
