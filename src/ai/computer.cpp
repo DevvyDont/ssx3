@@ -29,14 +29,6 @@
 INCLUDE_ASM("ai/computer", cComputer_setIndividualRiderDifficulty);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-struct sAiTune_SIRD {
-    char pad0[0xDC];
-    float accel;     // 0xDC
-    float speed;     // 0xE0
-    int boost;       // 0xE4
-};
-
-
 /**
  * Applies the AI tuning for one difficulty level to this computer rider.
  *
@@ -56,37 +48,37 @@ void cComputer::setIndividualRiderDifficulty(int level, int mode)
     case 1:
         mRiderDifficulty = 100.0f;
         mTrickDifficulty = 86.9153976f;
-        ((sAiTune_SIRD*)RiderHandler.GroundMotion.mRider)->accel = -49670.1406f;
-        ((sAiTune_SIRD*)RiderHandler.GroundMotion.mRider)->speed = 47500.0f;
-        ((sAiTune_SIRD*)RiderHandler.GroundMotion.mRider)->boost = 0;
+        mRubberBandBehind = -49670.1406f;
+        mRubberBandAhead = 47500.0f;
+        mGlueStrengthLevel = 0;
         break;
     case 2:
         mRiderDifficulty = 80.3891449f;
         mTrickDifficulty = 79.5998383f;
-        ((sAiTune_SIRD*)RiderHandler.GroundMotion.mRider)->accel = -70000.0f;
-        ((sAiTune_SIRD*)RiderHandler.GroundMotion.mRider)->speed = 45000.0f;
-        ((sAiTune_SIRD*)RiderHandler.GroundMotion.mRider)->boost = 1;
+        mRubberBandBehind = -70000.0f;
+        mRubberBandAhead = 45000.0f;
+        mGlueStrengthLevel = 1;
         break;
     case 3:
         mRiderDifficulty = 51.007576f;
         mTrickDifficulty = 68.9012375f;
-        ((sAiTune_SIRD*)RiderHandler.GroundMotion.mRider)->accel = -81571.1797f;
-        ((sAiTune_SIRD*)RiderHandler.GroundMotion.mRider)->speed = 40000.0f;
-        ((sAiTune_SIRD*)RiderHandler.GroundMotion.mRider)->boost = 1;
+        mRubberBandBehind = -81571.1797f;
+        mRubberBandAhead = 40000.0f;
+        mGlueStrengthLevel = 1;
         break;
     case 4:
         mRiderDifficulty = 46.6018982f;
         mTrickDifficulty = 56.8430748f;
-        ((sAiTune_SIRD*)RiderHandler.GroundMotion.mRider)->accel = -80321.1797f;
-        ((sAiTune_SIRD*)RiderHandler.GroundMotion.mRider)->speed = 37500.0f;
-        ((sAiTune_SIRD*)RiderHandler.GroundMotion.mRider)->boost = 1;
+        mRubberBandBehind = -80321.1797f;
+        mRubberBandAhead = 37500.0f;
+        mGlueStrengthLevel = 1;
         break;
     case 5:
         mRiderDifficulty = 14.000701f;
         mTrickDifficulty = 42.4410439f;
-        ((sAiTune_SIRD*)RiderHandler.GroundMotion.mRider)->accel = -92500.0f;
-        ((sAiTune_SIRD*)RiderHandler.GroundMotion.mRider)->speed = 32500.0f;
-        ((sAiTune_SIRD*)RiderHandler.GroundMotion.mRider)->boost = 1;
+        mRubberBandBehind = -92500.0f;
+        mRubberBandAhead = 32500.0f;
+        mGlueStrengthLevel = 1;
         break;
     }
     if (mode == 0) {
@@ -94,27 +86,27 @@ void cComputer::setIndividualRiderDifficulty(int level, int mode)
         case 1:
             mRiderDifficulty = 100.0f;
             mTrickDifficulty = 83.8930817f;
-            ((sAiTune_SIRD*)RiderHandler.GroundMotion.mRider)->speed = 45000.0f;
+            mRubberBandAhead = 45000.0f;
             break;
         case 2:
             mRiderDifficulty = 55.8049736f;
             mTrickDifficulty = 64.6436768f;
-            ((sAiTune_SIRD*)RiderHandler.GroundMotion.mRider)->speed = 42500.0f;
+            mRubberBandAhead = 42500.0f;
             break;
         case 3:
             mRiderDifficulty = 40.2501869f;
             mTrickDifficulty = 60.0044975f;
-            ((sAiTune_SIRD*)RiderHandler.GroundMotion.mRider)->speed = 37500.0f;
+            mRubberBandAhead = 37500.0f;
             break;
         case 4:
             mRiderDifficulty = 15.5423021f;
             mTrickDifficulty = 52.0049553f;
-            ((sAiTune_SIRD*)RiderHandler.GroundMotion.mRider)->speed = 32500.0f;
+            mRubberBandAhead = 32500.0f;
             break;
         case 5:
             mRiderDifficulty = 7.95483208f;
             mTrickDifficulty = 35.0202637f;
-            ((sAiTune_SIRD*)RiderHandler.GroundMotion.mRider)->speed = 30000.0f;
+            mRubberBandAhead = 30000.0f;
             break;
         }
     } else if (mode == 2) {
@@ -122,27 +114,27 @@ void cComputer::setIndividualRiderDifficulty(int level, int mode)
         case 1:
             mRiderDifficulty = 100.0f;
             mTrickDifficulty = 100.0f;
-            ((sAiTune_SIRD*)RiderHandler.GroundMotion.mRider)->speed = 50000.0f;
+            mRubberBandAhead = 50000.0f;
             break;
         case 2:
             mRiderDifficulty = 84.9981003f;
             mTrickDifficulty = 82.6824875f;
-            ((sAiTune_SIRD*)RiderHandler.GroundMotion.mRider)->speed = 47500.0f;
+            mRubberBandAhead = 47500.0f;
             break;
         case 3:
             mRiderDifficulty = 74.9987259f;
             mTrickDifficulty = 70.8223801f;
-            ((sAiTune_SIRD*)RiderHandler.GroundMotion.mRider)->speed = 40000.0f;
+            mRubberBandAhead = 40000.0f;
             break;
         case 4:
             mRiderDifficulty = 54.9958344f;
             mTrickDifficulty = 59.9440651f;
-            ((sAiTune_SIRD*)RiderHandler.GroundMotion.mRider)->speed = 37500.0f;
+            mRubberBandAhead = 37500.0f;
             break;
         case 5:
             mRiderDifficulty = 29.9814339f;
             mTrickDifficulty = 46.9987717f;
-            ((sAiTune_SIRD*)RiderHandler.GroundMotion.mRider)->speed = 32500.0f;
+            mRubberBandAhead = 32500.0f;
             break;
         }
     }
@@ -213,7 +205,7 @@ static inline int ValidOr_UR(int v, int invalid, int def)
  */
 void cComputer::updateRiderDifficulty()
 {
-    cRider* rider = RiderHandler.GroundMotion.mRider;
+    cRider* rider = this;
     int mode = *(int*)SSXApp_UR->fC0;
     int aiIndex = rider->getAIIndex();
     int level = ValidOr_UR(aiIndex, -1, 1);
@@ -244,9 +236,9 @@ void cComputer::updateRiderDifficulty()
         mTrickDifficulty = 1.0f;
         mRiderDifficulty = 100.0f;
         mShouldTakeShortcuts = 1;
-        RiderHandler.GroundMotion.mRider->mRubberBandBehind = -100.0f;
-        RiderHandler.GroundMotion.mRider->mRubberBandAhead = 100.0f;
-        RiderHandler.GroundMotion.mRider->mGlueStrengthLevel = AI_GLUE_SPEEDUP;
+        this->cGroundMotion::mRubberBandBehind = -100.0f;
+        this->cGroundMotion::mRubberBandAhead = 100.0f;
+        this->cGroundMotion::mGlueStrengthLevel = AI_GLUE_SPEEDUP;
         if (level == 1 || level == 2) {
             mPathDifficulty = cComputer::kPD_Hard;
         } else {
@@ -291,15 +283,15 @@ void cComputer::setAttributeLevels()
     void* newRaceInterface = cBE_getInterface_Fv(cBE_getBE(), 0);
     if (cBENewRaceInterface_getLocationPeak1(newRaceInterface) == kPEAK_3)
     {
-        cBEStatInterface_setStatLevel(statInterface, RiderHandler.GroundMotion.mRider->getAIIndex(), 7);
+        cBEStatInterface_setStatLevel(statInterface, getAIIndex(), 7);
     }
     else if (cBENewRaceInterface_getLocationPeak1(newRaceInterface) == kPEAK_2)
     {
-        cBEStatInterface_setStatLevel(statInterface, RiderHandler.GroundMotion.mRider->getAIIndex(), 4);
+        cBEStatInterface_setStatLevel(statInterface, getAIIndex(), 4);
     }
     else
     {
-        cBEStatInterface_setStatLevel(statInterface, RiderHandler.GroundMotion.mRider->getAIIndex(), 1);
+        cBEStatInterface_setStatLevel(statInterface, getAIIndex(), 1);
     }
 }
 #endif
@@ -339,15 +331,15 @@ extern "C" int cComputer_chooseRandomGrab(cComputer* self, float t);
  */
 int cComputer::chooseGrabMain(float airTime)
 {
-    int currentGrab = kNoGrab;
+    int currentGrab = cComputerState::kNoGrab;
     int skip = mToRail != 0 && airTime < 1.0f;
     if (!skip && airTime > 0.75f && airTime != 100.0f)
     {
         if (cComputer_shouldRiderUber(this)) currentGrab = chooseRandomUberGrab(airTime);
-        if (currentGrab == kNoGrab)
+        if (currentGrab == cComputerState::kNoGrab)
         {
             if (cComputer_shouldRiderTweak(this)) currentGrab = chooseRandomTweakGrab(airTime);
-            if (currentGrab == kNoGrab)
+            if (currentGrab == cComputerState::kNoGrab)
             {
                 if (cComputer_shouldRiderGrab(this)) currentGrab = chooseRandomGrab(airTime);
             }
@@ -365,7 +357,6 @@ extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" unsigned short cBEBAGTInterface_getGrabAnim(void* self, int a1, int a2);
-extern "C" float cRider_getGrabAnimSpeedScale(void* self);
 extern "C" float cRiderAnimBase_getAIAnimEventTime(char* self, int a1, int frame);
 
 struct sVEntry10CBE0 { short delta; short index; int (*fn)(void*); };
@@ -390,14 +381,14 @@ int cComputer::chooseRandomGrab(float time)
     self->mGrabStartTime = time;
     int idx = AIrand() % 15;
     void* iface = cBE_getInterface_Fv(cBE_getBE(), 6);
-    int anim = cBEBAGTInterface_getGrabAnim(iface, self->RiderHandler.GroundMotion.mRider->getAIIndex(), idx);
-    float spd = cRider_getGrabAnimSpeedScale(((char*)self->RiderHandler.GroundMotion.mRider));
-    float grabTime = cRiderAnimBase_getAIAnimEventTime((char*)self->RiderHandler.GroundMotion.mRider->mRiderAnim, anim, 2) / spd;
-    float holdTime = cRiderAnimBase_getAIAnimEventTime((char*)self->RiderHandler.GroundMotion.mRider->mRiderAnim, anim, 1) / spd;
-    if (time < grabTime) return kNoGrab;
+    int anim = cBEBAGTInterface_getGrabAnim(iface, self->getAIIndex(), idx);
+    float spd = self->getGrabAnimSpeedScale();
+    float grabTime = cRiderAnimBase_getAIAnimEventTime((char*)self->mRiderAnim, anim, 2) / spd;
+    float holdTime = cRiderAnimBase_getAIAnimEventTime((char*)self->mRiderAnim, anim, 1) / spd;
+    if (time < grabTime) return cComputerState::kNoGrab;
     self->mGrabEndTime = time - grabTime;
     self->mHoldToLandTime = grabTime - holdTime;
-    if (idx != kNoGrab && idx < 15)
+    if (idx != cComputerState::kNoGrab && idx < 15)
     {
         self->GrabHistoryCounter[idx]++;
     }
@@ -414,7 +405,6 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" unsigned short cBEBAGTInterface_getGrabAnim(void* self, int a1, int a2);
 extern "C" int cBEBAGTInterface_getTweakAnim(void* self, int a1, int a2);
 extern "C" int cBEBAGTInterface_getUberAnim(void* self, int a1, int a2, int a3);
-extern "C" float cRider_getGrabAnimSpeedScale(void* self);
 extern "C" float cRiderAnimBase_getAIAnimEventTime(char* self, int a1, int frame);
 
 struct sVEntry10CD20 { short delta; short index; int (*fn)(void*); };
@@ -436,26 +426,26 @@ int cComputer::chooseRandomTweakGrab(float time)
     cComputer* self = this;
     self->mIsUber = 0;
     self->mGrabStartTime = time;
-    int found = kNoGrab;
+    int found = cComputerState::kNoGrab;
     int best = 10000;
     int i = 1;
     void* iface = cBE_getInterface_Fv(cBE_getBE(), 6);
-    float spd = cRider_getGrabAnimSpeedScale(((char*)self->RiderHandler.GroundMotion.mRider));
+    float spd = self->getGrabAnimSpeedScale();
     for (; i < 15; i++)
     {
-        int anim = cBEBAGTInterface_getTweakAnim(iface, self->RiderHandler.GroundMotion.mRider->getAIIndex(), i);
+        int anim = cBEBAGTInterface_getTweakAnim(iface, self->getAIIndex(), i);
         if (anim == kAID_Invalid)
             continue;
-        int alt = (self->RiderHandler.GroundMotion.mRider->mUberFlags & 1)
-            ? cBEBAGTInterface_getUberAnim(iface, self->RiderHandler.GroundMotion.mRider->getAIIndex(), i,
-                                           self->RiderHandler.GroundMotion.mRider->mUberLevel >= 5)
+        int alt = (self->mUberFlags & 1)
+            ? cBEBAGTInterface_getUberAnim(iface, self->getAIIndex(), i,
+                                           self->mUberLevel >= 5)
             : kAID_Invalid;
-        if (0.0f < self->RiderHandler.GroundMotion.mRider->mUberTimer && alt != kAID_Invalid)
+        if (0.0f < self->mUberTimer && alt != kAID_Invalid)
             continue;
-        int anim2 = cBEBAGTInterface_getGrabAnim(iface, self->RiderHandler.GroundMotion.mRider->getAIIndex(), i);
-        float normalTime = cRiderAnimBase_getAIAnimEventTime((char*)self->RiderHandler.GroundMotion.mRider->mRiderAnim, anim2, 1) / spd;
-        float tweakHoldTime = cRiderAnimBase_getAIAnimEventTime((char*)self->RiderHandler.GroundMotion.mRider->mRiderAnim, anim, 1) / spd;
-        float tweakTime = cRiderAnimBase_getAIAnimEventTime((char*)self->RiderHandler.GroundMotion.mRider->mRiderAnim, anim, 2) / spd;
+        int anim2 = cBEBAGTInterface_getGrabAnim(iface, self->getAIIndex(), i);
+        float normalTime = cRiderAnimBase_getAIAnimEventTime((char*)self->mRiderAnim, anim2, 1) / spd;
+        float tweakHoldTime = cRiderAnimBase_getAIAnimEventTime((char*)self->mRiderAnim, anim, 1) / spd;
+        float tweakTime = cRiderAnimBase_getAIAnimEventTime((char*)self->mRiderAnim, anim, 2) / spd;
         float sum = tweakTime + normalTime;
         if (sum < time && self->TweakHistoryCounter[i] < best)
         {
@@ -466,7 +456,7 @@ int cComputer::chooseRandomTweakGrab(float time)
             best = self->TweakHistoryCounter[i];
         }
     }
-    if (found != kNoGrab && found < 15)
+    if (found != cComputerState::kNoGrab && found < 15)
     {
         self->TweakHistoryCounter[found]++;
     }
@@ -482,7 +472,6 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" unsigned short cBEBAGTInterface_getGrabAnim(void* self, int a1, int a2);
 extern "C" int cBEBAGTInterface_getUberAnim(void* self, int a1, int a2, int a3);
-extern "C" float cRider_getGrabAnimSpeedScale(void* self);
 extern "C" float cRiderAnimBase_getAIAnimEventTime(char* self, int a1, int frame);
 
 struct sVEntry10CF68 { short delta; short index; int (*fn)(void*); };
@@ -503,23 +492,23 @@ int cComputer::chooseRandomUberGrab(float time)
 {
     cComputer* self = this;
     self->mIsTweak = 0;
-    if (self->RiderHandler.GroundMotion.mRider->mUberTimer <= 0.0f)
-        return kNoGrab;
+    if (self->mUberTimer <= 0.0f)
+        return cComputerState::kNoGrab;
     self->mGrabStartTime = time;
-    int found = kNoGrab;
+    int found = cComputerState::kNoGrab;
     int best = 10000;
     int i = 0;
     void* iface = cBE_getInterface_Fv(cBE_getBE(), 6);
-    float spd = cRider_getGrabAnimSpeedScale(((char*)self->RiderHandler.GroundMotion.mRider));
+    float spd = self->getGrabAnimSpeedScale();
     for (; i < 15; i++)
     {
-        int anim = cBEBAGTInterface_getUberAnim(iface, self->RiderHandler.GroundMotion.mRider->getAIIndex(), i, self->RiderHandler.GroundMotion.mRider->mUberLevel >= 5);
+        int anim = cBEBAGTInterface_getUberAnim(iface, self->getAIIndex(), i, self->mUberLevel >= 5);
         if (anim == kAID_Invalid)
             continue;
-        int anim2 = cBEBAGTInterface_getGrabAnim(iface, self->RiderHandler.GroundMotion.mRider->getAIIndex(), i);
-        float normalTime = cRiderAnimBase_getAIAnimEventTime((char*)self->RiderHandler.GroundMotion.mRider->mRiderAnim, anim2, 1) / spd;
-        float uberHoldTime = cRiderAnimBase_getAIAnimEventTime((char*)self->RiderHandler.GroundMotion.mRider->mRiderAnim, anim, 1) / spd;
-        float uberTime = cRiderAnimBase_getAIAnimEventTime((char*)self->RiderHandler.GroundMotion.mRider->mRiderAnim, anim, 2) / spd;
+        int anim2 = cBEBAGTInterface_getGrabAnim(iface, self->getAIIndex(), i);
+        float normalTime = cRiderAnimBase_getAIAnimEventTime((char*)self->mRiderAnim, anim2, 1) / spd;
+        float uberHoldTime = cRiderAnimBase_getAIAnimEventTime((char*)self->mRiderAnim, anim, 1) / spd;
+        float uberTime = cRiderAnimBase_getAIAnimEventTime((char*)self->mRiderAnim, anim, 2) / spd;
         float sum = uberTime + normalTime;
         if (sum < time && self->UberHistoryCounter[i] < best)
         {
@@ -530,7 +519,7 @@ int cComputer::chooseRandomUberGrab(float time)
             best = self->UberHistoryCounter[i];
         }
     }
-    if (found != kNoGrab && found < 15)
+    if (found != cComputerState::kNoGrab && found < 15)
     {
         self->UberHistoryCounter[found]++;
     }
@@ -627,9 +616,9 @@ static inline float wrap_0010D1A0(float x)
  */
 int cComputer::checkForReset()
 {
-    float ang = atan2_0010D1A0(riderFacing_0010D1A0(RiderHandler.GroundMotion.mRider).y,
-                               riderFacing_0010D1A0(RiderHandler.GroundMotion.mRider).x);
-    float headingDiff = wrap_0010D1A0(RiderHandler.GroundMotion.mRider->PathHeading - ang);
+    float ang = atan2_0010D1A0(riderFacing_0010D1A0(this).y,
+                               riderFacing_0010D1A0(this).x);
+    float headingDiff = wrap_0010D1A0(this->cGroundMotion::PathHeading - ang);
     if (mTargetID < 0) {
         if (__builtin_fabsf(headingDiff) > 1.047197699546814f) {
             mBadHeadingTime++;
@@ -640,24 +629,24 @@ int cComputer::checkForReset()
         mBadHeadingTime = 0;
     }
     int wrong = mBadHeadingTime >= 61;
-    if (cRider_getMotionState(RiderHandler.GroundMotion.mRider) == MS_Wipeout) {
+    if (cRider_getMotionState(static_cast<cRider*>(this)) == MS_Wipeout) {
         wrong = 0;
         mWanderTime++;
-    } else if (cRider_getMotionState(RiderHandler.GroundMotion.mRider) == MS_Railslide && mBadHeadingTime > 0) {
+    } else if (cRider_getMotionState(static_cast<cRider*>(this)) == MS_Railslide && mBadHeadingTime > 0) {
         return 1;
-    } else if (cRider_getMotionState(RiderHandler.GroundMotion.mRider) == MS_Air ||
-               RiderHandler.GroundMotion.mRider->PathDistXY < 1000.0f) {
+    } else if (cRider_getMotionState(static_cast<cRider*>(this)) == MS_Air ||
+               this->cGroundMotion::PathDistXY < 1000.0f) {
         mWanderTime = 0;
         wrong = 0;
-        if (cRider_getMotionState(RiderHandler.GroundMotion.mRider) == MS_Air &&
-            RiderHandler.GroundMotion.mRider->mAirPredictor->CurAirTime > 30.0f) {
+        if (cRider_getMotionState(static_cast<cRider*>(this)) == MS_Air &&
+            this->cGroundMotion::mAirPredictor->CurAirTime > 30.0f) {
             return 1;
         }
     } else {
         mWanderTime++;
     }
     int stuck = wrong || mWanderTime >= 223;
-    if (cRider_getControlState(RiderHandler.GroundMotion.mRider) != CS_Wipeout) {
+    if (cRider_getControlState(static_cast<cRider*>(this)) != CS_Wipeout) {
         stuck = stuck && mTargetID < 0;
     }
     return stuck;
@@ -783,7 +772,7 @@ float cComputer::scorePath(cAIPath* tgt)
     if (mShouldTakeShortcuts == 0 && solo != 0) {
         return 0.0f;
     }
-    float speed = vu0Length_10D410(*(&RiderHandler.GroundMotion.mRider->mVelocity)) * 0.035999998450279236f;
+    float speed = vu0Length_10D410(*(&this->cGroundMotion::mVelocity)) * 0.035999998450279236f;
     if (lvl == cAIPath::PS_SpeedLimit) {
         if ((float)speedLimit_10D410(kind) < speed) {
             return 0.0f;
@@ -793,12 +782,12 @@ float cComputer::scorePath(cAIPath* tgt)
             return 0.0f;
         }
     }
-    cRider* rider = RiderHandler.GroundMotion.mRider;
+    cRider* rider = this;
     float len = vu0Length_10D410(*(&rider->mVelocity));
     float total = 22.0f;
     float lookAheadSec = rider->calculateAheadDist(1) / len;
-    t4Vector pos = vu0Add_10D410(*(&RiderHandler.GroundMotion.mRider->mPosition),
-            vu0Scale_10D410(*(&RiderHandler.GroundMotion.mRider->mVelocity), lookAheadSec));
+    t4Vector pos = vu0Add_10D410(*(&this->cGroundMotion::mPosition),
+            vu0Scale_10D410(*(&this->cGroundMotion::mVelocity), lookAheadSec));
     t4Vector out;
     float distOut;
     cPath_intersectPath(tgt, &pos, &out, &distOut, 1);
@@ -811,7 +800,7 @@ float cComputer::scorePath(cAIPath* tgt)
         return -1.0f;
     }
     sc[0] = distScore * 0.22727273404598236f;
-    cRider* rider2 = RiderHandler.GroundMotion.mRider;
+    cRider* rider2 = this;
     if (rider2->PissedOff != 0 && ai->Riders[rider2->PissedAIIndex]->AIPath == tgt) {
         return 100.0f;
     }
@@ -820,7 +809,7 @@ float cComputer::scorePath(cAIPath* tgt)
     float w = 1.0f / total;
     sc[2] = (float)lvl * (w * 0.3333333432674408f);
     int n = ai->aiRidersOnPath(tgt);
-    n -= ((char*)tgt) == (char*)RiderHandler.GroundMotion.mRider->AIPath;
+    n -= ((char*)tgt) == (char*)this->cGroundMotion::AIPath;
     float occupiedScore;
     if (n <= 0) {
         occupiedScore = 100.0f;
@@ -914,7 +903,7 @@ INCLUDE_ASM("ai/computer", cComputer_myOpponentIndex);
  */
 int cComputer::myOpponentIndex()
 {
-    sRiderPair* relation = (sRiderPair*)RiderHandler.GroundMotion.mRider;
+    sRiderPair* relation = mRelations;
     for (int i = 0; i < 6; i++, relation++)
     {
         if (relation->mValid != 0 && relation->IsHuman != 0)
@@ -944,8 +933,8 @@ bool cComputer::isFarBehind()
     cRider* opponent = getRival();
     if (opponent == 0)
         return false;
-    float relDist = cRider_getDistanceLeft(opponent) - (RiderHandler.GroundMotion.mRider)->mDistToFinish;
-    if (relDist < RiderHandler.GroundMotion.mRider->mRubberBandBehind)
+    float relDist = cRider_getDistanceLeft(opponent) - mDistToFinish;
+    if (relDist < this->cGroundMotion::mRubberBandBehind)
         return true;
     return false;
 }
@@ -969,8 +958,8 @@ bool cComputer::isFarAhead()
     cRider* opponent = getRival();
     if (opponent == 0)
         return false;
-    float relDist = cRider_getDistanceLeft(opponent) - (RiderHandler.GroundMotion.mRider)->mDistToFinish;
-    if (RiderHandler.GroundMotion.mRider->mRubberBandAhead < relDist)
+    float relDist = cRider_getDistanceLeft(opponent) - mDistToFinish;
+    if (this->cGroundMotion::mRubberBandAhead < relDist)
         return true;
     return false;
 }
@@ -987,7 +976,7 @@ INCLUDE_ASM("ai/computer", cComputer_checkForAttack);
  */
 int cComputer::checkForAttack(int oppID)
 {
-    cRider* rider = RiderHandler.GroundMotion.mRider;
+    cRider* rider = this;
     int shouldAttack = 0;
     if (rider->PissedOff != 0) {
         shouldAttack = rider->PissedAIIndex == oppID;
@@ -1031,11 +1020,11 @@ int cComputer::checkForBlock()
     int i;
     for (i = 0; i < ai->NumberOfRidersAllocated; i++)
     {
-        if (i == RiderHandler.GroundMotion.mRider->getAIIndex())
+        if (i == getAIIndex())
             continue;
         if (!ai->Riders[i]->isHuman())
             continue;
-        if (!(RiderHandler.GroundMotion.mRider->mRelations[i].mDistance < 200.0f))
+        if (!(this->cGroundMotion::mRelations[i].mDistance < 200.0f))
             continue;
         if (cRiderAnimBase_getCurrentAnimCategory(ai->Riders[i]->mRiderAnim, 1) != kANCAT_Punch)
             continue;
@@ -1059,7 +1048,7 @@ static inline int id_0010DBF0(char* vvself)
 {
     cComputer* vself = (cComputer*)vvself;
     cComputer* self = (cComputer*)vself;
-    return self->RiderHandler.GroundMotion.mRider->getAIIndex();
+    return self->getAIIndex();
 }
 
 static inline float atan2_0010DBF0(float y, float x, float pi)
@@ -1132,13 +1121,13 @@ bool cComputer::checkForPunching(int* side)
         float hi = 2.6179940700531006f;
         if (i == id_0010DBF0(((char*)this)))
             continue;
-        cRider* rider = RiderHandler.GroundMotion.mRider;
+        cRider* rider = this;
         if (!(rider->mRelations[i].mDistance < 200.0f))
             continue;
         t4Vector facingForY = rider->mMatrix.row[1];
         t4Vector facingForX = rider->mMatrix.row[1];
         float ang = atan2_0010DBF0(facingForY.y, facingForX.x, pi);
-        float angleDiff = wrap_0010DBF0(ang - RiderHandler.GroundMotion.mRider->mRelations[i].mAngle);
+        float angleDiff = wrap_0010DBF0(ang - this->cGroundMotion::mRelations[i].mAngle);
         float ad = __builtin_fabsf(angleDiff);
         if (!(lo < ad))
             continue;
@@ -1147,10 +1136,10 @@ bool cComputer::checkForPunching(int* side)
         void* agg = cBEAggressionInterface_getThis();
         if (!isAggr_0010DBF0(agg, id_0010DBF0(((char*)this)), i))
             continue;
-        if (!(RiderHandler.GroundMotion.mRider->LastPunchTick + 120 < AITick()))
+        if (!(this->cGroundMotion::LastPunchTick + 120 < AITick()))
             continue;
         *side = 0.0f < angleDiff;
-        RiderHandler.GroundMotion.mRider->LastPunchTick = AITick();
+        this->cGroundMotion::LastPunchTick = AITick();
         return true;
     }
     return false;
@@ -1200,13 +1189,13 @@ float cComputer::setupWarp()
     cBE_getInterface_Fv(cBE_getBE(), 0);
     cRider* rival = getRival();
     if (rival == 0) return 1.0f;
-    cRider* rider = RiderHandler.GroundMotion.mRider;
+    cRider* rider = this;
     if (rider->mGlueStrengthLevel == AI_GLUE_NONE) return 1.0f;
     if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) return 1.0f;
     if (rider->mDistToFinish < 50000.0f) return 1.0f;
     float warpVal;
-    float relDist = cRider_getDistanceLeft(rival) - RiderHandler.GroundMotion.mRider->mDistToFinish;
-    cRider* rider2 = RiderHandler.GroundMotion.mRider;
+    float relDist = cRider_getDistanceLeft(rival) - this->cGroundMotion::mDistToFinish;
+    cRider* rider2 = this;
     float k = rider2->mRubberBandBehind;
     if (relDist < k && (rider2->mGlueStrengthLevel == AI_GLUE_SPEEDUP || rider2->mGlueStrengthLevel == AI_GLUE_ALL))
     {
@@ -1214,7 +1203,7 @@ float cComputer::setupWarp()
     }
     else
     {
-        cRider* rider3 = RiderHandler.GroundMotion.mRider;
+        cRider* rider3 = this;
         float rubberAhead = rider3->mRubberBandAhead;
         if (rubberAhead < relDist
             && (rider3->mGlueStrengthLevel == AI_GLUE_SLOWDOWN || rider3->mGlueStrengthLevel == AI_GLUE_ALL))
@@ -1769,7 +1758,6 @@ static inline void ResetAnimOrientation_EB30(char* vra, float angle)
     *(sQuat_EB30*)&ra->OrientationOffset.Q = AxisAngle_EB30(t4vect_ZAxis_EB30, -angle);
 }
 
-struct sVE_EB30 { short delta; short index; void (*fn)(void*, float); };
 
 struct sXf_EB30
 {
@@ -1922,8 +1910,7 @@ static inline sXf_EB30 Combine_EB30(const sXf_EB30& a, const sXf_EB30& b)
  */
 void cRider::flagEventWipeout(int anim, int isPunch, int surf, tCollideInfo* evt)
 {
-    sVE_EB30* vt = (sVE_EB30*)VPTR_AT(this, sizeof(cRiderState));
-    vt[kRiderVt_vibrationBump].fn(vthis(this, vt[kRiderVt_vibrationBump]), evt->Vel * 5.0f);
+    vibrationBump(evt->Vel * 5.0f);
     float amt = cRiderMetrix_evWipeout(mMetrix, isPunch);
     flagEventBoostPowerUp(1, amt);
     cSSXAudio_WipeoutHit(cAudioInterface_bxAudio(), this);
@@ -2470,84 +2457,43 @@ int cAI::aiRidersOnPath(cAIPath* path)
 INCLUDE_ASM("ai/computer", cRiderHandler_cRiderHandler);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-#include "ai/computer_classes.h"
 #include "replay/bxreplayframe.h"
 #include "object/being.h"
 #include "world/patchrecord.h"
 
+extern t4Vector t4vect_ZAxis;
+
 /**
- * Constructs a computer rider's handler, a composite of 31 rider behaviour parts sharing one virtual cRider base.
+ * Constructs a rail-slide motion part: no spline yet (SplineID -1), centred on the rail, rail normal +Z.
+ */
+inline cRailslideMotion::cRailslideMotion()
+{
+    SplineID = tResourceID::Invalid();
+    RailOffCenter = 0;
+    RailNorm = t4vect_ZAxis;
+}
+
+/**
+ * Constructs a gate control part in its first state, rocking in the gate (kGS_GateRock).
+ */
+inline cGateControl::cGateControl()
+{
+    GateState = kGS_GateRock;
+}
+
+/**
+ * Constructs a rider's handler, a composite of 31 rider behaviour parts sharing one virtual cRider base.
  *
  * Compiler-generated g++ 2.95 code builds the cRider base and every part (motion, control and FX parts such as
  * cGroundMotion, cWipeoutMotion, cBoardTrailFX, cPunchFX, cCheatFX) and fixes up their vtables; the body then
- * points mRiderHandler at the object itself and sets the handler's two trailing fields to 6 and 14.
+ * points mRiderHandler at the object itself and starts in no motion state (MS_Num) and no control state (CS_Num).
  */
-cComp_cmp::cComp_cmp()
+cRiderHandler::cRiderHandler()
 {
     mRiderHandler = this;
-    MotionState = 6;
-    ControlState = 14;
+    MotionState = MS_Num;
+    ControlState = CS_Num;
 }
-
-// PORT: the compiler names these constructors __<len><Class>[i]; map them to the address-derived names.
-__asm__(".globl cRiderHandler_cRiderHandler\n.type cRiderHandler_cRiderHandler,@function\ncRiderHandler_cRiderHandler = __9cComp_cmpi\n.size cRiderHandler_cRiderHandler,0x15DC\n");
-
-__asm__("__12cRiderVb_cmp = cRider_cRider\n"
-        "__15cCompPart00_cmpi = cGroundMotion_cGroundMotion\n"
-        "__15cCompPart02_cmpi = cWipeoutMotion_cWipeoutMotion\n"
-        "__15cCompPart05_cmpi = cHandplantMotion_cHandplantMotion\n"
-        "__15cCompPart14_cmpi = cWipeoutControl_cWipeoutControl\n"
-        "__15cCompPart20_cmpi = cBoardWakeFX_cBoardWakeFX\n"
-        "__15cCompPart21_cmpi = cBoardSparkFX_cBoardSparkFX\n"
-        "__15cCompPart22_cmpi = cBoardTrailFX_initialize\n"
-        "__15cCompPart23_cmpi = cSpeedBoostFX_cSpeedBoostFX\n"
-        "__15cCompPart24_cmpi = cTrickBoostFX_cTrickBoostFX\n"
-        "__15cCompPart25_cmpi = cAirStreamerFX_cAirStreamerFX\n"
-        "__15cCompPart26_cmpi = cAngerFX_cAngerFX\n"
-        "__15cCompPart27_cmpi = cPlayerIndicatorFX_cPlayerIndicatorFX\n"
-        "__15cCompPart28_cmpi = cDynamicSprayFX_cDynamicSprayFX\n"
-        "__15cCompPart29_cmpi = cPunchFX_cPunchFX\n"
-        "__15cCompPart30_cmpi = __8cCheatFXi\n");
-
-// PORT: vtables this TU does not emit (their key functions are elsewhere), under their retail names.
-__asm__("_vt$14cRiderVbB0_cmp = cRider_cScriptObjRider_vtbl\n"
-        "_vt$9cComp_cmp = cRiderHandler_vtbl\n"
-        "_vt$9cComp_cmp$12cRiderVb_cmp = cRiderHandler_cRider_vtbl\n"
-        "_vt$9cComp_cmp$13cRiderVbC_cmp = cRiderHandler_cScriptObject_vtbl\n");
-
-// PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cCompPart01_cmp$13cRiderVbC_cmp = cAirMotion_cScriptObject_vtbl\n"
-        "_vt$15cCompPart01_cmp$12cRiderVb_cmp = cAirMotion_cRider_vtbl\n"
-        "_vt$15cCompPart03_cmp$13cRiderVbC_cmp = cStaticMotion_cScriptObject_vtbl\n"
-        "_vt$15cCompPart03_cmp$12cRiderVb_cmp = cStaticMotion_cRider_vtbl\n"
-        "_vt$15cCompPart04_cmp$13cRiderVbC_cmp = cRailslideMotion_cScriptObject_vtbl\n"
-        "_vt$15cCompPart04_cmp$12cRiderVb_cmp = cRailslideMotion_cRider_vtbl\n"
-        "_vt$15cCompPart06_cmp$13cRiderVbC_cmp = cCruiseControl_cScriptObject_vtbl\n"
-        "_vt$15cCompPart06_cmp$12cRiderVb_cmp = cCruiseControl_cRider_vtbl\n"
-        "_vt$15cCompPart07_cmp$13cRiderVbC_cmp = cBoardPressControl_cScriptObject_vtbl\n"
-        "_vt$15cCompPart07_cmp$12cRiderVb_cmp = cBoardPressControl_cRider_vtbl\n"
-        "_vt$15cCompPart08_cmp$13cRiderVbC_cmp = cPrewindControl_cScriptObject_vtbl\n"
-        "_vt$15cCompPart08_cmp$12cRiderVb_cmp = cPrewindControl_cRider_vtbl\n"
-        "_vt$15cCompPart09_cmp$13cRiderVbC_cmp = cBumpControl_cScriptObject_vtbl\n"
-        "_vt$15cCompPart09_cmp$12cRiderVb_cmp = cBumpControl_cRider_vtbl\n"
-        "_vt$15cCompPart10_cmp$13cRiderVbC_cmp = cNaturalAirControl_cScriptObject_vtbl\n"
-        "_vt$15cCompPart10_cmp$12cRiderVb_cmp = cNaturalAirControl_cRider_vtbl\n"
-        "_vt$15cCompPart11_cmp$13cRiderVbC_cmp = cSpinControl_cScriptObject_vtbl\n"
-        "_vt$15cCompPart11_cmp$12cRiderVb_cmp = cSpinControl_cRider_vtbl\n"
-        "_vt$15cCompPart12_cmp$13cRiderVbC_cmp = cGateControl_cScriptObject_vtbl\n"
-        "_vt$15cCompPart12_cmp$12cRiderVb_cmp = cGateControl_cRider_vtbl\n"
-        "_vt$15cCompPart13_cmp$13cRiderVbC_cmp = cRailslideControl_cScriptObject_vtbl\n"
-        "_vt$15cCompPart13_cmp$12cRiderVb_cmp = cRailslideControl_cRider_vtbl\n"
-        "_vt$15cCompPart15_cmp$13cRiderVbC_cmp = cResetControl_cScriptObject_vtbl\n"
-        "_vt$15cCompPart15_cmp$12cRiderVb_cmp = cResetControl_cRider_vtbl\n"
-        "_vt$15cCompPart16_cmp$13cRiderVbC_cmp = cFinishLineControl_cScriptObject_vtbl\n"
-        "_vt$15cCompPart16_cmp$12cRiderVb_cmp = cFinishLineControl_cRider_vtbl\n"
-        "_vt$15cCompPart17_cmp$13cRiderVbC_cmp = cHandplantControl_cScriptObject_vtbl\n"
-        "_vt$15cCompPart17_cmp$12cRiderVb_cmp = cHandplantControl_cRider_vtbl\n"
-        "_vt$15cCompPart18_cmp$13cRiderVbC_cmp = cUberGrindControl_cScriptObject_vtbl\n"
-        "_vt$15cCompPart18_cmp$12cRiderVb_cmp = cUberGrindControl_cRider_vtbl\n"
-        "_vt$15cCompPart19_cmp$13cRiderVbC_cmp = cVoidControl_cScriptObject_vtbl\n"
-        "_vt$15cCompPart19_cmp$12cRiderVb_cmp = cVoidControl_cRider_vtbl\n");
 #endif
 
 //100%
@@ -2583,8 +2529,6 @@ void cWipeoutMotion_loseFocus_a1(void* motion, int a1) __asm__("cWipeoutMotion_l
 extern "C" void cRailslideMotion_loseFocus(void* motion, int a1);
 extern "C" void cHandplantMotion_loseFocus(void* motion, int a1);
 extern "C" void cGroundMotion_gainFocus(void* self, int a1);
-extern "C" void cAirMotion_gainFocus(void* motion, int a1);
-extern "C" void cWipeoutMotion_gainFocus(void* motion, int a1);
 extern "C" void cRailslideMotion_gainFocus(void* motion, int a1);
 extern "C" void cHandplantMotion_gainFocus(void* motion, int a1);
 
@@ -2599,19 +2543,19 @@ void cRiderHandler::loseMotionState(int a1)
 {
     switch (MotionState) {
     case MS_Ground:
-        cGroundMotion_loseFocus(this, a1);
+        cGroundMotion_loseFocus(static_cast<cGroundMotion*>(this), a1);
         break;
     case MS_Air:
-        cAirMotion_loseFocus_a1((char*)&AirMotion, a1);
+        cAirMotion_loseFocus_a1(static_cast<cAirMotion*>(this), a1);
         break;
     case MS_Wipeout:
-        cWipeoutMotion_loseFocus_a1((char*)&WipeoutMotion, a1);
+        cWipeoutMotion_loseFocus_a1(static_cast<cWipeoutMotion*>(this), a1);
         break;
     case MS_Railslide:
-        cRailslideMotion_loseFocus((char*)&RailslideMotion, a1);
+        cRailslideMotion_loseFocus(static_cast<cRailslideMotion*>(this), a1);
         break;
     case MS_Handplant:
-        cHandplantMotion_loseFocus((char*)&HandplantMotion, a1);
+        cHandplantMotion_loseFocus(static_cast<cHandplantMotion*>(this), a1);
         break;
     }
 }
@@ -2628,8 +2572,6 @@ void cWipeoutMotion_loseFocus_a1(void* motion, int a1) __asm__("cWipeoutMotion_l
 extern "C" void cRailslideMotion_loseFocus(void* motion, int a1);
 extern "C" void cHandplantMotion_loseFocus(void* motion, int a1);
 extern "C" void cGroundMotion_gainFocus(void* self, int a1);
-extern "C" void cAirMotion_gainFocus(void* motion, int a1);
-extern "C" void cWipeoutMotion_gainFocus(void* motion, int a1);
 extern "C" void cRailslideMotion_gainFocus(void* motion, int a1);
 extern "C" void cHandplantMotion_gainFocus(void* motion, int a1);
 
@@ -2645,19 +2587,19 @@ void cRiderHandler::gainMotionState(int prev)
 {
     switch (MotionState) {
     case MS_Ground:
-        cGroundMotion_gainFocus(this, prev);
+        cGroundMotion_gainFocus(static_cast<cGroundMotion*>(this), prev);
         break;
     case MS_Air:
-        cAirMotion_gainFocus((char*)&AirMotion, prev);
+        this->cAirMotion::gainFocus(prev);
         break;
     case MS_Wipeout:
-        cWipeoutMotion_gainFocus((char*)&WipeoutMotion, prev);
+        this->cWipeoutMotion::gainFocus(prev);
         break;
     case MS_Railslide:
-        cRailslideMotion_gainFocus((char*)&RailslideMotion, prev);
+        cRailslideMotion_gainFocus(static_cast<cRailslideMotion*>(this), prev);
         break;
     case MS_Handplant:
-        cHandplantMotion_gainFocus((char*)&HandplantMotion, prev);
+        cHandplantMotion_gainFocus(static_cast<cHandplantMotion*>(this), prev);
         break;
     }
 }
@@ -2667,12 +2609,6 @@ void cRiderHandler::gainMotionState(int prev)
 INCLUDE_ASM("ai/computer", cRiderHandler_stepMotion);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cGroundMotion_step(void* self);
-extern "C" void cAirMotion_step(void* motion);
-extern "C" void cWipeoutMotion_step(void* motion);
-extern "C" void cStaticMotion_step(void* motion);
-extern "C" void cRailslideMotion_step(void* motion);
-extern "C" void cHandplantMotion_step(void* motion);
 
 /**
  * Runs one step of the current motion part, chosen by MotionState (all six motions have a step function).
@@ -2681,22 +2617,22 @@ void cRiderHandler::stepMotion()
 {
     switch (MotionState) {
     case MS_Ground:
-        cGroundMotion_step(this);
+        this->cGroundMotion::step();
         break;
     case MS_Air:
-        cAirMotion_step((char*)&AirMotion);
+        this->cAirMotion::step();
         break;
     case MS_Wipeout:
-        cWipeoutMotion_step((char*)&WipeoutMotion);
+        this->cWipeoutMotion::step();
         break;
     case MS_Static:
-        cStaticMotion_step((char*)&StaticMotion);
+        this->cStaticMotion::step();
         break;
     case MS_Railslide:
-        cRailslideMotion_step((char*)&RailslideMotion);
+        this->cRailslideMotion::step();
         break;
     case MS_Handplant:
-        cHandplantMotion_step((char*)&HandplantMotion);
+        this->cHandplantMotion::step();
         break;
     }
 }
@@ -2706,11 +2642,7 @@ void cRiderHandler::stepMotion()
 INCLUDE_ASM("ai/computer", cRiderHandler_resolveMotion);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cGroundMotion_resolve(void* self);
-extern "C" void cAirMotion_resolve(void* motion);
-extern "C" void cWipeoutMotion_resolve(void* motion);
 void cStaticMotion_resolve(void* motion);
-extern "C" void cRailslideMotion_resolve(void* motion);
 void cHandplantMotion_resolve(void* motion);
 
 /**
@@ -2720,22 +2652,22 @@ void cRiderHandler::resolveMotion()
 {
     switch (MotionState) {
     case MS_Ground:
-        cGroundMotion_resolve(this);
+        this->cGroundMotion::resolve();
         break;
     case MS_Air:
-        cAirMotion_resolve((char*)&AirMotion);
+        this->cAirMotion::resolve();
         break;
     case MS_Wipeout:
-        cWipeoutMotion_resolve((char*)&WipeoutMotion);
+        this->cWipeoutMotion::resolve();
         break;
     case MS_Static:
-        cStaticMotion_resolve((char*)&StaticMotion);
+        cStaticMotion_resolve(static_cast<cStaticMotion*>(this));
         break;
     case MS_Railslide:
-        cRailslideMotion_resolve((char*)&RailslideMotion);
+        this->cRailslideMotion::resolve();
         break;
     case MS_Handplant:
-        cHandplantMotion_resolve((char*)&HandplantMotion);
+        cHandplantMotion_resolve(static_cast<cHandplantMotion*>(this));
         break;
     }
 }
@@ -2767,10 +2699,8 @@ INCLUDE_ASM("ai/computer", cRiderHandler_loseControlState);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cCruiseControl_loseFocus(void* m, int a1);
 extern "C" void cBoardPressControl_loseFocus(void* m, int a1);
 void cPrewindControl_loseFocus_a1(void* m, int a1) __asm__("cPrewindControl_loseFocus__FPv");
-extern "C" void cNaturalAirControl_loseFocus(void* m, int a1);
 extern "C" void cSpinControl_loseFocus(void* m, int a1);
 extern "C" void cRailslideControl_loseFocus(void* m, int a1);
 extern "C" void cWipeoutControl_loseFocus(void* m, int a1);
@@ -2789,28 +2719,28 @@ void cRiderHandler::loseControlState(int a1)
 {
     switch (ControlState) {
     case CS_Cruise:
-        cCruiseControl_loseFocus((char*)&CruiseControl, a1);
+        this->cCruiseControl::loseFocus(a1);
         break;
     case CS_BoardPress:
-        cBoardPressControl_loseFocus((char*)&BoardPressControl, a1);
+        cBoardPressControl_loseFocus(static_cast<cBoardPressControl*>(this), a1);
         break;
     case CS_Prewind:
-        cPrewindControl_loseFocus_a1((char*)&PrewindControl, a1);
+        cPrewindControl_loseFocus_a1(static_cast<cPrewindControl*>(this), a1);
         break;
     case CS_NaturalAir:
-        cNaturalAirControl_loseFocus((char*)&NaturalAirControl, a1);
+        this->cNaturalAirControl::loseFocus(a1);
         break;
     case CS_Spin:
-        cSpinControl_loseFocus((char*)&SpinControl, a1);
+        cSpinControl_loseFocus(static_cast<cSpinControl*>(this), a1);
         break;
     case CS_Railslide:
-        cRailslideControl_loseFocus((char*)&RailslideControl, a1);
+        cRailslideControl_loseFocus(static_cast<cRailslideControl*>(this), a1);
         break;
     case CS_Wipeout:
-        cWipeoutControl_loseFocus((char*)&WipeoutControl, a1);
+        cWipeoutControl_loseFocus(static_cast<cWipeoutControl*>(this), a1);
         break;
     case CS_Handplant:
-        cHandplantControl_loseFocus((char*)&HandplantControl, a1);
+        cHandplantControl_loseFocus(static_cast<cHandplantControl*>(this), a1);
         break;
     case CS_Bump: case CS_Gate: case CS_Reset: case CS_FinishLine: case CS_UberGrind: case CS_Void:
         break;
@@ -2847,40 +2777,40 @@ void cRiderHandler::gainControlState(int prev)
 {
     switch (ControlState) {
     case CS_Cruise:
-        cCruiseControl_gainFocus((char*)&CruiseControl);
+        cCruiseControl_gainFocus(static_cast<cCruiseControl*>(this));
         break;
     case CS_BoardPress:
-        cBoardPressControl_gainFocus((char*)&BoardPressControl);
+        cBoardPressControl_gainFocus(static_cast<cBoardPressControl*>(this));
         break;
     case CS_Prewind:
-        cPrewindControl_gainFocus((char*)&PrewindControl, prev);
+        cPrewindControl_gainFocus(static_cast<cPrewindControl*>(this), prev);
         break;
     case CS_NaturalAir:
-        cNaturalAirControl_gainFocus((char*)&NaturalAirControl, prev);
+        cNaturalAirControl_gainFocus(static_cast<cNaturalAirControl*>(this), prev);
         break;
     case CS_Spin:
-        cSpinControl_gainFocus((char*)&SpinControl, prev);
+        cSpinControl_gainFocus(static_cast<cSpinControl*>(this), prev);
         break;
     case CS_Gate:
-        cGateControl_gainFocus((char*)&GateControl, prev);
+        cGateControl_gainFocus(static_cast<cGateControl*>(this), prev);
         break;
     case CS_Railslide:
-        cRailslideControl_gainFocus((char*)&RailslideControl, prev);
+        cRailslideControl_gainFocus(static_cast<cRailslideControl*>(this), prev);
         break;
     case CS_Wipeout:
-        cWipeoutControl_gainFocus((char*)&WipeoutControl, prev);
+        cWipeoutControl_gainFocus(static_cast<cWipeoutControl*>(this), prev);
         break;
     case CS_Reset:
-        cResetControl_gainFocus((char*)&ResetControl, prev);
+        cResetControl_gainFocus(static_cast<cResetControl*>(this), prev);
         break;
     case CS_FinishLine:
-        cFinishLineControl_gainFocus((char*)&FinishLineControl, prev);
+        cFinishLineControl_gainFocus(static_cast<cFinishLineControl*>(this), prev);
         break;
     case CS_Handplant:
-        cHandplantControl_gainFocus((char*)&HandplantControl, prev);
+        cHandplantControl_gainFocus(static_cast<cHandplantControl*>(this), prev);
         break;
     case CS_UberGrind:
-        cUberGrindControl_gainFocus((char*)&UberGrindControl, prev);
+        cUberGrindControl_gainFocus(static_cast<cUberGrindControl*>(this), prev);
         break;
     case CS_Bump:
     case CS_Void:
@@ -2893,19 +2823,6 @@ void cRiderHandler::gainControlState(int prev)
 INCLUDE_ASM("ai/computer", cRiderHandler_updateControl);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cCruiseControl_update(cCruiseControl* self, tCruiseCmd* cmd);
-extern "C" void cBoardPressControl_update(cBoardPressControl* self, tBoardPressCmd* cmd);
-extern "C" void cPrewindControl_update(cPrewindControl* self, tPrewindCmd* cmd);
-extern "C" void cBumpControl_update(cBumpControl* self, tBumpCmd* cmd);
-extern "C" void cNaturalAirControl_update(cNaturalAirControl* self, tNaturalAirCmd* cmd);
-extern "C" void cSpinControl_update(cSpinControl* self, tSpinCmd* cmd);
-extern "C" void cGateControl_update(cGateControl* self, tGateCmd* cmd);
-extern "C" void cRailslideControl_update(cRailslideControl* self, tRailslideCmd* cmd);
-extern "C" void cWipeoutControl_update(cWipeoutControl* self, tWipeoutCmd* cmd);
-extern "C" void cResetControl_update(cResetControl* self, tResetCmd* cmd);
-extern "C" void cFinishLineControl_update(cFinishLineControl* self, tFinishLineCmd* cmd);
-extern "C" void cHandplantControl_update(cHandplantControl* self, tHandplantCmd* cmd);
-extern "C" void cUberGrindControl_update(cUberGrindControl* self, tUberGrindCmd* cmd);
 /**
  * Feeds this frame's control command to the current control part (by ControlState) through its update
  * function.
@@ -2919,43 +2836,43 @@ void cRiderHandler::updateControl(tControlCmd* cmd)
 {
     switch (ControlState) {
     case CS_Cruise:
-        cCruiseControl_update(&CruiseControl, &cmd->CruiseCmd);
+        this->cCruiseControl::update(&cmd->CruiseCmd);
         break;
     case CS_BoardPress:
-        cBoardPressControl_update(&BoardPressControl, &cmd->BoardPressCmd);
+        this->cBoardPressControl::update(&cmd->BoardPressCmd);
         break;
     case CS_Prewind:
-        cPrewindControl_update(&PrewindControl, &cmd->PrewindCmd);
+        this->cPrewindControl::update(&cmd->PrewindCmd);
         break;
     case CS_Bump:
-        cBumpControl_update(&BumpControl, &cmd->BumpCmd);
+        this->cBumpControl::update(&cmd->BumpCmd);
         break;
     case CS_NaturalAir:
-        cNaturalAirControl_update(&NaturalAirControl, &cmd->NaturalAirCmd);
+        this->cNaturalAirControl::update(&cmd->NaturalAirCmd);
         break;
     case CS_Spin:
-        cSpinControl_update(&SpinControl, &cmd->SpinCmd);
+        this->cSpinControl::update(&cmd->SpinCmd);
         break;
     case CS_Gate:
-        cGateControl_update(&GateControl, &cmd->GateCmd);
+        this->cGateControl::update(&cmd->GateCmd);
         break;
     case CS_Railslide:
-        cRailslideControl_update(&RailslideControl, &cmd->RailslideCmd);
+        this->cRailslideControl::update(&cmd->RailslideCmd);
         break;
     case CS_Wipeout:
-        cWipeoutControl_update(&WipeoutControl, &cmd->WipeoutCmd);
+        this->cWipeoutControl::update(&cmd->WipeoutCmd);
         break;
     case CS_Reset:
-        cResetControl_update(&ResetControl, &cmd->ResetCmd);
+        this->cResetControl::update(&cmd->ResetCmd);
         break;
     case CS_FinishLine:
-        cFinishLineControl_update(&FinishLineControl, &cmd->FinishLineCmd);
+        this->cFinishLineControl::update(&cmd->FinishLineCmd);
         break;
     case CS_Handplant:
-        cHandplantControl_update(&HandplantControl, &cmd->HandplantCmd);
+        this->cHandplantControl::update(&cmd->HandplantCmd);
         break;
     case CS_UberGrind:
-        cUberGrindControl_update(&UberGrindControl, &cmd->UberGrindCmd);
+        this->cUberGrindControl::update(&cmd->UberGrindCmd);
         break;
     case CS_Void:
         break;
@@ -3013,16 +2930,7 @@ const char* cRiderHandler::_getControlStateName()
 //100%
 INCLUDE_ASM("ai/computer", cRiderHandler_resetRiderFX);
 #ifdef SKIP_ASM
-extern "C" void cBoardWakeFX_reset(void*);
-extern "C" void cBoardSparkFX_reset(void*);
-extern "C" void cBoardTrailFX_reset(void*);
-extern "C" void cSpeedBoostFX_reset(void*);
 void cTrickBoostFX_reset(void*);
-extern "C" void cAirStreamerFX_reset(void*);
-extern "C" void cAngerFX_clearViewState(void*);
-extern "C" void cPlayerIndicatorFX_reset(void*);
-extern "C" void cDynamicSprayFX_reset(void*);
-extern "C" void cPunchFX_reset(void*);
 void cCheatFX_reset(void*);
 // PORT: cWorldPainterMan_reset is defined with an unused self param; this caller passes none.
 void cWorldPainterMan_reset_noarg() __asm__("cWorldPainterMan_reset__FPv");
@@ -3038,19 +2946,19 @@ void* cGame_getSplashManager(void* self, int i);
  */
 void cRiderHandler::resetRiderFX()
 {
-    cBoardWakeFX_reset(&BoardWakeFX);
-    cBoardSparkFX_reset(&BoardSparkFX);
-    cBoardTrailFX_reset(&BoardTrailFX);
-    cSpeedBoostFX_reset(&SpeedBoostFX);
-    cTrickBoostFX_reset(&TrickBoostFX);
-    cAirStreamerFX_reset(&AirStreamerFX);
-    cAngerFX_clearViewState(&AngerFX);
-    cPlayerIndicatorFX_reset(&PlayerIndicatorFX);
-    cDynamicSprayFX_reset(&DynamicSprayFX);
-    cPunchFX_reset(&PunchFX);
-    cCheatFX_reset(&CheatFX);
+    this->cBoardWakeFX::reset();
+    this->cBoardSparkFX::reset();
+    this->cBoardTrailFX::reset();
+    this->cSpeedBoostFX::reset();
+    cTrickBoostFX_reset(static_cast<cTrickBoostFX*>(this));
+    this->cAirStreamerFX::reset();
+    clearViewState();
+    this->cPlayerIndicatorFX::reset();
+    this->cDynamicSprayFX::reset();
+    this->cPunchFX::reset();
+    cCheatFX_reset(static_cast<cCheatFX*>(this));
     cWorldPainterMan_reset_noarg();
-    int id = GroundMotion.mRider->mViewIndex;
+    int id = this->mViewIndex;
     if (id >= 0)
     {
         cSplashManager* obj = (cSplashManager*)cGame_getSplashManager(SSXApp->Game, id);
@@ -3070,16 +2978,8 @@ INCLUDE_ASM("ai/computer", cRiderHandler_updateRiderFX);
 #ifdef SKIP_ASM
 extern "C" void cAngerFX_update(void*);
 extern "C" void cBoardSparkFX_update(void*);
-extern "C" void cBoardWakeFX_update(void*);
 extern "C" void cDynamicSprayFX_update(void*);
-extern "C" void cPlayerIndicatorFX_update(void*);
-extern "C" void cSpeedBoostFX_update(void*);
 extern "C" void cBoardTrailFX_update(void*);
-extern "C" void cTrickBoostFX_update(void*);
-extern "C" void cAirStreamerFX_update(void*);
-extern "C" void cPunchFX_update(void*);
-extern "C" void cPlayerLights_Clear(void*);
-extern "C" void cCheatFX_update(void*);
 extern int cRenderToggles_m_DisableAIVisualFX;
 
 
@@ -3093,36 +2993,28 @@ extern int cRenderToggles_m_DisableAIVisualFX;
 void cRiderHandler::updateRiderFX()
 {
     if (cRenderToggles_m_DisableAIVisualFX != 0) {
-        if (GroundMotion.mRider->isComputer())
+        if (isComputer())
             return;
     }
-    cPlayerLights_Clear((char*)&PlayerLights);
-    cBoardWakeFX_update((char*)&BoardWakeFX);
-    cBoardSparkFX_update((char*)&BoardSparkFX);
-    cBoardTrailFX_update((char*)&BoardTrailFX);
-    cSpeedBoostFX_update((char*)&SpeedBoostFX);
-    cTrickBoostFX_update((char*)&TrickBoostFX);
-    cAirStreamerFX_update((char*)&AirStreamerFX);
-    cAngerFX_update((char*)&AngerFX);
-    cPlayerIndicatorFX_update((char*)&PlayerIndicatorFX);
-    cDynamicSprayFX_update((char*)&DynamicSprayFX);
-    cPunchFX_update((char*)&PunchFX);
-    cCheatFX_update((char*)&CheatFX);
+    Clear();
+    this->cBoardWakeFX::update();
+    cBoardSparkFX_update(static_cast<cBoardSparkFX*>(this));
+    cBoardTrailFX_update(static_cast<cBoardTrailFX*>(this));
+    this->cSpeedBoostFX::update();
+    this->cTrickBoostFX::update();
+    this->cAirStreamerFX::update();
+    cAngerFX_update(static_cast<cAngerFX*>(this));
+    this->cPlayerIndicatorFX::update();
+    cDynamicSprayFX_update(static_cast<cDynamicSprayFX*>(this));
+    this->cPunchFX::update();
+    this->cCheatFX::update();
 }
 #endif
 //100%
 INCLUDE_ASM("ai/computer", cRiderHandler_renderRiderFX);
 #ifdef SKIP_ASM
 extern "C" void cAngerFX_render(void*);
-extern "C" void cBoardSparkFX_render(void*);
-extern "C" void cBoardWakeFX_render(void*);
 extern "C" void cDynamicSprayFX_render(void*);
-extern "C" void cPlayerIndicatorFX_render(void*);
-extern "C" void cSpeedBoostFX_render(void*);
-extern "C" void cBoardTrailFX_render(void*);
-extern "C" void cTrickBoostFX_render(void*);
-extern "C" void cAirStreamerFX_render(void*);
-extern "C" void cPunchFX_render(void*);
 void cCheatFX_render(void*);
 extern int cRenderToggles_m_DisableAIVisualFX;
 
@@ -3135,20 +3027,20 @@ extern int cRenderToggles_m_DisableAIVisualFX;
 void cRiderHandler::renderRiderFX()
 {
     if (cRenderToggles_m_DisableAIVisualFX != 0) {
-        if (GroundMotion.mRider->isComputer())
+        if (isComputer())
             return;
     }
-    cBoardWakeFX_render((char*)&BoardWakeFX);
-    cBoardSparkFX_render((char*)&BoardSparkFX);
-    cBoardTrailFX_render((char*)&BoardTrailFX);
-    cSpeedBoostFX_render((char*)&SpeedBoostFX);
-    cTrickBoostFX_render((char*)&TrickBoostFX);
-    cAirStreamerFX_render((char*)&AirStreamerFX);
-    cAngerFX_render((char*)&AngerFX);
-    cPlayerIndicatorFX_render((char*)&PlayerIndicatorFX);
-    cDynamicSprayFX_render((char*)&DynamicSprayFX);
-    cPunchFX_render((char*)&PunchFX);
-    cCheatFX_render((char*)&CheatFX);
+    this->cBoardWakeFX::render();
+    this->cBoardSparkFX::render();
+    this->cBoardTrailFX::render();
+    this->cSpeedBoostFX::render();
+    this->cTrickBoostFX::render();
+    this->cAirStreamerFX::render();
+    cAngerFX_render(static_cast<cAngerFX*>(this));
+    this->cPlayerIndicatorFX::render();
+    cDynamicSprayFX_render(static_cast<cDynamicSprayFX*>(this));
+    this->cPunchFX::render();
+    cCheatFX_render(static_cast<cCheatFX*>(this));
 }
 #endif
 
@@ -3175,7 +3067,7 @@ void cRiderHandler_recordSprayBurst_impl(void* self, void* a, void* b, int c, fl
  */
 void cRiderHandler::recordSprayBurst(void* pos, void* dir, int surfaceType, float x)
 {
-    cDynamicSprayFX_recordBurst_impl(&DynamicSprayFX, pos, dir, surfaceType, 0, x);
+    cDynamicSprayFX_recordBurst_impl(static_cast<cDynamicSprayFX*>(this), pos, dir, surfaceType, 0, x);
 }
 #endif
 
@@ -3187,21 +3079,6 @@ extern "C" void cRiderAnim_writeToReplayFrame(void* self, void* s);
 extern "C" void cAnimModel_writeToReplayFrame(void* self, void* s);
 extern "C" void cAirPredictor_writeToReplayFrame(void* self, void* s);
 extern "C" void cRiderMetrix_writeToReplayFrame(void* self, void* s);
-extern "C" void cGroundMotion_writeToReplayFrame(void* self, void* s);
-extern "C" void cAirMotion_writeToReplayFrame(void* self, void* s);
-extern "C" void cWipeoutMotion_writeToReplayFrame(void* self, void* s);
-extern "C" void cRailslideMotion_writeToReplayFrame(void* self, void* s);
-extern "C" void cHandplantMotion_writeToReplayFrame(void* self, void* s);
-extern "C" void cBoardPressControl_writeToReplayFrame(void* self, void* s);
-extern "C" void cNaturalAirControl_writeToReplayFrame(void* self, void* s);
-extern "C" void cSpinControl_writeToReplayFrame(void* self, void* s);
-extern "C" void cGateControl_writeToReplayFrame(void* self, void* s);
-extern "C" void cRailslideControl_writeToReplayFrame(void* self, void* s);
-extern "C" void cWipeoutControl_writeToReplayFrame(void* self, void* s);
-extern "C" void cResetControl_writeToReplayFrame(void* self, void* s);
-extern "C" void cFinishLineControl_writeToReplayFrame(void* self, void* s);
-extern "C" void cHandplantControl_writeToReplayFrame(void* self, void* s);
-extern "C" void cUberGrindControl_writeToReplayFrame(void* self, void* s);
 extern "C" void cCheatFX_writeToReplayFrame(void* self, void* s);
 extern "C" int cPathSys_getTrackPathIndex(void* tree, void* path);
 extern "C" int cPathSys_getAIPathIndex(void* tree, void* path);
@@ -3219,15 +3096,15 @@ extern "C" int cPathSys_getAIPathIndex(void* tree, void* path);
 void cRiderHandler::writeToReplayFrame(cBxReplayFrame* data)
 {
     cBxReplayFrame* st = data;
-    st->write((const char*)GroundMotion.mRider, 1728);
-    cRiderAnim_writeToReplayFrame(GroundMotion.mRider->mRiderAnim, data);
-    cAnimModel_writeToReplayFrame(GroundMotion.mRider->mAnimModel, data);
-    cAirPredictor_writeToReplayFrame(GroundMotion.mRider->mAirPredictor, data);
-    cRiderMetrix_writeToReplayFrame(GroundMotion.mRider->mMetrix, data);
+    st->write((const char*)static_cast<cRider*>(this), 1728);
+    cRiderAnim_writeToReplayFrame(this->cGroundMotion::mRiderAnim, data);
+    cAnimModel_writeToReplayFrame(this->cGroundMotion::mAnimModel, data);
+    cAirPredictor_writeToReplayFrame(this->cGroundMotion::mAirPredictor, data);
+    cRiderMetrix_writeToReplayFrame(this->cGroundMotion::mMetrix, data);
     unsigned int id0 = 0xFFFFFFFF;
     // The hint pointer, its mPatch and the patch's m_RID are read through plain pointers: direct member reads move
     // the rider load above the id0 store.
-    tIntHint** lineHint = &GroundMotion.mRider->mLineHint;
+    tIntHint** lineHint = &this->cGroundMotion::mLineHint;
     tPatchRecord** linePatch = &(*lineHint)->mPatch;
     tPatchRecord* line = *linePatch;
     if (line != 0) {
@@ -3235,9 +3112,9 @@ void cRiderHandler::writeToReplayFrame(cBxReplayFrame* data)
         id0 = *lineId;
     }
     st->write((const char*)&id0, 4);
-    st->write((const char*)GroundMotion.mRider->mLineHint, 0x10);
+    st->write((const char*)this->cGroundMotion::mLineHint, 0x10);
     unsigned int id1 = 0xFFFFFFFF;
-    tIntHint** wallHint = &GroundMotion.mRider->mWallHint;
+    tIntHint** wallHint = &this->cGroundMotion::mWallHint;
     tPatchRecord** wallPatch = &(*wallHint)->mPatch;
     tPatchRecord* wall = *wallPatch;
     if (wall != 0) {
@@ -3245,30 +3122,30 @@ void cRiderHandler::writeToReplayFrame(cBxReplayFrame* data)
         id1 = *wallId;
     }
     st->write((const char*)&id1, 4);
-    st->write((const char*)GroundMotion.mRider->mWallHint, 0x10);
+    st->write((const char*)this->cGroundMotion::mWallHint, 0x10);
     st->write((const char*)&MotionState, 4);
     st->write((const char*)&ControlState, 4);
-    cGroundMotion_writeToReplayFrame(&GroundMotion, data);
-    cAirMotion_writeToReplayFrame(&AirMotion, data);
-    cWipeoutMotion_writeToReplayFrame(&WipeoutMotion, data);
-    cRailslideMotion_writeToReplayFrame(&RailslideMotion, data);
-    cHandplantMotion_writeToReplayFrame(&HandplantMotion, data);
-    cBoardPressControl_writeToReplayFrame(&BoardPressControl, data);
-    cNaturalAirControl_writeToReplayFrame(&NaturalAirControl, data);
-    cSpinControl_writeToReplayFrame(&SpinControl, data);
-    cGateControl_writeToReplayFrame(&GateControl, data);
-    cRailslideControl_writeToReplayFrame(&RailslideControl, data);
-    cWipeoutControl_writeToReplayFrame(&WipeoutControl, data);
-    cResetControl_writeToReplayFrame(&ResetControl, data);
-    cFinishLineControl_writeToReplayFrame(&FinishLineControl, data);
-    cHandplantControl_writeToReplayFrame(&HandplantControl, data);
-    cUberGrindControl_writeToReplayFrame(&UberGrindControl, data);
-    cCheatFX_writeToReplayFrame(&CheatFX, data);
-    st->write((const char*)GroundMotion.mRider->mAIPathHint, 0x20);
-    st->write((const char*)GroundMotion.mRider->mTrackPathHint, 0x20);
+    this->cGroundMotion::writeToReplayFrame(data);
+    this->cAirMotion::writeToReplayFrame(data);
+    this->cWipeoutMotion::writeToReplayFrame(data);
+    this->cRailslideMotion::writeToReplayFrame(data);
+    this->cHandplantMotion::writeToReplayFrame(data);
+    this->cBoardPressControl::writeToReplayFrame(data);
+    this->cNaturalAirControl::writeToReplayFrame(data);
+    this->cSpinControl::writeToReplayFrame(data);
+    this->cGateControl::writeToReplayFrame(data);
+    this->cRailslideControl::writeToReplayFrame(data);
+    this->cWipeoutControl::writeToReplayFrame(data);
+    this->cResetControl::writeToReplayFrame(data);
+    this->cFinishLineControl::writeToReplayFrame(data);
+    this->cHandplantControl::writeToReplayFrame(data);
+    this->cUberGrindControl::writeToReplayFrame(data);
+    cCheatFX_writeToReplayFrame(static_cast<cCheatFX*>(this), data);
+    st->write((const char*)this->cGroundMotion::mAIPathHint, 0x20);
+    st->write((const char*)this->cGroundMotion::mTrackPathHint, 0x20);
     int ids[2];
-    ids[0] = cPathSys_getTrackPathIndex(gPaths, GroundMotion.mRider->TrackPath);
-    ids[1] = cPathSys_getAIPathIndex(gPaths, GroundMotion.mRider->AIPath);
+    ids[0] = cPathSys_getTrackPathIndex(gPaths, this->cGroundMotion::TrackPath);
+    ids[1] = cPathSys_getAIPathIndex(gPaths, this->cGroundMotion::AIPath);
     st->write((const char*)ids, 8);
 }
 #endif
@@ -3284,35 +3161,12 @@ extern "C" void cAnimModel_readFromReplayFrame(void* self, void* s);
 extern "C" void cAirPredictor_readFromReplayFrame(void* self, void* s);
 extern "C" void cRiderMetrix_readFromReplayFrame(void* self, void* s);
 extern "C" void cGroundMotion_readFromReplayFrame(void* self, void* s);
-extern "C" void cAirMotion_readFromReplayFrame(void* self, void* s);
-extern "C" void cWipeoutMotion_readFromReplayFrame(void* self, void* s);
-extern "C" void cRailslideMotion_readFromReplayFrame(void* self, void* s);
-extern "C" void cHandplantMotion_readFromReplayFrame(void* self, void* s);
-extern "C" void cBoardPressControl_readFromReplayFrame(void* self, void* s);
-extern "C" void cNaturalAirControl_readFromReplayFrame(void* self, void* s);
-extern "C" void cSpinControl_readFromReplayFrame(void* self, void* s);
-extern "C" void cGateControl_readFromReplayFrame(void* self, void* s);
-extern "C" void cRailslideControl_readFromReplayFrame(void* self, void* s);
-extern "C" void cWipeoutControl_readFromReplayFrame(void* self, void* s);
-extern "C" void cResetControl_readFromReplayFrame(void* self, void* s);
-extern "C" void cFinishLineControl_readFromReplayFrame(void* self, void* s);
-extern "C" void cHandplantControl_readFromReplayFrame(void* self, void* s);
-extern "C" void cUberGrindControl_readFromReplayFrame(void* self, void* s);
-extern "C" void cBoardWakeFX_reset(void*);
-extern "C" void cBoardSparkFX_reset(void*);
-extern "C" void cBoardTrailFX_reset(void*);
-extern "C" void cSpeedBoostFX_reset(void*);
 void cTrickBoostFX_reset(void*);
-extern "C" void cAirStreamerFX_reset(void*);
-extern "C" void cAngerFX_clearViewState(void*);
-extern "C" void cPlayerIndicatorFX_reset(void*);
-extern "C" void cPunchFX_reset(void*);
 extern "C" void cCheatFX_readFromReplayFrame(void* self, void* s);
 extern "C" void* cPathSys_getTrackPath(void* tree, int id);
 extern "C" void* cPathSys_getAIPath(void* tree, int id);
 extern "C" void cRiderAnimBase_setupAnimation(void* self, int a1);
 extern "C" void cAnimModel_buildSkelMatrices(void* self);
-extern "C" void cRider_updateCollideInfo(void* self);
 
 static inline tPatchRecord* idxToPatch(unsigned int i)
 {
@@ -3358,63 +3212,63 @@ static inline tPatchRecord* getPatchRecord(tResourceID& id)
 void cRiderHandler::readFromReplayFrame(cBxReplayFrame* data)
 {
     cBxReplayFrame* st = data;
-    st->read((char*)GroundMotion.mRider, 1728);
-    cRiderAnim_readFromReplayFrame(GroundMotion.mRider->mRiderAnim, data);
-    cAnimModel_readFromReplayFrame(GroundMotion.mRider->mAnimModel, data);
-    cAirPredictor_readFromReplayFrame(GroundMotion.mRider->mAirPredictor, data);
-    cRiderMetrix_readFromReplayFrame(GroundMotion.mRider->mMetrix, data);
+    st->read((char*)static_cast<cRider*>(this), 1728);
+    cRiderAnim_readFromReplayFrame(this->cGroundMotion::mRiderAnim, data);
+    cAnimModel_readFromReplayFrame(this->cGroundMotion::mAnimModel, data);
+    cAirPredictor_readFromReplayFrame(this->cGroundMotion::mAirPredictor, data);
+    cRiderMetrix_readFromReplayFrame(this->cGroundMotion::mMetrix, data);
     int ids[2];
     tSavedResourceID lineId;
     st->read((char*)&lineId, 4);
-    st->read((char*)GroundMotion.mRider->mLineHint, 0x10);
+    st->read((char*)this->cGroundMotion::mLineHint, 0x10);
     if (~lineId.m_uiRID != 0) {
-        GroundMotion.mRider->mLineHint->mPatch = getPatchRecord(lineId);
+        this->cGroundMotion::mLineHint->mPatch = getPatchRecord(lineId);
     }
     tSavedResourceID wallId;
     st->read((char*)&wallId, 4);
-    st->read((char*)GroundMotion.mRider->mWallHint, 0x10);
+    st->read((char*)this->cGroundMotion::mWallHint, 0x10);
     if (~wallId.m_uiRID != 0) {
-        GroundMotion.mRider->mWallHint->mPatch = getPatchRecord(wallId);
+        this->cGroundMotion::mWallHint->mPatch = getPatchRecord(wallId);
     }
     st->read((char*)&MotionState, 4);
     st->read((char*)&ControlState, 4);
     cGroundMotion_readFromReplayFrame(((char*)this), data);
-    cAirMotion_readFromReplayFrame(&AirMotion, data);
-    cWipeoutMotion_readFromReplayFrame(&WipeoutMotion, data);
-    cRailslideMotion_readFromReplayFrame(&RailslideMotion, data);
-    cHandplantMotion_readFromReplayFrame(&HandplantMotion, data);
-    cBoardPressControl_readFromReplayFrame(&BoardPressControl, data);
-    cNaturalAirControl_readFromReplayFrame(&NaturalAirControl, data);
-    cSpinControl_readFromReplayFrame(&SpinControl, data);
-    cGateControl_readFromReplayFrame(&GateControl, data);
-    cRailslideControl_readFromReplayFrame(&RailslideControl, data);
-    cWipeoutControl_readFromReplayFrame(&WipeoutControl, data);
-    cResetControl_readFromReplayFrame(&ResetControl, data);
-    cFinishLineControl_readFromReplayFrame(&FinishLineControl, data);
-    cHandplantControl_readFromReplayFrame(&HandplantControl, data);
-    cUberGrindControl_readFromReplayFrame(&UberGrindControl, data);
-    cBoardWakeFX_reset(&BoardWakeFX);
-    cBoardSparkFX_reset(&BoardSparkFX);
-    cBoardTrailFX_reset(&BoardTrailFX);
-    cSpeedBoostFX_reset(&SpeedBoostFX);
-    cTrickBoostFX_reset(&TrickBoostFX);
-    cAirStreamerFX_reset(&AirStreamerFX);
-    cAngerFX_clearViewState(&AngerFX);
-    cPlayerIndicatorFX_reset(&PlayerIndicatorFX);
-    cPunchFX_reset(&PunchFX);
-    cCheatFX_readFromReplayFrame(&CheatFX, data);
-    st->read((char*)GroundMotion.mRider->mAIPathHint, 0x20);
-    st->read((char*)GroundMotion.mRider->mTrackPathHint, 0x20);
+    this->cAirMotion::readFromReplayFrame(data);
+    this->cWipeoutMotion::readFromReplayFrame(data);
+    this->cRailslideMotion::readFromReplayFrame(data);
+    this->cHandplantMotion::readFromReplayFrame(data);
+    this->cBoardPressControl::readFromReplayFrame(data);
+    this->cNaturalAirControl::readFromReplayFrame(data);
+    this->cSpinControl::readFromReplayFrame(data);
+    this->cGateControl::readFromReplayFrame(data);
+    this->cRailslideControl::readFromReplayFrame(data);
+    this->cWipeoutControl::readFromReplayFrame(data);
+    this->cResetControl::readFromReplayFrame(data);
+    this->cFinishLineControl::readFromReplayFrame(data);
+    this->cHandplantControl::readFromReplayFrame(data);
+    this->cUberGrindControl::readFromReplayFrame(data);
+    this->cBoardWakeFX::reset();
+    this->cBoardSparkFX::reset();
+    this->cBoardTrailFX::reset();
+    this->cSpeedBoostFX::reset();
+    cTrickBoostFX_reset(static_cast<cTrickBoostFX*>(this));
+    this->cAirStreamerFX::reset();
+    clearViewState();
+    this->cPlayerIndicatorFX::reset();
+    this->cPunchFX::reset();
+    cCheatFX_readFromReplayFrame(static_cast<cCheatFX*>(this), data);
+    st->read((char*)this->cGroundMotion::mAIPathHint, 0x20);
+    st->read((char*)this->cGroundMotion::mTrackPathHint, 0x20);
     st->read((char*)ids, 8);
-    GroundMotion.mRider->TrackPath = (cTrackPath*)cPathSys_getTrackPath(gPaths, ids[0]);
-    GroundMotion.mRider->AIPath = (cAIPath*)cPathSys_getAIPath(gPaths, ids[1]);
-    cFocusBox* focusBox = (cFocusBox*)GroundMotion.mRider->mFocusBox;
+    this->cGroundMotion::TrackPath = (cTrackPath*)cPathSys_getTrackPath(gPaths, ids[0]);
+    this->cGroundMotion::AIPath = (cAIPath*)cPathSys_getAIPath(gPaths, ids[1]);
+    cFocusBox* focusBox = (cFocusBox*)this->cGroundMotion::mFocusBox;
     if (focusBox != 0) {
-        focusBox->Position = GroundMotion.mRider->mPosition;
+        focusBox->Position = this->cGroundMotion::mPosition;
     }
-    cRiderAnimBase_setupAnimation(GroundMotion.mRider->mRiderAnim, 0);
-    cAnimModel_buildSkelMatrices(GroundMotion.mRider->mAnimModel);
-    cRider_updateCollideInfo(GroundMotion.mRider);
+    cRiderAnimBase_setupAnimation(this->cGroundMotion::mRiderAnim, 0);
+    cAnimModel_buildSkelMatrices(this->cGroundMotion::mAnimModel);
+    updateCollideInfo();
 }
 #endif
 

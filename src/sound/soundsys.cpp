@@ -3151,7 +3151,7 @@ extern AudioTable cSSXAudio_wipeoutVolumeCurve;
 /**
  * Starts a wiping-out rider's slide loop (bank 0, patch 51) unless it is already playing.
  *
- * Does nothing while the slide handle (mWipeoutSlideHandle of @p wipeoutControl's mRider) is 0 or more. Computer and
+ * Does nothing while the slide handle (mWipeoutSlideHandle of @p wipeoutControl's rider) is 0 or more. Computer and
  * non-local riders farther than 100 units from every camera (cSSXAudio_CameraInRange) get nothing. The volume is curve
  * cSSXAudio_wipeoutVolumeCurve at the rider's LastLandSpeed, clamped to 0..127. The play-option level (the inlined SFX_Begin) gets that
  * volume, volume control cSSXAudio_GetCurrAppliedVolumePtr(5, 0), the rider's mPosition to follow, the listening view
@@ -3162,21 +3162,21 @@ extern AudioTable cSSXAudio_wipeoutVolumeCurve;
  *
  * The wipeout control calls it when the rider's animation category is 29 or 25.
  *
- * @param wipeoutControl  the wipeout control (its rider is mRider)
+ * @param wipeoutControl  the wipeout control (a part of the rider)
  */
 void cSSXAudio::WipeoutSlideStart(cWipeoutControl* wipeoutControl)
 {
     sSSXAudioView* self = (sSSXAudioView*)this;
-    if (wipeoutControl->mRider->mWipeoutSlideHandle >= 0) {
+    if (wipeoutControl->mWipeoutSlideHandle >= 0) {
         return;
     }
-    if (wipeoutControl->mRider->isComputer() || wipeoutControl->mRider->mIsLocal == 0) {
-        if (cSSXAudio_CameraInRange(self, wipeoutControl->mRider->getPosition(), 100.0f) < 0) {
+    if (wipeoutControl->isComputer() || wipeoutControl->mIsLocal == 0) {
+        if (cSSXAudio_CameraInRange(self, wipeoutControl->getPosition(), 100.0f) < 0) {
             return;
         }
     }
     AudioTable curve = cSSXAudio_wipeoutVolumeCurve;
-    int vol = (int)AudioTable_evaluate(&curve, wipeoutControl->mRider->LastLandSpeed);
+    int vol = (int)AudioTable_evaluate(&curve, wipeoutControl->LastLandSpeed);
     int patchNum = 51;
     if (vol > 0x7F) {
         vol = 0x7F;
@@ -3185,7 +3185,7 @@ void cSSXAudio::WipeoutSlideStart(cWipeoutControl* wipeoutControl)
         vol = 0;
     }
     int flag = 0;
-    bool ok = wipeoutControl->mRider->mIsHuman && wipeoutControl->mRider->mIsLocal;
+    bool ok = wipeoutControl->mIsHuman && wipeoutControl->mIsLocal;
     if (ok) {
         cBE_getInterface_Fv(cBE_getBE(), 0);
         if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
@@ -3228,11 +3228,11 @@ void cSSXAudio::WipeoutSlideStart(cWipeoutControl* wipeoutControl)
     (*pp)->mVolControl[(*pp)->mInst] = volumeControl;
     {
         cBankManager* optsManager = *self->mpVStreamSys;
-        optsManager->mPosition[optsManager->mInst] = &wipeoutControl->mRider->mPosition;
+        optsManager->mPosition[optsManager->mInst] = &wipeoutControl->mPosition;
     }
     {
         cBankManager** pq = self->mpVStreamSys;
-        int listenerView = cSSXAudio_GetClosestCamera1(self, wipeoutControl ? wipeoutControl->mRider : 0);
+        int listenerView = cSSXAudio_GetClosestCamera1(self, static_cast<cRider*>(wipeoutControl));
         (*pq)->mViewport[(*pq)->mInst] = listenerView;
     }
     {
@@ -3244,9 +3244,9 @@ void cSSXAudio::WipeoutSlideStart(cWipeoutControl* wipeoutControl)
     if (flag) {
         (*self->mpVStreamSys)->mTwoPlayerPan[(*self->mpVStreamSys)->mInst] = 1;
         (*self->mpVStreamSys)->mTwoPlayerSide[(*self->mpVStreamSys)->mInst]
-                = wipeoutControl->mRider->mViewIndex;
+                = wipeoutControl->mViewIndex;
     }
-    wipeoutControl->mRider->mWipeoutSlideHandle = self->SFX_End();
+    wipeoutControl->mWipeoutSlideHandle = self->SFX_End();
 }
 #endif
 
@@ -3331,21 +3331,21 @@ extern AudioTable cSSXAudio_wipeoutVolumeCurve;
  * path (newRace.cGamePath) is kGAMEPATH_MULTIPLAYER and not replaying, it also gets two-player pan on side mViewIndex.
  * cBankSys_SFX_End starts it and the handle is stored in mWipeoutTumbleHandle.
  *
- * @param wipeoutControl  the rider's wipeout control (its rider is mRider)
+ * @param wipeoutControl  the rider's wipeout control (a part of the rider)
  */
 void cSSXAudio::WipeoutTumbleStart(cWipeoutControl* wipeoutControl)
 {
     sSSXAudioView* self = (sSSXAudioView*)this;
-    if (wipeoutControl->mRider->mWipeoutTumbleHandle >= 0) {
+    if (wipeoutControl->mWipeoutTumbleHandle >= 0) {
         return;
     }
-    if (wipeoutControl->mRider->isComputer() || wipeoutControl->mRider->mIsLocal == 0) {
-        if (cSSXAudio_CameraInRange(self, wipeoutControl->mRider->getPosition(), 100.0f) < 0) {
+    if (wipeoutControl->isComputer() || wipeoutControl->mIsLocal == 0) {
+        if (cSSXAudio_CameraInRange(self, wipeoutControl->getPosition(), 100.0f) < 0) {
             return;
         }
     }
     AudioTable curve = cSSXAudio_wipeoutVolumeCurve;
-    int vol = (int)AudioTable_evaluate(&curve, wipeoutControl->mRider->LastLandSpeed);
+    int vol = (int)AudioTable_evaluate(&curve, wipeoutControl->LastLandSpeed);
     int patchNum = 52;
     if (vol > 0x7F) {
         vol = 0x7F;
@@ -3354,7 +3354,7 @@ void cSSXAudio::WipeoutTumbleStart(cWipeoutControl* wipeoutControl)
         vol = 0;
     }
     int flag = 0;
-    bool ok = wipeoutControl->mRider->mIsHuman && wipeoutControl->mRider->mIsLocal;
+    bool ok = wipeoutControl->mIsHuman && wipeoutControl->mIsLocal;
     if (ok) {
         cBE_getInterface_Fv(cBE_getBE(), 0);
         if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
@@ -3396,11 +3396,11 @@ void cSSXAudio::WipeoutTumbleStart(cWipeoutControl* wipeoutControl)
     (*pp)->mVolControl[(*pp)->mInst] = volControl;
     {
         cBankManager* levelManager = *self->mpVStreamSys;
-        levelManager->mPosition[levelManager->mInst] = &wipeoutControl->mRider->mPosition;
+        levelManager->mPosition[levelManager->mInst] = &wipeoutControl->mPosition;
     }
     {
         cBankManager** pq = self->mpVStreamSys;
-        int viewIndex = cSSXAudio_GetClosestCamera1(self, wipeoutControl ? wipeoutControl->mRider : 0);
+        int viewIndex = cSSXAudio_GetClosestCamera1(self, static_cast<cRider*>(wipeoutControl));
         (*pq)->mViewport[(*pq)->mInst] = viewIndex;
     }
     {
@@ -3412,9 +3412,9 @@ void cSSXAudio::WipeoutTumbleStart(cWipeoutControl* wipeoutControl)
     if (flag) {
         (*self->mpVStreamSys)->mTwoPlayerPan[(*self->mpVStreamSys)->mInst] = 1;
         (*self->mpVStreamSys)->mTwoPlayerSide[(*self->mpVStreamSys)->mInst]
-                = wipeoutControl->mRider->mViewIndex;
+                = wipeoutControl->mViewIndex;
     }
-    wipeoutControl->mRider->mWipeoutTumbleHandle = self->SFX_End();
+    wipeoutControl->mWipeoutTumbleHandle = self->SFX_End();
 }
 #endif
 

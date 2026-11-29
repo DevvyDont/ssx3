@@ -361,8 +361,8 @@ void cGFTrackStartState::preloadInit()
         int locationId = SSXApp->Game->SectionMan->mBELocationID;
         if (locationId >= 14 && locationId <= 16) {
             void* iface = cBE_getInterface_Fv(cBE_getBE(), 1);
-            cRider* rider = cGameState_mpGame->AI->Players[0]->mRider;
-            if (cBENewPlayerInterface_isFirstTimeOnTrack(iface, rider->getAIIndex(), locationId) != 0) {
+            cRider& rider = *cGameState_mpGame->AI->Players[0];
+            if (cBENewPlayerInterface_isFirstTimeOnTrack(iface, rider.getAIIndex(), locationId) != 0) {
                 cSSXAudio* audio = cAudioInterface_bxAudio();
                 audio->mPeakIntroDone = 0;
                 audio->mFirstTimeOnPeak = 1;
@@ -1006,8 +1006,8 @@ void cGFNextHeatState::update()
             cAI_resolveRace(SSXApp->Game->AI);
             cGameState_mpGame->AI->ComputerRidersActive = 1;
             world->m_pWorldCache->m_WorldView.m_StreamFocus[idx].m_bActive = 1;
-            cPlayer* player = SSXApp->Game->AI->Players[0];
-            t4Vector pos = cRider_getEventStartPos(player->mRider);
+            cRider& rider = *SSXApp->Game->AI->Players[0];
+            t4Vector pos = cRider_getEventStartPos(&rider);
             cWorldView_setFocus(&world->m_pWorldCache->m_WorldView, idx, (const t4Vector*)&pos, 45000.0f);
             CurrentNextHeatState = NH_READY;
         } else {
@@ -1133,8 +1133,8 @@ void cGFSessionTeleportState::gainFocus(int)
     cGameModeMan_initGameMode(gm, 0xC);
     cBEMissionInterface* iface = (cBEMissionInterface*)cBE_getInterface_Fv(cBE_getBE(), 10);
     cGame_partialRestart(SSXApp->Game);
-    cRider_putAtStartpoint(SSXApp->Game->AI->Players[0]->mRider, iface->nextSessionID, 2);
-    cRider_cleanupAfterPutAt(SSXApp->Game->AI->Players[0]->mRider, 1);
+    SSXApp->Game->AI->Players[0]->putAtStartpoint(iface->nextSessionID, 2);
+    SSXApp->Game->AI->Players[0]->cleanupAfterPutAt(1);
     void* transitionMan = cGame_getTransitionMan(SSXApp->Game, 0);
     cFade_TObj* fade = (cFade_TObj*)cTransitionObj::operator new(sizeof(cFade_TObj));
     tARGB colour;
@@ -1253,7 +1253,7 @@ void cGFUserSelectState::gainFocus(int mode)
     cWScriptMan_failActiveLocalMission(cWScriptMan_TheWScriptMan);
     void* iface = cBE_getInterface_Fv(cBE_getBE(), 0);
     cAI_setAIState(cGameState_mpGame->AI, 3);
-    cGameState_mpGame->AI->Players[0]->mRider->BoostPowerBar = 0.0f;
+    cGameState_mpGame->AI->Players[0]->BoostPowerBar = 0.0f;
     mNextLocation = 23;
     mCurrState = US_WAITSTARTNIS;
     mMode = mode;
@@ -1280,7 +1280,7 @@ void cGFUserSelectState::gainFocus(int mode)
                 cSSXScriptEngine_AddToNISListByScriptCategory(ScriptEngine, 1, keSSXScriptCategory_wctransportstart, 3,
                                                               0, -1, -1, -1);
             cSSXScriptEngine_ReadyNISList(ScriptEngine, 1);
-            cRider_initAlways(SSXApp->Game->AI->Players[0]->mRider);
+            SSXApp->Game->AI->Players[0]->initAlways();
             cSSXScriptEngine_PlayNISList(ScriptEngine, 1, mMode == keUserSelectMode_Transport, 0);
         }
     }
@@ -1594,7 +1594,7 @@ void cGFSectionLoadState::update()
     case kSectionLoad_WaitSection:
         if (cSectionMan_isLoaded(sectionMan, sectionMan->mBELocationID) != 0) {
             cPlayer* aiPlayer = SSXApp->Game->AI->Players[0];
-            t4Vector pos = cRider_GetNISEndPosition(aiPlayer->mRider);
+            t4Vector pos = aiPlayer->GetNISEndPosition();
             world->m_pWorldCache->m_WorldView.m_StreamFocus[idx].m_bActive = 1;
             cWorldView_setFocus(&world->m_pWorldCache->m_WorldView, idx, &pos, 45000.0f);
             mSubState = kSectionLoad_WaitTransport;

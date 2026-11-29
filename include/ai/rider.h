@@ -10,15 +10,15 @@
 // base, its vptr at 0x6C0, whose virtuals cRider overrides (rider->getAIIndex()). cScriptObjRider
 // (scripter/scriptobjrider.h: cScriptEntity, cScriptObject) is the rider's NIS script object at 0x6D0, whose
 // OnStart/OnEndObjectUse, OnInSeqKeyEvent / OnInSeqUpdate and GetAttachedRider cRider overrides. Source: the three
-// vtables the destructor (cRider__cRider) installs, [P] the preview's _vt$6cRider / $15cScriptObjRider /
+// vtables the destructor (_$_6cRider) installs, [P] the preview's _vt$6cRider / $15cScriptObjRider /
 // $13cScriptObject. A real class (`#pragma interface`; the equates after it bind g++'s names to the retail tables);
 // cRider's own members follow at their retail offsets, each pinned by CHECK_OFFSET. cBeing is not at offset 0: a
 // cRider* converts to a cBeing* with a null test, so code calls the virtuals on the cRider* and reaches the vptr as
 // VPTR_AT(rider, sizeof(cRiderState)) (the other two as RIDER_SCRIPTOBJRIDER_VPTR / RIDER_SCRIPTOBJECT_VPTR).
 //
-// Not yet modelled: cRider is a *virtual* base of cPlayer (at cPlayer+0xE10, see cPlayer_cPlayer) and of about 30
-// rider components (cGroundMotion, cRailslideMotion, cWipeoutMotion, cHandplantMotion, cTrickBoostFX,
-// cAirStreamerFX, ...): their preview vtables are named _vt$<Component>$6cRider.
+// cRider is a *virtual* base of the 31 rider parts of cRiderHandler (ai/riderhandler.h: cGroundMotion,
+// cWipeoutMotion, ..., cCheatFX) and so of cPlayer (at +0xE10), cComputer (+0xF50) and cMissionRider; the preview names
+// their tables _vt$<Part>$6cRider. It is abstract (slot 20, scorePath, is pure).
 //
 // Field names come from, in order of strength:
 //   [R] a retail accessor body (e.g. cRider_getAIIndex = cRider::getAIIndex: lw v0,0x86C(a0));
@@ -48,7 +48,7 @@ class cRiderHandler;
 // Virtual slots of cRider's primary vtable (_vt$6cRider, retail cRider_vtbl), as used by
 // `vt[k].fn(sub + vt[k].delta)` with sub = &self->mVtbl. Names from the preview vtable.
 enum {
-    kRiderVt_delete = 1,          // deleting destructor (cRider__cRider)
+    kRiderVt_delete = 1,          // deleting destructor (_$_6cRider)
     kRiderVt_getVelocity = 2,
     kRiderVt_isIntersecting = 3,
     kRiderVt_applyBoost = 4,      // (const t4Vector* impulse): cRider_applyBoost
@@ -858,7 +858,8 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     int checkForPrewind(int isJumpHeld, int isJumpPressed) __asm__("cRider_checkForPrewind");
     int checkForFinishLine() __asm__("cRider_checkForFinishLine");
     int checkForPunch(int isLeft, int isRight) __asm__("cRider_checkForPunch");
-    // retail's destructor cRider__cRider stays a C function (g++ 2.95 takes no asm label on a destructor); declared
+    // retail's destructor _$_6cRider (g++'s name, which the destructors of the classes deriving from it call) stays
+    // a C function bound to it by asm label (ai/rider.cpp: retail inlines ~cScriptObjRider and ~cBeing); declared
     // first, it keeps the vtable out of the units defining the overrides
     cRider() __asm__("cRider_cRider");
     virtual ~cRider();
@@ -884,14 +885,18 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     void turnFromCollision(tIntersectInfo* hitInfo) __asm__("cRider_turnFromCollision");
     bool checkRailBodyCollisions() __asm__("cRider_checkRailBodyCollisions");
     virtual void vibrationReset() __asm__("cRider_vibrationReset__FPv");
-    virtual void vibrationUpdate() __asm__("cRider_vibrationUpdate__FPv");
     virtual void transport(t4Matrix* mat) __asm__("cRider_transport");
     int isPipeJump() __asm__("cRider_isPipeJump__FPv");
     void updateAIPath() __asm__("cRider_updateAIPath");
     virtual t4Vector* getPosition() __asm__("cRider_getPosition__FPv");
     virtual t4Vector* getVelocity() __asm__("cRider_getVelocity__FPv");
+    // Slots 16-19, cRider's own (object/being.h: cBeing's table ends at 15): the vibration functions, empty here.
     virtual void vibrationBump(float) __asm__("cRider_vibrationBump__FPv");
     virtual void vibrationRumble(float) __asm__("cRider_vibrationRumble__FPv");
+    virtual void vibrationUpdate() __asm__("cRider_vibrationUpdate__FPv");
+    // Slot 20, pure ([R] __pure_virtual in cRider_vtbl; cPlayer_scorePath__FPv returns 0, cComputer_scorePath
+    // scores the path; [O] cRider::scorePath() = 0, which retail's cComputer override gives a cAIPath* argument).
+    virtual float scorePath(cAIPath* path) = 0;
     void RenderShadow() __asm__("cRider_RenderShadow");
     void applyJumpPop(float speedFactor) __asm__("cRider_applyJumpPop");
     void moveFromCollision(const t4Vector* offset) __asm__("cRider_moveFromCollision");

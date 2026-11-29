@@ -13,29 +13,10 @@
 //100%
 INCLUDE_ASM("visualfx/boardsparkfx", cBoardSparkFX_cBoardSparkFX);
 #ifdef SKIP_ASM
-// g++ 2.95 vtable entry (no thunks): {delta, index, fn}. Vtables are double-aligned.
-struct sVtEntBS {
-    short delta;
-    short index;
-    void* fn;
-};
-
-struct sVt9_BS {
-    sVtEntBS e[9];
-} __attribute__((aligned(8)));
-
-struct sVt22_BS {
-    sVtEntBS e[22];
-} __attribute__((aligned(8)));
-
-extern const sVt9_BS cBoardSparkFX_cScriptObject_vtbl;
-extern const sVt22_BS cBoardSparkFX_cRider_vtbl;
-extern char cRider_cScriptObjRider_vtbl[];
 extern char str_mEmitter[];
 extern char str_mEmitterData[];
 extern char str_Board_Spark_Emitter[];
 
-extern "C" void cRider_cRider(void* self);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 void* tParticleEmitter_tParticleEmitter(void* self);
@@ -120,150 +101,111 @@ struct sBsParams {
 /**
  * Constructs a rider's board spark effect: a particle emitter for grit, a glow and three spark points.
  *
- * When @p inChrg is set it also constructs the cRider virtual base at +0xB0. It patches the rider's vtables
- * (the g++ 2.95 this-adjust fix-ups when not in charge).
+ * The cRider virtual base (at +0xB0 in a complete object) is built first when this object is complete.
  *
  * It creates the emitter (0x210 bytes), its particle settings (0xD8 bytes: brown grit, probably with gravity
  * -800) and the glow object (0x150 bytes, set up through tParticleEmitter_init and related calls). It hands the
  * settings to the emitter, then resets the render states (cBoardSparkFX_reset).
- *
- * @param inChrg  nonzero when this object is complete and must construct its virtual base
- * @return self
  */
-// PORT: hand-written form of g++ 2.95's constructor for a class with a virtual base
-// (cRider at +0xB0): vtable copies with delta fixups when not in charge.
-extern "C" void* cBoardSparkFX_cBoardSparkFX(cBoardSparkFX* self, int inChrg)
+cBoardSparkFX::cBoardSparkFX()
 {
-    sVt9_BS vtbl1;
-    sVt22_BS vtbl2;
-    if (inChrg) {
-        (*(char**)&self->mRider) = (char*)self + 0xB0;
-        cRider_cRider((char*)self + 0xB0);
-    }
-    VPTR_AT(self->mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)(&cBoardSparkFX_cScriptObject_vtbl);
-    VPTR_AT(self->mRider, RIDER_SCRIPTOBJRIDER_VPTR) = (void**)cRider_cScriptObjRider_vtbl;
-    VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)(&cBoardSparkFX_cRider_vtbl);
-    if (inChrg == 0) {
-        int vc;
-        vtbl1 = cBoardSparkFX_cScriptObject_vtbl;
-        VPTR_AT(self->mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)&vtbl1;
-        {
-            char* vbo = ((char*)self->mRider) - 0xB0;
-            vc = (char*)self - vbo;
-        }
-        vtbl1.e[1].delta = cBoardSparkFX_cScriptObject_vtbl.e[1].delta + vc;
-        vtbl2 = cBoardSparkFX_cRider_vtbl;
-        VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&vtbl2;
-        vtbl2.e[1].delta = cBoardSparkFX_cRider_vtbl.e[1].delta + vc;
-    }
-    new ((char*)self + 0x2C) sBsElem[3];
-    self->mSetupEmitters = 1;
-    new (&(*(sBsSlot*)&self->mSparkDrawState)) sBsSlot;
-    new (&(*(sBsSlot*)&self->mSparkFlashDrawState)) sBsSlot;
+    new ((char*)this + 0x2C) sBsElem[3];
+    mSetupEmitters = 1;
+    new (&(*(sBsSlot*)&mSparkDrawState)) sBsSlot;
+    new (&(*(sBsSlot*)&mSparkFlashDrawState)) sBsSlot;
     float zeroF = 0.0f;
-    self->mEmitter = new (str_mEmitter, 0, 0) cDynamicColourEmitter;
-    (*(sBsParams**)&self->mEmitterData) = (sBsParams*)cMemMan_alloc(216, str_mEmitterData, 0, 0);
-    (*(void**)&self->mSparkEmitter) = tParticleEmitter_tParticleEmitter(cMemMan_alloc(336, str_Board_Spark_Emitter, 0, 0));
-    tParticleEmitter_randomize(((void*)self->mSparkEmitter));
+    mEmitter = new (str_mEmitter, 0, 0) cDynamicColourEmitter;
+    (*(sBsParams**)&mEmitterData) = (sBsParams*)cMemMan_alloc(216, str_mEmitterData, 0, 0);
+    (*(void**)&mSparkEmitter) = tParticleEmitter_tParticleEmitter(cMemMan_alloc(336, str_Board_Spark_Emitter, 0, 0));
+    tParticleEmitter_randomize(((void*)mSparkEmitter));
     sBsVec4 force;
     force.x = zeroF;
     force.y = zeroF;
     force.z = -3000.0f;
     force.w = zeroF;
-    tParticleEmitter_init(((void*)self->mSparkEmitter), 0x1E, 8, 0.4000000059604645f, 0.012000000104308128f, 1.5f, &force);
-    tParticleEmitter_setSize(((void*)self->mSparkEmitter), 7.5f, zeroF, 7.5f);
-    tParticleEmitter_setLife(((void*)self->mSparkEmitter), 0.10000000149011612f, 0.1940000057220459f);
-    tParticleEmitter_stopMotion(((void*)self->mSparkEmitter));
-    tParticleEmitter_setTime(((void*)self->mSparkEmitter), zeroF);
-    ((sBsParams*)self->mEmitterData)->mode = 1;
-    ((sBsParams*)self->mEmitterData)->f04 = 0;
-    ((sBsParams*)self->mEmitterData)->f08 = -1.0f;
-    ((sBsParams*)self->mEmitterData)->f0C = 1.0f;
-    ((sBsParams*)self->mEmitterData)->f10 = 6.0f;
-    ((sBsParams*)self->mEmitterData)->f14 = 4.0f;
-    ((sBsParams*)self->mEmitterData)->f18 = 6.0f;
-    ((sBsParams*)self->mEmitterData)->f1C[0] = zeroF;
-    ((sBsParams*)self->mEmitterData)->f1C[1] = zeroF;
-    ((sBsParams*)self->mEmitterData)->f1C[2] = zeroF;
-    ((sBsParams*)self->mEmitterData)->f1C[3] = zeroF;
-    ((sBsParams*)self->mEmitterData)->f1C[4] = zeroF;
-    ((sBsParams*)self->mEmitterData)->f1C[5] = zeroF;
-    ((sBsParams*)self->mEmitterData)->f1C[6] = zeroF;
-    ((sBsParams*)self->mEmitterData)->f1C[7] = zeroF;
-    ((sBsParams*)self->mEmitterData)->f1C[8] = zeroF;
-    ((sBsParams*)self->mEmitterData)->f1C[9] = zeroF;
-    ((sBsParams*)self->mEmitterData)->f1C[10] = zeroF;
-    ((sBsParams*)self->mEmitterData)->f1C[11] = zeroF;
-    ((sBsParams*)self->mEmitterData)->f1C[12] = zeroF;
-    ((sBsParams*)self->mEmitterData)->f50 = 600.0f;
-    ((sBsParams*)self->mEmitterData)->f54 = 200.0f;
-    ((sBsParams*)self->mEmitterData)->f58 = zeroF;
-    ((sBsParams*)self->mEmitterData)->f5C = zeroF;
-    ((sBsParams*)self->mEmitterData)->f60 = zeroF;
-    ((sBsParams*)self->mEmitterData)->f64 = 200.0f;
-    ((sBsParams*)self->mEmitterData)->f68 = zeroF;
-    ((sBsParams*)self->mEmitterData)->f6C = zeroF;
-    ((sBsParams*)self->mEmitterData)->f70 = zeroF;
-    ((sBsParams*)self->mEmitterData)->f74 = 100.0f;
-    ((sBsParams*)self->mEmitterData)->f78 = zeroF;
-    ((sBsParams*)self->mEmitterData)->f7C = zeroF;
-    ((sBsParams*)self->mEmitterData)->f80 = -800.0f;
-    ((sBsParams*)self->mEmitterData)->f84 = 1.0f;
-    ((sBsParams*)self->mEmitterData)->f88 = 1.0f;
-    ((sBsParams*)self->mEmitterData)->f8C = 1.0f;
-    ((sBsParams*)self->mEmitterData)->f90 = 1.0f;
-    ((sBsParams*)self->mEmitterData)->f94 = zeroF;
-    ((sBsParams*)self->mEmitterData)->f98 = 0.21559999883174896f;
-    ((sBsParams*)self->mEmitterData)->f9C = 0.18000000715255737f;
-    ((sBsParams*)self->mEmitterData)->fA0 = 0.13699999451637268f;
-    ((sBsParams*)self->mEmitterData)->fA4[0] = zeroF;
-    ((sBsParams*)self->mEmitterData)->fA4[1] = zeroF;
-    ((sBsParams*)self->mEmitterData)->fA4[2] = zeroF;
-    ((sBsParams*)self->mEmitterData)->fA4[3] = zeroF;
-    ((sBsParams*)self->mEmitterData)->fA4[4] = zeroF;
-    ((sBsParams*)self->mEmitterData)->fA4[5] = zeroF;
-    ((sBsParams*)self->mEmitterData)->fA4[6] = zeroF;
-    ((sBsParams*)self->mEmitterData)->fA4[7] = zeroF;
-    ((sBsParams*)self->mEmitterData)->fC8 = 1;
-    ((sBsParams*)self->mEmitterData)->fCC = 6.0f;
-    ((sBsParams*)self->mEmitterData)->count = 5;
-    ((sBsParams*)self->mEmitterData)->fD0 = 8;
-    ((sBsParams*)self->mEmitterData)->fD4 = 27.0f;
-    ((sBsParams*)self->mEmitterData)->count = 14;
-    cDynamicColourEmitter* em = self->mEmitter;
-    em->setupEmitter(self->mEmitterData, em->m_emitter.SeedX0);
-    self->mSetupEmitters = 0;
-    self->reset();
-    return self;
+    tParticleEmitter_init(((void*)mSparkEmitter), 0x1E, 8, 0.4000000059604645f, 0.012000000104308128f, 1.5f, &force);
+    tParticleEmitter_setSize(((void*)mSparkEmitter), 7.5f, zeroF, 7.5f);
+    tParticleEmitter_setLife(((void*)mSparkEmitter), 0.10000000149011612f, 0.1940000057220459f);
+    tParticleEmitter_stopMotion(((void*)mSparkEmitter));
+    tParticleEmitter_setTime(((void*)mSparkEmitter), zeroF);
+    ((sBsParams*)mEmitterData)->mode = 1;
+    ((sBsParams*)mEmitterData)->f04 = 0;
+    ((sBsParams*)mEmitterData)->f08 = -1.0f;
+    ((sBsParams*)mEmitterData)->f0C = 1.0f;
+    ((sBsParams*)mEmitterData)->f10 = 6.0f;
+    ((sBsParams*)mEmitterData)->f14 = 4.0f;
+    ((sBsParams*)mEmitterData)->f18 = 6.0f;
+    ((sBsParams*)mEmitterData)->f1C[0] = zeroF;
+    ((sBsParams*)mEmitterData)->f1C[1] = zeroF;
+    ((sBsParams*)mEmitterData)->f1C[2] = zeroF;
+    ((sBsParams*)mEmitterData)->f1C[3] = zeroF;
+    ((sBsParams*)mEmitterData)->f1C[4] = zeroF;
+    ((sBsParams*)mEmitterData)->f1C[5] = zeroF;
+    ((sBsParams*)mEmitterData)->f1C[6] = zeroF;
+    ((sBsParams*)mEmitterData)->f1C[7] = zeroF;
+    ((sBsParams*)mEmitterData)->f1C[8] = zeroF;
+    ((sBsParams*)mEmitterData)->f1C[9] = zeroF;
+    ((sBsParams*)mEmitterData)->f1C[10] = zeroF;
+    ((sBsParams*)mEmitterData)->f1C[11] = zeroF;
+    ((sBsParams*)mEmitterData)->f1C[12] = zeroF;
+    ((sBsParams*)mEmitterData)->f50 = 600.0f;
+    ((sBsParams*)mEmitterData)->f54 = 200.0f;
+    ((sBsParams*)mEmitterData)->f58 = zeroF;
+    ((sBsParams*)mEmitterData)->f5C = zeroF;
+    ((sBsParams*)mEmitterData)->f60 = zeroF;
+    ((sBsParams*)mEmitterData)->f64 = 200.0f;
+    ((sBsParams*)mEmitterData)->f68 = zeroF;
+    ((sBsParams*)mEmitterData)->f6C = zeroF;
+    ((sBsParams*)mEmitterData)->f70 = zeroF;
+    ((sBsParams*)mEmitterData)->f74 = 100.0f;
+    ((sBsParams*)mEmitterData)->f78 = zeroF;
+    ((sBsParams*)mEmitterData)->f7C = zeroF;
+    ((sBsParams*)mEmitterData)->f80 = -800.0f;
+    ((sBsParams*)mEmitterData)->f84 = 1.0f;
+    ((sBsParams*)mEmitterData)->f88 = 1.0f;
+    ((sBsParams*)mEmitterData)->f8C = 1.0f;
+    ((sBsParams*)mEmitterData)->f90 = 1.0f;
+    ((sBsParams*)mEmitterData)->f94 = zeroF;
+    ((sBsParams*)mEmitterData)->f98 = 0.21559999883174896f;
+    ((sBsParams*)mEmitterData)->f9C = 0.18000000715255737f;
+    ((sBsParams*)mEmitterData)->fA0 = 0.13699999451637268f;
+    ((sBsParams*)mEmitterData)->fA4[0] = zeroF;
+    ((sBsParams*)mEmitterData)->fA4[1] = zeroF;
+    ((sBsParams*)mEmitterData)->fA4[2] = zeroF;
+    ((sBsParams*)mEmitterData)->fA4[3] = zeroF;
+    ((sBsParams*)mEmitterData)->fA4[4] = zeroF;
+    ((sBsParams*)mEmitterData)->fA4[5] = zeroF;
+    ((sBsParams*)mEmitterData)->fA4[6] = zeroF;
+    ((sBsParams*)mEmitterData)->fA4[7] = zeroF;
+    ((sBsParams*)mEmitterData)->fC8 = 1;
+    ((sBsParams*)mEmitterData)->fCC = 6.0f;
+    ((sBsParams*)mEmitterData)->count = 5;
+    ((sBsParams*)mEmitterData)->fD0 = 8;
+    ((sBsParams*)mEmitterData)->fD4 = 27.0f;
+    ((sBsParams*)mEmitterData)->count = 14;
+    cDynamicColourEmitter* em = mEmitter;
+    em->setupEmitter(mEmitterData, em->m_emitter.SeedX0);
+    mSetupEmitters = 0;
+    reset();
 }
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/boardsparkfx", cBoardSparkFX__cBoardSparkFX);
+INCLUDE_ASM("visualfx/boardsparkfx", _$_13cBoardSparkFX);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-#include "visualfx/boardsparkfx_classes.h"
 #include "render/graphicsman.h"
 
 /**
  * Destroys a board spark effect's parts: the emitter (+0x20), the particle settings (+0x24) and the glow
  * (+0x28).
  */
-cVbDtor002DA8E8::~cVbDtor002DA8E8()
+cBoardSparkFX::~cBoardSparkFX()
 {
-    delete m20;
-    operator_delete((int*)m24);
-    operator_delete((int*)m28);
+    delete mEmitter;
+    delete mEmitterData;
+    delete mSparkEmitter;
 }
-
-// PORT: the compiler names this dtor _$_15cVbDtor002DA8E8; expose it under the address-derived name.
-__asm__(".globl cBoardSparkFX__cBoardSparkFX\n.type cBoardSparkFX__cBoardSparkFX,@function\ncBoardSparkFX__cBoardSparkFX = _$_15cVbDtor002DA8E8\n.size cBoardSparkFX__cBoardSparkFX,0x18C\n");
-
-// PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor002DA8E8$13cRiderVbC_bsf = cBoardSparkFX_cScriptObject_vtbl\n"
-        "_vt$15cVbDtor002DA8E8$14cRiderVbBC_bsf = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor002DA8E8$12cRiderVb_bsf = cBoardSparkFX_cRider_vtbl\n"
-        "_$_12cRiderVb_bsf = cRider__cRider\n");
 #endif
 
 //100%

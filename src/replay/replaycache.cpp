@@ -488,7 +488,7 @@ void cReplay::stopInstantReplay()
 {
     if (InstantReplay != 0) {
         cReplay_stopReplay(this);
-        cRiderMetrix_resetHUDfx(SSXApp->Game->AI->Players[0]->mRider->mMetrix);
+        cRiderMetrix_resetHUDfx(SSXApp->Game->AI->Players[0]->mMetrix);
     }
 }
 #endif
@@ -545,7 +545,8 @@ static inline cAI* replayAI()
 /**
  * Finds the AI rider slot that belongs to a given player id.
  *
- * Walks SSXApp->Game->AI's Players (NumberOfPlayersAllocated of them) and asks each player's rider (mRider) for its
+ * Walks SSXApp->Game->AI's Players (NumberOfPlayersAllocated of them) and asks each player's rider (its cRider base)
+ * for its
  * AI index (cRider::getAIIndex, vtable slot 7). The cReplay event recorders (cReplay_eventJump, _eventLand,
  * _eventWipeout, _eventReset, _eventWScript, _eventChapter) use it to file events per rider.
  *
@@ -556,7 +557,7 @@ extern "C" int findPlayerId(int id)
 {
     int i;
     for (i = 0; i < replayAI()->NumberOfPlayersAllocated; i++) {
-        if (replayAI()->Players[i]->mRider->getAIIndex() == id) {
+        if (replayAI()->Players[i]->getAIIndex() == id) {
             return i;
         }
     }

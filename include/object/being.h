@@ -11,18 +11,17 @@
 // member here, so no vtable or type_info is emitted.
 // Evidence:
 //   [R] retail cRider_vtbl (the vptr cRider_cRider stores at 0x6C0) and the per-component copies (cRider is a virtual
-//       base of cPlayer, cComputer and ~30 components): 19 slots plus slot 20 (below). Slots 6 and 11 hold cBeing's
-//       own getTransform / resetToPath and 16-19 empty functions with delta 0 (they take the cBeing subobject: cBeing's
-//       defaults, cPlayer overrides them); cRider's overrides carry delta -0x6C0;
-//   [O] SSX On Tour's DWARF: class cBeing (size 0x4, the vptr only) with ~cBeing, getVelocity ... flagEventTrickMultiplier
-//       in this order (slots 1-15); On Tour's cRider declares vibrationUpdate, SSX 3's table has the four vibration
-//       slots in cBeing's part;
+//       base of cPlayer, cComputer and ~30 components): slots 1-15 are cBeing's (retail cBeing_vtbl has exactly 15);
+//       slots 6 and 11 hold cBeing's own getTransform / resetToPath, cRider's overrides carry delta -0x6C0. Slots
+//       16-20 (the four vibration functions, then scorePath) are cRider's own: delta 0, and retail calls them on the
+//       cRider pointer itself (cWipeoutControl::updateGround: this = rider + delta, no +0x6C0);
+//   [O] SSX On Tour's DWARF: class cBeing (size 0x4, the vptr only) with ~cBeing, getVelocity ...
+//       flagEventTrickMultiplier in this order (slots 1-15); On Tour's cRider declares vibrationUpdate;
 //   [R] parameter and return types from the retail implementations (cRider_applyBoost(cRider*, t4Vector*),
 //       cRider_initForMission(.., t4Matrix*), cPlayer_vibrationBump(.., float), ...): pointers where On Tour has
 //       references (`const t4Vector& getVelocity() const`), which compile to the same code.
-// Slot 20 is a pure virtual, scorePath (On Tour: cRider::scorePath() = 0; cPlayer_scorePath / cComputer_scorePath fill
-// it). It is not declared: the flat cPlayer / cComputer / cMissionRider headers embed a cRider by value (their virtual
-// base), and an abstract class cannot be a member.
+// Slot 20 is cRider's pure virtual scorePath (ai/rider.h; On Tour: cRider::scorePath() = 0; cPlayer_scorePath /
+// cComputer_scorePath fill it).
 
 #include "layout.h"
 
@@ -33,7 +32,7 @@ struct tInstanceRecord;
 class cBeing {
 public:
     // 0x000: the vptr (in a cRider: 0x6C0). Slots:
-    virtual ~cBeing();                                       // 1  cRider__cRider (deleting dtor)
+    virtual ~cBeing();                                       // 1  _$_6cRider (deleting dtor)
     virtual t4Vector* getVelocity() __asm__("cBeing_getVelocity__FPv");                         // 2  cRider_getVelocity
     virtual bool isIntersecting(tInstanceRecord* inst)
         __asm__("cBeing_isIntersecting__FPv");      // 3  cRider_isIntersecting
@@ -54,10 +53,6 @@ public:
         __asm__("cBeing_flagEventTrickBoost__FPv");             // 14 cRider_flagEventTrickBoost
     virtual void flagEventTrickMultiplier(float mult)
         __asm__("cBeing_flagEventTrickMultiplier__FPv");       // 15 cRider_flagEventTrickMultiplier
-    virtual void vibrationReset();                           // 16 empty; cPlayer_vibrationReset
-    virtual void vibrationBump(float val);                   // 17 empty; cPlayer_vibrationBump
-    virtual void vibrationRumble(float val);                 // 18 empty; cPlayer_vibrationRumble
-    virtual void vibrationUpdate();                          // 19 empty; cPlayer_vibrationUpdate
 };
 
 CHECK_SIZE(cBeing, 0x4);

@@ -92,7 +92,7 @@ void cWipeoutMotion::gainFocus(int prev)
         BoardSphereTree = (cRiderSphereTree*)cRiderSphereTree_cRiderSphereTree((cRiderSphereTree*)cMemMan_alloc(688,
                 str_BoardSphereTree, 0, 0));
     }
-    cRider* rider = mRider;
+    cRider* rider = this;
     t4Vector* pos = (t4Vector*)(&rider->mPosition);
     BoardIntersectBox.MinPoint = *pos;
     BoardIntersectBox.MaxPoint = *pos;
@@ -101,7 +101,7 @@ void cWipeoutMotion::gainFocus(int prev)
         t4Vector* n = (t4Vector*)(&rider->mGroundNormal);
         float normalSpeed = vu0DotWG(rider->mVelocity, *n);
         t4Vector normalPart = vu0ScaleMemWG(*n, normalSpeed);
-        t4Vector* velocity = (t4Vector*)(&mRider->mVelocity);
+        t4Vector* velocity = (t4Vector*)(&mVelocity);
         vu0SubWG(*velocity, *velocity, normalPart);
         *(int*)this = 0;
     }
@@ -111,8 +111,8 @@ void cWipeoutMotion::gainFocus(int prev)
         cAirPredictor_startLaunchIntoAir(rider->mAirPredictor, pos, &rider->mVelocity, 3333.33349609375f);
     }
     ForceNaturalAir = 0;
-    mRider->mSpinRate = 0.0f;
-    mRider->mFlipRate = 0.0f;
+    mSpinRate = 0.0f;
+    mFlipRate = 0.0f;
 }
 #endif
 
@@ -179,13 +179,13 @@ static inline void vu0SubWM(t4Vector& dst, const t4Vector& a, const t4Vector& b)
  */
 void cWipeoutMotion::throwItem(t4Vector* initVel, t4Vector* initAngVel, tPose* itemBoneID)
 {
-    *(tPose*)&mRider->mRootPoseOverridePos = *itemBoneID;
-    mRider->mUseRootPoseOverride = 1;
+    *(tPose*)&mRootPoseOverridePos = *itemBoneID;
+    mUseRootPoseOverride = 1;
     BoardAngVelocity = *initAngVel;
     BoardVelocity = *initVel;
     if (*(int*)this == 0)
     {
-        t4Vector* n = (t4Vector*)(&mRider->mGroundNormal);
+        t4Vector* n = (t4Vector*)(&mGroundNormal);
         float normalSpeed = vu0DotWM(*n, *initVel);
         t4Vector normalPart = vu0ScaleWM(*n, normalSpeed);
         vu0SubWM(BoardVelocity, BoardVelocity, normalPart);
@@ -228,18 +228,18 @@ static inline t4Vector vu0ScaleMemWM_136DE0(const t4Vector& v, float s)
 void cWipeoutMotion::throwRider(t4Vector* initVel, t4Vector* initAngVel)
 {
     RiderAngVelocity = *initAngVel;
-    mRider->mVelocity = *initVel;
+    mVelocity = *initVel;
     if (*(int*)this == 0)
     {
-        t4Vector* n = (t4Vector*)(&mRider->mGroundNormal);
+        t4Vector* n = (t4Vector*)(&mGroundNormal);
         float normalSpeed = vu0DotWM(*n, *initVel);
         t4Vector normalPart = vu0ScaleMemWM_136DE0(*n, normalSpeed);
-        t4Vector* velocity = (t4Vector*)(&mRider->mVelocity);
+        t4Vector* velocity = (t4Vector*)(&mVelocity);
         vu0SubWM(*velocity, *velocity, normalPart);
     }
     else
     {
-        cRider* rider = mRider;
+        cRider* rider = this;
         cAirPredictor_startLaunchIntoAir(rider->mAirPredictor, &rider->mPosition, &rider->mVelocity, 3333.33349609375f);
     }
     ForceNaturalAir = 0;
@@ -441,13 +441,13 @@ static inline void vu0NormalizeEq_6F30(t4Vector& v)
  */
 void cWipeoutMotion::stepThrownBoard()
 {
-    if (mRider->mUseRootPoseOverride == 0) {
+    if (mUseRootPoseOverride == 0) {
         return;
     }
-    float dt = mRider->mTimeScale * 0.01666666753590107f;
+    float dt = mTimeScale * 0.01666666753590107f;
     t4Vector tmp;
     vu0Scale_6F30(tmp, BoardVelocity, dt);
-    vu0AddEq_6F30(mRider->mRootPoseOverridePos, tmp);
+    vu0AddEq_6F30(mRootPoseOverridePos, tmp);
     t4Vector v2;
     v2.x = BoardVelocity.x * -0.20000000298023224f;
     v2.y = BoardVelocity.y * -0.20000000298023224f;
@@ -460,14 +460,14 @@ void cWipeoutMotion::stepThrownBoard()
         vu0ScaleEq_6F30(BoardVelocity, 3333.33349609375f / len);
     }
     vu0ScaleEq_6F30(BoardAngVelocity, 1.0f - dt * 0.5f);
-    vu0QuatDeriv_6F30(v2, mRider->mRootPoseOverrideRot, BoardAngVelocity);
+    vu0QuatDeriv_6F30(v2, mRootPoseOverrideRot, BoardAngVelocity);
     vu0Scale_6F30(tmp, v2, dt);
-    cRider* r = mRider;
+    cRider* r = this;
     r->mRootPoseOverrideRot.x += tmp.x;
     r->mRootPoseOverrideRot.y += tmp.y;
     r->mRootPoseOverrideRot.z += tmp.z;
     r->mRootPoseOverrideRot.w += tmp.w;
-    vu0NormalizeEq_6F30(mRider->mRootPoseOverrideRot);
+    vu0NormalizeEq_6F30(mRootPoseOverrideRot);
 }
 #endif
 
@@ -598,7 +598,7 @@ struct t4VectorCtor : public t4Vector {
 void cWipeoutMotion::resolveThrownBoard()
 {
     cWipeoutMotion* self = this;
-    if (self->mRider->mUseRootPoseOverride == 0)
+    if (self->mUseRootPoseOverride == 0)
         return;
     self->updateBoardSphereTree();
     tIntersectInfo hit;
@@ -614,7 +614,7 @@ void cWipeoutMotion::resolveThrownBoard()
         return;
     }
     t4Vector push = vu0Scale_137138(vu0Scale_137138(hit.Inorm, 1.100000023841858f), d);
-    vu0AddEq_137138(self->mRider->mRootPoseOverridePos, push);
+    vu0AddEq_137138(self->mRootPoseOverridePos, push);
     cRiderSphereTree_ApplyOffset_137138(((void*)self->BoardSphereTree), &push);
     // The binary copies the segment back into the local before moving it (the copy is never read).
     seg = self->BoardIntersectBox;
@@ -735,7 +735,7 @@ void cWipeoutMotion::updateBoardSphereTree()
 {
     t4VectorCtor pts[4];
     sRadii_7550 radii = D_00458220;
-    cRider* rider = mRider;
+    cRider* rider = this;
     cAnimModel* model = rider->mAnimModel;
     sAnimModelBone* bone = &(model->bones)[rider->mBoneBoardChild];
     float modelScale = model->ScaleVect.x;
@@ -745,7 +745,7 @@ void cWipeoutMotion::updateBoardSphereTree()
     pts[2] = vu0Sub_7550(bone->pos, vu0Scale_7550(boardAxis, 30.0f));
     pts[3] = vu0Sub_7550(bone->pos, vu0Scale_7550(boardAxis, 70.0f));
     cRiderSphereTree_Update(BoardSphereTree, 4, pts, radii.r, &bone->pos,
-                  mRider->mAnimModel->ScaleVect.x * 90.0f);
+                  mAnimModel->ScaleVect.x * 90.0f);
 }
 #endif
 
@@ -783,15 +783,15 @@ static inline void vu0ScaleEqW7(t4Vector& v, float s)
  */
 void cWipeoutMotion::stepAirMotion()
 {
-    cRider* rider = mRider;
+    cRider* rider = this;
     float dt = rider->mTimeScale * 0.01666666753590107f;
     cAirPredictor_updateFlightPath(rider->mAirPredictor, &rider->mPosition, &rider->mVelocity, dt);
-    int st = mRider->mAirPredictor->SimState;
+    int st = mAirPredictor->SimState;
     int ok = 0;
     if (st == cAirPredictor::kSS_SimDone || st == cAirPredictor::kSS_SimCheckObjectsDone) ok = 1;
     if (ok)
     {
-        cRider* airRider = mRider;
+        cRider* airRider = this;
         cAirPredictor* ap = airRider->mAirPredictor;
         float timeLeft = ap->TotalAirTime - ap->CurAirTime;
         float x = airRider->mTimeScale;
@@ -799,12 +799,12 @@ void cWipeoutMotion::stepAirMotion()
             x /= timeLeft;
         else
             x *= 59.999996185302734f;
-        cRider* alignRider = mRider;
+        cRider* alignRider = this;
         float k = 6.632251739501953f;
         cRider_alignRiderAxis(alignRider, &alignRider->mAirPredictor->GuessLandNormal, &alignRider->mAirPredictor->GuessLandVelocity, x, alignRider->mTimeScale * k);
     }
     vu0ScaleEqW7(RiderAngVelocity, 1.0f - dt * 1.5f);
-    cRider_updateOrientationImplicit(mRider);
+    updateOrientationImplicit();
 }
 #endif
 
@@ -929,9 +929,9 @@ void cWipeoutMotion::resolveAirMotion()
     tIntersectInfo hitA;
     cWorldRider sph;
     tIntersectInfo hitB;
-    cRider* rider = mRider;
+    cRider* rider = this;
     cWorldRider_cWorldRider(&sph, rider->mSphereTree, !isHuman_137860(rider));
-    float depth = cOverlapList_terrainIntersect1(mRider->mOverlapList, &sph, &hitA, mRider->mWallHint);
+    float depth = cOverlapList_terrainIntersect1(mOverlapList, &sph, &hitA, mWallHint);
     if (depth >= 0.0f)
     {
         float groundParam = intersectGround((tIntersectInfo*)((char*)&hitB), (t4Vector*)&hitA.Inorm);
@@ -939,24 +939,24 @@ void cWipeoutMotion::resolveAirMotion()
         float height = 0.0f;
         if (groundParam >= 0.4000000059604645f)
         {
-            vn = vu0Dot_137860(mRider->mVelocity, hitB.Inorm);
-            height = vu0Dot_137860(vu0Sub_137860(mRider->mPosition, hitB.Ipos), hitB.Inorm);
+            vn = vu0Dot_137860(mVelocity, hitB.Inorm);
+            height = vu0Dot_137860(vu0Sub_137860(mPosition, hitB.Ipos), hitB.Inorm);
         }
         if (groundParam >= 0.4000000059604645f && vn <= 0.0f && height <= 10.0f)
         {
-            cAirPredictor_land_137860(mRider->mAirPredictor, &mRider->mPosition, &mRider->mVelocity);
-            cRiderHandler_recordSprayBurst_137860(mRider->mRiderHandler, &hitB, &hitB.Inorm, hitB.Stype, vn);
-            cRider* landedRider = mRider;
+            cAirPredictor_land_137860(mAirPredictor, &mPosition, &mVelocity);
+            cRiderHandler_recordSprayBurst_137860(mRiderHandler, &hitB, &hitB.Inorm, hitB.Stype, vn);
+            cRider* landedRider = this;
             cRiderHandler* hd = landedRider->mRiderHandler;
-            hd->WipeoutControl.IsNewImpact = 1;
-            hd->WipeoutControl.LatestImpact = landedRider->mVelocity;
-            mRider->GroundVelocity = hitB.Ivel;
-            mRider->mGroundNormal = hitB.Inorm;
-            mRider->mSurfaceType = hitB.Stype;
-            mRider->mGroundContactPoint = hitB.Ipos;
-            mRider->SnowOffset = vu0Dot_137860(vu0Sub_137860(mRider->mPosition, hitB.Ipos), mRider->mGroundNormal);
-            t4Vector impulse = vu0Scale_137860(mRider->mGroundNormal, -vn);
-            vu0AddEq_137860(mRider->mVelocity, impulse);
+            hd->IsNewImpact = 1;
+            hd->LatestImpact = landedRider->mVelocity;
+            GroundVelocity = hitB.Ivel;
+            mGroundNormal = hitB.Inorm;
+            mSurfaceType = hitB.Stype;
+            mGroundContactPoint = hitB.Ipos;
+            SnowOffset = vu0Dot_137860(vu0Sub_137860(mPosition, hitB.Ipos), mGroundNormal);
+            t4Vector impulse = vu0Scale_137860(mGroundNormal, -vn);
+            vu0AddEq_137860(mVelocity, impulse);
             if (hitB.Inst != 0)
             {
                 cInstanceNode* hitOwner = hitB.Inst->m_pActiveNode;
@@ -965,32 +965,32 @@ void cWipeoutMotion::resolveAirMotion()
                     hitOwner->applyForce(hitB, vu0Scale_137860(vu0Scale_137860(impulse, -1.0f), (float)SSXApp->TimerHz));
                 }
             }
-            float pen = vu0Dot_137860(vu0Sub_137860(mRider->mPosition, hitB.Ipos), hitB.Inorm);
+            float pen = vu0Dot_137860(vu0Sub_137860(mPosition, hitB.Ipos), hitB.Inorm);
             if (pen < 0.0f)
             {
-                cRider_moveFromCollision(mRider, vu0Scale_137860(hitB.Inorm, -pen));
+                cRider_moveFromCollision(static_cast<cRider*>(this), vu0Scale_137860(hitB.Inorm, -pen));
             }
             *(int*)this = 0;
         }
         else
         {
             t4Vector push = vu0Scale_137860(vu0Scale_137860(hitA.Inorm, 1.100000023841858f), depth);
-            cRider_moveFromCollision(mRider, push);
+            cRider_moveFromCollision(static_cast<cRider*>(this), push);
             if (groundParam < 0.0f || vu0Dot_137860(hitB.Inorm, hitA.Inorm) < 0.8999999761581421f)
             {
-                float normSpeed = vu0Dot_137860(hitA.Inorm, mRider->mVelocity);
+                float normSpeed = vu0Dot_137860(hitA.Inorm, mVelocity);
                 if (normSpeed < 0.0f)
                 {
-                    vu0SubEq_137860(mRider->mVelocity, vu0Scale_137860(hitA.Inorm, normSpeed));
+                    vu0SubEq_137860(mVelocity, vu0Scale_137860(hitA.Inorm, normSpeed));
                 }
             }
-            cAirPredictor_startLaunchIntoAir(mRider->mAirPredictor, &mRider->mPosition, &mRider->mVelocity,
+            cAirPredictor_startLaunchIntoAir(mAirPredictor, &mPosition, &mVelocity,
                     3333.33349609375f);
         }
     }
-    cRider_updateBoundBox(mRider, 0);
-    cRider_checkObjectCollisions(mRider, 0);
-    cRider_checkOpponentCollisions(mRider);
+    cRider_updateBoundBox(static_cast<cRider*>(this), 0);
+    cRider_checkObjectCollisions(static_cast<cRider*>(this), 0);
+    checkOpponentCollisions();
     cWorldRider__cWorldRider(&sph, 2);
 }
 
@@ -1246,88 +1246,88 @@ static inline t4Vector getFront_137D18(cRider* rider)
 void cWipeoutMotion::stepGroundMotion()
 {
     float len = vu0Length_137D18(RiderAngVelocity);
-    float vl = vu0Length_137D18(mRider->mVelocity) * 0.012500000186264515f;
-    float dt = mRider->mTimeScale * 0.01666666753590107f;
+    float vl = vu0Length_137D18(mVelocity) * 0.012500000186264515f;
+    float dt = mTimeScale * 0.01666666753590107f;
     float nl = len + (vl - len) * 5.0f * dt;
     if (0.0010000000474974513f < len)
         vu0ScaleEq_137D18(RiderAngVelocity, nl / len);
-    tSurfData* mat = &materials_137D18()[mRider->mSurfaceType];
-    t4Vector netVelocity = vu0Sub_137D18(mRider->mVelocity, mRider->GroundVelocity);
-    float vn = vu0Dot_137D18(netVelocity, mRider->mGroundNormal);
-    t4Vector n = vu0Scale_137D18(mRider->mGroundNormal, vn);
+    tSurfData* mat = &materials_137D18()[mSurfaceType];
+    t4Vector netVelocity = vu0Sub_137D18(mVelocity, GroundVelocity);
+    float vn = vu0Dot_137D18(netVelocity, mGroundNormal);
+    t4Vector n = vu0Scale_137D18(mGroundNormal, vn);
     t4Vector tang = vu0Sub_137D18(netVelocity, n);
     float tl = vu0Length_137D18(tang);
     float fric = curve_137D18(mat, tl * 0.035999998450279236f) * 3.0f + 1.5f;
     if (tl < 1111.111083984375f
-        && (mRider->mUseRootPoseOverride != 0
-            || cRiderAnimBase_getCurrentAnimCategory(mRider->mRiderAnim, 2) == kANCAT_WSlide
-            || cRiderAnimBase_getCurrentAnimCategory(mRider->mRiderAnim, 2) == kANCAT_WSlideNoBoard)) {
+        && (mUseRootPoseOverride != 0
+            || cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 2) == kANCAT_WSlide
+            || cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 2) == kANCAT_WSlideNoBoard)) {
         float slowBlend = 1.0f - tl * 0.0009000000427477062f;
         slowBlend *= slowBlend;
         slowBlend *= slowBlend;
         fric = slowBlend * 40.0f + (1.0f - slowBlend) * fric;
     }
-    fric *= clamp_137D18(mRider->mGroundNormal.z + 0.30000001192092896f, 0.0f, 1.0f);
+    fric *= clamp_137D18(mGroundNormal.z + 0.30000001192092896f, 0.0f, 1.0f);
     if (1.0f / dt < fric)
         fric = 1.0f / dt;
     t4Vector grav = vu0Scale_137D18(t4vect_ZAxis, -1800.0f);
     t4Vector drag = vu0Scale_137D18(tang, -fric);
     t4Vector acc = vu0Add_137D18(grav, drag);
-    vu0AddEq_137D18(mRider->mPosition, vu0Scale_137D18(mRider->mVelocity, dt));
-    vu0AddEq_137D18(mRider->mVelocity, vu0Scale_137D18(acc, dt));
-    float sp = vu0Length_137D18(mRider->mVelocity);
+    vu0AddEq_137D18(mPosition, vu0Scale_137D18(mVelocity, dt));
+    vu0AddEq_137D18(mVelocity, vu0Scale_137D18(acc, dt));
+    float sp = vu0Length_137D18(mVelocity);
     if (3333.33349609375f < sp)
-        vu0ScaleEq_137D18(mRider->mVelocity, 3333.33349609375f / sp);
-    t4Vector dir = vu0Normalize_137D18(vu0Add_137D18(getFront_137D18(mRider), vu0Scale_137D18(mRider->mVelocity,
+        vu0ScaleEq_137D18(mVelocity, 3333.33349609375f / sp);
+    t4Vector dir = vu0Normalize_137D18(vu0Add_137D18(getFront_137D18(this), vu0Scale_137D18(mVelocity,
             0.0036000001709908247f)));
-    cRider_alignRiderAxis(mRider, &mRider->mGroundNormal, &dir, mRider->mTimeScale * 2.0f,
-            mRider->mTimeScale * 6.632251739501953f);
+    cRider_alignRiderAxis(static_cast<cRider*>(this), &mGroundNormal, &dir, mTimeScale * 2.0f,
+            mTimeScale * 6.632251739501953f);
     tIntersectInfo hit;
-    float groundParam = intersectGround((tIntersectInfo*)((char*)&hit), (t4Vector*)&mRider->mGroundNormal);
+    float groundParam = intersectGround((tIntersectInfo*)((char*)&hit), (t4Vector*)&mGroundNormal);
     if (0.0f <= groundParam) {
-        mRider->GroundVelocity = hit.Ivel;
-        mRider->mGroundNormal = hit.Inorm;
-        mRider->mSurfaceType = hit.Stype;
-        mRider->mGroundContactPoint = hit.Ipos;
-        mRider->SnowOffset = vu0Dot_137D18(vu0Sub_137D18(mRider->mPosition, hit.Ipos), mRider->mGroundNormal);
-        float lim = mRider->mAnimModel->ScaleVect.x * mat->PowderDepth3G;
-        float pen = vu0Dot_137D18(vu0Sub_137D18(mRider->mPosition, hit.Ipos), hit.Inorm);
+        GroundVelocity = hit.Ivel;
+        mGroundNormal = hit.Inorm;
+        mSurfaceType = hit.Stype;
+        mGroundContactPoint = hit.Ipos;
+        SnowOffset = vu0Dot_137D18(vu0Sub_137D18(mPosition, hit.Ipos), mGroundNormal);
+        float lim = mAnimModel->ScaleVect.x * mat->PowderDepth3G;
+        float pen = vu0Dot_137D18(vu0Sub_137D18(mPosition, hit.Ipos), hit.Inorm);
         if (pen < -lim) {
             float spd = vu0Length_137D18(hit.Ivel);
-            float vn2 = vu0Dot_137D18(mRider->mVelocity, hit.Inorm);
+            float vn2 = vu0Dot_137D18(mVelocity, hit.Inorm);
             if (vn2 < 0.0f)
-                vu0SubEq_137D18(mRider->mVelocity, vu0Scale_137D18(hit.Inorm, vn2));
-            vu0SubEq_137D18(mRider->mPosition, vu0Scale_137D18(hit.Inorm, pen + lim));
-            cRiderHandler_recordSprayBurst_137D18(mRider->mRiderHandler, &hit, &hit.Inorm, hit.Stype, spd);
+                vu0SubEq_137D18(mVelocity, vu0Scale_137D18(hit.Inorm, vn2));
+            vu0SubEq_137D18(mPosition, vu0Scale_137D18(hit.Inorm, pen + lim));
+            cRiderHandler_recordSprayBurst_137D18(mRiderHandler, &hit, &hit.Inorm, hit.Stype, spd);
         } else if (pen < 0.0f) {
-            float spd = vu0Length_137D18(mRider->mVelocity);
-            vu0AddEq_137D18(mRider->mVelocity, vu0Scale_137D18(mRider->mGroundNormal,
-                    dt * (pen * -2700.0f / lim - vu0Dot_137D18(mRider->mVelocity, mRider->mGroundNormal))));
-            cRiderHandler_recordSprayBurst_137D18(mRider->mRiderHandler, &hit, &hit.Inorm, hit.Stype, spd);
+            float spd = vu0Length_137D18(mVelocity);
+            vu0AddEq_137D18(mVelocity, vu0Scale_137D18(mGroundNormal,
+                    dt * (pen * -2700.0f / lim - vu0Dot_137D18(mVelocity, mGroundNormal))));
+            cRiderHandler_recordSprayBurst_137D18(mRiderHandler, &hit, &hit.Inorm, hit.Stype, spd);
         } else if (10.0f < pen) {
-            float vn3 = vu0Dot_137D18(mRider->mVelocity, mRider->mGroundNormal);
+            float vn3 = vu0Dot_137D18(mVelocity, mGroundNormal);
             if (vn3 < 0.0f)
-                vu0SubEq_137D18(mRider->mVelocity, vu0Scale_137D18(mRider->mGroundNormal, vn3));
-            cAirPredictor_startLaunchIntoAir(mRider->mAirPredictor, &mRider->mPosition, &mRider->mVelocity,
+                vu0SubEq_137D18(mVelocity, vu0Scale_137D18(mGroundNormal, vn3));
+            cAirPredictor_startLaunchIntoAir(mAirPredictor, &mPosition, &mVelocity,
                     3333.33349609375f);
             ForceNaturalAir = 1;
         }
         if (hit.Inst != 0) {
             cInstanceNode* hitOwner = hit.Inst->m_pActiveNode;
             if (hitOwner != 0) {
-                hitOwner->applyForce(hit, vu0Div_137D18(vu0Add_137D18(vu0Sub_137D18(netVelocity, mRider->mVelocity),
-                        mRider->GroundVelocity), dt));
+                hitOwner->applyForce(hit, vu0Div_137D18(vu0Add_137D18(vu0Sub_137D18(netVelocity, mVelocity),
+                        GroundVelocity), dt));
             }
         }
         tSurfData* ground = &materials_137D18()[hit.Stype];
         if (ground->IsResetSurface != 0 || (hit.Patch != 0 && (triFlags_137D18(((char*)hit.Patch)) & 2)))
-            cRider_checkForReset(mRider, 0, 1);
+            checkForReset(0, 1);
     } else {
-        cAirPredictor_startLaunchIntoAir(mRider->mAirPredictor, &mRider->mPosition, &mRider->mVelocity,
+        cAirPredictor_startLaunchIntoAir(mAirPredictor, &mPosition, &mVelocity,
                 3333.33349609375f);
         ForceNaturalAir = 1;
     }
-    cRider_updateOrientationImplicit(mRider);
+    updateOrientationImplicit();
 }
 
 #endif
@@ -1476,15 +1476,15 @@ void cWipeoutMotion::resolveGroundMotion()
 {
     tIntersectInfo hit;
     cWorldRider sph;
-    cWorldRider_cWorldRider(&sph, mRider->mSphereTree, 1);
+    cWorldRider_cWorldRider(&sph, mSphereTree, 1);
     sph.useRejectNormal = 1;
-    sph.rejectNormal = mRider->mGroundNormal;
-    float depth = cOverlapList_terrainIntersect1(mRider->mOverlapList, &sph, &hit, mRider->mWallHint);
+    sph.rejectNormal = mGroundNormal;
+    float depth = cOverlapList_terrainIntersect1(mOverlapList, &sph, &hit, mWallHint);
     if (0.0f <= depth) {
-        float dot = vu0Dot_138640(mRider->mGroundNormal, hit.Inorm);
+        float dot = vu0Dot_138640(mGroundNormal, hit.Inorm);
         if (-0.9998999834060669f < dot) {
             if (dot < 0.0f)
-                hit.Inorm = vu0Normalize_138640(vu0Sub_138640(hit.Inorm, vu0Scale_138640(mRider->mGroundNormal, dot)));
+                hit.Inorm = vu0Normalize_138640(vu0Sub_138640(hit.Inorm, vu0Scale_138640(mGroundNormal, dot)));
             if (hit.Inst != 0) {
                 cInstanceNode* hitOwner = hit.Inst->m_pActiveNode;
                 if (hitOwner != 0) {
@@ -1492,24 +1492,24 @@ void cWipeoutMotion::resolveGroundMotion()
                 }
             }
             t4Vector push = vu0Scale_138640(vu0Scale_138640(hit.Inorm, 1.100000023841858f), depth);
-            cRider_moveFromCollision(mRider, push);
-            t4Vector netVelocity = vu0Sub_138640(mRider->mVelocity, hit.Ivel);
+            cRider_moveFromCollision(static_cast<cRider*>(this), push);
+            t4Vector netVelocity = vu0Sub_138640(mVelocity, hit.Ivel);
             float dot2 = vu0Dot_138640(vu0Scale_138640(hit.Inorm, -1.0f), netVelocity);
             if (0.0f <= dot2) {
                 float k = clamp_138640(dot2 * 0.5f, 27.77777862548828f, 555.5555419921875f);
-                vu0AddEq_138640(mRider->mVelocity, vu0Scale_138640(hit.Inorm, dot2 + k));
+                vu0AddEq_138640(mVelocity, vu0Scale_138640(hit.Inorm, dot2 + k));
             }
         }
     }
-    cRider_updateBoundBox(mRider, 0);
-    cRider_checkObjectCollisions(mRider, 0);
-    cRider_checkOpponentCollisions(mRider);
+    cRider_updateBoundBox(static_cast<cRider*>(this), 0);
+    cRider_checkObjectCollisions(static_cast<cRider*>(this), 0);
+    checkOpponentCollisions();
     if (ForceNaturalAir != 0) {
         ForceNaturalAir = 0;
         *(int*)this = 1;
     }
-    if (vu0Length_138640(mRider->mVelocity) < 50.0f)
-        mRider->mVelocity = t4vect_Zero_138640;
+    if (vu0Length_138640(mVelocity) < 50.0f)
+        mVelocity = t4vect_Zero_138640;
     cWorldRider__cWorldRider(&sph, 2);
 }
 
@@ -1582,24 +1582,24 @@ static inline t4Vector vu0Add_138960(const t4Vector& a, const t4Vector& b)
 float cWipeoutMotion::intersectGround(tIntersectInfo* hit, t4Vector* dir)
 {
     cWorldLine seg;
-    t4Vector* pt = &mRider->mPosition;
+    t4Vector* pt = &mPosition;
     cWorldLine_cWorldLine(&seg, vu0Sub_138960(*pt, vu0Scale_138960(*dir, 200.0f)),
             vu0Add_138960(*pt, vu0Scale_138960(*dir, 200.0f)), 2, 0.574999988079071f);
-    cRider* probeRider = mRider;
+    cRider* probeRider = this;
     float hitDist = cOverlapList_terrainIntersect1(probeRider->mOverlapList, &seg, hit, probeRider->mLineHint);
     if (hitDist >= 0.0f)
     {
         tPatchRecord* patch = hit->Patch;
         if (patch)
         {
-            mRider->mGroundPolyId = patch->m_RID;
-            mRider->PatchUV.x = hit->u;
-            mRider->PatchUV.y = hit->v;
-            mRider->SurfaceFlags = hit->Patch->m_sSurfaceFlags;
+            mGroundPolyId = patch->m_RID;
+            PatchUV.x = hit->u;
+            PatchUV.y = hit->v;
+            SurfaceFlags = hit->Patch->m_sSurfaceFlags;
         }
         else
         {
-            mRider->mGroundPolyId = 0xFFFFFFFF;
+            mGroundPolyId = 0xFFFFFFFF;
         }
         tInstanceRecord* hitObj = hit->Inst;
         if (hitObj)

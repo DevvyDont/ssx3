@@ -2043,8 +2043,8 @@ void cOVTemplate_Dialog::onWidgetEvent(cUIThing* w, unsigned int ev)
                 ((cBEMissionInterface*)missionIface)->nextSessionID = 1;
                 cGame_setState(SSXApp->Game, 1, 1, 0);
                 cGame_partialRestart(SSXApp->Game);
-                cRider_putAtStartpoint(SSXApp->Game->AI->Players[0]->mRider, 1, 2);
-                cRider_cleanupAfterPutAt(SSXApp->Game->AI->Players[0]->mRider, 1);
+                SSXApp->Game->AI->Players[0]->putAtStartpoint(1, 2);
+                SSXApp->Game->AI->Players[0]->cleanupAfterPutAt(1);
                 break;
             }
             case 5:

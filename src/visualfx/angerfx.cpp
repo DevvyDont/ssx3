@@ -61,7 +61,7 @@ __asm__(".globl cAngerFX__cAngerFX\n.type cAngerFX__cAngerFX,@function\ncAngerFX
 __asm__("_vt$15cVbDtor002D4A70$13cRiderVbC_agf = cAngerFX_cScriptObject_vtbl\n"
         "_vt$15cVbDtor002D4A70$14cRiderVbBC_agf = cRider_cScriptObjRider_vtbl\n"
         "_vt$15cVbDtor002D4A70$12cRiderVb_agf = cAngerFX_cRider_vtbl\n"
-        "_$_12cRiderVb_agf = cRider__cRider\n");
+        "_$_12cRiderVb_agf = _$_6cRider\n");
 #endif
 
 //100%

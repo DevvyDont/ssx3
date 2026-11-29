@@ -350,7 +350,7 @@ extern "C" void cGame_load(cGame* self)
         self->ViewMan = (cGameViewMan*)cGameViewMan_cGameViewMan(operator new(0x38, str_GameViewMan, 0x20000000, 0), cBENewRaceInterface_newRace.iNumberHumans);
     if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0 && cBENetworkInterface_networkOpt.bIsHost == 0) {
         cPlayer* secondPlayer = self->AI->Players[1];
-        void* cam = ((char*)secondPlayer) != 0 ? (void*)secondPlayer->mRider : 0;
+        cRider* cam = secondPlayer;
         cCamera_switchChaseControllerTargetRider(self->ViewMan->PlayerCamera[0], cam);
     }
     cMenuSys* hud = (cMenuSys*)__8cMenuSys(operator new(104, str_MenuSys, 0, 0));
@@ -2215,7 +2215,7 @@ bool cGame::activatePauseMenu()
         int i;
         for (i = 0; i < Count_1840(((char*)this)); i++) {
             cPlayer* rider = (cPlayer*)At_1840(((char*)this), i);
-            if (rider->mRider->mIsLocal) {
+            if (rider->mIsLocal) {
                 int ctrlId = cBENewPlayerInterface_getRiderCtrlID(bi, i);
                 void** controller = PlayerObj_1840(ctrlId);
                 if (!IsReady_1840(controller)) {
@@ -2235,7 +2235,7 @@ bool cGame::activatePauseMenu()
             sel = 0;
             for (i = 0; i < Count_1840(((char*)this)); i++) {
                 cPlayer* rider = (cPlayer*)At_1840(((char*)this), i);
-                if (rider->mRider->mIsLocal) {
+                if (rider->mIsLocal) {
                     int ctrlId = cBENewPlayerInterface_getRiderCtrlID(bi, i);
                     if (IsReady_1840(PlayerObj_1840(ctrlId))) {
                         sel = ctrlId;

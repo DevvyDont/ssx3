@@ -162,7 +162,7 @@ cRider::cRider()
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cRider__cRider);
+INCLUDE_ASM("ai/rider", _$_6cRider);
 #ifdef SKIP_ASM
 struct sVE_11B978 {
     short delta;
@@ -204,6 +204,8 @@ static inline void vdel_11B978(char* o, int off)
  *
  * @param flags  g++ destructor flags; bit 0 set frees the rider itself
  */
+// PORT: cRider's destructor in C (retail inlines ~cScriptObjRider and ~cBeing); bound to g++'s name by asm label.
+extern "C" void cRider__cRider(cRider* self, int flags) __asm__("_$_6cRider");
 extern "C" void cRider__cRider(cRider* self, int flags)
 {
     VPTR_AT(self, RIDER_SCRIPTOBJECT_VPTR) = cRider_cScriptObject_vtbl;
@@ -723,8 +725,7 @@ void cRider::initAlways()
         mPowerUpBoostTimer = 0;
         mPowerUpTrickTimer = 0;
         ConsecutiveAirFrames = 0;
-        sVEntry<void(void*)>* vt = (sVEntry<void (void*)>*)VPTR_AT(this, sizeof(cRiderState));
-        vt[kRiderVt_vibrationReset].fn(vthis(this, vt[kRiderVt_vibrationReset]));
+        vibrationReset();
         cRiderHandler_resetRiderFX(mRiderHandler);
         VerticalJump = 0;
         DidPop = 0;
@@ -1167,8 +1168,7 @@ void cRider::putAt(const t4Vector* pos, const float* dir, float drop, int anim)
     cOverlapList_geteverything(mOverlapList, &mBoundsMin);
     updateActiveLights();
     setRadarRiderResetFlag(mAIIndex);
-    sVEntry<void(void*)>* vt = *(sVEntry<void(void*)>**)&VPTR_AT(this, sizeof(cRiderState));
-    vt[kRiderVt_vibrationReset].fn(vthis(this, vt[kRiderVt_vibrationReset]));
+    vibrationReset();
     if ((unsigned int)mViewIndex < 2)
     {
         cGameViewMan* views = SSXApp->Game->ViewMan;
@@ -1966,8 +1966,10 @@ void cRider::updateSkeleton()
     sXf_EB98 xf;
     xf.pos = *(sVec4W*)&mPosition;
     xf.rot = *(sVec4W*)&mRotation;
-    if (getControlState() == CS_Spin)
-        cSpinControl_applyFlipSpinAngle(&mRiderHandler->SpinControl, &xf);
+    if (getControlState() == CS_Spin) {
+        cSpinControl& spin = *mRiderHandler;
+        cSpinControl_applyFlipSpinAngle(&spin, &xf);
+    }
     cRider_doLeanPoseAdjust(this, &xf);
     sXf_EB98 ab[2];
     ab[1] = xf;
@@ -2475,9 +2477,7 @@ INCLUDE_ASM("ai/rider", cRider_getControlCmd);
 // Forwards its second argument to vtable slot 1 of the rider handler.
 void cRider::getControlCmd(tControlCmd* out)
 {
-    cRiderHandler* obj = mRiderHandler;
-    sVEntry<void(void*, void*)>* vt = (sVEntry<void (void*, void*)>*)obj->mVtbl;
-    vt[1].fn(vthis(obj, vt[1]), out);
+    mRiderHandler->getControlCmd(out);
 }
 #endif
 
@@ -3103,7 +3103,6 @@ skip:
 INCLUDE_ASM("ai/rider", cRider_updateSplit2);
 #ifdef SKIP_ASM
 
-extern "C" void cRiderHandler_updateControl(void* obj, void* v);
 
 /**
  * Reads the rider's control command and feeds it to its current control state.
@@ -3113,11 +3112,9 @@ extern "C" void cRiderHandler_updateControl(void* obj, void* v);
  */
 void cRider::updateSplit2()
 {
-    int buf[4];
-    cRiderHandler* obj = mRiderHandler;
-    sVEntry<void(void*, void*)>* vt = (sVEntry<void (void*, void*)>*)obj->mVtbl;
-    vt[1].fn(vthis(obj, vt[1]), buf);
-    cRiderHandler_updateControl(mRiderHandler, buf);
+    tControlCmd cmd;
+    mRiderHandler->getControlCmd(&cmd);
+    mRiderHandler->updateControl(&cmd);
 }
 #endif
 
@@ -3162,7 +3159,7 @@ void cRider::updateSplit3()
     }
     else if (getMotionState() == MS_Air
              || (getMotionState() == MS_Wipeout
-                 && mRiderHandler->WipeoutMotion.WipeoutMotionState == cWipeoutMotion::kWMS_Air))
+                 && mRiderHandler->WipeoutMotionState == cWipeoutMotion::kWMS_Air))
     {
         cAirPredictor* obj = mAirPredictor;
         int ok = 0;
@@ -3393,7 +3390,6 @@ INCLUDE_ASM("ai/rider", cRider_updateSplit11);
 #ifdef SKIP_ASM
 extern "C" int cSectionMan_getBESectionIDFromWorldSectionID(void* self, int a1);
 extern "C" void cRenderStateMan_update(int index, float a, float b, float c);
-extern "C" void cPlayerLights_Clear(void* p);
 
 
 /**
@@ -3409,8 +3405,8 @@ void cRider::updateSplit11()
         mGroundMaterial = cSectionMan_getBESectionIDFromWorldSectionID(SSXApp->Game->SectionMan,
                 (unsigned char)mGroundPolyId);
     cRenderStateMan_update(getAIIndex(), mGroundContactPoint.x, mGroundContactPoint.y, -99999.0f);
-    cRiderHandler* handler = mRiderHandler;
-    cPlayerLights_Clear(handler ? (char*)&handler->PlayerLights : 0);
+    cPlayerLights* lights = mRiderHandler;
+    lights->Clear();
 }
 #endif
 
@@ -3822,8 +3818,7 @@ void cRider::SetRiderLights()
         if (light != 0)
             cIrradiance_addWorldLight(&PlayerIrradiance, &hipPos, light);
     }
-    cRiderHandler* x = mRiderHandler;
-    cPlayerLights* playerLights = x ? &x->PlayerLights : 0;
+    cPlayerLights* playerLights = mRiderHandler;
     if (playerLights != 0) {
         {
             tRGBColour lightColour(playerLights->mExtraAmbientLight.R, playerLights->mExtraAmbientLight.G,
@@ -3921,8 +3916,8 @@ int cRider::renderClip()
     if (mUseRootPoseOverride != 0) {
         if (mIsOnScreen == 0) {
             cRiderHandler* handler = mRiderHandler;
-            mIsOnScreen = test_122278(&handler->WipeoutMotion.BoardIntersectBox,
-                    &handler->WipeoutMotion.BoardIntersectBox.MaxPoint) != GM_CLIPCODE_OUTSIDE;
+            mIsOnScreen = test_122278(&handler->BoardIntersectBox,
+                    &handler->BoardIntersectBox.MaxPoint) != GM_CLIPCODE_OUTSIDE;
         }
     }
     if (mUseRootPoseOverride == 0) {
@@ -3957,8 +3952,7 @@ void cRider::renderBody()
 {
     if (mIsOnScreen)
     {
-        cRiderHandler* handler = mRiderHandler;
-        cPlayerLights* playerLights = (cPlayerLights*)(handler ? (char*)&handler->PlayerLights : 0);
+        cPlayerLights* playerLights = mRiderHandler;
         int additivePlayer = 0;
         if (playerLights->mPlayerIsAdditive || mUberLevel >= 11)
             additivePlayer = 1;
@@ -4534,9 +4528,6 @@ int cRider::estimateFinishScore()
 INCLUDE_ASM("ai/rider", cRider_getMissionInt);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int cSpinControl_isGrabHeld(void* p);
-extern "C" int cSpinControl_isTweakHeld(void* p);
-extern "C" int cSpinControl_isUberHeld(void* p);
 extern "C" int cRiderAnimBase_getCurrentAnimCategory(void* self, int i);
 extern "C" int tEventFlags_isSet1(void* self, int a1);
 
@@ -4568,7 +4559,7 @@ int cRider::getMissionInt(int query)
             bool ok = false;
             if (cRider_getMotionState((char*)this) == MS_Air
                 || (cRider_getMotionState((char*)this) == MS_Wipeout
-                    && mRiderHandler->WipeoutMotion.WipeoutMotionState == cWipeoutMotion::kWMS_Air)) {
+                    && mRiderHandler->WipeoutMotionState == cWipeoutMotion::kWMS_Air)) {
                 ok = true;
             }
             return ok;
@@ -4580,19 +4571,19 @@ int cRider::getMissionInt(int query)
     case kMQ_GrabHeld:
         res = 0;
         if (cRider_getControlState((char*)this) == CS_Spin) {
-            res = cSpinControl_isGrabHeld(&mRiderHandler->SpinControl) != 0;
+            res = mRiderHandler->isGrabHeld() != 0;
         }
         return res;
     case kMQ_TweakHeld:
         res = 0;
         if (cRider_getControlState((char*)this) == CS_Spin) {
-            res = cSpinControl_isTweakHeld(&mRiderHandler->SpinControl) != 0;
+            res = mRiderHandler->isTweakHeld() != 0;
         }
         return res;
     case kMQ_UberHeld:
         res = 0;
         if (cRider_getControlState((char*)this) == CS_Spin) {
-            res = cSpinControl_isUberHeld(&mRiderHandler->SpinControl) != 0;
+            res = mRiderHandler->isUberHeld() != 0;
         }
         return res;
     case kMQ_NosePress:
@@ -4676,7 +4667,7 @@ int cRider::isGroundNormalValid()
 
     if (getMotionState() == MS_Ground
         || (getMotionState() == MS_Wipeout
-            && mRiderHandler->WipeoutMotion.WipeoutMotionState == cWipeoutMotion::kWMS_Ground)) {
+            && mRiderHandler->WipeoutMotionState == cWipeoutMotion::kWMS_Ground)) {
         grounded = 1;
     }
     return grounded;
@@ -4893,7 +4884,7 @@ void cRider::initForMission(t4Matrix* mat)
     cRider_setMotionState_impl(this, 3);
     cRider_setControlState_impl(this, 13);
     cRider_putAt_34D0(this, &pos, &dir, 5, 0.0f);
-    mRiderHandler->GateControl.GateState = 2;
+    mRiderHandler->GateState = 2;
     cRider_setControlState_impl(this, 6);
     cancelRiderTransitions();
     cRiderHandler_resetRiderFX(mRiderHandler);
@@ -4922,10 +4913,10 @@ void cRider_setMotionState_impl(void* self, int v) __asm__("cRider_setMotionStat
  */
 void cRider::resetForMission()
 {
-    mRiderHandler->ResetControl.IsAutoReset = 1;
+    mRiderHandler->IsAutoReset = 1;
     cRider_setControlState_impl(this, 9);
     cRider_setMotionState_impl(this, 3);
-    mRiderHandler->GateControl.GateState = 0;
+    mRiderHandler->GateState = 0;
 }
 #endif
 
@@ -6629,200 +6620,46 @@ extern "C" void updatePadVibration(void* vibState, void* controller, int on)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/rider", cPlayer_cPlayer);
 #ifdef SKIP_ASM
-// g++ 2.95 vtable entry (no thunks): {delta, index, fn}. Vtables are double-aligned.
-struct sVtEnt_125C70 {
-    short delta;
-    short index;
-    void* fn;
-};
-struct sVt9_125C70 {
-    sVtEnt_125C70 e[9];
-} __attribute__((aligned(8)));
-struct sVt22_125C70 {
-    sVtEnt_125C70 e[22];
-} __attribute__((aligned(8)));
-extern const sVt9_125C70 cPlayer_cScriptObject_vtbl;
-extern const sVt22_125C70 cPlayer_cRider_vtbl;
-extern char cRider_cScriptObjRider_vtbl[];
-extern char cPlayer_vtbl[];
-extern "C" void cRider_cRider(void* self);
-extern "C" void cRiderHandler_cRiderHandler(void* self, int inChrg);
-extern "C" void* cReplay_addCache(void* p);
+extern "C" cReplayCache* cReplay_addCache(void* p);
 
 /**
  * Constructs a human player: the shared cRider virtual base, the rider handler and cPlayer's fields.
  *
- * In charge, points the 31 rider parts' virtual-base pointers at the cRider at +0xE10 and constructs it. Runs
- * the cRiderHandler constructor (not in charge) and installs cPlayer's vtables in the cRider. Not in charge,
- * two of them are then replaced by stack copies with adjusted deltas (the g++ 2.95 pattern the PORT note
- * describes), which leaves the rider pointing into this function's stack frame.
- *
- * Then sets the cPlayer vtable (mVtbl), clears Pad and the two rumble floats, sets the rider's mIsHuman and adds
- * a replay cache (ReplayCache = cReplay_addCache).
- *
- * @param inChrg  nonzero when this object is the most derived one and must build the virtual base
- * @return @p self
+ * g++ builds the cRider (when this is the most derived object) and the cRiderHandler, and installs cPlayer's
+ * vtables; the body then clears the pad and the two rumble levels, marks the rider human and adds a replay cache.
  */
-// PORT: hand-written form of g++ 2.95's constructor for a class with a virtual base
-// (cRider at +0xE10): vtable copies with delta fixups when not in charge.
-extern "C" void* cPlayer_cPlayer(cPlayer* self, int inChrg)
+cPlayer::cPlayer()
 {
-    sVt9_125C70 ctorVtbl9;
-    sVt22_125C70 ctorVtbl22;
-    if (inChrg) {
-        // cRiderHandler's layout (ai/riderhandler.h) names the parts: cPlayer keeps that base as raw bytes
-        cRiderHandler* handler = (cRiderHandler*)self;
-        cRider* vb = &self->Rider;
-        handler->CheatFX.mRider = vb;
-        handler->PunchFX.mRider = vb;
-        handler->DynamicSprayFX.mRider = vb;
-        handler->PlayerIndicatorFX.mRider = vb;
-        handler->AngerFX.mRider = vb;
-        handler->AirStreamerFX.mRider = vb;
-        handler->TrickBoostFX.mRider = vb;
-        handler->SpeedBoostFX.mRider = vb;
-        handler->BoardTrailFX.mRider = vb;
-        handler->BoardSparkFX.mRider = vb;
-        handler->BoardWakeFX.mRider = vb;
-        handler->VoidControl.mRider = vb;
-        handler->UberGrindControl.mRider = vb;
-        handler->HandplantControl.mRider = vb;
-        handler->FinishLineControl.mRider = vb;
-        handler->ResetControl.mRider = vb;
-        handler->WipeoutControl.mRider = vb;
-        handler->RailslideControl.mRider = vb;
-        handler->GateControl.mRider = vb;
-        handler->SpinControl.mRider = vb;
-        handler->NaturalAirControl.mRider = vb;
-        handler->BumpControl.mRider = vb;
-        handler->PrewindControl.mRider = vb;
-        handler->BoardPressControl.mRider = vb;
-        handler->CruiseControl.mRider = vb;
-        handler->HandplantMotion.mRider = vb;
-        handler->RailslideMotion.mRider = vb;
-        handler->StaticMotion.mRider = vb;
-        handler->WipeoutMotion.mRider = vb;
-        handler->AirMotion.mRider = vb;
-        self->mRider = vb;
-        cRider_cRider(vb);
-    }
-    cRiderHandler_cRiderHandler(self, 0);
-    VPTR_AT(self->mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)&cPlayer_cScriptObject_vtbl;
-    VPTR_AT(self->mRider, RIDER_SCRIPTOBJRIDER_VPTR) = (void**)cRider_cScriptObjRider_vtbl;
-    VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&cPlayer_cRider_vtbl;
-    if (inChrg == 0) {
-        int vc;
-        ctorVtbl9 = cPlayer_cScriptObject_vtbl;
-        VPTR_AT(self->mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)&ctorVtbl9;
-        {
-            char* vbo = (char*)self->mRider - 0xE10;
-            vc = (char*)self - vbo;
-        }
-        ctorVtbl9.e[1].delta = cPlayer_cScriptObject_vtbl.e[1].delta + vc;
-        ctorVtbl22 = cPlayer_cRider_vtbl;
-        VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&ctorVtbl22;
-        ctorVtbl22.e[1].delta = cPlayer_cRider_vtbl.e[1].delta + vc;
-        ctorVtbl22.e[16].delta = cPlayer_cRider_vtbl.e[16].delta + vc;
-        ctorVtbl22.e[17].delta = cPlayer_cRider_vtbl.e[17].delta + vc;
-        ctorVtbl22.e[18].delta = cPlayer_cRider_vtbl.e[18].delta + vc;
-        ctorVtbl22.e[19].delta = cPlayer_cRider_vtbl.e[19].delta + vc;
-        ctorVtbl22.e[20].delta = cPlayer_cRider_vtbl.e[20].delta + vc;
-    }
-    self->mVtbl = (void**)cPlayer_vtbl;
-    self->Pad = 0;
-    self->mVibrationBump = 0;
-    self->mVibrationRumble = 0;
-    self->mRider->mIsHuman = true;
-    self->ReplayCache = (cReplayCache*)cReplay_addCache(SSXApp->Game->Replay);
-    return self;
+    Pad = 0;
+    mVibrationBump = 0;
+    mVibrationRumble = 0;
+    mIsHuman = true;
+    ReplayCache = cReplay_addCache(SSXApp->Game->Replay);
 }
 #endif
 
 //100%
-INCLUDE_ASM("ai/rider", cPlayer__cPlayer);
+INCLUDE_ASM("ai/rider", _$_7cPlayer);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-#include "ai/rider_classes.h"
 #include "object/being.h"
 
+extern "C" void cReplay_removeCache(void* self, cReplayCache* cache);
+
+// g++'s names for ~cAngerFX and ~cDynamicSprayFX, which this destructor calls: retail's dtors are still views
+// (visualfx/angerfx.cpp: no member for the +4 buffer yet; visualfx/boardwakefx.cpp: delete[] via cMemMan_free).
+__asm__("_$_8cAngerFX = cAngerFX__cAngerFX");
+__asm__("_$_15cDynamicSprayFX = cDynamicSprayFX__cDynamicSprayFX");
+
 /**
- * Destroys a player rider: its replay cache, its effect and wipeout-motion members, then the cRider base.
+ * Destroys a player rider: releases its replay cache.
  *
- * Written as the destructor of cRider_125EB8 (the player layout in ai/rider_classes.h) and exported under the address
- * name by an asm alias: cReplay_removeCache(game replay, mDF8), then g++ destroys the members (cCheatFX, cPunchFX,
- * cDynamicSprayFX, cPlayerIndicatorFX, cAngerFX, cAirStreamerFX, cTrickBoostFX, cSpeedBoostFX, cBoardTrailFX,
- * cBoardSparkFX, cBoardWakeFX, cWipeoutMotion) and the virtual base (cRider__cRider), and frees the object when the
- * in-charge flag asks.
+ * g++ then destroys the cRiderHandler base (its parts' destructors) and the cRider virtual base (_$_6cRider)
+ * and frees the object when the hidden flags ask.
  */
-cRider_125EB8::~cRider_125EB8()
+cPlayer::~cPlayer()
 {
-    cReplay_removeCache(SSXApp->Game->Replay, mDF8);
+    cReplay_removeCache(SSXApp->Game->Replay, ReplayCache);
 }
-
-// PORT: the compiler names this dtor _$_13cRider_125EB8; expose it under the address-derived name.
-__asm__(".globl cPlayer__cPlayer\n.type cPlayer__cPlayer,@function\ncPlayer__cPlayer = _$_13cRider_125EB8\n.size cPlayer__cPlayer,0x1838\n");
-
-// PORT: the out-of-line destructors called here, under their address-derived names (as seg/seg_1218 does).
-__asm__("_$_14cRiderVb_rider = cRider__cRider\n"
-        "_$_15cVbDtor00136AD0 = cWipeoutMotion__cWipeoutMotion\n"
-        "_$_15cVbDtor002DCDA0 = cBoardWakeFX__cBoardWakeFX\n"
-        "_$_15cVbDtor002DA8E8 = cBoardSparkFX__cBoardSparkFX\n"
-        "_$_15cVbDtor002E83F0 = cBoardTrailFX__cBoardTrailFX\n"
-        "_$_15cVbDtor002E64C0 = cSpeedBoostFX__cSpeedBoostFX\n"
-        "_$_15cVbDtor002EAC60 = cTrickBoostFX__cTrickBoostFX\n"
-        "_$_15cVbDtor002EF530 = cAirStreamerFX__cAirStreamerFX\n"
-        "_$_15cVbDtor002D4A70 = cAngerFX__cAngerFX\n"
-        "_$_15cVbDtor002E37D0 = cPlayerIndicatorFX__cPlayerIndicatorFX\n"
-        "_$_15cVbDtor002DF1C8 = cDynamicSprayFX__cDynamicSprayFX\n"
-        "_$_15cVbDtor002F0FE8 = cPunchFX__cPunchFX\n"
-        "_$_15cVbDtor002F6388 = cCheatFX__cCheatFX\n");
-
-// PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$13cRider_125EB8 = cPlayer_vtbl\n"
-        "_vt$13cRider_125EB8$15cRiderVbC_rider = cPlayer_cScriptObject_vtbl\n"
-        "_vt$13cRider_125EB8$14cRiderVb_rider = cPlayer_cRider_vtbl\n"
-        "_vt$17cRiderBase_125EB8 = cRiderHandler_vtbl\n"
-        "_vt$16cRiderVbB0_rider = cRider_cScriptObjRider_vtbl\n"
-        "_vt$16cVbPart3A0_rider$15cRiderVbC_rider = cVoidControl_cScriptObject_vtbl\n"
-        "_vt$16cVbPart3A0_rider$14cRiderVb_rider = cVoidControl_cRider_vtbl\n"
-        "_vt$16cVbPart390_rider$15cRiderVbC_rider = cUberGrindControl_cScriptObject_vtbl\n"
-        "_vt$16cVbPart390_rider$14cRiderVb_rider = cUberGrindControl_cRider_vtbl\n"
-        "_vt$16cVbPart370_rider$15cRiderVbC_rider = cHandplantControl_cScriptObject_vtbl\n"
-        "_vt$16cVbPart370_rider$14cRiderVb_rider = cHandplantControl_cRider_vtbl\n"
-        "_vt$16cVbPart360_rider$15cRiderVbC_rider = cFinishLineControl_cScriptObject_vtbl\n"
-        "_vt$16cVbPart360_rider$14cRiderVb_rider = cFinishLineControl_cRider_vtbl\n"
-        "_vt$16cVbPart350_rider$15cRiderVbC_rider = cResetControl_cScriptObject_vtbl\n"
-        "_vt$16cVbPart350_rider$14cRiderVb_rider = cResetControl_cRider_vtbl\n"
-        "_vt$16cVbPart2C0_rider$14cRiderVb_rider = cWipeoutControl_cRider_vtbl\n"
-        "_vt$16cVbPart2C0_rider$15cRiderVbC_rider = cWipeoutControl_cScriptObject_vtbl\n"
-        "_vt$16cVbPart2B0_rider$14cRiderVb_rider = cRailslideControl_cRider_vtbl\n"
-        "_vt$16cVbPart2B0_rider$15cRiderVbC_rider = cRailslideControl_cScriptObject_vtbl\n"
-        "_vt$16cVbPart290_rider$14cRiderVb_rider = cGateControl_cRider_vtbl\n"
-        "_vt$16cVbPart290_rider$15cRiderVbC_rider = cGateControl_cScriptObject_vtbl\n"
-        "_vt$16cVbPart230_rider$15cRiderVbC_rider = cSpinControl_cScriptObject_vtbl\n"
-        "_vt$16cVbPart230_rider$14cRiderVb_rider = cSpinControl_cRider_vtbl\n"
-        "_vt$16cVbPart210_rider$15cRiderVbC_rider = cNaturalAirControl_cScriptObject_vtbl\n"
-        "_vt$16cVbPart210_rider$14cRiderVb_rider = cNaturalAirControl_cRider_vtbl\n"
-        "_vt$16cVbPart200_rider$15cRiderVbC_rider = cBumpControl_cScriptObject_vtbl\n"
-        "_vt$16cVbPart200_rider$14cRiderVb_rider = cBumpControl_cRider_vtbl\n"
-        "_vt$16cVbPart1F0_rider$15cRiderVbC_rider = cPrewindControl_cScriptObject_vtbl\n"
-        "_vt$16cVbPart1F0_rider$14cRiderVb_rider = cPrewindControl_cRider_vtbl\n"
-        "_vt$16cVbPart1D0_rider$15cRiderVbC_rider = cBoardPressControl_cScriptObject_vtbl\n"
-        "_vt$16cVbPart1D0_rider$14cRiderVb_rider = cBoardPressControl_cRider_vtbl\n"
-        "_vt$16cVbPart1C0_rider$15cRiderVbC_rider = cCruiseControl_cScriptObject_vtbl\n"
-        "_vt$16cVbPart1C0_rider$14cRiderVb_rider = cCruiseControl_cRider_vtbl\n"
-        "_vt$16cVbPart110_rider$15cRiderVbC_rider = cHandplantMotion_cScriptObject_vtbl\n"
-        "_vt$16cVbPart110_rider$14cRiderVb_rider = cHandplantMotion_cRider_vtbl\n"
-        "_vt$16cVbPart0B0_rider$15cRiderVbC_rider = cRailslideMotion_cScriptObject_vtbl\n"
-        "_vt$16cVbPart0B0_rider$14cRiderVb_rider = cRailslideMotion_cRider_vtbl\n"
-        "_vt$16cVbPart0A0_rider$15cRiderVbC_rider = cStaticMotion_cScriptObject_vtbl\n"
-        "_vt$16cVbPart0A0_rider$14cRiderVb_rider = cStaticMotion_cRider_vtbl\n"
-        "_vt$16cVbPart020_rider$15cRiderVbC_rider = cAirMotion_cScriptObject_vtbl\n"
-        "_vt$16cVbPart020_rider$14cRiderVb_rider = cAirMotion_cRider_vtbl\n"
-        "_vt$16cVbPart000_rider$15cRiderVbC_rider = cGroundMotion_cScriptObject_vtbl\n"
-        "_vt$16cVbPart000_rider$14cRiderVb_rider = cGroundMotion_cRider_vtbl\n"
-        "_vt$17cRiderBase_125EB8$15cRiderVbC_rider = cRiderHandler_cScriptObject_vtbl\n"
-        "_vt$17cRiderBase_125EB8$14cRiderVb_rider = cRiderHandler_cRider_vtbl\n");
 #endif
 
 //100%
@@ -6966,7 +6803,7 @@ void cPlayer::vibrationUpdate()
     {
         int flag = 0;
         void* iface = cBE_getInterface_Fv(cBE_getBE(), 1);
-        if (cBENewPlayerInterface_getUseDualShock(iface, player->mRider->getAIIndex()) != 0)
+        if (cBENewPlayerInterface_getUseDualShock(iface, player->getAIIndex()) != 0)
         {
             flag = !riderInRange_1278E8(*(int*)SSXApp->Game->Replay);
         }
@@ -7002,7 +6839,7 @@ extern "C" void cReplayCache_updateControlCmd(void* cache, void* input);
 void cPlayer::getControlCmd(tControlCmd* cmd)
 {
     MEM_fill(cmd, 0, 8);
-    switch (mRider->getControlState()) {
+    switch (getControlState()) {
     case CS_Cruise: {
         float k = 31.0f;
         cmd->CruiseCmd.Reset = cInput_getState(Input, 46);
@@ -7129,41 +6966,33 @@ void cPlayer::getControlCmd(tControlCmd* cmd)
 }
 #endif
 
-extern "C" void* cRiderHandler_writeToReplayFrame(void* self);
-
 //100%
 INCLUDE_ASM("ai/rider", cPlayer_writeToReplayFrame__FPv);
 #ifdef SKIP_ASM
 /**
- * Writes the player controller's state into a replay frame: only its cRiderHandler part.
+ * Writes the player controller's state into a replay frame: only its cRiderHandler part (cPlayer records nothing
+ * of its own).
  *
- * Calls cRiderHandler_writeToReplayFrame on the same object; the frame pointer (the second argument, which this
- * declaration leaves out) passes through untouched. cPlayer records nothing of its own.
- *
- * @return no meaningful value (cRiderHandler_writeToReplayFrame returns nothing)
+ * @param data  the replay frame
  */
-void* cPlayer::writeToReplayFrame()
+void cPlayer::writeToReplayFrame(cBxReplayFrame* data)
 {
-    return cRiderHandler_writeToReplayFrame(this);
+    cRiderHandler::writeToReplayFrame(data);
 }
 #endif
-
-extern "C" void* cRiderHandler_readFromReplayFrame(void* self);
 
 //100%
 INCLUDE_ASM("ai/rider", cPlayer_readFromReplayFrame__FPv);
 #ifdef SKIP_ASM
 /**
- * Restores the player controller's state from a replay frame: only its cRiderHandler part.
+ * Restores the player controller's state from a replay frame: only its cRiderHandler part (cPlayer reads nothing
+ * of its own).
  *
- * Calls cRiderHandler_readFromReplayFrame on the same object; the frame pointer (the second argument, which this
- * declaration leaves out) passes through untouched. cPlayer reads nothing of its own.
- *
- * @return no meaningful value (cRiderHandler_readFromReplayFrame returns nothing)
+ * @param data  the replay frame
  */
-void* cPlayer::readFromReplayFrame()
+void cPlayer::readFromReplayFrame(cBxReplayFrame* data)
 {
-    return cRiderHandler_readFromReplayFrame(this);
+    cRiderHandler::readFromReplayFrame(data);
 }
 #endif
 

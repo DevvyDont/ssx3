@@ -825,7 +825,7 @@ static inline float approach_117FE0(float target, float cur, float step)
 
 static inline bool subStateIs_117FE0(cRiderHandler* s, int st)
 {
-    return s->WipeoutControl.RiderState == st;
+    return s->RiderState == st;
 }
 
 // PORT: abs.s helper.
@@ -871,7 +871,7 @@ void cRiderMetrix::updateStaticHUD()
         cSSXAudio_PointsEvent(cAudioInterface_bxAudio(), self->Rider, pts);
     }
     if (cRider_getControlState(self->Rider) == CS_Wipeout && !subStateIs_117FE0(((self->Rider)->mRiderHandler), 3))
-        cHUDFX_setAsync_f(&self->HUDfx[11], 11, 0, ((self->Rider)->mRiderHandler)->WipeoutControl.RecoverPercent <? 1.0f, 0);
+        cHUDFX_setAsync_f(&self->HUDfx[11], 11, 0, ((self->Rider)->mRiderHandler)->RecoverPercent <? 1.0f, 0);
     else
         self->removeHUDfx(11);
     self->removeHUDfx(0x10);
@@ -891,9 +891,9 @@ void cRiderMetrix::updateStaticHUD()
         int fail = 0;
         float angle;
         if (cRider_getControlState(self->Rider) == CS_Prewind)
-            angle = cPrewindControl_getFlipSpinInputAng(&(self->Rider)->mRiderHandler->PrewindControl, &fail);
+            angle = self->Rider->mRiderHandler->cPrewindControl::getFlipSpinInputAng(&fail);
         else
-            angle = cSpinControl_getFlipSpinInputAng(&(self->Rider)->mRiderHandler->SpinControl, &fail);
+            angle = self->Rider->mRiderHandler->cSpinControl::getFlipSpinInputAng(&fail);
         if (fail != 0) {
             self->removeHUDfx(13);
         } else {
@@ -924,7 +924,7 @@ void cRiderMetrix::updateStaticHUD()
                 cRiderMetrix_addHUDfx1(self, 0xC, 0, 0, -1.0f);
         } else {
             int fail2 = 0;
-            float yaw = cSpinControl_getFlipSpinAng(&(self->Rider)->mRiderHandler->SpinControl, &fail2);
+            float yaw = self->Rider->mRiderHandler->getFlipSpinAng(&fail2);
             if (fail2 != 0) {
                 self->removeHUDfx(0xC);
                 self->removeHUDfx(13);
@@ -970,8 +970,8 @@ void cRiderMetrix::updateStaticHUD()
                 } else {
                     main = 20;
                 }
-                float w1 = cSpinControl_getInvertScale(&(self->Rider)->mRiderHandler->SpinControl);
-                float w2 = cSpinControl_getOffAxisScale(&(self->Rider)->mRiderHandler->SpinControl);
+                float w1 = self->Rider->mRiderHandler->getInvertScale();
+                float w2 = self->Rider->mRiderHandler->getOffAxisScale();
                 cHUDFX_setAsync_f(&self->HUDfx[main], main, 0, 1.0f, 0);
                 if (invertZone1 != kHFX_Null)
                     cHUDFX_setAsync_f(&self->HUDfx[invertZone1], invertZone1, 0, w1, 1);

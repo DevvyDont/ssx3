@@ -768,7 +768,8 @@ static inline int isLocalHuman(cRider* rider)
 /**
  * Returns the rider the audio should follow for a viewport.
  *
- * In replay mode (cSSXAudio_ReplayMode) it is player 0's rider (cAI Players[0]->mRider, 0 without a player). Otherwise,
+ * In replay mode (cSSXAudio_ReplayMode) it is player 0's rider (cAI Players[0] as a cRider, 0 without a player).
+ * Otherwise,
  * from cAI's Riders (cAudioInterface_getAI): kFocusLeadingHuman (-1) picks, among the first NumberOfPlayersAllocated
  * riders, the local human (mIsHuman and mIsLocal) with the lowest +0xEC value (RaceRanking); kFocusFirstHuman (-2) the
  * first local human of all NumberOfRidersAllocated riders; any other value the rider whose mViewIndex equals it. Falls
@@ -781,7 +782,7 @@ cRider* cSSXAudio::GetFocusRider(int which)
 {
     if (ReplayMode() != 0) {
         cPlayer* player = ((cAI*)cAudioInterface_getAI())->Players[0];
-        return player ? player->mRider : 0;
+        return player;
     }
     if (which == kFocusLeadingHuman) {
         int best = 0;
@@ -3487,7 +3488,7 @@ INCLUDE_ASM("sound/ssxAudio", cSSXAudio_RiderDeleted__FPv);
 /**
  * Stops a rider's sounds when the rider is destroyed: cSSXAudio_StopRiderSound with the rider passed on in $a1.
  *
- * cRider__cRider calls it.
+ * _$_6cRider calls it.
  *
  * @return the result of cSSXAudio_StopRiderSound (unused)
  */

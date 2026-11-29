@@ -2657,8 +2657,8 @@ void cWorldPainterMan::render1(cQuadTree* tree, tQuadTreeNode* node, tBxVertex* 
         render1(tree, (tree->m_nodes) + (node->m_sub.m_children[3] >> 1), verts, &mid, hi);
     } else {
         cPS2GraphicsMan* ps2GraphicsMan = cGraphicsMan_TheGraphicsMan;
-        cRider* rider = SSXApp->Game->AI->Players[0]->mRider;
-        cBeing& being = *rider;
+        cRider& rider = *SSXApp->Game->AI->Players[0];
+        cBeing& being = rider;
         t4Vector cam = *being.getPosition();
         t4Vector corner;
         corner.x = lo->x;

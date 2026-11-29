@@ -719,90 +719,30 @@ extern "C" bool cWorldLightMan_CalcLightDist(cWorldLightMan* self, cWorldLightMa
 //100%
 INCLUDE_ASM("visualfx/worldlightman", __8cCheatFXi);
 #ifdef SKIP_ASM
-// g++ 2.95 vtable entry (no thunks): {delta, index, fn}. Vtables are double-aligned.
-struct sVtEnt6238 {
-    short delta;
-    short index;
-    void* fn;
-};
-
-struct sVt9_6238 {
-    sVtEnt6238 e[9];
-} __attribute__((aligned(8)));
-
-struct sVt22_6238 {
-    sVtEnt6238 e[22];
-} __attribute__((aligned(8)));
-
-extern const sVt9_6238 cCheatFX_cScriptObject_vtbl;
-extern const sVt22_6238 cCheatFX_cRider_vtbl;
-extern char cRider_cScriptObjRider_vtbl[];
-
-extern "C" void cRider_cRider(void* self);
-void* cCheatFX_resetStates(void* self);
-
 /**
- * Constructs a rider's cheat-code tracker (g++ 2.95 constructor for a class with the virtual base cRider).
+ * Constructs a rider's cheat-code tracker (cRider is its virtual base); the cheat state starts cleared.
  *
- * When in charge it also constructs the cRider base; otherwise it patches the vtable deltas for the virtual
- * base
- * offset. The cheat state starts cleared.
- *
- * @param inChrg  nonzero when this constructor also builds the virtual base
+ * In a complete object the cRider virtual base (at +0x10) is built first.
  */
-// PORT: hand-written form of g++ 2.95's constructor for a class with a virtual base
-// (cRider at +0x10): vtable copies with delta fixups when not in charge.
-cCheatFX::cCheatFX(int inChrg)
+cCheatFX::cCheatFX()
 {
-    sVt9_6238 ctorVtbl9;
-    sVt22_6238 ctorVtbl22;
-    if (inChrg) {
-        *(void**)this = (char*)this + 0x10;
-        cRider_cRider((char*)this + 0x10);
-    }
-    *(void**)(*(char**)this + 0x6E8) = (void*)&cCheatFX_cScriptObject_vtbl;
-    *(void**)(*(char**)this + 0x6D0) = cRider_cScriptObjRider_vtbl;
-    *(void**)(*(char**)this + 0x6C0) = (void*)&cCheatFX_cRider_vtbl;
-    if (inChrg == 0) {
-        int vc;
-        ctorVtbl9 = cCheatFX_cScriptObject_vtbl;
-        *(void**)(*(char**)this + 0x6E8) = &ctorVtbl9;
-        {
-            char* vbo = *(char**)this - 0x10;
-            vc = (char*)this - vbo;
-        }
-        ctorVtbl9.e[1].delta = cCheatFX_cScriptObject_vtbl.e[1].delta + vc;
-        ctorVtbl22 = cCheatFX_cRider_vtbl;
-        *(void**)(*(char**)this + 0x6C0) = &ctorVtbl22;
-        ctorVtbl22.e[1].delta = cCheatFX_cRider_vtbl.e[1].delta + vc;
-    }
     resetStates();
 }
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/worldlightman", cCheatFX__cCheatFX);
+INCLUDE_ASM("visualfx/worldlightman", _$_8cCheatFX);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-#include "visualfx/worldlightman_classes.h"
-#include "object/being.h"
 
 /**
  * Destroys a rider's cheat-code tracker: restores its vtables, then destroys the virtual cRider base when in
  * charge.
  */
-cVbDtor002F6388::~cVbDtor002F6388()
+cCheatFX::~cCheatFX()
 {
 }
 
-// PORT: the compiler names this dtor _$_15cVbDtor002F6388; expose it under the address-derived name.
-__asm__(".globl cCheatFX__cCheatFX\n.type cCheatFX__cCheatFX,@function\ncCheatFX__cCheatFX = _$_15cVbDtor002F6388\n.size cCheatFX__cCheatFX,0x15C\n");
-
-// PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor002F6388$13cRiderVbC_wlm = cCheatFX_cScriptObject_vtbl\n"
-        "_vt$15cVbDtor002F6388$14cRiderVbBC_wlm = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor002F6388$12cRiderVb_wlm = cCheatFX_cRider_vtbl\n"
-        "_$_12cRiderVb_wlm = cRider__cRider\n");
 #endif
 
 //100%
@@ -953,7 +893,7 @@ static inline t4Vector add6518(const t4Vector& a, const t4Vector& b)
  */
 void cCheatFX::update()
 {
-    if (mRider->isComputer() != 0) {
+    if (isComputer() != 0) {
         return;
     }
     if (cCheatFX_m_resetStates >= 2) {
@@ -966,26 +906,26 @@ void cCheatFX::update()
         m_cheatState.m_state = 0;
     }
     if (m_cheatState.m_state == tCheatState::kCheat_On) {
-        mRider->mUberLevel = eUS_UltraUber;
-        mRider->mAllowNaturalAir = (m_cheatState.m_misc >> 1) & 1;
-        mRider->BoostPowerBar = 1.0f;
-        mRider->mUberTimer = 60.0f;
-        mRider->mPowerUpTrickTimer = 60.0f;
-        mRider->mPowerUpBoostTimer = 60.0f;
-        mRider->mBoostMode = 0;
+        mUberLevel = eUS_UltraUber;
+        mAllowNaturalAir = (m_cheatState.m_misc >> 1) & 1;
+        BoostPowerBar = 1.0f;
+        mUberTimer = 60.0f;
+        mPowerUpTrickTimer = 60.0f;
+        mPowerUpBoostTimer = 60.0f;
+        mBoostMode = 0;
     } else {
-        mRider->mAllowNaturalAir = 1;
-        if (mRider->mUberLevel != eUS_UltraUber) {
+        mAllowNaturalAir = 1;
+        if (mUberLevel != eUS_UltraUber) {
             return;
         }
-        mRider->mUberLevel = 0;
-        mRider->BoostPowerBar = 0.0f;
-        mRider->mUberTimer = 0.0f;
-        mRider->mPowerUpTrickTimer = 0.0f;
-        mRider->mPowerUpBoostTimer = 0.0f;
-        mRider->mBoostMode = 1;
+        mUberLevel = 0;
+        BoostPowerBar = 0.0f;
+        mUberTimer = 0.0f;
+        mPowerUpTrickTimer = 0.0f;
+        mPowerUpBoostTimer = 0.0f;
+        mBoostMode = 1;
     }
-    cRider* curRider = (mRider);
+    cRider* curRider = this;
     if (curRider->mUberLevel != eUS_UltraUber) {
         return;
     }
@@ -995,11 +935,11 @@ void cCheatFX::update()
     float len = len6518(curRider->mVelocity);
     if (len < curRider->mBoostMaxSpeed && len != 0.0f) {
         curRider->mVelocity = norm6518(curRider->mVelocity);
-        scaleEq6518(mRider->mVelocity,
-                mRider->mBoostMaxSpeed * mRider->mCheatSpeedLerp + len * (1.0f - mRider->mCheatSpeedLerp));
-        len = len6518(mRider->mVelocity);
+        scaleEq6518(mVelocity,
+                mBoostMaxSpeed * mCheatSpeedLerp + len * (1.0f - mCheatSpeedLerp));
+        len = len6518(mVelocity);
     }
-    curRider = (mRider);
+    curRider = this;
     if (curRider->mCheatSteerAlign == 0.0f) {
         return;
     }
@@ -1010,9 +950,9 @@ void cCheatFX::update()
         return;
     }
     curRider->mVelocity = add6518(scale6518(norm6518(curRider->mGroundForward),
-            len * mRider->mCheatSteerAlign),
-                     scale6518(norm6518(mRider->mVelocity), len * (1.0f - mRider->mCheatSteerAlign)));
-    curRider = (mRider);
+            len * mCheatSteerAlign),
+                     scale6518(norm6518(mVelocity), len * (1.0f - mCheatSteerAlign)));
+    curRider = this;
     if (curRider->mVelocity.x < 0.0f && curRider->mVelocity.x >= 0.0f) {
         curRider->mVelocity = t4vect_Origin;
     }

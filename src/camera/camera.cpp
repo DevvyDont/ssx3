@@ -1542,7 +1542,7 @@ INCLUDE_ASM("camera/camera", cRiderCameraTarget_getHandplantSplineTangent__FPv);
  */
 const t4Vector& cRiderCameraTarget::getHandplantSplineTangent() const
 {
-    return Rider->mRiderHandler->HandplantMotion.SplineDir;
+    return Rider->mRiderHandler->SplineDir;
 }
 #endif
 
@@ -1558,7 +1558,7 @@ INCLUDE_ASM("camera/camera", cRiderCameraTarget_getHandplantTarget__FPv);
  */
 const t4Vector& cRiderCameraTarget::getHandplantTarget() const
 {
-    return Rider->mRiderHandler->HandplantMotion.SplinePos;
+    return Rider->mRiderHandler->SplinePos;
 }
 #endif
 

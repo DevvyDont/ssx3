@@ -178,54 +178,45 @@ void cPS2VisualEffectsMan::render()
 INCLUDE_ASM("seg/seg_1F1548", cPunchFX_cPunchFX);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-#include "seg/seg_1F1548_classes.h"
+
+// Compile helper: EA's t4Vector and tARGB have empty default constructors ([O] On Tour), which g++ runs over a
+// member array as an empty loop; the fork's are plain structs, so the constructor runs those loops through this.
+struct sPunchFXVec {
+    float v[4];
+    sPunchFXVec() {}
+    void* operator new[](unsigned int, void* p) { return p; }
+};
 
 /**
  * Constructs a punch effect, a class with cRider as a virtual base, and clears its active flag.
  *
  * As g++ 2.95 does for virtual bases, a hidden second argument says whether this is the most-derived object;
  * only then does it build the cRider at +0xB0 and point the base pointer (+0x0) at it. It sets the cRider
- * part's vtables (+0x6C0, +0x6D0, +0x6E8 there) to this class's and calls readFromReplayFrame() to reset.
+ * part's vtables (+0x6C0, +0x6D0, +0x6E8 there) to this class's and calls reset() (retail cPunchFX_reset).
  */
-cSeg_2F0E88::cSeg_2F0E88()
+cPunchFX::cPunchFX()
 {
-    cPunchFX_readFromReplayFrame_0E88(this);
+    new (mSpritePos) sPunchFXVec[4];
+    new (mSpriteColour) sPunchFXVec[4];
+    reset();
 }
-
-// PORT: the compiler names this ctor __11cSeg_2F0E88i; expose it under the address-derived name.
-__asm__(".globl cPunchFX_cPunchFX\n.type cPunchFX_cPunchFX,@function\ncPunchFX_cPunchFX = __11cSeg_2F0E88i\n.size cPunchFX_cPunchFX,0x160\n");
-
-// PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("__12cRiderVb_s1f = cRider_cRider\n"
-        "_vt$11cSeg_2F0E88$13cRiderVbC_s1f = cPunchFX_cScriptObject_vtbl\n"
-        "_vt$11cSeg_2F0E88$14cRiderVbBC_s1f = cRider_cScriptObjRider_vtbl\n"
-        "_vt$11cSeg_2F0E88$12cRiderVb_s1f = cPunchFX_cRider_vtbl\n");
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1F1548", cPunchFX__cPunchFX);
+INCLUDE_ASM("seg/seg_1F1548", _$_8cPunchFX);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-#include "seg/seg_1F1548_classes.h"
 
 /**
  * Destroys a punch effect: restores this class's vtables in its virtual cRider base, then tears down.
  *
- * The hidden g++ destructor flags decide the rest: bit 1 destroys the cRider virtual base (cRider__cRider)
+ * The hidden g++ destructor flags decide the rest: bit 1 destroys the cRider virtual base (_$_6cRider)
  * and bit 0 frees the object. The C++ body itself is empty.
  */
-cVbDtor002F0FE8::~cVbDtor002F0FE8()
+cPunchFX::~cPunchFX()
 {
 }
 
-// PORT: the compiler names this dtor _$_15cVbDtor002F0FE8; expose it under the address-derived name.
-__asm__(".globl cPunchFX__cPunchFX\n.type cPunchFX__cPunchFX,@function\ncPunchFX__cPunchFX = _$_15cVbDtor002F0FE8\n.size cPunchFX__cPunchFX,0x15C\n");
-
-// PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor002F0FE8$13cRiderVbC_s1f = cPunchFX_cScriptObject_vtbl\n"
-        "_vt$15cVbDtor002F0FE8$14cRiderVbBC_s1f = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor002F0FE8$12cRiderVb_s1f = cPunchFX_cRider_vtbl\n"
-        "_$_12cRiderVb_s1f = cRider__cRider\n");
 #endif
 
 //100%
@@ -339,39 +330,39 @@ static inline float randRange_1150(float lo, float hi)
  */
 void cPunchFX::update()
 {
-    int active = 0.0f < mRider->PunchStrength;
+    int active = 0.0f < PunchStrength;
     mActive = active;
     if (!active)
         return;
-    int bone = mRider->LHandSkelIndex;
+    int bone = LHandSkelIndex;
     int flag = 0;
-    int layer0Anim = cRiderAnimBase_getCurrentAnimID(mRider->mRiderAnim, 0);
-    int layer1Anim = cRiderAnimBase_getCurrentAnimID(mRider->mRiderAnim, 1);
-    if (cRiderAnimBase_getCurrentAnimCategory(mRider->mRiderAnim, 1) == 13) {
-        if (tEventFlags_isSet1(&cRiderAnimBase_getCurrentAnimSequence(mRider->mRiderAnim, 1)->Events, 1) == 0) {
-            flag = tEventFlags_isSet1(&cRiderAnimBase_getCurrentAnimSequence(mRider->mRiderAnim, 1)->Events, 0)
+    int layer0Anim = cRiderAnimBase_getCurrentAnimID(mRiderAnim, 0);
+    int layer1Anim = cRiderAnimBase_getCurrentAnimID(mRiderAnim, 1);
+    if (cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 1) == 13) {
+        if (tEventFlags_isSet1(&cRiderAnimBase_getCurrentAnimSequence(mRiderAnim, 1)->Events, 1) == 0) {
+            flag = tEventFlags_isSet1(&cRiderAnimBase_getCurrentAnimSequence(mRiderAnim, 1)->Events, 0)
                    != 0;
         }
     }
     if (layer0Anim == 326 || (layer1Anim == 323 && flag)) {
-        if (mRider->IsRidingFakie)
-            bone = mRider->LHandSkelIndex;
+        if (IsRidingFakie)
+            bone = LHandSkelIndex;
         else
-            bone = mRider->RHandSkelIndex;
+            bone = RHandSkelIndex;
     } else if (layer0Anim == 327 || (layer1Anim == 324 && flag)) {
-        if (mRider->IsRidingFakie)
-            bone = mRider->RHandSkelIndex;
+        if (IsRidingFakie)
+            bone = RHandSkelIndex;
         else
-            bone = mRider->LHandSkelIndex;
+            bone = LHandSkelIndex;
     } else {
         mActive = 0;
     }
     if (mActive) {
         // the bone position through a pointer to its matrix: retail adds base first (a subscript puts the index first)
-        t4Matrix* boneSkel = &mRider->mAnimModel->SkelMatrices[bone];
+        t4Matrix* boneSkel = &mAnimModel->SkelMatrices[bone];
         t4Vector base = boneSkel->row[3];
         t4Matrix boneMat;
-        CopyMat_1150(&boneMat, &mRider->mAnimModel->SkelMatrices[bone]);
+        CopyMat_1150(&boneMat, &mAnimModel->SkelMatrices[bone]);
         boneMat.row[3] = t4vect_Zero;
         t4Vector point;
         t4Vector rnd;
@@ -386,7 +377,7 @@ void cPunchFX::update()
             base = point;
         }
         for (int i = 0; i < 4; i++) {
-            float attackBlend = mRider->PunchStrength;
+            float attackBlend = PunchStrength;
             float jitter = attackBlend * 3.0f;
             float hi = attackBlend * 15.0f + 15.0f;
             rnd.w = 0.0f;
@@ -396,7 +387,7 @@ void cPunchFX::update()
             Add_1150(&point, base, rnd);
             mSpritePos[i] = point;
             mSpriteSize[i] = randRange_1150(15.0f, hi);
-            float shade = mRider->PunchStrength * 0.9f;
+            float shade = PunchStrength * 0.9f;
             shade *= randf_1150();
             point.x = 1.0f;
             point.y = shade;

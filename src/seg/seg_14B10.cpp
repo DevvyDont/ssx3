@@ -629,7 +629,7 @@ extern "C" void cSSXAudio_TurboOff(int mgr, char* rider);
  */
 void cRider::setupBoostWarp(int isHeld, int isPressed)
 {
-    if (isPressed) cCheatFX_setCheatInput((char*)&mRiderHandler->CheatFX, 0);
+    if (isPressed) mRiderHandler->setCheatInput(0);
     if (isHeld) {
         if (BoostPowerBar > 0.0f) {
             if (mBoostStrength == 0.0f) {
@@ -914,7 +914,7 @@ void cRider::applyJumpPop(float speedFactor)
     sV4_4298 oldVel = VEL_4298;
     float push;
     if (speedFactor < 0.0f) {
-        mRiderHandler->GroundMotion.AITickOnLoseFocus = -1;
+        mRiderHandler->AITickOnLoseFocus = -1;
         push = 0.16339834034442902f;
     } else {
         push = speedFactor * speedFactor;
@@ -989,7 +989,7 @@ void cRider::applyJumpPop(float speedFactor)
     if (TerminalVelocity < len)
         ScaleEq_4298(VEL_4298, TerminalVelocity / len);
     if (speedFactor >= 0.0f && (mGroundMaterial < 11 || mGroundMaterial > 13)) {
-        float tParam = (float)(AITick() - mRiderHandler->GroundMotion.AITickOnGainFocus) * 0.01666666753590107f;
+        float tParam = (float)(AITick() - mRiderHandler->AITickOnGainFocus) * 0.01666666753590107f;
         float k;
         if (tParam <= 0.5388872623443604f) {
             k = 0.6939882636070251f;
@@ -1910,7 +1910,7 @@ int cRider::checkForReset(int isResetInput, int forceAutoReset)
         mPowerUpTrickTimer = 0.0f;
         if (forceAutoReset == 1 || forceAutoReset == 4)
             cRiderMetrix_evAutoResetSurface(mMetrix);
-        mRiderHandler->ResetControl.IsAutoReset = (forceAutoReset != 0);
+        mRiderHandler->IsAutoReset = (forceAutoReset != 0);
         cRider_setControlState_6120(((char*)this), 9);
         cRider_setMotionState_6120(((char*)this), 3);
         cSSXAudio_PlayerResetEvent(cAudioInterface_bxAudio(), ((char*)this));
@@ -2005,10 +2005,10 @@ extern "C" void cCheatFX_setCheatInput(char *, int);
 int cRider::checkForPrewind(int isJumpHeld, int isJumpPressed)
 {
     if (isJumpPressed != 0)
-        cCheatFX_setCheatInput((char*)&mRiderHandler->CheatFX, 1);
+        mRiderHandler->setCheatInput(1);
     if ((JumpHeldSec == 0.0f && isJumpHeld != 0) || isJumpPressed != 0) {
         if (cRider_getControlState_62C8((char*)this) == 1)
-            cBoardPressControl_forceExit((char*)&mRiderHandler->BoardPressControl);
+            mRiderHandler->forceExit();
         cRider_setControlState_62C8(((char*)this), 2);
         return 1;
     }
@@ -2589,7 +2589,7 @@ extern "C" void operator_delete__FPi(void *);
  * Destroys a rider's metrics object: frees its HUD effect slots and, if asked, itself.
  *
  * Frees the HUDfx array (+0x1B0) with cMemMan_free when it was allocated, then the object with operator_delete when bit
- * 0 of @p flags is set. Called by cRider__cRider with 3.
+ * 0 of @p flags is set. Called by _$_6cRider with 3.
  *
  * @param metrix  the metrics object (this)
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory

@@ -49,15 +49,6 @@ void cMemMan_free(void* p);
 // The destructor views below stay classes (not the flat ai/riderhandler.h layouts) for codegen: g++ must see the
 // virtual cRider base to emit the vtable fix-ups. Their members carry the real layouts' names.
 // cBoardWakeFX (ai/riderhandler.h) as its destructor sees it.
-class cVbDtor002DCDA0 : virtual public cRiderVb_bwf {
-public:
-    char pad04[0x8];
-    void* mWakeLines;               // 0x0C cBoardWakeFX::mWakeLines ([O]; "WakeLines_cBoardWakeFX")
-    void* mWakeVerts;               // 0x10 cBoardWakeFX::mWakeVerts[0] ([O]; the one "WakeVerts_cBoardWakeFX" block)
-    char pad14[0xA8];
-    virtual ~cVbDtor002DCDA0();
-    static void operator delete(void* p) { operator_delete((int*)p); }
-};
 
 class cVbElemBase002DF1C8 {
 public:
@@ -88,23 +79,6 @@ public:
     static void operator delete(void* p) { operator_delete((int*)p); }
 };
 
-class cVbDtor002E37D0 : virtual public cRiderVb_bwf {
-public:
-    char body[0x3C];
-    virtual ~cVbDtor002E37D0();
-    static void operator delete(void* p) { operator_delete((int*)p); }
-};
-
-
 extern "C" void cPS2GraphicsMan_setScreenFade(void* mgr, float f);
-
-// cSpeedBoostFX (ai/riderhandler.h) as its destructor sees it.
-class cVbDtor002E64C0 : virtual public cRiderVb_bwf {
-public:
-    char pad04[0x3A8];
-    void* mStreamBuf;               // 0x3AC cSpeedBoostFX::mStreamBuf ([O]; "cSpeedBoostStreamerFX")
-    virtual ~cVbDtor002E64C0();
-    static void operator delete(void* p) { operator_delete((int*)p); }
-};
 
 #endif // INCLUDE_VISUALFX_BOARDWAKEFX_CLASSES_H

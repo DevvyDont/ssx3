@@ -74,78 +74,42 @@ struct sWakeElemBW {
 /**
  * Constructs a rider's board wake effect: 32 wake segments and five rows of 32 points, then resets it.
  *
- * When @p inChrg is set it also constructs the cRider virtual base at +0xC0. It patches the rider's vtables
- * (the g++ 2.95 this-adjust fix-ups when not in charge).
+ * In a complete object the cRider virtual base (at +0xC0) is built first.
  *
  * The arrays are "WakeLines_cBoardWakeFX" (+0xC) and "WakeVerts_cBoardWakeFX" (one block of 160, split into
  * the five rows at +0x10). +0xB4 starts at -1 and the reset (cBoardWakeFX_reset) sets the
  * sizes.
- *
- * @param inChrg  nonzero when this object is complete and must construct its virtual base
- * @return self
  */
-// PORT: hand-written form of g++ 2.95's constructor for a class with a virtual base
-// (cRider at +0xC0): vtable copies with delta fixups when not in charge.
-extern "C" void* cBoardWakeFX_cBoardWakeFX(cBoardWakeFX* self, int inChrg)
+cBoardWakeFX::cBoardWakeFX()
 {
-    sVt9_BW vtbl1;
-    sVt22_BW vtbl2;
-    if (inChrg) {
-        (*(char**)&self->mRider) = (char*)self + 0xC0;
-        cRider_cRider((char*)self + 0xC0);
-    }
-    VPTR_AT(self->mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)&cBoardWakeFX_cScriptObject_vtbl;
-    VPTR_AT(self->mRider, RIDER_SCRIPTOBJRIDER_VPTR) = (void**)cRider_cScriptObjRider_vtbl;
-    VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&cBoardWakeFX_cRider_vtbl;
-    if (inChrg == 0) {
-        int vc;
-        vtbl1 = cBoardWakeFX_cScriptObject_vtbl;
-        VPTR_AT(self->mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)&vtbl1;
-        {
-            char* vbo = ((char*)self->mRider) - 0xC0;
-            vc = (char*)self - vbo;
-        }
-        vtbl1.e[1].delta = cBoardWakeFX_cScriptObject_vtbl.e[1].delta + vc;
-        vtbl2 = cBoardWakeFX_cRider_vtbl;
-        VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&vtbl2;
-        vtbl2.e[1].delta = cBoardWakeFX_cRider_vtbl.e[1].delta + vc;
-    }
-    sWakeStripBW*& strips = (sWakeStripBW*)self->mWakeLines;
+    sWakeStripBW*& strips = (sWakeStripBW*)mWakeLines;
     strips = new (str_WakeLines_cBoardWakeFX, 0, 0) sWakeStripBW[32];
-    sWakeElemBW** rows = (sWakeElemBW**)(&self->mWakeVerts[0]);
+    sWakeElemBW** rows = (sWakeElemBW**)(&mWakeVerts[0]);
     rows[0] = new (str_WakeVerts_cBoardWakeFX, 0, 0) sWakeElemBW[160];
     for (int i = 1; i < 5; i++) {
-        rows[i] = (sWakeElemBW*)self->mWakeVerts[0] + i * 32;
+        rows[i] = (sWakeElemBW*)mWakeVerts[0] + i * 32;
     }
-    self->mWakeLineSegs = -1;
-    self->reset();
-    return ((void*)self);
+    mWakeLineSegs = -1;
+    reset();
 }
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/boardwakefx", cBoardWakeFX__cBoardWakeFX);
+INCLUDE_ASM("visualfx/boardwakefx", _$_12cBoardWakeFX);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-#include "visualfx/boardwakefx_classes.h"
+
+void cMemMan_free(void* p);
 
 /**
  * Destroys a board wake effect's arrays: frees the wake segments (mWakeLines) and the point rows (mWakeVerts).
  */
-cVbDtor002DCDA0::~cVbDtor002DCDA0()
+cBoardWakeFX::~cBoardWakeFX()
 {
     if (mWakeLines != 0) cMemMan_free(mWakeLines);
-    if (mWakeVerts != 0) cMemMan_free(mWakeVerts);
+    if (mWakeVerts[0] != 0) cMemMan_free(mWakeVerts[0]);
 }
 
-// PORT: the compiler names this dtor _$_15cVbDtor002DCDA0; expose it under the address-derived name.
-__asm__(".globl cBoardWakeFX__cBoardWakeFX\n.type cBoardWakeFX__cBoardWakeFX,@function\ncBoardWakeFX__cBoardWakeFX = _$_15cVbDtor002DCDA0\n.size cBoardWakeFX__cBoardWakeFX,0x184\n");
-
-// PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor002DCDA0$13cRiderVbC_bwf = cBoardWakeFX_cScriptObject_vtbl\n"
-        "_vt$15cVbDtor002DCDA0$14cRiderVbBC_bwf = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor002DCDA0$12cRiderVb_bwf = cBoardWakeFX_cRider_vtbl\n"
-        "_$_12cRiderVb_bwf = cRider__cRider\n");
 #endif
 
 //100%
@@ -167,7 +131,7 @@ void cBoardWakeFX::reset()
     float one;
     tARGB white;
     int i;
-    if (mRider->mViewIndex >= 0) {
+    if (mViewIndex >= 0) {
         mWakeLineSegs = 5;
         mWakeMaxNumLines = 0x20;
         mWakeLife = 1.25f;
@@ -412,7 +376,7 @@ static inline float wakeMinStrengthD0B8()
 // PORT: g++ minimum/maximum operators (<?, >?).
 void cBoardWakeFX::update()
 {
-    tSurfData* surf = &SSXApp->Game->SurfPropCache->SurfData[mRider->mSurfaceType];
+    tSurfData* surf = &SSXApp->Game->SurfPropCache->SurfData[mSurfaceType];
     int i;
     for (i = 0; i < mNumWakeLines; i++) {
         int idx = (mCurrentWakeLine + i) % mWakeMaxNumLines;
@@ -433,33 +397,33 @@ void cBoardWakeFX::update()
         }
     }
 done:
-    float lean = -mRider->mSlewed[0].cur;
-    float k = 1.0f - wakeAbsD0B8(mRider->mSlewed[3].cur);
-    t4Vector normal = mRider->mGroundNormal;
+    float lean = -mSlewed[0].cur;
+    float k = 1.0f - wakeAbsD0B8(mSlewed[3].cur);
+    t4Vector normal = mGroundNormal;
     float amt = wakeAbsD0B8(lean) * k;
     t4Vector side;
     t4Vector fwd;
     sWakeParamsD0B8 curParams;
-    fwd = wakeRow34D0B8(mRider, 0);
-    if (mRider->IsRidingFakie != 0) {
+    fwd = wakeRow34D0B8(static_cast<cRider*>(this), 0);
+    if (IsRidingFakie != 0) {
         fwd = wakeScaleD0B8(fwd, -1.0f);
     }
     t4Vector right = wakeCrossD0B8(fwd, normal);
     side = lean < 0.0f ? wakeScaleD0B8(right, -1.0f) : right;
-    float speed = WAKE_MAX_D0B8(WAKE_MIN_D0B8(wakeMaxSpeedD0B8(), wakeLenD0B8(mRider->mVelocity)), 0.0f);
+    float speed = WAKE_MAX_D0B8(WAKE_MIN_D0B8(wakeMaxSpeedD0B8(), wakeLenD0B8(mVelocity)), 0.0f);
     curParams.grip = surf->WakeAlpha;
     float sign = 1.0f;
-    if (mRider->IsRidingFakie != 0) {
+    if (IsRidingFakie != 0) {
         sign = -1.0f;
     }
-    float off = wakeAbsD0B8(mRider->mSlewed[2].cur) * 118.0f + -40.0f;
+    float off = wakeAbsD0B8(mSlewed[2].cur) * 118.0f + -40.0f;
     t4Vector pos = wakeAddD0B8(
-        wakeAddD0B8(wakeRowD0B8(mRider, 3),
-                    wakeScaleD0B8(wakeScaleD0B8(wakeRowD0B8(mRider, 0), off), sign)),
-        wakeScaleD0B8(wakeScaleD0B8(wakeScaleD0B8(wakeRowD0B8(mRider, 2), 15.0f), lean < 0.0f ? -1.0f : 1.0f),
+        wakeAddD0B8(wakeRowD0B8(this, 3),
+                    wakeScaleD0B8(wakeScaleD0B8(wakeRowD0B8(this, 0), off), sign)),
+        wakeScaleD0B8(wakeScaleD0B8(wakeScaleD0B8(wakeRowD0B8(this, 2), 15.0f), lean < 0.0f ? -1.0f : 1.0f),
             sign));
-    t4Vector dirn = wakeNormD0B8(mRider->mVelocity);
-    float bal = (wakeAbsD0B8(wakeDotD0B8(mRider->mGroundSide, dirn)) * 0.8f + amt * 0.5f) <? 1.0f;
+    t4Vector dirn = wakeNormD0B8(mVelocity);
+    float bal = (wakeAbsD0B8(wakeDotD0B8(mGroundSide, dirn)) * 0.8f + amt * 0.5f) <? 1.0f;
     float baseStrength = wakeClampD0B8(bal + bal, 0.0f, 0.25f);
     float speedBonus = 0.0f;
     if (555.5555419921875f < speed) {
@@ -471,7 +435,7 @@ done:
     }
     curParams.strength = speed * (baseStrength + speedBonus) * surf->WakeSpeed;
     int ok = 1;
-    if (cRider_getMotionState(mRider) != 0 || wakeAbsD0B8(mRider->mSlewed[11].cur) > 0.15f ||
+    if (cRider_getMotionState(static_cast<cRider*>(this)) != 0 || wakeAbsD0B8(mSlewed[11].cur) > 0.15f ||
         wakeMinStrengthD0B8() > curParams.strength || amt < 0.15f || curParams.grip < 0.05f) {
         curParams.strength = 0.0f;
         ok = 0;
@@ -481,7 +445,7 @@ done:
             curParams.strength = 0.0f;
             mWakeParams.mSpeed = 0.0f;
         }
-        if (cRider_getMotionState(mRider) == 0) {
+        if (cRider_getMotionState(static_cast<cRider*>(this)) == 0) {
             mWakeParams.mUp = wakeAddD0B8(wakeScaleD0B8(mWakeParams.mUp, 0.8f),
                 wakeScaleD0B8(normal, 0.19999998807907104f));
             mWakeParams.mSide = wakeAddD0B8(wakeScaleD0B8(mWakeParams.mSide, 0.8f),
@@ -801,8 +765,8 @@ void cBoardWakeFX::fillCurrentSeg(t4Vector* pos, float width)
     wakeLine->mAge = 0.0f;
     wakeLine->mVel[0] = t4vect_Zero_DD30;
     t4Vector dir = wakeScaleDD30(wakeScaleDD30(mWakeParams.mForward, -1.0f),
-        wakeLenDD30(mRider->mVelocity));
-    t4Vector neg = wakeScaleDD30(mRider->mVelocity, -1.0f);
+        wakeLenDD30(mVelocity));
+    t4Vector neg = wakeScaleDD30(mVelocity, -1.0f);
     {
         t4Vector x = wakeScaleDD30(wakeSubDD30(dir, neg), 0.85f);
         wakeLine->mAngleCorrection = x;
@@ -817,7 +781,7 @@ void cBoardWakeFX::fillCurrentSeg(t4Vector* pos, float width)
             wakeScaleDD30(mWakeParams.mUp, rowFrac)), w);
         wakeLine->mVel[i] = x;
     }
-    placeWakeHead(&mWakeVerts[0][mCurrentWakeLine], *pos, mRider->mGroundNormal);
+    placeWakeHead(&mWakeVerts[0][mCurrentWakeLine], *pos, mGroundNormal);
     mWakeVerts[0][mCurrentWakeLine].a = (int)(mWakeParams.mAlpha * 128.0f);
     for (int j = 1; j < mWakeLineSegs; j++) {
         mWakeVerts[j][mCurrentWakeLine].p = mWakeVerts[0][mCurrentWakeLine].p;
@@ -867,9 +831,7 @@ void cBoardWakeFX::createSeg()
         mNumWakeLines++;
     }
     mCurrentWakeLine = (mCurrentWakeLine + mWakeMaxNumLines - 1) % mWakeMaxNumLines;
-    char* sub = (char*)&VPTR_AT(mRider, sizeof(cRiderState));
-    sVEntry<int(void*)>* vt = *(sVEntry<int(void*)>**)sub;
-    tARGB col = cRenderStateMan_m_state[vt[7].fn(sub + vt[7].delta)].m_colour;
+    tARGB col = cRenderStateMan_m_state[getAIIndex()].m_colour;
     col.A *= 2.0f;
     col.R *= 2.0f;
     col.G *= 2.0f;
@@ -1768,7 +1730,7 @@ __asm__(".globl cDynamicSprayFX__cDynamicSprayFX\n.type cDynamicSprayFX__cDynami
 __asm__("_vt$15cVbDtor002DF1C8$13cRiderVbC_bwf = cDynamicSprayFX_cScriptObject_vtbl\n"
         "_vt$15cVbDtor002DF1C8$14cRiderVbBC_bwf = cRider_cScriptObjRider_vtbl\n"
         "_vt$15cVbDtor002DF1C8$12cRiderVb_bwf = cDynamicSprayFX_cRider_vtbl\n"
-        "_$_12cRiderVb_bwf = cRider__cRider\n");
+        "_$_12cRiderVb_bwf = _$_6cRider\n");
 #endif
 
 //100%
@@ -1804,7 +1766,7 @@ void cDynamicSprayFX::reset()
     mShedBone = 0;
     mBurstStrength = 0.0f;
     mLeanSide = 0.0f;
-    if (mIsPlayer != (mRider->mViewIndex >= 0)) {
+    if (mIsPlayer != (mViewIndex >= 0)) {
         tuneBurstEmitters();
     }
     selectEmittersForLOD();
@@ -1883,36 +1845,36 @@ extern "C" int cAnimModel_getBoneSkelIndex(void* self, int idx, const char* name
  */
 void cDynamicSprayFX::lookUpBones()
 {
-    mBoneIndicies[0] = cAnimModel_getBoneSkelIndex(mRider->mAnimModel, 0, str_shinleft_b);
-    mBoneIndicies[1] = cAnimModel_getBoneSkelIndex(mRider->mAnimModel, 0, str_footleft_b);
-    mBoneIndicies[2] = cAnimModel_getBoneSkelIndex(mRider->mAnimModel, 0, str_shinright_b);
-    mBoneIndicies[3] = cAnimModel_getBoneSkelIndex(mRider->mAnimModel, 0, str_footright_b);
-    mBoneIndicies[4] = cAnimModel_getBoneSkelIndex(mRider->mAnimModel, 0, str_thighleft_b);
-    mBoneIndicies[5] = cAnimModel_getBoneSkelIndex(mRider->mAnimModel, 0, str_thighright_b);
-    mBoneIndicies[6] = cAnimModel_getBoneSkelIndex(mRider->mAnimModel, 0, str_hips_b);
-    mBoneIndicies[7] = cAnimModel_getBoneSkelIndex(mRider->mAnimModel, 0, str_lowerspine);
-    mBoneIndicies[8] = cAnimModel_getBoneSkelIndex(mRider->mAnimModel, 0, str_middlespine);
-    mBoneIndicies[9] = cAnimModel_getBoneSkelIndex(mRider->mAnimModel, 0, str_upperspine);
-    mBoneIndicies[10] = cAnimModel_getBoneSkelIndex(mRider->mAnimModel, 0, str_neck);
-    mBoneIndicies[11] = cAnimModel_getBoneSkelIndex(mRider->mAnimModel, 0, str_clavicleleft);
-    mBoneIndicies[12] = cAnimModel_getBoneSkelIndex(mRider->mAnimModel, 0, str_handright_b);
-    mBoneIndicies[13] = cAnimModel_getBoneSkelIndex(mRider->mAnimModel, 0, str_bicepleft);
-    mBoneIndicies[14] = cAnimModel_getBoneSkelIndex(mRider->mAnimModel, 0, str_biceptwistleft);
-    mBoneIndicies[15] = cAnimModel_getBoneSkelIndex(mRider->mAnimModel, 0, str_shinleft_b);
-    mBoneIndicies[16] = cAnimModel_getBoneSkelIndex(mRider->mAnimModel, 0, str_footleft_b);
-    mBoneIndicies[17] = cAnimModel_getBoneSkelIndex(mRider->mAnimModel, 0, str_shinright_b);
-    mBoneIndicies[18] = cAnimModel_getBoneSkelIndex(mRider->mAnimModel, 0, str_footright_b);
-    mBoneIndicies[19] = cAnimModel_getBoneSkelIndex(mRider->mAnimModel, 0, str_thighleft_b);
-    mBoneIndicies[20] = cAnimModel_getBoneSkelIndex(mRider->mAnimModel, 0, str_thighright_b);
-    mBoneIndicies[21] = cAnimModel_getBoneSkelIndex(mRider->mAnimModel, 0, str_hips_b);
-    mBoneIndicies[22] = cAnimModel_getBoneSkelIndex(mRider->mAnimModel, 0, str_lowerspine);
-    mBoneIndicies[23] = cAnimModel_getBoneSkelIndex(mRider->mAnimModel, 0, str_middlespine);
-    mBoneIndicies[24] = cAnimModel_getBoneSkelIndex(mRider->mAnimModel, 0, str_forearmleft_b);
-    mBoneIndicies[25] = cAnimModel_getBoneSkelIndex(mRider->mAnimModel, 0, str_handleft_b);
-    mBoneIndicies[26] = cAnimModel_getBoneSkelIndex(mRider->mAnimModel, 0, str_clavicleright);
-    mBoneIndicies[27] = cAnimModel_getBoneSkelIndex(mRider->mAnimModel, 0, str_bicepright);
-    mBoneIndicies[28] = cAnimModel_getBoneSkelIndex(mRider->mAnimModel, 0, str_biceptwistright);
-    mBoneIndicies[29] = cAnimModel_getBoneSkelIndex(mRider->mAnimModel, 0, str_forearmright_b);
+    mBoneIndicies[0] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_shinleft_b);
+    mBoneIndicies[1] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_footleft_b);
+    mBoneIndicies[2] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_shinright_b);
+    mBoneIndicies[3] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_footright_b);
+    mBoneIndicies[4] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_thighleft_b);
+    mBoneIndicies[5] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_thighright_b);
+    mBoneIndicies[6] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_hips_b);
+    mBoneIndicies[7] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_lowerspine);
+    mBoneIndicies[8] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_middlespine);
+    mBoneIndicies[9] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_upperspine);
+    mBoneIndicies[10] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_neck);
+    mBoneIndicies[11] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_clavicleleft);
+    mBoneIndicies[12] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_handright_b);
+    mBoneIndicies[13] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_bicepleft);
+    mBoneIndicies[14] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_biceptwistleft);
+    mBoneIndicies[15] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_shinleft_b);
+    mBoneIndicies[16] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_footleft_b);
+    mBoneIndicies[17] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_shinright_b);
+    mBoneIndicies[18] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_footright_b);
+    mBoneIndicies[19] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_thighleft_b);
+    mBoneIndicies[20] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_thighright_b);
+    mBoneIndicies[21] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_hips_b);
+    mBoneIndicies[22] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_lowerspine);
+    mBoneIndicies[23] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_middlespine);
+    mBoneIndicies[24] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_forearmleft_b);
+    mBoneIndicies[25] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_handleft_b);
+    mBoneIndicies[26] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_clavicleright);
+    mBoneIndicies[27] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_bicepright);
+    mBoneIndicies[28] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_biceptwistright);
+    mBoneIndicies[29] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_forearmright_b);
     int i;
     for (i = 0; i < 30; i++) {
     }
@@ -3446,7 +3408,7 @@ INCLUDE_ASM("visualfx/boardwakefx", cDynamicSprayFX_selectEmittersForLOD);
  */
 void cDynamicSprayFX::selectEmittersForLOD()
 {
-    int mode = mRider->mLOD;
+    int mode = this->cRider::mLOD;
     mLOD = mode;
     switch (mode) {
     case cRider::kLOD_Near:
@@ -3455,7 +3417,7 @@ void cDynamicSprayFX::selectEmittersForLOD()
         mEmitters[0].m_enabled = 1;
         {
             int enabled = 0;
-            if (mIsPlayer != 0 || mRider->mIsInNIS != 0)
+            if (mIsPlayer != 0 || mIsInNIS != 0)
                 enabled = 1;
             mEmitters[4].m_enabled = enabled;
         }
@@ -3509,7 +3471,7 @@ INCLUDE_ASM("visualfx/boardwakefx", cDynamicSprayFX_tuneBurstEmitters);
  */
 void cDynamicSprayFX::tuneBurstEmitters()
 {
-    int on = mRider->mViewIndex >= 0;
+    int on = mViewIndex >= 0;
     mIsPlayer = on;
     if (on) {
         *(float*)((char*)(this)->mSprayData + 0x498) = 55.0f;
@@ -4269,64 +4231,26 @@ extern "C" void cPlayerIndicatorFX_reset(cPlayerIndicatorFX* self);
 /**
  * Constructs a rider's player indicator (the light beam above another player) and resets its colours.
  *
- * When @p inChrg is set it also constructs the cRider virtual base at +0x40. It patches the rider's vtables
- * (the g++ 2.95 this-adjust fix-ups when not in charge).
- *
- * @param inChrg  nonzero when this object is complete and must construct its virtual base
- * @return self
+ * In a complete object the cRider virtual base (at +0x40) is built first.
  */
-// PORT: hand-written form of g++ 2.95's constructor for a class with a virtual base
-// (cRider at +0x40): vtable copies with delta fixups when not in charge.
-extern "C" void* cPlayerIndicatorFX_cPlayerIndicatorFX(cPlayerIndicatorFX* self, int inChrg)
+cPlayerIndicatorFX::cPlayerIndicatorFX()
 {
-    sVt9_3680 vtbl1;
-    sVt22_3680 vtbl2;
-    if (inChrg) {
-        (*(char**)&self->mRider) = (char*)self + 0x40;
-        cRider_cRider((char*)self + 0x40);
-    }
-    VPTR_AT(self->mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)&cPlayerIndicatorFX_cScriptObject_vtbl;
-    VPTR_AT(self->mRider, RIDER_SCRIPTOBJRIDER_VPTR) = (void**)cRider_cScriptObjRider_vtbl;
-    VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&cPlayerIndicatorFX_cRider_vtbl;
-    if (inChrg == 0) {
-        int vc;
-        vtbl1 = cPlayerIndicatorFX_cScriptObject_vtbl;
-        VPTR_AT(self->mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)&vtbl1;
-        {
-            char* vbo = ((char*)self->mRider) - 0x40;
-            vc = (char*)self - vbo;
-        }
-        vtbl1.e[1].delta = cPlayerIndicatorFX_cScriptObject_vtbl.e[1].delta + vc;
-        vtbl2 = cPlayerIndicatorFX_cRider_vtbl;
-        VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&vtbl2;
-        vtbl2.e[1].delta = cPlayerIndicatorFX_cRider_vtbl.e[1].delta + vc;
-    }
-    self->reset();
-    return ((void*)self);
+    reset();
 }
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/boardwakefx", cPlayerIndicatorFX__cPlayerIndicatorFX);
+INCLUDE_ASM("visualfx/boardwakefx", _$_18cPlayerIndicatorFX);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-#include "visualfx/boardwakefx_classes.h"
 
 /**
  * Destroys a player indicator; this part of the destructor has nothing to free.
  */
-cVbDtor002E37D0::~cVbDtor002E37D0()
+cPlayerIndicatorFX::~cPlayerIndicatorFX()
 {
 }
 
-// PORT: the compiler names this dtor _$_15cVbDtor002E37D0; expose it under the address-derived name.
-__asm__(".globl cPlayerIndicatorFX__cPlayerIndicatorFX\n.type cPlayerIndicatorFX__cPlayerIndicatorFX,@function\ncPlayerIndicatorFX__cPlayerIndicatorFX = _$_15cVbDtor002E37D0\n.size cPlayerIndicatorFX__cPlayerIndicatorFX,0x15C\n");
-
-// PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor002E37D0$13cRiderVbC_bwf = cPlayerIndicatorFX_cScriptObject_vtbl\n"
-        "_vt$15cVbDtor002E37D0$14cRiderVbBC_bwf = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor002E37D0$12cRiderVb_bwf = cPlayerIndicatorFX_cRider_vtbl\n"
-        "_$_12cRiderVb_bwf = cRider__cRider\n");
 #endif
 
 //100%
@@ -4372,7 +4296,7 @@ extern float kBeamPulseRate;
  */
 void cPlayerIndicatorFX::update()
 {
-    if (mRider->isHuman() == 0) return;
+    if (isHuman() == 0) return;
     float half = 0.5f;
     float newPhase = PulseAng + kBeamPulseRate * 0.01666666753590107f;
     float turns = newPhase * 0.15915493667125702f + half;
@@ -4557,33 +4481,28 @@ static inline int rsTex_3AF8(sRCtx_3AF8* ctx)
     return ctx->tex;
 }
 
-static inline int IsHuman_3AF8(cRider* rider)
-{
-    return rider->isHuman();
-}
-
 static inline int ShouldDraw_3AF8(cPlayerIndicatorFX* self)
 {
     int vis = 0;
     if (SSXApp->Game->AI->NumberOfPlayersAllocated >= 2) {
-        if (IsHuman_3AF8(self->mRider)) {
+        if (self->isHuman()) {
             cGameViewMan* views = SSXApp->Game->ViewMan;
             if (views->m_uiNumView >= 2) {
-                vis = (int)views->m_uiCurrentView != self->mRider->mViewIndex;
+                vis = (int)views->m_uiCurrentView != self->mViewIndex;
             }
         }
         cBE_getInterface_Fv(SSXApp->BE, 7);
         if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0) {
-            vis = self->mRider->mIsLocal == 0;
+            vis = self->mIsLocal == 0;
         }
-    } else if (!IsHuman_3AF8(self->mRider)) {
+    } else if (!self->isHuman()) {
         cBE_getInterface_Fv(cBE_getBE(), 0);
         if ((unsigned int)(cBENewRaceInterface_newRace.cGameEvent - 4) < 2) {
             int mode = SSXApp->Game->SectionMan->mBELocationID;
             if ((unsigned int)(mode - 14) < 3) vis = 1;
         }
     }
-    if (self->mRider->mIsInNIS) {
+    if (self->mIsInNIS) {
         vis = 0;
     }
     return vis;
@@ -4621,7 +4540,7 @@ void cPlayerIndicatorFX::render()
     Set4_3AF8(side, viewMat[0], viewMat[4], viewMat[8], 0.0f);
     t4Vector up;
     Set4_3AF8(up, viewMat[1], viewMat[5], viewMat[9], 0.0f);
-    const t4Matrix& headBone = mRider->mAnimModel->SkelMatrices[mRider->mBoneHead];
+    const t4Matrix& headBone = mAnimModel->SkelMatrices[mBoneHead];
     t4Vector pos = headBone.row[3];
     const t4Vector* base = &pos;
     t4Vector beamTip = Add_3AF8(*base, Scale_3AF8(up, 20260.0f));
@@ -6251,72 +6170,34 @@ struct sWakePt_6320 {
 /**
  * Constructs a rider's speed boost streamers: 30 trail segments and 20 ribbon points, then resets them.
  *
- * When @p inChrg is set it also constructs the cRider virtual base at +0x3B0. It patches the rider's vtables
- * (the g++ 2.95 this-adjust fix-ups when not in charge).
+ * In a complete object the cRider virtual base (at +0x3B0) is built first.
  *
  * The points are "cSpeedBoostStreamerFX" (+0x3AC).
- *
- * @param inChrg  nonzero when this object is complete and must construct its virtual base
- * @return self
  */
-// PORT: hand-written form of g++ 2.95's constructor for a class with a virtual base
-// (cRider at +0x3B0): vtable copies with delta fixups when not in charge.
-extern "C" void* cSpeedBoostFX_cSpeedBoostFX(cSpeedBoostFX* self, int inChrg)
+cSpeedBoostFX::cSpeedBoostFX()
 {
-    sVt9_3680 vtbl1;
-    sVt22_3680 vtbl2;
-    if (inChrg) {
-        (*(char**)&self->mRider) = (char*)self + 0x3B0;
-        cRider_cRider((char*)self + 0x3B0);
-    }
-    VPTR_AT(self->mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)&cSpeedBoostFX_cScriptObject_vtbl;
-    VPTR_AT(self->mRider, RIDER_SCRIPTOBJRIDER_VPTR) = (void**)cRider_cScriptObjRider_vtbl;
-    VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&cSpeedBoostFX_cRider_vtbl;
-    if (inChrg == 0) {
-        int vc;
-        vtbl1 = cSpeedBoostFX_cScriptObject_vtbl;
-        VPTR_AT(self->mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)&vtbl1;
-        {
-            char* vbo = ((char*)self->mRider) - 0x3B0;
-            vc = (char*)self - vbo;
-        }
-        vtbl1.e[1].delta = cSpeedBoostFX_cScriptObject_vtbl.e[1].delta + vc;
-        vtbl2 = cSpeedBoostFX_cRider_vtbl;
-        VPTR_AT(self->mRider, sizeof(cRiderState)) = (void**)&vtbl2;
-        vtbl2.e[1].delta = cSpeedBoostFX_cRider_vtbl.e[1].delta + vc;
-    }
-    new ((char*)&self->mSpeedBoostTrail[0]) sWakeSeg_6320[30];
-    sWakePt_6320*& pts = (sWakePt_6320*)self->mStreamBuf;
+    new ((char*)&mSpeedBoostTrail[0]) sWakeSeg_6320[30];
+    sWakePt_6320*& pts = (sWakePt_6320*)mStreamBuf;
     pts = new (str_cSpeedBoostStreamerFX, 0, 0) sWakePt_6320[20];
-    self->reset();
-    return ((void*)self);
+    reset();
 }
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/boardwakefx", cSpeedBoostFX__cSpeedBoostFX);
+INCLUDE_ASM("visualfx/boardwakefx", _$_13cSpeedBoostFX);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-#include "visualfx/boardwakefx_classes.h"
 
 /**
  * Destroys a speed boost effect: frees its ribbon points (mStreamBuf) and calls cPS2GraphicsMan_setScreenFade on the graphics manager
  * with 0.
  */
-cVbDtor002E64C0::~cVbDtor002E64C0()
+cSpeedBoostFX::~cSpeedBoostFX()
 {
     if (mStreamBuf != 0) cMemMan_free(mStreamBuf);
     cPS2GraphicsMan_setScreenFade(GrMan_boardwakefx, 0.0f);
 }
 
-// PORT: the compiler names this dtor _$_15cVbDtor002E64C0; expose it under the address-derived name.
-__asm__(".globl cSpeedBoostFX__cSpeedBoostFX\n.type cSpeedBoostFX__cSpeedBoostFX,@function\ncSpeedBoostFX__cSpeedBoostFX = _$_15cVbDtor002E64C0\n.size cSpeedBoostFX__cSpeedBoostFX,0x17C\n");
-
-// PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor002E64C0$13cRiderVbC_bwf = cSpeedBoostFX_cScriptObject_vtbl\n"
-        "_vt$15cVbDtor002E64C0$14cRiderVbBC_bwf = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor002E64C0$12cRiderVb_bwf = cSpeedBoostFX_cRider_vtbl\n"
-        "_$_12cRiderVb_bwf = cRider__cRider\n");
 #endif
 
 //100%
@@ -6345,7 +6226,7 @@ void cSpeedBoostFX::reset()
     mSpeedBoostTrailCurrentSeg = 0;
     mStreamBufLen = 0;
     mStreamBufHead = 0;
-    mMaxStreamerSegments = (mRider->mViewIndex >= 0) ? 20 : 18;
+    mMaxStreamerSegments = (mViewIndex >= 0) ? 20 : 18;
     mWasInAir = 0;
 }
 #endif
@@ -6529,10 +6410,10 @@ static inline void Trail_66B8(cSpeedBoostFX* self, const t4Vector& pos, int on, 
         self->mStreamBufLen = Approach_66B8(self->mStreamBufLen, 0, 1);
     }
     if (self->mStreamBufLen > 0) {
-        cRider* o = self->mRider;
-        t4Vector a = BonePos_66B8(o, o->mBoneHips);
-        t4Vector b = BonePos_66B8(o, o->LHandSkelIndex);
-        t4Vector c = BonePos_66B8(o, o->RHandSkelIndex);
+        cRider& o = *self;
+        t4Vector a = BonePos_66B8(&o, o.mBoneHips);
+        t4Vector b = BonePos_66B8(&o, o.LHandSkelIndex);
+        t4Vector c = BonePos_66B8(&o, o.RHandSkelIndex);
         if (vu0Dot(b, pos) < vu0Dot(c, pos)) {
             self->mStreamBuf[self->mStreamBufHead].l = vu0Sub(b, vu0Scale(a, 0.7f));
             self->mStreamBuf[self->mStreamBufHead].r = vu0Sub(c, vu0Scale(a, 0.7f));
@@ -6559,10 +6440,10 @@ static inline void Trail_66B8(cSpeedBoostFX* self, const t4Vector& pos, int on, 
  */
 void cSpeedBoostFX::update()
 {
-    int air = cRider_getMotionState(mRider) == MS_Air;
+    int air = cRider_getMotionState(static_cast<cRider*>(this)) == MS_Air;
     int on = 0;
     if (!air) {
-        cRider* riderPtr = mRider;
+        cRider* riderPtr = this;
         if (0.0f < riderPtr->mBoostStrength || 0.0f < riderPtr->mPowerUpBoostTimer) {
             on = 1;
         }
@@ -6573,7 +6454,7 @@ void cSpeedBoostFX::update()
         mSpeedBoostTrailNumSegs = 0;
     }
     mWasInAir = air;
-    cRider* riderPtr = mRider;
+    cRider* riderPtr = this;
     float k = 0.002f;
     int type = riderPtr->mUberLevel;
     if (type == eUS_UltraUber) {
@@ -6591,7 +6472,7 @@ void cSpeedBoostFX::update()
     } else {
         mCurrentTexture = 57;
     }
-    riderPtr = mRider;
+    riderPtr = this;
     float speed = vu0Length(riderPtr->mVelocity);
     if (on) {
         float boostAmt = Clamp_66B8(Max_66B8(riderPtr->mPowerUpBoostTimer, riderPtr->mBoostStrength), 0.0f, 1.0f);
@@ -6604,7 +6485,7 @@ void cSpeedBoostFX::update()
         trailWidth(this) *= 0.95f;
     }
     if (cPowerUpFXToggles_m_EnableSpeedBoostStreamers != 0) {
-        t4Vector pos = mRider->mMatrix.row[0];
+        t4Vector pos = mMatrix.row[0];
         Trail_66B8(this, pos, on, k, speed);
     }
     cSpeedBoostFX_UpdateSpeedBoostTrail_66B8(this);
@@ -6756,7 +6637,7 @@ static inline t4Vector wakeRowE6C08(cRider* rider, int k)
 // Pull a corner down onto the ground plane, 10 units below.
 static inline t4Vector wakeDropE6C08(cSpeedBoostFX* self, const t4Vector& c, const t4Vector& d)
 {
-    return wakeSubE6C08(c, wakeScaleE6C08(self->mRider->mGroundNormal, wakeDotE6C08(self->mRider->mGroundNormal, d) - 10.0f));
+    return wakeSubE6C08(c, wakeScaleE6C08(self->mGroundNormal, wakeDotE6C08(self->mGroundNormal, d) - 10.0f));
 }
 
 /**
@@ -6774,7 +6655,7 @@ static inline t4Vector wakeDropE6C08(cSpeedBoostFX* self, const t4Vector& c, con
 void cSpeedBoostFX::UpdateSpeedBoostTrail()
 {
     if (0.0f < mTrailLength || 0.0f < mSpeedBoostTrailCurrentLength) {
-        if (0.0f < wakeLenE6C08(mRider->mVelocity)) {
+        if (0.0f < wakeLenE6C08(mVelocity)) {
             tSpeedBoostTrailSeg* ring;
             if (mSpeedBoostTrailNumSegs == kMaxTrailSegs) {
                 mSpeedBoostTrailCurrentLength -= mSpeedBoostTrail[(mSpeedBoostTrailCurrentSeg + 29) % 30].mLength;
@@ -6784,11 +6665,11 @@ void cSpeedBoostFX::UpdateSpeedBoostTrail()
                 mSpeedBoostTrailNumSegs++;
             }
             mSpeedBoostTrailCurrentSeg = (mSpeedBoostTrailCurrentSeg + 29) % 30;
-            t4Vector pos = *mRider->getPosition();
-            t4Vector boardPos = wakeRowE6C08(mRider, 3);
-            t4Vector boardSide = wakeRowE6C08(mRider, 2);
-            t4Vector boardFwd = wakeRowE6C08(mRider, 0);
-            if (mRider->IsRidingFakie != 0) {
+            t4Vector pos = *getPosition();
+            t4Vector boardPos = wakeRowE6C08(static_cast<cRider*>(this), 3);
+            t4Vector boardSide = wakeRowE6C08(static_cast<cRider*>(this), 2);
+            t4Vector boardFwd = wakeRowE6C08(static_cast<cRider*>(this), 0);
+            if (IsRidingFakie != 0) {
                 boardFwd = wakeScaleE6C08(boardFwd, -1.0f);
             }
             float dist;
@@ -6806,8 +6687,8 @@ void cSpeedBoostFX::UpdateSpeedBoostTrail()
             t4Vector tailNeg = wakeSubE6C08(wakeSubE6C08(boardPos, wakeScaleE6C08(boardFwd, 75.0f)), wakeScaleE6C08(boardSide, 17.5f));
             t4Vector tailPos = wakeAddE6C08(wakeSubE6C08(boardPos, wakeScaleE6C08(boardFwd, 75.0f)), wakeScaleE6C08(boardSide, 17.5f));
             float lean = 0.0f;
-            if (mRider->PressMode != 0) {
-                int curID = cRiderAnimBase_getCurrentAnimID(mRider->mRiderAnim, 2);
+            if (PressMode != 0) {
+                int curID = cRiderAnimBase_getCurrentAnimID(mRiderAnim, 2);
                 if ((curID >= kAID_NoseChangeFakie && curID <= kAID_NoseBalance) || curID == kAID_TailPivotL ||
                     curID == kAID_TailPivotR) {
                     lean = 1.0f;
@@ -6822,15 +6703,15 @@ void cSpeedBoostFX::UpdateSpeedBoostTrail()
                 wakeAddEqE6C08(noseNeg, wakeScaleE6C08(wakeScaleE6C08(boardFwd, 150.0f), lean));
                 wakeAddEqE6C08(nosePos, wakeScaleE6C08(wakeScaleE6C08(boardFwd, 150.0f), lean));
             }
-            t4Vector n = wakeCrossE6C08(mRider->mVelocity, mRider->mGroundNormal);
+            t4Vector n = wakeCrossE6C08(mVelocity, mGroundNormal);
             if (wakeDotE6C08(n, mLastSide) < 0.0f) {
                 n = wakeScaleE6C08(n, -1.0f);
             }
             mLastSide = n;
-            t4Vector noseNegOff = wakeSubE6C08(noseNeg, mRider->mGroundContactPoint);
-            t4Vector nosePosOff = wakeSubE6C08(nosePos, mRider->mGroundContactPoint);
-            t4Vector tailNegOff = wakeSubE6C08(tailNeg, mRider->mGroundContactPoint);
-            t4Vector tailPosOff = wakeSubE6C08(tailPos, mRider->mGroundContactPoint);
+            t4Vector noseNegOff = wakeSubE6C08(noseNeg, mGroundContactPoint);
+            t4Vector nosePosOff = wakeSubE6C08(nosePos, mGroundContactPoint);
+            t4Vector tailNegOff = wakeSubE6C08(tailNeg, mGroundContactPoint);
+            t4Vector tailPosOff = wakeSubE6C08(tailPos, mGroundContactPoint);
             float noseNegDist = wakeDotE6C08(noseNegOff, n);
             float nosePosDist = wakeDotE6C08(nosePosOff, n);
             float tailNegDist = wakeDotE6C08(tailNegOff, n);
@@ -6989,7 +6870,7 @@ void cSpeedBoostFX::render()
         int n = 0;
         int vertIdx = 0;
         float k = 1.0f / (float)((mStreamBufLen - 1) * (mStreamBufLen - 1));
-        t4VectorCtor offs = scale_7A10(bonePos_7A10(mRider), 0.7f);
+        t4VectorCtor offs = scale_7A10(bonePos_7A10(this), 0.7f);
         tARGB col;
         col.A = 1.0f;
         col.R = 1.0f;
@@ -6999,7 +6880,7 @@ void cSpeedBoostFX::render()
         float dv = 1.0f / (float)mStreamBufLen;
         float x = 0.0f;
         float texV = mVOffset;
-        t4Vector dir = mRider->mMatrix.row[0];
+        t4Vector dir = mMatrix.row[0];
         t4VectorCtor side = scale_7A10(dir, mWidth * 0.5f);
         int idx = mStreamBufHead;
         for (int i = 0; i < mStreamBufLen; i++) {

@@ -2928,13 +2928,13 @@ static inline int nearViewer_E840(const t4Vector &pos) {
         return 1;
     int n = lvl_E840()->NumberOfPlayersAllocated;
     for (int i = 0; i < n; i++) {
-        t4Vector d = vSub_E840(pos, *lvl_E840()->Players[i]->mRider->getPosition());
+        t4Vector d = vSub_E840(pos, *lvl_E840()->Players[i]->getPosition());
         if (vLen_E840(d) < 30000.0f)
             return 1;
     }
     n = lvl_E840()->NumberOfMissionRidersLoaded;
     for (int i = 0; i < n; i++) {
-        t4Vector d = vSub_E840(pos, *lvl_E840()->MissionRiders[i]->mRider->getPosition());
+        t4Vector d = vSub_E840(pos, *lvl_E840()->MissionRiders[i]->getPosition());
         if (vLen_E840(d) < 30000.0f)
             return 1;
     }
@@ -6749,7 +6749,7 @@ extern "C" int cRider_getMissionInt_34F8(cRider*, int) __asm__("cRider_getMissio
  *
  * Takes no script arguments. When the script's rider (SSXApp->Game->AI->Riders[cWScriptMan_TheWScriptMan->Being])
  * railslides (cRider_getMissionInt query 4), the int result is the rail spline id of its rider handler
- * (mRiderHandler->RailslideMotion.SplineID); otherwise -1. It is stored in the hidden result slot self.
+ * (mRiderHandler->SplineID); otherwise -1. It is stored in the hidden result slot self.
  *
  * The rider slot is not checked for -1 or an empty entry.
  *
@@ -6761,7 +6761,7 @@ extern "C" void* CurrentRailFunc(luno_cLunoVar* self) {
     cRider *rider = (cRider*)riderIface;
     unsigned splineId;
     if (cRider_getMissionInt_34F8(rider, 4))
-        splineId = rider->mRiderHandler->RailslideMotion.SplineID;
+        splineId = rider->mRiderHandler->SplineID.m_uiRID;
     else
         splineId = 0xFFFFFFFF;
     self->Type = 1;
@@ -8146,7 +8146,7 @@ static inline t4Vector trans_50F0(const t4Matrix *m) { return m->row[3]; }
  * where the field type table D_00446690 says eLunoVar_Float. Defaults: Type 0, Proximity 1, InstId -1, Scale 1.
  *
  * Only Type 0 does anything (shake type D_004A3BD8[Type]). With Proximity set the instance is looked up (InstId -1:
- * cWScriptMan_TheWScriptMan->Inst). With an instance, each race player's rider (SSXApp->Game->AI->Players[i]->mRider,
+ * cWScriptMan_TheWScriptMan->Inst). With an instance, each race player's rider (SSXApp->Game->AI->Players[i],
  * NumberOfPlayersAllocated of them) that is local (mIsLocal) gets cCamera_shakeCamera on its view's camera
  * (ViewMan->PlayerCamera[mViewIndex]) with weight 1 and its distance to the instance's root transform (node virtual
  * getRootTransform, or the instance's own transform) times Scale. Without one, only the player whose rider's AI index
@@ -8201,22 +8201,22 @@ extern "C" cLunoValue CameraShakeFunc(int n, luno_cLunoCArg *params) {
         int np = game->AI->NumberOfPlayersAllocated;
         if (obj) {
             for (int i = 0; i < np; i++) {
-                const t4Vector *rp = game->AI->Players[i]->mRider->getPosition();
+                const t4Vector *rp = game->AI->Players[i]->getPosition();
                 cInstanceNode *node = obj->m_pActiveNode;
                 const t4Matrix *rootTransform = node ? node->getRootTransform() : (const t4Matrix*)&obj->m_fmTransform;
                 t4Vector delta = vSub_1FBE38(*rp, trans_50F0(rootTransform));
                 float dist = vLen_1FBE38(delta);
-                cRider *rider = game->AI->Players[i]->mRider;
-                int view = rider->mViewIndex;
-                if (rider->mIsLocal)
+                cRider& rider = *game->AI->Players[i];
+                int view = rider.mViewIndex;
+                if (rider.mIsLocal)
                     cCamera_shakeCamera(game->ViewMan->PlayerCamera[view], D_004A3BD8[keyword], 1.0f, dist * scale);
             }
         } else {
             for (int i = 0; i < np; i++) {
-                if (game->AI->Players[i]->mRider->getAIIndex() == being) {
-                    cRider *rider = game->AI->Players[i]->mRider;
-                    int view = rider->mViewIndex;
-                    if (rider->mIsLocal)
+                if (game->AI->Players[i]->getAIIndex() == being) {
+                    cRider& rider = *game->AI->Players[i];
+                    int view = rider.mViewIndex;
+                    if (rider.mIsLocal)
                         cCamera_shakeCamera(game->ViewMan->PlayerCamera[view], D_004A3BD8[keyword], 1.0f, 0.0f);
                     break;
                 }

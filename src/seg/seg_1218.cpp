@@ -108,7 +108,7 @@ static inline t4Vector vNorm_0250(const t4Vector& v)
 /**
  * Returns how steeply a direction runs along the computer rider's slope, scaled by its accuracy setting.
  *
- * Takes the rider (RiderHandler.GroundMotion.mRider), removes from @p direction its component along the rider's side
+ * Takes the rider (the cRider virtual base), removes from @p direction its component along the rider's side
  * axis (mMatrix row 0), normalizes the rest and returns the negated dot product with the rider's up axis (mMatrix row
  * 2). When mAccuracy is not 1.0 the result is multiplied by 0.12667641 and by that value. Nothing in the build
  * references it.
@@ -118,7 +118,7 @@ static inline t4Vector vNorm_0250(const t4Vector& v)
  */
 float cComputer::calcTilt(const t4Vector* direction)
 {
-    cRider* rider = RiderHandler.GroundMotion.mRider;
+    cRider* rider = this;
     t4Vector riderSide = rider->mMatrix.row[0];
     t4Vector riderUp = *(&rider->mMatrix.row[2]);
     t4Vector planarDir = vSub_0250(*direction, vScale_0250(riderSide, vDot_0250(*direction, riderSide)));
@@ -269,12 +269,12 @@ static inline float Atan2_0348(float y, float x)
  */
 float cComputer::calcTurn(t4Vector* target)
 {
-    t4Vector up = *(&RiderHandler.GroundMotion.mRider->mMatrix.row[2]);
+    t4Vector up = *(&mMatrix.row[2]);
     if (up.z <= 0.0f)
         up = t4vect_ZAxis_v0348;
-    t4Vector fwd = *RiderHandler.GroundMotion.mRider->getVelocity();
+    t4Vector fwd = *getVelocity();
     t4Vector side = Cross_0348(fwd, up);
-    t4Vector toTarget = Sub_0348(*target, *RiderHandler.GroundMotion.mRider->getPosition());
+    t4Vector toTarget = Sub_0348(*target, *getPosition());
     toTarget.z = 0.0f;
     toTarget = Norm_0348(toTarget);
     toTarget = Norm_0348(Sub_0348(toTarget, Scale_0348(up, Dot_0348(toTarget, up))));
@@ -350,7 +350,7 @@ t4Vector cComputer_calculateTargetPos_0610(char* self) __asm__("cComputer_calcul
 /**
  * Returns the point the computer rider steers towards.
  *
- * Takes the rider (RiderHandler.GroundMotion.mRider) and returns its AimTargetPos plus a tenth of the vector from its
+ * Takes the rider (the cRider virtual base) and returns its AimTargetPos plus a tenth of the vector from its
  * mPosition to its PathPos. The
  * cruise routines hand it to cComputer_calcTurn for the turn amount.
  *
@@ -358,10 +358,10 @@ t4Vector cComputer_calculateTargetPos_0610(char* self) __asm__("cComputer_calcul
  */
 t4Vector cComputer::calculateTargetPos()
 {
-    t4Vector toTarget = Sub_0610(RiderHandler.GroundMotion.mRider->PathPos,
-                                 RiderHandler.GroundMotion.mRider->mPosition);
+    t4Vector toTarget = Sub_0610(PathPos,
+                                 mPosition);
     toTarget = Scale_0610(toTarget, 0.1f);
-    return Add_0610(RiderHandler.GroundMotion.mRider->AimTargetPos, toTarget);
+    return Add_0610(AimTargetPos, toTarget);
 }
 #endif
 
@@ -429,7 +429,7 @@ void cComputer::followPathCruise(tCruiseCmd* cruiseCmd)
     cruiseCmd->CruiseTurn = (int)(cComputer_calcTurn_0680(this, &targetPos) * 31.0f);
     if (cComputer_checkForSpeedZone_0680(this, &mDesiredSpeed, &x)) {
         float sp = mDesiredSpeed;
-        float len = Len_0680(RiderHandler.GroundMotion.mRider->mVelocity);
+        float len = Len_0680(mVelocity);
         if (sp + 138.88890075683594f < len) {
             if (x)
                 cruiseCmd->CruiseBrake = 0x1F;
@@ -457,7 +457,7 @@ void cComputer::followPathCruise(tCruiseCmd* cruiseCmd)
         }
     } else {
         mBoardPressTimer = 0;
-        cRider* rider = RiderHandler.GroundMotion.mRider;
+        cRider* rider = this;
         if (rider->BoostPowerBar >= 0.8999999761581421f && rider->mUberTimer > 0.0f && mRiderDifficulty > 50.0f)
             cruiseCmd->BoostHeld = 1;
         cComputer_setupCrouch_0680(this, cruiseCmd);
@@ -546,7 +546,7 @@ void cComputer::jumpSetupCruise(tCruiseCmd* cmd)
     cComputer_calculateTargetPos_09E0(&targetPos, ((char*)this));
     float steer = cComputer_calcTurn_09E0(((char*)this), &targetPos);
     cmd->CruiseTurn = (int)(steer * 31.0f);
-    cRider* rider = RiderHandler.GroundMotion.mRider;
+    cRider* rider = this;
     float len = vLen_09E0(*(&rider->mVelocity));
     if (below && rider->PathDistXY < 10000.0f && vAbs_09E0(steer) < 1.0f) {
         cComputer_setupPrewindState_09E0(((char*)this), isSpin, isFlip, toRail, toPipe);
@@ -676,7 +676,7 @@ static inline t4Vector Scale_0B90(const t4Vector& v, float s)
 
 static inline sRiderPair* Rec_0B90(cComputer* self)
 {
-    return &self->RiderHandler.GroundMotion.mRider->mRelations[self->mTargetID];
+    return &self->mRelations[self->mTargetID];
 }
 
 /**
@@ -699,9 +699,9 @@ void cComputer::attackTargetCruise(tCruiseCmd* cmd)
     cAI* list = SSXApp->Game->AI;
     cComputerState* ctl = (cComputerState*)(&mDesiredSpeed);
     cRider* tgt = list->Riders[ctl->mTargetID];
-    float diff = rec->mAngle - RiderHandler.GroundMotion.mRider->PathHeading;
+    float diff = rec->mAngle - PathHeading;
     float ang = diff - Floor_0B90(diff * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
-    float mySpd = Len_0B90(*(&RiderHandler.GroundMotion.mRider->mVelocity));
+    float mySpd = Len_0B90(*(&mVelocity));
     float absAng = Abs_0B90(ang);
     // Angle thresholds: 90, 50 and 15 degrees in radians.
     float behindAng = 1.5707964897155762f;
@@ -810,7 +810,7 @@ static inline float Floor_0F88(float x)
 
 static inline sRiderPair* Rec_0F88(cComputer* self)
 {
-    return &self->RiderHandler.GroundMotion.mRider->mRelations[self->mTargetID];
+    return &self->mRelations[self->mTargetID];
 }
 
 /**
@@ -834,9 +834,9 @@ void cComputer::avoidTargetCruise(tCruiseCmd* cmd)
     cComputerState* ctl = (cComputerState*)(&mDesiredSpeed);
     sRiderPair* rec = Rec_0F88(this);
     cRider* tgt = SSXApp->Game->AI->Riders[ctl->mTargetID];
-    float diff = rec->mAngle - RiderHandler.GroundMotion.mRider->PathHeading;
+    float diff = rec->mAngle - PathHeading;
     float ang = diff - Floor_0F88(diff * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
-    float mySpd = Len_0F88(*(&RiderHandler.GroundMotion.mRider->mVelocity));
+    float mySpd = Len_0F88(*(&mVelocity));
     float hisSpd = Len_0F88(*tgt->getVelocity());
     float steer = 0.0f;
     if (Abs_0F88(ang) > 1.5707964897155762f) {
@@ -861,8 +861,8 @@ void cComputer::avoidTargetCruise(tCruiseCmd* cmd)
             steer = cComputer_calcTurn_0F88(((char*)this), &targetPos);
             cComputer_setupCrouch_0F88(((char*)this), cmd);
         } else if (tgt->isComputer()) {
-            if (tgt->AIPath == RiderHandler.GroundMotion.mRider->AIPath)
-                cRider_checkAIPathSwitch((char*)RiderHandler.GroundMotion.mRider, 0);
+            if (tgt->AIPath == AIPath)
+                cRider_checkAIPathSwitch((char*)static_cast<cRider*>(this), 0);
             cComputer_calculateTargetPos_0F88(&targetPos, ((char*)this));
             steer = cComputer_calcTurn_0F88(((char*)this), &targetPos);
             cComputer_setupCrouch_0F88(((char*)this), cmd);
@@ -1784,7 +1784,7 @@ struct sList1033F8 {
  *
  * Resets LastUpdateTick (+0xD0) to -1, finds the record (Boxes, +0x10, 0x20 bytes each) whose box pointer equals @p id,
  * moves the later records down one and decrements NumBoxes (+0x0); a box that is not registered changes nothing else.
- * Callers: cRider__cRider and cScriptObjCameraManager_OnEndObjectUse.
+ * Callers: _$_6cRider and cScriptObjCameraManager_OnEndObjectUse.
  *
  * @param id  the cFocusBox to remove, compared with each record's box pointer
  */
@@ -2657,7 +2657,7 @@ INCLUDE_ASM("seg/seg_1218", cRiderAnim_onUpdateASYNC_GATEROCK);
 bool cRiderAnim::onUpdateASYNC_GATEROCK(void* x, cAnimSequence* anim, float dt)
 {
     cAnimSequence_setSubAnimTime(anim, 0,
-            anim->SubAnims[0].TotalTime * Rider->mRiderHandler->GateControl.GateAnticipate);
+            anim->SubAnims[0].TotalTime * Rider->mRiderHandler->GateAnticipate);
     if (cAnimSequence_updateWeight(anim, dt * 0.01666666753590107f) != 0) {
         cAnimSequencer_expire(x, anim);
         return true;
@@ -3754,7 +3754,7 @@ extern "C" void cRider_checkObjectCollisions(cRider* self, t4Vector* norm)
             else
                 (*(t4Vector*)&contact.Inorm) = Div_5398(flatNormal, len);
         } else if (cRider_getMotionState((char*)self) == MS_Railslide) {
-            t4Vector* up = (t4Vector*)(&self->mRiderHandler->RailslideMotion);
+            t4Vector* up = &self->mRiderHandler->RailNorm;
             if (Dot_5398((*(t4Vector*)&contact.Inorm), *up) > zero)
                 (*(t4Vector*)&contact.Inorm) = *up;
             else
@@ -4000,7 +4000,7 @@ void cRider::doObjectCollision(tInstanceRecord* obj, tCollideInfo* info, tInters
     float facing = DotV_57B8(RiderRoot.row[2], hit->Inorm);
     if (cRider_getMotionState(this) == MS_Air
         || (cRider_getMotionState(this) == MS_Wipeout
-            && mRiderHandler->WipeoutMotion.WipeoutMotionState == cWipeoutMotion::kWMS_Air)) {
+            && mRiderHandler->WipeoutMotionState == cWipeoutMotion::kWMS_Air)) {
         if (Len_57B8(mVelocity) < 833.3333740234375f) {
             float* acc = &mImpactAccum2;
             *acc = *acc + (2.5f - facing) * (hit->Inorm.z >= 0.20000000298023224f ? hit->Inorm.z : 0.20000000298023224f);
@@ -4021,8 +4021,7 @@ void cRider::doObjectCollision(tInstanceRecord* obj, tCollideInfo* info, tInters
             velScale = velScale / speed;
         ScaleEq_57B8(w, velScale);
         mVelocity = Add_57B8(w, Scale_57B8(hit->Inorm, out));
-        sVEntry<void(void*, float)>* vt = (sVEntry<void(void*, float)>*)VPTR_AT(this, sizeof(cRiderState));
-        vt[kRiderVt_vibrationBump].fn(vthis(this, vt[kRiderVt_vibrationBump]), vn);
+        vibrationBump(vn);
         if (cRiderAnimBase_getCurrentAnimID(mRiderAnim,
                 2) != kAID_IntoAir || cRiderAnimBase_getCurrentAnimFramePercent(mRiderAnim, 2) > 0.20000000298023224f) {
             mSurfaceType = 0;
@@ -4178,11 +4177,10 @@ void cRider::reactToCollision(tCollideInfo* info, int id)
             return;
         }
     }
-    sVEntry<void(void*, float)>* vt = (sVEntry<void(void*, float)>*)VPTR_AT(this, sizeof(cRiderState));
-    vt[kRiderVt_vibrationBump].fn(vthis(this, vt[kRiderVt_vibrationBump]), info->Vel);
+    vibrationBump(info->Vel);
     char* sub = (char*)&VPTR_AT(this, sizeof(cRiderState));
     if (cRider_getMotionState(this) == MS_Wipeout) {
-        if (mRiderHandler->WipeoutMotion.WipeoutMotionState == cWipeoutMotion::kWMS_Air) {
+        if (mRiderHandler->WipeoutMotionState == cWipeoutMotion::kWMS_Air) {
             sVEntry<t4Vector*(void*)>* vt2 = *(sVEntry<t4Vector*(void*)>**)sub;
             t4Vector* pos = vt2[kRiderVt_getPosition].fn(vthis(sub, vt2[kRiderVt_getPosition]));
             sVEntry<t4Vector*(void*)>* vt3 = *(sVEntry<t4Vector*(void*)>**)sub;
@@ -4190,8 +4188,8 @@ void cRider::reactToCollision(tCollideInfo* info, int id)
             cAirPredictor_startLaunchIntoAir_5D98(mAirPredictor, pos, vel, TerminalVelocity);
         }
         cRiderHandler* handler = mRiderHandler;
-        handler->WipeoutControl.IsNewImpact = 1;
-        handler->WipeoutControl.LatestImpact = mVelocity;
+        handler->IsNewImpact = 1;
+        handler->LatestImpact = mVelocity;
         return;
     }
     if (cRider_getMotionState(this) == MS_Air) {
@@ -4548,8 +4546,6 @@ extern "C" void cRider_flagEventLand(void* rider, int a, int b, int c, void* hit
 extern "C" float cRiderMetrix_evLand(void* metrix, int a, int b, int c, int d);
 extern "C" void cRider_flagEventBoostPowerUp(cRider* self, int a, float f);
 extern "C" void cRider_doRailslideModeOrientation(cRider* self);
-extern "C" void cRailslideControl_playGainFocusAnim(void*, int);
-extern "C" void cRailslideMotion_setCrookedAngle(void* p, t4Vector* n);
 extern t4Vector t4vect_Origin_6848 __asm__("t4vect_Origin");
 
 // The unit defines this later with its own vector type; bind it by asm label.
@@ -4829,7 +4825,7 @@ bool cRider::checkRailBoardCollisions()
                 cRiderAnimBase_play(mRiderAnim, kAID_TailLand, 0, -1.0f);
             cRider_setControlState_57B8(this, CS_BoardPress);
         } else {
-            cRailslideControl_playGainFocusAnim(&mRiderHandler->RailslideControl, fall);
+            mRiderHandler->playGainFocusAnim(fall);
             cRider_setControlState_57B8(this, CS_Railslide);
         }
     } else if (prev != RAIL_STYLE(this)) {
@@ -4850,7 +4846,7 @@ bool cRider::checkRailBoardCollisions()
         }
         cRider_doRailslideModeOrientation(this);
     }
-    cRailslideMotion_setCrookedAngle(&mRiderHandler->RailslideMotion, &land.Inorm);
+    mRiderHandler->setCrookedAngle(&land.Inorm);
     return true;
 }
 
@@ -5278,8 +5274,6 @@ void cRider_setMotionState_7578(void* self, int v) __asm__("cRider_setMotionStat
 
 extern "C" void cCheatFX_setCheatInput(void*, int);
 extern "C" int cOverlapList_splineIntersect_7578(void*, sVec4*, tIntersectInfo*, int, float) __asm__("cOverlapList_splineIntersect");
-extern "C" void cHandplantMotion_init(float, void*, tIntersectInfo*);
-extern "C" void cHandplantControl_init(float, void*, tIntersectInfo*, int);
 
 // PORT: PS2-only VU0 inline asm (vector times scalar, sVec4 operands).
 static inline sVec4 ScaleV_7578(const t4Vector& v, float s)
@@ -5339,7 +5333,7 @@ static inline float Kph_7578(float kph) { return kph / 3.6f; }
  */
 bool cRider::checkHandplantCollisions()
 {
-    cCheatFX_setCheatInput(&mRiderHandler->CheatFX, 2);
+    mRiderHandler->setCheatInput(2);
     if (cRider_getMotionState((char*)this) == MS_Air) {
         if (mVelocity.z < Kph_7578(-2000.0f))
             return false;
@@ -5372,8 +5366,8 @@ bool cRider::checkHandplantCollisions()
     if (Dot(hit.Inorm, mVelocity) < 0.0f)
         ScaleEq(hit.Inorm, -1.0f);
     cRider_setControlState_2(((char*)this), CS_Void);
-    cHandplantMotion_init(enterSec, &mRiderHandler->HandplantMotion, &hit);
-    cHandplantControl_init(enterSec, &mRiderHandler->HandplantControl, &hit, mRiderHandler->HandplantMotion.IsToeside);
+    mRiderHandler->cHandplantMotion::init(enterSec, &hit);
+    mRiderHandler->cHandplantControl::init(enterSec, &hit, mRiderHandler->IsToeside);
     cRider_setControlState_2(((char*)this), CS_Handplant);
     cRider_setMotionState_7578(((char*)this), MS_Handplant);
     return true;
@@ -5823,7 +5817,7 @@ void cRider::doOpponentCollision(cRider* other, t4Vector* n, int flag, float spe
     } else {
         AddEq_7E70(*(&mVelocity), imp);
         if (cRider_getMotionState((char*)this) == MS_Air || (cRider_getMotionState((char*)this) == MS_Wipeout
-            && mRiderHandler->WipeoutMotion.WipeoutMotionState == cWipeoutMotion::kWMS_Air)) {
+            && mRiderHandler->WipeoutMotionState == cWipeoutMotion::kWMS_Air)) {
             cAI_7E70* ai = (cAI_7E70*)(&VPTR_AT(this, sizeof(cRiderState)));
             t4Vector* pos = ai->GetPos();
             cAirPredictor_startLaunchIntoAir(mAirPredictor, pos, ai->GetDir(), TerminalVelocity);
@@ -5974,7 +5968,7 @@ void cRider::doBump(tCollideInfo* info, int flag)
     if (cRider_getMotionState((char*)this) != MS_Ground && cRider_getMotionState((char*)this) != MS_Railslide)
         return;
     if (cRider_getControlState_8388((char*)this) == CS_BoardPress) {
-        cBoardPressControl_forceExit(&mRiderHandler->BoardPressControl);
+        mRiderHandler->forceExit();
     } else if (cRider_getControlState_8388((char*)this) != CS_Cruise
                && cRider_getControlState_8388((char*)this) != CS_Prewind
                && cRider_getControlState_8388((char*)this) != CS_Railslide) {
@@ -6342,93 +6336,20 @@ bool cRider::isIntersecting(tInstanceRecord* instance)
 //100%
 INCLUDE_ASM("seg/seg_1218", cComputer_cComputer);
 #ifdef SKIP_ASM
-extern "C" void cRider_cRider(cRider* self);
-extern "C" void* cRiderHandler_cRiderHandler(void* self, int inChrg);
-// PORT: the unit declares cComputer_Init as (void); this caller passes self.
-extern "C" void cComputer_Init_self(void* self) __asm__("cComputer_Init");
-
-struct sVEntry_108C80 { short delta; short index; void* fn; };
-struct sVtbl9_108C80 { sVEntry_108C80 e[9]; } __attribute__((aligned(8)));
-struct sVtbl22_108C80 { sVEntry_108C80 e[22]; } __attribute__((aligned(8)));
-
-extern const sVtbl9_108C80 cComputer_cScriptObject_vtbl;
-extern char cRider_cScriptObjRider_vtbl[];
-extern const sVtbl22_108C80 cComputer_cRider_vtbl;
-extern char cComputer_vtbl[];
-
 /**
- * Constructs a computer rider: its cRiderHandler parts, the cRider virtual base and cComputer's vtables.
+ * Constructs a computer rider and runs its Init (cComputer_Init).
  *
- * In charge (both cAI callers pass 1) it points all 31 part virtual-base pointers at the cRider at +0xF50 and
- * constructs it. It then constructs cRiderHandler not in charge, installs cComputer's three cRider vtables
- * (not in charge: patched copies on its own stack) and its own vtable, sets mIsActor when @p actor is set,
- * and runs cComputer's Init (cComputer_Init).
+ * g++ 2.95 builds the cRider virtual base first when this is the complete object (both cAI callers), points the
+ * 31 parts' virtual-base pointers at it (+0xF50), runs the cRiderHandler constructor not in charge and installs
+ * cComputer's vtables (not in charge: patched copies on its own stack).
  *
- * @param inChrg  g++ in-charge flag: nonzero when this is the complete object that owns the cRider base
- * @param actor  nonzero for a podium or lodge actor (On Tour isActor)
- * @return this object
+ * @param isActor  nonzero for a podium or lodge actor (On Tour isActor): sets mIsActor
  */
-// PORT: g++ 2.95 most-derived constructor of a class deriving virtually from cRider (vbase at +0xF50,
-// vbase pointers in every subobject); the not-in-charge vtable fix-up is written out by hand.
-extern "C" char* cComputer_cComputer(cComputer* self, int inChrg, int actor)
+cComputer::cComputer(int isActor)
 {
-    if (inChrg)
-    {
-        cRider* vb = (cRider*)(&self->Rider);
-        self->RiderHandler.CheatFX.mRider = vb;
-        self->RiderHandler.PunchFX.mRider = vb;
-        self->RiderHandler.DynamicSprayFX.mRider = vb;
-        self->RiderHandler.PlayerIndicatorFX.mRider = vb;
-        self->RiderHandler.AngerFX.mRider = vb;
-        self->RiderHandler.AirStreamerFX.mRider = vb;
-        self->RiderHandler.TrickBoostFX.mRider = vb;
-        self->RiderHandler.SpeedBoostFX.mRider = vb;
-        self->RiderHandler.BoardTrailFX.mRider = vb;
-        self->RiderHandler.BoardSparkFX.mRider = vb;
-        self->RiderHandler.BoardWakeFX.mRider = vb;
-        self->RiderHandler.VoidControl.mRider = vb;
-        self->RiderHandler.UberGrindControl.mRider = vb;
-        self->RiderHandler.HandplantControl.mRider = vb;
-        self->RiderHandler.FinishLineControl.mRider = vb;
-        self->RiderHandler.ResetControl.mRider = vb;
-        self->RiderHandler.WipeoutControl.mRider = vb;
-        self->RiderHandler.RailslideControl.mRider = vb;
-        self->RiderHandler.GateControl.mRider = vb;
-        self->RiderHandler.SpinControl.mRider = vb;
-        self->RiderHandler.NaturalAirControl.mRider = vb;
-        self->RiderHandler.BumpControl.mRider = vb;
-        self->RiderHandler.PrewindControl.mRider = vb;
-        self->RiderHandler.BoardPressControl.mRider = vb;
-        self->RiderHandler.CruiseControl.mRider = vb;
-        self->RiderHandler.HandplantMotion.mRider = vb;
-        self->RiderHandler.RailslideMotion.mRider = vb;
-        self->RiderHandler.StaticMotion.mRider = vb;
-        self->RiderHandler.WipeoutMotion.mRider = vb;
-        self->RiderHandler.AirMotion.mRider = vb;
-        self->RiderHandler.GroundMotion.mRider = vb;
-        cRider_cRider(vb);
-    }
-    cRiderHandler_cRiderHandler(((char*)self), 0);
-    VPTR_AT(self->RiderHandler.GroundMotion.mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)&cComputer_cScriptObject_vtbl;
-    VPTR_AT(self->RiderHandler.GroundMotion.mRider, RIDER_SCRIPTOBJRIDER_VPTR) = (void**)cRider_cScriptObjRider_vtbl;
-    VPTR_AT(self->RiderHandler.GroundMotion.mRider, sizeof(cRiderState)) = (void**)&cComputer_cRider_vtbl;
-    if (!inChrg)
-    {
-        sVtbl9_108C80 ctorVtbl9 = cComputer_cScriptObject_vtbl;
-        VPTR_AT(self->RiderHandler.GroundMotion.mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)&ctorVtbl9;
-        char* base = (char*)self->RiderHandler.GroundMotion.mRider - 0xF50;
-        int vbOffset = ((char*)self) - base;
-        ctorVtbl9.e[1].delta = cComputer_cScriptObject_vtbl.e[1].delta + vbOffset;
-        sVtbl22_108C80 ctorVtbl22 = cComputer_cRider_vtbl;
-        VPTR_AT(self->RiderHandler.GroundMotion.mRider, sizeof(cRiderState)) = (void**)&ctorVtbl22;
-        ctorVtbl22.e[1].delta = cComputer_cRider_vtbl.e[1].delta + vbOffset;
-        ctorVtbl22.e[20].delta = cComputer_cRider_vtbl.e[20].delta + vbOffset;
-    }
-    self->RiderHandler.mVtbl = (void**)cComputer_vtbl;
-    if (actor)
-        self->RiderHandler.GroundMotion.mRider->mIsActor = 1;
-    cComputer_Init_self((char*)self);
-    return ((char*)self);
+    if (isActor)
+        mIsActor = 1;
+    Init();
 }
 #endif
 
@@ -6506,92 +6427,27 @@ extern "C" void func_00108F88(void) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1218", cComputer__cComputer);
+INCLUDE_ASM("seg/seg_1218", _$_9cComputer);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-#include "seg/seg_1218_classes.h"
 #include "replay/bxreplayframe.h"
 #include "object/being.h"
 
+// g++'s names for ~cAngerFX and ~cDynamicSprayFX, which this destructor calls: retail's dtors are still views
+// (visualfx/angerfx.cpp: no member for the +4 buffer yet; visualfx/boardwakefx.cpp: delete[] via cMemMan_free).
+__asm__("_$_8cAngerFX = cAngerFX__cAngerFX");
+__asm__("_$_15cDynamicSprayFX = cDynamicSprayFX__cDynamicSprayFX");
+
 /**
- * Destroys a computer rider (compiler-generated destructor).
+ * Destroys a computer rider; cComputer has nothing of its own to release.
  *
- * Destroys the object's parts in reverse order (calling the out-of-line destructors of the FX and wipeout-motion parts,
- * inlining the others), then the cRider virtual base (cRider__cRider) when called for the most-derived object, and
- * frees the memory (operator_delete__FPi) when the delete flag is set. It fills the destructor slot of the vtables
- * cComputer_cScriptObject_vtbl and cComputer_cRider_vtbl.
+ * g++ 2.95 destroys the cRiderHandler parts in reverse order (calling the out-of-line destructors of the FX and
+ * wipeout-motion parts, inlining the others), then the cRider virtual base when in charge (_$_6cRider), and
+ * frees the memory when deleting. It fills the destructor slot of cComputer_cScriptObject_vtbl and
+ * cComputer_cRider_vtbl.
  */
-// Compiler-generated: the composite's parts are destroyed in reverse order (the out-of-line part destructors
-// are called, the others are inlined), then the cRider virtual base when this is the most-derived object.
-// Needs -fno-rtti for this unit: the retail vtables carry no typeinfo pointer, and every level here stores
-// cRider's own 0x6D0 vtable (cRider_cScriptObjRider_vtbl), which g++ only shares between classes without RTTI.
-cRiderE_108C80::~cRiderE_108C80()
+cComputer::~cComputer()
 {
 }
-
-// PORT: the compiler names these dtors _$_<len><Class>; map them to the address-derived names.
-__asm__(".globl cComputer__cComputer\n.type cComputer__cComputer,@function\ncComputer__cComputer = _$_14cRiderE_108C80\n.size cComputer__cComputer,0x17C0\n");
-
-__asm__("_$_12cRiderVb_s12 = cRider__cRider\n"
-        "_$_15cCompPart02_s12 = cWipeoutMotion__cWipeoutMotion\n"
-        "_$_15cCompPart20_s12 = cBoardWakeFX__cBoardWakeFX\n"
-        "_$_15cCompPart21_s12 = cBoardSparkFX__cBoardSparkFX\n"
-        "_$_15cCompPart22_s12 = cBoardTrailFX__cBoardTrailFX\n"
-        "_$_15cCompPart23_s12 = cSpeedBoostFX__cSpeedBoostFX\n"
-        "_$_15cCompPart24_s12 = cTrickBoostFX__cTrickBoostFX\n"
-        "_$_15cCompPart25_s12 = cAirStreamerFX__cAirStreamerFX\n"
-        "_$_15cCompPart26_s12 = cAngerFX__cAngerFX\n"
-        "_$_15cCompPart27_s12 = cPlayerIndicatorFX__cPlayerIndicatorFX\n"
-        "_$_15cCompPart28_s12 = cDynamicSprayFX__cDynamicSprayFX\n"
-        "_$_15cCompPart29_s12 = cPunchFX__cPunchFX\n"
-        "_$_15cCompPart30_s12 = cCheatFX__cCheatFX\n");
-
-// PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$14cRiderE_108C80 = cComputer_vtbl\n"
-        "_vt$14cRiderE_108C80$13cRiderVbC_s12 = cComputer_cScriptObject_vtbl\n"
-        "_vt$14cRiderE_108C80$12cRiderVb_s12 = cComputer_cRider_vtbl\n"
-        "_vt$9cComp_s12 = cRiderHandler_vtbl\n"
-        "_vt$9cComp_s12$13cRiderVbC_s12 = cRiderHandler_cScriptObject_vtbl\n"
-        "_vt$14cRiderVbB0_s12 = cRider_cScriptObjRider_vtbl\n"
-        "_vt$9cComp_s12$12cRiderVb_s12 = cRiderHandler_cRider_vtbl\n"
-        "_vt$15cCompPart19_s12$13cRiderVbC_s12 = cVoidControl_cScriptObject_vtbl\n"
-        "_vt$15cCompPart19_s12$12cRiderVb_s12 = cVoidControl_cRider_vtbl\n"
-        "_vt$15cCompPart18_s12$13cRiderVbC_s12 = cUberGrindControl_cScriptObject_vtbl\n"
-        "_vt$15cCompPart18_s12$12cRiderVb_s12 = cUberGrindControl_cRider_vtbl\n"
-        "_vt$15cCompPart17_s12$13cRiderVbC_s12 = cHandplantControl_cScriptObject_vtbl\n"
-        "_vt$15cCompPart17_s12$12cRiderVb_s12 = cHandplantControl_cRider_vtbl\n"
-        "_vt$15cCompPart16_s12$13cRiderVbC_s12 = cFinishLineControl_cScriptObject_vtbl\n"
-        "_vt$15cCompPart16_s12$12cRiderVb_s12 = cFinishLineControl_cRider_vtbl\n"
-        "_vt$15cCompPart15_s12$13cRiderVbC_s12 = cResetControl_cScriptObject_vtbl\n"
-        "_vt$15cCompPart15_s12$12cRiderVb_s12 = cResetControl_cRider_vtbl\n"
-        "_vt$15cCompPart14_s12$13cRiderVbC_s12 = cWipeoutControl_cScriptObject_vtbl\n"
-        "_vt$15cCompPart14_s12$12cRiderVb_s12 = cWipeoutControl_cRider_vtbl\n"
-        "_vt$15cCompPart13_s12$13cRiderVbC_s12 = cRailslideControl_cScriptObject_vtbl\n"
-        "_vt$15cCompPart13_s12$12cRiderVb_s12 = cRailslideControl_cRider_vtbl\n"
-        "_vt$15cCompPart12_s12$13cRiderVbC_s12 = cGateControl_cScriptObject_vtbl\n"
-        "_vt$15cCompPart12_s12$12cRiderVb_s12 = cGateControl_cRider_vtbl\n"
-        "_vt$15cCompPart11_s12$13cRiderVbC_s12 = cSpinControl_cScriptObject_vtbl\n"
-        "_vt$15cCompPart11_s12$12cRiderVb_s12 = cSpinControl_cRider_vtbl\n"
-        "_vt$15cCompPart10_s12$13cRiderVbC_s12 = cNaturalAirControl_cScriptObject_vtbl\n"
-        "_vt$15cCompPart10_s12$12cRiderVb_s12 = cNaturalAirControl_cRider_vtbl\n"
-        "_vt$15cCompPart09_s12$13cRiderVbC_s12 = cBumpControl_cScriptObject_vtbl\n"
-        "_vt$15cCompPart09_s12$12cRiderVb_s12 = cBumpControl_cRider_vtbl\n"
-        "_vt$15cCompPart08_s12$13cRiderVbC_s12 = cPrewindControl_cScriptObject_vtbl\n"
-        "_vt$15cCompPart08_s12$12cRiderVb_s12 = cPrewindControl_cRider_vtbl\n"
-        "_vt$15cCompPart07_s12$13cRiderVbC_s12 = cBoardPressControl_cScriptObject_vtbl\n"
-        "_vt$15cCompPart07_s12$12cRiderVb_s12 = cBoardPressControl_cRider_vtbl\n"
-        "_vt$15cCompPart06_s12$13cRiderVbC_s12 = cCruiseControl_cScriptObject_vtbl\n"
-        "_vt$15cCompPart06_s12$12cRiderVb_s12 = cCruiseControl_cRider_vtbl\n"
-        "_vt$15cCompPart05_s12$13cRiderVbC_s12 = cHandplantMotion_cScriptObject_vtbl\n"
-        "_vt$15cCompPart05_s12$12cRiderVb_s12 = cHandplantMotion_cRider_vtbl\n"
-        "_vt$15cCompPart04_s12$13cRiderVbC_s12 = cRailslideMotion_cScriptObject_vtbl\n"
-        "_vt$15cCompPart04_s12$12cRiderVb_s12 = cRailslideMotion_cRider_vtbl\n"
-        "_vt$15cCompPart03_s12$13cRiderVbC_s12 = cStaticMotion_cScriptObject_vtbl\n"
-        "_vt$15cCompPart03_s12$12cRiderVb_s12 = cStaticMotion_cRider_vtbl\n"
-        "_vt$15cCompPart01_s12$13cRiderVbC_s12 = cAirMotion_cScriptObject_vtbl\n"
-        "_vt$15cCompPart01_s12$12cRiderVb_s12 = cAirMotion_cRider_vtbl\n"
-        "_vt$15cCompPart00_s12$13cRiderVbC_s12 = cGroundMotion_cScriptObject_vtbl\n"
-        "_vt$15cCompPart00_s12$12cRiderVb_s12 = cGroundMotion_cRider_vtbl\n");
 #endif
 
 //100%
@@ -6627,8 +6483,8 @@ extern "C" void cComputer_getBoardPressCmd(cComputer* self, tBoardPressCmd* cmd)
 void cComputer::getControlCmd(tControlCmd* _cmd)
 {
     MEM_fill(_cmd, 0, 8);
-    cRider_updateTimeWarp(RiderHandler.GroundMotion.mRider, cComputer_setupWarp((char*)this));
-    int state = cRider_getControlState_A768(RiderHandler.GroundMotion.mRider);
+    updateTimeWarp(cComputer_setupWarp((char*)this));
+    int state = cRider_getControlState_A768(static_cast<cRider*>(this));
     switch (state) {
     case CS_Cruise:
         cComputer_getCruiseCmd_A768(this, &_cmd->CruiseCmd);
@@ -6841,16 +6697,16 @@ static inline t4Vector Scale_AA70(const t4Vector& v, float s)
 void cComputer::getPrewindCmd(tPrewindCmd* cmd)
 {
     sRec_AA70 buf[12];
-    cRider* rider = RiderHandler.GroundMotion.mRider;
+    cRider* rider = this;
     cTrack_AA70* trk = (cTrack_AA70*)rider->AIPath;
     int n = trk->Query(buf, 12, rider->PrevPathParam, rider->PathParam + 50.0f);
     const int kNoJumpEvent = -1; // sel: no jump event in range
     int sel = kNoJumpEvent;
-    if (Len_AA70(RiderHandler.GroundMotion.mRider->mVelocity) < mDesiredSpeed - 138.88890075683594f)
+    if (Len_AA70(mVelocity) < mDesiredSpeed - 138.88890075683594f)
         cmd->BoostHeld = 1;
     if (mToPipe) {
         t4Vector jumpSpan = Sub_AA70(mEndJumpPos, mStartJumpPos);
-        t4Vector fromJumpStart = Sub_AA70(RiderHandler.GroundMotion.mRider->mPosition,
+        t4Vector fromJumpStart = Sub_AA70(mPosition,
                 mStartJumpPos);
         if (Len_AA70(fromJumpStart) < Len_AA70(jumpSpan) - 50.0f)
             cmd->JumpHeld = 1;
@@ -6865,7 +6721,7 @@ void cComputer::getPrewindCmd(tPrewindCmd* cmd)
     }
     float* ctl = (float*)(&mDesiredSpeed);
     if (sel != kNoJumpEvent) {
-        cRider* riderBytes = RiderHandler.GroundMotion.mRider;
+        cRider* riderBytes = this;
         t4Vector half = Sub_AA70(riderBytes->PathPos, riderBytes->mPosition);
         half = Scale_AA70(half, 0.5f);
         t4Vector pos = cPath_getPathPos_AA70(trk, 0, buf[sel].b);
@@ -6923,7 +6779,7 @@ void cComputer::getBoardPressCmd(tBoardPressCmd* cmd)
     }
     if (pressMarkerFound) {
         cmd->BoardPress = (int)(pressDir * 31.0f);
-        t4Vector sideAxis = RiderHandler.GroundMotion.mRider->mMatrix.row[0];
+        t4Vector sideAxis = mMatrix.row[0];
         float z = sideAxis.z + sideAxis.z;
         float y = clamp_AD78(z, -1.0f, 1.0f);
         if (vAbs_AD78(y) > 0.1f)
@@ -7000,19 +6856,19 @@ void cComputer::getRailslideCmd(tRailslideCmd* cmd)
         cComputer_setupPrewindState_AED8(((char*)this), isSpin, isFlip, toRail, toPipe);
         return;
     }
-    t4Vector sideAxis = RiderHandler.GroundMotion.mRider->mMatrix.row[0];
+    t4Vector sideAxis = mMatrix.row[0];
     float z = sideAxis.z + sideAxis.z;
     float y = clamp_AED8(z, -1.0f, 1.0f);
     if (vAbs_AED8(y) > 0.1f)
         cmd->RailBalance = (int)(y * 31.0f);
-    cRider* rider = RiderHandler.GroundMotion.mRider;
+    cRider* rider = this;
     if ((unsigned int)(rider->RailslideMode - kRSM_FS) >= 2 &&
         cRiderAnimBase_getCurrentAnimCategory(rider->mRiderAnim, 2) != kANCAT_RailSpin) {
         float spinSign = (mSpinAxis < 0.0f) ? 1.0f : -1.0f;
         cmd->RailSpin = (int)(spinSign * 31.0f);
     }
     int speedMarkerFound = checkForSpeedZone((float*)(&mDesiredSpeed), &ok);
-    float len = vLen_AED8(RiderHandler.GroundMotion.mRider->mVelocity);
+    float len = vLen_AED8(mVelocity);
     if (speedMarkerFound && ok && len < mDesiredSpeed - 138.88890075683594f)
         *(unsigned int*)cmd |= 0x10000;
 }
@@ -7021,8 +6877,6 @@ void cComputer::getRailslideCmd(tRailslideCmd* cmd)
 //100%
 INCLUDE_ASM("seg/seg_1218", cComputer_setupEndSpin);
 #ifdef SKIP_ASM
-extern "C" void cSpinControl_predictSpinSec(void*, float*, float*);
-extern "C" void cSpinControl_predictFlipSec(void*, float*, float*);
 
 /**
  * Stops the AI's spin and flip inputs in time to land, using the spin control's time predictions.
@@ -7037,8 +6891,8 @@ extern "C" void cSpinControl_predictFlipSec(void*, float*, float*);
 void cComputer::setupEndSpin(float airTime)
 {
     float spinCur, spinNext, flipCur, flipNext;
-    cSpinControl_predictSpinSec(&RiderHandler.GroundMotion.mRider->mRiderHandler->SpinControl, &spinCur, &spinNext);
-    cSpinControl_predictFlipSec(&RiderHandler.GroundMotion.mRider->mRiderHandler->SpinControl, &flipCur, &flipNext);
+    mRiderHandler->predictSpinSec(&spinCur, &spinNext);
+    mRiderHandler->predictFlipSec(&flipCur, &flipNext);
     int stop = 0;
     if (mToRail && airTime < 1.0f)
         stop = 1;
@@ -7102,7 +6956,7 @@ extern "C" int cComputer_chooseGrabMain(char*, float);
 // so jump2 only deletes the branch after sched2 and the compare loads stay.
 int cComputer::getSpinCmd(tSpinCmd* cmd)
 {
-    cAirPredictor* obj = RiderHandler.GroundMotion.mRider->mAirPredictor;
+    cAirPredictor* obj = mAirPredictor;
     int simState = obj->SimState;
     int ok = 0;
     if (simState == cAirPredictor::kSS_SimDone || simState == cAirPredictor::kSS_SimCheckObjectsDone)
@@ -7111,15 +6965,15 @@ int cComputer::getSpinCmd(tSpinCmd* cmd)
     if (ok) {
         gap = obj->TotalAirTime - obj->CurAirTime;
         if (gap > 15.0f)
-            (RiderHandler.GroundMotion.mRider->mEndOfTheWorldTimer)++;
+            (mEndOfTheWorldTimer)++;
         else
-            RiderHandler.GroundMotion.mRider->mEndOfTheWorldTimer = 0;
+            mEndOfTheWorldTimer = 0;
     } else {
         gap = 100.0f;
-        RiderHandler.GroundMotion.mRider->mEndOfTheWorldTimer = 0;
+        mEndOfTheWorldTimer = 0;
     }
-    if (RiderHandler.GroundMotion.mRider->mEndOfTheWorldTimer >= 31) {
-        RiderHandler.GroundMotion.mRider->mEndOfTheWorldTimer = 0;
+    if (mEndOfTheWorldTimer >= 31) {
+        mEndOfTheWorldTimer = 0;
         cmd->Reset = 1;
     } else {
         if (mIsGonnaMessUp == 0) {
@@ -7129,8 +6983,8 @@ int cComputer::getSpinCmd(tSpinCmd* cmd)
             if (mIsNaturalAir) {
                 mGrabEndTime = gap;
                 mIsNaturalAir = 0;
-            } else if (mGrabID == kNoGrab && gap > 0.5f && gap < mGrabEndTime &&
-                       cRiderAnimBase_getCurrentAnimCategory(RiderHandler.GroundMotion.mRider->mRiderAnim, 2)
+            } else if (mGrabID == cComputerState::kNoGrab && gap > 0.5f && gap < mGrabEndTime &&
+                       cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 2)
                            != kANCAT_Uber) {
                 mGrabID = cComputer_chooseGrabMain(((char*)this), gap);
             } else {
@@ -7139,15 +6993,15 @@ int cComputer::getSpinCmd(tSpinCmd* cmd)
                     stop = 1;
                 if (stop) {
                     mIsTweak = 0;
-                    mGrabID = kNoGrab;
+                    mGrabID = cComputerState::kNoGrab;
                 } else if (gap <= mHoldToLandTime + 0.30000001192092896f ||
                            (mGrabStartTime - gap > 2.0f && mIsUber == 0)) {
                     mIsTweak = 0;
-                    mGrabID = kNoGrab;
+                    mGrabID = cComputerState::kNoGrab;
                     mIsUber = 0;
                 }
             }
-        } else if (mFlipAxis == 0.0f && mGrabID == kNoGrab) {
+        } else if (mFlipAxis == 0.0f && mGrabID == cComputerState::kNoGrab) {
             mGrabID = (unsigned int)AIrand() % 15;
             if (AIrand() & 1)
                 mIsTweak = 1;
@@ -7164,7 +7018,7 @@ int cComputer::getSpinCmd(tSpinCmd* cmd)
             cmd->Tweak = 0;
         if (mToRail == true)
             SetW12_B250(cmd, -0x1F);
-        if (mGrabID == kNoGrab)
+        if (mGrabID == cComputerState::kNoGrab)
             return -1;
     }
 }
@@ -7185,13 +7039,13 @@ extern "C" float cComputer_calcTurn_B590(void*, t4Vector*) __asm__("cComputer_ca
  * Takes the air time from the air predictor (0 without a landing), sets mIsNaturalAir and clears mIsGonnaMessUp,
  * mToRail and the grab. Over 1 s it spins in a random direction and over 3 s it also flips (either sets mIsSpinTrick).
  * Under 0.5 s with neither it steers at the path target (bits 24-29, negated calcTurn). Byte 2 gets mGrabID, which is
- * always kNoGrab here.
+ * always cComputerState::kNoGrab here.
  *
  * @param cmd  the natural-air command (On Tour tNaturalAirCmd)
  */
 void cComputer::getNaturalAirCmd(tNaturalAirCmd* cmd)
 {
-    cAirPredictor* airPredictor = RiderHandler.GroundMotion.mRider->mAirPredictor;
+    cAirPredictor* airPredictor = mAirPredictor;
     int st = airPredictor->SimState;
     int ok = 0;
     if (st == cAirPredictor::kSS_SimDone || st == cAirPredictor::kSS_SimCheckObjectsDone)
@@ -7205,7 +7059,7 @@ void cComputer::getNaturalAirCmd(tNaturalAirCmd* cmd)
     mIsGonnaMessUp = 0;
     mIsNaturalAir = 1;
     mToRail = 0;
-    mGrabID = kNoGrab;
+    mGrabID = cComputerState::kNoGrab;
     if (airTimeLeft > 1.0f) {
         mIsSpinTrick = 1;
         mSpinAxis = 1.0f;
@@ -7226,7 +7080,7 @@ void cComputer::getNaturalAirCmd(tNaturalAirCmd* cmd)
         t4Vector targetPos;
         cComputer_calculateTargetPos_B590(&targetPos, ((char*)this));
         cmd->CruiseTurn = (int)(-cComputer_calcTurn_B590(((char*)this), &targetPos) * 31.0f);
-        mGrabID = kNoGrab;
+        mGrabID = cComputerState::kNoGrab;
     }
     cmd->GrabID = mGrabID;
 }
@@ -7269,12 +7123,12 @@ void cComputer::getGateCmd(tGateCmd* cmd)
 {
     float framesLeft = 180.0f - (float)AITick();
     float th = 33.0f;
-    th -= (float)((RiderHandler.GroundMotion.mRider->getAIIndex() - 1) * 10);
-    if (framesLeft < th && RiderHandler.GroundMotion.mRider->getAIIndex() < 4) {
+    th -= (float)((getAIIndex() - 1) * 10);
+    if (framesLeft < th && getAIIndex() < 4) {
         cmd->Anticipate = 0x1F;
         return;
     }
-    if (framesLeft < 72.0f && RiderHandler.GroundMotion.mRider->getAIIndex() < 3) {
+    if (framesLeft < 72.0f && getAIIndex() < 3) {
         cmd->Anticipate = -0x1F;
         return;
     }
@@ -7315,7 +7169,7 @@ extern "C" t4Vector cPath_getPathPos(cAIPath*, int, float);
 bool cComputer::checkForJumpEvent(float* approachSpeed, int* below, int* toPipe, int* toRail, int* isSpin, int* isFlip)
 {
     tPathEventNode buf[12];
-    cRider* rider = RiderHandler.GroundMotion.mRider;
+    cRider* rider = this;
     cAIPath* trk = rider->AIPath;
     sVEntry<int(void*, tPathEventNode*, int, float, float)>* vt =
         (sVEntry<int(void*, tPathEventNode*, int, float, float)>*)trk->mVtbl;
@@ -7328,7 +7182,7 @@ bool cComputer::checkForJumpEvent(float* approachSpeed, int* below, int* toPipe,
             *toRail = (fl >> 2) & 1;
             *isSpin = (fl >> 1) & 1;
             *isFlip = fl & 1;
-            *below = (buf[i].ParamStart <= RiderHandler.GroundMotion.mRider->PathParam) ? 1 : 0;
+            *below = (buf[i].ParamStart <= PathParam) ? 1 : 0;
             *(&mStartJumpPos) = cPath_getPathPos(trk, 0, buf[i].ParamStart);
             *(&mEndJumpPos) = cPath_getPathPos(trk, 0, buf[i].ParamEnd);
             return true;
@@ -7356,7 +7210,7 @@ struct sHit_BB18 { int type; int val; float lim; int d; };
 bool cComputer::checkForSpeedZone(float* out, int* ok)
 {
     sHit_BB18 buf[12];
-    cRider* rider = RiderHandler.GroundMotion.mRider;
+    cRider* rider = this;
     cAIPath* track = rider->AIPath;
     sVEntry<int(void*, sHit_BB18*, int, float, float)>* vt =
         (sVEntry<int(void*, sHit_BB18*, int, float, float)>*)track->mVtbl;
@@ -7364,7 +7218,7 @@ bool cComputer::checkForSpeedZone(float* out, int* ok)
     for (int i = 0; i < n; i++) {
         if (buf[i].type == PE_SpeedZone) {
             *out = (float)buf[i].val * 27.777780532836914f;
-            *ok = buf[i].lim <= RiderHandler.GroundMotion.mRider->PathParam;
+            *ok = buf[i].lim <= PathParam;
             return true;
         }
     }
@@ -7389,7 +7243,7 @@ struct sHit_BBF8 { int type; int val; int d[2]; };
 bool cComputer::checkForBoardPress(int* out)
 {
     sHit_BBF8 buf[12];
-    cRider* rider = RiderHandler.GroundMotion.mRider;
+    cRider* rider = this;
     cAIPath* track = rider->AIPath;
     sVEntry<int(void*, sHit_BBF8*, int, float, float)>* vt =
         (sVEntry<int(void*, sHit_BBF8*, int, float, float)>*)track->mVtbl;
@@ -7420,7 +7274,7 @@ struct sHit_BC98 { int type; int d[3]; };
 bool cComputer::checkForRail()
 {
     sHit_BC98 buf[12];
-    cRider* rider = RiderHandler.GroundMotion.mRider;
+    cRider* rider = this;
     cAIPath* track = rider->AIPath;
     sVEntry<int(void*, sHit_BC98*, int, float, float)>* vt =
         (sVEntry<int(void*, sHit_BC98*, int, float, float)>*)track->mVtbl;
@@ -7526,24 +7380,26 @@ bool cComputer::checkForTargets(int* isAttack)
     const float kAIMaxTargetDist = 700.0f;
     const float kAIMaxPathWanderDist = 600.0f;
     if (mTargetID >= 0) {
-        if (((sRiderT_BD10*)RiderHandler.GroundMotion.mRider)->targets[mTargetID].dist > kAIMaxTargetDist * 1.5f
-            || ((sRiderT_BD10*)RiderHandler.GroundMotion.mRider)->pathDist > kAIMaxPathWanderDist)
+        if (((sRiderT_BD10*)static_cast<cRider*>(this))->targets[mTargetID].dist > kAIMaxTargetDist * 1.5f
+            || ((sRiderT_BD10*)static_cast<cRider*>(this))->pathDist > kAIMaxPathWanderDist)
             mTargetID = kNoTarget;
     }
-    if (mTargetID < 0 && ((sRiderT_BD10*)RiderHandler.GroundMotion.mRider)->pathDist < kAIMaxPathWanderDist * 0.9f
+    if (mTargetID < 0 && ((sRiderT_BD10*)static_cast<cRider*>(this))->pathDist < kAIMaxPathWanderDist * 0.9f
         && AITick() % 12 == 0) {
         float bestScore = 10000000000.0f;
         float aScore;
         int shouldAttack;
         int i;
         for (i = 0; i < 6; i++) {
-            if (((sRiderT_BD10*)RiderHandler.GroundMotion.mRider)->targets[i].active == 0)
+            if (((sRiderT_BD10*)static_cast<cRider*>(this))->targets[i].active == 0)
                 continue;
-            aScore = ((sRiderT_BD10*)RiderHandler.GroundMotion.mRider)->targets[i].dist;
+            aScore = ((sRiderT_BD10*)static_cast<cRider*>(this))->targets[i].dist;
             if (aScore > kAIMaxTargetDist)
                 continue;
             shouldAttack = cComputer_checkForAttack(((char*)this), i);
-            float del = ((sRiderT_BD10*)RiderHandler.GroundMotion.mRider)->targets[i].angle - Atan2_BD10(Fwd_BD10((sRiderT_BD10*)RiderHandler.GroundMotion.mRider).y, Fwd_BD10((sRiderT_BD10*)RiderHandler.GroundMotion.mRider).x);
+            float del = ((sRiderT_BD10*)static_cast<cRider*>(this))->targets[i].angle -
+                        Atan2_BD10(Fwd_BD10((sRiderT_BD10*)static_cast<cRider*>(this)).y,
+                                   Fwd_BD10((sRiderT_BD10*)static_cast<cRider*>(this)).x);
             float cosDelta = fCos(del - Floor_BD10(del * 0.15915493667125702f + 0.5f) * 6.2831854820251465f);
             if (shouldAttack)
                 aScore *= Abs_BD10(cosDelta) + 1.0f;
@@ -7644,7 +7500,7 @@ static inline float vLen_C0A8(const t4Vector& v)
 void cComputer::setupCrouch(void* cmd)
 {
     tCruiseCmd* crouchCmd = (tCruiseCmd*)cmd;
-    float len = vLen_C0A8(RiderHandler.GroundMotion.mRider->mVelocity);
+    float len = vLen_C0A8(mVelocity);
     float pressAmount = 0.97f;
     if (len < 833.3334350585938f)
         pressAmount = 1.0f;
@@ -7686,7 +7542,7 @@ static inline float vLen_C140(const t4Vector& v)
 void cComputer::setupRecklessCrouch(void* cmd)
 {
     tCruiseCmd* crouchCmd = (tCruiseCmd*)cmd;
-    float len = vLen_C140(*(&RiderHandler.GroundMotion.mRider->mVelocity));
+    float len = vLen_C140(*(&mVelocity));
     float pressAmount = 0.97f;
     if (len < 833.3334350585938f)
         pressAmount = 1.0f;
@@ -7728,7 +7584,7 @@ extern "C" int cBENewRaceInterface_getLocationID(void* iface);
  */
 bool cComputer::shouldRiderUber()
 {
-    if ((unsigned int)RiderHandler.GroundMotion.mRider->mUberFlags & 1) {
+    if ((unsigned int)mUberFlags & 1) {
         if (cBENewRaceInterface_getLocationID(cBE_getInterface_C258(cBE_getBE(), 0)) != 0xE) {
             unsigned int roll = AIrand();
             float thr = mTrickDifficulty * 100.0f;

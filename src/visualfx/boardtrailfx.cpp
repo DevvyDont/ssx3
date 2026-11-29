@@ -16,30 +16,14 @@
 //100%
 INCLUDE_ASM("visualfx/boardtrailfx", cBoardTrailFX_initialize);
 #ifdef SKIP_ASM
-extern "C" void* cRider_cRider(void* self);
 extern "C" void MEM_fill(void* p, int c, int n);
 struct cBoardTrailFX_reset_sTrail;
 extern "C" void cBoardTrailFX_reset(cBoardTrailFX* self);
-extern char cRider_cScriptObjRider_vtbl[];
 extern char str_BoardTrailVertices[];
 
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
-struct sBTVtEnt {
-    short delta;
-    short index;
-    void* fn;
-};
-struct sBTVt9 {
-    sBTVtEnt e[9];
-} __attribute__((aligned(8)));
-struct sBTVt22 {
-    sBTVtEnt e[22];
-} __attribute__((aligned(8)));
-
-extern const sBTVt9 cBoardTrailFX_cScriptObject_vtbl;
-extern const sBTVt22 cBoardTrailFX_cRider_vtbl;
 
 struct sBTTrailVtx {
     float v[12];
@@ -48,40 +32,14 @@ struct sBTTrailVtx {
 
 
 /**
- * Constructs a board trail effect; despite its name, this is cBoardTrailFX's constructor.
+ * Constructs a board trail effect (retail label cBoardTrailFX_initialize).
  *
- * As g++ 2.95 does for a class with a virtual base (cRider at +0xF0): with inChrg it also builds the cRider
- * base, and it stores the three rider vtables (on stack copies with fixed deltas when not in charge). Then
+ * In a complete object the cRider virtual base (at +0xF0) is built first. Then it
  * clears 48 ids to -1, allocates the 324 trail vertices ("BoardTrailVertices", 6 strips of 54), zeroes them
  * and resets the trail.
- *
- * @param inChrg  g++ in-charge flag: nonzero when this is the most-derived object and must build cRider
- * @return self
  */
-// PORT: hand-written form of g++ 2.95's constructor for a class with a virtual base
-// (cRider at +0xF0): vtable copies with delta fixups when not in charge.
-void* cBoardTrailFX::initialize(int inChrg)
+cBoardTrailFX::cBoardTrailFX()
 {
-    if (inChrg) {
-        (*(char**)&mRider) = (char*)this + 0xF0;
-        cRider_cRider((char*)this + 0xF0);
-    }
-    VPTR_AT(mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)(&cBoardTrailFX_cScriptObject_vtbl);
-    VPTR_AT(mRider, RIDER_SCRIPTOBJRIDER_VPTR) = (void**)cRider_cScriptObjRider_vtbl;
-    VPTR_AT(mRider, sizeof(cRiderState)) = (void**)&cBoardTrailFX_cRider_vtbl;
-    if (inChrg == 0) {
-        int vc;
-        sBTVt9 vtbl1 = cBoardTrailFX_cScriptObject_vtbl;
-        VPTR_AT(mRider, RIDER_SCRIPTOBJECT_VPTR) = (void**)&vtbl1;
-        {
-            char* vbo = ((char*)mRider) - 0xF0;
-            vc = (char*)this - vbo;
-        }
-        vtbl1.e[1].delta = cBoardTrailFX_cScriptObject_vtbl.e[1].delta + vc;
-        sBTVt22 vtbl2 = cBoardTrailFX_cRider_vtbl;
-        VPTR_AT(mRider, sizeof(cRiderState)) = (void**)&vtbl2;
-        vtbl2.e[1].delta = cBoardTrailFX_cRider_vtbl.e[1].delta + vc;
-    }
     CurSliceCap = 0;
     short neg = -1;
     int i;
@@ -96,34 +54,23 @@ void* cBoardTrailFX::initialize(int inChrg)
     BufId = 0;
     MEM_fill(((sBTTrailVtx*)BufVerts[0]), 0, 15552);
     reset();
-    return this;
 }
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/boardtrailfx", cBoardTrailFX__cBoardTrailFX);
+INCLUDE_ASM("visualfx/boardtrailfx", _$_13cBoardTrailFX);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-#include "visualfx/boardtrailfx_classes.h"
+void cMemMan_free(void* p);
 
 /**
- * Destroys a board trail effect, freeing its trail vertex buffer (+0x10).
- *
- * g++ adds the virtual-base vtable fix-ups and the delete.
+ * Destroys a board trail effect, freeing its trail vertex buffer (BufVerts[0]).
  */
-cVbDtor002E83F0::~cVbDtor002E83F0()
+cBoardTrailFX::~cBoardTrailFX()
 {
-    if (m10 != 0) cMemMan_free(m10);
+    if (BufVerts[0] != 0) cMemMan_free(BufVerts[0]);
 }
 
-// PORT: the compiler names this dtor _$_15cVbDtor002E83F0; expose it under the address-derived name.
-__asm__(".globl cBoardTrailFX__cBoardTrailFX\n.type cBoardTrailFX__cBoardTrailFX,@function\ncBoardTrailFX__cBoardTrailFX = _$_15cVbDtor002E83F0\n.size cBoardTrailFX__cBoardTrailFX,0x170\n");
-
-// PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor002E83F0$13cRiderVbC_btf = cBoardTrailFX_cScriptObject_vtbl\n"
-        "_vt$15cVbDtor002E83F0$14cRiderVbBC_btf = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor002E83F0$12cRiderVb_btf = cBoardTrailFX_cRider_vtbl\n"
-        "_$_12cRiderVb_btf = cRider__cRider\n");
 #endif
 
 //100%
@@ -247,17 +194,17 @@ bool cBoardTrailFX::shouldSample(float dirDot)
         DelaySampling--;
         return false;
     }
-    t4Vector dist = btSub_86F0(mRider->mGroundContactPoint, (*(&LastCen)));
+    t4Vector dist = btSub_86F0(mGroundContactPoint, (*(&LastCen)));
     float maxLen = 110.0f;
     float len = btLength_86F0(dist);
-    if (boardTrailCanDraw_86F0(((char*)mRider))) {
+    if (boardTrailCanDraw_86F0(((char*)static_cast<cRider*>(this)))) {
         maxLen = 30.0f;
     }
     if (State == eBTSLand || maxLen <= len || dirDot < 0.999f) {
         if (State == eBTSLand) {
             DelaySampling = 2;
         }
-        (*(&LastCen)) = mRider->mGroundContactPoint;
+        (*(&LastCen)) = mGroundContactPoint;
         return true;
     }
     return false;
@@ -300,22 +247,22 @@ static inline int boardTrailCanDraw(cRider* r)
  */
 bool cBoardTrailFX::shouldPlow()
 {
-    if (cRider_getMotionState(mRider) == MS_Wipeout) {
-        if (mRider->mRiderHandler->WipeoutMotion.WipeoutMotionState != 0) {
+    if (cRider_getMotionState(static_cast<cRider*>(this)) == MS_Wipeout) {
+        if (mRiderHandler->WipeoutMotionState != 0) {
             return false;
         }
-    } else if (cRider_getMotionState(mRider) != MS_Ground) {
-        if (!boardTrailCanDraw(mRider)) return false;
-        if (mRider->mOnGroundNIS == 0) return false;
+    } else if (cRider_getMotionState(static_cast<cRider*>(this)) != MS_Ground) {
+        if (!boardTrailCanDraw(this)) return false;
+        if (mOnGroundNIS == 0) return false;
     }
-    if (cRiderAnimBase_getCurrentAnimID(mRider->mRiderAnim, 2) == kAID_GetGoing) {
-        if (tEventFlags_isSet1(&cRiderAnimBase_getCurrentAnimSequence(mRider->mRiderAnim, 2)->Events, 0)) {
-            if (!tEventFlags_isSet1(&cRiderAnimBase_getCurrentAnimSequence(mRider->mRiderAnim, 2)->Events, 1)) {
+    if (cRiderAnimBase_getCurrentAnimID(mRiderAnim, 2) == kAID_GetGoing) {
+        if (tEventFlags_isSet1(&cRiderAnimBase_getCurrentAnimSequence(mRiderAnim, 2)->Events, 0)) {
+            if (!tEventFlags_isSet1(&cRiderAnimBase_getCurrentAnimSequence(mRiderAnim, 2)->Events, 1)) {
                 return false;
             }
         }
     }
-    switch (mRider->mSurfaceType) {
+    switch (mSurfaceType) {
     case eST_Snow_Loose:
         CurDepth = cBoardTrail_m_LooseDepthScale;
         return true;
@@ -907,19 +854,6 @@ struct sRenderCtx_A480 {
     sMtxEntry_A480* top;
 };
 
-class cBoardTrailFX_render_cObj {
-public:
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual int isComputer();
-};
-
 static inline void push_A480(sRenderCtx_A480* ctx)
 {
     ctx->top[1] = ctx->top[0];
@@ -943,8 +877,7 @@ void cBoardTrailFX::render()
         return;
     }
     if (cRenderToggles_m_DisableAIBoardTrail != 0) {
-        cBoardTrailFX_render_cObj* being = (cBoardTrailFX_render_cObj*)&VPTR_AT(mRider, sizeof(cRiderState));
-        if (being->isComputer() != 0) {
+        if (isComputer()) {
             return;
         }
     }
@@ -1289,54 +1222,45 @@ void cCutSceneTransitionMan::FindTVParameters()
 INCLUDE_ASM("visualfx/boardtrailfx", cTrickBoostFX_cTrickBoostFX);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-#include "visualfx/boardtrailfx_classes.h"
+
+// Compile helper: EA's t4Vector has an empty default constructor ([O] On Tour), which g++ runs over a member array
+// as an empty loop; the fork's t4Vector is a plain struct, so the constructor runs that loop through this.
+struct sTrickBoostFXVec {
+    float v[4];
+    sTrickBoostFXVec() {}
+};
+
+// mPositionBuffer as the constructor builds it: three board quads of four corners.
+struct sTrickBoostFXBuffer {
+    sTrickBoostFXVec corner[3][4];
+    void* operator new(unsigned int, void* p) { return p; }
+};
 
 /**
  * Constructs a trick boost effect and clears its ring of boost quads.
  *
- * Calls cTrickBoostFX_reset__FPv, which zeroes the count and cursor; g++ adds the cRider
- * virtual-base set-up.
+ * Calls reset (cTrickBoostFX_reset__FPv), which zeroes the count and cursor. In a complete object the cRider
+ * virtual base (at +0x110) is built first.
  */
-cBtf_2EAAE0::cBtf_2EAAE0()
+cTrickBoostFX::cTrickBoostFX()
 {
-    cTrickBoostFX_reset_AAE0(this);
+    new (mPositionBuffer) sTrickBoostFXBuffer;
+    reset();
 }
-
-// PORT: cRiderVb_btf stands in for cRider; its constructor is the retail cRider_cRider.
-__asm__("__12cRiderVb_btf = cRider_cRider\n");
-
-// PORT: the compiler names this ctor __11cBtf_2EAAE0i; expose it under the address-derived name.
-__asm__(".globl cTrickBoostFX_cTrickBoostFX\n.type cTrickBoostFX_cTrickBoostFX,@function\ncTrickBoostFX_cTrickBoostFX = __11cBtf_2EAAE0i\n.size cTrickBoostFX_cTrickBoostFX,0x180\n");
-
-// PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$11cBtf_2EAAE0$13cRiderVbC_btf = cTrickBoostFX_cScriptObject_vtbl\n"
-        "_vt$11cBtf_2EAAE0$14cRiderVbBC_btf = cRider_cScriptObjRider_vtbl\n"
-        "_vt$11cBtf_2EAAE0$12cRiderVb_btf = cTrickBoostFX_cRider_vtbl\n");
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/boardtrailfx", cTrickBoostFX__cTrickBoostFX);
+INCLUDE_ASM("visualfx/boardtrailfx", _$_13cTrickBoostFX);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-#include "visualfx/boardtrailfx_classes.h"
 
 /**
  * Destroys a trick boost effect; the body is empty.
- *
- * g++ adds the virtual-base vtable fix-ups and the delete.
  */
-cVbDtor002EAC60::~cVbDtor002EAC60()
+cTrickBoostFX::~cTrickBoostFX()
 {
 }
 
-// PORT: the compiler names this dtor _$_15cVbDtor002EAC60; expose it under the address-derived name.
-__asm__(".globl cTrickBoostFX__cTrickBoostFX\n.type cTrickBoostFX__cTrickBoostFX,@function\ncTrickBoostFX__cTrickBoostFX = _$_15cVbDtor002EAC60\n.size cTrickBoostFX__cTrickBoostFX,0x15C\n");
-
-// PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor002EAC60$13cRiderVbC_btf = cTrickBoostFX_cScriptObject_vtbl\n"
-        "_vt$15cVbDtor002EAC60$14cRiderVbBC_btf = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor002EAC60$12cRiderVb_btf = cTrickBoostFX_cRider_vtbl\n"
-        "_$_12cRiderVb_btf = cRider__cRider\n");
 #endif
 
 //100%
@@ -1360,7 +1284,6 @@ void cTrickBoostFX::reset()
 INCLUDE_ASM("visualfx/boardtrailfx", cTrickBoostFX_update);
 #ifdef SKIP_ASM
 int cRider_getMotionState(void* self);
-void cPlayerLights_BoardIsAdditive(void* self, int val);
 extern "C" void cPlayerLights_AddDirectional(void* self, void* q, void* v);
 extern int cPowerUpFXToggles_m_TestTrickBoost;
 
@@ -1445,32 +1368,32 @@ static inline sV4_2EADD0 Scale_2EADD0(const sV4_2EADD0& v, float s)
  */
 void cTrickBoostFX::update()
 {
-    float speed = mRider->mPowerUpTrickTimer;
+    float speed = mPowerUpTrickTimer;
     if (cPowerUpFXToggles_m_TestTrickBoost != 0)
         speed = 10.0f;
     float zeroF = 0.0f;
     if (zeroF < speed)
     {
-        cPlayerLights_BoardIsAdditive(&mRider->mRiderHandler->PlayerLights, 1);
-        cRider* riderBase = (cRider*)((char*)mRider);
+        mRiderHandler->BoardIsAdditive(1);
+        cRider* riderBase = (cRider*)((char*)static_cast<cRider*>(this));
         sV3_2EADD0 sz;
         sz.x = 2.0f;
         sz.y = 2.0f;
         sz.z = 2.0f;
-        char* fs = (char*)&riderBase->mRiderHandler->PlayerLights;
+        cPlayerLights& fs = *riderBase->mRiderHandler;
         sV4_2EADD0 col;
         col.x = zeroF;
         col.y = zeroF;
         col.z = 1.0f;
         col.w = zeroF;
-        cPlayerLights_AddDirectional(fs, &col, &sz);
+        cPlayerLights_AddDirectional(&fs, &col, &sz);
     }
-    if (zeroF < speed && cRider_getMotionState(((char*)mRider)) == MS_Air)
+    if (zeroF < speed && cRider_getMotionState(((char*)static_cast<cRider*>(this))) == MS_Air)
     {
         mCurrentBlurBuffer = (mCurrentBlurBuffer + 2) % 3;
         int n = mNumActiveBlurBuffers + 1;
         mNumActiveBlurBuffers = n < 4 ? n : 3;
-        cRider* riderPtr = (cRider*)((char*)mRider);
+        cRider* riderPtr = (cRider*)((char*)static_cast<cRider*>(this));
         sV4_2EADD0 pos = ((sNode_2EADD0*)((char*)riderPtr->mAnimModel->SkelMatrices + (riderPtr->mBoneBoardChild << 6)))->pos;
         sV4_2EADD0 fwd = ((sNode_2EADD0*)((char*)riderPtr->mAnimModel->SkelMatrices + (riderPtr->mBoneBoardChild << 6)))->fwd;
         sV4_2EADD0 side = ((sNode_2EADD0*)((char*)riderPtr->mAnimModel->SkelMatrices + (riderPtr->mBoneBoardChild << 6)))->side;

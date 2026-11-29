@@ -979,11 +979,11 @@ void cGMBigAirHandler::raceFinish(int idx)
     }
     int place = cGameModeMan_iRanking[n];
     if (place == cGameModeMan::kFirstPlace)
-        ((&Race_239230()->Players[0])[0]->mRider)->BoostPowerBar = 0.699999988079071f;
+        (&Race_239230()->Players[0])[0]->BoostPowerBar = 0.699999988079071f;
     else if (place == cGameModeMan::kSecondPlace)
-        ((&Race_239230()->Players[0])[0]->mRider)->BoostPowerBar = 0.3499999940395355f;
+        (&Race_239230()->Players[0])[0]->BoostPowerBar = 0.3499999940395355f;
     else
-        ((&Race_239230()->Players[0])[0]->mRider)->BoostPowerBar = 0.0f;
+        (&Race_239230()->Players[0])[0]->BoostPowerBar = 0.0f;
 }
 #endif
 

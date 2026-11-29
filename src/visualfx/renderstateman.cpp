@@ -1086,57 +1086,39 @@ extern "C" void cRenderStateMan_setCustomIrradiance(const char* name)
 INCLUDE_ASM("visualfx/renderstateman", cAirStreamerFX_cAirStreamerFX);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-#include "visualfx/renderstateman_classes.h"
+// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
+void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
+extern char str_cAirStreamerFX[];
 
 /**
  * Constructs an air streamer, the ribbon trail of an airborne rider; cRider is its virtual base.
  *
  * Builds the cRider base only when it is the most-derived object (a hidden second argument), sets the cRider
- * part's vtables, allocates the 25-entry ring of 0x20-byte trail segments (tag "cAirStreamerFX") at +0x4 and
- * resets the trail with readFromReplayFrame().
+ * part's vtables, allocates the 25-entry ring of 0x20-byte trail segments (tag "cAirStreamerFX", StreamBuf) and
+ * resets the trail (reset, retail cAirStreamerFX_reset).
  */
-cRsm_2EF3B0::cRsm_2EF3B0()
+cAirStreamerFX::cAirStreamerFX()
 {
-    tAirStreamerSeg** slot = &items;
+    tAirStreamerSeg** slot = &StreamBuf;
     *slot = new (str_cAirStreamerFX, 0, 0) tAirStreamerSeg[25];
-    cAirStreamerFX_readFromReplayFrame_F3B0(this);
+    reset();
 }
-
-// PORT: the compiler names this ctor __11cRsm_2EF3B0i; expose it under the address-derived name.
-__asm__(".globl cAirStreamerFX_cAirStreamerFX\n.type cAirStreamerFX_cAirStreamerFX,@function\ncAirStreamerFX_cAirStreamerFX = __11cRsm_2EF3B0i\n.size cAirStreamerFX_cAirStreamerFX,0x180\n");
-
-// PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("__12cRiderVb_rsm = cRider_cRider\n"
-        "_vt$11cRsm_2EF3B0$13cRiderVbC_rsm = cAirStreamerFX_cScriptObject_vtbl\n"
-        "_vt$11cRsm_2EF3B0$14cRiderVbBC_rsm = cRider_cScriptObjRider_vtbl\n"
-        "_vt$11cRsm_2EF3B0$12cRiderVb_rsm = cAirStreamerFX_cRider_vtbl\n");
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/renderstateman", cAirStreamerFX__cAirStreamerFX);
+INCLUDE_ASM("visualfx/renderstateman", _$_14cAirStreamerFX);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-#include "visualfx/renderstateman_classes.h"
+void cMemMan_free(void* p);
 
 /**
- * Destroys an air streamer: frees its segment ring, then tears down per the g++ destructor flags.
- *
- * Restores this class's vtables in the virtual cRider base and frees the ring (+0x4) if set; bit 1 of the
- * hidden flags then destroys the cRider base (cRider__cRider) and bit 0 frees the object.
+ * Destroys an air streamer, freeing its segment ring (StreamBuf) if set.
  */
-cVbDtor002EF530::~cVbDtor002EF530()
+cAirStreamerFX::~cAirStreamerFX()
 {
-    if (m04 != 0) cMemMan_free(m04);
+    if (StreamBuf != 0) cMemMan_free(StreamBuf);
 }
 
-// PORT: the compiler names this dtor _$_15cVbDtor002EF530; expose it under the address-derived name.
-__asm__(".globl cAirStreamerFX__cAirStreamerFX\n.type cAirStreamerFX__cAirStreamerFX,@function\ncAirStreamerFX__cAirStreamerFX = _$_15cVbDtor002EF530\n.size cAirStreamerFX__cAirStreamerFX,0x170\n");
-
-// PORT: the retail names of the vtables and dtors g++ references here.
-__asm__("_vt$15cVbDtor002EF530$13cRiderVbC_rsm = cAirStreamerFX_cScriptObject_vtbl\n"
-        "_vt$15cVbDtor002EF530$14cRiderVbBC_rsm = cRider_cScriptObjRider_vtbl\n"
-        "_vt$15cVbDtor002EF530$12cRiderVb_rsm = cAirStreamerFX_cRider_vtbl\n"
-        "_$_12cRiderVb_rsm = cRider__cRider\n");
 #endif
 
 //100%
@@ -1146,12 +1128,12 @@ INCLUDE_ASM("visualfx/renderstateman", cAirStreamerFX_reset);
  * Resets the air streamer: empties the trail and picks its maximum length.
  *
  * Clears the head, count and texture scroll (StreamBufHead, StreamBufLen, mVOffset) and sets the length
- * (mMaxStreamerSegments) to 25 segments for a rider with a view (mRider->mViewIndex >= 0), otherwise 18. Despite the
+ * (mMaxStreamerSegments) to 25 segments for a rider with a view (mViewIndex >= 0), otherwise 18. Despite the
  * name it reads nothing from a replay frame.
  */
 void cAirStreamerFX::reset()
 {
-    int mode = (mRider->mViewIndex >= 0) ? 25 : 18;
+    int mode = (mViewIndex >= 0) ? 25 : 18;
     mVOffset = 0.0f;
     StreamBufHead = 0;
     StreamBufLen = 0;
@@ -1251,8 +1233,8 @@ static inline int Approach_EF6D0(int n, int step)
  */
 void cAirStreamerFX::update()
 {
-    if (cRider_getMotionState(((char*)mRider)) == MS_Air) {
-        char* riderPtr = ((char*)mRider);
+    if (cRider_getMotionState(((char*)static_cast<cRider*>(this))) == MS_Air) {
+        char* riderPtr = ((char*)static_cast<cRider*>(this));
         t4Vector bodyOff = *(t4Vector*)(*(char**)(*(char**)(riderPtr + 0x780) + 0x30) + (*(int*)(riderPtr + 0x89C) << 6) + 0x30);
         t4Vector boardOff = *(t4Vector*)(*(char**)(*(char**)(riderPtr + 0x780) + 0x30) + (*(int*)(riderPtr + 0x8A4) << 6) + 0x30);
         t4Vector boardDir = *(t4Vector*)(*(char**)(*(char**)(riderPtr + 0x780) + 0x34) + (*(int*)(riderPtr + 0x8A4) << 6));
@@ -1271,7 +1253,7 @@ void cAirStreamerFX::update()
         int n = StreamBufLen;
         StreamBufLen = Approach_EF6D0(n, 2);
     }
-    mVOffset -= Length_EF6D0(mRider->mVelocity) * 0.00016666666488163173f;
+    mVOffset -= Length_EF6D0(mVelocity) * 0.00016666666488163173f;
     if (mVOffset < 0.0f)
         mVOffset += 1.0f;
     if (mVOffset > 1.0f)
@@ -1441,7 +1423,7 @@ void cAirStreamerFX::render()
     int glow = 0;
     float alpha = 0.3f;
     float start = 0.0f;
-    if (cPowerUpFXToggles_m_TestTrickBoost != 0 || 0.0f < mRider->mPowerUpTrickTimer) {
+    if (cPowerUpFXToggles_m_TestTrickBoost != 0 || 0.0f < mPowerUpTrickTimer) {
         glow = 1;
         alpha = 1.0f;
         *(short*)((char*)GrMan_renderstateman->top + 0x10) = rsTex1044_EF950(GrMan_renderstateman);
@@ -1463,7 +1445,7 @@ void cAirStreamerFX::render()
     rsSetA_EF950(ctx, 0x7C, 2, 7);
     tBxVertex vertsL[52];
     tBxVertex vertsR[52];
-    cRider* rider = mRider;
+    cRider* rider = this;
     float uvy = start;
     float invSq = 1.0f / (float)((mMaxStreamerSegments - 1) * (mMaxStreamerSegments - 1));
     t4Vector off = rsScale_EF950(rsRow_EF950((char*)rider->mAnimModel->SkelMatrices, rider->mBoneHips, 0x30), 0.7f);
@@ -1477,7 +1459,7 @@ void cAirStreamerFX::render()
     color.w = 1.0f;
     t4Vector leftPos;
     t4Vector rightPos;
-    rider = (cRider*)mRider;
+    rider = this;
     t4Vector col = rsRow_EF950((char*)rider->mAnimModel->SkelMatricesScaled, rider->mBoneBoardChild, 0x20);
     float size = 15.0f;
     if (glow) {

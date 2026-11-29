@@ -507,7 +507,7 @@ void cPlaybackMan::startPreview()
         AI->AITick = CurrentFrame->AITick;
         State = 1;
         cMissionRider* x = AI->MissionRiders[0];
-        cRider* targetRider = x ? x->mRider : 0;
+        cRider* targetRider = x;
         cCamera_switchChaseControllerTargetRider(Game->ViewMan->PlayerCamera[0], targetRider);
     }
 }

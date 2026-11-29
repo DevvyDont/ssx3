@@ -2790,7 +2790,7 @@ void operator_delete(int* ptr);
  *
  * When mLockTexture is a valid id, frees it in cGraphicsMan_TheGraphicsMan's texture manager (mTexMan,
  * cTextureMan_unlockTexture), removes it through the graphics manager's vtable slot 50 (cPS2GraphicsMan_RemoveTexture) and resets
- * it to -1. Then operator_delete on g++'s delete flag bit 0 (cRider__cRider passes 3).
+ * it to -1. Then operator_delete on g++'s delete flag bit 0 (_$_6cRider passes 3).
  */
 cPlayerShadow::~cPlayerShadow()
 {

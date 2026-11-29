@@ -1716,15 +1716,15 @@ static inline cAI* subjectAI()
 }
 
 // A player's rider, or 0 for no player.
-static inline void* playerRider(cPlayer* player)
+static inline cRider* playerRider(cPlayer* player)
 {
-    return player ? player->mRider : 0;
+    return player;
 }
 
-// A computer rider's rider (its first part's virtual-base pointer), or 0 for none.
-static inline void* computerRider(cComputer* computer)
+// A computer rider's rider, or 0 for none.
+static inline cRider* computerRider(cComputer* computer)
 {
-    return computer ? computer->RiderHandler.GroundMotion.mRider : 0;
+    return computer;
 }
 
 /**
