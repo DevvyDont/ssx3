@@ -1,4 +1,5 @@
 #include "common.h"
+#include "bx/memman.h"
 #include "be/bedbprofile.h"
 #include "vtable.h"
 #include "be/beintaggression.h"
@@ -505,39 +506,39 @@ extern "C" void cBESaveInterface_purgeInterface(void);
 /**
  * Destroys the BE library: frees every BE interface singleton, then the object itself when asked to.
  *
- * Each interface goes to operator delete (no destructor runs) and its pointer is cleared; cBESaveInterface_purgeInterface() does
+ * Each interface is deleted (none has a destructor) and its pointer cleared; cBESaveInterface_purgeInterface() does
  * the save interface and frees its save buffer.
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
 extern "C" void cBELibrary__cBELibrary(void* self, int flags)
 {
-    operator_delete((int*)cBENewRaceInterface_instance);
+    delete cBENewRaceInterface_instance;
     cBENewRaceInterface_instance = 0;
-    operator_delete((int*)cBENewPlayerInterface_instance);
+    delete cBENewPlayerInterface_instance;
     cBENewPlayerInterface_instance = 0;
-    operator_delete((int*)cBECharacterInterface_instance);
+    delete cBECharacterInterface_instance;
     cBECharacterInterface_instance = 0;
-    operator_delete((int*)cBEStatInterface_instance);
+    delete cBEStatInterface_instance;
     cBEStatInterface_instance = 0;
-    operator_delete((int*)cBEOptionInterface_instance);
+    delete cBEOptionInterface_instance;
     cBEOptionInterface_instance = 0;
     cBESaveInterface_purgeInterface();
-    operator_delete((int*)cBEBAGTInterface_instance);
+    delete cBEBAGTInterface_instance;
     cBEBAGTInterface_instance = 0;
-    operator_delete((int*)cBENetworkInterface_instance);
+    delete cBENetworkInterface_instance;
     cBENetworkInterface_instance = 0;
-    operator_delete((int*)cBEScoreInterface_instance);
+    delete cBEScoreInterface_instance;
     cBEScoreInterface_instance = 0;
-    operator_delete((int*)cBEBoltInterface_instance);
+    delete cBEBoltInterface_instance;
     cBEBoltInterface_instance = 0;
-    operator_delete((int*)cBEMissionInterface_instance);
+    delete cBEMissionInterface_instance;
     cBEMissionInterface_instance = 0;
-    operator_delete((int*)cBEEconInterface_instance);
+    delete cBEEconInterface_instance;
     cBEEconInterface_instance = 0;
-    operator_delete((int*)cBEAggressionInterface_instance);
+    delete cBEAggressionInterface_instance;
     cBEAggressionInterface_instance = 0;
-    operator_delete((int*)cBERewardInterface_instance);
+    delete cBERewardInterface_instance;
     cBERewardInterface_instance = 0;
     if (flags & 1)
         operator_delete((int*)self);

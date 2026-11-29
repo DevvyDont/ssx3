@@ -1,4 +1,5 @@
 #include "common.h"
+#include "bx/memman.h"
 #include "be/beinterface.h"
 #include "be/beintnewrace.h"
 #include "vtable.h"
@@ -3138,7 +3139,6 @@ void cFEBoltFileManager::init()
 INCLUDE_ASM("fe/festatecharequipdetail", cFEBoltFileManager_purge);
 #ifdef SKIP_ASM
 extern "C" void cFEBoltFileManager_freeFile(cFEBoltFileManager* self, int bank, int i);
-void operator_delete(int* p);
 extern cBoltFileIndexManager* cBoltFileIndexManager_instance;
 
 
@@ -3146,7 +3146,7 @@ extern cBoltFileIndexManager* cBoltFileIndexManager_instance;
  * Empties the FE file cache and frees its file-index hash table.
  *
  * Releases every slot of the 10 banks with cFEBoltFileManager_freeFile and resets each bank's stamp counter to 1, then deletes
- * cBoltFileIndexManager_instance (operator_delete, no destructor call) and clears it. nPending is not reset here. Called by the cache's
+ * cBoltFileIndexManager_instance (a plain delete) and clears it. nPending is not reset here. Called by the cache's
  * destructor and by cRealFE_purge.
  */
 void cFEBoltFileManager::purge()
@@ -3160,7 +3160,7 @@ void cFEBoltFileManager::purge()
         unk_B4008[i] = 1;
     }
     if (cBoltFileIndexManager_instance != 0) {
-        operator_delete((int*)cBoltFileIndexManager_instance);
+        delete cBoltFileIndexManager_instance;
     }
     cBoltFileIndexManager_instance = 0;
 }

@@ -15,12 +15,13 @@
 //
 // Size 0x10: [R] the allocation in cBEBoltInterface_getThis; the July 2003 preview's getThis (0x148220) allocates 0x10
 // "BEBoltInt" too, clears +0x8 and stores a vtable at +0xC.
-// Base cBEInterface (be/beinterface.h), written out inline. cBEBoltInterface overrides no virtual: retail's getThis
+// Base cBEInterface (be/beinterface.h). cBEBoltInterface overrides no virtual: retail's getThis
 // stores cBEInterface's own vtable cBEInterface_vtbl (0x45AE88: slots 1-4 cBEInterface_submit / _discard /
 // _writeToReplayFrame / _readFromReplayFrame, all empty), the same one cBERewardInterface_getThis stores.
 // [O] SSX On Tour has no bolt interface (no class of that name in its DWARF); its cBEInterface gives the base members.
 //
-// A FLAT layout, like main/game.h. Evidence tags:
+// Derives from the real cBEInterface, as cBERewardInterface does (getThis keeps storing cBEInterface_vtbl by hand).
+// Evidence tags:
 //   [R] retail's getThis (allocation, bIsActive, vptr);
 //   [P] the preview's methods (0x1482F0 ...) start with `lw v1, 8(a0)` and assert
 //       `bIsActive == true && "The bolt interface is not active!"` (beintbolt.cpp); retail compiled the asserts out,
@@ -30,19 +31,18 @@
 //       in retail).
 
 #include "layout.h"
+#include "be/beinterface.h"
 
 struct tBEBoltDef;
 
-struct cBEBoltInterface {
-    // --- cBEInterface (0x00-0x0F, be/beinterface.h)
-    int bCanSubmit;                  // 0x00 [O] cBEInterface::bCanSubmit (bool, a word); no retail access seen
-    int bDataChanged;                // 0x04 [O] cBEInterface::bDataChanged (bool, a word); no retail access seen
-    int bIsActive;                   // 0x08 [O] cBEInterface::bIsActive (bool, a word); [P] the preview's method
-                                     //      asserts read it at +0x8; [R] getThis sets 0; [U] through
-                                     //      cBEBoltInterface_instance: cBEPreRaceState_onExit / cBERaceState_onExit
-                                     //      clear it, cBERaceState_onEnter / cBEPostRaceState_onEnter set it
-    void** mVtbl;                    // 0x0C [R] getThis stores cBEInterface_vtbl; [U] cBE_writeToReplayFrame /
-                                     //      cBE_readFromReplayFrame call slots 3 / 4 through it (interface 9)
+struct cBEBoltInterface : public cBEInterface {
+    // cBEInterface (0x00-0x0F, be/beinterface.h):
+    //   bCanSubmit, bDataChanged: no retail access seen
+    //   bIsActive: [P] the preview's method asserts read it at +0x8; [R] getThis sets 0; [U] through
+    //       cBEBoltInterface_instance: cBEPreRaceState_onExit / cBERaceState_onExit clear it, cBERaceState_onEnter /
+    //       cBEPostRaceState_onEnter set it
+    //   the vptr (0x0C): [R] getThis stores cBEInterface_vtbl; [U] cBE_writeToReplayFrame / cBE_readFromReplayFrame
+    //       call slots 3 / 4 through it (interface 9)
 
     // Methods bound to their retail symbols by asm labels.
     int getProfileAndCharacter(int rider, int* outChar) __asm__("cBEBoltInterface_getProfileAndCharacter");
@@ -76,10 +76,6 @@ struct cBEBoltInterface {
         __asm__("cBEBoltInterface_buildRiderBoltModelFileName");
 };
 
-CHECK_OFFSET(cBEBoltInterface, bCanSubmit, 0x00);
-CHECK_OFFSET(cBEBoltInterface, bDataChanged, 0x04);
-CHECK_OFFSET(cBEBoltInterface, bIsActive, 0x08);
-CHECK_OFFSET(cBEBoltInterface, mVtbl, 0x0C);
 CHECK_SIZE(cBEBoltInterface, 0x10);
 
 // The interface singleton (On Tour pattern: `static cBEBoltInterface* instance`), created by cBEBoltInterface_getThis.

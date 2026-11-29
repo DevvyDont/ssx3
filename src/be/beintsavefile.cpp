@@ -1,4 +1,5 @@
 #include "common.h"
+#include "bx/memman.h"
 #include "vtable.h"
 #include "be/beintsavefile.h"
 #include "be/beintplayer.h"
@@ -394,7 +395,6 @@ bool cBESaveInterface::loadSaveProfile(char* buf, int idx)
 //100%
 INCLUDE_ASM("be/beintsavefile", cBESaveInterface_purgeInterface);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
 void cMemMan_free(void*);
 extern void* cBESaveInterface_buffer;
 
@@ -405,7 +405,7 @@ extern void* cBESaveInterface_buffer;
  */
 extern "C" void cBESaveInterface_purgeInterface(void)
 {
-    operator_delete((int*)cBESaveInterface_instance);
+    delete cBESaveInterface_instance;
     cBESaveInterface_instance = 0;
     if (cBESaveInterface_buffer)
         cMemMan_free(cBESaveInterface_buffer);

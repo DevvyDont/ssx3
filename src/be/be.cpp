@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "bx/memman.h"
 #include "be/be.h"
 #include "be/bestate.h"
 #include "be/beinterface.h"
@@ -76,7 +77,6 @@ cBEInterface* cBE::getInterface(int kind)
 INCLUDE_ASM("be/be", cBE_purgeBE);
 #ifdef SKIP_ASM
 extern "C" void cBELibrary__cBELibrary(cBELibrary* p, int a);
-void operator_delete(int* ptr);
 
 /**
  * Tears down the back end: the BE library, the three game-flow states and the BE object.
@@ -92,7 +92,7 @@ extern "C" void cBE_purgeBE(void)
     cBE_aBEState[0]->purgeState();
     cBE_aBEState[1]->purgeState();
     cBE_aBEState[2]->purgeState();
-    operator_delete((int*)cBE_instance);
+    delete cBE_instance;
     cBE_instance = 0;
     cBE_BEInitialized = 0;
 }

@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "bx/memman.h"
 #include "main/gamemodehandler.h"
 #include "be/beinterface.h"
 #include "ai/ridermetrix.h"
@@ -155,7 +156,6 @@ extern "C" int* cGameModeMan_getGM(void)
 //100%
 INCLUDE_ASM("main/gamemode", cGameModeMan_purgeGM);
 #ifdef SKIP_ASM
-void operator_delete(int*);
 extern cGameModeHandler* cGameModeMan_aHandler[];
 
 /**
@@ -170,7 +170,7 @@ extern "C" void cGameModeMan_purgeGM(void)
         delete cGameModeMan_aHandler[i];
     }
     if (cGameModeMan_instance != 0) {
-        operator_delete((int*)cGameModeMan_instance);
+        delete cGameModeMan_instance;
     }
     cGameModeMan_instance = 0;
 }

@@ -1,4 +1,5 @@
 #include "common.h"
+#include "bx/memman.h"
 #include "be/beinterface.h"
 #include "be/beintecon.h"
 #include "be/beintsavefile.h"
@@ -272,14 +273,13 @@ void cBEInterface::readFromReplayFrame(cBxReplayFrame*)
 //100%
 INCLUDE_ASM("be/bedbreward", cBENewRaceInterface_purgeInterface);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
 
 /**
- * Frees the new-race interface singleton cBENewRaceInterface_instance (operator_delete, no destructor) and clears it.
+ * Frees the new-race interface singleton cBENewRaceInterface_instance (a plain delete) and clears it.
  */
 extern "C" void cBENewRaceInterface_purgeInterface(void)
 {
-    operator_delete((int*)cBENewRaceInterface_instance);
+    delete cBENewRaceInterface_instance;
     cBENewRaceInterface_instance = 0;
 }
 #endif
@@ -539,15 +539,14 @@ cBENewRaceInterface::cBENewRaceInterface()
 //100%
 INCLUDE_ASM("be/bedbreward", cBENewPlayerInterface_purgeInterface);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
 
 /**
- * Frees the new-player interface singleton cBENewPlayerInterface_instance (operator_delete, no destructor) and clears
- * it.
+ * Frees the new-player interface singleton cBENewPlayerInterface_instance (a plain delete)
+ * and clears it.
  */
 extern "C" void cBENewPlayerInterface_purgeInterface(void)
 {
-    operator_delete((int*)cBENewPlayerInterface_instance);
+    delete cBENewPlayerInterface_instance;
     cBENewPlayerInterface_instance = 0;
 }
 #endif
@@ -590,14 +589,13 @@ void cBEMissionInterface::discard()
 //100%
 INCLUDE_ASM("be/bedbreward", cBEMissionInterface_purgeInterface);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
 
 /**
- * Frees the mission interface singleton cBEMissionInterface_instance (operator_delete, no destructor) and clears it.
+ * Frees the mission interface singleton cBEMissionInterface_instance (a plain delete) and clears it.
  */
 extern "C" void cBEMissionInterface_purgeInterface(void)
 {
-    operator_delete((int*)cBEMissionInterface_instance);
+    delete cBEMissionInterface_instance;
     cBEMissionInterface_instance = 0;
 }
 #endif
@@ -657,14 +655,13 @@ cBEMissionInterface::cBEMissionInterface()
 //100%
 INCLUDE_ASM("be/bedbreward", cBEOptionInterface_purgeInterface);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
 
 /**
- * Frees the option interface singleton cBEOptionInterface_instance (operator_delete, no destructor) and clears it.
+ * Frees the option interface singleton cBEOptionInterface_instance (a plain delete) and clears it.
  */
 extern "C" void cBEOptionInterface_purgeInterface(void)
 {
-    operator_delete((int*)cBEOptionInterface_instance);
+    delete cBEOptionInterface_instance;
     cBEOptionInterface_instance = 0;
 }
 #endif
@@ -1153,14 +1150,13 @@ extern "C" void cBERules_reset()
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_purgeInterface);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
 
 /**
- * Frees the network interface singleton cBENetworkInterface_instance (operator_delete, no destructor) and clears it.
+ * Frees the network interface singleton cBENetworkInterface_instance (a plain delete) and clears it.
  */
 extern "C" void cBENetworkInterface_purgeInterface(void)
 {
-    operator_delete((int*)cBENetworkInterface_instance);
+    delete cBENetworkInterface_instance;
     cBENetworkInterface_instance = 0;
 }
 #endif
@@ -1641,14 +1637,13 @@ cBENetworkInterface::cBENetworkInterface()
 //100%
 INCLUDE_ASM("be/bedbreward", cBEStatInterface_purgeInterface);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
 
 /**
- * Frees the stat interface singleton cBEStatInterface_instance (operator_delete, no destructor) and clears it.
+ * Frees the stat interface singleton cBEStatInterface_instance (a plain delete) and clears it.
  */
 extern "C" void cBEStatInterface_purgeInterface(void)
 {
-    operator_delete((int*)cBEStatInterface_instance);
+    delete cBEStatInterface_instance;
     cBEStatInterface_instance = 0;
 }
 #endif
@@ -1723,15 +1718,14 @@ void cBESaveInterface::discard()
 //100%
 INCLUDE_ASM("be/bedbreward", cBEBAGTInterface_purgeInterface);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
 
 /**
- * Frees the BAGT (board and grab tricks) interface singleton cBEBAGTInterface_instance (operator_delete, no
- * destructor) and clears it.
+ * Frees the BAGT (board and grab tricks) interface singleton cBEBAGTInterface_instance (a plain
+ * delete) and clears it.
  */
 extern "C" void cBEBAGTInterface_purgeInterface(void)
 {
-    operator_delete((int*)cBEBAGTInterface_instance);
+    delete cBEBAGTInterface_instance;
     cBEBAGTInterface_instance = 0;
 }
 #endif
@@ -1763,14 +1757,13 @@ cBEBAGTInterface::cBEBAGTInterface()
 //100%
 INCLUDE_ASM("be/bedbreward", cBEScoreInterface_purgeInterface);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
 
 /**
- * Frees the score interface singleton cBEScoreInterface_instance (operator_delete, no destructor) and clears it.
+ * Frees the score interface singleton cBEScoreInterface_instance (a plain delete) and clears it.
  */
 extern "C" void cBEScoreInterface_purgeInterface(void)
 {
-    operator_delete((int*)cBEScoreInterface_instance);
+    delete cBEScoreInterface_instance;
     cBEScoreInterface_instance = 0;
 }
 #endif
@@ -1869,15 +1862,14 @@ void cBEEconInterface::discard()
 //100%
 INCLUDE_ASM("be/bedbreward", cBEAggressionInterface_purgeInterface);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
 
 /**
- * Frees the aggression interface singleton cBEAggressionInterface_instance (operator_delete, no destructor) and
+ * Frees the aggression interface singleton cBEAggressionInterface_instance (a plain delete) and
  * clears it.
  */
 extern "C" void cBEAggressionInterface_purgeInterface(void)
 {
-    operator_delete((int*)cBEAggressionInterface_instance);
+    delete cBEAggressionInterface_instance;
     cBEAggressionInterface_instance = 0;
 }
 #endif

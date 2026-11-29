@@ -313,7 +313,7 @@ extern void* cBEInterface_vtbl[16];
 /**
  * Returns the bolt (equipment) interface singleton, creating it on first use.
  *
- * The first call allocates 0x10 bytes tagged "BEBoltInt" (cMemMan_alloc), clears the word at +0x8, stores
+ * The first call allocates 0x10 bytes tagged "BEBoltInt" (cMemMan_alloc), clears bIsActive, stores
  * cBEInterface's vtable cBEInterface_vtbl and keeps the object in cBEBoltInterface_instance. It is BE interface 9 (cBE_getInterface(.., 9));
  * cBELibrary_cBELibrary creates it with the other interfaces.
  *
@@ -324,7 +324,7 @@ extern "C" cBEBoltInterface* cBEBoltInterface_getThis(void)
     if (cBEBoltInterface_instance == 0) {
         cBEBoltInterface* mem = (cBEBoltInterface*)cMemMan_alloc(sizeof(cBEBoltInterface), str_BEBoltInt, 0, 0);
         mem->bIsActive = 0;
-        mem->mVtbl = (void**)cBEInterface_vtbl;
+        VPTR_OF(cBEInterface, mem) = cBEInterface_vtbl;
         cBEBoltInterface_instance = mem;
     }
     return cBEBoltInterface_instance;
