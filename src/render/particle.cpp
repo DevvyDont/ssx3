@@ -1227,7 +1227,7 @@ cSimpleTube::cSimpleTube(int numSegments) : m_numSegments(numSegments), m_positi
             vertex->g = cTube_m_G;
             vertex->b = cTube_m_B;
             vertex->one = 1.0f;
-            (*(int*)&vertex->pad) = 0;
+            vertex->pad = 0.0f;
             vertex->u = 0.0f;
             if (i & 1) {
                 vertex->v = 1.0f;
@@ -1851,31 +1851,14 @@ extern "C" void cBezierCache_allocateCaches(sBzCache_2B78* self, int count4x4, i
 //100%
 INCLUDE_ASM("render/particle", cBezierCache_freeCaches);
 #ifdef SKIP_ASM
-struct sPtBufs_37D0 {
-    void* p[3];
-};
-
-struct sPtSys_37D0 {
-    char pad0[0xC];
-    sPtBufs_37D0 cacheRecord;      // 0x0C [R] the "4x4CacheRecord" .. 8x8 tables
-    char pad18[0xC];
-    sPtBufs_37D0 freeList;         // 0x24 [R] "4x4FreeList" .. 8x8
-    char pad30[0x18];
-    sPtBufs_37D0 posCache;         // 0x48 [R] "4x4PosCache" .. 8x8
-    sPtBufs_37D0 uvCache;          // 0x54 [R] "4x4UVCache" .. 8x8
-    sPtBufs_37D0 lmuvCache;        // 0x60 [R] "4x4LMUVCache" .. 8x8
-    char pad6C[0x148];
-    sPtBufs_37D0 nrmCache;         // 0x1B4 [R] "4x4NrmCache" .. 8x8
-    sPtBufs_37D0 freeNrmList;      // 0x1C0 [R] "4x4FreeNrmList" .. 8x8
-};
-
-#define PT_FREE_BUFS_37D0(t) \
-    if ((t).p[0]) cMemMan_free((t).p[0]); \
-    if ((t).p[1]) cMemMan_free((t).p[1]); \
-    if ((t).p[2]) cMemMan_free((t).p[2]); \
-    (t).p[0] = 0; \
-    (t).p[1] = 0; \
-    (t).p[2] = 0
+// Frees one patch size's three tables (each only when allocated), then clears the three pointers.
+#define BZ_FREE_TABLES(t4, t6, t8) \
+    if (t4) cMemMan_free(t4); \
+    if (t6) cMemMan_free(t6); \
+    if (t8) cMemMan_free(t8); \
+    t4 = 0; \
+    t6 = 0; \
+    t8 = 0
 
 /**
  * Frees every buffer of the Bezier patch cache and clears the pointers.
@@ -1884,42 +1867,21 @@ struct sPtSys_37D0 {
  * grids (+0x48), UV grids (+0x54), lightmap UV grids (+0x60), normal grids (+0x1B4) and normal free lists (+0x1C0);
  * each non-null pointer goes to cMemMan_free and is then set to 0. No caller in retail references it.
  */
-extern "C" void cBezierCache_freeCaches(sPtSys_37D0* self)
+void cBezierCache::freeCaches()
 {
-    PT_FREE_BUFS_37D0(self->cacheRecord);
-    PT_FREE_BUFS_37D0(self->freeList);
-    PT_FREE_BUFS_37D0(self->posCache);
-    PT_FREE_BUFS_37D0(self->uvCache);
-    PT_FREE_BUFS_37D0(self->lmuvCache);
-    PT_FREE_BUFS_37D0(self->nrmCache);
-    PT_FREE_BUFS_37D0(self->freeNrmList);
+    BZ_FREE_TABLES(m4x4CacheRecord, m6x6CacheRecord, m8x8CacheRecord);
+    BZ_FREE_TABLES(mFreeListBuffer[0], mFreeListBuffer[1], mFreeListBuffer[2]);
+    BZ_FREE_TABLES(mPosCache[0], mPosCache[1], mPosCache[2]);
+    BZ_FREE_TABLES(mUVCache[0], mUVCache[1], mUVCache[2]);
+    BZ_FREE_TABLES(mLMUVCache[0], mLMUVCache[1], mLMUVCache[2]);
+    BZ_FREE_TABLES(mNrmCache[0], mNrmCache[1], mNrmCache[2]);
+    BZ_FREE_TABLES(mFreeNrmListBuffer[0], mFreeNrmListBuffer[1], mFreeNrmListBuffer[2]);
 }
 #endif
 
 //100%
 INCLUDE_ASM("render/particle", cBezierCache_clearRecords);
 #ifdef SKIP_ASM
-// One cache record (as cBezierCache_allocateCaches's sBzRec_2B78; names ours).
-struct sPtSlot39D0 {
-    int patch;                      // [U] the cached patch record
-    int flags;                      // [U] in-use / view bits
-    int nrmSlot;                    // [U] the normal-cache index; -1 = none
-};
-
-struct sPtPools39D0 {
-    int cnt[3];                     // 0x0
-    sPtSlot39D0* elems[3];          // 0xC
-    sPtSlot39D0* slots[3];          // 0x18
-    char pad_0x24[0xC];
-    int* freeList[3];               // 0x30
-    int freeCount[3];               // 0x3C
-    char pad_0x48[0x1A8 - 0x48];
-    int cntB[3];                    // 0x1A8
-    char pad_0x1B4[0x1CC - 0x1B4];
-    int* freeListB[3];              // 0x1CC
-    int freeCountB[3];              // 0x1D8
-};
-
 extern "C" void MEM_fill(void* dst, int c, int n);
 
 /**
@@ -1930,51 +1892,51 @@ extern "C" void MEM_fill(void* dst, int c, int n);
  * then does the same for the normal free lists (+0x1CC, tops +0x1D8, counts +0x1A8). cPS2BezierMan_Reset calls it on
  * mPatchCache.
  */
-extern "C" void cBezierCache_clearRecords(sPtPools39D0* self)
+void cBezierCache::clearRecords()
 {
-    int count4x4 = self->cnt[0];
-    int count6x6 = self->cnt[1];
-    int count8x8 = self->cnt[2];
-    int size = 0xC;
-    MEM_fill(self->elems[0], 0, count4x4 * size);
-    MEM_fill(self->elems[1], 0, count6x6 * size);
-    MEM_fill(self->elems[2], 0, count8x8 * size);
-    self->freeCount[0] = 0;
-    self->freeCount[1] = 0;
-    self->freeCount[2] = 0;
+    int count4x4 = mCacheSize[0];
+    int count6x6 = mCacheSize[1];
+    int count8x8 = mCacheSize[2];
+    int size = sizeof(sBezierCacheRecord);
+    MEM_fill(m4x4CacheRecord, 0, count4x4 * size);
+    MEM_fill(m6x6CacheRecord, 0, count6x6 * size);
+    MEM_fill(m8x8CacheRecord, 0, count8x8 * size);
+    mFreeListSP[0] = 0;
+    mFreeListSP[1] = 0;
+    mFreeListSP[2] = 0;
     int i;
     for (i = 0; i < count4x4; i++) {
-        self->freeList[0][self->freeCount[0]++] = i;
+        mFreeList[0][mFreeListSP[0]++] = i;
     }
     for (i = 0; i < count6x6; i++) {
-        self->freeList[1][self->freeCount[1]++] = i;
+        mFreeList[1][mFreeListSP[1]++] = i;
     }
     for (i = 0; i < count8x8; i++) {
-        self->freeList[2][self->freeCount[2]++] = i;
+        mFreeList[2][mFreeListSP[2]++] = i;
     }
-    int nrmCount4x4 = self->cntB[0];
-    int nrmCount6x6 = self->cntB[1];
-    int nrmCount8x8 = self->cntB[2];
+    int nrmCount4x4 = mNrmCacheSize[0];
+    int nrmCount6x6 = mNrmCacheSize[1];
+    int nrmCount8x8 = mNrmCacheSize[2];
     int k;
     for (k = 0; k < 3; k++) {
         int j;
-        for (j = 0; j < self->cnt[k]; j++) {
-            self->slots[k][j].nrmSlot = -1;
-            self->slots[k][j].flags = 0;
-            self->slots[k][j].patch = 0;
+        for (j = 0; j < mCacheSize[k]; j++) {
+            mCacheRecord[k][j].mNrmSlot = -1;
+            mCacheRecord[k][j].mFlags = 0;
+            mCacheRecord[k][j].mPatch = 0;
         }
     }
-    self->freeCountB[0] = 0;
-    self->freeCountB[1] = 0;
-    self->freeCountB[2] = 0;
+    mFreeNrmListSP[0] = 0;
+    mFreeNrmListSP[1] = 0;
+    mFreeNrmListSP[2] = 0;
     for (i = 0; i < nrmCount4x4; i++) {
-        self->freeListB[0][self->freeCountB[0]++] = i;
+        mFreeNrmList[0][mFreeNrmListSP[0]++] = i;
     }
     for (i = 0; i < nrmCount6x6; i++) {
-        self->freeListB[1][self->freeCountB[1]++] = i;
+        mFreeNrmList[1][mFreeNrmListSP[1]++] = i;
     }
     for (i = 0; i < nrmCount8x8; i++) {
-        self->freeListB[2][self->freeCountB[2]++] = i;
+        mFreeNrmList[2][mFreeNrmListSP[2]++] = i;
     }
 }
 #endif
@@ -2542,11 +2504,6 @@ struct sPartItem {
     short pad2;
 };
 
-struct sPartOwner {
-    char pad[0x18];
-    char* lists[1];
-};
-
 /**
  * Marks the cached records of a list of queued patches as used in this frame and view.
  *
@@ -2559,14 +2516,14 @@ struct sPartOwner {
  * @param idx  the patch order: 0 = 4x4, 1 = 6x6, 2 = 8x8
  * @param bit  the view index
  */
-extern "C" void cBezierCache_markPatchesUsed(sPartOwner* self, int count, sPartItem* items, int idx, int bit)
+extern "C" void cBezierCache_markPatchesUsed(cBezierCache* self, int count, sPartItem* items, int idx, int bit)
 {
     int mask = (1 << bit) | 0xC;
     for (int i = 0; i < count; i++) {
         short listIndex = items[i].v;
         if (listIndex >= 0) {
-            char* entry = self->lists[idx] + listIndex * 0xC;
-            *(int*)(entry + 4) |= mask;
+            sBezierCacheRecord* entry = self->mCacheRecord[idx] + listIndex;
+            entry->mFlags |= mask;
         }
     }
 }
@@ -2594,14 +2551,14 @@ struct sPartItem14 {
  * @param idx  the patch order (2 = 8x8)
  * @param bit  the view index
  */
-extern "C" void cBezierCache_markMixedPatchesUsed(sPartOwner* self, int count, sPartItem14* items, int idx, int bit)
+extern "C" void cBezierCache_markMixedPatchesUsed(cBezierCache* self, int count, sPartItem14* items, int idx, int bit)
 {
     int mask = (1 << bit) | 0xC;
     for (int i = 0; i < count; i++) {
         short listIndex = items[i].v;
         if (listIndex >= 0) {
-            char* entry = self->lists[idx] + listIndex * 0xC;
-            *(int*)(entry + 4) |= mask;
+            sBezierCacheRecord* entry = self->mCacheRecord[idx] + listIndex;
+            entry->mFlags |= mask;
         }
     }
 }
@@ -6563,7 +6520,7 @@ bool cPS2GraphicsMan::IsValidTexture(int idx)
 }
 #endif
 
-extern "C" void* cTextureMan_setTextureFunction(int);
+extern "C" void* cTextureMan_setTextureFunction(cTextureMan* texMan);
 
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_setTextureFunction__FPv);
@@ -6578,7 +6535,7 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_setTextureFunction__FPv);
  */
 void* cPS2GraphicsMan::setTextureFunction()
 {
-    return cTextureMan_setTextureFunction((int)mTexMan);
+    return cTextureMan_setTextureFunction(mTexMan);
 }
 #endif
 
@@ -6767,7 +6724,7 @@ extern "C" void cPS2GraphicsMan_TakeScreenGrab(sPtGfxB_CC98* self, int* obj)
 }
 #endif
 
-extern "C" void* cTextureMan_setTextureFilter(int);
+extern "C" void* cTextureMan_setTextureFilter(cTextureMan* texMan);
 
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_setTextureFilter__FPv);
@@ -6783,7 +6740,7 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_setTextureFilter__FPv);
  */
 void* cPS2GraphicsMan::setTextureFilter()
 {
-    return cTextureMan_setTextureFilter((int)mTexMan);
+    return cTextureMan_setTextureFilter(mTexMan);
 }
 #endif
 
@@ -10291,10 +10248,10 @@ cPS2GridMesh::cPS2GridMesh(int w, int gridHeight, cPS2GraphicsMan* graphicsMan, 
         int rowCount = m_iNumStrip;
         mPacketBuffer[1] = bufCursor;
         bufCursor += size;
-        *(char**)&mStripTable[0] = bufCursor;
+        mStripTable[0] = (tGridMeshStrip*)bufCursor;
         mbOK = 1;
         bufCursor += rowCount * 16;
-        *(char**)&mStripTable[1] = bufCursor;
+        mStripTable[1] = (tGridMeshStrip*)bufCursor;
         mPacketBuffer[0] = buf;
         func_00386128(this, rowCount, m_iStripLen, ((char*)mStripTable[0]), buf);
         func_00386128(this, m_iNumStrip, m_iStripLen, ((char*)mStripTable[1]),
@@ -11329,7 +11286,9 @@ void cPS2GraphicsMan::update()
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_drawTrailRibbons);
 #ifdef SKIP_ASM
 
-extern "C" void cPS2GraphicsMan_sendTrailRibbon(void* self, void* verts, void* cols, int count, void* a4, void* a5, void* a6, float f0, float f1);
+extern "C" void cPS2GraphicsMan_sendTrailRibbon(void* self, tBxVertex** verts, int startIndex, int count,
+                                                int firstRing, int secondRing, int textured, float alphaScale,
+                                                float alphaStep);
 
 /**
  * Draws the ribbon between rings @p firstRing and @p secondRing of each of @p n board trails with cPS2GraphicsMan_sendTrailRibbon, with the same alpha
@@ -11347,12 +11306,13 @@ extern "C" void cPS2GraphicsMan_sendTrailRibbon(void* self, void* verts, void* c
  * @param alphaScale  alpha multiplier passed for every trail
  * @param alphaStep  alpha step per vertex passed for every trail
  */
-void cPS2GraphicsMan::drawTrailRibbons(BoardTrailInfoT* strips, int n, void* firstRing, void* secondRing,
-                                       void* textured, float alphaScale, float alphaStep)
+void cPS2GraphicsMan::drawTrailRibbons(BoardTrailInfoT* strips, int n, int firstRing, int secondRing,
+                                       int textured, float alphaScale, float alphaStep)
 {
     for (; n > 0; n--, strips++) {
         if (strips->stripLength >= 2) {
-            cPS2GraphicsMan_sendTrailRibbon(this, ((void*)strips->verts), ((void*)strips->startIndex), strips->stripLength, firstRing, secondRing, textured, alphaScale, alphaStep);
+            cPS2GraphicsMan_sendTrailRibbon(this, strips->verts, strips->startIndex, strips->stripLength, firstRing,
+                                            secondRing, textured, alphaScale, alphaStep);
         }
     }
 }
@@ -11361,15 +11321,9 @@ void cPS2GraphicsMan::drawTrailRibbons(BoardTrailInfoT* strips, int n, void* fir
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_drawTrailRibbonsOwnAlpha);
 #ifdef SKIP_ASM
-struct sPartStrip_6DD0 {
-    void* verts;    // 0x0
-    void* cols;     // 0x4
-    int count;      // 0x8
-    float alphaScale;   // 0xC (name ours, as cPS2GraphicsMan_drawTrailRibbons's) [U] the trail's alpha multiplier
-    float alphaStep;    // 0x10 (name ours) [U] the trail's alpha step
-};
-
-extern "C" void cPS2GraphicsMan_sendTrailRibbon(void* self, void* verts, void* cols, int count, void* a4, void* a5, void* a6, float f0, float f1);
+extern "C" void cPS2GraphicsMan_sendTrailRibbon(void* self, tBxVertex** verts, int startIndex, int count,
+                                                int firstRing, int secondRing, int textured, float alphaScale,
+                                                float alphaStep);
 
 /**
  * Draws the ribbon between rings @p firstRing and @p secondRing of each of @p n board trails with cPS2GraphicsMan_sendTrailRibbon, using each trail's
@@ -11383,12 +11337,13 @@ extern "C" void cPS2GraphicsMan_sendTrailRibbon(void* self, void* verts, void* c
  * @param secondRing  index of the ring for its second edge
  * @param textured  nonzero for a textured strip
  */
-extern "C" void cPS2GraphicsMan_drawTrailRibbonsOwnAlpha(void* self, sPartStrip_6DD0* strips, int n, void* firstRing, void* secondRing, void* textured)
+extern "C" void cPS2GraphicsMan_drawTrailRibbonsOwnAlpha(void* self, BoardTrailInfoT* strips, int n, int firstRing,
+                                                         int secondRing, int textured)
 {
     for (; n > 0; n--, strips++) {
-        if (strips->count >= 2) {
-            cPS2GraphicsMan_sendTrailRibbon(self, strips->verts, strips->cols, strips->count, firstRing, secondRing, textured,
-                    strips->alphaScale, strips->alphaStep);
+        if (strips->stripLength >= 2) {
+            cPS2GraphicsMan_sendTrailRibbon(self, strips->verts, strips->startIndex, strips->stripLength, firstRing,
+                                            secondRing, textured, strips->alphaMultiplier, strips->alphaDelta);
         }
     }
 }
@@ -11603,7 +11558,7 @@ void cPS2GraphicsMan::RenderMultipleBoardTrails(BoardTrailInfoT* strips, int n)
     AddQuad_6E78(pkt, mGuardOffset);
     UnpackEnd_6E78(pkt);
     DmaEnd_6E78(pkt, this);
-    this->drawTrailRibbons(strips, n, 0, (void*)1, 0, 0.0f, 0.0f);
+    this->drawTrailRibbons(strips, n, 0, 1, 0, 0.0f, 0.0f);
 
     // pass 2: TEST ztst gequal, FBA on
     DmaBegin_6E78(pkt, mVifCursor);
@@ -11614,7 +11569,7 @@ void cPS2GraphicsMan::RenderMultipleBoardTrails(BoardTrailInfoT* strips, int n)
     GifEnd_6E78(pkt);
     DirectEnd_6E78(pkt);
     DmaEnd_6E78(pkt, this);
-    this->drawTrailRibbons(strips, n, 0, (void*)1, 0, 0.0f, 0.0f);
+    this->drawTrailRibbons(strips, n, 0, 1, 0, 0.0f, 0.0f);
 
     // pass 3: ZBUF unmasked, destination-alpha test, FBA off; guard band without depth
     DmaBegin_6E78(pkt, mVifCursor);
@@ -11642,7 +11597,7 @@ void cPS2GraphicsMan::RenderMultipleBoardTrails(BoardTrailInfoT* strips, int n)
     }
     UnpackEnd_6E78(pkt);
     DmaEnd_6E78(pkt, this);
-    this->drawTrailRibbons(strips, n, 0, (void*)1, 0, 0.0f, 0.0f);
+    this->drawTrailRibbons(strips, n, 0, 1, 0, 0.0f, 0.0f);
 
     // pass 4: full FRAME, TEST ztst gequal, FBA if enabled; then the edges
     DmaBegin_6E78(pkt, mVifCursor);
@@ -11660,11 +11615,11 @@ void cPS2GraphicsMan::RenderMultipleBoardTrails(BoardTrailInfoT* strips, int n)
     AddQuad_6E78(pkt, mGuardOffset);
     UnpackEnd_6E78(pkt);
     DmaEnd_6E78(pkt, this);
-    cPS2GraphicsMan_drawTrailRibbonsOwnAlpha((void*)this, (sPartStrip_6DD0*)strips, n, (void*)2, 0, (void*)1);
-    cPS2GraphicsMan_drawTrailRibbonsOwnAlpha((void*)this, (sPartStrip_6DD0*)strips, n, 0, (void*)3, (void*)1);
-    cPS2GraphicsMan_drawTrailRibbonsOwnAlpha((void*)this, (sPartStrip_6DD0*)strips, n, (void*)3, (void*)4, (void*)1);
-    cPS2GraphicsMan_drawTrailRibbonsOwnAlpha((void*)this, (sPartStrip_6DD0*)strips, n, (void*)4, (void*)1, (void*)1);
-    cPS2GraphicsMan_drawTrailRibbonsOwnAlpha((void*)this, (sPartStrip_6DD0*)strips, n, (void*)1, (void*)5, (void*)1);
+    cPS2GraphicsMan_drawTrailRibbonsOwnAlpha((void*)this, strips, n, 2, 0, 1);
+    cPS2GraphicsMan_drawTrailRibbonsOwnAlpha((void*)this, strips, n, 0, 3, 1);
+    cPS2GraphicsMan_drawTrailRibbonsOwnAlpha((void*)this, strips, n, 3, 4, 1);
+    cPS2GraphicsMan_drawTrailRibbonsOwnAlpha((void*)this, strips, n, 4, 1, 1);
+    cPS2GraphicsMan_drawTrailRibbonsOwnAlpha((void*)this, strips, n, 1, 5, 1);
 
     if (cBoardTrail_m_DrawFixupLayer.fba) {
         DmaBegin_6E78(pkt, mVifCursor);
@@ -11675,7 +11630,7 @@ void cPS2GraphicsMan::RenderMultipleBoardTrails(BoardTrailInfoT* strips, int n)
         GifEnd_6E78(pkt);
         DirectEnd_6E78(pkt);
         DmaEnd_6E78(pkt, this);
-        cPS2GraphicsMan_drawTrailRibbonsOwnAlpha((void*)this, (sPartStrip_6DD0*)strips, n, 0, (void*)1, (void*)1);
+        cPS2GraphicsMan_drawTrailRibbonsOwnAlpha((void*)this, strips, n, 0, 1, 1);
 
         DmaBegin_6E78(pkt, mVifCursor);
         Flush_6E78(pkt);
@@ -12409,8 +12364,6 @@ void cIrradiance::addScaledW(cIrradiance* src, float dt)
 //100%
 INCLUDE_ASM("render/particle", cIrradiance_tint);
 #ifdef SKIP_ASM
-struct sV4_9660 { float x, y, z, w; };
-
 /**
  * Tints irradiance set @p vecs in place: x of each of the ten vectors times @p weights[1], y times [2], z times [3] and
  * w times [0] (the tint is a, r, g, b).
@@ -12420,13 +12373,13 @@ struct sV4_9660 { float x, y, z, w; };
  * @param vecs  the set to tint
  * @param weights  the tint, as a, r, g, b
  */
-extern "C" void cIrradiance_tint(sV4_9660* vecs, float* weights)
+void cIrradiance::tint(float* weights)
 {
     for (int i = 0; i < 10; i++) {
-        vecs[i].x *= weights[1];
-        vecs[i].y *= weights[2];
-        vecs[i].z *= weights[3];
-        vecs[i].w *= weights[0];
+        mVectors[i].x *= weights[1];
+        mVectors[i].y *= weights[2];
+        mVectors[i].z *= weights[3];
+        mVectors[i].w *= weights[0];
     }
 }
 #endif

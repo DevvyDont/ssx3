@@ -78,6 +78,10 @@ struct cSetupMan {
     void flushSendQueue() __asm__("cSetupMan_flushSendQueue");
     void sendRank() __asm__("cSetupMan_sendRank");
     void applyMyCharacter(int charID) __asm__("cSetupMan_applyMyCharacter");
+    void applyOpponentCharacter(int charID, const unsigned char* attributes)
+        __asm__("cSetupMan_applyOpponentCharacter");
+    void handleOpponentHighlight(int rider, const unsigned char* attributes)
+        __asm__("cSetupMan_handleOpponentHighlight");
     void sendCharacterMessage(int type, int rider, int state) __asm__("cSetupMan_sendCharacterMessage");
     void highlightCharacter(int rider) __asm__("cSetupMan_highlightCharacter");
     void confirmCharacter(int rider) __asm__("cSetupMan_confirmCharacter");

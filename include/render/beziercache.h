@@ -21,8 +21,8 @@
 // Evidence tags:
 //   [P] the July 2003 preview: assert strings "m4x4CacheRecord == NULL", "m6x6CacheRecord == NULL",
 //       "m8x8CacheRecord == NULL" and the allocation tags above;
-//   [R] retail allocation and evaluation code (the functions above; their views sBzCache_2B78, sPtSys_37D0,
-//       sPtPools39D0, sPatchSet4518, sPMgr_47A0);
+//   [R] retail allocation and evaluation code (the functions above; the views sBzCache_2B78, sPatchSet4518 and
+//       sPMgr_47A0 still name parts of it);
 //   [U] how retail code uses the member.
 // Members without an EA name are named from use and the allocation tags: "(name ours)".
 
@@ -30,15 +30,30 @@
 #include "bx/math3d.h"
 
 struct t3Vector;
+struct tPatchRecord;
+
+// sBezierCacheRecord: one record of the 4x4 / 6x6 / 8x8 cache-record tables (12 bytes; the name is ours, after the
+// preview's m4x4CacheRecord tables). [R] cBezierCache_allocateCaches allocates count * 12 bytes per table and sets
+// every mNrmSlot to -1; cBezierCache_clearRecords zeroes the tables and resets the words.
+struct sBezierCacheRecord {
+    tPatchRecord* mPatch;            // 0x0 [U] cBezierCache_cachePatch stores the cached patch; clearRecords 0
+    int mFlags;                      // 0x4 [U] cachePatch / markPatchesUsed OR in 0xC | 1 << view (in use per view)
+    int mNrmSlot;                    // 0x8 [U] the normal-cache index (cachePatch); -1 = none (allocateCaches)
+};
+
+CHECK_OFFSET(sBezierCacheRecord, mPatch, 0x0);
+CHECK_OFFSET(sBezierCacheRecord, mFlags, 0x4);
+CHECK_OFFSET(sBezierCacheRecord, mNrmSlot, 0x8);
+CHECK_SIZE(sBezierCacheRecord, 0xC);
 
 struct cBezierCache {
     int mCacheSize[3];                  // 0x000 [R] the table sizes per patch size (900, 220, 140 from cPS2BezierMan)
-    void* m4x4CacheRecord;           // 0x00C [P] "m4x4CacheRecord == NULL"; [R] "4x4CacheRecord" table, 12-byte records
-                                     //       (word 8 = -1 when free)
-    void* m6x6CacheRecord;           // 0x010 [P] "m6x6CacheRecord == NULL"; [R] "6x6CacheRecord"
-    void* m8x8CacheRecord;           // 0x014 [P] "m8x8CacheRecord == NULL"; [R] "8x8CacheRecord"
-    void* mCacheRecord[3];           // 0x018 (name ours, after the tags) [U] the three record tables again, indexed by
-                                     //       patch size
+    sBezierCacheRecord* m4x4CacheRecord; // 0x00C [P] "m4x4CacheRecord == NULL"; [R] "4x4CacheRecord" table, 12-byte
+                                     //       records (word 8 = -1 when free)
+    sBezierCacheRecord* m6x6CacheRecord; // 0x010 [P] "m6x6CacheRecord == NULL"; [R] "6x6CacheRecord"
+    sBezierCacheRecord* m8x8CacheRecord; // 0x014 [P] "m8x8CacheRecord == NULL"; [R] "8x8CacheRecord"
+    sBezierCacheRecord* mCacheRecord[3]; // 0x018 (name ours, after the tags) [U] the three record tables again,
+                                     //       indexed by patch size
     int* mFreeListBuffer[3];         // 0x024 (name ours) [R] the "4x4FreeList" / 6x6 / 8x8 buffers
     int* mFreeList[3];               // 0x030 (name ours, after the tags) [U] the same free lists, indexed by patch
                                      //       size (cBezierCache_cachePatch pops mFreeList[Size][--mFreeListSP[Size]])
@@ -70,7 +85,12 @@ struct cBezierCache {
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cBezierCache();
+
+    // Methods bound to their retail symbols by asm labels.
+    void freeCaches() __asm__("cBezierCache_freeCaches");
+    void clearRecords() __asm__("cBezierCache_clearRecords");
 };
+
 
 CHECK_OFFSET(cBezierCache, mCacheSize, 0x000);
 CHECK_OFFSET(cBezierCache, m4x4CacheRecord, 0x00C);

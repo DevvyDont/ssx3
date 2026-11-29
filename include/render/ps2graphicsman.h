@@ -508,7 +508,7 @@ public:
     int uploadImageToDrawBuffer(int destX, int destY, int width, int height, int src)
         __asm__("cPS2GraphicsMan_uploadImageToDrawBuffer");
     bool clipLineSegment(tBxVertex* verts, t4Vector* points, int* codes) __asm__("cPS2GraphicsMan_clipLineSegment");
-    void drawTrailRibbons(BoardTrailInfoT* strips, int n, void* firstRing, void* secondRing, void* textured,
+    void drawTrailRibbons(BoardTrailInfoT* strips, int n, int firstRing, int secondRing, int textured,
                           float alphaScale, float alphaStep)
         __asm__("cPS2GraphicsMan_drawTrailRibbons");
     void sendWakeRibbon(tBxVertex** strips, int start, int ring, int count, int firstRow, int secondRow,

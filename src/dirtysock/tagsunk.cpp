@@ -7495,8 +7495,6 @@ extern "C" bool BuddyMan_hasChallengeFrom(BuddyMan* self, char* name);
 extern "C" void BuddyMan_declineChallenge(BuddyMan* self, void* name);
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 int cBENewPlayerInterface_getPlayerCharID(void* self, int i);
-// PORT: cSetupMan_handleOpponentHighlight takes an sName7_00264D80* (defined later in the unit).
-extern "C" void cSetupMan_handleOpponentHighlight_p(void* self, int rider, void* name) __asm__("cSetupMan_handleOpponentHighlight");
 extern "C" void cSetupMan_handleOpponentConfirm(cSetupMan* self, int rider);
 extern "C" void cSetupMan_handleCharPickEcho(void* self, int a, int b);
 extern "C" void cSetupMan_handleCharConfirmEcho(void* self, int a, int b);
@@ -7607,7 +7605,7 @@ void cSetupMan::update()
     if (self->mIsHost != 0) {
         if (self->mState < 7) {
             switch (msg.type) {
-            case 1: cSetupMan_handleOpponentHighlight_p(self, msg.a, &msg.c); break;
+            case 1: self->handleOpponentHighlight(msg.a, (const unsigned char*)&msg.c); break;
             case 3: self->handleOpponentConfirm(msg.a); break;
             case 5: self->handleOpponentUnconfirm(); break;
             case 0xF8:
@@ -7937,16 +7935,6 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cBENewPlayerInterface_setPlayerCharID(void* self, int a1, int charID);
 
-struct sName7_00264D80 {
-    char c[7];
-};
-
-struct sNetState_00264D80 {
-    char pad_0x000[0x32C];
-    int charID;                     // 0x32C
-    char pad_0x330[0x4A8 - 0x330];
-    sName7_00264D80 name;           // 0x4A8
-};
 
 
 /**
@@ -7959,7 +7947,7 @@ struct sNetState_00264D80 {
  * @param charID  the opponent's character
  * @param name    the opponent's 7 attribute bytes from the setup message, or 0
  */
-extern "C" void cSetupMan_applyOpponentCharacter(cSetupMan* self, int charID, sName7_00264D80* name)
+void cSetupMan::applyOpponentCharacter(int charID, const unsigned char* name)
 {
     cBEInterface* playerIface = cBE_getInterface_Fv(cBE_getBE(), 1);
     cBENewPlayerInterface_setPlayerCharID(playerIface, 1, charID);
@@ -7967,7 +7955,7 @@ extern "C" void cSetupMan_applyOpponentCharacter(cSetupMan* self, int charID, sN
     cBEInterface* networkIface = cBE_getInterface_Fv(SSXApp->BE, 7);
     cBENetworkInterface_networkOpt.OpponentCharacterID = charID;
     if (name != 0)
-        *(sName7_00264D80*)((char*)&cBENetworkInterface_networkOpt + 0x4A8) = *name;
+        __builtin_memcpy(cBENetworkInterface_networkOpt.oppCharacterAttributes, name, 7);
     networkIface->submit();
 }
 #endif
@@ -8139,8 +8127,7 @@ INCLUDE_ASM("dirtysock/tagsunk", cSetupMan_handleOpponentHighlight);
 #ifdef SKIP_ASM
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-struct sName7_00264D80;
-extern "C" void cSetupMan_applyOpponentCharacter(cSetupMan* self, int charID, sName7_00264D80* name);
+extern "C" void cSetupMan_applyOpponentCharacter(cSetupMan* self, int charID, const unsigned char* name);
 extern "C" void cSetupMan_sendCharacterMessage(cSetupMan* self, int type, int rider, int state);
 
 /**
@@ -8155,18 +8142,18 @@ extern "C" void cSetupMan_sendCharacterMessage(cSetupMan* self, int type, int ri
  * @param rider  the opponent's character id from the message
  * @param name   the opponent's name block from the message, copied into the back end
  */
-extern "C" void cSetupMan_handleOpponentHighlight(cSetupMan* self, int rider, sName7_00264D80* name)
+void cSetupMan::handleOpponentHighlight(int rider, const unsigned char* name)
 {
-    int st = *(int*)self;
+    int st = mState;
     if (st != 2) {
         if (st < 3) {
             if (st == 1)
-                *(int*)self = 2;
+                mState = 2;
         }
     }
-    cSetupMan_applyOpponentCharacter(self, rider, name);
+    applyOpponentCharacter(rider, name);
     int type = 243;
-    self->sendCharacterMessage(1, rider, *(int*)self);
+    sendCharacterMessage(1, rider, mState);
     {
         LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
         online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(type);
@@ -8181,8 +8168,7 @@ INCLUDE_ASM("dirtysock/tagsunk", cSetupMan_handleOpponentConfirm);
 #ifdef SKIP_ASM
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-struct sName7_00264D80;
-extern "C" void cSetupMan_applyOpponentCharacter(cSetupMan* self, int charID, sName7_00264D80* name);
+extern "C" void cSetupMan_applyOpponentCharacter(cSetupMan* self, int charID, const unsigned char* name);
 extern "C" void cSetupMan_sendCharacterMessage(cSetupMan* self, int type, int rider, int state);
 
 /**
@@ -8204,7 +8190,7 @@ void cSetupMan::handleOpponentConfirm(int rider)
             *(int*)this = 5;
     }
     int type = 245;
-    cSetupMan_applyOpponentCharacter(this, rider, 0);
+    applyOpponentCharacter(rider, 0);
     sendCharacterMessage(3, rider, *(int*)this);
     {
         LobbyMan* lobbyMan = LobbyMan_mLobbyMan;

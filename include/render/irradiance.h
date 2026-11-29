@@ -31,6 +31,7 @@ struct cIrradiance {
     void addLightFromDirection(const float* normal, void* dst) __asm__("cIrradiance_addLightFromDirection");
     void addScaledW(cIrradiance* src, float dt) __asm__("cIrradiance_addScaledW");
     void addWorldLight(float* point, tLightRecord* forceSrc) __asm__("cIrradiance_addWorldLight");
+    void tint(float* weights) __asm__("cIrradiance_tint");
 };
 
 CHECK_OFFSET(cIrradiance, mVectors, 0x000);
