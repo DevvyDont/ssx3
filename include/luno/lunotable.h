@@ -26,7 +26,7 @@ namespace luno {
 
 class cLunoTableEntry {
 public:
-    luno_cLunoVar Index;                // 0x00 [O]; [U] the dtor destroys it (luno_cLunoVar__cLunoVar(self, 2))
+    luno_cLunoVar Index;                // 0x00 [O]; [U] the dtor destroys it (cLunoVar's destructor)
     luno_cLunoVar Value;                // 0x0C [O]; [U] the dtor destroys it first
     cLunoTableEntry* Next;              // 0x18 [O]; [U] the dtor deletes the chain through it
     //   vptr 0x1C [R] luno_cLunoTableEntry_vtbl (the ctor and dtor store it) [P]
@@ -84,17 +84,31 @@ typedef luno::cLunoTableData luno_cLunoTableData;
 // luno::cLunoTable: a handle to shared table data (On Tour class cLunoTable, 0x4 {cLunoTableData* Data}; ctors
 // cLunoTable(int numEntries) and cLunoTable(const cLunoTable&), dtor, operator=, get, set, emptyTable, ...). The retail
 // methods are luno_cLunoTable_* (src/luno/lunovm.cpp); a type-4 (table) luno_cLunoVar keeps the handle in its Data
-// word. Flattened as luno_cLunoTable; the unit's struct cLunoTableRef {cLunoTable* table} is the same type.
-// The copy constructor is declared because EA's class has one ([O]): it makes the class non-POD, so g++ 2.95 keeps a
-// local handle in memory (BLKmode) - [R] luno_cLunoVar_readFromReplayFrame builds its type-4 temporary in a stack slot
-// shared with the type-5 cLunoFunc (the view cLunoRefTmp_225CA0). No destructor is declared: the C code calls
-// luno_cLunoTable__cLunoTable by hand.
-struct luno_cLunoTable {
-    luno_cLunoTableData* Data;          // 0x0 [O]; [U] every method goes through it (lw 0x0)
+// word. A real class in namespace luno with the project's flat name as a typedef; the unit's struct cLunoTableRef
+// {cLunoTable* table} is the same type. The copy constructor makes the class non-POD, so g++ 2.95 keeps a local handle
+// in memory (BLKmode) - [R] luno_cLunoVar_readFromReplayFrame builds its type-4 temporary in a stack slot.
+namespace luno {
 
-    luno_cLunoTable() {}
-    luno_cLunoTable(const luno_cLunoTable& table); // [O]; not called by the matched code
+class cLunoTable {
+public:
+    cLunoTableData* Data;               // 0x0 [O]; [U] every method goes through it (lw 0x0)
+
+    cLunoTable() {}
+    // [O] cLunoTable(int numEntries); [R] the world-script managers' local tables (8 entries) and
+    // luno_cLunoVar_readFromReplayFrame's temporary (0x20).
+    cLunoTable(int numEntries) __asm__("luno_cLunoTable_cLunoTable");
+    cLunoTable(const cLunoTable& table) __asm__("luno_cLunoTable_cLunoTable1"); // [O]
+    ~cLunoTable();                      // [O] g++'s own symbol _$_Q24luno10cLunoTable (luno/lunovm)
+    static void operator delete(void* p) { operator_delete((int*)p); }
+
+    // Methods bound to their retail symbols by asm labels.
+    void constructTable(int numEntries) __asm__("luno_cLunoTable_constructTable");
+    void destroyTable() __asm__("luno_cLunoTable_destroyTable");
 };
+
+} // namespace luno
+
+typedef luno::cLunoTable luno_cLunoTable;
 
 CHECK_OFFSET(luno_cLunoTableData, unk_00, 0x00);
 CHECK_OFFSET(luno_cLunoTableData, RefCount, 0x08);

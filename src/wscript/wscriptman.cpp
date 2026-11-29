@@ -7,6 +7,8 @@
 #include "wscript/wscriptcache.h"
 #include "luno/lunovm.h"
 #include "luno/lunovar.h"
+#include "luno/lunofunc.h"
+#include "luno/lunotable.h"
 #include "sound/ssxaudio.h"
 #include "wscript/missionmenuqueue.h"
 #include "wscript/wscriptmission.h"
@@ -438,15 +440,12 @@ float cWScriptMan::getHeightCurr()
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_runScript);
 #ifdef SKIP_ASM
 extern "C" int cWorld_getWScriptScript(void*, int*);
-struct cWScriptMan_isFunc_sValue;
-void luno_cLunoFunc_init(void* self, int a1, int a2);
 extern "C" void* luno_cLunoVM_cLunoVM(void* self);
 extern "C" void luno_cLunoVM_run(void* self, void* args, void* table, void* ret);
-extern "C" void luno_cLunoVar__cLunoVar(luno_cLunoVar* self, int flags);
 /**
  * Runs a world script by resource ID, discarding its result.
  *
- * Builds a Luno value from the script's code (cWorld_getWScriptScript on the world, +0x28C; luno_cLunoFunc_init) and
+ * Builds a Luno value from the script's code (cWorld_getWScriptScript on the world, +0x28C; cLunoFunc::init) and
  * runs it in a fresh Luno VM (luno_cLunoVM_run) against the global table of the script's section (+0x3CC, indexed by
  * the ID's low byte).
  *
@@ -454,37 +453,23 @@ extern "C" void luno_cLunoVar__cLunoVar(luno_cLunoVar* self, int flags);
  */
 void cWScriptMan::runScript(int* handle)
 {
-    luno_cLunoVar scriptVar;
+    luno_cLunoFunc scriptFunc;
     luno_cLunoVar ret;
     luno_cLunoVM call;
-    luno_cLunoFunc_init(&scriptVar, cWorld_getWScriptScript(World, handle), 0);
-    ret.Type = 0;
+    scriptFunc.init(cWorld_getWScriptScript(World, handle), 0);
+    ret.Type = eLunoVar_Nil;
     ret.Data.Int = 0;
     void* table = (void*)GlobalTables[*(unsigned char*)handle];
     luno_cLunoVM_cLunoVM(&call);
-    luno_cLunoVM_run(&call, &scriptVar, table, &ret);
-    luno_cLunoVar__cLunoVar((&ret), 2);
+    luno_cLunoVM_run(&call, &scriptFunc, table, &ret);
 }
 #endif
 
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_runScript1);
 #ifdef SKIP_ASM
-struct cWScriptMan_isFunc_sValue;
-// cLunoValue: { word0, word1, type } (same layout as cWScriptMan_isFunc_sValue)
-struct cWScriptMan_runScript1_sValue {
-    int word0;
-    int word1;
-    int type;
-};
-struct cWScriptMan_runScript1_sCall {
-    int pad[4];
-};
-
-void luno_cLunoFunc_init(void* self, int a1, int a2);
 extern "C" void* luno_cLunoVM_cLunoVM(void* self);
 extern "C" void luno_cLunoVM_run(void* self, void* args, void* table, void* ret);
-extern "C" void luno_cLunoVar__cLunoVar(luno_cLunoVar* self, int flags);
 
 /**
  * Runs a world script by resource ID with @p id as the current instance (+0x290) during the run; the previous current
@@ -495,19 +480,18 @@ extern "C" void luno_cLunoVar__cLunoVar(luno_cLunoVar* self, int flags);
  */
 void cWScriptMan::runScript1(int* handle, tInstanceRecord* inst)
 {
-    cWScriptMan_runScript1_sValue scriptVar;
-    cWScriptMan_runScript1_sValue ret;
-    cWScriptMan_runScript1_sCall call;
+    luno_cLunoFunc scriptFunc;
+    luno_cLunoVar ret;
+    luno_cLunoVM call;
     tInstanceRecord* saved = Inst;
     Inst = inst;
-    luno_cLunoFunc_init(&scriptVar, cWorld_getWScriptScript(World, handle), 0);
-    ret.type = 0;
-    ret.word0 = 0;
+    scriptFunc.init(cWorld_getWScriptScript(World, handle), 0);
+    ret.Type = eLunoVar_Nil;
+    ret.Data.Int = 0;
     void* table = (void*)GlobalTables[*(unsigned char*)handle];
     luno_cLunoVM_cLunoVM(&call);
-    luno_cLunoVM_run(&call, &scriptVar, table, &ret);
+    luno_cLunoVM_run(&call, &scriptFunc, table, &ret);
     Inst = saved;
-    luno_cLunoVar__cLunoVar((luno_cLunoVar*)&ret, 2);
 }
 #endif
 
@@ -515,31 +499,27 @@ void cWScriptMan::runScript1(int* handle, tInstanceRecord* inst)
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_isFunc);
 #ifdef SKIP_ASM
 
-void* luno_cLunoVar_castIndex(void* self);
 extern "C" luno_cLunoVar* luno_cLunoTable_get1(void* table, luno_cLunoVar* key);
-extern "C" void luno_cLunoVar__cLunoVar(luno_cLunoVar* self, int flags);
 
 /**
  * Tells whether a world section's script table defines a given function.
  *
- * Returns 0 when section @p idx has no table at +0x3CC. Otherwise makes an integer key from @p value, looks it up with
- * luno_cLunoTable_get1 and checks the result's type is 5 (function).
+ * Returns false when section @p idx has no table at +0x3CC. Otherwise makes an index key from @p value, looks it up
+ * with luno_cLunoTable_get1 and checks the result's type is eLunoVar_Func ([O] On Tour: bool isFunc).
  *
  * @param idx  the world section (On Tour sectionId)
  * @param value  the function id (On Tour funcId)
- * @return 1 when the entry is a function, else 0
+ * @return true when the entry is a function
  */
-int cWScriptMan::isFunc(int idx, int value)
+bool cWScriptMan::isFunc(int idx, int value)
 {
     if (GlobalTables[idx] != 0) {
         luno_cLunoVar key;
         key.Type = eLunoVar_Index;
-        *(int*)luno_cLunoVar_castIndex(&key) = value;
-        int isFunction = luno_cLunoTable_get1(GlobalTables[idx], &key)->Type == eLunoVar_Func;
-        luno_cLunoVar__cLunoVar(&key, 2);
-        return isFunction;
+        *(int*)key.castIndex() = value;
+        return luno_cLunoTable_get1(GlobalTables[idx], &key)->Type == eLunoVar_Func;
     }
-    return 0;
+    return false;
 }
 #endif
 
@@ -570,19 +550,17 @@ extern "C" void luno_cLunoVM_run(void* self, void* args, void* table, void* ret)
 void cWScriptMan::runFunc(int idx, int value)
 {
     luno_cLunoVar key;
-    key.Type = 3;
-    *(int*)luno_cLunoVar_castIndex(&key) = value;
-    cLunoTable** base = GlobalTables;
-    cLunoTable** slot = base + idx;
-    cWScriptMan_runFunc_sArg scriptFunc = *(cWScriptMan_runFunc_sArg*)luno_cLunoTable_get1(*slot, &key);
+    key.Type = eLunoVar_Index;
+    *(int*)key.castIndex() = value;
+    luno_cLunoTable** base = GlobalTables;
+    luno_cLunoTable** slot = base + idx;
+    luno_cLunoFunc scriptFunc = *(luno_cLunoFunc*)luno_cLunoTable_get1(*slot, &key);
     luno_cLunoVar ret;
-    ret.Type = 0;
+    ret.Type = eLunoVar_Nil;
     ret.Data.Int = 0;
-    cWScriptMan_runFunc_sCall call;
+    luno_cLunoVM call;
     luno_cLunoVM_cLunoVM(&call);
     luno_cLunoVM_run(&call, &scriptFunc, *slot, &ret);
-    luno_cLunoVar__cLunoVar(&ret, 2);
-    luno_cLunoVar__cLunoVar(&key, 2);
 }
 #endif
 
@@ -655,18 +633,12 @@ void cWScriptMan::runGlobalScripts()
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_doOnCollideScript);
 #ifdef SKIP_ASM
-struct cWScriptMan_isFunc_sValue;
 // A luno_cLunoVM with EA's inline (empty) destructor, which places it in the frame as retail does.
 struct luno_cLunoVMLocal : luno_cLunoVM {
     ~luno_cLunoVMLocal() {}
 };
-void luno_cLunoFunc_init(void* self, int a1, int a2);
 extern "C" void* luno_cLunoVM_cLunoVM(void* self);
 extern "C" void luno_cLunoVM_run(void* self, void* args, void* table, void* ret);
-extern "C" void luno_cLunoVar__cLunoVar(luno_cLunoVar* self, int flags);
-extern "C" void* luno_cLunoTable_cLunoTable(void* mem, int a1);
-extern "C" void luno_cLunoTable__cLunoTable(void* obj, int flags);
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cWScriptMan_runScript(cWScriptMan* self, int* idx);
 extern "C" int cWorld_getWScriptHeaderId(void* world, tInstanceRecord* inst, int flag);
 extern "C" int cWorld_getWScriptScript(void*, int*);
@@ -709,16 +681,16 @@ void cWScriptMan::doOnCollideScript(tCollideInfo* collideInfo, tIntersectInfo* i
         eventCollide((int)Inst->m_RID);
     }
     {
-        luno_cLunoVar scriptFunc;
-        luno_cLunoVar ret;
-        luno_cLunoVMLocal call;
         int id = cWorld_getWScriptHeaderId(World, Inst, kInstScript_Collide);
         if (valid_30A060(&id)) {
             if (CurrentProcess == 0 && CurrentTask == 0) {
                 runScript(&id);
             } else {
-                luno_cLunoFunc_init(&scriptFunc, cWorld_getWScriptScript(World, &id), 0);
-                ret.Type = 0;
+                luno_cLunoFunc scriptFunc;
+                luno_cLunoVar ret;
+                luno_cLunoVMLocal call;
+                scriptFunc.init(cWorld_getWScriptScript(World, &id), 0);
+                ret.Type = eLunoVar_Nil;
                 ret.Data.Int = 0;
                 luno_cLunoVM_cLunoVM(&call);
                 cWScriptProcess* process = (cWScriptProcess*)CurrentTask;
@@ -726,16 +698,14 @@ void cWScriptMan::doOnCollideScript(tCollideInfo* collideInfo, tIntersectInfo* i
                     process = (cWScriptProcess*)(process->EventScriptCode[2]);
                 else
                     process = (cWScriptProcess*)CurrentProcess;
-                void* table = process->Local;
+                luno_cLunoTable* table = process->Local;
                 if (table != 0) {
                     luno_cLunoVM_run(&call, &scriptFunc, table, &ret);
                 } else {
-                    table = luno_cLunoTable_cLunoTable(cMemMan_alloc(4, str_SetupLocalTable, 0x20000000, 0), 8);
+                    table = new (str_SetupLocalTable, 0x20000000, 0) luno_cLunoTable(8);
                     luno_cLunoVM_run(&call, &scriptFunc, table, &ret);
-                    if (table != 0)
-                        luno_cLunoTable__cLunoTable(table, 3);
+                    delete table;
                 }
-                luno_cLunoVar__cLunoVar((&ret), 2);
             }
         }
     }
@@ -1407,24 +1377,10 @@ int cWScriptMan::doMissionCmd(unsigned int id, unsigned int cmd, int ctx)
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_runScriptCode);
 #ifdef SKIP_ASM
-struct cWScriptMan_isFunc_sValue;
-void luno_cLunoFunc_init(void* self, int a1, int a2);
 extern "C" void* luno_cLunoVM_cLunoVM(void* self);
 extern "C" void luno_cLunoVM_run(void* self, void* args, void* table, void* ret);
-extern "C" void luno_cLunoVar__cLunoVar(luno_cLunoVar* self, int flags);
-extern "C" void* luno_cLunoTable_cLunoTable(void* mem, int a1);
-extern "C" void luno_cLunoTable__cLunoTable(void* obj, int flags);
 extern char str_SetupLocalTable[];
 
-// cLunoValue: { word0, word1, type }
-struct cWScriptMan_runScriptCode_sValue {
-    int word0;
-    int word1;
-    int type;
-};
-struct cWScriptMan_runScriptCode_sCall {
-    int pad[4];
-};
 
 /**
  * Runs a piece of world-script (Luno) code for a process.
@@ -1437,59 +1393,42 @@ struct cWScriptMan_runScriptCode_sCall {
  */
 void cWScriptMan::runScriptCode(void* obj, int data)
 {
-    cWScriptMan_runScriptCode_sValue scriptFunc;
-    cWScriptMan_runScriptCode_sValue ret;
-    cWScriptMan_runScriptCode_sCall call;
+    luno_cLunoFunc scriptFunc;
+    luno_cLunoVar ret;
+    luno_cLunoVM call;
     tInstanceRecord* savedInst;
     void* savedObj = CurrentProcess;
     CurrentProcess = (cWScriptProcess*)obj;
     savedInst = Inst;
-    luno_cLunoFunc_init(&scriptFunc, data, 0);
-    ret.type = 0;
-    ret.word0 = 0;
+    scriptFunc.init(data, 0);
+    ret.Type = eLunoVar_Nil;
+    ret.Data.Int = 0;
     luno_cLunoVM_cLunoVM(&call);
-    void* table = CurrentProcess->Local;
+    luno_cLunoTable* table = CurrentProcess->Local;
     if (table != 0) {
         luno_cLunoVM_run(&call, &scriptFunc, table, &ret);
     } else {
-        table = luno_cLunoTable_cLunoTable(cMemMan_alloc(4, str_SetupLocalTable, 0x20000000, 0), 8);
+        table = new (str_SetupLocalTable, 0x20000000, 0) luno_cLunoTable(8);
         luno_cLunoVM_run(&call, &scriptFunc, table, &ret);
-        if (table != 0) {
-            luno_cLunoTable__cLunoTable(table, 3);
-        }
+        delete table;
     }
     CurrentProcess = (cWScriptProcess*)savedObj;
     Inst = savedInst;
-    luno_cLunoVar__cLunoVar((luno_cLunoVar*)&ret, 2);
 }
 #endif
 
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_runScriptCode1);
 #ifdef SKIP_ASM
-struct cWScriptMan_isFunc_sValue;
-void luno_cLunoFunc_init(void* self, int a1, int a2);
 extern "C" void* luno_cLunoVM_cLunoVM(void* self);
 extern "C" void luno_cLunoVM_run(void* self, void* args, void* table, void* ret);
-extern "C" void luno_cLunoVar__cLunoVar(luno_cLunoVar* self, int flags);
-extern "C" void* luno_cLunoTable_cLunoTable(void* mem, int a1);
-extern "C" void luno_cLunoTable__cLunoTable(void* obj, int flags);
 extern char str_SetupLocalTable[];
 
-// cLunoValue: { word0, word1, type }
-struct cWScriptMan_runScriptCode1_sValue {
-    int word0;
-    int word1;
-    int type;
-};
-struct cWScriptMan_runScriptCode1_sCall {
-    int pad[4];
-};
 
 /**
  * Runs a piece of world script code for a script task, discarding its result.
  *
- * Makes @p obj the current task (+0x2A8) and runs a Luno value built from @p scriptCode (luno_cLunoFunc_init) in a
+ * Makes @p obj the current task (+0x2A8) and runs a Luno value built from @p scriptCode (cLunoFunc::init) in a
  * fresh Luno VM against the local table (+0x1C) of the task's process (+0x3C). Without a local table a temporary one is
  * allocated ("SetupLocalTable"), used and destroyed. The current task and the current instance (+0x290) are restored
  * afterwards.
@@ -1499,30 +1438,27 @@ struct cWScriptMan_runScriptCode1_sCall {
  */
 void cWScriptMan::runScriptCode1(cWScriptTask* obj, int scriptCode)
 {
-    cWScriptMan_runScriptCode1_sValue codeVar;
-    cWScriptMan_runScriptCode1_sValue ret;
-    cWScriptMan_runScriptCode1_sCall call;
+    luno_cLunoFunc codeVar;
+    luno_cLunoVar ret;
+    luno_cLunoVM call;
     tInstanceRecord* savedInst;
     void* savedObj = CurrentTask;
     CurrentTask = (cWScriptTask*)obj;
     savedInst = Inst;
-    luno_cLunoFunc_init(&codeVar, scriptCode, 0);
-    ret.type = 0;
-    ret.word0 = 0;
+    codeVar.init(scriptCode, 0);
+    ret.Type = eLunoVar_Nil;
+    ret.Data.Int = 0;
     luno_cLunoVM_cLunoVM(&call);
-    void* table = CurrentTask->Process->Local;
+    luno_cLunoTable* table = CurrentTask->Process->Local;
     if (table != 0) {
         luno_cLunoVM_run(&call, &codeVar, table, &ret);
     } else {
-        table = luno_cLunoTable_cLunoTable(cMemMan_alloc(4, str_SetupLocalTable, 0x20000000, 0), 8);
+        table = new (str_SetupLocalTable, 0x20000000, 0) luno_cLunoTable(8);
         luno_cLunoVM_run(&call, &codeVar, table, &ret);
-        if (table != 0) {
-            luno_cLunoTable__cLunoTable(table, 3);
-        }
+        delete table;
     }
     CurrentTask = (cWScriptTask*)savedObj;
     Inst = savedInst;
-    luno_cLunoVar__cLunoVar((luno_cLunoVar*)&ret, 2);
 }
 #endif
 
@@ -3860,7 +3796,7 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_getGlobalTable);
  * @param sectionId  the world section index
  * @return the section's cLunoTable, or 0 when none was allocated
  */
-cLunoTable* cWScriptMan::getGlobalTable(int sectionId)
+luno_cLunoTable* cWScriptMan::getGlobalTable(int sectionId)
 {
     return GlobalTables[sectionId];
 }
@@ -4055,7 +3991,7 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptProcess_getLocalTable);
  *
  * @return the table, or 0 when the process has none
  */
-cLunoTable* cWScriptProcess::getLocalTable()
+luno_cLunoTable* cWScriptProcess::getLocalTable()
 {
     return Local;
 }
@@ -4144,7 +4080,7 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptTask_getLocalTable);
  *
  * @return the process's local table, or 0
  */
-cLunoTable* cWScriptTask::getLocalTable()
+luno_cLunoTable* cWScriptTask::getLocalTable()
 {
     return Process->Local;
 }

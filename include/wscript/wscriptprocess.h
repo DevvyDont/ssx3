@@ -23,7 +23,8 @@
 
 struct cWScriptMan;
 struct cWScriptProcess;
-struct cLunoTable;
+namespace luno { class cLunoTable; }    // luno/lunotable.h
+typedef luno::cLunoTable luno_cLunoTable;
 void cMemMan_free(void* p);         // bx/memman (cMemMan_free__FPv)
 
 // A task's or a process's run state (cWScriptTask::State, cWScriptProcess::State): [O] enum tTaskState, names and
@@ -70,7 +71,7 @@ struct cWScriptTask {
     virtual void eventOnEvent3() __asm__("cWScriptTask_eventOnEvent3");                                  // 16
 
     // Methods bound to their retail symbols by asm labels.
-    cLunoTable* getLocalTable() __asm__("cWScriptTask_getLocalTable");
+    luno_cLunoTable* getLocalTable() __asm__("cWScriptTask_getLocalTable");
     int getTaskId() __asm__("cWScriptTask_getTaskId");
     void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cWScriptTask_writeToReplayFrame");
     void readFromReplayFrame(cBxReplayFrame* obj) __asm__("cWScriptTask_readFromReplayFrame");
@@ -98,7 +99,7 @@ struct cWScriptProcess {
     cWScriptMan* Manager;              // 0x10 [O]; [R] ctor
     cWScriptTask* Tasks;               // 0x14 [O]; [R] ctor's "WScriptTasks" array; [U] the destructor frees it
     cWScriptProcess* Next;             // 0x18 [O]; [R] ctor = 0; [U] getNext, setNext (cProcessList links)
-    cLunoTable* Local;                 // 0x1C [O]; [R] ctor = 0; [U] getLocal, the destructor
+    luno_cLunoTable* Local;            // 0x1C [O]; [R] ctor = 0; [U] getLocal, the destructor
     unsigned int ProcessId;            // 0x20 [O]; [R] ctor = the definition's id; [U] getProcessId
     unsigned int SectionId;            // 0x24 [O]; [R] ctor; [U] getSectionId, readFromReplayFrame
     char* ProcessScriptCode[3];        // 0x28 [O] (const char* there); [U] processStart, processUpdate, processEnd
@@ -132,7 +133,7 @@ struct cWScriptProcess {
     void setNext(cWScriptProcess* nextProcess) __asm__("cWScriptProcess_setNext");
     int getSectionId() __asm__("cWScriptProcess_getSectionId");
     void setTrickDef(tTrickNameDef* trickDef) __asm__("cWScriptProcess_setTrickDef");
-    cLunoTable* getLocalTable() __asm__("cWScriptProcess_getLocalTable");
+    luno_cLunoTable* getLocalTable() __asm__("cWScriptProcess_getLocalTable");
     int getProcessId() __asm__("cWScriptProcess_getProcessId");
     void runScriptCode() __asm__("cWScriptProcess_runScriptCode");
     void runScriptCode1() __asm__("cWScriptProcess_runScriptCode1");

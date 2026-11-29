@@ -8,13 +8,14 @@
 // Name: EA's luno::cLunoVar (the July 2003 preview's linkonce sections castInt__CQ24luno8cLunoVar,
 // castFloat__CQ24luno8cLunoVar, __pl__CQ24luno8cLunoVarRCQ24luno8cLunoVar and its asserts from
 // ../source/luno/lunovar.h, "Type == eLunoVar_Int" ...; On Tour's DWARF: class cLunoVar, 0xC, {anonymous union at
-// 0x0, eLunoVarType Type at 0x8}). Flattened as luno_cLunoVar (the project's luno_cLunoVar_* functions).
+// 0x0, eLunoVarType Type at 0x8}). A real class in namespace luno; luno_cLunoVar is its typedef (the project's
+// luno_cLunoVar_* functions).
 // eLunoVarType (On Tour): eLunoVar_Nil 0, eLunoVar_Int 1, eLunoVar_Float 2, eLunoVar_Index 3, eLunoVar_Table 4,
 // eLunoVar_Func 5.
 // Local definitions it replaces: src/luno/lunovm.cpp's cLunoValue {word0, word1, type} and the SKIP_ASM view
 // class cLunoVar {union Data; eLunoVarType Type} (peak3project's names for the union members are kept).
 //
-// FLAT layout. Evidence tags: [O] On Tour's DWARF; [P] the preview's asserts; [U] retail use.
+// Evidence tags: [O] On Tour's DWARF; [P] the preview's asserts; [U] retail use.
 
 #include "layout.h"
 
@@ -40,11 +41,26 @@ union luno_cLunoVarData {
 };
 
 struct cBxReplayFrame;
+void operator_delete(int* p);       // bx/memman (operator_delete__FPi)
 
-struct luno_cLunoVar {
+namespace luno {
+
+class cLunoTable;                   // luno/lunotable.h
+
+// A real class in namespace luno (like luno::cLunoTableEntry, luno/lunotable.h), with the project's flat name as a
+// typedef. [O] cLunoVar has a destructor (cLunoVar::~cLunoVar): [R] it releases a table value's handle; every by-value
+// cLunoVar in the matched code is destroyed (flags 2) at the end of its scope, as g++ does for a real local.
+class cLunoVar {
+public:
     luno_cLunoVarData Data;             // 0x0 [O] (anonymous union)
     int Type;                           // 0x8 [O] eLunoVarType; [U] cLunoVar_writeToReplayFrame / readFromReplayFrame,
                                         //     the table code (type 4 = table)
+
+    // [O] the table a type-4 value holds (EA's castTable(): the handle is the Data word).
+    cLunoTable& castTable() { return *(cLunoTable*)&Data; }
+
+    ~cLunoVar();                        // [O] g++'s own symbol _$_Q24luno8cLunoVar (luno/lunovm)
+    static void operator delete(void* p) { operator_delete((int*)p); }
 
     // Methods bound to their retail symbols by asm labels.
     void* castInt() __asm__("luno_cLunoVar_castInt__FPv");
@@ -53,6 +69,10 @@ struct luno_cLunoVar {
     void writeToReplayFrame(cBxReplayFrame* stream, int base) __asm__("luno_cLunoVar_writeToReplayFrame");
     void readFromReplayFrame(cBxReplayFrame* stream, int base) __asm__("luno_cLunoVar_readFromReplayFrame");
 };
+
+} // namespace luno
+
+typedef luno::cLunoVar luno_cLunoVar;
 
 CHECK_SIZE(luno_cLunoVarData, 0x8);
 CHECK_OFFSET(luno_cLunoVar, Data, 0x0);

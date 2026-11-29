@@ -33,7 +33,8 @@ struct tTrickNameDef;
 struct cWScriptProcess;
 struct cWScriptMission;
 struct cWScriptTask;
-struct cLunoTable;
+namespace luno { class cLunoTable; }    // luno/lunotable.h
+typedef luno::cLunoTable luno_cLunoTable;
 struct tWScriptProcessData;
 struct tWScriptMissionData;
 
@@ -266,7 +267,7 @@ struct cWScriptMan : public cWScriptManState {
     cProcessList ActiveList;           // 0x2B8 [O]; [R] cProcessList_cProcessList
     cProcessList AddList;              // 0x2BC [O]; [R] cProcessList_cProcessList; [U] addProcess appends to it
     cCollectPool CollectPools[1];      // 0x2C0 [O]; [R] the ctor's one-pass loop, cCollectPool_init
-    cLunoTable* GlobalTables[50];      // 0x3CC [O] (60 in On Tour); [R] ctor MEM_fill(+0x3CC, 0, 200); [U] isFunc,
+    luno_cLunoTable* GlobalTables[50]; // 0x3CC [O] (60 in On Tour); [R] ctor MEM_fill(+0x3CC, 0, 200); [U] isFunc,
                                        //       purgeGlobalTables
     // 0x494: the vptr (g++ 2.95 puts it after the data). [R] cWScriptMan_vtbl (1 slot = the destructor; the ctor
     // stores it after the cWScriptManState part).
@@ -294,7 +295,7 @@ struct cWScriptMan : public cWScriptManState {
     float getHeightCurr() __asm__("cWScriptMan_getHeightCurr");
     void runScript(int* handle) __asm__("cWScriptMan_runScript");
     void runScript1(int* handle, tInstanceRecord* inst) __asm__("cWScriptMan_runScript1");
-    int isFunc(int idx, int value) __asm__("cWScriptMan_isFunc");
+    bool isFunc(int idx, int value) __asm__("cWScriptMan_isFunc");
     void runFunc(int idx, int value) __asm__("cWScriptMan_runFunc");
     void runGlobalScripts() __asm__("cWScriptMan_runGlobalScripts");
     void doOnCollideScript(tCollideInfo* collideInfo, tIntersectInfo* intersectInfo, cBeing* obj)
@@ -358,7 +359,7 @@ struct cWScriptMan : public cWScriptManState {
     tCollideInfo* getCollideInfo() __asm__("cWScriptMan_getCollideInfo");
     tIntersectInfo* getIntersectInfo() __asm__("cWScriptMan_getIntersectInfo");
     void setInst(tInstanceRecord* inst) __asm__("cWScriptMan_setInst");
-    cLunoTable* getGlobalTable(int sectionId) __asm__("cWScriptMan_getGlobalTable");
+    luno_cLunoTable* getGlobalTable(int sectionId) __asm__("cWScriptMan_getGlobalTable");
     cWScriptTask* getCurrentTask() __asm__("cWScriptMan_getCurrentTask");
     void setCurrentTask(cWScriptTask* task) __asm__("cWScriptMan_setCurrentTask");
     cWScriptProcess* getCurrentProcess() __asm__("cWScriptMan_getCurrentProcess");

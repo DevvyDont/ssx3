@@ -12,6 +12,9 @@
 #include "ai/ai.h"
 #include "world/worldcache.h"
 #include "replay/bxreplayframe.h"
+#include "luno/lunotable.h"
+#include "luno/lunofunc.h"
+#include "luno/lunovm.h"
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_cWScriptProcess);
 #ifdef SKIP_ASM
@@ -23,6 +26,7 @@ struct cWScriptTask_initTask_sDef;
 extern "C" void cWScriptTask_initTask(cWScriptTask* self, cWScriptProcess* owner, cWScriptTask_initTask_sDef* def);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern char str_WScriptTasks[];
 
 
@@ -69,22 +73,18 @@ cWScriptProcess::cWScriptProcess(cWScriptMan* man, int sectionId, const tWScript
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", _$_15cWScriptProcess);
 #ifdef SKIP_ASM
-extern "C" void luno_cLunoTable__cLunoTable(void* obj, int flags);
 
 /**
  * Destroys a world-script process with its tasks and local Luno table (then frees it when the destructor is called
  * to delete it).
  *
  * delete[] Tasks runs each task's virtual destructor from last to first (the count is the array cookie 0x10 bytes
- * before the array) and frees the block with cMemMan_free; the local luno table is destroyed and freed (flags 3).
+ * before the array) and frees the block with cMemMan_free; the local Luno table is deleted.
  */
 cWScriptProcess::~cWScriptProcess()
 {
     delete[] Tasks;
-    void* obj = Local;
-    if (obj != 0) {
-        luno_cLunoTable__cLunoTable(obj, 3);
-    }
+    delete Local;
 }
 #endif
 
@@ -423,9 +423,6 @@ void cWScriptProcess::eventOnEvent3()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_processStart);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* luno_cLunoTable_cLunoTable(void* mem, int a1);
-extern "C" void luno_cLunoTable__cLunoTable(void* obj, int flags);
 extern "C" void cWScriptMan_runScriptCode(void* man, void* proc, void* script);
 extern char str_ProcessLocalTable[];
 
@@ -439,10 +436,8 @@ extern char str_ProcessLocalTable[];
  */
 void cWScriptProcess::processStart()
 {
-    if (((void*)Local) != 0) {
-        luno_cLunoTable__cLunoTable(((void*)Local), 3);
-    }
-    Local = (cLunoTable*)luno_cLunoTable_cLunoTable(cMemMan_alloc(4, str_ProcessLocalTable, 0x20000000, 0), 8);
+    delete Local;
+    Local = new (str_ProcessLocalTable, 0x20000000, 0) luno_cLunoTable(8);
     State = 1;
     RunningTask = 0;
     if (((void*)ProcessScriptCode[0]) != 0) {
@@ -501,7 +496,6 @@ void cWScriptProcess::processEnd()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_end);
 #ifdef SKIP_ASM
-extern "C" void luno_cLunoTable__cLunoTable(void* obj, int flags);
 
 /**
  * Ends a world-script process: marks it ended, takes it off the running list and deletes its local table.
@@ -514,10 +508,7 @@ void cWScriptProcess::end()
 {
     *(int*)this = 3;
     Manager->processEnd(this);
-    void* obj = Local;
-    if (obj != 0) {
-        luno_cLunoTable__cLunoTable(obj, 3);
-    }
+    delete Local;
     Local = 0;
 }
 #endif
@@ -688,8 +679,6 @@ INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_readFromReplayFrame);
 #ifdef SKIP_ASM
 extern char str_ProcessLocalTable[];
 extern "C" int cWScriptCache_getScriptBase(void* map, int id);
-extern "C" void* luno_cLunoTable_cLunoTable(void* mem, int a1);
-extern "C" void luno_cLunoTable__cLunoTable(void* obj, int flags);
 extern "C" void luno_cLunoTable_readFromReplayFrame(void* obj, cBxReplayFrame* stream, int a2);
 class cWScriptTask_readFromReplayFrame_cObj;
 extern "C" void cWScriptTask_readFromReplayFrame(cWScriptTask* a, cBxReplayFrame* obj);
@@ -698,7 +687,7 @@ extern "C" void cWScriptTask_readFromReplayFrame(cWScriptTask* a, cBxReplayFrame
  * Reads a script process's state back from a replay frame (the reverse of cWScriptProcess_writeToReplayFrame).
  *
  * Reads the first 0x10 bytes with the frame's second virtual, gets the section's script base, destroys any local
- * table (+0x1C, flags 3) and clears it, reads the has-table flag and, if set, allocates a new 4-byte
+ * table (+0x1C, delete) and clears it, reads the has-table flag and, if set, allocates a new 4-byte
  * "ProcessLocalTable" cLunoTable (constructed with 8) and fills it with luno_cLunoTable_readFromReplayFrame, then
  * reads each task with cWScriptTask_readFromReplayFrame. cWScriptMan_readReplayProcessList calls it for each process in
  * a list.
@@ -709,15 +698,13 @@ void cWScriptProcess::readFromReplayFrame(cBxReplayFrame* stream)
 {
     stream->read((char*)this, 0x10);
     int x = cWScriptCache_getScriptBase(cWorld_m_pTheWorld->m_pWScriptCache, (int)SectionId);
-    if (Local != 0) {
-        luno_cLunoTable__cLunoTable(Local, 3);
-    }
+    delete Local;
     Local = 0;
     int has;
     stream->read((char*)&has, 4);
     if (has) {
-        void* localTable = luno_cLunoTable_cLunoTable(cMemMan_alloc(4, str_ProcessLocalTable, 0x20000000, 0), 8);
-        Local = (cLunoTable*)localTable;
+        luno_cLunoTable* localTable = new (str_ProcessLocalTable, 0x20000000, 0) luno_cLunoTable(8);
+        Local = localTable;
         luno_cLunoTable_readFromReplayFrame(localTable, stream, x);
     }
     int i;
@@ -1280,7 +1267,6 @@ void cWScriptMan::init()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_purgeGlobalTables);
 #ifdef SKIP_ASM
-extern "C" void luno_cLunoTable__cLunoTable(void* obj, int flags);
 
 /**
  * Destroys every world section's global script table.
@@ -1289,12 +1275,12 @@ extern "C" void luno_cLunoTable__cLunoTable(void* obj, int flags);
  */
 void cWScriptMan::purgeGlobalTables()
 {
-    void** objs = (void**)GlobalTables;
+    luno_cLunoTable** tables = GlobalTables;
     int i;
     for (i = 0; i < 50; i++) {
-        if (objs[i] != 0) {
-            luno_cLunoTable__cLunoTable(objs[i], 3);
-            objs[i] = 0;
+        if (tables[i] != 0) {
+            delete tables[i];
+            tables[i] = 0;
         }
     }
 }
@@ -1353,15 +1339,12 @@ void* cWScriptMan::loadSection()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_allocateGlobalTable);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* luno_cLunoTable_cLunoTable(void* mem, int a1);
-extern "C" void luno_cLunoTable__cLunoTable(void* obj, int flags);
 extern const char str_cLunoTable_b[];
 
 // PORT: the unit declares cWScriptMan_allocateGlobalTable as (void* self); the body also takes the slot index
 void* cWScriptMan_allocateGlobalTable_impl(void* self, int i) __asm__("cWScriptMan_allocateGlobalTable");
 /**
- * (Re)allocates the global Luno table of world section @p i: destroys the old one (flags 3) and stores a new one.
+ * (Re)allocates the global Luno table of world section @p i: deletes the old one and stores a new one.
  *
  * The table array starts at +0x3CC (cWScriptMan_getGlobalTable reads it); the new table is a 4-byte "cLunoTable"
  * allocation (flags 0x20000000) constructed with 0x40. No bounds check (On Tour asserts sectionId < kMaxGlobalTables).
@@ -1373,12 +1356,10 @@ void* cWScriptMan_allocateGlobalTable_impl(void* self, int i) __asm__("cWScriptM
  */
 void* cWScriptMan::allocateGlobalTable(int i)
 {
-    cLunoTable** tables = GlobalTables;
-    cLunoTable** slot = &tables[i];
-    if (*slot != 0) {
-        luno_cLunoTable__cLunoTable(*slot, 3);
-    }
-    return *slot = (cLunoTable*)luno_cLunoTable_cLunoTable(cMemMan_alloc(4, str_cLunoTable_b, 0x20000000, 0), 0x40);
+    luno_cLunoTable** tables = GlobalTables;
+    luno_cLunoTable** slot = &tables[i];
+    delete *slot;
+    return *slot = new (str_cLunoTable_b, 0x20000000, 0) luno_cLunoTable(0x40);
 }
 #endif
 
@@ -1468,17 +1449,6 @@ void cWScriptMan::setupMissions()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_updateWorld);
 #ifdef SKIP_ASM
-// cLunoValue: { word0, word1, type }
-struct sWSPValue8DB8 {
-    int word0;
-    int word1;
-    int type;
-};
-
-struct sWSPCall8DB8 {
-    int pad[4];
-};
-
 struct sWSPDef8DB8 {
     int f0;                     // 0x00
     char pad4[0x48];
@@ -1486,16 +1456,13 @@ struct sWSPDef8DB8 {
     char pad50[0x4];
 };
 
-struct cWScriptMan_isFunc_sValue;
 extern const char str_SetupLocalTable[];
 extern "C" int cWorld_getNumMissionScripts(void* world, int i);
 extern "C" void* cWorld_getMissionScripts(void* world, int i);
 // PORT: the unit declares cWScriptMan_getScriptCode as (int); its body takes (self, id) and returns an int.
 extern "C" int cWScriptMan_getScriptCode_2(void* self, int id) __asm__("cWScriptMan_getScriptCode");
-void luno_cLunoFunc_init(void* self, int a1, int a2);
 extern "C" void* luno_cLunoVM_cLunoVM(void* self);
 extern "C" void luno_cLunoVM_run(void* self, void* args, void* table, void* ret);
-extern "C" void luno_cLunoVar__cLunoVar(cWScriptMan_isFunc_sValue* self, int flags);
 
 /**
  * Applies every mission's world-update script to the world.
@@ -1514,22 +1481,19 @@ void cWScriptMan::updateWorld()
         int j;
         for (j = 0; j < cnt; j++) {
             if (defs[j].f0 != (int)LocalMissionId) {
-                void* table = luno_cLunoTable_cLunoTable(cMemMan_alloc(4, str_SetupLocalTable, 0x20000000, 0), 8);
+                luno_cLunoTable* table = new (str_SetupLocalTable, 0x20000000, 0) luno_cLunoTable(8);
                 int scriptCode = cWScriptMan_getScriptCode_2(this, defs[j].f4C);
                 if (scriptCode != 0) {
-                    sWSPValue8DB8 scriptFunc;
-                    sWSPValue8DB8 ret;
-                    sWSPCall8DB8 call;
-                    luno_cLunoFunc_init(&scriptFunc, scriptCode, 0);
-                    ret.type = 0;
-                    ret.word0 = 0;
+                    luno_cLunoFunc scriptFunc;
+                    luno_cLunoVar ret;
+                    luno_cLunoVM call;
+                    scriptFunc.init(scriptCode, 0);
+                    ret.Type = eLunoVar_Nil;
+                    ret.Data.Int = 0;
                     luno_cLunoVM_cLunoVM(&call);
                     luno_cLunoVM_run(&call, &scriptFunc, table, &ret);
-                    luno_cLunoVar__cLunoVar((cWScriptMan_isFunc_sValue*)&ret, 2);
                 }
-                if (table != 0) {
-                    luno_cLunoTable__cLunoTable(table, 3);
-                }
+                delete table;
             }
         }
     }
@@ -1562,7 +1526,6 @@ void cWScriptMan::purgeMissions()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_purgeSection);
 #ifdef SKIP_ASM
-extern "C" void luno_cLunoTable__cLunoTable(void* obj, int flags);
 
 /**
  * Removes a world section's processes from the manager's three process lists and deletes its local table.
@@ -1579,9 +1542,9 @@ void cWScriptMan::purgeSection(int section)
     AddList.unloadSection(section);
     int off = section << 2;
     char* base = (char*)GlobalTables;
-    void** slot = (void**)(base + off);
+    luno_cLunoTable** slot = (luno_cLunoTable**)(base + off);
     if (*slot != 0) {
-        luno_cLunoTable__cLunoTable(*slot, 3);
+        delete *slot;
         *slot = 0;
     }
 }
