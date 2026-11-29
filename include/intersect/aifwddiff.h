@@ -33,7 +33,8 @@ struct cAIFwdDiffCache {
     void InitializeCache(tAIFwdDiff* patch) __asm__("cAIFwdDiffCache_InitializeCache");
     void RemoveFromHash(tAIFwdDiff* node) __asm__("cAIFwdDiffCache_RemoveFromHash");
 
-    // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
+    // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
+    cAIFwdDiffCache() __asm__("cAIFwdDiffCache_cAIFwdDiffCache__FPv");
     ~cAIFwdDiffCache();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };

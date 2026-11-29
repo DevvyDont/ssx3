@@ -57,15 +57,14 @@ INCLUDE_ASM("fe/festatecharequip", _$_3cFE);
 extern "C" void cGraphicsMan_PurgeTextures(void* p);
 extern "C" void cFXLoader__cFXLoader(void* p, int flags);
 extern "C" void _$_18cFEBoltFileManager(void* p, int flags);
-extern "C" void cFERiderManager__cFERiderManager(void* p, int flags);
 
 /**
  * Destroys the front-end module's base part.
  *
  * Deletes the UI engine when present, purges the graphics manager's textures, deletes the FX loader when present, then
- * destroys the bolt file manager (cFEBoltFileManager::~cFEBoltFileManager) and the rider manager
- * (cFERiderManager__cFERiderManager); the camera's inline destructor (cSimpleCamera's vtable back) and the base
- * destructors (cFadeScreen, cAppModule) follow. cRealFE's destructor calls it as its base destructor.
+ * destroys the bolt file manager (cFEBoltFileManager::~cFEBoltFileManager); the rider manager's destructor (a member),
+ * the camera's inline destructor (cSimpleCamera's vtable back) and the base destructors (cFadeScreen, cAppModule)
+ * follow. cRealFE's destructor calls it as its base destructor.
  */
 cFE::~cFE()
 {
@@ -75,7 +74,6 @@ cFE::~cFE()
         cFXLoader__cFXLoader(mFXLoader, 3);
     }
     _$_18cFEBoltFileManager(mBoltFileManager, 2);
-    cFERiderManager__cFERiderManager(&mRiderManager, 2);
 }
 #endif
 

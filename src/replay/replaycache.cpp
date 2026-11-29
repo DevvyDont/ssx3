@@ -1932,24 +1932,20 @@ INCLUDE_ASM("replay/replaycache", cScriptHeap_cScriptHeap__FPvN20);
 /**
  * Constructs a script heap over a caller-supplied buffer: the whole buffer becomes one free block.
  *
- * Stores @p pHeap in mpHeap (+0x0) and mpTopFreeBlock (+0x8), @p heapSize in mHeapSize (+0x4), and writes the first free block's
- * header: size @p heapSize - 8, no next block. cInSeq::cInSeq builds its heap with it.
+ * Stores @p pHeap in mpHeap and mpTopFreeBlock, @p heapSize in mHeapSize, and writes the first free block's header:
+ * size @p heapSize - 8, no next block. cInSeq::cInSeq builds its heap member with it.
  *
  * @param pHeap  the heap buffer
  * @param heapSize  the buffer size in bytes
- * @return the constructed heap (self)
  */
-void* cScriptHeap_cScriptHeap(void* vself, void* pHeap, void* heapSize)
+cScriptHeap::cScriptHeap(void* pHeap, void* heapSize)
 {
-    cScriptHeap* self = (cScriptHeap*)vself;
-    cScriptHeap* heap = (cScriptHeap*)self;
     tFreeBlock* first = (tFreeBlock*)pHeap;
-    heap->mpTopFreeBlock = first;
-    heap->mpHeap = (char*)pHeap;
-    heap->mHeapSize = (int)heapSize;
+    mpTopFreeBlock = first;
+    mpHeap = (char*)pHeap;
+    mHeapSize = (int)heapSize;
     first->pNext = 0;
-    heap->mpTopFreeBlock->size = (unsigned int)heapSize - 0x8;
-    return ((void*)self);
+    mpTopFreeBlock->size = (unsigned int)heapSize - 0x8;
 }
 #endif
 
@@ -2348,26 +2344,17 @@ bool cScriptPlayerChannelSpline::Update(float currFrameNum, float frameDelta, in
 //100%
 INCLUDE_ASM("replay/replaycache", __6cInSeqPvT1Uii);
 #ifdef SKIP_ASM
-extern "C" void* cScriptPlayerMain_cScriptPlayerMain(cScriptPlayerMain* self);
 // PORT: array new[] with a heap argument; same symbol as the unit's operator_new_array(void*).
 void* operator new[](unsigned int size, void* heap) __asm__("operator_new_array__FPv");
-
-// A pool node as new[] builds it: tScriptMainNode with its element constructor (cScriptPlayerMain's, on node + 8)
-// and a sized operator delete[] (with it new[] keeps an array cookie in front of the nodes).
-struct tScriptMainNodeNew : tScriptMainNode {
-    tScriptMainNodeNew() { cScriptPlayerMain_cScriptPlayerMain(&script); }
-    void operator delete[](void* p, unsigned int size);
-};
 
 
 /**
  * Constructs the in-game sequence (InSeq) manager: a heap over the caller's buffer and a pool of script
  * players.
  *
- * Sets up the heap at +0x8 over @p pHeap (cScriptHeap_cScriptHeap), stores @p tag at +0x0 and @p count at +0x4, then
- * allocates @p count 0x58-byte script nodes from that heap (each runs cScriptPlayerMain_cScriptPlayerMain()
- * on node + 8), numbers them and links them all into the free list (+0x18); the active list (+0x1C) starts
- * empty.
+ * Sets up the heap member over @p pHeap, stores @p tag at +0x0 and @p count at +0x4, then allocates @p count 0x58-byte
+ * script nodes from that heap (each constructs its cScriptPlayerMain), numbers them and links them all into the free
+ * list (+0x18); the active list (+0x1C) starts empty.
  *
  * @param pHeap     start of the memory the manager's heap manages
  * @param heapSize  size of that memory in bytes
@@ -2375,15 +2362,14 @@ struct tScriptMainNodeNew : tScriptMainNode {
  * @param tag       despite the name, the comm interface (On Tour pCommInterface):
  *                  cScriptPlayerMain_GetInSeqCommInterface() falls back to this word (+0x0)
  */
-cInSeq::cInSeq(void* pHeap, void* heapSize, unsigned int count, int tag)
+cInSeq::cInSeq(void* pHeap, void* heapSize, unsigned int count, int tag) : mHeap(pHeap, heapSize)
 {
-    cScriptHeap_cScriptHeap(((char*)&mHeap), pHeap, heapSize);
     *(int*)&mpCommInterface = tag;
     mMaxScripts = count;
     mpScriptHeap = 0;
     mpScriptUnused = 0;
     tScriptMainNode** slot = &mpScriptHeap;
-    *slot = new (((char*)&mHeap)) tScriptMainNodeNew[count];
+    *slot = new (((char*)&mHeap)) tScriptMainNode[count];
     for (unsigned int i = 0; i < mMaxScripts; i++) {
         mpScriptHeap[i].index = i;
         mpScriptHeap[i].pNext = &mpScriptHeap[i + 1];
@@ -3533,44 +3519,36 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerEntity_cScriptPlayerEntity);
  *
  * Zeroes mpData through mpEntityComm (+0x4 to +0x2C); unk_00 and the three setup flags (+0x30 to +0x38) are
  * left alone.
- *
- * @return @p self
  */
-extern "C" void* cScriptPlayerEntity_cScriptPlayerEntity(cScriptPlayerEntity* self)
+cScriptPlayerEntity::cScriptPlayerEntity()
 {
-    self->mpData = 0;
-    self->mpOwner = 0;
-    self->mpUserData = 0;
-    self->mpBlockHeader = 0;
-    self->mpVariationTable = 0;
-    self->mCurrVariation = 0;
-    self->mpSystemHeader = 0;
-    self->mpHeader = 0;
-    self->mpChannelPlayers = 0;
-    self->mIsPlaying = 0;
-    self->mpEntityComm = 0;
-    return ((void*)self);
+    mpData = 0;
+    mpOwner = 0;
+    mpUserData = 0;
+    mpBlockHeader = 0;
+    mpVariationTable = 0;
+    mCurrVariation = 0;
+    mpSystemHeader = 0;
+    mpHeader = 0;
+    mpChannelPlayers = 0;
+    mIsPlaying = 0;
+    mpEntityComm = 0;
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("replay/replaycache", cScriptPlayerEntity__cScriptPlayerEntity);
+INCLUDE_ASM("replay/replaycache", _$_19cScriptPlayerEntity);
 #ifdef SKIP_ASM
 extern "C" void cScriptPlayerEntity_DeInit(cScriptPlayerEntity* self);
 
 /**
- * Destroys an entity player: runs cScriptPlayerEntity_DeInit(), then frees the object when asked to.
+ * Destroys an entity player: runs DeInit().
  *
- * The memory goes back to the cInSeq heap it came from, through operator_delete1.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * A deleted one goes back to the cInSeq heap it came from (the class operator delete, operator_delete1).
  */
-extern "C" void cScriptPlayerEntity__cScriptPlayerEntity(cScriptPlayerEntity* self, int flags)
+cScriptPlayerEntity::~cScriptPlayerEntity()
 {
-    self->DeInit();
-    if (flags & 1) {
-        operator_delete1(self);
-    }
+    DeInit();
 }
 #endif
 
@@ -4239,30 +4217,27 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerMain_cScriptPlayerMain);
  *
  * mID, mScriptLength and mJumpFrame start at -1 and mPlaySpeed at 1.0; every other field (data, manager,
  * entity players, play state, frame, pause count, update flags, preview interface) is 0.
- *
- * @return @p self
  */
-extern "C" void* cScriptPlayerMain_cScriptPlayerMain(cScriptPlayerMain* self)
+cScriptPlayerMain::cScriptPlayerMain()
 {
-    self->mID = -1;
-    self->mpData = 0;
-    self->mpManager = 0;
-    self->mpUserData = 0;
-    self->mpSystemHeader = 0;
-    self->mpDataHeader = 0;
-    self->mpEntityPlayers = 0;
-    self->mLoopScript = 0;
-    self->mPlayState = 0;
-    self->mPlaySpeed = 1.0f;
-    self->mCurrFrame = 0.0f;
-    self->mNumPaused = 0;
-    self->mScriptLength = -1;
-    self->mJumpFrame = -1;
-    self->mNumSteps = 0;
-    self->mEntityUpdateInProgress = 0;
-    self->mDoStopInEntityUpdate = 0;
-    self->mpPreviewCommInterface = 0;
-    return ((void*)self);
+    mID = -1;
+    mpData = 0;
+    mpManager = 0;
+    mpUserData = 0;
+    mpSystemHeader = 0;
+    mpDataHeader = 0;
+    mpEntityPlayers = 0;
+    mLoopScript = 0;
+    mPlayState = 0;
+    mPlaySpeed = 1.0f;
+    mCurrFrame = 0.0f;
+    mNumPaused = 0;
+    mScriptLength = -1;
+    mJumpFrame = -1;
+    mNumSteps = 0;
+    mEntityUpdateInProgress = 0;
+    mDoStopInEntityUpdate = 0;
+    mpPreviewCommInterface = 0;
 }
 #endif
 
@@ -4284,12 +4259,6 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerMain_Init);
 // PORT: array new[] with a heap argument; same symbol as the unit's operator_new_array(void*).
 void* operator new[](unsigned int size, void* heap) __asm__("operator_new_array__FPv");
 
-// An entity player as new[] builds it: cScriptPlayerEntity with its element constructor
-// (cScriptPlayerEntity_cScriptPlayerEntity) and a sized operator delete[] (with it new[] keeps an array cookie).
-struct cScriptPlayerEntityNew : cScriptPlayerEntity {
-    cScriptPlayerEntityNew() { cScriptPlayerEntity_cScriptPlayerEntity(this); }
-    void operator delete[](void* p, unsigned int size);
-};
 
 
 
@@ -4325,7 +4294,7 @@ int cScriptPlayerMain::Init(tInSeqScriptHeader* data, char* owner, int playerId)
     char* entityData = (char*)data + mpSystemHeader->headerSize;
     if (mpSystemHeader->numEntities != 0) {
         cScriptPlayerEntity** slot = &mpEntityPlayers;
-        *slot = new (owner + 8) cScriptPlayerEntityNew[mpSystemHeader->numEntities];
+        *slot = new (owner + 8) cScriptPlayerEntity[mpSystemHeader->numEntities];
         for (int i = 0; i < mpSystemHeader->numEntities; i++) {
             entityData += mpEntityPlayers[i].Init((tInSeqScriptEntityBlockHeader*)entityData, (int)this);
         }
@@ -4337,27 +4306,14 @@ int cScriptPlayerMain::Init(tInSeqScriptHeader* data, char* owner, int playerId)
 //100%
 INCLUDE_ASM("replay/replaycache", cScriptPlayerMain_DeInit);
 #ifdef SKIP_ASM
-extern "C" void cScriptPlayerEntity__cScriptPlayerEntity(cScriptPlayerEntity* self, int flags);
-void* operator_delete_array(void* self);
-
-// The cookie g++ 2.95's new[] keeps in front of an array whose element type has a destructor (16 bytes, the
-// element count first); delete[] reads the count from it and frees from its start.
-struct tArrayNewCookie {
-    int count;
-    int pad[3];
-};
-
-
-
-
 /**
  * Shuts a script player down: stops it, frees its entities and resets every field.
  *
  * Does nothing when no script is loaded (mpData null). Otherwise calls cScriptPlayerMain_Stop,
- * cScriptPlayerEntity_DeInit on each of the numEntities entities, destroys the entity array back to front (count from
- * the 16-byte array cookie, cScriptPlayerEntity__cScriptPlayerEntity) and frees it with operator_delete_array. Then clears mID
- * (-1), mpData, mpManager, mpUserData, the header pointers, mLoopScript, mPlayState, mCurrFrame, mNumPaused and
- * mNumSteps, and sets mScriptLength and mJumpFrame to -1 and mPlaySpeed to 1.0. cInSeq_RecyclePlayer and the destructor
+ * cScriptPlayerEntity_DeInit on each of the numEntities entities, deletes the entity array (delete[]: each entity's
+ * destructor back to front, count from the 16-byte array cookie, then operator_delete_array). Then clears mID (-1),
+ * mpData, mpManager, mpUserData, the header pointers, mLoopScript, mPlayState, mCurrFrame, mNumPaused and mNumSteps,
+ * and sets mScriptLength and mJumpFrame to -1 and mPlaySpeed to 1.0. cInSeq_RecyclePlayer and the destructor
  * cScriptPlayerMain::~cScriptPlayerMain call it.
  *
  */
@@ -4371,18 +4327,7 @@ void cScriptPlayerMain::DeInit()
     for (int i = 0; i < (self->mpSystemHeader)->numEntities; i++) {
         ((self->mpEntityPlayers)[i]).DeInit();
     }
-    // delete[] self->mpEntityPlayers (element count in the 16-byte array cookie)
-    cScriptPlayerEntity* scriptPlayerEntity = self->mpEntityPlayers;
-    if (scriptPlayerEntity != 0) {
-        tArrayNewCookie* cookies = (tArrayNewCookie*)scriptPlayerEntity;
-        cScriptPlayerEntity* entity = scriptPlayerEntity + cookies[-1].count;
-        while (self->mpEntityPlayers != entity) {
-            entity--;
-            cScriptPlayerEntity__cScriptPlayerEntity(entity, 0);
-        }
-        tArrayNewCookie* array = (tArrayNewCookie*)self->mpEntityPlayers;
-        operator_delete_array(&array[-1]);
-    }
+    delete[] self->mpEntityPlayers;
     self->mNumSteps = 0;
     self->mID = -1;
     self->mpData = 0;

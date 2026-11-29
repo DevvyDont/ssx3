@@ -27,6 +27,8 @@
 
 struct cFERider;
 
+void operator_delete(int* p);
+
 struct cFERiderManager {
     cFERider mHumans[2];            // 0x0000 [O] (On Tour [4]); [R] ctor / dtor build and destroy 2, 0xCE0 apart;
                                     //       [U] getHuman / getHuman1 return &mHumans[i]; init sets each
@@ -47,6 +49,8 @@ struct cFERiderManager {
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cFERiderManager();
+    ~cFERiderManager();
+    static void operator delete(void* p) { operator_delete((int*)p); }
 };
 
 CHECK_OFFSET(cFERiderManager, mHumans, 0x0000);

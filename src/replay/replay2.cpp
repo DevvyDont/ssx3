@@ -204,7 +204,7 @@ INCLUDE_ASM("replay/replay2", cScriptPlayerChannelObject_LoadNextScriptKey);
 
 INCLUDE_ASM("replay/replay2", cScriptPlayerEntity_cScriptPlayerEntity);
 
-INCLUDE_ASM("replay/replay2", cScriptPlayerEntity__cScriptPlayerEntity);
+INCLUDE_ASM("replay/replay2", _$_19cScriptPlayerEntity);
 
 INCLUDE_ASM("replay/replay2", cScriptPlayerEntity_Init);
 

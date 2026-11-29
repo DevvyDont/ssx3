@@ -20,7 +20,7 @@
 //
 // A FLAT layout, like main/game.h: every field at its retail offset. bools are ints (ee-gcc 2.95's bool is 4 bytes).
 // Evidence tags:
-//   [R] retail's constructor cFERider_cFERider, destructor cFERider__cFERider, cFERider_init and cFERider_purge;
+//   [R] retail's constructor cFERider_cFERider, destructor _$_8cFERider, cFERider_init and cFERider_purge;
 //   [U] how retail code uses the field;
 //   [O] SSX On Tour's DWARF (class cFERider): names, types and order.
 // (No preview evidence: layout_xlate finds no paired cFERider methods.)
@@ -38,6 +38,8 @@ struct SHAPEFILE;
 struct cBECharProfileDB;
 struct t4Vector;
 struct tBEProfileBolt;
+
+void operator_delete(int* p);
 
 struct cFERider {
     int mCharID;                    // 0x000 [O]; [R] -1; init stores the character, purge -1; [U] below 10 = a real
@@ -112,6 +114,10 @@ struct cFERider {
     void getAnimID() __asm__("cFERider_getAnimID");
     void getAnimPercent() __asm__("cFERider_getAnimPercent");
     void releasePartTextures(cBECharProfileDB* list) __asm__("cFERider_releasePartTextures");
+
+    // Destructor: g++ 2.95 names its symbol itself (_$_<n>cX).
+    ~cFERider();
+    static void operator delete(void* p) { operator_delete((int*)p); }
 };
 
 CHECK_OFFSET(cFERider, mCharID, 0x000);

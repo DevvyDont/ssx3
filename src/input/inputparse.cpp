@@ -3349,18 +3349,13 @@ INCLUDE_ASM("input/inputparse", cAIFwdDiffCache_cAIFwdDiffCache__FPv);
 #ifdef SKIP_ASM
 /**
  * Constructs an AI forward-difference cache by zeroing its four words.
- *
- * @return @p self
  */
-void* cAIFwdDiffCache_cAIFwdDiffCache(void* vself)
+cAIFwdDiffCache::cAIFwdDiffCache()
 {
-    cAIFwdDiffCache* self = (cAIFwdDiffCache*)vself;
-    int initValue = 0;
-    *(int*)self = initValue;
-    self->mAgeQueue = (tAIFwdDiff*)initValue;
-    self->mPatchHash = (tAIFwdDiff**)initValue;
-    self->mHashSize = initValue;
-    return ((void*)self);
+    mCache = 0;
+    mAgeQueue = 0;
+    mPatchHash = 0;
+    mHashSize = 0;
 }
 #endif
 

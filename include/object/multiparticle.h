@@ -7,7 +7,7 @@
 // path in the preview (On Tour: all_in_one_object.cpp), so the header takes the retail unit name.
 //   cMultiParticle    0x50: cMemMan_alloc(0x50, "MultiParticle") + ctor cMultiParticle::cMultiParticle(pdata, maxInst) in
 //                     cMultiParticleMan::addParticle (cMultiParticleMan_addParticle) and + cMultiParticle_cMultiParticle1(replay) in its
-//                     readFromReplayFrame. No vtable (dtor cMultiParticle__cMultiParticle is called directly).
+//                     readFromReplayFrame. No vtable (the destructor ~cMultiParticle is not virtual).
 //   cMultiParticleMan 0x10: operator new(0x10, "MultiParticleMan") + ctor cMultiParticleMan::cMultiParticleMan in cGame (main/gameload.cpp;
 //                     cGame::MultiParticleMan, main/game.h +0x40). Instance cMultiParticleMan::TheMultiParticleMan =
 //                     cMultiParticleMan_TheMultiParticleMan (gp-relative; the ctor stores it, the dtor clears it; playbackman reads it).
@@ -24,6 +24,8 @@ struct tParticleData;
 struct tResourceID;     // 4 bytes; the low byte is the world section (unloadSection compares it)
 
 struct cBxReplayFrame;
+
+void operator_delete(int* p);
 
 struct cMultiParticle {
     int MaxInst;                    // 0x000 [O]; [R] ctor stores maxInst; [U] setupMultiParticle sizes InstIds, addInst
@@ -54,6 +56,8 @@ struct cMultiParticle {
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cMultiParticle(void* particleData, int maxInst);
+    ~cMultiParticle();
+    static void operator delete(void* p) { operator_delete((int*)p); }
 };
 
 CHECK_OFFSET(cMultiParticle, MaxInst, 0x00);

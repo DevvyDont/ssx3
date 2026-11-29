@@ -45,6 +45,9 @@ enum eWPSectionState {
     kWPSection_Resolved = 3
 };
 
+void operator_delete(int* p);
+void cMemMan_free(void* p);         // bx/memman (cMemMan_free__FPv)
+
 struct cWorldPainterSection {
     short m_iState;                 // 0x0 [O]; [P] "m_iState == kWPSection_Unloaded" etc.; [R] ctor 0; [U] update,
                                     //       load, unload, resolve; queryPosition requires 3 (kWPSection_Resolved)
@@ -61,6 +64,15 @@ struct cWorldPainterSection {
     void resolve() __asm__("cWorldPainterSection_resolve");
     void update() __asm__("cWorldPainterSection_update");
     void load(const cBXString& fileName) __asm__("cWorldPainterSection_load");
+
+    // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
+    cWorldPainterSection() __asm__("cWorldPainterSection_cWorldPainterSection");
+    ~cWorldPainterSection();
+    static void operator delete(void* p) { operator_delete((int*)p); }
+    // [R] cWorldPainterMan_init allocates the sections with operator_new__FUi (size, tag, flags, d), behind an array
+    // cookie 0x10 bytes before them; delete[] frees the block with cMemMan_free.
+    static void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
+    static void operator delete[](void* p) { cMemMan_free(p); }
 };
 
 CHECK_OFFSET(cWorldPainterSection, m_iState, 0x0);

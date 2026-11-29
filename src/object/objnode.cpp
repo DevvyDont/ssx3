@@ -196,16 +196,11 @@ INCLUDE_ASM("object/objnode", cBucketMan_cBucketMan__FPv);
 #ifdef SKIP_ASM
 /**
  * Constructs the bucket manager by zeroing its first two words.
- *
- * @return self
  */
-void* cBucketMan_cBucketMan(void* vself)
+cBucketMan::cBucketMan()
 {
-    cBucketMan* self = (cBucketMan*)vself;
-    int zero = 0;
-    self->Buckets = (tBucketHeader*)zero;
-    *(int*)self = zero;
-    return ((void*)self);
+    Buckets = 0;
+    NumBuckets = 0;
 }
 #endif
 

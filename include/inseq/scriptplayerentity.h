@@ -98,6 +98,14 @@ struct cScriptPlayerEntity {
     unsigned char GetType() __asm__("cScriptPlayerEntity_GetType__FPv");
     int DoFrameUpdate(float currFrameNum, float dt) __asm__("cScriptPlayerEntity_DoFrameUpdate");
     int getVariationLength() __asm__("cScriptPlayerEntity_getVariationLength");
+
+    // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
+    cScriptPlayerEntity() __asm__("cScriptPlayerEntity_cScriptPlayerEntity");
+    ~cScriptPlayerEntity();
+    // [R] the deleting destructor frees through operator_delete1 (the cInSeq heap's free); cScriptPlayerMain_DeInit's
+    // delete[] frees the array with operator_delete_array.
+    static void operator delete(void* p) __asm__("operator_delete1");
+    static void operator delete[](void* p) __asm__("operator_delete_array__FPv");
 };
 
 CHECK_OFFSET(tInSeqScriptEntityBlockHeader, blockSize, 0x0);

@@ -100,7 +100,8 @@ struct cScriptPlayerMain {
     void Play1(int loopScript) __asm__("cScriptPlayerMain_Play1");
     void DoUpdateFrame() __asm__("cScriptPlayerMain_DoUpdateFrame");
 
-    // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
+    // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
+    cScriptPlayerMain() __asm__("cScriptPlayerMain_cScriptPlayerMain");
     ~cScriptPlayerMain();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };

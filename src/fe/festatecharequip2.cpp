@@ -150,7 +150,7 @@ INCLUDE_ASM("fe/festatecharequip2", cFEBoltFileManager_getFileDataValue);
 
 INCLUDE_ASM("fe/festatecharequip2", cFERider_cFERider);
 
-INCLUDE_ASM("fe/festatecharequip2", cFERider__cFERider);
+INCLUDE_ASM("fe/festatecharequip2", _$_8cFERider);
 
 INCLUDE_ASM("fe/festatecharequip2", cFERider_setVisible);
 

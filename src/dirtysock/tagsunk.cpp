@@ -11534,16 +11534,11 @@ INCLUDE_ASM("dirtysock/tagsunk", cVoipMan_cVoipMan__FPv);
 #ifdef SKIP_ASM
 /**
  * Constructs the voice-chat manager: clears its connected word (+0x0) and its voice-on word (+0x4).
- *
- * @return @p self
  */
-void* cVoipMan_cVoipMan(void* vself)
+cVoipMan::cVoipMan()
 {
-    cVoipMan* self = (cVoipMan*)vself;
-    int zero = 0;
-    *(int*)self = zero;
-    self->mVoiceOn = zero;
-    return ((void*)self);
+    mConnected = 0;
+    mVoiceOn = 0;
 }
 #endif
 

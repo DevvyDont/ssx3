@@ -40,6 +40,9 @@ struct cScriptHeap {
     // Methods bound to their retail symbols by asm labels.
     void FreeMem(void* pMem) __asm__("cScriptHeap_FreeMem");
     void* AllocMem(unsigned int size) __asm__("cScriptHeap_AllocMem");
+
+    // The constructor keeps its retail symbol by an asm label.
+    cScriptHeap(void* pHeap, void* heapSize) __asm__("cScriptHeap_cScriptHeap__FPvN20");
 };
 
 // cScriptMemOp: EA's allocation mix-in for the script player's objects (On Tour class cScriptMemOp, size 1, no data;

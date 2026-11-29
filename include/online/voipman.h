@@ -34,7 +34,8 @@ struct cVoipMan {
     void setVoiceLevel(int level, int maxLevel) __asm__("cVoipMan_setVoiceLevel");
     void getVoiceLevel(void* outLevel, void* outMax) __asm__("cVoipMan_getVoiceLevel");
 
-    // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
+    // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
+    cVoipMan() __asm__("cVoipMan_cVoipMan__FPv");
     ~cVoipMan();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };

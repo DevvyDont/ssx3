@@ -1529,33 +1529,18 @@ cFERiderManager::cFERiderManager()
 #endif
 
 //100%
-INCLUDE_ASM("fe/feridermanager", cFERiderManager__cFERiderManager);
+INCLUDE_ASM("fe/feridermanager", _$_15cFERiderManager);
 #ifdef SKIP_ASM
-extern "C" void cFERiderManager_purge(cFERiderManager* self);
-extern "C" void cFERider__cFERider(void* self, int flags);
-void operator_delete(int* p);
 
 /**
  * Destroys the front end's rider manager, freeing it when asked.
  *
- * Purges both riders (cFERiderManager_purge), destroys them (cFERider__cFERider) and calls operator_delete when bit 0 of @p flags is
- * set. cFE's destructor cFE__cFE calls it on +0xB0 with 2.
- *
- * @param flags  g++ destructor flags; bit 0 frees the object
+ * Purges both riders (purge); the two riders in mHumans are then destroyed as members. cFE's destructor runs it on its
+ * mRiderManager.
  */
-extern "C" void cFERiderManager__cFERiderManager(cFERiderManager* self, int flags)
+cFERiderManager::~cFERiderManager()
 {
-    self->purge();
-    if (self != 0) {
-        cFERider* slot = self->mHumans + 2;
-        while (self->mHumans != slot) {
-            slot--;
-            cFERider__cFERider(slot, 0);
-        }
-    }
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
+    purge();
 }
 #endif
 

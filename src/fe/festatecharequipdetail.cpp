@@ -4080,7 +4080,7 @@ extern "C" void* cFERider_cFERider(cFERider* self)
 #endif
 
 //100%
-INCLUDE_ASM("fe/festatecharequipdetail", cFERider__cFERider);
+INCLUDE_ASM("fe/festatecharequipdetail", _$_8cFERider);
 #ifdef SKIP_ASM
 
 extern "C" void cFERider_purge(void* self);
@@ -4090,15 +4090,13 @@ void operator_delete(int* p);
  * Destroys a front-end rider: unloads it and releases its textures.
  *
  * Calls cFERider_purge (deletes the animation model at +0x8 and the objects at +0xC, +0xC70 and +0xC74), then for each
- * of the 256 texture entries at +0x1C with an id >= 0 calls GrMan's virtual slot 50 with the id; every entry's id
- * becomes -1 and its flag 0. Frees the rider when bit 0 of @p flags is set.
- *
- * @param flags  deleting-destructor flags; bit 0 frees the object
+ * of the 256 texture entries in mTextureRefs with an id >= 0 calls GrMan's RemoveTexture with the id; every entry's id
+ * becomes -1 and its name empty.
  */
-extern "C" void cFERider__cFERider(cFERider* self, int flags)
+cFERider::~cFERider()
 {
-    tTextureRef* slot = (tTextureRef*)&self->mTextureRefs;
-    cFERider_purge(self);
+    tTextureRef* slot = mTextureRefs;
+    cFERider_purge(this);
     int i;
     int none = -1;
     for (i = 0xFF; i >= 0; i--, slot++) {
@@ -4108,9 +4106,6 @@ extern "C" void cFERider__cFERider(cFERider* self, int flags)
         }
         slot->TextureID = none;
         slot->Name[0] = 0;
-    }
-    if (flags & 1) {
-        operator_delete((int*)self);
     }
 }
 #endif

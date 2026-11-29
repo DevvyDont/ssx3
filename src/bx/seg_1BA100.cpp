@@ -2136,35 +2136,15 @@ cWorldPainterMan::cWorldPainterMan()
 //100%
 INCLUDE_ASM("bx/seg_1BA100", _$_16cWorldPainterMan);
 #ifdef SKIP_ASM
-void cMemMan_free(void *);
-void operator_delete(int *);
-extern "C" void cWorldPainterSection__cWorldPainterSection(cWorldPainterSection*, int);
-extern "C" void *cWorldPainterSection_cWorldPainterSection(cWorldPainterSection* arg0);
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-int operator_new_B1D0(unsigned int, void*, int, int) __asm__("operator_new__FUi");
-
-// cWorldPainterSection's constructor and destructor as new[] / delete[] inline them per element (ctor and dtor only).
-// operator delete[] frees the block (the array cookie sits 0x10 bytes before the sections).
-struct cWorldPainterSectionArr : cWorldPainterSection {
-    cWorldPainterSectionArr() { cWorldPainterSection_cWorldPainterSection(this); }
-    ~cWorldPainterSectionArr() { cWorldPainterSection__cWorldPainterSection(this, 0); }
-    void* operator new[](unsigned int size, char* tag, int flags, int d)
-    {
-        return (void*)operator_new_B1D0(size, tag, flags, d);
-    }
-    void operator delete[](void* p) { cMemMan_free(p); }
-};
-
 /**
  * Destroys the world-painter manager: destroys and frees its section cache.
  *
- * Runs cWorldPainterSection__cWorldPainterSection (flags 0) on each element of m_pCache, last first, using the new[]
- * count cookie 0x10 bytes before the array, then frees the block with cMemMan_free.
+ * delete[] runs each section's destructor (flags 0) on m_pCache, last first, using the new[] count cookie 0x10 bytes
+ * before the array, then frees the block with cMemMan_free.
  */
 cWorldPainterMan::~cWorldPainterMan()
 {
-    // Same-layout cast: cWorldPainterSectionArr only adds the constructor and destructor.
-    delete[] (cWorldPainterSectionArr*)m_pCache;
+    delete[] m_pCache;
 }
 #endif
 
@@ -2177,19 +2157,17 @@ extern char str_cWorldPainterMan[];
  * Sizes the section cache for a world: frees any old array and allocates @p n fresh sections.
  *
  * Destroys and frees the old m_pCache as the destructor does, stores @p n in m_uiNumSections and allocates n * 12 +
- * 0x10 bytes tagged "cWorldPainterMan" (count cookie in the first word), constructing each 12-byte section with
- * cWorldPainterSection_cWorldPainterSection (the cWorldPainterSection constructor).
+ * 0x10 bytes tagged "cWorldPainterMan" (count cookie in the first word), constructing each 12-byte section.
  *
  * @param n  the number of sections (On Tour iNumSections)
  */
 // Reallocates the 12-byte element array (delete[] then new[] with a count cookie).
 void cWorldPainterMan::init(int n)
 {
-    // Same-layout cast: cWorldPainterSectionArr only adds the constructor and destructor.
-    delete[] (cWorldPainterSectionArr*)m_pCache;
+    delete[] m_pCache;
     m_uiNumSections = (unsigned int)n;
     cWorldPainterSection*& cache = m_pCache;
-    cache = new (str_cWorldPainterMan, 0x20000000, 0) cWorldPainterSectionArr[n];
+    cache = new (str_cWorldPainterMan, 0x20000000, 0) cWorldPainterSection[n];
 }
 #endif
 
@@ -2246,38 +2224,29 @@ INCLUDE_ASM("bx/seg_1BA100", cWorldPainterSection_cWorldPainterSection);
 /**
  * Constructs a world-painter section: m_pWPHeader 0, m_iAsyncHandle -1, m_iState (kWPSection_Unloaded) and m_iStreamed
  * 0.
- *
- * @param section  the section
- * @return @p section
  */
-extern "C" void *cWorldPainterSection_cWorldPainterSection(cWorldPainterSection* section) {
-    section->m_pWPHeader = 0;
-    section->m_iAsyncHandle = -1;
-    section->m_iState = 0;
-    section->m_iStreamed = 0;
-    return ((void*)section);
+cWorldPainterSection::cWorldPainterSection()
+{
+    m_pWPHeader = 0;
+    m_iAsyncHandle = -1;
+    m_iState = kWPSection_Unloaded;
+    m_iStreamed = 0;
 }
 #endif
 
 //100%
-INCLUDE_ASM("bx/seg_1BA100", cWorldPainterSection__cWorldPainterSection);
+INCLUDE_ASM("bx/seg_1BA100", _$_20cWorldPainterSection);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-void operator_delete(int*);
 /**
  * Destroys a world-painter section: frees m_pWPHeader unless it is null or streamed data (m_iStreamed set).
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object itself (operator delete)
  */
-extern "C" void cWorldPainterSection__cWorldPainterSection(cWorldPainterSection* self, int flags) {
-    void *wpHeader = self->m_pWPHeader;
+cWorldPainterSection::~cWorldPainterSection()
+{
+    void* wpHeader = m_pWPHeader;
     if (wpHeader != 0) {
-        if (self->m_iStreamed == 0) {
+        if (m_iStreamed == 0) {
             cMemMan_free(wpHeader);
         }
-    }
-    if (flags & 1) {
-        operator_delete((int*)self);
     }
 }
 #endif

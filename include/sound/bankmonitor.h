@@ -104,7 +104,8 @@ struct cMonitorInstance {
     void Disable() __asm__("cMonitorInstance_Disable__FPv");
     void Enable() __asm__("cMonitorInstance_Enable__FPv");
 
-    // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
+    // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
+    cMonitorInstance() __asm__("cMonitorInstance_cMonitorInstance__FPv");
     ~cMonitorInstance();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };

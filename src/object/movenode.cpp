@@ -2547,21 +2547,16 @@ cMultiParticleMan::cMultiParticleMan()
 INCLUDE_ASM("object/movenode", _$_17cMultiParticleMan);
 #ifdef SKIP_ASM
 extern void* cMultiParticleMan_TheMultiParticleMan;
-extern "C" void cMultiParticle__cMultiParticle(cMultiParticle* p, int flags);
-void operator_delete(int* ptr);
 
 /**
- * Destroys the multi-particle manager: deletes each of its up to 4 cMultiParticle (destructor flags 3) and clears the
- * global cMultiParticleMan_TheMultiParticleMan that points at the manager.
+ * Destroys the multi-particle manager: deletes each of its up to 4 cMultiParticle and clears the global
+ * cMultiParticleMan_TheMultiParticleMan that points at the manager.
  */
 cMultiParticleMan::~cMultiParticleMan()
 {
     int i;
     for (i = 0; i < 4; i++) {
-        cMultiParticle* particle = Particles[i];
-        if (particle != 0) {
-            cMultiParticle__cMultiParticle(particle, 3);
-        }
+        delete Particles[i];
     }
     cMultiParticleMan_TheMultiParticleMan = 0;
 }
@@ -2633,22 +2628,17 @@ void* cMultiParticleMan::remInst(int particleIndex, int instId)
 //100%
 INCLUDE_ASM("object/movenode", cMultiParticleMan_reset);
 #ifdef SKIP_ASM
-extern "C" void cMultiParticle__cMultiParticle(cMultiParticle* p, int flags);
-
 /**
  * Deletes all of the multi-particle manager's particle systems.
  *
- * For each of the 4 slots (Particles, +0x0..+0xC) a non-null system is destroyed and freed with
- * cMultiParticle__cMultiParticle(p, 3), and the slot is cleared. Called on a partial restart (cGame_partialRestart)
- * and before a replay frame is restored.
+ * For each of the 4 slots (Particles, +0x0..+0xC) a non-null system is deleted, and the slot is cleared. Called on a
+ * partial restart (cGame_partialRestart) and before a replay frame is restored.
  */
 void cMultiParticleMan::reset()
 {
     int i;
     for (i = 0; i < 4; i++) {
-        if (Particles[i] != 0) {
-            cMultiParticle__cMultiParticle((cMultiParticle*)Particles[i], 3);
-        }
+        delete Particles[i];
         Particles[i] = 0;
     }
 }
@@ -2875,34 +2865,22 @@ cMultiParticle* cMultiParticle::cMultiParticle1(cBxReplayFrame* stream)
 #endif
 
 //100%
-INCLUDE_ASM("object/movenode", cMultiParticle__cMultiParticle);
+INCLUDE_ASM("object/movenode", _$_14cMultiParticle);
 #ifdef SKIP_ASM
-struct sMnDtorVEntry7FA0 {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
-
-void operator_delete(int* ptr);
 void cMemMan_free(void*);
 
 /**
- * Destroys a cMultiParticle: deletes Particle, frees the InstIds buffer, destroys the Emitter through its virtual
- * destructor (vtable at +0x18C, slot 1, flags 3) and frees the object when @p flags bit 0 is set.
- *
- * @param flags  destructor flags; bit 0 frees the object
+ * Destroys a cMultiParticle: deletes Particle, frees the InstIds buffer and deletes the Emitter through its virtual
+ * destructor.
  */
-extern "C" void cMultiParticle__cMultiParticle(cMultiParticle* self, int flags)
+cMultiParticle::~cMultiParticle()
 {
-    operator_delete((int*)self->Particle);
-    void* buf = self->InstIds;
+    operator_delete((int*)Particle);
+    void* buf = InstIds;
     if (buf != 0) {
         cMemMan_free(buf);
     }
-    delete self->Emitter;
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
+    delete Emitter;
 }
 #endif
 

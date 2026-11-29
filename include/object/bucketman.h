@@ -70,6 +70,9 @@ struct cBucketMan {
     void add(cObjNode* node, int index) __asm__("cBucketMan_add");
     void remove(cObjNode* node) __asm__("cBucketMan_remove");
     void unlink(cObjNode* node) __asm__("cBucketMan_unlink");
+
+    // The constructor keeps its retail symbol by an asm label.
+    cBucketMan() __asm__("cBucketMan_cBucketMan__FPv");
 };
 
 CHECK_OFFSET(cBucketMan, NumBuckets, 0x000);

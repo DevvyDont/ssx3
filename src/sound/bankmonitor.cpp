@@ -584,16 +584,15 @@ INCLUDE_ASM("sound/bankmonitor", cMonitorInstance_cMonitorInstance__FPv);
  * Constructs a cMonitorInstance: mEnabled = 0, mCountReset = -1 (free).
  *
  * cMonitor_cMonitor runs it on each of its 48 mMonitorInstance entries.
- *
- * @return self
  */
-void* cMonitorInstance_cMonitorInstance(void* vself)
+cMonitorInstance::cMonitorInstance()
 {
-    cMonitorInstance* self = (cMonitorInstance*)vself;
-    self->mEnabled = 0;
-    self->mCountReset = cMonitorInstance::kFree;
-    return ((void*)self);
+    mEnabled = 0;
+    mCountReset = cMonitorInstance::kFree;
 }
+
+// The constructor's symbol as a free function: cMonitor_cMonitor (below) calls it under this name on each slot.
+void* cMonitorInstance_cMonitorInstance(void* self);
 #endif
 
 //100%
@@ -2673,18 +2672,13 @@ INCLUDE_ASM("sound/bankmonitor", cSpeechBank_cSpeechBank__FPv);
  * Constructs a cSpeechBank: mBankId = -1, mOwnsData = 0, mpData = 0 and an empty mName.
  *
  * cSpeechBank_Create runs it on cMemMan_alloc(0x4C, "SpeechBank").
- *
- * @return self
  */
-void* cSpeechBank_cSpeechBank(void* vself)
+cSpeechBank::cSpeechBank()
 {
-    cSpeechBank* self = (cSpeechBank*)vself;
-    int zero = 0;
-    self->mOwnsData = zero;
-    self->mBankId = -1;
-    self->mpData = (void*)zero;
-    self->mName[0] = (signed char)zero;
-    return ((void*)self);
+    mOwnsData = 0;
+    mBankId = -1;
+    mpData = 0;
+    mName[0] = 0;
 }
 #endif
 
