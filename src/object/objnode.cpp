@@ -4,9 +4,8 @@
 #include "object/objnode.h"
 #include "replay/bxreplayframe.h"
 
-extern "C" void cBucketMan_add(void* mgr, void* node, int bucket);
 extern void* cObjNode_vtbl[16];
-extern char gBucketMan;
+extern cBucketMan gBucketMan;
 
 
 //99.94%
@@ -20,14 +19,13 @@ INCLUDE_ASM("object/objnode", cObjNode_cObjNode__FP8cObjNodePv);
  */
 cObjNode::cObjNode(int bucket, cBxReplayFrame* frame)
 {
-    cBucketMan_add(&gBucketMan, this, bucket);
+    gBucketMan.add(this, bucket);
 }
 #endif
 
 //100%
 INCLUDE_ASM("object/objnode", _$_8cObjNode);
 #ifdef SKIP_ASM
-extern "C" void cBucketMan_remove(void* mgr, void* node);
 
 /**
  * Destroys a scene object node: removes it from its bucket of the global bucket manager (gBucketMan); g++ frees it when
@@ -35,7 +33,7 @@ extern "C" void cBucketMan_remove(void* mgr, void* node);
  */
 cObjNode::~cObjNode()
 {
-    cBucketMan_remove(&gBucketMan, this);
+    gBucketMan.remove(this);
 }
 #endif
 

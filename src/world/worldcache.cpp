@@ -914,7 +914,6 @@ int cWorldCache::isPageLocked(int hullPage)
 //100%
 INCLUDE_ASM("world/worldcache", cWorldCache_purgePage);
 #ifdef SKIP_ASM
-extern "C" void cWorldCache_removeBxStreamData(cWorldCache* self, int cell, int kind, tResourceID h);
 extern "C" void _$_9cHullPage(cHullPage* self, int flags);
 
 /**
@@ -931,7 +930,7 @@ void cWorldCache::purgePage(int cell)
     for (int i = ((int)list->m_uiCurrentPageEntry) - 1; i >= 0; i--) {
         resHandle.m_bfRID.m_uiSectionID = (list->m_pPageEntries)[i].m_uiSectionID;
         resHandle.m_bfRID.m_uiUID = (list->m_pPageEntries)[i].m_uiGUID;
-        cWorldCache_removeBxStreamData(this, cell, (list->m_pPageEntries)[i].m_uiType, resHandle);
+        removeBxStreamData(cell, (list->m_pPageEntries)[i].m_uiType, resHandle);
     }
     delete m_HullPages[cell].mp_Page;
     m_HullPages[cell].mp_Page = 0;
@@ -1315,7 +1314,6 @@ static inline char* release_8E20(tWorldCacheDataTag* tag)
     return 0;
 }
 
-extern "C" void rel_8E20(cWorldCache* self, int cell, int type, unsigned int key) __asm__("cWorldCache_removeBxStreamData");
 /**
  * Releases one streamed resource: drops its tag's refcount and, at zero, clears the address and unresolves the data.
  *
@@ -1327,21 +1325,21 @@ extern "C" void rel_8E20(cWorldCache* self, int cell, int type, unsigned int key
  * @param type  the eBxStreamDataType
  * @param key  the tResourceID
  */
-extern "C" void rel_8E20(cWorldCache* self, int cell, int type, unsigned int key)
+void cWorldCache::removeBxStreamData(int cell, int type, tResourceID key)
 {
-    int bank = key & 0xFF;
-    unsigned int id = key >> 8;
+    int bank = key.m_uiRID & 0xFF;
+    unsigned int id = key.m_uiRID >> 8;
     cWorldCacheTable* table;
     if (bank == cWorldCache::kSharedBank)
-        table = self->m_pSharedCacheTable;
+        table = m_pSharedCacheTable;
     else
-        table = self->m_pSectionCacheTable[bank];
+        table = m_pSectionCacheTable[bank];
     char* chunk = release_8E20(&table->m_pCacheTable[type].m_pDataTag[id]);
     if (chunk != 0) {
         if (chunk == (char*)&cStreamMan_NULLCHUNK) {
-            chunk = (char*)self->mp_ChunkResolve->unresolve(type, key, 0);
+            chunk = (char*)mp_ChunkResolve->unresolve(type, key.m_uiRID, 0);
         } else {
-            chunk = (char*)self->mp_ChunkResolve->unresolve(type, key, chunk);
+            chunk = (char*)mp_ChunkResolve->unresolve(type, key.m_uiRID, chunk);
         }
         if (chunk != 0 && bank == cWorldCache::kSharedBank)
             cMemMan_free(chunk);

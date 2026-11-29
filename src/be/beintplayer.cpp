@@ -1362,7 +1362,7 @@ INCLUDE_ASM("be/beintplayer", func_00147718);
  * @param index  the rider
  * @return the word
  */
-extern "C" int func_00147718(cBENewPlayerInterface* self, int index)
+int cBENewPlayerInterface::func_00147718(int index)
 {
     return cBENewPlayerInterface_tempPlayers[cBENewPlayerInterface_getPlayerID(index)].unk_018;
 }
@@ -1378,7 +1378,7 @@ INCLUDE_ASM("be/beintplayer", func_00147758);
  * @param index  the rider
  * @param value  the new word
  */
-extern "C" void func_00147758(cBENewPlayerInterface* self, int index, int value)
+void cBENewPlayerInterface::func_00147758(int index, int value)
 {
     int id = cBENewPlayerInterface_getPlayerID(index);
     cBENewPlayerInterface_tempPlayers[id].unk_018 = value;

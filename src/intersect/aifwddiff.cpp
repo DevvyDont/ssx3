@@ -474,7 +474,6 @@ int bxSphereTree::Is2SidedTriCollision(t4Vector* point1, t4Vector* point2, t4Vec
 //100%
 INCLUDE_ASM("intersect/aifwddiff", bxSphereTree_Draw);
 #ifdef SKIP_ASM
-extern "C" void bxSphereTree_drawLeaves(void *, int, void *, int, int);
 
 /**
  * Debug-draws a sphere tree's occupied leaf cells.
@@ -491,7 +490,7 @@ void bxSphereTree::Draw()
     if ((temp_4->isCompressed) != 0) {
         treeInfo->bitTree = SphereTree_AllocBuf(temp_4);
     }
-    bxSphereTree_drawLeaves(this, (treeInfo->depth), &transCenter, 0, 0);
+    drawLeaves(treeInfo->depth, &transCenter, 0, 0);
 }
 #endif
 //100%
@@ -526,7 +525,6 @@ static inline void vu0Add_281D0(t4Vector& r, const t4Vector& a, const t4Vector& 
 }
 
 
-extern "C" void func_281D0(bxSphereTree* self, int end, t4Vector* pos, int level, int off) __asm__("bxSphereTree_drawLeaves");
 /**
  * Recursively draws the occupied leaf cells of a sphere tree as magenta boxes.
  *
@@ -541,21 +539,21 @@ extern "C" void func_281D0(bxSphereTree* self, int end, t4Vector* pos, int level
  * @param level  this cell's level
  * @param off  this cell's index into the occupancy bytes (On Tour index)
  */
-extern "C" void func_281D0(bxSphereTree* self, int end, t4Vector* pos, int level, int off)
+void bxSphereTree::drawLeaves(int end, t4Vector* pos, int level, int off)
 {
     if (level < end) {
-        float levelOffset = (self->treeInfo)->levels[level + 1].cenOffset;
+        float levelOffset = treeInfo->levels[level + 1].cenOffset;
         for (int i = 0; i < 8; i++) {
-            if (((self->treeInfo)->bitTree[off] >> i) & 1) {
+            if ((treeInfo->bitTree[off] >> i) & 1) {
                 t4Vector sum;
                 t4Vector offsetVec;
                 t4Vector tmpVec;
-                vu0Scale_281D0(tmpVec, self->axis[i], levelOffset);
+                vu0Scale_281D0(tmpVec, axis[i], levelOffset);
                 offsetVec = tmpVec;
                 vu0Add_281D0(tmpVec, *pos, offsetVec);
                 sum = tmpVec;
-                int st = ((self->treeInfo)->levels)[level].indexOffset;
-                func_281D0(self, end, &sum, level + 1, (i + 1) * st + off);
+                int st = (treeInfo->levels)[level].indexOffset;
+                drawLeaves(end, &sum, level + 1, (i + 1) * st + off);
             }
         }
     } else {
@@ -565,7 +563,7 @@ extern "C" void func_281D0(bxSphereTree* self, int end, t4Vector* pos, int level
         sVEntry<void(void*, float, void*, void*, int)>* vt = &vtable[87]; // DrawSphere
         void* thisp = vthis(w, *vt);
         t4Vector color;
-        float boxSize = ((self->treeInfo)->levels)[level].radius * self->scale;
+        float boxSize = (treeInfo->levels)[level].radius * scale;
         color.x = 1.0f;
         color.y = 0.0f;
         color.z = 1.0f;

@@ -86,6 +86,9 @@ struct cSetupMan {
     void sendBraggingSelection(int id) __asm__("cSetupMan_sendBraggingSelection");
     void sendBraggingRule(int ruleSlot, int newValue) __asm__("cSetupMan_sendBraggingRule");
     void unlockBragging() __asm__("cSetupMan_unlockBragging");
+    void handleOpponentUnconfirm() __asm__("cSetupMan_handleOpponentUnconfirm");
+    void lockBragging() __asm__("cSetupMan_lockBragging");
+    void cancelSetup(int ev) __asm__("cSetupMan_cancelSetup");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cSetupMan(int channel, int isHost, int ranked);

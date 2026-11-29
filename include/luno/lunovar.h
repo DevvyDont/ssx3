@@ -39,6 +39,8 @@ union luno_cLunoVarData {
     int Raw[2];                         // eLunoVar_Func: a luno::cLunoFunc {Chunk, FuncNum} [U]
 };
 
+struct cBxReplayFrame;
+
 struct luno_cLunoVar {
     luno_cLunoVarData Data;             // 0x0 [O] (anonymous union)
     int Type;                           // 0x8 [O] eLunoVarType; [U] cLunoVar_writeToReplayFrame / readFromReplayFrame,
@@ -48,6 +50,8 @@ struct luno_cLunoVar {
     void* castInt() __asm__("luno_cLunoVar_castInt__FPv");
     void* castFloat() __asm__("luno_cLunoVar_castFloat__FPv");
     void* castIndex() __asm__("luno_cLunoVar_castIndex__FPv");
+    void writeToReplayFrame(cBxReplayFrame* stream, int base) __asm__("luno_cLunoVar_writeToReplayFrame");
+    void readFromReplayFrame(cBxReplayFrame* stream, int base) __asm__("luno_cLunoVar_readFromReplayFrame");
 };
 
 CHECK_SIZE(luno_cLunoVarData, 0x8);

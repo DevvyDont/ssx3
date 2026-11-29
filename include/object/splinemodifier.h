@@ -121,9 +121,9 @@ struct cSplineModifier : public cTransformModifier {
     float Velocity;                 // 0x48 [O]; [U] cSplineModifier_setSpeed (speed * 27.78), signal, update,
                                     //      updateIntersectInfo
     float Radius;                   // 0x4C [O]; [P]/[U] getRadius/setRadius (lwc1/swc1 0x4C); [R] ctor1 zeroes it
-    int Complete;                   // 0x50 [O] bool (4 bytes in retail); [U] isComplete/clearComplete, update, signal
+    bool Complete;                  // 0x50 [O] bool (4 bytes in retail); [U] isComplete/clearComplete, update, signal
     int Start;                      // 0x54 [O] bool; [U] signal sets it, update tests it
-    int RootTransformDirty;         // 0x58 [O] bool; [R] ctors store 1; [U] isRootTransformDirty, getRootTransform,
+    bool RootTransformDirty;        // 0x58 [O] bool; [R] ctors store 1; [U] isRootTransformDirty, getRootTransform,
                                     //      updateRootTransform clears it
     char unk_5C[0x4];               // 0x5C padding (Transform is 16-byte aligned)
     // --- cSplineModifier
@@ -154,6 +154,8 @@ struct cSplineModifier : public cTransformModifier {
     virtual void setBoundBox(const tBoundBox& boundbox) __asm__("cSplineModifier_setBoundBox");
     virtual const t4Matrix* getRootTransform() __asm__("cSplineModifier_getRootTransform");
     virtual void updateIntersectInfo(tIntersectInfo& body) __asm__("cSplineModifier_updateIntersectInfo");
+    virtual bool isComplete() __asm__("cSplineModifier_isComplete__FPv");
+    virtual bool isRootTransformDirty() const __asm__("cSplineModifier_isRootTransformDirty__FPv");
 };
 
 CHECK_OFFSET(cSplineModifier, unk_04, 0x04);

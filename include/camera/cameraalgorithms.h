@@ -225,6 +225,7 @@ struct cCameraAlgorithm {
     float getDefaultView() __asm__("cCameraAlgorithm_getDefaultView");
     void setAlgorithmType(int algoType) __asm__("cCameraAlgorithm_setAlgorithmType");
     int getType() __asm__("cCameraAlgorithm_getType");
+    void func_001762F0() __asm__("func_001762F0");
 };
 
 CHECK_OFFSET(cCameraAlgorithm, View, 0x00);
@@ -426,7 +427,8 @@ struct cLookAtChaseAlgorithm : public cChaseAlgorithm {
     int HitGroundSinceStartingAirFunc; // 0x2E4 [O] bool; [U] cLookAtChaseAlgorithm_updateAirCam
     int ApplyingFullAirFunc;        // 0x2E8 [O] bool; [U] cLookAtChaseAlgorithm_updateAirCam
     int ShakingLastFrame;           // 0x2EC [O] bool; [U] cLookAtChaseAlgorithm_setupCameraShake, cLookAtChaseAlgorithm_updateCameraShake
-    int DoSnap;                     // 0x2F0 [O] bool; [P] shouldSnapOnUpdate (lw); [U] updateAlgorithm cLookAtChaseAlgorithm_updateAlgorithm
+    bool DoSnap;                    // 0x2F0 [O]; [P] shouldSnapOnUpdate (lw); [U] updateAlgorithm
+                                    //       cLookAtChaseAlgorithm_updateAlgorithm
                                     //       calls snapCurrent when set
     float Setup_Boost;              // 0x2F4 [O]; [U] cLookAtChaseAlgorithm_setupChaseData (swc1)
     float Setup_VisualBoost;        // 0x2F8 [O]; [U] cLookAtChaseAlgorithm_setupChaseData (swc1)
@@ -488,6 +490,7 @@ struct cLookAtChaseAlgorithm : public cChaseAlgorithm {
     void updateHalfPipeCam(cChaseSetup* info, float blendOut) __asm__("cLookAtChaseAlgorithm_updateHalfPipeCam");
     virtual void doRaceCamFinalPhase(int) __asm__("cLookAtChaseAlgorithm_doRaceCamFinalPhase");
     virtual void snapCurrent() __asm__("cLookAtChaseAlgorithm_snapCurrent");
+    virtual bool shouldSnapOnUpdate() __asm__("cLookAtChaseAlgorithm_shouldSnapOnUpdate__FPv");
 };
 
 CHECK_OFFSET(cLookAtChaseAlgorithm, Position, 0x040);

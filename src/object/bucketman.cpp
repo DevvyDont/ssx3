@@ -106,34 +106,27 @@ void cBucketMan::purge()
 //100%
 INCLUDE_ASM("object/bucketman", cBucketMan_add);
 #ifdef SKIP_ASM
-struct sBucketLink {
-    int field_0x0;
-    sBucketLink* prev; // 0x4
-    sBucketLink* next; // 0x8
-};
-
-
 /**
- * Appends a scene node to the end of one of a bucket's two node lists.
+ * Links a scene node into one of a bucket's two node lists, right after the list's head sentinel.
  *
- * Each bucket is a 0x44-byte record; bit 0 of its flags picks the list headed at +0x24, otherwise the list at
- * +0x4 is used.
+ * Each bucket is a 0x44-byte record; bit 0 of its flags picks the add list (AddHead, +0x24), otherwise the main list
+ * (Head, +0x4) is used.
  *
  * @param node   the node to add
  * @param index  the bucket index
  */
-extern "C" void cBucketMan_add(cBucketMan* self, sBucketLink* node, int index)
+void cBucketMan::add(cObjNode* node, int index)
 {
-    if ((self->Buckets)[index].Flags & 1) {
-        node->prev = (*(sBucketLink*)&(self->Buckets)[index].AddHead).prev;
-        (*(sBucketLink*)&(self->Buckets)[index].AddHead).prev->next = node;
-        node->next = (sBucketLink*)&self->Buckets[index].AddHead;
-        (*(sBucketLink*)&(self->Buckets)[index].AddHead).prev = node;
+    if (Buckets[index].Flags & 1) {
+        node->Next = Buckets[index].AddHead.Next;
+        Buckets[index].AddHead.Next->Prev = node;
+        node->Prev = &Buckets[index].AddHead;
+        Buckets[index].AddHead.Next = node;
     } else {
-        node->prev = (*(sBucketLink*)&(self->Buckets)[index].Head).prev;
-        (*(sBucketLink*)&(self->Buckets)[index].Head).prev->next = node;
-        node->next = (sBucketLink*)&self->Buckets[index].Head;
-        (*(sBucketLink*)&(self->Buckets)[index].Head).prev = node;
+        node->Next = Buckets[index].Head.Next;
+        Buckets[index].Head.Next->Prev = node;
+        node->Prev = &Buckets[index].Head;
+        Buckets[index].Head.Next = node;
     }
 }
 #endif
@@ -203,25 +196,19 @@ void cBucketMan::mergeBucket(int index)
 //100%
 INCLUDE_ASM("object/bucketman", cBucketMan_remove);
 #ifdef SKIP_ASM
-struct sBucketNode {
-    int field_0x0;
-    sBucketNode* prev; // 0x4
-    sBucketNode* next; // 0x8
-};
-
 /**
  * Unlinks a node from its bucket list.
  *
  * Only a node with both a previous and a next neighbour is unlinked; a node at either end stays linked. The
- * node's own links are not cleared, and @p self is not used.
+ * node's own links are not cleared, and the manager itself is not used.
  *
  * @param node  node to remove
  */
-extern "C" void cBucketMan_remove(cBucketMan* self, sBucketNode* node)
+void cBucketMan::remove(cObjNode* node)
 {
-    if (node->prev != 0 && node->next != 0) {
-        node->next->prev = node->prev;
-        node->prev->next = node->next;
+    if (node->Next != 0 && node->Prev != 0) {
+        node->Prev->Next = node->Next;
+        node->Next->Prev = node->Prev;
     }
 }
 #endif
@@ -230,15 +217,15 @@ extern "C" void cBucketMan_remove(cBucketMan* self, sBucketNode* node)
 INCLUDE_ASM("object/bucketman", cBucketMan_unlink);
 #ifdef SKIP_ASM
 /**
- * Removes @p node from its bucket with cBucketMan_remove and then clears the node's prev and next links.
+ * Removes @p node from its bucket with remove() and then clears the node's Next and Prev links.
  *
  * @param node  the scene node to unlink
  */
-extern "C" void cBucketMan_unlink(cBucketMan* self, sBucketNode* node)
+void cBucketMan::unlink(cObjNode* node)
 {
-    cBucketMan_remove(self, node);
-    node->prev = 0;
-    node->next = 0;
+    remove(node);
+    node->Next = 0;
+    node->Prev = 0;
 }
 #endif
 

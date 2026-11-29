@@ -10386,11 +10386,6 @@ void cPS2GridMesh::Update(t3Vector* verts)
 //100%
 INCLUDE_ASM("render/particle", cPS2GridMesh_Update1);
 #ifdef SKIP_ASM
-
-struct sShortUV;
-
-extern "C" void cPS2GridMesh_storeUV(cPS2GridMesh* self, sShortUV* dst, int idx, float* src);
-
 /**
  * Updates the mesh's texture coordinates: writes them into the strips of the buffer not in use and marks the mesh
  * updated.
@@ -10415,8 +10410,8 @@ void cPS2GridMesh::Update(t2Vector* uvs)
             t2Vector* lowerUv = (t2Vector*)((next << 3) + (int)uvs);
             t2Vector* upperUv = (t2Vector*)((base << 3) + (int)uvs);
             do {
-                cPS2GridMesh_storeUV(this, row->mUVs, k, (float*)upperUv);
-                cPS2GridMesh_storeUV(this, row->mUVs, k + 1, (float*)lowerUv);
+                storeUV(row->mUVs, k, (float*)upperUv);
+                storeUV(row->mUVs, k + 1, (float*)lowerUv);
                 k += 2;
                 upperUv++;
                 lowerUv++;
@@ -10502,7 +10497,6 @@ INCLUDE_ASM("render/particle", cPS2GridMesh_Update3);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cPS2GridMesh_storeUV_uv(void* self, void* dst, int idx, float* src) __asm__("cPS2GridMesh_storeUV");
 
 extern "C" void cPS2GridMesh_storePosition_vt(void* self, void* dst, int idx, float* src) __asm__("cPS2GridMesh_storePosition");
 
@@ -10535,10 +10529,10 @@ void cPS2GridMesh::Update(float* verts, float* colors, float* uvs)
         int bottomIdx = topIdx + m_iWidth;
         int idx = 0;
         for (int col = 0; col < m_iWidth; col++) {
-            cPS2GridMesh_storeUV_uv(this, strip->mUVs, idx, uvs + topIdx * 2);
+            storeUV(strip->mUVs, idx, uvs + topIdx * 2);
             cPS2GridMesh_storeColour_col(this, strip->mColours, idx, colors + topIdx * 4);
             cPS2GridMesh_storePosition_vt(this, strip->mPositions, idx, verts + topIdx * 3);
-            cPS2GridMesh_storeUV_uv(this, strip->mUVs, idx + 1, uvs + bottomIdx * 2);
+            storeUV(strip->mUVs, idx + 1, uvs + bottomIdx * 2);
             cPS2GridMesh_storeColour_col(this, strip->mColours, idx + 1, colors + bottomIdx * 4);
             cPS2GridMesh_storePosition_vt(this, strip->mPositions, idx + 1, verts + bottomIdx * 3);
             idx += 2;
@@ -10556,10 +10550,10 @@ void cPS2GridMesh::Update(float* verts, float* colors, float* uvs)
             int bottomIdx = topIdx + m_iWidth;
             int idx = 0;
             for (int col = 0; col < m_iWidth; col++) {
-                cPS2GridMesh_storeUV_uv(this, strip->mUVs, idx, uvs + topIdx * 2);
+                storeUV(strip->mUVs, idx, uvs + topIdx * 2);
                 cPS2GridMesh_storeColour_col(this, strip->mColours, idx, colors + topIdx * 4);
                 cPS2GridMesh_storePosition_vt(this, strip->mPositions, idx, verts + topIdx * 3);
-                cPS2GridMesh_storeUV_uv(this, strip->mUVs, idx + 1, uvs + bottomIdx * 2);
+                storeUV(strip->mUVs, idx + 1, uvs + bottomIdx * 2);
                 cPS2GridMesh_storeColour_col(this, strip->mColours, idx + 1, colors + bottomIdx * 4);
                 cPS2GridMesh_storePosition_vt(this, strip->mPositions, idx + 1, verts + bottomIdx * 3);
                 idx += 2;
@@ -10639,11 +10633,6 @@ void cPS2GridMesh::storeColour(unsigned short* buf, int idx, const float* colour
 //100%
 INCLUDE_ASM("render/particle", cPS2GridMesh_storeUV);
 #ifdef SKIP_ASM
-struct sShortUV {
-    short u;
-    short v;
-};
-
 /**
  * Stores vertex @p idx's texture coordinates as two shorts: @p src's u and v times 4096.
  *
@@ -10653,7 +10642,7 @@ struct sShortUV {
  * @param idx  the vertex index within the strip
  * @param src  the u, v floats
  */
-extern "C" void cPS2GridMesh_storeUV(cPS2GridMesh* self, sShortUV* dst, int idx, float* src)
+void cPS2GridMesh::storeUV(sShortUV* dst, int idx, float* src)
 {
     dst[idx].u = (short)(src[0] * 4096.0f);
     dst[idx].v = (short)(src[1] * 4096.0f);

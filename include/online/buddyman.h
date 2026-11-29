@@ -182,6 +182,8 @@ struct BuddyMan {
     void removeMessage(void* obj) __asm__("BuddyMan_removeMessage");
     void removeMessageAt(int idx) __asm__("BuddyMan_removeMessageAt");
     void* getMessage(unsigned int i) __asm__("BuddyMan_getMessage");
+    int func_00263338(int idx) __asm__("func_00263338");
+    int func_002633C8(int name) __asm__("func_002633C8");
 };
 
 CHECK_OFFSET(BuddyMan, mServerName, 0x000);

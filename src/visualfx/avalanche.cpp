@@ -2157,13 +2157,13 @@ static inline void clearSlot_RR(tActiveAvalanche* s)
 /**
  * Restores the active avalanches from a replay frame.
  *
- * self is the replay stream, not a cAvalanche: it reads 16 avalanche ids and 16 times (0x80 bytes) through
- * the stream's virtual slot 2. Each id of 0 or more is re-triggered and wound to its time: node scales and
- * frames are recomputed (emitter nodes re-emit) and the slot's collision cursors (m_nextCollision,
- * m_nextGroundCollision) skip events
- * already past.
+ * Static: reads 16 avalanche ids and 16 times (0x80 bytes) from @p stream (its read, virtual slot 2). Each id of 0
+ * or more is re-triggered and wound to its time: node scales and frames are recomputed (emitter nodes re-emit) and
+ * the slot's collision cursors (m_nextCollision, m_nextGroundCollision) skip events already past.
+ *
+ * @param stream  the replay frame
  */
-extern "C" void cAvalanche_readFromReplayFrame(cBxReplayFrame* self)
+void cAvalanche::readFromReplayFrame(cBxReplayFrame* stream)
 {
     struct {
         int ids[16];
@@ -2174,7 +2174,7 @@ extern "C" void cAvalanche_readFromReplayFrame(cBxReplayFrame* self)
         clearSlot_RR(&slots_RR()[i]);
     }
     {
-        self->read((char*)buf.ids, 0x80);
+        stream->read((char*)buf.ids, 0x80);
     }
     for (i = 0; i < 16; i++) {
         if (buf.ids[i] >= 0) {

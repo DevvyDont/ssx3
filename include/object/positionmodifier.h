@@ -32,8 +32,9 @@ struct cPositionModifier : public cTransformModifier {
     t4Vector Offset;                // 0x30 [O]; [R] ctor (t4Vector) stores the offset, ctor (t4Matrix) row 3; [U]
                                     //      updateRootTransform cPositionModifier_updateRootTransform (lq 0x30)
     float Radius;                   // 0x40 [O]; [U] getRadius/setRadius cPositionModifier_getRadius/cPositionModifier_setRadius (lwc1/swc1 0x40)
-    int RootTransformDirty;         // 0x44 [O] bool (4 bytes); [R] ctors store 1; [U] cPositionModifier_isRootTransformDirty
-                                    //      (isRootTransformDirty), getRootTransform cPositionModifier_getRootTransform, updateRootTransform
+    bool RootTransformDirty;        // 0x44 [O] bool (4 bytes); [R] ctors store 1; [U]
+                                    //      cPositionModifier_isRootTransformDirty (isRootTransformDirty),
+                                    //      getRootTransform cPositionModifier_getRootTransform, updateRootTransform
     char unk_48[0x8];               // 0x48 padding (Transform is 16-byte aligned)
     // --- cPositionModifier
     t4Matrix Transform;             // 0x50 [O]; [R] ctors copy t4mat_Identity (or the matrix) here, then the offset into
@@ -55,6 +56,8 @@ struct cPositionModifier : public cTransformModifier {
     virtual void setRadius(float val) __asm__("cPositionModifier_setRadius__FPvf");
     virtual void setBoundBox(const tBoundBox& boundbox) __asm__("cPositionModifier_setBoundBox");
     virtual const t4Matrix* getRootTransform() __asm__("cPositionModifier_getRootTransform");
+    virtual bool isRootTransformDirty() const
+        __asm__("cPositionModifier_isRootTransformDirty__FPv");
 };
 
 CHECK_OFFSET(cPositionModifier, unk_04, 0x04);

@@ -34,7 +34,7 @@ struct cMagnetModifier : public cTransformModifier {
     float Time;                     // 0x4C [O]; [R] ctor zeroes it; [U] update
     int RootTransformDirty;         // 0x50 [O] bool; [R] ctors; [U] cMagnetModifier_isRootTransformDirty,
                                     //      getRootTransform cMagnetModifier_getRootTransform, update
-    int AllowCollide;               // 0x54 [O] bool; [R] ctor zeroes it; [U] update, runCollide
+    bool AllowCollide;              // 0x54 [O]; [R] ctor zeroes it; [U] update, runCollide
     char unk_58[0x8];               // 0x58 padding (Transform is 16-byte aligned)
     // --- cMagnetModifier
     t4Matrix Transform;             // 0x60 [O]; [R] ctor copies the matrix arg; [U] getRootTransform returns +0x60,
@@ -59,6 +59,7 @@ struct cMagnetModifier : public cTransformModifier {
     virtual void setRadius(float) __asm__("cMagnetModifier_setRadius__FPv");
     virtual void setBoundBox(const tBoundBox& boundbox) __asm__("cMagnetModifier_setBoundBox");
     virtual const t4Matrix* getRootTransform() __asm__("cMagnetModifier_getRootTransform");
+    virtual bool runCollide(int id) __asm__("cMagnetModifier_runCollide");
 };
 
 CHECK_OFFSET(cMagnetModifier, unk_04, 0x04);

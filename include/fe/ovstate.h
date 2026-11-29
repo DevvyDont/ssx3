@@ -66,7 +66,7 @@ struct cOVState : public cUIState {
     {
         mOVID = id;
         mDoneTransition = 0;
-        mAllowPauseMenu = 0;
+        mAllowPauseMenu = false;
         mRemovePDA = 0;
         strcpy(mszChatBuff, " ");
     }
@@ -79,9 +79,9 @@ struct cOVState : public cUIState {
     // inline and empty: every overlay's destructor inlines it; retail's out-of-line copy cOVState__cOVState stays a
     // C function
     virtual ~cOVState() {}
-    virtual bool allowPauseMenu();                              // 25
+    virtual bool allowPauseMenu() __asm__("cOVState_allowPauseMenu");                              // 25
     int mDoneTransition;        // 0x048 [O] (On Tour: bool at 0x48); [R] cOVState_cOVState zeroes it
-    int mAllowPauseMenu;        // 0x04C [P] allowPauseMenu (preview 0x48); [R] cOVState_cOVState zeroes it;
+    bool mAllowPauseMenu;       // 0x04C [P] allowPauseMenu (preview 0x48); [R] cOVState_cOVState zeroes it;
                                 //       [U] cOVState_allowPauseMenu returns it
     int mRestoreCutSceneMode;   // 0x050 [O]; [U] cOVState_onCreateScreen sets it when Game->CutSceneTransitionMan's
                                 //       mode is 1 or 3 (after cCutSceneTransitionMan_ForceToRegularMode), onDestroyScreen undoes it (cCutSceneTransitionMan_ForceToCutSceneMode)
@@ -177,6 +177,9 @@ struct cOVState_CHALLENGE_PREEVENT : public cOVState {
         __asm__("cOVState_CHALLENGE_PREEVENT_cOVState_CHALLENGE_PREEVENT");
     // g++'s own symbol _$_27cOVState_CHALLENGE_PREEVENT (the retail label renamed)
     virtual ~cOVState_CHALLENGE_PREEVENT();
+    virtual bool onGainTransition(int firstTime) __asm__("cOVState_CHALLENGE_PREEVENT_onGainTransition");
+    virtual void onWidgetEvent(cUIThing* widget, unsigned int event)
+        __asm__("cOVState_CHALLENGE_PREEVENT_onWidgetEvent");
 };
 
 CHECK_SIZE(cOVState_CHALLENGE_PREEVENT, 0x9C);

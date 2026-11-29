@@ -1701,10 +1701,9 @@ INCLUDE_ASM("camera/camera", cRiderCameraTarget_didPop__FPv);
  *
  * @return nonzero when the rider popped
  */
-int cRiderCameraTarget_didPop(void* vself)
+bool cRiderCameraTarget::didPop() const
 {
-    cRiderCameraTarget* self = (cRiderCameraTarget*)vself;
-    return self->Rider->DidPop;
+    return Rider->DidPop;
 }
 #endif
 
@@ -1807,10 +1806,9 @@ INCLUDE_ASM("camera/camera", cRiderCameraTarget_isRidingFlexRail__FPv);
  *
  * @return nonzero on a flex rail
  */
-int cRiderCameraTarget_isRidingFlexRail(void* vself)
+bool cRiderCameraTarget::isRidingFlexRail() const
 {
-    cRiderCameraTarget* self = (cRiderCameraTarget*)vself;
-    return self->Rider->RidingFlexRail;
+    return Rider->RidingFlexRail;
 }
 #endif
 
@@ -8022,7 +8020,7 @@ extern "C" void f_6C60_def(void* algorithm, long id)
         self->LastOriginalVel = vecCopy;
         self->ShakeBlendOutTime = 0.0f;
         self->LastHandplantRise = 0.0f;
-        self->DoSnap = 0;
+        self->DoSnap = false;
         self->SteerTime = 0.0f;
         self->TurningPIDFilter.NextFreeIndex = 0;
         int* pidHistory = (int*)(&self->TurningPIDFilter);
@@ -8918,12 +8916,11 @@ INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_shouldSnapOnUpdate__FPv);
 /**
  * Tells whether the look-at chase algorithm should snap on its next update.
  *
- * @return the DoSnap flag (nonzero to snap)
+ * @return the DoSnap flag
  */
-int cLookAtChaseAlgorithm_shouldSnapOnUpdate(void* vself)
+bool cLookAtChaseAlgorithm::shouldSnapOnUpdate()
 {
-    cLookAtChaseAlgorithm* self = (cLookAtChaseAlgorithm*)vself;
-    return self->DoSnap;
+    return DoSnap;
 }
 #endif
 

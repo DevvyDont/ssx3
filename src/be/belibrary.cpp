@@ -841,7 +841,7 @@ struct sBEEntry38_B2F8 {
  * @param characterId  character ID (the bolt database group)
  * @return the number of definitions with byte +0x1 == 0
  */
-extern "C" int func_0014B2F8(cBEBoltInterface* self, int characterId)
+int cBEBoltInterface::func_0014B2F8(int characterId)
 {
     int count = cBELibrary_boltDB.getNumCharBolts(characterId);
     sBEEntry38_B2F8* boltDef = (sBEEntry38_B2F8*)cBELibrary_boltDB.getCharBolts(characterId);
@@ -1224,11 +1224,11 @@ struct sBEEntry38_BC18 {
  * @param out  receives the names, 256 bytes each
  * @return the number of names
  */
-extern "C" int func_0014BC18(cBEBoltInterface* self, int profile, int ch, char* out)
+int cBEBoltInterface::func_0014BC18(int profile, int ch, char* out)
 {
     int cnt = 0;
     cBEBoltDB* tables = cBEBoltInterface_getBoltDB_0();
-    cBECharProfileDB* prof = (cBECharProfileDB*)self->getCharProfile(profile, ch);
+    cBECharProfileDB* prof = (cBECharProfileDB*)getCharProfile(profile, ch);
     int n = tables->getNumCharBolts(ch);
     sBEEntry38_BC18* def = (sBEEntry38_BC18*)tables->getCharBolts(ch);
     int i;
@@ -1299,7 +1299,7 @@ INCLUDE_ASM("be/belibrary", cBEBoltInterface_getBoltDB__FPv);
  *
  * @return the bolt database
  */
-void* cBEBoltInterface_getBoltDB(void* self)
+void* cBEBoltInterface::getBoltDB()
 {
     return &cBELibrary_boltDB;
 }
@@ -1326,8 +1326,6 @@ extern "C" void cBEBoltInterface_setBoltModelPart(int groupId, int boltId, int v
 //100%
 INCLUDE_ASM("be/belibrary", func_0014BE00);
 #ifdef SKIP_ASM
-extern "C" void func_0014C590(cBEBoltDB* db, int groupId, int boltId, int value);
-
 /**
  * Sets byte +0x1 of a bolt definition in the bolt database cBELibrary_boltDB (func_0014C590).
  *
@@ -1338,7 +1336,7 @@ extern "C" void func_0014C590(cBEBoltDB* db, int groupId, int boltId, int value)
  * @param value  the new value
  */
 extern "C" void func_0014BE00(int groupId, int boltId, int value) {
-    func_0014C590(&cBELibrary_boltDB, groupId, boltId, value);
+    cBELibrary_boltDB.func_0014C590(groupId, boltId, value);
 }
 #endif
 //100%
@@ -1622,9 +1620,9 @@ INCLUDE_ASM("be/belibrary", func_0014C590);
  * @param key  the bolt id
  * @param value  the new value
  */
-extern "C" void func_0014C590(cBEBoltDB* self, int groupId, int key, int value)
+void cBEBoltDB::func_0014C590(int groupId, int key, int value)
 {
-    self->mpCharBolts[self->findBoltIndex(groupId, key)].variant = value;
+    mpCharBolts[findBoltIndex(groupId, key)].variant = value;
 }
 #endif
 //100%

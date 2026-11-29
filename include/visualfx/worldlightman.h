@@ -184,6 +184,8 @@ struct cWorldLightMan {
         __asm__("cWorldLightMan_IntersectLights1");
     void IntersectLights(void* point, void* mgrp, void** outp, int max) __asm__("cWorldLightMan_IntersectLights");
     float GetIntensity(t4Vector* point, tLightRecord* lp) __asm__("cWorldLightMan_GetIntensity");
+    bool CalcLightDist(const t4Vector* point, tLightRecord* light, float* outDist, float* outInvDist, float* outDot)
+        __asm__("cWorldLightMan_CalcLightDist");
     tOverlapListNode* evictOverlapNode(int iCurrentTick) __asm__("cWorldLightMan_evictOverlapNode");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).

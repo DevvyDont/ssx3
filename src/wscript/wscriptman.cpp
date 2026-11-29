@@ -300,32 +300,21 @@ void cWScriptMan::eventReset()
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_processStart);
 #ifdef SKIP_ASM
-struct cWScriptListHead;
-struct cWScriptListNode;
-extern "C" bool cProcessList_removeProcess(cProcessList* self, cWScriptListNode* node);
-int cProcessList_addProcess(void* self, void* a1);
-
 /**
  * Moves a world script process from the idle list (+0x2B4) to the active list (+0x2B8).
  *
  * @param node  the process (On Tour cWScriptProcess*)
  */
-extern "C" void cWScriptMan_processStart(cWScriptMan* self, cWScriptListNode* node)
+void cWScriptMan::processStart(cWScriptProcess* node)
 {
-    cProcessList_removeProcess((&self->IdleList), node);
-    cProcessList_addProcess((char*)&self->ActiveList, node);
+    IdleList.removeProcess(node);
+    ActiveList.addProcess(node);
 }
 #endif
 
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_processEnd);
 #ifdef SKIP_ASM
-struct cWScriptListHead;
-struct cWScriptListNode;
-extern "C" bool cProcessList_removeProcess(cProcessList* self, cWScriptListNode* node);
-extern "C" bool cProcessList_findProcess(cProcessList* self, cWScriptListNode* node);
-int cProcessList_addProcess(void* self, void* a1);
-
 /**
  * Moves a world script process back from the active list (+0x2B8) to the idle list (+0x2B4).
  *
@@ -333,12 +322,12 @@ int cProcessList_addProcess(void* self, void* a1);
  *
  * @param node  the process (On Tour cWScriptProcess*)
  */
-extern "C" void cWScriptMan_processEnd(cWScriptMan* self, cWScriptListNode* node)
+void cWScriptMan::processEnd(cWScriptProcess* node)
 {
-    cProcessList* list = (&self->ActiveList);
-    if (cProcessList_findProcess(list, node) != 0) {
-        cProcessList_removeProcess(list, node);
-        cProcessList_addProcess((char*)&self->IdleList, node);
+    cProcessList* list = &ActiveList;
+    if (list->findProcess(node) != 0) {
+        list->removeProcess(node);
+        IdleList.addProcess(node);
     }
 }
 #endif
@@ -346,10 +335,6 @@ extern "C" void cWScriptMan_processEnd(cWScriptMan* self, cWScriptListNode* node
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_processPass);
 #ifdef SKIP_ASM
-int cProcessList_addProcess(void* self, void* a1);
-extern "C" bool cProcessList_removeProcess(cProcessList* self, cWScriptListNode* node);
-extern "C" bool cProcessList_findProcess(cProcessList* self, cWScriptListNode* node);
-
 /**
  * Retires a world script process whose mission was passed.
  *
@@ -358,14 +343,14 @@ extern "C" bool cProcessList_findProcess(cProcessList* self, cWScriptListNode* n
  *
  * @param node  the process (On Tour process)
  */
-extern "C" void cWScriptMan_processPass(cWScriptMan* self, cWScriptListNode* node)
+void cWScriptMan::processPass(cWScriptProcess* node)
 {
-    cProcessList* list = (&self->ActiveList);
-    if (cProcessList_findProcess(list, node) != 0) {
-        cProcessList_removeProcess(list, node);
-        cProcessList_addProcess((char*)&self->IdleList, node);
+    cProcessList* list = &ActiveList;
+    if (list->findProcess(node) != 0) {
+        list->removeProcess(node);
+        IdleList.addProcess(node);
     }
-    self->LocalMissionId = 0xFFFFFFFF;
+    LocalMissionId = 0xFFFFFFFF;
 }
 #endif
 
@@ -1620,11 +1605,6 @@ int cWScriptMan::getCurrentTrick(int beingIndex, int which)
 }
 #endif
 
-struct cWScriptListNode {
-    char pad_0x00[0x18];
-    void* next;
-};
-
 
 //100%
 INCLUDE_ASM("wscript/wscriptman", cProcessList_cProcessList__FPv);
@@ -1735,9 +1715,9 @@ INCLUDE_ASM("wscript/wscriptman", cProcessList_removeHead);
  */
 void* cProcessList::removeHead()
 {
-    cWScriptListNode* process = (cWScriptListNode*)((void*)List);
+    cWScriptProcess* process = List;
     if (process != 0) {
-        List = (cWScriptProcess*)process->next;
+        List = process->Next;
     }
     return process;
 }
@@ -1756,9 +1736,9 @@ INCLUDE_ASM("wscript/wscriptman", cProcessList_getCount);
 int cProcessList::getCount()
 {
     int n = 0;
-    cWScriptListNode* node = (cWScriptListNode*)((void*)List);
+    cWScriptProcess* node = List;
     while (node != 0) {
-        node = (cWScriptListNode*)node->next;
+        node = node->Next;
         n++;
     }
     return n;
@@ -1777,7 +1757,7 @@ INCLUDE_ASM("wscript/wscriptman", cProcessList_addProcess__FPvT0);
 cWScriptProcess* cProcessList::addProcess(void* node)
 {
     cWScriptProcess* oldHead = List;
-    ((cWScriptListNode*)node)->next = oldHead;
+    ((cWScriptProcess*)node)->Next = oldHead;
     List = (cWScriptProcess*)node;
     return oldHead;
 }
@@ -1793,17 +1773,17 @@ INCLUDE_ASM("wscript/wscriptman", cProcessList_appendProcess);
  *
  * @param node  the process to add (On Tour cWScriptProcess* process)
  */
-extern "C" void cProcessList_appendProcess(cProcessList* self, cWScriptListNode* node)
+void cProcessList::appendProcess(cWScriptProcess* node)
 {
-    node->next = 0;
-    cWScriptListNode* tail = (cWScriptListNode*)((void*)self->List);
+    node->Next = 0;
+    cWScriptProcess* tail = List;
     if (tail != 0) {
-        while (tail->next != 0) {
-            tail = (cWScriptListNode*)tail->next;
+        while (tail->Next != 0) {
+            tail = tail->Next;
         }
-        tail->next = node;
+        tail->Next = node;
     } else {
-        self->List = (cWScriptProcess*)node;
+        List = node;
     }
 }
 #endif
@@ -1820,7 +1800,7 @@ INCLUDE_ASM("wscript/wscriptman", cProcessList_addProcess1__FPvT0);
 cWScriptProcess* cProcessList::addProcess1(void* node)
 {
     cWScriptProcess* oldHead = List;
-    ((cWScriptListNode*)node)->next = oldHead;
+    ((cWScriptProcess*)node)->Next = oldHead;
     List = (cWScriptProcess*)node;
     return oldHead;
 }
@@ -1835,19 +1815,19 @@ INCLUDE_ASM("wscript/wscriptman", cProcessList_removeProcess);
  * @param node  the process to remove
  * @return true when the process was found and removed
  */
-extern "C" bool cProcessList_removeProcess(cProcessList* self, cWScriptListNode* node)
+bool cProcessList::removeProcess(cWScriptProcess* node)
 {
-    if (node == ((void*)self->List)) {
-        self->List = (cWScriptProcess*)node->next;
+    if (node == List) {
+        List = node->Next;
         return true;
     }
-    cWScriptListNode* current = (cWScriptListNode*)((void*)self->List);
+    cWScriptProcess* current = List;
     if (current != 0) {
-        cWScriptListNode* prev = current;
+        cWScriptProcess* prev = current;
         do {
-            current = (cWScriptListNode*)current->next;
+            current = current->Next;
             if (current == node) {
-                prev->next = current->next;
+                prev->Next = current->Next;
                 return true;
             }
             prev = current;
@@ -1947,10 +1927,10 @@ INCLUDE_ASM("wscript/wscriptman", cProcessList_findProcess);
  * @param node  the process to look for
  * @return true when the process is on the list
  */
-extern "C" bool cProcessList_findProcess(cProcessList* self, cWScriptListNode* node)
+bool cProcessList::findProcess(cWScriptProcess* node)
 {
-    cWScriptListNode* process;
-    for (process = (cWScriptListNode*)((void*)self->List); process != 0; process = (cWScriptListNode*)process->next) {
+    cWScriptProcess* process;
+    for (process = List; process != 0; process = process->Next) {
         if (process == node) {
             return true;
         }
@@ -2635,8 +2615,6 @@ public:
 };
 
 extern "C" void cWScriptProcess_readFromReplayFrame(void* proc, cBxReplayFrame* stream);
-extern "C" void cProcessList_appendProcess(cProcessList* self, cWScriptListNode* node);
-extern "C" bool cProcessList_removeProcess(cProcessList* self, cWScriptListNode* node);
 
 /**
  * Restores a process list from a replay frame: reads a count, then per entry a process ID; that process is taken out of
@@ -2656,10 +2634,10 @@ void cWScriptMan::readReplayProcessList(cProcessList* list, cBxReplayFrame* stre
     stream->read((char*)&n, 4);
     for (; i < n; i++) {
         stream->read((char*)&id, 4);
-        cWScriptListNode* node = (cWScriptListNode*)IdleList.findProcess1(id);
-        cProcessList_removeProcess((&IdleList), node);
+        cWScriptProcess* node = (cWScriptProcess*)IdleList.findProcess1(id);
+        IdleList.removeProcess(node);
         cWScriptProcess_readFromReplayFrame(node, stream);
-        cProcessList_appendProcess(list, node);
+        list->appendProcess(node);
     }
 }
 #endif

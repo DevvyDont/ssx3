@@ -2091,7 +2091,7 @@ static inline void* getObj_1FD320(cUIState* self, char* name)
  * Fills the rival-challenge pre-event overlay's texts when its transition starts: title, challenger, objectives and
  * target.
  *
- * Only when @p msg is nonzero. Works from cBENewRaceInterface_newRace's cGameEvent (4 kGAMEEVENT_RIVALTIME, 5
+ * Only when @p firstTime is nonzero. Works from cBENewRaceInterface_newRace's cGameEvent (4 kGAMEEVENT_RIVALTIME, 5
  * kGAMEEVENT_RIVALPOINTS, 6-8 kGAMEEVENT_TIME_PEAK1-3, 9-11 kGAMEEVENT_POINTS_PEAK1-3). "name" first gets the player's
  * short character name, then (wrapped) the challenge line: kT_OVRCMNChallengeBy (events 4-5), kT_HELPChalPeakRace (6-8)
  * or kT_HELPChalPeakJam (9-11) formatted with the rival's name (cBECharacterInterface_getShortNameByCharacter of cBENewRaceInterface_getRival), which replaces it.
@@ -2109,10 +2109,10 @@ static inline void* getObj_1FD320(cUIState* self, char* name)
  * Events 9-11 do the same with kT_OVRCMNScoreToBeatColon and uiPointTarget, kT_HELPMakeWayDnSlope and
  * kT_HELPBeatPostedScore(Pass).
  *
- * @param msg  nonzero on the transition the texts are filled for (the first-time flag)
- * @return always 0
+ * @param firstTime  nonzero on the transition the texts are filled for (the first-time flag)
+ * @return always false
  */
-extern "C" int cOVState_CHALLENGE_PREEVENT_onGainTransition(cUIState* self, void* msg)
+bool cOVState_CHALLENGE_PREEVENT::onGainTransition(int firstTime)
 {
     unsigned short out[304];
     unsigned short fmt[0x18];
@@ -2121,16 +2121,16 @@ extern "C" int cOVState_CHALLENGE_PREEVENT_onGainTransition(cUIState* self, void
     unsigned short line[400];
     unsigned short num[0x20];
     unsigned short text[304];
-    if (msg != 0) {
+    if (firstTime != 0) {
         void* iface1 = cBE_getInterface_Fv(cBE_getBE(), 1);
         void* iface0 = cBE_getInterface_Fv(cBE_getBE(), 0);
         void* iface2 = cBE_getInterface_Fv(cBE_getBE(), 2);
         void* iface13 = cBE_getInterface_Fv(cBE_getBE(), 13);
         cGameModeMan* stats = SSXApp->GameModeMan;
         int mode = getField_1FD320((signed char*)&cBENewRaceInterface_newRace, 74);
-        void* widget = getObj_1FD320(self, str_name);
+        void* widget = getObj_1FD320(this, str_name);
         cUIText_setAsciiString((cUIText*)widget, cBECharacterInterface_getShortName(iface2, cBENewPlayerInterface_getHumanRider(iface1, 0)));
-        widget = getObj_1FD320(self, str_title2);
+        widget = getObj_1FD320(this, str_title2);
         switch (mode) {
         case kGAMEEVENT_RIVALTIME:
             strcpy3_r(title, cBENewRaceInterface_getLocationName1(iface0));
@@ -2153,9 +2153,9 @@ extern "C" int cOVState_CHALLENGE_PREEVENT_onGainTransition(cUIState* self, void
             cUIText_setUnicodeString(widget, (unsigned short*)getPeakChallengeEventName(mode));
             break;
         }
-        cUIText* statusA = (cUIText*)getObj_1FD320(self, str_obj1);
-        cUIText* statusB = (cUIText*)getObj_1FD320(self, str_obj2);
-        widget = getObj_1FD320(self, str_title1);
+        cUIText* statusA = (cUIText*)getObj_1FD320(this, str_obj1);
+        cUIText* statusB = (cUIText*)getObj_1FD320(this, str_obj2);
+        widget = getObj_1FD320(this, str_title1);
         cUIText_setUnicodeStringByID((cUIText*)widget, GetHashValue32(str_kT_TITLERivalChallenge));
         strcpy3_r(name, cBECharacterInterface_getShortNameByCharacter(iface2, cBENewRaceInterface_getRival(iface0), 0));
         unsigned short* lineFmt;
@@ -2166,7 +2166,7 @@ extern "C" int cOVState_CHALLENGE_PREEVENT_onGainTransition(cUIState* self, void
         else
             lineFmt = lookupString_1FD320(str_kT_HELPChalPeakJam);
         sprintf1(line, lineFmt, name);
-        cUIText_setUnicodeStringWrap(getObj_1FD320(self, str_name), line);
+        cUIText_setUnicodeStringWrap(getObj_1FD320(this, str_name), line);
         switch (mode) {
         case kGAMEEVENT_RIVALTIME:
             cUIText_setUnicodeStringByID(statusA, GetHashValue32(str_kT_HELPFirstToBottom));
@@ -2178,10 +2178,10 @@ extern "C" int cOVState_CHALLENGE_PREEVENT_onGainTransition(cUIState* self, void
                     && !cBENewPlayerInterface_isEventLocked(iface1, 0, cBELibrary_getCharacterID(0), 7))
                 || (cBENewRaceInterface_getLocationID(iface0) == kLOCATION_EBC3
                     && !cBENewPlayerInterface_isEventLocked(iface1, 0, cBELibrary_getCharacterID(0), 8))) {
-                cUIState_hideObjSafe(self, str_obj2);
-                cUIState_hideObjSafe(self, str_bullet2);
+                cUIState_hideObjSafe(this, str_obj2);
+                cUIState_hideObjSafe(this, str_bullet2);
             }
-            cUIState_hideObjSafe(self, str_timescoretobeat);
+            cUIState_hideObjSafe(this, str_timescoretobeat);
             break;
         case kGAMEEVENT_RIVALPOINTS:
             cUIText_setUnicodeStringByID(statusA, GetHashValue32(str_kT_HELPGetToBottomPoints));
@@ -2193,15 +2193,15 @@ extern "C" int cOVState_CHALLENGE_PREEVENT_onGainTransition(cUIState* self, void
                     && !cBENewPlayerInterface_isEventLocked(iface1, 0, cBELibrary_getCharacterID(0), 10))
                 || (cBENewRaceInterface_getLocationID(iface0) == kLOCATION_EBC3
                     && !cBENewPlayerInterface_isEventLocked(iface1, 0, cBELibrary_getCharacterID(0), 11))) {
-                cUIState_hideObjSafe(self, str_obj2);
-                cUIState_hideObjSafe(self, str_bullet2);
+                cUIState_hideObjSafe(this, str_obj2);
+                cUIState_hideObjSafe(this, str_bullet2);
             }
-            cUIState_hideObjSafe(self, str_timescoretobeat);
+            cUIState_hideObjSafe(this, str_timescoretobeat);
             break;
         case kGAMEEVENT_TIME_PEAK1:
         case kGAMEEVENT_TIME_PEAK2:
         case kGAMEEVENT_TIME_PEAK3: {
-            widget = getObj_1FD320(self, str_timescoretobeat);
+            widget = getObj_1FD320(this, str_timescoretobeat);
             float mins = (float)stats->uiTimeLimit * 0.01666666753590107f;
             void* wholeSeconds = fptoui(mins);
             strcpy3_r(num, formatMinutesSeconds(wholeSeconds));
@@ -2225,7 +2225,7 @@ extern "C" int cOVState_CHALLENGE_PREEVENT_onGainTransition(cUIState* self, void
             unsigned short* labelText = lookupString_1FD320(str_kT_OVRCMNScoreToBeatColon);
             strcpy3_r(title, str_pct_s_pct_d_c);
             sprintf1(num, title, labelText, n);
-            cUIText_setUnicodeStringWrap(getObj_1FD320(self, str_timescoretobeat), num);
+            cUIText_setUnicodeStringWrap(getObj_1FD320(this, str_timescoretobeat), num);
             cUIText_setUnicodeStringByID(statusA, GetHashValue32(str_kT_HELPMakeWayDnSlope));
             if (mode == kGAMEEVENT_POINTS_PEAK3
                 || (mode == kGAMEEVENT_POINTS_PEAK2 && !cBERewardInterface_isPeakLocked(iface13, 0, 2))
@@ -2237,7 +2237,7 @@ extern "C" int cOVState_CHALLENGE_PREEVENT_onGainTransition(cUIState* self, void
         }
         }
     }
-    return 0;
+    return false;
 }
 #endif
 
@@ -2275,13 +2275,13 @@ extern "C" void cSSXAudio_StartEventWithNoStartGate(void* snd);
  * @param widget  the widget the event is for; nothing happens when it is null
  * @param event  the widget event
  */
-extern "C" void cOVState_CHALLENGE_PREEVENT_onWidgetEvent(cUIState* self, int widget, int event)
+void cOVState_CHALLENGE_PREEVENT::onWidgetEvent(cUIThing* widget, unsigned int event)
 {
     if (widget != 0 && event == cUIState::kONNEXT) {
         cOVStateManager_mStatus = 3;
         (((SSXApp)->Game)->mCurrentState)->mOverlayDone = 1;
         cSSXAudio_StartEventWithNoStartGate(cAudioInterface_bxAudio());
-        cUIStateStack_pop(&self->mpEngine->mStateStack, 1);
+        cUIStateStack_pop(&mpEngine->mStateStack, 1);
     }
 }
 #endif

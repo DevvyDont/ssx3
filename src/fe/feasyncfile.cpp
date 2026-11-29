@@ -3748,12 +3748,12 @@ static inline sListIter1A8AE8 ListInsert1A8AE8(sListIter1A8AE8 pos, void* const&
  *
  * @param obj  the online::Event to copy
  */
-extern "C" void cFEStateNet_queueEvent(cFEStateNet* self, online_Event* obj)
+void cFEStateNet::queueEvent(online_Event* obj)
 {
     if (obj != 0) {
         void* item = obj->clone();
         if (item != 0) {
-            ListInsert1A8AE8((sListNode1A8AE8*)self->mMsgList.mpNode, item);
+            ListInsert1A8AE8((sListNode1A8AE8*)mMsgList.mpNode, item);
         }
     }
 }
@@ -3880,7 +3880,7 @@ extern "C" int cFEStateNet_handleEvent_impl(cFEState1A8B88* st, int msg, online_
             return 1;
         }
         if (msg != 276) {
-            cFEStateNet_queueEvent((cFEStateNet*)st, data);
+            net->queueEvent(data);
         }
         sList1A8B88* first = (sList1A8B88*)&net->mMsgList;
         if (first->node->next != (sNode1A8B88*)net->mMsgList.mpNode) {
@@ -20518,37 +20518,8 @@ bool cFEStateNetCreateRoomPopup::checkRoomName()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetCreateRoomPopup_onNetEvent);
 #ifdef SKIP_ASM
-class cFEStateNetCreateRoomPopup_onNetEvent_cObj {
-public:
-    char pad[0x8];
-    virtual int v01(int, int);
-    virtual int v02(int, int);
-    virtual int v03(int, int);
-    virtual int v04(int, int);
-    virtual int v05(int, int);
-    virtual int v06(int, int);
-    virtual int v07(int, int);
-    virtual int v08(int, int);
-    virtual int v09(int, int);
-    virtual int v10(int, int);
-    virtual int v11(int, int);
-    virtual int v12(int, int);
-    virtual int v13(int, int);
-    virtual int v14(int, int);
-    virtual int v15(int, int);
-    virtual int v16(int, int);
-    virtual int v17(int, int);
-    virtual int v18(int, int);
-    virtual int v19(int, int);
-    virtual int v20(int, int);
-    virtual int v21(int, int);
-    virtual int v22(int, int);
-    virtual int v23(int, int);
-    virtual int handleEvent(int, int);
-};
-
 /**
- * Forwards a net event to the parent state: calls mpParentState's virtual slot 24 with both arguments.
+ * Forwards a net event to the parent state: its handleEvent (slot 24) with both arguments.
  *
  * cFEStateNetCreateRoomPopup's vtable slot 31, so the lobby menu that owns the popup handles its net events.
  *
@@ -20556,9 +20527,9 @@ public:
  * @param eventData  the event's data
  * @return the parent's result
  */
-extern "C" int cFEStateNetCreateRoomPopup_onNetEvent(cFEStateNetCreateRoomPopup* self, int netEvent, int eventData)
+int cFEStateNetCreateRoomPopup::onNetEvent(int netEvent, void* eventData)
 {
-    return ((cFEStateNetCreateRoomPopup_onNetEvent_cObj*)self->mpParentState)->handleEvent(netEvent, eventData);
+    return mpParentState->handleEvent(netEvent, eventData);
 }
 #endif
 

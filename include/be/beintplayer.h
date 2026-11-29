@@ -107,6 +107,8 @@ struct cBENewPlayerInterface : public cBEInterface {
     int getNumPeakFreestyleMedals(int index, int slot) __asm__("cBENewPlayerInterface_getNumPeakFreestyleMedals");
     void recordDifficultyWin(int which) __asm__("cBENewPlayerInterface_recordDifficultyWin");
     void recordDifficultyLoss(int which) __asm__("cBENewPlayerInterface_recordDifficultyLoss");
+    int func_00147718(int index) __asm__("func_00147718");
+    void func_00147758(int index, int value) __asm__("func_00147758");
 };
 
 extern cBENewPlayerInterface* cBENewPlayerInterface_instance;

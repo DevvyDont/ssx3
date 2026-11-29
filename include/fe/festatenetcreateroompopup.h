@@ -93,6 +93,7 @@ struct cFEStateNetCreateRoomPopup : public cFEStateNet {
     bool checkRoomName() __asm__("cFEStateNetCreateRoomPopup_checkRoomName");
     void fillHelpPopup(cFEStateNetHelpPopup* popup) __asm__("cFEStateNetCreateRoomPopup_fillHelpPopup");
     virtual void onCreateScreen() __asm__("cFEStateNetCreateRoomPopup_onCreateScreen");
+    virtual int onNetEvent(int netEvent, void* eventData) __asm__("cFEStateNetCreateRoomPopup_onNetEvent");
 };
 
 CHECK_OFFSET(cFEStateNetCreateRoomPopup, mpTextRoomName, 0x6D0);

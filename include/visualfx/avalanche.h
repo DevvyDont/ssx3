@@ -48,6 +48,7 @@ struct tInstanceRecord;
 struct tAvalanche;
 struct tAvalancheNode;
 struct tActiveAvalancheNode;
+struct cBxReplayFrame;
 
 struct cAvalanche : cVisualEffect {
     // Constants (names ours). [U] cAvalanche_SaveData writes kFileMagic as the .sav file's first word,
@@ -66,6 +67,7 @@ struct cAvalanche : cVisualEffect {
     virtual void render() __asm__("cAvalanche_render");     // 3
     virtual void init() __asm__("cAvalanche_init");         // 5
     void reset() __asm__("cAvalanche_reset");
+    static void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cAvalanche_readFromReplayFrame");
 };
 
 CHECK_SIZE(cAvalanche, 0x004);

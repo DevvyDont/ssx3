@@ -1229,7 +1229,7 @@ cSplineModifier::cSplineModifier(tAddSplineData* desc)
     }
     float zeroF = 0.0f;
     Start = desc->Start != 0;
-    Complete = 0;
+    Complete = false;
     if (desc->StartDistance != zeroF) {
         OffsetDistance = desc->StartDistance;
     }
@@ -1239,7 +1239,7 @@ cSplineModifier::cSplineModifier(tAddSplineData* desc)
     }
     Dir = t4vect_Zero;
     DDir = t4vect_Zero;
-    RootTransformDirty = 1;
+    RootTransformDirty = true;
     X2 = 0.0f;
     Y2 = 0.0f;
 }

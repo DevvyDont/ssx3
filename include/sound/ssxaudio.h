@@ -606,7 +606,7 @@ struct cSSXAudio : cController {
     void AIGlideProgram(int id, cRider* rider, int* out, int* size) __asm__("cSSXAudio_AIGlideProgram");
     void CarveProgram(int id, cRider* rider, int* out, int* size) __asm__("cSSXAudio_CarveProgram");
     int GetSurfaceProgramType(int kind, cRider* rider) __asm__("cSSXAudio_GetSurfaceProgramType");
-    // [R] cSSXAudio_Surface: the surface sound id under @p rider (mRailType for a rider on a rail); asm
+    // [R] cSSXAudio_Surface: the surface sound id under @p rider (mRailType for a rider on a rail)
     int Surface(cRider* rider) __asm__("cSSXAudio_Surface");
     void HardCarveProgram(cRider* rider, int* volume, int* pitch) __asm__("cSSXAudio_HardCarveProgram");
     void SoftCarveProgram(cRider* rider, int* volume, int* pitch) __asm__("cSSXAudio_SoftCarveProgram");
@@ -922,6 +922,7 @@ struct cSSXAudio : cController {
     int GetSpeechVolumeSetting() __asm__("cSSXAudio_GetSpeechVolumeSetting");
     void ReadPlayListNames() __asm__("cSSXAudio_ReadPlayListNames");
     void SelectPlayList(const char* name) __asm__("cSSXAudio_SelectPlayList");
+    virtual void BANKMONITOR_DestroyAll1(tSndCallback key) __asm__("cSSXAudio_BANKMONITOR_DestroyAll1");
 };
 
 CHECK_OFFSET(cSSXAudio, mLanguageBigFile, 0x5728);

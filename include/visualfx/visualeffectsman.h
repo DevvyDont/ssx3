@@ -54,7 +54,11 @@ __asm__("_vt$13cVisualEffect = cVisualEffect_vtbl");   // g++'s name for the ret
 // cRenderToggles_vtbl .. cTube_vtbl, cDetailSystem_cDetailSystem / cPathArrow_cPathArrow; dtors in render/font.cpp).
 struct cRenderToggles : cVisualEffect { virtual ~cRenderToggles(); };
 __asm__("_vt$14cRenderToggles = cRenderToggles_vtbl");   // g++'s name for the retail vtable
-struct cVisualEffectsTest : cVisualEffect { virtual ~cVisualEffectsTest(); };
+struct cVisualEffectsTest : cVisualEffect {
+    virtual ~cVisualEffectsTest();
+    virtual void update() __asm__("cVisualEffectsTest_update__FPv");   // 2
+    virtual void render() __asm__("cVisualEffectsTest_render__FPv");   // 3
+};
 __asm__("_vt$18cVisualEffectsTest = cVisualEffectsTest_vtbl");   // g++'s name for the retail vtable
 struct cLightGlow : cVisualEffect { virtual ~cLightGlow(); };
 __asm__("_vt$10cLightGlow = cLightGlow_vtbl");   // g++'s name for the retail vtable

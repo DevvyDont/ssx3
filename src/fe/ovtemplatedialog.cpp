@@ -300,7 +300,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         *(unsigned short*)overlay->mszChatBuff = str_sp_b[0];
         overlay->mOVID = type;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         overlay->mpThread = 0;
         result = overlay;
@@ -312,7 +312,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         *(unsigned short*)overlay->mszChatBuff = str_sp_b[0];
         overlay->mOVID = type;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         overlay->mpThread = 0;
         result = overlay;
@@ -324,7 +324,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         *(unsigned short*)overlay->mszChatBuff = str_sp_b[0];
         overlay->mOVID = type;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         overlay->mpThread = 0;
         result = overlay;
@@ -336,7 +336,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         *(unsigned short*)overlay->mszChatBuff = str_sp_b[0];
         overlay->mOVID = type;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         overlay->mpThread = 0;
         result = overlay;
@@ -348,7 +348,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         *(unsigned short*)overlay->mszChatBuff = str_sp_b[0];
         overlay->mOVID = type;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         overlay->mpThread = 0;
         result = overlay;
@@ -360,7 +360,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         *(unsigned short*)overlay->mszChatBuff = str_sp_b[0];
         overlay->mOVID = type;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         overlay->mpThread = 0;
         result = overlay;
@@ -372,7 +372,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         *(unsigned short*)overlay->mszChatBuff = str_sp_b[0];
         overlay->mOVID = type;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         result = overlay;
     }
@@ -383,7 +383,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         *(unsigned short*)overlay->mszChatBuff = str_sp_b[0];
         overlay->mOVID = type;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         result = overlay;
     }
@@ -394,7 +394,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         *(unsigned short*)overlay->mszChatBuff = str_sp_b[0];
         overlay->mOVID = type;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         result = overlay;
     }
@@ -405,7 +405,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         *(unsigned short*)overlay->mszChatBuff = str_sp_b[0];
         overlay->mOVID = type;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         result = overlay;
     }
@@ -416,7 +416,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         *(unsigned short*)overlay->mszChatBuff = str_sp_b[0];
         overlay->mOVID = type;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         result = overlay;
     }
@@ -428,7 +428,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         overlay->mCanContinue = 0x1;
         overlay->mOVID = type;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         overlay->mHashName = GetHashValue32(str_finishov);
         result = overlay;
@@ -441,7 +441,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         overlay->mCanContinue = 0x1;
         overlay->mOVID = type;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         overlay->mHashName = GetHashValue32(str_finishov);
         result = overlay;
@@ -453,7 +453,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         *(unsigned short*)overlay->mszChatBuff = str_sp_b[0];
         overlay->mOVID = type;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         result = overlay;
     }
@@ -464,7 +464,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         *(unsigned short*)overlay->mszChatBuff = str_sp_b[0];
         overlay->mOVID = type;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         result = overlay;
     }
@@ -475,7 +475,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         *(unsigned short*)overlay->mszChatBuff = str_sp_b[0];
         overlay->mOVID = type;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         result = overlay;
     }
@@ -486,7 +486,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         *(unsigned short*)overlay->mszChatBuff = str_sp_b[0];
         overlay->mOVID = type;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         result = overlay;
     }
@@ -503,7 +503,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         *(unsigned short*)overlay->mszChatBuff = str_sp_b[0];
         overlay->mOVID = type;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         result = overlay;
     }
@@ -514,7 +514,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         *(unsigned short*)overlay->mszChatBuff = str_sp_b[0];
         overlay->mOVID = type;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         result = overlay;
     }
@@ -525,7 +525,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         *(unsigned short*)overlay->mszChatBuff = str_sp_b[0];
         overlay->mOVID = type;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         result = overlay;
     }
@@ -536,7 +536,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         *(unsigned short*)overlay->mszChatBuff = str_sp_b[0];
         overlay->mOVID = type;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         overlay->mDialogType = cOVTemplate_Dialog::kDialogRestart;
         result = overlay;
@@ -549,7 +549,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         overlay->mDialogType = cOVTemplate_Dialog::kDialogQuit;
         overlay->mOVID = type;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         result = overlay;
     }
@@ -561,7 +561,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         overlay->mDialogType = cOVTemplate_Dialog::kDialogRestartChallenge;
         overlay->mOVID = type;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         result = overlay;
     }
@@ -573,7 +573,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         overlay->mDialogType = cOVTemplate_Dialog::kDialogQuitChallenge;
         overlay->mOVID = type;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         result = overlay;
     }
@@ -585,7 +585,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         overlay->mDialogType = cOVTemplate_Dialog::kDialogQuitCompetition;
         overlay->mOVID = type;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         result = overlay;
     }
@@ -597,7 +597,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         overlay->mDialogType = cOVTemplate_Dialog::kDialogGiveUp;
         overlay->mOVID = type;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         result = overlay;
     }
@@ -608,7 +608,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         *(unsigned short*)overlay->mszChatBuff = str_sp_b[0];
         overlay->mOVID = type;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         cOVState_BIGCHALLENGE_START_getChallengeData(overlay);
         result = overlay;
@@ -620,7 +620,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         *(unsigned short*)overlay->mszChatBuff = str_sp_b[0];
         overlay->mOVID = type;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         cOVState_BIGCHALLENGE_FAIL_getChallengeData(overlay);
         result = overlay;
@@ -632,7 +632,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         *(unsigned short*)overlay->mszChatBuff = str_sp_b[0];
         overlay->mOVID = type;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         result = overlay;
     }
@@ -641,7 +641,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         cUIState_cUIState(overlay, mgr);
         overlay->mOVID = type;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         *(unsigned short*)overlay->mszChatBuff = str_sp_b[0];
         VPTR_OF(cListNode, overlay) = (void**)cOVState_MAP_vtbl;
@@ -655,7 +655,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         *(unsigned short*)overlay->mszChatBuff = str_sp_b[0];
         overlay->mOVID = type;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         cUITemplate_MAP_init(&overlay->mMap);
         result = overlay;
@@ -670,7 +670,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         *(unsigned short*)overlay->mszChatBuff = str_sp_b[0];
         overlay->mOVID = type;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         result = overlay;
     }
@@ -688,7 +688,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         overlay->mDialogType = cOVTemplate_Dialog::kDialogSavePrompt;
         overlay->mOVID = type;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         result = overlay;
     }
@@ -700,7 +700,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         overlay->mbShouldDisplayAuxInfo = 0x1;
         overlay->mOVID = type;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         overlay->miStartPingTick = 0;
         result = overlay;
@@ -712,7 +712,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         *(unsigned short*)overlay->mszChatBuff = str_sp_b[0];
         VPTR_OF(cListNode, overlay) = (void**)cOVState_PRIVATEMESSAGE_vtbl;
         overlay->mDoneTransition = 0;
-        overlay->mAllowPauseMenu = 0;
+        overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
         result = overlay;
     }
@@ -814,7 +814,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         *(unsigned short*)newOverlay->mszChatBuff = str_sp_b[0];
         newOverlay->mOVID = type;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         newOverlay->mpThread = 0;
         result = newOverlay;
@@ -826,7 +826,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         *(unsigned short*)newOverlay->mszChatBuff = str_sp_b[0];
         newOverlay->mOVID = type;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         newOverlay->mpThread = 0;
         result = newOverlay;
@@ -838,7 +838,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         *(unsigned short*)newOverlay->mszChatBuff = str_sp_b[0];
         newOverlay->mOVID = type;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         newOverlay->mpThread = 0;
         result = newOverlay;
@@ -850,7 +850,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         *(unsigned short*)newOverlay->mszChatBuff = str_sp_b[0];
         newOverlay->mOVID = type;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         newOverlay->mpThread = 0;
         result = newOverlay;
@@ -862,7 +862,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         *(unsigned short*)newOverlay->mszChatBuff = str_sp_b[0];
         newOverlay->mOVID = type;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         newOverlay->mpThread = 0;
         result = newOverlay;
@@ -874,7 +874,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         *(unsigned short*)newOverlay->mszChatBuff = str_sp_b[0];
         newOverlay->mOVID = type;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         newOverlay->mpThread = 0;
         result = newOverlay;
@@ -886,7 +886,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         *(unsigned short*)newOverlay->mszChatBuff = str_sp_b[0];
         newOverlay->mOVID = type;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         result = newOverlay;
     }
@@ -897,7 +897,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         *(unsigned short*)newOverlay->mszChatBuff = str_sp_b[0];
         newOverlay->mOVID = type;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         result = newOverlay;
     }
@@ -908,7 +908,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         *(unsigned short*)newOverlay->mszChatBuff = str_sp_b[0];
         newOverlay->mOVID = type;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         result = newOverlay;
     }
@@ -919,7 +919,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         *(unsigned short*)newOverlay->mszChatBuff = str_sp_b[0];
         newOverlay->mOVID = type;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         result = newOverlay;
     }
@@ -930,7 +930,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         *(unsigned short*)newOverlay->mszChatBuff = str_sp_b[0];
         newOverlay->mOVID = type;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         result = newOverlay;
     }
@@ -942,7 +942,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         newOverlay->mCanContinue = 0x1;
         newOverlay->mOVID = type;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         newOverlay->mHashName = GetHashValue32(str_finishov);
         result = newOverlay;
@@ -955,7 +955,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         newOverlay->mCanContinue = 0x1;
         newOverlay->mOVID = type;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         newOverlay->mHashName = GetHashValue32(str_finishov);
         result = newOverlay;
@@ -967,7 +967,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         *(unsigned short*)newOverlay->mszChatBuff = str_sp_b[0];
         newOverlay->mOVID = type;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         result = newOverlay;
     }
@@ -978,7 +978,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         *(unsigned short*)newOverlay->mszChatBuff = str_sp_b[0];
         newOverlay->mOVID = type;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         result = newOverlay;
     }
@@ -989,7 +989,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         *(unsigned short*)newOverlay->mszChatBuff = str_sp_b[0];
         newOverlay->mOVID = type;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         result = newOverlay;
     }
@@ -1000,7 +1000,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         *(unsigned short*)newOverlay->mszChatBuff = str_sp_b[0];
         newOverlay->mOVID = type;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         result = newOverlay;
     }
@@ -1017,7 +1017,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         *(unsigned short*)newOverlay->mszChatBuff = str_sp_b[0];
         newOverlay->mOVID = type;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         result = newOverlay;
     }
@@ -1028,7 +1028,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         *(unsigned short*)newOverlay->mszChatBuff = str_sp_b[0];
         newOverlay->mOVID = type;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         result = newOverlay;
     }
@@ -1039,7 +1039,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         *(unsigned short*)newOverlay->mszChatBuff = str_sp_b[0];
         newOverlay->mOVID = type;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         result = newOverlay;
     }
@@ -1050,7 +1050,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         *(unsigned short*)newOverlay->mszChatBuff = str_sp_b[0];
         newOverlay->mOVID = type;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         newOverlay->mDialogType = cOVTemplate_Dialog::kDialogRestart;
         result = newOverlay;
@@ -1063,7 +1063,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         newOverlay->mDialogType = cOVTemplate_Dialog::kDialogQuit;
         newOverlay->mOVID = type;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         result = newOverlay;
     }
@@ -1075,7 +1075,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         newOverlay->mDialogType = cOVTemplate_Dialog::kDialogRestartChallenge;
         newOverlay->mOVID = type;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         result = newOverlay;
     }
@@ -1087,7 +1087,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         newOverlay->mDialogType = cOVTemplate_Dialog::kDialogQuitChallenge;
         newOverlay->mOVID = type;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         result = newOverlay;
     }
@@ -1099,7 +1099,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         newOverlay->mDialogType = cOVTemplate_Dialog::kDialogQuitCompetition;
         newOverlay->mOVID = type;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         result = newOverlay;
     }
@@ -1111,7 +1111,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         newOverlay->mDialogType = cOVTemplate_Dialog::kDialogGiveUp;
         newOverlay->mOVID = type;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         result = newOverlay;
     }
@@ -1122,7 +1122,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         *(unsigned short*)newOverlay->mszChatBuff = str_sp_b[0];
         newOverlay->mOVID = type;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         cOVState_BIGCHALLENGE_START_getChallengeData(newOverlay);
         result = newOverlay;
@@ -1134,7 +1134,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         *(unsigned short*)newOverlay->mszChatBuff = str_sp_b[0];
         newOverlay->mOVID = type;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         cOVState_BIGCHALLENGE_FAIL_getChallengeData(newOverlay);
         result = newOverlay;
@@ -1146,7 +1146,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         *(unsigned short*)newOverlay->mszChatBuff = str_sp_b[0];
         newOverlay->mOVID = type;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         result = newOverlay;
     }
@@ -1155,7 +1155,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         cUIState_cUIState(newOverlay, mgr);
         newOverlay->mOVID = type;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         *(unsigned short*)newOverlay->mszChatBuff = str_sp_b[0];
         VPTR_OF(cListNode, newOverlay) = (void**)cOVState_MAP_vtbl;
@@ -1169,7 +1169,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         *(unsigned short*)newOverlay->mszChatBuff = str_sp_b[0];
         newOverlay->mOVID = type;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         cUITemplate_MAP_init(&newOverlay->mMap);
         result = newOverlay;
@@ -1184,7 +1184,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         *(unsigned short*)newOverlay->mszChatBuff = str_sp_b[0];
         newOverlay->mOVID = type;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         result = newOverlay;
     }
@@ -1202,7 +1202,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         newOverlay->mDialogType = cOVTemplate_Dialog::kDialogSavePrompt;
         newOverlay->mOVID = type;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         result = newOverlay;
     }
@@ -1214,7 +1214,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         newOverlay->mbShouldDisplayAuxInfo = 0x1;
         newOverlay->mOVID = type;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         newOverlay->miStartPingTick = 0;
         result = newOverlay;
@@ -1226,7 +1226,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         *(unsigned short*)newOverlay->mszChatBuff = str_sp_b[0];
         VPTR_OF(cListNode, newOverlay) = (void**)cOVState_PRIVATEMESSAGE_vtbl;
         newOverlay->mDoneTransition = 0;
-        newOverlay->mAllowPauseMenu = 0;
+        newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
         result = newOverlay;
     }

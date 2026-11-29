@@ -117,6 +117,7 @@ struct cMusicSys : virtual cStreamSys {
     void PreviewSong(int songNum) __asm__("cMusicSys_PreviewSong");
     char* GetSongTitle(int songNum) __asm__("cMusicSys_GetSongTitle");
     char* GetSongArtist(int songNum) __asm__("cMusicSys_GetSongArtist");
+    char* GetSongAlbum(int songNum) __asm__("cMusicSys_GetSongAlbum");
     void PauseSong() __asm__("cMusicSys_PauseSong");
     void ResumeSong() __asm__("cMusicSys_ResumeSong");
     void StopSong() __asm__("cMusicSys_StopSong");

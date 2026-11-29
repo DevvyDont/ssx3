@@ -158,6 +158,7 @@ struct cBEBoltDB {
     void freeData() __asm__("cBEBoltDB_freeData");
     int getBoltDefIndex(tBEBoltDef* item) __asm__("cBEBoltDB_getBoltDefIndex");
     int findBoltIndex(int groupId, int key) __asm__("cBEBoltDB_findBoltIndex");
+    void func_0014C590(int groupId, int key, int value) __asm__("func_0014C590");
     int countChildBolts(int groupId, int key) __asm__("cBEBoltDB_countChildBolts");
     tBEBoltDef* getFirstChildBolt(int groupId, int key) __asm__("cBEBoltDB_getFirstChildBolt");
     int collectChildBolts(int groupId, int key, tBEBoltDef** out, int depth, int all)

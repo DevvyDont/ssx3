@@ -719,8 +719,6 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_Surface);
 // From peak3project's fork (github.com/peak3project/ssx3).
 int cRider_getMotionState(void* rider);
 
-// PORT: the unit declares this as int(void*, int); defined under an asm label with its real type
-extern "C" int cSSXAudio_Surface_impl(cSSXAudio* self, cRider* rider) __asm__("cSSXAudio_Surface");
 /**
  * Returns the sound surface class for the ground a rider is on.
  *
@@ -732,11 +730,11 @@ extern "C" int cSSXAudio_Surface_impl(cSSXAudio* self, cRider* rider) __asm__("c
  * @param rider  the rider (On Tour Rider)
  * @return the surface class (0 when the type has none)
  */
-extern "C" int cSSXAudio_Surface_impl(cSSXAudio* self, cRider* rider)
+int cSSXAudio::Surface(cRider* rider)
 {
     int x;
     if (cRider_getMotionState(rider) == MS_Railslide) {
-        x = self->mRailType;
+        x = mRailType;
     } else {
         x = rider->mSurfaceType;
     }

@@ -1825,7 +1825,7 @@ cPositionModifier::cPositionModifier(const t4Vector* pos)
         :
         : "r"((char*)&Transform), "r"(t4mat_Identity)
         : "memory");
-    RootTransformDirty = 1;
+    RootTransformDirty = true;
     Transform.row[3] = Offset;
 }
 #endif
@@ -1860,7 +1860,7 @@ cPositionModifier::cPositionModifier(t4Matrix* src)
         :
         : "r"((char*)&Transform), "r"(((void*)src))
         : "memory");
-    RootTransformDirty = 1;
+    RootTransformDirty = true;
 }
 #endif
 
@@ -1893,7 +1893,7 @@ cPositionModifier::cPositionModifier(cBxReplayFrame* stream)
         :
         : "r"((char*)&Transform), "r"(t4mat_Identity)
         : "memory");
-    RootTransformDirty = 1;
+    RootTransformDirty = true;
 }
 #endif
 
@@ -1909,7 +1909,7 @@ INCLUDE_ASM("object/movenode", cPositionModifier_updateRootTransform);
 void cPositionModifier::updateRootTransform()
 {
     cQuad128 offset = *(cQuad128*)&Offset;
-    RootTransformDirty = 0;
+    RootTransformDirty = false;
     *(cQuad128*)&Transform.row[3] = offset;
 }
 #endif
@@ -2059,7 +2059,7 @@ void cParentModifier::updateRootTransform()
         *(&Transform.row[3]) = vu0Add_357108(vel_357108(((char*)this)), vu0MtxApply_357108(((&Transform)),
                 ((&Offset))));
     }
-    RootTransformDirty = 0;
+    RootTransformDirty = false;
 }
 #endif
 
@@ -2133,7 +2133,7 @@ cMagnetModifier::cMagnetModifier(tInstanceRecord* inst, t4Matrix* mat, float rad
     Speed = speed * 27.77777862548828f;
     Being = -1;
     Time = 0.0f;
-    AllowCollide = 0;
+    AllowCollide = false;
     // PORT: PS2-only VU0 inline asm (4x4 matrix copy, mat -> this+0x60).
     __asm__ __volatile__(
         ".set noreorder\n"
@@ -2273,11 +2273,11 @@ void cMagnetModifier::update()
     t4Vector delta = vu0Sub_3573F8(*(t4Vector*)cObjectInterface_getPosition(Being), *(&Offset));
     float len = vu0Length_3573F8(delta);
     if (len < 50.0f) {
-        AllowCollide = 1;
+        AllowCollide = true;
     } else {
         t4Vector step = vu0Scale_3573F8(delta, Speed / len * Time);
         if (len < vu0Length_3573F8(step)) {
-            AllowCollide = 1;
+            AllowCollide = true;
             step = delta;
         }
         vu0AddTo_3573F8(*(&Offset), step);
@@ -2316,22 +2316,22 @@ extern "C" cBeing* cObjectInterface_getBeing(int id);
  * cBeing::isHuman) is set.
  *
  * @param id  the rider's being index (On Tour being)
- * @return AllowCollide for the attached rider, otherwise 0
+ * @return AllowCollide for the attached rider, otherwise false
  */
-extern "C" int cMagnetModifier_runCollide(cMagnetModifier* self, int id)
+bool cMagnetModifier::runCollide(int id)
 {
-    int cur = self->Being;
+    int cur = Being;
     if (cur >= 0) {
         if (cur == id) {
-            return self->AllowCollide;
+            return AllowCollide;
         }
-        return 0;
+        return false;
     }
     cBeing* obj = cObjectInterface_getBeing(id);
     if (obj->isHuman() != 0) {
-        self->Being = id;
+        Being = id;
     }
-    return 0;
+    return false;
 }
 #endif
 

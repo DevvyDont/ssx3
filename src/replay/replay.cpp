@@ -11,6 +11,7 @@
 #include "main/ssxapp.h"
 #include "ai/ai.h"
 #include "replay/bxreplayframe.h"
+#include "visualfx/avalanche.h"
 #include "object/animobject.h"
 #include "object/animdeltanode.h"
 #include "object/animcombonode.h"
@@ -32,7 +33,6 @@ void AIsetseed(void* buf);
 void cWorldPainterMan_reset_0() __asm__("cWorldPainterMan_reset__FPv");
 extern "C" void* cBE_getBE();
 extern "C" void cBE_readFromReplayFrame(void* be, void* stream);
-extern "C" void cAvalanche_readFromReplayFrame(char* stream);
 extern "C" void cWScriptMan_readFromReplayFrame(void* self, void* stream);
 extern "C" void cCrowdMan2d_readFromReplayFrame(void* self, void* stream);
 extern "C" void cCrowdMan3d_readFromReplayFrame(void* self, void* stream);
@@ -81,7 +81,7 @@ void cReplay::restoreFrame(cBxReplayFrame* stream)
     cBE_readFromReplayFrame(cBE_getBE(), stream);
     SSXApp->Game->readFromReplayFrame(stream);
     SSXApp->Game->AI->readFromReplayFrame(stream);
-    cAvalanche_readFromReplayFrame((char*)stream);
+    cAvalanche::readFromReplayFrame(stream);
     cWScriptMan_readFromReplayFrame(cWScriptMan_TheWScriptMan, stream);
     cCrowdMan2d_readFromReplayFrame(TheCrowdMan2d, stream);
     cCrowdMan3d_readFromReplayFrame(TheCrowdMan3d, stream);

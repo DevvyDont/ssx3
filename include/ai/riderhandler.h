@@ -1758,6 +1758,8 @@ public:
     int getInput() __asm__("cCheatFX_getInput");
     void reset() __asm__("cCheatFX_reset__FPv");
     void render() __asm__("cCheatFX_render__FPv");
+    void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cCheatFX_writeToReplayFrame");
+    void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cCheatFX_readFromReplayFrame");
 
     cCheatFX() __asm__("__8cCheatFXi");
     ~cCheatFX();

@@ -183,6 +183,7 @@ struct tWPInGameData {
     virtual void setDefaults() = 0;                                 // 69
 
     // Methods bound to their retail symbols by asm labels.
+    void blend(int* dst, int* src, float blend) __asm__("tWPInGameData_blend");
     void blend1(float* dst, float* src, float blend) __asm__("tWPInGameData_blend1");
     void* MusicTrigger_Type() __asm__("tWPInGameData_MusicTrigger_Type__FPv");
     void* MusicTrigger_Value() __asm__("tWPInGameData_MusicTrigger_Value__FPv");

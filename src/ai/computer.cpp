@@ -3078,7 +3078,6 @@ extern "C" void cRiderAnim_writeToReplayFrame(void* self, void* s);
 extern "C" void cAnimModel_writeToReplayFrame(void* self, void* s);
 extern "C" void cAirPredictor_writeToReplayFrame(void* self, void* s);
 extern "C" void cRiderMetrix_writeToReplayFrame(void* self, void* s);
-extern "C" void cCheatFX_writeToReplayFrame(void* self, void* s);
 extern "C" int cPathSys_getTrackPathIndex(void* tree, void* path);
 extern "C" int cPathSys_getAIPathIndex(void* tree, void* path);
 
@@ -3139,7 +3138,7 @@ void cRiderHandler::writeToReplayFrame(cBxReplayFrame* data)
     this->cFinishLineControl::writeToReplayFrame(data);
     this->cHandplantControl::writeToReplayFrame(data);
     this->cUberGrindControl::writeToReplayFrame(data);
-    cCheatFX_writeToReplayFrame(static_cast<cCheatFX*>(this), data);
+    this->cCheatFX::writeToReplayFrame(data);
     st->write((const char*)this->cGroundMotion::mAIPathHint, 0x20);
     st->write((const char*)this->cGroundMotion::mTrackPathHint, 0x20);
     int ids[2];
@@ -3161,7 +3160,6 @@ extern "C" void cAirPredictor_readFromReplayFrame(void* self, void* s);
 extern "C" void cRiderMetrix_readFromReplayFrame(void* self, void* s);
 extern "C" void cGroundMotion_readFromReplayFrame(void* self, void* s);
 void cTrickBoostFX_reset(void*);
-extern "C" void cCheatFX_readFromReplayFrame(void* self, void* s);
 extern "C" void* cPathSys_getTrackPath(void* tree, int id);
 extern "C" void* cPathSys_getAIPath(void* tree, int id);
 extern "C" void cRiderAnimBase_setupAnimation(void* self, int a1);
@@ -3255,7 +3253,7 @@ void cRiderHandler::readFromReplayFrame(cBxReplayFrame* data)
     clearViewState();
     this->cPlayerIndicatorFX::reset();
     this->cPunchFX::reset();
-    cCheatFX_readFromReplayFrame(static_cast<cCheatFX*>(this), data);
+    this->cCheatFX::readFromReplayFrame(data);
     st->read((char*)this->cGroundMotion::mAIPathHint, 0x20);
     st->read((char*)this->cGroundMotion::mTrackPathHint, 0x20);
     st->read((char*)ids, 8);

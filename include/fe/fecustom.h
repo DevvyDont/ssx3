@@ -53,6 +53,7 @@ struct cFECustom : public cUICustomInterface {
     void setProfileLaunchScreen(int launchScreen) __asm__("cFECustom_setProfileLaunchScreen");
     virtual ~cFECustom();   // g++'s own symbol _$_9cFECustom (the retail label renamed)
     virtual bool onScreenEvent(cUIScreen* screen, unsigned int hash) __asm__("cFECustom_onScreenEvent");
+    virtual cUIState* getPrevState(cUIState* desc, int stateData) __asm__("cFECustom_getPrevState");
 };
 
 CHECK_OFFSET(cFECustom, mCtrlMask, 0x008);

@@ -729,8 +729,8 @@ void cRider::initAlways()
         vibrationReset();
         cRiderHandler_resetRiderFX(mRiderHandler);
         VerticalJump = 0;
-        DidPop = 0;
-        RidingFlexRail = 0;
+        DidPop = false;
+        RidingFlexRail = false;
         PissedOff = 0;
         LastPunchTick = 0;
         PissedAIIndex = -1;

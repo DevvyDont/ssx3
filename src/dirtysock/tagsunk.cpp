@@ -4554,15 +4554,6 @@ struct sDsPeerK2 {
     char record[1];      // 0x38 the "S" stats record
 };
 
-// tLobbyStats (online/lobbyman.h): its member names.
-struct sDsPeerInfoK2 {
-    int mRank;           // 0x0
-    int mWins;           // 0x4
-    int mGamesPlayed;    // 0x8
-    int mDisconnects;    // 0xC
-    int mPing;           // 0x10
-};
-
 /**
  * Fills a small info block about a player in the room's user list.
  *
@@ -4574,12 +4565,12 @@ struct sDsPeerInfoK2 {
  * @param userIndex   index into mpUserList (also passed on to SortList_getAt() through the second argument register)
  * @param out  receives the five words
  */
-extern "C" void LobbyMan_getUserInfo(LobbyMan* self, int userIndex, sDsPeerInfoK2* out)
+void LobbyMan::getUserInfo(int userIndex, tLobbyStats* out)
 {
-    if (*(int*)self != 0) {
+    if (mState != 0) {
         int st[16];
         const char* rec;
-        sDsPeerK2* userEntry = (sDsPeerK2*)SortList_getAt(self->mpUserList);
+        sDsPeerK2* userEntry = (sDsPeerK2*)SortList_getAt(mpUserList);
         if (userEntry != 0 && userEntry->record != 0) {
             rec = userEntry->record;
             out->mRank = userEntry->rank;
@@ -7949,7 +7940,7 @@ extern "C" int BuddyMan_getNumRosterEntries_noarg() __asm__("BuddyMan_getNumRost
  * @param idx  index into mpRoster
  * @return 1 when either bit is set, 0 when neither is or the entry does not exist
  */
-extern "C" int func_00263338(BuddyMan* self, int idx)
+int BuddyMan::func_00263338(int idx)
 {
     if (idx < 0) {
         return 0;
@@ -7957,7 +7948,7 @@ extern "C" int func_00263338(BuddyMan* self, int idx)
     if (BuddyMan_getNumRosterEntries_noarg() < idx) {
         return 0;
     }
-    char* rosterEntry = (char*)self->getRosterEntry(idx);
+    char* rosterEntry = (char*)getRosterEntry(idx);
     if (rosterEntry == 0) {
         return 0;
     }
@@ -7972,18 +7963,15 @@ extern "C" int func_00263338(BuddyMan* self, int idx)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("dirtysock/tagsunk", func_002633C8);
 #ifdef SKIP_ASM
-extern "C" int BuddyMan_findRosterEntry(BuddyMan* self, int a1);
-extern "C" int func_00263338(BuddyMan* self, int a1);
-
 /**
  * Tests func_00263338()'s two roster bits for the entry with a given name.
  *
  * @param name  the player name, passed as an int
  * @return func_00263338()'s result for the entry BuddyMan_findRosterEntry() finds (0 when the name is not on the roster)
  */
-extern "C" int func_002633C8(BuddyMan* self, int name)
+int BuddyMan::func_002633C8(int name)
 {
-    return func_00263338(self, self->findRosterEntry(name));
+    return func_00263338(findRosterEntry(name));
 }
 #endif
 
@@ -8348,32 +8336,31 @@ static inline void post_3828(char* self, void* msg)
  * +0x4 down by the frame time (SSXApp + 0x14) and calls cConnMan_disconnect() with 0x2D3F3F3F once it is negative. State 2
  * (connected): a later mNetConnState of 6 calls cConnMan_disconnect() with mNetConnError. State 0 does nothing.
  */
-extern "C" void cConnMan_update(int* self)
+void cConnMan::update()
 {
-    cConnMan* connection = (cConnMan*)self;
-    switch (connection->mState)
+    switch (mState)
     {
     case 0:
         break;
     case 1:
         if (isState_3828(5)) {
-            connection->mState = 2;
+            mState = 2;
             LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
             online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(261);
             post_3828((char*)lobbyMan, netEvent);
         } else if (isState_3828(6)) {
-            cConnMan_disconnect(self, cCommSystem_mCommSystem->mNetConnError);
+            cConnMan_disconnect((int*)this, cCommSystem_mCommSystem->mNetConnError);
         } else {
-            int expired = connection->mTimeout < 0.0f;
+            int expired = mTimeout < 0.0f;
             if (expired)
-                cConnMan_disconnect(self, 0x2D3F3F3F);
+                cConnMan_disconnect((int*)this, 0x2D3F3F3F);
             else
-                connection->mTimeout -= SSXApp->TimerPeriod;
+                mTimeout -= SSXApp->TimerPeriod;
         }
         break;
     case 2:
         if (isState_3828(6))
-            cConnMan_disconnect(self, cCommSystem_mCommSystem->mNetConnError);
+            cConnMan_disconnect((int*)this, cCommSystem_mCommSystem->mNetConnError);
         break;
     }
 }
@@ -8449,11 +8436,11 @@ struct sNetCfg_002639E0 {
  * @param cancel      stored at +0xC; when non-zero cGameConnMan_update() shuts the connection down (event 268) as soon as it
  *                connects
  */
-extern "C" void cGameConnMan_connect(int* self, unsigned int ip, int isHost, int ctrlId, int cancel)
+void cGameConnMan::connect(unsigned int ip, int isHost, int ctrlId, int cancel)
 {
     char buf[256];
     int one = 1;
-    self[3] = cancel;
+    mCancel = cancel;
     cBEInterface* playerInterface = cBE_getInterface_Fv(cBE_getBE(), 1);
     cBEInterface* raceInterface = cBE_getInterface_Fv(cBE_getBE(), 0);
     cBENewRaceInterface_setNumberHumans(raceInterface, 2);
@@ -8468,16 +8455,16 @@ extern "C" void cGameConnMan_connect(int* self, unsigned int ip, int isHost, int
     cBENetworkInterface_networkOpt.bIsHost = isHost;
     networkInterface->submit();
     networkInterface->submit();
-    self[2] = isHost;
+    mIsHost = isHost;
     sprintf(buf, str_pct_d_pct_d_pct_d_pct_d_b, ip >> 24, (ip >> 16) & 0xFF, (ip >> 8) & 0xFF, ip & 0xFF);
-    self[1] = cCommSystem_openDSockChannel(cCommSystem_mCommSystem, buf, cBENetworkInterface_networkOpt.iPort, isHost);
+    mChannel = cCommSystem_openDSockChannel(cCommSystem_mCommSystem, buf, cBENetworkInterface_networkOpt.iPort, isHost);
     cBE_getInterface_Fv(cBE_getBE(), 4);
     if ((cBEOptionInterface_mOption[0] >> 18) & 1) {
         ((cVoipMan*)VoipMan)->connect((void*)ip);
         ((cVoipMan*)VoipMan)->turnVoiceOn();
     }
-    *(float*)&self[4] = cGameConnMan_connectTimeout;
-    self[0] = one;
+    mTimeout = cGameConnMan_connectTimeout;
+    mState = one;
 }
 #endif
 
@@ -8595,9 +8582,9 @@ extern void* cSetupMan_mSetupMan;
 extern int cRealFE_mStartState;
 extern char str_cPreGameLoadScreen_c[];
 
-static inline bool tsTimedOut_263CF0(int* self)
+static inline bool tsTimedOut_263CF0(cGameConnMan* conn)
 {
-    return *(float*)(self + 4) < 0.0f;
+    return conn->mTimeout < 0.0f;
 }
 
 static inline bool tsIsState_263CF0(int st)
@@ -8631,35 +8618,35 @@ static inline void* Mgr_263CF0()
  * profile, replaces any old cGameComm (cGameComm_destroy, cGameComm_construct with the channel and host flag), queues a
  * cPreGameLoadScreen as the next module and returns to state 0.
  */
-extern "C" void cGameConnMan_update(int* self)
+void cGameConnMan::update()
 {
-    switch (self[0])
+    switch (mState)
     {
     case 0:
         break;
     case 1:
-        if (cCommSystem_isChannelConnected(cCommSystem_mCommSystem, self[1]))
+        if (cCommSystem_isChannelConnected(cCommSystem_mCommSystem, mChannel))
         {
-            if (self[3] != 0)
+            if (mCancel != 0)
             {
-                ((cGameConnMan*)self)->shutdown(1);
+                shutdown(1);
                 return;
             }
             cBE_getInterface_Fv(SSXApp->BE, 7);
-            cSetupMan_createInstance(self[1], self[2], cBENetworkInterface_networkOpt.bIsRankedGame);
+            cSetupMan_createInstance(mChannel, mIsHost, cBENetworkInterface_networkOpt.bIsRankedGame);
             cSetupMan_sendRank_2(cSetupMan_mSetupMan, ((int)LobbyMan_mLobbyMan->mMatch.mChallengeMessage.Str));
-            self[0] = 2;
+            mState = 2;
             return;
         }
-        if (cCommSystem_getError(cCommSystem_mCommSystem, self[1]) || tsTimedOut_263CF0(self))
+        if (cCommSystem_getError(cCommSystem_mCommSystem, mChannel) || tsTimedOut_263CF0(this))
         {
-            ((cGameConnMan*)self)->shutdown(0);
+            shutdown(0);
             return;
         }
-        *(float*)(self + 4) = *(float*)(self + 4) - SSXApp->TimerPeriod;
+        mTimeout = mTimeout - SSXApp->TimerPeriod;
         return;
     case 2:
-        if (cCommSystem_getError(cCommSystem_mCommSystem, self[1]))
+        if (cCommSystem_getError(cCommSystem_mCommSystem, mChannel))
         {
             if (!tsIsState_263CF0(11))
             {
@@ -8667,7 +8654,7 @@ extern "C" void cGameConnMan_update(int* self)
                 online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(275);
                 post_3BA8((char*)lobbyMan, netEvent);
             }
-            ((cGameConnMan*)self)->shutdown(2);
+            shutdown(2);
             return;
         }
         {
@@ -8677,7 +8664,7 @@ extern "C" void cGameConnMan_update(int* self)
             if (st == 13)
                 go = 1;
             else if (st == 11)
-                ((cGameConnMan*)self)->shutdown(2);
+                shutdown(2);
             if (go == 0)
                 return;
             cSetupMan_destroyInstance();
@@ -8691,9 +8678,9 @@ extern "C" void cGameConnMan_update(int* self)
             cBENetworkInterface_backupCharProfile(bi7, 0);
             if (cGameComm_mGameComm != 0)
                 cGameComm_destroy();
-            cGameComm_construct(self[1], self[2]);
+            cGameComm_construct(mChannel, mIsHost);
             cAppMan_setNextModule((cAppMan*)SSXApp, (unsigned int)cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, str_cPreGameLoadScreen_c, 0x100, 0)));
-            self[0] = 0;
+            mState = 0;
         }
         return;
     }
@@ -8856,7 +8843,6 @@ int cBENewPlayerInterface_getPlayerCharID(void* self, int i);
 // PORT: cSetupMan_handleOpponentHighlight takes an sName7_00264D80* (defined later in the unit).
 extern "C" void cSetupMan_handleOpponentHighlight_p(void* self, int rider, void* name) __asm__("cSetupMan_handleOpponentHighlight");
 extern "C" void cSetupMan_handleOpponentConfirm(cSetupMan* self, int rider);
-extern "C" void cSetupMan_handleOpponentUnconfirm(int* self);
 extern "C" void cSetupMan_handleCharPickEcho(void* self, int a, int b);
 extern "C" void cSetupMan_handleCharConfirmEcho(void* self, int a, int b);
 extern "C" void cSetupMan_handleWithdrawEcho(void* self, int b);
@@ -8993,7 +8979,7 @@ void cSetupMan::update()
             switch (msg.type) {
             case 1: cSetupMan_handleOpponentHighlight_p(self, msg.a, &msg.c); break;
             case 3: self->handleOpponentConfirm(msg.a); break;
-            case 5: cSetupMan_handleOpponentUnconfirm((int*)self); break;
+            case 5: self->handleOpponentUnconfirm(); break;
             case 0xF8:
             case 250: {
                 self->mState = 11;
@@ -9740,10 +9726,10 @@ static inline sMsgListIter_00265398 sMsgList_00265398_insert(sMsgListIter_002653
  * Moves the state word (+0x0) from 3 back to 2 and pushes an online event of kind 247 onto LobbyMan's mEventList; no
  * message is sent. cSetupMan_update calls it for a type-5 message while the host is in a state below 7.
  */
-extern "C" void cSetupMan_handleOpponentUnconfirm(int* self)
+void cSetupMan::handleOpponentUnconfirm()
 {
-    if (*self == 3)
-        *self = 2;
+    if (mState == 3)
+        mState = 2;
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
     online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(247);
     void* mp = netEvent;
@@ -9923,13 +9909,13 @@ struct sMsg_5688 {
  * cFEStateBraggingRights_onWidgetEvent calls it when panel 0 is locked online.
  */
 // Advances the connection state (5..7 -> 9, 8 -> 10) and posts a status message.
-extern "C" void cSetupMan_lockBragging(int* self)
+void cSetupMan::lockBragging()
 {
     sMsg_5688 statusMsg;
     int code = 11;
-    if (self[292 / 4] != 0) {
+    if (mIsHost != 0) {
         code = 10;
-        int st = self[0];
+        int st = mState;
         if (st >= 5) {
             int nst;
             if (st < 8)
@@ -9938,15 +9924,15 @@ extern "C" void cSetupMan_lockBragging(int* self)
                 nst = 10;
             else
                 goto send;
-            self[0] = nst;
+            mState = nst;
             code = 10;
         }
     }
 send:
     statusMsg.code = code;
-    statusMsg.state = self[0];
+    statusMsg.state = mState;
     statusMsg.arg = 0xFFFFFFFF;
-    cSetupMan_sendMessage_5688(self, &statusMsg, 20);
+    cSetupMan_sendMessage_5688(this, &statusMsg, 20);
 }
 #endif
 
@@ -10010,9 +9996,9 @@ struct sTagMsg5768 {
  *
  * @param ev  the cancel reason (249 when the player cancels)
  */
-extern "C" void cSetupMan_cancelSetup(int* self, int ev)
+void cSetupMan::cancelSetup(int ev)
 {
-    if (self[0] != 10) {
+    if (mState != 10) {
         int code = ev;
         if (ev == 249) {
             code = 0xF8;
@@ -10022,9 +10008,9 @@ extern "C" void cSetupMan_cancelSetup(int* self, int ev)
         msg.type = code;
         msg.state = 0xFFFFFFFF;
         msg.id = 0;
-        cSetupMan_sendMessage(self, &msg, sizeof(msg));
+        cSetupMan_sendMessage(this, &msg, sizeof(msg));
         LobbyMan_mLobbyMan->leaveGame(ev);
-        self[0] = 11;
+        mState = 11;
     }
 }
 #endif
@@ -10214,7 +10200,6 @@ extern int cPS2MemCard_mcResult;
 extern "C" void cSharedLoginMan_startReadAccount(cSharedLoginMan* state);
 extern "C" void cSharedLoginMan_startSaveAccount(cSharedLoginMan* state);
 extern "C" void cSharedLoginMan_startCreateAccount(cSharedLoginMan* state);
-extern "C" void func_00265EC8(cSharedLoginMan* state);
 extern "C" void cSharedLoginMan_startFormat(cSharedLoginMan* state);
 extern "C" int slogin_update(int* status);
 
@@ -10256,7 +10241,7 @@ extern "C" void cSharedLoginMan_update(int* state)
         break;
     case 14:
         if (!((cMemCard*)sharedlogin_memCard)->IsBusy()) {
-            func_00265EC8((cSharedLoginMan*)state);
+            ((cSharedLoginMan*)state)->func_00265EC8();
         }
         break;
     case 18:
@@ -10534,12 +10519,12 @@ extern "C" int slogin_startDeleteAccount();
  *
  * Clears the result word (+0x4) and sharedlogin_cardCheckedFlag and sets the state word to 15.
  */
-extern "C" void func_00265EC8(cSharedLoginMan* self)
+void cSharedLoginMan::func_00265EC8()
 {
-    self->mError = 0;
+    mError = 0;
     sharedlogin_cardCheckedFlag = 0;
     slogin_startDeleteAccount();
-    *(int*)self = 0xF;
+    mState = 15;
 }
 #endif
 

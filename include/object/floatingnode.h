@@ -96,6 +96,7 @@ struct cFloatingNode : public cMoveNode {
     virtual void updateRootTransform() __asm__("cFloatingNode_updateRootTransform");
     virtual void makeAnimMats(const t4Matrix* mat, t4Matrix* out) __asm__("cFloatingNode_makeAnimMats");
     virtual bool hasBoundBox() __asm__("cFloatingNode_hasBoundBox__FPv");
+    virtual void applyForce(const tIntersectInfo& intInfo, const t4Vector& force) __asm__("cFloatingNode_applyForce");
 };
 
 CHECK_OFFSET(cFloatingNode, ZSpring, 0x2C);

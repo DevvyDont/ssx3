@@ -102,54 +102,58 @@ INCLUDE_ASM("fe/fereal", cFECustom_getNextState);
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void* cFEStateOnlineMainMenu_cFEStateOnlineMainMenu(void* self, void* owner);
-extern "C" void* cFEStateCharSelect_cFEStateCharSelect(void* self, void* owner, int a);
-extern "C" void* cFEStateAudioOptions_cFEStateAudioOptions(void* self, void* owner, int a, int b);
-extern "C" void* cFEStateCharSetup_cFEStateCharSetup(void* self, void* owner, int a);
-extern "C" void* cFEStateEventSelect_cFEStateEventSelect1(void* self, void* owner, int a);
-extern "C" void* cFEStateMainMenu_cFEStateMainMenu1(void* self, void* owner);
-extern "C" void* cFEStateOptionsSaveLoad_cFEStateOptionsSaveLoad1(void* self, void* owner);
+extern "C" cUIState* cFEStateOnlineMainMenu_cFEStateOnlineMainMenu(void* self, void* owner);
+extern "C" cUIState* cFEStateCharSelect_cFEStateCharSelect(void* self, void* owner, int a);
+extern "C" cUIState* cFEStateAudioOptions_cFEStateAudioOptions(void* self, void* owner, int a, int b);
+extern "C" cUIState* cFEStateCharSetup_cFEStateCharSetup(void* self, void* owner, int a);
+extern "C" cUIState* cFEStateEventSelect_cFEStateEventSelect1(void* self, void* owner, int a);
+extern "C" cUIState* cFEStateMainMenu_cFEStateMainMenu1(void* self, void* owner);
+extern "C" cUIState* cFEStateOptionsSaveLoad_cFEStateOptionsSaveLoad1(void* self, void* owner);
 unsigned int cPreGameLoadScreen_cPreGameLoadScreen(void* mem);
 void* cPreFELoadScreen_cPreFELoadScreen(void* self);
 class cAppMan;
 void cAppMan_setNextModule(cAppMan* self, unsigned int module);
-extern "C" void* cFEStateTitle_cFEStateTitle1(void* self, void* owner);
-extern "C" void* cFEStateLodgeRiderDetail_cFEStateLodgeRiderDetail(void* self, void* owner);
-extern "C" void* cFEStateRiderDetail_cFEStateRiderDetail(void* self, void* owner, int a);
-extern "C" void* cFEStateMountainRoom_cFEStateMountainRoom(void* self, void* owner, int a);
-extern "C" void* cFEStatePeakRoom_cFEStatePeakRoom(void* self, void* owner, int a, int b);
-extern "C" void* cFEStateRewardsRoom_cFEStateRewardsRoom(void* self, void* owner, int a, int b);
+extern "C" cUIState* cFEStateTitle_cFEStateTitle1(void* self, void* owner);
+extern "C" cUIState* cFEStateLodgeRiderDetail_cFEStateLodgeRiderDetail(void* self, void* owner);
+extern "C" cUIState* cFEStateRiderDetail_cFEStateRiderDetail(void* self, void* owner, int a);
+extern "C" cUIState* cFEStateMountainRoom_cFEStateMountainRoom(void* self, void* owner, int a);
+extern "C" cUIState* cFEStatePeakRoom_cFEStatePeakRoom(void* self, void* owner, int a, int b);
+extern "C" cUIState* cFEStateRewardsRoom_cFEStateRewardsRoom(void* self, void* owner, int a, int b);
 extern "C" void cFEFlowState_setValue(void* flow, int a, int b);
 extern "C" void cFEStateNet_setFEPath(int a);
-extern "C" void* cFEStateBonusMaterial_cFEStateBonusMaterial1(void* self, void* owner);
-extern "C" void* cFEStateNetConfig_cFEStateNetConfig(void* self, void* owner);
+extern "C" cUIState* cFEStateBonusMaterial_cFEStateBonusMaterial1(void* self, void* owner);
+extern "C" cUIState* cFEStateNetConfig_cFEStateNetConfig(void* self, void* owner);
 extern "C" int cBENewRaceInterface_setGameMode(void* self, int mode);
 extern "C" int cBENewRaceInterface_setGameEvent(void* self, int ev);
 extern "C" int cBENewPlayerInterface_isFirstTimeWC(void* self, int index);
 extern "C" int cBENewPlayerInterface_getLastHub(void* self, int index);
-extern "C" void* cFEStateMPCircuit_cFEStateMPCircuit(void* self, void* owner);
-extern "C" void* cFEStateCharEquip_cFEStateCharEquip(void* self, void* owner, int a, int b, int c);
-extern "C" void* cFEStateRequestLine_cFEStateRequestLine(void* self, void* owner, int a, int b);
-extern "C" void* cFEStateBraggingRights_cFEStateBraggingRights(void* self, void* owner);
-extern "C" void* cFEStateRuleSelect_cFEStateRuleSelect(void* self, void* owner);
-extern "C" void* cFEStateOptionsGame_cFEStateOptionsGame1(void* self, void* owner);
-extern "C" void* cFEStateOptionsSound_cFEStateOptionsSound1(void* self, void* owner);
-extern "C" void* cFEStateOptionsHUD_cFEStateOptionsHUD1(void* self, void* owner);
-extern "C" void* cFEStateOptionsController_cFEStateOptionsController1(void* self, void* owner);
-extern "C" void* cFEStateCredits_cFEStateCredits1(void* self, void* owner);
-extern "C" void* cFEStateOptionsDeviceSelect_cFEStateOptionsDeviceSelect1(void* self, void* owner, int a, int b, int c);
-extern "C" void* cFEStateProfileLoad_cFEStateProfileLoad(void* self, void* owner, int a, int b);
-extern "C" void* cFEStateBuyAttrib_cFEStateBuyAttrib(void* self, void* owner);
-extern "C" void* cFEStateUberTrick_cFEStateUberTrick(void* self, void* owner, int a);
-extern "C" void* cFEStateCareerStats_cFEStateCareerStats(void* self, void* owner);
-extern "C" void* cFEStateRiderBio_cFEStateRiderBio(void* self, void* owner, int a);
-extern "C" void* cFEStateTrophyRoom_cFEStateTrophyRoom(void* self, void* owner, int a, int b, int c);
-extern "C" void* cFEStateRewardGalleryPosters_cFEStateRewardGalleryPosters(void* self, void* owner, int a, int b);
-extern "C" void* cFEStateRewardGalleryTradingCards_cFEStateRewardGalleryTradingCards(void* self, void* owner, int a, int b);
-extern "C" void* cFEStateRewardGalleryConceptArts_cFEStateRewardGalleryConceptArts(void* self, void* owner, int a, int b);
-extern "C" void* cFEStateRewardGalleryVideos_cFEStateRewardGalleryVideos(void* self, void* owner, int a, int b);
-extern "C" void* cFEStateRewardGalleryToys_cFEStateRewardGalleryToys(void* self, void* owner, int a, int b);
-extern "C" void* cFEStateRewardGalleryCheatChars_cFEStateRewardGalleryCheatChars(void* self, void* owner, int a, int b);
+extern "C" cUIState* cFEStateMPCircuit_cFEStateMPCircuit(void* self, void* owner);
+extern "C" cUIState* cFEStateCharEquip_cFEStateCharEquip(void* self, void* owner, int a, int b, int c);
+extern "C" cUIState* cFEStateRequestLine_cFEStateRequestLine(void* self, void* owner, int a, int b);
+extern "C" cUIState* cFEStateBraggingRights_cFEStateBraggingRights(void* self, void* owner);
+extern "C" cUIState* cFEStateRuleSelect_cFEStateRuleSelect(void* self, void* owner);
+extern "C" cUIState* cFEStateOptionsGame_cFEStateOptionsGame1(void* self, void* owner);
+extern "C" cUIState* cFEStateOptionsSound_cFEStateOptionsSound1(void* self, void* owner);
+extern "C" cUIState* cFEStateOptionsHUD_cFEStateOptionsHUD1(void* self, void* owner);
+extern "C" cUIState* cFEStateOptionsController_cFEStateOptionsController1(void* self, void* owner);
+extern "C" cUIState* cFEStateCredits_cFEStateCredits1(void* self, void* owner);
+extern "C" cUIState* cFEStateOptionsDeviceSelect_cFEStateOptionsDeviceSelect1(void* self, void* owner, int a, int b,
+                                                                              int c);
+extern "C" cUIState* cFEStateProfileLoad_cFEStateProfileLoad(void* self, void* owner, int a, int b);
+extern "C" cUIState* cFEStateBuyAttrib_cFEStateBuyAttrib(void* self, void* owner);
+extern "C" cUIState* cFEStateUberTrick_cFEStateUberTrick(void* self, void* owner, int a);
+extern "C" cUIState* cFEStateCareerStats_cFEStateCareerStats(void* self, void* owner);
+extern "C" cUIState* cFEStateRiderBio_cFEStateRiderBio(void* self, void* owner, int a);
+extern "C" cUIState* cFEStateTrophyRoom_cFEStateTrophyRoom(void* self, void* owner, int a, int b, int c);
+extern "C" cUIState* cFEStateRewardGalleryPosters_cFEStateRewardGalleryPosters(void* self, void* owner, int a, int b);
+extern "C" cUIState* cFEStateRewardGalleryTradingCards_cFEStateRewardGalleryTradingCards(void* self, void* owner, int a,
+                                                                                          int b);
+extern "C" cUIState* cFEStateRewardGalleryConceptArts_cFEStateRewardGalleryConceptArts(void* self, void* owner, int a,
+                                                                                        int b);
+extern "C" cUIState* cFEStateRewardGalleryVideos_cFEStateRewardGalleryVideos(void* self, void* owner, int a, int b);
+extern "C" cUIState* cFEStateRewardGalleryToys_cFEStateRewardGalleryToys(void* self, void* owner, int a, int b);
+extern "C" cUIState* cFEStateRewardGalleryCheatChars_cFEStateRewardGalleryCheatChars(void* self, void* owner, int a,
+                                                                                      int b);
 extern char gFlowState;
 extern int gInLodge;
 extern int cFEPopupSelectMultiplayerMode_selectedMode;
@@ -497,22 +501,22 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 void cAppMan_setNextModule(struct cAppMan* app, unsigned int module);
 unsigned int cPreGameLoadScreen_cPreGameLoadScreen(void* mem);
-extern "C" void* cFEStateCharSelect_cFEStateCharSelect(void* mem, void* owner, int a2);
-extern "C" void* cFEStateCharSetup_cFEStateCharSetup(void* mem, void* owner, int a2);
-extern "C" void* cFEStateRiderDetail_cFEStateRiderDetail(void* mem, void* owner, int a2);
-extern "C" void* cFEStateEventSelect_cFEStateEventSelect1(void* mem, void* owner, int a2);
-extern "C" void* cFEStateOptions_cFEStateOptions1(void* mem, void* owner, int a2);
-extern "C" void* cFEStateOptionsSaveLoad_cFEStateOptionsSaveLoad1(void* mem, void* owner);
-extern "C" void* cFEStateTitle_cFEStateTitle1(void* self, void* owner);
-extern "C" void* cFEStateMainMenu_cFEStateMainMenu1(void* mem, void* owner);
-extern "C" void* cFEStateAudioOptions_cFEStateAudioOptions(void* mem, void* owner, int a2, int a3);
-extern "C" void* cFEStateOnlineMainMenu_cFEStateOnlineMainMenu(void* mem, void* owner);
-extern "C" void* cFEStateNetSSXWorld_cFEStateNetSSXWorld(void* mem, void* owner);
-extern "C" void* cFEStateMountainRoom_cFEStateMountainRoom(void* mem, void* owner, int a2);
-extern "C" void* cFEStatePeakRoom_cFEStatePeakRoom(void* mem, void* owner, int a2, int a3);
-extern "C" void* cFEStateRewardsRoom_cFEStateRewardsRoom(void* mem, void* owner, int a2, int a3);
-extern "C" void* cFEStateLodge_cFEStateLodge(void* self, void* owner);
-extern "C" void* cFEStateLodgeRiderDetail_cFEStateLodgeRiderDetail(void* mem, void* owner);
+extern "C" cUIState* cFEStateCharSelect_cFEStateCharSelect(void* mem, void* owner, int a2);
+extern "C" cUIState* cFEStateCharSetup_cFEStateCharSetup(void* mem, void* owner, int a2);
+extern "C" cUIState* cFEStateRiderDetail_cFEStateRiderDetail(void* mem, void* owner, int a2);
+extern "C" cUIState* cFEStateEventSelect_cFEStateEventSelect1(void* mem, void* owner, int a2);
+extern "C" cUIState* cFEStateOptions_cFEStateOptions1(void* mem, void* owner, int a2);
+extern "C" cUIState* cFEStateOptionsSaveLoad_cFEStateOptionsSaveLoad1(void* mem, void* owner);
+extern "C" cUIState* cFEStateTitle_cFEStateTitle1(void* self, void* owner);
+extern "C" cUIState* cFEStateMainMenu_cFEStateMainMenu1(void* mem, void* owner);
+extern "C" cUIState* cFEStateAudioOptions_cFEStateAudioOptions(void* mem, void* owner, int a2, int a3);
+extern "C" cUIState* cFEStateOnlineMainMenu_cFEStateOnlineMainMenu(void* mem, void* owner);
+extern "C" cUIState* cFEStateNetSSXWorld_cFEStateNetSSXWorld(void* mem, void* owner);
+extern "C" cUIState* cFEStateMountainRoom_cFEStateMountainRoom(void* mem, void* owner, int a2);
+extern "C" cUIState* cFEStatePeakRoom_cFEStatePeakRoom(void* mem, void* owner, int a2, int a3);
+extern "C" cUIState* cFEStateRewardsRoom_cFEStateRewardsRoom(void* mem, void* owner, int a2, int a3);
+extern "C" cUIState* cFEStateLodge_cFEStateLodge(void* self, void* owner);
+extern "C" cUIState* cFEStateLodgeRiderDetail_cFEStateLodgeRiderDetail(void* mem, void* owner);
 extern int gInLodge;
 extern int cFEStateNet_fePath;
 extern int cUITemplate_MAP_mMapStyle;
@@ -555,78 +559,78 @@ static inline bool IsMode1_1A16C0()
  * @param stateData   the state data passed along (picks the branch for state 33; the peak and rewards rooms get it)
  * @return the new state, or 0 when there is none
  */
-extern "C" void* cFECustom_getPrevState(cFECustom* self, cUIState* desc, int stateData)
+cUIState* cFECustom::getPrevState(cUIState* desc, int stateData)
 {
     switch (desc->mHashName) {
     case 9:
         if (IsMode1_1A16C0()) {
             return cFEStateOnlineMainMenu_cFEStateOnlineMainMenu(cMemMan_alloc(1744, str_cFEStateOnlineMainMenu, 0, 0),
-                                                                 self->mpEngine);
+                                                                 mpEngine);
         }
         cBE_getInterface_Fv(cBE_getBE(), 0);
         switch (cBENewRaceInterface_newRace.cGamePath) {
         case 1:
-            return cFEStateMainMenu_cFEStateMainMenu1(cMemMan_alloc(88, str_cFEStateMainMenu, 0, 0), self->mpEngine);
+            return cFEStateMainMenu_cFEStateMainMenu1(cMemMan_alloc(88, str_cFEStateMainMenu, 0, 0), mpEngine);
         case 0:
-            return cFEStateMainMenu_cFEStateMainMenu1(cMemMan_alloc(88, str_cFEStateMainMenu, 0, 0), self->mpEngine);
+            return cFEStateMainMenu_cFEStateMainMenu1(cMemMan_alloc(88, str_cFEStateMainMenu, 0, 0), mpEngine);
         case 2:
             if (desc->mUserNum == 1) {
                 return cFEStateCharSetup_cFEStateCharSetup(cMemMan_alloc(80, str_cFEStateCharSetup, 0, 0),
-                                                           self->mpEngine, 0);
+                                                           mpEngine, 0);
             }
-            return cFEStateMainMenu_cFEStateMainMenu1(cMemMan_alloc(88, str_cFEStateMainMenu, 0, 0), self->mpEngine);
+            return cFEStateMainMenu_cFEStateMainMenu1(cMemMan_alloc(88, str_cFEStateMainMenu, 0, 0), mpEngine);
         }
         break;
     case 23:
         return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, str_cFEStateCharSelect, 0, 0),
-                                                     self->mpEngine, 1);
+                                                     mpEngine, 1);
     case 13:
     case 14:
     case 16:
         if (gInLodge != 0) {
-            return cFEStateLodge_cFEStateLodge(cMemMan_alloc(88, str_cFEStateLodge, 0, 0), self->mpEngine);
+            return cFEStateLodge_cFEStateLodge(cMemMan_alloc(88, str_cFEStateLodge, 0, 0), mpEngine);
         }
         return cFEStateCharSetup_cFEStateCharSetup(cMemMan_alloc(80, str_cFEStateCharSetup, 0, 0),
-                                                   self->mpEngine, desc->mUserNum);
+                                                   mpEngine, desc->mUserNum);
     case 15:
     case 18:
         if (gInLodge != 0) {
             return cFEStateLodgeRiderDetail_cFEStateLodgeRiderDetail(
-                cMemMan_alloc(76, str_cFEStateLodgeRiderDetail, 0, 0), self->mpEngine);
+                cMemMan_alloc(76, str_cFEStateLodgeRiderDetail, 0, 0), mpEngine);
         }
         return cFEStateRiderDetail_cFEStateRiderDetail(cMemMan_alloc(84, str_cFEStateRiderDetail, 0, 0),
-                                                       self->mpEngine, desc->mUserNum);
+                                                       mpEngine, desc->mUserNum);
     case 17:
         return cFEStateAudioOptions_cFEStateAudioOptions(cMemMan_alloc(0x80, str_cFEStateAudioOptions, 0, 0),
-                                                         self->mpEngine, desc->mUserNum, gInLodge);
+                                                         mpEngine, desc->mUserNum, gInLodge);
     case 19:
         cBE_getInterface_Fv(cBE_getBE(), 0);
         switch (cBENewRaceInterface_newRace.cGamePath) {
         case 0:
         case 1:
             return cFEStateCharSetup_cFEStateCharSetup(cMemMan_alloc(80, str_cFEStateCharSetup, 0, 0),
-                                                       self->mpEngine, 0);
+                                                       mpEngine, 0);
         case 2:
             return cFEStateCharSetup_cFEStateCharSetup(cMemMan_alloc(80, str_cFEStateCharSetup, 0, 0),
-                                                       self->mpEngine, 1);
+                                                       mpEngine, 1);
         }
         break;
     case 20: {
         cUITemplate_MAP_mMapFEStart = 1;
         cUITemplate_MAP_mMapStyle = 0;
         char* eventSelect = (char*)cFEStateEventSelect_cFEStateEventSelect1(
-            cMemMan_alloc(828, str_cFEStateEventSelect, 0, 0), self->mpEngine, 0);
+            cMemMan_alloc(828, str_cFEStateEventSelect, 0, 0), mpEngine, 0);
         eventSelect[0x44] = 0;
-        return eventSelect;
+        return (cUIState*)eventSelect;
     }
     case 21:
         cUITemplate_MAP_mMapFEStart = 1;
         cUITemplate_MAP_mMapStyle = 0;
         return cFEStateEventSelect_cFEStateEventSelect1(cMemMan_alloc(828, str_cFEStateEventSelect, 0, 0),
-                                                        self->mpEngine, 0);
+                                                        mpEngine, 0);
     case 12:
         return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, str_cFEStateCharSelect, 0, 0),
-                                                     self->mpEngine, desc->mUserNum);
+                                                     mpEngine, desc->mUserNum);
     case 8: {
         cBE_getInterface_Fv(cBE_getBE(), 0);
         int gamePath = cBENewRaceInterface_newRace.cGamePath;
@@ -640,18 +644,18 @@ extern "C" void* cFECustom_getPrevState(cFECustom* self, cUIState* desc, int sta
     case 5:
     case 11:
     case 22:
-        return cFEStateMainMenu_cFEStateMainMenu1(cMemMan_alloc(88, str_cFEStateMainMenu, 0, 0), self->mpEngine);
+        return cFEStateMainMenu_cFEStateMainMenu1(cMemMan_alloc(88, str_cFEStateMainMenu, 0, 0), mpEngine);
     case 35:
     other: {
-        int sc = self->mProfileLaunchScreen;
+        int sc = mProfileLaunchScreen;
         if (sc == 24) {
             return cFEStateOptionsSaveLoad_cFEStateOptionsSaveLoad1(
-                cMemMan_alloc(76, str_cFEStateOptionsSaveLoad, 0, 0), self->mpEngine);
+                cMemMan_alloc(76, str_cFEStateOptionsSaveLoad, 0, 0), mpEngine);
         } else if (sc == 9) {
             return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, str_cFEStateCharSelect, 0, 0),
-                                                         self->mpEngine, desc->mUserNum);
+                                                         mpEngine, desc->mUserNum);
         } else if (sc == 39) {
-            return cFEStateLodge_cFEStateLodge(cMemMan_alloc(88, str_cFEStateLodge, 0, 0), self->mpEngine);
+            return cFEStateLodge_cFEStateLodge(cMemMan_alloc(88, str_cFEStateLodge, 0, 0), mpEngine);
         }
         break;
     }
@@ -663,15 +667,15 @@ extern "C" void* cFECustom_getPrevState(cFECustom* self, cUIState* desc, int sta
     case 36:
     case 37:
     case 38:
-        return cFEStateOptions_cFEStateOptions1(cMemMan_alloc(84, str_cFEStateOptions, 0, 0), self->mpEngine, 0);
+        return cFEStateOptions_cFEStateOptions1(cMemMan_alloc(84, str_cFEStateOptions, 0, 0), mpEngine, 0);
     case 33:
         switch (stateData) {
         case 0:
-            if (self->mProfileLaunchScreen == 34) {
-                return cFEStateOptions_cFEStateOptions1(cMemMan_alloc(84, str_cFEStateOptions, 0, 0), self->mpEngine, 0);
+            if (mProfileLaunchScreen == 34) {
+                return cFEStateOptions_cFEStateOptions1(cMemMan_alloc(84, str_cFEStateOptions, 0, 0), mpEngine, 0);
             }
             return cFEStateOptionsSaveLoad_cFEStateOptionsSaveLoad1(
-                cMemMan_alloc(76, str_cFEStateOptionsSaveLoad, 0, 0), self->mpEngine);
+                cMemMan_alloc(76, str_cFEStateOptionsSaveLoad, 0, 0), mpEngine);
         case 1:
             cAppMan_setNextModule((struct cAppMan*)SSXApp,
                                   cPreGameLoadScreen_cPreGameLoadScreen(
@@ -680,43 +684,43 @@ extern "C" void* cFECustom_getPrevState(cFECustom* self, cUIState* desc, int sta
         case 2:
             if (IsMode1_1A16C0()) {
                 return cFEStateNetSSXWorld_cFEStateNetSSXWorld(cMemMan_alloc(1744, str_cFEStateNetSSXWorld, 0, 0),
-                                                               self->mpEngine);
+                                                               mpEngine);
             }
             break;
         }
         break;
     case 2:
     case 39:
-        return cFEStateTitle_cFEStateTitle1(cMemMan_alloc(76, str_cFEStateTitle, 0, 0), self->mpEngine);
+        return cFEStateTitle_cFEStateTitle1(cMemMan_alloc(76, str_cFEStateTitle, 0, 0), mpEngine);
     case 40:
     case 41:
-        return cFEStateLodge_cFEStateLodge(cMemMan_alloc(88, str_cFEStateLodge, 0, 0), self->mpEngine);
+        return cFEStateLodge_cFEStateLodge(cMemMan_alloc(88, str_cFEStateLodge, 0, 0), mpEngine);
     case 43:
         if (gInLodge != 0) {
             return cFEStateLodgeRiderDetail_cFEStateLodgeRiderDetail(
-                cMemMan_alloc(76, str_cFEStateLodgeRiderDetail, 0, 0), self->mpEngine);
+                cMemMan_alloc(76, str_cFEStateLodgeRiderDetail, 0, 0), mpEngine);
         }
         return cFEStateCharSetup_cFEStateCharSetup(cMemMan_alloc(80, str_cFEStateCharSetup, 0, 0),
-                                                   self->mpEngine, desc->mUserNum);
+                                                   mpEngine, desc->mUserNum);
     case 42:
         return cFEStateLodgeRiderDetail_cFEStateLodgeRiderDetail(cMemMan_alloc(76, str_cFEStateLodgeRiderDetail, 0, 0),
-                                                                 self->mpEngine);
+                                                                 mpEngine);
     case 46:
         if (gInLodge != 0) {
             return cFEStateLodgeRiderDetail_cFEStateLodgeRiderDetail(
-                cMemMan_alloc(76, str_cFEStateLodgeRiderDetail, 0, 0), self->mpEngine);
+                cMemMan_alloc(76, str_cFEStateLodgeRiderDetail, 0, 0), mpEngine);
         }
         return cFEStateRiderDetail_cFEStateRiderDetail(cMemMan_alloc(84, str_cFEStateRiderDetail, 0, 0),
-                                                       self->mpEngine, desc->mUserNum);
+                                                       mpEngine, desc->mUserNum);
     case 44:
         return cFEStateMountainRoom_cFEStateMountainRoom(cMemMan_alloc(200, str_cFEStateMountainRoom, 0, 0),
-                                                         self->mpEngine, desc->mUserNum);
+                                                         mpEngine, desc->mUserNum);
     case 45:
         return cFEStatePeakRoom_cFEStatePeakRoom(cMemMan_alloc(228, str_cFEStatePeakRoom, 0, 0),
-                                                 self->mpEngine, desc->mUserNum, stateData);
+                                                 mpEngine, desc->mUserNum, stateData);
     case 47:
         return cFEStateRewardsRoom_cFEStateRewardsRoom(cMemMan_alloc(80, str_cFEStateRewardsRoom, 0, 0),
-                                                       self->mpEngine, desc->mUserNum, stateData != 0);
+                                                       mpEngine, desc->mUserNum, stateData != 0);
     }
     return 0;
 }
@@ -1269,8 +1273,6 @@ extern "C" void cUIEngine_update(void* self);
 extern "C" void cFEBoltFileManager_update(void* p);
 extern "C" void cFERiderManager_update(void* p);
 extern "C" void cFEAsyncManager_Update(void* p);
-extern "C" void cConnMan_update(void* p);
-extern "C" void cGameConnMan_update(void* p);
 extern "C" void LobbyMan_update(void* p);
 extern const char str_MoviePlayer[];
 extern int cRealFE_mMovieList;
@@ -1380,8 +1382,8 @@ noh:
             cFEAsyncManager_Update(SSXApp->mFEAsyncManager);
         }
         if (EnableOnline != 0) {
-            cConnMan_update(&mConnMan);
-            cGameConnMan_update(&mGameConnMan);
+            mConnMan.update();
+            mGameConnMan.update();
             if (LobbyMan_mLobbyMan != 0) {
                 LobbyMan_update(LobbyMan_mLobbyMan);
             }
@@ -1468,9 +1470,9 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 extern "C" void* cUIState_cUIState(void* self, void* owner);
 extern "C" void cUIStateStack_pushExplicit(void* stack, void* state);
 extern "C" void cUIStateStack_push(void* stack, void* state);
-extern "C" void* cFEStateTitle_cFEStateTitle1(void* self, void* owner);
-extern "C" void* cFEStateLodge_cFEStateLodge(void* self, void* owner);
-extern "C" void* cFEStateRelogin_cFEStateRelogin(void* self, void* owner);
+extern "C" cUIState* cFEStateTitle_cFEStateTitle1(void* self, void* owner);
+extern "C" cUIState* cFEStateLodge_cFEStateLodge(void* self, void* owner);
+extern "C" cUIState* cFEStateRelogin_cFEStateRelogin(void* self, void* owner);
 extern "C" void cCommSystem_closeChannel(void* a, int b);
 extern "C" void cVoipMan_turnVoiceOff(void* a);
 extern "C" void cVoipMan_disconnect(void* a);

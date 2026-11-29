@@ -836,26 +836,17 @@ void cSSXAudio::BANKMONITOR_DestroyAll()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_BANKMONITOR_DestroyAll1);
 #ifdef SKIP_ASM
-// PORT: callee declared variadic to reproduce the original by-value struct passing; real signature takes an 8-byte
-// struct.
-struct cSSXAudio_BANKMONITOR_DestroyAll1_sPair {
-    int a;
-    int b;
-};
-
-extern "C" void cBankMonitor_BANKMONITOR_DestroyAll1(void* obj, ...);
-
 /**
- * Destroys the bank monitor instances that use a callback: forwards to the base cBankMonitor's cBankMonitor_BANKMONITOR_DestroyAll1.
+ * Destroys the bank monitor instances that use a callback: forwards to the base's
+ * cBankMonitor::BANKMONITOR_DestroyAll1.
  *
  * It fills slot 3 of cSSXAudio's cBankMonitor vtable (D_00483640), where cBankMonitor has cBankMonitor_BANKMONITOR_DestroyAll1.
  *
  * @param key  the callback (pointer to member)
  */
-extern "C" void cSSXAudio_BANKMONITOR_DestroyAll1(cSSXAudio* self, cSSXAudio_BANKMONITOR_DestroyAll1_sPair key)
+void cSSXAudio::BANKMONITOR_DestroyAll1(tSndCallback key)
 {
-    cBankMonitor& monitor = *self;
-    cBankMonitor_BANKMONITOR_DestroyAll1(&monitor, key);
+    cBankMonitor::BANKMONITOR_DestroyAll1(key);
 }
 #endif
 

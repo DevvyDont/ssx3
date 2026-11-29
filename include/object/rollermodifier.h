@@ -64,6 +64,7 @@ struct bxSphereTree {
                              t4Vector* loc)
         __asm__("bxSphereTree_Is2SidedTriCollision");
     void Draw() __asm__("bxSphereTree_Draw");
+    void drawLeaves(int end, t4Vector* pos, int level, int off) __asm__("bxSphereTree_drawLeaves");
 };
 
 CHECK_OFFSET(bxSphereTree, axis, 0x000);

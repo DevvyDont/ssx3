@@ -3132,26 +3132,12 @@ extern "C" void func_001762E8(void) {
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", func_001762F0);
 #ifdef SKIP_ASM
-class cTriggerVirt5 {
-public:
-    int field_0x0;
-    int field_0x4;
-    int field_0x8;
-    int field_0xC;
-    // vptr at 0x10; slot N lives at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void update();
-};
-
 /**
  * Calls the algorithm's own update (virtual slot 5): an unreferenced copy of cCameraAlgorithm_updateAlgorithm.
  */
-extern "C" void func_001762F0(cTriggerVirt5* self)
+void cCameraAlgorithm::func_001762F0()
 {
-    self->update();
+    update();
 }
 #endif
 //100%
@@ -5267,16 +5253,14 @@ static inline t4Vector CallA_178758(char* self)
     sVEntry<t4Vector(void*)>* vEntry = &(*(sVEntry<t4Vector(void*)>**)o)[1];
     return vEntry->fn(vthis(o, *vEntry));
 }
-
-extern "C" t4Vector f_178758(char* self) __asm__("cSUPERPIPEChaseAlgorithm_getIdealTargetPos");
 /**
  * Returns the SUPERPIPE camera's ideal look-at point: the target position (slot 1) 100 units lower.
  *
  * @return the ideal look-at point
  */
-extern "C" t4Vector f_178758(char* self)
+t4Vector cSUPERPIPEChaseAlgorithm::getIdealTargetPos()
 {
-    return Add_178758(CallA_178758(self), ScaleP_178758(&t4vect_ZAxis_8758, -100.0f));
+    return Add_178758(CallA_178758((char*)this), ScaleP_178758(&t4vect_ZAxis_8758, -100.0f));
 }
 #endif
 
@@ -5292,8 +5276,6 @@ extern t4Vector t4vect_XAxis;
 // The per-frame camera input record (0x70 bytes) that cLookAtChaseAlgorithm_setupChaseData_87E0 (camera/camera) fills from the target.
 extern "C" void cLookAtChaseAlgorithm_setupChaseData_87E0(void* self, sCamInfo* out, float a, float b, float c, float d,
                               float e, float f, float g, float h) __asm__("cLookAtChaseAlgorithm_setupChaseData");
-extern "C" t4Vector f_1785F0_1787E0(void* self) __asm__("cSUPERPIPEChaseAlgorithm_getIdealPosition");
-extern "C" t4Vector f_178758_1787E0(void* self) __asm__("cSUPERPIPEChaseAlgorithm_getIdealTargetPos");
 
 // PORT: PS2-only VU0 inline asm (a - b).
 static inline t4Vector Sub_1787E0(const t4Vector& a, const t4Vector& b)
@@ -5378,8 +5360,8 @@ void cSUPERPIPEChaseAlgorithm::update()
                   0.8513929843902588f, 0.8500000238418579f, 0.9700000286102295f, 0.10000000149011612f,
                   0.6000000238418579f);
     *(float*)this = 0.7853981852531433f;
-    Position = f_1785F0_1787E0(((char*)this));
-    CamTargetPos = f_178758_1787E0(((char*)this));
+    Position = getIdealPosition();
+    CamTargetPos = getIdealTargetPos();
     t4Vector look = Sub_1787E0(CamTargetPos, Position);
     float len = Length_1787E0(look);
     if (len < 1.0f) {

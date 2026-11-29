@@ -475,8 +475,8 @@ struct cRiderState {
     /* 0x59C */ int NumPathEventsCur; // [O] NumPathEventsCur, PathEventsCur's count (max 12); [U] set by cRider_checkTrackPathEvents, cleared on reset (cRider_initAlways)
     /* 0x5A0 */ int ConsecutiveAirFrames; // cleared on reset (cRider_initAlways)
     /* 0x5A4 */ float VerticalJump; // cleared on reset (cRider_initAlways); [U] read with lwc1 (cRider_getVerticalJump)
-    /* 0x5A8 */ int DidPop; // cleared on reset (cRider_initAlways)
-    /* 0x5AC */ int RidingFlexRail; // cleared on reset (cRider_initAlways)
+    /* 0x5A8 */ bool DidPop; // cleared on reset (cRider_initAlways); [O] cCameraTarget::didPop returns it (bool)
+    /* 0x5AC */ bool RidingFlexRail; // cleared on reset (cRider_initAlways); [O] isRidingFlexRail returns it (bool)
     /* 0x5B0 */ int DangerLevel;
     /* 0x5B4 */ float mSmoothedHeading; // [X] smoothed slope angle (cRider_updateSplit12)
     // The end marker of mVisitedIds (name ours): [O] the ids are instance tResourceIDs (tInstanceRecord::m_RID), and

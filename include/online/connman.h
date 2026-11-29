@@ -43,6 +43,7 @@ struct cConnMan {
     cConnMan() __asm__("cConnMan_cConnMan__FPv");
     virtual ~cConnMan();            // 1 (_$_8cConnMan)
     void connect() __asm__("cConnMan_connect");
+    void update() __asm__("cConnMan_update");
 };
 __asm__("_vt$8cConnMan = cConnMan_vtbl");
 
@@ -68,6 +69,8 @@ struct cGameConnMan {
     cGameConnMan() __asm__("cGameConnMan_cGameConnMan__FPv");
     virtual ~cGameConnMan();        // 1 (_$_12cGameConnMan)
     void shutdown(int reason) __asm__("cGameConnMan_shutdown");
+    void connect(unsigned int ip, int isHost, int ctrlId, int cancel) __asm__("cGameConnMan_connect");
+    void update() __asm__("cGameConnMan_update");
 };
 __asm__("_vt$12cGameConnMan = cGameConnMan_vtbl");
 

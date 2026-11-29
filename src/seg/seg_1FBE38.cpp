@@ -9818,7 +9818,6 @@ extern "C" int cBEMissionInterface_isMissionLocked(void* missions, int id);
 extern "C" void cBEMissionInterface_setIsLocked(void* missions, int id, int a);
 extern "C" void cBEMissionInterface_setIsReady(void* missions, int id, int a);
 extern "C" void cWScriptMan_updateWorld(cWScriptMan* man);
-extern "C" void cWScriptMan_processPass(cWScriptMan* man, void* self);
 extern "C" void cReplay_reset(void* replay);
 extern "C" void cReplay_startRace(void* replay);
 
@@ -9866,7 +9865,7 @@ void cWScriptMission::missionPass()
         cWScriptMan_runScriptCode(Manager, this, MissionScriptCode[1]);
     }
     cWScriptMan_updateWorld(Manager);
-    cWScriptMan_processPass(Manager, this);
+    Manager->processPass(this);
     cReplay_reset(SSXApp->Game->Replay);
     cReplay_startRace(SSXApp->Game->Replay);
 }

@@ -96,6 +96,7 @@ struct cSpeechSys : virtual cStreamSys {
     void RemoveRequest(int idx, int key) __asm__("cSpeechSys_RemoveRequest");
     void AgeRequests() __asm__("cSpeechSys_AgeRequests");
     int StartNextSpeech(int channel) __asm__("cSpeechSys_StartNextSpeech__FPvi");
+    void func_002B0FE8(int i, int value) __asm__("func_002B0FE8");
 };
 
 CHECK_OFFSET(tSpeechRequest, used, 0x00);

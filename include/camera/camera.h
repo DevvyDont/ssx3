@@ -101,6 +101,8 @@ struct cRiderCameraTarget : public cCameraTarget {
     virtual int getSurfaceType() const __asm__("cRiderCameraTarget_getSurfaceType__FPv");
     virtual float getVerticalJump() const __asm__("cRiderCameraTarget_getVerticalJump__FPv");
     virtual float getLandingAngle() const __asm__("cRiderCameraTarget_getLandingAngle");
+    virtual bool didPop() const __asm__("cRiderCameraTarget_didPop__FPv");
+    virtual bool isRidingFlexRail() const __asm__("cRiderCameraTarget_isRidingFlexRail__FPv");
     virtual const t4Vector& getHandplantSplineTangent() const
         __asm__("cRiderCameraTarget_getHandplantSplineTangent__FPv");
     virtual const t4Vector& getHandplantTarget() const __asm__("cRiderCameraTarget_getHandplantTarget__FPv");

@@ -400,6 +400,7 @@ struct LobbyMan {
     void* sendAbortChallenge() __asm__("LobbyMan_sendAbortChallenge__FPv");
     void sendLockChallenge(int playerName, int newState) __asm__("LobbyMan_sendLockChallenge");
     void resetNewAccount() __asm__("LobbyMan_resetNewAccount");
+    void getUserInfo(int userIndex, tLobbyStats* out) __asm__("LobbyMan_getUserInfo");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     LobbyMan();

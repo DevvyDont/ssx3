@@ -1681,11 +1681,11 @@ INCLUDE_ASM("main/all_in_one_main", cUILocaleInterface_setLanguage);
  * The base locale's version (vtable cUILocaleInterface_vtbl, slot 0x1C); the front-end locale overrides it with cFELocale_setLanguage, which
  * also reloads the language files.
  *
- * @param self  the locale interface
  * @param language  the language index
  */
-extern "C" void cUILocaleInterface_setLanguage(cFELocale* self, signed char language) {
-    self->mLanguage = language;
+void cUILocaleInterface::setLanguage(signed char language)
+{
+    mLanguage = language;
 }
 #endif
 

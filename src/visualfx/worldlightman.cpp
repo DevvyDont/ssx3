@@ -22,6 +22,7 @@
 #include "bx/math3d.h"
 #include "visualfx/fog.h"
 #include "ai/riderhandler.h"
+#include "replay/bxreplayframe.h"
 #include "be/beintnetwork.h"
 #include "main/ssxapp.h"
 #include "intersect/overlaplist.h"
@@ -537,12 +538,6 @@ INCLUDE_ASM("visualfx/worldlightman", cWorldLightMan_GetIntensity);
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern "C" float cWorldLightMan_GetIntensity(cWorldLightMan* a, t4Vector* b, tLightRecord* light);
 
-struct cWorldLightMan_CalcLightDist_sVec3;
-struct cWorldLightMan_CalcLightDist_sLight;
-extern "C" bool cWorldLightMan_CalcLightDist(cWorldLightMan* self, cWorldLightMan_CalcLightDist_sVec3* p,
-        tLightRecord* light,
-                             float* outDist, float* outInvDist, float* outDot);
-
 
 static inline float Atten_5D30(tLightRecord* l, float dist)
 {
@@ -634,7 +629,7 @@ float cWorldLightMan::GetIntensity(t4Vector* point, tLightRecord* lp)
     case eNEWLight_Directional:
         return light->m_fRGBIntensity;
     case eNEWLight_Spot:
-        if (cWorldLightMan_CalcLightDist(this, (cWorldLightMan_CalcLightDist_sVec3*)point, light, &dist, &inv, &dot)) {
+        if (CalcLightDist(point, light, &dist, &inv, &dot)) {
             if (dot >= light->mSpotOuterCos) {
                 att = Atten_5D30(light, dist);
                 amount = Fall_5D30(light, inv) * light->m_fIntensity * att;
@@ -649,7 +644,7 @@ float cWorldLightMan::GetIntensity(t4Vector* point, tLightRecord* lp)
         }
         break;
     case eNEWLight_Point:
-        if (cWorldLightMan_CalcLightDist(this, (cWorldLightMan_CalcLightDist_sVec3*)point, light, &dist, &inv, 0)) {
+        if (CalcLightDist(point, light, &dist, &inv, 0)) {
             att = Atten_5D30(light, dist);
             amount = Fall_5D30(light, inv) * light->m_fIntensity * att;
             return light->m_fRGBIntensity * amount;
@@ -665,13 +660,6 @@ float cWorldLightMan::GetIntensity(t4Vector* point, tLightRecord* lp)
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cWorldLightMan_CalcLightDist);
 #ifdef SKIP_ASM
-struct cWorldLightMan_CalcLightDist_sVec3 {
-    float x;
-    float y;
-    float z;
-};
-
-
 /**
  * Measures a point against a light: fails outside the light's radius, else returns the distance, its inverse and the
  * cosine to the light's direction.
@@ -686,9 +674,8 @@ struct cWorldLightMan_CalcLightDist_sVec3 {
  * @param outDot  receives the cosine, or null
  * @return true when the point is within the radius, else false
  */
-extern "C" bool cWorldLightMan_CalcLightDist(cWorldLightMan* self, cWorldLightMan_CalcLightDist_sVec3* point,
-        tLightRecord* light,
-                             float* outDist, float* outInvDist, float* outDot)
+bool cWorldLightMan::CalcLightDist(const t4Vector* point, tLightRecord* light, float* outDist, float* outInvDist,
+                                   float* outDot)
 {
     float dx = light->m_fvWorldPos[0] - point->x;
     float dy = light->m_fvWorldPos[1] - point->y;
@@ -1042,21 +1029,14 @@ void cCheatFX::updateState()
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cCheatFX_writeToReplayFrame);
 #ifdef SKIP_ASM
-class cCheatFX_writeToReplayFrame_cObj {
-public:
-    // vptr at 0x0; slot N at vtable offset N*8
-    virtual int write(void* dst, int size);
-    virtual int read(void* src, int size);
-};
-
 /**
  * Writes the cheat state (4 bytes) to a replay frame.
  *
  * @param stream  the replay frame (On Tour cReplayFramePtr* data)
  */
-extern "C" void cCheatFX_writeToReplayFrame(cCheatFX* self, cCheatFX_writeToReplayFrame_cObj* stream)
+void cCheatFX::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    stream->write((char*)&self->m_cheatState, 4);
+    stream->write((char*)&m_cheatState, 4);
 }
 #endif
 
@@ -1068,9 +1048,9 @@ INCLUDE_ASM("visualfx/worldlightman", cCheatFX_readFromReplayFrame);
  *
  * @param stream  the replay frame (On Tour cReplayFramePtr* data)
  */
-extern "C" void cCheatFX_readFromReplayFrame(cCheatFX* self, cCheatFX_writeToReplayFrame_cObj* stream)
+void cCheatFX::readFromReplayFrame(cBxReplayFrame* stream)
 {
-    stream->read((char*)&self->m_cheatState, 4);
+    stream->read((char*)&m_cheatState, 4);
 }
 #endif
 

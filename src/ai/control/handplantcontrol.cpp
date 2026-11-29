@@ -2146,7 +2146,7 @@ void cRailslideMotion::step()
         ScaleEq_AF28(rider->mVelocity, rider->TerminalVelocity / len);
     float dt = mTimeScale * 0.01666666753590107f;
     ForceNaturalAir = 1;
-    RidingFlexRail = 0;
+    RidingFlexRail = false;
     cRider* rider2 = this;
     t4Vector* pt = &rider2->mAnimModel->bones[rider2->mBoneBoardRoot].pos;
     tIntersectInfo hit;
@@ -2155,7 +2155,7 @@ void cRailslideMotion::step()
             cInstanceNode* handler = hit.Inst->m_pActiveNode;
             if (handler) {
                 if (handler->isFlexRail())
-                    RidingFlexRail = 1;
+                    RidingFlexRail = true;
             }
         }
         if (hit.Spline)
@@ -2771,7 +2771,7 @@ void cRailslideMotion::loseFocus()
     cRider* rider2 = this;
     rider2->mSlewed[9].target = 1.0f;
     rider2->mSlewed[9].rate = 0.03333333507180214f;
-    RidingFlexRail = 0;
+    RidingFlexRail = false;
 }
 #endif
 

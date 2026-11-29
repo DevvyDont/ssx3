@@ -6228,10 +6228,9 @@ INCLUDE_ASM("object/railmodifier", cPositionModifier_isRootTransformDirty__FPv);
  *
  * @return RootTransformDirty
  */
-int cPositionModifier_isRootTransformDirty(void* vself)
+bool cPositionModifier::isRootTransformDirty() const
 {
-    cPositionModifier* self = (cPositionModifier*)vself;
-    return self->RootTransformDirty;
+    return RootTransformDirty;
 }
 #endif
 
@@ -6348,7 +6347,7 @@ INCLUDE_ASM("object/railmodifier", cParentModifier_update__FPv);
  */
 void cParentModifier::update()
 {
-    RootTransformDirty = 1;
+    RootTransformDirty = true;
 }
 #endif
 
@@ -6645,10 +6644,9 @@ INCLUDE_ASM("object/railmodifier", cSplineModifier_isComplete__FPv);
  *
  * @return the completion flag (nonzero when complete)
  */
-int cSplineModifier_isComplete(void* vself)
+bool cSplineModifier::isComplete()
 {
-    cSplineModifier* self = (cSplineModifier*)vself;
-    return self->Complete;
+    return Complete;
 }
 #endif
 
@@ -6660,7 +6658,7 @@ INCLUDE_ASM("object/railmodifier", cSplineModifier_clearComplete__FPv);
  */
 void cSplineModifier::clearComplete()
 {
-    Complete = 0;
+    Complete = false;
 }
 #endif
 
@@ -6729,10 +6727,9 @@ INCLUDE_ASM("object/railmodifier", cSplineModifier_isRootTransformDirty__FPv);
  *
  * @return the dirty flag (nonzero when the root transform is out of date)
  */
-int cSplineModifier_isRootTransformDirty(void* vself)
+bool cSplineModifier::isRootTransformDirty() const
 {
-    cSplineModifier* self = (cSplineModifier*)vself;
-    return self->RootTransformDirty;
+    return RootTransformDirty;
 }
 #endif
 
@@ -6858,7 +6855,7 @@ INCLUDE_ASM("object/railmodifier", cMultiSplineModifier_getRootTransform1);
  *
  * @return the address of the first instance's root transform matrix
  */
-const t4Matrix* cMultiSplineModifier::getRootTransform1(tInstanceRecord*)
+const t4Matrix* cMultiSplineModifier::getRootTransform()
 {
     if (RootTransformDirty != 0) {
         updateRootTransform();

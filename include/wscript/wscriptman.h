@@ -89,6 +89,9 @@ struct cProcessList {
     void unloadSection(unsigned int sectionId) __asm__("cProcessList_unloadSection");
     cWScriptProcess* addProcess(void* node) __asm__("cProcessList_addProcess__FPvT0");
     cWScriptProcess* addProcess1(void* node) __asm__("cProcessList_addProcess1__FPvT0");
+    void appendProcess(cWScriptProcess* node) __asm__("cProcessList_appendProcess");
+    bool removeProcess(cWScriptProcess* node) __asm__("cProcessList_removeProcess");
+    bool findProcess(cWScriptProcess* node) __asm__("cProcessList_findProcess");
 };
 
 // One queued world-script event (On Tour struct tWScriptEvent : tWScriptEventBase {EventId}, then an anonymous
@@ -277,6 +280,9 @@ struct cWScriptMan : public cWScriptManState {
         __asm__("cWScriptMan_addProcess1");
     void remProcess(int id) __asm__("cWScriptMan_remProcess");
     void removeProcess(cWScriptProcess* node) __asm__("cWScriptMan_removeProcess");
+    void processStart(cWScriptProcess* node) __asm__("cWScriptMan_processStart");
+    void processEnd(cWScriptProcess* node) __asm__("cWScriptMan_processEnd");
+    void processPass(cWScriptProcess* node) __asm__("cWScriptMan_processPass");
     void startProcess(cWScriptProcess* obj) __asm__("cWScriptMan_startProcess");
     void stopProcess(cWScriptProcess* obj) __asm__("cWScriptMan_stopProcess");
     void eventCollide(int value) __asm__("cWScriptMan_eventCollide");

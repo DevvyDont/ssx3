@@ -61,7 +61,11 @@ struct cGridMesh : cGarbageMan {
 CHECK_SIZE(cGridMesh, 0x008);
 __asm__("_vt$9cGridMesh = cGridMesh_vtbl");
 
-struct sShortUV;
+// A vertex's fixed-point texture coordinates (u, v times 4096; name ours). [U] cPS2GridMesh_storeUV writes them.
+struct sShortUV {
+    short u;
+    short v;
+};
 
 // One strip of a cPS2GridMesh buffer's strip table (0x10; name ours): where the strip's vertex attributes sit in its
 // packet buffer. [R] func_00386128 lays the table out; [U] the Update functions write the attributes through it.
@@ -130,6 +134,7 @@ struct cPS2GridMesh : cGridMesh {
     // Methods bound to their retail symbols by asm labels.
     void storePosition(short* out, int i, t3Vector* src) __asm__("cPS2GridMesh_storePosition");
     void storeColour(unsigned short* buf, int idx, const float* colour) __asm__("cPS2GridMesh_storeColour");
+    void storeUV(sShortUV* dst, int idx, float* src) __asm__("cPS2GridMesh_storeUV");
 };
 
 CHECK_OFFSET(cPS2GridMesh, unk_008, 0x008);

@@ -427,7 +427,6 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 extern "C" void* luno_cLunoTable_cLunoTable(void* mem, int a1);
 extern "C" void luno_cLunoTable__cLunoTable(void* obj, int flags);
 extern "C" void cWScriptMan_runScriptCode(void* man, void* proc, void* script);
-extern "C" void cWScriptMan_processStart(void* man, void* proc);
 extern char str_ProcessLocalTable[];
 
 /**
@@ -435,7 +434,7 @@ extern char str_ProcessLocalTable[];
  *
  * Destroys any old luno table at +0x1C and creates a new 8-entry one ("ProcessLocalTable"), sets the state to 1
  * and the current task to 0, runs the script at +0x28 if there is one (cWScriptMan_runScriptCode), and moves the
- * process onto the manager's running list (cWScriptMan_processStart). If there are tasks, it calls the first
+ * process onto the manager's running list (cWScriptMan::processStart). If there are tasks, it calls the first
  * task's virtual slot 4, which marks a task active and runs its script at +0x8.
  */
 void cWScriptProcess::processStart()
@@ -449,7 +448,7 @@ void cWScriptProcess::processStart()
     if (((void*)ProcessScriptCode[0]) != 0) {
         cWScriptMan_runScriptCode(((void*)Manager), this, ((void*)ProcessScriptCode[0]));
     }
-    cWScriptMan_processStart(((void*)Manager), this);
+    Manager->processStart(this);
     if (RunningTask < NumTasks) {
         Tasks[RunningTask].taskStart();
     }
@@ -502,20 +501,19 @@ void cWScriptProcess::processEnd()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_end);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_processEnd(void* man, void* proc);
 extern "C" void luno_cLunoTable__cLunoTable(void* obj, int flags);
 
 /**
  * Ends a world-script process: marks it ended, takes it off the running list and deletes its local table.
  *
- * Sets the state to 3 and calls cWScriptMan_processEnd(), which moves the process from the manager's running
+ * Sets the state to 3 and calls cWScriptMan::processEnd(), which moves the process from the manager's running
  * list (+0x2B8) back to the list at +0x2B4 if it is there. Then destroys the luno table at +0x1C and clears the
  * pointer.
  */
 void cWScriptProcess::end()
 {
     *(int*)this = 3;
-    cWScriptMan_processEnd(Manager, this);
+    Manager->processEnd(this);
     void* obj = Local;
     if (obj != 0) {
         luno_cLunoTable__cLunoTable(obj, 3);

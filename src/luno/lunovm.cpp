@@ -1303,16 +1303,16 @@ extern "C" void luno_cLunoTable_writeToReplayFrame(void* vself, cBxReplayFrame* 
             luno_cLunoVar* nodeValue = &n->Value;
             if (n->Value.Type != 0) {
                 cnt--;
-                luno_cLunoVar_writeToReplayFrame(&n->Index, stream, base);
-                luno_cLunoVar_writeToReplayFrame(nodeValue, stream, base);
+                n->Index.writeToReplayFrame(stream, base);
+                nodeValue->writeToReplayFrame(stream, base);
             }
             luno_cLunoTableEntry* next = n + 1;
             for (luno_cLunoTableEntry* chainNode = n->Next; chainNode != 0; chainNode = chainNode->Next) {
                 luno_cLunoVar* mv = &chainNode->Value;
                 if (chainNode->Value.Type != 0) {
                     cnt--;
-                    luno_cLunoVar_writeToReplayFrame(&chainNode->Index, stream, base);
-                    luno_cLunoVar_writeToReplayFrame(mv, stream, base);
+                    chainNode->Index.writeToReplayFrame(stream, base);
+                    mv->writeToReplayFrame(stream, base);
                 }
             }
             n = next;
@@ -1353,10 +1353,10 @@ extern "C" void luno_cLunoTable_readFromReplayFrame(cLunoTableRef* self, cBxRepl
     for (i = 0; i < cnt; i++) {
         key.Type = 0;
         key.Data.Int = 0;
-        luno_cLunoVar_readFromReplayFrame(&key, stream, base);
+        key.readFromReplayFrame(stream, base);
         val.Type = 0;
         val.Data.Int = 0;
-        luno_cLunoVar_readFromReplayFrame(&val, stream, base);
+        val.readFromReplayFrame(stream, base);
         luno_cLunoTable_set(self, &key, &val);
         luno_cLunoVar__cLunoVar(&val, 2);
         luno_cLunoVar__cLunoVar(&key, 2);
@@ -1403,15 +1403,15 @@ extern "C" void luno_cLunoTable_writeToReplayFrame(void* self, cBxReplayFrame* s
  * @param stream  the replay frame
  * @param base  the base address string pointers are stored relative to
  */
-extern "C" void luno_cLunoVar_writeToReplayFrame(luno_cLunoVar* self, cBxReplayFrame* stream, int base)
+void luno_cLunoVar::writeToReplayFrame(cBxReplayFrame* stream, int base)
 {
-    stream->write((const char*)&self->Type, 4);
-    if (self->Type == eLunoVar_Func) {
-        ((luno_cLunoFunc*)self)->writeToReplayFrame(stream, base);
-    } else if (self->Type == eLunoVar_Table) {
-        luno_cLunoTable_writeToReplayFrame(self, stream, base);
+    stream->write((const char*)&Type, 4);
+    if (Type == eLunoVar_Func) {
+        ((luno_cLunoFunc*)this)->writeToReplayFrame(stream, base);
+    } else if (Type == eLunoVar_Table) {
+        luno_cLunoTable_writeToReplayFrame(this, stream, base);
     } else {
-        stream->write((const char*)self, 4);
+        stream->write((const char*)this, 4);
     }
 }
 #endif
@@ -1442,7 +1442,7 @@ static inline int lunoReadInt_225CA0(cBxReplayFrame* stream)
  * @param stream  the replay frame
  * @param base  the base address string pointers are relative to
  */
-extern "C" void luno_cLunoVar_readFromReplayFrame(luno_cLunoVar* self, cBxReplayFrame* stream, int base)
+void luno_cLunoVar::readFromReplayFrame(cBxReplayFrame* stream, int base)
 {
     int type = lunoReadInt_225CA0(stream);
     if (type == eLunoVar_Func) {
@@ -1450,28 +1450,28 @@ extern "C" void luno_cLunoVar_readFromReplayFrame(luno_cLunoVar* self, cBxReplay
         (*(int*)&pair.Chunk) = 0;
         pair.FuncNum = 0;
         pair.readFromReplayFrame(stream, (const char*)base);
-        if (self->Type == eLunoVar_Table) {
-            luno_cLunoTable__cLunoTable((cLunoTableRef*)self, 2);
+        if (Type == eLunoVar_Table) {
+            luno_cLunoTable__cLunoTable((cLunoTableRef*)this, 2);
         }
-        self->Type = eLunoVar_Nil;
-        self->Data.Int = 0;
-        *(luno_cLunoFunc*)self = pair;
-        self->Type = type;
+        Type = eLunoVar_Nil;
+        Data.Int = 0;
+        *(luno_cLunoFunc*)this = pair;
+        Type = type;
     } else if (type == eLunoVar_Table) {
         luno_cLunoTable ref;
         luno_cLunoTable_cLunoTable_sz((cLunoTableRef*)&ref, 0x20);
         luno_cLunoTable_readFromReplayFrame((cLunoTableRef*)&ref, stream, base);
-        if (self->Type == type) {
-            luno_cLunoTable__cLunoTable((cLunoTableRef*)self, 2);
+        if (Type == type) {
+            luno_cLunoTable__cLunoTable((cLunoTableRef*)this, 2);
         }
-        self->Type = eLunoVar_Nil;
-        self->Data.Int = 0;
-        luno_cLunoTable_operatorE((cLunoTableRef*)self, (cLunoTableRef*)&ref);
-        self->Type = type;
+        Type = eLunoVar_Nil;
+        Data.Int = 0;
+        luno_cLunoTable_operatorE((cLunoTableRef*)this, (cLunoTableRef*)&ref);
+        Type = type;
         luno_cLunoTable__cLunoTable((cLunoTableRef*)&ref, 2);
     } else {
-        self->Type = type;
-        stream->read((char*)self, 4);
+        Type = type;
+        stream->read((char*)this, 4);
     }
 }
 #endif

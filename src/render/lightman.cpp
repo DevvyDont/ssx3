@@ -9,6 +9,7 @@
 #include "render/font.h"
 #include "ui/uithing.h"
 #include "render/ps2graphicsman.h"
+#include "visualfx/visualeffectsman.h"
 
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern const char str_LightMan[];
@@ -1337,12 +1338,12 @@ INCLUDE_ASM("render/lightman", cVisualEffectsTest_update__FPv);
  *
  * Slot 2 of vt_00492FD0 (cVisualEffect's update slot); On Tour's update is empty too.
  */
-void cVisualEffectsTest_update(void* self)
+void cVisualEffectsTest::update()
 {
 }
 #endif
 
-extern "C" void* cWorldPainterManRender(void* self);
+extern "C" void cWorldPainterManRender();
 
 //100%
 INCLUDE_ASM("render/lightman", cVisualEffectsTest_render__FPv);
@@ -1350,13 +1351,12 @@ INCLUDE_ASM("render/lightman", cVisualEffectsTest_render__FPv);
 /**
  * Render pass of the debug visual-effects test object: renders the world painter.
  *
- * Only calls cWorldPainterManRender (On Tour cWorldPainterManRender). Slot 3 of vt_00492FD0 (cVisualEffect's render slot).
- *
- * @return cWorldPainterManRender's result as this unit declares it (On Tour's render returns nothing)
+ * Only calls cWorldPainterManRender (On Tour cWorldPainterManRender). Slot 3 of vt_00492FD0 (cVisualEffect's render
+ * slot).
  */
-void* cVisualEffectsTest_render(void* self)
+void cVisualEffectsTest::render()
 {
-    return cWorldPainterManRender(self);
+    cWorldPainterManRender();
 }
 #endif
 

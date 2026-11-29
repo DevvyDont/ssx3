@@ -61,9 +61,11 @@ CHECK_SIZE(tFEStateNetMsgList, 0x8);
 
 struct cUIListBox;
 namespace online {
-struct ErrorEvent;                  // online/onlineevent.h
+struct Event;                       // online/onlineevent.h
+struct ErrorEvent;
 struct NetErrorEvent;
 }
+typedef online::Event online_Event;
 typedef online::ErrorEvent online_ErrorEvent;
 typedef online::NetErrorEvent online_NetErrorEvent;
 
@@ -164,6 +166,7 @@ struct cFEStateNet : public cUIState {
     virtual int onNetEvent(int msg, void* data) __asm__("cFEStateNet_onNetEvent");        // 31
     virtual void publishPresence() __asm__("cFEStateNet_publishPresence");                // 32
     bool pushState(cUIState* pState) __asm__("cFEStateNet_pushState");
+    void queueEvent(online_Event* obj) __asm__("cFEStateNet_queueEvent");
     void showBuddyPresence(const char* name, int mode) __asm__("cFEStateNet_showBuddyPresence");
     void showNetInterruptedAndLogOut() __asm__("cFEStateNet_showNetInterruptedAndLogOut");
     void openKeyboardWithAsciiLabel(void* textObj, const char* staticLabel, char* inputText, int password, int popupId,

@@ -76,6 +76,7 @@ struct cSUPERPIPEChaseAlgorithm : public cLookAtChaseAlgorithm {
     virtual void snap(int id) __asm__("cSUPERPIPEChaseAlgorithm_snap");
     virtual void update() __asm__("cSUPERPIPEChaseAlgorithm_update");
     t4Vector getIdealPosition() __asm__("cSUPERPIPEChaseAlgorithm_getIdealPosition");
+    t4Vector getIdealTargetPos() __asm__("cSUPERPIPEChaseAlgorithm_getIdealTargetPos");
 };
 
 CHECK_OFFSET(cSUPERPIPEChaseAlgorithm, Point1, 0x390);

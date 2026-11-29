@@ -143,7 +143,9 @@ struct cMultiSplineModifier : public cTransformModifier {
     virtual const tBoundBox* getBoundBox() const __asm__("cMultiSplineModifier_getBoundBox__FPv");
     virtual void setBoundBox(const tBoundBox& boundbox) __asm__("cMultiSplineModifier_setBoundBox");
     virtual const t4Matrix* getAnimMats(tInstanceRecord* item) __asm__("cMultiSplineModifier_getAnimMats");
-    virtual const t4Matrix* getRootTransform1(tInstanceRecord*) __asm__("cMultiSplineModifier_getRootTransform1");
+    // Slots 18 and 19 ([R] the vtable): retail's labels are swapped against the base's names.
+    virtual const t4Matrix* getRootTransform() __asm__("cMultiSplineModifier_getRootTransform1");
+    virtual const t4Matrix* getRootTransform1(tInstanceRecord* item) __asm__("cMultiSplineModifier_getRootTransform");
 };
 
 CHECK_OFFSET(cMultiSplineModifier, NumModels, 0x04);

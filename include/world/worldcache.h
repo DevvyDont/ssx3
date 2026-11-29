@@ -347,6 +347,7 @@ struct cWorldCache {
         __asm__("cWorldCache_addBxStreamDataTest");
     void addBxStreamDataSubmit(int group, int id, unsigned int key, void* chunk)
         __asm__("cWorldCache_addBxStreamDataSubmit");
+    void removeBxStreamData(int cell, int type, tResourceID key) __asm__("cWorldCache_removeBxStreamData");
     void activateSectionPatches(int idx) __asm__("cWorldCache_activateSectionPatches");
     int init(const char* name, Nash* pNash) __asm__("cWorldCache_init");
 };

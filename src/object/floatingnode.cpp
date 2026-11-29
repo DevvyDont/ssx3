@@ -9,6 +9,7 @@
 #include "object/instancenode.h"
 #include "replay/bxreplayframe.h"
 #include "object/movenode.h"
+#include "ai/rider.h"
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cInstanceNode_getBoundBoxInfo(void* self, void* out);
@@ -459,16 +460,16 @@ struct sFloat_F600 {
  * @param intInfo  the hit (On Tour tIntersectInfo): position, then normal
  * @param force    the force
  */
-extern "C" void cFloatingNode_applyForce(cFloatingNode* self, t4Vector* intInfo, t4Vector* force)
+void cFloatingNode::applyForce(const tIntersectInfo& intInfo, const t4Vector& force)
 {
-    t4Vector* transform = (t4Vector*)self->getRootTransform();
-    t4Vector arm = vu0Sub_F600(intInfo[0], pos_F600(transform));
+    t4Vector* transform = (t4Vector*)getRootTransform();
+    t4Vector arm = vu0Sub_F600(intInfo.Ipos, pos_F600(transform));
     t4Vector axisX = vu0MtxMul_F600(transform, &t4vect_XAxis_F600[0]);
     t4Vector axisY = vu0MtxMul_F600(transform, &t4vect_YAxis_F600[0]);
-    self->Force += vu0Dot_F600(*force, intInfo[1]);
-    t4Vector torque = vu0Cross_F600(*force, arm);
-    self->TX += vu0Dot_F600(torque, axisX);
-    self->TY += vu0Dot_F600(torque, axisY);
+    Force += vu0Dot_F600(force, intInfo.Inorm);
+    t4Vector torque = vu0Cross_F600(force, arm);
+    TX += vu0Dot_F600(torque, axisX);
+    TY += vu0Dot_F600(torque, axisY);
 }
 #endif
 

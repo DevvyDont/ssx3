@@ -84,7 +84,7 @@ extern "C" void* cOVState_cOVState(cOVState* ovState, cUIEngine* engine, tOVStat
     ovState->mOVID = id;
     ovState->mDoneTransition = 0;
     VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
+    ovState->mAllowPauseMenu = false;
     ovState->mRemovePDA = 0;
     unsigned short chatInit = str_sp_b[0];
     (*(unsigned short *)ovState->mszChatBuff) = chatInit;
@@ -121,11 +121,11 @@ INCLUDE_ASM("fe/all_in_one_fe", cOVState_allowPauseMenu);
 /**
  * Tells whether an overlay state lets the pause menu open.
  *
- * @param self  the overlay state
  * @return mAllowPauseMenu
  */
-extern "C" int cOVState_allowPauseMenu(cOVState* self) {
-    return (self->mAllowPauseMenu);
+bool cOVState::allowPauseMenu()
+{
+    return mAllowPauseMenu;
 }
 #endif
 
@@ -168,7 +168,7 @@ extern "C" void *cOVTemplate_Simple_cOVTemplate_Simple(cOVState* ovState, int en
     ovState->mOVID = overlayId;
     ovState->mDoneTransition = 0;
     VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
+    ovState->mAllowPauseMenu = false;
     ovState->mRemovePDA = 0;
     unsigned short chatInit = str_sp_b[0];
     VPTR_OF(cListNode, ovState) = (void**)cOVTemplate_Simple_vtbl;
@@ -229,7 +229,7 @@ extern "C" void *cOVTemplate_Dialog_cOVTemplate_Dialog(cOVTemplate_Dialog* ovSta
     ovState->mOVID = overlayId;
     ovState->mDoneTransition = 0;
     VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
+    ovState->mAllowPauseMenu = false;
     ovState->mRemovePDA = 0;
     unsigned short chatInit = str_sp_b[0];
     VPTR_OF(cListNode, ovState) = (void**)cOVTemplate_Dialog_vtbl;
@@ -2922,7 +2922,7 @@ extern "C" void *cOVState_MAP_cOVState_MAP1(cOVState_MAP* ovState) {
     ovState->mOVID = 0;
     ovState->mDoneTransition = 0;
     VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
+    ovState->mAllowPauseMenu = false;
     ovState->mRemovePDA = 0;
     unsigned short chatInit = str_sp_b[0];
     VPTR_OF(cListNode, ovState) = (void**)cOVState_MAP_vtbl;
@@ -2961,7 +2961,7 @@ extern "C" void *cOVState_MAP_cOVState_MAP(cOVState_MAP* ovState, int engine, in
     ovState->mOVID = overlayId;
     ovState->mDoneTransition = 0;
     VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
+    ovState->mAllowPauseMenu = false;
     ovState->mRemovePDA = 0;
     unsigned short chatInit = str_sp_b[0];
     VPTR_OF(cListNode, ovState) = (void**)cOVState_MAP_vtbl;
@@ -3080,7 +3080,7 @@ extern "C" void *cOVTemplate_PauseMenu_cOVTemplate_PauseMenu(cOVTemplate_PauseMe
     ovState->mOVID = overlayId;
     ovState->mDoneTransition = 0;
     VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = 0;
+    ovState->mAllowPauseMenu = false;
     ovState->mRemovePDA = 0;
     unsigned short chatInit = str_sp_b[0];
     VPTR_OF(cListNode, ovState) = (void**)cOVTemplate_PauseMenu_vtbl;

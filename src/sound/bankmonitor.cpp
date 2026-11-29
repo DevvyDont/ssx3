@@ -380,25 +380,9 @@ INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_DestroyAll1);
 #ifdef SKIP_ASM
 extern "C" void cBankMonitorInstance_Reset(void*);
 
-struct sBmKeyD410 {
-    short a;
-    short id;
-    union {
-        int v;
-        short s;
-    };
-};
-
-static inline int cBankMonitor_BANKMONITOR_DestroyAll1_match(cBankMonitorInstance* e, sBmKeyD410 k)
+static inline int callbackMatches(cBankMonitorInstance* e, tSndCallback k)
 {
-    // e->mCallback viewed as a key: its index, then its vtable offset (virtual) or function word
-    int r = 0;
-    if (k.id == ((sBmKeyD410*)&e->mCallback)->id) {
-        if ((k.id != -1 && k.s == ((sBmKeyD410*)&e->mCallback)->s) || k.v == ((sBmKeyD410*)&e->mCallback)->v) {
-            r = 1;
-        }
-    }
-    return r;
+    return k == e->mCallback;
 }
 
 /**
@@ -412,11 +396,11 @@ static inline int cBankMonitor_BANKMONITOR_DestroyAll1_match(cBankMonitorInstanc
  *
  * @param key  the callback to match (8-byte pointer to member function)
  */
-extern "C" void cBankMonitor_BANKMONITOR_DestroyAll1(cBankMonitor* self, sBmKeyD410 key)
+void cBankMonitor::BANKMONITOR_DestroyAll1(tSndCallback key)
 {
     for (int i = 0; i < 64; i++) {
-        if (cBankMonitor_BANKMONITOR_DestroyAll1_match(&self->mBankMonitorInstance[i], key)) {
-            cBankMonitorInstance_Reset(&self->mBankMonitorInstance[i]);
+        if (callbackMatches(&mBankMonitorInstance[i], key)) {
+            cBankMonitorInstance_Reset(&mBankMonitorInstance[i]);
         }
     }
 }
@@ -3722,9 +3706,9 @@ extern "C" void func_002B07E8(cSpeechInstance* p, int a);
  * @param i  the instance index
  * @param value  the value
  */
-extern "C" void func_002B0FE8(cSpeechSys* self, int i, int value)
+void cSpeechSys::func_002B0FE8(int i, int value)
 {
-    void* instance = (self->mSpeechInstance)[i];
+    void* instance = mSpeechInstance[i];
     if (instance != 0) {
         func_002B07E8((cSpeechInstance*)instance, value);
     }
@@ -6098,34 +6082,21 @@ void cMusicSys::SetActiveSongs(ulong mask)
 //100%
 INCLUDE_ASM("sound/bankmonitor", cMusicSys_GetSongTitle);
 #ifdef SKIP_ASM
-struct sBankEntry64 {
-    char data[0x64];
-};
-
-struct sBankMonitor934 {
-    char pad[0x3f0];
-    int current;                // 0x3F0
-    char pad2[0x934 - 0x3f4];
-    sBankEntry64 a[64];         // 0x934
-    sBankEntry64 b[64];         // 0x2234
-    sBankEntry64 c[64];         // 0x3B34
-};
-
 /**
  * Returns song i's title (mTitle[i]); i < 0 means the current song; 0 when there is none.
  *
  * @param i  the song index, or < 0 for mCurrentSongNum
  * @return the title
  */
-extern "C" sBankEntry64* cMusicSys_GetSongTitle(cMusicSys* self, int i)
+char* cMusicSys::GetSongTitle(int i)
 {
     if (i < 0) {
-        i = self->mCurrentSongNum;
+        i = mCurrentSongNum;
         if (i < 0) {
             return 0;
         }
     }
-    return &((sBankEntry64*)&self->mDisplaySongName[0])[i];
+    return mDisplaySongName[i];
 }
 #endif
 
@@ -6138,15 +6109,15 @@ INCLUDE_ASM("sound/bankmonitor", cMusicSys_GetSongArtist);
  * @param i  the song index, or < 0 for mCurrentSongNum
  * @return the artist
  */
-extern "C" sBankEntry64* cMusicSys_GetSongArtist(cMusicSys* self, int i)
+char* cMusicSys::GetSongArtist(int i)
 {
     if (i < 0) {
-        i = self->mCurrentSongNum;
+        i = mCurrentSongNum;
         if (i < 0) {
             return 0;
         }
     }
-    return &((sBankEntry64*)&self->mDisplaySongArtist[0])[i];
+    return mDisplaySongArtist[i];
 }
 #endif
 
@@ -6159,15 +6130,15 @@ INCLUDE_ASM("sound/bankmonitor", cMusicSys_GetSongAlbum);
  * @param i  the song index, or < 0 for mCurrentSongNum
  * @return the album
  */
-extern "C" sBankEntry64* cMusicSys_GetSongAlbum(cMusicSys* self, int i)
+char* cMusicSys::GetSongAlbum(int i)
 {
     if (i < 0) {
-        i = self->mCurrentSongNum;
+        i = mCurrentSongNum;
         if (i < 0) {
             return 0;
         }
     }
-    return &((sBankEntry64*)&self->mDisplaySongAlbum[0])[i];
+    return mDisplaySongAlbum[i];
 }
 #endif
 

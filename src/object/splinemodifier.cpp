@@ -45,7 +45,7 @@ cSplineModifier::cSplineModifier(cBxReplayFrame* stream)
     cSpline_readFromReplayFrame(follower, stream);
     *(&Dir) = t4vect_Zero;
     *(&DDir) = t4vect_Zero;
-    RootTransformDirty = 1;
+    RootTransformDirty = true;
     X2 = 0.0f;
     Y2 = 0.0f;
 }
@@ -122,7 +122,7 @@ void cSplineModifier::update()
         if (mode == 0) {
             Velocity = -Velocity;
             OffsetDistance = zeroF;
-            Complete = 1;
+            Complete = true;
             Start = 0;
         } else if (mode == kSplineSeq_PingPong) {
             Velocity = -Velocity;
@@ -130,7 +130,7 @@ void cSplineModifier::update()
         } else if (mode == 4) {
             Velocity = -Velocity;
             OffsetDistance = zeroF;
-            Complete = 1;
+            Complete = true;
             Start = 0;
         } else {
             OffsetDistance = pos + Spline.Length;
@@ -139,7 +139,7 @@ void cSplineModifier::update()
         int mode = SequenceType;
         if (mode == 0) {
             Start = 0;
-            Complete = 1;
+            Complete = true;
             Velocity = -Velocity;
             OffsetDistance = Spline.Length - 0.10000000149011612f;
         } else if (mode == kSplineSeq_PingPong) {
@@ -147,14 +147,14 @@ void cSplineModifier::update()
             OffsetDistance = pos - (pos - (Spline.Length - 0.10000000149011612f));
         } else if (mode == 4) {
             Start = 0;
-            Complete = 1;
+            Complete = true;
             Velocity = -Velocity;
             OffsetDistance = Spline.Length - 0.10000000149011612f;
         } else {
             OffsetDistance = pos - Spline.Length;
         }
     }
-    RootTransformDirty = 1;
+    RootTransformDirty = true;
 }
 #endif
 
@@ -375,7 +375,7 @@ void cSplineModifier::updateRootTransform()
         vu0CopyMat_9830(tp, &product);
         vu0CopyMat_9830(rootMat, tp);
     }
-    RootTransformDirty = 0;
+    RootTransformDirty = false;
 }
 #endif
 
@@ -585,14 +585,14 @@ void cSplineModifier::signal(int msg, float)
 {
     if (msg == kSplineSignal_SetSpeed) {
         cSplineModifier_setSpeed(this);
-        Complete = 0;
+        Complete = false;
         Start = 1;
     } else if (msg == kSplineSignal_Start) {
-        Complete = 0;
+        Complete = false;
         Start = 1;
     } else if (msg == kSplineSignal_Reverse) {
         Velocity = -Velocity;
-        Complete = 0;
+        Complete = false;
         Start = 1;
     }
 }
@@ -1263,16 +1263,16 @@ INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_getRootTransform);
  * @param item  the instance record (On Tour tInstanceRecord*)
  * @return the transform matrix
  */
-extern "C" void* cMultiSplineModifier_getRootTransform(cMultiSplineModifier* self, tInstanceRecord* item)
+const t4Matrix* cMultiSplineModifier::getRootTransform1(tInstanceRecord* item)
 {
-    if (self->RootTransformDirty != 0) {
-        self->updateRootTransform();
+    if (RootTransformDirty != 0) {
+        updateRootTransform();
     }
-    if (((void*)item) == (void*)self->Instance) {
+    if (item == Instance) {
         cInstanceNode* obj = item->m_pActiveNode;
-        return (void*)obj->getRootTransform();
+        return obj->getRootTransform();
     }
-    return (char*)&item->m_fmTransform;
+    return (const t4Matrix*)&item->m_fmTransform;
 }
 #endif
 

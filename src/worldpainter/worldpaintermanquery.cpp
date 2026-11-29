@@ -44,7 +44,7 @@ INCLUDE_ASM("worldpainter/worldpaintermanquery", tWPInGameData_blend);
  * @param src  the target value
  * @param blend  the blend factor (0 keeps dst, 1 takes src)
  */
-extern "C" void tWPInGameData_blend(tWPInGameData* self, int* dst, int* src, float blend)
+void tWPInGameData::blend(int* dst, int* src, float blend)
 {
     if (blend == 1.0f) {
         *dst = *src;
