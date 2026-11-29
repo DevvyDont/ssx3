@@ -437,9 +437,9 @@ cDebugLobbyScreen::cDebugLobbyScreen()
 {
     int emptyText = cBXString_EmptyString;
     cSSXApp* app = SSXApp;
-    mUserName = (char*)emptyText;
-    mPassword = (char*)emptyText;
-    mChallenger = (char*)emptyText;
+    mUserName.Str = (char*)emptyText;
+    mPassword.Str = (char*)emptyText;
+    mChallenger.Str = (char*)emptyText;
     mMenuSys.Font = (cFont*)((int)app->DebugFE->Font);
     mMenuSys.Input = (cInput*)((int)app->Inputs[0]);
     mMenuSys.BoxTexture = app->DebugFE->BoxTID;
@@ -450,7 +450,6 @@ cDebugLobbyScreen::cDebugLobbyScreen()
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen__cDebugLobbyScreen);
 #ifdef SKIP_ASM
-extern "C" void cBXString__cBXString(void* self, int flags) __asm__("_$_9cBXString");
 extern "C" void cMenuItem__cMenuItem(void* self, int flags) __asm__("_$_9cMenuItem");
 extern "C" void cMenu__cMenu(void* self, int flags) __asm__("_$_5cMenu");
 extern "C" void PersonaMenu__PersonaMenu(void* self, int flags);
@@ -530,12 +529,13 @@ static inline void dtorF_17D3B0(char* sub)
  * Destroys the debug lobby screen: unregisters it, destroys its strings, menus and menu system, and frees it when
  * asked.
  *
- * Stores the vtable cDebugLobbyScreen_vtbl again, clears the screen pointer cDebugLobbyScreen_instance, destroys the cBXStrings at +0x1C0C, +0x1C08
- * and +0x1C04, then the menus in reverse order: Abort (+0x1AAC), You've been Challenged (+0x18C0), the chat menu
- * (+0x1534, its 14 line items through their virtual destructors), Room Occupants (+0x1044, 24 items), Select Room
- * (+0xD2C, 12 items), Select Persona (+0x74C, PersonaMenu__PersonaMenu), Continue (+0x604) and Login Method (+0x70,
- * AccountMenu__AccountMenu), and the menu system (+0x8, cMenuSys::~cMenuSys). Ends with cDebugScreen's vtable cDebugScreen_vtbl and
- * operator_delete when bit 0 of @p flags is set. The item and menu destructors run with flags 2 (no free).
+ * Stores the vtable cDebugLobbyScreen_vtbl again, clears the screen pointer cDebugLobbyScreen_instance, destroys the
+ * cBXStrings mChallenger, mPassword and mUserName, then the menus in reverse order: Abort (+0x1AAC), You've been
+ * Challenged (+0x18C0), the chat menu (+0x1534, its 14 line items through their virtual destructors), Room Occupants
+ * (+0x1044, 24 items), Select Room (+0xD2C, 12 items), Select Persona (+0x74C, PersonaMenu__PersonaMenu), Continue
+ * (+0x604) and Login Method (+0x70, AccountMenu__AccountMenu), and the menu system (+0x8, cMenuSys::~cMenuSys). Ends
+ * with cDebugScreen's vtable cDebugScreen_vtbl and operator_delete when bit 0 of @p flags is set. The item and menu
+ * destructors run with flags 2 (no free).
  *
  * @param flags  g++ destructor flags; bit 0 set frees the screen
  */
@@ -543,9 +543,9 @@ extern "C" void cDebugLobbyScreen__cDebugLobbyScreen(cDebugLobbyScreen* self, in
 {
     VPTR_OF(cDebugScreen, self) = cDebugLobbyScreen_vtbl;
     cDebugLobbyScreen_instance = 0;
-    cBXString__cBXString(&self->mChallenger, 2);
-    cBXString__cBXString(&self->mPassword, 2);
-    cBXString__cBXString(&self->mUserName, 2);
+    self->mChallenger.~cBXString();
+    self->mPassword.~cBXString();
+    self->mUserName.~cBXString();
     dtorA_17D3B0((char*)&self->mAbortMenu);
     dtorB_17D3B0((char*)&self->mChallengedMenu);
     dtorC_17D3B0((char*)&self->mChatMenu);
@@ -681,8 +681,8 @@ void cDebugLobbyScreen::handleLobbyEvent(online_Event* ev)
         break;
     case 201:
         if (SSXApp->AutoLobby != 0) {
-            cBXString_operatorE1(&LobbyMan_mLobbyMan->mUserName, SSXApp->UserName);
-            cBXString_operatorE1(&LobbyMan_mLobbyMan->mPassword, SSXApp->Password);
+            cBXString_operatorE1(&LobbyMan_mLobbyMan->mUserName, SSXApp->UserName.Str);
+            cBXString_operatorE1(&LobbyMan_mLobbyMan->mPassword, SSXApp->Password.Str);
             LobbyMan_authenticate(LobbyMan_mLobbyMan);
             self->mState = 5;
         } else {
@@ -692,8 +692,8 @@ void cDebugLobbyScreen::handleLobbyEvent(online_Event* ev)
         break;
     case 203:
         self->mState = 5;
-        cBXString_operatorE1(&LobbyMan_mLobbyMan->mUserName, self->mUserName);
-        cBXString_operatorE1(&LobbyMan_mLobbyMan->mPassword, self->mPassword);
+        cBXString_operatorE1(&LobbyMan_mLobbyMan->mUserName, self->mUserName.Str);
+        cBXString_operatorE1(&LobbyMan_mLobbyMan->mPassword, self->mPassword.Str);
         LobbyMan_authenticate(LobbyMan_mLobbyMan);
         break;
     case 212:
@@ -758,7 +758,7 @@ void cDebugLobbyScreen::handleLobbyEvent(online_Event* ev)
             }
             self->mState = 0xF;
             cBXString_operatorE(&(*(int*)&self->mChallenger), (char*)ev + 8);
-            (*(int*)&self->mChallengedMenu.mChallengerItem.Caption) = ((int)self->mChallenger);
+            (*(int*)&self->mChallengedMenu.mChallengerItem.Caption) = ((int)self->mChallenger.Str);
             cMenuSys_pushMenu(((int*)&self->mMenuSys), ((char*)&self->mChallengedMenu));
         } else {
             LobbyMan_sendDecline(LobbyMan_mLobbyMan, *(int*)((char*)ev + 8));
@@ -808,8 +808,8 @@ void cDebugLobbyScreen::showLobbyError(int errorCode)
         break;
     case 5:
         if (SSXApp->AutoLobby != 0) {
-            cBXString_operatorE1(&LobbyMan_mLobbyMan->mUserName, SSXApp->UserName);
-            cBXString_operatorE1(&LobbyMan_mLobbyMan->mPassword, SSXApp->Password);
+            cBXString_operatorE1(&LobbyMan_mLobbyMan->mUserName, SSXApp->UserName.Str);
+            cBXString_operatorE1(&LobbyMan_mLobbyMan->mPassword, SSXApp->Password.Str);
             LobbyMan_authenticate(LobbyMan_mLobbyMan);
         } else {
             SetMode0017DA30(this, 21);
@@ -1174,8 +1174,8 @@ void cDebugLobbyScreen::login(const char* userName, const char* password)
     cBXString_operatorE1(&mUserName, userName);
     cBXString_operatorE1(&mPassword, password);
     mState = 0x5;
-    cBXString_operatorE1(&LobbyMan_mLobbyMan->mUserName, mUserName);
-    cBXString_operatorE1(&LobbyMan_mLobbyMan->mPassword, mPassword);
+    cBXString_operatorE1(&LobbyMan_mLobbyMan->mUserName, mUserName.Str);
+    cBXString_operatorE1(&LobbyMan_mLobbyMan->mPassword, mPassword.Str);
     LobbyMan_authenticate(LobbyMan_mLobbyMan);
 }
 #endif
@@ -1370,7 +1370,7 @@ void cDebugLobbyScreen::acceptChallenge()
         cMenuSys_popMenu(list);
     }
     mState = 13;
-    LobbyMan_lockChallenge(LobbyMan_mLobbyMan, mChallenger, 0);
+    LobbyMan_lockChallenge(LobbyMan_mLobbyMan, mChallenger.Str, 0);
 }
 #endif
 
@@ -1395,7 +1395,7 @@ void cDebugLobbyScreen::declineChallenge()
     }
     cMenuSys_pushMenu(&mMenuSys, &mOccupantsMenu);
     mState = 0xC;
-    LobbyMan_sendDecline(LobbyMan_mLobbyMan, (int)mChallenger);
+    LobbyMan_sendDecline(LobbyMan_mLobbyMan, (int)mChallenger.Str);
 }
 #endif
 
@@ -1637,10 +1637,10 @@ void cDebugLobbyScreen::draw()
         (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.9f, 0.6f);
         float y = 200.0f;
         cFont_text(font, 110.0f, y, str_Game);
-        cFont_righttext(font, LobbyMan_mLobbyMan->mGameName, 530.0f, y);
+        cFont_righttext(font, LobbyMan_mLobbyMan->mGameName.Str, 530.0f, y);
         y += 20.0f;
         cFont_text(font, 110.0f, y, str_Opponent);
-        cFont_righttext(font, LobbyMan_mLobbyMan->mOpponent, 530.0f, y);
+        cFont_righttext(font, LobbyMan_mLobbyMan->mOpponent.Str, 530.0f, y);
         y += 20.0f;
         cFont_text(font, 110.0f, y, str_Host_Client);
         onOff17E5C8(font, LobbyMan_mLobbyMan->mIsHost, 530.0f, y);

@@ -530,8 +530,8 @@ extern "C" void* AccountDetailsMenu_AccountDetailsMenu(AccountDetailsMenu* self,
     cMenu_addItem(self, &self->mPasswordItem, -1);
     cMenu_addItem(self, &self->mActionItem, -1);
     cMenu_addItem(self, &self->mCancelItem, -1);
-    copyName_1DA648((char*)&self->mLoginNameItem.Text[0], SSXApp->UserName);
-    copyName_1DA648((char*)&self->mPasswordItem.Text[0], SSXApp->Password);
+    copyName_1DA648((char*)&self->mLoginNameItem.Text[0], SSXApp->UserName.Str);
+    copyName_1DA648((char*)&self->mPasswordItem.Text[0], SSXApp->Password.Str);
     return ((void*)self);
 }
 #endif
@@ -592,8 +592,8 @@ void* AccountDetailsMenu::AccountDetailsMenu1(void* vinfo, void* actionLabel)
     cMenu_addItem(this, &mPasswordItem, -1);
     cMenu_addItem(this, &mActionItem, -1);
     cMenu_addItem(this, &mCancelItem, -1);
-    copyName_1DA7E8((char*)&mLoginNameItem.Text[0], SSXApp->UserName);
-    copyName_1DA7E8((char*)&mPasswordItem.Text[0], SSXApp->Password);
+    copyName_1DA7E8((char*)&mLoginNameItem.Text[0], SSXApp->UserName.Str);
+    copyName_1DA7E8((char*)&mPasswordItem.Text[0], SSXApp->Password.Str);
     return ((void*)this);
 }
 #endif

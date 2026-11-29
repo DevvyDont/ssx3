@@ -32,8 +32,8 @@
 // (22 = awaiting_game: preview li 22 before "state == awaiting_game"), 25 in game (onplaymsg), 27 "onln".
 
 #include "layout.h"
+#include "bx/bxstring.h"
 
-struct cBXString;
 
 struct LobbyApiRefT;    // DirtySock LobbyApi instance (preview mangled name P12LobbyApiRefT)
 
@@ -41,15 +41,17 @@ struct LobbyApiRefT;    // DirtySock LobbyApi instance (preview mangled name P12
 // account screens fill and pass to createaccount (LobbyMan_createAccount(D_004A3028, D_004A3028 + 0x260)) /
 // editaccount (LobbyMan_editAccount); mAccount at 0x2B0 is the logged-in account (onauthentication fills it).
 // [R] built by cBXString_cBXString__FP10cBXString2 (bx/bxstringctor.cpp: 5 strings + a string[4]); the
-// LobbyMan destructor destroys the 5 strings one by one and the [4] as an array.
+// LobbyMan destructor destroys the 5 strings one by one and the [4] as an array. The [4] arrays (mNameOptions,
+// LobbyMan::mPersonas) stay char* views: retail's constructor loops over them look like g++'s element-construction
+// loops of a default constructor that stores the empty rep; with cBXString's `{}` one, g++ adds an emptied loop.
 struct tLobbyAccount {
-    char* mName;            // 0x00 [U] "NAME" (createaccount, editaccount); onauthentication copies mUserName
-    char* mPassword;        // 0x04 [U] "PASS" (createaccount); editaccount sends it as "CHNG" (the new password)
-    char* mConfirmPassword; // 0x08 (name ours) [U] onauthentication copies mPassword into it; the account form keeps
-                            //      the "StaticConfirmPassword" entry in it (cFEStateCreateStep1_handleKeyboardText, keyboard id 12),
+    cBXString mName;        // 0x00 [U] "NAME" (createaccount, editaccount); onauthentication copies mUserName
+    cBXString mPassword;    // 0x04 [U] "PASS" (createaccount); editaccount sends it as "CHNG" (the new password)
+    cBXString mConfirmPassword; // 0x08 (name ours) [U] onauthentication copies mPassword into it;
+                            //      the account form keeps the "StaticConfirmPassword" entry in it (cFEStateCreateStep1_handleKeyboardText, keyboard id 12),
                             //      cFEStateCreateStep1_checkPassword compares it with mPassword, cFEStateCreateStep1_isFormFilled tests it is non-empty
-    char* mMail;            // 0x0C [U] "MAIL" (createaccount, editaccount); onauthentication stores the server's
-    char* mParentMail;      // 0x10 [U] "PMAIL" (createaccount, sent when non-empty)
+    cBXString mMail;        // 0x0C [U] "MAIL" (createaccount, editaccount); onauthentication stores the server's
+    cBXString mParentMail;  // 0x10 [U] "PMAIL" (createaccount, sent when non-empty)
     char* mNameOptions[4];  // 0x14 [U] "OPTS": LobbyMan_readNameOptions splits the server's comma list of suggested names
                             //      (onaccountcreated after a refusal); [R] destroyed as an array
     int mNumNameOptions;    // 0x24 [U] LobbyMan_readNameOptions counts them (up to 4)
@@ -178,9 +180,9 @@ struct LobbyMan {
                                     //       cancel paths pass it to LobbyApi_cancelCallbacks; the rank list keeps it per slot
     int mFindingPlayer;             // 0x044 [R] ctor 0; [U] findplayer ("user", LobbyMan_findPlayer) sets 1,
                                     //       onPlayerFound clears, update times it out
-    char* mUserName;                // 0x048 [R] ctor empty cBXString; [U] "NAME" in login/editaccount; 16 readers
+    cBXString mUserName;            // 0x048 [R] ctor empty cBXString; [U] "NAME" in login/editaccount; 16 readers
                                     //       outside the unit copy it (front-end account screens)
-    char* mPassword;                // 0x04C [R] ctor empty cBXString; [U] "PASS" in login/editaccount; the buddy
+    cBXString mPassword;            // 0x04C [R] ctor empty cBXString; [U] "PASS" in login/editaccount; the buddy
                                     //       login (onNewsRetrieved) passes it to BuddyMan
     int mDeletePersonaIdx;          // 0x050 [U] deletepersona (LobbyMan_deletePersona) stores the index, onpersonadeleted
                                     //       removes that entry
@@ -198,19 +200,19 @@ struct LobbyMan {
                                     //       [U] onauthentication counts "PERSONAS"; createpersona appends
     char* mPersonas[4];             // 0x070 [P] "idx >= 0 && idx < max_personas" (max_personas = 4); [R] ctor inits
                                     //       4 empty strings, dtor destroys them as an array; [U] "PERSONAS" list
-    char* mPersona;                 // 0x080 [U] selectpersona copies the chosen name; sent as "PERS" (onln, buddy
+    cBXString mPersona;             // 0x080 [U] selectpersona copies the chosen name; sent as "PERS" (onln, buddy
                                     //       login, find player); 8 readers outside the unit
-    char* mRoomName;                // 0x084 [U] onroomselected ("move" reply) stores "NAME", resets on error;
+    cBXString mRoomName;            // 0x084 [U] onroomselected ("move" reply) stores "NAME", resets on error;
                                     //       LobbyMan_getRoomName returns it when connected and non-empty
-    char* mGameName;                // 0x088 [U] onplaymsg: "NAME" of the game session
-    char* mChallengeMessage;        // 0x08C [U] cFEStateChallengeReceivedPopup_onCreateScreen copies the received
+    cBXString mGameName;            // 0x088 [U] onplaymsg: "NAME" of the game session
+    cBXString mChallengeMessage;    // 0x08C [U] cFEStateChallengeReceivedPopup_onCreateScreen copies the received
                                     //       challenge's chat message (cChallenger::mMessage) into it; cGameConnMan_update
                                     //       hands the word to the setup manager (name ours)
-    char* mHostName;                // 0x090 [U] onplaymsg: "HOST"
-    char* mOppoName;                // 0x094 [U] onplaymsg: "OPPO"
-    char* mOpponent;                // 0x098 [U] onplaymsg: the one of HOST/OPPO that is not "SELF"; challenge
+    cBXString mHostName;            // 0x090 [U] onplaymsg: "HOST"
+    cBXString mOppoName;            // 0x094 [U] onplaymsg: "OPPO"
+    cBXString mOpponent;            // 0x098 [U] onplaymsg: the one of HOST/OPPO that is not "SELF"; challenge
                                     //       (LobbyMan_challengePlayer) stores the challenged name; onchatmsg compares; 15 readers
-    char* mAuth;                    // 0x09C [U] onplaymsg: "AUTH"
+    cBXString mAuth;                // 0x09C [U] onplaymsg: "AUTH"
     int mWhen;                      // 0x0A0 [U] onplaymsg: "WHEN" (TagFieldGetTime)
     int mMatchType;                 // 0x0A4 [U] the game-kind argument of challenge (LobbyMan_challengePlayer, LobbyMan_lockChallenge)
                                     //       and quickmatch (LobbyMan_startQuickMatch); onplaymsg passes it to lobbyman_startRaceConnection
@@ -223,7 +225,7 @@ struct LobbyMan {
     float mTimeout;                 // 0x0E0 [U] LobbyMan_sendRequest stores the request timeout (20.0), connect 30.0;
                                     //       update subtracts the frame time and gives up when it goes negative
     float mCountdown;               // 0x0E4 (name ours) [U] update subtracts the frame time (no other writer seen)
-    char* mServerName;              // 0x0E8 [R] ctor cBXString(.., "ps2ssx04.ea.com"); [U] connect looks it up
+    cBXString mServerName;          // 0x0E8 [R] ctor cBXString(.., "ps2ssx04.ea.com"); [U] connect looks it up
     tLobbyEventList mEventList;     // 0x0EC [R] std::list<online::Event*, BXAllocator>: allocator word at 0xEC,
                                     //       node pointer at 0xF0 (ctor allocates the 0xC-byte head node "StlBlock",
                                     //       dtor tLobbyEventList_clear + delete); [U] every reply pushes an Event before

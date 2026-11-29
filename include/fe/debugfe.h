@@ -26,6 +26,7 @@
 //   [O] SSX On Tour's DWARF (class cDebugFE, cFadeScreen, cHeartBeat): names, types and order.
 
 #include "layout.h"
+#include "bx/bxstring.h"
 #include "main/fadescreen.h"
 #include "fe/heartbeat.h"
 #include "util/menusys.h" // cMenuSys (cDebugLobbyScreen::mMenuSys)
@@ -342,12 +343,12 @@ struct cDebugLobbyScreen : public cDebugScreen {
                                     //       the challenger's name into its third line (lw/sw 0x1A44 = +0x184)
     AbortMenu mAbortMenu;           // 0x1AAC [R] "Abort": AbortMenu_AbortMenu; [U] cDebugLobbyScreen_runStateMachine pushes it while a challenge
                                     //       is pending
-    char* mUserName;                // 0x1C04 cBXString (a char*, bx/bxstring.h); [R] ctor cBXString_EmptyString, dtor
+    cBXString mUserName;            // 0x1C04 cBXString (bx/bxstring.h); [R] ctor cBXString_EmptyString, dtor
                                     //       ~cBXString; [U] cDebugLobbyScreen_createAccount / cDebugLobbyScreen_login keep the typed
                                     //       name; it is copied to LobbyMan's mUserName
-    char* mPassword;                // 0x1C08 cBXString; [R] as mUserName; [U] cDebugLobbyScreen_createAccount / cDebugLobbyScreen_login keep the
+    cBXString mPassword;            // 0x1C08 cBXString; [R] as mUserName; [U] cDebugLobbyScreen_createAccount / cDebugLobbyScreen_login keep the
                                     //       typed password; copied to LobbyMan's mPassword
-    char* mChallenger;              // 0x1C0C cBXString; [R] as mUserName; [U] cDebugLobbyScreen_handleLobbyEvent copies the challenge
+    cBXString mChallenger;          // 0x1C0C cBXString; [R] as mUserName; [U] cDebugLobbyScreen_handleLobbyEvent copies the challenge
                                     //       event's name (+0x8) into it; cDebugLobbyScreen_acceptChallenge / cDebugLobbyScreen_declineChallenge / cDebugLobbyScreen_abortChallenge
                                     //       answer that rider
     int mGameChannel;               // 0x1C10 [U] cDebugLobbyScreen_startOnlineRace stores cCommSystem_openDSockChannel's channel;

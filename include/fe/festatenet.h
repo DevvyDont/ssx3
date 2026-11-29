@@ -35,6 +35,7 @@
 
 #include "layout.h"
 #include "ui/uistate.h"
+#include "bx/bxstring.h"
 
 struct cListNode;
 struct cUIEngine;
@@ -128,7 +129,7 @@ struct cFEStateNet : public cUIState {
                                     //       points the popup's message at it; the destructor frees it
     int mPopupResult;               // 0x6BC (name ours) [R] 2; [U] cFEStateNet_onNestedChallengePopupEvent (popup events): 2 on event 21, 0 on
                                     //       event 15; on event 22 it tells the parent state (slot 17, event 0xF) when 0
-    char* mszTargetUser;            // 0x6C0 [R] cBXString built from str_sp (cBXString_cBXString2), destroyed by the
+    cBXString mszTargetUser;        // 0x6C0 [R] cBXString built from str_sp (cBXString_cBXString2), destroyed by the
                                     //       dtor; [U] cFEStateNet_setTargetUser assigns it (cBXString_operatorE1), cFEStateNet_getTargetUser
                                     //       returns the text: the user name passed to the session calls
                                     //       (BuddyMan_sendMessage); the messenger sets it to the selected buddy

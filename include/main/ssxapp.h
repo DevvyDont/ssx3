@@ -19,6 +19,7 @@
 
 #include "layout.h"
 #include "bx/loadtimer.h"
+#include "bx/bxstring.h"
 
 struct cAppModule;
 struct cExecutionMan;
@@ -82,9 +83,9 @@ struct cSSXApp {
     cInput* Inputs[2];                   // 0x0B0 [P] getInput(i)
     cInputMap* InputMaps[2];             // 0x0B8 [P] getInputMap(i)
     cGameModeMan* GameModeMan;           // 0x0C0 [P] getGameManager; [R] init stores cGameModeMan_getGM()
-    char* UserName;                      // 0x0C4 [P] getUserName: a cBXString (4 bytes: its text pointer)
-    char* Password;                      // 0x0C8 [P] getPassword: a cBXString
-    char* CommandLineTrack;              // 0x0CC On Tour member order: a cBXString (the ctor sets all three)
+    cBXString UserName;                  // 0x0C4 [P] getUserName: a cBXString (4 bytes: its text pointer)
+    cBXString Password;                  // 0x0C8 [P] getPassword: a cBXString
+    cBXString CommandLineTrack;          // 0x0CC On Tour member order: a cBXString (the ctor sets all three)
     cNetMan* NetMan;                     // 0x0D0 [P] getNetMan
     // Big-file handles (FILESYS_addbigsync's out handle; purge closes each with FILESYS_delbigsync). [R] zeroed by the
     // constructor; [U] cSSXApp_initload opens the named file into each; [O] On Tour's members of the same names, in the

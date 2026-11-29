@@ -56,7 +56,6 @@ cBXString2* cBXString_cBXString(cBXString2* self)
 //100%
 INCLUDE_ASM("bx/bxstringctor", cPrivateMessage__cPrivateMessage1);
 #ifdef SKIP_ASM
-extern "C" void cBXString__cBXString(void* self, int flags) __asm__("_$_9cBXString");
 void operator_delete(int*);
 extern char cPrivateMessage_vtbl[];
 
@@ -72,9 +71,9 @@ extern char cPrivateMessage_vtbl[];
 extern "C" void cPrivateMessage__cPrivateMessage1(cPrivateMessage* self, int flags)
 {
     VPTR_OF(cPrivateMessage, self) = (void**)cPrivateMessage_vtbl;
-    cBXString__cBXString(&self->mDate, 2);
-    cBXString__cBXString(&self->mText, 2);
-    cBXString__cBXString(self, 2);
+    self->mDate.~cBXString();
+    self->mText.~cBXString();
+    self->mSender.~cBXString();
     if (flags & 1)
     {
         operator_delete((int*)self);
@@ -98,7 +97,6 @@ cChallenger::~cChallenger()
 INCLUDE_ASM("bx/bxstringctor", BuddyMan__BuddyMan);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cBXString__cBXString(void* self, int flags) __asm__("_$_9cBXString");
 void operator_delete(int*);
 void cMemMan_free(void*);
 
@@ -126,7 +124,7 @@ static inline void Dealloc89B8(void* p, int n)
  */
 extern "C" void BuddyMan__BuddyMan(BuddyMan* self, int flags)
 {
-    cBXString__cBXString(((char*)&self->mResource), 2);
+    self->mResource.~cBXString();
     vector<cChallenger*>* challengers = (vector<cChallenger*>*)&self->mChallengersAlloc;
     Dealloc89B8(challengers->_M_start, self->mChallengersEnd - self->mChallengersStart);
     vector<cPrivateMessage*>* messages = (vector<cPrivateMessage*>*)&self->mMessagesAlloc;

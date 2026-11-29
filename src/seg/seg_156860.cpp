@@ -2965,7 +2965,7 @@ void cGameComm::gameStartRace()
         }
         BuddyMan* buddyMan = BuddyMan_mBuddyMan;
         if (buddyMan != 0) {
-            BuddyMan_setPresence_8988(buddyMan, 1, 9, LobbyMan_mLobbyMan->mOpponent, 0, 0);
+            BuddyMan_setPresence_8988(buddyMan, 1, 9, LobbyMan_mLobbyMan->mOpponent.Str, 0, 0);
         }
         mRaceStartTime = SSXApp->TimerTick / SSXApp->TimerHz;
         mRaceInProgress = 1;
@@ -3322,8 +3322,8 @@ extern "C" void lobbyman_startRaceConnection(int peerSession, int ctrlId, int ca
     void* pi = cBE_getInterface_9098(cBE_getBE(), 1);
     cBEInterface* ri = cBE_getInterface_9098(SSXApp->BE, 7);
     cBENetworkInterface_networkOpt.MyCharacterID = cBENewPlayerInterface_getPlayerCharID(pi, 0);
-    cBENetworkInterface_setOpponentName(ri, LobbyMan_mLobbyMan->mOpponent);
-    cBENetworkInterface_setMyName(ri, LobbyMan_mLobbyMan->mPersona);
+    cBENetworkInterface_setOpponentName(ri, LobbyMan_mLobbyMan->mOpponent.Str);
+    cBENetworkInterface_setMyName(ri, LobbyMan_mLobbyMan->mPersona.Str);
     ri->submit();
     cGameConnMan_connect(peerSession, peerAddr, lobbyMan->mIsHost, ctrlId, cancelFlag);
 }

@@ -36,21 +36,20 @@
 //100%
 INCLUDE_ASM("main/ssxappdtor", cSSXApp__cSSXApp);
 #ifdef SKIP_ASM
-extern "C" void cBXString__cBXString(void* self, int flags) __asm__("_$_9cBXString");
 void cAppMan__cAppMan(void* self, int flags);
 
 /**
  * Destroys the SSX application: destroys its three cBXString members, then runs the cAppMan destructor.
  *
- * The strings at +0xCC, +0xC8 and +0xC4 are destroyed without being freed (flags 2).
+ * The strings CommandLineTrack, Password and UserName are destroyed in that order (reverse member order).
  *
  * @param flags  g++ destructor flags, passed to cAppMan__cAppMan(); bit 0 set frees the object's memory
  */
 extern "C" void cSSXApp__cSSXApp(cSSXApp* self, int flags)
 {
-    cBXString__cBXString((char*)&self->CommandLineTrack, 2);
-    cBXString__cBXString((char*)&self->Password, 2);
-    cBXString__cBXString((char*)&self->UserName, 2);
+    self->CommandLineTrack.~cBXString();
+    self->Password.~cBXString();
+    self->UserName.~cBXString();
     cAppMan__cAppMan(self, flags);
 }
 #endif

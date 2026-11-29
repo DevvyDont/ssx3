@@ -1054,7 +1054,7 @@ extern "C" int cFEStateNet_onPopupEvent(void* self, void* a1, int a2);
 void cFEStateNetMessenger::onFoundUserPopupEvent(void* popup, int event)
 {
     if (event == cUIState::kONSCREENPOPUPOPTION0) {
-        if (strcasecmp(((const char*)LobbyMan_mLobbyMan->mPersona), mszFoundName.Str) != 0) {
+        if (strcasecmp((LobbyMan_mLobbyMan->mPersona.Str), mszFoundName.Str) != 0) {
             this->setTargetUser(mszFoundName.Str);
             this->openUserPopup(cFEStateNet_getTargetUser(this), 0);
         }
@@ -3146,7 +3146,7 @@ extern char str_empty_d[];
 void cFEStateReadMessagePopup::addOwnReply(const char* name)
 {
     addMessage(new (str_cPrivateMessage, 0x20000000, 0)
-                   cPrivateMessage((const char*)LobbyMan_mLobbyMan->mPersona, name, str_empty_d));
+                   cPrivateMessage(LobbyMan_mLobbyMan->mPersona.Str, name, str_empty_d));
 }
 #endif
 
@@ -3406,7 +3406,6 @@ INCLUDE_ASM("fe/feasyncfile", _$_11cFEStateNet);
 extern "C" void tLobbyEventList_clear(void* self);
 extern "C" void cUIState__cUIState(void* self, int flags) __asm__("_$_8cUIState");
 void operator_delete(int*);
-extern "C" void cBXString__cBXString(void* self, int flags) __asm__("_$_9cBXString");
 
 struct cObj_1A85D0 {
     int pad;
@@ -3472,7 +3471,7 @@ extern "C" void f_1A85D0(cFEStateNet* self, int flags)
     sList1A85D0* msgList = (sList1A85D0*)&self->mMsgList;
     tLobbyEventList_clear(msgList);
     operator_delete((int*)msgList->node);
-    cBXString__cBXString(&self->mszTargetUser, 2);
+    self->mszTargetUser.~cBXString();
     cUIState__cUIState(self, flags);
 }
 #endif
@@ -4643,7 +4642,7 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateNet_getTargetUser__FPv);
  */
 char* cFEStateNet::getTargetUser()
 {
-    return mszTargetUser;
+    return mszTargetUser.Str;
 }
 #endif
 
@@ -5968,7 +5967,7 @@ void cFEStateNet::fillUserPopup(cScreenPopup* popup, const char* namePtr, int fi
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
     {
         cBXString nameStr(name);
-        cBXString_operatorE((char*)&lobbyMan->mOpponent, &nameStr);
+        cBXString_operatorE(&lobbyMan->mOpponent, &nameStr);
     }
     popupData->info.mtTitle.eType = 2;
     popupData->info.miLayerOffset = 3;
@@ -6199,7 +6198,7 @@ void cFEStateNet::challengePlayer(const char* playerName, void* popup, int event
         cFEStateChallengePopup_raceSetup_v[1] = 4;
         {
             cBXString opponentName(playerName);
-            cBXString_operatorE((char*)&lobbyMan->mOpponent, &opponentName);
+            cBXString_operatorE(&lobbyMan->mOpponent, &opponentName);
         }
         cUIState* newPopup = (cUIState*)cFEStateChallengePopup_cFEStateChallengePopup_BCD0(
                 cMemMan_alloc(1776, str_cFEStateChallengePopup, 0x100, 0), mpEngine, this);
@@ -6471,7 +6470,7 @@ extern char str_kT_BTNOK[];
  */
 bool cFEUseExistingAccount::checkPasswordEntered()
 {
-    if (strlen(((const char*)LobbyMan_mLobbyMan->mPassword)) == 0) {
+    if (strlen((LobbyMan_mLobbyMan->mPassword.Str)) == 0) {
     cScreenPopup* popup = (cScreenPopup*)this->createPopup();
     cPopupInfo* sub = &popup->info;
     popup->info.meType = 1;
@@ -6506,7 +6505,7 @@ extern char str_kT_BTNOK[];
  */
 bool cFEUseExistingAccount::checkAccountNameEntered()
 {
-    if (strlen(((const char*)LobbyMan_mLobbyMan->mUserName)) == 0) {
+    if (strlen((LobbyMan_mLobbyMan->mUserName.Str)) == 0) {
     cScreenPopup* popup = (cScreenPopup*)this->createPopup();
     cPopupInfo* sub = &popup->info;
     popup->info.meType = 1;
@@ -6729,7 +6728,7 @@ void cFEUseExistingAccount::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
             if (obj == 0) {
                 break;
             }
-            char* inputText = LobbyMan_mLobbyMan->mUserName;
+            char* inputText = LobbyMan_mLobbyMan->mUserName.Str;
             this->openKeyboardWithLabelID(obj, GetHashValue32(str_kT_204AccountName), inputText, 0, 6, 0x10);
             mpKeyboard->mbDisableForFirst = 1;
             cKeyboardPopup_setIncludeKey(mpKeyboard, 75, 1, 2);
@@ -6741,7 +6740,7 @@ void cFEUseExistingAccount::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
             if (obj == 0) {
                 break;
             }
-            char* inputText = LobbyMan_mLobbyMan->mPassword;
+            char* inputText = LobbyMan_mLobbyMan->mPassword.Str;
             this->openKeyboardWithLabelID(obj, GetHashValue32(str_kT_210Password), inputText, 1, 7, 0x10);
             cKeyboardPopup_setIncludeKey(mpKeyboard, 53, 0, 2);
             break;
@@ -6989,7 +6988,7 @@ void cFEUseExistingAccount::onSaveAccountPopupEvent(cUIState* popup, int kind)
     case cUIState::kONSCREENPOPUPOPTION0: {
         cFEStateNet_onPopupEvent(((cFEStateNet*)this), popup, cUIState::kONSCREENPOPUPOPTION0);
         cFEStateNetAccountMem* accountMem = (cFEStateNetAccountMem*)cFEStateNetAccountMem_cFEStateNetAccountMem((cFEStateNetAccountMem*)cMemMan_alloc(2832, str_cFEStateNetAccountMem, 0, 0), mpEngine, ((cFEStateNet*)this), 1,
-                                (LobbyMan_mLobbyMan->mUserName), (LobbyMan_mLobbyMan->mPassword));
+                                (LobbyMan_mLobbyMan->mUserName.Str), (LobbyMan_mLobbyMan->mPassword.Str));
         accountMem->miMiscData = 2092;
         cUIStateStack_pushPopup(&mpScreen->mpState->mpEngine->mStateStack, accountMem);
         break;
@@ -7095,7 +7094,7 @@ int cFEUseExistingAccount::onNetEvent(int id, void* data)
     case kNetEvent_LobbyConnect:
         switch (miRequest) {
         case 2:
-            LobbyMan_requestLostPassword(LobbyMan_mLobbyMan, (LobbyMan_mLobbyMan->mUserName));
+            LobbyMan_requestLostPassword(LobbyMan_mLobbyMan, (LobbyMan_mLobbyMan->mUserName.Str));
             break;
         case 3:
             LobbyMan_requestLostAccount(LobbyMan_mLobbyMan, mszEmail.Str);
@@ -7283,7 +7282,7 @@ void cFEStateSelectPersona::onWidgetCreate(cUIThing* pWidget)
     } else if (IsHash1AD308(text->mHashName, str_EditAccount)) {
         text->mMiscData = -1;
     } else if (IsHash1AD308(text->mHashName, str_TextAccountName)) {
-        cUIText_setAsciiString(text, ((const char*)lobbyMan->mUserName));
+        cUIText_setAsciiString(text, (lobbyMan->mUserName.Str));
     } else if (IsHash1AD308(text->mHashName, str_TextESRBNotice)) {
         cUIText_setUnicodeStringByID(text, GetHashValue32(str_kT_220ESRBNotice));
     }
@@ -7832,7 +7831,7 @@ void cFEStateChallengePopup::onCreateScreen()
         ivt[1].fn(vthis(iface, ivt[1]));
         this->fillRaceTexts(iface, mpScreen);
         this->clearChallengeSent();
-        LobbyMan_findPlayer(LobbyMan_mLobbyMan, ((const char*)LobbyMan_mLobbyMan->mOpponent));
+        LobbyMan_findPlayer(LobbyMan_mLobbyMan, (LobbyMan_mLobbyMan->mOpponent.Str));
         clearOpponentStats(mpScreen);
         if (mbFirstCreate == 0) {
             cUIMenu_setSelectedByIndex(cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_MenuChallenge)), 6);
@@ -8051,7 +8050,7 @@ void cFEStateChallengePopup::onWidgetCreate(cUIThing* pWidget)
     if (IsHash1AE128(item->mHashName, str_TextTitle)) {
         obj->setVisible(1);
     } else if (IsHash1AE128(item->mHashName, str_TextPlayerName)) {
-        cUIText_setAsciiString(item, ((const char*)LobbyMan_mLobbyMan->mOpponent));
+        cUIText_setAsciiString(item, (LobbyMan_mLobbyMan->mOpponent.Str));
         obj->setVisible(1);
     } else if (IsHash1AE128(item->mHashName, str_TextSelectPeakEvent)) {
         obj->setVisible(1);
@@ -8260,7 +8259,7 @@ void cFEStateChallengePopup::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
                 cBENewRaceInterface_setNumberAI_E7A0(race, cUIListBox_getCurrentEntryData_E7A0(mpLBCPURiders));
                 race->submit();
             }
-            LobbyMan_challengePlayer_E7A0(LobbyMan_mLobbyMan, (LobbyMan_mLobbyMan->mOpponent), mCurrentCtrl);
+            LobbyMan_challengePlayer_E7A0(LobbyMan_mLobbyMan, (LobbyMan_mLobbyMan->mOpponent.Str), mCurrentCtrl);
             break;
         }
         case 10:
@@ -8336,7 +8335,7 @@ extern "C" void cFEStateChallengePopup_publishPresence()
     if (BuddyMan_mBuddyMan == 0) {
         LobbyMan_disconnect(LobbyMan_mLobbyMan);
     }
-    BuddyMan_setPresence(BuddyMan_mBuddyMan, 1, 7, ((int)LobbyMan_mLobbyMan->mOpponent), 0, 0);
+    BuddyMan_setPresence(BuddyMan_mBuddyMan, 1, 7, ((int)LobbyMan_mLobbyMan->mOpponent.Str), 0, 0);
 }
 #endif
 
@@ -8719,7 +8718,7 @@ void cFEStateChallengePopup::setChallengeSent()
     mbChallengeSent = 1;
     cUIText* text = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_staticTextSetchallenge));
     if (text != 0) {
-        char* name = LobbyMan_mLobbyMan->mOpponent;
+        char* name = LobbyMan_mLobbyMan->mOpponent.Str;
         cFELocale* locale = SSXApp->FELocale;
         sVEntry<int(void* self, int hash)>* vt = (sVEntry<int(void* self, int hash)>*)VPTR_OF(cUILocaleInterface, locale);
         void* obj = vthis(locale, vt[4]);
@@ -9138,7 +9137,7 @@ void cFEStateChallengeReceivedPopup::onCreateScreen()
     cBENetworkInterface_networkOpt.bIsRankedGame = challenge->mbRanked;
     net->submit();
     this->fillRaceTexts(be, mpScreen);
-    LobbyMan_findPlayer((char*)LobbyMan_mLobbyMan, LobbyMan_mLobbyMan->mOpponent);
+    LobbyMan_findPlayer((char*)LobbyMan_mLobbyMan, LobbyMan_mLobbyMan->mOpponent.Str);
     clearOpponentStats(mpScreen);
 }
 #endif
@@ -9252,7 +9251,7 @@ void cFEStateChallengeReceivedPopup::onWidgetCreate(cUIThing* obj)
         widget->mMiscData = 0xC;
         obj->setVisible(1);
     } else if (IsHash_001B0150(widget->mHashName, str_TextPlayerName)) {
-        cUIText_setAsciiString(uiText, ((const char*)LobbyMan_mLobbyMan->mOpponent));
+        cUIText_setAsciiString(uiText, (LobbyMan_mLobbyMan->mOpponent.Str));
         obj->setVisible(1);
     } else if (IsHash_001B0150(widget->mHashName, str_TextSelectPeakEvent)) {
         widget->mMiscData = 7;
@@ -9343,7 +9342,7 @@ void cFEStateChallengeReceivedPopup::onWidgetEvent(cUIThing* obj, unsigned int m
         case 11:
             if (mbAccepted == 0) {
                 this->setAccepted();
-                LobbyMan_lockChallenge(LobbyMan_mLobbyMan, (LobbyMan_mLobbyMan->mOpponent), mCurrentCtrl);
+                LobbyMan_lockChallenge(LobbyMan_mLobbyMan, (LobbyMan_mLobbyMan->mOpponent.Str), mCurrentCtrl);
             }
             break;
         case 0xC:
@@ -9779,10 +9778,10 @@ void cFEStateChallengeReceivedPopup::declineChallenge()
     setAccepted();
     if (mbAccepted != 0) {
         LobbyMan_leaveGame(LobbyMan_mLobbyMan, 0);
-        BuddyMan_declineChallenge(GetSession_001B0E10(), LobbyMan_mLobbyMan->mOpponent);
+        BuddyMan_declineChallenge(GetSession_001B0E10(), LobbyMan_mLobbyMan->mOpponent.Str);
         cGameConnMan_shutdown(lobbyman_getGameConnMan(), 2);
     } else {
-        BuddyMan_declineChallenge(GetSession_001B0E10(), LobbyMan_mLobbyMan->mOpponent);
+        BuddyMan_declineChallenge(GetSession_001B0E10(), LobbyMan_mLobbyMan->mOpponent.Str);
     }
     cUIState* obj = mpParentState;
     obj->onPopupEvent((cUIState*)this, 20);
@@ -10312,12 +10311,12 @@ void cFEStateOnlineCharacterSelect::showPlayerNamesAndRanks()
     }
     cUIThing* textObj = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_TextPlayerName));
     if (textObj != 0) {
-        cUIText_setAsciiString((cUIText*)textObj, ((const char*)LobbyMan_mLobbyMan->mPersona));
+        cUIText_setAsciiString((cUIText*)textObj, (LobbyMan_mLobbyMan->mPersona.Str));
         textObj->setVisible(1);
     }
     textObj = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_TextChallengerName));
     if (textObj != 0) {
-        cUIText_setAsciiString((cUIText*)textObj, ((const char*)LobbyMan_mLobbyMan->mOpponent));
+        cUIText_setAsciiString((cUIText*)textObj, (LobbyMan_mLobbyMan->mOpponent.Str));
         textObj->setVisible(1);
     }
     textObj = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_TextPlayerRank));
@@ -10645,7 +10644,7 @@ cFEStateChatRoom::cFEStateChatRoom(cUIEngine* pEngine) : cFEStateNet(pEngine, 0)
     colour.G = 1.0f;
     colour.B = 1.0f;
     *(&mChatColour) = colour;
-    strcpy(mszPlayerName, ((const char*)LobbyMan_mLobbyMan->mPersona));
+    strcpy(mszPlayerName, (LobbyMan_mLobbyMan->mPersona.Str));
 }
 #endif
 
@@ -10710,7 +10709,7 @@ void cFEStateChatRoom::onCreateScreen()
     }
     cUIScreen_playFrame(screen, 0, 0);
     refreshPlayerList(1);
-    selectPlayerByName(LobbyMan_mLobbyMan->mPersona);
+    selectPlayerByName(LobbyMan_mLobbyMan->mPersona.Str);
     mpTextScrollChat->mAttrTextScroll.mMode = 1;
     cUITextScroll_setInputMap(mpTextScrollChat, 1);
     mpTextScrollChat->mSelectedColour = mChatColour;
@@ -11489,7 +11488,7 @@ bool cFEStateChatRoom::onGainTransition(int bFirstTime)
                 mpMenu[i]->setFocus(1);
             }
         }
-        this->selectPlayerByName(LobbyMan_mLobbyMan->mPersona);
+        this->selectPlayerByName(LobbyMan_mLobbyMan->mPersona.Str);
     }
     return false;
 }
@@ -16003,7 +16002,7 @@ void cFEStateCreateStep1::onWidgetEvent(cUIThing* w, unsigned int msg)
             cUIText* uiText = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_EnterAccountName));
             if (uiText != 0) {
                 this->openKeyboardWithLabelID(uiText, GetHashValue32(str_kT_210AccountName),
-                        mpAccount->mName, 0, 10, 0x10);
+                        mpAccount->mName.Str, 0, 10, 0x10);
                 mpKeyboard->mbDisableForFirst = 1;
                 cKeyboardPopup_setIncludeKey(mpKeyboard, 75, 1, 2);
                 cKeyboardPopup_setIncludeKey(mpKeyboard, 53, 0, 2);
@@ -16012,21 +16011,21 @@ void cFEStateCreateStep1::onWidgetEvent(cUIThing* w, unsigned int msg)
             cUIText* uiText = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_EnterPassword));
             if (uiText != 0) {
                 this->openKeyboardWithLabelID(uiText, GetHashValue32(str_kT_210Password),
-                        mpAccount->mPassword, 1, 11, 0x10);
+                        mpAccount->mPassword.Str, 1, 11, 0x10);
                 cKeyboardPopup_setIncludeKey(mpKeyboard, 53, 0, 2);
             }
         } else if (NameHash1B8C38(w) == GetHashValue32(str_StaticConfirmPassword)) {
             cUIText* uiText = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_EnterConfirmPassword));
             if (uiText != 0) {
                 this->openKeyboardWithLabelID(uiText, GetHashValue32(str_kT_210ConfirmPassword),
-                        mpAccount->mConfirmPassword, 1, 12, 0x10);
+                        mpAccount->mConfirmPassword.Str, 1, 12, 0x10);
                 cKeyboardPopup_setIncludeKey(mpKeyboard, 53, 0, 2);
             }
         } else if (NameHash1B8C38(w) == GetHashValue32(str_StaticEmail)) {
             cUIText* uiText = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_EnterEmail));
             if (uiText != 0) {
                 this->openKeyboardWithLabelID(uiText, GetHashValue32(str_kT_210EmailAddress),
-                        mpAccount->mMail, 0, 13, 50);
+                        mpAccount->mMail.Str, 0, 13, 50);
                 cKeyboardPopup_setIncludeKey(mpKeyboard, 53, 0, 2);
             }
         } else if (NameHash1B8C38(w) == GetHashValue32(str_StaticContinue)) {
@@ -16157,7 +16156,7 @@ void cFEStateCreateStep1::onSaveAccountPopupEvent(cUIState* popup, int kind)
         cFEStateNet_onPopupEvent(this, popup, cUIState::kONSCREENPOPUPOPTION0);
         cUIState* accountMem = (cUIState*)cFEStateNetAccountMem_cFEStateNetAccountMem(
                 (cFEStateNetAccountMem*)cMemMan_alloc(2832, str_cFEStateNetAccountMem, 0, 0), mpEngine, this,
-                1, mpAccount->mName, mpAccount->mPassword);
+                1, mpAccount->mName.Str, mpAccount->mPassword.Str);
         accountMem->miMiscData = 2092;
         cUIStateStack_pushPopup(&mpScreen->mpState->mpEngine->mStateStack, accountMem);
         break;
@@ -16334,10 +16333,10 @@ bool cFEStateCreateStep1::isFormFilled()
 {
     tLobbyAccount* account = mpAccount;
     bool ok = true;
-    ok = ok && has_9558(account->mName);
-    ok = ok && has_9558(account->mPassword);
-    ok = ok && has_9558(account->mConfirmPassword);
-    ok = ok && has_9558(account->mMail);
+    ok = ok && has_9558(account->mName.Str);
+    ok = ok && has_9558(account->mPassword.Str);
+    ok = ok && has_9558(account->mConfirmPassword.Str);
+    ok = ok && has_9558(account->mMail.Str);
     return ok;
 }
 #endif
@@ -16380,7 +16379,7 @@ void cFEStateCreateStep1::showPassword()
 {
     cUIText* text = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_EnterPassword));
     if (text != 0) {
-        this->setMaskedText((const char*)mpAccount->mPassword);
+        this->setMaskedText(mpAccount->mPassword.Str);
         cUIText_setAsciiString(text, (char*)&mszMaskedText);
     }
 }
@@ -16403,7 +16402,7 @@ void cFEStateCreateStep1::showConfirmPassword()
 {
     cUIText* text = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_EnterConfirmPassword));
     if (text != 0) {
-        this->setMaskedText((const char*)mpAccount->mConfirmPassword);
+        this->setMaskedText(mpAccount->mConfirmPassword.Str);
         cUIText_setAsciiString(text, (char*)&mszMaskedText);
     }
 }
@@ -16425,8 +16424,8 @@ void cFEStateCreateStep1::showEmail()
 {
     cUIText* text = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_EnterEmail));
     if (text != 0) {
-        char* email = mpAccount->mMail;
-        if (((cBXString*)&mpAccount->mMail)->getData()->DataLength != 0) {
+        char* email = mpAccount->mMail.Str;
+        if (mpAccount->mMail.getData()->DataLength != 0) {
             setFittedText(text, email);
         }
     }
@@ -16524,8 +16523,8 @@ void cFEStateCreateStep1::handleKeyboardText()
         break;
     case 13: {
         cBXString_operatorE1(&mpAccount->mMail, keyboard->mszEditString);
-        char* email = mpAccount->mMail;
-        if (((cBXString*)&mpAccount->mMail)->getData()->DataLength != 0) {
+        char* email = mpAccount->mMail.Str;
+        if (mpAccount->mMail.getData()->DataLength != 0) {
             setFittedText(mpKeyboardText, email);
         }
         break;
@@ -16625,7 +16624,7 @@ int cFEStateCreateStep1::checkEmail()
 {
     int ok = 1;
     cPopupInfo popupInfo;
-    int len = strlen((const char*)mpAccount->mMail);
+    int len = strlen(mpAccount->mMail.Str);
     if (len == 0) {
         cScreenPopup* popup = (cScreenPopup*)this->createPopup();
         popup->info.meType = 1;
@@ -16647,7 +16646,7 @@ int cFEStateCreateStep1::checkEmail()
         sub->setPopupOptionNames2(0, GetHashValue32(str_kT_BTNOK));
         popup->info.miMiscData = 2061;
         this->showPopup(popup);
-    } else if (!isEmailAddress((const char*)mpAccount->mMail)) {
+    } else if (!isEmailAddress(mpAccount->mMail.Str)) {
         cScreenPopup* popup = (cScreenPopup*)this->createPopup();
         popup->info.meType = 1;
         cPopupInfo* sub = &popup->info;
@@ -16833,7 +16832,7 @@ int cFEStateCreateStep1::checkPassword()
 {
     int ok = 1;
     cPopupInfo popupInfo;
-    unsigned int len = strlen((const char*)mpAccount->mPassword);
+    unsigned int len = strlen(mpAccount->mPassword.Str);
     if (len == 0) {
         cScreenPopup* popup = (cScreenPopup*)this->createPopup();
         popup->info.meType = 1;
@@ -16854,7 +16853,7 @@ int cFEStateCreateStep1::checkPassword()
         sub->setPopupOptionNames2(0, GetHashValue32(str_kT_BTNOK));
         popup->info.miMiscData = 2061;
         this->showPopup(popup);
-    } else if (strcmp((const char*)mpAccount->mPassword, (const char*)mpAccount->mConfirmPassword)) {
+    } else if (strcmp(mpAccount->mPassword.Str, mpAccount->mConfirmPassword.Str)) {
         cScreenPopup* popup = (cScreenPopup*)this->createPopup();
         popup->info.meType = 1;
         cPopupInfo* sub = &popup->info;
@@ -17003,10 +17002,10 @@ extern "C" int strcmp(const char* a, const char* b);
  */
 void cFEStateCreateStep1::markChangedFields()
 {
-    if (strcmp(mpAccount->mPassword, mszSavedPassword.Str) != 0) {
+    if (strcmp(mpAccount->mPassword.Str, mszSavedPassword.Str) != 0) {
         mpAccount->mChangePassword = 1;
     }
-    if (strcmp(mpAccount->mMail, mszSavedMail.Str) != 0) {
+    if (strcmp(mpAccount->mMail.Str, mszSavedMail.Str) != 0) {
         mpAccount->mChangeMail = 1;
     }
     tLobbyAccount* account = mpAccount;
@@ -17467,7 +17466,7 @@ void cFEStateCreateStep2::handleAccountError(online_ErrorEvent* msg)
         cFEStateCreateStep2_checkAge(this, ((online_AcctTooYoungEvent*)msg)->mAge);
         break;
     case kLobbyErr_pmal:
-        if (((cBXString*)&mpAccount->mParentMail)->getData()->DataLength != 0) {
+        if (mpAccount->mParentMail.getData()->DataLength != 0) {
             cScreenPopup* popup = (cScreenPopup*)this->createPopup();
             popup->info.meType = 1;
             cPopupInfo* sub = &popup->info;
@@ -17612,7 +17611,7 @@ void cFEStateCreateStep2::onAccountMemPopupEvent(cUIState* popup, int event)
             nextPopup->info.miMiscData = 2062;
             this->showPopup((cScreenPopup*)nextPopup);
             cBXString_operatorE1(&LobbyMan_mLobbyMan->mUserName, *(char**)mpAccount);
-            cBXString_operatorE1(&LobbyMan_mLobbyMan->mPassword, mpAccount->mPassword);
+            cBXString_operatorE1(&LobbyMan_mLobbyMan->mPassword, mpAccount->mPassword.Str);
             LobbyMan_authenticate(LobbyMan_mLobbyMan);
         }
         mbSaveAccount = 0;
@@ -17715,7 +17714,7 @@ void cFEStateCreateStep2::onSaveAccountPopupEvent(cUIState* popup, unsigned int 
     case cUIState::kONSCREENPOPUPOPTION0: {
         cFEStateNet_onPopupEvent(this, popup, cUIState::kONSCREENPOPUPOPTION0);
         cScreenPopup* newPopup = (cScreenPopup*)cFEStateNetAccountMem_cFEStateNetAccountMem((cFEStateNetAccountMem*)cMemMan_alloc(2832, str_cFEStateNetAccountMem, 0, 0), mpEngine, this, 1,
-                                mpAccount->mName, mpAccount->mPassword);
+                                mpAccount->mName.Str, mpAccount->mPassword.Str);
         newPopup->miMiscData = 2092;
         cUIStateStack_pushPopup(&mpScreen->mpState->mpEngine->mStateStack, newPopup);
         break;
@@ -17732,7 +17731,7 @@ void cFEStateCreateStep2::onSaveAccountPopupEvent(cUIState* popup, unsigned int 
         newPopup->info.miMiscData = 2062;
         this->showPopup((cScreenPopup*)newPopup);
         cBXString_operatorE1(&LobbyMan_mLobbyMan->mUserName, *(const char**)mpAccount);
-        cBXString_operatorE1(&LobbyMan_mLobbyMan->mPassword, (const char*)mpAccount->mPassword);
+        cBXString_operatorE1(&LobbyMan_mLobbyMan->mPassword, mpAccount->mPassword.Str);
         LobbyMan_authenticate(LobbyMan_mLobbyMan);
         break;
     }
@@ -18189,7 +18188,7 @@ int cFEStateCreateStep2::checkAge(int code)
         popup->info.mtTitle.eType = 3;
         popup->info.mtEntryBoxTitle.ui = GetHashValue32(str_kT_POPUPParentEmail);
         popup->info.mtEntryBoxTitle.eType = 3;
-        popup->info.mtEntryBoxInitial.psz = mpAccount->mParentMail;
+        popup->info.mtEntryBoxInitial.psz = mpAccount->mParentMail.Str;
         popup->info.mtEntryBoxInitial.eType = 2;
         popup->info.mtMessage.ui = GetHashValue32(str_kT_POPUP211Age13to17);
         popup->info.mtMessage.eType = 3;
@@ -18828,7 +18827,7 @@ void cFEStateCreateDuplicate::onSaveAccountPopupEvent(cUIState* popup, int kind)
     case cUIState::kONSCREENPOPUPOPTION0: {
         cFEStateNet_onPopupEvent(this, popup, cUIState::kONSCREENPOPUPOPTION0);
         cScreenPopup* newPopup = (cScreenPopup*)cFEStateNetAccountMem_cFEStateNetAccountMem((cFEStateNetAccountMem*)cMemMan_alloc(2832, str_cFEStateNetAccountMem, 0, 0), mpEngine, this, 1,
-                                mpAccount->mName, mpAccount->mPassword);
+                                mpAccount->mName.Str, mpAccount->mPassword.Str);
         newPopup->miMiscData = 2092;
         cUIStateStack_pushPopup(&mpScreen->mpState->mpEngine->mStateStack, newPopup);
         break;
@@ -18845,7 +18844,7 @@ void cFEStateCreateDuplicate::onSaveAccountPopupEvent(cUIState* popup, int kind)
         newPopup->info.miMiscData = 2062;
         this->showPopup((cScreenPopup*)newPopup);
         cBXString_operatorE1(&LobbyMan_mLobbyMan->mUserName, *(const char**)mpAccount);
-        cBXString_operatorE1(&LobbyMan_mLobbyMan->mPassword, (const char*)mpAccount->mPassword);
+        cBXString_operatorE1(&LobbyMan_mLobbyMan->mPassword, mpAccount->mPassword.Str);
         LobbyMan_authenticate(LobbyMan_mLobbyMan);
         break;
     }
@@ -18922,7 +18921,7 @@ void cFEStateCreateDuplicate::onAccountMemPopupEvent(cUIState* popup, int event)
             newPopup->info.miMiscData = 2062;
             this->showPopup((cScreenPopup*)newPopup);
             cBXString_operatorE1(&LobbyMan_mLobbyMan->mUserName, *(char**)mpAccount);
-            cBXString_operatorE1(&LobbyMan_mLobbyMan->mPassword, mpAccount->mPassword);
+            cBXString_operatorE1(&LobbyMan_mLobbyMan->mPassword, mpAccount->mPassword.Str);
             LobbyMan_authenticate(LobbyMan_mLobbyMan);
         }
         mbAskSave = 0;
@@ -21172,8 +21171,8 @@ void cFEStateLogin::onWidgetEvent(cUIThing* popup, unsigned int kind)
     case cUIState::kONNEXT:
         switch (popup->mMiscData) {
         case 0:
-            cBXString_operatorE1(&LobbyMan_mLobbyMan->mUserName, (const char*)SSXApp->UserName);
-            cBXString_operatorE1(&LobbyMan_mLobbyMan->mPassword, (const char*)SSXApp->Password);
+            cBXString_operatorE1(&LobbyMan_mLobbyMan->mUserName, SSXApp->UserName.Str);
+            cBXString_operatorE1(&LobbyMan_mLobbyMan->mPassword, SSXApp->Password.Str);
             LobbyMan_connect(LobbyMan_mLobbyMan, 0);
             break;
         case 2:

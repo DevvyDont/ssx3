@@ -785,7 +785,7 @@ int cFEStateRelogin::onNetEvent(int msg, void* data)
         LobbyMan_authenticate(LobbyMan_mLobbyMan);
         break;
     case kNetEvent_Authentication:
-        LobbyMan_selectPersona(LobbyMan_mLobbyMan, (LobbyMan_mLobbyMan->mPersona));
+        LobbyMan_selectPersona(LobbyMan_mLobbyMan, (LobbyMan_mLobbyMan->mPersona.Str));
         break;
     case 257:
         cFEStateNet_pushState(this, cFEStateOnlineMainMenu_cFEStateOnlineMainMenu(cMemMan_alloc(1744,

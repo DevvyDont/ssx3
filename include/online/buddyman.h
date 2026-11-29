@@ -114,7 +114,7 @@ struct BuddyMan {
     int unk_0E4;                        // 0x0E4 [R] ctor 0; no other access seen
     int mbRosterDone;                   // 0x0E8 [R] ctor 0; [U] onrosterupdate (BuddyMan_onrosterupdate) sets it at the first
                                         //       'endr' message, onconnect / disconnect clear it; FE states read it
-    char* mResource;                    // 0x0EC [R] ctor stores the empty cBXString rep; a cBXString: [U] connect
+    cBXString mResource;                // 0x0EC [R] ctor stores the empty cBXString rep; a cBXString: [U] connect
                                         //       assigns the "BUDDYRESOURCE" string, setPresence / addBuddy read it
 
     // Methods bound to their retail symbols by asm labels.

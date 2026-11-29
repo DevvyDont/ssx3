@@ -263,8 +263,8 @@ LobbyMan::LobbyMan()
     mbUseCachedAddr = 0;
     mHaveCPAT = 0;
     mFindingPlayer = 0;
-    mUserName = (char*)cBXString_EmptyString_94D0;
-    mPassword = (char*)cBXString_EmptyString_94D0;
+    mUserName.Str = (char*)cBXString_EmptyString_94D0;
+    mPassword.Str = (char*)cBXString_EmptyString_94D0;
     mpLobbyApi = 0;
     mpHostLookup = 0;
     mpRoomList = 0;
@@ -275,14 +275,14 @@ LobbyMan::LobbyMan()
     for (int i = 3; i != -1; i--, persona++) {
         *persona = (char*)cBXString_EmptyString_94D0;
     }
-    mPersona = (char*)cBXString_EmptyString_94D0;
-    mRoomName = (char*)cBXString_EmptyString_94D0;
-    mGameName = (char*)cBXString_EmptyString_94D0;
-    mChallengeMessage = (char*)cBXString_EmptyString_94D0;
-    mHostName = (char*)cBXString_EmptyString_94D0;
-    mOppoName = (char*)cBXString_EmptyString_94D0;
-    mOpponent = (char*)cBXString_EmptyString_94D0;
-    mAuth = (char*)cBXString_EmptyString_94D0;
+    mPersona.Str = (char*)cBXString_EmptyString_94D0;
+    mRoomName.Str = (char*)cBXString_EmptyString_94D0;
+    mGameName.Str = (char*)cBXString_EmptyString_94D0;
+    mChallengeMessage.Str = (char*)cBXString_EmptyString_94D0;
+    mHostName.Str = (char*)cBXString_EmptyString_94D0;
+    mOppoName.Str = (char*)cBXString_EmptyString_94D0;
+    mOpponent.Str = (char*)cBXString_EmptyString_94D0;
+    mAuth.Str = (char*)cBXString_EmptyString_94D0;
     cBXString_cBXString2(&mServerName, str_ps2ssx04_ea_com);
     // the inlined std::list constructor: a circular list of just its head node ("StlBlock")
     tLobbyEventList* lst = &mEventList;
@@ -309,28 +309,31 @@ extern "C" void tLobbyEventList_clear(void* self);
 extern "C" void LobbyMan_disconnect(LobbyMan* self);
 void operator_delete(int*);
 
-static inline void dtorSub_9628(char* sub)
+// The four match strings mGameName..mOppoName, destroyed from one base address (retail's shape: an inlined destructor
+// of the four).
+static inline void destroyMatchStrings(cBXString* gameName)
 {
-    if (sub + 0x14 != 0) {
-        char* p = sub + 0x14 + 0x10;
-        while (sub + 0x14 != p) {
-            p -= 4;
-            cBXString__cBXString(p, 0);
-        }
-    }
-    cBXString__cBXString(sub + 0x10, 2);
-    cBXString__cBXString(sub + 0xC, 2);
-    cBXString__cBXString(sub + 0x8, 2);
-    cBXString__cBXString(sub + 0x4, 2);
-    cBXString__cBXString(sub, 2);
+    gameName[3].~cBXString();
+    gameName[2].~cBXString();
+    gameName[1].~cBXString();
+    gameName[0].~cBXString();
 }
 
-static inline void dtor4_9628(char* p)
+// tLobbyAccount's implicit destructor: the mNameOptions array (g++'s element loop, flags 0), then the strings.
+static inline void destroyAccount(tLobbyAccount* account)
 {
-    cBXString__cBXString(p + 0xC, 2);
-    cBXString__cBXString(p + 0x8, 2);
-    cBXString__cBXString(p + 0x4, 2);
-    cBXString__cBXString(p, 2);
+    if (&account->mNameOptions[0] != 0) {
+        char** option = &account->mNameOptions[4];
+        while (&account->mNameOptions[0] != option) {
+            option--;
+            cBXString__cBXString(option, 0);
+        }
+    }
+    account->mParentMail.~cBXString();
+    account->mMail.~cBXString();
+    account->mConfirmPassword.~cBXString();
+    account->mPassword.~cBXString();
+    account->mName.~cBXString();
 }
 
 static inline void dtorList_9628(char* lst)
@@ -353,15 +356,15 @@ static inline void dtorList_9628(char* lst)
 extern "C" void LobbyMan__LobbyMan(LobbyMan* self_, int flags)
 {
     self_->disconnect();
-    dtorSub_9628((char*)&self_->mAccount);
-    dtorSub_9628((char*)&self_->mNewAccount);
+    destroyAccount(&self_->mAccount);
+    destroyAccount(&self_->mNewAccount);
     dtorList_9628((char*)&self_->mEventList);
-    cBXString__cBXString(&self_->mServerName, 2);
-    cBXString__cBXString(&self_->mAuth, 2);
-    cBXString__cBXString(&self_->mOpponent, 2);
-    dtor4_9628((char*)&self_->mGameName);
-    cBXString__cBXString(&self_->mRoomName, 2);
-    cBXString__cBXString(&self_->mPersona, 2);
+    self_->mServerName.~cBXString();
+    self_->mAuth.~cBXString();
+    self_->mOpponent.~cBXString();
+    destroyMatchStrings(&self_->mGameName);
+    self_->mRoomName.~cBXString();
+    self_->mPersona.~cBXString();
     if ((char*)&self_->mPersonas[0] != 0) {
         char* personaSlot = (char*)&self_->mPersonas[4];
         while ((char*)&self_->mPersonas[0] != personaSlot) {
@@ -369,8 +372,8 @@ extern "C" void LobbyMan__LobbyMan(LobbyMan* self_, int flags)
             cBXString__cBXString(personaSlot, 0);
         }
     }
-    cBXString__cBXString(&self_->mPassword, 2);
-    cBXString__cBXString(&self_->mUserName, 2);
+    self_->mPassword.~cBXString();
+    self_->mUserName.~cBXString();
     if (flags & 1)
         operator_delete((int*)self_);
 }
@@ -687,7 +690,7 @@ void LobbyMan::onchatmsg(LobbyApiMsgT* msg)
                 this->sendPrivateMessage((int)name, D_004807E8);
             } else if (((BuddyMan*)Mgr_9B10())->isBlockedByName((int)name) != 0) {
                 this->sendPrivateMessage((int)name, D_004A2F50);
-            } else if (*(int*)this == 22 && strcmp(mOpponent, name) == 0) {
+            } else if (*(int*)this == 22 && strcmp(mOpponent.Str, name) == 0) {
                 this->cancelChallenge(1, 1);
             } else {
                 ((BuddyMan*)Mgr_9B10())->addChallenge(name, locationId, gameMode, gameEvent, ranked != 0,
@@ -695,7 +698,7 @@ void LobbyMan::onchatmsg(LobbyApiMsgT* msg)
                                                       text, i, j, k, rank);
             }
         } else if (strcmp(cmd, str_lockChal) == 0) {
-            if (*(int*)this == 22 && strcmp(mOpponent, name) == 0) {
+            if (*(int*)this == 22 && strcmp(mOpponent.Str, name) == 0) {
                 this->sendHostChallenge(name);
             } else if (*(int*)this == 23) {
                 this->sendGuestChallenge(name);
@@ -712,7 +715,7 @@ void LobbyMan::onchatmsg(LobbyApiMsgT* msg)
         } else if (strcmp(cmd, str_abortChal) == 0) {
             if (((BuddyMan*)Mgr_9B10())->hasChallengeFrom(name) != 0)
                 ((BuddyMan*)Mgr_9B10())->declineChallenge(name);
-            int gone = strcasecmp(mOpponent, name) == 0;
+            int gone = strcasecmp(mOpponent.Str, name) == 0;
             int send = 0;
             if (*(int*)this == 0x18) {
                 if (gone) {
@@ -1497,8 +1500,8 @@ void LobbyMan::update()
                 if (timeout < LobbyMan_challengeCountdown - 1.0f)
                     LobbyMan_challengeCountdown = timeout;
                 if (isNeg_AC50(timeout)) {
-                    if (((BuddyMan*)Mgr_AC50())->hasChallengeFrom(mOpponent) != 0)
-                        ((BuddyMan*)Mgr_AC50())->declineChallenge(mOpponent);
+                    if (((BuddyMan*)Mgr_AC50())->hasChallengeFrom(mOpponent.Str) != 0)
+                        ((BuddyMan*)Mgr_AC50())->declineChallenge(mOpponent.Str);
                     int type = 274;
                     online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
                     post_AC50(((char*)this), event);
@@ -1689,7 +1692,7 @@ void LobbyMan::connect(int conn)
         LobbyApi_connect(mpLobbyApi, serverAddr, 11000, (void*)LobbyMan_LobbyFunctor_onlobbyconnect_invoke, ((char*)this));
     } else {
         *(int*)this = 2;
-        mpHostLookup = (void*)SocketLookup(mServerName, 0);
+        mpHostLookup = (void*)SocketLookup(mServerName.Str, 0);
     }
     int type = 200;
     online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
@@ -1857,11 +1860,11 @@ void LobbyMan::createAccount(tLobbyAccount* msg)
     sprintf(mf, str_pct_c, msg->mGender ? 'F' : 'M');
     sprintf(ver, str_pct_4dpct_02dpct_02d, msg->mBornYear, msg->mBornMonth, msg->mBornDay);
     buf[0] = 0;
-    cDirtysock_tag_TagFieldSetString(buf, 0x200, str_NAME, (const char*)msg->mName);
-    cDirtysock_tag_TagFieldSetString(buf, 0x200, str_PASS, (const char*)msg->mPassword);
+    cDirtysock_tag_TagFieldSetString(buf, 0x200, str_NAME, msg->mName.Str);
+    cDirtysock_tag_TagFieldSetString(buf, 0x200, str_PASS, msg->mPassword.Str);
     cDirtysock_tag_TagFieldSetString(buf, 0x200, str_SPAM, yn);
-    cDirtysock_tag_TagFieldSetString(buf, 0x200, str_MAIL, (const char*)msg->mMail);
-    const char* email = (const char*)msg->mParentMail;
+    cDirtysock_tag_TagFieldSetString(buf, 0x200, str_MAIL, msg->mMail.Str);
+    const char* email = msg->mParentMail.Str;
     // PORT: string length read from the header before the characters.
     if (*(int*)((int)email - 8) != 0)
         cDirtysock_tag_TagFieldSetString(buf, 0x200, str_PMAIL, email);
@@ -2051,17 +2054,17 @@ void LobbyMan::editAccount(tLobbyAccount* msg)
     char buf[0x200];
     char spamText[16];
     buf[0] = 0;
-    cDirtysock_tag_TagFieldSetString(buf, 0x200, str_NAME, (const char*)mUserName);
+    cDirtysock_tag_TagFieldSetString(buf, 0x200, str_NAME, mUserName.Str);
     if (msg->mChangePassword != 0) {
-        cDirtysock_tag_TagFieldSetString(buf, 0x200, str_PASS, (const char*)mPassword);
-        cDirtysock_tag_TagFieldSetString(buf, 0x200, str_CHNG, (const char*)msg->mPassword);
+        cDirtysock_tag_TagFieldSetString(buf, 0x200, str_PASS, mPassword.Str);
+        cDirtysock_tag_TagFieldSetString(buf, 0x200, str_CHNG, msg->mPassword.Str);
     }
     if (msg->mChangeSpam != 0) {
         sprintf(spamText, str_pct_cpct_c, msg->mSpam[0] ? 'Y' : 'N', msg->mSpam[1] ? 'Y' : 'N');
         cDirtysock_tag_TagFieldSetString(buf, 0x200, str_SPAM, spamText);
     }
     if (msg->mChangeMail != 0) {
-        cDirtysock_tag_TagFieldSetString(buf, 0x200, str_MAIL, (const char*)msg->mMail);
+        cDirtysock_tag_TagFieldSetString(buf, 0x200, str_MAIL, msg->mMail.Str);
     }
     // PORT: function pointer passed through LobbyMan_sendRequest's int parameter.
     sendRequest(5, 'edit', buf, (int)LobbyMan_LobbyFunctor_onaccountedited_invoke, 20.0f);
@@ -2434,8 +2437,8 @@ void LobbyMan::authenticate()
     int flags = 0;
     int caps = 0;
     buf[0] = 0;
-    cDirtysock_tag_TagFieldSetString(buf, 0x200, str_NAME, (const char*)mUserName);
-    cDirtysock_tag_TagFieldSetString(buf, 0x200, str_PASS, (const char*)mPassword);
+    cDirtysock_tag_TagFieldSetString(buf, 0x200, str_NAME, mUserName.Str);
+    cDirtysock_tag_TagFieldSetString(buf, 0x200, str_PASS, mPassword.Str);
     cDirtysock_tag_TagFieldSetNumber(buf, 0x200, str_TOS, 1);
     cDirtysock_tag_TagFieldSetString(buf, 0x200, str_MID, NetConnMAC());
     cDirtysock_tag_TagFieldSetString(buf, 0x200, str_PID, str_SSX_PS2_2004);
@@ -2801,7 +2804,7 @@ void LobbyMan::requestStats()
 {
     char buf[0x200];
     buf[0] = 0;
-    cDirtysock_tag_TagFieldSetString(buf, 0x200, str_PERS, (const char*)mPersona);
+    cDirtysock_tag_TagFieldSetString(buf, 0x200, str_PERS, mPersona.Str);
     // PORT: function pointer passed through LobbyMan_sendRequest's int parameter.
     sendRequest(27, 'onln', buf, (int)func_00268CC0, 20.0f);
 }
@@ -3383,7 +3386,7 @@ char* LobbyMan::getRoomName()
     if (mpLobbyApi == 0) {
         return 0;
     }
-    roomName = mRoomName;
+    roomName = mRoomName.Str;
     if (roomName != 0) {
         if (*roomName != 0) {
             return roomName;
@@ -3753,7 +3756,6 @@ extern char str_empty_i[];
 // PORT: TagFieldGetString really takes a 4th (default value) argument; the unit declares 3.
 extern "C" int cDirtysock_tag_TagFieldGetString4(const char* tag, char* buf, int size, const char* defval) __asm__("cDirtysock_tag_TagFieldGetString");
 extern "C" int cDirtysock_tag_TagFieldGetNumber(const char* tag, int defval);
-extern "C" void* cBXString_cBXString2(void* self, const char* s);
 extern "C" int BuddyMan_isLoggedIn(void* p);
 extern "C" void BuddyMan_connect(BuddyMan* self, void* self2, int idx, void* a, void* b, int c);
 
@@ -3828,7 +3830,7 @@ void LobbyMan::onNewsRetrieved(LobbyApiMsgT* msg)
             BuddyMan_mBuddyMan->miMsgTimeout = cDirtysock_tag_TagFieldGetNumber(
                 cDirtysock_tag_TagFieldFind(msg->mpTagText, str_BUDDYMSGTIMEOUT), 0xD2F00);
             // PORT: a pointer passed through BuddyMan_connect's int parameter.
-            BuddyMan_mBuddyMan->connect(host, port, mPersona, mPassword, (int)name);
+            BuddyMan_mBuddyMan->connect(host, port, mPersona.Str, mPassword.Str, (int)name);
         }
         online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(273);
         post_E138(((char*)this), event);
@@ -4052,7 +4054,7 @@ static inline sMsgListIterE6D0 sMsgListE6D0_insert(sMsgListIterE6D0 pos, void* c
 void LobbyMan::findPlayer(const char* name)
 {
     if (*(int*)this != 0) {
-        if (strcasecmp(mPersona, (void*)name) == 0) {
+        if (strcasecmp(mPersona.Str, (void*)name) == 0) {
             int type = 270;
             online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
             void* mp = event;
@@ -4887,7 +4889,7 @@ void LobbyMan::challengePlayer(const char* name, int matchType)
     sprintf(buf, str_pct_s_pct_d_pct_d_pct_d_pct_d_pct_d_pct_b, str_challenge, locationID, event, track, y, multipliers, powerUps, ai, pointIcons,
             cCommSystem_getSignature_F4C0(cCommSystem_mCommSystem),
             mStats.mWins, mStats.mGamesPlayed, mStats.mDisconnects, mStats.mRank);
-    LobbyMan_sendPrivateMessage_v(this, (int)mOpponent, buf);
+    LobbyMan_sendPrivateMessage_v(this, (int)mOpponent.Str, buf);
     *(int*)this = 22;
 }
 #endif
@@ -5111,7 +5113,7 @@ void LobbyMan::onchallengeresponse(LobbyApiMsgT* msg)
         }
     } else if (strcmp(buf, str_chal) == 0) {
         if (*(int*)this == 21)
-            this->sendLockChallenge((int)mOpponent, 0x18);
+            this->sendLockChallenge((int)mOpponent.Str, 0x18);
     } else if (strcmp(buf, str_idle) == 0) {
     } else if (strcmp(buf, str_play) == 0) {
         if (*(int*)this == 21) {
@@ -5278,7 +5280,7 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_sendAbortChallenge__FPv);
  */
 void* LobbyMan::sendAbortChallenge()
 {
-    return sendPrivateMessage((int)mOpponent, (void*)str_abortChal_b);
+    return sendPrivateMessage((int)mOpponent.Str, (void*)str_abortChal_b);
 }
 #endif
 
@@ -5986,7 +5988,7 @@ extern "C" void BuddyMan_createInstance(void)
     BuddyMan* buddyMan = (BuddyMan*)((char*)operator new(0xF0, str_BuddyMan, 0x20000000, 0));
     buddyMan->miPort = -1;
     buddyMan->miMsgTimeout = 0x15180;
-    buddyMan->mResource = (char*)cBXString_EmptyString;
+    buddyMan->mResource.Str = (char*)cBXString_EmptyString;
     buddyMan->mMessagesStart = 0;
     buddyMan->mMessagesFinish = 0;
     buddyMan->mMessagesEnd = 0;
@@ -6201,7 +6203,7 @@ void BuddyMan::reconnect()
     if (idx >= 0) {
         bool ok = !*(bool*)&mState;
         if (ok) {
-            connect(this, idx, (char*)&mUserName, (char*)&mPassword, (int)mResource);
+            connect(this, idx, (char*)&mUserName, (char*)&mPassword, (int)mResource.Str);
         }
     }
 }
@@ -6962,7 +6964,7 @@ struct sTagsUnkReq20D8 {
 int BuddyMan::addRosterEntry(char* name, int kind, int* err, char* other)
 {
     sTagsUnkReq20D8 rec;
-    if (strcasecmp(LobbyMan_mLobbyMan->mPersona, name) == 0) {
+    if (strcasecmp(LobbyMan_mLobbyMan->mPersona.Str, name) == 0) {
         *err = 3;
         return 0;
     }
@@ -6977,7 +6979,7 @@ int BuddyMan::addRosterEntry(char* name, int kind, int* err, char* other)
         extraFlagged = 1;
     }
     strcpy(rec.name, name);
-    strcpy(rec.resource, mResource);
+    strcpy(rec.resource, mResource.Str);
     rec.group[0] = 0;
     switch (kind) {
     case 0:
@@ -7426,7 +7428,7 @@ void BuddyMan::setPresence(int presenceState, int locationId, int detail1, int d
         return;
     char buf[80];
     buf[0] = 0;
-    cDirtysock_tag_TagFieldSetString(buf, 80, str_S, (const char*)mResource);
+    cDirtysock_tag_TagFieldSetString(buf, 80, str_S, mResource.Str);
     cDirtysock_tag_TagFieldSetNumber(buf, 80, str_SSXID, 3);
     cDirtysock_tag_TagFieldSetNumber(buf, 80, str_LOCID_b, locationId);
     if (detail1 != 0)
@@ -7442,7 +7444,7 @@ void BuddyMan::setPresence(int presenceState, int locationId, int detail1, int d
     BuddyApi_clearPresenceTexts(mpBuddyApi);
     BuddyApi_setProductText(mpBuddyApi, buf);
     BuddyApi_setStatusText(mpBuddyApi, str_is_playing_SSX_3, str_en);
-    const char* name = (const char*)mResource;
+    const char* name = mResource.Str;
     BuddyApi_setPresence(mpBuddyApi, name, checkPresenceState(presenceState), 2000);
 }
 #endif
@@ -7602,7 +7604,6 @@ INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_addChallenge);
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* cBXString_cBXString2(void* self, const char* s);
 extern "C" int BuddyMan_addRosterEntry(BuddyMan* self, char* name, int kind, int* err, char* other);
 int BuddyMan_isBlocked_2(void* self, int a1) __asm__("BuddyMan_isBlocked__FPv");
 extern "C" int BuddyMan_isTempEntry(BuddyMan* self, int a1);
@@ -7708,7 +7709,7 @@ void BuddyMan::addChallenge(char* name, int locationId, int gameMode, int gameEv
                             int powerUps, int numberAI, int pointIcons, char* messageText, int statField2,
                             int statTotal, int statField6, int rank)
 {
-    if (strcasecmp(LobbyMan_mLobbyMan->mPersona, name) == 0)
+    if (strcasecmp(LobbyMan_mLobbyMan->mPersona.Str, name) == 0)
         return;
     while (hasChallengeFrom(name))
         declineChallenge(name);
@@ -8115,7 +8116,7 @@ bool BuddyMan::isInSameGame(int idx)
     char buf[16];
     cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(rosterEntry + 0x54, str_S), buf, 0x10,
                                       str_empty_i);
-    return strcmp(mResource, buf) == 0;
+    return strcmp(mResource.Str, buf) == 0;
 }
 #endif
 
@@ -8738,7 +8739,7 @@ extern "C" void cGameConnMan_update(int* self)
             }
             cBE_getInterface_Fv(SSXApp->BE, 7);
             cSetupMan_createInstance(self[1], self[2], cBENetworkInterface_networkOpt.bIsRankedGame);
-            cSetupMan_sendRank_2(cSetupMan_mSetupMan, ((int)LobbyMan_mLobbyMan->mChallengeMessage));
+            cSetupMan_sendRank_2(cSetupMan_mSetupMan, ((int)LobbyMan_mLobbyMan->mChallengeMessage.Str));
             self[0] = 2;
             return;
         }
@@ -8774,7 +8775,7 @@ extern "C" void cGameConnMan_update(int* self)
             cSetupMan_destroyInstance();
             LobbyMan_mLobbyMan->disconnect();
             cRealFE_mStartState = 52;
-            ((BuddyMan*)Mgr_263CF0())->setPresence(1, 9, ((int)LobbyMan_mLobbyMan->mOpponent), 0, 0);
+            ((BuddyMan*)Mgr_263CF0())->setPresence(1, 9, ((int)LobbyMan_mLobbyMan->mOpponent.Str), 0, 0);
             void* bi7 = cBE_getInterface_Fv(SSXApp->BE, 7);
             cBEInterface* bi1 = cBE_getInterface_Fv(SSXApp->BE, 1);
             cBENewPlayerInterface_setRiderCharID(bi1, 0, cBENetworkInterface_networkOpt.MyCharacterID);
@@ -9088,8 +9089,8 @@ void cSetupMan::update()
             case 0xF8:
             case 250: {
                 self->mState = 11;
-                if (((BuddyMan*)Mgr_42B8())->hasChallengeFrom(LobbyMan_mLobbyMan->mOpponent) != 0)
-                    ((BuddyMan*)Mgr_42B8())->declineChallenge(LobbyMan_mLobbyMan->mOpponent);
+                if (((BuddyMan*)Mgr_42B8())->hasChallengeFrom(LobbyMan_mLobbyMan->mOpponent.Str) != 0)
+                    ((BuddyMan*)Mgr_42B8())->declineChallenge(LobbyMan_mLobbyMan->mOpponent.Str);
                 LobbyMan_mLobbyMan->leaveGame(msg.type);
                 break;
             }
@@ -9103,8 +9104,8 @@ void cSetupMan::update()
             case 0xF8:
             case 250: {
                 self->mState = 11;
-                if (((BuddyMan*)Mgr_42B8())->hasChallengeFrom(LobbyMan_mLobbyMan->mOpponent) != 0)
-                    ((BuddyMan*)Mgr_42B8())->declineChallenge(LobbyMan_mLobbyMan->mOpponent);
+                if (((BuddyMan*)Mgr_42B8())->hasChallengeFrom(LobbyMan_mLobbyMan->mOpponent.Str) != 0)
+                    ((BuddyMan*)Mgr_42B8())->declineChallenge(LobbyMan_mLobbyMan->mOpponent.Str);
                 LobbyMan_mLobbyMan->leaveGame(msg.type);
                 break;
             }
@@ -9122,8 +9123,8 @@ void cSetupMan::update()
             case 0xF8:
             case 250: {
                 self->mState = 11;
-                if (((BuddyMan*)Mgr_42B8())->hasChallengeFrom(LobbyMan_mLobbyMan->mOpponent) != 0)
-                    ((BuddyMan*)Mgr_42B8())->declineChallenge(LobbyMan_mLobbyMan->mOpponent);
+                if (((BuddyMan*)Mgr_42B8())->hasChallengeFrom(LobbyMan_mLobbyMan->mOpponent.Str) != 0)
+                    ((BuddyMan*)Mgr_42B8())->declineChallenge(LobbyMan_mLobbyMan->mOpponent.Str);
                 LobbyMan_mLobbyMan->leaveGame(msg.type);
                 break;
             }
@@ -9141,8 +9142,8 @@ void cSetupMan::update()
             case 0xF8:
             case 250: {
                 self->mState = 11;
-                if (((BuddyMan*)Mgr_42B8())->hasChallengeFrom(LobbyMan_mLobbyMan->mOpponent) != 0)
-                    ((BuddyMan*)Mgr_42B8())->declineChallenge(LobbyMan_mLobbyMan->mOpponent);
+                if (((BuddyMan*)Mgr_42B8())->hasChallengeFrom(LobbyMan_mLobbyMan->mOpponent.Str) != 0)
+                    ((BuddyMan*)Mgr_42B8())->declineChallenge(LobbyMan_mLobbyMan->mOpponent.Str);
                 LobbyMan_mLobbyMan->leaveGame(msg.type);
                 break;
             }
@@ -12647,7 +12648,6 @@ online_Event* online::NetErrorEvent::clone() const
 INCLUDE_ASM("dirtysock/tagsunk", _$_Q26online9ChatEvent);
 #ifdef SKIP_ASM
 extern void* online_Event_vtbl[];
-extern "C" void cBXString__cBXString(void* self, int flags) __asm__("_$_9cBXString");
 void operator_delete(int*);
 
 extern "C" void online_ChatEvent__ChatEvent(online_ChatEvent* self, int flags)
@@ -12662,8 +12662,8 @@ extern "C" void online_ChatEvent__ChatEvent(online_ChatEvent* self, int flags)
  */
 extern "C" void online_ChatEvent__ChatEvent(online_ChatEvent* self, int flags)
 {
-    cBXString__cBXString(&self->mText, 2);
-    cBXString__cBXString(&self->mSender, 2);
+    self->mText.~cBXString();
+    self->mSender.~cBXString();
     VPTR_OF(online_Event, self) = online_Event_vtbl;
     if (flags & 1) {
         operator_delete((int*)self);
@@ -12694,7 +12694,6 @@ online_Event* online::ChatEvent::clone() const
 INCLUDE_ASM("dirtysock/tagsunk", _$_Q26online9NewsEvent);
 #ifdef SKIP_ASM
 extern void* online_Event_vtbl[];
-extern "C" void cBXString__cBXString(void* self, int flags) __asm__("_$_9cBXString");
 void operator_delete(int*);
 
 extern "C" void online_NewsEvent__NewsEvent(online_NewsEvent* self, int flags)
@@ -12709,7 +12708,7 @@ extern "C" void online_NewsEvent__NewsEvent(online_NewsEvent* self, int flags)
  */
 extern "C" void online_NewsEvent__NewsEvent(online_NewsEvent* self, int flags)
 {
-    cBXString__cBXString(&self->mText, 2);
+    self->mText.~cBXString();
     VPTR_OF(online_Event, self) = online_Event_vtbl;
     if (flags & 1) {
         operator_delete((int*)self);
@@ -12762,7 +12761,6 @@ online_Event* online::AcctTooYoungEvent::clone() const
 INCLUDE_ASM("dirtysock/tagsunk", _$_Q26online15AcctLockedEvent);
 #ifdef SKIP_ASM
 extern void* online_Event_vtbl[];
-extern "C" void cBXString__cBXString(void* self, int flags) __asm__("_$_9cBXString");
 void operator_delete(int*);
 
 extern "C" void online_AcctLockedEvent__AcctLockedEvent(online_AcctLockedEvent* self, int flags)
@@ -12780,8 +12778,8 @@ extern "C" void online_AcctLockedEvent__AcctLockedEvent(online_AcctLockedEvent* 
  */
 extern "C" void online_AcctLockedEvent__AcctLockedEvent(online_AcctLockedEvent* self, int flags)
 {
-    cBXString__cBXString(&self->mIntro, 2);
-    cBXString__cBXString(&self->mDate, 2);
+    self->mIntro.~cBXString();
+    self->mDate.~cBXString();
     VPTR_OF(online_Event, self) = online_Event_vtbl;
     if (flags & 1) {
         operator_delete((int*)self);
@@ -12859,7 +12857,6 @@ extern "C" void* func_002683F0(void* self)
 INCLUDE_ASM("dirtysock/tagsunk", _$_Q26online15FindPlayerEvent);
 #ifdef SKIP_ASM
 extern void* online_Event_vtbl[];
-extern "C" void cBXString__cBXString(void* self, int flags) __asm__("_$_9cBXString");
 void operator_delete(int*);
 
 extern "C" void online_FindPlayerEvent__FindPlayerEvent(online_FindPlayerEvent* self, int flags)
@@ -12874,8 +12871,8 @@ extern "C" void online_FindPlayerEvent__FindPlayerEvent(online_FindPlayerEvent* 
  */
 extern "C" void online_FindPlayerEvent__FindPlayerEvent(online_FindPlayerEvent* self, int flags)
 {
-    cBXString__cBXString(&self->mRoom, 2);
-    cBXString__cBXString(&self->mName, 2);
+    self->mRoom.~cBXString();
+    self->mName.~cBXString();
     VPTR_OF(online_Event, self) = online_Event_vtbl;
     if (flags & 1) {
         operator_delete((int*)self);
@@ -12905,7 +12902,6 @@ online_Event* online::FindPlayerEvent::clone() const
 INCLUDE_ASM("dirtysock/tagsunk", _$_Q26online9PingEvent);
 #ifdef SKIP_ASM
 extern void* online_Event_vtbl[];
-extern "C" void cBXString__cBXString(void* self, int flags) __asm__("_$_9cBXString");
 void operator_delete(int*);
 
 extern "C" void online_PingEvent__PingEvent(online_PingEvent* self, int flags)
@@ -12920,7 +12916,7 @@ extern "C" void online_PingEvent__PingEvent(online_PingEvent* self, int flags)
  */
 extern "C" void online_PingEvent__PingEvent(online_PingEvent* self, int flags)
 {
-    cBXString__cBXString(&self->mName, 2);
+    self->mName.~cBXString();
     VPTR_OF(online_Event, self) = online_Event_vtbl;
     if (flags & 1) {
         operator_delete((int*)self);

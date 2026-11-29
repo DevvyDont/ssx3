@@ -56,9 +56,9 @@ extern "C" cSSXApp* cSSXApp_cSSXApp(cSSXApp* self)
 {
     cAppMan_cAppMan((self));
     self->mVtbl = cSSXApp_vtbl;
-    self->UserName = cBXString_EmptyString;
-    self->Password = cBXString_EmptyString;
-    self->CommandLineTrack = cBXString_EmptyString;
+    self->UserName.Str = cBXString_EmptyString;
+    self->Password.Str = cBXString_EmptyString;
+    self->CommandLineTrack.Str = cBXString_EmptyString;
     self->mAudioBigFile = 0;
     self->mMusicBigFile = 0;
     self->mMusic2BigFile = 0;
