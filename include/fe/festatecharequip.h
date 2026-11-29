@@ -172,6 +172,7 @@ struct cFEStateCharEquip : public cFEState {
     virtual void onCreateScreen() __asm__("cFEStateCharEquip_onCreateScreen");
     virtual void onDestroyScreen() __asm__("cFEStateCharEquip_onDestroyScreen");
     virtual void onUpdate() __asm__("cFEStateCharEquip_onUpdate");
+    virtual void onWidgetCreate(cUIThing* pWidget) __asm__("cFEStateCharEquip_onWidgetCreate");
     virtual void onWidgetEvent(cUIThing* w, unsigned int ev) __asm__("cFEStateCharEquip_onWidgetEvent");
     virtual bool onInputBegin(cUIInput* in) __asm__("cFEStateCharEquip_onInputBegin");
     virtual void onPopupEvent(cUIState* widget, unsigned int msg) __asm__("cFEStateCharEquip_onPopupEvent");

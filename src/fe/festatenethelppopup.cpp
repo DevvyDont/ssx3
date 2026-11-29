@@ -7,6 +7,8 @@
 #include "ui/uithing.h"
 #include "fe/debuglobbymenus.h"
 #include "fe/festatenethelppopup.h"
+#include "ui/uitext.h"
+#include "ui/uiicon.h"
 #include "main/ssxapp.h"
 
 //100%
@@ -246,42 +248,7 @@ void cFEStateNetHelpPopup::createAndSetDescriptionString()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_onGainTransition);
 #ifdef SKIP_ASM
-struct cUIText;
-void cUIText_setAsciiString(cUIText* text, const char* str);
-void cUIText_setUnicodeStringByID(cUIText* text, int id);
-extern "C" void cFEStateNetHelpPopup_createAndSetDescriptionString(cFEStateNetHelpPopup* self);
 extern char str_empty_d[];
-
-struct sVEnt_1DA238 { short delta; short index; void (*fn)(void*, int); };
-
-struct sWidget_1DA238 {
-    char pad00[8];
-    sVEnt_1DA238* vt;
-    char pad0C[0x38];
-    t3Vector pos;
-};
-
-struct sNetHelp_1DA238 {
-    char pad00[0x48];
-    int state;                  // 0x48
-    char pad4C[8];
-    int title;                  // 0x54
-    int c[3];                   // 0x58
-    int muiBottomText;                    // 0x64
-    int a[7];                   // 0x68
-    int b[7];                   // 0x84
-    char padA0[8];
-    sWidget_1DA238* wA8;        // 0xA8
-    sWidget_1DA238* wAC;        // 0xAC
-    sWidget_1DA238* wB0;        // 0xB0
-    sWidget_1DA238* rows[7];    // 0xB4
-    sWidget_1DA238* icons[9];   // 0xD0
-};
-
-static inline void show_1DA238(sWidget_1DA238* w, int on)
-{
-    w->vt[9].fn(vthis(w, w->vt[9]), on);
-}
 
 /**
  * Fills the help popup on its first transition: title, body, bottom note and one row per option with its
@@ -289,50 +256,50 @@ static inline void show_1DA238(sWidget_1DA238* w, int on)
  *
  * Rows past the option count are hidden; each shown row's icon is moved down 22 units per row. A missing
  * string
- * ID leaves the text empty; the body is built by cFEStateNetHelpPopup_createAndSetDescriptionString().
+ * ID leaves the text empty; the body is built by createAndSetDescriptionString().
  *
  * @param bFirstTime  nonzero on the first transition
- * @return 1
+ * @return true
  */
-extern "C" int cFEStateNetHelpPopup_onGainTransition(sNetHelp_1DA238* self, int bFirstTime)
+bool cFEStateNetHelpPopup::onGainTransition(int bFirstTime)
 {
     if (bFirstTime) {
-        if (self->title) {
-            cUIText_setUnicodeStringByID((cUIText*)self->wA8, self->title);
+        if (muiScreenName) {
+            mpScreenName->setUnicodeStringByID(muiScreenName);
         } else {
-            cUIText_setAsciiString((cUIText*)self->wA8, str_empty_d);
+            mpScreenName->setAsciiString(str_empty_d);
         }
-        if (self->c[0]) {
-            ((cFEStateNetHelpPopup*)self)->createAndSetDescriptionString();
+        if (muiDescription[0]) {
+            createAndSetDescriptionString();
         } else {
-            cUIText_setAsciiString((cUIText*)self->wAC, str_empty_d);
+            mpDescription->setAsciiString(str_empty_d);
         }
-        if (self->muiBottomText) {
-            cUIText_setUnicodeStringByID((cUIText*)self->wB0, self->muiBottomText);
+        if (muiBottomText) {
+            mpBottom->setUnicodeStringByID(muiBottomText);
         } else {
-            cUIText_setAsciiString((cUIText*)self->wB0, str_empty_d);
+            mpBottom->setAsciiString(str_empty_d);
         }
         for (int j = 0; j < 9; j++) {
-            show_1DA238(self->icons[j], 0);
+            mpObject[j]->setVisible(0);
         }
         for (int i = 0; i < 7; i++) {
-            if (i < self->state) {
-                show_1DA238(self->rows[i], 1);
-                show_1DA238(self->icons[self->b[i]], 1);
-                t3Vector objectPos = self->icons[self->b[i]]->pos;
+            if (i < miNumOptions) {
+                mpOptions[i]->setVisible(1);
+                mpObject[meObject[i]]->setVisible(1);
+                t3Vector objectPos = mpObject[meObject[i]]->mPosition;
                 objectPos.y += (float)i * 22.0f;
-                self->icons[self->b[i]]->pos = objectPos;
-                if (self->a[i]) {
-                    cUIText_setUnicodeStringByID((cUIText*)self->rows[i], self->a[i]);
+                mpObject[meObject[i]]->mPosition = objectPos;
+                if (muiOptions[i]) {
+                    mpOptions[i]->setUnicodeStringByID(muiOptions[i]);
                 } else {
-                    cUIText_setAsciiString((cUIText*)self->rows[i], str_empty_d);
+                    mpOptions[i]->setAsciiString(str_empty_d);
                 }
             } else {
-                show_1DA238(self->rows[i], 0);
+                mpOptions[i]->setVisible(0);
             }
         }
     }
-    return 1;
+    return true;
 }
 #endif
 

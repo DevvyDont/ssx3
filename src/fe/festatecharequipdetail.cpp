@@ -440,21 +440,10 @@ int GetHashValue32(char* str);
 
 extern const int kBolt_None_eate __asm__("kBolt_None");
 
-extern "C" void cFEStateCharEquip_updateHeading_eate(void* self, int id) __asm__("cFEStateCharEquip_updateHeading");
-
-extern "C" void cFEStateCharEquip_drawInventoryRow_eate(void* self, int idx) __asm__("cFEStateCharEquip_drawInventoryRow");
-
-extern "C" void cFEStateCharEquip_drawStoreRow_eate(void* self, int idx) __asm__("cFEStateCharEquip_drawStoreRow");
-
-extern "C" void cFEStateCharEquip_updateBankWidget_eate(void* self) __asm__("cFEStateCharEquip_updateBankWidget");
-
 extern char str_kT_CMNBuyGear[];
 
 extern char str_kT_CMNEquipGear[];
 
-extern "C" void cUIText_setAsciiString_eate(void* t, const char* s) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
-extern "C" void cUIText_setUnicodeStringByID_eate(void* t, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
-extern "C" void cUIMenu_setScrollableMenu_FE(void* w, unsigned char v) __asm__("cUIMenu_setScrollableMenu");
 extern char* D_00441218[];
 extern char* D_00441230[];
 extern char str_helptext[];
@@ -478,44 +467,17 @@ extern char str_bolt01[];
 extern char str_overbar[];
 extern char str_points[];
 
-static inline void hide_FE(void* w)
+// Hides a row widget (cUIThing::setVisible(0), slot 9) by hand: as a real virtual call in the row loop below, g++
+// keeps the rows' addresses differently (loop induction variables) from retail.
+static inline void hideRow_FE(cUIThing* row)
 {
-    sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)VPTR_OF(cListNode, w);
-    vt[9].fn(vthis(w, vt[9]), 0);
+    sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)VPTR_OF(cListNode, row);
+    vt[9].fn(vthis(row, vt[9]), 0);
 }
 
-struct sCharEquip_FE {
-    char pad0[0x48];
-    void* mpTitleText;
-    void* mpHelpText;
-    void* mpButtonHelpText;
-    void* mpButtonHelpIcon;
-    void* mpHeading;
-    void* mpMenu;
-    void* f60;
-    void* f64;
-    void* f68;
-    void* f6C;
-    void* f70;
-    void* f74;
-    void* f78;
-    void* f7C;
-    void* f80;
-    void* f84;
-    void* f88;
-    void* f8C[6];
-    void* fA4[6];
-    char padBC[0xC8 - 0xBC];
-    int mEquipMode;
-    char padCC[0x958 - 0xCC];
-    int mNumItems;
-    char pad95C[0xAE4 - 0x95C];
-    int mCanSwitchMode;
-};
-
-static inline bool isC8_FE(sCharEquip_FE* s)
+static inline bool inStore_FE(cFEStateCharEquip* state)
 {
-    return s->mEquipMode == 1;
+    return state->mEquipMode == 1;
 }
 
 /**
@@ -528,102 +490,102 @@ static inline bool isC8_FE(sCharEquip_FE* s)
  * store mode, and the points and preview widgets start hidden. Rows "1"-"6" (misc data 0-5) and
  * "check1"-"check6" are filled from the item list or hidden past its end.
  *
- * @param w  the widget just created (its hash name is at +0x38)
+ * @param pWidget  the widget just created
  */
-extern "C" void cFEStateCharEquip_onWidgetCreate(sCharEquip_FE* self, cUIThing* w)
+void cFEStateCharEquip::onWidgetCreate(cUIThing* pWidget)
 {
-    int id = w->mHashName;
+    int id = pWidget->mHashName;
     if (id == GetHashValue32(str_title_equip_character)) {
-        self->mpTitleText = ((void*)w);
-        if (isC8_FE(self)) {
-            cUIText_setUnicodeStringByID_eate(self->mpTitleText, GetHashValue32(str_kT_CMNBuyGear));
+        mpTitleText = (cUIText*)pWidget;
+        if (inStore_FE(this)) {
+            mpTitleText->setUnicodeStringByID(GetHashValue32(str_kT_CMNBuyGear));
         } else {
-            cUIText_setUnicodeStringByID_eate(self->mpTitleText, GetHashValue32(str_kT_CMNEquipGear));
+            mpTitleText->setUnicodeStringByID(GetHashValue32(str_kT_CMNEquipGear));
         }
     } else if (id == GetHashValue32(str_helptext)) {
-        self->mpHelpText = ((void*)w);
-        hide_FE(self->mpHelpText);
+        mpHelpText = (cUIText*)pWidget;
+        mpHelpText->setVisible(0);
     } else if (id == GetHashValue32(str_btext5)) {
-        self->mpButtonHelpText = ((void*)w);
-        if (self->mCanSwitchMode == 0) {
-            hide_FE(self->mpButtonHelpText);
+        mpButtonHelpText = (cUIText*)pWidget;
+        if (mCanSwitchMode == 0) {
+            mpButtonHelpText->setVisible(0);
         } else {
-            if (isC8_FE(self)) {
-                cUIText_setUnicodeStringByID_eate(self->mpButtonHelpText, GetHashValue32(str_kT_CMNEquipGear));
+            if (inStore_FE(this)) {
+                mpButtonHelpText->setUnicodeStringByID(GetHashValue32(str_kT_CMNEquipGear));
             } else {
-                cUIText_setUnicodeStringByID_eate(self->mpButtonHelpText, GetHashValue32(str_kT_CMNBuyGear));
+                mpButtonHelpText->setUnicodeStringByID(GetHashValue32(str_kT_CMNBuyGear));
             }
         }
     } else if (id == GetHashValue32(str_ps2sq) || id == GetHashValue32(str_xby) || id == GetHashValue32(str_ngcy)) {
-        self->mpButtonHelpIcon = ((void*)w);
-        if (self->mCanSwitchMode == 0) {
-            hide_FE(self->mpButtonHelpIcon);
+        mpButtonHelpIcon = (cUIIcon*)pWidget;
+        if (mCanSwitchMode == 0) {
+            mpButtonHelpIcon->setVisible(0);
         }
     } else if (id == GetHashValue32(str_heading)) {
-        self->mpHeading = ((void*)w);
-        cFEStateCharEquip_updateHeading_eate(self, kBolt_None_eate);
+        mpHeading = (cUIText*)pWidget;
+        updateHeading(kBolt_None_eate);
     } else if (id == GetHashValue32(str_MnuGroups)) {
-        self->mpMenu = ((void*)w);
-        cUIMenu_setScrollableMenu_FE(self->mpMenu, self->mNumItems);
+        mpMenu = (cUIMenu*)pWidget;
+        mpMenu->setScrollableMenu(mNumItems);
     } else if (id == GetHashValue32(str_buytotals)) {
-        self->f60 = ((void*)w);
-        if (!isC8_FE(self)) {
-            hide_FE(self->f60);
+        mpMoneyGroup = pWidget;
+        if (!inStore_FE(this)) {
+            mpMoneyGroup->setVisible(0);
         }
     } else if (id == GetHashValue32(str_1right)) {
-        self->f64 = ((void*)w);
-        cFEStateCharEquip_updateBankWidget_eate(self);
+        mpBank = (cUIText*)pWidget;
+        updateBankWidget();
     } else if (id == GetHashValue32(str_2right)) {
-        self->f68 = ((void*)w);
-        cUIText_setAsciiString_eate(self->f68, str_empty_d);
+        mpCost = (cUIText*)pWidget;
+        mpCost->setAsciiString(str_empty_d);
     } else if (id == GetHashValue32(str_bolt01)) {
-        self->f84 = ((void*)w);
+        mpSmallBoltIcon = (cUIIcon*)pWidget;
     } else if (id == GetHashValue32(str_barandpoints)) {
-        self->f6C = ((void*)w);
-        hide_FE(self->f6C);
+        mpPointsGroup = pWidget;
+        mpPointsGroup->setVisible(0);
     } else if (id == GetHashValue32(str_overbar)) {
-        self->f70 = ((void*)w);
-        hide_FE(self->f70);
+        mpPointsBar = pWidget;
+        mpPointsBar->setVisible(0);
     } else if (id == GetHashValue32(str_overbar2)) {
-        self->f74 = ((void*)w);
-        hide_FE(self->f74);
+        mpPointsEquipBar = pWidget;
+        mpPointsEquipBar->setVisible(0);
     } else if (id == GetHashValue32(str_equip_points)) {
-        self->f78 = ((void*)w);
+        mpPointsBarValue = (cUIText*)pWidget;
     } else if (id == GetHashValue32(str_equip_btm_left)) {
-        self->f80 = ((void*)w);
-        hide_FE(self->f80);
+        mpSmallIconPreviewGroup = pWidget;
+        mpSmallIconPreviewGroup->setVisible(0);
     } else if (id == GetHashValue32(str_points)) {
-        self->f7C = ((void*)w);
-        cUIText_setAsciiString_eate(self->f7C, str_empty_d);
+        mpPointsCost = (cUIText*)pWidget;
+        mpPointsCost->setAsciiString(str_empty_d);
     } else if (id == GetHashValue32(str_largeshape)) {
-        self->f88 = ((void*)w);
-        hide_FE(self->f88);
+        mpLargePreview = (cUIIcon*)pWidget;
+        mpLargePreview->setVisible(0);
     } else {
         for (int i = 0; i < 6; i++) {
             if (id == GetHashValue32(D_00441218[i])) {
-                self->f8C[i] = ((void*)w);
-                w->mMiscData = i;
-                if (i < self->mNumItems) {
-                    if (isC8_FE(self)) {
-                        cFEStateCharEquip_drawStoreRow_eate(self, i);
+                mpBoltNameWidgets[i] = (cUIText*)pWidget;
+                pWidget->mMiscData = i;
+                if (i < mNumItems) {
+                    if (inStore_FE(this)) {
+                        drawStoreRow(i);
                     } else {
-                        cFEStateCharEquip_drawInventoryRow_eate(self, i);
+                        drawInventoryRow(i);
                     }
                 } else {
-                    hide_FE(self->f8C[i]);
+                    hideRow_FE(mpBoltNameWidgets[i]);
                 }
                 return;
             }
             if (id == GetHashValue32(D_00441230[i])) {
-                self->fA4[i] = ((void*)w);
-                if (i < self->mNumItems) {
-                    if (isC8_FE(self)) {
-                        cFEStateCharEquip_drawStoreRow_eate(self, i);
+                mpBoltCheckWidgets[i] = (cUIIcon*)pWidget;
+                if (i < mNumItems) {
+                    if (inStore_FE(this)) {
+                        drawStoreRow(i);
                     } else {
-                        cFEStateCharEquip_drawInventoryRow_eate(self, i);
+                        drawInventoryRow(i);
                     }
                 } else {
-                    hide_FE(self->fA4[i]);
+                    hideRow_FE(mpBoltCheckWidgets[i]);
                 }
                 return;
             }

@@ -26,6 +26,7 @@
 #include "ui/uiinput.h"
 #include "ui/uitextscroll.h"
 #include "ui/uiengine.h"
+#include "ui/uiicon.h"
 #include "ui/uiscreen.h"
 #include "fe/festaterewardsroom.h"
 #include "fe/festatepeakroom.h"
@@ -6644,7 +6645,6 @@ extern "C" void vibratePad(int idx, float x, float y)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_MESSAGECENTER_cOVState_MESSAGECENTER);
 #ifdef SKIP_ASM
-extern "C" int cUITextureBank_getElementByHashname(void* self, int hash);
 extern "C" bool isMessageFlagSet(int group);
 extern "C" void setMessageFlag(int a, int b);
 int GetHashValue32(char* str);
@@ -6688,17 +6688,17 @@ cOVState_MESSAGECENTER::cOVState_MESSAGECENTER(cUIEngine* engine, tOVStateEnum i
     {
         cUIEngine* eng = mpEngine;
         int nameHash = GetHashValue32(str_folder);
-        miFolderTex = cUITextureBank_getElementByHashname(&eng->mTextureBank, nameHash);
+        mpFolderElem = eng->mTextureBank.getElementByHashname(nameHash);
     }
     {
         cUIEngine* eng = mpEngine;
         int nameHash = GetHashValue32(str_minus_folder);
-        miMinusFolderTex = cUITextureBank_getElementByHashname(&eng->mTextureBank, nameHash);
+        mpMinusFolderElem = eng->mTextureBank.getElementByHashname(nameHash);
     }
     {
         cUIEngine* eng = mpEngine;
         int nameHash = GetHashValue32(str_questmark_b);
-        miQuestionMarkTex = cUITextureBank_getElementByHashname(&eng->mTextureBank, nameHash);
+        mpQuestionMarkElem = eng->mTextureBank.getElementByHashname(nameHash);
     }
     if (~cOVState_MESSAGECENTER_openRequest != 0) {
         if (isMessageFlagSet(7) != 0)
@@ -7486,8 +7486,6 @@ INCLUDE_ASM("fe/fepopupmisc", cOVState_MESSAGECENTER_fillRow);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-struct cUIText;
-void cUIText_setAsciiString(cUIText* text, const char* str);
 extern "C" int getMessageSenderName(int id);
 extern "C" void cOVState_MESSAGECENTER_setRowSubject(cOVState_MESSAGECENTER* self, int slot, int id, unsigned char sub);
 extern char str_plus[];
@@ -7516,54 +7514,17 @@ struct sEnt14_4C78 {
 };
 extern sEnt14_4C78 messageCenter_groupTable_4C78[] __asm__("messageCenter_groupTable");
 
-struct sVEntry_4C78 {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
-
-struct sObj_4C78 {
-    int f0;
-    int f4;
-    sVEntry_4C78* vt;   // 0x08
-    char padC[0xC];
-    int mMiscData;      // 0x18 (cUIThing's)
-    char pad1C[0x5C];
-    int mTextureID;     // 0x78 (cUIIcon's)
-    int mpTextureElem;  // 0x7C
-};
-
-struct sPopup_4C78 {
-    char pad0[0x9C];
-    sObj_4C78* mpUnreadMail[8];     // 0x9C (cOVState_MESSAGECENTER's names)
-    sObj_4C78* mpFAQIcon[8];        // 0xBC
-    sObj_4C78* mpFrom[8];           // 0xDC
-    sObj_4C78* mpSubject[8];        // 0xFC
-    sObj_4C78* mpNumber[8];         // 0x11C
-    char pad13C[0x28];
-    int miFolderTex;                // 0x164
-    int miMinusFolderTex;           // 0x168
-    int miQuestionMarkTex;          // 0x16C
-    char pad170[4];
-    int mScrollOffset;              // 0x174
-};
-
-static inline void setTexture_4C78(sObj_4C78* o, int elem, int textureId)
+static inline void setTexture_4C78(cUIIcon* icon, const cTextureElement* elem, int textureId)
 {
-    o->mTextureID = textureId;
-    o->mpTextureElem = elem;
-}
-
-static inline void show_4C78(sObj_4C78* o)
-{
-    o->vt[9].fn(vthis(o, o->vt[9]), 1);
+    icon->mTextureID = textureId;
+    icon->mpTextureElem = elem;
 }
 
 /**
  * Fills one row of the message center with a message.
  *
  * For a FAQ row (@p idx -1) hides the unread icon and shows the FAQ icon, textured (+0x7C) as a closed folder
- * (miFolderTex), an open folder (miMinusFolderTex, folder flag set) or a question mark (miQuestionMarkTex, not a
+ * (mpFolderElem), an open folder (mpMinusFolderElem, folder flag set) or a question mark (mpQuestionMarkElem, not a
  * folder's first message); for a queued message shows the unread icon while its read bit (+0xC8) is clear and hides the
  * FAQ icon. The number reads "+", "-" or " >" on folder rows, else "%d." with mScrollOffset + @p slot + 1. From gets
  * the sender's name (getMessageSenderName) and keeps @p id at +0x18. The subject is cOVState_MESSAGECENTER_setRowSubject's variant text for messages
@@ -7576,35 +7537,34 @@ static inline void show_4C78(sObj_4C78* o)
  */
 void cOVState_MESSAGECENTER::fillRow(int idx, int slot, int id, unsigned char sub)
 {
-    sPopup_4C78* self = (sPopup_4C78*)this;
     char buf[16];
     sEnt18_4C78* messageEntry = &messageCenter_messageTable_4C78[id];
     sEnt14_4C78* groupEntry = &messageCenter_groupTable_4C78[messageEntry->groupIndex];
-    char* messageList = (char*)getMessageList(self);
+    char* messageList = (char*)getMessageList(this);
     if (idx == -1) {
         if (groupEntry->isFolder != 0) {
             if (id == groupEntry->start) {
                 if (isMessageFlagSet(messageEntry->groupIndex) == 0)
-                    setTexture_4C78(self->mpFAQIcon[slot], self->miFolderTex, idx);
+                    setTexture_4C78((cUIIcon*)mpFAQIcon[slot], mpFolderElem, idx);
                 else
-                    setTexture_4C78(self->mpFAQIcon[slot], self->miMinusFolderTex, idx);
+                    setTexture_4C78((cUIIcon*)mpFAQIcon[slot], mpMinusFolderElem, idx);
             } else {
-                setTexture_4C78(self->mpFAQIcon[slot], self->miQuestionMarkTex, idx);
+                setTexture_4C78((cUIIcon*)mpFAQIcon[slot], mpQuestionMarkElem, idx);
             }
         }
-        ((cOVState_MESSAGECENTER*)self)->hideWidget((cUIThing*)self->mpUnreadMail[slot]);
-        ((cOVState_MESSAGECENTER*)self)->showWidget((cUIThing*)self->mpFAQIcon[slot]);
+        hideWidget(mpUnreadMail[slot]);
+        showWidget(mpFAQIcon[slot]);
     } else {
         int mask = 1 << idx;
         if (*(int*)(messageList + 0xC8) & mask) {
-            ((cOVState_MESSAGECENTER*)self)->hideWidget((cUIThing*)self->mpUnreadMail[slot]);
-            ((cOVState_MESSAGECENTER*)self)->hideWidget((cUIThing*)self->mpFAQIcon[slot]);
+            hideWidget(mpUnreadMail[slot]);
+            hideWidget(mpFAQIcon[slot]);
         } else {
-            ((cOVState_MESSAGECENTER*)self)->showWidget((cUIThing*)self->mpUnreadMail[slot]);
-            ((cOVState_MESSAGECENTER*)self)->hideWidget((cUIThing*)self->mpFAQIcon[slot]);
+            showWidget(mpUnreadMail[slot]);
+            hideWidget(mpFAQIcon[slot]);
         }
     }
-    if (self->mpNumber[slot] != 0) {
+    if (mpNumber[slot] != 0) {
         if (groupEntry->isFolder != 0) {
             if (id == groupEntry->start) {
                 if (isMessageFlagSet(messageEntry->groupIndex) == 0)
@@ -7615,21 +7575,21 @@ void cOVState_MESSAGECENTER::fillRow(int idx, int slot, int id, unsigned char su
                 sprintf(buf, str_sp_gt);
             }
         } else {
-            sprintf(buf, str_pct_d_d, self->mScrollOffset + slot + 1);
+            sprintf(buf, str_pct_d_d, mScrollOffset + slot + 1);
         }
-        cUIText_setAsciiString((cUIText*)self->mpNumber[slot], buf);
-        show_4C78(self->mpNumber[slot]);
+        mpNumber[slot]->setAsciiString(buf);
+        mpNumber[slot]->setVisible(1);
     }
-    if (self->mpFrom[slot] != 0) {
-        cUIText_setUnicodeStringByID((cUIText*)self->mpFrom[slot], getMessageSenderName(messageEntry->sender));
-        show_4C78(self->mpFrom[slot]);
-        self->mpFrom[slot]->mMiscData = id;
+    if (mpFrom[slot] != 0) {
+        mpFrom[slot]->setUnicodeStringByID(getMessageSenderName(messageEntry->sender));
+        mpFrom[slot]->setVisible(1);
+        mpFrom[slot]->mMiscData = id;
     }
     if (messageEntry->kind == 1) {
-        ((cOVState_MESSAGECENTER*)self)->setRowSubject(slot, id, sub);
-    } else if (self->mpSubject[slot] != 0) {
-        cUIText_setUnicodeStringByID((cUIText*)self->mpSubject[slot], messageEntry->subject);
-        show_4C78(self->mpSubject[slot]);
+        setRowSubject(slot, id, sub);
+    } else if (mpSubject[slot] != 0) {
+        mpSubject[slot]->setUnicodeStringByID(messageEntry->subject);
+        mpSubject[slot]->setVisible(1);
     }
 }
 #endif

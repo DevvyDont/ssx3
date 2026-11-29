@@ -33,8 +33,8 @@ struct cFEStatePeakRoom : public cFEState {
     cUIIcon* mpMedalsCheckMark[5];       // 0x0A8 [O]
     cUIIcon* mpMedalsCrossMark[5];       // 0x0BC [O]
     cUIText* mpHelpText;                 // 0x0D0 [O]
-    cTextureElement* mpCheckElem;        // 0x0D4 [O]
-    cTextureElement* mpNoCheckElem;      // 0x0D8 [O]
+    const cTextureElement* mpCheckElem;  // 0x0D4 [O]
+    const cTextureElement* mpNoCheckElem; // 0x0D8 [O]
     int mCharID;                         // 0x0DC [O]
     int mPeakNum;                        // 0x0E0 [O]
 
@@ -45,6 +45,7 @@ struct cFEStatePeakRoom : public cFEState {
     void updateMedalsList(int peak) __asm__("cFEStatePeakRoom_updateMedalsList");
     virtual ~cFEStatePeakRoom();   // g++'s own symbol _$_16cFEStatePeakRoom (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStatePeakRoom_onCreateScreen");
+    virtual void onWidgetCreate(cUIThing* pWidget) __asm__("cFEStatePeakRoom_onWidgetCreate");
     virtual void onWidgetEvent(cUIThing* item, unsigned int key) __asm__("cFEStatePeakRoom_onWidgetEvent");
     virtual int onWidgetMenu(cUIMenu* item, unsigned int key, unsigned int id) __asm__("cFEStatePeakRoom_onWidgetMenu");
     virtual void onGainFocus(cUIState*) __asm__("cFEStatePeakRoom_onGainFocus__FPv");

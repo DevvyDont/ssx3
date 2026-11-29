@@ -36,6 +36,7 @@
 #include "fe/ovstate.h"
 
 struct cListNode;
+struct cTextureElement;
 struct cUIEngine;
 struct cUIState;
 struct cUIScreen;
@@ -63,7 +64,7 @@ struct cOVState_MESSAGECENTER : public cOVState {
     cUIThing* mpUnreadMail[8];      // 0x09C [R] ctor zeroes 8; [U] onWidgetCreate (cOVState_MESSAGECENTER_onWidgetCreate): widgets "UnreadMail%d";
                                     //       cOVState_MESSAGECENTER_fillRows/cOVState_MESSAGECENTER_fillRow show/hide row i's
     cUIThing* mpFAQIcon[8];         // 0x0BC [R] zeroed; [U] widgets "FAQIcon%d"; cOVState_MESSAGECENTER_fillRow sets them to the folder /
-                                    //       minus-folder / question-mark texture (miFolderTex ...)
+                                    //       minus-folder / question-mark texture (mpFolderElem ...)
     cUIText* mpFrom[8];             // 0x0DC [R] zeroed; [U] widgets "From%d"; cOVState_MESSAGECENTER_fillRow cUIText_setUnicodeStringByID and
                                     //       stores the message id in the widget's word at 0x18
     cUIText* mpSubject[8];          // 0x0FC [R] zeroed; [U] widgets "Subject%d" (vt slot 27 called with 1 on creation);
@@ -84,9 +85,9 @@ struct cOVState_MESSAGECENTER : public cOVState {
                                     //       Collapse
     cUIThing* mpArrowUp;            // 0x15C [R] zeroed; [U] widget "arr_up"; cOVState_MESSAGECENTER_updateScrollArrows shows it when mScrollOffset != 0
     cUIThing* mpArrowDown;          // 0x160 [R] zeroed; [U] widget "arr_down"; cOVState_MESSAGECENTER_updateScrollArrows shows it while rows remain below
-    int miFolderTex;                // 0x164 [R] = cUITextureBank_getElementByHashname(mpEngine + 0x58, hash("folder")); [U] cOVState_MESSAGECENTER_fillRow
-    int miMinusFolderTex;           // 0x168 [R] = cUITextureBank_getElementByHashname(mpEngine + 0x58, hash("minus folder")); [U] cOVState_MESSAGECENTER_fillRow
-    int miQuestionMarkTex;          // 0x16C [R] = cUITextureBank_getElementByHashname(mpEngine + 0x58, hash("questmark")); [U] cOVState_MESSAGECENTER_fillRow
+    const cTextureElement* mpFolderElem;       // 0x164 [R] = the texture bank's "folder" element; [U] fillRow
+    const cTextureElement* mpMinusFolderElem;  // 0x168 [R] = the texture bank's "minus folder" element; [U] fillRow
+    const cTextureElement* mpQuestionMarkElem; // 0x16C [R] = the texture bank's "questmark" element; [U] fillRow
     int mbMessageDeleted;           // 0x170 [U] onWidgetEvent (cOVState_MESSAGECENTER_onWidgetEvent) event 7 stores 0, then 1 once cOVState_MESSAGECENTER_deleteMessage
                                     //       has removed the selected message (removeMessageAt); onWidgetMenu (cOVState_MESSAGECENTER_onWidgetMenu)
                                     //       event 8 returns it != 0; not set by the ctor (name is a guess from that use)
@@ -139,9 +140,9 @@ CHECK_OFFSET(cOVState_MESSAGECENTER, mpButtonCross, 0x154);
 CHECK_OFFSET(cOVState_MESSAGECENTER, mpButtonText1, 0x158);
 CHECK_OFFSET(cOVState_MESSAGECENTER, mpArrowUp, 0x15C);
 CHECK_OFFSET(cOVState_MESSAGECENTER, mpArrowDown, 0x160);
-CHECK_OFFSET(cOVState_MESSAGECENTER, miFolderTex, 0x164);
-CHECK_OFFSET(cOVState_MESSAGECENTER, miMinusFolderTex, 0x168);
-CHECK_OFFSET(cOVState_MESSAGECENTER, miQuestionMarkTex, 0x16C);
+CHECK_OFFSET(cOVState_MESSAGECENTER, mpFolderElem, 0x164);
+CHECK_OFFSET(cOVState_MESSAGECENTER, mpMinusFolderElem, 0x168);
+CHECK_OFFSET(cOVState_MESSAGECENTER, mpQuestionMarkElem, 0x16C);
 CHECK_OFFSET(cOVState_MESSAGECENTER, mbMessageDeleted, 0x170);
 CHECK_OFFSET(cOVState_MESSAGECENTER, mScrollOffset, 0x174);
 CHECK_OFFSET(cOVState_MESSAGECENTER, unk_178, 0x178);

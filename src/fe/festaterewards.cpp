@@ -2526,34 +2526,17 @@ INCLUDE_ASM("fe/festaterewards", cFEStatePreviewReward_updateTextureLoad);
 extern "C" bool cFEBoltFileManager_isFileLoaded(void* self, int bank, int i);
 extern "C" void cFEBoltFileManager_releaseFile(void* self, int bank, int i);
 
-struct sSelfK1D2198 {
-    char pad_0x0[0x48];
-    char* a48[3];   // 0x48
-    char* a54[3];   // 0x54
-    int f60;
-    int bank;       // 0x64
-    int f68;
-    int slot;       // 0x6C
-    int handle;     // 0x70
-    int kind;       // 0x74
-};
-struct sVEK1D2198 {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
-
 /**
  * Finishes the preview picture load: registers the picture with GrMan, picks the square, horizontal or vertical frame
  * by its shape and shows the picture there.
  *
- * Returns at once until cFEBoltFileManager_isFileLoaded() reports the slot in +0x6C (bank +0x64 of the FE file table) ready. Then takes
- * the first shape of the loaded file (cFEBoltFileManager_getFileDataValue): its width (+4) and height (+6) set the shape index +0x74 (1 when
- * wider, 2 when taller, 0 when square); SHAPE_name() copies its name and GrMan's virtual v46 (as the view declares it)
- * registers it, the handle going into +0x70. The file slot is released (cFEBoltFileManager_releaseFile) and set to -1. When the bitmap
- * (+0x48) and the frame (+0x54) for that shape both exist, the bitmap's mTextureID becomes the handle with
- * mpTextureElem 0 and the frame is shown (setVisible 1). Called by cFEStatePreviewReward_onUpdate while the slot is >=
- * 0.
+ * Returns at once until cFEBoltFileManager_isFileLoaded() reports the slot mTextureFileIndex (of mCharID's bank in the
+ * FE file table) ready. Then takes the first shape of the loaded file (cFEBoltFileManager_getFileDataValue): its width
+ * (+4) and height (+6) set mOrientation (1 when wider, 2 when taller, 0 when square); SHAPE_name() copies its name and
+ * GrMan->AddTexture() registers it, the handle going into mTextureID. The file slot is released
+ * (cFEBoltFileManager_releaseFile) and set to -1. When the bitmap (mpIcon) and the frame (mpGroup) for that shape both
+ * exist, the bitmap's mTextureID becomes the handle with mpTextureElem 0 and the frame is shown (setVisible 1). Called
+ * by cFEStatePreviewReward_onUpdate while the slot is >= 0.
  */
 void cFEStatePreviewReward::updateTextureLoad()
 {
@@ -2576,14 +2559,11 @@ void cFEStatePreviewReward::updateTextureLoad()
     mTextureID = GrMan->AddTexture((const SHAPE*)shapeHeader, (const char*)&ent, 0, 1, -1);
     cFEBoltFileManager_releaseFile(mgr, mCharID, mTextureFileIndex);
     mTextureFileIndex = -1;
-    sSelfK1D2198* previewState = (sSelfK1D2198*)this;
-    char* bitmapWidget = previewState->a48[previewState->kind];
-    if (bitmapWidget != 0 && previewState->a54[previewState->kind] != 0) {
-        *(int*)(bitmapWidget + 0x78) = previewState->handle;
-        *(int*)(bitmapWidget + 0x7C) = 0;
-        char* frameWidget = previewState->a54[previewState->kind];
-        sVEK1D2198* vt = *(sVEK1D2198**)(frameWidget + 8);
-        vt[9].fn(vthis(frameWidget, vt[9]), 1);
+    cUIIcon* bitmap = mpIcon[mOrientation];
+    if (bitmap != 0 && mpGroup[mOrientation] != 0) {
+        bitmap->mTextureID = mTextureID;
+        bitmap->mpTextureElem = 0;
+        mpGroup[mOrientation]->setVisible(1);
     }
 }
 #endif

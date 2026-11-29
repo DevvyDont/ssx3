@@ -362,8 +362,8 @@ struct cGameLoadState : public cUIState {
                                     //       Name taken from cFELoadState's [O] member in the same role (no DWARF here)
 
     // Methods bound to their retail symbols by asm labels.
-    void widgetCreateMultiP(char* obj) __asm__("cGameLoadState_widgetCreateMultiP");
-    void widgetCreateQP(char* obj) __asm__("cGameLoadState_widgetCreateQP");
+    void widgetCreateMultiP(cUIThing* pWidget) __asm__("cGameLoadState_widgetCreateMultiP");
+    void widgetCreateQP(cUIThing* pWidget) __asm__("cGameLoadState_widgetCreateQP");
     virtual ~cGameLoadState();   // g++'s own symbol _$_14cGameLoadState (the retail label renamed)
     virtual void onCreateScreen() __asm__("cGameLoadState_onCreateScreen");
     virtual bool onGainTransition(int refresh) __asm__("cGameLoadState_onGainTransition");

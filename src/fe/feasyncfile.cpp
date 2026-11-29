@@ -63,6 +63,7 @@
 #include "fe/festateonlinemainmenu.h"
 #include "fe/festatenetssxworld.h"
 #include "fe/feblankpopup.h"
+#include "util/bxmemcard.h"
 
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEAsyncManager_Load3PeakPic);
@@ -3709,37 +3710,33 @@ struct cUIScreen;
 unsigned short cUIScreen_getFrameByLabel(cUIScreen* self, int label);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void cUIStateStack_pushCheck(void* list, void* item);
-// PORT: the unit declares cFEStateNet_pushState as returning void; the body returns 0/1
-extern "C" int cFEStateNet_pushState_r(void* self, void* obj) __asm__("cFEStateNet_pushState");
 
 /**
  * Pushes a new front-end state from the root of this state's parent chain, after a TransitionOut.
  *
- * Recurses through mpParentState to the topmost state, which vets @p obj with its vtable entry 26 (cFEStateNet_validatePushState); if
- * the state survives, plays the root screen's "TransitionOut" frame (when it exists) and pushes the state with
- * cUIStateStack_pushCheck(mpEngine + 0x18, ..).
+ * Recurses through mpParentState to the topmost state, which vets @p pState with validatePushState() (its vtable
+ * entry 26); if the state survives, plays the root screen's "TransitionOut" frame (when it exists) and pushes the state
+ * with cUIStateStack_pushCheck(&mpEngine->mStateStack, ..).
  *
- * @param obj  the new state
- * @return 1 when the state was pushed, 0 when it was refused
+ * @param pState  the new state
+ * @return true when the state was pushed, false when it was refused
  */
-extern "C" int cFEStateNet_pushState_r(void* vself, void* obj)
+bool cFEStateNet::pushState(cUIState* pState)
 {
-    cUIState* self = (cUIState*)vself;
-    void* child = self->mpParentState;
-    if (child != 0) {
-        return cFEStateNet_pushState_r(child, obj);
+    cFEStateNet* parent = (cFEStateNet*)mpParentState;
+    if (parent != 0) {
+        return parent->pushState(pState);
     }
-    sVEntry<void*(void*, void*)>* vt = (sVEntry<void*(void*, void*)>*)VPTR_OF(cListNode, self);
-    void* item = vt[26].fn(vthis(self, vt[26]), obj);
+    void* item = validatePushState(pState);
     if (item != 0) {
-        int frame = cUIScreen_getFrameByLabel(self->mpScreen, GetHashValue32(str_TransitionOut));
+        int frame = cUIScreen_getFrameByLabel(mpScreen, GetHashValue32(str_TransitionOut));
         if (frame != cUIScreen::kNoFrame) {
-            cUIScreen_playFrame(self->mpScreen, frame, 1);
+            cUIScreen_playFrame(mpScreen, frame, 1);
         }
-        cUIStateStack_pushCheck(&self->mpEngine->mStateStack, item);
-        return 1;
+        cUIStateStack_pushCheck(&mpEngine->mStateStack, item);
+        return true;
     }
-    return 0;
+    return false;
 }
 #endif
 
@@ -8240,17 +8237,6 @@ struct sRaceOpts_E7A0 {
     unsigned int high : 23;
 };
 
-struct sIVE_E7A0 {
-    short delta;
-    short index;
-    void (*fn)(void*);
-};
-
-static inline void commit_E7A0(char* iface)
-{
-    sIVE_E7A0* ivt = (sIVE_E7A0*)VPTR_OF(cBEInterface, iface);
-    ivt[1].fn(vthis(iface, ivt[1]));
-}
 
 
 /**
@@ -8293,23 +8279,23 @@ void cFEStateChallengePopup::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
             }
             cFEStateChallengePopup_applyRaceOptions_E7A0((this));
             cFEStateChallengePopup_setChallengeSent_E7A0((this));
-            char* opts = (char*)cBE_getInterface_Fv(SSXApp->BE, 7);
+            cBEInterface* opts = cBE_getInterface_Fv(SSXApp->BE, 7);
             cBENetworkInterface_networkOpt.bIsRankedGame = cUIListBox_getCurrentEntryData_E7A0(mpLBRankedGame) != 0;
-            commit_E7A0(opts);
+            opts->submit();
             if (cUIListBox_getCurrentEntryData_E7A0(mpLBRankedGame)) {
                 (*(sRaceOpts_E7A0*)&cBERules_mRules).bit6 = 1;
                 (*(sRaceOpts_E7A0*)&cBERules_mRules).bit7 = 1;
                 (*(sRaceOpts_E7A0*)&cBERules_mRules).bit8 = 1;
-                char* race = (char*)cBE_getInterface_Fv(cBE_getBE(), 0);
+                cBEInterface* race = cBE_getInterface_Fv(cBE_getBE(), 0);
                 cBENewRaceInterface_setNumberAI_E7A0(race, 0);
-                commit_E7A0(race);
+                race->submit();
             } else {
                 (*(sRaceOpts_E7A0*)&cBERules_mRules).bit6 = cUIListBox_getCurrentEntryData_E7A0(mpLBMultipliers);
                 (*(sRaceOpts_E7A0*)&cBERules_mRules).bit8 = cUIListBox_getCurrentEntryData_E7A0(mpLBPowerUps);
                 (*(sRaceOpts_E7A0*)&cBERules_mRules).bit7 = cUIListBox_getCurrentEntryData_E7A0(mpLBPointIcons);
-                char* race = (char*)cBE_getInterface_Fv(cBE_getBE(), 0);
+                cBEInterface* race = cBE_getInterface_Fv(cBE_getBE(), 0);
                 cBENewRaceInterface_setNumberAI_E7A0(race, cUIListBox_getCurrentEntryData_E7A0(mpLBCPURiders));
-                commit_E7A0(race);
+                race->submit();
             }
             LobbyMan_challengePlayer_E7A0(LobbyMan_mLobbyMan, (LobbyMan_mLobbyMan->mOpponent), mCurrentCtrl);
             break;
@@ -8328,9 +8314,9 @@ void cFEStateChallengePopup::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
         break;
     case cUIState::kONCHANGE:
         if (((void*)pWidget) == (void*)mpLBRankedGame) {
-            char* opts = (char*)cBE_getInterface_Fv(SSXApp->BE, 7);
+            cBEInterface* opts = cBE_getInterface_Fv(SSXApp->BE, 7);
             cBENetworkInterface_networkOpt.bIsRankedGame = cUIListBox_getCurrentEntryData_E7A0(mpLBRankedGame) != 0;
-            commit_E7A0(opts);
+            opts->submit();
             cFEStateChallengePopup_setOptionListBoxes_E7A0((this), cUIListBox_getCurrentEntryData_E7A0(mpLBRankedGame) != 0);
             cFEStateChallengePopup_setOptionsLocked_E7A0((this), mbChallengeSent);
         } else if (((void*)pWidget) == (void*)mpLBMultipliers) {
@@ -8340,10 +8326,10 @@ void cFEStateChallengePopup::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
         } else if (((void*)pWidget) == (void*)mpLBPointIcons) {
             (*(sRaceOpts_E7A0*)&cBERules_mRules).bit7 = cUIListBox_getCurrentEntryData_E7A0(pWidget);
         } else if (((void*)pWidget) == (void*)mpLBCPURiders) {
-            char* race = (char*)cBE_getInterface_Fv(cBE_getBE(), 0);
+            cBEInterface* race = cBE_getInterface_Fv(cBE_getBE(), 0);
             cBENewRaceInterface_setNumberAI_E7A0(race, cUIListBox_getCurrentEntryData_E7A0(mpLBCPURiders));
             cFEStateChallengePopup_raceSetup_w[1] = cUIListBox_getCurrentEntryData_E7A0(mpLBCPURiders);
-            commit_E7A0(race);
+            race->submit();
         }
         break;
     case cUIState::kONGAINFOCUS:
@@ -9131,32 +9117,29 @@ extern "C" void clearOpponentStats(cUIScreen* screen);
 extern int cBENewRaceInterface_bIsBamLocation;
 extern char str_241challenge_received_popup[];
 
-struct sVE_FE68 {
-    short delta;
-    short index;
-    void (*fn)(void*);
-};
 
-static inline void vcall_FE68(void* p)
+// The new-race interface's submit (slot 1) called through an int-returning slot type: as the real void virtual call
+// g++ swaps the two registers it loads the slot into ($2 / $3), so this one call stays written out.
+static inline void submit_FE68(cBEInterface* iface)
 {
-    sVE_FE68* vt = (sVE_FE68*)VPTR_OF(cBEInterface, p);
-    ((int (*)(void*))vt[1].fn)(vthis(p, vt[1]));
+    sVEntry<int(void*)>* vt = (sVEntry<int(void*)>*)VPTR_OF(cBEInterface, iface);
+    vt[1].fn(vthis(iface, vt[1]));
 }
 
 /**
  * Creates the "241challenge_received_popup" screen and loads the received challenge's race settings.
  *
- * Calls its slot 32, adds and plays the screen (returns if none), makes sure BuddyMan exists and is connected and
- * looks the challenge up by mszChallenger (BuddyMan_getChallengeFrom). Copies the name to LobbyMan (+0x98) and the record's stats
- * to LobbyMan's mOpponentStats before checking the record for null, so a missing challenge is read through a null
- * pointer. Then copies the record's name to LobbyMan (+0x8C), rebuilds the race-option bits (cBERules_mRules, cleared
- * first), the race flag cBENewRaceInterface_newRace.iLocationIdx, game mode, event and AI count on the new-race interface and the ranked flag on
- * the network interface (committing both), and fills the screen (cFEStateChallengeReceivedPopup_fillRaceTexts, LobbyMan_findPlayer, clearOpponentStats). The
- * comment above it ("race-setup screen") is loose.
+ * Calls publishPresence() (its slot 32), adds and plays the screen (returns if none), makes sure BuddyMan exists and is
+ * connected and looks the challenge up by mszChallenger (BuddyMan_getChallengeFrom). Copies the name to LobbyMan
+ * (+0x98) and the record's stats to LobbyMan's mOpponentStats before checking the record for null, so a missing
+ * challenge is read through a null pointer. Then copies the record's name to LobbyMan (+0x8C), rebuilds the race-option
+ * bits (cBERules_mRules, cleared first), the race flag cBENewRaceInterface_newRace.iLocationIdx, game mode, event and
+ * AI count on the new-race interface and the ranked flag on the network interface (committing both), and fills the
+ * screen (cFEStateChallengeReceivedPopup_fillRaceTexts, LobbyMan_findPlayer, clearOpponentStats). The comment above it
+ * ("race-setup screen") is loose.
  */
 void cFEStateChallengeReceivedPopup::onCreateScreen()
 {
-    sVE_FE68* vt = (sVE_FE68*)VPTR_OF(cListNode, this);
     publishPresence();
     void* engine = mpEngine;
     void* screen = cUIEngine_addScreenByHashName(engine, ((char*)this),
@@ -9183,16 +9166,16 @@ void cFEStateChallengeReceivedPopup::onCreateScreen()
     ((tBEMyRulesBits*)&cBERules_mRules.MyRules.Flags)->NoIconMultiplier = challenge->mbMultipliers;
     ((tBEMyRulesBits*)&cBERules_mRules.MyRules.Flags)->NoIconPoints = challenge->mbPointIcons;
     ((tBEMyRulesBits*)&cBERules_mRules.MyRules.Flags)->NoIconPowerUp = challenge->mbPowerUps;
-    void* be = cBE_getInterface_Fv_FE68(cBE_getBE(), 0);
+    cBEInterface* be = cBE_getInterface_Fv_FE68(cBE_getBE(), 0);
     cBENewRaceInterface_newRace.iLocationIdx = challenge->miLocation;
     cBENewRaceInterface_bIsBamLocation = 1;
     cBENewRaceInterface_setGameMode_FE68(be, challenge->miGameMode);
     cBENewRaceInterface_setGameEvent_FE68(be, challenge->miGameEvent);
     cBENewRaceInterface_setNumberAI(be, challenge->miNumberAI);
-    vcall_FE68(be);
-    void* net = cBE_getInterface_Fv_FE68(SSXApp->BE, 7);
+    submit_FE68(be);
+    cBEInterface* net = cBE_getInterface_Fv_FE68(SSXApp->BE, 7);
     cBENetworkInterface_networkOpt.bIsRankedGame = challenge->mbRanked;
-    vcall_FE68(net);
+    net->submit();
     this->fillRaceTexts(be, mpScreen);
     LobbyMan_findPlayer((char*)LobbyMan_mLobbyMan, LobbyMan_mLobbyMan->mOpponent);
     clearOpponentStats(mpScreen);
@@ -12121,23 +12104,15 @@ void cFEStateChatRoom::highlightRow(int idx, int on)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetConfig_cFEStateNetConfig);
 #ifdef SKIP_ASM
-class cFEVObj_001B3F78 {
-public:
-    virtual void v01();
-    virtual void Init();
-};
-
-extern cFEVObj_001B3F78* cFEStateNetConfig_memCard;
-extern "C" cFEVObj_001B3F78* cMemCard_CreateInstance();
+extern cMemCard* cFEStateNetConfig_memCard;
 
 /**
  * Constructs the network-configuration screen state ("200net_config") and creates the network configuration object.
  *
  * Runs the cFEStateNet constructor (cFEStateNet_cFEStateNet, no parent state), zeroes the selection, setting count, list
  * boxes, menu, widgets, popup text, auth-error texts and state, clears mNeedsLobby, stores cFEStateNetConfig_vtbl and
- * mHashName 0x31, then stores cMemCard_CreateInstance()'s object in cFEStateNetConfig_memCard (the object the connect state machine drives;
- * its delete, cMemCard_DeleteInstance, matches On Tour's cMemCard::DeleteInstance) and calls its slot 2. miWaitFrames starts
- * at -1.
+ * mHashName 0x31, then stores cMemCard::CreateInstance()'s card in cFEStateNetConfig_memCard (the card the connect
+ * state machine drives; cMemCard::DeleteInstance deletes it) and initialises it (Init). miWaitFrames starts at -1.
  *
  * @param pEngine  the UI engine (On Tour cUIState ctor pEngine), passed to the cFEStateNet constructor
  */
@@ -12159,7 +12134,7 @@ cFEStateNetConfig::cFEStateNetConfig(cUIEngine* pEngine) : cFEStateNet(pEngine, 
     mpustrAuthError[2] = 0;
     mNeedsLobby = 0;
     mHashName = 49;
-    cFEVObj_001B3F78* memCard = cMemCard_CreateInstance();
+    cMemCard* memCard = cMemCard::CreateInstance();
     cFEStateNetConfig_memCard = memCard;
     memCard->Init();
     miWaitFrames = -1;
@@ -12170,10 +12145,9 @@ cFEStateNetConfig::cFEStateNetConfig(cUIEngine* pEngine) : cFEStateNet(pEngine, 
 INCLUDE_ASM("fe/feasyncfile", _$_17cFEStateNetConfig);
 #ifdef SKIP_ASM
 void cMemMan_free(void* p);
-extern "C" void cMemCard_DeleteInstance(void* p);
 // PORT: unit declares cFEStateNet__cFEStateNet with one arg; the body takes (self, flags)
 extern "C" void cFEStateNet__cFEStateNet_dtor(void* self, int flags) __asm__("_$_11cFEStateNet");
-// cFEStateNetConfig_memCard is declared earlier in the unit (cFEVObj_001B3F78*, see cFEStateNetConfig_cFEStateNetConfig)
+// cFEStateNetConfig_memCard is declared earlier in the unit (a cMemCard*, see cFEStateNetConfig_cFEStateNetConfig)
 
 /**
  * Destroys the network configuration state: frees its three authentication error texts and its popup text, and deletes
@@ -12199,7 +12173,7 @@ cFEStateNetConfig::~cFEStateNetConfig()
         mpustrPopupText = 0;
     }
     if (cFEStateNetConfig_memCard != 0) {
-        cMemCard_DeleteInstance(cFEStateNetConfig_memCard);
+        cMemCard::DeleteInstance(cFEStateNetConfig_memCard);
         cFEStateNetConfig_memCard = 0;
     }
 }
@@ -12285,53 +12259,41 @@ extern "C" void cFEStateNetConfig_checkCardSlot(cFEStateNetConfig* self);
 extern "C" void cFEStateNetConfig_connectWithSelectedConfig(cFEStateNetConfig* self);
 extern "C" int cUIStateStack_popToState(void* p);
 void cPS2MemCard_selectDevice(void* self, int a1);
-extern char* cFEStateNetConfig_memCard_p __asm__("cFEStateNetConfig_memCard");
 extern int cFEStateNetConfig_cardDevice;
 
 
-struct sVE1B41A8 {
-    short delta;
-    short index;
-    int (*fn)(void*, ...);
-};
-
-static inline int VCall1B41A8(int slot)
-{
-    char* obj = cFEStateNetConfig_memCard_p;
-    sVE1B41A8* vt = *(sVE1B41A8**)obj;
-    return vt[slot].fn(vthis(obj, vt[slot]));
-}
 
 /**
  * Runs one frame of the network-configuration state: updates the network object and steps the connect state
  * machine.
  *
- * Calls cFEStateNetConfig_memCard's slot 3 each frame, then by miState: 1 -> 2; 2 (slot 11 idle) cPS2MemCard_selectDevice(obj, cFEStateNetConfig_cardDevice),
- * -> 3; 3 (idle) cFEStateNetConfig_checkCardSlot; 4 cFEStateNetConfig_checkCardAndLoadConfigs; 5 counts miWaitFrames down and, when it runs out, either reports
- * error popup 0x842 (slot 53 returns 0: cFEStateNetConfig_showConfigLists(self, -1), cFEStateNetConfig_showCardErrorPopup(self, 0x842, 0x18, cFEStateNetConfig_cardDevice)) or
+ * Updates the memory card cFEStateNetConfig_memCard (cMemCard::Update) each frame, then by miState: 1 -> 2; 2 (card
+ * not busy, cMemCard::IsBusy) cPS2MemCard_selectDevice(card, cFEStateNetConfig_cardDevice), -> 3; 3 (idle)
+ * cFEStateNetConfig_checkCardSlot; 4 cFEStateNetConfig_checkCardAndLoadConfigs; 5 counts miWaitFrames down and, when it
+ * runs out, either reports error popup 0x842 (no card, IsAvailable1: cFEStateNetConfig_showConfigLists(self, -1),
+ * cFEStateNetConfig_showCardErrorPopup(self, 0x842, 0x18, cFEStateNetConfig_cardDevice)) or
  * pops the state stack (cUIStateStack_popToState on mpEngine + 0x18), then returns to 0; while still waiting it falls through
- * to state 0, which (idle) calls the object's slot 5 with cFEStateNetConfig_cardDevice. States 6 -> 7, 7 (idle) cPS2MemCard_selectDevice, -> 8,
+ * to state 0, which (idle) checks the device cFEStateNetConfig_cardDevice (CheckDevice). States 6 -> 7, 7 (idle)
+ * cPS2MemCard_selectDevice, -> 8,
  * 8 (idle) cFEStateNetConfig_connectWithSelectedConfig (connect with the chosen setting). Ends with the cFEStateNet update (cFEStateNet_onUpdate).
  */
 void cFEStateNetConfig::onUpdate()
 {
-    if (cFEStateNetConfig_memCard_p != 0) {
-        char* obj = cFEStateNetConfig_memCard_p;
-        sVEntry<void(void*, ...)>* vt = *(sVEntry<void(void*, ...)>**)obj;
-        vt[3].fn(vthis(obj, vt[3]));
+    if (cFEStateNetConfig_memCard != 0) {
+        cFEStateNetConfig_memCard->Update();
     }
     switch (miState) {
     case 1:
         miState = 2;
         break;
     case 2:
-        if (VCall1B41A8(11) == 0) {
-            cPS2MemCard_selectDevice(cFEStateNetConfig_memCard_p, cFEStateNetConfig_cardDevice);
+        if (cFEStateNetConfig_memCard->IsBusy() == 0) {
+            cPS2MemCard_selectDevice(cFEStateNetConfig_memCard, cFEStateNetConfig_cardDevice);
             miState = 3;
         }
         break;
     case 3:
-        if (VCall1B41A8(11) == 0) {
+        if (cFEStateNetConfig_memCard->IsBusy() == 0) {
             this->checkCardSlot();
         }
         break;
@@ -12340,7 +12302,7 @@ void cFEStateNetConfig::onUpdate()
         break;
     case 5:
         if ((miWaitFrames)-- < 0) {
-            if (VCall1B41A8(53) == 0) {
+            if (cFEStateNetConfig_memCard->IsAvailable1() == 0) {
                 this->showConfigLists(-1);
                 this->showCardErrorPopup(2114, 0x18, cFEStateNetConfig_cardDevice);
             } else {
@@ -12350,23 +12312,21 @@ void cFEStateNetConfig::onUpdate()
             break;
         }
     case 0:
-        if (VCall1B41A8(11) == 0) {
-            char* obj = cFEStateNetConfig_memCard_p;
-            sVEntry<void(void*, ...)>* vt = *(sVEntry<void(void*, ...)>**)obj;
-            vt[5].fn(vthis(obj, vt[5]), cFEStateNetConfig_cardDevice);
+        if (cFEStateNetConfig_memCard->IsBusy() == 0) {
+            cFEStateNetConfig_memCard->CheckDevice(cFEStateNetConfig_cardDevice);
         }
         break;
     case 6:
         miState = 7;
         break;
     case 7:
-        if (VCall1B41A8(11) == 0) {
-            cPS2MemCard_selectDevice(cFEStateNetConfig_memCard_p, cFEStateNetConfig_cardDevice);
+        if (cFEStateNetConfig_memCard->IsBusy() == 0) {
+            cPS2MemCard_selectDevice(cFEStateNetConfig_memCard, cFEStateNetConfig_cardDevice);
             miState = 8;
         }
         break;
     case 8:
-        if (VCall1B41A8(11) == 0) {
+        if (cFEStateNetConfig_memCard->IsBusy() == 0) {
             this->connectWithSelectedConfig();
         }
         break;
@@ -12378,83 +12338,26 @@ void cFEStateNetConfig::onUpdate()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetConfig_checkCardAndLoadConfigs);
 #ifdef SKIP_ASM
-// cFEStateNetConfig_memCard is declared earlier in the unit (cFEVObj_001B3F78*, see cFEStateNetConfig_cFEStateNetConfig)
+// cFEStateNetConfig_memCard is declared earlier in the unit (a cMemCard*, see cFEStateNetConfig_cFEStateNetConfig)
 extern "C" void cFEStateNetConfig_showCardErrorPopup(cFEStateNetConfig* self, int a1, int a2, int a3);
 extern "C" void cFEStateNetConfig_loadConfigs(cFEStateNetConfig* self);
 extern "C" void cFEStateNetConfig_showConfigLists(cFEStateNetConfig* self, int a1);
 
-class cFEVObj_001B43A8 {
-public:
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v40();
-    virtual void v41();
-    virtual void v42();
-    virtual void v43();
-    virtual void v44();
-    virtual void v45();
-    virtual void v46();
-    virtual void v47();
-    virtual void v48();
-    virtual void v49();
-    virtual void v50();
-    virtual void v51();
-    virtual void v52();
-    virtual int IsAvailable1();
-    virtual void v54();
-    virtual int IsFormatted1();
-};
 
 /**
  * Runs miState 4 of the network-configuration screen: loads the configurations once the card is ready.
  *
- * Asks the memory card object cFEStateNetConfig_memCard (cMemCard_CreateInstance, cMemCard::CreateInstance) whether the card is formatted
- * (vtable entry 55) and available (entry 53). Unformatted: miState 0, the no-configuration view (cFEStateNetConfig_showConfigLists(.., -1))
+ * Asks the memory card cFEStateNetConfig_memCard (cMemCard::CreateInstance) whether the card is formatted (IsFormatted)
+ * and available (IsAvailable1). Unformatted: miState 0, the no-configuration view
+ * (cFEStateNetConfig_showConfigLists(.., -1))
  * and popup 2112 "not formatted" (cFEStateNetConfig_showCardErrorPopup with error 20 and slot -1, so the text shows slot "0"; likely bug).
  * Available: loads the configurations (cFEStateNetConfig_loadConfigs). Otherwise miState 0, the no-configuration view and popup 2112
  * "not detected" (error 2).
  */
 void cFEStateNetConfig::checkCardAndLoadConfigs()
 {
-    int cardAvailable = ((cFEVObj_001B43A8*)cFEStateNetConfig_memCard)->IsAvailable1();
-    if (((cFEVObj_001B43A8*)cFEStateNetConfig_memCard)->IsFormatted1() == 0) {
+    int cardAvailable = cFEStateNetConfig_memCard->IsAvailable1();
+    if (cFEStateNetConfig_memCard->IsFormatted() == 0) {
         miState = 0;
         showConfigLists(-1);
         showCardErrorPopup(2112, 20, -1);
@@ -12477,7 +12380,7 @@ extern int cFEStateNetConfig_cardDevice;
 
 extern "C" void cFEStateNetConfig_showCheckingCardPopup_4470(void* self, int a1) __asm__("cFEStateNetConfig_showCheckingCardPopup");
 
-extern cFEVObj_001B3F78* cFEStateNetConfig_memCard;
+extern cMemCard* cFEStateNetConfig_memCard;
 
 extern "C" void cFEStateNetConfig_reportLoadResult_4470(void* self, int err) __asm__("cFEStateNetConfig_reportLoadResult");
 
@@ -12496,7 +12399,7 @@ void cFEStateNetConfig::checkCardSlot()
 {
     int k;
     int result;
-    if (((cFEVObj_001B43A8*)cFEStateNetConfig_memCard)->IsAvailable1() == 0) {
+    if (cFEStateNetConfig_memCard->IsAvailable1() == 0) {
         k = cFEStateNetConfig_cardDevice;
         if (k == 0) {
             cFEStateNetConfig_cardDevice = 1;
@@ -12514,7 +12417,7 @@ void cFEStateNetConfig::checkCardSlot()
             }
         }
     } else {
-        if (((cFEVObj_001B43A8*)cFEStateNetConfig_memCard)->IsFormatted1() == 0) {
+        if (cFEStateNetConfig_memCard->IsFormatted() == 0) {
             k = cFEStateNetConfig_cardDevice;
                 if (k == 0) {
                 miResult = -200;
@@ -12551,8 +12454,7 @@ extern "C" int* lobbyman_getConnMan();
 extern "C" void cConnMan_connect(void* self, int a1);
 // PORT: sprintf1 is a varargs formatter (dst, fmt, ...); the unit declares a 3-arg view
 extern "C" void sprintf1_1B45E8(void* str, int fmt, ...) __asm__("sprintf1");
-class cFEVObj_001B3F78;
-extern cFEVObj_001B3F78* cFEStateNetConfig_memCard;
+extern cMemCard* cFEStateNetConfig_memCard;
 extern int cFEStateNetConfig_cardDevice;
 extern char str_kT_POPUPCMNYourNetwork[];
 extern char str_kT_MEMFENotDetectedFile[];
@@ -12573,69 +12475,12 @@ static inline int Loc1B45E8(char* name)
     return vt[4].fn(vthis(obj, vt[4]), GetHashValue32(name));
 }
 
-class cFEVObj_001B45E8 {
-public:
-    // vptr at 0x0; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v40();
-    virtual void v41();
-    virtual void v42();
-    virtual void v43();
-    virtual void v44();
-    virtual void v45();
-    virtual void v46();
-    virtual void v47();
-    virtual void v48();
-    virtual void v49();
-    virtual void v50();
-    virtual void v51();
-    virtual void v52();
-    virtual int IsAvailable1();
-};
 
 /**
  * Runs miState 8 of the network-configuration screen: connects with the chosen configuration, or reports a missing
  * card.
  *
- * No card available (the memory card object cFEStateNetConfig_memCard (cMemCard_CreateInstance, cMemCard::CreateInstance), vtable entry 53):
+ * No card available (the memory card cFEStateNetConfig_memCard's IsAvailable1, cMemCard::CreateInstance's card):
  * miState 0, the no-configuration view (cFEStateNetConfig_showConfigLists(.., -1)) and a one-option popup ("kT_CMNContinue", id 2115, no
  * back) with "kT_MEMFENotDetectedFile" for slot cFEStateNetConfig_cardDevice + 1. Otherwise shows "kT_POPUP200ConnectingISP" with Cancel
  * (id 2062), starts the connection with configuration miSelectedSetting (cConnMan_connect on lobbyman_getConnMan()) and sets
@@ -12643,7 +12488,7 @@ public:
  */
 void cFEStateNetConfig::connectWithSelectedConfig()
 {
-    if (((cFEVObj_001B45E8*)cFEStateNetConfig_memCard)->IsAvailable1() == 0) {
+    if (cFEStateNetConfig_memCard->IsAvailable1() == 0) {
         miState = 0;
         showConfigLists(-1);
         char* buf = (char*)&mustrPopupText[0];
@@ -21233,7 +21078,6 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateLogin_onNetConfigPopupEvent);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cFEStateNet_onPopupEvent(void* self, void* a1, int a2);
-extern "C" int cFEStateNet_pushState_r(void* self, void* obj) __asm__("cFEStateNet_pushState");
 extern "C" void* cFEStateNetConfig_cFEStateNetConfig(cFEStateNetConfig* mem, cUIEngine* a1);
 extern "C" void BuddyMan_createInstance();
 extern "C" int BuddyMan_isLoggedIn(void* self);
@@ -21274,9 +21118,8 @@ void cFEStateLogin::onNetConfigPopupEvent(cUIState* popup, int kind)
     switch ((unsigned int)kind) {
     case cUIState::kONSCREENPOPUPOPTION0:
         mLeavingOnline = 1;
-        if (cFEStateNet_pushState_r(((cFEStateNet*)this),
-                cFEStateNetConfig_cFEStateNetConfig((cFEStateNetConfig*)cMemMan_alloc(2332, str_cFEStateNetConfig, 0,
-                0), mpEngine)) != 0) {
+        if (pushState((cUIState*)cFEStateNetConfig_cFEStateNetConfig(
+                (cFEStateNetConfig*)cMemMan_alloc(2332, str_cFEStateNetConfig, 0, 0), mpEngine))) {
             BuddyMan_disconnect(GetSession_001BF5A8());
             LobbyMan_disconnect(LobbyMan_mLobbyMan);
             cConnMan_disconnect(lobbyman_getConnMan(), 0);
@@ -21758,8 +21601,6 @@ extern "C" void LobbyMan_disconnect(void* self);
 extern "C" void BuddyMan_disconnect(void* self);
 // cFEStateNet_onPopupEvent returns void (its asm never sets $2); the unit declares it int
 extern "C" void cFEStateNet_onPopupEvent_v(void* self, void* a1, int a2) __asm__("cFEStateNet_onPopupEvent");
-// PORT: the unit declares cFEStateNet_pushState as returning void; the body returns 0/1
-extern "C" int cFEStateNet_pushState_r(void* self, void* obj) __asm__("cFEStateNet_pushState");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFEStateMainMenu_cFEStateMainMenu1(void* mem, cUIEngine* a1);
 extern "C" int* lobbyman_getConnMan();
@@ -21797,8 +21638,8 @@ void cFEStateOnlineMainMenu::onLogOffPopupEvent(cUIState* popup, int event)
     if (event == cUIState::kONSCREENPOPUPOPTION0) {
         cFEStateNet_onPopupEvent_v(this, popup, cUIState::kONSCREENPOPUPOPTION0);
         mLeavingOnline = 1;
-        if (cFEStateNet_pushState_r(this, cFEStateMainMenu_cFEStateMainMenu1(cMemMan_alloc(88, str_cFEStateMainMenu, 0, 0),
-                mpEngine)) != 0) {
+        if (pushState((cUIState*)cFEStateMainMenu_cFEStateMainMenu1(cMemMan_alloc(88, str_cFEStateMainMenu, 0, 0),
+                mpEngine))) {
             BuddyMan_disconnect(GetSession_001C0138());
             LobbyMan_disconnect(LobbyMan_mLobbyMan);
             cConnMan_disconnect(lobbyman_getConnMan(), 0);

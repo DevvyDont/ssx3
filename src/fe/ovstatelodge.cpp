@@ -252,29 +252,11 @@ extern char str_peak2[];
 extern char str_peak3[];
 extern char str_helptext[];
 
-struct sWVEnt_2AD0 { short delta; short index; void (*fn)(void*, int); };
-
-struct sWidget_2AD0 {
-    char pad0[8];
-    sWVEnt_2AD0* vt;    // 0x08
-    char padC[0x18 - 0xC];
-    int index;          // 0x18
-    char pad1C[0x38 - 0x1C];
-    int hash;           // 0x38
-    char pad3C[0x78 - 0x3C];
-    int f78;            // 0x78
-    int f7C;            // 0x7C
-};
-
-static inline void wShow_2AD0(sWidget_2AD0* w, int on)
+// Stores a widget the screen creates into its member and hides it (cUIThing::setVisible, slot 9).
+template <class T> static inline void bindHidden(T*& member, cUIThing* pWidget)
 {
-    w->vt[9].fn(vthis(w, w->vt[9]), on);
-}
-
-static inline void setW_2AD0(char* s, int off, sWidget_2AD0* w)
-{
-    *(sWidget_2AD0**)(s + off) = w;
-    wShow_2AD0(w, 0);
+    member = (T*)pWidget;
+    pWidget->setVisible(0);
 }
 
 /**
@@ -290,22 +272,21 @@ static inline void setW_2AD0(char* s, int off, sWidget_2AD0* w)
  */
 void cFEStateMountainRoom::onWidgetCreate(cUIThing* pWidget)
 {
-    sWidget_2AD0* w = (sWidget_2AD0*)pWidget;
-    int widgetHash = w->hash;
+    int widgetHash = pWidget->mHashName;
     if (widgetHash == GetHashValue32(str_screentitle)) {
-        cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32(str_kT_TITLETrophyRoom));
+        cUIText_setUnicodeStringByID((cUIText*)pWidget, GetHashValue32(str_kT_TITLETrophyRoom));
         return;
     }
     if (widgetHash == GetHashValue32(str_Group_peak_pass)) {
-        setW_2AD0(((char*)this), 72, w);
+        bindHidden(mpPassGroup, pWidget);
         return;
     }
     if (widgetHash == GetHashValue32(str_Front)) {
-        setW_2AD0(((char*)this), 76, w);
+        bindHidden(mpPassFrontGroup, pWidget);
         return;
     }
     if (widgetHash == GetHashValue32(str_peak_pass)) {
-        mpPassIcon = (cUIIcon*)w;
+        mpPassIcon = (cUIIcon*)pWidget;
         return;
     }
     if (widgetHash == GetHashValue32(str_level_numb_back) || widgetHash == GetHashValue32(str_level_numb_front)) {
@@ -315,109 +296,110 @@ void cFEStateMountainRoom::onWidgetCreate(cUIThing* pWidget)
         cUIEngine* eng = mpEngine;
         buf[2] = *(unsigned char*)&mLevel + '0';
         int hash = GetHashValue32(buf);
-        int texElem = cUITextureBank_getElementByHashname(&eng->mTextureBank, hash);
-        w->f78 = -1;
-        w->f7C = texElem;
+        const cTextureElement* elem = eng->mTextureBank.getElementByHashname(hash);
+        cUIIcon* icon = (cUIIcon*)pWidget;
+        icon->mTextureID = -1;
+        icon->mpTextureElem = elem;
         return;
     }
     if (widgetHash == GetHashValue32(str_mrk_race_0)) {
-        setW_2AD0(((char*)this), 88, w);
+        bindHidden(mpRaceMarkers[0], pWidget);
         return;
     }
     if (widgetHash == GetHashValue32(str_mrk_race_1)) {
-        setW_2AD0(((char*)this), 92, w);
+        bindHidden(mpRaceMarkers[1], pWidget);
         return;
     }
     if (widgetHash == GetHashValue32(str_mrk_race_2)) {
-        setW_2AD0(((char*)this), 0x60, w);
+        bindHidden(mpRaceMarkers[2], pWidget);
         return;
     }
     if (widgetHash == GetHashValue32(str_mrk_race_3)) {
-        setW_2AD0(((char*)this), 100, w);
+        bindHidden(mpRaceMarkers[3], pWidget);
         return;
     }
     if (widgetHash == GetHashValue32(str_mrk_race_4)) {
-        setW_2AD0(((char*)this), 104, w);
+        bindHidden(mpRaceMarkers[4], pWidget);
         return;
     }
     if (widgetHash == GetHashValue32(str_mrk_slopestyle_0)) {
-        setW_2AD0(((char*)this), 108, w);
+        bindHidden(mpSlopeStyleMarkers[0], pWidget);
         return;
     }
     if (widgetHash == GetHashValue32(str_mrk_slopestyle_1)) {
-        setW_2AD0(((char*)this), 0x70, w);
+        bindHidden(mpSlopeStyleMarkers[1], pWidget);
         return;
     }
     if (widgetHash == GetHashValue32(str_mrk_slopestyle_2)) {
-        setW_2AD0(((char*)this), 116, w);
+        bindHidden(mpSlopeStyleMarkers[2], pWidget);
         return;
     }
     if (widgetHash == GetHashValue32(str_mrk_superpipe_0)) {
-        setW_2AD0(((char*)this), 144, w);
+        bindHidden(mpSuperPipeMarkers[0], pWidget);
         return;
     }
     if (widgetHash == GetHashValue32(str_mrk_superpipe_1)) {
-        setW_2AD0(((char*)this), 148, w);
+        bindHidden(mpSuperPipeMarkers[1], pWidget);
         return;
     }
     if (widgetHash == GetHashValue32(str_mrk_superpipe_2)) {
-        setW_2AD0(((char*)this), 152, w);
+        bindHidden(mpSuperPipeMarkers[2], pWidget);
         return;
     }
     if (widgetHash == GetHashValue32(str_mrk_racebackcountry_0)) {
-        setW_2AD0(((char*)this), 0x78, w);
+        bindHidden(mpRaceBackCountryMarkers[0], pWidget);
         return;
     }
     if (widgetHash == GetHashValue32(str_mrk_racebackcountry_1)) {
-        setW_2AD0(((char*)this), 0x7C, w);
+        bindHidden(mpRaceBackCountryMarkers[1], pWidget);
         return;
     }
     if (widgetHash == GetHashValue32(str_mrk_racebackcountry_2)) {
-        setW_2AD0(((char*)this), 0x80, w);
+        bindHidden(mpRaceBackCountryMarkers[2], pWidget);
         return;
     }
     if (widgetHash == GetHashValue32(str_mrk_freestylebackcountry_0)) {
-        setW_2AD0(((char*)this), 132, w);
+        bindHidden(mpFreestyleBackCountryMarkers[0], pWidget);
         return;
     }
     if (widgetHash == GetHashValue32(str_mrk_freestylebackcountry_1)) {
-        setW_2AD0(((char*)this), 136, w);
+        bindHidden(mpFreestyleBackCountryMarkers[1], pWidget);
         return;
     }
     if (widgetHash == GetHashValue32(str_mrk_freestylebackcountry_2)) {
-        setW_2AD0(((char*)this), 140, w);
+        bindHidden(mpFreestyleBackCountryMarkers[2], pWidget);
         return;
     }
     if (widgetHash == GetHashValue32(str_mrk_bigair_0)) {
-        setW_2AD0(((char*)this), 156, w);
+        bindHidden(mpBigAirMarkers[0], pWidget);
         return;
     }
     if (widgetHash == GetHashValue32(str_mrk_bigair_1)) {
-        setW_2AD0(((char*)this), 160, w);
+        bindHidden(mpBigAirMarkers[1], pWidget);
         return;
     }
     if (widgetHash == GetHashValue32(str_mrk_bigair_2)) {
-        setW_2AD0(((char*)this), 164, w);
+        bindHidden(mpBigAirMarkers[2], pWidget);
         return;
     }
     if (widgetHash == GetHashValue32(str_Peak_pass_text)) {
-        w->index = 0;
+        pWidget->setMiscData(0);
         return;
     }
     if (widgetHash == GetHashValue32(str_peak1)) {
-        w->index = 1;
+        pWidget->setMiscData(1);
         return;
     }
     if (widgetHash == GetHashValue32(str_peak2)) {
-        w->index = 2;
+        pWidget->setMiscData(2);
         return;
     }
     if (widgetHash == GetHashValue32(str_peak3)) {
-        w->index = 3;
+        pWidget->setMiscData(3);
         return;
     }
     if (widgetHash == GetHashValue32(str_helptext)) {
-        setW_2AD0(((char*)this), 84, w);
+        bindHidden(mpHelpText, pWidget);
         return;
     }
 }
@@ -492,41 +474,19 @@ INCLUDE_ASM("fe/ovstatelodge", cFEStateMountainRoom_onWidgetEvent);
 int GetHashValue32(char* str);
 struct cUIText;
 void cUIText_setUnicodeStringByID(cUIText* t, int id);
-extern "C" void cFEStateMountainRoom_showPassFront_MR(void* self) __asm__("cFEStateMountainRoom_showPassFront");
 extern "C" void cUIStateStack_push_MR(void* list, void* item) __asm__("cUIStateStack_push");
 extern char str_kT_HELPViewPass[];
 extern char str_kT_HELPViewTrophies[];
 extern char str_kT_MAPHELPLockedPeak2[];
 extern char str_kT_MAPHELPLockedPeak3[];
 
-struct sVE_MR {
-    short delta;
-    short index;
-    void* (*fn)(void*, void*, int);
-};
-
-struct sFactory_MR {
-    int pad0;
-    sVE_MR* vt;
-};
-
-struct sTVE_MR {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
-
-struct sText_MR {
-    int pad[2];
-    sTVE_MR* vt;
-};
 
 /**
  * Handles the mountain room menu: entry 0 shows the peak pass, entries 1-3 open that peak's trophy room.
  *
- * kONNEXT (select) opens the entry; kONPREV pushes the state the engine's factory gives for the entry (slot
- * 5),
- * if any; kONGAINFOCUS (highlight) shows the entry's help: view pass, view trophies, or peak 2/3 locked.
+ * kONNEXT (select) opens the entry; kONPREV pushes the state the engine's custom interface gives for the entry
+ * (getPrevState), if any; kONGAINFOCUS (highlight) shows the entry's help: view pass, view trophies, or peak 2/3
+ * locked.
  *
  * @param w  the menu entry (its index at +0x18), or 0
  * @param msg  widget event number (On Tour Event)
@@ -541,17 +501,17 @@ void cFEStateMountainRoom::onWidgetEvent(cUIThing* w, unsigned int msg)
     case cUIState::kONNEXT: {
         int idx = w->mMiscData;
         if (idx == 0) {
-            cFEStateMountainRoom_showPassFront_MR(((char*)this));
+            showPassFront();
             break;
         }
-        sFactory_MR* factory = *(sFactory_MR**)mpEngine;
-        void* nextState = factory->vt[4].fn(vthis(factory, factory->vt[4]), ((char*)this), idx - 1);
+        cUICustomInterface* custom = mpEngine->mpCustom;
+        cUIState* nextState = custom->getNextState(this, idx - 1);
         cUIStateStack_push_MR(&mpEngine->mStateStack, nextState);
         break;
     }
     case cUIState::kONPREV: {
-        sFactory_MR* factory = *(sFactory_MR**)mpEngine;
-        void* nextState = factory->vt[5].fn(vthis(factory, factory->vt[5]), ((char*)this), w->mMiscData);
+        cUICustomInterface* custom = mpEngine->mpCustom;
+        cUIState* nextState = custom->getPrevState(this, w->mMiscData);
         if (nextState == 0) {
             break;
         }
@@ -897,130 +857,95 @@ extern char* str_HuF[];
 extern char* D_004415A0[];
 extern char* D_004415B8[];
 
-struct sWVEnt_38F8 { short delta; short index; void (*fn)(void*, int); };
-
-struct sWidget_38F8 {
-    char pad0[8];
-    sWVEnt_38F8* vt;    // 0x08
-    char padC[0x18 - 0xC];
-    int index;          // 0x18
-    char pad1C[0x38 - 0x1C];
-    int hash;           // 0x38
-    char pad3C[0x78 - 0x3C];
-    int f78;            // 0x78
-    int f7C;            // 0x7C
-};
-
-struct sPeak_38F8 {
-    char pad0[0x10];
-    char* engine;               // 0x10
-    char pad14[0x44 - 0x14];
-    signed char player;         // 0x44
-    char pad45[0x48 - 0x45];
-    sWidget_38F8* slots[4];     // 0x48
-    sWidget_38F8* grid[6][5];   // 0x58
-    sWidget_38F8* fD0;          // 0xD0
-    int fD4;                    // 0xD4
-    int fD8;                    // 0xD8
-    int charID;                 // 0xDC
-    int mode;                   // 0xE0
-};
-
-static inline void wShow_38F8(sWidget_38F8* w, int on)
-{
-    w->vt[9].fn(vthis(w, w->vt[9]), on);
-}
-
 /**
  * Binds the peak room's widgets by name: the peak title, check marks, help text, trophies and event grid.
  *
  * Each of the four trophy slots shows the trophy's icon when the player's character owns it and is hidden
  * otherwise; the six rows of event widgets start hidden.
  *
- * @param w  the widget being created
+ * @param pWidget  the widget being created
  */
-extern "C" void cFEStatePeakRoom_onWidgetCreate(sPeak_38F8* self, sWidget_38F8* w)
+void cFEStatePeakRoom::onWidgetCreate(cUIThing* pWidget)
 {
-    int widgetHash = w->hash;
+    int widgetHash = pWidget->mHashName;
     if (widgetHash == GetHashValue32(str_screentitle)) {
-        int roomMode = self->mode;
+        int roomMode = mPeakNum;
         if (roomMode == kPEAK_3)
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32(str_kT_Peak3name));
+            cUIText_setUnicodeStringByID((cUIText*)pWidget, GetHashValue32(str_kT_Peak3name));
         else if (roomMode == kPEAK_2)
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32(str_kT_Peak2name));
+            cUIText_setUnicodeStringByID((cUIText*)pWidget, GetHashValue32(str_kT_Peak2name));
         else
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32(str_kT_Peak1name));
+            cUIText_setUnicodeStringByID((cUIText*)pWidget, GetHashValue32(str_kT_Peak1name));
     }
     if (widgetHash == GetHashValue32(str_check)) {
-        self->fD4 = w->f7C;
+        mpCheckElem = ((cUIIcon*)pWidget)->mpTextureElem;
         return;
     }
     if (widgetHash == GetHashValue32(str_nocheck)) {
-        self->fD8 = w->f7C;
+        mpNoCheckElem = ((cUIIcon*)pWidget)->mpTextureElem;
         return;
     }
     if (widgetHash == GetHashValue32(str_helptext)) {
-        self->fD0 = w;
-        wShow_38F8(w, 0);
+        bindHidden(mpHelpText, pWidget);
         return;
     }
     void* iface = cBE_getInterface_Fv(cBE_getBE(), 13);
     for (int i = 0; i < 4; i++) {
         if (widgetHash == GetHashValue32(D_004415F0[i])) {
-            self->slots[i] = w;
-            if (cBERewardInterface_isTrophyOwned(iface, self->player, self->charID, self->mode, i)) {
-                char* info = cBERewardInterface_getTrophy(iface, self->mode, i);
-                char* eng = self->engine;
+            mpTrophyIcons[i] = (cUIIcon*)pWidget;
+            if (cBERewardInterface_isTrophyOwned(iface, mUserNum, mCharID, mPeakNum, i)) {
+                char* info = cBERewardInterface_getTrophy(iface, mPeakNum, i);
+                cUIEngine* eng = mpEngine;
                 int hash = GetHashValue32(*(char**)(info + 8));
-                int texElem = cUITextureBank_getElementByHashname(eng + 0x58, hash);
-                sWidget_38F8* sw = self->slots[i];
-                sw->f78 = -1;
-                sw->f7C = texElem;
+                const cTextureElement* elem = eng->mTextureBank.getElementByHashname(hash);
+                cUIIcon* icon = mpTrophyIcons[i];
+                icon->mTextureID = -1;
+                icon->mpTextureElem = elem;
             } else {
-                wShow_38F8(self->slots[i], 0);
+                mpTrophyIcons[i]->setVisible(0);
             }
             return;
         }
         if (widgetHash == GetHashValue32(D_004415E0[i])) {
-            w->index = i;
+            pWidget->setMiscData(i);
             return;
         }
     }
     for (int j = 0; j < 5; j++) {
         if (widgetHash == GetHashValue32(str_HuF[j])) {
-            self->grid[1][j] = w;
-            wShow_38F8(w, 0);
-            w->index = j;
+            mpMedalsBackground[j] = (cUIIcon*)pWidget;
+            pWidget->setVisible(0);
+            pWidget->setMiscData(j);
             return;
         }
         if (widgetHash == GetHashValue32(D_00441570[j])) {
-            self->grid[0][j] = w;
-            wShow_38F8(w, 0);
-            w->index = j;
+            mpMedals[j] = (cUIIcon*)pWidget;
+            pWidget->setVisible(0);
+            pWidget->setMiscData(j);
             return;
         }
         if (widgetHash == GetHashValue32(D_00441540[j])) {
-            self->grid[2][j] = w;
-            wShow_38F8(w, 0);
-            w->index = j;
+            mpMedalsText[j] = (cUIText*)pWidget;
+            pWidget->setVisible(0);
+            pWidget->setMiscData(j);
             return;
         }
         if (widgetHash == GetHashValue32(D_00441558[j])) {
-            self->grid[3][j] = w;
-            wShow_38F8(w, 0);
-            w->index = j;
+            mpMedalsTextBackground[j] = pWidget;
+            pWidget->setVisible(0);
+            pWidget->setMiscData(j);
             return;
         }
         if (widgetHash == GetHashValue32(D_004415A0[j])) {
-            self->grid[4][j] = w;
-            wShow_38F8(w, 0);
-            w->index = j;
+            mpMedalsCheckMark[j] = (cUIIcon*)pWidget;
+            pWidget->setVisible(0);
+            pWidget->setMiscData(j);
             return;
         }
         if (widgetHash == GetHashValue32(D_004415B8[j])) {
-            self->grid[5][j] = w;
-            wShow_38F8(w, 0);
-            w->index = j;
+            mpMedalsCrossMark[j] = (cUIIcon*)pWidget;
+            pWidget->setVisible(0);
+            pWidget->setMiscData(j);
             return;
         }
     }

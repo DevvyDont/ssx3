@@ -14,6 +14,7 @@
 #include "fe/ferider.h"
 #include "sound/ssxaudio.h"
 #include "fe/fereal.h"
+#include "fe/fecustom.h"
 #include "fe/festateprofile.h"
 #include "fe/festateoptions.h"
 #include "ui/uimenu.h"
@@ -178,14 +179,13 @@ void cFEStateOptions::onWidgetEvent(cUIThing* widget, unsigned int event)
                 cUIScreen_playFrame(mpScreen, frame, 1);
             if (mbToSaveOptionScreen == 0)
                 break;
-            char* custom = *(char**)(char*)mpEngine;
+            cFECustom* custom = (cFECustom*)mpEngine->mpCustom;
             if (custom != 0)
-                *(int*)(custom + 0xC) = 0x18;
+                custom->mProfileLaunchScreen = 24;
         }
         {
-            char* obj = *(char**)(char*)mpEngine;
-            sVEntry<void*(void*, void*, int)>* vt = *(sVEntry<void*(void*, void*, int)>**)(obj + 4);
-            void* r = vt[4].fn(vthis(obj, vt[4]), (this), widget->mMiscData);
+            cUICustomInterface* custom = mpEngine->mpCustom;
+            cUIState* r = custom->getNextState(this, widget->mMiscData);
             if (r != 0)
                 cUIStateStack_push(&mpEngine->mStateStack, r);
         }
@@ -635,14 +635,14 @@ static inline sGameCfg_189610 Cfg_189610()
  *   stored f6 and f5 back to GrMan's virtual slot 12.
  * - 27 (the cFEPopupVideoCalibration popup) accepted: the same reset as "111resetopts" without the audio reload.
  *
- * After any kONPOPUPDESTROY it calls virtual slot 1 of the option interface (cBE interface 4).
+ * After any kONPOPUPDESTROY it submits the option interface (cBE interface 4).
  *
  * @param popup  the popup state; its mHashName (+0xC) says which popup it is
  * @param event  popup event code (22 is handled; 21 and the rest are ignored)
  */
 void cFEStateOptionsGame::onPopupEvent(cUIState* popup, unsigned int event)
 {
-    char* iface = (char*)cBE_getInterface_Fv(cBE_getBE(), 4);
+    cBEInterface* iface = cBE_getInterface_Fv(cBE_getBE(), 4);
     switch (event) {
     case cUIState::kONPOPUPCREATE:
         break;
@@ -676,10 +676,7 @@ void cFEStateOptionsGame::onPopupEvent(cUIState* popup, unsigned int event)
                 updateWidget();
             }
         }
-        {
-            sVEntry<void(void*)>* vt = *(sVEntry<void(void*)>**)(iface + 0xC);
-            vt[1].fn(iface + vt[1].delta);
-        }
+        iface->submit();
         break;
     }
 }
@@ -767,11 +764,6 @@ struct sVE_189980b {
     short index;
     void (*fn)(void*, char);
 };
-struct sVE_189980c {
-    short delta;
-    short index;
-    void* (*fn)(void*, void*, int);
-};
 
 
 static inline int Is_189980(int id, char* s)
@@ -807,7 +799,7 @@ void cFEStateOptionsGame::onWidgetEvent(cUIThing* widget, unsigned int event)
     if (((char*)widget) == 0) {
         return;
     }
-    char* iface = (char*)cBE_getInterface_Fv(cBE_getBE(), 4);
+    cBEInterface* iface = cBE_getInterface_Fv(cBE_getBE(), 4);
     switch (event) {
     case cUIState::kONOPTION: {
         char* popup = (char*)operator new(76, str_cFEPopupOptionReset, 0x100, 0);
@@ -836,19 +828,16 @@ void cFEStateOptionsGame::onWidgetEvent(cUIThing* widget, unsigned int event)
         break;
     case cUIState::kONPREV: {
         {
-            sVE_189980a* vt = *(sVE_189980a**)(iface + 0xC);
-            vt[1].fn(iface + vt[1].delta);
+            iface->submit();
         }
         cSSXApp_activateBEOptions(SSXApp);
         {
             cFELocale* locale = SSXApp->FELocale;
-            sVE_189980b* vt = (sVE_189980b*)VPTR_OF(cUILocaleInterface, locale);
             locale->setLanguage(cBEOptionInterface_mOption_189980.iLanguage);
         }
         Refresh_189980((this));
-        char* eng = *(char**)(char*)mpEngine;
-        sVE_189980c* vt = *(sVE_189980c**)(eng + 4);
-        void* nextState = vt[5].fn(eng + vt[5].delta, (this), widget->mMiscData);
+        cUICustomInterface* custom = mpEngine->mpCustom;
+        cUIState* nextState = custom->getPrevState(this, widget->mMiscData);
         if (nextState != 0) {
             cUIStateStack_push(&mpEngine->mStateStack, nextState);
         }
@@ -1296,9 +1285,8 @@ void cFEStateOptionsSound::onWidgetEvent(cUIThing* widget, unsigned int event)
         cSSXAudio_ApplySpeechVolume(cAudioInterface_bxAudio(), Cfg_18A8D0().musicVol);
         cSSXAudio_SetDJSpeech(cAudioInterface_bxAudio(), Cfg_18A8D0().iUseDJSpeech != 0);
         cSSXAudio_SetArcadeSFX(cAudioInterface_bxAudio(), Cfg_18A8D0().iUseArcadeSFX != 0);
-        char* eng = *(char**)(char*)mpEngine;
-        sVEntry<void*(void*, void*, int)>* vt = *(sVEntry<void*(void*, void*, int)>**)(eng + 4);
-        void* nextState = vt[5].fn(vthis(eng, vt[5]), (this), widget->mMiscData);
+        cUICustomInterface* custom = mpEngine->mpCustom;
+        cUIState* nextState = custom->getPrevState(this, widget->mMiscData);
         if (nextState != 0)
             cUIStateStack_push(&mpEngine->mStateStack, nextState);
         break;

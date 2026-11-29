@@ -158,6 +158,7 @@ struct cFEStateNet : public cUIState {
     virtual int isProcessingEvents() __asm__("cFEStateNet_isProcessingEvents");           // 30
     virtual int onNetEvent(int msg, void* data) __asm__("cFEStateNet_onNetEvent");        // 31
     virtual void publishPresence() __asm__("cFEStateNet_publishPresence");                // 32
+    bool pushState(cUIState* pState) __asm__("cFEStateNet_pushState");
     void showBuddyPresence(const char* name, int mode) __asm__("cFEStateNet_showBuddyPresence");
     void showNetInterruptedAndLogOut() __asm__("cFEStateNet_showNetInterruptedAndLogOut");
     void openKeyboardWithAsciiLabel(void* textObj, const char* staticLabel, char* inputText, int password, int popupId,

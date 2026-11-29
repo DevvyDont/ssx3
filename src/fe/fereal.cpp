@@ -202,12 +202,6 @@ extern char str_cFEStateRewardGalleryCheatChars[];
 
 static inline int isOneGNS(int x) { return x == 1; }
 
-struct sVEntryGNS {
-    short delta;
-    short index;
-    int (*fn)(void*, int, int);
-};
-
 struct sFEStateGNS {
     char pad0[0xC];
     int id;
@@ -240,10 +234,9 @@ extern "C" void* cFECustom_getNextState(void** self, sFEStateGNS* st, int pData)
     case 0:
         switch (pData) {
         case 0: {
-            void* obj = self[4];
-            if (obj != 0) {
-                sVEntryGNS* vt = *(sVEntryGNS**)((char*)obj + 8);
-                vt[24].fn(vthis(obj, vt[24]), 0, 0);
+            cFEStateTransition* transition = ((cFECustom*)self)->mpTransitionState;
+            if (transition != 0) {
+                transition->handleEvent(0, 0);
             }
             break;
         }

@@ -3201,12 +3201,10 @@ INCLUDE_ASM("main/ssxappdtor", cGameLoadState_onWidgetCreate);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cGameLoadState_widgetCreateQP(cGameLoadState* self, cUIThing* widget);
-extern "C" void cGameLoadState_widgetCreateMultiP(cGameLoadState* self, cUIThing* widget);
 
 /**
- * Creates a widget of the match / event loading screen: cGameLoadState_widgetCreateMultiP when newRace.cGamePath is
- * kGAMEPATH_MULTIPLAYER, else cGameLoadState_widgetCreateQP.
+ * Creates a widget of the match / event loading screen: widgetCreateMultiP() when newRace.cGamePath is
+ * kGAMEPATH_MULTIPLAYER, else widgetCreateQP().
  *
  * Fetches the BE interface 0 first (result unused). Slot +0x94 (onWidgetCreate) of cGameLoadState_vtbl.
  *
@@ -3217,9 +3215,9 @@ void cGameLoadState::onWidgetCreate(cUIThing* widget)
     cBE_getInterface_Fv(cBE_getBE(), 0);
     bool ok = cBENewRaceInterface_newRace.cGamePath != kGAMEPATH_MULTIPLAYER;
     if (ok) {
-        cGameLoadState_widgetCreateQP(this, widget);
+        widgetCreateQP(widget);
     } else {
-        cGameLoadState_widgetCreateMultiP(this, widget);
+        widgetCreateMultiP(widget);
     }
 }
 #endif

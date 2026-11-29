@@ -179,17 +179,10 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern unsigned char cOVTemplate_PauseMenu_mSelectedMenuIndex;
 extern char str_pct_d_j[];
-extern char cOVTemplate_PauseMenu_selectedLockedColour[];
-extern char cOVTemplate_PauseMenu_selectedColour[];
-extern char cOVTemplate_PauseMenu_lockedColour[];
-extern char cOVTemplate_PauseMenu_regularColour[];
-
-struct sVEnt_001F85C0 { short delta; short index; void (*fn)(void*, void*); };
-
-static inline void setColor_001F85C0(cUIThing* obj, void* c)
-{
-    obj->setColour((const tARGB*)c);
-}
+extern tARGB cOVTemplate_PauseMenu_selectedLockedColour;
+extern tARGB cOVTemplate_PauseMenu_selectedColour;
+extern tARGB cOVTemplate_PauseMenu_lockedColour;
+extern tARGB cOVTemplate_PauseMenu_regularColour;
 
 /**
  * Recolours the pause menu rows for focus (selected or not, enabled or disabled), then gives the state focus.
@@ -209,15 +202,15 @@ void cOVTemplate_PauseMenu::onGainFocus(cUIState* pPrevState)
         if (obj != 0) {
             if (i == cOVTemplate_PauseMenu_mSelectedMenuIndex) {
                 if (*(int*)(flags + (*sel << 2)) != 0) {
-                    setColor_001F85C0(obj, cOVTemplate_PauseMenu_selectedColour);
+                    obj->setColour(&cOVTemplate_PauseMenu_selectedColour);
                 } else {
-                    setColor_001F85C0(obj, cOVTemplate_PauseMenu_selectedLockedColour);
+                    obj->setColour(&cOVTemplate_PauseMenu_selectedLockedColour);
                 }
             } else {
                 if (*(int*)(flags + (*sel << 2)) != 0) {
-                    setColor_001F85C0(obj, cOVTemplate_PauseMenu_regularColour);
+                    obj->setColour(&cOVTemplate_PauseMenu_regularColour);
                 } else {
-                    setColor_001F85C0(obj, cOVTemplate_PauseMenu_lockedColour);
+                    obj->setColour(&cOVTemplate_PauseMenu_lockedColour);
                 }
             }
         }
@@ -392,36 +385,12 @@ extern char str_help0[];
 extern char str_trans_out[];
 extern char str_cFEStateAudioOptions_b[];
 extern char* str_H_J_b[];
-extern char cOVTemplate_PauseMenu_selectedLockedColour[];
-extern char cOVTemplate_PauseMenu_selectedColour[];
-extern char cOVTemplate_PauseMenu_lockedColour[];
-extern char cOVTemplate_PauseMenu_regularColour[];
-
-struct sVE_PMWE {
-    short delta;
-    short index;
-    void (*fn)(void*, ...);
-};
+extern tARGB cOVTemplate_PauseMenu_selectedLockedColour;
+extern tARGB cOVTemplate_PauseMenu_selectedColour;
+extern tARGB cOVTemplate_PauseMenu_lockedColour;
+extern tARGB cOVTemplate_PauseMenu_regularColour;
 
 extern cUISoundInterface gUISoundNull;
-
-struct sWidget_PMWE {
-    char pad_0x0[0x8];
-    sVE_PMWE* vt;                   // 0x8
-    char pad_0xC[0xC];
-    int idx;                        // 0x18
-};
-
-struct sPauseMenu_PMWE {
-    char pad_0x0[0x10];
-    char* owner;                    // 0x10
-    char pad_0x14[0xAC];
-    void* screen;                   // 0xC0
-    char pad_0xC4[0xC];
-    int busy;                       // 0xD0
-    char pad_0xD4[0x4];
-    int enabled[1];                 // 0xD8
-};
 
 static inline void stopReplay_PMWE()
 {
@@ -431,11 +400,6 @@ static inline void stopReplay_PMWE()
         gameComm->mPauseTimeout = -1;
         gameComm->mOverlayTimeout = -1;
     }
-}
-
-static inline void setColor_PMWE(sWidget_PMWE* w, void* c)
-{
-    w->vt[11].fn(vthis(w, w->vt[11]), c);
 }
 
 /**
@@ -448,13 +412,12 @@ static inline void setColor_PMWE(sWidget_PMWE* w, void* c)
  * opens
  * cFEStateAudioOptions.
  *
- * @param pWidget  the option row (its option at +0x18), or 0
+ * @param pWidget  the option row (its option in mMiscData), or 0
  * @param event  widget event number: kONNEXT select, kONPREV back, kONGAINFOCUS highlight, kONLOSEFOCUS unhighlight
  */
 void cOVTemplate_PauseMenu::onWidgetEvent(cUIThing* pWidget, unsigned int event)
 {
-    sWidget_PMWE* w = (sWidget_PMWE*)pWidget;
-    if (w == 0)
+    if (pWidget == 0)
         return;
     switch (event) {
     case cUIState::kONNEXT: {
@@ -462,7 +425,7 @@ void cOVTemplate_PauseMenu::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         if (mpEngine->mpSound != 0)
             snd = mpEngine->mpSound;
         cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpPauseScreen, GetHashValue32(str_Menu_b));
-        if (mPauseOptionUnlocked[w->idx] == 0) {
+        if (mPauseOptionUnlocked[pWidget->mMiscData] == 0) {
             snd->playSound(4);
             return;
         }
@@ -471,7 +434,7 @@ void cOVTemplate_PauseMenu::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         int frame = cUIScreen_getFrameByLabel((cUIScreen*)mpPauseScreen, GetHashValue32(str_trans_out));
         cUIScreen_playFrame(mpPauseScreen, frame, 1);
         mScreenExiting = 1;
-        switch (w->idx) {
+        switch (pWidget->mMiscData) {
         case 1:
             stopReplay_PMWE();
             cOVStateManager_removePDATemplate();
@@ -531,27 +494,27 @@ void cOVTemplate_PauseMenu::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         break;
     case cUIState::kONGAINFOCUS: {
         if (mScreenExiting == 0) {
-            if (mPauseOptionUnlocked[w->idx] != 0)
-                setColor_PMWE(w, cOVTemplate_PauseMenu_selectedColour);
+            if (mPauseOptionUnlocked[pWidget->mMiscData] != 0)
+                pWidget->setColour(&cOVTemplate_PauseMenu_selectedColour);
             else
-                setColor_PMWE(w, cOVTemplate_PauseMenu_selectedLockedColour);
+                pWidget->setColour(&cOVTemplate_PauseMenu_selectedLockedColour);
             if (mScreenExiting == 0)
-                setPDAIconColor(w->idx, 1);
+                setPDAIconColor(pWidget->mMiscData, 1);
         }
         cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpPauseScreen, GetHashValue32(str_help0));
         if (text != 0)
-            cUIText_setUnicodeStringByID(text, GetHashValue32(str_H_J_b[w->idx]));
+            cUIText_setUnicodeStringByID(text, GetHashValue32(str_H_J_b[pWidget->mMiscData]));
         break;
     }
     case cUIState::kONLOSEFOCUS:
         if (mScreenExiting != 0)
             return;
-        if (mPauseOptionUnlocked[w->idx] != 0)
-            setColor_PMWE(w, cOVTemplate_PauseMenu_regularColour);
+        if (mPauseOptionUnlocked[pWidget->mMiscData] != 0)
+            pWidget->setColour(&cOVTemplate_PauseMenu_regularColour);
         else
-            setColor_PMWE(w, cOVTemplate_PauseMenu_lockedColour);
+            pWidget->setColour(&cOVTemplate_PauseMenu_lockedColour);
         if (mScreenExiting == 0)
-            setPDAIconColor(w->idx, 0);
+            setPDAIconColor(pWidget->mMiscData, 0);
         break;
     case cUIState::kONSTART:
     case cUIState::kONSELECT:

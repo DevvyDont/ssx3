@@ -628,21 +628,9 @@ static inline void Fmt_246278(char* buf, char* fmt, char* key, void* iface)
     sprintf2(buf, fmt, str, cBENewRaceInterface_getLocationName1(iface));
 }
 
-struct sVEntryV_246278 {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
-
-static inline void Activate_246278(char* obj)
+static inline bool IsId_246278(cUIThing* pWidget, char* key)
 {
-    sVEntryV_246278* vt = *(sVEntryV_246278**)(obj + 8);
-    vt[9].fn(vthis(obj, vt[9]), 1);
-}
-
-static inline bool IsId_246278(char* obj, char* key)
-{
-    int id = *(int*)(obj + 0x38);
+    int id = pWidget->mHashName;
     return id == GetHashValue32(key);
 }
 
@@ -655,12 +643,12 @@ static inline bool IsId_246278(char* obj, char* key)
  * (cBENewRaceInterface_getLocationName1()). Otherwise the title widget matching the game mode (newRace.cGameMode) is
  * shown (setVisible, slot 9, with 1): "Title_Multi_Race" for modes 0 and 4, "_SS" 1, "_BA" 2, "_SP" 3, "_BC" 5 and 6.
  *
- * @param obj  the widget being created (its hash name is at +0x38)
+ * @param pWidget  the widget being created
  */
-void cGameLoadState::widgetCreateMultiP(char* obj)
+void cGameLoadState::widgetCreateMultiP(cUIThing* pWidget)
 {
     void* iface = cBE_getInterface_Fv(cBE_getBE(), 0);
-    if (IsId_246278(obj, str_Location_Text)) {
+    if (IsId_246278(pWidget, str_Location_Text)) {
         char buf[200];
         memset(buf, 0, 200);
         char* fmt = str_pct_s_pct_S_b;
@@ -675,30 +663,30 @@ void cGameLoadState::widgetCreateMultiP(char* obj)
             Fmt_246278(buf, fmt, str_kT_Peak3name_c, iface);
             break;
         }
-        cUIText_setUnicodeString(obj, buf);
+        cUIText_setUnicodeString(pWidget, buf);
         return;
     }
     switch (cBENewRaceInterface_newRace.cGameMode) {
     case kGAMEMODE_RACE:
-        if (IsId_246278(obj, str_Title_Multi_Race)) Activate_246278(obj);
+        if (IsId_246278(pWidget, str_Title_Multi_Race)) pWidget->setVisible(1);
         break;
     case kGAMEMODE_SLOPESTYLE:
-        if (IsId_246278(obj, str_Title_Multi_SS)) Activate_246278(obj);
+        if (IsId_246278(pWidget, str_Title_Multi_SS)) pWidget->setVisible(1);
         break;
     case kGAMEMODE_BIGAIR:
-        if (IsId_246278(obj, str_Title_Multi_BA)) Activate_246278(obj);
+        if (IsId_246278(pWidget, str_Title_Multi_BA)) pWidget->setVisible(1);
         break;
     case kGAMEMODE_HALFPIPE:
-        if (IsId_246278(obj, str_Title_Multi_SP)) Activate_246278(obj);
+        if (IsId_246278(pWidget, str_Title_Multi_SP)) pWidget->setVisible(1);
         break;
     case kGAMEMODE_FREERIDE:
-        if (IsId_246278(obj, str_Title_Multi_Race)) Activate_246278(obj);
+        if (IsId_246278(pWidget, str_Title_Multi_Race)) pWidget->setVisible(1);
         break;
     case kGAMEMODE_TIMECHALLENGE:
-        if (IsId_246278(obj, str_Title_Multi_BC)) Activate_246278(obj);
+        if (IsId_246278(pWidget, str_Title_Multi_BC)) pWidget->setVisible(1);
         break;
     case kGAMEMODE_PNTSCHALLENGE:
-        if (IsId_246278(obj, str_Title_Multi_BC)) Activate_246278(obj);
+        if (IsId_246278(pWidget, str_Title_Multi_BC)) pWidget->setVisible(1);
         break;
     }
 }
@@ -758,12 +746,6 @@ struct sVEnt_2464E8 {
     void* (*fn)(void*, int);
 };
 
-struct sVEntV_2464E8 {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
-
 static inline void* Loc_2464E8(char* key)
 {
     cFELocale* o = SSXApp->FELocale;
@@ -771,16 +753,10 @@ static inline void* Loc_2464E8(char* key)
     return vt[4].fn(vthis(o, vt[4]), GetHashValue32(key));
 }
 
-static inline bool IsId_2464E8(char* obj, char* key)
+static inline bool IsId_2464E8(cUIThing* pWidget, char* key)
 {
-    int id = *(int*)(obj + 0x38);
+    int id = pWidget->mHashName;
     return id == GetHashValue32(key);
-}
-
-static inline void Activate_2464E8(char* obj)
-{
-    sVEntV_2464E8* vt = *(sVEntV_2464E8**)(obj + 8);
-    vt[9].fn(obj + vt[9].delta, 1);
 }
 
 static inline void Fmt_2464E8(char* buf, char* fmt, char* key, void* iface)
@@ -801,12 +777,12 @@ static inline void Fmt_2464E8(char* buf, char* fmt, char* key, void* iface)
  * get "kT_OVRCMNNumberOfFeet" with the location's entry in the 17-entry tables D_0047BB28 and D_0047BAE0. "rider_name"
  * gets the first human rider's short name (cBECharacterInterface_getShortName()), "player_rank_num" gets
  * "kT_OVRCMNLevelNum" with the rider's level (cBEStatInterface_getStatLevel(), or 1 when bit 1 of the rule record
- * cBERules_mRules[rider] is set), and "map box" takes the portrait texture (into +0x78, clearing +0x7C) that
+ * cBERules_mRules[rider] is set), and "map box" takes the portrait texture (mTextureID, clearing mpTextureElem) that
  * cFELoadScreen_loadTexture() loaded into the load screen at +0x48 (its +0x10), when there is one.
  *
- * @param obj  the widget being created (its hash name is at +0x38)
+ * @param pWidget  the widget being created
  */
-void cGameLoadState::widgetCreateQP(char* obj)
+void cGameLoadState::widgetCreateQP(cUIThing* pWidget)
 {
     sTable17_2464E8 tA = D_0047BAE0;
     sTable17_2464E8 tB = D_0047BB28;
@@ -814,7 +790,7 @@ void cGameLoadState::widgetCreateQP(char* obj)
     char buf[200];
     unsigned short fmtA[100];
     unsigned short fmtB[100];
-    if (IsId_2464E8(obj, str_Location)) {
+    if (IsId_2464E8(pWidget, str_Location)) {
         memset(buf, 0, 200);
         char* fmt = str_pct_s_pct_S_b;
         switch (cBENewRaceInterface_getLocationPeak1(iface)) {
@@ -828,92 +804,94 @@ void cGameLoadState::widgetCreateQP(char* obj)
             Fmt_2464E8(buf, fmt, str_kT_Peak3name_c, iface);
             break;
         }
-        cUIText_setUnicodeString(obj, buf);
+        cUIText_setUnicodeString(pWidget, buf);
         return;
     }
     switch (cBENewRaceInterface_newRace.cGameMode) {
     case kGAMEMODE_RACE:
-        if (IsId_2464E8(obj, str_Title_Quick_Race)) { Activate_2464E8(obj); return; }
+        if (IsId_2464E8(pWidget, str_Title_Quick_Race)) { pWidget->setVisible(1); return; }
         break;
     case kGAMEMODE_SLOPESTYLE:
-        if (IsId_2464E8(obj, str_Title_Quick_SS)) { Activate_2464E8(obj); return; }
+        if (IsId_2464E8(pWidget, str_Title_Quick_SS)) { pWidget->setVisible(1); return; }
         break;
     case kGAMEMODE_BIGAIR:
-        if (IsId_2464E8(obj, str_Title_Quick_BA)) { Activate_2464E8(obj); return; }
+        if (IsId_2464E8(pWidget, str_Title_Quick_BA)) { pWidget->setVisible(1); return; }
         break;
     case kGAMEMODE_HALFPIPE:
-        if (IsId_2464E8(obj, str_Title_Quick_SP)) { Activate_2464E8(obj); return; }
+        if (IsId_2464E8(pWidget, str_Title_Quick_SP)) { pWidget->setVisible(1); return; }
         break;
     case kGAMEMODE_FREERIDE:
-        if (IsId_2464E8(obj, str_Title_Quick_Race)) { Activate_2464E8(obj); return; }
+        if (IsId_2464E8(pWidget, str_Title_Quick_Race)) { pWidget->setVisible(1); return; }
         break;
     case kGAMEMODE_TIMECHALLENGE:
-        if (IsId_2464E8(obj, str_Title_Quick_BC)) { Activate_2464E8(obj); return; }
+        if (IsId_2464E8(pWidget, str_Title_Quick_BC)) { pWidget->setVisible(1); return; }
         break;
     case kGAMEMODE_PNTSCHALLENGE:
-        if (IsId_2464E8(obj, str_Title_Quick_BC)) { Activate_2464E8(obj); return; }
+        if (IsId_2464E8(pWidget, str_Title_Quick_BC)) { pWidget->setVisible(1); return; }
         break;
     }
     switch (cBENewRaceInterface_newRace.cGameMode) {
     case kGAMEMODE_RACE:
-        if (IsId_2464E8(obj, str_et_race)) { Activate_2464E8(obj); return; }
+        if (IsId_2464E8(pWidget, str_et_race)) { pWidget->setVisible(1); return; }
         break;
     case kGAMEMODE_SLOPESTYLE:
-        if (IsId_2464E8(obj, str_et_SS)) { Activate_2464E8(obj); return; }
+        if (IsId_2464E8(pWidget, str_et_SS)) { pWidget->setVisible(1); return; }
         break;
     case kGAMEMODE_BIGAIR:
-        if (IsId_2464E8(obj, str_et_BA)) { Activate_2464E8(obj); return; }
+        if (IsId_2464E8(pWidget, str_et_BA)) { pWidget->setVisible(1); return; }
         break;
     case kGAMEMODE_HALFPIPE:
-        if (IsId_2464E8(obj, str_et_SP)) { Activate_2464E8(obj); return; }
+        if (IsId_2464E8(pWidget, str_et_SP)) { pWidget->setVisible(1); return; }
         break;
     case kGAMEMODE_TIMECHALLENGE:
-        if (IsId_2464E8(obj, str_et_TChal)) { Activate_2464E8(obj); return; }
+        if (IsId_2464E8(pWidget, str_et_TChal)) { pWidget->setVisible(1); return; }
         break;
     case kGAMEMODE_PNTSCHALLENGE:
-        if (IsId_2464E8(obj, str_et_PChal)) { Activate_2464E8(obj); return; }
+        if (IsId_2464E8(pWidget, str_et_PChal)) { pWidget->setVisible(1); return; }
         break;
     case kGAMEMODE_NUM:
         break;
     }
     switch (cBENewRaceInterface_getLocationDifficulty(iface, cBENewRaceInterface_getLocationID(iface))) {
     case 0:
-        if (IsId_2464E8(obj, str_ec_beg)) { Activate_2464E8(obj); return; }
+        if (IsId_2464E8(pWidget, str_ec_beg)) { pWidget->setVisible(1); return; }
         break;
     case 1:
-        if (IsId_2464E8(obj, str_ec_inter)) { Activate_2464E8(obj); return; }
+        if (IsId_2464E8(pWidget, str_ec_inter)) { pWidget->setVisible(1); return; }
         break;
     case 2:
-        if (IsId_2464E8(obj, str_ec_expert)) { Activate_2464E8(obj); return; }
+        if (IsId_2464E8(pWidget, str_ec_expert)) { pWidget->setVisible(1); return; }
         break;
     }
-    if (IsId_2464E8(obj, str_vert_drop_percent)) {
+    if (IsId_2464E8(pWidget, str_vert_drop_percent)) {
         strcpy1(fmtA, Loc_2464E8(str_kT_OVRCMNNumberOfFeet));
         sprintf1((unsigned short*)buf, fmtA, tB.v[cBENewRaceInterface_getLocationID(iface)]);
-        cUIText_setUnicodeString(obj, buf);
-    } else if (IsId_2464E8(obj, str_cou_leng_percent)) {
+        cUIText_setUnicodeString(pWidget, buf);
+    } else if (IsId_2464E8(pWidget, str_cou_leng_percent)) {
         strcpy1(fmtB, Loc_2464E8(str_kT_OVRCMNNumberOfFeet));
         sprintf1((unsigned short*)buf, fmtB, tA.v[cBENewRaceInterface_getLocationID(iface)]);
-        cUIText_setUnicodeString(obj, buf);
-    } else if (IsId_2464E8(obj, str_rider_name_c)) {
+        cUIText_setUnicodeString(pWidget, buf);
+    } else if (IsId_2464E8(pWidget, str_rider_name_c)) {
         void* iface1 = cBE_getInterface_Fv(cBE_getBE(), 1);
         void* iface2 = cBE_getInterface_Fv(cBE_getBE(), 2);
-        cUIText_setAsciiString((cUIText*)obj, cBECharacterInterface_getShortName(iface2, cBENewPlayerInterface_getHumanRider(iface1, 0)));
-    } else if (IsId_2464E8(obj, str_player_rank_num)) {
+        cUIText_setAsciiString((cUIText*)pWidget,
+            cBECharacterInterface_getShortName(iface2, cBENewPlayerInterface_getHumanRider(iface1, 0)));
+    } else if (IsId_2464E8(pWidget, str_player_rank_num)) {
         void* iface1 = cBE_getInterface_Fv(cBE_getBE(), 1);
         void* iface3 = cBE_getInterface_Fv(cBE_getBE(), 3);
         strcpy1(fmtA, Loc_2464E8(str_kT_OVRCMNLevelNum));
         int v = cBEStatInterface_getStatLevel(iface3, cBENewPlayerInterface_getHumanRider(iface1, 0));
         int idx = cBENewPlayerInterface_getHumanRider(iface1, 0);
         sprintf1((unsigned short*)buf, fmtA, cBERules_mRules[idx].b1 ? 1 : v);
-        cUIText_setUnicodeString(obj, buf);
-    } else if (IsId_2464E8(obj, str_map_box)) {
+        cUIText_setUnicodeString(pWidget, buf);
+    } else if (IsId_2464E8(pWidget, str_map_box)) {
         cGameLoadScreen* loadScreen = mpParentModule;
         if (((char*)loadScreen) != 0) {
             int v = loadScreen->mTexID[0];
             if (v != 0) {
-                *(int*)(obj + 0x78) = v;
-                *(int*)(obj + 0x7C) = 0;
+                cUIIcon* mapBox = (cUIIcon*)pWidget;
+                mapBox->mTextureID = v;
+                mapBox->mpTextureElem = 0;
             }
         }
     }

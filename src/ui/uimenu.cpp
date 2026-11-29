@@ -320,7 +320,7 @@ extern "C" char cList_size(void*);
  *
  * @param NumItems  total number of items
  */
-void cUIMenu::setScrollableMenu(char NumItems)
+void cUIMenu::setScrollableMenu(unsigned char NumItems)
 {
     mScrollItemCurrent = 0;
     mScrollItemNum = NumItems;

@@ -302,27 +302,6 @@ extern char str_kT_TITLEPlayer2SelectCharacter[];
 struct sCharKey_1620 { char c[2]; };
 extern sCharKey_1620 str_0[];
 
-struct sWVt_1620 { short delta; short index; void (*fn)(void*, int); };
-struct sWidget_1620 {
-    int f0;
-    int f4;
-    sWVt_1620* vt;              // 0x8
-    int fC;
-    int f10;
-    unsigned b0 : 1;            // 0x14
-    unsigned b1 : 6;
-    unsigned b7 : 1;
-    unsigned b8 : 24;
-    int id18;                   // 0x18
-    char pad1C[0x38 - 0x1C];
-    int hash;                   // 0x38
-};
-
-static inline void refresh_1620(sWidget_1620* w)
-{
-    w->vt[9].fn(vthis(w, w->vt[9]), 0);
-}
-
 /**
  * Sets up the character-select widgets: the name menu, the titles and the ten character names.
  *
@@ -334,41 +313,41 @@ static inline void refresh_1620(sWidget_1620* w)
  */
 void cFEStateCharSelect::onWidgetCreate(cUIThing* pWidget)
 {
-    sWidget_1620* w = (sWidget_1620*)pWidget;
-    int hashName = w->hash;
+    int hashName = pWidget->mHashName;
     if (hashName == GetHashValue32(str_names_menu)) {
-        w->b0 = 0;
-        w->b7 = 1;
+        pWidget->mAttr = (pWidget->mAttr & ~1) | 0x80;   // tAttrThing: mOrientation off, mWrap on
         return;
     }
     cBE_getInterface_Fv(cBE_getBE(), 0);
     if (hashName == GetHashValue32(str_titlesel_character)
         && cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
-        refresh_1620(w);
+        pWidget->setVisible(0);
         return;
     }
     if (hashName == GetHashValue32(str_titlesel_character_multi)) {
         if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
             switch (mUserNum) {
             case 0:
-                cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32(str_kT_TITLEPlayer1SelectCharacter));
+                cUIText_setUnicodeStringByID((cUIText*)pWidget, GetHashValue32(str_kT_TITLEPlayer1SelectCharacter));
                 break;
             case 1:
-                cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32(str_kT_TITLEPlayer2SelectCharacter));
+                cUIText_setUnicodeStringByID((cUIText*)pWidget, GetHashValue32(str_kT_TITLEPlayer2SelectCharacter));
                 break;
             }
             return;
         }
-        refresh_1620(w);
+        pWidget->setVisible(0);
         return;
     }
     sCharKey_1620 key = str_0[0];
     for (int i = 0; i < 10; i++) {
         key.c[0] = '0' + i;
         if (hashName == GetHashValue32(key.c)) {
-            cUIText_setAsciiString((cUIText*)w, (const char*)cBECharacterInterface_getShortNameByCharacter(cBE_getInterface_Fv(cBE_getBE(), 2), cFEStateCharSelect_characterOrder[i], 0));
-            w->id18 = i;
-            refresh_1620(w);
+            cUIText_setAsciiString((cUIText*)pWidget,
+                (const char*)cBECharacterInterface_getShortNameByCharacter(cBE_getInterface_Fv(cBE_getBE(), 2),
+                    cFEStateCharSelect_characterOrder[i], 0));
+            pWidget->setMiscData(i);
+            pWidget->setVisible(0);
             return;
         }
     }

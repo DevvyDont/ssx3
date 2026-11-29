@@ -125,7 +125,7 @@ struct cUIMenu : public cUIGroup {
     unsigned char getPrev() __asm__("cUIMenu_getPrev");
     void setSelected(cUIThing* item, int play) __asm__("cUIMenu_setSelected");
     bool onInputChangeItem(unsigned char OldScrollItemCurrent) __asm__("cUIMenu_onInputChangeItem");
-    void setScrollableMenu(char NumItems) __asm__("cUIMenu_setScrollableMenu");
+    void setScrollableMenu(unsigned char NumItems) __asm__("cUIMenu_setScrollableMenu");
     void setScrollBar(cUIScrollBar* scrollBar) __asm__("cUIMenu_setScrollBar");
     unsigned char findFirstHighlightable(unsigned char start) __asm__("cUIMenu_findFirstHighlightable");
     unsigned char reverseFindFirstHighlightable(unsigned char idx) __asm__("cUIMenu_reverseFindFirstHighlightable");
