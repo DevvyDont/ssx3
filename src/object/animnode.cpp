@@ -73,29 +73,31 @@ struct t4MatrixCtor : t4Matrix {
 /**
  * Finds the world position of one animated mesh of an instance: the translation row of its animation matrix.
  *
- * The node's cMoveNode part starts at MoveNodeBase (+0x14; cAnimNodeState comes first); the virtual calls go through
- * mVtbl on that part. When @p id is the node's own Instance, the position is row 3 of the matrix returned by virtual
- * slot 29 (getAnimMat(@p idx)); otherwise slot 33 (makeAnimMats) builds 24 matrices on the stack from the record's root
- * transform (record +0x10) and row 3 of matrix @p idx is used.
+ * When @p inst is the node's own Instance, the position is row 3 of getAnimMat(@p mesh); otherwise makeAnimMats builds
+ * 24 matrices on the stack from the record's root transform and row 3 of matrix @p mesh is used. Both are virtual calls
+ * written through the vtable: retail computes the cMoveNode part's address before the Instance test, which the plain
+ * calls do not reproduce.
  *
- * @param id   the instance record (On Tour tInstanceRecord* inst) whose mesh is wanted
- * @param idx  the mesh index (On Tour mesh)
- * @param out  receives the position (x, y, z, w)
+ * @param inst  the instance record whose mesh is wanted
+ * @param mesh  the mesh index
+ * @param pos   receives the position (x, y, z, w)
  */
-void cAnimNode::calcPosition(int id, int idx, t4Vector* out)
+void cAnimNode::calcPosition(tInstanceRecord* inst, int mesh, t4Vector& pos)
 {
-    void* obj = (char*)&MoveNodeBase;
-    if (id == (int)Instance) {
-        sVEntry<t4Matrix*(void*, int)>* vt = (sVEntry<t4Matrix*(void*, int)>*)mVtbl;
-        t4Vector position = vt[29].fn(vthis(obj, vt[29]), idx)->row[3];
-        *out = position;
+    cMoveNode* obj = this;
+    if (inst == Instance) {
+        sVEntry<const t4Matrix*(void*, int)>* vt =
+            (sVEntry<const t4Matrix*(void*, int)>*)VPTR_AT(this, ANIMNODE_VPTR);
+        t4Vector position = vt[29].fn(vthis(obj, vt[29]), mesh)->row[3];
+        pos = position;
         return;
     }
     t4MatrixCtor buf[24];
-    sVEntry<void(void*, int, t4Matrix*)>* vt = (sVEntry<void(void*, int, t4Matrix*)>*)mVtbl;
-    vt[33].fn(vthis(obj, vt[33]), id + 0x10, buf);
-    t4Vector position = buf[idx].row[3];
-    *out = position;
+    sVEntry<void(void*, const t4Matrix*, t4Matrix*)>* vt =
+        (sVEntry<void(void*, const t4Matrix*, t4Matrix*)>*)VPTR_AT(this, ANIMNODE_VPTR);
+    vt[33].fn(vthis(obj, vt[33]), (const t4Matrix*)&inst->m_fmTransform, buf);
+    t4Vector position = buf[mesh].row[3];
+    pos = position;
 }
 #endif
 
@@ -105,10 +107,6 @@ INCLUDE_ASM("object/animnode", cAnimNode_updateIntersectInfo);
 
 
 
-// Takes the body as a second (out) argument, as in multiparticle.cpp.
-extern "C" void cMoveNode_updateIntersectInfo(void* self, tIntersectInfo* body);
-extern "C" void cAnimNode_updateMeshVelocity(cAnimNode* self);
-extern "C" void cAnimNode_calcPosition_E698(void* self, int id, int idx, t4Vector* out) __asm__("cAnimNode_calcPosition");
 
 // PORT: PS2-only VU0 inline asm (a - b).
 static inline t4Vector vu0Sub_E698(const t4Vector& a, const t4Vector& b)
@@ -173,30 +171,29 @@ static inline void vu0AddEq_E698(t4Vector& a, const t4Vector& b)
 /**
  * Adds the motion of the animated mesh that was hit to an intersection's velocity and angular velocity.
  *
- * Calls cMoveNode_updateIntersectInfo() on the cMoveNode part (MoveNodeBase) first. If the hit names a mesh
- * (@p body Mesh >= 0), it refreshes the per-mesh velocities with cAnimNode_updateMeshVelocity when MeshVelocityDirty
- * is set, gets the mesh's position with cAnimNode_calcPosition (instance @p body Inst), and with that mesh's
- * MeshVelocity entry (Vel, AngVel) does vel += Vel + (hit point - mesh position) x AngVel and angVel += AngVel.
+ * Runs cMoveNode's updateIntersectInfo first. If the hit names a mesh (@p intInfo Mesh >= 0), it refreshes the
+ * per-mesh velocities with updateMeshVelocity when MeshVelocityDirty is set, gets the mesh's position with
+ * calcPosition (instance @p intInfo Inst), and with that mesh's MeshVelocity entry (Vel, AngVel) does
+ * vel += Vel + (hit point - mesh position) x AngVel and angVel += AngVel.
  *
- * @param body  the intersection info (On Tour tIntersectInfo& intInfo): hit point +0x00, velocity +0x20, angular
- *              velocity +0x30, instance +0x50, mesh index +0x5C
+ * @param intInfo  the intersection info: hit point Ipos, velocity Ivel, angular velocity Iangvel, instance Inst,
+ *                 mesh index Mesh
  */
 // Applies the attached bone's motion delta to the body: vel += delta.pos + (body.pos - bonePos) x delta.rot; angVel += delta.rot.
-void cAnimNode::updateIntersectInfo(tIntersectInfo* body)
+void cAnimNode::updateIntersectInfo(tIntersectInfo& intInfo)
 {
-    cMoveNode_updateIntersectInfo(&MoveNodeBase, body);
-    int bone = body->Mesh;
+    cMoveNode::updateIntersectInfo(intInfo);
+    int bone = intInfo.Mesh;
     if (bone < 0)
         return;
     if (MeshVelocityDirty != 0)
         updateMeshVelocity();
     t4Vector meshPos;
-    cAnimNode_calcPosition_E698(((char*)this), ((int)body->Inst), bone, &meshPos);
-    t4Vector offset = vu0Sub_E698((*(&body->Ipos)), meshPos);
+    calcPosition(intInfo.Inst, bone, meshPos);
+    t4Vector offset = vu0Sub_E698(intInfo.Ipos, meshPos);
     t4Vector rot = MeshVelocity[bone].AngVel;
-    vu0AddEq_E698((*(&body->Ivel)), vu0Add_E698(MeshVelocity[bone].Vel,
-                                                vu0Cross_E698(offset, MeshVelocity[bone].AngVel)));
-    vu0AddEq_E698((*(&body->Iangvel)), rot);
+    vu0AddEq_E698(intInfo.Ivel, vu0Add_E698(MeshVelocity[bone].Vel, vu0Cross_E698(offset, MeshVelocity[bone].AngVel)));
+    vu0AddEq_E698(intInfo.Iangvel, rot);
 }
 #endif
 
@@ -337,10 +334,9 @@ static inline t4VectorXYZW boneE798Pos(cAnimNode* self, int i)
  */
 void cAnimNode::updateMeshVelocity()
 {
-    cMoveNode* obj = (cMoveNode*)&MoveNodeBase;
+    cMoveNode* obj = this;
     if (Flags & 1) {
-        sVEntry<void>* vt = (sVEntry<void>*)mVtbl;
-        ((void (*)(void*))vt[51].fn)(vthis(obj, vt[51]));
+        updateRootTransform();
     }
     tModelRecord* info = (tModelRecord*)obj->Instance->m_Model;
     int k = 0;
@@ -352,8 +348,7 @@ void cAnimNode::updateMeshVelocity()
         if (((int)ent->m_MeshAnim) == 0) continue;
         cMeshAnimFrame* node = &AnimFrames[k];
         k++;
-        sVEntry<void>* vt = (sVEntry<void>*)mVtbl;
-        float animSpeed = ((float (*)(void*))vt[53].fn)(vthis(this, vt[53]));
+        float animSpeed = getAnimSpeed();
         t4VectorXYZW pos;
         t4VectorXYZW rotv;
         cAnimFrame_getDeriv(node, &pos, &rotv, CacheTime);
@@ -406,39 +401,24 @@ void cAnimNode::updateMeshVelocity()
 //100%
 INCLUDE_ASM("object/animnode", cAnimNode_frameUpdate);
 #ifdef SKIP_ASM
-struct sAnimLinkList_EBA0;
-
-struct sAnimLink_EBA0 {
-    char pad_0x00[0x18];
-    tInstanceRecord* list; // 0x18
-};
-
-
 extern "C" void cObjectInterface_runFrameUpdateScript(tInstanceRecord* list);
 
-struct sAnimNode_EBA0 {
-    char pad_0x00[0x14];
-    sAnimLink_EBA0 link; // 0x14
-};
-
 /**
- * Runs the frame-update world script of the instance whose node sits 0x14 bytes into @p self, and returns whether that
- * node is still the instance's active node.
+ * Runs the frame-update world script of the node's instance, and returns whether this node is still the instance's
+ * active node.
  *
- * Passes the instance record at @p self + 0x2C (the node's Instance) to cObjectInterface_runFrameUpdateScript, which
- * runs the record's type-5 script through cWScriptMan_doOnFrameUpdateScript (the type cWScriptMan uses for frame-update
- * scripts), then compares the record's active-node pointer (+0xC) with @p self + 0x14. Its callers
- * (cAnimObjectNode_updateNode, cAnimTeeterNode_updateNode, cAnimComboNode_updateNode) return false from their node
- * update when it returns false.
+ * Passes Instance to cObjectInterface_runFrameUpdateScript, which runs the record's type-5 script through
+ * cWScriptMan_doOnFrameUpdateScript (the type cWScriptMan uses for frame-update scripts), then compares the record's
+ * active node with this node's cInstanceNode part. Its callers (cAnimObjectNode, cAnimTeeterNode and cAnimComboNode's
+ * updateNode) return false from their node update when it returns false.
  *
- * @return true if the node at @p self + 0x14 is still the record's active node
+ * @return true if this node is still the record's active node
  */
-// is this node's link at the head of its list, after cObjectInterface_runFrameUpdateScript?
 bool cAnimNode::frameUpdate()
 {
-    sAnimLink_EBA0* link = (sAnimLink_EBA0*)&MoveNodeBase;
+    cInstanceNode* node = this;
     cObjectInterface_runFrameUpdateScript(Instance);
-    return ((sAnimLink_EBA0*)link->list->m_pActiveNode) == link;
+    return node->Instance->m_pActiveNode == node;
 }
 #endif
 

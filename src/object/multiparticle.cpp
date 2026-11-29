@@ -760,7 +760,7 @@ union uFloat8C80 { float v; };
 extern "C" void* cAnimComboNode_cAnimComboNode1(cAnimComboNode* self, int bucket, tInstanceRecord* pInstance, const tMakeAnimComboData* adata)
 {
     cAnimObjectNode_cAnimObjectNode1_8C80((char*)&self->AnimType, bucket, 3, pInstance, adata);
-    self->mVtbl = (void**)cAnimComboNode_vtbl;
+    VPTR_AT(self, ANIMCOMBONODE_VPTR) = (void**)cAnimComboNode_vtbl;
     float* rate = &self->FromTime2;
     tModelRecord* pModel = (tModelRecord*)pInstance->m_Model;
     *rate = (adata->FromTime2 < 0.0f ? adata->ToTime : adata->FromTime2) * 0.03333333507180214f;
@@ -783,9 +783,6 @@ extern "C" void* cAnimComboNode_cAnimComboNode1(cAnimComboNode* self, int bucket
 //100%
 INCLUDE_ASM("object/multiparticle", cAnimComboNode_cAnimComboNode);
 #ifdef SKIP_ASM
-extern "C" void* cAnimObjectNode_cAnimObjectNode(void* self, void* a, void* stream);
-extern "C" void cAnimComboNode_setComboXform(cAnimComboNode* self);
-extern char cAnimComboNode_vtbl[];
 extern char str_ComboXform[];
 
 // Element type with an empty constructor; the array new leaves only its loop counters.
@@ -798,52 +795,35 @@ struct sParticle_8DB0 {
  * Rebuilds an animation combo node from a replay frame: its embedded animated-object node, combo state and
  * combo matrices.
  *
- * Runs the cAnimObjectNode replay constructor on +0x18, stores the cAnimComboNode vtable (cAnimComboNode_vtbl) at
- * +0x54 and reads the 0x18-byte cAnimComboNodeState into +0x0. ComboXform (+0x84) gets one 0x40-byte matrix
- * per animated mesh (+0x74) ("ComboXform"), filled by cAnimComboNode_setComboXform (probably On Tour setComboXform).
+ * Runs the cAnimObjectNode replay constructor (on +0x18) and reads the 0x18-byte cAnimComboNodeState. ComboXform gets
+ * one 0x40-byte matrix per animated mesh ("ComboXform"), filled by setComboXform.
  *
  * @param bucket  bucket index, passed on to the cAnimObjectNode constructor
  * @param stream  replay frame to read from (On Tour cBxReplayFrame*)
- * @return @p self
  */
-extern "C" void* cAnimComboNode_cAnimComboNode(cAnimComboNode* self, void* bucket, cBxReplayFrame* stream)
+cAnimComboNode::cAnimComboNode(int bucket, cBxReplayFrame* stream) : cAnimObjectNode(bucket, stream)
 {
-    sParticle_8DB0** pp = (sParticle_8DB0**)(&self->ComboXform);
-    cAnimObjectNode_cAnimObjectNode(&self->AnimType, bucket, stream);
-    self->mVtbl = (void**)cAnimComboNode_vtbl;
-    stream->read((char*)self, 0x18);
-    *pp = new (str_ComboXform, 0x20000000, 0) sParticle_8DB0[self->NumAnimMeshes];
-    self->setComboXform();
-    return ((void*)self);
+    sParticle_8DB0** pp = (sParticle_8DB0**)(&ComboXform);
+    stream->read((char*)this, sizeof(cAnimComboNodeState));
+    *pp = new (str_ComboXform, 0x20000000, 0) sParticle_8DB0[NumAnimMeshes];
+    setComboXform();
 }
 #endif
 
 //100%
-INCLUDE_ASM("object/multiparticle", cAnimComboNode__cAnimComboNode);
+INCLUDE_ASM("object/multiparticle", _$_14cAnimComboNode);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
 void cMemMan_free(void*);
-extern "C" void cAnimObjectNode__cAnimObjectNode(void* p, int flags);
-extern char cAnimComboNode_vtbl[];
 
 /**
- * Destroys an anim combo node.
- *
- * Reinstalls cAnimComboNode_vtbl, frees ComboXform (+0x84), destroys the cAnimObjectNode part (cAnimObjectNode__cAnimObjectNode on +0x18) and
- * deletes the node when bit 0 of flags is set.
- *
- * @param flags  destructor flags
+ * Destroys an anim combo node: frees ComboXform; the cAnimObjectNode part does the rest, and the node frees itself
+ * when asked.
  */
-extern "C" void cAnimComboNode__cAnimComboNode(cAnimComboNode* self, int flags)
+cAnimComboNode::~cAnimComboNode()
 {
-    self->mVtbl = (void**)cAnimComboNode_vtbl;
-    void* buf = self->ComboXform;
+    void* buf = ComboXform;
     if (buf != 0) {
         cMemMan_free(buf);
-    }
-    cAnimObjectNode__cAnimObjectNode((char*)&self->AnimType, 0);
-    if (flags & 1) {
-        operator_delete((int*)self);
     }
 }
 #endif
@@ -851,9 +831,6 @@ extern "C" void cAnimComboNode__cAnimComboNode(cAnimComboNode* self, int flags)
 //100%
 INCLUDE_ASM("object/multiparticle", cAnimComboNode_updateNode);
 #ifdef SKIP_ASM
-extern "C" void cAnimObjectNode_updateNode(void* p);
-extern "C" int cAnimNode_frameUpdate(void* p);
-
 /**
  * Updates an anim combo node for one frame.
  *
@@ -890,13 +867,13 @@ bool cAnimComboNode::updateNode()
                         }
                         AnimActive2 = 0;
                     }
-                    if (cAnimNode_frameUpdate(&CurrTime) == 0) {
+                    if (!frameUpdate()) {
                         return false;
                     }
                 }
             }
         } else {
-            cAnimObjectNode_updateNode(&AnimType);
+            cAnimObjectNode::updateNode();
             return true;
         }
         Flags |= 1;
@@ -909,7 +886,6 @@ bool cAnimComboNode::updateNode()
 INCLUDE_ASM("object/multiparticle", cAnimComboNode_updateIntersectInfo);
 #ifdef SKIP_ASM
 extern t4Vector t4vect_Zero;
-extern "C" void cMoveNode_updateIntersectInfo(void* self, void* out);
 
 /**
  * Fills an intersection with a combo node: the plain cMoveNode result with no velocity.
@@ -919,30 +895,29 @@ extern "C" void cMoveNode_updateIntersectInfo(void* self, void* out);
  *
  * @param out  the intersection info (On Tour tIntersectInfo& intInfo)
  */
-void cAnimComboNode::updateIntersectInfo(tIntersectInfo* out)
+void cAnimComboNode::updateIntersectInfo(tIntersectInfo& out)
 {
-    cMoveNode_updateIntersectInfo(&MoveNodeBase, out);
-    out->Ivel = t4vect_Zero;
-    out->Iangvel = t4vect_Zero;
+    cMoveNode::updateIntersectInfo(out);
+    out.Ivel = t4vect_Zero;
+    out.Iangvel = t4vect_Zero;
 }
 #endif
 
 //100%
 INCLUDE_ASM("object/multiparticle", cAnimComboNode_signal);
 #ifdef SKIP_ASM
-extern "C" void cAnimObjectNode_signal(void*);
-extern "C" void cAnimComboNode_setComboXform(cAnimComboNode*);
 
 /**
  * Handles a signal on an anim combo node: kAnimComboSignal_Start2 starts the second time range.
  *
- * For kAnimComboSignal_Start2, when neither active nor stopped (+0x14, +0x15), it copies +0x38 to +0x10, snapshots the
- * current mesh matrices (cAnimComboNode_setComboXform), marks the range active and sets the time to its start (+0x8).
- * Any other signal goes to the animated-object handler cAnimObjectNode_signal.
+ * For kAnimComboSignal_Start2, when neither active nor stopped (AnimActive2, AnimComplete2), it copies CacheTime to
+ * ComboTime, snapshots the current mesh matrices (setComboXform), marks the range active and sets the time to its
+ * start (FromTime2). Any other signal goes to the animated-object handler, cAnimObjectNode::signal.
  *
  * @param msg  signal id
+ * @param value  the signal's argument, passed on with any other signal
  */
-void cAnimComboNode::signal(int msg)
+void cAnimComboNode::signal(int msg, float value)
 {
     if (msg == kAnimComboSignal_Start2) {
         if (*(unsigned short*)&AnimActive2 == 0) {
@@ -952,7 +927,7 @@ void cAnimComboNode::signal(int msg)
             CurrTime2 = FromTime2;
         }
     } else {
-        cAnimObjectNode_signal((char*)&AnimType);
+        cAnimObjectNode::signal(msg, value);
     }
 }
 #endif
@@ -999,7 +974,7 @@ void cAnimComboNode::setComboXform()
     tMeshHeirarchyRecord* part = model->m_MeshHeirarchy;
     for (int i = 0; i < model->m_iNumMeshes; i++, part++) {
         if (part->m_MeshAnim != 0) {
-            cAnimNode* animNode = (cAnimNode*)&self->CurrTime; // the cAnimNode part (+0x34)
+            cAnimNode* animNode = this; // the cAnimNode part (+0x34)
             vu0CopyMatrix_9030(&(self->ComboXform)[n], &animNode->AnimFrames[n].FrameMatrix);
             n++;
         }
@@ -1010,7 +985,6 @@ void cAnimComboNode::setComboXform()
 //100%
 INCLUDE_ASM("object/multiparticle", cAnimComboNode_loseFocus);
 #ifdef SKIP_ASM
-extern "C" void cInstanceNode_loseFocus(void*);
 
 /**
  * Passes loseFocus to the anim-combo node's embedded instance node unless the combo has finished.
@@ -1021,7 +995,7 @@ extern "C" void cInstanceNode_loseFocus(void*);
 void cAnimComboNode::loseFocus()
 {
     if (AnimComplete2 == 0) {
-        cInstanceNode_loseFocus(&MoveNodeBase);
+        cInstanceNode::loseFocus();
     }
 }
 #endif
@@ -1030,7 +1004,6 @@ void cAnimComboNode::loseFocus()
 INCLUDE_ASM("object/multiparticle", cAnimComboNode_writeToReplayFrame);
 #ifdef SKIP_ASM
 
-extern "C" void cAnimObjectNode_writeToReplayFrame(void* self, void* stream);
 
 /**
  * Writes an anim combo node to a replay frame: the animated-object part (cAnimObjectNode_writeToReplayFrame on +0x18), then its 0x18-byte
@@ -1040,8 +1013,8 @@ extern "C" void cAnimObjectNode_writeToReplayFrame(void* self, void* stream);
  */
 void cAnimComboNode::writeToReplayFrame(cBxReplayFrame* obj)
 {
-    cAnimObjectNode_writeToReplayFrame((char*)&AnimType, obj);
-    obj->write((const char*)this, 0x18);
+    cAnimObjectNode::writeToReplayFrame(obj);
+    obj->write((const char*)this, sizeof(cAnimComboNodeState));
 }
 #endif
 
@@ -1050,7 +1023,6 @@ INCLUDE_ASM("object/multiparticle", cAnimComboNode_cacheFrame);
 #ifdef SKIP_ASM
 
 
-extern "C" void cAnimNode_cacheFrame(void* self);
 extern "C" void cMeshAnimFrame_transform(cMeshAnimFrame* item, t4Matrix* mtx);
 
 /**
@@ -1062,7 +1034,7 @@ extern "C" void cMeshAnimFrame_transform(cMeshAnimFrame* item, t4Matrix* mtx);
  */
 void cAnimComboNode::cacheFrame()
 {
-    cAnimNode_cacheFrame(&CurrTime);
+    cAnimNode::cacheFrame();
     if ((AnimFrames) == 0) {
         return;
     }
@@ -1089,26 +1061,21 @@ void cAnimComboNode::cacheFrame()
 //100%
 INCLUDE_ASM("object/multiparticle", cAnimDeltaNode_cAnimDeltaNode1);
 #ifdef SKIP_ASM
-extern "C" void cAnimObjectNode_cAnimObjectNode1(void* self, int a, int type, int b, int c);
-extern void* cAnimDeltaNode_vtbl[];
-
 /**
- * Constructs an anim delta node (node type 2): an animated object that plays while a delta budget lasts.
+ * Constructs an anim delta node (node type ATYPE_ANIMDELTA): an animated object that plays while a delta budget lasts.
  *
- * Builds the cAnimObjectNode base (cAnimObjectNode_cAnimObjectNode1), installs cAnimDeltaNode_vtbl at +0x3C and zeroes Delta (+0x6C) and +0x4.
+ * Builds the cAnimObjectNode base from the make-data (tMakeAnimDeltaData has tMakeAnimObjectData's layout), then
+ * zeroes Delta and clears AnimActive.
  *
  * @param bucket  update bucket
  * @param instRecord  instance record
  * @param animData  anim delta make-data
- * @return self
  */
-void* cAnimDeltaNode::cAnimDeltaNode1(int bucket, int instRecord, int animData)
+cAnimDeltaNode::cAnimDeltaNode(int bucket, tInstanceRecord* instRecord, const tMakeAnimDeltaData* animData)
+    : cAnimObjectNode(bucket, ATYPE_ANIMDELTA, instRecord, (const tMakeAnimObjectData*)animData)
 {
-    cAnimObjectNode_cAnimObjectNode1(this, bucket, 2, instRecord, animData);
-    mVtbl = cAnimDeltaNode_vtbl;
     Delta = 0.0f;
-    AnimActive = 0;
-    return ((void*)this);
+    AnimActive = false;
 }
 #endif
 
@@ -1116,34 +1083,22 @@ void* cAnimDeltaNode::cAnimDeltaNode1(int bucket, int instRecord, int animData)
 INCLUDE_ASM("object/multiparticle", cAnimDeltaNode_cAnimDeltaNode);
 #ifdef SKIP_ASM
 
-extern "C" void* cAnimObjectNode_cAnimObjectNode(void* self, void* a, void* stream);
-extern void* cAnimDeltaNode_vtbl[];
-
 /**
- * Rebuilds an animation delta node from a replay frame: the cAnimObjectNode part, its vtable and its Delta.
- *
- * Stores the cAnimDeltaNode vtable (cAnimDeltaNode_vtbl) at +0x3C and reads the 4-byte Delta (On Tour +0x68) into
- * +0x6C.
+ * Rebuilds an animation delta node from a replay frame: the cAnimObjectNode part, then its 4-byte Delta (On Tour
+ * +0x68, here +0x6C).
  *
  * @param bucket  bucket index, passed on to the cAnimObjectNode constructor
  * @param stream  replay frame to read from (On Tour cBxReplayFrame*)
- * @return @p self
  */
-extern "C" void* cAnimDeltaNode_cAnimDeltaNode(cAnimDeltaNode* self, void* bucket, cBxReplayFrame* stream)
+cAnimDeltaNode::cAnimDeltaNode(int bucket, cBxReplayFrame* stream) : cAnimObjectNode(bucket, stream)
 {
-    cAnimObjectNode_cAnimObjectNode(self, bucket, stream);
-    self->mVtbl = cAnimDeltaNode_vtbl;
-    stream->read((char*)&self->Delta, 4);
-    return ((void*)self);
+    stream->read((char*)&Delta, sizeof(Delta));
 }
 #endif
 
 //100%
 INCLUDE_ASM("object/multiparticle", cAnimDeltaNode_updateNode);
 #ifdef SKIP_ASM
-extern "C" void cAnimObjectNode_updateNode(void* p);
-
-
 /**
  * Updates an anim delta node: the animation runs while Delta is positive and Delta drains by the speed.
  *
@@ -1161,7 +1116,7 @@ bool cAnimDeltaNode::updateNode()
 {
     FrameStart = 10000000000.0f;
     FrameEnd = 10000000000.0f;
-    if (AnimComplete == 0) {
+    if (!AnimComplete) {
         float curDelta = Delta;
         int countdown = Delay;
         if (curDelta > 0.0f) {
@@ -1173,11 +1128,11 @@ bool cAnimDeltaNode::updateNode()
                         Delta = 0.0f;
                     }
                 }
-                cAnimObjectNode_updateNode(((char*)this));
+                cAnimObjectNode::updateNode();
                 if (Delta > 0.0f) {
-                    AnimActive = 1;
+                    AnimActive = true;
                 } else {
-                    AnimActive = 0;
+                    AnimActive = false;
                 }
                 return true;
             }
@@ -1185,11 +1140,8 @@ bool cAnimDeltaNode::updateNode()
             if (countdown > 0) {
                 Delay = countdown - 1;
             }
-            if (AnimComplete != 0) {
-                char* obj = (char*)&MoveNodeBase;
-                sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)mVtbl;
-                sVEntry<void(void*, int)>* vtEntry = &vt[34];
-                vtEntry->fn(vthis(obj, *vtEntry), 1);
+            if (AnimComplete) {
+                expire(1);
                 return false;
             }
         }
@@ -1202,8 +1154,6 @@ bool cAnimDeltaNode::updateNode()
 //100%
 INCLUDE_ASM("object/multiparticle", cAnimDeltaNode_signal);
 #ifdef SKIP_ASM
-// PORT: cAnimObjectNode_signal really takes (self, id, value); the unit declares it (void*).
-extern "C" void cAnimObjectNode_signal_set(void* self, int id, float v) __asm__("cAnimObjectNode_signal");
 
 /**
  * Handles a signal on an anim delta node: kAnimDeltaSignal_AddDelta adds arg / 30 to Delta (+0x6C); others go to
@@ -1217,7 +1167,7 @@ void cAnimDeltaNode::signal(int id, float signalArg)
     if (id == kAnimDeltaSignal_AddDelta) {
         Delta += signalArg * 0.03333333507180214f;
     } else {
-        cAnimObjectNode_signal_set(this, id, signalArg);
+        cAnimObjectNode::signal(id, signalArg);
     }
 }
 #endif
@@ -1226,8 +1176,6 @@ void cAnimDeltaNode::signal(int id, float signalArg)
 INCLUDE_ASM("object/multiparticle", cAnimDeltaNode_writeToReplayFrame);
 #ifdef SKIP_ASM
 
-extern "C" void cAnimObjectNode_writeToReplayFrame(void* self, void* stream);
-
 /**
  * Writes an anim delta node to a replay frame: the animated-object part (cAnimObjectNode_writeToReplayFrame), then Delta (+0x6C).
  *
@@ -1235,8 +1183,8 @@ extern "C" void cAnimObjectNode_writeToReplayFrame(void* self, void* stream);
  */
 void cAnimDeltaNode::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    cAnimObjectNode_writeToReplayFrame(this, stream);
-    stream->write((const char*)&Delta, 0x4);
+    cAnimObjectNode::writeToReplayFrame(stream);
+    stream->write((const char*)&Delta, sizeof(Delta));
 }
 #endif
 

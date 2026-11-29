@@ -190,8 +190,7 @@ INCLUDE_ASM("seg/seg_1FBE38", MakeAnimDeltaFunc);
 static inline tInstanceRecord *refToPtr_B060(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_B060(unsigned i) { if (i == 0) return 0; return refToPtr_B060(i); }
 extern "C" int checkActiveNode(void*, int, void*);
-extern "C" void* cMemMan_alloc(int, void*, int, int);
-extern "C" void cAnimDeltaNode_cAnimDeltaNode1_B060(void*, int, void*, void*) __asm__("cAnimDeltaNode_cAnimDeltaNode1");
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern char D_00489658_B060[] __asm__("D_00489658");
 extern t3Vector luno_gLunoNil_B060 __asm__("luno_gLunoNil");
 extern tMakeAnimDeltaData sAnimDeltaDefaults __asm__("D_004FB390");
@@ -266,7 +265,7 @@ extern "C" t3Vector MakeAnimDeltaFunc(int n, luno_cLunoCArg *params) {
     cInstanceNode *activeNode = obj->m_pActiveNode;
     if (activeNode && checkActiveNode(activeNode, ATYPE_ANIMDELTA, buf))
         return luno_gLunoNil_B060;
-    cAnimDeltaNode_cAnimDeltaNode1_B060(cMemMan_alloc(0x70, D_00489658_B060, 0x20000000, 0), 1, obj, buf);
+    new (D_00489658_B060, 0x20000000, 0) cAnimDeltaNode(1, obj, (const tMakeAnimDeltaData*)buf);
     return luno_gLunoNil_B060;
 }
 #endif
@@ -278,8 +277,6 @@ INCLUDE_ASM("seg/seg_1FBE38", MakeAnimComboFunc);
 static inline tInstanceRecord *refToPtr_B270(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_B270(unsigned i) { if (i == 0) return 0; return refToPtr_B270(i); }
 extern "C" int checkActiveNode(void*, int, void*);
-extern "C" void* cMemMan_alloc(int, void*, int, int);
-extern "C" void cAnimComboNode_cAnimComboNode1_B270(void*, int, void*, void*) __asm__("cAnimComboNode_cAnimComboNode1");
 extern char D_00489668_B270[] __asm__("D_00489668");
 extern t3Vector luno_gLunoNil_B270 __asm__("luno_gLunoNil");
 extern tMakeAnimComboData sAnimComboDefaults __asm__("D_004FB3C0");
@@ -359,7 +356,7 @@ extern "C" t3Vector MakeAnimComboFunc(int n, luno_cLunoCArg *params) {
     cInstanceNode *activeNode = obj->m_pActiveNode;
     if (activeNode && checkActiveNode(activeNode, ATYPE_ANIMCOMBO, buf))
         return luno_gLunoNil_B270;
-    cAnimComboNode_cAnimComboNode1_B270(cMemMan_alloc(136, D_00489668_B270, 0x20000000, 0), 1, obj, buf);
+    new (D_00489668_B270, 0x20000000, 0) cAnimComboNode(1, obj, (const tMakeAnimComboData*)buf);
     return luno_gLunoNil_B270;
 }
 #endif
@@ -371,8 +368,6 @@ INCLUDE_ASM("seg/seg_1FBE38", MakeAnimTeeterFunc);
 static inline tInstanceRecord *refToPtr_B498(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_B498(unsigned i) { if (i == 0) return 0; return refToPtr_B498(i); }
 extern "C" int checkActiveNode(void*, int, void*);
-extern "C" void* cMemMan_alloc(int, void*, int, int);
-extern "C" void cAnimTeeterNode_cAnimTeeterNode1_B498(void*, int, void*, void*) __asm__("cAnimTeeterNode_cAnimTeeterNode1");
 extern char D_00489678_B498[] __asm__("D_00489678");
 extern t3Vector luno_gLunoNil_B498 __asm__("luno_gLunoNil");
 extern tMakeAnimTeeterData sAnimTeeterDefaults __asm__("D_004FB400");
@@ -448,7 +443,7 @@ extern "C" t3Vector MakeAnimTeeterFunc(int n, luno_cLunoCArg *params) {
     cInstanceNode *activeNode = obj->m_pActiveNode;
     if (activeNode && checkActiveNode(activeNode, ATYPE_ANIMTEETER, buf))
         return luno_gLunoNil_B498;
-    cAnimTeeterNode_cAnimTeeterNode1_B498(cMemMan_alloc(0x80, D_00489678_B498, 0x20000000, 0), 1, obj, buf);
+    new (D_00489678_B498, 0x20000000, 0) cAnimTeeterNode(1, obj, (const tMakeAnimTeeterData*)buf);
     return luno_gLunoNil_B498;
 }
 #endif
@@ -715,8 +710,6 @@ INCLUDE_ASM("seg/seg_1FBE38", MakeAnimObjectFunc);
 static inline tInstanceRecord *refToPtr_BCB8(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_BCB8(unsigned i) { if (i == 0) return 0; return refToPtr_BCB8(i); }
 extern "C" int checkActiveNode(void*, int, void*);
-extern "C" void* cMemMan_alloc(int, void*, int, int);
-extern "C" void cAnimObjectNode_cAnimObjectNode1_BCB8(void*, int, int, void*, void*) __asm__("cAnimObjectNode_cAnimObjectNode1");
 extern char D_004896A8_BCB8[] __asm__("D_004896A8");
 extern t3Vector luno_gLunoNil_BCB8 __asm__("luno_gLunoNil");
 extern tMakeAnimObjectData sAnimObjectDefaults __asm__("D_004FB498");
@@ -791,7 +784,7 @@ extern "C" t3Vector MakeAnimObjectFunc(int n, luno_cLunoCArg *params) {
     cInstanceNode *activeNode = obj->m_pActiveNode;
     if (activeNode && checkActiveNode(activeNode, ATYPE_ANIMOBJECT, buf))
         return luno_gLunoNil_BCB8;
-    cAnimObjectNode_cAnimObjectNode1_BCB8(cMemMan_alloc(108, D_004896A8_BCB8, 0x20000000, 0), 1, 1, obj, buf);
+    new (D_004896A8_BCB8, 0x20000000, 0) cAnimObjectNode(1, ATYPE_ANIMOBJECT, obj, (const tMakeAnimObjectData*)buf);
     return luno_gLunoNil_BCB8;
 }
 #endif

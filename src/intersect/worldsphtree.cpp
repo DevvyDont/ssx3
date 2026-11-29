@@ -5182,8 +5182,6 @@ void cBoostNode::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("intersect/worldsphtree", cAnimObjectNode_cAnimObjectNode1);
 #ifdef SKIP_ASM
-extern void* cAnimObjectNode_vtbl[];
-extern "C" void cAnimNode_cAnimNode(void* p, int a1, int a2, void* obj, int a4);
 extern "C" float cAnimFrame_getStartTime(void* inst);
 float AIrandf(float lo, float hi);
 float AIrangernd(float a, float b);
@@ -5213,32 +5211,28 @@ static inline void setRateMax_1AA0(float* dst, float v, char* vinfo)
 }
 
 /**
- * Constructs an animated object node from its script data (the record counterpart of the replay constructor
- * cAnimObjectNode_cAnimObjectNode).
+ * Constructs an animated object node from its script data (the record counterpart of the replay constructor).
  *
- * Builds the animation-node base at +0x1C with cAnimNode_cAnimNode(base, @p bucket, @p nodeType, @p obj, ForceVisible != 0) and stores
- * the vtable cAnimObjectNode_vtbl at +0x3C. From @p def (On Tour tMakeAnimObjectData, times in 30 fps frames converted to
- * seconds) it sets the play type (+0x0) from +0x4; min (+0x14) from FromTime (+0xC), or the animation's start time
- * (cAnimFrame_getStartTime on the animation at +0x64) when negative; max (+0x18) from ToTime (+0x10), or the animation
- * length (the instance's info at +0x80, its +0x14) when negative; and the frame (+0x1C) from StartTime (+0x1C; negative
- * means min), clamped to [min, max] or replaced by AIrandf(min, max) when RandomStart (+0x20) is set.
+ * Builds the animation-node base (at +0x1C) with @p bucket, @p nodeType, @p obj and ForceVisible != 0. From @p def
+ * (On Tour tMakeAnimObjectData, times in 30 fps frames converted to seconds) it sets AnimType from Type; FromTime from
+ * FromTime, or the animation's start time (cAnimFrame_getStartTime on AnimFrames) when negative; ToTime from ToTime,
+ * or the animation length (the instance model's m_fAnimTime) when negative; and CurrTime from StartTime (negative
+ * means FromTime), clamped to [FromTime, ToTime] or replaced by AIrandf(FromTime, ToTime) when RandomStart is set.
  *
- * The per-frame speed (+0x10) is Speed (+0x14) / 30 / the frame rate (cAppMan_TheAppMan +0x10), randomised by
- * AIrangernd with SpeedRange (+0x18) when that is non-zero, and negated for Dir (+0x8) 1. It then copies the frame
- * to +0x20, sets active (+0x4) and the dirty flag (bit 0 of +0x42), and clears +0xC (the start delay) and atLimit
- * (+0x8). cAnimObjectNode_updateNode switches on the play type (AnimType).
+ * AnimSpeed is Speed / 30 / the frame rate (cAppMan_TheAppMan TimerHz), randomised by AIrangernd with SpeedRange when
+ * that is non-zero, and negated for Dir 1. It then copies CurrTime to CacheTime, sets AnimActive and the dirty flag
+ * (bit 0 of Flags), and clears Delay and AnimComplete. updateNode switches on AnimType.
  *
  * @param bucket  the bucket list the node joins
  * @param nodeType  the object-node type
  * @param obj  the instance record
  * @param def  the script's animation data (On Tour tMakeAnimObjectData)
- * @return @p self
  */
 // Animated float constructor: range and start value (frames -> seconds), optional random start and speed.
-void* cAnimObjectNode::cAnimObjectNode1(int bucket, int nodeType, tInstanceRecord* obj, tMakeAnimObjectData* def)
+cAnimObjectNode::cAnimObjectNode(int bucket, tObjNodeType nodeType, tInstanceRecord* obj,
+                                 const tMakeAnimObjectData* def)
+    : cAnimNode(bucket, nodeType, obj, def->ForceVisible != 0)
 {
-    cAnimNode_cAnimNode((char*)&CurrTime, bucket, nodeType, obj, def->ForceVisible != 0);
-    mVtbl = cAnimObjectNode_vtbl;
     float frameTime = 0.0f;
     char* info = (char*)obj->m_Model;
     if (AnimFrames != 0) {
@@ -5273,11 +5267,10 @@ void* cAnimObjectNode::cAnimObjectNode1(int bucket, int nodeType, tInstanceRecor
         AnimSpeed = -AnimSpeed;
     }
     CacheTime = CurrTime;
-    AnimActive = 1;
+    AnimActive = true;
     Flags |= 1;
     Delay = 0;
-    AnimComplete = 0;
-    return (this);
+    AnimComplete = false;
 }
 #endif
 
@@ -5285,52 +5278,31 @@ void* cAnimObjectNode::cAnimObjectNode1(int bucket, int nodeType, tInstanceRecor
 INCLUDE_ASM("intersect/worldsphtree", cAnimObjectNode_cAnimObjectNode);
 #ifdef SKIP_ASM
 
-extern "C" void* cAnimNode_cAnimNode1(void* p, int a1, void* stream);
-extern void* cAnimObjectNode_vtbl[];
-
 /**
  * Constructs an animated object node from a replay frame.
  *
- * Builds the animation node base at +0x1C with cAnimNode_cAnimNode1 (its cMoveNode part at +0x30), stores this
- * class's vtable cAnimObjectNode_vtbl at +0x3C, reads the 0x1C-byte object state into +0x0 from @p stream (read
- * virtual, slot 2) and sets the root-transform-dirty flag (bit 0 of Flags, +0x42).
+ * Builds the animation node base (at +0x1C) from @p stream, reads the 0x1C-byte cAnimObjectNodeState and sets the
+ * root-transform-dirty flag (bit 0 of Flags).
  *
  * @param bucket  bucket list the node joins, passed on to the base constructor
  * @param stream  the replay frame to read from (On Tour cBxReplayFrame* data)
- * @return @p self
  */
-extern "C" void* cAnimObjectNode_cAnimObjectNode(cAnimObjectNode* self, int bucket, sVEntry<void(void*, void*, int)>** stream)
+cAnimObjectNode::cAnimObjectNode(int bucket, cBxReplayFrame* stream) : cAnimNode(bucket, stream)
 {
-    cAnimNode_cAnimNode1((char*)&self->CurrTime, bucket, stream);
-    self->mVtbl = cAnimObjectNode_vtbl;
-    (*stream)[2].fn(vthis(stream, (*stream)[2]), self, 0x1C);
-    self->Flags |= 1;
-    return ((void*)self);
+    stream->read((char*)this, sizeof(cAnimObjectNodeState));
+    Flags |= 1;
 }
 #endif
 
 //100%
-INCLUDE_ASM("intersect/worldsphtree", cAnimObjectNode__cAnimObjectNode);
+INCLUDE_ASM("intersect/worldsphtree", _$_15cAnimObjectNode);
 #ifdef SKIP_ASM
-extern "C" void cAnimNode__cAnimNode(void* p, int flags);
-void operator_delete(int* ptr);
-extern void* cAnimObjectNode_vtbl[];
-
 /**
- * Destroys an animated object node: restores its vtable and runs the animation-node destructor.
- *
- * Stores cAnimObjectNode_vtbl at +0x3C, calls cAnimNode__cAnimNode on the base at +0x1C (with flags 0) and frees the object with
- * operator_delete when bit 0 of @p flags is set. Slot 1 of cAnimObjectNode_vtbl.
- *
- * @param flags  destructor flags; bit 0 frees the memory
+ * Destroys an animated object node; it owns nothing of its own, so its cAnimNode part does the work, and the node
+ * frees itself when asked. Slot 1 of cAnimObjectNode_vtbl.
  */
-extern "C" void cAnimObjectNode__cAnimObjectNode(cAnimObjectNode* self, int flags)
+cAnimObjectNode::~cAnimObjectNode()
 {
-    self->mVtbl = cAnimObjectNode_vtbl;
-    cAnimNode__cAnimNode((char*)&self->CurrTime, 0);
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
 }
 #endif
 
@@ -5340,10 +5312,6 @@ INCLUDE_ASM("intersect/worldsphtree", cAnimObjectNode_updateNode);
 struct sWrapFloat_1E48;
 struct sBounceFloat_1EC0;
 struct sClampFloat_1F38;
-extern "C" void cAnimObjectNode_updateCycle(cAnimObjectNode* s);
-extern "C" void cAnimObjectNode_updateOscillate(cAnimObjectNode* s);
-extern "C" void cAnimObjectNode_updateOnce(cAnimObjectNode* s);
-extern "C" int cAnimNode_frameUpdate(void* p);
 
 
 /**
@@ -5365,10 +5333,10 @@ bool cAnimObjectNode::updateNode()
 {
     FrameStart = 10000000000.0f;
     FrameEnd = 10000000000.0f;
-    if (AnimComplete != 0) {
+    if (AnimComplete) {
         return true;
     }
-    if (AnimActive != 0 && Delay >= 0) {
+    if (AnimActive && Delay >= 0) {
         if (Delay > 0) {
             Delay -= 1;
         } else {
@@ -5384,18 +5352,18 @@ bool cAnimObjectNode::updateNode()
                 updateOnce();
                 break;
             }
-            if (cAnimNode_frameUpdate((char*)&CurrTime) == 0) {
+            if (!frameUpdate()) {
                 return false;
             }
         }
     }
-    char* obj = (char*)&MoveNodeBase;
+    cMoveNode* obj = this;
     Flags |= 1;
     CacheTime = CurrTime;
-    if (AnimComplete == 0) {
+    if (!AnimComplete) {
         return true;
     }
-    sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)mVtbl;
+    sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)VPTR_AT(this, ANIMOBJECTNODE_VPTR);
     vt[34].fn(vthis(obj, vt[34]), 1);
     return false;
 }
@@ -5505,7 +5473,7 @@ void cAnimObjectNode::updateOnce()
 {
     if (AnimSpeed >= 0.0f) {
         if (CurrTime == ToTime) {
-            AnimComplete = 1;
+            AnimComplete = true;
         }
         CurrTime += AnimSpeed;
         FrameEnd = CurrTime;
@@ -5514,7 +5482,7 @@ void cAnimObjectNode::updateOnce()
         }
     } else {
         if (CurrTime == FromTime) {
-            AnimComplete = 1;
+            AnimComplete = true;
         }
         CurrTime += AnimSpeed;
         FrameEnd = CurrTime;
@@ -5541,7 +5509,7 @@ INCLUDE_ASM("intersect/worldsphtree", cAnimObjectNode_expire);
 void cAnimObjectNode::expire(int runscript)
 {
     if (runscript != 0) {
-        cInstanceNode_runExpireScript(&MoveNodeBase);
+        cInstanceNode_runExpireScript(static_cast<cInstanceNode*>(this));
     }
 }
 #endif
@@ -5549,7 +5517,6 @@ void cAnimObjectNode::expire(int runscript)
 //100%
 INCLUDE_ASM("intersect/worldsphtree", cAnimObjectNode_signal);
 #ifdef SKIP_ASM
-extern "C" void cMoveNode_signal(void* p);
 
 /**
  * Handles a signal sent to an animated object node: delay, frame, speed, range and play-type changes.
@@ -5605,7 +5572,7 @@ void cAnimObjectNode::signal(int msg, float msgValue)
     } else if (msg == cAnimObjectNode::kAnimSignal_PlayOnce) {
         *(short*)this = cAnimObjectNode::kAnimType_Once;
     } else {
-        cMoveNode_signal(&MoveNodeBase);
+        cMoveNode::signal(msg, msgValue);
     }
 }
 #endif
@@ -5613,12 +5580,6 @@ void cAnimObjectNode::signal(int msg, float msgValue)
 //100%
 INCLUDE_ASM("intersect/worldsphtree", cAnimObjectNode_writeToReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void cAnimNode_writeToReplayFrame(void* p, void* stream);
-struct sVEntry_cAnimObjectNode_writeToReplayFrame {
-    short delta;
-    short index;
-    void (*fn)(void*, void*, int);
-};
 
 /**
  * Writes an animated object node to a replay frame.
@@ -5628,19 +5589,16 @@ struct sVEntry_cAnimObjectNode_writeToReplayFrame {
  *
  * @param stream  the replay frame to write to (On Tour cBxReplayFrame* data)
  */
-void cAnimObjectNode::writeToReplayFrame(void* stream)
+void cAnimObjectNode::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    cAnimNode_writeToReplayFrame((char*)&CurrTime, stream);
-    sVEntry_cAnimObjectNode_writeToReplayFrame* vt = *(sVEntry_cAnimObjectNode_writeToReplayFrame**)stream;
-    vt[1].fn(vthis(stream, vt[1]), this, 0x1C);
+    cAnimNode::writeToReplayFrame(stream);
+    stream->write((const char*)this, sizeof(cAnimObjectNodeState));
 }
 #endif
 
 //100%
 INCLUDE_ASM("intersect/worldsphtree", cAnimTeeterNode_cAnimTeeterNode1);
 #ifdef SKIP_ASM
-extern void* cAnimTeeterNode_vtbl[];
-extern "C" void cAnimNode_cAnimNode(void* p, int a1, int a2, void* obj, int a4);
 extern "C" float cAnimFrame_getStartTime(void* inst);
 
 
@@ -5675,8 +5633,8 @@ static inline void setRateMax_003421A0(sFloat_003421A0* dst, float v, char* vinf
  * Constructs an animated teeter node from its script data (the record counterpart of the replay constructor
  * cAnimTeeterNode_cAnimTeeterNode).
  *
- * Builds the animation-node base at +0x30 with cAnimNode_cAnimNode(base, @p bucket, 4, @p obj, 0) and stores the vtable
- * cAnimTeeterNode_vtbl at +0x50. From @p def (On Tour tMakeAnimTeeterData) it sets min (+0x10) from FromTime (+0x20, a 30 fps
+ * Builds the animation-node base (at +0x30) with @p bucket, ATYPE_ANIMTEETER, @p obj and no forced visibility. From
+ * @p def (On Tour tMakeAnimTeeterData) it sets min (+0x10) from FromTime (+0x20, a 30 fps
  * frame; negative means the animation's start time) and max (+0x14) from ToTime (+0x24; negative means the animation
  * length, the instance's info +0x80, +0x14); BounceFactor (+0x8) to +0xC; TorqueScale (+0x4) times 1e-6 to +0x8;
  * MaxSpeed (+0xC) / 30 / the frame rate to +0x18; AnimSign (+0x1C) to +0x2C; PivotTime (+0x14) / 30 to +0x24; Damp
@@ -5688,12 +5646,10 @@ static inline void setRateMax_003421A0(sFloat_003421A0* dst, float v, char* vinf
  * @param bucket  the bucket list the node joins
  * @param obj  the instance record
  * @param def  the script's teeter data (On Tour tMakeAnimTeeterData)
- * @return @p self
  */
-void* cAnimTeeterNode::cAnimTeeterNode1(int bucket, tInstanceRecord* obj, tMakeAnimTeeterData* def)
+cAnimTeeterNode::cAnimTeeterNode(int bucket, tInstanceRecord* obj, const tMakeAnimTeeterData* def)
+    : cAnimNode(bucket, ATYPE_ANIMTEETER, obj, false)
 {
-    cAnimNode_cAnimNode(&CurrTime, bucket, 4, obj, 0);
-    mVtbl = cAnimTeeterNode_vtbl;
     float animStart = 0.0f;
     char* info = (char*)obj->m_Model;
     if (AnimFrames != 0) {
@@ -5712,7 +5668,6 @@ void* cAnimTeeterNode::cAnimTeeterNode1(int bucket, tInstanceRecord* obj, tMakeA
     TorqueSum = 0.0f;
     AnimSpeed = 0.0f;
     W = 0.0f;
-    return (this);
 }
 #endif
 
@@ -5720,27 +5675,19 @@ void* cAnimTeeterNode::cAnimTeeterNode1(int bucket, tInstanceRecord* obj, tMakeA
 INCLUDE_ASM("intersect/worldsphtree", cAnimTeeterNode_cAnimTeeterNode);
 #ifdef SKIP_ASM
 
-extern "C" void* cAnimNode_cAnimNode1(void* p, int a1, void* stream);
-extern void* cAnimTeeterNode_vtbl[];
-
 /**
  * Constructs an animated teeter node from a replay frame.
  *
- * Builds the animation node base at +0x30 with cAnimNode_cAnimNode1 (its cMoveNode part at +0x44), stores this
- * class's vtable cAnimTeeterNode_vtbl at +0x50, reads the 0x30-byte teeter state into +0x0 from @p stream (read
- * virtual, slot 2) and sets the root-transform-dirty flag (bit 0 of Flags, +0x56).
+ * Builds the animation node base (at +0x30) from @p stream, reads the 0x30-byte cAnimTeeterNodeState and sets the
+ * root-transform-dirty flag (bit 0 of Flags).
  *
  * @param bucket  bucket list the node joins, passed on to the base constructor
  * @param stream  the replay frame to read from (On Tour cBxReplayFrame* data)
- * @return @p self
  */
-extern "C" void* cAnimTeeterNode_cAnimTeeterNode(cAnimTeeterNode* self, int bucket, sVEntry<void(void*, void*, int)>** stream)
+cAnimTeeterNode::cAnimTeeterNode(int bucket, cBxReplayFrame* stream) : cAnimNode(bucket, stream)
 {
-    cAnimNode_cAnimNode1(&self->CurrTime, bucket, stream);
-    self->mVtbl = cAnimTeeterNode_vtbl;
-    (*stream)[2].fn(vthis(stream, (*stream)[2]), self, 0x30);
-    self->Flags |= 1;
-    return ((void*)self);
+    stream->read((char*)this, sizeof(cAnimTeeterNodeState));
+    Flags |= 1;
 }
 #endif
 
@@ -5748,7 +5695,6 @@ extern "C" void* cAnimTeeterNode_cAnimTeeterNode(cAnimTeeterNode* self, int buck
 INCLUDE_ASM("intersect/worldsphtree", cAnimTeeterNode_updateNode);
 #ifdef SKIP_ASM
 extern "C" float cObjectInterface_getUpdateTime();
-extern "C" int cAnimNode_frameUpdate(void* p);
 
 struct sSphCtl_00342358 {
     float force;        // 0x00
@@ -5839,7 +5785,7 @@ bool cAnimTeeterNode::updateNode()
     }
     TorqueSum = 0.0f;
     CacheTime = CurrTime;
-    if (cAnimNode_frameUpdate(&CurrTime) == 0) {
+    if (!frameUpdate()) {
         return false;
     }
     Flags |= 1;
@@ -6008,38 +5954,36 @@ static inline float vu0Dot_342538(const t4Vector& a, const t4Vector& b)
  * @param intInfo  the hit (On Tour tIntersectInfo: position at +0x0, mesh index at +0x5C)
  * @param force  the force vector
  */
-void cAnimTeeterNode::applyForce(tIntersectInfo* intInfo, t4Vector* force)
+void cAnimTeeterNode::applyForce(const tIntersectInfo& intInfo, const t4Vector& force)
 {
-    int idx = intInfo->Mesh;
+    int idx = intInfo.Mesh;
     if (idx >= 0) {
-        cMoveNode* sub = (cMoveNode*)(&MoveNodeBase);
+        cMoveNode* sub = this;
         tMeshHeirarchyRecord* ents = sub->Instance->m_Model->m_MeshHeirarchy;
         if (ents[idx].m_MeshAnim != 0) {
-            // slot 29: cAnimNode_getAnimMat
-            sVEntry<t4Matrix*(void*, int)>* vt = (sVEntry<t4Matrix*(void*, int)>*)mVtbl;
-            t4Matrix* animMat = vt[29].fn(vthis(sub, vt[29]), idx);
-            t4Matrix* pivotMat = animMat;
-            if (vu0Length_342538(*force) > 100.0f) {
+            const t4Matrix* animMat = getAnimMat(idx);
+            const t4Matrix* pivotMat = animMat;
+            if (vu0Length_342538(force) > 100.0f) {
                 t4Vector leverArm;
                 t4Vector scratch;
                 t4Vector vuResult;
                 t4Vector torqueVec;
                 scratch = animMat->row[3];
-                vu0Sub_342538(vuResult, (*(&intInfo->Ipos)), scratch);
+                vu0Sub_342538(vuResult, intInfo.Ipos, scratch);
                 leverArm = vuResult;
                 if (TorqueScale < 0.0f) {
                     vu0Scale_342538(vuResult, leverArm, -1.0f);
                     scratch = vuResult;
                     leverArm = vuResult;
                 }
-                if ((AnimSign >> intInfo->Mesh) & 1) {
+                if ((AnimSign >> intInfo.Mesh) & 1) {
                     vu0Scale_342538(vuResult, leverArm, -1.0f);
                     scratch = vuResult;
                     leverArm = vuResult;
                 }
                 vu0Xform_342538(vuResult, t4vect_YAxis_342538[0], pivotMat);
                 scratch = vuResult;
-                vu0Cross_342538(torqueVec, leverArm, *force);
+                vu0Cross_342538(torqueVec, leverArm, force);
                 vuResult = torqueVec;
                 TorqueSum += vu0Dot_342538(scratch, vuResult);
             }
@@ -6051,12 +5995,6 @@ void cAnimTeeterNode::applyForce(tIntersectInfo* intInfo, t4Vector* force)
 //100%
 INCLUDE_ASM("intersect/worldsphtree", cAnimTeeterNode_writeToReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void cAnimNode_writeToReplayFrame(void* p, void* stream);
-struct sVEntry_cAnimTeeterNode_writeToReplayFrame {
-    short delta;
-    short index;
-    void (*fn)(void*, void*, int);
-};
 
 /**
  * Writes an animated teeter node to a replay frame.
@@ -6066,11 +6004,10 @@ struct sVEntry_cAnimTeeterNode_writeToReplayFrame {
  *
  * @param stream  the replay frame to write to (On Tour cBxReplayFrame* data)
  */
-void cAnimTeeterNode::writeToReplayFrame(void* stream)
+void cAnimTeeterNode::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    cAnimNode_writeToReplayFrame(&CurrTime, stream);
-    sVEntry_cAnimTeeterNode_writeToReplayFrame* vt = *(sVEntry_cAnimTeeterNode_writeToReplayFrame**)stream;
-    vt[1].fn(vthis(stream, vt[1]), this, 0x30);
+    cAnimNode::writeToReplayFrame(stream);
+    stream->write((const char*)this, sizeof(cAnimTeeterNodeState));
 }
 #endif
 

@@ -1551,14 +1551,10 @@ void cFenceNode::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/flagset", cAnimNode_cAnimNode);
 #ifdef SKIP_ASM
-extern "C" void* cMoveNode_cMoveNode1(void* self, void* a1, int type, void* a3);
-extern "C" void cAnimNode_setAnimMeshCache(void* self);
 extern "C" float cAnimFrame_getStartTime(void* p);
 struct sFlagOwner_E348;
-extern "C" void cAnimNode_cacheFrame(cAnimNode* self);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
-extern void* cAnimNode_vtbl[];
 extern char str_AnimMats[];
 
 // t4Matrix with EA's empty constructor: the array new keeps only its element loop.
@@ -1569,122 +1565,98 @@ struct tAnimMat : t4Matrix {
 /**
  * Constructs the animation-node base of an animated object for a placed instance.
  *
- * Builds the cMoveNode part at +0x14 (cMoveNode_cMoveNode1) and installs cAnimNode_vtbl as its vtable. Allocates one 64-byte
- * matrix per mesh of the instance's model (model def +0x80, count +0x4) into AnimMats (+0x44, "AnimMats") and builds
- * the mesh cache (cAnimNode_setAnimMeshCache). The frame block at +0x0 starts at the first frame's start time
- * (cAnimFrame_getStartTime of +0x48, else 0) in +0x0 and +0x4, frame events at 1e10 (+0x8, +0xC) and +0x10 = 1. When
- * force is set or the record flags have bit 0, the record flags get bit 0x4 and lose bit 0x2. Ends with
- * cAnimNode_cacheFrame.
+ * Builds the cMoveNode part (at +0x14), then allocates one 64-byte matrix per mesh of the instance's model into
+ * AnimMats ("AnimMats") and builds the mesh cache (setAnimMeshCache). The animation state starts at the first frame's
+ * start time (cAnimFrame_getStartTime of AnimFrames, else 0) in CurrTime and CacheTime, with no frame event (1e10)
+ * and the mesh velocities stale. When forceVisible is set or the record flags have bit 0, the record flags get bit 0x4
+ * and lose bit 0x2. Ends with cacheFrame.
  *
  * @param bucket  update bucket
- * @param nodeType  node type
- * @param instRecord  instance record to animate
- * @param force  force the instance visible
- * @return self
+ * @param type  node type
+ * @param pInstance  instance record to animate
+ * @param forceVisible  force the instance visible
  */
-extern "C" void* cAnimNode_cAnimNode(cAnimNode* self, void* bucket, int nodeType, tInstanceRecord* instRecord, int force)
+cAnimNode::cAnimNode(int bucket, tObjNodeType type, tInstanceRecord* pInstance, bool forceVisible)
+    : cMoveNode(bucket, type, pInstance)
 {
-    cMoveNode* node = (cMoveNode*)((char*)&self->MoveNodeBase);
-    cMoveNode_cMoveNode1(node, bucket, nodeType, instRecord);
-    self->mVtbl = cAnimNode_vtbl;
-    t4Matrix** slot = &self->AnimMats;
+    cMoveNode* node = this;
+    t4Matrix** slot = &AnimMats;
     *slot = new (str_AnimMats, 0x20000000, 0) tAnimMat[node->Instance->m_Model->m_iNumMeshes];
-    cAnimNode_setAnimMeshCache(((char*)self));
+    setAnimMeshCache();
     float startTime = 0.0f;
-    if (self->AnimFrames != 0) {
-        startTime = cAnimFrame_getStartTime(self->AnimFrames);
+    if (AnimFrames != 0) {
+        startTime = cAnimFrame_getStartTime(AnimFrames);
     }
-    self->CurrTime = startTime;
-    self->FrameStart = 10000000000.0f;
-    self->CacheTime = startTime;
-    self->MeshVelocityDirty = 1;
-    self->FrameEnd = 10000000000.0f;
-    cMoveNode* sub = (cMoveNode*)((char*)&self->MoveNodeBase);
-    if (force != 0 || ((unsigned int)sub->Instance->m_iFlags & 1)) {
-        tInstanceRecord* n = (tInstanceRecord*)sub->Instance;
+    CurrTime = startTime;
+    FrameStart = 10000000000.0f;
+    CacheTime = startTime;
+    MeshVelocityDirty = 1;
+    FrameEnd = 10000000000.0f;
+    cMoveNode* sub = this;
+    if (forceVisible || ((unsigned int)sub->Instance->m_iFlags & 1)) {
+        tInstanceRecord* n = sub->Instance;
         n->m_iFlags = ((unsigned int)n->m_iFlags & ~2u) | 4;
     }
-    self->cacheFrame();
-    return ((char*)self);
+    cAnimNode::cacheFrame();
 }
 #endif
 
 //100%
 INCLUDE_ASM("object/flagset", cAnimNode_cAnimNode1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void* cMoveNode_cMoveNode_3(void* self, void* a1, void* stream) __asm__("cMoveNode_cMoveNode");
-
-
 /**
  * Constructs the animation-node base of an animated object from a replay frame.
  *
- * Runs the cMoveNode replay constructor on +0x14, installs cAnimNode_vtbl, allocates AnimMats like cAnimNode_cAnimNode, builds
- * the mesh cache, reads the 20-byte frame block at +0x0 and one more 4-byte word that it discards, then
- * cAnimNode_cacheFrame.
+ * Runs the cMoveNode replay constructor, allocates AnimMats like the placed-instance constructor, builds the mesh
+ * cache, reads the 20-byte cAnimNodeState and one more 4-byte word that it discards, then cacheFrame.
  *
  * @param bucket  update bucket
- * @param stream  replay stream to read from
- * @return self
+ * @param data  replay stream to read from
  */
-void* cAnimNode::cAnimNode1(void* bucket, cBxReplayFrame* stream)
+cAnimNode::cAnimNode(int bucket, cBxReplayFrame* data) : cMoveNode(bucket, data)
 {
     int skippedWord;
-    cMoveNode* node = (cMoveNode*)&MoveNodeBase;
+    cMoveNode* node = this;
     t4Matrix** slot = &AnimMats;
-    cMoveNode_cMoveNode_3(node, bucket, stream);
-    mVtbl = cAnimNode_vtbl;
     // The element type has an empty constructor (tAnimMat, cAnimNode_cAnimNode); the array new keeps its loop.
     *slot = new (str_AnimMats, 0x20000000, 0) tAnimMat[node->Instance->m_Model->m_iNumMeshes];
-    cAnimNode_setAnimMeshCache(((char*)this));
-    stream->read((char*)this, 20);
-    stream->read((char*)&skippedWord, 4);
-    cacheFrame();
-    return ((char*)this);
+    setAnimMeshCache();
+    data->read((char*)this, sizeof(cAnimNodeState));
+    data->read((char*)&skippedWord, 4);
+    cAnimNode::cacheFrame();
 }
 #endif
 
 //100%
-INCLUDE_ASM("object/flagset", cAnimNode__cAnimNode);
+INCLUDE_ASM("object/flagset", _$_9cAnimNode);
 #ifdef SKIP_ASM
 void cMemMan_free(void*);
-void operator_delete(int*);
-extern "C" void cMoveNode__cMoveNode(void* self, int flags) __asm__("_$_9cMoveNode");
-extern void* cAnimNode_vtbl[];
 
 /**
  * Destroys the animation-node base of an animated object.
  *
- * Reinstalls cAnimNode_vtbl, frees AnimMats (+0x44), runs each AnimFrames element's destructor (+0x48, vtable entry 1, in
- * reverse) and frees the array, frees +0x4C, destroys the cMoveNode part (cMoveNode__cMoveNode) and deletes the object
- * when bit 0 of flags is set.
- *
- * @param flags  destructor flags; bit 0 deletes the storage
+ * Frees AnimMats, runs each AnimFrames element's destructor (in reverse) and frees the array, and frees MeshVelocity;
+ * the cMoveNode part does the rest, and the node frees itself when asked.
  */
-extern "C" void cAnimNode__cAnimNode(cAnimNode* self, int flags)
+cAnimNode::~cAnimNode()
 {
-    self->mVtbl = cAnimNode_vtbl;
-    if (self->AnimMats != 0) {
-        cMemMan_free(self->AnimMats);
+    if (AnimMats != 0) {
+        cMemMan_free(AnimMats);
     }
     // ORIGINAL-PTR: delete[] AnimFrames as g++ 2.95 inlines it: the element count sits in the 16-byte new[] cookie
     // before the array (a heap block header), and the block itself starts at the cookie
-    cMeshAnimFrame* items = self->AnimFrames;
+    cMeshAnimFrame* items = AnimFrames;
     if (items != 0) {
         cMeshAnimFrame* frameIter = items + ((int*)items)[-4];
-        while (self->AnimFrames != frameIter) {
+        while (AnimFrames != frameIter) {
             frameIter--;
             sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)VPTR_OF(cAnimFrame, frameIter);
             vt[1].fn(vthis(frameIter, vt[1]), 0);
         }
-        cMemMan_free((char*)self->AnimFrames - 0x10);
+        cMemMan_free((char*)AnimFrames - 0x10);
     }
-    if (self->MeshVelocity != 0) {
-        cMemMan_free(self->MeshVelocity);
-    }
-    cMoveNode__cMoveNode(((char*)&self->MoveNodeBase), 0);
-    if (flags & 1) {
-        operator_delete((int*)self);
+    if (MeshVelocity != 0) {
+        cMemMan_free(MeshVelocity);
     }
 }
 #endif
@@ -1692,24 +1664,6 @@ extern "C" void cAnimNode__cAnimNode(cAnimNode* self, int flags)
 //100%
 INCLUDE_ASM("object/flagset", cAnimNode_updateRootTransform);
 #ifdef SKIP_ASM
-struct sFlagSetVEntry_DC90a {
-    short delta;
-    short index;
-    void (*fn)(void*);
-};
-
-struct sFlagSetVEntry_DC90b {
-    short delta;
-    short index;
-    void* (*fn)(void*);
-};
-
-struct sFlagSetVEntry_DC90c {
-    short delta;
-    short index;
-    void (*fn)(void*, void*, int);
-};
-
 /**
  * Rebuilds the animation matrices after the node's root transform changed.
  *
@@ -1720,14 +1674,12 @@ struct sFlagSetVEntry_DC90c {
  */
 void cAnimNode::updateRootTransform()
 {
-    sFlagSetVEntry_DC90a* vt = (sFlagSetVEntry_DC90a*)mVtbl;
-    vt[52].fn(vthis(this, vt[52]));
-    char* sub = (char*)&MoveNodeBase;
-    sFlagSetVEntry_DC90c* vt2 = (sFlagSetVEntry_DC90c*)mVtbl;
-    sFlagSetVEntry_DC90b* vtGet = (sFlagSetVEntry_DC90b*)vt2;
-    void* objB = vthis(sub, vt2[33]);
-    void* rootTransform = vtGet[24].fn(vthis(sub, vt2[24]));
-    vt2[33].fn(objB, rootTransform, (int)AnimMats);
+    cacheFrame();
+    cMoveNode* sub = this;
+    sVEntry<void(void*, const t4Matrix*, t4Matrix*)>* vt =
+        (sVEntry<void(void*, const t4Matrix*, t4Matrix*)>*)VPTR_AT(this, ANIMNODE_VPTR);
+    void* objB = vthis(sub, vt[33]);
+    vt[33].fn(objB, getRootTransform(), AnimMats);
     Flags &= ~1;
 }
 #endif
@@ -1735,8 +1687,6 @@ void cAnimNode::updateRootTransform()
 //100%
 INCLUDE_ASM("object/flagset", cAnimNode_makeAnimMats);
 #ifdef SKIP_ASM
-extern "C" void* cAnimNode_getFrameMat(cAnimNode* self, int i);
-
 struct sFsMat44_DD18 {
     float m[4][4];
 } __attribute__((aligned(16)));
@@ -1864,13 +1814,14 @@ struct sFsModel_DD18 {
  * scaled by the model's scale.
  *
  * @param vroot  the root transform (On Tour const t4Matrix* root)
- * @param out  receives one matrix per bone (On Tour animMats)
+ * @param animMats  receives one matrix per bone
  */
 // Builds the world matrix of every bone: root or parent * (bone matrix with its translation scaled).
-extern "C" void cAnimNode_makeAnimMats(cAnimNode* self, t4Matrix* vroot, sFsMtx_DD18* out)
+void cAnimNode::makeAnimMats(const t4Matrix* vroot, t4Matrix* animMats)
 {
     sFsMtx_DD18* root = (sFsMtx_DD18*)vroot;
-    sFsModel_DD18* model = (sFsModel_DD18*)self->Instance;
+    sFsMtx_DD18* out = (sFsMtx_DD18*)animMats;
+    sFsModel_DD18* model = (sFsModel_DD18*)Instance;
     sFsSkel_DD18* skel = model->skel;
     float modelScale = model->scale;
     sFsBone_DD18* bone = skel->bones;
@@ -1879,9 +1830,9 @@ extern "C" void cAnimNode_makeAnimMats(cAnimNode* self, t4Matrix* vroot, sFsMtx_
     for (int i = 0; i < skel->count; i++, bone++) {
         if (bone->animated) {
             if (bone->parent != tMeshHeirarchyRecord::kNoParent) {
-                out[i] = mulScaledFS(out[bone->parent], *(sFsMtx_DD18*)self->getFrameMat(k++), scale);
+                out[i] = mulScaledFS(out[bone->parent], *(sFsMtx_DD18*)getFrameMat(k++), scale);
             } else {
-                out[i] = mulScaledFS(*root, *(sFsMtx_DD18*)self->getFrameMat(k++), scale);
+                out[i] = mulScaledFS(*root, *(sFsMtx_DD18*)getFrameMat(k++), scale);
             }
         } else {
             if (bone->parent != tMeshHeirarchyRecord::kNoParent) {
@@ -1956,22 +1907,20 @@ void cAnimNode::cacheFrame()
 INCLUDE_ASM("object/flagset", cAnimNode_writeToReplayFrame);
 #ifdef SKIP_ASM
 
-extern "C" void cMoveNode_writeToReplayFrame(void* self, void* stream);
-
 /**
  * Writes the animation-node base of an animated object to a replay frame.
  *
- * Writes the cMoveNode part (cMoveNode_writeToReplayFrame on +0x14), then the 20-byte frame block at +0x0 and a 4-byte
- * stack word that is never set (the replay constructor reads and drops it).
+ * Writes the cMoveNode part, then the 20-byte cAnimNodeState and a 4-byte stack word that is never set (the replay
+ * constructor reads and drops it).
  *
- * @param stream  replay stream to write to
+ * @param data  replay stream to write to
  */
-void cAnimNode::writeToReplayFrame(cBxReplayFrame* stream)
+void cAnimNode::writeToReplayFrame(cBxReplayFrame* data)
 {
     int dummy;
-    cMoveNode_writeToReplayFrame(&MoveNodeBase, stream);
-    stream->write((const char*)this, 20);
-    stream->write((const char*)&dummy, 4);
+    cMoveNode::writeToReplayFrame(data);
+    data->write((const char*)this, sizeof(cAnimNodeState));
+    data->write((const char*)&dummy, 4);
 }
 #endif
 

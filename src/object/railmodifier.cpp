@@ -5219,9 +5219,9 @@ INCLUDE_ASM("object/railmodifier", cAnimNode_updateNode__FPv);
  *
  * @return 1
  */
-int cAnimNode::updateNode()
+bool cAnimNode::updateNode()
 {
-    return 0x1;
+    return true;
 }
 #endif
 
@@ -5235,7 +5235,7 @@ INCLUDE_ASM("object/railmodifier", cAnimNode_getAnimFrame);
  *
  * @return the float at +0x0 multiplied by 30
  */
-float cAnimNode::getAnimFrame()
+float cAnimNode::getAnimFrame() const
 {
     float input = CurrTime;
     return input * 30.0f;
@@ -5264,9 +5264,9 @@ INCLUDE_ASM("object/railmodifier", cAnimNode_hasAnimMats__FPv);
  *
  * @return always 1
  */
-int cAnimNode::hasAnimMats()
+bool cAnimNode::hasAnimMats() const
 {
-    return 0x1;
+    return true;
 }
 #endif
 
@@ -5282,12 +5282,10 @@ INCLUDE_ASM("object/railmodifier", cAnimNode_getAnimMats);
  *
  * @return the matrix array pointer stored at +0x44
  */
-t4Matrix* cAnimNode::getAnimMats()
+const t4Matrix* cAnimNode::getAnimMats()
 {
     if (Flags & 1) {
-        void* sub = (char*)&MoveNodeBase;
-        sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)mVtbl;
-        vt[51].fn(vthis(sub, vt[51]));
+        updateRootTransform();
     }
     return AnimMats;
 }
@@ -5307,11 +5305,11 @@ INCLUDE_ASM("object/railmodifier", cAnimNode_getAnimMat);
  * @param i  index of the matrix in the array at +0x44 (0x40-byte matrices)
  * @return the address of matrix @p i
  */
-t4Matrix* cAnimNode::getAnimMat(int i)
+const t4Matrix* cAnimNode::getAnimMat(int i)
 {
-    char* obj = (char*)&MoveNodeBase;
+    cMoveNode* obj = this;
     if (Flags & 1) {
-        sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)mVtbl;
+        sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)VPTR_AT(this, ANIMNODE_VPTR);
         vt[51].fn(vthis(obj, vt[51]));
     }
     return &AnimMats[i];
@@ -5359,7 +5357,7 @@ INCLUDE_ASM("object/railmodifier", cAnimObjectNode_getAnimSpeed);
  */
 float cAnimObjectNode::getAnimSpeed()
 {
-    return AnimComplete == 0 ? AnimSpeed : 0.0f;
+    return !AnimComplete ? AnimSpeed : 0.0f;
 }
 #endif
 
@@ -5371,7 +5369,7 @@ INCLUDE_ASM("object/railmodifier", cAnimObjectNode_getAnimDir);
  *
  * @return 1 or -1
  */
-int cAnimObjectNode::getAnimDir()
+int cAnimObjectNode::getAnimDir() const
 {
     int direction = -1;
     if (AnimSpeed >= 0.0f) {
@@ -5389,7 +5387,7 @@ INCLUDE_ASM("object/railmodifier", cAnimObjectNode_isComplete__FPv);
  *
  * @return the completion flag (nonzero when complete)
  */
-int cAnimObjectNode::isComplete()
+bool cAnimObjectNode::isComplete()
 {
     return AnimComplete;
 }
@@ -5629,27 +5627,14 @@ void cCamAnimFrame::getFocalLength(float *out)
 #endif
 
 //100%
-INCLUDE_ASM("object/railmodifier", cAnimTeeterNode__cAnimTeeterNode);
+INCLUDE_ASM("object/railmodifier", _$_15cAnimTeeterNode);
 #ifdef SKIP_ASM
-extern "C" void cAnimNode__cAnimNode(void* self, int flags);
-void operator_delete(int*);
-extern void* cAnimTeeterNode_vtbl[];
-
 /**
- * Destroys a teeter animation node.
- *
- * Reinstalls cAnimTeeterNode_vtbl (+0x50), destroys the animated-node part at +0x30 (cAnimNode__cAnimNode, flags 0) and frees the node
- * when bit 0 of flags is set.
- *
- * @param flags  destructor flags
+ * Destroys a teeter animation node; it owns nothing of its own, so its cAnimNode part does the work, and the node
+ * frees itself when asked.
  */
-extern "C" void cAnimTeeterNode__cAnimTeeterNode(cAnimTeeterNode* self, int flags)
+cAnimTeeterNode::~cAnimTeeterNode()
 {
-    self->mVtbl = cAnimTeeterNode_vtbl;
-    cAnimNode__cAnimNode(&self->CurrTime, 0);
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
 }
 #endif
 
@@ -5675,7 +5660,7 @@ INCLUDE_ASM("object/railmodifier", cAnimTeeterNode_getAnimDir);
  *
  * @return 1 or -1
  */
-int cAnimTeeterNode::getAnimDir()
+int cAnimTeeterNode::getAnimDir() const
 {
     int direction = -1;
     if (AnimSpeed >= 0.0f) {
@@ -7139,7 +7124,7 @@ INCLUDE_ASM("object/railmodifier", cAnimComboNode_getAnimDir);
  *
  * @return 1 or -1
  */
-int cAnimComboNode::getAnimDir()
+int cAnimComboNode::getAnimDir() const
 {
     int direction;
     if (AnimActive2 != 0) {
@@ -7157,22 +7142,15 @@ int cAnimComboNode::getAnimDir()
 }
 #endif
 
-extern void* cAnimDeltaNode_vtbl[];
-extern "C" void* cAnimObjectNode__cAnimObjectNode(void*);
-
 //100%
-INCLUDE_ASM("object/railmodifier", cAnimDeltaNode__cAnimDeltaNode__FPv);
+INCLUDE_ASM("object/railmodifier", _$_14cAnimDeltaNode);
 #ifdef SKIP_ASM
 /**
- * Destroys an anim delta node: reinstalls cAnimDeltaNode_vtbl (+0x3C) and runs the animated-object destructor cAnimObjectNode__cAnimObjectNode.
- *
- * @return cAnimObjectNode__cAnimObjectNode's result
+ * Destroys an anim delta node; it owns nothing of its own, so its cAnimObjectNode part does the work and frees it when
+ * asked.
  */
-void* cAnimDeltaNode__cAnimDeltaNode(void* vself)
+cAnimDeltaNode::~cAnimDeltaNode()
 {
-    cAnimDeltaNode* self = (cAnimDeltaNode*)vself;
-    self->mVtbl = cAnimDeltaNode_vtbl;
-    return cAnimObjectNode__cAnimObjectNode(self);
 }
 #endif
 

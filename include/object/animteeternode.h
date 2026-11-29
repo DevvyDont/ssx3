@@ -1,5 +1,6 @@
 #ifndef OBJECT_ANIMTEETERNODE_H
 #define OBJECT_ANIMTEETERNODE_H
+#pragma interface
 
 // cAnimTeeterNode: an animated instance driven like a damped spring (a see-saw / teeter): riders pushing on its meshes
 // (applyForce, slot 43) add torque about each mesh's up axis to TorqueSum; updateNode turns TorqueSum * TorqueScale,
@@ -14,18 +15,16 @@
 // [O] On Tour 0x84 (cAnimTeeterNodeState 0x30 at 0x00 with the same offsets; the rest is not listed); [P] preview ==
 // retail for 0x0-0x3C, 0x50, 0x56.
 // Bases (state first, as in every EA node): cAnimTeeterNodeState (On Tour 0x30) at 0x00, then cAnimNode (0x50,
-// object/animnode.h) at 0x30 = cAnimNodeState (0x14) + cMoveNode (0x2C, at 0x44, object/movenode.h) + cAnimNode's own
-// members (0x70); all written out inline with those headers' member names. The vptr is cMoveNode's: 0x44 + 0xC = 0x50.
-// Constructors: cAnimTeeterNode_cAnimTeeterNode1 (bucket, record, tMakeAnimTeeterData*: cAnimNode_cAnimNode(this +
-// 0x30, bucket, 4, record, 0) - directly, no cAnimObjectNode - then the vtable and the state from the data, Flags |=
-// RootTransformDirty) and cAnimTeeterNode_cAnimTeeterNode (bucket, cBxReplayFrame*: cAnimNode_cAnimNode1 on +0x30,
-// vtable, the 0x30-byte state, Flags |= 1). Destructor cAnimTeeterNode__cAnimTeeterNode (vtable, cAnimNode__cAnimNode on
-// +0x30, operator delete on flags & 1). Vtable cAnimTeeterNode_vtbl (53 slots): delta -0x44 (whole object) on 1 dtor, 12
-// writeToReplayFrame, 15 updateNode, 19 getNodeState, 31 getAnimDir, 43 applyForce; 53 getAnimSpeed delta -0x30 (from
-// the cAnimNode part); delta -0x14 on cAnimNode's slots (26, 27, 29, 30, 32, 33, 42, 51; this = +0x30); the rest are
-// cMoveNode's / cInstanceNode's (this = +0x44).
+// object/animnode.h) at 0x30. The vptr is cMoveNode's: 0x30 + 0x20 = 0x50 (ANIMTEETERNODE_VPTR); g++'s table
+// _vt$15cAnimTeeterNode (the preview's name) is equated to cAnimTeeterNode_vtbl.
+// Constructors (bound by asm labels): (bucket, record, tMakeAnimTeeterData*: cAnimNode's with node type 4 and no forced
+// visibility - directly, no cAnimObjectNode - then the state from the data, Flags |= RootTransformDirty) and (bucket,
+// cBxReplayFrame*: cAnimNode's, the 0x30-byte state, Flags |= 1). Destructor _$_15cAnimTeeterNode (the retail label
+// renamed). Vtable cAnimTeeterNode_vtbl (53 slots): delta -0x44 (whole object) on 1 dtor, 12 writeToReplayFrame, 15
+// updateNode, 19 getNodeState, 31 getAnimDir, 43 applyForce; 53 getAnimSpeed delta -0x30 (from the cAnimNode part);
+// delta -0x14 on cAnimNode's slots (26, 27, 29, 30, 32, 33, 42, 51); the rest are cMoveNode's / cInstanceNode's.
 //
-// A FLAT layout like main/game.h: every field at its retail offset, no C++ inheritance or virtuals. Evidence tags:
+// Evidence tags:
 //   [R] retail ctors/dtor (src/intersect/worldsphtree.cpp, src/object/railmodifier.cpp) and the 0x80 allocations;
 //   [P] the July 2003 preview via tools/layout_xlate.py: 5 paired methods, 17 offsets, all equal to retail;
 //   [U] how retail code uses the field (src/intersect/worldsphtree.cpp and the retail asm; for the cAnimNode part also
@@ -35,6 +34,7 @@
 #include "layout.h"
 #include "wscript/wscriptnull.h"
 #include "bx/math3d.h"
+#include "object/animnode.h"
 
 struct cObjNode;
 struct tInstanceRecord;
@@ -78,8 +78,9 @@ CHECK_SIZE(tMakeAnimTeeterData, 0x2C);
 struct t4Vector;
 struct tIntersectInfo;
 
-struct cAnimTeeterNode {
-    // --- cAnimTeeterNodeState (On Tour 0x30, same offsets; [R] the replay ctor reads 0x30 bytes at +0x0)
+// The teeter's spring state, in front of its cAnimNode (On Tour class cAnimTeeterNodeState, 0x30, same offsets; [R]
+// the replay ctor reads these 0x30 bytes, writeToReplayFrame writes them, getNodeState returns them).
+struct cAnimTeeterNodeState {
     float TorqueSum;                // 0x00 [O]; [P]; [R] ctor1 0 (sw $0); [U] applyForce adds each push's torque,
                                     //      updateNode uses it and clears it (lwc1/swc1)
     float AnimSpeed;                // 0x04 [O]; [P]; [R] ctor1 0; [U] updateNode = W * dt clamped to MaxAnimSpeed;
@@ -88,95 +89,61 @@ struct cAnimTeeterNode {
                                     //      flips the lever arm in applyForce (lwc1)
     float BounceFactor;             // 0x0C [O]; [P]; [R] ctor1 data BounceFactor (+0x8); [U] updateNode scales W at the
                                     //      limits
-    float FromTime;                 // 0x10 [O]; [P]; [R] ctor1 data FromTime (+0x20) / 30, or the animation's start time
-                                    //      when negative; [U] updateNode lower limit, getAnimSpeed
-    float ToTime;                   // 0x14 [O]; [P]; [R] ctor1 data ToTime (+0x24) / 30, or the model's animation length
-                                    //      (+0x14) when negative; [U] updateNode upper limit, getAnimSpeed
+    float FromTime;                 // 0x10 [O]; [P]; [R] ctor1 data FromTime (+0x20) / 30, or the animation's start
+                                    //      time when negative; [U] updateNode lower limit, getAnimSpeed
+    float ToTime;                   // 0x14 [O]; [P]; [R] ctor1 data ToTime (+0x24) / 30, or the model's animation
+                                    //      length (+0x14) when negative; [U] updateNode upper limit, getAnimSpeed
     float MaxAnimSpeed;             // 0x18 [O]; [P]; [R] ctor1 data MaxSpeed (+0xC) / 30 / frame rate; [U] updateNode
                                     //      clamps AnimSpeed
     float Damp;                     // 0x1C [O]; [P]; [R] ctor1 data Damp (+0x18); [U] updateNode
     float Spring;                   // 0x20 [O]; [P]; [R] ctor1 data Spring (+0x10); [U] updateNode
-    float PivotTime;                // 0x24 [O]; [P]; [R] ctor1 data PivotTime (+0x14) / 30; [U] updateNode (spring rest)
+    float PivotTime;                // 0x24 [O]; [P]; [R] ctor1 data PivotTime (+0x14) / 30; [U] updateNode (spring
+                                    //      rest)
     float W;                        // 0x28 [O]; [P]; [R] ctor1 0 (sw $0); [U] updateNode integrates it (lwc1/swc1)
     int AnimSign;                   // 0x2C [O]; [R] ctor1 data AnimSign (+0x1C) (sw); [U] applyForce: bit i flips the
                                     //      lever arm of mesh i ((AnimSign >> mesh) & 1, lw)
-    // --- cAnimNode at +0x30 (0x50; object/animnode.h): cAnimNodeState (On Tour 0x14)
-    float CurrTime;                 // 0x30 [O]; [P] 0x30; [U] updateNode advances and clamps it, getAnimSpeed reads it;
-                                    //      updateNode passes &CurrTime (the cAnimNode part) to cAnimNode_frameUpdate
-    float CacheTime;                // 0x34 [O]; [U] updateNode = CurrTime (swc1)
-    float FrameStart;               // 0x38 [O]; [U] updateNode = the previous CurrTime (swc1)
-    float FrameEnd;                 // 0x3C [O]; [U] updateNode = the new CurrTime (swc1)
-    int MeshVelocityDirty;          // 0x40 [O] bool (word); [U] cAnimNode_cacheFrame / updateMeshVelocity (this + 0x10)
-    // --- cMoveNode at +0x44 (0x2C; object/movenode.h): cObjNode / cTypeObjNode / cSortObjNode / cInstanceNode first
-    int MoveNodeBase;               // 0x44 where the cMoveNode base starts (name ours): `&MoveNodeBase` is the
-                                    //      cMoveNode subobject the methods pass on (cMoveNode_* calls, vtable
-                                    //      thunks). The word is cObjNode's unnamed leading word (unk_00 in
-                                    //      object/objnode.h); no ctor writes it
-    cObjNode* Next;                 // 0x48 [O] cObjNode::Next; [U] bucket list
-    cObjNode* Prev;                 // 0x4C [O] cObjNode::Prev; [U] bucket list
-    void** mVtbl;                   // 0x50 [R] cAnimTeeterNode_vtbl (both ctors, the dtor); [P] 0x50; [U] applyForce calls slot 29
-                                    //      (getAnimMat) with this = +0x44
-    short ObjNodeType;              // 0x54 [O] cTypeObjNodeState; [R] node type 4 (cAnimNode_cAnimNode)
-    unsigned short Flags;           // 0x56 [O]; [P] 0x56 bit 0 = RootTransformDirty; [R] both ctors set bit 0; [U]
-                                    //      updateNode sets bit 0 (lhu/sh)
-    unsigned int SortIndex;         // 0x58 [O] cSortObjNodeState
-    tInstanceRecord* Instance;      // 0x5C [O] cInstanceNode::Instance; [U] applyForce reads its model's (+0x80) mesh
-                                    //      table (via the cMoveNode part, +0x44 + 0x18)
-    tModifierBlock* ModifierBlock;  // 0x60 [O] cMoveNode
-    int Debounce;                   // 0x64 [O] cMoveNode
-    float Fade;                     // 0x68 [O] cMoveNode
-    int TransferHack;               // 0x6C [O] cMoveNode (bool, 4 bytes)
-    // --- cAnimNode's own members (relative to cAnimNode + 0x40)
-    int NumAnimMeshes;              // 0x70 [O]; [U] cAnimNode_setAnimMeshCache / cacheFrame (this + 0x40)
-    t4Matrix* AnimMats;             // 0x74 [O]; [U] cAnimNode_getAnimMats / getAnimMat (this + 0x44)
-    cMeshAnimFrame* AnimFrames;     // 0x78 [O]; [U] ctor1 tests it and reads the first frame's start time
-                                    //      (cAnimFrame_getStartTime, lw 0x78)
-    tMeshVelocity* MeshVelocity;    // 0x7C [O]; [U] cAnimNode_updateMeshVelocity / updateIntersectInfo (this + 0x4C)
-
-    // Methods bound to their retail symbols by asm labels.
-    void* cAnimTeeterNode1(int bucket, tInstanceRecord* obj, tMakeAnimTeeterData* def)
-        __asm__("cAnimTeeterNode_cAnimTeeterNode1");
-    bool updateNode() __asm__("cAnimTeeterNode_updateNode");
-    float getAnimSpeed() __asm__("cAnimTeeterNode_getAnimSpeed");
-    void applyForce(tIntersectInfo* intInfo, t4Vector* force) __asm__("cAnimTeeterNode_applyForce");
-    void writeToReplayFrame(void* stream) __asm__("cAnimTeeterNode_writeToReplayFrame");
-    int getAnimDir() __asm__("cAnimTeeterNode_getAnimDir");
-    void* getNodeState() __asm__("cAnimTeeterNode_getNodeState__FPv");
 };
 
-CHECK_OFFSET(cAnimTeeterNode, TorqueSum, 0x00);
-CHECK_OFFSET(cAnimTeeterNode, AnimSpeed, 0x04);
-CHECK_OFFSET(cAnimTeeterNode, TorqueScale, 0x08);
-CHECK_OFFSET(cAnimTeeterNode, BounceFactor, 0x0C);
-CHECK_OFFSET(cAnimTeeterNode, FromTime, 0x10);
-CHECK_OFFSET(cAnimTeeterNode, ToTime, 0x14);
-CHECK_OFFSET(cAnimTeeterNode, MaxAnimSpeed, 0x18);
-CHECK_OFFSET(cAnimTeeterNode, Damp, 0x1C);
-CHECK_OFFSET(cAnimTeeterNode, Spring, 0x20);
-CHECK_OFFSET(cAnimTeeterNode, PivotTime, 0x24);
-CHECK_OFFSET(cAnimTeeterNode, W, 0x28);
-CHECK_OFFSET(cAnimTeeterNode, AnimSign, 0x2C);
-CHECK_OFFSET(cAnimTeeterNode, CurrTime, 0x30);
-CHECK_OFFSET(cAnimTeeterNode, CacheTime, 0x34);
-CHECK_OFFSET(cAnimTeeterNode, FrameStart, 0x38);
-CHECK_OFFSET(cAnimTeeterNode, FrameEnd, 0x3C);
-CHECK_OFFSET(cAnimTeeterNode, MeshVelocityDirty, 0x40);
-CHECK_OFFSET(cAnimTeeterNode, MoveNodeBase, 0x44);
-CHECK_OFFSET(cAnimTeeterNode, Next, 0x48);
-CHECK_OFFSET(cAnimTeeterNode, Prev, 0x4C);
-CHECK_OFFSET(cAnimTeeterNode, mVtbl, 0x50);
-CHECK_OFFSET(cAnimTeeterNode, ObjNodeType, 0x54);
-CHECK_OFFSET(cAnimTeeterNode, Flags, 0x56);
-CHECK_OFFSET(cAnimTeeterNode, SortIndex, 0x58);
-CHECK_OFFSET(cAnimTeeterNode, Instance, 0x5C);
-CHECK_OFFSET(cAnimTeeterNode, ModifierBlock, 0x60);
-CHECK_OFFSET(cAnimTeeterNode, Debounce, 0x64);
-CHECK_OFFSET(cAnimTeeterNode, Fade, 0x68);
-CHECK_OFFSET(cAnimTeeterNode, TransferHack, 0x6C);
-CHECK_OFFSET(cAnimTeeterNode, NumAnimMeshes, 0x70);
-CHECK_OFFSET(cAnimTeeterNode, AnimMats, 0x74);
-CHECK_OFFSET(cAnimTeeterNode, AnimFrames, 0x78);
-CHECK_OFFSET(cAnimTeeterNode, MeshVelocity, 0x7C);
+CHECK_OFFSET(cAnimTeeterNodeState, TorqueSum, 0x00);
+CHECK_OFFSET(cAnimTeeterNodeState, AnimSpeed, 0x04);
+CHECK_OFFSET(cAnimTeeterNodeState, TorqueScale, 0x08);
+CHECK_OFFSET(cAnimTeeterNodeState, BounceFactor, 0x0C);
+CHECK_OFFSET(cAnimTeeterNodeState, FromTime, 0x10);
+CHECK_OFFSET(cAnimTeeterNodeState, ToTime, 0x14);
+CHECK_OFFSET(cAnimTeeterNodeState, MaxAnimSpeed, 0x18);
+CHECK_OFFSET(cAnimTeeterNodeState, Damp, 0x1C);
+CHECK_OFFSET(cAnimTeeterNodeState, Spring, 0x20);
+CHECK_OFFSET(cAnimTeeterNodeState, PivotTime, 0x24);
+CHECK_OFFSET(cAnimTeeterNodeState, W, 0x28);
+CHECK_OFFSET(cAnimTeeterNodeState, AnimSign, 0x2C);
+CHECK_SIZE(cAnimTeeterNodeState, 0x30);
+
+struct cAnimTeeterNode : public cAnimTeeterNodeState, public cAnimNode {
+    // cAnimNode (object/animnode.h, 0x50) at +0x30: cAnimNodeState 0x30, cMoveNode 0x44, its vptr at 0x50 holds [R]
+    // cAnimTeeterNode_vtbl (both ctors, the dtor); [P] 0x50. Notes on the bases' fields:
+    //   CurrTime: [P] 0x30; [U] updateNode advances and clamps it, getAnimSpeed reads it
+    //   CacheTime / FrameStart / FrameEnd: [U] updateNode = CurrTime / the previous CurrTime / the new one (swc1)
+    //   ObjNodeType: [R] node type 4 (cAnimNode's ctor)
+    //   Flags: [P] 0x56 bit 0 = RootTransformDirty; [R] both ctors set bit 0; [U] updateNode sets bit 0 (lhu/sh)
+    //   Instance: [U] applyForce reads its model's (+0x80) mesh table
+    //   AnimFrames: [U] ctor1 tests it and reads the first frame's start time (cAnimFrame_getStartTime, lw 0x78)
+
+    // Methods bound to their retail symbols by asm labels; overrides take the base virtuals' signatures.
+    cAnimTeeterNode(int bucket, tInstanceRecord* pInstance, const tMakeAnimTeeterData* adata)
+        __asm__("cAnimTeeterNode_cAnimTeeterNode1");
+    cAnimTeeterNode(int bucket, cBxReplayFrame* data) __asm__("cAnimTeeterNode_cAnimTeeterNode");
+    virtual ~cAnimTeeterNode();   // 1; g++'s own symbol _$_15cAnimTeeterNode (the retail label renamed)
+    virtual void writeToReplayFrame(cBxReplayFrame* data) __asm__("cAnimTeeterNode_writeToReplayFrame");    // 12
+    virtual bool updateNode() __asm__("cAnimTeeterNode_updateNode");                                       // 15
+    virtual void* getNodeState() __asm__("cAnimTeeterNode_getNodeState__FPv");                             // 19
+    virtual int getAnimDir() const __asm__("cAnimTeeterNode_getAnimDir");                                  // 31
+    virtual void applyForce(const tIntersectInfo& intInfo, const t4Vector& force)
+        __asm__("cAnimTeeterNode_applyForce");                                                             // 43
+    virtual float getAnimSpeed() __asm__("cAnimTeeterNode_getAnimSpeed");                                  // 53
+};
+
 CHECK_SIZE(cAnimTeeterNode, 0x80);
+__asm__("_vt$15cAnimTeeterNode = cAnimTeeterNode_vtbl");   // g++'s name for the retail vtable
+#define ANIMTEETERNODE_VPTR (0x30 + ANIMNODE_VPTR)   // where cAnimTeeterNode's vptr sits (0x50)
 
 #endif /* OBJECT_ANIMTEETERNODE_H */
