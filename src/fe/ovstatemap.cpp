@@ -229,12 +229,12 @@ bool cOVState_MAP::onGainTransition(int on)
         menuItem = (cUIThing*)cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32(str_ConfirmMenu_Yes));
         if (menuItem != 0) {
             menuItem->mMiscData = 0;
-            menuItem->setColour((const tARGB*)kMAPCOLOR_REGULAR);
+            menuItem->setColour(*(const tARGB*)kMAPCOLOR_REGULAR);
         }
         menuItem = (cUIThing*)cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32(str_ConfirmMenu_No));
         if (menuItem != 0) {
             menuItem->mMiscData = 1;
-            menuItem->setColour((const tARGB*)kMAPCOLOR_REGULAR);
+            menuItem->setColour(*(const tARGB*)kMAPCOLOR_REGULAR);
         }
     }
     return false;
@@ -671,7 +671,7 @@ void cOVState_MAP::onUpdate()
         cUIIcon* feObj = mpMap;
         tARGB colour = feObj->mColour;
         colour.A = mMapPicAlpha;
-        feObj->setColour(&colour);
+        feObj->setColour(colour);
         mpMap->setVisible(1);
     } else {
         mMapPicAlpha = 0.0f;
@@ -732,9 +732,9 @@ extern char kMAPCOLOR_HIGHLIGHTED_LOCKED[];
 void cOVState_MAP::setWidgetHiliteColor(cUIText* obj, int on)
 {
     if (on != 0) {
-        obj->setColour((const tARGB*)kMAPCOLOR_HIGHLIGHTED);
+        obj->setColour(*(const tARGB*)kMAPCOLOR_HIGHLIGHTED);
     } else {
-        obj->setColour((const tARGB*)kMAPCOLOR_HIGHLIGHTED_LOCKED);
+        obj->setColour(*(const tARGB*)kMAPCOLOR_HIGHLIGHTED_LOCKED);
     }
 }
 #endif
@@ -756,9 +756,9 @@ extern char kMAPCOLOR_REGULAR_LOCKED[];
 void cOVState_MAP::setWidgetUnHiliteColor(cUIText* obj, int on)
 {
     if (on != 0) {
-        obj->setColour((const tARGB*)kMAPCOLOR_REGULAR);
+        obj->setColour(*(const tARGB*)kMAPCOLOR_REGULAR);
     } else {
-        obj->setColour((const tARGB*)kMAPCOLOR_REGULAR_LOCKED);
+        obj->setColour(*(const tARGB*)kMAPCOLOR_REGULAR_LOCKED);
     }
 }
 #endif

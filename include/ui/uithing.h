@@ -38,8 +38,21 @@ struct cUIEngine;
 
 // EA's colour (type name from the preview's setColour__8cUIThingRC5tARGB). 16 bytes, only 4-byte aligned on the PS2
 // (it sits at cUIThing+0x1C; copied with two ldl/ldr pairs). Members from On Tour's DWARF (struct tARGB: A R G B).
+// Constructors and operator[] [O] (On Tour: tARGB(), tARGB(float ia, float ir, float ig, float ib), float&
+// operator[](int i)): the default one is empty ([R] cPunchFX's constructor runs an empty loop over its tARGB array);
+// the channel one stores through operator[] ([R] retail's temporaries: member initialisers or stores to A .. B move
+// the temporary's address into a register, as in cSSXApp::init's white load indicator), so operator[] comes first.
 struct tARGB {
     float A, R, G, B;
+    tARGB() {}
+    float& operator[](int i) { return (&A)[i]; }
+    tARGB(float ia, float ir, float ig, float ib)
+    {
+        (*this)[0] = ia;
+        (*this)[1] = ir;
+        (*this)[2] = ig;
+        (*this)[3] = ib;
+    }
 };
 
 // EA's tAttrThing, the type of cUIThing::mAttr (On Tour struct tAttrThing, size 0x4, LSB first). cUIThing keeps mAttr
@@ -128,7 +141,8 @@ struct cUIThing : public cListNode {
 
     // Virtuals. Slots [R] cUIThing_vtbl (slots 2-3 are cListNode's traverseFlat / traverseRecurse, not overridden),
     // names and order [O] (On Tour class cUIThing); parameter types from the retail implementations (the bool
-    // parameters are words: cUIThing_setActive(cUIThing*, int)), pointers where On Tour passes references. Slot 22 is
+    // parameters are words: cUIThing_setActive(cUIThing*, int)), pointers where On Tour passes references
+    // (but setColour takes a const tARGB&: [P] setColour__8cUIThingRC5tARGB). Slot 22 is
     // getType: pure here ([R] cUIThing_vtbl[22] = __pure_virtual; On Tour's DWARF drops pure entries), and every
     // subclass vtable fills it with its own <class>_getType ([O] each subclass declares virtual char getType()).
     virtual ~cUIThing();          // 1  g++'s own symbol _$_8cUIThing (the retail label renamed)
@@ -145,7 +159,7 @@ struct cUIThing : public cListNode {
     virtual void setVisible(int a)
         __asm__("cUIThing_setVisible");                                       // 9  cUIThing_setVisible
     virtual void setUIData(tUIBaseObject* pObj);                          // 10 cUIThing_setUIData
-    virtual void setColour(const tARGB* colour)
+    virtual void setColour(const tARGB& colour)
         __asm__("cUIThing_setColour");                          // 11 cUIThing_setColour
     virtual void setChannelData(unsigned short channel, float data)
         __asm__("cUIThing_setChannelData");      // 12 cUIThing_setChannelData

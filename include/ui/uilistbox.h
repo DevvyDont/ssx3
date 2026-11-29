@@ -111,8 +111,8 @@ struct cUIListBox : public cUIThing {
     void setCallbackListBox(int count) __asm__("cUIListBox_setCallbackListBox");
     void* cUIListBox1() __asm__("cUIListBox_cUIListBox1");
     void setFontIndex(int font) __asm__("cUIListBox_setFontIndex");
-    int hasShadow() __asm__("cUIListBox_hasShadow");
-    int getUseStaticColour() __asm__("cUIListBox_getUseStaticColour");
+    bool hasShadow() __asm__("cUIListBox_hasShadow");
+    bool getUseStaticColour() __asm__("cUIListBox_getUseStaticColour");
     int isWrapping() __asm__("cUIListBox_isWrapping");
     void setWrapping(int enable) __asm__("cUIListBox_setWrapping");
     void setShadowColour(tARGB* in) __asm__("cUIListBox_setShadowColour");

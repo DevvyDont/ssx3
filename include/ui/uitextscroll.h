@@ -87,11 +87,11 @@ struct cUITextScroll : public cUIThing {
     int getStringByIndex(int i) __asm__("cUITextScroll_getStringByIndex");
     void* cUITextScroll1() __asm__("cUITextScroll_cUITextScroll1");
     void setFontIndex(int font) __asm__("cUITextScroll_setFontIndex");
-    int hasShadow() __asm__("cUITextScroll_hasShadow");
-    int isUnicode() __asm__("cUITextScroll_isUnicode");
+    bool hasShadow() __asm__("cUITextScroll_hasShadow");
+    bool isUnicode() __asm__("cUITextScroll_isUnicode");
     void setShadowColour(tARGB* in) __asm__("cUITextScroll_setShadowColour");
     void setChatWindowMode() __asm__("cUITextScroll_setChatWindowMode");
-    int isChatWindowMode() __asm__("cUITextScroll_isChatWindowMode");
+    bool isChatWindowMode() __asm__("cUITextScroll_isChatWindowMode");
     void setSelectedColour(tARGB* in) __asm__("cUITextScroll_setSelectedColour");
     void setScrollBar(cUIThing* scrollBar) __asm__("cUITextScroll_setScrollBar");
     void setLineOffset(short linesOffset) __asm__("cUITextScroll_setLineOffset");

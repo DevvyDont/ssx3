@@ -159,10 +159,11 @@ struct cPopupInfo {
     int getUseCenterAlignedText() __asm__("cPopupInfo_getUseCenterAlignedText");
     void setDeferEventsFlag(int deferEvents) __asm__("cPopupInfo_setDeferEventsFlag");
     int getDeferEventsFlag() __asm__("cPopupInfo_getDeferEventsFlag");
-    void setPopupOptionNames(int index, int value) __asm__("cPopupInfo_setPopupOptionNames__FPvii");
-    void setPopupOptionNames1(int option, int unicodeName) __asm__("cPopupInfo_setPopupOptionNames1__FPvii");
+    void setPopupOptionNames(int index, const char* value) __asm__("cPopupInfo_setPopupOptionNames__FPvii");
+    void setPopupOptionNames1(int option, const unsigned short* unicodeName)
+        __asm__("cPopupInfo_setPopupOptionNames1__FPvii");
     void setPopupOptionNames2(int option, int nameId) __asm__("cPopupInfo_setPopupOptionNames2__FPvii");
-    void setPopupOptionNames3(int i, void* src) __asm__("cPopupInfo_setPopupOptionNames3");
+    void setPopupOptionNames3(int i, const tPopupElement* src) __asm__("cPopupInfo_setPopupOptionNames3");
     void setPopupConfirmation(int i, const char* value, int extra) __asm__("cPopupInfo_setPopupConfirmation");
     void setPopupConfirmation1(int index, const unsigned short* value, int extra)
         __asm__("cPopupInfo_setPopupConfirmation1");

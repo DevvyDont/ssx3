@@ -563,12 +563,12 @@ void cUITemplate_MAP::setupMenus()
     menuObj = (cUIText*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(str_ConfirmMenu_Yes));
     if (menuObj != 0) {
         menuObj->setMiscData(0);
-        menuObj->setColour(&kMAPCOLOR_REGULAR);
+        menuObj->setColour(kMAPCOLOR_REGULAR);
     }
     menuObj = (cUIText*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(str_ConfirmMenu_No));
     if (menuObj != 0) {
         menuObj->setMiscData(1);
-        menuObj->setColour(&kMAPCOLOR_REGULAR);
+        menuObj->setColour(kMAPCOLOR_REGULAR);
     }
 }
 #endif
@@ -783,7 +783,7 @@ void cUITemplate_MAP::onUpdate()
         cUIIcon* pic = mpMap;
         tARGB color = pic->mColour;
         color.A = mMapPicAlpha;
-        pic->setColour(&color);
+        pic->setColour(color);
         mpMap->setVisible(1);
         if (cUITemplate_MAP_mMapState == 0) {
             cUIState_showObjSafe(mpUIState, str_peak1outline);
@@ -2244,9 +2244,9 @@ void cUITemplate_MAP::showEventPath(char* name)
                 obj = (cUIThing*)cUIScreen_getObjectByHashName(self->screen, GetHashValue32(namesA.s[i]));
                 if (obj != 0) {
                     if (strcmp(namesA.s[i], name) == 0) {
-                        obj->setColour(&col0);
+                        obj->setColour(col0);
                     } else {
-                        obj->setColour(&col1);
+                        obj->setColour(col1);
                     }
                 }
             }
@@ -2256,9 +2256,9 @@ void cUITemplate_MAP::showEventPath(char* name)
                 obj = (cUIThing*)cUIScreen_getObjectByHashName(self->screen, GetHashValue32(namesB.s[i]));
                 if (obj != 0) {
                     if (strcmp(namesB.s[i], name) == 0) {
-                        obj->setColour(&col0);
+                        obj->setColour(col0);
                     } else {
-                        obj->setColour(&col1);
+                        obj->setColour(col1);
                     }
                 }
             }
@@ -2268,9 +2268,9 @@ void cUITemplate_MAP::showEventPath(char* name)
                 obj = (cUIThing*)cUIScreen_getObjectByHashName(self->screen, GetHashValue32(namesC.s[i]));
                 if (obj != 0) {
                     if (strcmp(namesC.s[i], name) == 0) {
-                        obj->setColour(&col0);
+                        obj->setColour(col0);
                     } else {
-                        obj->setColour(&col1);
+                        obj->setColour(col1);
                     }
                 }
             }
@@ -2280,10 +2280,10 @@ void cUITemplate_MAP::showEventPath(char* name)
         for (int i = 0; i < 6; i++) {
             obj = (cUIThing*)cUIScreen_getObjectByHashName(self->screen, GetHashValue32(namesA.s[i]));
             if (obj != 0) {
-                obj->setColour(&col1);
+                obj->setColour(col1);
                 for (int j = 0; j < 3; j++) {
                     if (strcmp(namesA.s[i], peak1RacePath.s[j]) == 0) {
-                        obj->setColour(&col0);
+                        obj->setColour(col0);
                     }
                 }
             }
@@ -2292,10 +2292,10 @@ void cUITemplate_MAP::showEventPath(char* name)
         for (int i = 0; i < 6; i++) {
             obj = (cUIThing*)cUIScreen_getObjectByHashName(self->screen, GetHashValue32(namesA.s[i]));
             if (obj != 0) {
-                obj->setColour(&col1);
+                obj->setColour(col1);
                 for (int j = 0; j < 2; j++) {
                     if (strcmp(namesA.s[i], peak1FreestylePath.s[j]) == 0) {
-                        obj->setColour(&col0);
+                        obj->setColour(col0);
                     }
                 }
             }
@@ -2304,10 +2304,10 @@ void cUITemplate_MAP::showEventPath(char* name)
         for (int i = 0; i < 6; i++) {
             obj = (cUIThing*)cUIScreen_getObjectByHashName(self->screen, GetHashValue32(namesB.s[i]));
             if (obj != 0) {
-                obj->setColour(&col1);
+                obj->setColour(col1);
                 for (int j = 0; j < 2; j++) {
                     if (strcmp(namesB.s[i], peak2RacePath.s[j]) == 0) {
-                        obj->setColour(&col0);
+                        obj->setColour(col0);
                     }
                 }
             }
@@ -2316,10 +2316,10 @@ void cUITemplate_MAP::showEventPath(char* name)
         for (int i = 0; i < 6; i++) {
             obj = (cUIThing*)cUIScreen_getObjectByHashName(self->screen, GetHashValue32(namesB.s[i]));
             if (obj != 0) {
-                obj->setColour(&col1);
+                obj->setColour(col1);
                 for (int j = 0; j < 2; j++) {
                     if (strcmp(namesB.s[i], peak2FreestylePath.s[j]) == 0) {
-                        obj->setColour(&col0);
+                        obj->setColour(col0);
                     }
                 }
             }
@@ -2328,10 +2328,10 @@ void cUITemplate_MAP::showEventPath(char* name)
         for (int i = 0; i < 5; i++) {
             obj = (cUIThing*)cUIScreen_getObjectByHashName(self->screen, GetHashValue32(namesC.s[i]));
             if (obj != 0) {
-                obj->setColour(&col1);
+                obj->setColour(col1);
                 for (int j = 0; j < 2; j++) {
                     if (strcmp(namesC.s[i], peak3RacePath.s[j]) == 0) {
-                        obj->setColour(&col0);
+                        obj->setColour(col0);
                     }
                 }
             }
@@ -2340,10 +2340,10 @@ void cUITemplate_MAP::showEventPath(char* name)
         for (int i = 0; i < 5; i++) {
             obj = (cUIThing*)cUIScreen_getObjectByHashName(self->screen, GetHashValue32(namesC.s[i]));
             if (obj != 0) {
-                obj->setColour(&col1);
+                obj->setColour(col1);
                 for (int j = 0; j < 2; j++) {
                     if (strcmp(namesC.s[i], peak3FreestylePath.s[j]) == 0) {
-                        obj->setColour(&col0);
+                        obj->setColour(col0);
                     }
                 }
             }
@@ -2352,99 +2352,99 @@ void cUITemplate_MAP::showEventPath(char* name)
         for (int i = 0; i < 6; i++) {
             obj = (cUIThing*)cUIScreen_getObjectByHashName(self->screen, GetHashValue32(namesA.s[i]));
             if (obj != 0) {
-                obj->setColour(&col1);
+                obj->setColour(col1);
             }
         }
         for (int i = 0; i < 3; i++) {
             obj = (cUIThing*)cUIScreen_getObjectByHashName(self->screen, GetHashValue32(D_00478225[i]));
             if (obj != 0) {
-                obj->setColour(&col0);
+                obj->setColour(col0);
             }
         }
     } else if (strcmp(name, str_peak1fsgroup) == 0) {
         for (int i = 0; i < 6; i++) {
             obj = (cUIThing*)cUIScreen_getObjectByHashName(self->screen, GetHashValue32(namesA.s[i]));
             if (obj != 0) {
-                obj->setColour(&col1);
+                obj->setColour(col1);
             }
         }
         for (int i = 0; i < 4; i++) {
             obj = (cUIThing*)cUIScreen_getObjectByHashName(self->screen, GetHashValue32(D_00478735[i]));
             if (obj != 0) {
-                obj->setColour(&col0);
+                obj->setColour(col0);
             }
         }
     } else if (strcmp(name, str_peak1freeridegroup) == 0) {
         for (int i = 0; i < 6; i++) {
             obj = (cUIThing*)cUIScreen_getObjectByHashName(self->screen, GetHashValue32(namesA.s[i]));
             if (obj != 0) {
-                obj->setColour(&col0);
+                obj->setColour(col0);
             }
         }
     } else if (strcmp(name, str_peak2racegroup) == 0) {
         for (int i = 0; i < 6; i++) {
             obj = (cUIThing*)cUIScreen_getObjectByHashName(self->screen, GetHashValue32(namesB.s[i]));
             if (obj != 0) {
-                obj->setColour(&col1);
+                obj->setColour(col1);
             }
         }
         for (int i = 0; i < 3; i++) {
             obj = (cUIThing*)cUIScreen_getObjectByHashName(self->screen, GetHashValue32(D_004783D5[i]));
             if (obj != 0) {
-                obj->setColour(&col0);
+                obj->setColour(col0);
             }
         }
     } else if (strcmp(name, str_peak2fsgroup) == 0) {
         for (int i = 0; i < 6; i++) {
             obj = (cUIThing*)cUIScreen_getObjectByHashName(self->screen, GetHashValue32(namesB.s[i]));
             if (obj != 0) {
-                obj->setColour(&col1);
+                obj->setColour(col1);
             }
         }
         for (int i = 0; i < 4; i++) {
             obj = (cUIThing*)cUIScreen_getObjectByHashName(self->screen, GetHashValue32(D_00478951[i]));
             if (obj != 0) {
-                obj->setColour(&col0);
+                obj->setColour(col0);
             }
         }
     } else if (strcmp(name, str_peak2freeridegroup) == 0) {
         for (int i = 0; i < 6; i++) {
             obj = (cUIThing*)cUIScreen_getObjectByHashName(self->screen, GetHashValue32(namesB.s[i]));
             if (obj != 0) {
-                obj->setColour(&col0);
+                obj->setColour(col0);
             }
         }
     } else if (strcmp(name, str_peak3racegroup) == 0) {
         for (int i = 0; i < 5; i++) {
             obj = (cUIThing*)cUIScreen_getObjectByHashName(self->screen, GetHashValue32(namesC.s[i]));
             if (obj != 0) {
-                obj->setColour(&col1);
+                obj->setColour(col1);
             }
         }
         for (int i = 0; i < 2; i++) {
             obj = (cUIThing*)cUIScreen_getObjectByHashName(self->screen, GetHashValue32(D_00478585[i]));
             if (obj != 0) {
-                obj->setColour(&col0);
+                obj->setColour(col0);
             }
         }
     } else if (strcmp(name, str_peak3fsgroup) == 0) {
         for (int i = 0; i < 5; i++) {
             obj = (cUIThing*)cUIScreen_getObjectByHashName(self->screen, GetHashValue32(namesC.s[i]));
             if (obj != 0) {
-                obj->setColour(&col1);
+                obj->setColour(col1);
             }
         }
         for (int i = 0; i < 4; i++) {
             obj = (cUIThing*)cUIScreen_getObjectByHashName(self->screen, GetHashValue32(D_00478B6D[i]));
             if (obj != 0) {
-                obj->setColour(&col0);
+                obj->setColour(col0);
             }
         }
     } else if (strcmp(name, str_peak3freeridegroup) == 0) {
         for (int i = 0; i < 5; i++) {
             obj = (cUIThing*)cUIScreen_getObjectByHashName(self->screen, GetHashValue32(namesC.s[i]));
             if (obj != 0) {
-                obj->setColour(&col0);
+                obj->setColour(col0);
             }
         }
     }
@@ -2823,9 +2823,9 @@ void cUITemplate_MAP::setWidgetHiliteColor(cUIText* obj, int on)
 {
     if (obj != 0) {
         if (on != 0) {
-            obj->setColour(&kMAPCOLOR_HIGHLIGHTED);
+            obj->setColour(kMAPCOLOR_HIGHLIGHTED);
         } else {
-            obj->setColour(&kMAPCOLOR_HIGHLIGHTED_LOCKED);
+            obj->setColour(kMAPCOLOR_HIGHLIGHTED_LOCKED);
         }
     }
 }
@@ -2849,9 +2849,9 @@ void cUITemplate_MAP::setWidgetUnHiliteColor(cUIText* obj, int on)
 {
     if (obj != 0) {
         if (on != 0) {
-            obj->setColour(&kMAPCOLOR_REGULAR);
+            obj->setColour(kMAPCOLOR_REGULAR);
         } else {
-            obj->setColour(&kMAPCOLOR_REGULAR_LOCKED);
+            obj->setColour(kMAPCOLOR_REGULAR_LOCKED);
         }
     }
 }

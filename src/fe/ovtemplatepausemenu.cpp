@@ -202,15 +202,15 @@ void cOVTemplate_PauseMenu::onGainFocus(cUIState* pPrevState)
         if (obj != 0) {
             if (i == cOVTemplate_PauseMenu_mSelectedMenuIndex) {
                 if (*(int*)(flags + (*sel << 2)) != 0) {
-                    obj->setColour(&cOVTemplate_PauseMenu_selectedColour);
+                    obj->setColour(cOVTemplate_PauseMenu_selectedColour);
                 } else {
-                    obj->setColour(&cOVTemplate_PauseMenu_selectedLockedColour);
+                    obj->setColour(cOVTemplate_PauseMenu_selectedLockedColour);
                 }
             } else {
                 if (*(int*)(flags + (*sel << 2)) != 0) {
-                    obj->setColour(&cOVTemplate_PauseMenu_regularColour);
+                    obj->setColour(cOVTemplate_PauseMenu_regularColour);
                 } else {
-                    obj->setColour(&cOVTemplate_PauseMenu_lockedColour);
+                    obj->setColour(cOVTemplate_PauseMenu_lockedColour);
                 }
             }
         }
@@ -284,7 +284,7 @@ void cOVTemplate_PauseMenu::onUpdate()
         {
             tARGB color = uiObj->mColour;
             color.A = mNewMailAlpha;
-            uiObj->setColour(&color);
+            uiObj->setColour(color);
         }
     }
     cOVState_onUpdate(this);
@@ -495,9 +495,9 @@ void cOVTemplate_PauseMenu::onWidgetEvent(cUIThing* pWidget, unsigned int event)
     case cUIState::kONGAINFOCUS: {
         if (mScreenExiting == 0) {
             if (mPauseOptionUnlocked[pWidget->mMiscData] != 0)
-                pWidget->setColour(&cOVTemplate_PauseMenu_selectedColour);
+                pWidget->setColour(cOVTemplate_PauseMenu_selectedColour);
             else
-                pWidget->setColour(&cOVTemplate_PauseMenu_selectedLockedColour);
+                pWidget->setColour(cOVTemplate_PauseMenu_selectedLockedColour);
             if (mScreenExiting == 0)
                 setPDAIconColor(pWidget->mMiscData, 1);
         }
@@ -510,9 +510,9 @@ void cOVTemplate_PauseMenu::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         if (mScreenExiting != 0)
             return;
         if (mPauseOptionUnlocked[pWidget->mMiscData] != 0)
-            pWidget->setColour(&cOVTemplate_PauseMenu_regularColour);
+            pWidget->setColour(cOVTemplate_PauseMenu_regularColour);
         else
-            pWidget->setColour(&cOVTemplate_PauseMenu_lockedColour);
+            pWidget->setColour(cOVTemplate_PauseMenu_lockedColour);
         if (mScreenExiting == 0)
             setPDAIconColor(pWidget->mMiscData, 0);
         break;

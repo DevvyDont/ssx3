@@ -130,11 +130,11 @@ struct cUIMenu : public cUIGroup {
     unsigned char findFirstHighlightable(unsigned char start) __asm__("cUIMenu_findFirstHighlightable");
     unsigned char reverseFindFirstHighlightable(unsigned char idx) __asm__("cUIMenu_reverseFindFirstHighlightable");
     void setSelectedByIndex(unsigned char idx) __asm__("cUIMenu_setSelectedByIndex");
-    int isFlipInput() __asm__("cUIMenu_isFlipInput");
+    bool isFlipInput() __asm__("cUIMenu_isFlipInput");
     void setFlipInput(int enable) __asm__("cUIMenu_setFlipInput");
-    int isDisableDirSound() __asm__("cUIMenu_isDisableDirSound");
+    bool isDisableDirSound() __asm__("cUIMenu_isDisableDirSound");
     void setDisableDirSound(int enable) __asm__("cUIMenu_setDisableDirSound");
-    int isCreateThead() __asm__("cUIMenu_isCreateThead");
+    bool isCreateThead() __asm__("cUIMenu_isCreateThead");
     void setCreateThread(int createThread) __asm__("cUIMenu_setCreateThread");
     unsigned char getScrollIndex() __asm__("cUIMenu_getScrollIndex");
     unsigned char getScrollOffset() __asm__("cUIMenu_getScrollOffset");

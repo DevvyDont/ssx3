@@ -1161,7 +1161,7 @@ void cFEStateRewardGalleryBase::updateRow(int row)
                 cell->mTextureID = -1;
             }
             cUIIcon* cell = mpIcons[row][col];
-            cell->setColour((const tARGB*)gFadedColour);
+            cell->setColour(*(const tARGB*)gFadedColour);
         } else {
             show_08A0(mpIcons[row][col], 0);
             mpIconBacks[row][col]->setVisible(0);
@@ -1393,7 +1393,7 @@ void cFEStateRewardGalleryBase::updateHighlither()
         }
     }
     cUIIcon* curCell = mpSelected;
-    curCell->setColour((const tARGB*)gSolidColour);
+    curCell->setColour(*(const tARGB*)gSolidColour);
 }
 #endif
 

@@ -1556,7 +1556,7 @@ static inline int isMode1_19AD18(cFEStateCharEquip* self)
 static inline void copyRow_19AD18(cFEStateCharEquip* self, int dst, int src)
 {
     cUIThing* o = self->mpBoltNameWidgets[dst];
-    o->setColour(&self->mpBoltNameWidgets[src]->mColour);
+    o->setColour(self->mpBoltNameWidgets[src]->mColour);
     cUIText_setUnicodeString(self->mpBoltNameWidgets[dst], cUIText_getUnicodeString(self->mpBoltNameWidgets[src]));
     o = self->mpBoltCheckWidgets[dst];
     o->setVisible((self->mpBoltCheckWidgets[src]->mAttr >> 6) & 1);
@@ -2001,7 +2001,7 @@ void cFEStateCharEquip::redrawRows(int reset, int select)
     int visibleRow;
     if (n == 0) {
         mpBoltNameWidgets[0]->setVisible(1);
-        mpBoltNameWidgets[0]->setColour((const tARGB*)kColourEnabled);
+        mpBoltNameWidgets[0]->setColour(*(const tARGB*)kColourEnabled);
         cUIText_setUnicodeStringByID(mpBoltNameWidgets[0], GetHashValue32(str_kT_FEEmpty));
         mpMenu->mScrollItemNum = 1;
         mpMenu->mScrollItemOffset = 0;
@@ -2278,10 +2278,10 @@ void cFEStateCharEquip::updatePolyEquipPreviewBar(int delta)
         fillRatio = 0.0f;
     if (cFEStateCharEquip_polyLimit < mCurrentPolyCount + delta) {
         cUIThing* equipBar = mpPointsEquipBar;
-        equipBar->setColour((const tARGB*)kInvalidColour);
+        equipBar->setColour(*(const tARGB*)kInvalidColour);
     } else {
         cUIThing* equipBar = mpPointsEquipBar;
-        equipBar->setColour((const tARGB*)kOriginalColour);
+        equipBar->setColour(*(const tARGB*)kOriginalColour);
     }
     {
         cUIThing* equipBar = mpPointsEquipBar;

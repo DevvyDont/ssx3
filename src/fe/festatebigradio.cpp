@@ -1066,7 +1066,7 @@ extern "C" void DisableTextWidget(cUIThing* self)
     tARGB colour = self->mColour;
     if (colour.A > 0.5f) {
         colour.A = 0.5f;
-        self->setColour(&colour);
+        self->setColour(colour);
     }
 }
 #endif

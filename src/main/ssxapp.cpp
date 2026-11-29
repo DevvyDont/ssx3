@@ -92,14 +92,9 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 
 extern "C" void cPadCache_init(cPadCache* self);
 
-// tARGB from its four channels, in member order (taken by reference).
-struct tARGBInit : tARGB {
-    tARGBInit(const float& a, const float& r, const float& g, const float& b) { A = a; R = r; G = g; B = b; }
-};
-
 // cLoadIndicator with its inline constructor: phase, alpha and locale 0, then an opaque white colour.
 struct cLoadIndicatorNew : cLoadIndicator {
-    cLoadIndicatorNew() { phase = 0; alpha = 0; locale = 0; colour = tARGBInit(1.0f, 1.0f, 1.0f, 1.0f); }
+    cLoadIndicatorNew() { phase = 0; alpha = 0; locale = 0; colour = tARGB(1.0f, 1.0f, 1.0f, 1.0f); }
 };
 
 extern void* PadCache;

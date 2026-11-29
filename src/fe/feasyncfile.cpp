@@ -747,18 +747,6 @@ extern char str_kT_231FindPlayer[];
 extern char str_personapct_02d[];
 extern char str_ps2Xpct_02d[];
 
-// A tARGB with a constructor (ours has none), for the colour temporary below; address() hands the temporary to
-// cUIThing::setColour, which takes a pointer (retail passes the temporary's stack address).
-struct tARGBInit : tARGB {
-    tARGBInit(float a, float r, float g, float b)
-    {
-        A = a;
-        R = r;
-        G = g;
-        B = b;
-    }
-    const tARGB* address() const { return this; }
-};
 
 
 
@@ -851,7 +839,7 @@ void cFEStateNetMessenger::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
                 if (xIcon != 0) {
                     xIcon->setVisible(0);
                 }
-                pWidget->setColour(tARGBInit(1.0f, 0.0f, 0.0f, 0.0f).address());
+                pWidget->setColour(tARGB(1.0f, 0.0f, 0.0f, 0.0f));
                 cFEStateNetMessenger_colourRow_4330(((char*)this), i, 0);
                 break;
             }
@@ -1250,7 +1238,7 @@ void cFEStateNetMessenger::showUserFoundPopup(online_FindPlayerEvent* src)
     popup->info.meType = 1;
     popup->info.mtTitle.ui = GetHashValue32(str_kT_POPUP279UserFound);
     popup->info.mtTitle.eType = three;
-    sub->setPopupOptionNames(0, (int)mszFoundName.Str);
+    sub->setPopupOptionNames(0, mszFoundName.Str);
     popup->info.miLayerOffset = three;
     popup->info.miMiscData = 2057;
     this->showPopup(popup);
@@ -2109,29 +2097,6 @@ static inline void* GetSession_001A66A8()
     return BuddyMan_mBuddyMan;
 }
 
-struct sCol_001A66A8 {
-    float r, g, b, a;
-    sCol_001A66A8() : r(0.0f), g(0.0f), b(0.0f), a(0.0f) {}
-    sCol_001A66A8(const float& r_) : r(r_), g(0.0f), b(0.0f), a(0.0f) {}
-    sCol_001A66A8(const float& r_, const float& g_, const float& b_, const float& a_) : r(r_), g(g_), b(b_), a(a_) {}
-};
-
-class cFEVObj_001A66A8 {
-public:
-    char pad[0x8];
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09(int on);
-    virtual void v10();
-    virtual void setColour(const sCol_001A66A8& c);
-};
-
 /**
  * Colours a buddy row: orange when highlighted, otherwise by the buddy's status.
  *
@@ -2149,31 +2114,31 @@ void cFEStateNetMessenger::colourRow(unsigned int index, int flag)
         return;
     }
     sprintf(name, str_personapct_02d, index);
-    cFEVObj_001A66A8* persona = (cFEVObj_001A66A8*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(name));
+    cUIText* persona = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(name));
     sprintf(name, str_overlaypct_02d, index);
-    cFEVObj_001A66A8* overlay = (cFEVObj_001A66A8*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(name));
+    cUIText* overlay = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(name));
     if (flag != 0) {
-        overlay->setColour(sCol_001A66A8(1.0f, 0.6078431606292725f, 0.24313727021217346f, 0.0f));
-        persona->setColour(sCol_001A66A8(1.0f, 1.0f, 1.0f, 1.0f));
+        overlay->setColour(tARGB(1.0f, 0.6078431606292725f, 0.24313727021217346f, 0.0f));
+        persona->setColour(tARGB(1.0f, 1.0f, 1.0f, 1.0f));
         return;
     }
     unsigned int idx = getNameIndexForRow(index);
     if (idx >= (unsigned int)(mNames.mpFinish - mNames.mpStart)) {
-        overlay->setColour(sCol_001A66A8());
+        overlay->setColour(tARGB(0.0f, 0.0f, 0.0f, 0.0f));
         return;
     }
-    persona->setColour(sCol_001A66A8(1.0f));
+    persona->setColour(tARGB(1.0f, 0.0f, 0.0f, 0.0f));
     switch (getBuddyStatus(BuddyMan_findRosterEntryNoCase(GetSession_001A66A8(),
             *(cBXString**)((char*)mNames.mpStart + (idx << 2))))) {
     case cFEStateNetMessenger::kBuddyOnline:
-        overlay->setColour(sCol_001A66A8(1.0f, 0.5372549295425415f, 0.7411764860153198f, 0.874509871006012f));
+        overlay->setColour(tARGB(1.0f, 0.5372549295425415f, 0.7411764860153198f, 0.874509871006012f));
         break;
     case cFEStateNetMessenger::kBuddyFlagged:
-        overlay->setColour(sCol_001A66A8(1.0f, 0.501960813999176f, 0.501960813999176f, 0.501960813999176f));
+        overlay->setColour(tARGB(1.0f, 0.501960813999176f, 0.501960813999176f, 0.501960813999176f));
         break;
     case cFEStateNetMessenger::kBuddyOffline:
     default:
-        overlay->setColour(sCol_001A66A8(1.0f, 0.30588236451148987f, 0.545098066329956f, 0.7019608020782471f));
+        overlay->setColour(tARGB(1.0f, 0.30588236451148987f, 0.545098066329956f, 0.7019608020782471f));
         break;
     }
 }
@@ -2615,10 +2580,6 @@ struct sVEntry_001A7390 {
 
 
 
-struct sChar2_001A7390 {
-    char c[2];
-};
-
 static inline int Loc1A7390(char* name)
 {
     cFELocale* obj = SSXApp->FELocale;
@@ -2704,9 +2665,9 @@ void cFEStateNet::showBuddyPresence(const char* name, int mode)
     case 3: {
         unsigned short w1[0x40];
         int str = Loc1A7390(str_kT_279PresenceRoom);
-        sChar2_001A7390 sp = *(sChar2_001A7390*)str_sp;
+        char sp[] = " ";
         unsigned short wsp[8];
-        UIAsciiToUnicode_i(wsp, sp.c);
+        UIAsciiToUnicode_i(wsp, sp);
         buildRoomDisplayName(detail1, w1);
         strcpy1(out, str);
         strcat1(out, wsp);
@@ -2854,11 +2815,11 @@ void cFEStateReadMessagePopup::onCreateScreen()
     cUITextScroll* textScroll = (cUITextScroll*)cUIScreen_getObjectByHashName(mpScreen,
             GetHashValue32(str_textScrollChat));
     if (((char*)textScroll) != 0) {
-        *(int*)&textScroll->mAttrTextScroll |= 1;
+        textScroll->mAttrTextScroll.mMode = 1;
         cUITextScroll_setInputMap(textScroll, 1);
         textScroll->setVisible(1);
         textScroll->mAttr |= 0x80;
-        textScroll->setColour(tARGBInit(1.0f, 0.0f, 0.0f, 0.0f).address());
+        textScroll->setColour(tARGB(1.0f, 0.0f, 0.0f, 0.0f));
         *(tARGB*)(int*)&textScroll->mSelectedColour = *(&mTextColour);
         textScroll->mpScrollBar = (cUIThing*)scrollBar;
     }
@@ -4265,14 +4226,14 @@ extern "C" void cFEStateNet_handleDefaultPopupEvent_impl(void* self, int id, int
  * Default popup-event handling of an online state: pops the popup on a choice and forgets mpPopup when it is gone.
  *
  * Options 0-3 (kONSCREENPOPUPOPTION0..3) and kONSCREENPOPUPPREV mark the top state of the engine's stack for removal
- * (cUIStateStack_pop(mpEngine + 0x18, 1)); kONPOPUPDESTROY clears mpPopup when it is @p id; kONSCREENPOPUPOPTION4 and
- * kONPOPUPCREATE are ignored.
+ * (cUIStateStack_pop(mpEngine + 0x18, 1)); kONPOPUPDESTROY clears mpPopup when it is @p popup;
+ * kONSCREENPOPUPOPTION4 and kONPOPUPCREATE are ignored.
  *
- * @param id  the popup state
+ * @param popup  the popup state
  * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPCREATE
  *               shown, kONPOPUPDESTROY gone)
  */
-void cFEStateNet::handleDefaultPopupEvent(int id, int event)
+void cFEStateNet::handleDefaultPopupEvent(cUIState* popup, int event)
 {
     switch (event) {
     case cUIState::kONSCREENPOPUPOPTION0: case cUIState::kONSCREENPOPUPOPTION1:
@@ -4280,7 +4241,7 @@ void cFEStateNet::handleDefaultPopupEvent(int id, int event)
         cUIStateStack_pop(&mpEngine->mStateStack, 1);
         break;
     case cUIState::kONPOPUPDESTROY:
-        if (id == (int)mpPopup) {
+        if (popup == mpPopup) {
             mpPopup = 0;
         }
         break;
@@ -5409,41 +5370,6 @@ static inline void* GetSession_001AAB68()
     return BuddyMan_mBuddyMan;
 }
 
-class cFEVObj_001AAB68 {
-public:
-    char pad[0x8];
-    // vptr at 0x8; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void setVisible(int on);
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual int showsOnline();   // func_001DE870 (name ours, from cFEStateNet_publishPresence)
-};
-
 
 /**
  * Polls BuddyMan for messages and challenges at most once a second (cFEStateNet's vtable entry 27).
@@ -5459,7 +5385,7 @@ void cFEStateNet::pollPendingMessages()
     if (mpScreen == 0) {
         return;
     }
-    if (((cFEVObj_001AAB68*)this)->showsOnline() == 0) {
+    if (isOnlineState() == 0) {
         return;
     }
     unsigned int now = (unsigned int)cAppMan_TheAppMan->TimerTick;
@@ -5488,17 +5414,17 @@ void cFEStateNet::pollPendingMessages()
             mChallengeHintFrame = now;
         }
     }
-    cFEVObj_001AAB68* text = (cFEVObj_001AAB68*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_TextMessageCount));
+    cUIText* text = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_TextMessageCount));
     if (text == 0) {
         return;
     }
     if (n > 0) {
         text->setVisible(1);
         sprintf(buf, str_pct_d_b, n);
-        cUIText_setAsciiString((cUIText*)text, buf);
+        cUIText_setAsciiString(text, buf);
     } else {
         text->setVisible(0);
-        cUIText_setAsciiString((cUIText*)text, str_sp);
+        cUIText_setAsciiString(text, str_sp);
     }
 }
 #endif
@@ -5511,28 +5437,6 @@ struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern char str_qualitypct_dpct_c[];
-
-struct sCol1AAD50 {
-    float r, g, b, a;
-    sCol1AAD50(const float& r_, const float& g_, const float& b_, const float& a_) : r(r_), g(g_), b(b_), a(a_) {}
-};
-
-class cFEVObj_001AAD50 {
-public:
-    char pad[0x8];
-    // vptr at 0x8; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void setVisible(int on);
-    virtual void v10();
-    virtual void setColour(const sCol1AAD50& c);
-};
 
 /**
  * Shows a connection-quality meter: 1 to 5 coloured bars "quality<slot+1><a..e>" chosen from a ping time.
@@ -5550,34 +5454,34 @@ extern "C" void showQualityMeter(void* screen, int slot, int ping)
     if (screen == 0) {
         return;
     }
-    sCol1AAD50 col(1.0f, 0.2199999988079071f, 0.5400000214576721f, 0.10000000149011612f);
+    tARGB col(1.0f, 0.2199999988079071f, 0.5400000214576721f, 0.10000000149011612f);
     int bars = 5;
     char name[32];
-    cFEVObj_001AAD50* objs[5];
+    cUIText* objs[5];
     unsigned char i;
     for (i = 0; i < 5; i++) {
         sprintf(name, str_qualitypct_dpct_c, slot + 1, i + 'a');
-        cFEVObj_001AAD50* barObj = (cFEVObj_001AAD50*)cUIScreen_getObjectByHashName(screen, GetHashValue32(name));
+        cUIText* barObj = cUIScreen_getObjectByHashName(screen, GetHashValue32(name));
         if (barObj != 0) {
             objs[i] = barObj;
         }
     }
     if (ping > 200 && ping < 300) {
-        col = sCol1AAD50(1.0f, 0.2199999988079071f, 0.5400000214576721f, 0.10000000149011612f);
+        col = tARGB(1.0f, 0.2199999988079071f, 0.5400000214576721f, 0.10000000149011612f);
         bars = 4;
     } else if (ping > 300 && ping < 400) {
-        col = sCol1AAD50(1.0f, 0.949999988079071f, 0.8199999928474426f, 0.20000000298023224f);
+        col = tARGB(1.0f, 0.949999988079071f, 0.8199999928474426f, 0.20000000298023224f);
         bars = 3;
     } else if (ping > 400 && ping < 500) {
-        col = sCol1AAD50(1.0f, 0.949999988079071f, 0.8199999928474426f, 0.20000000298023224f);
+        col = tARGB(1.0f, 0.949999988079071f, 0.8199999928474426f, 0.20000000298023224f);
         bars = 2;
     } else if (ping > 500) {
-        col = sCol1AAD50(1.0f, 0.800000011920929f, 0.1599999964237213f, 0.019999999552965164f);
+        col = tARGB(1.0f, 0.800000011920929f, 0.1599999964237213f, 0.019999999552965164f);
         bars = 1;
     }
     int j;
     for (j = 0; j < 5; j++) {
-        cFEVObj_001AAD50* barObj = objs[j];
+        cUIText* barObj = objs[j];
         if (j < bars) {
             barObj->setVisible(1);
             barObj->setColour(col);
@@ -5602,14 +5506,6 @@ extern char str_kT_POPUP200Connect[];
 extern char str_kT_POPUP200ISPFail[];
 extern char str_kT_POPUP200PPP[];
 
-struct cLocStr_001AAF90 {
-    int f0;
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual int getStringByHash(int hash);
-};
-
 /**
  * Returns the localised text for a network-connection error code (a '-xxx' code at @p msg +0x8).
  *
@@ -5620,7 +5516,7 @@ struct cLocStr_001AAF90 {
  * @param msg  the error event
  * @return the unicode text, or 0 for an unknown code
  */
-int cFEStateNet::getNetErrorText(online_NetErrorEvent* msg)
+unsigned short* cFEStateNet::getNetErrorText(online_NetErrorEvent* msg)
 {
     int textId;
     switch ((unsigned int)msg->mError) {
@@ -5660,7 +5556,7 @@ int cFEStateNet::getNetErrorText(online_NetErrorEvent* msg)
     default:
         return 0;
     }
-    return ((cLocStr_001AAF90*)SSXApp->FELocale)->getStringByHash(textId);
+    return SSXApp->FELocale->getStringByHash(textId);
 }
 #endif
 
@@ -7971,37 +7867,6 @@ extern char str_ListBoxMultipliers[];
 extern char str_ListBoxPointicons[];
 extern char str_MenuChallenge[];
 
-class cFEVObj_001AE128 {
-public:
-    char pad[0x8];
-    // vptr at 0x8; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void setVisible(int on);
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void setUseStaticColourListBox(int on);   // [O] cUIListBox::setUseStaticColour (its slot 24)
-    virtual void setUseStaticColourText(int on);      // [O] cUIText::setUseStaticColour (its slot 25)
-};
-
 static inline int IsHash1AE128(int id, char* name) { return id == GetHashValue32(name); }
 
 /**
@@ -8019,43 +7884,42 @@ static inline int IsHash1AE128(int id, char* name) { return id == GetHashValue32
 void cFEStateChallengePopup::onWidgetCreate(cUIThing* pWidget)
 {
     cUIText* item = (cUIText*)pWidget;
-    cFEVObj_001AE128* obj = (cFEVObj_001AE128*)item;
     if (IsHash1AE128(item->mHashName, str_TextTitle)) {
-        obj->setVisible(1);
+        item->setVisible(1);
     } else if (IsHash1AE128(item->mHashName, str_TextPlayerName)) {
         cUIText_setAsciiString(item, (LobbyMan_mLobbyMan->mOpponent.Str));
-        obj->setVisible(1);
+        item->setVisible(1);
     } else if (IsHash1AE128(item->mHashName, str_TextSelectPeakEvent)) {
-        obj->setVisible(1);
+        item->setVisible(1);
     } else if (IsHash1AE128(item->mHashName, str_Textselectevent)) {
         item->mMiscData = 7;
-        obj->setUseStaticColourText(1);
+        item->setUseStaticColour(1);
     } else if (IsHash1AE128(item->mHashName, str_PeakLabel)) {
         cUIText_setUnicodeStringByID(item, GetHashValue32(str_kT_OVRCMNPeakColon));
-        obj->setVisible(1);
+        item->setVisible(1);
     } else if (IsHash1AE128(item->mHashName, str_CourseLabel)) {
         cUIText_setUnicodeStringByID(item, GetHashValue32(str_kT_OVRCMNCourseColon));
-        obj->setVisible(1);
+        item->setVisible(1);
     } else if (IsHash1AE128(item->mHashName, str_EventLabel)) {
         cUIText_setUnicodeStringByID(item, GetHashValue32(str_kT_OVRCMNEventColon));
-        obj->setVisible(1);
+        item->setVisible(1);
     } else if (IsHash1AE128(item->mHashName, str_TextRankedGame)) {
-        obj->setVisible(1);
+        item->setVisible(1);
     } else if (IsHash1AE128(item->mHashName, str_TextSubmit)) {
         cUIText_setUnicodeStringByID(item, GetHashValue32(str_kT_CMNSubmit));
         item->mMiscData = 9;
-        obj->setUseStaticColourText(1);
-        obj->setVisible(1);
-        obj->setUseStaticColourText(1);
+        item->setUseStaticColour(1);
+        item->setVisible(1);
+        item->setUseStaticColour(1);
     } else if (IsHash1AE128(item->mHashName, str_TextCancel)) {
         cUIText_setUnicodeStringByID(item, GetHashValue32(str_kT_BTNCancel));
         item->mMiscData = 10;
-        obj->setVisible(1);
+        item->setVisible(1);
     } else if (IsHash1AE128(item->mHashName, str_ListBoxRankedGame)) {
         cUIListBox_addEntryByStringID(item, GetHashValue32(str_kT_CMNYes), 1);
         cUIListBox_addEntryByStringID(item, GetHashValue32(str_kT_CMNNo), 0);
-        obj->setVisible(1);
-        obj->setUseStaticColourListBox(1);
+        item->setVisible(1);
+        ((cUIListBox*)item)->setUseStaticColour(1);
         mpLBRankedGame = (cUIListBox*)item;
     } else if (IsHash1AE128(item->mHashName, str_ListBoxCPURiders)) {
         cUIListBox_addEntryByStringID(item, GetHashValue32(str_kT_CMNHUDNone), 0);
@@ -8063,27 +7927,27 @@ void cFEStateChallengePopup::onWidgetCreate(cUIThing* pWidget)
         cUIListBox_addEntryByAsciiString(item, str_2, 2);
         cUIListBox_addEntryByAsciiString(item, str_3, 3);
         cUIListBox_addEntryByAsciiString(item, str_4, 4);
-        obj->setVisible(1);
-        obj->setUseStaticColourListBox(1);
+        item->setVisible(1);
+        ((cUIListBox*)item)->setUseStaticColour(1);
         mpLBCPURiders = (cUIListBox*)item;
         cUIListBox_setCurrentEntryByIndex(item, cFEStateChallengePopup_raceSetup_E128[4]);
     } else if (IsHash1AE128(item->mHashName, str_ListBoxPowerUps)) {
         cUIListBox_addEntryByStringID(item, GetHashValue32(str_kT_CMNYes), 0);
         cUIListBox_addEntryByStringID(item, GetHashValue32(str_kT_CMNNo), 1);
-        obj->setVisible(1);
-        obj->setUseStaticColourListBox(1);
+        item->setVisible(1);
+        ((cUIListBox*)item)->setUseStaticColour(1);
         mpLBPowerUps = (cUIListBox*)item;
     } else if (IsHash1AE128(item->mHashName, str_ListBoxMultipliers)) {
         cUIListBox_addEntryByStringID(item, GetHashValue32(str_kT_CMNYes), 0);
         cUIListBox_addEntryByStringID(item, GetHashValue32(str_kT_CMNNo), 1);
-        obj->setVisible(1);
-        obj->setUseStaticColourListBox(1);
+        item->setVisible(1);
+        ((cUIListBox*)item)->setUseStaticColour(1);
         mpLBMultipliers = (cUIListBox*)item;
     } else if (IsHash1AE128(item->mHashName, str_ListBoxPointicons)) {
         cUIListBox_addEntryByStringID(item, GetHashValue32(str_kT_CMNYes), 0);
         cUIListBox_addEntryByStringID(item, GetHashValue32(str_kT_CMNNo), 1);
-        obj->setVisible(1);
-        obj->setUseStaticColourListBox(1);
+        item->setVisible(1);
+        ((cUIListBox*)item)->setUseStaticColour(1);
         mpLBPointIcons = (cUIListBox*)item;
     } else if (IsHash1AE128(item->mHashName, str_MenuChallenge)) {
         item->mAttr |= 0x80;
@@ -8105,14 +7969,6 @@ extern "C" int cUIListBox_getCurrentEntryData(void* a);
 // The race-option word 6 of cBERules_mRules: bits 6-8 are the challenge's "no icon" rules (the popup's yes/no lists
 // store 0 for yes). Names ours, after On Tour's cBERules accessors [O] getNoIconMultiplier / getNoIconPoints /
 // getNoIconPowerUp.
-struct sOpts1AE680 {
-    char pad[0x18];
-    unsigned int otherRules : 6;    // rules 4, 8, 1, 5, 6 and 9 (festateruleselect)
-    unsigned int noIconMultiplier : 1;
-    unsigned int noIconPoints : 1;
-    unsigned int noIconPowerUp : 1;
-};
-
 /**
  * Copies the challenge popup's option list boxes into the race setup.
  *
@@ -8128,10 +7984,10 @@ void cFEStateChallengePopup::applyRaceOptions()
         cBENetworkInterface_networkOpt.bIsRankedGame = cUIListBox_getCurrentEntryData(mpLBRankedGame) != 0;
         iface->submit();
         int multipliers = cUIListBox_getCurrentEntryData(mpLBMultipliers);
-        sOpts1AE680* raceOptions = (sOpts1AE680*)((char*)&cBERules_mRules);
-        raceOptions->noIconMultiplier = multipliers;
-        raceOptions->noIconPowerUp = cUIListBox_getCurrentEntryData(mpLBPowerUps);
-        raceOptions->noIconPoints = cUIListBox_getCurrentEntryData(mpLBPointIcons);
+        tBERuleOptionDB* rules = &cBERules_mRules;
+        rules->MyRules.NoIconMultiplier = multipliers;
+        rules->MyRules.NoIconPowerUp = cUIListBox_getCurrentEntryData(mpLBPowerUps);
+        rules->MyRules.NoIconPoints = cUIListBox_getCurrentEntryData(mpLBPointIcons);
         cBEInterface* nr = cBE_getInterface_Fv(cBE_getBE(), 0);
         cBENewRaceInterface_setNumberAI(nr, cUIListBox_getCurrentEntryData(mpLBCPURiders));
         sVEntry<int(void*)>* nvt = (sVEntry<int(void*)>*)VPTR_OF(cBEInterface, nr);
@@ -8163,14 +8019,6 @@ extern int cUITemplate_MAP_mMapStyle;
 extern int cUITemplate_MAP_mMapFEStart;
 extern char str_cFEStateEventSelect[];
 
-struct sRaceOpts_E7A0 {
-    char pad0[0x18];
-    unsigned int low : 6;
-    unsigned int bit6 : 1;
-    unsigned int bit7 : 1;
-    unsigned int bit8 : 1;
-    unsigned int high : 23;
-};
 
 
 
@@ -8218,16 +8066,16 @@ void cFEStateChallengePopup::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
             cBENetworkInterface_networkOpt.bIsRankedGame = cUIListBox_getCurrentEntryData_E7A0(mpLBRankedGame) != 0;
             opts->submit();
             if (cUIListBox_getCurrentEntryData_E7A0(mpLBRankedGame)) {
-                (*(sRaceOpts_E7A0*)&cBERules_mRules).bit6 = 1;
-                (*(sRaceOpts_E7A0*)&cBERules_mRules).bit7 = 1;
-                (*(sRaceOpts_E7A0*)&cBERules_mRules).bit8 = 1;
+                cBERules_mRules.MyRules.NoIconMultiplier = 1;
+                cBERules_mRules.MyRules.NoIconPoints = 1;
+                cBERules_mRules.MyRules.NoIconPowerUp = 1;
                 cBEInterface* race = cBE_getInterface_Fv(cBE_getBE(), 0);
                 cBENewRaceInterface_setNumberAI_E7A0(race, 0);
                 race->submit();
             } else {
-                (*(sRaceOpts_E7A0*)&cBERules_mRules).bit6 = cUIListBox_getCurrentEntryData_E7A0(mpLBMultipliers);
-                (*(sRaceOpts_E7A0*)&cBERules_mRules).bit8 = cUIListBox_getCurrentEntryData_E7A0(mpLBPowerUps);
-                (*(sRaceOpts_E7A0*)&cBERules_mRules).bit7 = cUIListBox_getCurrentEntryData_E7A0(mpLBPointIcons);
+                cBERules_mRules.MyRules.NoIconMultiplier = cUIListBox_getCurrentEntryData_E7A0(mpLBMultipliers);
+                cBERules_mRules.MyRules.NoIconPowerUp = cUIListBox_getCurrentEntryData_E7A0(mpLBPowerUps);
+                cBERules_mRules.MyRules.NoIconPoints = cUIListBox_getCurrentEntryData_E7A0(mpLBPointIcons);
                 cBEInterface* race = cBE_getInterface_Fv(cBE_getBE(), 0);
                 cBENewRaceInterface_setNumberAI_E7A0(race, cUIListBox_getCurrentEntryData_E7A0(mpLBCPURiders));
                 race->submit();
@@ -8255,11 +8103,11 @@ void cFEStateChallengePopup::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
             cFEStateChallengePopup_setOptionListBoxes_E7A0((this), cUIListBox_getCurrentEntryData_E7A0(mpLBRankedGame) != 0);
             cFEStateChallengePopup_setOptionsLocked_E7A0((this), mbChallengeSent);
         } else if (((void*)pWidget) == (void*)mpLBMultipliers) {
-            (*(sRaceOpts_E7A0*)&cBERules_mRules).bit6 = cUIListBox_getCurrentEntryData_E7A0(pWidget);
+            cBERules_mRules.MyRules.NoIconMultiplier = cUIListBox_getCurrentEntryData_E7A0(pWidget);
         } else if (((void*)pWidget) == (void*)mpLBPowerUps) {
-            (*(sRaceOpts_E7A0*)&cBERules_mRules).bit8 = cUIListBox_getCurrentEntryData_E7A0(pWidget);
+            cBERules_mRules.MyRules.NoIconPowerUp = cUIListBox_getCurrentEntryData_E7A0(pWidget);
         } else if (((void*)pWidget) == (void*)mpLBPointIcons) {
-            (*(sRaceOpts_E7A0*)&cBERules_mRules).bit7 = cUIListBox_getCurrentEntryData_E7A0(pWidget);
+            cBERules_mRules.MyRules.NoIconPoints = cUIListBox_getCurrentEntryData_E7A0(pWidget);
         } else if (((void*)pWidget) == (void*)mpLBCPURiders) {
             cBEInterface* race = cBE_getInterface_Fv(cBE_getBE(), 0);
             cBENewRaceInterface_setNumberAI_E7A0(race, cUIListBox_getCurrentEntryData_E7A0(mpLBCPURiders));
@@ -8308,7 +8156,7 @@ extern "C" void cFEStateChallengePopup_publishPresence()
     if (BuddyMan_mBuddyMan == 0) {
         LobbyMan_disconnect(LobbyMan_mLobbyMan);
     }
-    BuddyMan_setPresence(BuddyMan_mBuddyMan, 1, 7, ((int)LobbyMan_mLobbyMan->mOpponent.Str), 0, 0);
+    BuddyMan_mBuddyMan->setPresence(1, 7, LobbyMan_mLobbyMan->mOpponent.Str, 0, 0);
 }
 #endif
 
@@ -9092,9 +8940,9 @@ void cFEStateChallengeReceivedPopup::onCreateScreen()
         return;
     cBXString_operatorE1(&LobbyMan_mLobbyMan->mMatch.mChallengeMessage, challenge->mMessage.Str);
     MEM_fill(&cBERules_mRules, 0, 0x20);
-    ((tBEMyRulesBits*)&cBERules_mRules.MyRules.Flags)->NoIconMultiplier = challenge->mbMultipliers;
-    ((tBEMyRulesBits*)&cBERules_mRules.MyRules.Flags)->NoIconPoints = challenge->mbPointIcons;
-    ((tBEMyRulesBits*)&cBERules_mRules.MyRules.Flags)->NoIconPowerUp = challenge->mbPowerUps;
+    cBERules_mRules.MyRules.NoIconMultiplier = challenge->mbMultipliers;
+    cBERules_mRules.MyRules.NoIconPoints = challenge->mbPointIcons;
+    cBERules_mRules.MyRules.NoIconPowerUp = challenge->mbPowerUps;
     cBEInterface* be = cBE_getInterface_Fv_FE68(cBE_getBE(), 0);
     cBENewRaceInterface_newRace.iLocationIdx = challenge->miLocation;
     cBENewRaceInterface_bIsBamLocation = 1;
@@ -9137,7 +8985,7 @@ void cFEStateChallengeReceivedPopup::publishPresence()
     if (BuddyMan_mBuddyMan == 0) {
         LobbyMan_disconnect(LobbyMan_mLobbyMan);
     }
-    BuddyMan_setPresence(BuddyMan_mBuddyMan, 1, 8, (int)mszChallenger.Str, 0, 0);
+    BuddyMan_mBuddyMan->setPresence(1, 8, mszChallenger.Str, 0, 0);
 }
 #endif
 
@@ -9900,41 +9748,6 @@ extern char str_LBChallengerSelect[];
 extern char str_TextOpponentSelect[];
 extern char str_sp[];
 
-struct sVec4_001B10F8 {
-    float x, y, z, w;
-    sVec4_001B10F8(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
-};
-
-class cFEVObj_001B10F8 {
-public:
-    int f0;
-    int f4;
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void setVisible(int on);
-    virtual void v10();
-    virtual void setColour(const sVec4_001B10F8& c);
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void setUseStaticColour(int on);
-};
-
 static inline int IsHash_001B10F8(int id, char* name) { return id == GetHashValue32(name); }
 
 /**
@@ -9950,7 +9763,7 @@ static inline int IsHash_001B10F8(int id, char* name) { return id == GetHashValu
 void cFEStateOnlineCharacterSelect::onWidgetCreate(cUIThing* pWidget)
 {
     cUIText* text = (cUIText*)pWidget;
-    cFEVObj_001B10F8* box = (cFEVObj_001B10F8*)text;
+    cUIListBox* box = (cUIListBox*)text;
     if (IsHash_001B10F8(text->mHashName, str_LBChallengerSelect)) {
         text->mAttr &= ~1;
         int i;
@@ -9962,11 +9775,11 @@ void cFEStateOnlineCharacterSelect::onWidgetCreate(cUIThing* pWidget)
         int id = cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(SSXApp->BE, 1), 0);
         miCharID = id;
         cUIListBox_setCurrentEntryByIndex(text, (unsigned char)findOnlineCharacterRow(id));
-        mpLBChallengerSelect = (cUIListBox*)text;
+        mpLBChallengerSelect = box;
         box->setUseStaticColour(1);
     } else if (IsHash_001B10F8(text->mHashName, str_TextOpponentSelect)) {
         cUIText_setAsciiString(text, str_sp);
-        box->setColour(sVec4_001B10F8(1.0f, 0.0f, 0.0f, 0.0f));
+        text->setColour(tARGB(1.0f, 0.0f, 0.0f, 0.0f));
     }
 }
 #endif
@@ -10317,42 +10130,12 @@ extern char str_frameChallenger[];
 extern char str_framePlayer[];
 extern char str_TextOpponentSelect[];
 
-struct sColor1B1A08 {
-    float r, g, b, a;
-    sColor1B1A08(float r_, float g_, float b_, float a_) : r(r_), g(g_), b(b_), a(a_) {}
-};
-
-class cFEVObj_001B1A08 {
-public:
-    int field_0x0;
-    int field_0x4;
-    // vptr at 0x8; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void setColour(const sColor1B1A08& c);
-};
-
-// Packed flags word at 0x14 of the UI text object: bits 8..12 hold a 5-bit size.
-struct sText1B1A08 {
-    char pad[0x14];
-    unsigned int f0 : 8;
-    unsigned int size : 5;
-};
-
 /**
  * Moves the player's or the challenger's frame two draw layers up or down.
  *
  * Picks "frameChallenger" when @p highlight is set (and then also sets "TextOpponentSelect"'s colour, vtable entry 11,
- * without a null check) or "framePlayer" otherwise, and adds or subtracts 2 from its mLayer (bits 8-12 of mAttr; wraps
- * within the 5 bits). The matched code's view struct calls that field `size`.
+ * without a null check) or "framePlayer" otherwise, and adds or subtracts 2 from its draw layer (mLayer, bits 8-12 of
+ * mAttr, through getDrawLayer / setDrawLayer; wraps within the 5 bits).
  *
  * @param up  non-zero to move up, 0 to move down
  * @param highlight  non-zero for the challenger's frame
@@ -10360,21 +10143,21 @@ struct sText1B1A08 {
 void cFEStateOnlineCharacterSelect::moveFrameLayer(int up, int highlight)
 {
     if (mpScreen != 0) {
-        sText1B1A08* frame;
+        cUIText* frame;
         if (highlight != 0) {
-            frame = (sText1B1A08*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_frameChallenger));
-            cFEVObj_001B1A08* opponentText = (cFEVObj_001B1A08*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_TextOpponentSelect));
-            opponentText->setColour(sColor1B1A08(1.0f, 0.0f, 0.0f, 0.0f));
+            frame = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_frameChallenger));
+            cUIText* opponentText = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_TextOpponentSelect));
+            opponentText->setColour(tARGB(1.0f, 0.0f, 0.0f, 0.0f));
         } else {
-            frame = (sText1B1A08*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_framePlayer));
+            frame = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_framePlayer));
         }
-        // Step the text's 5-bit size field up or down by 2 (wraps within the field).
+        // Step the frame's draw layer (5 bits) up or down by 2 (wraps within the field).
         if (frame != 0) {
-            int oldLayer = frame->size;
+            int oldLayer = frame->getDrawLayer();
             if (up != 0) {
-                frame->size = oldLayer + 2;
+                frame->setDrawLayer(oldLayer + 2);
             } else {
-                frame->size = oldLayer - 2;
+                frame->setDrawLayer(oldLayer - 2);
             }
         }
     }
@@ -10799,30 +10582,6 @@ extern char str_PlayerListMenu[];
 extern char str_PlayerListItempct_02d[];
 extern char str_cFEStateLobbyMenu[];
 extern char str_sp[];
-struct sName_001B2378 { char c[17]; };
-extern sName_001B2378 str_PlayerListItem00;
-
-struct sCol_001B2378 {
-    float r, g, b, a;
-    sCol_001B2378() {}
-    sCol_001B2378(float r_, float g_, float b_, float a_) : r(r_), g(g_), b(b_), a(a_) {}
-};
-
-class cFEVObj_001B2378 {
-public:
-    char pad[0x8];
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void setVisible(int on);
-    virtual void v10();
-    virtual void setColour(const sCol_001B2378& c);
-};
 
 /**
  * Refreshes the chat room's player list: 6 visible rows from the room's player list, plus the room name.
@@ -10852,14 +10611,14 @@ void cFEStateChatRoom::refreshPlayerList(int reselect)
     if (n < 7) {
         miMenuScroll[0] = 0;
     }
-    sName_001B2378 name = str_PlayerListItem00;
+    char name[] = "PlayerListItem00";
     cBXString rowText;
     int flag = 0;
     for (int i = 5; i >= 0; i--) {
         int idx = miMenuScroll[0] + i;
-        sprintf(name.c, str_PlayerListItempct_02d, i);
-        cFEVObj_001B2378* rowItem = (cFEVObj_001B2378*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(name.c));
-        rowItem->setColour(sCol_001B2378(1.0f, 0.0f, 0.0f, 0.0f));
+        sprintf(name, str_PlayerListItempct_02d, i);
+        cUIText* rowItem = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(name));
+        rowItem->setColour(tARGB(1.0f, 0.0f, 0.0f, 0.0f));
         if (idx < n) {
             rowText = LobbyMan_getUserName_p(LobbyMan_mLobbyMan, idx, &flag);
             if (flag != 0) {
@@ -10876,8 +10635,8 @@ void cFEStateChatRoom::refreshPlayerList(int reselect)
         } else {
             rowText = str_sp;
         }
-        cUIText_setAsciiString((cUIText*)rowItem, rowText.Str);
-        ((cUIThing*)rowItem)->mMiscData = idx;
+        cUIText_setAsciiString(rowItem, rowText.Str);
+        rowItem->mMiscData = idx;
     }
     if (reselect != 0) {
         selectPlayerByName(mszPlayerName);
@@ -11000,14 +10759,6 @@ extern char str_TextOverallRanking[];
 extern char str_kT_235OverallRanking[];
 
 
-struct sInfo_1B27B0 {
-    int a;
-    int b;
-    int c;
-    int d;
-    int e;
-};
-
 /**
  * Shows the chat room's selected player: name, stats and whether the select button applies.
  *
@@ -11025,7 +10776,7 @@ void cFEStateChatRoom::showSelectedPlayer(int idx)
     int flag = 0;
     cBXString playerName(LobbyMan_getUserName_p(LobbyMan_mLobbyMan, idx, &flag));
     char buf[0x400];
-    sInfo_1B27B0 info;
+    tLobbyStats info;
     strcpy(mszPlayerName, playerName.Str);
     if (mpScreen == 0) {
         return;
@@ -11036,8 +10787,8 @@ void cFEStateChatRoom::showSelectedPlayer(int idx)
     }
     cUIText* title = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_TextPlayerName));
     if (title != 0) {
-        cFEVObj_001B2378* selectText = (cFEVObj_001B2378*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Txt_Select));
-        cFEVObj_001B2378* selectIcon = (cFEVObj_001B2378*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ps2X));
+        cUIText* selectText = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Txt_Select));
+        cUIText* selectIcon = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ps2X));
         if (selectText != 0 && selectIcon != 0) {
             if (flag != 0) {
                 selectIcon->setVisible(0);
@@ -11057,7 +10808,7 @@ void cFEStateChatRoom::showSelectedPlayer(int idx)
     cUIText* uiText = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_TextRanking));
     if (uiText != 0) {
         if (valid) {
-            sprintf2_v(buf, D_004A1B30, Loc1B25E0(str_kT_CMNRaceRanking), info.a);
+            sprintf2_v(buf, D_004A1B30, Loc1B25E0(str_kT_CMNRaceRanking), info.mRank);
             cUIText_setUnicodeString(uiText, buf);
         } else {
             cUIText_setAsciiString(uiText, str_empty_d);
@@ -11066,7 +10817,7 @@ void cFEStateChatRoom::showSelectedPlayer(int idx)
     uiText = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_TextGamesPlayed));
     if (uiText != 0) {
         if (valid) {
-            sprintf2_v(buf, D_004A1B34, Loc1B25E0(str_kT_CMNGamesPlayed), info.c);
+            sprintf2_v(buf, D_004A1B34, Loc1B25E0(str_kT_CMNGamesPlayed), info.mGamesPlayed);
             cUIText_setUnicodeString(uiText, buf);
         } else {
             cUIText_setAsciiString(uiText, str_empty_d);
@@ -11075,15 +10826,15 @@ void cFEStateChatRoom::showSelectedPlayer(int idx)
     uiText = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_TextWinRatio));
     if (uiText != 0) {
         if (valid) {
-            int done = info.b;
-            int total = info.c;
+            int done = info.mWins;
+            int total = info.mGamesPlayed;
             float pct = 0.0f;
             if (done < total) {
                 pct = (float)done / (float)total * 100.0f;
             } else if (done != 0) {
                 pct = 100.0f;
             }
-            sprintf2_v(buf, D_004A1B38, Loc1B25E0(str_kT_CMNWinRatio), info.b, info.c, fptodp(pct));
+            sprintf2_v(buf, D_004A1B38, Loc1B25E0(str_kT_CMNWinRatio), info.mWins, info.mGamesPlayed, fptodp(pct));
             cUIText_setUnicodeString(uiText, buf);
         } else {
             cUIText_setAsciiString(uiText, str_empty_d);
@@ -11092,7 +10843,7 @@ void cFEStateChatRoom::showSelectedPlayer(int idx)
     uiText = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_TextDisconnects));
     if (uiText != 0) {
         if (valid) {
-            sprintf2_v(buf, D_004A1B3C, Loc1B25E0(str_kT_CMNDisconnects), info.d);
+            sprintf2_v(buf, D_004A1B3C, Loc1B25E0(str_kT_CMNDisconnects), info.mDisconnects);
             cUIText_setUnicodeString(uiText, buf);
         } else {
             cUIText_setAsciiString(uiText, str_empty_d);
@@ -11101,7 +10852,7 @@ void cFEStateChatRoom::showSelectedPlayer(int idx)
     uiText = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_TextOverallRanking));
     if (uiText != 0) {
         if (valid) {
-            sprintf2_v(buf, D_004A1B40, Loc1B25E0(str_kT_235OverallRanking), info.a);
+            sprintf2_v(buf, D_004A1B40, Loc1B25E0(str_kT_235OverallRanking), info.mRank);
             cUIText_setUnicodeString(uiText, buf);
         } else {
             cUIText_setAsciiString(uiText, str_empty_d);
@@ -11127,17 +10878,16 @@ extern "C" cBXString* cBXString_operatorPlusE1(cBXString* self, char** other);
 /**
  * Appends a chat message ("name: text") to the chat history mpTextScrollChat.
  *
- * Only with a screen and the text box. Joins the event's sender (+0x8) and text (+0xC) with ": ", adds it
+ * Only with a screen and the text box. Joins the event's mSender and mText with ": ", adds it
  * (cUITextScroll_addAsciiString) and keeps the last 64 lines with 6 visible (trimAndRestoreTextScroll), scrolling to the end when
  * the box was empty.
  *
- * @param infov  the chat event
+ * @param info  the chat event
  */
 // Shows the item's name and value text in the list and refreshes it.
-void cFEStateChatRoom::addChatLine(void* infov)
+void cFEStateChatRoom::addChatLine(online_ChatEvent* info)
 {
-    char* info = (char*)infov;
-    if ((int)mpScreen == 0) {
+    if (mpScreen == 0) {
         return;
     }
     cUITextScroll* list = mpTextScrollChat;
@@ -11148,9 +10898,9 @@ void cFEStateChatRoom::addChatLine(void* infov)
     int first = lineCount == 0;
     int pos = list->mSelectedIndex;
     int lineOffset = list->mLinesOffset;
-    cBXString text(*(cBXString*)(info + 0x8));
-    cBXString_Concat(&text, str_colon_sp);
-    cBXString_operatorPlusE1((cBXString*)&text, (char**)(info + 0xC));
+    cBXString text(info->mSender);
+    text.Concat(str_colon_sp);
+    text.operatorPlusE1(&info->mText);
     cUITextScroll_addAsciiString(mpTextScrollChat, text.Str);
     trimAndRestoreTextScroll(mpTextScrollChat, 0x40, 6, lineCount, pos, lineOffset, first, 1);
 }
@@ -11828,7 +11578,7 @@ int cFEStateChatRoom::onNetEvent(int msgId, void* data)
     }
     case kNetEvent_Chat:
         if (mbExiting == 0) {
-            addChatLine(data);
+            addChatLine((online_ChatEvent*)data);
         }
         break;
     case kNetEvent_RankListUpdate:
@@ -11857,24 +11607,6 @@ extern "C" void LobbyMan_getUserInfo(void* self, int idx, void* info);
 extern char str_PlayerListItempct_02d[];
 
 // tLobbyStats (online/lobbyman.h) with room to spare: its member names.
-struct sInfo1B3BF0 {
-    int mRank;
-    int mWins;
-    int mGamesPlayed;
-    int mDisconnects;
-    int mPing;
-    int pad[3];
-};
-
-struct sOwner1B3BF0 {
-    char pad0[0x40];
-    void* screen;
-    char pad44[0x68C];
-    cUIThing* items[6];
-    char pad6E8[0x1C];
-    int first;
-};
-
 /**
  * Updates the chat room's 6 connection-quality icons for the visible player rows.
  *
@@ -11886,25 +11618,24 @@ struct sOwner1B3BF0 {
  */
 void cFEStateChatRoom::updateQualityIcons()
 {
-    sOwner1B3BF0* self = (sOwner1B3BF0*)this;
     char buf[32];
-    sInfo1B3BF0 info;
+    tLobbyStats info;
     int n = LobbyMan_getNumUsers(LobbyMan_mLobbyMan);
     int i;
     for (i = 0; i < 6; i++) {
-        int idx = self->first + i;
+        int idx = miMenuScroll[0] + i;
         sprintf(buf, str_PlayerListItempct_02d, i);
         if (idx < n) {
             int userListFlag = LobbyMan_getUserFlag(LobbyMan_mLobbyMan, idx);
-            self->items[i]->setVisible(1);
+            mpQualityIcon[i]->setVisible(1);
             if (userListFlag != 0) {
-                self->items[i]->setVisible(0);
+                mpQualityIcon[i]->setVisible(0);
             } else {
                 LobbyMan_getUserInfo(LobbyMan_mLobbyMan, idx, &info);
-                showQualityMeter(self->screen, i, info.mPing);
+                showQualityMeter(mpScreen, i, info.mPing);
             }
         } else {
-            self->items[i]->setVisible(0);
+            mpQualityIcon[i]->setVisible(0);
         }
     }
 }
@@ -11925,33 +11656,9 @@ extern char str_PlayerListItempct_02d[];
 extern char str_whitebarpct_02d[];
 extern char str_hl[];
 
-struct sCol1B3D20 {
-    float r, g, b, a;
-    sCol1B3D20() {}
-    sCol1B3D20(const float& r_, const float& g_, const float& b_, const float& a_) : r(r_), g(g_), b(b_), a(a_) {}
-};
-
-
-class cFEVObj_001B3D20 {
-public:
-    char pad[0x8];
-    // vptr at 0x8; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void setVisible(int on);
-    virtual void v10();
-    virtual void setColour(const sCol1B3D20& c);
-};
-
-static inline cFEVObj_001B3D20* Get1B3D20(cUIState* self, char* name)
+static inline cUIText* Get1B3D20(cUIState* self, char* name)
 {
-    return (cFEVObj_001B3D20*)cUIScreen_getObjectByHashName(self->mpScreen, GetHashValue32(name));
+    return cUIScreen_getObjectByHashName(self->mpScreen, GetHashValue32(name));
 }
 
 /**
@@ -11973,7 +11680,7 @@ void cFEStateChatRoom::highlightRow(int idx, int on)
         return;
     }
     sprintf(name, str_PlayerListItempct_02d, idx);
-    cFEVObj_001B3D20* sel = Get1B3D20(this, name);
+    cUIText* sel = Get1B3D20(this, name);
     cUIScrollBar_setValues(mpSlider1, miMenuScroll[0], 6, LobbyMan_getNumUsers(LobbyMan_mLobbyMan));
     if (sel == 0) {
         if (idx >= 0) {
@@ -11985,9 +11692,9 @@ void cFEStateChatRoom::highlightRow(int idx, int on)
     int i;
     for (i = 0; i < 6; i++) {
         sprintf(name, str_PlayerListItempct_02d, i);
-        Get1B3D20(this, name)->setColour(sCol1B3D20(1.0f, 0.0f, 0.0f, 0.0f));
+        Get1B3D20(this, name)->setColour(tARGB(1.0f, 0.0f, 0.0f, 0.0f));
     }
-    cFEVObj_001B3D20* hl = Get1B3D20(this, str_hl);
+    cUIText* hl = Get1B3D20(this, str_hl);
     if (hl == 0) {
         return;
     }
@@ -11996,18 +11703,18 @@ void cFEStateChatRoom::highlightRow(int idx, int on)
         return;
     }
     sprintf(name, str_whitebarpct_02d, idx);
-    cFEVObj_001B3D20* whiteBar = Get1B3D20(this, name);
+    cUIText* whiteBar = Get1B3D20(this, name);
     if (whiteBar == 0) {
         return;
     }
-    sCol1B3D20 pos;
-    cUIThing_getAbsPosition(whiteBar, &pos);
-    pos.r += 2.0f;
-    pos.g += 3.0f;
-    ((cUIThing*)hl)->mPosition = *(t3Vector*)&pos;
+    t3Vector pos;
+    whiteBar->getAbsPosition(&pos);
+    pos.x += 2.0f;
+    pos.y += 3.0f;
+    hl->mPosition = pos;
     hl->setVisible(1);
-    showSelectedPlayer(((cUIThing*)sel)->mMiscData);
-    sel->setColour(sCol1B3D20(1.0f, 1.0f, 1.0f, 1.0f));
+    showSelectedPlayer(sel->mMiscData);
+    sel->setColour(tARGB(1.0f, 1.0f, 1.0f, 1.0f));
 }
 #endif
 
@@ -12790,27 +12497,7 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateNetConfig_showConfigLists);
 extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx);
 extern "C" void cUIListBox_deleteAllEntries(void* self);
 
-struct sCol1B5068 {
-    float r, g, b, a;
-};
-extern sCol1B5068 gStaticColour;
-
-class cFEVObj_001B5068 {
-public:
-    char pad[0x8];
-    // vptr at 0x8; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void setStatic(int on);
-    virtual void setVisible(int on);
-    virtual void v10();
-    virtual void setColour(const sCol1B5068& c);
-};
+extern tARGB gStaticColour;
 
 /**
  * Switches the network-configuration screen between the configuration lists and "NoConfiguration".
@@ -12824,25 +12511,25 @@ public:
 void cFEStateNetConfig::showConfigLists(int configCount)
 {
     if (configCount <= 0) {
-        cUIListBox_deleteAllEntries(((cFEVObj_001B5068*)mpLBAdapters));
-        cUIListBox_deleteAllEntries(((cFEVObj_001B5068*)mpLBSettings));
-        ((cFEVObj_001B5068*)mpLBSettings)->setStatic(1);
-        ((cFEVObj_001B5068*)mpLBAdapters)->setStatic(1);
-        ((cFEVObj_001B5068*)mpPairSettings)->setStatic(1);
-        ((cFEVObj_001B5068*)mpLBSettings)->setVisible(0);
-        ((cFEVObj_001B5068*)mpLBAdapters)->setVisible(0);
-        ((cFEVObj_001B5068*)mpConfigRectangle)->setVisible(0);
-        ((cFEVObj_001B5068*)mpNoConfiguration)->setVisible(1);
-        ((cFEVObj_001B5068*)mpNoConfiguration)->setColour(gStaticColour);
+        cUIListBox_deleteAllEntries(mpLBAdapters);
+        cUIListBox_deleteAllEntries(mpLBSettings);
+        mpLBSettings->setStatic(1);
+        mpLBAdapters->setStatic(1);
+        mpPairSettings->setStatic(1);
+        mpLBSettings->setVisible(0);
+        mpLBAdapters->setVisible(0);
+        mpConfigRectangle->setVisible(0);
+        mpNoConfiguration->setVisible(1);
+        mpNoConfiguration->setColour(gStaticColour);
         cUIMenu_setSelectedByIndex(mpMenuConfig, 0);
     } else {
-        ((cFEVObj_001B5068*)mpPairSettings)->setStatic(0);
-        ((cFEVObj_001B5068*)mpLBSettings)->setStatic(0);
-        ((cFEVObj_001B5068*)mpLBAdapters)->setStatic(0);
-        ((cFEVObj_001B5068*)mpLBSettings)->setVisible(1);
-        ((cFEVObj_001B5068*)mpLBAdapters)->setVisible(1);
-        ((cFEVObj_001B5068*)mpConfigRectangle)->setVisible(1);
-        ((cFEVObj_001B5068*)mpNoConfiguration)->setVisible(0);
+        mpPairSettings->setStatic(0);
+        mpLBSettings->setStatic(0);
+        mpLBAdapters->setStatic(0);
+        mpLBSettings->setVisible(1);
+        mpLBAdapters->setVisible(1);
+        mpConfigRectangle->setVisible(1);
+        mpNoConfiguration->setVisible(0);
         cUIMenu_setSelectedByIndex(mpMenuConfig, 1);
     }
 }
@@ -13288,34 +12975,6 @@ extern "C" void cSSXAudio_FrontEndPurge(void* p);
 extern "C" void netConfig_launchGui();
 extern char str_TextCreateConfig[];
 
-struct sColor1B5BD8 {
-    float r, g, b, a;
-    sColor1B5BD8(float r_, float g_, float b_, float a_) : r(r_), g(g_), b(b_), a(a_) {}
-};
-
-class cFEVObj_001B5BD8 {
-public:
-    int field_0x0;
-    int field_0x4;
-    // vptr at 0x8; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void setEnabled(int on);
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void setColour(const sColor1B5BD8& c);
-};
-
-struct sFlags1B5BD8 {
-    unsigned int f0 : 8;
-    unsigned int mode : 6;
-};
-
 /**
  * Handles the "create configuration" popup (id 2116): Yes launches the network configuration program.
  *
@@ -13333,12 +12992,12 @@ void cFEStateNetConfig::onCreateConfigPopupEvent(cUIState* popup, unsigned int k
         cFEStateNet_onPopupEvent(((cFEStateNet*)this), popup, cUIState::kONSCREENPOPUPOPTION0);
         cSSXAudio_FrontEndPurge(cAudioInterface_bxAudio());
         netConfig_launchGui();
-        cFEVObj_001B5BD8* createConfigText = (cFEVObj_001B5BD8*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_TextCreateConfig));
+        cUIText* createConfigText = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_TextCreateConfig));
         if (createConfigText != 0) {
             createConfigText->setEnabled(0);
-            createConfigText->setColour(sColor1B5BD8(1.0f, 0.5f, 0.5f, 0.5f));
+            createConfigText->setColour(tARGB(1.0f, 0.5f, 0.5f, 0.5f));
         }
-        ((sFlags1B5BD8*)&mAttrState)->mode = 7;
+        mAttrState = (mAttrState & ~0x3F00) | (kLOSEFOCUS << 8); // tAttrState::mMode (bits 8-13)
         break;
     }
     case cUIState::kONSCREENPOPUPOPTION1:
@@ -13503,7 +13162,7 @@ int cFEStateNetConfig::onNetEvent(int id, void* msgPtr)
                             cMemMan_free(mpustrPopupText);
                             mpustrPopupText = 0;
                         }
-                        void* errText = (void*)this->getNetErrorText(msg);
+                        unsigned short* errText = this->getNetErrorText(msg);
                         if (errText != 0) {
                             mpustrPopupText = (unsigned short*)operator_new_tag((USTR_length(errText) + 1) * 2, str_disconnected_from_serverErrorString, 0x100, 0);
                             USTR_copy(mpustrPopupText, errText);
@@ -18988,8 +18647,6 @@ extern "C" void cFEStateLobbyMenu_publishPresence()
 INCLUDE_ASM("fe/feasyncfile", cFEStateLobbyMenu_onGainTransition);
 #ifdef SKIP_ASM
 extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx);
-// PORT: cFEStateLobbyMenu_showChannelArrow's own definition takes an sFESlots1BDF60* (defined later); bound by asm label.
-void cFEStateLobbyMenu_showChannelArrow_1BDC18(void* self, cUIThing* id) __asm__("cFEStateLobbyMenu_showChannelArrow");
 extern "C" void cFEStateLobbyMenu_rebuildChannelLists(cFEStateLobbyMenu* self);
 extern "C" void cFEStateLobbyMenu_selectChannelRoom(cFEStateLobbyMenu* self, cUIThing* id);
 extern "C" void cFEStateLobbyMenu_updatePlayerScrollArrows(cFEStateLobbyMenu*);
@@ -19029,7 +18686,7 @@ bool cFEStateLobbyMenu::onGainTransition(int reset)
         cUIMenu_setSelectedByIndex(mpMenuRoomMenus, miSelectedChannel);
         this->selectChannelRoom(mpChannelPair[miSelectedChannel]);
         this->updatePlayerScrollArrows();
-        cFEStateLobbyMenu_showChannelArrow_1BDC18(this, mpChannelPair[miSelectedChannel]);
+        showChannelArrow(mpChannelPair[miSelectedChannel]);
     }
     return false;
 }
@@ -19456,17 +19113,10 @@ extern "C" void cFEStateNet_pushState(void* self, void* obj);
 void cFEStateLobbyMenu_redrawPlayerList_BD738(void* self, int a1) __asm__("cFEStateLobbyMenu_redrawPlayerList");
 extern "C" const char* cUIListBox_getCurrentAsciiText(void* a);
 extern "C" void cFEStateLobbyMenu_rebuildChannelLists(cFEStateLobbyMenu* self);
-// PORT: cFEStateLobbyMenu_restoreChannelSelections is defined later with its own list type; bound by asm label.
-void cFEStateLobbyMenu_restoreChannelSelections_BD738(void* self) __asm__("cFEStateLobbyMenu_restoreChannelSelections");
 struct sFEObj_001B1F88;
 extern "C" cFEStateChatRoom* cFEStateChatRoom_cFEStateChatRoom(cFEStateChatRoom* mem, cUIEngine* a1);
 extern "C" void cFEStateLobbyMenu_handleErrorEvent(cFEStateLobbyMenu* self, int a1, void* a2);
 extern const char str_cFEStateChatRoom[];
-
-struct sFE1BD738 {
-    char pad0[0x708];
-    void* boxes[4];     // 0x708
-};
 
 /**
  * Handles the lobby events of the lobby menu (cFEStateLobbyMenu's vtable slot 31).
@@ -19490,10 +19140,10 @@ int cFEStateLobbyMenu::onNetEvent(int msgId, void* data)
         int n = mpMenuRoomMenus->mpSelected->mMiscData;
         miSelectedChannel = n;
         if (n < 4) {
-            cBXString_operatorE1(&mszChannelName, cUIListBox_getCurrentAsciiText(((sFE1BD738*)this)->boxes[n]));
+            cBXString_operatorE1(&mszChannelName, cUIListBox_getCurrentAsciiText(mpChannelList[n]));
         }
         rebuildChannelLists();
-        cFEStateLobbyMenu_restoreChannelSelections_BD738(((char*)this));
+        restoreChannelSelections();
         break;
     }
     case kNetEvent_RoomSelected: case 228:
@@ -19684,8 +19334,6 @@ void cFEStateLobbyMenu::handleCreateRoomError(void* msgPtr)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateLobbyMenu_onWidgetMenu);
 #ifdef SKIP_ASM
-// PORT: cFEStateLobbyMenu_showChannelArrow's own definition takes an sFESlots1BDF60* (defined later); bound by asm label.
-void cFEStateLobbyMenu_showChannelArrow_1BDC18(void* self, cUIThing* id) __asm__("cFEStateLobbyMenu_showChannelArrow");
 extern "C" void cFEStateLobbyMenu_selectChannelRoom(cFEStateLobbyMenu* self, cUIThing* id);
 // PORT: cFEStateLobbyMenu_redrawPlayerList is defined as (self) in this unit, but this caller passes a second arg.
 void cFEStateLobbyMenu_redrawPlayerList_2(void* self, int a1) __asm__("cFEStateLobbyMenu_redrawPlayerList");
@@ -19706,7 +19354,7 @@ int cFEStateLobbyMenu::onWidgetMenu(cUIMenu* obj, unsigned int msg, unsigned int
 {
     if (((void*)obj) == (void*)mpMenuRoomMenus) {
         if (msg == cUIMenu::kSCROLLCHANGE) {
-            cFEStateLobbyMenu_showChannelArrow_1BDC18(this, obj->mpSelected);
+            showChannelArrow(obj->mpSelected);
             this->selectChannelRoom(obj->mpSelected);
             return 257;
         }
@@ -19911,13 +19559,6 @@ void cFEStateLobbyMenu::fillHelpPopup(cFEStateNetHelpPopup* popup)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateLobbyMenu_showChannelArrow);
 #ifdef SKIP_ASM
-struct sFESlots1BDF60 {
-    char pad[0x718];
-    int ids[4];                     // 0x718
-    char pad728[0x730 - 0x728];
-    cUIThing* objs[4];      // 0x730
-};
-
 extern "C" void cFEStateLobbyMenu_hideChannelArrows(cFEStateLobbyMenu* self);
 
 /**
@@ -19926,14 +19567,14 @@ extern "C" void cFEStateLobbyMenu_hideChannelArrows(cFEStateLobbyMenu* self);
  * Calls cFEStateLobbyMenu_hideChannelArrows to hide the arrows, then finds @p id among the four channel pair widgets (mpChannelPair, +0x718)
  * and calls that channel's arrow (mpChannelArrow, +0x730) virtual slot 9 with 1.
  *
- * @param id  a channel pair widget, as stored in mpChannelPair
+ * @param pair  a channel pair widget, as stored in mpChannelPair
  */
-extern "C" void cFEStateLobbyMenu_showChannelArrow(sFESlots1BDF60* self, int id)
+void cFEStateLobbyMenu::showChannelArrow(cUIThing* pair)
 {
-    ((cFEStateLobbyMenu*)self)->hideChannelArrows();
+    hideChannelArrows();
     for (int i = 0; i < 4; i++) {
-        if (id == self->ids[i]) {
-            self->objs[i]->setVisible(1);
+        if (pair == mpChannelPair[i]) {
+            mpChannelArrow[i]->setVisible(1);
             return;
         }
     }
@@ -19958,18 +19599,6 @@ void cFEStateLobbyMenu::hideChannelArrows()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateLobbyMenu_restoreChannelSelections);
 #ifdef SKIP_ASM
-struct sListBox1BE038 {
-    char pad[0x318];
-    unsigned char count;    // 0x318
-};
-
-struct sFELists1BE038 {
-    char pad[0x708];
-    sListBox1BE038* boxes[4];       // 0x708
-    char pad718[0x750 - 0x718];
-    unsigned int sel[4];            // 0x750
-};
-
 extern "C" void cUIListBox_setCurrentEntryByIndex(void* self, int a1);
 
 /**
@@ -19979,14 +19608,14 @@ extern "C" void cUIListBox_setCurrentEntryByIndex(void* self, int a1);
  * the box's entry count byte at +0x318); when the box has entries, that row is made current. With an empty list the
  * unsigned row becomes 0xFFFFFFFF.
  */
-extern "C" void cFEStateLobbyMenu_restoreChannelSelections(sFELists1BE038* self)
+void cFEStateLobbyMenu::restoreChannelSelections()
 {
     for (unsigned int i = 0; i < 4; i++) {
-        if (self->sel[i] >= self->boxes[i]->count) {
-            self->sel[i] = self->boxes[i]->count - 1;
+        if (miChannelRow[i] >= mpChannelList[i]->mNumEntries) {
+            miChannelRow[i] = mpChannelList[i]->mNumEntries - 1;
         }
-        if (self->boxes[i]->count != 0) {
-            cUIListBox_setCurrentEntryByIndex(self->boxes[i], (unsigned char)self->sel[i]);
+        if (mpChannelList[i]->mNumEntries != 0) {
+            cUIListBox_setCurrentEntryByIndex(mpChannelList[i], (unsigned char)miChannelRow[i]);
         }
     }
 }
@@ -19999,7 +19628,6 @@ int GetHashValue32(char* str);
 extern "C" unsigned char cUIListBox_addEntryByAsciiString(void* self, const char* text, int data);
 // PORT: the data argument is an unsigned/handle value here (-1 as 0xFFFFFFFF)
 extern "C" int cUIListBox_addEntryByStringID_u(void* box, int id, unsigned int a2) __asm__("cUIListBox_addEntryByStringID");
-struct sFELists1BE038;
 extern "C" int LobbyMan_getnumrooms(void* self);
 extern "C" const char* LobbyMan_getRoomNameAt(void* self, int a1);
 extern "C" int LobbyMan_isRoomLocked(void* self, int idx);
@@ -20075,7 +19703,7 @@ void cFEStateLobbyMenu::rebuildChannelLists()
             lists[k]->setStatic(1);
         }
     }
-    cFEStateLobbyMenu_restoreChannelSelections((sFELists1BE038*)this);
+    restoreChannelSelections();
 }
 #endif
 
@@ -21332,21 +20960,13 @@ extern const char str_cFEStateNetSSXWorld[];
 extern char str_kT_POPUP230WarningLeaving[];
 extern char str_kT_POPUPCMNDisconnectServer[];
 
-class cFEFactory_001BFE70 {
-public:
-    int f0;
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void* create(void* owner, int a2);
-};
-
 /**
  * Handles the online main menu: opens the chosen online screen, or asks before logging off or disconnecting.
  *
  * A null widget is ignored. kONNEXT by id: 1 sets cFEStateChallengePopup_raceSetup and pushes a cFEStateNetQuickPlayPopup (miMiscData
  * 0x82E); 2, 3 and 4 switch (cFEStateNet_pushState) to a new cFEStateLobbyMenu, cFEStateStats or cFEStateNetSSXWorld (the
- * last from "TextOnlineAgreement"); 0 switches to the state the engine's factory creates for id 0, when any; 5 asks
+ * last from "TextOnlineAgreement"); 0 switches to the state the engine's custom interface gives as the next one
+ * (getNextState with 0), when any; 5 asks
  * "kT_POPUP230WarningLeaving" (OK / Cancel, id 0x82D). kONPREV asks "kT_POPUPCMNDisconnectServer" (yes / no, id
  * 0x846). kONMISC calls cFEStateNet_openMessenger unless mAttrState bits 1-2 are set; the rest go to the cFEStateNet handler. The
  * comment above it ("memory-card async state") is stale.
@@ -21378,7 +20998,7 @@ void cFEStateOnlineMainMenu::onWidgetEvent(cUIThing* pWidget, unsigned int Event
                     mpEngine));
             break;
         case 0: {
-            void* obj = (*(cFEFactory_001BFE70**)mpEngine)->create(this, 0);
+            cUIState* obj = mpEngine->mpCustom->getNextState(this, 0);
             if (obj == 0) {
                 break;
             }
@@ -21685,8 +21305,8 @@ extern char str_AgreementMenu[];
 /**
  * Creates the "259Online_Agreement" screen and builds the terms-of-service line list.
  *
- * Adds the screen and, when it exists, plays it and fills mpTOSLines (cFEStateOnlineAgreement_buildTOSLines). Then gives "AgreementMenu" bit
- * 3 of its +0x90 flags; that lookup runs on mpScreen even when the screen could not be added.
+ * Adds the screen and, when it exists, plays it and fills mpTOSLines (cFEStateOnlineAgreement_buildTOSLines). Then sets
+ * "AgreementMenu"'s mAttrMenu.mDisableDirSound; that lookup runs on mpScreen even when the screen could not be added.
  */
 void cFEStateOnlineAgreement::onCreateScreen()
 {
@@ -21698,9 +21318,9 @@ void cFEStateOnlineAgreement::onCreateScreen()
         cUIScreen_playFrame(screen, 0, 0);
         this->buildTOSLines();
     }
-    cUIText* text = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_AgreementMenu));
-    if (text != 0) {
-        *(int*)&text->mStaticColour.G |= 8;
+    cUIMenu* menu = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_AgreementMenu));
+    if (menu != 0) {
+        menu->mAttrMenu.mDisableDirSound = 1;
     }
 }
 #endif
@@ -22480,28 +22100,6 @@ extern const char str_cFEStateOnlineCharacterSelect[];
 extern char str_kT_BTNOK[];
 extern char str_kT_POPUP233QuickMatchTimeout[];
 
-struct cFEObj_001C19C8 {
-    int f0;
-    int f4;
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void onPopupEvent(void* a1, int a2);
-};
-
 /**
  * Handles the lobby events of the quick-match popup (cFEStateNetQuickPlayPopup's vtable slot 31).
  *
@@ -22539,7 +22137,7 @@ int cFEStateNetQuickPlayPopup::onNetEvent(int netEvent, void* eventData)
             this->showPopup((cScreenPopup*)timeoutPopup);
         } else {
             mbSearching = 0;
-            ((cFEObj_001C19C8*)mpParentState)->onPopupEvent(this, 20);
+            mpParentState->onPopupEvent(this, 20);
         }
         break;
     case 243:
@@ -23330,14 +22928,6 @@ void cFEStateNetQuickMessages::onPopupEvent(cUIState*pPopup, unsigned int Event)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetQuickMessages_onResetMessagesPopupEvent);
 #ifdef SKIP_ASM
-class cBEVIface_001C2BA8 {
-public:
-    int f0;
-    int f4;
-    int f8;
-    virtual void submit();
-};
-
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -23358,7 +22948,7 @@ extern "C" void cFEStateNetQuickMessages_showAllMessageRows(cFEStateNetQuickMess
 void cFEStateNetQuickMessages::onResetMessagesPopupEvent(cUIState* popup, int event)
 {
     if (event == cUIState::kONSCREENPOPUPOPTION0) {
-        cBEVIface_001C2BA8* iface = (cBEVIface_001C2BA8*)cBE_getInterface_Fv(cBE_getBE(), 4);
+        cBEOptionInterface* iface = (cBEOptionInterface*)cBE_getInterface_Fv(cBE_getBE(), 4);
         cBEOptionInterface_resetAllQuickKeys(iface);
         mbChanged = 1;
         iface->submit();
@@ -23571,7 +23161,7 @@ void cFEStateStats::onWidgetCreate(cUIThing* obj)
 {
     if (IsHash_001C2F00(obj->mHashName, str_EventList) || IsHash_001C2F00(obj->mHashName, str_CourseList)) {
         obj->mAttr &= ~1;
-        obj->setColour(tARGBInit(1.0f, 0.0f, 0.0f, 0.0f).address());
+        obj->setColour(tARGB(1.0f, 0.0f, 0.0f, 0.0f));
     } else if (IsHash_001C2F00(obj->mHashName, str_EventLeftArrow)) {
         obj->setVisible(0);
     } else if (IsHash_001C2F00(obj->mHashName, str_rankhl)) {
@@ -24055,31 +23645,9 @@ extern char str_Txt_TimePoints[];
 extern char str_kT_OVRCMNPoints[];
 extern char str_kT_OVRCMNTime[];
 
-struct sColor_001C3EE8 {
-    float r, g, b, a;
-    sColor_001C3EE8(float r_, float g_, float b_, float a_) : r(r_), g(g_), b(b_), a(a_) {}
-};
-
-class cFEVObj_001C3EE8 {
-public:
-    char pad[0x8];
-    // vptr at 0x8; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void setVisible(int on);
-    virtual void v10();
-    virtual void setColor(const sColor_001C3EE8& color);
-};
-
-static inline cFEVObj_001C3EE8* Find_001C3EE8(cUIState* self, char* name)
+static inline cUIText* Find_001C3EE8(cUIState* self, char* name)
 {
-    return (cFEVObj_001C3EE8*)cUIScreen_getObjectByHashName(self->mpScreen, GetHashValue32(name));
+    return cUIScreen_getObjectByHashName(self->mpScreen, GetHashValue32(name));
 }
 
 /**
@@ -24101,22 +23669,22 @@ void cFEStateStats::setMode(int mode)
     if (mpScreen == 0) {
         return;
     }
-    cFEVObj_001C3EE8* widget;
+    cUIText* widget;
     switch (mode) {
     case 2:
         mbShowTime = 0;
         showEventPickers(1);
         widget = Find_001C3EE8(this, str_Txt_FreeStyle);
         if (widget != 0) {
-            widget->setColor(sColor_001C3EE8(1.0f, 1.0f, 1.0f, 1.0f));
+            widget->setColour(tARGB(1.0f, 1.0f, 1.0f, 1.0f));
         }
         widget = Find_001C3EE8(this, str_Txt_Overal);
         if (widget != 0) {
-            widget->setColor(sColor_001C3EE8(1.0f, 1.0f, 1.0f, 1.0f));
+            widget->setColour(tARGB(1.0f, 1.0f, 1.0f, 1.0f));
         }
         widget = Find_001C3EE8(this, str_Txt_Race);
         if (widget != 0) {
-            widget->setColor(sColor_001C3EE8(1.0f, 1.0f, 1.0f, 1.0f));
+            widget->setColour(tARGB(1.0f, 1.0f, 1.0f, 1.0f));
         }
         widget = Find_001C3EE8(this, str_Overal_hl);
         if (widget != 0) {
@@ -24145,15 +23713,15 @@ void cFEStateStats::setMode(int mode)
         showEventPickers(0);
         widget = Find_001C3EE8(this, str_Txt_Overal);
         if (widget != 0) {
-            widget->setColor(sColor_001C3EE8(1.0f, 1.0f, 1.0f, 1.0f));
+            widget->setColour(tARGB(1.0f, 1.0f, 1.0f, 1.0f));
         }
         widget = Find_001C3EE8(this, str_Txt_FreeStyle);
         if (widget != 0) {
-            widget->setColor(sColor_001C3EE8(1.0f, 1.0f, 1.0f, 1.0f));
+            widget->setColour(tARGB(1.0f, 1.0f, 1.0f, 1.0f));
         }
         widget = Find_001C3EE8(this, str_Txt_Race);
         if (widget != 0) {
-            widget->setColor(sColor_001C3EE8(1.0f, 1.0f, 1.0f, 1.0f));
+            widget->setColour(tARGB(1.0f, 1.0f, 1.0f, 1.0f));
         }
         widget = Find_001C3EE8(this, str_Overal_hl);
         if (widget != 0) {
@@ -24180,15 +23748,15 @@ void cFEStateStats::setMode(int mode)
         showEventPickers(1);
         widget = Find_001C3EE8(this, str_Txt_Race);
         if (widget != 0) {
-            widget->setColor(sColor_001C3EE8(1.0f, 1.0f, 1.0f, 1.0f));
+            widget->setColour(tARGB(1.0f, 1.0f, 1.0f, 1.0f));
         }
         widget = Find_001C3EE8(this, str_Txt_Overal);
         if (widget != 0) {
-            widget->setColor(sColor_001C3EE8(1.0f, 1.0f, 1.0f, 1.0f));
+            widget->setColour(tARGB(1.0f, 1.0f, 1.0f, 1.0f));
         }
         widget = Find_001C3EE8(this, str_Txt_FreeStyle);
         if (widget != 0) {
-            widget->setColor(sColor_001C3EE8(1.0f, 1.0f, 1.0f, 1.0f));
+            widget->setColour(tARGB(1.0f, 1.0f, 1.0f, 1.0f));
         }
         widget = Find_001C3EE8(this, str_Overal_hl);
         if (widget != 0) {
@@ -25035,29 +24603,18 @@ cPopupInfo::~cPopupInfo()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cPopupInfo_setPopupOptionNames__FPvii);
 #ifdef SKIP_ASM
-struct cFEAsyncSlot {
-    int mState; // 0x0
-    int mValue; // 0x4
-};
-
-struct cFEAsyncSlots {
-    char pad_0x00[0x24];
-    cFEAsyncSlot mSlots[1]; // 0x24
-};
-
 /**
  * Sets popup option @p index to an ascii string: stores @p value in mtOptionNames[index] with eType 2.
  *
  * The cPopupInfo option-name setter for char* names (fe/popupinfo.h: one of three setPopupOptionNames overloads).
  *
  * @param index  the option, 0..4
- * @param value  the string pointer, passed as an int
+ * @param value  the ascii name
  */
-void cPopupInfo::setPopupOptionNames(int index, int value)
+void cPopupInfo::setPopupOptionNames(int index, const char* value)
 {
-    cFEAsyncSlots* slots = (cFEAsyncSlots*)this;
-    slots->mSlots[index].mValue = value;
-    slots->mSlots[index].mState = 2;
+    mtOptionNames[index].psz = value;
+    mtOptionNames[index].eType = 2;
 }
 #endif
 
@@ -25070,13 +24627,12 @@ INCLUDE_ASM("fe/feasyncfile", cPopupInfo_setPopupOptionNames1__FPvii);
  * The cPopupInfo option-name setter for unicode names (fe/popupinfo.h).
  *
  * @param option  the option, 0..4
- * @param unicodeName  the unicode string pointer, passed as an int
+ * @param unicodeName  the unicode name
  */
-void cPopupInfo::setPopupOptionNames1(int option, int unicodeName)
+void cPopupInfo::setPopupOptionNames1(int option, const unsigned short* unicodeName)
 {
-    cFEAsyncSlots* slots = (cFEAsyncSlots*)this;
-    slots->mSlots[option].mValue = unicodeName;
-    slots->mSlots[option].mState = 1;
+    mtOptionNames[option].pustr = unicodeName;
+    mtOptionNames[option].eType = 1;
 }
 #endif
 
@@ -25094,9 +24650,8 @@ INCLUDE_ASM("fe/feasyncfile", cPopupInfo_setPopupOptionNames2__FPvii);
  */
 void cPopupInfo::setPopupOptionNames2(int option, int nameId)
 {
-    cFEAsyncSlots* slots = (cFEAsyncSlots*)this;
-    slots->mSlots[option].mValue = nameId;
-    slots->mSlots[option].mState = 3;
+    mtOptionNames[option].ui = nameId;
+    mtOptionNames[option].eType = 3;
 }
 #endif
 
@@ -25111,10 +24666,9 @@ INCLUDE_ASM("fe/feasyncfile", cPopupInfo_setPopupOptionNames3);
  * @param i  the option, 0..4
  * @param src  the tPopupElement to copy
  */
-void cPopupInfo::setPopupOptionNames3(int i, void* src)
+void cPopupInfo::setPopupOptionNames3(int i, const tPopupElement* src)
 {
-    cFEAsyncSlots* slots = (cFEAsyncSlots*)this;
-    slots->mSlots[i] = *(cFEAsyncSlot*)src;
+    mtOptionNames[i] = *src;
 }
 #endif
 

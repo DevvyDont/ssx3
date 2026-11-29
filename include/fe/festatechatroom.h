@@ -41,6 +41,10 @@ struct cUITextScroll;
 
 struct cFEStateNetHelpPopup;
 struct cUIState;
+namespace online {
+struct ChatEvent;                   // online/onlineevent.h
+}
+typedef online::ChatEvent online_ChatEvent;
 
 struct cFEStateChatRoom : public cFEStateNet {
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
@@ -107,7 +111,7 @@ struct cFEStateChatRoom : public cFEStateNet {
     virtual void onMenuGainFocus(cUIGroup*) __asm__("cFEStateChatRoom_onMenuGainFocus__FPv");
     void refreshPlayerList(int reselect) __asm__("cFEStateChatRoom_refreshPlayerList");
     void showSelectedPlayer(int idx) __asm__("cFEStateChatRoom_showSelectedPlayer");
-    void addChatLine(void* infov) __asm__("cFEStateChatRoom_addChatLine");
+    void addChatLine(online_ChatEvent* info) __asm__("cFEStateChatRoom_addChatLine");
     void fillHelpPopup(cFEStateNetHelpPopup* popup) __asm__("cFEStateChatRoom_fillHelpPopup");
     void handleKeyboardText() __asm__("cFEStateChatRoom_handleKeyboardText");
     void onUserActionsPopupEvent(cUIState* popup, int kind) __asm__("cFEStateChatRoom_onUserActionsPopupEvent");

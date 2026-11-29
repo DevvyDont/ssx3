@@ -180,7 +180,8 @@ INCLUDE_ASM("seg/seg_1F1548", cPunchFX_cPunchFX);
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 // Compile helper: EA's t4Vector and tARGB have empty default constructors ([O] On Tour), which g++ runs over a
-// member array as an empty loop; the fork's are plain structs, so the constructor runs those loops through this.
+// member array as an empty loop; the fork's t4Vector is a plain struct, so the constructor runs that loop through
+// this (mSpriteColour's tARGB runs its own).
 struct sPunchFXVec {
     float v[4];
     sPunchFXVec() {}
@@ -197,7 +198,6 @@ struct sPunchFXVec {
 cPunchFX::cPunchFX()
 {
     new (mSpritePos) sPunchFXVec[4];
-    new (mSpriteColour) sPunchFXVec[4];
     reset();
 }
 #endif

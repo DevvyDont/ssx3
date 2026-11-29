@@ -53,9 +53,9 @@ struct cUIIcon : public cUIThing {
     void setTextureByHashValue(int id) __asm__("cUIIcon_setTextureByHashValue");
     cUIIcon(cUIScreen* pScreen, cUIThing* pParent) __asm__("cUIIcon_cUIIcon");
     void* cUIIcon1() __asm__("cUIIcon_cUIIcon1");
-    int isTiled() __asm__("cUIIcon_isTiled");
+    bool isTiled() __asm__("cUIIcon_isTiled");
     void setTiled(int tiled) __asm__("cUIIcon_setTiled");
-    int isIconFlip() __asm__("cUIIcon_isIconFlip");
+    bool isIconFlip() __asm__("cUIIcon_isIconFlip");
     void setIconFlip(int enable) __asm__("cUIIcon_setIconFlip");
     bool isIconRotate() __asm__("cUIIcon_isIconRotate");
     void setIconRotate(int enable) __asm__("cUIIcon_setIconRotate");

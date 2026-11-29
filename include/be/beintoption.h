@@ -158,43 +158,39 @@ CHECK_OFFSET(tBEBraggingRights, StartingPoints, 0x4);
 CHECK_OFFSET(tBEBraggingRights, HeadStartSecs, 0x8);
 CHECK_SIZE(tBEBraggingRights, 0xC);
 
-// tBEMyRules: the rules that are not per player. [O] On Tour struct tBEMyRules (0x8): an anonymous union, then
-// AIHeadStartSecs; [U] cBERules_getAIStartDelaySecs reads AIHeadStartSecs (retail D_005308D4 = cBERules_mRules + 0x1C).
+// tBEMyRules: the rules that are not per player. [O] On Tour struct tBEMyRules (0x8): an anonymous union of the
+// Flags word and its bits (DWARF union @5ea5c in ssxd_dvd.prx, LSB first), then AIHeadStartSecs; [U]
+// cBERules_getAIStartDelaySecs reads AIHeadStartSecs (retail D_005308D4 = cBERules_mRules + 0x1C).
 struct tBEMyRules {
-    int Flags;                      // 0x0 [O] anonymous union { unsigned int Flags; bits } (DWARF union @5ea5c in
-                                    //     ssxd_dvd.prx; LSB first: UnlimitedBoost, NoUberRails, SuperAI, NoBoost,
-                                    //     KOBoostOnly, NoKnockDowns, NoIconMultiplier, NoIconPoints, NoIconPowerUp,
-                                    //     NoCheckPoints); [U] the ai/ai OptBit helpers test its bits (view
+    union {
+        int Flags;                  // 0x0 [O] the whole word; [U] the ai/ai OptBit helpers test its bits (view
                                     //     sOptView_12B498 f18). [Renamed from unk_00 by lstruct L2.] int, not On
                                     //     Tour's unsigned int: [P] retail reads the word signed, shifting it with
                                     //     sra before the & 1 (cFEStateRuleSelect_getBEData,
                                     //     cComputer_updateRiderDifficulty, cRider_updateFinishTest,
                                     //     cHUDRadar_renderTracker ...), where Bragging[0].Flags gets srl (getBEData).
+        struct {                    // [O] the bits; [U] the challenge popups set bits 6-8 (cFEStateChallengePopup_
+                                    //     applyRaceOptions / onWidgetEvent from the list boxes,
+                                    //     cFEStateChallengeReceivedPopup_onCreateScreen from cChallenger mbMultipliers
+                                    //     / mbPointIcons / mbPowerUps)
+            unsigned int UnlimitedBoost : 1;   // bit 0 [O]
+            unsigned int NoUberRails : 1;      // bit 1 [O]
+            unsigned int SuperAI : 1;          // bit 2 [O]
+            unsigned int NoBoost : 1;          // bit 3 [O]
+            unsigned int KOBoostOnly : 1;      // bit 4 [O]
+            unsigned int NoKnockDowns : 1;     // bit 5 [O]
+            unsigned int NoIconMultiplier : 1; // bit 6 [O]
+            unsigned int NoIconPoints : 1;     // bit 7 [O]
+            unsigned int NoIconPowerUp : 1;    // bit 8 [O]
+            unsigned int NoCheckPoints : 1;    // bit 9 [O]
+        };
+    };
     int AIHeadStartSecs;            // 0x4 [O]; [U] cBERules_getAIStartDelaySecs
 };
 
 CHECK_OFFSET(tBEMyRules, Flags, 0x0);
 CHECK_OFFSET(tBEMyRules, AIHeadStartSecs, 0x4);
 CHECK_SIZE(tBEMyRules, 0x8);
-
-// The bit-field half of tBEMyRules::Flags' anonymous union ([O] On Tour union @5ea5c, LSB first; the struct name is
-// ours), for code that sets single rules: ((tBEMyRulesBits*)&cBERules_mRules.MyRules.Flags)->NoIconPoints = 1, as
-// tAttrThing names cUIThing::mAttr's bits. [U] cFEStateChallengeReceivedPopup_onCreateScreen sets bits 6-8 from the
-// challenge (cChallenger mbMultipliers / mbPointIcons / mbPowerUps).
-struct tBEMyRulesBits {
-    unsigned int UnlimitedBoost : 1;   // bit 0 [O]
-    unsigned int NoUberRails : 1;      // bit 1 [O]
-    unsigned int SuperAI : 1;          // bit 2 [O]
-    unsigned int NoBoost : 1;          // bit 3 [O]
-    unsigned int KOBoostOnly : 1;      // bit 4 [O]
-    unsigned int NoKnockDowns : 1;     // bit 5 [O]
-    unsigned int NoIconMultiplier : 1; // bit 6 [O]
-    unsigned int NoIconPoints : 1;     // bit 7 [O]
-    unsigned int NoIconPowerUp : 1;    // bit 8 [O]
-    unsigned int NoCheckPoints : 1;    // bit 9 [O]
-};
-
-CHECK_SIZE(tBEMyRulesBits, 0x4);
 
 // tBERuleOptionDB: [O] On Tour's static cBERules::mRules is a tBERuleOptionDB {tBEBraggingRights Bragging[4];
 // tBEMyRules MyRules;} (0x38, four players). Retail has two players: [U] the getters index Bragging[0..1] (0xC stride

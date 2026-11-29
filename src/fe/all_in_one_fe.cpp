@@ -1965,7 +1965,7 @@ extern "C" void cOVStateHUD1P_renderBitmap(void*, int, void*, void*, void*, void
 void cOVStateHUD1P::renderTrickLevel(char* obj, int n, int x, t2Vector* pos, t2Vector* scale, float alpha)
 {
     if (n > 0) {
-        tARGB cols[5];
+        tARGB cols[5] = { D_004C8568, D_004C8588, D_004C85A8, D_004C85C8, D_004C85E8 };
         tARGB elemPos;
         t2Vector starPos;
         t2Vector size;
@@ -1974,11 +1974,6 @@ void cOVStateHUD1P::renderTrickLevel(char* obj, int n, int x, t2Vector* pos, t2V
         tARGB col;
         float step;
         int i;
-        cols[0] = D_004C8568;
-        cols[1] = D_004C8588;
-        cols[2] = D_004C85A8;
-        cols[3] = D_004C85C8;
-        cols[4] = D_004C85E8;
         tHUDDef_getPos(obj + 0x240, &elemPos);
         tHUDDef_getSize(obj + 0x240, &size, (int)mpGenTexElem[3]);
         tHUDDef_getScale(obj + 0x240, &sc);

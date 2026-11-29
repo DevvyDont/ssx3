@@ -332,7 +332,7 @@ static inline void SetAlpha_5F20(cUIThing* o, float t)
     if (o != 0) {
         tARGB c = o->mColour;
         c.A = t;
-        o->setColour(&c);
+        o->setColour(c);
     }
 }
 
@@ -517,25 +517,25 @@ void cScreenPopup::setupBackgroundType()
         {
             cUIThing* frameWidget = mpMessageText;
             if (frameWidget != 0) {
-                frameWidget->setColour(&gPopupBlack);
+                frameWidget->setColour(gPopupBlack);
             }
         }
         {
             cUIThing* frameWidget = mpPostText;
             if (frameWidget != 0) {
-                frameWidget->setColour(&gPopupBlack);
+                frameWidget->setColour(gPopupBlack);
             }
         }
         {
             cUIThing* frameWidget = mpTitleText;
             if (frameWidget != 0) {
-                frameWidget->setColour(&gPopupBlack);
+                frameWidget->setColour(gPopupBlack);
             }
         }
         {
             cUIThing* frameWidget = mpEnterBox;
             if (frameWidget != 0) {
-                frameWidget->setColour(&gPopupBlack);
+                frameWidget->setColour(gPopupBlack);
             }
         }
         mtHighlightedColor = gPopupWhite;
@@ -554,25 +554,25 @@ void cScreenPopup::setupBackgroundType()
         {
             cUIThing* frameWidget = mpMessageText;
             if (frameWidget != 0) {
-                frameWidget->setColour(&gPopupBlack);
+                frameWidget->setColour(gPopupBlack);
             }
         }
         {
             cUIThing* frameWidget = mpPostText;
             if (frameWidget != 0) {
-                frameWidget->setColour(&gPopupBlack);
+                frameWidget->setColour(gPopupBlack);
             }
         }
         {
             cUIThing* frameWidget = mpTitleText;
             if (frameWidget != 0) {
-                frameWidget->setColour(&gPopupBlack);
+                frameWidget->setColour(gPopupBlack);
             }
         }
         {
             cUIThing* frameWidget = mpEnterBox;
             if (frameWidget != 0) {
-                frameWidget->setColour(&gPopupBlack);
+                frameWidget->setColour(gPopupBlack);
             }
         }
         mtHighlightedColor = gPopupWhite;
@@ -591,25 +591,25 @@ void cScreenPopup::setupBackgroundType()
         {
             cUIThing* frameWidget = mpMessageText;
             if (frameWidget != 0) {
-                frameWidget->setColour(&gPopupWhite);
+                frameWidget->setColour(gPopupWhite);
             }
         }
         {
             cUIThing* frameWidget = mpPostText;
             if (frameWidget != 0) {
-                frameWidget->setColour(&gPopupWhite);
+                frameWidget->setColour(gPopupWhite);
             }
         }
         {
             cUIThing* frameWidget = mpTitleText;
             if (frameWidget != 0) {
-                frameWidget->setColour(&gPopupWhite);
+                frameWidget->setColour(gPopupWhite);
             }
         }
         {
             cUIThing* frameWidget = mpEnterBox;
             if (frameWidget != 0) {
-                frameWidget->setColour(&gPopupWhite);
+                frameWidget->setColour(gPopupWhite);
             }
         }
         mtHighlightedColor = gPopupBlue;
@@ -2554,7 +2554,7 @@ extern "C" char* cList_getByIndex(void* list, int idx);
 
 static inline void SetColour1CA180(cUIThing* obj, void* colour)
 {
-    obj->setColour((const tARGB*)colour);
+    obj->setColour(*(const tARGB*)colour);
 }
 
 /**
@@ -4396,10 +4396,6 @@ int cKeyboardPopup_allowSelection_out(void* self, int idx, int* out) __asm__("cK
 // cUIStateStack_pop returns its last list node in $v0; the unit declares it void.
 void* cUIStateStack_pop_r(void* self, int a1) __asm__("cUIStateStack_pop");
 
-struct sColor_C1E0 {
-    float r, g, b, a;
-    sColor_C1E0(float ar, float ag, float ab, float aa) : r(ar), g(ag), b(ab), a(aa) {}
-};
 
 /**
  * Presses the keyboard's selected key: edits the text or runs the key's action, then redraws.
@@ -4543,7 +4539,7 @@ void cKeyboardPopup::pressKey(int flag)
         cUIThing* keyObj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(name));
         if (keyObj != 0) {
             // PORT: takes the address of a temporary (accepted by g++ 2.95); use a named local elsewhere.
-            keyObj->setColour((const tARGB*)&sColor_C1E0(0.3f, 0, 0, 0));
+            keyObj->setColour(tARGB(0.3f, 0.0f, 0.0f, 0.0f));
         }
     }
 }
@@ -5338,9 +5334,9 @@ void cKeyboardPopup::redrawScreen()
             if (text != 0) {
                 cUIText_setAsciiString(text, ch);
                 if (allowSelection(i, 0) == 0) {
-                    text->setColour((const tARGB*)gtStaticColor);
+                    text->setColour(*(const tARGB*)gtStaticColor);
                 } else {
-                    text->setColour((const tARGB*)gtNotStatic);
+                    text->setColour(*(const tARGB*)gtNotStatic);
                 }
             }
         }
@@ -5355,7 +5351,7 @@ void cKeyboardPopup::redrawScreen()
                 }
             } else {
                 {
-                    uiObj->setColour((const tARGB*)gtNonSelectedKey);
+                    uiObj->setColour(*(const tARGB*)gtNonSelectedKey);
                 }
                 {
                     uiObj->setVisible(1);
@@ -5366,7 +5362,7 @@ void cKeyboardPopup::redrawScreen()
     getObjName(miCurrentKey, name, 1);
     cUIThing* uiObj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(name));
     if (uiObj != 0) {
-        uiObj->setColour((const tARGB*)gtSelectedKey);
+        uiObj->setColour(*(const tARGB*)gtSelectedKey);
     }
 }
 #endif
@@ -5390,7 +5386,7 @@ extern char str_kT_POPUPKeyboardESC[];
 
 static inline void SetColor_1CD9B8(cUIText* text, void* col)
 {
-    text->setColour((const tARGB*)col);
+    text->setColour(*(const tARGB*)col);
 }
 
 static inline void SetVisible_1CD9B8(cUIText* text, int on)
@@ -5501,18 +5497,6 @@ extern char str_kT_HELPKeyboardShift[];
 extern char str_kT_HELPKeyboardSelectCharacter[];
 extern char str_kT_HELPKeyboardCancel[];
 
-// A tARGB built from its four components (A, R, G, B). ptr() hands a temporary one to setColour (EA's takes the
-// colour by reference: On Tour cUIThing::setColour(const tARGB&)).
-struct tARGBInit : tARGB {
-    tARGBInit(float a, float r, float g, float b)
-    {
-        A = a;
-        R = r;
-        G = g;
-        B = b;
-    }
-    const tARGB* ptr() const { return this; }
-};
 extern cUISoundInterface gUISoundNull;
 
 typedef int (*FnIK1CDB98)(void*);
@@ -5552,7 +5536,7 @@ bool cKeyboardPopup::onInputBegin(cUIInput* ev)
         {
             cUIThing* textObj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(name));
             if (textObj != 0) {
-                textObj->setColour(tARGBInit(0.3f, 0.0f, 0.0f, 0.0f).ptr());
+                textObj->setColour(tARGB(0.3f, 0.0f, 0.0f, 0.0f));
             }
         }
         if (InputK1CDB98(((char*)ev), 19)) {
@@ -5680,7 +5664,7 @@ bool cKeyboardPopup::onInputBegin(cUIInput* ev)
         {
             cUIThing* textObj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(name));
             if (textObj != 0) {
-                textObj->setColour(tARGBInit(1.0f, 0.0f, 0.0f, 0.0f).ptr());
+                textObj->setColour(tARGB(1.0f, 0.0f, 0.0f, 0.0f));
             }
         }
         cUISoundInterface* snd = mpEngine->mpSound;

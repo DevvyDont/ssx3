@@ -182,7 +182,7 @@ struct cFEStateNet : public cUIState {
     void onMessengerPopupEvent(cUIState* popup, int event) __asm__("cFEStateNet_onMessengerPopupEvent");
     void onNestedChallengePopupEvent(cUIState* popup, unsigned int kind)
         __asm__("cFEStateNet_onNestedChallengePopupEvent");
-    void handleDefaultPopupEvent(int id, int event) __asm__("cFEStateNet_handleDefaultPopupEvent");
+    void handleDefaultPopupEvent(cUIState* popup, int event) __asm__("cFEStateNet_handleDefaultPopupEvent");
     void onAccountMemPopupEvent(cUIState* popup, int event) __asm__("cFEStateNet_onAccountMemPopupEvent");
     void onKeyboardPopupEvent(cUIState* popup, int event) __asm__("cFEStateNet_onKeyboardPopupEvent");
     void onChallengeLostPopupEvent(cUIState* popup, int event) __asm__("cFEStateNet_onChallengeLostPopupEvent");
@@ -199,7 +199,7 @@ struct cFEStateNet : public cUIState {
     void showPopup(cScreenPopup* popup) __asm__("cFEStateNet_showPopup");
     void* createPopup() __asm__("cFEStateNet_createPopup");
     void buildErrorPopup(void** popup, void* owner, online_ErrorEvent* data) __asm__("cFEStateNet_buildErrorPopup");
-    int getNetErrorText(online_NetErrorEvent* msg) __asm__("cFEStateNet_getNetErrorText");
+    unsigned short* getNetErrorText(online_NetErrorEvent* msg) __asm__("cFEStateNet_getNetErrorText");
     void showWaitPlayerPopup() __asm__("cFEStateNet_showWaitPlayerPopup");
     void showChallengeErrorPopup(int err) __asm__("cFEStateNet_showChallengeErrorPopup");
     void showChallengeLostPopup(int err) __asm__("cFEStateNet_showChallengeLostPopup");

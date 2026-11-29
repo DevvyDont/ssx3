@@ -409,73 +409,68 @@ INCLUDE_ASM("ui/uivector", __sti__all_in_one_ui_cpp);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 inline void* operator new(unsigned int, void* p) { return p; }
 
-struct sColor_3A3F48 {
-    float r, g, b, a;
-    sColor_3A3F48(float ar, float ag, float ab, float aa) : r(ar), g(ag), b(ab), a(aa) {}
-};
-
 void* cUISoundInterface_cUISoundInterface(void* self);
 extern void* cUISoundInterface_vtbl[];
 extern void* gUISoundNull;
 
 extern t2Vector D_004A5A60;
 
-extern sColor_3A3F48 D_005083D0;
-extern sColor_3A3F48 D_005083E0;
-extern sColor_3A3F48 D_005083F0;
-extern sColor_3A3F48 D_00508400;
-extern sColor_3A3F48 D_00508410;
-extern sColor_3A3F48 D_00508420;
-extern sColor_3A3F48 D_00508430;
-extern sColor_3A3F48 D_00508440;
-extern sColor_3A3F48 D_00508450;
-extern sColor_3A3F48 D_00508460;
-extern sColor_3A3F48 D_00508470;
-extern sColor_3A3F48 D_00508480;
-extern sColor_3A3F48 D_00508490;
-extern sColor_3A3F48 D_005084A0;
-extern sColor_3A3F48 D_005084B0;
-extern sColor_3A3F48 D_005084C0;
-extern sColor_3A3F48 D_005084D0;
-extern sColor_3A3F48 D_005084E0;
-extern sColor_3A3F48 D_005084F0;
-extern sColor_3A3F48 D_00508500;
-extern sColor_3A3F48 D_00508510;
-extern sColor_3A3F48 D_00508520;
-extern sColor_3A3F48 D_00508530;
-extern sColor_3A3F48 D_00508540;
-extern sColor_3A3F48 D_00508550;
-extern sColor_3A3F48 D_00508560;
-extern sColor_3A3F48 D_00508570;
-extern sColor_3A3F48 D_00508580;
-extern sColor_3A3F48 D_00508590;
-extern sColor_3A3F48 D_005085A0;
-extern sColor_3A3F48 D_005085B0;
-extern sColor_3A3F48 D_005085C0;
-extern sColor_3A3F48 D_005085D0;
-extern sColor_3A3F48 D_005085E0;
-extern sColor_3A3F48 D_005085F0;
-extern sColor_3A3F48 D_00508600;
-extern sColor_3A3F48 D_00508610;
-extern sColor_3A3F48 D_00508620;
-extern sColor_3A3F48 D_00508630;
-extern sColor_3A3F48 D_00508640;
-extern sColor_3A3F48 D_00508650;
-extern sColor_3A3F48 D_00508660;
-extern sColor_3A3F48 D_00508670;
-extern sColor_3A3F48 D_00508680;
-extern sColor_3A3F48 D_00508690;
-extern sColor_3A3F48 D_005086A0;
-extern sColor_3A3F48 D_005086B0;
-extern sColor_3A3F48 D_005086C0;
-extern sColor_3A3F48 D_005086D0;
-extern sColor_3A3F48 D_005086E0;
-extern sColor_3A3F48 D_005086F0;
-extern sColor_3A3F48 D_00508700;
-extern sColor_3A3F48 D_00508710;
-extern sColor_3A3F48 D_00508720;
-extern sColor_3A3F48 D_00508730;
-extern sColor_3A3F48 D_00508740;
+extern tARGB D_005083D0;
+extern tARGB D_005083E0;
+extern tARGB D_005083F0;
+extern tARGB D_00508400;
+extern tARGB D_00508410;
+extern tARGB D_00508420;
+extern tARGB D_00508430;
+extern tARGB D_00508440;
+extern tARGB D_00508450;
+extern tARGB D_00508460;
+extern tARGB D_00508470;
+extern tARGB D_00508480;
+extern tARGB D_00508490;
+extern tARGB D_005084A0;
+extern tARGB D_005084B0;
+extern tARGB D_005084C0;
+extern tARGB D_005084D0;
+extern tARGB D_005084E0;
+extern tARGB D_005084F0;
+extern tARGB D_00508500;
+extern tARGB D_00508510;
+extern tARGB D_00508520;
+extern tARGB D_00508530;
+extern tARGB D_00508540;
+extern tARGB D_00508550;
+extern tARGB D_00508560;
+extern tARGB D_00508570;
+extern tARGB D_00508580;
+extern tARGB D_00508590;
+extern tARGB D_005085A0;
+extern tARGB D_005085B0;
+extern tARGB D_005085C0;
+extern tARGB D_005085D0;
+extern tARGB D_005085E0;
+extern tARGB D_005085F0;
+extern tARGB D_00508600;
+extern tARGB D_00508610;
+extern tARGB D_00508620;
+extern tARGB D_00508630;
+extern tARGB D_00508640;
+extern tARGB D_00508650;
+extern tARGB D_00508660;
+extern tARGB D_00508670;
+extern tARGB D_00508680;
+extern tARGB D_00508690;
+extern tARGB D_005086A0;
+extern tARGB D_005086B0;
+extern tARGB D_005086C0;
+extern tARGB D_005086D0;
+extern tARGB D_005086E0;
+extern tARGB D_005086F0;
+extern tARGB D_00508700;
+extern tARGB D_00508710;
+extern tARGB D_00508720;
+extern tARGB D_00508730;
+extern tARGB D_00508740;
 
 // The unit declares __sti__all_in_one_ui_cpp later as returning void*; bind this body by asm label.
 extern "C" void __sti__all_in_one_ui_cpp_impl(int initialize, int priority) __asm__("__sti__all_in_one_ui_cpp");
@@ -483,11 +478,12 @@ extern "C" void __sti__all_in_one_ui_cpp_impl(int initialize, int priority) __as
 /**
  * Constructs or tears down the UI module's static objects (g++'s static initialisation and destruction routine).
  *
- * Only when @p priority is 0xFFFF: with @p initialize set it constructs 59 colour constants (D_005083D0 .. D_00508740,
- * each four floats, many 1/1/1/1 or 1/0/0/0), constructs the null UI sound interface gUISoundNull with cUISoundInterface_cUISoundInterface
- * and sets D_004A5A60, the default text shadow offset that uitext copies into each font, to (2, 2). With @p initialize
- * clear it only puts the base sound-interface vtable cUISoundInterface_vtbl back into gUISoundNull (its destructor). The static
- * initialiser func_003A6648 calls it with (1, 0xFFFF), the static destructor func_003A6668 with (0, 0xFFFF).
+ * Only when @p priority is 0xFFFF: with @p initialize set it constructs 59 tARGB colour constants (D_005083D0 ..
+ * D_00508740, A/R/G/B, many 1/1/1/1 or 1/0/0/0), constructs the null UI sound interface gUISoundNull with
+ * cUISoundInterface_cUISoundInterface and sets D_004A5A60, the default text shadow offset that uitext copies into each
+ * font, to (2, 2). With @p initialize clear it only puts the base sound-interface vtable cUISoundInterface_vtbl back
+ * into gUISoundNull (its destructor). The static initialiser func_003A6648 calls it with (1, 0xFFFF), the static
+ * destructor func_003A6668 with (0, 0xFFFF).
  *
  * @param initialize  non-zero to construct, zero to destroy
  * @param priority  the init priority; only DEFAULT_INIT_PRIORITY does anything
@@ -496,62 +492,62 @@ extern "C" void __sti__all_in_one_ui_cpp_impl(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY) {
         if (initialize != 0) {
-        new (&D_005083D0) sColor_3A3F48(1.0f, 1.0f, 1.0f, 0.5f);
-        new (&D_005083E0) sColor_3A3F48(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
-        new (&D_005083F0) sColor_3A3F48(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
-        new (&D_00508400) sColor_3A3F48(0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
-        new (&D_00508410) sColor_3A3F48(0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
-        new (&D_00508420) sColor_3A3F48(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
-        new (&D_00508430) sColor_3A3F48(0.4411740005016327f, 0.41388601064682007f, 0.3211260139942169f, 0.4398239850997925f);
-        new (&D_00508440) sColor_3A3F48(0.500997006893158f, 0.24849599599838257f, 1.0f, 1.0f);
-        new (&D_00508450) sColor_3A3F48(0.27687299251556396f, 0.6395620107650757f, 0.13423900306224823f, 0.0f);
-        new (&D_00508460) sColor_3A3F48(0.8936439752578735f, 0.5263469815254211f, 0.5051450133323669f, 0.8687300086021423f);
-        new (&D_00508470) sColor_3A3F48(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_00508480) sColor_3A3F48(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_00508490) sColor_3A3F48(1.0f, 0.550000011920929f, 0.5350000262260437f, 0.550000011920929f);
-        new (&D_005084A0) sColor_3A3F48(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_005084B0) sColor_3A3F48(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_005084C0) sColor_3A3F48(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_005084D0) sColor_3A3F48(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_005084E0) sColor_3A3F48(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_005084F0) sColor_3A3F48(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_00508500) sColor_3A3F48(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_00508510) sColor_3A3F48(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_00508520) sColor_3A3F48(1.0f, 0.7828119993209839f, 0.06171900033950806f, 0.03984399884939194f);
-        new (&D_00508530) sColor_3A3F48(1.0f, 1.0f, 0.7988259792327881f, 0.0f);
-        new (&D_00508540) sColor_3A3F48(0.9886710047721863f, 0.9230499863624573f, 0.34311699867248535f, 0.0f);
-        new (&D_00508550) sColor_3A3F48(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_00508560) sColor_3A3F48(1.0f, 1.0f, 0.7976430058479309f, 0.0f);
-        new (&D_00508570) sColor_3A3F48(1.0f, 0.9222670197486877f, 0.34179699420928955f, 0.0f);
-        new (&D_00508580) sColor_3A3F48(1.0f, 0.7847639918327332f, 0.06054700165987015f, 0.04062499850988388f);
-        new (&D_00508590) sColor_3A3F48(1.0f, 0.800000011920929f, 0.44999998807907104f, 1.0f);
-        new (&D_005085A0) sColor_3A3F48(1.0f, 0.3281260132789612f, 1.0f, 0.3539060056209564f);
-        new (&D_005085B0) sColor_3A3F48(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_005085C0) sColor_3A3F48(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_005085D0) sColor_3A3F48(1.0f, 0.8613290190696716f, 0.38124799728393555f, 0.0f);
-        new (&D_005085E0) sColor_3A3F48(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_005085F0) sColor_3A3F48(1.0f, 0.3244380056858063f, 1.0f, 0.0f);
-        new (&D_00508600) sColor_3A3F48(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_00508610) sColor_3A3F48(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_00508620) sColor_3A3F48(0.7007060050964355f, 0.0f, 0.0f, 0.0f);
-        new (&D_00508630) sColor_3A3F48(1.0f, 0.7828530073165894f, 0.06140600144863129f, 0.04146299883723259f);
-        new (&D_00508640) sColor_3A3F48(1.0f, 0.32487601041793823f, 1.0f, 0.35280099511146545f);
-        new (&D_00508650) sColor_3A3F48(1.0f, 1.0f, 0.7977359890937805f, 0.0f);
-        new (&D_00508660) sColor_3A3F48(1.0f, 0.4937489926815033f, 1.0f, 0.49179700016975403f);
-        new (&D_00508670) sColor_3A3F48(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_00508680) sColor_3A3F48(1.0f, 0.800000011920929f, 1.0f, 0.800000011920929f);
-        new (&D_00508690) sColor_3A3F48(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_005086A0) sColor_3A3F48(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_005086B0) sColor_3A3F48(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_005086C0) sColor_3A3F48(1.0f, 0.3273420035839081f, 1.0f, 0.35390499234199524f);
-        new (&D_005086D0) sColor_3A3F48(1.0f, 1.0f, 0.061000000685453415f, 0.039000000804662704f);
-        new (&D_005086E0) sColor_3A3F48(1.0f, 1.0f, 0.7999979853630066f, 0.0f);
-        new (&D_005086F0) sColor_3A3F48(1.0f, 0.9589840173721313f, 0.6143789887428284f, 0.0f);
-        new (&D_00508700) sColor_3A3F48(1.0f, 0.9285150170326233f, 0.3399839997291565f, 0.0f);
-        new (&D_00508710) sColor_3A3F48(1.0f, 0.8738250136375427f, 0.24931700527668f, 0.017578000202775f);
-        new (&D_00508720) sColor_3A3F48(1.0f, 0.7843739986419678f, 0.06132800132036209f, 0.03945299983024597f);
-        new (&D_00508730) sColor_3A3F48(1.0f, 0.0f, 1.0f, 0.0f);
-        new (&D_00508740) sColor_3A3F48(1.0f, 1.0f, 0.0f, 0.0f);
+        new (&D_005083D0) tARGB(1.0f, 1.0f, 1.0f, 0.5f);
+        new (&D_005083E0) tARGB(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
+        new (&D_005083F0) tARGB(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
+        new (&D_00508400) tARGB(0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
+        new (&D_00508410) tARGB(0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
+        new (&D_00508420) tARGB(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
+        new (&D_00508430) tARGB(0.4411740005016327f, 0.41388601064682007f, 0.3211260139942169f, 0.4398239850997925f);
+        new (&D_00508440) tARGB(0.500997006893158f, 0.24849599599838257f, 1.0f, 1.0f);
+        new (&D_00508450) tARGB(0.27687299251556396f, 0.6395620107650757f, 0.13423900306224823f, 0.0f);
+        new (&D_00508460) tARGB(0.8936439752578735f, 0.5263469815254211f, 0.5051450133323669f, 0.8687300086021423f);
+        new (&D_00508470) tARGB(1.0f, 1.0f, 1.0f, 1.0f);
+        new (&D_00508480) tARGB(1.0f, 0.0f, 0.0f, 0.0f);
+        new (&D_00508490) tARGB(1.0f, 0.550000011920929f, 0.5350000262260437f, 0.550000011920929f);
+        new (&D_005084A0) tARGB(1.0f, 1.0f, 1.0f, 1.0f);
+        new (&D_005084B0) tARGB(1.0f, 1.0f, 1.0f, 1.0f);
+        new (&D_005084C0) tARGB(1.0f, 0.0f, 0.0f, 0.0f);
+        new (&D_005084D0) tARGB(1.0f, 0.0f, 0.0f, 0.0f);
+        new (&D_005084E0) tARGB(1.0f, 1.0f, 1.0f, 1.0f);
+        new (&D_005084F0) tARGB(1.0f, 0.5f, 1.0f, 0.5f);
+        new (&D_00508500) tARGB(1.0f, 0.5f, 1.0f, 0.5f);
+        new (&D_00508510) tARGB(1.0f, 0.5f, 1.0f, 0.5f);
+        new (&D_00508520) tARGB(1.0f, 0.7828119993209839f, 0.06171900033950806f, 0.03984399884939194f);
+        new (&D_00508530) tARGB(1.0f, 1.0f, 0.7988259792327881f, 0.0f);
+        new (&D_00508540) tARGB(0.9886710047721863f, 0.9230499863624573f, 0.34311699867248535f, 0.0f);
+        new (&D_00508550) tARGB(1.0f, 1.0f, 1.0f, 1.0f);
+        new (&D_00508560) tARGB(1.0f, 1.0f, 0.7976430058479309f, 0.0f);
+        new (&D_00508570) tARGB(1.0f, 0.9222670197486877f, 0.34179699420928955f, 0.0f);
+        new (&D_00508580) tARGB(1.0f, 0.7847639918327332f, 0.06054700165987015f, 0.04062499850988388f);
+        new (&D_00508590) tARGB(1.0f, 0.800000011920929f, 0.44999998807907104f, 1.0f);
+        new (&D_005085A0) tARGB(1.0f, 0.3281260132789612f, 1.0f, 0.3539060056209564f);
+        new (&D_005085B0) tARGB(1.0f, 1.0f, 1.0f, 1.0f);
+        new (&D_005085C0) tARGB(1.0f, 1.0f, 1.0f, 1.0f);
+        new (&D_005085D0) tARGB(1.0f, 0.8613290190696716f, 0.38124799728393555f, 0.0f);
+        new (&D_005085E0) tARGB(1.0f, 1.0f, 1.0f, 1.0f);
+        new (&D_005085F0) tARGB(1.0f, 0.3244380056858063f, 1.0f, 0.0f);
+        new (&D_00508600) tARGB(1.0f, 1.0f, 1.0f, 1.0f);
+        new (&D_00508610) tARGB(1.0f, 1.0f, 0.0f, 0.0f);
+        new (&D_00508620) tARGB(0.7007060050964355f, 0.0f, 0.0f, 0.0f);
+        new (&D_00508630) tARGB(1.0f, 0.7828530073165894f, 0.06140600144863129f, 0.04146299883723259f);
+        new (&D_00508640) tARGB(1.0f, 0.32487601041793823f, 1.0f, 0.35280099511146545f);
+        new (&D_00508650) tARGB(1.0f, 1.0f, 0.7977359890937805f, 0.0f);
+        new (&D_00508660) tARGB(1.0f, 0.4937489926815033f, 1.0f, 0.49179700016975403f);
+        new (&D_00508670) tARGB(1.0f, 1.0f, 1.0f, 1.0f);
+        new (&D_00508680) tARGB(1.0f, 0.800000011920929f, 1.0f, 0.800000011920929f);
+        new (&D_00508690) tARGB(1.0f, 1.0f, 0.0f, 0.0f);
+        new (&D_005086A0) tARGB(1.0f, 1.0f, 0.0f, 0.0f);
+        new (&D_005086B0) tARGB(1.0f, 1.0f, 0.0f, 0.0f);
+        new (&D_005086C0) tARGB(1.0f, 0.3273420035839081f, 1.0f, 0.35390499234199524f);
+        new (&D_005086D0) tARGB(1.0f, 1.0f, 0.061000000685453415f, 0.039000000804662704f);
+        new (&D_005086E0) tARGB(1.0f, 1.0f, 0.7999979853630066f, 0.0f);
+        new (&D_005086F0) tARGB(1.0f, 0.9589840173721313f, 0.6143789887428284f, 0.0f);
+        new (&D_00508700) tARGB(1.0f, 0.9285150170326233f, 0.3399839997291565f, 0.0f);
+        new (&D_00508710) tARGB(1.0f, 0.8738250136375427f, 0.24931700527668f, 0.017578000202775f);
+        new (&D_00508720) tARGB(1.0f, 0.7843739986419678f, 0.06132800132036209f, 0.03945299983024597f);
+        new (&D_00508730) tARGB(1.0f, 0.0f, 1.0f, 0.0f);
+        new (&D_00508740) tARGB(1.0f, 1.0f, 0.0f, 0.0f);
             cUISoundInterface_cUISoundInterface(&gUISoundNull);
             new (&D_004A5A60) t2Vector(2.0f, 2.0f);
         } else {
@@ -1097,9 +1093,9 @@ INCLUDE_ASM("ui/uivector", cUIThing_setColour);
  *
  * @param in  colour to copy
  */
-void cUIThing::setColour(const tARGB*in)
+void cUIThing::setColour(const tARGB& in)
 {
-    *(&mColour) = *in;
+    mColour = in;
 }
 #endif
 
@@ -1638,9 +1634,9 @@ INCLUDE_ASM("ui/uivector", cUIIcon_isTiled);
  *
  * @return 1 when tiled, else 0
  */
-int cUIIcon::isTiled()
+bool cUIIcon::isTiled()
 {
-    return (*(int*)&mAttrIcon) & 1;
+    return mAttrIcon.mIconTiled;
 }
 #endif
 //100%
@@ -1653,7 +1649,7 @@ INCLUDE_ASM("ui/uivector", cUIIcon_setTiled);
  */
 void cUIIcon::setTiled(int tiled)
 {
-    *(int*)&mAttrIcon = (int) (((*(int*)&mAttrIcon) & ~1) | (tiled != 0));
+    mAttrIcon.mIconTiled = tiled != 0;
 }
 #endif
 //100%
@@ -1664,9 +1660,9 @@ INCLUDE_ASM("ui/uivector", cUIIcon_isIconFlip);
  *
  * @return 1 when flipped, else 0
  */
-int cUIIcon::isIconFlip()
+bool cUIIcon::isIconFlip()
 {
-    return ((int) (*(int*)&mAttrIcon) >> 1) & 1;
+    return mAttrIcon.mIconFlip;
 }
 #endif
 //100%
@@ -1679,7 +1675,7 @@ INCLUDE_ASM("ui/uivector", cUIIcon_setIconFlip);
  */
 void cUIIcon::setIconFlip(int enable)
 {
-    ((sUIVectorFlags*)&mAttrIcon)->bit1 = enable;
+    mAttrIcon.mIconFlip = enable != 0;
 }
 #endif
 //100%
@@ -1693,17 +1689,12 @@ INCLUDE_ASM("ui/uivector", cUIIcon_isIconRotate);
  */
 bool cUIIcon::isIconRotate()
 {
-    return ((*(int*)&mAttrIcon) & 0xC) != 0;
+    return mAttrIcon.mIconRotate != 0;
 }
 #endif
 //100%
 INCLUDE_ASM("ui/uivector", cUIIcon_setIconRotate);
 #ifdef SKIP_ASM
-struct sUIVectorFlagsB {
-    bool bit0 : 1;
-    bool bit1 : 1;
-    bool bits23 : 2;
-};
 /**
  * Sets the icon's rotate field (mAttrIcon bits 2-3, mIconRotate) to 1 when @p enable is non-zero, else to 0 (the field
  * is written through a bool bitfield, so the value 2 is never stored).
@@ -1712,7 +1703,7 @@ struct sUIVectorFlagsB {
  */
 void cUIIcon::setIconRotate(int enable)
 {
-    ((sUIVectorFlagsB*)&mAttrIcon)->bits23 = enable;
+    mAttrIcon.mIconRotate = enable != 0;
 }
 #endif
 //100%
@@ -2109,9 +2100,9 @@ INCLUDE_ASM("ui/uivector", cUIMenu_isFlipInput);
  *
  * @return 1 when input is flipped, else 0
  */
-int cUIMenu::isFlipInput()
+bool cUIMenu::isFlipInput()
 {
-    return ((int) (*(int*)&mAttrMenu) >> 1) & 1;
+    return mAttrMenu.mFlipInput;
 }
 #endif
 //100%
@@ -2124,7 +2115,7 @@ INCLUDE_ASM("ui/uivector", cUIMenu_setFlipInput);
  */
 void cUIMenu::setFlipInput(int enable)
 {
-    ((sUIVectorFlags*)&mAttrMenu)->bit1 = enable;
+    mAttrMenu.mFlipInput = enable != 0;
 }
 #endif
 //100%
@@ -2136,9 +2127,9 @@ INCLUDE_ASM("ui/uivector", cUIMenu_isDisableDirSound);
  *
  * @return 1 when the direction sound is off, else 0
  */
-int cUIMenu::isDisableDirSound()
+bool cUIMenu::isDisableDirSound()
 {
-    return ((int) (*(int*)&mAttrMenu) >> 3) & 1;
+    return mAttrMenu.mDisableDirSound;
 }
 #endif
 //100%
@@ -2151,7 +2142,7 @@ INCLUDE_ASM("ui/uivector", cUIMenu_setDisableDirSound);
  */
 void cUIMenu::setDisableDirSound(int enable)
 {
-    ((sUIVectorFlags*)&mAttrMenu)->bit3 = enable;
+    mAttrMenu.mDisableDirSound = enable != 0;
 }
 #endif
 //100%
@@ -2163,9 +2154,9 @@ INCLUDE_ASM("ui/uivector", cUIMenu_isCreateThead);
  *
  * @return 1 when set, else 0
  */
-int cUIMenu::isCreateThead()
+bool cUIMenu::isCreateThead()
 {
-    return (*(int*)&mAttrMenu) & 1;
+    return mAttrMenu.mCreateThread;
 }
 #endif
 //100%
@@ -2178,7 +2169,7 @@ INCLUDE_ASM("ui/uivector", cUIMenu_setCreateThread);
  */
 void cUIMenu::setCreateThread(int createThread)
 {
-    *(int*)&mAttrMenu = (int) (((*(int*)&mAttrMenu) & ~1) | (createThread != 0));
+    mAttrMenu.mCreateThread = createThread != 0;
 }
 #endif
 //100%
@@ -2506,7 +2497,7 @@ INCLUDE_ASM("ui/uivector", cUIListBox_setFontIndex);
  */
 void cUIListBox::setFontIndex(int font)
 {
-    *(int*)&mAttrListBox = (int) (((*(int*)&mAttrListBox) & ~3) | (font & 3));
+    mAttrListBox.mFont = font;
 }
 #endif
 //100%
@@ -2517,9 +2508,9 @@ INCLUDE_ASM("ui/uivector", cUIListBox_hasShadow);
  *
  * @return 1 when shadowed, else 0
  */
-int cUIListBox::hasShadow()
+bool cUIListBox::hasShadow()
 {
-    return ((int) (*(int*)&mAttrListBox) >> 2) & 1;
+    return mAttrListBox.mShadow;
 }
 #endif
 
@@ -2533,7 +2524,7 @@ INCLUDE_ASM("ui/uivector", cUIListBox_setShadow);
  */
 void cUIListBox::setShadow(int enable)
 {
-    ((sUIVectorFlags*)&mAttrListBox)->bit2 = enable;
+    mAttrListBox.mShadow = enable != 0;
 }
 #endif
 
@@ -2545,9 +2536,9 @@ INCLUDE_ASM("ui/uivector", cUIListBox_getUseStaticColour);
  *
  * @return 1 when set, else 0
  */
-int cUIListBox::getUseStaticColour()
+bool cUIListBox::getUseStaticColour()
 {
-    return ((int) (*(int*)&mAttrListBox) >> 5) & 1;
+    return mAttrListBox.mStaticColour;
 }
 #endif
 
@@ -2561,7 +2552,7 @@ INCLUDE_ASM("ui/uivector", cUIListBox_setUseStaticColour);
  */
 void cUIListBox::setUseStaticColour(int enable)
 {
-    ((sUIVectorFlags*)&mAttrListBox)->bit5 = enable;
+    mAttrListBox.mStaticColour = enable != 0;
 }
 #endif
 
@@ -4327,7 +4318,7 @@ INCLUDE_ASM("ui/uivector", cUITextScroll_setFontIndex);
  */
 void cUITextScroll::setFontIndex(int font)
 {
-    *(int*)&mAttrTextScroll = (int) (((*(int*)&mAttrTextScroll) & ~6) | ((font & 3) * 2));
+    mAttrTextScroll.mFont = font;
 }
 #endif
 //100%
@@ -4338,9 +4329,9 @@ INCLUDE_ASM("ui/uivector", cUITextScroll_hasShadow);
  *
  * @return 1 when shadowed, else 0
  */
-int cUITextScroll::hasShadow()
+bool cUITextScroll::hasShadow()
 {
-    return ((int) (*(int*)&mAttrTextScroll) >> 3) & 1;
+    return mAttrTextScroll.mShadow;
 }
 #endif
 //100%
@@ -4351,9 +4342,9 @@ INCLUDE_ASM("ui/uivector", cUITextScroll_isUnicode);
  *
  * @return 1 for Unicode, else 0
  */
-int cUITextScroll::isUnicode()
+bool cUITextScroll::isUnicode()
 {
-    return ((int) (*(int*)&mAttrTextScroll) >> 4) & 1;
+    return mAttrTextScroll.mUnicode;
 }
 #endif
 
@@ -4367,7 +4358,7 @@ INCLUDE_ASM("ui/uivector", cUITextScroll_setShadow);
  */
 void cUITextScroll::setShadow(int enable)
 {
-    ((sUIVectorFlags*)&mAttrTextScroll)->bit3 = enable;
+    mAttrTextScroll.mShadow = enable != 0;
 }
 #endif
 
@@ -4381,7 +4372,7 @@ INCLUDE_ASM("ui/uivector", cUITextScroll_setUnicode);
  */
 void cUITextScroll::setUnicode(int enable)
 {
-    ((sUIVectorFlags*)&mAttrTextScroll)->bit4 = enable;
+    mAttrTextScroll.mUnicode = enable != 0;
 }
 #endif
 
@@ -4482,7 +4473,7 @@ INCLUDE_ASM("ui/uivector", cUITextScroll_setChatWindowMode);
  */
 void cUITextScroll::setChatWindowMode()
 {
-    *(int*)&mAttrTextScroll = (int) ((*(int*)&mAttrTextScroll) | 1);
+    mAttrTextScroll.mMode = 1;
 }
 #endif
 //100%
@@ -4493,9 +4484,9 @@ INCLUDE_ASM("ui/uivector", cUITextScroll_isChatWindowMode);
  *
  * @return 1 in chat-window mode, else 0
  */
-int cUITextScroll::isChatWindowMode()
+bool cUITextScroll::isChatWindowMode()
 {
-    return (*(int*)&mAttrTextScroll) & 1;
+    return mAttrTextScroll.mMode;
 }
 #endif
 //100%

@@ -123,6 +123,8 @@ struct cFEStateLobbyMenu : public cFEStateNet {
     void fillHelpPopup(cFEStateNetHelpPopup* popup) __asm__("cFEStateLobbyMenu_fillHelpPopup");
     void hideChannelArrows() __asm__("cFEStateLobbyMenu_hideChannelArrows");
     void rebuildChannelLists() __asm__("cFEStateLobbyMenu_rebuildChannelLists");
+    void showChannelArrow(cUIThing* pair) __asm__("cFEStateLobbyMenu_showChannelArrow");
+    void restoreChannelSelections() __asm__("cFEStateLobbyMenu_restoreChannelSelections");
     void redrawPlayerList() __asm__("cFEStateLobbyMenu_redrawPlayerList");
     void fillPlayerRows(int page) __asm__("cFEStateLobbyMenu_fillPlayerRows");
     void updatePlayerScrollArrows() __asm__("cFEStateLobbyMenu_updatePlayerScrollArrows");
