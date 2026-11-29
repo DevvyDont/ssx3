@@ -7,7 +7,7 @@
 // over 100 retail functions read. The cWorld itself only owns three sub-objects; the streaming lives in cWorldCache
 // (world/worldcache.h). No vtable, no base class. EA's source: d:/ssx/code/source/world/world.cpp (preview assert
 // strings). Methods (world/world, 0x003A6688-0x003A6D50; names from On Tour's cWorld methods):
-//   cWorld_cWorld, cWorld__cWorld, cWorld_init, cWorld_resetMap, cWorld_update, cWorld_load,
+//   cWorld_cWorld, _$_6cWorld, cWorld_init, cWorld_resetMap, cWorld_update, cWorld_load,
 //   cWorld_getWScriptHeaderId, cWorld_getNumGlobalScripts, cWorld_getGlobalScripts,
 //   cWorld_getNumProcessScripts, cWorld_getProcessScripts, cWorld_getNumMissionScripts,
 //   cWorld_getMissionScripts, cWorld_getSphereTreeInfo, cWorld_getPolyModelInfo,
@@ -29,6 +29,8 @@ struct tSphTreeList;
 struct tPolyModelList;
 
 struct tInstanceRecord;
+
+void operator_delete(int* p);
 
 struct cWorld {
     cWorldCache* m_pWorldCache;          // 0x00 [O]; [R] cWorldCache_cWorldCache(cMemMan_alloc(0x1C00, "cWorldCache"));
@@ -56,6 +58,11 @@ struct cWorld {
     void* update() __asm__("cWorld_update__FPv");
     int getSphereTreeInfo(void* instance) __asm__("cWorld_getSphereTreeInfo__FPvT0");
     int getPolyModelInfo(void* instance) __asm__("cWorld_getPolyModelInfo__FPvT0");
+
+    // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
+    cWorld() __asm__("cWorld_cWorld");
+    ~cWorld();
+    static void operator delete(void* p) { operator_delete((int*)p); }
 };
 
 CHECK_OFFSET(cWorld, m_pWorldCache, 0x00);

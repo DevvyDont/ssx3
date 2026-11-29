@@ -8,18 +8,13 @@ INCLUDE_ASM("bx/bigfile", cBigFile_cBigFile__FP8cBigFile);
 #ifdef SKIP_ASM
 /**
  * Constructs a closed big file: no handle (-1) and the open flag cleared.
- *
- * @return @p self
  */
-cBigFile* cBigFile_cBigFile(cBigFile* self)
+cBigFile::cBigFile()
 {
-    self->Mounted = 0;
-    self->Handle = -1;
-    return self;
+    Mounted = 0;
+    Handle = -1;
 }
 #endif
-
-extern "C" void cBigFile_open(cBigFile* self);
 
 //100%
 INCLUDE_ASM("bx/bigfile", cBigFile_cBigFile1__FP8cBigFile);
@@ -27,37 +22,30 @@ INCLUDE_ASM("bx/bigfile", cBigFile_cBigFile1__FP8cBigFile);
 /**
  * Constructs a big file and opens it at once.
  *
- * Sets the handle to -1 and the open flag to 0, then calls cBigFile_open(). Only @p self is declared here: the
- * path and memory class the callers pass (for example the load screens' 0x100) reach cBigFile_open() in registers.
+ * Sets the handle to -1 and the open flag to 0, then opens @p name with memory class @p memtype (open; the load
+ * screens pass 0x100).
  *
- * @return @p self
+ * @param name  the archive's path
+ * @param memtype  the memory class passed to open
  */
-cBigFile* cBigFile::cBigFile1()
+cBigFile::cBigFile(const char* name, int memtype)
 {
     Mounted = 0;
     Handle = -1;
-    cBigFile_open(this);
-    return this;
+    open(name, memtype);
 }
 #endif
 
-int cBigFile_close(cBigFile* self);
-void operator_delete(int* ptr);
 
 //100%
-INCLUDE_ASM("bx/bigfile", cBigFile__cBigFile__FP8cBigFilei);
+INCLUDE_ASM("bx/bigfile", _$_8cBigFile);
 #ifdef SKIP_ASM
 /**
- * Destroys a big file: closes it, then frees the object when asked to.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * Destroys a big file: closes it.
  */
-void cBigFile__cBigFile(cBigFile* self, int flags)
+cBigFile::~cBigFile()
 {
-    self->close();
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
+    close();
 }
 #endif
 
@@ -127,19 +115,14 @@ INCLUDE_ASM("bx/bigfile", cBlockMan_cBlockMan__FPv);
  * Constructs an empty block manager: no memory, size or groups, and an alignment (+0x10) of 16.
  *
  * Called on gBlockMan during static initialisation.
- *
- * @return @p self
  */
-void* cBlockMan_cBlockMan(void* vself)
+cBlockMan::cBlockMan()
 {
-    cBlockMan* self = (cBlockMan*)vself;
-    int zero = 0;
-    *(int*)self = zero;
-    self->Allignment = 0x10;
-    self->MemorySize = zero;
-    self->Groups = (tBlockGroup*)zero;
-    self->NumGroups = zero;
-    return ((void*)self);
+    Memory = 0;
+    Allignment = 0x10;
+    MemorySize = 0;
+    Groups = 0;
+    NumGroups = 0;
 }
 #endif
 

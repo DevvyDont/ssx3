@@ -58,7 +58,8 @@ struct cActiveTriggerList {
     void add(tCameraTrigger* item) __asm__("cActiveTriggerList_add");
     cActiveTriggerNode* remove(cActiveTriggerNode* target) __asm__("cActiveTriggerList_remove");
 
-    // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
+    // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
+    cActiveTriggerList() __asm__("cActiveTriggerList_cActiveTriggerList__FPv");
     ~cActiveTriggerList();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };
@@ -78,6 +79,9 @@ struct cCameraTriggerStack {
     // Methods bound to their retail symbols by asm labels.
     void init() __asm__("cCameraTriggerStack_init__FP19cCameraTriggerStack");
     void recordEnter(int triggerId) __asm__("cCameraTriggerStack_recordEnter__FPvi");
+
+    // The constructor keeps its retail symbol by an asm label.
+    cCameraTriggerStack() __asm__("cCameraTriggerStack_cCameraTriggerStack");
 };
 
 CHECK_OFFSET(cCameraTriggerStack, NumTriggers, 0x00);
@@ -117,6 +121,8 @@ struct cCameraTriggerMan {
     void resolve(void* rid, void* stream) __asm__("cCameraTriggerMan_resolve");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
+    ~cCameraTriggerMan();
+    static void operator delete(void* p) { operator_delete((int*)p); }
     cCameraTriggerMan();
 };
 

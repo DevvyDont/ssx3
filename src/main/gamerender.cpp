@@ -171,28 +171,20 @@ void cGameViewMan::updateViewState()
 #endif
 
 //100%
-INCLUDE_ASM("main/gamerender", cGameViewMan__cGameViewMan);
+INCLUDE_ASM("main/gamerender", _$_12cGameViewMan);
 #ifdef SKIP_ASM
-void operator_delete(int* p);
-
 /**
  * Destroys the game view manager and every view it holds.
  *
- * Deletes each camera (a virtual destructor; null ones are skipped), clears m_uiNumView and frees this
- * object when bit 0 of @p flags is set.
- *
- * @param flags  bit 0: free the object's memory
+ * Deletes each player's camera (a virtual destructor; null ones are skipped) and clears m_uiNumView.
  */
-extern "C" void cGameViewMan__cGameViewMan(cGameViewMan* self, int flags)
+cGameViewMan::~cGameViewMan()
 {
     unsigned int i;
-    for (i = 0; i < self->m_uiNumPlayers; i++) {
-        delete self->PlayerCamera[i];
+    for (i = 0; i < m_uiNumPlayers; i++) {
+        delete PlayerCamera[i];
     }
-    self->m_uiNumView = 0;
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
+    m_uiNumView = 0;
 }
 #endif
 

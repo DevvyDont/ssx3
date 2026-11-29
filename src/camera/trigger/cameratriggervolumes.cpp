@@ -5,19 +5,13 @@
 void operator_delete(int* ptr);
 
 //100%
-INCLUDE_ASM("camera/trigger/cameratriggervolumes", tCameraTrigger__tCameraTrigger__FPvi);
+INCLUDE_ASM("camera/trigger/cameratriggervolumes", _$_14tCameraTrigger);
 #ifdef SKIP_ASM
 /**
- * Destroys a camera trigger; the only work is freeing the object when asked to.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * Destroys a camera trigger: there is nothing to release.
  */
-void tCameraTrigger__tCameraTrigger(void* vself, int flags)
+tCameraTrigger::~tCameraTrigger()
 {
-    tCameraTrigger* self = (tCameraTrigger*)vself;
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
 }
 #endif
 
@@ -28,14 +22,10 @@ INCLUDE_ASM("camera/trigger/cameratriggervolumes", cActiveTriggerList_cActiveTri
  * Constructs an empty active camera-trigger list: clears its head pointer.
  *
  * cCameraTriggerMan::cCameraTriggerMan runs it on both of the camera trigger manager's active lists (+0x14, +0x18).
- *
- * @return @p self
  */
-void* cActiveTriggerList_cActiveTriggerList(void* vself)
+cActiveTriggerList::cActiveTriggerList()
 {
-    cActiveTriggerList* self = (cActiveTriggerList*)vself;
-    *(int*)self = 0;
-    return ((void*)self);
+    Head = 0;
 }
 #endif
 

@@ -19,7 +19,6 @@ extern char str_Board_Spark_Emitter[];
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-void* tParticleEmitter_tParticleEmitter(void* self);
 extern "C" void tParticleEmitter_randomize(void* self);
 extern "C" void tParticleEmitter_setSize(void* self, float a, float b, float c);
 extern "C" void tParticleEmitter_setLife(void* self, float a, float b);
@@ -116,7 +115,7 @@ cBoardSparkFX::cBoardSparkFX()
     float zeroF = 0.0f;
     mEmitter = new (str_mEmitter, 0, 0) cDynamicColourEmitter;
     (*(sBsParams**)&mEmitterData) = (sBsParams*)cMemMan_alloc(216, str_mEmitterData, 0, 0);
-    (*(void**)&mSparkEmitter) = tParticleEmitter_tParticleEmitter(cMemMan_alloc(336, str_Board_Spark_Emitter, 0, 0));
+    mSparkEmitter = new (str_Board_Spark_Emitter, 0, 0) tParticleEmitter;
     tParticleEmitter_randomize(((void*)mSparkEmitter));
     sBsVec4 force;
     force.x = zeroF;

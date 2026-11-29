@@ -39,6 +39,7 @@
 #include "main/ssxapp.h"
 #include "ai/rider.h"
 #include "input/padcache.h"
+#include "animation/adfdatasource.h"
 
 //100%
 INCLUDE_ASM("ai/ai", cAI_cAI);
@@ -1875,7 +1876,6 @@ INCLUDE_ASM("ai/ai", cAI_loadAnims);
 extern "C" void FILESYS_addbigsync(char* name, int a1, int a2, void* out);
 extern "C" void FILESYS_delbigsync(void* handle, int arg);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* cAdfDataSource_cAdfDataSource(void* mem, char* name);
 extern "C" void cGameAnimMap_addSource(void* map, int i, void* anim);
 // PORT: the original passes the map to cGameAnimMap_testResolve(), whose symbol is declared with no params.
 void cGameAnimMap_testResolve_impl(void* map) __asm__("cGameAnimMap_testResolve__Fv");
@@ -1898,7 +1898,7 @@ extern "C" void cAI_loadAnims(void)
     FILESYS_addbigsync(str_data_char_anm_big, 0, 100, &handle);
     for (i = 0; i < 1; i++)
     {
-        void* bank = cAdfDataSource_cAdfDataSource(cMemMan_alloc(0x18, str_AdfDataSource, 0, 0), kAnimBankName[i]);
+        cAdfDataSource* bank = new (str_AdfDataSource, 0, 0) cAdfDataSource(kAnimBankName[i]);
         ((sAnimTable*)cAnimDataBase_TheAnimDataBase)->anims[(unsigned char)i] = bank;
         cGameAnimMap_addSource(cGameAnimMap_TheGameAnimMap, i, bank);
     }

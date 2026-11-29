@@ -1279,45 +1279,39 @@ extern "C" void cAnimDataBase_purgeChanCache(void)
 //100%
 INCLUDE_ASM("animation/animmodel", cAdfDataSource_cAdfDataSource1);
 #ifdef SKIP_ASM
-extern "C" void cAdfDataSource_populateFromData(cAdfDataSource* self, tAdfArchive* data);
-
 /**
- * Constructs an animation data source over @p data that is already in memory, and returns @p self.
+ * Constructs an animation data source over @p data that is already in memory.
  *
- * Zeroes the first word (the loaded-file pointer that cAdfDataSource::~cAdfDataSource frees, so the caller keeps ownership of @p data)
- * and calls cAdfDataSource_populateFromData(@p self, @p data). scripter/scanimmgr uses it for banks it has loaded.
+ * Clears Data (the loaded file that ~cAdfDataSource frees, so the caller keeps ownership of @p data) and populates the
+ * source from @p data (populateFromData). scripter/scanimmgr uses it for banks it has loaded.
  *
  * @param data  the animation file data
- * @return @p self
  */
-extern "C" void* cAdfDataSource_cAdfDataSource1(cAdfDataSource* self, char* data)
+cAdfDataSource::cAdfDataSource(tAdfArchive* data)
 {
-    *(int*)self = 0;
-    self->populateFromData((tAdfArchive*)data);
-    return ((void*)self);
+    Data = 0;
+    populateFromData(data);
 }
 #endif
 
 //100%
 INCLUDE_ASM("animation/animmodel", cAdfDataSource_cAdfDataSource);
 #ifdef SKIP_ASM
-extern "C" char* FILE_loadpack(void* src, int flags);
+extern "C" char* FILE_loadpack(const char* src, int flags);
 
 /**
- * Constructs an animation data source by loading file @p src, and returns @p self.
+ * Constructs an animation data source by loading file @p src.
  *
- * Loads the file with FILE_loadpack(@p src, 0), keeps the buffer in the first word (freed by cAdfDataSource::~cAdfDataSource) and calls
- * cAdfDataSource_populateFromData on it. ai/ai and fe/fereal create their animation banks with it.
+ * Loads the file with FILE_loadpack(@p src, 0), keeps the buffer in Data (freed by ~cAdfDataSource) and populates
+ * the source from it (populateFromData). ai/ai and fe/fereal create their animation banks with it.
  *
  * @param src  the file name of the animation bank
- * @return @p self
  */
-extern "C" void* cAdfDataSource_cAdfDataSource(char** self, void* src)
+cAdfDataSource::cAdfDataSource(const char* src)
 {
     char* data = FILE_loadpack(src, 0);
-    *self = data;
-    ((cAdfDataSource*)self)->populateFromData((tAdfArchive*)data);
-    return self;
+    Data = data;
+    populateFromData((tAdfArchive*)data);
 }
 #endif
 

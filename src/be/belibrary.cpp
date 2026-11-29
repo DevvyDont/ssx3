@@ -1649,47 +1649,35 @@ INCLUDE_ASM("be/belibrary", cBEBoltDB_cBEBoltDB);
 /**
  * Constructs an empty bolt database: clears its pointers and counts (+0x0 to +0x28).
  *
- * Nothing calls it.
- *
- * @return @p self
+ * The static initializer __sti__all_in_one_be_cpp calls it.
  */
-extern "C" cBEBoltDB* cBEBoltDB_cBEBoltDB(cBEBoltDB* self)
+cBEBoltDB::cBEBoltDB()
 {
-    self->mpBoltsFile = 0;
-    self->mpCharBolts = 0;
-    self->mpCharRules = 0;
-    self->mpCharPairs = 0;
-    self->mpCharGroups = 0;
-    self->mpStringPool = 0;
-    self->mpChildBoltsData = 0;
-    self->mTotalNumCharBolts = 0;
-    self->mTotalNumCharRules = 0;
-    self->mTotalNumCharPairs = 0;
-    self->mTotalNumCharGroups = 0;
-    return self;
+    mpBoltsFile = 0;
+    mpCharBolts = 0;
+    mpCharRules = 0;
+    mpCharPairs = 0;
+    mpCharGroups = 0;
+    mpStringPool = 0;
+    mpChildBoltsData = 0;
+    mTotalNumCharBolts = 0;
+    mTotalNumCharRules = 0;
+    mTotalNumCharPairs = 0;
+    mTotalNumCharGroups = 0;
 }
 #endif
 
 //100%
-INCLUDE_ASM("be/belibrary", cBEBoltDB__cBEBoltDB);
+INCLUDE_ASM("be/belibrary", _$_9cBEBoltDB);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-extern "C" void cBEBoltDB_freeData(cBEBoltDB* self);
-
 /**
- * Destroys a bolt database: frees its data with cBEBoltDB_freeData and deletes the object when bit 0 of @p flags is set.
+ * Destroys a bolt database: frees its data (freeData).
  *
- * Nothing calls it.
- *
- * @param flags  destructor flags; bit 0 frees the object
+ * The static initializer __sti__all_in_one_be_cpp calls it.
  */
-extern "C" void cBEBoltDB__cBEBoltDB(cBEBoltDB* self, int flags)
+cBEBoltDB::~cBEBoltDB()
 {
-    self->freeData();
-    if (flags & 1)
-    {
-        operator_delete(((int*)self));
-    }
+    freeData();
 }
 #endif
 

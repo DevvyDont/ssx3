@@ -11,7 +11,7 @@
 // Size 0x38: [R] cGame_load does operator new(0x38, "GameViewMan", 0x20000000, 0) + cGameViewMan_cGameViewMan(p, 1 or
 // cBENewRaceInterface_newRace.iNumberHumans). No base classes, no vtable (the destructor is called directly).
 //
-// A FLAT layout, like main/game.h. Tags: [R] cGameViewMan_cGameViewMan / cGameViewMan__cGameViewMan and the allocation;
+// A FLAT layout, like main/game.h. Tags: [R] cGameViewMan_cGameViewMan / _$_12cGameViewMan and the allocation;
 // [U] how retail code uses the field (main/gamerender.cpp and ~30 users of SSXApp->Game->ViewMan: game.cpp, menu.cpp,
 // camera.cpp, angerfx.cpp, boardwakefx.cpp, asyncsys.cpp, ...); [O] SSX On Tour's DWARF (class cGameViewMan, size 0x60:
 // the same members with 4 cameras and 4 rects; retail has 2 of each, 0x38 = 0x18 + 2 * 0x10).
@@ -21,6 +21,8 @@
 #include "render/2drender.h"   // tRect (On Tour tRect: X, Y, W, H)
 
 struct cCamera;   // camera/camera.h (0x4B0 bytes)
+
+void operator_delete(int* p);
 
 struct cGameViewMan {
     unsigned int m_uiNumPlayers;    // 0x000 [O]; [R] ctor: the player count; [U] the ctor creates that many cameras,
@@ -48,6 +50,11 @@ struct cGameViewMan {
     void updateAll() __asm__("cGameViewMan_updateAll");
     void updateStreamFocus() __asm__("cGameViewMan_updateStreamFocus");
     bool isStreamReady() __asm__("cGameViewMan_isStreamReady");
+
+    // Destructor: g++ 2.95 names its symbol itself (_$_<n>cX). The constructor stays a C function in
+    // main/gamerender (cGameViewMan_cGameViewMan).
+    ~cGameViewMan();
+    static void operator delete(void* p) { operator_delete((int*)p); }
 };
 CHECK_OFFSET(cGameViewMan, m_uiNumPlayers, 0x0);
 CHECK_OFFSET(cGameViewMan, PlayerCamera, 0x4);

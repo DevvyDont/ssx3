@@ -529,7 +529,7 @@ static inline void cUIStateStack_destroyStates_purge(cList* list)
 /**
  * Destroys the non-explicit states of a state stack's main and explicit lists.
  *
- * Each state without the explicit bit (6) gets virtual slot 5, then is deleted through slot 1 with 3. cUIStateStack__cUIStateStack
+ * Each state without the explicit bit (6) gets virtual slot 5, then is deleted through slot 1 with 3. ~cUIStateStack
  * calls it first.
  */
 void cUIStateStack::destroyStates()

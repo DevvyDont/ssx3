@@ -196,6 +196,10 @@ struct tStreamFocusInfo {
                                     //      getFocus returns it - 0.5
     float m_fSafeTestRadius;        // 0x48 [O]; [R] setFocus = 0; [U] getTestFocus returns it - 0.5
     int unk_4C;                     // 0x4C padding (16-byte alignment)
+
+    // Empty, as EA's t4Vector members' constructors make it: cWorldView's constructor runs g++'s 2-element loop over
+    // m_StreamFocus, all of it dead but its counter setup.
+    tStreamFocusInfo() {}
 };
 
 CHECK_OFFSET(tStreamFocusInfo, m_bActive, 0x00);
@@ -254,7 +258,8 @@ struct cWorldView {
     float getDistanceToBox(const t4Vector& pos, const t4Vector& boxMin, const t4Vector& boxMax)
         __asm__("cWorldView_getDistanceToBox");
 
-    // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
+    // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
+    cWorldView() __asm__("cWorldView_cWorldView");
     ~cWorldView();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };

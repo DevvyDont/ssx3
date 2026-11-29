@@ -14,42 +14,23 @@
 //100%
 INCLUDE_ASM("world/wscriptcache", cWScriptCache_init);
 #ifdef SKIP_ASM
-void cMemMan_free(void* p);
-void* cWScriptCacheEntry_cWScriptCacheEntry(void* self);
-extern "C" void cWScriptCacheEntry__cWScriptCacheEntry(cWScriptCacheEntry* self, int flags);
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern char str_tWScriptCache[];
-
-// cWScriptCacheEntry's constructor and destructor as new[] / delete[] inline them per element (ctor and dtor only).
-// operator delete[] frees the block (the array cookie sits 0x10 bytes before the entries).
-struct cWScriptCacheEntryArr : cWScriptCacheEntry {
-    cWScriptCacheEntryArr() { cWScriptCacheEntry_cWScriptCacheEntry(this); }
-    ~cWScriptCacheEntryArr() { cWScriptCacheEntry__cWScriptCacheEntry(this, 0); }
-    void* operator new[](unsigned int size, const char* tag, int flags, int d)
-    {
-        return operator_new_tag(size, tag, flags, d);
-    }
-    void operator delete[](void* p) { cMemMan_free(p); }
-};
 
 /**
  * Sizes the world-script cache for a number of sections by replacing its section array with empty entries.
  *
- * Destroys any old array mpCache (delete[]: cWScriptCacheEntry__cWScriptCacheEntry on each entry, last to first) and
- * frees it, stores @p count in mNumSections, allocates @p count 12-byte "tWScriptCache" entries behind an array
- * cookie, constructs each (cWScriptCacheEntry_cWScriptCacheEntry: state 0, mAsyncHandle -1, no data) and clears
- * mNumLoading.
+ * Destroys any old array mpCache (delete[]: each entry's destructor, last to first) and frees it, stores @p count in
+ * mNumSections, allocates @p count 12-byte "tWScriptCache" entries behind an array cookie, constructs each (state
+ * empty, mAsyncHandle -1, no data) and clears mNumLoading.
  *
  * @param count  number of world sections (On Tour numSections)
  */
 void cWScriptCache::init(int count)
 {
-    // Same-layout cast: cWScriptCacheEntryArr only adds the constructor and destructor.
-    delete[] (cWScriptCacheEntryArr*)mpCache;
+    delete[] mpCache;
     mNumSections = (unsigned int)count;
     cWScriptCacheEntry*& cache = mpCache;
-    cache = new (str_tWScriptCache, 0x20000000, 0) cWScriptCacheEntryArr[count];
+    cache = new (str_tWScriptCache, 0x20000000, 0) cWScriptCacheEntry[count];
     mNumLoading = 0;
 }
 #endif
@@ -59,21 +40,19 @@ INCLUDE_ASM("world/wscriptcache", _$_13cWScriptCache);
 #ifdef SKIP_ASM
 void cMemMan_free(void* p);
 void operator_delete(int*);
-extern "C" void cWScriptCacheEntry__cWScriptCacheEntry(cWScriptCacheEntry* self, int flags);
 extern int cWScriptCache_mpWScriptCache;
 
 /**
  * Destroys the world script cache and its per-section entries.
  *
- * If the entry array mpCache exists, delete[] runs cWScriptCacheEntry__cWScriptCacheEntry (flag 0) on each 0xC-byte
- * entry from the last to the first (the count is the array cookie 0x10 bytes before it) and frees the block with
+ * If the entry array mpCache exists, delete[] runs each 0xC-byte entry's destructor (flag 0) from the last to the
+ * first (the count is the array cookie 0x10 bytes before it) and frees the block with
  * cMemMan_free. Then clears cWScriptCache_mpWScriptCache
  * and calls operator delete when bit 0 of g++'s delete flag is set.
  */
 cWScriptCache::~cWScriptCache()
 {
-    // Same-layout cast: cWScriptCacheEntryArr only adds the constructor and destructor.
-    delete[] (cWScriptCacheEntryArr*)mpCache;
+    delete[] mpCache;
     cWScriptCache_mpWScriptCache = 0;
 }
 #endif
@@ -159,41 +138,30 @@ tScriptFileHeader* cWScriptCache::getScriptBase(int sectionId)
 INCLUDE_ASM("world/wscriptcache", cWScriptCacheEntry_cWScriptCacheEntry__FPv);
 #ifdef SKIP_ASM
 /**
- * Constructs a script cache entry: state 0, mStreamed 0, async handle -1, no data.
- *
- * @return @p self
+ * Constructs an empty script cache entry: not streamed, async handle -1, no data.
  */
-void* cWScriptCacheEntry_cWScriptCacheEntry(void* vself)
+cWScriptCacheEntry::cWScriptCacheEntry()
 {
-    cWScriptCacheEntry* self = (cWScriptCacheEntry*)vself;
-    int zero = 0;
-    *(short*)self = (short)zero;
-    self->mAsyncHandle = -1;
-    self->mpScriptHeader = 0;
-    self->mStreamed = (short)zero;
-    return ((void*)self);
+    mState = kWSCacheState_Empty;
+    mAsyncHandle = -1;
+    mpScriptHeader = 0;
+    mStreamed = 0;
 }
 #endif
 
 //100%
-INCLUDE_ASM("world/wscriptcache", cWScriptCacheEntry__cWScriptCacheEntry);
+INCLUDE_ASM("world/wscriptcache", _$_18cWScriptCacheEntry);
 #ifdef SKIP_ASM
 void cMemMan_free(void* p);
 void operator_delete(int*);
 
 /**
- * Destroys a script cache entry: frees its data unless it is streamed (mStreamed), and deletes the entry when bit 0 of
- * @p flags is set.
- *
- * @param flags  bit 0 set to delete the object
+ * Destroys a script cache entry: frees its data unless it is streamed (mStreamed).
  */
-extern "C" void cWScriptCacheEntry__cWScriptCacheEntry(cWScriptCacheEntry* self, int flags)
+cWScriptCacheEntry::~cWScriptCacheEntry()
 {
-    if (self->mpScriptHeader != 0 && self->mStreamed == 0) {
-        cMemMan_free(self->mpScriptHeader);
-    }
-    if (flags & 1) {
-        operator_delete(((int*)self));
+    if (mpScriptHeader != 0 && mStreamed == 0) {
+        cMemMan_free(mpScriptHeader);
     }
 }
 #endif

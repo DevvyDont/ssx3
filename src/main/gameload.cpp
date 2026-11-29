@@ -35,6 +35,7 @@
 #include "render/2drender.h"
 #include "be/beintnetwork.h"
 #include "world/world.h"
+#include "bx/bigfile.h"
 #include "online/commsystem.h"
 #include "online/gamecomm.h"
 #include "scripter/ssxscriptengine.h"
@@ -559,7 +560,6 @@ extern "C" void cCameraTriggerMan_cleanupOnExit(void* self);
 extern "C" void cCameraTriggerMan_purge(void* self);
 extern "C" void cFEAsyncManager_FlushFEAsyncTextures(void* p);
 extern "C" void cSSXScriptEngine_ForceEndScriptsAll(void* p);
-extern "C" void cUIEngine__cUIEngine(void* p, int flags);
 extern "C" void _$_10cInputSync(void* p, int flags);
 extern "C" void cCutSceneTransitionMan_ForceToRegularMode(void* p);
 void cSurfPropCache_purge(void* p);
@@ -574,14 +574,10 @@ extern "C" void _$_11cCrowdMan3d(void* p, int flags);
 extern "C" void _$_17cMultiParticleMan(void* p, int flags);
 extern "C" void _$_12cInstanceMan(void* p, int flags);
 extern "C" void cRenderStateMan_purge(void);
-extern "C" void cGameViewMan__cGameViewMan(void* p, int flags);
 extern "C" void _$_11cSectionMan(void* p, int flags);
 extern "C" void cFXLoader__cFXLoader(void* p, int flags);
 extern "C" void _$_14cWorldLightMan(void* p, int flags);
-extern "C" void cWorld__cWorld(void* p, int flags);
 extern "C" void _$_13cOcclusionMan(void* p, int flags);
-struct cBigFile;
-void cBigFile__cBigFile(cBigFile* self, int flags);
 extern "C" void _$_5cFont(void* p, int flags);
 extern "C" void cGraphicsMan_PurgeTextures(void* p);
 extern "C" void cIrradianceDataBase_Purge(void* p);
@@ -689,7 +685,7 @@ void cGame::purge()
     }
     cFEAsyncManager_FlushFEAsyncTextures(SSXApp->mFEAsyncManager);
     cSSXScriptEngine_ForceEndScriptsAll(ScriptEngine);
-    if (UI != 0) cUIEngine__cUIEngine(UI, 3);
+    delete UI;
     delete InputSync;
     cCutSceneTransitionMan_ForceToRegularMode(CutSceneTransitionMan);
     cSurfPropCache_purge(SurfPropCache);
@@ -711,16 +707,16 @@ void cGame::purge()
     delete InstanceMan;
     cCameraTriggerMan_purge(((char*)&gCamTriggerMan));
     cRenderStateMan_purge();
-    if (ViewMan != 0) cGameViewMan__cGameViewMan(ViewMan, 3);
+    delete ViewMan;
     delete AI;
     delete Replay;
     delete StreamPause;
     delete SectionMan;
     if (FXLoader != 0) cFXLoader__cFXLoader(FXLoader, 3);
     delete WorldLightMan;
-    if (World != 0) cWorld__cWorld(World, 3);
+    delete World;
     delete OcclusionMan;
-    if (mpTrackBigFile != 0) cBigFile__cBigFile(mpTrackBigFile, 3);
+    delete mpTrackBigFile;
     operator_delete((int*)LoadIndicator);
     delete DebugFont;
     {

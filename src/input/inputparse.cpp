@@ -1890,18 +1890,14 @@ int cInputMapParser::compileUnaryNode(tParseNode* node, int* dst, tInputOpCode* 
 INCLUDE_ASM("input/inputparse", cInputExec_cInputExec__FPv);
 #ifdef SKIP_ASM
 /**
- * Constructs an input map evaluator: sets its default button modifier (+0x0) to 0.
+ * Constructs an input map evaluator: sets its default button modifier to 0.
  *
- * cInputMap_getValue, cInputMap_getState and their modifier overloads build a 0x190-byte evaluator on the stack with it
- * before running cInputExec_execute.
- *
- * @return @p self
+ * cInputMap_getValue, cInputMap_getState and their modifier overloads build a local evaluator before running
+ * cInputExec_execute.
  */
-void* cInputExec_cInputExec(void* vself)
+cInputExec::cInputExec()
 {
-    cInputExec* self = (cInputExec*)vself;
-    *(int*)self = 0;
-    return ((void*)self);
+    DefaultButtonModifier = 0;
 }
 #endif
 

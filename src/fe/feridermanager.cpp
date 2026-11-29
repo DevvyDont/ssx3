@@ -1380,10 +1380,8 @@ extern "C" void cBoltFileIndexManager_setModelPartFile(void* self, int bit, int 
 extern "C" void cFEBoltFileManager_releaseFile(void* self, int bank, int i);
 extern "C" int cFEBoltFileManager_isFileLoaded(void* mgr, int bank, int i);
 extern "C" void* cFEBoltFileManager_getFileDataValue(void* mgr, int bank, int i);
-void* cMdfArchive_cMdfArchive(void* self);
 // PORT: cMdfArchive_attachConstArchive forwards its second argument (the archive data); bind the 2-arg form.
 void* cMdfArchive_attachConstArchive_data(void* self, void* data) __asm__("cMdfArchive_attachConstArchive__FPv");
-extern "C" void cMdfArchive__cMdfArchive(int* self, int flags);
 extern "C" void* cMdfArchive_getModelPart(void* self, const char* name);
 extern "C" void cAnimModel_addModelPartLOD(void* model, int lod, void* part, int a3);
 extern void* cBoltFileIndexManager_instance;
@@ -1415,9 +1413,10 @@ static inline sBoneEnt_A0100* getEnt_A0100(sBoneDb_A0100* db, int id, int g)
 /**
  * Adds the front-end rider's loaded model parts to its model: reports whether all are done.
  *
- * Returns 1 at once when +0xCBC is set. Otherwise checks every queued part file (cFEBoltFileManager_isFileLoaded); when all are ready,
- * opens each loaded archive once (cMdfArchive_cMdfArchive, cMdfArchive_attachConstArchive), adds the model part named by each item sharing it as
- * LOD (cMdfArchive_getModelPart, cAnimModel_addModelPartLOD), releases the files and closes the archive.
+ * Returns 1 at once when +0xCBC is set. Otherwise checks every queued part file (cFEBoltFileManager_isFileLoaded); when
+ * all are ready, opens each loaded archive once (a local cMdfArchive, cMdfArchive_attachConstArchive), adds the model
+ * part named by each item sharing it as LOD (cMdfArchive_getModelPart, cAnimModel_addModelPartLOD), releases the files
+ * and closes the archive.
  *
  * @return 1 when every part is loaded, else 0
  */
@@ -1452,7 +1451,6 @@ extern "C" int cFERider_isDoneLoadingModels(int* self)
             int fileSlot = cBoltFileIndexManager_getModelPartFile(cBoltFileIndexManager_instance, self[1], it->id);
             if (fileSlot >= 0) {
                 cMdfArchive arc;
-                cMdfArchive_cMdfArchive(&arc);
                 void* pkg = cFEBoltFileManager_getFileDataValue(mgr, self[0], fileSlot);
                 if (pkg) {
                     cMdfArchive_attachConstArchive_data(&arc, pkg);
@@ -1479,7 +1477,6 @@ extern "C" int cFERider_isDoneLoadingModels(int* self)
                         cBoltFileIndexManager_setModelPartFile(cBoltFileIndexManager_instance, self[1], jt->id, -1);
                     }
                 }
-                cMdfArchive__cMdfArchive((int*)&arc, 2);
             }
             i = next;
         }

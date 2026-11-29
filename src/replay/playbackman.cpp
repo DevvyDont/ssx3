@@ -17,14 +17,14 @@
 #include "input/inputpad.h"
 #include "object/instancenode.h"
 #include "world/instancerecord.h"
+#include "bx/bigfile.h"
 
 //100%
 INCLUDE_ASM("replay/playbackman", __12cPlaybackMani);
 #ifdef SKIP_ASM
-struct cBigFile;
-cBigFile* cBigFile_cBigFile(cBigFile* self);
-extern "C" int cBigFile_open(cBigFile* self, const char* name, int memtype);
 extern "C" void* cMemMan_alloc(unsigned int size, const char* tag, int flags, int d);
+// PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 // PORT: the second argument is a pointer passed as int (mangled FPvi).
 void cInput_setPad(void* self, int buf);
 void cInput_setMap(void* self, int n);
@@ -76,32 +76,27 @@ cPlaybackMan::cPlaybackMan(int maxPlaybackFiles)
     Input = replayStream;
     char name[0x100];
     sprintf(name, kPlaybackBigFmt, kPlaybackPath);
-    cBigFile* bf = cBigFile_cBigFile((cBigFile*)cMemMan_alloc(8, str_BigFile_b, 0, 0));
+    cBigFile* bf = new (str_BigFile_b, 0, 0) cBigFile;
     BigFile = bf;
-    cBigFile_open(bf, name, 0);
+    bf->open(name, 0);
 }
 #endif
 
 //100%
 INCLUDE_ASM("replay/playbackman", _$_12cPlaybackMan);
 #ifdef SKIP_ASM
-struct cBigFile;
-void cBigFile__cBigFile(cBigFile* self, int flags);
 void operator_delete(int* ptr);
 
 /**
  * Destroys the playback manager: frees its big file, input pads and location data, then itself if asked.
  *
- * Destroys BigFile (+0x0) with cBigFile__cBigFile(bf, 3), deletes the playback input objects at +0x6C and +0x68 (+0x68
- * is the pad cPlaybackMan_isPauseAI feeds) and purges the location (cPlaybackMan_purgeLocation). Then the saved
- * frame SaveFramePtr (+0x14) is destroyed (its inline destructor) and cGame_purge's delete frees the manager.
+ * Deletes BigFile (+0x0), deletes the playback input objects at +0x6C and +0x68 (+0x68 is the pad
+ * cPlaybackMan_isPauseAI feeds) and purges the location (cPlaybackMan_purgeLocation). Then the saved frame SaveFramePtr
+ * (+0x14) is destroyed (its inline destructor) and cGame_purge's delete frees the manager.
  */
 cPlaybackMan::~cPlaybackMan()
 {
-    cBigFile* bf = BigFile;
-    if (bf != 0) {
-        cBigFile__cBigFile(bf, 3);
-    }
+    delete BigFile;
     operator_delete((int*)Input);
     operator_delete((int*)InputPad);
     purgeLocation();

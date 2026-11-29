@@ -945,40 +945,26 @@ void cAnimSequencer::readFromReplayFrame(cBxReplayFrame* stream)
 INCLUDE_ASM("animation/animsequencer", cMdfArchive_cMdfArchive__FPv);
 #ifdef SKIP_ASM
 /**
- * Constructs an empty MDF archive wrapper: clears the owned-file pointer at +0x0 and returns @p self.
+ * Constructs an empty MDF archive wrapper: clears the owned file (Archive).
  *
- * ai/rider and fe/feridermanager build a local one, attach archive data (cMdfArchive_attachArchive, cMdfArchive_attachConstArchive) and destroy it
- * with cMdfArchive__cMdfArchive.
- *
- * @return @p self
+ * ai/rider and fe/feridermanager build a local one and attach archive data (cMdfArchive_attachArchive,
+ * cMdfArchive_attachConstArchive); it is destroyed at the end of their scope.
  */
-void* cMdfArchive_cMdfArchive(void* vself)
+cMdfArchive::cMdfArchive()
 {
-    cMdfArchive* self = (cMdfArchive*)vself;
-    *(int*)self = 0;
-    return ((void*)self);
+    Archive = 0;
 }
 #endif
 
 //100%
-INCLUDE_ASM("animation/animsequencer", cMdfArchive__cMdfArchive);
+INCLUDE_ASM("animation/animsequencer", _$_11cMdfArchive);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
 /**
- * Destroys an MDF archive wrapper: releases it with purge(), then frees @p self if bit 0 of @p flags is set.
- *
- * Callers with a local archive pass 2 (no delete).
- *
- * @param flags  bit 0: delete the object itself
+ * Destroys an MDF archive wrapper: releases it with purge().
  */
-extern "C" void cMdfArchive__cMdfArchive(cMdfArchive* self, int flags)
+cMdfArchive::~cMdfArchive()
 {
-    self->purge();
-    if (flags & 1)
-    {
-        operator_delete(((int*)self));
-    }
+    purge();
 }
 #endif
 

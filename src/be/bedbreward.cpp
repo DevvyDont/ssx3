@@ -2026,16 +2026,11 @@ INCLUDE_ASM("be/bedbreward", cCameraAlgoList_cCameraAlgoList__FPv);
 #ifdef SKIP_ASM
 /**
  * Constructs an empty camera algorithm list: Head and Length are 0.
- *
- * @return @p self
  */
-void* cCameraAlgoList_cCameraAlgoList(void* vself)
+cCameraAlgoList::cCameraAlgoList()
 {
-    cCameraAlgoList* self = (cCameraAlgoList*)vself;
-    int initValue = 0;
-    *(int*)self = initValue;
-    self->Length = initValue;
-    return ((void*)self);
+    Head = 0;
+    Length = 0;
 }
 #endif
 

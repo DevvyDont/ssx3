@@ -50,6 +50,9 @@ struct cBlockMan {
     int isBlock(int addr) __asm__("cBlockMan_isBlock");
     int* alloc(unsigned int size) __asm__("cBlockMan_alloc");
     void free(int* ptr) __asm__("cBlockMan_free");
+
+    // The constructor keeps its retail symbol by an asm label.
+    cBlockMan() __asm__("cBlockMan_cBlockMan__FPv");
 };
 
 CHECK_OFFSET(cBlockMan, Memory, 0x000);

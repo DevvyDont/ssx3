@@ -29,6 +29,8 @@ struct cUIInput;
 struct cUILocaleInterface;
 class cUISoundInterface;
 
+void operator_delete(int* p);
+
 struct cUIEngine {
     cUICustomInterface* mpCustom;          // 0x00 [O]; [R] ctor = 0
     char* mpData;                          // 0x04 [O]; [R] ctor = 0; [U] cUIEngine_loadFile's data
@@ -53,6 +55,11 @@ struct cUIEngine {
     void render2D() __asm__("cUIEngine_render2D");
     void render3D() __asm__("cUIEngine_render3D");
     void update() __asm__("cUIEngine_update");
+
+    // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
+    cUIEngine() __asm__("cUIEngine_cUIEngine");
+    ~cUIEngine();
+    static void operator delete(void* p) { operator_delete((int*)p); }
 };
 
 CHECK_OFFSET(cUIEngine, mpSound, 0x14);

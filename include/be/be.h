@@ -25,7 +25,7 @@
 #include "layout.h"
 
 struct cBEState;                     // be/bestate.h
-struct cBELibrary;                   // (no header yet; [O] On Tour's class cBELibrary is all statics, size 1)
+struct cBELibrary;                   // be/belibrary.h ([O] On Tour's class cBELibrary is all statics, size 1)
 
 struct cBEInterface;
 struct cBxReplayFrame;

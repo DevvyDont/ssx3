@@ -864,17 +864,13 @@ void cRailModifier::render()
 INCLUDE_ASM("object/railmodifier", cRigidBody_cRigidBody__FPv);
 #ifdef SKIP_ASM
 /**
- * Constructs a rigid body: nothing to initialise, so it only returns the object.
+ * Constructs a rigid body: there is nothing to initialise.
  *
  * Run on a roller modifier's body (+0x30) by cRollerModifier_cRollerModifier and the replay constructor
  * cRollerModifier_cRollerModifier1.
- *
- * @return the body (self)
  */
-void* cRigidBody_cRigidBody(void* vself)
+cRigidBody::cRigidBody()
 {
-    cRigidBody* self = (cRigidBody*)vself;
-    return ((void*)self);
 }
 #endif
 

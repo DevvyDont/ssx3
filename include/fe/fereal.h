@@ -85,7 +85,7 @@ struct cFE : public cFadeScreen {
     //   IsEnding 0x008 [O] (bool, a word); [R] 0
     // --- cFE
     cUIEngine* mpUI;                // 0x00C [O][P] getUI; [R] cFE_cFE: cMemMan_alloc(0x70, "UIEngine") +
-                                    //       cUIEngine_cUIEngine; cFE__cFE deletes it (cUIEngine__cUIEngine(.., 3)) when
+                                    //       cUIEngine_cUIEngine; cFE__cFE deletes it (~cUIEngine, flags 3) when
                                     //       set; [U] cFE_getUI returns it
     cFECamera mCamera;              // 0x010 [O] cFECamera mCamera (a cSimpleCamera, camera/camera.h, with cFECamera's
                                     //       vtable at 0xA0); [P] getCamera returns this + 0x10; [R] cFE_cFE:

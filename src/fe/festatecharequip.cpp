@@ -2,6 +2,7 @@
 #include "vtable.h"
 #include "fe/fereal.h"
 #include "util/locale.h"
+#include "ui/uiengine.h"
 #include "render/ps2graphicsman.h"
 
 //100%
@@ -19,11 +20,6 @@ extern char str_UIEngine[];
 extern char str_FXLoader_FE[];
 
 // Constructors bound to their unmangled symbols (g++ 2.95 ctors return this).
-class cFEObjK1956F8_70 {
-public:
-    char pad_0x000[0x70];
-    cFEObjK1956F8_70() __asm__("cUIEngine_cUIEngine");
-};
 class cFEObjK1956F8_1 {
 public:
     cFEObjK1956F8_1(int a) __asm__("cFXLoader_cFXLoader");
@@ -48,7 +44,7 @@ extern "C" void* cFE_cFE(cFE* self)
     VPTR_AT(&self->mCamera, SIMPLECAMERA_VPTR) = cFECamera_vtbl;
     __15cFERiderManager(&self->mRiderManager);
     __18cFEBoltFileManager(self->mBoltFileManager);
-    self->mpUI = (cUIEngine*)(new (str_UIEngine, 0, 0) cFEObjK1956F8_70);
+    self->mpUI = new (str_UIEngine, 0, 0) cUIEngine;
     self->mCamera.init(0.7853981852531433f, 5.0f, 5000.0f, 0);
     self->mFXLoader = (cFXLoader*)(new (str_FXLoader_FE, 0, 0) cFEObjK1956F8_1(1));
     return ((void*)self);
@@ -58,7 +54,6 @@ extern "C" void* cFE_cFE(cFE* self)
 //100%
 INCLUDE_ASM("fe/festatecharequip", _$_3cFE);
 #ifdef SKIP_ASM
-extern "C" void cUIEngine__cUIEngine(void* p, int flags);
 extern "C" void cGraphicsMan_PurgeTextures(void* p);
 extern "C" void cFXLoader__cFXLoader(void* p, int flags);
 extern "C" void _$_18cFEBoltFileManager(void* p, int flags);
@@ -67,16 +62,14 @@ extern "C" void cFERiderManager__cFERiderManager(void* p, int flags);
 /**
  * Destroys the front-end module's base part.
  *
- * Deletes the UI engine (cUIEngine__cUIEngine with 3) when present, purges the graphics manager's textures, deletes
- * the FX loader when present, then destroys the bolt file manager (cFEBoltFileManager::~cFEBoltFileManager) and the
- * rider manager (cFERiderManager__cFERiderManager); the camera's inline destructor (cSimpleCamera's vtable back) and
- * the base destructors (cFadeScreen, cAppModule) follow. cRealFE's destructor calls it as its base destructor.
+ * Deletes the UI engine when present, purges the graphics manager's textures, deletes the FX loader when present, then
+ * destroys the bolt file manager (cFEBoltFileManager::~cFEBoltFileManager) and the rider manager
+ * (cFERiderManager__cFERiderManager); the camera's inline destructor (cSimpleCamera's vtable back) and the base
+ * destructors (cFadeScreen, cAppModule) follow. cRealFE's destructor calls it as its base destructor.
  */
 cFE::~cFE()
 {
-    if (mpUI != 0) {
-        cUIEngine__cUIEngine(mpUI, 3);
-    }
+    delete mpUI;
     cGraphicsMan_PurgeTextures(GrMan);
     if (mFXLoader != 0) {
         cFXLoader__cFXLoader(mFXLoader, 3);

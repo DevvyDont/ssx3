@@ -45,6 +45,8 @@ CHECK_OFFSET(tUITextureTableEntry, mTopLeft, 0x008);
 CHECK_OFFSET(tUITextureTableEntry, mBottomRight, 0x010);
 CHECK_SIZE(tUITextureTableEntry, 0x18);
 
+void operator_delete(int* p);
+
 struct cUITextureBank {
     tUITextureTableHeader* mpTextureTableHeader; // 0x000 [O]
     int* mpTexturesIDs;                          // 0x004 [O]
@@ -57,6 +59,10 @@ struct cUITextureBank {
     void setData(int id, void* vdata) __asm__("cUITextureBank_setData");
     cTextureElement* getElementByHashname(int id) __asm__("cUITextureBank_getElementByHashname");
     int getTextureByHashname(int key) __asm__("cUITextureBank_getTextureByHashname");
+
+    // Destructor: g++ 2.95 names its symbol itself (_$_<n>cX).
+    ~cUITextureBank();
+    static void operator delete(void* p) { operator_delete((int*)p); }
 };
 
 CHECK_OFFSET(cUITextureBank, mpTextureTableHeader, 0x000);

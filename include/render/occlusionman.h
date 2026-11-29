@@ -61,7 +61,8 @@ struct cOcclusionMan {
     void updateView(tBoundBox* bb) __asm__("cOcclusionMan_updateView");
     void updateVisPlane(t4Vector* eyep, tVisCurtainRecord* frustumPtr) __asm__("cOcclusionMan_updateVisPlane");
 
-    // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
+    // The constructor keeps its retail symbol by an asm label; g++ 2.95 names the destructor itself (_$_<n>cX).
+    cOcclusionMan() __asm__("cOcclusionMan_cOcclusionMan__FPv");
     ~cOcclusionMan();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };

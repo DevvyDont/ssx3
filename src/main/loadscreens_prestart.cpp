@@ -519,7 +519,6 @@ INCLUDE_ASM("main/loadscreens_prestart", cStartScreen_load);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 // malloc-like allocation (gcc treats operator new results as unaliased)
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" void* cUIEngine_cUIEngine(void* p);
 extern "C" int cUIEngine_loadFile(void* ui, const char* name);
 extern "C" void* cFEStateMemCard_cFEStateMemCard1(void* p, void* ui);
 extern "C" void* cUIState_cUIState(void* self, void* engine);
@@ -536,18 +535,18 @@ extern void* cFEStateProgressive_vtbl[];
 /**
  * Loads the start screen: creates its UI engine from "data/ui/su" and pushes the memory card or progressive-scan state.
  *
- * Calls GrMan's InitTextures (slot 44) with 0x100, builds a 0x70-byte UI engine (tag "UIEngine", cUIEngine_cUIEngine)
- * into mpUI, loads "data/ui/su" (cUIEngine_loadFile), gives it SSXApp's FELocale (mpLocaleInterface) and Fonts
- * (mpFontInterface) and a new 0x1C-byte cFEInput (tag "GLUIInput", vtable cFEInput_vtbl, fields cleared) as its
- * mpInput. Type (meStartScreen_type) eStartScreen_Legal pushes a cFEStateMemCard (584 bytes, cFEStateMemCard_cFEStateMemCard1);
- * eStartScreen_Progressive pushes a 72-byte "cFEStateProgressive" (cUIState base cUIState_cUIState, vtable cFEStateProgressive_vtbl);
- * any other type pushes nothing. Load slot (+0x14) of cStartScreen_vtbl.
+ * Calls GrMan's InitTextures (slot 44) with 0x100, builds a 0x70-byte UI engine (tag "UIEngine") into mpUI, loads
+ * "data/ui/su" (cUIEngine_loadFile), gives it SSXApp's FELocale (mpLocaleInterface) and Fonts (mpFontInterface) and a
+ * new 0x1C-byte cFEInput (tag "GLUIInput", vtable cFEInput_vtbl, fields cleared) as its mpInput. Type
+ * (meStartScreen_type) eStartScreen_Legal pushes a cFEStateMemCard (584 bytes, cFEStateMemCard_cFEStateMemCard1);
+ * eStartScreen_Progressive pushes a 72-byte "cFEStateProgressive" (cUIState base cUIState_cUIState, vtable
+ * cFEStateProgressive_vtbl); any other type pushes nothing. Load slot (+0x14) of cStartScreen_vtbl.
  */
 void cStartScreen::load()
 {
     GrMan->InitTextures(0x100);
-    void* ui = cUIEngine_cUIEngine(operator new(0x70, str_UIEngine_b, 0x100, 0));
-    mpUI = (cUIEngine*)ui;
+    cUIEngine* ui = new (str_UIEngine_b, 0x100, 0) cUIEngine;
+    mpUI = ui;
     cUIEngine_loadFile(ui, str_data_ui_su);
     mpUI->mpLocaleInterface = SSXApp->FELocale;
     cFEInput* input = (cFEInput*)operator new(0x1C, str_GLUIInput, 0x100, 0);
@@ -644,22 +643,18 @@ void cStartScreen::update()
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cStartScreen_purge);
 #ifdef SKIP_ASM
-extern "C" void cUIEngine__cUIEngine(void* obj, int a);
 extern "C" void cGraphicsMan_PurgeTextures(void* world);
 
 /**
  * Purges the start screen: flushes the renderer, destroys the UI engine and purges textures.
  *
- * Calls GrMan's FlushRenderer (slot 19), destroys the engine at +0xC with cUIEngine__cUIEngine(engine, 3) when set, clears the
- * pointer and calls cGraphicsMan_PurgeTextures. Purge slot (+0x1C) of cStartScreen_vtbl.
+ * Calls GrMan's FlushRenderer (slot 19), deletes the UI engine mpUI when set, clears the pointer and calls
+ * cGraphicsMan_PurgeTextures. Purge slot (+0x1C) of cStartScreen_vtbl.
  */
 void cStartScreen::purge()
 {
     GrMan->FlushRenderer();
-    void* uiEngine = mpUI;
-    if (uiEngine != 0) {
-        cUIEngine__cUIEngine(uiEngine, 3);
-    }
+    delete mpUI;
     mpUI = 0;
     cGraphicsMan_PurgeTextures(GrMan);
 }
@@ -701,7 +696,6 @@ extern "C" void* cBE_getBE();
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 // malloc-like allocation (gcc treats operator new results as unaliased)
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" void* cUIEngine_cUIEngine(void* p);
 extern "C" int cUIEngine_loadFile(void* ui, const char* name);
 extern "C" void* cUIState_cUIState(void* self, void* engine);
 extern "C" void cUIStateStack_push(void* list, void* item);
@@ -791,8 +785,8 @@ void cGameLoadScreen::load()
     cPS2GraphicsMan* w = GrMan;
     w->InitTextures(0x100);
     cBE_getInterface_Fv(cBE_getBE(), 0);
-    void* ui = cUIEngine_cUIEngine(operator new(0x70, str_UIEngine_b, 0x100, 0));
-    mpUI = (cUIEngine*)ui;
+    cUIEngine* ui = new (str_UIEngine_b, 0x100, 0) cUIEngine;
+    mpUI = ui;
     cUIEngine_loadFile(ui, str_data_ui_gl);
     ((sUI_2E20*)mpUI)->f8 = (int)SSXApp->Fonts;
     ((sUI_2E20*)mpUI)->f10 = (int)SSXApp->FELocale;
@@ -848,9 +842,6 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" void* cBE_getBE();
 int cBENewPlayerInterface_getPlayerCharID(void* self, int idx);
 #include "bx/bigfile.h"
-// PORT: cBigFile_cBigFile1 really takes (self, path, flags); bound by asm label.
-cBigFile* cBigFile_cBigFile1_3048(cBigFile* self, const char* path, int flags) __asm__("cBigFile_cBigFile1__FP8cBigFile");
-void cBigFile__cBigFile(cBigFile* self, int flags);
 void cMemMan_free(void*);
 extern "C" int cBENewRaceInterface_getLocationID(void* self);
 extern "C" char* FILE_loadpackz(const char* name, int flags);
@@ -885,11 +876,10 @@ static inline int loadTex_3048(char* data, const char* name)
 void cGameLoadScreen::loadTexture()
 {
     char name[0x70];
-    cBigFile bf;
     void* plr = cBE_getInterface_Fv(cBE_getBE(), 1);
     void* fe = cBE_getInterface_Fv(cBE_getBE(), 0);
     if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
-        cBigFile_cBigFile1_3048(&bf, str_data_ui_charpic_big, 0x100);
+        cBigFile bf(str_data_ui_charpic_big, 0x100);
         int* slot = (int*)(&mTexID[0]);
         for (int i = 0; i < 2; i++) {
             sprintf(name, str_pct_spct_s_ssh, cFELoadScreen_riderNameTable[cBENewPlayerInterface_getPlayerCharID(plr, i != 0)], cFELoadScreen_smallFlatSuffix);
@@ -899,9 +889,8 @@ void cGameLoadScreen::loadTexture()
                 cMemMan_free(data);
             slot++;
         }
-        cBigFile__cBigFile(&bf, 2);
     } else {
-        cBigFile_cBigFile1_3048(&bf, str_data_ui_courspic_big, 0x100);
+        cBigFile bf(str_data_ui_courspic_big, 0x100);
         signed char n = cBENewRaceInterface_getLocationID(fe);
         if (n > 16)
             n = 0;
@@ -910,7 +899,6 @@ void cGameLoadScreen::loadTexture()
         mTexID[0] = loadTex_3048(data, str_coursePics);
         if (data != 0)
             cMemMan_free(data);
-        cBigFile__cBigFile(&bf, 2);
     }
 }
 #endif
@@ -966,7 +954,6 @@ bool cGameLoadScreen::loseFocus()
 INCLUDE_ASM("main/loadscreens_prestart", cGameLoadScreen_purge);
 #ifdef SKIP_ASM
 extern "C" void cGraphicsMan_PurgeTextures(void* world);
-extern "C" void cUIEngine__cUIEngine(void* obj, int a);
 extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
 extern "C" void cSSXAudio_StopLoadingLoop(void* self, float v);
 
@@ -974,18 +961,15 @@ extern "C" void cSSXAudio_StopLoadingLoop(void* self, float v);
  * Purges the game load screen: flushes the renderer, destroys the UI engine, removes its two textures and purges
  * textures.
  *
- * Calls GrMan's FlushRenderer (slot 19), destroys the engine at +0xC with cUIEngine__cUIEngine(engine, 3) when set (the
- * pointer is not cleared), removes each non-zero texture id of the pair at +0x10 (RemoveTexture, slot 50), calls
- * cGraphicsMan_PurgeTextures and cSSXAudio_StopLoadingLoop(audio, 1.0) on the audio (cAudioInterface_bxAudio). Purge slot (+0x1C) of
+ * Calls GrMan's FlushRenderer (slot 19), deletes the UI engine mpUI when set (the pointer is not cleared), removes each
+ * non-zero texture id of the pair at +0x10 (RemoveTexture, slot 50), calls cGraphicsMan_PurgeTextures and
+ * cSSXAudio_StopLoadingLoop(audio, 1.0) on the audio (cAudioInterface_bxAudio). Purge slot (+0x1C) of
  * cGameLoadScreen_vtbl.
  */
 void cGameLoadScreen::purge()
 {
     GrMan->FlushRenderer();
-    void* uiEngine = mpUI;
-    if (uiEngine != 0) {
-        cUIEngine__cUIEngine(uiEngine, 3);
-    }
+    delete mpUI;
     int i;
     for (i = 0; i < 2; i++) {
         int textureId = mTexID[i];

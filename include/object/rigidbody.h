@@ -47,6 +47,9 @@ struct cRigidBody {
     void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cRigidBody_writeToReplayFrame");
     void readFromReplayFrame(cBxReplayFrame* obj) __asm__("cRigidBody_readFromReplayFrame");
     void updateImplicit() __asm__("cRigidBody_updateImplicit");
+
+    // The constructor keeps its retail symbol by an asm label.
+    cRigidBody() __asm__("cRigidBody_cRigidBody__FPv");
 };
 
 CHECK_OFFSET(cRigidBody, Pose, 0x00);

@@ -316,6 +316,9 @@ struct cInputExec {
     float getConfig(int varIndex) __asm__("cInputExec_getConfig");
     float execute(cInputPad* list, const tInputOpCode* code) __asm__("cInputExec_execute");
     float getButton(int idx, unsigned int kind) __asm__("cInputExec_getButton");
+
+    // The constructor keeps its retail symbol by an asm label.
+    cInputExec() __asm__("cInputExec_cInputExec__FPv");
 };
 
 CHECK_OFFSET(cInputExec, DefaultButtonModifier, 0x000);

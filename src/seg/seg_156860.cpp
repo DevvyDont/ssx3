@@ -704,7 +704,7 @@ INCLUDE_ASM("seg/seg_156860", DNASMan__DNASMan);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void func_00256250_61E0(int *) __asm__("func_00256250");
-extern "C" void operator_delete__FPi(int *);
+void operator_delete(int* p);
 
 /**
  * Destroys a DNAS authentication object (func_00256250, which does nothing) and frees it when bit 0 of @p flags is set.
@@ -715,7 +715,7 @@ extern "C" void operator_delete__FPi(int *);
 extern "C" void DNASMan__DNASMan(int *dnasMan, int flags) {
     func_00256250_61E0(dnasMan);
     if (flags & 1) {
-        operator_delete__FPi(dnasMan);
+        operator_delete(dnasMan);
     }
 }
 #endif
@@ -1528,7 +1528,7 @@ cGameComm::cGameComm(int port, int isServer)
 INCLUDE_ASM("seg/seg_156860", cGameComm__cGameComm);
 #ifdef SKIP_ASM
 extern "C" void cMemMan_free_6EE0(void *) __asm__("cMemMan_free__FPv");
-extern "C" void operator_delete__FPi(int *);
+void operator_delete(int* p);
 extern "C" void cGameComm_freePacket(cGameComm* arg0, int *arg1);
 extern "C" void PingRpc_destroy(void* p);
 
@@ -1565,7 +1565,7 @@ extern "C" void cGameComm__cGameComm(cGameComm* self, int flags)
         PingRpc_destroy(self->mPingSocket);
         self->mPingSocket = 0;
     }
-    if (flags & 1) operator_delete__FPi((int*)self);
+    if (flags & 1) operator_delete((int*)self);
 }
 #endif
 
@@ -2455,7 +2455,7 @@ extern "C" void *cGameComm_allocPacket(void) {
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_freePacket);
 #ifdef SKIP_ASM
-extern "C" void operator_delete__FPi(int *);
+void operator_delete(int* p);
 
 /**
  * Frees a game packet (operator delete).
@@ -2464,7 +2464,7 @@ extern "C" void operator_delete__FPi(int *);
  */
 void cGameComm::freePacket(int *packet)
 {
-    operator_delete__FPi(packet);
+    operator_delete(packet);
 }
 #endif
 

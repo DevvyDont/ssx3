@@ -23,6 +23,7 @@
 #include "render/graphicsman.h"
 #include "render/playerlights.h"
 #include "animation/animdatabase.h"
+#include "animation/adfdatasource.h"
 
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -1396,13 +1397,12 @@ INCLUDE_ASM("fe/fereal", cRealFE_loadCharAnimations);
 #ifdef SKIP_ASM
 extern "C" void FILESYS_addbigsync(char* name, int a1, int a2, void* out);
 extern "C" void FILESYS_delbigsync(void* handle, int arg);
-extern "C" void* cAdfDataSource_cAdfDataSource(void* self, void* src);
 extern "C" void cGameAnimMap_addSource(void* self, int kind, void* list);
 // PORT: cGameAnimMap_testResolve__Fv is called with the map in $a0; bind the 1-arg form to that symbol.
 void cGameAnimMap_testResolve_p(void* map) __asm__("cGameAnimMap_testResolve__Fv");
 extern char str_data_char_anm_big_b[];
 extern char str_AdfDataSourceFE[];
-extern void* cRealFE_charAnimFiles[1];
+extern char* cRealFE_charAnimFiles[1];
 struct sAnimTableK1A2B00 {
     void* anims[1];
 };
@@ -1412,9 +1412,9 @@ extern void* cGameAnimMap_TheGameAnimMap;
 /**
  * Loads the front end's character animation data from "data/char/anm.big" into the game animation map.
  *
- * Opens the big file, creates one "AdfDataSourceFE" data source (cAdfDataSource_cAdfDataSource) from cRealFE_charAnimFiles[0], stores it
- * in the animation table cAnimDataBase_TheAnimDataBase and registers it in the map cGameAnimMap_TheGameAnimMap (cGameAnimMap_addSource), resolves the map
- * and closes the file.
+ * Opens the big file, creates one "AdfDataSourceFE" data source from cRealFE_charAnimFiles[0], stores it in the
+ * animation table cAnimDataBase_TheAnimDataBase and registers it in the map cGameAnimMap_TheGameAnimMap
+ * (cGameAnimMap_addSource), resolves the map and closes the file.
  */
 extern "C" void cRealFE_loadCharAnimations(void)
 {
@@ -1422,7 +1422,7 @@ extern "C" void cRealFE_loadCharAnimations(void)
     int i;
     FILESYS_addbigsync(str_data_char_anm_big_b, 0, 100, &handle);
     for (i = 0; i < 1; i++) {
-        void* anim = cAdfDataSource_cAdfDataSource(cMemMan_alloc(0x18, str_AdfDataSourceFE, 0, 0), cRealFE_charAnimFiles[i]);
+        cAdfDataSource* anim = new (str_AdfDataSourceFE, 0, 0) cAdfDataSource(cRealFE_charAnimFiles[i]);
         cAnimDataBase_TheAnimDataBase_K1A2B00->anims[(unsigned char)i] = anim;
         cGameAnimMap_addSource(cGameAnimMap_TheGameAnimMap, i, anim);
     }

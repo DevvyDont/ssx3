@@ -30,7 +30,6 @@ INCLUDE_ASM("fe/festateloadscreen", cFELoadScreen_load);
 cBEInterface* cBE_getInterface_3438(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBE_getBE();
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* cUIEngine_cUIEngine(void* mem);
 extern "C" void cUIEngine_loadFile(void* engine, const char* name);
 extern "C" void* cUIState_cUIState(void* self, void* engine);
 extern "C" void cFELoadScreen_loadTexture(cFELoadScreen* self, int type);
@@ -98,8 +97,8 @@ void cFELoadScreen::load()
         cPS2GraphicsMan* ps2GraphicsMan = GrMan;
         ps2GraphicsMan->InitTextures(0x100);
     }
-    void* eng = cUIEngine_cUIEngine(cMemMan_alloc(0x70, str_UIEngine_b, 0x100, 0));
-    mpUI = (cUIEngine*)eng;
+    cUIEngine* eng = new (str_UIEngine_b, 0x100, 0) cUIEngine;
+    mpUI = eng;
     cUIEngine_loadFile(eng, str_data_ui_fl);
     ((sEngine_233438*)mpUI)->f8 = (int)SSXApp->Fonts;
     ((sEngine_233438*)mpUI)->f10 = (int)SSXApp->FELocale;
@@ -140,9 +139,6 @@ int cBENewPlayerInterface_getRiderCharID(void* self, int idx);
 extern "C" int cBENewPlayerInterface_getHumanRider(void* player, int idx);
 #include "bx/bigfile.h"
 #include "replay/bxreplayframe.h"
-// PORT: cBigFile_cBigFile1 really takes (self, path, flags); bound by asm label.
-cBigFile* cBigFile_cBigFile1_3640(cBigFile* self, const char* path, int flags) __asm__("cBigFile_cBigFile1__FP8cBigFile");
-void cBigFile__cBigFile(cBigFile* self, int flags);
 void cMemMan_free(void*);
 extern "C" char* FILE_loadpackz(const char* name, int flags);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
@@ -163,7 +159,7 @@ static inline int loadTex_3640(char* data, const char* name)
 /**
  * Loads the character portrait textures for the load screen from "data/ui/charpic.big".
  *
- * Opens the big file (cBigFile_cBigFile1, flags 0x100) for the duration. Type 1 loads one portrait into +0x10: in a
+ * Opens the big file (memory class 0x100) for the duration. Type 1 loads one portrait into +0x10: in a
  * network game (cBENetworkInterface_networkOpt.bIsNetworkGame) rider 0's character when hosting (bIsHost) and rider 1's
  * otherwise, else the first human rider's character (cBENewPlayerInterface_getRiderCharID()). Type 2, only when the
  * game path (newRace.cGamePath) is 2 (online), loads players 0 and 1's characters
@@ -177,10 +173,9 @@ static inline int loadTex_3640(char* data, const char* name)
 void cFELoadScreen::loadTexture(int type)
 {
     char name[0x70];
-    cBigFile bf;
     void* plr = cBE_getInterface_3438(cBE_getBE(), 1);
     cBE_getInterface_3438(cBE_getBE(), 0);
-    cBigFile_cBigFile1_3640(&bf, str_data_ui_charpic_big, 0x100);
+    cBigFile bf(str_data_ui_charpic_big, 0x100);
     if (type == 1) {
         const char* fmt = str_pct_spct_s_ssh;
         cBE_getInterface_3438(SSXApp->BE, 7);
@@ -209,7 +204,6 @@ void cFELoadScreen::loadTexture(int type)
             slot++;
         }
     }
-    cBigFile__cBigFile(&bf, 2);
 }
 #endif
 
@@ -250,7 +244,6 @@ void cFELoadScreen::gainFocus()
 //100%
 INCLUDE_ASM("fe/festateloadscreen", cFELoadScreen_purge);
 #ifdef SKIP_ASM
-extern "C" void cUIEngine__cUIEngine(void* self, int a1);
 extern "C" void cGraphicsMan_PurgeTextures(void* self);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_StopLoadingLoop(void* self, float f);
@@ -259,7 +252,7 @@ extern "C" void cSSXAudio_StopLoadingLoop(void* self, float f);
  * Unloads the front-end load screen's textures and UI object.
  *
  * Flushes the renderer (graphics manager slot 19), removes SplashTexID when it is >= 0 (slot 50, RemoveTexture),
- * destroys mpUI (cUIEngine__cUIEngine with flags 3), removes the two mTexID ids when non-zero, purges the textures
+ * deletes the UI engine mpUI, removes the two mTexID ids when non-zero, purges the textures
  * (cGraphicsMan_PurgeTextures()) and calls cSSXAudio_StopLoadingLoop on the audio object with 1.0.
  */
 void cFELoadScreen::purge()
@@ -269,10 +262,7 @@ void cFELoadScreen::purge()
     if (id >= 0) {
         GrMan->RemoveTexture(id);
     }
-    void* uiObject = mpUI;
-    if (uiObject != 0) {
-        cUIEngine__cUIEngine(uiObject, 3);
-    }
+    delete mpUI;
     int i;
     for (i = 0; i < 2; i++) {
         int textureId = mTexID[i];

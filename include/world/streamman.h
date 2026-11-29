@@ -4,7 +4,7 @@
 // cStreamMan: the world's disc streamer. It reads one hull page of the track's "|<track>.ssb" stream at a time
 // through the bx async-file API, decompresses it and hands each chunk to its cWorldCache
 // (addBxStreamDataTest/addBxStreamDataSubmit). There is one, embedded by value at cWorldCache+0x300
-// (cWorldCache_cWorldCache constructs it in place, cWorldCache__cWorldCache destroys it); no vtable, no base class.
+// (cWorldCache_cWorldCache constructs it in place, _$_11cWorldCache destroys it); no vtable, no base class.
 // EA's source is d:/ssx/code/source/world/streamman.cpp (preview assert strings); methods 0x003A6D50-0x003A7598
 // (world/streamman):
 //   cStreamMan::cStreamMan, cStreamMan::~cStreamMan, cStreamMan_init, cStreamMan_reset,

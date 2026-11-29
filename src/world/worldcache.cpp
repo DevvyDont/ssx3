@@ -68,43 +68,23 @@ void cWorldBlockAllocator::init(int count, int blockSize)
 #endif
 
 //100%
-INCLUDE_ASM("world/worldcache", cWorldBlockAllocator__cWorldBlockAllocator);
+INCLUDE_ASM("world/worldcache", _$_20cWorldBlockAllocator);
 #ifdef SKIP_ASM
 void cMemMan_free(void*);
-void operator_delete(int*);
-
-struct cWorldBlockAllocator__cWorldBlockAllocator_sEntry {
-    void* data;
-    int pad[5];
-};
-
-struct cWorldBlockAllocator__cWorldBlockAllocator_sCache {
-    int f0;
-    unsigned int count;
-    int f8;
-    cWorldBlockAllocator__cWorldBlockAllocator_sEntry* entries;
-};
 
 /**
  * Destroys a cWorldBlockAllocator: frees each block's memory (pBaseMem of the m_uiTotalBlocks entries of
- * m_pBlockArray), then the array, and deletes the object when bit 0 of @p flags is set.
- *
- * @param cache  the cWorldBlockAllocator (this)
- * @param flags  bit 0 set to delete the object
+ * m_pBlockArray), then the array.
  */
-extern "C" void cWorldBlockAllocator__cWorldBlockAllocator(void* cache, int flags)
+cWorldBlockAllocator::~cWorldBlockAllocator()
 {
-    cWorldBlockAllocator__cWorldBlockAllocator_sCache* self = (cWorldBlockAllocator__cWorldBlockAllocator_sCache*)cache;
-    for (unsigned int i = 0; i < self->count; i++) {
-        if (self->entries[i].data != 0) {
-            cMemMan_free(self->entries[i].data);
+    for (unsigned int i = 0; i < m_uiTotalBlocks; i++) {
+        if (m_pBlockArray[i].pBaseMem != 0) {
+            cMemMan_free(m_pBlockArray[i].pBaseMem);
         }
     }
-    if (self->entries != 0) {
-        cMemMan_free(self->entries);
-    }
-    if (flags & 1) {
-        operator_delete((int*)self);
+    if (m_pBlockArray != 0) {
+        cMemMan_free(m_pBlockArray);
     }
 }
 #endif
@@ -158,18 +138,14 @@ INCLUDE_ASM("world/worldcache", cSectionBlockAllocator_cSectionBlockAllocator__F
  *
  * @param allocator  the cWorldBlockAllocator to take blocks from
  * @param sectionId  the section id
- * @return @p self
  */
-void* cSectionBlockAllocator_cSectionBlockAllocator(void* vself, int allocator, int sectionId)
+cSectionBlockAllocator::cSectionBlockAllocator(cWorldBlockAllocator* allocator, unsigned int sectionId)
 {
-    cSectionBlockAllocator* self = (cSectionBlockAllocator*)vself;
-    cSectionBlockAllocator* arena = (cSectionBlockAllocator*)self;
-    arena->m_uiSectionID = sectionId;
-    arena->m_pBlockAllocator = (cWorldBlockAllocator*)allocator;
-    arena->m_uiNumBlocks = 0;
-    arena->m_pAllocBlocks = 0;
-    arena->m_pMRUBlock = 0;
-    return ((void*)self);
+    m_uiSectionID = sectionId;
+    m_pBlockAllocator = allocator;
+    m_uiNumBlocks = 0;
+    m_pAllocBlocks = 0;
+    m_pMRUBlock = 0;
 }
 #endif
 
@@ -325,35 +301,13 @@ cWorldMemoryMan::cWorldMemoryMan()
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("world/worldcache", cWorldMemoryMan__cWorldMemoryMan);
+INCLUDE_ASM("world/worldcache", _$_15cWorldMemoryMan);
 #ifdef SKIP_ASM
-void operator_delete(int*);
-extern "C" void cWorldBlockAllocator__cWorldBlockAllocator(void* self, int flags);
-
-struct cWorldMemoryMan__cWorldMemoryMan_sElem {
-    char pad[0x14];
-};
-
 /**
- * Destroys the world memory manager and its memory pools.
- *
- * Unless this is null, runs cWorldBlockAllocator__cWorldBlockAllocator (with flag 0) on the three 0x14-byte entries from the last to the first, then
- * calls operator delete when bit 0 of @p flags is set.
- *
- * @param flags  g++ in-charge flags; bit 0 deletes the object
+ * Destroys the world memory manager: its three block allocators (m_BlockAllocator) are destroyed, last to first.
  */
-extern "C" void cWorldMemoryMan__cWorldMemoryMan(cWorldMemoryMan__cWorldMemoryMan_sElem* self, int flags)
+cWorldMemoryMan::~cWorldMemoryMan()
 {
-    if (self != 0) {
-        cWorldMemoryMan__cWorldMemoryMan_sElem* blockAllocator = self + 3;
-        while (self != blockAllocator) {
-            blockAllocator--;
-            cWorldBlockAllocator__cWorldBlockAllocator(blockAllocator, 0);
-        }
-    }
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
 }
 #endif
 
@@ -514,55 +468,38 @@ cWorldCacheTable::~cWorldCacheTable()
 //100%
 INCLUDE_ASM("world/worldcache", cWorldCache_cWorldCache);
 #ifdef SKIP_ASM
-extern "C" void cWorldView_cWorldView(void* self);
-extern "C" void __10cStreamMan(void* self);
 
 /**
- * Constructs the world cache with its world view and stream manager, nothing loaded, and a touch-stale age of
- * 0.1 s.
+ * Constructs the world cache with its world view and stream manager (members), nothing loaded, and a touch-stale age
+ * of 0.1 s.
  *
  * @return @p self
  */
-extern "C" void* cWorldCache_cWorldCache(cWorldCache* self)
+cWorldCache::cWorldCache()
 {
-    cWorldView_cWorldView((char*)&self->m_WorldView);
-    __10cStreamMan((char*)&self->m_StreamMan);
     cAppMan* app = cAppMan_TheAppMan;
-    self->mp_DataHeader = 0;
-    self->m_uiNumHullPage = (unsigned int)0;
-    self->mp_ChunkResolve = 0;
-    self->m_pWorldMemMan = 0;
-    self->m_pSharedCacheTable = 0;
-    self->m_pSectionCacheTable = 0;
-    self->m_iTouchStaleAge = (int)((float)app->TimerHz * 0.10000000149011612f);
-    return ((void*)self);
+    mp_DataHeader = 0;
+    m_uiNumHullPage = 0;
+    mp_ChunkResolve = 0;
+    m_pWorldMemMan = 0;
+    m_pSharedCacheTable = 0;
+    m_pSectionCacheTable = 0;
+    m_iTouchStaleAge = (int)((float)app->TimerHz * 0.10000000149011612f);
 }
 #endif
 
 //100%
-INCLUDE_ASM("world/worldcache", cWorldCache__cWorldCache);
+INCLUDE_ASM("world/worldcache", _$_11cWorldCache);
 #ifdef SKIP_ASM
 void operator_delete(int*);
 extern "C" void cWorldCache_purge(cWorldCache* self);
-extern "C" void _$_10cStreamMan(void* p, int flags);
-extern "C" void _$_10cWorldView(cWorldView* p, int flags);
 
 /**
- * Destroys the world cache and its embedded stream manager and world view.
- *
- * Purges the cache, then runs cStreamMan::~cStreamMan() on offset 0x300 and cWorldView::~cWorldView() on offset 0x10
- * (both with flags 2, so nothing is freed), and frees the object when asked to.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * Destroys the world cache: purges it; the embedded stream manager and world view are then destroyed.
  */
-extern "C" void cWorldCache__cWorldCache(cWorldCache* self, int flags)
+cWorldCache::~cWorldCache()
 {
-    self->purge();
-    _$_10cStreamMan(&self->m_StreamMan, 2);
-    _$_10cWorldView((cWorldView*)(&self->m_WorldView), 2);
-    if (flags & 1) {
-        operator_delete(((int*)self));
-    }
+    purge();
 }
 #endif
 
@@ -617,9 +554,7 @@ void cWorldCache::purge()
     if ((self->mp_DataHeader) != 0) {
         cMemMan_free((self->mp_DataHeader));
     }
-    if (((cWorldMemoryMan__cWorldMemoryMan_sElem*)self->m_pWorldMemMan) != 0) {
-        cWorldMemoryMan__cWorldMemoryMan(((cWorldMemoryMan__cWorldMemoryMan_sElem*)self->m_pWorldMemMan), 3);
-    }
+    delete self->m_pWorldMemMan;
 }
 #endif
 
@@ -1376,29 +1311,17 @@ void cWorldCache::activateSectionPatches(int idx)
 //100%
 INCLUDE_ASM("world/worldcache", cWorldView_cWorldView);
 #ifdef SKIP_ASM
-inline void* operator new[](unsigned int, void* p) { return p; }
-// m_StreamFocus[2] has an (empty) constructor in EA's source (its t4Vectors'); the vec_new loop is all dead but
-// its counter setup.
-struct tStreamFocusInfoCtor : tStreamFocusInfo {
-    tStreamFocusInfoCtor() {}
-};
 extern "C" void cWorldView_reset_8F80(void* self) __asm__("cWorldView_reset");
 
-// PORT: the unit declares this as void(void*); defined under an asm label with its real type
-extern "C" void* cWorldView_cWorldView_impl(void* self) __asm__("cWorldView_cWorldView");
 /**
  * Constructs a world view by clearing its state.
  *
  * cWorldView_reset() zeroes the view's counters and its 64 entry pairs, and sets both of its view slots and its two
  * position vectors to t4vect_Origin.
- *
- * @return @p self
  */
-extern "C" void* cWorldView_cWorldView_impl(void* self)
+cWorldView::cWorldView()
 {
-    new (&((cWorldView*)self)->m_StreamFocus[0]) tStreamFocusInfoCtor[2];
-    cWorldView_reset_8F80(self);
-    return self;
+    cWorldView_reset_8F80(this);
 }
 #endif
 

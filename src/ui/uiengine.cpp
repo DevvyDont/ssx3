@@ -43,89 +43,45 @@ void UIAsciiToUnicode(unsigned short* dst, const char* src)
 //100%
 INCLUDE_ASM("ui/uiengine", cUIEngine_cUIEngine);
 #ifdef SKIP_ASM
-extern "C" void* cList_cList(void* self);
-
 /**
  * Constructs a UI engine: clears its interface pointers and builds its state stack, animation bank and texture bank.
  *
- * Zeroes the six interface pointers (+0x0..+0x14), constructs the state stack's two lists (+0x18, +0x34), clears
- * +0x58..+0x68 and points the animation bank (+0x54) and texture bank (+0x6C) back at the engine. cFE_cFE and the
- * load-screen loaders build their UI with it.
- *
- * @return @p self
+ * Zeroes the six interface pointers, constructs the state stack (its two lists) and the empty texture bank, and points
+ * the animation and texture banks back at the engine. cFE_cFE and the load-screen loaders build their UI with it.
  */
-extern "C" void* cUIEngine_cUIEngine(cUIEngine* self)
+cUIEngine::cUIEngine()
+    : mpCustom(0), mpData(0), mpFontInterface(0), mpInput(0), mpLocaleInterface(0), mpSound(0)
 {
-    self->mpCustom = 0;
-    self->mpData = 0;
-    self->mpFontInterface = 0;
-    self->mpInput = 0;
-    self->mpLocaleInterface = 0;
-    self->mpSound = 0;
-    cList_cList((char*)&self->mStateStack);
-    cList_cList(&self->mStateStack.mExplicitStack);
-    *(int*)&self->mTextureBank = 0;
-    self->mTextureBank.mpTexturesIDs = 0;
-    self->mTextureBank.mNumTextureIDs = 0;
-    self->mTextureBank.mpElements = 0;
-    self->mTextureBank.mNumElements = 0;
-    self->mAnimBank.mpEngine = (cUIEngine*)((void*)self);
-    self->mTextureBank.mpEngine = (cUIEngine*)((void*)self);
-    return ((void*)self);
+    mTextureBank.mpTextureTableHeader = 0;
+    mTextureBank.mpTexturesIDs = 0;
+    mTextureBank.mNumTextureIDs = 0;
+    mTextureBank.mpElements = 0;
+    mTextureBank.mNumElements = 0;
+    mAnimBank.mpEngine = this;
+    mTextureBank.mpEngine = this;
 }
 #endif
 
 //100%
-INCLUDE_ASM("ui/uiengine", cUIEngine__cUIEngine);
+INCLUDE_ASM("ui/uiengine", _$_9cUIEngine);
 #ifdef SKIP_ASM
 void cMemMan_free(void*);
-void operator_delete(int*);
-extern "C" void cUITextureBank__cUITextureBank(cUITextureBank* self, int flags);
-extern "C" void cUIStateStack__cUIStateStack(void* self, int flags);
-
-class cUIEngOwnA {
-public:
-    int f0;
-    virtual ~cUIEngOwnA();
-};
-
-class cUIEngOwnB {
-public:
-    int f0;
-    int f4;
-    virtual ~cUIEngOwnB();
-};
-
-class cUIEngOwnC {
-public:
-    virtual ~cUIEngOwnC();
-};
-
 
 /**
  * Destroys a UI engine: deletes its custom, input and sound interfaces, frees its data and destroys its texture bank
  * and state stack.
  *
- * Deletes +0x0, +0xC and +0x14 through their virtual destructors and frees the loaded data (+0x4); the font and locale
- * interfaces (+0x8, +0x10) are left alone. Then cUITextureBank__cUITextureBank destroys the texture bank (+0x58) and cUIStateStack__cUIStateStack the
- * state stack (+0x18); bit 0 of @p flags frees the engine.
- *
- * @param flags  g++ destructor flags; bit 0 frees the object
+ * Deletes the custom, input and sound interfaces through their virtual destructors and frees the loaded data; the
+ * font and locale interfaces are left alone. The texture bank and then the state stack are destroyed as members.
  */
-extern "C" void cUIEngine__cUIEngine(cUIEngine* self, int flags)
+cUIEngine::~cUIEngine()
 {
-    cUIEngine* fields = self;
-    delete ((cUIEngOwnA*)fields->mpCustom);
-    if (((void*)fields->mpData)) {
-        cMemMan_free(((void*)fields->mpData));
+    delete mpCustom;
+    if (mpData) {
+        cMemMan_free(mpData);
     }
-    delete ((cUIEngOwnB*)fields->mpInput);
-    delete ((cUIEngOwnC*)fields->mpSound);
-    cUITextureBank__cUITextureBank((cUITextureBank*)&self->mTextureBank, 2);
-    cUIStateStack__cUIStateStack((char*)&self->mStateStack, 2);
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
+    delete mpInput;
+    delete mpSound;
 }
 #endif
 
@@ -391,33 +347,28 @@ void cUIEngine::update()
 #endif
 
 //100%
-INCLUDE_ASM("ui/uiengine", cUITextureBank__cUITextureBank);
+INCLUDE_ASM("ui/uiengine", _$_14cUITextureBank);
 #ifdef SKIP_ASM
 extern void* GrMan_uiengine __asm__("GrMan");
 
 /**
  * Destroys a UI texture bank: releases its textures through the graphics manager and frees its arrays.
  *
- * Each of the +0x8 texture ids in the array at +0x4 goes to GrMan virtual slot 50; the id array and the element array
- * (+0xC) are freed; bit 0 of @p flags frees the bank. cUIEngine__cUIEngine runs it on the engine's +0x58.
- *
- * @param flags  g++ destructor flags; bit 0 frees the object
+ * Each of the mNumTextureIDs ids in mpTexturesIDs goes to the graphics manager's RemoveTexture; the id array and the
+ * element array are freed. The engine's destructor runs it on its mTextureBank.
  */
-extern "C" void cUITextureBank__cUITextureBank(cUITextureBank* self, int flags)
+cUITextureBank::~cUITextureBank()
 {
     int i;
-    for (i = 0; i < self->mNumTextureIDs; i++) {
+    for (i = 0; i < mNumTextureIDs; i++) {
         cPS2GraphicsMan* obj = (cPS2GraphicsMan*)((char*)GrMan_uiengine);
-        obj->RemoveTexture((self->mpTexturesIDs)[i]);
+        obj->RemoveTexture((mpTexturesIDs)[i]);
     }
-    if (self->mpTexturesIDs != 0) {
-        cMemMan_free(self->mpTexturesIDs);
+    if (mpTexturesIDs != 0) {
+        cMemMan_free(mpTexturesIDs);
     }
-    if (self->mpElements != 0) {
-        cMemMan_free(self->mpElements);
-    }
-    if (flags & 1) {
-        operator_delete((int*)self);
+    if (mpElements != 0) {
+        cMemMan_free(mpElements);
     }
 }
 #endif

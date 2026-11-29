@@ -34,6 +34,10 @@ struct cUIStateStack {
     void* getCurrentState() __asm__("cUIStateStack_getCurrentState");
     void* getTopState() __asm__("cUIStateStack_getTopState");
     void render3D() __asm__("cUIStateStack_render3D__FPv");
+
+    // Destructor (g++ 2.95's symbol _$_13cUIStateStack): defined as the C function cUIStateStack__cUIStateStack in
+    // ui/uistate.cpp, which inlines ~cList for both members (a real one cannot match the member at +0x1C).
+    ~cUIStateStack();
 };
 
 CHECK_OFFSET(cUIStateStack, mStack, 0x000);

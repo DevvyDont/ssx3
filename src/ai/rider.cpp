@@ -525,9 +525,7 @@ bool cRider::isSafeToDelete()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/rider", cRider_parsePartsFromBuf);
 #ifdef SKIP_ASM
-void* cMdfArchive_cMdfArchive(void* self);
 void cMdfArchive_attachArchive(void* self, int a1);
-extern "C" void cMdfArchive__cMdfArchive(int* self, int flags);
 extern "C" void* cMdfArchive_getModelPart(void* self, const char* name);
 extern "C" int cRider_collectWornParts(cRider* self, tBEBoltDef** list);
 extern "C" void cAnimModel_addModelPartLOD(void* model, int lod, void* part, int a3);
@@ -536,10 +534,10 @@ extern "C" void cAnimModel_addModelPartLOD(void* model, int lod, void* part, int
 /**
  * Adds the rider's outfit model parts from an MDF archive buffer to its animation model.
  *
- * Wraps @p pData in a local cMdfArchive (cMdfArchive_cMdfArchive, cMdfArchive_attachArchive) and gets the rider's part entries
+ * Wraps @p pData in a local cMdfArchive (cMdfArchive_attachArchive) and gets the rider's part entries
  * (cRider_collectWornParts: the equipped items of its character, or every part of a cheat character, into a 52-entry
- * list). For each entry's four LOD part names (lodPartNames), the named archive part is added to mAnimModel at
- * that LOD as variant 0. The archive is destroyed with cMdfArchive__cMdfArchive(arc, 2).
+ * list). For each entry's four LOD part names (lodPartNames), the named archive part is added to mAnimModel at that LOD
+ * as variant 0. The local archive is destroyed at the end.
  *
  * @param pData  the MDF archive data, passed as an int (On Tour: pData)
  */
@@ -547,7 +545,6 @@ void cRider::parsePartsFromBuf(int pData)
 {
     cMdfArchive arc;
     tBEBoltDef* list[52];
-    cMdfArchive_cMdfArchive(&arc);
     cMdfArchive_attachArchive(&arc, pData);
     int n = this->collectWornParts(list);
     for (int i = 0; i < n; i++)
@@ -566,7 +563,6 @@ void cRider::parsePartsFromBuf(int pData)
             }
         }
     }
-    cMdfArchive__cMdfArchive((int*)&arc, 2);
 }
 #endif
 

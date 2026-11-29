@@ -37,6 +37,8 @@ CHECK_SIZE(cCTNode, 0x10);
 // (view tCameraTrigger_K3: TriggerID 0, GameMode 3, Volume / EnterAction / ExitAction 0, SpaceNode.type 4), one per
 // Triggers[] entry; [U] cCameraTriggerMan_checkCollisions records TriggerID on the trigger stack and plays EnterAction /
 // ExitAction (doTriggerAction_D320).
+void operator_delete(int* p);
+
 struct tCameraTrigger {
     unsigned int TriggerID;         // 0x00 [O]; [R] ctor 0; [U] checkCollisions: recordEnter / recordExit key
     unsigned int GameMode;          // 0x04 [O]; [R] ctor 3
@@ -44,6 +46,10 @@ struct tCameraTrigger {
     cCTAction* EnterAction;         // 0x0C [O]; [R] ctor 0; [U] checkCollisions plays it on entry
     cCTAction* ExitAction;          // 0x10 [O]; [R] ctor 0; [U] checkCollisions plays it on exit
     cCTNode SpaceNode;              // 0x14 [O]; [R] ctor: type (0x1C) = 4
+
+    // Destructor: g++ 2.95 names its symbol itself (_$_<n>cX).
+    ~tCameraTrigger();
+    static void operator delete(void* p) { operator_delete((int*)p); }
 };
 
 CHECK_OFFSET(tCameraTrigger, TriggerID, 0x00);
@@ -86,7 +92,8 @@ struct cCameraTriggerList {
     void readCookie(void* buffer) __asm__("cCameraTriggerList_readCookie__FP18cCameraTriggerListPv");
     int readHeader(void* buffer) __asm__("cCameraTriggerList_readHeader");
 
-    // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
+    // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
+    cCameraTriggerList() __asm__("cCameraTriggerList_cCameraTriggerList__FPv");
     ~cCameraTriggerList();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };

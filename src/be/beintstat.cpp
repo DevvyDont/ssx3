@@ -16,6 +16,7 @@
 #include "be/beintplayer.h"
 #include "be/beintnetwork.h"
 #include "be/beintreward.h"
+#include "be/belibrary.h"
 #include "main/ssxapp.h"
 #include "util/locale.h"
 
@@ -472,10 +473,8 @@ extern sStatDefaults_149860 kHighScoresDefault;
  * entries of 0x64 bytes, kHighScoresDefault) into cBELibrary_highScores, then calls each interface's getThis(): new race, new
  * player, character, stat, option, save, BAGT, network, score, bolt (cBEBoltInterface_getThis), mission, econ, aggression
  * and reward.
- *
- * @return @p self
  */
-extern "C" void* cBELibrary_cBELibrary(void* self)
+cBELibrary::cBELibrary()
 {
     cBELibrary_loadData();
     cBELibrary_highScores = kHighScoresDefault;
@@ -493,25 +492,21 @@ extern "C" void* cBELibrary_cBELibrary(void* self)
     cBEEconInterface_getThis();
     cBEAggressionInterface_getThis();
     cBERewardInterface_getThis();
-    return self;
 }
 #endif
 
 //100%
-INCLUDE_ASM("be/beintstat", cBELibrary__cBELibrary);
+INCLUDE_ASM("be/beintstat", _$_10cBELibrary);
 #ifdef SKIP_ASM
-void operator_delete(int*);
 extern "C" void cBESaveInterface_purgeInterface(void);
 
 /**
- * Destroys the BE library: frees every BE interface singleton, then the object itself when asked to.
+ * Destroys the BE library: frees every BE interface singleton.
  *
  * Each interface is deleted (none has a destructor) and its pointer cleared; cBESaveInterface_purgeInterface() does
  * the save interface and frees its save buffer.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
-extern "C" void cBELibrary__cBELibrary(void* self, int flags)
+cBELibrary::~cBELibrary()
 {
     delete cBENewRaceInterface_instance;
     cBENewRaceInterface_instance = 0;
@@ -540,8 +535,6 @@ extern "C" void cBELibrary__cBELibrary(void* self, int flags)
     cBEAggressionInterface_instance = 0;
     delete cBERewardInterface_instance;
     cBERewardInterface_instance = 0;
-    if (flags & 1)
-        operator_delete((int*)self);
 }
 #endif
 

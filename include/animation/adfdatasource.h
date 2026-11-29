@@ -183,7 +183,9 @@ struct cAdfDataSource {
     void getFramePartData(void* dest, unsigned int* frame, int part, void* startChan, long numChans)
         __asm__("cAdfDataSource_getFramePartData");
 
-    // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
+    // Constructors (bound to their retail symbols) / destructor (g++ 2.95 names it _$_<n>cX).
+    cAdfDataSource(const char* src) __asm__("cAdfDataSource_cAdfDataSource");
+    cAdfDataSource(tAdfArchive* data) __asm__("cAdfDataSource_cAdfDataSource1");
     ~cAdfDataSource();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };

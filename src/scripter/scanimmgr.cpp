@@ -62,7 +62,8 @@ INCLUDE_ASM("scripter/scanimmgr", cScriptAnimBankManager_LinkBank);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* cAdfDataSource_cAdfDataSource1(void* mem, void* data);
+// PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern const char str_cAdfDataSource[];
 extern const char str_pTableAnimID[];
 
@@ -119,8 +120,7 @@ int cScriptAnimBankManager::LinkBank(int id, void* data)
         bankInfo = (sScLinkEntry*)cScriptAnimBankManager_GetEmptyBankInfo_v(this);
         bankInfo->id = id;
         bankInfo->data = data;
-        sScBank* bank = (sScBank*)cAdfDataSource_cAdfDataSource1(cMemMan_alloc(0x18, str_cAdfDataSource, mMemFlags, 0),
-                bankInfo->data);
+        sScBank* bank = (sScBank*)new (str_cAdfDataSource, mMemFlags, 0) cAdfDataSource((tAdfArchive*)bankInfo->data);
         int n = bank->hdr->count;
         bankInfo->used = 0;
         for (int i = 0; i < n; i++) {

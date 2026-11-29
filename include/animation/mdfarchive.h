@@ -80,6 +80,8 @@ CHECK_OFFSET(tMdfHotSpot, mOffset, 0x00);
 CHECK_OFFSET(tMdfHotSpot, mBoneId, 0x0C);
 CHECK_SIZE(tMdfHotSpot, 0x10);
 
+void operator_delete(int* p);
+
 struct cMdfArchive {
     void* Archive;                  // 0x000 [O]
     tMdfArchive* ArchiveHeader;     // 0x004 [O]
@@ -98,6 +100,11 @@ struct cMdfArchive {
     void attachArchive(int data) __asm__("cMdfArchive_attachArchive__FPvi");
     void* attachConstArchive() __asm__("cMdfArchive_attachConstArchive__FPv");
     void loadArchive(int name, int flags) __asm__("cMdfArchive_loadArchive");
+
+    // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
+    cMdfArchive() __asm__("cMdfArchive_cMdfArchive__FPv");
+    ~cMdfArchive();
+    static void operator delete(void* p) { operator_delete((int*)p); }
 };
 
 CHECK_OFFSET(cMdfArchive, Archive, 0x000);

@@ -96,7 +96,7 @@ CHECK_OFFSET(tWorldMemBlock, pNext, 0x14);
 CHECK_SIZE(tWorldMemBlock, 0x18);
 
 // A pool of equal blocks (On Tour cWorldBlockAllocator, 0x14; retail cWorldMemoryMan holds three, 0x14 apart).
-// Methods: cWorldBlockAllocator_init, cWorldBlockAllocator__cWorldBlockAllocator (dtor), cWorldBlockAllocator_getFreeBlock, cWorldBlockAllocator_releaseBlock.
+// Methods: cWorldBlockAllocator_init, _$_20cWorldBlockAllocator (dtor), cWorldBlockAllocator_getFreeBlock, cWorldBlockAllocator_releaseBlock.
 // The pool sizes are cWorldMemoryMan::m_BlockMemType[3] = cWorldMemoryMan_m_BlockMemType: {type, uiNumBlock, uiBlockSize} =
 // {0, 2, 0x4000}, {1, 0, 0x8000}, {2, 0x35, 0x20000}.
 struct cWorldBlockAllocator {
@@ -110,6 +110,10 @@ struct cWorldBlockAllocator {
     void* getFreeBlock() __asm__("cWorldBlockAllocator_getFreeBlock__FPv");
     void releaseBlock(void* vitem) __asm__("cWorldBlockAllocator_releaseBlock__FPvT0");
     void init(int count, int blockSize) __asm__("cWorldBlockAllocator_init");
+
+    // Destructor: g++ 2.95 names its symbol itself (_$_<n>cX).
+    ~cWorldBlockAllocator();
+    static void operator delete(void* p) { operator_delete((int*)p); }
 };
 
 CHECK_OFFSET(cWorldBlockAllocator, m_uiBlockSize, 0x00);
@@ -134,7 +138,9 @@ struct cSectionBlockAllocator {
     void releaseBlocks() __asm__("cSectionBlockAllocator_releaseBlocks");
     char* allocate(int size, unsigned int flags) __asm__("cSectionBlockAllocator_allocate");
 
-    // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
+    // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
+    cSectionBlockAllocator(cWorldBlockAllocator* allocator, unsigned int sectionId)
+        __asm__("cSectionBlockAllocator_cSectionBlockAllocator__FPvii");
     ~cSectionBlockAllocator();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };
@@ -148,7 +154,7 @@ CHECK_SIZE(cSectionBlockAllocator, 0x14);
 
 // cWorldMemoryMan: the world's memory manager (one instance: cWorldCache::m_pWorldMemMan, cWorldCache_init:
 // cMemMan_alloc(0x13C, "WORLD MEMMAN")). On Tour 0x13C, same layout. Methods: cWorldMemoryMan::cWorldMemoryMan,
-// cWorldMemoryMan__cWorldMemoryMan (dtor: destroys the three pools), cWorldMemoryMan_activateSectionMem, cWorldMemoryMan_deactivateSectionMem
+// _$_15cWorldMemoryMan (dtor: destroys the three pools), cWorldMemoryMan_activateSectionMem, cWorldMemoryMan_deactivateSectionMem
 // (deactivateSectionMem); allocate() is inline (cWorldCache_addBxStreamDataTest: m_pSectionAllocator[section]).
 struct cWorldMemoryMan {
     cWorldBlockAllocator m_BlockAllocator[3]; // 0x000 [O]; [R] ctor inits the three from m_BlockMemType;
@@ -161,6 +167,8 @@ struct cWorldMemoryMan {
     void deactivateSectionMem(int i) __asm__("cWorldMemoryMan_deactivateSectionMem");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
+    ~cWorldMemoryMan();
+    static void operator delete(void* p) { operator_delete((int*)p); }
     cWorldMemoryMan();
 };
 
@@ -292,7 +300,7 @@ CHECK_OFFSET(tWorldCacheHullPage, m_iTouchTick, 0x10);
 CHECK_OFFSET(tWorldCacheHullPage, m_iRenderTick, 0x14);
 CHECK_SIZE(tWorldCacheHullPage, 0x18);
 
-// cWorldCache methods (world/worldcache 0x003A7DD0-0x003A8F80): cWorldCache_cWorldCache, cWorldCache__cWorldCache,
+// cWorldCache methods (world/worldcache 0x003A7DD0-0x003A8F80): cWorldCache_cWorldCache, _$_11cWorldCache,
 // cWorldCache_purge, cWorldCache_reset, cWorldCache_init, cWorldCache_activateSectionMem, cWorldCache_deactivateSectionMem
 // (deactivateSectionMem), cWorldCache_update, cWorldCache_initPageMap, cWorldCache_resetPageMap, cWorldCache_touchPage
 // (touchPage), cWorldCache_flushPage, cWorldCache_setPageLock, cWorldCache_isPageLocked, cWorldCache_purgePage
@@ -350,6 +358,11 @@ struct cWorldCache {
     void removeBxStreamData(int cell, int type, tResourceID key) __asm__("cWorldCache_removeBxStreamData");
     void activateSectionPatches(int idx) __asm__("cWorldCache_activateSectionPatches");
     int init(const char* name, Nash* pNash) __asm__("cWorldCache_init");
+
+    // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
+    cWorldCache() __asm__("cWorldCache_cWorldCache");
+    ~cWorldCache();
+    static void operator delete(void* p) { operator_delete((int*)p); }
 };
 
 CHECK_OFFSET(cWorldCache, mp_DataHeader, 0x0000);

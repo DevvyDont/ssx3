@@ -8,8 +8,7 @@
 INCLUDE_ASM("camera/cameracontroller", cCameraController_cCameraController);
 #ifdef SKIP_ASM
 extern char str_Algorithm_List[];
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-void* cCameraAlgoList_cCameraAlgoList(void* self);
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 /**
  * Constructs the camera controller base for a camera, with an empty algorithm list and no input.
@@ -21,8 +20,7 @@ void* cCameraAlgoList_cCameraAlgoList(void* self);
  */
 cCameraController::cCameraController(cCamera* camera)
 {
-    AlgorithmList =
-        (cCameraAlgoList*)cCameraAlgoList_cCameraAlgoList(cMemMan_alloc(8, str_Algorithm_List, 0x20000000, 0));
+    AlgorithmList = new (str_Algorithm_List, 0x20000000, 0) cCameraAlgoList;
     Camera = camera;
     Input = 0;
     Type = 0;

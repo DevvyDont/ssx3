@@ -5,7 +5,7 @@
 // be/bedbprofile.h) loaded from data/char/boltps2.dat, three more record tables from the same file (the 12-byte bolt
 // rules, two 8-byte tables), and per-group (character) counts / first indexes and lookup tables built over them. Not
 // allocated: the one instance is a static (cBELibrary_boltDB at 0x004A6750, likely On Tour-style `static cBEBoltDB
-// boltDB` of cBELibrary), constructed (cBEBoltDB_cBEBoltDB) and destroyed (cBEBoltDB__cBEBoltDB, flags 2) by
+// boltDB` of cBELibrary), constructed (cBEBoltDB_cBEBoltDB) and destroyed (_$_9cBEBoltDB, flags 2) by
 // __sti__all_in_one_be_cpp (be/bedbreward). cBEBoltInterface_getBoltDB__FPv returns it;
 // cBEBoltInterface_loadBoltDB__FPv / cBELibrary_loadData load it (cBEBoltDB_load),
 // cBEBoltInterface_refreshVisibleBolts__FPv rebuilds it for the riders in play (cBEBoltDB_refreshVisibleBolts ->
@@ -91,6 +91,8 @@ CHECK_SIZE(tBEBoltGroup, 0x8);
 enum { kCHEATCHAR_NUM = 30 };
 
 struct tBEBoltDef;
+
+void operator_delete(int* p);
 
 struct cBEBoltDB {
     char* mpBoltsFile;               // 0x000 (ours) [R] loadFile: = new char[BXFILE_sizez(file)] tagged
@@ -179,6 +181,11 @@ struct cBEBoltDB {
     tBEBoltPair* getCharPairs(int i) __asm__("cBEBoltDB_getCharPairs");
     int getNumCharGroups(int i) __asm__("cBEBoltDB_getNumCharGroups__FPvi");
     tBEBoltGroup* getCharGroups(int i) __asm__("cBEBoltDB_getCharGroups");
+
+    // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
+    cBEBoltDB() __asm__("cBEBoltDB_cBEBoltDB");
+    ~cBEBoltDB();
+    static void operator delete(void* p) { operator_delete((int*)p); }
 };
 
 CHECK_OFFSET(cBEBoltDB, mpBoltsFile, 0x000);

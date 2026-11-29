@@ -2770,9 +2770,8 @@ extern float D_004C57F0[4];
 extern float D_004C5800[4];
 extern float D_004C5810[4];
 extern float D_004C5820[4];
-extern "C" void* __17cCameraTriggerMan(void*);
-extern "C" void cCameraTriggerMan__cCameraTriggerMan(void*, int);
 extern int D_004A4DF0;
+inline void* operator new(unsigned int, void* p) { return p; }
 void sti_00175A20(int init, int prio) __asm__("func_00175A20");
 /**
  * Runs the static constructors or destructors of this unit's globals (g++'s static initialization and destruction).
@@ -2780,8 +2779,7 @@ void sti_00175A20(int init, int prio) __asm__("func_00175A20");
  * Only priority 0xFFFF does anything. With @p init set it fills the 56 four-float constants D_004C54B0..D_004C5820 (the
  * colour and blend vectors every unit of this kind sets up; nothing else in the ELF reads these copies), sets the word
  * D_004A4DF0 to all ones (its low byte, then the upper 24 bits) and constructs the camera trigger manager
- * gCamTriggerMan with cCameraTriggerMan::cCameraTriggerMan. With @p init clear it destroys gCamTriggerMan
- * (cCameraTriggerMan__cCameraTriggerMan, flags 2). func_00176A28 calls it with (1, 0xFFFF) and func_00176A48 with (0,
+ * gCamTriggerMan. With @p init clear it destroys gCamTriggerMan. func_00176A28 calls it with (1, 0xFFFF) and func_00176A48 with (0,
  * 0xFFFF).
  *
  * @param init  1 to construct, 0 to destroy
@@ -3017,9 +3015,9 @@ void sti_00175A20(int init, int prio)
             D_004C5820[3] = 0.0f;
             *(char*)&D_004A4DF0 = -1;
             D_004A4DF0 = (D_004A4DF0 & 0xFF) | 0xFFFFFF00u;
-            __17cCameraTriggerMan(((char*)&gCamTriggerMan));
+            new (&gCamTriggerMan) cCameraTriggerMan;
         } else {
-            cCameraTriggerMan__cCameraTriggerMan(((char*)&gCamTriggerMan), 2);
+            gCamTriggerMan.~cCameraTriggerMan();
         }
     }
 }
@@ -3371,7 +3369,6 @@ t3Vector* cCTObject::scale()
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cCTVolume_cCTVolume);
 #ifdef SKIP_ASM
 extern void* cCTVolume_vtbl[];
-inline void* operator new(unsigned int, void* p) { return p; }
 
 // The abstract volume's constructor (cCTObject defaults, then its own vtable), like sCTVolEllG / sCTVolBoxG.
 struct sCTVolumeG : sCTBoundObjG {
@@ -6519,10 +6516,6 @@ void cTrackFileMan::scanLocations()
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cTrackFileMan_checkLocation);
 #ifdef SKIP_ASM
 struct cBXString;
-struct cBigFile;
-// PORT: the bigfile ctor forwards (path, flags) to cBigFile_open; bind the 3-arg form.
-cBigFile* cBigFile_cBigFile1_A830(cBigFile* self, const char* path, int flags) __asm__("cBigFile_cBigFile1__FP8cBigFile");
-void cBigFile__cBigFile(cBigFile* self, int flags);
 extern "C" int strcasecmp(const char* a, const char* b);
 extern "C" int isValidMap(const char* path, int n, void* names);
 extern char str_data_worlds[];
@@ -6552,14 +6545,11 @@ int cTrackFileMan::checkLocation(char* name, char* tag)
         }
     }
     cBXString base = str_data_worlds + cBXString(tag);
-    cBigFile bf;
+    cBigFile bf((base + str_big).Str, 0x100);
     tWorldSectionScan nm;
-    cBigFile* pbf = (cBigFile*)&bf;
-    cBigFile_cBigFile1_A830(pbf, (base + str_big).Str, 0x100);
     nm.sectionName = name;
     int anyFound = isValidMap(base.Str, 1, &nm);
     int result = anyFound == 0 ? 0 : nm.bFound;
-    cBigFile__cBigFile((cBigFile*)&bf, 2);
     return result;
 }
 #endif
@@ -6568,10 +6558,6 @@ int cTrackFileMan::checkLocation(char* name, char* tag)
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cTrackFileMan_checkLocation1);
 #ifdef SKIP_ASM
 struct cBXString;
-struct cBigFile;
-// PORT: the bigfile ctor forwards (path, flags) to cBigFile_open; bind the 3-arg form.
-cBigFile* cBigFile_cBigFile1_17A978(cBigFile* self, const char* path, int flags) __asm__("cBigFile_cBigFile1__FP8cBigFile");
-void cBigFile__cBigFile(cBigFile* self, int flags);
 extern "C" int strcasecmp(const char* a, const char* b);
 extern "C" int isValidMap(const char* path, int n, void* names);
 extern char str_data_worlds[];
@@ -6619,12 +6605,9 @@ int cTrackFileMan::checkLocation1(int n, void* namesp, char* tag)
         return 0;
     }
     cBXString base = str_data_worlds + cBXString(tag);
-    cBigFile bf;
-    cBigFile* pbf = (cBigFile*)&bf;
-    cBigFile_cBigFile1_17A978(pbf, (base + str_big).Str, 0x100);
+    cBigFile bf((base + str_big).Str, 0x100);
     int anyFound = isValidMap(base.Str, n, names);
     if (anyFound == 0) {
-        cBigFile__cBigFile((cBigFile*)&bf, 2);
         return 0;
     }
     for (int k = 0; k < n; k++) {
@@ -6638,7 +6621,6 @@ int cTrackFileMan::checkLocation1(int n, void* namesp, char* tag)
             }
         }
     }
-    cBigFile__cBigFile((cBigFile*)&bf, 2);
     return anyFound;
 }
 #endif
@@ -6650,17 +6632,12 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cBackgroundMan_cBackgroundMan
  * Constructs an empty background-image manager.
  *
  * Zeroes the texture id array (+0x0) and image count (+0x4) and sets the active image (+0x8) to -1 (none).
- *
- * @return @p self
  */
-void* cBackgroundMan_cBackgroundMan(void* vself)
+cBackgroundMan::cBackgroundMan()
 {
-    cBackgroundMan* self = (cBackgroundMan*)vself;
-    int zero = 0;
-    self->miNumImage = zero;
-    self->miActiveImage = -1;
-    *(int*)self = zero;
-    return ((void*)self);
+    miNumImage = 0;
+    miActiveImage = kNoImage;
+    mpiImageTID = 0;
 }
 #endif
 

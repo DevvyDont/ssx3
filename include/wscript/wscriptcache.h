@@ -213,6 +213,9 @@ enum eWScriptCacheState {
     kWSCacheState_Ready = 3
 };
 
+void operator_delete(int* p);
+void cMemMan_free(void* p);         // bx/memman (cMemMan_free__FPv)
+
 struct cWScriptCacheEntry {
     short mState;                   // 0x000 [O] eWScriptCacheState; [R] ctor 0
     short mStreamed;                // 0x002 [O]; [R] ctor 0
@@ -232,6 +235,15 @@ struct cWScriptCacheEntry {
     int getMissionScripts() __asm__("cWScriptCacheEntry_getMissionScripts");
     void load(const cBXString& fileName) __asm__("cWScriptCacheEntry_load");
     void unload() __asm__("cWScriptCacheEntry_unload");
+
+    // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
+    cWScriptCacheEntry() __asm__("cWScriptCacheEntry_cWScriptCacheEntry__FPv");
+    ~cWScriptCacheEntry();
+    static void operator delete(void* p) { operator_delete((int*)p); }
+    // [R] cWScriptCache_init allocates the entries with operator_new__FUi (size, tag, flags, d), behind an array
+    // cookie 0x10 bytes before them; delete[] frees the block with cMemMan_free.
+    static void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
+    static void operator delete[](void* p) { cMemMan_free(p); }
 };
 
 CHECK_OFFSET(cWScriptCacheEntry, mAsyncHandle, 0x004);

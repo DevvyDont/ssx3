@@ -2271,15 +2271,11 @@ extern "C" void BracketTargetDistance(float* dist)
 INCLUDE_ASM("camera/script/scriptcontroller", cCameraTriggerList_cCameraTriggerList__FPv);
 #ifdef SKIP_ASM
 /**
- * Constructs a camera trigger list: clears its first word (the trigger array pointer).
- *
- * @return @p self
+ * Constructs a camera trigger list with no trigger array.
  */
-void* cCameraTriggerList_cCameraTriggerList(void* vself)
+cCameraTriggerList::cCameraTriggerList()
 {
-    cCameraTriggerList* self = (cCameraTriggerList*)vself;
-    *(int*)self = 0;
-    return ((void*)self);
+    Triggers = 0;
 }
 #endif
 

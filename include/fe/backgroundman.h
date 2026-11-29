@@ -27,7 +27,8 @@ struct cBackgroundMan {
     bool loadImages() __asm__("cBackgroundMan_loadImages");
     void renderImage() __asm__("cBackgroundMan_renderImage");
 
-    // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
+    // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
+    cBackgroundMan() __asm__("cBackgroundMan_cBackgroundMan__FPv");
     ~cBackgroundMan();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };

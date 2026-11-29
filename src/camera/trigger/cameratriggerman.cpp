@@ -630,14 +630,11 @@ INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerStack_cCameraTrigge
 void cCameraTriggerStack_init(cCameraTriggerStack* self);
 
 /**
- * Constructs a camera trigger stack: runs cCameraTriggerStack_init on it.
- *
- * @return @p self
+ * Constructs an empty camera trigger stack (init).
  */
-extern "C" cCameraTriggerStack* cCameraTriggerStack_cCameraTriggerStack(cCameraTriggerStack* self)
+cCameraTriggerStack::cCameraTriggerStack()
 {
-    self->init();
-    return self;
+    init();
 }
 #endif
 

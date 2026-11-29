@@ -75,7 +75,7 @@ void cUIState::showObjSafe(char* name)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uistate", cUIStateStack__cUIStateStack);
+INCLUDE_ASM("ui/uistate", _$_13cUIStateStack);
 #ifdef SKIP_ASM
 extern "C" void cUIStateStack_destroyStates(void* self);
 extern "C" void cList_destroyList(void*);
@@ -83,12 +83,14 @@ extern "C" void cListNode_destroyListNode(void* self);
 void operator_delete(int*);
 extern void* cList_vtbl[];
 extern void* cListNode_vtbl[];
+// ~cUIStateStack (g++'s symbol): kept a C function, since ~cList inlined for the member at +0x1C cannot match.
+extern "C" void cUIStateStack__cUIStateStack(cUIStateStack* self, int flags) __asm__("_$_13cUIStateStack");
 
 /**
  * Destroys a UI state stack: destroys its states (cUIStateStack_destroyStates), then its two lists.
  *
  * The lists are the main stack (+0x0) and the explicit stack (+0x1C); bit 0 of @p flags frees the object. The UI engine
- * destructor cUIEngine__cUIEngine runs it on its +0x18.
+ * destructor ~cUIEngine runs it on its mStateStack.
  *
  * @param flags  g++ destructor flags; bit 0 frees the object
  */

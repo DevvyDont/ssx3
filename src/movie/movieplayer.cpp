@@ -3964,19 +3964,14 @@ cMCOverlayManager::~cMCOverlayManager()
 INCLUDE_ASM("movie/movieplayer", cOcclusionMan_cOcclusionMan__FPv);
 #ifdef SKIP_ASM
 /**
- * Constructs the occlusion manager by zeroing its words at +0x0, +0x4, +0x108 and +0x10C.
- *
- * @return @p self
+ * Constructs the occlusion manager with no curtains: no planes, none in view, none active.
  */
-void* cOcclusionMan_cOcclusionMan(void* vself)
+cOcclusionMan::cOcclusionMan()
 {
-    cOcclusionMan* self = (cOcclusionMan*)vself;
-    int zeroValue = 0;
-    self->m_iNumPlanes = zeroValue;
-    self->m_iNumInView = zeroValue;
-    self->m_iNumActive = zeroValue;
-    *(int*)self = zeroValue;
-    return ((void*)self);
+    m_iNumPlanes = 0;
+    m_iNumInView = 0;
+    m_iNumActive = 0;
+    m_pPlanes = 0;
 }
 #endif
 

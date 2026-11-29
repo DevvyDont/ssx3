@@ -2,6 +2,7 @@
 #include "vtable.h"
 #include "bx/appman.h"
 #include "bx/execman.h"
+#include "bx/memblockman.h"
 
 //100%
 INCLUDE_ASM("bx/memblockman", cMemMan_initialize);
@@ -249,14 +250,7 @@ int func_00319D18(void* self)
 //100%
 INCLUDE_ASM("bx/memblockman", cMemBlockMan_initialize);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-void* TMemContainer8_TMemContainer8(void* p);
-void* TMemContainer16_TMemContainer16(void* p);
-void* TMemContainer32_TMemContainer32(void* p);
-void* TMemContainer64_TMemContainer64(void* p);
-void* TMemContainer128_TMemContainer128(void* p);
-void* TMemContainer256_TMemContainer256(void* p);
-void* TMemContainer512_TMemContainer512(void* p);
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern const char str_m_container8[];
 extern const char str_m_container16[];
 extern const char str_m_container32[];
@@ -279,13 +273,13 @@ extern int cMemBlockMan_m_initialized;
  */
 extern "C" void cMemBlockMan_initialize(void)
 {
-    cMemBlockMan_m_container8 = TMemContainer8_TMemContainer8(cMemMan_alloc(2052, str_m_container8, 0x1000000, 0));
-    cMemBlockMan_m_container16 = TMemContainer16_TMemContainer16(cMemMan_alloc(8196, str_m_container16, 0x2000000, 0));
-    cMemBlockMan_m_container32 = TMemContainer32_TMemContainer32(cMemMan_alloc(24580, str_m_container32, 0x3000000, 0));
-    cMemBlockMan_m_container64 = TMemContainer64_TMemContainer64(cMemMan_alloc(0x32004, str_m_container64, 0x4000000, 0));
-    cMemBlockMan_m_container128 = TMemContainer128_TMemContainer128(cMemMan_alloc(0x25804, str_m_container128, 0x5000000, 0));
-    cMemBlockMan_m_container256 = TMemContainer256_TMemContainer256(cMemMan_alloc(0x20004, str_m_container256, 0x6000000, 0));
-    cMemBlockMan_m_container512 = TMemContainer512_TMemContainer512(cMemMan_alloc(0x20004, str_m_container512, 0x7000000, 0));
+    cMemBlockMan_m_container8 = new (str_m_container8, 0x1000000, 0) TMemContainer8;
+    cMemBlockMan_m_container16 = new (str_m_container16, 0x2000000, 0) TMemContainer16;
+    cMemBlockMan_m_container32 = new (str_m_container32, 0x3000000, 0) TMemContainer32;
+    cMemBlockMan_m_container64 = new (str_m_container64, 0x4000000, 0) TMemContainer64;
+    cMemBlockMan_m_container128 = new (str_m_container128, 0x5000000, 0) TMemContainer128;
+    cMemBlockMan_m_container256 = new (str_m_container256, 0x6000000, 0) TMemContainer256;
+    cMemBlockMan_m_container512 = new (str_m_container512, 0x7000000, 0) TMemContainer512;
     cMemBlockMan_m_initialized = 1;
 }
 #endif

@@ -2354,11 +2354,10 @@ void tParticleEmitter::calcBoundBox(tBoundBox* bb)
 INCLUDE_ASM("render/graphicsman", cStaticEmitter_cStaticEmitter);
 #ifdef SKIP_ASM
 extern char cStaticEmitter_vtbl[];
-void tParticleEmitter_tParticleEmitter(void*);
 
 /**
- * Constructs a static particle emitter: the embedded tParticleEmitter at +0x10 (tParticleEmitter_tParticleEmitter),
- * then m_initialized 0 and mCurrentFlipTexture 0.
+ * Constructs a static particle emitter: the embedded tParticleEmitter at +0x10, then m_initialized 0 and
+ * mCurrentFlipTexture 0.
  */
 cStaticEmitter::cStaticEmitter()
 {

@@ -2,6 +2,7 @@
 #include "common.h"
 #include "bx/memman.h"
 #include "be/be.h"
+#include "be/belibrary.h"
 #include "be/bestate.h"
 #include "be/beinterface.h"
 #include "replay/bxreplayframe.h"
@@ -13,7 +14,8 @@ extern cBE* cBEState_pBE;
 extern char str_BE[];
 extern char str_BELibrary[];
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" cBELibrary* cBELibrary_cBELibrary(void* mem);
+// PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 /**
  * Returns the back end singleton, creating it and its three game-flow states on first use.
@@ -29,7 +31,7 @@ extern "C" cBE* cBE_getBE()
     if (cBE_instance == 0)
     {
         cBE_instance = (cBE*)cMemMan_alloc(4, str_BE, 0, 0);
-        cBE_library = cBELibrary_cBELibrary(cMemMan_alloc(1, str_BELibrary, 0, 0));
+        cBE_library = new (str_BELibrary, 0, 0) cBELibrary;
         cBE_aBEState[0] = cBEPreRaceState::getState(0);
         cBE_aBEState[1] = cBERaceState::getState(1);
         cBE_aBEState[2] = cBEPostRaceState::getState(2);
@@ -76,19 +78,16 @@ cBEInterface* cBE::getInterface(int kind)
 //100%
 INCLUDE_ASM("be/be", cBE_purgeBE);
 #ifdef SKIP_ASM
-extern "C" void cBELibrary__cBELibrary(cBELibrary* p, int a);
-
 /**
  * Tears down the back end: the BE library, the three game-flow states and the BE object.
  *
- * Destroys the library (cBE_library, flags 3) if there is one, calls virtual slot 2 on each state, frees the
+ * Deletes the library (cBE_library) if there is one, calls virtual slot 2 on each state, frees the
  * 4-byte "BE" object and clears cBE_instance and the exists flag cBE_BEInitialized, so the next cBE_getBE() builds
  * everything again. cBE_library itself is not cleared.
  */
 extern "C" void cBE_purgeBE(void)
 {
-    if (cBE_library)
-        cBELibrary__cBELibrary(cBE_library, 3);
+    delete cBE_library;
     cBE_aBEState[0]->purgeState();
     cBE_aBEState[1]->purgeState();
     cBE_aBEState[2]->purgeState();

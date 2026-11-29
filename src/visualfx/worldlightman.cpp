@@ -1682,17 +1682,13 @@ extern "C" void func_002F7A60(void) {
 INCLUDE_ASM("visualfx/worldlightman", tParticleEmitter_tParticleEmitter__FPv);
 #ifdef SKIP_ASM
 /**
- * Constructs a particle emitter in place; there is nothing to initialise, so it returns @p self.
+ * Constructs a particle emitter; there is nothing to initialise.
  *
- * The cStaticEmitter and cDynamicEmitter constructors run it on their embedded emitter (+0x10, +0x20), and
- * cBoardSparkFX_cBoardSparkFX on a fresh 336-byte "Board_Spark_Emitter" block before tParticleEmitter_randomize.
- *
- * @return @p self
+ * The cStaticEmitter and cDynamicEmitter constructors build their embedded emitter (+0x10, +0x20) with it, and
+ * cBoardSparkFX's a new 336-byte "Board_Spark_Emitter" before tParticleEmitter_randomize.
  */
-void* tParticleEmitter_tParticleEmitter(void* vself)
+tParticleEmitter::tParticleEmitter()
 {
-    tParticleEmitter* self = (tParticleEmitter*)vself;
-    return ((void*)self);
 }
 #endif
 

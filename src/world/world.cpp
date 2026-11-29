@@ -14,68 +14,50 @@
 //100%
 INCLUDE_ASM("world/world", cWorld_cWorld);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* cWorldCache_cWorldCache(void* mem);
-extern "C" void* __13cWScriptCacheP6cWorld(void* mem, void* world);
-extern "C" void* __16cWorldPainterMan(void* mem);
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void SphereTree_initCache(int a, int b, int c, int d);
 extern char str_cWorldCache[];
 extern char str_cWScriptCache[];
 extern char str_cWorldPainterMan_b[];
-// The unit declares cWorld_m_pTheWorld as int (later); this view stores the world pointer.
 
 /**
  * Constructs the world and makes it the current one (cWorld_m_pTheWorld).
  *
- * Creates the world cache, the world-script cache and the world painter manager, clears +0x10/+0x14 and sets
- * up the sphere-tree cache (SphereTree_initCache(10, 4, 2, 5)).
- *
- * @return self
+ * Creates the world cache, the world-script cache and the world painter manager, clears the sphere-tree and
+ * poly-model lists and sets up the sphere-tree cache (SphereTree_initCache(10, 4, 2, 5)).
  */
-extern "C" void* cWorld_cWorld(void** self)
+cWorld::cWorld()
 {
-    cWorld_m_pTheWorld = (cWorld*)(self);
-    self[0] = cWorldCache_cWorldCache(cMemMan_alloc(0x1C00, str_cWorldCache, 0, 0));
-    self[1] = __13cWScriptCacheP6cWorld(cMemMan_alloc(0x10, str_cWScriptCache, 0, 0), self);
-    self[2] = __16cWorldPainterMan(cMemMan_alloc(8, str_cWorldPainterMan_b, 0, 0));
-    self[4] = 0;
-    self[5] = 0;
+    cWorld_m_pTheWorld = this;
+    m_pWorldCache = new (str_cWorldCache, 0, 0) cWorldCache;
+    m_pWScriptCache = new (str_cWScriptCache, 0, 0) cWScriptCache(this);
+    m_pWorldPainterMan = new (str_cWorldPainterMan_b, 0, 0) cWorldPainterMan;
+    m_pSphTrees = 0;
+    m_pPolyModels = 0;
     SphereTree_initCache(10, 4, 2, 5);
-    return self;
 }
 #endif
 
 //100%
-INCLUDE_ASM("world/world", cWorld__cWorld);
+INCLUDE_ASM("world/world", _$_6cWorld);
 #ifdef SKIP_ASM
-extern "C" void cWorldCache__cWorldCache(int* self, int flags);
-extern "C" void _$_13cWScriptCache(void* self, int flags);
-extern "C" void _$_16cWorldPainterMan(void* self, int flags);
 extern "C" void SphereTree_purgeCache(void);
-void operator_delete(int* p);
 
 /**
- * Destroys the world: graphics manager slot 107, then deletes its caches and the world painter manager.
+ * Destroys the world: the graphics manager purges its mesh data, then the caches and the world painter manager are
+ * deleted.
  *
  * Also calls SphereTree_purgeCache() and clears cWorld_m_pTheWorld.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
-extern "C" void cWorld__cWorld(void** self, int flags)
+cWorld::~cWorld()
 {
     cPS2GraphicsMan* obj = cGraphicsMan_TheGraphicsMan;
     obj->PurgeMeshData();
-    if (self[0] != 0) {
-        cWorldCache__cWorldCache((int*)self[0], 3);
-    }
-    delete (cWScriptCache*)self[1];
-    delete (cWorldPainterMan*)self[2];
+    delete m_pWorldCache;
+    delete m_pWScriptCache;
+    delete m_pWorldPainterMan;
     SphereTree_purgeCache();
     cWorld_m_pTheWorld = 0;
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
 }
 #endif
 

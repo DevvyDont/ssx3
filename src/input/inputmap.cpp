@@ -189,14 +189,12 @@ void cInputMap::purgeMapFile()
 //100%
 INCLUDE_ASM("input/inputmap", cInputMap_getValue);
 #ifdef SKIP_ASM
-void* cInputExec_cInputExec(void* self);
 extern "C" float cInputExec_execute(void* parser, void* a1, void* a2);
 
 /**
  * Evaluates one compiled map statement against a controller pad and returns its value.
  *
- * Builds a 0x190-byte evaluator on the stack with cInputExec_cInputExec() and runs cInputExec_execute() on the op-code
- * stream at the statement's offset.
+ * Builds a local evaluator (cInputExec) and runs cInputExec_execute() on the op-code stream at the statement's offset.
  *
  * @param inputPad  the controller pad to read (On Tour cInputPad*)
  * @param id  statement slot (input state id) to evaluate
@@ -204,16 +202,14 @@ extern "C" float cInputExec_execute(void* parser, void* a1, void* a2);
  */
 float cInputMap::getValue(cInputPad* inputPad, int id)
 {
-    char parser[400];
-    cInputExec_cInputExec(parser);
-    return cInputExec_execute(parser, inputPad, &OpCodeBuf[MapOffset[id]]);
+    cInputExec parser;
+    return cInputExec_execute(&parser, inputPad, &OpCodeBuf[MapOffset[id]]);
 }
 #endif
 
 //100%
 INCLUDE_ASM("input/inputmap", cInputMap_getValue1);
 #ifdef SKIP_ASM
-void* cInputExec_cInputExec(void* self);
 extern "C" float cInputExec_execute(void* parser, void* a1, void* a2);
 
 
@@ -242,7 +238,6 @@ float cInputMap::getValue1(cInputPad* inputPad, int stateId, int modifier, float
                            float config3, float config4, float config5, float config6, float config7)
 {
     cInputExec parser;
-    cInputExec_cInputExec(&parser);
     parser.DefaultButtonModifier = modifier;
     parser.Config[1] = config0;
     parser.Config[2] = config1;
@@ -259,7 +254,6 @@ float cInputMap::getValue1(cInputPad* inputPad, int stateId, int modifier, float
 //100%
 INCLUDE_ASM("input/inputmap", cInputMap_getState);
 #ifdef SKIP_ASM
-void* cInputExec_cInputExec(void* self);
 extern "C" float cInputExec_execute(void* parser, void* a1, void* a2);
 
 /**
@@ -273,16 +267,14 @@ extern "C" float cInputExec_execute(void* parser, void* a1, void* a2);
  */
 bool cInputMap::getState(cInputPad* inputPad, int id)
 {
-    char parser[400];
-    cInputExec_cInputExec(parser);
-    return cInputExec_execute(parser, inputPad, &OpCodeBuf[MapOffset[id]]) != 0.0f;
+    cInputExec parser;
+    return cInputExec_execute(&parser, inputPad, &OpCodeBuf[MapOffset[id]]) != 0.0f;
 }
 #endif
 
 //100%
 INCLUDE_ASM("input/inputmap", cInputMap_getState1);
 #ifdef SKIP_ASM
-void* cInputExec_cInputExec(void* self);
 extern "C" float cInputExec_execute(void* parser, void* a1, void* a2);
 
 
@@ -311,7 +303,6 @@ bool cInputMap::getState1(cInputPad* inputPad, int stateId, int modifier, float 
                           float config3, float config4, float config5, float config6, float config7)
 {
     cInputExec parser;
-    cInputExec_cInputExec(&parser);
     parser.DefaultButtonModifier = modifier;
     parser.Config[1] = config0;
     parser.Config[2] = config1;

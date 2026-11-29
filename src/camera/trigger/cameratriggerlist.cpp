@@ -25,7 +25,7 @@ void cCameraTriggerList::init()
 INCLUDE_ASM("camera/trigger/cameratriggerlist", cCameraTriggerList_reset);
 #ifdef SKIP_ASM
 void operator_delete(int* ptr);
-void tCameraTrigger__tCameraTrigger(void* self, int flags);
+void tCameraTrigger__tCameraTrigger(void* self, int flags) __asm__("_$_14tCameraTrigger");
 
 
 
@@ -59,8 +59,7 @@ void cCameraTriggerList::reset()
             operator_delete((int*)((tCameraTrigger**)self->Triggers)[i]->ExitAction);
             ((tCameraTrigger**)self->Triggers)[i]->ExitAction = 0;
         }
-        if (((tCameraTrigger**)self->Triggers)[i])
-            tCameraTrigger__tCameraTrigger(((tCameraTrigger**)self->Triggers)[i], 3);
+        delete ((tCameraTrigger**)self->Triggers)[i];
         ((tCameraTrigger**)self->Triggers)[i] = 0;
     }
     self->initHeader();

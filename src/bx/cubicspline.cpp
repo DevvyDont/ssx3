@@ -1,4 +1,5 @@
 #include "common.h"
+#include "bx/blockman.h"
 #include "bx/memblockman.h"
 #include "bx/cubicspline.h"
 #include "bx/dynamicmemman.h"
@@ -1828,36 +1829,26 @@ INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_cDynamicMemMan__FPv);
 #ifdef SKIP_ASM
 /**
  * Constructs an empty dynamic heap manager: zeroes its four words (malloc state, heap, core top, heap size).
- *
- * @return @p self
  */
-void* cDynamicMemMan_cDynamicMemMan(void* vself)
+cDynamicMemMan::cDynamicMemMan()
 {
-    cDynamicMemMan* self = (cDynamicMemMan*)vself;
-    self->Heap = 0;
-    self->CoreTop = 0;
-    self->HeapSize = 0;
-    self->MallocState = 0;
-    return ((void*)self);
+    Heap = 0;
+    CoreTop = 0;
+    HeapSize = 0;
+    MallocState = 0;
 }
 #endif
 
 void operator_delete(int* ptr);
 
 //100%
-INCLUDE_ASM("bx/cubicspline", cDynamicMemMan__cDynamicMemMan__FPvi);
+INCLUDE_ASM("bx/cubicspline", _$_14cDynamicMemMan);
 #ifdef SKIP_ASM
 /**
- * Destroys a dynamic heap manager: frees the object when bit 0 of @p flags is set; nothing else to release.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * Destroys a dynamic heap manager: there is nothing to release.
  */
-void cDynamicMemMan__cDynamicMemMan(void* vself, int flags)
+cDynamicMemMan::~cDynamicMemMan()
 {
-    cDynamicMemMan* self = (cDynamicMemMan*)vself;
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
 }
 #endif
 
@@ -2030,22 +2021,18 @@ INCLUDE_ASM("bx/cubicspline", TMemContainer8_TMemContainer8__FPv);
  *
  * The list head at +0x800 points to the first block and the last block's link (+0x7F8) is 0. cMemBlockMan_initialize
  * runs it on the "m_container8" allocation (cMemBlockMan_m_container8).
- *
- * @return @p self
  */
-void* TMemContainer8_TMemContainer8(void* vself)
+TMemContainer8::TMemContainer8()
 {
-    TMemContainer8* self = (TMemContainer8*)vself;
-    self->m_freeList = (TMemBlock8*)((void*)self);
-    char* cursor = (char*)self;
-    char* next = (char*)&self->m_blockList[1];
+    m_freeList = (TMemBlock8*)this;
+    char* cursor = (char*)this;
+    char* next = (char*)&m_blockList[1];
     for (unsigned int i = 0; i < 0xFF; i++) {
         *(void**)cursor = next;
         cursor += 8;
         next += 8;
     }
-    self->m_blockList[255].m_pNext = 0;
-    return ((void*)self);
+    m_blockList[255].m_pNext = 0;
 }
 #endif
 
@@ -2057,22 +2044,18 @@ INCLUDE_ASM("bx/cubicspline", TMemContainer16_TMemContainer16__FPv);
  *
  * The list head at +0x2000 points to the first block and the last block's link (+0x1FF0) is 0. cMemBlockMan_initialize
  * runs it on the "m_container16" allocation (cMemBlockMan_m_container16).
- *
- * @return @p self
  */
-void* TMemContainer16_TMemContainer16(void* vself)
+TMemContainer16::TMemContainer16()
 {
-    TMemContainer16* self = (TMemContainer16*)vself;
-    self->m_freeList = (TMemBlock16*)((void*)self);
-    char* cursor = (char*)self;
-    char* next = (char*)&self->m_blockList[1];
+    m_freeList = (TMemBlock16*)this;
+    char* cursor = (char*)this;
+    char* next = (char*)&m_blockList[1];
     for (unsigned int i = 0; i < 0x1FF; i++) {
         *(void**)cursor = next;
         cursor += 0x10;
         next += 0x10;
     }
-    self->m_blockList[511].m_pNext = 0;
-    return ((void*)self);
+    m_blockList[511].m_pNext = 0;
 }
 #endif
 
@@ -2084,22 +2067,18 @@ INCLUDE_ASM("bx/cubicspline", TMemContainer32_TMemContainer32__FPv);
  *
  * The list head at +0x6000 points to the first block and the last block's link (+0x5FE0) is 0. cMemBlockMan_initialize
  * runs it on the "m_container32" allocation (cMemBlockMan_m_container32).
- *
- * @return @p self
  */
-void* TMemContainer32_TMemContainer32(void* vself)
+TMemContainer32::TMemContainer32()
 {
-    TMemContainer32* self = (TMemContainer32*)vself;
-    self->m_freeList = (TMemBlock32*)((void*)self);
-    char* cursor = (char*)self;
-    char* next = (char*)&self->m_blockList[1];
+    m_freeList = (TMemBlock32*)this;
+    char* cursor = (char*)this;
+    char* next = (char*)&m_blockList[1];
     for (unsigned int i = 0; i < 767; i++) {
         *(void**)cursor = next;
         cursor += 0x20;
         next += 0x20;
     }
-    self->m_blockList[767].m_pNext = 0;
-    return ((void*)self);
+    m_blockList[767].m_pNext = 0;
 }
 #endif
 
@@ -2111,23 +2090,19 @@ INCLUDE_ASM("bx/cubicspline", TMemContainer64_TMemContainer64__FPv);
  *
  * The list head at +0x32000 points to the first block and the last block's link (+0x31FC0) is 0.
  * cMemBlockMan_initialize runs it on the "m_container64" allocation (cMemBlockMan_m_container64).
- *
- * @return @p self
  */
-void* TMemContainer64_TMemContainer64(void* vself)
+TMemContainer64::TMemContainer64()
 {
-    TMemContainer64* self = (TMemContainer64*)vself;
     unsigned int i = 0;
-    self->m_freeList = (TMemBlock64*)((void*)self);
-    char* cursor = (char*)self;
-    char* next = (char*)&self->m_blockList[1];
+    m_freeList = (TMemBlock64*)this;
+    char* cursor = (char*)this;
+    char* next = (char*)&m_blockList[1];
     for (; i < 3199; i++) {
         *(void**)cursor = next;
         cursor += 0x40;
         next += 0x40;
     }
-    self->m_blockList[3199].m_pNext = 0;
-    return ((void*)self);
+    m_blockList[3199].m_pNext = 0;
 }
 #endif
 
@@ -2139,23 +2114,19 @@ INCLUDE_ASM("bx/cubicspline", TMemContainer128_TMemContainer128__FPv);
  *
  * The list head at +0x25800 points to the first block and the last block's link (+0x25780) is 0.
  * cMemBlockMan_initialize runs it on the "m_container128" allocation (cMemBlockMan_m_container128).
- *
- * @return @p self
  */
-void* TMemContainer128_TMemContainer128(void* vself)
+TMemContainer128::TMemContainer128()
 {
-    TMemContainer128* self = (TMemContainer128*)vself;
     unsigned int i = 0;
-    self->m_freeList = (TMemBlock128*)((void*)self);
-    char* cursor = (char*)self;
-    char* next = (char*)&self->m_blockList[1];
+    m_freeList = (TMemBlock128*)this;
+    char* cursor = (char*)this;
+    char* next = (char*)&m_blockList[1];
     for (; i < 1199; i++) {
         *(void**)cursor = next;
         cursor += 0x80;
         next += 0x80;
     }
-    self->m_blockList[1199].m_pNext = 0;
-    return ((void*)self);
+    m_blockList[1199].m_pNext = 0;
 }
 #endif
 
@@ -2167,23 +2138,19 @@ INCLUDE_ASM("bx/cubicspline", TMemContainer256_TMemContainer256__FPv);
  *
  * The list head at +0x20000 points to the first block and the last block's link (+0x1FF00) is 0.
  * cMemBlockMan_initialize runs it on the "m_container256" allocation (cMemBlockMan_m_container256).
- *
- * @return @p self
  */
-void* TMemContainer256_TMemContainer256(void* vself)
+TMemContainer256::TMemContainer256()
 {
-    TMemContainer256* self = (TMemContainer256*)vself;
     unsigned int i = 0;
-    self->m_freeList = (TMemBlock256*)((void*)self);
-    char* cursor = (char*)self;
-    char* next = (char*)&self->m_blockList[1];
+    m_freeList = (TMemBlock256*)this;
+    char* cursor = (char*)this;
+    char* next = (char*)&m_blockList[1];
     for (; i < 0x1FF; i++) {
         *(void**)cursor = next;
         cursor += 0x100;
         next += 0x100;
     }
-    self->m_blockList[511].m_pNext = 0;
-    return ((void*)self);
+    m_blockList[511].m_pNext = 0;
 }
 #endif
 
@@ -2195,23 +2162,19 @@ INCLUDE_ASM("bx/cubicspline", TMemContainer512_TMemContainer512__FPv);
  *
  * The list head at +0x20000 points to the first block and the last block's link (+0x1FE00) is 0.
  * cMemBlockMan_initialize runs it on the "m_container512" allocation (cMemBlockMan_m_container512).
- *
- * @return @p self
  */
-void* TMemContainer512_TMemContainer512(void* vself)
+TMemContainer512::TMemContainer512()
 {
-    TMemContainer512* self = (TMemContainer512*)vself;
     unsigned int i = 0;
-    self->m_freeList = (TMemBlock512*)((void*)self);
-    char* cursor = (char*)self;
-    char* next = (char*)&self->m_blockList[1];
+    m_freeList = (TMemBlock512*)this;
+    char* cursor = (char*)this;
+    char* next = (char*)&m_blockList[1];
     for (; i < 0xFF; i++) {
         *(void**)cursor = next;
         cursor += 0x200;
         next += 0x200;
     }
-    self->m_blockList[255].m_pNext = 0;
-    return ((void*)self);
+    m_blockList[255].m_pNext = 0;
 }
 #endif
 
@@ -2614,10 +2577,7 @@ void TMemContainer512_validate(void)
 //100%
 INCLUDE_ASM("bx/cubicspline", __sti__all_in_one_bx_cpp);
 #ifdef SKIP_ASM
-void* cBlockMan_cBlockMan(void* self);
 void* cRandom_init(void* self);
-void* cDynamicMemMan_cDynamicMemMan(void* self);
-void cDynamicMemMan__cDynamicMemMan(void* self, int flags);
 
 inline void* operator new(unsigned int, void* p) { return p; }
 
@@ -2682,10 +2642,9 @@ extern char t3mat_Identity[], t4mat_Identity[], t4mat_Zero[], tquat_Identity[], 
 /**
  * Static initialisation and destruction of the bx library's globals.
  *
- * Only for priority DEFAULT_INIT_PRIORITY. With @p init: cBlockMan_cBlockMan on gBlockMan, cRandom_init (cRandom
- * constructor) on BXrandom and AIrandom, then the colour/vector/matrix constants and tPose_Identity, and
- * cDynamicMemMan_cDynamicMemMan constructs TheDynamicMemMan. Without: cDynamicMemMan__cDynamicMemMan destroys
- * TheDynamicMemMan.
+ * Only for priority DEFAULT_INIT_PRIORITY. With @p init: constructs the cBlockMan gBlockMan, runs cRandom_init
+ * (cRandom constructor) on BXrandom and AIrandom, then the colour/vector/matrix constants and tPose_Identity, and
+ * constructs the cDynamicMemMan TheDynamicMemMan. Without: destroys TheDynamicMemMan.
  *
  * @param init  nonzero to construct, zero to destroy
  * @param prio  the init priority; only DEFAULT_INIT_PRIORITY does anything
@@ -2694,7 +2653,7 @@ extern "C" void __sti__all_in_one_bx_cpp(int init, int prio)
 {
     if (prio == DEFAULT_INIT_PRIORITY) {
         if (init != 0) {
-            cBlockMan_cBlockMan(gBlockMan);
+            new (gBlockMan) cBlockMan;
             cRandom_init(BXrandom);
             cRandom_init(AIrandom);
             new (tRGB_kRed) sV3_0550(1.0f, 0.0f, 0.0f);
@@ -2724,9 +2683,9 @@ extern "C" void __sti__all_in_one_bx_cpp(int init, int prio)
             new (t4mat_Zero) sM44_0550(0.0f);
             new (tquat_Identity) sQ_0550(0.0f, 0.0f, 0.0f, 1.0f);
             new (tPose_Identity) sXf_0550(*(sV4_0550*)t4vect_Origin, *(sQ_0550*)tquat_Identity);
-            cDynamicMemMan_cDynamicMemMan(TheDynamicMemMan);
+            new (TheDynamicMemMan) cDynamicMemMan;
         } else {
-            cDynamicMemMan__cDynamicMemMan(TheDynamicMemMan, 2);
+            ((cDynamicMemMan*)TheDynamicMemMan)->~cDynamicMemMan();
         }
     }
 }

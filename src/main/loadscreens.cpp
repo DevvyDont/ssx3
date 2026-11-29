@@ -243,7 +243,6 @@ extern int cBENewRaceInterface_bIsBamLocation;
 extern float D_0049D5D0;
 cBEInterface* cBE_getInterface_B1B0(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBE_getBE();
-extern "C" void* cBackgroundMan_cBackgroundMan(void*) __asm__("cBackgroundMan_cBackgroundMan__FPv");
 extern "C" void cTrackFileMan_scanLocations(void*);
 extern "C" void cBENewRaceInterface_setNumberHumans(void* self, int n) __asm__("cBENewRaceInterface_setNumberHumans__FPvi");
 extern "C" void cBENewRaceInterface_setGamePath(void* iface, int mode);
@@ -316,17 +315,16 @@ static inline char* lsEntryName_B1B0(sLSSub_B1B0* s, int i)
 /**
  * Constructs the debug front-end menu screen and sets up a default single-player race for it.
  *
- * Loads the background images, sets one human, game mode 4 and event 12, clears the network flag (and, with
- * EnableOnline set, brings up the comm system using "mc0:"), selects the first active track entry as the race location
- * (a kLOCATION_DEBUG entry also gives the back end its debug location file), puts the cursor on the track row
- * (kTrackItem), sets the network defaults (port 3658, latency 1/60 s, not host), picks default riders for both players
- * and starts the menu sound.
+ * Loads the background images (BackgroundMan, built as a member), sets one human, game mode 4 and event 12, clears the
+ * network flag (and, with EnableOnline set, brings up the comm system using "mc0:"), selects the first active track
+ * entry as the race location (a kLOCATION_DEBUG entry also gives the back end its debug location file), puts the cursor
+ * on the track row (kTrackItem), sets the network defaults (port 3658, latency 1/60 s, not host), picks default riders
+ * for both players and starts the menu sound.
  *
  */
 // Load-screen constructor: sets up the race/player interfaces, picks the active entry and the sound entry.
 cDebugMenuScreen::cDebugMenuScreen()
 {
-    cBackgroundMan_cBackgroundMan(((char*)&BackgroundMan));
     cTrackFileMan_scanLocations(&(*(sLSSub_B1B0*)&TrackFileMan));
     BackgroundMan.loadImages();
     cBEInterface* iface0 = cBE_getInterface_B1B0(cBE_getBE(), 0);

@@ -10,6 +10,7 @@
 // the comment).
 
 #include "layout.h"
+#include "bx/memman.h"
 
 // [Staged by group J: adds dlmalloc 2.7's malloc_chunk and malloc_state (On Tour structs of the same names) before
 // cDynamicMemMan and drops the malloc_state forward declaration; cDynamicMemMan is unchanged.]
@@ -152,6 +153,11 @@ struct cDynamicMemMan {
     void* dlmorecore(long incr) __asm__("cDynamicMemMan_dlmorecore"); // [O] returns void*
     void dlfree(void* mem) __asm__("cDynamicMemMan_dlfree");
     mallinfo dlmallinfo() __asm__("cDynamicMemMan_dlmallinfo");
+
+    // The constructor keeps its retail symbol by an asm label; g++ 2.95 names the destructor itself
+    // (_$_14cDynamicMemMan).
+    cDynamicMemMan() __asm__("cDynamicMemMan_cDynamicMemMan__FPv");
+    ~cDynamicMemMan();
 };
 
 CHECK_OFFSET(cDynamicMemMan, MallocState, 0x000);
