@@ -125,16 +125,7 @@ struct sVEi_EC68 {
     int (*fn)(void*);
 };
 
-struct sVEm_EC68 {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
-
-struct sDefObj_EC68 {
-    sVEm_EC68* vt;
-};
-extern sDefObj_EC68 gUISoundNull_EC68 __asm__("gUISoundNull");
+extern cUISoundInterface gUISoundNull;
 
 struct sPopup_EC68 {
     char pad0[0x10];
@@ -181,11 +172,11 @@ bool cFEPopupVideoCalibration::onInputBegin(cUIInput* in)
         } else {
             mAttrState = ((mAttrState | 0x80) & ~0x3F00) | 0x700;
         }
-        sDefObj_EC68* uiSound = (sDefObj_EC68*)mpEngine->mpSound;
+        cUISoundInterface* uiSound = mpEngine->mpSound;
         if (uiSound == 0)
-            uiSound = &gUISoundNull_EC68;
+            uiSound = &gUISoundNull;
         if (uiSound != 0)
-            uiSound->vt[2].fn(vthis(uiSound, uiSound->vt[2]), 6);
+            uiSound->playSound(6);
     }
     return true;
 }

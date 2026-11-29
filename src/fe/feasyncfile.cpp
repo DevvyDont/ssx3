@@ -24861,7 +24861,7 @@ int cFEStateStats::onNetEvent(int msg, void* data)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateStats_focusNextMenu);
 #ifdef SKIP_ASM
-extern char gUISoundNull;
+extern cUISoundInterface gUISoundNull;
 
 
 /**
@@ -24875,11 +24875,10 @@ extern char gUISoundNull;
  */
 void cFEStateStats::focusNextMenu()
 {
-    char* snd = (char*)mpEngine->mpSound;
+    cUISoundInterface* snd = mpEngine->mpSound;
     if (snd == 0) snd = &gUISoundNull;
     if (snd != 0) {
-        sVEntry<void(void*, int)>* vt = *(sVEntry<void(void*, int)>**)snd;
-        vt[2].fn(vthis(snd, vt[2]), 1);
+        snd->playSound(1);
     }
     if (miFocusMenu != 3) {
         mpMenus[miFocusMenu]->setFocus(0);
@@ -24905,7 +24904,7 @@ void cFEStateStats::focusNextMenu()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateStats_focusPrevMenu);
 #ifdef SKIP_ASM
-extern char gUISoundNull;
+extern cUISoundInterface gUISoundNull;
 
 
 /**
@@ -24916,11 +24915,10 @@ extern char gUISoundNull;
  */
 void cFEStateStats::focusPrevMenu()
 {
-    char* snd = (char*)mpEngine->mpSound;
+    cUISoundInterface* snd = mpEngine->mpSound;
     if (snd == 0) snd = &gUISoundNull;
     if (snd != 0) {
-        sVEntry<void(void*, int)>* vt = *(sVEntry<void(void*, int)>**)snd;
-        vt[2].fn(vthis(snd, vt[2]), 1);
+        snd->playSound(1);
     }
     if (miFocusMenu != 3) {
         mpMenus[miFocusMenu]->setFocus(0);

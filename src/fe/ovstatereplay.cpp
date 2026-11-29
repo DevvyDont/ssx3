@@ -106,12 +106,7 @@ extern char str_showtimeline[];
 extern char str_ReplayMenu[];
 extern char str_TransitionOut_b[];
 
-class cSnd_20DF38 {
-public:
-    virtual void v01();
-    virtual void play(int id);
-};
-extern cSnd_20DF38 gUISoundNull;
+extern cUISoundInterface gUISoundNull;
 
 class cPad_20DF38 {
 public:
@@ -168,28 +163,28 @@ static inline char* replay_20DF38() { return *(char**)(SSXApp_20DF38->game + 0x2
 bool cOVState_REPLAY::onInputBegin(cUIInput* basePInput)
 {
     cPad_20DF38* pInput = (cPad_20DF38*)basePInput;
-    cSnd_20DF38* snd = &gUISoundNull;
-    if ((cSnd_20DF38*)mpEngine->mpSound != 0)
-        snd = (cSnd_20DF38*)mpEngine->mpSound;
+    cUISoundInterface* snd = &gUISoundNull;
+    if (mpEngine->mpSound != 0)
+        snd = mpEngine->mpSound;
     if (pInput->port != *(int*)(replay_20DF38() + 0x28)) {
         return true;
     }
     if (mShowPopupMenu == 0 && cInput_getState(SSXApp_20DF38->pads[pInput->port], 202)) {
         if (mBottom_y == mMaxBottom_y || mBottom_ydiff == 4) {
-            snd->play(2);
+            snd->playSound(2);
         }
         mBottom_ydiff = -4;
         return true;
     }
     if (mShowPopupMenu == 0 && cInput_getState(SSXApp_20DF38->pads[pInput->port], 203)) {
         if (mBottom_y == mMinBottom_y || mBottom_ydiff == -4) {
-            snd->play(2);
+            snd->playSound(2);
         }
         mBottom_ydiff = 4;
         return true;
     }
     if (pInput->isStart() && mShowPopupMenu == 0) {
-        snd->play(6);
+        snd->playSound(6);
         int n = cPauseState_StackIdx + 1;
         cPauseState_Stack[n] = 2;
         cPauseState_Flags = D_004428F8[0];
@@ -200,7 +195,7 @@ bool cOVState_REPLAY::onInputBegin(cUIInput* basePInput)
         return true;
     }
     if (mShowPopupMenu != 0 && pInput->isNext()) {
-        snd->play(6);
+        snd->playSound(6);
         cUIMenu* obj = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ReplayMenu));
         switch (obj->mpSelected->mMiscData) {
         case 0:
@@ -232,7 +227,7 @@ bool cOVState_REPLAY::onInputBegin(cUIInput* basePInput)
         return true;
     }
     if (mShowPopupMenu != 0 && pInput->isPrevious()) {
-        snd->play(3);
+        snd->playSound(3);
         cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
         mShowPopupMenu = 0;
         cUIMenu* obj = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ReplayMenu));
@@ -240,7 +235,7 @@ bool cOVState_REPLAY::onInputBegin(cUIInput* basePInput)
         return true;
     }
     if (mShowPopupMenu == 0 && cInput_getState(SSXApp_20DF38->pads[pInput->port], 204)) {
-        snd->play(6);
+        snd->playSound(6);
         mTimeLineHidden ^= 1;
         if (mTimeLineHidden != 0) {
             cUIState_hideObjSafe((this), str_top);

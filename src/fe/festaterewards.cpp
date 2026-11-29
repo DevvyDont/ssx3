@@ -154,8 +154,8 @@ struct sVEii_F270 {
     short index;
     int (*fn)(void*, int);
 };
-// $gp-relative default sound player (the unit declares it later as sDefObj_1FF0).
-extern cUISoundInterface gUISoundNull_F270 __asm__("gUISoundNull");
+// The engine's fallback UI sound interface (gp-relative).
+extern cUISoundInterface gUISoundNull;
 
 static inline int Test_F270(char* o, int slot)
 {
@@ -209,7 +209,7 @@ static inline void Play_F270(cUISoundInterface* snd, int id)
  */
 bool cFEStateRewardGalleryBase::onInputBegin(cUIInput* in)
 {
-    cUISoundInterface* snd = &gUISoundNull_F270;
+    cUISoundInterface* snd = &gUISoundNull;
     if (mpEngine->mpSound != 0) {
         snd = mpEngine->mpSound;
     }
@@ -2432,16 +2432,6 @@ struct sVE_1FF0a {
     short index;
     int (*fn)(void*);
 };
-struct sVE_1FF0b {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
-struct sDefObj_1FF0 {
-    sVE_1FF0b* vt;
-};
-// $gp-relative default object (target has raw `addiu $3,$28,0x2968`, no symbol)
-extern sDefObj_1FF0 gUISoundNull;
 
 /**
  * Closes the preview when the input passes its vtable slot-6 test: plays UI sound 3, hides the frames,
@@ -2453,12 +2443,12 @@ extern sDefObj_1FF0 gUISoundNull;
 bool cFEStatePreviewReward::onInputBegin(cUIInput* obj)
 {
     if (obj->isPrevious() != 0) {
-    sDefObj_1FF0* sound = (sDefObj_1FF0*)mpEngine->mpSound;
+    cUISoundInterface* sound = mpEngine->mpSound;
     if (sound == 0) {
         sound = &gUISoundNull;
     }
     if (sound != 0) {
-        sound->vt[2].fn(vthis(sound, sound->vt[2]), 3);
+        sound->playSound(3);
     }
     int i;
     for (i = 0; i < 3; i++) {

@@ -131,14 +131,7 @@ extern int cFEStateOptions_soundChangedFlag;
 extern int cFEStateOptions_hudChangedFlag;
 extern int cFEStateOptions_controllerChangedFlag;
 extern int cFEStateOptions_savePromptShownFlag;
-extern char gUISoundNull;
-
-
-class cListener_188980 {
-public:
-    virtual void v01();
-    virtual void playSound(int msg);
-};
+extern cUISoundInterface gUISoundNull;
 
 
 static inline int Is_00188980(int id, char* s) { return id == GetHashValue32(s); }
@@ -154,8 +147,8 @@ static inline int Is_00188980(int id, char* s) { return id == GetHashValue32(s);
  * probably getNextState returns for the widget's misc data.
  *
  * kONPREV (back) does the same save check or transition-out. kONKEYBOARDEND (the keyboard popup is done) checks the
- * typed text with applyCheatCode (unknown) and calls slot 2 of the engine's listener at +0x14 (default
- * gUISoundNull) with 6 on a result of 1, else 4, then forgets the popup.
+ * typed text with applyCheatCode (unknown) and plays sound 6 on a result of 1, else 4, through the engine's sound
+ * interface (gUISoundNull by default), then forgets the popup.
  *
  * @param widget  the widget the event is for
  * @param event  UI event code (kONNEXT, kONPREV or kONKEYBOARDEND are handled)
@@ -211,15 +204,15 @@ void cFEStateOptions::onWidgetEvent(cUIThing* widget, unsigned int event)
     }
     case cUIState::kONKEYBOARDEND: {
         int r = applyCheatCode((char*)mpKeyboard + 0x74);
-        char* obj = &gUISoundNull;
-        char* sound = (char*)mpEngine->mpSound;
+        cUISoundInterface* obj = &gUISoundNull;
+        cUISoundInterface* sound = mpEngine->mpSound;
         if (sound != 0)
             obj = sound;
         if (obj != 0) {
             if (r == true) {
-                ((cListener_188980*)obj)->playSound(6);
+                obj->playSound(6);
             } else {
-                ((cListener_188980*)obj)->playSound(4);
+                obj->playSound(4);
             }
         }
         mpKeyboard = 0;

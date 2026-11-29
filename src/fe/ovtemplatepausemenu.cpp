@@ -403,10 +403,7 @@ struct sVE_PMWE {
     void (*fn)(void*, ...);
 };
 
-struct sSnd_PMWE {
-    sVE_PMWE* vt;
-};
-extern sSnd_PMWE gUISoundNull;
+extern cUISoundInterface gUISoundNull;
 
 struct sWidget_PMWE {
     char pad_0x0[0x8];
@@ -461,15 +458,15 @@ void cOVTemplate_PauseMenu::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         return;
     switch (event) {
     case cUIState::kONNEXT: {
-        sSnd_PMWE* snd = &gUISoundNull;
-        if ((sSnd_PMWE*)mpEngine->mpSound != 0)
-            snd = (sSnd_PMWE*)mpEngine->mpSound;
+        cUISoundInterface* snd = &gUISoundNull;
+        if (mpEngine->mpSound != 0)
+            snd = mpEngine->mpSound;
         cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpPauseScreen, GetHashValue32(str_Menu_b));
         if (mPauseOptionUnlocked[w->idx] == 0) {
-            snd->vt[2].fn(vthis(snd, snd->vt[2]), 4);
+            snd->playSound(4);
             return;
         }
-        snd->vt[2].fn(vthis(snd, snd->vt[2]), 6);
+        snd->playSound(6);
         cOVTemplate_PauseMenu_mSelectedMenuIndex = *((unsigned char*)text + 0x95);
         int frame = cUIScreen_getFrameByLabel((cUIScreen*)mpPauseScreen, GetHashValue32(str_trans_out));
         cUIScreen_playFrame(mpPauseScreen, frame, 1);

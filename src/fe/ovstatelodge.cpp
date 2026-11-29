@@ -426,7 +426,7 @@ void cFEStateMountainRoom::onWidgetCreate(cUIThing* pWidget)
 //100%
 INCLUDE_ASM("fe/ovstatelodge", cFEStateMountainRoom_onInputBegin);
 #ifdef SKIP_ASM
-extern char gUISoundNull;
+extern cUISoundInterface gUISoundNull;
 
 static inline int IsShown1D2EA0(char* self)
 {
@@ -446,12 +446,11 @@ bool cFEStateMountainRoom::onInputBegin(cUIInput* widget)
 {
     if (IsShown1D2EA0(((char*)this))) {
     if (widget->isPrevious()) {
-        char* snd = (char*)mpEngine->mpSound;
+        cUISoundInterface* snd = mpEngine->mpSound;
         if (snd == 0) {
             snd = &gUISoundNull;
         }
-        sVEntry<void(void*, int)>* svt = *(sVEntry<void(void*, int)>**)snd;
-        svt[2].fn(vthis(snd, svt[2]), 3);
+        snd->playSound(3);
         cUIGroup* w = mpPassGroup;
         w->setVisible(0);
     }
