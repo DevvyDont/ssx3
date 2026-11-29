@@ -17,17 +17,11 @@ unsigned short cUIThing_getKeyframerEvent(cUIThing* self, int x);
 extern "C" void cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 void cUIScreen_jumpToFrame(void* self, unsigned short frame);
 
-struct cUIMenu_sVEntryB {
-    short delta;
-    short index;
-    void (*fn)(void*, void*, int);
-};
-
 /**
  * Moves the menu's selection to a widget: unfocuses the old one (its "lose" animation event), focuses the new
  * one.
  *
- * Both changes are reported to the screen's state (slot 19: 2 lost, 1 gained). The new item's "gain" event is
+ * Both changes are reported to the screen's state (onWidgetEvent: 2 lost, 1 gained). The new item's "gain" event is
  * played, or jumped to when @p play is 0.
  *
  * @param item  the widget to select (On Tour cUIThing* pWidget)
@@ -47,14 +41,10 @@ void cUIMenu::setSelected(cUIThing* item, int play)
         }
         cUIThing* oldSelected = mpSelected;
         oldSelected->setFocus(0);
-        char* screenState = (char*)mpScreen->mpState;
-        cUIMenu_sVEntryB* vb = *(cUIMenu_sVEntryB**)(screenState + 8);
-        vb[19].fn(vthis(screenState, vb[19]), mpSelected, 2);
+        mpScreen->mpState->onWidgetEvent(mpSelected, cUIState::kONLOSEFOCUS);
     }
     mpSelected = (cUIThing*)item;
-    char* selState = (char*)mpScreen->mpState;
-    cUIMenu_sVEntryB* vb2 = *(cUIMenu_sVEntryB**)(selState + 8);
-    vb2[19].fn(vthis(selState, vb2[19]), ((char*)item), 1);
+    mpScreen->mpState->onWidgetEvent(item, cUIState::kONGAINFOCUS);
     cUIThing* newSelected = mpSelected;
     newSelected->setFocus(1);
     unsigned short ev2 = cUIThing_getKeyframerEvent(mpSelected, 0);
@@ -78,20 +68,6 @@ extern "C" void cUIMenu_setSelected(cUIMenu* self, cUIThing* item, int play);
 // PORT: called with an int index here (the unit declares an unsigned char parameter).
 void* cList_getByIndex_i_AE98(void* list, int i) __asm__("cList_getByIndex");
 
-struct cUIMenu_onInputChangeItem_sVEntry {
-    short delta;
-    short index;
-    int (*fn)(void*, void*, int, unsigned char);
-};
-
-// getScreen()->getParentState()->vcall slot 20 (On Tour: same slot at +0xA0 of the vtable)
-static inline void cUIMenu_onInputChangeItem_notify(char* vself, int ev, unsigned char v)
-{
-    cUIMenu* self = (cUIMenu*)vself;
-    char* mgr = (char*)self->mpScreen->mpState;
-    cUIMenu_onInputChangeItem_sVEntry* vt = *(cUIMenu_onInputChangeItem_sVEntry**)(mgr + 8);
-    vt[20].fn(vthis(mgr, vt[20]), ((char*)self), ev, v);
-}
 
 /**
  * Keeps a scrolled menu's new current item inside the visible window and selects it, notifying the scroll
@@ -113,17 +89,17 @@ bool cUIMenu::onInputChangeItem(unsigned char OldScrollItemCurrent)
         if (MenuEntryIndex < 0) {
             mScrollItemOffset = mScrollItemCurrent;
             MenuEntryIndex = 0;
-            cUIMenu_onInputChangeItem_notify(((char*)this), 2, mScrollItemOffset);
-            cUIMenu_onInputChangeItem_notify(((char*)this), 4, mScrollItemOffset);
+            mpScreen->mpState->onWidgetMenu(this, 2, mScrollItemOffset);
+            mpScreen->mpState->onWidgetMenu(this, 4, mScrollItemOffset);
         } else if (MenuEntryIndex >= mScrollItemNumVisible) {
             mScrollItemOffset = mScrollItemCurrent - mScrollItemNumVisible + 1;
             MenuEntryIndex = mScrollItemNumVisible - 1;
-            cUIMenu_onInputChangeItem_notify(((char*)this), 3, mScrollItemOffset);
-            cUIMenu_onInputChangeItem_notify(((char*)this), 4, mScrollItemOffset);
+            mpScreen->mpState->onWidgetMenu(this, 3, mScrollItemOffset);
+            mpScreen->mpState->onWidgetMenu(this, 4, mScrollItemOffset);
         }
         char* pNextSelected = (char*)cList_getByIndex_i_AE98(&mList, MenuEntryIndex);
         setSelected((cUIThing*)pNextSelected, *(int*)&mAttrMenu & 1);
-        cUIMenu_onInputChangeItem_notify(((char*)this), 5, mScrollItemOffset);
+        mpScreen->mpState->onWidgetMenu(this, 5, mScrollItemOffset);
         return true;
     }
     return false;
@@ -137,48 +113,22 @@ INCLUDE_ASM("ui/uimenu", cUIMenu_onInput);
 extern "C" void* cList_getByIndex_i(void*, int) __asm__("cList_getByIndex");
 void* cUIThing_getEngine(void* self);
 extern "C" int cUIThing_getSound(void* self, int a);
-extern char gUISoundNull[4];
+extern cUISoundInterface gUISoundNull;
 extern "C" unsigned char cUIMenu_getNext(void* self);
 extern "C" unsigned char cUIMenu_getPrev(void* self);
 extern "C" bool cUIMenu_onInputChangeItem(cUIMenu* self, unsigned char old);
 
-
-static inline int inputIs_B000(const void* in, int slot)
-{
-    sVEntry<int(void*, ...)>* vt = *(sVEntry<int(void*, ...)>**)((const char*)in + 8);
-    return vt[slot].fn(vthis((void*)in, vt[slot]));
-}
-
-static inline int inputBtn_B000(const void* in, int button)
-{
-    sVEntry<int(void*, ...)>* vt = *(sVEntry<int(void*, ...)>**)((const char*)in + 8);
-    return vt[2].fn(vthis((void*)in, vt[2]), button);
-}
-
-static inline void focusNotify_B000(char* self, void* item, int what)
-{
-    char* o = *(char**)(*(char**)(self + 0x5C) + 0xD0);
-    sVEntry<void(void*, ...)>* vt = *(sVEntry<void(void*, ...)>**)(o + 8);
-    vt[19].fn(vthis(o, vt[19]), item, what);
-}
-
-static inline int focusMove_B000(char* self, int dir, int idx)
-{
-    char* o = *(char**)(*(char**)(self + 0x5C) + 0xD0);
-    sVEntry<int(void*, ...)>* vt = *(sVEntry<int(void*, ...)>**)(o + 8);
-    return vt[20].fn(vthis(o, vt[20]), self, dir, idx);
-}
 
 static inline int bit_B000(char* p, int off, int bit)
 {
     return (*(int*)(p + off) >> bit) & 1;
 }
 
-static inline void playEvent_B000(char* thing, int which)
+static inline void playEvent_B000(cUIThing* thing, int which)
 {
-    unsigned short ev = cUIThing_getKeyframerEvent((cUIThing*)thing, which);
+    unsigned short ev = cUIThing_getKeyframerEvent(thing, which);
     if (ev != cUIScreen::kNoFrame) {
-        void* scr = *(void**)(thing + 0x5C);
+        void* scr = thing->mpScreen;
         if (scr != 0) {
             cUIScreen_playFrame(scr, ev, 1);
         }
@@ -214,10 +164,10 @@ bool cUIMenu::onInput(const cUIInput* in)
     int result = 0;
     unsigned char old = mScrollItemCurrent;
     int moveResult;
-    if ((inputBtn_B000(in, mInputMap[3]) && !(mAttr & 1)) ||
-        (inputBtn_B000(in, mInputMap[1]) && (mAttr & 1))) {
+    if ((in->getState(mInputMap[3]) && !(mAttr & 1)) ||
+        (in->getState(mInputMap[1]) && (mAttr & 1))) {
         unsigned short ev;
-        if (inputBtn_B000(in, mInputMap[3]) && !(mAttr & 1)) {
+        if (in->getState(mInputMap[3]) && !(mAttr & 1)) {
             ev = cUIThing_getKeyframerEvent((cUIThing*)this, 9);
         } else {
             ev = cUIThing_getKeyframerEvent((cUIThing*)this, 7);
@@ -237,10 +187,10 @@ bool cUIMenu::onInput(const cUIInput* in)
                 result = cUIThing_getSound(mpSelected, 0);
             }
         }
-    } else if ((inputBtn_B000(in, mInputMap[2]) && !(mAttr & 1)) ||
-               (inputBtn_B000(in, mInputMap[0]) && (mAttr & 1))) {
+    } else if ((in->getState(mInputMap[2]) && !(mAttr & 1)) ||
+               (in->getState(mInputMap[0]) && (mAttr & 1))) {
         unsigned short ev;
-        if (inputBtn_B000(in, mInputMap[2]) && !(mAttr & 1)) {
+        if (in->getState(mInputMap[2]) && !(mAttr & 1)) {
             ev = cUIThing_getKeyframerEvent((cUIThing*)this, 8);
         } else {
             ev = cUIThing_getKeyframerEvent((cUIThing*)this, 6);
@@ -260,10 +210,10 @@ bool cUIMenu::onInput(const cUIInput* in)
                 result = cUIThing_getSound(mpSelected, 0);
             }
         }
-    } else if (inputIs_B000(in, 5)) {
-        char* item = (char*)cList_getByIndex_i(&mList, mScrollItemCurrent - mScrollItemOffset);
-        focusNotify_B000(((char*)this), item, 5);
-        moveResult = focusMove_B000(((char*)this), 6, mScrollItemCurrent - mScrollItemOffset);
+    } else if (in->isNext()) {
+        cUIThing* item = (cUIThing*)cList_getByIndex_i(&mList, mScrollItemCurrent - mScrollItemOffset);
+        mpScreen->mpState->onWidgetEvent(item, cUIState::kONNEXT);
+        moveResult = mpScreen->mpState->onWidgetMenu(this, 6, mScrollItemCurrent - mScrollItemOffset);
         if (moveResult & 0x100) {
             playEvent_B000(item, 2);
         }
@@ -272,10 +222,10 @@ bool cUIMenu::onInput(const cUIInput* in)
         } else if (moveResult & 0x10) {
             result = cUIThing_getSound(mpSelected, 0);
         }
-    } else if (inputIs_B000(in, 6)) {
-        char* item = (char*)cList_getByIndex_i(&mList, mScrollItemCurrent - mScrollItemOffset);
-        focusNotify_B000(((char*)this), item, 6);
-        moveResult = focusMove_B000(((char*)this), 7, mScrollItemCurrent - mScrollItemOffset);
+    } else if (in->isPrevious()) {
+        cUIThing* item = (cUIThing*)cList_getByIndex_i(&mList, mScrollItemCurrent - mScrollItemOffset);
+        mpScreen->mpState->onWidgetEvent(item, cUIState::kONPREV);
+        moveResult = mpScreen->mpState->onWidgetMenu(this, 7, mScrollItemCurrent - mScrollItemOffset);
         if (moveResult & 0x100) {
             playEvent_B000(item, 3);
         }
@@ -284,10 +234,10 @@ bool cUIMenu::onInput(const cUIInput* in)
         } else if (moveResult & 0x10) {
             result = cUIThing_getSound(mpSelected, 0);
         }
-    } else if (inputIs_B000(in, 8)) {
-        char* item = (char*)cList_getByIndex_i(&mList, mScrollItemCurrent - mScrollItemOffset);
-        focusNotify_B000(((char*)this), item, 8);
-        moveResult = focusMove_B000(((char*)this), 9, mScrollItemCurrent - mScrollItemOffset);
+    } else if (in->isMisc()) {
+        cUIThing* item = (cUIThing*)cList_getByIndex_i(&mList, mScrollItemCurrent - mScrollItemOffset);
+        mpScreen->mpState->onWidgetEvent(item, cUIState::kONMISC);
+        moveResult = mpScreen->mpState->onWidgetMenu(this, 9, mScrollItemCurrent - mScrollItemOffset);
         if (moveResult & 0x100) {
             playEvent_B000(item, 5);
         }
@@ -296,10 +246,10 @@ bool cUIMenu::onInput(const cUIInput* in)
         } else if (moveResult & 0x10) {
             result = cUIThing_getSound(mpSelected, 0);
         }
-    } else if (inputIs_B000(in, 7)) {
-        char* item = (char*)cList_getByIndex_i(&mList, mScrollItemCurrent - mScrollItemOffset);
-        focusNotify_B000(((char*)this), item, 7);
-        moveResult = focusMove_B000(((char*)this), 8, mScrollItemCurrent - mScrollItemOffset);
+    } else if (in->isOption()) {
+        cUIThing* item = (cUIThing*)cList_getByIndex_i(&mList, mScrollItemCurrent - mScrollItemOffset);
+        mpScreen->mpState->onWidgetEvent(item, cUIState::kONOPTION);
+        moveResult = mpScreen->mpState->onWidgetMenu(this, 8, mScrollItemCurrent - mScrollItemOffset);
         if (moveResult & 0x100) {
             playEvent_B000(item, 4);
         }
@@ -308,20 +258,19 @@ bool cUIMenu::onInput(const cUIInput* in)
         } else if (moveResult & 0x10) {
             result = cUIThing_getSound(mpSelected, 0);
         }
-    } else if (inputIs_B000(in, 4)) {
-        char* item = (char*)cList_getByIndex_i(&mList, mScrollItemCurrent - mScrollItemOffset);
-        focusNotify_B000(((char*)this), item, 4);
+    } else if (in->isSelect()) {
+        cUIThing* item = (cUIThing*)cList_getByIndex_i(&mList, mScrollItemCurrent - mScrollItemOffset);
+        mpScreen->mpState->onWidgetEvent(item, cUIState::kONSELECT);
     } else {
         return false;
     }
     cUIEngine* owner = (cUIEngine*)((char*)cUIThing_getEngine(((char*)this)));
-    char* listener = (char*)owner->mpSound;
+    cUISoundInterface* listener = owner->mpSound;
     if (listener == 0) {
-        listener = gUISoundNull;
+        listener = &gUISoundNull;
     }
     if (listener != 0) {
-        sVEntry<void(void*, ...)>* vt = *(sVEntry<void(void*, ...)>**)listener;
-        vt[2].fn(vthis(listener, vt[2]), result);
+        listener->playSound(result);
     }
     return true;
 }
@@ -402,17 +351,11 @@ INCLUDE_ASM("ui/uimenu", cUIMenu_findFirstHighlightable);
 #ifdef SKIP_ASM
 extern "C" void* cList_getByIndex(void* list, unsigned char i);
 
-struct cUIMenu_findFirstHighlightable_sVEntry {
-    short delta;
-    short index;
-    int (*fn)(void*, void*, int, unsigned char);
-};
-
 /**
  * Finds the first menu item, from a start index, that can be highlighted.
  *
- * With menu attribute bit 2 set the screen's handler (+0xD0, slot 20) decides per index (called with the menu, 1
- * and the index); otherwise an item qualifies when bit 5 of its flags (+0x14) is clear.
+ * With menu attribute bit 2 set the screen's state decides per index (onWidgetMenu with the menu, 1 and the index);
+ * otherwise an item qualifies when bit 5 of its flags (+0x14) is clear.
  *
  * @param start  the first index to try (On Tour startIndex); kNoItem (0xFF) means 0
  * @return the item's index, or kNoItem when none qualifies
@@ -489,13 +432,6 @@ extern "C" void cUIMenu_setSelected(cUIMenu* self, cUIThing* item, int play);
 // PORT: called with an int index here (the unit declares an unsigned char parameter).
 void* cList_getByIndex_i(void* list, int i) __asm__("cList_getByIndex");
 
-static inline void cUIMenu_notify(char* vself, int ev, unsigned char v)
-{
-    cUIMenu* self = (cUIMenu*)vself;
-    char* mgr = (char*)self->mpScreen->mpState;
-    cUIMenu_findFirstHighlightable_sVEntry* vt = *(cUIMenu_findFirstHighlightable_sVEntry**)(mgr + 8);
-    vt[20].fn(vthis(mgr, vt[20]), ((char*)self), ev, v);
-}
 
 /**
  * Selects a menu item by index, scrolling the window to it; before the screen is ready it only stores the
@@ -514,12 +450,12 @@ void cUIMenu::setSelectedByIndex(unsigned char idx)
     mScrollItemCurrent = idx;
     if (idx >= top + vis) {
         mScrollItemOffset = idx - vis + 1;
-        cUIMenu_notify(((char*)this), 3, mScrollItemOffset);
-        cUIMenu_notify(((char*)this), 4, mScrollItemOffset);
+        mpScreen->mpState->onWidgetMenu(this, 3, mScrollItemOffset);
+        mpScreen->mpState->onWidgetMenu(this, 4, mScrollItemOffset);
     } else if (idx < top) {
         mScrollItemOffset = idx;
-        cUIMenu_notify(((char*)this), 2, mScrollItemOffset);
-        cUIMenu_notify(((char*)this), 4, mScrollItemOffset);
+        mpScreen->mpState->onWidgetMenu(this, 2, mScrollItemOffset);
+        mpScreen->mpState->onWidgetMenu(this, 4, mScrollItemOffset);
     }
     setSelected((cUIThing*)cList_getByIndex_i(&mList, idx - mScrollItemOffset), 1);
 }
@@ -625,7 +561,7 @@ struct cUIPair_setFocus_sFlags {
 /**
  * Gives or removes focus on a widget pair: the label follows, the second widget plays its gain or lose event.
  *
- * The second widget's focus change is reported to the screen's state (slot 19: 1 gained, 2 lost).
+ * The second widget's focus change is reported to the screen's state (onWidgetEvent: 1 gained, 2 lost).
  *
  * @param on  nonzero to focus (On Tour focus)
  */
@@ -651,7 +587,7 @@ void cUIPair::setFocus(int on)
         cUIThing* widgetObj = mpWidget;
         widgetObj->setFocus(1);
         cUIState* screenState = mpScreen->mpState;
-        screenState->onWidgetEvent(mpWidget, 1);
+        screenState->onWidgetEvent(mpWidget, cUIState::kONGAINFOCUS);
     } else {
         unsigned short ev = cUIThing_getKeyframerEvent((cUIThing*)widget, 1);
         if (ev != cUIScreen::kNoFrame) {
@@ -663,7 +599,7 @@ void cUIPair::setFocus(int on)
         cUIThing* widgetObj = mpWidget;
         widgetObj->setFocus(0);
         cUIState* screenState = mpScreen->mpState;
-        screenState->onWidgetEvent(mpWidget, 2);
+        screenState->onWidgetEvent(mpWidget, cUIState::kONLOSEFOCUS);
     }
 }
 #endif
@@ -779,30 +715,7 @@ unsigned short cUIThing_getKeyframerEvent(cUIThing* self, int x);
 extern "C" void cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 void* cUIThing_getEngine(void* self);
 extern "C" int cUIThing_getSound(void* self, int a);
-extern char gUISoundNull[4];
-
-struct sVE_BED8 { short delta; short index; int (*fn)(void*, ...); };
-struct sVEv_BED8 { short delta; short index; void (*fn)(void*, ...); };
-
-static inline int inputIs_BED8(const void* in, int slot)
-{
-    sVE_BED8* vt = *(sVE_BED8**)((const char*)in + 8);
-    return vt[slot].fn(vthis((void*)in, vt[slot]));
-}
-
-static inline void focusNotify_BED8(char* self, int what)
-{
-    char* o = *(char**)(*(char**)(self + 0x5C) + 0xD0);
-    sVEv_BED8* vt = *(sVEv_BED8**)(o + 8);
-    vt[19].fn(vthis(o, vt[19]), self, what);
-}
-
-static inline int focusMove_BED8(char* self, int dir)
-{
-    char* o = *(char**)(*(char**)(self + 0x5C) + 0xD0);
-    sVE_BED8* vt = *(sVE_BED8**)(o + 8);
-    return vt[21].fn(vthis(o, vt[21]), self, dir);
-}
+extern cUISoundInterface gUISoundNull;
 
 /**
  * Handles input for a widget pair: inputs 5 and 6 are reported to the state, input 4 notified, others go to
@@ -814,15 +727,15 @@ static inline int focusMove_BED8(char* self, int dir)
 bool cUIPair::onInput(const cUIInput* in)
 {
     int result = 0;
-    char* listener = gUISoundNull;
+    cUISoundInterface* listener = &gUISoundNull;
     cUIEngine* owner = (cUIEngine*)((char*)cUIThing_getEngine(((char*)this)));
-    if ((char*)owner->mpSound != 0) {
-        listener = (char*)owner->mpSound;
+    if (owner->mpSound != 0) {
+        listener = owner->mpSound;
     }
     int moveResult;
-    if (inputIs_BED8(in, 5)) {
-        focusNotify_BED8(((char*)this), 5);
-        moveResult = focusMove_BED8(((char*)this), 0);
+    if (in->isNext()) {
+        mpScreen->mpState->onWidgetEvent(this, cUIState::kONNEXT);
+        moveResult = mpScreen->mpState->onWidgetPair(this, 0);
         if (moveResult & 0x100) {
             unsigned short ev = cUIThing_getKeyframerEvent((cUIThing*)this, 2);
             if (ev != cUIScreen::kNoFrame) {
@@ -835,12 +748,11 @@ bool cUIPair::onInput(const cUIInput* in)
             result = cUIThing_getSound(((char*)this), 0);
         }
         if (listener != 0) {
-            sVEv_BED8* vt = *(sVEv_BED8**)listener;
-            vt[2].fn(vthis(listener, vt[2]), result);
+            listener->playSound(result);
         }
-    } else if (inputIs_BED8(in, 6)) {
-        focusNotify_BED8(((char*)this), 6);
-        moveResult = focusMove_BED8(((char*)this), 1);
+    } else if (in->isPrevious()) {
+        mpScreen->mpState->onWidgetEvent(this, cUIState::kONPREV);
+        moveResult = mpScreen->mpState->onWidgetPair(this, 1);
         if (moveResult & 0x100) {
             unsigned short ev = cUIThing_getKeyframerEvent((cUIThing*)this, 3);
             if (ev != cUIScreen::kNoFrame) {
@@ -853,11 +765,10 @@ bool cUIPair::onInput(const cUIInput* in)
             result = cUIThing_getSound(((char*)this), 0);
         }
         if (listener != 0) {
-            sVEv_BED8* vt = *(sVEv_BED8**)listener;
-            vt[2].fn(vthis(listener, vt[2]), result);
+            listener->playSound(result);
         }
-    } else if (inputIs_BED8(in, 4)) {
-        focusNotify_BED8(((char*)this), 4);
+    } else if (in->isSelect()) {
+        mpScreen->mpState->onWidgetEvent(this, cUIState::kONSELECT);
         return true;
     } else {
         cUIThing* sub = mpWidget;

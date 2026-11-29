@@ -55,6 +55,7 @@ struct cUIScrollBar : public cUIThing {
     // Methods bound to their retail symbols by asm labels.
     virtual ~cUIScrollBar();   // g++'s own symbol _$_12cUIScrollBar (the retail label renamed)
     void setScrollVisibile(int bVisible) __asm__("cUIScrollBar_setScrollVisibile");
+    void setValues(int pos, int visible, int total) __asm__("cUIScrollBar_setValues");
     cUIScrollBar(cUIScreen* pScreen, cUIThing* pParent) __asm__("cUIScrollBar_cUIScrollBar");
     void* cUIScrollBar1() __asm__("cUIScrollBar_cUIScrollBar1");
     void setBackgroundObject(cUIThing* background) __asm__("cUIScrollBar_setBackgroundObject");

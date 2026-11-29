@@ -1167,56 +1167,6 @@ extern "C" int strlen(const char*);
 int GetHashValue32(char* str);
 unsigned short cUIScreen_getFrameByLabel(cUIScreen* self, int label);
 extern "C" void cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-extern "C" void cUIScrollBar_setScrollVisibile(cUIScrollBar* self, int a);
-
-struct sV4_DA20 {
-    float x, y, z, w;
-};
-
-struct sWVt_DA20 { short delta; short index; void* fn; };
-typedef void (*tShow_DA20)(void*, int);
-typedef void (*tGet_DA20)(void*, sV4_DA20*);
-
-struct sWidget_DA20 {
-    char pad0[8];
-    sWVt_DA20* vt;      // 0x08
-    char padC[0x44 - 0xC];
-    t3Vector pos;       // 0x44
-};
-
-struct sScroll_DA20 {
-    char pad0[0x14];
-    int flags;                  // 0x14
-    char pad18[0x5C - 0x18];
-    cUIScreen* screen;          // 0x5C
-    char pad60[0x74 - 0x60];
-    sWidget_DA20* track;        // 0x74
-    sWidget_DA20* thumb;        // 0x78
-    sWidget_DA20* up;           // 0x7C
-    sWidget_DA20* down;         // 0x80
-    sWidget_DA20* extra;        // 0x84
-    int mode;                   // 0x88
-    char upLabel[0x19];         // 0x8C
-    char downLabel[0x1B];       // 0xA5
-    int pos;                    // 0xC0
-    int total;                  // 0xC4
-    int visible;                // 0xC8
-};
-
-static inline void wShow_DA20(sWidget_DA20* w, int on)
-{
-    ((tShow_DA20)w->vt[9].fn)(vthis(w, w->vt[9]), on);
-}
-
-static inline void wGet_DA20(sWidget_DA20* w, sV4_DA20* out)
-{
-    ((tGet_DA20)w->vt[20].fn)(vthis(w, w->vt[20]), out);
-}
-
-static inline void wSet_DA20(sWidget_DA20* w, sV4_DA20* in)
-{
-    ((tGet_DA20)w->vt[21].fn)(vthis(w, w->vt[21]), in);
-}
 
 /**
  * Updates a scroll bar's position, visible count and total, and resizes its knob to match.
@@ -1224,56 +1174,50 @@ static inline void wSet_DA20(sWidget_DA20* w, sV4_DA20* in)
  * When the position goes up (or down) and an up (down) label name is set, the screen plays the frame with that label.
  * With a non-zero total and the vertical flag, the knob is placed at track y + track height * pos / total and sized
  * track height * visible / total (capped at the track). The up and down arrows are hidden at either end. When the knob
- * fills the track, the eScrollBarHide mode at self->mode hides the whole bar (All), the arrows and knob
+ * fills the track, the eScrollBarHide mode meHideState hides the whole bar (All), the arrows and knob
  * (Slider_HArrows) or only the knob (Slider_SArrows); otherwise the knob, track and extra widget are shown. The knob's
- * size is set through its virtual slot 21.
+ * size is set with setSize.
  *
  * @param pos  first visible item (On Tour pos)
  * @param visible  number of items visible at once (On Tour page)
  * @param total  total number of items (On Tour range)
  */
-extern "C" void cUIScrollBar_setValues(sScroll_DA20* self, int pos, int visible, int total)
+void cUIScrollBar::setValues(int pos, int visible, int total)
 {
-    char* name = self->upLabel;
-    if (strlen(name) != 0 && pos < self->pos) {
-        cUIScreen* scr = self->screen;
+    char* name = mszUpAnimation;
+    if (strlen(name) != 0 && pos < mValue) {
+        cUIScreen* scr = mpScreen;
         if (scr != 0) {
             int frameNum = scr->getFrameByLabel(GetHashValue32(name));
             if (frameNum != cUIScreen::kNoFrame)
                 cUIScreen_playFrame(scr, frameNum, 1);
         }
     }
-    name = self->downLabel;
-    if (strlen(name) != 0 && self->pos < pos) {
-        cUIScreen* scr = self->screen;
+    name = mszDownAnimation;
+    if (strlen(name) != 0 && mValue < pos) {
+        cUIScreen* scr = mpScreen;
         if (scr != 0) {
             int frameNum = scr->getFrameByLabel(GetHashValue32(name));
             if (frameNum != cUIScreen::kNoFrame)
                 cUIScreen_playFrame(scr, frameNum, 1);
         }
     }
-    self->total = total;
-    self->pos = pos;
-    self->visible = visible;
-    if (self->track == 0 || self->thumb == 0)
+    mNumValues = total;
+    mValue = pos;
+    mPage = visible;
+    if (mpObjBackground == 0 || mpObjKnob == 0)
         return;
-    t3Vector tpos = self->track->pos;
-    t3Vector npos = self->thumb->pos;
-    sV4_DA20 tsize;
-    sV4_DA20 nsize;
-    {
-        sWidget_DA20* w = self->track;
-        ((tGet_DA20)w->vt[20].fn)(vthis(w, w->vt[20]), &tsize);
-    }
-    {
-        sWidget_DA20* w = self->thumb;
-        ((tGet_DA20)w->vt[20].fn)(vthis(w, w->vt[20]), &nsize);
-    }
-    ((cUIScrollBar*)self)->setScrollVisibile(1);
-    if (self->total != 0) {
-        if (self->flags & 1) {
-            float posRatio = (float)self->pos / (float)self->total;
-            float fv = (float)self->visible / (float)self->total;
+    t3Vector tpos = mpObjBackground->mPosition;
+    t3Vector npos = mpObjKnob->mPosition;
+    t3Vector tsize;
+    t3Vector nsize;
+    mpObjBackground->getSize(&tsize);
+    mpObjKnob->getSize(&nsize);
+    setScrollVisibile(1);
+    if (mNumValues != 0) {
+        if (mAttr & 1) {
+            float posRatio = (float)mValue / (float)mNumValues;
+            float fv = (float)mPage / (float)mNumValues;
             npos.x = tpos.x;
             nsize.x = tsize.x;
             npos.y = tpos.y + tsize.y * posRatio;
@@ -1281,17 +1225,17 @@ extern "C" void cUIScrollBar_setValues(sScroll_DA20* self, int pos, int visible,
             if (tsize.y < nsize.y)
                 nsize.y = tsize.y;
         }
-        if (self->up != 0) {
-            if (self->pos == 0)
-                wShow_DA20(self->up, 0);
+        if (mpUpArrow != 0) {
+            if (mValue == 0)
+                mpUpArrow->setVisible(0);
             else
-                wShow_DA20(self->up, 1);
+                mpUpArrow->setVisible(1);
         }
-        if (self->down != 0) {
-            if (self->pos + self->visible >= self->total)
-                wShow_DA20(self->down, 0);
+        if (mpDownArrow != 0) {
+            if (mValue + mPage >= mNumValues)
+                mpDownArrow->setVisible(0);
             else
-                wShow_DA20(self->down, 1);
+                mpDownArrow->setVisible(1);
         }
     } else {
         npos.y = tpos.y;
@@ -1300,76 +1244,61 @@ extern "C" void cUIScrollBar_setValues(sScroll_DA20* self, int pos, int visible,
         nsize.y = tsize.y;
     }
     if (nsize.y == tsize.y) {
-        switch (self->mode) {
+        switch (meHideState) {
         case eScrollBarHide_All:
-            ((cUIScrollBar*)self)->setScrollVisibile(0);
+            setScrollVisibile(0);
             break;
         case eScrollBarHide_Slider_HArrows:
-            if (self->up != 0)
-                wShow_DA20(self->up, 0);
-            if (self->down != 0)
-                wShow_DA20(self->down, 0);
-            wShow_DA20(self->thumb, 0);
+            if (mpUpArrow != 0)
+                mpUpArrow->setVisible(0);
+            if (mpDownArrow != 0)
+                mpDownArrow->setVisible(0);
+            mpObjKnob->setVisible(0);
             break;
         case eScrollBarHide_Slider_SArrows:
-            if (self->up != 0)
-                wShow_DA20(self->up, 1);
-            if (self->down != 0)
-                wShow_DA20(self->down, 1);
-            wShow_DA20(self->thumb, 0);
+            if (mpUpArrow != 0)
+                mpUpArrow->setVisible(1);
+            if (mpDownArrow != 0)
+                mpDownArrow->setVisible(1);
+            mpObjKnob->setVisible(0);
             break;
         }
     } else {
-        if (self->extra != 0)
-            wShow_DA20(self->extra, 1);
-        wShow_DA20(self->thumb, 1);
-        wShow_DA20(self->track, 1);
+        if (mpHideOnEmpty != 0)
+            mpHideOnEmpty->setVisible(1);
+        mpObjKnob->setVisible(1);
+        mpObjBackground->setVisible(1);
     }
-    self->thumb->pos = npos;
-    {
-        sWidget_DA20* w = self->thumb;
-        ((tGet_DA20)w->vt[21].fn)(vthis(w, w->vt[21]), &nsize);
-    }
+    mpObjKnob->mPosition = npos;
+    mpObjKnob->setSize(&nsize);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ui/uiscreen", cUIScrollBar_setScrollVisibile);
 #ifdef SKIP_ASM
-struct cUIScrollBar_setScrollVisibile_sVEntry {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
-
-static inline void cUIScrollBar_setScrollVisibile_call(char* o, int a)
-{
-    cUIScrollBar_setScrollVisibile_sVEntry* vt = *(cUIScrollBar_setScrollVisibile_sVEntry**)(o + 8);
-    vt[9].fn(vthis(o, vt[9]), a);
-}
-
 /**
- * Shows or hides the whole scroll bar: setVisible (slot 9) on the up and down arrows and mpHideOnEmpty when they
+ * Shows or hides the whole scroll bar: setVisible on the up and down arrows and mpHideOnEmpty when they
  * exist, then on the knob and the background (not null-checked).
  *
  * @param bVisible  nonzero to show (On Tour bool bVisible)
  */
 void cUIScrollBar::setScrollVisibile(int bVisible)
 {
-    char* element = (char*)mpUpArrow;
+    cUIThing* element = mpUpArrow;
     if (element != 0) {
-        cUIScrollBar_setScrollVisibile_call(element, bVisible);
+        element->setVisible(bVisible);
     }
-    element = (char*)mpDownArrow;
+    element = mpDownArrow;
     if (element != 0) {
-        cUIScrollBar_setScrollVisibile_call(element, bVisible);
+        element->setVisible(bVisible);
     }
-    element = (char*)mpHideOnEmpty;
+    element = mpHideOnEmpty;
     if (element != 0) {
-        cUIScrollBar_setScrollVisibile_call(element, bVisible);
+        element->setVisible(bVisible);
     }
-    cUIScrollBar_setScrollVisibile_call((char*)mpObjKnob, bVisible);
-    cUIScrollBar_setScrollVisibile_call((char*)mpObjBackground, bVisible);
+    mpObjKnob->setVisible(bVisible);
+    mpObjBackground->setVisible(bVisible);
 }
 #endif
 
@@ -1410,13 +1339,7 @@ struct cUIThing;
 unsigned short cUIThing_getKeyframerEvent(cUIThing* self, int x);
 extern "C" void cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 void* cUIThing_getEngine(void* self);
-extern char gUISoundNull;
-
-struct cUISlider_onInput_sVEntryS {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
+extern cUISoundInterface gUISoundNull;
 
 /**
  * Moves the slider's value one step on left / right and reports it.
@@ -1430,8 +1353,8 @@ struct cUISlider_onInput_sVEntryS {
  */
 bool cUISlider::onInput(const cUIInput* input)
 {
-    char* customSnd = (char*)((cUIEngine*)cUIThing_getEngine(((char*)this)))->mpSound;
-    char* snd = &gUISoundNull;
+    cUISoundInterface* customSnd = ((cUIEngine*)cUIThing_getEngine(((char*)this)))->mpSound;
+    cUISoundInterface* snd = &gUISoundNull;
     if (customSnd) snd = customSnd;
     if (input->isLeft()) {
         if (mValue > 0) {
@@ -1442,8 +1365,7 @@ bool cUISlider::onInput(const cUIInput* input)
             mValue = mValue - 1;
             cUIState* mgr = mpScreen->mpState;
             mgr->onWidgetEvent((cUIThing*)this, cUIState::kONCHANGE);
-            cUISlider_onInput_sVEntryS* vs = *(cUISlider_onInput_sVEntryS**)snd;
-            vs[2].fn(vthis(snd, vs[2]), 1);
+            snd->playSound(1);
         }
         return true;
     }
@@ -1456,8 +1378,7 @@ bool cUISlider::onInput(const cUIInput* input)
             mValue = mValue + 1;
             cUIState* mgr = mpScreen->mpState;
             mgr->onWidgetEvent((cUIThing*)this, cUIState::kONCHANGE);
-            cUISlider_onInput_sVEntryS* vs = *(cUISlider_onInput_sVEntryS**)snd;
-            vs[2].fn(vthis(snd, vs[2]), 1);
+            snd->playSound(1);
         }
         return true;
     }
@@ -1690,8 +1611,7 @@ void cUIState::onGainFocus(cUIState*)
 {
     cUIScreen* n = (cUIScreen*)cList_first((cList*)&mScreens);
     if (((void*)n) != 0) {
-        sVEntry<void(void*, void*)>* vt = (sVEntry<void(void*, void*)>*)VPTR_OF(cListNode, this);
-        vt[13].fn(vthis(this, vt[13]), (char*)&n->mRootGroup);
+        onMenuGainFocus(&n->mRootGroup);
     }
 }
 #endif
@@ -1715,18 +1635,6 @@ struct cListNode;
 void* cList_first(cList*);
 int cListNode_isSentinel(cListNode*);
 
-struct cUIState_onUpdate_sVEntryI {
-    short delta;
-    short index;
-    int (*fn)(void*);
-};
-
-static inline int cUIState_onUpdate_padTest(char* pad, int slot)
-{
-    cUIState_onUpdate_sVEntryI* vt = *(cUIState_onUpdate_sVEntryI**)(pad + 8);
-    return vt[slot].fn(vthis(pad, vt[slot]));
-}
-
 /**
  * Base per-frame update of a UI state: routes controller input to the state and its screens.
  *
@@ -1743,8 +1651,8 @@ void cUIState::onUpdate()
     mCurrentCtrl = 0;
     do {
         input->setPadNum((unsigned char)mCurrentCtrl);
-        if (cUIState_onUpdate_padTest(((char*)input), 45)) {
-            if (cUIState_onUpdate_padTest(((char*)input), 41) || (cUIState_onUpdate_padTest(((char*)input), 40) && (mask & 1))) {
+        if (input->isActive()) {
+            if (input->getKeyReady() || (input->keyPressed() && (mask & 1))) {
                 if (!onInputBegin(input)) {
                     cUIScreen* n = (cUIScreen*)cList_first((cList*)(&mScreens));
                     if (((char*)n) != 0) {

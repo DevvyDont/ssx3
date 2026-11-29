@@ -474,7 +474,6 @@ extern char str_pct_s_1_ssh[];
 extern char str_UITextureIDs[];
 extern char str_UITextureELs[];
 extern char str_UITPage[];
-extern char* GrMan_8138 __asm__("GrMan");
 extern "C" SHAPEFILE* FILE_loadpack(char* name, int flags);
 extern "C" void MEM_free(void* p);
 extern "C" void* memset(void* dst, int c, int n);
@@ -505,8 +504,7 @@ void cUITextureBank::setData(int id, void* vdata)
     for (; i < self->mNumTextureIDs; i++) {
         char* shape = (char*)fsh + ((sUIFshDir8138*)&fsh->tbl[0].offset)[i].offset;
         if (shape != 0) {
-            sVEntry<int(void*, void*, void*, int, int, int)>* vt = *(sVEntry<int(void*, void*, void*, int, int, int)>**)(GrMan_8138 + 0x10D8);
-            self->mpTexturesIDs[i] = vt[46].fn(vthis(GrMan_8138, vt[46]), shape, str_UITPage, 0, 1, -1);
+            self->mpTexturesIDs[i] = GrMan->AddTexture((const SHAPE*)shape, str_UITPage, 0, 1, -1);
         }
     }
     MEM_free(fsh);
@@ -1362,29 +1360,7 @@ unsigned short cUIThing_getKeyframerEvent(cUIThing* self, int x);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 void* cUIThing_getEngine(void* self);
 extern "C" int cUIThing_getSound(void* self, int a);
-extern char gUISoundNull[4];
-
-struct sVE_9970 { short delta; short index; int (*fn)(void*, ...); };
-
-static inline int inputIs_9970(const void* in, int slot)
-{
-    sVE_9970* vt = *(sVE_9970**)((const char*)in + 8);
-    return vt[slot].fn(vthis((void*)in, vt[slot]));
-}
-
-static inline void focusNotify_9970(char* self, int what)
-{
-    char* o = *(char**)(*(char**)(self + 0x5C) + 0xD0);
-    sVEntry<void(void*, ...)>* vt = *(sVEntry<void(void*, ...)>**)(o + 8);
-    vt[19].fn(vthis(o, vt[19]), self, what);
-}
-
-static inline int focusMove_9970(char* self, int dir)
-{
-    char* o = *(char**)(*(char**)(self + 0x5C) + 0xD0);
-    sVE_9970* vt = *(sVE_9970**)(o + 8);
-    return vt[22].fn(vthis(o, vt[22]), self, dir);
-}
+extern cUISoundInterface gUISoundNull;
 
 static inline int isClear_9970(int flags)
 {
@@ -1398,8 +1374,8 @@ static inline int isClear_9970(int flags)
  * right or up the next, wrapping when mWrap is set; a change is reported to the screen's state as widget event 9
  * (onWidgetEvent). The state's onWidgetListBox then gets the direction (0 / 3 back, 1 / 2 forward): result bit 0x100
  * plays keyframer event 8 or 9, bit 1 gives 1 and bit 0x10 the widget's mSound[0]. Previous (back) reports event 6
- * and direction 4 (keyframer event 3; bit 1 gives mSound[1]). The result goes to slot 2 of the engine's +0x14
- * listener (gUISoundNull when none).
+ * and direction 4 (keyframer event 3; bit 1 gives mSound[1]). The result is played through the engine's sound
+ * interface (mpSound's playSound; gUISoundNull when none).
  *
  * @param in  the input (On Tour const cUIInput* pInput)
  * @return true when the input was used, else false (On Tour returns bool)
@@ -1409,29 +1385,29 @@ bool cUIListBox::onInput(const cUIInput* in)
     if (mNumEntries == 0)
         return false;
     int result = 0;
-    char* listener = gUISoundNull;
+    cUISoundInterface* listener = &gUISoundNull;
     cUIEngine* owner = (cUIEngine*)((char*)cUIThing_getEngine(((char*)this)));
-    if ((char*)owner->mpSound != 0) {
-        listener = (char*)owner->mpSound;
+    if (owner->mpSound != 0) {
+        listener = owner->mpSound;
     }
     int moveResult;
-    if ((inputIs_9970(in, 19) && isClear_9970(mAttr))
-        || (inputIs_9970(in, 18) && (mAttr & 1))) {
+    if ((in->isLeft() && isClear_9970(mAttr))
+        || (in->isDown() && (mAttr & 1))) {
         int cur = mCurrentEntry;
         if (cur != 0) {
             mCurrentEntry = cur - 1;
-            focusNotify_9970(((char*)this), 9);
+            mpScreen->mpState->onWidgetEvent(this, cUIState::kONCHANGE);
         } else {
             int wrapBits = mAttr >> 7;
             if (wrapBits & 1) {
                 mCurrentEntry = mNumEntries - 1;
-                focusNotify_9970(((char*)this), 9);
+                mpScreen->mpState->onWidgetEvent(this, cUIState::kONCHANGE);
             }
         }
         if (isClear_9970(mAttr))
-            moveResult = focusMove_9970(((char*)this), 0);
+            moveResult = mpScreen->mpState->onWidgetListBox(this, 0);
         else
-            moveResult = focusMove_9970(((char*)this), 3);
+            moveResult = mpScreen->mpState->onWidgetListBox(this, 3);
         if (moveResult & 0x100) {
             unsigned short ev = cUIThing_getKeyframerEvent((cUIThing*)this, 8);
             if (ev != cUIScreen::kNoFrame && mpScreen != 0) {
@@ -1444,27 +1420,26 @@ bool cUIListBox::onInput(const cUIInput* in)
             result = cUIThing_getSound(((char*)this), 0);
         }
         if (listener != 0) {
-            sVEntry<void(void*, ...)>* vt = *(sVEntry<void(void*, ...)>**)listener;
-            vt[2].fn(vthis(listener, vt[2]), result);
+            listener->playSound(result);
         }
         return true;
-    } else if ((inputIs_9970(in, 20) && isClear_9970(mAttr))
-               || (inputIs_9970(in, 17) && (mAttr & 1))) {
+    } else if ((in->isRight() && isClear_9970(mAttr))
+               || (in->isUp() && (mAttr & 1))) {
         int next = mCurrentEntry + 1;
         if (next < mNumEntries) {
             mCurrentEntry = next;
-            focusNotify_9970(((char*)this), 9);
+            mpScreen->mpState->onWidgetEvent(this, cUIState::kONCHANGE);
         } else {
             int wrapBits = mAttr >> 7;
             if (wrapBits & 1) {
                 mCurrentEntry = 0;
-                focusNotify_9970(((char*)this), 9);
+                mpScreen->mpState->onWidgetEvent(this, cUIState::kONCHANGE);
             }
         }
         if (isClear_9970(mAttr))
-            moveResult = focusMove_9970(((char*)this), 1);
+            moveResult = mpScreen->mpState->onWidgetListBox(this, 1);
         else
-            moveResult = focusMove_9970(((char*)this), 2);
+            moveResult = mpScreen->mpState->onWidgetListBox(this, 2);
         if (moveResult & 0x100) {
             unsigned short ev = cUIThing_getKeyframerEvent((cUIThing*)this, 9);
             if (ev != cUIScreen::kNoFrame && mpScreen != 0) {
@@ -1477,13 +1452,12 @@ bool cUIListBox::onInput(const cUIInput* in)
             result = cUIThing_getSound(((char*)this), 0);
         }
         if (listener != 0) {
-            sVEntry<void(void*, ...)>* vt = *(sVEntry<void(void*, ...)>**)listener;
-            vt[2].fn(vthis(listener, vt[2]), result);
+            listener->playSound(result);
         }
         return true;
-    } else if (inputIs_9970(in, 6)) {
-        focusNotify_9970(((char*)this), 6);
-        moveResult = focusMove_9970(((char*)this), 4);
+    } else if (in->isPrevious()) {
+        mpScreen->mpState->onWidgetEvent(this, cUIState::kONPREV);
+        moveResult = mpScreen->mpState->onWidgetListBox(this, 4);
         if (moveResult & 0x100) {
             unsigned short ev = cUIThing_getKeyframerEvent((cUIThing*)this, 3);
             if (ev != cUIScreen::kNoFrame) {
@@ -1496,8 +1470,7 @@ bool cUIListBox::onInput(const cUIInput* in)
             result = cUIThing_getSound(((char*)this), 0);
         }
         if (listener != 0) {
-            sVEntry<void(void*, ...)>* vt = *(sVEntry<void(void*, ...)>**)listener;
-            vt[2].fn(vthis(listener, vt[2]), result);
+            listener->playSound(result);
         }
         return true;
     }
@@ -1587,7 +1560,6 @@ INCLUDE_ASM("ui/uiengine", cUIListBox_render2D);
 extern "C" float cFont_textExtent1(void* font, int str, void* out, int flags, float sx, float sy);
 extern "C" void cUIThing_applyPivot(void* self, void* pos, void* size);
 extern "C" void cFont_text1(void* font, float x, float y, int str);
-extern char* GrMan_9F00 __asm__("GrMan");
 
 struct sV3_9F00 {
     float x, y, z;
@@ -1615,18 +1587,9 @@ struct sStrEntry_9F00 {
 };
 
 
-struct sVert_9F00 {
-    float u, v, q;
-    int pad;
-    int r, g, b, a;
-    sV4_9F00 pos;
-};
-
-struct sVE_9F00 { short delta; short index; void (*fn)(void*, int, void*, int); };
-
 static inline void setLayer_9F00(cUIListBox* self)
 {
-    int* d = (int*)(*(char**)(GrMan_9F00 + 0xE84) + 8);
+    int* d = (int*)&GrMan->m_pCurrentDrawState->m_bitGroups[2];
     *d = (*d & ~0x3E0) | (((((sLayerBits_9F00*)&self->mAttr)->layer + 9) << 5) & 0x3E0);
 }
 
@@ -1693,53 +1656,51 @@ void cUIListBox::render2D(float x, float y)
         position.y += y;
         cUIThing_applyPivot((this), &position, box);
         setLayer_9F00((this));
-        sVert_9F00 verts[5];
+        tBxVertex verts[5];
         unsigned int i;
         if (!over) {
             for (i = 0; i < 5; i++) {
-                verts[i].q = 1.0f;
+                verts[i].one = 1.0f;
                 verts[i].u = 0.0f;
                 verts[i].v = 0.0f;
                 verts[i].a = 0xFF;
                 verts[i].r = 0xFF;
                 verts[i].g = 0;
                 verts[i].b = 0;
-                sV4_9F00 vertexPos;
+                t4Vector vertexPos;
                 vertexPos.x = position.x;
                 vertexPos.y = position.y;
                 vertexPos.z = position.z;
                 vertexPos.w = 1.0f;
-                verts[i].pos = vertexPos;
+                verts[i].p = vertexPos;
             }
-            verts[1].pos.x += mSize.x;
-            verts[2].pos.x += mSize.x;
-            verts[2].pos.y += mSize.y;
-            verts[3].pos.y += mSize.y;
-            sVE_9F00* vt = *(sVE_9F00**)(GrMan_9F00 + 0x10D8);
-            vt[73].fn(vthis(GrMan_9F00, vt[73]), 5, verts, 0);
+            verts[1].p.x += mSize.x;
+            verts[2].p.x += mSize.x;
+            verts[2].p.y += mSize.y;
+            verts[3].p.y += mSize.y;
+            GrMan->RenderLineStrip(5, verts, 0);
         } else {
-            *(short*)(*(char**)(GrMan_9F00 + 0xE84) + 0x10) = -1;
+            GrMan->m_pCurrentDrawState->m_textureState.m_texid[0] = sTextureState::kNoTexture;
             for (i = 0; i < 4; i++) {
-                verts[i].q = 1.0f;
+                verts[i].one = 1.0f;
                 verts[i].u = 0.0f;
                 verts[i].v = 0.0f;
                 verts[i].a = 0x40;
                 verts[i].r = 0x80;
                 verts[i].g = 0;
                 verts[i].b = 0;
-                sV4_9F00 vertexPos;
+                t4Vector vertexPos;
                 vertexPos.x = position.x;
                 vertexPos.y = position.y;
                 vertexPos.z = position.z;
                 vertexPos.w = 1.0f;
-                verts[i].pos = vertexPos;
+                verts[i].p = vertexPos;
             }
-            verts[1].pos.x += mSize.x;
-            verts[2].pos.y += mSize.y;
-            verts[3].pos.x += mSize.x;
-            verts[3].pos.y += mSize.y;
-            sVE_9F00* vt = *(sVE_9F00**)(GrMan_9F00 + 0x10D8);
-            vt[71].fn(vthis(GrMan_9F00, vt[71]), 4, verts, 0);
+            verts[1].p.x += mSize.x;
+            verts[2].p.y += mSize.y;
+            verts[3].p.x += mSize.x;
+            verts[3].p.y += mSize.y;
+            GrMan->RenderTriStrip(4, verts, 0);
         }
     }
 }
