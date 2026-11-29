@@ -55,8 +55,6 @@ INCLUDE_ASM("ai/rider", cRider_cRider);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" void cRiderState_cRiderState(void* self);
-extern "C" void* cScriptObjRider_cScriptObjRider(void* self);
 void* cPlayerShadow_cPlayerShadow(void* self);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 // PORT: cSSXAudio_RiderCreated is declared (void*) but takes (mgr, rider).
@@ -64,10 +62,6 @@ void cSSXAudio_RiderCreated_impl(void* mgr, void* rider) __asm__("cSSXAudio_Ride
 extern "C" void* MEM_fill(void* dst, int value, int size);
 // PORT: memset-like; called as void here.
 extern "C" void MEM_fill_v(void* dst, int value, int size) __asm__("MEM_fill");
-extern void* cRider_vtbl[];
-extern char cRider_cScriptObjRider_vtbl[];
-extern void* cRider_cScriptObject_vtbl[];
-extern void* cBeing_vtbl[];
 extern const char str_Track_path_intersect_info[];
 extern const char str_AI_path_intersect_info[];
 extern const char str_OverlapList[];
@@ -80,51 +74,40 @@ extern const char str_BoaderShadow[];
 extern t2Vector t2vect_Zero[];
 
 
-// PORT: the unit declares cRider_cRider as void, but the ctor returns this; bind by asm label.
-extern "C" void* cRider_cRider_impl(cRider* self) __asm__("cRider_cRider");
 /**
  * Constructs a rider: its bases and vtables, default fields and the helper objects it owns.
  *
- * Runs cRiderState_cRiderState (clears the slewed channels and other base data) and the cScriptObjRider base
- * constructor (cScriptObjRider_cScriptObjRider), installs the cRider, cScriptObjRider and cScriptObject vtables, sets mAIIndex,
- * mViewIndex and mSafeRenderTick to -1, mGroundMaterial to 0x31, mIsLocal and mRenderFlag to 1, and registers
- * the script object (cScriptObject::InitScriptObject).
+ * g++ builds the bases (cRiderState clears the slewed channels and other base data; cBeing; cScriptObjRider) and
+ * installs the cRider, cScriptObjRider and cScriptObject vtables. Sets mAIIndex, mViewIndex and mSafeRenderTick to
+ * -1, mGroundMaterial to 0x31, mIsLocal and mRenderFlag to 1, and registers the script object
+ * (cScriptObject::InitScriptObject).
  *
  * Allocates the track and AI path intersect infos, the "OverlapList" (bound to the game's Nash grid), the
  * attached-emitter and bolt-on FX, the line and wall intersect hints and the "BoaderShadow", and calls the
  * empty audio hook cSSXAudio_RiderCreated. Boost defaults: mode 1, source mask 31, uber flags 3, max speed 4000, cheat
  * steer align 0.18, cheat speed lerp 0.015.
- *
- * @return @p self
  */
-extern "C" void* cRider_cRider_impl(cRider* self)
+cRider::cRider()
 {
     unsigned int none = 0xFFFFFFFF;
     int one = 1;
-    cRiderState_cRiderState(self);
-    VPTR_AT(self, sizeof(cRiderState)) = cBeing_vtbl;
-    cScriptObjRider& scriptObject = *self;
-    cScriptObjRider_cScriptObjRider(&scriptObject);
-    VPTR_AT(self, RIDER_SCRIPTOBJECT_VPTR) = cRider_cScriptObject_vtbl;
-    self->mAIIndex = -1;
-    self->mViewIndex = -1;
-    self->mSafeRenderTick = -1;
-    VPTR_AT(self, RIDER_SCRIPTOBJRIDER_VPTR) = (void**)cRider_cScriptObjRider_vtbl;
-    VPTR_AT(self, sizeof(cRiderState)) = cRider_vtbl;
-    self->mGroundMaterial = 49;
-    self->mLoadStep = 0;
-    self->mRenderFlag = one;
-    self->mIsHuman = false;
-    self->mIsActor = 0;
-    self->mIsLocal = one;
-    self->mRiderAnim = 0;
-    self->mAnimModel = 0;
-    self->mSphereTree = 0;
-    self->InTunnel = 0;
-    self->mGroundPolyId = none;
-    self->PatchUV = t2vect_Zero[0];
-    self->mTrackPathHint = (tPathIntersectInfo*)cMemMan_alloc(0x20, str_Track_path_intersect_info, 0, 0);
-    self->mAIPathHint = (tPathIntersectInfo*)cMemMan_alloc(0x20, str_AI_path_intersect_info, 0, 0);
+    mAIIndex = -1;
+    mViewIndex = -1;
+    mSafeRenderTick = -1;
+    mGroundMaterial = 49;
+    mLoadStep = 0;
+    mRenderFlag = one;
+    mIsHuman = false;
+    mIsActor = 0;
+    mIsLocal = one;
+    mRiderAnim = 0;
+    mAnimModel = 0;
+    mSphereTree = 0;
+    InTunnel = 0;
+    mGroundPolyId = none;
+    PatchUV = t2vect_Zero[0];
+    mTrackPathHint = (tPathIntersectInfo*)cMemMan_alloc(0x20, str_Track_path_intersect_info, 0, 0);
+    mAIPathHint = (tPathIntersectInfo*)cMemMan_alloc(0x20, str_AI_path_intersect_info, 0, 0);
     cOverlapList* aux = new (str_OverlapList, 0, 0) cOverlapList;
     cBXNash* nash = SSXApp->Game->BXNash;  // the overlap list queries the game's Nash collision grid
     aux->nash = nash;
@@ -132,50 +115,49 @@ extern "C" void* cRider_cRider_impl(cRider* self)
     aux->numinstances = none;
     aux->numpatches = none;
     aux->numtyped = none;
-    self->mOverlapList = aux;
-    self->mAttachedEmitterFX = new (str_AttachedEmitterFX, 0, 0) cAttachedEmitterFX(self);
-    self->mBoltOnFX = new (str_cBoltOnFXInterface, 0, 0) cBoltOnFXInterface(self, self->mAttachedEmitterFX);
-    self->mLineHint = (tIntHint*)cMemMan_alloc(0x10, str_Line_Intersect_Hint, 0, 0);
-    self->mWallHint = (tIntHint*)cMemMan_alloc(0x10, str_Wall_Intersect_Hint, 0, 0);
-    MEM_fill_v(self->ActiveLights, 0, 0x20);
-    self->mFocusBox = 0;
-    self->DangerLevel = 0;
-    self->mIsInNIS = 0;
-    self->mHasTriggeredSpeechEvents = 0;
-    self->mHiddenNIS = 0;
-    *(cQuad128*)&self->mScriptCurrPosOffset = 0;
-    self->mScriptCurrRotX = 0;
-    self->mScriptCurrRotY = 0;
-    self->mScriptCurrRotZ = 0;
-    self->mNISShowBoardVisualFX = 0;
-    self->mOnGroundNIS = one;
-    self->mLastSpeed = 0;
+    mOverlapList = aux;
+    mAttachedEmitterFX = new (str_AttachedEmitterFX, 0, 0) cAttachedEmitterFX(this);
+    mBoltOnFX = new (str_cBoltOnFXInterface, 0, 0) cBoltOnFXInterface(this, mAttachedEmitterFX);
+    mLineHint = (tIntHint*)cMemMan_alloc(0x10, str_Line_Intersect_Hint, 0, 0);
+    mWallHint = (tIntHint*)cMemMan_alloc(0x10, str_Wall_Intersect_Hint, 0, 0);
+    MEM_fill_v(ActiveLights, 0, 0x20);
+    mFocusBox = 0;
+    DangerLevel = 0;
+    mIsInNIS = 0;
+    mHasTriggeredSpeechEvents = 0;
+    mHiddenNIS = 0;
+    *(cQuad128*)&mScriptCurrPosOffset = 0;
+    mScriptCurrRotX = 0;
+    mScriptCurrRotY = 0;
+    mScriptCurrRotZ = 0;
+    mNISShowBoardVisualFX = 0;
+    mOnGroundNIS = one;
+    mLastSpeed = 0;
     int i;
     for (i = 3; i >= 0; i--) {
-        self->mSoundHandles[i] = -1;
+        mSoundHandles[i] = -1;
     }
     int invalidHandle = -1;
-    self->mShadow = cPlayerShadow_cPlayerShadow(cMemMan_alloc(416, str_BoaderShadow, 0, 0));
-    self->unk_450 = invalidHandle;
-    self->mShadowRendered = 0;
-    self->mIsOnScreen = 0;
-    self->mUpdateMinAnimOnly = 0;
-    self->InitScriptObject();
-    self->mWipeoutSlideHandle = invalidHandle;
-    self->mWipeoutTumbleHandle = invalidHandle;
-    cSSXAudio_RiderCreated_impl(cAudioInterface_bxAudio(), self);
-    self->mBoostMeterStart = 0.0f;
-    self->mBoostMode = 1;
-    self->mWipeoutRecoveryMode = 1;
-    self->mStartHandicap = 0;
-    self->mStatsIndex = 0;
-    self->mBoostSourceMask = 31;
-    self->mUberFlags = 3;
-    self->mAllowNaturalAir = 1;
-    self->mBoostMaxSpeed = 4000.0f;
-    self->mCheatSteerAlign = 0.18000000715255737f;
-    self->mCheatSpeedLerp = 0.014999999664723873f;
-    return self;
+    mShadow = cPlayerShadow_cPlayerShadow(cMemMan_alloc(416, str_BoaderShadow, 0, 0));
+    unk_450 = invalidHandle;
+    mShadowRendered = 0;
+    mIsOnScreen = 0;
+    mUpdateMinAnimOnly = 0;
+    InitScriptObject();
+    mWipeoutSlideHandle = invalidHandle;
+    mWipeoutTumbleHandle = invalidHandle;
+    cSSXAudio_RiderCreated_impl(cAudioInterface_bxAudio(), this);
+    mBoostMeterStart = 0.0f;
+    mBoostMode = 1;
+    mWipeoutRecoveryMode = 1;
+    mStartHandicap = 0;
+    mStatsIndex = 0;
+    mBoostSourceMask = 31;
+    mUberFlags = 3;
+    mAllowNaturalAir = 1;
+    mBoostMaxSpeed = 4000.0f;
+    mCheatSteerAlign = 0.18000000715255737f;
+    mCheatSpeedLerp = 0.014999999664723873f;
 }
 #endif
 

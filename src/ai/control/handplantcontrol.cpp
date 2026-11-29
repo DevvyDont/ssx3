@@ -5375,75 +5375,72 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRiderState_cRiderState);
  * Constructs the rider's base state: clears the 19 mSlewed channels, sets mGroundPolyId to -1 and fills the 64 words
  * of mVisitedIds with -1.
  *
- * Called first by cRider_cRider.
- *
- * @return the rider
+ * Called first by cRider's constructor.
  */
-extern "C" cRider* cRiderState_cRiderState(cRider* self)
+cRiderState::cRiderState()
 {
-    self->mSlewed[0].target = 0.0f;
-    self->mSlewed[0].cur = 0.0f;
-    self->mSlewed[0].rate = 0.0f;
-    self->mSlewed[1].target = 0.0f;
-    self->mSlewed[1].cur = 0.0f;
-    self->mSlewed[1].rate = 0.0f;
-    self->mSlewed[2].target = 0.0f;
-    self->mSlewed[2].cur = 0.0f;
-    self->mSlewed[2].rate = 0.0f;
-    self->mSlewed[3].target = 0.0f;
-    self->mSlewed[3].cur = 0.0f;
-    self->mSlewed[3].rate = 0.0f;
-    self->mSlewed[4].target = 0.0f;
-    self->mSlewed[4].cur = 0.0f;
-    self->mSlewed[4].rate = 0.0f;
-    self->mSlewed[5].target = 0.0f;
-    self->mSlewed[5].cur = 0.0f;
-    self->mSlewed[5].rate = 0.0f;
-    self->mSlewed[6].target = 0.0f;
-    self->mSlewed[6].cur = 0.0f;
-    self->mSlewed[6].rate = 0.0f;
-    self->mSlewed[7].target = 0.0f;
-    self->mSlewed[7].cur = 0.0f;
-    self->mSlewed[7].rate = 0.0f;
-    self->mSlewed[8].target = 0.0f;
-    self->mSlewed[8].cur = 0.0f;
-    self->mSlewed[8].rate = 0.0f;
-    self->mSlewed[9].target = 0.0f;
-    self->mSlewed[9].cur = 0.0f;
-    self->mSlewed[9].rate = 0.0f;
-    self->mSlewed[10].target = 0.0f;
-    self->mSlewed[10].cur = 0.0f;
-    self->mSlewed[10].rate = 0.0f;
-    self->mSlewed[11].target = 0.0f;
-    self->mSlewed[11].cur = 0.0f;
-    self->mSlewed[11].rate = 0.0f;
-    self->mSlewed[12].target = 0.0f;
-    self->mSlewed[12].cur = 0.0f;
-    self->mSlewed[12].rate = 0.0f;
-    self->mSlewed[13].target = 0.0f;
-    self->mSlewed[13].cur = 0.0f;
-    self->mSlewed[13].rate = 0.0f;
-    self->mSlewed[14].target = 0.0f;
-    self->mSlewed[14].cur = 0.0f;
-    self->mSlewed[14].rate = 0.0f;
-    self->mSlewed[15].target = 0.0f;
-    self->mSlewed[15].cur = 0.0f;
-    self->mSlewed[15].rate = 0.0f;
-    self->mSlewed[16].target = 0.0f;
-    self->mSlewed[16].cur = 0.0f;
-    self->mSlewed[16].rate = 0.0f;
-    self->mSlewed[17].target = 0.0f;
-    self->mSlewed[17].cur = 0.0f;
-    self->mSlewed[17].rate = 0.0f;
-    self->mSlewed[18].target = 0.0f;
-    self->mSlewed[18].cur = 0.0f;
-    self->mSlewed[18].rate = 0.0f;
-    self->mGroundPolyId = 0xFFFFFFFF;
-    unsigned int* visited = self->mVisitedIds;
+    mSlewed[0].target = 0.0f;
+    mSlewed[0].cur = 0.0f;
+    mSlewed[0].rate = 0.0f;
+    mSlewed[1].target = 0.0f;
+    mSlewed[1].cur = 0.0f;
+    mSlewed[1].rate = 0.0f;
+    mSlewed[2].target = 0.0f;
+    mSlewed[2].cur = 0.0f;
+    mSlewed[2].rate = 0.0f;
+    mSlewed[3].target = 0.0f;
+    mSlewed[3].cur = 0.0f;
+    mSlewed[3].rate = 0.0f;
+    mSlewed[4].target = 0.0f;
+    mSlewed[4].cur = 0.0f;
+    mSlewed[4].rate = 0.0f;
+    mSlewed[5].target = 0.0f;
+    mSlewed[5].cur = 0.0f;
+    mSlewed[5].rate = 0.0f;
+    mSlewed[6].target = 0.0f;
+    mSlewed[6].cur = 0.0f;
+    mSlewed[6].rate = 0.0f;
+    mSlewed[7].target = 0.0f;
+    mSlewed[7].cur = 0.0f;
+    mSlewed[7].rate = 0.0f;
+    mSlewed[8].target = 0.0f;
+    mSlewed[8].cur = 0.0f;
+    mSlewed[8].rate = 0.0f;
+    mSlewed[9].target = 0.0f;
+    mSlewed[9].cur = 0.0f;
+    mSlewed[9].rate = 0.0f;
+    mSlewed[10].target = 0.0f;
+    mSlewed[10].cur = 0.0f;
+    mSlewed[10].rate = 0.0f;
+    mSlewed[11].target = 0.0f;
+    mSlewed[11].cur = 0.0f;
+    mSlewed[11].rate = 0.0f;
+    mSlewed[12].target = 0.0f;
+    mSlewed[12].cur = 0.0f;
+    mSlewed[12].rate = 0.0f;
+    mSlewed[13].target = 0.0f;
+    mSlewed[13].cur = 0.0f;
+    mSlewed[13].rate = 0.0f;
+    mSlewed[14].target = 0.0f;
+    mSlewed[14].cur = 0.0f;
+    mSlewed[14].rate = 0.0f;
+    mSlewed[15].target = 0.0f;
+    mSlewed[15].cur = 0.0f;
+    mSlewed[15].rate = 0.0f;
+    mSlewed[16].target = 0.0f;
+    mSlewed[16].cur = 0.0f;
+    mSlewed[16].rate = 0.0f;
+    mSlewed[17].target = 0.0f;
+    mSlewed[17].cur = 0.0f;
+    mSlewed[17].rate = 0.0f;
+    mSlewed[18].target = 0.0f;
+    mSlewed[18].cur = 0.0f;
+    mSlewed[18].rate = 0.0f;
+    mGroundPolyId = 0xFFFFFFFF;
+    unsigned int* visited = mVisitedIds;
     for (int i = 63; i != -1; i--, visited++) {
         *visited = 0xFFFFFFFF;
     }
-    return self;
 }
 #endif
 

@@ -359,6 +359,7 @@ enum eSurfaceType {
 // cRiderState: the first 0x6C0 bytes of a cRider, its race and motion state. [O] On Tour's cRider : cRiderState
 // (size 0x12D0 there, at +0x0), starting with tOpponentInfo Opponents[4] (here sRiderPair mRelations[6]).
 struct cRiderState {
+    cRiderState() __asm__("cRiderState_cRiderState");
     /* 0x000 */ sRiderPair mRelations[6]; // [X] [U] per other rider, by its mAIIndex (cRider_checkOpponentCollisions)
     /* 0x0D8 */ int CheckID; // [O] cRiderState::CheckID (+0x80 there, after Opponents); [U] set to -1 just before
                 // cRiderMetrix_reset (cRider_initAlways), as On Tour's initAlways stores -1 to +0x80 there
@@ -859,6 +860,7 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     int checkForPunch(int isLeft, int isRight) __asm__("cRider_checkForPunch");
     // retail's destructor cRider__cRider stays a C function (g++ 2.95 takes no asm label on a destructor); declared
     // first, it keeps the vtable out of the units defining the overrides
+    cRider() __asm__("cRider_cRider");
     virtual ~cRider();
     virtual void flagEventSpeedBoost(float amount) __asm__("cRider_flagEventSpeedBoost");
     virtual void flagEventTrickBoost(float amount) __asm__("cRider_flagEventTrickBoost");

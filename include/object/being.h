@@ -61,5 +61,6 @@ public:
 };
 
 CHECK_SIZE(cBeing, 0x4);
+__asm__("_vt$6cBeing = cBeing_vtbl");
 
 #endif /* OBJECT_BEING_H */
