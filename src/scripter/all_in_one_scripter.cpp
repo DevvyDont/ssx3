@@ -451,27 +451,14 @@ int cScriptEntityCamera::GetSubType()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/all_in_one_scripter", cScriptObjCameraManager__cScriptObjCameraManager);
+INCLUDE_ASM("scripter/all_in_one_scripter", _$_23cScriptObjCameraManager);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cScriptObject__cScriptObject_48A0(void *) __asm__("_$_13cScriptObject");
-extern char cScriptObjCameraManager_cScriptEntity_vtbl[];
-extern char cScriptObjCameraManager_vtbl[];
-
 /**
- * Destroys the script camera manager through the cScriptObject destructor.
- *
- * Stores the vtable of its cScriptEntity base part (cScriptObjCameraManager_cScriptEntity_vtbl; its overridden entries
- * adjust this by -0x10) at +0x10 and its own vtable cScriptObjCameraManager_vtbl at +0xC, then calls
- * cScriptObject__cScriptObject, which receives the g++ delete flags untouched in the second argument register (this
- * declaration leaves them out). Nothing of the manager's own is torn down.
- *
- * @param manager  the camera manager being destroyed (this)
+ * Destroys the script camera manager: nothing of its own; g++ puts back its two vtables and runs the cScriptObject
+ * base's destructor, which gets the delete flags (cScriptObject is the primary base) and frees the object when asked.
  */
-extern "C" void cScriptObjCameraManager__cScriptObjCameraManager(cScriptObjCameraManager* manager) {
-    manager->mEntityVtbl = (void**)cScriptObjCameraManager_cScriptEntity_vtbl;
-    manager->mVtbl = (void**)cScriptObjCameraManager_vtbl;
-    cScriptObject__cScriptObject_48A0(manager);
+cScriptObjCameraManager::~cScriptObjCameraManager()
+{
 }
 #endif
 
@@ -490,32 +477,14 @@ int cScriptObjCameraManager::GetViewIndex()
 #endif
 
 //100%
-INCLUDE_ASM("scripter/all_in_one_scripter", cScriptObjGS__cScriptObjGS);
+INCLUDE_ASM("scripter/all_in_one_scripter", _$_12cScriptObjGS);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cScriptObject__cScriptObject_48D8(void *, int) __asm__("_$_13cScriptObject");
-void operator_delete(int *);
-extern char cScriptObjGS_vtbl[];
-extern char cScriptObjGS_cScriptObject_vtbl[];
-
 /**
- * Destroys a cScriptObjGS: puts back its vtables, destroys the cScriptObject base, and frees it when asked.
- *
- * Stores cScriptObjGS_vtbl at +0x0 and cScriptObjGS_cScriptObject_vtbl at +0x18 (the cScriptObject part's vtable), calls
- * cScriptObject__cScriptObject on the cScriptObject part at +0xC, then calls operator_delete on the object when bit 0
- * of
- * @p deleteFlags is set.
- *
- * @param gsObject  the object (cSSXScriptEngine::mObjectGameState)
- * @param deleteFlags  destructor flags; bit 0 frees the memory
+ * Destroys a cScriptObjGS: nothing of its own; g++ puts back its two vtables, runs the cScriptObject base's
+ * destructor and frees the object when asked.
  */
-extern "C" void cScriptObjGS__cScriptObjGS(cScriptObjGS* gsObject, int deleteFlags) {
-    gsObject->mScriptObjectVtbl = (void**)cScriptObjGS_cScriptObject_vtbl;
-    gsObject->mVtbl = (void**)cScriptObjGS_vtbl;
-    cScriptObject__cScriptObject_48D8(&gsObject->mObjType, 0);
-    if (deleteFlags & 1) {
-        operator_delete((int *)gsObject);
-    }
+cScriptObjGS::~cScriptObjGS()
+{
 }
 #endif
 
@@ -527,7 +496,8 @@ INCLUDE_ASM("scripter/all_in_one_scripter", cScriptObjGS_GetNumScriptEntities);
  *
  * @return always 1
  */
-extern "C" int cScriptObjGS_GetNumScriptEntities(void) {
+int cScriptObjGS::GetNumScriptEntities()
+{
     return 1;
 }
 #endif
@@ -536,46 +506,29 @@ extern "C" int cScriptObjGS_GetNumScriptEntities(void) {
 INCLUDE_ASM("scripter/all_in_one_scripter", cScriptObjGS_GetScriptEntity);
 #ifdef SKIP_ASM
 /**
- * Returns the cScriptObjGS itself as its only script entity (the cScriptEntity part at +0x0).
+ * Returns the cScriptObjGS itself as its only script entity (its cScriptEntity base at +0x0).
  *
- * Called through slot 7 of cScriptObjGS_cScriptObject_vtbl, whose entry moves the cScriptObject pointer back by 0xC to the object start; the
- * entity index (second argument, not declared here) is ignored.
+ * Called through slot 7 of cScriptObjGS_cScriptObject_vtbl, whose entry moves the cScriptObject pointer back by 0xC
+ * to the object start; the entity index is ignored.
  *
- * @param gsObject  the cScriptObjGS
- * @return @p gsObject
+ * @param index  the entity index (unused)
+ * @return this object
  */
-extern "C" int cScriptObjGS_GetScriptEntity(int gsObject) {
-    return gsObject;
+cScriptEntity* cScriptObjGS::GetScriptEntity(int index)
+{
+    return this;
 }
 #endif
 
 //100%
-INCLUDE_ASM("scripter/all_in_one_scripter", cScriptObjEvent__cScriptObjEvent);
+INCLUDE_ASM("scripter/all_in_one_scripter", _$_15cScriptObjEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cScriptObject__cScriptObject_4950(void *, int) __asm__("_$_13cScriptObject");
-void operator_delete(int *);
-extern char cScriptObjEvent_vtbl[];
-extern char cScriptObjEvent_cScriptObject_vtbl[];
-
 /**
- * Destroys a cScriptObjEvent: puts back its vtables, destroys the cScriptObject base, and frees it when asked.
- *
- * Stores cScriptObjEvent_vtbl at +0x0 and cScriptObjEvent_cScriptObject_vtbl at +0x18 (the cScriptObject part's vtable), calls
- * cScriptObject__cScriptObject on the cScriptObject part at +0xC, then calls operator_delete on the object when bit 0
- * of
- * @p deleteFlags is set.
- *
- * @param eventObject  the object (cSSXScriptEngine::mObjectEvent)
- * @param deleteFlags  destructor flags; bit 0 frees the memory
+ * Destroys a cScriptObjEvent: nothing of its own; g++ puts back its two vtables, runs the cScriptObject base's
+ * destructor and frees the object when asked.
  */
-extern "C" void cScriptObjEvent__cScriptObjEvent(cScriptObjEvent* eventObject, int deleteFlags) {
-    eventObject->mScriptObjectVtbl = (void**)cScriptObjEvent_cScriptObject_vtbl;
-    eventObject->mVtbl = (void**)cScriptObjEvent_vtbl;
-    cScriptObject__cScriptObject_4950(&eventObject->mObjType, 0);
-    if (deleteFlags & 1) {
-        operator_delete((int *)eventObject);
-    }
+cScriptObjEvent::~cScriptObjEvent()
+{
 }
 #endif
 
@@ -587,7 +540,8 @@ INCLUDE_ASM("scripter/all_in_one_scripter", cScriptObjEvent_GetNumScriptEntities
  *
  * @return always 1
  */
-extern "C" int cScriptObjEvent_GetNumScriptEntities(void) {
+int cScriptObjEvent::GetNumScriptEntities()
+{
     return 1;
 }
 #endif
@@ -596,16 +550,17 @@ extern "C" int cScriptObjEvent_GetNumScriptEntities(void) {
 INCLUDE_ASM("scripter/all_in_one_scripter", cScriptObjEvent_GetScriptEntity);
 #ifdef SKIP_ASM
 /**
- * Returns the cScriptObjEvent itself as its only script entity (the cScriptEntity part at +0x0).
+ * Returns the cScriptObjEvent itself as its only script entity (its cScriptEntity base at +0x0).
  *
- * Called through slot 7 of cScriptObjEvent_cScriptObject_vtbl, whose entry moves the cScriptObject pointer back by 0xC to the object start; the
- * entity index (second argument, not declared here) is ignored.
+ * Called through slot 7 of cScriptObjEvent_cScriptObject_vtbl, whose entry moves the cScriptObject pointer back by
+ * 0xC to the object start; the entity index is ignored.
  *
- * @param eventObject  the cScriptObjEvent
- * @return @p eventObject
+ * @param index  the entity index (unused)
+ * @return this object
  */
-extern "C" int cScriptObjEvent_GetScriptEntity(int eventObject) {
-    return eventObject;
+cScriptEntity* cScriptObjEvent::GetScriptEntity(int index)
+{
+    return this;
 }
 #endif
 
@@ -957,32 +912,14 @@ cScriptEntity* cScriptObjTransition::GetScriptEntity(int index)
 #endif
 
 //100%
-INCLUDE_ASM("scripter/all_in_one_scripter", cScriptObjRider__cScriptObjRider);
+INCLUDE_ASM("scripter/all_in_one_scripter", _$_15cScriptObjRider);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cScriptObject__cScriptObject_4AE8(void *, int) __asm__("_$_13cScriptObject");
-void operator_delete(int *);
-extern char cScriptObjRider_vtbl[];
-extern char cScriptObjRider_cScriptObject_vtbl[];
-
 /**
- * Destroys a cScriptObjRider: puts back its vtables, destroys the cScriptObject base, and frees it when asked.
- *
- * Stores cScriptObjRider_vtbl at +0x0 and cScriptObjRider_cScriptObject_vtbl at +0x18 (the cScriptObject part's vtable), calls
- * cScriptObject__cScriptObject on the cScriptObject part at +0xC, then calls operator_delete on the object when bit 0
- * of
- * @p deleteFlags is set.
- *
- * @param riderObject  the object
- * @param deleteFlags  destructor flags; bit 0 frees the memory
+ * Destroys a cScriptObjRider: nothing of its own; g++ puts back its two vtables, runs the cScriptObject base's
+ * destructor and frees the object when asked.
  */
-extern "C" void cScriptObjRider__cScriptObjRider(cScriptObjRider* riderObject, int deleteFlags) {
-    riderObject->mScriptObjectVtbl = (void**)cScriptObjRider_cScriptObject_vtbl;
-    riderObject->mVtbl = (void**)cScriptObjRider_vtbl;
-    cScriptObject__cScriptObject_4AE8(&riderObject->mObjType, 0);
-    if (deleteFlags & 1) {
-        operator_delete((int *)riderObject);
-    }
+cScriptObjRider::~cScriptObjRider()
+{
 }
 #endif
 
@@ -994,7 +931,8 @@ INCLUDE_ASM("scripter/all_in_one_scripter", cScriptObjRider_GetNumScriptEntities
  *
  * @return always 1
  */
-extern "C" int cScriptObjRider_GetNumScriptEntities(void) {
+int cScriptObjRider::GetNumScriptEntities()
+{
     return 1;
 }
 #endif
@@ -1003,16 +941,17 @@ extern "C" int cScriptObjRider_GetNumScriptEntities(void) {
 INCLUDE_ASM("scripter/all_in_one_scripter", cScriptObjRider_GetScriptEntity);
 #ifdef SKIP_ASM
 /**
- * Returns the cScriptObjRider itself as its only script entity (the cScriptEntity part at +0x0).
+ * Returns the cScriptObjRider itself as its only script entity (its cScriptEntity base at +0x0).
  *
- * Called through slot 7 of the riders' cScriptObject tables (cScriptObjRider_cScriptObject_vtbl and the cRider-derived ones), whose entries
- * move the cScriptObject pointer back by 0xC; the entity index (second argument, not declared here) is ignored.
+ * Called through slot 7 of the riders' cScriptObject tables (cScriptObjRider_cScriptObject_vtbl and the cRider-derived
+ * ones), whose entries move the cScriptObject pointer back by 0xC; the entity index is ignored.
  *
- * @param riderObject  the cScriptObjRider
- * @return @p riderObject
+ * @param index  the entity index (unused)
+ * @return this object
  */
-extern "C" int cScriptObjRider_GetScriptEntity(int riderObject) {
-    return riderObject;
+cScriptEntity* cScriptObjRider::GetScriptEntity(int index)
+{
+    return this;
 }
 #endif
 
@@ -1020,14 +959,13 @@ extern "C" int cScriptObjRider_GetScriptEntity(int riderObject) {
 INCLUDE_ASM("scripter/all_in_one_scripter", cScriptObjRider_GetBaseTransform);
 #ifdef SKIP_ASM
 /**
- * Returns the address of a script rider object's base transform matrix (+0x30, On Tour's
- * cScriptObjRider::mBaseTransform).
+ * Returns a script rider object's base transform matrix (On Tour's cScriptObjRider::mBaseTransform).
  *
- * @param riderObject  the rider script object
- * @return @p riderObject + 0x30
+ * @return mBaseTransform
  */
-extern "C" int cScriptObjRider_GetBaseTransform(int riderObject) {
-    return riderObject + 0x30;
+t4Matrix* cScriptObjRider::GetBaseTransform()
+{
+    return &mBaseTransform;
 }
 #endif
 

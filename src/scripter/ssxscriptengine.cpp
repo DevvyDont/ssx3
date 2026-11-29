@@ -53,7 +53,6 @@ void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __a
 // PORT: cSSXScriptEngine_SyncLoadScriptBank is defined with six params; this caller passes a seventh (0) in $t2.
 extern "C" void cSSXScriptEngine_SyncLoadScriptBank_7(void* self, int i, const char* name, int flags, int key, int* buf, int x)
     __asm__("cSSXScriptEngine_SyncLoadScriptBank");
-extern "C" void cScriptObject_InitScriptObject(void* rig);
 extern const char* kScriptMainDataBankFilename;
 extern char str_SetupInfoHeap[];
 extern char str_NISLists[];
@@ -77,7 +76,7 @@ struct tNISListNew : tNISList
  *
  * Allocates the 10-entry setup-info free list ("SetupInfoHeap"), loads bank 0 synchronously from
  * data/scripts/scdat.big|data/scripts/scdat_main.big, initialises the four built-in script objects
- * (cScriptObject_InitScriptObject) and creates two NIS lists ("NISLists") and two idle lists ("IdleLists", one per
+ * (cScriptObject::InitScriptObject) and creates two NIS lists ("NISLists") and two idle lists ("IdleLists", one per
  * viewport).
  */
 void cSSXScriptEngine::Load()
@@ -95,9 +94,9 @@ void cSSXScriptEngine::Load()
     mpSetupInfoUnused = mpSetupInfoHeap;
     cSSXScriptEngine_SyncLoadScriptBank_7(this, 0, kScriptMainDataBankFilename, 0, -1, 0, 0);
     for (int i = 0; i < 2; i++)
-        cScriptObject_InitScriptObject(&mObjectCameraManager[i]);
-    cScriptObject_InitScriptObject(((char*)&mObjectGameState.mObjType));
-    cScriptObject_InitScriptObject(((char*)&mObjectEvent.mObjType));
+        mObjectCameraManager[i].InitScriptObject();
+    mObjectGameState.InitScriptObject();
+    mObjectEvent.InitScriptObject();
     tNISList** pa = &mpNISLists;
     *pa = new (str_NISLists, 0, 0) tNISListNew[2];
     int i;
@@ -125,7 +124,6 @@ extern "C" void cSSXScriptEngine_PurgeTrack(cSSXScriptEngine* self);
 extern "C" void cSSXScriptEngine_PurgeScriptBank(cSSXScriptEngine* self, int idx);
 extern "C" void cSSXScriptEngine_ClearNISPlayListState(cSSXScriptEngine* self);
 extern "C" void cBXScriptEngine_ReleaseRequestAll(void* self);
-extern "C" void cScriptObject_DeInitScriptObject(void* self);
 extern "C" void cVidEngine_ResetVideoEngine(void* p);
 extern "C" void cRenderStateMan_setInNIS(int);
 
@@ -152,10 +150,10 @@ void cSSXScriptEngine::Purge()
     ForceEndScriptsAll();
     cBXScriptEngine_ReleaseRequestAll(this);
     for (int i = 0; i < 2; i++) {
-        cScriptObject_DeInitScriptObject(&mObjectCameraManager[i]);
+        mObjectCameraManager[i].DeInitScriptObject();
     }
-    cScriptObject_DeInitScriptObject(((char*)&mObjectGameState.mObjType));
-    cScriptObject_DeInitScriptObject(((char*)&mObjectEvent.mObjType));
+    mObjectGameState.DeInitScriptObject();
+    mObjectEvent.DeInitScriptObject();
     PurgeTrack();
     for (int i = 0; i < 10; i++) {
         PurgeScriptBank(i);
@@ -3361,38 +3359,25 @@ void cSSXScriptEngine::ClearNISPlayListState()
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cScriptObjGS_cScriptObjGS);
 #ifdef SKIP_ASM
-void cScriptEntity_cScriptEntity(void*);
-void* cScriptObject_cScriptObject(void*, int);
-extern void* cScriptObjGS_cScriptObject_vtbl[];
-extern void* cScriptObjGS_vtbl[];
-
 /**
- * Constructs the game-state script object: a script entity plus a type-4 script object.
- *
- * @return @p self
+ * Constructs the game-state script object: a script entity plus a type-4 (game state) script object.
  */
-extern "C" void* cScriptObjGS_cScriptObjGS(cScriptObjGS* self)
+cScriptObjGS::cScriptObjGS() : cScriptObject(keScriptObjectType_GameState)
 {
-    cScriptEntity_cScriptEntity(self);
-    cScriptObject_cScriptObject(&self->mObjType, keScriptObjectType_GameState);
-    self->mScriptObjectVtbl = cScriptObjGS_cScriptObject_vtbl;
-    *(void***)self = cScriptObjGS_vtbl;
-    return ((void*)self);
 }
 #endif
-
-void cScriptObject_OnEndObjectUse(void*);
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cScriptObjGS_OnEndObjectUse);
 #ifdef SKIP_ASM
 /**
- * Drops the game-state script object's use count: cScriptObject_OnEndObjectUse on its cScriptObject part (+0xC). The
- * player ID argument is not declared.
+ * Drops the game-state script object's use count: the base cScriptObject::OnEndObjectUse for the player.
+ *
+ * @param playerID  the player that stops using the object
  */
-void cScriptObjGS::OnEndObjectUse()
+void cScriptObjGS::OnEndObjectUse(int playerID)
 {
-    cScriptObject_OnEndObjectUse(&mObjType);
+    cScriptObject::OnEndObjectUse(playerID);
 }
 #endif
 
@@ -3402,11 +3387,11 @@ INCLUDE_ASM("scripter/ssxscriptengine", cScriptObjGS_IsMatchingEntity);
 /**
  * Returns whether the game-state script object takes an InSeq entity: only a game state manager entity (type 6).
  *
- * @param entity  the InSeq player entity (unused)
+ * @param pEntity  the InSeq player entity (unused)
  * @param type  the entity type
  * @return whether it is a game state manager entity
  */
-bool cScriptObjGS::IsMatchingEntity(cScriptPlayerEntity* entity, int type)
+bool cScriptObjGS::IsMatchingEntity(cScriptPlayerEntity* pEntity, int type)
 {
     return type == keSSXEntityType_GameStateManager;
 }
@@ -3421,17 +3406,19 @@ INCLUDE_ASM("scripter/ssxscriptengine", cScriptObjGS_OnInSeqKeyEvent);
  * Handles an in-sequence key event for the game-state script object: fetches the entity's game-state frame and ignores
  * it.
  *
- * Calls GetSSXGameStateManagerFrame(@p entity, frame) with a 16-byte stack buffer and returns; nothing reads the
+ * Calls GetSSXGameStateManagerFrame(@p pEntity, frame) with a 16-byte stack buffer and returns; nothing reads the
  * result. On Tour's version (GetSSXGameStateManagerFrame plus asserts on the event bits and frame count) does no more
- * in a release build. Virtual slot 3 of cScriptObjGS_vtbl (the cScriptEntity part); the event type, frame and event
- * bits (On Tour type, currFrame, eventBits) are not used.
+ * in a release build. Virtual slot 3 of cScriptObjGS_vtbl (the cScriptEntity part).
  *
- * @param entity  the script player entity the event is for (On Tour cScriptPlayerEntity* pEntity)
+ * @param pEntity  the script player entity the event is for
+ * @param type  the entity type (unused)
+ * @param currFrame  the script frame (unused)
+ * @param eventBits  the key events that fired (unused)
  */
-void cScriptObjGS::OnInSeqKeyEvent(void* entity)
+void cScriptObjGS::OnInSeqKeyEvent(cScriptPlayerEntity* pEntity, int type, float currFrame, int eventBits)
 {
     char buf[16];
-    GetSSXGameStateManagerFrame(entity, buf);
+    GetSSXGameStateManagerFrame(pEntity, buf);
 }
 #endif
 
@@ -5154,32 +5141,21 @@ extern "C" void cScriptObjCamera_CalculateBaseTransform_SE(sScrCam_SE* self, sSc
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cScriptObjRider_cScriptObjRider);
 #ifdef SKIP_ASM
-void cScriptEntity_cScriptEntity(void*);
-void* cScriptObject_cScriptObject(void*, int);
-extern char cScriptObjRider_vtbl[];
-extern char cScriptObjRider_cScriptObject_vtbl[];
 extern t4Matrix t4mat_Identity;
 
 /**
- * Constructs a rider's script object: a script entity plus a cScriptObject of type 3 with an identity base transform.
+ * Constructs a rider's script object: a script entity plus a cScriptObject of type 3 (rider) with an identity base
+ * transform.
  *
- * Builds the cScriptEntity part (cScriptEntity_cScriptEntity) at +0x0 and the cScriptObject part at +0xC (mObjType)
- * with type 3, installs the vtables cScriptObjRider_vtbl (mVtbl) and cScriptObjRider_cScriptObject_vtbl (mScriptObjectVtbl), clears
- * mpAnimBankInfo and mpSoundBankInfo, copies t4mat_Identity into mBaseTransform and zeroes mBaseRotX/Y/Z.
+ * Clears mpAnimBankInfo and mpSoundBankInfo, copies t4mat_Identity into mBaseTransform and zeroes mBaseRotX/Y/Z.
  * cRider_cRider builds the rider's embedded one with it.
- *
- * @return the object (self)
  */
 // PORT: PS2-only VU0 inline asm (lqc2/sqc2 matrix copy of t4mat_Identity, likely identity);
 // the PC port needs a plain 64-byte copy.
-extern "C" void* cScriptObjRider_cScriptObjRider(cScriptObjRider* self)
+cScriptObjRider::cScriptObjRider() : cScriptObject(keScriptObjectType_Rider)
 {
-    cScriptEntity_cScriptEntity(self);
-    cScriptObject_cScriptObject(&self->mObjType, keScriptObjectType_Rider);
-    self->mScriptObjectVtbl = (void**)cScriptObjRider_cScriptObject_vtbl;
-    self->mVtbl = (void**)cScriptObjRider_vtbl;
-    self->mpAnimBankInfo = 0;
-    self->mpSoundBankInfo = 0;
+    mpAnimBankInfo = 0;
+    mpSoundBankInfo = 0;
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2      $vf1, 0x0(%1)\n"
@@ -5192,19 +5168,17 @@ extern "C" void* cScriptObjRider_cScriptObjRider(cScriptObjRider* self)
         "sqc2      $vf4, 0x30(%0)\n"
         ".set reorder\n"
         :
-        : "r"(&self->mBaseTransform), "r"(&t4mat_Identity)
+        : "r"(&mBaseTransform), "r"(&t4mat_Identity)
         : "memory");
-    self->mBaseRotX = 0.0f;
-    self->mBaseRotY = 0.0f;
-    self->mBaseRotZ = 0.0f;
-    return self;
+    mBaseRotX = 0.0f;
+    mBaseRotY = 0.0f;
+    mBaseRotZ = 0.0f;
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("scripter/ssxscriptengine", cScriptObjRider_OnStartObjectUse);
 #ifdef SKIP_ASM
-void cScriptObject_OnStartObjectUse(void* self);
 tSSXHeaderActor* GetSSXActorHeader(void* pPlayer);
 tSSXScriptHeader* GetSSXScriptHeader(void* pPlayer);
 // PORT: the real functions take (engine, id); the unit declares them with one parameter.
@@ -5404,19 +5378,20 @@ static inline void Translate_F9F8(void* mat, const sVec_F9F8& v)
  * Takes the rider's script object into use: builds its base transform from the actor header and the script's anchor and
  * binds the script's animation and sound banks.
  *
- * Calls cScriptObject_OnStartObjectUse__FPv on the cScriptObject part (+0xC). The actor header (GetSSXActorHeader of
+ * Runs the base cScriptObject::OnStartObjectUse (one more use). The actor header (GetSSXActorHeader of
  * the bound player entity, mpEntity) gives the base rotations in degrees (baseRotX/Y/Z, stored as radians in
  * mBaseRotX/Y/Z) and an offset (basePosX..Z) that form a local matrix (translate, then Rz(-z), Ry, Rx).
  * cSSXScriptEngine_GetAnchorOrientation (On Tour cSSXScriptEngine::GetAnchorOrientation) gives the anchor position and
  * angles for the header's anchor type (anchorPos); the base transform (mBaseTransform) becomes the anchor's translate
  * and rotations times the local matrix, and the anchor angles are added to the base rotations. Finally it binds
  * mpAnimBankInfo and mpSoundBankInfo to the script's bank (+0x1C of the GetSSXScriptHeader header) with
- * cSSXScriptEngine_GetAnimationBankInfo__FPv and cSSXScriptEngine_GetSoundBankInfo__FPv. The player ID argument is not
- * declared (unused).
+ * cSSXScriptEngine_GetAnimationBankInfo__FPv and cSSXScriptEngine_GetSoundBankInfo__FPv.
+ *
+ * @param playerID  the player that takes the object
  */
-void cScriptObjRider::OnStartObjectUse()
+void cScriptObjRider::OnStartObjectUse(int playerID)
 {
-    cScriptObject_OnStartObjectUse(&mObjType);
+    cScriptObject::OnStartObjectUse(playerID);
     cScriptPlayerEntity* obj = mpEntity;
     t4Matrix* mat = &mBaseTransform;
     LoadIdentity_F9F8(mat);
@@ -5454,21 +5429,21 @@ void cScriptObjRider::OnStartObjectUse()
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cScriptObjRider_OnEndObjectUse);
 #ifdef SKIP_ASM
-void cScriptObject_OnEndObjectUse(void*);
 extern t4Matrix t4mat_Identity;
 
 /**
  * Releases the rider's script object: drops one use and resets its base transform and bank bindings.
  *
- * Calls cScriptObject_OnEndObjectUse (On Tour cScriptObject::OnEndObjectUse) on the cScriptObject part (+0xC), copies
- * t4mat_Identity into the base transform (+0x30), zeroes the base rotations (+0x70..+0x78) and clears mpAnimBankInfo
- * (+0x1C) and mpSoundBankInfo (+0x20). The player ID argument is not declared (unused).
+ * Runs the base cScriptObject::OnEndObjectUse (one use less), copies t4mat_Identity into the base transform (+0x30),
+ * zeroes the base rotations (+0x70..+0x78) and clears mpAnimBankInfo (+0x1C) and mpSoundBankInfo (+0x20).
+ *
+ * @param playerID  the player that stops using the object
  */
 // PORT: PS2-only VU0 inline asm (lqc2/sqc2 matrix copy of t4mat_Identity, likely identity);
 // the PC port needs a plain 64-byte copy.
-void cScriptObjRider::OnEndObjectUse()
+void cScriptObjRider::OnEndObjectUse(int playerID)
 {
-    cScriptObject_OnEndObjectUse(&mObjType);
+    cScriptObject::OnEndObjectUse(playerID);
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2      $vf1, 0x0(%1)\n"
@@ -5502,30 +5477,29 @@ extern int kCharacterMappingTable[];
 /**
  * Tests whether a script player entity can be played by this rider script object.
  *
- * Only entity type keSSXEntityType_Actor matches. Gets the attached rider (virtual slot 6, GetAttachedRider), which
+ * Only entity type keSSXEntityType_Actor matches. Gets the attached rider (the virtual GetAttachedRider), which
  * must be loaded (cRider_isLoaded), and its identity bit from kCharacterMappingTable[cRider_getIdentity(rider)]. The
  * entity's actor header (GetSSXActorHeader) holds a role byte and a short character mask (character): a zero mask or
- * one containing the rider's bit passes, and the final answer comes from cScriptObjRider_IsSuitableRole(self, rider,
- * role, the entity's mpOwner) (On Tour IsSuitableRole(pRider, role, pPlayerMain)).
+ * one containing the rider's bit passes, and the final answer comes from IsSuitableRole(rider, role, the entity's
+ * mpOwner).
  *
- * @param msg  the script player entity (On Tour cScriptPlayerEntity* pEntity)
+ * @param pEntity  the script player entity
  * @param type  the entity type asked for; only keSSXEntityType_Actor can match
- * @return nonzero when the entity matches this rider
+ * @return whether the entity matches this rider
  */
-int cScriptObjRider::IsMatchingEntity(cScriptPlayerEntity* msg, int type)
+bool cScriptObjRider::IsMatchingEntity(cScriptPlayerEntity* pEntity, int type)
 {
-    if (type != keSSXEntityType_Actor) return 0;
-    sVEntry<void*(void*)>* vt = (sVEntry<void*(void*)>*)mVtbl;
-    void* rider = vt[6].fn(vthis(this, vt[6]));  // GetAttachedRider
-    if (cRider_isLoaded(rider) == 0) return 0;
+    if (type != keSSXEntityType_Actor) return false;
+    cRider* rider = GetAttachedRider();
+    if (cRider_isLoaded(rider) == 0) return false;
     int team = cRider_getIdentity(rider);
     int mask = kCharacterMappingTable[team];
-    tSSXHeaderActor* info = (tSSXHeaderActor*)GetSSXActorHeader(msg);
+    tSSXHeaderActor* info = (tSSXHeaderActor*)GetSSXActorHeader(pEntity);
     short charMask = info->character;
     if (charMask == 0 || (charMask & mask) != 0) {
-        return IsSuitableRole((cRider*)rider, info->role, msg->mpOwner);
+        return IsSuitableRole(rider, info->role, pEntity->mpOwner);
     }
-    return 0;
+    return false;
 }
 #endif
 
@@ -5599,37 +5573,22 @@ bool cScriptObjRider::IsSuitableRole(cRider* rider, int id, cScriptPlayerMain* p
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cScriptObjEvent_cScriptObjEvent);
 #ifdef SKIP_ASM
-void cScriptEntity_cScriptEntity(void*);
-void* cScriptObject_cScriptObject(void*, int);
-extern void* cScriptObjEvent_cScriptObject_vtbl[];
-extern void* cScriptObjEvent_vtbl[];
-
-
-
 /**
- * Constructs the event script object: a script entity plus a type-5 script object with its triggers cleared.
- *
- * The four triggers get target -1, ID -1 and count 0.
- *
- * @return @p self
+ * Constructs the event script object: a script entity plus a type-5 (event) script object with no abort scripts, no
+ * speech state, no sound bank and its four sound slots empty (sound ID -1, handle -1, no end flag).
  */
-extern "C" void* cScriptObjEvent_cScriptObjEvent(cScriptObjEvent* self)
+cScriptObjEvent::cScriptObjEvent() : cScriptObject(keScriptObjectType_Event)
 {
-    cScriptEntity_cScriptEntity((self));
-    cScriptObject_cScriptObject(&self->mObjType, keScriptObjectType_Event);
-    self->mScriptObjectVtbl = cScriptObjEvent_cScriptObject_vtbl;
-    *(void***)self = cScriptObjEvent_vtbl;
-    self->mNumAbortWorldScripts = 0;
-    self->mHasTriggeredSpeechEvents = 0;
-    self->mCheckForStopOnSpeechEnd = 0;
-    self->mpSoundBankInfo = 0;
+    mNumAbortWorldScripts = 0;
+    mHasTriggeredSpeechEvents = 0;
+    mCheckForStopOnSpeechEnd = 0;
+    mpSoundBankInfo = 0;
     for (int i = 0; i < 4; i++) {
-        tScriptObjEventSound* trigger = &((&self->mSounds[0]))[i];
+        tScriptObjEventSound* trigger = &((&mSounds[0]))[i];
         trigger->soundID = -1;
         trigger->soundHandle = -1;
         trigger->endSound = 0;
     }
-    return (self);
 }
 #endif
 
@@ -5683,7 +5642,6 @@ void cScriptObjEvent::Update()
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cScriptObjEvent_OnStartObjectUse);
 #ifdef SKIP_ASM
-void cScriptObject_OnStartObjectUse(void* self);
 // PORT: cSSXScriptEngine_GetSoundBankInfo is declared (void*) but forwards a key in $5.
 void* cSSXScriptEngine_GetSoundBankInfo_2(void* self, int key) __asm__("cSSXScriptEngine_GetSoundBankInfo__FPv");
 
@@ -5691,16 +5649,17 @@ void* cSSXScriptEngine_GetSoundBankInfo_2(void* self, int key) __asm__("cSSXScri
 /**
  * Takes the script event object into use: resets its event state and binds the script's sound bank.
  *
- * Calls cScriptObject_OnStartObjectUse__FPv on the cScriptObject part (+0xC), clears +0xEC, +0xF0 and +0xF4 (On Tour
- * mNumAbortWorldScripts, mHasTriggeredSpeechEvents, mCheckForStopOnSpeechEnd), binds the sound bank info (+0xF8, On
- * Tour mpSoundBankInfo) with cSSXScriptEngine_GetSoundBankInfo__FPv for the bank of the playing script (+0x1C of the
- * GetSSXScriptHeader header) and empties the 4 sound slots at +0xBC (ID -1, count 0, target -1). The player ID argument
- * is not declared (unused).
+ * Runs the base cScriptObject::OnStartObjectUse (one more use), clears mNumAbortWorldScripts,
+ * mHasTriggeredSpeechEvents and mCheckForStopOnSpeechEnd, binds the sound bank info (mpSoundBankInfo) with
+ * cSSXScriptEngine_GetSoundBankInfo__FPv for the bank of the playing script (+0x1C of the GetSSXScriptHeader header)
+ * and empties the 4 sound slots at +0xBC (ID -1, count 0, target -1).
+ *
+ * @param playerID  the player that takes the object
  */
-void cScriptObjEvent::OnStartObjectUse()
+void cScriptObjEvent::OnStartObjectUse(int playerID)
 {
     int i;
-    cScriptObject_OnStartObjectUse(&mObjType);
+    cScriptObject::OnStartObjectUse(playerID);
     mNumAbortWorldScripts = 0;
     mHasTriggeredSpeechEvents = 0;
     mCheckForStopOnSpeechEnd = 0;
@@ -5720,7 +5679,6 @@ void cScriptObjEvent::OnStartObjectUse()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("scripter/ssxscriptengine", cScriptObjEvent_OnEndObjectUse);
 #ifdef SKIP_ASM
-void cScriptObject_OnEndObjectUse(void*);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 void func_002A1BD0(void* p);
 extern "C" void cBankMonitor_BANKMONITOR_StopHandle(void* bank, int id, int a, float f);
@@ -5732,18 +5690,20 @@ extern int cRenderStateMan_m_indoor;
 /**
  * Takes the script event object out of use: runs its abort world scripts, stops its sounds and clears its event state.
  *
- * After cScriptObject_OnEndObjectUse on the cScriptObject part (+0xC): runs each recorded abort world script (+0x1C, On
+ * After the base cScriptObject::OnEndObjectUse (one use less): runs each recorded abort world script (+0x1C, On
  * Tour mAbortWorldScripts: hash, world section; count +0xEC, mNumAbortWorldScripts) with cWScriptMan_runFunc; when
  * speech was triggered (+0xF0, mHasTriggeredSpeechEvents) calls func_002A1BD0 on the audio interface; stops each of the
  * 4 sound slots (+0xBC, mSounds) holding a handle (cBankMonitor_BANKMONITOR_StopHandle on the audio system's bank
  * monitor) and resets all four (handle -1, end flag 0, sound ID -1). When the entity's game-event frame
  * (GetSSXGameEventFrame) has an enviro-state list (+0x24), the render-state flag cRenderStateMan_m_indoor is cleared.
  * Finally clears +0xEC, +0xF0, +0xF4 (mCheckForStopOnSpeechEnd) and the sound bank info (+0xF8).
+ *
+ * @param playerID  the player that stops using the object
  */
-void cScriptObjEvent::OnEndObjectUse()
+void cScriptObjEvent::OnEndObjectUse(int playerID)
 {
     tSSXFrameGameEvent info;
-    cScriptObject_OnEndObjectUse(&mObjType);
+    cScriptObject::OnEndObjectUse(playerID);
     for (int i = 0; i < mNumAbortWorldScripts; i++) {
         cWScriptMan_runFunc(cWScriptMan_TheWScriptMan, mAbortWorldScripts[i].worldSectionID,
                             mAbortWorldScripts[i].hashID);
@@ -5779,11 +5739,11 @@ INCLUDE_ASM("scripter/ssxscriptengine", cScriptObjEvent_IsMatchingEntity);
 /**
  * Returns whether the script event object takes an InSeq entity: only a game event entity (type 7).
  *
- * @param entity  the InSeq player entity (unused)
+ * @param pEntity  the InSeq player entity (unused)
  * @param type  the entity type
  * @return whether it is a game event entity
  */
-bool cScriptObjEvent::IsMatchingEntity(cScriptPlayerEntity* entity, int type)
+bool cScriptObjEvent::IsMatchingEntity(cScriptPlayerEntity* pEntity, int type)
 {
     return type == keSSXEntityType_GameEvent;
 }
@@ -6174,18 +6134,18 @@ int cScriptObjCameraManager::GetNumScriptEntities()
 INCLUDE_ASM("scripter/ssxscriptengine", cScriptObjCameraManager_GetScriptEntity);
 #ifdef SKIP_ASM
 /**
- * Returns script entity @p index of a script camera manager: 0 is its own cScriptEntity part (mEntityVtbl), 1-9 its
- * entity cameras (mEntityCameras, cScriptEntityCamera). The index is not range-checked.
+ * Returns script entity @p index of a script camera manager: 0 is itself (its cScriptEntity base), 1-9 its entity
+ * cameras (mEntityCameras). The index is not range-checked.
  *
  * @param index  the entity index (0-9)
  * @return the entity
  */
-void* cScriptObjCameraManager::GetScriptEntity(int index)
+cScriptEntity* cScriptObjCameraManager::GetScriptEntity(int index)
 {
     if (index == 0) {
-        return (char*)&mEntityVtbl;
+        return this;
     }
-    return mEntityCameras[index - 1];
+    return &mEntityCameras[index - 1];
 }
 #endif
 
@@ -6303,7 +6263,6 @@ extern "C" void cFocusMan_addbox(void* self, void* pos);
 // PORT: these two are declared (void*) but called with a second argument.
 cScriptPlayerMain* cBXScriptEngine_GetRequestPlayerByPlayerID_2(void* self, int idx)
     __asm__("cBXScriptEngine_GetRequestPlayerByPlayerID__FPv");
-void cScriptObject_OnStartObjectUse_2(void* self, int val) __asm__("cScriptObject_OnStartObjectUse__FPv");
 
 /**
  * Takes a script camera manager into use for a player: reserves it, resets its state and adds its focus box when that
@@ -6314,7 +6273,7 @@ void cScriptObject_OnStartObjectUse_2(void* self, int val) __asm__("cScriptObjec
  * (cScriptObjCameraManager_ResetScriptManagementVars). When cSSXScriptEngine_IsPlayingNISListPlayer accepts the
  * player's script player (cBXScriptEngine_GetRequestPlayerByPlayerID__FPv) it adds the focus box (+0x100) to the AI's
  * focus manager (cFocusMan_addbox, On Tour cFocusMan::addbox, on AI +0xA4) and sets the focus-box flag (+0x110). Ends
- * with cScriptObject_OnStartObjectUse__FPv (one more use).
+ * with the base cScriptObject::OnStartObjectUse (one more use).
  *
  * @param val  the player ID
  */
@@ -6326,7 +6285,7 @@ void cScriptObjCameraManager::OnStartObjectUse(int val)
         cFocusMan_addbox(SSXApp->Game->AI->FocusMan, (char*)&mFocusBox);
         mUseFocusBox = 1;
     }
-    cScriptObject_OnStartObjectUse_2(this, val);
+    cScriptObject::OnStartObjectUse(val);
 }
 #endif
 
@@ -6338,8 +6297,6 @@ extern "C" void cScriptDatabaseObject_MarkObjectAsUnreserved(cScriptDatabaseObje
 extern "C" void cScriptObjCamera_SetCameraEntity(cScriptObjCamera* self, void* anim);
 extern "C" void cScriptObjCameraManager_ResetScriptManagementVars(void* self);
 extern "C" void cFocusMan_removebox(void* a, void* b, void* c);
-// PORT: the unit declares cScriptObject_OnEndObjectUse(void*); this caller passes a second argument.
-void cScriptObject_OnEndObjectUse_2(void* self, int a1) __asm__("cScriptObject_OnEndObjectUse__FPv");
 
 /**
  * Releases a script camera manager: unreserves it, detaches its cameras and transition and removes its focus box.
@@ -6350,7 +6307,7 @@ void cScriptObject_OnEndObjectUse_2(void* self, int a1) __asm__("cScriptObject_O
  * mAttachedCameraObject into mpCameraObjects) and sets its index to -1, resets the transition object
  * (mpTransitionObject) with SetTransition(-1, Num, 0.0, 0.0, 0.0, 0.0), removes the focus box (mFocusBox) from the AI's focus manager when it was added
  * (mUseFocusBox; cFocusMan_removebox, On Tour cFocusMan::removebox), resets the state
- * (cScriptObjCameraManager_ResetScriptManagementVars) and drops one use (cScriptObject_OnEndObjectUse).
+ * (cScriptObjCameraManager_ResetScriptManagementVars) and drops one use (the base cScriptObject::OnEndObjectUse).
  *
  * @param playerID  the player ID
  */
@@ -6373,7 +6330,7 @@ void cScriptObjCameraManager::OnEndObjectUse(int playerID)
         mUseFocusBox = 0;
     }
     ResetScriptManagementVars();
-    cScriptObject_OnEndObjectUse_2(this, playerID);
+    cScriptObject::OnEndObjectUse(playerID);
 }
 #endif
 
@@ -6398,10 +6355,10 @@ extern "C" void cScriptObjCameraManager_DoCameraTransition(cScriptObjCameraManag
  *
  * @param obj  the InSeq player entity
  * @param type  the entity type (unused)
- * @param flags  the event bits
  * @param currFrame  the current frame
+ * @param flags  the event bits
  */
-void cScriptObjCameraManager::OnInSeqKeyEvent(cScriptPlayerEntity* obj, int type, int flags, float currFrame)
+void cScriptObjCameraManager::OnInSeqKeyEvent(cScriptPlayerEntity* obj, int type, float currFrame, int flags)
 {
     if ((flags & 0xC) == 0)
         return;
@@ -6481,10 +6438,13 @@ extern "C" float cMusicSys_GetTimeToNextBeat(void* p);
  * object as above. Cut: nothing.
  *
  * @param obj  the InSeq player entity
+ * @param type  the entity type (unused)
  * @param currFrame  the current frame
  * @param dt  the frame delta
+ * @param eventBits  the event bits (unused)
  */
-void cScriptObjCameraManager::OnInSeqUpdate(void* obj, float currFrame, float dt)
+void cScriptObjCameraManager::OnInSeqUpdate(cScriptPlayerEntity* obj, int type, float currFrame, float dt,
+                                            int eventBits)
 {
     tSSXFrameCameraManager frame;
     GetSSXCameraManagerFrame(obj, &frame);
@@ -6781,7 +6741,7 @@ void cScriptObjCameraManager::DoCameraTransition(tSSXFrameCameraManager* frame, 
             mInTransition = 0;
             return;
         }
-        int id = cScriptDatabaseObject_GetDatabaseObject()->GetPlayerIDByEntity((cScriptEntity*)((char*)&mEntityVtbl));
+        int id = cScriptDatabaseObject_GetDatabaseObject()->GetPlayerIDByEntity(this);
         (*pf)->SetTransition(id, (eScriptTransition)node->pCustom->transitionIn,
                              currFrame - (float)node->data.scriptStartFrame, (float)node->data.overlapInFrames, 0.0f,
                              0.0f);
@@ -6794,7 +6754,7 @@ void cScriptObjCameraManager::DoCameraTransition(tSSXFrameCameraManager* frame, 
             mInTransition = 0;
             return;
         }
-        int id = cScriptDatabaseObject_GetDatabaseObject()->GetPlayerIDByEntity((cScriptEntity*)((char*)&mEntityVtbl));
+        int id = cScriptDatabaseObject_GetDatabaseObject()->GetPlayerIDByEntity(this);
         (*pf)->SetTransition(id, (eScriptTransition)node->pCustom->transitionIn, node->pCustom->transitionColour,
                              currFrame - (float)node->data.scriptStartFrame,
                              (float)node->pCustom->transitionOutFrames, (float)node->data.overlapInFrames,

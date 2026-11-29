@@ -2239,22 +2239,22 @@ extern "C" void cVidEngine_cVidEngine(void* self);
 // cDataManager::cDataManager(memFlags, maxDataInstances), called on the base in place
 extern "C" cDataManager* cDataManager_construct(void* self, int memFlags, int maxDataInstances)
     __asm__("cDataManager_cDataManager");
-extern "C" void cScriptObjCameraManager_cScriptObjCameraManager(void* self);
 extern "C" void cScriptObjGS_cScriptObjGS(void* self);
 extern "C" void cScriptObjEvent_cScriptObjEvent(void* self);
 extern "C" void cScriptAnimBankManager_cScriptAnimBankManager(void* self, int flags, int a2, int a3);
 extern "C" void cScriptSoundBankManager_cScriptSoundBankManager(void* self, int flags, int a2, int a3);
-void cScriptObjCameraManager_SetViewIndex(void* self, int i);
 extern void* cSSXScriptEngine_cInSeqComm_vtbl[];
 extern void* cSSXScriptEngine_cVidEngine_vtbl[];
 extern void* cSSXScriptEngine_cDataManager_vtbl[];
 extern void* cSSXScriptEngine_vtbl[];
 extern void* D_004A34B0;
 
-// A camera manager built in place by its retail constructor (the class itself declares no constructor).
-struct cScriptObjCameraManagerCtor : public cScriptObjCameraManager {
-    cScriptObjCameraManagerCtor() { cScriptObjCameraManager_cScriptObjCameraManager(this); }
-    void* operator new[](unsigned int, void* p) { return p; }
+// The engine's two camera managers (cSSXScriptEngine::mObjectCameraManager) as one object, built in place by the
+// engine's ctor and destroyed by its dtor: g++ runs its member-array loops over them, as retail does (a placement new[]
+// of the managers themselves would add an array cookie).
+struct sScriptObjCameraManagerPair {
+    cScriptObjCameraManager mManagers[2];
+    static void* operator new(unsigned int, void* p) { return p; }
 };
 
 
@@ -2276,7 +2276,7 @@ extern "C" cSSXScriptEngine* cSSXScriptEngine_cSSXScriptEngine(cSSXScriptEngine*
     self->mVidEngineVtbl = cSSXScriptEngine_cVidEngine_vtbl;
     self->mDataManagerVtbl = cSSXScriptEngine_cDataManager_vtbl;
     self->mVtbl = cSSXScriptEngine_vtbl;
-    new (self->mObjectCameraManager) cScriptObjCameraManagerCtor[2];
+    new (self->mObjectCameraManager) sScriptObjCameraManagerPair;
     cScriptObjGS_cScriptObjGS(&self->mObjectGameState);
     cScriptObjEvent_cScriptObjEvent(&self->mObjectEvent);
     cScriptAnimBankManager_cScriptAnimBankManager(&self->mAnimationBankManager, 0, 10, 0xF0);
@@ -2304,7 +2304,7 @@ extern "C" cSSXScriptEngine* cSSXScriptEngine_cSSXScriptEngine(cSSXScriptEngine*
         tSSXScriptBankInfo_Clear(&self->mScriptDataBanks[i]);
     }
     for (i = 0; i < 2; i++) {
-        cScriptObjCameraManager_SetViewIndex(&self->mObjectCameraManager[i], i);
+        self->mObjectCameraManager[i].SetViewIndex(i);
     }
     return self;
 }
@@ -2345,23 +2345,15 @@ extern "C" void cSSXScriptEngine__cSSXScriptEngine(cSSXScriptEngine* self, int f
     D_004A34B0 = 0;
     cScriptSoundBankManager__cScriptSoundBankManager(self->mSoundBankManager, 2);
     cScriptAnimBankManager__cScriptAnimBankManager(&self->mAnimationBankManager, 2);
-    self->mObjectEvent.mScriptObjectVtbl = cScriptObjEvent_cScriptObject_vtbl;
-    self->mObjectEvent.mVtbl = cScriptObjEvent_vtbl;
-    cScriptObject__cScriptObject(&self->mObjectEvent.mObjType, 0);
-    self->mObjectGameState.mScriptObjectVtbl = cScriptObjGS_cScriptObject_vtbl;
-    self->mObjectGameState.mVtbl = cScriptObjGS_vtbl;
-    cScriptObject__cScriptObject(&self->mObjectGameState.mObjType, 0);
-    cScriptObjCameraManager* cameraManager = (cScriptObjCameraManager*)(&self->mObjectGameState);
-    cScriptObjCameraManager* begin = ((&self->mObjectCameraManager[0]));
-    if (begin != 0) {
-        do {
-            while (begin != cameraManager) {
-                cameraManager--;
-                sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)cameraManager->mVtbl;
-                vt[1].fn(vthis(cameraManager, vt[1]), 0);
-            }
-        } while (0);
-    }
+    VPTR_AT(&self->mObjectEvent, SCRIPTOBJEVENT_SCRIPTOBJECT_VPTR) = cScriptObjEvent_cScriptObject_vtbl;
+    VPTR_OF(cInSeqCommEntity, &self->mObjectEvent) = cScriptObjEvent_vtbl;
+    cScriptObject& eventObject = self->mObjectEvent;
+    cScriptObject__cScriptObject(&eventObject, 0);
+    VPTR_AT(&self->mObjectGameState, SCRIPTOBJGS_SCRIPTOBJECT_VPTR) = cScriptObjGS_cScriptObject_vtbl;
+    VPTR_OF(cInSeqCommEntity, &self->mObjectGameState) = cScriptObjGS_vtbl;
+    cScriptObject& gameStateObject = self->mObjectGameState;
+    cScriptObject__cScriptObject(&gameStateObject, 0);
+    ((sScriptObjCameraManagerPair*)self->mObjectCameraManager)->~sScriptObjCameraManagerPair();  // last to first
     cDataManager_destroy((cDataManager*)(&self->mMaxDataInstances), 0);
     cVidEngine_destroy(&self->mpPlayer, 0);
     cBXScriptEngine_destroy(((char*)self), flags);

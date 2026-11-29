@@ -1,5 +1,6 @@
 #ifndef SCRIPTER_SCRIPTOBJEVENT_H
 #define SCRIPTER_SCRIPTOBJEVENT_H
+#pragma interface
 
 // cScriptObjEvent: the NIS script object (object type 5) that plays a cut-scene's game events: on each key event of
 // an entity of type 7 (IsMatchingEntity) it runs the frame's world-script functions (and remembers each one's abort
@@ -14,17 +15,21 @@
 // Size 0xFC: [R] cSSXScriptEngine's ctor builds it at +0x92C and its next member (mAnimationBankManager) is at +0xA28
 // = 0x92C + 0xFC; the ctor / OnStartObjectUse write up to 0xF8 (mpSoundBankInfo). On Tour: 0xF8 (its two bools are
 // bytes at 0xF0/0xF1; retail stores words, so mCheckForStopOnSpeechEnd and mpSoundBankInfo are On Tour + 4).
-// Bases, in retail order (the ctor: cScriptEntity_cScriptEntity__FPv(self), cScriptObject_cScriptObject__FPvi(self + 0xC, 5)),
-// as in cScriptObjRider (scripter/scriptobjrider.h):
-//   cScriptEntity (scripter/scriptentity.h, 0xC) at 0x00: vptr 0x00 = cScriptObjEvent_vtbl (0x00482260, 5 slots:
-//                 1/2 cScriptEntity_OnInSeqLock / OnInSeqRelease, 3 cScriptObjEvent_OnInSeqKeyEvent,
-//                 4 cScriptEntity_OnInSeqUpdate, 5 cScriptObjEvent_IsMatchingEntity);
-//   cScriptObject (scripter/scriptobj.h, 0x10) at 0x0C: vptr 0x18 = cScriptObjEvent_cScriptObject_vtbl (_vt$15cScriptObjEvent$13cScriptObject:
-//                 1 dtor, 2/3 cScriptObject_Pause/ResumeObjScript, 4 OnStartObjectUse, 5 OnEndObjectUse,
-//                 6 GetNumScriptEntities, 7 GetScriptEntity; slots 1 and 4-7 carry delta -0xC, so they get the whole object).
+// Bases, in retail order (the ctor builds cScriptEntity, then cScriptObject at +0xC with type 5), as in cScriptObjRider
+// (scripter/scriptobjrider.h) and [P] the July 2003 preview's tables (_vt$15cScriptObjEvent and
+// _vt$15cScriptObjEvent$13cScriptObject):
+//   cScriptEntity (scripter/scriptentity.h, 0xC) at 0x00, the primary base: vptr 0x00 = cScriptObjEvent_vtbl
+//                 (0x00482260, 5 slots: 1/2 cScriptEntity_OnInSeqLock / OnInSeqRelease,
+//                 3 cScriptObjEvent_OnInSeqKeyEvent, 4 cScriptEntity_OnInSeqUpdate,
+//                 5 cScriptObjEvent_IsMatchingEntity);
+//   cScriptObject (scripter/scriptobj.h, 0x10) at 0x0C: vptr 0x18 = cScriptObjEvent_cScriptObject_vtbl (1 the dtor,
+//                 2/3 cScriptObject_Pause/ResumeObjScript, 4 OnStartObjectUse, 5 OnEndObjectUse,
+//                 6 GetNumScriptEntities, 7 GetScriptEntity; slots 1 and 4-7 carry delta -0xC, so they get the whole
+//                 object).
 //
-// A FLAT layout, like main/game.h: every field at its retail offset, bases written out inline. Evidence tags:
-//   [R] retail ctor cScriptObjEvent_cScriptObjEvent and dtor cScriptObjEvent__cScriptObjEvent;
+// A real C++ class with real multiple inheritance (`#pragma interface`: no unit emits its vtables; the equates after
+// the class bind g++'s names to the retail tables). Evidence tags:
+//   [R] retail ctor cScriptObjEvent_cScriptObjEvent and dtor _$_15cScriptObjEvent;
 //   [P] tools/layout_xlate.py pairs the preview's dtor with retail's (0x0 and 0x18 unchanged); no inline accessors;
 //   [U] how retail code uses the field;
 //   [O] SSX On Tour's DWARF (cScriptObjEvent 0xF8: mAbortWorldScripts 0x1C, mSounds 0xBC, mNumAbortWorldScripts 0xEC,
@@ -32,7 +37,10 @@
 //       tScriptObjEventSound 0xC; cScriptEntity; cScriptObject).
 
 #include "layout.h"
+#include "bx/memman.h"
 #include "inseq/scriptplayerchannel.h" /* tInSeqObject, tInSeqBlock */
+#include "scripter/scriptentity.h"
+#include "scripter/scriptobj.h"
 
 struct cScriptPlayerEntity;
 struct tScriptSoundBankInfo;
@@ -163,20 +171,13 @@ CHECK_OFFSET(tSSXFrameGameEvent, numEnviroState, 0x20);
 CHECK_OFFSET(tSSXFrameGameEvent, pEnviroStateList, 0x24);
 CHECK_SIZE(tSSXFrameGameEvent, 0x28);
 
-struct cScriptObjEvent {
-    // --- cScriptEntity (scripter/scriptentity.h, 0xC; ctor cScriptEntity_cScriptEntity__FPv(self))
-    void** mVtbl;                                // 0x00 [R] cScriptObjEvent_vtbl (ctor and dtor)
-    int mDBID;                                   // 0x04 [O]; [R] cScriptEntity ctor -1
-    cScriptPlayerEntity* mpEntity;               // 0x08 [O]; [R] cScriptEntity ctor 0; [U] OnStartObjectUse reads the
-                                                 //      script header of its player (mpOwner), OnEndObjectUse passes it to
-                                                 //      GetSSXGameEventFrame
-    // --- cScriptObject (scripter/scriptobj.h, 0x10; ctor cScriptObject_cScriptObject__FPvi(self + 0xC, 5))
-    int mObjType;                                // 0x0C [O]; [R] cScriptObject ctor stores 5 (event)
-    int mObjID;                                  // 0x10 [O]; [R] cScriptObject ctor -1
-    int mInUse;                                  // 0x14 [O]; [R] cScriptObject ctor 0; [U] cScriptObject_OnStart/
-                                                 //      OnEndObjectUse__FPv (called on self + 0xC)
-    void** mScriptObjectVtbl;                    // 0x18 [R] cScriptObjEvent_cScriptObject_vtbl (ctor and dtor); [P] the paired dtor stores it at
-                                                 //      0x18 in both builds; the dtor runs cScriptObject__cScriptObject on +0xC
+struct cScriptObjEvent : public cScriptEntity, public cScriptObject {
+    // cScriptEntity 0x00: the vptr 0x00 [R] cScriptObjEvent_vtbl (ctor and dtor); mDBID 0x04 [R] cScriptEntity ctor -1;
+    //   mpEntity 0x08 [R] cScriptEntity ctor 0; [U] OnStartObjectUse reads the script header of its player (mpOwner),
+    //   OnEndObjectUse passes it to GetSSXGameEventFrame
+    // cScriptObject 0x0C: mObjType 0x0C [R] the ctor's base gets 5 (event); mObjID 0x10; mInUse 0x14 [U]
+    //   OnStart/OnEndObjectUse call the base's; the vptr 0x18 [R] cScriptObjEvent_cScriptObject_vtbl (ctor and dtor);
+    //   [P] the paired dtor stores it at 0x18 in both builds
     // --- cScriptObjEvent
     tScriptObjEventWSAbort mAbortWorldScripts[20]; // 0x1C [O]; [U] OnInSeqKeyEvent appends (no bound check against 20),
                                                  //      OnEndObjectUse runs and forgets them
@@ -194,22 +195,23 @@ struct cScriptObjEvent {
                                                  //      script's bank (cSSXScriptEngine_GetSoundBankInfo__FPv), OnEndObjectUse
                                                  //      clears it, ScriptSoundIDToGameSoundInfo reads its bankNum (+0x4)
 
-    // Methods bound to their retail symbols by asm labels.
+    // Methods ([O] On Tour's names and parameters), each bound to its retail symbol by an asm label; the overrides of
+    // the two bases' slots.
+    cScriptObjEvent() __asm__("cScriptObjEvent_cScriptObjEvent");
+    virtual ~cScriptObjEvent();                                              // cScriptObject 1 (_$_15cScriptObjEvent)
+    virtual void OnInSeqKeyEvent(cScriptPlayerEntity* pEntity, int type, float currFrame, int eventBits)
+        __asm__("cScriptObjEvent_OnInSeqKeyEvent");                             // cScriptEntity 3
+    virtual bool IsMatchingEntity(cScriptPlayerEntity* pEntity, int type)
+        __asm__("cScriptObjEvent_IsMatchingEntity");                            // cScriptEntity 5
+    virtual void OnStartObjectUse(int playerID) __asm__("cScriptObjEvent_OnStartObjectUse");     // cScriptObject 4
+    virtual void OnEndObjectUse(int playerID) __asm__("cScriptObjEvent_OnEndObjectUse");         // cScriptObject 5
+    virtual int GetNumScriptEntities() __asm__("cScriptObjEvent_GetNumScriptEntities");         // cScriptObject 6
+    virtual cScriptEntity* GetScriptEntity(int index) __asm__("cScriptObjEvent_GetScriptEntity"); // cScriptObject 7
     void Update() __asm__("cScriptObjEvent_Update");
-    void OnStartObjectUse() __asm__("cScriptObjEvent_OnStartObjectUse");
-    void OnEndObjectUse() __asm__("cScriptObjEvent_OnEndObjectUse");
-    bool IsMatchingEntity(cScriptPlayerEntity* entity, int type) __asm__("cScriptObjEvent_IsMatchingEntity");
     void ScriptSoundIDToGameSoundInfo(int scriptSoundId, void* gameSoundIndex, void* gameSoundBankId)
         __asm__("cScriptObjEvent_ScriptSoundIDToGameSoundInfo__FPviT0T0");
 };
 
-CHECK_OFFSET(cScriptObjEvent, mVtbl, 0x00);
-CHECK_OFFSET(cScriptObjEvent, mDBID, 0x04);
-CHECK_OFFSET(cScriptObjEvent, mpEntity, 0x08);
-CHECK_OFFSET(cScriptObjEvent, mObjType, 0x0C);
-CHECK_OFFSET(cScriptObjEvent, mObjID, 0x10);
-CHECK_OFFSET(cScriptObjEvent, mInUse, 0x14);
-CHECK_OFFSET(cScriptObjEvent, mScriptObjectVtbl, 0x18);
 CHECK_OFFSET(cScriptObjEvent, mAbortWorldScripts, 0x1C);
 CHECK_OFFSET(cScriptObjEvent, mSounds, 0xBC);
 CHECK_OFFSET(cScriptObjEvent, mNumAbortWorldScripts, 0xEC);
@@ -217,5 +219,10 @@ CHECK_OFFSET(cScriptObjEvent, mHasTriggeredSpeechEvents, 0xF0);
 CHECK_OFFSET(cScriptObjEvent, mCheckForStopOnSpeechEnd, 0xF4);
 CHECK_OFFSET(cScriptObjEvent, mpSoundBankInfo, 0xF8);
 CHECK_SIZE(cScriptObjEvent, 0xFC);
+// The byte offset of the cScriptObject part's vptr (that part at +0xC, its vptr after its data): for the engine dtor's
+// hand-inlined copy of ~cScriptObjEvent (scripter/datamanager.cpp), which stores it itself.
+#define SCRIPTOBJEVENT_SCRIPTOBJECT_VPTR 0x18
+__asm__("_vt$15cScriptObjEvent = cScriptObjEvent_vtbl");                                // g++'s names for the
+__asm__("_vt$15cScriptObjEvent$13cScriptObject = cScriptObjEvent_cScriptObject_vtbl");  // retail vtables
 
 #endif /* SCRIPTER_SCRIPTOBJEVENT_H */
