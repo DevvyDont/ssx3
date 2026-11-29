@@ -636,7 +636,6 @@ extern "C" void* cBXString_operatorE1(void* self, const char* str);
 extern "C" cBXString* cBXString_cBXString5(cBXString* self, cBXString* other, int n);
 extern "C" cBXString* cBXString_right(cBXString* self, cBXString* other, int n);
 extern "C" void* cBXString_operatorE(void* self, void* other);
-extern "C" void cBXString__cBXString(void* self, int flags);
 int cBXString_reverseFind(cBXString* self, char ch);
 int cBXString_find(cBXString* self, char ch, int len);
 extern "C" int strcasecmp(const char* a, const char* b);
@@ -685,17 +684,14 @@ void cSSXApp::parseCommandLine(int argc, char** argv)
                     cBXString trimmed;
                     cBXString_right(&trimmed, &track, track.getData()->DataLength - sepPos - 1);
                     cBXString_operatorE(&track, &trimmed);
-                    cBXString__cBXString(&trimmed, 2);
                 }
                 int dot = cBXString_find(&track, '.', 0);
                 if (dot >= 0) {
                     cBXString trimmed;
                     cBXString_cBXString5(&trimmed, &track, dot);
                     cBXString_operatorE(&track, &trimmed);
-                    cBXString__cBXString(&trimmed, 2);
                 }
                 cBXString_operatorE(&CommandLineTrack, &track);
-                cBXString__cBXString(&track, 2);
             } else if (strcasecmp(opt, str_username_b) == 0) {
                 i++;
                 if (i >= argc) {

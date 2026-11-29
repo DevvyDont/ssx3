@@ -56,7 +56,7 @@ cBXString2* cBXString_cBXString(cBXString2* self)
 //100%
 INCLUDE_ASM("bx/bxstringctor", cPrivateMessage__cPrivateMessage1);
 #ifdef SKIP_ASM
-extern "C" void cBXString__cBXString(void* self, int flags);
+extern "C" void cBXString__cBXString(void* self, int flags) __asm__("_$_9cBXString");
 void operator_delete(int*);
 extern char cPrivateMessage_vtbl[];
 
@@ -85,18 +85,12 @@ extern "C" void cPrivateMessage__cPrivateMessage1(cPrivateMessage* self, int fla
 //100%
 INCLUDE_ASM("bx/bxstringctor", _$_11cChallenger);
 #ifdef SKIP_ASM
-extern "C" void cBXString__cBXString(void* self, int flags);
-void operator_delete(int*);
-
 /**
- * Destroys a pending challenge: its message text (mMessage), then the challenger's name (mName).
- *
- * cBXString declares no destructor here, so the two strings are destroyed by hand, as the member destructors would.
+ * Destroys a pending challenge. The body is empty: the member destructors destroy its message text (mMessage), then
+ * the challenger's name (mName).
  */
 cChallenger::~cChallenger()
 {
-    cBXString__cBXString(&mMessage, 2);
-    cBXString__cBXString(&mName, 2);
 }
 #endif
 
@@ -104,7 +98,7 @@ cChallenger::~cChallenger()
 INCLUDE_ASM("bx/bxstringctor", BuddyMan__BuddyMan);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cBXString__cBXString(void* self, int flags);
+extern "C" void cBXString__cBXString(void* self, int flags) __asm__("_$_9cBXString");
 void operator_delete(int*);
 void cMemMan_free(void*);
 

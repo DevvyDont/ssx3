@@ -7,6 +7,7 @@
 #include "world/worldview.h"
 #include "world/worldcache.h"
 #include "world/patchrecord.h"
+#include "bx/bxstring.h"
 
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -663,17 +664,7 @@ extern char str_SectionTables[];
 extern char str_bar_e[];
 extern char str_sdb[];
 
-struct sBXStr_7FC0
-{
-    char* p;
-    sBXStr_7FC0() {}
-    sBXStr_7FC0(const sBXStr_7FC0&);
-};
 
-extern "C" void* cBXString_cBXString2(sBXStr_7FC0* self, const char* s);
-extern "C" sBXStr_7FC0* cBXString_operatorPlus1(sBXStr_7FC0* self, sBXStr_7FC0* a, const char* str);
-extern "C" sBXStr_7FC0* cBXString_operatorPlus2(sBXStr_7FC0* self, const char* str, sBXStr_7FC0* b);
-extern "C" void cBXString__cBXString(sBXStr_7FC0* self, int flags);
 
 
 /**
@@ -687,15 +678,7 @@ extern "C" void cBXString__cBXString(sBXStr_7FC0* self, int flags);
 int cWorldCache::init(const char* name, Nash* pNash)
 {
     m_pWorldMemMan = new (str_WORLD_MEMMAN, 0, 0) cWorldMemoryMan;
-    sBXStr_7FC0 path;
-    sBXStr_7FC0 full;
-    sBXStr_7FC0 base;
-    cBXString_operatorPlus2(&full, str_bar_e, (cBXString_cBXString2(&base, name), &base));
-    cBXString_operatorPlus1(&path, &full, str_sdb);
-    *(void**)this = FILE_load(path.p, 0x2000000);
-    cBXString__cBXString(&path, 2);
-    cBXString__cBXString(&full, 2);
-    cBXString__cBXString(&base, 2);
+    *(void**)this = FILE_load((str_bar_e + cBXString(name) + str_sdb).Str, 0x2000000);
     tStreamDataHeader* hdr = mp_DataHeader;
     hdr->m_pSection = (struct tBxSection*)&hdr[1]; // the section records follow the 0x50-byte header
     m_pSharedCacheTable = new (str_SharedTable, 0, 0) cWorldCacheTable(&mp_DataHeader->m_iTable[0]);

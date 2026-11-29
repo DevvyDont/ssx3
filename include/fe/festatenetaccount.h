@@ -40,6 +40,7 @@
 #include "layout.h"
 #include "ui/uistate.h"
 #include "fe/festatenet.h"
+#include "bx/bxstring.h"
 
 struct cUIThing;
 struct cUIText;
@@ -74,8 +75,8 @@ struct cFEUseExistingAccount : public cFEStateNet {
                                     //       stores 3 (forgotten account name); the net-event handler cFEUseExistingAccount_onNetEvent on
                                     //       0xC9 sends it: 2 -> LobbyMan_requestLostPassword(mUserName), 3 ->
                                     //       LobbyMan_requestLostAccount(mszEmail), 4 -> LobbyMan_authenticate
-    char* mszEmail;                 // 0x6DC [R] cBXString: the empty-string rep cBXString_EmptyString (both ctors), destroyed by
-                                    //       cFEUseExistingAccount__cFEUseExistingAccount (cBXString__cBXString(.., 2)); [U] cFEUseExistingAccount_onEmailEntryPopupEvent assigns
+    cBXString mszEmail;             // 0x6DC [R] cBXString: the empty-string rep cBXString_EmptyString (both ctors), destroyed by
+                                    //       the implicit member destructor (~cBXString, flags 2); [U] cFEUseExistingAccount_onEmailEntryPopupEvent assigns
                                     //       the e-mail address the request popup returned (popup + 0x2B0;
                                     //       cBXString_operatorE1); cFEUseExistingAccount_checkEmailEntered opens "kT_POPUP204RequestAccount"
                                     //       when its length (the word before the text) is 0; cFEUseExistingAccount_onNetEvent passes it

@@ -466,11 +466,6 @@ extern char str_cPS2FogParticleMan[];
 extern char str_bar_b[];
 extern char str_cam[];
 
-extern "C" void* cBXString_cBXString2(cBXString* self, const char* s);
-extern "C" cBXString* cBXString_operatorPlus1(cBXString* self, cBXString* a, const char* str);
-extern "C" cBXString* cBXString_operatorPlus2(cBXString* self, const char* str, cBXString* b);
-extern "C" void cBXString__cBXString(cBXString* self, int flags);
-extern "C" cBXString* cBXString_operatorE(cBXString* self, cBXString* o);
 extern "C" char* cBENewRaceInterface_getLocation(void* iface);
 extern "C" void cBigFile_open(void* bf, const char* name, int flags);
 extern "C" void cWorld_load(void* a, const char* name, void* b);
@@ -524,26 +519,11 @@ void cGame::loadTrack()
     cBXString name;
     name.Str = cBXString_EmptyString;
     if (cBENewRaceInterface_bIsBamLocation != 0) {
-        cBXString worldPath;
-        cBXString locName;
-        cBXString_operatorPlus2(&worldPath, str_data_worlds_c, (cBXString_cBXString2(&locName, cBENewRaceInterface_getLocation(iface) + 0x44), &locName));
-        cBXString_operatorE(&name, &worldPath);
-        cBXString__cBXString(&worldPath, 2);
-        cBXString__cBXString(&locName, 2);
+        name = str_data_worlds_c + cBXString(cBENewRaceInterface_getLocation(iface) + 0x44);
     } else {
-        cBXString worldPath;
-        cBXString locName;
-        cBXString_operatorPlus2(&worldPath, str_data_worlds_c, (cBXString_cBXString2(&locName, cBENewRaceInterface_getLocation(iface) + 0x34), &locName));
-        cBXString_operatorE(&name, &worldPath);
-        cBXString__cBXString(&worldPath, 2);
-        cBXString__cBXString(&locName, 2);
+        name = str_data_worlds_c + cBXString(cBENewRaceInterface_getLocation(iface) + 0x34);
     }
-    {
-        cBXString path;
-        cBXString_operatorPlus1(&path, &name, str_big_b);
-        cBigFile_open(mpTrackBigFile, path.Str, 0);
-        cBXString__cBXString(&path, 2);
-    }
+    cBigFile_open(mpTrackBigFile, (name + str_big_b).Str, 0);
     sTbl_F6B0*& tbl = (sTbl_F6B0*)SurfPropCache;
     cFogParticleMan*& fogMan = FogMan;
     cWorld_load(World, name.Str, BXNash);
@@ -556,14 +536,7 @@ void cGame::loadTrack()
     cBXString dir;
     dir.Str = cBXString_EmptyString;
     World->m_pWorldCache->m_StreamMan.m_bLimitBandWidth = 0;
-    {
-        cBXString worldPath;
-        cBXString locName;
-        cBXString_operatorPlus2(&worldPath, str_data_worlds_c, (cBXString_cBXString2(&locName, cBENewRaceInterface_getLocation(iface) + 0x34), &locName));
-        cBXString_operatorE(&dir, &worldPath);
-        cBXString__cBXString(&worldPath, 2);
-        cBXString__cBXString(&locName, 2);
-    }
+    dir = str_data_worlds_c + cBXString(cBENewRaceInterface_getLocation(iface) + 0x34);
     int id = *(int*)cBENewRaceInterface_getLocation(iface);
     cSectionMan_activate(SectionMan, id, 0);
     SectionMan->m_bTriggerSkySwap = 1;
@@ -573,18 +546,10 @@ void cGame::loadTrack()
         THREAD_yield(0);
     }
     World->m_pWorldCache->m_StreamMan.m_bLimitBandWidth = 1;
-    {
-        cBXString worldPath;
-        cBXString camBasePath;
-        cCameraTriggerMan_loadTriggersIfNotStreaming_F6B0(((char*)&gCamTriggerMan), (cBXString_operatorPlus2(&camBasePath, str_bar_b, &dir), cBXString_operatorPlus1(&worldPath, &camBasePath, str_cam), worldPath.Str));
-        cBXString__cBXString(&worldPath, 2);
-        cBXString__cBXString(&camBasePath, 2);
-    }
+    cCameraTriggerMan_loadTriggersIfNotStreaming_F6B0(((char*)&gCamTriggerMan), (str_bar_b + dir + str_cam).Str);
     fogMan = new (str_cPS2FogParticleMan, 0, 0) cPS2FogParticleMan;
     LensFxMan = cLensFxMan_construct();
     cRenderStateMan_init();
-    cBXString__cBXString(&dir, 2);
-    cBXString__cBXString(&name, 2);
 }
 #endif
 

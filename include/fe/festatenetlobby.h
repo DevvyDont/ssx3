@@ -30,6 +30,7 @@
 #include "layout.h"
 #include "ui/uistate.h"
 #include "fe/festatenet.h"
+#include "bx/bxstring.h"
 
 struct cUIThing;
 struct cUIMenu;
@@ -81,7 +82,7 @@ struct cFEStateLobbyMenu : public cFEStateNet {
                                     //       channel arrays
     int miSelectedRoom;             // 0x768 [U] cFEStateLobbyMenu_onWidgetEvent stores the room list's selected row (list + 0x319); onGainTransition
                                     //       clamps it to the list count and selects it
-    char* mszChannelName;           // 0x76C [R] cBXString (empty rep cBXString_EmptyString; destroyed by cFEStateLobbyMenu__cFEStateLobbyMenu); [U] cFEStateLobbyMenu_onNetEvent
+    cBXString mszChannelName;       // 0x76C [R] cBXString (empty rep cBXString_EmptyString; destroyed by cFEStateLobbyMenu__cFEStateLobbyMenu); [U] cFEStateLobbyMenu_onNetEvent
                                     //       assigns the selected list entry's text (cUIListBox_getCurrentAsciiText)
     int mbRoomHasPassword;          // 0x770 [U] cFEStateLobbyMenu_joinRoomById / cFEStateLobbyMenu_joinRoomByName: 1 when a password was given when entering the room;
                                     //       cFEStateLobbyMenu_handleJoinRoomError asks for the password ("kT_POPUP231RoomPassword") only when it is 0
@@ -92,7 +93,7 @@ struct cFEStateLobbyMenu : public cFEStateNet {
     int miNumPlayers;               // 0x77C [U] cFEStateLobbyMenu_fillPlayerRows: LobbyMan's player count in the room (LobbyMan_getNumUsers); cFEStateLobbyMenu_updatePlayerScrollArrows
     unsigned short mustrPopupText[0x200]; // 0x780 [U] cFEStateLobbyMenu_handleJoinRoomError: sprintf1 (unicode) of "kT_POPUP231RoomPassword" with
                                     //       mszRoomName, the popup's message (+ 0xC4); extent: up to 0xB80
-    char* mszRoomName;              // 0xB80 [R] cBXString (empty rep cBXString_EmptyString; destroyed by cFEStateLobbyMenu__cFEStateLobbyMenu); [U] cFEStateLobbyMenu_joinRoomById /
+    cBXString mszRoomName;          // 0xB80 [R] cBXString (empty rep cBXString_EmptyString; destroyed by cFEStateLobbyMenu__cFEStateLobbyMenu); [U] cFEStateLobbyMenu_joinRoomById /
                                     //       cFEStateLobbyMenu_joinRoomByName assign the room being entered; cFEStateLobbyMenu_handleKeyboardText passes it to cFEStateLobbyMenu_joinRoomByName
 
     // Methods bound to their retail symbols by asm labels.

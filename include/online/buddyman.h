@@ -225,7 +225,7 @@ extern BuddyMan* BuddyMan_mBuddyMan;
 // Size 0x40: [R] the allocation in BuddyMan_addChallenge. No base class: its one virtual (the destructor; vtable
 // _vt$11cChallenger = cChallenger_vtbl 0x004810E0, 1 slot) puts the vptr after the data (g++ 2.95), at 0x3C ([R]
 // BuddyMan_addChallenge and the destructor store it). A real C++ class (`#pragma interface`), like cPrivateMessage
-// (online/privatemessage.h): cBXString has no declared destructor, so ~cChallenger destroys the two strings itself.
+// (online/privatemessage.h); its destructor is empty (the member destructors destroy the two strings).
 // Tags: [R] BuddyMan_addChallenge's stores, the destructor; [U] how retail code uses the field.
 class cChallenger {
 public:

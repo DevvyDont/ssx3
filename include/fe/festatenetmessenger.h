@@ -22,6 +22,7 @@
 #include "layout.h"
 #include "ui/uistate.h"
 #include "fe/festatenet.h"
+#include "bx/bxstring.h"
 
 struct cBXString;
 
@@ -66,11 +67,11 @@ struct cFEStateNetMessenger : public cFEStateNet {
     //   mUserNum: [R] cUIState ctor -1, then cFEStateNet_cFEStateNet stores 0 (sb)
     // cFEStateNet (fe/festatenet.h, 0x6D0)
     // --- cFEStateNetMessenger
-    char* mszFoundName;             // 0x6D0 [R] cBXString: cFEStateNetMessenger_cFEStateNetMessenger stores the empty-string rep cBXString_EmptyString, the dtor
+    cBXString mszFoundName;         // 0x6D0 [R] cBXString: cFEStateNetMessenger_cFEStateNetMessenger stores the empty-string rep cBXString_EmptyString, the dtor
                                     //       destroys it; [U] cFEStateNetMessenger_showUserFoundPopup copies a find result's name (result + 0x8) into
                                     //       it and shows "kT_POPUP279UserFound" with it as option 0; cFEStateNetMessenger_onFoundUserPopupEvent (that
                                     //       XX
-    char* mszSearchName;            // 0x6D4 [R] cBXString (as above); [U] cFEStateNetMessenger_startFindUser stores the name typed in the
+    cBXString mszSearchName;        // 0x6D4 [R] cBXString (as above); [U] cFEStateNetMessenger_startFindUser stores the name typed in the
                                     //       keyboard and submits the find ("kT_POPUP231SubmittingFind",
                                     //       LobbyMan_findPlayer); cFEStateNetMessenger_showFindUserError prints it into "kT_POPUP279InvalidName"
     int mbFoundOnline;              // 0x6D8 (name ours) [U] cFEStateNetMessenger_showUserFoundPopup copies the find result's online flag
@@ -78,7 +79,7 @@ struct cFEStateNetMessenger : public cFEStateNet {
     int mLastRefreshFrame;          // 0x6DC [R] 0; [U] onUpdate override cFEStateNetMessenger_onUpdate: when 1..59 frames have not
                                     //       passed since it (frame counter cAppMan_TheAppMan + 0x18) it only updates, else it
                                     //       stores the frame and rebuilds the list (cFEStateNetMessenger_redrawList)
-    char* mszShownName;             // 0x6E0 (name ours) [R] cBXString (as above); [U] cFEStateNetMessenger_showBuddyDetails copies the shown
+    cBXString mszShownName;         // 0x6E0 (name ours) [R] cBXString (as above); [U] cFEStateNetMessenger_showBuddyDetails copies the shown
                                     //       buddy's roster name into it (cBXString_operatorE1)
     tFEStringPtrVector mNames;      // 0x6E4 [R] zeroed by cFEStateNetMessenger_cFEStateNetMessenger, freed by cFEStateNetMessenger__cFEStateNetMessenger after cFEStateNetMessenger_clearNames
                                     //       destroys every element; [U] cFEStateNetMessenger_appendFlaggedNames / cFEStateNetMessenger_rebuildNameList push_back

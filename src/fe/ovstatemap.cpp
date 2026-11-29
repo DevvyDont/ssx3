@@ -26,6 +26,7 @@
 #include "fe/feasyncmanager.h"
 #include "ui/uiscreen.h"
 #include "path/pathsys.h"
+#include "bx/bxstring.h"
 
 //100%
 INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_onCreateScreen);
@@ -1170,9 +1171,6 @@ INCLUDE_ASM("fe/ovstatemap", cOVState_onUpdate_HandleIncomingChat);
 int GetHashValue32(char* str);
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void* cBXString_cBXString2(void* self, const char* s);
-extern "C" void* cBXString_Concat(void* self, const char* str);
-extern "C" void cBXString__cBXString(void* self, int flags);
 extern "C" void cUITextScroll_addAsciiString(void* text, char* str);
 extern "C" void trimAndRestoreTextScroll(void* list, int keep, unsigned int sel, int a3, int pos, int a5, int a6, int trim);
 extern "C" int cGameComm_getQueuedChat(cGameComm* a, char* name, int len);
@@ -1180,12 +1178,6 @@ extern char str_helptext_b[];
 extern char str_helptexts[];
 extern char str_textScrollChat_b[];
 extern char str_colon_sp_b[];
-
-struct sBXString_A4E0 {
-    char* str;
-    sBXString_A4E0() {}
-    sBXString_A4E0(const sBXString_A4E0& o);
-};
 
 /**
  * Prints an incoming in-race chat message on an in-game state's screen.
@@ -1222,14 +1214,12 @@ int cOVState::onUpdate_HandleIncomingChat()
                 unsigned short selectedIndex = obj->mSelectedIndex;
                 unsigned short linesOffset = obj->mLinesOffset;
                 int none = origNumLines == 0;
-                sBXString_A4E0 chatLine;
-                cBXString_cBXString2(&chatLine, net->strOpponentName);
-                cBXString_Concat(&chatLine, str_colon_sp_b);
-                cBXString_Concat(&chatLine, name);
-                cUITextScroll_addAsciiString(obj, chatLine.str);
+                cBXString chatLine(net->strOpponentName);
+                chatLine.Concat(str_colon_sp_b);
+                chatLine.Concat(name);
+                cUITextScroll_addAsciiString(obj, chatLine.Str);
                 trimAndRestoreTextScroll(obj, 40, 4, origNumLines, selectedIndex, linesOffset, none, 1);
                 obj->setVisible(1);
-                cBXString__cBXString(&chatLine, 2);
             }
         }
     }

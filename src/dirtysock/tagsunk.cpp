@@ -304,7 +304,7 @@ LobbyMan::LobbyMan()
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", LobbyMan__LobbyMan);
 #ifdef SKIP_ASM
-extern "C" void cBXString__cBXString(void* self, int flags);
+extern "C" void cBXString__cBXString(void* self, int flags) __asm__("_$_9cBXString");
 extern "C" void tLobbyEventList_clear(void* self);
 extern "C" void LobbyMan_disconnect(LobbyMan* self);
 void operator_delete(int*);
@@ -581,8 +581,6 @@ extern "C" void LobbyMan_sendHostChallenge(LobbyMan* self, const char* name);
 extern "C" void LobbyMan_sendGuestChallenge(LobbyMan* self, const char* name);
 extern "C" void* LobbyMan_sendPrivateMessage(LobbyMan*, int, void*);
 extern "C" void LobbyMan_postChatEvent(LobbyMan* self, const char* a, const char* b);
-extern "C" void* cBXString_cBXString2(void* self, const char* s);
-extern "C" void cBXString__cBXString(void* self, int flags);
 extern char D_004A2F38[];
 extern char str_empty_i[];
 extern char D_004A2F48[];
@@ -640,15 +638,6 @@ static inline void* Mgr_9B10()
     return BuddyMan_mBuddyMan;
 }
 
-// Minimal view of cBXString; the ctor is bound to the game's (unmangled) symbol.
-// PORT: asm labels are not accepted on destructors, so the dtor forwards to the out-of-line one (in-charge flag 2).
-struct sBXStr_9B10 {
-    char* p;
-    sBXStr_9B10(const char* s) __asm__("cBXString_cBXString2");
-    sBXStr_9B10(const sBXStr_9B10& o) __asm__("cBXString_cBXString1");
-    ~sBXStr_9B10() { cBXString__cBXString(this, 2); }
-};
-extern "C" sBXStr_9B10 cBXString_operatorPlus1(const sBXStr_9B10& a, const char* b);
 
 /**
  * Handles a lobby chat message: private challenge commands, room chat and broadcasts.
@@ -765,8 +754,8 @@ void LobbyMan::onchatmsg(LobbyApiMsgT* msg)
             this->postChatEvent(name, text);
         break;
     case 'cast': { // 'cast'
-        sBXStr_9B10 res = cBXString_operatorPlus1(sBXStr_9B10(str_broadcast), text);
-        this->postChatEvent(name, res.p);
+        cBXString res = cBXString(str_broadcast) + text;
+        this->postChatEvent(name, res.Str);
         break;
     }
     }
@@ -1241,10 +1230,6 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_postChatEvent);
 #ifdef SKIP_ASM
 extern char str_ChatEvent[];
 extern char str_StlBlock_b[];
-extern void* online_ChatEvent_vtbl[];
-extern "C" void cBXString__cBXString(void* self, int flags);
-extern "C" void* cBXString_cBXString1(void* self, void* other);
-extern "C" void* cBXString_cBXString2(void* self, const char* s);
 
 struct sMsgListNodeAB40 {
     sMsgListNodeAB40* next;
@@ -1271,11 +1256,17 @@ static inline sMsgListIterAB40 sMsgListAB40_insert(sMsgListIterAB40 pos, void* c
     return tmp;
 }
 
+// list::push_back: links x in before the head node (the inline's iterator temporaries get their own stack slots).
+static inline void sMsgListAB40_pushBack(tLobbyEventList* list, void* const& x)
+{
+    sMsgListAB40_insert((sMsgListNodeAB40*)list->mpHead, x);
+}
+
 /**
  * Posts a chat event carrying a sender and a text on mEventList.
  *
- * It builds the online::ChatEvent (tag "ChatEvent", type 222) by hand, as retail inlines its by-value constructor:
- * cBXString temporaries of @p sender and @p text, copied into mSender and mText, then destroyed. The chat handler
+ * The online::ChatEvent (tag "ChatEvent", type 222) gets cBXString temporaries of @p sender and @p text through its
+ * by-value constructor; they are destroyed once it has copied them into mSender and mText. The chat handler
  * LobbyMan_onchatmsg() calls it for room chat and broadcasts.
  *
  * @param sender  the sender's name
@@ -1283,17 +1274,8 @@ static inline sMsgListIterAB40 sMsgListAB40_insert(sMsgListIterAB40 pos, void* c
  */
 void LobbyMan::postChatEvent(const char* sender, const char* text)
 {
-    online_ChatEvent* event = (online_ChatEvent*)operator new(0x10, str_ChatEvent, 0x20000000, 0);
-    cBXString senderCopy(sender);
-    cBXString textCopy(text);
-    event->mType = 222;
-    VPTR_OF(online_Event, event) = online_ChatEvent_vtbl;
-    event->mSender.cBXString1(&senderCopy);
-    event->mText.cBXString1(&textCopy);
-    cBXString__cBXString(&senderCopy, 2);
-    cBXString__cBXString(&textCopy, 2);
-    void* mp = event;
-    sMsgListAB40_insert((sMsgListNodeAB40*)mEventList.mpHead, mp);
+    void* mp = new (str_ChatEvent, 0x20000000, 0) online_ChatEvent(cBXString(sender), cBXString(text));
+    sMsgListAB40_pushBack(&mEventList, mp);
 }
 #endif
 
@@ -5913,9 +5895,6 @@ void LobbyMan::onresultsreportresponse(LobbyApiMsgT* msg)
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_getErrorText);
 #ifdef SKIP_ASM
-extern "C" void cBXString__cBXString(void* self, int flags);
-extern "C" void* cBXString_cBXString1(void* self, void* other);
-extern "C" void* cBXString_cBXString2(void* self, const char* s);
 extern "C" void cBXString_printf(void* str, const char* fmt, ...);
 extern void* cBXString_EmptyString;
 extern char str_Duplicate[];
@@ -5930,32 +5909,26 @@ extern char str_Unknown_Error_Code_pct_08x_pct_cpct_cpct[];
  * Code %08x '%c%c%c%c'\n" (str_Unknown_Error_Code_pct_08x_pct_cpct_cpct) from the code and its four bytes. Used by the
  * debug front end (cDebugLobbyScreen_draw).
  *
- * @param ret   the cBXString to construct (the g++ return slot)
  * @param tag   the error code
- * @return @p ret
+ * @return the error text
  */
-// Builds the display name of a 4-character tag.
-extern "C" void* LobbyMan_getErrorText(void* ret, void* self, unsigned int tag)
+cBXString LobbyMan::getErrorText(unsigned int tag)
 {
     switch (tag)
     {
     case kLobbyErr_dupl:
-        cBXString_cBXString2(ret, str_Duplicate);
-        break;
+        return cBXString(str_Duplicate);
     case kLobbyErr_time:
-        cBXString_cBXString2(ret, str_Timeout);
-        break;
+        return cBXString(str_Timeout);
     default:
     {
         cBXString tagText;
         tagText.Str = (char*)cBXString_EmptyString;
-        cBXString_printf(&tagText, str_Unknown_Error_Code_pct_08x_pct_cpct_cpct, tag, tag >> 24, (tag >> 16) & 0xFF, (tag >> 8) & 0xFF, tag & 0xFF);
-        cBXString_cBXString1(ret, &tagText);
-        cBXString__cBXString(&tagText, 2);
-        break;
+        cBXString_printf(&tagText, str_Unknown_Error_Code_pct_08x_pct_cpct_cpct, tag, tag >> 24, (tag >> 16) & 0xFF,
+                         (tag >> 8) & 0xFF, tag & 0xFF);
+        return tagText;
     }
     }
-    return ret;
 }
 #endif
 
@@ -6146,9 +6119,7 @@ extern "C" void BuddyMan_addMessageSendersToRoster()
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_connect);
 #ifdef SKIP_ASM
-extern "C" void cBXString__cBXString(void* self, int flags);
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
-extern "C" void* cBXString_Concat(void* self, const char* str);
 extern "C" char* strcpy(char* dst, const char* src);
 extern "C" const char* lobbyman_getLanguageCode();
 extern "C" void BuddyMan_createBuddyApi(BuddyMan* self, void* a1);
@@ -6158,13 +6129,6 @@ extern "C" void BuddyMan_BuddyFunctor_onconnect_invoke(void* self, void* a1, int
 extern void* cBXString_EmptyString;
 extern char str_colon[];
 extern char str_cso[];
-
-
-struct sBXStr_261248 {
-    char* p;
-    sBXStr_261248() : p((char*)cBXString_EmptyString) {}
-    sBXStr_261248(const sBXStr_261248& o) : p(o.p) {}
-};
 
 /**
  * Connects the buddy manager to a buddy server and logs in.
@@ -6206,18 +6170,18 @@ void BuddyMan::connect(void* name_, int port, void* a3_, void* a4_, int a5_)
     buddyMan->mState = 1;
     buddyMan->mbDisconnected = 0;
     buddyMan->mbLoggedIn = 0;
-    sBXStr_261248 loginString;
-    cBXString_operatorE1(&loginString, userName);
-    cBXString_Concat(&loginString, str_colon);
-    cBXString_Concat(&loginString, password);
-    sBXStr_261248 resourceString;
-    cBXString_operatorE1(&resourceString, str_cso);
-    cBXString_Concat(&resourceString, resource);
+    cBXString loginString;
+    loginString.Str = (char*)cBXString_EmptyString;
+    loginString = userName;
+    loginString.Concat(str_colon);
+    loginString.Concat(password);
+    cBXString resourceString;
+    resourceString.Str = (char*)cBXString_EmptyString;
+    resourceString = str_cso;
+    resourceString.Concat(resource);
     cBXString_operatorE1(&mResource, resource);
-    BuddyApi_connect(mpBuddyApi, name, port, 0x1E, loginString.p, resourceString.p,
+    BuddyApi_connect(mpBuddyApi, name, port, 0x1E, loginString.Str, resourceString.Str,
                   (void*)BuddyMan_BuddyFunctor_onconnect_invoke, ((char*)this));
-    cBXString__cBXString(&resourceString, 2);
-    cBXString__cBXString(&loginString, 2);
 }
 #endif
 
@@ -7823,7 +7787,6 @@ INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_removeTempEntry);
 #ifdef SKIP_ASM
 // PORT: callee defined as returning void* in this unit; called here as void.
 void LobbyMan_sendDecline_v(void* self, int a1) __asm__("LobbyMan_sendDecline__FPvi");
-extern "C" void cBXString__cBXString(void* self, int flags);
 extern "C" void* cBXString_cBXString2(void* self, const char* s);
 extern "C" int BuddyMan_isTempEntry(BuddyMan* self, int a1);
 extern "C" void* BuddyMan_getRosterEntry(BuddyMan* self, int idx);
@@ -7893,7 +7856,6 @@ void BuddyMan::removeTempEntry(int idx)
             sObjVec_262EC0_copy(pos + 1, challengers->mFinish, pos);
         --*(void***)&mChallengersFinish;
     }
-    cBXString__cBXString(&nameStr, 2);
 }
 #endif
 
@@ -7962,8 +7924,6 @@ void BuddyMan::declineChallenge(void* name)
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_hasChallengeFrom);
 #ifdef SKIP_ASM
-extern "C" void cBXString__cBXString(void* self, int flags);
-extern "C" void* cBXString_cBXString2(void* self, const char* s);
 extern "C" int strcmp(void*, void*);
 
 /**
@@ -7982,13 +7942,10 @@ bool BuddyMan::hasChallengeFrom(char* name)
         return false;
     for (void*** it = (void***)mChallengersStart; it != (void***)mChallengersFinish; it++) {
         void** challenger = *it;
-        char* nameCopy;
-        cBXString_cBXString2(&nameCopy, name);
+        cBXString nameCopy(name);
         if (strcmp(*challenger, name) == 0) {
-            cBXString__cBXString(&nameCopy, 2);
             return true;
         }
-        cBXString__cBXString(&nameCopy, 2);
     }
     return false;
 }
@@ -12690,7 +12647,7 @@ online_Event* online::NetErrorEvent::clone() const
 INCLUDE_ASM("dirtysock/tagsunk", _$_Q26online9ChatEvent);
 #ifdef SKIP_ASM
 extern void* online_Event_vtbl[];
-extern "C" void cBXString__cBXString(void* self, int flags);
+extern "C" void cBXString__cBXString(void* self, int flags) __asm__("_$_9cBXString");
 void operator_delete(int*);
 
 extern "C" void online_ChatEvent__ChatEvent(online_ChatEvent* self, int flags)
@@ -12717,30 +12674,19 @@ extern "C" void online_ChatEvent__ChatEvent(online_ChatEvent* self, int flags)
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", online_ChatEvent_clone);
 #ifdef SKIP_ASM
-extern "C" void cBXString__cBXString(void* self, int flags);
 extern char str_ChatEvent[];
-extern void* online_ChatEvent_vtbl[];
 
 /**
  * Returns a heap copy of this chat event (tag "ChatEvent", type 222) with copies of the sender and the text.
  *
- * Built by hand, as retail's inlined constructor does it: the two strings are first copied into temporaries (the
- * constructor takes them by value), then into the new event's members, and the temporaries are destroyed.
+ * The constructor takes the two strings by value: they are copied into temporaries, then into the new event's
+ * members, and the temporaries are destroyed.
  *
  * @return the new event
  */
 online_Event* online::ChatEvent::clone() const
 {
-    online_ChatEvent* copy = (online_ChatEvent*)cMemMan_alloc(0x10, str_ChatEvent, 0x20000000, 0);
-    cBXString sender(mSender);
-    cBXString text(mText);
-    VPTR_OF(online_Event, copy) = online_ChatEvent_vtbl;
-    copy->mType = 222;
-    copy->mSender.cBXString1(&sender);
-    copy->mText.cBXString1(&text);
-    cBXString__cBXString(&sender, 2);
-    cBXString__cBXString(&text, 2);
-    return copy;
+    return new (str_ChatEvent, 0x20000000, 0) online_ChatEvent(mSender, mText);
 }
 #endif
 
@@ -12748,7 +12694,7 @@ online_Event* online::ChatEvent::clone() const
 INCLUDE_ASM("dirtysock/tagsunk", _$_Q26online9NewsEvent);
 #ifdef SKIP_ASM
 extern void* online_Event_vtbl[];
-extern "C" void cBXString__cBXString(void* self, int flags);
+extern "C" void cBXString__cBXString(void* self, int flags) __asm__("_$_9cBXString");
 void operator_delete(int*);
 
 extern "C" void online_NewsEvent__NewsEvent(online_NewsEvent* self, int flags)
@@ -12756,8 +12702,8 @@ extern "C" void online_NewsEvent__NewsEvent(online_NewsEvent* self, int flags)
 
 /**
  * Destroys a news event: destroys its text (mText), restores the online::Event base vtable online_Event_vtbl and
- * calls operator_delete when bit 0 of flags is set. g++'s symbol _$_Q26online9NewsEvent; a C function because cBXString
- * declares no destructor here (a destructor body that destroys the string by hand would store this class's vptr first).
+ * calls operator_delete when bit 0 of flags is set. g++'s symbol _$_Q26online9NewsEvent; a C function because retail's
+ * is g++'s implicit destructor, which does not store this class's vptr (a declared one, even `{}`, stores it first).
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object
  */
@@ -12816,7 +12762,7 @@ online_Event* online::AcctTooYoungEvent::clone() const
 INCLUDE_ASM("dirtysock/tagsunk", _$_Q26online15AcctLockedEvent);
 #ifdef SKIP_ASM
 extern void* online_Event_vtbl[];
-extern "C" void cBXString__cBXString(void* self, int flags);
+extern "C" void cBXString__cBXString(void* self, int flags) __asm__("_$_9cBXString");
 void operator_delete(int*);
 
 extern "C" void online_AcctLockedEvent__AcctLockedEvent(online_AcctLockedEvent* self, int flags)
@@ -12828,8 +12774,7 @@ extern "C" void online_AcctLockedEvent__AcctLockedEvent(online_AcctLockedEvent* 
  * Destroys the two cBXStrings mIntro (the reply's INTRO text) and mDate (its DATE text), restores the online::Event
  * base vtable online_Event_vtbl and calls operator_delete when bit 0 of flags is set. LobbyMan's
  * LobbyMan_onauthentication posts this event when the login reply's status is 'lock'. g++'s symbol
- * _$_Q26online15AcctLockedEvent; a C function because cBXString declares no destructor here (a destructor body that
- * destroys the strings by hand would store this class's vptr first).
+ * _$_Q26online15AcctLockedEvent; a C function, as online_NewsEvent__NewsEvent (retail's is g++'s implicit destructor).
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object
  */
@@ -12863,7 +12808,7 @@ online_Event* online::AcctLockedEvent::clone() const
 INCLUDE_ASM("dirtysock/tagsunk", func_00268398);
 #ifdef SKIP_ASM
 extern void* online_Event_vtbl[];
-extern "C" void cBXString__cBXString(void* self, int flags);
+extern "C" void cBXString__cBXString(void* self, int flags) __asm__("_$_9cBXString");
 void operator_delete(int*);
 
 /**
@@ -12914,7 +12859,7 @@ extern "C" void* func_002683F0(void* self)
 INCLUDE_ASM("dirtysock/tagsunk", _$_Q26online15FindPlayerEvent);
 #ifdef SKIP_ASM
 extern void* online_Event_vtbl[];
-extern "C" void cBXString__cBXString(void* self, int flags);
+extern "C" void cBXString__cBXString(void* self, int flags) __asm__("_$_9cBXString");
 void operator_delete(int*);
 
 extern "C" void online_FindPlayerEvent__FindPlayerEvent(online_FindPlayerEvent* self, int flags)
@@ -12960,7 +12905,7 @@ online_Event* online::FindPlayerEvent::clone() const
 INCLUDE_ASM("dirtysock/tagsunk", _$_Q26online9PingEvent);
 #ifdef SKIP_ASM
 extern void* online_Event_vtbl[];
-extern "C" void cBXString__cBXString(void* self, int flags);
+extern "C" void cBXString__cBXString(void* self, int flags) __asm__("_$_9cBXString");
 void operator_delete(int*);
 
 extern "C" void online_PingEvent__PingEvent(online_PingEvent* self, int flags)

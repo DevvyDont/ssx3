@@ -12,10 +12,11 @@
 // 0x0048DCC8 is {NumRefs -1, DataLength 0, AllocLength 0}. NumRefs < 0 also marks a locked buffer (lockBuffer,
 // cBXString_lockBuffer, stores -1); the copy constructor (cBXString_cBXString1) deep-copies instead of sharing then.
 //
-// A FLAT, POD layout (no constructors): matched code builds and destroys strings through the C-linkage functions
-// (cBXString_cBXString1/2/4/5, cBXString__cBXString, ...). Code whose stack frame needs a non-POD local string (gcc
-// 2.95 gives a class with a user copy constructor a BLKmode stack slot, 16 bytes) derives a local wrapper from this
-// struct and adds the constructors there.
+// The constructors, the destructor (~cBXString, g++'s _$_9cBXString), the assignments and the concatenation operators
+// are the retail out-of-line functions, bound by asm labels where g++ accepts one. Matched code mostly builds strings
+// through the C-linkage functions (cBXString_cBXString1/2/4/5, ...); g++ destroys locals and temporaries at scope or
+// full-expression end, and members in their owner's destructor (flags 2). A non-POD local gets a 16-byte BLKmode
+// stack slot (gcc 2.95, a class with a user copy constructor).
 // Tags: [R] retail code/data; [U] how matched code uses the field; [O] SSX On Tour DWARF (class cBXString, size 0x4;
 // struct tStringData, size 0xC).
 
@@ -24,7 +25,7 @@
 // The header in front of every cBXString's text (On Tour: struct tStringData, `char* data()` returns this + 1).
 struct tStringData {
     int NumRefs;        // 0x000 [O]; [R] cBXString_Realloc stores 1; ++ by copy (cBXString_cBXString1, operatorE),
-                        //       -- by cBXString_Reset / cBXString__cBXString (freed at 0); < 0 = static or locked
+                        //       -- by cBXString_Reset / ~cBXString (freed at 0); < 0 = static or locked
     int DataLength;     // 0x004 [O]; [R] cBXString_Realloc stores len; [U] read as the length (Str-8) everywhere
     int AllocLength;    // 0x008 [O]; [R] cBXString_Realloc stores len; [U] compared with the needed size by
                         //       cBXString_Resize, cBXString_ConcatImpl, cBXString_getBuffer (getBuffer-like)
@@ -46,13 +47,17 @@ struct cBXString {
     char* Str;          // 0x000 [O] Str; [R] cBXString_Realloc stores the block + 0xC; [U] every method reads it as the
                         //       text (strchr / strrchr in cBXString_find / cBXString_reverseFind, the copies in cBXString_concatCopy)
 #ifdef __cplusplus
-    // EA's class has user-declared constructors (here the out-of-line ones are the cBXString_cBXString* functions,
-    // called explicitly). Declaring them keeps the type non-POD, as in EA's source: g++ 2.95 lays out non-POD locals
+    // EA's class has user-declared constructors and a destructor (the out-of-line ones are the cBXString_cBXString*
+    // functions and _$_9cBXString). They keep the type non-POD, as in EA's source: g++ 2.95 lays out non-POD locals
     // differently (cSSXApp_parseCommandLine's frame is 192 bytes with them, 176 without).
     cBXString() {}
     cBXString(const cBXString& other) __asm__("cBXString_cBXString1");  // [O] cBXString(const cBXString & src)
     // [O] cBXString(const char * src). `explicit` (ours) keeps it out of implicit conversions.
     explicit cBXString(const char* src) __asm__("cBXString_cBXString2");
+    ~cBXString();
+    // Assignment, as MFC CString's operator= (the retail functions return this).
+    cBXString& operator=(const cBXString& src) __asm__("cBXString_operatorE");
+    cBXString& operator=(const char* src) __asm__("cBXString_operatorE1");
     // The header in front of the text. [O] On Tour `tStringData* cBXString::getData() const` (an inline: out-of-line
     // copies in all_in_one_bx / fe / main); [R] retail reads the header at Str-0xC / Str-8 / Str-4 (see above).
     tStringData* getData() const { return (tStringData*)Str - 1; }
@@ -107,6 +112,16 @@ struct cBXString {
     cBXString* operatorPlusE(char ch) __asm__("cBXString_operatorPlusE");
     cBXString* operatorPlusE1(cBXString* other) __asm__("cBXString_operatorPlusE1");
 };
+
+#ifdef __cplusplus
+// Concatenation, as MFC CString's friend operator+: the new string is returned by value (the result object is the
+// retail functions' first argument).
+cBXString operator+(const cBXString& left, const cBXString& right) __asm__("cBXString_operatorPlus");
+cBXString operator+(const cBXString& left, const char* right) __asm__("cBXString_operatorPlus1");
+cBXString operator+(const char* left, const cBXString& right) __asm__("cBXString_operatorPlus2");
+cBXString operator+(const cBXString& left, char right) __asm__("cBXString_operatorPlus3");
+cBXString operator+(char left, const cBXString& right) __asm__("cBXString_operatorPlus4");
+#endif
 
 CHECK_OFFSET(cBXString, Str, 0x0);
 CHECK_SIZE(cBXString, 0x4);

@@ -1486,17 +1486,12 @@ extern "C" void cFECamera__cFECamera(cFECamera* self, int flags) {
 //100%
 INCLUDE_ASM("main/all_in_one_main", _$_15cPrivateMessage);
 #ifdef SKIP_ASM
-extern "C" void cBXString__cBXString(void *, int);
-
 /**
- * Destroys a private message: its three strings, last first (cBXString__cBXString with flags 2: destroy without
- * freeing).
+ * Destroys a private message. The body is empty: the three strings are destroyed by their own destructors, mDate
+ * first and mSender last.
  */
 cPrivateMessage::~cPrivateMessage()
 {
-    cBXString__cBXString(&mDate, 2);
-    cBXString__cBXString(&mText, 2);
-    cBXString__cBXString(&mSender, 2);
 }
 #endif
 

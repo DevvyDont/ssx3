@@ -679,24 +679,20 @@ extern char* cBXString_EmptyString;
 cFEStateLobbyMenu::cFEStateLobbyMenu() : cFEStateNet(0, 0)
 {
     char* emptyStr = cBXString_EmptyString;
-    mszChannelName = emptyStr;
-    mszRoomName = emptyStr;
+    mszChannelName.Str = emptyStr;
+    mszRoomName.Str = emptyStr;
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/fepopupmisc", _$_17cFEStateLobbyMenu);
 #ifdef SKIP_ASM
-extern "C" void cBXString__cBXString(void* self, int flags);
-
 /**
  * Destroys the lobby menu: destroys its room and channel name strings; the cFEStateNet part does the rest and frees it
  * when asked.
  */
 cFEStateLobbyMenu::~cFEStateLobbyMenu()
 {
-    cBXString__cBXString((char*)&mszRoomName, 2);
-    cBXString__cBXString((char*)&mszChannelName, 2);
 }
 #endif
 
@@ -712,26 +708,21 @@ extern char* cBXString_EmptyString;
 cFEStateNetCreateRoomPopup::cFEStateNetCreateRoomPopup() : cFEStateNet(0, 0)
 {
     char* emptyStr = cBXString_EmptyString;
-    mszRoomName = emptyStr;
-    mszChannelName = emptyStr;
-    mszPassword = emptyStr;
+    mszRoomName.Str = emptyStr;
+    mszChannelName.Str = emptyStr;
+    mszPassword.Str = emptyStr;
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/fepopupmisc", _$_26cFEStateNetCreateRoomPopup);
 #ifdef SKIP_ASM
-extern "C" void cBXString__cBXString(void* self, int flags);
-
 /**
  * Destroys the create-room popup: destroys its password, channel name and room name strings; the cFEStateNet part does
  * the rest and frees it when asked.
  */
 cFEStateNetCreateRoomPopup::~cFEStateNetCreateRoomPopup()
 {
-    cBXString__cBXString((char*)&mszPassword, 2);
-    cBXString__cBXString((char*)&mszChannelName, 2);
-    cBXString__cBXString((char*)&mszRoomName, 2);
 }
 #endif
 
@@ -762,7 +753,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateNetCreateRoomPopup_getRoomName);
  */
 char* cFEStateNetCreateRoomPopup::getRoomName()
 {
-    return mszRoomName;
+    return mszRoomName.Str;
 }
 #endif
 //100%
@@ -775,7 +766,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateNetCreateRoomPopup_getChannelName);
  */
 char* cFEStateNetCreateRoomPopup::getChannelName()
 {
-    return mszChannelName;
+    return mszChannelName.Str;
 }
 #endif
 //100%
@@ -788,7 +779,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateNetCreateRoomPopup_getPassword);
  */
 char* cFEStateNetCreateRoomPopup::getPassword()
 {
-    return mszPassword;
+    return mszPassword.Str;
 }
 #endif
 //100%
@@ -2825,7 +2816,7 @@ extern char* cBXString_EmptyString;
 cFEUseExistingAccount::cFEUseExistingAccount() : cFEStateNet(0, 0)
 {
     char* emptyString = cBXString_EmptyString;
-    mszEmail = emptyString;
+    mszEmail.Str = emptyString;
     unk_6D0 = 0;
     mpTextForgotPassword = 0;
 }
@@ -2964,15 +2955,13 @@ extern char* cBXString_EmptyString;
 cFEStateChallengeReceivedPopup::cFEStateChallengeReceivedPopup() : cFEStateNet(0, 0)
 {
     char* emptyStr = cBXString_EmptyString;
-    mszChallenger = emptyStr;
+    mszChallenger.Str = emptyStr;
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/fepopupmisc", _$_30cFEStateChallengeReceivedPopup);
 #ifdef SKIP_ASM
-extern "C" void cBXString__cBXString(void* self, int flags);
-
 /**
  * Destroys the challenge-received popup: tells its parent state (mpParentState, virtual slot 32) that it is going away
  * and destroys the challenger's name (mszChallenger); the cFEStateNet part does the rest and frees it when asked.
@@ -2981,7 +2970,6 @@ cFEStateChallengeReceivedPopup::~cFEStateChallengeReceivedPopup()
 {
     cFEStateNet* parent = (cFEStateNet*)mpParentState;
     parent->publishPresence();
-    cBXString__cBXString((char*)&mszChallenger, 2);
 }
 #endif
 
@@ -3264,9 +3252,9 @@ extern char* cBXString_EmptyString;
 cFEStateCreateStep1::cFEStateCreateStep1() : cFEStateNet(0, 0)
 {
     char* emptyStr = cBXString_EmptyString;
-    mszSavedPassword = emptyStr;
-    mszSavedConfirm = emptyStr;
-    mszSavedMail = emptyStr;
+    mszSavedPassword.Str = emptyStr;
+    mszSavedConfirm.Str = emptyStr;
+    mszSavedMail.Str = emptyStr;
     mbEditAccount = 1;
     mpStaticContinue = 0;
 }
@@ -3276,7 +3264,6 @@ cFEStateCreateStep1::cFEStateCreateStep1() : cFEStateNet(0, 0)
 INCLUDE_ASM("fe/fepopupmisc", _$_19cFEStateCreateStep1);
 #ifdef SKIP_ASM
 extern void* cFEStateCreateStep1_vtbl[];
-extern "C" void cBXString__cBXString(void* self, int flags);
 
 /**
  * Destroys the first account-creation step: destroys its saved e-mail, confirmation and password strings; the
@@ -3284,9 +3271,6 @@ extern "C" void cBXString__cBXString(void* self, int flags);
  */
 cFEStateCreateStep1::~cFEStateCreateStep1()
 {
-    cBXString__cBXString((char*)&mszSavedMail, 2);
-    cBXString__cBXString((char*)&mszSavedConfirm, 2);
-    cBXString__cBXString((char*)&mszSavedPassword, 2);
 }
 #endif
 
@@ -3560,9 +3544,9 @@ static inline void InitVec_E0F60(void* vvself, const sAlloc_E0F60& a = sAlloc_E0
 cFEStateNetMessenger::cFEStateNetMessenger() : cFEStateNet(0, 0)
 {
     char* emptyString = cBXString_EmptyString;
-    mszFoundName = emptyString;
-    mszSearchName = emptyString;
-    mszShownName = emptyString;
+    mszFoundName.Str = emptyString;
+    mszSearchName.Str = emptyString;
+    mszShownName.Str = emptyString;
     InitVec_E0F60(this);
 }
 #endif
@@ -3627,7 +3611,7 @@ static inline void InitVec_E0FF0(cFEStateReadMessagePopup* self, const sAlloc_E0
 cFEStateReadMessagePopup::cFEStateReadMessagePopup() : cFEStateNet(0, 0)
 {
     char* emptyStr = cBXString_EmptyString;
-    mszSender = emptyStr;
+    mszSender.Str = emptyStr;
     InitVec_E0FF0(this);
 }
 #endif

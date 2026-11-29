@@ -29,6 +29,8 @@
 //   [O] SSX On Tour's DWARF (cWorldPainterMan, cWorldPainterSection): same members, same offsets.
 
 #include "layout.h"
+
+struct cBXString;
 #include "worldpainter/worldpainterlayer.h"
 
 // cWorldPainterSection::m_iState values ([P] names; 1 is set while the async file read runs, name unknown).
@@ -58,7 +60,7 @@ struct cWorldPainterSection {
     void unload() __asm__("cWorldPainterSection_unload");
     void resolve() __asm__("cWorldPainterSection_resolve");
     void update() __asm__("cWorldPainterSection_update");
-    void load(int fileName) __asm__("cWorldPainterSection_load");
+    void load(const cBXString& fileName) __asm__("cWorldPainterSection_load");
 };
 
 CHECK_OFFSET(cWorldPainterSection, m_iState, 0x0);
@@ -83,7 +85,7 @@ struct cWorldPainterMan {
     // Methods bound to their retail symbols by asm labels.
     void init(int n) __asm__("cWorldPainterMan_init");
     void update() __asm__("cWorldPainterMan_update");
-    void load(int sectionId, int fileName) __asm__("cWorldPainterMan_load");
+    void load(int sectionId, const cBXString& fileName) __asm__("cWorldPainterMan_load");
     void load1(int sectionId, tWPHeader* wpData) __asm__("cWorldPainterMan_load1");
     void render1(cQuadTree* tree, tQuadTreeNode* node, tBxVertex* verts, t4Vector* lo, t4Vector* hi)
         __asm__("cWorldPainterMan_render1");

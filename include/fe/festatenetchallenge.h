@@ -62,6 +62,7 @@
 #include "layout.h"
 #include "ui/uistate.h"
 #include "fe/festatenet.h"
+#include "bx/bxstring.h"
 
 struct cUIListBox;
 
@@ -173,7 +174,7 @@ struct cFEStateChallengeReceivedPopup : public cFEStateNet {
     //   mUserNum: [R] cUIState ctor -1, then cFEStateNet_cFEStateNet stores 0 (sb)
     // cFEStateNet (fe/festatenet.h, 0x6D0)
     // --- cFEStateChallengeReceivedPopup
-    char* mszChallenger;            // 0x6D0 [R] cBXString: built from the ctor's 4th argument (cBXString_cBXString2),
+    cBXString mszChallenger;        // 0x6D0 [R] cBXString: built from the ctor's 4th argument (cBXString_cBXString2),
                                     //       the empty rep cBXString_EmptyString in the default ctor, destroyed by
                                     //       cFEStateChallengeReceivedPopup__cFEStateChallengeReceivedPopup;
                                     //       [U] onCreateScreen cFEStateChallengeReceivedPopup_onCreateScreen looks the

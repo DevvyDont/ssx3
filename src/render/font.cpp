@@ -775,7 +775,6 @@ INCLUDE_ASM("render/font", cFont_vcentertextf);
 #ifdef SKIP_ASM
 extern void* cBXString_EmptyString;
 extern "C" void cBXString_vprintf(void* str, const char* fmt, void* ap);
-extern "C" void cBXString__cBXString(void* self, int flags);
 
 
 /**
@@ -792,7 +791,6 @@ void cFont::vcentertextf(const char* fmt, void* ap, float x, float y)
     txt.Str = (char*)cBXString_EmptyString;
     cBXString_vprintf(&txt, fmt, ap);
     centertext(x, y, txt.Str);
-    cBXString__cBXString(&txt, 2);
 }
 #endif
 
@@ -839,7 +837,6 @@ INCLUDE_ASM("render/font", cFont_vrighttextf);
 #ifdef SKIP_ASM
 extern void* cBXString_EmptyString;
 extern "C" void cBXString_vprintf(void* str, const char* fmt, void* ap);
-extern "C" void cBXString__cBXString(void* self, int flags);
 
 
 /**
@@ -856,7 +853,6 @@ void cFont::vrighttextf(const char* fmt, void* ap, float x, float y)
     txt.Str = (char*)cBXString_EmptyString;
     cBXString_vprintf(&txt, fmt, ap);
     righttext(txt.Str, x, y);
-    cBXString__cBXString(&txt, 2);
 }
 #endif
 

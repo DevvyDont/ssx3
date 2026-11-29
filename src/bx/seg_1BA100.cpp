@@ -24,6 +24,7 @@
 #include "ai/player.h"
 #include "render/graphicsman.h"
 #include "replay/bxreplayframe.h"
+#include "bx/bxstring.h"
 
 //100%
 INCLUDE_ASM("bx/seg_1BA100", bxLogPrint);
@@ -2211,17 +2212,15 @@ void cWorldPainterMan::update()
 //100%
 INCLUDE_ASM("bx/seg_1BA100", cWorldPainterMan_load);
 #ifdef SKIP_ASM
-extern "C" void cWorldPainterSection_load(cWorldPainterSection* section, int fileName);
-
 /**
  * Starts loading a section's world-painter file: m_pCache[@p sectionId].load(@p fileName) via cWorldPainterSection_load.
  *
  * @param sectionId  the section index into m_pCache (12-byte cWorldPainterSection entries)
  * @param fileName  the file name (a cBXString, passed through to cWorldPainterSection_load)
  */
-void cWorldPainterMan::load(int sectionId, int fileName)
+void cWorldPainterMan::load(int sectionId, const cBXString& fileName)
 {
-    cWorldPainterSection_load(&m_pCache[sectionId], fileName);
+    m_pCache[sectionId].load(fileName);
 }
 #endif
 
@@ -2335,11 +2334,7 @@ void cWorldPainterSection::update()
 INCLUDE_ASM("bx/seg_1BA100", cWorldPainterSection_load);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-struct sBXStr_B4D8 { char *p; int pad[3]; sBXStr_B4D8() {} };
-extern "C" void cBXString_operatorPlus2_B4D8(sBXStr_B4D8*, const char*, int) __asm__("cBXString_operatorPlus2");
-extern "C" void cBXString_operatorPlus1_B4D8(sBXStr_B4D8*, sBXStr_B4D8*, const char*) __asm__("cBXString_operatorPlus1");
 extern "C" int ASYNCFILE_load_B4D8(const char*, int) __asm__("ASYNCFILE_load");
-extern "C" void cBXString_dt_B4D8(sBXStr_B4D8*, int) __asm__("cBXString__cBXString");
 extern char str_bar_d[];
 extern char str_swp[];
 /**
@@ -2351,16 +2346,10 @@ extern char str_swp[];
  *
  * @param fileName  the file name (a cBXString)
  */
-void cWorldPainterSection::load(int fileName)
+void cWorldPainterSection::load(const cBXString& fileName)
 {
-    sBXStr_B4D8 swpPath;
-    sBXStr_B4D8 basePath;
     m_iStreamed = 0;
-    cBXString_operatorPlus2_B4D8(&basePath, str_bar_d, fileName);
-    cBXString_operatorPlus1_B4D8(&swpPath, &basePath, str_swp);
-    m_iAsyncHandle = ASYNCFILE_load_B4D8(swpPath.p, 0);
-    cBXString_dt_B4D8(&swpPath, 2);
-    cBXString_dt_B4D8(&basePath, 2);
+    m_iAsyncHandle = ASYNCFILE_load_B4D8((str_bar_d + fileName + str_swp).Str, 0);
     int n = m_iAsyncHandle;
     m_iState = n <= 0 ? 2 : 1;
 }

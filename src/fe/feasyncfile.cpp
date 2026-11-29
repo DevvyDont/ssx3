@@ -439,9 +439,9 @@ cFEStateNetMessenger::cFEStateNetMessenger(cUIEngine* pEngine, cFEStateNet* pPar
     // An unused 16-byte local is needed to reproduce the 0x30-byte frame.
     int framePad[4];
     void* empty = cBXString_EmptyString_v;
-    mszFoundName = (char*)empty;
-    mszSearchName = (char*)empty;
-    mszShownName = (char*)empty;
+    mszFoundName.Str = (char*)empty;
+    mszSearchName.Str = (char*)empty;
+    mszShownName.Str = (char*)empty;
     miSelectedIndex = -1;
     mHashName = 70;
     mLastRefreshFrame = 0;
@@ -489,7 +489,6 @@ extern "C" void cFEStateNetMessenger_publishPresence()
 INCLUDE_ASM("fe/feasyncfile", _$_20cFEStateNetMessenger);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cBXString__cBXString(void* self, int flags);
 void cMemMan_free(void* p);
 void operator_delete(int* ptr);
 struct sOwner1A5450;
@@ -518,9 +517,6 @@ cFEStateNetMessenger::~cFEStateNetMessenger()
     clearNames();
     tFEStringPtrVector* feStringPtrVector = &(*(&mNames));
     Dealloc1A3EA0((void**)feStringPtrVector->mpStart, mNames.mpEndOfStorage - mNames.mpStart);
-    cBXString__cBXString(((char*)&mszShownName), 2);
-    cBXString__cBXString(((char*)&mszSearchName), 2);
-    cBXString__cBXString(((char*)&mszFoundName), 2);
 }
 #endif
 
@@ -1028,7 +1024,7 @@ void cFEStateNetMessenger::startFindUser(void* text)
         popup->info.miLayerOffset = 3;
         popup->info.mbReceivePrev = 0;
         this->showPopup(popup);
-        cBXString_operatorE1((char*)&mszSearchName, name);
+        cBXString_operatorE1(&mszSearchName, name);
         LobbyMan_findPlayer(LobbyMan_mLobbyMan, name);
     }
 }
@@ -1058,8 +1054,8 @@ extern "C" int cFEStateNet_onPopupEvent(void* self, void* a1, int a2);
 void cFEStateNetMessenger::onFoundUserPopupEvent(void* popup, int event)
 {
     if (event == cUIState::kONSCREENPOPUPOPTION0) {
-        if (strcasecmp(((const char*)LobbyMan_mLobbyMan->mPersona), (const char*)mszFoundName) != 0) {
-            this->setTargetUser((const char*)mszFoundName);
+        if (strcasecmp(((const char*)LobbyMan_mLobbyMan->mPersona), mszFoundName.Str) != 0) {
+            this->setTargetUser(mszFoundName.Str);
             this->openUserPopup(cFEStateNet_getTargetUser(this), 0);
         }
     } else {
@@ -1251,7 +1247,7 @@ extern char str_kT_POPUP279UserFound[];
  */
 void cFEStateNetMessenger::showUserFoundPopup(online_FindPlayerEvent* src)
 {
-    cBXString_operatorE((char*)&mszFoundName, &src->mName);
+    cBXString_operatorE(&mszFoundName, &src->mName);
     mbFoundOnline = src->mOnline;
     cScreenPopup* popup = (cScreenPopup*)this->createPopup();
     int three = 3;
@@ -1259,7 +1255,7 @@ void cFEStateNetMessenger::showUserFoundPopup(online_FindPlayerEvent* src)
     popup->info.meType = 1;
     popup->info.mtTitle.ui = GetHashValue32(str_kT_POPUP279UserFound);
     popup->info.mtTitle.eType = three;
-    sub->setPopupOptionNames(0, (int)mszFoundName);
+    sub->setPopupOptionNames(0, (int)mszFoundName.Str);
     popup->info.miLayerOffset = three;
     popup->info.miMiscData = 2057;
     this->showPopup(popup);
@@ -1328,7 +1324,7 @@ void cFEStateNetMessenger::showFindUserError(online_ErrorEvent* msg)
         int three = 3;
         cFELocale* obj = SSXApp->FELocale;
         sVEntry<int(void*, int)>* vt = (sVEntry<int(void*, int)>*)VPTR_OF(cUILocaleInterface, obj);
-        sprintf1(buf, vt[4].fn(vthis(obj, vt[4]), GetHashValue32(str_kT_POPUP279InvalidName)), mszSearchName);
+        sprintf1(buf, vt[4].fn(vthis(obj, vt[4]), GetHashValue32(str_kT_POPUP279InvalidName)), mszSearchName.Str);
         cScreenPopup* popup = (cScreenPopup*)this->createPopup();
         popup->info.meType = one;
         cPopupInfo* sub = &popup->info;
@@ -1507,7 +1503,6 @@ extern "C" void* BuddyMan_getChallenge(void* self, int a1);
 extern "C" int BuddyMan_getNumMessages(void* self);
 extern "C" void* BuddyMan_getMessage(void* self, int a1);
 extern "C" void* cBXString_cBXString1(void* self, void* other);
-extern "C" void cBXString__cBXString(void* self, int flags);
 struct sOwner1A5800;
 extern "C" int cFEStateNetMessenger_findNameIndexByString(cFEStateNetMessenger* self, char** name);
 
@@ -1543,7 +1538,6 @@ void cFEStateNetMessenger::selectPendingBuddy()
         cBXString nameStr;
         cBXString_cBXString1(&nameStr, name);
         miSelectedIndex = findNameIndexByString(&nameStr.Str);
-        cBXString__cBXString(&nameStr, 2);
     } else {
         miSelectedIndex = -1;
     }
@@ -1553,13 +1547,12 @@ void cFEStateNetMessenger::selectPendingBuddy()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetMessenger_clearNames);
 #ifdef SKIP_ASM
-extern "C" void cBXString__cBXString(void* self, int flags);
 extern "C" void* func_0041610C(void* dst, void* src, int n);
 
 
 
 /**
- * Empties mNames: destroys and frees every cBXString in it (cBXString__cBXString with flags 3).
+ * Empties mNames: deletes every cBXString in it.
  *
  * Pops from the back until the vector is empty; the trailing func_0041610C move and size adjustment are no-ops left
  * over from an inlined erase(begin, end).
@@ -1570,9 +1563,7 @@ void cFEStateNetMessenger::clearNames()
         if (mNames.mpStart == mNames.mpFinish) break;
         cBXString* nameStr = mNames.mpFinish[-1];
         mNames.mpFinish--;
-        if (nameStr) {
-            cBXString__cBXString(nameStr, 3);
-        }
+        delete nameStr;
     }
     cBXString** first = mNames.mpStart;
     cBXString** last = mNames.mpFinish;
@@ -2769,7 +2760,7 @@ cFEStateReadMessagePopup::cFEStateReadMessagePopup(cUIEngine* engine, cFEStateNe
 {
     // An unused 16-byte local is needed to reproduce the 0x50-byte frame.
     int frameFiller[4];
-    cBXString_cBXString2(((char*)&mszSender), name);
+    cBXString_cBXString2(&mszSender, name);
     mbResetScroll = 1;
     mHashName = 73;
     mScrollIndex = 0;
@@ -2788,7 +2779,6 @@ cFEStateReadMessagePopup::cFEStateReadMessagePopup(cUIEngine* engine, cFEStateNe
 //100%
 INCLUDE_ASM("fe/feasyncfile", _$_24cFEStateReadMessagePopup);
 #ifdef SKIP_ASM
-extern "C" void cBXString__cBXString(void* self, int flags);
 extern "C" void* func_0041610C(void* dst, void* src, int n);
 // PORT: unit declares cFEStateNet__cFEStateNet with one arg; the body takes (self, flags)
 extern "C" void cFEStateNet__cFEStateNet_dtor(void* self, int flags) __asm__("_$_11cFEStateNet");
@@ -2825,7 +2815,6 @@ cFEStateReadMessagePopup::~cFEStateReadMessagePopup()
     func_0041610C(first, last, (messages->mpFinish - last) * sizeof(cPrivateMessage*));
     mMessages.mpFinish -= last - first;
     Dealloc1A7848(messages->mpStart, mMessages.mpEndOfStorage - mMessages.mpStart);
-    cBXString__cBXString(((char*)&mszSender), 2);
 }
 #endif
 
@@ -2978,7 +2967,7 @@ void cFEStateReadMessagePopup::onWidgetEvent(cUIThing* pWidget, unsigned int msg
         mpParentState->onPopupEvent(this, cUIState::kONSCREENPOPUPPREV);
         break;
     case cUIState::kONNEXT:
-        this->openKeyboardWithAsciiLabel(0, mszSender, str_empty_d, 0, 0, 0x3F);
+        this->openKeyboardWithAsciiLabel(0, mszSender.Str, str_empty_d, 0, 0, 0x3F);
         mpKeyboard->meType = 0;
         cKeyboardPopup_setIncludeKey(mpKeyboard, 75, 1, 2);
         cKeyboardPopup_setIncludeQuickKeyRow(mpKeyboard, 1);
@@ -2997,7 +2986,7 @@ void cFEStateReadMessagePopup::onWidgetEvent(cUIThing* pWidget, unsigned int msg
         if (BuddyMan_mBuddyMan == 0) {
             LobbyMan_disconnect(LobbyMan_mLobbyMan);
         }
-        BuddyMan_sendMessage(BuddyMan_mBuddyMan, mszSender, mpKeyboard->mszEditString);
+        BuddyMan_sendMessage(BuddyMan_mBuddyMan, mszSender.Str, mpKeyboard->mszEditString);
         this->redrawConversation();
         break;
     default:
@@ -3201,13 +3190,13 @@ void cFEStateReadMessagePopup::collectSenderMessages()
 {
     for (int i = 0; i < BuddyMan_getNumMessages(GetSession_001A7F78()); i++) {
         cPrivateMessage* item = (cPrivateMessage*)BuddyMan_getMessage(GetSession_001A7F78(), i);
-        if (item != 0 && strcasecmp(item->mSender.Str, (const char*)mszSender) == 0) {
+        if (item != 0 && strcasecmp(item->mSender.Str, mszSender.Str) == 0) {
             addMessage(new (str_cPrivateMessage, 0x20000000, 0) cPrivateMessage(*item));
         }
     }
     for (int i = BuddyMan_getNumMessages(GetSession_001A7F78()) - 1; i >= 0; i--) {
         cPrivateMessage* item = (cPrivateMessage*)BuddyMan_getMessage(GetSession_001A7F78(), i);
-        if (item != 0 && strcasecmp(item->mSender.Str, (const char*)mszSender) == 0) {
+        if (item != 0 && strcasecmp(item->mSender.Str, mszSender.Str) == 0) {
             BuddyMan_removeMessageAt(GetSession_001A7F78(), i);
         }
     }
@@ -3270,7 +3259,7 @@ void cFEStateReadMessagePopup::redrawConversation()
     cUIText* text = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_TextFromX));
     if (text != 0 && Count1A81F0(this) != 0) {
         cPrivateMessage* msgEntry = mMessages.mpStart[0];
-        char* who = mszSender;
+        char* who = mszSender.Str;
         sprintf1_1A81F0(buf, Loc1A81F0(str_kT_POPUP242PlayerID), who, msgEntry->mDate.Str, str_empty_d);
         cUIText_setUnicodeString(text, buf);
         text->setVisible(1);
@@ -3417,6 +3406,7 @@ INCLUDE_ASM("fe/feasyncfile", _$_11cFEStateNet);
 extern "C" void tLobbyEventList_clear(void* self);
 extern "C" void cUIState__cUIState(void* self, int flags) __asm__("_$_8cUIState");
 void operator_delete(int*);
+extern "C" void cBXString__cBXString(void* self, int flags) __asm__("_$_9cBXString");
 
 struct cObj_1A85D0 {
     int pad;
@@ -4889,9 +4879,7 @@ void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __a
 // PORT: sprintf2 is a printf-style formatter; the unit declares it with four args
 extern "C" void sprintf2_1A9CC0(void* dst, const char* fmt, void* a, const char* b, const char* c) __asm__("sprintf2");
 extern "C" void* cBXString_cBXString1(void* self, void* other);
-extern "C" void cBXString__cBXString(void* self, int flags);
 int cBXString_find(cBXString* self, char ch, int len);
-extern "C" void cBXString_setAt(cBXString* self, int idx, char ch);
 extern "C" void cCommSystem_netConnDisconnect(void* self);
 extern "C" void BuddyMan_createInstance();
 extern "C" int BuddyMan_isLoggedIn(void* self);
@@ -4989,12 +4977,6 @@ extern char str_kT_POPUPCMNCheatDevice[];
 extern char str_kT_POPUP200Maintenance2[];
 extern char str_kT_POPUPCMNUnknownServerError[];
 
-
-struct sBXString1A9CC0 {
-    char* str;
-    sBXString1A9CC0() {}
-    sBXString1A9CC0(const sBXString1A9CC0& o);
-};
 
 // Popup message line: type 3 = string id.
 static inline void SetMsg_1A9CC0(char* vvmsg, char* id)
@@ -5328,23 +5310,22 @@ void cFEStateNet::buildErrorPopup(void** popup, void* owner, online_ErrorEvent* 
         break;
     case kLobbyErr_down: // 'down'
         {
-            sBXString1A9CC0 str;
+            cBXString str;
             cBXString_cBXString1(&str, (char*)data + 0xC);
             int pos;
-            while ((pos = cBXString_find((cBXString*)&str, '\n', 0)) != -1) {
+            while ((pos = str.find('\n', 0)) != -1) {
                 int next = pos + 1;
-                if (str.str[next] == '\n') {
-                    cBXString_setAt((cBXString*)&str, pos, '\r');
-                    cBXString_setAt((cBXString*)&str, next, '\r');
+                if (str.Str[next] == '\n') {
+                    str.setAt(pos, '\r');
+                    str.setAt(next, '\r');
                 } else {
-                    cBXString_setAt((cBXString*)&str, pos, ' ');
+                    str.setAt(pos, ' ');
                 }
             }
-            sub->mtMessage.pustr = (const unsigned short*)str.str;
+            sub->mtMessage.pustr = (const unsigned short*)str.Str;
             sub->mtMessage.eType = 2;
             sub->mtTitle.ui = GetHashValue32(str_kT_POPUP200Maintenance2);
             sub->mtTitle.eType = 3;
-            cBXString__cBXString(&str, 2);
         }
         break;
     case kLobbyErr_dnsf: // 'dnsf'
@@ -5909,9 +5890,7 @@ extern "C" int BuddyMan_hasChallengeFrom(void* self, const char* name);
 extern "C" int BuddyMan_hasMessageFrom(void* self, const char* a1);
 extern "C" int BuddyMan_isBuddyByName(void* self, const char* name);
 extern "C" int BuddyMan_isBlockedByName(void* self, const char* name);
-extern "C" void* cBXString_cBXString2(void* self, const char* str);
 extern "C" void* cBXString_operatorE(void* self, void* other);
-extern "C" void cBXString__cBXString(void* self, int flags);
 extern "C" void cPopupInfo_clearPopupConfirmation(cPopupInfo* self, int a1);
 extern "C" void cPopupInfo_setPopupConfirmation1(cPopupInfo* self, int a1, const unsigned short* a2, int a3);
 void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2);
@@ -5987,10 +5966,10 @@ void cFEStateNet::fillUserPopup(cScreenPopup* popup, const char* namePtr, int fi
     int n = 0;
     cPopupInfo* sub = (cPopupInfo*)(&popupData->info);
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-    char nameStr[4];
-    cBXString_cBXString2(nameStr, name);
-    cBXString_operatorE((char*)&lobbyMan->mOpponent, nameStr);
-    cBXString__cBXString(nameStr, 2);
+    {
+        cBXString nameStr(name);
+        cBXString_operatorE((char*)&lobbyMan->mOpponent, &nameStr);
+    }
     popupData->info.mtTitle.eType = 2;
     popupData->info.miLayerOffset = 3;
     popupData->info.mtTitle.psz = name;
@@ -6173,9 +6152,7 @@ extern void* cFEStateChallengePopup_cFEStateChallengePopup_BCD0(void* self, cUIE
         cFEStateNet* a2) __asm__("cFEStateChallengePopup_cFEStateChallengePopup");
 extern "C" void cUIStateStack_pushPopup(void* list, void* item);
 extern "C" void MEM_fill(void* dst, int c, int n);
-extern "C" void* cBXString_cBXString2(void* self, const char* str);
 extern "C" void* cBXString_operatorE(void* self, void* other);
-extern "C" void cBXString__cBXString(void* self, int flags);
 extern int cFEStateChallengePopup_raceSetup_v[2] __asm__("cFEStateChallengePopup_raceSetup");
 extern char str_cFEStateChallengeReceivedPopup[];
 extern char str_cFEStateChallengePopup[];
@@ -6220,10 +6197,10 @@ void cFEStateNet::challengePlayer(const char* playerName, void* popup, int event
         MEM_fill(((char*)&cBERules_mRules), 0, 0x20);
         LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
         cFEStateChallengePopup_raceSetup_v[1] = 4;
-        char opponentName[4];
-        cBXString_cBXString2(opponentName, playerName);
-        cBXString_operatorE((char*)&lobbyMan->mOpponent, opponentName);
-        cBXString__cBXString(opponentName, 2);
+        {
+            cBXString opponentName(playerName);
+            cBXString_operatorE((char*)&lobbyMan->mOpponent, &opponentName);
+        }
         cUIState* newPopup = (cUIState*)cFEStateChallengePopup_cFEStateChallengePopup_BCD0(
                 cMemMan_alloc(1776, str_cFEStateChallengePopup, 0x100, 0), mpEngine, this);
         if (fromPopup) {
@@ -6360,7 +6337,7 @@ extern char* cBXString_EmptyString;
 cFEUseExistingAccount::cFEUseExistingAccount(cUIEngine* pEngine) : cFEStateNet(pEngine, 0)
 {
     char* emptyStr = cBXString_EmptyString;
-    mszEmail = emptyStr;
+    mszEmail.Str = emptyStr;
     mHashName = 53;
     unk_6D0 = 0;
     mpTextForgotPassword = 0;
@@ -6371,7 +6348,6 @@ cFEUseExistingAccount::cFEUseExistingAccount(cUIEngine* pEngine) : cFEStateNet(p
 //100%
 INCLUDE_ASM("fe/feasyncfile", _$_21cFEUseExistingAccount);
 #ifdef SKIP_ASM
-extern "C" void cBXString__cBXString(void* self, int flags);
 // PORT: unit declares cFEStateNet__cFEStateNet with one arg; the body takes (self, flags)
 extern "C" void cFEStateNet__cFEStateNet_dtor(void* self, int flags) __asm__("_$_11cFEStateNet");
 
@@ -6381,7 +6357,6 @@ extern "C" void cFEStateNet__cFEStateNet_dtor(void* self, int flags) __asm__("_$
  */
 cFEUseExistingAccount::~cFEUseExistingAccount()
 {
-    cBXString__cBXString((char*)&mszEmail, 2);
 }
 #endif
 
@@ -6587,7 +6562,7 @@ extern char str_kT_BTNOK[];
  */
 bool cFEUseExistingAccount::checkEmailEntered()
 {
-    if (((cBXString*)&mszEmail)->getData()->DataLength == 0) {
+    if (mszEmail.getData()->DataLength == 0) {
         cScreenPopup* popup = (cScreenPopup*)this->createPopup();
         cPopupInfo* sub = &popup->info;
         popup->info.meType = 1;
@@ -6858,7 +6833,7 @@ void cFEUseExistingAccount::onEmailEntryPopupEvent(cScreenPopup* popup, int even
     if (event == cUIState::kONSCREENPOPUPOPTION0) {
         int three = 3;
         cFEStateNet_onPopupEvent(this, popup, cUIState::kONSCREENPOPUPOPTION0);
-        cBXString_operatorE1((char*)&mszEmail, popup->mszInputText.Str);
+        cBXString_operatorE1(&mszEmail, popup->mszInputText.Str);
         cScreenPopup* newPopup = (cScreenPopup*)this->createPopup();
         newPopup->info.meType = 0;
         newPopup->info.mtMessage.ui = GetHashValue32(str_kT_POPUP204RequestAccount);
@@ -7123,7 +7098,7 @@ int cFEUseExistingAccount::onNetEvent(int id, void* data)
             LobbyMan_requestLostPassword(LobbyMan_mLobbyMan, (LobbyMan_mLobbyMan->mUserName));
             break;
         case 3:
-            LobbyMan_requestLostAccount(LobbyMan_mLobbyMan, mszEmail);
+            LobbyMan_requestLostAccount(LobbyMan_mLobbyMan, mszEmail.Str);
             break;
         case 4:
             LobbyMan_authenticate(LobbyMan_mLobbyMan);
@@ -8927,7 +8902,6 @@ struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 void cUIText_setAsciiString(cUIText* self, const char* str);
 extern "C" void* cBXString_cBXString1(void* self, void* other);
-extern "C" void cBXString__cBXString(void* self, int flags);
 // PORT: usprintf is a varargs formatter (buf, fmt, ...); the unit declares a 3-arg view
 extern "C" void usprintf_1AFA60(char* buf, const char* fmt, ...) __asm__("usprintf");
 extern "C" void cUIText_setUnicodeString(cUIText* text, char* str);
@@ -9017,7 +8991,6 @@ extern "C" void showOpponentStats(cUIScreen* screen, online_FindPlayerEvent* msg
         usprintf_1AFA60(buf, str_pct_s_pct_d_b, name, st->mDisconnects);
         cUIText_setUnicodeString(uiText, buf);
     }
-    cBXString__cBXString(&nameStr, 2);
 }
 #endif
 
@@ -9072,7 +9045,7 @@ cFEStateChallengeReceivedPopup::cFEStateChallengeReceivedPopup(cUIEngine* pEngin
     const char* name)
     : cFEStateNet(pEngine, pParentState)
 {
-    cBXString_cBXString2((char*)&mszChallenger, name);
+    cBXString_cBXString2(&mszChallenger, name);
     mbAccepted = 0;
     mHashName = 0x40;
     cFEStateChallengePopup_raceSetup = 0;
@@ -9142,8 +9115,8 @@ void cFEStateChallengeReceivedPopup::onCreateScreen()
         BuddyMan_reconnect(BuddyMan_mBuddyMan);
     if (BuddyMan_mBuddyMan == 0)
         LobbyMan_disconnect((char*)LobbyMan_mLobbyMan);
-    char* name = (char*)&mszChallenger;
-    cChallenger* challenge = (cChallenger*)BuddyMan_getChallengeFrom(BuddyMan_mBuddyMan, mszChallenger);
+    cBXString* name = &mszChallenger;
+    cChallenger* challenge = (cChallenger*)BuddyMan_getChallengeFrom(BuddyMan_mBuddyMan, mszChallenger.Str);
     cBXString_operatorE(&LobbyMan_mLobbyMan->mOpponent, name);
     // the stats words 0x28..0x3B are a tLobbyStats (online/buddyman.h)
     LobbyMan_mLobbyMan->mOpponentStats = *(tLobbyStats*)&challenge->mRank;
@@ -9196,7 +9169,7 @@ void cFEStateChallengeReceivedPopup::publishPresence()
     if (BuddyMan_mBuddyMan == 0) {
         LobbyMan_disconnect(LobbyMan_mLobbyMan);
     }
-    BuddyMan_setPresence(BuddyMan_mBuddyMan, 1, 8, (int)mszChallenger, 0, 0);
+    BuddyMan_setPresence(BuddyMan_mBuddyMan, 1, 8, (int)mszChallenger.Str, 0, 0);
 }
 #endif
 
@@ -9535,7 +9508,7 @@ int cFEStateChallengeReceivedPopup::onNetEvent(int msgId, void* data)
         if (BuddyMan_mBuddyMan == 0) {
             LobbyMan_disconnect(LobbyMan_mLobbyMan);
         }
-        BuddyMan_declineChallenge(BuddyMan_mBuddyMan, mszChallenger);
+        BuddyMan_declineChallenge(BuddyMan_mBuddyMan, mszChallenger.Str);
         break;
     case 272:
         this->showWaitPlayerPopup();
@@ -10841,8 +10814,6 @@ struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 void cUIText_setAsciiString(cUIText* self, const char* str);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" void* cBXString_operatorE1(void* self, const char* str);
-extern "C" void cBXString__cBXString(void* self, int flags);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cFEStateNet_pushState(void* self, void* obj);
 extern "C" void cFEStateChatRoom_selectPlayerByName(cFEStateChatRoom* self, void* a1);
@@ -10863,12 +10834,6 @@ extern char str_cFEStateLobbyMenu[];
 extern char str_sp[];
 struct sName_001B2378 { char c[17]; };
 extern sName_001B2378 str_PlayerListItem00;
-
-struct sBXString_001B2378 {
-    char* p;
-    sBXString_001B2378() { p = cBXString_EmptyString_p; }
-    sBXString_001B2378(const sBXString_001B2378& o);
-};
 
 struct sCol_001B2378 {
     float r, g, b, a;
@@ -10921,7 +10886,8 @@ void cFEStateChatRoom::refreshPlayerList(int reselect)
         miMenuScroll[0] = 0;
     }
     sName_001B2378 name = str_PlayerListItem00;
-    sBXString_001B2378 rowText;
+    cBXString rowText;
+    rowText.Str = cBXString_EmptyString_p;
     int flag = 0;
     for (int i = 5; i >= 0; i--) {
         int idx = miMenuScroll[0] + i;
@@ -10929,7 +10895,7 @@ void cFEStateChatRoom::refreshPlayerList(int reselect)
         cFEVObj_001B2378* rowItem = (cFEVObj_001B2378*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(name.c));
         rowItem->setColour(sCol_001B2378(1.0f, 0.0f, 0.0f, 0.0f));
         if (idx < n) {
-            cBXString_operatorE1(&rowText, LobbyMan_getUserName_p(LobbyMan_mLobbyMan, idx, &flag));
+            rowText = LobbyMan_getUserName_p(LobbyMan_mLobbyMan, idx, &flag);
             if (flag != 0) {
                 char buf[256];
                 buildRoomDisplayName(LobbyMan_getRoomName_s(LobbyMan_mLobbyMan), buf);
@@ -10942,16 +10908,15 @@ void cFEStateChatRoom::refreshPlayerList(int reselect)
                 cUIText_setUnicodeString(mpTextRoomName, buf);
             }
         } else {
-            cBXString_operatorE1(&rowText, str_sp);
+            rowText = str_sp;
         }
-        cUIText_setAsciiString((cUIText*)rowItem, rowText.p);
+        cUIText_setAsciiString((cUIText*)rowItem, rowText.Str);
         ((cUIThing*)rowItem)->mMiscData = idx;
     }
     if (reselect != 0) {
         selectPlayerByName(mszPlayerName);
     }
     updateQualityIcons();
-    cBXString__cBXString(&rowText, 2);
 }
 #endif
 
@@ -11040,7 +11005,6 @@ struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 void cUIText_setAsciiString(cUIText* self, const char* str);
 extern "C" void* cBXString_cBXString2(void* self, const char* str);
-extern "C" void cBXString__cBXString(void* self, int flags);
 extern "C" char* strcpy(char* dst, const char* src);
 extern "C" int LobbyMan_getNumUsers(void* self);
 extern "C" void LobbyMan_getUserInfo(void* self, int idx, void* info);
@@ -11100,7 +11064,6 @@ void cFEStateChatRoom::showSelectedPlayer(int idx)
     cBXString_cBXString2(&playerName, LobbyMan_getUserName_p(LobbyMan_mLobbyMan, idx, &flag));
     strcpy(mszPlayerName, playerName.Str);
     if (mpScreen == 0) {
-        cBXString__cBXString(&playerName, 2);
         return;
     }
     int valid = 0;
@@ -11180,7 +11143,6 @@ void cFEStateChatRoom::showSelectedPlayer(int idx)
             cUIText_setAsciiString(uiText, str_empty_d);
         }
     }
-    cBXString__cBXString(&playerName, 2);
 }
 #endif
 
@@ -11193,7 +11155,6 @@ extern "C" void trimAndRestoreTextScroll(cUITextScroll* list, int keep, unsigned
 extern "C" void cUITextScroll_addAsciiString(cUITextScroll* text, char* str);
 extern char str_colon_sp[];
 extern "C" void* cBXString_cBXString1(void* self, void* other);
-extern "C" void cBXString__cBXString(void* self, int flags);
 struct cBXString;
 extern "C" void* cBXString_Concat(void* self, const char* str);
 extern "C" cBXString* cBXString_operatorPlusE1(cBXString* self, char** other);
@@ -11230,7 +11191,6 @@ void cFEStateChatRoom::addChatLine(void* infov)
     cBXString_operatorPlusE1((cBXString*)&text, (char**)(info + 0xC));
     cUITextScroll_addAsciiString(mpTextScrollChat, text.Str);
     trimAndRestoreTextScroll(mpTextScrollChat, 0x40, 6, lineCount, pos, lineOffset, first, 1);
-    cBXString__cBXString(&text, 2);
 }
 #endif
 
@@ -15805,9 +15765,9 @@ cFEStateCreateStep1::cFEStateCreateStep1(cUIEngine* pEngine, int bNewAccount) : 
 {
     char* emptyStr = cBXString_EmptyString;
     mpStaticContinue = 0;
-    mszSavedPassword = emptyStr;
-    mszSavedConfirm = emptyStr;
-    mszSavedMail = emptyStr;
+    mszSavedPassword.Str = emptyStr;
+    mszSavedConfirm.Str = emptyStr;
+    mszSavedMail.Str = emptyStr;
     if (bNewAccount != 0) {
         mHashName = 77;
     } else {
@@ -16948,16 +16908,16 @@ extern "C" void cBXString_Reset(void* self);
 void cFEStateCreateStep1::saveAccountFields()
 {
     if (mbEditAccount == 0) {
-        cBXString_operatorE((char*)&mszSavedPassword, &mpAccount->mPassword);
-        cBXString_operatorE((char*)&mszSavedConfirm, &mpAccount->mConfirmPassword);
-        cBXString_operatorE((char*)&mszSavedMail, &mpAccount->mMail);
+        cBXString_operatorE(&mszSavedPassword, &mpAccount->mPassword);
+        cBXString_operatorE(&mszSavedConfirm, &mpAccount->mConfirmPassword);
+        cBXString_operatorE(&mszSavedMail, &mpAccount->mMail);
         tLobbyAccount* account = mpAccount;
         miSavedSpam[0] = account->mSpam[0];
         miSavedSpam[1] = account->mSpam[1];
     } else {
-        cBXString_Reset((char*)&mszSavedPassword);
-        cBXString_Reset((char*)&mszSavedConfirm);
-        cBXString_Reset((char*)&mszSavedMail);
+        cBXString_Reset(&mszSavedPassword);
+        cBXString_Reset(&mszSavedConfirm);
+        cBXString_Reset(&mszSavedMail);
     }
     mpAccount->mChangeMail = 0;
     mpAccount->mChangePassword = 0;
@@ -16979,9 +16939,9 @@ extern "C" void* cBXString_operatorE(void* self, void* other);
  */
 void cFEStateCreateStep1::restoreAccountFields()
 {
-    cBXString_operatorE(&mpAccount->mPassword, (char*)&mszSavedPassword);
-    cBXString_operatorE(&mpAccount->mConfirmPassword, (char*)&mszSavedConfirm);
-    cBXString_operatorE(&mpAccount->mMail, (char*)&mszSavedMail);
+    cBXString_operatorE(&mpAccount->mPassword, &mszSavedPassword);
+    cBXString_operatorE(&mpAccount->mConfirmPassword, &mszSavedConfirm);
+    cBXString_operatorE(&mpAccount->mMail, &mszSavedMail);
     mpAccount->mSpam[0] = miSavedSpam[0];
     mpAccount->mSpam[1] = miSavedSpam[1];
 }
@@ -17043,10 +17003,10 @@ extern "C" int strcmp(const char* a, const char* b);
  */
 void cFEStateCreateStep1::markChangedFields()
 {
-    if (strcmp(mpAccount->mPassword, mszSavedPassword) != 0) {
+    if (strcmp(mpAccount->mPassword, mszSavedPassword.Str) != 0) {
         mpAccount->mChangePassword = 1;
     }
-    if (strcmp(mpAccount->mMail, mszSavedMail) != 0) {
+    if (strcmp(mpAccount->mMail, mszSavedMail.Str) != 0) {
         mpAccount->mChangeMail = 1;
     }
     tLobbyAccount* account = mpAccount;
@@ -18992,7 +18952,7 @@ extern char* cBXString_EmptyString;
  */
 cFEStateLobbyMenu::cFEStateLobbyMenu(cUIEngine* pEngine) : cFEStateNet(pEngine, 0)
 {
-    mszRoomName = mszChannelName = cBXString_EmptyString;
+    mszRoomName.Str = mszChannelName.Str = cBXString_EmptyString;
     mHashName = 0x3C;
     miFirstPlayer = 0;
     mpMenuPlayers = 0;
@@ -19382,7 +19342,7 @@ void cFEStateLobbyMenu::handleKeyboardText()
 {
     cKeyboardPopup* keyboard = mpKeyboard;
     if (keyboard->miMiscData == 8) {
-        joinRoomByName(mszRoomName, keyboard->mszEditString);
+        joinRoomByName(mszRoomName.Str, keyboard->mszEditString);
     }
 }
 #endif
@@ -19432,7 +19392,7 @@ void cFEStateLobbyMenu::joinRoomById(int roomId, const char* str)
         mbRoomHasPassword = 1;
         LobbyMan_joinRoomAt(LobbyMan_mLobbyMan, roomId, str);
     }
-    char* roomName = ((char*)&mszRoomName);
+    cBXString* roomName = &mszRoomName;
     cBXString_operatorE1(roomName, LobbyMan_getRoomNameAt(LobbyMan_mLobbyMan, roomId));
 }
 #endif
@@ -19474,7 +19434,7 @@ void cFEStateLobbyMenu::joinRoomByName(const char* roomName, void* password)
         mbRoomHasPassword = 1;
         LobbyMan_joinRoom(LobbyMan_mLobbyMan, roomName, (const char*)password);
     }
-    cBXString_operatorE1(((char*)&mszRoomName), roomName);
+    cBXString_operatorE1(&mszRoomName, roomName);
 }
 #endif
 
@@ -19675,7 +19635,7 @@ void cFEStateLobbyMenu::handleJoinRoomError(void* msgPtr)
     case kLobbyErr_pass:
         if (mbRoomHasPassword == 0) {
             char* buf = (char*)&mustrPopupText;
-            char* name = mszRoomName;
+            char* name = mszRoomName.Str;
             cFELocale* obj = SSXApp->FELocale;
             sVEntry<int(void*, int)>* vt = (sVEntry<int(void*, int)>*)VPTR_OF(cUILocaleInterface, obj);
             sprintf1(buf, vt[4].fn(vthis(obj, vt[4]), GetHashValue32(str_kT_POPUP231RoomPassword)), name);
@@ -19880,7 +19840,7 @@ void cFEStateLobbyMenu::onCreateRoomPopupEvent(cFEStateNetCreateRoomPopup* popup
 {
     if (event == cUIState::kONSCREENPOPUPOPTION0) {
         cFEStateNet_onPopupEvent(this, popup, event);
-        createRoom(popup->mszRoomName, popup->mszChannelName, popup->mszPassword);
+        createRoom(popup->mszRoomName.Str, popup->mszChannelName.Str, popup->mszPassword.Str);
     } else {
         cFEStateNet_onPopupEvent(this, popup, event);
     }
@@ -20081,12 +20041,6 @@ extern "C" void cFEStateLobbyMenu_restoreChannelSelections(sFELists1BE038* self)
 INCLUDE_ASM("fe/feasyncfile", cFEStateLobbyMenu_rebuildChannelLists);
 #ifdef SKIP_ASM
 int GetHashValue32(char* str);
-struct cBXString;
-extern "C" void* cBXString_operatorE1(void* self, const char* str);
-extern "C" void* cBXString_cBXString5(void* self, void* src, int len);
-extern "C" void* cBXString_operatorE(void* self, void* other);
-extern "C" void cBXString__cBXString(void* self, int flags);
-int cBXString_find(cBXString* self, char ch, int len);
 extern "C" unsigned char cUIListBox_addEntryByAsciiString(void* self, const char* text, int data);
 // PORT: the data argument is an unsigned/handle value here (-1 as 0xFFFFFFFF)
 extern "C" int cUIListBox_addEntryByStringID_u(void* box, int id, unsigned int a2) __asm__("cUIListBox_addEntryByStringID");
@@ -20094,7 +20048,6 @@ struct sFELists1BE038;
 extern "C" int LobbyMan_getnumrooms(void* self);
 extern "C" const char* LobbyMan_getRoomNameAt(void* self, int a1);
 extern "C" int LobbyMan_isRoomLocked(void* self, int idx);
-extern "C" void cBXString_right(void* ret, void* src, int n);
 extern "C" void cUIListBox_deleteAllEntries(void* self);
 extern "C" int strcmp(const char* a, const char* b);
 extern char* cBXString_EmptyString_p __asm__("cBXString_EmptyString");
@@ -20103,18 +20056,6 @@ extern const char* cFEStateLobbyMenu_advancedChannelName;
 extern const char* cFEStateLobbyMenu_intermediateChannelName;
 extern const char* cFEStateLobbyMenu_beginnerChannelName;
 extern char str_kT_231NoAvailableRooms[];
-
-struct sBXStr_001BE0A8 {
-    char* p;
-    sBXStr_001BE0A8() { p = cBXString_EmptyString_p; }
-    sBXStr_001BE0A8(const sBXStr_001BE0A8& o);
-};
-
-struct sBXTmp_001BE0A8 {
-    char* p;
-    sBXTmp_001BE0A8(const sBXTmp_001BE0A8& o);
-    sBXTmp_001BE0A8(int) {}
-};
 
 /**
  * Rebuilds the four channel room lists from LobbyMan's room list.
@@ -20133,44 +20074,45 @@ void cFEStateLobbyMenu::rebuildChannelLists()
     LobbyMan* mgr = LobbyMan_mLobbyMan;
     cUIThing** lists = (cUIThing**)(&mpChannelList[0]);
     int n = LobbyMan_getnumrooms(mgr);
-    sBXStr_001BE0A8 name;
-    sBXStr_001BE0A8 base;
-    sBXStr_001BE0A8 ext;
+    cBXString name;
+    name.Str = cBXString_EmptyString_p;
+    cBXString base;
+    base.Str = cBXString_EmptyString_p;
+    cBXString ext;
+    ext.Str = cBXString_EmptyString_p;
     int counts[4];
     for (int k = 0; k < 4; k++) {
         cUIListBox_deleteAllEntries(lists[k]);
     }
     for (int i = 0; i < n; i++) {
-        cBXString_operatorE1(&name, LobbyMan_getRoomNameAt(mgr, i));
-        int dot = cBXString_find((cBXString*)&name, '.', 0);
+        name = LobbyMan_getRoomNameAt(mgr, i);
+        int dot = name.find('.', 0);
         {
-            sBXTmp_001BE0A8 part(0);
-            cBXString_cBXString5(&part, &name, dot);
-            cBXString_operatorE(&base, &part);
-            cBXString__cBXString(&part, 2);
+            cBXString part;
+            part.cBXString5(&name, dot);
+            base = part;
         }
         {
-            sBXTmp_001BE0A8 part(0);
-            int len = ((cBXString*)&name)->getData()->DataLength - 1;
-            cBXString_right(&part, &name, len - dot);
-            cBXString_operatorE(&ext, &part);
-            cBXString__cBXString(&part, 2);
+            cBXString part;
+            int len = name.getData()->DataLength - 1;
+            part.right(&name, len - dot);
+            ext = part;
         }
         cUIThing* list;
         int type;
-        if (strcmp(base.p, cFEStateLobbyMenu_beginnerChannelName) == 0) {
+        if (strcmp(base.Str, cFEStateLobbyMenu_beginnerChannelName) == 0) {
             type = 0;
             list = (cUIThing*)mpChannelList[0];
             counts[0]++;
-        } else if (strcmp(base.p, cFEStateLobbyMenu_intermediateChannelName) == 0) {
+        } else if (strcmp(base.Str, cFEStateLobbyMenu_intermediateChannelName) == 0) {
             type = 1;
             list = (cUIThing*)mpChannelList[1];
             counts[1]++;
-        } else if (strcmp(base.p, cFEStateLobbyMenu_advancedChannelName) == 0) {
+        } else if (strcmp(base.Str, cFEStateLobbyMenu_advancedChannelName) == 0) {
             type = 2;
             list = (cUIThing*)mpChannelList[2];
             counts[2]++;
-        } else if (strcmp(base.p, cFEStateLobbyMenu_eliteChannelName) == 0) {
+        } else if (strcmp(base.Str, cFEStateLobbyMenu_eliteChannelName) == 0) {
             type = 3;
             list = (cUIThing*)mpChannelList[3];
             counts[3]++;
@@ -20181,7 +20123,7 @@ void cFEStateLobbyMenu::rebuildChannelLists()
             int on = LobbyMan_isRoomLocked(LobbyMan_mLobbyMan, i);
             ((cUIThing*)mpChannelLock[type])->setVisible(on);
         }
-        cUIListBox_addEntryByAsciiString(list, ext.p, i);
+        cUIListBox_addEntryByAsciiString(list, ext.Str, i);
         list->setStatic(0);
     }
     for (int k = 0; k < 4; k++) {
@@ -20191,9 +20133,6 @@ void cFEStateLobbyMenu::rebuildChannelLists()
         }
     }
     cFEStateLobbyMenu_restoreChannelSelections((sFELists1BE038*)this);
-    cBXString__cBXString(&ext, 2);
-    cBXString__cBXString(&base, 2);
-    cBXString__cBXString(&name, 2);
 }
 #endif
 
@@ -20390,9 +20329,9 @@ cFEStateNetCreateRoomPopup::cFEStateNetCreateRoomPopup(cUIEngine* pEngine, cFESt
     : cFEStateNet(pEngine, pParentState)
 {
     char* emptyStr = cBXString_EmptyString;
-    mszRoomName = emptyStr;
-    mszChannelName = emptyStr;
-    mszPassword = emptyStr;
+    mszRoomName.Str = emptyStr;
+    mszChannelName.Str = emptyStr;
+    mszPassword.Str = emptyStr;
     mHashName = 71;
 }
 #endif
@@ -20471,7 +20410,7 @@ void cFEStateNetCreateRoomPopup::onWidgetCreate(cUIThing* pWidget)
         cUIListBox_addEntryByStringID(text, GetHashValue32(str_kT_POPUP232Advanced), 1);
         cUIListBox_addEntryByStringID(text, GetHashValue32(str_kT_POPUP232Elite), 0);
         cUIListBox_addEntryByStringID(text, GetHashValue32(str_kT_POPUP232Voice), 3);
-        cBXString_operatorE1((char*)&mszChannelName, cFEStateLobbyMenu_beginnerChannelName);
+        cBXString_operatorE1(&mszChannelName, cFEStateLobbyMenu_beginnerChannelName);
         mpLBChannelName = (cUIListBox*)text;
     } else if (id == GetHashValue32(str_EnterRoomName)) {
         cUIText_setAsciiString(text, str_empty_d);
@@ -20545,12 +20484,12 @@ void cFEStateNetCreateRoomPopup::onWidgetEvent(cUIThing* pWidget, unsigned int m
         switch (obj->mMiscData) {
         case 1:
             this->openKeyboardWithLabelID(mpTextRoomName, GetHashValue32(str_kT_POPUP231NewRoom),
-                    mszRoomName, 0, 1, 8);
+                    mszRoomName.Str, 0, 1, 8);
             cKeyboardPopup_setIncludeKey(mpKeyboard, 53, 0, 2);
             break;
         case 2:
             this->openKeyboardWithLabelID(mpTextPassword, GetHashValue32(str_kT_POPUP231AddPassword),
-                    mszPassword, 0, 2, 8);
+                    mszPassword.Str, 0, 2, 8);
             cKeyboardPopup_setIncludeKey(mpKeyboard, 53, 0, 2);
             break;
         case 3:
@@ -20567,16 +20506,16 @@ void cFEStateNetCreateRoomPopup::onWidgetEvent(cUIThing* pWidget, unsigned int m
         if (obj == mpLBChannelName) {
             switch (cUIListBox_getCurrentEntryData(obj)) {
             case 0:
-                cBXString_operatorE1((char*)&mszChannelName, cFEStateLobbyMenu_eliteChannelName);
+                cBXString_operatorE1(&mszChannelName, cFEStateLobbyMenu_eliteChannelName);
                 break;
             case 1:
-                cBXString_operatorE1((char*)&mszChannelName, cFEStateLobbyMenu_advancedChannelName);
+                cBXString_operatorE1(&mszChannelName, cFEStateLobbyMenu_advancedChannelName);
                 break;
             case 2:
-                cBXString_operatorE1((char*)&mszChannelName, cFEStateLobbyMenu_beginnerChannelName);
+                cBXString_operatorE1(&mszChannelName, cFEStateLobbyMenu_beginnerChannelName);
                 break;
             case 3:
-                cBXString_operatorE1((char*)&mszChannelName, cFEStateLobbyMenu_intermediateChannelName);
+                cBXString_operatorE1(&mszChannelName, cFEStateLobbyMenu_intermediateChannelName);
                 break;
             }
         }
@@ -20585,12 +20524,12 @@ void cFEStateNetCreateRoomPopup::onWidgetEvent(cUIThing* pWidget, unsigned int m
         cKeyboardPopup* keyboard = mpKeyboard;
         switch (keyboard->miMiscData) {
         case 1:
-            cBXString_operatorE1((char*)&mszRoomName, keyboard->mszEditString);
-            cUIText_setAsciiString(mpTextRoomName, (const char*)mszRoomName);
+            cBXString_operatorE1(&mszRoomName, keyboard->mszEditString);
+            cUIText_setAsciiString(mpTextRoomName, mszRoomName.Str);
             break;
         case 2:
-            cBXString_operatorE1((char*)&mszPassword, keyboard->mszEditString);
-            cUIText_setAsciiString(mpTextPassword, (const char*)mszPassword);
+            cBXString_operatorE1(&mszPassword, keyboard->mszEditString);
+            cUIText_setAsciiString(mpTextPassword, mszPassword.Str);
             break;
         }
     }
@@ -20621,7 +20560,7 @@ extern char str_kT_BTNOK[];
  */
 bool cFEStateNetCreateRoomPopup::checkRoomName()
 {
-    if (strlen((const char*)mszRoomName) == 0) {
+    if (strlen(mszRoomName.Str) == 0) {
         int three = 3;
         cScreenPopup* popup = (cScreenPopup*)this->createPopup();
         cPopupInfo* sub = &popup->info;
@@ -23174,7 +23113,6 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 int cBEOptionInterface_getDefaultQuickKeyMessageHashValue(void* self, int i);
 extern "C" void* cBXString_cBXString2(void* self, const char* str);
-extern "C" void cBXString__cBXString(void* self, int flags);
 extern "C" void* cBXString_Concat(void* self, const char* str);
 extern "C" char* cBEOptionInterface_getQuickKeyMessage(void* self, int i);
 extern "C" void USTR_strcpyW(char* dst, void* src);
@@ -23213,7 +23151,6 @@ void cFEStateNetQuickMessages::showMessageRow(int idx)
         cBXString_Concat(&label, msg);
     }
     setFittedText((cUIText*)((void*)mpMessage[idx]), label.Str);
-    cBXString__cBXString(&label, 2);
 }
 #endif
 
@@ -25041,7 +24978,6 @@ struct cUIText;
 struct cBXString;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern "C" void* cBXString_cBXString1(void* self, void* other);
-extern "C" void cBXString__cBXString(void* self, int flags);
 int cBXString_find(cBXString* self, char ch, int len);
 extern "C" void cBXString_setAt(cBXString* self, int idx, char ch);
 extern "C" void cUITextScroll_addAsciiString(cUITextScroll* text, char* str);
@@ -25078,7 +25014,6 @@ int cFEStateNetNews::onNetEvent(int msg, void* data)
                 }
             }
             cUITextScroll_addAsciiString(text, newsStr.Str);
-            cBXString__cBXString(&newsStr, 2);
             return 0;
         }
     } else {

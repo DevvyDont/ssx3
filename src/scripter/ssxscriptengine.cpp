@@ -473,17 +473,6 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" tBELocationDB* cBENewRaceInterface_getLocation(void* iface);
 
-// A local cBXString with the members this function uses, bound to the game's (unmangled) symbols.
-// PORT: asm labels are not accepted on destructors, so the dtor forwards to the out-of-line one (in-charge flag 2).
-extern "C" void cBXString_dtor_local(cBXString* self, int flags) __asm__("cBXString__cBXString");
-
-struct cBXStringLocal : cBXString {
-    cBXStringLocal(const char* s) __asm__("cBXString_cBXString2");
-    ~cBXStringLocal() { cBXString_dtor_local(this, 2); }
-    cBXStringLocal& operator=(const cBXStringLocal& s) __asm__("cBXString_operatorE");
-};
-cBXStringLocal operator+(const char* a, const cBXStringLocal& b) __asm__("cBXString_operatorPlus2");
-cBXStringLocal operator+(const cBXStringLocal& a, const char* b) __asm__("cBXString_operatorPlus1");
 extern "C" void* ASYNCFILE_load_8B98(const char* name, int flags) __asm__("ASYNCFILE_load");
 extern "C" void cSSXScriptEngine_AsyncLoadScriptBank(cSSXScriptEngine* self, int slot, const char* name, int flags, int key, int a, int b);
 extern const char str_data_scripts_scdat_big_data_scripts_scfi[];
@@ -500,8 +489,8 @@ extern const char str_big_c[];
 // Loads the current profile's script file (counting it if found), then queues the profile's second script.
 void cSSXScriptEngine::AsyncLoadTrack()
 {
-    cBXStringLocal name(cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cBE_getBE(), 0))->fileName);
-    cBXStringLocal path = str_data_scripts_scdat_big_data_scripts_scfi + name + str_dat;
+    cBXString name(cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cBE_getBE(), 0))->fileName);
+    cBXString path = str_data_scripts_scdat_big_data_scripts_scfi + name + str_dat;
     void* handle = ASYNCFILE_load_8B98(path.Str, 0);
     mFilterTableAsyncHandle = handle;
     if (handle != 0) {

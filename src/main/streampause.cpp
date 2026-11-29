@@ -3,6 +3,7 @@
 #include "bx/appman.h"
 #include "main/game.h"
 #include "main/streampause.h"
+#include "bx/bxstring.h"
 
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern const char str_GenericStreamPause[];
@@ -125,13 +126,7 @@ struct sSlot_2EB8 {
 
 extern "C" void* cSSXApp_cSSXApp(void* self);
 void cRandom_init(void* self);
-extern "C" void cBXString__cBXString(void* self, int flags);
 void cAppMan__cAppMan(void* self, int flags);
-
-struct sStr_2EB8 {
-    char* p;
-    ~sStr_2EB8() { cBXString__cBXString(this, 2); }
-};
 
 struct sAppMan_2EB8 {
     char pad[0xC4];
@@ -139,9 +134,9 @@ struct sAppMan_2EB8 {
 };
 
 struct sSSXApp_2EB8 : sAppMan_2EB8 {
-    sStr_2EB8 s0;
-    sStr_2EB8 s1;
-    sStr_2EB8 s2;
+    cBXString s0;
+    cBXString s1;
+    cBXString s2;
 };
 
 extern char D_004C90A8[], D_004C90B8[], D_004C90C8[], D_004C90D8[], D_004C90E8[], D_004C90F8[], D_004C9108[], D_004C9118[], D_004C9128[], D_004C9138[], D_004C9148[], D_004C9158[], D_004C9168[], D_004C9178[], D_004C9188[], D_004C9198[], D_004C91A8[], D_004C91B8[], D_004C91C8[], D_004C91D8[], D_004C91E8[], D_004C91F8[], D_004C9208[], D_004C9218[], D_004C9228[], D_004C9238[], D_004C9248[], D_004C9258[], D_004C9268[], D_004C9278[], D_004C9288[], D_004C9298[], D_004C92A8[], D_004C92B8[], D_004C92C8[], D_004C92D8[], D_004C92E8[], D_004C92F8[], D_004C9308[], D_004C9318[], D_004C9328[], D_004C9338[], D_004C9348[], D_004C9358[], D_004C9368[], D_004C9378[], D_004C9388[], D_004C9398[], D_004C93A8[], D_004C93B8[], D_004C93C8[], D_004C93D8[], D_004C93E8[], D_004C93F8[], D_004C9408[], D_004C9418[];

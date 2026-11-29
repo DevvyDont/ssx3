@@ -9,6 +9,7 @@
 #include "world/worldrecords.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
+#include "bx/bxstring.h"
 
 //100%
 INCLUDE_ASM("world/wscriptcache", cWScriptCache_init);
@@ -106,11 +107,11 @@ INCLUDE_ASM("world/wscriptcache", cWScriptCache_load);
  * No C caller in the source.
  *
  * @param index  the section id
- * @param fileNum  the file name passed on to cWScriptCacheEntry_load
+ * @param fileName  the file name passed on to cWScriptCacheEntry_load
  */
-void cWScriptCache::load(int index, int fileNum)
+void cWScriptCache::load(int index, const cBXString& fileName)
 {
-    mpCache[index].load(fileNum);
+    mpCache[index].load(fileName);
 }
 #endif
 
@@ -249,11 +250,7 @@ extern "C" void cWScriptCacheEntry_update_impl(void *self_) {
 INCLUDE_ASM("world/wscriptcache", cWScriptCacheEntry_load);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-struct sBXStr_CBB8 { char *p; int pad[3]; sBXStr_CBB8() {} };
-extern "C" void cBXString_operatorPlus2_CBB8(sBXStr_CBB8*, const char*, int) __asm__("cBXString_operatorPlus2");
-extern "C" void cBXString_operatorPlus1_CBB8(sBXStr_CBB8*, sBXStr_CBB8*, const char*) __asm__("cBXString_operatorPlus1");
 extern "C" int ASYNCFILE_load_CBB8(const char*, int) __asm__("ASYNCFILE_load");
-extern "C" void cBXString_dt_CBB8(sBXStr_CBB8*, int) __asm__("cBXString__cBXString");
 extern char str_bar_e[];
 extern char str_ssf[];
 /**
@@ -264,16 +261,10 @@ extern char str_ssf[];
  *
  * @param fileName  the file name (a cBXString)
  */
-void cWScriptCacheEntry::load(int fileName)
+void cWScriptCacheEntry::load(const cBXString& fileName)
 {
-    sBXStr_CBB8 fullPath;
-    sBXStr_CBB8 prefixed;
     mStreamed = 0;
-    cBXString_operatorPlus2_CBB8(&prefixed, str_bar_e, fileName);
-    cBXString_operatorPlus1_CBB8(&fullPath, &prefixed, str_ssf);
-    mAsyncHandle = ASYNCFILE_load_CBB8(fullPath.p, 0x100);
-    cBXString_dt_CBB8(&fullPath, 2);
-    cBXString_dt_CBB8(&prefixed, 2);
+    mAsyncHandle = ASYNCFILE_load_CBB8((str_bar_e + fileName + str_ssf).Str, 0x100);
     int n = mAsyncHandle;
     mState = n <= 0 ? 2 : 1;
 }

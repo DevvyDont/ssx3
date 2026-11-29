@@ -450,7 +450,7 @@ cDebugLobbyScreen::cDebugLobbyScreen()
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen__cDebugLobbyScreen);
 #ifdef SKIP_ASM
-extern "C" void cBXString__cBXString(void* self, int flags);
+extern "C" void cBXString__cBXString(void* self, int flags) __asm__("_$_9cBXString");
 extern "C" void cMenuItem__cMenuItem(void* self, int flags) __asm__("_$_9cMenuItem");
 extern "C" void cMenu__cMenu(void* self, int flags) __asm__("_$_5cMenu");
 extern "C" void PersonaMenu__PersonaMenu(void* self, int flags);
@@ -1465,17 +1465,9 @@ extern "C" void cFont_righttextf(void* self, float x, float y, const char* fmt, 
 extern "C" void cFont_centertextf(void* self, float x, float y, const char* fmt, ...);
 extern "C" void cMenuSys_render(void* self);
 extern "C" void cCommSystem_netConnLocalAddr(void* comm, int* out);
-extern "C" void cBXString__cBXString(void* self, int flags);
 
-
-// Returned by value through a hidden pointer and destroyed at the end of the
-// full expression, so it shares its stack slot with the colour temporaries.
-struct sBXStr17E5C8 {
-    char* p;
-    sBXStr17E5C8(const sBXStr17E5C8&);
-    ~sBXStr17E5C8() { cBXString__cBXString(this, 2); }
-};
-sBXStr17E5C8 getStr17E5C8(void* self, unsigned int tag) __asm__("LobbyMan_getErrorText");
+// The error text (LobbyMan::getErrorText) is returned by value through a hidden pointer and destroyed at the end of
+// the full expression, so it shares its stack slot with the colour temporaries.
 
 static inline void scale17E5C8(cFont* f, float s)
 {
@@ -1580,7 +1572,7 @@ void cDebugLobbyScreen::draw()
         cFont_centertext(font, 320.0f, 100.0f, str_Error_Connecting);
         scale17E5C8(font, 0.8f);
         (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.9f, 0.9f);
-        cFont_centertext(font, 320.0f, 150.0f, getStr17E5C8(LobbyMan_mLobbyMan, mErrorCode).p);
+        cFont_centertext(font, 320.0f, 150.0f, LobbyMan_mLobbyMan->getErrorText(mErrorCode).Str);
         break;
     }
     case 19: {
@@ -1589,7 +1581,7 @@ void cDebugLobbyScreen::draw()
         cFont_centertext(font, 320.0f, 100.0f, str_Disconnected_from_server);
         scale17E5C8(font, 0.8f);
         (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.9f, 0.9f);
-        cFont_centertext(font, 320.0f, 150.0f, getStr17E5C8(LobbyMan_mLobbyMan, mErrorCode).p);
+        cFont_centertext(font, 320.0f, 150.0f, LobbyMan_mLobbyMan->getErrorText(mErrorCode).Str);
         break;
     }
     case 20: {
@@ -1598,7 +1590,7 @@ void cDebugLobbyScreen::draw()
         cFont_centertext(font, 320.0f, 100.0f, str_Error_Creating_Account);
         scale17E5C8(font, 0.8f);
         (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.9f, 0.9f);
-        cFont_centertext(font, 320.0f, 150.0f, getStr17E5C8(LobbyMan_mLobbyMan, mErrorCode).p);
+        cFont_centertext(font, 320.0f, 150.0f, LobbyMan_mLobbyMan->getErrorText(mErrorCode).Str);
         break;
     }
     case 22: {
@@ -1607,7 +1599,7 @@ void cDebugLobbyScreen::draw()
         cFont_centertext(font, 320.0f, 100.0f, str_Persona_Error);
         scale17E5C8(font, 0.8f);
         (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.9f, 0.9f);
-        cFont_centertext(font, 320.0f, 150.0f, getStr17E5C8(LobbyMan_mLobbyMan, mErrorCode).p);
+        cFont_centertext(font, 320.0f, 150.0f, LobbyMan_mLobbyMan->getErrorText(mErrorCode).Str);
         break;
     }
     case 21: {
@@ -1616,7 +1608,7 @@ void cDebugLobbyScreen::draw()
         cFont_centertext(font, 320.0f, 100.0f, str_Error_Authenticating_Account);
         scale17E5C8(font, 0.8f);
         (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.9f, 0.9f);
-        cFont_centertext(font, 320.0f, 150.0f, getStr17E5C8(LobbyMan_mLobbyMan, mErrorCode).p);
+        cFont_centertext(font, 320.0f, 150.0f, LobbyMan_mLobbyMan->getErrorText(mErrorCode).Str);
         break;
     }
     case 23: {
@@ -1625,7 +1617,7 @@ void cDebugLobbyScreen::draw()
         cFont_centertext(font, 320.0f, 100.0f, str_Error_Entering_room);
         scale17E5C8(font, 0.8f);
         (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.9f, 0.9f);
-        cFont_centertext(font, 320.0f, 150.0f, getStr17E5C8(LobbyMan_mLobbyMan, mErrorCode).p);
+        cFont_centertext(font, 320.0f, 150.0f, LobbyMan_mLobbyMan->getErrorText(mErrorCode).Str);
         break;
     }
     case 24: {
@@ -1634,7 +1626,7 @@ void cDebugLobbyScreen::draw()
         cFont_centertext(font, 320.0f, 100.0f, str_Error_Issueing_Challenge);
         scale17E5C8(font, 0.8f);
         (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.9f, 0.9f);
-        cFont_centertext(font, 320.0f, 150.0f, getStr17E5C8(LobbyMan_mLobbyMan, mErrorCode).p);
+        cFont_centertext(font, 320.0f, 150.0f, LobbyMan_mLobbyMan->getErrorText(mErrorCode).Str);
         break;
     }
     case 16: {

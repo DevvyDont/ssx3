@@ -1,5 +1,6 @@
 #include "common.h"
 #include "bx/bxstring.h"
+#include "bx/memman.h"
 
 //100%
 INCLUDE_ASM("bx/bxstring", cBXString_cBXString1);
@@ -186,33 +187,29 @@ void cBXString::allocCopy(cBXString* dst, int len, int pos, int extra)
 #endif
 
 //100%
-INCLUDE_ASM("bx/bxstring", cBXString__cBXString);
+INCLUDE_ASM("bx/bxstring", _$_9cBXString);
 #ifdef SKIP_ASM
 extern char cBXString_emptyText[];
 void cMemMan_free(void*);
-void operator_delete(int*);
 
 /**
- * Destroys a string: drops its reference to the buffer, then frees the object when asked to.
+ * Destroys a string: drops its reference to the buffer.
  *
  * Unless it is the empty string, decrements NumRefs and frees the block when the count drops to 0 or below
- * (so a locked buffer, count -1, is freed as well).
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * (so a locked buffer, count -1, is freed as well). g++'s symbol _$_9cBXString; locals, temporaries and members
+ * reach it with flags 2, `delete` with 3.
  */
-extern "C" void cBXString__cBXString(cBXString* self, int flags)
+cBXString::~cBXString()
 {
-    if (self->Str != cBXString_emptyText)
+    if (Str != cBXString_emptyText)
     {
-        if (--self->getData()->NumRefs <= 0)
+        if (--getData()->NumRefs <= 0)
         {
-            tStringData* header = self->getData();
+            tStringData* header = getData();
             if (header != 0)
                 cMemMan_free(header);
         }
     }
-    if (flags & 1)
-        operator_delete((int*)self);
 }
 #endif
 
@@ -405,13 +402,12 @@ INCLUDE_ASM("bx/bxstring", cBXString_operatorPlus);
 extern char* cBXString_EmptyString;
 extern "C" void cBXString_concatCopy(cBXString* self, int len1, const char* s1, int len2, const char* s2);
 extern "C" cBXString* cBXString_cBXString1(cBXString* self, cBXString* other);
-extern "C" void cBXString__cBXString(cBXString* self, int flags);
 
 /**
  * Builds @p self as the concatenation of two strings.
  *
  * cBXString_concatCopy joins the texts into a temporary, @p self is copy-constructed from it (cBXString_cBXString1) and
- * the temporary is destroyed (cBXString__cBXString). The result is returned by value: @p self is the caller's result
+ * the temporary is destroyed (~cBXString). The result is returned by value: @p self is the caller's result
  * slot.
  *
  * @param left  the first string
@@ -425,7 +421,6 @@ cBXString* cBXString::operatorPlus(cBXString* left, cBXString* right)
     joined.Str = cBXString_EmptyString;
     joined.concatCopy(left->getData()->DataLength, left->Str, right->getData()->DataLength, right->Str);
     cBXString1(&joined);
-    cBXString__cBXString(&joined, 2);
     return this;
 }
 #endif
@@ -437,13 +432,12 @@ extern char* cBXString_EmptyString;
 extern "C" unsigned int strlen(const char* s);
 extern "C" void cBXString_concatCopy(cBXString* self, int len1, const char* s1, int len2, const char* s2);
 extern "C" cBXString* cBXString_cBXString1(cBXString* self, cBXString* other);
-extern "C" void cBXString__cBXString(cBXString* self, int flags);
 
 /**
  * Builds @p self as a string followed by a C string (null counts as empty).
  *
  * cBXString_concatCopy joins the texts into a temporary, @p self is copy-constructed from it (cBXString_cBXString1) and
- * the temporary is destroyed (cBXString__cBXString). The result is returned by value: @p self is the caller's result
+ * the temporary is destroyed (~cBXString). The result is returned by value: @p self is the caller's result
  * slot. The world, world cache and game loader use it to build file paths.
  *
  * @param bxString  the string
@@ -464,7 +458,6 @@ cBXString* cBXString::operatorPlus1(cBXString* bxString, const char* str)
         len = 0;
     joined.concatCopy(*lenp, bxString->Str, len, str);
     cBXString1(&joined);
-    cBXString__cBXString(&joined, 2);
     return this;
 }
 #endif
@@ -476,13 +469,12 @@ extern char* cBXString_EmptyString;
 extern "C" unsigned int strlen(const char* s);
 extern "C" void cBXString_concatCopy(cBXString* self, int len1, const char* s1, int len2, const char* s2);
 extern "C" cBXString* cBXString_cBXString1(cBXString* self, cBXString* other);
-extern "C" void cBXString__cBXString(cBXString* self, int flags);
 
 /**
  * Builds @p self as a C string (null counts as empty) followed by a string.
  *
  * cBXString_concatCopy joins the texts into a temporary, @p self is copy-constructed from it (cBXString_cBXString1) and
- * the temporary is destroyed (cBXString__cBXString). The result is returned by value: @p self is the caller's result
+ * the temporary is destroyed (~cBXString). The result is returned by value: @p self is the caller's result
  * slot. The world, world cache and game loader use it to put a directory in front of a name.
  *
  * @param str  the C string, or null
@@ -501,7 +493,6 @@ cBXString* cBXString::operatorPlus2(const char* str, cBXString* bxString)
         len = 0;
     joined.concatCopy(len, str, bxString->getData()->DataLength, bxString->Str);
     cBXString1(&joined);
-    cBXString__cBXString(&joined, 2);
     return this;
 }
 #endif
@@ -513,7 +504,7 @@ INCLUDE_ASM("bx/bxstring", cBXString_operatorPlus3);
  * Builds @p self as a string followed by one character.
  *
  * cBXString_concatCopy joins the texts into a temporary, @p self is copy-constructed from it (cBXString_cBXString1) and
- * the temporary is destroyed (cBXString__cBXString). The result is returned by value: @p self is the caller's result
+ * the temporary is destroyed (~cBXString). The result is returned by value: @p self is the caller's result
  * slot. Nothing in the C calls it.
  *
  * @param bxString  the string
@@ -528,7 +519,6 @@ cBXString* cBXString::operatorPlus3(cBXString* bxString, char ch)
     char charBuf = ch;
     joined.concatCopy(bxString->getData()->DataLength, bxString->Str, 1, &charBuf);
     cBXString1(&joined);
-    cBXString__cBXString(&joined, 2);
     return this;
 }
 #endif
@@ -539,7 +529,7 @@ INCLUDE_ASM("bx/bxstring", cBXString_operatorPlus4);
  * Builds @p self as one character followed by a string.
  *
  * cBXString_concatCopy joins the texts into a temporary, @p self is copy-constructed from it (cBXString_cBXString1) and
- * the temporary is destroyed (cBXString__cBXString). The result is returned by value: @p self is the caller's result
+ * the temporary is destroyed (~cBXString). The result is returned by value: @p self is the caller's result
  * slot. Nothing in the C calls it.
  *
  * @param ch  the leading character
@@ -554,7 +544,6 @@ cBXString* cBXString::operatorPlus4(char ch, cBXString* bxString)
     char charBuf = ch;
     joined.concatCopy(1, &charBuf, bxString->getData()->DataLength, bxString->Str);
     cBXString1(&joined);
-    cBXString__cBXString(&joined, 2);
     return this;
 }
 #endif
@@ -562,8 +551,6 @@ cBXString* cBXString::operatorPlus4(char ch, cBXString* bxString)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("bx/bxstring", cBXString_ConcatImpl);
 #ifdef SKIP_ASM
-extern "C" cBXString* cBXString_cBXString1(cBXString* self, cBXString* other);
-extern "C" void cBXString_Reset(cBXString* self);
 extern "C" void cBXString_concatCopy(cBXString* self, int len1, const char* s1, int len2, const char* s2);
 extern "C" void* func_0041605C(void* dst, const void* src, int n);
 
@@ -586,12 +573,10 @@ void cBXString::ConcatImpl(int len, const char* str)
     if (((tStringData*)(text - 0xC))->NumRefs >= 2
         || ((tStringData*)(text - 0xC))->AllocLength < ((tStringData*)(text - 0xC))->DataLength + len)
     {
-        char* copy;
-        ((cBXString*)&copy)->cBXString1(this);
+        cBXString copy(*this);
         int old = (int)Str;
         Reset();
         concatCopy(((tStringData*)(old - 0xC))->DataLength, (char*)old, len, str);
-        cBXString__cBXString((cBXString*)&copy, 2);
     }
     else
     {
@@ -670,8 +655,6 @@ cBXString* cBXString::operatorPlusE1(cBXString* other)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("bx/bxstring", cBXString_getBuffer);
 #ifdef SKIP_ASM
-extern "C" cBXString* cBXString_cBXString1(cBXString* self, cBXString* other);
-
 /**
  * Returns a writable buffer for the string with room for at least @p size characters.
  *
@@ -688,15 +671,13 @@ char* cBXString::getBuffer(int size)
     int text = (int)Str;
     if (((tStringData*)(text - 0xC))->NumRefs >= 2 || ((tStringData*)(text - 0xC))->AllocLength < size)
     {
-        char* copy;
-        ((cBXString*)&copy)->cBXString1(this);
-        int len = ((cBXString*)&copy)->getData()->DataLength;
+        cBXString copy(*this);
+        int len = copy.getData()->DataLength;
         Reset();
         Realloc(len < size ? size : len);
-        func_0041605C(Str, copy, len);
+        func_0041605C(Str, copy.Str, len);
         getData()->DataLength = len;
         Str[len] = 0;
-        cBXString__cBXString((cBXString*)&copy, 2);
     }
     return Str;
 }
@@ -752,8 +733,6 @@ char* cBXString::getBufferSetLength(int len)
 //100%
 INCLUDE_ASM("bx/bxstring", cBXString_freeExtra);
 #ifdef SKIP_ASM
-extern "C" void cBXString__cBXString(cBXString* self, int flags);
-
 /**
  * Shrinks the string's buffer to its length when the allocation is larger.
  *
@@ -773,7 +752,6 @@ void cBXString::freeExtra()
         Reset();
         Realloc(len);
         func_0041605C(Str, copy.Str, len);
-        cBXString__cBXString(&copy, 2);
     }
 }
 #endif
@@ -1091,10 +1069,10 @@ cBXString* cBXString::mid1(cBXString* other, int start, int count)
         count = len - start;
     if (len < start)
         count = 0;
-    char* substr = cBXString_EmptyString;
-    other->allocCopy((cBXString*)&substr, count, start, 0);
-    cBXString1((cBXString*)&substr);
-    cBXString__cBXString((cBXString*)&substr, 2);
+    cBXString substr;
+    substr.Str = cBXString_EmptyString;
+    other->allocCopy(&substr, count, start, 0);
+    cBXString1(&substr);
     return this;
 }
 #endif
@@ -1104,8 +1082,6 @@ INCLUDE_ASM("bx/bxstring", cBXString_right);
 #ifdef SKIP_ASM
 extern char* cBXString_EmptyString;
 extern "C" void cBXString_allocCopy(cBXString* src, cBXString* dst, int len, int pos, int extra);
-extern "C" cBXString* cBXString_cBXString1(cBXString* self, cBXString* other);
-extern "C" void cBXString__cBXString(cBXString* self, int flags);
 
 /**
  * Returns the last @p n characters of a string (right(n)), with @p n clamped to 0 and the string's length.
@@ -1129,12 +1105,12 @@ cBXString* cBXString::right(cBXString* other, int n)
         if (len < n)
             n = len;
     }
-    char* dest = cBXString_EmptyString;
+    cBXString dest;
+    dest.Str = cBXString_EmptyString;
     // read through a plain int* (not a member access), so the load stays after the store to dest, as in retail
     int* length = &other->getData()->DataLength;
-    other->allocCopy((cBXString*)&dest, n, *length - n, 0);
-    cBXString1((cBXString*)&dest);
-    cBXString__cBXString((cBXString*)&dest, 2);
+    other->allocCopy(&dest, n, *length - n, 0);
+    cBXString1(&dest);
     return this;
 }
 #endif
@@ -1144,8 +1120,6 @@ INCLUDE_ASM("bx/bxstring", cBXString_cBXString5);
 #ifdef SKIP_ASM
 extern char* cBXString_EmptyString;
 extern "C" void cBXString_allocCopy(cBXString* src, cBXString* dst, int len, int pos, int extra);
-extern "C" cBXString* cBXString_cBXString1(cBXString* self, cBXString* other);
-extern "C" void cBXString__cBXString(cBXString* self, int flags);
 
 /**
  * Makes @p self a copy of the first @p n characters of another string (like left(n)), @p n clamped to its
@@ -1169,10 +1143,10 @@ cBXString* cBXString::cBXString5(cBXString* other, int n)
         if (len < n)
             n = len;
     }
-    char* dest = cBXString_EmptyString;
-    other->allocCopy((cBXString*)&dest, n, 0, 0);
-    cBXString1((cBXString*)&dest);
-    cBXString__cBXString((cBXString*)&dest, 2);
+    cBXString dest;
+    dest.Str = cBXString_EmptyString;
+    other->allocCopy(&dest, n, 0, 0);
+    cBXString1(&dest);
     return this;
 }
 #endif

@@ -6383,7 +6383,6 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cTrackFileMan_scanTrackIndex)
 extern "C" void* FILE_loadsizez(const char* name, int* size, int align);
 extern "C" void cBXString_cBXString3(void* self, const char* s, int len);
 extern "C" void* MEM_free(void* self);
-extern "C" void cBXString__cBXString(void* self, int flags);
 // PORT: alias; the unit defines cTrackFileMan_checkLocation later with a typed self (cTrackFileMan*).
 extern "C" int cTrackFileMan_checkLocation_17A378(void* selfp, char* name, char* tag) __asm__("cTrackFileMan_checkLocation");
 extern "C" char* strcpy(char* d, const char* s);
@@ -6468,7 +6467,6 @@ void cTrackFileMan::scanTrackIndex(const char* file)
             ((&self->LocationInfo[0]))[self->NumLocations].bIsBAM = 0;
             self->NumLocations++;
         }
-        cBXString__cBXString(&str, 2);
     }
     MEM_free(buf);
 }
@@ -6542,10 +6540,6 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cTrackFileMan_checkLocation);
 #ifdef SKIP_ASM
 struct cBXString;
 struct cBigFile;
-extern "C" void* cBXString_cBXString2(void* self, const char* s);
-extern "C" void cBXString__cBXString(void* self, int flags);
-extern "C" cBXString* cBXString_operatorPlus1(cBXString* self, cBXString* a, const char* str);
-extern "C" cBXString* cBXString_operatorPlus2(cBXString* self, const char* str, cBXString* b);
 // PORT: the bigfile ctor forwards (path, flags) to cBigFile_open; bind the 3-arg form.
 cBigFile* cBigFile_cBigFile1_A830(cBigFile* self, const char* path, int flags) __asm__("cBigFile_cBigFile1__FP8cBigFile");
 void cBigFile__cBigFile(cBigFile* self, int flags);
@@ -6577,23 +6571,15 @@ int cTrackFileMan::checkLocation(char* name, char* tag)
             return 0;
         }
     }
-    cBXString base;
-    cBXString workStr;
+    cBXString base = str_data_worlds + cBXString(tag);
     cBigFile bf;
     tWorldSectionScan nm;
-    char* pre = str_data_worlds;
-    cBXString_cBXString2(&workStr, tag);
-    cBXString_operatorPlus2((cBXString*)&base, pre, (cBXString*)&workStr);
-    cBXString__cBXString(&workStr, 2);
     cBigFile* pbf = (cBigFile*)&bf;
-    cBXString_operatorPlus1((cBXString*)&workStr, (cBXString*)&base, str_big);
-    cBigFile_cBigFile1_A830(pbf, workStr.Str, 0x100);
-    cBXString__cBXString(&workStr, 2);
+    cBigFile_cBigFile1_A830(pbf, (base + str_big).Str, 0x100);
     nm.sectionName = name;
     int anyFound = isValidMap(base.Str, 1, &nm);
     int result = anyFound == 0 ? 0 : nm.bFound;
     cBigFile__cBigFile((cBigFile*)&bf, 2);
-    cBXString__cBXString(&base, 2);
     return result;
 }
 #endif
@@ -6603,10 +6589,6 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cTrackFileMan_checkLocation1)
 #ifdef SKIP_ASM
 struct cBXString;
 struct cBigFile;
-extern "C" void* cBXString_cBXString2(void* self, const char* s);
-extern "C" void cBXString__cBXString(void* self, int flags);
-extern "C" cBXString* cBXString_operatorPlus1(cBXString* self, cBXString* a, const char* str);
-extern "C" cBXString* cBXString_operatorPlus2(cBXString* self, const char* str, cBXString* b);
 // PORT: the bigfile ctor forwards (path, flags) to cBigFile_open; bind the 3-arg form.
 cBigFile* cBigFile_cBigFile1_17A978(cBigFile* self, const char* path, int flags) __asm__("cBigFile_cBigFile1__FP8cBigFile");
 void cBigFile__cBigFile(cBigFile* self, int flags);
@@ -6656,21 +6638,13 @@ int cTrackFileMan::checkLocation1(int n, void* namesp, char* tag)
     if (!fail) {
         return 0;
     }
-    cBXString base;
-    cBXString workStr;
+    cBXString base = str_data_worlds + cBXString(tag);
     cBigFile bf;
-    char* pre = str_data_worlds;
-    cBXString_cBXString2(&workStr, tag);
-    cBXString_operatorPlus2((cBXString*)&base, pre, (cBXString*)&workStr);
-    cBXString__cBXString(&workStr, 2);
     cBigFile* pbf = (cBigFile*)&bf;
-    cBXString_operatorPlus1((cBXString*)&workStr, (cBXString*)&base, str_big);
-    cBigFile_cBigFile1_17A978(pbf, workStr.Str, 0x100);
-    cBXString__cBXString(&workStr, 2);
+    cBigFile_cBigFile1_17A978(pbf, (base + str_big).Str, 0x100);
     int anyFound = isValidMap(base.Str, n, names);
     if (anyFound == 0) {
         cBigFile__cBigFile((cBigFile*)&bf, 2);
-        cBXString__cBXString(&base, 2);
         return 0;
     }
     for (int k = 0; k < n; k++) {
@@ -6685,7 +6659,6 @@ int cTrackFileMan::checkLocation1(int n, void* namesp, char* tag)
         }
     }
     cBigFile__cBigFile((cBigFile*)&bf, 2);
-    cBXString__cBXString(&base, 2);
     return anyFound;
 }
 #endif

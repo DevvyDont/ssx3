@@ -10,6 +10,8 @@
 
 #include "layout.h"
 
+struct cBXString;
+
 struct cWorld;
 struct tCollideRecord;          // world/worldrecords.h
 struct tWScriptGlobalData;      // [O] 4 bytes (not laid out)
@@ -228,7 +230,7 @@ struct cWScriptCacheEntry {
     int getProcessScripts() __asm__("cWScriptCacheEntry_getProcessScripts");
     int getNumMissionScripts() __asm__("cWScriptCacheEntry_getNumMissionScripts");
     int getMissionScripts() __asm__("cWScriptCacheEntry_getMissionScripts");
-    void load(int fileName) __asm__("cWScriptCacheEntry_load");
+    void load(const cBXString& fileName) __asm__("cWScriptCacheEntry_load");
     void unload() __asm__("cWScriptCacheEntry_unload");
 };
 
@@ -247,7 +249,7 @@ struct cWScriptCache {
     // Methods bound to their retail symbols by asm labels.
     void init(int count) __asm__("cWScriptCache_init");
     void update() __asm__("cWScriptCache_update");
-    void load(int index, int fileNum) __asm__("cWScriptCache_load");
+    void load(int index, const cBXString& fileName) __asm__("cWScriptCache_load");
     void load1(int index, int value) __asm__("cWScriptCache_load1");
     tScriptFileHeader* getScriptBase(int sectionId) __asm__("cWScriptCache_getScriptBase");
 

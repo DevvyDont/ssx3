@@ -36,7 +36,7 @@
 //100%
 INCLUDE_ASM("main/ssxappdtor", cSSXApp__cSSXApp);
 #ifdef SKIP_ASM
-extern "C" void cBXString__cBXString(void* self, int flags);
+extern "C" void cBXString__cBXString(void* self, int flags) __asm__("_$_9cBXString");
 void cAppMan__cAppMan(void* self, int flags);
 
 /**

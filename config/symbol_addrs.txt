@@ -41,7 +41,7 @@ cBXString_operatorE = 0x00318448; //type:func
 cBXString_Realloc = 0x00318040; //type:func
 cBXString_Reset = 0x003180b8; //type:func
 cBXString_Resize = 0x00318188; //type:func
-cBXString__cBXString = 0x00318260; //type:func
+_$_9cBXString = 0x00318260; //type:func
 
 cDirtysock_tag__TagFieldSetupAppend__FPcN20 = 0x003eb198;
 cDirtysock_tag__TagFieldSetupTerm = 0x003eb1e0;

@@ -1707,7 +1707,6 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBXString_cBXString2(void* self, const char* s);
 extern "C" void* cBXString_Concat(void* self, const char* str);
-extern "C" void cBXString__cBXString(void* self, int flags);
 extern "C" void cUITextScroll_addAsciiString(void* text, char* str);
 extern "C" void trimAndRestoreTextScroll(void* list, int keep, unsigned int sel, int a3, int pos, int a5, int a6, int trim);
 extern char str_textScrollChat_b[];
@@ -1742,14 +1741,12 @@ void cOVState::PRIVATEMESSAGE_addChatLine(char* name, int ownMessage)
         cBXString_Concat(&lineText, str_colon_sp_b);
         cBXString_Concat(&lineText, name);
         cUITextScroll_addAsciiString(obj, lineText.Str);
-        cBXString__cBXString(&lineText, 2);
     } else {
         cBXString lineText;
         cBXString_cBXString2(&lineText, cBENetworkInterface_networkOpt.strOpponentName);
         cBXString_Concat(&lineText, str_colon_sp_b);
         cBXString_Concat(&lineText, name);
         cUITextScroll_addAsciiString(obj, lineText.Str);
-        cBXString__cBXString(&lineText, 2);
     }
     trimAndRestoreTextScroll(obj, 0x1E, 8, lineCount, selectedIndex, linesOffset, 0, 1);
 }

@@ -343,7 +343,7 @@ struct cDebugLobbyScreen : public cDebugScreen {
     AbortMenu mAbortMenu;           // 0x1AAC [R] "Abort": AbortMenu_AbortMenu; [U] cDebugLobbyScreen_runStateMachine pushes it while a challenge
                                     //       is pending
     char* mUserName;                // 0x1C04 cBXString (a char*, bx/bxstring.h); [R] ctor cBXString_EmptyString, dtor
-                                    //       cBXString__cBXString; [U] cDebugLobbyScreen_createAccount / cDebugLobbyScreen_login keep the typed
+                                    //       ~cBXString; [U] cDebugLobbyScreen_createAccount / cDebugLobbyScreen_login keep the typed
                                     //       name; it is copied to LobbyMan's mUserName
     char* mPassword;                // 0x1C08 cBXString; [R] as mUserName; [U] cDebugLobbyScreen_createAccount / cDebugLobbyScreen_login keep the
                                     //       typed password; copied to LobbyMan's mPassword

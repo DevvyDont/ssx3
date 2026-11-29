@@ -34,6 +34,7 @@
 #include "layout.h"
 #include "ui/uistate.h"
 #include "fe/festatenet.h"
+#include "bx/bxstring.h"
 
 struct cUIListBox;
 
@@ -64,14 +65,14 @@ struct cFEStateNetCreateRoomPopup : public cFEStateNet {
     cUIListBox* mpLBChannelName;    // 0x6D8 [U] onWidgetCreate: widget "LBChannelName" (4 entries); onWidgetEvent
                                     //       event 9 compares the widget with it and sets mszChannelName from its
                                     //       selection (cUIListBox_getCurrentEntryData)
-    char* mszRoomName;              // 0x6DC [P] getRoomName (preview 0xB8); [R] cBXString_EmptyString (both ctors), destroyed by
+    cBXString mszRoomName;          // 0x6DC [P] getRoomName (preview 0xB8); [R] cBXString_EmptyString (both ctors), destroyed by
                                     //       _$_26cFEStateNetCreateRoomPopup; [U] cBXString assigned from the keyboard text (event 13,
                                     //       keyboard id 1); cFEStateNetCreateRoomPopup_checkRoomName refuses an empty name
                                     //       ("kT_POPUP231UniqueRoom")
-    char* mszChannelName;           // 0x6E0 [P] getChannelName (preview 0xBC); [R] cBXString_EmptyString, destroyed by
+    cBXString mszChannelName;       // 0x6E0 [P] getChannelName (preview 0xBC); [R] cBXString_EmptyString, destroyed by
                                     //       _$_26cFEStateNetCreateRoomPopup; [U] cBXString assigned cFEStateLobbyMenu_beginnerChannelName by onWidgetCreate and
                                     //       one of cFEStateLobbyMenu_eliteChannelName/64/6C/68 per list entry by onWidgetEvent
-    char* mszPassword;              // 0x6E4 [P] getPassword (preview 0xC0); [R] cBXString_EmptyString, destroyed by
+    cBXString mszPassword;          // 0x6E4 [P] getPassword (preview 0xC0); [R] cBXString_EmptyString, destroyed by
                                     //       _$_26cFEStateNetCreateRoomPopup; [U] cBXString assigned from the keyboard text (event 13,
                                     //       keyboard id 2)
 

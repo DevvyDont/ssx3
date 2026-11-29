@@ -39,6 +39,7 @@
 #include "layout.h"
 #include "ui/uistate.h"
 #include "fe/festatenet.h"
+#include "bx/bxstring.h"
 
 struct tLobbyAccount;
 struct cUIText;
@@ -65,11 +66,11 @@ struct cFEStateCreateStep1 : public cFEStateNet {
     tLobbyAccount* mpAccount;       // 0x6D0 [U] the account form being edited: onCreateScreen cFEStateCreateStep1_onCreateScreen stores
                                     //       (char*)LobbyMan_mLobbyMan + 0x2B0 when mbEditAccount, else + 0x260 (online/lobbyman.h); every text box
                                     //       reads / writes its mName/mPassword/unk_08/mMail/mSpam fields (cFEStateCreateStep1_showAccountName..cFEStateCreateStep1_selectShareInfoOption, cFEStateCreateStep1_handleKeyboardText)
-    char* mszSavedPassword;         // 0x6D4 [R] cBXString (cFEStateCreateStep1_cFEStateCreateStep1 stores the empty-string rep cBXString_EmptyString, cFEStateCreateStep1__cFEStateCreateStep1
+    cBXString mszSavedPassword;     // 0x6D4 [R] cBXString (cFEStateCreateStep1_cFEStateCreateStep1 stores the empty-string rep cBXString_EmptyString, cFEStateCreateStep1__cFEStateCreateStep1
                                     //       destroys it); [U] cFEStateCreateStep1_saveAccountFields saves mpAccount->mPassword here when editing, cFEStateCreateStep1_restoreAccountFields restores it,
                                     //       cFEStateCreateStep1_markChangedFields sets mpAccount->mChangePassword when it differs
-    char* mszSavedConfirm;          // 0x6D8 [R] cBXString (as above); [U] the saved mpAccount->unk_08 (cFEStateCreateStep1_saveAccountFields / cFEStateCreateStep1_restoreAccountFields)
-    char* mszSavedMail;             // 0x6DC [R] cBXString (as above); [U] the saved mpAccount->mMail; cFEStateCreateStep1_markChangedFields sets mChangeMail when
+    cBXString mszSavedConfirm;      // 0x6D8 [R] cBXString (as above); [U] the saved mpAccount->unk_08 (cFEStateCreateStep1_saveAccountFields / cFEStateCreateStep1_restoreAccountFields)
+    cBXString mszSavedMail;         // 0x6DC [R] cBXString (as above); [U] the saved mpAccount->mMail; cFEStateCreateStep1_markChangedFields sets mChangeMail when
                                     //       it differs
     int miSavedSpam[2];             // 0x6E0 [U] cFEStateCreateStep1_saveAccountFields saves mpAccount->mSpam[0..1], cFEStateCreateStep1_restoreAccountFields restores them, cFEStateCreateStep1_markChangedFields
                                     //       sets mpAccount->mChangeSpam when either differs

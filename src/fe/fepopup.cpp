@@ -104,16 +104,12 @@ cScreenPopup::cScreenPopup(cUIEngine* engine, cUIState* owner) : cUIState(engine
 //100%
 INCLUDE_ASM("fe/fepopup", _$_12cScreenPopup);
 #ifdef SKIP_ASM
-extern "C" void cBXString__cBXString(void* self, int flags);
-
 /**
  * Destroys a screen popup: destroys its static and input strings (cBXString destructor); the member info destroys
  * itself and the cUIState part does the rest and frees it when asked.
  */
 cScreenPopup::~cScreenPopup()
 {
-    cBXString__cBXString(&mszStaticText, 2);
-    cBXString__cBXString(&mszInputText, 2);
 }
 #endif
 
@@ -3465,7 +3461,6 @@ cKeyboardPopup::cKeyboardPopup(cUIEngine* engine, cUIState* owner, int Password,
 INCLUDE_ASM("fe/fepopup", _$_14cKeyboardPopup);
 #ifdef SKIP_ASM
 void cMemMan_free(void* ptr);
-extern "C" void cBXString__cBXString(void* self, int flags);
 
 /**
  * Destroys the keyboard popup: frees its static text (mpustrStatic) when it has one and destroys mszStatic; the
@@ -3478,7 +3473,6 @@ cKeyboardPopup::~cKeyboardPopup()
         cMemMan_free(ustrStatic);
         mpustrStatic = 0;
     }
-    cBXString__cBXString(&mszStatic, 2);
 }
 #endif
 

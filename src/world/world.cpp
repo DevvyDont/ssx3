@@ -210,9 +210,6 @@ INCLUDE_ASM("world/world", isValidMap);
 #ifdef SKIP_ASM
 struct cBXString;
 extern "C" void* cBXString_cBXString2(void* self, const char* str);
-extern "C" void cBXString__cBXString(void* self, int flags);
-extern "C" cBXString* cBXString_operatorPlus1(cBXString* self, cBXString* a, const char* str);
-extern "C" cBXString* cBXString_operatorPlus2(cBXString* self, const char* str, cBXString* b);
 extern "C" void cBXString_makeUpper(cBXString* self);
 extern "C" void* FILE_loadz(const char* name, int flags);
 extern "C" int strcmp(const void* a, const void* b);
@@ -240,20 +237,7 @@ extern "C" int isValidMap(const char* path, int n, tWorldSectionScan* names)
 {
     tStreamDataHeader* data;
     int ret;
-    {
-        cBXString full;
-        cBXString prefixedBuf;
-        cBXString str;
-        char* pre = str_bar_e;
-        cBXString* prefixed = (cBXString*)&prefixedBuf;
-        cBXString_cBXString2(&str, path);
-        cBXString_operatorPlus2(prefixed, pre, (cBXString*)&str);
-        cBXString_operatorPlus1((cBXString*)&full, prefixed, str_sdb);
-        data = (tStreamDataHeader*)FILE_loadz(full.Str, 0x3000000);
-        cBXString__cBXString(&full, 2);
-        cBXString__cBXString(prefixed, 2);
-        cBXString__cBXString(&str, 2);
-    }
+    data = (tStreamDataHeader*)FILE_loadz((str_bar_e + cBXString(path) + str_sdb).Str, 0x3000000);
     ret = data && *(unsigned short*)data->m_cCookie == tStreamDataHeader::kCookie;
     if (ret)
     {
@@ -277,7 +261,6 @@ extern "C" int isValidMap(const char* path, int n, tWorldSectionScan* names)
                     break;
                 }
             }
-            cBXString__cBXString(&upperName, 2);
         }
     }
     if (data)
@@ -290,17 +273,11 @@ extern "C" int isValidMap(const char* path, int n, tWorldSectionScan* names)
 INCLUDE_ASM("world/world", cWorld_load);
 #ifdef SKIP_ASM
 struct cWorldView;
-extern "C" void* cBXString_cBXString2(void* self, const char* str);
-extern "C" void cBXString__cBXString(void* self, int flags);
 extern "C" void cWorldCache_reset(void* cache);
 extern "C" void cWorldCache_init(void* cache, const char* name, int a2);
 int cWorldView_getNumSections(cWorldView* view);
 extern "C" void cWScriptCache_init(void* cache, int n);
 extern "C" void cWorldPainterMan_init(void* p, int n);
-
-struct cWorld_load_sBXString {
-    char* str;
-};
 
 /**
  * Loads a world: resets and initialises the world cache, then sizes the script cache and the world painter
@@ -313,13 +290,11 @@ struct cWorld_load_sBXString {
  */
 void cWorld::load(const char* name, int nash)
 {
-    cWorld_load_sBXString nameStr;
-    cBXString_cBXString2(&nameStr, name);
+    cBXString nameStr(name);
     cWorldCache_reset(m_pWorldCache);
     cWorldCache_init(m_pWorldCache, name, nash);
     cWScriptCache_init(m_pWScriptCache, cWorldView_getNumSections(&m_pWorldCache->m_WorldView));
     cWorldPainterMan_init(m_pWorldPainterMan, cWorldView_getNumSections(&m_pWorldCache->m_WorldView));
-    cBXString__cBXString(&nameStr, 2);
 }
 #endif
 

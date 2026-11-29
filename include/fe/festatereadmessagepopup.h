@@ -32,6 +32,7 @@
 #include "layout.h"
 #include "ui/uistate.h"
 #include "fe/festatenet.h"
+#include "bx/bxstring.h"
 #include "ui/uithing.h"
 
 struct cPrivateMessage;
@@ -75,7 +76,7 @@ struct cFEStateReadMessagePopup : public cFEStateNet {
     //   mUserNum: [R] cUIState ctor -1, then cFEStateNet_cFEStateNet stores 0 (sb)
     // cFEStateNet (fe/festatenet.h, 0x6D0)
     // --- cFEStateReadMessagePopup
-    char* mszSender;                // 0x6D0 [R] cBXString built from the ctor's 4th argument (cBXString_cBXString2),
+    cBXString mszSender;            // 0x6D0 [R] cBXString built from the ctor's 4th argument (cBXString_cBXString2),
                                     //       the empty rep cBXString_EmptyString in the default ctor, destroyed by cFEStateReadMessagePopup__cFEStateReadMessagePopup;
                                     //       [U] cFEStateReadMessagePopup_onWidgetEvent sends the typed reply to it (BuddyMan_sendMessage) and titles
                                     //       the keyboard with it; cFEStateReadMessagePopup_collectSenderMessages moves BuddyMan's messages from it

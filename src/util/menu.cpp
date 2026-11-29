@@ -18,6 +18,7 @@
 #include "ai/ai.h"
 #include "ai/rider.h"
 #include "camera/camera.h"
+#include "bx/bxstring.h"
 
 extern void* cMenuItem_vtbl[16];
 
@@ -3296,8 +3297,6 @@ tRect cFloatMenuItem::preRender()
 INCLUDE_ASM("util/menu", prettyFloat);
 #ifdef SKIP_ASM
 extern void* cBXString_EmptyString;
-extern "C" void cBXString__cBXString(void* self, int flags);
-extern "C" void cBXString_cBXString1(void* self, void* src);
 extern "C" int cBXString_printf(void* str, const char* fmt, ...);
 extern "C" float logf(float x);
 extern "C" int fptodp(float f);
@@ -3308,10 +3307,7 @@ extern char str_pct_1f_b[];
 extern char str_pct_0f[];
 extern char str_pct_3g[];
 
-struct sBXStrDFD8 { char* p; };
-
-// returns a cBXString by value (hidden result pointer in $4); the unit's later declaration says void.
-void* prettyFloat_impl(void* out, float v) __asm__("prettyFloat");
+cBXString prettyFloat(float value) __asm__("prettyFloat");
 
 /**
  * Formats a float as a string with fewer decimals the larger it is.
@@ -3319,11 +3315,10 @@ void* prettyFloat_impl(void* out, float v) __asm__("prettyFloat");
  * Takes floor(log10(v)) (plus a small epsilon) and picks "%.4f" below 1, "%.3f" up to 10, "%.2f" up to 100,
  * "%.1f" up to 1000, "%.0f" below 10^7 and "%.3g" above, printing through a temporary cBXString.
  *
- * @param out  the cBXString to construct with the result (the hidden return slot)
  * @param value    the value to format
- * @return @p out
+ * @return the formatted text
  */
-void* prettyFloat_impl(void* out, float value)
+cBXString prettyFloat(float value)
 {
     float logValue = logf(value) / logf(10.0f) + 4.3431620724732056e-05f;
     float logFloor;
@@ -3345,27 +3340,16 @@ void* prettyFloat_impl(void* out, float value)
     } else {
         fmt = str_pct_3g;
     }
-    sBXStrDFD8 formatted;
-    formatted.p = (char*)cBXString_EmptyString;
+    cBXString formatted;
+    formatted.Str = (char*)cBXString_EmptyString;
     cBXString_printf(&formatted, fmt, fptodp(value));
-    cBXString_cBXString1(out, &formatted);
-    cBXString__cBXString(&formatted, 2);
-    return out;
+    return formatted;
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cFloatMenuItem_render);
 #ifdef SKIP_ASM
-extern "C" void cBXString__cBXString(void* self, int flags);
-
-struct cFloatMenuItem_render_sString {
-    char* str;
-};
-
-// returns a cBXString by value (hidden result pointer in $4)
-extern "C" void prettyFloat(cFloatMenuItem_render_sString* out, float v);
-
 /**
  * Draws a float item: its label on the left and the displayed value on the right.
  *
@@ -3378,10 +3362,7 @@ extern "C" void prettyFloat(cFloatMenuItem_render_sString* out, float v);
  */
 void cFloatMenuItem::render(tRect* rect)
 {
-    cFloatMenuItem_render_sString pretty;
-    prettyFloat(&pretty, *Value * ValueScale + ValueOffset);
-    textRender1(rect, Caption, 0, pretty.str);
-    cBXString__cBXString(&pretty, 2);
+    textRender1(rect, Caption, 0, prettyFloat(*Value * ValueScale + ValueOffset).Str);
 }
 #endif
 
@@ -5218,19 +5199,6 @@ struct sGraphPt_D0EF8 {
 };
 
 
-// cBXString as a value class (one pointer); the operators are the game's out-of-line functions.
-// PORT: asm labels are not accepted on destructors, so the dtor forwards to the out-of-line one (in-charge flag 2).
-struct cBXStr_D0EF8;
-extern "C" void cBXString_dtor_D0EF8(cBXStr_D0EF8* self, int flags) __asm__("cBXString__cBXString");
-struct cBXStr_D0EF8 {
-    char* str;
-    cBXStr_D0EF8(const cBXStr_D0EF8& o) : str(o.str) {}
-    ~cBXStr_D0EF8() { cBXString_dtor_D0EF8(this, 2); }
-};
-// Formats a value for display (prettyFloat returns a cBXString by value).
-cBXStr_D0EF8 FormatValue_D0EF8(float v) __asm__("prettyFloat");
-cBXStr_D0EF8 operator+(const cBXStr_D0EF8& a, const char* b) __asm__("cBXString_operatorPlus1");
-cBXStr_D0EF8 operator+(const cBXStr_D0EF8& a, const cBXStr_D0EF8& b) __asm__("cBXString_operatorPlus");
 extern char str_comma[];
 extern sColor D_004D53C0;
 extern sColor D_004D53D0;
@@ -5301,8 +5269,9 @@ void cGraphMenuItem::render(tRect* rect)
     *(sVec2r_D0EF8*)Menu->MenuSys->Font->ShadowOffset = sVec2r_D0EF8(2.0f, 2.0f);
     cFont_text(Menu->MenuSys->Font, rect->X + 16.0f, rect->Y + 6.0f - 1.0f, ((char*)Caption));
     if (IsEditMode && focused) {
-        cBXStr_D0EF8 str = FormatValue_D0EF8(((sGraphPt_D0EF8*)Points)[OnPoint].x) + str_comma + FormatValue_D0EF8(((sGraphPt_D0EF8*)Points)[OnPoint].y);
-        cFont_text(Menu->MenuSys->Font, rect->X + 32.0f, rect->Y + 12.0f - 1.0f + lineH, str.str);
+        cBXString str = prettyFloat(((sGraphPt_D0EF8*)Points)[OnPoint].x) + str_comma
+            + prettyFloat(((sGraphPt_D0EF8*)Points)[OnPoint].y);
+        cFont_text(Menu->MenuSys->Font, rect->X + 32.0f, rect->Y + 12.0f - 1.0f + lineH, str.Str);
     }
     float graphHeight;
     if (focused && IsEditMode) {

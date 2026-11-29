@@ -33,6 +33,8 @@
 
 #include "layout.h"
 
+struct cBXString;
+
 struct LobbyApiRefT;    // DirtySock LobbyApi instance (preview mangled name P12LobbyApiRefT)
 
 // An account form (0x50 bytes; field names are ours, from the LobbyApi tags): mNewAccount at 0x260 is what the
@@ -331,6 +333,7 @@ struct LobbyMan {
     void sendRequest(int newState, int tag, void* cb, int callback, float timeout) __asm__("LobbyMan_sendRequest");
     void connect(int conn) __asm__("LobbyMan_connect");
     void disconnect() __asm__("LobbyMan_disconnect");
+    cBXString getErrorText(unsigned int tag) __asm__("LobbyMan_getErrorText");
     void createAccount(tLobbyAccount* msg) __asm__("LobbyMan_createAccount");
     void readNameOptions(LobbyApiMsgT* msg) __asm__("LobbyMan_readNameOptions");
     void editAccount(tLobbyAccount* msg) __asm__("LobbyMan_editAccount");

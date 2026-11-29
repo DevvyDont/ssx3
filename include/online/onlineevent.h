@@ -366,8 +366,8 @@ struct NewsEvent : Event {
                                     //     [U] LobbyMan_onNewsRetrieved posts the news text
 
     NewsEvent(const char* text) : Event(226), mText(text) {}
-    // 1 _$_Q26online9NewsEvent (dirtysock/tagsunk) stays a C function: it destroys mText by hand (cBXString
-    // declares no destructor), and a destructor with a body stores its own vptr first.
+    // 1 _$_Q26online9NewsEvent (dirtysock/tagsunk) stays a C function: retail's is g++'s implicit destructor (no
+    // store of this class's vptr), and a declared destructor, even `{}`, stores its own vptr first.
     virtual ~NewsEvent();
     virtual Event* clone() const __asm__("online_NewsEvent_clone");        // 2
 };
@@ -404,8 +404,7 @@ struct AcctLockedEvent : ErrorEvent {
     cBXString mIntro;               // 0x10 [R] destroyed first; [U] the reply's "INTRO" text
 
     AcctLockedEvent(const char* date, const char* intro) : ErrorEvent(kLobbyErr_lock), mDate(date), mIntro(intro) {}
-    // 1 _$_Q26online15AcctLockedEvent: a C function in dirtysock/tagsunk (cBXString declares no destructor here, so
-    // the member destruction is written out, and a destructor body would store this class's vptr first).
+    // 1 _$_Q26online15AcctLockedEvent: a C function in dirtysock/tagsunk, as ~NewsEvent.
     virtual ~AcctLockedEvent();
     virtual Event* clone() const __asm__("online_AcctLockedEvent_clone");       // 2
 };
@@ -464,8 +463,7 @@ struct ChatEvent : Event {
                                     //     first
 
     // Retail's constructor takes both strings by value (copy-constructed temporaries, destroyed after the member
-    // copies). Unused here: without cBXString's destructor the temporaries would not be destroyed, so
-    // LobbyMan_postChatEvent and clone build the event by hand.
+    // copies); LobbyMan_postChatEvent and clone use it.
     ChatEvent(cBXString sender, cBXString text) : Event(222), mSender(sender), mText(text) {}
     virtual ~ChatEvent();           // 1 _$_Q26online9ChatEvent: a C function, as ~NewsEvent
     virtual Event* clone() const __asm__("online_ChatEvent_clone");        // 2
