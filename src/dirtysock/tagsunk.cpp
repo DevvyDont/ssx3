@@ -6340,32 +6340,17 @@ void BuddyMan::clearConnectSettings()
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_deleteMessages);
 #ifdef SKIP_ASM
-struct sVE261070 {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
-
-struct sObj261070 {
-    char pad[0xC];
-    sVE261070* vt;
-};
-
-
 /**
  * Deletes every received private message, emptying the mMessages vector.
  *
- * Pops the pointers from the back (mMessagesFinish) and destroys each non-null cPrivateMessage through its virtual
- * destructor (vtable at +0xC, slot 1) with delete flags 3.
+ * Pops the pointers from the back (mMessagesFinish) and deletes each cPrivateMessage (its virtual destructor).
  */
 void BuddyMan::deleteMessages()
 {
-    while (((sObj261070**)mMessagesStart) != ((sObj261070**)mMessagesFinish)) {
-        sObj261070* message = ((sObj261070*)mMessagesFinish[-1]);
-        (*(sObj261070***)&mMessagesFinish)--;
-        if (message != 0) {
-            message->vt[1].fn(vthis(message, message->vt[1]), 3);
-        }
+    while (mMessagesStart != mMessagesFinish) {
+        cPrivateMessage* message = mMessagesFinish[-1];
+        mMessagesFinish--;
+        delete message;
     }
 }
 #endif

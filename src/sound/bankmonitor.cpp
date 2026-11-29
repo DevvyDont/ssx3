@@ -3255,7 +3255,6 @@ extern "C" int cSpeechSys_ApplyRequest_c(void* sys, int a, int b) __asm__("cSpee
 extern "C" int SPCH_GetBankLanguage(const char* name);
 extern "C" void cStreamSys_STREAM_SetVolControl(void* self, int i, int w);
 
-typedef int (*Fn1_04D8)(void*, int, char*, int, int, int, int, float, int, int);
 
 // A speech driver event (names ours, from use): cSpeechInstance_PlayEvent matches bankId against its banks' driver ids, passes
 // fileOffset to cSpeechSys's play slot (cSSXAudio::PlayPositional's fileOffset) and requestKey to cSpeechSys_ApplyRequest.
@@ -3279,16 +3278,16 @@ extern "C" int cSpeechInstance_PlayEvent_impl(cSpeechInstance* self, sBmArgs_04D
  *
  * Finds the bank whose driver id is the event's bank (first by index, then by search); without one, or when no pending
  * request matches (cSpeechSys_ApplyRequest(instance index, event key)), returns -1. Builds "data/<mBigFileName[language]><bank
- * name>.dat" and gets a volume id from cSpeechSys's slot 2 (GetSpeechVolumeIdentifier).
+ * name>.dat" and gets a volume id from the virtual GetSpeechVolumeIdentifier.
  *
- * When the stream is busy, it starts the speech with cSpeechSys's slot 1 (hold -1) and arms a monitor callback:
+ * When the stream is busy, it starts the speech with the virtual PlayPositional (hold -1) and arms a monitor callback:
  * cSpeechSys_ApplyVolumeCallback (D_004A37D8) after the stream's remaining time when cStreamSys_STREAM_Playing is set, else cSpeechSys_PollStreamCallback
- * (D_004A37E0) every 200 ms, with the instance, the handle and the volume id. When it is idle it applies slot 3
- * (UpdateSpeechVolume) to the stream (cStreamSys_STREAM_SetVolControl) and starts the speech with hold mHoldTime.
+ * (D_004A37E0) every 200 ms, with the instance, the handle and the volume id. When it is idle it applies the virtual
+ * UpdateSpeechVolume to the stream (cStreamSys_STREAM_SetVolControl) and starts the speech with hold mHoldTime.
  * Called by cSpeechSys_PlayEvent.
  *
  * @param speechEvent  the speech driver event (bankId, fileOffset, requestKey)
- * @return the speech handle from the play slot, or -1
+ * @return the speech handle from PlayPositional, or -1
  */
 extern "C" int cSpeechInstance_PlayEvent_impl(cSpeechInstance* self, sBmArgs_04D8* speechEvent)
 {
@@ -3310,21 +3309,15 @@ extern "C" int cSpeechInstance_PlayEvent_impl(cSpeechInstance* self, sBmArgs_04D
         sprintf(buf, str_pct_spct_spct_s_dat, str_data_b, (char*)&cSpeechSys_instance->mBigFileName[0] + lang * 20,
                 (*slot)->mName);
         cSpeechSys* speechSys = cSpeechSys_instance;
-        sSndVtSlot* vt0 = (sSndVtSlot*)VPTR_AT(speechSys, SPEECHSYS_VPTR);
-        int volumeId = ((int (*)(void*, int, int))vt0[2].fn)(vthis(speechSys, vt0[2]), self->mIndex,
-                                                             (int)(*slot)->mShortName);
+        int volumeId = speechSys->GetSpeechVolumeIdentifier(self->mIndex, (*slot)->mShortName);
         cSpeechSys* speechBase;
-        sSndVtSlot* vt;
         int remainingMs = (int)cSpeechSys_instance->STREAM_TimeRemaining(self->mStreamId);
         int playHandle;
         if (cSpeechSys_instance->STREAM_Requests(self->mStreamId) != 0) {
             if (cSpeechSys_instance->STREAM_Playing(self->mStreamId) != 0) {
                 speechBase = cSpeechSys_instance;
-                vt = (sSndVtSlot*)VPTR_AT(speechBase, SPEECHSYS_VPTR);
-                playHandle = ((Fn1_04D8)vt[1].fn)(vthis(speechBase, vt[1]), self->mStreamId, buf,
-                        speechEvent->fileOffset,
-                                                  self->mPosition, -1, self->mUserInfo, self->mRadius, self->mIsHuman,
-                                                  self->mViewport);
+                playHandle = speechBase->PlayPositional(self->mStreamId, buf, speechEvent->fileOffset, self->mPosition,
+                        -1, self->mUserInfo, self->mRadius, self->mIsHuman, self->mViewport);
                 if (playHandle >= 0) {
                     cBankMonitor& speechMonitor = *cSpeechSys_instance;
                     cMonitor_MONITOR_Create_c(&speechMonitor, remainingMs,
@@ -3333,10 +3326,8 @@ extern "C" int cSpeechInstance_PlayEvent_impl(cSpeechInstance* self, sBmArgs_04D
                 return playHandle;
             }
             speechBase = cSpeechSys_instance;
-            vt = (sSndVtSlot*)VPTR_AT(speechBase, SPEECHSYS_VPTR);
-            playHandle = ((Fn1_04D8)vt[1].fn)(vthis(speechBase, vt[1]), self->mStreamId, buf, speechEvent->fileOffset,
-                                              self->mPosition, -1, self->mUserInfo, self->mRadius, self->mIsHuman,
-                                              self->mViewport);
+            playHandle = speechBase->PlayPositional(self->mStreamId, buf, speechEvent->fileOffset, self->mPosition, -1,
+                    self->mUserInfo, self->mRadius, self->mIsHuman, self->mViewport);
             if (playHandle >= 0) {
                 cBankMonitor& speechMonitor = *cSpeechSys_instance;
                 cMonitor_MONITOR_Create_c(&speechMonitor, 200, D_004A37E0[0],
@@ -3345,18 +3336,14 @@ extern "C" int cSpeechInstance_PlayEvent_impl(cSpeechInstance* self, sBmArgs_04D
             return playHandle;
         }
         speechBase = cSpeechSys_instance;
-        vt = (sSndVtSlot*)VPTR_AT(speechBase, SPEECHSYS_VPTR);
-        int w = ((int (*)(void*, int, int, int))vt[3].fn)(vthis(speechBase, vt[3]), self->mIndex, volumeId,
-                                                          self->mUserInfo);
+        int w = (int)speechBase->UpdateSpeechVolume(self->mIndex, volumeId, self->mUserInfo);
         if (w != 0) {
             cStreamSys& speechStreams = *cSpeechSys_instance;
             cStreamSys_STREAM_SetVolControl(&speechStreams, self->mStreamId, w);
         }
         cSpeechSys* speechSystem = cSpeechSys_instance;
-        sSndVtSlot* vt2 = (sSndVtSlot*)VPTR_AT(speechSystem, SPEECHSYS_VPTR);
-        return ((Fn1_04D8)vt2[1].fn)(vthis(speechSystem, vt2[1]), self->mStreamId, buf, speechEvent->fileOffset,
-                self->mPosition,
-                                     self->mHoldTime, self->mUserInfo, self->mRadius, self->mIsHuman, self->mViewport);
+        return speechSystem->PlayPositional(self->mStreamId, buf, speechEvent->fileOffset, self->mPosition,
+                self->mHoldTime, self->mUserInfo, self->mRadius, self->mIsHuman, self->mViewport);
     }
     return -1;
 }
@@ -3916,14 +3903,13 @@ extern "C" int cStreamSys_STREAM_GetCurrActiveSampleHandle(void* self, int i);
 extern "C" void cStreamSys_STREAM_SetVolControl(void* self, int i, int val);
 extern "C" void cMonitor_MONITOR_Create(cBankMonitor* a, int b, long t, void* c, int d, int e, int f, int g);
 extern "C" int cSpeechSys_ReleaseHoldCallback_pp(void* self, void* msg) __asm__("cSpeechSys_ReleaseHoldCallback");
-struct sVE1268 { short delta; short index; int (*fn)(void*, int, int, int); };
 
 /**
  * Monitor callback after a speech started on a busy stream: applies its volume once the speech is current.
  *
  * msg is the cMonitorInstance (mPtr = the speech instance, mData1 = the speech handle, mData2 = the volume id). When
  * the instance's stream is not playing that handle yet (cStreamSys_STREAM_GetCurrActiveSampleHandle) it re-arms cSpeechSys_PollStreamCallback (D_004A37E0) in 200 ms
- * and returns 1. Otherwise, for a volume id other than -1, it calls cSpeechSys's slot 3 (UpdateSpeechVolume) and stores
+ * and returns 1. Otherwise, for a volume id other than -1, it calls the virtual UpdateSpeechVolume and stores
  * a nonzero result in the stream (cStreamSys_STREAM_SetVolControl), then ends through cSpeechSys_ReleaseHoldCallback. Armed by cSpeechInstance_PlayEvent (D_004A37D8).
  *
  * @param msg  the cMonitorInstance
@@ -3941,8 +3927,7 @@ int cSpeechSys::ApplyVolumeCallback(cMonitorInstance* msg)
     }
     int slot = msg->mData2;
     if (slot != -1) {
-        sVE1268* vt = (sVE1268*)VPTR_AT(this, SPEECHSYS_VPTR);
-        int speechVolume = vt[3].fn(vthis(this, vt[3]), ent->mIndex, slot, ent->mUserInfo);
+        int speechVolume = (int)UpdateSpeechVolume(ent->mIndex, slot, ent->mUserInfo);
         if (speechVolume != 0) {
             cStreamSys_STREAM_SetVolControl(static_cast<cStreamSys*>(this), ent->mStreamId, speechVolume);
         }

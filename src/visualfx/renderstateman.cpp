@@ -18,18 +18,6 @@
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_SnowFlakeColourR);
 #ifdef SKIP_ASM
-struct sRSMVEntry {
-    short delta;
-    short index;
-    float* (*fn)(void*);
-};
-
-struct sRSMObj {
-    int field_0x0;
-    sRSMVEntry* vt;
-};
-
-
 extern tRenderState cRenderStateMan_m_state[];
 
 /**
@@ -742,8 +730,8 @@ extern int cRenderStateMan_m_customIrradiance;
  * Returns the light irradiance name field for render state @p i, or the custom one while a custom irradiance is set.
  *
  * While cRenderStateMan_m_hasCustomIrradiance is set (cRenderStateMan_setCustomIrradiance) it returns the custom name field cRenderStateMan_m_customIrradiance; otherwise
- * it calls virtual slot 37 of the state's world-painter query object m_query[7] (+0x1C) of cRenderStateMan_m_state[@p
- * i] and returns the pointer it gives. cRenderStateMan_LightIrradiance calls it.
+ * it calls the virtual LightIrradianceName of the state's world-painter query object m_query[7] of
+ * cRenderStateMan_m_state[@p i] and returns the pointer it gives. cRenderStateMan_LightIrradiance calls it.
  *
  * @param i  the render state (view) index
  * @return the name field
@@ -756,8 +744,7 @@ extern "C" void* cRenderStateMan_LightIrradianceName(int i)
     {
         tRenderState* renderState = &cRenderStateMan_m_state[i];
         tWPInGameData* stateQuery = renderState->m_query[7]->m_data;
-        sRSMVEntry* vt = (sRSMVEntry*)VPTR_OF(tWPInGameData, stateQuery);
-        return vt[37].fn(vthis(stateQuery, vt[37]));
+        return (void*)&stateQuery->LightIrradianceName();
     }
 }
 #endif
@@ -772,8 +759,8 @@ extern int cRenderStateMan_m_customIrradiance;
  * Returns the shadow irradiance name field for render state @p i, or the custom one while a custom irradiance is set.
  *
  * While cRenderStateMan_m_hasCustomIrradiance is set (cRenderStateMan_setCustomIrradiance) it returns the custom name field cRenderStateMan_m_customIrradiance; otherwise
- * it calls virtual slot 38 of the state's world-painter query object m_query[7] (+0x1C) of cRenderStateMan_m_state[@p
- * i] and returns the pointer it gives. cRenderStateMan_ShadowIrradiance calls it.
+ * it calls the virtual ShadowIrradianceName of the state's world-painter query object m_query[7] of
+ * cRenderStateMan_m_state[@p i] and returns the pointer it gives. cRenderStateMan_ShadowIrradiance calls it.
  *
  * @param i  the render state (view) index
  * @return the name field
@@ -786,8 +773,7 @@ extern "C" void* cRenderStateMan_ShadowIrradianceName(int i)
     {
         tRenderState* renderState = &cRenderStateMan_m_state[i];
         tWPInGameData* stateQuery = renderState->m_query[7]->m_data;
-        sRSMVEntry* vt = (sRSMVEntry*)VPTR_OF(tWPInGameData, stateQuery);
-        return vt[38].fn(vthis(stateQuery, vt[38]));
+        return (void*)&stateQuery->ShadowIrradianceName();
     }
 }
 #endif
@@ -802,8 +788,8 @@ extern int cRenderStateMan_m_customIrradiance;
  * Returns the tunnel irradiance name field for render state @p i, or the custom one while a custom irradiance is set.
  *
  * While cRenderStateMan_m_hasCustomIrradiance is set (cRenderStateMan_setCustomIrradiance) it returns the custom name field cRenderStateMan_m_customIrradiance; otherwise
- * it calls virtual slot 39 of the state's world-painter query object m_query[7] (+0x1C) of cRenderStateMan_m_state[@p
- * i] and returns the pointer it gives. cRenderStateMan_TunnelIrradiance calls it.
+ * it calls the virtual TunnelIrradianceName of the state's world-painter query object m_query[7] of
+ * cRenderStateMan_m_state[@p i] and returns the pointer it gives. cRenderStateMan_TunnelIrradiance calls it.
  *
  * @param i  the render state (view) index
  * @return the name field
@@ -816,8 +802,7 @@ extern "C" void* cRenderStateMan_TunnelIrradianceName(int i)
     {
         tRenderState* renderState = &cRenderStateMan_m_state[i];
         tWPInGameData* stateQuery = renderState->m_query[7]->m_data;
-        sRSMVEntry* vt = (sRSMVEntry*)VPTR_OF(tWPInGameData, stateQuery);
-        return vt[39].fn(vthis(stateQuery, vt[39]));
+        return (void*)&stateQuery->TunnelIrradianceName();
     }
 }
 #endif
@@ -832,8 +817,8 @@ extern int cRenderStateMan_m_customIrradiance;
  * Returns the object irradiance name field for render state @p i, or the custom one while a custom irradiance is set.
  *
  * While cRenderStateMan_m_hasCustomIrradiance is set (cRenderStateMan_setCustomIrradiance) it returns the custom name field cRenderStateMan_m_customIrradiance; otherwise
- * it calls virtual slot 40 of the state's world-painter query object m_query[7] (+0x1C) of cRenderStateMan_m_state[@p
- * i] and returns the pointer it gives. cRenderStateMan_ObjectIrradiance calls it.
+ * it calls the virtual ObjectIrradianceName of the state's world-painter query object m_query[7] of
+ * cRenderStateMan_m_state[@p i] and returns the pointer it gives. cRenderStateMan_ObjectIrradiance calls it.
  *
  * @param i  the render state (view) index
  * @return the name field
@@ -846,8 +831,7 @@ extern "C" void* cRenderStateMan_ObjectIrradianceName(int i)
     {
         tRenderState* renderState = &cRenderStateMan_m_state[i];
         tWPInGameData* stateQuery = renderState->m_query[7]->m_data;
-        sRSMVEntry* vt = (sRSMVEntry*)VPTR_OF(tWPInGameData, stateQuery);
-        return vt[40].fn(vthis(stateQuery, vt[40]));
+        return (void*)&stateQuery->ObjectIrradianceName();
     }
 }
 #endif

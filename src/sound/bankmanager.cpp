@@ -2128,9 +2128,7 @@ void cSSXAudio::HandleMusicEvent(int id, int transportCall)
                         int sedValue = cMusicSys_GetCurrentSongSedValue(static_cast<cMusicSys*>(this));
                         cMonitor_MONITOR_Create(monitor, 0, key->v, 0, 5, sedValue, 0, 0);
                     }
-                    cMusicSys* mon = this;
-                    sBmVtE8C0* vt = (sBmVtE8C0*)VPTR_AT(static_cast<cMusicSys*>(this), MUSICSYS_VPTR);
-                    ((tBmSetE8C0)vt[4].fn)(vthis(mon, vt[4]), 0);
+                    SetMusicState(0);
                 }
             }
         } else if (mFirstTimeOnPeak != 0) {
@@ -2224,17 +2222,17 @@ void cSSXAudio::HandleMusicEvent(int id, int transportCall)
                                             cSSXAudio_GetCurrAppliedVolumePtr(((char*)this), 1, 0), 1);
                     cMusicSys_SetSongTag(mon2, kSONGTAG_PkTrans);
                     if (cSSXAudio_GetLocationPeakBit(((char*)this), mTransportTrack) == kPEAKBIT_Peak2) {
-                        sBmVtE8C0* vt2 = (sBmVtE8C0*)VPTR_AT(static_cast<cMusicSys*>(this), MUSICSYS_VPTR);
-                        ((tBmSetE8C0)vt2[4].fn)(vthis(mon2, vt2[4]), 2);
+                        SetMusicState(2);
                     } else {
-                        sBmVtE8C0* vt2 = (sBmVtE8C0*)VPTR_AT(static_cast<cMusicSys*>(this), MUSICSYS_VPTR);
-                        ((tBmSetE8C0)vt2[4].fn)(vthis(mon2, vt2[4]), 3);
+                        SetMusicState(3);
                     }
                     cMusicSys_SetVolume(mon2, 0x7F);
                     cMusicSys_PauseSong(mon2);
                 }
             } else {
                 RefreshPeakAmbience(mTransportTrack);
+                // SetMusicState(0x1E) by hand: as the real call (through mon or this) g++ allocates this branch's
+                // registers differently from retail; the other SetMusicState calls here are real.
                 sBmVtE8C0* vt = (sBmVtE8C0*)VPTR_AT(static_cast<cMusicSys*>(this), MUSICSYS_VPTR);
                 ((tBmSetE8C0)vt[4].fn)(vthis(mon, vt[4]), 0x1E);
             }
@@ -2248,9 +2246,7 @@ void cSSXAudio::HandleMusicEvent(int id, int transportCall)
                                     3000, D_004A3648_E8C0->v, 0, 3, 1, 0, 0);
         }
     } else {
-        cMusicSys* mon = this;
-        sBmVtE8C0* vt = (sBmVtE8C0*)VPTR_AT(static_cast<cMusicSys*>(this), MUSICSYS_VPTR);
-        ((tBmSetE8C0)vt[4].fn)(vthis(mon, vt[4]), id);
+        SetMusicState(id);
     }
 }
 #endif

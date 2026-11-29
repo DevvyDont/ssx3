@@ -368,7 +368,9 @@ public:
     char unk_6D18[0x8];             // 0x6D18 padding to 16
     sViewportStack mViewportStack[4]; // 0x6D20 [P] sViewportStack; [R] ctor's fifth array loop (4); [U] mViewportDepth
     // [R] cPS2GraphicsMan_vtbl's slots past cGraphicsMan_vtbl's 121
-    virtual void* SetDisplayMode() __asm__("cPS2GraphicsMan_SetDisplayMode");   // slot 122
+    // slot 122: [U] SetDTV passes six arguments, which it forwards unchanged to GetDisplayMode ([O] bool return)
+    virtual bool SetDisplayMode(int width, int height, unsigned int bpp, unsigned int clutBpp, int fmt, int id)
+        __asm__("cPS2GraphicsMan_SetDisplayMode");
     virtual int GetDisplayMode(int width, int height, unsigned int bpp, unsigned int clutBpp, int fmt, int id)
         __asm__("cPS2GraphicsMan_GetDisplayMode"); // slot 123: [R] cPS2GraphicsMan_GetDisplayMode
     // slot 124: [R] cPS2GraphicsMan_InitCharMatrices

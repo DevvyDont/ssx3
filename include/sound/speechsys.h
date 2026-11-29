@@ -66,7 +66,7 @@ struct cSpeechSys : virtual cStreamSys {
     // The virtuals in cSpeechSys_vtbl's slot order (slots 1 and 4 are pure here; cSSXAudio_cSpeechSys_vtbl fills them
     // with cSSXAudio_PlayPositional and cSSXAudio_PlayPendingDJLine).
     virtual int PlayPositional(int streamIndex, const char* fileName, int fileOffset, int position, int holdTime,
-                               int userInfo, int isHuman, float radius, int viewport) = 0;                 // 1
+                               int userInfo, float radius, int isHuman, int viewport) = 0;                 // 1
     virtual int GetSpeechVolumeIdentifier(int instanceIndex, const char* name)
         __asm__("cSpeechSys_GetSpeechVolumeIdentifier");                                                 // 2
     virtual void* UpdateSpeechVolume(int instanceIndex, int type, int charIndex)

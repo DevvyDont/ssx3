@@ -3013,21 +3013,24 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_SetDisplayMode);
 /**
  * Switches to the display mode that matches a resolution and pixel formats.
  *
- * Calls its own virtual slot 123 (cPS2GraphicsMan_GetDisplayMode) to find the mode, then slot 4 (cPS2GraphicsMan_SetDisplayMode1) with
- * the index. Declared with only @p self: the caller's width, height, format and id arguments are passed on untouched in
- * their registers to slot 123. Slot 122 of cPS2GraphicsMan_vtbl.
+ * Finds the mode with the virtual GetDisplayMode (the arguments are passed on unchanged), then sets it with the virtual
+ * SetDisplayMode1. Slot 122 of cPS2GraphicsMan_vtbl; SetDTV calls it.
  *
- * @return slot 4's result (1), or 0 when no mode matches
+ * @param width  the screen width
+ * @param height  the screen height
+ * @param bpp  frame-buffer bits per pixel (16, 24 or 32)
+ * @param clutBpp  bits per pixel of the second buffer format (16, 24 or 32)
+ * @param fmt  z-buffer bits; only 24 can match
+ * @param id  the mode id to match
+ * @return SetDisplayMode1's result, or false when no mode matches
  */
-void* cPS2GraphicsMan::SetDisplayMode()
+bool cPS2GraphicsMan::SetDisplayMode(int width, int height, unsigned int bpp, unsigned int clutBpp, int fmt, int id)
 {
-    sVEntry<void>* vt = (sVEntry<void>*)VPTR_OF(cGraphicsMan, this);
-    int i = ((int (*)(void*))vt[123].fn)(vthis(this, vt[123]));
+    int i = GetDisplayMode(width, height, bpp, clutBpp, fmt, id);
     if (i >= 0) {
-        vt = (sVEntry<void>*)VPTR_OF(cGraphicsMan, this);
-        return ((void* (*)(void*, int))vt[4].fn)(vthis(this, vt[4]), i);
+        return SetDisplayMode1(i);
     }
-    return 0;
+    return false;
 }
 #endif
 
@@ -3088,23 +3091,16 @@ const char* cPS2GraphicsMan::GetDisplayModeName(int mode)
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_SetDTV);
 #ifdef SKIP_ASM
-struct sPartVEntry122 {
-    short delta;
-    short index;
-    int (*fn)(void*, int, int, int, int, int, int);
-};
-
 /**
- * Switches the digital TV output: calls virtual slot 122 with a 512 x 448 mode (0x200, 0x1C0, 0x18, 0x20, 0x18) and
- * @p enable.
+ * Switches the digital TV output: calls the virtual SetDisplayMode with a 512 x 448 mode (0x200, 0x1C0, 0x18, 0x20,
+ * 0x18) and @p enable as the mode id.
  *
  * @param enable  non-zero to enable DTV output (On Tour Enable)
- * @return the result of slot 122
+ * @return SetDisplayMode's result
  */
 int cPS2GraphicsMan::SetDTV(int enable)
 {
-    sPartVEntry122* vt = (sPartVEntry122*)VPTR_OF(cGraphicsMan, this);
-    return vt[122].fn(vthis(this, vt[122]), 0x200, 0x1C0, 0x18, 0x20, 0x18, enable);
+    return SetDisplayMode(0x200, 0x1C0, 0x18, 0x20, 0x18, enable);
 }
 #endif
 

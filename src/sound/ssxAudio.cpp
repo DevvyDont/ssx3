@@ -490,13 +490,13 @@ static inline void pushPlayOptsLevel(cBankManager* bankMgr)
  * @param position  the speaker's position (t4Vector*), or 0 for none
  * @param holdTime  the stream hold time
  * @param userInfo  the user pointer stored on the voice (the request's identity)
- * @param isHuman  nonzero when the speaker is a human rider
  * @param radius  the 3D radius, or 0 for the default
+ * @param isHuman  nonzero when the speaker is a human rider
  * @param viewport  the speaker's view (two-player side)
  * @return the stream voice handle, or a negative value on failure
  */
 int cSSXAudio::PlayPositional(int streamIndex, const char* fileName, int fileOffset, int position, int holdTime,
-                              int userInfo, int isHuman, float radius, int viewport)
+                              int userInfo, float radius, int isHuman, int viewport)
 {
     cSSXAudio* self = this;
     int voiceHandle = cStreamSys_STREAM_Queue(static_cast<cStreamSys*>(this), streamIndex, holdTime, fileName,
@@ -965,7 +965,6 @@ void cSSXAudio::FrontEndFadeSong()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_FrontEndPurge);
 #ifdef SKIP_ASM
-struct cSSXAudio_FrontEndPurge_vte { short delta; short index; void (*fn)(void*); };
 extern "C" void cMusicSys_StopSong(void*);
 extern "C" void cMusicSys_FadeOut(void*, float);
 extern "C" void cMonitor_MONITOR_DestroyAll(void*);
@@ -976,7 +975,8 @@ extern "C" void cBankManager_BANK_UnLoad(void*, int);
  *
  * When mRadioModeID or mFrontEndRadioModeID is kRADIOMODE_MOUNTAIN it calls cMusicSys_StopSong on the stream system.
  * Otherwise it calls cMusicSys_FadeOut with 1.0 (probably a one-second fade). It then sets the update state to
- * DEFAULT_UPDATE and resets the bank monitor (cMonitor_MONITOR_DestroyAll) and the bank manager (its virtual slot 2).
+ * DEFAULT_UPDATE and resets the bank monitor (cMonitor_MONITOR_DestroyAll) and the bank manager (its virtual
+ * BANKMONITOR_DestroyAll).
  */
 void cSSXAudio::FrontEndPurge()
 {
@@ -988,9 +988,7 @@ void cSSXAudio::FrontEndPurge()
     SetAudioUpdateState(DEFAULT_UPDATE);
     cMonitor_MONITOR_DestroyAll(static_cast<cBankMonitor*>(this));
     cBankManager* bankManager = this;
-    cBankMonitor& monitor = *bankManager;
-    cSSXAudio_FrontEndPurge_vte* vt = (cSSXAudio_FrontEndPurge_vte*)VPTR_AT(bankManager, BANKMANAGER_MONITOR_VPTR);
-    vt[2].fn(vthis(&monitor, vt[2]));
+    bankManager->BANKMONITOR_DestroyAll();
     cBankManager_BANK_UnLoad(*(void**)static_cast<cStreamSys*>(this), 0);
 }
 #endif
@@ -1280,9 +1278,7 @@ void cSSXAudio::InGameDeInit()
     MixVolume(0);
     cMonitor_MONITOR_DestroyAll(static_cast<cBankMonitor*>(this));
     cBankManager* bankManager = this;
-    cBankMonitor& monitor = *bankManager;
-    cSSXAudio_FrontEndPurge_vte* vt = (cSSXAudio_FrontEndPurge_vte*)VPTR_AT(bankManager, BANKMANAGER_MONITOR_VPTR);
-    vt[2].fn(vthis(&monitor, vt[2]));
+    bankManager->BANKMONITOR_DestroyAll();
     cSpeechSys_PurgeInstance((char*)static_cast<cSpeechSys*>(this), 0);
 }
 #endif

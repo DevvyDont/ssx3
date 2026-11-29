@@ -1552,9 +1552,7 @@ void cGame::update()
                 int i;
                 for (i = 0; i < NumRiders_2306B8(AI); i++) {
                     cRider* rider = Rider_2306B8(AI, i);
-                    // cBeing slot 19: vibrationUpdate
-                    sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)VPTR_AT(rider, sizeof(cRiderState));
-                    vt[19].fn(vthis(rider, vt[19]));
+                    rider->vibrationUpdate();
                 }
             }
         }

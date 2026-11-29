@@ -1208,9 +1208,8 @@ extern "C" void cMonitor_MONITOR_DestroyAll1(void* bank, long id);
 
 
 /**
- * Stops a rider's sounds through the bank manager (virtual slot 4), then calls cMonitor_MONITOR_DestroyAll1() with stream
- * key
- * D_004A36A8.
+ * Stops a rider's sounds through the bank manager (the virtual BANKMONITOR_DestroyAllWithPtr), then calls
+ * cMonitor_MONITOR_DestroyAll1() with stream key D_004A36A8.
  *
  * @param Rider  the rider (On Tour cRider* Rider)
  */
@@ -1218,9 +1217,7 @@ extern "C" void cMonitor_MONITOR_DestroyAll1(void* bank, long id);
 void cSSXAudio::StopRiderSound(int Rider)
 {
     cBankManager* bankManager = this;
-    sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)VPTR_AT(bankManager, BANKMANAGER_MONITOR_VPTR);
-    cBankMonitor& monitor = *bankManager;
-    vt[4].fn(vthis(&monitor, vt[4]), Rider);
+    bankManager->BANKMONITOR_DestroyAllWithPtr(Rider);
     cMonitor_MONITOR_DestroyAll1(static_cast<cBankMonitor*>(this), D_004A36A8[0].v);
 }
 #endif

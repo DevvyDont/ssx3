@@ -685,7 +685,7 @@ struct cSSXAudio : cController {
     void PlayGrunt(cRider* vrider, int length, int allowAI) __asm__("cSSXAudio_PlayGrunt");
     int SetMode(int value) __asm__("cSSXAudio_SetMode");
     int PlayPositional(int streamIndex, const char* fileName, int fileOffset, int position, int holdTime, int userInfo,
-                       int isHuman, float radius, int viewport)
+                       float radius, int isHuman, int viewport)
         __asm__("cSSXAudio_PlayPositional");
     float Calc3DPos(cBankMonitorInstance* source, SNDPLAYOPTS* outAngles) __asm__("cSSXAudio_Calc3DPos");
     void SetAudioUpdateState(int State) __asm__("cSSXAudio_SetAudioUpdateState");
