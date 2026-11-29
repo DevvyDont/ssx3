@@ -670,7 +670,6 @@ int cFEStateNetQuickMessages::isChanged()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateLobbyMenu_cFEStateLobbyMenu1);
 #ifdef SKIP_ASM
-extern char* cBXString_EmptyString;
 
 /**
  * Constructs the lobby menu without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then installs
@@ -678,9 +677,6 @@ extern char* cBXString_EmptyString;
  */
 cFEStateLobbyMenu::cFEStateLobbyMenu() : cFEStateNet(0, 0)
 {
-    char* emptyStr = cBXString_EmptyString;
-    mszChannelName.Str = emptyStr;
-    mszRoomName.Str = emptyStr;
 }
 #endif
 
@@ -699,7 +695,6 @@ cFEStateLobbyMenu::~cFEStateLobbyMenu()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateNetCreateRoomPopup_cFEStateNetCreateRoomPopup1);
 #ifdef SKIP_ASM
-extern char* cBXString_EmptyString;
 
 /**
  * Constructs the create-room popup without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then installs
@@ -707,10 +702,6 @@ extern char* cBXString_EmptyString;
  */
 cFEStateNetCreateRoomPopup::cFEStateNetCreateRoomPopup() : cFEStateNet(0, 0)
 {
-    char* emptyStr = cBXString_EmptyString;
-    mszRoomName.Str = emptyStr;
-    mszChannelName.Str = emptyStr;
-    mszPassword.Str = emptyStr;
 }
 #endif
 
@@ -2806,7 +2797,6 @@ cFEStateMPCircuit::~cFEStateMPCircuit()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEUseExistingAccount_cFEUseExistingAccount1);
 #ifdef SKIP_ASM
-extern char* cBXString_EmptyString;
 
 /**
  * Constructs the use-existing-account state without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then
@@ -2815,8 +2805,6 @@ extern char* cBXString_EmptyString;
  */
 cFEUseExistingAccount::cFEUseExistingAccount() : cFEStateNet(0, 0)
 {
-    char* emptyString = cBXString_EmptyString;
-    mszEmail.Str = emptyString;
     unk_6D0 = 0;
     mpTextForgotPassword = 0;
 }
@@ -2946,7 +2934,6 @@ bool cFEStateChallengePopup::onLoseTransition()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateChallengeReceivedPopup_cFEStateChallengeReceivedPopup1);
 #ifdef SKIP_ASM
-extern char* cBXString_EmptyString;
 
 /**
  * Constructs the challenge-received popup without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then
@@ -2954,8 +2941,6 @@ extern char* cBXString_EmptyString;
  */
 cFEStateChallengeReceivedPopup::cFEStateChallengeReceivedPopup() : cFEStateNet(0, 0)
 {
-    char* emptyStr = cBXString_EmptyString;
-    mszChallenger.Str = emptyStr;
 }
 #endif
 
@@ -3241,7 +3226,6 @@ bool cFEStateNetAccountMem::onLoseTransition()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateCreateStep1_cFEStateCreateStep11);
 #ifdef SKIP_ASM
-extern char* cBXString_EmptyString;
 
 /**
  * Constructs an account-creation step-1 state with no engine (the default-constructor copy).
@@ -3251,10 +3235,6 @@ extern char* cBXString_EmptyString;
  */
 cFEStateCreateStep1::cFEStateCreateStep1() : cFEStateNet(0, 0)
 {
-    char* emptyStr = cBXString_EmptyString;
-    mszSavedPassword.Str = emptyStr;
-    mszSavedConfirm.Str = emptyStr;
-    mszSavedMail.Str = emptyStr;
     mbEditAccount = 1;
     mpStaticContinue = 0;
 }
@@ -3518,7 +3498,6 @@ bool cFEStateRelogin::onLoseTransition()
 INCLUDE_ASM("fe/fepopupmisc", cFEStateNetMessenger_cFEStateNetMessenger1);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern char* cBXString_EmptyString;
 
 struct sAlloc_E0F60 {
     sAlloc_E0F60() {}
@@ -3543,10 +3522,6 @@ static inline void InitVec_E0F60(void* vvself, const sAlloc_E0F60& a = sAlloc_E0
  */
 cFEStateNetMessenger::cFEStateNetMessenger() : cFEStateNet(0, 0)
 {
-    char* emptyString = cBXString_EmptyString;
-    mszFoundName.Str = emptyString;
-    mszSearchName.Str = emptyString;
-    mszShownName.Str = emptyString;
     InitVec_E0F60(this);
 }
 #endif
@@ -3586,7 +3561,6 @@ bool cFEStateNetMessenger::onGainTransition(int)
 INCLUDE_ASM("fe/fepopupmisc", cFEStateReadMessagePopup_cFEStateReadMessagePopup1);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern char* cBXString_EmptyString;
 
 struct sAlloc_E0FF0 {
     sAlloc_E0FF0() {}
@@ -3610,8 +3584,6 @@ static inline void InitVec_E0FF0(cFEStateReadMessagePopup* self, const sAlloc_E0
  */
 cFEStateReadMessagePopup::cFEStateReadMessagePopup() : cFEStateNet(0, 0)
 {
-    char* emptyStr = cBXString_EmptyString;
-    mszSender.Str = emptyStr;
     InitVec_E0FF0(this);
 }
 #endif

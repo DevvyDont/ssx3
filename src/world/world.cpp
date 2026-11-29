@@ -209,7 +209,6 @@ void* cWorld::update()
 INCLUDE_ASM("world/world", isValidMap);
 #ifdef SKIP_ASM
 struct cBXString;
-extern "C" void* cBXString_cBXString2(void* self, const char* str);
 extern "C" void cBXString_makeUpper(cBXString* self);
 extern "C" void* FILE_loadz(const char* name, int flags);
 extern "C" int strcmp(const void* a, const void* b);
@@ -248,10 +247,9 @@ extern "C" int isValidMap(const char* path, int n, tWorldSectionScan* names)
         ret = 0;
         for (i = 0; i < n; i++)
         {
-            cBXString upperName;
             unsigned int j;
             names[i].bFound = 0;
-            cBXString_cBXString2(&upperName, ((char*)names[i].sectionName));
+            cBXString upperName((char*)names[i].sectionName);
             cBXString_makeUpper((cBXString*)&upperName);
             for (j = 0; j < data->m_uiNumSections; j++)
             {

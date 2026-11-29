@@ -173,7 +173,7 @@ extern "C" void* func_0041605C(void* dst, const void* src, int n);
  * @param pos  offset of the first character to copy
  * @param extra  extra characters to allocate
  */
-void cBXString::allocCopy(cBXString* dst, int len, int pos, int extra)
+void cBXString::allocCopy(cBXString* dst, int len, int pos, int extra) const
 {
     int total = len + extra;
     if (total == 0)
@@ -399,7 +399,6 @@ void cBXString::concatCopy(int len1, const char* src1, int len2, const char* src
 //100%
 INCLUDE_ASM("bx/bxstring", cBXString_operatorPlus);
 #ifdef SKIP_ASM
-extern char* cBXString_EmptyString;
 extern "C" void cBXString_concatCopy(cBXString* self, int len1, const char* s1, int len2, const char* s2);
 extern "C" cBXString* cBXString_cBXString1(cBXString* self, cBXString* other);
 
@@ -418,7 +417,6 @@ extern "C" cBXString* cBXString_cBXString1(cBXString* self, cBXString* other);
 cBXString* cBXString::operatorPlus(cBXString* left, cBXString* right)
 {
     cBXString joined;
-    joined.Str = cBXString_EmptyString;
     joined.concatCopy(left->getData()->DataLength, left->Str, right->getData()->DataLength, right->Str);
     cBXString1(&joined);
     return this;
@@ -428,7 +426,6 @@ cBXString* cBXString::operatorPlus(cBXString* left, cBXString* right)
 //100%
 INCLUDE_ASM("bx/bxstring", cBXString_operatorPlus1);
 #ifdef SKIP_ASM
-extern char* cBXString_EmptyString;
 extern "C" unsigned int strlen(const char* s);
 extern "C" void cBXString_concatCopy(cBXString* self, int len1, const char* s1, int len2, const char* s2);
 extern "C" cBXString* cBXString_cBXString1(cBXString* self, cBXString* other);
@@ -448,7 +445,6 @@ extern "C" cBXString* cBXString_cBXString1(cBXString* self, cBXString* other);
 cBXString* cBXString::operatorPlus1(cBXString* bxString, const char* str)
 {
     cBXString joined;
-    joined.Str = cBXString_EmptyString;
     // Retail takes the length's address before strlen and reads it after.
     int* lenp = &bxString->getData()->DataLength;
     int len;
@@ -465,7 +461,6 @@ cBXString* cBXString::operatorPlus1(cBXString* bxString, const char* str)
 //100%
 INCLUDE_ASM("bx/bxstring", cBXString_operatorPlus2);
 #ifdef SKIP_ASM
-extern char* cBXString_EmptyString;
 extern "C" unsigned int strlen(const char* s);
 extern "C" void cBXString_concatCopy(cBXString* self, int len1, const char* s1, int len2, const char* s2);
 extern "C" cBXString* cBXString_cBXString1(cBXString* self, cBXString* other);
@@ -485,7 +480,6 @@ extern "C" cBXString* cBXString_cBXString1(cBXString* self, cBXString* other);
 cBXString* cBXString::operatorPlus2(const char* str, cBXString* bxString)
 {
     cBXString joined;
-    joined.Str = cBXString_EmptyString;
     int len;
     if (str != 0)
         len = strlen(str);
@@ -515,7 +509,6 @@ INCLUDE_ASM("bx/bxstring", cBXString_operatorPlus3);
 cBXString* cBXString::operatorPlus3(cBXString* bxString, char ch)
 {
     cBXString joined;
-    joined.Str = cBXString_EmptyString;
     char charBuf = ch;
     joined.concatCopy(bxString->getData()->DataLength, bxString->Str, 1, &charBuf);
     cBXString1(&joined);
@@ -540,7 +533,6 @@ INCLUDE_ASM("bx/bxstring", cBXString_operatorPlus4);
 cBXString* cBXString::operatorPlus4(char ch, cBXString* bxString)
 {
     cBXString joined;
-    joined.Str = cBXString_EmptyString;
     char charBuf = ch;
     joined.concatCopy(1, &charBuf, bxString->getData()->DataLength, bxString->Str);
     cBXString1(&joined);
@@ -746,8 +738,7 @@ void cBXString::freeExtra()
     // retail reads both fields at negative offsets from the one text pointer (-8, -4).
     int text = (int)Str;
     if (((tStringData*)(text - 0xC))->DataLength != ((tStringData*)(text - 0xC))->AllocLength) {
-        cBXString copy;
-        copy.cBXString1(this);
+        cBXString copy(*this);
         int len = copy.getData()->DataLength;
         Reset();
         Realloc(len);
@@ -1070,7 +1061,6 @@ cBXString* cBXString::mid1(cBXString* other, int start, int count)
     if (len < start)
         count = 0;
     cBXString substr;
-    substr.Str = cBXString_EmptyString;
     other->allocCopy(&substr, count, start, 0);
     cBXString1(&substr);
     return this;
@@ -1080,74 +1070,62 @@ cBXString* cBXString::mid1(cBXString* other, int start, int count)
 //100%
 INCLUDE_ASM("bx/bxstring", cBXString_right);
 #ifdef SKIP_ASM
-extern char* cBXString_EmptyString;
 extern "C" void cBXString_allocCopy(cBXString* src, cBXString* dst, int len, int pos, int extra);
 
 /**
- * Returns the last @p n characters of a string (right(n)), with @p n clamped to 0 and the string's length.
+ * Returns the last @p count characters of the string, with @p count clamped to 0 and the string's length.
  *
- * Returns a cBXString by value: @p self is the hidden result pointer and @p other the source (On Tour's
- * this). The tail is copied into a temporary with cBXString_allocCopy, @p self is copy-constructed from it and the
- * temporary destroyed.
+ * The tail is copied into a local with cBXString_allocCopy and returned by value (copied into the result, the local
+ * destroyed).
  *
- * @param other  the source string (On Tour this)
- * @param n      number of characters to take from the end (On Tour count)
- * @return @p self
+ * @param count  number of characters to take from the end
+ * @return the tail
  */
-// Right(n): the last n chars of other.
-cBXString* cBXString::right(cBXString* other, int n)
+cBXString cBXString::right(int count) const
 {
-    if (n < 0)
-        n = 0;
+    if (count < 0)
+        count = 0;
     else
     {
-        int len = other->getData()->DataLength;
-        if (len < n)
-            n = len;
+        int len = getData()->DataLength;
+        if (len < count)
+            count = len;
     }
     cBXString dest;
-    dest.Str = cBXString_EmptyString;
     // read through a plain int* (not a member access), so the load stays after the store to dest, as in retail
-    int* length = &other->getData()->DataLength;
-    other->allocCopy(&dest, n, *length - n, 0);
-    cBXString1(&dest);
-    return this;
+    int* length = &getData()->DataLength;
+    allocCopy(&dest, count, *length - count, 0);
+    return dest;
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("bx/bxstring", cBXString_cBXString5);
 #ifdef SKIP_ASM
-extern char* cBXString_EmptyString;
 extern "C" void cBXString_allocCopy(cBXString* src, cBXString* dst, int len, int pos, int extra);
 
 /**
- * Makes @p self a copy of the first @p n characters of another string (like left(n)), @p n clamped to its
- * length.
+ * Returns the first @p count characters of the string, with @p count clamped to 0 and the string's length.
  *
- * The same shape as cBXString_right() with copy position 0: cBXString_allocCopy copies into a temporary, @p self is
- * copy-constructed from it and the temporary destroyed. cSSXApp_parseCommandLine() uses it to cut a file
- * extension.
+ * The same shape as cBXString::right() with copy position 0: cBXString_allocCopy copies into a local, which is
+ * returned by value. cSSXApp_parseCommandLine() uses it to cut a file extension.
  *
- * @param other  the source string
- * @param n      number of leading characters to keep; negative gives an empty string
- * @return @p self
+ * @param count  number of leading characters to keep; negative gives an empty string
+ * @return the head
  */
-cBXString* cBXString::cBXString5(cBXString* other, int n)
+cBXString cBXString::left(int count) const
 {
-    if (n < 0)
-        n = 0;
+    if (count < 0)
+        count = 0;
     else
     {
-        int len = other->getData()->DataLength;
-        if (len < n)
-            n = len;
+        int len = getData()->DataLength;
+        if (len < count)
+            count = len;
     }
     cBXString dest;
-    dest.Str = cBXString_EmptyString;
-    other->allocCopy(&dest, n, 0, 0);
-    cBXString1(&dest);
-    return this;
+    allocCopy(&dest, count, 0, 0);
+    return dest;
 }
 #endif
 

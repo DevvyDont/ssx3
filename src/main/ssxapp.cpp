@@ -631,10 +631,7 @@ int cSSXApp::loadInputMap(const char* path)
 //100%
 INCLUDE_ASM("main/ssxapp", cSSXApp_parseCommandLine);
 #ifdef SKIP_ASM
-extern "C" void* cBXString_cBXString2(cBXString* self, const char* str);
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
-extern "C" cBXString* cBXString_cBXString5(cBXString* self, cBXString* other, int n);
-extern "C" cBXString* cBXString_right(cBXString* self, cBXString* other, int n);
 extern "C" void* cBXString_operatorE(void* self, void* other);
 int cBXString_reverseFind(cBXString* self, char ch);
 int cBXString_find(cBXString* self, char ch, int len);
@@ -674,22 +671,17 @@ void cSSXApp::parseCommandLine(int argc, char** argv)
                 if (i >= argc) {
                     break;
                 }
-                cBXString track;
-                cBXString_cBXString2(&track, argv[i]);
+                cBXString track(argv[i]);
                 int slash = cBXString_reverseFind(&track, '/');
                 int backslash = cBXString_reverseFind(&track, '\\');
                 int colon = cBXString_reverseFind(&track, ':');
                 int sepPos = MAX_7BF0(slash, MAX_7BF0(backslash, colon));
                 if (sepPos >= 0) {
-                    cBXString trimmed;
-                    cBXString_right(&trimmed, &track, track.getData()->DataLength - sepPos - 1);
-                    cBXString_operatorE(&track, &trimmed);
+                    track = track.right(track.getData()->DataLength - sepPos - 1);
                 }
                 int dot = cBXString_find(&track, '.', 0);
                 if (dot >= 0) {
-                    cBXString trimmed;
-                    cBXString_cBXString5(&trimmed, &track, dot);
-                    cBXString_operatorE(&track, &trimmed);
+                    track = track.left(dot);
                 }
                 cBXString_operatorE(&CommandLineTrack, &track);
             } else if (strcasecmp(opt, str_username_b) == 0) {

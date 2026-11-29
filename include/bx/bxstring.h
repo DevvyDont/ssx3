@@ -50,10 +50,18 @@ struct cBXString {
     // EA's class has user-declared constructors and a destructor (the out-of-line ones are the cBXString_cBXString*
     // functions and _$_9cBXString). They keep the type non-POD, as in EA's source: g++ 2.95 lays out non-POD locals
     // differently (cSSXApp_parseCommandLine's frame is 192 bytes with them, 176 without).
-    cBXString() {}
+    // [O] On Tour: `static char* const EmptyString`, the shared empty text every empty string points at (MFC's
+    // afxEmptyString); [R] retail's cBXString_EmptyString, read gp-relative.
+    static char* const EmptyString __asm__("cBXString_EmptyString");
+    // [O] On Tour `void init()`: points the string at the shared empty text (MFC CString::Init).
+    void init() { Str = EmptyString; }
+    // [O] cBXString(); [R] inlined everywhere as one store of cBXString_EmptyString.
+    cBXString() { init(); }
     cBXString(const cBXString& other) __asm__("cBXString_cBXString1");  // [O] cBXString(const cBXString & src)
     // [O] cBXString(const char * src). `explicit` (ours) keeps it out of implicit conversions.
     explicit cBXString(const char* src) __asm__("cBXString_cBXString2");
+    // [O] cBXString(const char * src, unsigned int len): the first len characters of src.
+    cBXString(const char* src, unsigned int len) __asm__("cBXString_cBXString3");
     ~cBXString();
     // Assignment, as MFC CString's operator= (the retail functions return this).
     cBXString& operator=(const cBXString& src) __asm__("cBXString_operatorE");
@@ -61,6 +69,10 @@ struct cBXString {
     // The header in front of the text. [O] On Tour `tStringData* cBXString::getData() const` (an inline: out-of-line
     // copies in all_in_one_bx / fe / main); [R] retail reads the header at Str-0xC / Str-8 / Str-4 (see above).
     tStringData* getData() const { return (tStringData*)Str - 1; }
+    // [O] left(int count) const / right(int count) const: the first / last count characters, returned by value (the
+    // result object is the retail functions' first argument, this the second).
+    cBXString left(int count) const __asm__("cBXString_cBXString5");
+    cBXString right(int count) const __asm__("cBXString_right");
 #endif
 
     // Methods bound to their retail symbols by asm labels.
@@ -69,7 +81,7 @@ struct cBXString {
     void Reset() __asm__("cBXString_Reset");
     void copyBeforeWrite() __asm__("cBXString_copyBeforeWrite");
     void Resize(int size) __asm__("cBXString_Resize");
-    void allocCopy(cBXString* dst, int len, int pos, int extra) __asm__("cBXString_allocCopy");
+    void allocCopy(cBXString* dst, int len, int pos, int extra) const __asm__("cBXString_allocCopy");
     cBXString* cBXString2(const char* str) __asm__("cBXString_cBXString2");
     cBXString* cBXString3(const char* str, int n) __asm__("cBXString_cBXString3");
     void InitFromCString(int len, const char* str) __asm__("cBXString_InitFromCString");
@@ -97,8 +109,6 @@ struct cBXString {
     cBXString* operatorE2(char ch) __asm__("cBXString_operatorE2");
     cBXString* mid(cBXString* other, int start) __asm__("cBXString_mid");
     cBXString* mid1(cBXString* other, int start, int count) __asm__("cBXString_mid1");
-    cBXString* right(cBXString* other, int n) __asm__("cBXString_right");
-    cBXString* cBXString5(cBXString* other, int n) __asm__("cBXString_cBXString5");
     cBXString* spanIncluding(cBXString* other, int ch) __asm__("cBXString_spanIncluding");
     cBXString* spanExcluding(cBXString* other, int ch) __asm__("cBXString_spanExcluding");
     void vprintf(const char* fmt, char* args) __asm__("cBXString_vprintf");

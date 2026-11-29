@@ -231,70 +231,40 @@ extern "C" int lobbyman_compareStatsAscending(void* self, int sortParam, char* l
 INCLUDE_ASM("dirtysock/tagsunk", __8LobbyMan);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-struct cBXString2;
-cBXString2* cBXString_cBXString(cBXString2* self);
-extern "C" void* cBXString_cBXString2(void* self, const char* s);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void LobbyMan_resetNewAccount(LobbyMan* self);
-// The shared empty-string pointer is read as const so one load serves several string inits.
-extern void* const cBXString_EmptyString_94D0 __asm__("cBXString_EmptyString");
 extern char str_ps2ssx04_ea_com[];
 extern char str_StlBlock_b[];
 
+// The inlined std::list constructor: a circular list of just its head node ("StlBlock"). The new node is written and
+// read back through a reference to mpHead, as retail does (store and reload off LobbyMan's this, the links through
+// the list's).
+inline tLobbyEventList::tLobbyEventList()
+{
+    void*& head = mpHead;
+    head = cMemMan_alloc(0xC, str_StlBlock_b, 0x20000000, 0);
+    ((_List_node<online_Event*>*)mpHead)->_M_next = head;
+    ((_List_node<online_Event*>*)mpHead)->_M_prev = head;
+}
+
 /**
- * Constructs the lobby manager in already-allocated memory and returns it.
+ * Constructs the lobby manager.
  *
- * Zeroes the state words and handles (mState, mServerAddr, mAuthenticated, mLoggedIn, mDisconnected, mbUseCachedAddr,
- * mHaveCPAT, mFindingPlayer, mpLobbyApi, mpHostLookup, the three list handles, mNumPersonas, mpConfig, mRankSlot,
- * unk_0FC, mpSlotTag, the 29 mRankSnapshot slots), sets every string field (mUserName, mPassword, mPersonas[4],
- * mPersona through mAuth) to the shared empty cBXString, builds mServerName as "ps2ssx04.ea.com", allocates the empty
- * mEventList head node ("StlBlock") and constructs the two account forms (cBXString_cBXString), then resets the
- * new-account form with LobbyMan_resetNewAccount(). LobbyMan_createInstance() calls it on a 0x300-byte "LobbyMan" block.
+ * In member order: zeroes the state words and handles (mState through mHaveCPAT, mFindingPlayer, mpLobbyApi,
+ * mpHostLookup, the three list handles, mNumPersonas), the string members (mUserName, mPassword, mPersonas[4],
+ * mPersona through mAuth) start as the shared empty cBXString, mServerName is built as "ps2ssx04.ea.com", mEventList
+ * allocates its empty head node ("StlBlock"), mpConfig, mRankSlot, unk_0FC and mpSlotTag are zeroed and the two
+ * account forms run their constructor (tLobbyAccount::tLobbyAccount). The body zeroes the 29 mRankSnapshot slots and
+ * resets the new-account form with LobbyMan_resetNewAccount(). LobbyMan_createInstance() calls it on a 0x300-byte
+ * "LobbyMan" block.
  */
 LobbyMan::LobbyMan()
+    : mState(0), mServerAddr(0), mAuthenticated(0), mLoggedIn(0), mDisconnected(0), mbUseCachedAddr(0), mHaveCPAT(0),
+      mFindingPlayer(0), mpLobbyApi(0), mpHostLookup(0), mpRoomList(0), mpUserList(0), mpRankList(0), mNumPersonas(0),
+      mServerName(str_ps2ssx04_ea_com), mpConfig(0), mRankSlot(0), unk_0FC(0), mpSlotTag(0)
 {
     // An unused 16-byte local is needed to reproduce the 0x40-byte frame.
     int frameFiller[4];
-    mState = 0;
-    mServerAddr = 0;
-    mAuthenticated = 0;
-    mLoggedIn = 0;
-    mDisconnected = 0;
-    mbUseCachedAddr = 0;
-    mHaveCPAT = 0;
-    mFindingPlayer = 0;
-    mUserName.Str = (char*)cBXString_EmptyString_94D0;
-    mPassword.Str = (char*)cBXString_EmptyString_94D0;
-    mpLobbyApi = 0;
-    mpHostLookup = 0;
-    mpRoomList = 0;
-    mpUserList = 0;
-    mpRankList = 0;
-    mNumPersonas = 0;
-    char** persona = &mPersonas[0];
-    for (int i = 3; i != -1; i--, persona++) {
-        *persona = (char*)cBXString_EmptyString_94D0;
-    }
-    mPersona.Str = (char*)cBXString_EmptyString_94D0;
-    mRoomName.Str = (char*)cBXString_EmptyString_94D0;
-    mGameName.Str = (char*)cBXString_EmptyString_94D0;
-    mChallengeMessage.Str = (char*)cBXString_EmptyString_94D0;
-    mHostName.Str = (char*)cBXString_EmptyString_94D0;
-    mOppoName.Str = (char*)cBXString_EmptyString_94D0;
-    mOpponent.Str = (char*)cBXString_EmptyString_94D0;
-    mAuth.Str = (char*)cBXString_EmptyString_94D0;
-    cBXString_cBXString2(&mServerName, str_ps2ssx04_ea_com);
-    // the inlined std::list constructor: a circular list of just its head node ("StlBlock")
-    tLobbyEventList* lst = &mEventList;
-    mEventList.mpHead = cMemMan_alloc(0xC, str_StlBlock_b, 0x20000000, 0);
-    ((_List_node<online_Event*>*)lst->mpHead)->_M_next = mEventList.mpHead;
-    ((_List_node<online_Event*>*)lst->mpHead)->_M_prev = mEventList.mpHead;
-    mpConfig = 0;
-    mRankSlot = 0;
-    unk_0FC = 0;
-    mpSlotTag = 0;
-    cBXString_cBXString((cBXString2*)(&mNewAccount));
-    cBXString_cBXString((cBXString2*)(&mAccount));
     for (int i = 0x1C; i >= 0; i--)
         mRankSnapshot[i] = 0;
     resetNewAccount();
@@ -323,7 +293,7 @@ static inline void destroyMatchStrings(cBXString* gameName)
 static inline void destroyAccount(tLobbyAccount* account)
 {
     if (&account->mNameOptions[0] != 0) {
-        char** option = &account->mNameOptions[4];
+        cBXString* option = &account->mNameOptions[4];
         while (&account->mNameOptions[0] != option) {
             option--;
             cBXString__cBXString(option, 0);
@@ -365,11 +335,11 @@ extern "C" void LobbyMan__LobbyMan(LobbyMan* self_, int flags)
     destroyMatchStrings(&self_->mGameName);
     self_->mRoomName.~cBXString();
     self_->mPersona.~cBXString();
-    if ((char*)&self_->mPersonas[0] != 0) {
-        char* personaSlot = (char*)&self_->mPersonas[4];
-        while ((char*)&self_->mPersonas[0] != personaSlot) {
-            personaSlot -= 4;
-            cBXString__cBXString(personaSlot, 0);
+    if (&self_->mPersonas[0] != 0) {
+        cBXString* persona = &self_->mPersonas[4];
+        while (&self_->mPersonas[0] != persona) {
+            persona--;
+            cBXString__cBXString(persona, 0);
         }
     }
     self_->mPassword.~cBXString();
@@ -5898,7 +5868,6 @@ void LobbyMan::onresultsreportresponse(LobbyApiMsgT* msg)
 INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_getErrorText);
 #ifdef SKIP_ASM
 extern "C" void cBXString_printf(void* str, const char* fmt, ...);
-extern void* cBXString_EmptyString;
 extern char str_Duplicate[];
 extern char str_Timeout[];
 extern char str_Unknown_Error_Code_pct_08x_pct_cpct_cpct[];
@@ -5925,7 +5894,6 @@ cBXString LobbyMan::getErrorText(unsigned int tag)
     default:
     {
         cBXString tagText;
-        tagText.Str = (char*)cBXString_EmptyString;
         cBXString_printf(&tagText, str_Unknown_Error_Code_pct_08x_pct_cpct_cpct, tag, tag >> 24, (tag >> 16) & 0xFF,
                          (tag >> 8) & 0xFF, tag & 0xFF);
         return tagText;
@@ -6128,7 +6096,6 @@ extern "C" void BuddyMan_createBuddyApi(BuddyMan* self, void* a1);
 extern "C" void BuddyApi_configure(void* p, const char* a1, int tag, const char* a3, int a4);
 extern "C" void BuddyApi_connect(void* p, const char* name, int a2, int a3, const char* s1, const char* s2, void* cb, void* user);
 extern "C" void BuddyMan_BuddyFunctor_onconnect_invoke(void* self, void* a1, int a2);
-extern void* cBXString_EmptyString;
 extern char str_colon[];
 extern char str_cso[];
 
@@ -6173,12 +6140,10 @@ void BuddyMan::connect(void* name_, int port, void* a3_, void* a4_, int a5_)
     buddyMan->mbDisconnected = 0;
     buddyMan->mbLoggedIn = 0;
     cBXString loginString;
-    loginString.Str = (char*)cBXString_EmptyString;
     loginString = userName;
     loginString.Concat(str_colon);
     loginString.Concat(password);
     cBXString resourceString;
-    resourceString.Str = (char*)cBXString_EmptyString;
     resourceString = str_cso;
     resourceString.Concat(resource);
     cBXString_operatorE1(&mResource, resource);
@@ -7833,8 +7798,7 @@ void BuddyMan::removeTempEntry(int idx)
     char* name = (char*)getRosterEntry(idx);
     if (name == 0)
         return;
-    cBXString nameStr;
-    cBXString_cBXString2(&nameStr, name);
+    cBXString nameStr(name);
     BuddyApi_removeUser(mpBuddyApi, name, (void*)BuddyMan_BuddyFunctor_onBuddyDelete_invoke, ((char*)this), 600);
     if (hasMessageFrom(nameStr.Str))
     {

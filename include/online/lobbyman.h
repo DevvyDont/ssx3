@@ -40,10 +40,8 @@ struct LobbyApiRefT;    // DirtySock LobbyApi instance (preview mangled name P12
 // An account form (0x50 bytes; field names are ours, from the LobbyApi tags): mNewAccount at 0x260 is what the
 // account screens fill and pass to createaccount (LobbyMan_createAccount(D_004A3028, D_004A3028 + 0x260)) /
 // editaccount (LobbyMan_editAccount); mAccount at 0x2B0 is the logged-in account (onauthentication fills it).
-// [R] built by cBXString_cBXString__FP10cBXString2 (bx/bxstringctor.cpp: 5 strings + a string[4]); the
-// LobbyMan destructor destroys the 5 strings one by one and the [4] as an array. The [4] arrays (mNameOptions,
-// LobbyMan::mPersonas) stay char* views: retail's constructor loops over them look like g++'s element-construction
-// loops of a default constructor that stores the empty rep; with cBXString's `{}` one, g++ adds an emptied loop.
+// [R] built by its out-of-line constructor __13tLobbyAccount (bx/bxstringctor.cpp: the 5 strings, then g++'s element
+// loop over mNameOptions); the LobbyMan destructor destroys the 5 strings one by one and the [4] as an array.
 struct tLobbyAccount {
     cBXString mName;        // 0x00 [U] "NAME" (createaccount, editaccount); onauthentication copies mUserName
     cBXString mPassword;    // 0x04 [U] "PASS" (createaccount); editaccount sends it as "CHNG" (the new password)
@@ -52,8 +50,8 @@ struct tLobbyAccount {
                             //      cFEStateCreateStep1_checkPassword compares it with mPassword, cFEStateCreateStep1_isFormFilled tests it is non-empty
     cBXString mMail;        // 0x0C [U] "MAIL" (createaccount, editaccount); onauthentication stores the server's
     cBXString mParentMail;  // 0x10 [U] "PMAIL" (createaccount, sent when non-empty)
-    char* mNameOptions[4];  // 0x14 [U] "OPTS": LobbyMan_readNameOptions splits the server's comma list of suggested names
-                            //      (onaccountcreated after a refusal); [R] destroyed as an array
+    cBXString mNameOptions[4]; // 0x14 [U] "OPTS": LobbyMan_readNameOptions splits the server's comma list of
+                            //      suggested names (onaccountcreated after a refusal); [R] destroyed as an array
     int mNumNameOptions;    // 0x24 [U] LobbyMan_readNameOptions counts them (up to 4)
     int mBornMonth;         // 0x28 [U] "BORN" "%4d%02d%02d" second field; [R] LobbyMan_resetNewAccount sets 1
     int mBornDay;           // 0x2C [U] "BORN" third field; [R] LobbyMan_resetNewAccount sets 1
@@ -66,6 +64,9 @@ struct tLobbyAccount {
     int mChangePassword;    // 0x44 [U] editaccount sends "PASS"/"CHNG" only when set
     int mChangeSpam;        // 0x48 [U] editaccount sends "SPAM" only when set
     int mChangeMail;        // 0x4C [U] editaccount sends "MAIL" only when set
+
+    // [R] out of line (LobbyMan::LobbyMan calls it for both forms); the ints stay unset.
+    tLobbyAccount();
 };
 
 CHECK_OFFSET(tLobbyAccount, mName, 0x00);
@@ -146,6 +147,8 @@ struct tLobbyEventList {
     void* mpHead;                   // 0x4 [R] the head node ("StlBlock", 0xC bytes); [U] new events are linked in
                                     //     before it (push_back)
 
+    // [R] the inlined std::list constructor (defined in dirtysock/tagsunk, LobbyMan's constructor inlines it).
+    tLobbyEventList();
     // Methods bound to their retail symbols by asm labels.
     void clear() __asm__("tLobbyEventList_clear");
 };
@@ -198,7 +201,7 @@ struct LobbyMan {
     int unk_068;                    // 0x068 no access seen
     int mNumPersonas;               // 0x06C [P] "idx < numpersonas", "numpersonas < max_personas" (preview 0x40);
                                     //       [U] onauthentication counts "PERSONAS"; createpersona appends
-    char* mPersonas[4];             // 0x070 [P] "idx >= 0 && idx < max_personas" (max_personas = 4); [R] ctor inits
+    cBXString mPersonas[4];         // 0x070 [P] "idx >= 0 && idx < max_personas" (max_personas = 4); [R] ctor inits
                                     //       4 empty strings, dtor destroys them as an array; [U] "PERSONAS" list
     cBXString mPersona;             // 0x080 [U] selectpersona copies the chosen name; sent as "PERS" (onln, buddy
                                     //       login, find player); 8 readers outside the unit

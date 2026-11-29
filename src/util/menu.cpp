@@ -3296,7 +3296,6 @@ tRect cFloatMenuItem::preRender()
 //100%
 INCLUDE_ASM("util/menu", prettyFloat);
 #ifdef SKIP_ASM
-extern void* cBXString_EmptyString;
 extern "C" int cBXString_printf(void* str, const char* fmt, ...);
 extern "C" float logf(float x);
 extern "C" int fptodp(float f);
@@ -3341,7 +3340,6 @@ cBXString prettyFloat(float value)
         fmt = str_pct_3g;
     }
     cBXString formatted;
-    formatted.Str = (char*)cBXString_EmptyString;
     cBXString_printf(&formatted, fmt, fptodp(value));
     return formatted;
 }

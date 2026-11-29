@@ -1705,7 +1705,6 @@ int GetHashValue32(char* str);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void* cBXString_cBXString2(void* self, const char* s);
 extern "C" void* cBXString_Concat(void* self, const char* str);
 extern "C" void cUITextScroll_addAsciiString(void* text, char* str);
 extern "C" void trimAndRestoreTextScroll(void* list, int keep, unsigned int sel, int a3, int pos, int a5, int a6, int trim);
@@ -1736,14 +1735,12 @@ void cOVState::PRIVATEMESSAGE_addChatLine(char* name, int ownMessage)
     unsigned short linesOffset = obj->mLinesOffset;
     cBE_getInterface_Fv(SSXApp->BE, 7);
     if (ownMessage != 0) {
-        cBXString lineText;
-        cBXString_cBXString2(&lineText, cBENetworkInterface_networkOpt.strMyName);
+        cBXString lineText(cBENetworkInterface_networkOpt.strMyName);
         cBXString_Concat(&lineText, str_colon_sp_b);
         cBXString_Concat(&lineText, name);
         cUITextScroll_addAsciiString(obj, lineText.Str);
     } else {
-        cBXString lineText;
-        cBXString_cBXString2(&lineText, cBENetworkInterface_networkOpt.strOpponentName);
+        cBXString lineText(cBENetworkInterface_networkOpt.strOpponentName);
         cBXString_Concat(&lineText, str_colon_sp_b);
         cBXString_Concat(&lineText, name);
         cUITextScroll_addAsciiString(obj, lineText.Str);

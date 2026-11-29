@@ -6381,7 +6381,6 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cTrackFileMan_scanTrackIndex)
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern "C" void* FILE_loadsizez(const char* name, int* size, int align);
-extern "C" void cBXString_cBXString3(void* self, const char* s, int len);
 extern "C" void* MEM_free(void* self);
 // PORT: alias; the unit defines cTrackFileMan_checkLocation later with a typed self (cTrackFileMan*).
 extern "C" int cTrackFileMan_checkLocation_17A378(void* selfp, char* name, char* tag) __asm__("cTrackFileMan_checkLocation");
@@ -6458,8 +6457,7 @@ void cTrackFileMan::scanTrackIndex(const char* file)
             cursor++;
         if (stop == start)
             continue;
-        cBXString str;
-        cBXString_cBXString3(&str, start, stop - start);
+        cBXString str(start, stop - start);
         if (cTrackFileMan_checkLocation_17A378(self, str.Str, str.Str)) {
             strcpy(((&self->LocationInfo[0]))[self->NumLocations].File, str.Str);
             strcpy(((&self->LocationInfo[0]))[self->NumLocations].BigFile, str.Str);

@@ -153,7 +153,7 @@ void DeletePersonaMenu::setpersonas(LobbyMan *src)
     int next;
     while (i < src->mNumPersonas - 1) {
         next = i + 1;
-        setPersonaCaption(&mPersonaItems[i], *(src->mPersonas + next));
+        setPersonaCaption(&mPersonaItems[i], (src->mPersonas + next)->Str);
         cMenuItem_activate(&mPersonaItems[i], 1);
         (mPersonaItems + i)->ID = next;
         i = next;
@@ -190,7 +190,7 @@ void PersonaMenu::setpersonas(LobbyMan* src)
 {
     int i = 0;
     for (; i < src->mNumPersonas; i++) {
-        const char* name = src->mPersonas[i];
+        const char* name = src->mPersonas[i].Str;
         cCommandMenuItem* it = &((&mPersonaItems[0]))[i];
         it->Caption = name;
         cMenuItem_activate(it, 1);
@@ -3514,7 +3514,6 @@ int cPopupInfo::getDeferEventsFlag()
 //100%
 INCLUDE_ASM("main/all_in_one_main", cScreenPopup_cScreenPopup1);
 #ifdef SKIP_ASM
-extern char* cBXString_EmptyString;
 
 /**
  * Constructs a screen popup with no engine and no parent (the default constructor).
@@ -3525,8 +3524,6 @@ extern char* cBXString_EmptyString;
  */
 cScreenPopup::cScreenPopup() : cUIState(0, 0)
 {
-    mszInputText.Str = cBXString_EmptyString;
-    mszStaticText.Str = cBXString_EmptyString;
 }
 #endif
 
@@ -4305,7 +4302,6 @@ void cFEStateProfileLoad::setQuitPath(int action)
 //100%
 INCLUDE_ASM("main/all_in_one_main", cKeyboardPopup_cKeyboardPopup1);
 #ifdef SKIP_ASM
-extern char* cBXString_EmptyString;
 
 /**
  * Constructs an on-screen keyboard popup with no engine and no parent (the default constructor).
@@ -4313,10 +4309,8 @@ extern char* cBXString_EmptyString;
  * Runs cUIState's two-argument constructor (cUIState_cUIState1) with null engine and parent, stores cKeyboardPopup_vtbl,
  * sets miMaxCharacters (+0x60) to 63 and mszStatic (+0x424) to the empty cBXString.
  */
-cKeyboardPopup::cKeyboardPopup() : cUIState(0, 0)
+cKeyboardPopup::cKeyboardPopup() : cUIState(0, 0), miMaxCharacters(0x3F)
 {
-    miMaxCharacters = 0x3F;
-    mszStatic.Str = cBXString_EmptyString;
 }
 #endif
 
@@ -4925,7 +4919,6 @@ INCLUDE_ASM("main/all_in_one_main", cFEStateNet_cFEStateNet1);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* cBXString_cBXString2(void* self, const char* str);
 extern char str_sp_E7B0[] __asm__("str_sp");
 extern char str_StlBlock[];
 
@@ -4949,20 +4942,13 @@ struct sList_E7B0 {
  * (cBXString_cBXString2) and allocates the pending-message list's sentinel node (cMemMan_alloc(0xC, "StlBlock")),
  * linking it to itself.
  */
-cFEStateNet::cFEStateNet() : cUIState(0, 0)
+cFEStateNet::cFEStateNet()
+    : cUIState(0, 0), mHasFocus(0), mBlockInput(0), mpKeyboard(0), mpKeyboardText(0), mDisconnectPopupOpen(0),
+      mLeavingOnline(0), mpPopupTextBuf(0), mPopupResult(2), mszTargetUser(str_sp_E7B0)
 {
     // An unused 16-byte local is needed to reproduce the 0x40-byte frame.
     int framePad[4];
     sList_E7B0* msgList = (sList_E7B0*)(&mMsgList);
-    mHasFocus = 0;
-    mBlockInput = 0;
-    mpKeyboard = 0;
-    mpKeyboardText = 0;
-    mDisconnectPopupOpen = 0;
-    mLeavingOnline = 0;
-    mpPopupTextBuf = 0;
-    mPopupResult = 2;
-    cBXString_cBXString2(&mszTargetUser, str_sp_E7B0);
     mMsgList.mpNode = (void*)((sListNode_E7B0*)cMemMan_alloc(0xC, str_StlBlock, 0x20000000, 0));
     msgList->head->next = (sListNode_E7B0*)mMsgList.mpNode;
     msgList->head->prev = (sListNode_E7B0*)mMsgList.mpNode;

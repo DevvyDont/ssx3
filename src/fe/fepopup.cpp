@@ -29,7 +29,6 @@
 INCLUDE_ASM("fe/fepopup", cScreenPopup_cScreenPopup);
 #ifdef SKIP_ASM
 extern "C" void memset(void* dst, int c, int n);
-extern int cBXString_EmptyString;
 // A t3Vector with EA's inline constructor t3Vector(float, float, float) (ours has none): built in a temporary on the
 // stack and copied, as retail does.
 struct t3VectorInit : t3Vector {
@@ -58,9 +57,6 @@ extern tARGB gPopupBlack;
  */
 cScreenPopup::cScreenPopup(cUIEngine* engine, cUIState* owner) : cUIState(engine, owner)
 {
-    int defaultStr = cBXString_EmptyString;
-    mszInputText.Str = (char*)defaultStr;
-    mszStaticText.Str = (char*)defaultStr;
     miDefaultOption = -1;
     mpKeyboard = 0;
     mbShowing = 0;
@@ -3399,7 +3395,6 @@ INCLUDE_ASM("fe/fepopup", cKeyboardPopup_cKeyboardPopup);
 #ifdef SKIP_ASM
 extern "C" void cBXString_Reset(void* self);
 extern "C" void cKeyboardPopup_fillSelectableKeys(cKeyboardPopup* self);
-extern int cBXString_EmptyString;
 extern void* Keyboard;
 
 /**
@@ -3419,7 +3414,6 @@ extern void* Keyboard;
 cKeyboardPopup::cKeyboardPopup(cUIEngine* engine, cUIState* owner, int Password, unsigned char CtrlBits)
     : cUIState(engine, owner)
 {
-    int defaultStr = cBXString_EmptyString;
     mCtrlBits = CtrlBits;
     mbPassword = Password;
     mbSetInputText = 0;
@@ -3434,9 +3428,8 @@ cKeyboardPopup::cKeyboardPopup(cUIEngine* engine, cUIState* owner, int Password,
     miViewableEndIndex = 0;
     mbClearOnFirst = 0;
     mbDisableForFirst = 0;
-    miCurrentKey = 29;
-    mszStatic.Str = (char*)defaultStr;
     miMaxCharacters = 0x3F;
+    miCurrentKey = 29;
     cBXString_Reset(&mszStatic);
     cUsbKeyboard* bx = (cUsbKeyboard*)Keyboard;
     meSkipState = 2;

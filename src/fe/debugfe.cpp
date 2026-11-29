@@ -414,7 +414,6 @@ extern "C" void dispatchLobbyEvent(LobbyMan* self, void* ev)
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_cDebugLobbyScreen);
 #ifdef SKIP_ASM
-extern int cBXString_EmptyString;
 extern void* cDebugLobbyScreen_instance;
 
 
@@ -435,11 +434,7 @@ cDebugLobbyScreen::cDebugLobbyScreen()
     : mState(0), mLoginMenu(this, this), mPersonaMenu(this, this, this), mRoomMenu(this), mOccupantsMenu(this, this),
       mChatMenu(this), mChallengedMenu(this, this), mAbortMenu(this)
 {
-    int emptyText = cBXString_EmptyString;
     cSSXApp* app = SSXApp;
-    mUserName.Str = (char*)emptyText;
-    mPassword.Str = (char*)emptyText;
-    mChallenger.Str = (char*)emptyText;
     mMenuSys.Font = (cFont*)((int)app->DebugFE->Font);
     mMenuSys.Input = (cInput*)((int)app->Inputs[0]);
     mMenuSys.BoxTexture = app->DebugFE->BoxTID;

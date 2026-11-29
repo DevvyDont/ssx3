@@ -12,44 +12,15 @@
 #include "online/lobbyman.h"
 #include "online/onlineevent.h"
 
-extern void* cBXString_EmptyString;
-
-struct cBXString2 {
-    void* field_0x0;
-    void* field_0x4;
-    void* field_0x8;
-    void* field_0xC;
-    void* field_0x10;
-    void* arr[4]; // 0x14-0x23
-};
-
 //100%
-INCLUDE_ASM("bx/bxstringctor", cBXString_cBXString__FP10cBXString2);
+INCLUDE_ASM("bx/bxstringctor", __13tLobbyAccount);
 #ifdef SKIP_ASM
-struct cBXStrK2 {
-    void* str;
-};
-
 /**
- * Initialises nine consecutive cBXString members to the shared empty string.
- *
- * Points five single strings and a four-entry string array at cBXString_EmptyString, the shared empty-string pointer. The
- * lobby manager's constructor runs it on two such blocks (offsets 0x260 and 0x2B0).
- *
- * @return @p self
+ * Constructs an account form: its five strings and the four mNameOptions start as the shared empty string (the
+ * member constructors); the ints are left unset. The lobby manager's constructor runs it on mNewAccount and mAccount.
  */
-cBXString2* cBXString_cBXString(cBXString2* self)
+tLobbyAccount::tLobbyAccount()
 {
-    self->field_0x0 = cBXString_EmptyString;
-    self->field_0x4 = cBXString_EmptyString;
-    self->field_0x8 = cBXString_EmptyString;
-    self->field_0xC = cBXString_EmptyString;
-    self->field_0x10 = cBXString_EmptyString;
-    cBXStrK2* entry = (cBXStrK2*)self->arr;
-    for (int i = 3; i != -1; i--, entry++) {
-        entry->str = cBXString_EmptyString;
-    }
-    return self;
 }
 #endif
 

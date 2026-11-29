@@ -1,6 +1,6 @@
 #include "common.h"
 
-INCLUDE_ASM("bx/bxstring2", cBXString_cBXString__FP10cBXString2);
+INCLUDE_ASM("bx/bxstring2", __13tLobbyAccount);
 
 INCLUDE_ASM("bx/bxstring2", _$_11cChallenger);
 

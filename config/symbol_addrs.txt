@@ -27,7 +27,7 @@ cCrowdRender2D_constructCrowdAnim2D__FPv = 0x002DB980; //type:func
 
 operator_delete__FPi = 0x00317e50; //type:func
 
-cBXString_cBXString__FP10cBXString2 = 0x00268890; //type:func
+__13tLobbyAccount = 0x00268890; //type:func
 cBXString_cBXString1 = 0x00317fe8; //type:func
 cBXString_cBXString2 = 0x003182d8; //type:func
 cBXString_operatorE1 = 0x003184e8; //type:func

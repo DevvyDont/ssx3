@@ -454,7 +454,6 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 
 
-extern char* cBXString_EmptyString;
 extern int cBENewRaceInterface_bIsBamLocation;
 extern char str_data_worlds_c[];
 extern char str_big_b[];
@@ -517,7 +516,6 @@ void cGame::loadTrack()
 {
     void* iface = cBE_getInterface_Fv(cBE_getBE(), 0);
     cBXString name;
-    name.Str = cBXString_EmptyString;
     if (cBENewRaceInterface_bIsBamLocation != 0) {
         name = str_data_worlds_c + cBXString(cBENewRaceInterface_getLocation(iface) + 0x44);
     } else {
@@ -534,7 +532,6 @@ void cGame::loadTrack()
     WorldSound = __11cWorldSound(cMemMan_alloc(592, str_cWorldSound, 0, 0), 0);
     cBXNash_initTheAIFwdDiffCache(BXNash);
     cBXString dir;
-    dir.Str = cBXString_EmptyString;
     World->m_pWorldCache->m_StreamMan.m_bLimitBandWidth = 0;
     dir = str_data_worlds_c + cBXString(cBENewRaceInterface_getLocation(iface) + 0x34);
     int id = *(int*)cBENewRaceInterface_getLocation(iface);
