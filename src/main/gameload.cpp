@@ -38,6 +38,7 @@
 #include "online/commsystem.h"
 #include "online/gamecomm.h"
 #include "scripter/ssxscriptengine.h"
+#include "main/streampause.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
 #include "main/crowdman2d.h"
@@ -751,7 +752,7 @@ void cGame::purge()
     if (ViewMan != 0) cGameViewMan__cGameViewMan(ViewMan, 3);
     delete AI;
     delete Replay;
-    VDelete_FA98((char*)StreamPause, 0x0, 8);
+    delete StreamPause;
     delete SectionMan;
     if (FXLoader != 0) cFXLoader__cFXLoader(FXLoader, 3);
     delete WorldLightMan;
@@ -1596,7 +1597,7 @@ struct tRGBInit : tRGB {
 
 
 /**
- * Lets the game give up focus, once the stream pause (its virtual slot 3) and the screen fade allow it.
+ * Lets the game give up focus, once the stream pause (cStreamPause::Flush) and the screen fade allow it.
  *
  * On success it sets a black screen clear colour, sets the graphics manager's view count (cGraphicsMan::mNumViews)
  * to 1, turns the screen effects off, and calls helpers on the script engine and the load indicator.
@@ -1605,9 +1606,7 @@ struct tRGBInit : tRGB {
  */
 bool cGame::loseFocus()
 {
-    void* obj = StreamPause;
-    sVEntry<int(void*)>* vt = *(sVEntry<int(void*)>**)obj;
-    if (vt[3].fn(vthis(obj, vt[3])) == 0) {
+    if (!StreamPause->Flush()) {
         return false;
     }
     if (!cFadeScreen::loseFocus()) {

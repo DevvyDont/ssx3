@@ -14,6 +14,7 @@
 #include "online/commsystem.h"
 #include "main/ssxapp.h"
 #include "ui/uimenu.h"
+#include "main/streampause.h"
 
 //100%
 INCLUDE_ASM("fe/festateloadhint", cFELoadHintState_onCreateScreen);
@@ -386,18 +387,18 @@ extern "C" int cGameModeMan_cmpRanks(int* firstRider, int* secondRider)
 INCLUDE_ASM("fe/festateloadhint", cStreamPause__cStreamPause);
 #ifdef SKIP_ASM
 void operator_delete(int* ptr);
-extern char cStreamPause_vtbl[];
+extern void* cStreamPause_vtbl[];
 
 /**
- * Destroys an object whose vptr is at +0: stores vtable cStreamPause_vtbl and frees the object when bit 0 of @p flags is set.
- *
- * cStreamPause_vtbl holds this destructor and two slots of __pure_virtual. cGenericStreamPause__cGenericStreamPause in ssxappdtor is an identical copy.
+ * Destroys a stream-pause object of the base class: stores the base vtable cStreamPause_vtbl back and frees the object
+ * when bit 0 of @p flags is set. Retail's out-of-line copy of the inline ~cStreamPause (main/streampause.h; slot 1 of
+ * cStreamPause_vtbl, whose slots 2 and 3 are __pure_virtual); ~cGenericStreamPause compiles to the same code.
  *
  * @param flags  g++ destructor flags (bit 0: free with operator_delete)
  */
-extern "C" void cStreamPause__cStreamPause(void* self, int flags)
+extern "C" void cStreamPause__cStreamPause(cStreamPause* self, int flags)
 {
-    *(void**)self = cStreamPause_vtbl;
+    VPTR_OF(cStreamPause, self) = cStreamPause_vtbl;
     if (flags & 1) {
         operator_delete((int*)self);
     }

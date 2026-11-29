@@ -32,6 +32,7 @@
 #include "fe/feasyncmanager.h"
 #include "animation/animdatabase.h"
 #include "animation/gameanimmap.h"
+#include "main/streampause.h"
 
 //100%
 INCLUDE_ASM("main/ssxapp", cSSXApp_cSSXApp);
@@ -3457,10 +3458,6 @@ struct sVEView_22B008 {
     void (*fn)(void*, float, float, float, float, int);
 };
 
-struct sLoader_22B008 {
-    sVEntry<int(void*, int)>* vt;       // 0x0
-};
-
 struct sHud_22B008 {
     char pad_0x0[0x28];
     sScale_22B008 scale;        // 0x28
@@ -3564,25 +3561,26 @@ static inline void Grow_22B008(sBox_22B008& b, const t4Vector& c)
         b.max.z = c.z;
 }
 
-static inline int IsReady_22B008(cGame* self)
+static inline bool IsReady_22B008(cGame* self)
 {
     cGameViewMan_updateStreamFocus(((sViewMan_22B008*)self->ViewMan));
     if (self->IsStreamPaused != 0) {
-        return 0;
+        return false;
     }
     if (cGameViewMan_isStreamReady(((sViewMan_22B008*)self->ViewMan)) == 0) {
         self->IsStreamPaused = 1;
         self->m_bFlushStreamer = 1;
-        return 0;
+        return false;
     }
-    return 1;
+    return true;
 }
 
 /**
  * Draws one game frame: every camera view of the world, then the 2D overlays, UI and audio tick.
  *
- * Returns false when GrMan's slot 17 returns 0; returns true early while StreamPause (slot 2) holds the frame, while
- * the fade screen is fully faded (drawFade) or while a script plays (cGame_renderVideo draws the cut scene).
+ * Returns false when GrMan's slot 17 returns 0; returns true early while StreamPause (StreamFocusRender) holds the
+ * frame, while the fade screen is fully faded (drawFade) or while a script plays (cGame_renderVideo draws the cut
+ * scene).
  * For each ViewMan view: sets the view, viewport (slot 24), camera matrix (slot 34) and projection (slot 25), draws
  * SkyBox (slot 4) with a near plane of 1.0, then the real near / far planes and render states; builds the world-space
  * box of the view frustum's eight corners (each corner sum, camera position included, is scaled by the near or far
@@ -3603,11 +3601,12 @@ bool cGame::render()
     }
     ((cGfx_22B008*)GrMan)->RenderFullScreenEffects(-1);
     {
-        sLoader_22B008* streamPause = ((sLoader_22B008*)StreamPause);
-        sVEntry<int(void*, int)>* vt = streamPause->vt;
-        char* thisp = (char*)streamPause + vt[2].delta;
-        int (**pfn)(void*, int) = &vt[2].fn;
-        if ((*pfn)(thisp, IsReady_22B008(this)) == 0) {
+        // cStreamPause::StreamFocusRender written out: g++ keeps the slot's address across the argument's calls,
+        // retail keeps the address of its function word.
+        sVEntry<bool(void*, bool)>* vt = (sVEntry<bool(void*, bool)>*)VPTR_OF(cStreamPause, StreamPause);
+        char* thisp = (char*)StreamPause + vt[2].delta;
+        bool (**pfn)(void*, bool) = &vt[2].fn;
+        if (!(*pfn)(thisp, IsReady_22B008(this))) {
             return true;
         }
     }

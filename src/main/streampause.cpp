@@ -2,14 +2,10 @@
 #include "common.h"
 #include "bx/appman.h"
 #include "main/game.h"
+#include "main/streampause.h"
 
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern const char str_GenericStreamPause[];
-extern void* cGenericStreamPause_vtbl[16];
-
-struct cStreamPause {
-    void* vtable;
-};
 
 //99.67%
 INCLUDE_ASM("main/streampause", cStreamPause_construct__Fv);
@@ -17,16 +13,14 @@ INCLUDE_ASM("main/streampause", cStreamPause_construct__Fv);
 /**
  * Allocates and constructs the game's stream-pause object.
  *
- * Allocates 4 bytes named "GenericStreamPause" (type 0x20000000) and stores the vtable cGenericStreamPause_vtbl; there is no
- * null check. cGame_load keeps the result in StreamPause.
+ * `new` allocates the 4-byte cGenericStreamPause through cMemMan_alloc, named "GenericStreamPause" (type
+ * 0x20000000; there is no null check). cGame_load keeps the result in StreamPause.
  *
- * @return the new cStreamPause
+ * @return the new stream pause
  */
-cStreamPause* cStreamPause_construct()
+cStreamPause* cStreamPause::construct()
 {
-    cStreamPause* self = (cStreamPause*)cMemMan_alloc(4, str_GenericStreamPause, 0x20000000, 0);
-    self->vtable = cGenericStreamPause_vtbl;
-    return self;
+    return new (str_GenericStreamPause, 0x20000000, 0) cGenericStreamPause;
 }
 #endif
 

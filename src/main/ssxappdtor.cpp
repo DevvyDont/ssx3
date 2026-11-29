@@ -31,6 +31,7 @@
 #include "online/gamecomm.h"
 #include "scripter/ssxscriptengine.h"
 #include "main/ssxapp.h"
+#include "main/streampause.h"
 
 //100%
 INCLUDE_ASM("main/ssxappdtor", cSSXApp__cSSXApp);
@@ -1667,26 +1668,16 @@ int cGame::getCurrentRenderViewNum()
 #endif
 
 //100%
-INCLUDE_ASM("main/ssxappdtor", cGenericStreamPause__cGenericStreamPause);
+INCLUDE_ASM("main/ssxappdtor", _$_19cGenericStreamPause);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
-extern char cStreamPause_vtbl[];
-
 /**
- * Destroys the game's stream-pause object: resets the vtable to cStreamPause_vtbl and frees the object when asked.
+ * Destroys the game's stream-pause object. The body is empty: the inline ~cStreamPause stores cStreamPause_vtbl.
  *
- * It is the destructor slot of cGenericStreamPause_vtbl, the vtable cStreamPause_construct installs ("GenericStreamPause");
- * cStreamPause_vtbl is the base vtable (destructor cStreamPause__cStreamPause, two pure-virtual slots __pure_virtual).
- *
- * @param flags  destructor flags; bit 0 frees the memory with operator_delete()
+ * Slot 1 of cGenericStreamPause_vtbl, the class cStreamPause::construct creates ("GenericStreamPause"); cGame::purge
+ * deletes the object through it.
  */
-extern "C" void cGenericStreamPause__cGenericStreamPause(int* self, int flags)
+cGenericStreamPause::~cGenericStreamPause()
 {
-    *(void**)self = cStreamPause_vtbl;
-    if (flags & 1) {
-        operator_delete(self);
-    }
 }
 #endif
 
@@ -1694,16 +1685,16 @@ extern "C" void cGenericStreamPause__cGenericStreamPause(int* self, int flags)
 INCLUDE_ASM("main/ssxappdtor", cGenericStreamPause_StreamFocusRender);
 #ifdef SKIP_ASM
 /**
- * Reports the stream focus as rendered exactly when the stream is ready: returns @p streamReady unchanged.
+ * Reports the stream focus as rendered exactly when the stream is ready: returns @p bStreamReady unchanged.
  *
- * Slot +0x14 of the generic stream-pause vtable cGenericStreamPause_vtbl.
+ * Slot 2 of cGenericStreamPause_vtbl; cGame::render draws the frame only when it returns true.
  *
- * @param streamReady  whether the stream is ready
- * @return @p streamReady
+ * @param bStreamReady  whether the stream is ready
+ * @return @p bStreamReady
  */
-extern "C" void* cGenericStreamPause_StreamFocusRender(void* self, void* streamReady)
+bool cGenericStreamPause::StreamFocusRender(bool bStreamReady)
 {
-    return streamReady;
+    return bStreamReady;
 }
 #endif
 
@@ -1711,15 +1702,15 @@ extern "C" void* cGenericStreamPause_StreamFocusRender(void* self, void* streamR
 INCLUDE_ASM("main/ssxappdtor", cGenericStreamPause_Flush__FPv);
 #ifdef SKIP_ASM
 /**
- * Returns 1: the generic stream pause always reports the flush as done.
+ * The generic stream pause always reports the flush as done.
  *
- * Slot +0x1C of the generic stream-pause vtable cGenericStreamPause_vtbl.
+ * Slot 3 of cGenericStreamPause_vtbl; cGame::loseFocus gives up focus only when it returns true.
  *
- * @return 1
+ * @return true
  */
-int cGenericStreamPause_Flush(void* self)
+bool cGenericStreamPause::Flush()
 {
-    return 0x1;
+    return true;
 }
 #endif
 

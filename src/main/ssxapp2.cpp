@@ -68,7 +68,7 @@ INCLUDE_ASM("main/ssxapp2", _$_19cGFReplayStartState);
 
 INCLUDE_ASM("main/ssxapp2", cPauseState_set);
 
-INCLUDE_ASM("main/ssxapp2", cGenericStreamPause__cGenericStreamPause);
+INCLUDE_ASM("main/ssxapp2", _$_19cGenericStreamPause);
 
 INCLUDE_ASM("main/ssxapp2", cGenericStreamPause_StreamFocusRender);
 
