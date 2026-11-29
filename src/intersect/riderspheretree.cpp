@@ -11,6 +11,7 @@
 #include "bx/math3d.h"
 #include "intersect/riderspheretree.h"
 #include "intersect/worldinttypes.h"
+#include "world/patchrecord.h"
 
 // R5900 128-bit GPR quadword, for functions that copy a 16-byte block via a
 // single lq/sq pair instead of word-by-word.
@@ -261,7 +262,7 @@ INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree_ApplyTransform);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (4x4 matrix * vector).
-static inline t4Vector mtxMulVec_9B90(t4Vector* m, t4Vector* v)
+static inline t4Vector mtxMulVec_9B90(const t4Vector* m, const t4Vector* v)
 {
     t4Vector r;
     __asm__(
@@ -3179,10 +3180,8 @@ extern "C" unsigned char* SphereTree_AllocBuf(tSphTreeInfo* selfp)
 //100%
 INCLUDE_ASM("intersect/riderspheretree", cWorldLine_cWorldLine);
 #ifdef SKIP_ASM
-extern char cWorldLine_vtbl[];
-
 // PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (4 float subs).
-static inline t4Vector sphereCapsuleSub(t4Vector* a, t4Vector* b)
+static inline t4Vector sphereCapsuleSub(const t4Vector* a, const t4Vector* b)
 {
     t4Vector r;
     __asm__(
@@ -3200,7 +3199,7 @@ static inline t4Vector sphereCapsuleSub(t4Vector* a, t4Vector* b)
 }
 
 // PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (4 float adds).
-static inline t4Vector sphereCapsuleAdd(t4Vector* a, t4Vector* b)
+static inline t4Vector sphereCapsuleAdd(const t4Vector* a, const t4Vector* b)
 {
     t4Vector r;
     __asm__(
@@ -3253,37 +3252,31 @@ struct sSphereV4_E100 : t4Vector {
 /**
  * Constructs a world line query from two end points.
  *
- * Installs cWorldLine_vtbl (+0x50), stores @p state as the precision (+0x0), clears the flag words (+0x4, +0x8), sets
- * the start (+0x60 and +0x80) to @p startPoint and the direction (+0x70 and +0x90) to @p endPoint - @p startPoint, stores @p idealParam at +0xA0 and
- * builds the bounding box (+0x20 max, +0x30 min, w = 1) and its centre (+0x40). Called by the rider ground and air code
- * (cGroundMotion_setupGroundVectors, cAirPredictor_simStep, cRider_putAt and others).
+ * Stores @p precision, clears the transformed and reject-normal flags, sets the start (p0 and origP0) to @p ap0 and
+ * the direction (dp and origDp) to @p ap1 - @p ap0, keeps @p aIdealParam and builds the bounding box (boxMax /
+ * boxMin, w = 1) and its centre. Called by the rider ground and air code (cGroundMotion_setupGroundVectors,
+ * cAirPredictor_simStep, cRider_putAt and others), the camera and cBXNash_getGroundHeight.
  *
- * @param startPoint  the start point (On Tour ap0)
- * @param endPoint  the end point (On Tour ap1)
- * @param state  the precision, 0..2 (On Tour tIntPrecision)
- * @param idealParam  the preferred hit parameter (On Tour aIdealParam)
- * @return @p self
+ * @param ap0  the start point
+ * @param ap1  the end point
+ * @param aIdealParam  the preferred hit parameter
+ * @param precision  the intersection precision
  */
-extern "C" cWorldLine* cWorldLine_cWorldLine(cWorldLine* self, t4Vector* startPoint, t4Vector* endPoint,
-                                             int state, float idealParam)
+cWorldLine::cWorldLine(const t4Vector& ap0, const t4Vector& ap1, float aIdealParam, tIntPrecision precision)
 {
-    self->mPrecision = state;
-    self->mVtbl = (void**)cWorldLine_vtbl;
-    self->useRejectNormal = 0;
-    self->isTransformed = 0;
-    self->origP0 = *startPoint;
-    self->p0 = self->origP0;
-    self->origDp = sphereCapsuleSub(endPoint, startPoint);
-    self->dp = self->origDp;
-    self->idealParam = idealParam;
-    self->boxMax = sSphereV4_E100(startPoint->x > endPoint->x ? startPoint->x : endPoint->x,
-                               startPoint->y > endPoint->y ? startPoint->y : endPoint->y,
-                               startPoint->z > endPoint->z ? startPoint->z : endPoint->z, 1.0f);
-    self->boxMin = sSphereV4_E100(startPoint->x < endPoint->x ? startPoint->x : endPoint->x,
-                               startPoint->y < endPoint->y ? startPoint->y : endPoint->y,
-                               startPoint->z < endPoint->z ? startPoint->z : endPoint->z, 1.0f);
-    self->boxCenter = sphereCapsuleDiv(sphereCapsuleAdd((t4Vector*)&self->boxMin, (t4Vector*)&self->boxMax), 2.0f);
-    return (self);
+    mPrecision = precision;
+    useRejectNormal = 0;
+    isTransformed = 0;
+    origP0 = ap0;
+    p0 = origP0;
+    origDp = sphereCapsuleSub(&ap1, &ap0);
+    dp = origDp;
+    idealParam = aIdealParam;
+    boxMax = sSphereV4_E100(ap0.x > ap1.x ? ap0.x : ap1.x, ap0.y > ap1.y ? ap0.y : ap1.y,
+                            ap0.z > ap1.z ? ap0.z : ap1.z, 1.0f);
+    boxMin = sSphereV4_E100(ap0.x < ap1.x ? ap0.x : ap1.x, ap0.y < ap1.y ? ap0.y : ap1.y,
+                            ap0.z < ap1.z ? ap0.z : ap1.z, 1.0f);
+    boxCenter = sphereCapsuleDiv(sphereCapsuleAdd(&boxMin, &boxMax), 2.0f);
 }
 #endif
 
@@ -3301,12 +3294,12 @@ INCLUDE_ASM("intersect/riderspheretree", cWorldLine_IsInBoxTransformed);
  */
 // PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (4 float adds).
 // segment self->p0 .. p0+dir overlaps the box [mn, mx]?
-bool cWorldLine::IsInBoxTransformed(t4Vector* mn, t4Vector* mx)
+bool cWorldLine::IsInBoxTransformed(const t3Vector& mn, const t3Vector& mx) const
 {
-    t4Vector endPoint = sphereCapsuleAdd((t4Vector*)&p0, (t4Vector*)&dp);
-    if ((p0.x < mn->x && endPoint.x < mn->x) || (mx->x < p0.x && mx->x < endPoint.x) ||
-        (p0.y < mn->y && endPoint.y < mn->y) || (mx->y < p0.y && mx->y < endPoint.y) ||
-        (p0.z < mn->z && endPoint.z < mn->z) || (mx->z < p0.z && mx->z < endPoint.z)) {
+    t4Vector endPoint = sphereCapsuleAdd(&p0, &dp);
+    if ((p0.x < mn.x && endPoint.x < mn.x) || (mx.x < p0.x && mx.x < endPoint.x) ||
+        (p0.y < mn.y && endPoint.y < mn.y) || (mx.y < p0.y && mx.y < endPoint.y) ||
+        (p0.z < mn.z && endPoint.z < mn.z) || (mx.z < p0.z && mx.z < endPoint.z)) {
         return false;
     }
     return true;
@@ -3335,11 +3328,11 @@ struct sSphereProd_E398 : sSphereV4_E100 {
  * @param scale  the uniform scale applied after the matrix
  */
 // Transforms the capsule's base segment (p0b, dirb) by a matrix and a uniform scale (w kept at 1).
-void cWorldLine::Transform(t4Vector* mat, float scale)
+void cWorldLine::Transform(const t4Matrix& mat, float scale)
 {
     sSphereV4_E100 sc(scale, scale, scale, 1.0f);
-    p0 = sSphereProd_E398(mtxMulVec_9B90(mat, (t4Vector*)&origP0), sc);
-    dp = sSphereProd_E398(mtxMulVec_9B90(mat, (t4Vector*)&origDp), sc);
+    p0 = sSphereProd_E398(mtxMulVec_9B90(mat.row, &origP0), sc);
+    dp = sSphereProd_E398(mtxMulVec_9B90(mat.row, &origDp), sc);
     isTransformed = 1;
 }
 #endif
@@ -3445,30 +3438,31 @@ static inline t4Vector vu0Scale_E4D0(const t4Vector& v, float s)
  * @param hit  receives the intersection point (On Tour ipos)
  * @param outN  receives the hit normal, @p n (On Tour inorm)
  * @param outT  receives the line parameter t (On Tour param); written even when out of range
- * @return nonzero when the segment hits inside the triangle, otherwise 0
+ * @return true when the segment hits inside the triangle
  */
 // segment origin(0x60)+t*dir(0x70) against the plane through *p with normal *n
-int cWorldLine::IsTriInt(t4Vector* vertA, t4Vector* vertB, t4Vector* vertC, t4Vector* n, t4Vector* hit, t4Vector* outN,
-                         float* outT)
+bool cWorldLine::IsTriInt(const t4Vector& vertA, const t4Vector& vertB, const t4Vector& vertC, const t4Vector& n,
+                          t4Vector& hit, t4Vector& outN, float& outT) const
 {
-    t4Vector* origin = (t4Vector*)(&p0);
-    t4Vector* dir = (t4Vector*)(&dp);
-    float denom = vu0Dot_E4D0(*dir, *n);
+    const t4Vector* origin = &p0;
+    const t4Vector* dir = &dp;
+    float denom = vu0Dot_E4D0(*dir, n);
     if (__builtin_fabsf(denom) < 1.000000013351432e-10f) {
-        return 0;
+        return false;
     }
     float lineT;
     {
-        t4Vector toVertA = vu0Sub_E4D0(*vertA, *origin);
-        lineT = vu0Dot_E4D0(toVertA, *n) / denom;
+        t4Vector toVertA = vu0Sub_E4D0(vertA, *origin);
+        lineT = vu0Dot_E4D0(toVertA, n) / denom;
     }
-    *outT = lineT;
+    outT = lineT;
     if (lineT < 0.0f || 1.0f < lineT) {
-        return 0;
+        return false;
     }
-    *hit = vu0Add_E4D0(*origin, vu0Scale_E4D0(*dir, lineT));
-    *outN = *n;
-    return gIsPointInsideTri_tol(vertA, vertB, vertC, hit, 9.999999747378752e-05f);
+    hit = vu0Add_E4D0(*origin, vu0Scale_E4D0(*dir, lineT));
+    outN = n;
+    return gIsPointInsideTri_tol((t4Vector*)&vertA, (t4Vector*)&vertB, (t4Vector*)&vertC, &hit,
+                                 9.999999747378752e-05f);
 }
 #endif
 
@@ -3476,8 +3470,10 @@ int cWorldLine::IsTriInt(t4Vector* vertA, t4Vector* vertB, t4Vector* vertC, t4Ve
 INCLUDE_ASM("intersect/riderspheretree", cWorldLine_Is2SidedTriInt);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-// cWorldLine_vtbl slot 4 (IsTriInt).
-typedef sVEntry<int(void*, t4Vector*, t4Vector*, t4Vector*, t4Vector*, t4Vector*, t4Vector*, void*)> tIsTriIntSlot;
+// cWorldIntersectType's slot 4 (IsTriInt), for the call Is2SidedTriInt keeps written out.
+typedef sVEntry<bool(const void*, const t4Vector&, const t4Vector&, const t4Vector&, const t4Vector&, t4Vector&,
+                     t4Vector&, float&)>
+    tIsTriIntSlot;
 
 /**
  * Intersects the line with a two-sided triangle: the one-sided test with the normal flipped to face the line.
@@ -3493,19 +3489,18 @@ typedef sVEntry<int(void*, t4Vector*, t4Vector*, t4Vector*, t4Vector*, t4Vector*
  * @param hitParam  receives the line parameter (On Tour param)
  * @return the IsTriInt result
  */
-int cWorldLine::Is2SidedTriInt(t4Vector* vertA, t4Vector* vertB, t4Vector* vertC, t4Vector* normal, t4Vector* ipos,
-                               t4Vector* inorm, void* hitParam)
+bool cWorldLine::Is2SidedTriInt(const t4Vector& vertA, const t4Vector& vertB, const t4Vector& vertC,
+                                const t4Vector& normal, t4Vector& ipos, t4Vector& inorm, float& hitParam) const
 {
-    float dp = vu0Dot_E4D0(this->dp, *normal);
-    tIsTriIntSlot* vt;
+    float dp = vu0Dot_E4D0(this->dp, normal);
     if (dp < 0.0f) {
-        vt = (tIsTriIntSlot*)mVtbl;
-        void* target = vthis(this, vt[4]);
-        t4Vector n = vu0Scale_E4D0(*normal, -1.0f);
-        return vt[4].fn(target, vertA, vertB, vertC, &n, ipos, inorm, hitParam);
+        // Written out: retail loads the IsTriInt slot before it negates the normal; g++'s real call negates first.
+        tIsTriIntSlot* vt = (tIsTriIntSlot*)VPTR_AT(this, WORLDINTERSECTTYPE_VPTR);
+        const void* target = vthis(const_cast<cWorldLine*>(this), vt[4]);
+        t4Vector n = vu0Scale_E4D0(normal, -1.0f);
+        return vt[4].fn(target, vertA, vertB, vertC, n, ipos, inorm, hitParam);
     }
-    vt = (tIsTriIntSlot*)mVtbl;
-    return vt[4].fn(vthis(this, vt[4]), vertA, vertB, vertC, normal, ipos, inorm, hitParam);
+    return IsTriInt(vertA, vertB, vertC, normal, ipos, inorm, hitParam);
 }
 #endif
 
@@ -3517,7 +3512,7 @@ INCLUDE_ASM("intersect/riderspheretree", cWorldLine_IsSphTreeInt__FPv);
  *
  * @return always 0
  */
-int cWorldLine::IsSphTreeInt()
+int cWorldLine::IsSphTreeInt(bxSphereTree*, tIntersectInfo*, int) const
 {
     return 0;
 }
@@ -3563,17 +3558,19 @@ struct sRay_E690 {
  * table cWorldLine_IsBoxInt_norms built on first use (flag D_004A5978). A hit is written for the entry (tmin >= 0) and for the
  * exit (tmax < 1): normal, point and t.
  *
- * @param bmin  the box's minimum corner (On Tour bMin)
- * @param bmax  the box's maximum corner (On Tour bMax)
- * @param hits  receives up to 2 intersections (On Tour tIntersectInfo* ti); On Tour's max count is not passed
+ * @param bMin  the box's minimum corner
+ * @param bMax  the box's maximum corner
+ * @param hits  receives up to 2 intersections (On Tour tIntersectInfo* ti); the max count (On Tour num) is ignored
  * @return the number of hits written (0-2)
  */
-int cWorldLine::IsBoxInt(float* bmin, float* bmax, tIntersectInfo* hits)
+int cWorldLine::IsBoxInt(const t3Vector& bMin, const t3Vector& bMax, tIntersectInfo* hits, int) const
 {
+    const float* bmin = &bMin.x;
+    const float* bmax = &bMax.x;
     float tmin = -1.0f;
     float tmax = 2.0f;
-    float* pd = &dp.x;
-    float* po = &p0.x;
+    const float* pd = &dp.x;
+    const float* po = &p0.x;
     int fmin = -1;
     int fmax = -1;
     for (int i = 0; i < 3; i++, bmin++, bmax++, pd++, po++) {
@@ -3656,18 +3653,6 @@ int cWorldLine::IsBoxInt(float* bmin, float* bmax, tIntersectInfo* hits)
 INCLUDE_ASM("intersect/riderspheretree", cWorldLine_IntersectSubPatch);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-struct sLine_E9A0 {
-    char pad_0x00[0x60];
-    t4Vector origin; // 0x60
-    t4Vector dir;    // 0x70
-};
-
-// bicubic patch: one 4x4 coefficient matrix per coordinate
-struct sPatch_E9A0 {
-    char pad_0x00[0x40];
-    t4Vector m[4][4]; // 0x40
-};
-
 struct sVec4_E9A0 : t4Vector {
     sVec4_E9A0(const float& a, const float& b, const float& c, const float& d)
     {
@@ -3794,8 +3779,7 @@ static inline t4Vector vu0Normalize_E9A0(const t4Vector& v)
  * and v; if either leaves [0, 1] it returns without writing a hit. After four steps it writes P(u, v) and the
  * normalised cross(dP/dv, dP/du). The line parameter (delta.z) is not kept (On Tour returns it in param).
  *
- * @param line  the world line (On Tour this)
- * @param patch  the patch's four basis-multiplied control matrices (On Tour tPatchRecord* pPatch)
+ * @param patch  the patch, whose four basis-multiplied control matrices (m_fBm0..3) are evaluated (On Tour pPatch)
  * @param patchU  in: the starting patch coordinate, out: the refined one (On Tour s)
  * @param patchV  in: the starting patch coordinate, out: the refined one (On Tour t)
  * @param outPos  receives the hit point (On Tour ipos)
@@ -3803,13 +3787,13 @@ static inline t4Vector vu0Normalize_E9A0(const t4Vector& v)
  */
 // Intersect the line with a bicubic patch: four Newton steps from (u, v). Writes the hit point and the
 // surface normal only if (u, v) stays inside the unit square.
-extern "C" void cWorldLine_IntersectSubPatch(cWorldLine* line, sPatch_E9A0* patch, float& patchU, float& patchV, t4Vector* outPos,
-                              t4Vector* outNrm)
+void cWorldLine::IntersectSubPatch(const tPatchRecord* patch, float& patchU, float& patchV, t4Vector& outPos,
+                                   t4Vector& outNrm, float&) const
 {
-    t4Vector* mat0 = patch->m[0];
-    t4Vector* mat1 = patch->m[1];
-    t4Vector* mat2 = patch->m[2];
-    t4Vector* mat3 = patch->m[3];
+    const t4Vector* mat0 = (const t4Vector*)patch->m_fBm0;
+    const t4Vector* mat1 = (const t4Vector*)patch->m_fBm1;
+    const t4Vector* mat2 = (const t4Vector*)patch->m_fBm2;
+    const t4Vector* mat3 = (const t4Vector*)patch->m_fBm3;
     t4Vector surfPos;
     t4Vector rowVecs[4];
     float vSquared = patchV * patchV;
@@ -3837,18 +3821,18 @@ extern "C" void cWorldLine_IntersectSubPatch(cWorldLine* line, sPatch_E9A0* patc
     float duy = vu0Dot_E4D0(vPowers, Column_E9A0(rowVecs, 1));
     float duz = vu0Dot_E4D0(vPowers, Column_E9A0(rowVecs, 2));
     for (int i = 0; i < 4; i++) {
-        sVec3_E9A0 originDelta(vu0Sub_E9A0(line->p0, surfPos));
+        sVec3_E9A0 originDelta(vu0Sub_E9A0(p0, surfPos));
         // Jacobian [dP/du dP/dv -dir], filled row by row
         sMat3_E9A0 jacobian;
         jacobian.m[0] = dux;
         jacobian.m[3] = dvx;
-        jacobian.m[6] = -line->dp.x;
+        jacobian.m[6] = -dp.x;
         jacobian.m[1] = duy;
         jacobian.m[4] = dvy;
-        jacobian.m[7] = -line->dp.y;
+        jacobian.m[7] = -dp.y;
         jacobian.m[2] = duz;
         jacobian.m[5] = dvz;
-        jacobian.m[8] = -line->dp.z;
+        jacobian.m[8] = -dp.z;
         {
             sMat3_E9A0 adj;
             adj.m[0] = jacobian.m[4] * jacobian.m[8] - jacobian.m[5] * jacobian.m[7];
@@ -3897,8 +3881,8 @@ extern "C" void cWorldLine_IntersectSubPatch(cWorldLine* line, sPatch_E9A0* patc
     sVec4_E9A0 du(dux, duy, duz);
     sVec4_E9A0 dv(dvx, dvy, dvz);
     t4Vector n = vu0Normalize_E9A0(vu0Cross_E9A0(dv, du));
-    *outPos = surfPos;
-    *outNrm = n;
+    outPos = surfPos;
+    outNrm = n;
 }
 #endif
 

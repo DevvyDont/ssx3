@@ -1518,7 +1518,6 @@ void cWipeoutMotion::resolveGroundMotion()
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_intersectGround);
 #ifdef SKIP_ASM
-extern "C" void* cWorldLine_cWorldLine(void* seg, const t4Vector& a, const t4Vector& b, int n, float r);
 extern "C" float cOverlapList_terrainIntersect1(void* world, void* seg, void* hit, tIntHint* hint);
 
 // PORT: PS2-only VU0 inline asm (vector times scalar).
@@ -1581,10 +1580,9 @@ static inline t4Vector vu0Add_138960(const t4Vector& a, const t4Vector& b)
  */
 float cWipeoutMotion::intersectGround(tIntersectInfo* hit, t4Vector* dir)
 {
-    cWorldLine seg;
     t4Vector* pt = &mPosition;
-    cWorldLine_cWorldLine(&seg, vu0Sub_138960(*pt, vu0Scale_138960(*dir, 200.0f)),
-            vu0Add_138960(*pt, vu0Scale_138960(*dir, 200.0f)), 2, 0.574999988079071f);
+    cWorldLine seg(vu0Sub_138960(*pt, vu0Scale_138960(*dir, 200.0f)), vu0Add_138960(*pt, vu0Scale_138960(*dir, 200.0f)),
+                   0.574999988079071f, kIntPrecision_High);
     cRider* probeRider = this;
     float hitDist = cOverlapList_terrainIntersect1(probeRider->mOverlapList, &seg, hit, probeRider->mLineHint);
     if (hitDist >= 0.0f)

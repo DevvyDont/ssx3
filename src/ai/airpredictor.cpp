@@ -53,8 +53,6 @@ INCLUDE_ASM("ai/airpredictor", cAirPredictor_simStep);
 extern sQuadR t4vect_ZAxis;
 // cAirPredictor_simOneTick is defined later in the unit (with its own vector type).
 float cAirPredictor_simOneTick_3200(void* self, t4Vector* pos, t4Vector* vel, t4Vector* outPos, t4Vector* outVel) __asm__("cAirPredictor_simOneTick");
-// cWorldLine_cWorldLine (intersect/riderspheretree) builds the capsule and returns it.
-extern "C" cWorldLine* cWorldLine_cWorldLine(cWorldLine* ray, t4Vector* a, t4Vector* b, int c, float d);
 extern "C" float cBXNash_terrainIntersect1(void* world, cWorldLine* ray, tIntersectInfo* hit, int c);
 extern "C" float cBXNash_staticObjectIntersect1(void* world, cWorldLine* ray, tIntersectInfo* hit, int c);
 
@@ -229,8 +227,7 @@ extern "C" void cAirPredictor_simStep(cAirPredictor* vself)
     vu0SubEq_3200(segStart, ray);
     vu0AddEq_3200(segEnd, ray);
     tIntersectInfo ti;
-    cWorldLine w1;
-    cWorldLine_cWorldLine(&w1, &segEnd, &segStart, 1, 1.0f);
+    cWorldLine w1(segEnd, segStart, 1.0f, kIntPrecision_Med);
     float hitParam;
     if (self->SimState == 0) {
         hitParam = cBXNash_terrainIntersect1(SSXApp->Game->BXNash, &w1, &ti, 0);

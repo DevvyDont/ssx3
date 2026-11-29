@@ -58,18 +58,28 @@ CHECK_SIZE(luno_cLunoTableEntry, 0x20);
 
 // luno::cLunoTableData: a Luno table's shared, reference-counted hash data (On Tour class cLunoTableData, 0x14:
 // RefCount 0x8, Modulus 0xC, Entries 0x10 after its base cLunoTableDataState). [R] luno_cLunoTable_constructTable
-// allocates 0x14 bytes tagged "LunoTable" and stores Entries, RefCount and Modulus; the dtor is
-// luno_cLunoTableData__cLunoTableData. Flattened as luno_cLunoTableData. Local definitions it replaces: src/luno/lunovm.cpp's
-// struct cLunoTable {pad[8]; refCount; modulus; nodes}.
-struct luno_cLunoTableData {
+// allocates 0x14 bytes tagged "LunoTable" and stores Entries, RefCount and Modulus. A real class in namespace luno
+// (like cLunoTableEntry) with the project's flat name as a typedef; [O] it has no virtuals, so no vtable. Its
+// destructor is g++'s _$_Q24luno14cLunoTableData (luno/lunovm; luno_cLunoTable_destroyTable deletes the data).
+// Local definitions it replaces: src/luno/lunovm.cpp's struct cLunoTable {pad[8]; refCount; modulus; nodes}.
+namespace luno {
+
+class cLunoTableData {
+public:
     char unk_00[0x8];                   // 0x00 [O] the base cLunoTableDataState (its own RefCount / Modulus words); no
                                         //     retail access seen
     int RefCount;                       // 0x08 [O]; [R] constructTable 0, then 1; [U] operator= / destroyTable count it
     int Modulus;                        // 0x0C [O]; [R] constructTable n - 1; [U] get / set hash with it, emptyTable
                                         //     allocates Modulus + 1 entries
-    luno_cLunoTableEntry* Entries;      // 0x10 [O]; [R] constructTable: new cLunoTableEntry[n] ("TableData", array
+    cLunoTableEntry* Entries;           // 0x10 [O]; [R] constructTable: new cLunoTableEntry[n] ("TableData", array
                                         //     cookie); [U] the dtor and emptyTable destroy them
+
+    ~cLunoTableData();                  // [O] g++'s own symbol _$_Q24luno14cLunoTableData (luno/lunovm)
 };
+
+} // namespace luno
+
+typedef luno::cLunoTableData luno_cLunoTableData;
 
 // luno::cLunoTable: a handle to shared table data (On Tour class cLunoTable, 0x4 {cLunoTableData* Data}; ctors
 // cLunoTable(int numEntries) and cLunoTable(const cLunoTable&), dtor, operator=, get, set, emptyTable, ...). The retail

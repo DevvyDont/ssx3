@@ -8,6 +8,7 @@
 #include "object/modifierblock.h"
 #include "world/worldrecords.h"
 #include "intersect/spheretree.h"
+#include "intersect/worldsphtree.h"
 #include "render/ps2bezierman.h"
 #include "ai/rider.h"
 #include "ui/uithing.h"
@@ -2049,8 +2050,6 @@ void cRollerModifier::translateMe(const t4Vector* off)
 //100%
 INCLUDE_ASM("object/railmodifier", cRollerModifier_collide);
 #ifdef SKIP_ASM
-extern "C" void* cWorldSphTree_cWorldSphTree(void* self, void* a1, int a2);
-extern "C" void cWorldSphTree__cWorldSphTree(void* self, int flags);
 extern "C" void* cObjectInterface_getNash();
 extern "C" float SphereTree_GetResolution(void* self);
 extern void cRigidBody_rigidImpact_EDC8(void* self, void* hit, void* normal, float a, float b) __asm__("cRigidBody_rigidImpact");
@@ -2232,10 +2231,9 @@ static inline void setOutDirEDC8(cRollerModifier* rollerModifier, const t4Vector
 void cRollerModifier::collide(const tCollideInfo*, const tIntersectInfo*)
 {
     sHitEDC8 hit;
-    char tree[0x70];
-    cWorldSphTree_cWorldSphTree(tree, (char*)&SphTree, 1);
+    cWorldSphTree tree(&SphTree, true);
     float zeroF = 0.0f;
-    float overlap = cBXNash_terrainIntersect1_EDC8(cObjectInterface_getNash(), tree, &hit, (char*)&RollerHint);
+    float overlap = cBXNash_terrainIntersect1_EDC8(cObjectInterface_getNash(), &tree, &hit, (char*)&RollerHint);
     overlap -= SphereTree_GetResolution((char*)&SphTree);
     if (zeroF < overlap) {
         t4Vector push = vu0ScaleEDC8(hit.normal, overlap + 2.0f);
@@ -2258,7 +2256,6 @@ void cRollerModifier::collide(const tCollideInfo*, const tIntersectInfo*)
                 Life = 10.0f;
         }
     }
-    cWorldSphTree__cWorldSphTree(tree, 2);
 }
 #endif
 

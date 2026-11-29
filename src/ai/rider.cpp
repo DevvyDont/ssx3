@@ -785,7 +785,6 @@ extern const t4Vector t4vect_ZAxis_D660 __asm__("t4vect_ZAxis");
 
 
 
-void cWorldLine_cWorldLine_D660(cWorldLine* ray, const t4Vector& a, const t4Vector& b, int n, float t) __asm__("cWorldLine_cWorldLine");
 extern float cBXNash_terrainIntersect1_D660(void* coll, cWorldLine* ray, tIntersectInfo* hit, int flags) __asm__("cBXNash_terrainIntersect1");
 
 
@@ -1084,8 +1083,7 @@ void cRider::putAt(const t4Vector* pos, const float* dir, float drop, int anim)
         t4Vector lo = Add_D660(*pos, Scale_D660(t4vect_ZAxis_D660, -7000.0f));
         t4Vector hi = Add_D660(*pos, Scale_D660(t4vect_ZAxis_D660, 200.0f));
         tIntersectInfo hit;
-        cWorldLine ray;
-        cWorldLine_cWorldLine_D660(&ray, lo, hi, 2, 0.9791666865348816f);
+        cWorldLine ray(lo, hi, 0.9791666865348816f, kIntPrecision_High);
         if (cBXNash_terrainIntersect1_D660(SSXApp->Game->BXNash, &ray, &hit, 0) >= 0.0f)
         {
             placePos = hit.Ipos;
@@ -5331,7 +5329,6 @@ extern t4Vector t4vect_ZAxis_3F38 __asm__("t4vect_ZAxis");
 
 
 
-extern "C" void cWorldLine_cWorldLine_3F38(cWorldLine* ray, const t4Vector& a, const t4Vector& b, int n, float t) __asm__("cWorldLine_cWorldLine");
 extern "C" float cBXNash_terrainIntersect1(void* self, cWorldLine* ray, tIntersectInfo* out, int a3);
 
 // PORT: PS2-only VU0 inline asm (vector * scalar).
@@ -5482,8 +5479,7 @@ t4Vector cRider::GetNISEndPosition()
     t4Vector lo = Add_3F38(pos, Scale_3F38(t4vect_ZAxis_3F38, -7000.0f));
     t4Vector hi = Add_3F38(pos, Scale_3F38(t4vect_ZAxis_3F38, 200.0f));
     tIntersectInfo hit;
-    cWorldLine ray;
-    cWorldLine_cWorldLine_3F38(&ray, lo, hi, 2, 0.9791666865348816f);
+    cWorldLine ray(lo, hi, 0.9791666865348816f, kIntPrecision_High);
     if (cBXNash_terrainIntersect1(SSXApp->Game->BXNash, &ray, &hit, 0) >= 0.0f)
         pos = hit.Ipos;
     AddTo_3F38(pos, Scale_3F38(t4vect_ZAxis_3F38, lift));
@@ -5535,7 +5531,6 @@ extern t4Vector t4vect_ZAxis_42B0 __asm__("t4vect_ZAxis");
 
 
 
-extern "C" void cWorldLine_cWorldLine(cWorldLine* ray, const t4Vector& a, const t4Vector& b, int n, float t);
 extern "C" float cOverlapList_terrainIntersect1(void* coll, cWorldLine* ray, tIntersectInfo* hit, int flags);
 void cRiderHandler_recordSprayBurst_42B0(void* self, void* a, void* b, int c, float x) __asm__("cRiderHandler_recordSprayBurst__FPv");
 
@@ -5713,8 +5708,7 @@ void cRider::SetNISGroundVectors(void* pRiderPos)
     t4Vector lo = Add_42B0(probeBase, Scale_42B0(*(&mGroundNormal), -100.0f));
     t4Vector hi = Add_42B0(probeBase, Scale_42B0(*(&mGroundNormal), 200.0f));
     tIntersectInfo hit;
-    cWorldLine ray;
-    cWorldLine_cWorldLine(&ray, lo, hi, 2, 0.5f);
+    cWorldLine ray(lo, hi, 0.5f, kIntPrecision_High);
     float hitDist = cOverlapList_terrainIntersect1(mOverlapList, &ray, &hit, 0);
     *(&LastGroundNormal) = *(&mGroundNormal);
     if (hitDist > 0.0f && hit.Patch != 0) {

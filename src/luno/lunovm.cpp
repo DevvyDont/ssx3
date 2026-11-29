@@ -4,27 +4,7 @@
 #include "luno/lunofunc.h"
 #include "replay/bxreplayframe.h"
 
-// A script value: {word0, word1, type}. Type 4 is a table, word0 -> cLunoTable.
-struct cLunoValue {
-    int word0;
-    int word1;
-    int type;
-};
-
-// Table chain node: 0x20 bytes, vtable pointer at +0x1C (gcc 2.95 layout).
-struct cLunoVtEntry {
-    short delta;
-    short index;
-    void (*func)(void*, int);
-};
-
-struct cLunoTableEntry {
-    char pad_0x00[0x1C];
-    cLunoVtEntry* vtable;
-};
-
-
-// Table reference: word0 of a type-4 value.
+// Table reference: the Data word of a type-4 (table) value (luno_cLunoTable's layout).
 struct cLunoTableRef {
     luno_cLunoTableData* table;
 };
@@ -864,24 +844,18 @@ void luno_cLunoFunc::readFromReplayFrame(cBxReplayFrame* stream, const char* bas
 #endif
 
 //100%
-INCLUDE_ASM("luno/lunovm", luno_cLunoTableData__cLunoTableData);
+INCLUDE_ASM("luno/lunovm", _$_Q24luno14cLunoTableData);
 #ifdef SKIP_ASM
 /**
- * Destroys a Luno table's shared data: every entry of its entry array, the array, and optionally the object.
+ * Destroys a Luno table's shared data: every entry of its entry array, then the array.
  *
- * When the entry array (+0x10, On Tour Entries) exists it runs each entry's virtual destructor (slot 1, flags 0) from
- * the last to the first (the count sits in the array's 0x10-byte allocation header) and frees the block with
- * cMemMan_free. It frees the object itself with operator_delete when bit 0 of @p flags is set.
- * luno_cLunoTable_destroyTable calls it with 3 once the last reference goes.
- *
- * @param flags  destructor flags; bit 0 frees the object
+ * When the entry array (+0x10, On Tour Entries) exists, delete[] runs each entry's virtual destructor (slot 1, flags 0)
+ * from the last to the first (the count sits in the array's 0x10-byte allocation header) and frees the block with
+ * cMemMan_free. luno_cLunoTable_destroyTable deletes the data once the last reference goes.
  */
-extern "C" void luno_cLunoTableData__cLunoTableData(luno_cLunoTableData* self, int flags)
+luno::cLunoTableData::~cLunoTableData()
 {
-    delete[] self->Entries;
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
+    delete[] Entries;
 }
 #endif
 
@@ -986,23 +960,17 @@ extern "C" void luno_cLunoTable_constructTable_n(cLunoTableRef* ref, int n)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("luno/lunovm", luno_cLunoTable_destroyTable);
 #ifdef SKIP_ASM
-extern "C" void luno_cLunoTableData__cLunoTableData(luno_cLunoTableData* table, int flags);
-
 /**
  * Destroys the table data a Luno table handle points at and clears the handle.
  *
- * Runs luno_cLunoTableData__cLunoTableData on the data with flags 3 (destroy and free) when there is one, then sets the
- * handle to null. luno_cLunoTable_operatorE and luno_cLunoTable__cLunoTable call it when the reference count drops to
- * 0.
+ * Deletes the data (luno::cLunoTableData's destructor, which also frees it) when there is one, then sets the handle to
+ * null. luno_cLunoTable_operatorE and luno_cLunoTable__cLunoTable call it when the reference count drops to 0.
  *
  * @param ref  the table handle
  */
 extern "C" void luno_cLunoTable_destroyTable(cLunoTableRef* ref)
 {
-    luno_cLunoTableData* ownedTable = ref->table;
-    if (ownedTable != 0) {
-        luno_cLunoTableData__cLunoTableData(ownedTable, 3);
-    }
+    delete ref->table;
     ref->table = 0;
 }
 #endif
@@ -1013,7 +981,6 @@ INCLUDE_ASM("luno/lunovm", luno_cLunoTable_emptyTable);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
 extern char str_TableData[];
-extern char luno_cLunoTableEntry_vtbl[];
 
 
 /**
@@ -1066,24 +1033,24 @@ extern "C" cLunoTableRef* luno_cLunoTable_operatorE(cLunoTableRef* self, cLunoTa
 //100%
 INCLUDE_ASM("luno/lunovm", luno_cLunoTable_get);
 #ifdef SKIP_ASM
-extern "C" void luno_cLunoVar__cLunoVar(cLunoValue* self, int flags);
-extern cLunoValue luno_gLunoNil;
+extern "C" void luno_cLunoVar__cLunoVar(luno_cLunoVar* self, int flags);
+extern luno_cLunoVar luno_gLunoNil;
 void* luno_cLunoVar_castIndex(void* self);
 
 
-static inline int lunoKeyEquals_50E0(cLunoValue* a, cLunoValue* b)
+static inline int lunoKeyEquals_50E0(luno_cLunoVar* a, luno_cLunoVar* b)
 {
-    if (b->type == a->type) {
-        return a->word0 == b->word0;
+    if (b->Type == a->Type) {
+        return a->Data.Int == b->Data.Int;
     }
-    if (a->type == eLunoVar_Float && b->type == eLunoVar_Int) {
-        return *(float*)&a->word0 == (float)b->word0;
+    if (a->Type == eLunoVar_Float && b->Type == eLunoVar_Int) {
+        return a->Data.Float == (float)b->Data.Int;
     }
-    if (a->type == eLunoVar_Int && b->type == eLunoVar_Float) {
-        return a->word0 == (int)*(float*)&b->word0;
+    if (a->Type == eLunoVar_Int && b->Type == eLunoVar_Float) {
+        return a->Data.Int == (int)b->Data.Float;
     }
-    if (a->type == eLunoVar_Index && b->type == eLunoVar_Int) {
-        return a->word0 == b->word0;
+    if (a->Type == eLunoVar_Index && b->Type == eLunoVar_Int) {
+        return a->Data.Int == b->Data.Int;
     }
     return 0;
 }
@@ -1099,19 +1066,19 @@ static inline int lunoKeyEquals_50E0(cLunoValue* a, cLunoValue* b)
  * @param intKey  the integer key
  * @return the node's value, or &luno_gLunoNil when absent
  */
-extern "C" cLunoValue* luno_cLunoTable_get(cLunoTableRef* self, unsigned int intKey)
+extern "C" luno_cLunoVar* luno_cLunoTable_get(cLunoTableRef* self, unsigned int intKey)
 {
     luno_cLunoTableData* hashTable = self->table;
     luno_cLunoTableEntry* n = hashTable->Entries + intKey % (unsigned int)hashTable->Modulus;
-    if ((*(cLunoValue*)&n->Value).type != 0) {
+    if (n->Value.Type != 0) {
         do {
-            cLunoValue key;
-            key.type = 3;
+            luno_cLunoVar key;
+            key.Type = 3;
             *(int*)luno_cLunoVar_castIndex(&key) = intKey;
-            int eq = lunoKeyEquals_50E0(&(*(cLunoValue*)&n->Index), &key);
+            int eq = lunoKeyEquals_50E0(&n->Index, &key);
             luno_cLunoVar__cLunoVar(&key, 2);
             if (eq) {
-                return &(*(cLunoValue*)&n->Value);
+                return &n->Value;
             }
             n = n->Next;
         } while (n != 0);
@@ -1123,29 +1090,21 @@ extern "C" cLunoValue* luno_cLunoTable_get(cLunoTableRef* self, unsigned int int
 //100%
 INCLUDE_ASM("luno/lunovm", luno_cLunoTable_get1);
 #ifdef SKIP_ASM
-extern cLunoValue luno_gLunoNil;
+extern luno_cLunoVar luno_gLunoNil;
 
-// Hash node: key, value, chain link (0x20 bytes, vtable at +0x1C).
-struct cLunoNode {
-    cLunoValue key;     // 0x00
-    cLunoValue value;   // 0x0C
-    cLunoNode* next;    // 0x18
-    void* vtable;       // 0x1C
-};
-
-static inline int lunoKeyEquals(cLunoValue* a, cLunoValue* b)
+static inline int lunoKeyEquals(luno_cLunoVar* a, luno_cLunoVar* b)
 {
-    if (b->type == a->type) {
-        return a->word0 == b->word0;
+    if (b->Type == a->Type) {
+        return a->Data.Int == b->Data.Int;
     }
-    if (a->type == eLunoVar_Float && b->type == eLunoVar_Int) {
-        return *(float*)&a->word0 == (float)b->word0;
+    if (a->Type == eLunoVar_Float && b->Type == eLunoVar_Int) {
+        return a->Data.Float == (float)b->Data.Int;
     }
-    if (a->type == eLunoVar_Int && b->type == eLunoVar_Float) {
-        return a->word0 == (int)*(float*)&b->word0;
+    if (a->Type == eLunoVar_Int && b->Type == eLunoVar_Float) {
+        return a->Data.Int == (int)b->Data.Float;
     }
-    if (a->type == eLunoVar_Index && b->type == eLunoVar_Int) {
-        return a->word0 == b->word0;
+    if (a->Type == eLunoVar_Index && b->Type == eLunoVar_Int) {
+        return a->Data.Int == b->Data.Int;
     }
     return 0;
 }
@@ -1163,15 +1122,14 @@ static inline int lunoKeyEquals(cLunoValue* a, cLunoValue* b)
  * @param key  the key value
  * @return the stored value, or luno_gLunoNil
  */
-extern "C" cLunoValue* luno_cLunoTable_get1(cLunoTableRef* self, cLunoValue* key)
+extern "C" luno_cLunoVar* luno_cLunoTable_get1(cLunoTableRef* self, luno_cLunoVar* key)
 {
     luno_cLunoTableData* hashTable = self->table;
-    luno_cLunoTableEntry* n = hashTable->Entries + (unsigned int)key->word0 % (unsigned int)hashTable->Modulus;
+    luno_cLunoTableEntry* n = hashTable->Entries + key->Data.Index % (unsigned int)hashTable->Modulus;
     if (n->Value.Type != 0) {
         do {
-            // cLunoValue, this unit's script value {word0, word1, type}, has luno_cLunoVar's layout
-            if (lunoKeyEquals((cLunoValue*)&n->Index, key)) {
-                return (cLunoValue*)&n->Value;
+            if (lunoKeyEquals(&n->Index, key)) {
+                return &n->Value;
             }
             n = n->Next;
         } while (n != 0);
@@ -1184,56 +1142,43 @@ extern "C" cLunoValue* luno_cLunoTable_get1(cLunoTableRef* self, cLunoValue* key
 INCLUDE_ASM("luno/lunovm", luno_cLunoTable_set);
 #ifdef SKIP_ASM
 extern char str_cLunoTableEntry[];
-extern char luno_cLunoTableEntry_vtbl[];
-
-struct sLunoPair_set {
-    int word0;
-    int word1;
-};
+extern void* luno_cLunoTableEntry_vtbl[];
 
 // PORT: the game's operator new is cMemMan_alloc(size, tag, flags, 0); bound by asm label
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
-// Table chain node (same layout as cLunoNode and luno_cLunoTableEntry).
-struct cLunoNode_set {
-    cLunoValue key;            // 0x00
-    cLunoValue value;          // 0x0C
-    cLunoNode_set* next;       // 0x18
-    cLunoVtEntry* vtable;      // 0x1C
-};
-
-// cLunoValue::operator= (inline Clear of the destination, then copy by type)
-#define LUNO_ASSIGN_SET(D, S)                                              \
-    {                                                                      \
-        cLunoValue* d = &(D);                                              \
-        if ((D).type == eLunoVar_Table) {                                  \
-            luno_cLunoTable__cLunoTable((cLunoTableRef*)d, 2);                           \
-        }                                                                  \
-        d->type = 0;                                                       \
-        (D).word0 = 0;                                                     \
-        if ((S)->type == eLunoVar_Table) {                                 \
-            luno_cLunoTable_operatorE((cLunoTableRef*)d, (cLunoTableRef*)(S));         \
-        } else if ((S)->type == eLunoVar_Func) {                           \
-            *(sLunoPair_set*)&(D) = *(sLunoPair_set*)(S);                  \
-        } else {                                                           \
-            (D).word0 = (S)->word0;                                        \
-        }                                                                  \
-        d->type = (S)->type;                                               \
+// luno_cLunoVar::operator= (inline Clear of the destination, then copy by type)
+#define LUNO_ASSIGN_SET(D, S)                                                   \
+    {                                                                           \
+        luno_cLunoVar* dest = &(D);                                             \
+        if ((D).Type == eLunoVar_Table) {                                       \
+            luno_cLunoTable__cLunoTable((cLunoTableRef*)dest, 2);               \
+        }                                                                       \
+        dest->Type = 0;                                                         \
+        (D).Data.Int = 0;                                                       \
+        if ((S)->Type == eLunoVar_Table) {                                      \
+            luno_cLunoTable_operatorE((cLunoTableRef*)dest, (cLunoTableRef*)(S)); \
+        } else if ((S)->Type == eLunoVar_Func) {                                \
+            (D).Data = (S)->Data;                                               \
+        } else {                                                                \
+            (D).Data.Int = (S)->Data.Int;                                       \
+        }                                                                       \
+        dest->Type = (S)->Type;                                                 \
     }
 
-static inline int lunoKeyEquals_set(cLunoValue* a, cLunoValue* b)
+static inline int lunoKeyEquals_set(luno_cLunoVar* a, luno_cLunoVar* b)
 {
-    if (b->type == a->type) {
-        return a->word0 == b->word0;
+    if (b->Type == a->Type) {
+        return a->Data.Int == b->Data.Int;
     }
-    if (a->type == eLunoVar_Float && b->type == eLunoVar_Int) {
-        return *(float*)&a->word0 == (float)b->word0;
+    if (a->Type == eLunoVar_Float && b->Type == eLunoVar_Int) {
+        return a->Data.Float == (float)b->Data.Int;
     }
-    if (a->type == eLunoVar_Int && b->type == eLunoVar_Float) {
-        return a->word0 == (int)*(float*)&b->word0;
+    if (a->Type == eLunoVar_Int && b->Type == eLunoVar_Float) {
+        return a->Data.Int == (int)b->Data.Float;
     }
-    if (a->type == eLunoVar_Index && b->type == eLunoVar_Int) {
-        return a->word0 == b->word0;
+    if (a->Type == eLunoVar_Index && b->Type == eLunoVar_Int) {
+        return a->Data.Int == b->Data.Int;
     }
     return 0;
 }
@@ -1242,72 +1187,73 @@ static inline int lunoKeyEquals_set(cLunoValue* a, cLunoValue* b)
  * Stores a value under a key in a Luno script table; a nil key does nothing.
  *
  * The key's first word modulo the table size picks the bucket. An empty bucket head, or one with an equal
- * key, takes the value directly. A matching chained node gets the new value and is unlinked and destroyed if
- * that value is nil. A new key with a non-nil value is appended to the chain in a new 0x20-byte node.
+ * key, takes the value directly. A matching chained entry gets the new value and is unlinked and deleted if
+ * that value is nil. A new key with a non-nil value is appended to the chain in a new luno::cLunoTableEntry.
  *
  * @param key  the key value
  * @param val  the value to store (nil removes a chained entry)
  */
-extern "C" void luno_cLunoTable_set(cLunoTableRef* self, cLunoValue* key, cLunoValue* val)
+extern "C" void luno_cLunoTable_set(cLunoTableRef* self, luno_cLunoVar* key, luno_cLunoVar* val)
 {
-    if (key->type == eLunoVar_Nil) {
+    if (key->Type == eLunoVar_Nil) {
         return;
     }
     luno_cLunoTableData* lunoTable = self->table;
-    // cLunoNode_set has luno_cLunoTableEntry's layout, with this unit's cLunoValue key and value
-    cLunoNode_set* n = (cLunoNode_set*)&lunoTable->Entries[(unsigned int)key->word0 % (unsigned int)lunoTable->Modulus];
-    if (n->value.type == eLunoVar_Nil) {
-        LUNO_ASSIGN_SET(n->key, key)
-        LUNO_ASSIGN_SET(n->value, val)
+    luno_cLunoTableEntry* n = &lunoTable->Entries[key->Data.Index % (unsigned int)lunoTable->Modulus];
+    if (n->Value.Type == eLunoVar_Nil) {
+        LUNO_ASSIGN_SET(n->Index, key)
+        LUNO_ASSIGN_SET(n->Value, val)
         return;
     }
-    if (lunoKeyEquals_set(&n->key, key)) {
-        LUNO_ASSIGN_SET(n->value, val)
+    if (lunoKeyEquals_set(&n->Index, key)) {
+        LUNO_ASSIGN_SET(n->Value, val)
         return;
     }
-    cLunoNode_set* prev = n;
-    for (n = n->next; n != 0; n = n->next) {
-        if (lunoKeyEquals_set(&n->key, key)) {
+    luno_cLunoTableEntry* prev = n;
+    for (n = n->Next; n != 0; n = n->Next) {
+        if (lunoKeyEquals_set(&n->Index, key)) {
             {
-                cLunoValue* d = &n->value;
-                if (n->value.type == eLunoVar_Table) {
-                    luno_cLunoTable__cLunoTable((cLunoTableRef*)d, 2);
+                luno_cLunoVar* dest = &n->Value;
+                if (n->Value.Type == eLunoVar_Table) {
+                    luno_cLunoTable__cLunoTable((cLunoTableRef*)dest, 2);
                 }
-                d->type = 0;
+                dest->Type = 0;
                 // Expanded Clear(); the do/while(0) is the original macro's wrapper (changes scheduling).
                 do {
-                    n->value.word0 = 0;
+                    n->Value.Data.Int = 0;
                 } while (0);
-                if (val->type == eLunoVar_Table) {
-                    luno_cLunoTable_operatorE((cLunoTableRef*)d, (cLunoTableRef*)val);
-                } else if (val->type == eLunoVar_Func) {
-                    *(sLunoPair_set*)&n->value = *(sLunoPair_set*)val;
+                if (val->Type == eLunoVar_Table) {
+                    luno_cLunoTable_operatorE((cLunoTableRef*)dest, (cLunoTableRef*)val);
+                } else if (val->Type == eLunoVar_Func) {
+                    n->Value.Data = val->Data;
                 } else {
-                    n->value.word0 = val->word0;
+                    n->Value.Data.Int = val->Data.Int;
                 }
-                d->type = val->type;
+                dest->Type = val->Type;
             }
-            if (n->value.type == eLunoVar_Nil) {
-                prev->next = n->next;
-                if (n != 0) {
-                    n->vtable[1].func(vthis(n, n->vtable[1]), 3);
-                }
+            if (n->Value.Type == eLunoVar_Nil) {
+                prev->Next = n->Next;
+                delete n;
             }
             return;
         }
         prev = n;
     }
-    if (val->type != 0) {
-        cLunoNode_set* node = (cLunoNode_set*)operator new(0x20, str_cLunoTableEntry, 0x20000000, 0);
-        node->value.type = 0;
-        node->value.word0 = 0;
-        node->vtable = (cLunoVtEntry*)luno_cLunoTableEntry_vtbl;
-        node->key.type = 0;
-        node->key.word0 = 0;
-        LUNO_ASSIGN_SET(node->key, key)
-        LUNO_ASSIGN_SET(node->value, val)
-        node->next = 0;
-        prev->next = node;
+    if (val->Type != 0) {
+        // On Tour's cLunoTableEntry(index, value), inlined as retail does: nil members and the vptr, the two
+        // assignments, then Next. Written as a real `new` with an inline ctor, g++ keeps the allocation and the ctor's
+        // this in two registers (one more saved register), so the construction stays spelled out.
+        luno_cLunoTableEntry* entry =
+            (luno_cLunoTableEntry*)operator new(sizeof(luno_cLunoTableEntry), str_cLunoTableEntry, 0x20000000, 0);
+        entry->Value.Type = 0;
+        entry->Value.Data.Int = 0;
+        VPTR_OF(luno_cLunoTableEntry, entry) = luno_cLunoTableEntry_vtbl;
+        entry->Index.Type = 0;
+        entry->Index.Data.Int = 0;
+        LUNO_ASSIGN_SET(entry->Index, key)
+        LUNO_ASSIGN_SET(entry->Value, val)
+        entry->Next = 0;
+        prev->Next = entry;
     }
 }
 #endif
@@ -1315,7 +1261,7 @@ extern "C" void luno_cLunoTable_set(cLunoTableRef* self, cLunoValue* key, cLunoV
 //100%
 INCLUDE_ASM("luno/lunovm", luno_cLunoTable_writeToReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void luno_cLunoVar_writeToReplayFrame(cLunoValue* self, cBxReplayFrame* stream, int base);
+extern "C" void luno_cLunoVar_writeToReplayFrame(luno_cLunoVar* self, cBxReplayFrame* stream, int base);
 
 /**
  * Writes a Luno table to a replay frame: the data's first 8 bytes, the number of used entries, then each one's key and
@@ -1337,14 +1283,14 @@ extern "C" void luno_cLunoTable_writeToReplayFrame(void* vself, cBxReplayFrame* 
     stream->write((const char*)self->table, 8);
     int cnt = 0;
     luno_cLunoTableData* hashTable = self->table;
-    cLunoNode* n = (cLunoNode*)((cLunoTableEntry*)hashTable->Entries);
+    luno_cLunoTableEntry* n = hashTable->Entries;
     for (int i = 0; i <= hashTable->Modulus; i++) {
-        if (n->value.type != 0) {
+        if (n->Value.Type != 0) {
             cnt++;
         }
-        cLunoNode* next = n + 1;
-        for (cLunoNode* chainNode = n->next; chainNode != 0; chainNode = chainNode->next) {
-            if (chainNode->value.type != 0) {
+        luno_cLunoTableEntry* next = n + 1;
+        for (luno_cLunoTableEntry* chainNode = n->Next; chainNode != 0; chainNode = chainNode->Next) {
+            if (chainNode->Value.Type != 0) {
                 cnt++;
             }
         }
@@ -1352,20 +1298,20 @@ extern "C" void luno_cLunoTable_writeToReplayFrame(void* vself, cBxReplayFrame* 
     }
     stream->write((const char*)&cnt, 4);
     if (cnt > 0) {
-        cLunoNode* n = (cLunoNode*)((cLunoTableEntry*)self->table->Entries);
+        luno_cLunoTableEntry* n = self->table->Entries;
         for (int i = 0; i <= self->table->Modulus; i++) {
-            cLunoValue* nodeValue = &n->value;
-            if (n->value.type != 0) {
+            luno_cLunoVar* nodeValue = &n->Value;
+            if (n->Value.Type != 0) {
                 cnt--;
-                luno_cLunoVar_writeToReplayFrame(&n->key, stream, base);
+                luno_cLunoVar_writeToReplayFrame(&n->Index, stream, base);
                 luno_cLunoVar_writeToReplayFrame(nodeValue, stream, base);
             }
-            cLunoNode* next = n + 1;
-            for (cLunoNode* chainNode = n->next; chainNode != 0; chainNode = chainNode->next) {
-                cLunoValue* mv = &chainNode->value;
-                if (chainNode->value.type != 0) {
+            luno_cLunoTableEntry* next = n + 1;
+            for (luno_cLunoTableEntry* chainNode = n->Next; chainNode != 0; chainNode = chainNode->Next) {
+                luno_cLunoVar* mv = &chainNode->Value;
+                if (chainNode->Value.Type != 0) {
                     cnt--;
-                    luno_cLunoVar_writeToReplayFrame(&chainNode->key, stream, base);
+                    luno_cLunoVar_writeToReplayFrame(&chainNode->Index, stream, base);
                     luno_cLunoVar_writeToReplayFrame(mv, stream, base);
                 }
             }
@@ -1378,9 +1324,9 @@ extern "C" void luno_cLunoTable_writeToReplayFrame(void* vself, cBxReplayFrame* 
 //100%
 INCLUDE_ASM("luno/lunovm", luno_cLunoTable_readFromReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void luno_cLunoVar__cLunoVar(cLunoValue* self, int flags);
-extern "C" void luno_cLunoVar_readFromReplayFrame(cLunoValue* self, cBxReplayFrame* stream, int base);
-extern "C" void luno_cLunoTable_set(cLunoTableRef* self, cLunoValue* key, cLunoValue* val);
+extern "C" void luno_cLunoVar__cLunoVar(luno_cLunoVar* self, int flags);
+extern "C" void luno_cLunoVar_readFromReplayFrame(luno_cLunoVar* self, cBxReplayFrame* stream, int base);
+extern "C" void luno_cLunoTable_set(cLunoTableRef* self, luno_cLunoVar* key, luno_cLunoVar* val);
 
 
 /**
@@ -1401,15 +1347,15 @@ extern "C" void luno_cLunoTable_readFromReplayFrame(cLunoTableRef* self, cBxRepl
     *slot = new (str_TableData, 0xA0000000, 0) luno_cLunoTableEntry[self->table->Modulus + 1];
     int i;
     int cnt;
-    cLunoValue key;
-    cLunoValue val;
+    luno_cLunoVar key;
+    luno_cLunoVar val;
     stream->read((char*)&cnt, 4);
     for (i = 0; i < cnt; i++) {
-        key.type = 0;
-        key.word0 = 0;
+        key.Type = 0;
+        key.Data.Int = 0;
         luno_cLunoVar_readFromReplayFrame(&key, stream, base);
-        val.type = 0;
-        val.word0 = 0;
+        val.Type = 0;
+        val.Data.Int = 0;
         luno_cLunoVar_readFromReplayFrame(&val, stream, base);
         luno_cLunoTable_set(self, &key, &val);
         luno_cLunoVar__cLunoVar(&val, 2);
@@ -1429,12 +1375,12 @@ INCLUDE_ASM("luno/lunovm", luno_cLunoVar__cLunoVar);
  *
  * @param flags  g++ destructor flags; bit 0 set frees the variable's memory
  */
-extern "C" void luno_cLunoVar__cLunoVar(cLunoValue* self, int flags)
+extern "C" void luno_cLunoVar__cLunoVar(luno_cLunoVar* self, int flags)
 {
-    if (self->type == eLunoVar_Table) {
+    if (self->Type == eLunoVar_Table) {
         luno_cLunoTable__cLunoTable((cLunoTableRef*)self, 2);
     }
-    self->type = eLunoVar_Nil;
+    self->Type = eLunoVar_Nil;
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -1457,12 +1403,12 @@ extern "C" void luno_cLunoTable_writeToReplayFrame(void* self, cBxReplayFrame* s
  * @param stream  the replay frame
  * @param base  the base address string pointers are stored relative to
  */
-extern "C" void luno_cLunoVar_writeToReplayFrame(cLunoValue* self, cBxReplayFrame* stream, int base)
+extern "C" void luno_cLunoVar_writeToReplayFrame(luno_cLunoVar* self, cBxReplayFrame* stream, int base)
 {
-    stream->write((const char*)&self->type, 4);
-    if (self->type == eLunoVar_Func) {
+    stream->write((const char*)&self->Type, 4);
+    if (self->Type == eLunoVar_Func) {
         ((luno_cLunoFunc*)self)->writeToReplayFrame(stream, base);
-    } else if (self->type == eLunoVar_Table) {
+    } else if (self->Type == eLunoVar_Table) {
         luno_cLunoTable_writeToReplayFrame(self, stream, base);
     } else {
         stream->write((const char*)self, 4);
@@ -1496,7 +1442,7 @@ static inline int lunoReadInt_225CA0(cBxReplayFrame* stream)
  * @param stream  the replay frame
  * @param base  the base address string pointers are relative to
  */
-extern "C" void luno_cLunoVar_readFromReplayFrame(cLunoValue* self, cBxReplayFrame* stream, int base)
+extern "C" void luno_cLunoVar_readFromReplayFrame(luno_cLunoVar* self, cBxReplayFrame* stream, int base)
 {
     int type = lunoReadInt_225CA0(stream);
     if (type == eLunoVar_Func) {
@@ -1504,27 +1450,27 @@ extern "C" void luno_cLunoVar_readFromReplayFrame(cLunoValue* self, cBxReplayFra
         (*(int*)&pair.Chunk) = 0;
         pair.FuncNum = 0;
         pair.readFromReplayFrame(stream, (const char*)base);
-        if (self->type == eLunoVar_Table) {
+        if (self->Type == eLunoVar_Table) {
             luno_cLunoTable__cLunoTable((cLunoTableRef*)self, 2);
         }
-        self->type = eLunoVar_Nil;
-        self->word0 = 0;
+        self->Type = eLunoVar_Nil;
+        self->Data.Int = 0;
         *(luno_cLunoFunc*)self = pair;
-        self->type = type;
+        self->Type = type;
     } else if (type == eLunoVar_Table) {
         luno_cLunoTable ref;
         luno_cLunoTable_cLunoTable_sz((cLunoTableRef*)&ref, 0x20);
         luno_cLunoTable_readFromReplayFrame((cLunoTableRef*)&ref, stream, base);
-        if (self->type == type) {
+        if (self->Type == type) {
             luno_cLunoTable__cLunoTable((cLunoTableRef*)self, 2);
         }
-        self->type = eLunoVar_Nil;
-        self->word0 = 0;
+        self->Type = eLunoVar_Nil;
+        self->Data.Int = 0;
         luno_cLunoTable_operatorE((cLunoTableRef*)self, (cLunoTableRef*)&ref);
-        self->type = type;
+        self->Type = type;
         luno_cLunoTable__cLunoTable((cLunoTableRef*)&ref, 2);
     } else {
-        self->type = type;
+        self->Type = type;
         stream->read((char*)self, 4);
     }
 }
@@ -1541,7 +1487,7 @@ struct sV4_5DE8 {
 } __attribute__((aligned(16)));
 
 extern char D_004C8D18[], D_004C8D28[], D_004C8D38[], D_004C8D48[], D_004C8D58[], D_004C8D68[], D_004C8D78[], D_004C8D88[], D_004C8D98[], D_004C8DA8[], D_004C8DB8[], D_004C8DC8[], D_004C8DD8[], D_004C8DE8[], D_004C8DF8[], D_004C8E08[], D_004C8E18[], D_004C8E28[], D_004C8E38[], D_004C8E48[], D_004C8E58[], D_004C8E68[], D_004C8E78[], D_004C8E88[], D_004C8E98[], D_004C8EA8[], D_004C8EB8[], D_004C8EC8[], D_004C8ED8[], D_004C8EE8[], D_004C8EF8[], D_004C8F08[], D_004C8F18[], D_004C8F28[], D_004C8F38[], D_004C8F48[], D_004C8F58[], D_004C8F68[], D_004C8F78[], D_004C8F88[], D_004C8F98[], D_004C8FA8[], D_004C8FB8[], D_004C8FC8[], D_004C8FD8[], D_004C8FE8[], D_004C8FF8[], D_004C9008[], D_004C9018[], D_004C9028[], D_004C9038[], D_004C9048[], D_004C9058[], D_004C9068[], D_004C9078[], D_004C9088[];
-extern "C" void luno_cLunoVar__cLunoVar(cLunoValue* self, int flags);
+extern "C" void luno_cLunoVar__cLunoVar(luno_cLunoVar* self, int flags);
 
 // PORT: the unit declares func_00225DE8 as void*(int, int); it returns nothing.
 extern "C" void func_00225DE8_impl(int initialize, int priority) __asm__("func_00225DE8");
@@ -1616,8 +1562,8 @@ extern "C" void func_00225DE8_impl(int initialize, int priority)
             new (D_004C9068) sV4_5DE8(1.0f, 0.7843739986419678f, 0.06132800132036209f, 0.03945299983024597f);
             new (D_004C9078) sV4_5DE8(1.0f, 0.0f, 1.0f, 0.0f);
             new (D_004C9088) sV4_5DE8(1.0f, 1.0f, 0.0f, 0.0f);
-            luno_gLunoNil.type = 0;
-            luno_gLunoNil.word0 = 0;
+            luno_gLunoNil.Type = 0;
+            luno_gLunoNil.Data.Int = 0;
         } else {
             luno_cLunoVar__cLunoVar(&luno_gLunoNil, 2);
         }
@@ -1687,7 +1633,7 @@ void* luno_cLunoVar::castIndex()
 }
 #endif
 
-extern cLunoValue luno_gLunoNil;
+extern luno_cLunoVar luno_gLunoNil;
 
 //100%
 INCLUDE_ASM("luno/lunovm", luno_cLunoVar_operatorPlus);
@@ -1703,31 +1649,32 @@ INCLUDE_ASM("luno/lunovm", luno_cLunoVar_operatorPlus);
  * @param rhs  the right operand
  * @return @p self
  */
-extern "C" cLunoValue* luno_cLunoVar_operatorPlus(cLunoValue* self, const cLunoValue& lhs, const cLunoValue& rhs)
+extern "C" luno_cLunoVar* luno_cLunoVar_operatorPlus(luno_cLunoVar* self, const luno_cLunoVar& lhs,
+                                                     const luno_cLunoVar& rhs)
 {
-    if (rhs.type == lhs.type) {
-        if (lhs.type == eLunoVar_Float) {
-            float floatSum = *(float*)&lhs.word0 + *(float*)&rhs.word0;
-            self->type = lhs.type;
+    if (rhs.Type == lhs.Type) {
+        if (lhs.Type == eLunoVar_Float) {
+            float floatSum = lhs.Data.Float + rhs.Data.Float;
+            self->Type = lhs.Type;
             *(float*)luno_cLunoVar_castFloat(self) = floatSum;
-        } else if (lhs.type == eLunoVar_Int) {
-            int i = lhs.word0 + rhs.word0;
-            self->type = lhs.type;
+        } else if (lhs.Type == eLunoVar_Int) {
+            int i = lhs.Data.Int + rhs.Data.Int;
+            self->Type = lhs.Type;
             *(int*)luno_cLunoVar_castInt(self) = i;
-        } else if (lhs.type == eLunoVar_Index) {
-            int i = lhs.word0 + rhs.word0;
-            self->type = lhs.type;
+        } else if (lhs.Type == eLunoVar_Index) {
+            int i = lhs.Data.Int + rhs.Data.Int;
+            self->Type = lhs.Type;
             *(int*)luno_cLunoVar_castIndex(self) = i;
         } else {
             *self = luno_gLunoNil;
         }
-    } else if (lhs.type == eLunoVar_Float && rhs.type == eLunoVar_Int) {
-        float floatSum = *(float*)&lhs.word0 + (float)rhs.word0;
-        self->type = lhs.type;
+    } else if (lhs.Type == eLunoVar_Float && rhs.Type == eLunoVar_Int) {
+        float floatSum = lhs.Data.Float + (float)rhs.Data.Int;
+        self->Type = lhs.Type;
         *(float*)luno_cLunoVar_castFloat(self) = floatSum;
-    } else if (lhs.type == eLunoVar_Int && rhs.type == eLunoVar_Float) {
-        int i = lhs.word0 + (int)*(float*)&rhs.word0;
-        self->type = lhs.type;
+    } else if (lhs.Type == eLunoVar_Int && rhs.Type == eLunoVar_Float) {
+        int i = lhs.Data.Int + (int)rhs.Data.Float;
+        self->Type = lhs.Type;
         *(int*)luno_cLunoVar_castInt(self) = i;
     } else {
         *self = luno_gLunoNil;
@@ -1749,8 +1696,8 @@ INCLUDE_ASM("luno/lunovm", _$_Q24luno15cLunoTableEntry);
 luno::cLunoTableEntry::~cLunoTableEntry()
 {
     delete Next;
-    luno_cLunoVar__cLunoVar((cLunoValue*)&Value, 2);
-    luno_cLunoVar__cLunoVar((cLunoValue*)&Index, 2);
+    luno_cLunoVar__cLunoVar(&Value, 2);
+    luno_cLunoVar__cLunoVar(&Index, 2);
 }
 #endif
 

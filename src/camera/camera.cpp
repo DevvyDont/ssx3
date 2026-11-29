@@ -16,6 +16,7 @@
 #include "world/world.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
+#include "intersect/worldline.h"
 
 // R5900 128-bit GPR quadword, for functions that copy a 16-byte block via a
 // single lq/sq pair instead of word-by-word.
@@ -1038,8 +1039,6 @@ struct sHit_EE00 {
     char pad_0x20[0x60];
 } __attribute__((aligned(16)));
 
-// cWorldLine::cWorldLine(const t4Vector&, const t4Vector&, float, tIntPrecision)
-extern "C" void* cWorldLine_cWorldLine(void* seg, const t4Vector& a, const t4Vector& b, float r, int n);
 extern "C" float cBXNash_terrainIntersect1(void* world, void* seg, sHit_EE00* out, int a3);
 extern "C" int cChaseCameraController_shouldDoExtraGroundTest(void* self);
 
@@ -1243,9 +1242,8 @@ void cCamera::avoidGround()
     if (Dot_EE00(LastGroundNormal, screenLeft) > 0.0f)
         dir = -1.0f;
     ScaleEq_EE00(screenLeft, dir * 50.0f / Length_EE00(screenLeft));
-    char line[176];
-    cWorldLine_cWorldLine(line, Add_EE00(testHigh, screenLeft), Add_EE00(testLow, screenLeft), 0.5f, 2);
-    float hitFraction = cBXNash_terrainIntersect1(nash, line, &info, (int)(&IntersectionHint[0]));
+    cWorldLine line(Add_EE00(testHigh, screenLeft), Add_EE00(testLow, screenLeft), 0.5f, kIntPrecision_High);
+    float hitFraction = cBXNash_terrainIntersect1(nash, &line, &info, (int)(&IntersectionHint[0]));
     if (hitFraction > 0.0f) {
         float normZ = info.normal.z;
         float move;
@@ -1286,10 +1284,9 @@ void cCamera::avoidGround()
     if (cChaseCameraController_shouldDoExtraGroundTest(ChaseController) != 0) {
         t4Vector riderPoint = Add_EE00(ResultAlgorithm.CamTargetPos, Scale_EE00(t4vect_ZAxis, 100.0f));
         t4Vector viewPoint = ResultAlgorithm.Position;
-        char line2[176];
-        cWorldLine_cWorldLine(line2, riderPoint, viewPoint, 0.5f, 2);
+        cWorldLine line2(riderPoint, viewPoint, 0.5f, kIntPrecision_High);
         sHit_EE00 info2;
-        if (cBXNash_terrainIntersect1(SSXApp->Game->BXNash, line2, &info2, 0) > 0.0f) {
+        if (cBXNash_terrainIntersect1(SSXApp->Game->BXNash, &line2, &info2, 0) > 0.0f) {
             if (LastSafePositionInvalid != 0)
                 ResultAlgorithm.Position = Add_EE00(Add_EE00(ResultAlgorithm.CamTargetPos,
                         Scale_EE00(t4vect_ZAxis, 180.0f)), Scale_EE00(Forward_EE00(), 180.0f));

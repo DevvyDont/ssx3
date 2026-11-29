@@ -1,5 +1,6 @@
 #ifndef INTERSECT_WORLDLINE_H
 #define INTERSECT_WORLDLINE_H
+#pragma interface
 
 // cWorldLine: a world-intersection query shaped as a line segment (start point + direction), a cWorldIntersectType.
 // The rider, camera and AI code build one on the stack (cGroundMotion / cAirPredictor_simStep / cRider_putAt /
@@ -11,12 +12,12 @@
 // IsSphTreeInt, IsBoxInt, IntersectSubPatch, IsInBoxTransformed; no destructor slot), stored by the only constructor
 // cWorldLine_cWorldLine.
 // Size 0xB0: On Tour's cWorldLine is 0xB0; retail's last member idealParam is at 0xA0 and the class is 16-byte
-// aligned (t4Vector members); every retail caller reserves exactly 0xB0 (176) stack bytes for it (matched C:
-// char seg[176] / char line[176] in wipeoutmotion, handplantcontrol, camera, worldsphtree; sRay_*[0xB0] in rider.cpp
-// and airpredictor.cpp). Base: cWorldIntersectType (0x00-0x60; EA header intersect/worldinttypes.h, preview asserts),
-// written out inline exactly as in intersect/worldsphere.h, worldsphtree.h and worldrider.h (keep them in step).
+// aligned (t4Vector members); every retail caller reserves exactly 0xB0 (176) stack bytes for it (the callers build
+// cWorldLine locals; cBXNash_getGroundHeight placement-news it into a char seg[176] buffer, since a local there
+// moves its stack frame). Base: cWorldIntersectType (0x00-0x60; EA header intersect/worldinttypes.h, preview asserts).
 //
-// A FLAT layout, like main/game.h: every field at its retail offset, no C++ inheritance yet. Evidence tags:
+// A real C++ class (`#pragma interface`; the equate after it binds g++'s vtable name to the retail table; the
+// constructor and the overrides take On Tour's signatures, as cWorldSphere's do). Evidence tags:
 //   [R] retail constructor cWorldLine_cWorldLine (stores 0x0, 0x4, 0x8, 0x20, 0x30, 0x40, the vptr 0x50, 0x60, 0x70,
 //       0x80, 0x90, 0xA0);
 //   [U] how retail code uses the field (src/intersect/riderspheretree.cpp, the retail asm; cWorldIntersectType's own
@@ -26,25 +27,17 @@
 
 #include "layout.h"
 #include "bx/math3d.h"
+#include "intersect/worldinttypes.h"
 
 struct t4Vector;
 struct tIntersectInfo;
 
-struct cWorldLine {
-    // --- cWorldIntersectType (On Tour 0x60; data 0x00-0x50, then the vptr)
-    int mPrecision;                 // 0x000 [O] tIntPrecision; [R] ctor stores the precision argument (0..2)
-    int isTransformed;              // 0x004 [O] bool (retail word); [R] ctor 0; [U] Transform 1, UnTransform 0
-    int useRejectNormal;            // 0x008 [O] bool (retail word: On Tour 0x5); [R] ctor 0; [U]
-                                    //       cWorldIntersectType_IsMeshInt / _IsPatchInt test it (lw)
-    char unk_00C[0x4];              // 0x00C padding
-    t4Vector rejectNormal;          // 0x010 [O]; [U] cWorldIntersectType_IsMeshInt / _IsPatchInt load it (lqc2)
-    t4Vector boxMax;                // 0x020 [O]; [R] ctor: per-axis max of the two end points (w = 1)
-    t4Vector boxMin;                // 0x030 [O]; [R] ctor: per-axis min of the two end points (w = 1)
-    t4Vector boxCenter;             // 0x040 [O]; [R] ctor: (boxMin + boxMax) / 2
-    void** mVtbl;                   // 0x050 [R] cWorldLine_vtbl (g++ 2.95 puts the vptr after cWorldIntersectType's
-                                    //       data); [U] Is2SidedTriInt calls slot 4 (IsTriInt) through it
-    char unk_054[0xC];              // 0x054 padding (cWorldIntersectType is 16-byte aligned)
-    // --- cWorldLine
+struct cWorldLine : cWorldIntersectType {
+    // inherited from cWorldIntersectType (0x000-0x05F): mPrecision ([R] ctor stores the precision argument, 0..2),
+    // isTransformed ([R] ctor 0; [U] Transform 1, UnTransform 0), useRejectNormal ([R] ctor 0; [U]
+    // cWorldIntersectType_IsMeshInt / _IsPatchInt test it), rejectNormal, boxMax / boxMin ([R] ctor: per-axis max /
+    // min of the two end points, w = 1), boxCenter ([R] ctor: (boxMin + boxMax) / 2), the vptr (0x050: [R]
+    // cWorldLine_vtbl; [U] Is2SidedTriInt calls IsTriInt through it)
     t4Vector p0;                    // 0x060 [O]; [R] ctor = ap0; [U] Transform = mat * origP0 * scale, UnTransform =
                                     //       origP0; IsTriInt / IsBoxInt / IntersectSubPatch / IsInBoxTransformed read it
     t4Vector dp;                    // 0x070 [O]; [R] ctor = ap1 - ap0; [U] Transform = mat * origDp * scale,
@@ -54,31 +47,30 @@ struct cWorldLine {
     float idealParam;               // 0x0A0 [O]; [R] ctor = aIdealParam; [U] GetIdealParam returns it (lwc1)
     char unk_0A4[0xC];              // 0x0A4 padding (16-byte aligned class)
 
-    // Methods bound to their retail symbols by asm labels.
-    bool IsInBoxTransformed(t4Vector* mn, t4Vector* mx) __asm__("cWorldLine_IsInBoxTransformed");
-    void Transform(t4Vector* mat, float scale) __asm__("cWorldLine_Transform");
-    void UnTransform() __asm__("cWorldLine_UnTransform");
-    int IsTriInt(t4Vector* vertA, t4Vector* vertB, t4Vector* vertC, t4Vector* n, t4Vector* hit, t4Vector* outN,
-                 float* outT)
-        __asm__("cWorldLine_IsTriInt");
-    int Is2SidedTriInt(t4Vector* vertA, t4Vector* vertB, t4Vector* vertC, t4Vector* normal, t4Vector* ipos,
-                       t4Vector* inorm, void* hitParam)
+    cWorldLine(const t4Vector& ap0, const t4Vector& ap1, float aIdealParam, tIntPrecision precision)
+        __asm__("cWorldLine_cWorldLine");
+
+    // The cWorldIntersectType virtuals (cWorldLine_vtbl slots 1-9).
+    virtual void Transform(const t4Matrix& mat, float scale) __asm__("cWorldLine_Transform");
+    virtual void UnTransform() __asm__("cWorldLine_UnTransform");
+    virtual float GetIdealParam() const __asm__("cWorldLine_GetIdealParam__FPv");
+    virtual bool IsTriInt(const t4Vector& a, const t4Vector& b, const t4Vector& c, const t4Vector& n, t4Vector& ipos,
+                          t4Vector& inorm, float& param) const __asm__("cWorldLine_IsTriInt");
+    virtual bool Is2SidedTriInt(const t4Vector& a, const t4Vector& b, const t4Vector& c, const t4Vector& n,
+                                t4Vector& ipos, t4Vector& inorm, float& param) const
         __asm__("cWorldLine_Is2SidedTriInt");
-    int IsBoxInt(float* bmin, float* bmax, tIntersectInfo* hits) __asm__("cWorldLine_IsBoxInt");
-    float GetIdealParam() __asm__("cWorldLine_GetIdealParam__FPv");
-    int IsSphTreeInt() __asm__("cWorldLine_IsSphTreeInt__FPv");
+    virtual int IsSphTreeInt(bxSphereTree* tree, tIntersectInfo* ti, int num) const
+        __asm__("cWorldLine_IsSphTreeInt__FPv");
+    virtual int IsBoxInt(const t3Vector& bMin, const t3Vector& bMax, tIntersectInfo* ti, int num) const
+        __asm__("cWorldLine_IsBoxInt");
+    virtual void IntersectSubPatch(const tPatchRecord* pPatch, float& s, float& t, t4Vector& ipos, t4Vector& inorm,
+                                   float& param) const __asm__("cWorldLine_IntersectSubPatch");
+    virtual bool IsInBoxTransformed(const t3Vector& bMin, const t3Vector& bMax) const
+        __asm__("cWorldLine_IsInBoxTransformed");
 };
 
-CHECK_OFFSET(cWorldLine, mPrecision, 0x000);
-CHECK_OFFSET(cWorldLine, isTransformed, 0x004);
-CHECK_OFFSET(cWorldLine, useRejectNormal, 0x008);
-CHECK_OFFSET(cWorldLine, unk_00C, 0x00C);
-CHECK_OFFSET(cWorldLine, rejectNormal, 0x010);
-CHECK_OFFSET(cWorldLine, boxMax, 0x020);
-CHECK_OFFSET(cWorldLine, boxMin, 0x030);
-CHECK_OFFSET(cWorldLine, boxCenter, 0x040);
-CHECK_OFFSET(cWorldLine, mVtbl, 0x050);
-CHECK_OFFSET(cWorldLine, unk_054, 0x054);
+__asm__("_vt$10cWorldLine = cWorldLine_vtbl");
+
 CHECK_OFFSET(cWorldLine, p0, 0x060);
 CHECK_OFFSET(cWorldLine, dp, 0x070);
 CHECK_OFFSET(cWorldLine, origP0, 0x080);

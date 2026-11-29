@@ -1,17 +1,20 @@
 #ifndef INTERSECT_WORLDINTTYPES_H
 #define INTERSECT_WORLDINTTYPES_H
 
-// cWorldIntersectType: the base of every world-intersection query shape (cWorldSphTree, cWorldSphere, cWorldRider):
+// cWorldIntersectType: the base of every world-intersection query shape (cWorldSphTree, cWorldSphere, cWorldLine,
+// cWorldRider):
 // precision, transformed flag, an optional reject normal and the query's world bound box, then the vptr. The nash
 // queries (cBXNash_terrainIntersect / _staticObjectIntersect, cOverlapList_terrainIntersect / _staticObjectIntersect)
 // take one and read its box (boxMax / boxMin) for the overlap test.
 // EA's header: ../source/intersect/worldinttypes.h ([P] the preview's inline assert "!isTransformed" files under it).
 // Size 0x60: [O] On Tour's cWorldIntersectType is 0x60; [R] the derived classes (intersect/worldsphtree.h,
-// worldsphere.h, worldrider.h) put their first member at 0x60 and write this same base out inline.
+// worldsphere.h, worldline.h, worldrider.h) put their first member at 0x60 (worldrider.h still writes this base out
+// inline).
 // Retail bools are words (useRejectNormal at 0x8, On Tour 0x5); every other offset equals On Tour's.
 //
-// A real class (the derived query shapes stay flat: cWorldRider is held by value). Evidence tags: [O] On Tour's DWARF; [P] the preview; [R] the derived ctors;
-// [U] how retail code uses the field.
+// A real class; cWorldSphTree, cWorldSphere and cWorldLine derive from it, cWorldRider stays flat (it is held by
+// value). Evidence tags: [O] On Tour's DWARF; [P] the preview; [R] the derived ctors; [U] how retail code uses the
+// field.
 
 #include "layout.h"
 #include "bx/math3d.h"
@@ -52,6 +55,10 @@ struct cWorldIntersectType {
     virtual void IntersectSubPatch(const tPatchRecord* pPatch, float& s, float& t, t4Vector& ipos, t4Vector& inorm, float& param) const; // 8 cWorldIntersectType_IntersectSubPatch
     virtual bool IsInBoxTransformed(const t3Vector& bMin, const t3Vector& bMax) const = 0; // 9 ([O] const t3vect&, t3Vector's base there)
 };
+
+// Where the vptr sits (it follows the class's own data; the size rounds up to 0x60): for the hand-written slot calls
+// that stay (VPTR_AT; VPTR_OF would give 0x5C).
+#define WORLDINTERSECTTYPE_VPTR 0x50
 
 CHECK_OFFSET(cWorldIntersectType, mPrecision, 0x000);
 CHECK_OFFSET(cWorldIntersectType, isTransformed, 0x004);

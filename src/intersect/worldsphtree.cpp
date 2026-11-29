@@ -28,7 +28,6 @@
 //100%
 INCLUDE_ASM("intersect/worldsphtree", cWorldSphTree_cWorldSphTree);
 #ifdef SKIP_ASM
-extern void* cWorldSphTree_vtbl[];
 extern char str_SphereTree[];
 extern "C" void* __10SphereTree(void* p);
 extern "C" float SphereTree_GetRadius(void* self);
@@ -38,69 +37,55 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 /**
  * Constructs a world-intersection wrapper around a sphere tree, with a bounding box from its root sphere.
  *
- * Stores cWorldSphTree's vtable at +0x50, clears +0x4 and +0x8, sets +0x0 to 1 unless @p isLow and keeps @p
- * ast at +0x60 and +0x64. Copies the tree's transCenter to +0x40 and stores centre + r and centre - r (w = 1)
- * at +0x20 and +0x30, r being SphereTree_GetRadius()'s radius. Also allocates a fresh 0x140-byte "SphereTree"
- * (SphereTree::SphereTree) at +0x68, which the destructor cWorldSphTree__cWorldSphTree frees.
+ * Starts untransformed with no reject normal, at Low precision for a low-detail wrapper (else Med), and makes
+ * @p ast both the current and the original tree. The box is the tree's centre (transCenter) +/- its root radius
+ * (SphereTree_GetRadius, w = 1). Also allocates a fresh 0x140-byte "SphereTree" (SphereTree::SphereTree) as the
+ * working copy that Transform fills and the destructor frees.
  *
  * @param ast    the bxSphereTree to wrap
- * @param isLow  nonzero for a low-detail wrapper: +0x0 is then 0 and cWorldSphTree_GetIdealParam() returns -1
- * @return @p self
+ * @param isLow  true for a low-detail wrapper (GetIdealParam then returns -1)
  */
-extern "C" void* cWorldSphTree_cWorldSphTree(cWorldSphTree* self, bxSphereTree* ast, int isLow)
+cWorldSphTree::cWorldSphTree(bxSphereTree* ast, bool isLow)
 {
-    self->mVtbl = cWorldSphTree_vtbl;
-    self->useRejectNormal = 0;
-    self->isTransformed = 0;
-    if (isLow != 0) {
-        *(int*)self = 0;
+    useRejectNormal = 0;
+    isTransformed = 0;
+    if (isLow) {
+        mPrecision = kIntPrecision_Low;
     } else {
-        *(int*)self = 1;
+        mPrecision = kIntPrecision_Med;
     }
-    self->origSt = (bxSphereTree*)((void*)ast);
-    self->st = (bxSphereTree*)((void*)ast);
+    origSt = ast;
+    st = ast;
     t4Vector center = ast->transCenter;
     float radius = SphereTree_GetRadius(ast);
     t4Vector corner;
-    self->boxCenter = center;
+    boxCenter = center;
     corner.x = center.x + radius;
     corner.y = center.y + radius;
     corner.z = center.z + radius;
     corner.w = 1.0f;
-    self->boxMax = corner;
+    boxMax = corner;
     corner.x = center.x - radius;
     corner.y = center.y - radius;
     corner.z = center.z - radius;
     corner.w = 1.0f;
-    self->boxMin = corner;
-    void* localTree = cMemMan_alloc(320, str_SphereTree, 0, 0);
-    __10SphereTree(localTree);
-    self->localTree = (bxSphereTree*)localTree;
-    return ((void*)self);
+    boxMin = corner;
+    void* tree = cMemMan_alloc(320, str_SphereTree, 0, 0);
+    __10SphereTree(tree);
+    localTree = (bxSphereTree*)tree;
 }
 #endif
 
 //100%
-INCLUDE_ASM("intersect/worldsphtree", cWorldSphTree__cWorldSphTree);
+INCLUDE_ASM("intersect/worldsphtree", _$_13cWorldSphTree);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-extern void* cWorldSphTree_vtbl[];
 
 /**
- * Destroys a world sphere-tree primitive: restores cWorldSphTree_vtbl (+0x50), frees its working tree copy (+0x68)
- * and, if asked, itself.
- *
- * The copy is released with operator_delete only (no destructor runs).
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * Destroys a world sphere-tree primitive: frees its working tree copy (a plain delete, no destructor runs).
  */
-extern "C" void cWorldSphTree__cWorldSphTree(cWorldSphTree* self, int flags)
+cWorldSphTree::~cWorldSphTree()
 {
-    self->mVtbl = cWorldSphTree_vtbl;
-    operator_delete((int*)self->localTree);
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
+    delete localTree;
 }
 #endif
 
@@ -149,7 +134,7 @@ extern "C" float SphereTree_GetRadius(void* self);
  * @param hi  the box's maximum corner (On Tour bMax)
  * @return false when the sphere's bounding box lies wholly beyond one face, otherwise true
  */
-bool cWorldSphTree::IsInBoxTransformed(float* lo, float* hi)
+bool cWorldSphTree::IsInBoxTransformed(const t3Vector& lo, const t3Vector& hi) const
 {
     t4Vector ext;
     float rx = SphereTree_GetRadius(st);
@@ -161,18 +146,18 @@ bool cWorldSphTree::IsInBoxTransformed(float* lo, float* hi)
     ext.w = 0.0f;
     t4Vector mx = add_330540(*(&st->transCenter), ext);
     t4Vector mn = sub_330540(*(&st->transCenter), ext);
-    float lx = lo[0];
+    float lx = lo.x;
     float tx = mx.x;
     if (tx < lx && mn.x < lx) return false;
-    if (hi[0] < tx && hi[0] < mn.x) return false;
-    float ly = lo[1];
+    if (hi.x < tx && hi.x < mn.x) return false;
+    float ly = lo.y;
     float ty = mx.y;
     if (ty < ly && mn.y < ly) return false;
-    if (hi[1] < ty && hi[1] < mn.y) return false;
-    float lz = lo[2];
+    if (hi.y < ty && hi.y < mn.y) return false;
+    float lz = lo.z;
     float tz = mx.z;
     if (tz < lz && mn.z < lz) return false;
-    if (!(hi[2] < tz) || !(hi[2] < mn.z)) return true;
+    if (!(hi.z < tz) || !(hi.z < mn.z)) return true;
     return false;
 }
 #endif
@@ -185,14 +170,14 @@ extern "C" float SphereTree_GetRadius(void* self);
 /**
  * Returns the wrapper's ideal query parameter: twice the wrapped sphere tree's radius, or -1.
  *
- * Uses SphereTree_GetRadius() on the tree at +0x60 when the flag at +0x0 is set (the constructor's isLow was 0).
+ * Uses SphereTree_GetRadius() on the current tree unless the precision is Low (the constructor's isLow was true).
  *
  * @return 2 * radius, or -1.0 for a low-detail wrapper
  */
-float cWorldSphTree::GetIdealParam()
+float cWorldSphTree::GetIdealParam() const
 {
     float idealParam;
-    if (*(int*)this != 0) {
+    if (mPrecision != kIntPrecision_Low) {
         idealParam = SphereTree_GetRadius(st) * 2.0f;
     } else {
         idealParam = -1.0f;
@@ -205,22 +190,22 @@ float cWorldSphTree::GetIdealParam()
 INCLUDE_ASM("intersect/worldsphtree", cWorldSphTree_Transform);
 #ifdef SKIP_ASM
 extern "C" void* bxSphereTree_operatorE(void* self, void* src);
-extern "C" void SphereTree_TransformRel(void* p, void* a, float f);
+extern "C" void SphereTree_TransformRel(void* p, const t4Matrix* mat, float f);
 
 /**
  * Transforms the sphere tree into a model's space using its working copy.
  *
- * Copies the current tree (+0x60) into the copy at +0x68 (bxSphereTree_operatorE, On Tour bxSphereTree::operator=), makes
- * the copy current, applies @p mat and @p scale (SphereTree_TransformRel) and sets the transformed flag (+0x4).
+ * Copies the current tree into the working copy localTree (bxSphereTree_operatorE, On Tour bxSphereTree::operator=),
+ * makes the copy current, applies @p mat and @p scale (SphereTree_TransformRel) and sets the transformed flag.
  *
  * @param mat  the transform (On Tour const t4Matrix& mat)
  * @param scale  the uniform scale (On Tour scale)
  */
-void cWorldSphTree::Transform(t4Matrix* mat, float scale)
+void cWorldSphTree::Transform(const t4Matrix& mat, float scale)
 {
     bxSphereTree_operatorE(localTree, st);
-    st = (bxSphereTree*)((void*)localTree);
-    SphereTree_TransformRel(st, mat, scale);
+    st = localTree;
+    SphereTree_TransformRel(st, &mat, scale);
     isTransformed = 1;
 }
 #endif
@@ -229,17 +214,12 @@ void cWorldSphTree::Transform(t4Matrix* mat, float scale)
 INCLUDE_ASM("intersect/worldsphtree", cWorldSphTree_UnTransform__FPv);
 #ifdef SKIP_ASM
 /**
- * Undoes cWorldSphTree_Transform: makes the original tree (+0x64) current again (+0x60) and clears the transformed
- * flag.
- *
- * @return the original tree (On Tour returns void)
+ * Undoes Transform: makes the original tree (origSt) current again and clears the transformed flag.
  */
-bxSphereTree* cWorldSphTree::UnTransform()
+void cWorldSphTree::UnTransform()
 {
-    bxSphereTree* original = origSt;
     isTransformed = 0;
-    st = original;
-    return original;
+    st = origSt;
 }
 #endif
 
@@ -288,7 +268,9 @@ static inline t4Vector wsDiv_330788(const t4Vector& v, float s)
     return r;
 }
 
-extern "C" int SphereTree_IsTriCollision(void* tree, int a1, int a2, int a3, int a4, t4Vector* out, int a6);
+extern "C" bool SphereTree_IsTriCollision(void* tree, const t4Vector* point1, const t4Vector* point2,
+                                          const t4Vector* point3, const t4Vector* uNorm, t4Vector* overlap,
+                                          t4Vector* loc);
 
 /**
  * Collides the sphere tree with a triangle and returns the push-out direction and depth.
@@ -303,16 +285,17 @@ extern "C" int SphereTree_IsTriCollision(void* tree, int a1, int a2, int a3, int
  * @param ipos  receives the collision point (On Tour ipos)
  * @param outDir  receives the unit push-out direction (On Tour inorm)
  * @param outLen  receives the penetration depth (On Tour param)
- * @return nonzero on a collision, otherwise 0
+ * @return true on a collision
  */
-int cWorldSphTree::IsTriInt(int vertA, int vertB, int vertC, int n, int ipos, t4Vector* outDir, float* outLen)
+bool cWorldSphTree::IsTriInt(const t4Vector& vertA, const t4Vector& vertB, const t4Vector& vertC, const t4Vector& n,
+                             t4Vector& ipos, t4Vector& outDir, float& outLen) const
 {
     t4Vector hitDir;
-    int hit = SphereTree_IsTriCollision(st, vertA, vertB, vertC, n, &hitDir, ipos);
-    if (hit != 0) {
+    bool hit = SphereTree_IsTriCollision(st, &vertA, &vertB, &vertC, &n, &hitDir, &ipos);
+    if (hit) {
         float len = wsLength_330788(hitDir);
-        *outLen = len;
-        *outDir = wsDiv_330788(hitDir, len);
+        outLen = len;
+        outDir = wsDiv_330788(hitDir, len);
     }
     return hit;
 }
@@ -362,7 +345,9 @@ static inline t4Vector wsDiv_330828(const t4Vector& v, float s)
     return r;
 }
 
-extern "C" int bxSphereTree_Is2SidedTriCollision(void* tree, int a1, int a2, int a3, int a4, t4Vector* out, int a6);
+extern "C" bool bxSphereTree_Is2SidedTriCollision(void* tree, const t4Vector* point1, const t4Vector* point2,
+                                                  const t4Vector* point3, const t4Vector* dir, t4Vector* overlap,
+                                                  t4Vector* loc);
 
 /**
  * Collides the sphere tree with a two-sided triangle and returns the push-out direction and depth.
@@ -376,16 +361,17 @@ extern "C" int bxSphereTree_Is2SidedTriCollision(void* tree, int a1, int a2, int
  * @param ipos  receives the collision point (On Tour ipos)
  * @param outDir  receives the unit push-out direction (On Tour inorm)
  * @param outLen  receives the penetration depth (On Tour param)
- * @return nonzero on a collision, otherwise 0
+ * @return true on a collision
  */
-int cWorldSphTree::Is2SidedTriInt(int vertA, int vertB, int vertC, int n, int ipos, t4Vector* outDir, float* outLen)
+bool cWorldSphTree::Is2SidedTriInt(const t4Vector& vertA, const t4Vector& vertB, const t4Vector& vertC,
+                                   const t4Vector& n, t4Vector& ipos, t4Vector& outDir, float& outLen) const
 {
     t4Vector hitDir;
-    int hit = bxSphereTree_Is2SidedTriCollision(st, vertA, vertB, vertC, n, &hitDir, ipos);
-    if (hit != 0) {
+    bool hit = bxSphereTree_Is2SidedTriCollision(st, &vertA, &vertB, &vertC, &n, &hitDir, &ipos);
+    if (hit) {
         float len = wsLength_330828(hitDir);
-        *outLen = len;
-        *outDir = wsDiv_330828(hitDir, len);
+        outLen = len;
+        outDir = wsDiv_330828(hitDir, len);
     }
     return hit;
 }
@@ -433,7 +419,8 @@ static inline void wsDivEq_3308C8(t4Vector& v, float s)
 }
 
 
-extern "C" int SphereTree_IsTreeCollision(void* self, void* other, void* a2, void* a3);
+extern "C" int SphereTree_IsTreeCollision(void* self, bxSphereTree* other, t4Vector* outPush,
+                                          tIntersectInfo* outContact);
 
 /**
  * Collides another sphere tree with this one's current tree and normalises the hit's push-out vector.
@@ -442,7 +429,7 @@ extern "C" int SphereTree_IsTreeCollision(void* self, void* other, void* a2, voi
  * @param hit  receives the intersection (On Tour tIntersectInfo* ti); direction normalised, length stored
  * @return 1 on a hit (SphereTree_IsTreeCollision), otherwise 0
  */
-int cWorldSphTree::IsSphTreeInt(void* tree, tIntersectInfo* hit)
+int cWorldSphTree::IsSphTreeInt(bxSphereTree* tree, tIntersectInfo* hit, int) const
 {
     if (SphereTree_IsTreeCollision(st, tree, &hit->Inorm, hit) != 0) {
         float len = wsLength_3308C8(hit->Inorm);
@@ -496,7 +483,8 @@ static inline void wsDivEq_330950(t4Vector& v, float s)
 }
 
 
-extern "C" int SphereTree_IsBoxCollision(void* self, void* a1, void* a2, void* a3, void* a4);
+extern "C" int SphereTree_IsBoxCollision(void* self, const t3Vector* boxMin, const t3Vector* boxMax, t4Vector* outPos,
+                                         tIntersectInfo* outNormal);
 
 /**
  * Collides the current sphere tree with an axis-aligned box and normalises the hit's push-out vector.
@@ -506,9 +494,9 @@ extern "C" int SphereTree_IsBoxCollision(void* self, void* a1, void* a2, void* a
  * @param hit  receives the intersection (On Tour tIntersectInfo* ti); direction normalised, length stored
  * @return 1 on a hit (SphereTree_IsBoxCollision), otherwise 0
  */
-int cWorldSphTree::IsBoxInt(void* bMin, void* bMax, tIntersectInfo* hit)
+int cWorldSphTree::IsBoxInt(const t3Vector& bMin, const t3Vector& bMax, tIntersectInfo* hit, int) const
 {
-    if (SphereTree_IsBoxCollision(st, bMin, bMax, &hit->Inorm, hit) != 0) {
+    if (SphereTree_IsBoxCollision(st, &bMin, &bMax, &hit->Inorm, hit) != 0) {
         float len = wsLength_330950(hit->Inorm);
         hit->Iparam = len;
         wsDivEq_330950(hit->Inorm, len);
@@ -2451,7 +2439,8 @@ float cBXNash::terrainIntersect1(cWorldIntersectType* intersectType, tIntersectI
 INCLUDE_ASM("intersect/worldsphtree", cBXNash_getGroundHeight);
 #ifdef SKIP_ASM
 
-extern "C" void* cWorldLine_cWorldLine(void* seg, const t4Vector& a, const t4Vector& b, int n, float r);
+// Placement new: cBXNash_getGroundHeight builds its line in a buffer from inside the block that holds the end points.
+inline void* operator new(unsigned int, void* p) { return p; }
 extern "C" void nash_privy_QueryHelper_help(nash_privy_QueryHelper* helper, TerrainCallback* q, TerrainCallback* q2,
                                             VerticalLineProximityTest* test, nash_Cell* node, nash_CellKey* cell);
 
@@ -2522,11 +2511,11 @@ bool cBXNash::getGroundHeight(float* pos, t4Vector* outP, t4Vector* outN)
         lineEnd.y = pos[1];
         lineEnd.z = hi;
         lineEnd.w = 1.0f;
-        cWorldLine_cWorldLine(seg, lineStart, lineEnd, 2, idealParam);
+        new (seg) cWorldLine(lineStart, lineEnd, idealParam, kIntPrecision_High);
     }
     tIntersectInfoElem hits[64];
     TerrainCallback terrainQuery;
-    terrainQuery.intersecttype = (cWorldIntersectType*)seg;  // the cWorldLine built in seg
+    terrainQuery.intersecttype = (cWorldLine*)seg;
     terrainQuery.intersectinfo = hits;
     terrainQuery.maxintersectinfo = 0x40;
     // The walk's state, kept together as in retail: the hit count, the line test, then one empty helper per octant.
@@ -4461,7 +4450,7 @@ INCLUDE_ASM("intersect/worldsphtree", cWorldLine_GetIdealParam__FPv);
  *
  * @return the radius stored at offset 0xA0 by the line's constructor
  */
-float cWorldLine::GetIdealParam()
+float cWorldLine::GetIdealParam() const
 {
     return idealParam;
 }

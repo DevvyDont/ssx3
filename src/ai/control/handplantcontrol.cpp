@@ -25,6 +25,7 @@
 #include "ai/player.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
+#include "intersect/worldline.h"
 
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cHandplantMotion_gainFocus);
@@ -1417,7 +1418,6 @@ void cAirMotion::resolve()
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cAirMotion_intersectBoard);
 #ifdef SKIP_ASM
-extern "C" void* cWorldLine_cWorldLine(void* seg, const t4Vector& a, const t4Vector& b, int n, float r);
 extern "C" float cOverlapList_terrainIntersect1(void* world, void* seg, void* hit, tIntHint* hint);
 
 // PORT: PS2-only VU0 inline asm (vector times scalar).
@@ -1481,10 +1481,10 @@ float cAirMotion::intersectBoard(tIntersectInfo* hit)
     cRider* rider = this;
     t4Vector* pt = (t4Vector*)&rider->mAnimModel->bones[rider->mBoneBoardRoot];
     t4Vector dir = rider->RiderRoot.row[2];
-    char seg[176];
-    cWorldLine_cWorldLine(seg, vu0Sub_13A7B0(*pt, vu0Scale_13A7B0(dir, 200.0f)), vu0Add_13A7B0(*pt, vu0Scale_13A7B0(dir, 200.0f)), 2, 0.574999988079071f);
+    cWorldLine seg(vu0Sub_13A7B0(*pt, vu0Scale_13A7B0(dir, 200.0f)), vu0Add_13A7B0(*pt, vu0Scale_13A7B0(dir, 200.0f)),
+                   0.574999988079071f, kIntPrecision_High);
     cRider* rider2 = this;
-    float hitParam = cOverlapList_terrainIntersect1(rider2->mOverlapList, seg, hit, rider2->mLineHint);
+    float hitParam = cOverlapList_terrainIntersect1(rider2->mOverlapList, &seg, hit, rider2->mLineHint);
     if (hitParam >= 0.0f)
     {
         tInstanceRecord* hitObject = hit->Inst;
@@ -3281,7 +3281,6 @@ float cGroundMotion::getDigForce(float* snow, float dv, float sv, float lean)
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cGroundMotion_setupGroundVectors);
 #ifdef SKIP_ASM
-extern "C" void* cWorldLine_cWorldLine(void* seg, const t4Vector& a, const t4Vector& b, int n, float r);
 extern t4Vector t4vect_Zero;
 
 // The probe's hit array: retail runs an (empty) constructor loop over its 64 entries, so the element type has a
@@ -3499,10 +3498,9 @@ bool cGroundMotion::setupGroundVectors(tIntersectInfo* out, float* dist)
             mAnimModel->ScaleVect.x * (mSlewed[0].cur * 45.0f)));
     t4Vector lineBottom = vu0Add_13D1B8(pos, vu0Scale_13D1B8(mGroundNormal, -100.0f));
     t4Vector lineTop = vu0Add_13D1B8(pos, vu0Scale_13D1B8(mGroundNormal, 200.0f));
-    char seg[176];
-    cWorldLine_cWorldLine(seg, lineBottom, lineTop, 2, 0.5f);
+    cWorldLine seg(lineBottom, lineTop, 0.5f, kIntPrecision_High);
     tIntersectInfoInit hits[64];
-    int n = cOverlapList_terrainIntersect(mOverlapList, seg, hits, 0x40, mLineHint);
+    int n = cOverlapList_terrainIntersect(mOverlapList, &seg, hits, 0x40, mLineHint);
     if (n == 0) {
         mGroundNormal = t4vect_ZAxis;
         GroundVelocity = t4vect_Zero_v;

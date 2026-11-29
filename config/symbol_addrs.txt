@@ -2756,7 +2756,7 @@ cWorldSphere_IsSphTreeInt = 0x0032FDB0; //type:func
 cWorldSphere_IsBoxInt = 0x0032FE40; //type:func
 cWorldSphere_IsTriInt = 0x0032FE78; //type:func
 cWorldSphere_Is2SidedTriInt = 0x0032FFA0; //type:func
-cWorldSphTree__cWorldSphTree = 0x003304E8; //type:func
+_$_13cWorldSphTree = 0x003304E8; //type:func
 cWorldSphTree_IsInBoxTransformed = 0x00330540; //type:func
 cWorldSphTree_Transform = 0x00330710; //type:func
 cWorldSphTree_UnTransform__FPv = 0x00330778; //type:func
@@ -7268,7 +7268,7 @@ cInput_getState1 = 0x00320C70; //type:func
 
 // fn_u4: names by evidence (docs/function_names.tsv)
 cFEStateUberTrick_updateTrickMenuEntry = 0x00184520; //type:func
-luno_cLunoTableData__cLunoTableData = 0x00224D00; //type:func
+_$_Q24luno14cLunoTableData = 0x00224D00; //type:func
 luno_cLunoTable_cLunoTable1 = 0x00224DD0; //type:func
 luno_cLunoTable_destroyTable = 0x00224F30; //type:func
 luno_cLunoTable_emptyTable = 0x00224F68; //type:func
