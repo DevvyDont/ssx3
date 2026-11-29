@@ -1,5 +1,6 @@
 #ifndef SCRIPTER_SCSNDMGR_H
 #define SCRIPTER_SCSNDMGR_H
+#pragma interface
 
 // cScriptSoundBankManager: the NIS script engine's table of script sound banks. Each slot (tScriptSoundBankInfo) has a
 // fixed audio bank number (startBankNum + i); LinkBank attaches a script's sound data to a free slot under the
@@ -13,17 +14,19 @@
 // Size 0x10: [R] cSSXScriptEngine's ctor builds it at +0xA38 and its next member (mCurrAttachingBankNum) is at +0xA48;
 // the ctor writes 0x0-0xC. [O] On Tour: 0x10 (mMemFlags 0x0, mMaxBanks 0x4, mpBankInfo 0x8).
 // No base class. g++ 2.95 puts the vptr after the class's data: 0xC. Retail vtable cScriptSoundBankManager_vtbl
-// (0x00482240, 2 slots: 1 dtor cScriptSoundBankManager__cScriptSoundBankManager, 2 cScriptSoundBankManager_UnlinkBank,
+// (0x00482240, 2 slots: 1 dtor _$_23cScriptSoundBankManager, 2 cScriptSoundBankManager_UnlinkBank,
 // the UnlinkBank(tScriptSoundBankInfo*) overload).
 //
-// A FLAT layout, like main/game.h. Evidence tags:
+// A real C++ class (`#pragma interface`: no unit emits its vtable; the equate binds g++'s name to the retail table).
+// Evidence tags:
 //   [R] retail ctor cScriptSoundBankManager_cScriptSoundBankManager (allocation tag "tScriptSoundBankInfo",
-//       maxBanks * 0xC) and dtor cScriptSoundBankManager__cScriptSoundBankManager;
+//       maxBanks * 0xC) and dtor _$_23cScriptSoundBankManager;
 //   [P] tools/layout_xlate.py pairs the preview's dtor with retail's (0x8 and 0xC unchanged); no inline accessors;
 //   [U] how retail code uses the field;
 //   [O] SSX On Tour's DWARF (cScriptSoundBankManager 0x10, tScriptSoundBankInfo 0xC).
 
 #include "layout.h"
+#include "bx/memman.h"      // __builtin_delete (the destructor's delete)
 
 // One script sound bank slot (On Tour tScriptSoundBankInfo, 0xC). cScriptObjRider::mpSoundBankInfo and
 // cScriptObjEvent::mpSoundBankInfo point at one (cSSXScriptEngine_GetSoundBankInfo).
@@ -47,22 +50,25 @@ struct cScriptSoundBankManager {
                                        //     GetEmptyBankInfo, UnlinkBanksAll (and the ctor's own loop, which re-reads it)
     tScriptSoundBankInfo* mpBankInfo;  // 0x8 [O]; [R] ctor: operator new(maxBanks * 0xC, "tScriptSoundBankInfo",
                                        //     memFlags); [U] the dtor frees it (cMemMan_free), the lookups index it
-    void** mVtbl;                      // 0xC [R] cScriptSoundBankManager_vtbl (ctor and dtor); [U] UnlinkBank1 and
-                                       //     UnlinkBanksAll call slot 2 (UnlinkBank) through it
+    //   the vptr 0xC [R] cScriptSoundBankManager_vtbl (ctor and dtor); [U] UnlinkBank1 and UnlinkBanksAll call slot 2
+    //       (UnlinkBank)
 
-    // Methods bound to their retail symbols by asm labels.
+    // Methods bound to their retail symbols by asm labels; the virtuals in cScriptSoundBankManager_vtbl's slot order.
+    cScriptSoundBankManager(int memFlags, int maxBanks, int startBankNum)
+        __asm__("cScriptSoundBankManager_cScriptSoundBankManager");
+    virtual ~cScriptSoundBankManager();                                       // 1 (_$_23cScriptSoundBankManager)
+    virtual void UnlinkBank(tScriptSoundBankInfo* pBankInfo) __asm__("cScriptSoundBankManager_UnlinkBank");   // 2
     int LinkBank(int id, void* data, int dataSize) __asm__("cScriptSoundBankManager_LinkBank");
     void UnlinkBank1(int id) __asm__("cScriptSoundBankManager_UnlinkBank1");
     void UnlinkBanksAll() __asm__("cScriptSoundBankManager_UnlinkBanksAll");
     tScriptSoundBankInfo* GetBankInfo(int id) __asm__("cScriptSoundBankManager_GetBankInfo");
-    void UnlinkBank(tScriptSoundBankInfo* pBankInfo) __asm__("cScriptSoundBankManager_UnlinkBank");
     tScriptSoundBankInfo* GetEmptyBankInfo() __asm__("cScriptSoundBankManager_GetEmptyBankInfo");
 };
 
 CHECK_OFFSET(cScriptSoundBankManager, mMemFlags, 0x0);
 CHECK_OFFSET(cScriptSoundBankManager, mMaxBanks, 0x4);
 CHECK_OFFSET(cScriptSoundBankManager, mpBankInfo, 0x8);
-CHECK_OFFSET(cScriptSoundBankManager, mVtbl, 0xC);
 CHECK_SIZE(cScriptSoundBankManager, 0x10);
+__asm__("_vt$23cScriptSoundBankManager = cScriptSoundBankManager_vtbl");   // g++'s name for the retail vtable
 
 #endif /* SCRIPTER_SCSNDMGR_H */

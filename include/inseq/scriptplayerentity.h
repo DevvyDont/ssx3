@@ -88,7 +88,7 @@ struct cScriptPlayerEntity {
     int Update(float prev, float time, float speed, int jump) __asm__("cScriptPlayerEntity_Update");
     int SetUserData(int userData) __asm__("cScriptPlayerEntity_SetUserData");
     cInSeqCommEntity* SetEntityComm(cInSeqCommEntity* pEntityComm) __asm__("cScriptPlayerEntity_SetEntityComm");
-    int GetChannel(int channelIndex) __asm__("cScriptPlayerEntity_GetChannel__FPvi");
+    cScriptPlayerChannel* GetChannel(int channelIndex) __asm__("cScriptPlayerEntity_GetChannel__FPvi");
     void* GetHeader(int i) __asm__("cScriptPlayerEntity_GetHeader");
     int GetScriptLength() __asm__("cScriptPlayerEntity_GetScriptLength__FPv");
     int GetCurrVariation() __asm__("cScriptPlayerEntity_GetCurrVariation");

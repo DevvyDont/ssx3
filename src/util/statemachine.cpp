@@ -282,29 +282,26 @@ void cConsoleConfig::updateDateTime()
 //100%
 INCLUDE_ASM("util/statemachine", cConsoleConfig_construct);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* cPS2ConsoleConfig_cPS2ConsoleConfig(cPS2ConsoleConfig* self);
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern char str_cPS2ConsoleConfig[];
 
 /**
  * Allocates and constructs the console configuration object.
  *
- * Allocates 0x38 bytes named "cPS2ConsoleConfig" and runs cPS2ConsoleConfig_cPS2ConsoleConfig() on them, which fills the object from
- * the console's system settings (probably the PS2 system configuration and clock). The app keeps the result in
- * ConsoleConfig.
+ * A new cPS2ConsoleConfig (0x38 bytes from cMemMan_alloc, named "cPS2ConsoleConfig"), whose constructor fills the
+ * object from the console's system settings and clock. The app keeps the result in ConsoleConfig.
  *
  * @return the new console configuration object
  */
-extern "C" void* cConsoleConfig_construct(void)
+cConsoleConfig* cConsoleConfig::construct()
 {
-    return cPS2ConsoleConfig_cPS2ConsoleConfig((cPS2ConsoleConfig*)cMemMan_alloc(0x38, str_cPS2ConsoleConfig, 0, 0));
+    return new (str_cPS2ConsoleConfig, 0, 0) cPS2ConsoleConfig;
 }
 #endif
 
 //100%
 INCLUDE_ASM("util/statemachine", cPS2ConsoleConfig_cPS2ConsoleConfig);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern "C" int sceScfGetSpdif(void);
 extern "C" int sceScfGetLanguage(void);
@@ -312,116 +309,109 @@ extern "C" int sceScfGetDateFormat(void);
 extern "C" int sceScfGetTimeNotation(void);
 extern "C" int sceCdReadClock(unsigned char* clock);
 extern "C" void sceScfGetLocalTimefromRTC(unsigned char* clock);
-extern char cPS2ConsoleConfig_vtbl[];
 
 
 /**
  * Constructs the PS2 console configuration object from the system settings and clock.
  *
- * Clears +0x24 and points +0x34 at cPS2ConsoleConfig_vtbl. From the OSD configuration it stores 1 at +0x28 when
+ * Clears mTVAspect (kCTV_Aspect43). From the OSD configuration it stores 1 at +0x28 when
  * sceScfGetSpdif (config bit 0) returns kSpdifOn, else 0; kSndMode_Stereo at +0x2C; the language from sceScfGetLanguage
  * (kCLang_Japanese to kCLang_Portuguese, otherwise kCLang_English) at +0x30; sceScfGetDateFormat's eConsoleDateFormat
  * (else kCDate_YYYYMMDD) at +0x0 and sceScfGetTimeNotation's eConsoleTimeFormat (else kCTime_24HR) at +0x4. When
  * sceCdReadClock reads the real-time clock, sceScfGetLocalTimefromRTC converts it from Japan time to the console's time
  * zone and the BCD bytes give the hour, minute and second (+0x8 to +0x10) and the year (+ 2000), month and day (+0x14
  * to +0x1C); otherwise the date defaults to 2003-10-14 at 00:00:00. +0x20 takes the word at SSXApp+0x18.
- *
- * @param self_  the memory for the object (this)
- * @return this
  */
-extern "C" void* cPS2ConsoleConfig_cPS2ConsoleConfig(cPS2ConsoleConfig* self_)
+cPS2ConsoleConfig::cPS2ConsoleConfig()
 {
-    int* self = (int*)self_;
     unsigned char clock[8];
-    self[9] = 0;
-    *(char**)&self[13] = cPS2ConsoleConfig_vtbl;
+    mTVAspect = kCTV_Aspect43;
     int osdSetting = sceScfGetSpdif();
     switch (osdSetting) {
-    case cPS2ConsoleConfig::kSpdifOn:
-        self[10] = 1;
+    case kSpdifOn:
+        m_bDigitalOut = 1;
         break;
-    case cPS2ConsoleConfig::kSpdifOff:
-        self[10] = 0;
+    case kSpdifOff:
+        m_bDigitalOut = 0;
         break;
     default:
-        self[10] = 0;
+        m_bDigitalOut = 0;
         break;
     }
-    self[11] = cConsoleConfig::kSndMode_Stereo;
+    m_SoundMode = kSndMode_Stereo;
     switch (sceScfGetLanguage()) {
-    case cConsoleConfig::kCLang_Japanese:
-        self[12] = cConsoleConfig::kCLang_Japanese;
+    case kCLang_Japanese:
+        mLanguage = kCLang_Japanese;
         break;
-    case cConsoleConfig::kCLang_English:
-        self[12] = cConsoleConfig::kCLang_English;
+    case kCLang_English:
+        mLanguage = kCLang_English;
         break;
-    case cConsoleConfig::kCLang_French:
-        self[12] = cConsoleConfig::kCLang_French;
+    case kCLang_French:
+        mLanguage = kCLang_French;
         break;
-    case cConsoleConfig::kCLang_Spanish:
-        self[12] = cConsoleConfig::kCLang_Spanish;
+    case kCLang_Spanish:
+        mLanguage = kCLang_Spanish;
         break;
-    case cConsoleConfig::kCLang_German:
-        self[12] = cConsoleConfig::kCLang_German;
+    case kCLang_German:
+        mLanguage = kCLang_German;
         break;
-    case cConsoleConfig::kCLang_Italian:
-        self[12] = cConsoleConfig::kCLang_Italian;
+    case kCLang_Italian:
+        mLanguage = kCLang_Italian;
         break;
-    case cConsoleConfig::kCLang_Dutch:
-        self[12] = cConsoleConfig::kCLang_Dutch;
+    case kCLang_Dutch:
+        mLanguage = kCLang_Dutch;
         break;
-    case cConsoleConfig::kCLang_Portuguese:
-        self[12] = cConsoleConfig::kCLang_Portuguese;
+    case kCLang_Portuguese:
+        mLanguage = kCLang_Portuguese;
         break;
     default:
-        self[12] = cConsoleConfig::kCLang_English;
+        mLanguage = kCLang_English;
         break;
     }
     osdSetting = sceScfGetDateFormat();
     switch (osdSetting) {
-    case cConsoleConfig::kCDate_YYYYMMDD:
-        self[0] = cConsoleConfig::kCDate_YYYYMMDD;
+    case kCDate_YYYYMMDD:
+        mDateFormat = kCDate_YYYYMMDD;
         break;
-    case cConsoleConfig::kCDate_MMDDYYYY:
-        self[0] = osdSetting;
+    case kCDate_MMDDYYYY:
+        mDateFormat = osdSetting;
         break;
-    case cConsoleConfig::kCDate_DDMMYYYY:
-        self[0] = osdSetting;
+    case kCDate_DDMMYYYY:
+        mDateFormat = osdSetting;
         break;
     default:
-        self[0] = cConsoleConfig::kCDate_YYYYMMDD;
+        mDateFormat = kCDate_YYYYMMDD;
         break;
     }
     osdSetting = sceScfGetTimeNotation();
     switch (osdSetting) {
-    case cConsoleConfig::kCTime_24HR:
-        self[1] = cConsoleConfig::kCTime_24HR;
+    case kCTime_24HR:
+        mTimeFormat = kCTime_24HR;
         break;
-    case cConsoleConfig::kCTime_12HR:
-        self[1] = cConsoleConfig::kCTime_12HR;
+    case kCTime_12HR:
+        mTimeFormat = kCTime_12HR;
         break;
     default:
-        self[1] = cConsoleConfig::kCTime_24HR;
+        mTimeFormat = kCTime_24HR;
         break;
     }
     if (sceCdReadClock(clock) != 0) {
         sceScfGetLocalTimefromRTC(clock);
-        self[2] = (clock[3] & 0xF) + (clock[3] >> 4) * 10;
-        self[3] = (clock[2] & 0xF) + (clock[2] >> 4) * 10;
-        self[4] = (clock[1] & 0xF) + (clock[1] >> 4) * 10;
-        self[5] = (clock[7] & 0xF) + (clock[7] >> 4) * 10 + 2000;
-        self[6] = (clock[6] & 0xF) + (clock[6] >> 4) * 10;
-        self[7] = (clock[5] & 0xF) + (clock[5] >> 4) * 10;
+        m_iHour = (clock[3] & 0xF) + (clock[3] >> 4) * 10;
+        m_iMinute = (clock[2] & 0xF) + (clock[2] >> 4) * 10;
+        m_iSecond = (clock[1] & 0xF) + (clock[1] >> 4) * 10;
+        m_iYear = (clock[7] & 0xF) + (clock[7] >> 4) * 10 + 2000;
+        m_iMonth = (clock[6] & 0xF) + (clock[6] >> 4) * 10;
+        m_iDay = (clock[5] & 0xF) + (clock[5] >> 4) * 10;
     } else {
-        self[5] = 2003;
-        self[6] = 10;
-        self[7] = 14;
-        self[2] = 0;
-        self[3] = 0;
-        self[4] = 0;
+        m_iYear = 2003;
+        m_iMonth = 10;
+        m_iDay = 14;
+        m_iHour = 0;
+        m_iMinute = 0;
+        m_iSecond = 0;
     }
-    self[8] = SSXApp->TimerTick;
-    return self;
+    m_iStartTick = SSXApp->TimerTick;
 }
 #endif
 

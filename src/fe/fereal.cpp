@@ -764,21 +764,14 @@ unsigned char cFECustom::getPlayerCtrlMask(int index)
 //100%
 INCLUDE_ASM("fe/fereal", cRealFE_cRealFE);
 #ifdef SKIP_ASM
-void cConnMan_cConnMan(void* p);
-void cGameConnMan_cGameConnMan(void* p);
-
 /**
  * Constructs the front-end module.
  *
- * Runs cFE_cFE, stores cRealFE_vtbl, constructs the connection managers at +0xB5AB0 (cConnMan_cConnMan) and +0xB5ABC
- * (cGameConnMan_cGameConnMan) and zeroes +0xB5AD4, +0xB5AD8 and +0xB5ADC.
- *
- * @return @p self
+ * Runs cFE_cFE, stores cRealFE_vtbl, constructs the connection managers mConnMan and mGameConnMan (their constructors,
+ * as members) and clears the movie player, its skippable flag and the render wait count.
  */
 cRealFE::cRealFE()
 {
-    cConnMan_cConnMan(&mConnMan);
-    cGameConnMan_cGameConnMan(&mGameConnMan);
     mpMoviePlayer = 0;
     mMovieSkippable = 0;
     mWaitRenderNum = 0;
@@ -788,22 +781,17 @@ cRealFE::cRealFE()
 //100%
 INCLUDE_ASM("fe/fereal", _$_7cRealFE);
 #ifdef SKIP_ASM
-extern "C" void cGameConnMan__cGameConnMan(void* self, int flags);
-extern "C" void cConnMan__cConnMan(void* self, int flags);
-
 /**
  * Destroys the front-end module.
  *
- * Restores cRealFE_vtbl, destroys the members at +0xB5ABC and +0xB5AB0 (cGameConnMan__cGameConnMan and cConnMan__cConnMan, each with
- * flags 2: destroy without freeing), then runs the base-class destructor cFE__cFE with @p flags, which frees
- * the object when bit 0 is set.
+ * Restores cRealFE_vtbl; the members mGameConnMan and mConnMan are destroyed in that order (flags 2: destroy without
+ * freeing), then the base-class destructor ~cFE runs with the destructor flags, which frees the object when bit 0 is
+ * set.
  *
  * @param flags  the destructor flags (bit 0: free the memory)
  */
 cRealFE::~cRealFE()
 {
-    cGameConnMan__cGameConnMan(&mGameConnMan, 2);
-    cConnMan__cConnMan(&mConnMan, 2);
 }
 #endif
 
@@ -904,14 +892,6 @@ struct sStr11_1E80 { char c[11]; };
 
 
 
-class cCamObj_1E80 {
-public:
-    char pad0[0x90];
-    virtual void v01();
-    virtual void v02();
-    virtual void update();
-};
-
 
 struct sUI_1E80 {
     void* custom;                   // 0x0
@@ -978,7 +958,7 @@ void cRealFE::load()
     up = scratchVec;
     *(t4Vector*)&cam->mCamera.Pose = pos;
     *(&cam->mCamera.Pose.Q) = up;
-    ((cCamObj_1E80*)(&cam->mCamera))->update();
+    ((cSimpleCamera*)&cam->mCamera)->update();   // through the base: a virtual call, as retail makes it
     progress_1E80(99.0f);
     cFEInput* in = (cFEInput*)cMemMan_alloc(0x1C, str_FEUIInput, 0, 0);
     sUI_1E80* ui2 = ((sUI_1E80*)mpUI);
@@ -1400,9 +1380,7 @@ noh:
         } else {
             IsEnding = 1;
         }
-        sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)mCamera.mVtbl;
-        char* obj = (char*)&mCamera;
-        vt[3].fn(vthis(obj, vt[3]));
+        ((cSimpleCamera*)&mCamera)->update();   // through the base: a virtual call, as retail makes it
         cFEBoltFileManager_update(mBoltFileManager);
         cFERiderManager_update(&mRiderManager);
         if ((void*)SSXApp->mFEAsyncManager != 0) {

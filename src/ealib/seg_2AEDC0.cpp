@@ -1850,7 +1850,7 @@ INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_DECODER_ReleaseFrame);
  * Gives a frame back to the decoder's codec.
  *
  * Calls the codec's ReleaseFrame without checking that a codec exists. The game's movie code (cMoviePlayer_purge,
- * SSX_VD_PS2_SINGLE_BUFFERD__SSX_VD_PS2_SINGLE_BUFFERD,
+ * _$_25SSX_VD_PS2_SINGLE_BUFFERD,
  * SSX_VD_PS2_SINGLE_BUFFERD_CompleteDraw) calls it on frames it got from RCMP_AV_PLAYER_GetFrame.
  *
  * @param frame  the frame

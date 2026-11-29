@@ -6,18 +6,21 @@
 // assert strings; camera.h asserts "maxFar>MinNear" / "minNear<MaxFar" are cSimpleCamera's setters).
 //
 // cSimpleCamera (0xA0): a view (FOV, near/far planes and their limits), a pose and the camera matrix. Retail vtable
-// cSimpleCamera_vtbl (D_0045B8B0), stored by its ctor cSimpleCamera_cSimpleCamera and dtor cSimpleCamera__cSimpleCamera. It is also
-// the base of the front end's cFECamera (fe/festatecharequip.cpp constructs one at +0x10 of its state).
+// cSimpleCamera_vtbl (0x0045B8B0: 1 the deleting dtor cSimpleCamera__cSimpleCamera, 2 init, 3 update), stored by
+// its ctor cSimpleCamera_cSimpleCamera. Its destructor is inline (retail ~cCamera and ~cFE store cSimpleCamera_vtbl
+// themselves); retail's out-of-line copy cSimpleCamera__cSimpleCamera stays a C function. It is also the base of the
+// front end's cFECamera (fe/fereal.h; cFE_cFE builds one at +0x10 of the front end).
 //
 // cCamera (0x4B0): one rider's game camera: cSimpleCamera + three controllers (manual, chase, script; the current
 // one drives it), the stream focus it owns, the result algorithm the controllers blend into, camera shake and ground
-// avoidance. Created by cGameViewMan_cGameViewMan (main/gamerender.cpp) with cMemMan_alloc(0x4B0, "GameCamera") +
-// cCamera_cCamera(cam, viewIndex), one per view, stored at viewman + 4 + 4 * i. Retail vtable cCamera_vtbl
-// (D_0045B888; slots: deleting dtor cCamera__cCamera, init = cCamera_init, update = cCamera_update). Methods in
-// camera/camera.cpp 0x15DC18-0x15F568 and accessors 0x168110-0x168138.
+// avoidance. Created by cGameViewMan_cGameViewMan (main/gamerender.cpp) with `new ("GameCamera", 0x20000000)
+// cCamera(viewIndex)`, one per view, stored at viewman + 4 + 4 * i. Retail vtable cCamera_vtbl (D_0045B888; slots:
+// deleting dtor _$_7cCamera, init = cCamera_init, update = cCamera_update). Methods in camera/camera.cpp
+// 0x15DC18-0x15F568 and accessors 0x168110-0x168138.
 //
-// FLAT layouts, like main/game.h: every field at its retail offset, bases written out inline, no C++ inheritance.
-// Evidence tags:
+// Real C++ classes (`#pragma interface`: no unit emits their vtables; the equates bind g++'s names to the retail
+// tables): cCamera : cSimpleCamera, the virtuals in the retail slot order. cSimpleCamera declares the first virtual,
+// so its vptr follows its data (0x90, SIMPLECAMERA_VPTR). Evidence tags:
 //   [R] retail constructors cCamera_cCamera, cSimpleCamera_cSimpleCamera (cSimpleCamera ctor), cCamera_init, and the allocation;
 //   [P] the preview's inline accessors via tools/layout_xlate.py (cSimpleCamera getFOV/getNear/getFar/setMaxFOV at
 //       0x0/0x4/0x8/0xC; cCamera getCurrentController/get*Controller/isStreamReady, preview 0xC0..0xD4 = retail
@@ -128,10 +131,14 @@ struct cSimpleCamera {
                                 //      cSimpleCamera_setOrientation (sq 0x30), cSimpleCamera_setPose (both)
     t4Matrix CamMat;            // 0x40 [O]; [U] cSimpleCamera_getCamMat returns this + 0x40; cSimpleCamera_setupCamWithPosAndTarget writes its rows
     t4Vector Direction;         // 0x80 [O]; [R] = t4vect_XAxis; [U] cSimpleCamera_getDirection returns this + 0x80
-    void** mVtbl;               // 0x90 [R] cSimpleCamera_vtbl (D_0045B8B0)
-    char unk_94[0xC];           // 0x94 padding to the 16-byte class alignment
+    //   the vptr 0x90 [R] cSimpleCamera_vtbl (D_0045B8B0); then padding to the 16-byte class alignment
 
-    // Methods bound to their retail symbols by asm labels.
+    // Methods bound to their retail symbols by asm labels; the virtuals in cSimpleCamera_vtbl's slot order.
+    cSimpleCamera() __asm__("cSimpleCamera_cSimpleCamera");
+    virtual ~cSimpleCamera() {}                            // 1 (retail copy cSimpleCamera__cSimpleCamera)
+    // 2: [O] init(float v, float nearPlane, float farPlane, int riderIndex); the view index arrives in $a1
+    virtual void init(float view, float nearPlane, float farPlane, int riderIndex) __asm__("cSimpleCamera_init");
+    virtual void update() __asm__("cSimpleCamera_update__FPv");             // 3
     float getNear() __asm__("cSimpleCamera_getNear");
     float getFar() __asm__("cSimpleCamera_getFar");
     void setPosition(const t4Vector* position) __asm__("cSimpleCamera_setPosition");
@@ -140,13 +147,11 @@ struct cSimpleCamera {
     void setMaxFar(float fparg0) __asm__("cSimpleCamera_setMaxFar");
     void setMinNear(float fparg0) __asm__("cSimpleCamera_setMinNear");
     void setMaxFOV(float fparg0) __asm__("cSimpleCamera_setMaxFOV");
-    void init(float x, float y, float z) __asm__("cSimpleCamera_init");
     float getHeading() __asm__("cSimpleCamera_getHeading");
     float getPitch() __asm__("cSimpleCamera_getPitch");
     void updateCamMat() __asm__("cSimpleCamera_updateCamMat");
     void setupCamWithPosAndTarget(const t4Vector* camPos, const t4Vector* camTargetPos)
         __asm__("cSimpleCamera_setupCamWithPosAndTarget");
-    void* update() __asm__("cSimpleCamera_update__FPv");
 };
 
 CHECK_OFFSET(cSimpleCamera, View, 0x00);
@@ -159,24 +164,21 @@ CHECK_OFFSET(cSimpleCamera, ViewIndex, 0x18);
 CHECK_OFFSET(cSimpleCamera, Pose, 0x20);
 CHECK_OFFSET(cSimpleCamera, CamMat, 0x40);
 CHECK_OFFSET(cSimpleCamera, Direction, 0x80);
-CHECK_OFFSET(cSimpleCamera, mVtbl, 0x90);
 CHECK_SIZE(cSimpleCamera, 0xA0);
+__asm__("_vt$13cSimpleCamera = cSimpleCamera_vtbl");   // g++'s name for the retail vtable
+#define SIMPLECAMERA_VPTR 0x90      // where cSimpleCamera's vptr sits (it follows its own data)
 
-struct cCamera {
-    // --- cSimpleCamera
-    float View;                     // 0x000 [O]; [U] cCamera_updateCamMat
-    float Near;                     // 0x004 [O]; [U] cCamera_updateCamMat
-    float Far;                      // 0x008 [O]; [U] cCamera_updateCamMat, cCamera_updateStreamFocus
-    float MaxView;                  // 0x00C [O]; [U] cCamera_init stores its arg
-    float MinNear;                  // 0x010 [O]; [U] cCamera_init
-    float MaxFar;                   // 0x014 [O]; [U] cCamera_init
-    int ViewIndex;                  // 0x018 [O]; [U] cCamera_init stores the view index
-    char unk_01C[0x4];              // 0x01C alignment gap
-    tPose Pose;                     // 0x020 [O]; [U] cSimpleCamera_setupCamWithPosAndTarget, cCamera_updateCamMat (sq, .x/.y/.z by lwc1)
-    t4Matrix CamMat;                // 0x040 [O]; [U] cSimpleCamera_setupCamWithPosAndTarget (setupCamWithPosAndTarget, which inlines the CamMat rebuild: sqc2 rows)
-    t4Vector Direction;             // 0x080 [O]; [U] cSimpleCamera_setupCamWithPosAndTarget, cCamera_updateCamMat (sq)
-    void** mVtbl;                   // 0x090 [R] cCamera_vtbl (D_0045B888); the dtor restores cSimpleCamera_vtbl
-    char unk_094[0xC];              // 0x094 padding
+struct cCamera : public cSimpleCamera {
+    // --- cSimpleCamera's members, with notes:
+    //   View 0x000 [O]; [U] cCamera_updateCamMat
+    //   Near 0x004 [O]; [U] cCamera_updateCamMat
+    //   Far 0x008 [O]; [U] cCamera_updateCamMat, cCamera_updateStreamFocus
+    //   MaxView 0x00C / MinNear 0x010 / MaxFar 0x014 [O]; [U] cCamera_init stores its args
+    //   ViewIndex 0x018 [O]; [U] cCamera_init stores the view index
+    //   Pose 0x020 [O]; [U] cSimpleCamera_setupCamWithPosAndTarget, cCamera_updateCamMat (sq, .x/.y/.z by lwc1)
+    //   CamMat 0x040 [O]; [U] cSimpleCamera_setupCamWithPosAndTarget (which inlines the CamMat rebuild: sqc2 rows)
+    //   Direction 0x080 [O]; [U] cSimpleCamera_setupCamWithPosAndTarget, cCamera_updateCamMat (sq)
+    //   the vptr 0x090 [R] cCamera_vtbl (D_0045B888); the dtor restores cSimpleCamera_vtbl
     // --- cCamera
     cCameraController* Controller;  // 0x0A0 [O]; [P] getCurrentController; [U] cCamera_setCurrentController
                                     //       copies one of the three below, cCamera_update calls its slot 2
@@ -206,8 +208,12 @@ struct cCamera {
     int LastSafePositionInvalid;    // 0x4A4 [O] bool; [R] 1; [U] cCamera_avoidGround
     char unk_4A8[0x8];              // 0x4A8 padding to the 16-byte class alignment
 
-    // Methods bound to their retail symbols by asm labels.
-    void update() __asm__("cCamera_update");
+    // Methods bound to their retail symbols by asm labels; the virtuals in cCamera_vtbl's slot order.
+    cCamera(int viewIndex) __asm__("cCamera_cCamera");
+    ~cCamera();                                                             // 1 (_$_7cCamera)
+    virtual void init(float view, float nearPlane, float farPlane, int riderIndex)
+        __asm__("cCamera_init");                                            // 2
+    virtual void update() __asm__("cCamera_update");                        // 3
     // setCurrentController's mode. [O] On Tour's enum eCamControllerType, names and values; [U]
     // cCamera_setCurrentController picks ManualController, ChaseController or ScriptController for 1 / 2 / 3.
     enum eCamControllerType {
@@ -230,17 +236,6 @@ struct cCamera {
     void avoidGround() __asm__("cCamera_avoidGround");
 };
 
-CHECK_OFFSET(cCamera, View, 0x000);
-CHECK_OFFSET(cCamera, Near, 0x004);
-CHECK_OFFSET(cCamera, Far, 0x008);
-CHECK_OFFSET(cCamera, MaxView, 0x00C);
-CHECK_OFFSET(cCamera, MinNear, 0x010);
-CHECK_OFFSET(cCamera, MaxFar, 0x014);
-CHECK_OFFSET(cCamera, ViewIndex, 0x018);
-CHECK_OFFSET(cCamera, Pose, 0x020);
-CHECK_OFFSET(cCamera, CamMat, 0x040);
-CHECK_OFFSET(cCamera, Direction, 0x080);
-CHECK_OFFSET(cCamera, mVtbl, 0x090);
 CHECK_OFFSET(cCamera, Controller, 0x0A0);
 CHECK_OFFSET(cCamera, ManualController, 0x0A4);
 CHECK_OFFSET(cCamera, ChaseController, 0x0A8);
@@ -259,5 +254,6 @@ CHECK_OFFSET(cCamera, LastSafePosition, 0x490);
 CHECK_OFFSET(cCamera, UsingSafePositionLastFrame, 0x4A0);
 CHECK_OFFSET(cCamera, LastSafePositionInvalid, 0x4A4);
 CHECK_SIZE(cCamera, 0x4B0);
+__asm__("_vt$7cCamera = cCamera_vtbl");   // g++'s name for the retail vtable
 
 #endif /* CAMERA_CAMERA_H */

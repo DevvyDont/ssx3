@@ -113,7 +113,6 @@ extern char str_PreStartScreen[];
 extern char str_FEAsyncManager[];
 extern char loadicon[];
 extern char str_load[];
-extern "C" void* cConsoleConfig_construct();
 extern "C" void* cGraphicsMan_construct();
 void cLightMan_construct();
 void cBezierMan_construct();
@@ -141,7 +140,7 @@ void cAppMan_setNextModule(cAppMan* self, unsigned int module);
 void cSSXApp::init(int argc, char** argv)
 {
     SSXApp = (cSSXApp*)this;
-    ConsoleConfig = (cConsoleConfig*)cConsoleConfig_construct();
+    ConsoleConfig = cConsoleConfig::construct();
     cPadCache* volatile pm = (cPadCache*)cMemMan_alloc(12028, str_PadCache, 0, 0);
     cPadCache_init(pm);
     PadCache = pm;
@@ -929,10 +928,7 @@ void cSSXApp::purge()
     delete mFEAsyncManager;
     {
         cConsoleConfig* consoleConfig = ConsoleConfig;
-        if (consoleConfig) {
-            sVEPurge* vt = (sVEPurge*)consoleConfig->mVtbl;
-            vt[1].fn(vthis(consoleConfig, vt[1]), 3);
-        }
+        delete consoleConfig;
     }
     SSXApp = 0;
 }

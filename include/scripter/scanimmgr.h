@@ -1,5 +1,6 @@
 #ifndef SCRIPTER_SCANIMMGR_H
 #define SCRIPTER_SCANIMMGR_H
+#pragma interface
 
 // cScriptAnimBankManager: the NIS script engine's table of script animation banks. Each slot (tScriptAnimBankInfo)
 // has a fixed anim-database bank number (startBankNum + i); LinkBank wraps a script's attached animation data in a
@@ -14,17 +15,19 @@
 // Size 0x10: [R] cSSXScriptEngine's ctor builds it at +0xA28 and its next member (mSoundBankManager) is at +0xA38;
 // the ctor writes 0x0-0xC. [O] On Tour: 0x10 (mMemFlags 0x0, mMaxBanks 0x4, mpBankInfo 0x8).
 // No base class. g++ 2.95 puts the vptr after the class's data: 0xC. Retail vtable cScriptAnimBankManager_vtbl
-// (0x004825D8, 2 slots: 1 dtor cScriptAnimBankManager__cScriptAnimBankManager, 2 cScriptAnimBankManager_UnlinkBank1,
+// (0x004825D8, 2 slots: 1 dtor _$_22cScriptAnimBankManager, 2 cScriptAnimBankManager_UnlinkBank1,
 // the UnlinkBank(tScriptAnimBankInfo*) overload).
 //
-// A FLAT layout, like main/game.h. Evidence tags:
+// A real C++ class (`#pragma interface`: no unit emits its vtable; the equate binds g++'s name to the retail table).
+// Evidence tags:
 //   [R] retail ctor cScriptAnimBankManager_cScriptAnimBankManager (allocation tag "tScriptAnimBankInfo",
-//       maxBanks * 0x14) and dtor cScriptAnimBankManager__cScriptAnimBankManager;
+//       maxBanks * 0x14) and dtor _$_22cScriptAnimBankManager;
 //   [P] tools/layout_xlate.py pairs the preview's dtor with retail's (0x8 and 0xC unchanged); no inline accessors;
 //   [U] how retail code uses the field;
 //   [O] SSX On Tour's DWARF (cScriptAnimBankManager 0x10, tScriptAnimBankInfo 0x14).
 
 #include "layout.h"
+#include "bx/memman.h"      // __builtin_delete (the destructor's delete)
 
 // One script animation bank slot (On Tour tScriptAnimBankInfo, 0x14). cSSXScriptEngine's GetBankInfo forwarder
 // returns one.
@@ -55,22 +58,25 @@ struct cScriptAnimBankManager {
                                         //     GetEmptyBankInfo, UnlinkBanksAll (and the ctor's own loop, which re-reads it)
     tScriptAnimBankInfo* mpBankInfo;    // 0x8 [O]; [R] ctor: operator new(maxBanks * 0x14, "tScriptAnimBankInfo",
                                         //     memFlags); [U] the dtor frees it (cMemMan_free), the lookups index it
-    void** mVtbl;                       // 0xC [R] cScriptAnimBankManager_vtbl (ctor and dtor); [U] UnlinkBank and
-                                        //     UnlinkBanksAll call slot 2 (UnlinkBank1) through it
+    //   the vptr 0xC [R] cScriptAnimBankManager_vtbl (ctor and dtor); [U] UnlinkBank and UnlinkBanksAll call slot 2
+    //       (UnlinkBank1)
 
-    // Methods bound to their retail symbols by asm labels.
+    // Methods bound to their retail symbols by asm labels; the virtuals in cScriptAnimBankManager_vtbl's slot order.
+    cScriptAnimBankManager(int memFlags, int maxBanks, int startBankNum)
+        __asm__("cScriptAnimBankManager_cScriptAnimBankManager");
+    virtual ~cScriptAnimBankManager();                                       // 1 (_$_22cScriptAnimBankManager)
+    virtual void UnlinkBank1(tScriptAnimBankInfo* bankInfo) __asm__("cScriptAnimBankManager_UnlinkBank1");   // 2
     int LinkBank(int id, void* data) __asm__("cScriptAnimBankManager_LinkBank");
     void UnlinkBank(int id) __asm__("cScriptAnimBankManager_UnlinkBank");
     void UnlinkBanksAll() __asm__("cScriptAnimBankManager_UnlinkBanksAll");
     void* GetBankInfo(int id) __asm__("cScriptAnimBankManager_GetBankInfo");
-    void UnlinkBank1(tScriptAnimBankInfo* bankInfo) __asm__("cScriptAnimBankManager_UnlinkBank1");
     tScriptAnimBankInfo* GetEmptyBankInfo() __asm__("cScriptAnimBankManager_GetEmptyBankInfo");
 };
 
 CHECK_OFFSET(cScriptAnimBankManager, mMemFlags, 0x0);
 CHECK_OFFSET(cScriptAnimBankManager, mMaxBanks, 0x4);
 CHECK_OFFSET(cScriptAnimBankManager, mpBankInfo, 0x8);
-CHECK_OFFSET(cScriptAnimBankManager, mVtbl, 0xC);
 CHECK_SIZE(cScriptAnimBankManager, 0x10);
+__asm__("_vt$22cScriptAnimBankManager = cScriptAnimBankManager_vtbl");   // g++'s name for the retail vtable
 
 #endif /* SCRIPTER_SCANIMMGR_H */

@@ -308,7 +308,7 @@ INCLUDE_ASM("dirtysock/tags2", BuddyMan_getMessage);
 
 INCLUDE_ASM("dirtysock/tags2", cConnMan_cConnMan);
 
-INCLUDE_ASM("dirtysock/tags2", cConnMan__cConnMan);
+INCLUDE_ASM("dirtysock/tags2", _$_8cConnMan);
 
 INCLUDE_ASM("dirtysock/tags2", cConnMan_connect);
 
@@ -318,7 +318,7 @@ INCLUDE_ASM("dirtysock/tags2", cConnMan_update);
 
 INCLUDE_ASM("dirtysock/tags2", cGameConnMan_cGameConnMan);
 
-INCLUDE_ASM("dirtysock/tags2", cGameConnMan__cGameConnMan);
+INCLUDE_ASM("dirtysock/tags2", _$_12cGameConnMan);
 
 INCLUDE_ASM("dirtysock/tags2", cGameConnMan_connect);
 

@@ -42,6 +42,15 @@ struct cScriptHeap {
     void* AllocMem(unsigned int size) __asm__("cScriptHeap_AllocMem");
 };
 
+// cScriptMemOp: EA's allocation mix-in for the script player's objects (On Tour class cScriptMemOp, size 1, no data;
+// its type descriptor sits with the channel classes' in all_in_one_inseq.cpp). The script player channels derive from
+// it (inseq/scriptplayerchannel.h), so `new (heap) cX` allocates from a script heap and `delete` frees back into it.
+// g++ 2.95 gives this empty base a word of its own at 0x0, which is why retail's channel vptr sits at 0x4.
+struct cScriptMemOp {
+    void* operator new(unsigned int size, cScriptHeap* heap) __asm__("operator_new3");
+    void operator delete(void* pMem) __asm__("operator_delete1");
+};
+
 CHECK_OFFSET(tFreeBlock, size, 0x0);
 CHECK_OFFSET(tFreeBlock, pNext, 0x4);
 CHECK_OFFSET(tFreeBlock, blockStart, 0x8);

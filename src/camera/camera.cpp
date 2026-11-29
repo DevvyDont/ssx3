@@ -12,6 +12,7 @@
 #include "camera/cameraalgorithms.h"
 #include "camera/camera.h"
 #include "camera/race/racecontroller.h"
+#include "camera/script/scriptcontroller.h"
 #include "world/world.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
@@ -48,13 +49,8 @@ extern "C" void cCamera_resetChaseControllerSwitches(void)
 //100%
 INCLUDE_ASM("camera/camera", cCamera_cCamera);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* cSimpleCamera_cSimpleCamera(void* self);
-extern "C" void* cDEFAULT_3ChaseAlgorithm_cDEFAULT_3ChaseAlgorithm(void* self);
-extern "C" void* cManualCameraController_cManualCameraController(void* self, void* cam);
-extern "C" void* cChaseCameraController_cChaseCameraController(cChaseCameraController* self, int idx, int a);
-extern "C" void* cScriptCameraController_cScriptCameraController(void* self, int idx, void* cam);
-extern void* cCamera_vtbl[];
+// PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern const char str_Manual_Cam_Controller[];
 extern const char str_Chase_Cam_Controller[];
 extern const char str_Script_Cam_Controller[];
@@ -67,85 +63,52 @@ extern t4Vector t4vect_Origin;
 /**
  * Constructs a rider's game camera with its three controllers.
  *
- * Runs the cSimpleCamera constructor, sets cCamera_vtbl, builds ResultAlgorithm (cDEFAULT_3ChaseAlgorithm_cDEFAULT_3ChaseAlgorithm) and allocates
- * the manual (0x20), chase (0x44, for the view) and script (0x20) controllers. StreamFocusID starts at -1;
- * the shake, ground-avoidance and safe-position state is reset (LastSafePositionInvalid = 1).
+ * After the cSimpleCamera base and ResultAlgorithm (a cDEFAULT_3ChaseAlgorithm) are built, creates the manual, chase
+ * and script controllers (the last two for the view). StreamFocusID starts at -1; the shake, ground-avoidance and
+ * safe-position state is reset (LastSafePositionInvalid = 1).
  *
  * @param idx  view index, passed to the chase and script controllers
- * @return self
  */
-extern "C" void* cCamera_cCamera(cCamera* self, int idx)
+cCamera::cCamera(int idx)
 {
-    cSimpleCamera_cSimpleCamera(self);
-    self->mVtbl = cCamera_vtbl;
-    cDEFAULT_3ChaseAlgorithm_cDEFAULT_3ChaseAlgorithm((char*)&self->ResultAlgorithm);
-    self->ManualController = (cManualCameraController*)cManualCameraController_cManualCameraController(cMemMan_alloc(0x20, str_Manual_Cam_Controller, 0, 0), self);
-    self->ChaseController = (cChaseCameraController*)cChaseCameraController_cChaseCameraController((cChaseCameraController*)cMemMan_alloc(68, str_Chase_Cam_Controller, 0, 0), idx, (int)self);
-    self->ScriptController = (cScriptCameraController*)cScriptCameraController_cScriptCameraController(cMemMan_alloc(0x20, str_Script_Cam_Controller, 0, 0), idx, self);
-    self->StreamFocusID = -1;
-    self->bStreamIsReady = 0;
-    self->MaxShakeVariance = 0.0f;
-    self->DoingCamShake = 0;
-    self->DoingCamShakeLastFrame = 0;
-    self->DominantCamShakeType = 0;
-    self->LastGroundMove = 0.0f;
-    self->LastGroundNormal = t4vect_ZAxis;
-    self->LastSafePosition = t4vect_Origin;
-    self->LastSafePositionInvalid = 1;
-    self->UsingSafePositionLastFrame = 0;
-    return ((void*)self);
+    ManualController = new (str_Manual_Cam_Controller, 0, 0) cManualCameraController(this);
+    ChaseController = new (str_Chase_Cam_Controller, 0, 0) cChaseCameraController(idx, this);
+    ScriptController = new (str_Script_Cam_Controller, 0, 0) cScriptCameraController(idx, this);
+    StreamFocusID = -1;
+    bStreamIsReady = 0;
+    MaxShakeVariance = 0.0f;
+    DoingCamShake = 0;
+    DoingCamShakeLastFrame = 0;
+    DominantCamShakeType = 0;
+    LastGroundMove = 0.0f;
+    LastGroundNormal = t4vect_ZAxis;
+    LastSafePosition = t4vect_Origin;
+    LastSafePositionInvalid = 1;
+    UsingSafePositionLastFrame = 0;
 }
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cCamera__cCamera);
+INCLUDE_ASM("camera/camera", _$_7cCamera);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-extern void* cCamera_vtbl[];
-extern void* cSimpleCamera_vtbl[];
-void cCameraController_clearAlgorithms(void* p);
-void cDEFAULT_3ChaseAlgorithm__cDEFAULT_3ChaseAlgorithm_2(void* self, int flags)
-    __asm__("_$_24cDEFAULT_3ChaseAlgorithm");
-
-class cCamPartK2 {
-public:
-    char pad[0x14];
-    // vptr at 0x14
-    virtual ~cCamPartK2();
-};
-
 /**
- * Destroys a game camera: frees its controllers and its result algorithm.
- *
- * Clears each controller's algorithm list (cCameraController_clearAlgorithms) and deletes it, destroys ResultAlgorithm, restores
- * cSimpleCamera_vtbl and frees the camera when bit 0 of flags is set.
- *
- * @param flags  g++ destructor flags; bit 0 = free the memory
+ * Destroys a game camera: clears each controller's algorithm list (clearAlgorithms) and deletes the controller;
+ * ResultAlgorithm and the cSimpleCamera base are destroyed after the body.
  */
-// PORT: cDEFAULT_3ChaseAlgorithm__cDEFAULT_3ChaseAlgorithm__FPv is a destructor taking (self, flags); bind the 2-arg form.
-extern "C" void cCamera__cCamera(cCamera* self, int flags)
+cCamera::~cCamera()
 {
-    self->mVtbl = cCamera_vtbl;
-    cCameraController_clearAlgorithms((cCamPartK2*)self->ManualController);
-    cCameraController_clearAlgorithms((cCamPartK2*)self->ChaseController);
-    cCameraController_clearAlgorithms((cCamPartK2*)self->ScriptController);
-    delete (cCamPartK2*)self->ManualController;
-    delete (cCamPartK2*)self->ChaseController;
-    delete (cCamPartK2*)self->ScriptController;
-    cDEFAULT_3ChaseAlgorithm__cDEFAULT_3ChaseAlgorithm_2((char*)&self->ResultAlgorithm, 2);
-    self->mVtbl = cSimpleCamera_vtbl;
-    if (flags & 1)
-    {
-        operator_delete((int*)self);
-    }
+    ManualController->clearAlgorithms();
+    ChaseController->clearAlgorithms();
+    ScriptController->clearAlgorithms();
+    delete ManualController;
+    delete ChaseController;
+    delete ScriptController;
 }
 #endif
 
 //100%
 INCLUDE_ASM("camera/camera", cCamera_init);
 #ifdef SKIP_ASM
-// PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void cManualCameraController_setCurrentAlgorithmType(void* self, int msg);
 extern "C" void cChaseCameraController_setTarget(cChaseCameraController* self, int* p);
 extern "C" void cChaseCameraController_switchCamera_Volume(cChaseCameraController* self, int mode, int arg, float blend);
@@ -1052,7 +1015,7 @@ INCLUDE_ASM("camera/camera", cCamera_switchChaseControllerTargetRider);
 /**
  * Points the chase controller's rider target at another rider.
  *
- * Stores the value as the target's Rider (+0x4) and calls the chase controller's virtual slot 4.
+ * Stores the value as the target's Rider (+0x4) and snaps the chase controller to it (snapCurrent).
  *
  * @param value  the rider to follow (On Tour: cRider *)
  */
@@ -1060,9 +1023,7 @@ void cCamera::switchChaseControllerTargetRider(cRider* value)
 {
     cChaseCameraController* obj = ChaseController;
     obj->Target->Rider = value;
-    cChaseCameraController* controller = ChaseController;
-    sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)controller->mVtbl;
-    vt[4].fn(vthis(controller, vt[4]));
+    ChaseController->snapCurrent();
 }
 #endif
 
@@ -3705,53 +3666,40 @@ void cChaseCameraController::switchCamera_HardReset(int i)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("camera/camera", cChaseCameraController_cChaseCameraController);
 #ifdef SKIP_ASM
-extern void* cChaseCameraController_vtbl[];
-extern "C" void* cCameraController_cCameraController(void* self, int a);
-extern "C" void cChaseCameraController_switchCamera_HardReset(cChaseCameraController* self, int idx);
 
 /**
  * Constructs a chase camera controller for one view.
  *
- * Runs the base cCameraController constructor, then sets the chase vtable, Type 2, BlendType 1 and no Target.
- * It then clears the camera-switch state with cChaseCameraController_switchCamera_HardReset(), which also
- * takes the view's persistent camera choice (persistentPlayerChoiceType).
+ * Runs the base cCameraController constructor, then sets Type 2, BlendType 1 and no Target. It then clears the
+ * camera-switch state with switchCamera_HardReset(), which also takes the view's persistent camera choice
+ * (persistentPlayerChoiceType).
  *
- * @param idx  view index, used to pick persistentPlayerChoiceType[idx]
- * @param camera    owning cCamera, passed as an int to the base constructor
- * @return @p self
+ * @param idx     view index, used to pick persistentPlayerChoiceType[idx]
+ * @param camera  owning cCamera, passed to the base constructor
  */
-extern "C" void* cChaseCameraController_cChaseCameraController(cChaseCameraController* self, int idx, int camera)
+cChaseCameraController::cChaseCameraController(int idx, cCamera* camera) : cCameraController(camera)
 {
-    cCameraController_cCameraController(self, camera);
-    self->mVtbl = cChaseCameraController_vtbl;
-    self->Type = 2;
-    self->BlendType = 1;
-    self->Target = 0;
-    self->switchCamera_HardReset(idx);
-    return ((void*)self);
+    Type = 2;
+    BlendType = 1;
+    Target = 0;
+    switchCamera_HardReset(idx);
 }
 #endif
 
 //100%
-INCLUDE_ASM("camera/camera", cChaseCameraController__cChaseCameraController);
+INCLUDE_ASM("camera/camera", _$_22cChaseCameraController);
 #ifdef SKIP_ASM
-extern void* cChaseCameraController_vtbl[];
 void operator_delete(int* ptr);
-extern "C" void cCameraController__cCameraController(void* self, int flags) __asm__("_$_17cCameraController");
 
 /**
- * Destroys the chase camera controller: frees its rider camera target, then runs the base controller destructor.
+ * Destroys the chase camera controller: frees its rider camera target; the base cCameraController destructor then
+ * deletes the algorithm list.
  *
- * Target is released with operator delete (no destructor runs). cCameraController__cCameraController() then
- * deletes the algorithm list and frees the object when asked to.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * Target is released with operator delete (no destructor runs).
  */
-extern "C" void cChaseCameraController__cChaseCameraController(cChaseCameraController* self, int flags)
+cChaseCameraController::~cChaseCameraController()
 {
-    self->mVtbl = cChaseCameraController_vtbl;
-    operator_delete((int*)self->Target);
-    cCameraController__cCameraController(self, flags);
+    operator_delete((int*)Target);
 }
 #endif
 
@@ -9182,7 +9130,7 @@ void operator_delete(int* ptr);
 // deleting destructor: reset the vtable, free when bit 0 of flags is set
 extern "C" void cSimpleCamera__cSimpleCamera(cSimpleCamera* self, int flags)
 {
-    self->mVtbl = cSimpleCamera_vtbl;
+    VPTR_AT(self, SIMPLECAMERA_VPTR) = cSimpleCamera_vtbl;
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -9195,13 +9143,11 @@ extern "C" void* cSimpleCamera_updateCamMat(void* self);
 INCLUDE_ASM("camera/camera", cSimpleCamera_update__FPv);
 #ifdef SKIP_ASM
 /**
- * Rebuilds the camera matrix from the pose: calls cSimpleCamera_updateCamMat (slot 3 of cSimpleCamera_vtbl).
- *
- * @return cSimpleCamera_updateCamMat's result (declared void*)
+ * Rebuilds the camera matrix from the pose (cSimpleCamera_updateCamMat).
  */
-void* cSimpleCamera::update()
+void cSimpleCamera::update()
 {
-    return cSimpleCamera_updateCamMat(this);
+    cSimpleCamera_updateCamMat(this);
 }
 #endif
 

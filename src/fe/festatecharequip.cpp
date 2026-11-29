@@ -13,8 +13,6 @@ extern "C" void* cFadeScreen_cFadeScreen(void* self);
 extern "C" void* cSimpleCamera_cSimpleCamera(void* self);
 extern "C" void* __15cFERiderManager(void* self);
 extern "C" void* __18cFEBoltFileManager(void* self);
-// PORT: called with an extra int in $a1 here; cSimpleCamera_init's body is (self, x, y, z). Bound by asm label.
-void cSimpleCamera_init_i(void* self, int a1, float x, float y, float z) __asm__("cSimpleCamera_init");
 extern void* cFE_vtbl[];
 extern void* cFECamera_vtbl[];
 extern char str_UIEngine[];
@@ -47,11 +45,11 @@ extern "C" void* cFE_cFE(cFE* self)
     cFadeScreen_cFadeScreen(self);
     VPTR_OF(cAppModule, self) = cFE_vtbl;
     cSimpleCamera_cSimpleCamera(&self->mCamera);
-    self->mCamera.mVtbl = cFECamera_vtbl;
+    VPTR_AT(&self->mCamera, SIMPLECAMERA_VPTR) = cFECamera_vtbl;
     __15cFERiderManager(&self->mRiderManager);
     __18cFEBoltFileManager(self->mBoltFileManager);
     self->mpUI = (cUIEngine*)(new (str_UIEngine, 0, 0) cFEObjK1956F8_70);
-    cSimpleCamera_init_i(&self->mCamera, 0, 0.7853981852531433f, 5.0f, 5000.0f);
+    self->mCamera.init(0.7853981852531433f, 5.0f, 5000.0f, 0);
     self->mFXLoader = (cFXLoader*)(new (str_FXLoader_FE, 0, 0) cFEObjK1956F8_1(1));
     return ((void*)self);
 }
@@ -65,15 +63,14 @@ extern "C" void cGraphicsMan_PurgeTextures(void* p);
 extern "C" void cFXLoader__cFXLoader(void* p, int flags);
 extern "C" void _$_18cFEBoltFileManager(void* p, int flags);
 extern "C" void cFERiderManager__cFERiderManager(void* p, int flags);
-extern void* cSimpleCamera_vtbl[];
 
 /**
  * Destroys the front-end module's base part.
  *
  * Deletes the UI engine (cUIEngine__cUIEngine with 3) when present, purges the graphics manager's textures, deletes
  * the FX loader when present, then destroys the bolt file manager (cFEBoltFileManager::~cFEBoltFileManager) and the
- * rider manager (cFERiderManager__cFERiderManager) and puts cSimpleCamera's vtable back in the camera; the base
- * destructors (cFadeScreen, cAppModule) follow inline. cRealFE's destructor calls it as its base destructor.
+ * rider manager (cFERiderManager__cFERiderManager); the camera's inline destructor (cSimpleCamera's vtable back) and
+ * the base destructors (cFadeScreen, cAppModule) follow. cRealFE's destructor calls it as its base destructor.
  */
 cFE::~cFE()
 {
@@ -86,7 +83,6 @@ cFE::~cFE()
     }
     _$_18cFEBoltFileManager(mBoltFileManager, 2);
     cFERiderManager__cFERiderManager(&mRiderManager, 2);
-    mCamera.mVtbl = cSimpleCamera_vtbl;
 }
 #endif
 

@@ -333,8 +333,7 @@ void cReplay::stepFrame(int reset)
             cGameViewMan* views = SSXApp->Game->ViewMan;
             cChaseCameraController* controller = views->PlayerCamera[0]->ChaseController;
             cChaseCameraController_switchCamera_Chapter(controller);
-            sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)controller->mVtbl;
-            vt[4].fn(vthis(controller, vt[4]));
+            controller->snapCurrent();
             cGameViewMan_updateAll(views);
         } else {
             PlaybackTick = EndRecordTick;
@@ -2088,24 +2087,22 @@ INCLUDE_ASM("replay/replaycache", operator_new3);
 extern "C" void* cScriptHeap_AllocMem(void* heap, int size);
 extern int kScriptHeapPointerSize;
 
-// PORT: real arity is (size, heap); the unit declares operator_new3(void*) for its callers.
-extern "C" void* operator_new3_impl(int size, void* heap) __asm__("operator_new3");
 /**
- * Allocates @p size bytes from script heap @p heap, with the heap pointer stored in front so the block can be freed
- * alone.
+ * cScriptMemOp's operator new: allocates @p size bytes from script heap @p heap, with the heap pointer stored in front
+ * so the block can be freed alone.
  *
- * Takes size + kScriptHeapPointerSize bytes with cScriptHeap_AllocMem, stores @p heap in the first word and returns the
- * memory after that header. operator_delete1 is the matching free. Declared in the unit with one argument; the real
- * arguments are (size, heap), the form of cScriptMemOp's operator new.
+ * Takes size + kScriptHeapPointerSize bytes from the heap (AllocMem), stores @p heap in the first word and returns the
+ * memory after that header. cScriptMemOp's operator delete (operator_delete1) is the matching free. The unit also
+ * declares operator_new3 with one argument for operator_new_array, which passes (size, heap) through.
  *
  * @param size  the number of bytes wanted
  * @param heap  the script heap to allocate from
  * @return the usable memory, just past the stored heap pointer
  */
-extern "C" void* operator_new3_impl(int size, void* heap)
+void* cScriptMemOp::operator new(unsigned int size, cScriptHeap* heap)
 {
-    char* heapBlock = (char*)cScriptHeap_AllocMem(heap, size + kScriptHeapPointerSize);
-    *(void**)heapBlock = heap;
+    char* heapBlock = (char*)heap->AllocMem(size + kScriptHeapPointerSize);
+    *(cScriptHeap**)heapBlock = heap;
     return heapBlock + kScriptHeapPointerSize;
 }
 #endif
@@ -2134,17 +2131,17 @@ INCLUDE_ASM("replay/replaycache", operator_delete1);
 #ifdef SKIP_ASM
 extern int kScriptHeapPointerSize;
 
-// PORT: returns void; the unit declares operator_delete1 as returning void*.
-extern "C" void operator_delete1_impl(void* p) __asm__("operator_delete1");
 /**
- * Frees memory from operator_new3: steps back over the stored heap pointer and returns the block to that script heap.
+ * cScriptMemOp's operator delete: frees memory from its operator new (operator_new3) by stepping back over the stored
+ * heap pointer and returning the block to that script heap.
  *
- * Reads the cScriptHeap pointer kScriptHeapPointerSize bytes before @p userBlock and calls cScriptHeap_FreeMem on it with the
- * block start. The script channel and entity destructors free themselves through it.
+ * Reads the cScriptHeap pointer kScriptHeapPointerSize bytes before @p userBlock and calls cScriptHeap_FreeMem on it
+ * with the block start. The script channel and entity destructors free themselves through it. (The unit also declares
+ * operator_delete1 as a C function returning void* for its forwarding helpers.)
  *
  * @param userBlock  the memory operator_new3 returned
  */
-extern "C" void operator_delete1_impl(void* userBlock)
+void cScriptMemOp::operator delete(void* userBlock)
 {
     char* userBytes = (char*)userBlock;
     char* allocBase = userBytes - kScriptHeapPointerSize;
@@ -2228,25 +2225,19 @@ extern "C" float GetCubicSplineValue(float* pCoefficientArray, float paramValue)
 //100%
 INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelSpline_cScriptPlayerChannelSpline);
 #ifdef SKIP_ASM
-extern void* cScriptPlayerChannelSpline_vtbl[];
-
 /**
- * Constructs a spline channel: stores its vtable and clears the data, owner, header, current-key and next-key fields.
- *
- * @return @p self
+ * Constructs a spline channel: clears the data, owner, header, current-key and next-key fields.
  */
-extern "C" void* cScriptPlayerChannelSpline_cScriptPlayerChannelSpline(cScriptPlayerChannelSpline* self)
+cScriptPlayerChannelSpline::cScriptPlayerChannelSpline()
 {
-    self->mVtbl = cScriptPlayerChannelSpline_vtbl;
-    self->mpData = 0;
-    self->mpOwner = 0;
-    self->mpHeader = 0;
-    self->mpCurrKey = 0;
-    self->mCurrKeyIndex = (unsigned int)0;
-    self->mCurrKeyValue = 0.0f;
-    self->mpCurrKeyCustom = 0;
-    self->mpNextKey = 0;
-    return ((void*)self);
+    mpData = 0;
+    mpOwner = 0;
+    mpHeader = 0;
+    mpCurrKey = 0;
+    mCurrKeyIndex = 0;
+    mCurrKeyValue = 0.0f;
+    mpCurrKeyCustom = 0;
+    mpNextKey = 0;
 }
 #endif
 
@@ -2264,17 +2255,18 @@ extern "C" float GetCubicSplineValue(float* coef, float t);
  * GetCubicSplineValue of the key's coefficients at 0; keys larger than 0x14 bytes carry custom data
  * (customDataStart).
  *
- * @param data  the channel's script data (On Tour pScriptData)
- * @param key  the script player entity that owns the channel (On Tour pOwner)
+ * @param pScriptData  the channel's script data
+ * @param pOwner  the script player entity that owns the channel
+ * @param events  the sequence's event bits (unused: a spline key raises none)
  * @return true when there is a next key to reach, otherwise false
  */
-bool cScriptPlayerChannelSpline::Play(unsigned int* data, int key)
+bool cScriptPlayerChannelSpline::Play(const char* pScriptData, cScriptPlayerEntity* pOwner, int* events)
 {
-    tInSeqSplineChannelHeader* header = (tInSeqSplineChannelHeader*)data;
+    tInSeqSplineChannelHeader* header = (tInSeqSplineChannelHeader*)pScriptData;
     char* body = &header->keyStart;
     tInSeqSplineChannelKey* first = (tInSeqSplineChannelKey*)body;
-    *(unsigned int**)&mpData = data;
-    *(int*)&mpOwner = key;
+    mpData = pScriptData;
+    mpOwner = pOwner;
     mpHeader = header;
     mpCurrKey = first;
     mCurrKeyIndex = 0;
@@ -2325,9 +2317,11 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelSpline_Update);
  * value is GetCubicSplineValue (GetCubicSplineValue) at @p currFrameNum minus the current key's start frame.
  *
  * @param currFrameNum  the sequence's current frame (On Tour currFrameNum)
+ * @param frameDelta  the frames since the last update (unused)
+ * @param events  the sequence's event bits (unused)
  * @return true while the channel runs, false once it reached its last key (or has none to reach)
  */
-bool cScriptPlayerChannelSpline::Update(float currFrameNum)
+bool cScriptPlayerChannelSpline::Update(float currFrameNum, float frameDelta, int* events)
 {
     tInSeqSplineChannelKey* n = mpNextKey;
     if (n == 0) return false;
@@ -2764,49 +2758,32 @@ extern "C" void cInSeq_GetScriptDataNumEntityVariations(void) {
 //100%
 INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelBlock_cScriptPlayerChannelBlock);
 #ifdef SKIP_ASM
-extern void* cScriptPlayerChannelBlock_vtbl[];
-
 /**
- * Constructs a block channel: stores its vtable and clears the data, owner, header, next-key, block-array and
- * active-block fields.
- *
- * @return @p self
+ * Constructs a block channel: clears the data, owner, header, next-key, block-array and active-block fields.
  */
-extern "C" void* cScriptPlayerChannelBlock_cScriptPlayerChannelBlock(cScriptPlayerChannelBlock* self)
+cScriptPlayerChannelBlock::cScriptPlayerChannelBlock()
 {
-    self->mVtbl = cScriptPlayerChannelBlock_vtbl;
-    self->mpData = 0;
-    self->mpOwner = 0;
-    self->mpHeader = 0;
-    self->mpNextKey = 0;
-    self->mNextKeyIndex = 0;
-    self->mpBlockArray = 0;
-    self->mpActiveBlockList = 0;
-    self->mNumActiveBlocks = 0;
-    return ((void*)self);
+    mpData = 0;
+    mpOwner = 0;
+    mpHeader = 0;
+    mpNextKey = 0;
+    mNextKeyIndex = 0;
+    mpBlockArray = 0;
+    mpActiveBlockList = 0;
+    mNumActiveBlocks = 0;
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelBlock__cScriptPlayerChannelBlock);
+INCLUDE_ASM("replay/replaycache", _$_25cScriptPlayerChannelBlock);
 #ifdef SKIP_ASM
-extern "C" void cScriptPlayerChannelBlock_Stop(cScriptPlayerChannelBlock* self);
-extern "C" void* operator_delete1(void* self);
-extern void* cScriptPlayerChannelBlock_vtbl[];
-
 /**
- * Destroys a block channel: restores its vtable (+0x4), stops it (freeing its key buffer) and, when bit 0 of @p
- * flags is set, frees it with operator_delete1 (On Tour cScriptMemOp::operator delete).
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * Destroys a block channel: stops it (freeing its key buffer). Its memory goes back through cScriptMemOp's operator
+ * delete (operator_delete1).
  */
-extern "C" void cScriptPlayerChannelBlock__cScriptPlayerChannelBlock(cScriptPlayerChannelBlock* self, int flags)
+cScriptPlayerChannelBlock::~cScriptPlayerChannelBlock()
 {
-    self->mVtbl = cScriptPlayerChannelBlock_vtbl;
-    self->Stop();
-    if (flags & 1) {
-        operator_delete1(self);
-    }
+    cScriptPlayerChannelBlock::Stop();   // qualified: not a virtual call
 }
 #endif
 
@@ -2824,27 +2801,28 @@ extern "C" void cScriptPlayerChannelBlock_LoadNextScriptKey(cScriptPlayerChannel
  *
  * Stores the data and owner; when the channel has keys it allocates data[1] active-key records of 0x1C bytes from
  * the owner's script heap (cScriptHeap_AllocMem, On Tour cScriptHeap::AllocMem), resets the index and starts at the first
- * key (data + 4). Each key whose start frame (+4) is 0 sets 0x4 in @p flags and is activated (cScriptPlayerChannelBlock_AddActiveKey
- * AddActiveKey, cScriptPlayerChannelBlock_LoadNextScriptKey LoadNextScriptKey).
+ * key (data + 4). Each key whose start frame (+4) is 0 sets 0x4 in @p events and is activated
+ * (cScriptPlayerChannelBlock_AddActiveKey, LoadNextScriptKey).
  *
- * @param data  the channel's script data (On Tour pScriptData): key count, active-key count, keys
- * @param owner  the script player entity that owns the channel (On Tour pOwner)
- * @param flags  the sequence's event bits (On Tour int& events)
+ * @param pScriptData  the channel's script data: key count, active-key count, keys
+ * @param pOwner  the script player entity that owns the channel
+ * @param events  the sequence's event bits
  * @return true when the channel has keys, otherwise false
  */
-bool cScriptPlayerChannelBlock::Play(unsigned short* data, cScriptPlayerEntity* owner, int* flags)
+bool cScriptPlayerChannelBlock::Play(const char* pScriptData, cScriptPlayerEntity* pOwner, int* events)
 {
-    mpData = (const char*)data;
-    mpOwner = (cScriptPlayerEntity*)owner;
-    mpHeader = (tInSeqBlockChannelHeader*)data;
-    if (data[0] != 0) {
-        cInSeq* heap = owner->mpOwner->mpManager;
-        mpBlockArray = (tBlockEntry*)cScriptHeap_AllocMem(&heap->mHeap, data[1] * 0x1C);
+    tInSeqBlockChannelHeader* header = (tInSeqBlockChannelHeader*)pScriptData;
+    mpData = pScriptData;
+    mpOwner = pOwner;
+    mpHeader = header;
+    if (header->numKeys != 0) {
+        cInSeq* heap = pOwner->mpOwner->mpManager;
+        mpBlockArray = (tBlockEntry*)cScriptHeap_AllocMem(&heap->mHeap, header->numTracks * 0x1C);
         mNextKeyIndex = 0;
         tInSeqBlockChannelHeader* base = mpHeader;
         mpNextKey = (tInSeqBlockChannelKey*)&base->keyStart;
         if (&base->keyStart != 0 && ((tInSeqBlockChannelKey*)&base->keyStart)->frameStart == 0) do {
-            *flags |= 4;
+            *events |= 4;
             cScriptPlayerChannelBlock_AddActiveKey((cScriptPlayerChannelBlock*)this, (sCacheRecord*)mpNextKey);
             LoadNextScriptKey();
         } while (mpNextKey != 0 &&
@@ -2890,21 +2868,22 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelBlock_Update);
 /**
  * Advances a block channel to a frame: drops active keys that have ended and activates every key that has started.
  *
- * Each active key whose end frame has passed is unlinked (0x8 in @p flags) and the active count drops; then every
+ * Each active key whose end frame has passed is unlinked (0x8 in @p events) and the active count drops; then every
  * pending key whose start frame is reached sets 0x4 and is activated (AddActiveKey, LoadNextScriptKey).
  *
- * @param flags  the sequence's event bits (On Tour int& events)
- * @param currFrameNum  the sequence's current frame (On Tour currFrameNum)
+ * @param currFrameNum  the sequence's current frame
+ * @param frameDelta  the frames since the last update (unused)
+ * @param events  the sequence's event bits
  * @return false when no key is active or pending, otherwise true
  */
-bool cScriptPlayerChannelBlock::Update(int* flags, float currFrameNum)
+bool cScriptPlayerChannelBlock::Update(float currFrameNum, float frameDelta, int* events)
 {
     float zeroF;
     tBlockEntry* prev = 0;
     tBlockEntry* event = mpActiveBlockList;
     while (event != 0) {
         if ((float)event->data.scriptEndFrame <= currFrameNum) {
-            *flags |= 8;
+            *events |= 8;
             if (prev == 0) {
                 event = mpActiveBlockList = event->pNext;
             } else {
@@ -2921,7 +2900,7 @@ bool cScriptPlayerChannelBlock::Update(int* flags, float currFrameNum)
 loop:
     do {
         if (mpNextKey != 0 && currFrameNum - (float)(mpNextKey)->frameStart >= zeroF) {
-            *flags |= 4;
+            *events |= 4;
             cScriptPlayerChannelBlock_AddActiveKey((cScriptPlayerChannelBlock*)this, (sCacheRecord*)(mpNextKey));
             LoadNextScriptKey();
             goto loop;
@@ -3050,49 +3029,33 @@ void cScriptPlayerChannelBlock::LoadNextScriptKey()
 //100%
 INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelEvent_cScriptPlayerChannelEvent);
 #ifdef SKIP_ASM
-extern void* cScriptPlayerChannelEvent_vtbl[];
-
 /**
- * Constructs an event channel: stores its vtable and clears the data, owner, header, next-key, event-array fields,
- * mNumActiveEvents and mEventFrame.
- *
- * @return @p self
+ * Constructs an event channel: clears the data, owner, header, next-key and event-array fields, mNumActiveEvents
+ * and mEventFrame.
  */
-extern "C" void* cScriptPlayerChannelEvent_cScriptPlayerChannelEvent(cScriptPlayerChannelEvent* self)
+cScriptPlayerChannelEvent::cScriptPlayerChannelEvent()
 {
-    self->mVtbl = cScriptPlayerChannelEvent_vtbl;
-    self->mpData = 0;
-    self->mpOwner = 0;
-    self->mpHeader = 0;
-    self->mpNextKey = 0;
-    self->mNextKeyIndex = 0;
-    self->mpEventArray = 0;
-    self->mNumActiveEvents = 0;
-    self->mEventFrame = 0.0f;
-    return ((void*)self);
+    mpData = 0;
+    mpOwner = 0;
+    mpHeader = 0;
+    mpNextKey = 0;
+    mNextKeyIndex = 0;
+    mpEventArray = 0;
+    mNumActiveEvents = 0;
+    mEventFrame = 0.0f;
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelEvent__cScriptPlayerChannelEvent);
+INCLUDE_ASM("replay/replaycache", _$_25cScriptPlayerChannelEvent);
 #ifdef SKIP_ASM
-extern "C" void cScriptPlayerChannelEvent_Stop(cScriptPlayerChannelEvent* self);
-extern "C" void* operator_delete1(void* self);
-extern void* cScriptPlayerChannelEvent_vtbl[];
-
 /**
- * Destroys an event channel: restores its vtable (+0x4), stops it (freeing its key buffer) and, when bit 0 of @p
- * flags is set, frees it with operator_delete1 (On Tour cScriptMemOp::operator delete).
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * Destroys an event channel: stops it (freeing its key buffer). Its memory goes back through cScriptMemOp's operator
+ * delete (operator_delete1).
  */
-extern "C" void cScriptPlayerChannelEvent__cScriptPlayerChannelEvent(cScriptPlayerChannelEvent* self, int flags)
+cScriptPlayerChannelEvent::~cScriptPlayerChannelEvent()
 {
-    self->mVtbl = cScriptPlayerChannelEvent_vtbl;
-    self->Stop();
-    if (flags & 1) {
-        operator_delete1(self);
-    }
+    cScriptPlayerChannelEvent::Stop();   // qualified: not a virtual call
 }
 #endif
 
@@ -3110,27 +3073,28 @@ extern "C" void cScriptPlayerChannelEvent_LoadNextScriptKey(cScriptPlayerChannel
  *
  * Stores the data and owner; when the channel has keys it allocates data[1] records of 8 bytes from the owner's
  * script heap (cScriptHeap_AllocMem), resets the index and starts at the first key (data + 4). Each key whose frame (+2)
- * is 0 sets 0x10 in @p flags and is fired (cScriptPlayerChannelEvent_AddActiveKey AddActiveKey, cScriptPlayerChannelEvent_LoadNextScriptKey LoadNextScriptKey); the
- * last-fired frame (+0x24) is reset each time.
+ * is 0 sets 0x10 in @p events and is fired (AddActiveKey, LoadNextScriptKey); the last-fired frame (+0x24) is reset
+ * each time.
  *
- * @param data  the channel's script data (On Tour pScriptData): key count, buffer count, keys
- * @param owner  the script player entity that owns the channel (On Tour pOwner)
- * @param flags  the sequence's event bits (On Tour int& events)
+ * @param pScriptData  the channel's script data: key count, buffer count, keys
+ * @param pOwner  the script player entity that owns the channel
+ * @param events  the sequence's event bits
  * @return true while a key is still pending, otherwise false
  */
-bool cScriptPlayerChannelEvent::Play(unsigned short* data, cScriptPlayerEntity* owner, int* flags)
+bool cScriptPlayerChannelEvent::Play(const char* pScriptData, cScriptPlayerEntity* pOwner, int* events)
 {
-    mpData = (const char*)data;
-    mpOwner = (cScriptPlayerEntity*)owner;
-    mpHeader = (tInSeqEventChannelHeader*)data;
-    if (data[0] != 0) {
-        cInSeq* heap = owner->mpOwner->mpManager;
-        mpEventArray = (tEventEntry*)cScriptHeap_AllocMem(&heap->mHeap, data[1] * 8);
+    tInSeqEventChannelHeader* header = (tInSeqEventChannelHeader*)pScriptData;
+    mpData = pScriptData;
+    mpOwner = pOwner;
+    mpHeader = header;
+    if (header->numKeys != 0) {
+        cInSeq* heap = pOwner->mpOwner->mpManager;
+        mpEventArray = (tEventEntry*)cScriptHeap_AllocMem(&heap->mHeap, header->maxSimultaneousEvents * 8);
         mNextKeyIndex = 0;
         tInSeqEventChannelHeader* base = mpHeader;
         mpNextKey = (tInSeqEventChannelKey*)&base->keyStart;
         if (&base->keyStart != 0 && ((tInSeqEventChannelKey*)&base->keyStart)->frameNum == 0) do {
-            *flags |= 0x10;
+            *events |= 0x10;
             AddActiveKey(mpNextKey);
             LoadNextScriptKey();
             mEventFrame = 0.0f;
@@ -3180,13 +3144,14 @@ extern "C" void cScriptPlayerChannelEvent_LoadNextScriptKey(cScriptPlayerChannel
  * Advances an event channel to a frame and fires every event key that has been reached.
  *
  * When @p currFrameNum differs from the last fired frame (+0x24) the per-frame count (+0x20) is cleared. Each pending key
- * whose frame is reached sets 0x10 in @p flags, is fired (AddActiveKey), records its frame and loads the next key.
+ * whose frame is reached sets 0x10 in @p events, is fired (AddActiveKey), records its frame and loads the next key.
  *
- * @param flags  the sequence's event bits (On Tour int& events)
- * @param currFrameNum  the sequence's current frame (On Tour currFrameNum)
+ * @param currFrameNum  the sequence's current frame
+ * @param frameDelta  the frames since the last update (unused)
+ * @param events  the sequence's event bits
  * @return true while a key is still pending, otherwise false
  */
-bool cScriptPlayerChannelEvent::Update(int* flags, float currFrameNum)
+bool cScriptPlayerChannelEvent::Update(float currFrameNum, float frameDelta, int* events)
 {
     if (mEventFrame != currFrameNum) {
         mNumActiveEvents = 0;
@@ -3194,7 +3159,7 @@ bool cScriptPlayerChannelEvent::Update(int* flags, float currFrameNum)
     while ((char*)mpNextKey != 0) {
         float keyFrameNum = (float)mpNextKey->frameNum;
         if (currFrameNum < keyFrameNum) break;
-        *flags |= 0x10;
+        *events |= 0x10;
         AddActiveKey(mpNextKey);
         mEventFrame = keyFrameNum;
         LoadNextScriptKey();
@@ -3277,49 +3242,32 @@ void cScriptPlayerChannelEvent::LoadNextScriptKey()
 //100%
 INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelObject_cScriptPlayerChannelObject);
 #ifdef SKIP_ASM
-extern void* cScriptPlayerChannelObject_vtbl[];
-
 /**
- * Constructs an object channel: stores its vtable and clears the data, owner, header, next-key, object-array and
- * active-object fields.
- *
- * @return @p self
+ * Constructs an object channel: clears the data, owner, header, next-key, object-array and active-object fields.
  */
-extern "C" void* cScriptPlayerChannelObject_cScriptPlayerChannelObject(cScriptPlayerChannelObject* self)
+cScriptPlayerChannelObject::cScriptPlayerChannelObject()
 {
-    self->mVtbl = cScriptPlayerChannelObject_vtbl;
-    self->mpData = 0;
-    self->mpOwner = 0;
-    self->mpHeader = 0;
-    self->mpNextKey = 0;
-    self->mNextKeyIndex = 0;
-    self->mpObjectArray = 0;
-    self->mpActiveObjectList = 0;
-    self->mNumActiveObjects = 0;
-    return ((void*)self);
+    mpData = 0;
+    mpOwner = 0;
+    mpHeader = 0;
+    mpNextKey = 0;
+    mNextKeyIndex = 0;
+    mpObjectArray = 0;
+    mpActiveObjectList = 0;
+    mNumActiveObjects = 0;
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelObject__cScriptPlayerChannelObject);
+INCLUDE_ASM("replay/replaycache", _$_26cScriptPlayerChannelObject);
 #ifdef SKIP_ASM
-extern "C" void cScriptPlayerChannelObject_Stop(cScriptPlayerChannelObject* self);
-extern "C" void* operator_delete1(void* self);
-extern void* cScriptPlayerChannelObject_vtbl[];
-
 /**
- * Destroys an object channel: restores its vtable (+0x4), stops it (freeing its key buffer) and, when bit 0 of @p
- * flags is set, frees it with operator_delete1 (On Tour cScriptMemOp::operator delete).
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * Destroys an object channel: stops it (freeing its key buffer). Its memory goes back through cScriptMemOp's operator
+ * delete (operator_delete1).
  */
-extern "C" void cScriptPlayerChannelObject__cScriptPlayerChannelObject(cScriptPlayerChannelObject* self, int flags)
+cScriptPlayerChannelObject::~cScriptPlayerChannelObject()
 {
-    self->mVtbl = cScriptPlayerChannelObject_vtbl;
-    self->Stop();
-    if (flags & 1) {
-        operator_delete1(self);
-    }
+    cScriptPlayerChannelObject::Stop();   // qualified: not a virtual call
 }
 #endif
 
@@ -3337,29 +3285,30 @@ extern "C" void cScriptPlayerChannelObject_LoadNextScriptKey(cScriptPlayerChanne
  *
  * Stores the data and owner; when the channel has keys it allocates data[1] active-key records of 0x24 bytes from
  * the owner's script heap (cScriptHeap_AllocMem; an empty loop over them follows), resets the index and starts at the
- * first key. Each key whose start frame (+4) is 0 sets 0x1 in @p flags and is activated (cScriptPlayerChannelObject_AddActiveKey
- * AddActiveKey, cScriptPlayerChannelObject_LoadNextScriptKey LoadNextScriptKey).
+ * first key. Each key whose start frame (+4) is 0 sets 0x1 in @p events and is activated
+ * (cScriptPlayerChannelObject_AddActiveKey, LoadNextScriptKey).
  *
- * @param data  the channel's script data (On Tour pScriptData): key count, active-key count, keys
- * @param owner  the script player entity that owns the channel (On Tour pOwner)
- * @param flags  the sequence's event bits (On Tour int& events)
+ * @param pScriptData  the channel's script data: key count, active-key count, keys
+ * @param pOwner  the script player entity that owns the channel
+ * @param events  the sequence's event bits
  * @return true when the channel has keys, otherwise false
  */
-bool cScriptPlayerChannelObject::Play(unsigned short* data, cScriptPlayerEntity* owner, int* flags)
+bool cScriptPlayerChannelObject::Play(const char* pScriptData, cScriptPlayerEntity* pOwner, int* events)
 {
-    mpData = (const char*)data;
-    mpOwner = (cScriptPlayerEntity*)owner;
-    mpHeader = (tInSeqObjectChannelHeader*)data;
-    if (data[0] != 0) {
-        cInSeq* heap = owner->mpOwner->mpManager;
-        mpObjectArray = (tObjectEntry*)cScriptHeap_AllocMem(&heap->mHeap, data[1] * 36);
+    tInSeqObjectChannelHeader* header = (tInSeqObjectChannelHeader*)pScriptData;
+    mpData = pScriptData;
+    mpOwner = pOwner;
+    mpHeader = header;
+    if (header->numKeys != 0) {
+        cInSeq* heap = pOwner->mpOwner->mpManager;
+        mpObjectArray = (tObjectEntry*)cScriptHeap_AllocMem(&heap->mHeap, header->numTracks * 36);
         for (int i = 0; i < mpHeader->numTracks; i++) {
         }
         mNextKeyIndex = 0;
         tInSeqObjectChannelHeader* base = mpHeader;
         mpNextKey = (tInSeqObjectChannelKey*)&base->keyStart;
         if (&base->keyStart != 0 && ((tInSeqObjectChannelKey*)&base->keyStart)->frameStart == 0) do {
-            *flags |= 1;
+            *events |= 1;
             cScriptPlayerChannelObject_AddActiveKey((cScriptPlayerChannelObject*)this, (sCacheRecord2*)mpNextKey);
             LoadNextScriptKey();
         } while (mpNextKey != 0 &&
@@ -3406,23 +3355,23 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelObject_Update);
  * Advances an object channel to a frame: moves active keys on, drops ended ones and activates every key that has
  * started.
  *
- * Active keys that have ended are unlinked (0x2 in @p flags); the others advance their value by speed * @p dt. Each
- * pending key whose start frame is reached sets 0x1, is activated and has its value advanced by the frames it is
+ * Active keys that have ended are unlinked (0x2 in @p events); the others advance their value by speed * @p frameDelta.
+ * Each pending key whose start frame is reached sets 0x1, is activated and has its value advanced by the frames it is
  * late (t - start) times its speed.
  *
- * @param flags  the sequence's event bits (On Tour int& events)
- * @param frameDelta  the sequence's current frame (On Tour currFrameNum)
- * @param dt  the frames since the last update (On Tour frameDelta)
+ * @param currFrameNum  the sequence's current frame
+ * @param frameDelta  the frames since the last update
+ * @param events  the sequence's event bits
  * @return false when no key is active or pending, otherwise true
  */
-bool cScriptPlayerChannelObject::Update(int* flags, float frameDelta, float dt)
+bool cScriptPlayerChannelObject::Update(float currFrameNum, float frameDelta, int* events)
 {
     float zeroF;
     tObjectEntry* prev = 0;
     tObjectEntry* event = mpActiveObjectList;
     while (event != 0) {
-        if ((float)event->data.scriptEndFrame <= frameDelta) {
-            *flags |= 2;
+        if ((float)event->data.scriptEndFrame <= currFrameNum) {
+            *events |= 2;
             if (prev == 0) {
                 event = mpActiveObjectList = event->pNext;
             } else {
@@ -3432,7 +3381,7 @@ bool cScriptPlayerChannelObject::Update(int* flags, float frameDelta, float dt)
             mNumActiveObjects--;
         } else {
             prev = event;
-            event->data.currObjectFrame += event->data.playRate * dt;
+            event->data.currObjectFrame += event->data.playRate * frameDelta;
             event = event->pNext;
         }
     }
@@ -3440,9 +3389,9 @@ bool cScriptPlayerChannelObject::Update(int* flags, float frameDelta, float dt)
 loop:
     do {
         if (mpNextKey != 0) {
-            float frameDiff = frameDelta - (float)(mpNextKey)->frameStart;
+            float frameDiff = currFrameNum - (float)(mpNextKey)->frameStart;
             if (frameDiff >= zeroF) {
-                *flags |= 1;
+                *events |= 1;
                 tObjectEntry* n = (tObjectEntry*)cScriptPlayerChannelObject_AddActiveKey((cScriptPlayerChannelObject*)this, (sCacheRecord2*)(mpNextKey));
                 n->data.currObjectFrame += frameDiff * n->data.playRate;
                 LoadNextScriptKey();
@@ -3718,12 +3667,6 @@ void cScriptPlayerEntity::SetEntityVariation(int idx)
 INCLUDE_ASM("replay/replaycache", cScriptPlayerEntity_SetupPlay);
 #ifdef SKIP_ASM
 extern "C" void* cScriptHeap_AllocMem(void* heap, int size);
-// PORT: real arity is (size, heap); the unit declares operator_new3(void*) for its callers.
-extern "C" void* operator_new3_impl(int size, void* heap) __asm__("operator_new3");
-extern "C" void* cScriptPlayerChannelSpline_cScriptPlayerChannelSpline(cScriptPlayerChannelSpline* self);
-extern "C" void* cScriptPlayerChannelBlock_cScriptPlayerChannelBlock(cScriptPlayerChannelBlock* self);
-extern "C" void* cScriptPlayerChannelEvent_cScriptPlayerChannelEvent(cScriptPlayerChannelEvent* self);
-extern "C" void* cScriptPlayerChannelObject_cScriptPlayerChannelObject(cScriptPlayerChannelObject* self);
 extern "C" int cScriptPlayerMain_GetInSeqCommInterface(cScriptPlayerMain* self);
 
 /**
@@ -3732,7 +3675,7 @@ extern "C" int cScriptPlayerMain_GetInSeqCommInterface(cScriptPlayerMain* self);
  * Clears mSetupScriptHasKeysLeft (+0x30) and the event bits (+0x34). For an entity with channels it allocates
  * mpChannelPlayers (+0x24) from the cInSeq heap (mpOwner->mpManager + 8, cScriptHeap_AllocMem) and, per channel record
  * (type +0x0, size +0x2), creates a spline (0x28 bytes), object (0x28), block (0x2C) or event (0x28) channel with
- * cScriptMemOp's operator new (operator_new3), then starts it through its vtable slot 1 (Play), ORing in whether keys
+ * cScriptMemOp's operator new (operator_new3), then starts it with the virtual Play, ORing in whether keys
  * are left and its event bits. Sets mIsPlaying (+0x28), asks the comm interface
  * (cScriptPlayerMain_GetInSeqCommInterface, slot 6) for the entity's comm object (mpEntityComm, +0x2C) and notifies it
  * (slot 1), and sets +0x38.
@@ -3744,7 +3687,7 @@ int cScriptPlayerEntity::SetupPlay()
     mSetupScriptHasKeysLeft = 0;
     mSetupScriptInitialEventBits = 0;
     if (mpSystemHeader->numChannels) {
-        void* heap = (char*)&mpOwner->mpManager->mHeap;
+        cScriptHeap* heap = &mpOwner->mpManager->mHeap;
         mpChannelPlayers =
             (cScriptPlayerChannel**)cScriptHeap_AllocMem(heap, mpSystemHeader->numChannels * 4);
         // ORIGINAL-PTR: the channel records follow the variation header (headerSize bytes) and are dataSize bytes long
@@ -3756,22 +3699,22 @@ int cScriptPlayerEntity::SetupPlay()
             switch (channelHeader->type) {
             case kChannelSpline: {
                 cScriptPlayerChannel** slot = (cScriptPlayerChannel**)((i << 2) + (int)mpChannelPlayers);
-                *slot = (cScriptPlayerChannel*)cScriptPlayerChannelSpline_cScriptPlayerChannelSpline((cScriptPlayerChannelSpline*)operator_new3_impl(40, heap));
+                *slot = new (heap) cScriptPlayerChannelSpline;
                 break;
             }
             case kChannelObject: {
                 cScriptPlayerChannel** slot = (cScriptPlayerChannel**)((i << 2) + (int)mpChannelPlayers);
-                *slot = (cScriptPlayerChannel*)cScriptPlayerChannelObject_cScriptPlayerChannelObject((cScriptPlayerChannelObject*)operator_new3_impl(40, heap));
+                *slot = new (heap) cScriptPlayerChannelObject;
                 break;
             }
             case kChannelBlock: {
                 cScriptPlayerChannel** slot = (cScriptPlayerChannel**)((i << 2) + (int)mpChannelPlayers);
-                *slot = (cScriptPlayerChannel*)cScriptPlayerChannelBlock_cScriptPlayerChannelBlock((cScriptPlayerChannelBlock*)operator_new3_impl(44, heap));
+                *slot = new (heap) cScriptPlayerChannelBlock;
                 break;
             }
             case kChannelEvent: {
                 cScriptPlayerChannel** slot = (cScriptPlayerChannel**)((i << 2) + (int)mpChannelPlayers);
-                *slot = (cScriptPlayerChannel*)cScriptPlayerChannelEvent_cScriptPlayerChannelEvent((cScriptPlayerChannelEvent*)operator_new3_impl(40, heap));
+                *slot = new (heap) cScriptPlayerChannelEvent;
                 break;
             }
             }
@@ -3836,33 +3779,15 @@ int cScriptPlayerEntity::ExecutePlay()
 //100%
 INCLUDE_ASM("replay/replaycache", cScriptPlayerEntity_Stop);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void operator_delete1_impl(void* p) __asm__("operator_delete1");
 extern "C" void cScriptHeap_FreeMem(cScriptHeap* h, void* p);
-
-class cRcObj_3DC0 {
-public:
-    int unk_0x0;
-    // vptr at 0x4; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void Stop();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual int GetType();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10(int);
-};
 
 /**
  * Stops the entity's playback: releases its comm interface and deletes all of its channel players.
  *
  * Does nothing unless mIsPlaying. Calls the comm interface's OnInSeqRelease (slot 2) and clears mpEntityComm;
- * each channel then gets Stop (slot 2) and is deleted by type: spline channels (no destructor) through
- * operator_delete1, the others through their virtual destructor (slot 10, flags 3). The channel array goes back
- * to the owner's cInSeq heap (cScriptHeap_FreeMem) and mIsPlaying is cleared.
+ * each channel then gets Stop (slot 2) and is deleted by type: spline channels (no destructor) straight through
+ * cScriptMemOp's operator delete (operator_delete1), the others through their virtual destructor (slot 10, flags 3).
+ * The channel array goes back to the owner's cInSeq heap (cScriptHeap_FreeMem) and mIsPlaying is cleared.
  */
 void cScriptPlayerEntity::Stop()
 {
@@ -3876,34 +3801,21 @@ void cScriptPlayerEntity::Stop()
     {
         for (int i = 0; i < mpSystemHeader->numChannels; i++)
         {
-            cRcObj_3DC0** objs = (cRcObj_3DC0**)mpChannelPlayers;
-            objs[i]->Stop();
-            switch (((cRcObj_3DC0*)mpChannelPlayers[i])->GetType())
+            mpChannelPlayers[i]->Stop();
+            switch (mpChannelPlayers[i]->GetType())
             {
             case kChannelSpline:
-                operator_delete1_impl(((cRcObj_3DC0*)mpChannelPlayers[i]));
+                delete (cScriptPlayerChannelSpline*)mpChannelPlayers[i];
                 break;
             case kChannelObject:
-            {
-                cRcObj_3DC0* channelPlayer = ((cRcObj_3DC0*)mpChannelPlayers[i]);
-                if (channelPlayer)
-                    channelPlayer->v10(3);
+                delete (cScriptPlayerChannelObject*)mpChannelPlayers[i];
                 break;
-            }
             case kChannelBlock:
-            {
-                cRcObj_3DC0* channelPlayer = ((cRcObj_3DC0*)mpChannelPlayers[i]);
-                if (channelPlayer)
-                    channelPlayer->v10(3);
+                delete (cScriptPlayerChannelBlock*)mpChannelPlayers[i];
                 break;
-            }
             case kChannelEvent:
-            {
-                cRcObj_3DC0* channelPlayer = ((cRcObj_3DC0*)mpChannelPlayers[i]);
-                if (channelPlayer)
-                    channelPlayer->v10(3);
+                delete (cScriptPlayerChannelEvent*)mpChannelPlayers[i];
                 break;
-            }
             }
         }
         mpOwner->mpManager->mHeap.FreeMem(mpChannelPlayers);
@@ -4065,11 +3977,11 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerEntity_GetChannel__FPvi);
  * Reads mpChannelPlayers[@p channelIndex] (+0x24, the table cScriptPlayerEntity_SetupPlay fills); no bounds check.
  *
  * @param channelIndex  the channel index
- * @return the channel player (cScriptPlayerChannel*)
+ * @return the channel player
  */
-int cScriptPlayerEntity::GetChannel(int channelIndex)
+cScriptPlayerChannel* cScriptPlayerEntity::GetChannel(int channelIndex)
 {
-    return (int)mpChannelPlayers[channelIndex];
+    return mpChannelPlayers[channelIndex];
 }
 #endif
 
@@ -5201,11 +5113,11 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelSpline_GetValue__FPv);
 /**
  * Returns the address of the spline channel's value storage at +0x1C.
  *
- * @return a pointer into the channel object (On Tour: void*)
+ * @return a pointer into the channel object
  */
 void* cScriptPlayerChannelSpline::GetValue()
 {
-    return &((cScriptPlayerChannelSpline*)this)->mCurrKeyValue;
+    return &mCurrKeyValue;
 }
 #endif
 
@@ -5215,11 +5127,11 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelSpline_GetCustom__FPv);
 /**
  * Returns the spline channel's custom data word at +0x20.
  *
- * @return the custom data (a void* in On Tour, typed int here)
+ * @return the custom data
  */
-int cScriptPlayerChannelSpline::GetCustom()
+void* cScriptPlayerChannelSpline::GetCustom()
 {
-    return (int)mpCurrKeyCustom;
+    return (void*)mpCurrKeyCustom;
 }
 #endif
 
@@ -5245,9 +5157,9 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelSpline_GetType__FPv);
  *
  * @return always 0 (object channels return 1, block channels 2, event channels 3)
  */
-int cScriptPlayerChannelSpline::GetType()
+eChannelType cScriptPlayerChannelSpline::GetType()
 {
-    return 0;
+    return kChannelSpline;
 }
 #endif
 
@@ -5257,11 +5169,11 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelSpline_GetOwner__FPv);
 /**
  * Returns the spline channel's owner, the word at +0xC.
  *
- * @return the owning entity (On Tour: cScriptPlayerEntity*), typed int here
+ * @return the owning entity
  */
-int cScriptPlayerChannelSpline::GetOwner()
+cScriptPlayerEntity* cScriptPlayerChannelSpline::GetOwner()
 {
-    return (int)mpOwner;
+    return mpOwner;
 }
 #endif
 
@@ -5285,11 +5197,11 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelBlock_GetValue__FPv);
 /**
  * Returns the address of the block channel's value storage at +0x28.
  *
- * @return a pointer into the channel object (On Tour: void*)
+ * @return a pointer into the channel object
  */
 void* cScriptPlayerChannelBlock::GetValue()
 {
-    return &((cScriptPlayerChannelBlock*)this)->mNumActiveBlocks;
+    return &mNumActiveBlocks;
 }
 #endif
 
@@ -5299,11 +5211,11 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelBlock_GetCustom__FPv);
 /**
  * Returns the block channel's custom data word at +0x24.
  *
- * @return the custom data (a void* in On Tour, typed int here)
+ * @return the custom data
  */
-int cScriptPlayerChannelBlock::GetCustom()
+void* cScriptPlayerChannelBlock::GetCustom()
 {
-    return (int)mpActiveBlockList;
+    return (void*)mpActiveBlockList;
 }
 #endif
 
@@ -5315,9 +5227,9 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelBlock_GetType__FPv);
  *
  * @return always 2 (spline channels return 0, object channels 1, event channels 3)
  */
-int cScriptPlayerChannelBlock::GetType()
+eChannelType cScriptPlayerChannelBlock::GetType()
 {
-    return 0x2;
+    return kChannelBlock;
 }
 #endif
 
@@ -5327,11 +5239,11 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelBlock_GetOwner__FPv);
 /**
  * Returns the block channel's owner, the word at +0xC.
  *
- * @return the owning entity (On Tour: cScriptPlayerEntity*), typed int here
+ * @return the owning entity
  */
-int cScriptPlayerChannelBlock::GetOwner()
+cScriptPlayerEntity* cScriptPlayerChannelBlock::GetOwner()
 {
-    return (int)mpOwner;
+    return mpOwner;
 }
 #endif
 
@@ -5355,11 +5267,11 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelEvent_GetValue__FPv);
 /**
  * Returns the address of the event channel's value storage at +0x20.
  *
- * @return a pointer into the channel object (On Tour: void*)
+ * @return a pointer into the channel object
  */
 void* cScriptPlayerChannelEvent::GetValue()
 {
-    return &((cScriptPlayerChannelEvent*)this)->mNumActiveEvents;
+    return &mNumActiveEvents;
 }
 #endif
 
@@ -5369,11 +5281,11 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelEvent_GetCustom__FPv);
 /**
  * Returns the event channel's custom data word at +0x1C.
  *
- * @return the custom data (a void* in On Tour, typed int here)
+ * @return the custom data
  */
-int cScriptPlayerChannelEvent::GetCustom()
+void* cScriptPlayerChannelEvent::GetCustom()
 {
-    return (int)mpEventArray;
+    return (void*)mpEventArray;
 }
 #endif
 
@@ -5385,9 +5297,9 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelEvent_GetType__FPv);
  *
  * @return always 3 (spline channels return 0, object channels 1, block channels 2)
  */
-int cScriptPlayerChannelEvent::GetType()
+eChannelType cScriptPlayerChannelEvent::GetType()
 {
-    return 0x3;
+    return kChannelEvent;
 }
 #endif
 
@@ -5397,11 +5309,11 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelEvent_GetOwner__FPv);
 /**
  * Returns the event channel's owner, the word at +0xC.
  *
- * @return the owning entity (On Tour: cScriptPlayerEntity*), typed int here
+ * @return the owning entity
  */
-int cScriptPlayerChannelEvent::GetOwner()
+cScriptPlayerEntity* cScriptPlayerChannelEvent::GetOwner()
 {
-    return (int)mpOwner;
+    return mpOwner;
 }
 #endif
 
@@ -5425,11 +5337,11 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelObject_GetValue__FPv);
 /**
  * Returns the address of the object channel's value storage at +0x24.
  *
- * @return a pointer into the channel object (On Tour: void*)
+ * @return a pointer into the channel object
  */
 void* cScriptPlayerChannelObject::GetValue()
 {
-    return &((cScriptPlayerChannelObject*)this)->mNumActiveObjects;
+    return &mNumActiveObjects;
 }
 #endif
 
@@ -5439,11 +5351,11 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelObject_GetCustom__FPv);
 /**
  * Returns the object channel's custom data word at +0x20.
  *
- * @return the custom data (a void* in On Tour, typed int here)
+ * @return the custom data
  */
-int cScriptPlayerChannelObject::GetCustom()
+void* cScriptPlayerChannelObject::GetCustom()
 {
-    return (int)mpActiveObjectList;
+    return (void*)mpActiveObjectList;
 }
 #endif
 
@@ -5455,9 +5367,9 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelObject_GetType__FPv);
  *
  * @return always 1 (spline channels return 0, block channels 2, event channels 3)
  */
-int cScriptPlayerChannelObject::GetType()
+eChannelType cScriptPlayerChannelObject::GetType()
 {
-    return 0x1;
+    return kChannelObject;
 }
 #endif
 
@@ -5467,11 +5379,11 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelObject_GetOwner__FPv);
 /**
  * Returns the object channel's owner, the word at +0xC.
  *
- * @return the owning entity (On Tour: cScriptPlayerEntity*), typed int here
+ * @return the owning entity
  */
-int cScriptPlayerChannelObject::GetOwner()
+cScriptPlayerEntity* cScriptPlayerChannelObject::GetOwner()
 {
-    return (int)mpOwner;
+    return mpOwner;
 }
 #endif
 

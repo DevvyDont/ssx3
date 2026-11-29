@@ -1720,21 +1720,18 @@ extern "C" void cErrorMenu__cErrorMenu(int menu, int flags) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cPS2ConsoleConfig__cPS2ConsoleConfig);
+INCLUDE_ASM("seg/seg_1D3510", _$_17cPS2ConsoleConfig);
 #ifdef SKIP_ASM
 void operator_delete(int *);
 extern void* cConsoleConfig_vtbl[];
 /**
  * Destroys the PS2 console configuration object.
  *
- * Nothing of its own to release: stores the cConsoleConfig vtable cConsoleConfig_vtbl back at +0x34 (where the vptr sits) and
- * frees the object when bit 0 of @p flags is set.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * Nothing of its own to release: the inline ~cConsoleConfig stores cConsoleConfig_vtbl back at the vptr, and the
+ * object is freed when the destructor is called to delete it.
  */
-extern "C" void cPS2ConsoleConfig__cPS2ConsoleConfig(cPS2ConsoleConfig* self, int flags) {
-    self->mVtbl = cConsoleConfig_vtbl;
-    if (flags & 1) operator_delete((int*)self);
+cPS2ConsoleConfig::~cPS2ConsoleConfig()
+{
 }
 #endif
 
@@ -1760,18 +1757,17 @@ extern "C" void cMenu_compareSortItems(int *lhsItem, int *rhsItem) {
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cConsoleConfig__cConsoleConfig);
 #ifdef SKIP_ASM
-void operator_delete(int *);
-extern void* cConsoleConfig_vtbl[];
 /**
  * Destroys a console configuration object: stores the vtable cConsoleConfig_vtbl at +0x34 and frees the object when bit 0 of
  * @p flags is set.
  *
- * It is word 3 (slot 1) of cConsoleConfig_vtbl. Its code is the same as cPS2ConsoleConfig__cPS2ConsoleConfig.
+ * It is word 3 (slot 1) of cConsoleConfig_vtbl: retail's out-of-line copy of the inline ~cConsoleConfig, kept as a C
+ * function. Its code is the same as ~cPS2ConsoleConfig's.
  *
  * @param flags  bit 0: free the memory
  */
 extern "C" void cConsoleConfig__cConsoleConfig(cConsoleConfig* self, int flags) {
-    self->mVtbl = cConsoleConfig_vtbl;
+    VPTR_OF(cConsoleConfig, self) = cConsoleConfig_vtbl;
     if (flags & 1) operator_delete((int*)self);
 }
 #endif

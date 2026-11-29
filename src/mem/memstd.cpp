@@ -1896,10 +1896,8 @@ void cMoviePlayer::purge()
         RCMP_DECODER_ReleaseFrame(moviePlayer->m_pPlayer->mpDecoder, moviePlayer->mpCurrFrame);
     }
     RCMP_VIDEO_DRIVER* videoDriver = moviePlayer->m_pVd;
-    if (((void*)videoDriver) != 0) {
-        sVEntry<void(void*, int)>* vtable = (sVEntry<void(void*, int)>*)videoDriver->mVtbl;
-        sVEntry<void(void*, int)>* dtorEntry = &vtable[1];
-        dtorEntry->fn(vthis(videoDriver, *dtorEntry), 3);
+    if (videoDriver != 0) {
+        delete videoDriver;
         moviePlayer->m_pVd = 0;
         cMoviePlayer_m_isPlaying--;
     }
@@ -1922,7 +1920,8 @@ INCLUDE_ASM("mem/memstd", cMoviePlayer_startPlay);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int cMoviePlayer_m_isPlaying;
 extern "C" void* RCMP_AV_PLAYER_GetFirstFrame(void* p, int a, int b);
-extern "C" void* SSX_VD_create(void* framesDecoder, void* firstFrame, cPS2GraphicsMan* graphicsMan, int drawLayer);
+extern "C" RCMP_VIDEO_DRIVER* SSX_VD_create(RCMP_DECODER* framesDecoder, RCMP_FRAME* firstFrame,
+                                            cPS2GraphicsMan* graphicsMan, int drawLayer);
 int RCMP_AV_PLAYER_Pause(void*);
 int RCMP_AV_PLAYER_UnPause_i(void*) __asm__("RCMP_AV_PLAYER_UnPause__FPv");
 
@@ -1942,8 +1941,8 @@ void cMoviePlayer::startPlay()
     mpCurrFrame = RCMP_AV_PLAYER_GetFirstFrame(m_pPlayer, 1, 33);
     mbNewFrame = 1;
     RCMP_AV_PLAYER_Pause(m_pPlayer);
-    m_pVd = (RCMP_VIDEO_DRIVER*)SSX_VD_create(m_pPlayer->mpDecoder, mpCurrFrame, cGraphicsMan_TheGraphicsMan,
-                                                    m_PlayOp.iDrawLayer);
+    m_pVd = SSX_VD_create(m_pPlayer->mpDecoder, (RCMP_FRAME*)mpCurrFrame, cGraphicsMan_TheGraphicsMan,
+                          m_PlayOp.iDrawLayer);
     RCMP_AV_PLAYER_UnPause_i(m_pPlayer);
     cMoviePlayer_m_isPlaying++;
 }
@@ -1982,24 +1981,15 @@ void cMoviePlayer::syncPlay()
         moviePlayer->startPlay();
         do {
             if (moviePlayer->mbReDraw != 0) {
-                RCMP_VIDEO_DRIVER* videoDriver = moviePlayer->m_pVd;
-                sVEntry<void(void*)>* vtable = (sVEntry<void(void*)>*)videoDriver->mVtbl;
-                sVEntry<void(void*)>* slotEntry = &vtable[5];
-                slotEntry->fn(vthis(videoDriver, *slotEntry));
+                moviePlayer->m_pVd->ReDraw();
             } else {
-                RCMP_VIDEO_DRIVER* videoDriver = moviePlayer->m_pVd;
-                sVEntry<void(void*, void*)>* vtable = (sVEntry<void(void*, void*)>*)videoDriver->mVtbl;
-                sVEntry<void(void*, void*)>* slotEntry = &vtable[4];
-                slotEntry->fn(vthis(videoDriver, *slotEntry), moviePlayer->mpCurrFrame);
+                moviePlayer->m_pVd->Draw((RCMP_FRAME*)moviePlayer->mpCurrFrame);
             }
             cGraphicsMan_TheGraphicsMan->DrawFrame();
             SYNCTASK_run(0);
             THREAD_yield(0);
             if (RCMP_AV_PLAYER_IsTimeForDecode(((char*)moviePlayer->m_pPlayer)) != 0) {
-                RCMP_VIDEO_DRIVER* videoDriver = moviePlayer->m_pVd;
-                sVEntry<void(void*)>* vtable = (sVEntry<void(void*)>*)videoDriver->mVtbl;
-                sVEntry<void(void*)>* slotEntry = &vtable[6];
-                slotEntry->fn(vthis(videoDriver, *slotEntry));
+                moviePlayer->m_pVd->CompleteDraw();
                 moviePlayer->mpCurrFrame = RCMP_AV_PLAYER_GetFrame(((char*)moviePlayer->m_pPlayer),
                                                                 moviePlayer->m_pPlayer->mGoalFrame);
                 moviePlayer->mbReDraw = 0;
@@ -2060,11 +2050,9 @@ void cMoviePlayer::asyncRender(int force)
     if (force != 0 || mbPaused != 0
         || (mbNewFrame == 0 && mbReDraw != 0)
         || mbMovieFinished != 0) {
-        sVEntry<void(void*)>* vtable = (sVEntry<void(void*)>*)m_pVd->mVtbl;
-        vtable[5].fn(vthis(m_pVd, vtable[5]));
+        m_pVd->ReDraw();
     } else {
-        sVEntry<void(void*, void*)>* vtable = (sVEntry<void(void*, void*)>*)videoDriver->mVtbl;
-        vtable[4].fn(vthis(videoDriver, vtable[4]), mpCurrFrame);
+        videoDriver->Draw((RCMP_FRAME*)mpCurrFrame);
         mbNewFrame = 0;
     }
 }
@@ -2088,8 +2076,7 @@ extern "C" int RCMP_AV_PLAYER_IsAudioFinished(void* p);
 void cMoviePlayer::asyncUpdate()
 {
     if (mbNewFrame == 0 && RCMP_AV_PLAYER_IsTimeForDecode(m_pPlayer) != 0) {
-        sVEntry<void(void*)>* vtable = (sVEntry<void(void*)>*)m_pVd->mVtbl;
-        vtable[6].fn(vthis(m_pVd, vtable[6]));
+        m_pVd->CompleteDraw();
         RCMP_AV_PLAYER* player = m_pPlayer;
         mpCurrFrame = RCMP_AV_PLAYER_GetFrame(player, player->mGoalFrame);
         mbNewFrame = 1;
@@ -2356,13 +2343,9 @@ extern "C" int SSX_VD_floorLog2(int x)
 //100%
 INCLUDE_ASM("mem/memstd", SSX_VD_create);
 #ifdef SKIP_ASM
-extern char str_empty_h[];
-extern "C" void* SSX_VD_PS2_SINGLE_BUFFERD_SSX_VD_PS2_SINGLE_BUFFERD(void* self, void* framesDecoder, void* firstFrame,
-                                                                   cPS2GraphicsMan* graphicsMan, int drawLayer);
-
 /**
- * Creates the movie's video driver: allocates 84 bytes from the movie allocator table RCMP_rcmp_sys and constructs the
- * tiled-texture driver in it (SSX_VD_PS2_SINGLE_BUFFERD_SSX_VD_PS2_SINGLE_BUFFERD).
+ * Creates the movie's video driver: a new tiled-texture driver (its class operator new takes the 84 bytes from the movie
+ * allocator table RCMP_rcmp_sys).
  *
  * @param framesDecoder  the decoder (handed to RCMP_DECODER_ReleaseFrame later)
  * @param firstFrame  the first frame
@@ -2370,10 +2353,10 @@ extern "C" void* SSX_VD_PS2_SINGLE_BUFFERD_SSX_VD_PS2_SINGLE_BUFFERD(void* self,
  * @param drawLayer  the draw layer
  * @return the new driver
  */
-extern "C" void* SSX_VD_create(void* framesDecoder, void* firstFrame, cPS2GraphicsMan* graphicsMan, int drawLayer)
+extern "C" RCMP_VIDEO_DRIVER* SSX_VD_create(RCMP_DECODER* framesDecoder, RCMP_FRAME* firstFrame,
+                                            cPS2GraphicsMan* graphicsMan, int drawLayer)
 {
-    void* driverMem = RCMP_rcmp_sys.AllocMemFunc(str_empty_h, 84, 0, 0, RCMP_rcmp_sys.m_DefaultMemDir);
-    return SSX_VD_PS2_SINGLE_BUFFERD_SSX_VD_PS2_SINGLE_BUFFERD(driverMem, framesDecoder, firstFrame, graphicsMan, drawLayer);
+    return new SSX_VD_PS2_SINGLE_BUFFERD(framesDecoder, firstFrame, graphicsMan, drawLayer);
 }
 #endif
 
@@ -2422,9 +2405,7 @@ struct sMemAlloc_4410 {
     int flags;
 };
 extern sMemAlloc_4410 RCMP_rcmp_sys_4410 __asm__("RCMP_rcmp_sys");
-extern void* SSX_VD_PS2_SINGLE_BUFFERD_vtbl[];
 extern char str_VD_VD_TEXTURE_POINTER[];
-extern char str_empty_h[];
 extern char D_004A2EA8[];
 extern float D_004A2EB0[];
 extern "C" int SSX_VD_floorLog2(int x);
@@ -2479,126 +2460,101 @@ struct sTile_4410 {
 };
 
 
-// PORT: the unit declares this as (void*, void*, int, int, int); typed body bound by asm label.
-extern "C" void* SSX_VD_PS2_SINGLE_BUFFERD_SSX_VD_PS2_SINGLE_BUFFERD_body(SSX_VD_PS2_SINGLE_BUFFERD* self, void* owner, char* res, cRend_4410* rend, int a3) __asm__("SSX_VD_PS2_SINGLE_BUFFERD_SSX_VD_PS2_SINGLE_BUFFERD");
-
 /**
  * Constructs the movie's tiled-texture video driver over the first frame and uploads the frame as textures.
  *
- * Stores the decoder (+0x0), the vtable SSX_VD_PS2_SINGLE_BUFFERD_vtbl and the graphics manager (+0x8), reads the frame image header
- * (@p res + 4; data at header + 0x10, or at its offset +0x10 when flag 0x1000 is set). The image is cut into 16-pixel
+ * Stores the decoder (the RCMP::VIDEO_DRIVER base), the vtable SSX_VD_PS2_SINGLE_BUFFERD_vtbl and the graphics manager,
+ * reads the first frame's image header (its SHAPE; data after the 0x10-byte header, or at the offset stored there when
+ * the shape is referenced). The image is cut into 16-pixel
  * columns (+0x1C) and power-of-two row heights (+0x24, count +0x20, SSX_VD_floorLog2); each tile (12 bytes from the movie
  * allocator) gets a texture from graphics manager slot 47 (cPS2GraphicsMan_AddTexture1) and cPS2GraphicsMan_setTextureFilter. The tile table (+0x14,
  * name "VD: VD_TEXTURE_POINTER") holds +0x18 entries. Centres the image on the screen (SSX_VD_PS2_SINGLE_BUFFERD_SetPosition with the screen
  * width and height from slots 10/11, depth D_004A2EB0), sets the scale to 1 (SSX_VD_PS2_SINGLE_BUFFERD_SetScale) and stores the draw layer
  * (+0x3C).
  *
- * @param owner  the decoder
- * @param res  the first frame
- * @param rend  the graphics manager
+ * @param framesDecoder  the decoder
+ * @param firstFrame  the first frame
+ * @param graphicsMan  the graphics manager
  * @param drawLayer  the draw layer
- * @return @p self
  */
-extern "C" void* SSX_VD_PS2_SINGLE_BUFFERD_SSX_VD_PS2_SINGLE_BUFFERD_body(SSX_VD_PS2_SINGLE_BUFFERD* self, void* owner, char* res, cRend_4410* rend, int drawLayer)
+SSX_VD_PS2_SINGLE_BUFFERD::SSX_VD_PS2_SINGLE_BUFFERD(RCMP_DECODER* framesDecoder, RCMP_FRAME* firstFrame,
+                                                     cPS2GraphicsMan* graphicsMan, int drawLayer)
+    : RCMP::VIDEO_DRIVER(framesDecoder)
 {
-    (*(void**)&self->m_pdecoder) = owner;
-    self->mVtbl = SSX_VD_PS2_SINGLE_BUFFERD_vtbl;
-    (*(cRend_4410**)&self->m_pGrMan) = rend;
-    char* hdr = *(char**)(res + 0x4);
-    self->mpImageHeader = (SHAPE*)hdr;
+    m_pGrMan = graphicsMan;
+    SHAPE* shape = firstFrame->m_Shp;
+    mpImageHeader = shape;
+    // ORIGINAL-PTR: a SHAPE file blob: a referenced shape (flag 0x1000) keeps its pixels' byte offset in the word after
+    // the 0x10-byte header, otherwise the pixels follow the header.
     char* data;
-    if (*(int*)(hdr + 0xC) & 0x1000) {
-        data = hdr + *(int*)(hdr + 0x10);
+    if (shape->referenced) {
+        data = (char*)shape + *(int*)(shape + 1);
     } else {
-        data = hdr + 0x10;
+        data = (char*)(shape + 1);
     }
-    int w = self->mpImageHeader->width;
-    int frameHeight = self->mpImageHeader->height;
-    self->mNumRows = 0;
-    self->mNumColumns = w / 16;
+    int w = mpImageHeader->width;
+    int frameHeight = mpImageHeader->height;
+    mNumRows = 0;
+    mNumColumns = w / 16;
     int rem = frameHeight;
     for (;;) {
         int stripHeight = 1 << SSX_VD_floorLog2(rem);
         if (rem == stripHeight) {
-            self->mRowHeights[self->mNumRows] = rem;
-            self->mNumRows++;
+            mRowHeights[mNumRows] = rem;
+            mNumRows++;
             break;
         }
-        self->mRowHeights[self->mNumRows] = stripHeight;
-        rem -= self->mRowHeights[self->mNumRows++];
+        mRowHeights[mNumRows] = stripHeight;
+        rem -= mRowHeights[mNumRows++];
     }
-    self->mNumTiles = self->mNumColumns * self->mNumRows;
-    (*(sTile_4410***)&self->mppTiles) = (sTile_4410**)RCMP_rcmp_sys_4410.alloc(str_VD_VD_TEXTURE_POINTER, self->mNumTiles * 12, 0, 0, RCMP_rcmp_sys_4410.flags);
+    mNumTiles = mNumColumns * mNumRows;
+    (*(sTile_4410***)&mppTiles) = (sTile_4410**)RCMP_rcmp_sys_4410.alloc(str_VD_VD_TEXTURE_POINTER, mNumTiles * 12, 0, 0, RCMP_rcmp_sys_4410.flags);
     float fh = (float)frameHeight;
     float fw = (float)w;
     int k = 0;
-    for (int i = 0; i < self->mNumColumns; i++) {
+    for (int i = 0; i < mNumColumns; i++) {
         int y = 0;
-        for (int j = 0; j < self->mNumRows; j++) {
-            self->mppTiles[k++] = (int*)(new sTile_4410(data + ((y << 6) + frameHeight * (i << 6)), self->mRowHeights[j]));
-            y += self->mRowHeights[j];
+        for (int j = 0; j < mNumRows; j++) {
+            mppTiles[k++] = (int*)(new sTile_4410(data + ((y << 6) + frameHeight * (i << 6)), mRowHeights[j]));
+            y += mRowHeights[j];
         }
     }
-    (*(int*)&self->mpCurrentFrame) = 0;
-    float sw = (float)((cRend_4410*)self->m_pGrMan)->width();
-    float sh = (float)((cRend_4410*)self->m_pGrMan)->height() - fh;
-    self->SetPosition((sw - fw) * 0.5f, sh * 0.5f, D_004A2EB0[0]);
-    self->SetScale(1.0f, 1.0f);
-    self->mDrawLayer = drawLayer;
-    return self;
+    (*(int*)&mpCurrentFrame) = 0;
+    float sw = (float)((cRend_4410*)m_pGrMan)->width();
+    float sh = (float)((cRend_4410*)m_pGrMan)->height() - fh;
+    SSX_VD_PS2_SINGLE_BUFFERD::SetPosition((sw - fw) * 0.5f, sh * 0.5f, D_004A2EB0[0]);
+    SSX_VD_PS2_SINGLE_BUFFERD::SetScale(1.0f, 1.0f);
+    mDrawLayer = drawLayer;
 }
 #endif
 
 //100%
-INCLUDE_ASM("mem/memstd", SSX_VD_PS2_SINGLE_BUFFERD__SSX_VD_PS2_SINGLE_BUFFERD);
+INCLUDE_ASM("mem/memstd", _$_25SSX_VD_PS2_SINGLE_BUFFERD);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void* SSX_VD_PS2_SINGLE_BUFFERD_vtbl[];
-extern void* RCMP_VIDEO_DRIVER_vtbl[];
-
-struct sRVEntry_2547B8 {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
-struct sRCtx_2547B8 {
-    char pad[0x10D8];
-    sRVEntry_2547B8* vt;
-};
-
-
 /**
  * Destroys the tiled-texture video driver: removes each tile's texture (graphics manager slot 50,
  * cPS2GraphicsMan_RemoveTexture), marks it -1 and frees the tile through RCMP_rcmp_sys, frees the tile table
- * (cMemMan_free), returns a held frame (+0xC) to the decoder (RCMP_DECODER_ReleaseFrame), installs the base vtable
- * RCMP_VIDEO_DRIVER_vtbl and, when @p flags bit 0 is set, frees the object through the movie free hook.
- *
- * Vtable slot 1 of SSX_VD_PS2_SINGLE_BUFFERD_vtbl.
- *
- * @param flags  bit 0 frees the memory
+ * (cMemMan_free) and returns a held frame to the decoder (RCMP_DECODER_ReleaseFrame). The inline
+ * RCMP::VIDEO_DRIVER destructor then stores RCMP_VIDEO_DRIVER_vtbl, and the class operator delete frees the object
+ * through the movie free hook.
  */
-extern "C" void SSX_VD_PS2_SINGLE_BUFFERD__SSX_VD_PS2_SINGLE_BUFFERD(SSX_VD_PS2_SINGLE_BUFFERD* self, int flags)
+SSX_VD_PS2_SINGLE_BUFFERD::~SSX_VD_PS2_SINGLE_BUFFERD()
 {
-    self->mVtbl = SSX_VD_PS2_SINGLE_BUFFERD_vtbl;
-    for (int i = 0; i < self->mNumTiles; i++) {
-        int* tileEntry = self->mppTiles[i];
+    for (int i = 0; i < mNumTiles; i++) {
+        int* tileEntry = mppTiles[i];
         if (tileEntry != 0) {
             cGraphicsMan_TheGraphicsMan->RemoveTexture(*tileEntry);
             *tileEntry = -1;
             RCMP_rcmp_sys.FreeMemFunc(tileEntry);
         }
     }
-    if (self->mppTiles != 0) {
-        cMemMan_free(self->mppTiles);
+    if (mppTiles != 0) {
+        cMemMan_free(mppTiles);
     }
-    self->mppTiles = 0;
-    if (((void*)self->mpCurrentFrame) != 0) {
-        RCMP_DECODER_ReleaseFrame(((void*)self->m_pdecoder), ((void*)self->mpCurrentFrame));
-        self->mpCurrentFrame = 0;
-    }
-    self->mVtbl = RCMP_VIDEO_DRIVER_vtbl;
-    if (flags & 1) {
-        RCMP_rcmp_sys.FreeMemFunc(self);
+    mppTiles = 0;
+    if (mpCurrentFrame != 0) {
+        RCMP_DECODER_ReleaseFrame(m_pdecoder, mpCurrentFrame);
+        mpCurrentFrame = 0;
     }
 }
 #endif
@@ -2856,9 +2812,9 @@ INCLUDE_ASM("mem/memstd", SSX_VD_PS2_SINGLE_BUFFERD_ReDraw__FPv);
  *
  * @return whatever SSX_VD_PS2_SINGLE_BUFFERD_drawTiles left in the return register
  */
-void* SSX_VD_PS2_SINGLE_BUFFERD::ReDraw()
+void SSX_VD_PS2_SINGLE_BUFFERD::ReDraw()
 {
-    return SSX_VD_PS2_SINGLE_BUFFERD_drawTiles(this);
+    SSX_VD_PS2_SINGLE_BUFFERD_drawTiles(this);
 }
 #endif
 
@@ -2994,13 +2950,14 @@ void operator_delete(int*);
 
 /**
  * Destroys a base video driver: installs the base vtable RCMP_VIDEO_DRIVER_vtbl and frees the object (operator_delete) when
- * @p flags bit 0 is set.
+ * @p flags bit 0 is set. Retail's out-of-line copy of the inline RCMP::VIDEO_DRIVER destructor (slot 1 of
+ * RCMP_VIDEO_DRIVER_vtbl), kept as a C function.
  *
  * @param flags  bit 0 frees the memory
  */
 extern "C" void VIDEO_DRIVER__VIDEO_DRIVER(RCMP_VIDEO_DRIVER* self, int flags)
 {
-    self->mVtbl = RCMP_VIDEO_DRIVER_vtbl;
+    VPTR_OF(RCMP_VIDEO_DRIVER, self) = RCMP_VIDEO_DRIVER_vtbl;
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -3011,7 +2968,8 @@ extern "C" void VIDEO_DRIVER__VIDEO_DRIVER(RCMP_VIDEO_DRIVER* self, int flags)
 INCLUDE_ASM("mem/memstd", VIDEO_DRIVER_CompleteDraw__FPv);
 #ifdef SKIP_ASM
 /**
- * Does nothing: the base video driver's default for vtable slot 6 of RCMP_VIDEO_DRIVER_vtbl.
+ * Does nothing: the base video driver's default for vtable slot 6 of RCMP_VIDEO_DRIVER_vtbl (retail's out-of-line copy
+ * of the inline RCMP::VIDEO_DRIVER::CompleteDraw, kept as a C function).
  */
 void VIDEO_DRIVER_CompleteDraw(void* self)
 {

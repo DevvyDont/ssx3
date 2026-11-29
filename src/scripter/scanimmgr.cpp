@@ -9,10 +9,7 @@ INCLUDE_ASM("scripter/scanimmgr", cScriptAnimBankManager_cScriptAnimBankManager)
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char cScriptAnimBankManager_vtbl[];
 extern const char str_tScriptAnimBankInfo[];
-
-
 
 /**
  * Constructs a script animation bank manager with a fixed number of empty bank slots.
@@ -23,53 +20,38 @@ extern const char str_tScriptAnimBankInfo[];
  * @param flags  memory flags for the allocation (On Tour memFlags), also stored at +0x0
  * @param count  number of bank slots (On Tour maxBanks)
  * @param base   bank number of the first slot (On Tour startBankNum)
- * @return self
  */
-extern "C" cScriptAnimBankManager* cScriptAnimBankManager_cScriptAnimBankManager(
-    cScriptAnimBankManager* self, int flags, int count, int base)
+cScriptAnimBankManager::cScriptAnimBankManager(int flags, int count, int base)
 {
-    //S
-    (*(void**)&self->mVtbl) = cScriptAnimBankManager_vtbl;
-    self->mMemFlags = flags;
-    self->mMaxBanks = count;
-    //E
-    (*(tScriptAnimBankInfo**)&self->mpBankInfo) = (tScriptAnimBankInfo*)operator_new_tag(count * sizeof(tScriptAnimBankInfo), str_tScriptAnimBankInfo, flags, 0);
+    mMemFlags = flags;
+    mMaxBanks = count;
+    mpBankInfo = (tScriptAnimBankInfo*)operator_new_tag(count * sizeof(tScriptAnimBankInfo), str_tScriptAnimBankInfo,
+                                                        flags, 0);
     int idx = base;
-    for (int i = 0; i < self->mMaxBanks; i++) {
-        (self->mpBankInfo)[i].userID = -1;
-        (self->mpBankInfo)[i].bankNum = idx++;
-        (*(int*)&(self->mpBankInfo)[i].pData) = 0;
-        (self->mpBankInfo)[i].numAnims = 0;
-        (*(int*)&(self->mpBankInfo)[i].pTableAnimID) = 0;
+    for (int i = 0; i < mMaxBanks; i++) {
+        mpBankInfo[i].userID = -1;
+        mpBankInfo[i].bankNum = idx++;
+        mpBankInfo[i].pData = 0;
+        mpBankInfo[i].numAnims = 0;
+        mpBankInfo[i].pTableAnimID = 0;
     }
-    return self;
 }
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scanimmgr", cScriptAnimBankManager__cScriptAnimBankManager);
+INCLUDE_ASM("scripter/scanimmgr", _$_22cScriptAnimBankManager);
 #ifdef SKIP_ASM
 void cMemMan_free(void*);
-void operator_delete(int* ptr);
-extern "C" void cScriptAnimBankManager_UnlinkBanksAll(cScriptAnimBankManager* self);
-extern char cScriptAnimBankManager_vtbl[];
 
 /**
- * Destroys the script animation bank manager: unlinks every bank, frees its bank table (+0x8) and frees the object
- * when bit 0 of @p flags is set.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * Destroys the script animation bank manager: unlinks every bank and frees its bank table.
  */
-extern "C" void cScriptAnimBankManager__cScriptAnimBankManager(cScriptAnimBankManager* self, int flags)
+cScriptAnimBankManager::~cScriptAnimBankManager()
 {
-    self->mVtbl = (void**)cScriptAnimBankManager_vtbl;
-    self->UnlinkBanksAll();
-    void* banks = self->mpBankInfo;
+    UnlinkBanksAll();
+    void* banks = mpBankInfo;
     if (banks != 0) {
         cMemMan_free(banks);
-    }
-    if (flags & 1) {
-        operator_delete((int*)self);
     }
 }
 #endif
@@ -166,20 +148,14 @@ int cScriptAnimBankManager::LinkBank(int id, void* data)
 //100%
 INCLUDE_ASM("scripter/scanimmgr", cScriptAnimBankManager_UnlinkBank);
 #ifdef SKIP_ASM
-struct sScAnimVEntry {
-    short delta;
-    short index;
-    void (*fn)(void*, void*);
-};
-
 struct sAnimList;
 extern "C" void* cScriptAnimBankManager_GetBankInfo(cScriptAnimBankManager* self, int id);
 
 /**
  * Unlinks the animation bank with user ID @p id, if linked.
  *
- * Looks the bank up with cScriptAnimBankManager_GetBankInfo and passes it to the manager's virtual slot 2 (vtable at +0xC; cScriptAnimBankManager_UnlinkBank1 in
- * cScriptAnimBankManager_vtbl). cSSXScriptEngine_OnDetachData calls it on mAnimationBankManager (+0xA28).
+ * Looks the bank up with cScriptAnimBankManager_GetBankInfo and passes it to the virtual UnlinkBank1 (the
+ * UnlinkBank(tScriptAnimBankInfo*) overload). cSSXScriptEngine_OnDetachData calls it on mAnimationBankManager.
  *
  * @param id  the bank's user ID
  */
@@ -187,8 +163,7 @@ void cScriptAnimBankManager::UnlinkBank(int id)
 {
     void* bankInfo = GetBankInfo(id);
     if (bankInfo != 0) {
-        sScAnimVEntry* vt = (sScAnimVEntry*)mVtbl;
-        vt[2].fn(vthis(this, vt[2]), bankInfo);
+        UnlinkBank1((tScriptAnimBankInfo*)bankInfo);
     }
 }
 #endif
@@ -202,9 +177,8 @@ INCLUDE_ASM("scripter/scanimmgr", cScriptAnimBankManager_UnlinkBanksAll);
 /**
  * Unlinks every bank the script anim bank manager currently has linked.
  *
- * For each entry whose data pointer is set it calls the manager's virtual slot 2 (vtable at +0xC) on the entry.
- * In cScriptAnimBankManager's vtable that is cScriptAnimBankManager_UnlinkBank1, which takes the bank out of the anim database's
- * table, destroys it, frees its index table and clears the entry.
+ * For each entry whose data pointer is set it calls the virtual UnlinkBank1 on the entry, which takes the bank out of
+ * the anim database's table, destroys it, frees its index table and clears the entry.
  *
  */
 void cScriptAnimBankManager::UnlinkBanksAll()
@@ -213,7 +187,7 @@ void cScriptAnimBankManager::UnlinkBanksAll()
     int i;
     for (i = 0; i < self->mMaxBanks; i++) {
         if (((int)(self->mpBankInfo)[i].pData) != 0) {
-            ((sVEntry<void(void*, tScriptAnimBankInfo*)>*)self->mVtbl)[2].fn(vthis(self, ((sVEntry<void(void*, tScriptAnimBankInfo*)>*)self->mVtbl)[2]), &(self->mpBankInfo)[i]);
+            self->UnlinkBank1(&(self->mpBankInfo)[i]);
         }
     }
 }

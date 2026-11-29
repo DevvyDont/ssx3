@@ -2280,7 +2280,7 @@ extern "C" cSSXScriptEngine* cSSXScriptEngine_cSSXScriptEngine(cSSXScriptEngine*
     cScriptObjGS_cScriptObjGS(&self->mObjectGameState);
     cScriptObjEvent_cScriptObjEvent(&self->mObjectEvent);
     cScriptAnimBankManager_cScriptAnimBankManager(&self->mAnimationBankManager, 0, 10, 0xF0);
-    cScriptSoundBankManager_cScriptSoundBankManager(self->mSoundBankManager, 0, 10, 17);
+    cScriptSoundBankManager_cScriptSoundBankManager(&self->mSoundBankManager, 0, 10, 17);
     self->mpMasterTableHeader = 0;
     self->mpMasterTable = 0;
     self->mpMasterTableDebug = 0;
@@ -2318,8 +2318,6 @@ extern void* cScriptObjEvent_cScriptObject_vtbl[];
 extern void* cScriptObjGS_vtbl[];
 extern void* cScriptObjGS_cScriptObject_vtbl[];
 extern "C" void cSSXScriptEngine_DeInitOnce(cSSXScriptEngine* self);
-extern "C" void cScriptSoundBankManager__cScriptSoundBankManager(void* self, int flags);
-extern "C" void cScriptAnimBankManager__cScriptAnimBankManager(void* self, int flags);
 extern "C" void cScriptObject__cScriptObject(void* self, int flags) __asm__("_$_13cScriptObject");
 extern "C" void cDataManager_destroy(void* self, int flags) __asm__("_$_12cDataManager");   // ~cDataManager()
 extern "C" void cVidEngine_destroy(void* self, int flags) __asm__("_$_10cVidEngine");   // ~cVidEngine()
@@ -2343,8 +2341,8 @@ extern "C" void cSSXScriptEngine__cSSXScriptEngine(cSSXScriptEngine* self, int f
         self->DeInitOnce();
     }
     D_004A34B0 = 0;
-    cScriptSoundBankManager__cScriptSoundBankManager(self->mSoundBankManager, 2);
-    cScriptAnimBankManager__cScriptAnimBankManager(&self->mAnimationBankManager, 2);
+    self->mSoundBankManager.cScriptSoundBankManager::~cScriptSoundBankManager();   // qualified: not a virtual call
+    self->mAnimationBankManager.cScriptAnimBankManager::~cScriptAnimBankManager();
     VPTR_AT(&self->mObjectEvent, SCRIPTOBJEVENT_SCRIPTOBJECT_VPTR) = cScriptObjEvent_cScriptObject_vtbl;
     VPTR_OF(cInSeqCommEntity, &self->mObjectEvent) = cScriptObjEvent_vtbl;
     cScriptObject& eventObject = self->mObjectEvent;

@@ -1,5 +1,6 @@
 #ifndef ONLINE_CONNMAN_H
 #define ONLINE_CONNMAN_H
+#pragma interface
 
 // cConnMan / cGameConnMan: the front end's two online connection state machines, both embedded in cRealFE
 // (fe/fereal.h; the preview's getConnMan__7cRealFE / getGameConnMan__7cRealFE, retail lobbyman_getConnMan / lobbyman_getGameConnMan,
@@ -20,13 +21,15 @@
 // declares its own virtual destructor (1-slot vtables cConnMan_vtbl 0x004810C8, cGameConnMan_vtbl 0x004810B0), so the
 // vptr follows the data (g++ 2.95).
 //
-// A FLAT layout, like main/game.h. Evidence tags:
+// Real C++ classes (`#pragma interface`: no unit emits their vtables; the equates bind g++'s names _vt$8cConnMan /
+// _vt$12cGameConnMan, the preview's, to the retail tables). Evidence tags:
 //   [R] the constructors (cConnMan_cConnMan / cGameConnMan_cGameConnMan: state 0, vtable) and destructors;
 //   [P] the preview's inline getState (lw 0x0) for both classes (tools/layout_xlate.py has no paired method to measure a
 //       shift; the retail ctors zero the same word);
 //   [U] how retail code uses the field (src/dirtysock/tagsunk.cpp; the functions named above).
 
 #include "layout.h"
+#include "bx/memman.h"              // __builtin_delete (the destructors' delete)
 
 struct cConnMan {
     int mState;                     // 0x0 [P] getState__8cConnMan (lw 0x0); [R] ctor 0; [U] 0 idle, 1 connecting
@@ -34,15 +37,17 @@ struct cConnMan {
     float mTimeout;                 // 0x4 [U] cConnMan_connect: 60.0 on broadband, else 180.0 seconds; cConnMan_update counts
                                     //     it down by SSXApp->TimerPeriod and gives up (0x2D3F3F3F) below 0 (view
                                     //     sDsTimer_263828 timer)
-    void** mVtbl;                   // 0x8 [R] cConnMan_vtbl (ctor, dtor); slot 1 = destructor
+    //   vptr 0x8 [R] cConnMan_vtbl (ctor, dtor); slot 1 = destructor
 
     // Methods bound to their retail symbols by asm labels.
+    cConnMan() __asm__("cConnMan_cConnMan__FPv");
+    virtual ~cConnMan();            // 1 (_$_8cConnMan)
     void connect() __asm__("cConnMan_connect");
 };
+__asm__("_vt$8cConnMan = cConnMan_vtbl");
 
 CHECK_OFFSET(cConnMan, mState, 0x0);
 CHECK_OFFSET(cConnMan, mTimeout, 0x4);
-CHECK_OFFSET(cConnMan, mVtbl, 0x8);
 CHECK_SIZE(cConnMan, 0xC);
 
 struct cGameConnMan {
@@ -57,18 +62,20 @@ struct cGameConnMan {
                                     //      soon as the channel connects when it is set
     float mTimeout;                 // 0x10 [U] cGameConnMan_connect: 60.0 (cGameConnMan_connectTimeout); cGameConnMan_update counts it down by
                                     //      SSXApp->TimerPeriod and shuts down (reason 0) below 0
-    void** mVtbl;                   // 0x14 [R] cGameConnMan_vtbl (ctor, dtor); slot 1 = destructor
+    //   vptr 0x14 [R] cGameConnMan_vtbl (ctor, dtor); slot 1 = destructor
 
     // Methods bound to their retail symbols by asm labels.
+    cGameConnMan() __asm__("cGameConnMan_cGameConnMan__FPv");
+    virtual ~cGameConnMan();        // 1 (_$_12cGameConnMan)
     void shutdown(int reason) __asm__("cGameConnMan_shutdown");
 };
+__asm__("_vt$12cGameConnMan = cGameConnMan_vtbl");
 
 CHECK_OFFSET(cGameConnMan, mState, 0x00);
 CHECK_OFFSET(cGameConnMan, mChannel, 0x04);
 CHECK_OFFSET(cGameConnMan, mIsHost, 0x08);
 CHECK_OFFSET(cGameConnMan, mCancel, 0x0C);
 CHECK_OFFSET(cGameConnMan, mTimeout, 0x10);
-CHECK_OFFSET(cGameConnMan, mVtbl, 0x14);
 CHECK_SIZE(cGameConnMan, 0x18);
 
 #endif /* ONLINE_CONNMAN_H */

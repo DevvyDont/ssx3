@@ -251,30 +251,25 @@ void cChaseCameraController::createChaseAlgorithmBlend(int kind, char* ctx, floa
 INCLUDE_ASM("camera/cameraalgorithms", cSimpleCamera_cSimpleCamera);
 #ifdef SKIP_ASM
 
-extern void* cSimpleCamera_vtbl[];
 extern t4Vector t4vect_XAxis;
 
 /**
  * Constructs the simple camera base: an identity-ish pose looking down the X axis.
  *
- * Installs cSimpleCamera_vtbl at +0x90, zeroes the pose position (+0x20), sets the pose's second vector (+0x30) to
- * (0, 1, 0, 1) and copies t4vect_XAxis into the direction (+0x80). View, near/far and the matrix are left to init.
- *
- * @return @p self
+ * Zeroes the pose position, sets the pose's second vector to (0, 1, 0, 1) and copies t4vect_XAxis into the
+ * direction. View, near/far and the matrix are left to init.
  */
-extern "C" void* cSimpleCamera_cSimpleCamera(cSimpleCamera* self)
+cSimpleCamera::cSimpleCamera()
 {
     t4Vector poseVec;
-    self->mVtbl = cSimpleCamera_vtbl;
     poseVec.x = 0; poseVec.y = 0; poseVec.z = 0; poseVec.w = 0;
-    *(t4Vector*)&self->Pose = poseVec;
+    *(t4Vector*)&Pose = poseVec;
     poseVec.w = 1.0f;
     poseVec.x = 0;
     poseVec.y = 1.0f;
     poseVec.z = 0;
-    *(t4Vector*)&self->Pose.Q = poseVec;
-    *(t4Vector*)&self->Direction = t4vect_XAxis;
-    return ((void*)self);
+    *(t4Vector*)&Pose.Q = poseVec;
+    *(t4Vector*)&Direction = t4vect_XAxis;
 }
 #endif
 
@@ -286,15 +281,16 @@ extern "C" void* cSimpleCamera_updateCamMat(void* self);
 /**
  * Sets up a camera's lens and resets its pose.
  *
- * View, Near and Far and their limits MaxView, MinNear and MaxFar take @p x, @p y and @p z. Pose's position becomes
- * (0, 0, 0, 0) and its quaternion (0, 1, 0, 1), as in cSimpleCamera_cSimpleCamera (not a unit quaternion; the identity
- * is (0, 0, 0, 1)), Direction becomes t4vect_XAxis, and CamMat is rebuilt (cSimpleCamera_updateCamMat).
+ * View, Near and Far and their limits MaxView, MinNear and MaxFar take @p x, @p y and @p z (the view index is not
+ * used). Pose's position becomes (0, 0, 0, 0) and its quaternion (0, 1, 0, 1), as in cSimpleCamera_cSimpleCamera (not
+ * a unit quaternion; the identity is (0, 0, 0, 1)), Direction becomes t4vect_XAxis, and CamMat is rebuilt
+ * (cSimpleCamera_updateCamMat).
  *
  * @param x  the field of view, also its maximum
  * @param y  the near distance, also its minimum
  * @param z  the far distance, also its maximum
  */
-void cSimpleCamera::init(float x, float y, float z)
+void cSimpleCamera::init(float x, float y, float z, int)
 {
     t4Vector poseVec;
     MaxView = x;
@@ -586,22 +582,16 @@ INCLUDE_ASM("camera/cameraalgorithms", cCamera_snapChaseControllers);
  * Snaps the chase controller of each view's camera.
  *
  * For the first camera of SSXApp->Game->ViewMan, and for the second when its m_uiNumPlayers is at least 2,
- * calls the ChaseController's virtual slot 4 (cCameraController_snapCurrent in cChaseCameraController_vtbl).
+ * calls the ChaseController's snapCurrent (the inherited cCameraController_snapCurrent).
  */
 extern "C" void cCamera_snapChaseControllers(void)
 {
     cGame* cam = SSXApp->Game;
     cGameViewMan* ctx = cam->ViewMan;
     int count = ctx->m_uiNumPlayers;
-    cChaseCameraController* firstController = ctx->PlayerCamera[0]->ChaseController;
-    sVEntry<void(void*)>* firstVtbl = (sVEntry<void(void*)>*)firstController->mVtbl;
-    sVEntry<void(void*)>* firstSlot = &firstVtbl[4];
-    firstSlot->fn(vthis(firstController, *firstSlot));
+    ctx->PlayerCamera[0]->ChaseController->snapCurrent();
     if (count >= 2) {
-        cChaseCameraController* secondController = ctx->PlayerCamera[1]->ChaseController;
-        sVEntry<void(void*)>* secondVtbl = (sVEntry<void(void*)>*)secondController->mVtbl;
-        sVEntry<void(void*)>* secondSlot = &secondVtbl[4];
-        secondSlot->fn(vthis(secondController, *secondSlot));
+        ctx->PlayerCamera[1]->ChaseController->snapCurrent();
     }
 }
 #endif
@@ -619,7 +609,7 @@ extern "C" void cChaseCameraController_switchCamera_Restart(void* cam);
  *
  * Calls cCameraTriggerMan_initOnRestart and cCameraTriggerMan_setInGameTriggers on gCamTriggerMan, then for the first view (and the
  * second when the view manager holds two or more): cChaseCameraController_switchCamera_Restart on its chase
- * controller (ChaseController), the controller's snapCurrent virtual (slot 4) and clears LastGroundMove. Only the
+ * controller (ChaseController), the controller's snapCurrent and clears LastGroundMove. Only the
  * first view's LastSafePositionInvalid flag is set.
  */
 extern "C" void cCamera_onRestart(void)
@@ -629,19 +619,13 @@ extern "C" void cCamera_onRestart(void)
     cGameViewMan* riders = SSXApp->Game->ViewMan;
     int n = riders->m_uiNumPlayers;
     cChaseCameraController_switchCamera_Restart(riders->PlayerCamera[0]->ChaseController);
-    cChaseCameraController* cam = riders->PlayerCamera[0]->ChaseController;
-    sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)cam->mVtbl;
-    sVEntry<void(void*)>* snapEntry = &vt[4];
-    snapEntry->fn(vthis(cam, *snapEntry));
+    riders->PlayerCamera[0]->ChaseController->snapCurrent();
     *(int*)&riders->PlayerCamera[0]->LastGroundMove = 0;
     riders->PlayerCamera[0]->LastSafePositionInvalid = 1;
     if (n >= 2)
     {
         cChaseCameraController_switchCamera_Restart(riders->PlayerCamera[1]->ChaseController);
-        cChaseCameraController* cam2 = riders->PlayerCamera[1]->ChaseController;
-        sVEntry<void(void*)>* vt2 = (sVEntry<void(void*)>*)cam2->mVtbl;
-        sVEntry<void(void*)>* snapEntry2 = &vt2[4];
-        snapEntry2->fn(vthis(cam2, *snapEntry2));
+        riders->PlayerCamera[1]->ChaseController->snapCurrent();
         *(int*)&riders->PlayerCamera[1]->LastGroundMove = 0;
     }
 }

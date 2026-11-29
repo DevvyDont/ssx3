@@ -13,63 +13,47 @@ INCLUDE_ASM("scripter/scsndmgr", cScriptSoundBankManager_cScriptSoundBankManager
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char cScriptSoundBankManager_vtbl[];
 extern const char str_tScriptSoundBankInfo[];
-
-
 
 /**
  * Constructs the script sound bank manager with a table of free bank slots numbered from a start bank.
  *
- * Stores the vtable (+0xC), @p flags and @p count, and allocates @p count 12-byte "tScriptSoundBankInfo"
- * slots with those memory flags; slot i gets user ID -1, bank number @p base + i and no data.
+ * Stores @p flags and @p count, and allocates @p count 12-byte "tScriptSoundBankInfo" slots with those memory flags;
+ * slot i gets user ID -1, bank number @p base + i and no data.
  *
- * @param flags  memory flags for the slot table, kept at +0x0 (On Tour memFlags)
+ * @param flags  memory flags for the slot table, kept in mMemFlags (On Tour memFlags)
  * @param count  number of bank slots (On Tour maxBanks)
  * @param base  bank number of the first slot (On Tour startBankNum)
- * @return @p self
  */
-extern "C" cScriptSoundBankManager* cScriptSoundBankManager_cScriptSoundBankManager(
-    cScriptSoundBankManager* self, int flags, int count, int base)
+cScriptSoundBankManager::cScriptSoundBankManager(int flags, int count, int base)
 {
-    *(void**)&self->mVtbl = cScriptSoundBankManager_vtbl;
-    self->mMemFlags = flags;
-    self->mMaxBanks = count;
-    self->mpBankInfo = (tScriptSoundBankInfo*)operator_new_tag(count * sizeof(tScriptSoundBankInfo), str_tScriptSoundBankInfo, flags, 0);
+    mMemFlags = flags;
+    mMaxBanks = count;
+    mpBankInfo = (tScriptSoundBankInfo*)operator_new_tag(count * sizeof(tScriptSoundBankInfo), str_tScriptSoundBankInfo,
+                                                         flags, 0);
     int idx = base;
-    for (int i = 0; i < self->mMaxBanks; i++) {
-        (self->mpBankInfo)[i].userID = -1;
-        (self->mpBankInfo)[i].bankNum = idx++;
-        (*(int*)&(self->mpBankInfo)[i].pData) = 0;
+    for (int i = 0; i < mMaxBanks; i++) {
+        mpBankInfo[i].userID = -1;
+        mpBankInfo[i].bankNum = idx++;
+        mpBankInfo[i].pData = 0;
     }
-    return self;
 }
 #endif
 
 //100%
-INCLUDE_ASM("scripter/scsndmgr", cScriptSoundBankManager__cScriptSoundBankManager);
+INCLUDE_ASM("scripter/scsndmgr", _$_23cScriptSoundBankManager);
 #ifdef SKIP_ASM
 void cMemMan_free(void*);
-void operator_delete(int* ptr);
-extern "C" void cScriptSoundBankManager_UnlinkBanksAll(cScriptSoundBankManager* self);
-extern char cScriptSoundBankManager_vtbl[];
 
 /**
- * Destroys the script sound bank manager: unlinks every bank, frees its bank table (+0x8) and frees the object when
- * bit 0 of @p flags is set.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * Destroys the script sound bank manager: unlinks every bank and frees its bank table.
  */
-extern "C" void cScriptSoundBankManager__cScriptSoundBankManager(cScriptSoundBankManager* self, int flags)
+cScriptSoundBankManager::~cScriptSoundBankManager()
 {
-    self->mVtbl = (void**)cScriptSoundBankManager_vtbl;
-    self->UnlinkBanksAll();
-    void* bankInfo = self->mpBankInfo;
+    UnlinkBanksAll();
+    void* bankInfo = mpBankInfo;
     if (bankInfo != 0) {
         cMemMan_free(bankInfo);
-    }
-    if (flags & 1) {
-        operator_delete((int*)self);
     }
 }
 #endif
@@ -111,20 +95,14 @@ int cScriptSoundBankManager::LinkBank(int id, void* data, int dataSize)
 //100%
 INCLUDE_ASM("scripter/scsndmgr", cScriptSoundBankManager_UnlinkBank1);
 #ifdef SKIP_ASM
-struct sScSndVEntry {
-    short delta;
-    short index;
-    void (*fn)(void*, void*);
-};
-
 struct sSndList;
 extern "C" tScriptSoundBankInfo* cScriptSoundBankManager_GetBankInfo(cScriptSoundBankManager* self, int id);
 
 /**
  * Unlinks the sound bank with user ID @p id, if linked.
  *
- * Looks the bank up with cScriptSoundBankManager_GetBankInfo and passes it to the manager's virtual slot 2 (vtable at +0xC;
- * cScriptSoundBankManager_UnlinkBank). cSSXScriptEngine_OnDetachData calls it on mSoundBankManager (+0xA38).
+ * Looks the bank up with cScriptSoundBankManager_GetBankInfo and passes it to the virtual UnlinkBank (the
+ * UnlinkBank(tScriptSoundBankInfo*) overload). cSSXScriptEngine_OnDetachData calls it on mSoundBankManager.
  *
  * @param id  the bank's user ID
  */
@@ -132,8 +110,7 @@ void cScriptSoundBankManager::UnlinkBank1(int id)
 {
     tScriptSoundBankInfo* bankInfo = GetBankInfo(id);
     if (bankInfo != 0) {
-        sScSndVEntry* vt = (sScSndVEntry*)mVtbl;
-        vt[2].fn(vthis(this, vt[2]), bankInfo);
+        UnlinkBank(bankInfo);
     }
 }
 #endif
@@ -147,7 +124,7 @@ INCLUDE_ASM("scripter/scsndmgr", cScriptSoundBankManager_UnlinkBanksAll);
 /**
  * Unlinks every bank slot in use from the script sound bank manager.
  *
- * Calls the manager's virtual slot 2 (cScriptSoundBankManager_UnlinkBank) on each used slot of the bank table (On Tour mpBankInfo);
+ * Calls the virtual UnlinkBank on each used slot of the bank table (On Tour mpBankInfo);
  * it releases the bank from the audio object's sound system and resets the slot's ID to -1.
  *
  */
@@ -157,7 +134,7 @@ void cScriptSoundBankManager::UnlinkBanksAll()
     int i;
     for (i = 0; i < self->mMaxBanks; i++) {
         if (((int)(self->mpBankInfo)[i].pData) != 0) {
-            ((sVEntry<void(void*, tScriptSoundBankInfo*)>*)self->mVtbl)[2].fn(vthis(self, ((sVEntry<void(void*, tScriptSoundBankInfo*)>*)self->mVtbl)[2]), &(self->mpBankInfo)[i]);
+            self->UnlinkBank(&(self->mpBankInfo)[i]);
         }
     }
 }

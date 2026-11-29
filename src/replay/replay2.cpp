@@ -156,7 +156,7 @@ INCLUDE_ASM("replay/replay2", cInSeq_GetPlayer);
 
 INCLUDE_ASM("replay/replay2", cScriptPlayerChannelBlock_cScriptPlayerChannelBlock);
 
-INCLUDE_ASM("replay/replay2", cScriptPlayerChannelBlock__cScriptPlayerChannelBlock);
+INCLUDE_ASM("replay/replay2", _$_25cScriptPlayerChannelBlock);
 
 INCLUDE_ASM("replay/replay2", cScriptPlayerChannelBlock_Play);
 
@@ -172,7 +172,7 @@ INCLUDE_ASM("replay/replay2", cScriptPlayerChannelBlock_LoadNextScriptKey);
 
 INCLUDE_ASM("replay/replay2", cScriptPlayerChannelEvent_cScriptPlayerChannelEvent);
 
-INCLUDE_ASM("replay/replay2", cScriptPlayerChannelEvent__cScriptPlayerChannelEvent);
+INCLUDE_ASM("replay/replay2", _$_25cScriptPlayerChannelEvent);
 
 INCLUDE_ASM("replay/replay2", cScriptPlayerChannelEvent_Play);
 
@@ -188,7 +188,7 @@ INCLUDE_ASM("replay/replay2", cScriptPlayerChannelEvent_LoadNextScriptKey);
 
 INCLUDE_ASM("replay/replay2", cScriptPlayerChannelObject_cScriptPlayerChannelObject);
 
-INCLUDE_ASM("replay/replay2", cScriptPlayerChannelObject__cScriptPlayerChannelObject);
+INCLUDE_ASM("replay/replay2", _$_26cScriptPlayerChannelObject);
 
 INCLUDE_ASM("replay/replay2", cScriptPlayerChannelObject_Play);
 

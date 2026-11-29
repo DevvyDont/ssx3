@@ -1,18 +1,17 @@
 #ifndef CAMERA_RACE_RACECONTROLLER_H
 #define CAMERA_RACE_RACECONTROLLER_H
+#pragma interface
 
 // cChaseCameraController: the camera controller that drives a rider's chase camera in a race. It picks the chase
 // algorithm (player choice, camera-trigger volumes, replay, slow-speed camera) and blends it into its algorithm list.
 // EA's source is d:/ssx/code/source/camera/race/racecontroller.cpp (the July 2003 preview's asserts there test
 // this->CamSwitchRecord.IsInReplay / IsSlow / ...); its methods are in retail's camera/camera.cpp, 0x161950-0x1622B0.
-// Created by cCamera_cCamera: cMemMan_alloc(0x44, "Chase Cam Controller") +
-// cChaseCameraController_cChaseCameraController(p, viewIndex, camera). Retail vtable cChaseCameraController_vtbl
-// (D_0045B908: deleting dtor cChaseCameraController__cChaseCameraController, update cChaseCameraController_update,
-// then cCameraController's cCameraController_snap / cCameraController_snapCurrent).
-// Base class cCameraController (0x18; camera/cameracontroller.cpp: cCameraController_cCameraController), written out
-// inline; cManualCameraController and cScriptCameraController (0x20 each) derive from it too.
+// Created by cCamera_cCamera: `new ("Chase Cam Controller") cChaseCameraController(viewIndex, camera)` (0x44).
+// Retail vtable cChaseCameraController_vtbl (D_0045B908: deleting dtor _$_22cChaseCameraController, update
+// cChaseCameraController_update, then cCameraController's cCameraController_snap / cCameraController_snapCurrent).
 //
-// A FLAT layout, like main/game.h: every field at its retail offset, no C++ inheritance. Evidence tags:
+// A real C++ class (`#pragma interface`: no unit emits its vtable; the equate binds g++'s name to the retail table):
+// cChaseCameraController : cCameraController (0x18; camera/cameracontroller.h). Evidence tags:
 //   [R] retail ctors cCameraController_cCameraController and cChaseCameraController_cChaseCameraController,
 //       cChaseCameraController_switchCamera_HardReset (resets the switch state), the allocation size;
 //   [P] the preview's inline accessors via tools/layout_xlate.py (getLatestAlgoType lw 0x18, getTarget lw 0x20;
@@ -22,9 +21,8 @@
 //       members at the same offsets.
 
 #include "layout.h"
+#include "camera/cameracontroller.h"
 
-struct cCameraAlgoList;
-struct cInput;
 struct cCamera;
 struct cRiderCameraTarget;
 struct cRider;
@@ -51,15 +49,15 @@ CHECK_SIZE(tCameraSwitchRecord, 0x14);
 
 struct cCameraAlgorithm;
 
-struct cChaseCameraController {
-    // --- cCameraController (On Tour: 0x18)
-    int Type;                       // 0x00 [O] eCamControllerType; [R] base ctor 0, then 2 (chase)
-    int BlendType;                  // 0x04 [O] eCamBlendType; [R] base ctor 0, then 1
-    cCameraAlgoList* AlgorithmList; // 0x08 [O]; [R] base ctor: cMemMan_alloc(8, "Algorithm List") + cCameraAlgoList ctor;
-                                    //      [U] update and cChaseCameraController_addAlgorithm (setAlgorithm) walk / insert into it
-    cInput* Input;                  // 0x0C [O]; [R] base ctor 0; [U] cCamera_init stores SSXApp's input of the view
-    cCamera* Camera;                // 0x10 [O]; [R] the ctor's camera argument (cCamera_cCamera passes itself)
-    void** mVtbl;                   // 0x14 [R] cChaseCameraController_vtbl; [P] preview vptr at 0x14
+struct cChaseCameraController : public cCameraController {
+    // --- cCameraController's members (On Tour: 0x18; camera/cameracontroller.h), with notes:
+    //   Type 0x00 [O] eCamControllerType; [R] base ctor 0, then 2 (chase)
+    //   BlendType 0x04 [O] eCamBlendType; [R] base ctor 0, then 1
+    //   AlgorithmList 0x08 [O]; [R] base ctor: cMemMan_alloc(8, "Algorithm List") + cCameraAlgoList ctor; [U] update
+    //       and cChaseCameraController_addAlgorithm (setAlgorithm) walk / insert into it
+    //   Input 0x0C [O]; [R] base ctor 0; [U] cCamera_init stores SSXApp's input of the view
+    //   Camera 0x10 [O]; [R] the ctor's camera argument (cCamera_cCamera passes itself)
+    //   the vptr 0x14 [R] cChaseCameraController_vtbl (ctor and dtor); [P] preview vptr at 0x14
     // --- cChaseCameraController
     int LatestAlgoType;             // 0x18 [O] eCamAlgoType; [P] getLatestAlgoType (lw); [U] cChaseCameraController_addAlgorithm copies the
                                     //      new algorithm's AlgorithmType; cChaseCameraController_getLatestAlgoType returns it
@@ -71,12 +69,15 @@ struct cChaseCameraController {
     int GoingSlow;                  // 0x3C [O] bool (a word in retail); [R] HardReset: 0; [U] cChaseCameraController_processInput
     int NumFramesSlowGround;        // 0x40 [O]; [R] HardReset: 0; [U] cChaseCameraController_switchCamera_SoftReset
 
-    // Methods bound to their retail symbols by asm labels.
+    // Methods bound to their retail symbols by asm labels; the virtuals in cChaseCameraController_vtbl's slot order
+    // (slots 3 / 4 are cCameraController's snap / snapCurrent).
+    cChaseCameraController(int viewIndex, cCamera* camera) __asm__("cChaseCameraController_cChaseCameraController");
+    ~cChaseCameraController();                                              // 1 (_$_22cChaseCameraController)
+    virtual void update() __asm__("cChaseCameraController_update");         // 2
     void switchCamera_HardReset(int i) __asm__("cChaseCameraController_switchCamera_HardReset");
     void setTarget(int* target) __asm__("cChaseCameraController_setTarget");
     cRider* getRider() __asm__("cChaseCameraController_getRider");
     void processInput() __asm__("cChaseCameraController_processInput");
-    void update() __asm__("cChaseCameraController_update");
     void addAlgorithm(cCameraAlgorithm* algo, float w) __asm__("cChaseCameraController_addAlgorithm");
     void switchCamera_UserChange(int type) __asm__("cChaseCameraController_switchCamera_UserChange");
     void switchCamera_EndReplay() __asm__("cChaseCameraController_switchCamera_EndReplay");
@@ -97,12 +98,6 @@ struct cChaseCameraController {
     void* createChaseAlgorithmCut(int type, int action) __asm__("cChaseCameraController_createChaseAlgorithmCut");
 };
 
-CHECK_OFFSET(cChaseCameraController, Type, 0x00);
-CHECK_OFFSET(cChaseCameraController, BlendType, 0x04);
-CHECK_OFFSET(cChaseCameraController, AlgorithmList, 0x08);
-CHECK_OFFSET(cChaseCameraController, Input, 0x0C);
-CHECK_OFFSET(cChaseCameraController, Camera, 0x10);
-CHECK_OFFSET(cChaseCameraController, mVtbl, 0x14);
 CHECK_OFFSET(cChaseCameraController, LatestAlgoType, 0x18);
 CHECK_OFFSET(cChaseCameraController, PreferredChaseAlgoLastFrame, 0x1C);
 CHECK_OFFSET(cChaseCameraController, Target, 0x20);
@@ -111,5 +106,6 @@ CHECK_OFFSET(cChaseCameraController, TimeSinceLastSuggestedVolumeTrigger, 0x38);
 CHECK_OFFSET(cChaseCameraController, GoingSlow, 0x3C);
 CHECK_OFFSET(cChaseCameraController, NumFramesSlowGround, 0x40);
 CHECK_SIZE(cChaseCameraController, 0x44);
+__asm__("_vt$22cChaseCameraController = cChaseCameraController_vtbl");   // g++'s name for the retail vtable
 
 #endif /* CAMERA_RACE_RACECONTROLLER_H */

@@ -8648,48 +8648,31 @@ void* BuddyMan::getMessage(unsigned int i)
 }
 #endif
 
-extern void* cConnMan_vtbl[];
-
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cConnMan_cConnMan__FPv);
 #ifdef SKIP_ASM
 /**
- * Constructs the front end's connection manager: clears its state word and stores vtable cConnMan_vtbl at +0x8.
+ * Constructs the front end's connection manager: clears its state word (idle).
  *
  * cRealFE's constructor (cRealFE_cRealFE) builds it at +0xB5AB0; cConnMan_connect() starts a connection and
  * cConnMan_update() updates it.
- *
- * @return the object
  */
-void* cConnMan_cConnMan(void* vself)
+cConnMan::cConnMan()
 {
-    cConnMan* self = (cConnMan*)vself;
-    *(int*)self = 0;
-    self->mVtbl = (void**)((int)(void*)cConnMan_vtbl);
-    return ((void*)self);
+    mState = 0;
 }
 #endif
 
 //100%
-INCLUDE_ASM("dirtysock/tagsunk", cConnMan__cConnMan);
+INCLUDE_ASM("dirtysock/tagsunk", _$_8cConnMan);
 #ifdef SKIP_ASM
-extern void* cConnMan_vtbl[];
-void operator_delete(int*);
-
 /**
- * Destroys the connection manager: restores vtable cConnMan_vtbl at +0x8, then frees the object when asked to.
+ * Destroys the connection manager: nothing of its own to release.
  *
- * cRealFE__cRealFE calls it with flags 2 for its member at +0xB5AB0.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * cRealFE's destructor destroys its member at +0xB5AB0 (in-charge flags 2: not freed).
  */
-// deleting destructor: reset the vtable, free when bit 0 of flags is set
-extern "C" void cConnMan__cConnMan(cConnMan* self, int flags)
+cConnMan::~cConnMan()
 {
-    self->mVtbl = cConnMan_vtbl;
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
 }
 #endif
 
@@ -8893,50 +8876,31 @@ extern "C" void cConnMan_update(int* self)
 }
 #endif
 
-extern void* cGameConnMan_vtbl[];
-
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cGameConnMan_cGameConnMan__FPv);
 #ifdef SKIP_ASM
 /**
- * Constructs the front end's game-connection manager: clears its state word and stores vtable cGameConnMan_vtbl at
- * +0x14.
+ * Constructs the front end's game-connection manager: clears its state word (idle).
  *
- * cRealFE's constructor (cRealFE_cRealFE) builds it at +0xB5ABC; cGameConnMan_connect() starts it, cGameConnMan_update() updates it
- * and cGameConnMan_shutdown() shuts it down.
- *
- * @return the object
+ * cRealFE's constructor (cRealFE_cRealFE) builds it at +0xB5ABC; cGameConnMan_connect() starts it,
+ * cGameConnMan_update() updates it and cGameConnMan_shutdown() shuts it down.
  */
-void* cGameConnMan_cGameConnMan(void* vself)
+cGameConnMan::cGameConnMan()
 {
-    cGameConnMan* self = (cGameConnMan*)vself;
-    *(int*)self = 0;
-    self->mVtbl = (void**)((int)(void*)cGameConnMan_vtbl);
-    return ((void*)self);
+    mState = 0;
 }
 #endif
 
 //100%
-INCLUDE_ASM("dirtysock/tagsunk", cGameConnMan__cGameConnMan);
+INCLUDE_ASM("dirtysock/tagsunk", _$_12cGameConnMan);
 #ifdef SKIP_ASM
-extern void* cGameConnMan_vtbl[];
-void operator_delete(int*);
-
 /**
- * Destroys the game-connection manager: restores vtable cGameConnMan_vtbl at +0x14, then frees the object when asked
- * to.
+ * Destroys the game-connection manager: nothing of its own to release.
  *
- * cRealFE__cRealFE calls it with flags 2 for its member at +0xB5ABC.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * cRealFE's destructor destroys its member at +0xB5ABC (in-charge flags 2: not freed).
  */
-// deleting destructor: reset the vtable, free when bit 0 of flags is set
-extern "C" void cGameConnMan__cGameConnMan(cGameConnMan* self, int flags)
+cGameConnMan::~cGameConnMan()
 {
-    self->mVtbl = cGameConnMan_vtbl;
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
 }
 #endif
 

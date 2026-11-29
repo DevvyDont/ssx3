@@ -1405,8 +1405,6 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_OnAttachData);
 extern "C" int strncmp(const char* a, const char* b, int n);
 tSSXScriptHeader* GetSSXScriptHeader1(void* self);
 extern "C" void cBXScriptEngine_AttachScript(void* self, void* data, int a2);
-extern "C" void cScriptAnimBankManager_LinkBank(void* mgr, int bank, void* data);
-extern "C" void cScriptSoundBankManager_LinkBank(void* mgr, int bank, void* data, int a3);
 extern char str_scr[];
 extern char str_anm[];
 extern char str_snd[];
@@ -1433,11 +1431,11 @@ void cSSXScriptEngine::OnAttachData(const char* ext, void* data, int dataSize, i
     } else if (strncmp(str_anm, ext, 3) == 0) {
         *kind = keScriptBankData_Animation;
         *bank = mCurrAttachingBankNum;
-        cScriptAnimBankManager_LinkBank(&mAnimationBankManager, mCurrAttachingBankNum, data);
+        mAnimationBankManager.LinkBank(mCurrAttachingBankNum, data);
     } else if (strncmp(str_snd, ext, 3) == 0) {
         *kind = keScriptBankData_Sound;
         *bank = mCurrAttachingBankNum;
-        cScriptSoundBankManager_LinkBank(mSoundBankManager, mCurrAttachingBankNum, data, dataSize);
+        mSoundBankManager.LinkBank(mCurrAttachingBankNum, data, dataSize);
     }
 }
 #endif
@@ -1447,8 +1445,6 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_OnDetachData);
 #ifdef SKIP_ASM
 tSSXScriptHeader* GetSSXScriptHeader1(void* self);
 extern "C" void cBXScriptEngine_DetachScript(void* self, int a1);
-extern "C" void cScriptAnimBankManager_UnlinkBank(void* list, int id);
-extern "C" void cScriptSoundBankManager_UnlinkBank1(void* list, int id);
 
 /**
  * Handles data detached from a script bank: unregisters the script or unlinks the animation or sound bank.
@@ -1465,10 +1461,10 @@ void cSSXScriptEngine::OnDetachData(void* obj, int dataSize, int type, int id)
         cBXScriptEngine_DetachScript(this, GetSSXScriptHeader1(obj)->scriptIndex);
         break;
     case keScriptBankData_Animation:
-        cScriptAnimBankManager_UnlinkBank(&mAnimationBankManager, id);
+        mAnimationBankManager.UnlinkBank(id);
         break;
     case keScriptBankData_Sound:
-        cScriptSoundBankManager_UnlinkBank1((char*)&mSoundBankManager, id);
+        mSoundBankManager.UnlinkBank1(id);
         break;
     }
 }
@@ -1701,7 +1697,7 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_GetSoundBankInfo__FPv);
  */
 void* cSSXScriptEngine::GetSoundBankInfo()
 {
-    return cScriptSoundBankManager_GetBankInfo(mSoundBankManager);
+    return cScriptSoundBankManager_GetBankInfo(&mSoundBankManager);
 }
 #endif
 
@@ -3517,39 +3513,27 @@ extern "C" void GetSSXCameraManualHeader2(void* pScriptData, void* entityIndex, 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetSSXCameraManualFrame);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-class cScriptObjC0F0 {
-public:
-    int unk_0x0;
-    // vptr at 0x4; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual float* GetValue();
-};
-
-// Same symbol as the unit's cScriptPlayerEntity_GetChannel (cScriptObj002742C8*), viewed with a float getter.
-cScriptObjC0F0* cScriptPlayerEntity_GetChannel_C0F0(void* self, int a1) __asm__("cScriptPlayerEntity_GetChannel__FPvi");
 
 /**
  * Reads this frame's values of a camera script entity: @p out[i] is the current value of channel i for i = 0-9
- * (cScriptPlayerEntity_GetChannel, then the channel's virtual slot 4, the value getter).
+ * (cScriptPlayerEntity::GetChannel, then the channel's virtual GetValue).
  *
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
  * @param out  receives 10 floats
  */
 extern "C" void GetSSXCameraManualFrame(void* pPlayer, float* out)
 {
-    out[0] = *cScriptPlayerEntity_GetChannel_C0F0(pPlayer, 0)->GetValue();
-    out[1] = *cScriptPlayerEntity_GetChannel_C0F0(pPlayer, 1)->GetValue();
-    out[2] = *cScriptPlayerEntity_GetChannel_C0F0(pPlayer, 2)->GetValue();
-    out[3] = *cScriptPlayerEntity_GetChannel_C0F0(pPlayer, 3)->GetValue();
-    out[4] = *cScriptPlayerEntity_GetChannel_C0F0(pPlayer, 4)->GetValue();
-    out[5] = *cScriptPlayerEntity_GetChannel_C0F0(pPlayer, 5)->GetValue();
-    out[6] = *cScriptPlayerEntity_GetChannel_C0F0(pPlayer, 6)->GetValue();
-    out[7] = *cScriptPlayerEntity_GetChannel_C0F0(pPlayer, 7)->GetValue();
-    out[8] = *cScriptPlayerEntity_GetChannel_C0F0(pPlayer, 8)->GetValue();
-    out[9] = *cScriptPlayerEntity_GetChannel_C0F0(pPlayer, 9)->GetValue();
+    cScriptPlayerEntity* entity = (cScriptPlayerEntity*)pPlayer;
+    out[0] = *(float*)entity->GetChannel(0)->GetValue();
+    out[1] = *(float*)entity->GetChannel(1)->GetValue();
+    out[2] = *(float*)entity->GetChannel(2)->GetValue();
+    out[3] = *(float*)entity->GetChannel(3)->GetValue();
+    out[4] = *(float*)entity->GetChannel(4)->GetValue();
+    out[5] = *(float*)entity->GetChannel(5)->GetValue();
+    out[6] = *(float*)entity->GetChannel(6)->GetValue();
+    out[7] = *(float*)entity->GetChannel(7)->GetValue();
+    out[8] = *(float*)entity->GetChannel(8)->GetValue();
+    out[9] = *(float*)entity->GetChannel(9)->GetValue();
 }
 #endif
 
@@ -3611,39 +3595,27 @@ extern "C" void GetSSXCameraTargetHeader2(void* pScriptData, void* entityIndex, 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetSSXCameraTargetFrame);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-class cScriptObjC300 {
-public:
-    int unk_0x0;
-    // vptr at 0x4; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual float* GetValue();
-};
-
-// Same symbol as the unit's cScriptPlayerEntity_GetChannel (cScriptObj002742C8*), viewed with a float getter.
-cScriptObjC300* cScriptPlayerEntity_GetChannel_C300(void* self, int a1) __asm__("cScriptPlayerEntity_GetChannel__FPvi");
 
 /**
  * Reads this frame's values of a camera script entity: @p out[i] is the current value of channel i for i = 0-9
- * (cScriptPlayerEntity_GetChannel, then the channel's virtual slot 4, the value getter).
+ * (cScriptPlayerEntity::GetChannel, then the channel's virtual GetValue).
  *
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
  * @param out  receives 10 floats
  */
 extern "C" void GetSSXCameraTargetFrame(void* pPlayer, float* out)
 {
-    out[0] = *cScriptPlayerEntity_GetChannel_C300(pPlayer, 0)->GetValue();
-    out[1] = *cScriptPlayerEntity_GetChannel_C300(pPlayer, 1)->GetValue();
-    out[2] = *cScriptPlayerEntity_GetChannel_C300(pPlayer, 2)->GetValue();
-    out[3] = *cScriptPlayerEntity_GetChannel_C300(pPlayer, 3)->GetValue();
-    out[4] = *cScriptPlayerEntity_GetChannel_C300(pPlayer, 4)->GetValue();
-    out[5] = *cScriptPlayerEntity_GetChannel_C300(pPlayer, 5)->GetValue();
-    out[6] = *cScriptPlayerEntity_GetChannel_C300(pPlayer, 6)->GetValue();
-    out[7] = *cScriptPlayerEntity_GetChannel_C300(pPlayer, 7)->GetValue();
-    out[8] = *cScriptPlayerEntity_GetChannel_C300(pPlayer, 8)->GetValue();
-    out[9] = *cScriptPlayerEntity_GetChannel_C300(pPlayer, 9)->GetValue();
+    cScriptPlayerEntity* entity = (cScriptPlayerEntity*)pPlayer;
+    out[0] = *(float*)entity->GetChannel(0)->GetValue();
+    out[1] = *(float*)entity->GetChannel(1)->GetValue();
+    out[2] = *(float*)entity->GetChannel(2)->GetValue();
+    out[3] = *(float*)entity->GetChannel(3)->GetValue();
+    out[4] = *(float*)entity->GetChannel(4)->GetValue();
+    out[5] = *(float*)entity->GetChannel(5)->GetValue();
+    out[6] = *(float*)entity->GetChannel(6)->GetValue();
+    out[7] = *(float*)entity->GetChannel(7)->GetValue();
+    out[8] = *(float*)entity->GetChannel(8)->GetValue();
+    out[9] = *(float*)entity->GetChannel(9)->GetValue();
 }
 #endif
 
@@ -3705,38 +3677,26 @@ extern "C" void GetSSXCameraSubjectHeader2(void* pScriptData, void* entityIndex,
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetSSXCameraSubjectFrame);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-class cScriptObjC510 {
-public:
-    int unk_0x0;
-    // vptr at 0x4; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual float* GetValue();
-};
-
-// Same symbol as the unit's cScriptPlayerEntity_GetChannel (cScriptObj002742C8*), viewed with a float getter.
-cScriptObjC510* cScriptPlayerEntity_GetChannel_C510(void* self, int a1) __asm__("cScriptPlayerEntity_GetChannel__FPvi");
 
 /**
  * Reads this frame's values of a camera script entity: @p out[i] is the current value of channel i for i = 0-8
- * (cScriptPlayerEntity_GetChannel, then the channel's virtual slot 4, the value getter).
+ * (cScriptPlayerEntity::GetChannel, then the channel's virtual GetValue).
  *
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
  * @param out  receives 9 floats
  */
 extern "C" void GetSSXCameraSubjectFrame(void* pPlayer, float* out)
 {
-    out[0] = *cScriptPlayerEntity_GetChannel_C510(pPlayer, 0)->GetValue();
-    out[1] = *cScriptPlayerEntity_GetChannel_C510(pPlayer, 1)->GetValue();
-    out[2] = *cScriptPlayerEntity_GetChannel_C510(pPlayer, 2)->GetValue();
-    out[3] = *cScriptPlayerEntity_GetChannel_C510(pPlayer, 3)->GetValue();
-    out[4] = *cScriptPlayerEntity_GetChannel_C510(pPlayer, 4)->GetValue();
-    out[5] = *cScriptPlayerEntity_GetChannel_C510(pPlayer, 5)->GetValue();
-    out[6] = *cScriptPlayerEntity_GetChannel_C510(pPlayer, 6)->GetValue();
-    out[7] = *cScriptPlayerEntity_GetChannel_C510(pPlayer, 7)->GetValue();
-    out[8] = *cScriptPlayerEntity_GetChannel_C510(pPlayer, 8)->GetValue();
+    cScriptPlayerEntity* entity = (cScriptPlayerEntity*)pPlayer;
+    out[0] = *(float*)entity->GetChannel(0)->GetValue();
+    out[1] = *(float*)entity->GetChannel(1)->GetValue();
+    out[2] = *(float*)entity->GetChannel(2)->GetValue();
+    out[3] = *(float*)entity->GetChannel(3)->GetValue();
+    out[4] = *(float*)entity->GetChannel(4)->GetValue();
+    out[5] = *(float*)entity->GetChannel(5)->GetValue();
+    out[6] = *(float*)entity->GetChannel(6)->GetValue();
+    out[7] = *(float*)entity->GetChannel(7)->GetValue();
+    out[8] = *(float*)entity->GetChannel(8)->GetValue();
 }
 #endif
 
@@ -3798,38 +3758,26 @@ extern "C" void GetSSXCameraAlgorithmicHeader2(void* pScriptData, void* entityIn
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetSSXCameraAlgorithmicFrame);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-class cScriptObjC6F8 {
-public:
-    int unk_0x0;
-    // vptr at 0x4; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual float* GetValue();
-};
-
-// Same symbol as the unit's cScriptPlayerEntity_GetChannel (cScriptObj002742C8*), viewed with a float getter.
-cScriptObjC6F8* cScriptPlayerEntity_GetChannel_C6F8(void* self, int a1) __asm__("cScriptPlayerEntity_GetChannel__FPvi");
 
 /**
  * Reads this frame's values of a camera script entity: @p out[i] is the current value of channel i for i = 0-8
- * (cScriptPlayerEntity_GetChannel, then the channel's virtual slot 4, the value getter).
+ * (cScriptPlayerEntity::GetChannel, then the channel's virtual GetValue).
  *
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
  * @param out  receives 9 floats
  */
 extern "C" void GetSSXCameraAlgorithmicFrame(void* pPlayer, float* out)
 {
-    out[0] = *cScriptPlayerEntity_GetChannel_C6F8(pPlayer, 0)->GetValue();
-    out[1] = *cScriptPlayerEntity_GetChannel_C6F8(pPlayer, 1)->GetValue();
-    out[2] = *cScriptPlayerEntity_GetChannel_C6F8(pPlayer, 2)->GetValue();
-    out[3] = *cScriptPlayerEntity_GetChannel_C6F8(pPlayer, 3)->GetValue();
-    out[4] = *cScriptPlayerEntity_GetChannel_C6F8(pPlayer, 4)->GetValue();
-    out[5] = *cScriptPlayerEntity_GetChannel_C6F8(pPlayer, 5)->GetValue();
-    out[6] = *cScriptPlayerEntity_GetChannel_C6F8(pPlayer, 6)->GetValue();
-    out[7] = *cScriptPlayerEntity_GetChannel_C6F8(pPlayer, 7)->GetValue();
-    out[8] = *cScriptPlayerEntity_GetChannel_C6F8(pPlayer, 8)->GetValue();
+    cScriptPlayerEntity* entity = (cScriptPlayerEntity*)pPlayer;
+    out[0] = *(float*)entity->GetChannel(0)->GetValue();
+    out[1] = *(float*)entity->GetChannel(1)->GetValue();
+    out[2] = *(float*)entity->GetChannel(2)->GetValue();
+    out[3] = *(float*)entity->GetChannel(3)->GetValue();
+    out[4] = *(float*)entity->GetChannel(4)->GetValue();
+    out[5] = *(float*)entity->GetChannel(5)->GetValue();
+    out[6] = *(float*)entity->GetChannel(6)->GetValue();
+    out[7] = *(float*)entity->GetChannel(7)->GetValue();
+    out[8] = *(float*)entity->GetChannel(8)->GetValue();
 }
 #endif
 
@@ -3891,30 +3839,18 @@ extern "C" void GetSSXCameraManagerHeader2(void* pScriptData, void* entityIndex,
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetSSXCameraManagerFrame);
 #ifdef SKIP_ASM
-class cScriptObj002742C8 {
-public:
-    int unk_0x0;
-    // vptr at 0x4; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual int* GetValue();
-    virtual void* GetCustom();
-};
-
-cScriptObj002742C8* cScriptPlayerEntity_GetChannel(void* self, int a1);
-
 /**
  * Reads this frame's values of a camera-manager script entity from its channel 0: numActiveCamera is the current
- * value (virtual slot 4) and pActiveCameraList the custom word (virtual slot 5) (cScriptPlayerEntity_GetChannel).
+ * value (the channel's virtual GetValue) and pActiveCameraList its GetCustom (cScriptPlayerEntity::GetChannel).
  *
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
  * @param frame  the frame to fill (On Tour tSSXFrameCameraManager* pFrame)
  */
 extern "C" void GetSSXCameraManagerFrame(void* pPlayer, tSSXFrameCameraManager* frame)
 {
-    frame->numActiveCamera = *cScriptPlayerEntity_GetChannel(pPlayer, 0)->GetValue();
-    frame->pActiveCameraList = (tActiveCamera*)cScriptPlayerEntity_GetChannel(pPlayer, 0)->GetCustom();
+    cScriptPlayerEntity* entity = (cScriptPlayerEntity*)pPlayer;
+    frame->numActiveCamera = *(int*)entity->GetChannel(0)->GetValue();
+    frame->pActiveCameraList = (tActiveCamera*)entity->GetChannel(0)->GetCustom();
 }
 #endif
 
@@ -3979,93 +3915,76 @@ extern "C" void GetSSXActorHeader2(void* pScriptData, void* entityIndex, int var
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetSSXActorFrame);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-class cScriptObjC9B0 {
-public:
-    int unk_0x0;
-    // vptr at 0x4; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual float* GetValue();
-};
-
-cScriptObj002742C8* cScriptPlayerEntity_GetChannel(void* self, int a1);
-// Same symbol as the unit's cScriptPlayerEntity_GetChannel (cScriptObj002742C8*), viewed with a float getter.
-cScriptObjC9B0* cScriptPlayerEntity_GetChannel_C9B0(void* self, int a1) __asm__("cScriptPlayerEntity_GetChannel__FPvi");
-
 /**
  * Samples an actor script entity's channels into an actor frame.
  *
- * For channels 0..2 (cScriptPlayerEntity_GetChannel__FPvi, On Tour cScriptPlayerEntity::GetChannel) it stores the first
- * word of the channel's virtual slot-4 value and the slot-5 result (numMainAnim..pSpeechEventArray); channels 3..8 each
- * give one float through slot 4 (posX..rotZ). cRider_OnStartObjectUse, cRider_OnInSeqUpdate and cRider_OnInSeqKeyEvent
- * read the rider's scripted pose this way.
+ * For channels 0..2 (cScriptPlayerEntity::GetChannel) it stores the first word of the channel's GetValue and its
+ * GetCustom (numMainAnim..pSpeechEventArray); channels 3..8 each give one float through GetValue (posX..rotZ).
+ * cRider_OnStartObjectUse, cRider_OnInSeqUpdate and cRider_OnInSeqKeyEvent read the rider's scripted pose this way.
  *
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
  * @param frame  the actor frame to fill (On Tour tSSXFrameActor* pFrame)
  */
 extern "C" void GetSSXActorFrame(void* pPlayer, tSSXFrameActor* frame)
 {
-    frame->numMainAnim = *cScriptPlayerEntity_GetChannel(pPlayer, 0)->GetValue();
-    frame->pMainAnimList = (tMainAnim*)cScriptPlayerEntity_GetChannel(pPlayer, 0)->GetCustom();
-    frame->numSound = *cScriptPlayerEntity_GetChannel(pPlayer, 1)->GetValue();
-    frame->pSoundList = (tSound*)cScriptPlayerEntity_GetChannel(pPlayer, 1)->GetCustom();
-    frame->numSpeechEvent = *cScriptPlayerEntity_GetChannel(pPlayer, 2)->GetValue();
-    frame->pSpeechEventArray = (tSpeechEvent*)cScriptPlayerEntity_GetChannel(pPlayer, 2)->GetCustom();
-    frame->posX = *cScriptPlayerEntity_GetChannel_C9B0(pPlayer, 3)->GetValue();
-    frame->posY = *cScriptPlayerEntity_GetChannel_C9B0(pPlayer, 4)->GetValue();
-    frame->posZ = *cScriptPlayerEntity_GetChannel_C9B0(pPlayer, 5)->GetValue();
-    frame->rotX = *cScriptPlayerEntity_GetChannel_C9B0(pPlayer, 6)->GetValue();
-    frame->rotY = *cScriptPlayerEntity_GetChannel_C9B0(pPlayer, 7)->GetValue();
-    frame->rotZ = *cScriptPlayerEntity_GetChannel_C9B0(pPlayer, 8)->GetValue();
+    cScriptPlayerEntity* entity = (cScriptPlayerEntity*)pPlayer;
+    frame->numMainAnim = *(int*)entity->GetChannel(0)->GetValue();
+    frame->pMainAnimList = (tMainAnim*)entity->GetChannel(0)->GetCustom();
+    frame->numSound = *(int*)entity->GetChannel(1)->GetValue();
+    frame->pSoundList = (tSound*)entity->GetChannel(1)->GetCustom();
+    frame->numSpeechEvent = *(int*)entity->GetChannel(2)->GetValue();
+    frame->pSpeechEventArray = (tSpeechEvent*)entity->GetChannel(2)->GetCustom();
+    frame->posX = *(float*)entity->GetChannel(3)->GetValue();
+    frame->posY = *(float*)entity->GetChannel(4)->GetValue();
+    frame->posZ = *(float*)entity->GetChannel(5)->GetValue();
+    frame->rotX = *(float*)entity->GetChannel(6)->GetValue();
+    frame->rotY = *(float*)entity->GetChannel(7)->GetValue();
+    frame->rotZ = *(float*)entity->GetChannel(8)->GetValue();
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetSSXGameStateManagerFrame);
 #ifdef SKIP_ASM
-cScriptObj002742C8* cScriptPlayerEntity_GetChannel(void* self, int a1);
-
 /**
  * Reads this frame's values of a game-state script entity from its channel 0: numGameState is the current value
- * (virtual slot 4) and pGameStateList the custom word (virtual slot 5) (cScriptPlayerEntity_GetChannel).
+ * (the channel's virtual GetValue) and pGameStateList its GetCustom (cScriptPlayerEntity::GetChannel).
  *
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
  * @param out  the tSSXFrameGameStateManager to fill (On Tour pFrame)
  */
 extern "C" void GetSSXGameStateManagerFrame(void* pPlayer, void* out)
 {
+    cScriptPlayerEntity* entity = (cScriptPlayerEntity*)pPlayer;
     tSSXFrameGameStateManager* frame = (tSSXFrameGameStateManager*)out;
-    frame->numGameState = *cScriptPlayerEntity_GetChannel(pPlayer, 0)->GetValue();
-    frame->pGameStateList = (tGameState*)cScriptPlayerEntity_GetChannel(pPlayer, 0)->GetCustom();
+    frame->numGameState = *(int*)entity->GetChannel(0)->GetValue();
+    frame->pGameStateList = (tGameState*)entity->GetChannel(0)->GetCustom();
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetSSXGameEventFrame);
 #ifdef SKIP_ASM
-cScriptObj002742C8* cScriptPlayerEntity_GetChannel(void* self, int a1);
-
 /**
  * Reads this frame's values of a game-event script entity: for channels 0-4, @p out[2i] is the current value (virtual
- * slot 4) and @p out[2i + 1] the custom word (virtual slot 5) (cScriptPlayerEntity_GetChannel).
+ * GetValue) and @p out[2i + 1] its GetCustom (cScriptPlayerEntity::GetChannel).
  *
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
  * @param out  receives ten words
  */
 extern "C" void GetSSXGameEventFrame(void* pPlayer, tSSXFrameGameEvent* out)
 {
-    out->numWorldScriptEvent = *cScriptPlayerEntity_GetChannel(pPlayer, 0)->GetValue();
-    out->pWorldScriptEventArray = (tWorldScriptEvent*)cScriptPlayerEntity_GetChannel(pPlayer, 0)->GetCustom();
-    out->numMusicEvent = *cScriptPlayerEntity_GetChannel(pPlayer, 1)->GetValue();
-    out->pMusicEventArray = (tMusicEvent*)cScriptPlayerEntity_GetChannel(pPlayer, 1)->GetCustom();
-    out->numSpeechEvent = *cScriptPlayerEntity_GetChannel(pPlayer, 2)->GetValue();
-    out->pSpeechEventArray = (tSpeechEvent*)cScriptPlayerEntity_GetChannel(pPlayer, 2)->GetCustom();
-    out->numSound = *cScriptPlayerEntity_GetChannel(pPlayer, 3)->GetValue();
-    out->pSoundList = (tSound*)cScriptPlayerEntity_GetChannel(pPlayer, 3)->GetCustom();
-    out->numEnviroState = *cScriptPlayerEntity_GetChannel(pPlayer, 4)->GetValue();
-    out->pEnviroStateList = (tEnviroState*)cScriptPlayerEntity_GetChannel(pPlayer, 4)->GetCustom();
+    cScriptPlayerEntity* entity = (cScriptPlayerEntity*)pPlayer;
+    out->numWorldScriptEvent = *(int*)entity->GetChannel(0)->GetValue();
+    out->pWorldScriptEventArray = (tWorldScriptEvent*)entity->GetChannel(0)->GetCustom();
+    out->numMusicEvent = *(int*)entity->GetChannel(1)->GetValue();
+    out->pMusicEventArray = (tMusicEvent*)entity->GetChannel(1)->GetCustom();
+    out->numSpeechEvent = *(int*)entity->GetChannel(2)->GetValue();
+    out->pSpeechEventArray = (tSpeechEvent*)entity->GetChannel(2)->GetCustom();
+    out->numSound = *(int*)entity->GetChannel(3)->GetValue();
+    out->pSoundList = (tSound*)entity->GetChannel(3)->GetCustom();
+    out->numEnviroState = *(int*)entity->GetChannel(4)->GetValue();
+    out->pEnviroStateList = (tEnviroState*)entity->GetChannel(4)->GetCustom();
 }
 #endif
 

@@ -22,7 +22,10 @@
 
 #include "layout.h"
 
-struct RCMP_VIDEO_DRIVER; // movie/videodriver.h
+namespace RCMP {
+struct VIDEO_DRIVER;      // movie/videodriver.h
+}
+typedef RCMP::VIDEO_DRIVER RCMP_VIDEO_DRIVER;
 struct RCMP_AV_PLAYER;    // ealib/avplayer.h
 
 struct cMoviePlayer;

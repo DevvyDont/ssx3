@@ -1,5 +1,6 @@
 #ifndef UTIL_CONSOLECONFIG_H
 #define UTIL_CONSOLECONFIG_H
+#pragma interface
 
 // cConsoleConfig: the console's system settings and clock - the OSD date/time format, the wall clock (hour .. day,
 // advanced from the app timer by updateDateTime), the TV aspect, digital sound out, the sound mode and the system
@@ -15,9 +16,10 @@
 // Base classes: none. cConsoleConfig declares the first virtual (its destructor: vtable cConsoleConfig_vtbl, 1 slot =
 // cConsoleConfig__cConsoleConfig), so its vptr follows its data (g++ 2.95): 0x34.
 //
-// A FLAT layout, like main/game.h: every field at its retail offset, no C++ inheritance or virtuals. Evidence tags:
+// Real C++ classes (`#pragma interface`: no unit emits their vtables; the equates bind g++'s names to the retail
+// tables). Evidence tags:
 //   [R] the constructor cPS2ConsoleConfig_cPS2ConsoleConfig (src/util/statemachine.cpp: stores every word 0x00..0x34),
-//       the destructors cPS2ConsoleConfig__cPS2ConsoleConfig / cConsoleConfig__cConsoleConfig (store the vtable at
+//       the destructors _$_17cPS2ConsoleConfig / cConsoleConfig__cConsoleConfig (store the vtable at
 //       0x34) and the 0x38 allocation;
 //   [U] how retail code uses the field (getTime / getDate / updateDateTime; cBEOptionInterface_defaultGame reads
 //       SSXApp->ConsoleConfig + 0x24);
@@ -25,6 +27,7 @@
 //       bool m_bDigitalOut is a word too). Enums are ints.
 
 #include "layout.h"
+#include "bx/memman.h"              // __builtin_delete (the destructor's delete)
 
 struct cConsoleConfig {
     // The OSD date order (mDateFormat). [O] On Tour's enum eConsoleDateFormat, names and values; [U] setDateString
@@ -70,8 +73,16 @@ struct cConsoleConfig {
         kCLang_Japanese = 0, kCLang_English = 1, kCLang_French = 2, kCLang_Spanish = 3, kCLang_German = 4,
         kCLang_Italian = 5, kCLang_Dutch = 6, kCLang_Portuguese = 7, kCLang_Chinese = 8, kCLang_Korean = 9
     };
-    void** mVtbl;                   // 0x34 [R] cPS2ConsoleConfig_vtbl (ctor, dtor), cConsoleConfig_vtbl (cConsoleConfig's, stored
-                                    //      by both destructors); slot 1 = destructor
+    //   vptr 0x34 [R] cPS2ConsoleConfig_vtbl (ctor), cConsoleConfig_vtbl (cConsoleConfig's, stored by both
+    //       destructors); slot 1 = destructor
+
+    // [O] static cConsoleConfig* construct() (cMemMan_alloc + the cPS2ConsoleConfig ctor).
+    static cConsoleConfig* construct() __asm__("cConsoleConfig_construct");
+    // [O] cConsoleConfig() and ~cConsoleConfig() (On Tour's ctor is inline). The destructor is inline here: [R]
+    // ~cPS2ConsoleConfig stores cConsoleConfig_vtbl itself; retail's out-of-line copy cConsoleConfig__cConsoleConfig
+    // (seg/seg_1D3510) stays a C function.
+    cConsoleConfig() {}
+    virtual ~cConsoleConfig() {}    // 1
 
     // Methods bound to their retail symbols by asm labels.
     void setTimeString(char* dst, int size, int hour, int min, int sec, int mode)
@@ -98,49 +109,23 @@ CHECK_OFFSET(cConsoleConfig, mTVAspect, 0x24);
 CHECK_OFFSET(cConsoleConfig, m_bDigitalOut, 0x28);
 CHECK_OFFSET(cConsoleConfig, m_SoundMode, 0x2C);
 CHECK_OFFSET(cConsoleConfig, mLanguage, 0x30);
-CHECK_OFFSET(cConsoleConfig, mVtbl, 0x34);
 CHECK_SIZE(cConsoleConfig, 0x38);
+__asm__("_vt$14cConsoleConfig = cConsoleConfig_vtbl");
 
 // cPS2ConsoleConfig: the PS2 cConsoleConfig. Adds no members ([R] its ctor stores nothing past 0x34 and the
 // allocation is cConsoleConfig's 0x38; [O] On Tour's cPSPConsoleConfig is 0x38 with no members). Vtable
-// cPS2ConsoleConfig_vtbl (0x00486798, 1 slot = cPS2ConsoleConfig__cPS2ConsoleConfig). Same fields as cConsoleConfig
-// above (keep them in step).
-struct cPS2ConsoleConfig {
+// cPS2ConsoleConfig_vtbl (0x00486798, 1 slot = _$_17cPS2ConsoleConfig).
+struct cPS2ConsoleConfig : public cConsoleConfig {
     // What sceScfGetSpdif reports for the OSD's digital (optical) audio output setting (names ours). [U] the ctor sets
     // m_bDigitalOut for kSpdifOn and clears it for kSpdifOff or anything else.
     enum eSpdif { kSpdifOn = 0, kSpdifOff = 1 };
 
-    // --- cConsoleConfig
-    int mDateFormat;                // 0x00 [O]; [R] ctor
-    int mTimeFormat;                // 0x04 [O]; [R] ctor
-    int m_iHour;                    // 0x08 [O]; [R] ctor
-    int m_iMinute;                  // 0x0C [O]; [R] ctor
-    int m_iSecond;                  // 0x10 [O]; [R] ctor
-    int m_iYear;                    // 0x14 [O]; [R] ctor
-    int m_iMonth;                   // 0x18 [O]; [R] ctor
-    int m_iDay;                     // 0x1C [O]; [R] ctor
-    int m_iStartTick;               // 0x20 [O]; [R] ctor: SSXApp->TimerTick
-    int mTVAspect;                  // 0x24 [O]; [R] ctor 0
-    int m_bDigitalOut;              // 0x28 [O] bool; [R] ctor
-    int m_SoundMode;                // 0x2C [O]; [R] ctor 1
-    int mLanguage;                  // 0x30 [O]; [R] ctor
-    void** mVtbl;                   // 0x34 [R] cPS2ConsoleConfig_vtbl (ctor), cConsoleConfig_vtbl (dtor, then the base's)
+    // Methods bound to their retail symbols by asm labels.
+    cPS2ConsoleConfig() __asm__("cPS2ConsoleConfig_cPS2ConsoleConfig");
+    ~cPS2ConsoleConfig();           // 1 (_$_17cPS2ConsoleConfig)
 };
+__asm__("_vt$17cPS2ConsoleConfig = cPS2ConsoleConfig_vtbl");
 
-CHECK_OFFSET(cPS2ConsoleConfig, mDateFormat, 0x00);
-CHECK_OFFSET(cPS2ConsoleConfig, mTimeFormat, 0x04);
-CHECK_OFFSET(cPS2ConsoleConfig, m_iHour, 0x08);
-CHECK_OFFSET(cPS2ConsoleConfig, m_iMinute, 0x0C);
-CHECK_OFFSET(cPS2ConsoleConfig, m_iSecond, 0x10);
-CHECK_OFFSET(cPS2ConsoleConfig, m_iYear, 0x14);
-CHECK_OFFSET(cPS2ConsoleConfig, m_iMonth, 0x18);
-CHECK_OFFSET(cPS2ConsoleConfig, m_iDay, 0x1C);
-CHECK_OFFSET(cPS2ConsoleConfig, m_iStartTick, 0x20);
-CHECK_OFFSET(cPS2ConsoleConfig, mTVAspect, 0x24);
-CHECK_OFFSET(cPS2ConsoleConfig, m_bDigitalOut, 0x28);
-CHECK_OFFSET(cPS2ConsoleConfig, m_SoundMode, 0x2C);
-CHECK_OFFSET(cPS2ConsoleConfig, mLanguage, 0x30);
-CHECK_OFFSET(cPS2ConsoleConfig, mVtbl, 0x34);
 CHECK_SIZE(cPS2ConsoleConfig, 0x38);
 
 #endif /* UTIL_CONSOLECONFIG_H */

@@ -1475,8 +1475,8 @@ extern void* cSimpleCamera_vtbl[];
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
-extern "C" void cFECamera__cFECamera(cSimpleCamera* self, int flags) {
-    self->mVtbl = cSimpleCamera_vtbl;
+extern "C" void cFECamera__cFECamera(cFECamera* self, int flags) {
+    VPTR_AT(self, SIMPLECAMERA_VPTR) = cSimpleCamera_vtbl;
     if (flags & 1) {
         operator_delete((int*)self);
     }

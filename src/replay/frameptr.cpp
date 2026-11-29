@@ -1425,9 +1425,7 @@ void cReplay::processInput()
         cGameViewMan* views = SSXApp->Game->ViewMan;
         cChaseCameraController* controller = views->PlayerCamera[0]->ChaseController;
         cChaseCameraController_switchCamera_Chapter(controller);
-        // slot 4: snapCurrent (cCameraController_snapCurrent)
-        sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)controller->mVtbl;
-        vt[4].fn(vthis(controller, vt[4]));
+        controller->snapCurrent();
         cGameViewMan_updateAll(views);
     }
 }

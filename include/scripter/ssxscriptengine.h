@@ -32,6 +32,7 @@
 #include "scripter/scriptdatabaseobject.h"
 #include "scripter/scriptobjgs.h"
 #include "scripter/scanimmgr.h"
+#include "scripter/scsndmgr.h"
 #include "scripter/scriptobjevent.h"
 #include "inseq/scriptplayerchannel.h"   // tInSeqObject (tMainAnim / tSound data)
 #include "scripter/scriptobjcammgr.h"
@@ -642,7 +643,7 @@ struct cSSXScriptEngine {
                                                  //       engine dtor stores its two vptrs (+0x92C, +0x944) and runs
                                                  //       cScriptObject__cScriptObject on its cScriptObject part (+0x938)
     cScriptAnimBankManager mAnimationBankManager;  // 0xA28 [O] cScriptAnimBankManager; [R] its ctor (self+0xA28, 0, 10, 0xF0)
-    char mSoundBankManager[0x10];                // 0xA38 [O] cScriptSoundBankManager; [R] its ctor (self+0xA38, 0, 10, 0x11)
+    cScriptSoundBankManager mSoundBankManager;   // 0xA38 [O]; [R] its ctor (self+0xA38, 0, 10, 0x11)
     int mCurrAttachingBankNum;                   // 0xA48 [O]; [R] the ctor sets 10 (none); [U] SyncLoadScriptBank and
                                                  //       ProcessAsyncLoadScriptBankComplete set it around the cDataManager
                                                  //       attach, OnAttachData reads it

@@ -14,16 +14,10 @@
 //100%
 INCLUDE_ASM("main/gamerender", cGameViewMan_cGameViewMan);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* cCamera_cCamera(void* self, int idx);
+// PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void cCamera_setCurrentController(void* self, int mode);
 extern char str_GameCamera[];
-
-struct sVECam22E3B8 {
-    short delta;
-    short index;
-    void (*fn)(void*, int, float, float, float);
-};
 
 
 class cDisp22E3B8 {
@@ -65,7 +59,7 @@ struct cGameViewMan22E3B8 {
  * Constructs the game view manager with one camera per player and a single full-screen view.
  *
  * For each of the two slots below @p count it creates a cCamera ("GameCamera", 0x4B0 bytes), calls its init
- * (slot 2) with the slot index, a 45-degree field of view, near 30 and far 30000 (20000 with two players),
+ * with the slot index, a 45-degree field of view, near 30 and far 30000 (20000 with two players),
  * and selects controller 2; other slots get 0. One view (+0x10) is active and view 0's rectangle is the whole
  * display (GrMan slots 10 and 11).
  *
@@ -83,9 +77,9 @@ extern "C" cGameViewMan22E3B8* cGameViewMan_cGameViewMan(cGameViewMan22E3B8* sel
     unsigned int i;
     for (i = 0; i < 2; i++) {
         if (i < self->m_uiNumPlayers) {
-            self->cams[i].p = (cCamera*)cCamera_cCamera(cMemMan_alloc(1200, str_GameCamera, 0x20000000, 0), i);
+            self->cams[i].p = new (str_GameCamera, 0x20000000, 0) cCamera(i);
             cCamera* camera = self->cams[i].p;
-            ((sVECam22E3B8*)camera->mVtbl)[2].fn(vthis(camera, ((sVECam22E3B8*)camera->mVtbl)[2]), i, 0.7853981852531433f, 30.0f, farClip);
+            camera->init(0.7853981852531433f, 30.0f, farClip, i);
             cCamera_setCurrentController(self->cams[i].p, 2);
         } else {
             self->cams[i].p = 0;
@@ -184,7 +178,7 @@ void operator_delete(int* p);
 /**
  * Destroys the game view manager and every view it holds.
  *
- * Deletes each non-null view through its virtual destructor (slot 1, flags 3), clears m_uiNumView and frees this
+ * Deletes each camera (a virtual destructor; null ones are skipped), clears m_uiNumView and frees this
  * object when bit 0 of @p flags is set.
  *
  * @param flags  bit 0: free the object's memory
@@ -193,11 +187,7 @@ extern "C" void cGameViewMan__cGameViewMan(cGameViewMan* self, int flags)
 {
     unsigned int i;
     for (i = 0; i < self->m_uiNumPlayers; i++) {
-        cCamera* it = self->PlayerCamera[i];
-        if (it != 0) {
-            sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)it->mVtbl;
-            vt[1].fn(vthis(it, vt[1]), 3);
-        }
+        delete self->PlayerCamera[i];
     }
     self->m_uiNumView = 0;
     if (flags & 1) {
@@ -230,7 +220,7 @@ INCLUDE_ASM("main/gamerender", cGameViewMan_updateAll);
 #ifdef SKIP_ASM
 
 /**
- * Updates the camera of every active view through its virtual update (cCamera vtable slot 3).
+ * Updates the camera of every active view (its virtual update).
  *
  * Loops over the active view count (+0x10), not the camera count (+0x0).
  */
@@ -238,9 +228,7 @@ void cGameViewMan::updateAll()
 {
     unsigned int i;
     for (i = 0; i < m_uiNumView; i++) {
-        cCamera* camera = PlayerCamera[i];
-        sVEntry<void(void*)>* vt = (sVEntry<void (void*)>*)camera->mVtbl;
-        vt[3].fn(vthis(camera, vt[3]));
+        PlayerCamera[i]->update();
     }
 }
 #endif

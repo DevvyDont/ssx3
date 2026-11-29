@@ -1175,9 +1175,7 @@ void cRider::putAt(const t4Vector* pos, const float* dir, float drop, int anim)
         cGameViewMan* views = SSXApp->Game->ViewMan;
         if (views != 0)
         {
-            cChaseCameraController* viewHandler = views->PlayerCamera[mViewIndex]->ChaseController;
-            sVEntry<void(void*)>* hv = (sVEntry<void(void*)>*)viewHandler->mVtbl;
-            hv[4].fn(vthis(viewHandler, hv[4])); // cCameraController_snapCurrent
+            views->PlayerCamera[mViewIndex]->ChaseController->snapCurrent();
         }
     }
 }
@@ -4891,9 +4889,7 @@ void cRider::initForMission(t4Matrix* mat)
     cRiderHandler_resetRiderFX(mRiderHandler);
     cAttachedEmitterFX_clearDisableSnowTrailSpray(mAttachedEmitterFX);
     if ((unsigned int)mViewIndex < 2) {
-        cChaseCameraController* obj = SSXApp->Game->ViewMan->PlayerCamera[mViewIndex]->ChaseController;
-        sVEntry<void(void*)>* vt = (sVEntry<void (void*)>*)obj->mVtbl;
-        vt[4].fn(vthis(obj, vt[4]));
+        SSXApp->Game->ViewMan->PlayerCamera[mViewIndex]->ChaseController->snapCurrent();
     }
 }
 #endif
