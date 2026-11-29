@@ -300,7 +300,7 @@ extern "C" void STREAM_destroy(int handle);
 /**
  * Destroys a movie player: its decoder, audio object, timer, streams and buffers.
  *
- * Deletes the decoder (+0x64) through its slot-1 destructor with flags 3, the audio object (+0x0) with RCMP_AV_AUDIO__AV_AUDIO,
+ * Deletes the decoder (+0x64, its virtual destructor), the audio object (+0x0) with RCMP_AV_AUDIO__AV_AUDIO,
  * frees the timer (+0x5C), destroys the video STREAM (+0x30) and, with separate audio, the audio STREAM (+0x34). Loaded
  * file data (+0x20, +0x28) is freed through the file system options' free function (FILESYS_getopts); the stream
  * buffers (+0x4, +0x8) and, when flags bit 0 is set, the player itself go to the RCMP free function
@@ -310,10 +310,8 @@ extern "C" void STREAM_destroy(int handle);
  */
 extern "C" void RCMP_AV_PLAYER__AV_PLAYER(RCMP_AV_PLAYER* self, int flags)
 {
-    RCMP_DECODER* decoder = self->mpDecoder;
-    if (decoder != 0) {
-        sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)decoder->mVtbl;
-        vt[1].fn(vthis(decoder, vt[1]), 3);
+    if (self->mpDecoder != 0) {
+        delete self->mpDecoder;
         self->mpDecoder = 0;
     }
     if (self->mpAudio != 0) {
@@ -367,14 +365,6 @@ extern "C" void RCMP_AV_PLAYER__AV_PLAYER(RCMP_AV_PLAYER* self, int flags)
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_GetFirstFrame);
 #ifdef SKIP_ASM
-extern char str_empty_p[];
-
-typedef void (*RCMP_GetDataFn)(RCMP_DECODER* decoder, RCMP_STREAMER* streamer, RCMP_CHUNK** out);
-typedef void (*RCMP_ReleaseDataFn)(RCMP_DECODER* decoder, RCMP_STREAMER* streamer, RCMP_CHUNK* chunk);
-extern "C" RCMP_DECODER* RCMP_DECODER_DECODER(RCMP_DECODER* self, RCMP_CODEC_IDATA* idata);
-extern "C" RCMP_CODEC_IDATA* RCMP_CODEC_IDATA_CODEC_IDATA1(RCMP_CODEC_IDATA* self, RCMP_STREAMER* streamer,
-                                                          RCMP_GetDataFn getData, RCMP_ReleaseDataFn releaseData,
-                                                          int framesToBuffer);
 void* RCMP_avGetDataCallback(void* self, void* a1);
 void* RCMP_avReleaseDataCallback(void* self, void* a1, int a2);
 extern "C" RCMP_AV_AUDIO* RCMP_AV_AUDIO_AV_AUDIO(RCMP_AV_AUDIO* self, int a1, int a2);
@@ -446,12 +436,10 @@ RCMP_FRAME* RCMP_AV_PLAYER::GetFirstFrame(int framesToBuffer, int timeOffsetMs)
     }
     mpDecoder = 0;
     if (wsCanAlloc_AE450(&RCMP_rcmp_sys)) {
-        RCMP_CODEC_IDATA idata;
         mStreamer.m_Streamer = this;
-        RCMP_CODEC_IDATA_CODEC_IDATA1(&idata, &mStreamer, (RCMP_GetDataFn)RCMP_avGetDataCallback,
-                                      (RCMP_ReleaseDataFn)RCMP_avReleaseDataCallback, framesToBuffer);
-        mpDecoder =
-            ((RCMP_DECODER*)wsAlloc_AE450(&RCMP_rcmp_sys, sizeof(RCMP_DECODER)))->DECODER(&idata);
+        RCMP_CODEC_IDATA idata(&mStreamer, (RCMP_GetDataFn)RCMP_avGetDataCallback,
+                               (RCMP_ReleaseDataFn)RCMP_avReleaseDataCallback, framesToBuffer);
+        mpDecoder = new RCMP_DECODER(&idata);
     }
     mCurrFrame = mpDecoder->GetFrame(0);
     RCMP_AV_MS_TIMER* msTimer = (RCMP_AV_MS_TIMER*)wsAlloc_AE450(&RCMP_rcmp_sys, sizeof(RCMP_AV_MS_TIMER));
@@ -728,8 +716,6 @@ unsigned int RCMP_AV_PLAYER::SyncedAudioTime()
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_getVideoChunk);
 #ifdef SKIP_ASM
-extern char str_empty_p[];
-
 extern "C" unsigned char* STREAM_get(int handle);
 extern "C" void SYNCTASK_run(int a);
 extern "C" bool RCMP_isMpegChunkTag(int v);
@@ -1713,55 +1699,36 @@ void* RCMP_RCMP_SYSTEM_RCMP_SYSTEM(void* vself)
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_DECODER_DECODER);
 #ifdef SKIP_ASM
-void* RCMP_CODEC_IDATA_CODEC_IDATA(void* self);
-extern void* RCMP_DECODER_vtbl[];
-
-
-
 /**
  * Constructs an RCMP DECODER from its input description.
  *
- * Installs the vtable RCMP_DECODER_vtbl, constructs and then copies the 16-byte CODEC_IDATA at +0x4 (RCMP_CODEC_IDATA_CODEC_IDATA), and
- * clears the codec (+0x14) and first chunk (+0x0). RCMP_AV_PLAYER_GetFirstFrame allocates it for the movie player.
+ * Copies the CODEC_IDATA (m_IData, default-constructed first) and clears the codec (m_codec) and first chunk
+ * (m_FirstChunk). RCMP_AV_PLAYER_GetFirstFrame creates it for the movie player.
  *
  * The DECODER is 0x1C bytes: +0x0 first CHUNK, +0x4 CODEC_IDATA (streamer, get-data function, release function, frame
  * count), +0x14 the chosen codec, +0x18 vptr (RCMP_DECODER_vtbl).
  *
  * @param idata  the CODEC_IDATA to copy
- * @return self
  */
-RCMP_DECODER* RCMP_DECODER::DECODER(RCMP_CODEC_IDATA* idata)
+RCMP::DECODER::DECODER(const RCMP_CODEC_IDATA* idata)
 {
-    mVtbl = RCMP_DECODER_vtbl;
-    RCMP_CODEC_IDATA_CODEC_IDATA(&m_IData);
     m_IData = *idata;
     m_codec = 0;
     m_FirstChunk = 0;
-    return this;
 }
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_DECODER__DECODER);
+INCLUDE_ASM("ealib/seg_2AEDC0", _$_Q24RCMP7DECODER);
 #ifdef SKIP_ASM
-extern "C" void RCMP_DECODER_FreeChosenCodec(RCMP_DECODER* self);
-extern void* RCMP_DECODER_vtbl[];
-
 /**
- * Destroys an RCMP DECODER, freeing its chosen codec.
+ * Destroys an RCMP DECODER, freeing its chosen codec (FreeChosenCodec).
  *
- * Reinstalls RCMP_DECODER_vtbl, calls RCMP_DECODER_FreeChosenCodec, and frees the object (RCMP_rcmp_sys.FreeMemFunc) when flags bit 0 is set. Slot 1 of the
- * DECODER vtable; RCMP_AV_PLAYER__AV_PLAYER deletes the player's decoder through it.
- *
- * @param flags  bit 0 frees the object itself
+ * Slot 1 of the DECODER vtable; RCMP_AV_PLAYER__AV_PLAYER deletes the player's decoder through it.
  */
-extern "C" void RCMP_DECODER__DECODER(RCMP_DECODER* self, int flags)
+RCMP::DECODER::~DECODER()
 {
-    self->mVtbl = RCMP_DECODER_vtbl;
-    self->FreeChosenCodec();
-    if (flags & 1) {
-        RCMP_rcmp_sys.FreeMemFunc(self);
-    }
+    FreeChosenCodec();
 }
 #endif
 
@@ -1793,7 +1760,7 @@ INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_DECODER_FreeChosenCodec);
 /**
  * Deletes the DECODER's codec, if any.
  *
- * Deletes the codec (its virtual destructor) and clears m_codec. Called by RCMP_DECODER__DECODER and
+ * Deletes the codec (its virtual destructor) and clears m_codec. Called by ~DECODER and
  * RCMP_AV_PLAYER_getVideoChunk.
  */
 void RCMP_DECODER::FreeChosenCodec()
@@ -1964,19 +1931,15 @@ INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_CODEC_IDATA_CODEC_IDATA__FPv);
 /**
  * Constructs an empty CODEC_IDATA with a frame count of 2.
  *
- * Clears the streamer, get-data and release functions (+0x0..+0x8) and sets the frame count (+0xC) to 2. Called by the
- * DECODER constructor RCMP_DECODER_DECODER for its +0x4 member.
- *
- * @return self
+ * Clears the streamer and the get-data and release functions and sets the frame count to 2. The DECODER constructor
+ * builds its m_IData with it.
  */
-void* RCMP_CODEC_IDATA_CODEC_IDATA(void* vself)
+RCMP_CODEC_IDATA::RCMP_CODEC_IDATA()
 {
-    RCMP_CODEC_IDATA* self = (RCMP_CODEC_IDATA*)vself;
-    self->m_Streamer = 0;
-    self->m_MaxFramesOutstanding = 2;
-    self->m_GetDataFunc = 0;
-    self->m_ReleaseDataFunc = 0;
-    return ((void*)self);
+    m_Streamer = 0;
+    m_MaxFramesOutstanding = 2;
+    m_GetDataFunc = 0;
+    m_ReleaseDataFunc = 0;
 }
 #endif
 
@@ -1988,21 +1951,18 @@ INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_CODEC_IDATA_CODEC_IDATA1);
  *
  * RCMP_AV_PLAYER_GetFirstFrame builds the movie player's input description with it.
  *
- * @param context  the streamer pointer passed back to the callbacks
- * @param fetchFn  the get-data function
- * @param releaseFn  the release-data function
- * @param framesToBuffer  number of frames the codec keeps
- * @return self
+ * @param streamer  the streamer pointer passed back to the callbacks
+ * @param getDataFunc  the get-data function
+ * @param releaseDataFunc  the release-data function
+ * @param numberOfFramesToBuffer  number of frames the codec keeps
  */
-extern "C" RCMP_CODEC_IDATA* RCMP_CODEC_IDATA_CODEC_IDATA1(RCMP_CODEC_IDATA* self, RCMP_STREAMER* context,
-                                                          RCMP_GetDataFn fetchFn, RCMP_ReleaseDataFn releaseFn,
-                                                          int framesToBuffer)
+RCMP_CODEC_IDATA::RCMP_CODEC_IDATA(RCMP_STREAMER* streamer, RCMP_GetDataFn getDataFunc,
+                                   RCMP_ReleaseDataFn releaseDataFunc, unsigned int numberOfFramesToBuffer)
 {
-    self->m_MaxFramesOutstanding = framesToBuffer;
-    self->m_Streamer = context;
-    self->m_GetDataFunc = fetchFn;
-    self->m_ReleaseDataFunc = releaseFn;
-    return self;
+    m_MaxFramesOutstanding = numberOfFramesToBuffer;
+    m_Streamer = streamer;
+    m_GetDataFunc = getDataFunc;
+    m_ReleaseDataFunc = releaseDataFunc;
 }
 #endif
 

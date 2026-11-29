@@ -65,7 +65,6 @@ struct RCMP_AV_PLAYER;
 struct RCMP_AV_SUBTITLE;
 struct RCMP_AV_SUBTITLE_ARRAY;
 struct RCMP_CHUNK;
-struct RCMP_DECODER;
 
 struct RCMP_AV_PLAYER {
     RCMP_AV_AUDIO* mpAudio;         // 0x00 [R] ctor 0; RCMP_AV_PLAYER_GetFirstFrame = the 20-byte audio object (RCMP_AV_AUDIO_AV_AUDIO) unless

@@ -85,7 +85,6 @@ struct PS2_SONY_FRAME : RCMP_FRAME, RCON_DLNode {
 
 // PS2_SONY_CODEC_INTERNAL. 0x80 [R] RCMP_createSonyCodec allocates 0x80.
 struct RCMP_CHUNK;
-struct RCMP_DECODER;
 
 struct PS2_SONY_CODEC_INTERNAL : RCMP::CODEC {
     //   vptr 0x00 (RCMP::CODEC) [R] ctor PS2_SONY_CODEC_INTERNAL_vtbl; the dtor ends with RCMP::CODEC's RCMP_CODEC_vtbl

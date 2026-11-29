@@ -29,7 +29,10 @@
 
 #include "layout.h"
 
-struct RCMP_DECODER;
+namespace RCMP {
+struct DECODER;                         // ealib/rcmpbase.h
+}
+typedef RCMP::DECODER RCMP_DECODER;
 struct RCMP_FRAME;
 struct cPS2GraphicsMan;
 struct SHAPE;
