@@ -20,9 +20,11 @@
 // setup lock / unlock events' in bx/bxstringctor). EA's methods were inline (the preview has them in linkonce sections,
 // emitted by every unit that used them and merged by the linker); src/dirtysock/tags2.cpp, which also lists them, is a
 // dead split (not in the splat config). Here the header has `#pragma interface`, so no unit emits a vtable or an
-// inline copy: the `_vt$` equates bind g++'s vtable names to the retail tables, the leaf destructors and every clone
-// are out-of-line definitions in dirtysock/tagsunk, and the inline base destructors (~Event, ~ErrorEvent) keep their
-// out-of-line copies as C functions under g++'s names (every derived destructor inlines them, as in retail).
+// inline copy: the `_vt$` equates bind g++'s vtable names to the retail tables, the leaf destructors and the clones
+// are out-of-line definitions in dirtysock/tagsunk (the setup lock / unlock clones in bx/bxstringctor), and the inline
+// base destructors (~Event, ~ErrorEvent) keep their out-of-line copies as C functions under g++'s names (every derived
+// destructor inlines them, as in retail). bx/bxstringctor's lock / unlock destructors are g++'s implicit ones compiled
+// where ~Event was out of line (they only call it), so they are C functions too.
 //
 // Layout: online::Event has one data member and declares the virtuals, so g++ 2.95 puts its vptr after it, at 0x4;
 // the subclasses append from 0x8. Every event is allocated with cMemMan_alloc(size, "NetEvent" | "NetErrorEvent" |
@@ -213,55 +215,85 @@ enum tOnlineErrorCode {
     kNetErr_ton = 0x2D746F6E            // '-ton'
 };
 
-// The setup screen's update events (names ours; [R] tag "cSetupMan::Update"). cSetupMan's local senders
-// (cSetupMan_sendBraggingSelection, cSetupMan_sendBraggingRule in dirtysock/tagsunk) and its message handlers (cSetupMan_handleClientBragRow ... cSetupMan_handleBragUnlockMessage in
-// bx/bxstringctor) allocate one and push it onto LobbyMan's mEventList for the front end.
-// Types 253 / 254, size 0xC ([R] cSetupMan_handleClientBragLock / cSetupMan_handleHostBragLock / cSetupMan_handleBragLockAnswer allocate 0xC with type 253, vtable
-// online_SetupLockEvent_vtbl; cSetupMan_handleClientBragUnlock / cSetupMan_handleHostBragUnlock / cSetupMan_handleBragUnlockMessage type 254, vtable online_SetupUnlockEvent_vtbl). Their clones (vtable slot 2)
-// are func_00269DC0 (253) and func_00269E40 (254).
-struct online_SetupEvent {
-    // --- online::Event
-    int mType;                      // 0x0 [R] 253 / 254
-    void** mVtbl;                   // 0x4 [R] online_SetupLockEvent_vtbl / online_SetupUnlockEvent_vtbl
-    // --- the setup event
-    int mFlag;                      // 0x8 [R] 1 from cSetupMan_handleClientBragLock, cSetupMan_handleClientBragUnlock, cSetupMan_handleHostBragLock and cSetupMan_handleHostBragUnlock;
-                                    //     0 from cSetupMan_handleBragLockAnswer and cSetupMan_handleBragUnlockMessage
+// The setup screen's update events (names ours, after their vtables' labels; [R] tag "cSetupMan::Update"). cSetupMan's
+// local senders (cSetupMan_sendBraggingSelection, cSetupMan_sendBraggingRule in dirtysock/tagsunk) and its message
+// handlers (cSetupMan_handleClientBragRow ... cSetupMan_handleBragUnlockMessage in bx/bxstringctor) allocate one and
+// push it onto LobbyMan's mEventList for the front end. Each derives from online::Event (one vtable each; nothing
+// shows a shared setup base).
+namespace online {
+
+// The panel lock event: type 253, size 0xC ([R] cSetupMan_handleClientBragLock / cSetupMan_handleHostBragLock /
+// cSetupMan_handleBragLockAnswer allocate 0xC). Vtable online_SetupLockEvent_vtbl (0x004813E0).
+struct SetupLockEvent : Event {
+    //   mType 0x0 [R] 253; vptr 0x4 [R] online_SetupLockEvent_vtbl
+    int mFlag;                      // 0x8 [R] 1 from cSetupMan_handleClientBragLock and cSetupMan_handleHostBragLock;
+                                    //     0 from cSetupMan_handleBragLockAnswer
+
+    SetupLockEvent(int flag) : Event(253), mFlag(flag) {}
+    // 1 implicit: retail's destructor (_$_Q26online14SetupLockEvent, bx/bxstringctor) is g++'s implicit one (it only
+    // calls the out-of-line ~Event with the flags), so it stays a C function.
+    virtual Event* clone() const __asm__("func_00269DC0");         // 2 (bx/bxstringctor)
 };
 
-CHECK_OFFSET(online_SetupEvent, mType, 0x0);
-CHECK_OFFSET(online_SetupEvent, mVtbl, 0x4);
-CHECK_OFFSET(online_SetupEvent, mFlag, 0x8);
-CHECK_SIZE(online_SetupEvent, 0xC);
+// The panel unlock event: type 254, size 0xC ([R] cSetupMan_handleClientBragUnlock / cSetupMan_handleHostBragUnlock /
+// cSetupMan_handleBragUnlockMessage allocate 0xC). Vtable online_SetupUnlockEvent_vtbl (0x004813C0).
+struct SetupUnlockEvent : Event {
+    //   mType 0x0 [R] 254; vptr 0x4 [R] online_SetupUnlockEvent_vtbl
+    int mFlag;                      // 0x8 [R] 1 from cSetupMan_handleClientBragUnlock and
+                                    //     cSetupMan_handleHostBragUnlock; 0 from cSetupMan_handleBragUnlockMessage
 
-// The bragging-rights row event: type 251, size 0x10, vtable online_SetupRowEvent_vtbl ([R] cSetupMan_sendBraggingSelection, cSetupMan_handleClientBragRow,
-// cSetupMan_handleHostBragRow and cSetupMan_handleBragRowMessage allocate 0x10).
-struct online_SetupRowEvent {
-    // --- online::Event
-    int mType;                      // 0x0 [R] 251
-    void** mVtbl;                   // 0x4 [R] online_SetupRowEvent_vtbl
-    // --- the setup row event
-    int mFlag;                      // 0x8 [R] 1 from cSetupMan_handleClientBragRow and cSetupMan_handleHostBragRow; 0 from cSetupMan_sendBraggingSelection and
-                                    //     cSetupMan_handleBragRowMessage
+    SetupUnlockEvent(int flag) : Event(254), mFlag(flag) {}
+    // 1 implicit, as SetupLockEvent's (_$_Q26online16SetupUnlockEvent, a C function in bx/bxstringctor).
+    virtual Event* clone() const __asm__("func_00269E40");         // 2 (bx/bxstringctor)
+};
+
+// The bragging-rights row event: type 251, size 0x10, vtable online_SetupRowEvent_vtbl ([R]
+// cSetupMan_sendBraggingSelection, cSetupMan_handleClientBragRow, cSetupMan_handleHostBragRow and
+// cSetupMan_handleBragRowMessage allocate 0x10).
+struct SetupRowEvent : Event {
+    //   mType 0x0 [R] 251; vptr 0x4 [R] online_SetupRowEvent_vtbl
+    int mFlag;                      // 0x8 [R] 1 from cSetupMan_handleClientBragRow and cSetupMan_handleHostBragRow;
+                                    //     0 from cSetupMan_sendBraggingSelection and cSetupMan_handleBragRowMessage
     int mRow;                       // 0xC [R] the highlighted row (the menu's current row, or the message's)
+
+    SetupRowEvent(int flag, int row) : Event(251), mFlag(flag), mRow(row) {}
+    virtual ~SetupRowEvent();                                       // 1 _$_Q26online13SetupRowEvent (tagsunk)
+    virtual Event* clone() const __asm__("func_00268688");         // 2 (dirtysock/tagsunk)
 };
 
+// The race-rule event: type 252, size 0x14, vtable online_SetupRuleEvent_vtbl ([R] cSetupMan_sendBraggingRule,
+// cSetupMan_handleClientBragRule, cSetupMan_handleHostBragRule and cSetupMan_handleBragRuleMessage allocate 0x14).
+struct SetupRuleEvent : Event {
+    //   mType 0x0 [R] 252; vptr 0x4 [R] online_SetupRuleEvent_vtbl
+    int mFlag;                      // 0x8 [R] 1 from cSetupMan_handleClientBragRule and cSetupMan_handleHostBragRule; 0
+                                    //     from cSetupMan_sendBraggingRule and cSetupMan_handleBragRuleMessage
+    int mRuleSlot;                  // 0xC [R] the rule slot
+    int mRuleValue;                 // 0x10 [R] its new value
+
+    SetupRuleEvent(int flag, int ruleSlot, int ruleValue)
+        : Event(252), mFlag(flag), mRuleSlot(ruleSlot), mRuleValue(ruleValue) {}
+    virtual ~SetupRuleEvent();                                      // 1 _$_Q26online14SetupRuleEvent (tagsunk)
+    virtual Event* clone() const __asm__("func_00268720");         // 2 (dirtysock/tagsunk)
+};
+
+} // namespace online
+
+typedef online::SetupLockEvent online_SetupLockEvent;
+typedef online::SetupUnlockEvent online_SetupUnlockEvent;
+typedef online::SetupRowEvent online_SetupRowEvent;
+typedef online::SetupRuleEvent online_SetupRuleEvent;
+__asm__("_vt$Q26online14SetupLockEvent = online_SetupLockEvent_vtbl");
+__asm__("_vt$Q26online16SetupUnlockEvent = online_SetupUnlockEvent_vtbl");
+__asm__("_vt$Q26online13SetupRowEvent = online_SetupRowEvent_vtbl");
+__asm__("_vt$Q26online14SetupRuleEvent = online_SetupRuleEvent_vtbl");
+
+CHECK_OFFSET(online_SetupLockEvent, mFlag, 0x8);
+CHECK_SIZE(online_SetupLockEvent, 0xC);
+CHECK_OFFSET(online_SetupUnlockEvent, mFlag, 0x8);
+CHECK_SIZE(online_SetupUnlockEvent, 0xC);
 CHECK_OFFSET(online_SetupRowEvent, mFlag, 0x8);
 CHECK_OFFSET(online_SetupRowEvent, mRow, 0xC);
 CHECK_SIZE(online_SetupRowEvent, 0x10);
-
-// The race-rule event: type 252, size 0x14, vtable online_SetupRuleEvent_vtbl ([R] cSetupMan_sendBraggingRule, cSetupMan_handleClientBragRule, cSetupMan_handleHostBragRule and
-// cSetupMan_handleBragRuleMessage allocate 0x14).
-struct online_SetupRuleEvent {
-    // --- online::Event
-    int mType;                      // 0x0 [R] 252
-    void** mVtbl;                   // 0x4 [R] online_SetupRuleEvent_vtbl
-    // --- the setup rule event
-    int mFlag;                      // 0x8 [R] 1 from cSetupMan_handleClientBragRule and cSetupMan_handleHostBragRule; 0 from cSetupMan_sendBraggingRule and
-                                    //     cSetupMan_handleBragRuleMessage
-    int mRuleSlot;                  // 0xC [R] the rule slot
-    int mRuleValue;                 // 0x10 [R] its new value
-};
-
 CHECK_OFFSET(online_SetupRuleEvent, mFlag, 0x8);
 CHECK_OFFSET(online_SetupRuleEvent, mRuleSlot, 0xC);
 CHECK_OFFSET(online_SetupRuleEvent, mRuleValue, 0x10);

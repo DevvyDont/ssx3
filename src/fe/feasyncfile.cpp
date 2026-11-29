@@ -3748,13 +3748,6 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateNet_queueEvent);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern char str_StlBlock[];
 
-class cFEVObj_001A8AE8 {
-public:
-    int mType;
-    virtual void* v01();
-    virtual void* clone();   // [P] online::Event::clone
-};
-
 struct sListNode1A8AE8 {
     void* mNext;
     void* mPrev;
@@ -3788,7 +3781,7 @@ static inline sListIter1A8AE8 ListInsert1A8AE8(sListIter1A8AE8 pos, void* const&
  *
  * @param obj  the online::Event to copy
  */
-extern "C" void cFEStateNet_queueEvent(cFEStateNet* self, cFEVObj_001A8AE8* obj)
+extern "C" void cFEStateNet_queueEvent(cFEStateNet* self, online_Event* obj)
 {
     if (obj != 0) {
         void* item = obj->clone();
@@ -3876,14 +3869,9 @@ public:
     virtual int handleNetEvent(int msg, void* data);   // cFEStateNet_onNetEvent (name ours)
 };
 
-class cMsg1A8B88 {
-public:
-    int type;
-    virtual ~cMsg1A8B88();
-};
-
 // PORT: the unit declares cFEStateNet_handleEvent as (void*, int, int) returning void*.
-extern "C" int cFEStateNet_handleEvent_impl(cFEState1A8B88* st, int msg, int* data) __asm__("cFEStateNet_handleEvent");
+extern "C" int cFEStateNet_handleEvent_impl(cFEState1A8B88* st, int msg, online_Event* data)
+    __asm__("cFEStateNet_handleEvent");
 
 /**
  * Receives an event for an online state: delivers network-error events at once and queues the others until the state
@@ -3903,7 +3891,7 @@ extern "C" int cFEStateNet_handleEvent_impl(cFEState1A8B88* st, int msg, int* da
  * @param data  the online::Event (or the poll's 0)
  * @return 1 for a network-error event, otherwise 0
  */
-extern "C" int cFEStateNet_handleEvent_impl(cFEState1A8B88* st, int msg, int* data)
+extern "C" int cFEStateNet_handleEvent_impl(cFEState1A8B88* st, int msg, online_Event* data)
 {
     cFEStateNet* net = (cFEStateNet*)st;
     if ((unsigned int)(msg - 200) < 79) {
@@ -3914,7 +3902,7 @@ extern "C" int cFEStateNet_handleEvent_impl(cFEState1A8B88* st, int msg, int* da
             }
             if (st->isProcessingEvents() != 0) {
                 if ((unsigned int)(msg - 277) < 2) {
-                    st->handleNetEvent(*data, data);
+                    st->handleNetEvent(data->mType, data);
                 } else {
                     st->handleNetEvent(277, 0);
                 }
@@ -3925,7 +3913,7 @@ extern "C" int cFEStateNet_handleEvent_impl(cFEState1A8B88* st, int msg, int* da
             return 1;
         }
         if (msg != 276) {
-            cFEStateNet_queueEvent((cFEStateNet*)st, (cFEVObj_001A8AE8*)data);
+            cFEStateNet_queueEvent((cFEStateNet*)st, data);
         }
         sList1A8B88* first = (sList1A8B88*)&net->mMsgList;
         if (first->node->next != (sNode1A8B88*)net->mMsgList.mpNode) {
@@ -3943,10 +3931,10 @@ extern "C" int cFEStateNet_handleEvent_impl(cFEState1A8B88* st, int msg, int* da
                 return 0;
             }
             do {
-                cMsg1A8B88* item = (cMsg1A8B88*)list->front();
+                online_Event* item = (online_Event*)list->front();
                 list->pop_front();
-                st->handleNetEvent(item->type, item);
-                switch (item->type) {
+                st->handleNetEvent(item->mType, item);
+                switch (item->mType) {
                 case 236:
                     cSSXAudio_MenuSound(cAudioInterface_bxAudio(), 7);
                 case 237:

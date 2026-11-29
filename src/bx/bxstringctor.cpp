@@ -1184,26 +1184,21 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern const char str_cSetupMan_Update[];
 extern const char str_StlBlock_b[];
-extern void* online_SetupRowEvent_vtbl[];
 
 /**
  * Handles the client's highlighted bragging-rights row on the host: posts it as a lobby event.
  *
- * Pushes a 0x10-byte event of kind 251 (vtable online_SetupRowEvent_vtbl, tag "cSetupMan::Update"), the row at +0xC, with flag +0x8 =
- * 1 onto LobbyMan's mEventList. The local senders (cSetupMan_sendBraggingSelection, cSetupMan_sendBraggingRule) post the same event with flag 0.
- * cSetupMan_update calls it on the host's setup manager (cSetupMan_mSetupMan) for a type-7 message in the bragging-rights phase
- * (state 7 or more).
+ * Pushes an online::SetupRowEvent (kind 251, tag "cSetupMan::Update") with the row and flag 1 onto LobbyMan's
+ * mEventList. The local senders (cSetupMan_sendBraggingSelection, cSetupMan_sendBraggingRule) post the same event with
+ * flag 0. cSetupMan_update calls it on the host's setup manager (cSetupMan_mSetupMan) for a type-7 message in the
+ * bragging-rights phase (state 7 or more).
  *
  * @param rowIndex  the highlighted row from the message
  */
 void cSetupMan::handleClientBragRow(int rowIndex)
 {
-    online_SetupRowEvent* netEvent = (online_SetupRowEvent*)cMemMan_alloc(0x10, str_cSetupMan_Update, 0x20000000, 0);
-    netEvent->mType = 251;
-    netEvent->mVtbl = online_SetupRowEvent_vtbl;
-    netEvent->mFlag = 1;
-    netEvent->mRow = rowIndex;
-    online_Event* mp = (online_Event*)netEvent;
+    online_SetupRowEvent* netEvent = new (str_cSetupMan_Update, 0x20000000, 0) online_SetupRowEvent(1, rowIndex);
+    online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)LobbyMan_mLobbyMan->mEventList.mpHead), mp);
 }
 #endif
@@ -1217,28 +1212,23 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern const char str_cSetupMan_Update[];
 extern const char str_StlBlock_b[];
-extern void* online_SetupRuleEvent_vtbl[];
 
 /**
  * Handles a bragging-rights rule change from the client on the host: posts it as a lobby event.
  *
- * Pushes a 0x14-byte event of kind 252 (vtable online_SetupRuleEvent_vtbl, tag "cSetupMan::Update"), the rule slot at +0xC and the
- * value at +0x10, with flag +0x8 = 1 onto LobbyMan's mEventList. The local senders (cSetupMan_sendBraggingSelection, cSetupMan_sendBraggingRule) post
- * the same event with flag 0. cSetupMan_update calls it on the host's setup manager (cSetupMan_mSetupMan) for a type-9 message in
- * the bragging-rights phase (state 7 or more).
+ * Pushes an online::SetupRuleEvent (kind 252, tag "cSetupMan::Update") with the rule slot, the value and flag 1 onto
+ * LobbyMan's mEventList. The local senders (cSetupMan_sendBraggingSelection, cSetupMan_sendBraggingRule) post the same
+ * event with flag 0. cSetupMan_update calls it on the host's setup manager (cSetupMan_mSetupMan) for a type-9 message
+ * in the bragging-rights phase (state 7 or more).
  *
  * @param ruleSlot  the rule slot
  * @param ruleValue  the new value
  */
 void cSetupMan::handleClientBragRule(int ruleSlot, int ruleValue)
 {
-    online_SetupRuleEvent* netEvent = (online_SetupRuleEvent*)cMemMan_alloc(20, str_cSetupMan_Update, 0x20000000, 0);
-    netEvent->mType = 0xFC;
-    netEvent->mVtbl = online_SetupRuleEvent_vtbl;
-    netEvent->mFlag = 1;
-    netEvent->mRuleSlot = ruleSlot;
-    netEvent->mRuleValue = ruleValue;
-    online_Event* mp = (online_Event*)netEvent;
+    online_SetupRuleEvent* netEvent =
+        new (str_cSetupMan_Update, 0x20000000, 0) online_SetupRuleEvent(1, ruleSlot, ruleValue);
+    online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)LobbyMan_mLobbyMan->mEventList.mpHead), mp);
 }
 #endif
@@ -1253,15 +1243,14 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 extern const char str_cSetupMan_Update[];
 extern "C" void cSetupMan_sendCharacterMessage(void* self, int event, int a2, int state);
 extern const char str_StlBlock_b[];
-extern void* online_SetupLockEvent_vtbl[];
 
 /**
  * Handles the client locking its bragging-rights panel on the host: advances the state, answers and posts an event.
  *
  * Moves the state word from 6 or 7 to 8, or from 9 to 10, sends a type-11 message carrying the new state
- * (cSetupMan_sendCharacterMessage) and pushes a 0xC-byte event of kind 253 (vtable online_SetupLockEvent_vtbl, tag "cSetupMan::Update") with flag +0x8 =
- * 1 onto LobbyMan's mEventList. cSetupMan_update calls it on the host's setup manager (cSetupMan_mSetupMan) for a type-11 message
- * in the bragging-rights phase (state 7 or more).
+ * (cSetupMan_sendCharacterMessage) and pushes an online::SetupLockEvent (kind 253, tag "cSetupMan::Update") with flag 1
+ * onto LobbyMan's mEventList. cSetupMan_update calls it on the host's setup manager (cSetupMan_mSetupMan) for a type-11
+ * message in the bragging-rights phase (state 7 or more).
  */
 void cSetupMan::handleClientBragLock()
 {
@@ -1276,11 +1265,8 @@ void cSetupMan::handleClientBragLock()
         break;
     }
     cSetupMan_sendCharacterMessage(this, 11, mState, 0);
-    online_SetupEvent* netEvent = (online_SetupEvent*)cMemMan_alloc(0xC, str_cSetupMan_Update, 0x20000000, 0);
-    netEvent->mType = 253;
-    netEvent->mVtbl = online_SetupLockEvent_vtbl;
-    netEvent->mFlag = 1;
-    online_Event* mp = (online_Event*)netEvent;
+    online_SetupLockEvent* netEvent = new (str_cSetupMan_Update, 0x20000000, 0) online_SetupLockEvent(1);
+    online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)LobbyMan_mLobbyMan->mEventList.mpHead), mp);
 }
 #endif
@@ -1295,14 +1281,13 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 extern const char str_cSetupMan_Update[];
 extern "C" void cSetupMan_sendCharacterMessage(void* self, int event, int a2, int state);
 extern const char str_StlBlock_b[];
-extern void* online_SetupUnlockEvent_vtbl[];
 
 /**
  * Handles the client unlocking its bragging-rights panel on the host: steps the state back, answers and posts an event.
  *
- * Moves the state word from 8 back to 7, sends a type-12 message carrying the state (cSetupMan_sendCharacterMessage) and pushes a
- * 0xC-byte event of kind 254 (vtable online_SetupUnlockEvent_vtbl, tag "cSetupMan::Update") with flag +0x8 = 1 onto LobbyMan's
- * mEventList. cSetupMan_update calls it on the host's setup manager (cSetupMan_mSetupMan) for a type-13 message in the
+ * Moves the state word from 8 back to 7, sends a type-12 message carrying the state (cSetupMan_sendCharacterMessage)
+ * and pushes an online::SetupUnlockEvent (kind 254, tag "cSetupMan::Update") with flag 1 onto LobbyMan's mEventList.
+ * cSetupMan_update calls it on the host's setup manager (cSetupMan_mSetupMan) for a type-13 message in the
  * bragging-rights phase (state 7 or more).
  */
 void cSetupMan::handleClientBragUnlock()
@@ -1310,11 +1295,8 @@ void cSetupMan::handleClientBragUnlock()
     if (mState == 8)
         mState = 7;
     cSetupMan_sendCharacterMessage(this, 0xC, mState, 0);
-    online_SetupEvent* netEvent = (online_SetupEvent*)cMemMan_alloc(0xC, str_cSetupMan_Update, 0x20000000, 0);
-    netEvent->mType = 0xFE;
-    netEvent->mVtbl = online_SetupUnlockEvent_vtbl;
-    netEvent->mFlag = 1;
-    online_Event* mp = (online_Event*)netEvent;
+    online_SetupUnlockEvent* netEvent = new (str_cSetupMan_Update, 0x20000000, 0) online_SetupUnlockEvent(1);
+    online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)LobbyMan_mLobbyMan->mEventList.mpHead), mp);
 }
 #endif
@@ -1328,26 +1310,21 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern const char str_cSetupMan_Update[];
 extern const char str_StlBlock_b[];
-extern void* online_SetupRowEvent_vtbl[];
 
 /**
  * Handles the host's highlighted bragging-rights row on the client: posts it as a lobby event.
  *
- * Pushes a 0x10-byte event of kind 251 (vtable online_SetupRowEvent_vtbl, tag "cSetupMan::Update"), the row at +0xC, with flag +0x8 =
- * 1 onto LobbyMan's mEventList. The local senders (cSetupMan_sendBraggingSelection, cSetupMan_sendBraggingRule) post the same event with flag 0.
- * cSetupMan_update calls it on the client's setup manager (cSetupMan_mSetupMan) for a type-6 message in the bragging-rights phase
- * (state 7 or more).
+ * Pushes an online::SetupRowEvent (kind 251, tag "cSetupMan::Update") with the row and flag 1 onto LobbyMan's
+ * mEventList. The local senders (cSetupMan_sendBraggingSelection, cSetupMan_sendBraggingRule) post the same event with
+ * flag 0. cSetupMan_update calls it on the client's setup manager (cSetupMan_mSetupMan) for a type-6 message in the
+ * bragging-rights phase (state 7 or more).
  *
  * @param rowIndex  the highlighted row from the message
  */
 void cSetupMan::handleHostBragRow(int rowIndex)
 {
-    online_SetupRowEvent* netEvent = (online_SetupRowEvent*)cMemMan_alloc(0x10, str_cSetupMan_Update, 0x20000000, 0);
-    netEvent->mType = 251;
-    netEvent->mVtbl = online_SetupRowEvent_vtbl;
-    netEvent->mFlag = 1;
-    netEvent->mRow = rowIndex;
-    online_Event* mp = (online_Event*)netEvent;
+    online_SetupRowEvent* netEvent = new (str_cSetupMan_Update, 0x20000000, 0) online_SetupRowEvent(1, rowIndex);
+    online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)LobbyMan_mLobbyMan->mEventList.mpHead), mp);
 }
 #endif
@@ -1361,25 +1338,20 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern const char str_cSetupMan_Update[];
 extern const char str_StlBlock_b[];
-extern void* online_SetupRowEvent_vtbl[];
 
 /**
  * Handles a type-7 highlighted-row message on the client: posts it as a lobby event with flag 0.
  *
- * Pushes a 0x10-byte event of kind 251 (vtable online_SetupRowEvent_vtbl, tag "cSetupMan::Update"), the row at +0xC, with flag +0x8 =
- * 0 onto LobbyMan's mEventList, like the local sender cSetupMan_sendBraggingSelection. cSetupMan_update calls it on the client's setup
+ * Pushes an online::SetupRowEvent (kind 251, tag "cSetupMan::Update") with the row and flag 0 onto LobbyMan's
+ * mEventList, like the local sender cSetupMan_sendBraggingSelection. cSetupMan_update calls it on the client's setup
  * manager (cSetupMan_mSetupMan) for a type-7 message in the bragging-rights phase (state 7 or more).
  *
  * @param rowIndex  the highlighted row from the message
  */
 void cSetupMan::handleBragRowMessage(int rowIndex)
 {
-    online_SetupRowEvent* netEvent = (online_SetupRowEvent*)cMemMan_alloc(0x10, str_cSetupMan_Update, 0x20000000, 0);
-    netEvent->mType = 251;
-    netEvent->mVtbl = online_SetupRowEvent_vtbl;
-    netEvent->mFlag = 0;
-    netEvent->mRow = rowIndex;
-    online_Event* mp = (online_Event*)netEvent;
+    online_SetupRowEvent* netEvent = new (str_cSetupMan_Update, 0x20000000, 0) online_SetupRowEvent(0, rowIndex);
+    online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)LobbyMan_mLobbyMan->mEventList.mpHead), mp);
 }
 #endif
@@ -1393,28 +1365,23 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern const char str_cSetupMan_Update[];
 extern const char str_StlBlock_b[];
-extern void* online_SetupRuleEvent_vtbl[];
 
 /**
  * Handles a bragging-rights rule change from the host on the client: posts it as a lobby event.
  *
- * Pushes a 0x14-byte event of kind 252 (vtable online_SetupRuleEvent_vtbl, tag "cSetupMan::Update"), the rule slot at +0xC and the
- * value at +0x10, with flag +0x8 = 1 onto LobbyMan's mEventList. The local senders (cSetupMan_sendBraggingSelection, cSetupMan_sendBraggingRule) post
- * the same event with flag 0. cSetupMan_update calls it on the client's setup manager (cSetupMan_mSetupMan) for a type-8 message in
- * the bragging-rights phase (state 7 or more).
+ * Pushes an online::SetupRuleEvent (kind 252, tag "cSetupMan::Update") with the rule slot, the value and flag 1 onto
+ * LobbyMan's mEventList. The local senders (cSetupMan_sendBraggingSelection, cSetupMan_sendBraggingRule) post the same
+ * event with flag 0. cSetupMan_update calls it on the client's setup manager (cSetupMan_mSetupMan) for a type-8 message
+ * in the bragging-rights phase (state 7 or more).
  *
  * @param ruleSlot  the rule slot
  * @param ruleValue  the new value
  */
 void cSetupMan::handleHostBragRule(int ruleSlot, int ruleValue)
 {
-    online_SetupRuleEvent* netEvent = (online_SetupRuleEvent*)cMemMan_alloc(20, str_cSetupMan_Update, 0x20000000, 0);
-    netEvent->mType = 0xFC;
-    netEvent->mVtbl = online_SetupRuleEvent_vtbl;
-    netEvent->mFlag = 1;
-    netEvent->mRuleSlot = ruleSlot;
-    netEvent->mRuleValue = ruleValue;
-    online_Event* mp = (online_Event*)netEvent;
+    online_SetupRuleEvent* netEvent =
+        new (str_cSetupMan_Update, 0x20000000, 0) online_SetupRuleEvent(1, ruleSlot, ruleValue);
+    online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)LobbyMan_mLobbyMan->mEventList.mpHead), mp);
 }
 #endif
@@ -1428,28 +1395,22 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern const char str_cSetupMan_Update[];
 extern const char str_StlBlock_b[];
-extern void* online_SetupRuleEvent_vtbl[];
 
 /**
  * Handles a type-9 rule-change message on the client: posts it as a lobby event with flag 0.
  *
- * Pushes a 0x14-byte event of kind 252 (vtable online_SetupRuleEvent_vtbl, tag "cSetupMan::Update"), the rule slot at +0xC and the
- * value at +0x10, with flag +0x8 = 0 onto LobbyMan's mEventList, like the local sender cSetupMan_sendBraggingRule. cSetupMan_update
- * calls it on the client's setup manager (cSetupMan_mSetupMan) for a type-9 message in the bragging-rights phase (state 7 or
- * more).
+ * Pushes an online::SetupRuleEvent (kind 252, tag "cSetupMan::Update") with the rule slot, the value and flag 0 onto
+ * LobbyMan's mEventList, like the local sender cSetupMan_sendBraggingRule. cSetupMan_update calls it on the client's
+ * setup manager (cSetupMan_mSetupMan) for a type-9 message in the bragging-rights phase (state 7 or more).
  *
  * @param ruleSlot  the rule slot
  * @param ruleValue  the new value
  */
 void cSetupMan::handleBragRuleMessage(int ruleSlot, int ruleValue)
 {
-    online_SetupRuleEvent* netEvent = (online_SetupRuleEvent*)cMemMan_alloc(20, str_cSetupMan_Update, 0x20000000, 0);
-    netEvent->mType = 0xFC;
-    netEvent->mVtbl = online_SetupRuleEvent_vtbl;
-    netEvent->mFlag = 0;
-    netEvent->mRuleSlot = ruleSlot;
-    netEvent->mRuleValue = ruleValue;
-    online_Event* mp = (online_Event*)netEvent;
+    online_SetupRuleEvent* netEvent =
+        new (str_cSetupMan_Update, 0x20000000, 0) online_SetupRuleEvent(0, ruleSlot, ruleValue);
+    online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)LobbyMan_mLobbyMan->mEventList.mpHead), mp);
 }
 #endif
@@ -1463,25 +1424,21 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern const char str_cSetupMan_Update[];
 extern const char str_StlBlock_b[];
-extern void* online_SetupLockEvent_vtbl[];
 
 /**
  * Handles the host locking its bragging-rights panel on the client: takes the host's state and posts an event.
  *
- * Stores @p hostState as the setup state (+0x0) and pushes a 0xC-byte event of kind 253 (vtable online_SetupLockEvent_vtbl, tag
- * "cSetupMan::Update") with flag +0x8 = 1 onto LobbyMan's mEventList. cSetupMan_update calls it on the client's setup
- * manager (cSetupMan_mSetupMan) for a type-10 message in the bragging-rights phase (state 7 or more).
+ * Stores @p hostState as the setup state (+0x0) and pushes an online::SetupLockEvent (kind 253, tag
+ * "cSetupMan::Update") with flag 1 onto LobbyMan's mEventList. cSetupMan_update calls it on the client's setup manager
+ * (cSetupMan_mSetupMan) for a type-10 message in the bragging-rights phase (state 7 or more).
  *
  * @param hostState  the host's setup state from the message
  */
 void cSetupMan::handleHostBragLock(int hostState)
 {
     mState = hostState;
-    online_SetupEvent* netEvent = (online_SetupEvent*)cMemMan_alloc(0xC, str_cSetupMan_Update, 0x20000000, 0);
-    netEvent->mType = 253;
-    netEvent->mVtbl = online_SetupLockEvent_vtbl;
-    netEvent->mFlag = 1;
-    online_Event* mp = (online_Event*)netEvent;
+    online_SetupLockEvent* netEvent = new (str_cSetupMan_Update, 0x20000000, 0) online_SetupLockEvent(1);
+    online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)LobbyMan_mLobbyMan->mEventList.mpHead), mp);
 }
 #endif
@@ -1495,26 +1452,22 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern const char str_cSetupMan_Update[];
 extern const char str_StlBlock_b[];
-extern void* online_SetupLockEvent_vtbl[];
 
 /**
  * Handles the host's answer to the client's lock (type 11, sent by cSetupMan_handleClientBragLock): takes the host's state and posts an
  * event.
  *
- * Stores @p hostState as the setup state (+0x0) and pushes a 0xC-byte event of kind 253 (vtable online_SetupLockEvent_vtbl, tag
- * "cSetupMan::Update") with flag +0x8 = 0 onto LobbyMan's mEventList. cSetupMan_update calls it on the client's setup
- * manager (cSetupMan_mSetupMan) for a type-11 message in the bragging-rights phase (state 7 or more).
+ * Stores @p hostState as the setup state (+0x0) and pushes an online::SetupLockEvent (kind 253, tag
+ * "cSetupMan::Update") with flag 0 onto LobbyMan's mEventList. cSetupMan_update calls it on the client's setup manager
+ * (cSetupMan_mSetupMan) for a type-11 message in the bragging-rights phase (state 7 or more).
  *
  * @param hostState  the host's setup state from the message
  */
 void cSetupMan::handleBragLockAnswer(int hostState)
 {
     mState = hostState;
-    online_SetupEvent* netEvent = (online_SetupEvent*)cMemMan_alloc(0xC, str_cSetupMan_Update, 0x20000000, 0);
-    netEvent->mType = 253;
-    netEvent->mVtbl = online_SetupLockEvent_vtbl;
-    netEvent->mFlag = 0;
-    online_Event* mp = (online_Event*)netEvent;
+    online_SetupLockEvent* netEvent = new (str_cSetupMan_Update, 0x20000000, 0) online_SetupLockEvent(0);
+    online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)LobbyMan_mLobbyMan->mEventList.mpHead), mp);
 }
 #endif
@@ -1528,26 +1481,23 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern const char str_cSetupMan_Update[];
 extern const char str_StlBlock_b[];
-extern void* online_SetupUnlockEvent_vtbl[];
 
 /**
  * Handles a type-12 unlock message from the host on the client: takes the host's state and posts an event.
  *
- * Type 12 comes from the host unlocking its own panel (cSetupMan_unlockBragging) or answering the client's unlock (cSetupMan_handleClientBragUnlock).
- * Stores @p hostState as the setup state (+0x0) and pushes a 0xC-byte event of kind 254 (vtable online_SetupUnlockEvent_vtbl, tag
- * "cSetupMan::Update") with flag +0x8 = 1 onto LobbyMan's mEventList. cSetupMan_update calls it on the client's setup
- * manager (cSetupMan_mSetupMan) for a type-12 message in the bragging-rights phase (state 7 or more).
+ * Type 12 comes from the host unlocking its own panel (cSetupMan_unlockBragging) or answering the client's unlock
+ * (cSetupMan_handleClientBragUnlock). Stores @p hostState as the setup state (+0x0) and pushes an
+ * online::SetupUnlockEvent (kind 254, tag "cSetupMan::Update") with flag 1 onto LobbyMan's mEventList. cSetupMan_update
+ * calls it on the client's setup manager (cSetupMan_mSetupMan) for a type-12 message in the bragging-rights phase
+ * (state 7 or more).
  *
  * @param hostState  the host's setup state from the message
  */
 void cSetupMan::handleHostBragUnlock(int hostState)
 {
     mState = hostState;
-    online_SetupEvent* netEvent = (online_SetupEvent*)cMemMan_alloc(0xC, str_cSetupMan_Update, 0x20000000, 0);
-    netEvent->mType = 0xFE;
-    netEvent->mVtbl = online_SetupUnlockEvent_vtbl;
-    netEvent->mFlag = 1;
-    online_Event* mp = (online_Event*)netEvent;
+    online_SetupUnlockEvent* netEvent = new (str_cSetupMan_Update, 0x20000000, 0) online_SetupUnlockEvent(1);
+    online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)LobbyMan_mLobbyMan->mEventList.mpHead), mp);
 }
 #endif
@@ -1561,110 +1511,93 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern const char str_cSetupMan_Update[];
 extern const char str_StlBlock_b[];
-extern void* online_SetupUnlockEvent_vtbl[];
 
 /**
  * Handles a type-13 unlock message on the client: takes the state from it and posts an event with flag 0.
  *
- * Stores @p hostState as the setup state (+0x0) and pushes a 0xC-byte event of kind 254 (vtable online_SetupUnlockEvent_vtbl, tag
- * "cSetupMan::Update") with flag +0x8 = 0 onto LobbyMan's mEventList. cSetupMan_update calls it on the client's setup
- * manager (cSetupMan_mSetupMan) for a type-13 message in the bragging-rights phase (state 7 or more).
+ * Stores @p hostState as the setup state (+0x0) and pushes an online::SetupUnlockEvent (kind 254, tag
+ * "cSetupMan::Update") with flag 0 onto LobbyMan's mEventList. cSetupMan_update calls it on the client's setup manager
+ * (cSetupMan_mSetupMan) for a type-13 message in the bragging-rights phase (state 7 or more).
  *
  * @param hostState  the setup state from the message
  */
 void cSetupMan::handleBragUnlockMessage(int hostState)
 {
     mState = hostState;
-    online_SetupEvent* netEvent = (online_SetupEvent*)cMemMan_alloc(0xC, str_cSetupMan_Update, 0x20000000, 0);
-    netEvent->mType = 0xFE;
-    netEvent->mVtbl = online_SetupUnlockEvent_vtbl;
-    netEvent->mFlag = 0;
-    online_Event* mp = (online_Event*)netEvent;
+    online_SetupUnlockEvent* netEvent = new (str_cSetupMan_Update, 0x20000000, 0) online_SetupUnlockEvent(0);
+    online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)LobbyMan_mLobbyMan->mEventList.mpHead), mp);
 }
 #endif
 
-extern "C" void* online_Event__Event(void* self) __asm__("_$_Q26online5Event");
-
 //100%
-INCLUDE_ASM("bx/bxstringctor", func_00269DA0__FPv);
+INCLUDE_ASM("bx/bxstringctor", _$_Q26online14SetupLockEvent);
 #ifdef SKIP_ASM
+extern "C" void online_Event__Event(online_Event* self, int flags) __asm__("_$_Q26online5Event");
+
+extern "C" void online_SetupLockEvent__SetupLockEvent(online_SetupLockEvent* self, int flags)
+    __asm__("_$_Q26online14SetupLockEvent");
+
 /**
- * Destroys a bragging-rights lock event (kind 253) through the base online event destructor online_Event__Event.
+ * Destroys a bragging-rights lock event (type 253) through the base event destructor online_Event__Event.
  *
- * Slot 1 of online_SetupLockEvent_vtbl. The destructor flags pass through untouched in the second argument register.
+ * Slot 1 of online_SetupLockEvent_vtbl: g++'s implicit destructor of online::SetupLockEvent (symbol
+ * _$_Q26online14SetupLockEvent), compiled where ~Event was out of line, so it only calls it with the destructor flags
+ * untouched. A C function: under `#pragma interface` g++ emits no implicit destructor.
  *
- * @return no meaningful value (online_Event__Event returns nothing)
+ * @param flags  g++ destructor flags, passed on (bit 0 set frees the object)
  */
-void* func_00269DA0(void* self)
+extern "C" void online_SetupLockEvent__SetupLockEvent(online_SetupLockEvent* self, int flags)
 {
-    return online_Event__Event(self);
+    online_Event__Event(self, flags);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", func_00269DC0);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern const char str_NetEvent[];
-extern void* online_SetupLockEvent_vtbl[];
-
 /**
- * Returns a heap copy of a bragging-rights lock event (kind 253, vtable online_SetupLockEvent_vtbl).
- *
- * Allocates 0xC bytes with the "NetEvent" tag and copies the flag word at +0x8. Slot 2 of online_SetupLockEvent_vtbl.
+ * Returns a heap copy of a bragging-rights lock event: a new one tagged "NetEvent" with the same flag.
  *
  * @return the new event
  */
-extern "C" online_SetupEvent* func_00269DC0(online_SetupEvent* self)
+online_Event* online::SetupLockEvent::clone() const
 {
-    online_SetupEvent* n = (online_SetupEvent*)cMemMan_alloc(0xC, str_NetEvent, 0x20000000, 0);
-    int flagWord = self->mFlag;
-    n->mType = 253;
-    n->mVtbl = online_SetupLockEvent_vtbl;
-    n->mFlag = flagWord;
-    return n;
+    return new (str_NetEvent, 0x20000000, 0) online_SetupLockEvent(mFlag);
 }
 #endif
 
 //100%
-INCLUDE_ASM("bx/bxstringctor", func_00269E20__FPv);
+INCLUDE_ASM("bx/bxstringctor", _$_Q26online16SetupUnlockEvent);
 #ifdef SKIP_ASM
+extern "C" void online_SetupUnlockEvent__SetupUnlockEvent(online_SetupUnlockEvent* self, int flags)
+    __asm__("_$_Q26online16SetupUnlockEvent");
+
 /**
- * Destroys a bragging-rights unlock event (kind 254) through the base online event destructor online_Event__Event.
+ * Destroys a bragging-rights unlock event (type 254) through the base event destructor online_Event__Event.
  *
- * Slot 1 of online_SetupUnlockEvent_vtbl. The destructor flags pass through untouched in the second argument register.
+ * Slot 1 of online_SetupUnlockEvent_vtbl: g++'s implicit destructor of online::SetupUnlockEvent (symbol
+ * _$_Q26online16SetupUnlockEvent), as online_SetupLockEvent__SetupLockEvent.
  *
- * @return no meaningful value (online_Event__Event returns nothing)
+ * @param flags  g++ destructor flags, passed on (bit 0 set frees the object)
  */
-void* func_00269E20(void* self)
+extern "C" void online_SetupUnlockEvent__SetupUnlockEvent(online_SetupUnlockEvent* self, int flags)
 {
-    return online_Event__Event(self);
+    online_Event__Event(self, flags);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", func_00269E40);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern const char str_NetEvent[];
-extern void* online_SetupUnlockEvent_vtbl[];
-
 /**
- * Returns a heap copy of a bragging-rights unlock event (kind 254, vtable online_SetupUnlockEvent_vtbl).
- *
- * Allocates 0xC bytes with the "NetEvent" tag and copies the flag word at +0x8. Slot 2 of online_SetupUnlockEvent_vtbl.
+ * Returns a heap copy of a bragging-rights unlock event: a new one tagged "NetEvent" with the same flag.
  *
  * @return the new event
  */
-extern "C" online_SetupEvent* func_00269E40(online_SetupEvent* self)
+online_Event* online::SetupUnlockEvent::clone() const
 {
-    online_SetupEvent* n = (online_SetupEvent*)cMemMan_alloc(0xC, str_NetEvent, 0x20000000, 0);
-    int flagWord = self->mFlag;
-    n->mType = 0xFE;
-    n->mVtbl = online_SetupUnlockEvent_vtbl;
-    n->mFlag = flagWord;
-    return n;
+    return new (str_NetEvent, 0x20000000, 0) online_SetupUnlockEvent(mFlag);
 }
 #endif
 

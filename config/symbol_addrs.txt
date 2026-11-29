@@ -14311,6 +14311,12 @@ tlbPatch_restoreLayout = 0x0042CD58; //type:func
 tlbPatch_programTlb = 0x0042CD98; //type:func
 libkernl_tlbExceptionEntry = 0x0042CFC0; //type:func
 
+// flat5: online setup event destructors (g++ names; were gap labels)
+_$_Q26online13SetupRowEvent = 0x00268658; //type:func
+_$_Q26online14SetupRuleEvent = 0x002686F0; //type:func
+_$_Q26online14SetupLockEvent = 0x00269DA0; //type:func
+_$_Q26online16SetupUnlockEvent = 0x00269E20; //type:func
+
 // Spreadsheet Auto Generation
 
 cMemMan_alloc = 0x00317D70; //type:func

@@ -9935,7 +9935,6 @@ extern char str_StlBlock_b[];
 extern char str_cSetupMan_Update[];
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cSetupMan_sendMessage(void* self, void* msg, int size);
-extern void* online_SetupRowEvent_vtbl[];
 
 struct sMsgListNode5458 {
     sMsgListNode5458* next;
@@ -9969,21 +9968,13 @@ struct sTagMsg5458 {
     int pad[2];
 };
 
-struct sNetMsg5458 {
-    int type;       // 0x0
-    void** vt;      // 0x4
-    int flag;       // 0x8
-    int index;      // 0xC (names ours) the row, or cSetupMan_sendBraggingRule's rule slot
-    int value;      // 0x10 cSetupMan_sendBraggingRule's new rule value
-};
-
 /**
  * Sends the row highlighted on the bragging-rights screen to the peer and posts it as a lobby event.
  *
  * Does nothing in state 12. On the host (+0x124 set, cSetupMan::cSetupMan's isHost) the state word moves from 5 or 6 to
- * 7 and the message type is 6; a client sends type 7. The {type, id, state} message goes out through cSetupMan_sendMessage, and
- * a 0x10-byte event of kind 251 (vtable online_SetupRowEvent_vtbl, tag "cSetupMan::Update") carrying @p id is pushed onto LobbyMan's
- * mEventList. cFEStateBraggingRights_onWidgetMenu calls it with the menu's current row.
+ * 7 and the message type is 6; a client sends type 7. The {type, id, state} message goes out through
+ * cSetupMan_sendMessage, and an online::SetupRowEvent (kind 251, tag "cSetupMan::Update", flag 0) carrying @p id is
+ * pushed onto LobbyMan's mEventList. cFEStateBraggingRights_onWidgetMenu calls it with the menu's current row.
  *
  * @param id  the highlighted row (the menu's byte at +0x95)
  */
@@ -10005,11 +9996,7 @@ void cSetupMan::sendBraggingSelection(int id)
         msg.state = *(int*)this;
         msg.id = id;
         cSetupMan_sendMessage(this, &msg, sizeof(msg));
-        sNetMsg5458* updateEvent = (sNetMsg5458*)cMemMan_alloc(0x10, str_cSetupMan_Update, 0x20000000, 0);
-        updateEvent->type = 251;
-        updateEvent->vt = online_SetupRowEvent_vtbl;
-        updateEvent->index = id;
-        updateEvent->flag = 0;
+        online_SetupRowEvent* updateEvent = new (str_cSetupMan_Update, 0x20000000, 0) online_SetupRowEvent(0, id);
         void* mp = updateEvent;
         sMsgList5458_insert(((sMsgListNode5458*)LobbyMan_mLobbyMan->mEventList.mpHead), mp);
     }
@@ -10023,7 +10010,6 @@ extern char str_StlBlock_b[];
 extern char str_cSetupMan_Update[];
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cSetupMan_sendMessage(void* self, void* msg, int size);
-extern void* online_SetupRuleEvent_vtbl[];
 
 struct sMsgListNode5568 {
     sMsgListNode5568* next;
@@ -10057,20 +10043,12 @@ struct sTagMsg5568 {
     int pad[2];
 };
 
-struct sNetMsg5568 {
-    int type;       // 0x0
-    void** vt;      // 0x4
-    int flag;       // 0x8
-    int index;      // 0xC (names ours) the rule slot, or cSetupMan_sendBraggingSelection's row
-    int value;      // 0x10 the new rule value
-};
-
 /**
  * Sends a changed bragging-rights rule value to the peer and posts it as a lobby event.
  *
  * Does nothing in state 12. On the host (+0x124 set) the state word moves from 5 or 6 to 7 and the message type is 8; a
- * client sends type 9. The {type, a, b} message goes out through cSetupMan_sendMessage, and a 0x14-byte event of kind 252
- * (vtable online_SetupRuleEvent_vtbl, tag "cSetupMan::Update") carrying both values is pushed onto LobbyMan's mEventList.
+ * client sends type 9. The {type, a, b} message goes out through cSetupMan_sendMessage, and an online::SetupRuleEvent
+ * (kind 252, tag "cSetupMan::Update", flag 0) carrying both values is pushed onto LobbyMan's mEventList.
  * cFEStateBraggingRights_onWidgetEvent calls it with the rule slot and the list box's new value.
  *
  * @param ruleSlot  the rule slot
@@ -10094,12 +10072,8 @@ void cSetupMan::sendBraggingRule(int ruleSlot, int newValue)
         msg.a = ruleSlot;
         msg.b = newValue;
         cSetupMan_sendMessage(this, &msg, sizeof(msg));
-        sNetMsg5568* updateEvent = (sNetMsg5568*)cMemMan_alloc(20, str_cSetupMan_Update, 0x20000000, 0);
-        updateEvent->type = 0xFC;
-        updateEvent->vt = online_SetupRuleEvent_vtbl;
-        updateEvent->index = ruleSlot;
-        updateEvent->value = newValue;
-        updateEvent->flag = 0;
+        online_SetupRuleEvent* updateEvent =
+            new (str_cSetupMan_Update, 0x20000000, 0) online_SetupRuleEvent(0, ruleSlot, newValue);
         void* mp = updateEvent;
         sMsgList5568_insert(((sMsgListNode5568*)LobbyMan_mLobbyMan->mEventList.mpHead), mp);
     }
@@ -13123,108 +13097,54 @@ void* online_PingEvent::clone()
 #endif
 
 //100%
-INCLUDE_ASM("dirtysock/tagsunk", func_00268658);
+INCLUDE_ASM("dirtysock/tagsunk", _$_Q26online13SetupRowEvent);
 #ifdef SKIP_ASM
-extern void* online_Event_vtbl[];
-void operator_delete(int*);
-
 /**
- * Destroys a race-setup update event (an online::Event of type 251, vtable online_SetupRowEvent_vtbl).
- *
- * The event holds no strings, so this only restores the online::Event base vtable online_Event_vtbl at +0x4 and calls
- * operator_delete when bit 0 of flags is set. The setup manager posts these events with two words at +0x8/+0xC
+ * Destroys a bragging-rights row event (type 251). The setup manager posts these events
  * (cSetupMan_sendBraggingSelection; the senders in bx/bxstringctor.cpp such as cSetupMan_handleClientBragRow).
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object
  */
-// deleting destructor: reset the vtable, free when bit 0 of flags is set
-extern "C" void func_00268658(online_Event* self, int flags)
+online::SetupRowEvent::~SetupRowEvent()
 {
-    VPTR_OF(online_Event, self) = online_Event_vtbl;
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
 }
 #endif
 
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", func_00268688);
 #ifdef SKIP_ASM
-extern char str_NetEvent[];
-extern void* online_SetupRowEvent_vtbl[];
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-
 /**
- * Returns a heap copy of this race-setup update event (type 251).
- *
- * Allocates 0x10 bytes with the "NetEvent" tag, stores type 251 and vtable online_SetupRowEvent_vtbl and copies the two words at +0x8
- * and +0xC.
+ * Returns a heap copy of this bragging-rights row event: a new one tagged "NetEvent" with the same flag and row.
  *
  * @return the new event
  */
-extern "C" void* func_00268688(void* self)
+online_Event* online::SetupRowEvent::clone() const
 {
-    int* eventCopy = (int*)cMemMan_alloc(0x10, str_NetEvent, 0x20000000, 0);
-    int rowId = *(int*)((char*)self + 0x8);
-    int flagWord = *(int*)((char*)self + 0xC);
-    eventCopy[0] = 251;
-    *(void***)((char*)eventCopy + 0x4) = online_SetupRowEvent_vtbl;
-    eventCopy[2] = rowId;
-    eventCopy[3] = flagWord;
-    return eventCopy;
+    return new (str_NetEvent, 0x20000000, 0) online_SetupRowEvent(mFlag, mRow);
 }
 #endif
 
 //100%
-INCLUDE_ASM("dirtysock/tagsunk", func_002686F0);
+INCLUDE_ASM("dirtysock/tagsunk", _$_Q26online14SetupRuleEvent);
 #ifdef SKIP_ASM
-extern void* online_Event_vtbl[];
-void operator_delete(int*);
-
 /**
- * Destroys a race-setup update event with three values (an online::Event of type 252, vtable online_SetupRuleEvent_vtbl).
- *
- * The event holds no strings, so this only restores the online::Event base vtable online_Event_vtbl at +0x4 and calls
- * operator_delete when bit 0 of flags is set. The setup manager's cSetupMan_sendBraggingRule and the bx/bxstringctor.cpp senders
- * post these events (words at +0x8, +0xC, +0x10).
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object
+ * Destroys a race-rule event (type 252). The setup manager's cSetupMan_sendBraggingRule and the bx/bxstringctor.cpp
+ * senders post these events.
  */
-// deleting destructor: reset the vtable, free when bit 0 of flags is set
-extern "C" void func_002686F0(online_Event* self, int flags)
+online::SetupRuleEvent::~SetupRuleEvent()
 {
-    VPTR_OF(online_Event, self) = online_Event_vtbl;
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
 }
 #endif
 
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", func_00268720);
 #ifdef SKIP_ASM
-extern void* online_SetupRuleEvent_vtbl[];
-
 /**
- * Returns a heap copy of this three-value race-setup update event (type 252).
- *
- * Allocates 20 bytes with the "NetEvent" tag, stores type 0xFC and vtable online_SetupRuleEvent_vtbl and copies the words at +0x8, +0xC
- * and +0x10.
+ * Returns a heap copy of this race-rule event: a new one tagged "NetEvent" with the same flag, rule slot and value.
  *
  * @return the new event
  */
-extern "C" void* func_00268720(void* self)
+online_Event* online::SetupRuleEvent::clone() const
 {
-    int* eventCopy = (int*)cMemMan_alloc(20, str_NetEvent, 0x20000000, 0);
-    int ruleSlot = *(int*)((char*)self + 0x8);
-    int ruleValue = *(int*)((char*)self + 0xC);
-    int flagWord = *(int*)((char*)self + 0x10);
-    eventCopy[0] = 0xFC;
-    *(void***)((char*)eventCopy + 0x4) = online_SetupRuleEvent_vtbl;
-    eventCopy[2] = ruleSlot;
-    eventCopy[3] = ruleValue;
-    eventCopy[4] = flagWord;
-    return eventCopy;
+    return new (str_NetEvent, 0x20000000, 0) online_SetupRuleEvent(mFlag, mRuleSlot, mRuleValue);
 }
 #endif
 

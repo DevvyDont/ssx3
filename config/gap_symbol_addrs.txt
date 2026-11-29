@@ -2081,9 +2081,7 @@ lbl_00266718 = 0x00266718; //type:label
 func_00267468 = 0x00267468; //type:func
 func_00268398 = 0x00268398; //type:func
 func_002683F0 = 0x002683F0; //type:func
-func_00268658 = 0x00268658; //type:func
 func_00268688 = 0x00268688; //type:func
-func_002686F0 = 0x002686F0; //type:func
 func_00268720 = 0x00268720; //type:func
 func_00268790 = 0x00268790; //type:func
 func_002687C0 = 0x002687C0; //type:func
@@ -2091,9 +2089,7 @@ func_002687C0 = 0x002687C0; //type:func
 // --- src/bx/bxstringctor.cpp ---
 func_00268CC0 = 0x00268CC0; //type:func
 func_00268EC8 = 0x00268EC8; //type:func
-func_00269DA0__FPv = 0x00269DA0; //type:func
 func_00269DC0 = 0x00269DC0; //type:func
-func_00269E20__FPv = 0x00269E20; //type:func
 func_00269E40 = 0x00269E40; //type:func
 func_00269EA0__FPv = 0x00269EA0; //type:func
 
