@@ -151,36 +151,33 @@ int cConsoleConfig::isLeapYear(int year)
 INCLUDE_ASM("util/statemachine", cConsoleConfig_numberOfDays);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int cConsoleConfig_isLeapYear(cConsoleConfig* self, int a1);
 
 /**
- * Returns the number of days in @p month of @p year: 28 or 29 for February (cConsoleConfig_isLeapYear), otherwise 31 or 30 by the
+ * Returns the number of days in @p month of @p year: 28 or 29 for February (isLeapYear), otherwise 31 or 30 by the
  * alternating rule shifted after July (31 for odd months up to 7 and even months from 8 on).
  *
  * @param month  month, 1-12
  * @param year  year, for February
  * @return days in that month
  */
-extern "C" int cConsoleConfig_numberOfDays(int self, int month, int year)
+int cConsoleConfig::numberOfDays(int month, int year)
 {
     int m = month;
     if (month != cConsoleConfig::kFebruary) {
         if (m >= 8) m++;
         return (m & 1) ? 31 : 30;
     }
-    m = ((cConsoleConfig*)((void*)self))->isLeapYear(year);
+    m = isLeapYear(year);
     return m == 0 ? 28 : 29;
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/statemachine", cConsoleConfig_addDaysToDate);
 #ifdef SKIP_ASM
-extern "C" int cConsoleConfig_numberOfDays(int, int, int);
-
 /**
  * Adds @p count days to the date @p day / @p month / @p year, carrying into the next month and year.
  *
- * Moves a month at a time (cConsoleConfig_numberOfDays gives each month's length), restarting at day 1 and wrapping month 13 to 1 of
+ * Moves a month at a time (numberOfDays gives each month's length), restarting at day 1 and wrapping month 13 to 1 of
  * the next year. Does nothing for @p count <= 0.
  *
  * @param day  day of the month, updated
@@ -188,7 +185,8 @@ extern "C" int cConsoleConfig_numberOfDays(int, int, int);
  * @param year  year, updated
  * @param count  days to add
  */
-extern "C" void cConsoleConfig_addDaysToDate(int self, int *day, int *month, int *year, int count) {
+void cConsoleConfig::addDaysToDate(int* day, int* month, int* year, int count)
+{
     int dim;
     int newMonth;
     int cur;
@@ -196,7 +194,7 @@ extern "C" void cConsoleConfig_addDaysToDate(int self, int *day, int *month, int
 
     if (count > 0) {
         do {
-            dim = cConsoleConfig_numberOfDays(self, *month, *year);
+            dim = numberOfDays(*month, *year);
             cur = *day;
             if (dim < cur + count) {
                 rest = count - 1;
@@ -251,7 +249,6 @@ INCLUDE_ASM("util/statemachine", cConsoleConfig_updateDateTime);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cConsoleConfig_addSecondsToTime_v(void*, int*, int*, int*, int) __asm__("cConsoleConfig_addSecondsToTime");
-extern "C" void cConsoleConfig_addDaysToDate_v(void*, int*, int*, int*, int) __asm__("cConsoleConfig_addDaysToDate");
 
 /**
  * Advances the console clock by the whole seconds elapsed since the last advance.
@@ -273,7 +270,7 @@ void cConsoleConfig::updateDateTime()
         m_iStartTick = now;
         rem = cConsoleConfig_addSecondsToTime_v(this, (int*)(&m_iSecond), (int*)(&m_iMinute), (int*)(&m_iHour), ticks);
         if (rem != 0) {
-            cConsoleConfig_addDaysToDate_v(this, (int*)(&m_iDay), (int*)(&m_iMonth), (int*)(&m_iYear), rem);
+            addDaysToDate(&m_iDay, &m_iMonth, &m_iYear, rem);
         }
     }
 }

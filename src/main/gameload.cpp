@@ -841,7 +841,6 @@ extern "C" void cSSXScriptEngine_Restart(void* self);
 extern "C" void cCamera_onRestart(void);
 extern "C" void cCrowdMan2d_restart(void* self);
 extern "C" void cCrowdMan3d_clearAllBlocks(void* self);
-extern "C" void cMultiParticleMan_reset(void* self);
 extern "C" void* cUIStateStack_findState(void* list, int hash);
 extern "C" void cSSXAudio_PartialRestart(void* self);
 extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
@@ -874,7 +873,7 @@ void cGame::partialRestart()
     cCamera_onRestart();
     cCrowdMan2d_restart(CrowdMan2d);
     cCrowdMan3d_clearAllBlocks(CrowdMan3d);
-    cMultiParticleMan_reset(MultiParticleMan);
+    MultiParticleMan->reset();
     void* list = (char*)&UI->mStateStack;
     cUIState* hudState = (cUIState*)((char*)cUIStateStack_findState(list, GetHashValue32(str_hud_c)));
     if (((char*)hudState) != 0) {
@@ -1223,7 +1222,6 @@ extern "C" void cBucketMan_applyBucket(void* mgr, int a);
 extern "C" void cWScriptMan_update(void* p);
 extern "C" void cCrowdMan2d_update(void* p);
 extern "C" void cCrowdMan3d_update(void* p);
-extern "C" void cMultiParticleMan_update(void* p);
 extern "C" void cWorldSound_TriggerWorldAudio(void* p, void* q, int i);
 void cInputSync_postupdate(void* p);
 extern "C" void NetConnIdle(void);
@@ -1488,7 +1486,7 @@ void cGame::update()
                 cWScriptMan_update((char*)WScriptMan);
                 cCrowdMan2d_update((char*)CrowdMan2d);
                 cCrowdMan3d_update((char*)CrowdMan3d);
-                cMultiParticleMan_update((char*)MultiParticleMan);
+                MultiParticleMan->update();
                 cBucketMan_mergeBucket(&gBucketMan, 1);
             } else {
                 cBucketMan_updateBucket(&gBucketMan, 5);
@@ -2462,12 +2460,12 @@ static inline float floorf_231F80(float x)
 }
 
 /**
- * Advances a load indicator's animation phase (its first field) by one frame, wrapping it to [0, 1).
+ * Advances the load indicator's animation phase by one frame (1/60), wrapping it to [0, 1).
  */
-extern "C" void cLoadIndicator_update(float* self)
+void cLoadIndicator::update()
 {
-    *self += 0.01666666753590107f;
-    *self -= floorf_231F80(*self);
+    phase += 0.01666666753590107f;
+    phase -= floorf_231F80(phase);
 }
 #endif
 

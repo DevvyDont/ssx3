@@ -51,7 +51,6 @@ cMenuItem::~cMenuItem()
 //100%
 INCLUDE_ASM("util/menu", cMenuItem_input);
 #ifdef SKIP_ASM
-extern "C" int cMenuItem_getKey(void** self);
 
 /**
  * Returns the base menu navigation for the current key (cMenuItem_getKey): Back pops this menu, Cancel exits all
@@ -61,7 +60,7 @@ extern "C" int cMenuItem_getKey(void** self);
  */
 int cMenuItem::input()
 {
-    switch (cMenuItem_getKey((void**)this)) {
+    switch (getKey()) {
     case kMenuKeyBack:
         return MIR_PopMenu;
     case kMenuKeyCancel:
@@ -201,9 +200,9 @@ int cMenuSys_getKey(void* self);
  *
  * @return the key (0 Up, 1 Down, 2 Left, 3 Right, 4 / 5 left / right shift, 6 Select, 7 Cancel, 8 Back, ...)
  */
-extern "C" int cMenuItem_getKey(void** self)
+int cMenuItem::getKey()
 {
-    return (((cMenu*)*self)->MenuSys)->getKey();
+    return Menu->MenuSys->getKey();
 }
 #endif
 
@@ -1811,7 +1810,6 @@ cBoolMenuItem::cBoolMenuItem(int id, int* flag, const char* caption, const char*
 //100%
 INCLUDE_ASM("util/menu", cBoolMenuItem_input);
 #ifdef SKIP_ASM
-extern "C" int cMenuItem_getKey(void** self);
 
 /**
  * Handles input for an on/off item: toggles its flag on select, or on left/right when it has both state texts.
@@ -1827,8 +1825,8 @@ int cBoolMenuItem::input()
     int baseResult = cMenuItem::input();
     if (isLocked() == 0 && baseResult == 0) {
         if ((OnText != 0 && OffText != 0
-             && (cMenuItem_getKey((void**)this) == kMenuKeyLeft || cMenuItem_getKey((void**)this) == kMenuKeyRight))
-            || cMenuItem_getKey((void**)this) == kMenuKeySelect) {
+             && (getKey() == kMenuKeyLeft || getKey() == kMenuKeyRight))
+            || getKey() == kMenuKeySelect) {
             *Flag ^= 1;
             Menu->onChange(this);
         }
@@ -1973,7 +1971,6 @@ INCLUDE_ASM("util/menu", cEnumMenuItem_input);
 #ifdef SKIP_ASM
 extern "C" int cMenuItem_input(cMenuItem* self);
 extern "C" int cMenuItem_isLocked(cMenuItem* self);
-extern "C" int cMenuItem_getKey(void** self);
 
 // Tells the item's menu that its value changed (onChange).
 static inline void notifyChange(cEnumMenuItem* self)
@@ -2003,29 +2000,29 @@ int cEnumMenuItem::input()
     if (result != 0) {
         return result;
     }
-    if (cMenuItem_getKey((void**)self) == kMenuKeySelect) {
+    if (self->getKey() == kMenuKeySelect) {
         result = self->Menu->onCommand(self, 0);
     } else {
     int n = self->NumTags;
     int i = 0;
     for (;;) {
         if (i == n) {
-            if (cMenuItem_getKey((void**)self) == kMenuKeyLeft || cMenuItem_getKey((void**)self) == kMenuKeyUp) {
+            if (self->getKey() == kMenuKeyLeft || self->getKey() == kMenuKeyUp) {
                 *self->Enum = self->Tags[0].Value;
                 notifyChange(self);
-            } else if (cMenuItem_getKey((void**)self) == kMenuKeyRight
-                       || cMenuItem_getKey((void**)self) == kMenuKeyDown) {
+            } else if (self->getKey() == kMenuKeyRight
+                       || self->getKey() == kMenuKeyDown) {
                 *self->Enum = self->Tags[self->NumTags - 1].Value;
                 notifyChange(self);
             }
             goto done;
         }
         if (*self->Enum == self->Tags[i].Value) {
-            if (cMenuItem_getKey((void**)self) == kMenuKeyLeft || cMenuItem_getKey((void**)self) == kMenuKeyUp) {
+            if (self->getKey() == kMenuKeyLeft || self->getKey() == kMenuKeyUp) {
                 *self->Enum = self->Tags[(i + self->NumTags - 1) % self->NumTags].Value;
                 notifyChange(self);
-            } else if (cMenuItem_getKey((void**)self) == kMenuKeyRight
-                       || cMenuItem_getKey((void**)self) == kMenuKeyDown) {
+            } else if (self->getKey() == kMenuKeyRight
+                       || self->getKey() == kMenuKeyDown) {
                 *self->Enum = self->Tags[(i + 1) % self->NumTags].Value;
                 notifyChange(self);
             }
@@ -2121,7 +2118,6 @@ cSubMenuItem::cSubMenuItem(cMenu* sub, const char* caption) : cMenuItem(-1)
 INCLUDE_ASM("util/menu", cSubMenuItem_input);
 #ifdef SKIP_ASM
 extern "C" int cMenuItem_input(cMenuItem* self);
-extern "C" int cMenuItem_getKey(void** self);
 extern "C" void cMenuSys_pushMenu(cMenuSys* stack, cMenu* item);
 
 /**
@@ -2137,7 +2133,7 @@ extern "C" void cMenuSys_pushMenu(cMenuSys* stack, cMenu* item);
 int cSubMenuItem::input()
 {
     int result = cMenuItem::input();
-    if (((cMenuItem*)this)->isLocked() == 0 && result == 0 && cMenuItem_getKey((void**)this) == kMenuKeySelect) {
+    if (((cMenuItem*)this)->isLocked() == 0 && result == 0 && getKey() == kMenuKeySelect) {
         Menu->MenuSys->pushMenu((cMenu*)(Sub));
     }
     return result;
@@ -2201,7 +2197,6 @@ cPopMenuItem::cPopMenuItem(const char* caption) : cMenuItem(-1)
 INCLUDE_ASM("util/menu", cPopMenuItem_input);
 #ifdef SKIP_ASM
 extern "C" int cMenuItem_input(cMenuItem* self);
-extern "C" int cMenuItem_getKey(void** self);
 extern "C" void cMenuSys_popMenu(cMenuSys* stack);
 
 /**
@@ -2213,7 +2208,7 @@ extern "C" void cMenuSys_popMenu(cMenuSys* stack);
 int cPopMenuItem::input()
 {
     int result = cMenuItem::input();
-    if (((cMenuItem*)this)->isLocked() == 0 && result == 0 && cMenuItem_getKey((void**)this) == kMenuKeySelect) {
+    if (((cMenuItem*)this)->isLocked() == 0 && result == 0 && getKey() == kMenuKeySelect) {
         Menu->MenuSys->popMenu();
     }
     return result;
@@ -2335,7 +2330,6 @@ public:
 };
 
 extern "C" int cMenuItem_input(cMenuItem* self);
-extern "C" int cMenuItem_getKey(void** self);
 
 /**
  * Handles input for a command item: on select (kMenuKeySelect), unless locked or handled by the base input
@@ -2347,7 +2341,7 @@ int cCommandMenuItem::input()
 {
     int baseResult = cMenuItem::input();
     if (((cMenuItem*)this)->isLocked() == 0 && baseResult == 0
-        && cMenuItem_getKey((void**)this) == kMenuKeySelect) {
+        && getKey() == kMenuKeySelect) {
         baseResult = (*(cCommandMenuItem_input_cMenu**)this)->onCommand(this, (void*)CmdArg);
     }
     return baseResult;
@@ -2448,7 +2442,6 @@ void cCallbackMenuItem::init(const char* label, void (*callback)())
 INCLUDE_ASM("util/menu", cCallbackMenuItem_input);
 #ifdef SKIP_ASM
 extern "C" int cMenuItem_input(cMenuItem* self);
-extern "C" int cMenuItem_getKey(void** self);
 
 /**
  * Handles input for a callback item: on select (kMenuKeySelect), unless locked or handled by the base input
@@ -2459,7 +2452,7 @@ extern "C" int cMenuItem_getKey(void** self);
 int cCallbackMenuItem::input()
 {
     int result = cMenuItem::input();
-    if (((cMenuItem*)this)->isLocked() == 0 && result == 0 && cMenuItem_getKey((void**)this) == kMenuKeySelect) {
+    if (((cMenuItem*)this)->isLocked() == 0 && result == 0 && getKey() == kMenuKeySelect) {
         (Callback)();
     }
     return result;
@@ -3525,7 +3518,6 @@ cTextMenuItem::cTextMenuItem(const char* caption, const char* text) : cMenuItem(
 INCLUDE_ASM("util/menu", cTextMenuItem_input);
 #ifdef SKIP_ASM
 extern "C" int cMenuItem_input(cMenuItem* self);
-extern "C" int cMenuItem_getKey(void** self);
 extern "C" int strlen(const char* s);
 int cMenuSys_getVKey(void* self);
 int cMenuSys_getAsciiKey(void* self);
@@ -3569,7 +3561,7 @@ int cTextMenuItem::input()
     if (mod >= 16) {
         mod = 15;
     }
-    int key = cMenuItem_getKey((void**)this);
+    int key = getKey();
     if (key == kMenuKeyLeft) {
         CursorPos = (CursorPos + mod - 1) % mod;
     } else if (key == kMenuKeyRight) {
@@ -4884,7 +4876,6 @@ INCLUDE_ASM("util/menu", cGraphMenuItem_input);
 #ifdef SKIP_ASM
 extern "C" int cMenuItem_input(cMenuItem* self);
 extern "C" int cMenuItem_isLocked(cMenuItem* self);
-extern "C" int cMenuItem_getKey(void** self);
 float cMenuItem_getLeft_f(void* self) __asm__("cMenuItem_getLeft__FPv");
 float cMenuItem_getRight_f(void* self) __asm__("cMenuItem_getRight__FPv");
 // PORT: the unit declares cMenuItem_getUp/cMenuItem_getDown as void*; these callers use the float result.
@@ -4911,21 +4902,21 @@ int cGraphMenuItem::input()
     int result = 0;
     if (((cMenuItem*)this)->isLocked() == 0) {
     int changed = 0;
-    if (cMenuItem_getKey((void**)this) == kMenuKeySelect) {
+    if (getKey() == kMenuKeySelect) {
         IsEditMode ^= 1;
     }
     if (IsEditMode != 0) {
-        if (cMenuItem_getKey((void**)this) == kMenuKeyBack) {
+        if (getKey() == kMenuKeyBack) {
             IsEditMode = 0;
-        } else if (cMenuItem_getKey((void**)this) == kMenuKeyCancel) {
+        } else if (getKey() == kMenuKeyCancel) {
             IsEditMode = 0;
         } else if (IsEditMode != 0) {
-            if (cMenuItem_getKey((void**)this) == kMenuKeyLeftShift) {
+            if (getKey() == kMenuKeyLeftShift) {
                 if (OnPoint > 0) {
                     OnPoint--;
                     changed = 1;
                 }
-            } else if (cMenuItem_getKey((void**)this) == kMenuKeyRightShift) {
+            } else if (getKey() == kMenuKeyRightShift) {
                 if (OnPoint < NumPoints - 1) {
                     OnPoint++;
                     changed = 1;

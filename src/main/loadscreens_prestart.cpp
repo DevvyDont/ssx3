@@ -24,7 +24,6 @@ INCLUDE_ASM("main/loadscreens_prestart", cPreStartScreen_update);
 struct cAppMan;
 void cAppMan_setNextModule(cAppMan* self, unsigned int module);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void cLoadIndicator_update(void* fade);
 extern "C" int cPadCache_numButtons(cPadCache* pads, int port);
 extern "C" float* cPadCache_buttonValues(cPadCache* pads, int port);
 extern cPadCache* PadCache;
@@ -46,7 +45,7 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
  */
 void cPreStartScreen::update()
 {
-    cLoadIndicator_update(SSXApp->LoadIndicator);
+    SSXApp->LoadIndicator->update();
     float* fade = (float*)(&SSXApp->LoadIndicator->alpha);
     *fade += 0.0833333358168602f;
     if (*fade > 1.0f) {
@@ -148,7 +147,6 @@ INCLUDE_ASM("main/loadscreens_prestart", cInitLoadScreen_update);
 #ifdef SKIP_ASM
 struct cAppMan;
 void cAppMan_setNextModule(cAppMan* self, unsigned int module);
-extern "C" void cLoadIndicator_update(void* fade);
 extern char str_StartScreen[];
 
 /**
@@ -162,7 +160,7 @@ extern char str_StartScreen[];
  */
 void cInitLoadScreen::update()
 {
-    cLoadIndicator_update(SSXApp->LoadIndicator);
+    SSXApp->LoadIndicator->update();
     if (ending != 0) {
         float* fade = (float*)(&SSXApp->LoadIndicator->alpha);
         *fade -= 0.0833333358168602f;
@@ -411,7 +409,6 @@ INCLUDE_ASM("main/loadscreens_prestart", cPreGameLoadScreen_update);
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cAppMan;
 void cAppMan_setNextModule(cAppMan* self, unsigned int module);
-extern "C" void cLoadIndicator_update(void* fade);
 extern char str_cGameLoadScreen[];
 
 /**
@@ -428,7 +425,7 @@ extern char str_cGameLoadScreen[];
 void cPreGameLoadScreen::update()
 {
     int endingThenModule;
-    cLoadIndicator_update(SSXApp->LoadIndicator);
+    SSXApp->LoadIndicator->update();
     endingThenModule = ending != 0;
     if (endingThenModule) {
         float* fade = (float*)(&SSXApp->LoadIndicator->alpha);
@@ -458,7 +455,6 @@ INCLUDE_ASM("main/loadscreens_prestart", cPreFELoadScreen_update);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 void cAppMan_setNextModule(cAppMan* self, unsigned int module);
-extern "C" void cLoadIndicator_update(void* fade);
 extern char str_FELoad[];
 
 /**
@@ -473,7 +469,7 @@ extern char str_FELoad[];
 void cPreFELoadScreen::update()
 {
     int endingThenModule;
-    cLoadIndicator_update(SSXApp->LoadIndicator);
+    SSXApp->LoadIndicator->update();
     endingThenModule = ending != 0;
     if (endingThenModule) {
         float* fade = (float*)(&SSXApp->LoadIndicator->alpha);

@@ -92,6 +92,8 @@ struct cConsoleConfig {
     void getTime(int *hour, int *minute, int *second) __asm__("cConsoleConfig_getTime");
     void getDate(int *day, int *month, int *year) __asm__("cConsoleConfig_getDate");
     int isLeapYear(int year) __asm__("cConsoleConfig_isLeapYear");
+    int numberOfDays(int month, int year) __asm__("cConsoleConfig_numberOfDays");
+    void addDaysToDate(int* day, int* month, int* year, int count) __asm__("cConsoleConfig_addDaysToDate");
     int addSecondsToTime(int* sec, int* min, int* hour, int add) __asm__("cConsoleConfig_addSecondsToTime");
     void updateDateTime() __asm__("cConsoleConfig_updateDateTime");
 };

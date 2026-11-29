@@ -5819,7 +5819,6 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_ResumeSFX);
 #ifdef SKIP_ASM
 extern "C" void cBankMonitor_BANKMONITOR_Resume(void* self);
 extern "C" void cBankMonitor_BANKMONITOR_CameraChange(void* self);
-extern "C" void cWorldTriggerManager_TouchAllUsed(void* self);
 
 /**
  * Resumes the paused sound effects and lets the bank monitor and world triggers catch up with the camera.
@@ -5831,7 +5830,7 @@ void cSSXAudio::ResumeSFX()
         cBankMonitor_BANKMONITOR_Resume(static_cast<cBankMonitor*>(this));
         mPaused = 0;
         cBankMonitor_BANKMONITOR_CameraChange(static_cast<cBankMonitor*>(this));
-        cWorldTriggerManager_TouchAllUsed(gWorldTriggerManager);
+        gWorldTriggerManager->TouchAllUsed();
     }
 }
 #endif

@@ -79,12 +79,12 @@ void cMemMan_free(void*);
  * Calls cCameraTriggerList_reset, then frees the trigger pointer array (+0x0) with cMemMan_free when it is set and
  * clears the pointer.
  */
-extern "C" void cCameraTriggerList_purge(void** self)
+void cCameraTriggerList::purge()
 {
-    ((cCameraTriggerList*)self)->reset();
-    if (*self != 0) {
-        cMemMan_free(*self);
-        *self = 0;
+    reset();
+    if (Triggers != 0) {
+        cMemMan_free(Triggers);
+        Triggers = 0;
     }
 }
 #endif

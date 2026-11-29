@@ -45,6 +45,7 @@ struct cUsbKeyboard {
 
     // Methods bound to their retail symbols by asm labels.
     void update() __asm__("cUsbKeyboard_update");
+    void clearKeys(int idx) __asm__("cUsbKeyboard_clearKeys");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cUsbKeyboard();

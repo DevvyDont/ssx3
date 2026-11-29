@@ -148,9 +148,6 @@ extern "C" int cWorldTriggerInstance_CrowdTrigger(cWorldTriggerInstance* self, i
 extern "C" int cWorldTriggerInstance_TriggerToPatch(cWorldTriggerInstance* self, int idx, int* type, int* a, int* b, int c, int d);
 extern "C" int cWorldTriggerInstance_SwapTriggerToString(cWorldTriggerInstance* self, int idx, char* dst);
 extern "C" void cWorldTriggerInstance_Reset(cWorldTriggerInstance* self);
-extern "C" bool cWorldTriggerManager_PlayingTriggerInstance(cWorldTriggerInstance** self, int a1, int a2,
-                                                            cWorldTriggerInstance* except);
-extern "C" int cWorldTriggerManager_SwapTriggerPlaying(cWorldTriggerInstance** self, int id);
 extern "C" int cWorldTriggerManager_AfterCollisionTrigger(cWorldTriggerManager* self, unsigned int i);
 extern "C" int cWorldTriggerManager_ObjectHit(cWorldTriggerManager* self, int id);
 extern "C" int cWorldTriggerManager_SyncToAnimationTrigger(cWorldTriggerManager* self, unsigned int i);
@@ -251,8 +248,7 @@ void cWorldTriggerInstance::Update()
         else
             m_bCrowdTrigger = 0;
         if (m_bCrowdTrigger == 0) {
-            if (cWorldTriggerManager_PlayingTriggerInstance((cWorldTriggerInstance**)gWorldTriggerManager,
-                    m_iObjectRef, m_iVolNum, this) != 0) {
+            if (gWorldTriggerManager->PlayingTriggerInstance(m_iObjectRef, m_iVolNum, this) != 0) {
                 Reset();
                 return;
             }
@@ -276,8 +272,7 @@ void cWorldTriggerInstance::Update()
                 Reset();
                 return;
             }
-            swapResult = cWorldTriggerManager_SwapTriggerPlaying((cWorldTriggerInstance**)gWorldTriggerManager,
-                    m_eAudioTrigger);
+            swapResult = gWorldTriggerManager->SwapTriggerPlaying(m_eAudioTrigger);
             if (swapResult > 0) {
                 Reset();
                 return;
@@ -1090,12 +1085,13 @@ extern unsigned char str_empty_j[];
  * @param id  the trigger to leave out
  * @return the count
  */
-extern "C" int cWorldTriggerManager_SwapTriggerPlaying(cWorldTriggerInstance** self, int id)
+int cWorldTriggerManager::SwapTriggerPlaying(int id)
 {
     int n = 0;
     for (int i = 0; i < 40; i++) {
-        if ((*self)[i].m_bInUse == true && strcmp((&(*self)[i])->m_iSwapString, str_empty_j)) {
-            if ((&(*self)[i])->m_eAudioTrigger != id) n++;
+        if (m_aWorldTriggerInstances[i].m_bInUse == true
+            && strcmp((&m_aWorldTriggerInstances[i])->m_iSwapString, str_empty_j)) {
+            if ((&m_aWorldTriggerInstances[i])->m_eAudioTrigger != id) n++;
         }
     }
     return n;
@@ -1113,11 +1109,10 @@ INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_PlayingTri
  * @param except  the instance to ignore
  * @return true when one exists, else false
  */
-extern "C" bool cWorldTriggerManager_PlayingTriggerInstance(cWorldTriggerInstance** self, int objectRef, int volNum,
-                                                            cWorldTriggerInstance* except)
+bool cWorldTriggerManager::PlayingTriggerInstance(int objectRef, int volNum, cWorldTriggerInstance* except)
 {
     for (int i = 0; i < 40; i++) {
-        cWorldTriggerInstance* triggerInst = &(*self)[i];
+        cWorldTriggerInstance* triggerInst = &m_aWorldTriggerInstances[i];
         if (triggerInst->m_bInUse == true && triggerInst != except
             && triggerInst->m_iObjectRef == objectRef
             && triggerInst->m_iVolNum == volNum) {
@@ -1400,11 +1395,11 @@ INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_TouchAllUs
  *
  * Called by cSSXAudio_ResumeSFX.
  */
-extern "C" void cWorldTriggerManager_TouchAllUsed(cWorldTriggerInstance** self)
+void cWorldTriggerManager::TouchAllUsed()
 {
     for (int i = 0; i < 40; i++) {
-        if ((*self)[i].m_bInUse == true) {
-            (*self)[i].m_bTouch = 1;
+        if (m_aWorldTriggerInstances[i].m_bInUse == true) {
+            m_aWorldTriggerInstances[i].m_bTouch = 1;
         }
     }
 }

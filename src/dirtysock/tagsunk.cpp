@@ -11427,27 +11427,16 @@ void cUsbKeyboard::update()
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cUsbKeyboard_clearKeys);
 #ifdef SKIP_ASM
-struct sEnt8C {
-    int a;
-    int b;
-    char pad[0x84];
-};
-
-struct sEntTable {
-    sEnt8C ents[8];
-    int active;
-};
-
 /**
  * Empties one USB keyboard slot's key ring (count and read position set to 0), when the reader is enabled.
  *
  * @param idx  the keyboard slot, 0..7
  */
-extern "C" void cUsbKeyboard_clearKeys(sEntTable* self, int idx)
+void cUsbKeyboard::clearKeys(int idx)
 {
-    if (self->active != 0) {
-        self->ents[idx].b = 0;
-        self->ents[idx].a = 0;
+    if (mEnabled != 0) {
+        mSlots[idx].mRead = 0;
+        mSlots[idx].mCount = 0;
     }
 }
 #endif

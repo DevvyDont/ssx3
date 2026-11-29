@@ -183,7 +183,6 @@ INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_purge);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void operator_delete(int*);
-extern "C" void cCameraTriggerList_purge(void** self);
 
 struct sCtBox_P {
     t4Vector min;
@@ -279,7 +278,7 @@ void cCameraTriggerMan::purge()
     }
     cCameraTriggerStack_init((cCameraTriggerStack*)&CameraTriggerStack);
     CameraTriggerStack[1].init();
-    cCameraTriggerList_purge((void**)this);
+    TriggerList.purge();
     cActiveTriggerList_purge((cActiveTriggerList*)&ActiveTriggerList);
     cActiveTriggerList_purge((cActiveTriggerList*)(&ActiveTriggerList[1]));
     cCamera_resetChaseControllerSwitches();

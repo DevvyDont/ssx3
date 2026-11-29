@@ -6921,12 +6921,13 @@ int cWipeoutMotion::getWipeoutMotionState()
 INCLUDE_ASM("ai/control/handplantcontrol", cWipeoutMotion_getRiderAngVel);
 #ifdef SKIP_ASM
 /**
- * Returns the address of the wipeout motion's RiderAngVelocity vector (self + 0x30).
+ * Returns the wipeout motion's RiderAngVelocity vector (+0x30).
  *
- * @return self + 0x30, as an int (On Tour returns a const t4Vector&)
+ * @return RiderAngVelocity (On Tour returns a const t4Vector&)
  */
-extern "C" int cWipeoutMotion_getRiderAngVel(int self) {
-    return self + 0x30;
+const t4Vector& cWipeoutMotion::getRiderAngVel()
+{
+    return RiderAngVelocity;
 }
 #endif
 

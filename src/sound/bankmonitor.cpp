@@ -6691,29 +6691,18 @@ float cMusicSys::GetTimeToNextBeat()
 //100%
 INCLUDE_ASM("sound/bankmonitor", cMusicSys_PreviewSong);
 #ifdef SKIP_ASM
-class cMusicSys_PreviewSong_cObj {
-public:
-    int unk0;
-    cSongConfiguration* entries[(0x5440 - 4) / 4]; // 0x4 cMusicSys::mSongConfig (and the rest of cMusicSys)
-    // vptr at 0x5440; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void SendMusicEvent(int event);  // slot 3 (name ours): cMusicSys_SetMusicState sends a new music state and
-                                             // cSSXAudio_UpdateAirTimeVolume music events 7 / 8 through it
-};
-
 /**
- * Previews song i: calls cMusicSys's virtual slot 3 with its mPreview value when that is >= 0.
+ * Previews song i: sends its mPreview value as a music event (SendMusicEvent, slot 3) when that is >= 0.
  *
  * The message center's music list calls it on gSSXAudio + 0x118.
  *
  * @param i  the song index
  */
-extern "C" void cMusicSys_PreviewSong(cMusicSys_PreviewSong_cObj* self, int i)
+void cMusicSys::PreviewSong(int i)
 {
-    int previewValue = self->entries[i]->mPreview;
+    int previewValue = mSongConfig[i]->mPreview;
     if (previewValue >= 0) {
-        self->SendMusicEvent(previewValue);
+        SendMusicEvent(previewValue);
     }
 }
 #endif

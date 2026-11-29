@@ -78,6 +78,7 @@ struct cCameraTriggerList {
     // Methods bound to their retail symbols by asm labels.
     void init() __asm__("cCameraTriggerList_init__FP18cCameraTriggerList");
     void reset() __asm__("cCameraTriggerList_reset");
+    void purge() __asm__("cCameraTriggerList_purge");
     int* findTrigger(int key) __asm__("cCameraTriggerList_findTrigger");
     int loadFromFile(const char* name) __asm__("cCameraTriggerList_loadFromFile");
     int loadFromBuffer(void* buf) __asm__("cCameraTriggerList_loadFromBuffer");

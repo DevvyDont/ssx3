@@ -214,6 +214,7 @@ public:
     void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cWipeoutMotion_writeToReplayFrame");
     void readFromReplayFrame(cBxReplayFrame* obj) __asm__("cWipeoutMotion_readFromReplayFrame");
     int getWipeoutMotionState() __asm__("cWipeoutMotion_getWipeoutMotionState");
+    const t4Vector& getRiderAngVel() __asm__("cWipeoutMotion_getRiderAngVel");
     void gainFocus(int prev) __asm__("cWipeoutMotion_gainFocus");
     void resolveAirMotion() __asm__("cWipeoutMotion_resolveAirMotion");
     void resolveGroundMotion() __asm__("cWipeoutMotion_resolveGroundMotion");

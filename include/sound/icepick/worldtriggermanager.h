@@ -221,6 +221,10 @@ struct cWorldTriggerManager {
                        const t3Vector& pos)
         __asm__("cWorldTriggerManager_HandleTrigger");
     void Update() __asm__("cWorldTriggerManager_Update");
+    int SwapTriggerPlaying(int id) __asm__("cWorldTriggerManager_SwapTriggerPlaying");
+    bool PlayingTriggerInstance(int objectRef, int volNum, cWorldTriggerInstance* except)
+        __asm__("cWorldTriggerManager_PlayingTriggerInstance");
+    void TouchAllUsed() __asm__("cWorldTriggerManager_TouchAllUsed");
     void StopAllTriggers() __asm__("cWorldTriggerManager_StopAllTriggers");
     void StopTrigger(int id) __asm__("cWorldTriggerManager_StopTrigger");
     int HandleCollision(int inst, int id, cRider* rider, int vol) __asm__("cWorldTriggerManager_HandleCollision");

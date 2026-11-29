@@ -88,6 +88,7 @@ struct cMdfArchive {
 
     // Methods bound to their retail symbols by asm labels.
     short getNumModelParts() __asm__("cMdfArchive_getNumModelParts");
+    void purge() __asm__("cMdfArchive_purge");
     bool findModelPart(const char* name) __asm__("cMdfArchive_findModelPart");
     char* getModelPartPtr(const char* name) __asm__("cMdfArchive_getModelPartPtr");
     void* getModelPart(const char* name) __asm__("cMdfArchive_getModelPart");

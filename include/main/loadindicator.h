@@ -21,6 +21,7 @@ struct cLoadIndicator {
 
     // Methods bound to their retail symbols by asm labels.
     void render() __asm__("cLoadIndicator_render");
+    void update() __asm__("cLoadIndicator_update");
 };
 
 CHECK_OFFSET(cLoadIndicator, phase, 0x00);

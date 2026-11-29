@@ -964,10 +964,9 @@ void* cMdfArchive_cMdfArchive(void* vself)
 INCLUDE_ASM("animation/animsequencer", cMdfArchive__cMdfArchive);
 #ifdef SKIP_ASM
 void operator_delete(int* ptr);
-extern "C" void cMdfArchive_purge(void** self);
 
 /**
- * Destroys an MDF archive wrapper: releases it with cMdfArchive_purge, then frees @p self if bit 0 of @p flags is set.
+ * Destroys an MDF archive wrapper: releases it with purge(), then frees @p self if bit 0 of @p flags is set.
  *
  * Callers with a local archive pass 2 (no delete).
  *
@@ -975,7 +974,7 @@ extern "C" void cMdfArchive_purge(void** self);
  */
 extern "C" void cMdfArchive__cMdfArchive(cMdfArchive* self, int flags)
 {
-    cMdfArchive_purge((void**)self);
+    self->purge();
     if (flags & 1)
     {
         operator_delete(((int*)self));
@@ -994,16 +993,15 @@ void cMemMan_free(void* ptr);
  * The four words are the owned buffer, the archive header (+0x4), the model part table (+0x8) and the data base (+0xC).
  * Archives attached without ownership (cMdfArchive_attachConstArchive) have 0 at +0x0, so nothing is freed.
  */
-extern "C" void cMdfArchive_purge(void** self)
+void cMdfArchive::purge()
 {
-    if (self[0] != 0)
-    {
-        cMemMan_free(self[0]);
+    if (Archive != 0) {
+        cMemMan_free(Archive);
     }
-    self[0] = 0;
-    self[1] = 0;
-    self[2] = 0;
-    self[3] = 0;
+    Archive = 0;
+    ArchiveHeader = 0;
+    ModelHeaders = 0;
+    Data = 0;
 }
 #endif
 

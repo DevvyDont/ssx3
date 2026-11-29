@@ -2642,14 +2642,14 @@ extern "C" void cMultiParticle__cMultiParticle(cMultiParticle* p, int flags);
  * cMultiParticle__cMultiParticle(p, 3), and the slot is cleared. Called on a partial restart (cGame_partialRestart)
  * and before a replay frame is restored.
  */
-extern "C" void cMultiParticleMan_reset(void** self)
+void cMultiParticleMan::reset()
 {
     int i;
     for (i = 0; i < 4; i++) {
-        if (self[i] != 0) {
-            cMultiParticle__cMultiParticle((cMultiParticle*)self[i], 3);
+        if (Particles[i] != 0) {
+            cMultiParticle__cMultiParticle((cMultiParticle*)Particles[i], 3);
         }
-        self[i] = 0;
+        Particles[i] = 0;
     }
 }
 #endif
@@ -2666,12 +2666,12 @@ extern "C" void cMultiParticle_unloadSection(void* p, void* arg);
  *
  * @param sectionId  world section being unloaded
  */
-extern "C" void cMultiParticleMan_unloadSection(void** self, void* sectionId)
+void cMultiParticleMan::unloadSection(void* sectionId)
 {
     int i;
     for (i = 0; i < 4; i++) {
-        if (self[i] != 0) {
-            cMultiParticle_unloadSection(self[i], sectionId);
+        if (Particles[i] != 0) {
+            cMultiParticle_unloadSection(Particles[i], sectionId);
         }
     }
 }
@@ -2688,12 +2688,12 @@ extern "C" void cMultiParticle_update(void* p);
  * Calls cMultiParticle_update() on each non-null slot of Particles (+0x0..+0xC, 4 slots). Run every game frame by
  * cGame_update.
  */
-extern "C" void cMultiParticleMan_update(void** self)
+void cMultiParticleMan::update()
 {
     int i;
     for (i = 0; i < 4; i++) {
-        if (self[i] != 0) {
-            cMultiParticle_update(self[i]);
+        if (Particles[i] != 0) {
+            cMultiParticle_update(Particles[i]);
         }
     }
 }
@@ -2707,12 +2707,12 @@ extern "C" void cMultiParticle_render(void* p);
 /**
  * Renders each of the manager's four multi-particle slots that holds an object.
  */
-extern "C" void cMultiParticleMan_render(void** self)
+void cMultiParticleMan::render()
 {
     int i;
     for (i = 0; i < 4; i++) {
-        if (self[i] != 0) {
-            cMultiParticle_render(self[i]);
+        if (Particles[i] != 0) {
+            cMultiParticle_render(Particles[i]);
         }
     }
 }
@@ -2734,14 +2734,14 @@ extern "C" void cMultiParticle_writeToReplayFrame(void* obj, void* stream);
  *
  * @param stream  the replay frame (On Tour cBxReplayFrame* data)
  */
-extern "C" void cMultiParticleMan_writeToReplayFrame(void** self, cBxReplayFrame* stream)
+void cMultiParticleMan::writeToReplayFrame(cBxReplayFrame* stream)
 {
     int i;
     for (i = 0; i < 4; i++) {
-        int has = self[i] != 0;
+        int has = Particles[i] != 0;
         stream->write((const char*)&has, 4);
         if (has) {
-            cMultiParticle_writeToReplayFrame(self[i], stream);
+            cMultiParticle_writeToReplayFrame(Particles[i], stream);
         }
     }
 }
@@ -2756,23 +2756,24 @@ extern "C" void* cMultiParticle_cMultiParticle1(cMultiParticle* mem, cBxReplayFr
 /**
  * Restores the multi-particle systems from a replay frame.
  *
- * Deletes the current systems (cMultiParticleMan_reset), then for each of the 4 slots reads a 4-byte used flag through the
+ * Deletes the current systems (reset()), then for each of the 4 slots reads a 4-byte used flag through the
  * frame's virtual read (slot 2); a used slot gets a new cMultiParticle (0x50 bytes, "MultiParticle") built from the
  * frame by cMultiParticle_cMultiParticle1, an unused one is left null. The counterpart of cMultiParticleMan_writeToReplayFrame.
  *
  * @param stream  the replay frame to read from (On Tour data)
  */
-extern "C" void cMultiParticleMan_readFromReplayFrame(void** self, cBxReplayFrame* stream)
+void cMultiParticleMan::readFromReplayFrame(cBxReplayFrame* stream)
 {
     int i;
-    cMultiParticleMan_reset(self);
+    reset();
     for (i = 0; i < 4; i++) {
         int has;
         stream->read((char*)&has, 4);
         if (has) {
-            self[i] = ((cMultiParticle*)cMemMan_alloc(80, str_MultiParticle, 0x20000000, 0))->cMultiParticle1(stream);
+            cMultiParticle* mem = (cMultiParticle*)cMemMan_alloc(80, str_MultiParticle, 0x20000000, 0);
+            Particles[i] = mem->cMultiParticle1(stream);
         } else {
-            self[i] = 0;
+            Particles[i] = 0;
         }
     }
 }
@@ -2853,7 +2854,7 @@ static inline void read_357E80(cBxReplayFrame* stream, void* dst, int n)
  * @param stream  replay stream to read from
  * @return mem
  */
-void* cMultiParticle::cMultiParticle1(cBxReplayFrame* stream)
+cMultiParticle* cMultiParticle::cMultiParticle1(cBxReplayFrame* stream)
 {
     cMultiParticle* self = this;
     sQuad_7DD8* ab = (sQuad_7DD8*)&self->BoundBox;

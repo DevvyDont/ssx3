@@ -44,7 +44,7 @@ struct cMultiParticle {
                                     //       instance's position; replay record
 
     // Methods bound to their retail symbols by asm labels.
-    void* cMultiParticle1(cBxReplayFrame* stream) __asm__("cMultiParticle_cMultiParticle1");
+    cMultiParticle* cMultiParticle1(cBxReplayFrame* stream) __asm__("cMultiParticle_cMultiParticle1");
     void setupMultiParticle() __asm__("cMultiParticle_setupMultiParticle");
     void update() __asm__("cMultiParticle_update");
     void unloadSection(unsigned int key) __asm__("cMultiParticle_unloadSection");
@@ -77,6 +77,12 @@ struct cMultiParticleMan {
     void addParticle(int i, void* pdata, int numInst) __asm__("cMultiParticleMan_addParticle");
     void* addInst(int particleIndex, int instId) __asm__("cMultiParticleMan_addInst__FPvii");
     void* remInst(int particleIndex, int instId) __asm__("cMultiParticleMan_remInst__FPvii");
+    void reset() __asm__("cMultiParticleMan_reset");
+    void unloadSection(void* sectionId) __asm__("cMultiParticleMan_unloadSection");
+    void update() __asm__("cMultiParticleMan_update");
+    void render() __asm__("cMultiParticleMan_render");
+    void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cMultiParticleMan_writeToReplayFrame");
+    void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cMultiParticleMan_readFromReplayFrame");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cMultiParticleMan();

@@ -123,6 +123,7 @@ struct cMenuItem {
     // Methods bound to their retail symbols by asm labels.
     void setID(int itemId) __asm__("cMenuItem_setID");
     int getID() __asm__("cMenuItem_getID");
+    int getKey() __asm__("cMenuItem_getKey");
     void setArg(void* itemArg) __asm__("cMenuItem_setArg");
     void* getArg() __asm__("cMenuItem_getArg");
     cFont* getFont() __asm__("cMenuItem_getFont");
