@@ -1,5 +1,6 @@
 #ifndef LUNO_LUNOTABLE_H
 #define LUNO_LUNOTABLE_H
+#pragma interface
 
 // luno::cLunoTableEntry: one key / value slot of a Luno table's hash array (luno::cLunoTable's data holds an array of
 // Modulus + 1 of them, allocated as "TableData" with an array cookie; collisions chain through Next). Retail gives it
@@ -8,26 +9,51 @@
 //
 // Name: EA's luno::cLunoTableEntry (the July 2003 preview's linkonce sections _vt$Q24luno15cLunoTableEntry and
 // _$_Q24luno15cLunoTableEntry; d:/ssx/code/source/luno/lunotable.cpp; retail's allocation tag "cLunoTableEntry"; On
-// Tour's DWARF: class cLunoTableEntry, 0x20, {cLunoVar Index; cLunoVar Value; cLunoTableEntry* Next}). Flattened as
-// luno_cLunoTableEntry (the project's luno_cLunoTableEntry__cLunoTableEntry). Vtable luno_cLunoTableEntry_vtbl (slot 1 the dtor).
-// Local definitions it replaces: src/luno/lunovm.cpp's struct cLunoTableEntry {pad[0x1C]; cLunoVtEntry* vtable}.
+// Tour's DWARF: class cLunoTableEntry, 0x20, {cLunoVar Index; cLunoVar Value; cLunoTableEntry* Next}). A real class in
+// namespace luno (like RCMP's, movie/videodriver.h), with the project's flat name as a typedef; the vtable
+// _vt$Q24luno15cLunoTableEntry = luno_cLunoTableEntry_vtbl (slot 1 the destructor _$_Q24luno15cLunoTableEntry, in
+// luno/lunovm).
 //
-// FLAT layout. Evidence tags: [O] On Tour's DWARF; [P] the preview; [U] retail use.
+// Evidence tags: [O] On Tour's DWARF; [P] the preview; [R] retail code; [U] retail use.
 
 #include "layout.h"
+#include "bx/memman.h"
 #include "luno/lunovar.h"
 
-struct luno_cLunoTableEntry {
+void cMemMan_free(void* p);         // bx/memman (cMemMan_free__FPv)
+
+namespace luno {
+
+class cLunoTableEntry {
+public:
     luno_cLunoVar Index;                // 0x00 [O]; [U] the dtor destroys it (luno_cLunoVar__cLunoVar(self, 2))
     luno_cLunoVar Value;                // 0x0C [O]; [U] the dtor destroys it first
-    luno_cLunoTableEntry* Next;         // 0x18 [O]; [U] the dtor deletes the chain through it (its slot 1, flags 3)
-    void** mVtbl;                       // 0x1C [U] luno_cLunoTableEntry_vtbl (the dtor stores it; the table code's placement new too) [P]
+    cLunoTableEntry* Next;              // 0x18 [O]; [U] the dtor deletes the chain through it
+    //   vptr 0x1C [R] luno_cLunoTableEntry_vtbl (the ctor and dtor store it) [P]
+
+    // Inline ([R] the array news of constructTable / emptyTable / readFromReplayFrame and luno_cLunoTable_set's new
+    // inline it): a nil key and value, no chain.
+    cLunoTableEntry()
+    {
+        Index.Type = eLunoVar_Nil;
+        Index.Data.Int = 0;
+        Value.Type = eLunoVar_Nil;
+        Value.Data.Int = 0;
+        Next = 0;
+    }
+    virtual ~cLunoTableEntry();         // 1 g++'s own symbol _$_Q24luno15cLunoTableEntry (luno/lunovm)
+    // [R] a table's Entries array (delete[], array cookie 0x10 before it) is freed with cMemMan_free.
+    static void operator delete[](void* p) { cMemMan_free(p); }
 };
+
+} // namespace luno
+
+typedef luno::cLunoTableEntry luno_cLunoTableEntry;
+__asm__("_vt$Q24luno15cLunoTableEntry = luno_cLunoTableEntry_vtbl");   // g++'s name for the retail vtable
 
 CHECK_OFFSET(luno_cLunoTableEntry, Index, 0x00);
 CHECK_OFFSET(luno_cLunoTableEntry, Value, 0x0C);
 CHECK_OFFSET(luno_cLunoTableEntry, Next, 0x18);
-CHECK_OFFSET(luno_cLunoTableEntry, mVtbl, 0x1C);
 CHECK_SIZE(luno_cLunoTableEntry, 0x20);
 
 // luno::cLunoTableData: a Luno table's shared, reference-counted hash data (On Tour class cLunoTableData, 0x14:

@@ -29,13 +29,6 @@ struct cLunoTableRef {
     luno_cLunoTableData* table;
 };
 
-// The cookie g++ 2.95's new[] keeps in front of an array whose element type has a destructor (16 bytes, the
-// element count first); delete[] reads the count from it and frees from its start. A table's Entries array has one.
-struct tArrayNewCookie {
-    int count;
-    int pad[3];
-};
-
 void operator_delete(int* ptr);
 void cMemMan_free(void* ptr);
 extern "C" void luno_cLunoTable_destroyTable(cLunoTableRef* ref);
@@ -885,20 +878,7 @@ INCLUDE_ASM("luno/lunovm", luno_cLunoTableData__cLunoTableData);
  */
 extern "C" void luno_cLunoTableData__cLunoTableData(luno_cLunoTableData* self, int flags)
 {
-    luno_cLunoTableEntry* nodes = self->Entries;
-
-    if (nodes != 0) {
-        tArrayNewCookie* cookies = (tArrayNewCookie*)nodes;
-        luno_cLunoTableEntry* entry = nodes + cookies[-1].count;
-
-        while (self->Entries != entry) {
-            entry--;
-            sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)entry->mVtbl;
-            vt[1].fn(vthis(entry, vt[1]), 0);
-        }
-        tArrayNewCookie* array = (tArrayNewCookie*)self->Entries;
-        cMemMan_free(&array[-1]);
-    }
+    delete[] self->Entries;
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -978,24 +958,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
 extern char str_LunoTable[];
 extern char str_TableData[];
-extern char luno_cLunoTableEntry_vtbl[];
-
-struct cLunoNode_ct {
-    cLunoValue key;
-    cLunoValue val;
-    cLunoNode_ct* next;
-    void* vt;
-    cLunoNode_ct()
-    {
-        vt = luno_cLunoTableEntry_vtbl;
-        key.type = 0;
-        key.word0 = 0;
-        val.type = 0;
-        val.word0 = 0;
-        next = 0;
-    }
-    ~cLunoNode_ct() {}
-};
 
 extern "C" void luno_cLunoTable_constructTable_n(cLunoTableRef* ref, int n) __asm__("luno_cLunoTable_constructTable");
 /**
@@ -1015,7 +977,7 @@ extern "C" void luno_cLunoTable_constructTable_n(cLunoTableRef* ref, int n)
     newTable->RefCount = 0;
     newTable->Modulus = 0;
     ref->table = newTable;
-    *slot = (luno_cLunoTableEntry*)new (str_TableData, 0xA0000000, 0) cLunoNode_ct[n];
+    *slot = new (str_TableData, 0xA0000000, 0) luno_cLunoTableEntry[n];
     ref->table->Modulus = n - 1;
     ref->table->RefCount = 1;
 }
@@ -1066,19 +1028,9 @@ extern char luno_cLunoTableEntry_vtbl[];
  */
 extern "C" void luno_cLunoTable_emptyTable(cLunoTableRef* ref)
 {
-    if (ref->table->Entries != 0) {
-        tArrayNewCookie* cookies = (tArrayNewCookie*)ref->table->Entries;
-        luno_cLunoTableEntry* entry = ref->table->Entries + cookies[-1].count;
-        while (ref->table->Entries != entry) {
-            entry--;
-            sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)entry->mVtbl;
-            vt[1].fn(vthis(entry, vt[1]), 0);
-        }
-        tArrayNewCookie* array = (tArrayNewCookie*)ref->table->Entries;
-        cMemMan_free(&array[-1]);
-    }
+    delete[] ref->table->Entries;
     luno_cLunoTableEntry** slot = &ref->table->Entries;
-    *slot = (luno_cLunoTableEntry*)new (str_TableData, 0xA0000000, 0) cLunoNode_ct[ref->table->Modulus + 1];
+    *slot = new (str_TableData, 0xA0000000, 0) luno_cLunoTableEntry[ref->table->Modulus + 1];
 }
 #endif
 
@@ -1431,23 +1383,6 @@ extern "C" void luno_cLunoVar_readFromReplayFrame(cLunoValue* self, cBxReplayFra
 extern "C" void luno_cLunoTable_set(cLunoTableRef* self, cLunoValue* key, cLunoValue* val);
 
 
-struct cLunoNode_9A8 {
-    cLunoValue key;
-    cLunoValue val;
-    cLunoNode_9A8* next;
-    void* vt;
-    cLunoNode_9A8()
-    {
-        vt = luno_cLunoTableEntry_vtbl;
-        key.type = 0;
-        key.word0 = 0;
-        val.type = 0;
-        val.word0 = 0;
-        next = 0;
-    }
-    void operator delete[](void* p, unsigned int size);
-};
-
 /**
  * Rebuilds a Luno table from a replay frame, replacing its current contents.
  *
@@ -1460,20 +1395,10 @@ struct cLunoNode_9A8 {
  */
 extern "C" void luno_cLunoTable_readFromReplayFrame(cLunoTableRef* self, cBxReplayFrame* stream, int base)
 {
-    if (self->table->Entries != 0) {
-        tArrayNewCookie* cookies = (tArrayNewCookie*)self->table->Entries;
-        luno_cLunoTableEntry* node = self->table->Entries + cookies[-1].count;
-        while (self->table->Entries != node) {
-            node--;
-            sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)node->mVtbl;
-            vt[1].fn(vthis(node, vt[1]), 0);
-        }
-        tArrayNewCookie* array = (tArrayNewCookie*)self->table->Entries;
-        cMemMan_free(&array[-1]);
-    }
+    delete[] self->table->Entries;
     stream->read((char*)self->table, 8);
     luno_cLunoTableEntry** slot = &self->table->Entries;
-    *slot = (luno_cLunoTableEntry*)new (str_TableData, 0xA0000000, 0) cLunoNode_9A8[self->table->Modulus + 1];
+    *slot = new (str_TableData, 0xA0000000, 0) luno_cLunoTableEntry[self->table->Modulus + 1];
     int i;
     int cnt;
     cLunoValue key;
@@ -1812,32 +1737,20 @@ extern "C" cLunoValue* luno_cLunoVar_operatorPlus(cLunoValue* self, const cLunoV
 #endif
 
 //100%
-INCLUDE_ASM("luno/lunovm", luno_cLunoTableEntry__cLunoTableEntry);
+INCLUDE_ASM("luno/lunovm", _$_Q24luno15cLunoTableEntry);
 #ifdef SKIP_ASM
-extern char luno_cLunoTableEntry_vtbl[];
-
 /**
  * Destroys a Luno table entry: its chained successor, its value and its key.
  *
- * Restores the entry vtable luno_cLunoTableEntry_vtbl (+0x1C), destroys the next entry in the chain (+0x18) through its virtual
- * destructor with flags 3 (so a whole chain is freed recursively), runs luno_cLunoVar__cLunoVar on the value (+0xC) and
- * the key (+0x0) with flags 2, and frees the entry when bit 0 of @p flags is set. Slot 1 of luno_cLunoTableEntry_vtbl.
- *
- * @param flags  destructor flags; bit 0 frees the entry
+ * Deletes the next entry in the chain (its virtual destructor, so a whole chain is freed recursively), then runs
+ * luno_cLunoVar__cLunoVar on the value and the key with flags 2 (cLunoVar declares no destructor here). Slot 1 of
+ * luno_cLunoTableEntry_vtbl.
  */
-extern "C" void luno_cLunoTableEntry__cLunoTableEntry(luno_cLunoTableEntry* self, int flags)
+luno::cLunoTableEntry::~cLunoTableEntry()
 {
-    self->mVtbl = (void**)luno_cLunoTableEntry_vtbl;
-    luno_cLunoTableEntry* obj = self->Next;
-    if (((void*)obj) != 0) {
-        sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)obj->mVtbl;
-        vt[1].fn(vthis(obj, vt[1]), 3);
-    }
-    luno_cLunoVar__cLunoVar((cLunoValue*)(&self->Value), 2);
-    luno_cLunoVar__cLunoVar((cLunoValue*)self, 2);
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
+    delete Next;
+    luno_cLunoVar__cLunoVar((cLunoValue*)&Value, 2);
+    luno_cLunoVar__cLunoVar((cLunoValue*)&Index, 2);
 }
 #endif
 
