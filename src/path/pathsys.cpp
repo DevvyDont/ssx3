@@ -16,14 +16,8 @@ void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __a
 extern "C" void pathREAD_tInt32(void* dst, void* src);
 extern "C" int cPath_initPath(void* path, char* data);
 extern char str_TrackPaths[];
-extern void* cTrackPath_vtbl[];
 
 inline void* operator new[](unsigned int, void* p) { return p; }
-
-// cTrackPath with the constructor the original inlines into the array new (it only installs the vtable).
-struct cTrackPathCtor : public cTrackPath {
-    cTrackPathCtor() { mVtbl = cTrackPath_vtbl; }
-};
 
 
 /**
@@ -41,9 +35,9 @@ int cPathSys::loadTrackPaths(char* data)
     pathREAD_tInt32(&count, data);
     data += 4;
     NumTrackPaths = count;
-    *slot = new (operator_new_tag(count * sizeof(cTrackPathCtor), str_TrackPaths, 0, 0)) cTrackPathCtor[count];
+    *slot = new (operator_new_tag(count * sizeof(cTrackPath), str_TrackPaths, 0, 0)) cTrackPath[count];
     for (int i = 0; i < NumTrackPaths; i++) {
-        data += cPath_initPath(&TrackPaths[i], data);
+        data += TrackPaths[i].initPath(data);
     }
     return data - start;
 }
@@ -55,16 +49,7 @@ INCLUDE_ASM("path/pathsys", cPathSys_loadAIPaths);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" void pathREAD_tInt32(void* dst, void* src);
-extern "C" int cPath_initPath(void* path, char* data);
 extern char str_AIPaths[];
-extern void* cAIPath_vtbl[];
-
-// cAIPath with the constructor the original inlines into the array new (it only installs the vtable).
-struct cAIPathCtor : public cAIPath {
-    cAIPathCtor() { mVtbl = cAIPath_vtbl; }
-    void* operator new[](unsigned int, void* p) { return p; }
-};
-
 
 /**
  * Loads the AI paths ("AIPaths") from the level's path data.
@@ -80,9 +65,9 @@ int cPathSys::loadAIPaths(char* data)
     pathREAD_tInt32(&count, data);
     data += 4;
     NumAIPaths = count;
-    *slot = new (operator_new_tag(count * sizeof(cAIPathCtor), str_AIPaths, 0, 0)) cAIPathCtor[count];
+    *slot = new (operator_new_tag(count * sizeof(cAIPath), str_AIPaths, 0, 0)) cAIPath[count];
     for (int i = 0; i < NumAIPaths; i++) {
-        data += cPath_initPath(&AIPaths[i], data);
+        data += AIPaths[i].initPath(data);
     }
     return data - start;
 }

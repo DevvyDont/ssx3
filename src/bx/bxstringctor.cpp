@@ -1711,16 +1711,12 @@ INCLUDE_ASM("bx/bxstringctor", cAIPath_populateDataWithDefaults__FPv);
  * Gives an AI path its default attributes before the path file's data is read.
  *
  * Path attributes (+0x38) = 0x2E and the reset-path flag (+0x3C) = 1 (On Tour PathAttributes, IsResetPath);
- * cAIPath_populateData overwrites them from the file. The C returns the 0x2E it stores.
- *
- * @return 0x2E (the C's view; On Tour returns nothing)
+ * cAIPath_populateData overwrites them from the file.
  */
-int cAIPath::populateDataWithDefaults()
+void cAIPath::populateDataWithDefaults()
 {
-    int pathAttributes = 46;
-    PathAttributes = pathAttributes;
+    PathAttributes = 46;
     IsResetPath = 1;
-    return pathAttributes;
 }
 #endif
 
@@ -1733,18 +1729,18 @@ extern "C" void pathREAD_tInt32(void* p);
  * Reads one attribute of an AI path from the path file's data.
  *
  * Id kFieldPathAttributes reads the path attributes (+0x38) and kFieldIsResetPath the reset-path flag (+0x3C) with
- * pathREAD_tInt32
- * (pathREAD_tInt32); other ids are ignored. The C prototype of pathREAD_tInt32 leaves out the source pointer, which still
- * reaches it in $a1 from @p data.
+ * pathREAD_tInt32; other ids are ignored. The C prototype of pathREAD_tInt32 leaves out the source pointer, which
+ * still reaches it in $a1 from @p src.
  *
- * @param data  the field's data in the path file (On Tour p)
- * @param id  the field id (eDataField)
+ * @param src  the field's data in the path file (On Tour p)
+ * @param fieldId  the field id (eDataField)
+ * @param size  the field's size in bytes (unused)
  */
-void cAIPath::populateData(int data, int id)
+void cAIPath::populateData(char* src, int fieldId, int size)
 {
-    if (id == kFieldPathAttributes) {
+    if (fieldId == kFieldPathAttributes) {
         pathREAD_tInt32(&PathAttributes);
-    } else if (id == kFieldIsResetPath) {
+    } else if (fieldId == kFieldIsResetPath) {
         pathREAD_tInt32(&IsResetPath);
     }
 }
@@ -1848,10 +1844,11 @@ INCLUDE_ASM("bx/bxstringctor", cTrackPath_populateData);
  * Only field id 0 is used: pathREAD_float (On Tour pathREAD_float) reads the base distance left (+0x38). As in
  * cAIPath_populateData, the source pointer reaches the reader in $a1 though the C prototype leaves it out.
  *
- * @param data  the field's data in the path file (On Tour p)
+ * @param src  the field's data in the path file (On Tour p)
  * @param fieldId  the field id; only 0 is read
+ * @param size  the field's size in bytes (unused)
  */
-void cTrackPath::populateData(int data, int fieldId)
+void cTrackPath::populateData(char* src, int fieldId, int size)
 {
     if (fieldId == 0) {
         pathREAD_float(&BaseDistanceLeft);
@@ -1862,15 +1859,11 @@ void cTrackPath::populateData(int data, int fieldId)
 //100%
 INCLUDE_ASM("bx/bxstringctor", cTrackPath_getEventsInRange);
 #ifdef SKIP_ASM
-
-
-extern "C" int cPath_getEventsInRange(cTrackPath* self, tPathEventNode* out, int maxOut, float lo, float hi);
-
 /**
  * Collects the track path's events between two distances from the finish.
  *
- * Calls cPath_getEventsInRange (cPath::getEventsInRange) with base - @p ldist and base - @p hdist, where base is the path's distance
- * left at its start (+0x38).
+ * Calls cPath::getEventsInRange with base - @p ldist and base - @p hdist, where base is the path's distance left at
+ * its start (+0x38).
  *
  * @param out  receives the events (On Tour events)
  * @param maxOut  the most events to return (On Tour maxEvents)
@@ -1881,21 +1874,18 @@ extern "C" int cPath_getEventsInRange(cTrackPath* self, tPathEventNode* out, int
 int cTrackPath::getEventsInRange(tPathEventNode* out, int maxOut, float ldist, float hdist)
 {
     float base = BaseDistanceLeft;
-    return cPath_getEventsInRange((this), out, maxOut, base - ldist, base - hdist);
+    return cPath::getEventsInRange(out, maxOut, base - ldist, base - hdist);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", cTrackPath_isForkInPath);
 #ifdef SKIP_ASM
-extern "C" float cPath_getLength(cPath* self);
-extern "C" bool cPath_isForkInPath(cTrackPath* self, float lo, float hi);
-
 /**
  * Tells whether the track path forks between two distances from the finish.
  *
- * Low = base (+0x38) - @p ldist, or 0 when @p ldist is negative; high = base - @p hdist, or cPath_getLength (the path length) when @p
- * b is negative; then cPath_isForkInPath (cPath::isForkInPath).
+ * Low = base (+0x38) - @p ldist, or 0 when @p ldist is negative; high = base - @p hdist, or getLength (the path length)
+ * when @p hdist is negative; then cPath::isForkInPath.
  *
  * @param ldist  the first distance from the finish; negative for the path start (On Tour ldist)
  * @param hdist  the second distance from the finish; negative for the path end (On Tour hdist)
@@ -1910,10 +1900,10 @@ bool cTrackPath::isForkInPath(float ldist, float hdist)
     else
         lo = 0.0f;
     if (hdist < 0.0f)
-        hi = ((cPath*)this)->getLength();
+        hi = getLength();
     else
         hi = BaseDistanceLeft - hdist;
-    return cPath_isForkInPath((this), lo, hi);
+    return cPath::isForkInPath(lo, hi);
 }
 #endif
 
@@ -1956,10 +1946,10 @@ extern "C" void cPath_populateEvent(cPath* self, char* src, int* dst);
 /**
  * Initialises a path from its serialized data and returns how many bytes it read.
  *
- * Calls the path's virtual slot 3 (defaults), then for each of the data's chunks passes (data, id, size) to virtual
- * slot 4 and skips the chunk. Then reads the node count (+0x8) and event count (+0x0), the start point (+0xC) and the
- * bounds (+0x1C, +0x28) with pathREAD_t3Vector, and converts the 16-byte nodes (+0x18, cPath_populateNode) and events (+0x4,
- * cPath_populateEvent) in place in the data.
+ * Calls the virtual populateDataWithDefaults, then for each of the data's chunks passes (data, id, size) to the virtual
+ * populateData and skips the chunk. Then reads the node count (+0x8) and event count (+0x0), the start point (+0xC) and
+ * the bounds (+0x1C, +0x28) with pathREAD_t3Vector, and converts the 16-byte nodes (+0x18, cPath_populateNode) and
+ * events (+0x4, cPath_populateEvent) in place in the data.
  *
  * The path-system loaders (cPathSys_loadTrackPaths, cPathSys_loadAIPaths) call it for each path.
  *
@@ -1973,8 +1963,7 @@ int cPath::initPath(char* src)
     int chunkId;
     int itemSize;
     int itemCount;
-    sVEntry<void(void*)>* vt0 = (sVEntry<void(void*)>*)((void*)mVtbl);
-    vt0[3].fn(vthis(this, vt0[3]));
+    populateDataWithDefaults();
     pathREAD_tInt32_A180(&n, src);
     src += 4;
     for (int i = 0; i < n; i++)
@@ -1983,8 +1972,7 @@ int cPath::initPath(char* src)
         src += 4;
         pathREAD_tInt32_A180(&itemSize, src);
         src += 4;
-        sVEntry<void(void*, char*, int, int)>* vt1 = (sVEntry<void(void*, char*, int, int)>*)((void*)mVtbl);
-        vt1[4].fn(vthis(this, vt1[4]), src, chunkId, itemSize);
+        populateData(src, chunkId, itemSize);
         src += itemSize;
     }
     pathREAD_tInt32_A180(&itemCount, src);
@@ -2575,7 +2563,7 @@ INCLUDE_ASM("bx/bxstringctor", cPath_getEventsInRange);
  * @param hi  the end of the stretch (On Tour h)
  * @return the number of events written
  */
-extern "C" int cPath_getEventsInRange(cTrackPath* self, tPathEventNode* out, int maxOut, float lo, float hi)
+int cPath::getEventsInRange(tPathEventNode* out, int maxOut, float lo, float hi)
 {
     int n;
     int i;
@@ -2583,9 +2571,9 @@ extern "C" int cPath_getEventsInRange(cTrackPath* self, tPathEventNode* out, int
         return 0;
     }
     n = 0;
-    for (i = 0; i < self->NumEvents; i++) {
-        if (!(hi < self->Events[i].ParamStart) && !(self->Events[i].ParamEnd < lo)) {
-            *out++ = self->Events[i];
+    for (i = 0; i < NumEvents; i++) {
+        if (!(hi < Events[i].ParamStart) && !(Events[i].ParamEnd < lo)) {
+            *out++ = Events[i];
             n++;
             if (n == maxOut) {
                 goto done;
@@ -2731,12 +2719,12 @@ INCLUDE_ASM("bx/bxstringctor", cPath_isForkInPath);
  * @param hi  the end of the stretch (On Tour h)
  * @return true when a fork is found
  */
-extern "C" bool cPath_isForkInPath(cTrackPath* self, float lo, float hi)
+bool cPath::isForkInPath(float lo, float hi)
 {
     int i;
-    for (i = 0; i < self->NumEvents; i++) {
-        if (!(hi < self->Events[i].ParamStart) && !(self->Events[i].ParamEnd < lo)) {
-            if (self->Events[i].Type == PE_Fork || self->Events[i].Type == PE_UserFork) {
+    for (i = 0; i < NumEvents; i++) {
+        if (!(hi < Events[i].ParamStart) && !(Events[i].ParamEnd < lo)) {
+            if (Events[i].Type == PE_Fork || Events[i].Type == PE_UserFork) {
                 return true;
             }
         }

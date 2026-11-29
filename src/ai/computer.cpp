@@ -3409,9 +3409,7 @@ void cRider::updateTrackPath()
         else
         {
             cTrackPath* trackPath = TrackPath;
-            sVEntry<int(void*, float, float)>* vtable = (sVEntry<int(void*, float, float)>*)trackPath->mVtbl;
-            sVEntry<int(void*, float, float)>* ve = &vtable[2];
-            if (ve->fn(vthis(trackPath, *ve), MinDistanceLeft, mDistToFinish))
+            if (trackPath->isForkInPath(MinDistanceLeft, mDistToFinish))
                 this->checkTrackPathSwitch(0);
         }
         if ((void*)TrackPath != old)
@@ -3569,9 +3567,7 @@ void cRider::updateAIPath()
         else
         {
             cAIPath* aiPath = AIPath;
-            sVEntry<int(void*, float, float)>* vtable = (sVEntry<int(void*, float, float)>*)aiPath->mVtbl;
-            sVEntry<int(void*, float, float)>* ve = &vtable[2];
-            if (ve->fn(vthis(aiPath, *ve), PrevPathParam, PathParam))
+            if (aiPath->isForkInPath(PrevPathParam, PathParam))
                 checkAIPathSwitch(0);
         }
     }
@@ -4047,13 +4043,15 @@ extern "C" void cRider_checkTrackPathEvents(cRider* vself, float* pathDistXY, fl
                 cRider_flagEventPathCheckpoint(self, (int*)cp);
         }
         cTrackPath* curTrack = self->TrackPath;
-        sVEntry<int(void*, float, float, void*, int)>* vt = (sVEntry<int (void*, float, float, void*, int)>*)curTrack->mVtbl;
+        sVEntry<int(void*, float, float, void*, int)>* vt =
+            (sVEntry<int (void*, float, float, void*, int)>*)VPTR_OF(cPath, curTrack);
         self->NumPathEventsCur = vt[1].fn(vthis(curTrack, vt[1]), self->MinDistanceLeft, self->mDistToFinish, (char*)&self->PathEventsCur[0], 0xC);
         self->MinDistanceLeft = self->mDistToFinish;
     }
     else
     {
-        sVEntry<int(void*, float, float, void*, int)>* vt = (sVEntry<int(void*, float, float, void*, int)>*)track->mVtbl;
+        sVEntry<int(void*, float, float, void*, int)>* vt =
+            (sVEntry<int(void*, float, float, void*, int)>*)VPTR_OF(cPath, track);
         self->NumPathEventsCur = vt[1].fn(vthis(track, vt[1]), cur, cur, (char*)&self->PathEventsCur[0], 0xC);
     }
 }

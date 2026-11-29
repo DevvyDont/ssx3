@@ -7153,7 +7153,7 @@ extern "C" t4Vector cPath_getPathPos(cAIPath*, int, float);
 /**
  * Looks for a jump event on the rider's path just ahead and returns its settings and end points.
  *
- * Queries the rider's AIPath (cPath_getEventsInRange, vtable slot 1) for events from its PrevPathParam to 300 past its
+ * Queries the rider's AIPath (getEventsInRange, vtable slot 1) for events from its PrevPathParam to 300 past its
  * PathParam and takes the first of type PE_Jump. Its flag word gives the approach speed (bits 4 up, km/h, returned in
  * cm/s) and the pipe, rail, spin and flip bits (3 down to 0); mStartJumpPos and mEndJumpPos are set from the event's
  * two path distances. The outputs are untouched when there is no event.
@@ -7171,9 +7171,7 @@ bool cComputer::checkForJumpEvent(float* approachSpeed, int* below, int* toPipe,
     tPathEventNode buf[12];
     cRider* rider = this;
     cAIPath* trk = rider->AIPath;
-    sVEntry<int(void*, tPathEventNode*, int, float, float)>* vt =
-        (sVEntry<int(void*, tPathEventNode*, int, float, float)>*)trk->mVtbl;
-    int n = vt[1].fn(vthis(trk, vt[1]), buf, 12, rider->PrevPathParam, rider->PathParam + 300.0f); // getEventsInRange
+    int n = trk->getEventsInRange(buf, 12, rider->PrevPathParam, rider->PathParam + 300.0f);
     for (int i = 0; i < n; i++) {
         if (buf[i].Type == PE_Jump) {
             int fl = buf[i].Arg;
@@ -7195,11 +7193,10 @@ bool cComputer::checkForJumpEvent(float* approachSpeed, int* below, int* toPipe,
 //100%
 INCLUDE_ASM("seg/seg_1218", cComputer_checkForSpeedZone);
 #ifdef SKIP_ASM
-struct sHit_BB18 { int type; int val; float lim; int d; };
 /**
  * Looks for a speed marker on the computer rider's path just ahead.
  *
- * Asks the rider's AIPath (cPath_getEventsInRange, vtable slot 1) for up to 12 markers between the rider's
+ * Asks the rider's AIPath (getEventsInRange, vtable slot 1) for up to 12 markers between the rider's
  * PrevPathParam and PathParam plus 600. For the first marker of type PE_SpeedZone it stores the marker's value times
  * 27.77778 in @p out and in @p ok whether the marker's limit is at most PathParam, and returns true.
  *
@@ -7209,16 +7206,14 @@ struct sHit_BB18 { int type; int val; float lim; int d; };
  */
 bool cComputer::checkForSpeedZone(float* out, int* ok)
 {
-    sHit_BB18 buf[12];
+    tPathEventNode buf[12];
     cRider* rider = this;
     cAIPath* track = rider->AIPath;
-    sVEntry<int(void*, sHit_BB18*, int, float, float)>* vt =
-        (sVEntry<int(void*, sHit_BB18*, int, float, float)>*)track->mVtbl;
-    int n = vt[1].fn(vthis(track, vt[1]), buf, 12, rider->PrevPathParam, rider->PathParam + 600.0f);
+    int n = track->getEventsInRange(buf, 12, rider->PrevPathParam, rider->PathParam + 600.0f);
     for (int i = 0; i < n; i++) {
-        if (buf[i].type == PE_SpeedZone) {
-            *out = (float)buf[i].val * 27.777780532836914f;
-            *ok = buf[i].lim <= PathParam;
+        if (buf[i].Type == PE_SpeedZone) {
+            *out = (float)buf[i].Arg * 27.777780532836914f;
+            *ok = buf[i].ParamStart <= PathParam;
             return true;
         }
     }
@@ -7229,11 +7224,10 @@ bool cComputer::checkForSpeedZone(float* out, int* ok)
 //100%
 INCLUDE_ASM("seg/seg_1218", cComputer_checkForBoardPress);
 #ifdef SKIP_ASM
-struct sHit_BBF8 { int type; int val; int d[2]; };
 /**
  * Looks for a board-press marker on the computer rider's path just ahead.
  *
- * Asks the rider's AIPath (cPath_getEventsInRange) for up to 12 markers between PrevPathParam and PathParam plus 50.
+ * Asks the rider's AIPath (getEventsInRange) for up to 12 markers between PrevPathParam and PathParam plus 50.
  * For the first marker of type PE_BoardPress it stores in @p out whether its value is positive and returns true; @p out
  * is 0 otherwise.
  *
@@ -7242,16 +7236,14 @@ struct sHit_BBF8 { int type; int val; int d[2]; };
  */
 bool cComputer::checkForBoardPress(int* out)
 {
-    sHit_BBF8 buf[12];
+    tPathEventNode buf[12];
     cRider* rider = this;
     cAIPath* track = rider->AIPath;
-    sVEntry<int(void*, sHit_BBF8*, int, float, float)>* vt =
-        (sVEntry<int(void*, sHit_BBF8*, int, float, float)>*)track->mVtbl;
-    int n = vt[1].fn(vthis(track, vt[1]), buf, 12, rider->PrevPathParam, rider->PathParam + 50.0f);
+    int n = track->getEventsInRange(buf, 12, rider->PrevPathParam, rider->PathParam + 50.0f);
     *out = 0;
     for (int i = 0; i < n; i++) {
-        if (buf[i].type == PE_BoardPress) {
-            *out = buf[i].val > 0;
+        if (buf[i].Type == PE_BoardPress) {
+            *out = buf[i].Arg > 0;
             return true;
         }
     }
@@ -7262,25 +7254,22 @@ bool cComputer::checkForBoardPress(int* out)
 //100%
 INCLUDE_ASM("seg/seg_1218", cComputer_checkForRail);
 #ifdef SKIP_ASM
-struct sHit_BC98 { int type; int d[3]; };
 /**
  * Tells whether the computer rider's path has a marker of type PE_Railslide at its current position.
  *
- * Asks the rider's AIPath (cPath_getEventsInRange) for up to 12 markers between PrevPathParam and PathParam. Nothing
+ * Asks the rider's AIPath (getEventsInRange) for up to 12 markers between PrevPathParam and PathParam. Nothing
  * in the build references it.
  *
  * @return true when such a marker was found, else false
  */
 bool cComputer::checkForRail()
 {
-    sHit_BC98 buf[12];
+    tPathEventNode buf[12];
     cRider* rider = this;
     cAIPath* track = rider->AIPath;
-    sVEntry<int(void*, sHit_BC98*, int, float, float)>* vt =
-        (sVEntry<int(void*, sHit_BC98*, int, float, float)>*)track->mVtbl;
-    int n = vt[1].fn(vthis(track, vt[1]), buf, 12, rider->PrevPathParam, rider->PathParam);
+    int n = track->getEventsInRange(buf, 12, rider->PrevPathParam, rider->PathParam);
     for (int i = 0; i < n; i++) {
-        if (buf[i].type == PE_Railslide) return true;
+        if (buf[i].Type == PE_Railslide) return true;
     }
     return false;
 }

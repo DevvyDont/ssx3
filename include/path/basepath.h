@@ -1,5 +1,6 @@
 #ifndef PATH_BASEPATH_H
 #define PATH_BASEPATH_H
+#pragma interface
 
 // cPath: one path of the path file: a polyline of nodes from Start (each tPathNode: a direction and a length, 0x10),
 // the events along it (tPathEventNode: type, args, start / end distance; speed limits, forks, ...) and its bounding box.
@@ -8,16 +9,17 @@
 // d:/ssx/code/source/path/basepath.cpp / basepath.h (preview asserts; the path sources are basepath, aipath, trackpath
 // and pathsys, and basepath.h holds the inline event asserts "(speedtype > -1) && (speedtype < 8)"); the methods are
 // in the retail units bx/bxstringctor (0x0026A180..0x0026AD70) and path/pathsys (0x0026C3D0..0x0026C420).
-// Vtable: cPath's own vt_004814A8 (unnamed in symbol_addrs; 4 slots: getEventsInRange, isForkInPath,
-// populateDataWithDefaults = func_0026C410__FPv, populateData = func_0026C418__FPv; no destructor slot); cTrackPath
-// cTrackPath_vtbl and cAIPath cAIPath_vtbl override some. No out-of-line ctor: the array new inlines it.
+// Vtable: cPath's own table at 0x004814A8 (no symbol: it lies inside cAIPath_vtbl's dlabel, so no `_vt$5cPath` equate
+// binds it; no code stores it: the inline ctor's store is dead under the derived ones; 4 slots: getEventsInRange,
+// isForkInPath, populateDataWithDefaults = func_0026C410__FPv, populateData = func_0026C418__FPv; no destructor
+// slot); cTrackPath cTrackPath_vtbl and cAIPath cAIPath_vtbl override some. No out-of-line ctor: the array new
+// inlines it.
 // Size 0x38: [R] the vptr is at 0x34 (initPath calls slots 3 / 4 through lw 0x34; the inlined array ctors store the
-// derived vtables at +0x34) and the derived classes' own members start at 0x38 (sPathB310::field_0x38,
-// sPathB410::field_0x38 / 0x3C in path/pathsys.cpp: cTrackPath 0x3C, cAIPath 0x40); [O] On Tour's cPath is 0x38 (data
-// up to MaxBound 0x28..0x34, then the vptr).
+// derived vtables at +0x34) and the derived classes' own members start at 0x38 (cTrackPath 0x3C, cAIPath 0x40);
+// [O] On Tour's cPath is 0x38 (data up to MaxBound 0x28..0x34, then the vptr).
 // Base classes: none. cPath declares the first virtuals, so its vptr follows its data (g++ 2.95).
 //
-// A FLAT layout, like main/game.h: every field at its retail offset, no C++ inheritance or virtuals. Evidence tags:
+// A real C++ class (`#pragma interface`; cTrackPath and cAIPath derive from it). Evidence tags:
 //   [R] the inlined array ctors in cPathSys_loadTrackPaths / _loadAIPaths;
 //   [P] the preview's getNumEvents__5cPath (lw 0x0) and getAllEvents__5cPath (lw 0x4); tools/layout_xlate.py: preview
 //       == retail at 0x0 / 0x4;
@@ -33,7 +35,8 @@
 struct tPathEventNode;
 struct tPathNode;
 
-struct cPath {
+class cPath {
+public:
     int NumEvents;                  // 0x000 [O]; [P] getNumEvents (lw 0x0); [U] initPath stores it; findEvent /
                                     //       findEvent1 / getEventsInRange / isForkInPath loop to it
     tPathEventNode* Events;         // 0x004 [O]; [P] getAllEvents (lw 0x4); [U] initPath points it into the path data;
@@ -48,9 +51,16 @@ struct cPath {
                                     //       isPathInBox read it
     float MaxBound[3];              // 0x028 [O] t3Vector; [U] initPath fills it (&MaxBound); getProximity /
                                     //       isPathInBox read it
-    void** mVtbl;                   // 0x034 [R] vt_004814A8 (cPath), cTrackPath_vtbl (cTrackPath), cAIPath_vtbl (cAIPath) from
-                                    //       the inlined ctors; [U] initPath calls populateDataWithDefaults /
-                                    //       populateData through it (lw 0x34)
+    // 0x034: the vptr. [R] cTrackPath_vtbl / cAIPath_vtbl from the inlined array ctors; [U] initPath calls
+    // populateDataWithDefaults / populateData through it (lw 0x34). Slots [R] (cPath's table), names [O]:
+    virtual int getEventsInRange(tPathEventNode* out, int maxOut, float ldist, float hdist)
+        __asm__("cPath_getEventsInRange");                                    // 1
+    virtual bool isForkInPath(float ldist, float hdist) __asm__("cPath_isForkInPath");   // 2
+    // 3 / 4: empty inline defaults (retail's out-of-line copies func_0026C410__FPv / func_0026C418__FPv in path/pathsys
+    // stay C functions). populateData gets the chunk data, its id and its size from initPath.
+    virtual void populateDataWithDefaults() {}                                // 3
+    virtual void populateData(char* src, int fieldId, int size) {}           // 4
+    cPath() {}                      // inline ([R] the array news inline it)
 
     // Methods bound to their retail symbols by asm labels.
     int initPath(char* src) __asm__("cPath_initPath");
@@ -72,7 +82,6 @@ CHECK_OFFSET(cPath, Start, 0x00C);
 CHECK_OFFSET(cPath, Nodes, 0x018);
 CHECK_OFFSET(cPath, MinBound, 0x01C);
 CHECK_OFFSET(cPath, MaxBound, 0x028);
-CHECK_OFFSET(cPath, mVtbl, 0x034);
 CHECK_SIZE(cPath, 0x38);
 
 // ---- The path records (views group D) ----
