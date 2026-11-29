@@ -9,6 +9,7 @@
 #include "world/worldcache.h"
 #include "ai/player.h"
 #include "replay/replay.h"
+#include "replay/playbackman.h"
 #include "visualfx/fog.h"
 #include "visualfx/lensfx.h"
 #include "wscript/wscriptman.h"
@@ -608,11 +609,9 @@ extern "C" void cBucketMan_purge(void* mgr);
 extern "C" void _$_11cCrowdMan2d(void* p, int flags);
 extern "C" void _$_11cCrowdMan3d(void* p, int flags);
 extern "C" void _$_17cMultiParticleMan(void* p, int flags);
-extern "C" void cPlaybackMan__cPlaybackMan(void* p, int flags);
 extern "C" void _$_12cInstanceMan(void* p, int flags);
 extern "C" void cRenderStateMan_purge(void);
 extern "C" void cGameViewMan__cGameViewMan(void* p, int flags);
-extern "C" void cReplay__cReplay(void* p, int flags);
 extern "C" void _$_11cSectionMan(void* p, int flags);
 extern "C" void cFXLoader__cFXLoader(void* p, int flags);
 extern "C" void _$_14cWorldLightMan(void* p, int flags);
@@ -745,13 +744,13 @@ void cGame::purge()
     delete CrowdMan2d;
     delete CrowdMan3d;
     delete MultiParticleMan;
-    if (PlaybackMan != 0) cPlaybackMan__cPlaybackMan(PlaybackMan, 3);
+    delete PlaybackMan;
     delete InstanceMan;
     cCameraTriggerMan_purge(((char*)&gCamTriggerMan));
     cRenderStateMan_purge();
     if (ViewMan != 0) cGameViewMan__cGameViewMan(ViewMan, 3);
     delete AI;
-    if (Replay != 0) cReplay__cReplay(Replay, 3);
+    delete Replay;
     VDelete_FA98((char*)StreamPause, 0x0, 8);
     delete SectionMan;
     if (FXLoader != 0) cFXLoader__cFXLoader(FXLoader, 3);

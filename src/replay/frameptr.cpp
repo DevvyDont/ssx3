@@ -571,26 +571,19 @@ extern "C" void cReplay_setupGameCamerasOnExitInstantReplay()
 //100%
 INCLUDE_ASM("replay/frameptr", __7cReplay);
 #ifdef SKIP_ASM
-extern "C" void* cReplayFrame_cReplayFrame(void* self);
-void* cReplayFrameList_cReplayFrameList(void* self);
 extern "C" void* cReplayHighlight_reset(void* self);
 void cReplay_setReplayState(void* self, int state);
 
 /**
  * Constructs the replay manager.
  *
- * Constructs the 16 frames (cReplayFrame_cReplayFrame, cReplayFrame), FrameList and FreeFrameList (cReplayFrameList_cReplayFrameList) and the two
- * Highlight records (cReplayHighlight_reset), sets the state to 15 (kReplayInit) and clears both InputCache pointers.
+ * The members are built first: the 16 frames (Frames, cReplayFrame's constructor), FrameList and FreeFrameList
+ * (cReplayFrameList's). Then the body resets the two Highlight records (cReplayHighlight_reset), sets the state to
+ * 15 (kReplayInit) and clears both InputCache pointers.
  */
 cReplay::cReplay()
 {
-    cReplayFrame* frame = Frames;
-    for (int i = 15; i != -1; i--, frame++) {
-        cReplayFrame_cReplayFrame(frame);
-    }
     cReplayHighlight* highlight = Highlight;
-    cReplayFrameList_cReplayFrameList(&FrameList);
-    cReplayFrameList_cReplayFrameList(&FreeFrameList);
     for (int i = 1; i != -1; i--, highlight++) {
         cReplayHighlight_reset(highlight);
     }
@@ -602,59 +595,28 @@ cReplay::cReplay()
 #endif
 
 //100%
-INCLUDE_ASM("replay/frameptr", cReplay__cReplay);
+INCLUDE_ASM("replay/frameptr", _$_7cReplay);
 #ifdef SKIP_ASM
-struct sFpOwner26F428;
-struct cReplayFramePtr_F980;
-extern "C" void cReplay_purge(cReplay* self);
-extern "C" void cReplay_stopReplay(cReplay* self);
-void cReplay_frameSync(void* self);
-void operator_delete(int* ptr);
-
-
-
-
 /**
- * Destroys the replay system: stops any playback, purges it, destroys its frames and frees it if asked.
+ * Destroys the replay system: stops any playback, purges it, then destroys its members.
  *
- * Calls cReplay_stopReplay when State is 1..9, then cReplay_frameSync (cReplay_frameSync__FPv) and cReplay_purge. Highlight[2]
- * (+0x494, 0xB4 each) have trivial destructors; Frames[16] (+0x2C, 0x38 each) are destroyed last to first through their
- * vtable slot 7 (the cReplayFrame destructor) with flags 0. Then operator_delete on @p flags bit 0 (cGame_purge passes
- * 3).
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * Calls stopReplay when State is 1..9, then frameSync (cReplay_frameSync__FPv) and purge. The members go after the
+ * body: Highlight[2] (+0x494, 0xB4 each; empty destructors, an empty loop), then Frames[16] (+0x2C, 0x38 each) last
+ * to first through their virtual destructor (slot 7, flags 0). cGame_purge's delete then frees the manager.
  */
-extern "C" void cReplay__cReplay(cReplay* self, int flags)
+cReplay::~cReplay()
 {
     int ok = 0;
-    int state = self->State;
+    int state = State;
     if (state != 0) {
         ok = state;
         ok = ok < 10;
     }
     if (ok) {
-        self->stopReplay();
+        stopReplay();
     }
-    self->frameSync();
-    self->purge();
-    if (self->Highlight != 0) {
-        cReplayHighlight* element = self->Highlight + 2;
-        while (self->Highlight != element) {
-            element--;
-            element->~cReplayHighlight();
-        }
-    }
-    if (self->Frames != 0) {
-        cReplayFrame* element = self->Frames + 16;
-        while (self->Frames != element) {
-            element--;
-            sVEntry<void(void*, int)>* vt = ((sVEntry<void (void*, int)>*)element->mVtbl);
-            vt[7].fn(vthis(element, vt[7]), 0);
-        }
-    }
-    if (flags & 1) {
-        operator_delete(((int*)self));
-    }
+    frameSync();
+    purge();
 }
 #endif
 
@@ -816,7 +778,7 @@ INCLUDE_ASM("replay/frameptr", cReplay_frameSync__FPv);
 /**
  * Waits for pending frame transfers: a no-op on the PS2.
  *
- * An empty stub, as in On Tour. cReplay_reset and the destructor cReplay__cReplay call it before touching the frames.
+ * An empty stub, as in On Tour. cReplay_reset and the destructor ~cReplay call it before touching the frames.
  */
 void cReplay::frameSync()
 {

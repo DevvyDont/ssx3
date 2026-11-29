@@ -501,17 +501,12 @@ INCLUDE_ASM("replay/replay", cReplayFrameList_cReplayFrameList__FPv);
  * Constructs an empty replay frame list: zeroes Tail (+0x0), Head (+0x4) and NumFrames (+0x8).
  *
  * cReplay::cReplay builds FrameList and FreeFrameList with it.
- *
- * @return @p self
  */
-void* cReplayFrameList_cReplayFrameList(void* vself)
+cReplayFrameList::cReplayFrameList()
 {
-    cReplayFrameList* self = (cReplayFrameList*)vself;
-    int zero = 0;
-    self->Head = (cReplayFrame*)zero;
-    *(int*)self = zero;
-    self->NumFrames = zero;
-    return ((void*)self);
+    Head = 0;
+    Tail = 0;
+    NumFrames = 0;
 }
 #endif
 
@@ -769,26 +764,15 @@ bool cReplayHighlight::setRanking(tRiderStats* stats, int mode)
 }
 #endif
 
-extern void* cReplayFramePtr_vtbl[];
-
 //100%
 INCLUDE_ASM("replay/replay", cReplayFramePtr_cReplayFramePtr__FPv);
 #ifdef SKIP_ASM
 /**
- * Constructs an empty replay frame: stores cReplayFramePtr_vtbl and clears Block, WriteData, ReadData and Size.
- *
- * @return @p self
+ * Constructs an empty replay frame: installs the cReplayFramePtr vtable (cReplayFramePtr_vtbl) and clears Block,
+ * WriteData, ReadData and Size.
  */
-void* cReplayFramePtr_cReplayFramePtr(void* vself)
+cReplayFramePtr::cReplayFramePtr() : Block(0), WriteData(0), ReadData(0), Size(0)
 {
-    cReplayFramePtr* self = (cReplayFramePtr*)vself;
-    int zeroValue = 0;
-    self->Block = (char*)zeroValue;
-    *(int*)self = (int)(void*)cReplayFramePtr_vtbl;
-    self->WriteData = (char*)zeroValue;
-    self->ReadData = (char*)zeroValue;
-    self->Size = zeroValue;
-    return ((void*)self);
 }
 #endif
 

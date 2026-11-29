@@ -28,7 +28,6 @@ extern "C" void* cMemMan_alloc(unsigned int size, const char* tag, int flags, in
 // PORT: the second argument is a pointer passed as int (mangled FPvi).
 void cInput_setPad(void* self, int buf);
 void cInput_setMap(void* self, int n);
-extern "C" void* cReplayFrame_cReplayFrame(cReplayFrame* self);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern char* kPlaybackBigFmt;
 extern int kPlaybackPath;
@@ -40,8 +39,8 @@ extern char str_BigFile_b[];
 /**
  * Constructs the mission playback manager and opens the playback archive.
  *
- * Builds the embedded replay frame at +0x14 (cReplayFrame_cReplayFrame), keeps SSXApp->Game (+0x5C) and its AI (+0x60),
- * clears the state words and sets the current entry (+0x74) and async handle (+0x78) to -1. From player 1's
+ * Builds the embedded replay frame SaveFramePtr (+0x14, its constructor), keeps SSXApp->Game (+0x5C) and its AI
+ * (+0x60), clears the state words and sets the current entry (+0x74) and async handle (+0x78) to -1. From player 1's
  * input (AI->Players[0]->Input) it keeps the first word at +0x64 and builds an 8-byte "cInput" (+0x6C)
  * holding a new 0x2A4-byte "cInputPad" block (+0x68) and the input's second word. Finally opens
  * "|data\missions\playback.big" through a new cBigFile (+0x0).
@@ -51,7 +50,6 @@ extern char str_BigFile_b[];
  */
 cPlaybackMan::cPlaybackMan(int maxPlaybackFiles)
 {
-    cReplayFrame_cReplayFrame((cReplayFrame*)&SaveFramePtr);
     cGame* world = SSXApp->Game;
     Game = world;
     cAI* level = world->AI;
@@ -85,37 +83,28 @@ cPlaybackMan::cPlaybackMan(int maxPlaybackFiles)
 #endif
 
 //100%
-INCLUDE_ASM("replay/playbackman", cPlaybackMan__cPlaybackMan);
+INCLUDE_ASM("replay/playbackman", _$_12cPlaybackMan);
 #ifdef SKIP_ASM
 struct cBigFile;
 void cBigFile__cBigFile(cBigFile* self, int flags);
 void operator_delete(int* ptr);
-extern "C" void cPlaybackMan_purgeLocation(cPlaybackMan* self);
-extern void* cReplayFramePtr_vtbl[];
 
 /**
  * Destroys the playback manager: frees its big file, input pads and location data, then itself if asked.
  *
  * Destroys BigFile (+0x0) with cBigFile__cBigFile(bf, 3), deletes the playback input objects at +0x6C and +0x68 (+0x68
- * is the pad cPlaybackMan_isPauseAI feeds), purges the location (cPlaybackMan_purgeLocation), restores
- * cReplayFramePtr's vtable on the saved frame (+0x14, the inlined frame destructor) and calls operator_delete on @p
- * flags bit 0 (cGame_purge passes 3).
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * is the pad cPlaybackMan_isPauseAI feeds) and purges the location (cPlaybackMan_purgeLocation). Then the saved
+ * frame SaveFramePtr (+0x14) is destroyed (its inline destructor) and cGame_purge's delete frees the manager.
  */
-extern "C" void cPlaybackMan__cPlaybackMan(cPlaybackMan* self, int flags)
+cPlaybackMan::~cPlaybackMan()
 {
-    cBigFile* bf = *(cBigFile**)self;
+    cBigFile* bf = BigFile;
     if (bf != 0) {
         cBigFile__cBigFile(bf, 3);
     }
-    operator_delete((int*)self->Input);
-    operator_delete((int*)self->InputPad);
-    self->purgeLocation();
-    self->SaveFramePtr.mVtbl = cReplayFramePtr_vtbl;
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
+    operator_delete((int*)Input);
+    operator_delete((int*)InputPad);
+    purgeLocation();
 }
 #endif
 
@@ -1063,25 +1052,16 @@ int cReplayCache::load(char** pp)
 //100%
 INCLUDE_ASM("replay/playbackman", cReplayFrame_cReplayFrame);
 #ifdef SKIP_ASM
-void* cReplayFramePtr_cReplayFramePtr(void* self);
-extern "C" void cReplayFrame_clearFrame(cReplayFrame* self);
-extern void* cReplayFrame_vtbl[];
-
 /**
  * Constructs an empty replay frame.
  *
- * Runs the cReplayFramePtr base constructor, installs the cReplayFrame vtable cReplayFrame_vtbl and clears the frame
- * (cReplayFrame_clearFrame). cReplay::cReplay builds its 16 Frames and cPlaybackMan::cPlaybackMan its saved frame
- * (+0x14) with it.
- *
- * @return the constructed frame (self)
+ * Runs the cReplayFramePtr base constructor, installs the cReplayFrame vtable (cReplayFrame_vtbl) and clears the
+ * frame (clearFrame). cReplay::cReplay builds its 16 Frames and cPlaybackMan::cPlaybackMan its saved frame (+0x14)
+ * with it.
  */
-extern "C" void* cReplayFrame_cReplayFrame(cReplayFrame* self)
+cReplayFrame::cReplayFrame()
 {
-    cReplayFramePtr_cReplayFramePtr(self);
-    *(void***)self = cReplayFrame_vtbl;
-    self->clearFrame();
-    return ((void*)self);
+    clearFrame();
 }
 #endif
 

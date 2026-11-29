@@ -14,7 +14,7 @@
 //
 // A FLAT layout, like main/game.h: every field at its retail offset. Names are EA's, from SSX On Tour's PSP DWARF
 // (class cReplay), placed by:
-//   [R] retail's constructor cReplay::cReplay / destructor cReplay__cReplay and allocations (tags read from the retail ELF:
+//   [R] retail's constructor cReplay::cReplay / destructor _$_7cReplay and allocations (tags read from the retail ELF:
 //       "Replay", "ReplayCache", "WriteBlock", "WriteTmp");
 //   [U] how retail code uses the field (cReplay_init, cReplay_reset and the methods named per field);
 //   [O] On Tour's member order. Between the fixed points (PadNum 0x28 = setReplayPadNum's field, Frames 0x2C..0x3AC,
@@ -76,6 +76,8 @@ struct cReplayFrameList {
     int NumFrames;         // 0x008 [O]; [U] ++/-- by cReplayFrameList_addFrame/cReplayFrameList_remFrame; cReplay_allocReplayFrame tests
                            //       FreeFrameList.NumFrames
 
+    cReplayFrameList() __asm__("cReplayFrameList_cReplayFrameList__FPv");
+
     // Methods bound to their retail symbols by asm labels.
     void reset() __asm__("cReplayFrameList_reset__FPv");
 };
@@ -99,6 +101,7 @@ struct cReplayHighlight {
     void cancel() __asm__("cReplayHighlight_cancel");
     bool setRanking(tRiderStats* stats, int mode) __asm__("cReplayHighlight_setRanking");
     void reset() __asm__("cReplayHighlight_reset");
+    ~cReplayHighlight() {}  // [O]; [R] cReplay's destructor runs its (empty) loop over Highlight[2]
 };
 
 // The save stream's running size and byte checksum (On Tour tWriteCheckSum, 0x8).
@@ -138,7 +141,7 @@ struct cReplay {
                                          //       (+0xB0)
     cReplayFrame Frames[16];             // 0x02C [O] cReplayFrame Frames[16] (retail 0x38 each, On Tour 0x48); [R]
                                          //       ctor cReplay::cReplay constructs 16 x 0x38 (cReplayFrame_cReplayFrame), dtor
-                                         //       cReplay__cReplay destroys them through vtable slot 7; each frame's
+                                         //       ~cReplay destroys them through vtable slot 7; each frame's
                                          //       vptr is at +0
     cReplayFrame* NextCandidate;         // 0x3AC [O]; [U] cReplay_freeOneReplayFrame walks from it for a
                                          //       frame to free; cReplay_reset zeroes it
@@ -342,6 +345,7 @@ struct cReplay {
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cReplay();
+    ~cReplay();
 };
 
 CHECK_OFFSET(cReplayFrameList, Tail, 0x0);

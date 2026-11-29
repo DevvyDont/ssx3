@@ -1,5 +1,6 @@
 #ifndef REPLAY_FRAMEPTR_H
 #define REPLAY_FRAMEPTR_H
+#pragma interface
 
 // cReplayFramePtr: a replay data block with a write cursor and a read cursor: the stream every replayable object
 // writes itself to and reads itself back from (writeToReplayFrame / readFromReplayFrame in On Tour). Derived from
@@ -8,7 +9,7 @@
 // readReplayInstance(cInstanceNode*) (cReplayFramePtr_readReplayInstance1), writeReplayInstance(const tInstanceRecord*) (cReplayFramePtr_writeReplayInstance),
 // writeReplayInstance(cInstanceNode*) (cReplayFramePtr_writeReplayInstance1), destructor (cReplayFramePtr__cReplayFramePtr); the order is On Tour
 // cBxReplayFrame's. cReplayFrame (replay/frame.h, vtable cReplayFrame_vtbl, ctor cReplayFrame_cReplayFrame) derives from it;
-// cPlaybackMan embeds one at +0x14 (its destructor cPlaybackMan__cPlaybackMan stores cReplayFramePtr_vtbl there).
+// cPlaybackMan embeds one at +0x14 (its destructor _$_12cPlaybackMan stores cReplayFramePtr_vtbl there).
 // Size 0x14 [R]: the constructor cReplayFramePtr_cReplayFramePtr stores the vptr and zeroes 0x4..0x10, and cReplayFrame's first own
 // member (Next) is at 0x14 (On Tour cReplayFrame, same offsets as here). Same size, order and offsets as On Tour's
 // class cReplayFramePtr.
@@ -17,7 +18,8 @@
 // replay/frameptr 0x0026E908-0x0026ED98, and the out-of-line inline copies in unit replay/replaycache
 // 0x002721D0-0x00272248.
 //
-// A FLAT layout, like main/game.h: every field at its retail offset. Evidence tags:
+// A real class over cBxReplayFrame: every field at its retail offset. The destructor is inline (retail inlines it
+// into cReplayFrame's and cPlaybackMan's); cReplayFramePtr__cReplayFramePtr is its out-of-line copy (C). Tags:
 //   [R] the constructor cReplayFramePtr_cReplayFramePtr and the destructor cReplayFramePtr__cReplayFramePtr;
 //   [P] the preview's inline accessors cReplayFramePtr::getBlock (lw 0x4), GetSize / getBlockSaveSize (lw 0x10)
 //       (tools/layout_xlate.py; retail keeps identical out-of-line copies at the same offsets) and the asserts above;
@@ -48,7 +50,8 @@ struct cReplayFramePtr : public cBxReplayFrame {
     // cBxReplayFrame (replay/bxreplayframe.h, 0x4): the vptr at 0x00: [R] ctor cReplayFramePtr_cReplayFramePtr and dtor
     //   cReplayFramePtr__cReplayFramePtr store cReplayFramePtr_vtbl (cReplayFrame's ctor then stores cReplayFrame_vtbl);
     //   [U] peekObjNodeType and the readReplayInstance / writeReplayInstance bodies call slots 1/2 (write/read) through it
-    virtual ~cReplayFramePtr();                                      // slot 7 [R] cReplayFramePtr_vtbl: cReplayFramePtr__cReplayFramePtr
+    cReplayFramePtr() __asm__("cReplayFramePtr_cReplayFramePtr__FPv");
+    virtual ~cReplayFramePtr() {}   // slot 7 [R] cReplayFramePtr_vtbl: cReplayFramePtr__cReplayFramePtr
     // --- cReplayFramePtr
     char* Block;            // 0x04 [O]; [P] getBlock (cReplayFramePtr_getBlock) lw 0x4; assert "Block && ReadData"; [R] ctor 0;
                             //      [U] initBlock stores the new "Frame Block" (operator new), setBlock stores data,
@@ -89,5 +92,7 @@ CHECK_OFFSET(cReplayFramePtr, WriteData, 0x08);
 CHECK_OFFSET(cReplayFramePtr, ReadData, 0x0C);
 CHECK_OFFSET(cReplayFramePtr, Size, 0x10);
 CHECK_SIZE(cReplayFramePtr, 0x14);
+
+__asm__("_vt$15cReplayFramePtr = cReplayFramePtr_vtbl");   // g++'s name for the retail vtable
 
 #endif /* REPLAY_FRAMEPTR_H */

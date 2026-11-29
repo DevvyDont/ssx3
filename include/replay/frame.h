@@ -1,5 +1,6 @@
 #ifndef REPLAY_FRAME_H
 #define REPLAY_FRAME_H
+#pragma interface
 
 // cReplayFrame: one recorded replay frame - a cReplayFramePtr data block (the saved world/rider state) plus its place
 // in a cReplayFrameList (Next / Prev), its type (plain, highlight, chapter, instant replay; tReplayFrameType), the
@@ -13,11 +14,13 @@
 // Size 0x38: [R] cReplay::cReplay constructs 16 frames 0x38 apart (replay/replay.h Frames[16][0x38]); the last member
 // cReplayFrame_clearFrame / cReplay_allocReplayFrame write is 0x34; [O] On Tour's cReplayFrame is 0x48 (4 players:
 // Ranking[4] / HighlightEndTick[4]; retail has 2 players: 2 + 2 words, 0x10 less).
-// Base: cReplayFramePtr (0x00-0x14, replay/frameptr.h; its base cBxReplayFrame is a vptr only, at 0). Written out
-// inline with that header's names. Vtable cReplayFrame_vtbl (0x00481850, 7 slots: 1..6 cReplayFramePtr's write / read /
+// Base: cReplayFramePtr (0x00-0x14, replay/frameptr.h; its base cBxReplayFrame is a vptr only, at 0). Vtable
+// cReplayFrame_vtbl (0x00481850, 7 slots: 1..6 cReplayFramePtr's write / read /
 // readReplayInstance / readReplayInstance1 / writeReplayInstance / writeReplayInstance1, 7 cReplayFrame__cReplayFrame).
 //
-// A FLAT layout, like main/game.h: every field at its retail offset, no C++ inheritance or virtuals. Evidence tags:
+// A real class: every field at its retail offset. The constructor is out of line (cReplayFrame_cReplayFrame: the
+// base constructor, the vptr, clearFrame); the destructor is inline (retail inlines it into cPlaybackMan's and calls
+// it through slot 7 from cReplay's), so cReplayFrame__cReplayFrame is its out-of-line copy (C). Evidence tags:
 //   [R] cReplayFrame_cReplayFrame (base ctor, vtable, clearFrame), cReplayFrame_clearFrame (stores 0x8..0x34),
 //       cReplayFrame__cReplayFrame, cReplay_allocReplayFrame (src/replay/replaycache.cpp: type 0, -1 at 0x20 / 0x24 /
 //       0x34, FrameStartTick 0);
@@ -71,14 +74,7 @@ CHECK_OFFSET(tReplayFrameSave, HighlightEndTick, 0x1C);
 CHECK_OFFSET(tReplayFrameSave, Data, 0x24);
 CHECK_SIZE(tReplayFrameSave, 0x28);
 
-struct cReplayFrame {
-    // --- cReplayFramePtr (replay/frameptr.h); cBxReplayFrame is the vptr
-    void** mVtbl;                   // 0x00 [R] cReplayFramePtr ctor's vtable, then cReplayFrame_vtbl (ctor);
-                                    //      cReplayFramePtr_vtbl again in the dtor
-    char* Block;                    // 0x04 [O] cReplayFramePtr::Block; [R] base ctor 0; [U] cReplayFramePtr_loadBlock
-    char* WriteData;                // 0x08 [O]; [R] clearFrame 0
-    char* ReadData;                 // 0x0C [O]; [R] clearFrame 0
-    int Size;                       // 0x10 [O]; [R] clearFrame 0; [U] loadFrame restores it (header word 1)
+struct cReplayFrame : cReplayFramePtr {
     // --- cReplayFrame
     cReplayFrame* Next;             // 0x14 [O]; [U] cReplayFrameList_addFrame / remFrame / findFrame (view sReplayFrame
                                     //      next 0x14), cReplay_writeFrames (sRcFrame1380 next)
@@ -93,17 +89,15 @@ struct cReplayFrame {
                                     //      RecordTick, cReplayFrameList_findFrame compares it, playback seeks to it
     int FrameEndTick;               // 0x34 [O]; [R] clearFrame / allocReplayFrame -1; [U] loadFrame restores it
 
+    cReplayFrame() __asm__("cReplayFrame_cReplayFrame");
+    virtual ~cReplayFrame() {}      // slot 7 [R] cReplayFrame_vtbl: cReplayFrame__cReplayFrame
+
     // Methods bound to their retail symbols by asm labels.
     void clearFrame() __asm__("cReplayFrame_clearFrame");
     int loadFrame(char** pp) __asm__("cReplayFrame_loadFrame");
     void setRanking(int i, int value) __asm__("cReplayFrame_setRanking__FPvii");
 };
 
-CHECK_OFFSET(cReplayFrame, mVtbl, 0x00);
-CHECK_OFFSET(cReplayFrame, Block, 0x04);
-CHECK_OFFSET(cReplayFrame, WriteData, 0x08);
-CHECK_OFFSET(cReplayFrame, ReadData, 0x0C);
-CHECK_OFFSET(cReplayFrame, Size, 0x10);
 CHECK_OFFSET(cReplayFrame, Next, 0x14);
 CHECK_OFFSET(cReplayFrame, Prev, 0x18);
 CHECK_OFFSET(cReplayFrame, FrameType, 0x1C);
@@ -112,5 +106,7 @@ CHECK_OFFSET(cReplayFrame, HighlightEndTick, 0x28);
 CHECK_OFFSET(cReplayFrame, FrameStartTick, 0x30);
 CHECK_OFFSET(cReplayFrame, FrameEndTick, 0x34);
 CHECK_SIZE(cReplayFrame, 0x38);
+
+__asm__("_vt$12cReplayFrame = cReplayFrame_vtbl");   // g++'s name for the retail vtable
 
 #endif /* REPLAY_FRAME_H */

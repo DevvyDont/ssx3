@@ -79,9 +79,9 @@ struct cPlaybackMan {
                                     //      0xDBAC0101 / 0x1C200; purgeLocation frees it; the ctor zeroes it
     char Location[8];               // 0x08 [O] (char[32] in On Tour); [U] initLocation strcpy's the location name here
     int SaveFrame;                  // 0x10 [O] bool; [R] ctor 0; [U] initLocation 0, saveFrame / restoreFrame
-    cReplayFrame SaveFramePtr;      // 0x14 [O] cReplayFrame (retail 0x38: replay/frame.h); [R] the ctor runs
-                                    //      cReplayFrame_cReplayFrame(self+0x14), the dtor stores cReplayFramePtr_vtbl
-                                    //       there;
+    cReplayFrame SaveFramePtr;      // 0x14 [O] cReplayFrame (retail 0x38: replay/frame.h); [R] the ctor builds
+                                    //      it (cReplayFrame_cReplayFrame), the dtor runs its inline destructor (stores
+                                    //      cReplayFramePtr_vtbl);
                                     //      [U] initLocation: cReplayFrame_clearFrame / cReplayFramePtr_setBlock on it
     char* SaveFrameData;            // 0x4C [O]; [R] ctor 0; [U] initLocation: new (0x14000, "SaveFrameData"), the block
                                     //       of
@@ -135,6 +135,7 @@ struct cPlaybackMan {
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cPlaybackMan(int maxPlaybackFiles);
+    ~cPlaybackMan();
 };
 
 CHECK_OFFSET(cPlaybackMan, BigFile, 0x00);
