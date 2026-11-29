@@ -1037,13 +1037,6 @@ struct sNetCfg_17DE70 {
 };
 extern sNetCfg_17DE70 cBENetworkInterface_networkOpt_cfg __asm__("cBENetworkInterface_networkOpt");
 
-struct sVEnt_17DE70 { short delta; short index; void (*fn)(void*); };
-
-static inline void vcall1_17DE70(void* obj)
-{
-    sVEnt_17DE70* vt = *(sVEnt_17DE70**)((char*)obj + 0xC);
-    vt[1].fn(vthis(obj, vt[1]));
-}
 
 /**
  * Sets up the debug lobby's two-player online race and opens the game channel to the opponent.
@@ -1059,26 +1052,26 @@ static inline void vcall1_17DE70(void* obj)
  */
 void cDebugLobbyScreen::startOnlineRace()
 {
-    void* race = cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBEInterface* race = cBE_getInterface_Fv(cBE_getBE(), 0);
     cBENewRaceInterface_setGamePath(race, 1);
     cBENewRaceInterface_setGameMode(race, 4);
     cBENewRaceInterface_setNumberAI(race, 0);
     cBENewRaceInterface_newRace.iLocationIdx = 0;
     cBENewRaceInterface_bIsBamLocation = 1;
-    vcall1_17DE70(race);
-    void* player = cBE_getInterface_Fv(cBE_getBE(), 1);
+    race->submit();
+    cBEInterface* player = cBE_getInterface_Fv(cBE_getBE(), 1);
     for (int i = 2; i < 6; i++) {
         cBENewPlayerInterface_setRiderCtrlID(player, i, -1);
         cBENewPlayerInterface_setRiderCharID(player, i, 0);
     }
     cBENewPlayerInterface_setPlayerCtrlID(player, 0, 0);
     cBENewPlayerInterface_setPlayerCtrlID(player, 1, -1);
-    vcall1_17DE70(player);
-    void* net = cBE_getInterface_Fv(SSXApp->BE, 7);
+    player->submit();
+    cBEInterface* net = cBE_getInterface_Fv(SSXApp->BE, 7);
     sNetCfg_17DE70* cfg = &cBENetworkInterface_networkOpt_cfg;
     cBENetworkInterface_networkOpt_cfg.active = 1;
     cfg->host = LobbyMan_mLobbyMan->mIsHost;
-    vcall1_17DE70(net);
+    net->submit();
     unsigned int ip;
     if (cfg->host) {
         ip = (unsigned int)LobbyMan_mLobbyMan->mOppoAddr;

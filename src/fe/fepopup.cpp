@@ -4409,46 +4409,9 @@ int cKeyboardPopup_allowSelection_out(void* self, int idx, int* out) __asm__("cK
 // cUIStateStack_pop returns its last list node in $v0; the unit declares it void.
 void* cUIStateStack_pop_r(void* self, int a1) __asm__("cUIStateStack_pop");
 
-struct sVE_C1E0 {
-    short delta;
-    short index;
-    void (*fn)(void*, ...);
-};
-
-struct sUIObj_C1E0 {
-    char pad_0x0[0x8];
-    sVE_C1E0* vt;                   // 0x8
-};
-
 struct sColor_C1E0 {
     float r, g, b, a;
     sColor_C1E0(float ar, float ag, float ab, float aa) : r(ar), g(ag), b(ab), a(aa) {}
-};
-
-
-struct sKeyboard_C1E0 {
-    char pad_0x0[0x10];
-    char* owner;                    // 0x10
-    char pad_0x14[0xC];
-    sUIObj_C1E0* parent;            // 0x20
-    char pad_0x24[0x1C];
-    void* screen;                   // 0x40
-    char pad_0x44[0x10];
-    int pendingAccept;              // 0x54
-    int needText;                   // 0x58
-    int done;                       // 0x5C
-    int maxLen;                     // 0x60
-    int minLen;                     // 0x64
-    int caps;                       // 0x68
-    int shift;                      // 0x6C
-    char pad_0x70[0x4];
-    char text[0xC0];                // 0x74
-    int cursor;                     // 0x134
-    int mark;                       // 0x138
-    int end;                        // 0x13C
-    int key;                        // 0x140
-    char pad_0x144[0x2DC];
-    int closeOnAccept;              // 0x420
 };
 
 /**
@@ -4462,49 +4425,47 @@ struct sKeyboard_C1E0 {
  * (cKeyboardPopup_AddCharacterEdit). Shift is released after any other key; the edit field, the space and enter keys'
  * availability and the key labels are refreshed.
  *
- * @param self_  the keyboard (the body views it through a local struct)
  * @param flag  nonzero to only refresh the screen without pressing (On Tour: bScreenUpdateOnly)
  */
 // Handles the currently selected key of the on-screen keyboard.
 void cKeyboardPopup::pressKey(int flag)
 {
-    sKeyboard_C1E0* self = (sKeyboard_C1E0*)this;
     int redo = 0;
     int moved;
-    if (self->pendingAccept != 0) {
-        int key = self->key;
+    if (mbClearOnFirst != 0) {
+        int key = miCurrentKey;
         if (key != eKeyboard_ENTER && key != eKeyboard_CLEAR) {
-            self->pendingAccept = 0;
-            self->key = eKeyboard_CLEAR;
-            ((cKeyboardPopup*)self)->pressKey(0);
+            mbClearOnFirst = 0;
+            miCurrentKey = eKeyboard_CLEAR;
+            pressKey(0);
             redo = 1;
-            self->key = key;
+            miCurrentKey = key;
         }
     }
     moved = 0;
-    if (flag == 0 && cKeyboardPopup_allowSelection_out(self, self->key, 0) != 0) {
-        switch (self->key) {
+    if (flag == 0 && cKeyboardPopup_allowSelection_out(this, miCurrentKey, 0) != 0) {
+        switch (miCurrentKey) {
         case eKeyboard_BACKSPACE: {
-            int len = strlen(self->text);
-            if (self->cursor != len) {
-                if (self->cursor == 0)
+            int len = strlen(mszEditString);
+            if (miCursorPos != len) {
+                if (miCursorPos == 0)
                     break;
-                if (self->cursor > 0)
-                    self->cursor--;
-                strcpy(&self->text[self->cursor], &self->text[self->cursor + 1]);
-                if (self->mark == self->cursor + 1) {
-                    self->mark = self->cursor;
+                if (miCursorPos > 0)
+                    miCursorPos--;
+                strcpy(&mszEditString[miCursorPos], &mszEditString[miCursorPos + 1]);
+                if (miViewableStartIndex == miCursorPos + 1) {
+                    miViewableStartIndex = miCursorPos;
                     moved = 1;
                 }
-                if ((unsigned int)strlen(self->text) < (unsigned int)self->end)
-                    self->end = strlen(self->text);
-            } else if (self->mark == self->cursor) {
-                self->mark = 0;
+                if ((unsigned int)strlen(mszEditString) < (unsigned int)miViewableEndIndex)
+                    miViewableEndIndex = strlen(mszEditString);
+            } else if (miViewableStartIndex == miCursorPos) {
+                miViewableStartIndex = 0;
             } else {
-                if (self->cursor > 0)
-                    self->cursor--;
-                self->text[self->cursor] = 0;
-                self->end = self->cursor;
+                if (miCursorPos > 0)
+                    miCursorPos--;
+                mszEditString[miCursorPos] = 0;
+                miViewableEndIndex = miCursorPos;
             }
             break;
         }
@@ -4513,52 +4474,52 @@ void cKeyboardPopup::pressKey(int flag)
         case eKeyboard_DARROW:
             break;
         case eKeyboard_CAPS:
-            self->caps ^= 1;
-            ((cKeyboardPopup*)self)->redrawScreen();
+            mbCapsOn ^= 1;
+            redrawScreen();
             break;
         case eKeyboard_LSHIFT:
-            self->shift ^= 1;
-            ((cKeyboardPopup*)self)->redrawScreen();
+            mbShiftOn ^= 1;
+            redrawScreen();
             break;
         case eKeyboard_CLEAR:
-            memset(self->text, 0, 0x40);
-            self->text[0] = 0;
-            self->cursor = 0;
-            self->end = 0;
-            self->mark = 0;
+            memset(mszEditString, 0, 0x40);
+            mszEditString[0] = 0;
+            miCursorPos = 0;
+            miViewableEndIndex = 0;
+            miViewableStartIndex = 0;
             break;
         case eKeyboard_LARROW:
-            if (self->cursor == self->mark) {
-                if (self->cursor != 0)
-                    self->mark = self->cursor - 1;
+            if (miCursorPos == miViewableStartIndex) {
+                if (miCursorPos != 0)
+                    miViewableStartIndex = miCursorPos - 1;
                 moved = 1;
             }
-            if (self->cursor > 0)
-                self->cursor--;
+            if (miCursorPos > 0)
+                miCursorPos--;
             break;
         case eKeyboard_RARROW: {
-            int len = strlen(self->text);
-            if (self->cursor != len) {
-                if (self->cursor < self->maxLen - 1)
-                    self->cursor++;
-                if (self->end == self->cursor)
-                    self->end++;
+            int len = strlen(mszEditString);
+            if (miCursorPos != len) {
+                if (miCursorPos < miMaxCharacters - 1)
+                    miCursorPos++;
+                if (miViewableEndIndex == miCursorPos)
+                    miViewableEndIndex++;
             }
             break;
         }
         case eKeyboard_ENTER:
-            if (self->closeOnAccept != 0)
-                cUIStateStack_pop_r(self->owner + 0x18, 1);
-            self->done = 1;
-            self->parent->vt[19].fn(vthis(self->parent, self->parent->vt[19]), 0, cUIState::kONKEYBOARDEND);
+            if (mbPopOnEnd != 0)
+                cUIStateStack_pop_r(&mpEngine->mStateStack, 1);
+            mbAcceptText = 1;
+            mpParentState->onWidgetEvent(0, cUIState::kONKEYBOARDEND);
             break;
         case eKeyboard_SPACE:
-            if (cKeyboardPopup_allowSelection_out(self, eKeyboard_SPACE, 0) != 0)
-                ((cKeyboardPopup*)self)->AddCharacterEdit();
+            if (cKeyboardPopup_allowSelection_out(this, eKeyboard_SPACE, 0) != 0)
+                AddCharacterEdit();
             break;
         case eKeyboard_ESC:
-            cUIStateStack_pop_r(self->owner + 0x18, 1);
-            self->parent->vt[19].fn(vthis(self->parent, self->parent->vt[19]), 0, cUIState::kONKEYBOARDCANCEL);
+            cUIStateStack_pop_r(&mpEngine->mStateStack, 1);
+            mpParentState->onWidgetEvent(0, cUIState::kONKEYBOARDCANCEL);
             break;
         case eKeyboard_Q1:
         case eKeyboard_Q2:
@@ -4570,29 +4531,29 @@ void cKeyboardPopup::pressKey(int flag)
         case eKeyboard_Q8:
         case eKeyboard_Q9:
         case eKeyboard_Q10:
-            ((cKeyboardPopup*)self)->handleQuickKeyPress(self->key - eKeyboard_Q1);
+            handleQuickKeyPress(miCurrentKey - eKeyboard_Q1);
             break;
         default:
-            ((cKeyboardPopup*)self)->AddCharacterEdit();
+            AddCharacterEdit();
             break;
         }
     }
-    if (self->key != eKeyboard_LSHIFT && self->shift != 0) {
-        self->shift ^= 1;
-        ((cKeyboardPopup*)self)->redrawScreen();
+    if (miCurrentKey != eKeyboard_LSHIFT && mbShiftOn != 0) {
+        mbShiftOn ^= 1;
+        redrawScreen();
     }
-    ((cKeyboardPopup*)self)->updateEdit(moved);
-    if (self->needText != 0)
-        ((cKeyboardPopup*)self)->setIncludeKey(eKeyboard_SPACE, strlen(self->text) != 0, eKeyStateType_Both);
-    if (strlen(self->text) < self->minLen)
-        ((cKeyboardPopup*)self)->setIncludeKey(eKeyboard_ENTER, 0, eKeyStateType_Both);
+    updateEdit(moved);
+    if (mbDisableForFirst != 0)
+        setIncludeKey(eKeyboard_SPACE, strlen(mszEditString) != 0, eKeyStateType_Both);
+    if (strlen(mszEditString) < miMinCharacters)
+        setIncludeKey(eKeyboard_ENTER, 0, eKeyStateType_Both);
     else
-        ((cKeyboardPopup*)self)->setIncludeKey(eKeyboard_ENTER, 1, eKeyStateType_Both);
-    ((cKeyboardPopup*)self)->redrawScreen();
+        setIncludeKey(eKeyboard_ENTER, 1, eKeyStateType_Both);
+    redrawScreen();
     if (redo) {
         char name[32];
-        ((cKeyboardPopup*)self)->getObjName(eKeyboard_CLEAR, name, 1);
-        cUIThing* keyObj = cUIScreen_getObjectByHashName(self->screen, GetHashValue32(name));
+        getObjName(eKeyboard_CLEAR, name, 1);
+        cUIThing* keyObj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(name));
         if (keyObj != 0) {
             // PORT: takes the address of a temporary (accepted by g++ 2.95); use a named local elsewhere.
             keyObj->setColour((const tARGB*)&sColor_C1E0(0.3f, 0, 0, 0));

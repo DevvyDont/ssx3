@@ -180,7 +180,6 @@ extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 extern char* cFEStateMemCard_mInstance_86D60 __asm__("cFEStateMemCard_mInstance");
 
 struct sVtW_86D60 { short delta; short index; void (*fn)(void*, unsigned short*, int); };
-struct sVtV_86D60 { short delta; short index; void (*fn)(void*, int); };
 struct sLocal_86D60 { int v[8]; };
 
 /**
@@ -233,9 +232,7 @@ extern "C" void cFEStateMemCard_callbackConfirmNoCards(void)
         void* lo2This = vthis(lo2, lvt2[4]);
         wvt[26].fn(w, lvt2[4].fn(lo2This, GetHashValue32(str_kT_MEMOVRetry)), 1);
     }
-    char* w2 = *(char**)(cFEStateMemCard_mInstance_86D60 + 0x218);
-    sVtV_86D60* vvt = *(sVtV_86D60**)(w2 + 8);
-    vvt[25].fn(vthis(w2, vvt[25]), 1);
+    ((cFEStateMemCard*)cFEStateMemCard_mInstance_86D60)->mStatusPopup->setDefaultButton(1);
 }
 #endif
 
@@ -941,21 +938,7 @@ extern "C" void cMCOverlayManager_readSetFileType(void* mp, int mode);
 extern int cFEStateMemCard_mStage;
 extern int cFEStateMemCard_mProfileFile;
 
-struct sVt0_87A38 { short delta; short index; int (*fn)(void*); };
-struct sVtV_87A38 { short delta; short index; void (*fn)(void*, int); };
 struct sMcFlags_87A38 { unsigned b0 : 1; unsigned b1 : 1; unsigned b2 : 1; unsigned rest : 29; };
-
-static inline int cardCall_87A38(char* o, int slot)
-{
-    sVt0_87A38* vt = *(sVt0_87A38**)o;
-    return vt[slot].fn(vthis(o, vt[slot]));
-}
-
-static inline void mpNotify_87A38(char* mp, int msg)
-{
-    sVtV_87A38* vt = *(sVtV_87A38**)(mp + 0x748);
-    vt[1].fn(vthis(mp, vt[1]), msg);
-}
 
 /**
  * Advances the memory-card state's free-space check by one file type.
@@ -974,34 +957,34 @@ void cFEStateMemCard::updateFreeSpaceCheckState()
 {
     cFEStateMemCard* self = this;
     cMCOverlayManager* mp = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
-    char* card = (char*)mp->mpMemCard;
+    cMemCard* card = mp->mpMemCard;
     if (cMCOverlayManager_hasCardStatusCriticalError(mp))
         cFEStateMemCard_mStage = 3;
     switch (cFEStateMemCard_mStage) {
     case 0:
-        if (cardCall_87A38(card, 13))
+        if (card->GetNumFiles())
             (*(sMcFlags_87A38*)&self->mMissingSavedFileTypeFlags).b1 = 0;
         cMCOverlayManager_readSetFileType(mp, 1);
-        mpNotify_87A38(((char*)mp), 51);
+        mp->SetState(kMCOverlay_InitFileCheck);
         cFEStateMemCard_mStage++;
         self->mType = 0;
         break;
     case 1:
-        if (cardCall_87A38(card, 13))
+        if (card->GetNumFiles())
             (*(sMcFlags_87A38*)&self->mMissingSavedFileTypeFlags).b0 = 0;
         if (mp->mSelectedDevice == 0) {
-            int lastSavedFile = cardCall_87A38((char*)mp->mpMemCard, 17);
+            int lastSavedFile = mp->mpMemCard->GetLastSavedFile();
             cFEStateMemCard_mProfileFile = lastSavedFile;
             if (lastSavedFile == -1)
                 cFEStateMemCard_mProfileFile = 0;
         }
         cMCOverlayManager_readSetFileType(mp, 0);
-        mpNotify_87A38(((char*)mp), 51);
+        mp->SetState(kMCOverlay_InitFileCheck);
         cFEStateMemCard_mStage++;
         self->mType = 1;
         break;
     case 2:
-        if (cardCall_87A38(card, 13))
+        if (card->GetNumFiles())
             (*(sMcFlags_87A38*)&self->mMissingSavedFileTypeFlags).b2 = 0;
         cFEStateMemCard_mStage++;
     case 3:

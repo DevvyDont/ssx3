@@ -2739,32 +2739,18 @@ static inline t4Vector pos_BFC0(void* p)
     return *(t4Vector*)((char*)p + 0x40);
 }
 
-struct sAi_BFC0 {
-    char pad0[0x28];
-    char* riders[20];
-};
 
-struct sVE_BFC0 {
-    short delta;
-    short index;
-    int (*fn)(void*, void*);
-};
 
-struct sVEp_BFC0 {
-    short delta;
-    short index;
-    t4Vector* (*fn)(void*);
-};
 
 /**
  * Checks the current rider against a gate: returns 1 when it went through, 0 while it is near, -1 when it missed.
  *
  * Resolves the three instance IDs (-1 for none) through the world cache (cWorld_m_pTheWorld). The rider is the AI rider
- * at index @p who[0]; its +0x6C0 part's virtual slot 3 says whether it passed the gate instance @p id1 (1). Otherwise
- * the rider's position (slot 5) is compared with the instance positions (+0x40): its distance to the previous gate must
- * not exceed 1.1 times the previous-to-gate distance (without one, its distance to the gate 1.5 times the gate-to-next
- * distance), and its distance to the gate must not exceed 1.1 times the gate-to-next distance (without a next, 1.5
- * times the previous-to-gate distance). Within either limit gives 0, else -1.
+ * at index @p who[0]; its cBeing part's isIntersecting says whether it passed the gate instance @p id1 (1). Otherwise
+ * the rider's position (getPosition) is compared with the instance positions (+0x40): its distance to the previous gate
+ * must not exceed 1.1 times the previous-to-gate distance (without one, its distance to the gate 1.5 times the
+ * gate-to-next distance), and its distance to the gate must not exceed 1.1 times the gate-to-next distance (without a
+ * next, 1.5 times the previous-to-gate distance). Within either limit gives 0, else -1.
  *
  * @param who  the world script manager (its first word is the current being)
  * @param id0  the previous gate's instance ID, or -1
@@ -2789,14 +2775,11 @@ extern "C" int cWScriptMan_checkGate(int* who, unsigned int id0, unsigned int id
         void* found = lookup_BFC0(id2);
         nextInst = found;
     }
-    char* rider = ((sAi_BFC0*)(char*)SSXApp->Game->AI)->riders[*who];
-    char* obj = rider + 0x6C0;
-    sVE_BFC0* vt = *(sVE_BFC0**)obj;
-    if (vt[3].fn(vthis(obj, vt[3]), inst) != 0) {
+    cBeing& being = *SSXApp->Game->AI->Riders[*who];
+    if (being.isIntersecting((tInstanceRecord*)inst)) {
         return 1;
     }
-    sVEp_BFC0* vtp = *(sVEp_BFC0**)obj;
-    t4Vector* pos = vtp[5].fn(vthis(obj, vtp[5]));
+    t4Vector* pos = being.getPosition();
     float dist;
     float seg;
     if (prevInst != 0) {
@@ -2913,13 +2896,6 @@ struct sRefWorld_C4A8 {
     sRefSet_C4A8** sets;    // 0x8
 };
 
-
-struct sVE_C4A8 {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
-
 static inline void* refToPtr_C4A8(unsigned int p)
 {
     return (void*)(p << 2);
@@ -2943,12 +2919,8 @@ static inline void* lookup_C4A8(unsigned int id)
 
 static inline void respawn_C4A8(unsigned int id)
 {
-    char* obj = (char*)lookup_C4A8(id);
-    char* o = *(char**)(obj + 0xC);
-    if (o != 0) {
-        sVE_C4A8* vt = *(sVE_C4A8**)(o + 0xC);
-        vt[1].fn(vthis(o, vt[1]), 3);
-    }
+    tInstanceRecord* obj = (tInstanceRecord*)lookup_C4A8(id);
+    delete obj->m_pActiveNode;
     cDeadNode_cDeadNode(cMemMan_alloc(0x1C, str_DeadNode, 0x20000000, 0), obj);
 }
 
@@ -2957,8 +2929,8 @@ static inline void respawn_C4A8(unsigned int id)
  *
  * Each of the @p size IDs (-1 skipped) is stored in the pool's next entry (InstIds[NumInstIds]). When the race
  * has a game path (cGamePath of cBENewRaceInterface_newRace) or the mission bit for that entry and the pool's PoolId
- * is set (cBEMissionInterface_isBitSet), the instance is removed: its script controller (+0xC), if any, is destroyed
- * (virtual slot 1, flag 3) and a cDeadNode ("DeadNode", 0x1C bytes) is created for it.
+ * is set (cBEMissionInterface_isBitSet), the instance is removed: its active node (m_pActiveNode), if any, is
+ * deleted (its virtual destructor) and a cDeadNode ("DeadNode", 0x1C bytes) is created for it.
  *
  * Likely bug: the count is not checked against the pool's 64 entries.
  *

@@ -284,18 +284,18 @@ extern "C" void cSetupMan_unlockBragging(void* snd);
 extern char str_11[];
 
 struct sStr3_3338 { char c[3]; };
-typedef sVEntry<void(void*, unsigned char)> sVESet_3338;
-typedef sVEntry<int(void*, void*)> sVEPtr_3338;
 
+// A panel's mMenuCtrl[i].mbConfirmed, read as the word at 0x6F8 from this + i * 0x34: written as the member path,
+// g++ keeps this + 0x6F8 in a register of its own (one more saved register than retail).
 static inline int get6F8_3338(void* p) { return *(int*)((char*)p + 0x6F8); }
 
 /**
  * Feeds each player's controller to their bragging-rights panel and handles unlocking a locked panel.
  *
- * One panel online, else two. The UI input is pointed at the player's controller (input slot 44); when input
- * slot 40 is set and the panel is unlocked, the input goes to the panel's menu (slot 15). Back (input slot 6)
- * on a locked panel unlocks it, rebuilds it, selects its first row and plays the label "11" or "21"; online
- * that is also sent to the peer (cSetupMan_unlockBragging).
+ * One panel online, else two. The UI input is pointed at the player's controller (cUIInput::setPadNum); when a key
+ * is pressed (keyPressed) and the panel is unlocked, the input goes to the panel's menu (cUIMenu::onInput). Back
+ * (isPrevious) on a locked panel unlocks it, rebuilds it, selects its first row and plays the label "11" or "21";
+ * online that is also sent to the peer (cSetupMan_unlockBragging).
  */
 void cFEStateBraggingRights::onUpdate()
 {
@@ -313,12 +313,9 @@ void cFEStateBraggingRights::onUpdate()
             id = cBENewPlayerInterface_getPlayerCtrlID(iface, i);
             panelIdx = i;
         }
-        sVESet_3338* vt = (sVESet_3338*)VPTR_OF(cUIInput, obj);
-        vt[44].fn(vthis(obj, vt[44]), id);
+        obj->setPadNum((unsigned char)id);
         if (obj->keyPressed() != 0 && get6F8_3338((char*)this + panelIdx * 0x34) == 0) {
-            void* menu = *(void**)((char*)this + panelIdx * 0x34 + 0x6D0);
-            sVEPtr_3338* vt3 = *(sVEPtr_3338**)((char*)menu + 8);
-            vt3[15].fn(vthis(menu, vt3[15]), obj);
+            mMenuCtrl[panelIdx].mpPlayerMenu->onInput(obj);
         } else {
             if (obj->isPrevious() != 0 && get6F8_3338((char*)this + panelIdx * 0x34) != 0) {
                 char label[5];  // "11", "21" for the second panel
@@ -529,27 +526,9 @@ extern char str_kT_CMNYes[];
 extern char str_kT_CMNNo[];
 extern char cBERules_mRules[];
 
-struct sVE_38F8 {
-    short delta;
-    short index;
-    void* (*fn)(void*, void*, int);
-};
-
-struct sVObj_38F8 {
-    int f0;
-    sVE_38F8* vt;                   // 0x4
-};
-
-
 static inline int isOn_38F8()
 {
     return cFEStateNet_fePath == cFEStateNet::kFEPathOnline;
-}
-
-static inline void* vcall_38F8(char* self, int slot, cUIThing* w)
-{
-    sVObj_38F8* o = **(sVObj_38F8***)(self + 0x10);
-    return o->vt[slot].fn(vthis(o, o->vt[slot]), self, w->mMiscData);
 }
 
 /**
@@ -587,7 +566,7 @@ void cFEStateBraggingRights::onWidgetEvent(cUIThing* w, unsigned int event)
             break;
         if (mMenuCtrl[1].mbConfirmed == 0)
             break;
-        void* nextState = vcall_38F8(((char*)this), 4, w);
+        cUIState* nextState = mpEngine->mpCustom->getNextState(this, w->mMiscData);
         if (nextState != 0)
             cUIStateStack_push(&mpEngine->mStateStack, nextState);
         break;
@@ -605,7 +584,7 @@ void cFEStateBraggingRights::onWidgetEvent(cUIThing* w, unsigned int event)
             popup->info.miDefaultOption = 1;
             cFEStateNet_showPopup(((char*)this), popup);
         } else {
-            void* nextState = vcall_38F8(((char*)this), 5, w);
+            cUIState* nextState = mpEngine->mpCustom->getPrevState(this, w->mMiscData);
             if (nextState != 0)
                 cUIStateStack_push(&mpEngine->mStateStack, nextState);
             MEM_fill(cBERules_mRules, 0, 0x20);

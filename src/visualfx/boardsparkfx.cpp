@@ -295,11 +295,6 @@ struct sEnt_ABC8 {
 };
 
 
-struct sRiderVE_ABC8 {
-    short delta;
-    short index;
-    int (*fn)(void*);
-};
 
 struct sSparkFx_ABC8 {
     char* rider;                // 0x00 (cRider*)
@@ -490,9 +485,8 @@ extern "C" void cBoardSparkFX_update(sSparkFx_ABC8* self)
             groundColour = presetColour;
             maxChance = 0.10000000149011612f;
         } else {
-            char* sub = self->rider + 0x6C0;
-            sRiderVE_ABC8* vt = *(sRiderVE_ABC8**)sub;
-            sCol_ABC8 c = ((sEnt_ABC8*)(cRenderStateMan_m_state + 0x28))[vt[7].fn(vthis(sub, vt[7]))].col;
+            cBeing& being = *(cRider*)self->rider;
+            sCol_ABC8 c = ((sEnt_ABC8*)(cRenderStateMan_m_state + 0x28))[being.getAIIndex()].col;
             groundColour = sV4_ABC8(c.r, c.g, c.b, c.a);
             ScaleTo_ABC8(groundColour, groundColour, 2.0f);
             groundColour.w = 1.0f;

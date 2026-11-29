@@ -424,22 +424,12 @@ extern "C" void cBENewPlayerInterface_setPlayerCheatCharID(void* self, int a1, i
 extern "C" int strlen(const char* s);
 extern char str_131cheat_char_b[];
 
-struct sVEntryK1F4108 {
-    short delta;
-    short index;
-    void (*fn)(void*);
-};
 
 static inline int IsK1F4108(int id, char* s)
 {
     return id == GetHashValue32(s);
 }
 
-static inline void commitK1F4108(void* np)
-{
-    sVEntryK1F4108* vt = *(sVEntryK1F4108**)((char*)np + 0xC);
-    vt[1].fn(vthis(np, vt[1]));
-}
 
 /**
  * Applies the rider-details popups when they close: the chosen cheat character or a new player name.
@@ -454,22 +444,22 @@ static inline void commitK1F4108(void* np)
  */
 void cFEStateLodgeRiderDetail::onPopupEvent(cUIState* popup, unsigned int event)
 {
-    void* np = cBE_getInterface_Fv(cBE_getBE(), 1);
+    cBEInterface* np = cBE_getInterface_Fv(cBE_getBE(), 1);
     if (event != cUIState::kONPOPUPDESTROY)
         return;
     if (IsK1F4108(popup->mHashName, str_131cheat_char_b)) {
         int cheatCharId = ((cFEStateCheatCharSelect*)popup)->mCheatCharID;
         if (((cFEStateCheatCharSelect*)popup)->mDone != 0) {
-            void* np2 = cBE_getInterface_Fv(cBE_getBE(), 1);
+            cBEInterface* np2 = cBE_getInterface_Fv(cBE_getBE(), 1);
             cBENewPlayerInterface_setPlayerCheatCharID(np2, mUserNum, cheatCharId);
-            commitK1F4108(np2);
+            np2->submit();
         }
     } else if (popup->mHashName == 0) {
         if (((cKeyboardPopup*)popup)->mbAcceptText != 0) {
             char* name = ((cKeyboardPopup*)popup)->mszEditString;
             if (strlen(name) != 0) {
                 cBENewPlayerInterface_setPlayerName(np, mUserNum, name);
-                commitK1F4108(np);
+                np->submit();
             }
         }
     }
@@ -523,7 +513,7 @@ void cFEStateLodgeRiderDetail::onWidgetCreate(cUIThing* w)
     }     else if (hashName == GetHashValue32(str_Option_7)) {
         w->mMiscData = 15;
     } else if (hashName == GetHashValue32(str_rider_name_b)) {
-        void* np = cBE_getInterface_Fv(cBE_getBE(), 1);
+        cBEInterface* np = cBE_getInterface_Fv(cBE_getBE(), 1);
         signed char cid = cBENewPlayerInterface_getRiderCharID(np, cBENewPlayerInterface_getHumanRider(np, 0));
         cUIText_setAsciiString((cUIText*)w, (const char*)cBECharacterInterface_getShortNameByCharacter(cBE_getInterface_Fv(cBE_getBE(), 2), cid, 0));
     }

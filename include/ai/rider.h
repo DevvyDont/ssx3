@@ -181,7 +181,7 @@ struct tCollideInfo {
 // cMemMan_alloc(0x10, "Line Intersect Hint" / "Wall Intersect Hint"); [U] cRider_putAt's inline clear (ClearCache_D660
 // in ai/rider.cpp, On Tour tIntHint::Clear) zeroes exactly these widths: word 0x0, halves 0x4 / 0x6, words 0x8 / 0xC.
 struct tIntHint {
-    tPatchRecord* mPatch;       // 0x0 [O]; [U] the clear zeroes it; cRiderHandler_writeToReplayFrame reads the patch's
+    const tPatchRecord* mPatch; // 0x0 [O]; [U] the clear zeroes it; cRiderHandler_writeToReplayFrame reads the patch's
                                 //      id (+0x150) through it, cRiderHandler_readFromReplayFrame stores the patch back
     unsigned short mU;          // 0x4 [O]; [U] the clear (sh 0x4)
     unsigned short mV;          // 0x6 [O]; [U] the clear (sh 0x6)

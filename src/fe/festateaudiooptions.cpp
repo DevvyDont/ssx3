@@ -4,6 +4,7 @@
 #include "ui/uistate.h"
 #include "ui/uiengine.h"
 #include "ui/uiicon.h"
+#include "ui/uitext.h"
 #include "sound/ssxaudio.h"
 #include "fe/festateaudiooptions.h"
 #include "fe/festatebigradio.h"
@@ -141,54 +142,16 @@ extern char str_kT_FEHELPCustPlayDJ[];
 extern char str_kT_FEHELPCustPlayNoDJ[];
 extern char str_kT_HELPAUDIOEditReq[];
 
-struct sVE_AOWE {
-    short delta;
-    short index;
-    void* (*fn)(void*, ...);
-};
-
-struct sOption_AOWE {
-    char pad_0x0[0x78];
-    int state;                      // 0x78
-    int color;                      // 0x7C
-};
-
-struct sToggle_AOWE {
-    char pad_0x0[0x8];
-    sVE_AOWE* vt;                   // 0x8
-};
-
-struct sAudioOptions_AOWE {
-    char pad_0x0[0x10];
-    char* owner;                    // 0x10
-    char pad_0x14[0x2C];
-    void* screen;                   // 0x40
-    signed char player;             // 0x44
-    char pad_0x45[0x7];
-    sOption_AOWE* options[4];       // 0x4C
-    int selColor;                   // 0x5C
-    int normColor;                  // 0x60
-    sToggle_AOWE* toggles[3];       // 0x64
-    int f70;                        // 0x70
-    int f74;                        // 0x74
-    int sel;                        // 0x78
-    int f7C;                        // 0x7C
-};
-
-struct sWidget_AOWE {
-    char pad_0x0[0x18];
-    int idx;                        // 0x18
-};
-
 static inline int online_AOWE()
 {
     return (int)SSXApp->Game;
 }
 
-static inline void setOption_AOWE(sOption_AOWE* o, int state, int color)
+// Shows a texture-bank element on a mode's check icon (cUIIcon::setElement's stores: no texture id, the element).
+static inline void showCheck_AOWE(cUIIcon* check, cTextureElement* elem)
 {
-    o->state = state;
-    o->color = color;
+    check->mTextureID = -1;
+    check->mpTextureElem = elem;
 }
 
 static inline void setText_AOWE(cUIText* t, char* str)
@@ -196,88 +159,79 @@ static inline void setText_AOWE(cUIText* t, char* str)
     cUIText_setUnicodeStringByID(t, GetHashValue32(str));
 }
 
-static inline void applyMode_AOWE(sAudioOptions_AOWE* self)
+static inline void applyMode_AOWE(cFEStateAudioOptions* state)
 {
-    cBERewardInterface_setRadioMode(cBE_getInterface_Fv(cBE_getBE(), 0xD), self->player, self->f70, self->sel);
-    cSSXAudio_SetRadioMode(cAudioInterface_bxAudio(), self->sel);
-}
-
-static inline void* vcall_AOWE(sAudioOptions_AOWE* self, int slot, sWidget_AOWE* w)
-{
-    char* o = *(char**)self->owner;
-    sVE_AOWE* vt = *(sVE_AOWE**)(o + 4);
-    return vt[slot].fn(vthis(o, vt[slot]), self, w->idx);
-}
-
-static inline void setEnabled_AOWE(sToggle_AOWE* t, int on)
-{
-    ((void (*)(void*, int))t->vt[6].fn)(vthis(t, t->vt[6]), on);
+    cBERewardInterface_setRadioMode(cBE_getInterface_Fv(cBE_getBE(), 0xD), state->mUserNum, state->mCharID,
+            state->mRadioMode);
+    cSSXAudio_SetRadioMode(cAudioInterface_bxAudio(), state->mRadioMode);
 }
 
 /**
  * Handles the audio options menu: select a music mode, open the request-line editor, leave, or show help
  * text.
  *
- * Selecting a mode recolours the boxes and stores it (per player in the reward interface, and in the audio
- * system);
- * the request-line and playlist modes need a custom list (+0x7C). Entry kRowEditRequests opens a cFEStateRequestLine.
- * Leaving
- * stores the mode too. Highlight help depends on whether a list exists and whether this is the in-game pause
- * menu.
+ * Selecting a mode moves the check box (mpCheckBox on the new mode's icon, mpEmptyBox on the old one) and stores it
+ * (per player in the reward interface, and in the audio system); the request-line and playlist modes need a custom
+ * list (mCreatedRequestList). Entry kRowEditRequests opens a cFEStateRequestLine. Leaving stores the mode too and goes
+ * to the custom interface's previous state (popped in game). Highlight help depends on whether a list exists and
+ * whether this is the in-game pause menu; in game only the highlighted request option, and only while it has no list,
+ * stays enabled (cUIThing::setEnabled).
  *
- * @param w  the menu entry (its index at +0x18), or 0
+ * @param w  the menu entry (its id in mMiscData), or 0
  * @param event  widget event number (On Tour Event)
  */
-extern "C" void cFEStateAudioOptions_onWidgetEvent(sAudioOptions_AOWE* self, sWidget_AOWE* w, unsigned int event)
+void cFEStateAudioOptions::onWidgetEvent(cUIThing* w, unsigned int event)
 {
     if (w == 0)
         return;
     switch (event) {
     case cUIState::kONNEXT: {
-        int idx = w->idx;
+        int idx = w->mMiscData;
         if (idx != kRADIOMODE_RADIO && idx != kRADIOMODE_MOUNTAIN) {
             if (idx != kRADIOMODE_REQUESTLINE && idx != kRADIOMODE_PLAYLIST)
                 goto other;
-            if (self->f7C == 0)
+            if (mCreatedRequestList == 0)
                 return;
         }
-        setOption_AOWE(self->options[self->sel], -1, self->normColor);
-        self->sel = w->idx;
-        setOption_AOWE(self->options[self->sel], -1, self->selColor);
-        applyMode_AOWE(self);
+        showCheck_AOWE(mpChecks[mRadioMode], mpEmptyBox);
+        mRadioMode = w->mMiscData;
+        showCheck_AOWE(mpChecks[mRadioMode], mpCheckBox);
+        applyMode_AOWE(this);
         break;
     other:
         if (idx != cFEStateAudioOptions::kRowEditRequests)
             return;
-        if (self->f74 == 0 && self->f7C == 0)
+        if (mInStore == 0 && mCreatedRequestList == 0)
             return;
-        cFEStateRequestLine* popup = (cFEStateRequestLine*)cFEStateRequestLine_cFEStateRequestLine((cFEStateRequestLine*)cMemMan_alloc(528, str_cFEStateRequestLine, 0, 0), self->owner, self->player, self->f74);
+        cFEStateRequestLine* popup = (cFEStateRequestLine*)cFEStateRequestLine_cFEStateRequestLine(
+                (cFEStateRequestLine*)cMemMan_alloc(528, str_cFEStateRequestLine, 0, 0), (char*)mpEngine, mUserNum,
+                mInStore);
         if (online_AOWE()) {
             popup->mAttrState = (popup->mAttrState & ~0x3F00) | 0x100;
-            cUIStateStack_pushSpecial(self->owner + 0x18, popup, 0, 0);
+            cUIStateStack_pushSpecial(&mpEngine->mStateStack, popup, 0, 0);
         } else {
-            cUIStateStack_push(self->owner + 0x18, popup);
+            cUIStateStack_push(&mpEngine->mStateStack, popup);
         }
         break;
     }
     case cUIState::kONPREV:
-        applyMode_AOWE(self);
+        applyMode_AOWE(this);
         if (online_AOWE()) {
-            cUIStateStack_pop(self->owner + 0x18, 1);
+            cUIStateStack_pop(&mpEngine->mStateStack, 1);
         } else {
-            void* nextState = vcall_AOWE(self, 5, w);
+            cUIState* nextState = mpEngine->mpCustom->getPrevState(this, w->mMiscData);
             if (nextState != 0)
-                cUIStateStack_push(self->owner + 0x18, nextState);
+                cUIStateStack_push(&mpEngine->mStateStack, nextState);
         }
         break;
     case cUIState::kONGAINFOCUS: {
-        cUIText* text = cUIScreen_getObjectByHashName(self->screen, GetHashValue32(str_helptext));
+        cUIText* text = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_helptext));
         if (text == 0)
             return;
         bool isOnline = false;
         bool toggle2Enabled = false;
         bool toggle1Enabled = false;
-        switch (w->idx) {
+        switch (w->mMiscData) {
         case kRADIOMODE_RADIO:
             setText_AOWE(text, str_kT_HELPAUDIORadioBig);
             break;
@@ -285,11 +239,11 @@ extern "C" void cFEStateAudioOptions_onWidgetEvent(sAudioOptions_AOWE* self, sWi
             setText_AOWE(text, str_kT_HELPAUDIOBMA);
             break;
         case kRADIOMODE_REQUESTLINE:
-            if (self->f7C == 0) {
+            if (mCreatedRequestList == 0) {
                 toggle1Enabled = online_AOWE();
                 if (online_AOWE())
                     setText_AOWE(text, str_kT_HELPAUDIOCreateInLodge);
-                else if (self->f74 == 0)
+                else if (mInStore == 0)
                     setText_AOWE(text, str_kT_HELPAUDIOCreateInCTM);
                 else
                     setText_AOWE(text, str_kT_HELPAUDIOCreate);
@@ -297,11 +251,11 @@ extern "C" void cFEStateAudioOptions_onWidgetEvent(sAudioOptions_AOWE* self, sWi
                 setText_AOWE(text, str_kT_FEHELPCustPlayDJ);
             break;
         case kRADIOMODE_PLAYLIST:
-            if (self->f7C == 0) {
+            if (mCreatedRequestList == 0) {
                 toggle2Enabled = online_AOWE();
                 if (online_AOWE())
                     setText_AOWE(text, str_kT_HELPAUDIOCreateInLodge);
-                else if (self->f74 == 0)
+                else if (mInStore == 0)
                     setText_AOWE(text, str_kT_HELPAUDIOCreateInCTM);
                 else
                     setText_AOWE(text, str_kT_HELPAUDIOCreate);
@@ -309,7 +263,7 @@ extern "C" void cFEStateAudioOptions_onWidgetEvent(sAudioOptions_AOWE* self, sWi
                 setText_AOWE(text, str_kT_FEHELPCustPlayNoDJ);
             break;
         case cFEStateAudioOptions::kRowEditRequests:
-            if (self->f74 == 0 && self->f7C == 0) {
+            if (mInStore == 0 && mCreatedRequestList == 0) {
                 isOnline = online_AOWE();
                 if (online_AOWE())
                     setText_AOWE(text, str_kT_HELPAUDIOCreateInLodge);
@@ -320,9 +274,9 @@ extern "C" void cFEStateAudioOptions_onWidgetEvent(sAudioOptions_AOWE* self, sWi
             break;
         }
         if (online_AOWE()) {
-            setEnabled_AOWE(self->toggles[0], isOnline);
-            setEnabled_AOWE(self->toggles[1], toggle1Enabled);
-            setEnabled_AOWE(self->toggles[2], toggle2Enabled);
+            mpEditRequestOption->setEnabled(isOnline);
+            mpRequestLineOption->setEnabled(toggle1Enabled);
+            mpPlaylistOption->setEnabled(toggle2Enabled);
         }
         break;
     }

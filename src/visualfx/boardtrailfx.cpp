@@ -332,11 +332,6 @@ struct sBTRSRow_8938 {
     char pad[0xF0 - 0x10];
 };
 
-struct sBTVEnt_8938 {
-    short delta;
-    short index;
-    int (*fn)(void*);
-};
 
 // cRenderStateMan_m_state: the lens/surface table, 8 rows of 0xF0 bytes (config size 0x780); sBTRSRow_8938 views a row from its +0x28 field
 extern char cRenderStateMan_m_state[];
@@ -774,9 +769,8 @@ extern "C" void cBoardTrailFX_update(sBTrail_8938* self)
     self->strip[4][prev].pos = btAdd(botEdge, h);
     self->strip[1][prev].pos = btAdd(btAdd(botEdge, btScale(innerWidth, self->w2)), w);
     self->strip[5][prev].pos = btAdd(btAdd(btAdd(botEdge, outerWidth), h), h);
-    char* being = (char*)&VPTR_AT(self->rider, sizeof(cRiderState));
-    sBTVEnt_8938* vt = *(sBTVEnt_8938**)being;
-    sBTCol_8938 c = ((sBTRSRow_8938*)(cRenderStateMan_m_state + 0x28))[vt[7].fn(vthis(being, vt[7]))].col;
+    cBeing& being = *self->rider;
+    sBTCol_8938 c = ((sBTRSRow_8938*)(cRenderStateMan_m_state + 0x28))[being.getAIIndex()].col;
     for (int i = 0; i < 6; i++) {
         self->strip[i][self->head].a = self->strip[i][prev].a = (int)btClamp(c.a * 255.0f, 0.0f, 255.0f);
         self->strip[i][self->head].r = self->strip[i][prev].r = (int)btClamp(c.r * 255.0f, 0.0f, 255.0f);

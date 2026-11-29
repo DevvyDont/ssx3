@@ -813,16 +813,11 @@ void cMoveNode::transferEffectModifier(cMoveNode* other)
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_getRootTransform);
 #ifdef SKIP_ASM
-struct sMnVEntryP_6078 {
-    short delta;
-    short index;
-    const t4Matrix* (*fn)(void*);
-};
-// Virtual call through the modifier object's vtable (slot 18); taking the object by reference matches the register allocation.
-static inline const t4Matrix* VCall18_6078(char*& o)
+// The root transform modifier's getRootTransform (slot 18); taking the modifier by reference matches the register
+// allocation (as a direct call g++ keeps the block pointer in $2, retail $3).
+static inline const t4Matrix* rootTransform_6078(cTransformModifier*& m)
 {
-    sMnVEntryP_6078* vt = *(sMnVEntryP_6078**)o;
-    return vt[18].fn(vthis(o, vt[18]));
+    return m->getRootTransform();
 }
 /**
  * Returns the node's world transform: its root transform modifier's (slot 18), or the object's own matrix.
@@ -831,10 +826,10 @@ static inline const t4Matrix* VCall18_6078(char*& o)
  */
 const t4Matrix* cMoveNode::getRootTransform()
 {
-    char** modBlock = (char**)ModifierBlock;
-    char* transformModifier = modBlock ? *modBlock : 0;
+    tModifierBlock* modBlock = ModifierBlock;
+    cTransformModifier* transformModifier = modBlock ? modBlock->RootTransform : 0;
     if (transformModifier != 0)
-        return VCall18_6078(transformModifier);
+        return rootTransform_6078(transformModifier);
     return (const t4Matrix*)&Instance->m_fmTransform;
 }
 #endif
@@ -842,16 +837,11 @@ const t4Matrix* cMoveNode::getRootTransform()
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_getInstAnimMats);
 #ifdef SKIP_ASM
-struct sMnVEntryI2_60C0 {
-    short delta;
-    short index;
-    const t4Matrix* (*fn)(void*, tInstanceRecord*);
-};
-// Taking the object by reference matches the target's register allocation (see cMoveNode_getRootTransform).
-static inline const t4Matrix* VCall23_60C0(char*& o, tInstanceRecord* a)
+// The root transform modifier's getAnimMats (slot 23); taking the modifier by reference matches the target's register
+// allocation (see cMoveNode_getRootTransform).
+static inline const t4Matrix* animMats_60C0(cTransformModifier*& m, tInstanceRecord* inst)
 {
-    sMnVEntryI2_60C0* vt = *(sMnVEntryI2_60C0**)o;
-    return vt[23].fn(vthis(o, vt[23]), a);
+    return m->getAnimMats(inst);
 }
 /**
  * Returns the animation matrices for an instance: the root transform modifier's (slot 23), else the node's
@@ -863,10 +853,10 @@ static inline const t4Matrix* VCall23_60C0(char*& o, tInstanceRecord* a)
 // Asks the modifier object (slot 23, passing a through), then falls back to the node's own slot 27.
 const t4Matrix* cMoveNode::getInstAnimMats(tInstanceRecord* inst)
 {
-    char** modBlock = (char**)ModifierBlock;
-    char* transformModifier = modBlock ? *modBlock : 0;
+    tModifierBlock* modBlock = ModifierBlock;
+    cTransformModifier* transformModifier = modBlock ? modBlock->RootTransform : 0;
     if (transformModifier != 0) {
-        const t4Matrix* animMats = VCall23_60C0(transformModifier, inst);
+        const t4Matrix* animMats = animMats_60C0(transformModifier, inst);
         if (animMats != 0) return animMats;
     }
     return getAnimMats();
@@ -1365,18 +1355,6 @@ void cMoveNode::restoreOverlapSystem()
 INCLUDE_ASM("object/movenode", cMoveNode_updateOverlapSystem);
 #ifdef SKIP_ASM
 
-
-struct sMnVEntM_68B0 {
-    short delta;
-    short index;
-    t4Vector* (*fn)(void*);
-};
-struct sMnVEnt_68B0 {
-    short delta;
-    short index;
-    void (*fn)(void*);
-};
-
 extern "C" tBoundBox* tModifierBlock_getBoundBox_68B0(void* mb) __asm__("tModifierBlock_getBoundBox");
 extern "C" float tModifierBlock_getRadius(void* mb);
 extern "C" void* cObjectInterface_getNash(void);
@@ -1412,18 +1390,17 @@ static inline void vu0Add_68B0(t4Vector& out, const t4Vector& a, const t4Vector&
     out = r;
 }
 
-// World position: translation row of the node's transform (virtual slot 24).
-static inline t4Vector pos_68B0(char* vself)
+// World position: translation row of the node's transform (getRootTransform, virtual slot 24).
+static inline t4Vector pos_68B0(cMoveNode* node)
 {
-    cMoveNode* self = (cMoveNode*)vself;
-    sMnVEntM_68B0* vt = (sMnVEntM_68B0*)VPTR_OF(cObjNode, self);
-    return vt[24].fn(vthis(self, vt[24]))[3];
+    return node->getRootTransform()->row[3];
 }
 
-static inline void VCall24_68B0(char*& o)
+// The root transform modifier's updateOverlapSystem (slot 24), the modifier taken by reference (see
+// cMoveNode_getRootTransform).
+static inline void updateOverlap_68B0(cTransformModifier*& m)
 {
-    sMnVEnt_68B0* vt = *(sMnVEnt_68B0**)o;
-    vt[24].fn(vthis(o, vt[24]));
+    m->updateOverlapSystem();
 }
 
 /**
@@ -1433,8 +1410,8 @@ static inline void VCall24_68B0(char*& o)
 // Refits the modifier block's bound box around the node's position (radius from the block) and re-files it.
 void cMoveNode::updateOverlapSystem()
 {
-    char** modBlock = (char**)ModifierBlock;
-    char* transformModifier = modBlock ? *modBlock : 0;
+    tModifierBlock* modBlock = ModifierBlock;
+    cTransformModifier* transformModifier = modBlock ? modBlock->RootTransform : 0;
     if (transformModifier == 0)
         return;
     tBoundBox box;
@@ -1446,14 +1423,14 @@ void cMoveNode::updateOverlapSystem()
     rv.y = radius;
     rv.z = radius;
     t4Vector corner;
-    vu0Sub_68B0(corner, pos_68B0(((char*)this)), rv);
+    vu0Sub_68B0(corner, pos_68B0(this), rv);
     box.MinPoint = corner;
-    vu0Add_68B0(corner, pos_68B0(((char*)this)), rv);
+    vu0Add_68B0(corner, pos_68B0(this), rv);
     box.MaxPoint = corner;
     tModifierBlock_setBoundBox_K(ModifierBlock, &box);
     void* obj = Instance;
     nash_Nash_movenode(cObjectInterface_getNash(), 0, obj, &box, &old);
-    VCall24_68B0(transformModifier);
+    updateOverlap_68B0(transformModifier);
 }
 #endif
 
@@ -1679,12 +1656,11 @@ int cMultiSplineModifier_incFocusCount_2(void* self, void* a1) __asm__("cMultiSp
  */
 int cMoveNode::incFocusCount(tInstanceRecord* pInst)
 {
-    void* block = ((void*)ModifierBlock);
+    tModifierBlock* block = ModifierBlock;
     if (block != 0) {
-        void* node = *(void**)block;
+        cTransformModifier* node = block->RootTransform;
         if (node != 0) {
-            sVEntry<int(void*)>* vt = *(sVEntry<int(void*)>**)node;
-            if (vt[26].fn(vthis(node, vt[26])) == cTransformModifier::kTransform_MultiSpline) {
+            if (node->getTransformType() == cTransformModifier::kTransform_MultiSpline) {
                 return cMultiSplineModifier_incFocusCount_2(*(void**)ModifierBlock, pInst);
             }
         }
@@ -1697,12 +1673,6 @@ int cMoveNode::incFocusCount(tInstanceRecord* pInst)
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_decFocusCount);
 #ifdef SKIP_ASM
-struct sMnVEntryI6CC8 {
-    short delta;
-    short index;
-    int (*fn)(void*);
-};
-
 // PORT: cMultiSplineModifier_decFocusCount takes one argument, but this caller passes a second ($5 = a1);
 // the original declaration it was compiled against must have had two parameters.
 int cMultiSplineModifier_decFocusCount_2(void* self, void* a1) __asm__("cMultiSplineModifier_decFocusCount__FPv");
@@ -1715,12 +1685,11 @@ int cMultiSplineModifier_decFocusCount_2(void* self, void* a1) __asm__("cMultiSp
  */
 int cMoveNode::decFocusCount(tInstanceRecord* pInst)
 {
-    void* block = ((void*)ModifierBlock);
+    tModifierBlock* block = ModifierBlock;
     if (block != 0) {
-        void* node = *(void**)block;
+        cTransformModifier* node = block->RootTransform;
         if (node != 0) {
-            sMnVEntryI6CC8* vt = *(sMnVEntryI6CC8**)node;
-            if (vt[26].fn(vthis(node, vt[26])) == cTransformModifier::kTransform_MultiSpline) {
+            if (node->getTransformType() == cTransformModifier::kTransform_MultiSpline) {
                 return cMultiSplineModifier_decFocusCount_2(*(void**)ModifierBlock, pInst);
             }
         }

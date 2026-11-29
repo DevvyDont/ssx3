@@ -84,6 +84,7 @@ struct cFEStateAudioOptions : public cFEState {
     int isInStore() __asm__("cFEStateAudioOptions_isInStore");
     virtual ~cFEStateAudioOptions();   // g++'s own symbol _$_20cFEStateAudioOptions (the retail label renamed)
     virtual void onWidgetCreate(cUIThing* w) __asm__("cFEStateAudioOptions_onWidgetCreate");
+    virtual void onWidgetEvent(cUIThing* w, unsigned int event) __asm__("cFEStateAudioOptions_onWidgetEvent");
     virtual void onCreateScreen() __asm__("cFEStateAudioOptions_onCreateScreen");
     virtual void onDestroyScreen() __asm__("cFEStateAudioOptions_onDestroyScreen");
     virtual bool onGainTransition(int bFirstTime) __asm__("cFEStateAudioOptions_onGainTransition");

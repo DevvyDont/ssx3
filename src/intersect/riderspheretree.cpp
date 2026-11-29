@@ -1272,34 +1272,8 @@ struct sPatch_B6E0 {
     sCell_B6E0 coarse[3][3];    // 0x1A90
 };
 
-struct sVE_B6E0 {
-    short delta;
-    short pad;
-    union {
-        int (*test)(void* self, void* a, void* b, void* c, t4Vector* n, void* d, void* e, void* f);
-        void (*uv)(void* self, void* obj, float* u, float* v, void* d, void* e, void* f);
-    };
-};
 
-struct sQuery_B6E0 {
-    int type;           // 0x00
-    int pad_0x04;
-    int facing;         // 0x08
-    int pad_0x0C;
-    t4Vector dir;    // 0x10
-    t4Vector hi;     // 0x20
-    t4Vector lo;     // 0x30
-    char pad_0x40[0x10];
-    sVE_B6E0* vt;       // 0x50
-};
 
-struct sHitCache_B6E0 {
-    void* obj;              // 0x00
-    unsigned short u;       // 0x04
-    unsigned short v;       // 0x06
-    int tri;                // 0x08
-    int type;               // 0x0C
-};
 
 // PORT: PS2-only VU0 inline asm (bounds of four points).
 static inline void Bounds_B6E0(sCell_B6E0* c, const t4Vector& a, const t4Vector& b,
@@ -1354,11 +1328,11 @@ static inline float TriNormal_B6E0(t4Vector& n, const t4Vector& a, const t4Vecto
 }
 
 // does the cell's bounding box overlap the query box?
-static inline int Overlap_B6E0(const sCell_B6E0* c, const sQuery_B6E0* q)
+static inline int Overlap_B6E0(const sCell_B6E0* c, const cWorldIntersectType* q)
 {
-    return q->hi.x > c->lo.x && q->lo.x < c->hi.x
-        && q->hi.y > c->lo.y && q->lo.y < c->hi.y
-        && q->hi.z > c->lo.z && q->lo.z < c->hi.z;
+    return q->boxMax.x > c->lo.x && q->boxMin.x < c->hi.x
+        && q->boxMax.y > c->lo.y && q->boxMin.y < c->hi.y
+        && q->boxMax.z > c->lo.z && q->boxMin.z < c->hi.z;
 }
 
 // the cell's k-th triangle normal, built on first use (99999997952 marks a degenerate triangle)
@@ -1372,37 +1346,33 @@ static inline t4Vector& CellNormal_B6E0(sCell_B6E0* cell, int k, const t4Vector&
     return cell->n[k];
 }
 
-// query against a 9x9-cell terrain patch (coarse 3x3 cells for type 0): tries the cached cell first,
-// then every cell whose bounds overlap the query box; returns the hit cell's uv in uvOut
-extern "C" bool cWorldIntersectType_IsPatchInt_typed(sQuery_B6E0* q, void* obj, sPatch_B6E0* patch, void* a3, void* a4,
-                                   void* a5, float* uvOut, sHitCache_B6E0* cache) __asm__("cWorldIntersectType_IsPatchInt");
 /**
  * Intersects a world query with a tessellated terrain patch, trying the cell remembered in a hint first.
  *
- * Low precision (query +0x0 = 0) walks the 3 x 3 coarse cells (+0x1A90 of @p patch, every third vertex); otherwise the
- * 9 x 9 fine cells (+0x650). Each cell's bounds and its two triangles' normals are computed on first use (1e10 marks
- * "not yet", a normal flagged 99999997952 a degenerate triangle). A cell whose bounds overlap the query box (+0x30 min,
- * +0x20 max) has its triangles tested with the query's virtual triangle test (slot 4), skipping triangles whose normal
- * points along the reject normal (+0x10, dot > 0.8) when the reject flag (+0x8) is set.
+ * Low precision (mPrecision kIntPrecision_Low) walks the 3 x 3 coarse cells (+0x1A90 of the tessellation, every third
+ * vertex); otherwise the 9 x 9 fine cells (+0x650). Each cell's bounds and its two triangles' normals are computed on
+ * first use (1e10 marks "not yet", a normal flagged 99999997952 a degenerate triangle). A cell whose bounds overlap the
+ * query box (boxMin / boxMax) has its triangles tested with IsTriInt, skipping triangles whose normal points along
+ * rejectNormal (dot > 0.8) when useRejectNormal is set.
  *
- * On a hit the uv is the cell centre (refined by virtual slot 8 at high precision, 2), and the hint remembers patch,
- * cell and triangle. When the hinted cell misses, the hint is cleared and all cells are walked. Called by cOverlapList_terrainIntersect
- * and TerrainCallback_intersectpatch once cAIFwdDiffCache_GetFwdDiff has fetched the tessellation.
+ * On a hit the uv is the cell centre (refined by IntersectSubPatch at kIntPrecision_High), and the hint remembers
+ * patch, cell and triangle. When the hinted cell misses, the hint is cleared and all cells are walked. Called by
+ * cOverlapList_terrainIntersect and TerrainCallback_intersectpatch once cAIFwdDiffCache_GetFwdDiff has fetched the
+ * tessellation.
  *
- * @param query  the world intersection query (this)
- * @param obj  the terrain patch record (On Tour pPatch)
- * @param patch  its tessellation (On Tour pFwdDiff)
- * @param hitPos  out: the hit position (On Tour ipos)
- * @param hitNormal  out: the hit normal (On Tour inorm)
- * @param hitParam  out: the hit parameter (On Tour param)
- * @param uvOut  out: the hit's patch u, v (On Tour uv)
- * @param cache  the hint, or 0 (On Tour tIntHint* hint)
+ * @param pPatch  the terrain patch record
+ * @param pFwdDiff  its tessellation (viewed as sPatch_B6E0: the 10 x 10 vertices and the cells)
+ * @param ipos  out: the hit position
+ * @param inorm  out: the hit normal
+ * @param hitParam  out: the hit parameter
+ * @param uv  out: the hit's patch u, v
+ * @param hint  the hint, or 0
  * @return true on a hit, else false
  */
-extern "C" bool cWorldIntersectType_IsPatchInt_typed(sQuery_B6E0* query, void* obj, sPatch_B6E0* patch, void* hitPos,
-        void* hitNormal,
-                                   void* hitParam, float* uvOut, sHitCache_B6E0* cache)
+bool cWorldIntersectType::IsPatchInt(const tPatchRecord* pPatch, tAIFwdDiff* pFwdDiff, t4Vector& ipos, t4Vector& inorm,
+        float& hitParam, t2Vector& uv, tIntHint* hint) const
 {
+    sPatch_B6E0* patch = (sPatch_B6E0*)pFwdDiff;
     // the cached cell's row is scaled by its own step variable: the binary keeps it in a
     // second register next to step and multiplies only the row index by it
     int rowStep;
@@ -1412,7 +1382,7 @@ extern "C" bool cWorldIntersectType_IsPatchInt_typed(sQuery_B6E0* query, void* o
     float scale;
     float half;
     sCell_B6E0* cell;
-    if (query->type == 0) {
+    if (mPrecision == 0) {
         step = 3;
         rowStep = 3;
         skip = 21;
@@ -1429,56 +1399,52 @@ extern "C" bool cWorldIntersectType_IsPatchInt_typed(sQuery_B6E0* query, void* o
         half = 1.0f / 18.0f;
         cell = patch->fine[0];
     }
-    if (cache != 0 && cache->obj == obj && cache->type == query->type) {
+    if (hint != 0 && hint->mPatch == pPatch && hint->mPrecision == mPrecision) {
         sCell_B6E0* cachedCell;
-        if (cache->type == 0)
-            cachedCell = &patch->coarse[cache->u][cache->v];
+        if (hint->mPrecision == 0)
+            cachedCell = &patch->coarse[hint->mU][hint->mV];
         else
-            cachedCell = &patch->fine[cache->u][cache->v];
-        t4Vector* corner00 = &patch->verts[cache->u * rowStep][cache->v * step];
+            cachedCell = &patch->fine[hint->mU][hint->mV];
+        t4Vector* corner00 = &patch->verts[hint->mU * rowStep][hint->mV * step];
         t4Vector* corner10 = corner00 + step * 10;
         t4Vector* corner01 = corner00 + step;
         t4Vector* corner11 = corner10 + step;
         if (cachedCell->lo.x == 10000000000.0f)
             Bounds_B6E0(cachedCell, *corner00, *corner10, *corner01, *corner11);
-        if (cache->tri) {
+        if (hint->mFirstTri) {
             t4Vector& triNormal0 = CellNormal_B6E0(cachedCell, 0, *corner11, *corner10, *corner01);
-            if (triNormal0.x != 99999997952.0f && (!query->facing || Dot_A1C0(triNormal0, query->dir) <= 0.8f)) {
-                sVE_B6E0* vt = query->vt;
-                if (vt[4].test(vthis(query, vt[4]), corner11, corner10, corner01, &triNormal0, hitPos, hitNormal, hitParam)) {
-                    float hitU = cache->u * scale + half;
-                    float hitV = cache->v * scale + half;
-                    if (query->type == kIntPrecision_High) {
-                        sVE_B6E0* vt = query->vt;
-                        vt[8].uv(vthis(query, vt[8]), obj, &hitU, &hitV, hitPos, hitNormal, hitParam);
+            if (triNormal0.x != 99999997952.0f && (!useRejectNormal || Dot_A1C0(triNormal0, rejectNormal) <= 0.8f)) {
+                if (IsTriInt(*corner11, *corner10, *corner01, triNormal0, ipos, inorm, hitParam)) {
+                    float hitU = hint->mU * scale + half;
+                    float hitV = hint->mV * scale + half;
+                    if (mPrecision == kIntPrecision_High) {
+                        IntersectSubPatch(pPatch, hitU, hitV, ipos, inorm, hitParam);
                     }
-                    uvOut[0] = hitU;
-                    uvOut[1] = hitV;
+                    uv.x = hitU;
+                    uv.y = hitV;
                     return true;
                 }
             }
         } else {
             t4Vector& triNormal1 = CellNormal_B6E0(cachedCell, 1, *corner01, *corner10, *corner00);
-            if (triNormal1.x != 99999997952.0f && (!query->facing || Dot_A1C0(triNormal1, query->dir) <= 0.8f)) {
-                sVE_B6E0* vt = query->vt;
-                if (vt[4].test(vthis(query, vt[4]), corner01, corner10, corner00, &triNormal1, hitPos, hitNormal, hitParam)) {
-                    float hitU = cache->u * scale + half;
-                    float hitV = cache->v * scale + half;
-                    if (query->type == kIntPrecision_High) {
-                        sVE_B6E0* vt = query->vt;
-                        vt[8].uv(vthis(query, vt[8]), obj, &hitU, &hitV, hitPos, hitNormal, hitParam);
+            if (triNormal1.x != 99999997952.0f && (!useRejectNormal || Dot_A1C0(triNormal1, rejectNormal) <= 0.8f)) {
+                if (IsTriInt(*corner01, *corner10, *corner00, triNormal1, ipos, inorm, hitParam)) {
+                    float hitU = hint->mU * scale + half;
+                    float hitV = hint->mV * scale + half;
+                    if (mPrecision == kIntPrecision_High) {
+                        IntersectSubPatch(pPatch, hitU, hitV, ipos, inorm, hitParam);
                     }
-                    uvOut[0] = hitU;
-                    uvOut[1] = hitV;
+                    uv.x = hitU;
+                    uv.y = hitV;
                     return true;
                 }
             }
         }
-        cache->obj = 0;
-        cache->u = 0;
-        cache->v = 0;
-        cache->tri = 0;
-        cache->type = 0;
+        hint->mPatch = 0;
+        hint->mU = 0;
+        hint->mV = 0;
+        hint->mFirstTri = 0;
+        hint->mPrecision = 0;
     }
     t4Vector* corner00 = patch->verts[0];
     for (int cellU = 0; cellU < n; cellU++) {
@@ -1488,47 +1454,45 @@ extern "C" bool cWorldIntersectType_IsPatchInt_typed(sQuery_B6E0* query, void* o
         for (int cellV = 0; cellV < n; cellV++) {
             if (cell->lo.x == 10000000000.0f)
                 Bounds_B6E0(cell, *corner00, *corner10, *corner01, *corner11);
-            if (Overlap_B6E0(cell, query)) {
+            if (Overlap_B6E0(cell, this)) {
                 t4Vector& triNormal0 = CellNormal_B6E0(cell, 0, *corner11, *corner10, *corner01);
-                if (triNormal0.x != 99999997952.0f && (!query->facing || Dot_A1C0(triNormal0, query->dir) <= 0.8f)) {
-                    sVE_B6E0* vt = query->vt;
-                    if (vt[4].test(vthis(query, vt[4]), corner11, corner10, corner01, &triNormal0, hitPos, hitNormal, hitParam)) {
+                if (triNormal0.x != 99999997952.0f
+                        && (!useRejectNormal || Dot_A1C0(triNormal0, rejectNormal) <= 0.8f)) {
+                    if (IsTriInt(*corner11, *corner10, *corner01, triNormal0, ipos, inorm, hitParam)) {
                         float hitU = cellU * scale + half;
                         float hitV = cellV * scale + half;
-                        if (query->type == kIntPrecision_High) {
-                            sVE_B6E0* vt = query->vt;
-                            vt[8].uv(vthis(query, vt[8]), obj, &hitU, &hitV, hitPos, hitNormal, hitParam);
+                        if (mPrecision == kIntPrecision_High) {
+                            IntersectSubPatch(pPatch, hitU, hitV, ipos, inorm, hitParam);
                         }
-                        uvOut[0] = hitU;
-                        uvOut[1] = hitV;
-                        if (cache) {
-                            cache->obj = obj;
-                            cache->u = cellU;
-                            cache->v = cellV;
-                            cache->tri = 1;
-                            cache->type = query->type;
+                        uv.x = hitU;
+                        uv.y = hitV;
+                        if (hint) {
+                            hint->mPatch = pPatch;
+                            hint->mU = cellU;
+                            hint->mV = cellV;
+                            hint->mFirstTri = 1;
+                            hint->mPrecision = mPrecision;
                         }
                         return true;
                     }
                 }
                 t4Vector& triNormal1 = CellNormal_B6E0(cell, 1, *corner01, *corner10, *corner00);
-                if (triNormal1.x != 99999997952.0f && (!query->facing || Dot_A1C0(triNormal1, query->dir) <= 0.8f)) {
-                    sVE_B6E0* vt = query->vt;
-                    if (vt[4].test(vthis(query, vt[4]), corner01, corner10, corner00, &triNormal1, hitPos, hitNormal, hitParam)) {
+                if (triNormal1.x != 99999997952.0f
+                        && (!useRejectNormal || Dot_A1C0(triNormal1, rejectNormal) <= 0.8f)) {
+                    if (IsTriInt(*corner01, *corner10, *corner00, triNormal1, ipos, inorm, hitParam)) {
                         float hitU = cellU * scale + half;
                         float hitV = cellV * scale + half;
-                        if (query->type == kIntPrecision_High) {
-                            sVE_B6E0* vt = query->vt;
-                            vt[8].uv(vthis(query, vt[8]), obj, &hitU, &hitV, hitPos, hitNormal, hitParam);
+                        if (mPrecision == kIntPrecision_High) {
+                            IntersectSubPatch(pPatch, hitU, hitV, ipos, inorm, hitParam);
                         }
-                        uvOut[0] = hitU;
-                        uvOut[1] = hitV;
-                        if (cache) {
-                            cache->obj = obj;
-                            cache->u = cellU;
-                            cache->v = cellV;
-                            cache->tri = 0;
-                            cache->type = query->type;
+                        uv.x = hitU;
+                        uv.y = hitV;
+                        if (hint) {
+                            hint->mPatch = pPatch;
+                            hint->mU = cellU;
+                            hint->mV = cellV;
+                            hint->mFirstTri = 0;
+                            hint->mPrecision = mPrecision;
                         }
                         return true;
                     }
@@ -1572,43 +1536,20 @@ static inline float vDot_C0F8(const t4Vector& a, const t4Vector& b)
     return r;
 }
 
-
-
-
-struct sVE_C0F8a {
-    short delta;
-    short index;
-    int (*fn)(void*, t4Vector*, t4Vector*, t4Vector*, t4Vector*, t4Vector*, t4Vector*, float*);
-};
-struct sVE_C0F8b {
-    short delta;
-    short index;
-    int (*fn)(void*, const t3Vector&, const t3Vector&);
-};
-
-struct sTriTester_C0F8 {
-    char pad0[0x8];
-    int useNormal;          // 0x8
-    char padC[0x4];
-    t4Vector dir;           // 0x10
-    char pad20[0x30];
-    sVE_C0F8a* vt;          // 0x50
-};
-
 /**
  * Intersects the query with a polygon mesh and records the hits.
  *
- * For meshes of fewer than 11 triangles tests each triangle through the query's virtual slot 4 (one-sided) or 5
- * (two-sided), skipping triangles whose normal points along the query direction (dot > 0.8) when the query asks;
- * larger meshes take a second path. Each hit fills a record in @p out (type 2, position, normal). The hit
- * capacity On Tour passes as num is not declared here.
+ * For meshes of fewer than 11 triangles tests each triangle with IsTriInt (one-sided) or Is2SidedTriInt
+ * (two-sided), skipping triangles whose normal points along rejectNormal (dot > 0.8) when useRejectNormal is set;
+ * larger meshes first test each 10-face box (IsInBoxTransformed). Each hit fills a record in @p out (type 2,
+ * position, normal). The hit capacity On Tour passes as num is not declared here.
  *
  * @param mesh  the polygon mesh
  * @param flag  nonzero for two-sided triangles (On Tour is2Sided)
  * @param out   out: the hit records
  * @return the number of hits
  */
-extern "C" int cWorldIntersectType_IsMeshInt(sTriTester_C0F8* self, tPolyModelMesh* mesh, int flag, tIntersectInfo* out)
+int cWorldIntersectType::IsMeshInt(tPolyModelMesh* mesh, int flag, tIntersectInfo* out) const
 {
     t4Vector pos;
     t4Vector hn;
@@ -1617,18 +1558,18 @@ extern "C" int cWorldIntersectType_IsMeshInt(sTriTester_C0F8* self, tPolyModelMe
     if (mesh->NumFaces < 11) {
         for (int i = 0; i < mesh->NumFaces; i++) {
             t4Vector* nrm = &mesh->Normal[i];
-            if (self->useNormal != 0 && vDot_C0F8(*nrm, self->dir) > 0.8f) {
+            if (useRejectNormal != 0 && vDot_C0F8(*nrm, rejectNormal) > 0.8f) {
                 continue;
             }
-                        t4Vector* vertices = mesh->Vertex;
+            t4Vector* vertices = mesh->Vertex;
             t4Vector* corner0 = &vertices[mesh->Face[i][0]];
             t4Vector* corner1 = &vertices[mesh->Face[i][1]];
             t4Vector* corner2 = &vertices[mesh->Face[i][2]];
             int isHit;
             if (flag != 0) {
-                isHit = self->vt[5].fn(vthis(self, self->vt[5]), corner0, corner1, corner2, nrm, &pos, &hn, &hitParam);
+                isHit = Is2SidedTriInt(*corner0, *corner1, *corner2, *nrm, pos, hn, hitParam);
             } else {
-                isHit = self->vt[4].fn(vthis(self, self->vt[4]), corner0, corner1, corner2, nrm, &pos, &hn, &hitParam);
+                isHit = IsTriInt(*corner0, *corner1, *corner2, *nrm, pos, hn, hitParam);
             }
             if (isHit == 0) {
                 continue;
@@ -1658,25 +1599,24 @@ extern "C" int cWorldIntersectType_IsMeshInt(sTriTester_C0F8* self, tPolyModelMe
         int nb = (mesh->NumFaces + 9) / 10;
         for (int boxIndex = 0; boxIndex < nb; boxIndex++) {
             tPolyBoundBox* box = &mesh->Boxes[boxIndex];
-            sVE_C0F8b* vt = (sVE_C0F8b*)self->vt;
-            if (!vt[9].fn(vthis(self, vt[9]), box->MinPoint, box->MaxPoint)) {
+            if (!IsInBoxTransformed(box->MinPoint, box->MaxPoint)) {
                 continue;
             }
             int end = (boxIndex + 1) * 10 < mesh->NumFaces ? (boxIndex + 1) * 10 : mesh->NumFaces;
             for (int i = boxIndex * 10; i < end; i++) {
                 t4Vector* nrm = &mesh->Normal[i];
-                if (self->useNormal != 0 && vDot_C0F8(*nrm, self->dir) > 0.8f) {
+                if (useRejectNormal != 0 && vDot_C0F8(*nrm, rejectNormal) > 0.8f) {
                     continue;
                 }
-                                t4Vector* vertices = mesh->Vertex;
+                t4Vector* vertices = mesh->Vertex;
                 t4Vector* corner0 = &vertices[mesh->Face[i][0]];
                 t4Vector* corner1 = &vertices[mesh->Face[i][1]];
                 t4Vector* corner2 = &vertices[mesh->Face[i][2]];
                 int isHit;
                 if (flag != 0) {
-                    isHit = self->vt[5].fn(vthis(self, self->vt[5]), corner0, corner1, corner2, nrm, &pos, &hn, &hitParam);
+                    isHit = Is2SidedTriInt(*corner0, *corner1, *corner2, *nrm, pos, hn, hitParam);
                 } else {
-                    isHit = self->vt[4].fn(vthis(self, self->vt[4]), corner0, corner1, corner2, nrm, &pos, &hn, &hitParam);
+                    isHit = IsTriInt(*corner0, *corner1, *corner2, *nrm, pos, hn, hitParam);
                 }
                 if (isHit == 0) {
                     continue;

@@ -46,6 +46,7 @@ struct cCameraAlgoList {
     int Length;                     // 0x004 [O]
 
     // Methods bound to their retail symbols by asm labels.
+    cCameraAlgoListNode* remove(cCameraAlgoListNode* n) __asm__("cCameraAlgoList_remove");
     void removeAll() __asm__("cCameraAlgoList_removeAll");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).

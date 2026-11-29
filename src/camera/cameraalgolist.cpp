@@ -1,6 +1,7 @@
 #include "common.h"
 #include "vtable.h"
 #include "camera/cameraalgolist.h"
+#include "camera/cameraalgorithms.h"
 
 //100%
 INCLUDE_ASM("camera/cameraalgolist", cCameraAlgoList_insert);
@@ -73,35 +74,16 @@ INCLUDE_ASM("camera/cameraalgolist", cCameraAlgoList_remove);
 #ifdef SKIP_ASM
 void operator_delete(int* ptr);
 
-struct sAlgoVEntryK2 {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
-
-struct sAlgoNodeK2b {
-    char* algo;           // 0x0
-    int pad_04[3];
-    sAlgoNodeK2b* prev;   // 0x10
-    sAlgoNodeK2b* next;   // 0x14
-    int owned;            // 0x18
-};
-
-struct sAlgoListK2b {
-    sAlgoNodeK2b* head;
-    int count;
-};
-
-static inline void sAlgoNodeK2b_delete(sAlgoNodeK2b* n)
+// A node's inline destructor: deletes the algorithm when the node owns it (its virtual destructor), then the node.
+static inline void deleteNode_K2b(cCameraAlgoListNode* n)
 {
     if (n != 0) {
-        char* algo = n->algo;
-        if (algo != 0 && n->owned != 0) {
-            sAlgoVEntryK2* vt = *(sAlgoVEntryK2**)(algo + 0x10);
-            vt[1].fn(vthis(algo, vt[1]), 3);
+        cCameraAlgorithm* algo = n->Algorithm;
+        if (algo != 0 && n->m_deleteAlgorithmOnDestruction != 0) {
+            delete algo;
         }
-        n->algo = 0;
-        n->owned = 0;
+        n->Algorithm = 0;
+        n->m_deleteAlgorithmOnDestruction = 0;
         operator_delete((int*)n);
     }
 }
@@ -109,25 +91,24 @@ static inline void sAlgoNodeK2b_delete(sAlgoNodeK2b* n)
 /**
  * Removes a node from a camera algorithm list and returns the node after it.
  *
- * Unlinks @p n (the head moves on when it has no previous node), deletes it: its algorithm too, through the algorithm's
- * virtual destructor (slot 1, flags 3), when the node owns it (+0x18), then frees the node with operator_delete, and
- * decrements the list's count.
+ * Unlinks @p n (the head moves on when it has no previous node), deletes it: its algorithm too (delete, the
+ * algorithm's virtual destructor) when the node owns it (m_deleteAlgorithmOnDestruction), then frees the node with
+ * operator_delete, and decrements the list's count.
  *
- * @param list  the list
  * @param n  the node to remove
  * @return the node that followed @p n (0 at the end)
  */
-extern "C" sAlgoNodeK2b* cCameraAlgoList_remove(cCameraAlgoList* list, sAlgoNodeK2b* n)
+cCameraAlgoListNode* cCameraAlgoList::remove(cCameraAlgoListNode* n)
 {
-    sAlgoNodeK2b* next = n->next;
-    if (n->prev == 0)
-        list->Head = (cCameraAlgoListNode*)next;
+    cCameraAlgoListNode* next = n->Next;
+    if (n->Prev == 0)
+        Head = next;
     else
-        n->prev->next = next;
-    if (n->next != 0)
-        n->next->prev = n->prev;
-    sAlgoNodeK2b_delete(n);
-    list->Length--;
+        n->Prev->Next = next;
+    if (n->Next != 0)
+        n->Next->Prev = n->Prev;
+    deleteNode_K2b(n);
+    Length--;
     return next;
 }
 #endif
@@ -137,34 +118,16 @@ INCLUDE_ASM("camera/cameraalgolist", cCameraAlgoList_removeAll);
 #ifdef SKIP_ASM
 void operator_delete(int* ptr);
 
-struct sAlgoVEntry {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
-
-struct sAlgoNode {
-    char* algo;
-    int pad_04[4];
-    sAlgoNode* next;
-    int owned;
-};
-
-struct sAlgoList {
-    sAlgoNode* head;
-    int count;
-};
-
-static inline void sAlgoNode_delete(sAlgoNode* n)
+// A node's inline destructor (see cCameraAlgoList_remove).
+static inline void deleteNode_RA(cCameraAlgoListNode* n)
 {
     if (n != 0) {
-        char* algo = n->algo;
-        if (algo != 0 && n->owned != 0) {
-            sAlgoVEntry* vt = *(sAlgoVEntry**)(algo + 0x10);
-            vt[1].fn(vthis(algo, vt[1]), 3);
+        cCameraAlgorithm* algo = n->Algorithm;
+        if (algo != 0 && n->m_deleteAlgorithmOnDestruction != 0) {
+            delete algo;
         }
-        n->algo = 0;
-        n->owned = 0;
+        n->Algorithm = 0;
+        n->m_deleteAlgorithmOnDestruction = 0;
         operator_delete((int*)n);
     }
 }
@@ -172,17 +135,16 @@ static inline void sAlgoNode_delete(sAlgoNode* n)
 /**
  * Empties an algorithm list: deletes every node and the algorithms the list owns.
  *
- * For each node (next at +0x14), deletes its algorithm (+0x0) through the destructor virtual (slot 1, flags 3)
- * when the node's owned flag (+0x18) is set, clears both fields and frees the node with operator_delete. Finally
- * zeroes the count (+0x4) and head (+0x0).
+ * For each node (Next), deletes its Algorithm (its virtual destructor) when m_deleteAlgorithmOnDestruction is set,
+ * clears both fields and frees the node with operator_delete. Finally zeroes Length and Head.
  *
  */
 void cCameraAlgoList::removeAll()
 {
-    sAlgoNode* n = (sAlgoNode*)Head;
+    cCameraAlgoListNode* n = Head;
     while (n != 0) {
-        sAlgoNode* next = n->next;
-        sAlgoNode_delete(n);
+        cCameraAlgoListNode* next = n->Next;
+        deleteNode_RA(n);
         n = next;
     }
     Length = 0;

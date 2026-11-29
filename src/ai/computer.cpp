@@ -3104,20 +3104,20 @@ void cRiderHandler::writeToReplayFrame(cBxReplayFrame* data)
     // The hint pointer, its mPatch and the patch's m_RID are read through plain pointers: direct member reads move
     // the rider load above the id0 store.
     tIntHint** lineHint = &this->cGroundMotion::mLineHint;
-    tPatchRecord** linePatch = &(*lineHint)->mPatch;
-    tPatchRecord* line = *linePatch;
+    const tPatchRecord** linePatch = &(*lineHint)->mPatch;
+    const tPatchRecord* line = *linePatch;
     if (line != 0) {
-        unsigned int* lineId = &line->m_RID;
+        const unsigned int* lineId = &line->m_RID;
         id0 = *lineId;
     }
     st->write((const char*)&id0, 4);
     st->write((const char*)this->cGroundMotion::mLineHint, 0x10);
     unsigned int id1 = 0xFFFFFFFF;
     tIntHint** wallHint = &this->cGroundMotion::mWallHint;
-    tPatchRecord** wallPatch = &(*wallHint)->mPatch;
-    tPatchRecord* wall = *wallPatch;
+    const tPatchRecord** wallPatch = &(*wallHint)->mPatch;
+    const tPatchRecord* wall = *wallPatch;
     if (wall != 0) {
-        unsigned int* wallId = &wall->m_RID;
+        const unsigned int* wallId = &wall->m_RID;
         id1 = *wallId;
     }
     st->write((const char*)&id1, 4);

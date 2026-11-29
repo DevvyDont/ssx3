@@ -1913,11 +1913,6 @@ struct sWakeFxF920 {
     float mLeanSide;            // 0x12C
 };
 
-struct sWakeVtF920 {
-    short delta;
-    short index;
-    t4Vector* (*fn)(void*);
-};
 struct sWakeVtIF920 {
     short delta;
     short index;
@@ -2061,9 +2056,8 @@ extern "C" void cDynamicSprayFX_update(sWakeFxF920* self)
     if (obj->IsRidingFakie != 0) {
         self->mEdgeLean = -self->mEdgeLean;
     }
-    char* sub = (char*)&VPTR_AT(self->obj, sizeof(cRiderState));
-    sWakeVtF920* vt = *(sWakeVtF920**)sub;
-    float sp = wakeLenF920(*vt[2].fn(sub + vt[2].delta));
+    cBeing& being = *self->obj;
+    float sp = wakeLenF920(*being.getVelocity());
     self->mSpeed = sp;
     self->mAbsSpeed = wakeAbsE398(sp);
     self->dir = self->obj->mVelocity;
@@ -2332,11 +2326,6 @@ struct sWakeFx0EE8 {
     tSurfData* mpSurfData;      // 0xD0
 };
 
-struct sWakeVt0EE8 {
-    short delta;
-    short index;
-    t4Vector* (*fn)(void*);
-};
 
 extern "C" void cDynamicColourEmitter_update(void* em, void* pos, void* d, void* vel, int alive, float dt);
 
@@ -2393,9 +2382,8 @@ extern "C" void cDynamicSprayFX_updateBoardSpray(sWakeFx0EE8* self)
         flag == 0) {
         t4Vector pos = wakeAdd0EE8(self->pos, wakeScale0EE8(self->dir, 15.0f));
         ((cDynamicSprayFX*)self)->scatterEmitPosition(&pos);
-        char* sub = (char*)&VPTR_AT(self->obj, sizeof(cRiderState));
-        sWakeVt0EE8* vt = *(sWakeVt0EE8**)sub;
-        t4Vector* riderVel = vt[2].fn(sub + vt[2].delta);
+        cBeing& being = *self->obj;
+        t4Vector* riderVel = being.getVelocity();
         t4Vector vel = wakeAdd0EE8(
             wakeAdd0EE8(wakeScale0EE8(*riderVel, self->mSprayData[0].fD8),
                         wakeScale0EE8(self->obj->mGroundNormal, self->mSprayData[0].fDC)),
@@ -2491,11 +2479,6 @@ struct sWakeFx1120 {
     float mAbsSpeed;            // 0xBC
 };
 
-struct sWakeVtI1120 {
-    short delta;
-    short index;
-    int (*fn)(void*);
-};
 
 struct sWakeVtV1120 {
     short delta;
@@ -2630,9 +2613,8 @@ extern "C" void cDynamicSprayFX_updateHeadPuff(sWakeFx1120* self)
                 self->period = (1.0f - self->glow) * 0.6000000238418579f + 0.4000000059604645f;
             }
         }
-        char* sub = (char*)&VPTR_AT(self->obj, sizeof(cRiderState));
-        sWakeVtI1120* vi = *(sWakeVtI1120**)sub;
-        float stateValue = cRenderStateMan_Temperature(vi[7].fn(sub + vi[7].delta));
+        cBeing& being = *self->obj;
+        float stateValue = cRenderStateMan_Temperature(being.getAIIndex());
         float zero = 0.0f;
         float one2 = 1.0f;
         float puffAlpha = wakeClamp1120((self->glow + 0.5f) * (one2 - (stateValue + 5.0f) * 0.03999999910593033f), zero, 2.0f);
@@ -2732,11 +2714,6 @@ static inline t4Vector wakeSub1598(const t4Vector& a, const t4Vector& b)
     return r;
 }
 
-struct sWakeVt1598 {
-    short delta;
-    short index;
-    t4Vector* (*fn)(void*);
-};
 
 // PORT: g++ minimum operator (<?).
 static inline float wakeClamp1598(float v, float lo, float hi)
@@ -2757,9 +2734,8 @@ static inline float wakeMin1598(float a, float b)
 
 static inline t4Vector* wakeVel1598(sWakeFx1598* self)
 {
-    char* sub = (char*)&VPTR_AT(self->obj, sizeof(cRiderState));
-    sWakeVt1598* vt = *(sWakeVt1598**)sub;
-    return vt[2].fn(sub + vt[2].delta);
+    cBeing& being = *self->obj;
+    return being.getVelocity();
 }
 
 /**
@@ -3015,9 +2991,8 @@ static inline float wakeRamp1A80(float lo, float range, float v)
 
 static inline t4Vector* wakeVel1A80(sWakeFx1A80* self)
 {
-    char* sub = (char*)&VPTR_AT(self->obj, sizeof(cRiderState));
-    sVEntry<t4Vector*(void*)>* vt = *(sVEntry<t4Vector*(void*)>**)sub;
-    return vt[2].fn(vthis(sub, vt[2]));
+    cBeing& being = *self->obj;
+    return being.getVelocity();
 }
 
 /**
@@ -3097,11 +3072,6 @@ struct sWakeFx1F70 {
     tSurfData* mpSurfData;      // 0xD0
 };
 
-struct sWakeVt1F70 {
-    short delta;
-    short index;
-    t4Vector* (*fn)(void*);
-};
 
 // PORT: g++ minimum operator (<?).
 static inline float wakeClamp1F70(float v, float lo, float hi)
@@ -3122,9 +3092,8 @@ static inline float wakeLimit1F70()
 
 static inline t4Vector* wakeVel1F70(sWakeFx1F70* self)
 {
-    char* sub = (char*)&VPTR_AT(self->obj, sizeof(cRiderState));
-    sWakeVt1F70* vt = *(sWakeVt1F70**)sub;
-    return vt[2].fn(vthis(sub, vt[2]));
+    cBeing& being = *self->obj;
+    return being.getVelocity();
 }
 
 /**

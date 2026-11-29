@@ -1096,12 +1096,6 @@ struct sRaceMan_234750 {
     int f8C;
 };
 
-struct sVE_234750 {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
-
 struct sTbl_234750 {
     char pad[0x250];
     struct { int f0; char pad[0x4C]; } slot[2];
@@ -1115,10 +1109,10 @@ static inline int otherSide_234750(char* p)
 /**
  * Starts the event as the event-start state ends: initialises the AI and missions and enters the race state.
  *
- * Resets NIS list 1; game mode 0 initialises the AI riders, other modes cAI_initFreeride() and the replay's
- * race start. Outside mode 4 the computer riders are made active. Sets the rank type, missions
- * (cWScriptMan_setupMissions()), AI state 3 and back-end state 1, refreshes the riders' animation, re-clamps
- * aggression on game paths other than 0 and clears mHasTransitionNIS (+0x14). When the view manager's word at
+ * Resets NIS list 1; game mode 0 initialises the AI riders, other modes cAI_initFreeride() and the replay's race start.
+ * Outside mode 4 the AI restarts in AIS_PreRace (cAI::restart) and the computer riders are made active. Sets the rank
+ * type, missions (cWScriptMan_setupMissions()), AI state 3 and back-end state 1, refreshes the riders' animation,
+ * re-clamps aggression on game paths other than 0 and clears mHasTransitionNIS (+0x14). When the view manager's word at
  * +0x10 is 1 it also clears a word in the world's slot for the other view.
  */
 void cGFEventStartState::loseFocus()
@@ -1135,9 +1129,7 @@ void cGFEventStartState::loseFocus()
         cReplay_startRace(cGameState_mpGame->Replay);
     }
     if (mode != kGAMEMODE_FREERIDE) {
-        char* aiMan = (char*)cGameState_mpGame->AI;
-        sVE_234750* vt = *(sVE_234750**)(aiMan + 0xCC);
-        vt[5].fn(vthis(aiMan, vt[5]), 3);
+        cGameState_mpGame->AI->restart(AIS_PreRace);
         cGameState_mpGame->AI->ComputerRidersActive = 1;
     }
     cAI_setRaceRankType(cGameState_mpGame->AI, 0);

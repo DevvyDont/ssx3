@@ -783,12 +783,6 @@ static inline void collect_D320(nash_Octant* r, char* hits, int k, CameraCollisi
     }
 }
 
-static inline t4Vector* getPos_D320(char* sub)
-{
-    sVEnt_D320* vt = *(sVEnt_D320**)sub;
-    return (t4Vector*)vt[5].fn(vthis(sub, vt[5]));
-}
-
 static inline int active_D320(char* vrider)
 {
     cRider* rider = (cRider*)vrider;
@@ -823,9 +817,9 @@ void cCameraTriggerMan::checkCollisions(cRider* rider)
         nash_Octant* w = (nash_Octant*)SSXApp->Game->BXNash;
         (*(void**)&ctx.ActiveTriggerList) = (char*)(idx * 4 + (int)this) + 0x14;
         (*(char**)&ctx.rider) = ((char*)rider);
-        char* sub = (char*)&VPTR_AT(rider, sizeof(cRiderState));
-        t4Vector* riderPosMin = getPos_D320(sub);
-        t4Vector* riderPosMax = getPos_D320(sub);
+        cBeing& being = *rider;
+        t4Vector* riderPosMin = being.getPosition();
+        t4Vector* riderPosMax = being.getPosition();
         tBoundBox box;
         box.MinPoint = *riderPosMin;
         box.MaxPoint = *riderPosMax;

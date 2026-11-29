@@ -3796,7 +3796,6 @@ INCLUDE_ASM("camera/camera", cChaseCameraController_update);
 extern "C" void cChaseCameraController_switchCamera_Volume(cChaseCameraController* self, int mode, int arg, float blend);
 extern int cPauseState_Flags;
 
-extern "C" cCameraAlgoListNode* cCameraAlgoList_remove(cCameraAlgoList* list, cCameraAlgoListNode* n);
 
 static inline float Approach_161BB8(float cur, float target, float rate)
 {
@@ -3854,7 +3853,7 @@ void cChaseCameraController::update()
             if (n->Algorithm->AlgorithmType == CAMERA_ALGORITHM_CHASE_REPLAY)
                 n->Weight = 0.0f;
             if (n->Weight <= 0.0f || n->SmoothWeight <= 0.0f) {
-                n = cCameraAlgoList_remove(AlgorithmList, n);
+                n = AlgorithmList->remove(n);
             } else {
                 n->Algorithm->updateAlgorithm(1);
                 n = n->Next;

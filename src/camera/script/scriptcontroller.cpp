@@ -142,7 +142,6 @@ void cScriptCameraController::addCamera(cScriptObjCamera* cam)
 //100%
 INCLUDE_ASM("camera/script/scriptcontroller", cScriptCameraController_removeCamera);
 #ifdef SKIP_ASM
-extern "C" void cCameraAlgoList_remove(cCameraAlgoList* list, cCameraAlgoListNode* node);
 
 /**
  * Removes a script camera's algorithm from the controller.
@@ -160,7 +159,7 @@ void cScriptCameraController::removeCamera(cScriptObjCamera* algo)
         for (cCameraAlgoListNode* n = list->Head; n != 0; n = n->Next) {
             cCameraAlgorithm* target = algo->mpCameraAlgorithm;
             if (n->Algorithm == target) {
-                cCameraAlgoList_remove(list, n);
+                list->remove(n);
                 break;
             }
         }
@@ -1162,11 +1161,6 @@ static inline float Length_16A510(const sVec2_16A510& v)
 
 
 
-struct sVEp_16A510 {
-    short delta;
-    short index;
-    sVec4_16A510* (*fn)(void*);
-};
 
 /**
  * Updates the target script camera: a scripted position that looks at the subject rider.
@@ -1200,15 +1194,14 @@ void cScriptTargetAlgorithm::update()
     self->Near = header[0];
     self->Far = header[1];
     GetSSXCameraSubjectFrame(cam, &self->FrameInfo);
-    char* obj = rider + 0x6C0;
+    cBeing& being = *(cRider*)rider;
     sVec4_16A510 rot = *(sVec4_16A510*)(*(char**)(rider + 0x780) + 0x140);
     self->View = self->FrameInfo.fov * 0.01745329424738884f;
     self->Roll = self->FrameInfo.roll * 0.01745329424738884f + ScriptObj->mBaseRotX;
     (*(sVec4_16A510*)&self->Position) = sVec4_16A510(self->FrameInfo.posX, self->FrameInfo.posY, self->FrameInfo.posZ,
                                                      (*(sVec4_16A510*)&self->Position).w);
     (*(sVec4_16A510*)&self->Position) = mtxMulVec_16A510(baseTransform, (*(sVec4_16A510*)&self->Position));
-    sVEp_16A510* vt = *(sVEp_16A510**)obj;
-    sVec4_16A510* rp = vt[5].fn(vthis(obj, vt[5]));
+    sVec4_16A510* rp = (sVec4_16A510*)being.getPosition();
     (*(sVec4_16A510*)&self->Target) = Add_16A510(Add_16A510(*rp, Scale_16A510(vec_16A510(rider + 0x1B0),
                                                               self->FrameInfo.targetLeadDistance * rot.y)),
                                Scale_16A510(vec_16A510(rider + 0x1C0), self->FrameInfo.targetLeadHeight * rot.x));

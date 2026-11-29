@@ -22,6 +22,10 @@
 struct bxSphereTree;
 struct tIntersectInfo;
 struct tPatchRecord;
+struct tPolyModelMesh;
+struct tAIFwdDiff;
+struct t2Vector;
+struct tIntHint;
 struct t3Vector;
 
 // cWorldIntersectType::mPrecision. [O] On Tour's enum tIntPrecision, names and values; [U] the cWorldSphTree ctor
@@ -54,6 +58,12 @@ struct cWorldIntersectType {
     virtual int IsBoxInt(const t3Vector& bMin, const t3Vector& bMax, tIntersectInfo* ti, int num) const = 0; // 7 ditto
     virtual void IntersectSubPatch(const tPatchRecord* pPatch, float& s, float& t, t4Vector& ipos, t4Vector& inorm, float& param) const; // 8 cWorldIntersectType_IntersectSubPatch
     virtual bool IsInBoxTransformed(const t3Vector& bMin, const t3Vector& bMax) const = 0; // 9 ([O] const t3vect&, t3Vector's base there)
+
+    // Methods bound to their retail symbols by asm labels.
+    int IsMeshInt(tPolyModelMesh* mesh, int is2Sided, tIntersectInfo* ti) const
+        __asm__("cWorldIntersectType_IsMeshInt");
+    bool IsPatchInt(const tPatchRecord* pPatch, tAIFwdDiff* pFwdDiff, t4Vector& ipos, t4Vector& inorm, float& hitParam,
+                    t2Vector& uv, tIntHint* hint) const __asm__("cWorldIntersectType_IsPatchInt");
 };
 
 // Where the vptr sits (it follows the class's own data; the size rounds up to 0x60): for the hand-written slot calls

@@ -281,29 +281,15 @@ struct sInModel_FED8 {
     sInPart_FED8* parts;    // 0x8
 };
 
-struct sInVE_FED8 {
-    short delta;
-    short index;
-    void* fn;
-};
-
-struct sInOther_FED8 {
-    char pad_0x00[0xC];
-    sInVE_FED8* vt;         // 0xC
-};
-
 struct sInInst_FED8 {
     char pad_0x00[0xC];
-    sInOther_FED8* other;   // 0xC
+    cInstanceNode* other;   // 0xC tInstanceRecord::m_pActiveNode
     sInMat_FED8 world;      // 0x10
     char pad_0x50[0x30];
     sInModel_FED8* pModel;  // 0x80
     float scale;            // 0x84
 };
 
-typedef int (*InBoolFn_FED8)(void*);
-typedef sInMat_FED8* (*InMatFn_FED8)(void*);
-typedef sInMat_FED8* (*InPartMatFn_FED8)(void*, int);
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix copy through VU0 registers).
 static inline void vu0CopyMat_FED8(sInMat_FED8* d, const sInMat_FED8* s)
@@ -399,9 +385,9 @@ static inline void mulScaled_FED8(sInMat_FED8* dst, const sInMat_FED8* local, co
 /**
  * Builds the world matrix of one mesh of a placed instance, walking up the model's mesh hierarchy.
  *
- * If the instance has a node (+0xC) whose virtual slot 26 says it has animation matrices, mesh @p mesh's matrix comes
- * straight from its slot 29 (getAnimMat). Otherwise the base is the node's root transform (slot 24) or the record's own
- * matrix (+0x10). For mesh >= 0 the mesh's local matrix (model +0x80: parts +0x8, matrix +0xC) is multiplied by each
+ * If the instance has an active node (m_pActiveNode) that has animation matrices (hasAnimMats), mesh @p mesh's matrix
+ * comes straight from its getAnimMat. Otherwise the base is the node's getRootTransform or the record's own matrix
+ * (+0x10). For mesh >= 0 the mesh's local matrix (model +0x80: parts +0x8, matrix +0xC) is multiplied by each
  * parent's (parent index +0x0, until tMeshHeirarchyRecord::kNoParent), every translation row scaled by the instance
  * scale (+0x84), and finally by the base; mesh kNoParent gives the base itself.
  *
@@ -412,16 +398,15 @@ static inline void mulScaled_FED8(sInMat_FED8* dst, const sInMat_FED8* local, co
 // Builds the world matrix of mesh `mesh` by walking its parent chain.
 extern "C" void cInstanceNode_buildMeshMat(sInInst_FED8* self, int mesh, sInMat_FED8* out)
 {
-    sInMat_FED8* base = &self->world;
+    const sInMat_FED8* base = &self->world;
     sInModel_FED8* pModel = self->pModel;
-    sInOther_FED8* instNode = self->other;
+    cInstanceNode* instNode = self->other;
     if (instNode != 0) {
-        if (mesh != tMeshHeirarchyRecord::kNoParent
-            && ((InBoolFn_FED8)instNode->vt[26].fn)(vthis(instNode, instNode->vt[26]))) {
-            vu0CopyMat_FED8(out, ((InPartMatFn_FED8)self->other->vt[29].fn)(vthis(self->other, self->other->vt[29]), mesh));
+        if (mesh != tMeshHeirarchyRecord::kNoParent && instNode->hasAnimMats()) {
+            vu0CopyMat_FED8(out, (const sInMat_FED8*)self->other->getAnimMat(mesh));
             return;
         }
-        base = ((InMatFn_FED8)self->other->vt[24].fn)(vthis(self->other, self->other->vt[24]));
+        base = (const sInMat_FED8*)self->other->getRootTransform();
     }
     sInPart_FED8* parts = pModel->parts;
     if (mesh >= 0) {

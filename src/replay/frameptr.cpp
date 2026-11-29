@@ -1193,18 +1193,8 @@ void cReplay::updateCameraSelect()
 INCLUDE_ASM("replay/frameptr", cReplay_updateInput);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern char gUISoundNull;
+extern cUISoundInterface gUISoundNull;
 extern "C" void cGame_stopReplay(void* self);
-
-struct sFpViewVEntry_FB88 {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
-
-struct sFpView_FB88 {
-    sFpViewVEntry_FB88* vt;
-};
 
 static inline bool isStateFB88(char* s, int st)
 {
@@ -1246,7 +1236,7 @@ extern "C" bool cReplay_updateInput_FB88(void* self, int a1) __asm__("cReplay_up
  * start). 0x66 stops the replay through cGame (cGame_stopReplay, Cmd kReplayCmd_Stop) when @p debug is set, else
  * queues kReplayCmd_Pause outside kPlaybackInput, and returns false; 0x6C cycles the camera algorithm
  * (cReplay_cycleReplayCameraAlgorithm). Menu sounds go through the front end's sound interface (gUISoundNull when there
- * is none), vtable slot 2. Stores the command in Cmd.
+ * is none), cUISoundInterface::playSound. Stores the command in Cmd.
  *
  * @param debug  nonzero to stop the replay at once on input 0x66 (On Tour: bool debug)
  * @return true when a command was queued
@@ -1255,8 +1245,8 @@ bool cReplay::updateInput(int debug)
 {
     cReplay* replay = (cReplay*)this;
     cSSXApp* app = SSXApp;
-    sFpView_FB88* uiSound = (sFpView_FB88*)&gUISoundNull;
-    sFpView_FB88* cur = (sFpView_FB88*)app->Game->UI->mpSound;
+    cUISoundInterface* uiSound = &gUISoundNull;
+    cUISoundInterface* cur = app->Game->UI->mpSound;
     if (cur != 0) uiSound = cur;
     if (replay->Cmd != cReplay::kReplayCmd_None) return false;
     int command = cReplay::kReplayCmd_None;
@@ -1288,24 +1278,24 @@ bool cReplay::updateInput(int debug)
         } else if (cInput_getState(input, 104)) {
             if (!isStateFB88(((char*)replay), kPlaybackInput)) command = cReplay::kReplayCmd_Pause;
             else if (!isIdleFB88(((char*)replay))) {
-                uiSound->vt[2].fn(vthis(uiSound, uiSound->vt[2]), 2);
+                uiSound->playSound(2);
                 command = cReplay::kReplayCmd_NextFrame;
             } else {
-                uiSound->vt[2].fn(vthis(uiSound, uiSound->vt[2]), 4);
+                uiSound->playSound(4);
             }
         } else if (cInput_getState(input, 105)) {
             if (isStateFB88(((char*)replay), kPlaybackInput)) {
                 if (!isIdleNoCamFB88(((char*)replay))) {
-                    uiSound->vt[2].fn(vthis(uiSound, uiSound->vt[2]), 2);
+                    uiSound->playSound(2);
                     command = cReplay::kReplayCmd_PrevFrame;
                 } else {
-                    uiSound->vt[2].fn(vthis(uiSound, uiSound->vt[2]), 4);
+                    uiSound->playSound(4);
                 }
             } else {
                 command = cReplay::kReplayCmd_Pause;
             }
         } else if (cInput_getState(input, 108)) {
-            uiSound->vt[2].fn(vthis(uiSound, uiSound->vt[2]), 2);
+            uiSound->playSound(2);
             ((cReplay*)this)->cycleReplayCameraAlgorithm();
         }
     }

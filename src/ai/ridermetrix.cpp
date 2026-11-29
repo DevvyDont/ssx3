@@ -2125,23 +2125,17 @@ extern "C" void queueEarningsMessages(int id, int amount);
 extern "C" void cBERewardInterface_awardUserCash(void* iface, int id, int amount);
 int cRiderMetrix_addHUDfx1_i(void* self, int type, int value, int arg, float duration) __asm__("cRiderMetrix_addHUDfx1");
 
-struct sVE119EF8 {
-    short delta;
-    short index;
-    int (*fn)(void*);
-};
-
 static inline int IsBusy119EF8()
 {
     int n = *(int*)SSXApp->Game->Replay;
     return n != 0 && n < 10;
 }
 
-static inline int GetId119EF8(char* self)
+// The metrix's rider's AI index (cBeing::getAIIndex).
+static inline int aiIndex_119EF8(cRiderMetrix* metrix)
 {
-    char* obj = *(char**)(self + 0x1AC) + 0x6C0;
-    sVE119EF8* vt = *(sVE119EF8**)obj;
-    return vt[7].fn(vthis(obj, vt[7]));
+    cBeing& being = *metrix->Rider;
+    return being.getAIIndex();
 }
 
 // PORT: callers in this unit declare it void; the function returns 0.0f.
@@ -2165,8 +2159,8 @@ float cRiderMetrix::evAddCash(unsigned int kind, int amount)
 {
     if (amount != 0 && !IsBusy119EF8()) {
         void* iface = cBE_getInterface_Fv(cBE_getBE(), 13);
-        queueEarningsMessages(GetId119EF8(((char*)this)), amount);
-        cBERewardInterface_awardUserCash(iface, GetId119EF8(((char*)this)), amount);
+        queueEarningsMessages(aiIndex_119EF8(this), amount);
+        cBERewardInterface_awardUserCash(iface, aiIndex_119EF8(this), amount);
         cRiderMetrix_addHUDfx1_i(this, 0x18, amount, 0, 0.7f);
         switch (kind) {
         case kRMCS_Collectible:
