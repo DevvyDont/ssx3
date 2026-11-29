@@ -278,13 +278,14 @@ INCLUDE_ASM("seg/seg_1D3510", cMemCard__cMemCard);
 void operator_delete(int *);
 extern void* cMemCard_vtbl[];
 /**
- * Destroys a memory-card object of the base class: stores the base vtable cMemCard_vtbl back at +0 and frees the object
- * when bit 0 of @p flags is set.
+ * Destroys a memory-card object of the base class: stores the base vtable cMemCard_vtbl back and frees the object when
+ * bit 0 of @p flags is set. Retail's out-of-line copy of the inline ~cMemCard (util/bxmemcard.h; slot 1 of
+ * cMemCard_vtbl).
  *
- * @param flags  bit 0: free the memory
+ * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
-extern "C" void cMemCard__cMemCard(void ***self, int flags) {
-    *self = cMemCard_vtbl;
+extern "C" void cMemCard__cMemCard(cMemCard* self, int flags) {
+    VPTR_OF(cMemCard, self) = cMemCard_vtbl;
     if (flags & 1) operator_delete((int*)self);
 }
 #endif
@@ -293,24 +294,26 @@ extern "C" void cMemCard__cMemCard(void ***self, int flags) {
 INCLUDE_ASM("seg/seg_1D3510", cMemCard_IsDeviceChanged);
 #ifdef SKIP_ASM
 /**
- * Returns 1.
+ * Tells whether a port's card changed: the base class always says true (the port is unused).
  *
  * It is word 53 (slot 26) of both cMemCard_vtbl (the base memory-card vtable) and cPS2MemCard_vtbl, which does not
  * override it.
  *
- * @return 1
+ * @return true
  */
-extern "C" int cMemCard_IsDeviceChanged(void) {
-    return 1;
+bool cMemCard::IsDeviceChanged(int)
+{
+    return true;
 }
 #endif
 
 /**
- * Does nothing.
+ * Does nothing (the port is unused).
  *
  * It is word 55 (slot 27) of both cMemCard_vtbl (the base memory-card vtable) and cPS2MemCard_vtbl.
  */
-extern "C" void cMemCard_ClearDeviceChanges(void) {
+void cMemCard::ClearDeviceChanges(int)
+{
 }
 
 /**
@@ -318,22 +321,24 @@ extern "C" void cMemCard_ClearDeviceChanges(void) {
  *
  * It is word 57 (slot 28) of both cMemCard_vtbl (the base memory-card vtable) and cPS2MemCard_vtbl.
  */
-extern "C" void cMemCard_SetAllDevicesChanged(void) {
+void cMemCard::SetAllDevicesChanged()
+{
 }
 
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cMemCard_FileExistsError);
 #ifdef SKIP_ASM
 /**
- * Returns 0.
+ * Tells whether the last card operation failed because the file exists: the base class always says false.
  *
  * It is word 149 (slot 74) of cMemCard_vtbl, the base memory-card vtable; cPS2MemCard_vtbl overrides that slot with
  * cPS2MemCard_FileExistsError.
  *
- * @return 0
+ * @return false
  */
-extern "C" int cMemCard_FileExistsError(void) {
-    return 0;
+bool cMemCard::FileExistsError()
+{
+    return false;
 }
 #endif
 
@@ -360,13 +365,13 @@ INCLUDE_ASM("seg/seg_1D3510", cPS2MemCard_IsInvalid1);
  * Tells whether the card in the current port (mDevice) is not a PS2 memory card: calls the card's virtual slot 48 (word
  * 97, cPS2MemCard_IsInvalid) with mDevice.
  *
- * It is word 99 (slot 49) of cPS2MemCard_vtbl. The C declares no return value; the call's result is left in the return
- * register.
+ * It is word 99 (slot 49) of cPS2MemCard_vtbl.
  *
+ * @return IsInvalid(mDevice)
  */
-void cPS2MemCard::IsInvalid1()
+bool cPS2MemCard::IsInvalid1()
 {
-    ((cMemCard*)this)->IsInvalid(mDevice);
+    return IsInvalid(mDevice);
 }
 #endif
 
@@ -377,13 +382,13 @@ INCLUDE_ASM("seg/seg_1D3510", cPS2MemCard_IsAvailable1);
  * Tells whether the card in the current port (mDevice) is usable: calls the card's virtual slot 52 (word 105,
  * cPS2MemCard_IsAvailable) with mDevice.
  *
- * It is word 107 (slot 53) of cPS2MemCard_vtbl. The C declares no return value; the call's result is left in the return
- * register.
+ * It is word 107 (slot 53) of cPS2MemCard_vtbl.
  *
+ * @return IsAvailable(mDevice)
  */
-void cPS2MemCard::IsAvailable1()
+bool cPS2MemCard::IsAvailable1()
 {
-    ((cMemCard*)this)->IsAvailable(mDevice);
+    return IsAvailable(mDevice);
 }
 #endif
 
@@ -399,16 +404,11 @@ INCLUDE_ASM("seg/seg_1D3510", cPS2MemCard_IsActionable);
  * cPS2MemCard_vtbl, cMemCard::IsActionable; the profile and options screens call it before using a card.
  *
  * @param x  the port (0 or 1)
- * @return 1 when every test passes, else 0
+ * @return true when every test passes
  */
-int cPS2MemCard::IsActionable(int x)
+bool cPS2MemCard::IsActionable(int x)
 {
-    cMemCard* card = (cMemCard*)this;
-    int ok = 0;
-    if (!card->IsInvalid(x) && !card->IsDamaged(x) && card->IsFormatted1(x)) {
-        ok = card->IsAvailable(x) != 0;
-    }
-    return ok;
+    return !IsInvalid(x) && !IsDamaged(x) && IsFormatted1(x) && IsAvailable(x);
 }
 #endif
 
@@ -419,13 +419,13 @@ INCLUDE_ASM("seg/seg_1D3510", cPS2MemCard_IsFormatted1);
  * Tells whether the card in the current port (mDevice) is formatted: calls the card's virtual slot 56 (word 113,
  * cPS2MemCard_IsFormatted) with mDevice.
  *
- * It is word 111 (slot 55) of cPS2MemCard_vtbl. The C declares no return value; the call's result is left in the return
- * register.
+ * It is word 111 (slot 55) of cPS2MemCard_vtbl, cMemCard::IsFormatted.
  *
+ * @return IsFormatted1(mDevice)
  */
-void cPS2MemCard::IsFormatted1()
+bool cPS2MemCard::IsFormatted()
 {
-    ((cMemCard*)this)->IsFormatted1(mDevice);
+    return IsFormatted1(mDevice);
 }
 #endif
 
@@ -433,12 +433,14 @@ void cPS2MemCard::IsFormatted1()
 INCLUDE_ASM("seg/seg_1D3510", func_002D3920);
 #ifdef SKIP_ASM
 /**
- * Returns 0: word 119 (slot 59) of cPS2MemCard_vtbl.
+ * Tells whether the current port holds the wrong kind of device: never on PS2 (word 119, slot 59 of cPS2MemCard_vtbl,
+ * cMemCard::IsWrongDevice).
  *
- * @return 0
+ * @return false
  */
-extern "C" int func_002D3920(void) {
-    return 0;
+bool cPS2MemCard::IsWrongDevice()
+{
+    return false;
 }
 #endif
 
@@ -446,48 +448,48 @@ extern "C" int func_002D3920(void) {
 INCLUDE_ASM("seg/seg_1D3510", func_002D3928);
 #ifdef SKIP_ASM
 /**
- * Returns 0: word 121 (slot 60) of cPS2MemCard_vtbl.
+ * Tells whether a port holds the wrong kind of device: never on PS2 (word 121, slot 60 of cPS2MemCard_vtbl,
+ * cMemCard::IsWrongDevice1; the port is unused).
  *
- * @return 0
+ * @return false
  */
-extern "C" int func_002D3928(void) {
-    return 0;
+bool cPS2MemCard::IsWrongDevice1(int)
+{
+    return false;
 }
 #endif
 
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cPS2MemCard_CardChanged1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cPS2MemCard_CardChanged_3930(void*, int) __asm__("cPS2MemCard_CardChanged");
 /**
- * Tells whether the card in the current port has changed: calls cPS2MemCard_CardChanged with mDevice (a direct call).
+ * Tells whether the card in the current port has changed: calls CardChanged(mDevice) (cPS2MemCard_CardChanged, a direct
+ * call).
  *
- * It is word 127 (slot 63) of cPS2MemCard_vtbl. The C declares no return value; the call's result is left in the return
- * register.
+ * It is word 127 (slot 63) of cPS2MemCard_vtbl, cMemCard::CardChanged.
  *
+ * @return CardChanged(mDevice)
  */
-void cPS2MemCard::CardChanged1()
+bool cPS2MemCard::CardChanged()
 {
-    cPS2MemCard_CardChanged_3930(this, (mDevice));
+    return CardChanged(mDevice);
 }
 #endif
 
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cPS2MemCard_GetStatus1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cPS2MemCard_GetStatus_3950(void*, int, unsigned short*) __asm__("cPS2MemCard_GetStatus");
 /**
- * Writes the status line of the card in the current port: calls cPS2MemCard_GetStatus with mDevice and @p outText.
+ * Writes the status line of the card in the current port: calls GetStatus(mDevice, @p outText)
+ * (cPS2MemCard_GetStatus, a direct call).
  *
- * It is word 129 (slot 64) of cPS2MemCard_vtbl.
+ * It is word 129 (slot 64) of cPS2MemCard_vtbl, cMemCard::GetStatus.
  *
  * @param outText  the 16-bit text buffer
  */
-void cPS2MemCard::GetStatus1(unsigned short* outText)
+void cPS2MemCard::GetStatus(unsigned short* outText)
 {
-    cPS2MemCard_GetStatus_3950(this, (mDevice), outText);
+    GetStatus(mDevice, outText);
 }
 #endif
 
@@ -517,7 +519,8 @@ INCLUDE_ASM("seg/seg_1D3510", cPS2MemCard_GetMaxDevices);
  *
  * @return 2
  */
-extern "C" int cPS2MemCard_GetMaxDevices(void) {
+int cPS2MemCard::GetMaxDevices()
+{
     return 2;
 }
 #endif
@@ -538,7 +541,7 @@ INCLUDE_ASM("seg/seg_1D3510", cPS2MemCard_GetDeviceNameRaw);
  */
 void cPS2MemCard::GetDeviceNameRaw(int device, unsigned short* dst, int dstLen)
 {
-    ((cMemCard*)this)->GetDeviceName(device, dst, dstLen);
+    GetDeviceName(device, dst, dstLen);
 }
 #endif
 
@@ -546,12 +549,14 @@ void cPS2MemCard::GetDeviceNameRaw(int device, unsigned short* dst, int dstLen)
 INCLUDE_ASM("seg/seg_1D3510", func_002D39A8);
 #ifdef SKIP_ASM
 /**
- * Returns 0: word 145 (slot 72) of cPS2MemCard_vtbl.
+ * Tells whether the card has custom device names: no on PS2 (word 145, slot 72 of cPS2MemCard_vtbl,
+ * cMemCard::HasCustomDeviceName).
  *
- * @return 0
+ * @return false
  */
-extern "C" int func_002D39A8(void) {
-    return 0;
+bool cPS2MemCard::HasCustomDeviceName()
+{
+    return false;
 }
 #endif
 
@@ -565,26 +570,24 @@ INCLUDE_ASM("seg/seg_1D3510", cPS2MemCard_IsFileInfoValid);
  *
  * @return mFileInfoValid
  */
-int cPS2MemCard::IsFileInfoValid()
+bool cPS2MemCard::IsFileInfoValid()
 {
-    return (mFileInfoValid);
+    return mFileInfoValid;
 }
 #endif
 
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cPS2MemCard_GetLastError1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cPS2MemCard_GetLastError_39B8(void*, int) __asm__("cPS2MemCard_GetLastError");
 /**
- * Returns the last libmc result of the current port: calls cPS2MemCard_GetLastError with mDevice (+0xC).
+ * Returns the last libmc result of the current port: calls GetLastError(mDevice) (cPS2MemCard_GetLastError, a direct
+ * call). Nothing in the build calls it.
  *
- * The C declares no return value; the call's result is left in the return register. Nothing in the build calls it.
- *
+ * @return GetLastError(mDevice)
  */
-void cPS2MemCard::GetLastError1()
+int cPS2MemCard::GetLastError1()
 {
-    cPS2MemCard_GetLastError_39B8(this, (mDevice));
+    return GetLastError(mDevice);
 }
 #endif
 

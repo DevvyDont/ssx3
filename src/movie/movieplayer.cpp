@@ -498,17 +498,15 @@ void* cMCOverlayManager::SetAction(int mode)
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_ManagerGainState);
 #ifdef SKIP_ASM
-extern "C" void* cMemCard_CreateInstance(void);
-
 /**
- * Creates the manager's memory card (cMemCard_CreateInstance into mpMemCard), zeroes mStackDepth and sets mFlash to 1.0
- * and mFlashStep to 1/60.
+ * Creates the manager's memory card (cMemCard::CreateInstance into mpMemCard), zeroes mStackDepth and sets mFlash to
+ * 1.0 and mFlashStep to 1/60.
  */
 void cMCOverlayManager::ManagerGainState()
 {
-    void* memCard = cMemCard_CreateInstance();
+    cMemCard* memCard = cMemCard::CreateInstance();
 //START
-    mpMemCard = (cMemCard*)memCard;
+    mpMemCard = memCard;
     mStackDepth = 0;
     mFlash = 1.0f;
     mFlashStep = 0.016669999808073044f;
@@ -519,16 +517,14 @@ void cMCOverlayManager::ManagerGainState()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_ManagerLoseState);
 #ifdef SKIP_ASM
-extern "C" void cMemCard_DeleteInstance(void*);
-
 /**
  * Releases the memory card object when the memory card screen goes away.
  *
- * Deletes +0x434 with cMemCard_DeleteInstance (On Tour cMemCard::DeleteInstance) and clears it.
+ * Deletes mpMemCard with cMemCard::DeleteInstance and clears it.
  */
 void cMCOverlayManager::ManagerLoseState()
 {
-    cMemCard_DeleteInstance(mpMemCard);
+    cMemCard::DeleteInstance(mpMemCard);
     mpMemCard = 0;
 }
 #endif

@@ -1,9 +1,10 @@
 #ifndef UTIL_BXMEMCARD_H
 #define UTIL_BXMEMCARD_H
+#pragma interface
 
 // cMemCard: the abstract memory-card interface (views group D: cMovieDecoder_241540, _241400, _240D90, _240860,
 // _23FD40, _23F578 in movie/mcoverlaymanager). cMemCard::CreateInstance (cMemCard_CreateInstance) returns a new
-// cPS2MemCard (util/bxps2memcard.h, which writes the base out inline); callers hold a cMemCard* and call the
+// cPS2MemCard (util/bxps2memcard.h, derived from it); callers hold a cMemCard* and call the
 // virtuals: cMCOverlayManager::mpMemCard (movie/mcoverlaymanager.h, [P] getMemCard), sharedlogin_memCard (dirtysock).
 // EA's source: util/bxmemcard.cpp (bxps2memcard.h's comment; [P] the preview's assert paths).
 //
@@ -16,9 +17,11 @@
 // 52 / 53, DidErrorOccur 73, FileExistsError 74). Overloads are numbered in declaration order; for four of them retail's
 // symbol suffix differs (noted per slot).
 //
-// A real polymorphic class, unlike the flat headers: no data, the vptr at 0, and the code only calls through it
-// (never constructed or copied here, so no vtable or type_info is emitted for it); callers hold a cMemCard* and call
-// `mpMemCard->IsBusy()`. cPS2MemCard (util/bxps2memcard.h) stays flat, its mVtbl at 0 being this vptr.
+// A real polymorphic class: no data, the vptr at 0 (`#pragma interface`: no unit emits its vtable or type_info; the
+// equate below binds g++'s name to the retail table). Callers hold a cMemCard* and call `mpMemCard->IsBusy()`.
+// cPS2MemCard (util/bxps2memcard.h) derives from it. The destructor is inline: [R] cPS2MemCard's destructor ends by
+// storing cMemCard_vtbl itself; retail's out-of-line copy cMemCard__cMemCard (slot 1 of cMemCard_vtbl) stays a C
+// function in seg/seg_1D3510.cpp. The four non-pure virtuals (26-28, 74) are defined there too.
 // Overloads keep the numbered spelling of retail's symbols (GetDir / GetDir1 ...): several stub implementations do
 // not show their parameter lists. Parameters: [R] the matched implementations (cPS2MemCard_*); return types: [O].
 
@@ -26,7 +29,7 @@
 
 class cMemCard {
 public:
-    virtual ~cMemCard();                                             // slot 1
+    virtual ~cMemCard() {}                                                    // slot 1
     virtual void Init() = 0;                                                  // slot 2
     virtual void Update() = 0;                                                // slot 3
     virtual int GetDevice() = 0;                                              // slot 4
@@ -51,12 +54,12 @@ public:
     virtual int SpaceRequired1() = 0;                                         // slot 23
     virtual int GetBlockSize() = 0;                                           // slot 24
     virtual int GetFreeDirEntries() = 0;                                      // slot 25
-    virtual bool IsDeviceChanged(int device);                                 // slot 26
-    virtual void ClearDeviceChanges(int device);                              // slot 27
+    virtual bool IsDeviceChanged(int device) __asm__("cMemCard_IsDeviceChanged");          // slot 26
+    virtual void ClearDeviceChanges(int device) __asm__("cMemCard_ClearDeviceChanges");    // slot 27
     // 26 / 27 take the device: [R] cMCOverlayManager's card poll passes it (IsDeviceChanged(i) in its device loop,
     // ClearDeviceChanges(mCurrCheckDevice)); cMemCard's own stubs ignore it and cPS2MemCard keeps them; On Tour's
     // DWARF lists no parameters for any of cMemCard's declarations (its pure ones lose theirs too).
-    virtual void SetAllDevicesChanged();                                      // slot 28
+    virtual void SetAllDevicesChanged() __asm__("cMemCard_SetAllDevicesChanged");          // slot 28
     virtual void StartFileSlotRead(int fileSlot, int buffer, int transferSize) = 0;// slot 29
     virtual void ReadData(int buffer, int transferSize) = 0;                  // slot 30
     virtual bool IsReadWaiting() = 0;                                         // slot 31
@@ -73,7 +76,7 @@ public:
     virtual bool IsWriteWaiting() = 0;                                        // slot 42
     virtual void SetWriteClose() = 0;                                         // slot 43
     virtual void SetWriteFailed() = 0;                                        // slot 44
-    virtual void SetTitleString() = 0;                                        // slot 45
+    virtual void SetTitleString(unsigned short* title) = 0;                   // slot 45; [R] the overlay passes it
     virtual void SetTitleString1() = 0;                                       // slot 46
     virtual void ClearCardChanged() = 0;                                      // slot 47
     virtual bool IsInvalid(int device) = 0;                                   // slot 48
@@ -102,13 +105,17 @@ public:
     virtual void GetDeviceNameRaw(int device, unsigned short* dst, int dstLen) = 0; // slot 71
     virtual bool HasCustomDeviceName() = 0;                                   // slot 72
     virtual bool DidErrorOccur() = 0;                                         // slot 73
-    virtual bool FileExistsError();                                           // slot 74
+    virtual bool FileExistsError() __asm__("cMemCard_FileExistsError");                    // slot 74
     virtual bool IsFileInfoValid() = 0;                                       // slot 75
 
-    // Methods bound to their retail symbols by asm labels.
+    // Methods bound to their retail symbols by asm labels. [O] CreateInstance, DeleteInstance(pMemCard): static ([R]
+    // callers pass no object; DeleteInstance's $a0 is the card).
+    static cMemCard* CreateInstance() __asm__("cMemCard_CreateInstance");
+    static void DeleteInstance(cMemCard* pMemCard) __asm__("cMemCard_DeleteInstance");
     void AsciiToShiftJIS(short* dst, const char* src) __asm__("cMemCard_AsciiToShiftJIS");
     void ShiftJISToAscii(char* dst, const short* src) __asm__("cMemCard_ShiftJISToAscii");
 };
+__asm__("_vt$8cMemCard = cMemCard_vtbl");   // g++'s name for the retail vtable
 
 CHECK_SIZE(cMemCard, 0x4);
 
