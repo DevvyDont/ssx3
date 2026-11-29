@@ -131,11 +131,13 @@ struct cFEStateNetMessenger : public cFEStateNet {
     int getNameIndexForRow(int row) __asm__("cFEStateNetMessenger_getNameIndexForRow");
     void handleKeyboardText() __asm__("cFEStateNetMessenger_handleKeyboardText");
     void startFindUser(void* text) __asm__("cFEStateNetMessenger_startFindUser");
-    void onFoundUserPopupEvent(void* popup, int event) __asm__("cFEStateNetMessenger_onFoundUserPopupEvent");
-    void onUserActionsPopupEvent(void* popup, unsigned int kind)
-        __asm__("cFEStateNetMessenger_onUserActionsPopupEvent");
-    void onOfflineUserActionsPopupEvent(void* popup, unsigned int kind)
-        __asm__("cFEStateNetMessenger_onOfflineUserActionsPopupEvent");
+    // Its own virtuals, slots 33-35 of cFEStateNetMessenger_vtbl:
+    virtual void onFoundUserPopupEvent(void* popup, int event)
+        __asm__("cFEStateNetMessenger_onFoundUserPopupEvent");                 // 33
+    virtual void onUserActionsPopupEvent(void* popup, unsigned int kind)
+        __asm__("cFEStateNetMessenger_onUserActionsPopupEvent");               // 34
+    virtual void onOfflineUserActionsPopupEvent(void* popup, unsigned int kind)
+        __asm__("cFEStateNetMessenger_onOfflineUserActionsPopupEvent");        // 35
     void showUserFoundPopup(online_FindPlayerEvent* src) __asm__("cFEStateNetMessenger_showUserFoundPopup");
     void showLookingForSelfPopup() __asm__("cFEStateNetMessenger_showLookingForSelfPopup");
     void showFindUserError(online_ErrorEvent* msg) __asm__("cFEStateNetMessenger_showFindUserError");

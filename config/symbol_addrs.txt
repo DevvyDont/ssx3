@@ -7098,7 +7098,7 @@ cBEAggressionInterface_cBEAggressionInterface = 0x0015C818; //type:func
 cBEPreRaceState_cBEPreRaceState = 0x0015C858; //type:func
 cBERaceState_cBERaceState = 0x0015C898; //type:func
 cBEPostRaceState_cBEPostRaceState = 0x0015C8D8; //type:func
-cChallenger__cChallenger = 0x00268950; //type:func
+_$_11cChallenger = 0x00268950; //type:func
 BuddyMan__BuddyMan = 0x002689B8; //type:func
 cAIPath_isResetPermitted = 0x0026A000; //type:func
 cTrackPath_getFinishLineParam = 0x0026A138; //type:func
@@ -9206,7 +9206,7 @@ cUIState_getParentState = 0x003A5AE8; //type:func
 cUIState_getScreen = 0x003A5AF0; //type:func
 cUIState_setUserNum = 0x003A5AF8; //type:func
 cUIState_getUserNum = 0x003A5B00; //type:func
-cUIThread__cUIThread = 0x003A5B48; //type:func
+_$_9cUIThread = 0x003A5B48; //type:func
 cUIScreen_cUIScreen1 = 0x003A5B98; //type:func
 cUIScreen_getHashName = 0x003A5C98; //type:func
 tAttrScreen_tAttrScreen1 = 0x003A5CA8; //type:func
@@ -10901,7 +10901,7 @@ cWScriptCacheEntry_load1 = 0x003ACC50; //type:func
 
 // 2026-11-21-funcs-dtors: names by evidence (docs/function_names.tsv)
 cBEScoreInterface_processHighlight = 0x00155390; //type:func
-cBraggingRightsMenu__cBraggingRightsMenu = 0x001DF440; //type:func
+_$_19cBraggingRightsMenu = 0x001DF440; //type:func
 cOVState_BIGCHALLENGE_FAIL_cOVState_BIGCHALLENGE_FAIL = 0x00221040; //type:func
 cOVState_BIGCHALLENGE_FAIL_cOVState_BIGCHALLENGE_FAIL_2 = 0x002210A0; //type:func
 cOVState_TRANSPORT_cOVState_TRANSPORT = 0x002211C8; //type:func

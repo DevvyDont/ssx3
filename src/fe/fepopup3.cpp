@@ -18,7 +18,7 @@ INCLUDE_ASM("fe/fepopup3", cFEStateRiderBio__cFEStateRiderBio);
 
 INCLUDE_ASM("fe/fepopup3", cFEStateRuleSelect__cFEStateRuleSelect);
 
-INCLUDE_ASM("fe/fepopup3", cBraggingRightsMenu__cBraggingRightsMenu);
+INCLUDE_ASM("fe/fepopup3", _$_19cBraggingRightsMenu);
 
 INCLUDE_ASM("fe/fepopup3", _$_22cFEStateBraggingRights);
 

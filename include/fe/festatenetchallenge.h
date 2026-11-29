@@ -134,7 +134,8 @@ struct cFEStateChallengePopup : public cFEStateNet {
     void setOptionsLocked(int on) __asm__("cFEStateChallengePopup_setOptionsLocked");
     void setOptionListBoxes(int all) __asm__("cFEStateChallengePopup_setOptionListBoxes");
     void showListBoxArrows(cUIText* item, int on) __asm__("cFEStateChallengePopup_showListBoxArrows");
-    int onErrorPopupEvent(void* popup, int event) __asm__("cFEStateChallengePopup_onErrorPopupEvent");
+    virtual void onErrorPopupEvent(void* popup, int event)
+        __asm__("cFEStateChallengePopup_onErrorPopupEvent");                   // 33 (its own virtual)
     int onNetEvent(int msgId, void* data) __asm__("cFEStateChallengePopup_onNetEvent");
     void clearChallengeSent() __asm__("cFEStateChallengePopup_clearChallengeSent");
     void fillRaceTexts(cBENewRaceInterface* iface, cUIScreen* screen) __asm__("cFEStateChallengePopup_fillRaceTexts");
@@ -205,7 +206,8 @@ struct cFEStateChallengeReceivedPopup : public cFEStateNet {
     virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned int)
         __asm__("cFEStateChallengeReceivedPopup_onWidgetMenu");
     void publishPresence() __asm__("cFEStateChallengeReceivedPopup_publishPresence");
-    int onErrorPopupEvent(void* popup, int event) __asm__("cFEStateChallengeReceivedPopup_onErrorPopupEvent");
+    virtual void onErrorPopupEvent(void* popup, int event)
+        __asm__("cFEStateChallengeReceivedPopup_onErrorPopupEvent");           // 33 (its own virtual)
     int onNetEvent(int msgId, void* data) __asm__("cFEStateChallengeReceivedPopup_onNetEvent");
     void fillRaceTexts(void* iface, cUIScreen* screen) __asm__("cFEStateChallengeReceivedPopup_fillRaceTexts");
     void setAccepted() __asm__("cFEStateChallengeReceivedPopup_setAccepted");

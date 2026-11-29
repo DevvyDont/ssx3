@@ -1313,8 +1313,7 @@ void cUIListBox::setUIData(tUIBaseObject* pObj)
     cUIThing_setUIData_2(this, data);
     mAttrListBox.mFont = data->mFontID & 3;
     // slot 23 (cUIListBox_setShadow) by hand: cUIListBox declares no virtual for it
-    sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)VPTR_OF(cListNode, this);
-    vt[23].fn(vthis(this, vt[23]), data->mFlags & 1);
+    setShadow(data->mFlags & 1);
     // hasShadow, read as cUIListBox_hasShadow does: mShadow from the attribute word
     if ((*(int*)&mAttrListBox >> 2) & 1) {
         mShadowColour = tARGBInit(data->mSColour.a * 0.003921568859368563f,

@@ -1521,12 +1521,6 @@ bool cMoveNode::hasIntersect() const
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_intersect);
 #ifdef SKIP_ASM
-struct sMoveNodeVEntryA70 {
-    short delta;
-    short index;
-    int (*fn)(void*, cWorldIntersectType&, tIntersectInfo*, int, int);
-};
-
 /**
  * Intersects against the node's root transform modifier (slot 21), if it has one.
  *
@@ -1546,8 +1540,7 @@ int cMoveNode::intersect(cWorldIntersectType& w, tIntersectInfo* intInfo, int nu
     if (node == 0) {
         return 0;
     }
-    sMoveNodeVEntryA70* vt = *(sMoveNodeVEntryA70**)node;
-    return vt[21].fn(vthis(node, vt[21]), w, intInfo, num, flags);
+    return node->intersect(w, intInfo, num, flags);
 }
 #endif
 

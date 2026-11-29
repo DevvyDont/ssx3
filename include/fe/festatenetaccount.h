@@ -159,7 +159,8 @@ struct cFEStateSelectPersona : public cFEStateNet {
     void fillPersonaMenu(cUIText* text) __asm__("cFEStateSelectPersona_fillPersonaMenu");
     void fillHelpPopup(cFEStateNetHelpPopup* popup) __asm__("cFEStateSelectPersona_fillHelpPopup");
     void onMessengerErrorPopupEvent(void* popup, int event) __asm__("cFEStateSelectPersona_onMessengerErrorPopupEvent");
-    void onDeletePersonaPopupEvent(void* popup, int event) __asm__("cFEStateSelectPersona_onDeletePersonaPopupEvent");
+    virtual void onDeletePersonaPopupEvent(void* popup, int event)
+        __asm__("cFEStateSelectPersona_onDeletePersonaPopupEvent");            // 33 (its own virtual)
     int onNetEvent(int msgId, void* data) __asm__("cFEStateSelectPersona_onNetEvent");
     void handlePersonaError(void* msgPtr) __asm__("cFEStateSelectPersona_handlePersonaError");
     int isOnlineState() __asm__("cFEStateSelectPersona_isOnlineState__FPv");

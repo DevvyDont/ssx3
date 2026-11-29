@@ -869,7 +869,7 @@ void cDebugMenuScreen::update()
         }
         cPS2GraphicsMan* ps2GraphicsMan = GrMan;
         sGfxVE_B4E0* vt = (sGfxVE_B4E0*)VPTR_OF(cGraphicsMan, ps2GraphicsMan);
-        ((void (*)(void*, int))vt[8].fn)(vthis(ps2GraphicsMan, vt[8]), !((bool (*)(void*))vt[9].fn)(vthis(ps2GraphicsMan, vt[9])));
+        ((void (*)(void*, int))vt[8].fn)(vthis(ps2GraphicsMan, vt[8]), !ps2GraphicsMan->GetDTV());
         break;
     }
     case kPlaylistItem:

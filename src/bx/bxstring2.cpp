@@ -2,7 +2,7 @@
 
 INCLUDE_ASM("bx/bxstring2", cBXString_cBXString__FP10cBXString2);
 
-INCLUDE_ASM("bx/bxstring2", cChallenger__cChallenger);
+INCLUDE_ASM("bx/bxstring2", _$_11cChallenger);
 
 INCLUDE_ASM("bx/bxstring2", BuddyMan__BuddyMan);
 

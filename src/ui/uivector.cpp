@@ -3352,7 +3352,7 @@ int cUIState::handleEvent(int, void*)
 #endif
 
 //100%
-INCLUDE_ASM("ui/uivector", cUIThread__cUIThread);
+INCLUDE_ASM("ui/uivector", _$_9cUIThread);
 #ifdef SKIP_ASM
 void operator_delete(int* ptr);
 extern "C" void cListNode_destroyListNode(cListNode* self);
@@ -3360,20 +3360,10 @@ extern "C" void cListNode_destroyListNode(cListNode* self);
 extern void* cListNode_vtbl[];
 
 /**
- * Destroys a cUIThread: puts back cListNode_vtbl, unlinks the node from its list with cListNode_destroyListNode and
- * frees it with operator_delete when bit 0 of @p flags is set.
- *
- * It is slot 1 (the destructor) of cUIThread_vtbl, the vtable cUIScreen_playFrame gives each "UIThread" it creates.
- *
- * @param flags  bit 0 set to free the memory
+ * Destroys a UI animation thread; it owns nothing, so the cListNode part unlinks it from its screen's list.
  */
-extern "C" void cUIThread__cUIThread(cUIThread* self, int flags)
+cUIThread::~cUIThread()
 {
-    self->mVtbl = cListNode_vtbl;
-    ((cListNode*)self)->destroyListNode();
-    if (flags & 1) {
-        operator_delete(((int*)self));
-    }
 }
 #endif
 

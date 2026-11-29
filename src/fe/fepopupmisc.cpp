@@ -446,25 +446,14 @@ cFEStateRuleSelect::~cFEStateRuleSelect()
 #endif
 
 //100%
-INCLUDE_ASM("fe/fepopupmisc", cBraggingRightsMenu__cBraggingRightsMenu);
+INCLUDE_ASM("fe/fepopupmisc", _$_19cBraggingRightsMenu);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-extern void* cBraggingRightsMenu_vtbl[];
-
 /**
- * Destroys a rule-select element (the 0x34-byte objects whose vptr is at +0x30), freeing it when asked.
- *
- * Stores the element's vtable cBraggingRightsMenu_vtbl at +0x30 and calls operator_delete when bit 0 of @p flags is set. The elements
- * are built by cBraggingRightsMenu_cBraggingRightsMenu; cFEStateBraggingRights holds two of them at +0x6D0.
- *
- * @param flags  g++ destructor flags; bit 0 frees the object
+ * Destroys a bragging-rights column; it owns nothing (the list boxes, menu and group belong to the screen).
+ * cFEStateBraggingRights holds two of them (mMenuCtrl).
  */
-extern "C" void cBraggingRightsMenu__cBraggingRightsMenu(cBraggingRightsMenu* self, int flags)
+cBraggingRightsMenu::~cBraggingRightsMenu()
 {
-    self->mVtbl = cBraggingRightsMenu_vtbl;
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
 }
 #endif
 
@@ -473,23 +462,15 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateBraggingRights_cFEStateBraggingRights1);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 inline void* operator new[](unsigned int, void* p) { return p; }
-extern "C" void cBraggingRightsMenu_cBraggingRightsMenu(void* self);
-
-// cBraggingRightsMenu with its constructor (cBraggingRightsMenu_cBraggingRightsMenu), for the mMenuCtrl[2] array.
-struct cBraggingRightsMenuArr : cBraggingRightsMenu {
-    cBraggingRightsMenuArr() { cBraggingRightsMenu_cBraggingRightsMenu(this); }
-};
 
 /**
  * Constructs a bragging-rights state with no engine (the default-constructor copy).
  *
- * Runs the cFEStateNet constructor cFEStateNet_cFEStateNet(0, 0), stores cFEStateBraggingRights_vtbl and builds
- * the two rule-select columns mMenuCtrl[2] (0x34 bytes each) with cBraggingRightsMenu_cBraggingRightsMenu. The full
+ * The cFEStateNet part gets no engine and no owner; then the two rule-select columns mMenuCtrl are built. The full
  * constructor cFEStateBraggingRights_cFEStateBraggingRights also sets mHashName and clears mpGameEventMapping.
  */
 cFEStateBraggingRights::cFEStateBraggingRights() : cFEStateNet(0, 0)
 {
-    new (mMenuCtrl) cBraggingRightsMenuArr[2];
 }
 #endif
 
@@ -497,20 +478,11 @@ cFEStateBraggingRights::cFEStateBraggingRights() : cFEStateNet(0, 0)
 INCLUDE_ASM("fe/fepopupmisc", _$_22cFEStateBraggingRights);
 #ifdef SKIP_ASM
 /**
- * Destroys the bragging-rights screen: destroys its two menu columns (mMenuCtrl), last first, through each one's
- * virtual destructor (slot 1, flags 0); the cFEStateNet part does the rest and frees it when asked.
+ * Destroys the bragging-rights screen: its two menu columns (mMenuCtrl) are destroyed last first; the cFEStateNet
+ * part does the rest.
  */
 cFEStateBraggingRights::~cFEStateBraggingRights()
 {
-    // g++'s member-array destruction: each mMenuCtrl element's virtual destructor (entry 1, flags 0), last first
-    if (mMenuCtrl != 0) {
-        cBraggingRightsMenu* menu = mMenuCtrl + 2;
-        while (mMenuCtrl != menu) {
-            menu--;
-            sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)menu->mVtbl;
-            vt[1].fn(vthis(menu, vt[1]), 0);
-        }
-    }
 }
 #endif
 
@@ -2969,9 +2941,8 @@ INCLUDE_ASM("fe/fepopupmisc", _$_22cFEStateChallengePopup);
  */
 cFEStateChallengePopup::~cFEStateChallengePopup()
 {
-    cUIState* obj = mpParentState;
-    sVEntry<void(void*)>* vt = (sVEntry<void (void*)>*)VPTR_OF(cListNode, obj);
-    vt[32].fn(vthis(obj, vt[32]));
+    cFEStateNet* parent = (cFEStateNet*)mpParentState;
+    parent->publishPresence();
 }
 #endif
 
@@ -3016,9 +2987,8 @@ extern "C" void cBXString__cBXString(void* self, int flags);
  */
 cFEStateChallengeReceivedPopup::~cFEStateChallengeReceivedPopup()
 {
-    cUIState* obj = mpParentState;
-    sVEntry<void(void*)>* vt = (sVEntry<void (void*)>*)VPTR_OF(cListNode, obj);
-    vt[32].fn(vthis(obj, vt[32]));
+    cFEStateNet* parent = (cFEStateNet*)mpParentState;
+    parent->publishPresence();
     cBXString__cBXString((char*)&mszChallenger, 2);
 }
 #endif
@@ -3631,8 +3601,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateNetMessenger_onGainTransition);
 bool cFEStateNetMessenger::onGainTransition(int)
 {
     // cFEStateNetMessenger_vtbl entry 32: cFEStateNetMessenger_publishPresence (publish the presence)
-    sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)VPTR_OF(cListNode, this);
-    vt[32].fn(vthis(this, vt[32]));
+    publishPresence();
     return true;
 }
 #endif

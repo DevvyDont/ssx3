@@ -821,8 +821,7 @@ void cFEStateRewardGalleryBase::loadRewards()
         cBERewardInterface_loadRewards(iface);
     } else {
         mLoadingState = (mLoadingState & ~1) | 2;
-        sVEntry<int(void*)>* vt = (sVEntry<int(void*)>*)VPTR_OF(cListNode, this);
-        vt[28].fn(vthis(this, vt[28]));
+        allocRewards();
         mNumRows = (mNumTotalRewards + mMaxRewardColumns - 1) / mMaxRewardColumns;
     }
 }
@@ -851,15 +850,12 @@ void cFEStateRewardGalleryBase::updateRewardsLoad()
     if (((mLoadingState >> 1) & 1) == 0) {
         if (cBERewardInterface_isRewardsLoaded(cBE_getInterface_Fv(cBE_getBE(), 13)) != 0) {
             mLoadingState = (mLoadingState & ~1) | 2;
-            sVEntry<int(void*)>* vt = (sVEntry<int(void*)>*)VPTR_OF(cListNode, this);
-            vt[28].fn(vthis(this, vt[28]));
+            allocRewards();
             mNumRows = (mNumTotalRewards + mMaxRewardColumns - 1) / mMaxRewardColumns;
             if ((mLoadingState >> 3) & 1) {
                 mpSelected = (cUIIcon*)(*(int*)&mpIcons[0]);
-                sVEntry<void(void*)>* vt2 = (sVEntry<void(void*)>*)VPTR_OF(cListNode, this);
-                vt2[40].fn(vthis(this, vt2[40]));
-                sVEntry<void(void*, int)>* vt3 = (sVEntry<void(void*, int)>*)VPTR_OF(cListNode, this);
-                vt3[33].fn(vthis(this, vt3[33]), 0);
+                updateList();
+                updateHelpText(0);
             }
         }
     }

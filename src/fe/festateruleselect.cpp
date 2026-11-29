@@ -719,28 +719,22 @@ void cFEStateRuleSelect::updateMenuColor()
 //100%
 INCLUDE_ASM("fe/festateruleselect", cBraggingRightsMenu_cBraggingRightsMenu);
 #ifdef SKIP_ASM
-extern void* cBraggingRightsMenu_vtbl[];
-
 /**
  * Constructs one bragging-rights choice panel (0x34 bytes; the bragging-rights state holds two at +0x6D0).
  *
- * Stores the vtable cBraggingRightsMenu_vtbl in mVtbl and clears the eight list-box pointers (mpListBox), the menu
- * (mpPlayerMenu), the group (mpGroup), the confirmed flag (mbConfirmed) and the row enable mask (mcItemEnableFlag).
- *
- * @return @p self
+ * Clears the eight list-box pointers (mpListBox), the menu (mpPlayerMenu), the group (mpGroup), the confirmed flag
+ * (mbConfirmed) and the row enable mask (mcItemEnableFlag).
  */
-extern "C" void* cBraggingRightsMenu_cBraggingRightsMenu(cBraggingRightsMenu* self)
+cBraggingRightsMenu::cBraggingRightsMenu()
 {
     int i;
-    self->mVtbl = cBraggingRightsMenu_vtbl;
     for (i = 7; i >= 0; i--) {
-        self->mpListBox[i] = 0;
+        mpListBox[i] = 0;
     }
-    self->mpPlayerMenu = 0;
-    self->mcItemEnableFlag = 0;
-    self->mbConfirmed = 0;
-    self->mpGroup = 0;
-    return ((void*)self);
+    mpPlayerMenu = 0;
+    mcItemEnableFlag = 0;
+    mbConfirmed = 0;
+    mpGroup = 0;
 }
 #endif
 
@@ -913,24 +907,17 @@ static inline void Hide_00192970(void* screen, char* name)
     }
 }
 
-struct sOwner_00192970 {
-    char pad[0x8];
-    cUIThing* items[8];     // 0x8
-    int f28;                        // 0x28
-    int mask;                       // 0x2C
-};
-
 /**
  * Locks and hides the rows that a bragging-rights panel's enable mask leaves out, with their arrows and labels.
  *
- * For each row i (0-7) whose bit in +0x2C is clear and whose list box exists, the list box gets setStatic(1) and
- * setVisible(0) (vtable slots 8 and 9), and the objects named "<i>arrw_left", "<i>arrw_right", "<i>arrw_left1",
+ * For each row i (0-7) whose bit in mcItemEnableFlag is clear and whose list box exists, the list box gets setStatic(1)
+ * and setVisible(0) (vtable slots 8 and 9), and the objects named "<i>arrw_left", "<i>arrw_right", "<i>arrw_left1",
  * "<i>arrw_right1", the row label "<i+1>", "box<i+1>", "w1<i+1>" and "w2<i+1>" are hidden on @p screen (setVisible(0)).
  * The names are stack copies of the strings with the digit patched in.
  *
  * @param screen  the screen holding the panel's widgets
  */
-extern "C" void cBraggingRightsMenu_setEnableItem(sOwner_00192970* self, cUIScreen* screen)
+void cBraggingRightsMenu::setEnableItem(cUIScreen* screen)
 {
     sName11_00192970 leftArrowName = *(sName11_00192970*)str_0arrw_left;
     sName12_00192970 rightArrowName = *(sName12_00192970*)str_0arrw_right;
@@ -941,10 +928,10 @@ extern "C" void cBraggingRightsMenu_setEnableItem(sOwner_00192970* self, cUIScre
     sName2_00192970 rowLabelName = *(sName2_00192970*)str_1_c;
     sName5_00192970 boxName = *(sName5_00192970*)str_box1;
     for (int i = 0; i < 8; i++) {
-        if (((self->mask >> i) & 1) == 0) {
-            if (self->items[i] != 0) {
-                self->items[i]->setStatic(1);
-                self->items[i]->setVisible(0);
+        if (((mcItemEnableFlag >> i) & 1) == 0) {
+            if (mpListBox[i] != 0) {
+                mpListBox[i]->setStatic(1);
+                mpListBox[i]->setVisible(0);
                 leftArrowName.c[0] = i + '0';
                 rightArrowName.c[0] = i + '0';
                 leftArrow1Name.c[0] = i + '0';
@@ -973,19 +960,13 @@ INCLUDE_ASM("fe/festateruleselect", cFEStateBraggingRights_cFEStateBraggingRight
 /**
  * Constructs the bragging-rights state (allocated as "cFEStateBraggingRights", 1852 bytes).
  *
- * Runs cFEStateNet_cFEStateNet with @p engine and 0, stores cFEStateBraggingRights_vtbl, builds the two choice panels
- * at +0x6D0 and +0x704 (cBraggingRightsMenu_cBraggingRightsMenu), sets mHashName 20 and clears +0x738.
+ * The cFEStateNet part gets @p engine and no owner; then the two choice panels mMenuCtrl are built, mHashName is
+ * set to 20 and mpGameEventMapping is cleared.
  *
  * @param engine  the UI engine
  */
 cFEStateBraggingRights::cFEStateBraggingRights(cUIEngine* engine) : cFEStateNet(engine, 0)
 {
-    char* ruleSel;
-    int i;
-    ruleSel = (char*)&mMenuCtrl[0];
-    for (i = 1; i != -1; i--, ruleSel += 0x34) {
-        cBraggingRightsMenu_cBraggingRightsMenu((cBraggingRightsMenu*)ruleSel);
-    }
     mHashName = 20;
     mpGameEventMapping = 0;
 }

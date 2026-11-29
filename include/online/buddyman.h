@@ -1,5 +1,6 @@
 #ifndef ONLINE_BUDDYMAN_H
 #define ONLINE_BUDDYMAN_H
+#pragma interface
 
 // BuddyMan: the EA Online buddy-list manager (connection to the buddy server, the roster, private messages and
 // pending challenges). EA's class name is BuddyMan (no `c`): the July 2003 preview keeps its functor callbacks
@@ -24,6 +25,8 @@
 // _M_end_of_storage) are written out as their four words.
 
 #include "layout.h"
+#include "bx/bxstring.h"
+#include "bx/memman.h"              // __builtin_delete (cChallenger's destructor's delete)
 
 struct BuddyApiRefT;
 struct cPrivateMessage;
@@ -211,22 +214,25 @@ extern BuddyMan* BuddyMan_mBuddyMan;
 
 // cChallenger: one pending race challenge received from another player (BuddyMan::mChallengers*). Only BuddyMan's
 // challenge handler BuddyMan_addChallenge (called by LobbyMan_onchatmsg with the fields of a "challenge" private message) makes
-// one: `operator new(0x40, "cChallenger", 0x20000000)` with the constructor inlined (vtable, two cBXStrings, the words
-// 0x8..0x34); BuddyMan_declineChallenge / BuddyMan_destroyBuddyApi delete it through slot 1 (the only virtual: cChallenger__cChallenger, in
-// unit bx/bxstringctor). Readers: BuddyMan_findChallenge / BuddyMan_hasChallengeFrom / BuddyMan_getChallengeFrom / BuddyMan_getChallenge (the name at 0x0) and
+// one: `new ("cChallenger", 0x20000000, 0) cChallenger(...)` with the constructor inlined (vtable, two cBXStrings, the
+// words 0x8..0x34); BuddyMan_declineChallenge / BuddyMan_destroyBuddyApi delete it (the only virtual, the destructor
+// _$_11cChallenger, is in unit bx/bxstringctor). Readers: BuddyMan_findChallenge / BuddyMan_hasChallengeFrom /
+// BuddyMan_getChallengeFrom / BuddyMan_getChallenge (the name at 0x0) and
 // cFEStateChallengeReceivedPopup_onCreateScreen (fe/feasyncfile.cpp, view sRaceSetup_FE68: the race settings).
 // No EA path (no out-of-line method besides the destructor); BuddyMan's code is in EA's online/lobbyman.cpp.
 // Not in SSX On Tour (no [O]); member names are from retail use.
 //
-// Size 0x40: [R] the allocation in BuddyMan_addChallenge. No base class: its one virtual (the destructor; vtable cChallenger_vtbl
-// 0x004810E0, 1 slot) puts the vptr after the data (g++ 2.95), at 0x3C ([R] BuddyMan_addChallenge and the destructor store it).
-// cBXString members are written as their one word (char* Str: bx/bxstring.h), as in online/lobbyman.h.
+// Size 0x40: [R] the allocation in BuddyMan_addChallenge. No base class: its one virtual (the destructor; vtable
+// _vt$11cChallenger = cChallenger_vtbl 0x004810E0, 1 slot) puts the vptr after the data (g++ 2.95), at 0x3C ([R]
+// BuddyMan_addChallenge and the destructor store it). A real C++ class (`#pragma interface`), like cPrivateMessage
+// (online/privatemessage.h): cBXString has no declared destructor, so ~cChallenger destroys the two strings itself.
 // Tags: [R] BuddyMan_addChallenge's stores, the destructor; [U] how retail code uses the field.
-struct cChallenger {
-    char* mName;                    // 0x00 [R] cBXString(name) (cBXString_cBXString2(this, name)); dtor destroys it;
+class cChallenger {
+public:
+    cBXString mName;                // 0x00 [R] cBXString(name) (cBXString_cBXString2(this, name)); dtor destroys it;
                                     //      [U] BuddyMan_findChallenge / BuddyMan_hasChallengeFrom / BuddyMan_getChallengeFrom compare it with the
                                     //      challenger's name (strcasecmp / strcmp)
-    char* mMessage;                 // 0x04 [R] cBXString(messageText) (this + 4): the whole chat message; dtor destroys
+    cBXString mMessage;             // 0x04 [R] cBXString(messageText) (this + 4): the whole chat message; dtor destroys
                                     //      it; [U] the challenge popup copies it to LobbyMan::mChallengeMessage
                                     //      (view `name`)
     int miLocation;                 // 0x08 [R] the message's 1st number; [U] the popup stores it in
@@ -247,8 +253,30 @@ struct cChallenger {
     int mGamesPlayed;               // 0x30 [R] 2nd number after it (tLobbyStats::mGamesPlayed, "STAT" fields 2 + 3 + 4)
     int mDisconnects;               // 0x34 [R] 3rd number after it (tLobbyStats::mDisconnects, "STAT" field 6)
     int mPing;                      // 0x38 never written by BuddyMan_addChallenge; copied by the popup as tLobbyStats::mPing
-    void** mVtbl;                   // 0x3C [R] cChallenger_vtbl (BuddyMan_addChallenge, the dtor); [U] BuddyMan_declineChallenge deletes
-                                    //      through slot 1 (flags 3)
+    //   the vptr 0x3C [R] cChallenger_vtbl (BuddyMan_addChallenge, the dtor); [U] BuddyMan_declineChallenge /
+    //   BuddyMan_destroyBuddyApi delete through it
+
+    // [R] the inline ctor (BuddyMan_addChallenge): the vptr, the two strings, then the words in this order (the rank,
+    // 0x28, last). Parameters as BuddyMan::addChallenge passes them.
+    cChallenger(const char* name, int locationId, int gameMode, int gameEvent, int ranked, int multipliers,
+                int powerUps, int numberAI, int pointIcons, const char* messageText, int wins, int gamesPlayed,
+                int disconnects, int rank)
+        : mName(name), mMessage(messageText)
+    {
+        miLocation = locationId;
+        miGameMode = gameMode;
+        miGameEvent = gameEvent;
+        mbRanked = ranked;
+        mbMultipliers = multipliers;
+        mbPowerUps = powerUps;
+        miNumberAI = numberAI;
+        mbPointIcons = pointIcons;
+        mWins = wins;
+        mGamesPlayed = gamesPlayed;
+        mDisconnects = disconnects;
+        mRank = rank;
+    }
+    virtual ~cChallenger();         // 1 (_$_11cChallenger)
 };
 
 CHECK_OFFSET(cChallenger, mName, 0x00);
@@ -266,7 +294,7 @@ CHECK_OFFSET(cChallenger, mWins, 0x2C);
 CHECK_OFFSET(cChallenger, mGamesPlayed, 0x30);
 CHECK_OFFSET(cChallenger, mDisconnects, 0x34);
 CHECK_OFFSET(cChallenger, mPing, 0x38);
-CHECK_OFFSET(cChallenger, mVtbl, 0x3C);
 CHECK_SIZE(cChallenger, 0x40);
+__asm__("_vt$11cChallenger = cChallenger_vtbl");   // g++'s name for the retail vtable
 
 #endif /* ONLINE_BUDDYMAN_H */

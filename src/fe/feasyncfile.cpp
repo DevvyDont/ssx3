@@ -512,9 +512,8 @@ static inline void Dealloc1A3EA0(void** p, int n)
  */
 cFEStateNetMessenger::~cFEStateNetMessenger()
 {
-    cUIState* child = mpParentState;
-    sVEntry<void(void*)>* vt = (sVEntry<void (void*)>*)VPTR_OF(cListNode, child);
-    vt[32].fn(vthis(child, vt[32]));
+    cFEStateNet* parent = (cFEStateNet*)mpParentState;
+    parent->publishPresence();
     clearNames();
     tFEStringPtrVector* feStringPtrVector = &(*(&mNames));
     Dealloc1A3EA0((void**)feStringPtrVector->mpStart, mNames.mpEndOfStorage - mNames.mpStart);
@@ -1210,20 +1209,17 @@ void cFEStateNetMessenger::onPopupEvent(cUIState* pPopup, unsigned int popupEven
     switch ((unsigned int)pPopup->miMiscData) {
     case 2057:
         {
-            sVEntry<void(void*, void*, int)>* vt = (sVEntry<void(void*, void*, int)>*)VPTR_OF(cListNode, this);
-            vt[33].fn(vthis(this, vt[33]), pPopup, popupEvent);
+            onFoundUserPopupEvent(pPopup, popupEvent);
         }
         break;
     case 2059:
         {
-            sVEntry<void(void*, void*, int)>* vt = (sVEntry<void(void*, void*, int)>*)VPTR_OF(cListNode, this);
-            vt[34].fn(vthis(this, vt[34]), pPopup, popupEvent);
+            onUserActionsPopupEvent(pPopup, popupEvent);
         }
         break;
     case 2060:
         {
-            sVEntry<void(void*, void*, int)>* vt = (sVEntry<void(void*, void*, int)>*)VPTR_OF(cListNode, this);
-            vt[35].fn(vthis(this, vt[35]), pPopup, popupEvent);
+            onOfflineUserActionsPopupEvent(pPopup, popupEvent);
         }
         break;
     default:
@@ -3080,8 +3076,7 @@ extern "C" void cFEStateReadMessagePopup_redrawConversation(cFEStateReadMessageP
  */
 bool cFEStateReadMessagePopup::onGainTransition(int)
 {
-    sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)VPTR_OF(cListNode, this);
-    vt[32].fn(vthis(this, vt[32]));
+    publishPresence();
     this->collectSenderMessages();
     this->redrawConversation();
     return true;
@@ -3556,14 +3551,8 @@ extern "C" void* cFEStateNet_handleEvent(void* self, int size, int a2);
  */
 void cFEStateNet::onUpdate()
 {
-    {
-        sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)VPTR_OF(cListNode, this);
-        vt[27].fn(vthis(this, vt[27]));
-    }
-    {
-        sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)VPTR_OF(cListNode, this);
-        vt[28].fn(vthis(this, vt[28]));
-    }
+    pollPendingMessages();
+    blinkPendingHints();
     cUIState_onUpdate(this);
     cFEStateNet_handleEvent(this, 276, 0);
 }
@@ -3586,8 +3575,7 @@ extern "C" void cUIState_onGainFocus(void* self, cUIState* pPrevState);
  */
 void cFEStateNet::onGainFocus(cUIState* pPrevState)
 {
-    sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)VPTR_OF(cListNode, this);
-    vt[32].fn(vthis(this, vt[32]));
+    publishPresence();
     cUIState_onGainFocus(this, pPrevState);
     mHasFocus = 1;
 }
@@ -3641,8 +3629,7 @@ static inline void* GetSession_001A8830()
  */
 void cFEStateNet::publishPresence()
 {
-    sVEntry<int(void*)>* vt = (sVEntry<int(void*)>*)VPTR_OF(cListNode, this);
-    if (vt[29].fn(vthis(this, vt[29])) != 0) {
+    if (isOnlineState() != 0) {
         BuddyMan_setPresence(GetSession_001A8830(), 1, 0, 0, 0, 0);
     } else {
         BuddyMan_setPresence(GetSession_001A8830(), 0, 1, 0, 0, 0);
@@ -3677,8 +3664,7 @@ void cFEStateNet::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
         cFEStateNetHelpPopup* helpPopup = (cFEStateNetHelpPopup*)cFEStateNetHelpPopup_cFEStateNetHelpPopup(
                 cMemMan_alloc(320, str_cFEStateNetHelpPopup, 0x100, 0), mpEngine, this);
         helpPopup->mbReferEventsToParent = 1;
-        sVEntry<void(void*, void*)>* vt = (sVEntry<void(void*, void*)>*)VPTR_OF(cListNode, this);
-        vt[25].fn(vthis(this, vt[25]), helpPopup);
+        fillHelpPopup(helpPopup);
         cUIStateStack_pushPopup(&mpEngine->mStateStack, helpPopup);
     }
 }
@@ -4300,12 +4286,10 @@ void cFEStateNet::onNestedChallengePopupEvent(cUIState* popup, unsigned int kind
         cFEStateNet_handleDefaultPopupEvent_3(this, popup, cUIState::kONSCREENPOPUPOPTION0);
         break;
     case cUIState::kONPOPUPDESTROY: {
-        sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)VPTR_OF(cListNode, this);
-        vt[32].fn(vthis(this, vt[32]));
+        publishPresence();
         if (mPopupResult == 0) {
             cUIState* obj = mpParentState;
-            sVEntry<void(void*, void*, int)>* vt2 = (sVEntry<void (void*, void*, int)>*)VPTR_OF(cListNode, obj);
-            vt2[17].fn(vthis(obj, vt2[17]), this, cUIState::kONSCREENPOPUPOPTION0);
+            obj->onPopupEvent(this, cUIState::kONSCREENPOPUPOPTION0);
         }
         cFEStateNet_handleDefaultPopupEvent_3(this, popup, cUIState::kONPOPUPDESTROY);
         break;
@@ -4380,8 +4364,7 @@ extern const char str_cFEStateLogin_MemoryCard[];
 void cFEStateNet::onAccountMemPopupEvent(cUIState* popup, int event)
 {
     if (event == cUIState::kONPOPUPDESTROY) {
-        sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)VPTR_OF(cListNode, this);
-        vt[32].fn(vthis(this, vt[32]));
+        publishPresence();
         cFEStateNet_pushState(this, cFEStateLogin_cFEStateLogin((cFEStateLogin*)cMemMan_alloc(1748,
                 str_cFEStateLogin_MemoryCard, 0, 0), mpEngine));
         cFEStateNet_handleDefaultPopupEvent_3(this, popup, cUIState::kONPOPUPDESTROY);
@@ -4429,8 +4412,7 @@ void cFEStateNet::onKeyboardPopupEvent(cUIState* popup, int event)
         break;
     case cUIState::kONPOPUPDESTROY:
         {
-            sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)VPTR_OF(cListNode, this);
-            vt[32].fn(vthis(this, vt[32]));
+            publishPresence();
         }
         mpKeyboard = 0;
         cFEStateNet_handleDefaultPopupEvent_3(this, popup, cUIState::kONPOPUPDESTROY);
@@ -7554,8 +7536,7 @@ void cFEStateSelectPersona::onPopupEvent(cUIState* pPopup, unsigned int Event)
     switch (pPopup->miMiscData) {
     case 2070:
         {
-            sVEntry<void(void*, void*, int)>* vt = (sVEntry<void(void*, void*, int)>*)VPTR_OF(cListNode, this);
-            vt[33].fn(vthis(this, vt[33]), pPopup, Event);
+            onDeletePersonaPopupEvent(pPopup, Event);
         }
         break;
     case 2073:
@@ -7879,8 +7860,7 @@ extern char str_MenuChallenge[];
  */
 void cFEStateChallengePopup::onCreateScreen()
 {
-    sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)VPTR_OF(cListNode, this);
-    vt[32].fn(vthis(this, vt[32]));
+    publishPresence();
     void* engine = mpEngine;
     void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_240challenge_popup), 0);
     mpScreen = (cUIScreen*)screen;
@@ -7917,8 +7897,7 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateChallengePopup_onGainTransition);
  */
 bool cFEStateChallengePopup::onGainTransition(int)
 {
-    sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)VPTR_OF(cListNode, this);
-    vt[32].fn(vthis(this, vt[32]));
+    publishPresence();
     return true;
 }
 #endif
@@ -8664,21 +8643,21 @@ extern "C" int cUIStateStack_popToState(void* p);
 /**
  * Handles the challenge popup's error popup (id 2101): OK or back closes every popup on the state stack.
  *
- * cFEStateChallengePopup's vtable entry 33 (cFEStateChallengePopup_onPopupEvent sends it popup 2101, cFEStateNet_showChallengeErrorPopup's
- * error popup). On kONSCREENPOPUPOPTION0 or kONSCREENPOPUPPREV returns cUIStateStack_popToState(mpEngine + 0x18), which
- * marks the stack's popups for removal (this state included); other events go to cFEStateNet_onPopupEvent.
+ * cFEStateChallengePopup's own virtual, slot 33 (cFEStateChallengePopup_onPopupEvent sends it popup 2101,
+ * cFEStateNet_showChallengeErrorPopup's error popup). On kONSCREENPOPUPOPTION0 or kONSCREENPOPUPPREV it calls
+ * cUIStateStack_popToState on the engine's state stack, which marks the stack's popups for removal (this state
+ * included); other events go to cFEStateNet_onPopupEvent.
  *
  * @param popup  the popup state
  * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPDESTROY gone)
- * @return cUIStateStack_popToState's result (a state-stack node) for OK/back, else the value left by cFEStateNet_onPopupEvent, which returns
- *     nothing
  */
-int cFEStateChallengePopup::onErrorPopupEvent(void* popup, int event)
+void cFEStateChallengePopup::onErrorPopupEvent(void* popup, int event)
 {
     if (event == cUIState::kONSCREENPOPUPOPTION0 || event == cUIState::kONSCREENPOPUPPREV) {
-        return cUIStateStack_popToState(&mpEngine->mStateStack);
+        cUIStateStack_popToState(&mpEngine->mStateStack);
+        return;
     }
-    return cFEStateNet_onPopupEvent(((cFEStateNet*)this), popup, event);
+    cFEStateNet_onPopupEvent(((cFEStateNet*)this), popup, event);
 }
 #endif
 
@@ -8699,8 +8678,7 @@ extern "C" int cFEStateNet_onPopupEvent(void* self, void* a1, int a2);
 void cFEStateChallengePopup::onPopupEvent(cUIState*pPopup, unsigned int Event)
 {
     if (pPopup->miMiscData == 2101) {
-        sVEntry<void(void*, void*, int)>* vt = (sVEntry<void(void*, void*, int)>*)VPTR_OF(cListNode, this);
-        vt[33].fn(vthis(this, vt[33]), pPopup, Event);
+        onErrorPopupEvent(pPopup, Event);
     } else {
         cFEStateNet_onPopupEvent(this, pPopup, Event);
     }
@@ -9180,7 +9158,7 @@ static inline void vcall_FE68(void* p)
 void cFEStateChallengeReceivedPopup::onCreateScreen()
 {
     sVE_FE68* vt = (sVE_FE68*)VPTR_OF(cListNode, this);
-    vt[32].fn(vthis(this, vt[32]));
+    publishPresence();
     void* engine = mpEngine;
     void* screen = cUIEngine_addScreenByHashName(engine, ((char*)this),
             GetHashValue32(str_241challenge_received_popup), 0);
@@ -9201,7 +9179,7 @@ void cFEStateChallengeReceivedPopup::onCreateScreen()
     LobbyMan_mLobbyMan->mOpponentStats = *(tLobbyStats*)&challenge->mRank;
     if (challenge == 0)
         return;
-    cBXString_operatorE1(&LobbyMan_mLobbyMan->mChallengeMessage, challenge->mMessage);
+    cBXString_operatorE1(&LobbyMan_mLobbyMan->mChallengeMessage, challenge->mMessage.Str);
     MEM_fill(&cBERules_mRules, 0, 0x20);
     ((tBEMyRulesBits*)&cBERules_mRules.MyRules.Flags)->NoIconMultiplier = challenge->mbMultipliers;
     ((tBEMyRulesBits*)&cBERules_mRules.MyRules.Flags)->NoIconPoints = challenge->mbPointIcons;
@@ -9456,8 +9434,7 @@ extern "C" int cFEStateNet_onPopupEvent(void* self, void* a1, int a2);
 void cFEStateChallengeReceivedPopup::onPopupEvent(cUIState* pPopup, unsigned int Event)
 {
     if (pPopup->miMiscData == 2101) {
-        sVEntry<void(void*, void*, int)>* vt = (sVEntry<void(void*, void*, int)>*)VPTR_OF(cListNode, this);
-        vt[33].fn(vthis(this, vt[33]), pPopup, Event);
+        onErrorPopupEvent(pPopup, Event);
     } else {
         cFEStateNet_onPopupEvent(this, pPopup, Event);
     }
@@ -9473,20 +9450,20 @@ extern "C" int cUIStateStack_popToState(void* p);
 /**
  * Handles the received-challenge popup's error popup (id 2101): OK or back closes every popup on the stack.
  *
- * cFEStateChallengeReceivedPopup's vtable entry 33, the same body as cFEStateChallengePopup_onErrorPopupEvent: on kONSCREENPOPUPOPTION0 or
- * kONSCREENPOPUPPREV returns cUIStateStack_popToState(mpEngine + 0x18), otherwise cFEStateNet_onPopupEvent.
+ * cFEStateChallengeReceivedPopup's own virtual, slot 33, the same body as cFEStateChallengePopup_onErrorPopupEvent:
+ * on kONSCREENPOPUPOPTION0 or kONSCREENPOPUPPREV it calls cUIStateStack_popToState on the engine's state stack,
+ * otherwise cFEStateNet_onPopupEvent.
  *
  * @param popup  the popup state
  * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPDESTROY gone)
- * @return cUIStateStack_popToState's result (a state-stack node) for OK/back, else the value left by cFEStateNet_onPopupEvent, which returns
- *     nothing
  */
-int cFEStateChallengeReceivedPopup::onErrorPopupEvent(void* popup, int event)
+void cFEStateChallengeReceivedPopup::onErrorPopupEvent(void* popup, int event)
 {
     if (event == cUIState::kONSCREENPOPUPOPTION0 || event == cUIState::kONSCREENPOPUPPREV) {
-        return cUIStateStack_popToState(&mpEngine->mStateStack);
+        cUIStateStack_popToState(&mpEngine->mStateStack);
+        return;
     }
-    return cFEStateNet_onPopupEvent(((cFEStateNet*)this), popup, event);
+    cFEStateNet_onPopupEvent(((cFEStateNet*)this), popup, event);
 }
 #endif
 
@@ -9509,8 +9486,7 @@ extern "C" void cFEStateChallengeReceivedPopup_fillRaceTexts(cFEStateChallengeRe
  */
 bool cFEStateChallengeReceivedPopup::onGainTransition(int bFirstTime)
 {
-    sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)VPTR_OF(cListNode, this);
-    vt[32].fn(vthis(this, vt[32]));
+    publishPresence();
     if (bFirstTime != 0) {
         this->fillRaceTexts(cBE_getInterface_Fv(cBE_getBE(), 0), mpScreen);
     }
@@ -19224,8 +19200,7 @@ void cFEStateLobbyMenu::onCreateScreen()
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
-        sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)VPTR_OF(cListNode, this);
-        vt[28].fn(vthis(this, vt[28]));
+        blinkPendingHints();
     }
 }
 #endif
@@ -19288,8 +19263,7 @@ extern "C" void cUIListBox_setCurrentEntryByIndex(void* self, int a1);
 bool cFEStateLobbyMenu::onGainTransition(int reset)
 {
     if (reset != 0) {
-        sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)VPTR_OF(cListNode, this);
-        vt[32].fn(vthis(this, vt[32]));
+        publishPresence();
         mbRoomChanged = 0;
         this->rebuildChannelLists();
         this->updatePlayerScrollArrows();
@@ -22253,8 +22227,7 @@ extern char str_bot_arrow[];
  */
 bool cFEStateOnlineAgreement::onGainTransition(int)
 {
-    sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)VPTR_OF(cListNode, this);
-    vt[32].fn(vthis(this, vt[32]));
+    publishPresence();
     cUIScrollBar* scrollBar = (cUIScrollBar*)cUIScreen_getObjectByHashName(mpScreen,
             GetHashValue32(str_AgreementSlider));
     cUIText* uiText = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ChatUpArrow));
@@ -23339,8 +23312,7 @@ extern "C" void cFEStateNetQuickMessages_showAllMessageRows(cFEStateNetQuickMess
  */
 bool cFEStateNetQuickMessages::onGainTransition(int bFirstTime)
 {
-    sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)VPTR_OF(cListNode, this);
-    vt[32].fn(vthis(this, vt[32]));
+    publishPresence();
     if (bFirstTime != 0) {
         this->showAllMessageRows();
     }
@@ -24000,8 +23972,7 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateStats_onGainTransition);
  */
 bool cFEStateStats::onGainTransition(int bFirstTime)
 {
-    sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)VPTR_OF(cListNode, this);
-    vt[32].fn(vthis(this, vt[32]));
+    publishPresence();
     if (bFirstTime != 0) {
         setMode(0);
     }

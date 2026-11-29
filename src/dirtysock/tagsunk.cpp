@@ -6628,18 +6628,6 @@ void LobbyMan_sendDecline_v(void* self, int a1) __asm__("LobbyMan_sendDecline__F
 extern "C" void BuddyApi_freeRoster(void* p);
 extern "C" void BuddyApi_destroy(void* p);
 
-struct sVE261530 {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
-
-struct sObj261530 {
-    int id;
-    char pad[0x38];
-    sVE261530* vt;
-};
-
 
 /**
  * Releases the BuddyApi: declines and deletes every pending challenge, then destroys the API.
@@ -6654,13 +6642,11 @@ void BuddyMan::destroyBuddyApi()
 {
     BuddyMan* self = this;
     if (((void*)self->mpBuddyApi) != 0) {
-        while (((sObj261530**)self->mChallengersStart) != ((sObj261530**)self->mChallengersFinish)) {
-            sObj261530* challenger = ((sObj261530*)self->mChallengersFinish[-1]);
-            LobbyMan_sendDecline_v(LobbyMan_mLobbyMan, challenger->id);
-            (*(sObj261530***)&self->mChallengersFinish)--;
-            if (challenger != 0) {
-                challenger->vt[1].fn(vthis(challenger, challenger->vt[1]), 3);
-            }
+        while (self->mChallengersStart != self->mChallengersFinish) {
+            cChallenger* challenger = self->mChallengersFinish[-1];
+            LobbyMan_sendDecline_v(LobbyMan_mLobbyMan, (int)challenger->mName.Str);
+            self->mChallengersFinish--;
+            delete challenger;
         }
         BuddyApi_freeRoster(((void*)self->mpBuddyApi));
         BuddyApi_destroy(((void*)self->mpBuddyApi));
@@ -8086,23 +8072,9 @@ void BuddyMan::addChallenge(char* name, int locationId, int gameMode, int gameEv
     {
         return;
     }
-    char* obj = (char*)operator new(0x40, str_cChallenger, 0x20000000, 0);
-    *(char**)(obj + 0x3C) = cChallenger_vtbl;
-    cBXString_cBXString2(obj, name);
-    cBXString_cBXString2(obj + 4, messageText);
-    *(int*)(obj + 0x8) = locationId;
-    *(int*)(obj + 0xC) = gameMode;
-    *(int*)(obj + 0x10) = gameEvent;
-    *(int*)(obj + 0x14) = ranked;
-    *(int*)(obj + 0x18) = multipliers;
-    *(int*)(obj + 0x1C) = powerUps;
-    *(int*)(obj + 0x20) = numberAI;
-    *(int*)(obj + 0x24) = pointIcons;
-    *(int*)(obj + 0x2C) = statField2;
-    *(int*)(obj + 0x30) = statTotal;
-    *(int*)(obj + 0x34) = statField6;
-    *(int*)(obj + 0x28) = rank;
-    void* op = obj;
+    cChallenger* challenger = new (str_cChallenger, 0x20000000, 0) cChallenger(name, locationId, gameMode, gameEvent,
+        ranked, multipliers, powerUps, numberAI, pointIcons, messageText, statField2, statTotal, statField6, rank);
+    void* op = challenger;
     push_back_262AF0(((char*)this), (sObjVec_262AF0*)(&mChallengersAlloc), op);
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
     int* netEvent = (int*)operator new(8, str_NetEvent, 0x20000000, 0);
@@ -8237,12 +8209,6 @@ extern "C" void* BuddyMan_getRosterEntry(BuddyMan* self, int idx);
 extern "C" void BuddyApi_removeUser(void* h, void* e, void* cb, void* user, int timeout);
 extern "C" void BuddyMan_BuddyFunctor_onBuddyDelete_invoke(void* self, void* a1, int a2);
 
-struct sTagsUnkVEntry18 {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
-
 struct sTagsUnkObjVec18 {
     void* alloc;
     void** mStart;
@@ -8273,15 +8239,12 @@ void BuddyMan::declineChallenge(void* name)
         LobbyMan_sendDecline_v(LobbyMan_mLobbyMan, (int)name);
         sTagsUnkObjVec18* challengers = (sTagsUnkObjVec18*)&mChallengersAlloc;
         void** pos = (void**)mChallengersStart + idx;
-        cChallenger* obj = (cChallenger*)((char*)*pos);
+        cChallenger* obj = (cChallenger*)*pos;
         if (pos + 1 != (void**)mChallengersFinish) {
             sTagsUnkObjVec18_copy(pos + 1, challengers->mFinish, pos);
         }
         --*(void***)&mChallengersFinish;
-        if (((char*)obj) != 0) {
-            sTagsUnkVEntry18* vt = (sTagsUnkVEntry18*)obj->mVtbl;
-            vt[1].fn(vthis(obj, vt[1]), 3);
-        }
+        delete obj;
         if (isTempEntryByName((int)name)) {
             if (hasMessageFrom(name) == 0) {
                 void* rosterEntry = getRosterEntry(findRosterEntry((int)name));

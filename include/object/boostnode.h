@@ -108,10 +108,11 @@ struct cBoostNode : public cInstanceNode {
     cBoostNode(int bucket, tObjNodeType nodeType, tInstanceRecord* instance, tMakeBoostData* def)
         __asm__("cBoostNode_cBoostNode1");
     cBoostNode(int bucket, cBxReplayFrame* stream) __asm__("cBoostNode_cBoostNode");
-    void applyDrag(cBeing* obj) __asm__("cBoostNode_applyDrag");
-    void applyBoost(cBeing* obj) __asm__("cBoostNode_applyBoost");
-    void boostStart() __asm__("cBoostNode_boostStart__FPv");
-    void boostEnd() __asm__("cBoostNode_boostEnd__FPv");
+    // Its own virtuals, slots 47-50 of cBoostNode_vtbl:
+    virtual void applyBoost(cBeing* obj) __asm__("cBoostNode_applyBoost");     // 47
+    virtual void applyDrag(cBeing* obj) __asm__("cBoostNode_applyDrag");       // 48
+    virtual void boostStart() __asm__("cBoostNode_boostStart__FPv");           // 49 (empty)
+    virtual void boostEnd() __asm__("cBoostNode_boostEnd__FPv");               // 50 (empty)
     virtual void update() __asm__("cBoostNode_update");
     virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cBoostNode_writeToReplayFrame");
     virtual void signal(int msg, float) __asm__("cBoostNode_signal");

@@ -29,10 +29,7 @@ INCLUDE_ASM("ui/uiscreen", cUIThread_deleteThread__FPv);
 void cUIThread::deleteThread()
 {
     cListNode_removeFromList(this);
-    if (((void*)this) != 0) {
-        sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)mVtbl;
-        vt[1].fn(vthis(this, vt[1]), 3); // slot 1: the deleting destructor
-    }
+    delete this;
 }
 #endif
 
@@ -242,7 +239,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 extern "C" cUIThread* cUIScreen_getPrimaryThread(cUIScreen* self);
 void cUIThread_deleteThread(void* self);
 extern char str_UIThread[];
-extern void* cUIThread_vtbl[];
 
 // PORT: the unit declares cUIScreen_playFrame as void; the body returns the new thread. Bound by asm label.
 
@@ -257,29 +253,21 @@ extern void* cUIThread_vtbl[];
 void* cUIScreen::playFrame(unsigned short frame, int ThreadType)
 {
     if (ThreadType == 0) {
-        void* pPrimary = getPrimaryThread();
+        cUIThread* pPrimary = getPrimaryThread();
         if (pPrimary != 0) {
-            cUIThread_deleteThread(pPrimary);
+            pPrimary->deleteThread();
         }
     }
     cUIThread* pNewThread = new (str_UIThread, 0x100, 0) cUIThread;
-    // inlined cUIThread ctor: direct member stores (the target writes these twice: the
-    // second pair goes through the setters, whose promoted int params keep separate constants)
-    pNewThread->mStopFrameNumber = 0xFFFF;
-    pNewThread->mFrameIncrement = 1;
-    pNewThread->mIsActive = 0;
-    pNewThread->mIsPrimary = 0;
     pNewThread->setFrameIncrement(1);
     pNewThread->setStopFrameNumber(0xFFFF);
-    pNewThread->mVtbl = cUIThread_vtbl;
     pNewThread->setCurrentFrameNumber(frame);
     pNewThread->setLastFrameNumber(0xFFFF);
-    // same layout: a cUIThread is a cListNode (flat here: mpPrev, mpNext and the vptr come first)
-    pNewThread->mpNext = (cListNode*)pNewThread;
-    pNewThread->mpPrev = (cListNode*)pNewThread;
+    pNewThread->mpNext = pNewThread;
+    pNewThread->mpPrev = pNewThread;
     pNewThread->setActive(true);
     pNewThread->setPrimary(ThreadType == 0);
-    cList_addToEnd((cList*)(&mThreads), (cListNode*)pNewThread);
+    cList_addToEnd((cList*)(&mThreads), pNewThread);
     return pNewThread;
 }
 #endif
@@ -1071,10 +1059,7 @@ void cUIScreen::update()
                 int flags = *(signed char*)((char*)n + 0x13);
                 if ((flags & 1) == 0) {
                     cListNode_removeFromList(n);
-                    if (((void*)n) != 0) {
-                        sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)n->mVtbl;
-                        vt[1].fn(vthis(n, vt[1]), 3); // slot 1: the deleting destructor
-                    }
+                    delete n;
                 }
             }
             n = (cUIThread*)next;

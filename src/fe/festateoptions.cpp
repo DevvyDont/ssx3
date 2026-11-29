@@ -850,7 +850,7 @@ void cFEStateOptionsGame::onWidgetEvent(cUIThing* widget, unsigned int event)
         {
             cFELocale* locale = SSXApp->FELocale;
             sVE_189980b* vt = (sVE_189980b*)VPTR_OF(cUILocaleInterface, locale);
-            vt[3].fn(vthis(locale, vt[3]), cBEOptionInterface_mOption_189980.iLanguage);
+            locale->setLanguage(cBEOptionInterface_mOption_189980.iLanguage);
         }
         Refresh_189980((this));
         char* eng = *(char**)(char*)mpEngine;
@@ -1855,12 +1855,10 @@ void cFEStateOptionsHUD::updateWidget()
             if (((char*)item) != 0) {
                 item->mMiscData = i;
                 if (i == optMode_C478(cBEOptionInterface_mOption_C478)) {
-                    sVEntry<void(void*, int)>* vt2 = (sVEntry<void(void*, int)>*)VPTR_OF(cListNode, item);
-                    vt2[9].fn(vthis(item, vt2[9]), 1);
+                    item->setVisible(1);
                     cUIMenu_setSelectedByIndex(menu, i);
                 } else {
-                    sVEntry<void(void*, int)>* vt2 = (sVEntry<void(void*, int)>*)VPTR_OF(cListNode, item);
-                    vt2[9].fn(vthis(item, vt2[9]), 0);
+                    item->setVisible(0);
                 }
             }
         }

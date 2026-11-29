@@ -1031,12 +1031,10 @@ static inline int IsLoaded_7B80(tInstanceRecord* m)
     return ok ? wc->m_HullPages[m->m_SMap.m_iHullID].m_State == 3 : 0;
 }
 
-// The graphics manager's slots as this caller makes them (hand-made calls keep retail's order of the vtable reads):
-// GetNetMatrix (slot 43), ClipBoundBox (93) and RenderModel (96) of render/graphicsman.h, and the grid mesh's draw
-// (slot 7 of cGridMesh's vtable).
-typedef sVEntry<t4Matrix(void*)> tGetNetMatrixSlot;
+// The graphics manager's slot this caller makes by hand (its argument is a call, so the hand-made call keeps retail's
+// order of the vtable reads): ClipBoundBox (93) of render/graphicsman.h, and the grid mesh's draw (slot 7 of
+// cGridMesh's vtable).
 typedef sVEntry<int(void*, t4Vector*, t4Vector*, t4Matrix*)> tClipBoundBoxSlot;
-typedef sVEntry<void(void*, tInstanceRecord*, int, int, int)> tRenderModelSlot;
 
 /**
  * Draws a flexible bridge: its strip mesh with the bridge's transform, or the instance model when there is no
@@ -1058,8 +1056,7 @@ void cFlexBridgeNode::render()
         void* thisp = vthis(ctx, vt[93]);
         t4Vector* lo = &BoundBox.MinPoint;
         t4Vector* hi = &BoundBox.MaxPoint;
-        tGetNetMatrixSlot* vt43 = (tGetNetMatrixSlot*)VPTR_OF(cGraphicsMan, ctx);
-        t4Matrix viewMatrix = vt43[43].fn(vthis(ctx, vt43[43]));
+        t4Matrix viewMatrix = ctx->GetNetMatrix();
         if (vt[93].fn(thisp, lo, hi, &viewMatrix) == GM_CLIPCODE_OUTSIDE) {
             return;
         }
@@ -1073,8 +1070,7 @@ void cFlexBridgeNode::render()
     if (renderer != 0) {
         renderer->Render(mtx, Instance->m_MaterialBlock, 0);
     } else {
-        tRenderModelSlot* ctxVtbl = (tRenderModelSlot*)VPTR_OF(cGraphicsMan, ctx);
-        ctxVtbl[96].fn(vthis(ctx, ctxVtbl[96]), Instance, 0, 0, 0);
+        ctx->RenderModel(Instance, 0, 0, 0);
     }
     ctx->m_pCurrentDrawState--;
 }
@@ -1264,8 +1260,7 @@ void cFlexRailNode::render()
 {
     cPS2GraphicsMan* ctx = cGraphicsMan_TheGraphicsMan;
     tClipBoundBoxRefSlot* vt = (tClipBoundBoxRefSlot*)VPTR_OF(cGraphicsMan, ctx);
-    tGetNetMatrixSlot* vtMat = (tGetNetMatrixSlot*)vt;
-    if (vt[93].fn(vthis(ctx, vt[93]), &BoundBox.MinPoint, &BoundBox.MaxPoint, vtMat[43].fn(vthis(ctx, vtMat[43])))
+    if (vt[93].fn(vthis(ctx, vt[93]), &BoundBox.MinPoint, &BoundBox.MaxPoint, ctx->GetNetMatrix())
         == GM_CLIPCODE_OUTSIDE) return;
     if (D_004A5980 == 0) {
         D_004FF6C0[0][0] = 0.0f;

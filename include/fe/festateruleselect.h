@@ -59,14 +59,16 @@ __asm__("_vt$18cFEStateRuleSelect = cFEStateRuleSelect_vtbl");   // g++'s name f
 // Size 0x34: [R] cFEStateBraggingRights_cFEStateBraggingRights constructs mMenuCtrl[2] with a 0x34 stride (0x6D0, 0x704;
 // cFEStateBraggingRights's next member is at 0x738); [O] On Tour's class is 0x34 too. It has virtuals (EA's
 // ~cBraggingRightsMenu): g++ 2.95 puts the vptr after the data, at 0x30.
-// [R] cBraggingRightsMenu_cBraggingRightsMenu (fe/festateruleselect 0x001926F0) stores its vtable cBraggingRightsMenu_vtbl (1 slot:
-// the destructor cBraggingRightsMenu__cBraggingRightsMenu, fe/fepopupmisc) at 0x30 and zeroes 0x0, 0x4, the eight list boxes, 0x28 and 0x2C.
+// [R] the ctor cBraggingRightsMenu_cBraggingRightsMenu (fe/festateruleselect 0x001926F0) stores its vtable
+// _vt$19cBraggingRightsMenu = cBraggingRightsMenu_vtbl (1 slot: the destructor _$_19cBraggingRightsMenu, in
+// fe/fepopupmisc) at 0x30 and zeroes 0x0, 0x4, the eight list boxes, 0x28 and 0x2C.
 
 struct cUIMenu;
 struct cUIGroup;
 struct cUIListBox;
 
-struct cBraggingRightsMenu {
+class cBraggingRightsMenu {
+public:
     cUIMenu* mpPlayerMenu;          // 0x000 [O]; [R] 0; [U] setMenuItemColor reads it
     cUIGroup* mpGroup;              // 0x004 [O]; [R] 0; [U] cFEStateBraggingRights_onWidgetCreate stores the player's
                                     //       group
@@ -76,7 +78,9 @@ struct cBraggingRightsMenu {
                                     //       onGainFocus / onWidgetEvent / onWidgetMenu / updateConfirmedState test it
     int mcItemEnableFlag;           // 0x02C [O]; [R] 0; [U] setEnableFlag stores it, isItemEnable / setEnableItem test its
                                     //       bits
-    void** mVtbl;                   // 0x030 [R] cBraggingRightsMenu_vtbl (ctor); the dtor cBraggingRightsMenu__cBraggingRightsMenu stores it again
+    // 0x030: the vptr. [R] _vt$19cBraggingRightsMenu cBraggingRightsMenu_vtbl (the ctor; the dtor stores it again):
+    cBraggingRightsMenu() __asm__("cBraggingRightsMenu_cBraggingRightsMenu");
+    virtual ~cBraggingRightsMenu();   // 1 g++'s own symbol _$_19cBraggingRightsMenu (fe/fepopupmisc)
 
     // Methods bound to their retail symbols by asm labels.
     void setConfirmed(int enabled) __asm__("cBraggingRightsMenu_setConfirmed");
@@ -84,6 +88,7 @@ struct cBraggingRightsMenu {
     int findListBoxP(cUIListBox* val) __asm__("cBraggingRightsMenu_findListBoxP");
     bool isItemEnable(int itemIndex) __asm__("cBraggingRightsMenu_isItemEnable");
     void setEnableFlag(int val) __asm__("cBraggingRightsMenu_setEnableFlag__FPvi");
+    void setEnableItem(cUIScreen* screen) __asm__("cBraggingRightsMenu_setEnableItem");
 
     // findListBoxP's "not one of mine" result (names ours): [U] cBraggingRightsMenu_findListBoxP returns it when no
     // mpListBox entry matches.
@@ -95,8 +100,8 @@ CHECK_OFFSET(cBraggingRightsMenu, mpGroup, 0x004);
 CHECK_OFFSET(cBraggingRightsMenu, mpListBox, 0x008);
 CHECK_OFFSET(cBraggingRightsMenu, mbConfirmed, 0x028);
 CHECK_OFFSET(cBraggingRightsMenu, mcItemEnableFlag, 0x02C);
-CHECK_OFFSET(cBraggingRightsMenu, mVtbl, 0x030);
 CHECK_SIZE(cBraggingRightsMenu, 0x34);
+__asm__("_vt$19cBraggingRightsMenu = cBraggingRightsMenu_vtbl");   // g++'s name for the retail vtable
 
 // EA's eBRAGRIGHTs: one bragging-rights rule (cFEStateBraggingRights::updateBE's `which`, the rule ids of
 // cFEStateBraggingRights::mpGameEventMapping). [O] On Tour's enum eBRAGRIGHTs, names and values; [U] retail fits:

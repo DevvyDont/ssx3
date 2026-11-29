@@ -4938,8 +4938,7 @@ struct sVEntry_cBoostNode_cBoostNode {
  */
 cBoostNode::cBoostNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(bucket, stream)
 {
-    sVEntry_cBoostNode_cBoostNode* vt = *(sVEntry_cBoostNode_cBoostNode**)stream;
-    vt[2].fn(vthis(stream, vt[2]), (char*)&Boost, 0x30);
+    stream->read((char*)&Boost, 0x30);
 }
 #endif
 
@@ -4988,8 +4987,7 @@ void cBoostNode::update()
             hit = 1;
         }
     }
-    sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)VPTR_OF(cObjNode, this);
-    vt[49].fn(vthis(this, vt[49]));
+    boostStart();
     if (Type == cBoostNode::kBoostType_Timed || Time <= 0) {
         for (int i = 0; i < cObjectInterface_getNumBeings(); i++) {
             cBeing* obj = cObjectInterface_getBeing(i);
@@ -4999,20 +4997,16 @@ void cBoostNode::update()
             if (obj->isIntersecting(Instance) != 0) {
                 hit = 1;
                 if (Drag < 0.0f) {
-                    sVEntry<void(void*, cBeing*)>* vtbl = (sVEntry<void(void*, cBeing*)>*)VPTR_OF(cObjNode, this);
-                    vtbl[48].fn(vthis(this, vtbl[48]), obj);  // applyDrag
+                    applyDrag(obj);
                 } else {
-                    sVEntry<void(void*, cBeing*)>* vtbl = (sVEntry<void(void*, cBeing*)>*)VPTR_OF(cObjNode, this);
-                    vtbl[47].fn(vthis(this, vtbl[47]), obj);  // applyBoost
+                    applyBoost(obj);
                 }
             }
         }
     }
-    sVEntry<void(void*)>* vtbl2 = (sVEntry<void(void*)>*)VPTR_OF(cObjNode, this);
-    vtbl2[50].fn(vthis(this, vtbl2[50]));
+    boostEnd();
     if (hit == 0) {
-        sVEntry<void(void*, int)>* vtbl3 = (sVEntry<void(void*, int)>*)VPTR_OF(cObjNode, this);
-        vtbl3[34].fn(vthis(this, vtbl3[34]), 1);
+        expire(1);
     }
 }
 #endif
@@ -5195,8 +5189,7 @@ extern "C" void cInstanceNode_writeToReplayFrame(void* self, void* stream);
 void cBoostNode::writeToReplayFrame(cBxReplayFrame* stream)
 {
     cInstanceNode_writeToReplayFrame(this, stream);
-    sVEntry<void(void*, void*, int)>* vt = *(sVEntry<void(void*, void*, int)>**)stream;
-    vt[1].fn(vthis(stream, vt[1]), (char*)&Boost, 0x30);
+    stream->write((char*)&Boost, 0x30);
 }
 #endif
 

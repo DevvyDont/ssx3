@@ -6199,9 +6199,8 @@ void cFloatingNode::updateRootTransform()
     // calls getRootTransform.
     sVEntry<void(void*, const t4Matrix*, t4Matrix*)>* vt =
         (sVEntry<void(void*, const t4Matrix*, t4Matrix*)>*)VPTR_OF(cObjNode, this);
-    sVEntry<const t4Matrix*(void*)>* getVt = (sVEntry<const t4Matrix*(void*)>*)vt;
     void* obj = vthis(this, vt[33]);
-    const t4Matrix* transform = getVt[24].fn(vthis(this, getVt[24]));
+    const t4Matrix* transform = getRootTransform();
     vt[33].fn(obj, transform, AnimMats);
     Flags &= ~1;
 }

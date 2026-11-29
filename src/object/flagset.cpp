@@ -242,10 +242,8 @@ static inline void SetDrawStateBlendMode(sDrawState* ds, int v)
     ds->m_bitGroups[1] = ((int)ds->m_bitGroups[1] & ~0x7C) | ((v << 2) & 0x7C);
 }
 
-// The graphics-manager slots the renders call by hand: 43 GetNetMatrix, 93 ClipBoundBox, 96 RenderModel.
-typedef sVEntry<t4Matrix(void*)> tNetMatrixSlot;
+// The graphics-manager slot the renders call by hand: 93 ClipBoundBox (its argument is a call).
 typedef sVEntry<int(void*, t4Vector*, t4Vector*, t4Matrix*)> tClipBoundBoxSlot;
-typedef sVEntry<void(void*, tInstanceRecord*, int, int, int)> tRenderModelSlot;
 // The grid mesh's draw slot 7: (instance matrix, material block, texture matrix).
 
 
@@ -313,8 +311,7 @@ void cFlagSet::render()
             t4VectorXYZW boxMin(instRecord->m_fvMin.m[0], instRecord->m_fvMin.m[1], instRecord->m_fvMin.m[2], one);
             t4VectorXYZW boxMax(instRecord->m_fvMax.m[0], instRecord->m_fvMax.m[1], instRecord->m_fvMax.m[2], one);
             t4Vector* pb = &boxMax;
-            tNetMatrixSlot* vt43 = (tNetMatrixSlot*)VPTR_OF(cGraphicsMan, gm);
-            t4Matrix viewMat = vt43[43].fn(vthis(gm, vt43[43]));
+            t4Matrix viewMat = gm->GetNetMatrix();
             if (vt[93].fn(thisp, &boxMin, pb, &viewMat) == GM_CLIPCODE_OUTSIDE) {
                 continue;
             }
@@ -329,8 +326,7 @@ void cFlagSet::render()
             if (gridMesh != 0) {
                 gridMesh->Render((const t4Matrix*)pos, instRecord->m_MaterialBlock, &mat);
             } else {
-                tRenderModelSlot* drawSlot = (tRenderModelSlot*)VPTR_OF(cGraphicsMan, gm);
-                drawSlot[96].fn(vthis(gm, drawSlot[96]), instRecord, 0, 0, 0);
+                gm->RenderModel(instRecord, 0, 0, 0);
             }
         }
     }
@@ -1512,8 +1508,7 @@ void cFenceNode::render()
         t4VectorXYZW boxMin(model->m_fvMin.m[0], model->m_fvMin.m[1], model->m_fvMin.m[2], one);
         t4VectorXYZW boxMax(model->m_fvMax.m[0], model->m_fvMax.m[1], model->m_fvMax.m[2], one);
         t4Vector* pb = &boxMax;
-        tNetMatrixSlot* vt43 = (tNetMatrixSlot*)VPTR_OF(cGraphicsMan, gm);
-        t4Matrix cullInfo = vt43[43].fn(vthis(gm, vt43[43]));
+        t4Matrix cullInfo = gm->GetNetMatrix();
         if (vt[93].fn(thisp, &boxMin, pb, &cullInfo) == GM_CLIPCODE_OUTSIDE) {
             return;
         }
@@ -1529,8 +1524,7 @@ void cFenceNode::render()
     if (gridMesh != 0) {
         gridMesh->Render((const t4Matrix*)pos, model->m_MaterialBlock, 0);
     } else {
-        tRenderModelSlot* vt96 = (tRenderModelSlot*)VPTR_OF(cGraphicsMan, gm);
-        vt96[96].fn(vthis(gm, vt96[96]), model, 0, 0, 0);
+        gm->RenderModel(model, 0, 0, 0);
     }
     gm->m_pCurrentDrawState--;
 }

@@ -479,10 +479,8 @@ extern "C" void cUIStateDisplayModePopup_onCreateScreen(cUIStateDisplayModePopup
     }
     cUIThing* noButton = (cUIThing*)cUIScreen_getObjectByHashName(self->mpScreen, GetHashValue32(str_no_c));
     if (((char*)noButton) != 0) {
-        sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)VPTR_OF(cListNode, noButton);
-        vt[9].fn(vthis(noButton, vt[9]), 0);
-        sVEntry<void(void*, int)>* vt2 = (sVEntry<void(void*, int)>*)VPTR_OF(cListNode, noButton);
-        vt2[8].fn(vthis(noButton, vt2[8]), 1);
+        noButton->setVisible(0);
+        noButton->setStatic(1);
     }
     self->mConfirmTimer = 300;
 }

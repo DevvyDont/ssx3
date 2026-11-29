@@ -269,7 +269,7 @@ extern "C" void cFEMemCard_callbackConfirmSaveFailed(void)
     sprintf1(buf, (unsigned short*)ovt[4].fn(vthis(locale, ovt[4]), GetHashValue32(str_kT_MEMOVSaveFailed)), name);
     cFEMemCard* fe = cFEMemCard_mInstance;
     sVEntry<void(void*, ...)>* vt = (sVEntry<void(void*, ...)>*)VPTR_OF(cListNode, fe);
-    vt[36].fn(vthis(fe, vt[36]), buf, 1, 0, 0, 0, 0);
+    fe->getPopup(buf, 1, 0, 0, 0, 0);
     cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
     sVEntry<void(void*, ...)>* mvt = (sVEntry<void(void*, ...)>*)VPTR_OF(cListNode, popup);
     void* mthis = vthis(popup, mvt[26]);
@@ -396,7 +396,7 @@ extern "C" void cFEMemCard_callbackFileCorrupt(void)
     sprintf1(buf, (unsigned short*)ovt[4].fn(vthis(locale, ovt[4]), GetHashValue32(str_kT_MEMOVGameCorruptPS2)), name);
     cFEMemCard* fe = cFEMemCard_mInstance;
     sVEntry<void(void*, ...)>* vt = (sVEntry<void(void*, ...)>*)VPTR_OF(cListNode, fe);
-    vt[36].fn(vthis(fe, vt[36]), buf, 1, 0, 0, 1, 0);
+    fe->getPopup(buf, 1, 0, 0, 1, 0);
     cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
     sVEntry<void(void*, ...)>* mvt = (sVEntry<void(void*, ...)>*)VPTR_OF(cListNode, popup);
     void* mthis = vthis(popup, mvt[26]);
@@ -729,7 +729,7 @@ extern "C" void cFEMemCard_callbackConfirmSaveTooBig(void)
     sprintf1(buf, fmt, name, n);
     cFEMemCard* fe = cFEMemCard_mInstance;
     sVEntry<void(void*, ...)>* vt = (sVEntry<void(void*, ...)>*)VPTR_OF(cListNode, fe);
-    vt[36].fn(vthis(fe, vt[36]), buf, 1, 0, 3, 1, 0);
+    fe->getPopup(buf, 1, 0, 3, 1, 0);
     cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
     sVEntry<void(void*, ...)>* mvt = (sVEntry<void(void*, ...)>*)VPTR_OF(cListNode, popup);
     void* mthis = vthis(popup, mvt[26]);
@@ -776,7 +776,7 @@ extern "C" void cFEMemCard_callbackConfirmNoFreeBlocks(void)
     sprintf1(buf, fmt, name, n);
     cFEMemCard* fe = cFEMemCard_mInstance;
     sVEntry<void(void*, ...)>* vt = (sVEntry<void(void*, ...)>*)VPTR_OF(cListNode, fe);
-    vt[36].fn(vthis(fe, vt[36]), buf, 1, 0, 3, 1, 0);
+    fe->getPopup(buf, 1, 0, 3, 1, 0);
     cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
     sVEntry<void(void*, ...)>* mvt = (sVEntry<void(void*, ...)>*)VPTR_OF(cListNode, popup);
     void* mthis = vthis(popup, mvt[26]);

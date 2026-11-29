@@ -2137,7 +2137,7 @@ bool cSpline::isVisible()
     sVEntry<void>* vt = (sVEntry<void>*)VPTR_OF(cGraphicsMan, gfx);
     void* clipThis = vthis(gfx, vt[93]);
     int res = ((tClipBoundBoxFn*)vt[93].fn)(clipThis, &box[0], &box[1],
-                                             ((tGetNetMatrixFn*)vt[43].fn)(vthis(gfx, vt[43])));
+                                             gfx->GetNetMatrix());
     return res != GM_CLIPCODE_OUTSIDE;
 }
 #endif

@@ -146,8 +146,7 @@ void cSSXApp::init(int argc, char** argv)
     PadCache = pm;
     cPS2GraphicsMan* graphicsMan = (cPS2GraphicsMan*)cGraphicsMan_construct();
     GrMan = graphicsMan;
-    sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)VPTR_OF(cGraphicsMan, graphicsMan);
-    vt[2].fn(vthis(graphicsMan, vt[2])); // slot 2: Init
+    graphicsMan->Init();
     cLightMan_construct();
     cBezierMan_construct();
     G2D = cMemMan_alloc(1, str_2DRender, 0, 0);
@@ -162,8 +161,7 @@ void cSSXApp::init(int argc, char** argv)
     RealFE = 0;
     parseCommandLine(argc, argv);
     cPS2GraphicsMan* ps2GraphicsMan = GrMan;
-    sVEntry<void(void*, int)>* vt2 = (sVEntry<void(void*, int)>*)VPTR_OF(cGraphicsMan, ps2GraphicsMan);
-    vt2[44].fn(vthis(ps2GraphicsMan, vt2[44]), 0x100); // slot 44: InitTextures
+    ps2GraphicsMan->InitTextures(0x100);
     cPS2GraphicsMan* gfxMan = GrMan;
     sVEntry<int(void*, void*, const char*, int, int, int)>* vt3 =
         (sVEntry<int(void*, void*, const char*, int, int, int)>*)VPTR_OF(cGraphicsMan, gfxMan);

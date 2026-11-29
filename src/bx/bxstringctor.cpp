@@ -83,30 +83,20 @@ extern "C" void cPrivateMessage__cPrivateMessage1(cPrivateMessage* self, int fla
 #endif
 
 //100%
-INCLUDE_ASM("bx/bxstringctor", cChallenger__cChallenger);
+INCLUDE_ASM("bx/bxstringctor", _$_11cChallenger);
 #ifdef SKIP_ASM
 extern "C" void cBXString__cBXString(void* self, int flags);
 void operator_delete(int*);
-extern char cChallenger_vtbl[];
 
 /**
- * Destroys a pending challenge: restores its vtable cChallenger_vtbl at +0x3C, destroys its two cBXStrings and frees it when
- * asked.
+ * Destroys a pending challenge: its message text (mMessage), then the challenger's name (mName).
  *
- * The strings at +0x0 and +0x4 hold the challenger's name and message text. It is slot 1 of cChallenger_vtbl, the vtable the
- * challenge handler stores in each 0x40-byte object tagged "cChallenger" (BuddyMan's mChallengers).
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * cBXString declares no destructor here, so the two strings are destroyed by hand, as the member destructors would.
  */
-extern "C" void cChallenger__cChallenger(cChallenger* self, int flags)
+cChallenger::~cChallenger()
 {
-    self->mVtbl = (void**)cChallenger_vtbl;
-    cBXString__cBXString(&self->mMessage, 2);
-    cBXString__cBXString(self, 2);
-    if (flags & 1)
-    {
-        operator_delete((int*)self);
-    }
+    cBXString__cBXString(&mMessage, 2);
+    cBXString__cBXString(&mName, 2);
 }
 #endif
 

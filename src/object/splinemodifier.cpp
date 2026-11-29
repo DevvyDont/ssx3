@@ -1663,8 +1663,7 @@ INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_render);
 #ifdef SKIP_ASM
 
 
-// The graphics-manager slots render calls by hand: 43 GetNetMatrix, 93 ClipBoundBox.
-typedef sVEntry<t4Matrix(void*)> tNetMatrixSlot;
+// The graphics-manager slot render calls by hand: 93 ClipBoundBox (its argument is a call).
 typedef sVEntry<int(void*, t4Vector*, t4Vector*, const t4Matrix&)> tClipBoundBoxSlot;
 
 
@@ -1684,7 +1683,7 @@ void cMultiSplineModifier::render()
 {
     if (RootTransformDirty != 0) {
         sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)VPTR_AT(this, 0);
-        vt[3].fn(vthis(this, vt[3])); // slot 3: updateRootTransform
+        updateRootTransform();
     }
     cInstanceNode* model = Instance->m_pActiveNode;
     cPS2GraphicsMan* w = cGraphicsMan_TheGraphicsMan;
@@ -1692,8 +1691,7 @@ void cMultiSplineModifier::render()
         tClipBoundBoxSlot* vt = (tClipBoundBoxSlot*)VPTR_OF(cGraphicsMan, w);
         void* thisp = vthis(w, vt[93]);
         tMultiNode* box = &Nodes[i];
-        tNetMatrixSlot* vt2 = (tNetMatrixSlot*)VPTR_OF(cGraphicsMan, w);
-        int hit = vt[93].fn(thisp, &box->BoundBox.MinPoint, &box->BoundBox.MaxPoint, vt2[43].fn(vthis(w, vt2[43])));
+        int hit = vt[93].fn(thisp, &box->BoundBox.MinPoint, &box->BoundBox.MaxPoint, w->GetNetMatrix());
         if (hit != GM_CLIPCODE_OUTSIDE) {
             model->makeAnimMats((const t4Matrix*)&NodeInst[i]->m_fmTransform, AnimMats);
             if (hit != GM_CLIPCODE_INSIDE) {

@@ -831,8 +831,7 @@ void cOVState_TOPTIMES::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
 {
     if (((void*)pWidget) != 0) {
         if (Event == cUIState::kONNEXT) {
-            sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)VPTR_OF(cListNode, this);
-            vt[26].fn(vthis(this, vt[26]));
+            handleNext(pWidget);
         }
     }
 }

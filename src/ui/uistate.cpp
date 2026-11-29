@@ -450,8 +450,7 @@ void cUIStateStack::update()
     if (n != 0) {
         do {
             if ((*(int*)((char*)n + 0x1C) >> 5) & 1) {
-                sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)VPTR_OF(cListNode, n);
-                vt[12].fn(vthis(n, vt[12]));
+                ((cUIState*)n)->onUpdate();
             }
             cUIState_updateScreens(n);
             n = n->mpNext;
