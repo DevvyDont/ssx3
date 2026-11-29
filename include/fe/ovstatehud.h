@@ -76,7 +76,7 @@ struct tHUDRiderInfo {
                                     //       the same call's result here)
     int playerID;                   // 0x04 [O]; [U] onCreateScreen: the rider's index in the race (On Tour: player index)
     cHUDRadar radar;                // 0x08 (name ours) [R] course-progress tracker (cHUDRadar_cHUDRadar constructs
-                                    //       it, vptr cHUDRadar_vtbl at its 0x38; cHUDRadar__cHUDRadar destroys it;
+                                    //       it, vptr cHUDRadar_vtbl at its 0x38; _$_9cHUDRadar destroys it;
                                     //       cHUDRadar_init lays it out); retail only
     int currRank;                   // 0x44 [O]; [U] -1
     float rankAnimFrame;            // 0x48 [O]; [U] 1.0

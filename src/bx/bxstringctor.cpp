@@ -61,17 +61,17 @@ void operator_delete(int*);
 extern char cPrivateMessage_vtbl[];
 
 /**
- * Destroys a private message: restores the vtable cPrivateMessage_vtbl at +0xC, destroys its three cBXStrings and frees it when
- * asked.
+ * Destroys a private message: restores the vtable cPrivateMessage_vtbl, destroys its three cBXStrings and frees it
+ * when asked.
  *
- * Same body as cPrivateMessage__cPrivateMessage, which is the destructor slot of cPrivateMessage_vtbl; this copy is referenced by
- * nothing.
+ * An out-of-line copy of cPrivateMessage's destructor (_$_15cPrivateMessage is the destructor slot of
+ * cPrivateMessage_vtbl); this copy is referenced by nothing, so it stays C.
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
 extern "C" void cPrivateMessage__cPrivateMessage1(cPrivateMessage* self, int flags)
 {
-    self->mVtbl = (void**)cPrivateMessage_vtbl;
+    VPTR_OF(cPrivateMessage, self) = (void**)cPrivateMessage_vtbl;
     cBXString__cBXString(&self->mDate, 2);
     cBXString__cBXString(&self->mText, 2);
     cBXString__cBXString(self, 2);

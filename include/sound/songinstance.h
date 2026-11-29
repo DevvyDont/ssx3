@@ -1,5 +1,6 @@
 #ifndef SOUND_SONGINSTANCE_H
 #define SOUND_SONGINSTANCE_H
+#pragma interface
 
 // cSongConfiguration and cSongInstance: cMusicSys's per-song data (sound/musicsys.h). cMusicSys's ctor reads one
 // cSongConfiguration per section of data/config/music.inf into cMusicSys::mSongConfig[]; the playing song is a
@@ -11,13 +12,16 @@
 // Sizes [R]: cMusicSys ctor cMusicSys_cMusicSys: cSongConfiguration_cSongConfiguration(cMemMan_alloc(0xAC, "cSongConfiguration"));
 // cSongInstance_Create: cSongInstance_cSongInstance(cMemMan_alloc(0xC4, "SongInstance"), ...).
 //
-// A FLAT layout, like main/game.h. Evidence tags:
-//   [R] constructors cSongConfiguration_cSongConfiguration / cSongInstance_cSongInstance, destructors cSongConfiguration__cSongConfiguration / cSongInstance::~cSongInstance, the music.inf keys
+// cSongConfiguration is a real C++ class (`#pragma interface`; the equate binds g++'s _vt$18cSongConfiguration to
+// cSongConfiguration_vtbl). Evidence tags:
+//   [R] constructors cSongConfiguration_cSongConfiguration / cSongInstance_cSongInstance, destructors
+//       _$_18cSongConfiguration / cSongInstance::~cSongInstance, the music.inf keys
 //       cMusicSys's ctor parses into each cSongConfiguration (member names follow the key; EA's own names unknown);
 //   [P] the preview's assert strings;
 //   [U] how the retail methods use the field. Names marked "(our name)" describe that use; the rest are unk_.
 
 #include "layout.h"
+#include "bx/memman.h"          // __builtin_delete (the destructor's delete)
 #include "sound/bankmonitor.h"
 
 // cSongConfiguration (0xAC): one music.inf song section. vptr last (g++ 2.95: after the data).
@@ -46,7 +50,10 @@ struct cSongConfiguration {
     // mSongBig for a song in "audio/music.big" (name ours); [U] the cSongInstance ctor opens "audio/music2.big"
     // otherwise.
     enum { kMusicBig = 1 };
-    void** mVtbl;            // 0xA8 [R] cSongConfiguration_vtbl (_vt$18cSongConfiguration: slot 1 = the dtor cSongConfiguration__cSongConfiguration)
+    //   the vptr 0xA8 [R] cSongConfiguration_vtbl (_vt$18cSongConfiguration: slot 1 = the dtor)
+
+    cSongConfiguration() __asm__("cSongConfiguration_cSongConfiguration");
+    virtual ~cSongConfiguration();  // 1 (_$_18cSongConfiguration)
 };
 
 // cSongInstance (0xC4): the playing song (cMusicSys::mSongInstance). No vtable.
@@ -145,8 +152,8 @@ CHECK_OFFSET(cSongConfiguration, mSedValue, 0x98);
 CHECK_OFFSET(cSongConfiguration, mLowPass, 0x9C);
 CHECK_OFFSET(cSongConfiguration, mPreview, 0xA0);
 CHECK_OFFSET(cSongConfiguration, mSongBig, 0xA4);
-CHECK_OFFSET(cSongConfiguration, mVtbl, 0xA8);
 CHECK_SIZE(cSongConfiguration, 0xAC);
+__asm__("_vt$18cSongConfiguration = cSongConfiguration_vtbl");   // g++'s name for the retail vtable
 CHECK_OFFSET(cSongInstance, mpConfig, 0x00);
 CHECK_OFFSET(cSongInstance, mPlayOpts, 0x04);
 CHECK_OFFSET(cSongInstance, mHandle, 0x1C);

@@ -1,5 +1,6 @@
 #ifndef FE_POPUPINFO_H
 #define FE_POPUPINFO_H
+#pragma interface
 
 // cPopupInfo: the description of one cScreenPopup (type, message, title, entry-box texts, up to 5 option names and
 // confirmations, layer offset, the id reported back to the owner, layout flags). Every cScreenPopup embeds one at
@@ -7,9 +8,9 @@
 // cFEStateNet's createPopup (cFEStateNet_createPopup) and show the popup with cFEStateNet_showPopup.
 //
 // Size 0xCC: the members end at 0xC8 and the vptr follows (retail _vt$10cPopupInfo cPopupInfo_vtbl, 1 slot: the destructor
-// cPopupInfo__cPopupInfo), as fe/screenpopup.h records; cScreenPopup's next member starts at 0x188 = 0xBC + 0xCC.
+// _$_10cPopupInfo), as fe/screenpopup.h records; cScreenPopup's next member starts at 0x188 = 0xBC + 0xCC.
 // Methods (retail fe/feasyncfile 0x1C55F8-0x1C58D0; EA's source: all_in_one_fe.cpp in On Tour):
-//   cPopupInfo_cPopupInfo cPopupInfo() (stores the vptr, calls clear), cPopupInfo_clear clear(), cPopupInfo__cPopupInfo ~cPopupInfo(),
+//   cPopupInfo_cPopupInfo cPopupInfo() (stores the vptr, calls clear), cPopupInfo_clear clear(), _$_10cPopupInfo ~cPopupInfo(),
 //   cPopupInfo_setPopupOptionNames/cPopupInfo_setPopupOptionNames1/cPopupInfo_setPopupOptionNames2 setPopupOptionNames(int, const char* / const unsigned short* /
 //   unsigned int) (eType 2/1/3), cPopupInfo_setPopupOptionNames3 setPopupOptionNames(int, const tPopupElement*),
 //   cPopupInfo_getPopupOptionNames getPopupOptionNames(int), cPopupInfo_setPopupConfirmation/cPopupInfo_setPopupConfirmation1/cPopupInfo_setPopupConfirmation2 setPopupConfirmation(int,
@@ -17,7 +18,8 @@
 //   clearPopupConfirmation(int), cPopupInfo_setPopupConfirmation3 setPopupConfirmation(int, const tConfirmElement*), cPopupInfo_getPopupConfirmation
 //   getPopupConfirmation(int). The other accessors (setPopupType, setPopupMessage ...) are inlined at every call site.
 //
-// A FLAT layout, like main/game.h. Member names and order are EA's, from SSX On Tour's DWARF (class cPopupInfo, size
+// A real C++ class (`#pragma interface`; the equate binds g++'s _vt$10cPopupInfo to cPopupInfo_vtbl). Member names
+// and order are EA's, from SSX On Tour's DWARF (class cPopupInfo, size
 // 0xC4: its bools are 1 byte; retail's are words, so the members after mbPassUpdate sit at different offsets there).
 // Evidence tags:
 //   [P] the July 2003 preview's inline accessors (setPopupMessage..setPopupPostPending sw 4..0x50, getLayerOffset lw
@@ -32,6 +34,7 @@
 
 #include "layout.h"
 #include "bx/math3d.h"
+#include "bx/memman.h"              // __builtin_delete (the destructor's delete)
 
 // EA's popup enums (On Tour, names and values). [O] enum ePopupType: cPopupInfo::meType / cScreenPopup::meType, the
 // number of option buttons (-1 a text-entry popup); [U] cScreenPopup_initScreenPopup / handleEntryBox test
@@ -125,9 +128,11 @@ struct cPopupInfo {
     int meBackgroundType;           // 0x0C0 [O] ePopupBackground (Online 0, Blue 1, Black 2); [R] clear 0;
                                     //       [U] cScreenPopup::meBackgroundType copies it
     int miMaxChars;                 // 0x0C4 [O]; [U] cScreenPopup::miMaxChars copies it (not touched by clear)
-    void** mVtbl;                   // 0x0C8 [R] _vt$10cPopupInfo cPopupInfo_vtbl, stored by cPopupInfo_cPopupInfo and cPopupInfo__cPopupInfo
+    //   the vptr 0x0C8 [R] _vt$10cPopupInfo cPopupInfo_vtbl, stored by the ctor and the dtor
 
     // Methods bound to their retail symbols by asm labels.
+    cPopupInfo() __asm__("cPopupInfo_cPopupInfo");
+    virtual ~cPopupInfo();          // 1 (_$_10cPopupInfo)
     void clear() __asm__("cPopupInfo_clear");
     void* getPopupOptionNames(int iEntryNum) __asm__("cPopupInfo_getPopupOptionNames");
     void clearPopupConfirmation(int iEntryNum) __asm__("cPopupInfo_clearPopupConfirmation");
@@ -206,7 +211,7 @@ CHECK_OFFSET(cPopupInfo, mbCenterOptions, 0x0B8);
 CHECK_OFFSET(cPopupInfo, mbCenterText, 0x0BC);
 CHECK_OFFSET(cPopupInfo, meBackgroundType, 0x0C0);
 CHECK_OFFSET(cPopupInfo, miMaxChars, 0x0C4);
-CHECK_OFFSET(cPopupInfo, mVtbl, 0x0C8);
 CHECK_SIZE(cPopupInfo, 0xCC);
+__asm__("_vt$10cPopupInfo = cPopupInfo_vtbl");   // g++'s name for the retail vtable
 
 #endif /* FE_POPUPINFO_H */

@@ -1484,28 +1484,19 @@ extern "C" void cFECamera__cFECamera(cFECamera* self, int flags) {
 #endif
 
 //100%
-INCLUDE_ASM("main/all_in_one_main", cPrivateMessage__cPrivateMessage);
+INCLUDE_ASM("main/all_in_one_main", _$_15cPrivateMessage);
 #ifdef SKIP_ASM
 extern "C" void cBXString__cBXString(void *, int);
-extern int cPrivateMessage_vtbl[];
 
 /**
- * Destroys a private message: its three strings, then frees the object when asked to.
- *
- * Stores the vtable cPrivateMessage_vtbl at +0xC, destroys the cBXStrings at +0x8, +0x4 and +0x0 (cBXString__cBXString with flags
- * 2: destroy without freeing) and calls operator_delete when bit 0 of @p flags is set.
- *
- * @param message  the message (0x10 bytes: three cBXStrings and the vptr at +0xC)
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * Destroys a private message: its three strings, last first (cBXString__cBXString with flags 2: destroy without
+ * freeing).
  */
-extern "C" void cPrivateMessage__cPrivateMessage(cPrivateMessage* message, int flags) {
-    message->mVtbl = (void**)cPrivateMessage_vtbl;
-    cBXString__cBXString(&message->mDate, 2);
-    cBXString__cBXString(&message->mText, 2);
-    cBXString__cBXString(message, 2);
-    if (flags & 1) {
-        operator_delete((int*)message);
-    }
+cPrivateMessage::~cPrivateMessage()
+{
+    cBXString__cBXString(&mDate, 2);
+    cBXString__cBXString(&mText, 2);
+    cBXString__cBXString(&mSender, 2);
 }
 #endif
 
@@ -3528,20 +3519,17 @@ int cPopupInfo::getDeferEventsFlag()
 //100%
 INCLUDE_ASM("main/all_in_one_main", cScreenPopup_cScreenPopup1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cPopupInfo_cPopupInfo_DBD0(void *) __asm__("cPopupInfo_cPopupInfo");
 extern char* cBXString_EmptyString;
 
 /**
  * Constructs a screen popup with no engine and no parent (the default constructor).
  *
  * Runs cUIState's two-argument constructor (cUIState_cUIState1) with null engine and parent, stores cScreenPopup_vtbl at
- * +0x8, constructs the popup description at +0xBC (cPopupInfo_cPopupInfo) and sets the input and static text strings
+ * +0x8, constructs the popup description info and sets the input and static text strings
  * (+0x2B0, +0x2B4) to the empty cBXString.
  */
 cScreenPopup::cScreenPopup() : cUIState(0, 0)
 {
-    cPopupInfo_cPopupInfo_DBD0((char*)&info);
     mszInputText.Str = cBXString_EmptyString;
     mszStaticText.Str = cBXString_EmptyString;
 }

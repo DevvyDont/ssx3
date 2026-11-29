@@ -16,17 +16,19 @@
 //
 // Size 0x188: [R] cFlagManager_cFlagManager constructs 15 cFlagSet from +0x20 with stride 0x188; [O] On Tour's
 // cFlagSet is 0x188 with the same member offsets (no bools; t3Vector is 12 bytes in both).
-// Base: tFlagSetState (0x60, On Tour struct; the ctor runs tFlagSetState_tFlagSetState(this) first), written out
-// inline; it holds the set's tFlagState (0x58) and model id. cFlagSet declares the first virtual (~cFlagSet), so its
-// vptr follows its own data: mVtbl at 0x184 = cFlagSet_vtbl (D_0048FBF8, 1 slot: the dtor).
+// Base: tFlagSetState (0x60, On Tour struct; the ctor runs tFlagSetState_tFlagSetState(this) first); it holds the
+// set's tFlagState (0x58) and model id. cFlagSet declares the first virtual (~cFlagSet), so its vptr follows its own
+// data: 0x184 = cFlagSet_vtbl (0x0048FBF8, 1 slot: the dtor; `_vt$8cFlagSet` is bound to it).
 // tFlagState (0x58) is also built on the stack by cFlagNode's ctor and copied into a set by AddFlag.
 //
-// FLAT layouts, like main/game.h (cFlagManager derives from cObjNode). Tags: [R] retail ctors (cFlagSet_cFlagSet, tFlagSetState_tFlagSetState,
-// tFlagState_tFlagState), the dtor, the allocations; [P] member names in the preview's assert strings (above) and the
-// out-of-line inline Empty__8cFlagSet; [U] how retail code uses the field; [O] SSX On Tour's DWARF (tFlagState,
-// tFlagSetState, cFlagSet, cFlagManager: member names, order and the same offsets). t3Vector members are float[3].
+// Real C++ classes (cFlagSet : tFlagSetState, cFlagManager : cObjNode). Tags: [R] retail ctors (cFlagSet_cFlagSet,
+// tFlagSetState_tFlagSetState, tFlagState_tFlagState), the dtor, the allocations; [P] member names in the preview's
+// assert strings (above) and the out-of-line inline Empty__8cFlagSet; [U] how retail code uses the field; [O] SSX On
+// Tour's DWARF (tFlagState, tFlagSetState, cFlagSet, cFlagManager: member names, order and the same offsets). t3Vector
+// members are float[3].
 
 #include "layout.h"
+#include "bx/memman.h"              // __builtin_delete (the destructors' delete)
 #include "object/objnode.h"
 
 struct t3Vector;
@@ -67,15 +69,24 @@ CHECK_SIZE(tFlagState, 0x058);
 
 struct cBxReplayFrame;
 
-struct cFlagSet {
-    // --- tFlagSetState (On Tour struct, 0x60)
+// tFlagSetState: [O] cFlagSet's base (0x60). [R] its out-of-line ctor tFlagSetState_tFlagSetState.
+struct tFlagSetState {
     tFlagState mFlagData;           // 0x000 [O]; [U] AddFlag copies the caller's tFlagState into it (ldl/ldr, 0x58
                                     //       bytes); SameKind compares it; update / render / updateGrid / CreateMesh read it
     unsigned int mModelID;          // 0x058 [O] tResourceID; [P] assert "...m_RID == mModelID"; [R] tFlagSetState
                                     //       ctor: -1; [U] SameKind, AddFlag, RemoveFlag
     int mCurrentNumInstances;       // 0x05C [O]; [R] tFlagSetState ctor: 0; [P] Empty__8cFlagSet; [U] Empty, AddFlag,
                                     //       RemoveFlag, update, render, write/readFromReplayFrame
-    // --- cFlagSet
+
+    tFlagSetState() __asm__("tFlagSetState_tFlagSetState");
+};
+
+CHECK_OFFSET(tFlagSetState, mFlagData, 0x000);
+CHECK_OFFSET(tFlagSetState, mModelID, 0x058);
+CHECK_OFFSET(tFlagSetState, mCurrentNumInstances, 0x05C);
+CHECK_SIZE(tFlagSetState, 0x060);
+
+struct cFlagSet : public tFlagSetState {
     cGridMesh* mGridMesh;           // 0x060 [O]; [P] assert "mGridMesh==NULL"; [R] ctor: 0; [U] CreateMesh:
                                     //       GrMan->CreateGridMesh(horizontal, vertical, ...); PurgeMesh; render
     int mFlagVertsHorizontal;       // 0x064 [O]; [P] assert "mFlagVertsHorizontal < kMaxVerticiesHorizontal"; [U]
@@ -92,9 +103,11 @@ struct cFlagSet {
                                     //       cycles 0..1)
     tInstanceRecord* mInstances[60]; // 0x094 [O]; [P] assert "mInstances[i]->m_Model..."; [R] ctor zeroes 60 words
                                     //       (0x180 down to 0x94); [U] AddFlag / RemoveFlag / render / replay
-    void** mVtbl;                   // 0x184 [R] cFlagSet_cFlagSet and __cFlagSet store cFlagSet_vtbl (D_0048FBF8)
+    //   the vptr 0x184 [R] cFlagSet_cFlagSet and the dtor store cFlagSet_vtbl
 
     // Methods bound to their retail symbols by asm labels.
+    cFlagSet() __asm__("cFlagSet_cFlagSet");
+    virtual ~cFlagSet();            // 1 (_$_8cFlagSet)
     void CreateMesh(tInstanceRecord* item) __asm__("cFlagSet_CreateMesh");
     void PurgeMesh() __asm__("cFlagSet_PurgeMesh");
     void update() __asm__("cFlagSet_update");
@@ -108,9 +121,6 @@ struct cFlagSet {
     bool RemoveFlag(tInstanceRecord* rider) __asm__("cFlagSet_RemoveFlag");
 };
 
-CHECK_OFFSET(cFlagSet, mFlagData, 0x000);
-CHECK_OFFSET(cFlagSet, mModelID, 0x058);
-CHECK_OFFSET(cFlagSet, mCurrentNumInstances, 0x05C);
 CHECK_OFFSET(cFlagSet, mGridMesh, 0x060);
 CHECK_OFFSET(cFlagSet, mFlagVertsHorizontal, 0x064);
 CHECK_OFFSET(cFlagSet, mFlagVertsVertical, 0x068);
@@ -122,8 +132,8 @@ CHECK_OFFSET(cFlagSet, mScrollU, 0x088);
 CHECK_OFFSET(cFlagSet, mScrollV, 0x08C);
 CHECK_OFFSET(cFlagSet, mFrameToUpdateGrid, 0x090);
 CHECK_OFFSET(cFlagSet, mInstances, 0x094);
-CHECK_OFFSET(cFlagSet, mVtbl, 0x184);
 CHECK_SIZE(cFlagSet, 0x188);
+__asm__("_vt$8cFlagSet = cFlagSet_vtbl");   // g++'s name for the retail vtable
 
 
 // ---- cFlagManager ----

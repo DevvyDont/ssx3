@@ -7078,7 +7078,6 @@ extern char str_NetEvent[];
 extern char str_StlBlock_b[];
 extern void* online_Event_vtbl[];
 extern char str_cPrivateMessage_b[];
-extern void* cPrivateMessage_vtbl[];
 extern "C" int BuddyMan_isBuddyByName(BuddyMan* self, int a1);
 extern "C" int BuddyMan_isBlockedByName(BuddyMan* self, int a1);
 extern "C" int BuddyMan_isTempEntryByName(BuddyMan* self, int a1);
@@ -7151,9 +7150,8 @@ static inline void post_1CD0(char* owner, void* msg)
  * When the sender's roster entry has none of the flags 4, 0x200 and 0x100000 (BuddyMan_isBuddyByName, BuddyMan_isBlockedByName,
  * BuddyMan_isTempEntryByName), it adds them with flag 0x100000 (BuddyMan_addRosterEntry kind 2); if that fails because 10 such entries already
  * exist (error 2), it removes the first one (BuddyMan_isTempEntry / BuddyMan_removeTempEntry), retries and posts an online::Event of type
- * 264 on LobbyMan_mLobbyMan's mEventList. It then allocates a 0x10-byte cPrivateMessage (vtable cPrivateMessage_vtbl at
- * +0xC; cBXStrings name, text and date at +0x0/+0x4/+0x8) and appends it to mMessages (vector_cPrivateMessage_M_insert_aux when the vector is
- * full).
+ * 264 on LobbyMan_mLobbyMan's mEventList. It then allocates a new cPrivateMessage (name, text, date) and appends it
+ * to mMessages (vector_cPrivateMessage_M_insert_aux when the vector is full).
  *
  * @param name  the sender's name
  * @param text    the message text
@@ -7183,12 +7181,7 @@ void BuddyMan::storeMessage(char* name, char* text, char* date)
             post_1CD0((char*)owner, netEvent);
         }
     }
-    char* obj = (char*)cMemMan_alloc(0x10, str_cPrivateMessage_b, 0x20000000, 0);
-    *(void***)(obj + 0xC) = cPrivateMessage_vtbl;
-    cBXString_cBXString2(obj, name);
-    cBXString_cBXString2(obj + 4, text);
-    cBXString_cBXString2(obj + 8, date);
-    void* message = obj;
+    void* message = new (str_cPrivateMessage_b, 0x20000000, 0) cPrivateMessage(name, text, date);
     sOwner1CD0_push_back(this, message);
 }
 #endif
@@ -8571,10 +8564,7 @@ void BuddyMan::removeMessage(void* obj)
                 sTagsUnkObjVec18_copy(it + 1, messages->mFinish, it);
             }
             --*(void***)&mMessagesFinish;
-            if (((char*)message) != 0) {
-                sTagsUnkVEntry18* vt = (sTagsUnkVEntry18*)message->mVtbl;
-                vt[1].fn(vthis(message, vt[1]), 3);
-            }
+            delete message;
             break;
         }
     }
@@ -8585,12 +8575,6 @@ void BuddyMan::removeMessage(void* obj)
 INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_removeMessageAt);
 #ifdef SKIP_ASM
 extern "C" void* func_0041610C(void* dst, const void* src, unsigned int n);
-
-struct sTagsUnkVEntry {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
 
 struct sTagsUnkObjVec {
     void* alloc;
@@ -8621,10 +8605,7 @@ void BuddyMan::removeMessageAt(int idx)
         sTagsUnkObjVec_copy(pos + 1, messages->mFinish, pos);
     }
     --*(void***)&mMessagesFinish;
-    if (((char*)obj) != 0) {
-        sTagsUnkVEntry* vt = (sTagsUnkVEntry*)obj->mVtbl;
-        vt[1].fn(vthis(obj, vt[1]), 3);
-    }
+    delete obj;
 }
 #endif
 

@@ -115,20 +115,18 @@ void cOVStateTrophy::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", cHUDRadar_cHUDRadar);
 #ifdef SKIP_ASM
-extern char cHUDRadar_vtbl[];
 extern int cHUDRadar_instanceCount;
 
 /**
  * Constructs a course-progress tracker, the 0x3C-byte object at +0x8 of each cOVStateHUD1P panel.
  *
- * Installs its vtable cHUDRadar_vtbl at +0x38, lays it out over the whole 640 x 480 screen with calcLayout and
- * counts the instance in cHUDRadar_instanceCount (cHUDRadar__cHUDRadar drops the count). Both cOVStateHUD1P
+ * Lays it out over the whole 640 x 480 screen with calcLayout and
+ * counts the instance in cHUDRadar_instanceCount (_$_9cHUDRadar drops the count). Both cOVStateHUD1P
  * constructors build their two mRiderInfo members' radars with it.
  */
 cHUDRadar::cHUDRadar()
 {
     tRect screenRect;
-    mVtbl = (void**)cHUDRadar_vtbl;
     screenRect.X = 0.0f;
     screenRect.Y = 0.0f;
     screenRect.W = 640.0f;
@@ -139,32 +137,24 @@ cHUDRadar::cHUDRadar()
 #endif
 
 //100%
-INCLUDE_ASM("fe/ovstatetrophy", cHUDRadar__cHUDRadar);
+INCLUDE_ASM("fe/ovstatetrophy", _$_9cHUDRadar);
 #ifdef SKIP_ASM
-extern char cHUDRadar_vtbl[];
 extern int cHUDRadar_instanceCount;
 extern int cHUDRadar_texturesLoadedFlag;
-void operator_delete(int*);
 
 /**
- * Destroys a course-progress tracker: restores its vtable cHUDRadar_vtbl and drops the instance count cHUDRadar_instanceCount.
+ * Destroys a course-progress tracker: drops the instance count cHUDRadar_instanceCount.
  *
  * When the last tracker goes, cHUDRadar_texturesLoadedFlag is cleared so the next layout (cHUDRadar_init) looks the icon textures and the
- * font up again. It is the only slot of cHUDRadar_vtbl (+0xC); cOVStateHUD1P__cOVStateHUD1P calls it for the panels'
+ * font up again. It is the only slot of cHUDRadar_vtbl (+0xC); cOVStateHUD1P's destructor runs it for the panels'
  * trackers.
- *
- * @param flags  bit 0 frees the object with operator_delete (the g++ deleting-destructor flag)
  */
-extern "C" void cHUDRadar__cHUDRadar(cHUDRadar* self, int flags)
+cHUDRadar::~cHUDRadar()
 {
     int n = cHUDRadar_instanceCount - 1;
-    self->mVtbl = (void**)cHUDRadar_vtbl;
     cHUDRadar_instanceCount = n;
     if (n == 0) {
         cHUDRadar_texturesLoadedFlag = 0;
-    }
-    if (flags & 1) {
-        operator_delete((int*)self);
     }
 }
 #endif

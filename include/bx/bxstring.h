@@ -50,7 +50,9 @@ struct cBXString {
     // called explicitly). Declaring them keeps the type non-POD, as in EA's source: g++ 2.95 lays out non-POD locals
     // differently (cSSXApp_parseCommandLine's frame is 192 bytes with them, 176 without).
     cBXString() {}
-    cBXString(const cBXString& other);
+    cBXString(const cBXString& other) __asm__("cBXString_cBXString1");  // [O] cBXString(const cBXString & src)
+    // [O] cBXString(const char * src). `explicit` (ours) keeps it out of implicit conversions.
+    explicit cBXString(const char* src) __asm__("cBXString_cBXString2");
     // The header in front of the text. [O] On Tour `tStringData* cBXString::getData() const` (an inline: out-of-line
     // copies in all_in_one_bx / fe / main); [R] retail reads the header at Str-0xC / Str-8 / Str-4 (see above).
     tStringData* getData() const { return (tStringData*)Str - 1; }

@@ -4322,7 +4322,6 @@ extern "C" void cMusicSys_PurgeStream(void) {
 //100%
 INCLUDE_ASM("sound/bankmonitor", cSongConfiguration_cSongConfiguration);
 #ifdef SKIP_ASM
-extern char cSongConfiguration_vtbl[];
 extern unsigned char str_empty_j[];
 
 struct cSongConfiguration_cSongConfiguration_sElem20 {
@@ -4333,62 +4332,52 @@ struct cSongConfiguration_cSongConfiguration_sElem20 {
 /**
  * Constructs a song configuration with the music.inf defaults.
  *
- * Stores the vtable cSongConfiguration_vtbl and sets the defaults a music.inf section can override: no bank data, 4 beats per
+ * Sets the defaults a music.inf section can override: no bank data, 4 beats per
  * measure, 2 measures per bar, 4 phrases per bank, 8 beats per phrase, phrase align 16, delay count 0 / feedback 90 /
  * time 100 / level 50, path and async levels 100, 120 BPM, duck to loops on, mSedValue and mPreview -1, mLowPass
  * 0xFFFF, mSongBig 1, and empties the path strings (first byte of str_empty_j).
- *
- * @return @p self
  */
-extern "C" void* cSongConfiguration_cSongConfiguration(cSongConfiguration* self)
+cSongConfiguration::cSongConfiguration()
 {
-    self->mVtbl = (void**)cSongConfiguration_vtbl;
-    self->mNumBankData = 0;
-    self->mBeatsPerMeasure = 4;
-    self->mMeasuresPerBar = 2;
-    self->mPhrasesPerBank = 4;
-    self->mBeatsPerPhrase = 8;
-    self->mPhraseAlign = 0x10;
-    self->mDelayCount = 0;
-    self->mDelayFeedback = 90;
-    self->mDelayTime = 100;
-    self->mDelayLevel = 50;
-    self->mPathlevel = 100;
-    self->mAsynclevel = 100;
-    self->mBPM = 120.0f;
-    self->mDuckToLoops = 1;
-    self->mSedValue = -1;
-    self->mLowPass = 0xFFFF;
-    self->mPreview = -1;
-    self->mSongBig = 1;
-    self->mPathData[0] = str_empty_j[0];
-    self->mMusData[0] = str_empty_j[0];
-    cSongConfiguration_cSongConfiguration_sElem20* bankData = (cSongConfiguration_cSongConfiguration_sElem20*)&self->mBankData;
+    mNumBankData = 0;
+    mBeatsPerMeasure = 4;
+    mMeasuresPerBar = 2;
+    mPhrasesPerBank = 4;
+    mBeatsPerPhrase = 8;
+    mPhraseAlign = 0x10;
+    mDelayCount = 0;
+    mDelayFeedback = 90;
+    mDelayTime = 100;
+    mDelayLevel = 50;
+    mPathlevel = 100;
+    mAsynclevel = 100;
+    mBPM = 120.0f;
+    mDuckToLoops = 1;
+    mSedValue = -1;
+    mLowPass = 0xFFFF;
+    mPreview = -1;
+    mSongBig = 1;
+    mPathData[0] = str_empty_j[0];
+    mMusData[0] = str_empty_j[0];
+    cSongConfiguration_cSongConfiguration_sElem20* bankData =
+        (cSongConfiguration_cSongConfiguration_sElem20*)&mBankData;
     for (int i = 0; i >= 0; i--, bankData++) {
         bankData->b = str_empty_j[0];
     }
-    return ((void*)self);
 }
 #endif
 
 //100%
-INCLUDE_ASM("sound/bankmonitor", cSongConfiguration__cSongConfiguration);
+INCLUDE_ASM("sound/bankmonitor", _$_18cSongConfiguration);
 #ifdef SKIP_ASM
-extern char cSongConfiguration_vtbl[];
-
 /**
- * Destroys a cSongConfiguration: restores its vptr (cSongConfiguration_vtbl) and frees it when bit 0 of flags is set.
+ * Destroys a cSongConfiguration: nothing of its own to release (it is freed when the destructor is called to delete
+ * it).
  *
- * Virtual slot 1 of _vt$18cSongConfiguration; cMusicSys's destructor calls it with 3 for each song.
- *
- * @param flags  g++ 2.95 destructor flags (bit 0: operator delete the object)
+ * Virtual slot 1 of _vt$18cSongConfiguration; cMusicSys's destructor deletes each song's configuration.
  */
-extern "C" void cSongConfiguration__cSongConfiguration(cSongConfiguration* self, int flags)
+cSongConfiguration::~cSongConfiguration()
 {
-    self->mVtbl = (void**)cSongConfiguration_vtbl;
-    if (flags & 1) {
-        operator_delete(((int*)self));
-    }
 }
 #endif
 
@@ -5380,8 +5369,8 @@ extern "C" char* cMusicSys_cMusicSys(cMusicSys* self, int inchrg, int maxBanks, 
         bit <<= self->mNumSongs;
         *(long*)&self->mActiveMap |= bit;
         strcpy(self->mSongName[self->mNumSongs], tok);
-        self->mSongConfig[self->mNumSongs] = (cSongConfiguration*)cSongConfiguration_cSongConfiguration(
-            (cSongConfiguration*)cMemMan_alloc(172, str_cSongConfiguration, 0, 0));
+        cSongConfiguration* songConfig = new (str_cSongConfiguration, 0, 0) cSongConfiguration;
+        self->mSongConfig[self->mNumSongs] = songConfig;
         while (FileParser_IsEOF(musicInf.parser) == 0) {
             char* key = FileParser_GetName(musicInf.parser);
             if (strcasecmp(key, str_TITLE) == 0) {
@@ -5473,12 +5462,11 @@ extern "C" char* cMusicSys_cMusicSys(cMusicSys* self, int inchrg, int maxBanks, 
 INCLUDE_ASM("sound/bankmonitor", _$_9cMusicSys);
 #ifdef SKIP_ASM
 void cMemMan_free(void*);
-struct sBmonVcall3398 { short delta; short index; void (*fn)(void*, int); };
 
 /**
  * Destroys the music system.
  *
- * Deletes every song configuration (its virtual destructor, slot 1, with flags 3), frees the MPF data file and the
+ * Deletes every song configuration (its virtual destructor), frees the MPF data file and the
  * song instance and clears gMusicSys; g++ 2.95 re-installs the cMusicSys vtables first and destroys the shared
  * virtual bases (cStreamSys, cBankManager, cSoundSys) of a complete object after.
  */
@@ -5486,10 +5474,7 @@ cMusicSys::~cMusicSys()
 {
     for (int i = 0; i < mNumSongs; i++) {
         cSongConfiguration* songConfig = mSongConfig[i];
-        if (((char*)songConfig) != 0) {
-            sBmonVcall3398* dtorSlot = &((sBmonVcall3398*)songConfig->mVtbl)[1];
-            dtorSlot->fn(vthis(songConfig, *dtorSlot), 3);
-        }
+        delete songConfig;
     }
     if (mMPFFile != 0) {
         cMemMan_free(mMPFFile);

@@ -6,7 +6,7 @@ INCLUDE_ASM("fe/ovstates7", cOVStateTrophy_onWidgetEvent);
 
 INCLUDE_ASM("fe/ovstates7", cHUDRadar_cHUDRadar);
 
-INCLUDE_ASM("fe/ovstates7", cHUDRadar__cHUDRadar);
+INCLUDE_ASM("fe/ovstates7", _$_9cHUDRadar);
 
 INCLUDE_ASM("fe/ovstates7", cHUDRadar_init);
 

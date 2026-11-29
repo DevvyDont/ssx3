@@ -2820,10 +2820,7 @@ cFEStateReadMessagePopup::~cFEStateReadMessagePopup()
         if (mMessages.mpStart == mMessages.mpFinish) break;
         cPrivateMessage* message = mMessages.mpFinish[-1];
         mMessages.mpFinish--;
-        if (message) {
-            sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)message->mVtbl;
-            vt[1].fn(vthis(message, vt[1]), 3);
-        }
+        delete message;
     }
     tFEPrivateMessageVector* messages = &mMessages;
     cPrivateMessage** first = mMessages.mpStart;
@@ -3130,8 +3127,7 @@ void cFEStateReadMessagePopup::addMessage(void* item)
                 Copy1A7DD8(pos + 1, messages->mpFinish, pos);
             }
             self->mMessages.mpFinish--;
-            sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)oldest->mVtbl;
-            vt[1].fn(vthis(oldest, vt[1]), 3);
+            delete oldest;
         }
     }
     tFEPrivateMessageVector* messageVec = &self->mMessages;
@@ -3149,35 +3145,23 @@ void cFEStateReadMessagePopup::addMessage(void* item)
 INCLUDE_ASM("fe/feasyncfile", cFEStateReadMessagePopup_addOwnReply);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* cBXString_cBXString2(void* self, const char* str);
 extern "C" void cFEStateReadMessagePopup_addMessage(cFEStateReadMessagePopup* self, void* item);
 extern char str_cPrivateMessage[];
-extern void* cPrivateMessage_vtbl[];
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern char str_empty_d[];
-
-static inline void* Init_001A7ED8(char* vvp, const char* a, const char* b, const char* c)
-{
-    cPrivateMessage* vp = (cPrivateMessage*)vvp;
-    cPrivateMessage* p = (cPrivateMessage*)vp;
-    p->mVtbl = cPrivateMessage_vtbl;
-    cBXString_cBXString2(p, a);
-    cBXString_cBXString2(&p->mText, b);
-    cBXString_cBXString2(&p->mDate, c);
-    return ((char*)p);
-}
 
 /**
  * Adds the player's own reply to the conversation: a new cPrivateMessage (own persona, @p name, "").
  *
- * Allocates it with cMemMan_alloc(0x10, "cPrivateMessage") from LobbyMan_mLobbyMan->mPersona, the text and an empty
+ * Allocates it (cMemMan_alloc(0x10, "cPrivateMessage")) from LobbyMan_mLobbyMan->mPersona, the text and an empty
  * string, and appends it with cFEStateReadMessagePopup_addMessage.
  *
  * @param name  the message text the player typed (the keyboard's mszEditString), not a name
  */
 void cFEStateReadMessagePopup::addOwnReply(const char* name)
 {
-    addMessage(Init_001A7ED8((char*)cMemMan_alloc(0x10, str_cPrivateMessage, 0x20000000, 0),
-                                      ((const char*)LobbyMan_mLobbyMan->mPersona), name, str_empty_d));
+    addMessage(new (str_cPrivateMessage, 0x20000000, 0)
+                   cPrivateMessage((const char*)LobbyMan_mLobbyMan->mPersona, name, str_empty_d));
 }
 #endif
 
@@ -3186,7 +3170,6 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateReadMessagePopup_collectSenderMessages);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* cBXString_cBXString1(void* self, void* other);
 extern "C" void cFEStateReadMessagePopup_addMessage(cFEStateReadMessagePopup* self, void* item);
 extern "C" void LobbyMan_disconnect(void* self);
 extern "C" void BuddyMan_createInstance();
@@ -3198,8 +3181,6 @@ extern "C" void* BuddyMan_getMessage(void* self, int a1);
 extern "C" int strcasecmp(const char* a, const char* b);
 extern char str_cPrivateMessage[];
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern void* cPrivateMessage_vtbl[];
-
 static inline void* GetSession_001A7F78()
 {
     if (BuddyMan_mBuddyMan == 0) {
@@ -3214,18 +3195,6 @@ static inline void* GetSession_001A7F78()
     return BuddyMan_mBuddyMan;
 }
 
-static inline void* Init_001A7F78(char* vvp, char* vsrc)
-{
-    cPrivateMessage* vp = (cPrivateMessage*)vvp;
-    cPrivateMessage* src = (cPrivateMessage*)vsrc;
-    cPrivateMessage* p = (cPrivateMessage*)vp;
-    p->mVtbl = cPrivateMessage_vtbl;
-    cBXString_cBXString1(p, src);
-    cBXString_cBXString1(&p->mText, &src->mText);
-    cBXString_cBXString1(&p->mDate, &src->mDate);
-    return ((char*)p);
-}
-
 /**
  * Moves BuddyMan's received messages from mszSender into the conversation.
  *
@@ -3235,14 +3204,14 @@ static inline void* Init_001A7F78(char* vvp, char* vsrc)
 void cFEStateReadMessagePopup::collectSenderMessages()
 {
     for (int i = 0; i < BuddyMan_getNumMessages(GetSession_001A7F78()); i++) {
-        char* item = (char*)BuddyMan_getMessage(GetSession_001A7F78(), i);
-        if (item != 0 && strcasecmp(*(const char**)item, (const char*)mszSender) == 0) {
-            addMessage(Init_001A7F78((char*)operator new(0x10, str_cPrivateMessage, 0x20000000, 0), item));
+        cPrivateMessage* item = (cPrivateMessage*)BuddyMan_getMessage(GetSession_001A7F78(), i);
+        if (item != 0 && strcasecmp(item->mSender.Str, (const char*)mszSender) == 0) {
+            addMessage(new (str_cPrivateMessage, 0x20000000, 0) cPrivateMessage(*item));
         }
     }
     for (int i = BuddyMan_getNumMessages(GetSession_001A7F78()) - 1; i >= 0; i--) {
-        char* item = (char*)BuddyMan_getMessage(GetSession_001A7F78(), i);
-        if (item != 0 && strcasecmp(*(const char**)item, (const char*)mszSender) == 0) {
+        cPrivateMessage* item = (cPrivateMessage*)BuddyMan_getMessage(GetSession_001A7F78(), i);
+        if (item != 0 && strcasecmp(item->mSender.Str, (const char*)mszSender) == 0) {
             BuddyMan_removeMessageAt(GetSession_001A7F78(), i);
         }
     }
@@ -16868,8 +16837,6 @@ int GetHashValue32(char* str);
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2);
-extern "C" void* cPopupInfo_cPopupInfo(cPopupInfo* self);
-extern "C" void cPopupInfo__cPopupInfo(cPopupInfo* self, int flags);
 extern "C" bool cFEStateCreateStep1_isEmailAddress(cFEStateCreateStep1* self, const char* str);
 extern "C" int strlen(const char* s);
 extern char str_kT_POPUP210EmailMissing[];
@@ -16890,7 +16857,6 @@ int cFEStateCreateStep1::checkEmail()
 {
     int ok = 1;
     cPopupInfo popupInfo;
-    cPopupInfo_cPopupInfo((cPopupInfo*)(&popupInfo));
     int len = strlen((const char*)mpAccount->mMail);
     if (len == 0) {
         cScreenPopup* popup = (cScreenPopup*)this->createPopup();
@@ -16924,7 +16890,6 @@ int cFEStateCreateStep1::checkEmail()
         popup->info.miMiscData = 2061;
         this->showPopup(popup);
     }
-    cPopupInfo__cPopupInfo((cPopupInfo*)(&popupInfo), 2);
     return ok;
 }
 #endif
@@ -16968,8 +16933,6 @@ int GetHashValue32(char* str);
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2);
-extern "C" void* cPopupInfo_cPopupInfo(cPopupInfo* self);
-extern "C" void cPopupInfo__cPopupInfo(cPopupInfo* self, int flags);
 extern "C" bool cFEStateCreateStep1_isCharInRange(cFEStateCreateStep1* self, signed char val, signed char lo, signed char hi);
 extern "C" int strlen(const char* s);
 extern char str_kT_POPUP210AccountNameMissing[];
@@ -16993,7 +16956,6 @@ int cFEStateCreateStep1::checkAccountName()
 {
     int ok = 1;
     cPopupInfo popupInfo;
-    cPopupInfo_cPopupInfo((cPopupInfo*)(&popupInfo));
     int len = strlen(*(const char**)mpAccount);
     if (len == 0) {
         cScreenPopup* popup = (cScreenPopup*)this->createPopup();
@@ -17050,7 +17012,6 @@ int cFEStateCreateStep1::checkAccountName()
         }
     }
 done:
-    cPopupInfo__cPopupInfo((cPopupInfo*)(&popupInfo), 2);
     return ok;
 }
 #endif
@@ -17083,8 +17044,6 @@ int GetHashValue32(char* str);
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2);
-extern "C" void* cPopupInfo_cPopupInfo(cPopupInfo* self);
-extern "C" void cPopupInfo__cPopupInfo(cPopupInfo* self, int flags);
 extern "C" int strcmp(const char* a, const char* b);
 extern "C" int strlen(const char* s);
 extern char str_kT_POPUP210PasswordMissing[];
@@ -17106,7 +17065,6 @@ int cFEStateCreateStep1::checkPassword()
 {
     int ok = 1;
     cPopupInfo popupInfo;
-    cPopupInfo_cPopupInfo((cPopupInfo*)(&popupInfo));
     unsigned int len = strlen((const char*)mpAccount->mPassword);
     if (len == 0) {
         cScreenPopup* popup = (cScreenPopup*)this->createPopup();
@@ -17139,7 +17097,6 @@ int cFEStateCreateStep1::checkPassword()
         popup->info.miMiscData = 2061;
         this->showPopup(popup);
     }
-    cPopupInfo__cPopupInfo((cPopupInfo*)(&popupInfo), 2);
     return ok;
 }
 #endif
@@ -18427,10 +18384,6 @@ extern char str_kT_POPUP211UnderAge[];
 extern char str_kT_POPUPParentEmail[];
 extern char str_kT_POPUP211Age13to17[];
 
-struct sObj1BBAC8 {
-    char data[0xD0];
-};
-
 // Shows the error popup for a failed network operation; returns 1 if the code needs no popup.
 // PORT: callers declare cFEStateCreateStep2_checkAge as void; defined under an asm label with its int result.
 extern "C" int cFEStateCreateStep2_checkAge_impl(cFEStateCreateStep2* self, int code) __asm__("cFEStateCreateStep2_checkAge");
@@ -18448,8 +18401,7 @@ extern "C" int cFEStateCreateStep2_checkAge_impl(cFEStateCreateStep2* self, int 
  */
 int cFEStateCreateStep2::checkAge(int code)
 {
-    sObj1BBAC8 popupInfo;
-    cPopupInfo_cPopupInfo((cPopupInfo*)(&popupInfo));
+    cPopupInfo popupInfo;
     if (code < 13) {
         cScreenPopup* popup = (cScreenPopup*)this->createPopup();
         popup->info.meType = 1;
@@ -18459,7 +18411,6 @@ int cFEStateCreateStep2::checkAge(int code)
         sub->setPopupOptionNames2(0, GetHashValue32(str_kT_BTNOK));
         popup->info.miMiscData = 2061;
         this->showPopup(popup);
-        cPopupInfo__cPopupInfo((cPopupInfo*)(&popupInfo), 2);
         return 0;
     } else if (code < 18) {
         cScreenPopup* popup = (cScreenPopup*)this->createPopup();
@@ -18477,10 +18428,8 @@ int cFEStateCreateStep2::checkAge(int code)
         sub->setPopupOptionNames2(0, GetHashValue32(str_kT_BTNOK));
         popup->info.miMiscData = 2081;
         this->showPopup(popup);
-        cPopupInfo__cPopupInfo((cPopupInfo*)(&popupInfo), 2);
         return 0;
     }
-    cPopupInfo__cPopupInfo((cPopupInfo*)(&popupInfo), 2);
     return 1;
 }
 #endif
@@ -18493,8 +18442,6 @@ int GetHashValue32(char* str);
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2);
-extern "C" void* cPopupInfo_cPopupInfo(cPopupInfo* self);
-extern "C" void cPopupInfo__cPopupInfo(cPopupInfo* self, int flags);
 extern char str_kT_POPUP211AcceptLegal[];
 extern char str_kT_BTNOK[];
 // PORT: the unit declares cFEStateCreateStep2_checkLegalAccepted as returning void*; the body returns 0/1
@@ -18511,7 +18458,6 @@ extern "C" int cFEStateCreateStep2_checkLegalAccepted_r(cFEStateCreateStep2* sel
 int cFEStateCreateStep2::checkLegalAccepted()
 {
     cPopupInfo popupInfo;
-    cPopupInfo_cPopupInfo((cPopupInfo*)(&popupInfo));
     if (mpAccount->mLegalAccepted == 0) {
         cScreenPopup* popup = (cScreenPopup*)this->createPopup();
         cPopupInfo* sub = &popup->info;
@@ -18521,10 +18467,8 @@ int cFEStateCreateStep2::checkLegalAccepted()
         sub->setPopupOptionNames2(0, GetHashValue32(str_kT_BTNOK));
         popup->info.miMiscData = 2061;
         this->showPopup(popup);
-        cPopupInfo__cPopupInfo((cPopupInfo*)(&popupInfo), 2);
         return 0;
     }
-    cPopupInfo__cPopupInfo((cPopupInfo*)(&popupInfo), 2);
     return 1;
 }
 #endif
@@ -25383,19 +25327,12 @@ void cFEStateNetNews::fillHelpPopup(cFEStateNetHelpPopup* popup)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cPopupInfo_cPopupInfo);
 #ifdef SKIP_ASM
-extern "C" void cPopupInfo_clear(cPopupInfo* self);
-extern void* cPopupInfo_vtbl[];
-
 /**
- * Constructs a popup description: stores cPopupInfo_vtbl and clears every field with cPopupInfo_clear().
- *
- * @return @p self
+ * Constructs a popup description: clears every field with clear().
  */
-extern "C" void* cPopupInfo_cPopupInfo(cPopupInfo* self)
+cPopupInfo::cPopupInfo()
 {
-    self->mVtbl = cPopupInfo_vtbl;
-    self->clear();
-    return ((void*)self);
+    clear();
 }
 #endif
 
@@ -25447,22 +25384,14 @@ void cPopupInfo::clear()
 #endif
 
 //100%
-INCLUDE_ASM("fe/feasyncfile", cPopupInfo__cPopupInfo);
+INCLUDE_ASM("fe/feasyncfile", _$_10cPopupInfo);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-extern void* cPopupInfo_vtbl[];
-
 /**
- * Destroys a popup description: restores cPopupInfo_vtbl and, if asked, frees the object.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * Destroys a popup description: nothing of its own to release (it is freed when the destructor is called to delete
+ * it).
  */
-extern "C" void cPopupInfo__cPopupInfo(cPopupInfo* self, int flags)
+cPopupInfo::~cPopupInfo()
 {
-    self->mVtbl = cPopupInfo_vtbl;
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
 }
 #endif
 

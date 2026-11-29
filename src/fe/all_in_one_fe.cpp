@@ -566,22 +566,14 @@ cOVStateHUD1P::cOVStateHUD1P() : cUIState(0)
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", _$_13cOVStateHUD1P);
 #ifdef SKIP_ASM
-extern "C" void cHUDRadar__cHUDRadar(void *, int);
 extern "C" void cUIState__cUIState(void *, int) __asm__("_$_8cUIState");
 
 /**
- * Destroys the one-player HUD overlay: destroys the radar of each of its two rider panels (mRiderInfo, last first); the
- * cUIState part does the rest and frees it when asked.
+ * Destroys the one-player HUD overlay: the member array mRiderInfo destroys the radar of each of its two rider panels
+ * (last first); the cUIState part does the rest and frees it when asked.
  */
 cOVStateHUD1P::~cOVStateHUD1P()
 {
-    if ((char*)&mRiderInfo[0] != 0) {
-        char *element = (char*)&mRiderInfo[0] + 0x118;
-        while ((char*)&mRiderInfo[0] != element) {
-            element -= 0x8C;
-            cHUDRadar__cHUDRadar(element + 8, 2);
-        }
-    }
 }
 #endif
 

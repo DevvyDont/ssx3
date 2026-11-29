@@ -1592,16 +1592,12 @@ INCLUDE_ASM("object/flexrailnode", tFlagSetState_tFlagSetState);
 /**
  * Constructs a flag-set state: no instances, model id -1.
  *
- * Sets mCurrentNumInstances to 0 and mModelID to -1. The state is the first 0x60 bytes of a cFlagSet.
- *
- * @return self
+ * Sets mCurrentNumInstances to 0 and mModelID to -1. The state is the base (the first 0x60 bytes) of a cFlagSet.
  */
-extern "C" void* tFlagSetState_tFlagSetState(void* self)
+tFlagSetState::tFlagSetState()
 {
-    cFlagSet* flagSet = (cFlagSet*)self;
-    flagSet->mCurrentNumInstances = 0;
-    flagSet->mModelID = 0xFFFFFFFFU;
-    return self;
+    mCurrentNumInstances = 0;
+    mModelID = 0xFFFFFFFFU;
 }
 #endif
 
@@ -1609,56 +1605,38 @@ extern "C" void* tFlagSetState_tFlagSetState(void* self)
 INCLUDE_ASM("object/flexrailnode", cFlagSet_cFlagSet);
 #ifdef SKIP_ASM
 extern int cFlagSet_mgFrameToUpdateGridCounter;
-extern void* cFlagSet_vtbl[];
 
 
 /**
  * Constructs an empty flag set.
  *
- * Runs tFlagSetState_tFlagSetState, nulls mGridMesh (+0x60) and mVerts (+0x74), installs cFlagSet_vtbl (vtable at +0x184), clears the 60
- * mInstances (+0x94) and gives the set the current grid-update parity cFlagSet_mgFrameToUpdateGridCounter (mFrameToUpdateGrid, +0x90), which
- * then alternates 0/1 for the next set.
- *
- * @return self
+ * The tFlagSetState base runs first; then it nulls mGridMesh and mVerts, clears the 60 mInstances and gives the set
+ * the current grid-update parity cFlagSet_mgFrameToUpdateGridCounter (mFrameToUpdateGrid), which then alternates 0/1
+ * for the next set.
  */
-extern "C" void* cFlagSet_cFlagSet(cFlagSet* self)
+cFlagSet::cFlagSet() : mGridMesh(0), mVerts(0)
 {
-    cFlagSet* flagSet = self;
     int i;
-    tFlagSetState_tFlagSetState(self);
-    flagSet->mGridMesh = 0;
-    flagSet->mVerts = 0;
-    flagSet->mVtbl = cFlagSet_vtbl;
     for (i = 0; i < 60; i++) {
-        flagSet->mInstances[i] = 0;
+        mInstances[i] = 0;
     }
     int id = cFlagSet_mgFrameToUpdateGridCounter;
-    flagSet->mFrameToUpdateGrid = id;
+    mFrameToUpdateGrid = id;
     cFlagSet_mgFrameToUpdateGridCounter = id + 1;
     if (cFlagSet_mgFrameToUpdateGridCounter >= 2) {
         cFlagSet_mgFrameToUpdateGridCounter = 0;
     }
-    return ((void*)self);
 }
 #endif
 
 //100%
-INCLUDE_ASM("object/flexrailnode", cFlagSet__cFlagSet);
+INCLUDE_ASM("object/flexrailnode", _$_8cFlagSet);
 #ifdef SKIP_ASM
-extern void* cFlagSet_vtbl[];
-void operator_delete(int*);
-
 /**
- * Destroys a flag set: reinstalls its vtable cFlagSet_vtbl and deletes it when bit 0 of flags is set.
- *
- * @param flags  destructor flags
+ * Destroys a flag set: nothing of its own to release (it is freed when the destructor is called to delete it).
  */
-extern "C" void cFlagSet__cFlagSet(cFlagSet* self, int flags)
+cFlagSet::~cFlagSet()
 {
-    self->mVtbl = cFlagSet_vtbl;
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
 }
 #endif
 

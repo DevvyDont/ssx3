@@ -1,5 +1,6 @@
 #ifndef ONLINE_PRIVATEMESSAGE_H
 #define ONLINE_PRIVATEMESSAGE_H
+#pragma interface
 
 // cPrivateMessage: one online private (buddy) message: sender, text and a timestamp string. BuddyMan keeps the received
 // ones in an EA STL vector<cPrivateMessage*> (online/buddyman.h mMessagesStart..End); cFEStateReadMessagePopup keeps
@@ -11,15 +12,17 @@
 // followed by the inline ctor (vptr, then three cBXString ctors). [P] the preview's linkonce _vt$15cPrivateMessage,
 // _$_15cPrivateMessage (its out-of-line dtor) and vector<const cPrivateMessage*, BXAllocator<..>>. Not in On Tour's
 // DWARF. No base class: the class's only virtual is its destructor, so g++ 2.95 puts the vptr after the data (0xC).
-// Vtable cPrivateMessage_vtbl (0x0046D8C0, 1 slot: the deleting dtor cPrivateMessage__cPrivateMessage).
-// Methods: cPrivateMessage__cPrivateMessage (main/all_in_one_main, 0x1DCAF0) and its out-of-line twin cPrivateMessage__cPrivateMessage1
-// (bx/bxstringctor): vptr, then cBXString dtors on +8, +4, +0, delete when flags & 1.
+// Vtable cPrivateMessage_vtbl (0x0046D8C0, 1 slot: the deleting dtor _$_15cPrivateMessage; `_vt$15cPrivateMessage`
+// is bound to it). Methods: _$_15cPrivateMessage (main/all_in_one_main, 0x1DCAF0) and its out-of-line twin
+// cPrivateMessage__cPrivateMessage1 (bx/bxstringctor, C): vptr, then cBXString dtors on +8, +4, +0, delete when
+// flags & 1. The constructors are inline (retail inlines them at every allocation).
 //
-// A FLAT layout. Evidence tags: [R] retail allocation, inline constructor and destructor; [P] preview symbols; [U] how
-// retail code uses the field. The member names are ours, from what the constructors are given.
+// A real C++ class (`#pragma interface`). Evidence tags: [R] retail allocation, inline constructor and destructor; [P]
+// preview symbols; [U] how retail code uses the field. The member names are ours, from what the constructors are given.
 
 #include "layout.h"
 #include "bx/bxstring.h"
+#include "bx/memman.h"              // __builtin_delete (the destructor's delete)
 
 struct cPrivateMessage {
     cBXString mSender;              // 0x0 [R] ctor cBXString(name) first; dtor destroys it last; [U] BuddyMan_onReceiveMessage
@@ -30,13 +33,19 @@ struct cPrivateMessage {
     cBXString mDate;                // 0x8 [R] ctor third; [U] BuddyMan_onReceiveMessage: the "TIME" field printed as
                                     //     "%02d/%02d/%02d %02d:%02d"; cFEStateReadMessagePopup_addOwnReply: str_empty_d (""); the popup shows
                                     //     it in its "TextFromX" line
-    void** mVtbl;                   // 0xC [R] the ctors and both dtors store cPrivateMessage_vtbl here; [P] _vt$15cPrivateMessage
+    //   the vptr 0xC [R] the ctors and both dtors store cPrivateMessage_vtbl here; [P] _vt$15cPrivateMessage
+
+    // [R] the inline ctors: the vptr, then cBXString(const char*) on each string (BuddyMan_storeMessage,
+    // cFEStateReadMessagePopup_addOwnReply) or the implicit copy (cFEStateReadMessagePopup_collectSenderMessages).
+    cPrivateMessage(const char* sender, const char* text, const char* date)
+        : mSender(sender), mText(text), mDate(date) {}
+    virtual ~cPrivateMessage();     // 1 (_$_15cPrivateMessage)
 };
 
 CHECK_OFFSET(cPrivateMessage, mSender, 0x0);
 CHECK_OFFSET(cPrivateMessage, mText, 0x4);
 CHECK_OFFSET(cPrivateMessage, mDate, 0x8);
-CHECK_OFFSET(cPrivateMessage, mVtbl, 0xC);
 CHECK_SIZE(cPrivateMessage, 0x10);
+__asm__("_vt$15cPrivateMessage = cPrivateMessage_vtbl");   // g++'s name for the retail vtable
 
 #endif /* ONLINE_PRIVATEMESSAGE_H */

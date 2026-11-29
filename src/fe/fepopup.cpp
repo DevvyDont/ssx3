@@ -28,7 +28,6 @@
 //100%
 INCLUDE_ASM("fe/fepopup", cScreenPopup_cScreenPopup);
 #ifdef SKIP_ASM
-extern "C" void cPopupInfo_cPopupInfo(void* self);
 extern "C" void memset(void* dst, int c, int n);
 extern int cBXString_EmptyString;
 // A t3Vector with EA's inline constructor t3Vector(float, float, float) (ours has none): built in a temporary on the
@@ -49,7 +48,7 @@ extern tARGB gPopupBlack;
  * Constructs a message/confirmation popup state with empty widgets and default layout settings.
  *
  * Runs the cUIState constructor (cUIState_cUIState1), stores cScreenPopup_vtbl, constructs the embedded cPopupInfo
- * info (cPopupInfo_cPopupInfo) and points mszInputText and mszStaticText at the empty string cBXString_EmptyString.
+ * info and points mszInputText and mszStaticText at the empty string cBXString_EmptyString.
  * Every widget pointer, mpKeyboard, the five options and the five confirmations are cleared; miDefaultOption is -1,
  * mbReceivePrev 1, mvCurrentScale (1, 1, 1), the highlight colours come from gPopupWhite / gPopupBlack and
  * miMaxChars is 0x3F.
@@ -59,7 +58,6 @@ extern tARGB gPopupBlack;
  */
 cScreenPopup::cScreenPopup(cUIEngine* engine, cUIState* owner) : cUIState(engine, owner)
 {
-    cPopupInfo_cPopupInfo((char*)&info);
     int defaultStr = cBXString_EmptyString;
     mszInputText.Str = (char*)defaultStr;
     mszStaticText.Str = (char*)defaultStr;
@@ -107,17 +105,15 @@ cScreenPopup::cScreenPopup(cUIEngine* engine, cUIState* owner) : cUIState(engine
 INCLUDE_ASM("fe/fepopup", _$_12cScreenPopup);
 #ifdef SKIP_ASM
 extern "C" void cBXString__cBXString(void* self, int flags);
-extern "C" void cPopupInfo__cPopupInfo(void* self, int flags);
 
 /**
- * Destroys a screen popup: destroys its static and input strings (cBXString destructor) and its popup info
- * (cPopupInfo__cPopupInfo); the cUIState part does the rest and frees it when asked.
+ * Destroys a screen popup: destroys its static and input strings (cBXString destructor); the member info destroys
+ * itself and the cUIState part does the rest and frees it when asked.
  */
 cScreenPopup::~cScreenPopup()
 {
     cBXString__cBXString(&mszStaticText, 2);
     cBXString__cBXString(&mszInputText, 2);
-    cPopupInfo__cPopupInfo((char*)&info, 2);
 }
 #endif
 

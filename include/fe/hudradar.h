@@ -1,28 +1,31 @@
 #ifndef FE_HUDRADAR_H
 #define FE_HUDRADAR_H
+#pragma interface
 
 // cHUDRadar: the in-race course-progress tracker of the HUD (a vertical strip with the riders' and course markers'
 // icons placed by distance; the 1-player view has a "trophy box" text line, split screen a thin line per panel). EA's
 // source fe/hudradar.cpp (preview assert strings, e.g. "radarLoc.H > (messageHeight + (offScreenArrowHeight * 2.0f))";
 // retail code sits in the decomp's unit fe/ovstatetrophy). Name: the preview's vtable section _vt$9cHUDRadar pairs with
 // retail cHUDRadar_vtbl (builds/x/v2/vtables_v2.tsv) and its slot 1 (preview 0x001D1930) matches the retail destructor
-// cHUDRadar__cHUDRadar; the preview also keeps the static inlines IsRadarShown__9cHUDRadar / ShowRadar__9cHUDRadarb (a gp
+// _$_9cHUDRadar; the preview also keeps the static inlines IsRadarShown__9cHUDRadar / ShowRadar__9cHUDRadarb (a gp
 // global, not a member). On Tour has no cHUDRadar.
 //
 // Size 0x3C: one per rider info of cOVStateHUD1P (fe/ovstatehud.h: char unk_08[0x3C] at +0x8 of each tHUDRiderInfo,
 // built by the constructor cHUDRadar_cHUDRadar, which stores the vptr at +0x38 - the last word - and counts live instances
-// in cHUDRadar_instanceCount; the destructor cHUDRadar__cHUDRadar undoes both). No allocation of its own. No base class; the class
+// in cHUDRadar_instanceCount; the destructor _$_9cHUDRadar undoes both). No allocation of its own. No base class; the class
 // declares a virtual destructor, so g++ 2.95 puts the vptr after its data (0x38).
-// Methods: ctor cHUDRadar_cHUDRadar, dtor cHUDRadar__cHUDRadar (vtable slot 1, the only slot), init/layout cHUDRadar_init (loads
+// Methods: ctor cHUDRadar_cHUDRadar, dtor _$_9cHUDRadar (vtable slot 1, the only slot), init/layout cHUDRadar_init (loads
 // the shared icons and font, then cHUDRadar_calcLayout lays it out), 1-player render cHUDRadar_renderTracker, split-screen render
 // cHUDRadar_renderSplitTracker. updateRadarRiders and setRadarRiderResetFlag ... resetRadarRiders are statics (course progress of all riders).
 //
-// A FLAT layout, like main/game.h. No member has a name source (the assert names radarLoc / messageHeight /
+// A real C++ class (`#pragma interface`; the equate binds g++'s _vt$9cHUDRadar to cHUDRadar_vtbl). No member has a
+// name source (the assert names radarLoc / messageHeight /
 // offScreenArrowHeight may be locals), so all are unk_XXX. Evidence tags: [R] retail ctor / dtor; [U] retail usage
 // (asm of cHUDRadar_calcLayout / cHUDRadar_renderTracker / cHUDRadar_renderSplitTracker; their C views sTrophyBox_EDA0 / sTrophyBox_FB40 /
 // sTrophyBox_20EC18 in src/fe/ovstatetrophy.cpp); [P] the preview build.
 
 #include "layout.h"
+#include "bx/memman.h"         // __builtin_delete (the destructor's delete)
 #include "render/2drender.h"   // tRect
 
 
@@ -46,11 +49,12 @@ struct cHUDRadar {
                                      //       cHUDRadar_renderSplitTracker lwc1)
     int unk_034;                     // 0x034 [U] the viewer's AI index from the last frame: both renders compare and
                                      //       store it (lw/sw)
-    void** mVtbl;                    // 0x038 [R] cHUDRadar_cHUDRadar stores cHUDRadar_vtbl (1 slot), cHUDRadar__cHUDRadar restores it;
-                                     //       [P] _vt$9cHUDRadar
+    //   the vptr 0x038 [R] cHUDRadar_cHUDRadar stores cHUDRadar_vtbl (1 slot), its dtor restores it;
+    //       [P] _vt$9cHUDRadar
 
     // Methods bound to their retail symbols by asm labels.
     cHUDRadar() __asm__("cHUDRadar_cHUDRadar");
+    virtual ~cHUDRadar();            // 1 (_$_9cHUDRadar)
     void init(tRect* screenRect, tRect* area) __asm__("cHUDRadar_init");
     void calcLayout(tRect* screenRect, tRect* area) __asm__("cHUDRadar_calcLayout");
     void renderTracker(cRider* rider) __asm__("cHUDRadar_renderTracker");
@@ -67,7 +71,7 @@ CHECK_OFFSET(cHUDRadar, unk_01C, 0x01C);
 CHECK_OFFSET(cHUDRadar, unk_020, 0x020);
 CHECK_OFFSET(cHUDRadar, unk_030, 0x030);
 CHECK_OFFSET(cHUDRadar, unk_034, 0x034);
-CHECK_OFFSET(cHUDRadar, mVtbl, 0x038);
 CHECK_SIZE(cHUDRadar, 0x3C);
+__asm__("_vt$9cHUDRadar = cHUDRadar_vtbl");   // g++'s name for the retail vtable
 
 #endif /* FE_HUDRADAR_H */
