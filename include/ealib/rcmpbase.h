@@ -1,5 +1,6 @@
 #ifndef EALIB_RCMPBASE_H
 #define EALIB_RCMPBASE_H
+#pragma interface
 
 // EA's RCMP video-decoder framework (namespace RCMP), the common classes: RCMP::RCMP_SYSTEM (the allocator the library
 // calls), RCMP::CHUNK (one block of compressed input), RCMP::CODEC_IDATA (how a codec gets its input), RCMP::STREAMER
@@ -11,10 +12,12 @@
 // Names: retail keeps the type_info names Q24RCMP11RCMP_SYSTEM, Q24RCMP7DECODER and Q24RCMP5CODEC and the linkonce
 // sections GetCodecIData__Q24RCMP7DECODER, HasCodec__Q24RCMP7DECODER, _vt$Q24RCMP7DECODER etc.; On Tour's DWARF has
 // every class below with the same member order (and its PSP strings name "RCMP::FRAME", "RCMP::RCMP_SYSTEM"). The
-// namespace is flattened the way the project names these functions (RCMP_DECODER_GetFrame -> RCMP_DECODER).
+// namespace is flattened the way the project names these functions (RCMP_DECODER_GetFrame -> RCMP_DECODER), except
+// for RCMP::CODEC, a real class in namespace RCMP (g++ names its vtable _vt$Q24RCMP5CODEC, as retail's type_info is
+// named); the typedef RCMP_CODEC keeps the flat spelling.
 //
-// FLAT layouts, like main/game.h. g++ 2.95 puts a class's vptr after the data of the class that first declares
-// virtuals: RCMP_SYSTEM +0xC, DECODER +0x18, CODEC +0x0 (no data). Evidence tags:
+// FLAT layouts, like main/game.h, except RCMP::CODEC. g++ 2.95 puts a class's vptr after the data of the class that
+// first declares virtuals: RCMP_SYSTEM +0xC, DECODER +0x18, CODEC +0x0 (no data). Evidence tags:
 //   [R] retail constructors / destructors and allocation sizes;
 //   [O] SSX On Tour's DWARF (member names and order);
 //   [U] how retail code uses the field.
@@ -23,6 +26,7 @@
 
 struct RCMP_DECODER;
 struct RCMP_CHUNK;
+struct RCMP_FRAME;
 struct SHAPE;
 
 // RCMP::RCMP_SYSTEM (0x10 [O]; [R] RCMP_RCMP_SYSTEM_RCMP_SYSTEM clears +0x0 / +0x4 and stores the vtable RCMP_RCMP_SYSTEM_vtbl at
@@ -40,6 +44,9 @@ struct RCMP_RCMP_SYSTEM {
     void** mVtbl;                       // 0xC [R] ctor RCMP_RCMP_SYSTEM_vtbl (_vt$Q24RCMP11RCMP_SYSTEM: slot 1 the destructor
                                         //     _$_Q24RCMP11RCMP_SYSTEM); __sti__rcmpbase_cpp restores it at exit (D_0050943C)
 };
+
+extern RCMP_RCMP_SYSTEM RCMP_rcmp_sys;
+extern char str_empty_m[];              // "": the tag of RCMP's untagged allocations
 
 // RCMP::CHUNK (0xC [O]; [R] RCMP_CHUNK_CHUNK__FPv clears all three; RCMP_AV_PLAYER_getVideoChunk allocates 12 bytes and fills them).
 struct RCMP_CHUNK {
@@ -71,12 +78,42 @@ struct RCMP_CODEC_IDATA {
                                         //     allocates that many frames (reads DECODER + 0x10)
 };
 
-// RCMP::CODEC (0x4 [O]: no data, only a vptr; abstract). Vtable _vt$Q24RCMP5CODEC = RCMP_CODEC_vtbl: slot 1 the destructor
-// _$_Q24RCMP5CODEC (0x42E278), slots 2-6 pure virtual (func_00411530) = Init, GetFrame, GetCurrentFrameNumber,
-// GetFrameRate, ReleaseFrame ([O] method order; the DECODER forwarders call slots 2 / 3 / 4 / 5 / 6 for them).
-struct RCMP_CODEC {
-    void** mVtbl;                       // 0x0 [R] derived destructors end with RCMP_CODEC_vtbl
+namespace RCMP {
+
+// [O] DETECTED_USABILITY_ENUM: a codec's verdict on a stream (its Init, passed on by DECODER::ChooseCodec).
+enum DETECTED_USABILITY_ENUM {
+    NOT_USEABLE = 0,
+    USABILITY_UNSURE = 1,
+    USEABLE = 2
 };
+
+// RCMP::CODEC (0x4 [O]: no data, only a vptr; abstract). Vtable _vt$Q24RCMP5CODEC = RCMP_CODEC_vtbl: slot 1 the
+// destructor, slots 2-6 pure virtual (func_00411530): Init, GetFrame, GetCurrentFrameNumber, GetFrameRate,
+// ReleaseFrame ([O] method order and types; the DECODER forwarders call slots 2 / 3 / 4 / 5 / 6 for them).
+// The destructor is inline: [R] ~PS2_SONY_CODEC_INTERNAL ends by storing RCMP_CODEC_vtbl itself; retail's out-of-line
+// copy RCMP_CODEC__CODEC (0x42E278) stays a C function in seg/seg_32F020.c, with the class allocators' copies.
+struct CODEC {
+    // [O] class allocators; [R] RCMP_createSonyCodec allocates through RCMP_rcmp_sys with the empty tag, the
+    // destructors free through RCMP_rcmp_sys.FreeMemFunc.
+    static void* operator new(unsigned int size)
+    {
+        return RCMP_rcmp_sys.AllocMemFunc(str_empty_m, size, 0, 0, RCMP_rcmp_sys.m_DefaultMemDir);
+    }
+    static void operator delete(void* p) { RCMP_rcmp_sys.FreeMemFunc(p); }
+
+    CODEC() {}
+    virtual ~CODEC() {}                                                            // slot 1
+    virtual DETECTED_USABILITY_ENUM Init(RCMP_DECODER* decoder, RCMP_CHUNK* firstChunk) = 0; // slot 2
+    virtual RCMP_FRAME* GetFrame(unsigned int goalFrame) = 0;                      // slot 3
+    virtual unsigned int GetCurrentFrameNumber() = 0;                              // slot 4
+    virtual float GetFrameRate() = 0;                                              // slot 5
+    virtual void ReleaseFrame(RCMP_FRAME* frame) = 0;                              // slot 6
+};
+
+} // namespace RCMP
+
+typedef RCMP::CODEC RCMP_CODEC;
+__asm__("_vt$Q24RCMP5CODEC = RCMP_CODEC_vtbl");
 
 // RCMP::FRAME, the base of a decoded picture (PS2: 0x8, no vptr; On Tour's 0xC adds one at +0x8). The PS2 Sony
 // codec's frames (ealib/ps2sonycodec.h) add a list node at +0x8.
@@ -96,17 +133,20 @@ struct RCMP_DECODER {
     RCMP_CODEC_IDATA m_IData;           // 0x04 [O]; [R] ctor constructs then copies its argument (0x10 bytes); [U]
                                         //     GetFrame / GetChunk read +0x4 / +0x8, ReleaseChunk +0x4 / +0xC,
                                         //     PS2_SONY_CODEC_INTERNAL_Init reads + 0x10 (m_MaxFramesOutstanding)
-    RCMP_CODEC* m_codec;                // 0x14 [O]; [R] ctor 0; [U] ChooseCodec stores it, FreeChosenCodec deletes it
-                                        //     (slot 1, flags 3); GetFrame / GetCurrentFrameNumber / GetFrameRate /
-                                        //     ReleaseFrame call its slots 3 / 4 / 5 / 6; RCMP_AV_PLAYER_getVideoChunk tests it
+    RCMP_CODEC* m_codec;                // 0x14 [O]; [R] ctor 0; [U] ChooseCodec stores it, FreeChosenCodec deletes it;
+                                        //     GetFrame / GetCurrentFrameNumber / GetFrameRate / ReleaseFrame forward
+                                        //     to it; RCMP_AV_PLAYER_getVideoChunk tests it
     void** mVtbl;                       // 0x18 [R] ctor and dtor RCMP_DECODER_vtbl; RCMP_AV_PLAYER__AV_PLAYER deletes the decoder through
                                         //     slot 1
 
     // Methods bound to their retail symbols by asm labels.
+    RCMP::DETECTED_USABILITY_ENUM ChooseCodec(RCMP_CODEC* codec, RCMP_CHUNK* firstChunk)
+        __asm__("RCMP_DECODER_ChooseCodec");
     void FreeChosenCodec() __asm__("RCMP_DECODER_FreeChosenCodec");
     int GetCurrentFrameNumber() __asm__("RCMP_DECODER_GetCurrentFrameNumber");
     float GetFrameRate() __asm__("RCMP_DECODER_GetFrameRate");
-    void ReleaseFrame(int frame) __asm__("RCMP_DECODER_ReleaseFrame");
+    RCMP_FRAME* GetFrame(unsigned int goalFrame) __asm__("RCMP_DECODER_GetFrame");  // [O] FRAME* GetFrame(GoalFrame)
+    void ReleaseFrame(RCMP_FRAME* frame) __asm__("RCMP_DECODER_ReleaseFrame");      // [O] ReleaseFrame(FRAME* Frame)
     RCMP_CHUNK* GetChunk() __asm__("RCMP_DECODER_GetChunk");                // [O] CHUNK* GetChunk()
     void ReleaseChunk(RCMP_CHUNK* chunk) __asm__("RCMP_DECODER_ReleaseChunk"); // [O] ReleaseChunk(CHUNK* Data)
     RCMP_DECODER* DECODER(RCMP_CODEC_IDATA* idata) __asm__("RCMP_DECODER_DECODER");
@@ -132,7 +172,6 @@ CHECK_OFFSET(RCMP_CODEC_IDATA, m_ReleaseDataFunc, 0x8);
 CHECK_OFFSET(RCMP_CODEC_IDATA, m_MaxFramesOutstanding, 0xC);
 CHECK_SIZE(RCMP_CODEC_IDATA, 0x10);
 
-CHECK_OFFSET(RCMP_CODEC, mVtbl, 0x0);
 CHECK_SIZE(RCMP_CODEC, 0x4);
 
 CHECK_OFFSET(RCMP_FRAME, m_FrameType, 0x0);

@@ -2156,7 +2156,6 @@ struct sMemAllocFuncs {
     void* (*free)(void*);   // 0x4
     int field_0x8;          // 0x8
 };
-extern RCMP_RCMP_SYSTEM RCMP_rcmp_sys;
 
 /**
  * Installs the movie memory callbacks in RCMP_rcmp_sys: allocate cMoviePlayer_SSXAllocMemFunc, free cMoviePlayer_SSXFreeMemFunc, memory type 0x400.

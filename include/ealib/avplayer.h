@@ -111,7 +111,8 @@ struct RCMP_AV_PLAYER {
     char pad68[0x70 - 0x68];
     RCMP_AV_SUBTITLE_ARRAY* mSubtitles; // 0x70 [R] ctor 0; [U] RCMP_AV_PLAYER_GetSubtitle searches it
                                     //      (RCMP_AV_SUBTITLE_ARRAY_FindSubtitle)
-    int mCurrFrame;                 // 0x74 [R] ctor 0; [U] RCMP_AV_PLAYER_GetFirstFrame / RCMP_AV_PLAYER_GetFrame = RCMP_DECODER_GetFrame()
+    RCMP_FRAME* mCurrFrame;         // 0x74 [R] ctor 0; [U] RCMP_AV_PLAYER_GetFirstFrame / RCMP_AV_PLAYER_GetFrame = the
+                                    //      decoder's GetFrame()
 
     // Methods bound to their retail symbols by asm labels.
     RCMP_AV_PLAYER* AV_PLAYER1(char* videoSource, int videoBufferSize, char* audioSource, int audioBufferSize,
@@ -127,8 +128,8 @@ struct RCMP_AV_PLAYER {
               int audioBufferSize, int sourceType, int noAudio)
         __asm__("RCMP_AV_PLAYER_Init");
     void SetSubtitle(RCMP_AV_SUBTITLE_ARRAY* table) __asm__("RCMP_AV_PLAYER_SetSubtitle");
-    int GetFirstFrame(int framesToBuffer, int timeOffsetMs) __asm__("RCMP_AV_PLAYER_GetFirstFrame");
-    int GetFrame(float position) __asm__("RCMP_AV_PLAYER_GetFrame");
+    RCMP_FRAME* GetFirstFrame(int framesToBuffer, int timeOffsetMs) __asm__("RCMP_AV_PLAYER_GetFirstFrame");
+    RCMP_FRAME* GetFrame(float position) __asm__("RCMP_AV_PLAYER_GetFrame");
     RCMP_AV_SUBTITLE* GetSubtitle() __asm__("RCMP_AV_PLAYER_GetSubtitle");
     bool IsTimeForDecode() __asm__("RCMP_AV_PLAYER_IsTimeForDecode");
     int IsAudioFinished() __asm__("RCMP_AV_PLAYER_IsAudioFinished");

@@ -1,5 +1,6 @@
 #ifndef EALIB_PS2SONYCODEC_H
 #define EALIB_PS2SONYCODEC_H
+#pragma interface
 
 // PS2_SONY_CODEC_INTERNAL: RCMP's PS2 MPEG codec (an RCMP::CODEC over Sony's libmpeg: sceMpegInit / sceMpegCreate /
 // sceMpegGetPicture, with an mpeg2decode header parser), and its decoded frames. Created by RCMP_createSonyCodec (0x80 bytes
@@ -18,11 +19,14 @@
 // PspSonyFrame (an RCMP::FRAME, an RCON::DLNode at +0x8, mReferenceCount at +0x10); retail gives the class no name, so
 // PS2_SONY_FRAME below is ours (PS2_SONY_FRAME_PS2_SONY_FRAME / PS2_SONY_FRAME__PS2_SONY_FRAME are its ctor / dtor).
 //
-// Vtable PS2_SONY_CODEC_INTERNAL_vtbl (_vt$23PS2_SONY_CODEC_INTERNAL): slot 1 PS2_SONY_CODEC_INTERNAL__PS2_SONY_CODEC_INTERNAL, 2 _Init,
-// 3 _GetFrame, 4 _GetCurrentFrameNumber__FPv, 5 _GetFrameRate, 6 _ReleaseFrame (RCMP::CODEC's virtual order).
+// Vtable PS2_SONY_CODEC_INTERNAL_vtbl (_vt$23PS2_SONY_CODEC_INTERNAL): slot 1 the destructor
+// _$_23PS2_SONY_CODEC_INTERNAL, 2 _Init, 3 _GetFrame, 4 _GetCurrentFrameNumber__FPv, 5 _GetFrameRate, 6 _ReleaseFrame
+// (RCMP::CODEC's virtual order). PS2_SONY_CODEC_INTERNAL is a real class derived from RCMP::CODEC (ealib/rcmpbase.h;
+// `#pragma interface`: no unit emits its vtable or type_info, the equate below binds g++'s name to the retail table).
 //
-// FLAT layouts. Evidence tags: [R] constructors PS2_SONY_CODEC_INTERNAL_PS2_SONY_CODEC_INTERNAL / PS2_SONY_FRAME_PS2_SONY_FRAME and the
-// allocation sizes (0x80 in RCMP_createSonyCodec, 20 in PS2_SONY_CODEC_INTERNAL_Init); [O] On Tour's DWARF; [U] retail use.
+// The frame and list structs are FLAT. Evidence tags: [R] constructors
+// PS2_SONY_CODEC_INTERNAL_PS2_SONY_CODEC_INTERNAL / PS2_SONY_FRAME_PS2_SONY_FRAME and the allocation sizes (0x80 in
+// RCMP_createSonyCodec, 20 in PS2_SONY_CODEC_INTERNAL_Init); [O] On Tour's DWARF; [U] retail use.
 
 #include "layout.h"
 #include "ealib/rcmpbase.h"
@@ -83,10 +87,8 @@ struct PS2_SONY_FRAME : RCMP_FRAME, RCON_DLNode {
 struct RCMP_CHUNK;
 struct RCMP_DECODER;
 
-struct PS2_SONY_CODEC_INTERNAL {
-    // --- RCMP::CODEC
-    void** mVtbl;                       // 0x00 [R] ctor PS2_SONY_CODEC_INTERNAL_vtbl; the dtor ends with RCMP::CODEC's RCMP_CODEC_vtbl
-    // --- PS2_SONY_CODEC_INTERNAL
+struct PS2_SONY_CODEC_INTERNAL : RCMP::CODEC {
+    //   vptr 0x00 (RCMP::CODEC) [R] ctor PS2_SONY_CODEC_INTERNAL_vtbl; the dtor ends with RCMP::CODEC's RCMP_CODEC_vtbl
     int unk_04;                         // 0x04 [U] Init sets 1; no other access seen
     int mWidth;                         // 0x08 [O] (PspSonyCodec); [U] Init: macroblock columns * 16; DecodeFrame /
                                         //      frame sizes use it
@@ -109,15 +111,21 @@ struct PS2_SONY_CODEC_INTERNAL {
     char* mpChunkBufferUncached;        // 0x7C [U] Init: mpChunkBuffer | 0x30000000 (uncached alias); PS2_SONY_CODEC_INTERNAL_feedChunk copies
                                         //      each chunk there and hands it to sceMpegAddBs
 
-    // Methods bound to their retail symbols by asm labels.
-    void* DecodeFrame() __asm__("PS2_SONY_CODEC_INTERNAL_DecodeFrame");
-    void* GetFrame(unsigned int limit) __asm__("PS2_SONY_CODEC_INTERNAL_GetFrame");
-    int Init(RCMP_DECODER* script, RCMP_CHUNK* firstChunk) __asm__("PS2_SONY_CODEC_INTERNAL_Init");
-    void ReleaseFrame(PS2_SONY_FRAME* item) __asm__("PS2_SONY_CODEC_INTERNAL_ReleaseFrame");
-    int GetCurrentFrameNumber() __asm__("PS2_SONY_CODEC_INTERNAL_GetCurrentFrameNumber__FPv");
+    // Methods bound to their retail symbols by asm labels; the virtuals in slot order, with RCMP::CODEC's types.
+    PS2_SONY_CODEC_INTERNAL() __asm__("PS2_SONY_CODEC_INTERNAL_PS2_SONY_CODEC_INTERNAL");
+    virtual ~PS2_SONY_CODEC_INTERNAL();                                                  // slot 1
+    virtual RCMP::DETECTED_USABILITY_ENUM Init(RCMP_DECODER* decoder, RCMP_CHUNK* firstChunk)
+        __asm__("PS2_SONY_CODEC_INTERNAL_Init");                                         // slot 2
+    virtual RCMP_FRAME* GetFrame(unsigned int goalFrame) __asm__("PS2_SONY_CODEC_INTERNAL_GetFrame"); // slot 3
+    virtual unsigned int GetCurrentFrameNumber()
+        __asm__("PS2_SONY_CODEC_INTERNAL_GetCurrentFrameNumber__FPv");                   // slot 4
+    virtual float GetFrameRate() __asm__("PS2_SONY_CODEC_INTERNAL_GetFrameRate");        // slot 5
+    virtual void ReleaseFrame(RCMP_FRAME* frame) __asm__("PS2_SONY_CODEC_INTERNAL_ReleaseFrame"); // slot 6
+    PS2_SONY_FRAME* DecodeFrame() __asm__("PS2_SONY_CODEC_INTERNAL_DecodeFrame");     // [O] PspSonyFrame* DecodeFrame()
     void feedChunk(void* consumer, void* callbackArg) __asm__("PS2_SONY_CODEC_INTERNAL_feedChunk");
     PS2_SONY_FRAME* takeFreeFrame() __asm__("PS2_SONY_CODEC_INTERNAL_takeFreeFrame");
 };
+__asm__("_vt$23PS2_SONY_CODEC_INTERNAL = PS2_SONY_CODEC_INTERNAL_vtbl");
 
 // The MPEG-2 video constants the unit's mpeg2decode header parser tests: start codes, extension ids, scalable modes,
 // picture coding types and picture structures. Names as in the MSSG reference decoder's mpeg2dec.h (not in refs/);
@@ -220,7 +228,6 @@ CHECK_OFFSET(RCON_DLList, HeadNode, 0x0);
 CHECK_SIZE(RCON_DLList, 0x8);
 
 
-CHECK_OFFSET(PS2_SONY_CODEC_INTERNAL, mVtbl, 0x00);
 CHECK_OFFSET(PS2_SONY_CODEC_INTERNAL, unk_04, 0x04);
 CHECK_OFFSET(PS2_SONY_CODEC_INTERNAL, mWidth, 0x08);
 CHECK_OFFSET(PS2_SONY_CODEC_INTERNAL, mHeight, 0x0C);

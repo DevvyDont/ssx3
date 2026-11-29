@@ -8,8 +8,6 @@
 #include "ealib/snd.h"
 #include "ealib/ps2sonycodec.h"
 
-extern RCMP_RCMP_SYSTEM RCMP_rcmp_sys;
-
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_AV_PLAYER);
 #ifdef SKIP_ASM
@@ -384,7 +382,6 @@ extern "C" int RCMP_AV_AUDIO_StartSound(RCMP_AV_AUDIO* self);
 extern "C" void STREAM_setpriority(int h, int a, int b);
 extern "C" int STREAM_queuemem(int handle, char* data, int size, int endChunkId);
 extern "C" void ASYNCFILE_release(int h, char** data, int* size);
-extern "C" int RCMP_DECODER_GetFrame(void* p, int a1);
 extern "C" unsigned int TIMER_gettick();
 extern "C" unsigned int TIMER_getfrequency();
 extern "C" void RCMP_AV_MS_TIMER_Update(RCMP_AV_MS_TIMER* timer);
@@ -409,8 +406,9 @@ static inline bool wsCanAlloc_AE450(RCMP_RCMP_SYSTEM* a)
  * stream opened.
  *
  * It builds the CODEC_IDATA (RCMP_CODEC_IDATA_CODEC_IDATA1: streamer = &+0x60, which holds the player, get-data RCMP_avGetDataCallback, release
- * RCMP_avReleaseDataCallback) and constructs the 0x1C-byte DECODER (RCMP_DECODER_DECODER) at +0x64, then gets frame 0 with RCMP_DECODER_GetFrame
- * into +0x74. It allocates the 0x18-byte millisecond timer (+0x5C, rate 0x1000), stores the start time in ms (+0x4C)
+ * RCMP_avReleaseDataCallback) and constructs the 0x1C-byte DECODER (RCMP_DECODER_DECODER) at +0x64, then gets
+ * frame 0 with RCMP_DECODER::GetFrame into +0x74. It allocates the 0x18-byte millisecond timer (+0x5C, rate 0x1000),
+ * stores the start time in ms (+0x4C)
  * and the offset (+0x40), clears +0x50 and +0x58, starts the audio (RCMP_AV_AUDIO_StartSound) and sets normal speed (RCMP_AV_PLAYER_SetSpeed
  * with 0x1000).
  *
@@ -421,7 +419,7 @@ static inline bool wsCanAlloc_AE450(RCMP_RCMP_SYSTEM* a)
  * @return the first decoded frame (+0x74)
  */
 // PORT: 64-bit long tick counter
-int RCMP_AV_PLAYER::GetFirstFrame(int framesToBuffer, int timeOffsetMs)
+RCMP_FRAME* RCMP_AV_PLAYER::GetFirstFrame(int framesToBuffer, int timeOffsetMs)
 {
     STREAM_setpriority(mAudioStream, 151, 51);
     STREAM_setpriority(mVideoStream, 151, 51);
@@ -455,7 +453,7 @@ int RCMP_AV_PLAYER::GetFirstFrame(int framesToBuffer, int timeOffsetMs)
         mpDecoder =
             ((RCMP_DECODER*)wsAlloc_AE450(&RCMP_rcmp_sys, sizeof(RCMP_DECODER)))->DECODER(&idata);
     }
-    mCurrFrame = RCMP_DECODER_GetFrame(mpDecoder, 0);
+    mCurrFrame = mpDecoder->GetFrame(0);
     RCMP_AV_MS_TIMER* msTimer = (RCMP_AV_MS_TIMER*)wsAlloc_AE450(&RCMP_rcmp_sys, sizeof(RCMP_AV_MS_TIMER));
     msTimer->m_AccTime = 0;
     msTimer->m_OldTime = TIMER_gettick();
@@ -479,22 +477,20 @@ int RCMP_AV_PLAYER::GetFirstFrame(int framesToBuffer, int timeOffsetMs)
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_GetFrame);
 #ifdef SKIP_ASM
 extern "C" int fptoui(float f);
-extern "C" int RCMP_DECODER_GetFrame(void* p, int a1);
-extern "C" int RCMP_DECODER_GetCurrentFrameNumber(RCMP_DECODER* self);
 
 /**
  * Decodes up to a goal frame and returns the movie player's current frame.
  *
- * Stores the goal at +0x48, asks the decoder (+0x64) for that frame with RCMP_DECODER_GetFrame (goal converted by
- * fptoui) into +0x74, and stores the decoder's current frame number (RCMP_DECODER_GetCurrentFrameNumber) at +0x44.
+ * Stores the goal at +0x48, asks the decoder (+0x64) for that frame with RCMP_DECODER::GetFrame (goal converted by
+ * fptoui) into +0x74, and stores the decoder's current frame number (RCMP_DECODER::GetCurrentFrameNumber) at +0x44.
  *
  * @param position  the goal frame number
  * @return the frame object (+0x74), or 0
  */
-int RCMP_AV_PLAYER::GetFrame(float position)
+RCMP_FRAME* RCMP_AV_PLAYER::GetFrame(float position)
 {
     mGoalFrame = position;
-    mCurrFrame = RCMP_DECODER_GetFrame(mpDecoder, fptoui(position));
+    mCurrFrame = mpDecoder->GetFrame(fptoui(position));
     mCurrentFrameNumber = mpDecoder->GetCurrentFrameNumber();
     return mCurrFrame;
 }
@@ -530,13 +526,12 @@ INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_IsTimeForDecode);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" unsigned int RCMP_AV_PLAYER_SyncedAudioTime(RCMP_AV_PLAYER* self);
-extern "C" float RCMP_DECODER_GetFrameRate(RCMP_DECODER*);
 
 /**
  * Tells whether the movie player is due to decode its next frame.
  *
  * Computes the goal frame as (RCMP_AV_PLAYER_SyncedAudioTime's synced time + the offset at +0x40) * 0.001 * the decoder's frame rate
- * (RCMP_DECODER_GetFrameRate), stores it at +0x48, and compares it with the current frame number (+0x44) plus 1.
+ * (RCMP_DECODER::GetFrameRate), stores it at +0x48, and compares it with the current frame number (+0x44) plus 1.
  *
  * @return true when the goal frame has reached the next frame
  */
@@ -739,10 +734,7 @@ extern "C" unsigned char* STREAM_get(int handle);
 extern "C" void SYNCTASK_run(int a);
 extern "C" bool RCMP_isMpegChunkTag(int v);
 void* RCMP_CHUNK_CHUNK(void* self);
-extern "C" void* RCMP_createSonyCodec();
-// PORT: RCMP_DECODER_ChooseCodec returns its vcall's int result; the unit defines it void.
-extern "C" int RCMP_DECODER_ChooseCodec_i(void* self, void* obj, void* item) __asm__("RCMP_DECODER_ChooseCodec");
-extern "C" void RCMP_DECODER_FreeChosenCodec(RCMP_DECODER* self);
+extern "C" PS2_SONY_CODEC_INTERNAL* RCMP_createSonyCodec();
 extern "C" void* STREAM_release(int handle, void* chunk);
 extern "C" int STREAM_isendofstream(int handle);
 
@@ -764,8 +756,9 @@ extern "C" void RCMP_AV_PLAYER_getVideoChunk_impl(RCMP_AV_PLAYER* self, RCMP_DEC
  * allocates a 12-byte CHUNK (RCMP_CHUNK_CHUNK) holding the block, its data after the 8-byte header and the little-endian
  * size at +4.
  *
- * If the decoder has no codec yet it creates one (RCMP_createSonyCodec) and chooses it with RCMP_DECODER_ChooseCodec, freeing it with
- * RCMP_DECODER_FreeChosenCodec unless that returns 2. Quirks: the kind-2 branch (data without header) is unreachable, and the tag
+ * If the decoder has no codec yet it creates one (RCMP_createSonyCodec) and chooses it with
+ * RCMP_DECODER::ChooseCodec, freeing it with RCMP_DECODER::FreeChosenCodec unless the codec reports the stream
+ * usable (RCMP::USEABLE). Quirks: the kind-2 branch (data without header) is unreachable, and the tag
  * copied into a local name buffer is never used.
  *
  * @param decoder  the RCMP DECODER asking for data
@@ -801,7 +794,7 @@ void RCMP_AV_PLAYER::getVideoChunk(RCMP_DECODER* decoder, RCMP_CHUNK** out)
                     return;
                 if (kind != 3)
                     return;
-                if (RCMP_DECODER_ChooseCodec_i(decoder, RCMP_createSonyCodec(), newChunk) != 2)
+                if (decoder->ChooseCodec(RCMP_createSonyCodec(), newChunk) != RCMP::USEABLE)
                     decoder->FreeChosenCodec();
                 return;
             }
@@ -1775,30 +1768,21 @@ extern "C" void RCMP_DECODER__DECODER(RCMP_DECODER* self, int flags)
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_DECODER_ChooseCodec);
 #ifdef SKIP_ASM
-class RCMP_DECODER_ChooseCodec_cObj {
-public:
-    // vptr at 0x0; slot N at vtable offset N*8; RCMP::CODEC's virtuals ([O] names, rcmpbase.h)
-    virtual ~RCMP_DECODER_ChooseCodec_cObj();
-    virtual int Init(void* decoder, int firstChunk);
-    virtual void GetFrame();
-    virtual int GetCurrentFrameNumber();
-    virtual float GetFrameRate();
-};
-
 /**
  * Makes a codec the DECODER's codec and initialises it with the first chunk.
  *
- * Stores the codec (+0x14) and chunk (+0x0) and calls the codec's slot 2 with (decoder, chunk); the result passes
- * through in $v0 although the declaration is void. RCMP_AV_PLAYER_getVideoChunk calls it and frees the codec unless the result is 2.
+ * Stores the codec (m_codec) and chunk (m_FirstChunk) and returns the codec's Init(this, chunk).
+ * RCMP_AV_PLAYER_getVideoChunk calls it and frees the codec unless the verdict is RCMP::USEABLE.
  *
- * @param obj  the codec
+ * @param codec  the codec
  * @param firstChunk  the first CHUNK
+ * @return the codec's verdict on the stream
  */
-extern "C" void RCMP_DECODER_ChooseCodec(RCMP_DECODER* self, RCMP_DECODER_ChooseCodec_cObj* obj, int firstChunk)
+RCMP::DETECTED_USABILITY_ENUM RCMP_DECODER::ChooseCodec(RCMP_CODEC* codec, RCMP_CHUNK* firstChunk)
 {
-    self->m_codec = (RCMP_CODEC*)obj;
-    *(int*)self = firstChunk;
-    obj->Init(self, firstChunk);
+    m_codec = codec;
+    m_FirstChunk = firstChunk;
+    return codec->Init(this, firstChunk);
 }
 #endif
 
@@ -1809,14 +1793,13 @@ INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_DECODER_FreeChosenCodec);
 /**
  * Deletes the DECODER's codec, if any.
  *
- * Calls the codec's slot-1 destructor with flags 3 and clears +0x14. Called by RCMP_DECODER__DECODER and RCMP_AV_PLAYER_getVideoChunk.
+ * Deletes the codec (its virtual destructor) and clears m_codec. Called by RCMP_DECODER__DECODER and
+ * RCMP_AV_PLAYER_getVideoChunk.
  */
 void RCMP_DECODER::FreeChosenCodec()
 {
-    void* obj = m_codec;
-    if (obj != 0) {
-        sVEntry<void(void*, int)>* vt = *(sVEntry<void(void*, int)>**)obj;
-        vt[1].fn(vthis(obj, vt[1]), 3);
+    if (m_codec != 0) {
+        delete m_codec;
         m_codec = 0;
     }
 }
@@ -1828,17 +1811,18 @@ INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_DECODER_GetCurrentFrameNumber);
 /**
  * Returns the DECODER's current frame number.
  *
- * Calls the codec's slot 4 (PS2_SONY_CODEC_INTERNAL_GetCurrentFrameNumber for the Sony codec). Called by RCMP_AV_PLAYER_GetFrame.
+ * Asks the codec (PS2_SONY_CODEC_INTERNAL::GetCurrentFrameNumber for the Sony codec). Called by
+ * RCMP_AV_PLAYER_GetFrame.
  *
  * @return the frame number, or 0 without a codec
  */
 int RCMP_DECODER::GetCurrentFrameNumber()
 {
-    RCMP_DECODER_ChooseCodec_cObj* obj = (RCMP_DECODER_ChooseCodec_cObj*)m_codec;
-    if (obj == 0) {
+    RCMP_CODEC* codec = m_codec;
+    if (codec == 0) {
         return 0;
     }
-    return obj->GetCurrentFrameNumber();
+    return codec->GetCurrentFrameNumber();
 }
 #endif
 
@@ -1848,61 +1832,43 @@ INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_DECODER_GetFrameRate);
 /**
  * Returns the DECODER's frame rate.
  *
- * Calls the codec's slot 5 (PS2_SONY_CODEC_INTERNAL_GetFrameRate for the Sony codec). Called by RCMP_AV_PLAYER_IsTimeForDecode.
+ * Asks the codec (PS2_SONY_CODEC_INTERNAL::GetFrameRate for the Sony codec). Called by RCMP_AV_PLAYER_IsTimeForDecode.
  *
  * @return frames per second, or 0.0f without a codec
  */
 float RCMP_DECODER::GetFrameRate()
 {
-    RCMP_DECODER_ChooseCodec_cObj* obj = (RCMP_DECODER_ChooseCodec_cObj*)m_codec;
-    if (obj == 0) {
+    RCMP_CODEC* codec = m_codec;
+    if (codec == 0) {
         return 0.0f;
     }
-    return obj->GetFrameRate();
+    return codec->GetFrameRate();
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_DECODER_GetFrame);
 #ifdef SKIP_ASM
-class RCMP_DECODER_GetFrame_cVirt {
-public:
-    // vptr at 0x0; slot N at vtable offset N*8; RCMP::CODEC's virtuals ([O] names, rcmpbase.h)
-    virtual ~RCMP_DECODER_GetFrame_cVirt();
-    virtual void Init();
-    virtual int GetFrame(int);
-};
-
-struct RCMP_DECODER_GetFrame_sObj {
-    int loaded;                                    // 0x0
-    void* arg;                                     // 0x4
-    void (*load)(RCMP_DECODER_GetFrame_sObj*, void*, RCMP_DECODER_GetFrame_sObj*); // 0x8
-    char pad_0xC[0x8];
-    RCMP_DECODER_GetFrame_cVirt* obj;                      // 0x14
-};
-
 /**
  * Returns the decoder's frame for a goal frame number, fetching the first chunk if needed.
  *
- * Without a codec and a first chunk it calls the get-data function (+0x8) as (decoder, streamer, &first chunk), which
- * for the movie player also chooses the codec (RCMP_AV_PLAYER_getVideoChunk). Then it asks the codec's slot 3 for the frame. Called by
- * RCMP_AV_PLAYER_GetFirstFrame and RCMP_AV_PLAYER_GetFrame.
+ * Without a codec and a first chunk it calls the get-data function (m_IData.m_GetDataFunc) as (decoder, streamer,
+ * &m_FirstChunk), which for the movie player also chooses the codec (RCMP_AV_PLAYER_getVideoChunk). Then it asks the
+ * codec for the frame. Called by RCMP_AV_PLAYER_GetFirstFrame and RCMP_AV_PLAYER_GetFrame.
  *
- * @param decoder  the DECODER
  * @param goalFrame  the goal frame number
  * @return the frame, or 0 without a codec
  */
-extern "C" int RCMP_DECODER_GetFrame(void* decoder, int goalFrame)
+RCMP_FRAME* RCMP_DECODER::GetFrame(unsigned int goalFrame)
 {
-    RCMP_DECODER_GetFrame_sObj* self = (RCMP_DECODER_GetFrame_sObj*)decoder;
-    if (self->obj == 0) {
-        if (self->loaded == 0) {
-            self->load(self, self->arg, self);
+    if (m_codec == 0) {
+        if (m_FirstChunk == 0) {
+            m_IData.m_GetDataFunc(this, m_IData.m_Streamer, &m_FirstChunk);
         }
     }
-    int frame;
-    if (self->obj != 0) {
-        frame = self->obj->GetFrame(goalFrame);
+    RCMP_FRAME* frame;
+    if (m_codec != 0) {
+        frame = m_codec->GetFrame(goalFrame);
     } else {
         frame = 0;
     }
@@ -1913,28 +1879,18 @@ extern "C" int RCMP_DECODER_GetFrame(void* decoder, int goalFrame)
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_DECODER_ReleaseFrame);
 #ifdef SKIP_ASM
-class RCMP_DECODER_ReleaseFrame_cObj {
-public:
-    // vptr at 0x0; slot N at vtable offset N*8; RCMP::CODEC's virtuals ([O] names, rcmpbase.h)
-    virtual ~RCMP_DECODER_ReleaseFrame_cObj();
-    virtual void Init();
-    virtual void GetFrame();
-    virtual void GetCurrentFrameNumber();
-    virtual void GetFrameRate();
-    virtual void ReleaseFrame(int frame);
-};
-
 /**
  * Gives a frame back to the decoder's codec.
  *
- * Calls the codec's slot 6 without checking that a codec exists. The game's movie code (cMoviePlayer_purge, SSX_VD_PS2_SINGLE_BUFFERD__SSX_VD_PS2_SINGLE_BUFFERD,
+ * Calls the codec's ReleaseFrame without checking that a codec exists. The game's movie code (cMoviePlayer_purge,
+ * SSX_VD_PS2_SINGLE_BUFFERD__SSX_VD_PS2_SINGLE_BUFFERD,
  * SSX_VD_PS2_SINGLE_BUFFERD_CompleteDraw) calls it on frames it got from RCMP_AV_PLAYER_GetFrame.
  *
  * @param frame  the frame
  */
-void RCMP_DECODER::ReleaseFrame(int frame)
+void RCMP_DECODER::ReleaseFrame(RCMP_FRAME* frame)
 {
-    ((RCMP_DECODER_ReleaseFrame_cObj*)m_codec)->ReleaseFrame(frame);
+    m_codec->ReleaseFrame(frame);
 }
 #endif
 
@@ -2167,7 +2123,7 @@ extern "C" void SHAPE_destroy(SHAPE* buf);
  * Destroys a video frame and its SHAPE.
  *
  * Frees the image (+0x4) with SHAPE_destroy, marks the list links (+0x8, +0xC) with 7 and frees the frame (RCMP_rcmp_sys.FreeMemFunc)
- * when flags bit 0 is set. Called by the Sony codec's destructor PS2_SONY_CODEC_INTERNAL__PS2_SONY_CODEC_INTERNAL.
+ * when flags bit 0 is set. Called by the Sony codec's destructor ~PS2_SONY_CODEC_INTERNAL.
  *
  * @param flags  bit 0 frees the frame itself
  */
@@ -2188,28 +2144,24 @@ extern "C" void PS2_SONY_FRAME__PS2_SONY_FRAME(PS2_SONY_FRAME* self, int flags)
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", PS2_SONY_CODEC_INTERNAL_PS2_SONY_CODEC_INTERNAL);
 #ifdef SKIP_ASM
-extern void* PS2_SONY_CODEC_INTERNAL_vtbl[];
-
-struct sWSNode2 {
-    sWSNode2* next;
-    sWSNode2* prev;
-};
-
-static inline void wsListInit(sWSNode2* h)
+// RCON::DLList's constructor as retail inlines it: the head node's links are first marked 3 (DLNode's constructor),
+// then pointed at the head itself, twice.
+static inline void wsListInit(RCON_DLList* list)
 {
-    h->next = (sWSNode2*)3;
-    h->prev = (sWSNode2*)3;
-    h->next = h;
-    h->prev = h;
-    h->next = h;
-    h->prev = h;
+    RCON_DLNode* h = &list->HeadNode;
+    h->Next = (RCON_DLNode*)3;
+    h->Prev = (RCON_DLNode*)3;
+    h->Next = h;
+    h->Prev = h;
+    h->Next = h;
+    h->Prev = h;
 }
 
 /**
  * Constructs the Sony MPEG codec object with empty frame lists.
  *
- * Installs the vtable PS2_SONY_CODEC_INTERNAL_vtbl, makes the used (+0x18) and free (+0x20) frame lists empty and clears the work area
- * (+0x2C) and chunk buffer (+0x78). RCMP_createSonyCodec allocates it.
+ * Makes the used (mUsedFrames) and free (mFreeFrames) frame lists empty and clears the work area (mpWorkBuffer) and
+ * the chunk buffer (mpChunkBuffer). RCMP_createSonyCodec creates it.
  *
  * The Sony codec object is 0x80 bytes: +0x0 vptr, +0x4 state, +0x8/+0xC coded width/height, +0x10 current frame number,
  * +0x14 chunks fed, +0x18 used frames, +0x20 free frames, +0x28 the DECODER, +0x2C MPEG work area, +0x30 the 0x48-byte
@@ -2217,22 +2169,19 @@ static inline void wsListInit(sWSNode2* h)
  *
  * @return self
  */
-extern "C" void* PS2_SONY_CODEC_INTERNAL_PS2_SONY_CODEC_INTERNAL(PS2_SONY_CODEC_INTERNAL* self)
+PS2_SONY_CODEC_INTERNAL::PS2_SONY_CODEC_INTERNAL()
 {
-    *(void***)self = PS2_SONY_CODEC_INTERNAL_vtbl;
-    wsListInit((sWSNode2*)(&self->mUsedFrames));
-    wsListInit((sWSNode2*)(&self->mFreeFrames));
-    self->mpWorkBuffer = 0;
-    self->mpChunkBuffer = 0;
-    return ((void*)self);
+    wsListInit(&mUsedFrames);
+    wsListInit(&mFreeFrames);
+    mpWorkBuffer = 0;
+    mpChunkBuffer = 0;
 }
 #endif
 
 //100%
-INCLUDE_ASM("ealib/seg_2AEDC0", PS2_SONY_CODEC_INTERNAL__PS2_SONY_CODEC_INTERNAL);
+INCLUDE_ASM("ealib/seg_2AEDC0", _$_23PS2_SONY_CODEC_INTERNAL);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern void* RCMP_CODEC_vtbl[];
 
 // RCON::DLList inlines, as retail has them: empty (the head points at itself), front, and the destroyed head (both
 // links 7).
@@ -2261,28 +2210,23 @@ static inline void wsUnlink_09A0(RCON_DLNode* n)
  * Destroys the Sony MPEG codec object: buffers, frames and lists.
  *
  * Frees the work area (mpWorkBuffer) and chunk buffer (mpChunkBuffer), unlinks and destroys every frame on the used
- * (mUsedFrames) and free (mFreeFrames) lists with PS2_SONY_FRAME__PS2_SONY_FRAME, marks the list heads with 7, ends with the base CODEC
- * vtable RCMP_CODEC_vtbl and frees the object when flags bit 0 is set. Slot 1 of PS2_SONY_CODEC_INTERNAL_vtbl.
- *
- * @param flags  bit 0 frees the object itself
+ * (mUsedFrames) and free (mFreeFrames) lists with PS2_SONY_FRAME__PS2_SONY_FRAME and marks the list heads with 7; the
+ * inline ~RCMP::CODEC follows. Slot 1 of PS2_SONY_CODEC_INTERNAL_vtbl.
  */
-extern "C" void PS2_SONY_CODEC_INTERNAL__PS2_SONY_CODEC_INTERNAL(PS2_SONY_CODEC_INTERNAL* self, int flags)
+PS2_SONY_CODEC_INTERNAL::~PS2_SONY_CODEC_INTERNAL()
 {
-    self->mVtbl = PS2_SONY_CODEC_INTERNAL_vtbl;
-    if (self->mpWorkBuffer != 0) {
-        RCMP_rcmp_sys.FreeMemFunc(self->mpWorkBuffer);
-        self->mpWorkBuffer = 0;
+    if (mpWorkBuffer != 0) {
+        RCMP_rcmp_sys.FreeMemFunc(mpWorkBuffer);
+        mpWorkBuffer = 0;
     }
-    if (self->mpChunkBuffer != 0) {
-        RCMP_rcmp_sys.FreeMemFunc(self->mpChunkBuffer);
-        self->mpChunkBuffer = 0;
+    if (mpChunkBuffer != 0) {
+        RCMP_rcmp_sys.FreeMemFunc(mpChunkBuffer);
+        mpChunkBuffer = 0;
     }
-    while (!wsEmpty_09A0(&self->mUsedFrames)) wsUnlink_09A0(self->mUsedFrames.HeadNode.Next);
-    while (!wsEmpty_09A0(&self->mFreeFrames)) wsUnlink_09A0(self->mFreeFrames.HeadNode.Next);
-    wsKill_09A0(&self->mFreeFrames);
-    wsKill_09A0(&self->mUsedFrames);
-    self->mVtbl = RCMP_CODEC_vtbl;
-    if (flags & 1) RCMP_rcmp_sys.FreeMemFunc(self);
+    while (!wsEmpty_09A0(&mUsedFrames)) wsUnlink_09A0(mUsedFrames.HeadNode.Next);
+    while (!wsEmpty_09A0(&mFreeFrames)) wsUnlink_09A0(mFreeFrames.HeadNode.Next);
+    wsKill_09A0(&mFreeFrames);
+    wsKill_09A0(&mUsedFrames);
 }
 #endif
 
@@ -2378,7 +2322,6 @@ extern int D_005094D4_s __asm__("D_005094D4") BSS_B0C58;
 extern int D_005094D8_s __asm__("D_005094D8") BSS_B0C58;
 extern int D_005094DC_s __asm__("D_005094DC") BSS_B0C58;
 extern int D_005094E0_s __asm__("D_005094E0") BSS_B0C58;
-extern char str_empty_m[];
 extern char str_RCMP_mpegbuff[];
 extern char str_RCMP_chunkbuff[];
 extern "C" void Initialize_Buffer(void* data);
@@ -2403,13 +2346,13 @@ extern "C" int RCMP_mpegNoDataCallback(void* self, void* a1, PS2_SONY_CODEC_INTE
  * uncached alias at +0x7C), both with flag 0x400, then sets the MPEG decoder up with sceMpegInit, sceMpegCreate and
  * registers RCMP_mpegNoDataCallback with sceMpegAddCallback. Slot 2 of PS2_SONY_CODEC_INTERNAL_vtbl.
  *
- * @param script  the DECODER
+ * @param decoder  the DECODER
  * @param firstChunk  the first CHUNK
- * @return 2 (usable)
+ * @return RCMP::USEABLE
  */
-int PS2_SONY_CODEC_INTERNAL::Init(RCMP_DECODER* script, RCMP_CHUNK* firstChunk)
+RCMP::DETECTED_USABILITY_ENUM PS2_SONY_CODEC_INTERNAL::Init(RCMP_DECODER* decoder, RCMP_CHUNK* firstChunk)
 {
-    mpDecoder = script;
+    mpDecoder = decoder;
     mCurrentFrameNumber = 0;
     mChunksFed = 0;
     if (mpWorkBuffer != 0) {
@@ -2463,7 +2406,7 @@ int PS2_SONY_CODEC_INTERNAL::Init(RCMP_DECODER* script, RCMP_CHUNK* firstChunk)
     sceMpegInit();
     sceMpegCreate(mMpeg, mpWorkBuffer, mWidth * mHeight * 9 / 2 + 5996);
     sceMpegAddCallback(mMpeg, 1, (void*)RCMP_mpegNoDataCallback, this);
-    return 2;
+    return RCMP::USEABLE;
 }
 #endif
 
@@ -2477,9 +2420,9 @@ INCLUDE_ASM("ealib/seg_2AEDC0", PS2_SONY_CODEC_INTERNAL_GetCurrentFrameNumber__F
  *
  * @return the number of pictures decoded since Init
  */
-int PS2_SONY_CODEC_INTERNAL::GetCurrentFrameNumber()
+unsigned int PS2_SONY_CODEC_INTERNAL::GetCurrentFrameNumber()
 {
-    return (int)mCurrentFrameNumber;
+    return mCurrentFrameNumber;
 }
 #endif
 
@@ -2499,7 +2442,7 @@ INCLUDE_ASM("ealib/seg_2AEDC0", PS2_SONY_CODEC_INTERNAL_GetFrameRate);
  *
  * @return frames per second
  */
-extern "C" float PS2_SONY_CODEC_INTERNAL_GetFrameRate()
+float PS2_SONY_CODEC_INTERNAL::GetFrameRate()
 {
     return frame_rate.value;
 }
@@ -2522,7 +2465,7 @@ extern "C" void sceMpegGetPicture(void* dma, void* data, int qwc);
  *
  * @return the decoded frame
  */
-void* PS2_SONY_CODEC_INTERNAL::DecodeFrame()
+PS2_SONY_FRAME* PS2_SONY_CODEC_INTERNAL::DecodeFrame()
 {
     PS2_SONY_FRAME* frame = this->takeFreeFrame();
     // the frame's SHAPE, read as SHAPEIMAGE (same layout; retail tests the 0xC word whole)
@@ -2546,38 +2489,27 @@ INCLUDE_ASM("ealib/seg_2AEDC0", PS2_SONY_CODEC_INTERNAL_GetFrame);
 extern "C" void* PS2_SONY_CODEC_INTERNAL_DecodeFrame(PS2_SONY_CODEC_INTERNAL* self);
 extern "C" int sceMpegIsEnd(void* sema);
 
-class PS2_SONY_CODEC_INTERNAL_GetFrame_cCache {
-public:
-    // vptr at 0x0; slot N at vtable offset N*8; RCMP::CODEC's virtuals ([O] names, rcmpbase.h)
-    virtual ~PS2_SONY_CODEC_INTERNAL_GetFrame_cCache();
-    virtual void Init();
-    virtual void GetFrame();
-    virtual void GetCurrentFrameNumber();
-    virtual void GetFrameRate();
-    virtual void ReleaseFrame(void*);
-};
-
 /**
  * Decodes pictures until the frame number reaches the goal and returns the last one.
  *
- * Each pass first releases the previously decoded frame through the codec's slot 6, stops with 0 when sceMpegIsEnd
+ * Each pass first releases the previously decoded frame (the virtual ReleaseFrame), stops with 0 when sceMpegIsEnd
  * reports the MPEG decoder (+0x30) finished, and decodes with PS2_SONY_CODEC_INTERNAL_DecodeFrame. Slot 3 of PS2_SONY_CODEC_INTERNAL_vtbl.
  *
- * @param limit  the goal frame number
+ * @param goalFrame  the goal frame number
  * @return the frame for the goal, or 0 at the end of the stream
  */
-void* PS2_SONY_CODEC_INTERNAL::GetFrame(unsigned int limit)
+RCMP_FRAME* PS2_SONY_CODEC_INTERNAL::GetFrame(unsigned int goalFrame)
 {
-    void* item = 0;
+    RCMP_FRAME* item = 0;
     do {
         if (item != 0) {
-            ((PS2_SONY_CODEC_INTERNAL_GetFrame_cCache*)this)->ReleaseFrame(item);
+            ReleaseFrame(item);
         }
         if (sceMpegIsEnd(mMpeg) != 0) {
             return 0;
         }
         item = DecodeFrame();
-    } while (mCurrentFrameNumber < limit);
+    } while (mCurrentFrameNumber < goalFrame);
     return item;
 }
 #endif
@@ -2615,10 +2547,11 @@ INCLUDE_ASM("ealib/seg_2AEDC0", PS2_SONY_CODEC_INTERNAL_ReleaseFrame);
  *
  * Slot 6 of PS2_SONY_CODEC_INTERNAL_vtbl, reached through DECODER forwarder RCMP_DECODER_ReleaseFrame and from PS2_SONY_CODEC_INTERNAL_GetFrame.
  *
- * @param item  the frame
+ * @param frame  the frame (one of this codec's PS2_SONY_FRAMEs)
  */
-void PS2_SONY_CODEC_INTERNAL::ReleaseFrame(PS2_SONY_FRAME* item)
+void PS2_SONY_CODEC_INTERNAL::ReleaseFrame(RCMP_FRAME* frame)
 {
+    PS2_SONY_FRAME* item = static_cast<PS2_SONY_FRAME*>(frame);
     if (--item->mReferenceCount > 0) {
         return;
     }
@@ -2633,15 +2566,14 @@ INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_createSonyCodec);
 /**
  * Allocates and constructs a Sony MPEG codec object (0x80 bytes).
  *
- * Allocates through RCMP_rcmp_sys with an empty tag (str_empty_m) and runs PS2_SONY_CODEC_INTERNAL_PS2_SONY_CODEC_INTERNAL. RCMP_AV_PLAYER_getVideoChunk offers the result
- * to the DECODER with RCMP_DECODER_ChooseCodec.
+ * `new` allocates through RCMP::CODEC's operator new (RCMP_rcmp_sys, empty tag). RCMP_AV_PLAYER_getVideoChunk offers
+ * the result to the DECODER with RCMP_DECODER::ChooseCodec.
  *
  * @return the new codec
  */
-extern "C" void* RCMP_createSonyCodec(void)
+extern "C" PS2_SONY_CODEC_INTERNAL* RCMP_createSonyCodec(void)
 {
-    return PS2_SONY_CODEC_INTERNAL_PS2_SONY_CODEC_INTERNAL((PS2_SONY_CODEC_INTERNAL*)RCMP_rcmp_sys.AllocMemFunc(
-        str_empty_m, sizeof(PS2_SONY_CODEC_INTERNAL), 0, 0, RCMP_rcmp_sys.m_DefaultMemDir));
+    return new PS2_SONY_CODEC_INTERNAL;
 }
 #endif
 
