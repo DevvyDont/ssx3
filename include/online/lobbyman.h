@@ -119,7 +119,10 @@ CHECK_SIZE(tLobbyStats, 0x14);
 // _List_base / list::insert do (next, prev, then the value at 0x8). The links are void* in the library, so a walk
 // casts them back to the node type. Use _List_node<online_Event*> (online/onlineevent.h); a unit that also includes
 // the real <list> must not include this definition.
-struct online_Event;
+namespace online {
+struct Event;                       // online/onlineevent.h
+}
+typedef online::Event online_Event;
 
 template <class _Tp>
 struct _List_node {

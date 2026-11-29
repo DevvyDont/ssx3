@@ -1,5 +1,6 @@
 #ifndef ONLINE_ONLINEEVENT_H
 #define ONLINE_ONLINEEVENT_H
+#pragma interface
 
 // online::Event and its subclasses: the messages the online code (LobbyMan, BuddyMan's update, cConnMan, the setup
 // manager cSetupMan) posts to the front end on LobbyMan::mEventList (a std::list<online::Event*>, online/lobbyman.h);
@@ -8,24 +9,33 @@
 // _$_Q26online10ErrorEvent, clone__CQ26online15AcctLockedEvent, ...: the classes live in namespace online and their
 // methods are inline, so they are declared in a header). EA's header path is not known; online/ is our choice (the
 // online code's directory). There is no On Tour counterpart (On Tour has no online code).
-// Struct names follow the fork's Outer_Inner convention for nested names (functions are already online_Event_*).
+// The real classes are online::X with the fork's flat name as a typedef (online_X), like luno/lunotable.h; the
+// structs not converted yet follow the fork's Outer_Inner convention.
 //
 // Retail adds five event classes the preview does not have (vtables 0x00481230, 0x004811B0, 0x00481150, 0x00481130,
 // 0x00481110); with only one name signal each they are not declared here (see the group I report), except ChatEvent
 // (0x00481230), named after its "ChatEvent" allocation tag like its destructor and clone (online_ChatEvent_*).
 //
+// One copy of each method: retail links one out-of-line copy of each destructor and clone (dirtysock/tagsunk, the
+// setup lock / unlock events' in bx/bxstringctor). EA's methods were inline (the preview has them in linkonce sections,
+// emitted by every unit that used them and merged by the linker); src/dirtysock/tags2.cpp, which also lists them, is a
+// dead split (not in the splat config). Here the header has `#pragma interface`, so no unit emits a vtable or an
+// inline copy: the `_vt$` equates bind g++'s vtable names to the retail tables, the leaf destructors and every clone
+// are out-of-line definitions in dirtysock/tagsunk, and the inline base destructors (~Event, ~ErrorEvent) keep their
+// out-of-line copies as C functions under g++'s names (every derived destructor inlines them, as in retail).
+//
 // Layout: online::Event has one data member and declares the virtuals, so g++ 2.95 puts its vptr after it, at 0x4;
 // the subclasses append from 0x8. Every event is allocated with cMemMan_alloc(size, "NetEvent" | "NetErrorEvent" |
-// "ChatEvent", 0x20000000). cBXString members are one char* (bx/bxstring.h).
-// A FLAT layout per class, like main/game.h: bases written out inline. Evidence tags:
+// "ChatEvent", 0x20000000). cBXString members are one char* (bx/bxstring.h). Evidence tags:
 //   [R] the retail destructors (slot 1) / clone (slot 2) and the allocations at the posting sites
 //       (src/dirtysock/tagsunk.cpp: LobbyMan_on*, LobbyMan_update, cConnMan_disconnect);
 //   [U] how retail code uses the field.
 // The destructors store online_Event_vtbl (g++ drops the dead stores of the derived vtables), so they do not show
-// the class tree; AcctTooYoungEvent / AcctLockedEvent carry ErrorEvent's type (258) and code word (0x8), so they
-// probably derive from ErrorEvent (laid out inline either way).
+// the class tree; it comes from the types, the sizes and the store order of the inlined constructors.
 
 #include "layout.h"
+#include "bx/memman.h"
+#include "bx/bxstring.h"
 #include "online/lobbyman.h"            // tLobbyStats
 
 // online::Event::mType values whose poster names the event (names ours, after EA's LobbyMan / BuddyMan callbacks that
@@ -57,17 +67,32 @@ enum tNetEventType {
     kNetEvent_NetError = 278                  // online::NetErrorEvent
 };
 
-// online::Event: size 8 ([R] online_Event_clone allocates 8; LobbyMan_cancelChallenge / LobbyMan_sendLockChallenge / cSetupMan_update post
-// plain 8-byte events of types 218, 238, 246, 256, 272 ...). Vtable online_Event_vtbl (0x004812B0).
-struct online_Event {
+// online::Event: size 8 ([R] online_Event_clone allocates 8; LobbyMan_cancelChallenge / LobbyMan_sendLockChallenge /
+// cSetupMan_update post plain 8-byte events of types 218, 238, 246, 256, 272 ...). Vtable online_Event_vtbl
+// (0x004812B0). The root of the event classes: one data member and the two virtuals, so g++ 2.95 puts the vptr after
+// mType, at 0x4.
+namespace online {
+
+struct Event {
     int mType;                      // 0x0 [R] every poster stores it first (222 chat, 226 news, 227 find player,
                                     //     229 ping, 251/252 setup updates, 258 error, 259 buddy error, 269 user record,
                                     //     278 net error, ...); [U] the front end switches on it
-    void** mVtbl;                   // 0x4 [R] online_Event_vtbl (clone, destructors)
+    //   vptr 0x4 [R] online_Event_vtbl (clone, destructors)
+
+    // Inline ([R] every posting site and clone builds the event in place: the type, then the vptr).
+    Event(int type) : mType(type) {}
+    // 1 Inline: every derived destructor in dirtysock/tagsunk ends with its vptr store. Its out-of-line copy
+    // _$_Q26online5Event (the preview's name) stays a C function there; bx/bxstringctor's two setup events call it.
+    virtual ~Event() {}
+    virtual Event* clone() const __asm__("online_Event_clone");    // 2 a heap copy (dirtysock/tagsunk)
 };
 
+} // namespace online
+
+typedef online::Event online_Event;
+__asm__("_vt$Q26online5Event = online_Event_vtbl");     // g++'s name for the retail vtable
+
 CHECK_OFFSET(online_Event, mType, 0x0);
-CHECK_OFFSET(online_Event, mVtbl, 0x4);
 CHECK_SIZE(online_Event, 0x8);
 
 // Four-character codes of the LobbyApi and BuddyApi messages that are not errors, written as EA's multi-character
@@ -244,56 +269,58 @@ CHECK_SIZE(online_SetupRuleEvent, 0x14);
 
 // online::ErrorEvent: type 258, size 0xC ([R] online_ErrorEvent_clone allocates 0xC). Vtable online_ErrorEvent_vtbl
 // (0x00481290).
-struct online_ErrorEvent {
-    // --- online::Event
-    int mType;                      // 0x0 [R] 258
-    void** mVtbl;                   // 0x4 [R] online_ErrorEvent_vtbl
-    // --- online::ErrorEvent
+namespace online {
+
+struct ErrorEvent : Event {
+    //   mType 0x0 [R] 258 (kNetEvent_Error); vptr 0x4 [R] online_ErrorEvent_vtbl
     int mError;                     // 0x8 [R] clone copies it; [U] a four-character code ('time', 'dnsf' from
                                     //     LobbyMan_update) or the LobbyApi reply's error (LobbyMan_onPlayerFound ...)
 
-    // Methods bound to their retail symbols by asm labels.
-    void* clone() __asm__("online_ErrorEvent_clone");
+    // Inline ([R] the posting sites: the type, the vptr, the code).
+    ErrorEvent(int error) : Event(kNetEvent_Error), mError(error) {}
+    // 1 Inline: AcctTooYoungEvent's destructor inlines it. Its out-of-line copy _$_Q26online10ErrorEvent stays a C
+    // function in dirtysock/tagsunk.
+    virtual ~ErrorEvent() {}
+    virtual Event* clone() const __asm__("online_ErrorEvent_clone");    // 2
 };
-
-CHECK_OFFSET(online_ErrorEvent, mType, 0x0);
-CHECK_OFFSET(online_ErrorEvent, mVtbl, 0x4);
-CHECK_OFFSET(online_ErrorEvent, mError, 0x8);
-CHECK_SIZE(online_ErrorEvent, 0xC);
 
 // online::BuddyErrorEvent: type 259, size 0xC ([R] LobbyMan_update allocates 0xC). Vtable online_BuddyErrorEvent_vtbl
-// (0x00481270). Its clone builds an ErrorEvent (type 258, online_ErrorEvent_vtbl), as in the preview.
-struct online_BuddyErrorEvent {
-    // --- online::Event
-    int mType;                      // 0x0 [R] 259
-    void** mVtbl;                   // 0x4 [R] online_BuddyErrorEvent_vtbl
-    // --- online::BuddyErrorEvent
+// (0x00481270). Its clone builds an ErrorEvent (type 258, online_ErrorEvent_vtbl), as in the preview. Derived from
+// Event: its own type (259) and nothing shared with ErrorEvent but the code word's place.
+struct BuddyErrorEvent : Event {
+    //   mType 0x0 [R] 259; vptr 0x4 [R] online_BuddyErrorEvent_vtbl
     int mError;                     // 0x8 [R] LobbyMan_update stores BuddyMan's miError; clone copies it
 
-    // Methods bound to their retail symbols by asm labels.
-    void* clone() __asm__("online_BuddyErrorEvent_clone");
+    BuddyErrorEvent(int error) : Event(259), mError(error) {}
+    virtual ~BuddyErrorEvent();                                     // 1 _$_Q26online15BuddyErrorEvent
+    virtual Event* clone() const __asm__("online_BuddyErrorEvent_clone");   // 2
 };
 
-CHECK_OFFSET(online_BuddyErrorEvent, mType, 0x0);
-CHECK_OFFSET(online_BuddyErrorEvent, mVtbl, 0x4);
+// online::NetErrorEvent: type 278, size 0xC ([R] cConnMan_disconnect allocates 0xC with the tag "NetErrorEvent").
+// Vtable online_NetErrorEvent_vtbl (0x00481250).
+struct NetErrorEvent : Event {
+    //   mType 0x0 [R] 278 (kNetEvent_NetError); vptr 0x4 [R] online_NetErrorEvent_vtbl
+    int mError;                     // 0x8 [R] cConnMan_disconnect stores its argument (the disconnect reason); clone
+                                    //     copies it
+
+    NetErrorEvent(int error) : Event(kNetEvent_NetError), mError(error) {}
+    virtual ~NetErrorEvent();                                       // 1 _$_Q26online13NetErrorEvent
+    virtual Event* clone() const __asm__("online_NetErrorEvent_clone");     // 2
+};
+
+} // namespace online
+
+typedef online::ErrorEvent online_ErrorEvent;
+typedef online::BuddyErrorEvent online_BuddyErrorEvent;
+typedef online::NetErrorEvent online_NetErrorEvent;
+__asm__("_vt$Q26online10ErrorEvent = online_ErrorEvent_vtbl");
+__asm__("_vt$Q26online15BuddyErrorEvent = online_BuddyErrorEvent_vtbl");
+__asm__("_vt$Q26online13NetErrorEvent = online_NetErrorEvent_vtbl");
+
+CHECK_OFFSET(online_ErrorEvent, mError, 0x8);
+CHECK_SIZE(online_ErrorEvent, 0xC);
 CHECK_OFFSET(online_BuddyErrorEvent, mError, 0x8);
 CHECK_SIZE(online_BuddyErrorEvent, 0xC);
-
-// online::NetErrorEvent: type 278, size 0xC ([R] cConnMan_disconnect allocates 0xC with the tag "NetErrorEvent"). Vtable
-// online_NetErrorEvent_vtbl (0x00481250).
-struct online_NetErrorEvent {
-    // --- online::Event
-    int mType;                      // 0x0 [R] 278
-    void** mVtbl;                   // 0x4 [R] online_NetErrorEvent_vtbl
-    // --- online::NetErrorEvent
-    int mError;                     // 0x8 [R] cConnMan_disconnect stores its argument (the disconnect reason); clone copies it
-
-    // Methods bound to their retail symbols by asm labels.
-    void* clone() __asm__("online_NetErrorEvent_clone");
-};
-
-CHECK_OFFSET(online_NetErrorEvent, mType, 0x0);
-CHECK_OFFSET(online_NetErrorEvent, mVtbl, 0x4);
 CHECK_OFFSET(online_NetErrorEvent, mError, 0x8);
 CHECK_SIZE(online_NetErrorEvent, 0xC);
 
@@ -316,47 +343,45 @@ CHECK_OFFSET(online_NewsEvent, mVtbl, 0x4);
 CHECK_OFFSET(online_NewsEvent, mText, 0x8);
 CHECK_SIZE(online_NewsEvent, 0xC);
 
-// online::AcctTooYoungEvent: type 258 with code 'tooy', size 0x10 ([R] clone allocates 0x10). Vtable
-// online_AcctTooYoungEvent_vtbl (0x004811F0).
-struct online_AcctTooYoungEvent {
-    // --- online::Event
-    int mType;                      // 0x0 [R] 258
-    void** mVtbl;                   // 0x4 [R] online_AcctTooYoungEvent_vtbl
-    // --- online::ErrorEvent (probable base, see above)
-    int mError;                     // 0x8 [R] clone stores the constant 'tooy' (0x746F6F79)
-    // --- online::AcctTooYoungEvent
+// online::AcctTooYoungEvent: an ErrorEvent with code 'tooy' and the age, size 0x10 ([R] clone allocates 0x10).
+// Vtable online_AcctTooYoungEvent_vtbl (0x004811F0). The base is ErrorEvent: [R] the clone and the poster
+// (LobbyMan_onaccountcreated) store the type and the code before this class's vptr, as an inlined base ctor does.
+namespace online {
+
+struct AcctTooYoungEvent : ErrorEvent {
+    //   mType 0x0 [R] 258; vptr 0x4 [R] online_AcctTooYoungEvent_vtbl; mError 0x8 [R] 'tooy' (kLobbyErr_tooy)
     int mAge;                       // 0xC [R] clone copies it; [U] LobbyMan_onaccountcreated stores the reply's "AGE"
 
-    // Methods bound to their retail symbols by asm labels.
-    void* clone() __asm__("online_AcctTooYoungEvent_clone");
+    AcctTooYoungEvent(int age) : ErrorEvent(kLobbyErr_tooy), mAge(age) {}
+    virtual ~AcctTooYoungEvent();                                   // 1 _$_Q26online17AcctTooYoungEvent
+    virtual Event* clone() const __asm__("online_AcctTooYoungEvent_clone");     // 2
 };
 
-CHECK_OFFSET(online_AcctTooYoungEvent, mType, 0x0);
-CHECK_OFFSET(online_AcctTooYoungEvent, mVtbl, 0x4);
-CHECK_OFFSET(online_AcctTooYoungEvent, mError, 0x8);
+// online::AcctLockedEvent: an ErrorEvent with code 'lock' and two strings, size 0x14 ([R] clone allocates 20).
+// Vtable online_AcctLockedEvent_vtbl (0x004811D0). Base ErrorEvent, as for AcctTooYoungEvent (the clone stores the
+// type and 'lock' before the vptr).
+struct AcctLockedEvent : ErrorEvent {
+    //   mType 0x00 [R] 258; vptr 0x04 [R] online_AcctLockedEvent_vtbl; mError 0x08 [R] 'lock' (kLobbyErr_lock)
+    cBXString mDate;                // 0x0C [R] clone builds it, the destructor destroys it second;
+                                    //      [U] LobbyMan_onauthentication: the reply's "DATE"
+    cBXString mIntro;               // 0x10 [R] destroyed first; [U] the reply's "INTRO" text
+
+    AcctLockedEvent(const char* date, const char* intro) : ErrorEvent(kLobbyErr_lock), mDate(date), mIntro(intro) {}
+    // 1 _$_Q26online15AcctLockedEvent: a C function in dirtysock/tagsunk (cBXString declares no destructor here, so
+    // the member destruction is written out, and a destructor body would store this class's vptr first).
+    virtual ~AcctLockedEvent();
+    virtual Event* clone() const __asm__("online_AcctLockedEvent_clone");       // 2
+};
+
+} // namespace online
+
+typedef online::AcctTooYoungEvent online_AcctTooYoungEvent;
+typedef online::AcctLockedEvent online_AcctLockedEvent;
+__asm__("_vt$Q26online17AcctTooYoungEvent = online_AcctTooYoungEvent_vtbl");
+__asm__("_vt$Q26online15AcctLockedEvent = online_AcctLockedEvent_vtbl");
+
 CHECK_OFFSET(online_AcctTooYoungEvent, mAge, 0xC);
 CHECK_SIZE(online_AcctTooYoungEvent, 0x10);
-
-// online::AcctLockedEvent: type 258 with code 'lock', size 0x14 ([R] clone allocates 20). Vtable
-// online_AcctLockedEvent_vtbl (0x004811D0).
-struct online_AcctLockedEvent {
-    // --- online::Event
-    int mType;                      // 0x00 [R] 258
-    void** mVtbl;                   // 0x04 [R] online_AcctLockedEvent_vtbl
-    // --- online::ErrorEvent (probable base, see above)
-    int mError;                     // 0x08 [R] clone stores the constant 'lock' (0x6C6F636B)
-    // --- online::AcctLockedEvent
-    char* mDate;                    // 0x0C [R] cBXString (clone builds it, the destructor destroys it second);
-                                    //      [U] LobbyMan_onauthentication: the reply's "DATE"
-    char* mIntro;                   // 0x10 [R] cBXString (destroyed first); [U] the reply's "INTRO" text
-
-    // Methods bound to their retail symbols by asm labels.
-    void* clone() __asm__("online_AcctLockedEvent_clone");
-};
-
-CHECK_OFFSET(online_AcctLockedEvent, mType, 0x00);
-CHECK_OFFSET(online_AcctLockedEvent, mVtbl, 0x04);
-CHECK_OFFSET(online_AcctLockedEvent, mError, 0x08);
 CHECK_OFFSET(online_AcctLockedEvent, mDate, 0x0C);
 CHECK_OFFSET(online_AcctLockedEvent, mIntro, 0x10);
 CHECK_SIZE(online_AcctLockedEvent, 0x14);

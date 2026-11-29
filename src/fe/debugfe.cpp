@@ -662,7 +662,7 @@ static inline void SetMenu0017D6F0(int* menu, void* items)
 void cDebugLobbyScreen::handleLobbyEvent(online_Event* ev)
 {
     cDebugLobbyScreen* self = this;
-    switch (*(int*)ev) {
+    switch (ev->mType) {
     case 277: {
         int* list = ((int*)&self->mMenuSys);
         while (*list != 0) {
@@ -677,7 +677,7 @@ void cDebugLobbyScreen::handleLobbyEvent(online_Event* ev)
         break;
     }
     case 258:
-        self->showLobbyError(*(int*)((char*)ev + 8));
+        self->showLobbyError(((online_ErrorEvent*)ev)->mError);
         break;
     case 201:
         if (SSXApp->AutoLobby != 0) {

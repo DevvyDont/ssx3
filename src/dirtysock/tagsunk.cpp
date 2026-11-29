@@ -405,7 +405,6 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_onconnectionmsg);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
 extern "C" int* lobbyman_getGameConnMan();
 extern "C" void cGameConnMan_shutdown(cGameConnMan* p, int arg);
 
@@ -447,9 +446,7 @@ static inline sMsgListIterK2 sMsgListK2_insert(sMsgListIterK2 pos, void* const& 
 void LobbyMan::onconnectionmsg(int* msg)
 {
     if (msg[1] == kLobbyMsg_disc) {
-        online_Event* event = (online_Event*)operator new(8, str_NetEvent, 0x20000000, 0);
-        event->mType = kNetEvent_ConnectionMsg;
-        event->mVtbl = online_Event_vtbl;
+        online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(kNetEvent_ConnectionMsg);
         void* mp = event;
         sMsgListK2_insert((sMsgListNodeK2*)mEventList.mpHead, mp);
         mDisconnected = 1;
@@ -467,7 +464,6 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_onuserlistupdate);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
 
 struct sMsgListNodeK2b {
     sMsgListNodeK2b* next;
@@ -502,9 +498,7 @@ static inline sMsgListIterK2b sMsgListK2b_insert(sMsgListIterK2b pos, void* cons
  */
 void LobbyMan::onuserlistupdate()
 {
-    online_Event* event = (online_Event*)operator new(8, str_NetEvent, 0x20000000, 0);
-    event->mType = 0xE0;
-    event->mVtbl = online_Event_vtbl;
+    online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(0xE0);
     void* mp = event;
     sMsgListK2b_insert((sMsgListNodeK2b*)mEventList.mpHead, mp);
 }
@@ -518,7 +512,6 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_onranklistupdate);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
 
 struct sMsgListNodeK2c {
     sMsgListNodeK2c* next;
@@ -555,9 +548,7 @@ static inline sMsgListIterK2c sMsgListK2c_insert(sMsgListIterK2c pos, void* cons
  */
 void LobbyMan::onranklistupdate(int message)
 {
-    online_Event* event = (online_Event*)operator new(8, str_NetEvent, 0x20000000, 0);
-    event->mType = 225;
-    event->mVtbl = online_Event_vtbl;
+    online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(225);
     void* mp = event;
     sMsgListK2c_insert((sMsgListNodeK2c*)mEventList.mpHead, mp);
 }
@@ -636,11 +627,6 @@ static inline void post_9B10(char* self, void* msg)
 {
     void* mp = msg;
     sMsgList9B10_insert(*(sMsgListNode9B10**)(self + 0xF0), mp);
-}
-
-static inline int* newMsg_9B10()
-{
-    return (int*)operator new(8, str_NetEvent, 0x20000000, 0);
 }
 
 static inline void* Mgr_9B10()
@@ -731,9 +717,7 @@ void LobbyMan::onchatmsg(LobbyApiMsgT* msg)
             if (*(int*)this == 22)
                 *(int*)this = 1;
             {
-                online_Event* event = (online_Event*)newMsg_9B10();
-                event->mType = 237;
-                event->mVtbl = online_Event_vtbl;
+                online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(237);
                 post_9B10(((char*)this), event);
             }
         } else if (strcmp(cmd, str_abortChal) == 0) {
@@ -756,27 +740,21 @@ void LobbyMan::onchatmsg(LobbyApiMsgT* msg)
             }
             if (send)
                 {
-                online_Event* event = (online_Event*)newMsg_9B10();
-                event->mType = 238;
-                event->mVtbl = online_Event_vtbl;
+                online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(238);
                 post_9B10(((char*)this), event);
             }
         } else if (strcmp(cmd, str_ignore) == 0) {
             if (*(int*)this == 22)
                 *(int*)this = 1;
             {
-                online_Event* event = (online_Event*)newMsg_9B10();
-                event->mType = 0xF0;
-                event->mVtbl = online_Event_vtbl;
+                online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(0xF0);
                 post_9B10(((char*)this), event);
             }
         } else if (strcmp(cmd, str_badversion) == 0) {
             if (*(int*)this == 22)
                 *(int*)this = 1;
             {
-                online_Event* event = (online_Event*)newMsg_9B10();
-                event->mType = 242;
-                event->mVtbl = online_Event_vtbl;
+                online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(242);
                 post_9B10(((char*)this), event);
             }
         }
@@ -834,7 +812,6 @@ extern char str_SEED[];
 extern int cBENewRaceInterface_bIsBamLocation;
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
 
 struct sMsgListNodeA1D0 {
     sMsgListNodeA1D0* next;
@@ -974,9 +951,7 @@ void LobbyMan::onplaymsg(LobbyApiMsgT* msg)
     }
     int type = 239;
     lobbyman_startRaceConnection(lobbyman_getGameConnMan(), mMatchType, 0);
-    online_Event* event = (online_Event*)operator new(8, str_NetEvent, 0x20000000, 0);
-    event->mType = type;
-    event->mVtbl = online_Event_vtbl;
+    online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
     post_A1D0(((char*)this), event);
 }
 #endif
@@ -1338,9 +1313,6 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_update);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
-extern void* online_ErrorEvent_vtbl[];
-extern void* online_BuddyErrorEvent_vtbl[];
 extern void* online_ServerDownEvent_vtbl[];
 extern int LobbyMan_cachedServerAddr;
 extern float LobbyMan_challengeCountdown;
@@ -1449,8 +1421,6 @@ struct sDsCallbackAC50 {
 };
 
 
-struct sVEntryAC50 { short delta; short index; void (*fn)(void*, int); };
-
 static inline void closeConn_AC50(char* self)
 {
     sDsCallbackAC50* obj = *(sDsCallbackAC50**)(self + 0x58);
@@ -1497,9 +1467,7 @@ void LobbyMan::update()
         if (mDisconnected != 0) {
             mDisconnected = 0;
             disconnect();
-            int* event = (int*)operator new(8, str_NetEvent, 0x20000000, 0);
-            event[0] = 277;
-            *(void***)((char*)event + 0x4) = online_Event_vtbl;
+            online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(277);
             post_AC50(((char*)this), event);
         } else {
             int state = *(int*)this;
@@ -1517,10 +1485,7 @@ void LobbyMan::update()
                     LobbyApi_connect(((void*)sess->mpLobbyApi), serverAddr, 11000, (void*)LobbyMan_LobbyFunctor_onlobbyconnect_invoke, ((char*)this));
                 } else if (lookupStatus < 0) {
                     disconnect();
-                    int* event = (int*)operator new(0xC, str_NetEvent, 0x20000000, 0);
-                    event[0] = 258;
-                    *(void***)((char*)event + 0x4) = online_ErrorEvent_vtbl;
-                    event[2] = 'dnsf';
+                    online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent('dnsf');
                     post_AC50(((char*)this), event);
                 }
                 if (lookupStatus != 0)
@@ -1537,27 +1502,19 @@ void LobbyMan::update()
                     disconnect();
                 } else if (expired_AC50(((char*)this))) {
                     disconnect();
-                    int* event = (int*)operator new(0xC, str_NetEvent, 0x20000000, 0);
-                    event[0] = 258;
-                    *(void***)((char*)event + 0x4) = online_ErrorEvent_vtbl;
-                    event[2] = 'time';
+                    online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent('time');
                     post_AC50(((char*)this), event);
                     closeConn_AC50(((char*)this));
                 }
             } else if (state == 26) {
                 if (BuddyMan_mBuddyMan->miError != 0) {
                     BuddyMan_mBuddyMan->disconnect();
-                    int* event = (int*)operator new(0xC, str_NetEvent, 0x20000000, 0);
-                    int val = BuddyMan_mBuddyMan->miError;
-                    event[0] = 259;
-                    *(void***)((char*)event + 0x4) = online_BuddyErrorEvent_vtbl;
-                    event[2] = val;
+                    online_BuddyErrorEvent* event =
+                        new (str_NetEvent, 0x20000000, 0) online_BuddyErrorEvent(BuddyMan_mBuddyMan->miError);
                     post_AC50(((char*)this), event);
                 } else if (BuddyMan_isLoggedIn(BuddyMan_mBuddyMan) != 0) {
                     *(int*)this = 1;
-                    int* event = (int*)operator new(8, str_NetEvent, 0x20000000, 0);
-                    event[0] = 218;
-                    *(void***)((char*)event + 0x4) = online_Event_vtbl;
+                    online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(218);
                     post_AC50(((char*)this), event);
                 }
             } else if (state == 22) {
@@ -1569,9 +1526,7 @@ void LobbyMan::update()
                     if (((BuddyMan*)Mgr_AC50())->hasChallengeFrom(mOpponent) != 0)
                         ((BuddyMan*)Mgr_AC50())->declineChallenge(mOpponent);
                     int type = 274;
-                    int* event = (int*)operator new(8, str_NetEvent, 0x20000000, 0);
-                    event[0] = type;
-                    *(void***)((char*)event + 0x4) = online_Event_vtbl;
+                    online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
                     post_AC50(((char*)this), event);
                     *(int*)this = 1;
                 }
@@ -1581,17 +1536,13 @@ void LobbyMan::update()
                     LobbyMan_challengeCountdown = timeout;
                 if (isNeg_AC50(timeout)) {
                     int type = 274;
-                    int* event = (int*)operator new(8, str_NetEvent, 0x20000000, 0);
-                    event[0] = type;
-                    *(void***)((char*)event + 0x4) = online_Event_vtbl;
+                    online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
                     post_AC50(((char*)this), event);
                     cancelChallenge(0, 1);
                 }
             } else if (state == 20) {
                 if (expired_AC50(((char*)this))) {
-                    int* event = (int*)operator new(8, str_NetEvent, 0x20000000, 0);
-                    event[0] = 230;
-                    *(void***)((char*)event + 0x4) = online_Event_vtbl;
+                    online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(230);
                     post_AC50(((char*)this), event);
                     cancelQuickMatch();
                 }
@@ -1600,10 +1551,7 @@ void LobbyMan::update()
                 int active = notIdle || mFindingPlayer != 0;
                 if (active && expired_AC50(((char*)this))) {
                     disconnect();
-                    int* event = (int*)operator new(0xC, str_NetEvent, 0x20000000, 0);
-                    event[0] = 258;
-                    *(void***)((char*)event + 0x4) = online_ErrorEvent_vtbl;
-                    event[2] = 'time';
+                    online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent('time');
                     post_AC50(((char*)this), event);
                     mFindingPlayer = 0;
                     closeConn_AC50(((char*)this));
@@ -1627,13 +1575,10 @@ void LobbyMan::update()
     }
     BuddyMan_mBuddyMan->update();
     while (((sMsgListAC50*)(&mEventList))->first() != (sMsgListNodeAC50*)mEventList.mpHead) {
-        void* msg = ((sMsgListAC50*)(&mEventList))->front();
+        online_Event* msg = (online_Event*)((sMsgListAC50*)(&mEventList))->front();
         ((sMsgListAC50*)(&mEventList))->pop_front();
         dispatchLobbyEvent(((char*)this), msg);
-        if (msg != 0) {
-            sVEntryAC50* vt = *(sVEntryAC50**)((char*)msg + 4);
-            vt[1].fn(vthis(msg, vt[1]), 3);
-        }
+        delete msg;
     }
 }
 #endif
@@ -1715,7 +1660,6 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_connect);
 #ifdef SKIP_ASM
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
 extern int LobbyMan_cachedServerAddr;
 extern "C" void LobbyMan_createLobbyApi(LobbyMan* self);
 extern "C" void LobbyApi_connect(void* p, int a, int timeout, void* cb, void* user);
@@ -1774,9 +1718,7 @@ void LobbyMan::connect(int conn)
         mpHostLookup = (void*)SocketLookup(mServerName, 0);
     }
     int type = 200;
-    online_Event* event = (online_Event*)operator new(8, str_NetEvent, 0x20000000, 0);
-    event->mType = type;
-    event->mVtbl = online_Event_vtbl;
+    online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
     void* mp = event;
     sMsgListB6D8_insert((sMsgListNodeB6D8*)mEventList.mpHead, mp);
 }
@@ -1814,8 +1756,6 @@ extern "C" int LobbyApi_sendCommand(void* p, int tag, void* cb, int a3, void* us
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
 extern char str_ROOMS_1_USERS_1_RANKS_0_MESGS_1_GAMES_1[];
-extern void* online_Event_vtbl[];
-extern void* online_ErrorEvent_vtbl[];
 
 struct sMsgListNodeB848 {
     sMsgListNodeB848* next;
@@ -1863,15 +1803,10 @@ void LobbyMan::onlobbyconnect(LobbyApiMsgT* msg)
     mState = 1;
     if (msg->mStatus == 0) {
         LobbyApi_sendCommand(mpLobbyApi, 'sele', str_ROOMS_1_USERS_1_RANKS_0_MESGS_1_GAMES_1, 0, 0);
-        online_Event* event = (online_Event*)operator new(8, str_NetEvent, 0x20000000, 0);
-        event->mType = 201;
-        event->mVtbl = online_Event_vtbl;
+        online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(201);
         post_B848(((char*)this), event);
     } else {
-        online_ErrorEvent* event = (online_ErrorEvent*)operator new(0xC, str_NetEvent, 0x20000000, 0);
-        event->mType = 258;
-        event->mVtbl = online_ErrorEvent_vtbl;
-        event->mError = msg->mStatus;
+        online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(msg->mStatus);
         post_B848(((char*)this), event);
         mDisconnected = 1;
     }
@@ -1884,7 +1819,6 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_createAccount);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
 extern char str_pct_4dpct_02dpct_02d[];
 extern char str_NAME[];
 extern char str_LANG[];
@@ -1966,9 +1900,7 @@ void LobbyMan::createAccount(tLobbyAccount* msg)
     cDirtysock_tag_TagFieldSetString(buf, 0x200, str_LANG, lobbyman_getLanguageCode());
     // PORT: function pointer passed through LobbyMan_sendRequest's int parameter.
     sendRequest(4, 'acct', buf, (int)LobbyMan_LobbyFunctor_onaccountcreated_invoke, 20.0f);
-    online_Event* event = (online_Event*)operator new(8, str_NetEvent, 0x20000000, 0);
-    event->mType = type;
-    event->mVtbl = online_Event_vtbl;
+    online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
     void* mp = event;
     sMsgListB9C8_insert((sMsgListNodeB9C8*)mEventList.mpHead, mp);
 }
@@ -2025,9 +1957,6 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_onaccountcreated);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_AcctTooYoungEvent_vtbl[];
-extern void* online_Event_vtbl[];
-extern void* online_ErrorEvent_vtbl[];
 extern char str_AGE[];
 extern "C" int cDirtysock_tag_TagFieldGetNumber(const char* tag, int defval);
 struct sDsNameListK2;
@@ -2080,25 +2009,16 @@ void LobbyMan::onaccountcreated(LobbyApiMsgT* msg)
     mState = 1;
     int err = msg->mStatus;
     if (err == 0) {
-        online_Event* event = (online_Event*)operator new(8, str_NetEvent, 0x20000000, 0);
-        event->mType = 203;
-        event->mVtbl = online_Event_vtbl;
+        online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(203);
         post_BD30(((char*)this), event);
     } else if (err == kLobbyErr_tooy) {
         int n = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_AGE), 0);
-        online_AcctTooYoungEvent* event = (online_AcctTooYoungEvent*)operator new(0x10, str_NetEvent, 0x20000000, 0);
-        event->mType = 258;
-        event->mError = err;
-        event->mVtbl = online_AcctTooYoungEvent_vtbl;
-        event->mAge = n;
+        online_AcctTooYoungEvent* event = new (str_NetEvent, 0x20000000, 0) online_AcctTooYoungEvent(n);
         post_BD30(((char*)this), event);
     } else {
         if (err == kLobbyErr_dupl)
             this->readNameOptions(msg);
-        online_ErrorEvent* event = (online_ErrorEvent*)operator new(0xC, str_NetEvent, 0x20000000, 0);
-        event->mType = 258;
-        event->mVtbl = online_ErrorEvent_vtbl;
-        event->mError = msg->mStatus;
+        online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(msg->mStatus);
         post_BD30(((char*)this), event);
     }
 }
@@ -2110,7 +2030,6 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_editAccount);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
 extern char str_NAME[];
 extern char str_pct_cpct_c[];
 extern char str_PASS[];
@@ -2173,9 +2092,7 @@ void LobbyMan::editAccount(tLobbyAccount* msg)
     // PORT: function pointer passed through LobbyMan_sendRequest's int parameter.
     sendRequest(5, 'edit', buf, (int)LobbyMan_LobbyFunctor_onaccountedited_invoke, 20.0f);
     int type = 205;
-    online_Event* event = (online_Event*)operator new(8, str_NetEvent, 0x20000000, 0);
-    event->mType = type;
-    event->mVtbl = online_Event_vtbl;
+    online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
     void* mp = event;
     sMsgListBF18_insert((sMsgListNodeBF18*)mEventList.mpHead, mp);
 }
@@ -2186,8 +2103,6 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_onaccountedited);
 #ifdef SKIP_ASM
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
-extern void* online_ErrorEvent_vtbl[];
 
 struct sMsgListNodeC0C0 {
     sMsgListNodeC0C0* next;
@@ -2232,15 +2147,10 @@ void LobbyMan::onaccountedited(LobbyApiMsgT* msg)
 {
     mState = 1;
     if (msg->mStatus == 0) {
-        online_Event* event = (online_Event*)operator new(8, str_NetEvent, 0x20000000, 0);
-        event->mType = 206;
-        event->mVtbl = online_Event_vtbl;
+        online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(206);
         post_C0C0(((char*)this), event);
     } else {
-        online_ErrorEvent* event = (online_ErrorEvent*)operator new(0xC, str_NetEvent, 0x20000000, 0);
-        event->mType = 258;
-        event->mVtbl = online_ErrorEvent_vtbl;
-        event->mError = msg->mStatus;
+        online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(msg->mStatus);
         post_C0C0(((char*)this), event);
     }
 }
@@ -2251,7 +2161,6 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_requestLostAccount);
 #ifdef SKIP_ASM
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
 extern char str_MAIL[];
 extern "C" void LobbyMan_LobbyFunctor_onlostaccountrequestsent_invoke(void* self, void* a1, int a2);
 
@@ -2296,9 +2205,7 @@ void LobbyMan::requestLostAccount(const char* value)
     int type = 209;
     // PORT: function pointer passed through LobbyMan_sendRequest's int parameter.
     sendRequest(6, 'lost', buf, (int)LobbyMan_LobbyFunctor_onlostaccountrequestsent_invoke, 20.0f);
-    online_Event* event = (online_Event*)operator new(8, str_NetEvent, 0x20000000, 0);
-    event->mType = type;
-    event->mVtbl = online_Event_vtbl;
+    online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
     void* mp = event;
     sMsgListC1E0_insert((sMsgListNodeC1E0*)mEventList.mpHead, mp);
 }
@@ -2309,8 +2216,6 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_onlostaccountrequestsent);
 #ifdef SKIP_ASM
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
-extern void* online_ErrorEvent_vtbl[];
 
 struct sMsgListNodeC2D8 {
     sMsgListNodeC2D8* next;
@@ -2355,15 +2260,10 @@ void LobbyMan::onlostaccountrequestsent(LobbyApiMsgT* msg)
 {
     mState = 1;
     if (msg->mStatus == 0) {
-        online_Event* event = (online_Event*)operator new(8, str_NetEvent, 0x20000000, 0);
-        event->mType = 207;
-        event->mVtbl = online_Event_vtbl;
+        online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(207);
         post_C2D8(((char*)this), event);
     } else {
-        online_ErrorEvent* event = (online_ErrorEvent*)operator new(0xC, str_NetEvent, 0x20000000, 0);
-        event->mType = 258;
-        event->mVtbl = online_ErrorEvent_vtbl;
-        event->mError = msg->mStatus;
+        online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(msg->mStatus);
         post_C2D8(((char*)this), event);
     }
 }
@@ -2374,7 +2274,6 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_requestLostPassword);
 #ifdef SKIP_ASM
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
 extern char str_NAME[];
 extern "C" void LobbyMan_LobbyFunctor_onlostpasswordrequestsent_invoke(void* self, void* a1, int a2);
 
@@ -2419,9 +2318,7 @@ void LobbyMan::requestLostPassword(const char* value)
     int type = 208;
     // PORT: function pointer passed through LobbyMan_sendRequest's int parameter.
     sendRequest(7, 'lost', buf, (int)LobbyMan_LobbyFunctor_onlostpasswordrequestsent_invoke, 20.0f);
-    online_Event* event = (online_Event*)operator new(8, str_NetEvent, 0x20000000, 0);
-    event->mType = type;
-    event->mVtbl = online_Event_vtbl;
+    online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
     void* mp = event;
     sMsgListC3F8_insert((sMsgListNodeC3F8*)mEventList.mpHead, mp);
 }
@@ -2432,8 +2329,6 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_onlostpasswordrequestsent);
 #ifdef SKIP_ASM
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
-extern void* online_ErrorEvent_vtbl[];
 
 struct sMsgListNodeC4F0 {
     sMsgListNodeC4F0* next;
@@ -2478,15 +2373,10 @@ void LobbyMan::onlostpasswordrequestsent(LobbyApiMsgT* msg)
 {
     mState = 1;
     if (msg->mStatus == 0) {
-        online_Event* event = (online_Event*)operator new(8, str_NetEvent, 0x20000000, 0);
-        event->mType = 210;
-        event->mVtbl = online_Event_vtbl;
+        online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(210);
         post_C4F0(((char*)this), event);
     } else {
-        online_ErrorEvent* event = (online_ErrorEvent*)operator new(0xC, str_NetEvent, 0x20000000, 0);
-        event->mType = 258;
-        event->mVtbl = online_ErrorEvent_vtbl;
-        event->mError = msg->mStatus;
+        online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(msg->mStatus);
         post_C4F0(((char*)this), event);
     }
 }
@@ -2602,9 +2492,7 @@ void LobbyMan::authenticate()
     cDirtysock_tag_TagFieldSetNumber(buf, 0x200, str_HWMASK, caps);
     // PORT: function pointer passed through LobbyMan_sendRequest's int parameter.
     sendRequest(8, 'auth', buf, (int)LobbyMan_LobbyFunctor_onauthentication_invoke, 20.0f);
-    int* event = (int*)operator new(8, str_NetEvent, 0x20000000, 0);
-    event[0] = type;
-    *(void***)((char*)event + 0x4) = online_Event_vtbl;
+    online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
     post_C610((char*)&mEventList, event);
 }
 #endif
@@ -2802,8 +2690,6 @@ extern "C" const char* NetConnMAC();
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
 extern "C" void LobbyMan_sendRequest(LobbyMan* self, int a1, int tag, void* cb, int a4, float f);
 extern "C" void LobbyMan_LobbyFunctor_onpersonaselected_invoke(void* self, void* a1, int a2);
-extern void* online_Event_vtbl[];
-extern void* online_ErrorEvent_vtbl[];
 
 struct sMsgListNodeCD50 {
     sMsgListNodeCD50* next;
@@ -2857,9 +2743,7 @@ void LobbyMan::selectPersona(const char* name)
     // PORT: function pointer passed through LobbyMan_sendRequest's int parameter.
     sendRequest(9, 'pers', buf, (int)LobbyMan_LobbyFunctor_onpersonaselected_invoke, 20.0f);
     int type = 217;
-    int* event = (int*)operator new(8, str_NetEvent, 0x20000000, 0);
-    event[0] = type;
-    *(void***)((char*)event + 0x4) = online_Event_vtbl;
+    online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
     void* mp = event;
     sMsgListCD50_insert((sMsgListNodeCD50*)mEventList.mpHead, mp);
 }
@@ -2870,8 +2754,6 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_onpersonaselected);
 #ifdef SKIP_ASM
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
-extern void* online_ErrorEvent_vtbl[];
 extern "C" void LobbyMan_requestStats(LobbyMan* self);
 
 struct sMsgListNodeCEB0 {
@@ -2919,15 +2801,10 @@ void LobbyMan::onpersonaselected(LobbyApiMsgT* msg)
     mState = 1;
     if (msg->mStatus == 0) {
         this->requestStats();
-        online_Event* event = (online_Event*)operator new(8, str_NetEvent, 0x20000000, 0);
-        event->mType = 218;
-        event->mVtbl = online_Event_vtbl;
+        online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(218);
         post_CEB0(((char*)this), event);
     } else {
-        online_ErrorEvent* event = (online_ErrorEvent*)operator new(0xC, str_NetEvent, 0x20000000, 0);
-        event->mType = 258;
-        event->mVtbl = online_ErrorEvent_vtbl;
-        event->mError = msg->mStatus;
+        online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(msg->mStatus);
         post_CEB0(((char*)this), event);
     }
 }
@@ -2974,8 +2851,6 @@ extern char str_empty_i[];
 extern char str_l[];
 extern "C" int cDirtysock_tag_TagFieldGetString4(const char* tag, char* buf, int size, const char* defval) __asm__("cDirtysock_tag_TagFieldGetString");
 extern "C" void LobbyMan_requestNews(LobbyMan* self, int value);
-extern void* online_Event_vtbl[];
-extern void* online_ErrorEvent_vtbl[];
 
 struct sMsgListNodeD048 {
     sMsgListNodeD048* next;
@@ -3036,10 +2911,7 @@ void LobbyMan::handleStatsReply(LobbyApiMsgT* msg)
         mStats.mPing = -1;
         requestNews(0);
     } else {
-        online_ErrorEvent* event = (online_ErrorEvent*)operator new(0xC, str_NetEvent, 0x20000000, 0);
-        event->mType = 258;
-        event->mVtbl = online_ErrorEvent_vtbl;
-        event->mError = msg->mStatus;
+        online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(msg->mStatus);
         post_D048(((char*)this), event);
     }
 }
@@ -3050,7 +2922,6 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_createPersona);
 #ifdef SKIP_ASM
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
 extern char str_PERS[];
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
 extern "C" void LobbyMan_LobbyFunctor_onpersonacreated_invoke(void* self, void* a1, int a2);
@@ -3102,9 +2973,7 @@ void LobbyMan::createPersona(const char* name)
         sendRequest(10, 'cper', buf, (int)LobbyMan_LobbyFunctor_onpersonacreated_invoke, 20.0f);
         LobbyMan* lobbyMan = this;
         cBXString_operatorE1(&lobbyMan->mPersonas[lobbyMan->mNumPersonas], name);
-        int* event = (int*)operator new(8, str_NetEvent, 0x20000000, 0);
-        event[0] = type;
-        *(void***)((char*)event + 0x4) = online_Event_vtbl;
+        online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
         void* mp = event;
         sMsgListD1B8_insert((sMsgListNodeD1B8*)mEventList.mpHead, mp);
     }
@@ -3121,8 +2990,6 @@ extern "C" int LobbyApi_sendCommand(void* p, int tag, void* cb, int a3, void* us
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
 
-extern void* online_Event_vtbl[];
-extern void* online_ErrorEvent_vtbl[];
 
 struct sMsgListNodeD2D8 {
     sMsgListNodeD2D8* next;
@@ -3170,17 +3037,12 @@ void LobbyMan::onpersonacreated(LobbyApiMsgT* msg)
     mState = 1;
     if (msg->mStatus == 0) {
         (mNumPersonas)++;
-        online_Event* event = (online_Event*)operator new(8, str_NetEvent, 0x20000000, 0);
-        event->mType = 214;
-        event->mVtbl = online_Event_vtbl;
+        online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(214);
         post_D2D8(((char*)this), event);
     } else {
         if (msg->mStatus == kLobbyErr_dupl)
             this->readNameOptions(msg);
-        online_ErrorEvent* event = (online_ErrorEvent*)operator new(0xC, str_NetEvent, 0x20000000, 0);
-        event->mType = 258;
-        event->mVtbl = online_ErrorEvent_vtbl;
-        event->mError = msg->mStatus;
+        online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(msg->mStatus);
         post_D2D8(((char*)this), event);
     }
 }
@@ -3191,7 +3053,6 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_deletePersona);
 #ifdef SKIP_ASM
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
 extern char str_PERS[];
 extern "C" void LobbyMan_LobbyFunctor_onpersonadeleted_invoke(void* self, void* a1, int a2);
 
@@ -3239,9 +3100,7 @@ void LobbyMan::deletePersona(int idx)
         // PORT: function pointer passed through LobbyMan_sendRequest's int parameter.
         sendRequest(11, 'dper', buf, (int)LobbyMan_LobbyFunctor_onpersonadeleted_invoke, 20.0f);
         mDeletePersonaIdx = idx;
-        int* event = (int*)operator new(8, str_NetEvent, 0x20000000, 0);
-        event[0] = type;
-        *(void***)((char*)event + 0x4) = online_Event_vtbl;
+        online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
         void* mp = event;
         sMsgListD428_insert((sMsgListNodeD428*)mEventList.mpHead, mp);
     }
@@ -3258,8 +3117,6 @@ extern "C" int LobbyApi_sendCommand(void* p, int tag, void* cb, int a3, void* us
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
 extern "C" void* cBXString_operatorE(void* self, void* other);
-extern void* online_Event_vtbl[];
-extern void* online_ErrorEvent_vtbl[];
 
 struct sMsgListNodeD538 {
     sMsgListNodeD538* next;
@@ -3312,15 +3169,10 @@ void LobbyMan::onpersonadeleted(LobbyApiMsgT* msg)
         lobbyMan->mNumPersonas--;
         for (int i = lobbyMan->mDeletePersonaIdx; i < lobbyMan->mNumPersonas; i++)
             cBXString_operatorE(&lobbyMan->mPersonas[i], &lobbyMan->mPersonas[i + 1]);
-        online_Event* event = (online_Event*)operator new(8, str_NetEvent, 0x20000000, 0);
-        event->mVtbl = online_Event_vtbl;
-        event->mType = 216;
+        online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(216);
         post_D538(lst, event);
     } else {
-        online_ErrorEvent* event = (online_ErrorEvent*)operator new(0xC, str_NetEvent, 0x20000000, 0);
-        event->mType = 258;
-        event->mVtbl = online_ErrorEvent_vtbl;
-        event->mError = msg->mStatus;
+        online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(msg->mStatus);
         post_D538((char*)&mEventList, event);
     }
 }
@@ -3373,7 +3225,7 @@ void LobbyMan::onroomlistupdate()
     online_Event* event = (online_Event*)cMemMan_alloc(8, str_NetEvent, 0x20000000, 0);
     sMsgListNodeK6c0* list = (sMsgListNodeK6c0*)mEventList.mpHead;
     event->mType = 223;
-    event->mVtbl = online_Event_vtbl;
+    VPTR_OF(online_Event, event) = online_Event_vtbl;
     void* mp = event;
     sMsgListK6c0_insert(list, mp);
 }
@@ -3479,8 +3331,6 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_onroomselected);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
-extern void* online_ErrorEvent_vtbl[];
 extern char str_empty_i[];
 extern char str_NAME[];
 extern "C" void cBXString_Reset(void* self);
@@ -3535,16 +3385,11 @@ void LobbyMan::onroomselected(LobbyApiMsgT* msg)
         cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_NAME), buf, 0x100,
                                           str_empty_i);
         cBXString_operatorE1(&mRoomName, buf);
-        online_Event* event = (online_Event*)operator new(8, str_NetEvent, 0x20000000, 0);
-        event->mType = 220;
-        event->mVtbl = online_Event_vtbl;
+        online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(220);
         post_D8F8(((char*)this), event);
     } else {
         cBXString_Reset(&mRoomName);
-        online_ErrorEvent* event = (online_ErrorEvent*)operator new(0xC, str_NetEvent, 0x20000000, 0);
-        event->mType = 258;
-        event->mVtbl = online_ErrorEvent_vtbl;
-        event->mError = msg->mStatus;
+        online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(msg->mStatus);
         post_D8F8(((char*)this), event);
     }
 }
@@ -3624,8 +3469,6 @@ extern char str_empty_i[];
 extern "C" const char* cDirtysock_tag_TagFieldFind(const char* record, const char* name);
 extern "C" int cDirtysock_tag_TagFieldGetString4(const char* tag, char* buf, int size, const char* defval) __asm__("cDirtysock_tag_TagFieldGetString");
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
-extern void* online_Event_vtbl[];
-extern void* online_ErrorEvent_vtbl[];
 
 struct sMsgListNodeDB80 {
     sMsgListNodeDB80* next;
@@ -3677,15 +3520,10 @@ void LobbyMan::onRoomCreated(LobbyApiMsgT* msg)
         cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_NAME), buf, 0x100,
                                           str_empty_i);
         cBXString_operatorE1(&mRoomName, buf);
-        online_Event* event = (online_Event*)operator new(8, str_NetEvent, 0x20000000, 0);
-        event->mType = type;
-        event->mVtbl = online_Event_vtbl;
+        online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
         post_DB80(((char*)this), event);
     } else {
-        online_ErrorEvent* event = (online_ErrorEvent*)operator new(0xC, str_NetEvent, 0x20000000, 0);
-        event->mType = 258;
-        event->mVtbl = online_ErrorEvent_vtbl;
-        event->mError = status;
+        online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(status);
         post_DB80(((char*)this), event);
     }
 }
@@ -3751,7 +3589,6 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_onPingReceived);
 #ifdef SKIP_ASM
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
 extern void* online_PingEvent_vtbl[];
 extern char str_NAME[];
 extern char str_empty_i[];
@@ -3847,8 +3684,6 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_onAbuseReportReceived);
 #ifdef SKIP_ASM
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
-extern void* online_ErrorEvent_vtbl[];
 
 struct sMsgListNodeDF98 {
     sMsgListNodeDF98* next;
@@ -3896,15 +3731,10 @@ void LobbyMan::onAbuseReportReceived(LobbyApiMsgT* msg)
     int status = msg->mStatus;
     if (status == 0) {
         int type = 232;
-        online_Event* event = (online_Event*)operator new(8, str_NetEvent, 0x20000000, 0);
-        event->mType = type;
-        event->mVtbl = online_Event_vtbl;
+        online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
         post_DF98(((char*)this), event);
     } else {
-        online_ErrorEvent* event = (online_ErrorEvent*)operator new(0xC, str_NetEvent, 0x20000000, 0);
-        event->mType = 258;
-        event->mVtbl = online_ErrorEvent_vtbl;
-        event->mError = status;
+        online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(status);
         post_DF98(((char*)this), event);
     }
 }
@@ -3946,7 +3776,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
 extern void* online_NewsEvent_vtbl[];
-extern void* online_Event_vtbl[];
 extern char str_BUDDYSERVERNAME[];
 extern char str_BUDDYPORT[];
 extern char str_BUDDYRESOURCE[];
@@ -4036,9 +3865,7 @@ void LobbyMan::onNewsRetrieved(LobbyApiMsgT* msg)
             // PORT: a pointer passed through BuddyMan_connect's int parameter.
             BuddyMan_mBuddyMan->connect(host, port, mPersona, mPassword, (int)name);
         }
-        online_Event* event = (online_Event*)operator new(8, str_NetEvent, 0x20000000, 0);
-        event->mType = 273;
-        event->mVtbl = online_Event_vtbl;
+        online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(273);
         post_E138(((char*)this), event);
     }
 }
@@ -4165,8 +3992,6 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_onRanklistRetrieved);
 #ifdef SKIP_ASM
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
-extern void* online_ErrorEvent_vtbl[];
 extern char str_START[];
 extern char str_SEQN[];
 extern char str_RANGE[];
@@ -4210,10 +4035,7 @@ void LobbyMan::onRanklistRetrieved(LobbyApiMsgT* msg)
         int range = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_RANGE), 0);
         mRankCount[idx] = start + range;
     } else {
-        online_ErrorEvent* event = (online_ErrorEvent*)operator new(0xC, str_NetEvent, 0x20000000, 0);
-        event->mType = 258;
-        event->mVtbl = online_ErrorEvent_vtbl;
-        event->mError = status;
+        online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(status);
         online_Event* mp = (online_Event*)event; // same layout: an ErrorEvent starts with its Event base
         sMsgListE590_insert((_List_node<online_Event*>*)mEventList.mpHead, mp);
     }
@@ -4225,7 +4047,6 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_findPlayer);
 #ifdef SKIP_ASM
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
 extern char str_PERS[];
 extern "C" void LobbyMan_LobbyFunctor_onPlayerFound_invoke(void* self, void* a1, int a2);
 
@@ -4268,9 +4089,7 @@ void LobbyMan::findPlayer(const char* name)
     if (*(int*)this != 0) {
         if (strcasecmp(mPersona, (void*)name) == 0) {
             int type = 270;
-            online_Event* event = (online_Event*)operator new(8, str_NetEvent, 0x20000000, 0);
-            event->mType = type;
-            event->mVtbl = online_Event_vtbl;
+            online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
             void* mp = event;
             sMsgListE6D0_insert((sMsgListNodeE6D0*)mEventList.mpHead, mp);
         } else {
@@ -4305,7 +4124,6 @@ extern char str_ROOM[];
 extern "C" int cDirtysock_tag_TagFieldGetString4(const char* tag, char* buf, int size, const char* defval) __asm__("cDirtysock_tag_TagFieldGetString");
 extern "C" void* cBXString_cBXString2(void* self, const char* s);
 extern void* online_FindPlayerEvent_vtbl[];
-extern void* online_ErrorEvent_vtbl[];
 
 struct sMsgListNodeE7F0 {
     sMsgListNodeE7F0* next;
@@ -4402,10 +4220,7 @@ void LobbyMan::onPlayerFound(LobbyApiMsgT* msg)
         event->rec = rec;
         post_E7F0(((char*)this), event);
     } else {
-        online_ErrorEvent* event = (online_ErrorEvent*)operator new(0xC, str_NetEvent, 0x20000000, 0);
-        event->mType = 258;
-        event->mVtbl = online_ErrorEvent_vtbl;
-        event->mError = err;
+        online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(err);
         post_E7F0(((char*)this), event);
     }
 }
@@ -4542,10 +4357,7 @@ void LobbyMan::handlePlayerInfoReply(LobbyApiMsgT* msg)
         void* mp = netEvent;
         eventList->insert(eventList->end(), mp);
     } else if (type != kLobbyErr_uusr) {
-        int* netEvent = (int*)operator new(0xC, str_NetEvent, 0x20000000, 0);
-        netEvent[0] = 258;
-        *(void***)((char*)netEvent + 0x4) = online_ErrorEvent_vtbl;
-        netEvent[2] = type;
+        online_ErrorEvent* netEvent = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(type);
         sMsgList_25EB00* eventList = (sMsgList_25EB00*)(&mEventList.mpHead);
         void* mp = netEvent;
         eventList->insert(eventList->end(), mp);
@@ -4605,8 +4417,6 @@ extern char str_star[];
 extern "C" int* lobbyman_getGameConnMan();
 extern "C" void cGameConnMan_shutdown(cGameConnMan* p, int arg);
 extern "C" void LobbyMan_LobbyFunctor_onQuickMatchResponse_invoke(void* self, void* a1, int a2);
-extern void* online_Event_vtbl[];
-extern void* online_ErrorEvent_vtbl[];
 
 struct sMsgListNodeEED8 {
     sMsgListNodeEED8* next;
@@ -4665,9 +4475,7 @@ void LobbyMan::cancelQuickMatch()
     }
     *(int*)this = 1;
     int type = 231;
-    online_Event* netEvent = (online_Event*)operator new(8, str_NetEvent, 0x20000000, 0);
-    netEvent->mType = type;
-    netEvent->mVtbl = online_Event_vtbl;
+    online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(type);
     post_EED8(((char*)this), netEvent);
 }
 #endif
@@ -4680,7 +4488,6 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_onQuickMatchResponse);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
 
 struct sMsgListNodeK2e {
     sMsgListNodeK2e* next;
@@ -4707,7 +4514,6 @@ static inline sMsgListIterK2e sMsgListK2e_insert(sMsgListIterK2e pos, void* cons
     return tmp;
 }
 
-extern void* online_ErrorEvent_vtbl[];
 
 /**
  * Handles the lobby server's reply to a quick-match ('quik') request.
@@ -4726,10 +4532,7 @@ void LobbyMan::onQuickMatchResponse(LobbyApiMsgT* msg)
     } else {
         mState = 1;
         int status = msg->mStatus;
-        online_ErrorEvent* event = (online_ErrorEvent*)operator new(0xC, str_NetEvent, 0x20000000, 0);
-        event->mType = 258;
-        event->mVtbl = online_ErrorEvent_vtbl;
-        event->mError = status;
+        online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(status);
         void* mp = event;
         sMsgListK2e_insert((sMsgListNodeK2e*)mEventList.mpHead, mp);
     }
@@ -5155,7 +4958,6 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_cancelChallenge);
 #ifdef SKIP_ASM
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
 extern "C" void LobbyApi_cancelCallbacks(void* p, int a);
 extern "C" void LobbyMan_clearChallenge(LobbyMan* self);
 extern "C" void LobbyMan_leaveGame(LobbyMan* self, int type);
@@ -5212,9 +5014,7 @@ void LobbyMan::cancelChallenge(int notify, int flag)
         }
         if (notify) {
             int type = 238;
-            int* netEvent = (int*)operator new(8, str_NetEvent, 0x20000000, 0);
-            netEvent[0] = type;
-            *(void***)((char*)netEvent + 0x4) = online_Event_vtbl;
+            online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(type);
             void* mp = netEvent;
             sMsgListF628_insert((sMsgListNodeF628*)mEventList.mpHead, mp);
         }
@@ -5227,7 +5027,6 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_leaveGame);
 #ifdef SKIP_ASM
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
 extern char str_PERS[];
 extern char str_star[];
 
@@ -5278,9 +5077,7 @@ void LobbyMan::leaveGame(int type)
             *(int*)this = 1;
         }
         if (type != 0) {
-            int* netEvent = (int*)operator new(8, str_NetEvent, 0x20000000, 0);
-            netEvent[0] = type;
-            *(void***)((char*)netEvent + 0x4) = online_Event_vtbl;
+            online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(type);
             void* mp = netEvent;
             sMsgListF740_insert((sMsgListNodeF740*)mEventList.mpHead, mp);
         }
@@ -5312,7 +5109,6 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_onchallengeresponse);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_ErrorEvent_vtbl[];
 extern char str_empty_i[];
 extern char str_MODE[];
 extern char str_chal[];
@@ -5370,10 +5166,7 @@ void LobbyMan::onchallengeresponse(LobbyApiMsgT* msg)
         if (*(int*)this == 21) {
             *(int*)this = 1;
             LobbyMan_sendAbortChallenge(((char*)this));
-            online_ErrorEvent* event = (online_ErrorEvent*)operator new(0xC, str_NetEvent, 0x20000000, 0);
-            event->mType = 258;
-            event->mVtbl = online_ErrorEvent_vtbl;
-            event->mError = msg->mStatus;
+            online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(msg->mStatus);
             void* mp = event;
             sMsgListF8A0_insert((sMsgListNodeF8A0*)mEventList.mpHead, mp);
         }
@@ -5558,7 +5351,6 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_sendLockChallenge);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
 extern char str_lockChal_b[];
 extern float LobbyMan_challengeCountdown;
 
@@ -5601,9 +5393,7 @@ void LobbyMan::sendLockChallenge(int playerName, int newState)
     sendPrivateMessage(playerName, str_lockChal_b);
     int kind = 272;
     *(int*)this = newState;
-    int* netEvent = (int*)operator new(8, str_NetEvent, 0x20000000, 0);
-    netEvent[0] = kind;
-    *(void***)((char*)netEvent + 0x4) = online_Event_vtbl;
+    online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(kind);
     void* mp = netEvent;
     sMsgList_0025FC70_insert((sMsgListNode_0025FC70*)mEventList.mpHead, mp);
     mTimeout = 20.0f;
@@ -5656,7 +5446,6 @@ struct sNetState {
 };
 
 
-extern void* online_Event_vtbl[];
 
 extern char str_NetEvent[];
 
@@ -5675,9 +5464,7 @@ extern "C" int cDirtysock_tag_TagFieldSetString(char* buf, int size, const char*
 // Queue a simple tag message {type, online_Event_vtbl vtable} on the session's list.
 static inline void postMsg(char* self, int type)
 {
-    int* m = (int*)operator new(8, str_NetEvent, 0x20000000, 0);
-    m[0] = type;
-    *(void***)((char*)m + 0x4) = online_Event_vtbl;
+    online_Event* m = new (str_NetEvent, 0x20000000, 0) online_Event(type);
     void* mp = m;
     sMsgList_insert(*(sMsgListNode**)(self + 0xF0), mp);
 }
@@ -6146,22 +5933,20 @@ void LobbyMan::onresultsreportresponse(LobbyApiMsgT* msg)
     cBE_getInterface_Fv(SSXApp->BE, 7);
     if (msg->mStatus == 0 || (msg->mStatus == kLobbyErr_rank && cBENetworkInterface_networkOpt.bIsRankedGame == 0)) {
         int type = 257;
-        online_Event* event = (online_Event*)operator new(8, str_NetEvent, 0x20000000, 0);
-        event->mType = type;
-        event->mVtbl = online_Event_vtbl;
+        online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
         post_0C68((char*)&mEventList, event);
     } else {
         int err = msg->mStatus;
         char* lst = (char*)&mEventList;
         online_ErrorEvent* event = (online_ErrorEvent*)cMemMan_alloc(0xC, str_NetEvent, 0x20000000, 0);
         event->mType = 258;
-        event->mVtbl = online_Event_vtbl;
-        event->mVtbl = online_ErrorEvent_vtbl;
+        VPTR_OF(online_Event, event) = online_Event_vtbl;
+        VPTR_OF(online_Event, event) = online_ErrorEvent_vtbl;
         event->mError = err;
         post_0C68(lst, event);
         int type = 257;
         online_Event* resultEvent = (online_Event*)cMemMan_alloc(8, str_NetEvent, 0x20000000, 0);
-        resultEvent->mVtbl = online_Event_vtbl;
+        VPTR_OF(online_Event, resultEvent) = online_Event_vtbl;
         resultEvent->mType = type;
         post_0C68(lst, resultEvent);
     }
@@ -6647,7 +6432,6 @@ INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_onconnect);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
 extern "C" void* BuddyApi_requestRoster(void* h, void* cb, void* user);
 extern "C" void SortList_setSort(void* h, int a, int b, void* cb);
 extern "C" void BuddyMan_setPresence(BuddyMan* self, int a1, int a2, int a3, int a4, int a5);
@@ -6733,9 +6517,7 @@ void BuddyMan::onconnect(int* msg)
             mbLoggedIn = 1;
         } else {
             LobbyMan* owner = LobbyMan_mLobbyMan;
-            online_Event* event = (online_Event*)operator new(8, str_NetEvent, 0x20000000, 0);
-            event->mVtbl = online_Event_vtbl;
-            event->mType = kNetEvent_BuddyConnect;
+            online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(kNetEvent_BuddyConnect);
             post_15C8((char*)owner, event);
             int error = msg[2];
             mbDisconnected = 1;
@@ -6814,13 +6596,13 @@ extern "C" void BuddyMan_onrosterupdate(BuddyMan* self, int* msg)
         (self)->mbRosterDone = 1;
         LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
         online_Event* event = (online_Event*)operator new(8, str_NetEvent, 0x20000000, 0);
-        event->mVtbl = online_Event_vtbl;
+        VPTR_OF(online_Event, event) = online_Event_vtbl;
         event->mType = type;
         post_1770((char*)lobbyMan, event);
     } else {
         LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
         online_Event* event = (online_Event*)operator new(8, str_NetEvent, 0x20000000, 0);
-        event->mVtbl = online_Event_vtbl;
+        VPTR_OF(online_Event, event) = online_Event_vtbl;
         event->mType = 262;
         post_1770((char*)lobbyMan, event);
     }
@@ -6835,7 +6617,6 @@ INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_onBuddyAdd);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
 
 struct sMsgListIter_002618C0 {
     _List_node<online_Event*>* node;
@@ -6868,9 +6649,7 @@ static inline sMsgListIter_002618C0 sMsgList_002618C0_insert(sMsgListIter_002618
 extern "C" void BuddyMan_onBuddyAdd(int buddyMan)
 {
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-    online_Event* event = (online_Event*)cMemMan_alloc(8, str_NetEvent, 0x20000000, 0);
-    event->mVtbl = online_Event_vtbl;
-    event->mType = 266;
+    online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(266);
     online_Event* mp = event;
     sMsgList_002618C0_insert((_List_node<online_Event*>*)lobbyMan->mEventList.mpHead, mp);
 }
@@ -6884,7 +6663,6 @@ INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_onBuddyDelete);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
 
 struct sMsgListIter_00261970 {
     _List_node<online_Event*>* node;
@@ -6918,9 +6696,7 @@ static inline sMsgListIter_00261970 sMsgList_00261970_insert(sMsgListIter_002619
 extern "C" void BuddyMan_onBuddyDelete(int buddyMan)
 {
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-    online_Event* event = (online_Event*)cMemMan_alloc(8, str_NetEvent, 0x20000000, 0);
-    event->mVtbl = online_Event_vtbl;
-    event->mType = 267;
+    online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(267);
     online_Event* mp = event;
     sMsgList_00261970_insert((_List_node<online_Event*>*)lobbyMan->mEventList.mpHead, mp);
 }
@@ -6989,15 +6765,6 @@ static inline void sTagVec_00261A28_remove(char* self, char* name)
     }
 }
 
-// online::Event with its inline constructor Event(int type) (stores the type, then the vtable).
-struct online_EventCtor : online_Event {
-    online_EventCtor(int type)
-    {
-        mType = type;
-        mVtbl = online_Event_vtbl;
-    }
-};
-
 /**
  * Handles an incoming buddy private message: stores it and tells the front end.
  *
@@ -7036,7 +6803,7 @@ void BuddyMan::onReceiveMessage(BuddyApiMsgT* msg)
     }
     int kind = 265;
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-    online_EventCtor* event = new (str_NetEvent, 0x20000000, 0) online_EventCtor(kind);
+    online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(kind);
     sMsgList_00261A28_insert((_List_node<online_Event*>*)lobbyMan->mEventList.mpHead, event);
 }
 #endif
@@ -7047,7 +6814,6 @@ INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_storeMessage);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
 extern char str_cPrivateMessage_b[];
 extern "C" int BuddyMan_isBuddyByName(BuddyMan* self, int a1);
 extern "C" int BuddyMan_isBlockedByName(BuddyMan* self, int a1);
@@ -7146,9 +6912,7 @@ void BuddyMan::storeMessage(char* name, char* text, char* date)
             addRosterEntry(name, 2, &err, 0);
             int type = 264;
             LobbyMan* owner = LobbyMan_mLobbyMan;
-            int* netEvent = (int*)operator new(8, str_NetEvent, 0x20000000, 0);
-            netEvent[0] = type;
-            *(void***)((char*)netEvent + 0x4) = online_Event_vtbl;
+            online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(type);
             post_1CD0((char*)owner, netEvent);
         }
     }
@@ -7933,7 +7697,6 @@ extern char str_NetEvent[];
 extern char str_StlBlock_b[];
 extern char str_cChallenger[];
 extern char cChallenger_vtbl[];
-extern void* online_Event_vtbl[];
 
 struct sMsgListNode_262AF0 {
     sMsgListNode_262AF0* next;
@@ -8047,9 +7810,7 @@ void BuddyMan::addChallenge(char* name, int locationId, int gameMode, int gameEv
             int type = 264;
             addRosterEntry(name, 2, &err, 0);
             LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-            int* netEvent = (int*)operator new(8, str_NetEvent, 0x20000000, 0);
-            netEvent[0] = type;
-            *(void***)((char*)netEvent + 0x4) = online_Event_vtbl;
+            online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(type);
             post_262AF0((char*)lobbyMan, netEvent);
         }
     }
@@ -8062,9 +7823,7 @@ void BuddyMan::addChallenge(char* name, int locationId, int gameMode, int gameEv
     void* op = challenger;
     push_back_262AF0(((char*)this), (sObjVec_262AF0*)(&mChallengersAlloc), op);
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-    int* netEvent = (int*)operator new(8, str_NetEvent, 0x20000000, 0);
-    *(void***)((char*)netEvent + 0x4) = online_Event_vtbl;
-    netEvent[0] = 236;
+    online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(236);
     post_262AF0((char*)lobbyMan, netEvent);
 }
 #endif
@@ -8639,7 +8398,6 @@ INCLUDE_ASM("dirtysock/tagsunk", cConnMan_disconnect);
 #ifdef SKIP_ASM
 extern char str_StlBlock_b[];
 extern char str_NetErrorEvent[];
-extern void* online_NetErrorEvent_vtbl[];
 extern "C" void BuddyMan_createInstance(void);
 extern "C" int BuddyMan_isLoggedIn(void* p);
 extern "C" void BuddyMan_reconnect(BuddyMan* p);
@@ -8702,10 +8460,7 @@ extern "C" void cConnMan_disconnect(int* out, int val)
         cCommSystem_netConnDisconnect(cCommSystem_mCommSystem);
         if (val != 0) {
             LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-            int* errorEvent = (int*)operator new(0xC, str_NetErrorEvent, 0x20000000, 0);
-            errorEvent[0] = 278;
-            *(void***)((char*)errorEvent + 0x4) = online_NetErrorEvent_vtbl;
-            errorEvent[2] = val;
+            online_NetErrorEvent* errorEvent = new (str_NetErrorEvent, 0x20000000, 0) online_NetErrorEvent(val);
             void* mp = errorEvent;
             sMsgList36F0_insert(((sMsgListNode36F0*)lobbyMan->mEventList.mpHead), mp);
         }
@@ -8729,8 +8484,6 @@ static inline bool isState_3828(int st)
 {
     return cCommSystem_mCommSystem->mNetConnState == st;
 }
-extern void* online_Event_vtbl[];
-extern void* online_ErrorEvent_vtbl[];
 
 struct sMsgListNode3828 {
     sMsgListNode3828* next;
@@ -8783,9 +8536,7 @@ extern "C" void cConnMan_update(int* self)
         if (isState_3828(5)) {
             connection->mState = 2;
             LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-            int* netEvent = (int*)operator new(8, str_NetEvent, 0x20000000, 0);
-            *(void***)((char*)netEvent + 0x4) = online_Event_vtbl;
-            netEvent[0] = 261;
+            online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(261);
             post_3828((char*)lobbyMan, netEvent);
         } else if (isState_3828(6)) {
             cConnMan_disconnect(self, cCommSystem_mCommSystem->mNetConnError);
@@ -8924,8 +8675,6 @@ extern "C" void cSetupMan_destroyInstance(void);
 extern "C" void cVoipMan_disconnect(cVoipMan* self);
 extern "C" void cVoipMan_turnVoiceOff(cVoipMan* self);
 extern "C" void LobbyMan_leaveGame(LobbyMan* self, int type);
-extern void* online_Event_vtbl[];
-extern void* online_ErrorEvent_vtbl[];
 
 struct sMsgListNode3BA8 {
     sMsgListNode3BA8* next;
@@ -8984,15 +8733,11 @@ void cGameConnMan::shutdown(int reason)
     self[0] = 0;
     if (reason == 1) {
         LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-        online_Event* netEvent = (online_Event*)operator new(8, str_NetEvent, 0x20000000, 0);
-        netEvent->mVtbl = online_Event_vtbl;
-        netEvent->mType = 268;
+        online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(268);
         post_3BA8((char*)lobbyMan, netEvent);
     } else if (reason == 0) {
         LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-        online_Event* netEvent = (online_Event*)operator new(8, str_NetEvent, 0x20000000, 0);
-        netEvent->mVtbl = online_Event_vtbl;
-        netEvent->mType = 274;
+        online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(274);
         post_3BA8((char*)lobbyMan, netEvent);
     }
 }
@@ -9096,9 +8841,7 @@ extern "C" void cGameConnMan_update(int* self)
             if (!tsIsState_263CF0(11))
             {
                 LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-                int* netEvent = (int*)operator new(8, str_NetEvent, 0x20000000, 0);
-                *(void***)((char*)netEvent + 0x4) = online_Event_vtbl;
-                netEvent[0] = 275;
+                online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(275);
                 post_3BA8((char*)lobbyMan, netEvent);
             }
             ((cGameConnMan*)self)->shutdown(2);
@@ -9272,7 +9015,6 @@ INCLUDE_ASM("dirtysock/tagsunk", cSetupMan_update);
 #ifdef SKIP_ASM
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
 extern "C" void cSetupMan_receivePackets(cSetupMan* self);
 extern "C" void cSetupMan_flushSendQueue(cSetupMan* p);
 extern "C" void cSetupMan_sendMessage(void* self, void* msg, int size);
@@ -9398,9 +9140,7 @@ void cSetupMan::update()
         } else {
             self->mState = 7;
             LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-            int* netEvent = (int*)cMemMan_alloc(8, str_NetEvent, 0x20000000, 0);
-            *(void***)((char*)netEvent + 4) = online_Event_vtbl;
-            netEvent[0] = 246;
+            online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(246);
             post_42B8((char*)lobbyMan, netEvent);
         }
     }
@@ -9918,7 +9658,6 @@ INCLUDE_ASM("dirtysock/tagsunk", cSetupMan_confirmCharacter);
 #ifdef SKIP_ASM
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
 extern "C" void cSetupMan_applyMyCharacter(cSetupMan* self, int charID);
 extern "C" void cSetupMan_sendCharacterMessage(cSetupMan* self, int type, int rider, int state);
 
@@ -9970,9 +9709,7 @@ void cSetupMan::confirmCharacter(int rider)
         int type = 244;
         sendCharacterMessage(2, rider, *(int*)this);
         LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-        int* netEvent = (int*)operator new(8, str_NetEvent, 0x20000000, 0);
-        netEvent[0] = type;
-        *(void***)((char*)netEvent + 0x4) = online_Event_vtbl;
+        online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(type);
         void* mp = netEvent;
         sMsgList5018_insert(((sMsgListNode5018*)lobbyMan->mEventList.mpHead), mp);
     } else {
@@ -10014,7 +9751,6 @@ INCLUDE_ASM("dirtysock/tagsunk", cSetupMan_handleOpponentHighlight);
 #ifdef SKIP_ASM
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
 struct sName7_00264D80;
 extern "C" void cSetupMan_applyOpponentCharacter(cSetupMan* self, int charID, sName7_00264D80* name);
 extern "C" void cSetupMan_sendCharacterMessage(cSetupMan* self, int type, int rider, int state);
@@ -10070,9 +9806,7 @@ extern "C" void cSetupMan_handleOpponentHighlight(cSetupMan* self, int rider, sN
     self->sendCharacterMessage(1, rider, *(int*)self);
     {
         LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-        int* netEvent = (int*)operator new(8, str_NetEvent, 0x20000000, 0);
-        netEvent[0] = type;
-        *(void***)((char*)netEvent + 0x4) = online_Event_vtbl;
+        online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(type);
         void* mp = netEvent;
         sMsgList5190_insert(((sMsgListNode5190*)lobbyMan->mEventList.mpHead), mp);
     }
@@ -10084,7 +9818,6 @@ INCLUDE_ASM("dirtysock/tagsunk", cSetupMan_handleOpponentConfirm);
 #ifdef SKIP_ASM
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
 struct sName7_00264D80;
 extern "C" void cSetupMan_applyOpponentCharacter(cSetupMan* self, int charID, sName7_00264D80* name);
 extern "C" void cSetupMan_sendCharacterMessage(cSetupMan* self, int type, int rider, int state);
@@ -10137,9 +9870,7 @@ void cSetupMan::handleOpponentConfirm(int rider)
     sendCharacterMessage(3, rider, *(int*)this);
     {
         LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-        int* netEvent = (int*)operator new(8, str_NetEvent, 0x20000000, 0);
-        netEvent[0] = type;
-        *(void***)((char*)netEvent + 0x4) = online_Event_vtbl;
+        online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(type);
         void* mp = netEvent;
         sMsgList5290_insert(((sMsgListNode5290*)lobbyMan->mEventList.mpHead), mp);
     }
@@ -10154,7 +9885,6 @@ INCLUDE_ASM("dirtysock/tagsunk", cSetupMan_handleOpponentUnconfirm);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
 
 struct sMsgListNode_00265398 {
     sMsgListNode_00265398* next;
@@ -10181,11 +9911,6 @@ static inline sMsgListIter_00265398 sMsgList_00265398_insert(sMsgListIter_002653
     return tmp;
 }
 
-struct sMsg_00265398 {
-    int kind;
-    void** vt;
-};
-
 /**
  * Handles the opponent withdrawing a character confirmation on the host's setup manager.
  *
@@ -10197,9 +9922,7 @@ extern "C" void cSetupMan_handleOpponentUnconfirm(int* self)
     if (*self == 3)
         *self = 2;
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-    sMsg_00265398* netEvent = (sMsg_00265398*)cMemMan_alloc(8, str_NetEvent, 0x20000000, 0);
-    netEvent->vt = online_Event_vtbl;
-    netEvent->kind = 247;
+    online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(247);
     void* mp = netEvent;
     sMsgList_00265398_insert(((sMsgListNode_00265398*)lobbyMan->mEventList.mpHead), mp);
 }
@@ -12894,24 +12617,27 @@ int cDSockChannel::getChannelType()
 #endif
 
 //100%
-INCLUDE_ASM("dirtysock/tagsunk", online_Event__Event);
+INCLUDE_ASM("dirtysock/tagsunk", _$_Q26online5Event);
 #ifdef SKIP_ASM
 extern void* online_Event_vtbl[];
 void operator_delete(int*);
+
+extern "C" void online_Event__Event(online_Event* self, int flags) __asm__("_$_Q26online5Event");
 
 /**
  * Destroys a plain online event: restores the event vtable online_Event_vtbl at +0x4 and frees the object when bit 0 of
  * @p flags is set.
  *
  * Slot 1 of online_Event_vtbl, the vtable of the 8-byte kind-only events (kind at +0x0, tag "NetEvent") posted on
- * LobbyMan's mEventList.
+ * LobbyMan's mEventList. The out-of-line copy of the inline online::Event::~Event (g++'s symbol
+ * _$_Q26online5Event): a C function, since the destructor is inline in online/onlineevent.h (every derived destructor
+ * inlines it) and `#pragma interface` emits no copy.
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
-// deleting destructor: reset the vtable, free when bit 0 of flags is set
 extern "C" void online_Event__Event(online_Event* self, int flags)
 {
-    self->mVtbl = online_Event_vtbl;
+    VPTR_OF(online_Event, self) = online_Event_vtbl;
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -12921,47 +12647,38 @@ extern "C" void online_Event__Event(online_Event* self, int flags)
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", online_Event_clone);
 #ifdef SKIP_ASM
-extern char str_NetEvent[];
-extern void* online_Event_vtbl[];
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-
 /**
- * Copies a plain online event: allocates 8 bytes tagged "NetEvent" with the same kind (+0x0) and vtable
- * online_Event_vtbl.
- *
- * Slot 2 of online_Event_vtbl.
+ * Copies a plain online event: a new 8-byte event tagged "NetEvent" with the same type.
  *
  * @return the new event
  */
-extern "C" void* online_Event_clone(int* self)
+online_Event* online::Event::clone() const
 {
-    online_Event* copy = (online_Event*)cMemMan_alloc(8, str_NetEvent, 0x20000000, 0);
-    int kind = *self;
-    copy->mVtbl = online_Event_vtbl;
-    copy->mType = kind;
-    return copy;
+    return new (str_NetEvent, 0x20000000, 0) online_Event(mType);
 }
 #endif
 
 //100%
-INCLUDE_ASM("dirtysock/tagsunk", online_ErrorEvent__ErrorEvent);
+INCLUDE_ASM("dirtysock/tagsunk", _$_Q26online10ErrorEvent);
 #ifdef SKIP_ASM
 extern void* online_Event_vtbl[];
 void operator_delete(int*);
+
+extern "C" void online_ErrorEvent__ErrorEvent(online_ErrorEvent* self, int flags) __asm__("_$_Q26online10ErrorEvent");
 
 /**
  * Destroys an error event (vtable online_ErrorEvent_vtbl): restores the base event vtable online_Event_vtbl at +0x4 and
  * frees the object when bit 0 of @p flags is set.
  *
  * Slot 1 of online_ErrorEvent_vtbl, the vtable of the 0xC-byte kind-258 events that carry an error code at +0x8
- * (LobbyMan posts them with codes such as 'time').
+ * (LobbyMan posts them with codes such as 'time'). The out-of-line copy of the inline online::ErrorEvent::~ErrorEvent
+ * (g++'s symbol _$_Q26online10ErrorEvent): a C function, since online::AcctTooYoungEvent's destructor inlines it.
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
-// deleting destructor: reset the vtable, free when bit 0 of flags is set
 extern "C" void online_ErrorEvent__ErrorEvent(online_ErrorEvent* self, int flags)
 {
-    self->mVtbl = online_Event_vtbl;
+    VPTR_OF(online_Event, self) = online_Event_vtbl;
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -12971,130 +12688,70 @@ extern "C" void online_ErrorEvent__ErrorEvent(online_ErrorEvent* self, int flags
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", online_ErrorEvent_clone);
 #ifdef SKIP_ASM
-extern char str_NetEvent[];
-extern void* online_ErrorEvent_vtbl[];
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-
 /**
- * Copies an error event: allocates 0xC bytes tagged "NetEvent" with kind 258, vtable online_ErrorEvent_vtbl and the
- * error code (+0x8) of @p self.
- *
- * Slot 2 of online_ErrorEvent_vtbl.
+ * Copies an error event: a new error event tagged "NetEvent" with this event's code.
  *
  * @return the new event
  */
-void* online_ErrorEvent::clone()
+online_Event* online::ErrorEvent::clone() const
 {
-    online_ErrorEvent* copy = (online_ErrorEvent*)cMemMan_alloc(0xC, str_NetEvent, 0x20000000, 0);
-    int errorCode = mError;
-    copy->mType = 258;
-    copy->mVtbl = online_ErrorEvent_vtbl;
-    copy->mError = errorCode;
-    return copy;
+    return new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(mError);
 }
 #endif
 
 //100%
-INCLUDE_ASM("dirtysock/tagsunk", online_BuddyErrorEvent__BuddyErrorEvent);
+INCLUDE_ASM("dirtysock/tagsunk", _$_Q26online15BuddyErrorEvent);
 #ifdef SKIP_ASM
-extern void* online_Event_vtbl[];
-void operator_delete(int*);
-
 /**
- * Destroys a buddy error event (vtable online_BuddyErrorEvent_vtbl): restores the base event vtable online_Event_vtbl
- * at +0x4 and frees the object when bit 0 of @p flags is set.
- *
- * Slot 1 of online_BuddyErrorEvent_vtbl, the vtable of the kind-259 events LobbyMan's update (LobbyMan_update) posts with
- * BuddyMan's miError at +0x8 when the buddy login fails.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * Destroys a buddy error event, the type-259 events LobbyMan's update (LobbyMan_update) posts with BuddyMan's miError
+ * at +0x8 when the buddy login fails.
  */
-// deleting destructor: reset the vtable, free when bit 0 of flags is set
-extern "C" void online_BuddyErrorEvent__BuddyErrorEvent(online_BuddyErrorEvent* self, int flags)
+online::BuddyErrorEvent::~BuddyErrorEvent()
 {
-    self->mVtbl = online_Event_vtbl;
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
 }
 #endif
 
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", online_BuddyErrorEvent_clone);
 #ifdef SKIP_ASM
-extern char str_NetEvent[];
-extern void* online_ErrorEvent_vtbl[];
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-
 /**
- * Copies a buddy error event, but as a plain error event: allocates 0xC bytes tagged "NetEvent" with kind 258, vtable
- * online_ErrorEvent_vtbl and the error code (+0x8) of @p self.
+ * Copies a buddy error event, but as a plain error event: a new online::ErrorEvent tagged "NetEvent" with this event's
+ * code.
  *
- * Slot 2 of online_BuddyErrorEvent_vtbl. Quirk: the copy gets the error event's kind (258) and vtable
- * online_ErrorEvent_vtbl, not this event's kind 259 and vtable online_BuddyErrorEvent_vtbl; the body is identical to
- * online_ErrorEvent_clone (the July 2003 preview's copy does the same).
+ * Quirk: the copy is an ErrorEvent (type 258, vtable online_ErrorEvent_vtbl), not a BuddyErrorEvent (type 259); the
+ * body is identical to online::ErrorEvent::clone (the July 2003 preview's copy does the same).
  *
  * @return the new event
  */
-void* online_BuddyErrorEvent::clone()
+online_Event* online::BuddyErrorEvent::clone() const
 {
-    online_ErrorEvent* copy = (online_ErrorEvent*)cMemMan_alloc(0xC, str_NetEvent, 0x20000000, 0);
-    int errorCode = mError;
-    copy->mType = 258;
-    copy->mVtbl = online_ErrorEvent_vtbl;
-    copy->mError = errorCode;
-    return copy;
+    return new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(mError);
 }
 #endif
 
 //100%
-INCLUDE_ASM("dirtysock/tagsunk", online_NetErrorEvent__NetErrorEvent);
+INCLUDE_ASM("dirtysock/tagsunk", _$_Q26online13NetErrorEvent);
 #ifdef SKIP_ASM
-extern void* online_Event_vtbl[];
-void operator_delete(int*);
-
 /**
- * Destroys a network error event (vtable online_NetErrorEvent_vtbl): restores the base event vtable online_Event_vtbl
- * at +0x4 and frees the object when bit 0 of @p flags is set.
- *
- * Slot 1 of online_NetErrorEvent_vtbl, the vtable of the kind-278 events (error value at +0x8) that tagsunk allocates
- * with the tag "NetErrorEvent".
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * Destroys a network error event, the type-278 events (error value at +0x8) that cConnMan_disconnect allocates with the
+ * tag "NetErrorEvent".
  */
-// deleting destructor: reset the vtable, free when bit 0 of flags is set
-extern "C" void online_NetErrorEvent__NetErrorEvent(online_NetErrorEvent* self, int flags)
+online::NetErrorEvent::~NetErrorEvent()
 {
-    self->mVtbl = online_Event_vtbl;
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
 }
 #endif
 
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", online_NetErrorEvent_clone);
 #ifdef SKIP_ASM
-extern char str_NetEvent[];
-extern void* online_NetErrorEvent_vtbl[];
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-
 /**
- * Copies a network error event: allocates 0xC bytes tagged "NetEvent" with kind 278, vtable online_NetErrorEvent_vtbl
- * and the value (+0x8) of @p self.
- *
- * Slot 2 of online_NetErrorEvent_vtbl.
+ * Copies a network error event: a new network error event tagged "NetEvent" with this event's value.
  *
  * @return the new event
  */
-void* online_NetErrorEvent::clone()
+online_Event* online::NetErrorEvent::clone() const
 {
-    online_NetErrorEvent* copy = (online_NetErrorEvent*)cMemMan_alloc(0xC, str_NetEvent, 0x20000000, 0);
-    int errorValue = mError;
-    copy->mType = 278;
-    copy->mVtbl = online_NetErrorEvent_vtbl;
-    copy->mError = errorValue;
-    return copy;
+    return new (str_NetEvent, 0x20000000, 0) online_NetErrorEvent(mError);
 }
 #endif
 
@@ -13220,70 +12877,50 @@ void* online_NewsEvent::clone()
 #endif
 
 //100%
-INCLUDE_ASM("dirtysock/tagsunk", online_AcctTooYoungEvent__AcctTooYoungEvent);
+INCLUDE_ASM("dirtysock/tagsunk", _$_Q26online17AcctTooYoungEvent);
 #ifdef SKIP_ASM
-extern void* online_Event_vtbl[];
-void operator_delete(int*);
-
 /**
- * Destroys an account-too-young event (vtable online_AcctTooYoungEvent_vtbl): restores the base event vtable
- * online_Event_vtbl at +0x4 and frees the object when bit 0 of @p flags is set.
- *
- * Slot 1 of online_AcctTooYoungEvent_vtbl, the vtable of the kind-258 events that LobbyMan_onaccountcreated posts for
- * the 'tooy' account error, with the reply's "AGE" number at +0xC.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * Destroys an account-too-young event, the 0x10-byte error event for the 'tooy' account error with the reply's "AGE"
+ * number at +0xC.
  */
-// deleting destructor: reset the vtable, free when bit 0 of flags is set
-extern "C" void online_AcctTooYoungEvent__AcctTooYoungEvent(online_AcctTooYoungEvent* self, int flags)
+online::AcctTooYoungEvent::~AcctTooYoungEvent()
 {
-    self->mVtbl = online_Event_vtbl;
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
 }
 #endif
 
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", online_AcctTooYoungEvent_clone);
 #ifdef SKIP_ASM
-extern char str_NetEvent[];
-extern void* online_AcctTooYoungEvent_vtbl[];
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-
 /**
- * Copies an account-too-young event: allocates 0x10 bytes tagged "NetEvent" with kind 258, error code 'tooy' (+0x8),
- * vtable online_AcctTooYoungEvent_vtbl and @p self's age (+0xC).
- *
- * Slot 2 of online_AcctTooYoungEvent_vtbl. The error code is written as the constant, not copied.
+ * Copies an account-too-young event: a new one tagged "NetEvent" with this event's age (the code 'tooy' comes from the
+ * constructor, not from this event).
  *
  * @return the new event
  */
-void* online_AcctTooYoungEvent::clone()
+online_Event* online::AcctTooYoungEvent::clone() const
 {
-    online_AcctTooYoungEvent* copy = (online_AcctTooYoungEvent*)cMemMan_alloc(0x10, str_NetEvent, 0x20000000, 0);
-    int age = mAge;
-    copy->mType = 258;
-    copy->mError = 'tooy';
-    copy->mVtbl = online_AcctTooYoungEvent_vtbl;
-    copy->mAge = age;
-    return copy;
+    return new (str_NetEvent, 0x20000000, 0) online_AcctTooYoungEvent(mAge);
 }
 #endif
 
 //100%
-INCLUDE_ASM("dirtysock/tagsunk", online_AcctLockedEvent__AcctLockedEvent);
+INCLUDE_ASM("dirtysock/tagsunk", _$_Q26online15AcctLockedEvent);
 #ifdef SKIP_ASM
 extern void* online_Event_vtbl[];
 extern "C" void cBXString__cBXString(void* self, int flags);
 void operator_delete(int*);
 
+extern "C" void online_AcctLockedEvent__AcctLockedEvent(online_AcctLockedEvent* self, int flags)
+    __asm__("_$_Q26online15AcctLockedEvent");
+
 /**
- * Destroys the account-locked error event (an online::Event of type 258 with the code 'lock').
+ * Destroys the account-locked error event (an online::ErrorEvent with the code 'lock').
  *
- * Destroys the two cBXStrings at +0x10 (the reply's INTRO text) and +0xC (its DATE text), restores the online::Event
- * base vtable online_Event_vtbl at +0x4 and calls operator_delete when bit 0 of flags is set. LobbyMan's
- * LobbyMan_onauthentication posts this event when the login reply's status is 'lock'.
+ * Destroys the two cBXStrings mIntro (the reply's INTRO text) and mDate (its DATE text), restores the online::Event
+ * base vtable online_Event_vtbl and calls operator_delete when bit 0 of flags is set. LobbyMan's
+ * LobbyMan_onauthentication posts this event when the login reply's status is 'lock'. g++'s symbol
+ * _$_Q26online15AcctLockedEvent; a C function because cBXString declares no destructor here (a destructor body that
+ * destroys the strings by hand would store this class's vptr first).
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object
  */
@@ -13291,7 +12928,7 @@ extern "C" void online_AcctLockedEvent__AcctLockedEvent(online_AcctLockedEvent* 
 {
     cBXString__cBXString(&self->mIntro, 2);
     cBXString__cBXString(&self->mDate, 2);
-    self->mVtbl = online_Event_vtbl;
+    VPTR_OF(online_Event, self) = online_Event_vtbl;
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -13301,37 +12938,15 @@ extern "C" void online_AcctLockedEvent__AcctLockedEvent(online_AcctLockedEvent* 
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", online_AcctLockedEvent_clone);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" void* cBXString_cBXString2(void* self, const char* s);
-extern char str_NetEvent[];
-extern char online_AcctLockedEvent_vtbl[];
-
-
-static inline void Init268308(online_AcctLockedEvent* m, const char* a, const char* b)
-{
-    m->mType = 0x102;
-    m->mError = 'lock';
-    (*(char**)&m->mVtbl) = online_AcctLockedEvent_vtbl;
-    cBXString_cBXString2(((char*)&m->mDate), a);
-    cBXString_cBXString2(((char*)&m->mIntro), b);
-}
-
 /**
- * Returns a heap copy of this account-locked error event (type 258, code 'lock').
- *
- * Allocates 20 bytes with the "NetEvent" tag, stores type 0x102 (258), code 'lock' (0x6C6F636B) at +0x8 and vtable
- * online_AcctLockedEvent_vtbl at +0x4, and copies the two strings at +0xC (DATE) and +0x10 (INTRO) with
- * cBXString_cBXString2. The matched code's view struct calls the vtable word at +0x4 `name`; it is the vtable.
+ * Returns a heap copy of this account-locked error event: a new one tagged "NetEvent" with copies of the two strings
+ * (DATE, INTRO); the code 'lock' comes from the constructor.
  *
  * @return the new event
  */
-// Builds a "lock" message carrying the two name strings of this request.
-void* online_AcctLockedEvent::clone()
+online_Event* online::AcctLockedEvent::clone() const
 {
-    online_AcctLockedEvent* lockMsg = (online_AcctLockedEvent*)operator new(20, str_NetEvent, 0x20000000, 0);
-    Init268308(lockMsg, (const char*)mDate, (const char*)mIntro);
-    return lockMsg;
+    return new (str_NetEvent, 0x20000000, 0) online_AcctLockedEvent(mDate.Str, mIntro.Str);
 }
 #endif
 
@@ -13525,7 +13140,7 @@ void operator_delete(int*);
 // deleting destructor: reset the vtable, free when bit 0 of flags is set
 extern "C" void func_00268658(online_Event* self, int flags)
 {
-    self->mVtbl = online_Event_vtbl;
+    VPTR_OF(online_Event, self) = online_Event_vtbl;
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -13578,7 +13193,7 @@ void operator_delete(int*);
 // deleting destructor: reset the vtable, free when bit 0 of flags is set
 extern "C" void func_002686F0(online_Event* self, int flags)
 {
-    self->mVtbl = online_Event_vtbl;
+    VPTR_OF(online_Event, self) = online_Event_vtbl;
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -13631,7 +13246,7 @@ void operator_delete(int*);
 // deleting destructor: reset the vtable, free when bit 0 of flags is set
 extern "C" void func_00268790(online_Event* self, int flags)
 {
-    self->mVtbl = online_Event_vtbl;
+    VPTR_OF(online_Event, self) = online_Event_vtbl;
     if (flags & 1) {
         operator_delete((int*)self);
     }

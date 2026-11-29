@@ -959,7 +959,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 extern "C" void cSetupMan_applyMyCharacter(void* self, int a1);
 extern const char str_NetEvent[];
 extern const char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
 
 // LobbyMan::mEventList's node and iterator, and the std::list<online::Event*>::insert(pos, x) that the
 // event-posting functions below inline (SGI STL's code as g++ 2.95 ships it; the three names are ours).
@@ -1001,9 +1000,7 @@ void cSetupMan::handleCharPickEcho(int riderId, int hostState)
     mState = hostState;
     cSetupMan_applyMyCharacter(this, riderId);
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-    online_Event* netEvent = (online_Event*)cMemMan_alloc(8, str_NetEvent, 0x20000000, 0);
-    netEvent->mType = kind;
-    netEvent->mVtbl = online_Event_vtbl;
+    online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(kind);
     online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)lobbyMan->mEventList.mpHead), mp);
 }
@@ -1019,7 +1016,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 extern "C" void cSetupMan_applyMyCharacter(void* self, int a1);
 extern const char str_NetEvent[];
 extern const char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
 
 /**
  * Handles the host echoing the client's character confirmation: takes the host's state, applies the character and posts
@@ -1038,9 +1034,7 @@ void cSetupMan::handleCharConfirmEcho(int riderId, int hostState)
     mState = hostState;
     cSetupMan_applyMyCharacter(this, riderId);
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-    online_Event* netEvent = (online_Event*)cMemMan_alloc(8, str_NetEvent, 0x20000000, 0);
-    netEvent->mType = kind;
-    netEvent->mVtbl = online_Event_vtbl;
+    online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(kind);
     online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)lobbyMan->mEventList.mpHead), mp);
 }
@@ -1056,7 +1050,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 
 extern const char str_NetEvent[];
 extern const char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
 
 
 /**
@@ -1073,9 +1066,7 @@ void cSetupMan::handleWithdrawEcho(int hostState)
     int kind = 247;
     mState = hostState;
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-    online_Event* netEvent = (online_Event*)cMemMan_alloc(8, str_NetEvent, 0x20000000, 0);
-    netEvent->mType = kind;
-    netEvent->mVtbl = online_Event_vtbl;
+    online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(kind);
     online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)lobbyMan->mEventList.mpHead), mp);
 }
@@ -1091,7 +1082,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 extern "C" void cSetupMan_applyOpponentCharacter(void* self, int a1, void* a2);
 extern const char str_NetEvent[];
 extern const char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
 
 /**
  * Handles the host's character pick on the client: takes the host's state, records the opponent's character and posts
@@ -1112,9 +1102,7 @@ void cSetupMan::handleHostCharPick(int riderId, int hostState, void* riderStats)
     mState = hostState;
     cSetupMan_applyOpponentCharacter(this, riderId, riderStats);
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-    online_Event* netEvent = (online_Event*)cMemMan_alloc(8, str_NetEvent, 0x20000000, 0);
-    netEvent->mType = kind;
-    netEvent->mVtbl = online_Event_vtbl;
+    online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(kind);
     online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)lobbyMan->mEventList.mpHead), mp);
 }
@@ -1130,7 +1118,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 extern "C" void cSetupMan_applyOpponentCharacter(void* self, int a1, void* a2);
 extern const char str_NetEvent[];
 extern const char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
 
 /**
  * Handles the host's character confirmation on the client: takes the host's state, records the opponent's character and
@@ -1150,9 +1137,7 @@ void cSetupMan::handleHostCharConfirm(int riderId, int hostState)
     mState = hostState;
     cSetupMan_applyOpponentCharacter(this, riderId, 0);
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-    online_Event* netEvent = (online_Event*)cMemMan_alloc(8, str_NetEvent, 0x20000000, 0);
-    netEvent->mType = kind;
-    netEvent->mVtbl = online_Event_vtbl;
+    online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(kind);
     online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)lobbyMan->mEventList.mpHead), mp);
 }
@@ -1168,7 +1153,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 
 extern const char str_NetEvent[];
 extern const char str_StlBlock_b[];
-extern void* online_Event_vtbl[];
 
 
 /**
@@ -1185,9 +1169,7 @@ void cSetupMan::handleHostWithdraw(int hostState)
     int kind = 247;
     mState = hostState;
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-    online_Event* netEvent = (online_Event*)cMemMan_alloc(8, str_NetEvent, 0x20000000, 0);
-    netEvent->mType = kind;
-    netEvent->mVtbl = online_Event_vtbl;
+    online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(kind);
     online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)lobbyMan->mEventList.mpHead), mp);
 }
@@ -1602,7 +1584,7 @@ void cSetupMan::handleBragUnlockMessage(int hostState)
 }
 #endif
 
-extern "C" void* online_Event__Event(void* self);
+extern "C" void* online_Event__Event(void* self) __asm__("_$_Q26online5Event");
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", func_00269DA0__FPv);

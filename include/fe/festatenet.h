@@ -59,8 +59,12 @@ CHECK_OFFSET(tFEStateNetMsgList, mpNode, 0x4);
 CHECK_SIZE(tFEStateNetMsgList, 0x8);
 
 struct cUIListBox;
-struct online_ErrorEvent;
-struct online_NetErrorEvent;
+namespace online {
+struct ErrorEvent;                  // online/onlineevent.h
+struct NetErrorEvent;
+}
+typedef online::ErrorEvent online_ErrorEvent;
+typedef online::NetErrorEvent online_NetErrorEvent;
 
 struct cFEStateNetHelpPopup;
 

@@ -132,7 +132,10 @@ struct cFEStateNetHelpPopup;
 struct cScreenPopup;
 struct cUIListBox;
 struct cUIState;
-struct online_ErrorEvent;
+namespace online {
+struct ErrorEvent;                  // online/onlineevent.h
+}
+typedef online::ErrorEvent online_ErrorEvent;
 
 struct cFEStateCreateStep2 : public cFEStateNet {
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:

@@ -524,19 +524,19 @@ INCLUDE_ASM("dirtysock/tags2", cDSockChannel_isConnected);
 
 INCLUDE_ASM("dirtysock/tags2", cDSockChannel_getChannelType);
 
-INCLUDE_ASM("dirtysock/tags2", online_Event__Event);
+INCLUDE_ASM("dirtysock/tags2", _$_Q26online5Event);
 
 INCLUDE_ASM("dirtysock/tags2", online_Event_clone);
 
-INCLUDE_ASM("dirtysock/tags2", online_ErrorEvent__ErrorEvent);
+INCLUDE_ASM("dirtysock/tags2", _$_Q26online10ErrorEvent);
 
 INCLUDE_ASM("dirtysock/tags2", online_ErrorEvent_clone);
 
-INCLUDE_ASM("dirtysock/tags2", online_BuddyErrorEvent__BuddyErrorEvent);
+INCLUDE_ASM("dirtysock/tags2", _$_Q26online15BuddyErrorEvent);
 
 INCLUDE_ASM("dirtysock/tags2", online_BuddyErrorEvent_clone);
 
-INCLUDE_ASM("dirtysock/tags2", online_NetErrorEvent__NetErrorEvent);
+INCLUDE_ASM("dirtysock/tags2", _$_Q26online13NetErrorEvent);
 
 INCLUDE_ASM("dirtysock/tags2", online_NetErrorEvent_clone);
 
@@ -548,11 +548,11 @@ INCLUDE_ASM("dirtysock/tags2", online_NewsEvent__NewsEvent);
 
 INCLUDE_ASM("dirtysock/tags2", online_NewsEvent_clone);
 
-INCLUDE_ASM("dirtysock/tags2", online_AcctTooYoungEvent__AcctTooYoungEvent);
+INCLUDE_ASM("dirtysock/tags2", _$_Q26online17AcctTooYoungEvent);
 
 INCLUDE_ASM("dirtysock/tags2", online_AcctTooYoungEvent_clone);
 
-INCLUDE_ASM("dirtysock/tags2", online_AcctLockedEvent__AcctLockedEvent);
+INCLUDE_ASM("dirtysock/tags2", _$_Q26online15AcctLockedEvent);
 
 INCLUDE_ASM("dirtysock/tags2", online_AcctLockedEvent_clone);
 

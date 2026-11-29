@@ -45,7 +45,10 @@ CHECK_OFFSET(tFEStringPtrVector, mpEndOfStorage, 0xC);
 CHECK_SIZE(tFEStringPtrVector, 0x10);
 
 struct cFEStateNetHelpPopup;
-struct online_ErrorEvent;
+namespace online {
+struct ErrorEvent;                  // online/onlineevent.h
+}
+typedef online::ErrorEvent online_ErrorEvent;
 struct online_FindPlayerEvent;
 
 struct cFEStateNetMessenger : public cFEStateNet {

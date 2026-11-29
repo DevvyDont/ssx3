@@ -303,7 +303,10 @@ __asm__("_vt$16cDebugMenuScreen = cDebugMenuScreen_vtbl");   // g++'s name for t
 // uses the
 // field (src/fe/debugfe.cpp views sDebugFE17D6F0 / 17DB18 / 17D688 / 17E5C8 / sDebugFEState17E*, and the asm).
 
-struct online_Event;
+namespace online {
+struct Event;                       // online/onlineevent.h
+}
+typedef online::Event online_Event;
 
 struct cDebugLobbyScreen : public cDebugScreen {
     //   the vptr 0x0000 (cDebugScreen's) [R] cDebugLobbyScreen_vtbl (ctor, dtor), then cDebugScreen_vtbl (dtor)

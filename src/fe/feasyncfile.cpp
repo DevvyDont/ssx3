@@ -5170,9 +5170,9 @@ void cFEStateNet::buildErrorPopup(void** popup, void* owner, online_ErrorEvent* 
     case kLobbyErr_lock: // 'lock'
         {
             const char* fmt = str_pct_s_pct_S_pct_S;
-            const char* intro = ((online_AcctLockedEvent*)data)->mIntro;
+            const char* intro = ((online_AcctLockedEvent*)data)->mIntro.Str;
             cFELocale* obj = SSXApp->FELocale;
-            const char* date = ((online_AcctLockedEvent*)data)->mDate;
+            const char* date = ((online_AcctLockedEvent*)data)->mDate.Str;
             sVEntry<void*(void*, int)>* vt = (sVEntry<void*(void*, int)>*)VPTR_OF(cUILocaleInterface, obj);
             void* text = vt[4].fn(vthis(obj, vt[4]), GetHashValue32(str_kT_POPUPCMNLocked));
             int len = USTR_length(text) + strlen(intro) + strlen(date) + 7;
