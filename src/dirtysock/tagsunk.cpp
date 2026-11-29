@@ -1271,35 +1271,27 @@ static inline sMsgListIterAB40 sMsgListAB40_insert(sMsgListIterAB40 pos, void* c
     return tmp;
 }
 
-// cBXString temporary (one pointer; non-POD, so it gets its own 16-byte stack slot).
-struct cBXStrAB40 {
-    char* str;
-    cBXStrAB40() {}
-    cBXStrAB40(const cBXStrAB40& o) : str(o.str) {}
-};
-
 /**
  * Posts a chat event carrying a sender and a text on mEventList.
  *
- * The event is 0x10 bytes from cMemMan_alloc ("ChatEvent"): type 222, vtable online_ChatEvent_vtbl, cBXString copies of @p sender
- * at +0x8 and @p text at +0xC. The chat handler LobbyMan_onchatmsg() calls it for room chat and broadcasts.
+ * It builds the online::ChatEvent (tag "ChatEvent", type 222) by hand, as retail inlines its by-value constructor:
+ * cBXString temporaries of @p sender and @p text, copied into mSender and mText, then destroyed. The chat handler
+ * LobbyMan_onchatmsg() calls it for room chat and broadcasts.
  *
  * @param sender  the sender's name
  * @param text  the message text
  */
 void LobbyMan::postChatEvent(const char* sender, const char* text)
 {
-    int* event = (int*)operator new(0x10, str_ChatEvent, 0x20000000, 0);
-    cBXStrAB40 sa;
-    cBXString_cBXString2(&sa, sender);
-    cBXStrAB40 sb;
-    cBXString_cBXString2(&sb, text);
-    event[0] = 222;
-    *(void***)((char*)event + 0x4) = online_ChatEvent_vtbl;
-    cBXString_cBXString1((char*)event + 0x8, &sa);
-    cBXString_cBXString1((char*)event + 0xC, &sb);
-    cBXString__cBXString(&sa, 2);
-    cBXString__cBXString(&sb, 2);
+    online_ChatEvent* event = (online_ChatEvent*)operator new(0x10, str_ChatEvent, 0x20000000, 0);
+    cBXString senderCopy(sender);
+    cBXString textCopy(text);
+    event->mType = 222;
+    VPTR_OF(online_Event, event) = online_ChatEvent_vtbl;
+    event->mSender.cBXString1(&senderCopy);
+    event->mText.cBXString1(&textCopy);
+    cBXString__cBXString(&senderCopy, 2);
+    cBXString__cBXString(&textCopy, 2);
     void* mp = event;
     sMsgListAB40_insert((sMsgListNodeAB40*)mEventList.mpHead, mp);
 }
@@ -2889,8 +2881,8 @@ static inline void post_D048(char* self, void* msg)
  * Sets mState to 1. On success it decodes the "STAT" field with the "l*" template (cDirtysock_tag_TagFieldGetStructure)
  * and stores mStats.mWins = item 2, mStats.mGamesPlayed = items 2 + 3 + 4, mStats.mDisconnects = item 6, mStats.mRank =
  * the "R" number (default 0) and mStats.mPing = -1, then requests news item 0 with LobbyMan_requestNews() (no event is
- * posted). Otherwise it pushes a type-258 error event (vtable online_ErrorEvent_vtbl) carrying the status. Called only
- * from the LobbyApi callback thunk func_00268CC0.
+ * posted). Otherwise it pushes an online::ErrorEvent carrying the status. Called only from the LobbyApi callback thunk
+ * func_00268CC0.
  *
  * @param msg  the LobbyApi reply: mStatus (0 = success), the tag record mpTagText
  */
@@ -3589,7 +3581,6 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_onPingReceived);
 #ifdef SKIP_ASM
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_PingEvent_vtbl[];
 extern char str_NAME[];
 extern char str_empty_i[];
 extern char str_PING[];
@@ -3625,8 +3616,8 @@ static inline sMsgListIterDDE0 sMsgListDDE0_insert(sMsgListIterDDE0 pos, void* c
  * Handles a ping reply: pushes an event with the player's name and ping time onto mEventList.
  *
  * Reads "NAME" (up to 0x1F characters) and, on success, the "PING" number (default 0); a failed ping gets 32656. The
- * event is 0x10 bytes: type 229, vtable online_PingEvent_vtbl, the name as a cBXString at +0x8 and the ping at +0xC.
- * mState is not touched. Called only from the LobbyApi callback thunk LobbyMan_LobbyFunctor_onPingReceived_invoke.
+ * event is an online::PingEvent (type 229) with the name and the ping. mState is not touched. Called only from the
+ * LobbyApi callback thunk LobbyMan_LobbyFunctor_onPingReceived_invoke.
  *
  * @param msg  the LobbyApi reply: mStatus (0 = success), the tag record mpTagText
  */
@@ -3639,11 +3630,7 @@ void LobbyMan::onPingReceived(LobbyApiMsgT* msg)
         pingTime = 32656;
     else
         pingTime = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_PING), 0);
-    online_PingEvent* event = (online_PingEvent*)operator new(0x10, str_NetEvent, 0x20000000, 0);
-    event->mType = 229;
-    event->mVtbl = online_PingEvent_vtbl;
-    cBXString_cBXString2(&event->mName, name);
-    event->mPing = pingTime;
+    online_PingEvent* event = new (str_NetEvent, 0x20000000, 0) online_PingEvent(name, pingTime);
     void* mp = event;
     sMsgListDDE0_insert((sMsgListNodeDDE0*)mEventList.mpHead, mp);
 }
@@ -3775,7 +3762,6 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_onNewsRetrieved);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern void* online_NewsEvent_vtbl[];
 extern char str_BUDDYSERVERNAME[];
 extern char str_BUDDYPORT[];
 extern char str_BUDDYRESOURCE[];
@@ -3829,12 +3815,12 @@ static inline void post_E138(char* self, void* msg)
 /**
  * Handles the lobby server's reply to a 'news' request, starting the buddy-server login on item 0.
  *
- * Sets mState to 1. Status 'new1' pushes a news event (0xC bytes, type 226, vtable online_NewsEvent_vtbl) holding the
- * reply record as a string. Status 'new0' sets mLoggedIn and, when BuddyMan_mBuddyMan is not already connected
- * (BuddyMan_isLoggedIn() returns 0), reads "BUDDYSERVERNAME", "BUDDYPORT" (default 13505), "BUDDYRESOURCE" (default
- * "SSX-PS2-2004") and "BUDDYMSGTIMEOUT" (default 864000, stored in BuddyMan_mBuddyMan->miMsgTimeout) and connects with
- * BuddyMan_connect() using mPersona and mPassword; it then pushes an Event of type 273. Other statuses post nothing.
- * Called only from the LobbyApi callback thunk LobbyMan_LobbyFunctor_onNewsRetrieved_invoke.
+ * Sets mState to 1. Status 'new1' pushes an online::NewsEvent (type 226) holding the reply record as its text. Status
+ * 'new0' sets mLoggedIn and, when BuddyMan_mBuddyMan is not already connected (BuddyMan_isLoggedIn() returns 0), reads
+ * "BUDDYSERVERNAME", "BUDDYPORT" (default 13505), "BUDDYRESOURCE" (default "SSX-PS2-2004") and "BUDDYMSGTIMEOUT"
+ * (default 864000, stored in BuddyMan_mBuddyMan->miMsgTimeout) and connects with BuddyMan_connect() using mPersona and
+ * mPassword; it then pushes an Event of type 273. Other statuses post nothing. Called only from the LobbyApi callback
+ * thunk LobbyMan_LobbyFunctor_onNewsRetrieved_invoke.
  *
  * @param msg  the LobbyApi reply: mStatus ('new0' or 'new1'), the tag record mpTagText
  */
@@ -3844,10 +3830,7 @@ void LobbyMan::onNewsRetrieved(LobbyApiMsgT* msg)
     st->mState = 1;
     int type = msg->mStatus;
     if (type == kLobbyMsg_new1) {
-        online_NewsEvent* event = (online_NewsEvent*)operator new(0xC, str_NetEvent, 0x20000000, 0);
-        event->mType = 226;
-        event->mVtbl = online_NewsEvent_vtbl;
-        cBXString_cBXString2(&event->mText, msg->mpTagText);
+        online_NewsEvent* event = new (str_NetEvent, 0x20000000, 0) online_NewsEvent(msg->mpTagText);
         post_E138(((char*)this), event);
     } else if (type == kLobbyMsg_new0) {
         st->mLoggedIn = 1;
@@ -4123,7 +4106,6 @@ extern char str_RANK[];
 extern char str_ROOM[];
 extern "C" int cDirtysock_tag_TagFieldGetString4(const char* tag, char* buf, int size, const char* defval) __asm__("cDirtysock_tag_TagFieldGetString");
 extern "C" void* cBXString_cBXString2(void* self, const char* s);
-extern void* online_FindPlayerEvent_vtbl[];
 
 struct sMsgListNodeE7F0 {
     sMsgListNodeE7F0* next;
@@ -4156,33 +4138,14 @@ static inline void post_E7F0(char* self, void* msg)
     sMsgListE7F0_insert(*(sMsgListNodeE7F0**)(self + 0xF0), mp);
 }
 
-struct sRecE7F0 {
-    int id;
-    int start;
-    int end;
-    int len;
-    int extra;
-};
-
-struct sMsgE7F0 {
-    int type;
-    void** vt;
-    char name[4];       // 0x8 cBXString
-    char text[4];       // 0xC cBXString
-    int on;             // 0x10
-    int count;          // 0x14
-    sRecE7F0 rec;       // 0x18
-};
-
 /**
  * Handles the lobby server's reply to the find-player ('user') request.
  *
  * Clears mFindingPlayer (mState is not touched). On success it reads "PERS", "STAT" (decoded with the "l*" template),
- * "RANK" (default -1), "ADDR" as a number and "ROOM", and pushes a 44-byte event: type 227, vtable
- * online_FindPlayerEvent_vtbl, the persona and room as cBXStrings at +0x8 and +0xC, 1 at +0x10 when ADDR is positive,
- * ADDR at +0x14, and at +0x18 a tLobbyStats-shaped block (RANK, item 2, items 2 + 3 + 4, item 6, -1) that showOpponentStats
- * copies into mOpponentStats. Otherwise it pushes a type-258 error event (vtable online_ErrorEvent_vtbl) carrying the
- * status. Called only from the LobbyApi callback thunk LobbyMan_LobbyFunctor_onPlayerFound_invoke.
+ * "RANK" (default -1), "ADDR" as a number and "ROOM", and pushes an online::FindPlayerEvent (type 227): the persona and
+ * room, mOnline set when ADDR is positive, ADDR, and the mStats block (RANK, item 2, items 2 + 3 + 4, item 6, -1) that
+ * showOpponentStats copies into mOpponentStats. Otherwise it pushes an online::ErrorEvent carrying the status. Called
+ * only from the LobbyApi callback thunk LobbyMan_LobbyFunctor_onPlayerFound_invoke.
  *
  * @param msg  the LobbyApi reply: mStatus (0 = success), the tag record mpTagText
  */
@@ -4193,7 +4156,7 @@ void LobbyMan::onPlayerFound(LobbyApiMsgT* msg)
     if (err == 0) {
         char name[0x100];
         char text[0x100];
-        sRecE7F0 rec;
+        tLobbyStats rec;
         char buf[0x100];
         int st[16];
         cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_PERS), name, 0x100,
@@ -4201,23 +4164,17 @@ void LobbyMan::onPlayerFound(LobbyApiMsgT* msg)
         cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_STAT), buf, 0x100,
                                           str_empty_i);
         cDirtysock_tag_TagFieldGetStructure(buf, st, 0x40, str_l);
-        rec.start = st[2];
-        rec.end = st[2] + st[3] + st[4];
-        rec.len = st[6];
-        rec.id = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_RANK), -1);
-        rec.extra = -1;
+        rec.mWins = st[2];
+        rec.mGamesPlayed = st[2] + st[3] + st[4];
+        rec.mDisconnects = st[6];
+        rec.mRank = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_RANK), -1);
+        rec.mPing = -1;
         int count = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_ADDR), 0);
         int on = count > 0;
         cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_ROOM), text, 0x100,
                                           str_empty_i);
-        sMsgE7F0* event = (sMsgE7F0*)operator new(44, str_NetEvent, 0x20000000, 0);
-        event->type = 227;
-        event->vt = online_FindPlayerEvent_vtbl;
-        cBXString_cBXString2(event->name, name);
-        cBXString_cBXString2(event->text, text);
-        event->on = on;
-        event->count = count;
-        event->rec = rec;
+        online_FindPlayerEvent* event = new (str_NetEvent, 0x20000000, 0) online_FindPlayerEvent(name, text, on, count);
+        event->mStats = rec;
         post_E7F0(((char*)this), event);
     } else {
         online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(err);
@@ -12730,25 +12687,27 @@ online_Event* online::NetErrorEvent::clone() const
 #endif
 
 //100%
-INCLUDE_ASM("dirtysock/tagsunk", online_ChatEvent__ChatEvent);
+INCLUDE_ASM("dirtysock/tagsunk", _$_Q26online9ChatEvent);
 #ifdef SKIP_ASM
 extern void* online_Event_vtbl[];
 extern "C" void cBXString__cBXString(void* self, int flags);
 void operator_delete(int*);
 
+extern "C" void online_ChatEvent__ChatEvent(online_ChatEvent* self, int flags)
+    __asm__("_$_Q26online9ChatEvent");
+
 /**
- * Destroys a chat event (vtable online_ChatEvent_vtbl): destroys its two cBXStrings (mText, then mSender), restores the base
- * event vtable online_Event_vtbl in mVtbl and frees the object when bit 0 of @p flags is set.
+ * Destroys a chat event: destroys its two strings (mText, then mSender), restores the online::Event base vtable
+ * online_Event_vtbl and calls operator_delete when bit 0 of flags is set. LobbyMan_postChatEvent builds these events.
+ * g++'s symbol _$_Q26online9ChatEvent; a C function, as online_NewsEvent__NewsEvent.
  *
- * Slot 1 of online_ChatEvent_vtbl; LobbyMan_postChatEvent builds these 0x10-byte kind-222 events (tag "ChatEvent").
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * @param flags  g++ destructor flags; bit 0 set frees the object
  */
 extern "C" void online_ChatEvent__ChatEvent(online_ChatEvent* self, int flags)
 {
     cBXString__cBXString(&self->mText, 2);
     cBXString__cBXString(&self->mSender, 2);
-    self->mVtbl = online_Event_vtbl;
+    VPTR_OF(online_Event, self) = online_Event_vtbl;
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -12759,64 +12718,53 @@ extern "C" void online_ChatEvent__ChatEvent(online_ChatEvent* self, int flags)
 INCLUDE_ASM("dirtysock/tagsunk", online_ChatEvent_clone);
 #ifdef SKIP_ASM
 extern "C" void cBXString__cBXString(void* self, int flags);
-extern "C" void* cBXString_cBXString1(void* self, void* other);
 extern char str_ChatEvent[];
 extern void* online_ChatEvent_vtbl[];
 
-// Stand-in for cBXString (defined elsewhere): a class with a non-trivial copy constructor,
-// which g++ keeps in memory (BLKmode, 16-byte stack slots).
-struct sBXStrK2 {
-    char* s;
-    sBXStrK2() {}
-    sBXStrK2(const sBXStrK2& o);
-};
-
 /**
- * Copies a chat event: allocates 0x10 bytes tagged "ChatEvent" with kind 222, vtable online_ChatEvent_vtbl and copies of both
- * cBXStrings (+0x8, +0xC).
+ * Returns a heap copy of this chat event (tag "ChatEvent", type 222) with copies of the sender and the text.
  *
- * Copies each string into a stack temporary first (cBXString_cBXString1) and destroys the temporaries after. Slot 2 of
- * online_ChatEvent_vtbl.
+ * Built by hand, as retail's inlined constructor does it: the two strings are first copied into temporaries (the
+ * constructor takes them by value), then into the new event's members, and the temporaries are destroyed.
  *
  * @return the new event
  */
-// Clone of a two-string message (type 0xDE).
-void* online_ChatEvent::clone()
+online_Event* online::ChatEvent::clone() const
 {
-    char* eventCopy = (char*)cMemMan_alloc(0x10, str_ChatEvent, 0x20000000, 0);
-    sBXStrK2 sender;
-    sBXStrK2 text;
-    cBXString_cBXString1(&sender, &mSender);
-    cBXString_cBXString1(&text, &mText);
-    *(void***)(eventCopy + 0x4) = online_ChatEvent_vtbl;
-    *(int*)eventCopy = 222;
-    cBXString_cBXString1(eventCopy + 0x8, &sender);
-    cBXString_cBXString1(eventCopy + 0xC, &text);
+    online_ChatEvent* copy = (online_ChatEvent*)cMemMan_alloc(0x10, str_ChatEvent, 0x20000000, 0);
+    cBXString sender(mSender);
+    cBXString text(mText);
+    VPTR_OF(online_Event, copy) = online_ChatEvent_vtbl;
+    copy->mType = 222;
+    copy->mSender.cBXString1(&sender);
+    copy->mText.cBXString1(&text);
     cBXString__cBXString(&sender, 2);
     cBXString__cBXString(&text, 2);
-    return eventCopy;
+    return copy;
 }
 #endif
 
 //100%
-INCLUDE_ASM("dirtysock/tagsunk", online_NewsEvent__NewsEvent);
+INCLUDE_ASM("dirtysock/tagsunk", _$_Q26online9NewsEvent);
 #ifdef SKIP_ASM
 extern void* online_Event_vtbl[];
 extern "C" void cBXString__cBXString(void* self, int flags);
 void operator_delete(int*);
 
+extern "C" void online_NewsEvent__NewsEvent(online_NewsEvent* self, int flags)
+    __asm__("_$_Q26online9NewsEvent");
+
 /**
- * Destroys a news event (vtable online_NewsEvent_vtbl): destroys its cBXString (+0x8), restores the base event vtable
- * online_Event_vtbl at +0x4 and frees the object when bit 0 of @p flags is set.
+ * Destroys a news event: destroys its text (mText), restores the online::Event base vtable online_Event_vtbl and
+ * calls operator_delete when bit 0 of flags is set. g++'s symbol _$_Q26online9NewsEvent; a C function because cBXString
+ * declares no destructor here (a destructor body that destroys the string by hand would store this class's vptr first).
  *
- * Slot 1 of online_NewsEvent_vtbl.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * @param flags  g++ destructor flags; bit 0 set frees the object
  */
 extern "C" void online_NewsEvent__NewsEvent(online_NewsEvent* self, int flags)
 {
     cBXString__cBXString(&self->mText, 2);
-    self->mVtbl = online_Event_vtbl;
+    VPTR_OF(online_Event, self) = online_Event_vtbl;
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -12826,27 +12774,14 @@ extern "C" void online_NewsEvent__NewsEvent(online_NewsEvent* self, int flags)
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", online_NewsEvent_clone);
 #ifdef SKIP_ASM
-extern char str_NetEvent[];
-extern void* online_NewsEvent_vtbl[];
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* cBXString_cBXString2(void* self, const char* s);
-
 /**
- * Copies a news event: allocates 0xC bytes tagged "NetEvent" with kind 226, vtable online_NewsEvent_vtbl and a
- * cBXString built from @p self's string (+0x8).
- *
- * Slot 2 of online_NewsEvent_vtbl.
+ * Returns a heap copy of this news event: a new one tagged "NetEvent" with the same text.
  *
  * @return the new event
  */
-void* online_NewsEvent::clone()
+online_Event* online::NewsEvent::clone() const
 {
-    online_NewsEvent* copy = (online_NewsEvent*)cMemMan_alloc(0xC, str_NetEvent, 0x20000000, 0);
-    const char* newsText = (const char*)mText;
-    copy->mVtbl = online_NewsEvent_vtbl;
-    copy->mType = 226;
-    cBXString_cBXString2(&copy->mText, newsText);
-    return copy;
+    return new (str_NetEvent, 0x20000000, 0) online_NewsEvent(mText.Str);
 }
 #endif
 
@@ -12976,18 +12911,19 @@ extern "C" void* func_002683F0(void* self)
 #endif
 
 //100%
-INCLUDE_ASM("dirtysock/tagsunk", online_FindPlayerEvent__FindPlayerEvent);
+INCLUDE_ASM("dirtysock/tagsunk", _$_Q26online15FindPlayerEvent);
 #ifdef SKIP_ASM
 extern void* online_Event_vtbl[];
 extern "C" void cBXString__cBXString(void* self, int flags);
 void operator_delete(int*);
 
+extern "C" void online_FindPlayerEvent__FindPlayerEvent(online_FindPlayerEvent* self, int flags)
+    __asm__("_$_Q26online15FindPlayerEvent");
+
 /**
- * Destroys the find-player result event (an online::Event of type 227).
- *
- * Destroys the cBXStrings at +0xC (the room name) and +0x8 (the player's persona name), restores the online::Event base
- * vtable online_Event_vtbl at +0x4 and calls operator_delete when bit 0 of flags is set. LobbyMan's find-player reply
- * handler LobbyMan_onPlayerFound posts this event.
+ * Destroys a find-player event: destroys its two strings (mRoom, then mName), restores the online::Event base vtable
+ * online_Event_vtbl and calls operator_delete when bit 0 of flags is set. LobbyMan_onPlayerFound posts these events.
+ * g++'s symbol _$_Q26online15FindPlayerEvent; a C function, as online_NewsEvent__NewsEvent.
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object
  */
@@ -12995,7 +12931,7 @@ extern "C" void online_FindPlayerEvent__FindPlayerEvent(online_FindPlayerEvent* 
 {
     cBXString__cBXString(&self->mRoom, 2);
     cBXString__cBXString(&self->mName, 2);
-    self->mVtbl = online_Event_vtbl;
+    VPTR_OF(online_Event, self) = online_Event_vtbl;
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -13005,65 +12941,42 @@ extern "C" void online_FindPlayerEvent__FindPlayerEvent(online_FindPlayerEvent* 
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", online_FindPlayerEvent_clone);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" void* cBXString_cBXString2(void* self, const char* s);
-extern char str_NetEvent[];
-extern void* online_FindPlayerEvent_vtbl[];
-
-
-
-static inline void Init2684C0(online_FindPlayerEvent* m, const char* a, const char* b, int c, int d)
-{
-    m->mType = 0xE3;
-    m->mVtbl = online_FindPlayerEvent_vtbl;
-    cBXString_cBXString2(((char*)&m->mName), a);
-    cBXString_cBXString2(((char*)&m->mRoom), b);
-    m->mOnline = c;
-    m->mAddr = d;
-}
-
 /**
- * Returns a heap copy of this find-player result event (type 227).
+ * Returns a heap copy of this find-player event: a new one tagged "NetEvent" with the same persona, room, online flag
+ * and address count, then the same stats block.
  *
- * Allocates 44 bytes with the "NetEvent" tag and fills it like LobbyMan_onPlayerFound does: type 0xE3, vtable
- * online_FindPlayerEvent_vtbl, copies of the persona name (+0x8) and room name (+0xC) strings, the online flag (+0x10)
- * and the ADDR number (+0x14), then copies the 20-byte stats record at +0x18 (RANK and STAT fields, laid out like
- * tLobbyStats).
- *
- * @param src  the event to copy
  * @return the new event
  */
-// Clones a 0xE3 message (strings, ids and trailing data block).
-void* online_FindPlayerEvent::clone()
+online_Event* online::FindPlayerEvent::clone() const
 {
-    online_FindPlayerEvent* copy = (online_FindPlayerEvent*)operator new(44, str_NetEvent, 0x20000000, 0);
-    Init2684C0(copy, *(const char**)((char*)&mName), *(const char**)((char*)&mRoom), mOnline, mAddr);
-    copy->mStats = (*(&mStats));
+    online_FindPlayerEvent* copy =
+        new (str_NetEvent, 0x20000000, 0) online_FindPlayerEvent(mName.Str, mRoom.Str, mOnline, mAddr);
+    copy->mStats = mStats;
     return copy;
 }
 #endif
 
 //100%
-INCLUDE_ASM("dirtysock/tagsunk", online_PingEvent__PingEvent);
+INCLUDE_ASM("dirtysock/tagsunk", _$_Q26online9PingEvent);
 #ifdef SKIP_ASM
 extern void* online_Event_vtbl[];
 extern "C" void cBXString__cBXString(void* self, int flags);
 void operator_delete(int*);
 
+extern "C" void online_PingEvent__PingEvent(online_PingEvent* self, int flags)
+    __asm__("_$_Q26online9PingEvent");
+
 /**
- * Destroys the ping result event (an online::Event of type 229).
- *
- * Destroys the cBXString at +0x8 (the pinged user's name), restores the online::Event base vtable online_Event_vtbl at
- * +0x4 and calls operator_delete when bit 0 of flags is set. LobbyMan's LobbyMan_onPingReceived posts this event with
- * the reply's NAME and PING (32656 when the reply carried an error).
+ * Destroys a ping event: destroys its player name (mName), restores the online::Event base vtable online_Event_vtbl
+ * and calls operator_delete when bit 0 of flags is set. LobbyMan_onPingReceived posts these events. g++'s symbol
+ * _$_Q26online9PingEvent; a C function, as online_NewsEvent__NewsEvent.
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object
  */
 extern "C" void online_PingEvent__PingEvent(online_PingEvent* self, int flags)
 {
     cBXString__cBXString(&self->mName, 2);
-    self->mVtbl = online_Event_vtbl;
+    VPTR_OF(online_Event, self) = online_Event_vtbl;
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -13073,26 +12986,14 @@ extern "C" void online_PingEvent__PingEvent(online_PingEvent* self, int flags)
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", online_PingEvent_clone);
 #ifdef SKIP_ASM
-extern void* online_PingEvent_vtbl[];
-
 /**
- * Returns a heap copy of this ping result event (type 229).
- *
- * Allocates 0x10 bytes with the "NetEvent" tag, stores type 229 and vtable online_PingEvent_vtbl, copies the name
- * string at +0x8 with cBXString_cBXString2 and the ping value at +0xC.
+ * Returns a heap copy of this ping event: a new one tagged "NetEvent" with the same player name and ping.
  *
  * @return the new event
  */
-void* online_PingEvent::clone()
+online_Event* online::PingEvent::clone() const
 {
-    online_PingEvent* copy = (online_PingEvent*)cMemMan_alloc(0x10, str_NetEvent, 0x20000000, 0);
-    int ping = mPing;
-    const char* name = (const char*)mName;
-    copy->mVtbl = online_PingEvent_vtbl;
-    copy->mType = 229;
-    cBXString_cBXString2(&copy->mName, name);
-    copy->mPing = ping;
-    return copy;
+    return new (str_NetEvent, 0x20000000, 0) online_PingEvent(mName.Str, mPing);
 }
 #endif
 

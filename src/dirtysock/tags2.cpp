@@ -540,11 +540,11 @@ INCLUDE_ASM("dirtysock/tags2", _$_Q26online13NetErrorEvent);
 
 INCLUDE_ASM("dirtysock/tags2", online_NetErrorEvent_clone);
 
-INCLUDE_ASM("dirtysock/tags2", online_ChatEvent__ChatEvent);
+INCLUDE_ASM("dirtysock/tags2", _$_Q26online9ChatEvent);
 
 INCLUDE_ASM("dirtysock/tags2", online_ChatEvent_clone);
 
-INCLUDE_ASM("dirtysock/tags2", online_NewsEvent__NewsEvent);
+INCLUDE_ASM("dirtysock/tags2", _$_Q26online9NewsEvent);
 
 INCLUDE_ASM("dirtysock/tags2", online_NewsEvent_clone);
 
@@ -560,11 +560,11 @@ INCLUDE_ASM("dirtysock/tags2", func_00268398);
 
 INCLUDE_ASM("dirtysock/tags2", func_002683F0);
 
-INCLUDE_ASM("dirtysock/tags2", online_FindPlayerEvent__FindPlayerEvent);
+INCLUDE_ASM("dirtysock/tags2", _$_Q26online15FindPlayerEvent);
 
 INCLUDE_ASM("dirtysock/tags2", online_FindPlayerEvent_clone);
 
-INCLUDE_ASM("dirtysock/tags2", online_PingEvent__PingEvent);
+INCLUDE_ASM("dirtysock/tags2", _$_Q26online9PingEvent);
 
 INCLUDE_ASM("dirtysock/tags2", online_PingEvent_clone);
 

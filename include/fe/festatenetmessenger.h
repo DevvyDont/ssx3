@@ -47,9 +47,10 @@ CHECK_SIZE(tFEStringPtrVector, 0x10);
 struct cFEStateNetHelpPopup;
 namespace online {
 struct ErrorEvent;                  // online/onlineevent.h
+struct FindPlayerEvent;             // online/onlineevent.h
 }
 typedef online::ErrorEvent online_ErrorEvent;
-struct online_FindPlayerEvent;
+typedef online::FindPlayerEvent online_FindPlayerEvent;
 
 struct cFEStateNetMessenger : public cFEStateNet {
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:

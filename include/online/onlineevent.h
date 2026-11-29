@@ -358,20 +358,25 @@ CHECK_SIZE(online_NetErrorEvent, 0xC);
 
 // online::NewsEvent: type 226, size 0xC ([R] online_NewsEvent_clone allocates 0xC). Vtable online_NewsEvent_vtbl
 // (0x00481210).
-struct online_NewsEvent {
-    // --- online::Event
-    int mType;                      // 0x0 [R] 226
-    void** mVtbl;                   // 0x4 [R] online_NewsEvent_vtbl
-    // --- online::NewsEvent
-    char* mText;                    // 0x8 [R] cBXString: clone builds it from the source's text, the destructor
-                                    //     destroys it; [U] LobbyMan_onNewsRetrieved posts the news text
+namespace online {
 
-    // Methods bound to their retail symbols by asm labels.
-    void* clone() __asm__("online_NewsEvent_clone");
+struct NewsEvent : Event {
+    //   mType 0x0 [R] 226; vptr 0x4 [R] online_NewsEvent_vtbl
+    cBXString mText;                // 0x8 [R] clone builds it from the source's text, the destructor destroys it;
+                                    //     [U] LobbyMan_onNewsRetrieved posts the news text
+
+    NewsEvent(const char* text) : Event(226), mText(text) {}
+    // 1 _$_Q26online9NewsEvent (dirtysock/tagsunk) stays a C function: it destroys mText by hand (cBXString
+    // declares no destructor), and a destructor with a body stores its own vptr first.
+    virtual ~NewsEvent();
+    virtual Event* clone() const __asm__("online_NewsEvent_clone");        // 2
 };
 
-CHECK_OFFSET(online_NewsEvent, mType, 0x0);
-CHECK_OFFSET(online_NewsEvent, mVtbl, 0x4);
+} // namespace online
+
+typedef online::NewsEvent online_NewsEvent;
+__asm__("_vt$Q26online9NewsEvent = online_NewsEvent_vtbl");
+
 CHECK_OFFSET(online_NewsEvent, mText, 0x8);
 CHECK_SIZE(online_NewsEvent, 0xC);
 
@@ -420,68 +425,70 @@ CHECK_SIZE(online_AcctLockedEvent, 0x14);
 
 // online::FindPlayerEvent: type 227, size 0x2C ([R] LobbyMan_onPlayerFound and clone allocate 44). Vtable
 // online_FindPlayerEvent_vtbl (0x00481190).
-struct online_FindPlayerEvent {
-    // --- online::Event
-    int mType;                      // 0x00 [R] 227
-    void** mVtbl;                   // 0x04 [R] online_FindPlayerEvent_vtbl
-    // --- online::FindPlayerEvent
-    char* mName;                    // 0x08 [R] cBXString (destroyed second); [U] the reply's "PERS" (persona name)
-    char* mRoom;                    // 0x0C [R] cBXString (destroyed first); [U] the reply's "ROOM"
+namespace online {
+
+struct FindPlayerEvent : Event {
+    //   mType 0x00 [R] 227; vptr 0x04 [R] online_FindPlayerEvent_vtbl
+    cBXString mName;                // 0x08 [R] destroyed second; [U] the reply's "PERS" (persona name)
+    cBXString mRoom;                // 0x0C [R] destroyed first; [U] the reply's "ROOM"
     int mOnline;                    // 0x10 [U] onPlayerFound: "ADDR" > 0
     int mAddr;                      // 0x14 [U] onPlayerFound: the "ADDR" number
     tLobbyStats mStats;             // 0x18 [R] clone block-copies 20 bytes; [U] "RANK" and "STAT" fields, -1 last
 
-    // Methods bound to their retail symbols by asm labels.
-    void* clone() __asm__("online_FindPlayerEvent_clone");
+    // mStats is assigned after the construction ([R] onPlayerFound and clone copy it last).
+    FindPlayerEvent(const char* name, const char* room, int online, int addr)
+        : Event(227), mName(name), mRoom(room), mOnline(online), mAddr(addr) {}
+    virtual ~FindPlayerEvent();     // 1 _$_Q26online15FindPlayerEvent: a C function, as ~NewsEvent
+    virtual Event* clone() const __asm__("online_FindPlayerEvent_clone");  // 2
 };
 
-CHECK_OFFSET(online_FindPlayerEvent, mType, 0x00);
-CHECK_OFFSET(online_FindPlayerEvent, mVtbl, 0x04);
+// online::PingEvent: type 229, size 0x10 ([R] clone allocates 0x10). Vtable online_PingEvent_vtbl (0x00481170).
+struct PingEvent : Event {
+    //   mType 0x0 [R] 229; vptr 0x4 [R] online_PingEvent_vtbl
+    cBXString mName;                // 0x8 [R] clone, destructor; [U] LobbyMan_onPingReceived: "NAME"
+    int mPing;                      // 0xC [R] clone copies it; [U] "PING", 32656 when the reply carried an error
+
+    PingEvent(const char* name, int ping) : Event(229), mName(name), mPing(ping) {}
+    virtual ~PingEvent();           // 1 _$_Q26online9PingEvent: a C function, as ~NewsEvent
+    virtual Event* clone() const __asm__("online_PingEvent_clone");        // 2
+};
+
+// online::ChatEvent: type 222, size 0x10 ([R] LobbyMan_postChatEvent and online_ChatEvent_clone allocate 0x10 bytes
+// tagged "ChatEvent"). Vtable 0x00481230 (online_ChatEvent_vtbl). Retail only (not in the preview), so the class and
+// member names are ours (the class after its allocation tag).
+struct ChatEvent : Event {
+    //   mType 0x0 [R] 222 (LobbyMan_postChatEvent, clone); vptr 0x4 [R] online_ChatEvent_vtbl
+    cBXString mSender;              // 0x8 [R] LobbyMan_postChatEvent copies its sender argument (the chat line's
+                                    //     sender, from LobbyMan_onchatmsg); clone copies it; destroyed second
+    cBXString mText;                // 0xC [R] the message text (LobbyMan_postChatEvent's text argument); destroyed
+                                    //     first
+
+    // Retail's constructor takes both strings by value (copy-constructed temporaries, destroyed after the member
+    // copies). Unused here: without cBXString's destructor the temporaries would not be destroyed, so
+    // LobbyMan_postChatEvent and clone build the event by hand.
+    ChatEvent(cBXString sender, cBXString text) : Event(222), mSender(sender), mText(text) {}
+    virtual ~ChatEvent();           // 1 _$_Q26online9ChatEvent: a C function, as ~NewsEvent
+    virtual Event* clone() const __asm__("online_ChatEvent_clone");        // 2
+};
+
+} // namespace online
+
+typedef online::FindPlayerEvent online_FindPlayerEvent;
+typedef online::PingEvent online_PingEvent;
+typedef online::ChatEvent online_ChatEvent;
+__asm__("_vt$Q26online15FindPlayerEvent = online_FindPlayerEvent_vtbl");
+__asm__("_vt$Q26online9PingEvent = online_PingEvent_vtbl");
+__asm__("_vt$Q26online9ChatEvent = online_ChatEvent_vtbl");
+
 CHECK_OFFSET(online_FindPlayerEvent, mName, 0x08);
 CHECK_OFFSET(online_FindPlayerEvent, mRoom, 0x0C);
 CHECK_OFFSET(online_FindPlayerEvent, mOnline, 0x10);
 CHECK_OFFSET(online_FindPlayerEvent, mAddr, 0x14);
 CHECK_OFFSET(online_FindPlayerEvent, mStats, 0x18);
 CHECK_SIZE(online_FindPlayerEvent, 0x2C);
-
-// online::PingEvent: type 229, size 0x10 ([R] clone allocates 0x10). Vtable online_PingEvent_vtbl (0x00481170).
-struct online_PingEvent {
-    // --- online::Event
-    int mType;                      // 0x0 [R] 229
-    void** mVtbl;                   // 0x4 [R] online_PingEvent_vtbl
-    // --- online::PingEvent
-    char* mName;                    // 0x8 [R] cBXString (clone, destructor); [U] LobbyMan_onPingReceived: "NAME"
-    int mPing;                      // 0xC [R] clone copies it; [U] "PING", 32656 when the reply carried an error
-
-    // Methods bound to their retail symbols by asm labels.
-    void* clone() __asm__("online_PingEvent_clone");
-};
-
-CHECK_OFFSET(online_PingEvent, mType, 0x0);
-CHECK_OFFSET(online_PingEvent, mVtbl, 0x4);
 CHECK_OFFSET(online_PingEvent, mName, 0x8);
 CHECK_OFFSET(online_PingEvent, mPing, 0xC);
 CHECK_SIZE(online_PingEvent, 0x10);
-
-// online::ChatEvent: type 222, size 0x10 ([R] LobbyMan_postChatEvent and online_ChatEvent_clone allocate 0x10 bytes tagged
-// "ChatEvent"). Vtable 0x00481230 (online_ChatEvent_vtbl: 1 online_ChatEvent__ChatEvent, 2 online_ChatEvent_clone). Retail only
-// (not in the preview), so the class and member names are ours.
-struct online_ChatEvent {
-    // --- online::Event
-    int mType;                      // 0x0 [R] 222 (LobbyMan_postChatEvent, clone)
-    void** mVtbl;                   // 0x4 [R] online_ChatEvent_vtbl; the destructor stores online_Event_vtbl back
-    // --- online::ChatEvent
-    char* mSender;                  // 0x8 [R] cBXString: LobbyMan_postChatEvent copies its sender argument (the chat line's
-                                    //     sender, from LobbyMan_onchatmsg); clone copies it; destroyed second
-    char* mText;                    // 0xC [R] cBXString: the message text (LobbyMan_postChatEvent's text argument); destroyed
-                                    //     first
-
-    // Methods bound to their retail symbols by asm labels.
-    void* clone() __asm__("online_ChatEvent_clone");
-};
-
-CHECK_OFFSET(online_ChatEvent, mType, 0x0);
-CHECK_OFFSET(online_ChatEvent, mVtbl, 0x4);
 CHECK_OFFSET(online_ChatEvent, mSender, 0x8);
 CHECK_OFFSET(online_ChatEvent, mText, 0xC);
 CHECK_SIZE(online_ChatEvent, 0x10);
