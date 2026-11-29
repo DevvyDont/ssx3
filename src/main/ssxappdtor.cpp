@@ -2856,11 +2856,7 @@ void cGame::updateAI()
         cBucketMan_updateBucket(obj, 6);
         if ((cPauseState_Flags & 2) == 0)
             cBucketMan_applyBucket(obj, 1);
-        {
-            cAI* aiMan = AI;
-            sVEntry<void>* vt = (sVEntry<void>*)aiMan->mVtbl;
-            ((void (*)(void*))vt[3].fn)(vthis(aiMan, vt[3]));
-        }
+        AI->update();
         if ((cPauseState_Flags & 0x10) == 0)
             cBucketMan_updateBucket(obj, 2);
         if ((cPauseState_Flags & 4) == 0)

@@ -1,5 +1,6 @@
 #ifndef AI_AI_H
 #define AI_AI_H
+#pragma interface
 
 // cAI: the AI / rider manager of a running event (one instance per cGame: cGame_load does
 // `cAI_cAI(operator new(0xD0, "AI"))` and stores it in cGame::AI; reached as SSXApp->Game->AI). It owns every
@@ -10,11 +11,12 @@
 // Size 0xD0: [R] the allocation above. The 6-rider cap of the race is the fixed arrays at 0x28..0x74:
 // Riders[6], Players[2], Computers[5], Actors[5], MissionRiders[1] (notes/subsystems/riders-cap.md).
 //
-// A FLAT layout, like main/game.h: every field at its retail offset, no C++ inheritance or virtuals yet.
+// A real polymorphic class: every field at its retail offset; its virtuals (cAI_vtbl, 8 slots) put the vptr after
+// all its data, at 0xCC, where g++ 2.95 puts it.
 //   Base: cAIState (On Tour: size 0x24, 0x00-0x24; retail 0x00-0x28: its bools are words and it has the extra
-//   EndOfRaceTimer). cAI's own vptr follows all its data, at 0xCC (_vt$3cAI = D_00458488, 8 slots).
+//   EndOfRaceTimer), written out inline.
 //   The seven AI state handlers are member objects (cAIStateHandler subclasses: a vptr each, cPreRaceHandler
-//   also one int); cAI_cAI stores their vtables (names from the preview vtables, builds/x/v2/vtables_v2.tsv).
+//   also one int); the constructor builds them (vtable names from the preview, builds/x/v2/vtables_v2.tsv).
 //
 // Member names are EA's, from SSX On Tour's PSP DWARF (class cAI, base cAIState), placed at retail offsets by:
 //   [P] the July 2003 preview's inline accessors (getAIState lw 0x0, getAITick 0x8, getEventTimerTick 0xC,
@@ -30,6 +32,7 @@
 // Unnamed fields are unk_XXX; rename only with evidence.
 
 #include "layout.h"
+#include "bx/memman.h" /* __builtin_delete: the deleting destructor */
 
 struct cRider;
 struct cPlayer;
@@ -38,33 +41,86 @@ struct cMissionRider;
 struct cFocusMan;
 struct cDangerMan;
 
-// cAIStateHandler and its subclasses (cGameInitHandler, cFreerideHandler, cCountdownHandler, cRaceHandler,
-// cEndRaceHandler, cShutdownHandler): no data, only a vptr (On Tour size 0x4). Their methods take (this, cAI& ai):
-// OnGainState / OnLoseState / OnUpdate (e.g. cRaceHandler_OnUpdate, cRaceHandler: ai.EventTimerTick++).
-struct cAIStateHandler {
-    void** mVtbl; // 0x0 [R] stored by cAI_cAI
-
-    // Methods bound to their retail symbols by asm labels.
-    void OnLoseState() __asm__("cAIStateHandler_OnLoseState__FPv");
-};
-
-CHECK_OFFSET(cAIStateHandler, mVtbl, 0x0);
-CHECK_SIZE(cAIStateHandler, 0x4);
-
-// cPreRaceHandler: a cAIStateHandler with one int (On Tour size 0x8).
 struct cAI;
 
-struct cPreRaceHandler {
-    void** mVtbl; // 0x0 [R] _vt$15cPreRaceHandler (cPreRaceHandler_vtbl), stored by cAI_cAI
-    int unk_04;   // 0x4 [U] written by its OnGainState (cPreRaceHandler_OnGainState)
-
-    // Methods bound to their retail symbols by asm labels.
-    void OnGainState(cAI* aiObj) __asm__("cPreRaceHandler_OnGainState");
+// cAIStateHandler: one state of the AI's game-flow state machine (cAI::CurrentAIStateHandler; cAI::AIStateUpdate calls
+// OnLoseState on the old handler, OnGainState on the new one and OnUpdate every tick, with the AI). [O] On Tour's
+// cAIStateHandler (size 0x4: no data, only the vptr) and its subclasses cGameInitHandler, cFreerideHandler,
+// cPreRaceHandler (0x8: mState), cCountdownHandler, cRaceHandler, cEndRaceHandler, cShutdownHandler; methods
+// OnGainState / OnLoseState / OnUpdate (cAI& ai). [R] each subclass's vtable has those three slots in that order and
+// nothing else (no destructor); cRaceHandler_vtbl's OnLoseState is the base's cAIStateHandler_OnLoseState__FPv,
+// the base's only body (abstract: no retail table of its own). The constructors are inline (cAI's builds the
+// members).
+struct cAIStateHandler {
+    cAIStateHandler() {}
+    // 0x0: the vptr
+    virtual void OnGainState(cAI& ai) = 0;                                       // 1
+    virtual void OnLoseState(cAI& ai) __asm__("cAIStateHandler_OnLoseState__FPv"); // 2 (empty)
+    virtual void OnUpdate(cAI& ai) = 0;                                          // 3
 };
 
-CHECK_OFFSET(cPreRaceHandler, mVtbl, 0x0);
-CHECK_OFFSET(cPreRaceHandler, unk_04, 0x4);
+CHECK_SIZE(cAIStateHandler, 0x4);
+
+struct cGameInitHandler : cAIStateHandler {
+    cGameInitHandler() {}
+    virtual void OnGainState(cAI& ai) __asm__("cGameInitHandler_OnGainState");
+    virtual void OnLoseState(cAI& ai) __asm__("cGameInitHandler_OnLoseState");
+    virtual void OnUpdate(cAI& ai) __asm__("cGameInitHandler_OnUpdate");
+};
+__asm__("_vt$16cGameInitHandler = cGameInitHandler_vtbl");   // g++'s name for the retail vtable
+
+struct cFreerideHandler : cAIStateHandler {
+    cFreerideHandler() {}
+    virtual void OnGainState(cAI& ai) __asm__("cFreerideHandler_OnGainState");
+    virtual void OnLoseState(cAI& ai) __asm__("cFreerideHandler_OnLoseState");
+    virtual void OnUpdate(cAI& ai) __asm__("cFreerideHandler_OnUpdate");
+};
+__asm__("_vt$16cFreerideHandler = cFreerideHandler_vtbl");   // g++'s name for the retail vtable
+
+// cPreRaceHandler: a cAIStateHandler with one int (On Tour size 0x8).
+struct cPreRaceHandler : cAIStateHandler {
+    int mState;   // 0x4 [O]; [U] OnGainState (cPreRaceHandler_OnGainState) clears it; no other access seen
+
+    cPreRaceHandler() {}
+    virtual void OnGainState(cAI& ai) __asm__("cPreRaceHandler_OnGainState");
+    virtual void OnLoseState(cAI& ai) __asm__("cPreRaceHandler_OnLoseState");
+    virtual void OnUpdate(cAI& ai) __asm__("cPreRaceHandler_OnUpdate");
+};
+__asm__("_vt$15cPreRaceHandler = cPreRaceHandler_vtbl");   // g++'s name for the retail vtable
+
+CHECK_OFFSET(cPreRaceHandler, mState, 0x4);
 CHECK_SIZE(cPreRaceHandler, 0x8);
+
+struct cCountdownHandler : cAIStateHandler {
+    cCountdownHandler() {}
+    virtual void OnGainState(cAI& ai) __asm__("cCountdownHandler_OnGainState");
+    virtual void OnLoseState(cAI& ai) __asm__("cCountdownHandler_OnLoseState");
+    virtual void OnUpdate(cAI& ai) __asm__("cCountdownHandler_OnUpdate");
+};
+__asm__("_vt$17cCountdownHandler = cCountdownHandler_vtbl");   // g++'s name for the retail vtable
+
+struct cRaceHandler : cAIStateHandler {
+    cRaceHandler() {}
+    virtual void OnGainState(cAI& ai) __asm__("cRaceHandler_OnGainState");
+    virtual void OnUpdate(cAI& ai) __asm__("cRaceHandler_OnUpdate");
+};
+__asm__("_vt$12cRaceHandler = cRaceHandler_vtbl");   // g++'s name for the retail vtable
+
+struct cEndRaceHandler : cAIStateHandler {
+    cEndRaceHandler() {}
+    virtual void OnGainState(cAI& ai) __asm__("cEndRaceHandler_OnGainState");
+    virtual void OnLoseState(cAI& ai) __asm__("cEndRaceHandler_OnLoseState");
+    virtual void OnUpdate(cAI& ai) __asm__("cEndRaceHandler_OnUpdate");
+};
+__asm__("_vt$15cEndRaceHandler = cEndRaceHandler_vtbl");   // g++'s name for the retail vtable
+
+struct cShutdownHandler : cAIStateHandler {
+    cShutdownHandler() {}
+    virtual void OnGainState(cAI& ai) __asm__("cShutdownHandler_OnGainState");
+    virtual void OnLoseState(cAI& ai) __asm__("cShutdownHandler_OnLoseState");
+    virtual void OnUpdate(cAI& ai) __asm__("cShutdownHandler_OnUpdate");
+};
+__asm__("_vt$16cShutdownHandler = cShutdownHandler_vtbl");   // g++'s name for the retail vtable
 
 struct cBxReplayFrame;
 
@@ -118,29 +174,35 @@ struct cAI {
     const char* AIStateName;        // 0xA0 [O]; [U] forceAIState stores it
     cFocusMan* FocusMan;            // 0xA4 [P] getFocusMan; [R] cMemMan_alloc(0x8E0, "FocusMan")
     cDangerMan* DangerMan;          // 0xA8 [P] getDangerMan; [R] cDangerMan_cDangerMan(alloc(0xB60, "DangerMan"), this)
-    cAIStateHandler mGameInitHandler; // 0xAC [R] _vt$16cGameInitHandler (cGameInitHandler_vtbl)
-    cAIStateHandler mFreerideHandler; // 0xB0 [R] _vt$16cFreerideHandler (cFreerideHandler_vtbl)
-    cPreRaceHandler mPreRaceHandler;  // 0xB4 [R] _vt$15cPreRaceHandler (cPreRaceHandler_vtbl)
-    cAIStateHandler mCountdownHandler; // 0xBC [R] _vt$17cCountdownHandler (cCountdownHandler_vtbl)
-    cAIStateHandler mRaceHandler;     // 0xC0 [R] _vt$12cRaceHandler (D_00458528)
-    cAIStateHandler mEndRaceHandler;  // 0xC4 [R] cEndRaceHandler_vtbl (unnamed in the preview); [O] the member in this place
-    cAIStateHandler mShutdownHandler; // 0xC8 [R] _vt$16cShutdownHandler (D_004584D8)
-    void** mVtbl;                   // 0xCC [R] _vt$3cAI (D_00458488), stored by cAI_cAI and the destructor
+    cGameInitHandler mGameInitHandler;   // 0xAC [R] _vt$16cGameInitHandler (cGameInitHandler_vtbl)
+    cFreerideHandler mFreerideHandler;   // 0xB0 [R] _vt$16cFreerideHandler (cFreerideHandler_vtbl)
+    cPreRaceHandler mPreRaceHandler;     // 0xB4 [R] _vt$15cPreRaceHandler (cPreRaceHandler_vtbl)
+    cCountdownHandler mCountdownHandler; // 0xBC [R] _vt$17cCountdownHandler (cCountdownHandler_vtbl)
+    cRaceHandler mRaceHandler;           // 0xC0 [R] _vt$12cRaceHandler (cRaceHandler_vtbl)
+    cEndRaceHandler mEndRaceHandler;     // 0xC4 [R] cEndRaceHandler_vtbl (unnamed in the preview); [O] the member here
+    cShutdownHandler mShutdownHandler;   // 0xC8 [R] _vt$16cShutdownHandler (cShutdownHandler_vtbl)
+    // 0xCC: the vptr ([R] _vt$3cAI = cAI_vtbl, stored by the ctor and the destructor)
+
+    cAI() __asm__("cAI_cAI");
+    // The virtuals in cAI_vtbl's slot order (names from On Tour, merged.tsv).
+    virtual ~cAI();                                                                  // 1
+    virtual void init() __asm__("cAI_init");                                         // 2
+    virtual void update() __asm__("cAI_update");                                     // 3
+    virtual void render() __asm__("cAI_render");                                     // 4
+    virtual void restart(int state) __asm__("cAI_restart");                          // 5 (tAIState)
+    virtual void InitPlayers() __asm__("cAI_InitPlayers");                           // 6
+    virtual void writeToReplayFrame(cBxReplayFrame* frame) __asm__("cAI_writeToReplayFrame");   // 7
+    virtual void readFromReplayFrame(cBxReplayFrame* frame) __asm__("cAI_readFromReplayFrame"); // 8
 
     // Methods bound to their retail symbols by asm labels.
-    void init() __asm__("cAI_init");
     void initAIRiders() __asm__("cAI_initAIRiders");
     void initAIActors(int n) __asm__("cAI_initAIActors");
     void initFreeride() __asm__("cAI_initFreeride");
     void setRaceRankType(int mode) __asm__("cAI_setRaceRankType");
     void reinitMissionRiders() __asm__("cAI_reinitMissionRiders");
-    void update() __asm__("cAI_update");
     void updateAnimation() __asm__("cAI_updateAnimation");
-    void render() __asm__("cAI_render");
     void loadRiders() __asm__("cAI_loadRiders");
-    void restart(int state) __asm__("cAI_restart");
     void* commonInit(int flag) __asm__("cAI_commonInit");
-    void InitPlayers() __asm__("cAI_InitPlayers");
     void initMissionRiders() __asm__("cAI_initMissionRiders");
     void initComputerRiders() __asm__("cAI_initComputerRiders");
     void initComputerActors() __asm__("cAI_initComputerActors");
@@ -168,8 +230,6 @@ struct cAI {
     void applyPlayerRulesCustom(cPlayer* obj, int i) __asm__("cAI_applyPlayerRulesCustom");
     void applyComputerRulesCustom(cComputer* rider) __asm__("cAI_applyComputerRulesCustom");
     void updateOverlapList() __asm__("cAI_updateOverlapList");
-    void writeToReplayFrame(cBxReplayFrame* frame) __asm__("cAI_writeToReplayFrame");
-    void readFromReplayFrame(cBxReplayFrame* frame) __asm__("cAI_readFromReplayFrame");
     void setPodiumActorList(int* src) __asm__("cAI_setPodiumActorList");
     void getPodiumActorList(int* dst) __asm__("cAI_getPodiumActorList");
     void onlineAICheck() __asm__("cAI_onlineAICheck");
@@ -218,17 +278,7 @@ struct cAI {
     int isReadyToPurgeExpiredRiders() __asm__("cAI_isReadyToPurgeExpiredRiders");
 };
 
-// Virtual slots of _vt$3cAI (D_00458488), as `vt[k].fn(this + vt[k].delta)`. Names from On Tour (merged.tsv).
-enum {
-    kAIVt_delete = 1,               // cAI__cAI ~cAI
-    kAIVt_init = 2,                 // cAI_init
-    kAIVt_update = 3,               // cAI_update
-    kAIVt_render = 4,               // cAI_render
-    kAIVt_restart = 5,              // cAI_restart (tAIState)
-    kAIVt_InitPlayers = 6,          // cAI_InitPlayers
-    kAIVt_writeToReplayFrame = 7,   // cAI_writeToReplayFrame
-    kAIVt_readFromReplayFrame = 8   // cAI_readFromReplayFrame
-};
+__asm__("_vt$3cAI = cAI_vtbl");   // g++'s name for the retail vtable
 
 CHECK_OFFSET(cAI, CurrentAIState, 0x00);
 CHECK_OFFSET(cAI, PreviousAIState, 0x04);
@@ -265,7 +315,6 @@ CHECK_OFFSET(cAI, mCountdownHandler, 0xBC);
 CHECK_OFFSET(cAI, mRaceHandler, 0xC0);
 CHECK_OFFSET(cAI, mEndRaceHandler, 0xC4);
 CHECK_OFFSET(cAI, mShutdownHandler, 0xC8);
-CHECK_OFFSET(cAI, mVtbl, 0xCC);
 CHECK_SIZE(cAI, 0xD0);
 
 #endif /* AI_AI_H */

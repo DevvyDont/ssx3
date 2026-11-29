@@ -45,6 +45,7 @@
 #include "camera/cameracontroller.h"
 #include "object/instancenode.h"
 #include "inseq/scriptplayerentity.h"
+#include "input/ps2pad.h"
 
 // R5900 128-bit GPR quadword, for functions that copy a 16-byte block via a
 // single lq/sq pair instead of word-by-word.
@@ -6575,29 +6576,25 @@ int cRider::syncCheckSum()
 //100%
 INCLUDE_ASM("ai/rider", updatePadVibration);
 #ifdef SKIP_ASM
-extern "C" void cPadDevice_clearAllVibrations(void* obj);
-
-
 /**
  * Decays a player's two vibration levels and drives the pad's two motors from them.
  *
- * With @p on 0 both levels are zeroed and cPadDevice_clearAllVibrations stops the pad. Otherwise level 0 (bump) becomes max(level x
- * 0.9133 - 18.5, 0) and level 1 (rumble) is multiplied by 0.99167; when the pad's virtual slot 3 returns 2, slot 4 sets
- * motor 0 to max((rumble - 0.5) x 0.01, (bump - 2) / 972.2, 0) and motor 1 to max((rumble - 70) / 160, (bump - 100) /
- * 5000, 0). Called by cPlayer_vibrationUpdate with &mVibrationBump.
+ * With @p on 0 both levels are zeroed and clearAllVibrations stops the pad. Otherwise level 0 (bump) becomes max(level
+ * x 0.9133 - 18.5, 0) and level 1 (rumble) is multiplied by 0.99167; when the pad has two actuators (numActuators),
+ * setActuator sets motor 0 to max((rumble - 0.5) x 0.01, (bump - 2) / 972.2, 0) and motor 1 to max((rumble - 70) /
+ * 160, (bump - 100) / 5000, 0). Called by cPlayer_vibrationUpdate with &mVibrationBump.
  *
- * @param vibState  the two levels (bump, rumble)
- * @param controller  the cPadDevice
+ * @param vibLevels  the two levels (bump, rumble)
+ * @param controller  the pad
  * @param on  0 to stop
  */
-extern "C" void updatePadVibration(void* vibState, void* controller, int on)
+// PORT: uses g++'s >? (max) operator.
+extern "C" void updatePadVibration(float* vibLevels, cPadDevice* controller, int on)
 {
-    float* vibLevels = (float*)vibState;
-    void* obj = controller;
     if (on == 0)
     {
         vibLevels[0] = vibLevels[1] = 0.0f;
-        cPadDevice_clearAllVibrations(obj);
+        controller->clearAllVibrations();
         return;
     }
     float decayed = vibLevels[0] * 0.9133333563804626f - 18.518518447875977f;
@@ -6606,13 +6603,12 @@ extern "C" void updatePadVibration(void* vibState, void* controller, int on)
         clamped = decayed;
     vibLevels[0] = clamped;
     vibLevels[1] *= 0.9916666746139526f;
-    sVEntry<int(void*)>* vt = *(sVEntry<int(void*)>**)obj;
-    if (vt[3].fn(vthis(obj, vt[3])) == 2)
+    if (controller->numActuators() == cPadDevice::kDualShockActuators)
     {
-        sVEntry<void(void*, float, int)>* vt2 = *(sVEntry<void(void*, float, int)>**)obj;
-        vt2[4].fn(vthis(obj, vt2[4]), ((vibLevels[1] - 0.5f) * 0.009999999776482582f >? (vibLevels[0] - 2.0f) / 972.2222290039062f) >? 0.0f, 0);
-        sVEntry<void(void*, float, int)>* vt3 = *(sVEntry<void(void*, float, int)>**)obj;
-        vt3[4].fn(vthis(obj, vt3[4]), ((vibLevels[1] - 70.0f) * 0.0062500000931322575f >? (vibLevels[0] - 100.0f) / 5000.0f) >? 0.0f, 1);
+        controller->setActuator(0, ((vibLevels[1] - 0.5f) * 0.009999999776482582f
+                                    >? (vibLevels[0] - 2.0f) / 972.2222290039062f) >? 0.0f);
+        controller->setActuator(1, ((vibLevels[1] - 70.0f) * 0.0062500000931322575f
+                                    >? (vibLevels[0] - 100.0f) / 5000.0f) >? 0.0f);
     }
 }
 #endif
@@ -6782,7 +6778,6 @@ INCLUDE_ASM("ai/rider", cPlayer_vibrationUpdate);
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int cBENewPlayerInterface_getUseDualShock(void* iface, int id);
-extern "C" void updatePadVibration(void* vibState, void* controller, int on);
 
 
 static inline bool riderInRange_1278E8(int v)

@@ -4,6 +4,7 @@
 #include "util/consoleconfig.h"
 #include "intersect/bxnash.h"
 #include "main/game.h"
+#include "ai/ai.h"
 #include "world/worldrecords.h"
 #include "world/instancerecord.h"
 #include "render/occlusionman.h"
@@ -3449,13 +3450,6 @@ public:
     virtual void v04();
 };
 
-class cScene_22B008 {
-public:
-    char pad_0x0[0xCC];
-    virtual void v01(); virtual void v02(); virtual void v03();
-    virtual void v04();
-};
-
 
 struct sVEView_22B008 {
     short delta;
@@ -3702,7 +3696,7 @@ bool cGame::render()
         cCrowdMan3d_render(((void*)CrowdMan3d));
         cMultiParticleMan_render(((void*)MultiParticleMan));
         ((cGfx_22B008*)GrMan)->top->f8 = (((cGfx_22B008*)GrMan)->top->f8 & ~0x3E0) | 0x80;
-        ((cScene_22B008*)AI)->v04();
+        AI->render();
         cGame_renderModels(this, world);
         cGame_renderFogVolumes(this, world);
         cGame_renderLightHalos(this, world, i);

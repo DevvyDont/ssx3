@@ -45,14 +45,6 @@ INCLUDE_ASM("ai/ai", cAI_cAI);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern char cFreerideHandler_vtbl[];
-extern char cPreRaceHandler_vtbl[];
-extern char cGameInitHandler_vtbl[];
-extern char cCountdownHandler_vtbl[];
-extern char cAI_vtbl[];
-extern char cRaceHandler_vtbl[];
-extern char cEndRaceHandler_vtbl[];
-extern char cShutdownHandler_vtbl[];
 extern char str_FocusMan[];
 extern char str_DangerMan[];
 
@@ -62,58 +54,32 @@ struct cDangerManNew : cDangerMan {
 };
 
 /**
- * Constructs the AI manager: its vtables, its focus and danger managers and a cleared race rank type.
+ * Constructs the AI manager: its state handlers, its focus and danger managers and a cleared race rank type.
  *
- * Stores _vt$3cAI and the seven state handlers' vtables (GameInit .. Shutdown). The "FocusMan" block (0x8E0)
- * is built inline (cFocusMan's constructor: NumBoxes 0, LastUpdateTick -1, IsEven 1, NumFocusInstances 0); DangerMan is
- * cDangerMan_cDangerMan() on a
- * new "DangerMan" block (0xB60) with this AI. mRaceHandler gets cRaceHandler_vtbl (0x00458528).
- *
- * @return the constructed object (self)
+ * The seven state handlers (GameInit .. Shutdown) are members built in place. The "FocusMan" block (0x8E0) is built
+ * inline (cFocusMan's constructor: NumBoxes 0, LastUpdateTick -1, IsEven 1, NumFocusInstances 0); DangerMan is
+ * cDangerMan_cDangerMan() on a new "DangerMan" block (0xB60) with this AI.
  */
-extern "C" void* cAI_cAI(cAI* self)
+cAI::cAI()
 {
-    self->mVtbl = (void**)cAI_vtbl;
-    self->mGameInitHandler.mVtbl = (void**)cGameInitHandler_vtbl;
-    self->mFreerideHandler.mVtbl = (void**)cFreerideHandler_vtbl;
-    self->mPreRaceHandler.mVtbl = (void**)cPreRaceHandler_vtbl;
-    self->mCountdownHandler.mVtbl = (void**)cCountdownHandler_vtbl;
-    self->mRaceHandler.mVtbl = (void**)cRaceHandler_vtbl;
-    self->mEndRaceHandler.mVtbl = (void**)cEndRaceHandler_vtbl;
-    self->mShutdownHandler.mVtbl = (void**)cShutdownHandler_vtbl;
-    cFocusMan** slot = &self->FocusMan;
+    cFocusMan** slot = &FocusMan;
     *slot = new (str_FocusMan, 0, 0) cFocusMan;
-    self->DangerMan = new (str_DangerMan, 0, 0) cDangerManNew(self);
-    self->RaceRankType = 0;
-    return ((void*)self);
+    DangerMan = new (str_DangerMan, 0, 0) cDangerManNew(this);
+    RaceRankType = 0;
 }
 #endif
 
 //100%
-INCLUDE_ASM("ai/ai", cAI__cAI);
+INCLUDE_ASM("ai/ai", _$_3cAI);
 #ifdef SKIP_ASM
-extern "C" void cAI_shutdown(cAI*);
-void operator_delete(int*);
-extern char cAI_vtbl[];
-
 /**
- * Destroys the AI manager: shuts it down, frees its focus and danger managers and, if asked, itself.
- *
- * Restores _vt$3cAI and calls cAI_shutdown(); FocusMan and DangerMan are released with operator_delete only
- * (their destructors are not run).
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * Destroys the AI manager: shuts it down and frees its focus and danger managers (their destructors are not run).
  */
-extern "C" void cAI__cAI(cAI* self, int flags)
+cAI::~cAI()
 {
-    self->mVtbl = (void**)cAI_vtbl;
-    self->shutdown();
-    operator_delete((int*)self->FocusMan);
-    operator_delete((int*)self->DangerMan);
-    if (flags & 1)
-    {
-        operator_delete((int*)self);
-    }
+    shutdown();
+    delete FocusMan;
+    delete DangerMan;
 }
 #endif
 
@@ -133,7 +99,7 @@ void cAI_loadAnims_self(void* self) __asm__("cAI_loadAnims");
  * Resets FocusMan (cFocusMan_reset) and DangerMan (cDangerMan_Reset); zeroes IsAIReadyToRace, ComputerRidersActive,
  * MissionRidersActive, the rider / player / computer / actor / mission-rider counts, CountdownTicksLeft,
  * CurrentAIStateHandler and CurrentAIState; sets the AI state to 1 (GameInit) and clears Riders[6],
- * MissionRiders[1] and Computers[5]. Then loads the AI anims, calls the InitPlayers virtual (slot 6),
+ * MissionRiders[1] and Computers[5]. Then loads the AI anims, calls the virtual InitPlayers,
  * cAI_commonInit(self, 1) and clears PodiumActorList[2].
  */
 void cAI::init()
@@ -157,8 +123,7 @@ void cAI::init()
     for (i = 0; i < 1; i++) MissionRiders[i] = 0;
     for (i = 0; i < 5; i++) Computers[i] = 0;
     cAI_loadAnims_self(this);
-    sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)mVtbl;
-    vt[kAIVt_InitPlayers].fn(vthis(this, vt[kAIVt_InitPlayers]));
+    InitPlayers();
     commonInit(1);
     for (i = 0; i < 2; i++) PodiumActorList[i] = 0;
 }

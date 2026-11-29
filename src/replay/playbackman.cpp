@@ -1314,9 +1314,7 @@ void cReplay::saveFrame(cBxReplayFrame* stream)
     out->write((const char*)&id, 4);
     cBE_writeToReplayFrame(cBE_getBE(), out);
     SSXApp->Game->writeToReplayFrame(out);
-    cAI* ai = SSXApp->Game->AI;
-    tSaveSlot* aiVt = (tSaveSlot*)ai->mVtbl;
-    aiVt[7].fn(vthis(ai, aiVt[7]), out);
+    SSXApp->Game->AI->writeToReplayFrame(out);
     cAvalanche_writeToReplayFrame(out);
     cWScriptMan_writeToReplayFrame(cWScriptMan_TheWScriptMan, out);
     cCrowdMan2d_writeToReplayFrame(TheCrowdMan2d_D818, out);

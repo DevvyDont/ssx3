@@ -3325,7 +3325,8 @@ INCLUDE_ASM("render/font", cLightMan_getTheLightMan);
  *
  * @return cLightMan_TheLightMan
  */
-extern "C" cLightMan* cLightMan_getTheLightMan(void) {
+cLightMan* cLightMan::getTheLightMan()
+{
     return cLightMan_TheLightMan;
 }
 #endif
@@ -3336,7 +3337,7 @@ INCLUDE_ASM("render/font", cLightMan_CreateAmbient__FPv);
 /**
  * Does nothing: cLightMan's CreateAmbient has an empty body.
  */
-void cLightMan::CreateAmbient()
+void cLightMan::CreateAmbient(int, int, float)
 {
 }
 #endif
@@ -3349,7 +3350,7 @@ INCLUDE_ASM("render/font", cLightMan_LoadLight__FPv);
  *
  * cLightMan vtable slot 13; cPS2LightMan overrides it.
  */
-void cLightMan::LoadLight()
+void cLightMan::LoadLight(int, int)
 {
 }
 #endif
@@ -3362,7 +3363,7 @@ INCLUDE_ASM("render/font", cLightMan_SetChannel__FPv);
  *
  * cLightMan vtable slot 14; cPS2LightMan overrides it.
  */
-void cLightMan::SetChannel()
+void cLightMan::SetChannel(int, int)
 {
 }
 #endif
@@ -3375,12 +3376,12 @@ INCLUDE_ASM("render/font", cLightMan_ClearChannel__FPv);
  *
  * cLightMan vtable slot 15; cPS2LightMan overrides it.
  */
-void cLightMan::ClearChannel()
+void cLightMan::ClearChannel(int)
 {
 }
 #endif
 
-extern "C" void* cLightMan__cLightMan(void* self);
+extern "C" void* cLightMan__cLightMan(void* self) __asm__("_$_9cLightMan");
 
 //100%
 INCLUDE_ASM("render/font", cPS2LightMan__cPS2LightMan__FPv);
@@ -3494,7 +3495,7 @@ INCLUDE_ASM("render/font", cPS2LightMan_SetAmbient__FPv);
 /**
  * Does nothing: cPS2LightMan's SetAmbient has an empty body.
  */
-void cPS2LightMan::SetAmbient()
+void cPS2LightMan::SetAmbient(const tARGB&)
 {
 }
 #endif
@@ -3507,7 +3508,7 @@ INCLUDE_ASM("render/font", cPS2LightMan_LoadLight__FPv);
  *
  * Slot 13 of the cPS2LightMan vtable cPS2LightMan_vtbl; it overrides cLightMan_LoadLight__FPv, which is empty too.
  */
-void cPS2LightMan::LoadLight()
+void cPS2LightMan::LoadLight(int, int)
 {
 }
 #endif
@@ -3520,7 +3521,7 @@ INCLUDE_ASM("render/font", cPS2LightMan_SetChannel__FPv);
  *
  * Slot 14 of the cPS2LightMan vtable cPS2LightMan_vtbl; it overrides cLightMan_SetChannel__FPv, which is empty too.
  */
-void cPS2LightMan::SetChannel()
+void cPS2LightMan::SetChannel(int, int)
 {
 }
 #endif
@@ -3533,7 +3534,7 @@ INCLUDE_ASM("render/font", cPS2LightMan_ClearChannel__FPv);
  *
  * Slot 15 of the cPS2LightMan vtable cPS2LightMan_vtbl; it overrides cLightMan_ClearChannel__FPv, which is empty too.
  */
-void cPS2LightMan::ClearChannel()
+void cPS2LightMan::ClearChannel(int)
 {
 }
 #endif

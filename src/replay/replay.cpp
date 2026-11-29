@@ -76,9 +76,7 @@ void cReplay::restoreFrame(cBxReplayFrame* stream)
     cWorldPainterMan_reset_0();
     cBE_readFromReplayFrame(cBE_getBE(), stream);
     SSXApp->Game->readFromReplayFrame(stream);
-    cAI* aiObj = SSXApp->Game->AI;
-    sVtS_DBF0* vt2 = (sVtS_DBF0*)aiObj->mVtbl;
-    vt2[8].fn(vthis(aiObj, vt2[8]), stream);
+    SSXApp->Game->AI->readFromReplayFrame(stream);
     cAvalanche_readFromReplayFrame((char*)stream);
     cWScriptMan_readFromReplayFrame(cWScriptMan_TheWScriptMan, stream);
     cCrowdMan2d_readFromReplayFrame(TheCrowdMan2d, stream);

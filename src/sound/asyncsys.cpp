@@ -1067,7 +1067,7 @@ void cBankInstance::SyncLoad(const char* file, int align)
         break;
     }
     if (mAllocLocation == keSoundMemLocation_Sound) {
-        ((cSoundManager*)gpBankManager->pManager)->SetSoundMemLoadLimits(mSoundMemHandle);
+        gpBankManager->pManager->SetSoundMemLoadLimits(mSoundMemHandle);
     }
     switch (SNDbankadd(&mBankHandle, data)) {
     case kSNDBANKADD_Uploaded: {
@@ -1098,7 +1098,7 @@ void cBankInstance::SyncLoad(const char* file, int align)
         mBankStatus = EMPTY;
         break;
     }
-    ((cSoundManager*)gpBankManager->pManager)->RestoreSoundMemLoadLimits();
+    gpBankManager->pManager->RestoreSoundMemLoadLimits();
     strcpy(mBankFilename, file);
 }
 #endif

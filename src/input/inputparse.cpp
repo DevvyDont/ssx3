@@ -2756,17 +2756,15 @@ void cInputPreProcessor::error()
 //100%
 INCLUDE_ASM("input/inputparse", cPadCache_init);
 #ifdef SKIP_ASM
-extern "C" int cPadDevice_construct(void* p, int n);
-
 /**
  * Initialises the pad cache: creates the pad devices and resets the ring buffer positions.
  *
- * Stores the count cPadDevice_construct returns for the device array (+0x2EEC, up to 4) in +0x2EE8, sets the read position
- * (+0x2EE0) to 29 and the write position (+0x2EE4) to 0. Called by cSSXApp_init.
+ * Stores the count cPadDevice::construct returns for the device array (+0x2EEC, up to 4) in +0x2EE8, sets the read
+ * position (+0x2EE0) to 29 and the write position (+0x2EE4) to 0. Called by cSSXApp_init.
  */
 void cPadCache::init()
 {
-    NumPadDevices = cPadDevice_construct(&PadDevices[0], 4);
+    NumPadDevices = cPadDevice::construct(&PadDevices[0], 4);
     CacheReadPos = (unsigned int)29;
     CacheWritePos = (unsigned int)0;
 }
@@ -2778,18 +2776,14 @@ INCLUDE_ASM("input/inputparse", cPadCache_purge);
 /**
  * Destroys every pad device of the pad cache.
  *
- * Calls each non-null device's virtual destructor (slot 1) with flags 3, which frees it. The array entries and the
- * count (NumPadDevices) are left as they were. Called by cSSXApp_purge.
+ * Deletes each non-null device (its virtual destructor frees it). The array entries and the count (NumPadDevices)
+ * are left as they were. Called by cSSXApp_purge.
  */
 void cPadCache::purge()
 {
     int i;
     for (i = 0; i < NumPadDevices; i++) {
-        cPadDevice* inputPad = PadDevices[i];
-        if (inputPad != 0) {
-            sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)inputPad->mVtbl;
-            vt[1].fn(vthis(inputPad, vt[1]), 3);
-        }
+        delete PadDevices[i];
     }
 }
 #endif
@@ -2857,9 +2851,7 @@ void cPadCache::cacheInput()
     int i;
     for (i = 0; i < NumPadDevices; i++) {
         cPadDevice* device = PadDevices[i];
-        sVEntry<int(void*, float*, int)>* vt = (sVEntry<int(void*, float*, int)>*)device->mVtbl;
-        InputCache[CacheWritePos][i].NumButtons =
-            vt[2].fn(vthis(device, vt[2]), InputCache[CacheWritePos][i].Buttons, 0x18);
+        InputCache[CacheWritePos][i].NumButtons = device->sampleButtons(InputCache[CacheWritePos][i].Buttons, 0x18);
     }
     CacheWritePos = (CacheWritePos + 1) % 30;
 }
@@ -2931,32 +2923,17 @@ void* cPadCache::buttonValues(int i)
 //100%
 INCLUDE_ASM("input/inputparse", cPadDevice_clearAllVibrations);
 #ifdef SKIP_ASM
-
-// cPadDevice's virtual numActuators (slot 3) and setActuator (slot 4), called through the vtable.
-static inline int padNumActuators(cPadDevice* pad)
-{
-    sVEntry<int(void*)>* vt = (sVEntry<int(void*)>*)pad->mVtbl;
-    return vt[3].fn(vthis(pad, vt[3]));
-}
-
-static inline void padSetActuator(cPadDevice* pad, int act, float level)
-{
-    sVEntry<void(void*, int, float)>* vt = (sVEntry<void(void*, int, float)>*)pad->mVtbl;
-    vt[4].fn(vthis(pad, vt[4]), act, level);
-}
-
 /**
  * Stops a pad device's vibration: sets every actuator to 0.
  *
- * Calls the device's virtual setActuator (slot 4) with level 0.0 for each actuator it reports through slot 3. Called by
+ * Calls the device's setActuator with level 0.0 for each of its numActuators() actuators. Called by
  * cPadCache_clearAllVibrations and updatePadVibration.
- *
  */
 void cPadDevice::clearAllVibrations()
 {
     int i;
-    for (i = 0; i < padNumActuators(this); i++) {
-        padSetActuator(this, i, 0.0f);
+    for (i = 0; i < numActuators(); i++) {
+        setActuator(i, 0.0f);
     }
 }
 #endif
@@ -2964,29 +2941,26 @@ void cPadDevice::clearAllVibrations()
 //100%
 INCLUDE_ASM("input/inputparse", cPadDevice_construct);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* cPS2PadDevice_cPS2PadDevice(cPS2PadDevice* self, int a1, int a2);
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern char str_PS2Pad[];
 
 /**
  * Creates the PS2 pad devices: one per controller port, at most two.
  *
- * Clamps @p n to 2 and fills @p inputPads[i] with a 0x180-byte "PS2Pad" allocation constructed by cPS2PadDevice_cPS2PadDevice for
- * port i, slot 0.
+ * Clamps @p n to 2 and fills @p inputPads[i] with a cPS2PadDevice for port i, slot 0 (0x180 bytes tagged "PS2Pad").
  *
  * @param inputPads  the array to fill (On Tour pads)
  * @param n  its capacity (On Tour maxpads)
  * @return the number of devices created
  */
-extern "C" int cPadDevice_construct(void* inputPads, int n)
+int cPadDevice::construct(cPadDevice** inputPads, int n)
 {
-    void** arr = (void**)inputPads;
     int i;
     if (n > 2) {
         n = 2;
     }
     for (i = 0; i < n; i++) {
-        arr[i] = cPS2PadDevice_cPS2PadDevice((cPS2PadDevice*)cMemMan_alloc(0x180, str_PS2Pad, 0x4000000, 0), i, 0);
+        inputPads[i] = new (str_PS2Pad, 0x4000000, 0) cPS2PadDevice(i, 0);
     }
     return n;
 }
@@ -2996,59 +2970,42 @@ extern "C" int cPadDevice_construct(void* inputPads, int n)
 INCLUDE_ASM("input/inputparse", cPS2PadDevice_cPS2PadDevice);
 #ifdef SKIP_ASM
 extern "C" void* memset(void* dst, int c, int n);
-extern void* cPS2PadDevice_vtbl[];
 
 /**
  * Constructs a PS2 pad device for a controller port and slot.
  *
- * Installs the vtable cPS2PadDevice_vtbl, stores @p port (mPort) and @p slot (mSlot), zeroes the 36 bytes of mReserved
- * and the sampling state words mPhase..mActuator (+0x48..+0x5C; state 0: the port is opened on the next sample).
- * Called by cPadDevice_construct.
+ * Stores @p port (mPort) and @p slot (mSlot), zeroes the 36 bytes of mReserved and the sampling state words
+ * mPhase..mActuator (+0x48..+0x5C; state 0: the port is opened on the next sample). Called by cPadDevice::construct.
  *
  * @param port  the controller port
  * @param slot  the multitap slot
- * @return @p self
  */
-extern "C" void* cPS2PadDevice_cPS2PadDevice(cPS2PadDevice* self, int port, int slot)
+cPS2PadDevice::cPS2PadDevice(int port, int slot)
 {
-    self->mVtbl = cPS2PadDevice_vtbl;
-    self->mPort = port;
-    self->mSlot = slot;
-    memset(self->mReserved, 0, 36);
-    self->mPressure = 0;
-    self->mAnalog = 0;
-    self->mModeSet = 0;
-    self->mActuator = 0;
-    self->mPhase = 0;
-    self->mRetry = 0;
-    return ((void*)self);
+    mPort = port;
+    mSlot = slot;
+    memset(mReserved, 0, 36);
+    mPressure = 0;
+    mAnalog = 0;
+    mModeSet = 0;
+    mActuator = 0;
+    mPhase = 0;
+    mRetry = 0;
 }
 #endif
 
 //100%
-INCLUDE_ASM("input/inputparse", cPS2PadDevice__cPS2PadDevice);
+INCLUDE_ASM("input/inputparse", _$_13cPS2PadDevice);
 #ifdef SKIP_ASM
 extern "C" int scePadPortClose(int a, int b);
-void operator_delete(int* ptr);
-extern void* cPS2PadDevice_vtbl[];
-extern char cPadDevice_vtbl[];
 
 /**
- * Destroys a PS2 pad device: closes its controller port and frees the object when asked to.
- *
- * Reinstalls cPS2PadDevice_vtbl, closes the port (scePadPortClose with port +0x4 and slot +0x8), installs cPadDevice_vtbl and
- * calls operator delete when bit 0 of @p flags is set. Slot 1 of cPS2PadDevice_vtbl.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object
+ * Destroys a PS2 pad device: closes its controller port (scePadPortClose with mPort and mSlot). Slot 1 of
+ * cPS2PadDevice_vtbl; the inline ~cPadDevice then stores cPadDevice_vtbl.
  */
-extern "C" void cPS2PadDevice__cPS2PadDevice(cPS2PadDevice* self, int flags)
+cPS2PadDevice::~cPS2PadDevice()
 {
-    *(void***)self = cPS2PadDevice_vtbl;
-    scePadPortClose(self->mPort, self->mSlot);
-    *(void**)self = cPadDevice_vtbl;
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
+    scePadPortClose(mPort, mSlot);
 }
 #endif
 
@@ -3093,7 +3050,7 @@ static inline float Analog_326EB0(int v)
  * @param out  receives up to 24 button values
  * @return 24 when the pad was read, otherwise 0
  */
-int cPS2PadDevice::sampleButtons(float* out)
+int cPS2PadDevice::sampleButtons(float* out, int)
 {
     unsigned char data[32];
     int ok = 0;
@@ -3347,16 +3304,17 @@ void cPS2PadDevice::setActuator(int mode, float level)
 INCLUDE_ASM("input/inputparse", cPadDevice__cPadDevice);
 #ifdef SKIP_ASM
 void operator_delete(int* ptr);
-extern char cPadDevice_vtbl[];
+extern void* cPadDevice_vtbl[];
 
 /**
- * Destroys a pad device: restores cPadDevice's vtable pointer, then frees the object when asked to.
+ * Destroys a pad device: restores cPadDevice's vtable pointer, then frees the object when asked to. Retail's
+ * out-of-line copy of the inline ~cPadDevice (input/ps2pad.h; slot 1 of cPadDevice_vtbl).
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
 extern "C" void cPadDevice__cPadDevice(cPadDevice* self, int flags)
 {
-    *(void**)self = cPadDevice_vtbl;
+    VPTR_OF(cPadDevice, self) = cPadDevice_vtbl;
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -3385,7 +3343,7 @@ INCLUDE_ASM("input/inputparse", cPadDevice_setActuator__FPv);
  *
  * On Tour's version only fails an assert, which retail compiles out.
  */
-void cPadDevice::setActuator()
+void cPadDevice::setActuator(int, float)
 {
 }
 #endif

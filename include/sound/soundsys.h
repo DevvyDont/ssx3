@@ -21,7 +21,7 @@
 #include "layout.h"
 #include "bx/memman.h"     // the destructor's delete (__builtin_delete)
 
-struct cPS2SoundManager;
+struct cSoundManager;           // sound/ps2soundman.h
 
 // The sound output mode (SetMode's argument, cSSXAudio::mAudioMode). [O] On Tour's enum eSOUNDDEF_MODE, names and
 // values. Retail also has a fourth mode, 3 (cPS2SoundManager_SetMode: four output channels and S/PDIF mode 2; the
@@ -37,7 +37,10 @@ enum eSOUNDMANAGER_SETMODE {
 };
 
 struct cSoundSys {
-    cPS2SoundManager* pManager; // 0x0 [O] cSoundSys::pManager (On Tour type cSoundManager*); [R] ctor = cSoundManager::Construct() (cSoundManager_Construct, a cPS2SoundManager) and calls its Init; dtor calls its Shutdown and deletes it; [U] SetMode (cSoundSys_SetMode) calls its slot 2
+    cSoundManager* pManager;    // 0x0 [O] cSoundSys::pManager; [R] ctor = cSoundManager::Construct()
+                                //     (cSoundManager_Construct, a cPS2SoundManager) and calls its Init; dtor calls its
+                                //     Shutdown and deletes it;
+                                //     [U] SetMode (cSoundSys_SetMode) calls its SetMode
     //   the vptr 0x4 [R] cSoundSys_vtbl (ctor/dtor); the classes that have it as a virtual base point it at their own
     //       copies (e.g. cBankSys_cSoundSys_vtbl in cBankSys)
 

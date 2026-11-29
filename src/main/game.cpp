@@ -1477,9 +1477,7 @@ void cSectionMan::changeMode()
     cSectionMan_setSky(this, *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cBE_getBE(), 0)));
     if (mModeReset != 0) {
         mModeReset = 0;
-        cAI* ai = SSXApp->Game->AI;
-        sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)ai->mVtbl;
-        vt[5].fn(vthis(ai, vt[5]), 3); // the AI's restart
+        SSXApp->Game->AI->restart(AIS_PreRace);
     }
     cGame_setState(mpGame, 10, 0, 0);
 }

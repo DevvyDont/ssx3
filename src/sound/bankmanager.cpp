@@ -42,7 +42,7 @@ void* cBankInstance::AllocMem(int size, int extra, int tag)
     if (size != 0 || extra != 0) {
         mAllocLocation = keSoundMemLocation_Main;
         if (extra != 0) {
-            int id = ((cSoundManager*)gpBankManager->pManager)->AllocSoundMem(extra);
+            int id = gpBankManager->pManager->AllocSoundMem(extra);
             if (id >= 0) {
                 mSoundMemHandle = id;
                 mAllocLocation = keSoundMemLocation_Sound;
@@ -79,7 +79,7 @@ void cBankInstance::DeallocMem()
     int state = mAllocLocation;
     if (state != 0) {
         if (state == keSoundMemLocation_Sound) {
-            ((cSoundManager*)gpBankManager->pManager)->DeallocSoundMem(mSoundMemHandle);
+            gpBankManager->pManager->DeallocSoundMem(mSoundMemHandle);
             mSoundMemHandle = -1;
         }
         MEM_free(mpMainMemData);
@@ -260,7 +260,7 @@ void cBankInstance::OnBeginAsyncLoad()
     cBankInstance_SharedUnload(this);
     mBankStatus = LOADING;
     if (mAllocLocation == keSoundMemLocation_Sound) {
-        ((cSoundManager*)gpBankManager->pManager)->SetSoundMemLoadLimits(mSoundMemHandle);
+        gpBankManager->pManager->SetSoundMemLoadLimits(mSoundMemHandle);
     }
 }
 #endif
@@ -330,7 +330,7 @@ extern cBankManager* gpBankManager;
  */
 void cBankInstance::OnEndAsyncLoad(int id, int flag, const char* name, void* pBuffer, int dataSize)
 {
-    ((cSoundManager*)gpBankManager->pManager)->RestoreSoundMemLoadLimits();
+    gpBankManager->pManager->RestoreSoundMemLoadLimits();
     mBankHandle = id;
     if (flag == 0) {
         mBankStatus = USED;

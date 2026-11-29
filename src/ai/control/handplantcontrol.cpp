@@ -7596,7 +7596,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cAIStateHandler_OnLoseState__FPv);
 /**
  * Does nothing when the AI state handler loses its state; the body is empty.
  */
-void cAIStateHandler::OnLoseState()
+void cAIStateHandler::OnLoseState(cAI&)
 {
 }
 #endif

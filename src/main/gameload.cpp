@@ -307,7 +307,7 @@ extern "C" void cGame_load(cGame* self)
     {
         cAI* ai = (cAI*)cAI_cAI(operator new(208, str_AI, 0, 0));
         self->AI = (cAI*)ai;
-        sVEntryVoidGL* vt = (sVEntryVoidGL*)ai->mVtbl;
+        sVEntryVoidGL* vt = (sVEntryVoidGL*)VPTR_OF(cAI, ai);
         vt[2].fn(vthis(ai, vt[2]));
     }
     cLoadTimer_setnextpercent(&cAppMan_TheAppMan->LoadTimer, 55.0f);
@@ -750,7 +750,7 @@ void cGame::purge()
     cCameraTriggerMan_purge(((char*)&gCamTriggerMan));
     cRenderStateMan_purge();
     if (ViewMan != 0) cGameViewMan__cGameViewMan(ViewMan, 3);
-    VDelete_FA98((char*)AI, 204, 8);
+    delete AI;
     if (Replay != 0) cReplay__cReplay(Replay, 3);
     VDelete_FA98((char*)StreamPause, 0x0, 8);
     delete SectionMan;
@@ -903,9 +903,7 @@ void cGame::partialRestart()
     cBucketMan_mergeBucket(bm, 1);
     cBucketMan_purgeBucket(bm, 1);
     cBucketMan_purgeBucket(bm, 8);
-    cAI* gameAI = AI;
-    sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)gameAI->mVtbl;
-    vt[5].fn(vthis(gameAI, vt[5]), 3);
+    AI->restart(AIS_PreRace);
     cAvalanche_reset();
     cGameViewMan_snapAll(ViewMan);
     cWorld_resetMap(World);
@@ -1518,11 +1516,7 @@ void cGame::update()
                 if (!(cPauseState_Flags & 2)) {
                     cBucketMan_applyBucket(&gBucketMan, 1);
                 }
-                {
-                    cAI* gameAI = AI;
-                    sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)gameAI->mVtbl;
-                    vt[3].fn(vthis(gameAI, vt[3]));
-                }
+                AI->update();
                 if (!(cPauseState_Flags & 0x10)) {
                     cBucketMan_updateBucket(&gBucketMan, 2);
                 }

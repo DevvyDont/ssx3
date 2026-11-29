@@ -13291,53 +13291,37 @@ int cMidiSys::EchoCallback(cMonitorInstance* obj)
 //100%
 INCLUDE_ASM("sound/soundsys", cPS2SoundManager_cPS2SoundManager);
 #ifdef SKIP_ASM
-extern char cPS2SoundManager_vtbl[];
-
 /**
  * Constructs the PS2 sound manager.
  *
- * Stores the vtable cPS2SoundManager_vtbl and resets the state: no mSoundHeap, driver mode mModeGroup 0,
- * mMainMemHighAddr -1, empty unused-node and free-block lists (mUnusedNodeHead / mFreeNodeHead -1) and load limits off
- * (mMemLoadLimited 0). The nodes are set up later by cPS2SoundManager_Init.
- *
- * @return @p self
+ * Resets the state: no mSoundHeap, driver mode mModeGroup 0, mMainMemHighAddr -1, empty unused-node and free-block
+ * lists (mUnusedNodeHead / mFreeNodeHead -1) and load limits off (mMemLoadLimited 0). The nodes are set up later by
+ * Init.
  */
-extern "C" void* cPS2SoundManager_cPS2SoundManager(cPS2SoundManager* self)
+cPS2SoundManager::cPS2SoundManager()
 {
-    *(void**)self = cPS2SoundManager_vtbl;
-    self->mSoundHeap = 0;
-    self->mModeGroup = 0;
-    self->mMainMemHighAddr = -1;
-    self->mUnusedNodeHead = -1;
-    self->mMemLoadLimited = 0;
-    self->mFreeNodeHead = -1;
-    return ((void*)self);
+    mSoundHeap = 0;
+    mModeGroup = 0;
+    mMainMemHighAddr = -1;
+    mUnusedNodeHead = -1;
+    mMemLoadLimited = 0;
+    mFreeNodeHead = -1;
 }
 #endif
 
 //100%
-INCLUDE_ASM("sound/soundsys", cPS2SoundManager__cPS2SoundManager);
+INCLUDE_ASM("sound/soundsys", _$_16cPS2SoundManager);
 #ifdef SKIP_ASM
 void cMemMan_free(void*);
-void operator_delete(int*);
 
 /**
- * Destroys the PS2 sound manager, freeing its sound heap.
- *
- * Restores the class vtable (cPS2SoundManager_vtbl), frees mSoundHeap with cMemMan_free when set, and deletes the object when bit
- * 0 of @p flags is set.
- *
- * @param flags  g++ 2.95 in-charge flags; bit 0 deletes the object
+ * Destroys the PS2 sound manager, freeing its sound heap (cMemMan_free) when it has one.
  */
-extern "C" void cPS2SoundManager__cPS2SoundManager(cPS2SoundManager* self, int flags)
+cPS2SoundManager::~cPS2SoundManager()
 {
-    *(void**)self = cPS2SoundManager_vtbl;
-    void* soundHeap = self->mSoundHeap;
+    void* soundHeap = mSoundHeap;
     if (soundHeap != 0) {
         cMemMan_free(soundHeap);
-    }
-    if (flags & 1) {
-        operator_delete((int*)self);
     }
 }
 #endif
@@ -13352,19 +13336,11 @@ extern "C" void SNDSYSI_init(void* buf, int size, int flags);
 extern "C" int SNDSYS_getLargestUnusedMem(int* out);
 extern const char str_mSoundHeap[];
 
-struct sSndVtE8CB0 {
-    short delta;
-    short index;
-    int (*fn)(void*, int);
-};
-
-
-
 /**
  * Initialises the PS2 sound manager: allocates its sound heap and resets the sound-memory node list.
  *
- * Allocates mSoundHeap (0x32000 bytes, tag "mSoundHeap"), calls System_VectorToReal5, applies @p mode through virtual slot 2
- * (SetMode), registers the heap with SNDSYSI_init (flags 0x80303), then links the 32 sound-memory nodes into a free
+ * Allocates mSoundHeap (0x32000 bytes, tag "mSoundHeap"), calls System_VectorToReal5, applies @p mode with the virtual
+ * SetMode, registers the heap with SNDSYSI_init (flags 0x80303), then links the 32 sound-memory nodes into a free
  * list (each with no address range and size 0; free head 31, +0x318 = -1) and records the main-memory high address from
  * SNDSYS_getLargestUnusedMem in mMainMemHighAddr.
  *
@@ -13374,8 +13350,7 @@ void cPS2SoundManager::Init(int mode)
 {
     mSoundHeap = operator_new_tag(0x32000, str_mSoundHeap, 0, 0);
     System_VectorToReal5();
-    sSndVtE8CB0* vt = ((sSndVtE8CB0*)mVtbl);
-    vt[2].fn(vthis(this, vt[2]), mode);
+    SetMode(mode);
     SNDSYSI_init(mSoundHeap, 0x32000, 0x80303);
     mUnusedNodeHead = 31;
     mFreeNodeHead = -1;
@@ -13504,21 +13479,19 @@ void cPS2SoundManager::Shutdown()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSoundManager_Construct);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* cPS2SoundManager_cPS2SoundManager(cPS2SoundManager* self);
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern const char str_PS2SoundManager[];
 
 /**
- * Creates the platform sound manager: allocates 800 bytes ("PS2SoundManager") and runs
- * cPS2SoundManager_cPS2SoundManager.
+ * Creates the platform sound manager: a cPS2SoundManager in 800 bytes tagged "PS2SoundManager".
  *
  * cSoundSys_cSoundSys calls it.
  *
  * @return the new cPS2SoundManager
  */
-extern "C" void* cSoundManager_Construct()
+cSoundManager* cSoundManager::Construct()
 {
-    return cPS2SoundManager_cPS2SoundManager((cPS2SoundManager*)cMemMan_alloc(800, str_PS2SoundManager, 0, 0));
+    return new (str_PS2SoundManager, 0, 0) cPS2SoundManager;
 }
 #endif
 

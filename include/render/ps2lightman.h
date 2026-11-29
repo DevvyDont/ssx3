@@ -1,22 +1,24 @@
 #ifndef RENDER_PS2LIGHTMAN_H
 #define RENDER_PS2LIGHTMAN_H
+#pragma interface
 
 // cPS2LightMan: the light manager (cLightMan::TheLightMan): an array of light instances, the first n static (from the
-// world's light records) followed by 50 dynamic slots handed out per frame. Size 0x14: [R] cLightMan_construct__Fv
-// (render/lightman) does cMemMan_alloc(0x14, "LightMan") + cLightMan_cLightMan__FP12cPSPLightMan (vtable
-// cLightMan_vtbl, stores TheLightMan), then stores cPS2LightMan_vtbl. Destructors cPS2LightMan__cPS2LightMan__FPv (slot 0) ->
-// cLightMan__cLightMan (restores cLightMan_vtbl, clears TheLightMan).
-// Bases: cLightMan (On Tour 0x4: vptr only) <- cPSPLightMan (retail class name kept from On Tour, render/ps2lightman)
-// <- cPS2LightMan. The vptr is at 0x0 because cLightMan has no data.
-// Methods (cPS2LightMan_vtbl, On Tour's cPSPLightMan order): 0 ~cPS2LightMan, 1 GetLightObj(i) cPS2LightMan_GetLightObj__FPvi,
-// 2 Init(n) cPS2LightMan_Init, 3 Purge cPS2LightMan_Purge, 4 CreateLights cPS2LightMan_CreateLights, 5 ResetDynamicLights,
-// 6 GetDynamicLight cPS2LightMan_GetDynamicLight, 7 SetAmbient (empty), 8-11 CreateAmbient/Directional/Point/Spot cPS2LightMan_CreateAmbient,
-// cPS2LightMan_CreateDirectional, cPS2LightMan_CreatePoint, cPS2LightMan_CreateSpot (render/lightman), 12-14 cPS2LightMan_LoadLight/40/48 (empty).
+// world's light records) followed by 50 dynamic slots handed out per frame. Size 0x14: [R] cLightMan::construct
+// (cLightMan_construct__Fv, render/lightman) does cMemMan_alloc(0x14, "LightMan") + the cLightMan ctor
+// cLightMan_cLightMan__FP12cPSPLightMan (vtable cLightMan_vtbl, stores TheLightMan), then stores cPS2LightMan_vtbl (the
+// inline cPS2LightMan ctor). Destructors cPS2LightMan__cPS2LightMan__FPv (slot 1; retail's implicit destructor, kept
+// as C) -> _$_9cLightMan (restores cLightMan_vtbl, clears TheLightMan).
+// Base: cLightMan (On Tour 0x4: vptr only). On Tour has cPSPLightMan in between (its PSP implementation); retail keeps
+// that name only in the base ctor's symbol. The vptr is at 0x0 because cLightMan has no data.
+// Virtuals: cPS2LightMan_vtbl fills cLightMan's 15 slots in its order (render/lightman.h): 1 the destructor,
+// 2 GetLightObj, 3 Init, 4 Purge, 5 CreateLights, 6 ResetDynamicLights, 7 GetDynamicLight, 8 SetAmbient (empty),
+// 9-12 CreateAmbient / Directional / Point / Spot (render/lightman), 13-15 LoadLight / SetChannel / ClearChannel
+// (empty).
 // Instance global: cLightMan_TheLightMan (gp+0x2A9C) = cLightMan::TheLightMan, returned by cLightMan_getTheLightMan.
 //
-// FLAT layout. Members: [O] On Tour's cPSPLightMan (0x18: m_iStartDynLight 4, m_iDynLight 8, m_iMaxLights 0xC,
-// m_pLights 0x10, m_iHighWaterLightCount 0x14); retail has no high-water count and a different order, so each member is
-// placed by [R] Init (cPS2LightMan_Init) and [U] the accessors.
+// Members: [O] On Tour's cPSPLightMan (0x18: m_iStartDynLight 4, m_iDynLight 8, m_iMaxLights 0xC, m_pLights 0x10,
+// m_iHighWaterLightCount 0x14); retail has no high-water count and a different order, so each member is placed by
+// [R] Init (cPS2LightMan_Init) and [U] the accessors.
 
 #include "layout.h"
 #include "render/lightman.h"
@@ -31,10 +33,9 @@ enum eLightDecay {
     DECAY_NONE = 0, DECAY_LINEAR = 1, DECAY_EXPONENTIAL2 = 2, DECAY_EXPONENTIAL3 = 3, NUMDECAYTYPES = 4
 };
 
-struct cPS2LightMan {
-    // --- cLightMan
-    void** mVtbl;                    // 0x00 [R] cLightMan_vtbl (cPSPLightMan ctor), cPS2LightMan_vtbl (cLightMan_construct)
-    // --- cPSPLightMan
+class cPS2LightMan : public cLightMan {
+public:
+    // 0x00: cLightMan's vptr
     cLightInst* m_pLights;           // 0x04 [O] (the lights themselves, 4 bytes each); [R] Init: = new((n + 50) * 4);
                                      //      [U] GetLightObj returns &m_pLights[i]; Purge frees it; CreateLights /
                                      //      Create* index it
@@ -42,25 +43,29 @@ struct cPS2LightMan {
     int m_iDynLight;                 // 0x0C [O]; [R] Init: = 0; [U] ResetDynamicLights = 0, GetDynamicLight post-increments it
     int m_iMaxLights;                // 0x10 [O]; [R] Init: = n + 50
 
-    // Methods bound to their retail symbols by asm labels.
-    cLightInst* GetLightObj(int index) __asm__("cPS2LightMan_GetLightObj__FPvi");
-    void Init(int numLights) __asm__("cPS2LightMan_Init");
-    void Purge() __asm__("cPS2LightMan_Purge");
-    void ResetDynamicLights() __asm__("cPS2LightMan_ResetDynamicLights__FPv");
-    int GetDynamicLight() __asm__("cPS2LightMan_GetDynamicLight");
-    void CreateLights(tLightRecord* lights, int n, int base) __asm__("cPS2LightMan_CreateLights");
-    void CreateAmbient(int light, int colour, float intensity) __asm__("cPS2LightMan_CreateAmbient");
-    void CreateDirectional(int light, int colour, int dir, float intensity) __asm__("cPS2LightMan_CreateDirectional");
-    void CreatePoint(int light, int colour, int pos, float intensity, int decay) __asm__("cPS2LightMan_CreatePoint");
-    void CreateSpot(int light, int colour, int pos, int dir, float x, float y, int decay, float z)
-        __asm__("cPS2LightMan_CreateSpot");
-    void SetAmbient() __asm__("cPS2LightMan_SetAmbient__FPv");
-    void LoadLight() __asm__("cPS2LightMan_LoadLight__FPv");
-    void SetChannel() __asm__("cPS2LightMan_SetChannel__FPv");
-    void ClearChannel() __asm__("cPS2LightMan_ClearChannel__FPv");
-};
+    cPS2LightMan() {}
 
-CHECK_OFFSET(cPS2LightMan, mVtbl, 0x00);
+    // Methods bound to their retail symbols by asm labels.
+    virtual cLightInst* GetLightObj(int index) __asm__("cPS2LightMan_GetLightObj__FPvi");
+    virtual void Init(int numLights) __asm__("cPS2LightMan_Init");
+    virtual void Purge() __asm__("cPS2LightMan_Purge");
+    virtual void CreateLights(tLightRecord* lights, int n, int base) __asm__("cPS2LightMan_CreateLights");
+    virtual void ResetDynamicLights() __asm__("cPS2LightMan_ResetDynamicLights__FPv");
+    virtual int GetDynamicLight() __asm__("cPS2LightMan_GetDynamicLight");
+    virtual void SetAmbient(const tARGB& ambient) __asm__("cPS2LightMan_SetAmbient__FPv");
+    virtual void CreateAmbient(int light, int colour, float intensity) __asm__("cPS2LightMan_CreateAmbient");
+    virtual void CreateDirectional(int light, int colour, int dir, float intensity)
+        __asm__("cPS2LightMan_CreateDirectional");
+    virtual void CreatePoint(int light, int colour, int pos, float intensity, int decay)
+        __asm__("cPS2LightMan_CreatePoint");
+    virtual void CreateSpot(int light, int colour, int pos, int dir, float x, float y, int decay, float z)
+        __asm__("cPS2LightMan_CreateSpot");
+    virtual void LoadLight(int index, int id) __asm__("cPS2LightMan_LoadLight__FPv");
+    virtual void SetChannel(int channel, int mask) __asm__("cPS2LightMan_SetChannel__FPv");
+    virtual void ClearChannel(int channel) __asm__("cPS2LightMan_ClearChannel__FPv");
+};
+__asm__("_vt$12cPS2LightMan = cPS2LightMan_vtbl");   // g++'s name for the retail vtable
+
 CHECK_OFFSET(cPS2LightMan, m_pLights, 0x04);
 CHECK_OFFSET(cPS2LightMan, m_iStartDynLight, 0x08);
 CHECK_OFFSET(cPS2LightMan, m_iDynLight, 0x0C);

@@ -1,5 +1,6 @@
 #ifndef INPUT_PS2PAD_H
 #define INPUT_PS2PAD_H
+#pragma interface
 
 // cPS2PadDevice: one PS2 controller (a libpad port/slot): it opens the port, walks libpad's setup sequence (pad type,
 // locked analogue mode, pressure mode, actuator alignment) one step per sample, reads the buttons / pressures / sticks
@@ -14,11 +15,11 @@
 // Base: cPadDevice (an interface: a vptr only; On Tour cPadDevice size 4; vtable cPadDevice_vtbl 0x0048E4B8, slots 1
 // destructor cPadDevice__cPadDevice, 2 sampleButtons (pure: func_00411530), 3 numActuators (0), 4 setActuator (empty)).
 // Its vptr is at 0: cPadDevice declares the virtuals and has no data. Vtable cPS2PadDevice_vtbl (0x0048E488, 4 slots:
-// 1 cPS2PadDevice__cPS2PadDevice, 2 sampleButtons, 3 numActuators, 4 setActuator).
+// 1 the destructor _$_13cPS2PadDevice, 2 sampleButtons, 3 numActuators, 4 setActuator).
 //
-// A FLAT layout, like main/game.h: every field at its retail offset, no C++ inheritance or virtuals. Evidence tags:
+// A real polymorphic class over the empty interface cPadDevice (its vptr at 0x0, the data after it). Evidence tags:
 //   [R] the constructor cPS2PadDevice_cPS2PadDevice (vptr, port 0x4, slot 0x8, memset(0xC, 0, 36), state words
-//       0x48..0x5C) and the destructor cPS2PadDevice__cPS2PadDevice; the allocation size;
+//       0x48..0x5C) and the destructor _$_13cPS2PadDevice; the allocation size;
 //   [P] tools/layout_xlate.py: the preview's slot-1/slot-2 bodies touch the same offsets (0x0..0x5C, +0x0 shift); the
 //       preview has no cPS2PadDevice accessors, so it names nothing;
 //   [U] how retail code uses the field (src/input/inputparse.cpp; the view sPad_326EB0 in cPS2PadDevice_sampleButtons
@@ -28,33 +29,32 @@
 // No member names are EA's.
 
 #include "layout.h"
+#include "bx/memman.h" /* __builtin_delete: the deleting destructors */
 
-// cPadDevice: the pad interface (views group D: sObj00326A68). [O] On Tour class cPadDevice (0x4, the vptr only)
-// declaring ~cPadDevice, sampleButtons (pure), numActuators, setActuator(int, float); [R] cPadDevice_vtbl 0x0048E4B8
-// has those four slots (above); [U] cPadCache_purge deletes each device through slot 1, the pad cache's actuator code
-// calls slots 3 / 4 (views CountFn00326CF0 / SetFn00326CF0 are those entries: sVEntry<int(void*)> and
-// sVEntry<void(void*, int, float)>, include/vtable.h). input/padcache.h forward-declares it (cPadCache::PadDevices).
-// fe/fepopupmisc.cpp and fe/festateoptions.cpp each define a local `class cPadDevice` with real virtuals and do not
-// include this header; a unit that includes both would have to drop its local class.
+// cPadDevice: the pad interface. [O] On Tour class cPadDevice (0x4, the vptr only) declaring ~cPadDevice,
+// sampleButtons (pure), numActuators, setActuator(int, float); [R] cPadDevice_vtbl 0x0048E4B8 has those four slots
+// in that order (below); [U] cPadCache_purge deletes each device, cPadCache_cacheInput samples them, the pad cache's
+// and the front end's vibration code call numActuators / setActuator. input/padcache.h forward-declares it
+// (cPadCache::PadDevices).
+// The destructor is inline: [R] cPS2PadDevice's destructor ends by storing cPadDevice_vtbl itself; retail's
+// out-of-line copy cPadDevice__cPadDevice (slot 1 of cPadDevice_vtbl) stays a C function in input/inputparse.cpp.
 struct cPadDevice {
-    void** mVtbl;                   // 0x000 [R] cPadDevice_vtbl / the derived device's vtable
-
-    // Methods bound to their retail symbols by asm labels.
+    // 0x000: the vptr ([R] cPadDevice_vtbl / the derived device's vtable)
+    static int construct(cPadDevice** inputPads, int n) __asm__("cPadDevice_construct");
     void clearAllVibrations() __asm__("cPadDevice_clearAllVibrations");
-    int numActuators() __asm__("cPadDevice_numActuators__FPv");
-    void setActuator() __asm__("cPadDevice_setActuator__FPv");
-};
 
-CHECK_OFFSET(cPadDevice, mVtbl, 0x000);
+    virtual ~cPadDevice() {}                                                     // 1
+    virtual int sampleButtons(float* values, int maxValues) = 0;                 // 2 ([O] cPSPPadDevice's parameters)
+    virtual int numActuators() __asm__("cPadDevice_numActuators__FPv");         // 3 (0 here)
+    virtual void setActuator(int act, float level) __asm__("cPadDevice_setActuator__FPv"); // 4 (empty here)
+
+    // A DualShock's motor count: [U] cPS2PadDevice_numActuators returns 2 (cPadDevice's own returns 0); setActuator's
+    // motors 0 and 1 (name ours).
+    enum { kDualShockActuators = 2 };
+};
+__asm__("_vt$10cPadDevice = cPadDevice_vtbl");   // g++'s name for the retail vtable
+
 CHECK_SIZE(cPadDevice, 0x4);
-
-// cPadDevice's vtable slots ([O] On Tour's virtual order; [R] cPadDevice_vtbl, cPS2PadDevice_vtbl).
-enum {
-    kPadDeviceVt_dtor = 1,          // ~cPadDevice (deleting)
-    kPadDeviceVt_sampleButtons = 2, // int sampleButtons(float* values, int max) ([O] cPSPPadDevice; pure in cPadDevice)
-    kPadDeviceVt_numActuators = 3,  // int numActuators() (0 in cPadDevice)
-    kPadDeviceVt_setActuator = 4    // void setActuator(int act, float level) (empty in cPadDevice)
-};
 
 // libpad's pad states (scePadGetState). [R] scePadStateIntToStr's name table (seg/seg_2FE810): 0 DISCONNECT,
 // 2 FINDCTP1, 5 EXECCMD, 6 STABLE, 7 ERROR; the enumerator names are ours, from those strings.
@@ -88,7 +88,7 @@ enum ePadId {
     kPadIdAnalog = 7
 };
 
-struct cPS2PadDevice {
+struct cPS2PadDevice : cPadDevice {
     // sampleButtons' setup steps (mPhase), one per sample (names ours). [U] sampleButtons: open the port, wait for a
     // stable pad and read its type, lock analogue mode and wait for it, try pressure mode (query, enter, wait), align
     // the actuators (query, align, wait), then read the pad every sample; a lost pad goes back to kPhaseGetType.
@@ -112,9 +112,7 @@ struct cPS2PadDevice {
         kActuatorSmall = 1
     };
 
-    // --- cPadDevice (vptr only)
-    void** mVtbl;                   // 0x000 [R] ctor / dtor cPS2PadDevice_vtbl, then the dtor stores cPadDevice_vtbl
-    // --- cPS2PadDevice
+    // 0x000: cPadDevice's vptr ([R] ctor / dtor cPS2PadDevice_vtbl, then the dtor stores cPadDevice_vtbl)
     int mPort;                      // 0x004 [R] ctor's port argument; [U] first argument of every libpad call (open
                                     //       func_003FF708, state scePadGetState, read scePadRead, close scePadPortClose ...)
     int mSlot;                      // 0x008 [R] ctor's slot argument (0); [U] second argument of the libpad calls
@@ -140,13 +138,14 @@ struct cPS2PadDevice {
     unsigned char mPadBuf[0x100];   // 0x080 [U] sampleButtons passes this + 0x80 to the port-open call func_003FF708
                                     //       (libpad's 256-byte DMA buffer); the 0x180 allocation ends with it
 
-    // Methods bound to their retail symbols by asm labels.
-    int numActuators() __asm__("cPS2PadDevice_numActuators__FPv");
-    void setActuator(int mode, float level) __asm__("cPS2PadDevice_setActuator");
-    int sampleButtons(float* out) __asm__("cPS2PadDevice_sampleButtons");
+    cPS2PadDevice(int port, int slot) __asm__("cPS2PadDevice_cPS2PadDevice");
+    virtual ~cPS2PadDevice();
+    virtual int sampleButtons(float* out, int maxValues) __asm__("cPS2PadDevice_sampleButtons");
+    virtual int numActuators() __asm__("cPS2PadDevice_numActuators__FPv");
+    virtual void setActuator(int mode, float level) __asm__("cPS2PadDevice_setActuator");
 };
+__asm__("_vt$13cPS2PadDevice = cPS2PadDevice_vtbl");   // g++'s name for the retail vtable
 
-CHECK_OFFSET(cPS2PadDevice, mVtbl, 0x000);
 CHECK_OFFSET(cPS2PadDevice, mPort, 0x004);
 CHECK_OFFSET(cPS2PadDevice, mSlot, 0x008);
 CHECK_OFFSET(cPS2PadDevice, mReserved, 0x00C);

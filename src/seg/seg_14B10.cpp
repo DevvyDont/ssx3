@@ -65,37 +65,37 @@ void cAI::forceAIState(int state)
     case 1:
         CurrentAIState = 1;
         AIStateName = str_GameInit;
-        CurrentAIStateHandler = (cAIStateHandler*)(&mGameInitHandler);
+        CurrentAIStateHandler = &mGameInitHandler;
         break;
     case 2:
         CurrentAIState = 2;
         AIStateName = str_Freeride;
-        CurrentAIStateHandler = (cAIStateHandler*)(&mFreerideHandler);
+        CurrentAIStateHandler = &mFreerideHandler;
         break;
     case 3:
         CurrentAIState = 3;
         AIStateName = str_PreRace;
-        CurrentAIStateHandler = (cAIStateHandler*)(&mPreRaceHandler);
+        CurrentAIStateHandler = &mPreRaceHandler;
         break;
     case 4:
         CurrentAIState = 4;
         AIStateName = str_Countdown;
-        CurrentAIStateHandler = (cAIStateHandler*)(&mCountdownHandler);
+        CurrentAIStateHandler = &mCountdownHandler;
         break;
     case 5:
         CurrentAIState = 5;
         AIStateName = str_Race;
-        CurrentAIStateHandler = (cAIStateHandler*)(&mRaceHandler);
+        CurrentAIStateHandler = &mRaceHandler;
         break;
     case 6:
         CurrentAIState = 6;
         AIStateName = str_EndRace;
-        CurrentAIStateHandler = (cAIStateHandler*)(&mEndRaceHandler);
+        CurrentAIStateHandler = &mEndRaceHandler;
         break;
     case 7:
         CurrentAIState = 7;
         AIStateName = str_Shutdown;
-        CurrentAIStateHandler = (cAIStateHandler*)(&mShutdownHandler);
+        CurrentAIStateHandler = &mShutdownHandler;
         break;
     default:
         CurrentAIStateHandler = 0;
@@ -110,24 +110,21 @@ void cAI::forceAIState(int state)
 INCLUDE_ASM("seg/seg_14B10", cAI_AIStateUpdate);
 #ifdef SKIP_ASM
 /**
- * Runs the AI's game-flow state: on a change, the old handler's exit and the new handler's enter, then the
- * update (the handler's vtable slots 2, 1 and 3: OnLoseState, OnGainState, OnUpdate).
+ * Runs the AI's game-flow state: on a change, the old handler's exit (OnLoseState) and the new handler's enter
+ * (OnGainState), then the update (OnUpdate).
  */
 void cAI::AIStateUpdate()
 {
     if (PreviousAIState != CurrentAIState) {
         cAIStateHandler* prev = PreviousAIStateHandler;
         if (prev != 0) {
-            sVEntry<void(void*, cAI*)>* vtable = (sVEntry<void(void*, cAI*)>*)prev->mVtbl;
-            vtable[2].fn(vthis(prev, vtable[2]), this);
+            prev->OnLoseState(*this);
         }
-        sVEntry<void(void*, cAI*)>* vtable = (sVEntry<void(void*, cAI*)>*)CurrentAIStateHandler->mVtbl;
-        vtable[1].fn(vthis(CurrentAIStateHandler, vtable[1]), this);
+        CurrentAIStateHandler->OnGainState(*this);
         PreviousAIStateHandler = 0;
         PreviousAIState = CurrentAIState;
     }
-    sVEntry<void(void*, cAI*)>* vtable = (sVEntry<void(void*, cAI*)>*)CurrentAIStateHandler->mVtbl;
-    vtable[3].fn(vthis(CurrentAIStateHandler, vtable[3]), this);
+    CurrentAIStateHandler->OnUpdate(*this);
 }
 #endif
 
@@ -136,24 +133,23 @@ void cAI::AIStateUpdate()
  *
  * cAI_AIStateUpdate calls it with the handler and the AI when the AI enters the game-init state.
  */
-extern "C" void cGameInitHandler_OnGainState(void) {
+void cGameInitHandler::OnGainState(cAI&)
+{
 }
 
 //100%
 INCLUDE_ASM("seg/seg_14B10", cGameInitHandler_OnUpdate);
 #ifdef SKIP_ASM
-extern "C" void cAI_setAIState(cAI*, int);
-
 /**
- * The game-init state handler's update step: moves the AI on to state 2 (cAI_setAIState(ai, 2)).
+ * The game-init state handler's update step: moves the AI on to the freeride state (setAIState).
  *
  * Slot 3 (word 7) of the handler's vtable cGameInitHandler_vtbl; cAI_AIStateUpdate runs it every AI tick.
  *
- * @param stateHandler  the handler (unused)
- * @param aiObj  the AI
+ * @param ai  the AI
  */
-extern "C" void cGameInitHandler_OnUpdate(void *stateHandler, cAI* aiObj) {
-    aiObj->setAIState(2);
+void cGameInitHandler::OnUpdate(cAI& ai)
+{
+    ai.setAIState(AIS_Freeride);
 }
 #endif
 
@@ -162,7 +158,8 @@ extern "C" void cGameInitHandler_OnUpdate(void *stateHandler, cAI* aiObj) {
  *
  * cAI_AIStateUpdate calls it with the handler and the AI when the AI leaves the game-init state.
  */
-extern "C" void cGameInitHandler_OnLoseState(void) {
+void cGameInitHandler::OnLoseState(cAI&)
+{
 }
 
 //100%
@@ -173,29 +170,27 @@ INCLUDE_ASM("seg/seg_14B10", cFreerideHandler_OnGainState);
  *
  * Slot 1 (word 3) of the handler's vtable cFreerideHandler_vtbl; cAI_AIStateUpdate calls it when the AI enters the state.
  *
- * @param stateHandler  the handler (unused)
- * @param aiObj  the AI
+ * @param ai  the AI
  */
-extern "C" void cFreerideHandler_OnGainState(void *stateHandler, cAI* aiObj) {
-    aiObj->ComputerRidersActive = 0;
+void cFreerideHandler::OnGainState(cAI& ai)
+{
+    ai.ComputerRidersActive = 0;
 }
 #endif
 
 //100%
 INCLUDE_ASM("seg/seg_14B10", cFreerideHandler_OnUpdate);
 #ifdef SKIP_ASM
-extern "C" void cAI_setAIState(cAI*, int);
-
 /**
- * The freeride state handler's update step: moves the AI on to state 5, the race state (cAI_setAIState(ai, 5)).
+ * The freeride state handler's update step: moves the AI on to the race state (setAIState).
  *
  * Slot 3 (word 7) of the handler's vtable cFreerideHandler_vtbl; cAI_AIStateUpdate runs it every AI tick.
  *
- * @param stateHandler  the handler (unused)
- * @param aiObj  the AI
+ * @param ai  the AI
  */
-extern "C" void cFreerideHandler_OnUpdate(void *stateHandler, cAI* aiObj) {
-    aiObj->setAIState(5);
+void cFreerideHandler::OnUpdate(cAI& ai)
+{
+    ai.setAIState(AIS_Race);
 }
 #endif
 
@@ -204,23 +199,24 @@ extern "C" void cFreerideHandler_OnUpdate(void *stateHandler, cAI* aiObj) {
  *
  * cAI_AIStateUpdate calls it with the handler and the AI when the AI leaves the freeride state.
  */
-extern "C" void cFreerideHandler_OnLoseState(void) {
+void cFreerideHandler::OnLoseState(cAI&)
+{
 }
 
 //100%
 INCLUDE_ASM("seg/seg_14B10", cPreRaceHandler_OnGainState);
 #ifdef SKIP_ASM
 /**
- * The pre-race state handler's enter step: clears the AI's EventTimerTick (+0xC) and the handler's word +4.
+ * The pre-race state handler's enter step: clears the AI's EventTimerTick (+0xC) and the handler's mState.
  *
  * Slot 1 (word 3) of the handler's vtable cPreRaceHandler_vtbl; cAI_AIStateUpdate calls it when the AI enters the state.
  *
- * @param aiObj  the AI
+ * @param ai  the AI
  */
-void cPreRaceHandler::OnGainState(cAI* aiObj)
+void cPreRaceHandler::OnGainState(cAI& ai)
 {
-    aiObj->EventTimerTick = 0;
-    unk_04 = 0;
+    ai.EventTimerTick = 0;
+    mState = 0;
 }
 #endif
 
@@ -229,7 +225,8 @@ void cPreRaceHandler::OnGainState(cAI* aiObj)
  *
  * cAI_AIStateUpdate runs it every AI tick in the pre-race state.
  */
-extern "C" void cPreRaceHandler_OnUpdate(void) {
+void cPreRaceHandler::OnUpdate(cAI&)
+{
 }
 
 /**
@@ -237,7 +234,8 @@ extern "C" void cPreRaceHandler_OnUpdate(void) {
  *
  * cAI_AIStateUpdate calls it when the AI leaves the pre-race state.
  */
-extern "C" void cPreRaceHandler_OnLoseState(void) {
+void cPreRaceHandler::OnLoseState(cAI&)
+{
 }
 
 //100%
@@ -249,37 +247,33 @@ INCLUDE_ASM("seg/seg_14B10", cCountdownHandler_OnGainState);
  * Sets the AI's CountdownTicksLeft (+0x1C) to 180 (3 s at 60 Hz, On Tour kUpdateHz). Slot 1 of the countdown handler's
  * vtable (cCountdownHandler_vtbl), run by cAI_AIStateUpdate when the AI enters the countdown state.
  *
- * @param handler  the handler (this; unused)
- * @param aiManager  the AI (cAI)
+ * @param ai  the AI
  */
-extern "C" void cCountdownHandler_OnGainState(void *handler, cAI* aiManager) {
-    aiManager->CountdownTicksLeft = 180;
+void cCountdownHandler::OnGainState(cAI& ai)
+{
+    ai.CountdownTicksLeft = 180;
 }
 #endif
 
 //100%
 INCLUDE_ASM("seg/seg_14B10", cCountdownHandler_OnUpdate);
 #ifdef SKIP_ASM
-extern "C" void cAI_setAIState(cAI*, int);
-
 /**
  * Ticks the race countdown and starts the race when it runs out.
  *
- * Decrements the AI's CountdownTicksLeft (+0x1C) while it is positive; at 0 it calls cAI_setAIState(ai, 5), the race
+ * Decrements the AI's CountdownTicksLeft (+0x1C) while it is positive; at 0 it moves the AI on to the race
  * state. Slot 3 of the countdown handler's vtable (cCountdownHandler_vtbl), run by cAI_AIStateUpdate every AI tick.
  *
- * @param handler  the handler (this; unused)
- * @param aiManager  the AI (cAI)
+ * @param ai  the AI
  */
-extern "C" void cCountdownHandler_OnUpdate(void *handler, cAI* aiManager) {
-    int temp_2;
-
-    temp_2 = (aiManager->CountdownTicksLeft);
-    if (temp_2 <= 0) {
-        aiManager->setAIState(5);
+void cCountdownHandler::OnUpdate(cAI& ai)
+{
+    int ticksLeft = ai.CountdownTicksLeft;
+    if (ticksLeft <= 0) {
+        ai.setAIState(AIS_Race);
         return;
     }
-    aiManager->CountdownTicksLeft = (int) (temp_2 - 1);
+    ai.CountdownTicksLeft = ticksLeft - 1;
 }
 #endif
 
@@ -292,11 +286,11 @@ INCLUDE_ASM("seg/seg_14B10", cCountdownHandler_OnLoseState);
  * Sets the AI's CountdownTicksLeft (+0x1C) to 0. Slot 2 of the countdown handler's vtable (cCountdownHandler_vtbl), run by
  * cAI_AIStateUpdate when the AI leaves the countdown state.
  *
- * @param handler  the handler (this; unused)
- * @param aiManager  the AI (cAI)
+ * @param ai  the AI
  */
-extern "C" void cCountdownHandler_OnLoseState(void *handler, cAI* aiManager) {
-    aiManager->CountdownTicksLeft = 0;
+void cCountdownHandler::OnLoseState(cAI& ai)
+{
+    ai.CountdownTicksLeft = 0;
 }
 #endif
 
@@ -308,10 +302,10 @@ INCLUDE_ASM("seg/seg_14B10", cRaceHandler_OnGainState);
  * Tells the online game layer that the race has started.
  *
  * Calls cGameComm_gameStartRace on cGameComm_mGameComm when an online game comm exists. Slot 1 of cRaceHandler's vtable
- * (cRaceHandler_vtbl), run by cAI_AIStateUpdate when the AI enters the race state; it
- * is called with the handler and the AI but uses neither, so the C view takes no parameters.
+ * (cRaceHandler_vtbl), run by cAI_AIStateUpdate when the AI enters the race state; it does not use the AI.
  */
-extern "C" void cRaceHandler_OnGainState(void) {
+void cRaceHandler::OnGainState(cAI&)
+{
     if (cGameComm_mGameComm != 0) {
         cGameComm_mGameComm->gameStartRace();
     }
@@ -321,7 +315,6 @@ extern "C" void cRaceHandler_OnGainState(void) {
 //100%
 INCLUDE_ASM("seg/seg_14B10", cRaceHandler_OnUpdate);
 #ifdef SKIP_ASM
-extern "C" void cAI_setAIState(cAI*, int);
 extern "C" int cAI_isRaceFinished(void *);
 
 /**
@@ -331,13 +324,13 @@ extern "C" int cAI_isRaceFinished(void *);
  * game state to 5 (cGame_setState(SSXApp->Game, 5, 0, 0), On Tour cGame::setState). Slot 3 of cRaceHandler's vtable
  * (cRaceHandler_vtbl); cRaceHandler keeps the base cAIStateHandler_OnLoseState.
  *
- * @param handler  the handler (this; unused)
- * @param aiManager  the AI (cAI)
+ * @param ai  the AI
  */
-extern "C" void cRaceHandler_OnUpdate(void *handler, cAI* aiManager) {
-    aiManager->EventTimerTick = (int) ((aiManager->EventTimerTick) + 1);
-    if (cAI_isRaceFinished(aiManager) == 1) {
-        aiManager->setAIState(6);
+void cRaceHandler::OnUpdate(cAI& ai)
+{
+    ai.EventTimerTick = ai.EventTimerTick + 1;
+    if (cAI_isRaceFinished(&ai) == 1) {
+        ai.setAIState(AIS_EndRace);
         SSXApp->Game->setState(5, 0, 0);
     }
 }
@@ -351,9 +344,10 @@ INCLUDE_ASM("seg/seg_14B10", cEndRaceHandler_OnGainState);
  * The end-race state handler's enter step: tells the online game layer the game has ended.
  *
  * Calls cGameComm_gameEnded on cGameComm_mGameComm when an online game comm exists. Slot 1 (word 3) of the handler's
- * vtable cEndRaceHandler_vtbl; it is called with the handler and the AI but uses neither, so the C view takes no parameters.
+ * vtable cEndRaceHandler_vtbl; it does not use the AI.
  */
-extern "C" void cEndRaceHandler_OnGainState(void) {
+void cEndRaceHandler::OnGainState(cAI&)
+{
     if (cGameComm_mGameComm != 0) {
         cGameComm_mGameComm->gameEnded();
     }
@@ -365,7 +359,8 @@ extern "C" void cEndRaceHandler_OnGainState(void) {
  *
  * cAI_AIStateUpdate runs it every AI tick in the end-race state.
  */
-extern "C" void cEndRaceHandler_OnUpdate(void) {
+void cEndRaceHandler::OnUpdate(cAI&)
+{
 }
 
 /**
@@ -373,24 +368,23 @@ extern "C" void cEndRaceHandler_OnUpdate(void) {
  *
  * cAI_AIStateUpdate calls it when the AI leaves the end-race state.
  */
-extern "C" void cEndRaceHandler_OnLoseState(void) {
+void cEndRaceHandler::OnLoseState(cAI&)
+{
 }
 
 //100%
 INCLUDE_ASM("seg/seg_14B10", cShutdownHandler_OnGainState);
 #ifdef SKIP_ASM
-extern "C" void cAI_shutdown(int);
-
 /**
  * Shuts the AI down when its state machine enters the shutdown state.
  *
- * Calls cAI_shutdown() on the AI the state machine passes in.
+ * Calls shutdown() on the AI the state machine passes in.
  *
- * @param self  the shutdown state handler (unused)
  * @param ai  the AI that gains the state
  */
-extern "C" void cShutdownHandler_OnGainState(int self, int ai) {
-    cAI_shutdown(ai);
+void cShutdownHandler::OnGainState(cAI& ai)
+{
+    ai.shutdown();
 }
 #endif
 
@@ -399,7 +393,8 @@ extern "C" void cShutdownHandler_OnGainState(int self, int ai) {
  *
  * cAI_AIStateUpdate runs it every AI tick in the shutdown state.
  */
-extern "C" void cShutdownHandler_OnUpdate(void) {
+void cShutdownHandler::OnUpdate(cAI&)
+{
 }
 
 /**
@@ -407,7 +402,8 @@ extern "C" void cShutdownHandler_OnUpdate(void) {
  *
  * cAI_AIStateUpdate calls it when the AI leaves the shutdown state.
  */
-extern "C" void cShutdownHandler_OnLoseState(void) {
+void cShutdownHandler::OnLoseState(cAI&)
+{
 }
 
 //100%

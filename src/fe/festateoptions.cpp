@@ -4,6 +4,7 @@
 #include "fe/fepopupoptionreset.h"
 #include "fe/fepopupscreenpos.h"
 #include "input/padcache.h"
+#include "input/ps2pad.h"
 #include "fe/fepopupconfirm.h"
 #include "ui/uitext.h"
 #include "fe/fepopupvideocalibration.h"
@@ -2359,19 +2360,6 @@ void cFEStateOptionsController::onUpdate()
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsController_vibratePad);
 #ifdef SKIP_ASM
 extern cPadCache* PadCache;
-
-// The pad device (vtable 0x48E488: dtor, sampleButtons, numActuators, setActuator; On Tour cPadDevice).
-class cPadDevice {
-public:
-    virtual ~cPadDevice();
-    virtual int sampleButtons();
-    virtual int numActuators();
-    virtual void setActuator(int act, float frequency);
-
-    // A DualShock's motor count: [U] cPS2PadDevice_numActuators returns 2 (cPadDevice's own returns 0); setActuator's
-    // motors 0 and 1 (name ours).
-    enum { kDualShockActuators = 2 };
-};
 
 /**
  * Rumbles a controller pad with two motor strengths derived from @p x and @p y.

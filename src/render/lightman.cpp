@@ -10,30 +10,23 @@
 #include "ui/uithing.h"
 #include "render/ps2graphicsman.h"
 
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern const char str_LightMan[];
-extern void* cPS2LightMan_vtbl[16];
-
-struct cPSPLightMan;
-cPSPLightMan* cLightMan_cLightMan(cPSPLightMan* self);
 
 //100%
 INCLUDE_ASM("render/lightman", cLightMan_construct__Fv);
 #ifdef SKIP_ASM
 /**
- * Creates the light manager: allocates 0x14 bytes ("LightMan"), constructs it and installs the PS2 vtable.
+ * Creates the light manager: a cPS2LightMan in 0x14 bytes tagged "LightMan".
  *
- * Runs cLightMan_cLightMan(), which registers the object as the global light manager (cLightMan_TheLightMan), then
- * overwrites the vtable with cPS2LightMan_vtbl (cPS2LightMan's: its slot 1 is cPS2LightMan__cPS2LightMan).
+ * Its constructor runs cLightMan's, which registers the object as the global light manager (cLightMan_TheLightMan),
+ * and then installs cPS2LightMan_vtbl.
  *
  * @return the new manager
  */
-void* cLightMan_construct()
+cLightMan* cLightMan::construct()
 {
-    void* mem = cMemMan_alloc(20, str_LightMan, 0, 0);
-    cLightMan_cLightMan((cPSPLightMan*)mem);
-    *(void**)mem = cPS2LightMan_vtbl;
-    return mem;
+    return new (str_LightMan, 0, 0) cPS2LightMan;
 }
 #endif
 
@@ -167,13 +160,13 @@ static inline sV3_DC70 Normalize_DC70(float x, float y, float z)
 /**
  * Creates the light instances for a block of light records (directional, spot, point or ambient).
  *
- * For each record i, fetches light @p base + i through vtable slot 2 (cPS2LightMan_GetLightObj), stores the record
- * pointer in its first word and builds an ARGB colour (alpha 1.0, rgb from +0x20). The record type (+0x10) picks the
- * cLightInst creator: eNEWLight_Directional (cLightInst_CreateDirectional, normalised direction +0x2C), eNEWLight_Point
- * (cLightInst_CreatePoint, position +0x38, decay byte +0x64), eNEWLight_Spot (cLightInst_CreateSpot, cone angle pi/2 -
- * func_0031C128(+0x5C), decay and dropoff bytes +0x64/+0x65), eNEWLight_Ambient (cLightInst_CreateAmbient); intensity
- * is +0x14. On the PS2 the four cLightInst creators are empty stubs, so only the record pointer sticks. Vtable slot 5
- * of vt_00493650.
+ * For each record i, fetches light @p base + i with the virtual GetLightObj (cPS2LightMan_GetLightObj), stores the
+ * record pointer in its first word and builds an ARGB colour (alpha 1.0, rgb from +0x20). The record type (+0x10) picks
+ * the cLightInst creator: eNEWLight_Directional (cLightInst_CreateDirectional, normalised direction +0x2C),
+ * eNEWLight_Point (cLightInst_CreatePoint, position +0x38, decay byte +0x64), eNEWLight_Spot (cLightInst_CreateSpot,
+ * cone angle pi/2 - func_0031C128(+0x5C), decay and dropoff bytes +0x64/+0x65), eNEWLight_Ambient
+ * (cLightInst_CreateAmbient); intensity is +0x14. On the PS2 the four cLightInst creators are empty stubs, so only the
+ * record pointer sticks. Vtable slot 5 of vt_00493650.
  *
  * @param lights  the light records (0x70 bytes each)
  * @param n       how many records to create
@@ -183,8 +176,7 @@ void cPS2LightMan::CreateLights(tLightRecord* lights, int n, int base)
 {
     int i;
     for (i = 0; i < n; i++) {
-        sVEntry<cLightInst*(void*, int)>* vt = (sVEntry<cLightInst*(void*, int)>*)mVtbl;
-        cLightInst* obj = vt[kLightManVt_GetLightObj].fn(vthis(this, vt[kLightManVt_GetLightObj]), base + i);
+        cLightInst* obj = GetLightObj(base + i);
         obj->mpRecord = &lights[i];
         sCol_DC70 col;
         col.a = 1.0f;
@@ -228,7 +220,7 @@ void cLightInst_CreateAmbient_3(void* p, int b, float f) __asm__("cLightInst_Cre
 /**
  * Makes one light an ambient light of the given colour and intensity.
  *
- * Fetches light @p light through vtable slot 2 (cPS2LightMan_GetLightObj: entry @p light of the light array at +0x4) and passes the rest
+ * Fetches light @p light with GetLightObj (entry @p light of m_pLights) and passes the rest
  * to the cLightInst creator cLightInst_CreateAmbient, an empty stub on the PS2. Vtable slot 9 of vt_00493650.
  *
  * @param light    index of the light to set up
@@ -237,8 +229,7 @@ void cLightInst_CreateAmbient_3(void* p, int b, float f) __asm__("cLightInst_Cre
  */
 void cPS2LightMan::CreateAmbient(int light, int colour, float intensity)
 {
-    sVEntry<cLightInst*(void*, int)>* vt = (sVEntry<cLightInst*(void*, int)>*)mVtbl;
-    cLightInst* obj = vt[kLightManVt_GetLightObj].fn(vthis(this, vt[kLightManVt_GetLightObj]), light);
+    cLightInst* obj = GetLightObj(light);
     cLightInst_CreateAmbient_3(obj, colour, intensity);
 }
 #endif
@@ -253,7 +244,7 @@ void cLightInst_CreateDirectional_4(void* p, int b, int c, float f) __asm__("cLi
 /**
  * Makes one light a directional light of the given colour, direction and intensity.
  *
- * Fetches light @p light through vtable slot 2 (cPS2LightMan_GetLightObj: entry @p light of the light array at +0x4) and passes the rest
+ * Fetches light @p light with GetLightObj (entry @p light of m_pLights) and passes the rest
  * to the cLightInst creator cLightInst_CreateDirectional, an empty stub on the PS2. Vtable slot 10 of vt_00493650.
  *
  * @param light    index of the light to set up
@@ -263,8 +254,7 @@ void cLightInst_CreateDirectional_4(void* p, int b, int c, float f) __asm__("cLi
  */
 void cPS2LightMan::CreateDirectional(int light, int colour, int dir, float intensity)
 {
-    sVEntry<cLightInst*(void*, int)>* vt = (sVEntry<cLightInst*(void*, int)>*)mVtbl;
-    cLightInst* obj = vt[kLightManVt_GetLightObj].fn(vthis(this, vt[kLightManVt_GetLightObj]), light);
+    cLightInst* obj = GetLightObj(light);
     cLightInst_CreateDirectional_4(obj, colour, dir, intensity);
 }
 #endif
@@ -279,7 +269,7 @@ void cLightInst_CreatePoint_5(void* p, int b, int c, float f, int d) __asm__("cL
 /**
  * Makes one light a point light of the given colour, position, intensity and decay.
  *
- * Fetches light @p light through vtable slot 2 (cPS2LightMan_GetLightObj: entry @p light of the light array at +0x4) and passes the rest
+ * Fetches light @p light with GetLightObj (entry @p light of m_pLights) and passes the rest
  * to the cLightInst creator cLightInst_CreatePoint, an empty stub on the PS2. Vtable slot 11 of vt_00493650.
  *
  * @param light    index of the light to set up
@@ -290,8 +280,7 @@ void cLightInst_CreatePoint_5(void* p, int b, int c, float f, int d) __asm__("cL
  */
 void cPS2LightMan::CreatePoint(int light, int colour, int pos, float intensity, int decay)
 {
-    sVEntry<cLightInst*(void*, int)>* vt = (sVEntry<cLightInst*(void*, int)>*)mVtbl;
-    cLightInst* obj = vt[kLightManVt_GetLightObj].fn(vthis(this, vt[kLightManVt_GetLightObj]), light);
+    cLightInst* obj = GetLightObj(light);
     cLightInst_CreatePoint_5(obj, colour, pos, intensity, decay);
 }
 #endif
@@ -306,7 +295,7 @@ void cLightInst_CreateSpot_8(void* p, int b, int c, int d, float x, float y, int
 /**
  * Makes one light a spot light of the given colour, position, direction, angle, intensity, decay and dropoff.
  *
- * Fetches light @p light through vtable slot 2 (cPS2LightMan_GetLightObj: entry @p light of the light array at +0x4) and passes the rest
+ * Fetches light @p light with GetLightObj (entry @p light of m_pLights) and passes the rest
  * to the cLightInst creator cLightInst_CreateSpot, an empty stub on the PS2. Vtable slot 12 of vt_00493650.
  *
  * @param light    index of the light to set up
@@ -320,8 +309,7 @@ void cLightInst_CreateSpot_8(void* p, int b, int c, int d, float x, float y, int
  */
 void cPS2LightMan::CreateSpot(int light, int colour, int pos, int dir, float x, float y, int decay, float z)
 {
-    sVEntry<cLightInst*(void*, int)>* vt = (sVEntry<cLightInst*(void*, int)>*)mVtbl;
-    cLightInst* obj = vt[kLightManVt_GetLightObj].fn(vthis(this, vt[kLightManVt_GetLightObj]), light);
+    cLightInst* obj = GetLightObj(light);
     cLightInst_CreateSpot_8(obj, colour, pos, dir, x, y, decay, z);
 }
 #endif

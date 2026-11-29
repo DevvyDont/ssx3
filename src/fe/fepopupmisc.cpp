@@ -62,6 +62,8 @@
 #include "online/gamecomm.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
+#include "input/padcache.h"
+#include "input/ps2pad.h"
 #include "ai/ai.h"
 #include "ai/rider.h"
 #include "fe/festatenetnews.h"
@@ -6643,21 +6645,12 @@ extern "C" void setMessageFlag(int flagIndex, int enabled)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", vibratePad);
 #ifdef SKIP_ASM
-extern char* PadCache;
-
-// The pad device (vtable 0x48E488: dtor, sampleButtons, numActuators, setActuator; On Tour cPadDevice).
-class cPadDevice {
-public:
-    virtual ~cPadDevice();
-    virtual int sampleButtons();
-    virtual int numActuators();
-    virtual void setActuator(int act, float frequency);
-};
+extern cPadCache* PadCache;
 
 /**
  * Sets the two vibration levels of pad @p idx from two values.
  *
- * Uses the pad device at PadCache + 0x2EEC + 4 x idx. With x' = max(0, 0.91333 x - 18.5185) and y scaled by 0.99167,
+ * Uses PadCache's pad device @p idx. With x' = max(0, 0.91333 x - 18.5185) and y scaled by 0.99167,
  * when the device has 2 actuators (numActuators) sets actuator 0 to max((y - 0.5) / 100, (x' - 2) / 972.22, 0) and
  * actuator 1 to max((y - 70) / 160, (x' - 100) / 5000, 0). Same body as cFEStateOptionsController_vibratePad in
  * fe/festateoptions without its unused state argument. Likely bug: with PadCache null the device stays null and is
@@ -6679,9 +6672,9 @@ extern "C" void vibratePad(int idx, float x, float y)
     y = y * 0.9916666746139526f;
     cPadDevice* gamepad = 0;
     if (PadCache != 0) {
-        gamepad = *(cPadDevice**)(PadCache + (i << 2) + 0x2EEC);
+        gamepad = PadCache->PadDevices[i];
     }
-    if (gamepad->numActuators() == 2) {
+    if (gamepad->numActuators() == cPadDevice::kDualShockActuators) {
         gamepad->setActuator(0, ((y - 0.5f) * 0.009999999776482582f >? (clamped - 2.0f) / 972.2222290039062f) >? 0.0f);
         gamepad->setActuator(1, ((y - 70.0f) * 0.0062500000931322575f >? (clamped - 100.0f) / 5000.0f) >? 0.0f);
     }

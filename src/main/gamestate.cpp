@@ -1680,15 +1680,13 @@ INCLUDE_ASM("main/gamestate", cGFTransportWaitState_loseFocus);
 extern cGame* cGameState_mpGame;
 
 /**
- * Ends the transport-wait game state: calls the game's AI's virtual restart (slot 5, cAI_restart) with state 3.
+ * Ends the transport-wait game state: restarts the game's AI (its virtual restart) in the pre-race state.
  *
  * Slot +0x3C (loseFocus) of cGFTransportWaitState_vtbl.
  */
 extern "C" void cGFTransportWaitState_loseFocus(void)
 {
-    cAI* ai = cGameState_mpGame->AI;
-    sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)ai->mVtbl;
-    vt[kAIVt_restart].fn(vthis(ai, vt[kAIVt_restart]), 3);
+    cGameState_mpGame->AI->restart(AIS_PreRace);
 }
 #endif
 
@@ -1839,7 +1837,7 @@ static inline int isMode4_236CD8()
  * Resets the race for the event: clears the NIS list, sets the AI back, and resets the audio.
  *
  * Calls cSSXScriptEngine_ResetNISList(ScriptEngine, 0); unless the race's game mode (newRace.cGameMode) is 4, calls
- * the AI's virtual restart (slot 5, cAI_restart) with state 3 and sets its ComputerRidersActive to 1; then
+ * the AI's virtual restart with the pre-race state and sets its ComputerRidersActive to 1; then
  * cSSXAudio_ResetAudioVariables on the audio (cAudioInterface_bxAudio).
  */
 void cGFPreEventState::ResetGameState()
@@ -1847,9 +1845,7 @@ void cGFPreEventState::ResetGameState()
     cSSXScriptEngine_ResetNISList(ScriptEngine, 0);
     cBE_getInterface_Fv(cBE_getBE(), 0);
     if (!isMode4_236CD8()) {
-        cAI* ai = cGameState_mpGame->AI;
-        sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)ai->mVtbl;
-        vt[kAIVt_restart].fn(vthis(ai, vt[kAIVt_restart]), 3);
+        cGameState_mpGame->AI->restart(AIS_PreRace);
         cGameState_mpGame->AI->ComputerRidersActive = 1;
     }
     cSSXAudio_ResetAudioVariables(cAudioInterface_bxAudio());

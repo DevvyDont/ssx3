@@ -6,6 +6,7 @@
 #include "sound/songinstance.h"
 #include "sound/speechinstance.h"
 #include "sound/soundsys.h"
+#include "sound/ps2soundman.h"
 #include "sound/bankmonitor.h"
 #include "sound/pathfinderplat.h"
 #include "sound/speechsys.h"
@@ -1096,53 +1097,35 @@ void cMonitor_MONITOR_DestroyAll1_impl(void* vself, sBmKeyDDE0 key)
 //100%
 INCLUDE_ASM("sound/bankmonitor", cSoundSys_cSoundSys);
 #ifdef SKIP_ASM
-// The platform sound manager (cSoundManager). Slot names: [O] On Tour's cSoundManager declares Init, SetMode,
-// Shutdown in that order, and the retail cSoundSys ctor, SetMode and dtor call slots 1, 2 and 3.
-class cSoundSys_cSoundSys_cObj {
-public:
-    virtual void Init(int audioMode);
-};
-
-extern "C" cSoundSys_cSoundSys_cObj* cSoundManager_Construct();
-
 /**
  * Constructs the sound system base and makes it the current one (SoundSys).
  *
- * It creates the platform sound object (cSoundManager_Construct) and calls that object's first virtual with the mode.
+ * It creates the platform sound manager (cSoundManager::Construct) and passes the mode to its Init.
  *
  * @param audioMode  the audio mode (On Tour eSOUNDDEF_MODE)
  */
 cSoundSys::cSoundSys(int audioMode)
 {
     SoundSys = this;
-    cSoundSys_cSoundSys_cObj* obj = cSoundManager_Construct();
-    *(cSoundSys_cSoundSys_cObj**)this = obj;
-    obj->Init(audioMode);
+    cSoundManager* manager = cSoundManager::Construct();
+    pManager = manager;
+    manager->Init(audioMode);
 }
 #endif
 
 //100%
 INCLUDE_ASM("sound/bankmonitor", _$_9cSoundSys);
 #ifdef SKIP_ASM
-// The platform sound manager (cSoundManager); slot names as in cSoundSys_cSoundSys's view.
-class cSoundSys__cSoundSys_cObj {
-public:
-    virtual void Init();
-    virtual void SetMode();
-    virtual void Shutdown();
-};
-
-void operator_delete(int* ptr);
-
 /**
  * Destroys the sound system base: shuts down and deletes the platform sound object and clears SoundSys.
  *
- * The shutdown is the platform object's third virtual (retail leaves the destructor flags in its argument register).
+ * cSoundManager declares no destructor, so the delete frees the manager without a virtual call (retail leaves the
+ * destructor flags in their argument register).
  */
 cSoundSys::~cSoundSys()
 {
-    ((cSoundSys__cSoundSys_cObj*)pManager)->Shutdown();
-    operator_delete((int*)pManager);
+    pManager->Shutdown();
+    delete pManager;
     SoundSys = 0;
 }
 #endif
@@ -1180,27 +1163,18 @@ extern "C" int cSoundSys_SndRand()
 //100%
 INCLUDE_ASM("sound/bankmonitor", cSoundSys_SetMode);
 #ifdef SKIP_ASM
-class cSoundSys_SetMode_cObj {
-public:
-    // vptr at 0x0; slot N at vtable offset N*8. The platform sound manager (cSoundManager); slot names as in
-    // cSoundSys_cSoundSys's view.
-    virtual void Init();
-    virtual int SetMode(int mode);
-};
-
-
 /**
  * Passes a sound-mode change on to the sound manager this object wraps.
  *
- * Calls virtual slot 2 of the object stored at offset 0 with @p mode and returns its result. Every cSoundSys subclass
- * vtable keeps this as slot 2 (none overrides it).
+ * Calls the manager's SetMode with @p mode and returns its result. Every cSoundSys subclass vtable keeps this as
+ * slot 2 (none overrides it).
  *
  * @param mode  the new sound mode (On Tour eSOUNDDEF_MODE mode)
  * @return the manager's result (On Tour eSOUNDMANAGER_SETMODE)
  */
 int cSoundSys::SetMode(int mode)
 {
-    return ((cSoundSys_SetMode_cObj*)pManager)->SetMode(mode);
+    return pManager->SetMode(mode);
 }
 #endif
 
