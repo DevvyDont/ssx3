@@ -274,9 +274,9 @@ struct cReplay {
     void restoreReplayFrame(void* frame) __asm__("cReplay_restoreReplayFrame");
     void restoreFrame1() __asm__("cReplay_restoreFrame1");
     void restoreFrame(cBxReplayFrame* stream) __asm__("cReplay_restoreFrame");
-    void restoreBucket(void* bucket, cBxReplayFrame* stream) __asm__("cReplay_restoreBucket");
+    void restoreBucket(int bucket, cBxReplayFrame* stream) __asm__("cReplay_restoreBucket");
     void applyBucket(int bucket) __asm__("cReplay_applyBucket");
-    void restoreObject(void* bucket, cBxReplayFrame* stream) __asm__("cReplay_restoreObject");
+    void restoreObject(int bucket, cBxReplayFrame* stream) __asm__("cReplay_restoreObject");
     void restoreDeadBucket(cBxReplayFrame* stream) __asm__("cReplay_restoreDeadBucket");
     void* findFrame() __asm__("cReplay_findFrame__FPv");
     void* findNextFrame() __asm__("cReplay_findNextFrame");
