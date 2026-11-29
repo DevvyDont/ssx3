@@ -1501,7 +1501,7 @@ struct sOwner1A5800;
 extern "C" int cFEStateNetMessenger_findNameIndexByString(cFEStateNetMessenger* self, char** name);
 
 
-static inline int Count1A52B0(BuddyMan* s) { return s->mChallengersFinish - s->mChallengersStart; }
+static inline int Count1A52B0(BuddyMan* s) { return s->mChallengers._M_finish - s->mChallengers._M_start; }
 
 static inline void* GetSession_001A52B0()
 {
@@ -1773,7 +1773,7 @@ static inline void* GetSession_001A5898()
 }
 
 
-static inline int Count1A5898(BuddyMan* s) { return s->mChallengersFinish - s->mChallengersStart; }
+static inline int Count1A5898(BuddyMan* s) { return s->mChallengers._M_finish - s->mChallengers._M_start; }
 
 struct sElem1A5898 {
     void* v;
@@ -2328,7 +2328,7 @@ extern char str_IconNextChallenge[];
 extern char str_IconNextMessage[];
 
 
-static inline int Count1A6CA0(BuddyMan* s) { return s->mChallengersFinish - s->mChallengersStart; }
+static inline int Count1A6CA0(BuddyMan* s) { return s->mChallengers._M_finish - s->mChallengers._M_start; }
 
 static inline void* GetSession_001A6CA0()
 {
@@ -5393,7 +5393,7 @@ extern char str_pct_d_b[];
 extern char str_sp[];
 
 
-static inline int Count1AAB68(BuddyMan* s) { return s->mChallengersFinish - s->mChallengersStart; }
+static inline int Count1AAB68(BuddyMan* s) { return s->mChallengers._M_finish - s->mChallengers._M_start; }
 
 static inline void* GetSession_001AAB68()
 {

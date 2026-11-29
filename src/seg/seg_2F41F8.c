@@ -1,5 +1,6 @@
 #include "common.h"
 #include "seg/dirtynet.h"
+#include "seg/kbreader.h"
 #include "ui/virtualkey.h"
 
 //100%
@@ -2194,17 +2195,7 @@ INCLUDE_ASM("seg/seg_2F41F8", kbReader_loadModules);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern unsigned int strlen(const char *);
 
-/* A USB keyboard's 0x8C-byte read buffer (sceUsbKbRead fills it). [U] kbReader_startRead / kbReader_finishRead compare the
-   first two words with the last read's, kbReader_finishRead tests the key count, kbReader_translateKey / kbReader_isKeyDown read the key
-   codes from +0xC, kbReader_getVirtualKey / kbReader_getKeyChar read the LED and modifier words; the reader keeps its ready flag at
-   +0x88. The first 0x88 bytes look like Sony libusbkb's USBKBDATA_t (LED, modifiers, count, key codes). */
-struct sKbRead {
-    unsigned led;                       /* 0x00: LED word (bit 0 Num Lock) */
-    unsigned mkey;                      /* 0x04: modifier-key word */
-    int len;                            /* 0x08: number of key codes */
-    unsigned short keycode[62];         /* 0x0C: USB HID key codes */
-    unsigned char ready;                /* 0x88: 1 when the buffer holds unread data */
-};
+/* struct sKbRead, a USB keyboard's read buffer: seg/kbreader.h. */
 
 /* kbReader_state: the USB keyboard state. D_00525F88 (+8) is the sceUsbKbGetInfo block and D_00526010 (+0x90) the
    max-connect word handed to sceUsbKbInit; ents[] are 0x8C-byte read buffers with a ready flag at +0x88. */

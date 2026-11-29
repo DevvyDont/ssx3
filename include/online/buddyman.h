@@ -22,7 +22,7 @@
 //       through D_004A3328);
 //   [P] the preview's matching code (its assert strings name `state`); no preview accessors exist for BuddyMan.
 // STL containers (g++ 2.95 vector<T*, BXAllocator<...>>: a 4-byte allocator, then _M_start, _M_finish,
-// _M_end_of_storage) are written out as their four words.
+// _M_end_of_storage) are the vector template below.
 
 #include "layout.h"
 #include "bx/bxstring.h"
@@ -32,15 +32,16 @@ struct BuddyApiRefT;
 struct cPrivateMessage;
 struct cChallenger;
 
-// The g++ 2.95 STL vector whose four words BuddyMan writes out (mMessages*, mChallengers*), for the code that takes the
-// vector itself: the vector<..., BXAllocator<..>> instantiations' out-of-line members, e.g. _M_insert_aux ([P] preview
+// The g++ 2.95 STL vector of BuddyMan's mMessages and mChallengers. The vector<..., BXAllocator<..>> instantiations'
+// out-of-line members are retail functions, e.g. _M_insert_aux ([P] preview
 // .gnu.linkonce.t._M_insert_aux__t6vector2ZPC15cPrivateMessageZt11BXAllocator1ZP9cBXString... and
 // ...ZPC11cChallengerZt11BXAllocator1ZP11cChallenger...; retail vector_cPrivateMessage_M_insert_aux / vector_cChallenger_M_insert_aux). [L] gcc-2.95.3
 // libstdc++/stl/stl_vector.h: with an instance allocator, vector<_Tp, _Alloc> derives from _Vector_base -> 
 // _Vector_alloc_base<_Tp, _Alloc, false> {_Alloc _M_data_allocator; _Tp* _M_start; _Tp* _M_finish;
 // _Tp* _M_end_of_storage;}; BXAllocator is one word. Written flat with the element type as the only parameter (the
-// allocator word as an int, as BuddyMan's m*Alloc members); a unit that includes the real <vector> must not include
-// this definition. Use it as (vector<const cChallenger*>*)&buddyMan->mChallengersAlloc.
+// allocator word as an int); a unit that includes the real <vector> must not include this definition. The preview's
+// element types are const (vector<const cChallenger*>); BuddyMan's members drop the const, as its code deletes and
+// hands out the elements as plain pointers.
 template <class _Tp>
 struct vector {
     int _M_data_allocator;          // 0x0 [L] the BXAllocator (one word; never accessed)
@@ -80,19 +81,17 @@ struct BuddyMan {
     char mPassword[0x40];               // 0x064 [U] connect strcpy's LobbyMan + 0x4C; BuddyMan_clearConnectSettings clears byte 0
     int miMsgTimeout;                   // 0x0A4 [R] ctor 0x15180 (one day); [U] LobbyMan LobbyMan_onNewsRetrieved stores the
                                         //       "BUDDYMSGTIMEOUT" number; sendMessage (BuddyMan_sendMessage) passes it
-    // --- vector<cPrivateMessage*>: received private messages (cPrivateMessage: 3 cBXStrings + vptr, 0x10 bytes,
-    //     operator new(0x10, "cPrivateMessage") in BuddyMan_storeMessage)
-    int mMessagesAlloc;                 // 0x0A8 [U] the vector's allocator word (BuddyMan_storeMessage's view: alloc); never
-                                        //       read or written
-    cPrivateMessage** mMessagesStart;   // 0x0AC [R] ctor 0; [U] BuddyMan_getMessage / BuddyMan_getNumMessages (size) / BuddyMan_removeMessageAt
-    cPrivateMessage** mMessagesFinish;  // 0x0B0 [R] ctor 0; [U] push_back in BuddyMan_storeMessage, erase in BuddyMan_removeMessageAt
-    cPrivateMessage** mMessagesEnd;     // 0x0B4 [R] ctor 0; [U] BuddyMan_storeMessage compares finish with it (capacity)
-    // --- vector<cChallenger*>: pending challenges (cChallenger: 0x40 bytes, vptr at 0x3C, operator new(0x40,
-    //     "cChallenger") in BuddyMan_addChallenge)
-    int mChallengersAlloc;              // 0x0B8 [U] the vector's allocator word (views' `alloc`); never accessed
-    cChallenger** mChallengersStart;    // 0x0BC [R] ctor 0; [U] BuddyMan_getChallenge / BuddyMan_findChallenge; FE states read it
-    cChallenger** mChallengersFinish;   // 0x0C0 [R] ctor 0; [U] push_back in BuddyMan_addChallenge, erase in BuddyMan_declineChallenge
-    cChallenger** mChallengersEnd;      // 0x0C4 [R] ctor 0; [U] BuddyMan_addChallenge compares finish with it
+    vector<cPrivateMessage*> mMessages; // 0x0A8 received private messages (cPrivateMessage: 3 cBXStrings + vptr,
+                                        //       0x10 bytes, operator new(0x10, "cPrivateMessage") in
+                                        //       BuddyMan_storeMessage); [R] ctor zeroes start, finish and
+                                        //       end_of_storage; [U] BuddyMan_getMessage /
+                                        //       BuddyMan_getNumMessages (size) / BuddyMan_removeMessageAt;
+                                        //       push_back in BuddyMan_storeMessage
+    vector<cChallenger*> mChallengers;  // 0x0B8 pending challenges (cChallenger: 0x40 bytes, vptr at 0x3C,
+                                        //       operator new(0x40, "cChallenger") in BuddyMan_addChallenge); [R] ctor
+                                        //       zeroes the three pointers; [U] BuddyMan_getChallenge /
+                                        //       BuddyMan_findChallenge and the FE states read it; push_back in
+                                        //       BuddyMan_addChallenge, erase in BuddyMan_declineChallenge
     BuddyApiRefT* mpBuddyApi;           // 0x0C8 [R] ctor 0; [U] BuddyMan_createBuddyApi stores the handle BuddyApi_create creates
                                         //       (version "2003-10-20"); every BuddyApi call passes it;
                                         //       [P] preview 0x18 (same role)
@@ -134,56 +133,58 @@ struct BuddyMan {
         __asm__("BuddyMan_BuddyFunctor_onBuddySend_invoke");
     void clearConnectSettings() __asm__("BuddyMan_clearConnectSettings__FPv");
     void deleteMessages() __asm__("BuddyMan_deleteMessages");
-    void connect(void* name_, int port, void* a3_, void* a4_, int a5_) __asm__("BuddyMan_connect");
+    void connect(const char* serverName, int port, const char* userName, const char* password, const char* resource)
+        __asm__("BuddyMan_connect");
     void reconnect() __asm__("BuddyMan_reconnect");
     void disconnect() __asm__("BuddyMan_disconnect");
     void update() __asm__("BuddyMan_update");
     void createBuddyApi(void* resourceName) __asm__("BuddyMan_createBuddyApi");
     void destroyBuddyApi() __asm__("BuddyMan_destroyBuddyApi");
     void storeMessage(char* name, char* text, char* date) __asm__("BuddyMan_storeMessage");
-    void moveToRosterList(int rawName, int kind, void* out) __asm__("BuddyMan_moveToRosterList");
+    void moveToRosterList(const char* name, int kind, void* out) __asm__("BuddyMan_moveToRosterList");
     int addRosterEntry(char* name, int kind, int* err, char* other) __asm__("BuddyMan_addRosterEntry");
     int countNonTempEntries() __asm__("BuddyMan_countNonTempEntries");
     int countTempEntries() __asm__("BuddyMan_countTempEntries");
-    int isBuddyByName(int name) __asm__("BuddyMan_isBuddyByName");
+    int isBuddyByName(const char* name) __asm__("BuddyMan_isBuddyByName");
     int isBuddy() __asm__("BuddyMan_isBuddy__FPv");
-    int isBlockedByName(int name) __asm__("BuddyMan_isBlockedByName");
+    int isBlockedByName(const char* name) __asm__("BuddyMan_isBlockedByName");
     int isBlocked() __asm__("BuddyMan_isBlocked__FPv");
     int isTempEntry(int rosterIndex) __asm__("BuddyMan_isTempEntry");
-    int isTempEntryByName(int name) __asm__("BuddyMan_isTempEntryByName");
-    int findRosterEntry(int name) __asm__("BuddyMan_findRosterEntry");
+    int isTempEntryByName(const char* name) __asm__("BuddyMan_isTempEntryByName");
+    int findRosterEntry(const char* name) __asm__("BuddyMan_findRosterEntry");
     int findRosterEntryNoCase(void** key) __asm__("BuddyMan_findRosterEntryNoCase");
     int getNumRosterEntries() __asm__("BuddyMan_getNumRosterEntries");
     void* getRosterEntry(int idx) __asm__("BuddyMan_getRosterEntry");
     void* getBuddyEntry(int idx) __asm__("BuddyMan_getBuddyEntry");
     void* getBlockedEntry(int idx) __asm__("BuddyMan_getBlockedEntry");
     void sendMessage(const char* name, const char* messageText) __asm__("BuddyMan_sendMessage");
-    void setPresence(int presenceState, int locationId, int detail1, int detail2, int detail3)
+    void setPresence(int presenceState, int locationId, const char* detail1, const char* detail2,
+                     const char* detail3)
         __asm__("BuddyMan_setPresence");
     int checkPresenceState(int sel) __asm__("BuddyMan_checkPresenceState");
     int getNumMessages() __asm__("BuddyMan_getNumMessages");
     int countMessagesFrom(int idx) __asm__("BuddyMan_countMessagesFrom");
-    int countMessagesFromName(int name) __asm__("BuddyMan_countMessagesFromName");
-    bool hasMessageFrom(void* name) __asm__("BuddyMan_hasMessageFrom");
+    int countMessagesFromName(const char* name) __asm__("BuddyMan_countMessagesFromName");
+    bool hasMessageFrom(const char* name) __asm__("BuddyMan_hasMessageFrom");
     bool hasAnyMessage(void** nameStr) __asm__("BuddyMan_hasAnyMessage");
     void addChallenge(char* name, int locationId, int gameMode, int gameEvent, int ranked, int multipliers,
                       int powerUps, int numberAI, int pointIcons, char* messageText, int statField2, int statTotal,
                       int statField6, int rank)
         __asm__("BuddyMan_addChallenge");
-    int findChallenge(void* name) __asm__("BuddyMan_findChallenge");
+    int findChallenge(const char* name) __asm__("BuddyMan_findChallenge");
     void removeTempEntry(int idx) __asm__("BuddyMan_removeTempEntry");
-    void declineChallenge(void* name) __asm__("BuddyMan_declineChallenge");
+    void declineChallenge(const char* name) __asm__("BuddyMan_declineChallenge");
     bool hasChallengeFrom(char* name) __asm__("BuddyMan_hasChallengeFrom");
     bool hasChallengeFromString(void** name) __asm__("BuddyMan_hasChallengeFromString");
-    void* getChallengeFrom(void* name) __asm__("BuddyMan_getChallengeFrom");
+    cChallenger* getChallengeFrom(const char* name) __asm__("BuddyMan_getChallengeFrom");
     void* getChallenge(unsigned int i) __asm__("BuddyMan_getChallenge");
     bool isInSameGame(int idx) __asm__("BuddyMan_isInSameGame");
-    int isInSameGameByName(int name) __asm__("BuddyMan_isInSameGameByName");
+    int isInSameGameByName(const char* name) __asm__("BuddyMan_isInSameGameByName");
     void removeMessage(void* obj) __asm__("BuddyMan_removeMessage");
     void removeMessageAt(int idx) __asm__("BuddyMan_removeMessageAt");
     void* getMessage(unsigned int i) __asm__("BuddyMan_getMessage");
     int func_00263338(int idx) __asm__("func_00263338");
-    int func_002633C8(int name) __asm__("func_002633C8");
+    int func_002633C8(const char* name) __asm__("func_002633C8");
 };
 
 CHECK_OFFSET(BuddyMan, mServerName, 0x000);
@@ -191,14 +192,8 @@ CHECK_OFFSET(BuddyMan, miPort, 0x040);
 CHECK_OFFSET(BuddyMan, mUserName, 0x044);
 CHECK_OFFSET(BuddyMan, mPassword, 0x064);
 CHECK_OFFSET(BuddyMan, miMsgTimeout, 0x0A4);
-CHECK_OFFSET(BuddyMan, mMessagesAlloc, 0x0A8);
-CHECK_OFFSET(BuddyMan, mMessagesStart, 0x0AC);
-CHECK_OFFSET(BuddyMan, mMessagesFinish, 0x0B0);
-CHECK_OFFSET(BuddyMan, mMessagesEnd, 0x0B4);
-CHECK_OFFSET(BuddyMan, mChallengersAlloc, 0x0B8);
-CHECK_OFFSET(BuddyMan, mChallengersStart, 0x0BC);
-CHECK_OFFSET(BuddyMan, mChallengersFinish, 0x0C0);
-CHECK_OFFSET(BuddyMan, mChallengersEnd, 0x0C4);
+CHECK_OFFSET(BuddyMan, mMessages, 0x0A8);
+CHECK_OFFSET(BuddyMan, mChallengers, 0x0B8);
 CHECK_OFFSET(BuddyMan, mpBuddyApi, 0x0C8);
 CHECK_OFFSET(BuddyMan, mpRoster, 0x0CC);
 CHECK_OFFSET(BuddyMan, miError, 0x0D0);

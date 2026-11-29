@@ -96,10 +96,10 @@ static inline void Dealloc89B8(void* p, int n)
 extern "C" void BuddyMan__BuddyMan(BuddyMan* self, int flags)
 {
     self->mResource.~cBXString();
-    vector<cChallenger*>* challengers = (vector<cChallenger*>*)&self->mChallengersAlloc;
-    Dealloc89B8(challengers->_M_start, self->mChallengersEnd - self->mChallengersStart);
-    vector<cPrivateMessage*>* messages = (vector<cPrivateMessage*>*)&self->mMessagesAlloc;
-    Dealloc89B8(messages->_M_start, self->mMessagesEnd - self->mMessagesStart);
+    vector<cChallenger*>* challengers = &self->mChallengers;
+    Dealloc89B8(challengers->_M_start, self->mChallengers._M_end_of_storage - self->mChallengers._M_start);
+    vector<cPrivateMessage*>* messages = &self->mMessages;
+    Dealloc89B8(messages->_M_start, self->mMessages._M_end_of_storage - self->mMessages._M_start);
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -923,15 +923,8 @@ extern "C" void cSetupMan_applyMyCharacter(void* self, int a1);
 extern const char str_NetEvent[];
 extern const char str_StlBlock_b[];
 
-// LobbyMan::mEventList's node and iterator, and the std::list<online::Event*>::insert(pos, x) that the
-// event-posting functions below inline (SGI STL's code as g++ 2.95 ships it; the three names are ours).
-typedef _List_node<online_Event*> tEventListNode;
-
-struct tEventListIter {
-    tEventListNode* node;
-    tEventListIter(tEventListNode* x) : node(x) {}
-    tEventListIter(const tEventListIter& x) : node(x.node) {}
-};
+// The std::list<online::Event*>::insert(pos, x) that the event-posting functions below inline on LobbyMan's
+// mEventList (SGI STL's code as g++ 2.95 ships it; the name is ours; the node and iterator: online/lobbyman.h).
 
 static inline tEventListIter EventList_insert(tEventListIter pos, online_Event* const& x)
 {

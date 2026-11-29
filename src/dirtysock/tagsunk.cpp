@@ -12,6 +12,7 @@
 #include "online/onlineevent.h"
 #include "online/voipman.h"
 #include "online/usbkeyboard.h"
+#include "seg/kbreader.h"
 #include "online/sharedloginman.h"
 #include "online/setupman.h"
 #include "online/connman.h"
@@ -23,6 +24,29 @@
 #include "online/gamecomm.h"
 #include "online/dsockchannel.h"
 #include "main/ssxapp.h"
+#include "main/gamemode.h"
+
+#ifdef SKIP_ASM
+// LobbyMan::mEventList (a std::list<online::Event*>, online/lobbyman.h): the list::insert(pos, x) every event poster
+// below inlines ([L] gcc-2.95.3 libstdc++/stl/stl_list.h: list::insert and _M_create_node, whose placement construct
+// tests the new node's data address). The name is ours, as in bx/bxstringctor.
+// PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
+// result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+extern char str_StlBlock_b[];
+static inline tEventListIter EventList_insert(tEventListIter pos, online_Event* const& x)
+{
+    tEventListNode* tmp = (tEventListNode*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
+    online_Event** data = &tmp->_M_data;
+    if (data != 0)
+        *data = x;
+    tmp->_M_next = pos.node;
+    tmp->_M_prev = pos.node->_M_prev;
+    ((tEventListNode*)pos.node->_M_prev)->_M_next = tmp;
+    pos.node->_M_prev = tmp;
+    return tmp;
+}
+#endif
 
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cDirtysock_tag_TagFieldSetUnk);
@@ -96,7 +120,7 @@ void func_00259390(void* self)
 }
 #endif
 
-extern "C" void* strcasecmp(void*, void*);
+extern "C" int strcasecmp(void*, void*);
 
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", lobbyman_compareRoomNames__FPviT0T0);
@@ -112,7 +136,7 @@ INCLUDE_ASM("dirtysock/tagsunk", lobbyman_compareRoomNames__FPviT0T0);
  * @param rhs  second entry
  * @return strcasecmp()'s result: negative, 0 or positive as lhs sorts before, with or after rhs
  */
-void* lobbyman_compareRoomNames(void* self, int sortParam, void* lhs, void* rhs)
+int lobbyman_compareRoomNames(void* self, int sortParam, void* lhs, void* rhs)
 {
     return strcasecmp((char*)lhs + 0x1c, (char*)rhs + 0x1c);
 }
@@ -132,7 +156,7 @@ INCLUDE_ASM("dirtysock/tagsunk", lobbyman_compareUserNames__FPviT0T0);
  * @param rhs  second entry
  * @return strcasecmp()'s result: negative, 0 or positive as lhs sorts before, with or after rhs
  */
-void* lobbyman_compareUserNames(void* self, int sortParam, void* lhs, void* rhs)
+int lobbyman_compareUserNames(void* self, int sortParam, void* lhs, void* rhs)
 {
     return strcasecmp((char*)lhs + 0x8, (char*)rhs + 0x8);
 }
@@ -241,10 +265,10 @@ extern char str_StlBlock_b[];
 // the list's).
 inline tLobbyEventList::tLobbyEventList()
 {
-    void*& head = mpHead;
-    head = cMemMan_alloc(0xC, str_StlBlock_b, 0x20000000, 0);
-    ((_List_node<online_Event*>*)mpHead)->_M_next = head;
-    ((_List_node<online_Event*>*)mpHead)->_M_prev = head;
+    tEventListNode*& head = mpHead;
+    head = (tEventListNode*)cMemMan_alloc(0xC, str_StlBlock_b, 0x20000000, 0);
+    mpHead->_M_next = head;
+    mpHead->_M_prev = head;
 }
 
 /**
@@ -296,7 +320,7 @@ LobbyMan::~LobbyMan()
 }
 #endif
 
-extern "C" void* LobbyApi_printMessage(int);
+extern "C" void* LobbyApi_printMessage(LobbyApiRefT* api);
 
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_onincomingmsg__FPv);
@@ -313,7 +337,7 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_onincomingmsg__FPv);
  */
 void* LobbyMan::onincomingmsg()
 {
-    return LobbyApi_printMessage((int)mpLobbyApi);
+    return LobbyApi_printMessage(mpLobbyApi);
 }
 #endif
 
@@ -327,31 +351,6 @@ extern char str_NetEvent[];
 extern char str_StlBlock_b[];
 extern "C" int* lobbyman_getGameConnMan();
 extern "C" void cGameConnMan_shutdown(cGameConnMan* p, int arg);
-
-struct sMsgListNodeK2 {
-    sMsgListNodeK2* next;
-    sMsgListNodeK2* prev;
-    void* data;
-};
-
-struct sMsgListIterK2 {
-    sMsgListNodeK2* node;
-    sMsgListIterK2(sMsgListNodeK2* x) : node(x) {}
-    sMsgListIterK2(const sMsgListIterK2& x) : node(x.node) {}
-};
-
-static inline sMsgListIterK2 sMsgListK2_insert(sMsgListIterK2 pos, void* const& x)
-{
-    sMsgListNodeK2* tmp = (sMsgListNodeK2*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
 
 /**
  * Handles a lobby connection message: on a 'disc' (disconnect) message it marks the lobby disconnected.
@@ -367,8 +366,8 @@ void LobbyMan::onconnectionmsg(int* msg)
 {
     if (msg[1] == kLobbyMsg_disc) {
         online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(kNetEvent_ConnectionMsg);
-        void* mp = event;
-        sMsgListK2_insert((sMsgListNodeK2*)mEventList.mpHead, mp);
+        online_Event* mp = event;
+        EventList_insert(mEventList.mpHead, mp);
         mDisconnected = 1;
         if (*lobbyman_getGameConnMan() != 0)
             ((cGameConnMan*)lobbyman_getGameConnMan())->shutdown(2);
@@ -385,31 +384,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
 
-struct sMsgListNodeK2b {
-    sMsgListNodeK2b* next;
-    sMsgListNodeK2b* prev;
-    void* data;
-};
-
-struct sMsgListIterK2b {
-    sMsgListNodeK2b* node;
-    sMsgListIterK2b(sMsgListNodeK2b* x) : node(x) {}
-    sMsgListIterK2b(const sMsgListIterK2b& x) : node(x.node) {}
-};
-
-static inline sMsgListIterK2b sMsgListK2b_insert(sMsgListIterK2b pos, void* const& x)
-{
-    sMsgListNodeK2b* tmp = (sMsgListNodeK2b*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
 /**
  * Posts a "user list updated" event (type 0xE0) on mEventList.
  *
@@ -419,8 +393,8 @@ static inline sMsgListIterK2b sMsgListK2b_insert(sMsgListIterK2b pos, void* cons
 void LobbyMan::onuserlistupdate()
 {
     online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(0xE0);
-    void* mp = event;
-    sMsgListK2b_insert((sMsgListNodeK2b*)mEventList.mpHead, mp);
+    online_Event* mp = event;
+    EventList_insert(mEventList.mpHead, mp);
 }
 #endif
 
@@ -433,31 +407,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
 
-struct sMsgListNodeK2c {
-    sMsgListNodeK2c* next;
-    sMsgListNodeK2c* prev;
-    void* data;
-};
-
-struct sMsgListIterK2c {
-    sMsgListNodeK2c* node;
-    sMsgListIterK2c(sMsgListNodeK2c* x) : node(x) {}
-    sMsgListIterK2c(const sMsgListIterK2c& x) : node(x.node) {}
-};
-
-static inline sMsgListIterK2c sMsgListK2c_insert(sMsgListIterK2c pos, void* const& x)
-{
-    sMsgListNodeK2c* tmp = (sMsgListNodeK2c*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
 /**
  * Posts a "rank list updated" event (type 225) on mEventList.
  *
@@ -469,8 +418,8 @@ static inline sMsgListIterK2c sMsgListK2c_insert(sMsgListIterK2c pos, void* cons
 void LobbyMan::onranklistupdate(int message)
 {
     online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(225);
-    void* mp = event;
-    sMsgListK2c_insert((sMsgListNodeK2c*)mEventList.mpHead, mp);
+    online_Event* mp = event;
+    EventList_insert(mEventList.mpHead, mp);
 }
 #endif
 
@@ -485,7 +434,7 @@ extern "C" void cDirtysock_tag_TagFieldGetUnk4(const char* tag, char* dst, int s
 extern "C" int sscanf(const char* str, const char* fmt, ...);
 extern "C" int strcmp(void*, void*);
 extern "C" char* cCommSystem_getSignature(void* comm);
-extern "C" void* strcasecmp(void*, void*);
+extern "C" int strcasecmp(void*, void*);
 extern "C" void BuddyMan_createInstance(void);
 extern "C" int BuddyMan_isLoggedIn(void* p);
 extern "C" void BuddyMan_reconnect(BuddyMan* p);
@@ -512,39 +461,14 @@ extern char str_abortChal[];
 extern char str_ignore[];
 extern char str_badversion[];
 extern char str_broadcast[];
-extern void* D_004807E8[];
-extern void* D_004A2F50[];
-extern void* str_abortChal_b[];
+extern char D_004807E8[];
+extern char D_004A2F50[];
+extern char str_abortChal_b[];
 
-struct sMsgListNode9B10 {
-    sMsgListNode9B10* next;
-    sMsgListNode9B10* prev;
-    void* data;
-};
-
-struct sMsgListIter9B10 {
-    sMsgListNode9B10* node;
-    sMsgListIter9B10(sMsgListNode9B10* x) : node(x) {}
-    sMsgListIter9B10(const sMsgListIter9B10& x) : node(x.node) {}
-};
-
-static inline sMsgListIter9B10 sMsgList9B10_insert(sMsgListIter9B10 pos, void* const& x)
+static inline void post_9B10(LobbyMan* self, online_Event* msg)
 {
-    sMsgListNode9B10* tmp = (sMsgListNode9B10*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
-static inline void post_9B10(char* self, void* msg)
-{
-    void* mp = msg;
-    sMsgList9B10_insert(*(sMsgListNode9B10**)(self + 0xF0), mp);
+    online_Event* mp = msg;
+    EventList_insert(self->mEventList.mpHead, mp);
 }
 
 static inline void* Mgr_9B10()
@@ -604,9 +528,9 @@ void LobbyMan::onchatmsg(LobbyApiMsgT* msg)
         sscanf(text, str_pct_s_pct_d_pct_d_pct_d_pct_d_pct_d_pct, cmd, &locationId, &gameMode, &gameEvent, &ranked, &multipliers, &powerUps, &numberAI, &pointIcons, sig, &i, &j, &k, &rank);
         if (strcmp(cmd, str_challenge) == 0) {
             if (strcmp(sig, cCommSystem_getSignature(cCommSystem_mCommSystem)) != 0) {
-                this->sendPrivateMessage((int)name, D_004807E8);
-            } else if (((BuddyMan*)Mgr_9B10())->isBlockedByName((int)name) != 0) {
-                this->sendPrivateMessage((int)name, D_004A2F50);
+                this->sendPrivateMessage(name, D_004807E8);
+            } else if (((BuddyMan*)Mgr_9B10())->isBlockedByName(name) != 0) {
+                this->sendPrivateMessage(name, D_004A2F50);
             } else if (*(int*)this == 22 && strcmp(mOpponent.Str, name) == 0) {
                 this->cancelChallenge(1, 1);
             } else {
@@ -620,14 +544,14 @@ void LobbyMan::onchatmsg(LobbyApiMsgT* msg)
             } else if (*(int*)this == 23) {
                 this->sendGuestChallenge(name);
             } else {
-                this->sendPrivateMessage((int)name, str_abortChal_b);
+                this->sendPrivateMessage(name, str_abortChal_b);
             }
         } else if (strcmp(cmd, str_decline) == 0) {
             if (*(int*)this == 22)
                 *(int*)this = 1;
             {
                 online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(237);
-                post_9B10(((char*)this), event);
+                post_9B10(this, event);
             }
         } else if (strcmp(cmd, str_abortChal) == 0) {
             if (((BuddyMan*)Mgr_9B10())->hasChallengeFrom(name) != 0)
@@ -650,27 +574,27 @@ void LobbyMan::onchatmsg(LobbyApiMsgT* msg)
             if (send)
                 {
                 online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(238);
-                post_9B10(((char*)this), event);
+                post_9B10(this, event);
             }
         } else if (strcmp(cmd, str_ignore) == 0) {
             if (*(int*)this == 22)
                 *(int*)this = 1;
             {
                 online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(0xF0);
-                post_9B10(((char*)this), event);
+                post_9B10(this, event);
             }
         } else if (strcmp(cmd, str_badversion) == 0) {
             if (*(int*)this == 22)
                 *(int*)this = 1;
             {
                 online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(242);
-                post_9B10(((char*)this), event);
+                post_9B10(this, event);
             }
         }
         break;
     }
     case 'chat': // 'chat'
-        if (((BuddyMan*)Mgr_9B10())->isBlockedByName((int)name) == 0)
+        if (((BuddyMan*)Mgr_9B10())->isBlockedByName(name) == 0)
             this->postChatEvent(name, text);
         break;
     case 'cast': { // 'cast'
@@ -722,35 +646,10 @@ extern int cBENewRaceInterface_bIsBamLocation;
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
 
-struct sMsgListNodeA1D0 {
-    sMsgListNodeA1D0* next;
-    sMsgListNodeA1D0* prev;
-    void* data;
-};
-
-struct sMsgListIterA1D0 {
-    sMsgListNodeA1D0* node;
-    sMsgListIterA1D0(sMsgListNodeA1D0* x) : node(x) {}
-    sMsgListIterA1D0(const sMsgListIterA1D0& x) : node(x.node) {}
-};
-
-static inline sMsgListIterA1D0 sMsgListA1D0_insert(sMsgListIterA1D0 pos, void* const& x)
+static inline void post_A1D0(LobbyMan* self, online_Event* msg)
 {
-    sMsgListNodeA1D0* tmp = (sMsgListNodeA1D0*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
-static inline void post_A1D0(char* self, void* msg)
-{
-    void* mp = msg;
-    sMsgListA1D0_insert(*(sMsgListNodeA1D0**)(self + 0xF0), mp);
+    online_Event* mp = msg;
+    EventList_insert(self->mEventList.mpHead, mp);
 }
 
 
@@ -851,7 +750,7 @@ void LobbyMan::onplaymsg(LobbyApiMsgT* msg)
         if (cBENetworkInterface_networkOpt.bIsRankedGame != 0)
         {
             tBERuleOptionDB* cfg = &cBERules_mRules;
-            *(int*)&cfg->MyRules |= 0x1C0;
+            cfg->MyRules.Flags |= 0x1C0;
             cBENewRaceInterface_setNumberAI(ri, 0);
             // slot 1: submit
             sVEntryA1D0* vt = (sVEntryA1D0*)VPTR_OF(cBEInterface, ri);
@@ -861,7 +760,7 @@ void LobbyMan::onplaymsg(LobbyApiMsgT* msg)
     int type = 239;
     lobbyman_startRaceConnection(lobbyman_getGameConnMan(), mMatchType, 0);
     online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
-    post_A1D0(((char*)this), event);
+    post_A1D0(this, event);
 }
 #endif
 
@@ -952,16 +851,6 @@ extern "C" void LobbyMan_LobbyFunctor_onroomlistupdate_invoke(void* self, void* 
 extern "C" void LobbyMan_LobbyFunctor_onuserlistupdate_invoke(void* self, void* a1, int a2);
 extern "C" void LobbyMan_LobbyFunctor_onranklistupdate_invoke(void* self, void* a1, int a2);
 
-struct sDsSessK2 {
-    char pad_0x00[0x54];
-    void* mgr;                   // 0x54
-    char pad_0x58[4];
-    void* chan[3];               // 0x5C
-    char pad_0x68[0x104 - 0x68];
-    unsigned int slotA[29];      // 0x104
-    unsigned int slotB[29];      // 0x178
-};
-
 /**
  * Opens the lobby's room, user and rank lists and resets the rank-request slots.
  *
@@ -970,17 +859,17 @@ struct sDsSessK2 {
  * through LobbyApi_openList() on the LobbyApi; then sets all 29 mRankCount and mRankRequest entries to -1. LobbyMan_createLobbyApi()
  * calls it right after creating the LobbyApi.
  */
-extern "C" void LobbyMan_openLists(sDsSessK2* self)
+void LobbyMan::openLists()
 {
     int i;
-    self->chan[0] = LobbyApi_openList(self->mgr, 0, (void*)LobbyMan_LobbyFunctor_onroomlistupdate_invoke, self);
-    SortList_setSort(self->chan[0], 0, 0, (void*)lobbyman_compareRoomNames);
-    self->chan[1] = LobbyApi_openList(self->mgr, 1, (void*)LobbyMan_LobbyFunctor_onuserlistupdate_invoke, self);
-    SortList_setSort(self->chan[1], 0, 0, (void*)lobbyman_compareUserNames);
-    self->chan[2] = LobbyApi_openList(self->mgr, 2, (void*)LobbyMan_LobbyFunctor_onranklistupdate_invoke, self);
+    mpRoomList = LobbyApi_openList(mpLobbyApi, 0, (void*)LobbyMan_LobbyFunctor_onroomlistupdate_invoke, this);
+    SortList_setSort(mpRoomList, 0, 0, (void*)lobbyman_compareRoomNames);
+    mpUserList = LobbyApi_openList(mpLobbyApi, 1, (void*)LobbyMan_LobbyFunctor_onuserlistupdate_invoke, this);
+    SortList_setSort(mpUserList, 0, 0, (void*)lobbyman_compareUserNames);
+    mpRankList = LobbyApi_openList(mpLobbyApi, 2, (void*)LobbyMan_LobbyFunctor_onranklistupdate_invoke, this);
     for (i = 0; i < 29; i++) {
-        self->slotA[i] = 0xFFFFFFFF;
-        self->slotB[i] = 0xFFFFFFFF;
+        mRankCount[i] = 0xFFFFFFFF;
+        mRankRequest[i] = 0xFFFFFFFF;
     }
 }
 #endif
@@ -1010,11 +899,6 @@ void LobbyMan::releaseRankSnapshots()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_closeLists);
 #ifdef SKIP_ASM
-struct sTagsUnkCallbackObj {
-    char pad[0xC];
-    void (*fn)(sTagsUnkCallbackObj* self);
-};
-
 /**
  * Closes the lobby's lists, rank snapshots and pending host lookup.
  *
@@ -1036,9 +920,9 @@ void LobbyMan::closeLists()
         mpRankList = 0;
     }
     releaseRankSnapshots();
-    sTagsUnkCallbackObj* obj = (sTagsUnkCallbackObj*)mpHostLookup;
-    if (obj != 0) {
-        obj->fn(obj);
+    HostentT* lookup = mpHostLookup;
+    if (lookup != 0) {
+        lookup->Free(lookup);
         mpHostLookup = 0;
     }
 }
@@ -1093,7 +977,7 @@ void LobbyMan::createLobbyApi()
     LobbyApi_setEventRoutine(mpLobbyApi, 1, (void*)LobbyMan_LobbyFunctor_onchatmsg_invoke, ((char*)this));
     LobbyApi_setEventRoutine(mpLobbyApi, 3, (void*)LobbyMan_LobbyFunctor_onconnectionmsg_invoke, ((char*)this));
     LobbyApi_setEventRoutine(mpLobbyApi, 4, (void*)LobbyMan_LobbyFunctor_onplaymsg_invoke, ((char*)this));
-    LobbyMan_openLists((sDsSessK2*)this);
+    openLists();
 }
 #endif
 
@@ -1151,35 +1035,10 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_postChatEvent);
 extern char str_ChatEvent[];
 extern char str_StlBlock_b[];
 
-struct sMsgListNodeAB40 {
-    sMsgListNodeAB40* next;
-    sMsgListNodeAB40* prev;
-    void* data;
-};
-
-struct sMsgListIterAB40 {
-    sMsgListNodeAB40* node;
-    sMsgListIterAB40(sMsgListNodeAB40* x) : node(x) {}
-    sMsgListIterAB40(const sMsgListIterAB40& x) : node(x.node) {}
-};
-
-static inline sMsgListIterAB40 sMsgListAB40_insert(sMsgListIterAB40 pos, void* const& x)
-{
-    sMsgListNodeAB40* tmp = (sMsgListNodeAB40*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
 // list::push_back: links x in before the head node (the inline's iterator temporaries get their own stack slots).
-static inline void sMsgListAB40_pushBack(tLobbyEventList* list, void* const& x)
+static inline void sMsgListAB40_pushBack(tLobbyEventList* list, online_Event* const& x)
 {
-    sMsgListAB40_insert((sMsgListNodeAB40*)list->mpHead, x);
+    EventList_insert(list->mpHead, x);
 }
 
 /**
@@ -1194,7 +1053,7 @@ static inline void sMsgListAB40_pushBack(tLobbyEventList* list, void* const& x)
  */
 void LobbyMan::postChatEvent(const char* sender, const char* text)
 {
-    void* mp = new (str_ChatEvent, 0x20000000, 0) online_ChatEvent(cBXString(sender), cBXString(text));
+    online_Event* mp = new (str_ChatEvent, 0x20000000, 0) online_ChatEvent(cBXString(sender), cBXString(text));
     sMsgListAB40_pushBack(&mEventList, mp);
 }
 #endif
@@ -1235,55 +1094,10 @@ extern "C" void BuddyMan_update(BuddyMan* p);
 extern "C" void dispatchLobbyEvent(void* self, void* msg);
 void operator_delete(int*);
 
-struct sMsgListNodeAC50 {
-    sMsgListNodeAC50* next;
-    sMsgListNodeAC50* prev;
-    void* data;
-};
-
-struct sMsgListIterAC50 {
-    sMsgListNodeAC50* node;
-    sMsgListIterAC50(sMsgListNodeAC50* x) : node(x) {}
-    sMsgListIterAC50(const sMsgListIterAC50& x) : node(x.node) {}
-};
-
-static inline sMsgListIterAC50 sMsgListAC50_insert(sMsgListIterAC50 pos, void* const& x)
+static inline void post_AC50(LobbyMan* self, online_Event* msg)
 {
-    sMsgListNodeAC50* tmp = (sMsgListNodeAC50*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
-struct sMsgListAC50 {
-    int pad;
-    sMsgListNodeAC50* node;
-    sMsgListIterAC50 begin() { return node->next; }
-    sMsgListIterAC50 end() { return node; }
-    sMsgListIterAC50 erase(sMsgListIterAC50 pos)
-    {
-        sMsgListNodeAC50* next = pos.node->next;
-        sMsgListNodeAC50* prev = pos.node->prev;
-        prev->next = next;
-        next->prev = prev;
-        operator_delete((int*)pos.node);
-        return next;
-    }
-    sMsgListNodeAC50* first() { return node->next; }
-    void* front() { return begin().node->data; }
-    void pop_front() { erase(begin()); }
-    bool empty() { return begin().node == end().node; }
-};
-
-static inline void post_AC50(char* self, void* msg)
-{
-    void* mp = msg;
-    sMsgListAC50_insert(*(sMsgListNodeAC50**)(self + 0xF0), mp);
+    online_Event* mp = msg;
+    EventList_insert(self->mEventList.mpHead, mp);
 }
 
 static inline void* Mgr_AC50()
@@ -1302,25 +1116,17 @@ static inline int isNeg_AC50(float t)
     return t < 0.0f;
 }
 
-static inline int expired_AC50(char* self)
+static inline int expired_AC50(LobbyMan* self)
 {
-    return isNeg_AC50(*(float*)(self + 0xE0));
+    return isNeg_AC50(self->mTimeout);
 }
 
-struct sDsCallbackAC50 {
-    char pad[0x4];
-    int value;
-    int (*poll)(sDsCallbackAC50* self);
-    void (*close)(sDsCallbackAC50* self);
-};
-
-
-static inline void closeConn_AC50(char* self)
+static inline void closeConn_AC50(LobbyMan* self)
 {
-    sDsCallbackAC50* obj = *(sDsCallbackAC50**)(self + 0x58);
-    if (obj != 0) {
-        obj->close(obj);
-        *(void**)(self + 0x58) = 0;
+    HostentT* lookup = self->mpHostLookup;
+    if (lookup != 0) {
+        lookup->Free(lookup);
+        self->mpHostLookup = 0;
     }
 }
 
@@ -1362,15 +1168,15 @@ void LobbyMan::update()
             mDisconnected = 0;
             disconnect();
             online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(277);
-            post_AC50(((char*)this), event);
+            post_AC50(this, event);
         } else {
-            int state = *(int*)this;
+            int state = mState;
             if (state == 2) {
-                sDsCallbackAC50* obj = (sDsCallbackAC50*)mpHostLookup;
-                int lookupStatus = obj->poll(obj);
+                HostentT* lookup = mpHostLookup;
+                int lookupStatus = lookup->Done(lookup);
                 if (lookupStatus > 0) {
                     LobbyMan* sess = this;
-                    int serverAddr = ((sDsCallbackAC50*)sess->mpHostLookup)->value;
+                    int serverAddr = sess->mpHostLookup->addr;
                     sess->mServerAddr = serverAddr;
                     LobbyMan_cachedServerAddr = serverAddr;
                     sess->mState = 3;
@@ -1380,10 +1186,10 @@ void LobbyMan::update()
                 } else if (lookupStatus < 0) {
                     disconnect();
                     online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent('dnsf');
-                    post_AC50(((char*)this), event);
+                    post_AC50(this, event);
                 }
                 if (lookupStatus != 0)
-                    closeConn_AC50(((char*)this));
+                    closeConn_AC50(this);
             } else if (state == 3) {
                 if (ev == 0x400) {
                     char* downReason = LobbyApi_getText(mpLobbyApi, 'down');
@@ -1392,24 +1198,24 @@ void LobbyMan::update()
                     event[2] = 'down';
                     *(void***)((char*)event + 0x4) = online_ServerDownEvent_vtbl;
                     cBXString_cBXString2((char*)event + 0xC, downReason);
-                    post_AC50(((char*)this), event);
+                    post_AC50(this, (online_Event*)event);
                     disconnect();
-                } else if (expired_AC50(((char*)this))) {
+                } else if (expired_AC50(this)) {
                     disconnect();
                     online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent('time');
-                    post_AC50(((char*)this), event);
-                    closeConn_AC50(((char*)this));
+                    post_AC50(this, event);
+                    closeConn_AC50(this);
                 }
             } else if (state == 26) {
                 if (BuddyMan_mBuddyMan->miError != 0) {
                     BuddyMan_mBuddyMan->disconnect();
                     online_BuddyErrorEvent* event =
                         new (str_NetEvent, 0x20000000, 0) online_BuddyErrorEvent(BuddyMan_mBuddyMan->miError);
-                    post_AC50(((char*)this), event);
+                    post_AC50(this, event);
                 } else if (BuddyMan_isLoggedIn(BuddyMan_mBuddyMan) != 0) {
                     *(int*)this = 1;
                     online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(218);
-                    post_AC50(((char*)this), event);
+                    post_AC50(this, event);
                 }
             } else if (state == 22) {
             } else if (state == 23) {
@@ -1421,7 +1227,7 @@ void LobbyMan::update()
                         ((BuddyMan*)Mgr_AC50())->declineChallenge(mOpponent.Str);
                     int type = 274;
                     online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
-                    post_AC50(((char*)this), event);
+                    post_AC50(this, event);
                     *(int*)this = 1;
                 }
             } else if (state == 0x18) {
@@ -1431,24 +1237,24 @@ void LobbyMan::update()
                 if (isNeg_AC50(timeout)) {
                     int type = 274;
                     online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
-                    post_AC50(((char*)this), event);
+                    post_AC50(this, event);
                     cancelChallenge(0, 1);
                 }
             } else if (state == 20) {
-                if (expired_AC50(((char*)this))) {
+                if (expired_AC50(this)) {
                     online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(230);
-                    post_AC50(((char*)this), event);
+                    post_AC50(this, event);
                     cancelQuickMatch();
                 }
             } else if (state != 25) {
                 int notIdle = state != 1;
                 int active = notIdle || mFindingPlayer != 0;
-                if (active && expired_AC50(((char*)this))) {
+                if (active && expired_AC50(this)) {
                     disconnect();
                     online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent('time');
-                    post_AC50(((char*)this), event);
+                    post_AC50(this, event);
                     mFindingPlayer = 0;
-                    closeConn_AC50(((char*)this));
+                    closeConn_AC50(this);
                 }
             }
         }
@@ -1468,9 +1274,9 @@ void LobbyMan::update()
         mCountdown -= app->TimerPeriod;
     }
     BuddyMan_mBuddyMan->update();
-    while (((sMsgListAC50*)(&mEventList))->first() != (sMsgListNodeAC50*)mEventList.mpHead) {
-        online_Event* msg = (online_Event*)((sMsgListAC50*)(&mEventList))->front();
-        ((sMsgListAC50*)(&mEventList))->pop_front();
+    while (mEventList.first() != mEventList.mpHead) {
+        online_Event* msg = mEventList.front();
+        mEventList.pop_front();
         dispatchLobbyEvent(((char*)this), msg);
         delete msg;
     }
@@ -1554,33 +1360,8 @@ extern char str_StlBlock_b[];
 extern int LobbyMan_cachedServerAddr;
 extern "C" void LobbyMan_createLobbyApi(LobbyMan* self);
 extern "C" void LobbyApi_connect(void* p, int a, int timeout, void* cb, void* user);
-extern "C" int SocketLookup(void* p, int a);
+extern "C" HostentT* SocketLookup(const char* text, int timeout);
 extern "C" void LobbyMan_LobbyFunctor_onlobbyconnect_invoke(void* self, void* a1, int a2);
-
-struct sMsgListNodeB6D8 {
-    sMsgListNodeB6D8* next;
-    sMsgListNodeB6D8* prev;
-    void* data;
-};
-
-struct sMsgListIterB6D8 {
-    sMsgListNodeB6D8* node;
-    sMsgListIterB6D8(sMsgListNodeB6D8* x) : node(x) {}
-    sMsgListIterB6D8(const sMsgListIterB6D8& x) : node(x.node) {}
-};
-
-static inline sMsgListIterB6D8 sMsgListB6D8_insert(sMsgListIterB6D8 pos, void* const& x)
-{
-    sMsgListNodeB6D8* tmp = (sMsgListNodeB6D8*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
 
 /**
  * Starts connecting the lobby manager to the lobby server.
@@ -1599,19 +1380,19 @@ void LobbyMan::connect(int conn)
     mbUseCachedAddr = conn;
     if (conn != 0) {
         int serverAddr = LobbyMan_cachedServerAddr;
-        *(int*)this = 3;
+        mState = 3;
         mTimeout = 30.0f;
         mServerAddr = serverAddr;
         // PORT: function pointer passed as a callback argument.
         LobbyApi_connect(mpLobbyApi, serverAddr, 11000, (void*)LobbyMan_LobbyFunctor_onlobbyconnect_invoke, ((char*)this));
     } else {
-        *(int*)this = 2;
-        mpHostLookup = (void*)SocketLookup(mServerName.Str, 0);
+        mState = 2;
+        mpHostLookup = SocketLookup(mServerName.Str, 0);
     }
     int type = 200;
     online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
-    void* mp = event;
-    sMsgListB6D8_insert((sMsgListNodeB6D8*)mEventList.mpHead, mp);
+    online_Event* mp = event;
+    EventList_insert(mEventList.mpHead, mp);
 }
 #endif
 
@@ -1648,35 +1429,10 @@ extern char str_NetEvent[];
 extern char str_StlBlock_b[];
 extern char str_ROOMS_1_USERS_1_RANKS_0_MESGS_1_GAMES_1[];
 
-struct sMsgListNodeB848 {
-    sMsgListNodeB848* next;
-    sMsgListNodeB848* prev;
-    void* data;
-};
-
-struct sMsgListIterB848 {
-    sMsgListNodeB848* node;
-    sMsgListIterB848(sMsgListNodeB848* x) : node(x) {}
-    sMsgListIterB848(const sMsgListIterB848& x) : node(x.node) {}
-};
-
-static inline sMsgListIterB848 sMsgListB848_insert(sMsgListIterB848 pos, void* const& x)
+static inline void post_B848(LobbyMan* self, online_Event* msg)
 {
-    sMsgListNodeB848* tmp = (sMsgListNodeB848*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
-static inline void post_B848(char* self, void* msg)
-{
-    void* mp = msg;
-    sMsgListB848_insert(*(sMsgListNodeB848**)(self + 0xF0), mp);
+    online_Event* mp = msg;
+    EventList_insert(self->mEventList.mpHead, mp);
 }
 
 /**
@@ -1695,10 +1451,10 @@ void LobbyMan::onlobbyconnect(LobbyApiMsgT* msg)
     if (msg->mStatus == 0) {
         LobbyApi_sendCommand(mpLobbyApi, 'sele', str_ROOMS_1_USERS_1_RANKS_0_MESGS_1_GAMES_1, 0, 0);
         online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(201);
-        post_B848(((char*)this), event);
+        post_B848(this, event);
     } else {
         online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(msg->mStatus);
-        post_B848(((char*)this), event);
+        post_B848(this, event);
         mDisconnected = 1;
     }
 }
@@ -1728,31 +1484,6 @@ extern "C" void LobbyMan_LobbyFunctor_onaccountcreated_invoke(void* self, void* 
 extern "C" int cDirtysock_tag_TagFieldSetNumber(char* buf, int size, const char* key, int value);
 extern "C" const char* lobbyman_getLanguageCode();
 
-struct sMsgListNodeB9C8 {
-    sMsgListNodeB9C8* next;
-    sMsgListNodeB9C8* prev;
-    void* data;
-};
-
-struct sMsgListIterB9C8 {
-    sMsgListNodeB9C8* node;
-    sMsgListIterB9C8(sMsgListNodeB9C8* x) : node(x) {}
-    sMsgListIterB9C8(const sMsgListIterB9C8& x) : node(x.node) {}
-};
-
-static inline sMsgListIterB9C8 sMsgListB9C8_insert(sMsgListIterB9C8 pos, void* const& x)
-{
-    sMsgListNodeB9C8* tmp = (sMsgListNodeB9C8*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
 /**
  * Sends a create-account ('acct') request built from an account form.
  *
@@ -1779,8 +1510,7 @@ void LobbyMan::createAccount(tLobbyAccount* msg)
     cDirtysock_tag_TagFieldSetString(buf, 0x200, str_SPAM, yn);
     cDirtysock_tag_TagFieldSetString(buf, 0x200, str_MAIL, msg->mMail.Str);
     const char* email = msg->mParentMail.Str;
-    // PORT: string length read from the header before the characters.
-    if (*(int*)((int)email - 8) != 0)
+    if (msg->mParentMail.getData()->DataLength != 0)
         cDirtysock_tag_TagFieldSetString(buf, 0x200, str_PMAIL, email);
     int type = 202;
     cDirtysock_tag_TagFieldSetString(buf, 0x200, str_GEND, mf);
@@ -1792,8 +1522,8 @@ void LobbyMan::createAccount(tLobbyAccount* msg)
     // PORT: function pointer passed through LobbyMan_sendRequest's int parameter.
     sendRequest(4, 'acct', buf, (int)LobbyMan_LobbyFunctor_onaccountcreated_invoke, 20.0f);
     online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
-    void* mp = event;
-    sMsgListB9C8_insert((sMsgListNodeB9C8*)mEventList.mpHead, mp);
+    online_Event* mp = event;
+    EventList_insert(mEventList.mpHead, mp);
 }
 #endif
 
@@ -1853,35 +1583,10 @@ extern "C" int cDirtysock_tag_TagFieldGetNumber(const char* tag, int defval);
 struct sDsNameListK2;
 extern "C" void LobbyMan_readNameOptions(LobbyMan* self, LobbyApiMsgT* msg);
 
-struct sMsgListNodeBD30 {
-    sMsgListNodeBD30* next;
-    sMsgListNodeBD30* prev;
-    void* data;
-};
-
-struct sMsgListIterBD30 {
-    sMsgListNodeBD30* node;
-    sMsgListIterBD30(sMsgListNodeBD30* x) : node(x) {}
-    sMsgListIterBD30(const sMsgListIterBD30& x) : node(x.node) {}
-};
-
-static inline sMsgListIterBD30 sMsgListBD30_insert(sMsgListIterBD30 pos, void* const& x)
+static inline void post_BD30(LobbyMan* self, online_Event* msg)
 {
-    sMsgListNodeBD30* tmp = (sMsgListNodeBD30*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
-static inline void post_BD30(char* self, void* msg)
-{
-    void* mp = msg;
-    sMsgListBD30_insert(*(sMsgListNodeBD30**)(self + 0xF0), mp);
+    online_Event* mp = msg;
+    EventList_insert(self->mEventList.mpHead, mp);
 }
 
 /**
@@ -1901,16 +1606,16 @@ void LobbyMan::onaccountcreated(LobbyApiMsgT* msg)
     int err = msg->mStatus;
     if (err == 0) {
         online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(203);
-        post_BD30(((char*)this), event);
+        post_BD30(this, event);
     } else if (err == kLobbyErr_tooy) {
         int n = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_AGE), 0);
         online_AcctTooYoungEvent* event = new (str_NetEvent, 0x20000000, 0) online_AcctTooYoungEvent(n);
-        post_BD30(((char*)this), event);
+        post_BD30(this, event);
     } else {
         if (err == kLobbyErr_dupl)
             this->readNameOptions(msg);
         online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(msg->mStatus);
-        post_BD30(((char*)this), event);
+        post_BD30(this, event);
     }
 }
 #endif
@@ -1928,31 +1633,6 @@ extern char str_SPAM[];
 extern char str_MAIL[];
 extern char str_CHNG[];
 extern "C" void LobbyMan_LobbyFunctor_onaccountedited_invoke(void* self, void* a1, int a2);
-
-struct sMsgListNodeBF18 {
-    sMsgListNodeBF18* next;
-    sMsgListNodeBF18* prev;
-    void* data;
-};
-
-struct sMsgListIterBF18 {
-    sMsgListNodeBF18* node;
-    sMsgListIterBF18(sMsgListNodeBF18* x) : node(x) {}
-    sMsgListIterBF18(const sMsgListIterBF18& x) : node(x.node) {}
-};
-
-static inline sMsgListIterBF18 sMsgListBF18_insert(sMsgListIterBF18 pos, void* const& x)
-{
-    sMsgListNodeBF18* tmp = (sMsgListNodeBF18*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
 
 /**
  * Sends an edit-account ('edit') request with the fields an account form marks as changed.
@@ -1984,8 +1664,8 @@ void LobbyMan::editAccount(tLobbyAccount* msg)
     sendRequest(5, 'edit', buf, (int)LobbyMan_LobbyFunctor_onaccountedited_invoke, 20.0f);
     int type = 205;
     online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
-    void* mp = event;
-    sMsgListBF18_insert((sMsgListNodeBF18*)mEventList.mpHead, mp);
+    online_Event* mp = event;
+    EventList_insert(mEventList.mpHead, mp);
 }
 #endif
 
@@ -1995,35 +1675,10 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_onaccountedited);
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
 
-struct sMsgListNodeC0C0 {
-    sMsgListNodeC0C0* next;
-    sMsgListNodeC0C0* prev;
-    void* data;
-};
-
-struct sMsgListIterC0C0 {
-    sMsgListNodeC0C0* node;
-    sMsgListIterC0C0(sMsgListNodeC0C0* x) : node(x) {}
-    sMsgListIterC0C0(const sMsgListIterC0C0& x) : node(x.node) {}
-};
-
-static inline sMsgListIterC0C0 sMsgListC0C0_insert(sMsgListIterC0C0 pos, void* const& x)
+static inline void post_C0C0(LobbyMan* self, online_Event* msg)
 {
-    sMsgListNodeC0C0* tmp = (sMsgListNodeC0C0*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
-static inline void post_C0C0(char* self, void* msg)
-{
-    void* mp = msg;
-    sMsgListC0C0_insert(*(sMsgListNodeC0C0**)(self + 0xF0), mp);
+    online_Event* mp = msg;
+    EventList_insert(self->mEventList.mpHead, mp);
 }
 
 /**
@@ -2039,10 +1694,10 @@ void LobbyMan::onaccountedited(LobbyApiMsgT* msg)
     mState = 1;
     if (msg->mStatus == 0) {
         online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(206);
-        post_C0C0(((char*)this), event);
+        post_C0C0(this, event);
     } else {
         online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(msg->mStatus);
-        post_C0C0(((char*)this), event);
+        post_C0C0(this, event);
     }
 }
 #endif
@@ -2054,31 +1709,6 @@ extern char str_NetEvent[];
 extern char str_StlBlock_b[];
 extern char str_MAIL[];
 extern "C" void LobbyMan_LobbyFunctor_onlostaccountrequestsent_invoke(void* self, void* a1, int a2);
-
-struct sMsgListNodeC1E0 {
-    sMsgListNodeC1E0* next;
-    sMsgListNodeC1E0* prev;
-    void* data;
-};
-
-struct sMsgListIterC1E0 {
-    sMsgListNodeC1E0* node;
-    sMsgListIterC1E0(sMsgListNodeC1E0* x) : node(x) {}
-    sMsgListIterC1E0(const sMsgListIterC1E0& x) : node(x.node) {}
-};
-
-static inline sMsgListIterC1E0 sMsgListC1E0_insert(sMsgListIterC1E0 pos, void* const& x)
-{
-    sMsgListNodeC1E0* tmp = (sMsgListNodeC1E0*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
 
 /**
  * Sends a lost-account ('lost') request that looks the account up by e-mail address.
@@ -2097,8 +1727,8 @@ void LobbyMan::requestLostAccount(const char* value)
     // PORT: function pointer passed through LobbyMan_sendRequest's int parameter.
     sendRequest(6, 'lost', buf, (int)LobbyMan_LobbyFunctor_onlostaccountrequestsent_invoke, 20.0f);
     online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
-    void* mp = event;
-    sMsgListC1E0_insert((sMsgListNodeC1E0*)mEventList.mpHead, mp);
+    online_Event* mp = event;
+    EventList_insert(mEventList.mpHead, mp);
 }
 #endif
 
@@ -2108,35 +1738,10 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_onlostaccountrequestsent);
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
 
-struct sMsgListNodeC2D8 {
-    sMsgListNodeC2D8* next;
-    sMsgListNodeC2D8* prev;
-    void* data;
-};
-
-struct sMsgListIterC2D8 {
-    sMsgListNodeC2D8* node;
-    sMsgListIterC2D8(sMsgListNodeC2D8* x) : node(x) {}
-    sMsgListIterC2D8(const sMsgListIterC2D8& x) : node(x.node) {}
-};
-
-static inline sMsgListIterC2D8 sMsgListC2D8_insert(sMsgListIterC2D8 pos, void* const& x)
+static inline void post_C2D8(LobbyMan* self, online_Event* msg)
 {
-    sMsgListNodeC2D8* tmp = (sMsgListNodeC2D8*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
-static inline void post_C2D8(char* self, void* msg)
-{
-    void* mp = msg;
-    sMsgListC2D8_insert(*(sMsgListNodeC2D8**)(self + 0xF0), mp);
+    online_Event* mp = msg;
+    EventList_insert(self->mEventList.mpHead, mp);
 }
 
 /**
@@ -2152,10 +1757,10 @@ void LobbyMan::onlostaccountrequestsent(LobbyApiMsgT* msg)
     mState = 1;
     if (msg->mStatus == 0) {
         online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(207);
-        post_C2D8(((char*)this), event);
+        post_C2D8(this, event);
     } else {
         online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(msg->mStatus);
-        post_C2D8(((char*)this), event);
+        post_C2D8(this, event);
     }
 }
 #endif
@@ -2167,31 +1772,6 @@ extern char str_NetEvent[];
 extern char str_StlBlock_b[];
 extern char str_NAME[];
 extern "C" void LobbyMan_LobbyFunctor_onlostpasswordrequestsent_invoke(void* self, void* a1, int a2);
-
-struct sMsgListNodeC3F8 {
-    sMsgListNodeC3F8* next;
-    sMsgListNodeC3F8* prev;
-    void* data;
-};
-
-struct sMsgListIterC3F8 {
-    sMsgListNodeC3F8* node;
-    sMsgListIterC3F8(sMsgListNodeC3F8* x) : node(x) {}
-    sMsgListIterC3F8(const sMsgListIterC3F8& x) : node(x.node) {}
-};
-
-static inline sMsgListIterC3F8 sMsgListC3F8_insert(sMsgListIterC3F8 pos, void* const& x)
-{
-    sMsgListNodeC3F8* tmp = (sMsgListNodeC3F8*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
 
 /**
  * Sends a lost-password ('lost') request for an account name.
@@ -2210,8 +1790,8 @@ void LobbyMan::requestLostPassword(const char* value)
     // PORT: function pointer passed through LobbyMan_sendRequest's int parameter.
     sendRequest(7, 'lost', buf, (int)LobbyMan_LobbyFunctor_onlostpasswordrequestsent_invoke, 20.0f);
     online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
-    void* mp = event;
-    sMsgListC3F8_insert((sMsgListNodeC3F8*)mEventList.mpHead, mp);
+    online_Event* mp = event;
+    EventList_insert(mEventList.mpHead, mp);
 }
 #endif
 
@@ -2221,35 +1801,10 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_onlostpasswordrequestsent);
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
 
-struct sMsgListNodeC4F0 {
-    sMsgListNodeC4F0* next;
-    sMsgListNodeC4F0* prev;
-    void* data;
-};
-
-struct sMsgListIterC4F0 {
-    sMsgListNodeC4F0* node;
-    sMsgListIterC4F0(sMsgListNodeC4F0* x) : node(x) {}
-    sMsgListIterC4F0(const sMsgListIterC4F0& x) : node(x.node) {}
-};
-
-static inline sMsgListIterC4F0 sMsgListC4F0_insert(sMsgListIterC4F0 pos, void* const& x)
+static inline void post_C4F0(LobbyMan* self, online_Event* msg)
 {
-    sMsgListNodeC4F0* tmp = (sMsgListNodeC4F0*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
-static inline void post_C4F0(char* self, void* msg)
-{
-    void* mp = msg;
-    sMsgListC4F0_insert(*(sMsgListNodeC4F0**)(self + 0xF0), mp);
+    online_Event* mp = msg;
+    EventList_insert(self->mEventList.mpHead, mp);
 }
 
 /**
@@ -2265,10 +1820,10 @@ void LobbyMan::onlostpasswordrequestsent(LobbyApiMsgT* msg)
     mState = 1;
     if (msg->mStatus == 0) {
         online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(210);
-        post_C4F0(((char*)this), event);
+        post_C4F0(this, event);
     } else {
         online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(msg->mStatus);
-        post_C4F0(((char*)this), event);
+        post_C4F0(this, event);
     }
 }
 #endif
@@ -2297,6 +1852,7 @@ extern "C" int cDirtysock_tag_TagFieldSetNumber(char* buf, int size, const char*
 extern "C" const char* NetConnMAC();
 void* cVoipMan_getVoiceStatus(void* self);
 
+// The list copy and poster LobbyMan_onauthentication's block below uses (that block stays as it is).
 struct sMsgListNodeC610 {
     sMsgListNodeC610* next;
     sMsgListNodeC610* prev;
@@ -2327,11 +1883,6 @@ static inline void post_C610(char* lst, void* msg)
     void* mp = msg;
     sMsgListC610_insert(*(sMsgListNodeC610**)(lst + 4), mp);
 }
-
-struct sDsSlotC610 {
-    char pad[0x88];
-    int flags;
-};
 
 /**
  * Sends the lobby login ('auth') request with the account name, password and hardware flags.
@@ -2370,7 +1921,7 @@ void LobbyMan::authenticate()
     void* conn = VoipMan;
 
     for (; i < 8; i++) {
-        if (((sDsSlotC610*)Keyboard)[i].flags & 1) {
+        if (Keyboard->mSlots[i].mFlags & 1) {
             flags |= 0x800;
             break;
         }
@@ -2384,7 +1935,9 @@ void LobbyMan::authenticate()
     // PORT: function pointer passed through LobbyMan_sendRequest's int parameter.
     sendRequest(8, 'auth', buf, (int)LobbyMan_LobbyFunctor_onauthentication_invoke, 20.0f);
     online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
-    post_C610((char*)&mEventList, event);
+    tLobbyEventList* list = &mEventList;
+    online_Event* mp = event;
+    EventList_insert(list->mpHead, mp);
 }
 #endif
 
@@ -2546,7 +2099,7 @@ extern "C" void LobbyMan_onauthentication(LobbyMan* self, LobbyApiMsgT* msg)
 }
 #endif
 
-extern "C" void* LobbyMan_selectPersona(void*, int);
+extern "C" void* LobbyMan_selectPersona(LobbyMan* self, const char* name);
 
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_selectPersonaAt__FPvi);
@@ -2559,7 +2112,7 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_selectPersonaAt__FPvi);
  */
 void* LobbyMan::selectPersonaAt(int personaIndex)
 {
-    return LobbyMan_selectPersona(this, *(int*)((char*)((char*)this + personaIndex * 4) + 0x70));
+    return LobbyMan_selectPersona(this, (mPersonas + personaIndex)->Str);
 }
 #endif
 
@@ -2581,31 +2134,6 @@ extern "C" const char* NetConnMAC();
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
 extern "C" void LobbyMan_sendRequest(LobbyMan* self, int a1, int tag, void* cb, int a4, float f);
 extern "C" void LobbyMan_LobbyFunctor_onpersonaselected_invoke(void* self, void* a1, int a2);
-
-struct sMsgListNodeCD50 {
-    sMsgListNodeCD50* next;
-    sMsgListNodeCD50* prev;
-    void* data;
-};
-
-struct sMsgListIterCD50 {
-    sMsgListNodeCD50* node;
-    sMsgListIterCD50(sMsgListNodeCD50* x) : node(x) {}
-    sMsgListIterCD50(const sMsgListIterCD50& x) : node(x.node) {}
-};
-
-static inline sMsgListIterCD50 sMsgListCD50_insert(sMsgListIterCD50 pos, void* const& x)
-{
-    sMsgListNodeCD50* tmp = (sMsgListNodeCD50*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
 
 // PORT: the unit declares LobbyMan_selectPersona as void* (void*, int) (a caller tail-calls it); the body takes (self, name).
 extern "C" void LobbyMan_selectPersona_impl(char* self, const char* name) __asm__("LobbyMan_selectPersona");
@@ -2635,8 +2163,8 @@ void LobbyMan::selectPersona(const char* name)
     sendRequest(9, 'pers', buf, (int)LobbyMan_LobbyFunctor_onpersonaselected_invoke, 20.0f);
     int type = 217;
     online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
-    void* mp = event;
-    sMsgListCD50_insert((sMsgListNodeCD50*)mEventList.mpHead, mp);
+    online_Event* mp = event;
+    EventList_insert(mEventList.mpHead, mp);
 }
 #endif
 
@@ -2647,35 +2175,10 @@ extern char str_NetEvent[];
 extern char str_StlBlock_b[];
 extern "C" void LobbyMan_requestStats(LobbyMan* self);
 
-struct sMsgListNodeCEB0 {
-    sMsgListNodeCEB0* next;
-    sMsgListNodeCEB0* prev;
-    void* data;
-};
-
-struct sMsgListIterCEB0 {
-    sMsgListNodeCEB0* node;
-    sMsgListIterCEB0(sMsgListNodeCEB0* x) : node(x) {}
-    sMsgListIterCEB0(const sMsgListIterCEB0& x) : node(x.node) {}
-};
-
-static inline sMsgListIterCEB0 sMsgListCEB0_insert(sMsgListIterCEB0 pos, void* const& x)
+static inline void post_CEB0(LobbyMan* self, online_Event* msg)
 {
-    sMsgListNodeCEB0* tmp = (sMsgListNodeCEB0*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
-static inline void post_CEB0(char* self, void* msg)
-{
-    void* mp = msg;
-    sMsgListCEB0_insert(*(sMsgListNodeCEB0**)(self + 0xF0), mp);
+    online_Event* mp = msg;
+    EventList_insert(self->mEventList.mpHead, mp);
 }
 
 /**
@@ -2693,10 +2196,10 @@ void LobbyMan::onpersonaselected(LobbyApiMsgT* msg)
     if (msg->mStatus == 0) {
         this->requestStats();
         online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(218);
-        post_CEB0(((char*)this), event);
+        post_CEB0(this, event);
     } else {
         online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(msg->mStatus);
-        post_CEB0(((char*)this), event);
+        post_CEB0(this, event);
     }
 }
 #endif
@@ -2743,35 +2246,10 @@ extern char str_l[];
 extern "C" int cDirtysock_tag_TagFieldGetString4(const char* tag, char* buf, int size, const char* defval) __asm__("cDirtysock_tag_TagFieldGetString");
 extern "C" void LobbyMan_requestNews(LobbyMan* self, int value);
 
-struct sMsgListNodeD048 {
-    sMsgListNodeD048* next;
-    sMsgListNodeD048* prev;
-    void* data;
-};
-
-struct sMsgListIterD048 {
-    sMsgListNodeD048* node;
-    sMsgListIterD048(sMsgListNodeD048* x) : node(x) {}
-    sMsgListIterD048(const sMsgListIterD048& x) : node(x.node) {}
-};
-
-static inline sMsgListIterD048 sMsgListD048_insert(sMsgListIterD048 pos, void* const& x)
+static inline void post_D048(LobbyMan* self, online_Event* msg)
 {
-    sMsgListNodeD048* tmp = (sMsgListNodeD048*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
-static inline void post_D048(char* self, void* msg)
-{
-    void* mp = msg;
-    sMsgListD048_insert(*(sMsgListNodeD048**)(self + 0xF0), mp);
+    online_Event* mp = msg;
+    EventList_insert(self->mEventList.mpHead, mp);
 }
 
 /**
@@ -2803,7 +2281,7 @@ void LobbyMan::handleStatsReply(LobbyApiMsgT* msg)
         requestNews(0);
     } else {
         online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(msg->mStatus);
-        post_D048(((char*)this), event);
+        post_D048(this, event);
     }
 }
 #endif
@@ -2816,31 +2294,6 @@ extern char str_StlBlock_b[];
 extern char str_PERS[];
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
 extern "C" void LobbyMan_LobbyFunctor_onpersonacreated_invoke(void* self, void* a1, int a2);
-
-struct sMsgListNodeD1B8 {
-    sMsgListNodeD1B8* next;
-    sMsgListNodeD1B8* prev;
-    void* data;
-};
-
-struct sMsgListIterD1B8 {
-    sMsgListNodeD1B8* node;
-    sMsgListIterD1B8(sMsgListNodeD1B8* x) : node(x) {}
-    sMsgListIterD1B8(const sMsgListIterD1B8& x) : node(x.node) {}
-};
-
-static inline sMsgListIterD1B8 sMsgListD1B8_insert(sMsgListIterD1B8 pos, void* const& x)
-{
-    sMsgListNodeD1B8* tmp = (sMsgListNodeD1B8*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
 
 
 /**
@@ -2865,8 +2318,8 @@ void LobbyMan::createPersona(const char* name)
         LobbyMan* lobbyMan = this;
         cBXString_operatorE1(&lobbyMan->mPersonas[lobbyMan->mNumPersonas], name);
         online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
-        void* mp = event;
-        sMsgListD1B8_insert((sMsgListNodeD1B8*)mEventList.mpHead, mp);
+        online_Event* mp = event;
+        EventList_insert(mEventList.mpHead, mp);
     }
 }
 #endif
@@ -2882,35 +2335,10 @@ extern char str_NetEvent[];
 extern char str_StlBlock_b[];
 
 
-struct sMsgListNodeD2D8 {
-    sMsgListNodeD2D8* next;
-    sMsgListNodeD2D8* prev;
-    void* data;
-};
-
-struct sMsgListIterD2D8 {
-    sMsgListNodeD2D8* node;
-    sMsgListIterD2D8(sMsgListNodeD2D8* x) : node(x) {}
-    sMsgListIterD2D8(const sMsgListIterD2D8& x) : node(x.node) {}
-};
-
-static inline sMsgListIterD2D8 sMsgListD2D8_insert(sMsgListIterD2D8 pos, void* const& x)
+static inline void post_D2D8(LobbyMan* self, online_Event* msg)
 {
-    sMsgListNodeD2D8* tmp = (sMsgListNodeD2D8*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
-static inline void post_D2D8(char* self, void* msg)
-{
-    void* mp = msg;
-    sMsgListD2D8_insert(*(sMsgListNodeD2D8**)(self + 0xF0), mp);
+    online_Event* mp = msg;
+    EventList_insert(self->mEventList.mpHead, mp);
 }
 
 /**
@@ -2929,12 +2357,12 @@ void LobbyMan::onpersonacreated(LobbyApiMsgT* msg)
     if (msg->mStatus == 0) {
         (mNumPersonas)++;
         online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(214);
-        post_D2D8(((char*)this), event);
+        post_D2D8(this, event);
     } else {
         if (msg->mStatus == kLobbyErr_dupl)
             this->readNameOptions(msg);
         online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(msg->mStatus);
-        post_D2D8(((char*)this), event);
+        post_D2D8(this, event);
     }
 }
 #endif
@@ -2946,31 +2374,6 @@ extern char str_NetEvent[];
 extern char str_StlBlock_b[];
 extern char str_PERS[];
 extern "C" void LobbyMan_LobbyFunctor_onpersonadeleted_invoke(void* self, void* a1, int a2);
-
-struct sMsgListNodeD428 {
-    sMsgListNodeD428* next;
-    sMsgListNodeD428* prev;
-    void* data;
-};
-
-struct sMsgListIterD428 {
-    sMsgListNodeD428* node;
-    sMsgListIterD428(sMsgListNodeD428* x) : node(x) {}
-    sMsgListIterD428(const sMsgListIterD428& x) : node(x.node) {}
-};
-
-static inline sMsgListIterD428 sMsgListD428_insert(sMsgListIterD428 pos, void* const& x)
-{
-    sMsgListNodeD428* tmp = (sMsgListNodeD428*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
 
 /**
  * Sends the delete-persona ('dper') request for one of the account's personas.
@@ -2986,14 +2389,14 @@ void LobbyMan::deletePersona(int idx)
     if (*(int*)this != 0) {
         char buf[0x200];
         buf[0] = 0;
-        cDirtysock_tag_TagFieldSetString(buf, 0x200, str_PERS, *(const char**)((char*)&mPersonas[0] + (idx << 2)));
+        cDirtysock_tag_TagFieldSetString(buf, 0x200, str_PERS, (mPersonas + idx)->Str);
         int type = 215;
         // PORT: function pointer passed through LobbyMan_sendRequest's int parameter.
         sendRequest(11, 'dper', buf, (int)LobbyMan_LobbyFunctor_onpersonadeleted_invoke, 20.0f);
         mDeletePersonaIdx = idx;
         online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
-        void* mp = event;
-        sMsgListD428_insert((sMsgListNodeD428*)mEventList.mpHead, mp);
+        online_Event* mp = event;
+        EventList_insert(mEventList.mpHead, mp);
     }
 }
 #endif
@@ -3009,35 +2412,10 @@ extern char str_NetEvent[];
 extern char str_StlBlock_b[];
 extern "C" void* cBXString_operatorE(void* self, void* other);
 
-struct sMsgListNodeD538 {
-    sMsgListNodeD538* next;
-    sMsgListNodeD538* prev;
-    void* data;
-};
-
-struct sMsgListIterD538 {
-    sMsgListNodeD538* node;
-    sMsgListIterD538(sMsgListNodeD538* x) : node(x) {}
-    sMsgListIterD538(const sMsgListIterD538& x) : node(x.node) {}
-};
-
-static inline sMsgListIterD538 sMsgListD538_insert(sMsgListIterD538 pos, void* const& x)
+static inline void post_D538(tLobbyEventList* list, online_Event* msg)
 {
-    sMsgListNodeD538* tmp = (sMsgListNodeD538*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
-static inline void post_D538(char* lst, void* msg)
-{
-    void* mp = msg;
-    sMsgListD538_insert(*(sMsgListNodeD538**)(lst + 4), mp);
+    online_Event* mp = msg;
+    EventList_insert(list->mpHead, mp);
 }
 
 
@@ -3056,15 +2434,15 @@ void LobbyMan::onpersonadeleted(LobbyApiMsgT* msg)
     mState = 1;
     if (msg->mStatus == 0) {
         LobbyMan* lobbyMan = this;
-        char* lst = (char*)&mEventList;
+        tLobbyEventList* list = &mEventList;
         lobbyMan->mNumPersonas--;
         for (int i = lobbyMan->mDeletePersonaIdx; i < lobbyMan->mNumPersonas; i++)
             cBXString_operatorE(&lobbyMan->mPersonas[i], &lobbyMan->mPersonas[i + 1]);
         online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(216);
-        post_D538(lst, event);
+        post_D538(list, event);
     } else {
         online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(msg->mStatus);
-        post_D538((char*)&mEventList, event);
+        post_D538(&mEventList, event);
     }
 }
 #endif
@@ -3080,31 +2458,6 @@ extern char str_NetEvent[];
 extern char str_StlBlock_b[];
 extern void* online_Event_vtbl[];
 
-struct sMsgListNodeK6c0 {
-    sMsgListNodeK6c0* next;
-    sMsgListNodeK6c0* prev;
-    void* data;
-};
-
-struct sMsgListIterK6c0 {
-    sMsgListNodeK6c0* node;
-    sMsgListIterK6c0(sMsgListNodeK6c0* x) : node(x) {}
-    sMsgListIterK6c0(const sMsgListIterK6c0& x) : node(x.node) {}
-};
-
-static inline sMsgListIterK6c0 sMsgListK6c0_insert(sMsgListIterK6c0 pos, void* const& x)
-{
-    sMsgListNodeK6c0* tmp = (sMsgListNodeK6c0*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
 /**
  * Posts a room-list-changed notice: pushes an Event of type 223 onto mEventList.
  *
@@ -3114,11 +2467,11 @@ static inline sMsgListIterK6c0 sMsgListK6c0_insert(sMsgListIterK6c0 pos, void* c
 void LobbyMan::onroomlistupdate()
 {
     online_Event* event = (online_Event*)cMemMan_alloc(8, str_NetEvent, 0x20000000, 0);
-    sMsgListNodeK6c0* list = (sMsgListNodeK6c0*)mEventList.mpHead;
+    tEventListNode* list = (tEventListNode*)mEventList.mpHead;
     event->mType = 223;
     VPTR_OF(online_Event, event) = online_Event_vtbl;
-    void* mp = event;
-    sMsgListK6c0_insert(list, mp);
+    online_Event* mp = event;
+    EventList_insert(list, mp);
 }
 #endif
 
@@ -3161,7 +2514,7 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_joinRoomAt);
 #ifdef SKIP_ASM
 extern char str_empty_i[];
 extern "C" void* LobbyMan_getRoomNameAt(LobbyMan* self);
-extern "C" void LobbyMan_joinRoom(LobbyMan* self, void* name, int a2);
+extern "C" void LobbyMan_joinRoom(LobbyMan* self, const char* name, const char* password);
 
 /**
  * Joins a room from the room list (or the room with an empty name for kRoomIndex_None) with an optional password.
@@ -3172,9 +2525,9 @@ extern "C" void LobbyMan_joinRoom(LobbyMan* self, void* name, int a2);
  * @param idx  index into the room list, or LobbyMan::kRoomIndex_None
  * @param password   the room password, or 0
  */
-void LobbyMan::joinRoomAt(int idx, int password)
+void LobbyMan::joinRoomAt(int idx, const char* password)
 {
-    void* name;
+    const char* name;
     if (idx != LobbyMan::kRoomIndex_None) {
         name = getRoomNameAt();
     } else {
@@ -3201,14 +2554,14 @@ extern "C" void LobbyMan_LobbyFunctor_onroomselected_invoke(void* self, void* a1
  * @param password  the room password as a string pointer in an int, or 0 for none
  */
 // PORT: the unit declares a2 as int; it carries an optional string pointer.
-void LobbyMan::joinRoom(void* name, int password)
+void LobbyMan::joinRoom(const char* name, const char* password)
 {
-    if (*(int*)this != 0) {
+    if (mState != 0) {
         char buf[0x100];
         buf[0] = 0;
-        cDirtysock_tag_TagFieldSetString(buf, 0x100, str_NAME, (const char*)name);
+        cDirtysock_tag_TagFieldSetString(buf, 0x100, str_NAME, name);
         if (password != 0) {
-            cDirtysock_tag_TagFieldSetString(buf, 0x100, str_PASS, (const char*)password);
+            cDirtysock_tag_TagFieldSetString(buf, 0x100, str_PASS, password);
         }
         // PORT: function pointer passed through LobbyMan_sendRequest's int parameter.
         sendRequest(0xC, 'move', buf, (int)LobbyMan_LobbyFunctor_onroomselected_invoke, 20.0f);
@@ -3228,35 +2581,10 @@ extern "C" void cBXString_Reset(void* self);
 // PORT: TagFieldGetString really takes a 4th (default value) argument; the unit declares 3.
 extern "C" int cDirtysock_tag_TagFieldGetString4(const char* tag, char* buf, int size, const char* defval) __asm__("cDirtysock_tag_TagFieldGetString");
 
-struct sMsgListNodeD8F8 {
-    sMsgListNodeD8F8* next;
-    sMsgListNodeD8F8* prev;
-    void* data;
-};
-
-struct sMsgListIterD8F8 {
-    sMsgListNodeD8F8* node;
-    sMsgListIterD8F8(sMsgListNodeD8F8* x) : node(x) {}
-    sMsgListIterD8F8(const sMsgListIterD8F8& x) : node(x.node) {}
-};
-
-static inline sMsgListIterD8F8 sMsgListD8F8_insert(sMsgListIterD8F8 pos, void* const& x)
+static inline void post_D8F8(LobbyMan* self, online_Event* msg)
 {
-    sMsgListNodeD8F8* tmp = (sMsgListNodeD8F8*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
-static inline void post_D8F8(char* self, void* msg)
-{
-    void* mp = msg;
-    sMsgListD8F8_insert(*(sMsgListNodeD8F8**)(self + 0xF0), mp);
+    online_Event* mp = msg;
+    EventList_insert(self->mEventList.mpHead, mp);
 }
 
 /**
@@ -3277,11 +2605,11 @@ void LobbyMan::onroomselected(LobbyApiMsgT* msg)
                                           str_empty_i);
         cBXString_operatorE1(&mRoomName, buf);
         online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(220);
-        post_D8F8(((char*)this), event);
+        post_D8F8(this, event);
     } else {
         cBXString_Reset(&mRoomName);
         online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(msg->mStatus);
-        post_D8F8(((char*)this), event);
+        post_D8F8(this, event);
     }
 }
 #endif
@@ -3361,35 +2689,10 @@ extern "C" const char* cDirtysock_tag_TagFieldFind(const char* record, const cha
 extern "C" int cDirtysock_tag_TagFieldGetString4(const char* tag, char* buf, int size, const char* defval) __asm__("cDirtysock_tag_TagFieldGetString");
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
 
-struct sMsgListNodeDB80 {
-    sMsgListNodeDB80* next;
-    sMsgListNodeDB80* prev;
-    void* data;
-};
-
-struct sMsgListIterDB80 {
-    sMsgListNodeDB80* node;
-    sMsgListIterDB80(sMsgListNodeDB80* x) : node(x) {}
-    sMsgListIterDB80(const sMsgListIterDB80& x) : node(x.node) {}
-};
-
-static inline sMsgListIterDB80 sMsgListDB80_insert(sMsgListIterDB80 pos, void* const& x)
+static inline void post_DB80(LobbyMan* self, online_Event* msg)
 {
-    sMsgListNodeDB80* tmp = (sMsgListNodeDB80*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
-static inline void post_DB80(char* self, void* msg)
-{
-    void* mp = msg;
-    sMsgListDB80_insert(*(sMsgListNodeDB80**)(self + 0xF0), mp);
+    online_Event* mp = msg;
+    EventList_insert(self->mEventList.mpHead, mp);
 }
 
 /**
@@ -3412,10 +2715,10 @@ void LobbyMan::onRoomCreated(LobbyApiMsgT* msg)
                                           str_empty_i);
         cBXString_operatorE1(&mRoomName, buf);
         online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
-        post_DB80(((char*)this), event);
+        post_DB80(this, event);
     } else {
         online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(status);
-        post_DB80(((char*)this), event);
+        post_DB80(this, event);
     }
 }
 #endif
@@ -3486,31 +2789,6 @@ extern char str_PING[];
 extern "C" int cDirtysock_tag_TagFieldGetNumber(const char* tag, int defval);
 extern "C" void* cBXString_cBXString2(void* self, const char* s);
 
-struct sMsgListNodeDDE0 {
-    sMsgListNodeDDE0* next;
-    sMsgListNodeDDE0* prev;
-    void* data;
-};
-
-struct sMsgListIterDDE0 {
-    sMsgListNodeDDE0* node;
-    sMsgListIterDDE0(sMsgListNodeDDE0* x) : node(x) {}
-    sMsgListIterDDE0(const sMsgListIterDDE0& x) : node(x.node) {}
-};
-
-static inline sMsgListIterDDE0 sMsgListDDE0_insert(sMsgListIterDDE0 pos, void* const& x)
-{
-    sMsgListNodeDDE0* tmp = (sMsgListNodeDDE0*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
 /**
  * Handles a ping reply: pushes an event with the player's name and ping time onto mEventList.
  *
@@ -3530,8 +2808,8 @@ void LobbyMan::onPingReceived(LobbyApiMsgT* msg)
     else
         pingTime = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_PING), 0);
     online_PingEvent* event = new (str_NetEvent, 0x20000000, 0) online_PingEvent(name, pingTime);
-    void* mp = event;
-    sMsgListDDE0_insert((sMsgListNodeDDE0*)mEventList.mpHead, mp);
+    online_Event* mp = event;
+    EventList_insert(mEventList.mpHead, mp);
 }
 #endif
 
@@ -3571,35 +2849,10 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_onAbuseReportReceived);
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
 
-struct sMsgListNodeDF98 {
-    sMsgListNodeDF98* next;
-    sMsgListNodeDF98* prev;
-    void* data;
-};
-
-struct sMsgListIterDF98 {
-    sMsgListNodeDF98* node;
-    sMsgListIterDF98(sMsgListNodeDF98* x) : node(x) {}
-    sMsgListIterDF98(const sMsgListIterDF98& x) : node(x.node) {}
-};
-
-static inline sMsgListIterDF98 sMsgListDF98_insert(sMsgListIterDF98 pos, void* const& x)
+static inline void post_DF98(LobbyMan* self, online_Event* msg)
 {
-    sMsgListNodeDF98* tmp = (sMsgListNodeDF98*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
-static inline void post_DF98(char* self, void* msg)
-{
-    void* mp = msg;
-    sMsgListDF98_insert(*(sMsgListNodeDF98**)(self + 0xF0), mp);
+    online_Event* mp = msg;
+    EventList_insert(self->mEventList.mpHead, mp);
 }
 
 /**
@@ -3618,10 +2871,10 @@ void LobbyMan::onAbuseReportReceived(LobbyApiMsgT* msg)
     if (status == 0) {
         int type = 232;
         online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
-        post_DF98(((char*)this), event);
+        post_DF98(this, event);
     } else {
         online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(status);
-        post_DF98(((char*)this), event);
+        post_DF98(this, event);
     }
 }
 #endif
@@ -3679,35 +2932,10 @@ struct sNetMgrE138 {
     int timeout;    // 0xA4
 };
 
-struct sMsgListNodeE138 {
-    sMsgListNodeE138* next;
-    sMsgListNodeE138* prev;
-    void* data;
-};
-
-struct sMsgListIterE138 {
-    sMsgListNodeE138* node;
-    sMsgListIterE138(sMsgListNodeE138* x) : node(x) {}
-    sMsgListIterE138(const sMsgListIterE138& x) : node(x.node) {}
-};
-
-static inline sMsgListIterE138 sMsgListE138_insert(sMsgListIterE138 pos, void* const& x)
+static inline void post_E138(LobbyMan* self, online_Event* msg)
 {
-    sMsgListNodeE138* tmp = (sMsgListNodeE138*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
-static inline void post_E138(char* self, void* msg)
-{
-    void* mp = msg;
-    sMsgListE138_insert(*(sMsgListNodeE138**)(self + 0xF0), mp);
+    online_Event* mp = msg;
+    EventList_insert(self->mEventList.mpHead, mp);
 }
 
 /**
@@ -3729,7 +2957,7 @@ void LobbyMan::onNewsRetrieved(LobbyApiMsgT* msg)
     int type = msg->mStatus;
     if (type == kLobbyMsg_new1) {
         online_NewsEvent* event = new (str_NetEvent, 0x20000000, 0) online_NewsEvent(msg->mpTagText);
-        post_E138(((char*)this), event);
+        post_E138(this, event);
     } else if (type == kLobbyMsg_new0) {
         st->mLoggedIn = 1;
         if (BuddyMan_isLoggedIn(BuddyMan_mBuddyMan) == 0) {
@@ -3743,11 +2971,10 @@ void LobbyMan::onNewsRetrieved(LobbyApiMsgT* msg)
                                               0x100, str_SSX_PS2_2004);
             BuddyMan_mBuddyMan->miMsgTimeout = cDirtysock_tag_TagFieldGetNumber(
                 cDirtysock_tag_TagFieldFind(msg->mpTagText, str_BUDDYMSGTIMEOUT), 0xD2F00);
-            // PORT: a pointer passed through BuddyMan_connect's int parameter.
-            BuddyMan_mBuddyMan->connect(host, port, mPersona.Str, mPassword.Str, (int)name);
+            BuddyMan_mBuddyMan->connect(host, port, mPersona.Str, mPassword.Str, name);
         }
         online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(273);
-        post_E138(((char*)this), event);
+        post_E138(this, event);
     }
 }
 #endif
@@ -3760,18 +2987,6 @@ extern "C" unsigned int LobbyMan_getNumRankRows(LobbyMan* self);
 extern "C" void LobbyMan_requestRankRows(LobbyMan* self, int a1, int a2, int a3);
 extern "C" void LobbyMan_onranklistupdate(LobbyMan* self, int unused);
 
-struct sDsSlotSessK2 {
-    int active;                  // 0x0
-    char pad_0x04[0x50];
-    void* ctx;                   // 0x54
-    char pad_0x58[0xF8 - 0x58];
-    int slot;                    // 0xF8
-    int pad_0xFC;
-    void* slotTag;               // 0x100
-    unsigned int limit[58];      // 0x104
-    void* handles[29];           // 0x1EC
-};
-
 /**
  * Selects which rank list (slot 0..28) the ranking screens show and refreshes it when needed.
  *
@@ -3783,20 +2998,20 @@ struct sDsSlotSessK2 {
  *
  * @param slot  rank-list slot, 0..28; not range-checked
  */
-extern "C" void LobbyMan_selectRankList(sDsSlotSessK2* self, int slot)
+void LobbyMan::selectRankList(int slot)
 {
-    if (self->active != 0) {
-        int old = self->slot;
-        self->slot = slot;
-        self->slotTag = LobbyApi_getStatus(self->ctx, 'slot');
-        if (((LobbyMan*)self)->getNumRankRows() < self->limit[slot]) {
-            if (self->handles[self->slot] != 0) {
-                LobbyApi_closeList(self->ctx, 4, self->handles[self->slot]);
-                self->handles[self->slot] = 0;
+    if (mState != 0) {
+        int old = mRankSlot;
+        mRankSlot = slot;
+        mpSlotTag = LobbyApi_getStatus(mpLobbyApi, 'slot');
+        if (getNumRankRows() < mRankCount[slot]) {
+            if (mRankSnapshot[mRankSlot] != 0) {
+                LobbyApi_closeList(mpLobbyApi, 4, mRankSnapshot[mRankSlot]);
+                mRankSnapshot[mRankSlot] = 0;
             }
-            ((LobbyMan*)self)->requestRankRows(0, 100, old);
+            requestRankRows(0, 100, old);
         } else {
-            ((LobbyMan*)self)->onranklistupdate(0);
+            onranklistupdate(0);
         }
     }
 }
@@ -3818,21 +3033,6 @@ extern char str_START[];
 extern char str_RANGE[];
 extern char str_SEQN[];
 
-struct sDsSlotSessE420 {
-    int active;                  // 0x0
-    char pad_0x04[0x3C];
-    int mRequestId;              // 0x40 (LobbyMan's)
-    char pad_0x44[0x10];
-    void* ctx;                   // 0x54
-    char pad_0x58[0xF8 - 0x58];
-    int slot;                    // 0xF8
-    int pad_0xFC;
-    void* slotTag;               // 0x100
-    unsigned int limitA[29];     // 0x104
-    unsigned int limitB[29];     // 0x178
-    void* handles[29];           // 0x1EC
-};
-
 /**
  * Requests a range of rows of the selected rank list ('snap').
  *
@@ -3848,23 +3048,24 @@ struct sDsSlotSessE420 {
  */
 void LobbyMan::requestRankRows(int start, int range, int prevSlot)
 {
-    sDsSlotSessE420* self = (sDsSlotSessE420*)this;
-    if (self->active == 0)
+    LobbyMan* self = this;
+    if (self->mState == 0)
         return;
-    if (self->handles[self->slot] == 0)
-        self->handles[self->slot] = LobbyApi_openList(self->ctx, 4, (void*)LobbyMan_LobbyFunctor_onranklistupdate_invoke, self);
+    if (self->mRankSnapshot[self->mRankSlot] == 0)
+        self->mRankSnapshot[self->mRankSlot] =
+            LobbyApi_openList(self->mpLobbyApi, 4, (void*)LobbyMan_LobbyFunctor_onranklistupdate_invoke, self);
     char buf[0x100];
     buf[0] = 0;
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x100, str_INDEX, self->slot);
+    cDirtysock_tag_TagFieldSetNumber(buf, 0x100, str_INDEX, self->mRankSlot);
     cDirtysock_tag_TagFieldSetNumber(buf, 0x100, str_CHAN, LobbyMan_rankChannelBase + 4);
     cDirtysock_tag_TagFieldSetNumber(buf, 0x100, str_START, start);
     cDirtysock_tag_TagFieldSetNumber(buf, 0x100, str_RANGE, range);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x100, str_SEQN, self->slot);
-    LobbyApi_cancelCallbacks(self->ctx, self->limitB[prevSlot]);
+    cDirtysock_tag_TagFieldSetNumber(buf, 0x100, str_SEQN, self->mRankSlot);
+    LobbyApi_cancelCallbacks(self->mpLobbyApi, self->mRankRequest[prevSlot]);
     // PORT: function pointer passed through LobbyMan_sendRequest's int parameter.
-    ((LobbyMan*)self)->sendRequest(
-            self->active, 'snap', buf, (int)LobbyMan_LobbyFunctor_onRanklistRetrieved_invoke, 20.0f);
-    self->limitB[self->slot] = self->mRequestId;
+    self->sendRequest(
+            self->mState, 'snap', buf, (int)LobbyMan_LobbyFunctor_onRanklistRetrieved_invoke, 20.0f);
+    self->mRankRequest[self->mRankSlot] = self->mRequestId;
 }
 #endif
 
@@ -3877,26 +3078,6 @@ extern char str_START[];
 extern char str_SEQN[];
 extern char str_RANGE[];
 extern "C" int cDirtysock_tag_TagFieldGetNumber(const char* tag, int defval);
-
-struct sMsgListIterE590 {
-    _List_node<online_Event*>* node;
-    sMsgListIterE590(_List_node<online_Event*>* x) : node(x) {}
-    sMsgListIterE590(const sMsgListIterE590& x) : node(x.node) {}
-};
-
-// list<online::Event*>::insert (gcc-2.95.3 stl_list.h), inlined: a new "StlBlock" node linked in before @p pos.
-static inline sMsgListIterE590 sMsgListE590_insert(sMsgListIterE590 pos, online_Event* const& x)
-{
-    _List_node<online_Event*>* tmp = (_List_node<online_Event*>*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    online_Event** data = &tmp->_M_data;
-    if (data != 0)
-        *data = x;
-    tmp->_M_next = pos.node;
-    tmp->_M_prev = pos.node->_M_prev;
-    ((_List_node<online_Event*>*)pos.node->_M_prev)->_M_next = tmp;
-    pos.node->_M_prev = tmp;
-    return tmp;
-}
 
 /**
  * Handles a rank-list ('snap') reply: records how many rows of the slot are available.
@@ -3918,7 +3099,7 @@ void LobbyMan::onRanklistRetrieved(LobbyApiMsgT* msg)
     } else {
         online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(status);
         online_Event* mp = (online_Event*)event; // same layout: an ErrorEvent starts with its Event base
-        sMsgListE590_insert((_List_node<online_Event*>*)mEventList.mpHead, mp);
+        EventList_insert(mEventList.mpHead, mp);
     }
 }
 #endif
@@ -3930,31 +3111,6 @@ extern char str_NetEvent[];
 extern char str_StlBlock_b[];
 extern char str_PERS[];
 extern "C" void LobbyMan_LobbyFunctor_onPlayerFound_invoke(void* self, void* a1, int a2);
-
-struct sMsgListNodeE6D0 {
-    sMsgListNodeE6D0* next;
-    sMsgListNodeE6D0* prev;
-    void* data;
-};
-
-struct sMsgListIterE6D0 {
-    sMsgListNodeE6D0* node;
-    sMsgListIterE6D0(sMsgListNodeE6D0* x) : node(x) {}
-    sMsgListIterE6D0(const sMsgListIterE6D0& x) : node(x.node) {}
-};
-
-static inline sMsgListIterE6D0 sMsgListE6D0_insert(sMsgListIterE6D0 pos, void* const& x)
-{
-    sMsgListNodeE6D0* tmp = (sMsgListNodeE6D0*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
 
 /**
  * Looks up a player by persona name ('user' request), unless it is the local persona.
@@ -3971,8 +3127,8 @@ void LobbyMan::findPlayer(const char* name)
         if (strcasecmp(mPersona.Str, (void*)name) == 0) {
             int type = 270;
             online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
-            void* mp = event;
-            sMsgListE6D0_insert((sMsgListNodeE6D0*)mEventList.mpHead, mp);
+            online_Event* mp = event;
+            EventList_insert(mEventList.mpHead, mp);
         } else {
             char buf[0x100];
             buf[0] = 0;
@@ -4005,35 +3161,10 @@ extern char str_ROOM[];
 extern "C" int cDirtysock_tag_TagFieldGetString4(const char* tag, char* buf, int size, const char* defval) __asm__("cDirtysock_tag_TagFieldGetString");
 extern "C" void* cBXString_cBXString2(void* self, const char* s);
 
-struct sMsgListNodeE7F0 {
-    sMsgListNodeE7F0* next;
-    sMsgListNodeE7F0* prev;
-    void* data;
-};
-
-struct sMsgListIterE7F0 {
-    sMsgListNodeE7F0* node;
-    sMsgListIterE7F0(sMsgListNodeE7F0* x) : node(x) {}
-    sMsgListIterE7F0(const sMsgListIterE7F0& x) : node(x.node) {}
-};
-
-static inline sMsgListIterE7F0 sMsgListE7F0_insert(sMsgListIterE7F0 pos, void* const& x)
+static inline void post_E7F0(LobbyMan* self, online_Event* msg)
 {
-    sMsgListNodeE7F0* tmp = (sMsgListNodeE7F0*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
-static inline void post_E7F0(char* self, void* msg)
-{
-    void* mp = msg;
-    sMsgListE7F0_insert(*(sMsgListNodeE7F0**)(self + 0xF0), mp);
+    online_Event* mp = msg;
+    EventList_insert(self->mEventList.mpHead, mp);
 }
 
 /**
@@ -4073,10 +3204,10 @@ void LobbyMan::onPlayerFound(LobbyApiMsgT* msg)
                                           str_empty_i);
         online_FindPlayerEvent* event = new (str_NetEvent, 0x20000000, 0) online_FindPlayerEvent(name, text, on, count);
         event->mStats = rec;
-        post_E7F0(((char*)this), event);
+        post_E7F0(this, event);
     } else {
         online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(err);
-        post_E7F0(((char*)this), event);
+        post_E7F0(this, event);
     }
 }
 #endif
@@ -4117,35 +3248,6 @@ extern char D_004A31F0[];
 extern char str_S[];
 extern char str_R[];
 extern void* online_PlayerInfoEvent_vtbl[];
-
-struct sMsgListNode_25EB00 {
-    sMsgListNode_25EB00* next;
-    sMsgListNode_25EB00* prev;
-    void* data;
-};
-
-struct sMsgListIter_25EB00 {
-    sMsgListNode_25EB00* node;
-    sMsgListIter_25EB00(sMsgListNode_25EB00* x) : node(x) {}
-    sMsgListIter_25EB00(const sMsgListIter_25EB00& x) : node(x.node) {}
-};
-
-struct sMsgList_25EB00 {
-    sMsgListNode_25EB00* head;
-    sMsgListIter_25EB00 end() { return head; }
-    sMsgListIter_25EB00 insert(sMsgListIter_25EB00 pos, void* const& x)
-    {
-        sMsgListNode_25EB00* tmp = (sMsgListNode_25EB00*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-        void** data = &tmp->data;
-        if (data != 0)
-            *data = x;
-        tmp->next = pos.node;
-        tmp->prev = pos.node->prev;
-        pos.node->prev->next = tmp;
-        pos.node->prev = tmp;
-        return tmp;
-    }
-};
 
 struct sUserStats_25EB00 { int a, b, c, d, e; };
 
@@ -4208,14 +3310,12 @@ void LobbyMan::handlePlayerInfoReply(LobbyApiMsgT* msg)
         strcpy(netEvent->s2, tagN);
         strcpy(netEvent->s3, tagA);
         netEvent->stats = info;
-        sMsgList_25EB00* eventList = (sMsgList_25EB00*)(&mEventList.mpHead);
-        void* mp = netEvent;
-        eventList->insert(eventList->end(), mp);
+        online_Event* mp = (online_Event*)netEvent;
+        EventList_insert(mEventList.end(), mp);
     } else if (type != kLobbyErr_uusr) {
         online_ErrorEvent* netEvent = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(type);
-        sMsgList_25EB00* eventList = (sMsgList_25EB00*)(&mEventList.mpHead);
-        void* mp = netEvent;
-        eventList->insert(eventList->end(), mp);
+        online_Event* mp = (online_Event*)netEvent;
+        EventList_insert(mEventList.end(), mp);
     }
 }
 #endif
@@ -4273,35 +3373,10 @@ extern "C" int* lobbyman_getGameConnMan();
 extern "C" void cGameConnMan_shutdown(cGameConnMan* p, int arg);
 extern "C" void LobbyMan_LobbyFunctor_onQuickMatchResponse_invoke(void* self, void* a1, int a2);
 
-struct sMsgListNodeEED8 {
-    sMsgListNodeEED8* next;
-    sMsgListNodeEED8* prev;
-    void* data;
-};
-
-struct sMsgListIterEED8 {
-    sMsgListNodeEED8* node;
-    sMsgListIterEED8(sMsgListNodeEED8* x) : node(x) {}
-    sMsgListIterEED8(const sMsgListIterEED8& x) : node(x.node) {}
-};
-
-static inline sMsgListIterEED8 sMsgListEED8_insert(sMsgListIterEED8 pos, void* const& x)
+static inline void post_EED8(LobbyMan* self, online_Event* msg)
 {
-    sMsgListNodeEED8* tmp = (sMsgListNodeEED8*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
-static inline void post_EED8(char* self, void* msg)
-{
-    void* mp = msg;
-    sMsgListEED8_insert(*(sMsgListNodeEED8**)(self + 0xF0), mp);
+    online_Event* mp = msg;
+    EventList_insert(self->mEventList.mpHead, mp);
 }
 
 /**
@@ -4331,7 +3406,7 @@ void LobbyMan::cancelQuickMatch()
     *(int*)this = 1;
     int type = 231;
     online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(type);
-    post_EED8(((char*)this), netEvent);
+    post_EED8(this, netEvent);
 }
 #endif
 
@@ -4343,31 +3418,6 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_onQuickMatchResponse);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-
-struct sMsgListNodeK2e {
-    sMsgListNodeK2e* next;
-    sMsgListNodeK2e* prev;
-    void* data;
-};
-
-struct sMsgListIterK2e {
-    sMsgListNodeK2e* node;
-    sMsgListIterK2e(sMsgListNodeK2e* x) : node(x) {}
-    sMsgListIterK2e(const sMsgListIterK2e& x) : node(x.node) {}
-};
-
-static inline sMsgListIterK2e sMsgListK2e_insert(sMsgListIterK2e pos, void* const& x)
-{
-    sMsgListNodeK2e* tmp = (sMsgListNodeK2e*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
 
 
 /**
@@ -4388,8 +3438,8 @@ void LobbyMan::onQuickMatchResponse(LobbyApiMsgT* msg)
         mState = 1;
         int status = msg->mStatus;
         online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(status);
-        void* mp = event;
-        sMsgListK2e_insert((sMsgListNodeK2e*)mEventList.mpHead, mp);
+        online_Event* mp = event;
+        EventList_insert(mEventList.mpHead, mp);
     }
 }
 #endif
@@ -4427,9 +3477,9 @@ extern "C" void* SortList_getAt(void*);
  *
  * @return the room's name, or 0 when mState is 0
  */
-void* LobbyMan::getRoomNameAt()
+char* LobbyMan::getRoomNameAt()
 {
-    if (*(int*)this == 0) {
+    if (mState == 0) {
         return 0;
     }
     return (char*)SortList_getAt(mpRoomList) + 0x1C;
@@ -4748,15 +3798,12 @@ extern int cCommSystem_getSignature_F4C0(void* comm) __asm__("cCommSystem_getSig
 extern "C" int cBENewRaceInterface_getLocationID(void* iface);
 extern "C" void* LobbyMan_sendPrivateMessage(LobbyMan*, int, void*);
 // LobbyMan_sendPrivateMessage is used as void here (its v0 is only a pass-through of its last call).
-void LobbyMan_sendPrivateMessage_v(void*, int, void*) __asm__("LobbyMan_sendPrivateMessage");
+void LobbyMan_sendPrivateMessage_v(LobbyMan* self, const char* recipient, const char* text)
+    __asm__("LobbyMan_sendPrivateMessage");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern char str_pct_s_pct_d_pct_d_pct_d_pct_d_pct_d_pct_b[];
 extern char str_challenge[];
 
-static inline char* Race_25F4C0()
-{
-    return ((char*)&cBENewRaceInterface_newRace);
-}
 
 
 extern "C" void LobbyMan_challengePlayer_impl(char* self, const char* name, int a2) __asm__("LobbyMan_challengePlayer");
@@ -4775,7 +3822,7 @@ extern "C" void LobbyMan_challengePlayer_impl(char* self, const char* name, int 
  */
 void LobbyMan::challengePlayer(const char* name, int matchType)
 {
-    if (*(int*)this == 0)
+    if (mState == 0)
         return;
     mIsHost = 1;
     cBXString_operatorE1(&mOpponent, name);
@@ -4783,10 +3830,10 @@ void LobbyMan::challengePlayer(const char* name, int matchType)
     cBE_getInterface_Fv(SSXApp->BE, 7);
     int locationID = cBENewRaceInterface_getLocationID(cBE_getInterface_Fv(cBE_getBE(), 0));
     int flags = cBERules_mRules.MyRules.Flags;
-    int event = *(signed char*)(Race_25F4C0() + 0x48);
-    int track = *(signed char*)(Race_25F4C0() + 0x4A);
+    int event = cBENewRaceInterface_newRace.cGameMode;
+    int track = cBENewRaceInterface_newRace.cGameEvent;
     int y = cBENetworkInterface_networkOpt.bIsRankedGame;
-    int ai = *(int*)(Race_25F4C0() + 0x3C);
+    int ai = cBENewRaceInterface_newRace.iNumberAI;
     bool multipliers = (flags & 0x40) != 0;
     bool powerUps = (flags & 0x100) != 0;
     bool pointIcons = (flags & 0x80) != 0;
@@ -4794,8 +3841,8 @@ void LobbyMan::challengePlayer(const char* name, int matchType)
     sprintf(buf, str_pct_s_pct_d_pct_d_pct_d_pct_d_pct_d_pct_b, str_challenge, locationID, event, track, y, multipliers, powerUps, ai, pointIcons,
             cCommSystem_getSignature_F4C0(cCommSystem_mCommSystem),
             mStats.mWins, mStats.mGamesPlayed, mStats.mDisconnects, mStats.mRank);
-    LobbyMan_sendPrivateMessage_v(this, (int)mOpponent.Str, buf);
-    *(int*)this = 22;
+    LobbyMan_sendPrivateMessage_v(this, mOpponent.Str, buf);
+    mState = 22;
 }
 #endif
 
@@ -4808,31 +3855,6 @@ extern "C" void LobbyApi_cancelCallbacks(void* p, int a);
 extern "C" void LobbyMan_clearChallenge(LobbyMan* self);
 extern "C" void LobbyMan_leaveGame(LobbyMan* self, int type);
 void* LobbyMan_sendAbortChallenge(void* self);
-
-struct sMsgListNodeF628 {
-    sMsgListNodeF628* next;
-    sMsgListNodeF628* prev;
-    void* data;
-};
-
-struct sMsgListIterF628 {
-    sMsgListNodeF628* node;
-    sMsgListIterF628(sMsgListNodeF628* x) : node(x) {}
-    sMsgListIterF628(const sMsgListIterF628& x) : node(x.node) {}
-};
-
-static inline sMsgListIterF628 sMsgListF628_insert(sMsgListIterF628 pos, void* const& x)
-{
-    sMsgListNodeF628* tmp = (sMsgListNodeF628*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
 
 /**
  * Cancels the lobby challenge or game in progress and optionally tells the front end.
@@ -4861,8 +3883,8 @@ void LobbyMan::cancelChallenge(int notify, int flag)
         if (notify) {
             int type = 238;
             online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(type);
-            void* mp = netEvent;
-            sMsgListF628_insert((sMsgListNodeF628*)mEventList.mpHead, mp);
+            online_Event* mp = netEvent;
+            EventList_insert(mEventList.mpHead, mp);
         }
     }
 }
@@ -4875,31 +3897,6 @@ extern char str_NetEvent[];
 extern char str_StlBlock_b[];
 extern char str_PERS[];
 extern char str_star[];
-
-struct sMsgListNodeF740 {
-    sMsgListNodeF740* next;
-    sMsgListNodeF740* prev;
-    void* data;
-};
-
-struct sMsgListIterF740 {
-    sMsgListNodeF740* node;
-    sMsgListIterF740(sMsgListNodeF740* x) : node(x) {}
-    sMsgListIterF740(const sMsgListIterF740& x) : node(x.node) {}
-};
-
-static inline sMsgListIterF740 sMsgListF740_insert(sMsgListIterF740 pos, void* const& x)
-{
-    sMsgListNodeF740* tmp = (sMsgListNodeF740*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
 
 /**
  * Leaves the lobby game in progress and optionally posts an event of the given type.
@@ -4924,8 +3921,8 @@ void LobbyMan::leaveGame(int type)
         }
         if (type != 0) {
             online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(type);
-            void* mp = netEvent;
-            sMsgListF740_insert((sMsgListNodeF740*)mEventList.mpHead, mp);
+            online_Event* mp = netEvent;
+            EventList_insert(mEventList.mpHead, mp);
         }
     }
 }
@@ -4967,31 +3964,6 @@ void* LobbyMan_sendAbortChallenge(void* self);
 extern "C" void LobbyMan_sendLockChallenge(LobbyMan* self, int a1, int a2);
 extern "C" int strcmp(void*, void*);
 
-struct sMsgListNodeF8A0 {
-    sMsgListNodeF8A0* next;
-    sMsgListNodeF8A0* prev;
-    void* data;
-};
-
-struct sMsgListIterF8A0 {
-    sMsgListNodeF8A0* node;
-    sMsgListIterF8A0(sMsgListNodeF8A0* x) : node(x) {}
-    sMsgListIterF8A0(const sMsgListIterF8A0& x) : node(x.node) {}
-};
-
-static inline sMsgListIterF8A0 sMsgListF8A0_insert(sMsgListIterF8A0 pos, void* const& x)
-{
-    sMsgListNodeF8A0* tmp = (sMsgListNodeF8A0*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
 /**
  * Handles the lobby server's reply to a "chal" (challenge) request.
  *
@@ -5013,12 +3985,12 @@ void LobbyMan::onchallengeresponse(LobbyApiMsgT* msg)
             *(int*)this = 1;
             LobbyMan_sendAbortChallenge(((char*)this));
             online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(msg->mStatus);
-            void* mp = event;
-            sMsgListF8A0_insert((sMsgListNodeF8A0*)mEventList.mpHead, mp);
+            online_Event* mp = event;
+            EventList_insert(mEventList.mpHead, mp);
         }
     } else if (strcmp(buf, str_chal) == 0) {
         if (*(int*)this == 21)
-            this->sendLockChallenge((int)mOpponent.Str, 0x18);
+            this->sendLockChallenge(mOpponent.Str, 0x18);
     } else if (strcmp(buf, str_idle) == 0) {
     } else if (strcmp(buf, str_play) == 0) {
         if (*(int*)this == 21) {
@@ -5100,9 +4072,9 @@ extern "C" void LobbyMan_sendLockChallenge(LobbyMan* self, int a1, int a2);
  * @param recipient  name of the challenged player (a string pointer passed as an int)
  * @param matchType  the game kind stored in mMatchType
  */
-void LobbyMan::lockChallenge(int recipient, int matchType)
+void LobbyMan::lockChallenge(const char* recipient, int matchType)
 {
-    if (*(int*)this != 0) {
+    if (mState != 0) {
         mMatchType = matchType;
         sendLockChallenge(recipient, 23);
     }
@@ -5130,16 +4102,15 @@ extern "C" void func_00268EC8(void* self, void* a1, int a2);
  * @param text       the message text
  * @return the request handle LobbyApi_sendCommand() returns
  */
-// PORT: a1 carries a string pointer in an int (the unit's declaration).
-void* LobbyMan::sendPrivateMessage(int recipient, void* text)
+int LobbyMan::sendPrivateMessage(const char* recipient, const char* text)
 {
     char buf[0x100];
     buf[0] = 0;
-    cDirtysock_tag_TagFieldSetString(buf, 0x100, str_PRIV, (const char*)recipient);
-    cDirtysock_tag_TagFieldSetString(buf, 0x100, str_TEXT, (const char*)text);
+    cDirtysock_tag_TagFieldSetString(buf, 0x100, str_PRIV, recipient);
+    cDirtysock_tag_TagFieldSetString(buf, 0x100, str_TEXT, text);
     cDirtysock_tag_TagFieldSetFlags(buf, 0x100, str_ATTR, 0x40004000);
     // PORT: function pointer passed through LobbyApi_sendCommand's int parameter.
-    return (void*)LobbyApi_sendCommand(mpLobbyApi, 'mesg', buf, (int)func_00268EC8, this);
+    return LobbyApi_sendCommand(mpLobbyApi, 'mesg', buf, (int)func_00268EC8, this);
 }
 #endif
 
@@ -5154,7 +4125,7 @@ void func_0025FC20(void* self)
 }
 #endif
 
-extern void* str_decline_b[];
+extern char str_decline_b[];
 extern "C" void* LobbyMan_sendPrivateMessage(LobbyMan*, int, void*);
 
 //100%
@@ -5166,13 +4137,13 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_sendDecline__FPvi);
  * @param playerName  name of the player whose challenge is declined (a string pointer passed as an int)
  * @return LobbyMan_sendPrivateMessage()'s result
  */
-void* LobbyMan::sendDecline(int playerName)
+int LobbyMan::sendDecline(const char* playerName)
 {
-    return ((LobbyMan*)this)->sendPrivateMessage(playerName, (void*)str_decline_b);
+    return sendPrivateMessage(playerName, str_decline_b);
 }
 #endif
 
-extern void* str_abortChal_b[];
+extern char str_abortChal_b[];
 extern "C" void* LobbyMan_sendPrivateMessage(LobbyMan*, int, void*);
 
 //100%
@@ -5183,9 +4154,9 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_sendAbortChallenge__FPv);
  *
  * @return LobbyMan_sendPrivateMessage()'s result
  */
-void* LobbyMan::sendAbortChallenge()
+int LobbyMan::sendAbortChallenge()
 {
-    return sendPrivateMessage((int)mOpponent.Str, (void*)str_abortChal_b);
+    return sendPrivateMessage(mOpponent.Str, str_abortChal_b);
 }
 #endif
 
@@ -5200,31 +4171,6 @@ extern char str_StlBlock_b[];
 extern char str_lockChal_b[];
 extern float LobbyMan_challengeCountdown;
 
-struct sMsgListNode_0025FC70 {
-    sMsgListNode_0025FC70* next;
-    sMsgListNode_0025FC70* prev;
-    void* data;
-};
-
-struct sMsgListIter_0025FC70 {
-    sMsgListNode_0025FC70* node;
-    sMsgListIter_0025FC70(sMsgListNode_0025FC70* x) : node(x) {}
-    sMsgListIter_0025FC70(const sMsgListIter_0025FC70& x) : node(x.node) {}
-};
-
-static inline sMsgListIter_0025FC70 sMsgList_0025FC70_insert(sMsgListIter_0025FC70 pos, void* const& x)
-{
-    sMsgListNode_0025FC70* tmp = (sMsgListNode_0025FC70*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
 /**
  * Sends "lockChal" to a player, switches to the given challenge state and restarts the challenge timer.
  *
@@ -5234,14 +4180,14 @@ static inline sMsgListIter_0025FC70 sMsgList_0025FC70_insert(sMsgListIter_0025FC
  * @param playerName    name of the player (a string pointer passed as an int)
  * @param newState    the new mState (23 from LobbyMan_lockChallenge, 24 from LobbyMan_onchallengeresponse)
  */
-void LobbyMan::sendLockChallenge(int playerName, int newState)
+void LobbyMan::sendLockChallenge(const char* playerName, int newState)
 {
     sendPrivateMessage(playerName, str_lockChal_b);
     int kind = 272;
-    *(int*)this = newState;
+    mState = newState;
     online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(kind);
-    void* mp = netEvent;
-    sMsgList_0025FC70_insert((sMsgListNode_0025FC70*)mEventList.mpHead, mp);
+    online_Event* mp = netEvent;
+    EventList_insert(mEventList.mpHead, mp);
     mTimeout = 20.0f;
     LobbyMan_challengeCountdown = 21.0f;
 }
@@ -5257,20 +4203,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 
 extern char str_StlBlock_b[];
 
-// The tag message queue (a g++ 2.95 list<void*> at +0xF0 of the session object): node and iterator.
-// list<void*>::insert(pos, x)
-static inline sMsgListIter sMsgList_insert(sMsgListIter pos, void* const& x)
-{
-    sMsgListNode* tmp = (sMsgListNode*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
 
 struct sName7 {
     char c[7];
@@ -5308,11 +4240,11 @@ extern "C" int cDirtysock_tag_TagFieldSetString(char* buf, int size, const char*
 
 
 // Queue a simple tag message {type, online_Event_vtbl vtable} on the session's list.
-static inline void postMsg(char* self, int type)
+static inline void postMsg(LobbyMan* self, int type)
 {
     online_Event* m = new (str_NetEvent, 0x20000000, 0) online_Event(type);
-    void* mp = m;
-    sMsgList_insert(*(sMsgListNode**)(self + 0xF0), mp);
+    online_Event* mp = m;
+    EventList_insert(self->mEventList.mpHead, mp);
 }
 
 // One rider's race statistics (cBENetworkInterface_networkOpt + 0x330 / + 0x3DC).
@@ -5510,14 +4442,15 @@ static inline int RaceTime(int end)
  * @param statsB    the peer's race statistics (networkOpt OpponentStats)
  */
 // self is a const parameter: its spill reloads are unchanging memory, so sched2 lets the message stores pass them.
-extern "C" void LobbyMan_reportRaceResult(char* const self, int sendName, int idxA, int idxB, sRaceStats* statsA, sRaceStats* statsB)
+extern "C" void LobbyMan_reportRaceResult(LobbyMan* const self, int sendName, int idxA, int idxB, sRaceStats* statsA,
+                                          sRaceStats* statsB)
 {
     char buf[0x800];
-    if (*(int*)self == 0)
+    if (self->mState == 0)
         return;
     void* iface = cBE_getInterface_Fv(cBE_getBE(), 0);
     cBE_getInterface_Fv(SSXApp->BE, 7);
-    char* prof = (char*)SSXApp->GameModeMan;
+    cGameModeMan* prof = SSXApp->GameModeMan;
     int quitA = 0;
     int quitB = 0;
     if (Race()->mCommErrorWasSignificant != 0) {
@@ -5550,7 +4483,7 @@ extern "C" void LobbyMan_reportRaceResult(char* const self, int sendName, int id
     int oppScore;
     if (cBENetworkInterface_networkOpt.bIsHost != 0) {
         myIdx = idxA;
-        myName = *(char**)(self + 0x90);
+        myName = self->mMatch.mHostName.Str;
         myTime = finA ? RaceTime(Race()->mLocalEndTime) : 0;
         myQuitTime = quitA ? RaceTime(Race()->mLocalEndTime) : 0;
         myDone = 0;
@@ -5575,7 +4508,7 @@ extern "C" void LobbyMan_reportRaceResult(char* const self, int sendName, int id
             oppOut = 1;
     } else {
         myIdx = idxB;
-        myName = *(char**)(self + 0x94);
+        myName = self->mMatch.mOppoName.Str;
         myTime = finB ? RaceTime(Race()->mRemoteEndTime) : 0;
         myQuitTime = quitB ? RaceTime(Race()->mRemoteEndTime) : 0;
         myDone = 0;
@@ -5600,10 +4533,10 @@ extern "C" void LobbyMan_reportRaceResult(char* const self, int sendName, int id
             oppOut = 1;
     }
     buf[0] = 0;
-    cDirtysock_tag_TagFieldSetEpoch(buf, 0x800, str_WHEN, *(unsigned int*)(self + 0xA0));
+    cDirtysock_tag_TagFieldSetEpoch(buf, 0x800, str_WHEN, self->mWhen);
     cDirtysock_tag_TagFieldSetString(buf, 0x800, str_REPT, myName);
     if (sendName != 0)
-        cDirtysock_tag_TagFieldSetString(buf, 0x800, str_AUTH, *(const char**)(self + 0x9C));
+        cDirtysock_tag_TagFieldSetString(buf, 0x800, str_AUTH, self->mAuth.Str);
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_COMMERR, Race()->mCommError);
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_SCOMERR, Race()->mCommErrorWasSignificant);
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_PINGRSLT, Race()->mPingResult);
@@ -5616,7 +4549,7 @@ extern "C" void LobbyMan_reportRaceResult(char* const self, int sendName, int id
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_FINISH1, oppOut);
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_DNF0, IsSet(cGameModeMan_bDidNotFinish[myIdx]));
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_DNF1, IsSet(cGameModeMan_bDidNotFinish[oppIdx]));
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_RSLTSLCK, IsSet(*(int*)(prof + 0x9C)));
+    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_RSLTSLCK, IsSet(prof->bAreResultsLocked));
     int mode = cBENewRaceInterface_getLocationID(iface);
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_RACETRA0, mode);
     int ranked = cBENewRaceInterface_newRace.cGameEvent;
@@ -5628,7 +4561,7 @@ extern "C" void LobbyMan_reportRaceResult(char* const self, int sendName, int id
     }
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_RACEEVE0, ranked);
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_DESYNC, Race()->mDesync);
-    cDirtysock_tag_TagFieldSetString(buf, 0x800, str_NAME0, *(const char**)(self + 0x90));
+    cDirtysock_tag_TagFieldSetString(buf, 0x800, str_NAME0, self->mMatch.mHostName.Str);
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_QUIT0, myTime);
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_CHEAT0, myScore);
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_DISC0, myQuitTime);
@@ -5676,7 +4609,7 @@ extern "C" void LobbyMan_reportRaceResult(char* const self, int sendName, int id
         cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_RACETIM1, cGameModeMan_uiFinalScores[oppIdx]);
     else
         cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_SCORE1, cGameModeMan_uiFinalScores[oppIdx]);
-    cDirtysock_tag_TagFieldSetString(buf, 0x800, str_NAME1, *(const char**)(self + 0x94));
+    cDirtysock_tag_TagFieldSetString(buf, 0x800, str_NAME1, self->mMatch.mOppoName.Str);
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_QUIT1, oppTime);
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_CHEAT1, oppScore);
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_DISC1, oppQuitTime);
@@ -5715,7 +4648,7 @@ extern "C" void LobbyMan_reportRaceResult(char* const self, int sendName, int id
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_PLOSTWI1, opp->TotalPointsLostToWipeouts);
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_PLOSTRE1, opp->TotalPointsLostToResets);
     // PORT: function pointer passed through LobbyMan_sendRequest's int parameter.
-    ((LobbyMan*)self)->sendRequest(*(int*)self, 'rank', buf,
+    self->sendRequest(self->mState, 'rank', buf,
                                    (int)LobbyMan_LobbyFunctor_onresultsreportresponse_invoke, 20.0f);
     postMsg(self, 0x100);
 }
@@ -5732,35 +4665,10 @@ extern char str_StlBlock_b[];
 extern void* online_Event_vtbl[];
 extern void* online_ErrorEvent_vtbl[];
 
-struct sMsgListNode0C68 {
-    sMsgListNode0C68* next;
-    sMsgListNode0C68* prev;
-    void* data;
-};
-
-struct sMsgListIter0C68 {
-    sMsgListNode0C68* node;
-    sMsgListIter0C68(sMsgListNode0C68* x) : node(x) {}
-    sMsgListIter0C68(const sMsgListIter0C68& x) : node(x.node) {}
-};
-
-static inline sMsgListIter0C68 sMsgList0C68_insert(sMsgListIter0C68 pos, void* const& x)
+static inline void post_0C68(tLobbyEventList* list, online_Event* msg)
 {
-    sMsgListNode0C68* tmp = (sMsgListNode0C68*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
-static inline void post_0C68(char* lst, void* msg)
-{
-    void* mp = msg;
-    sMsgList0C68_insert(*(sMsgListNode0C68**)(lst + 4), mp);
+    online_Event* mp = msg;
+    EventList_insert(list->mpHead, mp);
 }
 
 /**
@@ -5780,21 +4688,21 @@ void LobbyMan::onresultsreportresponse(LobbyApiMsgT* msg)
     if (msg->mStatus == 0 || (msg->mStatus == kLobbyErr_rank && cBENetworkInterface_networkOpt.bIsRankedGame == 0)) {
         int type = 257;
         online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
-        post_0C68((char*)&mEventList, event);
+        post_0C68(&mEventList, event);
     } else {
         int err = msg->mStatus;
-        char* lst = (char*)&mEventList;
+        tLobbyEventList* list = &mEventList;
         online_ErrorEvent* event = (online_ErrorEvent*)cMemMan_alloc(0xC, str_NetEvent, 0x20000000, 0);
         event->mType = 258;
         VPTR_OF(online_Event, event) = online_Event_vtbl;
         VPTR_OF(online_Event, event) = online_ErrorEvent_vtbl;
         event->mError = err;
-        post_0C68(lst, event);
+        post_0C68(list, event);
         int type = 257;
         online_Event* resultEvent = (online_Event*)cMemMan_alloc(8, str_NetEvent, 0x20000000, 0);
         VPTR_OF(online_Event, resultEvent) = online_Event_vtbl;
         resultEvent->mType = type;
-        post_0C68(lst, resultEvent);
+        post_0C68(list, resultEvent);
     }
 }
 #endif
@@ -5892,12 +4800,12 @@ extern "C" void BuddyMan_createInstance(void)
     buddyMan->miPort = -1;
     buddyMan->miMsgTimeout = 0x15180;
     buddyMan->mResource.Str = (char*)cBXString_EmptyString;
-    buddyMan->mMessagesStart = 0;
-    buddyMan->mMessagesFinish = 0;
-    buddyMan->mMessagesEnd = 0;
-    buddyMan->mChallengersStart = 0;
-    buddyMan->mChallengersFinish = 0;
-    buddyMan->mChallengersEnd = 0;
+    buddyMan->mMessages._M_start = 0;
+    buddyMan->mMessages._M_finish = 0;
+    buddyMan->mMessages._M_end_of_storage = 0;
+    buddyMan->mChallengers._M_start = 0;
+    buddyMan->mChallengers._M_finish = 0;
+    buddyMan->mChallengers._M_end_of_storage = 0;
     buddyMan->mpBuddyApi = 0;
     buddyMan->mpRoster = 0;
     buddyMan->miError = 0;
@@ -5963,13 +4871,13 @@ INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_deleteMessages);
 /**
  * Deletes every received private message, emptying the mMessages vector.
  *
- * Pops the pointers from the back (mMessagesFinish) and deletes each cPrivateMessage (its virtual destructor).
+ * Pops the pointers from the back (mMessages._M_finish) and deletes each cPrivateMessage (its virtual destructor).
  */
 void BuddyMan::deleteMessages()
 {
-    while (mMessagesStart != mMessagesFinish) {
-        cPrivateMessage* message = mMessagesFinish[-1];
-        mMessagesFinish--;
+    while (mMessages._M_start != mMessages._M_finish) {
+        cPrivateMessage* message = mMessages._M_finish[-1];
+        mMessages._M_finish--;
         delete message;
     }
 }
@@ -6011,11 +4919,11 @@ extern "C" void BuddyMan_addMessageSendersToRoster()
 {
     for (int i = 0; i < ((BuddyMan*)Mgr_2610D0())->getNumMessages(); i++)
     {
-        int* message = (int*)((BuddyMan*)Mgr_2610D0())->getMessage(i);
-        if (((BuddyMan*)Mgr_2610D0())->findRosterEntry(*message) < 0)
+        cPrivateMessage* message = (cPrivateMessage*)((BuddyMan*)Mgr_2610D0())->getMessage(i);
+        if (((BuddyMan*)Mgr_2610D0())->findRosterEntry(message->mSender.Str) < 0)
         {
             int out;
-            ((BuddyMan*)Mgr_2610D0())->moveToRosterList(*message, 2, &out);
+            ((BuddyMan*)Mgr_2610D0())->moveToRosterList(message->mSender.Str, 2, &out);
         }
     }
 }
@@ -6045,20 +4953,16 @@ extern char str_cso[];
  * the server's BUDDYSERVERNAME / BUDDYPORT values; BuddyMan_reconnect reconnects with the saved ones. No length checks on
  * the strcpy's.
  *
- * @param self_  the buddy manager
- * @param name_  buddy server host name (at most 0x3F characters)
- * @param port     buddy server port
- * @param a3_    user name (the persona; at most 0x1F characters)
- * @param a4_    password (at most 0x3F characters)
- * @param a5_    resource name, a string pointer passed as an int
+ * @param serverName  buddy server host name (at most 0x3F characters)
+ * @param port        buddy server port
+ * @param userName    user name (the persona; at most 0x1F characters)
+ * @param password    password (at most 0x3F characters)
+ * @param resource    resource name
  */
-// PORT: the unit declares (void*, void*, int, void*, void*, int); the last int is really a string pointer.
-void BuddyMan::connect(void* name_, int port, void* a3_, void* a4_, int a5_)
+void BuddyMan::connect(const char* serverName, int port, const char* userName, const char* password,
+                       const char* resource)
 {
-    const char* name = (const char*)name_;
-    const char* userName = (const char*)a3_;
-    const char* password = (const char*)a4_;
-    const char* resource = (const char*)a5_;
+    const char* name = serverName;
     if (mpBuddyApi == 0)
     {
         createBuddyApi((void*)resource);
@@ -6103,7 +5007,7 @@ void BuddyMan::reconnect()
     if (idx >= 0) {
         bool ok = !*(bool*)&mState;
         if (ok) {
-            connect(this, idx, (char*)&mUserName, (char*)&mPassword, (int)mResource.Str);
+            connect(mServerName, idx, mUserName, mPassword, mResource.Str);
         }
     }
 }
@@ -6217,7 +5121,7 @@ void BuddyMan::createBuddyApi(void* resourceName)
 INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_destroyBuddyApi);
 #ifdef SKIP_ASM
 // PORT: callee defined as returning void* in this unit; called here as void.
-void LobbyMan_sendDecline_v(void* self, int a1) __asm__("LobbyMan_sendDecline__FPvi");
+void LobbyMan_sendDecline_v(LobbyMan* self, const char* playerName) __asm__("LobbyMan_sendDecline__FPvi");
 extern "C" void BuddyApi_freeRoster(void* p);
 extern "C" void BuddyApi_destroy(void* p);
 
@@ -6235,10 +5139,10 @@ void BuddyMan::destroyBuddyApi()
 {
     BuddyMan* self = this;
     if (((void*)self->mpBuddyApi) != 0) {
-        while (self->mChallengersStart != self->mChallengersFinish) {
-            cChallenger* challenger = self->mChallengersFinish[-1];
-            LobbyMan_sendDecline_v(LobbyMan_mLobbyMan, (int)challenger->mName.Str);
-            self->mChallengersFinish--;
+        while (self->mChallengers._M_start != self->mChallengers._M_finish) {
+            cChallenger* challenger = self->mChallengers._M_finish[-1];
+            LobbyMan_sendDecline_v(LobbyMan_mLobbyMan, challenger->mName.Str);
+            self->mChallengers._M_finish--;
             delete challenger;
         }
         BuddyApi_freeRoster(((void*)self->mpBuddyApi));
@@ -6261,35 +5165,10 @@ extern "C" void BuddyMan_setPresence(BuddyMan* self, int a1, int a2, int a3, int
 extern "C" void BuddyMan_BuddyFunctor_onrosterupdate_invoke(void);
 extern "C" int lobbyman_compareRosterNames(void* self, int a1, void* a, void* b);
 
-struct sMsgListNode15C8 {
-    sMsgListNode15C8* next;
-    sMsgListNode15C8* prev;
-    void* data;
-};
-
-struct sMsgListIter15C8 {
-    sMsgListNode15C8* node;
-    sMsgListIter15C8(sMsgListNode15C8* x) : node(x) {}
-    sMsgListIter15C8(const sMsgListIter15C8& x) : node(x.node) {}
-};
-
-static inline sMsgListIter15C8 sMsgList15C8_insert(sMsgListIter15C8 pos, void* const& x)
+static inline void post_15C8(LobbyMan* owner, online_Event* msg)
 {
-    sMsgListNode15C8* tmp = (sMsgListNode15C8*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
-static inline void post_15C8(char* owner, void* msg)
-{
-    void* mp = msg;
-    sMsgList15C8_insert(*(sMsgListNode15C8**)(owner + 0xF0), mp);
+    online_Event* mp = msg;
+    EventList_insert(owner->mEventList.mpHead, mp);
 }
 
 /**
@@ -6341,7 +5220,7 @@ void BuddyMan::onconnect(int* msg)
         } else {
             LobbyMan* owner = LobbyMan_mLobbyMan;
             online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(kNetEvent_BuddyConnect);
-            post_15C8((char*)owner, event);
+            post_15C8(owner, event);
             int error = msg[2];
             mbDisconnected = 1;
             miError = error;
@@ -6441,25 +5320,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
 
-struct sMsgListIter_002618C0 {
-    _List_node<online_Event*>* node;
-    sMsgListIter_002618C0(_List_node<online_Event*>* x) : node(x) {}
-    sMsgListIter_002618C0(const sMsgListIter_002618C0& x) : node(x.node) {}
-};
-
-// list<online::Event*>::insert (gcc-2.95.3 stl_list.h), inlined: a new "StlBlock" node linked in before @p pos.
-static inline sMsgListIter_002618C0 sMsgList_002618C0_insert(sMsgListIter_002618C0 pos, online_Event* const& x)
-{
-    _List_node<online_Event*>* tmp = (_List_node<online_Event*>*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    online_Event** data = &tmp->_M_data;
-    if (data != 0)
-        *data = x;
-    tmp->_M_next = pos.node;
-    tmp->_M_prev = pos.node->_M_prev;
-    ((_List_node<online_Event*>*)pos.node->_M_prev)->_M_next = tmp;
-    pos.node->_M_prev = tmp;
-    return tmp;
-}
 
 /**
  * Posts an online::Event of type 266 on LobbyMan_mLobbyMan's mEventList when a roster add request answers.
@@ -6474,7 +5334,7 @@ extern "C" void BuddyMan_onBuddyAdd(int buddyMan)
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
     online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(266);
     online_Event* mp = event;
-    sMsgList_002618C0_insert((_List_node<online_Event*>*)lobbyMan->mEventList.mpHead, mp);
+    EventList_insert(lobbyMan->mEventList.mpHead, mp);
 }
 #endif
 
@@ -6487,25 +5347,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
 
-struct sMsgListIter_00261970 {
-    _List_node<online_Event*>* node;
-    sMsgListIter_00261970(_List_node<online_Event*>* x) : node(x) {}
-    sMsgListIter_00261970(const sMsgListIter_00261970& x) : node(x.node) {}
-};
-
-// list<online::Event*>::insert (gcc-2.95.3 stl_list.h), inlined: a new "StlBlock" node linked in before @p pos.
-static inline sMsgListIter_00261970 sMsgList_00261970_insert(sMsgListIter_00261970 pos, online_Event* const& x)
-{
-    _List_node<online_Event*>* tmp = (_List_node<online_Event*>*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    online_Event** data = &tmp->_M_data;
-    if (data != 0)
-        *data = x;
-    tmp->_M_next = pos.node;
-    tmp->_M_prev = pos.node->_M_prev;
-    ((_List_node<online_Event*>*)pos.node->_M_prev)->_M_next = tmp;
-    pos.node->_M_prev = tmp;
-    return tmp;
-}
 
 
 /**
@@ -6521,7 +5362,7 @@ extern "C" void BuddyMan_onBuddyDelete(int buddyMan)
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
     online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(267);
     online_Event* mp = event;
-    sMsgList_00261970_insert((_List_node<online_Event*>*)lobbyMan->mEventList.mpHead, mp);
+    EventList_insert(lobbyMan->mEventList.mpHead, mp);
 }
 #endif
 
@@ -6557,25 +5398,6 @@ extern char str_Not_Present[];
 extern char str_pct_02d_pct_02d_pct_02d_pct_02d_pct_02d[];
 extern char str_sp_c[];
 
-struct sMsgListIter_00261A28 {
-    _List_node<online_Event*>* node;
-    sMsgListIter_00261A28(_List_node<online_Event*>* x) : node(x) {}
-    sMsgListIter_00261A28(const sMsgListIter_00261A28& x) : node(x.node) {}
-};
-
-// list<online::Event*>::insert (gcc-2.95.3 stl_list.h), inlined: a new "StlBlock" node linked in before @p pos.
-static inline sMsgListIter_00261A28 sMsgList_00261A28_insert(sMsgListIter_00261A28 pos, online_Event* x)
-{
-    _List_node<online_Event*>* tmp = (_List_node<online_Event*>*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    online_Event** data = &tmp->_M_data;
-    if (data != 0)
-        *data = x;
-    tmp->_M_next = pos.node;
-    tmp->_M_prev = pos.node->_M_prev;
-    ((_List_node<online_Event*>*)pos.node->_M_prev)->_M_next = tmp;
-    pos.node->_M_prev = tmp;
-    return tmp;
-}
 
 static inline void sTagVec_00261A28_remove(char* self, char* name)
 {
@@ -6613,7 +5435,7 @@ void BuddyMan::onReceiveMessage(BuddyApiMsgT* msg)
 
     cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_TYPE), flag, 2, str_Not_Present);
     cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_USER), name, 0x40, str_Not_Present);
-    if (this->isBlockedByName((int)name))
+    if (this->isBlockedByName(name))
         return;
     cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_SUBJ), text, 2255, str_sp_c);
     cDirtysock_tag_TagFieldGetUnk4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_BODY), raw, 0x800, str_Not_Present);
@@ -6621,13 +5443,13 @@ void BuddyMan::onReceiveMessage(BuddyApiMsgT* msg)
     cDirtysock_tag_TagFieldGetDateTime(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_TIME), &year, &month, &day, &hour, &minute, &second, 0);
     sprintf(date, str_pct_02d_pct_02d_pct_02d_pct_02d_pct_02d, month, day, year, hour, minute);
     this->storeMessage(name, text, date);
-    if (this->countMessagesFromName((int)name) >= 0x1F) {
+    if (this->countMessagesFromName(name) >= 0x1F) {
         sTagVec_00261A28_remove(((char*)this), name);
     }
     int kind = 265;
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
     online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(kind);
-    sMsgList_00261A28_insert((_List_node<online_Event*>*)lobbyMan->mEventList.mpHead, event);
+    EventList_insert(lobbyMan->mEventList.mpHead, event);
 }
 #endif
 
@@ -6645,63 +5467,30 @@ extern "C" int BuddyMan_isTempEntry(BuddyMan* self, int a1);
 extern "C" int BuddyMan_getNumRosterEntries(BuddyMan* self);
 extern "C" void BuddyMan_removeTempEntry(BuddyMan* self, int idx);
 extern "C" int BuddyMan_addRosterEntry(BuddyMan* self, char* name, int kind, int* err, char* other);
-struct sPtrVec7128;
-extern "C" void vector_cPrivateMessage_M_insert_aux(sPtrVec7128* self, void** pos, void* const& x);
+extern "C" void vector_cPrivateMessage_M_insert_aux(vector<cPrivateMessage*>* self, cPrivateMessage** pos,
+                                                    cPrivateMessage* const& x);
 
-struct sPtrVec1CD0 {
-    void* alloc;
-    void** start;
-    void** finish;
-    void** eos;
-};
-
-
-static inline void sPtrVec1CD0_construct(void** p, void* const& v)
+static inline void sPtrVec1CD0_construct(cPrivateMessage** p, cPrivateMessage* const& v)
 {
     if (p != 0)
         *p = v;
 }
 
-static inline void sOwner1CD0_push_back(BuddyMan* buddyMan, void* const& x)
+static inline void sOwner1CD0_push_back(BuddyMan* buddyMan, cPrivateMessage* const& x)
 {
-    sPtrVec1CD0* v = &(*(sPtrVec1CD0*)&buddyMan->mMessagesAlloc);
-    if ((*(sPtrVec1CD0*)&buddyMan->mMessagesAlloc).finish != (*(sPtrVec1CD0*)&buddyMan->mMessagesAlloc).eos) {
-        sPtrVec1CD0_construct(v->finish, x);
-        ++(*(sPtrVec1CD0*)&buddyMan->mMessagesAlloc).finish;
+    vector<cPrivateMessage*>* v = &buddyMan->mMessages;
+    if (buddyMan->mMessages._M_finish != buddyMan->mMessages._M_end_of_storage) {
+        sPtrVec1CD0_construct(v->_M_finish, x);
+        ++buddyMan->mMessages._M_finish;
     } else {
-        vector_cPrivateMessage_M_insert_aux((sPtrVec7128*)v, (*(sPtrVec1CD0*)&buddyMan->mMessagesAlloc).finish, x);
+        vector_cPrivateMessage_M_insert_aux(v, buddyMan->mMessages._M_finish, x);
     }
 }
 
-struct sMsgListNode1CD0 {
-    sMsgListNode1CD0* next;
-    sMsgListNode1CD0* prev;
-    void* data;
-};
-
-struct sMsgListIter1CD0 {
-    sMsgListNode1CD0* node;
-    sMsgListIter1CD0(sMsgListNode1CD0* x) : node(x) {}
-    sMsgListIter1CD0(const sMsgListIter1CD0& x) : node(x.node) {}
-};
-
-static inline sMsgListIter1CD0 sMsgList1CD0_insert(sMsgListIter1CD0 pos, void* const& x)
+static inline void post_1CD0(LobbyMan* owner, online_Event* msg)
 {
-    sMsgListNode1CD0* tmp = (sMsgListNode1CD0*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
-static inline void post_1CD0(char* owner, void* msg)
-{
-    void* mp = msg;
-    sMsgList1CD0_insert(*(sMsgListNode1CD0**)(owner + 0xF0), mp);
+    online_Event* mp = msg;
+    EventList_insert(owner->mEventList.mpHead, mp);
 }
 
 /**
@@ -6717,12 +5506,11 @@ static inline void post_1CD0(char* owner, void* msg)
  * @param text    the message text
  * @param date    the formatted date
  */
-// PORT: name pointers passed through int parameters of some callees.
 void BuddyMan::storeMessage(char* name, char* text, char* date)
 {
-    if (isBuddyByName((int)name) == 0
-        && isBlockedByName((int)name) == 0
-        && isTempEntryByName((int)name) == 0) {
+    if (isBuddyByName(name) == 0
+        && isBlockedByName(name) == 0
+        && isTempEntryByName(name) == 0) {
         int err;
         addRosterEntry(name, 2, &err, 0);
         if (err == 2) {
@@ -6736,10 +5524,10 @@ void BuddyMan::storeMessage(char* name, char* text, char* date)
             int type = 264;
             LobbyMan* owner = LobbyMan_mLobbyMan;
             online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(type);
-            post_1CD0((char*)owner, netEvent);
+            post_1CD0(owner, netEvent);
         }
     }
-    void* message = new (str_cPrivateMessage_b, 0x20000000, 0) cPrivateMessage(name, text, date);
+    cPrivateMessage* message = new (str_cPrivateMessage_b, 0x20000000, 0) cPrivateMessage(name, text, date);
     sOwner1CD0_push_back(this, message);
 }
 #endif
@@ -6773,8 +5561,7 @@ extern "C" void BuddyMan_BuddyFunctor_onBuddyDelete_invoke(void* self, void* a1,
  * @param out      receives the error code: 0 on success, else BuddyMan_addRosterEntry()'s (1 list full, 2 flag-0x100000 entries
  *                 full, 3 own persona)
  */
-// PORT: the unit declares (void*, int, int, void*); a1 carries the name pointer.
-void BuddyMan::moveToRosterList(int rawName, int kind, void* out)
+void BuddyMan::moveToRosterList(const char* rawName, int kind, void* out)
 {
     char* name = (char*)rawName;
     int* err = (int*)out;
@@ -6972,7 +5759,7 @@ int BuddyMan_isBuddy_2(void* self, int a1) __asm__("BuddyMan_isBuddy__FPv");
  * @param name  the player's name (a string pointer passed as an int)
  * @return nonzero when the player is on the roster with flag 4, otherwise 0
  */
-int BuddyMan::isBuddyByName(int name)
+int BuddyMan::isBuddyByName(const char* name)
 {
     return BuddyMan_isBuddy_2(this, findRosterEntry(name));
 }
@@ -7016,7 +5803,7 @@ int BuddyMan_isBlocked_2(void* self, int a1) __asm__("BuddyMan_isBlocked__FPv");
  * @param name  the player name, passed as an int
  * @return 1 when the entry exists and has the flag, otherwise 0
  */
-int BuddyMan::isBlockedByName(int name)
+int BuddyMan::isBlockedByName(const char* name)
 {
     return BuddyMan_isBlocked_2(this, findRosterEntry(name));
 }
@@ -7079,7 +5866,7 @@ extern "C" int BuddyMan_isTempEntry(BuddyMan* self, int a1);
  * @param name  the player name, passed as an int
  * @return 1 when the entry exists and has the bit, otherwise 0
  */
-int BuddyMan::isTempEntryByName(int name)
+int BuddyMan::isTempEntryByName(const char* name)
 {
     return isTempEntry(findRosterEntry(name));
 }
@@ -7100,14 +5887,13 @@ extern "C" void* BuddyMan_getRosterEntry(BuddyMan* self, int idx);
  * @param name  the player name, passed as an int
  * @return the entry's index, or -1 when no entry has that name
  */
-// PORT: a1 carries a name pointer in an int (the unit's declaration).
-int BuddyMan::findRosterEntry(int name)
+int BuddyMan::findRosterEntry(const char* name)
 {
     int i;
     int n = getNumRosterEntries();
     for (i = 0; i < n; i++) {
         void* rosterEntry = getRosterEntry(i);
-        if (rosterEntry != 0 && strcmp(rosterEntry, (void*)name) == 0) {
+        if (rosterEntry != 0 && strcmp(rosterEntry, (char*)name) == 0) {
             return i;
         }
     }
@@ -7321,8 +6107,8 @@ extern char str_en[];
  * @param detail2     second detail string (SZ2), passed as an int, or 0
  * @param detail3     third detail string (SZ3), passed as an int, or 0
  */
-// PORT: the unit declares every argument as int; a3..a5 are really string pointers.
-void BuddyMan::setPresence(int presenceState, int locationId, int detail1, int detail2, int detail3)
+void BuddyMan::setPresence(int presenceState, int locationId, const char* detail1, const char* detail2,
+                           const char* detail3)
 {
     if (mpBuddyApi == 0)
         return;
@@ -7333,12 +6119,12 @@ void BuddyMan::setPresence(int presenceState, int locationId, int detail1, int d
     cDirtysock_tag_TagFieldSetNumber(buf, 80, str_LOCID_b, locationId);
     if (detail1 != 0)
     {
-        cDirtysock_tag_TagFieldSetString(buf, 80, str_SZ1_b, (const char*)detail1);
+        cDirtysock_tag_TagFieldSetString(buf, 80, str_SZ1_b, detail1);
         if (detail2 != 0)
         {
-            cDirtysock_tag_TagFieldSetString(buf, 80, str_SZ2_b, (const char*)detail2);
+            cDirtysock_tag_TagFieldSetString(buf, 80, str_SZ2_b, detail2);
             if (detail3 != 0)
-                cDirtysock_tag_TagFieldSetString(buf, 80, str_SZ3_b, (const char*)detail3);
+                cDirtysock_tag_TagFieldSetString(buf, 80, str_SZ3_b, detail3);
         }
     }
     BuddyApi_clearPresenceTexts(mpBuddyApi);
@@ -7381,13 +6167,13 @@ int BuddyMan::checkPresenceState(int sel)
 INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_getNumMessages);
 #ifdef SKIP_ASM
 /**
- * Returns the number of received private messages (the mMessagesStart..mMessagesFinish vector).
+ * Returns the number of received private messages (the mMessages vector's size).
  *
  * @return the message count
  */
 int BuddyMan::getNumMessages()
 {
-    return ((int)mMessagesFinish - (int)mMessagesStart) >> 2;
+    return mMessages._M_finish - mMessages._M_start;
 }
 #endif
 
@@ -7445,7 +6231,7 @@ extern "C" int BuddyMan_countMessagesFrom(BuddyMan* self, int a1);
  * @param name  the player name, passed as an int
  * @return the number of messages from that player, or -1 when the name is not on the roster
  */
-int BuddyMan::countMessagesFromName(int name)
+int BuddyMan::countMessagesFromName(const char* name)
 {
     return countMessagesFrom(findRosterEntry(name));
 }
@@ -7464,10 +6250,10 @@ extern "C" int strcmp(void*, void*);
  * @param name  the player name
  * @return true when a message from that player is held
  */
-bool BuddyMan::hasMessageFrom(void* name)
+bool BuddyMan::hasMessageFrom(const char* name)
 {
-    for (void*** it = (void***)mMessagesStart; it != (void***)mMessagesFinish; it++) {
-        if (strcmp(**it, name) == 0)
+    for (cPrivateMessage** it = mMessages._M_start; it != mMessages._M_finish; it++) {
+        if (strcmp((*it)->mSender.Str, (char*)name) == 0)
             return true;
     }
     return false;
@@ -7488,9 +6274,9 @@ INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_hasAnyMessage);
  */
 bool BuddyMan::hasAnyMessage(void** nameStr)
 {
-    void*** messageIter = (void***)mMessagesStart;
-    if (messageIter != (void***)mMessagesFinish) {
-        strcmp(**messageIter, *nameStr);
+    cPrivateMessage** messageIter = mMessages._M_start;
+    if (messageIter != mMessages._M_finish) {
+        strcmp((*messageIter)->mSender.Str, *nameStr);
         return true;
     }
     return false;
@@ -7512,69 +6298,35 @@ extern "C" int BuddyMan_getNumRosterEntries(BuddyMan* self);
 extern "C" void BuddyMan_removeTempEntry(BuddyMan* self, int idx);
 extern "C" void BuddyMan_declineChallenge(BuddyMan* self, void* name);
 extern "C" bool BuddyMan_hasChallengeFrom(BuddyMan* self, char* name);
-extern "C" void* strcasecmp(void*, void*);
-struct sPtrVec72C8;
-extern "C" void vector_cChallenger_M_insert_aux(sPtrVec72C8* self, void** pos, void* const& x);
+extern "C" int strcasecmp(void*, void*);
+extern "C" void vector_cChallenger_M_insert_aux(vector<cChallenger*>* self, cChallenger** pos, cChallenger* const& x);
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
 extern char str_cChallenger[];
 extern char cChallenger_vtbl[];
 
-struct sMsgListNode_262AF0 {
-    sMsgListNode_262AF0* next;
-    sMsgListNode_262AF0* prev;
-    void* data;
-};
-
-struct sMsgListIter_262AF0 {
-    sMsgListNode_262AF0* node;
-    sMsgListIter_262AF0(sMsgListNode_262AF0* x) : node(x) {}
-    sMsgListIter_262AF0(const sMsgListIter_262AF0& x) : node(x.node) {}
-};
-
-static inline sMsgListIter_262AF0 sMsgList_262AF0_insert(sMsgListIter_262AF0 pos, void* const& x)
+static inline void post_262AF0(LobbyMan* owner, online_Event* msg)
 {
-    sMsgListNode_262AF0* tmp = (sMsgListNode_262AF0*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
+    online_Event* mp = msg;
+    EventList_insert(owner->mEventList.mpHead, mp);
 }
 
-static inline void post_262AF0(char* owner, void* msg)
-{
-    void* mp = msg;
-    sMsgList_262AF0_insert(*(sMsgListNode_262AF0**)(owner + 0xF0), mp);
-}
-
-struct sObjVec_262AF0 {
-    void* alloc;
-    void** start;
-    void** finish;
-    void** eos;
-};
-
-static inline void construct_262AF0(void** p, void* const& x)
+static inline void construct_262AF0(cChallenger** p, cChallenger* const& x)
 {
     if (p != 0)
         *p = x;
 }
 
-static inline void push_back_262AF0(char* vo, sObjVec_262AF0* v, void* const& x)
+static inline void push_back_262AF0(BuddyMan* o, vector<cChallenger*>* v, cChallenger* const& x)
 {
-    BuddyMan* o = (BuddyMan*)vo;
-    if ((void**)o->mChallengersFinish != (void**)o->mChallengersEnd)
+    if (o->mChallengers._M_finish != o->mChallengers._M_end_of_storage)
     {
-        construct_262AF0(v->finish, x);
-        ++*(void***)&o->mChallengersFinish;
+        construct_262AF0(v->_M_finish, x);
+        ++o->mChallengers._M_finish;
     }
     else
     {
-        vector_cChallenger_M_insert_aux((sPtrVec72C8*)v, (void**)o->mChallengersFinish, x);
+        vector_cChallenger_M_insert_aux(v, o->mChallengers._M_finish, x);
     }
 }
 
@@ -7613,7 +6365,7 @@ void BuddyMan::addChallenge(char* name, int locationId, int gameMode, int gameEv
         return;
     while (hasChallengeFrom(name))
         declineChallenge(name);
-    int idx = findRosterEntry((int)name);
+    int idx = findRosterEntry(name);
     if (idx < 0)
     {
         int err;
@@ -7633,7 +6385,7 @@ void BuddyMan::addChallenge(char* name, int locationId, int gameMode, int gameEv
             addRosterEntry(name, 2, &err, 0);
             LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
             online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(type);
-            post_262AF0((char*)lobbyMan, netEvent);
+            post_262AF0(lobbyMan, netEvent);
         }
     }
     else if (BuddyMan_isBlocked_2(((char*)this), idx))
@@ -7642,25 +6394,26 @@ void BuddyMan::addChallenge(char* name, int locationId, int gameMode, int gameEv
     }
     cChallenger* challenger = new (str_cChallenger, 0x20000000, 0) cChallenger(name, locationId, gameMode, gameEvent,
         ranked, multipliers, powerUps, numberAI, pointIcons, messageText, statField2, statTotal, statField6, rank);
-    void* op = challenger;
-    push_back_262AF0(((char*)this), (sObjVec_262AF0*)(&mChallengersAlloc), op);
+    cChallenger* op = challenger;
+    push_back_262AF0(this, &mChallengers, op);
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
     online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(236);
-    post_262AF0((char*)lobbyMan, netEvent);
+    post_262AF0(lobbyMan, netEvent);
 }
 #endif
 
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_findChallenge);
 #ifdef SKIP_ASM
-static inline unsigned int BuddyMan_findChallenge_count(void* self)
+static inline unsigned int BuddyMan_findChallenge_count(BuddyMan* self)
 {
-    return *(void***)((char*)self + 0xC0) - *(void***)((char*)self + 0xBC);
+    return self->mChallengers._M_finish - self->mChallengers._M_start;
 }
 
-static inline void** BuddyMan_findChallenge_at(void* self, unsigned int i)
+static inline cChallenger* BuddyMan_findChallenge_at(BuddyMan* self, unsigned int i)
 {
-    return *(void***)((char*)*(void***)((char*)self + 0xBC) + (i << 2));
+    cChallenger** slot = self->mChallengers._M_start + i;
+    return *slot;
 }
 
 /**
@@ -7671,11 +6424,11 @@ static inline void** BuddyMan_findChallenge_at(void* self, unsigned int i)
  * @param name  the challenger's name
  * @return the index in the challenger vector, or -1 when there is none
  */
-int BuddyMan::findChallenge(void* name)
+int BuddyMan::findChallenge(const char* name)
 {
     for (unsigned int i = 0; i < BuddyMan_findChallenge_count(this); i++) {
-        void** challenger = BuddyMan_findChallenge_at(this, i);
-        if (challenger != 0 && strcasecmp(*challenger, name) == 0) {
+        cChallenger* challenger = BuddyMan_findChallenge_at(this, i);
+        if (challenger != 0 && strcasecmp(challenger->mName.Str, (char*)name) == 0) {
             return i;
         }
     }
@@ -7687,7 +6440,7 @@ int BuddyMan::findChallenge(void* name)
 INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_removeTempEntry);
 #ifdef SKIP_ASM
 // PORT: callee defined as returning void* in this unit; called here as void.
-void LobbyMan_sendDecline_v(void* self, int a1) __asm__("LobbyMan_sendDecline__FPvi");
+void LobbyMan_sendDecline_v(LobbyMan* self, const char* playerName) __asm__("LobbyMan_sendDecline__FPvi");
 extern "C" void* cBXString_cBXString2(void* self, const char* s);
 extern "C" int BuddyMan_isTempEntry(BuddyMan* self, int a1);
 extern "C" void* BuddyMan_getRosterEntry(BuddyMan* self, int idx);
@@ -7699,19 +6452,13 @@ extern "C" void BuddyMan_removeMessageAt(BuddyMan* self, int i);
 extern "C" void* BuddyMan_getMessage(BuddyMan* self, unsigned int i);
 extern "C" void BuddyApi_removeUser(void* h, void* e, void* cb, void* user, int timeout);
 extern "C" void* func_0041610C(void* dst, const void* src, unsigned int n);
-extern "C" void* strcasecmp(void*, void*);
+extern "C" int strcasecmp(void*, void*);
 extern "C" void BuddyMan_BuddyFunctor_onBuddyDelete_invoke(void* self, void* a1, int a2);
 
 
-struct sObjVec_262EC0 {
-    void* alloc;
-    void** mStart;
-    void** mFinish;
-};
-
-static inline void** sObjVec_262EC0_copy(void** first, void** last, void** result)
+static inline cChallenger** sObjVec_262EC0_copy(cChallenger** first, cChallenger** last, cChallenger** result)
 {
-    func_0041610C(result, first, (last - first) * sizeof(void*));
+    func_0041610C(result, first, (last - first) * sizeof(cChallenger*));
     return result + (last - first);
 }
 
@@ -7747,14 +6494,14 @@ void BuddyMan::removeTempEntry(int idx)
     if (hasChallengeFrom(nameStr.Str))
     {
         // PORT: the name is passed through an int parameter.
-        LobbyMan_sendDecline_v(LobbyMan_mLobbyMan, (int)nameStr.Str);
+        LobbyMan_sendDecline_v(LobbyMan_mLobbyMan, nameStr.Str);
         int k = findChallenge(nameStr.Str);
-        sObjVec_262EC0* challengers = (sObjVec_262EC0*)(&mChallengersAlloc);
-        // PORT: pointer arithmetic through int.
-        void** pos = (void**)(k * 4 + (int)(void**)mChallengersStart);
-        if (pos + 1 != (void**)mChallengersFinish)
-            sObjVec_262EC0_copy(pos + 1, challengers->mFinish, pos);
-        --*(void***)&mChallengersFinish;
+        vector<cChallenger*>* challengers = &mChallengers;
+        // PORT: pointer arithmetic through int (retail adds the scaled index first).
+        cChallenger** pos = (cChallenger**)(k * 4 + (int)mChallengers._M_start);
+        if (pos + 1 != mChallengers._M_finish)
+            sObjVec_262EC0_copy(pos + 1, challengers->_M_finish, pos);
+        --mChallengers._M_finish;
     }
 }
 #endif
@@ -7763,7 +6510,7 @@ void BuddyMan::removeTempEntry(int idx)
 INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_declineChallenge);
 #ifdef SKIP_ASM
 // PORT: callee defined as returning void* in this unit; called here as void.
-void LobbyMan_sendDecline_v(void* self, int a1) __asm__("LobbyMan_sendDecline__FPvi");
+void LobbyMan_sendDecline_v(LobbyMan* self, const char* playerName) __asm__("LobbyMan_sendDecline__FPvi");
 extern "C" void* func_0041610C(void* dst, const void* src, unsigned int n);
 extern "C" int BuddyMan_isTempEntryByName(BuddyMan* self, int a1);
 extern "C" bool BuddyMan_hasMessageFrom(BuddyMan* self, void* name);
@@ -7772,15 +6519,11 @@ extern "C" void* BuddyMan_getRosterEntry(BuddyMan* self, int idx);
 extern "C" void BuddyApi_removeUser(void* h, void* e, void* cb, void* user, int timeout);
 extern "C" void BuddyMan_BuddyFunctor_onBuddyDelete_invoke(void* self, void* a1, int a2);
 
-struct sTagsUnkObjVec18 {
-    void* alloc;
-    void** mStart;
-    void** mFinish;
-};
-
-static inline void** sTagsUnkObjVec18_copy(void** first, void** last, void** result)
+// [L] stl_algobase.h's copy() of a pointer range: one memmove (func_0041610C); also used by BuddyMan_removeMessage.
+template <class T>
+static inline T* sTagsUnkObjVec18_copy(T* first, T* last, T* result)
 {
-    func_0041610C(result, first, (last - first) * sizeof(void*));
+    func_0041610C(result, first, (last - first) * sizeof(T));
     return result + (last - first);
 }
 
@@ -7795,22 +6538,22 @@ static inline void** sTagsUnkObjVec18_copy(void** first, void** last, void** res
  * @param name  the challenger's name
  */
 // PORT: the name is passed through int parameters of some callees.
-void BuddyMan::declineChallenge(void* name)
+void BuddyMan::declineChallenge(const char* name)
 {
     int idx = findChallenge(name);
     if (idx >= 0) {
-        LobbyMan_sendDecline_v(LobbyMan_mLobbyMan, (int)name);
-        sTagsUnkObjVec18* challengers = (sTagsUnkObjVec18*)&mChallengersAlloc;
-        void** pos = (void**)mChallengersStart + idx;
-        cChallenger* obj = (cChallenger*)*pos;
-        if (pos + 1 != (void**)mChallengersFinish) {
-            sTagsUnkObjVec18_copy(pos + 1, challengers->mFinish, pos);
+        LobbyMan_sendDecline_v(LobbyMan_mLobbyMan, name);
+        vector<cChallenger*>* challengers = &mChallengers;
+        cChallenger** pos = mChallengers._M_start + idx;
+        cChallenger* obj = *pos;
+        if (pos + 1 != mChallengers._M_finish) {
+            sTagsUnkObjVec18_copy(pos + 1, challengers->_M_finish, pos);
         }
-        --*(void***)&mChallengersFinish;
+        --mChallengers._M_finish;
         delete obj;
-        if (isTempEntryByName((int)name)) {
+        if (isTempEntryByName(name)) {
             if (hasMessageFrom(name) == 0) {
-                void* rosterEntry = getRosterEntry(findRosterEntry((int)name));
+                void* rosterEntry = getRosterEntry(findRosterEntry(name));
                 if (rosterEntry != 0) {
                     // PORT: function pointer passed as a callback argument.
                     BuddyApi_removeUser(mpBuddyApi, rosterEntry, (void*)BuddyMan_BuddyFunctor_onBuddyDelete_invoke, this, 600);
@@ -7838,12 +6581,12 @@ extern "C" int strcmp(void*, void*);
 // Returns 1 if any entry's name equals `name`.
 bool BuddyMan::hasChallengeFrom(char* name)
 {
-    if (((void***)mChallengersFinish - (void***)mChallengersStart) == 0)
+    if ((mChallengers._M_finish - mChallengers._M_start) == 0)
         return false;
-    for (void*** it = (void***)mChallengersStart; it != (void***)mChallengersFinish; it++) {
-        void** challenger = *it;
+    for (cChallenger** it = mChallengers._M_start; it != mChallengers._M_finish; it++) {
+        cChallenger* challenger = *it;
         cBXString nameCopy(name);
-        if (strcmp(*challenger, name) == 0) {
+        if (strcmp(challenger->mName.Str, name) == 0) {
             return true;
         }
     }
@@ -7864,12 +6607,12 @@ INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_hasChallengeFromString);
  */
 bool BuddyMan::hasChallengeFromString(void** name)
 {
-    if ((unsigned int)((void**)mChallengersFinish - (void**)mChallengersStart) == 0) {
+    if ((unsigned int)(mChallengers._M_finish - mChallengers._M_start) == 0) {
         return false;
     }
-    for (void** it = (void**)mChallengersStart; it != (void**)mChallengersFinish; it++) {
-        void* challenger = *it;
-        if (strcmp(*(void**)challenger, *name) == 0) {
+    for (cChallenger** it = mChallengers._M_start; it != mChallengers._M_finish; it++) {
+        cChallenger* challenger = *it;
+        if (strcmp(challenger->mName.Str, *name) == 0) {
             return true;
         }
     }
@@ -7889,14 +6632,14 @@ INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_getChallengeFrom);
  * @param name  the challenger's name
  * @return the cChallenger, or 0 when none is pending from that player
  */
-void* BuddyMan::getChallengeFrom(void* name)
+cChallenger* BuddyMan::getChallengeFrom(const char* name)
 {
-    if ((unsigned int)((void**)mChallengersFinish - (void**)mChallengersStart) == 0) {
+    if ((unsigned int)(mChallengers._M_finish - mChallengers._M_start) == 0) {
         return 0;
     }
-    for (void** it = (void**)mChallengersStart; it != (void**)mChallengersFinish; it++) {
-        void* challenger = *it;
-        if (strcmp(*(void**)challenger, name) == 0) {
+    for (cChallenger** it = mChallengers._M_start; it != mChallengers._M_finish; it++) {
+        cChallenger* challenger = *it;
+        if (strcmp(challenger->mName.Str, (char*)name) == 0) {
             return challenger;
         }
     }
@@ -7915,12 +6658,13 @@ INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_getChallenge);
  */
 void* BuddyMan::getChallenge(unsigned int i)
 {
-    cChallenger** begin = mChallengersStart;
-    cChallenger** end = mChallengersFinish;
+    cChallenger** begin = mChallengers._M_start;
+    cChallenger** end = mChallengers._M_finish;
     if (i >= (unsigned int)(end - begin)) {
         return 0;
     }
-    return *(void**)((char*)begin + (i << 2));
+    cChallenger** slot = begin + i;
+    return *slot;
 }
 #endif
 
@@ -7969,7 +6713,7 @@ INCLUDE_ASM("dirtysock/tagsunk", func_002633C8);
  * @param name  the player name, passed as an int
  * @return func_00263338()'s result for the entry BuddyMan_findRosterEntry() finds (0 when the name is not on the roster)
  */
-int BuddyMan::func_002633C8(int name)
+int BuddyMan::func_002633C8(const char* name)
 {
     return func_00263338(findRosterEntry(name));
 }
@@ -8028,7 +6772,7 @@ extern "C" bool BuddyMan_isInSameGame(BuddyMan* self, int a1);
  * @param name  the player name, passed as an int
  * @return BuddyMan_isInSameGame()'s result for the entry BuddyMan_findRosterEntry() finds (0 when the name is not on the roster)
  */
-int BuddyMan::isInSameGameByName(int name)
+int BuddyMan::isInSameGameByName(const char* name)
 {
     return isInSameGame(findRosterEntry(name));
 }
@@ -8055,8 +6799,7 @@ extern "C" int lobbyman_compareRosterNames(void* self, int sortParam, void* lhs,
     if (rhs == 0) {
         return -1;
     }
-    // PORT: strcasecmp (strcmp-like) is declared void* in this unit but returns int
-    return (int)strcasecmp(lhs, rhs);
+    return strcasecmp(lhs, rhs);
 }
 #endif
 
@@ -8074,14 +6817,14 @@ INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_removeMessage);
  */
 void BuddyMan::removeMessage(void* obj)
 {
-    for (void** it = (void**)mMessagesFinish; it != (void**)mMessagesStart; it--) {
-        cPrivateMessage* message = (cPrivateMessage*)((char*)*it);
-        if (((char*)message) == obj) {
-            sTagsUnkObjVec18* messages = (sTagsUnkObjVec18*)(&mMessagesAlloc);
-            if (it + 1 != (void**)mMessagesFinish) {
-                sTagsUnkObjVec18_copy(it + 1, messages->mFinish, it);
+    for (cPrivateMessage** it = mMessages._M_finish; it != mMessages._M_start; it--) {
+        cPrivateMessage* message = *it;
+        if (message == obj) {
+            vector<cPrivateMessage*>* messages = &mMessages;
+            if (it + 1 != mMessages._M_finish) {
+                sTagsUnkObjVec18_copy(it + 1, messages->_M_finish, it);
             }
-            --*(void***)&mMessagesFinish;
+            --mMessages._M_finish;
             delete message;
             break;
         }
@@ -8094,15 +6837,10 @@ INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_removeMessageAt);
 #ifdef SKIP_ASM
 extern "C" void* func_0041610C(void* dst, const void* src, unsigned int n);
 
-struct sTagsUnkObjVec {
-    void* alloc;
-    void** mStart;
-    void** mFinish;
-};
-
-static inline void** sTagsUnkObjVec_copy(void** first, void** last, void** result)
+static inline cPrivateMessage** sTagsUnkObjVec_copy(cPrivateMessage** first, cPrivateMessage** last,
+                                                    cPrivateMessage** result)
 {
-    func_0041610C(result, first, (last - first) * sizeof(void*));
+    func_0041610C(result, first, (last - first) * sizeof(cPrivateMessage*));
     return result + (last - first);
 }
 
@@ -8116,13 +6854,13 @@ static inline void** sTagsUnkObjVec_copy(void** first, void** last, void** resul
  */
 void BuddyMan::removeMessageAt(int idx)
 {
-    sTagsUnkObjVec* messages = (sTagsUnkObjVec*)&mMessagesAlloc;
-    void** pos = (void**)mMessagesStart + idx;
-    cPrivateMessage* obj = (cPrivateMessage*)((char*)*pos);
-    if (pos + 1 != (void**)mMessagesFinish) {
-        sTagsUnkObjVec_copy(pos + 1, messages->mFinish, pos);
+    vector<cPrivateMessage*>* messages = &mMessages;
+    cPrivateMessage** pos = mMessages._M_start + idx;
+    cPrivateMessage* obj = *pos;
+    if (pos + 1 != mMessages._M_finish) {
+        sTagsUnkObjVec_copy(pos + 1, messages->_M_finish, pos);
     }
-    --*(void***)&mMessagesFinish;
+    --mMessages._M_finish;
     delete obj;
 }
 #endif
@@ -8138,12 +6876,13 @@ INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_getMessage);
  */
 void* BuddyMan::getMessage(unsigned int i)
 {
-    cPrivateMessage** begin = mMessagesStart;
-    cPrivateMessage** end = mMessagesFinish;
+    cPrivateMessage** begin = mMessages._M_start;
+    cPrivateMessage** end = mMessages._M_finish;
     if (i >= (unsigned int)(end - begin)) {
         return 0;
     }
-    return *(void**)((char*)begin + (i << 2));
+    cPrivateMessage** slot = begin + i;
+    return *slot;
 }
 #endif
 
@@ -8215,31 +6954,6 @@ extern "C" void BuddyMan_reconnect(BuddyMan* p);
 extern "C" void LobbyMan_disconnect(LobbyMan* self);
 extern "C" void BuddyMan_disconnect(BuddyMan* p);
 extern "C" void cCommSystem_netConnDisconnect(void* p);
-struct sMsgListNode36F0 {
-    sMsgListNode36F0* next;
-    sMsgListNode36F0* prev;
-    void* data;
-};
-
-struct sMsgListIter36F0 {
-    sMsgListNode36F0* node;
-    sMsgListIter36F0(sMsgListNode36F0* x) : node(x) {}
-    sMsgListIter36F0(const sMsgListIter36F0& x) : node(x.node) {}
-};
-
-static inline sMsgListIter36F0 sMsgList36F0_insert(sMsgListIter36F0 pos, void* const& x)
-{
-    sMsgListNode36F0* tmp = (sMsgListNode36F0*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
 static inline bool isState_36F0(int st)
 {
     return cCommSystem_mCommSystem->mNetConnState == st;
@@ -8272,8 +6986,8 @@ extern "C" void cConnMan_disconnect(int* out, int val)
         if (val != 0) {
             LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
             online_NetErrorEvent* errorEvent = new (str_NetErrorEvent, 0x20000000, 0) online_NetErrorEvent(val);
-            void* mp = errorEvent;
-            sMsgList36F0_insert(((sMsgListNode36F0*)lobbyMan->mEventList.mpHead), mp);
+            online_Event* mp = errorEvent;
+            EventList_insert(((tEventListNode*)lobbyMan->mEventList.mpHead), mp);
         }
         *out = 0;
     }
@@ -8296,35 +7010,10 @@ static inline bool isState_3828(int st)
     return cCommSystem_mCommSystem->mNetConnState == st;
 }
 
-struct sMsgListNode3828 {
-    sMsgListNode3828* next;
-    sMsgListNode3828* prev;
-    void* data;
-};
-
-struct sMsgListIter3828 {
-    sMsgListNode3828* node;
-    sMsgListIter3828(sMsgListNode3828* x) : node(x) {}
-    sMsgListIter3828(const sMsgListIter3828& x) : node(x.node) {}
-};
-
-static inline sMsgListIter3828 sMsgList3828_insert(sMsgListIter3828 pos, void* const& x)
+static inline void post_3828(LobbyMan* self, online_Event* msg)
 {
-    sMsgListNode3828* tmp = (sMsgListNode3828*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
-static inline void post_3828(char* self, void* msg)
-{
-    void* mp = msg;
-    sMsgList3828_insert(*(sMsgListNode3828**)(self + 0xF0), mp);
+    online_Event* mp = msg;
+    EventList_insert(self->mEventList.mpHead, mp);
 }
 
 
@@ -8347,7 +7036,7 @@ void cConnMan::update()
             mState = 2;
             LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
             online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(261);
-            post_3828((char*)lobbyMan, netEvent);
+            post_3828(lobbyMan, netEvent);
         } else if (isState_3828(6)) {
             cConnMan_disconnect((int*)this, cCommSystem_mCommSystem->mNetConnError);
         } else {
@@ -8403,21 +7092,12 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 void cBENewRaceInterface_setNumberHumans(void* self, int n);
 extern "C" void cBENewPlayerInterface_setPlayerCtrlID(void* self, int a1, int a2);
 extern "C" int cCommSystem_openDSockChannel(void* comm, const char* addr, unsigned short port, int a3);
-extern "C" void cVoipMan_connect(cVoipMan* self, void* ip);
+extern "C" void cVoipMan_connect(cVoipMan* self, unsigned int ip);
 extern "C" void cVoipMan_turnVoiceOn(cVoipMan* self);
 extern void* VoipMan;
 extern float cGameConnMan_connectTimeout;
 extern int cBEOptionInterface_mOption[];
 extern char str_pct_d_pct_d_pct_d_pct_d_b[];
-
-struct sNetCfg_002639E0 {
-    int active;     // 0x0
-    int f4;         // 0x4
-    int chan;       // 0x8
-    int port;       // 0xC
-    float rate;     // 0x10
-};
-
 
 /**
  * Sets up a two-player online race and opens the peer-to-peer channel to the opponent.
@@ -8460,7 +7140,7 @@ void cGameConnMan::connect(unsigned int ip, int isHost, int ctrlId, int cancel)
     mChannel = cCommSystem_openDSockChannel(cCommSystem_mCommSystem, buf, cBENetworkInterface_networkOpt.iPort, isHost);
     cBE_getInterface_Fv(cBE_getBE(), 4);
     if ((cBEOptionInterface_mOption[0] >> 18) & 1) {
-        ((cVoipMan*)VoipMan)->connect((void*)ip);
+        ((cVoipMan*)VoipMan)->connect(ip);
         ((cVoipMan*)VoipMan)->turnVoiceOn();
     }
     mTimeout = cGameConnMan_connectTimeout;
@@ -8486,35 +7166,10 @@ extern "C" void cVoipMan_disconnect(cVoipMan* self);
 extern "C" void cVoipMan_turnVoiceOff(cVoipMan* self);
 extern "C" void LobbyMan_leaveGame(LobbyMan* self, int type);
 
-struct sMsgListNode3BA8 {
-    sMsgListNode3BA8* next;
-    sMsgListNode3BA8* prev;
-    void* data;
-};
-
-struct sMsgListIter3BA8 {
-    sMsgListNode3BA8* node;
-    sMsgListIter3BA8(sMsgListNode3BA8* x) : node(x) {}
-    sMsgListIter3BA8(const sMsgListIter3BA8& x) : node(x.node) {}
-};
-
-static inline sMsgListIter3BA8 sMsgList3BA8_insert(sMsgListIter3BA8 pos, void* const& x)
+static inline void post_3BA8(LobbyMan* self, online_Event* msg)
 {
-    sMsgListNode3BA8* tmp = (sMsgListNode3BA8*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
-static inline void post_3BA8(char* self, void* msg)
-{
-    void* mp = msg;
-    sMsgList3BA8_insert(*(sMsgListNode3BA8**)(self + 0xF0), mp);
+    online_Event* mp = msg;
+    EventList_insert(self->mEventList.mpHead, mp);
 }
 
 /**
@@ -8544,11 +7199,11 @@ void cGameConnMan::shutdown(int reason)
     if (reason == 1) {
         LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
         online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(268);
-        post_3BA8((char*)lobbyMan, netEvent);
+        post_3BA8(lobbyMan, netEvent);
     } else if (reason == 0) {
         LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
         online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(274);
-        post_3BA8((char*)lobbyMan, netEvent);
+        post_3BA8(lobbyMan, netEvent);
     }
 }
 #endif
@@ -8576,7 +7231,7 @@ extern "C" void cSetupMan_createInstance(int a1, int a2, int a3);
 extern "C" void cSetupMan_destroyInstance(void);
 extern "C" void cSetupMan_update(cSetupMan* self);
 // PORT: cSetupMan_sendRank is defined with one parameter; this caller passes a second in $a1.
-extern "C" void cSetupMan_sendRank_2(void* self, int a) __asm__("cSetupMan_sendRank");
+extern "C" void cSetupMan_sendRank_2(void* self, const char* unused) __asm__("cSetupMan_sendRank");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern void* cSetupMan_mSetupMan;
 extern int cRealFE_mStartState;
@@ -8634,7 +7289,7 @@ void cGameConnMan::update()
             }
             cBE_getInterface_Fv(SSXApp->BE, 7);
             cSetupMan_createInstance(mChannel, mIsHost, cBENetworkInterface_networkOpt.bIsRankedGame);
-            cSetupMan_sendRank_2(cSetupMan_mSetupMan, ((int)LobbyMan_mLobbyMan->mMatch.mChallengeMessage.Str));
+            cSetupMan_sendRank_2(cSetupMan_mSetupMan, LobbyMan_mLobbyMan->mMatch.mChallengeMessage.Str);
             mState = 2;
             return;
         }
@@ -8652,7 +7307,7 @@ void cGameConnMan::update()
             {
                 LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
                 online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(275);
-                post_3BA8((char*)lobbyMan, netEvent);
+                post_3BA8(lobbyMan, netEvent);
             }
             shutdown(2);
             return;
@@ -8670,7 +7325,7 @@ void cGameConnMan::update()
             cSetupMan_destroyInstance();
             LobbyMan_mLobbyMan->disconnect();
             cRealFE_mStartState = 52;
-            ((BuddyMan*)Mgr_263CF0())->setPresence(1, 9, ((int)LobbyMan_mLobbyMan->mOpponent.Str), 0, 0);
+            ((BuddyMan*)Mgr_263CF0())->setPresence(1, 9, LobbyMan_mLobbyMan->mOpponent.Str, 0, 0);
             void* bi7 = cBE_getInterface_Fv(SSXApp->BE, 7);
             cBEInterface* bi1 = cBE_getInterface_Fv(SSXApp->BE, 1);
             cBENewPlayerInterface_setRiderCharID(bi1, 0, cBENetworkInterface_networkOpt.MyCharacterID);
@@ -8862,31 +7517,6 @@ extern "C" void cSetupMan_handleBragLockAnswer(void* self, int a);
 extern "C" void cSetupMan_handleHostBragUnlock(void* self, int a);
 extern "C" void cSetupMan_handleBragUnlockMessage(void* self, int a);
 
-struct sMsgListNode42B8 {
-    sMsgListNode42B8* next;
-    sMsgListNode42B8* prev;
-    void* data;
-};
-
-struct sMsgListIter42B8 {
-    sMsgListNode42B8* node;
-    sMsgListIter42B8(sMsgListNode42B8* x) : node(x) {}
-    sMsgListIter42B8(const sMsgListIter42B8& x) : node(x.node) {}
-};
-
-static inline sMsgListIter42B8 sMsgList42B8_insert(sMsgListIter42B8 pos, void* const& x)
-{
-    sMsgListNode42B8* tmp = (sMsgListNode42B8*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
 static inline void* Mgr_42B8()
 {
     if (BuddyMan_mBuddyMan == 0)
@@ -8908,10 +7538,10 @@ struct sMsg42B8 {
 };
 
 
-static inline void post_42B8(char* g, void* msg)
+static inline void post_42B8(LobbyMan* g, online_Event* msg)
 {
-    void* mp = msg;
-    sMsgList42B8_insert(*(sMsgListNode42B8**)(g + 0xF0), mp);
+    online_Event* mp = msg;
+    EventList_insert(g->mEventList.mpHead, mp);
 }
 
 
@@ -8950,7 +7580,7 @@ void cSetupMan::update()
             self->mState = 7;
             LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
             online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(246);
-            post_42B8((char*)lobbyMan, netEvent);
+            post_42B8(lobbyMan, netEvent);
         }
     }
     if (cSetupMan_readMessage_3(self, &msg, 20) == 0)
@@ -9136,16 +7766,6 @@ extern "C" int cCommSystem_readPacket(void* mgr, int idx, void* buf, int len);
 // PORT: cSetupMan_allocPacket is defined as f(void); this caller passes self in $a0.
 void* cSetupMan_allocPacket_self(void* self) __asm__("cSetupMan_allocPacket");
 
-struct sDsRecvQueue_00264A58 {
-    int f0;                     // 0x0
-    void* cur;                  // 0x4
-    int tail;                   // 0x8
-    int head;                   // 0xC
-    void* slots[32];            // 0x10
-    char pad_0x90[0x120 - 0x90];
-    int chan;                   // 0x120
-};
-
 /**
  * Reads every pending packet from the setup manager's comm channel into its 32-slot receive queue.
  *
@@ -9158,20 +7778,20 @@ struct sDsRecvQueue_00264A58 {
 // Fills the 32-entry receive queue until it is full or no packet is pending.
 void cSetupMan::receivePackets()
 {
-    sDsRecvQueue_00264A58* self = (sDsRecvQueue_00264A58*)this;
-    void* buf;
-    while (self->cur != 0
-           || (buf = cSetupMan_allocPacket_self(self), self->cur = buf,
-               cCommSystem_readPacket(cCommSystem_mCommSystem, self->chan, buf, 0xF0) != 0))
+    cSetupMan* self = this;
+    tGameCommPacket* buf;
+    while (self->mPacketCache != 0
+           || (buf = (tGameCommPacket*)cSetupMan_allocPacket_self(self), self->mPacketCache = buf,
+               cCommSystem_readPacket(cCommSystem_mCommSystem, self->mChannel, buf, 0xF0) != 0))
     {
-        bool full = self->tail - self->head >= 0x1F;
+        bool full = self->mReadQueue.mHead - self->mReadQueue.mTail >= 0x1F;
         if (full)
             return;
-        self->slots[self->tail++ % 32] = self->cur;
-        self->cur = 0;
+        self->mReadQueue.mQueue[self->mReadQueue.mHead++ % 32] = self->mPacketCache;
+        self->mPacketCache = 0;
     }
-    operator_delete((int*)self->cur);
-    self->cur = 0;
+    operator_delete((int*)self->mPacketCache);
+    self->mPacketCache = 0;
 }
 #endif
 
@@ -9218,22 +7838,6 @@ extern "C" void cSetupMan_flushSendQueue(cSetupMan* p);
 // PORT: cSetupMan_allocPacket is defined as f(void); this caller passes self in $a0.
 void* cSetupMan_allocPacket_self(void* self) __asm__("cSetupMan_allocPacket");
 
-struct sDsOutPacket_00264BE8 {
-    unsigned char kind;     // 0x0
-    unsigned char flags;    // 0x1
-    unsigned short size;    // 0x2 (including this 4-byte header)
-    char data[0xEC];        // 0x4
-};
-
-struct sDsSendQueue_00264BE8 {
-    char pad_0x00[0x90];
-    int tail;                          // 0x90
-    int head;                          // 0x94
-    void* slots[32];                   // 0x98
-    char pad_0x118[0x120 - 0x118];
-    int chan;                          // 0x120
-};
-
 // PORT: the unit declares cSetupMan_sendMessage as returning void (callers ignore the result); the body
 // returns 1, so it is bound by asm label.
 int cSetupMan_sendMessage_impl(void* p, const void* src, int len) __asm__("cSetupMan_sendMessage");
@@ -9254,18 +7858,18 @@ int cSetupMan_sendMessage_impl(void* p, const void* src, int len) __asm__("cSetu
 // Flushes the send queue, then sends `len` bytes now or queues a copy for later.
 int cSetupMan_sendMessage_impl(void* setupMan, const void* src, int len)
 {
-    sDsSendQueue_00264BE8* self = (sDsSendQueue_00264BE8*)setupMan;
-    ((cSetupMan*)self)->flushSendQueue();
-    sDsOutPacket_00264BE8 pkt;
-    pkt.kind = 0;
-    pkt.flags = 0;
-    pkt.size = len + 4;
-    MEM_copy(pkt.data, src, len);
-    if (cCommSystem_writePacket(cCommSystem_mCommSystem, self->chan, &pkt, pkt.size) != 0)
+    cSetupMan* self = (cSetupMan*)setupMan;
+    self->flushSendQueue();
+    tGameCommPacket pkt;
+    pkt.mType = 0;
+    pkt.mPlayerID = 0;
+    pkt.mSize = len + 4;
+    MEM_copy(pkt.mData, src, len);
+    if (cCommSystem_writePacket(cCommSystem_mCommSystem, self->mChannel, &pkt, pkt.mSize) != 0)
         return 1;
-    void* buf = cSetupMan_allocPacket_self(self);
-    MEM_copy(buf, &pkt, pkt.size);
-    self->slots[self->tail++ % 32] = buf;
+    tGameCommPacket* buf = (tGameCommPacket*)cSetupMan_allocPacket_self(self);
+    MEM_copy(buf, &pkt, pkt.mSize);
+    self->mWriteQueue.mQueue[self->mWriteQueue.mHead++ % 32] = buf;
     return 1;
 }
 #endif
@@ -9470,31 +8074,6 @@ extern char str_StlBlock_b[];
 extern "C" void cSetupMan_applyMyCharacter(cSetupMan* self, int charID);
 extern "C" void cSetupMan_sendCharacterMessage(cSetupMan* self, int type, int rider, int state);
 
-struct sMsgListNode5018 {
-    sMsgListNode5018* next;
-    sMsgListNode5018* prev;
-    void* data;
-};
-
-struct sMsgListIter5018 {
-    sMsgListNode5018* node;
-    sMsgListIter5018(sMsgListNode5018* x) : node(x) {}
-    sMsgListIter5018(const sMsgListIter5018& x) : node(x.node) {}
-};
-
-static inline sMsgListIter5018 sMsgList5018_insert(sMsgListIter5018 pos, void* const& x)
-{
-    sMsgListNode5018* tmp = (sMsgListNode5018*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
 /**
  * Confirms this player's character pick and tells the peer.
  *
@@ -9519,8 +8098,8 @@ void cSetupMan::confirmCharacter(int rider)
         sendCharacterMessage(2, rider, *(int*)this);
         LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
         online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(type);
-        void* mp = netEvent;
-        sMsgList5018_insert(((sMsgListNode5018*)lobbyMan->mEventList.mpHead), mp);
+        online_Event* mp = netEvent;
+        EventList_insert(((tEventListNode*)lobbyMan->mEventList.mpHead), mp);
     } else {
         sendCharacterMessage(3, rider, *(int*)this);
     }
@@ -9564,31 +8143,6 @@ struct sName7_00264D80;
 extern "C" void cSetupMan_applyOpponentCharacter(cSetupMan* self, int charID, sName7_00264D80* name);
 extern "C" void cSetupMan_sendCharacterMessage(cSetupMan* self, int type, int rider, int state);
 
-struct sMsgListNode5190 {
-    sMsgListNode5190* next;
-    sMsgListNode5190* prev;
-    void* data;
-};
-
-struct sMsgListIter5190 {
-    sMsgListNode5190* node;
-    sMsgListIter5190(sMsgListNode5190* x) : node(x) {}
-    sMsgListIter5190(const sMsgListIter5190& x) : node(x.node) {}
-};
-
-static inline sMsgListIter5190 sMsgList5190_insert(sMsgListIter5190 pos, void* const& x)
-{
-    sMsgListNode5190* tmp = (sMsgListNode5190*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
 /**
  * Handles the opponent's character choice on the host's setup manager: records it, echoes it back and posts an event.
  *
@@ -9616,8 +8170,8 @@ extern "C" void cSetupMan_handleOpponentHighlight(cSetupMan* self, int rider, sN
     {
         LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
         online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(type);
-        void* mp = netEvent;
-        sMsgList5190_insert(((sMsgListNode5190*)lobbyMan->mEventList.mpHead), mp);
+        online_Event* mp = netEvent;
+        EventList_insert(((tEventListNode*)lobbyMan->mEventList.mpHead), mp);
     }
 }
 #endif
@@ -9630,31 +8184,6 @@ extern char str_StlBlock_b[];
 struct sName7_00264D80;
 extern "C" void cSetupMan_applyOpponentCharacter(cSetupMan* self, int charID, sName7_00264D80* name);
 extern "C" void cSetupMan_sendCharacterMessage(cSetupMan* self, int type, int rider, int state);
-
-struct sMsgListNode5290 {
-    sMsgListNode5290* next;
-    sMsgListNode5290* prev;
-    void* data;
-};
-
-struct sMsgListIter5290 {
-    sMsgListNode5290* node;
-    sMsgListIter5290(sMsgListNode5290* x) : node(x) {}
-    sMsgListIter5290(const sMsgListIter5290& x) : node(x.node) {}
-};
-
-static inline sMsgListIter5290 sMsgList5290_insert(sMsgListIter5290 pos, void* const& x)
-{
-    sMsgListNode5290* tmp = (sMsgListNode5290*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
 
 /**
  * Handles the opponent confirming a character on the host's setup manager.
@@ -9680,8 +8209,8 @@ void cSetupMan::handleOpponentConfirm(int rider)
     {
         LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
         online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(type);
-        void* mp = netEvent;
-        sMsgList5290_insert(((sMsgListNode5290*)lobbyMan->mEventList.mpHead), mp);
+        online_Event* mp = netEvent;
+        EventList_insert(((tEventListNode*)lobbyMan->mEventList.mpHead), mp);
     }
 }
 #endif
@@ -9695,31 +8224,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
 
-struct sMsgListNode_00265398 {
-    sMsgListNode_00265398* next;
-    sMsgListNode_00265398* prev;
-    void* data;
-};
-
-struct sMsgListIter_00265398 {
-    sMsgListNode_00265398* node;
-    sMsgListIter_00265398(sMsgListNode_00265398* x) : node(x) {}
-    sMsgListIter_00265398(const sMsgListIter_00265398& x) : node(x.node) {}
-};
-
-static inline sMsgListIter_00265398 sMsgList_00265398_insert(sMsgListIter_00265398 pos, void* const& x)
-{
-    sMsgListNode_00265398* tmp = (sMsgListNode_00265398*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
-
 /**
  * Handles the opponent withdrawing a character confirmation on the host's setup manager.
  *
@@ -9732,8 +8236,8 @@ void cSetupMan::handleOpponentUnconfirm()
         mState = 2;
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
     online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(247);
-    void* mp = netEvent;
-    sMsgList_00265398_insert(((sMsgListNode_00265398*)lobbyMan->mEventList.mpHead), mp);
+    online_Event* mp = netEvent;
+    EventList_insert(((tEventListNode*)lobbyMan->mEventList.mpHead), mp);
 }
 #endif
 
@@ -9744,31 +8248,6 @@ extern char str_StlBlock_b[];
 extern char str_cSetupMan_Update[];
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cSetupMan_sendMessage(void* self, void* msg, int size);
-
-struct sMsgListNode5458 {
-    sMsgListNode5458* next;
-    sMsgListNode5458* prev;
-    void* data;
-};
-
-struct sMsgListIter5458 {
-    sMsgListNode5458* node;
-    sMsgListIter5458(sMsgListNode5458* x) : node(x) {}
-    sMsgListIter5458(const sMsgListIter5458& x) : node(x.node) {}
-};
-
-static inline sMsgListIter5458 sMsgList5458_insert(sMsgListIter5458 pos, void* const& x)
-{
-    sMsgListNode5458* tmp = (sMsgListNode5458*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
 
 struct sTagMsg5458 {
     int type;   // 0x0
@@ -9806,8 +8285,8 @@ void cSetupMan::sendBraggingSelection(int id)
         msg.id = id;
         cSetupMan_sendMessage(this, &msg, sizeof(msg));
         online_SetupRowEvent* updateEvent = new (str_cSetupMan_Update, 0x20000000, 0) online_SetupRowEvent(0, id);
-        void* mp = updateEvent;
-        sMsgList5458_insert(((sMsgListNode5458*)LobbyMan_mLobbyMan->mEventList.mpHead), mp);
+        online_Event* mp = updateEvent;
+        EventList_insert(((tEventListNode*)LobbyMan_mLobbyMan->mEventList.mpHead), mp);
     }
 }
 #endif
@@ -9819,31 +8298,6 @@ extern char str_StlBlock_b[];
 extern char str_cSetupMan_Update[];
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cSetupMan_sendMessage(void* self, void* msg, int size);
-
-struct sMsgListNode5568 {
-    sMsgListNode5568* next;
-    sMsgListNode5568* prev;
-    void* data;
-};
-
-struct sMsgListIter5568 {
-    sMsgListNode5568* node;
-    sMsgListIter5568(sMsgListNode5568* x) : node(x) {}
-    sMsgListIter5568(const sMsgListIter5568& x) : node(x.node) {}
-};
-
-static inline sMsgListIter5568 sMsgList5568_insert(sMsgListIter5568 pos, void* const& x)
-{
-    sMsgListNode5568* tmp = (sMsgListNode5568*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
-    void** data = &tmp->data;
-    if (data != 0)
-        *data = x;
-    tmp->next = pos.node;
-    tmp->prev = pos.node->prev;
-    pos.node->prev->next = tmp;
-    pos.node->prev = tmp;
-    return tmp;
-}
 
 struct sTagMsg5568 {
     int type;   // 0x0
@@ -9883,8 +8337,8 @@ void cSetupMan::sendBraggingRule(int ruleSlot, int newValue)
         cSetupMan_sendMessage(this, &msg, sizeof(msg));
         online_SetupRuleEvent* updateEvent =
             new (str_cSetupMan_Update, 0x20000000, 0) online_SetupRuleEvent(0, ruleSlot, newValue);
-        void* mp = updateEvent;
-        sMsgList5568_insert(((sMsgListNode5568*)LobbyMan_mLobbyMan->mEventList.mpHead), mp);
+        online_Event* mp = updateEvent;
+        EventList_insert(((tEventListNode*)LobbyMan_mLobbyMan->mEventList.mpHead), mp);
     }
 }
 #endif
@@ -10002,7 +8456,7 @@ void cSetupMan::cancelSetup(int ev)
         int code = ev;
         if (ev == 249) {
             code = 0xF8;
-            postMsg((char*)LobbyMan_mLobbyMan, 268);
+            postMsg(LobbyMan_mLobbyMan, 268);
         }
         sTagMsg5768 msg;
         msg.type = code;
@@ -10091,7 +8545,7 @@ INCLUDE_ASM("dirtysock/tagsunk", cSharedLoginMan_init);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern void* sharedlogin_memCard;
+extern cPS2MemCard* sharedlogin_memCard;
 extern int sharedlogin_cardOp;
 extern int MemCardDevice;
 extern int sharedlogin_cardCheckedFlag;
@@ -10102,7 +8556,6 @@ extern char D_00442A18[];
 extern char sharedlogin_dirEntryName[];
 extern "C" void* MEM_fill(void* dst, int value, int size);
 extern "C" void slogin_init(void* p);
-extern "C" void* cMemCard_CreateInstance();
 
 /**
  * Initializes the shared-login manager and the network-account library it serves.
@@ -10118,10 +8571,9 @@ extern "C" void* cMemCard_CreateInstance();
 // Resets the DirtySock session state and creates the session object.
 void cSharedLoginMan::init()
 {
-    int* self = (int*)this;
-    self[0] = 1;
+    mState = 1;
     sharedlogin_cardOp = 0;
-    self[1] = 0;
+    mError = 0;
     D_004A5B48_s.buf = D_00442A18;
     sharedlogin_cardCheckedFlag = 0;
     MemCardDevice = 0;
@@ -10129,14 +8581,14 @@ void cSharedLoginMan::init()
     D_004A5B48_s.len = 0;
     slogin_init(&D_004A5B48_s);
     MEM_fill(sharedlogin_dirEntryName, 0, 0x40);
-    sharedlogin_memCard = cMemCard_CreateInstance();
+    sharedlogin_memCard = (cPS2MemCard*)cMemCard::CreateInstance();
 }
 #endif
 
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cSharedLoginMan_shutdown);
 #ifdef SKIP_ASM
-extern void* sharedlogin_memCard;
+extern cPS2MemCard* sharedlogin_memCard;
 extern "C" void slogin_shutdown();
 extern "C" void cMemCard_DeleteInstance(void* h);
 
@@ -10147,7 +8599,7 @@ extern "C" void cMemCard_DeleteInstance(void* h);
  */
 void cSharedLoginMan::shutdown()
 {
-    *(int*)this = 0;
+    mState = 0;
     slogin_shutdown();
     cMemCard_DeleteInstance(sharedlogin_memCard);
 }
@@ -10156,7 +8608,7 @@ void cSharedLoginMan::shutdown()
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cSharedLoginMan_recheckCard);
 #ifdef SKIP_ASM
-extern void* sharedlogin_memCard;
+extern cPS2MemCard* sharedlogin_memCard;
 extern int MemCardDevice;
 
 /**
@@ -10177,7 +8629,7 @@ void cSharedLoginMan::recheckCard()
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cSharedLoginMan_getCardFreeSpace);
 #ifdef SKIP_ASM
-extern void* sharedlogin_memCard;
+extern cPS2MemCard* sharedlogin_memCard;
 
 /**
  * Returns the free space on the memory card, through the card's virtual slot 20 (cPS2MemCard_GetFreeSpace).
@@ -10297,7 +8749,7 @@ extern "C" void cSharedLoginMan_update(int* state)
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cSharedLoginMan_isCardUnformatted);
 #ifdef SKIP_ASM
-extern void* sharedlogin_memCard;
+extern cPS2MemCard* sharedlogin_memCard;
 
 /**
  * Tells whether the memory card is present but unformatted.
@@ -10319,7 +8771,7 @@ bool cSharedLoginMan::isCardUnformatted()
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cSharedLoginMan_clearCardChanged);
 #ifdef SKIP_ASM
-extern void* sharedlogin_memCard;
+extern cPS2MemCard* sharedlogin_memCard;
 
 /**
  * Clears the memory card's changed flag for the current port, through the card's virtual slot 47
@@ -10336,7 +8788,7 @@ void cSharedLoginMan::clearCardChanged()
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cSharedLoginMan_hasCardChanged);
 #ifdef SKIP_ASM
-extern void* sharedlogin_memCard;
+extern cPS2MemCard* sharedlogin_memCard;
 
 /**
  * Tells whether the memory card in the current port was changed, through the card's virtual slot 63
@@ -10353,7 +8805,7 @@ int cSharedLoginMan::hasCardChanged()
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cSharedLoginMan_isCardMissing);
 #ifdef SKIP_ASM
-extern void* sharedlogin_memCard;
+extern cPS2MemCard* sharedlogin_memCard;
 
 /**
  * Tells whether there is no usable memory card, by negating the card's virtual slot 53 (cPS2MemCard_IsAvailable1,
@@ -10591,7 +9043,7 @@ extern "C" void sharedlogin_setAccountPassword(const char* name)
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", sharedlogin_cardGetDir);
 #ifdef SKIP_ASM
-extern void* sharedlogin_memCard;
+extern cPS2MemCard* sharedlogin_memCard;
 extern int sharedlogin_cardOp;
 extern char sharedlogin_dirEntryName[];
 extern "C" void* MEM_fill(void* dst, int value, int size);
@@ -10664,7 +9116,7 @@ extern "C" void func_00266038(int code)
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", sharedlogin_cardCheckPort);
 #ifdef SKIP_ASM
-extern void* sharedlogin_memCard;
+extern cPS2MemCard* sharedlogin_memCard;
 extern int sharedlogin_cardOp;
 extern int MemCardDevice;
 extern int sharedlogin_cardCheckRetryCount;
@@ -10716,7 +9168,7 @@ extern "C" void func_002660A0(int code)
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", sharedlogin_cardOpenFile);
 #ifdef SKIP_ASM
-extern void* sharedlogin_memCard;
+extern cPS2MemCard* sharedlogin_memCard;
 extern int sharedlogin_cardOp;
 extern char str_pct_s_pct_s_g[];
 extern "C" int mcReq_getPortSlot(int code, void* out);
@@ -10749,7 +9201,7 @@ extern "C" void sharedlogin_cardOpenFile(const char* dirName, const char* fileNa
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", sharedlogin_cardCloseFile);
 #ifdef SKIP_ASM
-extern void* sharedlogin_memCard;
+extern cPS2MemCard* sharedlogin_memCard;
 extern int sharedlogin_cardOp;
 void cPS2MemCard_startCloseFile(void* obj);
 
@@ -10768,7 +9220,7 @@ extern "C" void sharedlogin_cardCloseFile(void)
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", sharedlogin_cardMakeDir);
 #ifdef SKIP_ASM
-extern void* sharedlogin_memCard;
+extern cPS2MemCard* sharedlogin_memCard;
 extern int sharedlogin_cardOp;
 extern "C" int mcReq_getPortSlot(int code, void* out);
 extern "C" char* strcpy(char* dst, const char* src);
@@ -10799,7 +9251,7 @@ extern "C" void sharedlogin_cardMakeDir(const char* name, int requestValue, int 
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", sharedlogin_cardDeleteFile);
 #ifdef SKIP_ASM
-extern void* sharedlogin_memCard;
+extern cPS2MemCard* sharedlogin_memCard;
 extern int sharedlogin_cardOp;
 extern char str_pct_s_pct_s_g[];
 extern "C" int mcReq_getPortSlot(int code, void* out);
@@ -10831,7 +9283,7 @@ extern "C" void sharedlogin_cardDeleteFile(const char* dirName, const char* file
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", sharedlogin_cardDeleteDir);
 #ifdef SKIP_ASM
-extern void* sharedlogin_memCard;
+extern cPS2MemCard* sharedlogin_memCard;
 extern int sharedlogin_cardOp;
 extern "C" int mcReq_getPortSlot(int code, void* out);
 extern "C" char* strcpy(char* dst, const char* src);
@@ -10860,7 +9312,7 @@ extern "C" void sharedlogin_cardDeleteDir(const char* name, int code)
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", sharedlogin_cardReadFile);
 #ifdef SKIP_ASM
-extern void* sharedlogin_memCard;
+extern cPS2MemCard* sharedlogin_memCard;
 extern int sharedlogin_cardOp;
 void cPS2MemCard_startReadFile(void* obj, int a1, int a2);
 
@@ -10884,7 +9336,7 @@ extern "C" void sharedlogin_cardReadFile(int fileHandle, int dest, int byteCount
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", sharedlogin_cardWriteFile);
 #ifdef SKIP_ASM
-extern void* sharedlogin_memCard;
+extern cPS2MemCard* sharedlogin_memCard;
 extern int sharedlogin_cardOp;
 void cPS2MemCard_startWriteFile(void* obj, int a1, int a2);
 
@@ -10908,7 +9360,7 @@ extern "C" void sharedlogin_cardWriteFile(int fileHandle, int source, int byteCo
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", sharedlogin_cardSeekFile);
 #ifdef SKIP_ASM
-extern void* sharedlogin_memCard;
+extern cPS2MemCard* sharedlogin_memCard;
 extern int sharedlogin_cardOp;
 void cPS2MemCard_startSeekFile(void* obj, int a1, int a2);
 
@@ -10937,7 +9389,7 @@ extern "C" void sharedlogin_cardSeekFile(int fileHandle, int offset, int origin)
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", sharedlogin_cardFlushFile);
 #ifdef SKIP_ASM
-extern void* sharedlogin_memCard;
+extern cPS2MemCard* sharedlogin_memCard;
 extern int sharedlogin_cardOp;
 void cPS2MemCard_startFlushFile(void* obj);
 
@@ -11013,8 +9465,8 @@ extern "C" int sharedlogin_cardPollStatus(int* status, int* out)
         return 0;
     }
     *status = 2;
-    if (cPS2MemCard_GetLastError(sharedlogin_memCard, *(int*)((char*)sharedlogin_memCard + 0xC))) {
-        return sharedlogin_cardMapError(cPS2MemCard_GetLastError(sharedlogin_memCard, *(int*)((char*)sharedlogin_memCard + 0xC)));
+    if (cPS2MemCard_GetLastError(sharedlogin_memCard, sharedlogin_memCard->mDevice)) {
+        return sharedlogin_cardMapError(cPS2MemCard_GetLastError(sharedlogin_memCard, sharedlogin_memCard->mDevice));
     }
     switch (sharedlogin_cardOp) {
     case 0:
@@ -11029,11 +9481,11 @@ extern "C" int sharedlogin_cardPollStatus(int* status, int* out)
         sharedlogin_cardCheckedFlag = 1;
         break;
     case 2:
-        if (*(int*)((char*)sharedlogin_memCard + 0x54) <= 0) {
+        if (sharedlogin_memCard->mNumDirTable <= 0) {
             *out = 0;
             break;
         }
-        for (int i = 0; i < *(int*)((char*)sharedlogin_memCard + 0x54); i++) {
+        for (int i = 0; i < sharedlogin_memCard->mNumDirTable; i++) {
             cPS2MemCard_getDirEntryName(sharedlogin_memCard, i, sharedlogin_dirEntryName);
             if (mcReq_filterDirEntry(sharedlogin_dirEntryName)) {
                 *out = 1;
@@ -11337,26 +9789,9 @@ INCLUDE_ASM("dirtysock/tagsunk", cUsbKeyboard_update);
 extern "C" void kbReader_update();
 extern "C" int kbReader_isConnected(int idx);
 extern "C" int kbReader_getMaxKeyboards();
-extern "C" void* kbReader_takeReadBuffer(int idx);
-extern "C" unsigned char* kbReader_translateKey(void* conn, int a1, int idx);
-extern "C" int kbReader_isKeyDown(void* conn, int a1, int a2, int a3);
-
-struct sSlotFlags_668E8 {
-    unsigned active : 1;
-    // (names ours) bits 1..3 all take bit 0 of the read block's LED word; bit 4 is VK_SHIFT (kbReader_isKeyDown)
-    unsigned ledBitA : 1;
-    unsigned ledBitB : 1;
-    unsigned ledBitC : 1;
-    unsigned shiftDown : 1;
-};
-
-
-
-struct sConn_668E8 {
-    unsigned on : 1;            // 0x0
-    int f4;
-    int count;                  // 0x8
-};
+extern "C" sKbRead* kbReader_takeReadBuffer(int idx);
+extern "C" unsigned char* kbReader_translateKey(sKbRead* readBuf, int mapMode, int keyIndex);
+extern "C" int kbReader_isKeyDown(sKbRead* readBuf, int a1, int a2, int a3);
 
 static inline int ringIdx_668E8(int w)
 {
@@ -11380,16 +9815,16 @@ void cUsbKeyboard::update()
     kbReader_update();
     for (int i = 0; i < 8; i++) {
         tUsbKeyboardSlot* keyboardSlot = &mSlots[i];
-        (*(sSlotFlags_668E8*)&keyboardSlot->mFlags).active = kbReader_isConnected(i) == 1;
-        if (!(*(sSlotFlags_668E8*)&keyboardSlot->mFlags).active)
-            *(int*)&(*(sSlotFlags_668E8*)&keyboardSlot->mFlags) = 0;
+        keyboardSlot->mBits.active = kbReader_isConnected(i) == 1;
+        if (!keyboardSlot->mBits.active)
+            keyboardSlot->mFlags = 0;
     }
     int n = kbReader_getMaxKeyboards();
     for (int j = 0; j < n; j++) {
-        if ((*(sSlotFlags_668E8*)&mSlots[j].mFlags).active) {
-            sConn_668E8* readBlock = (sConn_668E8*)kbReader_takeReadBuffer(j);
+        if (mSlots[j].mBits.active) {
+            sKbRead* readBlock = kbReader_takeReadBuffer(j);
             if (readBlock != 0) {
-                for (int k = 0; k < readBlock->count; k++) {
+                for (int k = 0; k < readBlock->len; k++) {
                     unsigned char* translated = kbReader_translateKey(readBlock, 0, k);
                     if (translated[0] != 0 || translated[1] != 0) {
                         int w = mSlots[j].mCount;
@@ -11403,12 +9838,12 @@ void cUsbKeyboard::update()
                     }
                 }
                 if (kbReader_isKeyDown(readBlock, 0, 0, 0x10))
-                    (*(sSlotFlags_668E8*)&mSlots[j].mFlags).shiftDown = 1;
+                    mSlots[j].mBits.shiftDown = 1;
                 else
-                    (*(sSlotFlags_668E8*)&mSlots[j].mFlags).shiftDown = 0;
-                (*(sSlotFlags_668E8*)&mSlots[j].mFlags).ledBitB = readBlock->on;
-                (*(sSlotFlags_668E8*)&mSlots[j].mFlags).ledBitC = readBlock->on;
-                (*(sSlotFlags_668E8*)&mSlots[j].mFlags).ledBitA = readBlock->on;
+                    mSlots[j].mBits.shiftDown = 0;
+                mSlots[j].mBits.ledBitB = readBlock->led & 1;
+                mSlots[j].mBits.ledBitC = readBlock->led & 1;
+                mSlots[j].mBits.ledBitA = readBlock->led & 1;
             }
         }
     }
@@ -11435,19 +9870,6 @@ void cUsbKeyboard::clearKeys(int idx)
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cUsbKeyboard_readKey);
 #ifdef SKIP_ASM
-struct sChan_266BA8 {
-    int count;                      // 0x0
-    int read;                       // 0x4
-    unsigned char buf[64][2];       // 0x8
-    int pad;
-};
-
-struct sChanSet_266BA8 {
-    sChan_266BA8 chan[8];           // 0x0
-    char pad[0x460 - 8 * 0x8C];
-    int active;                     // 0x460
-};
-
 /**
  * Takes the next key pair from a USB keyboard slot's ring.
  *
@@ -11460,19 +9882,19 @@ struct sChanSet_266BA8 {
  * @return true when a pair was taken, false when the ring is empty
  */
 // Pops the next (a, b) pair from channel ch's 64-entry ring; zero entries leave the outputs at -1.
-extern "C" bool cUsbKeyboard_readKey(sChanSet_266BA8* self, int ch, int* firstOut, int* secondOut)
+bool cUsbKeyboard::readKey(int ch, int* firstOut, int* secondOut)
 {
     *firstOut = -1;
     *secondOut = -1;
-    if (self->active != 0 && ch < kbReader_getMaxKeyboards()) {
-        if (self->chan[ch].read < self->chan[ch].count) {
-            int i = self->chan[ch].read;
+    if (mEnabled != 0 && ch < kbReader_getMaxKeyboards()) {
+        if (mSlots[ch].mRead < mSlots[ch].mCount) {
+            int i = mSlots[ch].mRead;
             i %= 64;
-            if (self->chan[ch].buf[i][0] != 0)
-                *firstOut = self->chan[ch].buf[i][0];
-            if (self->chan[ch].buf[i][1] != 0)
-                *secondOut = self->chan[ch].buf[i][1];
-            self->chan[ch].read++;
+            if (mSlots[ch].mKeys[i][0] != 0)
+                *firstOut = mSlots[ch].mKeys[i][0];
+            if (mSlots[ch].mKeys[i][1] != 0)
+                *secondOut = mSlots[ch].mKeys[i][1];
+            mSlots[ch].mRead++;
             return true;
         }
     }
@@ -11556,7 +9978,7 @@ extern int cVoipMan_voiceLevel;
 extern int cBEOptionInterface_mOption[];
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void voipRpc_connect(void* a0, int a1, int a2);
+extern "C" void voipRpc_connect(unsigned int peerAddr, int firstPort, int secondPort);
 extern "C" void voipRpc_setVoiceLevel(int a0, int a1);
 extern "C" void cVoipMan_turnVoiceOff(cVoipMan* self);
 extern "C" void cVoipMan_turnVoiceOn(cVoipMan* self);
@@ -11571,12 +9993,12 @@ extern "C" void cVoipMan_turnVoiceOn(cVoipMan* self);
  *
  * @param peerAddr  the peer's address
  */
-void cVoipMan::connect(void* peerAddr)
+void cVoipMan::connect(unsigned int peerAddr)
 {
-    if (*(int*)this == 0) {
+    if (mConnected == 0) {
         voipRpc_connect(peerAddr, 6000, 6000);
         int n = cVoipMan_voiceLevel;
-        *(int*)this = 1;
+        mConnected = 1;
         voipRpc_setVoiceLevel(n, 85);
         if (cVoipMan_voiceLevel < 10) {
             turnVoiceOff();
@@ -11807,11 +10229,6 @@ extern "C" int __lexicographical_compare_3way(signed char* first1, signed char* 
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", _List_base_clear);
 #ifdef SKIP_ASM
-struct sListNode_2670C8 {
-    sListNode_2670C8* next;
-    sListNode_2670C8* prev;
-};
-
 /**
  * Empties a linked list: frees every node after the head node (pointer at +0x4) and links the head node to itself.
  *
@@ -11820,15 +10237,15 @@ struct sListNode_2670C8 {
  */
 extern "C" void _List_base_clear(tLobbyEventList* self)
 {
-    sListNode_2670C8* head = (sListNode_2670C8*)self->mpHead;
-    sListNode_2670C8* cur = head->next;
-    while (cur != (sListNode_2670C8*)self->mpHead) {
-        sListNode_2670C8* node = cur;
-        cur = cur->next;
+    tEventListNode* head = self->mpHead;
+    tEventListNode* cur = (tEventListNode*)head->_M_next;
+    while (cur != self->mpHead) {
+        tEventListNode* node = cur;
+        cur = (tEventListNode*)cur->_M_next;
         operator_delete((int*)node);
     }
-    ((sListNode_2670C8*)self->mpHead)->next = (sListNode_2670C8*)self->mpHead;
-    ((sListNode_2670C8*)self->mpHead)->prev = (sListNode_2670C8*)self->mpHead;
+    self->mpHead->_M_next = self->mpHead;
+    self->mpHead->_M_prev = self->mpHead;
 }
 #endif
 
@@ -11843,21 +10260,14 @@ void* cMemMan_free(void* ptr);
 void operator_delete(int*);
 extern char str_StlBlock_b[];
 
-struct sPtrVec7128 {
-    void* alloc;
-    void** start;
-    void** finish;
-    void** eos;
-};
-
-static inline void** sPtrVec7128_allocate(unsigned int n)
+static inline cPrivateMessage** sPtrVec7128_allocate(unsigned int n)
 {
     if (n == 1)
-        return (void**)cMemMan_alloc(4, str_StlBlock_b, 0x20000000, 0);
-    return (void**)operator_new_tag(n * 4, str_StlBlock_b, 0x20000000, 0);
+        return (cPrivateMessage**)cMemMan_alloc(4, str_StlBlock_b, 0x20000000, 0);
+    return (cPrivateMessage**)operator_new_tag(n * 4, str_StlBlock_b, 0x20000000, 0);
 }
 
-static inline void sPtrVec7128_deallocate(void** p, unsigned int n)
+static inline void sPtrVec7128_deallocate(cPrivateMessage** p, unsigned int n)
 {
     if (p != 0) {
         if (n == 1)
@@ -11867,24 +10277,27 @@ static inline void sPtrVec7128_deallocate(void** p, unsigned int n)
     }
 }
 
-static inline void** sPtrVec7128_copy(void** first, void** last, void** result)
+static inline cPrivateMessage** sPtrVec7128_copy(cPrivateMessage** first, cPrivateMessage** last,
+                                                 cPrivateMessage** result)
 {
     func_0041610C(result, first, (last - first) * sizeof(void*));
     return result + (last - first);
 }
 
-static inline void** sPtrVec7128_ucopy(void** first, void** last, void** result)
+static inline cPrivateMessage** sPtrVec7128_ucopy(cPrivateMessage** first, cPrivateMessage** last,
+                                                  cPrivateMessage** result)
 {
     return sPtrVec7128_copy(first, last, result);
 }
 
-static inline void sPtrVec7128_construct(void** p, void* const& v)
+static inline void sPtrVec7128_construct(cPrivateMessage** p, cPrivateMessage* const& v)
 {
     if (p != 0)
         *p = v;
 }
 
-static inline void** sPtrVec7128_copy_backward(void** first, void** last, void** result)
+static inline cPrivateMessage** sPtrVec7128_copy_backward(cPrivateMessage** first, cPrivateMessage** last,
+                                                          cPrivateMessage** result)
 {
     int n = last - first;
     func_0041610C(result - n, first, n * sizeof(void*));
@@ -11901,28 +10314,29 @@ static inline void** sPtrVec7128_copy_backward(void** first, void** last, void**
  * @param pos  where the pointer goes
  * @param x    the pointer to insert
  */
-extern "C" void vector_cPrivateMessage_M_insert_aux(sPtrVec7128* self, void** pos, void* const& x)
+extern "C" void vector_cPrivateMessage_M_insert_aux(vector<cPrivateMessage*>* self, cPrivateMessage** pos,
+                                                   cPrivateMessage* const& x)
 {
-    if (self->finish != self->eos) {
-        if (self->finish != 0)
-            *self->finish = self->finish[-1];
-        ++self->finish;
-        void* x_copy = x;
-        sPtrVec7128_copy_backward(pos, self->finish - 2, self->finish - 1);
+    if (self->_M_finish != self->_M_end_of_storage) {
+        if (self->_M_finish != 0)
+            *self->_M_finish = self->_M_finish[-1];
+        ++self->_M_finish;
+        cPrivateMessage* x_copy = x;
+        sPtrVec7128_copy_backward(pos, self->_M_finish - 2, self->_M_finish - 1);
         *pos = x_copy;
     } else {
-        unsigned int old_size = self->finish - self->start;
+        unsigned int old_size = self->_M_finish - self->_M_start;
         unsigned int len = old_size != 0 ? 2 * old_size : 1;
-        void** new_start = sPtrVec7128_allocate(len);
-        void** new_finish = new_start;
-        new_finish = sPtrVec7128_ucopy(self->start, pos, new_start);
+        cPrivateMessage** new_start = sPtrVec7128_allocate(len);
+        cPrivateMessage** new_finish = new_start;
+        new_finish = sPtrVec7128_ucopy(self->_M_start, pos, new_start);
         sPtrVec7128_construct(new_finish, x);
         ++new_finish;
-        new_finish = sPtrVec7128_ucopy(pos, self->finish, new_finish);
-        sPtrVec7128_deallocate(self->start, self->eos - self->start);
-        self->start = new_start;
-        self->finish = new_finish;
-        self->eos = new_start + len;
+        new_finish = sPtrVec7128_ucopy(pos, self->_M_finish, new_finish);
+        sPtrVec7128_deallocate(self->_M_start, self->_M_end_of_storage - self->_M_start);
+        self->_M_start = new_start;
+        self->_M_finish = new_finish;
+        self->_M_end_of_storage = new_start + len;
     }
 }
 #endif
@@ -11938,21 +10352,14 @@ void* cMemMan_free(void* ptr);
 void operator_delete(int*);
 extern char str_StlBlock_b[];
 
-struct sPtrVec72C8 {
-    void* alloc;
-    void** start;
-    void** finish;
-    void** eos;
-};
-
-static inline void** sPtrVec72C8_allocate(unsigned int n)
+static inline cChallenger** sPtrVec72C8_allocate(unsigned int n)
 {
     if (n == 1)
-        return (void**)cMemMan_alloc(4, str_StlBlock_b, 0x20000000, 0);
-    return (void**)operator_new_tag(n * 4, str_StlBlock_b, 0x20000000, 0);
+        return (cChallenger**)cMemMan_alloc(4, str_StlBlock_b, 0x20000000, 0);
+    return (cChallenger**)operator_new_tag(n * 4, str_StlBlock_b, 0x20000000, 0);
 }
 
-static inline void sPtrVec72C8_deallocate(void** p, unsigned int n)
+static inline void sPtrVec72C8_deallocate(cChallenger** p, unsigned int n)
 {
     if (p != 0) {
         if (n == 1)
@@ -11962,24 +10369,24 @@ static inline void sPtrVec72C8_deallocate(void** p, unsigned int n)
     }
 }
 
-static inline void** sPtrVec72C8_copy(void** first, void** last, void** result)
+static inline cChallenger** sPtrVec72C8_copy(cChallenger** first, cChallenger** last, cChallenger** result)
 {
     func_0041610C(result, first, (last - first) * sizeof(void*));
     return result + (last - first);
 }
 
-static inline void** sPtrVec72C8_ucopy(void** first, void** last, void** result)
+static inline cChallenger** sPtrVec72C8_ucopy(cChallenger** first, cChallenger** last, cChallenger** result)
 {
     return sPtrVec72C8_copy(first, last, result);
 }
 
-static inline void sPtrVec72C8_construct(void** p, void* const& v)
+static inline void sPtrVec72C8_construct(cChallenger** p, cChallenger* const& v)
 {
     if (p != 0)
         *p = v;
 }
 
-static inline void** sPtrVec72C8_copy_backward(void** first, void** last, void** result)
+static inline cChallenger** sPtrVec72C8_copy_backward(cChallenger** first, cChallenger** last, cChallenger** result)
 {
     int n = last - first;
     func_0041610C(result - n, first, n * sizeof(void*));
@@ -11994,28 +10401,28 @@ static inline void** sPtrVec72C8_copy_backward(void** first, void** last, void**
  * @param pos  where the pointer goes
  * @param x    the pointer to insert
  */
-extern "C" void vector_cChallenger_M_insert_aux(sPtrVec72C8* self, void** pos, void* const& x)
+extern "C" void vector_cChallenger_M_insert_aux(vector<cChallenger*>* self, cChallenger** pos, cChallenger* const& x)
 {
-    if (self->finish != self->eos) {
-        if (self->finish != 0)
-            *self->finish = self->finish[-1];
-        ++self->finish;
-        void* x_copy = x;
-        sPtrVec72C8_copy_backward(pos, self->finish - 2, self->finish - 1);
+    if (self->_M_finish != self->_M_end_of_storage) {
+        if (self->_M_finish != 0)
+            *self->_M_finish = self->_M_finish[-1];
+        ++self->_M_finish;
+        cChallenger* x_copy = x;
+        sPtrVec72C8_copy_backward(pos, self->_M_finish - 2, self->_M_finish - 1);
         *pos = x_copy;
     } else {
-        unsigned int old_size = self->finish - self->start;
+        unsigned int old_size = self->_M_finish - self->_M_start;
         unsigned int len = old_size != 0 ? 2 * old_size : 1;
-        void** new_start = sPtrVec72C8_allocate(len);
-        void** new_finish = new_start;
-        new_finish = sPtrVec72C8_ucopy(self->start, pos, new_start);
+        cChallenger** new_start = sPtrVec72C8_allocate(len);
+        cChallenger** new_finish = new_start;
+        new_finish = sPtrVec72C8_ucopy(self->_M_start, pos, new_start);
         sPtrVec72C8_construct(new_finish, x);
         ++new_finish;
-        new_finish = sPtrVec72C8_ucopy(pos, self->finish, new_finish);
-        sPtrVec72C8_deallocate(self->start, self->eos - self->start);
-        self->start = new_start;
-        self->finish = new_finish;
-        self->eos = new_start + len;
+        new_finish = sPtrVec72C8_ucopy(pos, self->_M_finish, new_finish);
+        sPtrVec72C8_deallocate(self->_M_start, self->_M_end_of_storage - self->_M_start);
+        self->_M_start = new_start;
+        self->_M_finish = new_finish;
+        self->_M_end_of_storage = new_start + len;
     }
 }
 #endif

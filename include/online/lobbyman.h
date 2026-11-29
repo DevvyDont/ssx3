@@ -37,6 +37,7 @@
 
 
 struct LobbyApiRefT;    // DirtySock LobbyApi instance (preview mangled name P12LobbyApiRefT)
+struct HostentT;        // DirtyNet's host-name lookup (seg/dirtynet.h)
 
 // An account form (0x50 bytes; field names are ours, from the LobbyApi tags): mNewAccount at 0x260 is what the
 // account screens fill and pass to createaccount (LobbyMan_createAccount(D_004A3028, D_004A3028 + 0x260)) /
@@ -143,9 +144,20 @@ typedef char check_List_node_online_Event_size[(sizeof(_List_node<online_Event*>
 typedef char check_List_node_online_Event_M_data[(DECOMP_OFFSETOF(_List_node<online_Event*>, _M_data) == 0x8) ? 1 : -1];
 #endif
 
+// The list's node and iterator as the inlined list code uses them ([L] stl_list.h's _List_iterator holds one node
+// pointer; its copy constructor makes it a class, so the inlined code passes and returns it in stack temporaries, as
+// retail does). The two names are ours.
+typedef _List_node<online_Event*> tEventListNode;
+
+struct tEventListIter {
+    tEventListNode* node;
+    tEventListIter(tEventListNode* x) : node(x) {}
+    tEventListIter(const tEventListIter& x) : node(x.node) {}
+};
+
 struct tLobbyEventList {
     int mAllocator;                 // 0x0 [R] BXAllocator (the ctor stores it before allocating the head node)
-    void* mpHead;                   // 0x4 [R] the head node ("StlBlock", 0xC bytes); [U] new events are linked in
+    tEventListNode* mpHead;         // 0x4 [R] the head node ("StlBlock", 0xC bytes); [U] new events are linked in
                                     //     before it (push_back)
 
     // [R] the inlined std::list constructor / destructor (defined in dirtysock/tagsunk, where LobbyMan's constructor
@@ -154,6 +166,23 @@ struct tLobbyEventList {
     ~tLobbyEventList();
     // Methods bound to their retail symbols by asm labels.
     void clear() __asm__("tLobbyEventList_clear");
+
+    // [L] list::begin / end / erase / front / pop_front, as LobbyMan_update inlines them to drain the list (erase
+    // unlinks the node and the allocator frees it with the global operator delete).
+    tEventListIter begin() { return (tEventListNode*)mpHead->_M_next; }
+    tEventListIter end() { return mpHead; }
+    tEventListIter erase(tEventListIter pos)
+    {
+        tEventListNode* next = (tEventListNode*)pos.node->_M_next;
+        tEventListNode* prev = (tEventListNode*)pos.node->_M_prev;
+        prev->_M_next = next;
+        next->_M_prev = prev;
+        ::operator delete(pos.node);
+        return next;
+    }
+    tEventListNode* first() { return (tEventListNode*)mpHead->_M_next; }
+    online_Event* front() { return begin().node->_M_data; }
+    void pop_front() { erase(begin()); }
 };
 CHECK_SIZE(tLobbyEventList, 0x8);
 
@@ -208,8 +237,8 @@ struct LobbyMan {
                                     //       removes that entry
     LobbyApiRefT* mpLobbyApi;       // 0x054 [P] preview "lobbyapi" (offset 0x28 there); [R] ctor 0;
                                     //       [U] LobbyMan_createLobbyApi stores LobbyApi_create's handle; every request uses it
-    void* mpHostLookup;             // 0x058 [R] ctor 0; [U] connect stores SocketLookup(mServerName, 0) (a
-                                    //       DirtySock host lookup: result +0x4, poll fn +0x8, release fn +0xC);
+    HostentT* mpHostLookup;         // 0x058 [R] ctor 0; [U] connect stores SocketLookup(mServerName, 0) (a
+                                    //       DirtySock host lookup, seg/dirtynet.h: addr +0x4, Done +0x8, Free +0xC);
                                     //       update polls/frees it through those
     void* mpRoomList;               // 0x05C [P] getnumrooms() reads it (preview 0x30); [U] LobbyMan_openLists:
                                     //       LobbyApi_openList(api, 0, onroomlistupdate thunk); LobbyMan_getnumrooms/F150/F180
@@ -250,9 +279,11 @@ struct LobbyMan {
     int mRankSlot;                  // 0x0F8 [R] ctor 0; [U] LobbyMan_selectRankList selects the rank-list slot (0..28)
     int unk_0FC;                    // 0x0FC [R] ctor 0 (no other access)
     void* mpSlotTag;                // 0x100 [R] ctor 0; [U] LobbyMan_selectRankList stores LobbyApi_getStatus(api, 'slot')
-    int mRankCount[29];             // 0x104 [U] LobbyMan_openLists sets all -1; onRanklistRetrieved: "START" + "RANGE"
-                                    //       per "SEQN" slot; LobbyMan_selectRankList compares the slot's row count with it
-    int mRankRequest[29];           // 0x178 [U] LobbyMan_openLists sets all -1; LobbyMan_requestRankRows cancels the slot's old
+    unsigned int mRankCount[29];    // 0x104 [U] LobbyMan_openLists sets all 0xFFFFFFFF (an unsigned constant: lui/ori,
+                                    //       not li -1); onRanklistRetrieved: "START" + "RANGE" per "SEQN" slot;
+                                    //       LobbyMan_selectRankList compares the slot's row count with it (unsigned)
+    unsigned int mRankRequest[29];  // 0x178 [U] LobbyMan_openLists sets all 0xFFFFFFFF (as mRankCount);
+                                    //       LobbyMan_requestRankRows cancels the slot's old
                                     //       request and stores mRequestId ("snap" request)
     void* mRankSnapshot[29];        // 0x1EC [R] ctor zeroes 29 words; [U] LobbyMan_requestRankRows opens a snapshot per slot
                                     //       (LobbyApi_openList(api, 4, ..)); LobbyMan_releaseRankSnapshots frees them
@@ -349,6 +380,7 @@ struct LobbyMan {
     void update() __asm__("LobbyMan_update");
     void sendRequest(int newState, int tag, void* cb, int callback, float timeout) __asm__("LobbyMan_sendRequest");
     void connect(int conn) __asm__("LobbyMan_connect");
+    void openLists() __asm__("LobbyMan_openLists");
     void disconnect() __asm__("LobbyMan_disconnect");
     cBXString getErrorText(unsigned int tag) __asm__("LobbyMan_getErrorText");
     void createAccount(tLobbyAccount* msg) __asm__("LobbyMan_createAccount");
@@ -365,8 +397,8 @@ struct LobbyMan {
     void createPersona(const char* name) __asm__("LobbyMan_createPersona");
     void deletePersona(int idx) __asm__("LobbyMan_deletePersona");
     void peekRoom(int idx) __asm__("LobbyMan_peekRoom");
-    void joinRoomAt(int idx, int password) __asm__("LobbyMan_joinRoomAt");
-    void joinRoom(void* name, int password) __asm__("LobbyMan_joinRoom");
+    void joinRoomAt(int idx, const char* password) __asm__("LobbyMan_joinRoomAt");
+    void joinRoom(const char* name, const char* password) __asm__("LobbyMan_joinRoom");
     char* getRoomName() __asm__("LobbyMan_getRoomName");
     void createRoom(int namePrefix, int nameSuffix, const char* password) __asm__("LobbyMan_createRoom");
     void pingPlayer(const char* key, int def) __asm__("LobbyMan_pingPlayer");
@@ -374,12 +406,13 @@ struct LobbyMan {
     void reportAbuse(const char* name) __asm__("LobbyMan_reportAbuse");
     void requestNews(int value) __asm__("LobbyMan_requestNews");
     void requestRankRows(int start, int range, int prevSlot) __asm__("LobbyMan_requestRankRows");
+    void selectRankList(int slot) __asm__("LobbyMan_selectRankList");
     void findPlayer(const char* name) __asm__("LobbyMan_findPlayer");
     void requestPlayerInfo(const char* name) __asm__("LobbyMan_requestPlayerInfo");
     void handlePlayerInfoReply(LobbyApiMsgT* msg) __asm__("LobbyMan_handlePlayerInfoReply");
     void startQuickMatch(const void* data, int matchType) __asm__("LobbyMan_startQuickMatch");
     void cancelQuickMatch() __asm__("LobbyMan_cancelQuickMatch");
-    void* getRoomNameAt() __asm__("LobbyMan_getRoomNameAt");
+    char* getRoomNameAt() __asm__("LobbyMan_getRoomNameAt");
     int isRoomLocked() __asm__("LobbyMan_isRoomLocked");
     int getNumUsers() __asm__("LobbyMan_getNumUsers");
     char* getUserName(int idx, int* outFlag) __asm__("LobbyMan_getUserName");
@@ -394,11 +427,11 @@ struct LobbyMan {
     void clearChallenge() __asm__("LobbyMan_clearChallenge");
     void sendHostChallenge(const char* name) __asm__("LobbyMan_sendHostChallenge");
     void sendGuestChallenge(const char* name) __asm__("LobbyMan_sendGuestChallenge");
-    void lockChallenge(int recipient, int matchType) __asm__("LobbyMan_lockChallenge");
-    void* sendPrivateMessage(int recipient, void* text) __asm__("LobbyMan_sendPrivateMessage");
-    void* sendDecline(int playerName) __asm__("LobbyMan_sendDecline__FPvi");
-    void* sendAbortChallenge() __asm__("LobbyMan_sendAbortChallenge__FPv");
-    void sendLockChallenge(int playerName, int newState) __asm__("LobbyMan_sendLockChallenge");
+    void lockChallenge(const char* recipient, int matchType) __asm__("LobbyMan_lockChallenge");
+    int sendPrivateMessage(const char* recipient, const char* text) __asm__("LobbyMan_sendPrivateMessage");
+    int sendDecline(const char* playerName) __asm__("LobbyMan_sendDecline__FPvi");
+    int sendAbortChallenge() __asm__("LobbyMan_sendAbortChallenge__FPv");
+    void sendLockChallenge(const char* playerName, int newState) __asm__("LobbyMan_sendLockChallenge");
     void resetNewAccount() __asm__("LobbyMan_resetNewAccount");
     void getUserInfo(int userIndex, tLobbyStats* out) __asm__("LobbyMan_getUserInfo");
 

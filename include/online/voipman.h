@@ -25,7 +25,7 @@ struct cVoipMan {
                                     //     it (voipRpc_turnVoiceOff), cVoipMan_toggleVoice toggles on it
 
     // Methods bound to their retail symbols by asm labels.
-    void connect(void* peerAddr) __asm__("cVoipMan_connect");
+    void connect(unsigned int peerAddr) __asm__("cVoipMan_connect");
     void disconnect() __asm__("cVoipMan_disconnect");
     void turnVoiceOn() __asm__("cVoipMan_turnVoiceOn");
     void turnVoiceOff() __asm__("cVoipMan_turnVoiceOff");
