@@ -3855,13 +3855,6 @@ public:
     virtual void v10(int);
 };
 
-class cRcListener_3DC0 {
-public:
-    // vptr at 0x0; slot N at vtable offset N*8
-    virtual void v01(void* src, int id);
-    virtual void OnInSeqRelease(void* src, int id);
-};
-
 /**
  * Stops the entity's playback: releases its comm interface and deletes all of its channel players.
  *
@@ -3874,7 +3867,7 @@ void cScriptPlayerEntity::Stop()
 {
     if (mIsPlaying == 0)
         return;
-    cRcListener_3DC0* entityComm = (cRcListener_3DC0*)mpEntityComm;
+    cInSeqCommEntity* entityComm = mpEntityComm;
     if (entityComm != 0)
         entityComm->OnInSeqRelease(this, mpSystemHeader->type);
     mpEntityComm = 0;

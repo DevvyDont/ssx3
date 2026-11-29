@@ -4462,13 +4462,10 @@ int cScriptDatabaseObject::AddEntity(int idx, void* item)
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cScriptDatabaseObject_RemoveEntity);
 #ifdef SKIP_ASM
-extern "C" void cScriptEntity_DetachEntity(void* self);
-
-
 /**
  * Unregisters a script entity: frees its record (mEntityDatabase[its database ID, +0x4]).
  *
- * An entity marked used (relation 1) is first cut off from its InSeq entity (cScriptEntity_DetachEntity). The entity's
+ * An entity marked used (relation 1) is first cut off from its InSeq entity (DetachEntity). The entity's
  * database ID is set to -1 and the record cleared (no entity, object -1, player -1, relation 0, reserved -1).
  *
  * @param msg  the script entity
@@ -4479,7 +4476,7 @@ int cScriptDatabaseObject::RemoveEntity(void* msg)
     cScriptEntity* entity = (cScriptEntity*)msg;
     tScriptEntityRecord* record = &mEntityDatabase[entity->mDBID];
     if (record->relation == keScriptEntityRelation_InUse) {
-        cScriptEntity_DetachEntity(msg);
+        entity->DetachEntity();
     }
     record->pEntity->mDBID = -1;
     record->objID = -1;

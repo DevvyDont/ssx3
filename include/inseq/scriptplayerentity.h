@@ -1,5 +1,6 @@
 #ifndef INSEQ_SCRIPTPLAYERENTITY_H
 #define INSEQ_SCRIPTPLAYERENTITY_H
+#pragma interface
 
 // cScriptPlayerEntity: one entity (actor, camera, game-state track...) of an in-game sequence (InSeq) script. A
 // cScriptPlayerMain owns an array of them, one per entity block of the script data, and an entity owns one
@@ -129,8 +130,9 @@ CHECK_OFFSET(cScriptPlayerEntity, mWaitingPlayExec, 0x38);
 CHECK_SIZE(cScriptPlayerEntity, 0x3C);
 
 // cInSeqCommEntity: the per-entity callback interface (On Tour class cInSeqCommEntity: pure virtuals OnInSeqLock 1,
-// OnInSeqRelease 2, OnInSeqKeyEvent 3, OnInSeqUpdate 4; the vptr is its only data, at 0x0). cScriptEntity implements
-// it with its vptr at +0 (scripter/scriptentity.h: cScriptEntity_vtbl slots 1..4 are these). [U]
+// OnInSeqRelease 2, OnInSeqKeyEvent 3, OnInSeqUpdate 4; the vptr is its only data, at 0x0). cScriptEntity derives
+// from it (scripter/scriptentity.h: cScriptEntity_vtbl slots 1..4 are these); being abstract, it has no retail table
+// (the header's `#pragma interface` keeps g++ from emitting one, or its typeinfo). [U]
 // cScriptPlayerEntity_SetupPlay / _SetEntityComm call slots 1 / 2, cScriptPlayerEntity_ExecutePlay / _Restart /
 // _DoFrameUpdate slots 3 / 4. Parameters [O] (On Tour's cScriptEntity::OnInSeqKeyEvent(pEntity, type, currFrame,
 // eventBits) and OnInSeqUpdate(pEntity, type, currFrame, frameDelta, eventBits)).

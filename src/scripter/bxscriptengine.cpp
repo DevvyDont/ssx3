@@ -770,14 +770,12 @@ void cBXScriptEngine::OnInSeqStop(cScriptPlayerMain* pPlayer)
 //100%
 INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_OnInSeqRequestEntityCommInterface);
 #ifdef SKIP_ASM
-extern "C" int cScriptDatabaseObject_GetAvailableEntities(void* self, int key, void** out, int max);
-
 /**
  * Finds the script entity that should drive InSeq player entity @p pEntity.
  *
- * Lists up to 30 candidate entities for the entity's owner player (its mpOwner's mID) with
- * cScriptDatabaseObject_GetAvailableEntities and returns the first whose virtual at slot 5 (the entity match test,
- * e.g. cScriptObjRider_IsMatchingEntity) accepts (@p pEntity, @p type).
+ * Lists up to 30 candidate entities for the entity's owner player (its mpOwner's mID) with GetAvailableEntities and
+ * returns the first whose virtual IsMatchingEntity (slot 5, e.g. cScriptObjRider_IsMatchingEntity) accepts
+ * (@p pEntity, @p type).
  *
  * @param pEntity  the InSeq player entity
  * @param type  the entity type passed to the match test
@@ -787,18 +785,15 @@ cInSeqCommEntity* cBXScriptEngine::OnInSeqRequestEntityCommInterface(cScriptPlay
 {
     cScriptEntity* buf[30];
     cScriptEntity* found = 0;
-    int n = cScriptDatabaseObject_GetAvailableEntities(this, pEntity->mpOwner->mID, (void**)buf, 30);
+    int n = GetAvailableEntities(pEntity->mpOwner->mID, buf, 30);
     for (int i = 0; i < n; i++) {
         cScriptEntity* candidate = buf[i];
-        // vtable slot 5: IsMatchingEntity
-        sVEntry<int(void*, cScriptPlayerEntity*, int)>* vtable =
-            (sVEntry<int(void*, cScriptPlayerEntity*, int)>*)candidate->mVtbl;
-        if (vtable[5].fn(vthis(candidate, vtable[5]), pEntity, type)) {
+        if (candidate->IsMatchingEntity(pEntity, type)) {
             found = candidate;
             break;
         }
     }
-    return (cInSeqCommEntity*)found;
+    return found;
 }
 #endif
 
@@ -1182,19 +1177,14 @@ void cScriptObjTransition::ResumeObjScript()
 }
 #endif
 
-extern void* cScriptEntity_vtbl[];
-
 //100%
 INCLUDE_ASM("scripter/bxscriptengine", cScriptEntity_cScriptEntity__FPv);
 #ifdef SKIP_ASM
 /**
- * Constructs a script entity: installs cScriptEntity's vtable, no database ID (-1) and no bound InSeq entity.
+ * Constructs a script entity with no database ID (-1) and no bound InSeq entity.
  */
-cScriptEntity::cScriptEntity()
+cScriptEntity::cScriptEntity() : mDBID(-1), mpEntity(0)
 {
-    mVtbl = cScriptEntity_vtbl;
-    mDBID = -1;
-    mpEntity = 0;
 }
 #endif
 
@@ -1246,8 +1236,9 @@ extern "C" void cScriptDatabaseObject_MarkEntityAsUsed(void* database, cScriptEn
  * entity's owner player (mpOwner).
  *
  * @param pEntity  the InSeq player entity
+ * @param type  the entity's type (unused here)
  */
-void cScriptEntity::OnInSeqLock(cScriptPlayerEntity* pEntity)
+void cScriptEntity::OnInSeqLock(cScriptPlayerEntity* pEntity, int type)
 {
     mpEntity = pEntity;
     cScriptDatabaseObject_MarkEntityAsUsed(cScriptDatabaseObject_GetDatabaseObject(), this, pEntity->mpOwner->mID);
@@ -1262,8 +1253,11 @@ extern "C" void cScriptDatabaseObject_MarkEntityAsFree(void* database, cScriptEn
 /**
  * Releases this script entity's InSeq lock: unregisters it from the script database object
  * (cScriptDatabaseObject_MarkEntityAsFree on cScriptDatabaseObject_GetDatabaseObject()) and clears the bound entity.
+ *
+ * @param pEntity  the InSeq player entity (unused here)
+ * @param type  the entity's type (unused here)
  */
-void cScriptEntity::OnInSeqRelease()
+void cScriptEntity::OnInSeqRelease(cScriptPlayerEntity* pEntity, int type)
 {
     cScriptDatabaseObject_MarkEntityAsFree(cScriptDatabaseObject_GetDatabaseObject(), this);
     mpEntity = 0;
@@ -1314,20 +1308,11 @@ void cScriptEntity::ResumeEntityScript()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("scripter/bxscriptengine", cScriptEntityCamera_cScriptEntityCamera);
 #ifdef SKIP_ASM
-extern void* cScriptEntityCamera_vtbl[];
-// cScriptEntity's constructor (above), called as the base-class part: the flat layout has no C++ base class.
-void* cScriptEntity_cScriptEntity(void* self);
-
 /**
- * Constructs a camera script entity: the cScriptEntity constructor, then the vtable cScriptEntityCamera_vtbl, sub-type
- * 9 (none) and no camera manager.
+ * Constructs a camera script entity: the cScriptEntity base, sub-type 9 (none) and no camera manager.
  */
-cScriptEntityCamera::cScriptEntityCamera()
+cScriptEntityCamera::cScriptEntityCamera() : mSubType(9), mpCamManager(0)
 {
-    cScriptEntity_cScriptEntity(this);
-    mVtbl = cScriptEntityCamera_vtbl;
-    mSubType = 9;
-    mpCamManager = 0;
 }
 #endif
 
@@ -1350,10 +1335,11 @@ tSSXHeaderCameraAlgorithmic* GetSSXCameraAlgorithmicHeader(void* self);
  * unchanged.
  *
  * @param pEntity  the InSeq player entity
+ * @param type  the entity's type (passed to the base lock)
  */
-void cScriptEntityCamera::OnInSeqLock(cScriptPlayerEntity* pEntity)
+void cScriptEntityCamera::OnInSeqLock(cScriptPlayerEntity* pEntity, int type)
 {
-    ((cScriptEntity*)this)->OnInSeqLock(pEntity);
+    cScriptEntity::OnInSeqLock(pEntity, type);
     switch (cScriptPlayerEntity_GetType(pEntity)) {
     case keSSXEntityType_CameraManual:
         mSubType = GetSSXCameraManualHeader(pEntity)->subType;
@@ -1377,10 +1363,13 @@ INCLUDE_ASM("scripter/bxscriptengine", cScriptEntityCamera_OnInSeqRelease);
 /**
  * Releases this camera script entity's InSeq lock (cScriptEntity::OnInSeqRelease) and resets its sub-type to 9
  * (none).
+ *
+ * @param pEntity  the InSeq player entity
+ * @param type  the entity's type
  */
-void cScriptEntityCamera::OnInSeqRelease()
+void cScriptEntityCamera::OnInSeqRelease(cScriptPlayerEntity* pEntity, int type)
 {
-    ((cScriptEntity*)this)->OnInSeqRelease();
+    cScriptEntity::OnInSeqRelease(pEntity, type);
     mSubType = 9;
 }
 #endif

@@ -378,30 +378,47 @@ void cScriptEntity::ClearDatabaseID()
  * Does nothing: the base script entity's InSeq key-event hook (slot 3 of cScriptEntity_vtbl).
  *
  * cScriptObjGS (cScriptObjGS_OnInSeqKeyEvent) and cScriptObjEvent (cScriptObjEvent_OnInSeqKeyEvent) replace it.
+ *
+ * @param pEntity  the InSeq player entity
+ * @param type  the entity's type
+ * @param currFrame  the script frame
+ * @param eventBits  the key events that fired
  */
-extern "C" void cScriptEntity_OnInSeqKeyEvent(void) {
+void cScriptEntity::OnInSeqKeyEvent(cScriptPlayerEntity* pEntity, int type, float currFrame, int eventBits)
+{
 }
 
 /**
  * Does nothing: the base script entity's per-frame InSeq update hook (slot 4 of cScriptEntity_vtbl).
  *
  * The cScriptObjGS, cScriptObjEvent and cScriptObjRider tables keep it.
+ *
+ * @param pEntity  the InSeq player entity
+ * @param type  the entity's type
+ * @param currFrame  the script frame
+ * @param frameDelta  the frames since the last update
+ * @param eventBits  the key events of this update
  */
-extern "C" void cScriptEntity_OnInSeqUpdate(void) {
+void cScriptEntity::OnInSeqUpdate(cScriptPlayerEntity* pEntity, int type, float currFrame, float frameDelta,
+                                  int eventBits)
+{
 }
 
 //100%
 INCLUDE_ASM("scripter/all_in_one_scripter", cScriptEntity_IsMatchingEntity);
 #ifdef SKIP_ASM
 /**
- * Returns 1: the base script entity matches any InSeq player entity (slot 5 of cScriptEntity_vtbl).
+ * Returns true: the base script entity matches any InSeq player entity (slot 5 of cScriptEntity_vtbl).
  *
  * cScriptObjRider replaces it with cScriptObjRider_IsMatchingEntity.
  *
- * @return always 1
+ * @param pEntity  the InSeq player entity
+ * @param type  the entity's type
+ * @return always true
  */
-extern "C" int cScriptEntity_IsMatchingEntity(void) {
-    return 1;
+bool cScriptEntity::IsMatchingEntity(cScriptPlayerEntity* pEntity, int type)
+{
+    return true;
 }
 #endif
 
