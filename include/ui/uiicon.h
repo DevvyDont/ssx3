@@ -67,6 +67,7 @@ struct cUIIcon : public cUIThing {
     void setTileUV(t2Vector uv) __asm__("cUIIcon_setTileUV");
     void setTileUV(float x, float y) __asm__("cUIIcon_setTileUV1");
     virtual void setUIData(tUIBaseObject* pObj) __asm__("cUIIcon_setUIData");
+    virtual void render2D(float x, float y) __asm__("cUIIcon_render2D");  // 17 ([R] cUIIcon_vtbl, ui/uiengine)
 };
 
 CHECK_OFFSET(cUIIcon, mAttrIcon, 0x074);

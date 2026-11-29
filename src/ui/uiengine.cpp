@@ -960,7 +960,6 @@ void SwapFloats(void* first, void* second)
 INCLUDE_ASM("ui/uiengine", cUIIcon_render2D);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cUIThing_applyPivot(void* self, void* a, void* b);
 extern "C" void fSinCos(float* s, float* c, float angle);
 
 struct sV3_8A78 {
@@ -983,46 +982,6 @@ struct sV4_8A78 {
 struct sM33_8A78 {
     float m[3][3];
 };
-// Texture page entry: id and the uv rectangle.
-struct sUITex_8A78 {
-    int id;
-    char pad4[0xC - 0x4];
-    float v0;   // 0xC
-    float u0;   // 0x10
-    float u1;   // 0x14
-    float v1;   // 0x18
-};
-struct sRS_8A78 {
-    int f0;
-    int f4;
-    int f8;
-    int fC;
-    short f10;
-};
-struct sVE_8A78 { short delta; short index; void (*fn)(void*, ...); };
-struct cUICtx_8A78 {
-    char pad0[0xE84];
-    sRS_8A78* top;           // 0xE84
-    char padE88[0x10D8 - 0xE88];
-    sVE_8A78* vt;            // 0x10D8
-};
-struct cUIIcon_8A78 {
-    char pad0[0x8];
-    sVE_8A78* vt;            // 0x8
-    char padC[0x15 - 0xC];
-    unsigned char f15;       // 0x15
-    char pad16[0x1C - 0x16];
-    float col[4];            // 0x1C (a, r, g, b)
-    sV3_8A78 rot;            // 0x2C
-    char pad38[0x44 - 0x38];
-    sV3_8A78 pos;            // 0x44
-    sV3_8A78 scale;          // 0x50
-    char pad5C[0x74 - 0x5C];
-    unsigned int flags;      // 0x74
-    int texId;               // 0x78
-    sUITex_8A78* tex;        // 0x7C
-};
-extern cUICtx_8A78* GrMan_8a78 __asm__("GrMan");
 extern sM33_8A78 t3mat_Identity_8a78 __asm__("t3mat_Identity");
 
 // PORT: PS2-only VU0 inline asm (a += b).
@@ -1038,29 +997,37 @@ static inline void vu0AddEq_8A78(sV4_8A78& a, const sV4_8A78& b)
         : "memory");
 }
 
-// Texture of the current render state (-1 = untextured).
-static inline void SetTexture_8A78(cUICtx_8A78* ctx, int id)
+// Texture of the current draw state (sTextureState::kNoTexture = untextured).
+static inline void SetTexture_8A78(cPS2GraphicsMan* gfx, int id)
 {
-    ctx->top->f10 = id;
+    gfx->m_pCurrentDrawState->m_textureState.m_texid[0] = id;
 }
 
-// Number of quarter turns applied to the texture coordinates.
-static inline int GetTurns_8A78(cUIIcon_8A78* self)
+// Number of quarter turns applied to the texture coordinates: tAttrIcon::mIconRotate, read as retail does (the whole
+// word, shifted; the bitfield read is scheduled differently).
+static inline int GetTurns_8A78(cUIIcon* icon)
 {
-    return (self->flags >> 2) & 3;
+    return (*(unsigned int*)&icon->mAttrIcon >> 2) & 3;
 }
 
-// Pushes a copy of the current render state.
+// The draw layer (tAttrThing::mLayer, bits 8-12 of mAttr), read as retail does: the byte at +0x15 (lbu), where the
+// bitfield and getDrawLayer() read the word.
+static inline int GetLayer_8A78(cUIThing* thing)
+{
+    return ((unsigned char*)&thing->mAttr)[1] & 0x1F;
+}
+
+// Pushes a copy of the current draw state.
 static inline void PushRS_8A78()
 {
-    cUICtx_8A78* ctx = GrMan_8a78;
-    ctx->top[1] = ctx->top[0];
-    ctx->top++;
+    cPS2GraphicsMan* gfx = GrMan;
+    gfx->m_pCurrentDrawState[1] = gfx->m_pCurrentDrawState[0];
+    gfx->m_pCurrentDrawState++;
 }
 
 static inline void PopRS_8A78()
 {
-    GrMan_8a78->top--;
+    GrMan->m_pCurrentDrawState--;
 }
 
 // m = r * m for a rotation of `angle` about `axis`.
@@ -1122,22 +1089,22 @@ static inline sV4_8A78 Xform_8A78(const sM33_8A78& m, const sV4_8A78& v)
  * @param x  parent x offset
  * @param y  parent y offset
  */
-extern "C" void cUIIcon_render2D(cUIIcon_8A78* self, float x, float y)
+void cUIIcon::render2D(float x, float y)
 {
     tBxVertex verts[4];
-    cUICtx_8A78* ctx = GrMan_8a78;
-    if (self->tex != 0) {
-        SetTexture_8A78(ctx, self->tex->id);
-        verts[0].u = self->tex->u0;
-        verts[0].v = self->tex->v0;
-        verts[1].u = self->tex->u1;
-        verts[1].v = self->tex->v0;
-        verts[2].u = self->tex->u0;
-        verts[2].v = self->tex->v1;
-        verts[3].u = self->tex->u1;
-        verts[3].v = self->tex->v1;
-    } else if (self->texId > 0) {
-        SetTexture_8A78(ctx, self->texId);
+    cPS2GraphicsMan* gfx = GrMan;
+    if (mpTextureElem != 0) {
+        SetTexture_8A78(gfx, mpTextureElem->mSourceShape);
+        verts[0].u = mpTextureElem->mLeft;
+        verts[0].v = mpTextureElem->mTop;
+        verts[1].u = mpTextureElem->mRight;
+        verts[1].v = mpTextureElem->mTop;
+        verts[2].u = mpTextureElem->mLeft;
+        verts[2].v = mpTextureElem->mBottom;
+        verts[3].u = mpTextureElem->mRight;
+        verts[3].v = mpTextureElem->mBottom;
+    } else if (mTextureID > 0) {
+        SetTexture_8A78(gfx, mTextureID);
         verts[0].u = 0.0f;
         verts[0].v = 0.0f;
         verts[1].u = 1.0f;
@@ -1147,15 +1114,15 @@ extern "C" void cUIIcon_render2D(cUIIcon_8A78* self, float x, float y)
         verts[3].u = 1.0f;
         verts[3].v = 1.0f;
     } else {
-        SetTexture_8A78(ctx, -1);
+        SetTexture_8A78(gfx, sTextureState::kNoTexture);
     }
-    if (self->flags & 2) {
+    if (mAttrIcon.mIconFlip) {
         SwapFloats(&verts[0].u, &verts[1].u);
         SwapFloats(&verts[0].v, &verts[1].v);
         SwapFloats(&verts[2].u, &verts[3].u);
         SwapFloats(&verts[2].v, &verts[3].v);
     }
-    for (char i = 0; i < GetTurns_8A78(self); i++) {
+    for (char i = 0; i < GetTurns_8A78(this); i++) {
         float swapUV = verts[0].u;
         verts[0].u = verts[2].u;
         verts[2].u = verts[3].u;
@@ -1167,59 +1134,58 @@ extern "C" void cUIIcon_render2D(cUIIcon_8A78* self, float x, float y)
         verts[3].v = verts[1].v;
         verts[1].v = swapUV;
     }
-    sV3_8A78 pos = self->pos;
-    sV3_8A78 size;
-    sV3_8A78 scale = self->scale;
-    self->vt[20].fn(vthis(self, self->vt[20]), &size);
+    t3Vector pos = mPosition;
+    t3Vector size;
+    t3Vector scale = mScale;
+    getSize(&size);
     size.x *= scale.x;
     size.y *= scale.y;
-    cUIThing_applyPivot(self, &pos, &size);
+    applyPivot(&pos, &size);
     pos.x += x;
     pos.y += y;
     sM33_8A78 rotMat = t3mat_Identity_8a78;
-    if (self->rot.x != 0.0f) {
+    if (mAngle.x != 0.0f) {
         sV3_8A78 axis(1.0f, 0.0f, 0.0f);
-        Rotate_8A78(rotMat, axis, self->rot.x);
+        Rotate_8A78(rotMat, axis, mAngle.x);
     }
-    if (self->rot.y != 0.0f) {
+    if (mAngle.y != 0.0f) {
         sV3_8A78 axis(0.0f, 1.0f, 0.0f);
-        Rotate_8A78(rotMat, axis, self->rot.y);
+        Rotate_8A78(rotMat, axis, mAngle.y);
     }
-    if (self->rot.z != 0.0f) {
+    if (mAngle.z != 0.0f) {
         sV3_8A78 axis(0.0f, 0.0f, 1.0f);
-        Rotate_8A78(rotMat, axis, self->rot.z);
+        Rotate_8A78(rotMat, axis, mAngle.z);
     }
-    sV3_8A78 minCorner(pos.x - self->pos.x, pos.y - self->pos.y, pos.z - self->pos.z);
+    sV3_8A78 minCorner(pos.x - mPosition.x, pos.y - mPosition.y, pos.z - mPosition.z);
     sV3_8A78 maxCorner;
     {
-        sV3_8A78 end = pos + size;
-        maxCorner.x = end.x - self->pos.x;
-        maxCorner.y = end.y - self->pos.y;
-        maxCorner.z = end.z - self->pos.z;
+        sV3_8A78 end = sV3_8A78(pos.x, pos.y, pos.z) + sV3_8A78(size.x, size.y, size.z);
+        maxCorner.x = end.x - mPosition.x;
+        maxCorner.y = end.y - mPosition.y;
+        maxCorner.z = end.z - mPosition.z;
     }
     (*(sV4_8A78*)&verts[0].p) = Xform_8A78(rotMat, sV4_8A78(minCorner.x, minCorner.y, 0.0f, 1.0f));
     (*(sV4_8A78*)&verts[1].p) = Xform_8A78(rotMat, sV4_8A78(maxCorner.x, minCorner.y, 0.0f, 1.0f));
     (*(sV4_8A78*)&verts[2].p) = Xform_8A78(rotMat, sV4_8A78(minCorner.x, maxCorner.y, 0.0f, 1.0f));
     (*(sV4_8A78*)&verts[3].p) = Xform_8A78(rotMat, sV4_8A78(maxCorner.x, maxCorner.y, 0.0f, 1.0f));
-    vu0AddEq_8A78((*(sV4_8A78*)&verts[0].p), sV4_8A78(self->pos.x, self->pos.y, self->pos.z, 0.0f));
-    vu0AddEq_8A78((*(sV4_8A78*)&verts[1].p), sV4_8A78(self->pos.x, self->pos.y, self->pos.z, 0.0f));
-    vu0AddEq_8A78((*(sV4_8A78*)&verts[2].p), sV4_8A78(self->pos.x, self->pos.y, self->pos.z, 0.0f));
-    vu0AddEq_8A78((*(sV4_8A78*)&verts[3].p), sV4_8A78(self->pos.x, self->pos.y, self->pos.z, 0.0f));
+    vu0AddEq_8A78((*(sV4_8A78*)&verts[0].p), sV4_8A78(mPosition.x, mPosition.y, mPosition.z, 0.0f));
+    vu0AddEq_8A78((*(sV4_8A78*)&verts[1].p), sV4_8A78(mPosition.x, mPosition.y, mPosition.z, 0.0f));
+    vu0AddEq_8A78((*(sV4_8A78*)&verts[2].p), sV4_8A78(mPosition.x, mPosition.y, mPosition.z, 0.0f));
+    vu0AddEq_8A78((*(sV4_8A78*)&verts[3].p), sV4_8A78(mPosition.x, mPosition.y, mPosition.z, 0.0f));
     for (int i = 0; i < 4; i++) {
         (*(sV4_8A78*)&verts[i].p).Set((*(sV4_8A78*)&verts[i].p).x, (*(sV4_8A78*)&verts[i].p).y, 0.0f);
-        verts[i].a = (int)(self->col[0] * 128.0f);
-        verts[i].r = (int)(self->col[1] * 128.0f);
-        verts[i].g = (int)(self->col[2] * 128.0f);
-        verts[i].b = (int)(self->col[3] * 128.0f);
+        verts[i].a = (int)(mColour.A * 128.0f);
+        verts[i].r = (int)(mColour.R * 128.0f);
+        verts[i].g = (int)(mColour.G * 128.0f);
+        verts[i].b = (int)(mColour.B * 128.0f);
         verts[i].one = 1.0f;
     }
     PushRS_8A78();
-    cUICtx_8A78* rc = GrMan_8a78;
-    rc->top->f0 |= 0xC;
-    int* w = &rc->top->f8;
-    *w = (*w & ~0x3E0) | ((((self->f15 & 0x1F) + 9) << 5) & 0x3E0);
-    sVE_8A78* vt = rc->vt;
-    vt[71].fn(vthis(rc, vt[71]), 4, verts, 0);
+    cPS2GraphicsMan* rc = GrMan;
+    rc->m_pCurrentDrawState->m_bitGroups[0] |= 0xC;
+    unsigned int* w = &rc->m_pCurrentDrawState->m_bitGroups[2];
+    *w = ((int)*w & ~0x3E0) | (((GetLayer_8A78(this) + 9) << 5) & 0x3E0);
+    rc->RenderTriStrip(4, verts, 0);
     PopRS_8A78();
 }
 #endif
