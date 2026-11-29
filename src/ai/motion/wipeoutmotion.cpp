@@ -474,8 +474,6 @@ void cWipeoutMotion::stepThrownBoard()
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_resolveThrownBoard);
 #ifdef SKIP_ASM
-extern "C" void* cWorldRider_cWorldRider(void* self, void* tree, int flag);
-extern "C" void cWorldRider__cWorldRider(void* self, int flags);
 extern "C" float cOverlapList_terrainIntersect1(void* world, void* seg, void* hit, tIntHint* hint);
 extern "C" void cWipeoutMotion_updateBoardSphereTree(cWipeoutMotion* self);
 extern "C" float cBXNash_terrainIntersect1_137138(void* self, void* q, void* out, int a3) __asm__("cBXNash_terrainIntersect1");
@@ -602,15 +600,13 @@ void cWipeoutMotion::resolveThrownBoard()
         return;
     self->updateBoardSphereTree();
     tIntersectInfo hit;
-    cWorldRider sph;
-    cWorldRider_cWorldRider(&sph, ((void*)self->BoardSphereTree), 1);
+    cWorldRider sph(self->BoardSphereTree, true);
     tBoundBox seg;
     seg.MinPoint = sph.boxMin;
     seg.MaxPoint = sph.boxMax;
     self->BoardIntersectBox = seg;
     float d = cBXNash_terrainIntersect1_137138(SSXApp->Game->BXNash, &sph, &hit, 0);
     if (d < 0.0f) {
-        cWorldRider__cWorldRider(&sph, 2);
         return;
     }
     t4Vector push = vu0Scale_137138(vu0Scale_137138(hit.Inorm, 1.100000023841858f), d);
@@ -654,7 +650,6 @@ void cWipeoutMotion::resolveThrownBoard()
         self->BoardVelocity = t4vect_Zero_137138;
         self->BoardAngVelocity = t4vect_Zero_137138;
     }
-    cWorldRider__cWorldRider(&sph, 2);
 }
 #endif
 
@@ -813,8 +808,6 @@ INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_resolveAirMotion);
 #ifdef SKIP_ASM
 
 
-extern "C" void* cWorldRider_cWorldRider(void* self, void* tree, int flag);
-extern "C" void cWorldRider__cWorldRider(void* self, int flags);
 extern "C" float cOverlapList_terrainIntersect1(void* world, void* seg, void* hit, tIntHint* hint);
 extern "C" float cWipeoutMotion_intersectGround(cWipeoutMotion* self, tIntersectInfo* hit, t4Vector* dir);
 // PORT: the project names these __FPv (one void* param); this caller passes more.
@@ -911,7 +904,7 @@ static inline bool isHuman_137860(cRider* rider)
  * Resolves a wiping-out rider in the air against the world: lands it on usable ground, otherwise pushes it out and
  * relaunches it.
  *
- * Builds a world query from the rider's sphere tree (cWorldRider_cWorldRider; terrain only for a computer rider) and intersects
+ * Builds a cWorldRider query from the rider's sphere tree (low detail for a computer rider) and intersects
  * it with the rider's overlap list (cOverlapList_terrainIntersect1, mWallHint). On a hit, cWipeoutMotion_intersectGround (On Tour intersectGround) checks
  * the ground below; if that is solid enough (>= 0.4), the rider is not moving away from it and is within 10 of it, the
  * rider lands: cAirPredictor_land (On Tour cAirPredictor::land), the impact effect (cRiderHandler_recordSprayBurst), the handler's landed
@@ -927,10 +920,9 @@ static inline bool isHuman_137860(cRider* rider)
 void cWipeoutMotion::resolveAirMotion()
 {
     tIntersectInfo hitA;
-    cWorldRider sph;
-    tIntersectInfo hitB;
     cRider* rider = this;
-    cWorldRider_cWorldRider(&sph, rider->mSphereTree, !isHuman_137860(rider));
+    cWorldRider sph(rider->mSphereTree, !isHuman_137860(rider));
+    tIntersectInfo hitB;
     float depth = cOverlapList_terrainIntersect1(mOverlapList, &sph, &hitA, mWallHint);
     if (depth >= 0.0f)
     {
@@ -991,7 +983,6 @@ void cWipeoutMotion::resolveAirMotion()
     cRider_updateBoundBox(static_cast<cRider*>(this), 0);
     cRider_checkObjectCollisions(static_cast<cRider*>(this), 0);
     checkOpponentCollisions();
-    cWorldRider__cWorldRider(&sph, 2);
 }
 
 #endif
@@ -1338,8 +1329,6 @@ INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_resolveGroundMotion);
 
 
 
-extern "C" void* cWorldRider_cWorldRider(void* self, void* tree, int flag);
-extern "C" void cWorldRider__cWorldRider(void* self, int flags);
 extern "C" float cOverlapList_terrainIntersect1(void* world, void* seg, void* hit, tIntHint* hint);
 extern "C" void cRider_moveFromCollision(void* rider, const t4Vector& v);
 extern "C" void cRider_checkObjectCollisions(void* rider, int a1);
@@ -1475,8 +1464,7 @@ static inline float clamp_138640(float v, float lo, float hi)
 void cWipeoutMotion::resolveGroundMotion()
 {
     tIntersectInfo hit;
-    cWorldRider sph;
-    cWorldRider_cWorldRider(&sph, mSphereTree, 1);
+    cWorldRider sph(mSphereTree, true);
     sph.useRejectNormal = 1;
     sph.rejectNormal = mGroundNormal;
     float depth = cOverlapList_terrainIntersect1(mOverlapList, &sph, &hit, mWallHint);
@@ -1510,7 +1498,6 @@ void cWipeoutMotion::resolveGroundMotion()
     }
     if (vu0Length_138640(mVelocity) < 50.0f)
         mVelocity = t4vect_Zero_138640;
-    cWorldRider__cWorldRider(&sph, 2);
 }
 
 #endif

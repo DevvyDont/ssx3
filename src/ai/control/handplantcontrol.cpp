@@ -1572,8 +1572,6 @@ int cRider_getControlState(void* rider);
 extern "C" float cOverlapList_terrainIntersect1(void* world, void* seg, void* hit, tIntHint* hint);
 extern "C" void cRider_moveFromCollision(void* rider, void* v);
 extern "C" void cRider_reactToCollision(void* rider, void* info, int id);
-extern "C" void* cWorldRider_cWorldRider(void* self, void* tree, int flag);
-extern "C" void cWorldRider__cWorldRider(void* self, int flags);
 
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline t4Vector vu0Scale_AA48(const t4Vector& v, float s)
@@ -1655,11 +1653,11 @@ static inline t4Vector riderUp_AA48(cRider* r)
 /**
  * Pushes the airborne rider out of terrain and deflects its velocity off the surface.
  *
- * Skipped in CS_Reset. A world query built from the rider's sphere tree (cWorldRider_cWorldRider) runs with its
+ * Skipped in CS_Reset. A world query (a cWorldRider local) built from the rider's sphere tree runs with its
  * posed up vector (RiderRoot row 2) as its reject normal against the overlap list with the wall hint (mWallHint).
  * On a hit the rider moves out by 1.1 times the depth; if it is moving into the surface, the inward velocity is
  * removed plus a bounce of max(5% of it, 27.78) and the impact goes to cRider_reactToCollision() (rumble, possible
- * crash or reset). The query is destroyed with cWorldRider__cWorldRider().
+ * crash or reset). The query is destroyed when it goes out of scope.
  *
  * @param outp  receives the surface normal when the function returns 1
  * @return true when the rider hit terrain while moving into it (false also when it was only pushed out)
@@ -1669,20 +1667,19 @@ bool cAirMotion::checkTerrainCollisions(t4Vector* outp)
     if (cRider_getControlState(((char*)static_cast<cRider*>(this))) == CS_Reset)
         return false;
     tIntersectInfo hit;
-    cWorldRider sph;
     cRider* rider = this;
-    cWorldRider_cWorldRider(&sph, rider->mSphereTree, !rider->isHuman());
+    cWorldRider sph(rider->mSphereTree, !rider->isHuman());
     sph.rejectNormal = riderUp_AA48(static_cast<cRider*>(this));
     sph.useRejectNormal = 1;
     float penetration = cOverlapList_terrainIntersect1(mOverlapList, &sph, &hit, mWallHint);
     if (penetration < 0.0f)
-        { cWorldRider__cWorldRider(&sph, 2); return false; }
+        return false;
     {
         t4Vector push = vu0Scale_AA48(vu0Scale_AA48(hit.Inorm, 1.100000023841858f), penetration);
         cRider_moveFromCollision(((char*)static_cast<cRider*>(this)), &push);
         float dot2 = vu0Dot_AA48(vu0Scale_AA48(hit.Inorm, -1.0f), mVelocity);
         if (dot2 < 0.0f)
-            { cWorldRider__cWorldRider(&sph, 2); return false; }
+            return false;
         t4Vector n = vu0Normalize_AA48(mVelocity);
         float k = dot2 * 0.05000000074505806f < 27.77777862548828f ? 27.77777862548828f : dot2 * 0.05000000074505806f;
         vu0AddEq_AA48(mVelocity, vu0Scale_AA48(hit.Inorm, dot2 + k));
@@ -1695,7 +1692,6 @@ bool cAirMotion::checkTerrainCollisions(t4Vector* outp)
         cRider_reactToCollision(((char*)static_cast<cRider*>(this)), &info, hit.Stype);
         *(t4Vector*)outp = hit.Inorm;
     }
-    cWorldRider__cWorldRider(&sph, 2);
     return true;
 }
 #endif
@@ -2581,8 +2577,6 @@ int cRider_getControlState(void* rider);
 extern "C" float cOverlapList_terrainIntersect1(void* world, void* seg, void* hit, tIntHint* hint);
 extern "C" void cRider_moveFromCollision(void* rider, void* v);
 extern "C" void cRider_reactToCollision(void* rider, void* info, int id);
-extern "C" void* cWorldRider_cWorldRider(void* self, void* tree, int flag);
-extern "C" void cWorldRider__cWorldRider(void* self, int flags);
 
 
 
@@ -2712,14 +2706,13 @@ void cRailslideMotion::checkTerrainCollisions()
     if (cRider_getControlState(((char*)static_cast<cRider*>(this))) == CS_Reset)
         return;
     tIntersectInfo hit;
-    cWorldRider sph;
     cRider* rider = this;
-    cWorldRider_cWorldRider(&sph, rider->mSphereTree, !rider->isHuman());
+    cWorldRider sph(rider->mSphereTree, !rider->isHuman());
     float penetration = cOverlapList_terrainIntersect1(mOverlapList, &sph, &hit, mWallHint);
-    if (penetration < 0.0f) { cWorldRider__cWorldRider(&sph, 2); return; }
+    if (penetration < 0.0f) return;
     {
         float dot = vu0Dot_13C140(mGroundNormal, hit.Inorm);
-        if (dot < -0.9998999834060669f) { cWorldRider__cWorldRider(&sph, 2); return; }
+        if (dot < -0.9998999834060669f) return;
         if (dot < 0.0f)
             (hit.Inorm) = vu0Normalize_13C140(vu0Sub_13C140(hit.Inorm,
                     vu0Scale_13C140(mGroundNormal, dot)));
@@ -2748,7 +2741,7 @@ void cRailslideMotion::checkTerrainCollisions()
             }
         }
         float dot2 = vu0Dot_13C140(vu0Scale_13C140(hit.Inorm, -1.0f), mVelocity);
-        if (dot2 < 0.0f) { cWorldRider__cWorldRider(&sph, 2); return; }
+        if (dot2 < 0.0f) return;
         t4Vector n = vu0Normalize_13C140(mVelocity);
         float newNormVel = dot2 * 0.5f < 27.77777862548828f ? 27.77777862548828f : dot2 * 0.5f;
         vu0AddEq_13C140(mVelocity, vu0Scale_13C140(hit.Inorm, dot2 + newNormVel));
@@ -2759,7 +2752,6 @@ void cRailslideMotion::checkTerrainCollisions()
         info.Vel = newNormVel;
         cRider_reactToCollision(((char*)static_cast<cRider*>(this)), &info, hit.Stype);
     }
-    cWorldRider__cWorldRider(&sph, 2);
 }
 #endif
 
@@ -4420,8 +4412,6 @@ extern "C" void cRider_turnFromCollision(void* rider, void* hit);
 extern "C" void cRider_reactToCollision(void* rider, void* info, int id);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_WallCollision(void* snd, void* rider);
-extern "C" void* cWorldRider_cWorldRider(void* self, void* tree, int flag);
-extern "C" void cWorldRider__cWorldRider(void* self, int flags);
 
 
 
@@ -4540,14 +4530,13 @@ void cGroundMotion::checkWallCollisions()
             return;
     }
     tIntersectInfo hit;
-    cWorldRider sph;
     cRider* rider = (cRider*)(((char*)static_cast<cRider*>(this)));
-    cWorldRider_cWorldRider(&sph, rider->mSphereTree, !rider->isHuman());
+    cWorldRider sph(rider->mSphereTree, !rider->isHuman());
     sph.useRejectNormal = 1;
     (sph.rejectNormal) = mGroundNormal;
     float penetration = cOverlapList_terrainIntersect1(mOverlapList, &sph, &hit, mWallHint);
     if (penetration < 0.0f)
-        { cWorldRider__cWorldRider(&sph, 2); return; }
+        return;
     if (hit.Inst != 0) {
         cInstanceNode* handler = hit.Inst->m_pActiveNode;
         if (handler) {
@@ -4557,7 +4546,7 @@ void cGroundMotion::checkWallCollisions()
     {
         float dot = vu0Dot_13F488(mGroundNormal, hit.Inorm);
         if (dot < -0.9998999834060669f)
-            { cWorldRider__cWorldRider(&sph, 2); return; }
+            return;
         if (dot < 0.0f)
             (hit.Inorm) = vu0Normalize_13F488(vu0Sub_13F488(hit.Inorm,
                     vu0Scale_13F488(mGroundNormal, dot)));
@@ -4568,7 +4557,7 @@ void cGroundMotion::checkWallCollisions()
         t4Vector netVelocity = vu0Sub_13F488(mVelocity, hit.Ivel);
         float dot2 = vu0Dot_13F488(vu0Scale_13F488(hit.Inorm, -1.0f), netVelocity);
         if (dot2 < 0.0f)
-            { cWorldRider__cWorldRider(&sph, 2); return; }
+            return;
         t4Vector n = vu0Normalize_13F488(netVelocity);
         float k = dot2 * 0.05000000074505806f;
         if (k < 27.77777862548828f)
@@ -4584,7 +4573,6 @@ void cGroundMotion::checkWallCollisions()
         cRider_reactToCollision(((char*)static_cast<cRider*>(this)), &info, hit.Stype);
         cSSXAudio_WallCollision(cAudioInterface_bxAudio(), ((char*)static_cast<cRider*>(this)));
     }
-    cWorldRider__cWorldRider(&sph, 2);
 }
 #endif
 

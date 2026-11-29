@@ -25,8 +25,8 @@ inline void* operator new[](unsigned int, void* p) { return p; }
 
 // tSphereList with On Tour's (implicit) default constructor, which ours lacks: [O] On Tour's tSphereList lists one (its
 // t4Vector has an empty constructor); [R] the constructors keep the dead array-constructor loop over sphList (li 0x13,
-// li -1), which only a non-POD element type produces. Not in the header: cWorldRider embeds a cRiderSphereTree, and
-// handplantcontrol's local cWorldRider would then get a constructor of its own.
+// li -1), which only a non-POD element type produces. Not in the header: cWorldRider embeds a cRiderSphereTree and
+// calls its constructor by hand, which an implicit member constructor would duplicate.
 struct tSphereListInit : tSphereList {
     tSphereListInit() {}
 };
@@ -3870,54 +3870,42 @@ static inline t4Vector vecScale_2F650(const t4Vector& v, float s)
 
 
 cRiderSphereTree* cRiderSphereTree_cRiderSphereTree(cRiderSphereTree* self);
-extern "C" void cRiderSphereTree_GetMaskBoundBox(cRiderSphereTree* tree, t4Vector* mn, t4Vector* mx);
-extern void* cWorldRider_vtbl[];
 
 /**
  * Wraps a rider's collision spheres as a world intersection object.
  *
- * Installs cWorldRider_vtbl, constructs the embedded sphere tree, stores @p tree twice, sets the state from
- * @p flag (1 when it is 0) and caches the masked bounding box (cRiderSphereTree_GetMaskBoundBox) and its centre.
+ * Constructs the embedded sphere tree (cRiderSphereTree's constructor, called by hand: the fork declares none on the
+ * class), makes @p ast both the current and the original tree, starts at Low precision for a low-detail query (else
+ * Med) and caches the masked bounding box (cRiderSphereTree_GetMaskBoundBox) and its centre.
  *
- * @param tree  the rider's sphere tree
- * @param flag  On Tour isLow
- * @return @p self
+ * @param ast    the rider's sphere tree
+ * @param isLow  true for a low-detail query (GetIdealParam then returns -1)
  */
-extern "C" cWorldRider* cWorldRider_cWorldRider(cWorldRider* self, cRiderSphereTree* tree, int flag)
+cWorldRider::cWorldRider(cRiderSphereTree* ast, bool isLow)
 {
-    self->useRejectNormal = 0;
-    self->isTransformed = 0;
-    self->mVtbl = cWorldRider_vtbl;
-    cRiderSphereTree_cRiderSphereTree(&self->localTree);
-    self->origSt = (cRiderSphereTree*)((void*)tree);
-    self->st = (cRiderSphereTree*)((void*)tree);
-    self->mPrecision = flag == 0;
-    tree->GetMaskBoundBox((&self->boxMin), (&self->boxMax));
-    *(&self->boxCenter) = vecScale_2F650(vecAdd_2F650((&self->boxMin), (&self->boxMax)), 0.5f);
-    return (self);
+    useRejectNormal = 0;
+    isTransformed = 0;
+    cRiderSphereTree_cRiderSphereTree(&localTree);
+    origSt = ast;
+    st = ast;
+    mPrecision = isLow ? kIntPrecision_Low : kIntPrecision_Med;
+    ast->GetMaskBoundBox(&boxMin, &boxMax);
+    boxCenter = vecScale_2F650(vecAdd_2F650(&boxMin, &boxMax), 0.5f);
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("intersect/riderspheretree", cWorldRider__cWorldRider);
+INCLUDE_ASM("intersect/riderspheretree", _$_11cWorldRider);
 #ifdef SKIP_ASM
 extern "C" void cRiderSphereTree__cRiderSphereTree(cRiderSphereTree* p, int flags);
-void operator_delete(int* ptr);
-extern void* cWorldRider_vtbl[];
 
 /**
- * Destroys a rider collision primitive: restores cWorldRider_vtbl (+0x50), destroys its sphere-tree copy (+0x70)
- * and, if asked, frees it.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * Destroys a rider collision primitive: destroys its sphere-tree copy (cRiderSphereTree's destructor with g++'s
+ * member flag 2, called by hand: the fork declares none on the class).
  */
-extern "C" void cWorldRider__cWorldRider(cWorldRider* self, int flags)
+cWorldRider::~cWorldRider()
 {
-    self->mVtbl = cWorldRider_vtbl;
-    cRiderSphereTree__cRiderSphereTree(&self->localTree, 2);
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
+    cRiderSphereTree__cRiderSphereTree(&localTree, 2);
 }
 #endif
 
@@ -3963,17 +3951,16 @@ static inline t4Vector sphereVecAddR(t4Vector* a, t4Vector* b)
 /**
  * Tells whether the rider's current sphere tree's root sphere overlaps an axis-aligned box.
  *
- * Uses the root (+0x60) centre +/- its radius as the sphere's bounding box.
+ * Uses the root sphere's centre +/- its radius as the sphere's bounding box.
  *
  * @param mn  the box's minimum corner (On Tour bMin)
  * @param mx  the box's maximum corner (On Tour bMax)
- * @return 1 when the boxes overlap, otherwise 0
+ * @return true when the boxes overlap
  */
-// sphere (self+0x60) overlaps the box [mn, mx]?
-int cWorldRider::IsInBoxTransformed(t4Vector* mn, t4Vector* mx)
+bool cWorldRider::IsInBoxTransformed(const t3Vector& mn, const t3Vector& mx) const
 {
     t4Vector rv;
-    int inside = 0;
+    bool inside = false;
     float rad = st->boundRad;
     rv.x = rad;
     rv.y = rad;
@@ -3981,9 +3968,9 @@ int cWorldRider::IsInBoxTransformed(t4Vector* mn, t4Vector* mx)
     rv.w = 0;
     t4Vector lo = sphereVecSub(&st->boundCen, &rv);
     t4Vector hi = sphereVecAddR(&st->boundCen, &rv);
-    if (mx->x >= lo.x && mn->x <= hi.x && mx->y >= lo.y && mn->y <= hi.y &&
-        lo.z <= mx->z && mn->z <= hi.z) {
-        inside = 1;
+    if (mx.x >= lo.x && mn.x <= hi.x && mx.y >= lo.y && mn.y <= hi.y &&
+        lo.z <= mx.z && mn.z <= hi.z) {
+        inside = true;
     }
     return inside;
 }
@@ -3993,8 +3980,6 @@ int cWorldRider::IsInBoxTransformed(t4Vector* mn, t4Vector* mx)
 INCLUDE_ASM("intersect/riderspheretree", cWorldRider_Transform);
 #ifdef SKIP_ASM
 struct sSphereNode_9A28;
-extern "C" cRiderSphereTree* cRiderSphereTree_operatorE(cRiderSphereTree* self, cRiderSphereTree* src);
-extern "C" void cRiderSphereTree_ApplyTransform(cRiderSphereTree* s, t4Matrix* m, float scale);
 
 /**
  * Transforms the rider's sphere tree into a model's space using its own copy.
@@ -4006,12 +3991,12 @@ extern "C" void cRiderSphereTree_ApplyTransform(cRiderSphereTree* s, t4Matrix* m
  * @param mat  the transform (On Tour const t4Matrix& mat)
  * @param scale  the uniform scale
  */
-void cWorldRider::Transform(t4Matrix* mat, float scale)
+void cWorldRider::Transform(const t4Matrix& mat, float scale)
 {
     cRiderSphereTree* node = &localTree;
     node->operatorE(st);
     st = node;
-    node->ApplyTransform(mat, scale);
+    node->ApplyTransform((t4Matrix*)&mat, scale);
     isTransformed = 1;
 }
 #endif
@@ -4020,17 +4005,12 @@ void cWorldRider::Transform(t4Matrix* mat, float scale)
 INCLUDE_ASM("intersect/riderspheretree", cWorldRider_UnTransform__FPv);
 #ifdef SKIP_ASM
 /**
- * Undoes cWorldRider_Transform: makes the original tree (+0x64) current again (+0x60) and clears the transformed
- * flag.
- *
- * @return the original tree pointer (declared int; On Tour returns void)
+ * Undoes Transform: makes the original tree (origSt) current again and clears the transformed flag.
  */
-int cWorldRider::UnTransform()
+void cWorldRider::UnTransform()
 {
-    int origTree = (int)origSt;
     isTransformed = 0;
-    st = (cRiderSphereTree*)origTree;
-    return origTree;
+    st = origSt;
 }
 #endif
 
@@ -4040,14 +4020,13 @@ INCLUDE_ASM("intersect/riderspheretree", cWorldRider_GetIdealParam);
 /**
  * Returns the diameter of the rider's collision sphere tree, or -1 when the object is inactive.
  *
- * The diameter is twice the radius of the root sphere that offset 0x60 points to; the inactive case is a zero
- * first word.
+ * The diameter is twice the radius of the current tree's root sphere; a low-detail query (Low precision) has none.
  *
- * @return 2 * the root sphere's radius, or -1.0 if the first word is 0
+ * @return 2 * the root sphere's radius, or -1.0 at Low precision
  */
-float cWorldRider::GetIdealParam()
+float cWorldRider::GetIdealParam() const
 {
-    if (*(int*)this == 0) {
+    if (mPrecision == kIntPrecision_Low) {
         return -1.0f;
     }
     cRiderSphereTree* sphere = st;
@@ -4077,7 +4056,9 @@ static inline float sphereLength_32F8F0(const t4Vector& v)
     return r;
 }
 
-extern "C" bool cRiderSphereTree_IsTriCollision(void* tree, int a1, int a2, int a3, int a4, t4Vector* out, int a6);
+extern "C" bool cRiderSphereTree_IsTriCollision(cRiderSphereTree* tree, const t4Vector* p1, const t4Vector* p2,
+                                                const t4Vector* p3, const t4Vector* uNorm, t4Vector* overlap,
+                                                t4Vector* loc);
 
 /**
  * Collides the rider's sphere tree with a triangle and returns the push-out direction and depth.
@@ -4094,14 +4075,15 @@ extern "C" bool cRiderSphereTree_IsTriCollision(void* tree, int a1, int a2, int 
  * @param outLen  receives the penetration depth (On Tour param)
  * @return nonzero on a collision, otherwise 0
  */
-int cWorldRider::IsTriInt(int vertA, int vertB, int vertC, int n, int ipos, t4Vector* outDir, float* outLen)
+bool cWorldRider::IsTriInt(const t4Vector& vertA, const t4Vector& vertB, const t4Vector& vertC, const t4Vector& n,
+                           t4Vector& ipos, t4Vector& outDir, float& outLen) const
 {
     t4Vector overlap;
-    int result = cRiderSphereTree_IsTriCollision(st, vertA, vertB, vertC, n, &overlap, ipos);
-    if (result != 0) {
+    bool result = cRiderSphereTree_IsTriCollision(st, &vertA, &vertB, &vertC, &n, &overlap, &ipos);
+    if (result) {
         float len = sphereLength_32F8F0(overlap);
-        *outLen = len;
-        *outDir = sphereCapsuleDiv(overlap, len);
+        outLen = len;
+        outDir = sphereCapsuleDiv(overlap, len);
     }
     return result;
 }
@@ -4129,8 +4111,9 @@ static inline float sphereLength_32F990(const t4Vector& v)
     return r;
 }
 
-extern "C" bool cRiderSphereTree_Is2SidedTriCollision(void* tree, int a1, int a2, int a3, int a4, t4Vector* out,
-        int a6);
+extern "C" bool cRiderSphereTree_Is2SidedTriCollision(cRiderSphereTree* tree, const t4Vector* p1, const t4Vector* p2,
+                                                      const t4Vector* p3, const t4Vector* normal, t4Vector* overlap,
+                                                      t4Vector* loc);
 
 /**
  * Collides the rider's sphere tree with a two-sided triangle and returns the push-out direction and depth.
@@ -4146,14 +4129,15 @@ extern "C" bool cRiderSphereTree_Is2SidedTriCollision(void* tree, int a1, int a2
  * @param outLen  receives the penetration depth (On Tour param)
  * @return nonzero on a collision, otherwise 0
  */
-int cWorldRider::Is2SidedTriInt(int vertA, int vertB, int vertC, int n, int ipos, t4Vector* outDir, float* outLen)
+bool cWorldRider::Is2SidedTriInt(const t4Vector& vertA, const t4Vector& vertB, const t4Vector& vertC,
+                                 const t4Vector& n, t4Vector& ipos, t4Vector& outDir, float& outLen) const
 {
     t4Vector overlap;
-    int result = cRiderSphereTree_Is2SidedTriCollision(st, vertA, vertB, vertC, n, &overlap, ipos);
-    if (result != 0) {
+    bool result = cRiderSphereTree_Is2SidedTriCollision(st, &vertA, &vertB, &vertC, &n, &overlap, &ipos);
+    if (result) {
         float len = sphereLength_32F990(overlap);
-        *outLen = len;
-        *outDir = sphereCapsuleDiv(overlap, len);
+        outLen = len;
+        outDir = sphereCapsuleDiv(overlap, len);
     }
     return result;
 }
@@ -4201,7 +4185,8 @@ static inline void sphereDivEq_32FA30(t4Vector& v, float s)
 }
 
 
-extern "C" bool bxSphereTree_IsRiderTreeCollision(void* a, void* tree, t4Vector* dir, tIntersectInfo* hit);
+extern "C" bool bxSphereTree_IsRiderTreeCollision(bxSphereTree* self, cRiderSphereTree* tree, t4Vector* dir,
+                                                  tIntersectInfo* hit);
 
 /**
  * Collides another sphere tree with the rider's current tree and normalises the hit's push-out vector.
@@ -4212,7 +4197,7 @@ extern "C" bool bxSphereTree_IsRiderTreeCollision(void* a, void* tree, t4Vector*
  * @param hit  receives the intersection (On Tour tIntersectInfo* ti)
  * @return 1 on a hit, otherwise 0
  */
-int cWorldRider::IsSphTreeInt(void* tree, tIntersectInfo* hit)
+int cWorldRider::IsSphTreeInt(bxSphereTree* tree, tIntersectInfo* hit, int) const
 {
     if (bxSphereTree_IsRiderTreeCollision(tree, st, &(hit->Inorm), hit) != 0) {
         float len = sphereLength_32FA30((hit->Inorm));
@@ -4277,9 +4262,9 @@ extern "C" bool cRiderSphereTree_IsBoxCollision(cRiderSphereTree* tree, t3Vector
  * @param hit  receives the intersection (On Tour tIntersectInfo* ti); direction normalised, length stored
  * @return 1 on a hit (cRiderSphereTree_IsBoxCollision), otherwise 0
  */
-int cWorldRider::IsBoxInt(void* bMin, void* bMax, tIntersectInfo* hit)
+int cWorldRider::IsBoxInt(const t3Vector& bMin, const t3Vector& bMax, tIntersectInfo* hit, int) const
 {
-    if (st->IsBoxCollision((t3Vector*)bMin, (t3Vector*)bMax, &(hit->Inorm), hit) != 0) {
+    if (st->IsBoxCollision((t3Vector*)&bMin, (t3Vector*)&bMax, &(hit->Inorm), hit) != 0) {
         float len = sphereLength_32FAC0((hit->Inorm));
         hit->Iparam = len;
         sphereDivEq_32FAC0((hit->Inorm), len);

@@ -3602,7 +3602,7 @@ extern "C" int cRider_isGroundNormalValid(void*);
 extern "C" void cRider_doObjectCollision_5398(char*, tInstanceRecord*, tCollideInfo*, tIntersectInfo*, float) __asm__("cRider_doObjectCollision");
 extern "C" void cSSXAudio_CollisionSound_5398(void*, char*, tInstanceRecord*, int) __asm__("cSSXAudio_CollisionSound");
 extern "C" void cCameraTriggerMan_checkCollisions(void*, void*);
-extern "C" void cWorldRider__cWorldRider(void* self, int flags);
+extern "C" void cWorldRider__cWorldRider(void* self, int flags) __asm__("_$_11cWorldRider");
 extern char* gSSXAudio_5398 __asm__("gSSXAudio");
 
 // PORT: PS2-only VU0 inline asm (4-component dot product).
