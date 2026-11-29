@@ -2687,11 +2687,9 @@ INCLUDE_ASM("render/graphicsman", cStaticEmitter_render1);
 #ifdef SKIP_ASM
 extern int gBlendTable[];
 
-// The graphics-manager slots render1 calls by hand: 43 GetNetMatrix, 93 ClipBoundBox, 82 RenderParticleEmitter (real
-// virtual calls keep the slot address live, retail reads the vtable entries directly).
-typedef sVEntry<t4Matrix(void*)> tNetMatrixSlot;
+// The graphics-manager slot render1 still calls by hand: 93 ClipBoundBox (its argument GetNetMatrix() is a call; a
+// real virtual call keeps the slot address live across it, retail reads the vtable entry directly).
 typedef sVEntry<int(void*, const t4Vector*, const t4Vector*, const t4Matrix&)> tClipBoundBoxSlot;
-typedef sVEntry<void(void*, const tParticleEmitter*)> tRenderEmitterSlot;
 
 /**
  * Draws a static emitter's particles with its texture-animation frame, unless it is culled or hidden.
@@ -2705,9 +2703,8 @@ void cStaticEmitter::render1()
 {
     cPS2GraphicsMan* gfx = cGraphicsMan_TheGraphicsMan;
     tClipBoundBoxSlot* vt = (tClipBoundBoxSlot*)VPTR_OF(cGraphicsMan, gfx);
-    tNetMatrixSlot* vtMat = (tNetMatrixSlot*)vt;
     if (vt[93].fn(vthis(gfx, vt[93]), &BoundBox.MinPoint, &BoundBox.MaxPoint,
-                  vtMat[43].fn(vthis(gfx, vtMat[43]))) == GM_CLIPCODE_OUTSIDE) {
+                  gfx->GetNetMatrix()) == GM_CLIPCODE_OUTSIDE) {
         return;
     }
     if (m_initialized == 0) {
@@ -2726,8 +2723,7 @@ void cStaticEmitter::render1()
         | ((layer << 2) & 0x7C);
     *gfx->m_pCurrentDrawState->m_textureState.m_texid =
         cGraphicsMan_TheGraphicsMan->getEffectTexMap(TextureId + (int)mCurrentFlipTexture);
-    tRenderEmitterSlot* vtDraw = (tRenderEmitterSlot*)VPTR_OF(cGraphicsMan, gfx);
-    vtDraw[82].fn(vthis(gfx, vtDraw[82]), &Emitter);
+    gfx->RenderParticleEmitter(Emitter);
     gfx->m_pCurrentDrawState--;
 }
 #endif

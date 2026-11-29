@@ -530,9 +530,8 @@ void cConveyorNode::update()
 INCLUDE_ASM("object/debouncenode", cConveyorNode_render);
 #ifdef SKIP_ASM
 
-// cGraphicsMan slot 43 (GetNetMatrix; the matrix comes back through a result pointer), slot 93 (ClipBoundBox) and
-// slot 96 (RenderModel), for the hand-made calls that keep the vtable in a register across them
-typedef t4Matrix tGetNetMatrixFn(void* self);
+// cGraphicsMan slots 93 (ClipBoundBox) and 96 (RenderModel), for the hand-made calls that keep the vtable in a
+// register across them
 typedef int tClipBoundBoxFn(void* self, t4Vector* minp, t4Vector* maxp, const t4Matrix& mat);
 typedef void tRenderModelFn(void* self, tInstanceRecord* obj, void* animMats, t4Matrix* texMat, int renderFlags);
 
@@ -601,9 +600,8 @@ void cConveyorNode::render()
         cullBox[1].y = Instance->m_fvMax.m[1];
         cullBox[1].z = Instance->m_fvMax.m[2];
         cullBox[1].w = 1.0f;
-        sVEntry<void>* viewVt = (sVEntry<void>*)VPTR_OF(cGraphicsMan, gfx);
         int res = ((tClipBoundBoxFn*)vt[93].fn)(clipThis, &cullBox[0], &cullBox[1],
-                                                 ((tGetNetMatrixFn*)viewVt[43].fn)(vthis(gfx, viewVt[43])));
+                                                 gfx->GetNetMatrix());
         if (res == GM_CLIPCODE_OUTSIDE) {
             return;
         }

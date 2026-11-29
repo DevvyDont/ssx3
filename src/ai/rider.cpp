@@ -3960,13 +3960,11 @@ void cRider::renderBody()
             additiveBoard = 1;
         this->updateLOD();
         cPS2GraphicsMan* ps2GraphicsMan = GrMan;
-        sVEntry<void(void*, void*, int)>* vt = (sVEntry<void(void*, void*, int)>*)VPTR_OF(cGraphicsMan, ps2GraphicsMan);
-        vt[69].fn(vthis(ps2GraphicsMan, vt[69]), &PlayerIrradiance, 1);
+        ps2GraphicsMan->SetIrradiance(PlayerIrradiance, 1);
         cPS2GraphicsMan* graphicsMan = GrMan;
         int* rs = (int*)graphicsMan->m_pCurrentDrawState;
         rs[1] = (rs[1] & ~0x7C) | 0x14;
-        sVEntry<void(void*, float, void*)>* vt2 = (sVEntry<void(void*, float, void*)>*)VPTR_OF(cGraphicsMan, graphicsMan);
-        vt2[27].fn(vthis(graphicsMan, vt2[27]), 0.0f, &mPosition);
+        graphicsMan->SetViewportZBias(0.0f, mPosition);
         cAnimModel_render(mAnimModel, mLOD, additiveBoard, additivePlayer);
         cPS2GraphicsMan* grManReset = GrMan;
         sVEntry<void(void*, float, void*)>* vt3 = (sVEntry<void(void*, float, void*)>*)VPTR_OF(cGraphicsMan, grManReset);
@@ -4196,7 +4194,6 @@ struct sObj_2898 {
     void* f170;                     // 0x170
 };
 
-struct sVEI_2898 { short delta; short index; int (*fn)(void*); };
 struct sVEI3_2898 { short delta; short index; int (*fn)(void*, void*, const sV4_2898&); };
 struct sVE3_2898 { short delta; short index; void (*fn)(void*, void*, void*); };
 struct sVE4_2898 { short delta; short index; void (*fn)(void*, void*, void*, void*); };
@@ -4319,8 +4316,7 @@ void cRider::RenderShadow()
         top_2898(grManPushView)->f4 = (top_2898(grManPushView)->f4 & 0xFFF00FFF) | 0x14000;
         top_2898(grManPushView)->f4 = (top_2898(grManPushView)->f4 & 0xFFBFFFFF) | 0x400000;
         top_2898(grManPushView)->f4 = (top_2898(grManPushView)->f4 & ~0x7C) | 4;
-        sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)VPTR_OF(cGraphicsMan, grManPushView);
-        vt[31].fn(vthis(grManPushView, vt[31]));
+        grManPushView->PushView();
         cPS2GraphicsMan* grManLockTex = GrMan;
         sVEntry<void(void*, void*, int)>* vt3 = (sVEntry<void(void*, void*, int)>*)VPTR_OF(cGraphicsMan, grManLockTex);
         vt3[53].fn(vthis(grManLockTex, vt3[53]), Shadow_2898(this)->f170, 1);
@@ -4349,11 +4345,9 @@ void cRider::RenderShadow()
         shadowColour.w = 0.3f;
         cAnimModel_rendershadow(Model_2898(this), 3, &boardColour, &shadowColour);
         cPS2GraphicsMan* grManRestoreLock = GrMan;
-        sVEI_2898* vt6 = (sVEI_2898*)VPTR_OF(cGraphicsMan, grManRestoreLock);
-        vt6[54].fn(vthis(grManRestoreLock, vt6[54]));
+        grManRestoreLock->RestoreFrameLock();
         cPS2GraphicsMan* grManPopView = GrMan;
-        sVEntry<void(void*)>* vt7 = (sVEntry<void(void*)>*)VPTR_OF(cGraphicsMan, grManPopView);
-        vt7[32].fn(vthis(grManPopView, vt7[32]));
+        grManPopView->PopView();
         cPS2GraphicsMan* grManPopState = GrMan;
         top_2898(grManPopState)--;
     }

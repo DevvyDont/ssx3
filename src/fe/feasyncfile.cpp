@@ -8194,8 +8194,7 @@ void cFEStateChallengePopup::applyRaceOptions()
     if (mpScreen != 0) {
         cBEInterface* iface = cBE_getInterface_Fv(SSXApp->BE, 7);
         cBENetworkInterface_networkOpt.bIsRankedGame = cUIListBox_getCurrentEntryData(mpLBRankedGame) != 0;
-        sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)VPTR_OF(cBEInterface, iface);
-        vt[1].fn(vthis(iface, vt[1]));
+        iface->submit();
         int multipliers = cUIListBox_getCurrentEntryData(mpLBMultipliers);
         sOpts1AE680* raceOptions = (sOpts1AE680*)((char*)&cBERules_mRules);
         raceOptions->noIconMultiplier = multipliers;

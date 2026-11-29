@@ -285,7 +285,6 @@ extern char str_11[];
 
 struct sStr3_3338 { char c[3]; };
 typedef sVEntry<void(void*, unsigned char)> sVESet_3338;
-typedef sVEntry<int(void*)> sVEGet_3338;
 typedef sVEntry<int(void*, void*)> sVEPtr_3338;
 
 static inline int get6F8_3338(void* p) { return *(int*)((char*)p + 0x6F8); }
@@ -316,14 +315,12 @@ void cFEStateBraggingRights::onUpdate()
         }
         sVESet_3338* vt = (sVESet_3338*)VPTR_OF(cUIInput, obj);
         vt[44].fn(vthis(obj, vt[44]), id);
-        sVEGet_3338* vt2 = (sVEGet_3338*)VPTR_OF(cUIInput, obj);
-        if (vt2[40].fn(vthis(obj, vt2[40])) != 0 && get6F8_3338((char*)this + panelIdx * 0x34) == 0) {
+        if (obj->keyPressed() != 0 && get6F8_3338((char*)this + panelIdx * 0x34) == 0) {
             void* menu = *(void**)((char*)this + panelIdx * 0x34 + 0x6D0);
             sVEPtr_3338* vt3 = *(sVEPtr_3338**)((char*)menu + 8);
             vt3[15].fn(vthis(menu, vt3[15]), obj);
         } else {
-            sVEGet_3338* vt4 = (sVEGet_3338*)VPTR_OF(cUIInput, obj);
-            if (vt4[6].fn(vthis(obj, vt4[6])) != 0 && get6F8_3338((char*)this + panelIdx * 0x34) != 0) {
+            if (obj->isPrevious() != 0 && get6F8_3338((char*)this + panelIdx * 0x34) != 0) {
                 char label[5];  // "11", "21" for the second panel
                 *(struct sStr3_3338*)label = *(struct sStr3_3338*)str_11;
                 memset_3338(label + 3, 0, 2);

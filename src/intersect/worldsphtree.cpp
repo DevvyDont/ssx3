@@ -1482,7 +1482,6 @@ struct sWsHit_4888 {
 } __attribute__((aligned(16)));
 
 
-typedef int (*Test_4888)(void*);
 typedef int (*Query_4888)(void*, void*, void*, int, int);
 typedef sWsMat_4888* (*GetMat_4888)(void*, void*);
 typedef void (*SetXf_4888)(void*, float, sWsMat_4888*);
@@ -1676,8 +1675,7 @@ extern "C" int func_4888(cWorldIntersectType* q, tInstanceRecord* node, sWsHit_4
 extern "C" int func_4888(cWorldIntersectType* intersectType, tInstanceRecord* node, sWsHit_4888* buf, int cap, int mode)
 {
     if (node->m_pActiveNode != 0) {
-        sWsVtSlot* vt = ((sWsVtSlot*)VPTR_OF(cObjNode, node->m_pActiveNode));
-        if (((Test_4888)vt[38].fn)(vthis(node->m_pActiveNode, vt[38]))) {
+        if (node->m_pActiveNode->hasIntersect()) {
             sWsVtSlot* vt2 = ((sWsVtSlot*)VPTR_OF(cObjNode, node->m_pActiveNode));
             return ((Query_4888)vt2[39].fn)(vthis(node->m_pActiveNode, vt2[39]), intersectType, buf, cap, mode);
         }
@@ -1691,8 +1689,7 @@ extern "C" int func_4888(cWorldIntersectType* intersectType, tInstanceRecord* no
     int useLocal = 1;
     sWsMat_4888* boneMats = mats;
     if (obj != 0) {
-        sWsVtSlot* vt = ((sWsVtSlot*)VPTR_OF(cObjNode, obj));
-        if (((Test_4888)vt[26].fn)(vthis(obj, vt[26]))) {
+        if (obj->hasAnimMats()) {
             useLocal = 0;
             sWsVtSlot* vt2 = ((sWsVtSlot*)VPTR_OF(cObjNode, obj));
             boneMats = ((GetMat_4888)vt2[28].fn)(vthis(obj, vt2[28]), node);
