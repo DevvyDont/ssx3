@@ -2290,22 +2290,14 @@ void cOVStateHUD1P::renderMultiText1(cFont* font, tHUDDef* defs, int idx, const 
 INCLUDE_ASM("fe/ovstatehud", cBXLoadIndicator_cBXLoadIndicator__FPv);
 #ifdef SKIP_ASM
 /**
- * Constructs the loading indicator with everything cleared.
- *
- * Zeroes its four words, On Tour mpLoadText, mLoadIndicators, mAnimFrame and mpFont.
- *
- * @return @p self
+ * Constructs the loading indicator with everything cleared: no text, no indicator bits, animation frame 0, no font.
  */
-void* cBXLoadIndicator_cBXLoadIndicator(void* vself)
+cBXLoadIndicator::cBXLoadIndicator()
 {
-    cBXLoadIndicator* self = (cBXLoadIndicator*)vself;
-    cTextureElement* elem = (cTextureElement*)self;
-    int initValue = 0;
-    elem->mSourceShape = initValue;
-    *(int*)&elem->mTop = initValue;
-    (*(int*)&elem->mWidth) = initValue;
-    *(int*)&elem->mHeight = initValue;
-    return ((void*)self);
+    mpLoadText = 0;
+    mpFont = 0;
+    mLoadIndicators = 0;
+    mAnimFrame = 0.0f;
 }
 #endif
 

@@ -9,7 +9,7 @@
 //
 // One instance: cGameComm_construct(channel, server) does `cMemMan_alloc(0x5F0, "cGameComm", ...)` + the constructor
 // cGameComm::cGameComm into cGameComm::mGameComm (retail cGameComm_mGameComm); cGameComm_destroy (destroy) runs the destructor
-// cGameComm__cGameComm. Size 0x5F0 [R]. No base class and no virtuals (the constructor stores no vtable; On Tour has none).
+// _$_9cGameComm. Size 0x5F0 [R]. No base class and no virtuals (the constructor stores no vtable; On Tour has none).
 //
 // A FLAT layout, like main/game.h: every field at its retail offset. Evidence tags:
 //   [R] retail's constructor cGameComm::cGameComm (initial values below) and the allocation size;
@@ -85,6 +85,8 @@ struct tServerSettings {
     char mSignature[0x10];       // 0x1C (name ours) [U] the server's build signature "NA_R_F004" (strncpy 0xF in
                                  //      syncGame); compared with the client's (9 chars) after the handshake
 };
+
+void operator_delete(int* p);    // bx/memman (operator_delete__FPi)
 
 struct cGameComm {
     int mConnected;              // 0x000 [O]; [R] 1; [U] cleared by localDisconnected (cGameComm_localDisconnected), displayError
@@ -258,6 +260,8 @@ struct cGameComm {
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cGameComm(int port, int isServer);
+    ~cGameComm();
+    static void operator delete(void* p) { operator_delete((int*)p); }
     void startServerPing(int serverAddr, int durationSecs) __asm__("cGameComm_startServerPing");
     void armLinkTimeout(int timeoutFrames, int forceArm) __asm__("cGameComm_armLinkTimeout");
 };

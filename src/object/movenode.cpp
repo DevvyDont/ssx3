@@ -565,18 +565,15 @@ void cMoveNode::addSpline(void* desc)
 INCLUDE_ASM("object/movenode", cMoveNode_addUVScroll);
 #ifdef SKIP_ASM
 extern char str_UVScrollModifier[];
-extern "C" void* cUVScrollModifier_cUVScrollModifier(void* mem, void* desc);
-extern "C" void cMoveNode_addUVScrollModifier(cMoveNode* self, cUVScrollModifier* mod);
 
 /**
- * Adds a UV-scroll modifier built from a placement record: a new "UVScrollModifier" (cUVScrollModifier_cUVScrollModifier) on the node.
+ * Adds a UV-scroll modifier built from a placement record: a new "UVScrollModifier" on the node.
  *
- * @param desc  the UV-scroll data (On Tour const tAddUVScrollData& udata)
+ * @param udata  the UV-scroll make-data
  */
-void cMoveNode::addUVScroll(void* desc)
+void cMoveNode::addUVScroll(const tAddUVScrollData& udata)
 {
-    addUVScrollModifier((cUVScrollModifier*)cUVScrollModifier_cUVScrollModifier(cMemMan_alloc(80, str_UVScrollModifier,
-            0x20000000, 0), desc));
+    addUVScrollModifier(new (str_UVScrollModifier, 0x20000000, 0) cUVScrollModifier(udata));
 }
 #endif
 

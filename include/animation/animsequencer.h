@@ -143,6 +143,11 @@ struct cAnimSequence {
     int updateSubAnim(int i, float dt) __asm__("cAnimSequence_updateSubAnim");
     bool updateWeight(float dt) __asm__("cAnimSequence_updateWeight");
     void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cAnimSequence_writeToReplayFrame");
+
+    // [O] cAnimSequence(int sequenceID); [R] cAnimSequencer_newSequence calls it out of line. The default one is the
+    // implicit constructor cAnimSequencer_readFromReplayFrame inlines (only the dead SubAnims loop).
+    cAnimSequence(int sequenceID) __asm__("cAnimSequence_cAnimSequence");
+    cAnimSequence() {}
 };
 
 CHECK_OFFSET(cAnimSequence, SequenceID, 0x000);

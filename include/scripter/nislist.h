@@ -136,6 +136,7 @@ enum eNISListStatePlay {
 struct cScriptPlayerMain;
 
 void operator_delete(int* p);
+void cMemMan_free(void* p);
 
 struct tNISList {
     // A ready list's start mode (mPlayOnReady, ReadyList's playOnReady). [O] On Tour's enum tNISList::ePlayOnReady,
@@ -216,9 +217,14 @@ struct tNISList {
     int Play(int fade, int notify) __asm__("tNISList_Play");
     int DoTransitionToNext() __asm__("tNISList_DoTransitionToNext");
 
-    // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
+    tNISList() __asm__("tNISList_tNISList");
+    // Destructor: g++ 2.95 names its symbol itself (_$_8tNISList).
     ~tNISList();
     static void operator delete(void* p) { operator_delete((int*)p); }
+    // [R] cSSXScriptEngine_Load allocates the lists with operator_new__FUi (tag, flags) and an array cookie; Purge
+    // frees the block with cMemMan_free.
+    static void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
+    static void operator delete[](void* p) { cMemMan_free(p); }
 };
 
 CHECK_OFFSET(tNISList, mpNISEngine, 0x000);

@@ -25,6 +25,8 @@ struct cBXLoadIndicator {
     void Show(int bit) __asm__("cBXLoadIndicator_Show");
     void Hide(int bit) __asm__("cBXLoadIndicator_Hide");
     void DeInit() __asm__("cBXLoadIndicator_DeInit__FPv");
+
+    cBXLoadIndicator() __asm__("cBXLoadIndicator_cBXLoadIndicator__FPv");
 };
 
 CHECK_OFFSET(cBXLoadIndicator, mpLoadText, 0x000);

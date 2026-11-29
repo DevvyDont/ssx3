@@ -104,6 +104,9 @@ struct tOverlapListNode {
                                     //       "RTLOverlapList"), On Tour cOverlapList 0xA14); [U] purgeLightCache frees it,
                                     //       getRealTimeLights fills it (cOverlapList_gettyped), IntersectLights walks it
     char unk_034[0xC];              // 0x034 padding
+
+    // [O] On Tour's ctor marks the node unused; [R] cWorldLightMan's ctor runs it over OverlapNodeList.
+    tOverlapListNode() : RID(tResourceID::Invalid()) {}
 };
 
 CHECK_OFFSET(tOverlapListNode, RID, 0x000);
@@ -137,6 +140,9 @@ struct tLightCacheEntry {
                                     //       evictHashTableEntry)
     tLightCacheEntry* pPrev;        // 0x174 [O]; [R] initLightCache 0; [U] ditto
     char unk_178[0x8];              // 0x178 padding
+
+    // [O] On Tour's ctor marks the entry unused; [R] cWorldLightMan's ctor runs it over LightCacheArray.
+    tLightCacheEntry() : RID(tResourceID::kInvalidRID) {}
 };
 
 CHECK_OFFSET(tLightCacheEntry, RID, 0x000);
@@ -188,7 +194,8 @@ struct cWorldLightMan {
         __asm__("cWorldLightMan_CalcLightDist");
     tOverlapListNode* evictOverlapNode(int iCurrentTick) __asm__("cWorldLightMan_evictOverlapNode");
 
-    // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
+    cWorldLightMan(cBXNash* pNash) __asm__("cWorldLightMan_cWorldLightMan");
+    // Destructor: g++ 2.95 names its symbol itself (_$_14cWorldLightMan).
     ~cWorldLightMan();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };

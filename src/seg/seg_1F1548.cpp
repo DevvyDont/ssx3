@@ -3022,38 +3022,26 @@ extern "C" void getRealTimeLights(tInstanceRecord* litObject) {
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cWorldLightMan_cWorldLightMan);
 #ifdef SKIP_ASM
-extern "C" void cWorldLightMan_initLightCache(cWorldLightMan*);
 struct cWorldPainterManArg;
 void *cWorldPainterMan_getQuery(void *, cWorldPainterManArg *);
 extern char kWPR_Lighting;
-// The two entry types with the constructors retail runs over the arrays (On Tour's mark an entry unused: RID = -1,
-// tResourceID::Invalid()).
-struct tOverlapListNodeInit : tOverlapListNode {
-    tOverlapListNodeInit() { RID.m_uiRID = 0xFFFFFFFF; }
-};
-struct tLightCacheEntryInit : tLightCacheEntry {
-    tLightCacheEntryInit() { RID = 0xFFFFFFFF; }
-};
 
 /**
  * Constructs the world light manager: empty light tables, the light cache and a lighting query.
  *
- * Marks the 8 overlap nodes (OverlapNodeList) and the 32 light cache entries (LightCacheArray) unused (first word
- * -1), keeps @p pNash in m_pNash, builds the light cache (cWorldLightMan_initLightCache) and stores in m_pWPQuery the
- * world painter manager's query for kWPR_Lighting.
+ * The 8 overlap nodes (OverlapNodeList) and the 32 light cache entries (LightCacheArray) are built unused (their
+ * constructors). Then it keeps @p pNash in m_pNash, builds the light cache (initLightCache) and stores in m_pWPQuery
+ * the world painter manager's query for kWPR_Lighting.
  *
  * @param pNash  the world's NASH data
- * @return self
  */
-extern "C" void *cWorldLightMan_cWorldLightMan(cWorldLightMan* self, cBXNash* pNash) {
-    new (self->OverlapNodeList) tOverlapListNodeInit[8];
-    new (self->LightCacheArray) tLightCacheEntryInit[32];
-    self->m_pNash = pNash;
-    cWorldLightMan_initLightCache(self);
+cWorldLightMan::cWorldLightMan(cBXNash* pNash)
+{
+    m_pNash = pNash;
+    initLightCache();
     cWorld* world = SSXApp->Game->World;
-    self->m_pWPQuery = (tWorldPainterQuery*)cWorldPainterMan_getQuery(world->m_pWorldPainterMan,
-                                                                      (cWorldPainterManArg *)&kWPR_Lighting);
-    return self;
+    m_pWPQuery = (tWorldPainterQuery*)cWorldPainterMan_getQuery(world->m_pWorldPainterMan,
+                                                                (cWorldPainterManArg *)&kWPR_Lighting);
 }
 #endif
 

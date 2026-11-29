@@ -207,23 +207,18 @@ tScriptSoundBankInfo* cScriptSoundBankManager::GetEmptyBankInfo()
 //100%
 INCLUDE_ASM("scripter/scsndmgr", cVidEngine_cVidEngine);
 #ifdef SKIP_ASM
-extern char cVidEngine_vtbl[];
-
 /**
- * Constructs a video engine object: zeroes its first six words and stores cVidEngine's vtable at +0x18.
- *
- * @return @p self
+ * Constructs a video engine object: no player, not playing, no frame update, no pause, no saved display format and no
+ * cut-scene mode to restore.
  */
-extern "C" void* cVidEngine_cVidEngine(cVidEngine* self)
+cVidEngine::cVidEngine()
 {
-    self->mpPlayer = 0;
-    self->mIsPlaying = 0;
-    self->mFrameUpdated = 0;
-    self->mNumPause = 0;
-    self->mSavedDisplayFormat = 0;
-    self->mRestoreCutSceneMode = 0;
-    VPTR_OF(cVidEngine, self) = (void**)cVidEngine_vtbl;
-    return ((void*)self);
+    mpPlayer = 0;
+    mIsPlaying = 0;
+    mFrameUpdated = 0;
+    mNumPause = 0;
+    mSavedDisplayFormat = 0;
+    mRestoreCutSceneMode = 0;
 }
 #endif
 

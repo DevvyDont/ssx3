@@ -15,6 +15,28 @@
 struct cBxReplayFrame;
 struct t4Matrix;
 
+// The UV-scroll make-data ([O] On Tour struct tAddUVScrollData, the same offsets): the placement record
+// cMoveNode::addUVScroll passes to cUVScrollModifier's constructor.
+struct tAddUVScrollData {
+    int InstId;                     // 0x00 [O]
+    int Type;                       // 0x04 [O]; [R] the ctor copies it to Type
+    float UStart;                   // 0x08 [O]; [R] -> UV.x
+    float VStart;                   // 0x0C [O]; [R] -> UV.y
+    float UScroll;                  // 0x10 [O]; [R] -> UVScroll.x
+    float VScroll;                  // 0x14 [O]; [R] -> UVScroll.y
+    float TimeOn;                   // 0x18 [O]
+    float TimeOff;                  // 0x1C [O]
+    float AngVel;                   // 0x20 [O]; [R] per second (the ctor divides by the timer rate)
+    float AxisX;                    // 0x24 [O]
+    float AxisY;                    // 0x28 [O]
+    float AxisZ;                    // 0x2C [O]
+};
+
+CHECK_OFFSET(tAddUVScrollData, Type, 0x04);
+CHECK_OFFSET(tAddUVScrollData, AngVel, 0x20);
+CHECK_OFFSET(tAddUVScrollData, AxisZ, 0x2C);
+CHECK_SIZE(tAddUVScrollData, 0x30);
+
 struct cUVScrollModifier {
     // --- cUVScrollModifierState (the whole object)
     int Type;                       // 0x00 [O]; [R] ctor (desc +0x4); [U] update switches on it
@@ -41,6 +63,7 @@ struct cUVScrollModifier {
     };
 
     // Methods bound to their retail symbols by asm labels.
+    cUVScrollModifier(const tAddUVScrollData& udata) __asm__("cUVScrollModifier_cUVScrollModifier");
     cUVScrollModifier(cBxReplayFrame* stream) __asm__("cUVScrollModifier_cUVScrollModifier1");
     void update() __asm__("cUVScrollModifier_update");
     void signal(int id, float value) __asm__("cUVScrollModifier_signal");

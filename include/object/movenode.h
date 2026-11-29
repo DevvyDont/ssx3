@@ -81,6 +81,7 @@ struct cRailModifier;
 struct cTexFlipModifier;
 struct cTransformModifier;
 struct cUVScrollModifier;
+struct tAddUVScrollData;
 struct t4Matrix;
 struct t4Vector;
 
@@ -127,7 +128,7 @@ struct cMoveNode : public cInstanceNode {
     void addAvaSpline() __asm__("cMoveNode_addAvaSpline");
     void addSpline1(void* desc) __asm__("cMoveNode_addSpline1");
     void addSpline(void* desc) __asm__("cMoveNode_addSpline");
-    void addUVScroll(void* desc) __asm__("cMoveNode_addUVScroll");
+    void addUVScroll(const tAddUVScrollData& udata) __asm__("cMoveNode_addUVScroll");
     void addTexFlip(void* desc) __asm__("cMoveNode_addTexFlip");
     void addBoost(void* desc) __asm__("cMoveNode_addBoost");
     void addParticle(void* desc) __asm__("cMoveNode_addParticle");

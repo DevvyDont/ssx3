@@ -2290,7 +2290,7 @@ extern char str_MID[];
 extern char str_PID[];
 extern char str_HWFLAG[];
 extern char str_HWMASK[];
-extern void* Keyboard;
+extern cUsbKeyboard* Keyboard;
 extern void* VoipMan;
 extern "C" void LobbyMan_LobbyFunctor_onauthentication_invoke();
 extern "C" int cDirtysock_tag_TagFieldSetNumber(char* buf, int size, const char* key, int value);
@@ -11233,7 +11233,7 @@ extern "C" void TibExtMemFree(void* self, void* ptr)
 INCLUDE_ASM("dirtysock/tagsunk", cUsbKeyboard_createInstance);
 #ifdef SKIP_ASM
 extern char str_cUsbKeyboard[];
-extern void* Keyboard;
+extern cUsbKeyboard* Keyboard;
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* __12cUsbKeyboard(cUsbKeyboard* self);
 
@@ -11252,16 +11252,14 @@ extern "C" void cUsbKeyboard_createInstance(void)
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cUsbKeyboard_destroyInstance);
 #ifdef SKIP_ASM
-extern "C" void cUsbKeyboard__cUsbKeyboard(int, int);
-
 /**
  * Destroys the USB keyboard reader singleton Keyboard, if there is one, and clears the pointer.
  *
- * Calls the deleting destructor cUsbKeyboard__cUsbKeyboard with flags 3.
+ * Deletes it (cUsbKeyboard's destructor, then the free).
  */
 extern "C" void cUsbKeyboard_destroyInstance(void) {
-    if ((*(int*)&Keyboard) != 0) {
-        cUsbKeyboard__cUsbKeyboard((*(int*)&Keyboard), 3);
+    if (Keyboard != 0) {
+        delete Keyboard;
         Keyboard = 0;
     }
 }
@@ -11293,27 +11291,20 @@ cUsbKeyboard::cUsbKeyboard()
 #endif
 
 //100%
-INCLUDE_ASM("dirtysock/tagsunk", cUsbKeyboard__cUsbKeyboard);
+INCLUDE_ASM("dirtysock/tagsunk", _$_12cUsbKeyboard);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void kbReader_shutdown();
-extern "C" void cUsbKeyboard__cUsbKeyboard_impl(cUsbKeyboard* self, int flags) __asm__("cUsbKeyboard__cUsbKeyboard");
 
 /**
- * Destroys the USB keyboard reader: shuts the keyboard library down (kbReader_shutdown) when it was started, then frees the
- * object when bit 0 of @p flags is set.
+ * Destroys the USB keyboard reader: shuts the keyboard library down (kbReader_shutdown) when it was started.
  *
  * Clears mEnabled.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
-extern "C" void cUsbKeyboard__cUsbKeyboard_impl(cUsbKeyboard* self, int flags) {
-    if (self->mEnabled != 0) {
+cUsbKeyboard::~cUsbKeyboard()
+{
+    if (mEnabled != 0) {
         kbReader_shutdown();
-        self->mEnabled = 0;
-    }
-    if (flags & 1) {
-        operator_delete((int*)self);
+        mEnabled = 0;
     }
 }
 #endif

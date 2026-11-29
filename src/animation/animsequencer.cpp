@@ -503,18 +503,15 @@ void cAnimSequencer::init()
 //100%
 INCLUDE_ASM("animation/animsequencer", cAnimSequencer_newSequence);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
+// PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern const char str_AnimSequence[];
-
-
-
-extern "C" void* cAnimSequence_cAnimSequence(void* mem, int arg);
 
 /**
  * Creates a new animation sequence and adds it to the sequencer.
  *
- * Allocates 0xD0 bytes tagged 'AnimSequence', constructs it with cAnimSequence_cAnimSequence(@p sequenceID), links it at the head of the
- * list (+0x4, next at +0xC8) and increments the count (+0x0).
+ * Allocates 0xD0 bytes tagged 'AnimSequence' and constructs it (cAnimSequence(@p sequenceID)), links it at the head
+ * of the list (+0x4, next at +0xC8) and increments the count (+0x0).
  *
  * @param sequenceID  the new sequence's id (On Tour sequenceID)
  * @return the new sequence
@@ -522,7 +519,7 @@ extern "C" void* cAnimSequence_cAnimSequence(void* mem, int arg);
 void* cAnimSequencer::newSequence(int sequenceID)
 {
     cAnimSequencer* self = this;
-    cAnimSequence* node = (cAnimSequence*)cAnimSequence_cAnimSequence(cMemMan_alloc(208, str_AnimSequence, 0x20000000, 0), sequenceID);
+    cAnimSequence* node = new (str_AnimSequence, 0x20000000, 0) cAnimSequence(sequenceID);
     node->Next = self->PlayList;
     *(cAnimSequence**)&self->PlayList = node;
     self->NumPlaying++;

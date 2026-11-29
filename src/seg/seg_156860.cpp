@@ -22,9 +22,8 @@
 //100%
 INCLUDE_ASM("seg/seg_156860", cCommSystem_construct);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" cCommSystem *cCommSystem_cCommSystem_5860(void *) __asm__("cCommSystem_cCommSystem");
-extern "C" void *cMemMan_alloc_5860(unsigned int, void *, unsigned int, int) __asm__("cMemMan_alloc");
+// PORT: the game's operator new is cMemMan_alloc(size, tag, flags, 0); bound by asm label
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern char str_cCommSystem[];
 
 /**
@@ -34,24 +33,22 @@ extern char str_cCommSystem[];
  * it.
  */
 extern "C" void cCommSystem_construct(void) {
-    cCommSystem_mCommSystem = cCommSystem_cCommSystem_5860(cMemMan_alloc_5860(52, str_cCommSystem, 0x20000000, 0));
+    cCommSystem_mCommSystem = new (str_cCommSystem, 0x20000000, 0) cCommSystem;
 }
 #endif
 
 //100%
 INCLUDE_ASM("seg/seg_156860", cCommSystem_destroy);
 #ifdef SKIP_ASM
-extern "C" void cCommSystem__cCommSystem(cCommSystem *, int);
-
 /**
  * Destroys the online connection manager, if there is one.
  *
- * Runs cCommSystem__cCommSystem on cCommSystem_mCommSystem with flags 3 (destroy and free) and clears the pointer.
+ * Deletes cCommSystem_mCommSystem (its destructor, then the free) and clears the pointer.
  * cFEStateMainMenu_onCreateScreen and the debug menu screen call it.
  */
 extern "C" void cCommSystem_destroy(void) {
     if (cCommSystem_mCommSystem != 0) {
-        cCommSystem__cCommSystem(cCommSystem_mCommSystem, 3);
+        delete cCommSystem_mCommSystem;
         cCommSystem_mCommSystem = 0;
     }
 }
@@ -69,7 +66,6 @@ extern "C" void ccs_3B18(void *) __asm__("NetConnStartup");
 extern char str_Comm_pool[];
 extern char str_www_ea_com[];
 extern int cCommSystem_mNumNetConn;
-extern "C" cCommSystem *cCommSystem_cCommSystem_(cCommSystem *self) __asm__("cCommSystem_cCommSystem");
 /**
  * Constructs the comm system: its message-element pool, the channel slot and an idle net connection.
  *
@@ -77,63 +73,54 @@ extern "C" cCommSystem *cCommSystem_cCommSystem_(cCommSystem *self) __asm__("cCo
  * into the free list, clears the channel slot and cCommSystem_mNumNetConn, sets mActiveNetConn to -1 and
  * mNetConnState and mInterfaceType to 1, then sends the IOP's 'netw'/'crea' request
  * (NetConnStartup("www.ea.com")).
- *
- * @return self
  */
-extern "C" cCommSystem *cCommSystem_cCommSystem_(cCommSystem *self) {
+cCommSystem::cCommSystem()
+{
     int k;
     int i;
-    ccs_5698(self->mCommMsgAllocMutex);
-    ccs_6448(self->mChannels, 0, 4);
-    self->mPool = (tCommMsgElem *)ccs_new(0xFC00, str_Comm_pool, 0x20000000, 0);
-    ccs_6448(self->mPool, 0, 0xFC00);
-    self->mFree = self->mPool;
+    ccs_5698(mCommMsgAllocMutex);
+    ccs_6448(mChannels, 0, 4);
+    mPool = (tCommMsgElem *)ccs_new(0xFC00, str_Comm_pool, 0x20000000, 0);
+    ccs_6448(mPool, 0, 0xFC00);
+    mFree = mPool;
     for (k = 0; k < 255; k++) {
-        self->mPool[k].mNext = &self->mPool[k + 1];
+        mPool[k].mNext = &mPool[k + 1];
     }
     for (i = 0; i < 1; i++) {
-        self->mChannels[i] = 0;
+        mChannels[i] = 0;
     }
     cCommSystem_mNumNetConn = 0;
-    self->mActiveNetConn = -1;
-    self->mNetConnTimeOut = 0;
-    self->mNetConnError = 0;
-    self->mBroadBand = 0;
-    self->mInterfaceType = 1;
-    self->mNetConnState = kNetConn_Idle;
+    mActiveNetConn = -1;
+    mNetConnTimeOut = 0;
+    mNetConnError = 0;
+    mBroadBand = 0;
+    mInterfaceType = 1;
+    mNetConnState = kNetConn_Idle;
     ccs_3B18(str_www_ea_com);
-    return self;
 }
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cCommSystem__cCommSystem);
+INCLUDE_ASM("seg/seg_156860", _$_11cCommSystem);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void MUTEX_destroy_59B0(void *) __asm__("MUTEX_destroy");
 extern "C" void cMemMan_free__FPv_59B0(void *) __asm__("cMemMan_free__FPv");
-extern "C" void operator_delete__FPi_59B0(void *) __asm__("operator_delete__FPi");
 
-extern "C" void cCommSystem__cCommSystem_59B0(void *self, int flags) __asm__("cCommSystem__cCommSystem");
 /**
  * Destroys the comm system: deletes its pool mutex and frees the message-element pool.
  *
  * Clears mPool and mFree; it does not close the channel.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
-extern "C" void cCommSystem__cCommSystem_59B0(void *vself, int flags) {
-    cCommSystem* self = (cCommSystem*)vself;
-    MUTEX_destroy_59B0(&self->mCommMsgAllocMutex[0]);
-    void *blockPool = self->mPool;
+cCommSystem::~cCommSystem()
+{
+    MUTEX_destroy_59B0(&mCommMsgAllocMutex[0]);
+    void *blockPool = mPool;
     if (blockPool != 0) {
         cMemMan_free__FPv_59B0(blockPool);
     }
-    self->mPool = 0;
-    self->mFree = 0;
-    if (flags & 1) {
-        operator_delete__FPi_59B0(self);
-    }
+    mPool = 0;
+    mFree = 0;
 }
 #endif
 
@@ -1374,9 +1361,7 @@ extern "C" void RpcFree(int buffer) {
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_construct);
 #ifdef SKIP_ASM
-extern "C" void *cMemMan_alloc(int, int *, int, int);
-extern "C" cGameComm *__9cGameCommii(void *, int, int);
-extern int str_cGameComm[];
+extern char str_cGameComm[];
 
 /**
  * Creates the game comm singleton: 0x5F0 bytes tagged "cGameComm", constructed by cGameComm::cGameComm.
@@ -1387,24 +1372,22 @@ extern int str_cGameComm[];
  * @param isServer  nonzero to run the server side of the handshake (mServer)
  */
 extern "C" void cGameComm_construct(int channel, int isServer) {
-    cGameComm_mGameComm = __9cGameCommii(cMemMan_alloc(1520, str_cGameComm, 0x20000000, 0), channel, isServer);
+    cGameComm_mGameComm = new (str_cGameComm, 0x20000000, 0) cGameComm(channel, isServer);
 }
 #endif
 
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_destroy);
 #ifdef SKIP_ASM
-extern "C" void cGameComm__cGameComm(cGameComm *, int);
-
 /**
  * Destroys the online game link, if there is one.
  *
- * Runs cGameComm__cGameComm on cGameComm_mGameComm with flags 3 (destroy and free) and clears the pointer. The front-end
+ * Deletes cGameComm_mGameComm (its destructor, then the free) and clears the pointer. The front-end
  * online screens and the lobby code call it.
  */
 extern "C" void cGameComm_destroy(void) {
     if (cGameComm_mGameComm != 0) {
-        cGameComm__cGameComm(cGameComm_mGameComm, 3);
+        delete cGameComm_mGameComm;
         cGameComm_mGameComm = 0;
     }
 }
@@ -1525,10 +1508,9 @@ cGameComm::cGameComm(int port, int isServer)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_156860", cGameComm__cGameComm);
+INCLUDE_ASM("seg/seg_156860", _$_9cGameComm);
 #ifdef SKIP_ASM
 extern "C" void cMemMan_free_6EE0(void *) __asm__("cMemMan_free__FPv");
-void operator_delete(int* p);
 extern "C" void cGameComm_freePacket(cGameComm* arg0, int *arg1);
 extern "C" void PingRpc_destroy(void* p);
 
@@ -1546,26 +1528,22 @@ static inline tGameCommPacket* Pop_6EE0(tGameCommQueue* q)
  * Destroys an online game link.
  *
  * Frees mBEBuffer, the packet being received (mPacketCache) and every packet left in the four read queues
- * (cGameComm_freePacket), destroys the ping object (mPingSocket, PingRpc_destroy) and frees the object when bit 0 of
- * @p flags is set.
- *
- * @param flags  bit 0: free the memory
+ * (cGameComm_freePacket) and destroys the ping object (mPingSocket, PingRpc_destroy).
  */
-extern "C" void cGameComm__cGameComm(cGameComm* self, int flags)
+cGameComm::~cGameComm()
 {
     int i;
-    if (self->mBEBuffer) cMemMan_free_6EE0(self->mBEBuffer);
-    if ((int*)self->mPacketCache) self->freePacket((int*)self->mPacketCache);
+    if (mBEBuffer) cMemMan_free_6EE0(mBEBuffer);
+    if ((int*)mPacketCache) freePacket((int*)mPacketCache);
     for (i = 0; i < 4; i++) {
-        while (Peek_6EE0(&self->mReadQueue[i])) {
-            self->freePacket((int*)Pop_6EE0(&self->mReadQueue[i]));
+        while (Peek_6EE0(&mReadQueue[i])) {
+            freePacket((int*)Pop_6EE0(&mReadQueue[i]));
         }
     }
-    if (self->mPingSocket) {
-        PingRpc_destroy(self->mPingSocket);
-        self->mPingSocket = 0;
+    if (mPingSocket) {
+        PingRpc_destroy(mPingSocket);
+        mPingSocket = 0;
     }
-    if (flags & 1) operator_delete((int*)self);
 }
 #endif
 

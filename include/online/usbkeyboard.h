@@ -11,7 +11,7 @@
 // creates it, cUsbKeyboard_destroyInstance destroys it. No On Tour counterpart.
 //
 // Size 0x464: [R] cUsbKeyboard_createInstance: cMemMan_alloc(1124, "cUsbKeyboard", 0x20000000) + the constructor cUsbKeyboard::cUsbKeyboard, which
-// sets mEnabled (0x460) and MEM_fill's the 0x460 bytes of slots. No vtable, no base class (the destructor cUsbKeyboard__cUsbKeyboard
+// sets mEnabled (0x460) and MEM_fill's the 0x460 bytes of slots. No vtable, no base class (the destructor _$_12cUsbKeyboard
 // is called directly).
 //
 // A FLAT layout, like main/game.h. Evidence tags: [R] the constructor / destructor; [U] how retail code uses the field
@@ -38,6 +38,8 @@ CHECK_OFFSET(tUsbKeyboardSlot, mKeys, 0x08);
 CHECK_OFFSET(tUsbKeyboardSlot, mFlags, 0x88);
 CHECK_SIZE(tUsbKeyboardSlot, 0x8C);
 
+void operator_delete(int* p);    // bx/memman (operator_delete__FPi)
+
 struct cUsbKeyboard {
     tUsbKeyboardSlot mSlots[8];     // 0x000 [R] ctor MEM_fill 0x460 bytes; [U] indexed by keyboard number (0..7)
     int mEnabled;                   // 0x460 [R] ctor: 1 when the library started (kbReader_init >= 0), else 0;
@@ -49,6 +51,8 @@ struct cUsbKeyboard {
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cUsbKeyboard();
+    ~cUsbKeyboard();
+    static void operator delete(void* p) { operator_delete((int*)p); }
 };
 
 CHECK_OFFSET(cUsbKeyboard, mSlots, 0x000);

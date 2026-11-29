@@ -2593,68 +2593,33 @@ void cTexFlipModifier::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/railmodifier", cUVScrollModifier_cUVScrollModifier);
 #ifdef SKIP_ASM
-
-struct sRmQuad_F6E8 {
-    float x, y, z, w;
-    sRmQuad_F6E8(float a, float b, float c, float d) { x = a; y = b; z = c; w = d; }
-} __attribute__((aligned(16)));
-
-// The make-data (names: [O] On Tour tAddUVScrollData, same offsets).
-struct sRmDesc_F6E8 {
-    int InstId;     // 0x0
-    int Type;       // 0x4
-    float UStart;   // 0x8
-    float VStart;   // 0xC
-    float UScroll;  // 0x10
-    float VScroll;  // 0x14
-    float TimeOn;   // 0x18
-    float TimeOff;  // 0x1C
-    float AngVel;   // 0x20
-    float AxisX;    // 0x24
-    float AxisY;    // 0x28
-    float AxisZ;    // 0x2C
-};
-
-// The modifier (names: cUVScrollModifier's, [O] cUVScrollModifierState).
-struct sRmState_F6E8 {
-    int Type;           // 0x0
-    int Time;           // 0x4
-    float TimeOn;       // 0x8
-    float TimeOff;      // 0xC
-    int Angle;          // 0x10
-    float AngVel;       // 0x14
-    char pad_0x18[0x8];
-    sRmQuad_F6E8 Axis;  // 0x20
-    float UV[2];        // 0x30
-    float UVScroll[2];  // 0x38
-    int On;             // 0x40
-};
-
 /**
  * Constructs a UV-scroll modifier from UV-scroll make-data.
  *
- * Sets On to 1, Type from +0x4, UV from UStart/VStart (+0x8, +0xC), TimeOn/TimeOff from +0x18/+0x1C, zeroes Time and
- * Angle, AngVel = AngVel (+0x20) / frame rate, Axis = (AxisX, AxisY, AxisZ, 0) and UVScroll from UScroll/VScroll
- * (+0x10, +0x14).
+ * Sets On, Type, UV from UStart / VStart, TimeOn / TimeOff, zeroes Time and Angle, AngVel = AngVel / the timer rate,
+ * Axis = (AxisX, AxisY, AxisZ, 0) and UVScroll from UScroll / VScroll.
  *
- * @param scrollData  UV-scroll make-data (tAddUVScrollData)
- * @return self
+ * @param udata  the UV-scroll make-data
  */
-extern "C" void* cUVScrollModifier_cUVScrollModifier(sRmState_F6E8* self, sRmDesc_F6E8* scrollData)
+cUVScrollModifier::cUVScrollModifier(const tAddUVScrollData& udata)
 {
-    self->On = 1;
-    self->Type = scrollData->Type;
-    self->UV[0] = scrollData->UStart;
-    self->UV[1] = scrollData->VStart;
-    self->TimeOn = scrollData->TimeOn;
-    self->TimeOff = scrollData->TimeOff;
-    self->Time = 0;
-    self->Angle = 0;
-    self->AngVel = scrollData->AngVel * (1.0f / (float)cAppMan_TheAppMan->TimerHz);
-    self->Axis = sRmQuad_F6E8(scrollData->AxisX, scrollData->AxisY, scrollData->AxisZ, 0.0f);
-    self->UVScroll[0] = scrollData->UScroll;
-    self->UVScroll[1] = scrollData->VScroll;
-    return self;
+    On = 1;
+    Type = udata.Type;
+    UV.x = udata.UStart;
+    UV.y = udata.VStart;
+    TimeOn = udata.TimeOn;
+    TimeOff = udata.TimeOff;
+    Time = 0.0f;
+    Angle = 0.0f;
+    AngVel = udata.AngVel * (1.0f / (float)cAppMan_TheAppMan->TimerHz);
+    t4Vector axis;
+    axis.x = udata.AxisX;
+    axis.y = udata.AxisY;
+    axis.z = udata.AxisZ;
+    axis.w = 0.0f;
+    Axis = axis;
+    UVScroll.x = udata.UScroll;
+    UVScroll.y = udata.VScroll;
 }
 #endif
 

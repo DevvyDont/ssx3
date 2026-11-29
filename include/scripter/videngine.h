@@ -46,6 +46,7 @@ struct cVidEngine {
     // 0x18: g++ 2.95's vptr ([R] cVidEngine_cVidEngine and ~cVidEngine store cVidEngine_vtbl (D_00482228);
     //       cSSXScriptEngine overwrites it with cSSXScriptEngine_cVidEngine_vtbl; [P] preview 0x10)
 
+    cVidEngine() __asm__("cVidEngine_cVidEngine");
     virtual ~cVidEngine();   // 1 (cVidEngine_vtbl's only slot)
 
     // Methods bound to their retail symbols by asm labels.

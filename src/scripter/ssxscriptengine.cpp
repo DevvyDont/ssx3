@@ -59,15 +59,6 @@ extern char str_NISLists[];
 extern char str_IdleLists[];
 
 
-// A NIS list as new[] builds it: tNISList with its constructor (tNISList_tNISList), the tagged operator new[]
-// and a sized operator delete[].
-struct tNISListNew : tNISList
-{
-    tNISListNew() __asm__("tNISList_tNISList");
-    // PORT: tagged array new (operator_new__FUi); the sized delete[] makes g++ keep the element-count cookie.
-    void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-    void operator delete[](void* p, unsigned int size);
-};
 
 
 /**
@@ -98,12 +89,12 @@ void cSSXScriptEngine::Load()
     mObjectGameState.InitScriptObject();
     mObjectEvent.InitScriptObject();
     tNISList** pa = &mpNISLists;
-    *pa = new (str_NISLists, 0, 0) tNISListNew[2];
+    *pa = new (str_NISLists, 0, 0) tNISList[2];
     int i;
     for (i = 0; i < 2; i++)
         mpNISLists[i].mpNISEngine = this;
     tNISList** pb = &mpIdleLists;
-    *pb = new (str_IdleLists, 0, 0) tNISListNew[2];
+    *pb = new (str_IdleLists, 0, 0) tNISList[2];
     for (i = 0; i < 2; i++)
     {
         mpIdleLists[i].mpNISEngine = this;
@@ -118,7 +109,6 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_Purge);
 #ifdef SKIP_ASM
 void cMemMan_free(void*);
 extern "C" void cDataManager_DetachAll(void* self);
-extern "C" void _$_8tNISList(int* self, int flags);
 extern "C" void cSSXScriptEngine_ForceEndScriptsAll(cSSXScriptEngine* self);
 extern "C" void cSSXScriptEngine_PurgeTrack(cSSXScriptEngine* self);
 extern "C" void cSSXScriptEngine_PurgeScriptBank(cSSXScriptEngine* self, int idx);
@@ -127,12 +117,6 @@ extern "C" void cBXScriptEngine_ReleaseRequestAll(void* self);
 extern "C" void cVidEngine_ResetVideoEngine(void* p);
 extern "C" void cRenderStateMan_setInNIS(int);
 
-// The cookie g++ 2.95's new[] keeps in front of an array whose element type has a destructor (16 bytes, the
-// element count first); delete[] reads the count from it and frees from its start.
-struct tArrayNewCookie {
-    int count;
-    int pad[3];
-};
 
 
 
@@ -160,29 +144,11 @@ void cSSXScriptEngine::Purge()
     }
     cDataManager_DetachAll(((char*)&mMaxDataInstances));
     cVidEngine_ResetVideoEngine(((char*)&mpPlayer));
-    if (mpNISLists != 0) {
-        tArrayNewCookie* cookies = (tArrayNewCookie*)mpNISLists;
-        tNISList* objPtr = mpNISLists + cookies[-1].count;
-        while (mpNISLists != objPtr) {
-            objPtr--;
-            _$_8tNISList((int*)objPtr, 0);
-        }
-        tArrayNewCookie* array = (tArrayNewCookie*)mpNISLists;
-        cMemMan_free(&array[-1]);
-    }
+    delete[] mpNISLists;
     if (mpSetupInfoHeap != 0) {
         cMemMan_free(mpSetupInfoHeap);
     }
-    if (mpIdleLists != 0) {
-        tArrayNewCookie* cookies = (tArrayNewCookie*)mpIdleLists;
-        tNISList* objPtr = mpIdleLists + cookies[-1].count;
-        while (mpIdleLists != objPtr) {
-            objPtr--;
-            _$_8tNISList((int*)objPtr, 0);
-        }
-        tArrayNewCookie* array = (tArrayNewCookie*)mpIdleLists;
-        cMemMan_free(&array[-1]);
-    }
+    delete[] mpIdleLists;
     cRenderStateMan_setInNIS(0);
     ClearNISPlayListState();
     mpNISLists = 0;

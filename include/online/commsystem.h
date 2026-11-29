@@ -8,7 +8,7 @@
 // commsystem.cpp and online/commsystem.h (the preview build's assert strings).
 //
 // One instance: cCommSystem_construct does `cMemMan_alloc(0x34, "cCommSystem", ...)` + cCommSystem_cCommSystem into
-// cCommSystem::mCommSystem (retail cCommSystem_mCommSystem); cCommSystem_destroy (destroy) runs cCommSystem__cCommSystem. Size 0x34 [R].
+// cCommSystem::mCommSystem (retail cCommSystem_mCommSystem); cCommSystem_destroy (destroy) runs _$_11cCommSystem. Size 0x34 [R].
 // No base class and no virtuals (the constructor stores no vtable; On Tour has none).
 // Statics (retail addresses): mCommSystem cCommSystem_mCommSystem, mNumNetConn cCommSystem_mNumNetConn (cCommSystem_netConnQuery stores the count),
 // mNetConns cCommSystem_mNetConns (NetConfigRecT[10], 0x100 each: the 'netw'/'list' reply buffer; retail reads strings at
@@ -16,7 +16,7 @@
 // strDev/strIsp/strLoad four bytes earlier: retail's record lacks one of On Tour's two leading ints).
 //
 // A FLAT layout, like main/game.h: every field at its retail offset. Evidence tags:
-//   [R] retail's constructor cCommSystem_cCommSystem / destructor cCommSystem__cCommSystem and the allocation;
+//   [R] retail's constructor cCommSystem_cCommSystem / destructor _$_11cCommSystem and the allocation;
 //   [U] how retail code uses the field (the methods 0x255860..0x256088 in seg_156860 and the users of cCommSystem_mCommSystem:
 //       cGameComm, debugfe, loadscreens, feasyncfile, tagsunk);
 //   [O] SSX On Tour's DWARF (class cCommSystem, size 0x40): the same members in the same order; On Tour has four
@@ -49,6 +49,8 @@ enum eNetConnState {
     kNetConn_Connected = 5,
     kNetConn_Failed = 6
 };
+
+void operator_delete(int* p);    // bx/memman (operator_delete__FPi)
 
 struct cCommSystem {
     cCommChannel* mChannels[1];  // 0x00 [O] (On Tour [4]); [R] cleared; [U] openDSockChannel (0x255BF8) stores the new
@@ -86,6 +88,11 @@ struct cCommSystem {
     void netConnDisconnect() __asm__("cCommSystem_netConnDisconnect");
     void netConnFailed(int errorCode) __asm__("cCommSystem_netConnFailed");
     void netConnLocalAddr(int *localAddr) __asm__("cCommSystem_netConnLocalAddr");
+
+    cCommSystem() __asm__("cCommSystem_cCommSystem");
+    // Destructor: g++ 2.95 names its symbol itself (_$_11cCommSystem).
+    ~cCommSystem();
+    static void operator delete(void* p) { operator_delete((int*)p); }
 };
 
 CHECK_SIZE(tCommMsgElem, 0xFC);

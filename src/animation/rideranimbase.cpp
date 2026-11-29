@@ -1247,17 +1247,17 @@ extern "C" void dcmpInitFrameAccessor(sRabChannelSet* self, unsigned char* data,
 //100%
 INCLUDE_ASM("animation/rideranimbase", cAnimSequence_cAnimSequence);
 #ifdef SKIP_ASM
-inline void* operator new(unsigned int, void* p) { return p; }
-
-// cAnimSequence's constructor (On Tour cAnimSequence::cAnimSequence(int sequenceID)), on a ctor-only derived type so
-// that placement new runs it over the sequence.
-struct tAnimSequenceCtor : cAnimSequence
-{
-    tAnimSequenceCtor(int sequenceID);
-};
-
+/**
+ * Constructs an animation sequence with id @p sequenceID (SequenceID) and default state.
+ *
+ * The three sub-animations are marked inactive, OrientationOffset becomes tPose_Identity, the bone Mask -1, IsFlipped
+ * and Priority 0, TimeScale, CurrentWeight and TargetWeight 1, and the fade timer, fade-out-expire flag, fade times,
+ * trigger list, event flags, EndEvent and CheckTriggersAtCurrentFrame are cleared.
+ *
+ * @param sequenceID  the sequence id (the AI anim id for rider sequences)
+ */
 // PORT: Mask and Events are 64-bit (sd)
-inline tAnimSequenceCtor::tAnimSequenceCtor(int sequenceID)
+cAnimSequence::cAnimSequence(int sequenceID)
 {
     SequenceID = sequenceID;
     for (int i = 2; i >= 0; i--)
@@ -1280,21 +1280,6 @@ inline tAnimSequenceCtor::tAnimSequenceCtor(int sequenceID)
     Triggers = 0;
     EndEvent = 0;
     CheckTriggersAtCurrentFrame = 0;
-}
-
-/**
- * Constructs an animation sequence with id @p owner (SequenceID) and default state; returns @p self.
- *
- * The three sub-animations are marked inactive, OrientationOffset becomes tPose_Identity, the bone Mask -1, IsFlipped
- * and Priority 0, TimeScale, CurrentWeight and TargetWeight 1, and the fade timer, fade-out-expire flag, fade times,
- * trigger list, event flags, EndEvent and CheckTriggersAtCurrentFrame are cleared.
- *
- * @param owner  the sequence id (the AI anim id for rider sequences)
- * @return @p self
- */
-extern "C" cAnimSequence* cAnimSequence_cAnimSequence(cAnimSequence* self, int owner)
-{
-    return new (self) tAnimSequenceCtor(owner);
 }
 #endif
 

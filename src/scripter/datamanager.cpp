@@ -299,37 +299,28 @@ void* cDataManager::GetEmptyInstance()
 //100%
 INCLUDE_ASM("scripter/datamanager", tNISList_tNISList);
 #ifdef SKIP_ASM
-extern "C" void __15cCircularBuffer(void* self);
-void cCircularBuffer_Reset(void* self);
-
 /**
  * Constructs an empty NIS list.
  *
- * Initialises the entry buffer at +0xC (cCircularBuffer::cCircularBuffer, cCircularBuffer_Reset), sets the next pending
- * index (+0xBC) to -1 and the cut-scene flag (+0x4) to 1, and zeroes the engine pointer (+0x0), view index (+0x8),
- * state (+0xA4) and the flag and counter words at +0xA8-+0xC8.
- *
- * @return @p self
+ * Builds the entry buffer mList (cCircularBuffer's constructor) and resets it again, sets the next pending index to -1
+ * and the cut-scene flag, and clears the engine pointer, view index, state and the flag and counter words.
  */
-extern "C" void* tNISList_tNISList(tNISList* self)
+tNISList::tNISList()
 {
-    void* list = (char*)&self->mList;
-    __15cCircularBuffer(list);
-    cCircularBuffer_Reset(list);
-    self->mNextPendingScriptIndex = -1;
-    self->mIsCutSceneHandler = 1;
-    self->mState = keNISListState_Idle;
-    self->mPausedOnNextScriptLoading = 0;
-    self->mDoSkip = 0;
-    self->mInScriptTransition = 0;
-    self->mIsStartTransition = 0;
-    self->mTransitionWaitFrames = 0;
-    self->mNumScriptsToSkipInProgress = 0;
-    self->mNumPause = 0;
-    self->mpNISEngine = 0;
-    self->mPlayOnReady = 0;
-    self->mViewIndex = 0;
-    return ((void*)self);
+    mList.Reset();
+    mNextPendingScriptIndex = -1;
+    mIsCutSceneHandler = 1;
+    mState = keNISListState_Idle;
+    mPausedOnNextScriptLoading = 0;
+    mDoSkip = 0;
+    mInScriptTransition = 0;
+    mIsStartTransition = 0;
+    mTransitionWaitFrames = 0;
+    mNumScriptsToSkipInProgress = 0;
+    mNumPause = 0;
+    mpNISEngine = 0;
+    mPlayOnReady = 0;
+    mViewIndex = 0;
 }
 #endif
 
