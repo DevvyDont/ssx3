@@ -1,5 +1,6 @@
 #ifndef WSCRIPT_WSCRIPTMAN_H
 #define WSCRIPT_WSCRIPTMAN_H
+#pragma interface
 
 // cWScriptMan: the world script manager (one instance). cGame_load allocates it as
 // `cWScriptMan_cWScriptMan(operator new(1176, "WScriptMan"))` and stores it in cGame::WScriptMan; the constructor also
@@ -7,9 +8,10 @@
 // scripts: global scripts per section, mission and process scripts (cWScriptProcess / cWScriptTask), the per-instance
 // collide / focus / expire scripts, and the mission HUD state (points, count, clock, height, trick).
 //
-// Size 0x498 [R] (the allocation; On Tour 0x548). A FLAT layout, like main/game.h. Member names are EA's, from SSX On
-// Tour's PSP DWARF: its cWScriptMan derives from cWScriptManState (0x000-0x28B here; 0x310 bytes in On Tour) and adds
-// the members from World on. Placed by:
+// Size 0x498 [R] (the allocation; On Tour 0x548). Real C++ classes (`#pragma interface`; the equate binds g++'s
+// _vt$11cWScriptMan to the retail cWScriptMan_vtbl). Member names are EA's, from SSX On Tour's PSP DWARF: its
+// cWScriptMan derives from cWScriptManState (0x000-0x28B here; 0x310 bytes in On Tour) and adds the members from World
+// on. Placed by:
 //   [R] retail's constructor cWScriptMan_cWScriptMan (wscript/wscriptprocess) and cWScriptMan_init;
 //   [U] how retail code uses the field;
 //   [O] On Tour's member order, where the fields on both sides are placed by [R] or [U].
@@ -19,6 +21,7 @@
 // is g++ 2.95's, after the members.
 
 #include "layout.h"
+#include "bx/memman.h"              // __builtin_delete (the destructors' delete)
 #include "wscript/missionmenuqueue.h"
 #include "ai/ridermetrix.h"
 
@@ -28,8 +31,11 @@ struct tCollideInfo;
 struct tIntersectInfo;
 struct tTrickNameDef;
 struct cWScriptProcess;
+struct cWScriptMission;
 struct cWScriptTask;
 struct cLunoTable;
+struct tWScriptProcessData;
+struct tWScriptMissionData;
 
 // A collect pool: the instances a mission collects (On Tour class cCollectPool : cCollectPoolState, 0x10C; no vptr).
 // FLAT: cCollectPoolState's members. [R] cWScriptMan_cWScriptMan sets the 64 ids to -1 per 0x10C pool and runs
@@ -42,6 +48,19 @@ struct cCollectPool {
     int Size;                       // 0x004 [O]; [U] cWScriptMan_collectPool stores its size argument
     int NumInstIds;                 // 0x008 [O]; [U] cCollectPool_collect's loop bound; collectInst appends at it
     unsigned int InstIds[64];       // 0x00C [O] tResourceID[64]; [U] collect compares, collectInst appends
+
+    // [O] cCollectPool() and ~cCollectPool(), inline: [R] cWScriptMan's ctor sets the 64 ids to -1 (retail's
+    // tResourceID element constructors, written out as their count-down loop) and runs init(); its dtor runs the
+    // (empty) element dtor loop over CollectPools.
+    cCollectPool()
+    {
+        unsigned int* id = InstIds;
+        for (int i = 63; i != -1; i--) {
+            *id++ = 0xFFFFFFFF;
+        }
+        init();
+    }
+    ~cCollectPool() {}
 
     // Methods bound to their retail symbols by asm labels.
     void init() __asm__("cCollectPool_init");
@@ -59,11 +78,15 @@ struct cProcessList {
     cWScriptProcess* List;  // 0x0 [O]
 
     // Methods bound to their retail symbols by asm labels.
+    cProcessList() __asm__("cProcessList_cProcessList__FPv");
+    ~cProcessList();                // [O]; g++'s own symbol _$_12cProcessList (the retail label renamed)
     void deleteAll() __asm__("cProcessList_deleteAll");
     void* removeHead() __asm__("cProcessList_removeHead");
     int getCount() __asm__("cProcessList_getCount");
     void* findProcess1(int id) __asm__("cProcessList_findProcess1");
+    cWScriptMission* findMission(unsigned int id) __asm__("cProcessList_findMission");
     void findMission1(int name) __asm__("cProcessList_findMission1");
+    void unloadSection(unsigned int sectionId) __asm__("cProcessList_unloadSection");
     cWScriptProcess* addProcess(void* node) __asm__("cProcessList_addProcess__FPvT0");
     cWScriptProcess* addProcess1(void* node) __asm__("cProcessList_addProcess1__FPvT0");
 };
@@ -193,8 +216,10 @@ enum eWScriptGateResult {
     kGate_Passed = 1
 };
 
-struct cWScriptMan {
-    // cWScriptManState
+// cWScriptManState: [O] cWScriptMan's base (the mission HUD state, the event list and the mission menu queue; 0x310
+// bytes in On Tour). [R] its constructor (inline here; it runs before cWScriptMan stores its vptr) sets
+// MissionHeightInstId to -1 and constructs MissionMenuQueue.
+struct cWScriptManState {
     int Being;                         // 0x000 [O]; [R] init = 0
     int MissionPointsEnable;           // 0x004 [O] (bool there); [R] init = 0; [U] isPointsEnabled
     int MissionPoints;                 // 0x008 [O]; [U] getNumPointsCurr, updateMissionPoints
@@ -213,7 +238,17 @@ struct cWScriptMan {
     char Events[0x184];                // 0x040 [O] tWScriptEventList: NumEvents + 32 events of 12 bytes; [U] eventJump,
                                        //       eventLand and eventCollide push onto it
     tMissionMenuQueue MissionMenuQueue; // 0x1C4 [O] tMissionMenuQueue (0xC8 on both); [R] tMissionMenuQueue::tMissionMenuQueue
-    // cWScriptMan
+
+    cWScriptManState() : MissionHeightInstId(0xFFFFFFFF) {}
+};
+
+CHECK_OFFSET(cWScriptManState, MissionHeightInstId, 0x02C);
+CHECK_OFFSET(cWScriptManState, MissionTrick, 0x038);
+CHECK_OFFSET(cWScriptManState, Events, 0x040);
+CHECK_OFFSET(cWScriptManState, MissionMenuQueue, 0x1C4);
+CHECK_SIZE(cWScriptManState, 0x28C);
+
+struct cWScriptMan : public cWScriptManState {
     cWorld* World;                     // 0x28C [O]; [R] ctor = cWorld_m_pTheWorld
     tInstanceRecord* Inst;             // 0x290 [O]; [U] the doOn*Script instance
     tCollideInfo* CollideInfo;         // 0x294 [O]; [U] doOnCollideScript, updateWorld
@@ -230,11 +265,16 @@ struct cWScriptMan {
     cCollectPool CollectPools[1];      // 0x2C0 [O]; [R] the ctor's one-pass loop, cCollectPool_init
     cLunoTable* GlobalTables[50];      // 0x3CC [O] (60 in On Tour); [R] ctor MEM_fill(+0x3CC, 0, 200); [U] isFunc,
                                        //       purgeGlobalTables
-    void* mVtbl;                       // 0x494 [R] ctor = cWScriptMan_vtbl
+    // 0x494: the vptr (g++ 2.95 puts it after the data). [R] cWScriptMan_vtbl (1 slot = the destructor; the ctor
+    // stores it after the cWScriptManState part).
 
     // Methods bound to their retail symbols by asm labels.
-    void* addProcess(int sectionId, int data, int front) __asm__("cWScriptMan_addProcess");
-    void* addProcess1(int sectionId, int data, int key, int front) __asm__("cWScriptMan_addProcess1");
+    cWScriptMan() __asm__("cWScriptMan_cWScriptMan");
+    virtual ~cWScriptMan();            // 1 (_$_11cWScriptMan)
+    cWScriptProcess* addProcess(int sectionId, const tWScriptProcessData* data, int front)
+        __asm__("cWScriptMan_addProcess");
+    cWScriptProcess* addProcess1(int sectionId, const tWScriptMissionData* data, int key, int front)
+        __asm__("cWScriptMan_addProcess1");
     void remProcess(int id) __asm__("cWScriptMan_remProcess");
     void removeProcess(cWScriptProcess* node) __asm__("cWScriptMan_removeProcess");
     void startProcess(cWScriptProcess* obj) __asm__("cWScriptMan_startProcess");
@@ -337,17 +377,13 @@ struct cWScriptMan {
     void updateMissionTrick(tTrickNameDef* src) __asm__("cWScriptMan_updateMissionTrick");
 };
 
-CHECK_OFFSET(cWScriptMan, MissionHeightInstId, 0x02C);
-CHECK_OFFSET(cWScriptMan, MissionTrick, 0x038);
-CHECK_OFFSET(cWScriptMan, Events, 0x040);
-CHECK_OFFSET(cWScriptMan, MissionMenuQueue, 0x1C4);
 CHECK_OFFSET(cWScriptMan, World, 0x28C);
 CHECK_OFFSET(cWScriptMan, LocalMissionId, 0x2A0);
 CHECK_OFFSET(cWScriptMan, CurrentProcess, 0x2A4);
 CHECK_OFFSET(cWScriptMan, IdleList, 0x2B4);
 CHECK_OFFSET(cWScriptMan, CollectPools, 0x2C0);
 CHECK_OFFSET(cWScriptMan, GlobalTables, 0x3CC);
-CHECK_OFFSET(cWScriptMan, mVtbl, 0x494);
 CHECK_SIZE(cWScriptMan, 0x498);
+__asm__("_vt$11cWScriptMan = cWScriptMan_vtbl");   // g++'s name for the retail vtable
 
 #endif

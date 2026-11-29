@@ -741,7 +741,7 @@ void cGame::purge()
     void* bm = &gBucketMan_gl;
     cBucketMan_mergeBucket(bm, 1);
     cBucketMan_purge(bm);
-    VDelete_FA98((char*)WScriptMan, 1172, 8);
+    delete WScriptMan;
     delete CrowdMan2d;
     delete CrowdMan3d;
     delete MultiParticleMan;

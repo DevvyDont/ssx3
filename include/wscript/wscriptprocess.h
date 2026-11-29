@@ -9,8 +9,10 @@
 // the rider events (collide, jump, land, trick, wipeout, reset, collect, three custom events) to the process and to
 // its running task. Methods in wscript/wscriptprocess and wscript/wscriptman.
 //
-// FLAT layouts, like main/game.h. Member names are EA's, from SSX On Tour's PSP DWARF: cWScriptProcess derives from
-// cWScriptProcessState (0x00-0x0F) and cWScriptTask from cWScriptTaskState (0x00). Placed by:
+// Real C++ classes (`#pragma interface`: no unit emits their vtables; the equates bind g++'s names, the preview's
+// _vt$12cWScriptTask / _vt$15cWScriptProcess, to the retail tables). Member names are EA's, from SSX On Tour's PSP
+// DWARF: cWScriptProcess derives from cWScriptProcessState (0x00-0x0F) and cWScriptTask from cWScriptTaskState
+// (0x00); those state members are written out inline. Placed by:
 //   [R] the retail constructors cWScriptProcess_cWScriptProcess / cWScriptTask_cWScriptTask and initTask;
 //   [U] how retail code uses the field (every access through `this` in the methods falls on a member start);
 //   [O] On Tour's member order; sizes 0x60 and 0x44 on both sides.
@@ -22,6 +24,7 @@
 struct cWScriptMan;
 struct cWScriptProcess;
 struct cLunoTable;
+void cMemMan_free(void* p);         // bx/memman (cMemMan_free__FPv)
 
 // A task's or a process's run state (cWScriptTask::State, cWScriptProcess::State): [O] enum tTaskState, names and
 // values (cWScriptTaskState::State; On Tour's cWScriptProcessState::State is a plain int). [U] retail uses them the
@@ -47,6 +50,8 @@ struct cWScriptTask {
     // 0x40: the vptr (g++ 2.95 puts it after the data). [R] cWScriptTask_vtbl's 16 slots in this order, all
     // cWScriptTask_* (On Tour's methods of the same names). Defined as extern "C" functions, except the destructor.
     cWScriptTask() __asm__("cWScriptTask_cWScriptTask");
+    // [R] cWScriptProcess's destructor frees its task array (delete[], array cookie 0x10 before it) with cMemMan_free.
+    static void operator delete[](void* p) { cMemMan_free(p); }
     virtual ~cWScriptTask();             // 1; g++'s own symbol _$_12cWScriptTask (the retail label renamed)
     virtual void update();                                         // 2
     virtual void dispatchTaskEvent(const struct tWScriptEvent& event) __asm__("cWScriptTask_dispatchTaskEvent"); // 3
@@ -80,6 +85,7 @@ __asm__("_vt$12cWScriptTask = cWScriptTask_vtbl");   // g++'s name for the retai
 struct cBxReplayFrame;
 struct tTrickNameDef;
 struct tWScriptEvent;
+struct tWScriptProcessData;
 
 struct cWScriptProcess {
     // cWScriptProcessState
@@ -98,9 +104,30 @@ struct cWScriptProcess {
     char* ProcessScriptCode[3];        // 0x28 [O] (const char* there); [U] processStart, processUpdate, processEnd
     char* EventScriptCode[10];         // 0x34 [O] (const char* there); [U] eventOnCollide (0x34) ... eventOnEvent3
                                        //      (0x58)
-    void** mVtbl;                      // 0x5C [R] ctor = cWScriptProcess_vtbl
+    // 0x5C: the vptr (g++ 2.95 puts it after the data). [R] cWScriptProcess_vtbl's 16 slots in this order (the
+    // ctor stores it; cWScriptMission_vtbl extends it).
 
-    // Methods bound to their retail symbols by asm labels.
+    // Methods bound to their retail symbols by asm labels; the virtuals in cWScriptProcess_vtbl's slot order.
+    cWScriptProcess(cWScriptMan* manager, int sectionId, const tWScriptProcessData* data)
+        __asm__("cWScriptProcess_cWScriptProcess");
+    virtual ~cWScriptProcess();                                              // 1 (_$_15cWScriptProcess)
+    virtual void processComplete() __asm__("cWScriptProcess_processComplete");  // 2
+    virtual int isMission() __asm__("cWScriptProcess_isMission__FPv");          // 3
+    virtual void processStart() __asm__("cWScriptProcess_processStart");        // 4
+    virtual void processUpdate() __asm__("cWScriptProcess_processUpdate");      // 5
+    virtual void processEnd() __asm__("cWScriptProcess_processEnd");            // 6
+    virtual void eventOnCollide() __asm__("cWScriptProcess_eventOnCollide");    // 7
+    virtual void eventOnJump() __asm__("cWScriptProcess_eventOnJump");          // 8
+    virtual void eventOnLand() __asm__("cWScriptProcess_eventOnLand");          // 9
+    virtual void eventOnTrick() __asm__("cWScriptProcess_eventOnTrick");        // 10
+    virtual void eventOnWipeout() __asm__("cWScriptProcess_eventOnWipeout");    // 11
+    virtual void eventOnReset() __asm__("cWScriptProcess_eventOnReset");        // 12
+    virtual void eventOnCollect() __asm__("cWScriptProcess_eventOnCollect");    // 13
+    virtual void eventOnEvent1() __asm__("cWScriptProcess_eventOnEvent1");      // 14
+    virtual void eventOnEvent2() __asm__("cWScriptProcess_eventOnEvent2");      // 15
+    virtual void eventOnEvent3() __asm__("cWScriptProcess_eventOnEvent3");      // 16
+    void update() __asm__("cWScriptProcess_update");
+    void endTask() __asm__("cWScriptProcess_endTask");
     cWScriptProcess* getNext() __asm__("cWScriptProcess_getNext");
     void setNext(cWScriptProcess* nextProcess) __asm__("cWScriptProcess_setNext");
     int getSectionId() __asm__("cWScriptProcess_getSectionId");
@@ -112,27 +139,12 @@ struct cWScriptProcess {
     void dispatchProcessEvent(tWScriptEvent* vmsg) __asm__("cWScriptProcess_dispatchProcessEvent");
     unsigned int getRunningTaskId() __asm__("cWScriptProcess_getRunningTaskId");
     void dispatchTaskEvent(const tWScriptEvent* event) __asm__("cWScriptProcess_dispatchTaskEvent");
-    void eventOnCollide() __asm__("cWScriptProcess_eventOnCollide");
-    void eventOnJump() __asm__("cWScriptProcess_eventOnJump");
-    void eventOnLand() __asm__("cWScriptProcess_eventOnLand");
-    void eventOnTrick() __asm__("cWScriptProcess_eventOnTrick");
-    void eventOnWipeout() __asm__("cWScriptProcess_eventOnWipeout");
-    void eventOnReset() __asm__("cWScriptProcess_eventOnReset");
-    void eventOnCollect() __asm__("cWScriptProcess_eventOnCollect");
-    void eventOnEvent1() __asm__("cWScriptProcess_eventOnEvent1");
-    void eventOnEvent2() __asm__("cWScriptProcess_eventOnEvent2");
-    void eventOnEvent3() __asm__("cWScriptProcess_eventOnEvent3");
-    void processStart() __asm__("cWScriptProcess_processStart");
-    void processUpdate() __asm__("cWScriptProcess_processUpdate");
-    void processComplete() __asm__("cWScriptProcess_processComplete");
     void gotoTask(int id) __asm__("cWScriptProcess_gotoTask");
     void advanceToTask(int id) __asm__("cWScriptProcess_advanceToTask");
     void* getScriptCode() __asm__("cWScriptProcess_getScriptCode__FPv");
     void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cWScriptProcess_writeToReplayFrame");
     void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cWScriptProcess_readFromReplayFrame");
     bool isProcessEvent(unsigned int eventId) __asm__("cWScriptProcess_isProcessEvent");
-    int isMission() __asm__("cWScriptProcess_isMission__FPv");
-    void processEnd() __asm__("cWScriptProcess_processEnd");
     void end() __asm__("cWScriptProcess_end");
 };
 
@@ -141,7 +153,7 @@ CHECK_OFFSET(cWScriptProcess, Manager, 0x10);
 CHECK_OFFSET(cWScriptProcess, SectionId, 0x24);
 CHECK_OFFSET(cWScriptProcess, ProcessScriptCode, 0x28);
 CHECK_OFFSET(cWScriptProcess, EventScriptCode, 0x34);
-CHECK_OFFSET(cWScriptProcess, mVtbl, 0x5C);
 CHECK_SIZE(cWScriptProcess, 0x60);
+__asm__("_vt$15cWScriptProcess = cWScriptProcess_vtbl");   // g++'s name for the retail vtable
 
 #endif

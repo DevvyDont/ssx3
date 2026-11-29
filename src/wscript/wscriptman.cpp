@@ -29,8 +29,7 @@
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_addProcess);
 #ifdef SKIP_ASM
 extern char str_WScriptProcess[];
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* cWScriptProcess_cWScriptProcess(void* self, void* man, int a1, int a2);
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 int cProcessList_addProcess(void* self, void* a1);
 
 /**
@@ -44,10 +43,9 @@ int cProcessList_addProcess(void* self, void* a1);
  * @param front  nonzero for the list at +0x2BC (On Tour start)
  * @return the new process
  */
-void* cWScriptMan::addProcess(int sectionId, int data, int front)
+cWScriptProcess* cWScriptMan::addProcess(int sectionId, const tWScriptProcessData* data, int front)
 {
-    void* process = cWScriptProcess_cWScriptProcess(cMemMan_alloc(0x60, str_WScriptProcess, 0x20000000, 0), this,
-            sectionId, data);
+    cWScriptProcess* process = new (str_WScriptProcess, 0x20000000, 0) cWScriptProcess(this, sectionId, data);
     if (front != 0) {
         cProcessList_addProcess((char*)&AddList, process);
     } else {
@@ -61,7 +59,6 @@ void* cWScriptMan::addProcess(int sectionId, int data, int front)
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_addProcess1);
 #ifdef SKIP_ASM
 extern char str_WScriptMission[];
-extern "C" void* cWScriptMission_cWScriptMission(void* self, void* man, int a1, int a2, int a3);
 int cProcessList_addProcess1(void* self, void* a1);
 
 /**
@@ -76,10 +73,9 @@ int cProcessList_addProcess1(void* self, void* a1);
  * @param front  nonzero for the list at +0x2BC (On Tour start)
  * @return the new mission
  */
-void* cWScriptMan::addProcess1(int sectionId, int data, int key, int front)
+cWScriptProcess* cWScriptMan::addProcess1(int sectionId, const tWScriptMissionData* data, int key, int front)
 {
-    void* mission = cWScriptMission_cWScriptMission(cMemMan_alloc(0x78, str_WScriptMission, 0x20000000, 0), this,
-            sectionId, data, key);
+    cWScriptMission* mission = new (str_WScriptMission, 0x20000000, 0) cWScriptMission(this, sectionId, data, key);
     if (front != 0) {
         cProcessList_addProcess1((char*)&AddList, mission);
     } else {
@@ -93,13 +89,6 @@ void* cWScriptMan::addProcess1(int sectionId, int data, int key, int front)
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_remProcess);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-class cWSObj_309618 {
-public:
-    char pad_0x00[0x5C];
-    virtual void v00(int);
-    virtual void v01();
-};
-
 extern "C" void* cProcessList_findProcess1_a(void* self, int id) __asm__("cProcessList_findProcess1");
 extern "C" int cProcessList_removeProcess_a(void* self, void* node) __asm__("cProcessList_removeProcess");
 
@@ -114,22 +103,22 @@ extern "C" int cProcessList_removeProcess_a(void* self, void* node) __asm__("cPr
  */
 void cWScriptMan::remProcess(int id)
 {
-    cWSObj_309618* obj = (cWSObj_309618*)cProcessList_findProcess1_a(&ActiveList, id);
+    cWScriptProcess* obj = (cWScriptProcess*)cProcessList_findProcess1_a(&ActiveList, id);
     if (obj != 0) {
         cProcessList_removeProcess_a(&ActiveList, obj);
-        obj->v00(3);
+        delete obj;
         return;
     }
-    obj = (cWSObj_309618*)cProcessList_findProcess1_a(&AddList, id);
+    obj = (cWScriptProcess*)cProcessList_findProcess1_a(&AddList, id);
     if (obj != 0) {
         cProcessList_removeProcess_a(&AddList, obj);
-        obj->v00(3);
+        delete obj;
         return;
     }
-    obj = (cWSObj_309618*)cProcessList_findProcess1_a(&IdleList, id);
+    obj = (cWScriptProcess*)cProcessList_findProcess1_a(&IdleList, id);
     if (obj != 0) {
         cProcessList_removeProcess_a(&IdleList, obj);
-        obj->v00(3);
+        delete obj;
     }
 }
 #endif
@@ -160,8 +149,8 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_startProcess);
 /**
  * Starts a world script process.
  *
- * Saves the current process (+0x2A4), makes @p obj current, calls virtual slot 4 of its vtable at +0x5C and restores
- * the saved process. (On Tour also checks the process is idle, not active.)
+ * Saves the current process (CurrentProcess), makes @p obj current, calls its virtual processStart (slot 4) and
+ * restores the saved process. (On Tour also checks the process is idle, not active.)
  *
  * @param obj  the process to start (On Tour process)
  */
@@ -169,8 +158,7 @@ void cWScriptMan::startProcess(cWScriptProcess* obj)
 {
     void* saved = CurrentProcess;
     CurrentProcess = (cWScriptProcess*)obj;
-    sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)obj->mVtbl;
-    vt[4].fn(vthis(obj, vt[4]));
+    obj->processStart();
     CurrentProcess = (cWScriptProcess*)saved;
 }
 #endif
@@ -182,8 +170,8 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_stopProcess);
 /**
  * Stops a world script process.
  *
- * Saves the current process (+0x2A4), makes @p obj current, calls virtual slot 6 of its vtable at +0x5C and restores
- * the saved process. (On Tour also checks the process is active, not idle.)
+ * Saves the current process (CurrentProcess), makes @p obj current, calls its virtual processEnd (slot 6) and
+ * restores the saved process. (On Tour also checks the process is active, not idle.)
  *
  * @param obj  the process to stop (On Tour process)
  */
@@ -191,8 +179,7 @@ void cWScriptMan::stopProcess(cWScriptProcess* obj)
 {
     void* saved = CurrentProcess;
     CurrentProcess = (cWScriptProcess*)obj;
-    sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)obj->mVtbl;
-    vt[6].fn(vthis(obj, vt[6]));
+    obj->processEnd();
     CurrentProcess = (cWScriptProcess*)saved;
 }
 #endif
@@ -1177,8 +1164,6 @@ void cWScriptMan::advanceToTask()
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_doProcessCmd);
 #ifdef SKIP_ASM
 extern "C" void* cProcessList_findProcess1(cProcessList* self, int id);
-extern "C" void cWScriptProcess_end(void* obj);
-extern "C" void cWScriptProcess_endTask(void* obj);
 
 /**
  * Carries out a script command on a world script process.
@@ -1194,38 +1179,38 @@ extern "C" void cWScriptProcess_endTask(void* obj);
  */
 void cWScriptMan::doProcessCmd(unsigned int id, int kind)
 {
-    void* obj = CurrentProcess;
+    cWScriptProcess* obj = CurrentProcess;
     switch (kind) {
     case kMissionCmd_Start:
         if (id != kWScriptId_None) {
-            obj = IdleList.findProcess1(id);
+            obj = (cWScriptProcess*)IdleList.findProcess1(id);
         }
         if (obj != 0) {
-            startProcess((cWScriptProcess*)obj);
+            startProcess(obj);
         }
         break;
     case kMissionCmd_Stop:
         if (id != kWScriptId_None) {
-            obj = ActiveList.findProcess1(id);
+            obj = (cWScriptProcess*)ActiveList.findProcess1(id);
         }
         if (obj != 0) {
-            stopProcess((cWScriptProcess*)obj);
+            stopProcess(obj);
         }
         break;
     case kMissionCmd_EndTask:
         if (id != kWScriptId_None) {
-            obj = ActiveList.findProcess1(id);
+            obj = (cWScriptProcess*)ActiveList.findProcess1(id);
         }
         if (obj != 0) {
-            cWScriptProcess_endTask(obj);
+            obj->endTask();
         }
         break;
     case kMissionCmd_End:
         if (id != kWScriptId_None) {
-            obj = ActiveList.findProcess1(id);
+            obj = (cWScriptProcess*)ActiveList.findProcess1(id);
         }
         if (obj != 0) {
-            cWScriptProcess_end(obj);
+            obj->end();
         }
         break;
     }
@@ -1253,16 +1238,6 @@ extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_BigChallengeBegin(void* p, unsigned int id);
 extern "C" void cSSXAudio_BigChallengeFailed(void* p, int a1);
 
-// A cWScriptMission virtual with no arguments, called through its vptr (mVtbl): slot 2 processComplete, 17
-// missionRestart, 19 missionFail, 20 missionUpdateWorld.
-static inline void missionCall_30A868(cWScriptMission* mission, int slot)
-{
-    sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)mission->mVtbl;
-    vt[slot].fn(vthis(mission, vt[slot]));
-}
-
-// PORT: the unit defines cProcessList_findMission later with its own class type
-extern "C" cWScriptMission* cProcessList_findMission_a(void* self, unsigned int id) __asm__("cProcessList_findMission");
 
 /**
  * Carries out a mission command from a world script, or answers a question about a mission.
@@ -1324,42 +1299,42 @@ int cWScriptMan::doMissionCmd(unsigned int id, unsigned int cmd, int ctx)
         break;
     case kMissionCmd_Restart:
         if (id != kWScriptId_None) {
-            obj = cProcessList_findMission_a((char*)&ActiveList, id);
+            obj = ActiveList.findMission(id);
             if (obj == 0) {
-                obj = cProcessList_findMission_a((char*)&IdleList, id);
+                obj = IdleList.findMission(id);
             }
         }
         if (obj != 0) {
-            missionCall_30A868(obj, 17); // missionRestart
+            obj->missionRestart();
             cSSXAudio_BigChallengeBegin(cAudioInterface_bxAudio(), id);
         }
         break;
     case kMissionCmd_Complete:
         if (id != kWScriptId_None) {
-            obj = cProcessList_findMission_a((char*)&ActiveList, id);
+            obj = ActiveList.findMission(id);
         }
         if (obj != 0) {
-            missionCall_30A868(obj, 2); // processComplete
+            obj->processComplete();
         }
         break;
     case kMissionCmd_Fail:
         if (id != kWScriptId_None) {
-            obj = cProcessList_findMission_a((char*)&ActiveList, id);
+            obj = ActiveList.findMission(id);
         }
         if (obj != 0) {
-            missionCall_30A868(obj, 19); // missionFail
+            obj->missionFail();
             cSSXAudio_BigChallengeFailed(cAudioInterface_bxAudio(), 0);
         }
         break;
     case kMissionCmd_UpdateWorld:
         if (id != kWScriptId_None) {
-            obj = cProcessList_findMission_a((char*)&ActiveList, id);
+            obj = ActiveList.findMission(id);
             if (obj == 0) {
-                obj = cProcessList_findMission_a((char*)&IdleList, id);
+                obj = IdleList.findMission(id);
             }
         }
         if (obj != 0) {
-            missionCall_30A868(obj, 20); // missionUpdateWorld
+            obj->missionUpdateWorld();
         }
         break;
     case kMissionCmd_IsLocked:
@@ -1573,14 +1548,13 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_getCurrentMission);
 /**
  * Returns the current world script process if it is a mission.
  *
- * @return the process at +0x2A4 when it exists and its virtual slot 3 returns non-zero, else 0
+ * @return CurrentProcess when it exists and its virtual isMission returns non-zero, else 0
  */
 void* cWScriptMan::getCurrentMission()
 {
     cWScriptProcess* obj = CurrentProcess;
     if (obj != 0) {
-        sVEntry<int(void*)>* vt = (sVEntry<int(void*)>*)obj->mVtbl;
-        if (vt[3].fn(vthis(obj, vt[3])) != 0) {
+        if (obj->isMission() != 0) {
             return CurrentProcess;
         }
     }
@@ -1656,50 +1630,30 @@ struct cWScriptListNode {
 INCLUDE_ASM("wscript/wscriptman", cProcessList_cProcessList__FPv);
 #ifdef SKIP_ASM
 /**
- * Constructs an empty world script process list: its head (+0x0) is 0.
- *
- * @return @p self
+ * Constructs an empty world script process list: its head is 0.
  */
-void* cProcessList_cProcessList(void* vself)
+cProcessList::cProcessList()
 {
-    cProcessList* self = (cProcessList*)vself;
-    ((cProcessList*)self)->List = 0;
-    return ((void*)self);
+    List = 0;
 }
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptman", cProcessList__cProcessList);
+INCLUDE_ASM("wscript/wscriptman", _$_12cProcessList);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
-class cProcessList__cProcessList_cNode {
-public:
-    char pad_0x00[0x18];
-    cProcessList__cProcessList_cNode* next;   // 0x18
-    char pad_0x1C[0x5C - 0x1C];
-    // vptr at 0x5C; slot N at vtable offset N*8
-    virtual ~cProcessList__cProcessList_cNode();
-};
-
 /**
  * Destroys a script process list and every process in it.
  *
- * Walks the list from the head (+0x0) by each process's next link (+0x18), deleting each through its virtual destructor
- * (vtable at +0x5C), then calls operator delete when bit 0 of @p flags is set.
- *
- * @param flags  g++ in-charge flags; bit 0 deletes the object
+ * Walks the list from the head by each process's Next link, deleting each through its virtual destructor (then the
+ * list itself is freed when the destructor is called to delete it).
  */
-extern "C" void cProcessList__cProcessList(cProcessList__cProcessList_cNode** self, int flags)
+cProcessList::~cProcessList()
 {
-    cProcessList__cProcessList_cNode* n = *self;
+    cWScriptProcess* n = List;
     while (n != 0) {
-        cProcessList__cProcessList_cNode* cur = n;
-        n = n->next;
+        cWScriptProcess* cur = n;
+        n = n->Next;
         delete cur;
-    }
-    if (flags & 1) {
-        operator_delete((int*)self);
     }
 }
 #endif
@@ -1707,70 +1661,46 @@ extern "C" void cProcessList__cProcessList(cProcessList__cProcessList_cNode** se
 //100%
 INCLUDE_ASM("wscript/wscriptman", cProcessList_unloadSection);
 #ifdef SKIP_ASM
-struct sVE_B0E8 {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
-
-struct sNode_B0E8 {
-    char pad0[0x18];
-    sNode_B0E8* next;   // 0x18
-    char pad1C[0x24 - 0x1C];
-    int key;            // 0x24
-    char pad28[0x5C - 0x28];
-    sVE_B0E8* vt;       // 0x5C
-};
-
-static inline void destroy_B0E8(sNode_B0E8* n)
-{
-    if (n != 0) {
-        n->vt[1].fn(vthis(n, n->vt[1]), 3);
-    }
-}
-
 /**
  * Destroys the processes with a given section key at the front of the list.
  *
- * First destroys the leading run of nodes with @p key, advancing @p head past each. Then destroys the run of
- * matching nodes right after the new head, stopping at the first node with another key. That second run is
- * destroyed without updating the head's next link.
+ * First deletes the leading run of processes of section @p sectionId, advancing the head (List) past each. Then
+ * deletes the run of matching processes right after the new head, stopping at the first one of another section. That
+ * second run is deleted without updating the head's Next link.
  *
- * @param head  pointer to the list head; updated as leading nodes are destroyed
- * @param key   section key of the processes to unload
+ * @param sectionId  the world section whose processes to unload
  */
-// Deletes the leading run of nodes with the given key, then the run after the new head.
-extern "C" void cProcessList_unloadSection(sNode_B0E8** head, int key)
+void cProcessList::unloadSection(unsigned int sectionId)
 {
-    if (*head == 0) {
+    if (List == 0) {
         return;
     }
-    sNode_B0E8* next = (*head)->next;
-    if ((*head)->key == key) {
+    cWScriptProcess* next = List->Next;
+    if (List->SectionId == sectionId) {
         for (;;) {
-            destroy_B0E8(*head);
-            *head = next;
-            sNode_B0E8* cur = next;
+            delete List;
+            List = next;
+            cWScriptProcess* cur = next;
             if (cur == 0) {
                 return;
             }
-            next = cur->next;
-            if (cur->key != key) {
+            next = cur->Next;
+            if (cur->SectionId != sectionId) {
                 break;
             }
         }
     }
-    if (*head == 0) {
+    if (List == 0) {
         return;
     }
-    sNode_B0E8* n = (*head)->next;
+    cWScriptProcess* n = List->Next;
     while (n != 0) {
-        sNode_B0E8* cur = n;
-        n = cur->next;
-        if (cur->key != key) {
+        cWScriptProcess* cur = n;
+        n = cur->Next;
+        if (cur->SectionId != sectionId) {
             break;
         }
-        destroy_B0E8(cur);
+        delete cur;
     }
 }
 #endif
@@ -1778,12 +1708,6 @@ extern "C" void cProcessList_unloadSection(sNode_B0E8** head, int key)
 //100%
 INCLUDE_ASM("wscript/wscriptman", cProcessList_deleteAll);
 #ifdef SKIP_ASM
-class cProcessList_deleteAll_cObj {
-public:
-    char pad_0x00[0x5C];
-    virtual ~cProcessList_deleteAll_cObj(); // vptr at 0x5C
-};
-
 extern "C" void* cProcessList_removeHead(cProcessList* self);
 
 /**
@@ -1794,8 +1718,8 @@ extern "C" void* cProcessList_removeHead(cProcessList* self);
  */
 void cProcessList::deleteAll()
 {
-    cProcessList_deleteAll_cObj* process;
-    while ((process = (cProcessList_deleteAll_cObj*)removeHead()) != 0) {
+    cWScriptProcess* process;
+    while ((process = (cWScriptProcess*)removeHead()) != 0) {
         delete process;
     }
 }
@@ -1975,32 +1899,23 @@ extern "C" void cProcessList_findProcess2(void *list, int name) {
 //100%
 INCLUDE_ASM("wscript/wscriptman", cProcessList_findMission);
 #ifdef SKIP_ASM
-class cProcessList_findMission_cObj {
-public:
-    char pad_0x00[0x5C];
-    // vptr at 0x5C
-    virtual void v01();
-    virtual void v02();
-    virtual int isMission(); // 0x18
-};
-
 extern "C" void* cProcessList_findProcess1(cProcessList*, int);
 
 /**
  * Returns the mission with ID @p id in a process list: the process found by cProcessList_findProcess1 when its virtual
- * slot 3 (the mission test) returns non-zero.
+ * isMission (slot 3) returns non-zero.
  *
  * @param id  the mission ID, or kWScriptId_None
  * @return the mission, or 0 (also for kWScriptId_None)
  */
-extern "C" cProcessList_findMission_cObj* cProcessList_findMission(cProcessList* self, unsigned int id)
+cWScriptMission* cProcessList::findMission(unsigned int id)
 {
-    cProcessList_findMission_cObj* result = 0;
+    cWScriptMission* result = 0;
     if (id != kWScriptId_None) {
-        cProcessList_findMission_cObj* process = (cProcessList_findMission_cObj*)self->findProcess1(id);
+        cWScriptProcess* process = (cWScriptProcess*)findProcess1(id);
         if (process != 0) {
             if (process->isMission()) {
-                result = process;
+                result = (cWScriptMission*)process;
             }
         }
     }
@@ -2019,7 +1934,7 @@ INCLUDE_ASM("wscript/wscriptman", cProcessList_findMission1);
  */
 void cProcessList::findMission1(int name)
 {
-    cProcessList_findMission(this, GetHashValue32__FPc(name));
+    findMission(GetHashValue32__FPc(name));
 }
 #endif
 
@@ -2313,7 +2228,6 @@ void cWScriptMan::quitLocalMission()
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_failActiveLocalMission);
 #ifdef SKIP_ASM
-extern "C" void cWScriptProcess_end(void* obj);
 extern "C" void tMissionMenuQueue_empty(tMissionMenuQueue* self);
 
 /**
@@ -2327,9 +2241,9 @@ void cWScriptMan::failActiveLocalMission()
 {
     unsigned int id = LocalMissionId;
     if (id != kWScriptId_None) {
-        cProcessList_findMission_cObj* obj = cProcessList_findMission((cProcessList*)((char*)&ActiveList), id);
+        cWScriptMission* obj = ActiveList.findMission(id);
         if (obj != 0) {
-            cWScriptProcess_end(obj);
+            obj->end();
         }
         LocalMissionCmd = kLocalMissionCmd_None;
         LocalMissionCmdId = kWScriptId_None;
@@ -2364,27 +2278,16 @@ bool cWScriptMan::isProcessActive(void* process)
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_isLocalMissionActive);
 #ifdef SKIP_ASM
-class cWScriptMan_isLocalMissionActive_cNode {
-public:
-    char pad_0x00[0x18];
-    cWScriptMan_isLocalMissionActive_cNode* next;   // 0x18
-    char pad_0x1C[0x5C - 0x1C];
-    // vptr at 0x5C; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual int isMission();
-};
-
 /**
  * Tells whether a local mission is running.
  *
- * @return true when some process in ActiveList is a mission (its virtual slot 3) whose Scope is kMissionScope_Local
+ * @return true when some process in ActiveList is a mission (its virtual isMission) whose Scope is kMissionScope_Local
  */
 bool cWScriptMan::isLocalMissionActive()
 {
     int n = 0;
-    cWScriptMan_isLocalMissionActive_cNode* node;
-    for (node = (cWScriptMan_isLocalMissionActive_cNode*)ActiveList.List; node != 0; node = node->next) {
+    cWScriptProcess* node;
+    for (node = ActiveList.List; node != 0; node = node->Next) {
         if (node->isMission() != 0 && ((cWScriptMission*)node)->Scope == kMissionScope_Local) {
             n++;
         }

@@ -9720,9 +9720,6 @@ extern "C" void* ShowMessageIconFunc(luno_cLunoVar* self, int n, luno_cLunoCArg*
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", cWScriptMission_cWScriptMission);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern char cWScriptMission_vtbl_7128[] __asm__("cWScriptMission_vtbl");
-extern "C" void* cWScriptProcess_cWScriptProcess(void* self, void* man, int a1, const tWScriptProcessData* def);
 extern "C" char* cWScriptMan_getScriptCode_7128(cWScriptMan*, int) __asm__("cWScriptMan_getScriptCode");
 /**
  * Constructs a mission script process: the script-process base, the mission's ID and key, and its four script
@@ -9732,34 +9729,26 @@ extern "C" char* cWScriptMan_getScriptCode_7128(cWScriptMan*, int) __asm__("cWSc
  * @param sectionId  the world section the script belongs to
  * @param data  the mission data (On Tour const tWScriptMissionData*)
  * @param key  the mission key
- * @return @p self
  */
-extern "C" void* cWScriptMission_cWScriptMission(cWScriptMission* self, void* man, int sectionId,
-                                                 const tWScriptMissionData* data, int key) {
-    cWScriptProcess_cWScriptProcess(self, man, sectionId, data);
-    self->mVtbl = (void**)cWScriptMission_vtbl_7128;
-    self->Scope = data->Scope;
-    self->SortKey = key;
+cWScriptMission::cWScriptMission(cWScriptMan* man, int sectionId, const tWScriptMissionData* data, int key)
+    : cWScriptProcess(man, sectionId, data)
+{
+    Scope = data->Scope;
+    SortKey = key;
     for (int i = 0; i < 4; i++)
-        self->MissionScriptCode[i] = cWScriptMan_getScriptCode_7128(self->Manager, data->MissionScriptId[i]);
-    return self;
+        MissionScriptCode[i] = cWScriptMan_getScriptCode_7128(Manager, data->MissionScriptId[i]);
 }
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1FBE38", cWScriptMission__cWScriptMission);
+INCLUDE_ASM("seg/seg_1FBE38", _$_15cWScriptMission);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern char cWScriptMission_vtbl_71C8[] __asm__("cWScriptMission_vtbl");
-extern "C" void cWScriptProcess__cWScriptProcess_71C8(void*) __asm__("cWScriptProcess__cWScriptProcess");
 /**
- * Destroys a mission script process: restores its vtable, then destroys the script-process base.
- *
- * There is no flags argument here; the base destructor gets it in the untouched second argument register.
+ * Destroys a mission script process: nothing of its own to release; the script-process base destructor runs next
+ * (it gets the destructor flags, so it frees the object when asked to).
  */
-extern "C" void cWScriptMission__cWScriptMission(cWScriptMission* self) {
-    self->mVtbl = (void**)cWScriptMission_vtbl_71C8;
-    cWScriptProcess__cWScriptProcess_71C8(self);
+cWScriptMission::~cWScriptMission()
+{
 }
 #endif
 
@@ -9768,7 +9757,6 @@ INCLUDE_ASM("seg/seg_1FBE38", cWScriptMission_processStart);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void cRider_flagEventMissionStart_71F0(void*) __asm__("cRider_flagEventMissionStart__FPv");
-extern "C" void cWScriptProcess_processStart_71F0(void*) __asm__("cWScriptProcess_processStart");
 /**
  * Starts a mission: shows HUD effect 0x1A for one second on the manager's rider (cRider_flagEventMissionStart), then
  * runs the base process start.
@@ -9776,7 +9764,7 @@ extern "C" void cWScriptProcess_processStart_71F0(void*) __asm__("cWScriptProces
 void cWScriptMission::processStart()
 {
     cRider_flagEventMissionStart_71F0(SSXApp->Game->AI->Riders[Manager->Being]);
-    cWScriptProcess_processStart_71F0(this);
+    cWScriptProcess::processStart();   // qualified: not a virtual call
 }
 #endif
 
@@ -9784,27 +9772,18 @@ void cWScriptMission::processStart()
 INCLUDE_ASM("seg/seg_1FBE38", cWScriptMission_processComplete);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-struct P_7240 {
-    int state;
-    char pad[0x58];
-    // vtable slots 1..18; the named ones [R] cWScriptMission_vtbl
-    virtual void v01(); virtual void v02(); virtual void v03(); virtual void v04(); virtual void v05();
-    virtual void processEnd(); virtual void v07(); virtual void v08(); virtual void v09(); virtual void v10();
-    virtual void v11(); virtual void v12(); virtual void v13(); virtual void v14(); virtual void v15();
-    virtual void v16(); virtual void v17(); virtual void missionPass();
-};
 int cWScriptMan_isProcessActive_7240(void*, void*) __asm__("cWScriptMan_isProcessActive__FPvT0");
 extern "C" void *cAudioInterface_bxAudio_7240(void) __asm__("cAudioInterface_bxAudio");
 extern "C" void cSSXAudio_BigChallengeComplete_7240(void*) __asm__("cSSXAudio_BigChallengeComplete");
 /**
- * Completes a mission that the script manager still lists: runs its virtual slots 6 and 18 (processEnd,
- * missionPass), then calls cSSXAudio_BigChallengeComplete on the sound system.
+ * Completes a mission that the script manager still lists: runs its virtuals processEnd and missionPass (slots 6 and
+ * 18), then calls cSSXAudio_BigChallengeComplete on the sound system.
  */
 void cWScriptMission::processComplete()
 {
-    if (cWScriptMan_isProcessActive_7240(Manager, ((P_7240*)this))) {
-        ((P_7240*)this)->processEnd();
-        ((P_7240*)this)->missionPass();
+    if (cWScriptMan_isProcessActive_7240(Manager, this)) {
+        processEnd();
+        missionPass();
         cSSXAudio_BigChallengeComplete_7240(cAudioInterface_bxAudio_7240());
     }
 }
@@ -9813,23 +9792,17 @@ void cWScriptMission::processComplete()
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", cWScriptMission_missionRestart);
 #ifdef SKIP_ASM
-struct P_72B0 {
-    int state;
-    char pad[0x58];
-    // vtable slots 1..6; the named ones [R] cWScriptMission_vtbl
-    virtual void v01(); virtual void v02(); virtual void v03(); virtual void processStart(); virtual void v05();
-    virtual void processEnd();
-};
 /**
  * Restarts a mission script: ends it if it is running, then starts it again.
  *
  * When the State is kTaskState_Update (running) it calls the process's virtual processEnd (vtable +0x30,
  * cWScriptProcess_processEnd), then processStart (vtable +0x20, cWScriptMission_processStart).
  */
-extern "C" void cWScriptMission_missionRestart(P_72B0* self) {
-    if (self->state == kTaskState_Update)
-        self->processEnd();
-    self->processStart();
+void cWScriptMission::missionRestart()
+{
+    if (State == kTaskState_Update)
+        processEnd();
+    processStart();
 }
 #endif
 
@@ -9914,24 +9887,14 @@ extern "C" int cBE_getBE_74C0(void) __asm__("cBE_getBE");
 int cBE_getInterface_Fv_74C0(int be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int cBEMissionInterface_isMissionAvailable_74C0(int, int) __asm__("cBEMissionInterface_isMissionAvailable");
 extern "C" void cBEMissionInterface_setIsAvailable_74C0(int, int, int) __asm__("cBEMissionInterface_setIsAvailable");
-extern "C" void cWScriptProcess_end_74C0(void*) __asm__("cWScriptProcess_end");
 extern "C" void cWScriptMan_runScriptCode(cWScriptMan*, void *, char* scriptCode);
-struct P_74C0 {
-    int state;
-    char pad[0x58];
-    // vtable slots 1..20; the named ones [R] cWScriptMission_vtbl
-    virtual void v01(); virtual void v02(); virtual void v03(); virtual void v04(); virtual void v05();
-    virtual void v06(); virtual void v07(); virtual void v08(); virtual void v09(); virtual void v10();
-    virtual void v11(); virtual void v12(); virtual void v13(); virtual void v14(); virtual void v15();
-    virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19(); virtual void missionUpdateWorld();
-};
 /**
  * Handles a failed mission: makes it available again, runs the fail script and ends the process.
  *
  * If the mission (ProcessId) is not available on BE interface 0xA, cBEMissionInterface_setIsAvailable sets it
  * available. The fail script (MissionScriptCode[2]) runs through cWScriptMan_runScriptCode if there is one; otherwise
  * the virtual at vtable +0xA0 (cWScriptMission_missionUpdateWorld, missionUpdateWorld) runs. A running process (State
- * kTaskState_Update) is then ended with cWScriptProcess_end.
+ * kTaskState_Update) is then ended with cWScriptProcess_end (end()).
  */
 void cWScriptMission::missionFail()
 {
@@ -9942,9 +9905,9 @@ void cWScriptMission::missionFail()
     if (failScript)
         cWScriptMan_runScriptCode(Manager, this, failScript);
     else
-        ((P_74C0*)this)->missionUpdateWorld();
+        missionUpdateWorld();
     if (State == kTaskState_Update)
-        cWScriptProcess_end_74C0(this);
+        end();
 }
 #endif
 

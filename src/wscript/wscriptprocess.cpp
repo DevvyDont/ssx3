@@ -23,7 +23,6 @@ struct cWScriptTask_initTask_sDef;
 extern "C" void cWScriptTask_initTask(cWScriptTask* self, cWScriptProcess* owner, cWScriptTask_initTask_sDef* def);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char cWScriptProcess_vtbl[];
 extern char str_WScriptTasks[];
 
 
@@ -31,7 +30,7 @@ extern char str_WScriptTasks[];
  * Constructs a world-script process for a world section from its process definition: resolves its scripts and
  * creates its tasks.
  *
- * Stores the vtable (+0x5C), manager (+0x10), section (+0x24) and the definition's id (+0x20), resolves the
+ * Stores the manager (+0x10), section (+0x24) and the definition's id (+0x20), resolves the
  * definition's 3 script IDs into +0x28 (start script at +0x28, completion script at +0x30) and 10 more into
  * +0x34 with cWScriptMan_getScriptCode(), then allocates its "WScriptTasks" (0x44 bytes each) at +0x14 and
  * initialises each from its 0x38-byte task record with cWScriptTask_initTask().
@@ -42,77 +41,49 @@ extern char str_WScriptTasks[];
  * @param man  the owning cWScriptMan (On Tour manager)
  * @param sectionId  the world section the process belongs to
  * @param def  the 0x40-byte process definition from the world (On Tour tWScriptProcessData)
- * @return @p self
  */
-extern "C" void* cWScriptProcess_cWScriptProcess(cWScriptProcess* self, cWScriptMan* man, int sectionId, tWScriptProcessData* def)
+cWScriptProcess::cWScriptProcess(cWScriptMan* man, int sectionId, const tWScriptProcessData* def)
 {
-    self->mVtbl = (void**)cWScriptProcess_vtbl;
-    MEM_fill(self->ProcessScriptCode, 0, 0xC);
-    self->SectionId = (unsigned int)sectionId;
-    self->Manager = man;
-    self->ProcessId = (unsigned int)((int)def->ProcessId);
-    self->Local = 0;
+    MEM_fill(ProcessScriptCode, 0, 0xC);
+    SectionId = (unsigned int)sectionId;
+    Manager = man;
+    ProcessId = (unsigned int)((int)def->ProcessId);
+    Local = 0;
     for (int i = 0; i < 3; i++)
-        self->ProcessScriptCode[i] = (char*)cWScriptMan_getScriptCode_2(self->Manager, def->ProcessScriptId[i]);
+        ProcessScriptCode[i] = (char*)cWScriptMan_getScriptCode_2(Manager, def->ProcessScriptId[i]);
     for (int j = 0; j < 10; j++)
-        self->EventScriptCode[j] = (char*)cWScriptMan_getScriptCode_2(self->Manager, def->EventScriptId[j]);
+        EventScriptCode[j] = (char*)cWScriptMan_getScriptCode_2(Manager, def->EventScriptId[j]);
     int n = def->NumTasks;
-    self->NumTasks = n;
-    cWScriptTask** tasks = &self->Tasks;
+    NumTasks = n;
+    cWScriptTask** tasks = &Tasks;
     *tasks = new (str_WScriptTasks, 0x20000000, 0) cWScriptTask[n];
-    char* ed = ((char*)def->unk_008);
-    for (int k = 0; k < self->NumTasks; k++, ed += 0x38)
-        cWScriptTask_initTask(&self->Tasks[k], self, (cWScriptTask_initTask_sDef*)ed);
-    self->State = 0;
-    self->RunningTask = self->NumTasks;
-    self->Next = 0;
-    return ((void*)self);
+    const char* ed = ((const char*)def->unk_008);
+    for (int k = 0; k < NumTasks; k++, ed += 0x38)
+        cWScriptTask_initTask(&Tasks[k], this, (cWScriptTask_initTask_sDef*)ed);
+    State = 0;
+    RunningTask = NumTasks;
+    Next = 0;
 }
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess__cWScriptProcess);
+INCLUDE_ASM("wscript/wscriptprocess", _$_15cWScriptProcess);
 #ifdef SKIP_ASM
-class cWScriptProcess__cWScriptProcess_cElem {
-public:
-    char pad00[0x40];
-    // vptr at 0x40
-    virtual void v01(int flags);
-};
-
-void cMemMan_free(void* p);
-void operator_delete(int* p);
 extern "C" void luno_cLunoTable__cLunoTable(void* obj, int flags);
-extern char cWScriptProcess_vtbl[];
 
 /**
- * Destroys a world-script process with its tasks and local Luno table, then frees it when asked to.
+ * Destroys a world-script process with its tasks and local Luno table (then frees it when the destructor is called
+ * to delete it).
  *
- * Restores the vtable (+0x5C), runs each task's virtual destructor (vptr at task +0x40, flags 0) from last to
- * first, frees the task array through its array cookie (count at -0x10) and destroys the luno table at +0x1C
- * with flags 3.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * delete[] Tasks runs each task's virtual destructor from last to first (the count is the array cookie 0x10 bytes
+ * before the array) and frees the block with cMemMan_free; the local luno table is destroyed and freed (flags 3).
  */
-// PORT: array cookie arithmetic through int (pointer in int).
-extern "C" void cWScriptProcess__cWScriptProcess(cWScriptProcess* self, int flags)
+cWScriptProcess::~cWScriptProcess()
 {
-    self->mVtbl = (void**)cWScriptProcess_vtbl;
-    char* arr = (char*)self->Tasks;
-    if (arr != 0) {
-        char* task = (char*)(*(int*)(arr - 0x10) * 0x44 + (int)arr);
-        while ((char*)self->Tasks != task) {
-            task -= 0x44;
-            ((cWScriptProcess__cWScriptProcess_cElem*)task)->v01(0);
-        }
-        cMemMan_free((char*)self->Tasks - 0x10);
-    }
-    void* obj = self->Local;
+    delete[] Tasks;
+    void* obj = Local;
     if (obj != 0) {
         luno_cLunoTable__cLunoTable(obj, 3);
-    }
-    if (flags & 1) {
-        operator_delete((int*)self);
     }
 }
 #endif
@@ -120,54 +91,29 @@ extern "C" void cWScriptProcess__cWScriptProcess(cWScriptProcess* self, int flag
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_update);
 #ifdef SKIP_ASM
-class cWScriptProcess_update_cElem {
-public:
-    char pad00[0x40];
-    // vptr at 0x40
-    virtual void v01();
-    virtual void update();
-};
-
-class cWScriptProcess_update_cProc {
-public:
-    int state;
-    int count;
-    int cur;
-    char pad0C[0x8];
-    cWScriptProcess_update_cElem* elems;
-    char pad18[0x44];
-    // vptr at 0x5C
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void processUpdate();
-};
-
 /**
  * Updates a running script process for one frame: its current task first, then the process itself.
  *
- * State (+0x0) kTaskState_Start becomes kTaskState_Update and falls through; in kTaskState_Update the current task
- * (index +0x8, when below the task count +0x4) gets its virtual update (slot 2, cWScriptTask_update), and if the state
- * is still kTaskState_Update afterwards the
- * process's virtual slot 5 (cWScriptProcess_processUpdate) runs. Other states do nothing. cWScriptMan_update calls it
- * for every active process.
+ * State kTaskState_Start becomes kTaskState_Update and falls through; in kTaskState_Update the running task (when
+ * RunningTask is below NumTasks) gets its virtual update (cWScriptTask_update), and if the state is still
+ * kTaskState_Update afterwards the process's virtual processUpdate runs. Other states do nothing. cWScriptMan_update
+ * calls it for every active process.
  */
-extern "C" void cWScriptProcess_update(cWScriptProcess_update_cProc* self)
+void cWScriptProcess::update()
 {
-    switch (self->state) {
+    switch (State) {
     case kTaskState_Init:
         break;
     case kTaskState_Start:
-        self->state = kTaskState_Update;
+        State = kTaskState_Update;
     case kTaskState_Update: {
-        int st = self->state;
+        int st = State;
         if (st == kTaskState_Update) {
-            if (self->cur < self->count) {
-                self->elems[self->cur].update();
+            if (RunningTask < NumTasks) {
+                Tasks[RunningTask].update();
             }
-            if (self->state == st) {
-                self->processUpdate();
+            if (State == st) {
+                processUpdate();
             }
         }
         break;
@@ -180,66 +126,52 @@ extern "C" void cWScriptProcess_update(cWScriptProcess_update_cProc* self)
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_dispatchProcessEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-struct sVE_003078C0 {
-    short delta;
-    short index;
-    void (*fn)(void*);
-};
-
-static inline void VCall_003078C0(char* self, int slot)
-{
-    sVE_003078C0* vt = *(sVE_003078C0**)(self + 0x5C);
-    vt[slot].fn(vthis(self, vt[slot]));
-}
-
 /**
  * Dispatches a process event to the matching virtual handler of the process.
  *
- * The event's first halfword (an eWScriptEventType) picks the handler: kWSEvent_Collide .. kWSEvent_Event3 call vtable
- * slots 7-16 (cWScriptProcess_eventOnCollide, OnJump, OnLand, OnTrick, OnWipeout, OnReset, OnCollect, OnEvent1,
- * OnEvent2, OnEvent3). For a trick (kWSEvent_Trick) the manager's (+0x10)
+ * The event's first halfword (an eWScriptEventType) picks the handler: kWSEvent_Collide .. kWSEvent_Event3 call the
+ * virtuals eventOnCollide, OnJump, OnLand, OnTrick, OnWipeout, OnReset, OnCollect, OnEvent1, OnEvent2, OnEvent3
+ * (vtable slots 7-16). For a trick (kWSEvent_Trick) the manager's (+0x10)
  * TrickDef (+0x29C) points at the event's data (+0x4) during the call and is cleared after. Other ids are ignored.
  * cWScriptMan_update calls it for events flagged 0x20000.
  *
- * @param vself  the process
  * @param vmsg  the event (id halfword at +0x0, data from +0x4)
  */
-// Dispatches a script event to the matching virtual handler (slots 7-16).
 void cWScriptProcess::dispatchProcessEvent(tWScriptEvent* vmsg)
 {
     unsigned short* msg = (unsigned short*)vmsg;
     switch (*msg) {
     case kWSEvent_Collide:
-        VCall_003078C0(((char*)this), 7);
+        eventOnCollide();
         break;
     case kWSEvent_Jump:
-        VCall_003078C0(((char*)this), 8);
+        eventOnJump();
         break;
     case kWSEvent_Land:
-        VCall_003078C0(((char*)this), 9);
+        eventOnLand();
         break;
     case kWSEvent_Trick:
         Manager->TrickDef = (tTrickNameDef*)(msg + 2);
-        VCall_003078C0(((char*)this), 10);
+        eventOnTrick();
         Manager->TrickDef = 0;
         break;
     case kWSEvent_Wipeout:
-        VCall_003078C0(((char*)this), 11);
+        eventOnWipeout();
         break;
     case kWSEvent_Reset:
-        VCall_003078C0(((char*)this), 12);
+        eventOnReset();
         break;
     case kWSEvent_Collect:
-        VCall_003078C0(((char*)this), 13);
+        eventOnCollect();
         break;
     case kWSEvent_Event1:
-        VCall_003078C0(((char*)this), 14);
+        eventOnEvent1();
         break;
     case kWSEvent_Event2:
-        VCall_003078C0(((char*)this), 15);
+        eventOnEvent2();
         break;
     case kWSEvent_Event3:
-        VCall_003078C0(((char*)this), 16);
+        eventOnEvent3();
         break;
     }
 }
@@ -602,15 +534,14 @@ bool cWScriptMan_isProcessActive(void* man, void* proc);
  * Completes a world-script process if its manager still has it on the running list.
  *
  * cWScriptMan_isProcessActive() looks for a process with the same id (+0x20) on the running list; when there is one,
- * this calls its own virtual slot 6, which for cWScriptProcess (cWScriptProcess_processEnd) sets the state to 3, runs
+ * this calls its virtual processEnd, which for cWScriptProcess (cWScriptProcess_processEnd) sets the state to 3, runs
  * the script at +0x30 and calls cWScriptProcess_end(). The task stepper cWScriptProcess_endTask calls it after the last
  * task.
  */
 void cWScriptProcess::processComplete()
 {
     if (cWScriptMan_isProcessActive(Manager, this) != 0) {
-        sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)mVtbl;
-        vt[6].fn(vthis(this, vt[6]));
+        processEnd();
     }
 }
 #endif
@@ -618,51 +549,26 @@ void cWScriptProcess::processComplete()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_endTask);
 #ifdef SKIP_ASM
-class cWScriptProcess_endTask_cElem {
-public:
-    char pad00[0x40];
-    // vptr at 0x40
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void taskStart();
-    virtual void v05();
-    virtual void taskEnd();
-};
-
-class cWScriptProcess_endTask_cProc {
-public:
-    int state;
-    int count;
-    int cur;
-    char pad0C[0x8];
-    cWScriptProcess_endTask_cElem* elems;
-    char pad18[0x44];
-    // vptr at 0x5C
-    virtual void v01();
-    virtual void processComplete();
-};
-
 /**
  * Ends the process's current task and moves on to the next.
  *
- * Does nothing once the process has ended (kTaskState_End). Otherwise calls virtual slot 6 of the current task (index
- * +0x8 into the 0x44-byte tasks at +0x14); if another task follows (count at +0x4) it becomes current and gets its
- * virtual slot 4, else the process's own virtual slot 2 runs.
+ * Does nothing once the process has ended (kTaskState_End). Otherwise ends the running task (its virtual taskEnd);
+ * if another task follows it becomes the running task and gets its virtual taskStart, else the process's own virtual
+ * processComplete runs.
  */
-extern "C" void cWScriptProcess_endTask(cWScriptProcess_endTask_cProc* self)
+void cWScriptProcess::endTask()
 {
-    if (self->state == kTaskState_End) {
+    if (State == kTaskState_End) {
         return;
     }
-    self->elems[self->cur].taskEnd();
-    int next = self->cur + 1;
-    if (next < self->count) {
-        self->cur = next;
-        cWScriptProcess_endTask_cElem* nextTask = &self->elems[next];
+    Tasks[RunningTask].taskEnd();
+    int next = RunningTask + 1;
+    if (next < NumTasks) {
+        RunningTask = next;
+        cWScriptTask* nextTask = &Tasks[next];
         nextTask->taskStart();
     } else {
-        self->processComplete();
+        processComplete();
     }
 }
 #endif
@@ -1282,89 +1188,43 @@ void cWScriptTask::readFromReplayFrame(cBxReplayFrame* obj)
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_cWScriptMan);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void __17tMissionMenuQueue(void* p);
-void cProcessList_cProcessList(void* p);
-extern "C" void cCollectPool_init(void* p);
 extern "C" void MEM_fill(void* dst, int value, int size);
-extern "C" void cWScriptMan_init(cWScriptMan* self);
-extern char cWScriptMan_vtbl[];
 // cWScriptMan_TheWScriptMan is declared `int` later in the unit; it holds the current process.
 extern void* cWScriptMan_cWScriptMan_current __asm__("cWScriptMan_TheWScriptMan");
 
 /**
  * Constructs the world script manager.
  *
- * Sets +0x2C to -1, constructs the mission menu queue at +0x1C4, sets the vtable cWScriptMan_vtbl at +0x494, constructs
- * the idle (+0x2B4), active (+0x2B8) and pending (+0x2BC) process lists and the collect pool at +0x2C0, stores this in
- * cWScriptMan_TheWScriptMan, takes cWorld_m_pTheWorld as its world (+0x28C), zeroes the 50 section table pointers at
- * +0x3CC and runs cWScriptMan_init.
- *
- * @return this
+ * The cWScriptManState base sets MissionHeightInstId to -1 and constructs the mission menu queue; then the members:
+ * the idle, active and pending process lists (IdleList, ActiveList, AddList) and the collect pool. The body stores
+ * this in cWScriptMan_TheWScriptMan, takes cWorld_m_pTheWorld as its world, zeroes the 50 section table pointers
+ * (GlobalTables) and runs cWScriptMan_init.
  */
-extern "C" void* cWScriptMan_cWScriptMan(cWScriptMan* self)
+cWScriptMan::cWScriptMan()
 {
-    self->MissionHeightInstId = 0xFFFFFFFF;
-    __17tMissionMenuQueue(&self->MissionMenuQueue);
-    self->mVtbl = cWScriptMan_vtbl;
-    cProcessList_cProcessList((char*)&self->IdleList);
-    cProcessList_cProcessList((char*)&self->ActiveList);
-    cProcessList_cProcessList((char*)&self->AddList);
-    cCollectPool* collectPool = self->CollectPools;
-    int i;
-    for (i = 0; i != -1; i--) {
-        cCollectPool* next = collectPool + 1;
-        unsigned int* poolSlot = collectPool->InstIds;
-        int j;
-        for (j = 63; j != -1; j--) {
-            *poolSlot++ = 0xFFFFFFFF;
-        }
-        cCollectPool_init(collectPool);
-        collectPool = next;
-    }
-    cWScriptMan_cWScriptMan_current = ((void*)self);
-    self->World = (cWorld*)cWorld_m_pTheWorld;
-    MEM_fill((char*)self->GlobalTables, 0, 200);
-    self->init();
-    return ((void*)self);
+    cWScriptMan_cWScriptMan_current = ((void*)this);
+    World = (cWorld*)cWorld_m_pTheWorld;
+    MEM_fill((char*)GlobalTables, 0, 200);
+    init();
 }
 #endif
 
 //100%
-INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan__cWScriptMan);
+INCLUDE_ASM("wscript/wscriptprocess", _$_11cWScriptMan);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_purgeGlobalTables(cWScriptMan* self);
-extern "C" void cProcessList__cProcessList(void* self, int flags);
-void operator_delete(int* p);
-extern char cWScriptMan_vtbl[];
 extern int cWScriptMan_TheWScriptMan;
 
 /**
  * Destroys the world script manager.
  *
- * Restores the vtable cWScriptMan_vtbl, runs cWScriptMan_purgeGlobalTables, clears cWScriptMan_TheWScriptMan, destroys
- * the pending, active and idle process lists (cProcessList__cProcessList, flag 2) and calls operator delete when bit 0
- * of @p flags is set.
- *
- * @param flags  g++ in-charge flags; bit 0 deletes the object
+ * Runs cWScriptMan_purgeGlobalTables and clears cWScriptMan_TheWScriptMan; then the members are destroyed (the
+ * collect pool, then the pending, active and idle process lists, each of which deletes its processes) and the
+ * object is freed when the destructor is called to delete it.
  */
-extern "C" void cWScriptMan__cWScriptMan(cWScriptMan* self, int flags)
+cWScriptMan::~cWScriptMan()
 {
-    self->mVtbl = cWScriptMan_vtbl;
-    self->purgeGlobalTables();
+    purgeGlobalTables();
     cWScriptMan_TheWScriptMan = 0;
-    if (self->CollectPools != 0) {
-        cCollectPool* collectPool = self->CollectPools + 1;
-        while (self->CollectPools != collectPool) {
-            collectPool--;
-        }
-    }
-    cProcessList__cProcessList((char*)&self->AddList, 2);
-    cProcessList__cProcessList((char*)&self->ActiveList, 2);
-    cProcessList__cProcessList((char*)&self->IdleList, 2);
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
 }
 #endif
 
@@ -1704,7 +1564,6 @@ void cWScriptMan::purgeMissions()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_purgeSection);
 #ifdef SKIP_ASM
-extern "C" void cProcessList_unloadSection(void* list, int section);
 extern "C" void luno_cLunoTable__cLunoTable(void* obj, int flags);
 
 /**
@@ -1717,9 +1576,9 @@ extern "C" void luno_cLunoTable__cLunoTable(void* obj, int flags);
  */
 void cWScriptMan::purgeSection(int section)
 {
-    cProcessList_unloadSection((char*)&IdleList, section);
-    cProcessList_unloadSection((char*)&ActiveList, section);
-    cProcessList_unloadSection((char*)&AddList, section);
+    IdleList.unloadSection(section);
+    ActiveList.unloadSection(section);
+    AddList.unloadSection(section);
     int off = section << 2;
     char* base = (char*)GlobalTables;
     void** slot = (void**)(base + off);
@@ -1866,9 +1725,7 @@ void cWScriptMan::processLocalMissionCmd()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_update);
 #ifdef SKIP_ASM
-class cWScriptProcess_update_cProc;
 struct cWScriptProcList;
-extern "C" void cWScriptProcess_update(cWScriptProcess_update_cProc* self);
 extern "C" void cWScriptProcess_dispatchProcessEvent(cWScriptProcess* proc, tWScriptEvent* cmd);
 extern "C" void cWScriptProcess_dispatchTaskEvent(cWScriptProcess* self, int a1);
 extern "C" void cWScriptMan_processLocalMissionCmd(cWScriptMan* self);
@@ -1953,7 +1810,7 @@ void cWScriptMan::update()
         cWScriptProcess* proc = (cWScriptProcess*)next;
         next = (char*)proc->Next;
         CurrentProcess = (cWScriptProcess*)proc;
-        cWScriptProcess_update((cWScriptProcess_update_cProc*)proc);
+        proc->update();
     }
     CurrentProcess = 0;
 }
