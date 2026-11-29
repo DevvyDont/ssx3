@@ -8,7 +8,7 @@ INCLUDE_ASM("dirtysock/tags2", lobbyman_compareUserNames);
 
 INCLUDE_ASM("dirtysock/tags2", __8LobbyMan);
 
-INCLUDE_ASM("dirtysock/tags2", LobbyMan__LobbyMan);
+INCLUDE_ASM("dirtysock/tags2", _$_8LobbyMan);
 
 INCLUDE_ASM("dirtysock/tags2", LobbyMan_onincomingmsg);
 

@@ -272,80 +272,27 @@ LobbyMan::LobbyMan()
 #endif
 
 //100%
-INCLUDE_ASM("dirtysock/tagsunk", LobbyMan__LobbyMan);
+INCLUDE_ASM("dirtysock/tagsunk", _$_8LobbyMan);
 #ifdef SKIP_ASM
-extern "C" void cBXString__cBXString(void* self, int flags) __asm__("_$_9cBXString");
-extern "C" void tLobbyEventList_clear(void* self);
 extern "C" void LobbyMan_disconnect(LobbyMan* self);
 void operator_delete(int*);
 
-// The four match strings mGameName..mOppoName, destroyed from one base address (retail's shape: an inlined destructor
-// of the four).
-static inline void destroyMatchStrings(cBXString* gameName)
+// The inlined std::list destructor: clears the events, then frees the head node.
+inline tLobbyEventList::~tLobbyEventList()
 {
-    gameName[3].~cBXString();
-    gameName[2].~cBXString();
-    gameName[1].~cBXString();
-    gameName[0].~cBXString();
-}
-
-// tLobbyAccount's implicit destructor: the mNameOptions array (g++'s element loop, flags 0), then the strings.
-static inline void destroyAccount(tLobbyAccount* account)
-{
-    if (&account->mNameOptions[0] != 0) {
-        cBXString* option = &account->mNameOptions[4];
-        while (&account->mNameOptions[0] != option) {
-            option--;
-            cBXString__cBXString(option, 0);
-        }
-    }
-    account->mParentMail.~cBXString();
-    account->mMail.~cBXString();
-    account->mConfirmPassword.~cBXString();
-    account->mPassword.~cBXString();
-    account->mName.~cBXString();
-}
-
-static inline void dtorList_9628(char* lst)
-{
-    tLobbyEventList_clear(lst);
-    operator_delete(*(int**)(lst + 4));
+    clear();
+    operator_delete((int*)mpHead);
 }
 
 /**
- * Destroys the lobby manager: disconnects, releases its strings and event list, and frees it when asked to.
- *
- * Calls LobbyMan_disconnect() (disconnect), then runs the cBXString destructors for mAccount and mNewAccount (5 strings each
- * plus the mNameOptions array), destroys mEventList (tLobbyEventList_clear, then frees the head node), and destroys
- * mServerName, mAuth, mOpponent, mGameName..mOppoName, mRoomName, mPersona, mPersonas[4], mPassword and mUserName.
- * LobbyMan_destroyInstance() calls it with flags 3.
- *
- * @param self_  the lobby manager
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ * Destroys the lobby manager: disconnects (LobbyMan_disconnect), then the members are destroyed in reverse order:
+ * mAccount and mNewAccount (tLobbyAccount's implicit destructor: the mNameOptions array, then its 5 strings), mEventList
+ * (tLobbyEventList_clear, then the head node is freed), mServerName, mAuth, mOpponent, mMatch's four strings,
+ * mRoomName, mPersona, the mPersonas array, mPassword and mUserName. LobbyMan_destroyInstance() deletes it.
  */
-extern "C" void LobbyMan__LobbyMan(LobbyMan* self_, int flags)
+LobbyMan::~LobbyMan()
 {
-    self_->disconnect();
-    destroyAccount(&self_->mAccount);
-    destroyAccount(&self_->mNewAccount);
-    dtorList_9628((char*)&self_->mEventList);
-    self_->mServerName.~cBXString();
-    self_->mAuth.~cBXString();
-    self_->mOpponent.~cBXString();
-    destroyMatchStrings(&self_->mGameName);
-    self_->mRoomName.~cBXString();
-    self_->mPersona.~cBXString();
-    if (&self_->mPersonas[0] != 0) {
-        cBXString* persona = &self_->mPersonas[4];
-        while (&self_->mPersonas[0] != persona) {
-            persona--;
-            cBXString__cBXString(persona, 0);
-        }
-    }
-    self_->mPassword.~cBXString();
-    self_->mUserName.~cBXString();
-    if (flags & 1)
-        operator_delete((int*)self_);
+    disconnect();
 }
 #endif
 
@@ -850,9 +797,9 @@ void LobbyMan::onplaymsg(LobbyApiMsgT* msg)
             hostName, cDirtysock_tag_TagFieldGetAddr(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_FROM), 0));
     mOppoAddr = this->getConfigValue(
             oppoName, cDirtysock_tag_TagFieldGetAddr(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_ADDR), 0));
-    cBXString_operatorE1(&mGameName, name);
-    cBXString_operatorE1(&mHostName, hostName);
-    cBXString_operatorE1(&mOppoName, oppoName);
+    cBXString_operatorE1(&mMatch.mGameName, name);
+    cBXString_operatorE1(&mMatch.mHostName, hostName);
+    cBXString_operatorE1(&mMatch.mOppoName, oppoName);
     cBXString_operatorE1(&mAuth, auth);
     int same = strcmp(selfName, hostName) == 0;
     mIsHost = same;
@@ -1578,22 +1525,19 @@ extern "C" void LobbyMan_createInstance(void)
 INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_destroyInstance);
 #ifdef SKIP_ASM
 extern "C" void LobbyMan_disconnect(LobbyMan* self);
-extern "C" void LobbyMan__LobbyMan(LobbyMan* self, int flags);
 extern "C" void cGameComm_destroy(void);
 
 /**
  * Destroys the lobby manager singleton and the in-race comm object.
  *
- * When LobbyMan_mLobbyMan exists it disconnects it (LobbyMan_disconnect), runs the destructor LobbyMan__LobbyMan() with flags
- * 3 (free) and clears the pointer; then destroys cGameComm_mGameComm with cGameComm_destroy() if there is one.
+ * When LobbyMan_mLobbyMan exists it disconnects it (LobbyMan_disconnect), deletes it (the destructor disconnects
+ * again) and clears the pointer; then destroys cGameComm_mGameComm with cGameComm_destroy() if there is one.
  */
 extern "C" void LobbyMan_destroyInstance(void)
 {
     if (LobbyMan_mLobbyMan != 0) {
         LobbyMan_mLobbyMan->disconnect();
-        if (LobbyMan_mLobbyMan != 0) {
-            LobbyMan__LobbyMan(LobbyMan_mLobbyMan, 3);
-        }
+        delete LobbyMan_mLobbyMan;
         LobbyMan_mLobbyMan = 0;
     }
     if (cGameComm_mGameComm != 0) {
@@ -8703,7 +8647,7 @@ extern "C" void cGameConnMan_update(int* self)
             }
             cBE_getInterface_Fv(SSXApp->BE, 7);
             cSetupMan_createInstance(self[1], self[2], cBENetworkInterface_networkOpt.bIsRankedGame);
-            cSetupMan_sendRank_2(cSetupMan_mSetupMan, ((int)LobbyMan_mLobbyMan->mChallengeMessage.Str));
+            cSetupMan_sendRank_2(cSetupMan_mSetupMan, ((int)LobbyMan_mLobbyMan->mMatch.mChallengeMessage.Str));
             self[0] = 2;
             return;
         }

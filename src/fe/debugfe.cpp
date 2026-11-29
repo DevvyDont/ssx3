@@ -1632,7 +1632,7 @@ void cDebugLobbyScreen::draw()
         (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.9f, 0.6f);
         float y = 200.0f;
         cFont_text(font, 110.0f, y, str_Game);
-        cFont_righttext(font, LobbyMan_mLobbyMan->mGameName.Str, 530.0f, y);
+        cFont_righttext(font, LobbyMan_mLobbyMan->mMatch.mGameName.Str, 530.0f, y);
         y += 20.0f;
         cFont_text(font, 110.0f, y, str_Opponent);
         cFont_righttext(font, LobbyMan_mLobbyMan->mOpponent.Str, 530.0f, y);

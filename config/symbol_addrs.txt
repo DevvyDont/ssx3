@@ -4932,7 +4932,7 @@ _dtoa_r = 0x00422780; //type:func
 
 // fn_online1: names by evidence (docs/function_names.tsv)
 __8LobbyMan = 0x002594D0; //type:func
-LobbyMan__LobbyMan = 0x00259628; //type:func
+_$_8LobbyMan = 0x00259628; //type:func
 LobbyMan_onincomingmsg__FPv = 0x002598A8; //type:func
 LobbyMan_onconnectionmsg = 0x002598C8; //type:func
 LobbyMan_onuserlistupdate = 0x002599B0; //type:func

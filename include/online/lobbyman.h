@@ -10,11 +10,12 @@
 //
 // Size 0x300: [R] LobbyMan_createInstance creates the singleton with cMemMan_alloc(0x300, "LobbyMan", 0x20000000) +
 // the constructor LobbyMan::LobbyMan (which stores every field up to the second tLobbyAccount, 0x2B0 + 0x50 = 0x300);
-// LobbyMan_destroyInstance destroys it (destructor LobbyMan__LobbyMan). Instance: D_004A3028 (EA: LobbyMan::mLobbyMan, preview
-// assert "!mLobbyMan" in the create function).
+// LobbyMan_destroyInstance destroys it (destructor LobbyMan::~LobbyMan). Instance: D_004A3028 (EA: LobbyMan::mLobbyMan,
+// preview assert "!mLobbyMan" in the create function).
 //
 // A FLAT layout, like main/game.h: every field at its retail offset. Evidence tags:
-//   [R] retail's constructor LobbyMan::LobbyMan / destructor LobbyMan__LobbyMan / LobbyMan_resetNewAccount (account-form reset);
+//   [R] retail's constructor LobbyMan::LobbyMan / destructor LobbyMan::~LobbyMan / LobbyMan_resetNewAccount
+//       (account-form reset);
 //   [P] the July 2003 preview's asserts in lobbyman.cpp, read at the preview offset: "state == ..." (preview 0x4),
 //       "authenticated" (lw 0x8), "loggedin" (lw 0xC), "!disconnected" (lw 0x10), "idx >= 0 && idx < numpersonas"
 //       / "numpersonas < max_personas" (lw 0x40), "idx < getnumrooms()" (lw 0x30). From 0x14 on retail inserted
@@ -147,8 +148,10 @@ struct tLobbyEventList {
     void* mpHead;                   // 0x4 [R] the head node ("StlBlock", 0xC bytes); [U] new events are linked in
                                     //     before it (push_back)
 
-    // [R] the inlined std::list constructor (defined in dirtysock/tagsunk, LobbyMan's constructor inlines it).
+    // [R] the inlined std::list constructor / destructor (defined in dirtysock/tagsunk, where LobbyMan's constructor
+    // and destructor inline them).
     tLobbyEventList();
+    ~tLobbyEventList();
     // Methods bound to their retail symbols by asm labels.
     void clear() __asm__("tLobbyEventList_clear");
 };
@@ -157,6 +160,20 @@ CHECK_SIZE(tLobbyEventList, 0x8);
 struct LobbyApiMsgT;
 
 struct LobbyMan;
+
+// LobbyMan::mMatch. [R] sub-object (retail destroys the four strings from one base), name ours (no evidence).
+struct sMatchStrings {
+    cBXString mGameName;            // 0x0 [U] onplaymsg: "NAME" of the game session
+    cBXString mChallengeMessage;    // 0x4 [U] cFEStateChallengeReceivedPopup_onCreateScreen copies the received
+                                    //     challenge's chat message (cChallenger::mMessage) into it; cGameConnMan_update
+                                    //     hands the word to the setup manager (name ours)
+    cBXString mHostName;            // 0x8 [U] onplaymsg: "HOST"
+    cBXString mOppoName;            // 0xC [U] onplaymsg: "OPPO"
+};
+CHECK_OFFSET(sMatchStrings, mGameName, 0x0);
+CHECK_OFFSET(sMatchStrings, mChallengeMessage, 0x4);
+CHECK_OFFSET(sMatchStrings, mHostName, 0x8);
+CHECK_OFFSET(sMatchStrings, mOppoName, 0xC);
 
 struct LobbyMan {
     // A room-list index for no room (name ours): [U] LobbyMan_peekRoom ('peek') and LobbyMan_joinRoomAt (join) use an empty
@@ -207,12 +224,7 @@ struct LobbyMan {
                                     //       login, find player); 8 readers outside the unit
     cBXString mRoomName;            // 0x084 [U] onroomselected ("move" reply) stores "NAME", resets on error;
                                     //       LobbyMan_getRoomName returns it when connected and non-empty
-    cBXString mGameName;            // 0x088 [U] onplaymsg: "NAME" of the game session
-    cBXString mChallengeMessage;    // 0x08C [U] cFEStateChallengeReceivedPopup_onCreateScreen copies the received
-                                    //       challenge's chat message (cChallenger::mMessage) into it; cGameConnMan_update
-                                    //       hands the word to the setup manager (name ours)
-    cBXString mHostName;            // 0x090 [U] onplaymsg: "HOST"
-    cBXString mOppoName;            // 0x094 [U] onplaymsg: "OPPO"
+    sMatchStrings mMatch;           // 0x088 the game's name, challenge message, host and opponent (see above)
     cBXString mOpponent;            // 0x098 [U] onplaymsg: the one of HOST/OPPO that is not "SELF"; challenge
                                     //       (LobbyMan_challengePlayer) stores the challenged name; onchatmsg compares; 15 readers
     cBXString mAuth;                // 0x09C [U] onplaymsg: "AUTH"
@@ -391,6 +403,7 @@ struct LobbyMan {
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     LobbyMan();
+    ~LobbyMan();
 };
 
 CHECK_OFFSET(LobbyMan, mState, 0x000);
@@ -416,10 +429,7 @@ CHECK_OFFSET(LobbyMan, mNumPersonas, 0x06C);
 CHECK_OFFSET(LobbyMan, mPersonas, 0x070);
 CHECK_OFFSET(LobbyMan, mPersona, 0x080);
 CHECK_OFFSET(LobbyMan, mRoomName, 0x084);
-CHECK_OFFSET(LobbyMan, mGameName, 0x088);
-CHECK_OFFSET(LobbyMan, mChallengeMessage, 0x08C);
-CHECK_OFFSET(LobbyMan, mHostName, 0x090);
-CHECK_OFFSET(LobbyMan, mOppoName, 0x094);
+CHECK_OFFSET(LobbyMan, mMatch, 0x088);
 CHECK_OFFSET(LobbyMan, mOpponent, 0x098);
 CHECK_OFFSET(LobbyMan, mAuth, 0x09C);
 CHECK_OFFSET(LobbyMan, mWhen, 0x0A0);

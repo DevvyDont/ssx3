@@ -233,7 +233,7 @@ public:
                                     //      [U] BuddyMan_findChallenge / BuddyMan_hasChallengeFrom / BuddyMan_getChallengeFrom compare it with the
                                     //      challenger's name (strcasecmp / strcmp)
     cBXString mMessage;             // 0x04 [R] cBXString(messageText) (this + 4): the whole chat message; dtor destroys
-                                    //      it; [U] the challenge popup copies it to LobbyMan::mChallengeMessage
+                                    //      it; [U] the challenge popup copies it to LobbyMan::mMatch.mChallengeMessage
                                     //      (view `name`)
     int miLocation;                 // 0x08 [R] the message's 1st number; [U] the popup stores it in
                                     //      cBENewRaceInterface_newRace.iLocationIdx (view f8)

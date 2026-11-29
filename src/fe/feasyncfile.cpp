@@ -9090,7 +9090,7 @@ void cFEStateChallengeReceivedPopup::onCreateScreen()
     LobbyMan_mLobbyMan->mOpponentStats = *(tLobbyStats*)&challenge->mRank;
     if (challenge == 0)
         return;
-    cBXString_operatorE1(&LobbyMan_mLobbyMan->mChallengeMessage, challenge->mMessage.Str);
+    cBXString_operatorE1(&LobbyMan_mLobbyMan->mMatch.mChallengeMessage, challenge->mMessage.Str);
     MEM_fill(&cBERules_mRules, 0, 0x20);
     ((tBEMyRulesBits*)&cBERules_mRules.MyRules.Flags)->NoIconMultiplier = challenge->mbMultipliers;
     ((tBEMyRulesBits*)&cBERules_mRules.MyRules.Flags)->NoIconPoints = challenge->mbPointIcons;
