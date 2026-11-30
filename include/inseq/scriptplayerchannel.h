@@ -139,6 +139,7 @@ struct cScriptPlayerChannelObject : public cScriptPlayerChannel {
     virtual eChannelType GetType() __asm__("cScriptPlayerChannelObject_GetType__FPv");  // 7
     virtual cScriptPlayerEntity* GetOwner() __asm__("cScriptPlayerChannelObject_GetOwner__FPv");  // 8
     virtual bool IsPlaying() __asm__("cScriptPlayerChannelObject_IsPlaying__FPv");  // 9
+    tObjectEntry* AddActiveKey(tInSeqObjectChannelKey* pKey) __asm__("cScriptPlayerChannelObject_AddActiveKey");
     void LoadNextScriptKey() __asm__("cScriptPlayerChannelObject_LoadNextScriptKey");
 };
 __asm__("_vt$26cScriptPlayerChannelObject = cScriptPlayerChannelObject_vtbl");
@@ -181,6 +182,7 @@ struct cScriptPlayerChannelBlock : public cScriptPlayerChannel {
     virtual eChannelType GetType() __asm__("cScriptPlayerChannelBlock_GetType__FPv");  // 7
     virtual cScriptPlayerEntity* GetOwner() __asm__("cScriptPlayerChannelBlock_GetOwner__FPv");  // 8
     virtual bool IsPlaying() __asm__("cScriptPlayerChannelBlock_IsPlaying__FPv");  // 9
+    tBlockEntry* AddActiveKey(tInSeqBlockChannelKey* pKey) __asm__("cScriptPlayerChannelBlock_AddActiveKey");
     void LoadNextScriptKey() __asm__("cScriptPlayerChannelBlock_LoadNextScriptKey");
 };
 __asm__("_vt$25cScriptPlayerChannelBlock = cScriptPlayerChannelBlock_vtbl");
@@ -271,7 +273,7 @@ CHECK_SIZE(cScriptPlayerChannelEvent, 0x28);
 // pointer at +0x14 and pushes the entry through +0x18; Update reads key +0x4 (view sCacheRec_2F28) and entry +0xC /
 // +0x18 (view sCacheEvent_2F28).
 struct tInSeqBlockChannelKey {
-    unsigned short keySize;         // 0x00 [O]; [U] the custom data exists when keySize > 0x14
+    unsigned short keySize;         // 0x00 [O]; [U] the custom data exists when keySize > 0x10
     unsigned short track;           // 0x02 [O]
     unsigned short frameStart;      // 0x04 [O]; [U] Play / Update compare it with the frame
     unsigned short frameEnd;        // 0x06 [O]

@@ -33,8 +33,10 @@ struct tSpeechRequest { // member names are ours, from use
     int instance;   // 0x08 [U] speech instance index (0..1) the request is for (cSpeechSys_AddRequest/cSpeechSys_ApplyRequest match on it)
     int id;         // 0x0C [U] request key (matched with instance)
     void* object;   // 0x10 [U] cSpeechSys_ApplyRequest calls its virtual slots (object + 0x6C0) and reads object + 0x870
-    int unk_14;     // 0x14 [U] cSpeechSys_ApplyRequest -> instance mUserInfo
-    float unk_18;   // 0x18 [U] cSpeechSys_ApplyRequest -> instance mRadius
+    int userInfo;   // 0x14 (name ours) [U] cSpeechSys_AddRequest stores its identity argument; cSpeechSys_ApplyRequest
+                    //      -> instance mUserInfo
+    float radius;   // 0x18 (name ours) [U] cSpeechSys_AddRequest stores its request value; cSpeechSys_ApplyRequest
+                    //      -> instance mRadius
     void (*callback)(int); // 0x1C [U] cSpeechSys_AddRequest stores it; cSpeechSys_ApplyRequest copies it to mCallback (0 clears mCallback / mCallbackInstance)
 };
 
@@ -92,6 +94,9 @@ struct cSpeechSys : virtual cStreamSys {
     void ReleaseHoldCallback() __asm__("cSpeechSys_ReleaseHoldCallback");
     int ApplyVolumeCallback(cMonitorInstance* msg) __asm__("cSpeechSys_ApplyVolumeCallback");
     int PollStreamCallback(cMonitorInstance* msg) __asm__("cSpeechSys_PollStreamCallback");
+    bool AddRequest(int instIndex, int requestId, void* object, int identity, void (*callback)(int), int refresh,
+                    float requestValue) __asm__("cSpeechSys_AddRequest");
+    bool ApplyRequest(int id, int key) __asm__("cSpeechSys_ApplyRequest");
     void ClearRequests() __asm__("cSpeechSys_ClearRequests");
     void RemoveRequest(int idx, int key) __asm__("cSpeechSys_RemoveRequest");
     void AgeRequests() __asm__("cSpeechSys_AgeRequests");
@@ -104,8 +109,8 @@ CHECK_OFFSET(tSpeechRequest, timer, 0x04);
 CHECK_OFFSET(tSpeechRequest, instance, 0x08);
 CHECK_OFFSET(tSpeechRequest, id, 0x0C);
 CHECK_OFFSET(tSpeechRequest, object, 0x10);
-CHECK_OFFSET(tSpeechRequest, unk_14, 0x14);
-CHECK_OFFSET(tSpeechRequest, unk_18, 0x18);
+CHECK_OFFSET(tSpeechRequest, userInfo, 0x14);
+CHECK_OFFSET(tSpeechRequest, radius, 0x18);
 CHECK_OFFSET(tSpeechRequest, callback, 0x1C);
 CHECK_SIZE(tSpeechRequest, 0x20);
 

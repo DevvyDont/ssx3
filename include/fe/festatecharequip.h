@@ -158,6 +158,7 @@ struct cFEStateCharEquip : public cFEState {
     void initInventoryPreview() __asm__("cFEStateCharEquip_initInventoryPreview");
     void initStorePreview() __asm__("cFEStateCharEquip_initStorePreview");
     void switchEquipMode() __asm__("cFEStateCharEquip_switchEquipMode");
+    bool removeItem(int idx) __asm__("cFEStateCharEquip_removeItem");
     void cancelLargePreviewLoad() __asm__("cFEStateCharEquip_cancelLargePreviewLoad");
     void startLargePreviewLoad(int flag) __asm__("cFEStateCharEquip_startLargePreviewLoad");
     void cancelPreviewLoad() __asm__("cFEStateCharEquip_cancelPreviewLoad");

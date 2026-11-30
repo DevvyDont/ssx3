@@ -135,19 +135,6 @@ bool cBECharProfileDB::updateScoreStats(int locationId, int stat, unsigned int v
 INCLUDE_ASM("be/bedbprofile", cBECharProfileDB_updateMedalStats);
 #ifdef SKIP_ASM
 
-struct sMedals_00152528
-{
-    int a;
-    int b;
-};
-
-struct sCharProfile_00152528
-{
-    char pad0[0xAD0];
-    tBETrackScore stats[0x1A];    // 0xAD0
-    sMedals_00152528 medals[1];         // 0xBA0
-};
-
 struct sEventDef_00152528
 {
     char pad0[0x54];
@@ -160,23 +147,24 @@ extern sEventDef_00152528 cBELibrary_locationDB[];
  * Records finishing place @p place for an event in the character's profile; returns true when it is a new best.
  *
  * Nothing happens for @p place kMEDAL_NONE or a pair without a record (cBELibrary_getScoreType gives kNoScoreType).
- * Otherwise the record at +0xAD0 is marked done and its count incremented for places 0 and 1. A place not better than
- * the stored best returns false. The first place stored (best still kMEDAL_NONE) also bumps the medal counters of the
- * location's category (cBELibrary_locationDB[@p ev] +0x54): the first counter for @p mode 0, the second for modes 1-3.
+ * Otherwise the record in mScoreStats is marked played and its count incremented for places 0 and 1. A place not
+ * better than the stored best returns false. The first place stored (best still kMEDAL_NONE) also bumps the
+ * mPeakMainEventMedals counters of the location's category (cBELibrary_locationDB[@p ev] +0x54): the race medals for
+ * @p mode 0, the freestyle medals for modes 1-3.
  *
  * @param ev  the location
  * @param mode  the event kind
  * @param place  the finishing place / medal (eBEMedalID, 0 best), or kMEDAL_NONE for none
  * @return true when the best place was updated
  */
-extern "C" bool cBECharProfileDB_updateMedalStats(sCharProfile_00152528* self, int ev, int mode, int place)
+bool cBECharProfileDB::updateMedalStats(int ev, int mode, int place)
 {
     if (place != kMEDAL_NONE)
     {
         int type = cBELibrary_getScoreType(ev, mode);
         if (type != kNoScoreType)
         {
-            tBETrackScore* placeStat = &self->stats[type];
+            tBETrackScore* placeStat = &mScoreStats[type];
             placeStat->hasPlayed = 1;
             if ((unsigned int)place < 2)
                 placeStat->iNumGoldOrPlat++;
@@ -189,9 +177,9 @@ extern "C" bool cBECharProfileDB_updateMedalStats(sCharProfile_00152528* self, i
             {
                 int cat = cBELibrary_locationDB[ev].category;
                 if (mode == 0)
-                    self->medals[cat].a++;
+                    mPeakMainEventMedals[cat].uiNumRaceMedals++;
                 else if ((unsigned int)(mode - 1) < 3)
-                    self->medals[cat].b++;
+                    mPeakMainEventMedals[cat].uiNumFreeStyleMedals++;
             }
             placeStat->BestMedal = place;
             return true;

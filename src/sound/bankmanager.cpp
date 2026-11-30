@@ -1354,15 +1354,14 @@ INCLUDE_ASM("sound/bankmanager", cSSXAudio_PickRandomSong);
 #ifdef SKIP_ASM
 extern "C" unsigned int cSoundSys_SndRand(void* rng);
 extern "C" int cSSXAudio_GetSongCategory(cSSXAudio* self);
-extern "C" void cMusicSys_NextActiveSong(void* q, int a, int b);
 
 /**
  * Picks a new random song from the active list, avoiding the one cSSXAudio_StartLocationMusic last started.
  *
  * Sets MusicSys.mCurrentSongNum to a random index (cSoundSys_SndRand) scaled to mNumFESongs, then steps it 1 to 11
- * times (random) to the next active song of the category cSSXAudio_GetSongCategory picks (cMusicSys_NextActiveSong with the filter on). If it
- * ends on the song saved in mLastPlaylistSong, it steps once more in that category and, if still the same, once without
- * the filter.
+ * times (random) to the next active song of the category cSSXAudio_GetSongCategory picks (NextActiveSong with the
+ * filter on). If it ends on the song saved in mLastPlaylistSong, it steps once more in that category and, if still the
+ * same, once without the filter.
  *
  */
 void cSSXAudio::PickRandomSong()
@@ -1373,12 +1372,12 @@ void cSSXAudio::PickRandomSong()
     int n = ((cSoundSys_SndRand(static_cast<cSoundSys*>(this)) & 0x7FFF) * 10) / 0x7FFF + 1;
     int i;
     for (i = 0; i < n; i++)
-        cMusicSys_NextActiveSong(static_cast<cMusicSys*>(this), 1, GetSongCategory());
+        NextActiveSong(1, GetSongCategory());
     cMusicSys* monitor = this;
     if (prev == mCurrentSongNum) {
-        cMusicSys_NextActiveSong(monitor, 1, GetSongCategory());
+        monitor->NextActiveSong(1, GetSongCategory());
         if (prev == mCurrentSongNum)
-            cMusicSys_NextActiveSong(monitor, 0, 0);
+            monitor->NextActiveSong(0, 0);
     }
 }
 #endif

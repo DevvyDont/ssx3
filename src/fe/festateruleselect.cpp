@@ -198,18 +198,17 @@ extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag)
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx);
 void cUIText_setUnicodeStringByID(cUIText* text, int id);
-extern "C" void cFEStateRuleSelect_setupMenu(cFEStateRuleSelect* self, signed char a1);
 extern "C" void cUIMenu_setScrollableMenu(void* menu, int count);
 extern "C" void MEM_fill(void* dst, int c, int n);
 extern char str_11my_rules[];
 extern char str_rule_help[];
 extern char str_Menu[];
-extern signed char cFEStateRuleSelect_raceRuleList[11];
-extern signed char cFEStateRuleSelect_slopestyleRuleList[10];
-extern signed char cFEStateRuleSelect_rivalTimeRuleList[11];
-extern signed char cFEStateRuleSelect_bigAirRuleList[8];
-extern signed char cFEStateRuleSelect_superpipeRuleList[8];
-extern signed char cFEStateRuleSelect_rivalPointsRuleList[8];
+extern char cFEStateRuleSelect_raceRuleList[11];
+extern char cFEStateRuleSelect_slopestyleRuleList[10];
+extern char cFEStateRuleSelect_rivalTimeRuleList[11];
+extern char cFEStateRuleSelect_bigAirRuleList[8];
+extern char cFEStateRuleSelect_superpipeRuleList[8];
+extern char cFEStateRuleSelect_rivalPointsRuleList[8];
 extern char* cFEStateRuleSelect_ruleHelpTextIDs[];
 struct sStr3_19188 { char c[3]; };
 struct sStr2_19188 { char c[2]; };
@@ -217,22 +216,9 @@ struct sStr2_19188 { char c[2]; };
 extern char str_0b[];
 extern char str_0[];
 
-
-struct sRuleSel_19188 {
-    char pad0[0x10];
-    void* engine;                   // 0x10
-    char pad14[0x2C];
-    void* screen;                   // 0x40
-    char pad44[0x4];
-    signed char* rules;             // 0x48
-    char pad4C[0x4];
-    signed char count;              // 0x50
-    signed char sel[15];            // 0x51
-};
-
-static inline void* find_19188(sRuleSel_19188* self, char* name)
+static inline void* find_19188(cFEStateRuleSelect* state, char* name)
 {
-    return cUIScreen_getObjectByHashName(self->screen, GetHashValue32(name));
+    return cUIScreen_getObjectByHashName(state->mpScreen, GetHashValue32(name));
 }
 
 /**
@@ -244,39 +230,39 @@ static inline void* find_19188(sRuleSel_19188* self, char* name)
  * and hides the rows past the list.
  */
 // Builds the rule select screen: picks the rule list for the current mode and fills the 11 rule rows.
-extern "C" void cFEStateRuleSelect_onCreateScreen(sRuleSel_19188* self)
+void cFEStateRuleSelect::onCreateScreen()
 {
-    void* engine = self->engine;
-    void* screen = cUIEngine_addScreenByHashName(engine, self, GetHashValue32(str_11my_rules), 0);
-    self->screen = screen;
+    void* engine = mpEngine;
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_11my_rules), 0);
+    mpScreen = (cUIScreen*)screen;
     if (screen != 0)
         cUIScreen_playFrame(screen, 0, 0);
-    self->rules = 0;
+    mpGameEventMapping = 0;
     int count = 0;
     cBE_getInterface_Fv(cBE_getBE(), 0);
     switch (cBENewRaceInterface_newRace.cGameEvent) {
     case kGAMEEVENT_RACE:
-        self->rules = cFEStateRuleSelect_raceRuleList;
+        mpGameEventMapping = cFEStateRuleSelect_raceRuleList;
         count = 11;
         break;
     case kGAMEEVENT_SLOPESTYLE:
-        self->rules = cFEStateRuleSelect_slopestyleRuleList;
+        mpGameEventMapping = cFEStateRuleSelect_slopestyleRuleList;
         count = 10;
         break;
     case kGAMEEVENT_BIGAIR:
-        self->rules = cFEStateRuleSelect_bigAirRuleList;
+        mpGameEventMapping = cFEStateRuleSelect_bigAirRuleList;
         count = 8;
         break;
     case kGAMEEVENT_SUPERPIPE:
-        self->rules = cFEStateRuleSelect_superpipeRuleList;
+        mpGameEventMapping = cFEStateRuleSelect_superpipeRuleList;
         count = 8;
         break;
     case kGAMEEVENT_RIVALTIME:
-        self->rules = cFEStateRuleSelect_rivalTimeRuleList;
+        mpGameEventMapping = cFEStateRuleSelect_rivalTimeRuleList;
         count = 11;
         break;
     case kGAMEEVENT_RIVALPOINTS:
-        self->rules = cFEStateRuleSelect_rivalPointsRuleList;
+        mpGameEventMapping = cFEStateRuleSelect_rivalPointsRuleList;
         count = 8;
         break;
     }
@@ -284,28 +270,28 @@ extern "C" void cFEStateRuleSelect_onCreateScreen(sRuleSel_19188* self)
     sStr2_19188 label;
     char* lp = label.c;
     int n = 14;
-    signed char* disableCounter = &self->sel[14];
+    char* disableCounter = &mcRuleConflictRefTable[14];
     for (; n >= 0; n--)
         *disableCounter-- = 0;
-    self->count = count;
+    mcArraySize = count;
     MEM_fill(&cBERules_mRules, 0, sizeof(cBERules_mRules));
-    ((cFEStateRuleSelect*)self)->setupMenu(0);
-    cUIThing* menu = (cUIThing*)find_19188(self, str_Menu);
+    setupMenu(0);
+    cUIThing* menu = (cUIThing*)find_19188(this, str_Menu);
     if (menu != 0) {
         menu->mAttr.mWrap = true;
         cUIMenu_setScrollableMenu(menu, count);
         cUIMenu_setSelectedByIndex(menu, 0);
-        cUIText* help = (cUIText*)find_19188(self, str_rule_help);
-        int rule = self->rules[0];
+        cUIText* help = (cUIText*)find_19188(this, str_rule_help);
+        int rule = mpGameEventMapping[0];
         if (help != 0)
             cUIText_setUnicodeStringByID(help, GetHashValue32(cFEStateRuleSelect_ruleHelpTextIDs[rule]));
     }
     name = *(sStr3_19188*)str_0b;
     label = *(sStr2_19188*)str_0;
     for (signed char i = 0; i < 11; i++) {
-        cUIThing* rowListBox = (cUIThing*)find_19188(self, name.c);
+        cUIThing* rowListBox = (cUIThing*)find_19188(this, name.c);
         rowListBox->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
-        cUIThing* rowItem = (cUIThing*)find_19188(self, lp);
+        cUIThing* rowItem = (cUIThing*)find_19188(this, lp);
         if (i >= count) {
             rowItem->setVisible(0);
             rowItem->setStatic(1);

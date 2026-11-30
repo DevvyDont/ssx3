@@ -343,6 +343,7 @@ struct cMCOverlayManager {
     void OnHighlightPrevFile() __asm__("cMCOverlayManager_OnHighlightPrevFile");
     void OnHighlightNextFile() __asm__("cMCOverlayManager_OnHighlightNextFile");
     void GetDeviceDisplayString(int idx, char* dst) __asm__("cMCOverlayManager_GetDeviceDisplayString");
+    void GetDeviceTotalString(int idx, unsigned short* dst) __asm__("cMCOverlayManager_GetDeviceTotalString");
     void GetDeviceFreeString(int i, void* out) __asm__("cMCOverlayManager_GetDeviceFreeString");
     int GetFreeSpace(int device) __asm__("cMCOverlayManager_GetFreeSpace");
     void getProductCode() __asm__("cMCOverlayManager_getProductCode");

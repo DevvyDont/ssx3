@@ -1658,6 +1658,7 @@ public:
     void lookUpBones() __asm__("cDynamicSprayFX_lookUpBones");
     void selectEmittersForLOD() __asm__("cDynamicSprayFX_selectEmittersForLOD");
     void tuneBurstEmitters() __asm__("cDynamicSprayFX_tuneBurstEmitters");
+    void reinitEmitters() __asm__("cDynamicSprayFX_reinitEmitters");
     void initHeadPuff() __asm__("cDynamicSprayFX_initHeadPuff");
     void updateBoardSpray() __asm__("cDynamicSprayFX_updateBoardSpray");
     void updateHeadPuff() __asm__("cDynamicSprayFX_updateHeadPuff");

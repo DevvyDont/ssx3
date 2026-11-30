@@ -79,6 +79,8 @@ struct cCameraTriggerStack {
     // Methods bound to their retail symbols by asm labels.
     void init() __asm__("cCameraTriggerStack_init__FP19cCameraTriggerStack");
     void recordEnter(int triggerId) __asm__("cCameraTriggerStack_recordEnter__FPvi");
+    bool recordExitGetNext(int triggerID, int* playEnter, int* enterToPlay)
+        __asm__("cCameraTriggerStack_recordExitGetNext");
 
     // The constructor keeps its retail symbol by an asm label.
     cCameraTriggerStack() __asm__("cCameraTriggerStack_cCameraTriggerStack");

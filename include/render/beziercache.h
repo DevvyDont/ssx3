@@ -31,6 +31,8 @@
 
 struct t3Vector;
 struct tPatchRecord;
+struct tBezierPatchEntry;
+struct tBezierMixedPatchEntry;
 
 // sBezierCacheRecord: one record of the 4x4 / 6x6 / 8x8 cache-record tables (12 bytes; the name is ours, after the
 // preview's m4x4CacheRecord tables). [R] cBezierCache_allocateCaches allocates count * 12 bytes per table and sets
@@ -87,8 +89,21 @@ struct cBezierCache {
     cBezierCache();
 
     // Methods bound to their retail symbols by asm labels.
+    void allocateCaches(int count4x4, int count6x6, int count8x8, int nn4, int nn6, int nn8)
+        __asm__("cBezierCache_allocateCaches");
     void freeCaches() __asm__("cBezierCache_freeCaches");
     void clearRecords() __asm__("cBezierCache_clearRecords");
+    void evalPatchPositions(tPatchRecord* mat, t3Vector* out, int idx) __asm__("cBezierCache_evalPatchPositions");
+    void fillPatchUVs(tPatchRecord* src, t2Vector* uvs, int idx) __asm__("cBezierCache_fillPatchUVs");
+    void fillPatchLightmapUVs(tPatchRecord* patch, t2Vector* uvs, int idx) __asm__("cBezierCache_fillPatchLightmapUVs");
+    void computePatchNormals(tPatchRecord* mat, t3Vector* normals, int idx)
+        __asm__("cBezierCache_computePatchNormals");
+    void markPatchesUsed(int count, tBezierPatchEntry* items, int idx, int bit)
+        __asm__("cBezierCache_markPatchesUsed");
+    void markMixedPatchesUsed(int count, tBezierMixedPatchEntry* items, int idx, int bit)
+        __asm__("cBezierCache_markMixedPatchesUsed");
+    int cachePatch(tPatchRecord* mat, int idx, int bit, int normals) __asm__("cBezierCache_cachePatch");
+    void ageRecords() __asm__("cBezierCache_ageRecords");
 };
 
 

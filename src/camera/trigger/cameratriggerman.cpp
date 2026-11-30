@@ -636,51 +636,46 @@ void cCameraTriggerStack::recordEnter(int triggerId)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerStack_recordExitGetNext);
 #ifdef SKIP_ASM
-struct sCamTrigStack {
-    unsigned int count; // 0x0
-    int top; // 0x4
-    int items[1]; // 0x8
-};
-
 /**
  * Removes an exited trigger from a camera trigger stack and says which trigger, if any, should now take over.
  *
- * Deletes the first entry equal to @p key, closing the gap. If entries remain, the top one is compared with the last
- * entered trigger (+0x4): when they differ *@p changed = 1 and *@p out = the top id, otherwise *@p changed = 0; either
- * way it returns false. When the stack is empty *@p changed = 0 and it returns true.
+ * Deletes the first entry equal to @p triggerID, closing the gap. If entries remain, the top one is compared with the
+ * last entered trigger (LastEnterPlayed): when they differ *@p playEnter = 1 and *@p enterToPlay = the top id,
+ * otherwise *@p playEnter = 0; either way it returns false. When the stack is empty *@p playEnter = 0 and it returns
+ * true.
  *
  * cCameraTriggerMan_checkCollisions runs the exited trigger's exit action on true, and the new top trigger's enter
- * action when @p changed is set.
+ * action when @p playEnter is set.
  *
- * @param key  the exited trigger's id (On Tour triggerID)
- * @param changed  receives 1 when another trigger's enter action should be played (On Tour playEnter_outArg)
- * @param out  receives that trigger's id (On Tour enterToPlay_outArg)
+ * @param triggerID  the exited trigger's id
+ * @param playEnter  receives 1 when another trigger's enter action should be played (On Tour playEnter_outArg)
+ * @param enterToPlay  receives that trigger's id (On Tour enterToPlay_outArg)
  * @return true when the stack is now empty, else false
  */
-extern "C" bool cCameraTriggerStack_recordExitGetNext(sCamTrigStack* self, int key, int* changed, int* out)
+bool cCameraTriggerStack::recordExitGetNext(int triggerID, int* playEnter, int* enterToPlay)
 {
     unsigned int i;
-    for (i = 0; i < self->count; i++) {
-        if (self->items[i] == key) {
+    for (i = 0; i < NumTriggers; i++) {
+        if (TriggerIDStack[i] == triggerID) {
             unsigned int j;
-            for (j = i + 1; j < self->count; j++) {
-                self->items[j - 1] = self->items[j];
+            for (j = i + 1; j < NumTriggers; j++) {
+                TriggerIDStack[j - 1] = TriggerIDStack[j];
             }
-            self->count--;
+            NumTriggers--;
             break;
         }
     }
-    if (self->count != 0) {
-        int newTop = self->items[self->count - 1];
-        if (newTop == self->top) {
-            *changed = 0;
+    if (NumTriggers != 0) {
+        int newTop = TriggerIDStack[NumTriggers - 1];
+        if (newTop == LastEnterPlayed) {
+            *playEnter = 0;
         } else {
-            *changed = 1;
-            *out = newTop;
+            *playEnter = 1;
+            *enterToPlay = newTop;
         }
         return false;
     }
-    *changed = 0;
+    *playEnter = 0;
     return true;
 }
 #endif
@@ -821,8 +816,7 @@ void cCameraTriggerMan::checkCollisions(cRider* rider)
         while (((char*)n) != 0) {
             if (n->IsActiveFlag == 0) {
                 char* trigger = *(char**)n;
-                if (cCameraTriggerStack_recordExitGetNext((sCamTrigStack*)&CameraTriggerStack[idx], *(int*)trigger,
-                        &changed, &top)) {
+                if (CameraTriggerStack[idx].recordExitGetNext(*(int*)trigger, &changed, &top)) {
                     doTriggerAction_D320(*(void**)(trigger + 0x10), ((char*)rider));
                 } else if (changed) {
                     char* topActive = (char*)cActiveTriggerList_find1(&ActiveTriggerList[idx], top);

@@ -650,34 +650,6 @@ void cTextureMan::SetNewTextureData(int idx, void* data, int width, int height, 
 //100%
 INCLUDE_ASM("render/ps2graphicsman", cTextureMan_LockFrameToTexture);
 #ifdef SKIP_ASM
-// PORT: 64-bit GS register words (ulong is 64-bit here).
-struct sGsTex0Bits {
-    ulong TBP0 : 14;
-    ulong TBW : 6;
-    ulong PSM : 6;
-    ulong TW : 4;
-    ulong TH : 4;
-    ulong TCC : 1;
-    ulong TFX : 2;
-    ulong CBP : 14;
-    ulong CPSM : 4;
-    ulong CSM : 1;
-    ulong CSA : 5;
-    ulong CLD : 3;
-};
-
-struct sPs2RenderTex {
-    char pad_0x00[0x28];
-    int addr;               // 0x28
-    char pad_0x2C[0xC];
-    sGsTex0Bits tex0;       // 0x38
-};
-
-struct sPs2TexSet {
-    char pad_0x00[0x8];
-    sPs2RenderTex* tex[1];  // 0x08
-};
-
 static inline ulong gsSetFrame367DB8(int fbp, int fbw, int psm, int fbmsk)
 {
     return (ulong)fbp | ((ulong)fbw << 16) | ((ulong)psm << 24) | ((ulong)fbmsk << 32);
@@ -687,16 +659,16 @@ static inline ulong gsSetFrame367DB8(int fbp, int fbw, int psm, int fbmsk)
  * Appends a GS packet that makes texture @p idx the render target: FRAME_1, SCISSOR_1 and XYOFFSET_1.
  *
  * Writes at *@p pp a DMA cnt tag, a VIF DIRECT code and an A+D GIF tag of three registers: FRAME_1 (0x4C) with the
- * texture's VRAM address (+0x28) in pages, width / 64 and pixel format from its TEX0 (+0x38); SCISSOR_1 (0x40) covering
- * the texture; XYOFFSET_1 (0x18) placing it centred on 2048. Advances *@p pp. cPS2GraphicsMan_LockFrameToTexture calls
- * it.
+ * texture's VRAM address (mTexAddr) in pages, width / 64 and pixel format from its TEX0 (mTEX0Bits); SCISSOR_1 (0x40)
+ * covering the texture; XYOFFSET_1 (0x18) placing it centred on 2048. Advances *@p pp.
+ * cPS2GraphicsMan_LockFrameToTexture calls it.
  *
  * @param idx  the texture id
  * @param pp  the packet cursor, advanced past the 12 words written
  */
-extern "C" void cTextureMan_LockFrameToTexture(sPs2TexSet* self, int idx, ulong** pp)
+void cTextureMan::LockFrameToTexture(int idx, ulong** pp)
 {
-    sPs2RenderTex* renderTex = self->tex[idx];
+    tTexInfo* renderTex = m_pTexInfo[idx].pTexInfo;
     ulong* packet = *pp;
     packet[0] = 0x10000005;
     packet[1] = 0;
@@ -704,12 +676,14 @@ extern "C" void cTextureMan_LockFrameToTexture(sPs2TexSet* self, int idx, ulong*
     packet[3] = (ulong)0x50000004 << 32;
     packet[4] = ((ulong)0x10000000 << 32) | 0x8003;
     packet[5] = 0xE;
-    packet[6] = gsSetFrame367DB8(renderTex->addr >> 5, (1 << renderTex->tex0.TW) >> 6, renderTex->tex0.PSM, 0);
+    packet[6] = gsSetFrame367DB8(renderTex->mTexAddr >> 5, (1 << renderTex->mTEX0Bits.TW) >> 6,
+                                 renderTex->mTEX0Bits.PSM, 0);
     packet[7] = 76;
-    packet[8] = ((ulong)((1 << renderTex->tex0.TW) - 1) << 16) | ((ulong)((1 << renderTex->tex0.TH) - 1) << 48);
+    packet[8] = ((ulong)((1 << renderTex->mTEX0Bits.TW) - 1) << 16)
+              | ((ulong)((1 << renderTex->mTEX0Bits.TH) - 1) << 48);
     packet[9] = 0x40;
-    packet[10] = (ulong)((0x800 - ((1 << renderTex->tex0.TW) >> 1)) << 4) |
-            ((ulong)((0x800 - ((1 << renderTex->tex0.TH) >> 1)) << 4) << 32);
+    packet[10] = (ulong)((0x800 - ((1 << renderTex->mTEX0Bits.TW) >> 1)) << 4) |
+            ((ulong)((0x800 - ((1 << renderTex->mTEX0Bits.TH) >> 1)) << 4) << 32);
     packet[11] = 0x18;
     packet += 12;
     *pp = packet;
@@ -719,27 +693,6 @@ extern "C" void cTextureMan_LockFrameToTexture(sPs2TexSet* self, int idx, ulong*
 //100%
 INCLUDE_ASM("render/ps2graphicsman", cTextureMan_ShadowClearLockTexture);
 #ifdef SKIP_ASM
-// PORT: 64-bit GS register words (ulong is 64-bit here).
-struct sGsTex0Bits7F18 {
-    ulong TBP0 : 14;
-    ulong TBW : 6;
-    ulong PSM : 6;
-    ulong TW : 4;
-    ulong TH : 4;
-    ulong TCC : 1;
-    ulong TFX : 2;
-    ulong CBP : 14;
-    ulong CPSM : 4;
-    ulong CSM : 1;
-    ulong CSA : 5;
-    ulong CLD : 3;
-};
-
-
-struct sPs2TexSet7F18 {
-    char pad_0x00[0x8];
-    tTexInfo* tex[1];  // 0x08
-};
 
 union sFloatBits7F18 {
     float f;
@@ -758,9 +711,9 @@ union sFloatBits7F18 {
  * @param color  the fill colour {a, r, g, b} in 0..1
  * @param pp  the packet cursor, advanced past the 14 words written
  */
-extern "C" void cTextureMan_ShadowClearLockTexture(sPs2TexSet7F18* self, int idx, float* color, ulong** pp)
+void cTextureMan::ShadowClearLockTexture(int idx, float* color, ulong** pp)
 {
-    tTexInfo* renderTex = self->tex[idx];
+    tTexInfo* renderTex = m_pTexInfo[idx].pTexInfo;
     ulong* packet = *pp;
     sFloatBits7F18 qValue;
     qValue.f = 1.0f;
@@ -774,15 +727,15 @@ extern "C" void cTextureMan_ShadowClearLockTexture(sPs2TexSet7F18* self, int idx
     packet[7] = (ulong)(int)(color[1] * 128.0f) | ((ulong)(int)(color[2] * 128.0f) << 8) |
            ((ulong)(int)(color[3] * 128.0f) << 16) | ((ulong)(int)(color[0] * 128.0f) << 24) |
            ((ulong)qValue.i << 32);
-    packet[8] = (ulong)((0x800 - ((1 << (*(sGsTex0Bits7F18*)&renderTex->mTEX0).TW) >> 1)) << 4) |
-           ((ulong)((0x800 - ((1 << (*(sGsTex0Bits7F18*)&renderTex->mTEX0).TH) >> 1)) << 4) << 16) | ((ulong)1 << 32);
-    packet[9] = (ulong)((((1 << (*(sGsTex0Bits7F18*)&renderTex->mTEX0).TW) >> 1) + 2049) << 4) |
-           ((ulong)((((1 << (*(sGsTex0Bits7F18*)&renderTex->mTEX0).TH) >> 1) + 2049) << 4) << 16) | ((ulong)1 << 32);
+    packet[8] = (ulong)((0x800 - ((1 << renderTex->mTEX0Bits.TW) >> 1)) << 4) |
+           ((ulong)((0x800 - ((1 << renderTex->mTEX0Bits.TH) >> 1)) << 4) << 16) | ((ulong)1 << 32);
+    packet[9] = (ulong)((((1 << renderTex->mTEX0Bits.TW) >> 1) + 2049) << 4) |
+           ((ulong)((((1 << renderTex->mTEX0Bits.TH) >> 1) + 2049) << 4) << 16) | ((ulong)1 << 32);
     packet[10] = ((ulong)0x10000000 << 32) | 0x8001;
     packet[11] = 0xE;
     {
-        ulong hi = ((ulong)((1 << (*(sGsTex0Bits7F18*)&renderTex->mTEX0).TH) - 2) << 48) | (((ulong)1 << 32) | 1);
-        packet[12] = ((ulong)((1 << (*(sGsTex0Bits7F18*)&renderTex->mTEX0).TW) - 2) << 16) | hi;
+        ulong hi = ((ulong)((1 << renderTex->mTEX0Bits.TH) - 2) << 48) | (((ulong)1 << 32) | 1);
+        packet[12] = ((ulong)((1 << renderTex->mTEX0Bits.TW) - 2) << 16) | hi;
     }
     packet[13] = 0x40;
     packet += 14;
@@ -969,26 +922,23 @@ struct sPs2UpTex {
     int dbp;                // 0x2C
 };
 
-struct sPs2UpMgr {
-    char pad_0x0[0x8];
-    sPs2UpTex* texs[1];     // 0x8
-};
-
 /**
  * Builds the GS upload of texture @p idx's CLUT: one image transfer into its CLUT block.
  *
  * Appends to the @p gif chain an A+D BITBLTBUF/TRXPOS/TRXREG/TRXDIR set for the CLUT block (+0x2C) as 32-bit, 8 x 2 (16
  * entries, texel formats 11/12) or 16 x 16 (256 entries), an IMAGE GIF tag with a DMA ref to the CLUT (+0x20) and an
- * A+D TEXFLUSH; then ends the @p dma chain with cTextureMan_appendFixedPacketRef. cTextureMan_ensureContextTextures calls it when the CLUT is not in VRAM.
+ * A+D TEXFLUSH; then ends the @p dma chain with appendFixedPacketRef. ensureContextTextures calls it when the CLUT is
+ * not in VRAM. The record is read through sPs2UpTex: the format as unsigned (the 11/12 range test) and the CLUT
+ * pointer as an int (the DMA ref).
  *
  * @param idx  the texture id
  * @param dma  the DMA chain cursor
  * @param gif  the upload chain cursor
  */
 // PORT: 64-bit `ulong` GIF/DMA packet words.
-extern "C" void cTextureMan_buildClutUpload(sPs2UpMgr* self, int idx, ulong** dma, ulong** gif)
+void cTextureMan::buildClutUpload(int idx, ulong** dma, ulong** gif)
 {
-    sPs2UpTex* tex = self->texs[idx];
+    sPs2UpTex* tex = (sPs2UpTex*)m_pTexInfo[idx].pTexInfo;
     ulong* gifCursor = *gif;
     ulong* dmaCursor = *dma;
     int w;
@@ -1025,7 +975,7 @@ extern "C" void cTextureMan_buildClutUpload(sPs2UpMgr* self, int idx, ulong** dm
     gifCursor[19] = 0xE;
     gifCursor[20] = 0;
     gifCursor[21] = 0x3F;
-    ((cTextureMan*)self)->appendFixedPacketRef(&dmaCursor);
+    appendFixedPacketRef(&dmaCursor);
     gifCursor += 22;
     *dma = dmaCursor;
     *gif = gifCursor;
@@ -1128,7 +1078,7 @@ void cTextureMan::ensureContextTextures(int context1Tex, int context2Tex, int ev
             texRecord->mCLUTAddr = fl >> 8;
             if (gif == 0)
                 gif = cPS2ScratchPad_claimBuffer(SPRMan, *(unsigned int*)gifOut, -1, 0);
-            cTextureMan_buildClutUpload((sPs2UpMgr*)this, idx, &cur, &gif);
+            buildClutUpload(idx, &cur, &gif);
             sent = 1;
         }
     }
@@ -1341,33 +1291,8 @@ void cTextureMan::dropVramCopy(int idx)
 //100%
 INCLUDE_ASM("render/ps2graphicsman", cTextureMan_setTextureFilter);
 #ifdef SKIP_ASM
-// PORT: 64-bit `ulong` bitfield (GS TEX1 register layout)
-struct sGsTex1 {
-    ulong LCM : 1;
-    ulong pad0 : 1;
-    ulong MXL : 3;
-    ulong MMAG : 1;
-    ulong MMIN : 3;
-    ulong MTBA : 1;
-    ulong pad1 : 9;
-    ulong L : 2;
-    ulong pad2 : 11;
-    ulong K : 12;
-    ulong pad3 : 20;
-};
-
-struct sGfxTex1 {
-    char pad[0x40];
-    sGsTex1 tex1;
-};
-
-struct sGfxTexTable1 {
-    int pad[2];
-    sGfxTex1* entries[1];
-};
-
 /**
- * Sets the filtering fields of texture @p idx's GS TEX1 register value (+0x40): MMIN, MMAG, L and K.
+ * Sets the filtering fields of texture @p idx's GS TEX1 register value (mTEX1Bits): MMIN, MMAG, L and K.
  *
  * Only those four bit fields change. cPS2GraphicsMan_setTextureFilter__FPv calls it on mTexMan.
  *
@@ -1377,60 +1302,34 @@ struct sGfxTexTable1 {
  * @param lodL  the LOD shift (TEX1.L)
  * @param k  the LOD bias (TEX1.K)
  */
-extern "C" void cTextureMan_setTextureFilter(sGfxTexTable1* self, int idx, int mmin, int mmag, int lodL, int k)
+void cTextureMan::setTextureFilter(int idx, int mmin, int mmag, int lodL, int k)
 {
-    sGfxTex1* entry = self->entries[idx];
-    sGsTex1 tex1Reg = entry->tex1;
+    tTexInfo* entry = m_pTexInfo[idx].pTexInfo;
+    sGsTex1Reg tex1Reg = entry->mTEX1Bits;
     tex1Reg.L = lodL;
     tex1Reg.K = k;
     tex1Reg.MMIN = mmin;
     tex1Reg.MMAG = mmag;
-    entry->tex1 = tex1Reg;
+    entry->mTEX1Bits = tex1Reg;
 }
 #endif
 
 //100%
 INCLUDE_ASM("render/ps2graphicsman", cTextureMan_setTextureFunction);
 #ifdef SKIP_ASM
-// PORT: 64-bit `ulong` bitfield (GS TEX0 register layout)
-struct sGsTex0 {
-    ulong TBP0 : 14;
-    ulong TBW : 6;
-    ulong PSM : 6;
-    ulong TW : 4;
-    ulong TH : 4;
-    ulong TCC : 1;
-    ulong TFX : 2;
-    ulong CBP : 14;
-    ulong CPSM : 4;
-    ulong CSM : 1;
-    ulong CSA : 5;
-    ulong CLD : 3;
-};
-
-struct sGfxTex {
-    char pad[0x38];
-    sGsTex0 tex0;
-};
-
-struct sGfxTexTable {
-    int pad[2];
-    sGfxTex* entries[1];
-};
-
 /**
  * Sets the texture function (TEX0.TFX: modulate, decal, highlight, highlight 2) of texture @p idx.
  *
- * Changes only that field of the stored TEX0 value (+0x38); an @p idx of cTextureMan::kNoTexID is ignored.
+ * Changes only that field of the stored TEX0 value (mTEX0Bits); an @p idx of kNoTexID is ignored.
  * cPS2GraphicsMan_setTextureFunction__FPv calls it on mTexMan.
  *
- * @param idx  the texture id, or cTextureMan::kNoTexID
+ * @param idx  the texture id, or kNoTexID
  * @param tfx  the TFX value (0-3)
  */
-extern "C" void cTextureMan_setTextureFunction(sGfxTexTable* self, int idx, int tfx)
+void cTextureMan::setTextureFunction(int idx, int tfx)
 {
-    if (idx != cTextureMan::kNoTexID) {
-        self->entries[idx]->tex0.TFX = tfx;
+    if (idx != kNoTexID) {
+        m_pTexInfo[idx].pTexInfo->mTEX0Bits.TFX = tfx;
     }
 }
 #endif

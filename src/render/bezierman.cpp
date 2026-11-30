@@ -34,7 +34,6 @@ INCLUDE_ASM("render/bezierman", cPS2BezierMan_Init);
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag_AF30(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" void cBezierCache_allocateCaches(void* self, int a1, int a2, int a3, int a4, int a5, int a6);
 extern "C" void cPS2BezierMan_invokeClearPatches(cPS2BezierMan* self);
 extern const char str_4x4VifCache[];
 extern const char str_6x6VifCache[];
@@ -55,7 +54,7 @@ extern sUVTables_AF30 D_005049C0_AF30 __asm__("D_005049C0");
 /**
  * Initialises the Bezier patch manager: VIF caches, render switches, LOD distances and the UV grids.
  *
- * Sets up the patch builder at +0x10 (cBezierCache_allocateCaches with 900, 220, 140, 0, 146, 93), allocates the three VIF packet
+ * Sets up the patch builder mPatchCache (allocateCaches with 900, 220, 140, 0, 146, 93), allocates the three VIF packet
  * caches (0x38400, 0xDC00 and 0x8C00 bytes, tags str_4x4VifCache / str_6x6VifCache / str_8x8VifCache) and their positions, turns on
  * wire mode, the base pass, light maps and shadows, sets mLmapStart 0, unk_0358 8, mNearLODcm 3000 and mFarLODcm
  * 15000, calls virtual slot 17 (cPS2BezierMan_invokeClearPatches) and fills the UV grids in D_005049C0: 6 x 6 at step 0.2 and 8 x 8 at
@@ -63,7 +62,7 @@ extern sUVTables_AF30 D_005049C0_AF30 __asm__("D_005049C0");
  */
 void cPS2BezierMan::Init()
 {
-    cBezierCache_allocateCaches(&mPatchCache, 900, 220, 140, 0, 146, 93);
+    mPatchCache.allocateCaches(900, 220, 140, 0, 146, 93);
     mVifCache[0] = operator_new_tag_AF30(0x38400, str_4x4VifCache, 0, 0);
     mVifCache[1] = operator_new_tag_AF30(56320, str_6x6VifCache, 0, 0);
     mVifCache[2] = operator_new_tag_AF30(35840, str_8x8VifCache, 0, 0);
@@ -180,13 +179,13 @@ struct sBezMan_B190 {
  * Queues one Bezier patch for drawing in the list that matches its four edge LODs.
  *
  * When all four bytes of @p edgeLods are equal, the patch goes to the uniform list for that LOD: kPatchGrid_4x4 to
- * m4x4Patches (at most 900, mLod kPatchLod_4x4, unk_0C = tex4, the halfword at +0x1A6 of the patch record),
- * kPatchGrid_6x6 to m6x6Patches (at most 220, mLod kPatchLod_6x6, tex6 at +0x1A8) and kPatchGrid_8x8 to m8x8Patches (at
- * most 50, mLod kPatchLod_8x8, tex8 at +0x1AA); any other uniform value is dropped. Otherwise it goes to mMixedPatches
- * (at most 75) with mLod kPatchLod_8x8 when any edge is kPatchGrid_8x8 (else kPatchLod_4x4), unk_0C = tex8 and the four
- * edge LODs copied into mEdgeLods. Each entry stores @p patchRec in mpPatch and @p extra in unk_04. A full list drops
- * the patch silently. This is slot 22 of the cPS2BezierMan vtable (cPSPBezierMan_vtbl): the preview's 5-argument
- * AddPatch.
+ * m4x4Patches (at most 900, mLod kPatchLod_4x4, mCacheRecord = the patch record's m_sCacheRecord[0]),
+ * kPatchGrid_6x6 to m6x6Patches (at most 220, mLod kPatchLod_6x6, m_sCacheRecord[1]) and kPatchGrid_8x8 to m8x8Patches
+ * (at most 50, mLod kPatchLod_8x8, m_sCacheRecord[2]); any other uniform value is dropped. Otherwise it goes to
+ * mMixedPatches (at most 75) with mLod kPatchLod_8x8 when any edge is kPatchGrid_8x8 (else kPatchLod_4x4),
+ * mCacheRecord = m_sCacheRecord[2] and the four edge LODs copied into mEdgeLods. Each entry stores @p patchRec in
+ * mpPatch and @p extra in unk_04. A full list drops the patch silently. This is slot 22 of the cPS2BezierMan vtable
+ * (cPSPBezierMan_vtbl): the preview's 5-argument AddPatch.
  *
  * @param patchRec  the patch record
  * @param edgeLods  the four edge LODs (ePatchGrid each)
@@ -206,7 +205,7 @@ void cPS2BezierMan::AddPatch(tPatchRecord* patchRec, const unsigned char* edgeLo
                 patchEntry->unk_04 = extra;
                 patchEntry->mpPatch = patchRec;
                 patchEntry->mLod = kPatchLod_4x4;
-                patchEntry->unk_0C = patchRec->m_sCacheRecord[0];
+                patchEntry->mCacheRecord = patchRec->m_sCacheRecord[0];
             }
             break;
         case kPatchGrid_6x6:
@@ -215,7 +214,7 @@ void cPS2BezierMan::AddPatch(tPatchRecord* patchRec, const unsigned char* edgeLo
                 patchEntry->unk_04 = extra;
                 patchEntry->mLod = kPatchLod_6x6;
                 patchEntry->mpPatch = patchRec;
-                patchEntry->unk_0C = patchRec->m_sCacheRecord[1];
+                patchEntry->mCacheRecord = patchRec->m_sCacheRecord[1];
             }
             break;
         case kPatchGrid_8x8:
@@ -224,7 +223,7 @@ void cPS2BezierMan::AddPatch(tPatchRecord* patchRec, const unsigned char* edgeLo
                 patchEntry->unk_04 = extra;
                 patchEntry->mLod = kPatchLod_8x8;
                 patchEntry->mpPatch = patchRec;
-                patchEntry->unk_0C = patchRec->m_sCacheRecord[2];
+                patchEntry->mCacheRecord = patchRec->m_sCacheRecord[2];
             }
             break;
         }
@@ -237,7 +236,7 @@ void cPS2BezierMan::AddPatch(tPatchRecord* patchRec, const unsigned char* edgeLo
         int* pk = &patchEntry->mLod;
         *pk = (edgeLods[0] == kPatchGrid_8x8 || edgeLods[1] == kPatchGrid_8x8 || edgeLods[2] == kPatchGrid_8x8
                 || edgeLods[3] == kPatchGrid_8x8) ? 2 : 0;
-        patchEntry->unk_0C = patchRec->m_sCacheRecord[2];
+        patchEntry->mCacheRecord = patchRec->m_sCacheRecord[2];
         for (int i = 0; i < 4; i++) {
             patchEntry->mEdgeLods[i] = edgeLods[i];
         }

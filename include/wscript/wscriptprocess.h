@@ -55,7 +55,7 @@ struct cWScriptTask {
     // [R] cWScriptProcess's destructor frees its task array (delete[], array cookie 0x10 before it) with cMemMan_free.
     static void operator delete[](void* p) { cMemMan_free(p); }
     virtual ~cWScriptTask();             // 1; g++'s own symbol _$_12cWScriptTask (the retail label renamed)
-    virtual void update();                                         // 2
+    virtual void update() __asm__("cWScriptTask_update");                                          // 2
     virtual void dispatchTaskEvent(const struct tWScriptEvent& event) __asm__("cWScriptTask_dispatchTaskEvent"); // 3
     virtual void taskStart() __asm__("cWScriptTask_taskStart");                                      // 4
     virtual void taskUpdate() __asm__("cWScriptTask_taskUpdate");                                     // 5

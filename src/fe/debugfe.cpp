@@ -2983,86 +2983,50 @@ char* cScreenKeyboard::getPasswordText()
 //100%
 INCLUDE_ASM("fe/debugfe", cScreenKeyboard_pressKey);
 #ifdef SKIP_ASM
-struct cDbgKbdTarget {
-    int f0;
-    int f4;
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19(int, int);
-};
-
-struct sDbgKbd {
-    char pad0[0xD0];
-    cDbgKbdTarget* obj;
-    int maxLen;
-    char padD8[0xC];
-    int caps;
-    char padE8[4];
-    char buf[0x80];
-    int cur;
-    int key;
-};
-
 /**
- * Applies the on-screen keyboard's selected key (mCurrentKey, +0x170) to the input text at +0xEC, then notifies the
- * owning state.
+ * Applies the on-screen keyboard's selected key (mCurrentKey) to the input text mHiScoreName, then notifies the owning
+ * state.
  *
- * Keys 0-9 write a digit and 10-35 a letter (lower case unless mShiftOn, +0xE4, is set) at mCursorPos (+0x16C); 38
- * writes a space. 36 (arrLeft) moves the cursor back one and cuts the text there; 37 (arrRight) moves it forward one
- * and writes a terminator at the new place. Moving forward stops below mMaxChars (+0xD4). Finally the owner state at
- * +0xD0 gets its virtual slot 19 with (0, kONKEYBOARDEND) for kKeyEnd or (0, kONKEYBOARDKEY) for any other. Called by
- * the keyboard's input handler cScreenKeyboard_onInput.
+ * The digit keys write a digit and the letter keys a letter (lower case unless mShiftOn is set) at mCursorPos;
+ * kKeySpace writes a space. kKeyLeft (arrLeft) moves the cursor back one and cuts the text there; kKeyRight (arrRight)
+ * moves it forward one and writes a terminator at the new place. Moving forward stops below mMaxChars. Finally the
+ * owner state (mpState) gets an onWidgetEvent with no widget and kONKEYBOARDEND for kKeyEnd or kONKEYBOARDKEY for any
+ * other key. Called by the keyboard's input handler onInput.
  *
  * Likely bugs: the digit and space keys do not write a terminator after the new character (the letter keys do), so
  * characters cut off by arrLeft come back after typing a digit or a space; arrRight at the end of the text leaves the
  * old terminator in place, so what is typed after it is hidden.
  */
-extern "C" void cScreenKeyboard_pressKey(sDbgKbd* self)
+void cScreenKeyboard::pressKey()
 {
-    int k = self->key;
-    if (k >= 0 && k < 10) {
-        self->buf[self->cur] = self->key + '0';
-        if (self->cur + 1 < self->maxLen)
-            self->cur = self->cur + 1;
-    } else if (k >= 10 && k < 36) {
-        int letterBase = !self->caps ? 'a' : 'A';
-        self->buf[self->cur] = letterBase + (self->key - 10);
-        if (self->cur + 1 < self->maxLen)
-            self->cur = self->cur + 1;
-        self->buf[self->cur] = 0;
-    } else if (k == cScreenKeyboard::kKeyLeft) {
-        if (self->cur > 0)
-            self->cur = self->cur - 1;
-        self->buf[self->cur] = 0;
-    } else if (k == cScreenKeyboard::kKeyRight) {
-        if (self->cur + 1 < self->maxLen)
-            self->cur = self->cur + 1;
-        self->buf[self->cur] = 0;
-    } else if (k == cScreenKeyboard::kKeySpace) {
-        self->buf[self->cur] = ' ';
-        if (self->cur + 1 < self->maxLen)
-            self->cur = self->cur + 1;
+    int k = mCurrentKey;
+    if (k >= 0 && k < kKeyFirstLetter) {
+        mHiScoreName[mCursorPos] = mCurrentKey + '0';
+        if (mCursorPos + 1 < mMaxChars)
+            mCursorPos = mCursorPos + 1;
+    } else if (k >= kKeyFirstLetter && k < kKeyLeft) {
+        int letterBase = !mShiftOn ? 'a' : 'A';
+        mHiScoreName[mCursorPos] = letterBase + (mCurrentKey - kKeyFirstLetter);
+        if (mCursorPos + 1 < mMaxChars)
+            mCursorPos = mCursorPos + 1;
+        mHiScoreName[mCursorPos] = 0;
+    } else if (k == kKeyLeft) {
+        if (mCursorPos > 0)
+            mCursorPos = mCursorPos - 1;
+        mHiScoreName[mCursorPos] = 0;
+    } else if (k == kKeyRight) {
+        if (mCursorPos + 1 < mMaxChars)
+            mCursorPos = mCursorPos + 1;
+        mHiScoreName[mCursorPos] = 0;
+    } else if (k == kKeySpace) {
+        mHiScoreName[mCursorPos] = ' ';
+        if (mCursorPos + 1 < mMaxChars)
+            mCursorPos = mCursorPos + 1;
     }
-    if (self->key == cScreenKeyboard::kKeyEnd)
-        self->obj->v19(0, cUIState::kONKEYBOARDEND);
+    if (mCurrentKey == kKeyEnd)
+        mpState->onWidgetEvent(0, cUIState::kONKEYBOARDEND);
     else
-        self->obj->v19(0, cUIState::kONKEYBOARDKEY);
+        mpState->onWidgetEvent(0, cUIState::kONKEYBOARDKEY);
 }
 #endif
 

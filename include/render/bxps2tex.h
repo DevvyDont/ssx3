@@ -39,6 +39,39 @@
 
 #include "layout.h"
 
+// sGsTex0Reg / sGsTex1Reg: the GS TEX0 / TEX1 register layouts (64-bit; field names from the GS register manual, the
+// struct names ours). tTexInfo keeps its TEX0 / TEX1 words in unions with them: [U] cTextureMan::setTextureFunction
+// sets TEX0's TFX, cTextureMan::setTextureFilter TEX1's MMIN / MMAG / L / K, cTextureMan::LockFrameToTexture and
+// ShadowClearLockTexture read TEX0's TW / TH / PSM.
+struct sGsTex0Reg {
+    ulong TBP0 : 14;
+    ulong TBW : 6;
+    ulong PSM : 6;
+    ulong TW : 4;
+    ulong TH : 4;
+    ulong TCC : 1;
+    ulong TFX : 2;
+    ulong CBP : 14;
+    ulong CPSM : 4;
+    ulong CSM : 1;
+    ulong CSA : 5;
+    ulong CLD : 3;
+};
+
+struct sGsTex1Reg {
+    ulong LCM : 1;
+    ulong pad0 : 1;
+    ulong MXL : 3;
+    ulong MMAG : 1;
+    ulong MMIN : 3;
+    ulong MTBA : 1;
+    ulong pad1 : 9;
+    ulong L : 2;
+    ulong pad2 : 11;
+    ulong K : 12;
+    ulong pad3 : 20;
+};
+
 // One texture's record (0x58 [R]: cMemMan_alloc(0x58, "NBTexInfo") in cTextureMan_NewNonBindTexID, "BTexInfo" in
 // cTextureMan_NewBindTexID). Type name: On Tour's tTexInfo (the record tLinkTexInfo points to; a different 0x14 PSP
 // layout there) - the retail type name is not attested (the preview's asserts call a record variable "Tex").
@@ -72,11 +105,18 @@ struct tTexInfo {
     int mTexBlock;          // 0x30 [P] "Tex.mTexBlock >= 0"; [U] the texture's block index in its heap's block table
                             //      (cTextureMan_unlockTexture / cTextureMan_RemoveTexture / cTextureMan_ensureContextTextures)
     int mCLUTBlock;         // 0x34 [P] "Tex.mCLUTBlock >= 0"; [U] the CLUT's block index (cTextureMan_RemoveTexture / cTextureMan_ensureContextTextures)
-    unsigned long mTEX0;    // 0x38 (our name; GS TEX0, 64-bit) [P] Tex.Width() / Tex.Height() decode its TW / TH;
-                            //      [U] cTextureMan_AddTexture builds it, cTextureMan_selectContextTexture writes it (reg 0x06 / 0x07),
-                            //      cTextureMan_setTextureFunction sets TFX, cTextureMan_rearrangeMipLevels / cTextureMan_LockFrameToTexture / cTextureMan_ShadowClearLockTexture decode it
-    unsigned long mTEX1;    // 0x40 (our name; GS TEX1) [U] cTextureMan_AddTexture, cTextureMan_selectContextTexture (reg 0x14 / 0x15),
-                            //      cTextureMan_setTextureFilter sets MMIN / MMAG / L / K
+    union {
+        unsigned long mTEX0;    // 0x38 (our name; GS TEX0, 64-bit) [P] Tex.Width() / Tex.Height() decode its TW / TH;
+                                //      [U] cTextureMan_AddTexture builds it, cTextureMan_selectContextTexture writes it
+                                //      (reg 0x06 / 0x07), cTextureMan_rearrangeMipLevels decodes it
+        sGsTex0Reg mTEX0Bits;   // 0x38 the same word by field: setTextureFunction sets TFX, LockFrameToTexture /
+                                //      ShadowClearLockTexture read TW / TH / PSM
+    };
+    union {
+        unsigned long mTEX1;    // 0x40 (our name; GS TEX1) [U] cTextureMan_AddTexture, cTextureMan_selectContextTexture
+                                //      (reg 0x14 / 0x15)
+        sGsTex1Reg mTEX1Bits;   // 0x40 the same word by field: setTextureFilter sets MMIN / MMAG / L / K
+    };
     unsigned long mMIPTBP1; // 0x48 (our name; GS MIPTBP1 level widths) [U] cTextureMan_AddTexture, cTextureMan_selectContextTexture (0x34 / 0x35)
     unsigned long mMIPTBP2; // 0x50 (our name; GS MIPTBP2) [U] cTextureMan_AddTexture, cTextureMan_selectContextTexture (0x36 / 0x37, 4+ levels)
 };
@@ -159,6 +199,11 @@ struct cTextureMan {
     void selectContextTexture(int idx, int slot, ulong** dma) __asm__("cTextureMan_selectContextTexture");
     void dropVramCopy(int idx) __asm__("cTextureMan_dropVramCopy");
     void resetBoundTextures() __asm__("cTextureMan_resetBoundTextures");
+    void LockFrameToTexture(int idx, ulong** pp) __asm__("cTextureMan_LockFrameToTexture");
+    void ShadowClearLockTexture(int idx, float* color, ulong** pp) __asm__("cTextureMan_ShadowClearLockTexture");
+    void buildClutUpload(int idx, ulong** dma, ulong** gif) __asm__("cTextureMan_buildClutUpload");
+    void setTextureFilter(int idx, int mmin, int mmag, int lodL, int k) __asm__("cTextureMan_setTextureFilter");
+    void setTextureFunction(int idx, int tfx) __asm__("cTextureMan_setTextureFunction");
 };
 
 CHECK_OFFSET(tTexInfo, mMemAlloc, 0x00);

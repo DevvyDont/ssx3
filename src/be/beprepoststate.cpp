@@ -321,7 +321,6 @@ void cBEProfileLib::init(int reload)
 //100%
 INCLUDE_ASM("be/beprepoststate", cBEProfileLib_resetAllRelations);
 #ifdef SKIP_ASM
-extern "C" void cBECharProfileDB_resetRelations(void* p, int i);
 
 /**
  * Runs cBECharProfileDB_resetRelations on each of a profile's ten character records (0xF88 bytes apart), passing the character index.
@@ -333,7 +332,7 @@ void cBEProfileLib::resetAllRelations()
 {
     int i;
     for (i = 0; i < 10; i++) {
-        cBECharProfileDB_resetRelations(&charProfile[i], i);
+        charProfile[i].resetRelations(i);
     }
 }
 #endif

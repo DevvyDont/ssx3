@@ -1780,36 +1780,20 @@ void cDynamicSprayFX::reset()
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cDynamicSprayFX_reinitEmitters);
 #ifdef SKIP_ASM
-
-
-// One of the ten spray settings (0xE8 bytes): an emitter's particle data, then four velocity scales (names ours).
-struct cDynamicSprayFX_reinitEmitters_sSpray {
-    tParticleData mParticleData;    // 0x00
-    float mVelocityScales[4];       // 0xD8
-};
-
-struct cDynamicSprayFX_reinitEmitters_sFx {
-    char pad0[0x28];
-    cDynamicColourEmitter* elems;     // 0x28
-    cDynamicSprayFX_reinitEmitters_sSpray* data; // 0x2C
-    char pad30[0x60 - 0x30];
-    int mbReinitEmitters;           // 0x60
-};
-
 /**
- * Re-initialises the ten spray emitters from their spray settings and clears the re-init flag (+0x60).
+ * Re-initialises the ten spray emitters from their spray settings and clears the re-init flag (mbReinitEmitters).
  *
- * Emitter i (0x210 bytes each, array at +0x28) gets its virtual slot 3 called with settings set i (0xE8 bytes each,
- * array at +0x2C) and the emitter's float at +0x58. The cDynamicSprayFX constructor calls it, and cDynamicSprayFX_update does
- * when +0x60 is set.
+ * Emitter i of mEmitters gets setupEmitter (virtual slot 3) with spray setting i of mSprayData and the emitter's
+ * m_emitter.SeedX0 (a setting starts with its tParticleData). The cDynamicSprayFX constructor calls it, and update
+ * does while mbReinitEmitters is set.
  */
-extern "C" void cDynamicSprayFX_reinitEmitters(cDynamicSprayFX_reinitEmitters_sFx* self)
+void cDynamicSprayFX::reinitEmitters()
 {
     int i;
     for (i = 0; i < 10; i++) {
-        self->elems[i].setupEmitter(&self->data[i].mParticleData, self->elems[i].m_emitter.SeedX0);
+        mEmitters[i].setupEmitter((tParticleData*)&mSprayData[i], mEmitters[i].m_emitter.SeedX0);
     }
-    self->mbReinitEmitters = 0;
+    mbReinitEmitters = 0;
 }
 #endif
 
@@ -3168,25 +3152,19 @@ INCLUDE_ASM("visualfx/boardwakefx", cDynamicSprayFX_render);
 extern "C" void cDynamicColourEmitter_render(void* self, int mode);
 
 
-struct cDynamicSprayFX_render_sFx {
-    cRider* owner;                  // 0x0
-    char pad_0x04[0x24];
-    cDynamicColourEmitter* wakes;     // 0x28
-};
-
 /**
  * Draws a rider's snow spray: renders each enabled emitter that has live particles, when the rider is on screen.
  *
- * Does nothing unless the rider's mIsOnScreen is set. Of the ten emitters (+0x28) it renders those whose m_enabled is
+ * Does nothing unless the rider's mIsOnScreen is set. Of the ten mEmitters it renders those whose m_enabled is
  * set and whose m_enabledCount is positive, with cDynamicColourEmitter_render mode 7.
  * cRiderHandler_renderRiderFX and cAI_render call it on cRiderHandler + 0xB40.
  */
-extern "C" void cDynamicSprayFX_render(cDynamicSprayFX_render_sFx* self)
+void cDynamicSprayFX::render()
 {
-    if (self->owner->mIsOnScreen != 0) {
+    if (mIsOnScreen != 0) {
         int i;
         for (i = 0; i < 10; i++) {
-            cDynamicColourEmitter* w = &self->wakes[i];
+            cDynamicColourEmitter* w = &mEmitters[i];
             if (w->m_enabled != 0 && w->m_enabledCount > 0) {
                 cDynamicColourEmitter_render(w, 7);
             }

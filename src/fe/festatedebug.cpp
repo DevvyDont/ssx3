@@ -1,6 +1,7 @@
 #include "common.h"
 #include "vtable.h"
 #include "ui/uithing.h"
+#include "ui/uiinput.h"
 #include "fe/screenkeyboard.h"
 #include "ui/uiscreen.h"
 #include "ui/uiengine.h"
@@ -112,86 +113,47 @@ INCLUDE_ASM("fe/festatedebug", cScreenKeyboard_onInput);
 #ifdef SKIP_ASM
 int GetHashValue32(char* str);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" void cScreenKeyboard_getCursorObjName(void* self, int id, char* buf);
-extern "C" void cScreenKeyboard_kbMoveLeft(void* self);
-extern "C" void cScreenKeyboard_kbMoveRight(void* self);
-extern "C" void cScreenKeyboard_kbMoveUp(void* self);
-extern "C" void cScreenKeyboard_kbMoveDown(void* self);
-extern "C" void cScreenKeyboard_pressKey(void* self);
-extern "C" void cScreenKeyboard_toggleShift(void* self);
-
-struct sDbgInput_180EF0 {
-    char pad0[0x8];
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual int isNext();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual int isUp();
-    virtual int isDown();
-    virtual int isLeft();
-    virtual int isRight();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual int isRShift2();
-};
 
 /**
  * Handles one input event on the on-screen debug keyboard: moves the key cursor or presses the highlighted key, and
  * moves the highlight to match.
  *
- * Before acting, it builds the highlighted key's object name for the current key index (sel, +0x170) with
- * cScreenKeyboard_getCursorObjName() and calls slot 9 of that screen object (found with cUIScreen_getObjectByHashName()) with 0; after
- * acting it does the same for the new index with 1. Only the first matching input is handled, tested through @p in's
- * virtual slots (cFEInput's order): isLeft (19) cScreenKeyboard_kbMoveLeft(), isRight (20) cScreenKeyboard_kbMoveRight(), isUp (17)
- * cScreenKeyboard_kbMoveUp(), isDown (18) cScreenKeyboard_kbMoveDown() (cursor moves), isNext (5) cScreenKeyboard_pressKey() (types the key), isRShift2
- * (26) cScreenKeyboard_toggleShift() (toggles the +0xE4 flag). The object sits in vtable cScreenKeyboard_vtbl next to
- * cScreenKeyboard__cScreenKeyboard.
+ * Before acting, it builds the highlighted key's object name for the current key index (mCurrentKey) with
+ * getCursorObjName() and hides that screen object (found with cUIScreen_getObjectByHashName()); after acting it does
+ * the same for the new index and shows it. Only the first matching input is handled, in this order: isLeft
+ * kbMoveLeft(), isRight kbMoveRight(), isUp kbMoveUp(), isDown kbMoveDown() (cursor moves), isNext
+ * pressKey() (types the key), isRShift2 toggleShift() (toggles mShiftOn).
  *
- * @param in  the UI input to read
- * @return always 1 (input consumed)
+ * @param pInput  the UI input to read
+ * @return always true (input consumed)
  */
-extern "C" int cScreenKeyboard_onInput(cScreenKeyboard* self, sDbgInput_180EF0* in)
+bool cScreenKeyboard::onInput(const cUIInput* pInput)
 {
     char buf[0x20];
-    cScreenKeyboard_getCursorObjName((self), self->mCurrentKey, buf);
-    cUIThing* keyObject = (cUIThing*)cUIScreen_getObjectByHashName((self), GetHashValue32(buf));
+    getCursorObjName(mCurrentKey, buf);
+    cUIThing* keyObject = (cUIThing*)cUIScreen_getObjectByHashName(this, GetHashValue32(buf));
     if (keyObject) {
         keyObject->setVisible(0);
     }
-    if (in->isLeft()) {
-        cScreenKeyboard_kbMoveLeft((self));
-    } else if (in->isRight()) {
-        cScreenKeyboard_kbMoveRight((self));
-    } else if (in->isUp()) {
-        cScreenKeyboard_kbMoveUp((self));
-    } else if (in->isDown()) {
-        cScreenKeyboard_kbMoveDown((self));
-    } else if (in->isNext()) {
-        cScreenKeyboard_pressKey((self));
-    } else if (in->isRShift2()) {
-        cScreenKeyboard_toggleShift((self));
+    if (pInput->isLeft()) {
+        kbMoveLeft();
+    } else if (pInput->isRight()) {
+        kbMoveRight();
+    } else if (pInput->isUp()) {
+        kbMoveUp();
+    } else if (pInput->isDown()) {
+        kbMoveDown();
+    } else if (pInput->isNext()) {
+        pressKey();
+    } else if (pInput->isRShift2()) {
+        toggleShift();
     }
-    cScreenKeyboard_getCursorObjName((self), self->mCurrentKey, buf);
-    keyObject = (cUIThing*)cUIScreen_getObjectByHashName((self), GetHashValue32(buf));
+    getCursorObjName(mCurrentKey, buf);
+    keyObject = (cUIThing*)cUIScreen_getObjectByHashName(this, GetHashValue32(buf));
     if (keyObject) {
         keyObject->setVisible(1);
     }
-    return 1;
+    return true;
 }
 #endif
 

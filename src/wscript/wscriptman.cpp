@@ -502,13 +502,11 @@ void cWScriptMan::runScript1(int* handle, tInstanceRecord* inst)
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_isFunc);
 #ifdef SKIP_ASM
 
-extern "C" luno_cLunoVar* luno_cLunoTable_get1(void* table, luno_cLunoVar* key);
-
 /**
  * Tells whether a world section's script table defines a given function.
  *
  * Returns false when section @p idx has no table at +0x3CC. Otherwise makes an index key from @p value, looks it up
- * with luno_cLunoTable_get1 and checks the result's type is eLunoVar_Func ([O] On Tour: bool isFunc).
+ * with luno::cLunoTable::get and checks the result's type is eLunoVar_Func ([O] On Tour: bool isFunc).
  *
  * @param idx  the world section (On Tour sectionId)
  * @param value  the function id (On Tour funcId)
@@ -520,7 +518,7 @@ bool cWScriptMan::isFunc(int idx, int value)
         luno_cLunoVar key;
         key.Type = eLunoVar_Index;
         *(int*)key.castIndex() = value;
-        return luno_cLunoTable_get1(GlobalTables[idx], &key)->Type == eLunoVar_Func;
+        return GlobalTables[idx]->get(key).Type == eLunoVar_Func;
     }
     return false;
 }
@@ -557,7 +555,7 @@ void cWScriptMan::runFunc(int idx, int value)
     *(int*)key.castIndex() = value;
     luno_cLunoTable** base = GlobalTables;
     luno_cLunoTable** slot = base + idx;
-    luno_cLunoFunc scriptFunc = *(luno_cLunoFunc*)luno_cLunoTable_get1(*slot, &key);
+    luno_cLunoFunc scriptFunc = *(luno_cLunoFunc*)(*slot)->get(key).Data.Raw; // a type-5 value's {Chunk, FuncNum}
     luno_cLunoVar ret;
     ret.Type = eLunoVar_Nil;
     ret.Data.Int = 0;
@@ -2376,58 +2374,38 @@ void cWScriptMan::collectInst(int id, unsigned int* instIds, int size)
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_writeToReplayFrame);
 #ifdef SKIP_ASM
-struct sWSVtVBB10 {
-    short delta;
-    short index;
-    void (*fn)(void*, void*, int);
-};
-
-struct sWSManBB10 {
-    char pad0[0x28C];
-    cWorld* world;                // 0x28C
-    char pad290[0x28];
-    void* list2B8;              // 0x2B8
-    void* list2BC;              // 0x2BC
-    char tables[1][0x10C];      // 0x2C0
-    void* objs[50];             // 0x3CC
-};
-
-class cCollectPool_writeToReplayFrame_cObj;
-extern "C" void cCollectPool_writeToReplayFrame(void* a, cBxReplayFrame* obj);
-extern "C" void cWScriptMan_writeReplayProcessList(cWScriptMan* self, void** list, cBxReplayFrame* stream);
 extern "C" int cWScriptCache_getScriptBase(void* a, int id);
-extern "C" void luno_cLunoTable_writeToReplayFrame(void* obj, void* stream, int a2);
 
 /**
  * Saves the world script manager into a replay frame.
  *
  * Writes the first 0x28C bytes of the manager (the stream's virtual slot 1), the collect pool
- * (cCollectPool_writeToReplayFrame), the active and start process lists (cWScriptMan_writeReplayProcessList), the
- * number of section global tables in use (+0x3CC, 50 slots) and for each its index and its contents
- * (luno_cLunoTable_writeToReplayFrame, relative to the section's script base from cWScriptCache_getScriptBase).
+ * (cCollectPool::writeToReplayFrame), the active and add process lists (writeReplayProcessList), the number of section
+ * global tables in use (GlobalTables, 50 slots) and for each its index and its contents (luno::cLunoTable::
+ * writeToReplayFrame, relative to the section's script base from cWScriptCache_getScriptBase).
  *
  * @param stream  the replay frame stream
  */
-extern "C" void cWScriptMan_writeToReplayFrame(sWSManBB10* self, cBxReplayFrame* stream)
+void cWScriptMan::writeToReplayFrame(cBxReplayFrame* stream)
 {
     int count;
     int j;
     {
-        stream->write((const char*)self, 652);
+        stream->write((const char*)this, 652);
     }
     {
         int k;
         for (k = 0; k < 1; k++) {
-            cCollectPool_writeToReplayFrame(self->tables[k], stream);
+            CollectPools[k].writeToReplayFrame(stream);
         }
     }
-    ((cWScriptMan*)self)->writeReplayProcessList(&self->list2B8, stream);
-    ((cWScriptMan*)self)->writeReplayProcessList(&self->list2BC, stream);
+    writeReplayProcessList(&ActiveList, stream);
+    writeReplayProcessList(&AddList, stream);
     count = 0;
     {
         int i;
         for (i = 0; i < 50; i++) {
-            if (self->objs[i] != 0) {
+            if (GlobalTables[i] != 0) {
                 count++;
             }
         }
@@ -2436,11 +2414,11 @@ extern "C" void cWScriptMan_writeToReplayFrame(sWSManBB10* self, cBxReplayFrame*
         stream->write((const char*)&count, 4);
     }
     for (j = 0; j < 50; j++) {
-        if (self->objs[j] != 0) {
+        if (GlobalTables[j] != 0) {
             int scriptBase;
             stream->write((const char*)&j, 4);
-            scriptBase = cWScriptCache_getScriptBase(self->world->m_pWScriptCache, j);
-            luno_cLunoTable_writeToReplayFrame(self->objs[j], stream, scriptBase);
+            scriptBase = cWScriptCache_getScriptBase(World->m_pWScriptCache, j);
+            GlobalTables[j]->writeToReplayFrame(stream, scriptBase);
         }
     }
 }
@@ -2449,26 +2427,22 @@ extern "C" void cWScriptMan_writeToReplayFrame(sWSManBB10* self, cBxReplayFrame*
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_writeReplayProcessList);
 #ifdef SKIP_ASM
-extern "C" int cProcessList_getCount(cProcessList* self);
-extern "C" void cWScriptProcess_writeToReplayFrame(void* node, void* stream);
-
-
 /**
- * Saves a process list into a replay frame: its count (cProcessList_getCount), then per process its ID (+0x20) and its
- * state (cWScriptProcess_writeToReplayFrame).
+ * Saves a process list into a replay frame: its count (cProcessList::getCount), then per process its ID (+0x20) and
+ * its state (cWScriptProcess::writeToReplayFrame).
  *
  * @param list  the process list
  * @param stream  the replay frame stream
  */
-void cWScriptMan::writeReplayProcessList(void** list, cBxReplayFrame* stream)
+void cWScriptMan::writeReplayProcessList(cProcessList* list, cBxReplayFrame* stream)
 {
-    int n = ((cProcessList*)list)->getCount();
+    int n = list->getCount();
     stream->write((const char*)&n, 4);
-    cWScriptProcess* node = (cWScriptProcess*)((char*)*list);
+    cWScriptProcess* node = list->List;
     while (((char*)node) != 0) {
         int id = (int)node->ProcessId;
         stream->write((const char*)&id, 4);
-        cWScriptProcess_writeToReplayFrame(node, stream);
+        node->writeToReplayFrame(stream);
         node = (cWScriptProcess*)node->Next;
     }
 }
@@ -2481,12 +2455,8 @@ struct cWScriptListHead;
 extern "C" void* cProcessList_removeHead(cProcessList* self);
 int cProcessList_addProcess(void* self, void* a1);
 extern "C" int cWScriptCache_getScriptBase(void* a, int id);
-class cCollectPool_readFromReplayFrame_cObj;
-extern "C" void cCollectPool_readFromReplayFrame(void* a, cBxReplayFrame* obj);
 class cWScriptMan_readReplayProcessList_cStream;
 extern "C" void cWScriptMan_readReplayProcessList(cWScriptMan* self, cProcessList* list, cBxReplayFrame* stream);
-extern "C" void luno_cLunoTable_emptyTable(void* obj);
-extern "C" void luno_cLunoTable_readFromReplayFrame(void* obj, cBxReplayFrame* stream, int a2);
 
 /**
  * Restores the world script manager's state from a replay frame.
@@ -2505,7 +2475,7 @@ void cWScriptMan::readFromReplayFrame(cBxReplayFrame* stream)
     {
         int k;
         for (k = 0; k < 1; k++) {
-            cCollectPool_readFromReplayFrame(&CollectPools[k], stream);
+            CollectPools[k].readFromReplayFrame(stream);
         }
     }
     cWScriptProcess* process;
@@ -2523,7 +2493,7 @@ void cWScriptMan::readFromReplayFrame(cBxReplayFrame* stream)
         int i;
         for (i = 0; i < 50; i++) {
             if (GlobalTables[i] != 0) {
-                luno_cLunoTable_emptyTable(GlobalTables[i]);
+                GlobalTables[i]->emptyTable();
             }
         }
     }
@@ -2533,7 +2503,7 @@ void cWScriptMan::readFromReplayFrame(cBxReplayFrame* stream)
         int id;
         stream->read((char*)&id, 4);
         int scriptBase = cWScriptCache_getScriptBase(World->m_pWScriptCache, id);
-        luno_cLunoTable_readFromReplayFrame(GlobalTables[id], stream, scriptBase);
+        GlobalTables[id]->readFromReplayFrame(stream, scriptBase);
     }
     Inst = 0;
     CollideInfo = 0;
@@ -2552,8 +2522,6 @@ public:
     virtual void v01();
     virtual void Read(void* dst, int size);
 };
-
-extern "C" void cWScriptProcess_readFromReplayFrame(void* proc, cBxReplayFrame* stream);
 
 /**
  * Restores a process list from a replay frame: reads a count, then per entry a process ID; that process is taken out of
@@ -2575,7 +2543,7 @@ void cWScriptMan::readReplayProcessList(cProcessList* list, cBxReplayFrame* stre
         stream->read((char*)&id, 4);
         cWScriptProcess* node = (cWScriptProcess*)IdleList.findProcess1(id);
         IdleList.removeProcess(node);
-        cWScriptProcess_readFromReplayFrame(node, stream);
+        node->readFromReplayFrame(stream);
         list->appendProcess(node);
     }
 }
@@ -2883,45 +2851,28 @@ extern "C" void cCollectPool_collectInst(void* ep, unsigned int* instIds, int si
 //100%
 INCLUDE_ASM("wscript/wscriptman", cCollectPool_writeToReplayFrame);
 #ifdef SKIP_ASM
-class cCollectPool_writeToReplayFrame_cObj {
-public:
-    // slot N at vtable offset N*8
-    virtual int write(void* a, int b);
-};
-
 /**
- * Writes collect pool @p collectPool into a replay stream: its 0x10C bytes through the stream's virtual slot 1.
+ * Writes the collect pool into a replay stream: its 0x10C bytes through the stream's virtual slot 1.
  *
- * @param collectPool  the collect pool
- * @param obj  the replay stream
- * @return the stream call's result
+ * @param stream  the replay stream
  */
-extern "C" void cCollectPool_writeToReplayFrame(void* collectPool, cBxReplayFrame* obj)
+void cCollectPool::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    obj->write((const char*)collectPool, 268);
+    stream->write((const char*)this, 268);
 }
 #endif
 
 //100%
 INCLUDE_ASM("wscript/wscriptman", cCollectPool_readFromReplayFrame);
 #ifdef SKIP_ASM
-class cCollectPool_readFromReplayFrame_cObj {
-public:
-    // slot N at vtable offset N*8
-    virtual int v01(void* a, int b);
-    virtual int read(void* a, int b);
-};
-
 /**
- * Reads collect pool @p collectPool from a replay stream: its 0x10C bytes through the stream's virtual slot 2.
+ * Reads the collect pool from a replay stream: its 0x10C bytes through the stream's virtual slot 2.
  *
- * @param collectPool  the collect pool
- * @param obj  the replay stream
- * @return the stream call's result
+ * @param stream  the replay stream
  */
-extern "C" void cCollectPool_readFromReplayFrame(void* collectPool, cBxReplayFrame* obj)
+void cCollectPool::readFromReplayFrame(cBxReplayFrame* stream)
 {
-    obj->read((char*)collectPool, 268);
+    stream->read((char*)this, 268);
 }
 #endif
 

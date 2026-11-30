@@ -25,7 +25,7 @@
 //   [P] the July 2003 preview's assert strings (fe/feboltfilemanager.cpp);
 //   [R] retail's init / destructor (cFEBoltFileManager_init / cFEBoltFileManager_purge / cFEBoltFileManager_freeFile);
 //   [U] how retail code uses the field (src/fe/festatecharequipdetail.cpp: the cache's methods cFEBoltFileManager_init ...
-//       cFEBoltFileManager_getUseCount, and the sFileCache / sFileSlot view of cFEBoltFileManager_startDeferredModelPartLoads / cFEBoltFileManager_startDeferredPartTextureLoads);
+//       cFEBoltFileManager_getUseCount, startDeferredModelPartLoads / startDeferredPartTextureLoads);
 //   [O] SSX On Tour's DWARF, the sibling record tFEAsyncFile (names of the shared fields).
 
 #include "layout.h"
@@ -76,7 +76,7 @@ struct tBoltFile {
     int refCount;                   // 0x114 [P] mFiles[charID][fileIndex].refCount (== 0 / > 0); [U] cFEBoltFileManager_requestFile
                                     //       adds a use, cFEBoltFileManager_releaseFile gives it back; eviction needs 0
     int fileSize;                   // 0x118 [O] tFEAsyncFile::fileSize; [U] BXFILE_sizez / unpacksizez; mMemUsed sums it
-    unsigned int stamp;             // 0x11C [U] the least-recently-used / queue stamp (name ours; a bank's unk_B4008
+    unsigned int stamp;             // 0x11C [U] the least-recently-used / queue stamp (name ours; a bank's mNextStamp
                                     //       counter, 0 = deferred); eviction and cFEBoltFileManager_startNextQueuedLoad pick the lowest (sltu)
 };
 
@@ -100,7 +100,7 @@ struct cFEBoltFileManager {
                                     //       file size, release subtracts it; cFEBoltFileManager_makeRoom keeps it <= 9,999,999
     int mNumLoadThreads;            // 0xB4004 [P] mNumLoadThreads < kMaxLoadThreads; [R] init 0; [U] cFEBoltFileManager_loadFile counts
                                     //       an async load up, cFEBoltFileManager_update / cFEBoltFileManager_releaseFile down; queued loads start at 0
-    int unk_B4008[10];              // 0xB4008 [R] init 1 per bank; [U] each bank's next stamp (tBoltFile::stamp)
+    int mNextStamp[10];             // 0xB4008 (name ours) [R] init 1 per bank; [U] each bank's next stamp (tBoltFile::stamp)
 
     // Methods bound to their retail symbols by asm labels.
     void init() __asm__("cFEBoltFileManager_init");
@@ -114,6 +114,8 @@ struct cFEBoltFileManager {
     void makeRoom(int bank, int size) __asm__("cFEBoltFileManager_makeRoom");
     void evictBytes(int bank, int size) __asm__("cFEBoltFileManager_evictBytes");
     void loadFile(int bank, int i) __asm__("cFEBoltFileManager_loadFile");
+    void startDeferredModelPartLoads(int bank) __asm__("cFEBoltFileManager_startDeferredModelPartLoads");
+    void startDeferredPartTextureLoads(int bank) __asm__("cFEBoltFileManager_startDeferredPartTextureLoads");
     void releaseFile(int bank, int i) __asm__("cFEBoltFileManager_releaseFile");
     bool isBankIdle(int bank) __asm__("cFEBoltFileManager_isBankIdle");
     bool isFileLoading(int bank, int i) __asm__("cFEBoltFileManager_isFileLoading");
@@ -134,7 +136,7 @@ struct cFEBoltFileManager {
 CHECK_OFFSET(cFEBoltFileManager, mFiles, 0x00000);
 CHECK_OFFSET(cFEBoltFileManager, mMemUsed, 0xB4000);
 CHECK_OFFSET(cFEBoltFileManager, mNumLoadThreads, 0xB4004);
-CHECK_OFFSET(cFEBoltFileManager, unk_B4008, 0xB4008);
+CHECK_OFFSET(cFEBoltFileManager, mNextStamp, 0xB4008);
 CHECK_SIZE(cFEBoltFileManager, 0xB4030);
 
 // The file-index hash table beside the cache (names ours: [R] cFEBoltFileManager_init allocates it as cMemMan_alloc(8004,

@@ -1193,29 +1193,21 @@ unsigned int cPS2ScratchPad::flushBuffer(int size, int flags)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("render/lightman", cPS2ScratchPad_flushBufferTo);
 #ifdef SKIP_ASM
-struct sLmStack {
-    char pad_0x00[0xC];
-    int depth;          // 0x0C
-    char pad_0x10[4];
-    int marks[1];       // 0x14
-};
-
-extern "C" void cPS2ScratchPad_flushBuffer(sLmStack* self, int size, int arg, int base);
-
 /**
- * Flushes the ring's current buffer up to @p end, rounded up to 16 bytes, through cPS2ScratchPad_flushBuffer.
+ * Flushes the ring's current buffer up to @p end, rounded up to 16 bytes, through flushBuffer.
  *
- * Declared void, but it tail-calls cPS2ScratchPad_flushBuffer and leaves that result (the main-memory address after the data) in v0;
- * its callers bind an int-returning view to read it. Passes the buffer start as a fourth, unused argument.
+ * Returns flushBuffer's result (the main-memory address after the data; a tail call leaves it in v0, which the
+ * callers read).
  *
  * @param end  the scratchpad write pointer at the end of the data
- * @param flags  cPS2ScratchPad_flushBuffer's wait flags
+ * @param flags  flushBuffer's wait flags
+ * @return the main-memory address after the flushed data
  */
-extern "C" void cPS2ScratchPad_flushBufferTo(sLmStack* self, int end, int flags)
+unsigned int cPS2ScratchPad::flushBufferTo(char* end, int flags)
 {
-    int base = self->marks[self->depth];
+    char* base = mBlockAddr[mDMABlock];
     int size = end - base;
-    cPS2ScratchPad_flushBuffer(self, size + (-size & 0xF), flags, base);
+    return flushBuffer(size + (-size & 0xF), flags);
 }
 #endif
 
@@ -1234,27 +1226,17 @@ void cPS2ScratchPad::advanceBuffer()
 //100%
 INCLUDE_ASM("render/lightman", cPS2ScratchPad_mapToMainAddress);
 #ifdef SKIP_ASM
-struct sLightDma_F6D0 {
-    int field_0x0;
-    int count;              // 0x4
-    int next;               // 0x8
-    int cur;                // 0xC
-    int defSize;            // 0x10
-    int result[3];          // 0x14
-    unsigned int addr[3];   // 0x20
-};
-
 /**
  * Maps a scratchpad write pointer in the current buffer to the main-memory address it will be copied to.
  *
  * @param end  a scratchpad address inside the current buffer
  * @return the buffer's main-memory address plus the offset of @p end rounded up to 16 bytes
  */
-extern "C" unsigned int cPS2ScratchPad_mapToMainAddress(sLightDma_F6D0* self, int end)
+unsigned int cPS2ScratchPad::mapToMainAddress(char* end)
 {
-    int cur = self->cur;
-    int size = end - self->result[cur];
-    return self->addr[cur] + (((size + (-size & 0xF)) >> 4) << 4);
+    int cur = mDMABlock;
+    int size = end - mBlockAddr[cur];
+    return mBlockMainAddr[cur] + (((size + (-size & 0xF)) >> 4) << 4);
 }
 #endif
 

@@ -39,20 +39,22 @@ enum ePatchGrid { kPatchGrid_4x4 = 4, kPatchGrid_6x6 = 6, kPatchGrid_8x8 = 8 };
 enum ePatchLod { kPatchLod_4x4 = 0, kPatchLod_6x6 = 1, kPatchLod_8x8 = 2 };
 
 // One queued patch (0x10). [U] cPS2BezierMan_queuePatch stores mpPatch (a1), unk_04 (t0), mLod (0/1/2 for the 4x4/6x6/8x8 lists),
-// and a halfword read from the patch record (+0x1A6/+0x1A8/+0x1AA) at 0xC.
+// and the patch record's m_sCacheRecord[mLod] (mCacheRecord).
 struct tBezierPatchEntry {
     void* mpPatch;                   // 0x0 [U]
     int unk_04;                      // 0x4 [U] cPS2BezierMan_queuePatch stores its int argument; the draw paths index a
                                      //     table with it (tbl + unk_04 * 8)
     int mLod;                        // 0x8 [U] 0, 1 or 2
-    unsigned short unk_0C;           // 0xC [U] sh
+    short mCacheRecord;              // 0xC (name ours) [U] cPS2BezierMan_queuePatch copies the patch record's
+                                     //     m_sCacheRecord[mLod] (sh); cBezierCache::markPatchesUsed reads it (lh),
+                                     //     -1 = none
     char unk_0E[0x2];                // 0xE padding
 };
 
 CHECK_OFFSET(tBezierPatchEntry, mpPatch, 0x0);
 CHECK_OFFSET(tBezierPatchEntry, unk_04, 0x4);
 CHECK_OFFSET(tBezierPatchEntry, mLod, 0x8);
-CHECK_OFFSET(tBezierPatchEntry, unk_0C, 0xC);
+CHECK_OFFSET(tBezierPatchEntry, mCacheRecord, 0xC);
 CHECK_SIZE(tBezierPatchEntry, 0x10);
 
 // One queued patch with mixed edge LODs (0x14): a tBezierPatchEntry plus its four edge LOD bytes (copied in a loop).
@@ -60,7 +62,8 @@ struct tBezierMixedPatchEntry {
     void* mpPatch;                   // 0x00 [U]
     int unk_04;                      // 0x04 [U] as tBezierPatchEntry::unk_04
     int mLod;                        // 0x08 [U] 2 if any edge is 8, else 0
-    unsigned short unk_0C;           // 0x0C [U] sh
+    short mCacheRecord;              // 0x0C (name ours) [U] as tBezierPatchEntry::mCacheRecord
+                                     //     (cBezierCache::markMixedPatchesUsed)
     char unk_0E[0x2];                // 0x0E padding
     unsigned char mEdgeLods[4];      // 0x10 [U] sb loop over the four edge LODs
 };

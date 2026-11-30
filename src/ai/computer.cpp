@@ -3013,7 +3013,6 @@ void cRiderHandler::updateRiderFX()
 INCLUDE_ASM("ai/computer", cRiderHandler_renderRiderFX);
 #ifdef SKIP_ASM
 extern "C" void cAngerFX_render(void*);
-extern "C" void cDynamicSprayFX_render(void*);
 void cCheatFX_render(void*);
 extern int cRenderToggles_m_DisableAIVisualFX;
 
@@ -3037,7 +3036,7 @@ void cRiderHandler::renderRiderFX()
     this->cAirStreamerFX::render();
     cAngerFX_render(static_cast<cAngerFX*>(this));
     this->cPlayerIndicatorFX::render();
-    cDynamicSprayFX_render(static_cast<cDynamicSprayFX*>(this));
+    this->cDynamicSprayFX::render();
     this->cPunchFX::render();
     cCheatFX_render(static_cast<cCheatFX*>(this));
 }

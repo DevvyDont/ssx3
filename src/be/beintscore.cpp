@@ -859,11 +859,10 @@ int cBEScoreInterface::getBestMedalOnTrack(int rider, int locationID, int eventI
 INCLUDE_ASM("be/beintscore", cBEScoreInterface_setBestMedalOnTrack);
 #ifdef SKIP_ASM
 int cBELibrary_getProfileIndex(int);
-extern "C" void cBECharProfileDB_updateMedalStats(void* iface, int a, int b, int c);
 extern cBERaceDB cBELibrary_raceDB;
 
 /**
- * Stores a medal in a race rider's character's score record for an event at a location (cBECharProfileDB_updateMedalStats).
+ * Stores a medal in a race rider's character's score record for an event at a location (updateMedalStats).
  *
  * Does nothing when raceDB +0x49 (cGamePath) is set or the rider's profile is 3 or more. Nothing calls it.
  *
@@ -880,6 +879,6 @@ void cBEScoreInterface::setBestMedalOnTrack(int rider, int locationID, int event
     if ((unsigned int)profile >= 3)
         return;
     int ch = cBELibrary_getCharacterID(rider);
-    cBECharProfileDB_updateMedalStats(&cBELibrary_profileLib[profile][ch], locationID, eventID, medal);
+    cBELibrary_profileLib[profile][ch].updateMedalStats(locationID, eventID, medal);
 }
 #endif

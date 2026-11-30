@@ -49,7 +49,9 @@ struct cPS2ScratchPad {
     int claimAndLoadBuffer(unsigned int addr, int size, int flags) __asm__("cPS2ScratchPad_claimAndLoadBuffer");
     unsigned int flushCurrentBuffer(int flags) __asm__("cPS2ScratchPad_flushCurrentBuffer");
     unsigned int flushBuffer(int size, int flags) __asm__("cPS2ScratchPad_flushBuffer");
+    unsigned int flushBufferTo(char* end, int flags) __asm__("cPS2ScratchPad_flushBufferTo");
     void advanceBuffer() __asm__("cPS2ScratchPad_advanceBuffer");
+    unsigned int mapToMainAddress(char* end) __asm__("cPS2ScratchPad_mapToMainAddress");
 };
 
 CHECK_OFFSET(cPS2ScratchPad, unk_00, 0x00);

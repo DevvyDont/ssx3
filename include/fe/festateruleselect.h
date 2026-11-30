@@ -38,6 +38,7 @@ struct cFEStateRuleSelect : public cFEState {
     void checkConflictForMenu(cUIListBox* item) __asm__("cFEStateRuleSelect_checkConflictForMenu");
     void updateMenuColor() __asm__("cFEStateRuleSelect_updateMenuColor");
     virtual ~cFEStateRuleSelect();   // g++'s own symbol _$_18cFEStateRuleSelect (the retail label renamed)
+    virtual void onCreateScreen() __asm__("cFEStateRuleSelect_onCreateScreen");
     virtual void onWidgetEvent(cUIThing* msg, unsigned int type) __asm__("cFEStateRuleSelect_onWidgetEvent");
     virtual int onWidgetPair(cUIPair* msg, unsigned int) __asm__("cFEStateRuleSelect_onWidgetPair");
     virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int type, unsigned int idx)

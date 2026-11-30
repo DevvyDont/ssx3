@@ -101,9 +101,16 @@ public:
     ~cLunoTable();                      // [O] g++'s own symbol _$_Q24luno10cLunoTable (luno/lunovm)
     static void operator delete(void* p) { operator_delete((int*)p); }
 
-    // Methods bound to their retail symbols by asm labels.
+    // Methods bound to their retail symbols by asm labels ([O] On Tour's signatures; the replay base stays an int, as
+    // in luno_cLunoVar's replay methods).
     void constructTable(int numEntries) __asm__("luno_cLunoTable_constructTable");
     void destroyTable() __asm__("luno_cLunoTable_destroyTable");
+    void emptyTable() __asm__("luno_cLunoTable_emptyTable");
+    luno_cLunoVar& get(unsigned int index) const __asm__("luno_cLunoTable_get");
+    luno_cLunoVar& get(const luno_cLunoVar& index) const __asm__("luno_cLunoTable_get1");
+    void set(const luno_cLunoVar& index, const luno_cLunoVar& value) __asm__("luno_cLunoTable_set");
+    void writeToReplayFrame(cBxReplayFrame* stream, int base) const __asm__("luno_cLunoTable_writeToReplayFrame");
+    void readFromReplayFrame(cBxReplayFrame* stream, int base) __asm__("luno_cLunoTable_readFromReplayFrame");
 };
 
 } // namespace luno

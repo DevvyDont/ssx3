@@ -366,44 +366,7 @@ extern char str_empty_d[];
 extern char* D_00441440[][8];
 extern char* D_004414C0[][8];
 
-struct sVEv_F820 {
-    short delta;
-    short index;
-    void (*fn)(void*);
-};
-
-
-struct sGallery_F820 {
-    char pad0[0x8];
-    sVEv_F820* vt;              // 0x8
-    char padC[0x10 - 0xC];
-    char* ui;                   // 0x10
-    char pad14[0x4C - 0x14];
-    int type;                   // 0x4C
-    char pad50[0x58 - 0x50];
-    int rows;                   // 0x58
-    int cols;                   // 0x5C
-    char pad60[0x68 - 0x60];
-    int count68;                // 0x68
-    int count6C;                // 0x6C
-    char pad70[0x8F4 - 0x70];
-    cUIIcon* w8F4;         // 0x8F4
-    cUIIcon* w8F8;         // 0x8F8
-    char pad8FC[0x900 - 0x8FC];
-    cUIIcon* w900;         // 0x900
-    cUIIcon* w904;         // 0x904
-    cUIIcon* w908;         // 0x908
-    cUIIcon* w90C;         // 0x90C
-    cUIIcon* w910;         // 0x910
-    cUIIcon* w914;         // 0x914
-    cUIIcon* w918;         // 0x918
-    cUIIcon* w91C;         // 0x91C
-    cUIIcon* w920;         // 0x920
-    cUIIcon* cells[4][8];  // 0x924
-    cUIIcon* frames[4][8]; // 0x9A4
-};
-
-static inline void show_F820(cUIIcon* w, int on)
+static inline void show_F820(cUIThing* w, int on)
 {
     w->setVisible(on);
 }
@@ -419,83 +382,83 @@ static inline void show_F820(cUIIcon* w, int on)
  *
  * @param w  the widget being created
  */
-extern "C" void cFEStateRewardGalleryBase_onWidgetCreate(sGallery_F820* self, cUIIcon* w)
+void cFEStateRewardGalleryBase::onWidgetCreate(cUIThing* w)
 {
     char buf[16];
     int hash = w->mHashName;
 
     if (hash == GetHashValue32(str_helptext)) {
-        self->w900 = w;
+        mpHelpText = (cUIText*)w;
         show_F820(w, 0);
     } else if (hash == GetHashValue32(str_arrow_up)) {
-        self->w91C = w;
+        mpArrowUp = (cUIIcon*)w;
     } else if (hash == GetHashValue32(str_arrow_down)) {
-        self->w920 = w;
+        mpArrowDown = (cUIIcon*)w;
     } else if (hash == GetHashValue32(str_orange_select_bar)) {
-        self->w8F8 = w;
+        mpHilighter = w;
         show_F820(w, 0);
     } else if (hash == GetHashValue32(str_max_rewards)) {
-        self->w918 = w;
-        sprintf(buf, str_pct_d_b, self->count68);
-        cUIText_setAsciiString((cUIText*)self->w918, buf);
+        mpTotalRewards = (cUIText*)w;
+        sprintf(buf, str_pct_d_b, mNumTotalRewards);
+        cUIText_setAsciiString(mpTotalRewards, buf);
     } else if (hash == GetHashValue32(str_num_rewards)) {
-        self->w914 = w;
-        sprintf(buf, str_pct_d_b, self->count6C);
-        cUIText_setAsciiString((cUIText*)self->w914, buf);
+        mpNumRewards = (cUIText*)w;
+        sprintf(buf, str_pct_d_b, mNumUnlockedRewards);
+        cUIText_setAsciiString(mpNumRewards, buf);
     } else if (hash == GetHashValue32(str_slash)) {
         cUIText_setAsciiString((cUIText*)w, str_slash_d);
     } else if (hash == GetHashValue32(str_Menu0000)) {
-        self->w8F4 = w;
+        mpMenu = w;
     } else if (hash == GetHashValue32(str_Poster_icon)) {
-        switch (self->type) {
+        switch (mRewardType) {
         case kRewardPoster:
             {
-                cUIEngine* ui = (cUIEngine*)self->ui;
+                cUIEngine* ui = mpEngine;
                 int texHash = GetHashValue32(str_poster_icon);
-                w->mpTextureElem = (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank,
-                    texHash);
+                ((cUIIcon*)w)->mpTextureElem =
+                    (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank, texHash);
             }
-            w->mTextureID = -1;
+            ((cUIIcon*)w)->mTextureID = -1;
             break;
         case kRewardCard:
             {
-                cUIEngine* ui = (cUIEngine*)self->ui;
+                cUIEngine* ui = mpEngine;
                 int texHash = GetHashValue32(str_trading_card_icon);
-                w->mpTextureElem = (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank,
-                    texHash);
+                ((cUIIcon*)w)->mpTextureElem =
+                    (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank, texHash);
             }
-            w->mTextureID = -1;
+            ((cUIIcon*)w)->mTextureID = -1;
             break;
         case kRewardArt:
             {
-                cUIEngine* ui = (cUIEngine*)self->ui;
+                cUIEngine* ui = mpEngine;
                 int texHash = GetHashValue32(str_art_icon);
-                w->mpTextureElem = (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank,
-                    texHash);
+                ((cUIIcon*)w)->mpTextureElem =
+                    (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank, texHash);
             }
-            w->mTextureID = -1;
+            ((cUIIcon*)w)->mTextureID = -1;
             break;
         case kRewardVideo:
             {
-                cUIEngine* ui = (cUIEngine*)self->ui;
+                cUIEngine* ui = mpEngine;
                 int texHash = GetHashValue32(str_video_icon);
-                w->mpTextureElem = (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank,
-                    texHash);
+                ((cUIIcon*)w)->mpTextureElem =
+                    (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank, texHash);
             }
-            w->mTextureID = -1;
+            ((cUIIcon*)w)->mTextureID = -1;
             break;
         case kRewardToy:
             {
-                cUIEngine* ui = (cUIEngine*)self->ui;
+                cUIEngine* ui = mpEngine;
                 int texHash = GetHashValue32(str_toys_icon);
-                w->mpTextureElem = (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank,
-                    texHash);
+                ((cUIIcon*)w)->mpTextureElem =
+                    (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank, texHash);
             }
-            w->mTextureID = -1;
+            ((cUIIcon*)w)->mTextureID = -1;
             break;
         }
     } else if (hash == GetHashValue32(str_screentitle)) {
-        switch (self->type) {
+        switch (mRewardType) {
         case kRewardPoster:
             cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32(str_kT_OVRCMNPosters));
             break;
@@ -516,10 +479,10 @@ extern "C" void cFEStateRewardGalleryBase_onWidgetCreate(sGallery_F820* self, cU
             break;
         }
     } else if (hash == GetHashValue32(str_Page_of_text)) {
-        self->w904 = w;
+        mpPageNumberText = (cUIText*)w;
         cUIText_setAsciiString((cUIText*)w, str_empty_d);
     } else if (hash == GetHashValue32(str_reward_name_colon)) {
-        int type = self->type;
+        int type = mRewardType;
         if (type == kRewardPoster)
             cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32(str_kT_OVRCMNPosterColon));
         else if (type == kRewardCard)
@@ -533,23 +496,23 @@ extern "C" void cFEStateRewardGalleryBase_onWidgetCreate(sGallery_F820* self, cU
         else if (type == kRewardCheatChar)
             cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32(str_kT_OVRCMNCheatCharColon));
     } else if (hash == GetHashValue32(str_reward_name)) {
-        self->w908 = w;
+        mpRewardNameText = (cUIText*)w;
         cUIText_setAsciiString((cUIText*)w, str_empty_d);
     } else if (hash == GetHashValue32(str_reward_cost)) {
-        self->w90C = w;
+        mpRewardCostText = (cUIText*)w;
         cUIText_setAsciiString((cUIText*)w, str_empty_d);
     } else if (hash == GetHashValue32(str_you_have_amount)) {
-        self->w910 = w;
-        self->vt[43].fn(vthis(self, self->vt[43]));
+        mpAvailableCashText = (cUIText*)w;
+        updateAvailableCash();
     } else {
-        for (int row = 0; row < self->rows; row++) {
-            for (int col = 0; col < self->cols; col++) {
+        for (int row = 0; row < mMaxRewardRows; row++) {
+            for (int col = 0; col < mMaxRewardColumns; col++) {
                 if (hash == GetHashValue32(D_00441440[row][col])) {
-                    w->mMiscData = row * self->cols + col;
+                    w->mMiscData = row * mMaxRewardColumns + col;
                     show_F820(w, 0);
-                    self->cells[row][col] = w;
+                    mpIcons[row][col] = (cUIIcon*)w;
                 } else if (hash == GetHashValue32(D_004414C0[row][col])) {
-                    self->frames[row][col] = w;
+                    mpIconBacks[row][col] = w;
                     show_F820(w, 0);
                 }
             }
@@ -604,37 +567,22 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_getIconID);
 #ifdef SKIP_ASM
 extern "C" int strcmp(const void* a, const void* b);
 
-struct sRewardName_FDD0 {
-    char name[8];
-    int id;
-};
-
-struct sRewardTable_FDD0 {
-    char pad_0x0[0x78];
-    int count;
-    sRewardName_FDD0 entries[1];
-};
-
-// PORT: the unit declares cFEStateRewardGalleryBase_getIconID as `int (void*, char*)`; this definition reads the
-// table through a view, bound to the symbol by an asm label.
-int cFEStateRewardGalleryBase_getIconID_find(sRewardTable_FDD0* self, char* name) __asm__("cFEStateRewardGalleryBase_getIconID");
-
 /**
  * Returns the GrMan handle of the gallery icon with the given name, or -1.
  *
- * Searches the icon table built by cFEStateRewardGalleryBase_allocIcons (count +0x78; 12-byte entries from +0x7C holding the name and the
- * handle) with strcmp (strcmp). The per-gallery icon lookups (cFEStateRewardGalleryPosters_getIconID and its copies) call it with the
- * first 4 characters of a reward's icon name.
+ * Searches the icon table built by allocIcons (mNumIcons entries of mIcons: the name and the handle) with strcmp. The
+ * per-gallery icon lookups (cFEStateRewardGalleryPosters::getIconID and its copies) call it with the first 4
+ * characters of a reward's icon name.
  *
  * @param name  the icon name (4 characters, NUL-terminated)
  * @return the icon's handle, or -1 when no entry has that name
  */
-int cFEStateRewardGalleryBase_getIconID_find(sRewardTable_FDD0* self, char* name)
+int cFEStateRewardGalleryBase::getIconID(const char* name)
 {
     int i;
-    for (i = 0; i < self->count; i++) {
-        if (strcmp(self->entries[i].name, name) == 0) {
-            return self->entries[i].id;
+    for (i = 0; i < mNumIcons; i++) {
+        if (strcmp(mIcons[i].mName, name) == 0) {
+            return mIcons[i].mID;
         }
     }
     return -1;
@@ -1467,7 +1415,6 @@ const char* cFEStateRewardGalleryPosters::getIconsFileName()
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryPosters_getIconID);
 #ifdef SKIP_ASM
 extern "C" char* strncpy(char* dst, const char* src, unsigned int n);
-extern "C" int cFEStateRewardGalleryBase_getIconID(void* self, char* name);
 
 /**
  * Looks up the icon of a poster in the gallery's icon table by the first 4 characters of the reward's icon name.
@@ -1486,7 +1433,7 @@ int cFEStateRewardGalleryPosters::getIconID(int i)
     tPosterInfo* reward = (tPosterInfo*)((void*)mpPosters[i]);
     strncpy(buf, (const char*)reward->mpIconName, 4);
     buf[4] = 0;
-    return cFEStateRewardGalleryBase_getIconID(this, buf);
+    return cFEStateRewardGalleryBase::getIconID(buf);
 }
 #endif
 
@@ -1588,7 +1535,6 @@ const char* cFEStateRewardGalleryTradingCards::getIconsFileName()
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryTradingCards_getIconID);
 #ifdef SKIP_ASM
 extern "C" char* strncpy(char* dst, const char* src, unsigned int n);
-extern "C" int cFEStateRewardGalleryBase_getIconID(void* self, char* name);
 
 /**
  * Looks up the icon of a trading card in the gallery's icon table by the first 4 characters of the reward's icon name.
@@ -1607,7 +1553,7 @@ int cFEStateRewardGalleryTradingCards::getIconID(int i)
     tTradingCardInfo* reward = (tTradingCardInfo*)((void*)mpTradingCards[i]);
     strncpy(buf, (const char*)reward->mpIconName, 4);
     buf[4] = 0;
-    return cFEStateRewardGalleryBase_getIconID(this, buf);
+    return cFEStateRewardGalleryBase::getIconID(buf);
 }
 #endif
 
@@ -1710,7 +1656,6 @@ const char* cFEStateRewardGalleryConceptArts::getIconsFileName()
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryConceptArts_getIconID);
 #ifdef SKIP_ASM
 extern "C" char* strncpy(char* dst, const char* src, unsigned int n);
-extern "C" int cFEStateRewardGalleryBase_getIconID(void* self, char* name);
 
 /**
  * Looks up the icon of an art reward in the gallery's icon table by the first 4 characters of the reward's icon name.
@@ -1729,7 +1674,7 @@ int cFEStateRewardGalleryConceptArts::getIconID(int i)
     tConceptArtInfo* reward = (tConceptArtInfo*)((void*)mpConceptArts[i]);
     strncpy(buf, (const char*)reward->mpIconName, 4);
     buf[4] = 0;
-    return cFEStateRewardGalleryBase_getIconID(this, buf);
+    return cFEStateRewardGalleryBase::getIconID(buf);
 }
 #endif
 
@@ -1830,7 +1775,6 @@ const char* cFEStateRewardGalleryVideos::getIconsFileName()
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryVideos_getIconID);
 #ifdef SKIP_ASM
 extern "C" char* strncpy(char* dst, const char* src, unsigned int n);
-extern "C" int cFEStateRewardGalleryBase_getIconID(void* self, char* name);
 
 /**
  * Looks up the icon of a video reward in the gallery's icon table by the first 4 characters of the reward's icon name.
@@ -1849,7 +1793,7 @@ int cFEStateRewardGalleryVideos::getIconID(int i)
     tVideoInfo* reward = (tVideoInfo*)mpVideos[i];
     strncpy(buf, (const char*)reward->mpIconName, 4);
     buf[4] = 0;
-    return cFEStateRewardGalleryBase_getIconID(this, buf);
+    return cFEStateRewardGalleryBase::getIconID(buf);
 }
 #endif
 
@@ -1950,7 +1894,6 @@ const char* cFEStateRewardGalleryToys::getIconsFileName()
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryToys_getIconID);
 #ifdef SKIP_ASM
 extern "C" char* strncpy(char* dst, const char* src, unsigned int n);
-extern "C" int cFEStateRewardGalleryBase_getIconID(void* self, char* name);
 
 /**
  * Looks up the icon of a toy in the gallery's icon table by the first 4 characters of the reward's icon name.
@@ -1969,7 +1912,7 @@ int cFEStateRewardGalleryToys::getIconID(int i)
     tToyInfo* reward = (tToyInfo*)((void*)mpToys[i]);
     strncpy(buf, (const char*)reward->mpIconName, 4);
     buf[4] = 0;
-    return cFEStateRewardGalleryBase_getIconID(this, buf);
+    return cFEStateRewardGalleryBase::getIconID(buf);
 }
 #endif
 
@@ -2243,77 +2186,62 @@ extern char str_Horizontal_bitmap[];
 extern char str_Vertical_bitmap[];
 
 
-struct sPreviewReward_1C98 {
-    char pad_0x0[0x10];
-    char* ui;                   // 0x10
-    char pad_0x14[0x48 - 0x14];
-    cUIIcon* items[3];     // 0x48
-    cUIIcon* frames[3];    // 0x54
-    char** reward;              // 0x60
-    char pad_0x64[0x68 - 0x64];
-    int type;                   // 0x68
-    char pad_0x6C[0x70 - 0x6C];
-    int f70;                    // 0x70
-    int sel;                    // 0x74
-};
-
 /**
  * Binds the preview screen's widgets as they are created: icon and title by reward type, the name, and the
  * frames.
  *
- * The reward picture goes into the square, horizontal or vertical bitmap chosen by the shape index (+0x70
- * texture),
- * and that frame is shown.
+ * The reward picture (mTextureID) goes into the square, horizontal or vertical bitmap chosen by mOrientation, and
+ * that frame is shown. The name comes from the reward record's first word (its mNameStringID).
  *
  * @param w  the widget being created, or 0
  */
-extern "C" void cFEStatePreviewReward_onWidgetCreate(sPreviewReward_1C98* self, cUIIcon* w)
+void cFEStatePreviewReward::onWidgetCreate(cUIThing* w)
 {
     if (w == 0)
         return;
 
     int hash = w->mHashName;
     if (hash == GetHashValue32(str_Poster_icon)) {
-        switch (self->type) {
+        switch (mRewardType) {
         case kRewardPoster:
             {
-                cUIEngine* ui = (cUIEngine*)self->ui;
+                cUIEngine* ui = mpEngine;
                 int iconHash = GetHashValue32(str_poster_icon);
-                w->mpTextureElem = (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank,
-                    iconHash);
+                ((cUIIcon*)w)->mpTextureElem =
+                    (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank, iconHash);
             }
-            w->mTextureID = -1;
+            ((cUIIcon*)w)->mTextureID = -1;
             break;
         case kRewardCard:
             {
-                cUIEngine* ui = (cUIEngine*)self->ui;
+                cUIEngine* ui = mpEngine;
                 int iconHash = GetHashValue32(str_trading_card_icon);
-                w->mpTextureElem = (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank,
-                    iconHash);
+                ((cUIIcon*)w)->mpTextureElem =
+                    (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank, iconHash);
             }
-            w->mTextureID = -1;
+            ((cUIIcon*)w)->mTextureID = -1;
             break;
         case kRewardArt:
             {
-                cUIEngine* ui = (cUIEngine*)self->ui;
+                cUIEngine* ui = mpEngine;
                 int iconHash = GetHashValue32(str_art_icon);
-                w->mpTextureElem = (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank,
-                    iconHash);
+                ((cUIIcon*)w)->mpTextureElem =
+                    (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank, iconHash);
             }
-            w->mTextureID = -1;
+            ((cUIIcon*)w)->mTextureID = -1;
             break;
         case kRewardToy:
             {
-                cUIEngine* ui = (cUIEngine*)self->ui;
+                cUIEngine* ui = mpEngine;
                 int iconHash = GetHashValue32(str_toys_icon);
-                w->mpTextureElem = (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank,
-                    iconHash);
+                ((cUIIcon*)w)->mpTextureElem =
+                    (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank, iconHash);
             }
-            w->mTextureID = -1;
+            ((cUIIcon*)w)->mTextureID = -1;
             break;
         }
     } else if (hash == GetHashValue32(str_screentitle)) {
-        switch (self->type) {
+        switch (mRewardType) {
         case kRewardPoster:
             cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32(str_kT_OVRCMNPosters));
             break;
@@ -2331,41 +2259,41 @@ extern "C" void cFEStatePreviewReward_onWidgetCreate(sPreviewReward_1C98* self, 
             break;
         }
     } else if (hash == GetHashValue32(str_reward_name)) {
-        switch (self->type) {
+        switch (mRewardType) {
         case kRewardCard:
             w->setVisible(0);
             break;
         case kRewardPoster:
         case kRewardArt:
         case kRewardToy:
-            cUIText_setAsciiString((cUIText*)w, *self->reward);
+            cUIText_setAsciiString((cUIText*)w, *(char**)mpReward);
             break;
         case kRewardVideo:
             break;
         }
     } else if (hash == GetHashValue32(str_Square_shape)) {
-        self->frames[0] = w;
+        mpGroup[0] = w;
         w->setVisible(0);
     } else if (hash == GetHashValue32(str_Horizontal_shape)) {
-        self->frames[1] = w;
+        mpGroup[1] = w;
         w->setVisible(0);
     } else if (hash == GetHashValue32(str_Vertical_shape)) {
-        self->frames[2] = w;
+        mpGroup[2] = w;
         w->setVisible(0);
     } else if (hash == GetHashValue32(str_Square_bitmap)) {
-        self->items[0] = w;
+        mpIcon[0] = (cUIIcon*)w;
     } else if (hash == GetHashValue32(str_Horizontal_bitmap)) {
-        self->items[1] = w;
+        mpIcon[1] = (cUIIcon*)w;
     } else if (hash == GetHashValue32(str_Vertical_bitmap)) {
-        self->items[2] = w;
+        mpIcon[2] = (cUIIcon*)w;
     }
-    int sel = self->sel;
+    int sel = mOrientation;
     if (sel >= 0) {
-        cUIIcon* item = self->items[sel];
-        if (item != 0 && self->frames[sel] != 0) {
-            item->mTextureID = self->f70;
+        cUIIcon* item = mpIcon[sel];
+        if (item != 0 && mpGroup[sel] != 0) {
+            item->mTextureID = mTextureID;
             item->mpTextureElem = 0;
-            cUIIcon* frame = self->frames[self->sel];
+            cUIThing* frame = mpGroup[mOrientation];
             frame->setVisible(1);
         }
     }

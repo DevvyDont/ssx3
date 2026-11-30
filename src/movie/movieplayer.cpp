@@ -3400,29 +3400,24 @@ extern "C" void sprintf1_v(void* dst, void* fmt, ...) __asm__("sprintf1");
 extern char str_Total[];
 extern char str_pct_d_pct_s[];
 
-struct sMCOverlayMgr {
-    char pad[0x344];
-    cMCOverlayManager_sdevice dev[1];
-};
-
 /**
  * Writes a device's total space as "<total> Total" into a 16-bit string, when the device is usable.
  *
  * Writes nothing unless the device is plugged in, valid, formatted and correctly encoded; the format "%d %s"
  * and "Total" are converted to 16-bit strings first.
  *
- * @param idx  index of the device record (cMCOverlayManager_sdevice)
+ * @param idx  index of the device record in mDevices (On Tour iDevice)
  * @param dst  destination 16-bit string
  */
-extern "C" void cMCOverlayManager_GetDeviceTotalString(sMCOverlayMgr* self, int idx, void* dst)
+void cMCOverlayManager::GetDeviceTotalString(int idx, unsigned short* dst)
 {
     unsigned short str[256];
     unsigned short fmt[256];
-    if (self->dev[idx].bPluggedIn == 0) return;
-    if (self->dev[idx].bValid && self->dev[idx].bFormatted && self->dev[idx].bCorrectEncoding) {
+    if (mDevices[idx].bPluggedIn == 0) return;
+    if (mDevices[idx].bValid && mDevices[idx].bFormatted && mDevices[idx].bCorrectEncoding) {
         strcpy3_r(str, str_Total);
         strcpy3_r(fmt, str_pct_d_pct_s);
-        sprintf1_v(dst, fmt, self->dev[idx].iTotalSpace, str);
+        sprintf1_v(dst, fmt, mDevices[idx].iTotalSpace, str);
     }
 }
 #endif
@@ -3844,7 +3839,7 @@ extern "C" void* cMCOverlayManager_cMCOverlayManager(cMCOverlayManager* self)
 {
     int* w = (int*)self;
     void** callbacks = (void**)self;
-    cMCOverlayManager_sdevice* dev = ((sMCOverlayMgr*)self)->dev;
+    cMCOverlayManager_sdevice* dev = self->mDevices;
     w[45] = 2;
     w[47] = 0;
     w[0x30] = 0;
@@ -3937,7 +3932,7 @@ extern "C" void* cMCOverlayManager_cMCOverlayManager(cMCOverlayManager* self)
     callbacks[42] = (void*)cMCOverlayManager_CallbackMemcard;
     callbacks[43] = (void*)cMCOverlayManager_CallbackMemcard;
     callbacks[44] = (void*)cMCOverlayManager_CallbackFalse;
-    for (int i = 0; i < 1; i++) {   // every device record (sMCOverlayMgr::dev has one)
+    for (int i = 0; i < 1; i++) {   // every device record (mDevices has one)
         MEM_fill(&dev[i], 0, 0xE0);
     }
     return ((void*)self);

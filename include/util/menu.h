@@ -57,6 +57,7 @@ struct cMenu {
     cMenuSys* getMenuSys() __asm__("cMenu_getMenuSys");
     cFont* getFont() __asm__("cMenu_getFont");
     void checkFocus() __asm__("cMenu_checkFocus");
+    void setFocus(int index) __asm__("cMenu_setFocus");
     void nextFocus() __asm__("cMenu_nextFocus");
     void prevFocus() __asm__("cMenu_prevFocus");
     void renderUpArrow(float* rect) __asm__("cMenu_renderUpArrow");

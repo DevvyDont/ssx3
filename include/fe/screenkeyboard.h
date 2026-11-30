@@ -38,6 +38,7 @@
 #include "layout.h"
 
 struct cListNode;
+struct cUIInput;
 struct cUIState;
 struct cUIThing;
 struct tUIScreenHeader;
@@ -106,6 +107,8 @@ struct cScreenKeyboard {
     void setIncludeSpace(int includeSpace) __asm__("cScreenKeyboard_setIncludeSpace");
     void cursorRight() __asm__("cScreenKeyboard_cursorRight");
     void cursorLeft() __asm__("cScreenKeyboard_cursorLeft");
+    void pressKey() __asm__("cScreenKeyboard_pressKey");
+    bool onInput(const cUIInput* pInput) __asm__("cScreenKeyboard_onInput");
 };
 
 CHECK_OFFSET(cScreenKeyboard, mpPrev, 0x000);

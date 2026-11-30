@@ -642,7 +642,6 @@ INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_writeToReplayFrame);
 class cWScriptTask_writeToReplayFrame_cObj;
 extern "C" void cWScriptTask_writeToReplayFrame(cWScriptTask* a, cBxReplayFrame* obj);
 extern "C" int cWScriptCache_getScriptBase(void* map, int id);
-extern "C" void luno_cLunoTable_writeToReplayFrame(void* obj, void* stream, int a2);
 
 /**
  * Writes a script process's state to a replay frame.
@@ -662,7 +661,7 @@ void cWScriptProcess::writeToReplayFrame(cBxReplayFrame* stream)
     int has = Local != 0;
     stream->write((const char*)&has, 4);
     if (has) {
-        luno_cLunoTable_writeToReplayFrame(Local, stream, x);
+        Local->writeToReplayFrame(stream, x);
     }
     int i;
     for (i = 0; i < NumTasks; i++) {
@@ -676,7 +675,6 @@ INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_readFromReplayFrame);
 #ifdef SKIP_ASM
 extern char str_ProcessLocalTable[];
 extern "C" int cWScriptCache_getScriptBase(void* map, int id);
-extern "C" void luno_cLunoTable_readFromReplayFrame(void* obj, cBxReplayFrame* stream, int a2);
 class cWScriptTask_readFromReplayFrame_cObj;
 extern "C" void cWScriptTask_readFromReplayFrame(cWScriptTask* a, cBxReplayFrame* obj);
 
@@ -702,7 +700,7 @@ void cWScriptProcess::readFromReplayFrame(cBxReplayFrame* stream)
     if (has) {
         luno_cLunoTable* localTable = new (str_ProcessLocalTable, 0x20000000, 0) luno_cLunoTable(8);
         Local = localTable;
-        luno_cLunoTable_readFromReplayFrame(localTable, stream, x);
+        localTable->readFromReplayFrame(stream, x);
     }
     int i;
     for (i = 0; i < NumTasks; i++) {
@@ -765,33 +763,21 @@ void cWScriptTask::initTask(cWScriptProcess* process, tWScriptTaskData* data)
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptTask_update);
 #ifdef SKIP_ASM
-class cWScriptTask_update_cProcess {
-public:
-    int state;                   // 0x0
-    char pad_0x04[0x40 - 0x4];
-    // vptr at 0x40; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void taskUpdate();
-};
-
 /**
  * Runs one frame of a world-script task: a started task (kTaskState_Start) becomes running (kTaskState_Update), and a
  * running task runs its update script (slot 5, taskUpdate).
  */
-extern "C" void cWScriptTask_update(cWScriptTask_update_cProcess* self)
+void cWScriptTask::update()
 {
-    switch (self->state) {
+    switch (State) {
     case kTaskState_Init:
         break;
     case kTaskState_Start:
-        self->state = kTaskState_Update;
-        self->taskUpdate();
+        State = kTaskState_Update;
+        taskUpdate();
         break;
     case kTaskState_Update:
-        self->taskUpdate();
+        taskUpdate();
         break;
     }
 }

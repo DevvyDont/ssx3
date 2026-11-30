@@ -2756,10 +2756,7 @@ cScriptPlayerChannelBlock::~cScriptPlayerChannelBlock()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelBlock_Play);
 #ifdef SKIP_ASM
-struct sCacheRecord;
-struct sCacheEntry;
 extern "C" void* cScriptHeap_AllocMem(void* heap, int size);
-extern "C" sCacheEntry* cScriptPlayerChannelBlock_AddActiveKey(cScriptPlayerChannelBlock* self, sCacheRecord* rec);
 extern "C" void cScriptPlayerChannelBlock_LoadNextScriptKey(cScriptPlayerChannelBlock* self);
 
 /**
@@ -2789,7 +2786,7 @@ bool cScriptPlayerChannelBlock::Play(const char* pScriptData, cScriptPlayerEntit
         mpNextKey = (tInSeqBlockChannelKey*)&base->keyStart;
         if (&base->keyStart != 0 && ((tInSeqBlockChannelKey*)&base->keyStart)->frameStart == 0) do {
             *events |= 4;
-            cScriptPlayerChannelBlock_AddActiveKey((cScriptPlayerChannelBlock*)this, (sCacheRecord*)mpNextKey);
+            AddActiveKey(mpNextKey);
             LoadNextScriptKey();
         } while (mpNextKey != 0 &&
                mpNextKey->frameStart == 0);
@@ -2867,7 +2864,7 @@ loop:
     do {
         if (mpNextKey != 0 && currFrameNum - (float)(mpNextKey)->frameStart >= zeroF) {
             *events |= 4;
-            cScriptPlayerChannelBlock_AddActiveKey((cScriptPlayerChannelBlock*)this, (sCacheRecord*)(mpNextKey));
+            AddActiveKey(mpNextKey);
             LoadNextScriptKey();
             goto loop;
         }
@@ -2924,50 +2921,31 @@ int cScriptPlayerChannelBlock::GetNextKeyFrame()
 //100%
 INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelBlock_AddActiveKey);
 #ifdef SKIP_ASM
-struct sCacheRecord {
-    unsigned short size;
-    unsigned short id;
-    unsigned short a;
-    unsigned short b;
-    int x;
-    int y;
-};
-
-struct sCacheEntry {
-    int x;
-    int id;
-    int a;
-    int b;
-    int y;
-    sCacheRecord* data;
-    sCacheEntry* next;
-};
-
 /**
- * Starts a block key: fills mpBlockArray[key id] from the key and pushes it on mpActiveBlockList.
+ * Starts a block key: fills mpBlockArray[key track] from the key and pushes it on mpActiveBlockList.
  *
- * Copies the key's fields, points the entry's data at the bytes after the key's 0x10-byte header when the key is
- * larger, and counts mNumActiveBlocks up.
+ * Copies the key's fields, points the entry's custom data at the bytes after the key's 0x10-byte header when the key
+ * is larger, and counts mNumActiveBlocks up.
  *
- * @param rec  the key (On Tour tInSeqBlockChannelKey* pKey)
- * @return the entry (On Tour tBlockEntry*)
+ * @param pKey  the key to start
+ * @return the entry
  */
-extern "C" sCacheEntry* cScriptPlayerChannelBlock_AddActiveKey(cScriptPlayerChannelBlock* self, sCacheRecord* rec)
+tBlockEntry* cScriptPlayerChannelBlock::AddActiveKey(tInSeqBlockChannelKey* pKey)
 {
-    sCacheEntry* newKey = (sCacheEntry*)&self->mpBlockArray[rec->id];
-    newKey->x = rec->x;
-    newKey->id = rec->id;
-    newKey->y = rec->y;
-    newKey->a = rec->a;
-    newKey->b = rec->b;
-    newKey->data = 0;
-    if (rec->size > 0x10) {
-        newKey->data = rec + 1;
+    tBlockEntry* pNewKey = &mpBlockArray[pKey->track];
+    pNewKey->data.value = pKey->enumVal;
+    pNewKey->data.track = pKey->track;
+    pNewKey->data.overlapInFrames = pKey->numOverlapFrames;
+    pNewKey->data.scriptStartFrame = pKey->frameStart;
+    pNewKey->data.scriptEndFrame = pKey->frameEnd;
+    pNewKey->pCustom = 0;
+    if (pKey->keySize > 0x10) {
+        pNewKey->pCustom = &pKey->customDataStart;
     }
-    newKey->next = (sCacheEntry*)self->mpActiveBlockList;
-    self->mpActiveBlockList = (tBlockEntry*)newKey;
-    (self->mNumActiveBlocks)++;
-    return newKey;
+    pNewKey->pNext = mpActiveBlockList;
+    mpActiveBlockList = pNewKey;
+    mNumActiveBlocks++;
+    return pNewKey;
 }
 #endif
 
@@ -3241,9 +3219,6 @@ cScriptPlayerChannelObject::~cScriptPlayerChannelObject()
 INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelObject_Play);
 #ifdef SKIP_ASM
 extern "C" void* cScriptHeap_AllocMem(void* heap, int size);
-struct sCacheRecord2;
-struct sCacheEntry2;
-extern "C" sCacheEntry2* cScriptPlayerChannelObject_AddActiveKey(cScriptPlayerChannelObject* self, sCacheRecord2* rec);
 extern "C" void cScriptPlayerChannelObject_LoadNextScriptKey(cScriptPlayerChannelObject* self);
 
 /**
@@ -3275,7 +3250,7 @@ bool cScriptPlayerChannelObject::Play(const char* pScriptData, cScriptPlayerEnti
         mpNextKey = (tInSeqObjectChannelKey*)&base->keyStart;
         if (&base->keyStart != 0 && ((tInSeqObjectChannelKey*)&base->keyStart)->frameStart == 0) do {
             *events |= 1;
-            cScriptPlayerChannelObject_AddActiveKey((cScriptPlayerChannelObject*)this, (sCacheRecord2*)mpNextKey);
+            AddActiveKey(mpNextKey);
             LoadNextScriptKey();
         } while (mpNextKey != 0 &&
                mpNextKey->frameStart == 0);
@@ -3358,7 +3333,7 @@ loop:
             float frameDiff = currFrameNum - (float)(mpNextKey)->frameStart;
             if (frameDiff >= zeroF) {
                 *events |= 1;
-                tObjectEntry* n = (tObjectEntry*)cScriptPlayerChannelObject_AddActiveKey((cScriptPlayerChannelObject*)this, (sCacheRecord2*)(mpNextKey));
+                tObjectEntry* n = AddActiveKey(mpNextKey);
                 n->data.currObjectFrame += frameDiff * n->data.playRate;
                 LoadNextScriptKey();
                 goto loop;
@@ -3417,56 +3392,33 @@ int cScriptPlayerChannelObject::GetNextKeyFrame()
 //100%
 INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelObject_AddActiveKey);
 #ifdef SKIP_ASM
-struct sCacheRecord2 {
-    unsigned short size;
-    unsigned short id;
-    unsigned short a;
-    unsigned short b;
-    int x;
-    int ix;
-    float f;
-    int y;
-};
-
-struct sCacheEntry2 {
-    int x;
-    int a;
-    int b;
-    int id;
-    float fx;
-    float f;
-    int y;
-    sCacheRecord2* data;
-    sCacheEntry2* next;
-};
-
 /**
- * Starts an object key: fills mpObjectArray[key id] from the key and pushes it on mpActiveObjectList.
+ * Starts an object key: fills mpObjectArray[key track] from the key and pushes it on mpActiveObjectList.
  *
- * Copies the key's fields, points the entry's data at the bytes after the key's 0x18-byte header when the key is
- * larger, and counts mNumActiveObjects up.
+ * Copies the key's fields (the object's start frame becomes its float current frame), points the entry's custom data
+ * at the bytes after the key's 0x18-byte header when the key is larger, and counts mNumActiveObjects up.
  *
- * @param rec  the key (On Tour tInSeqObjectChannelKey* pKey)
- * @return the entry (On Tour tObjectEntry*)
+ * @param pKey  the key to start
+ * @return the entry
  */
-extern "C" sCacheEntry2* cScriptPlayerChannelObject_AddActiveKey(cScriptPlayerChannelObject* self, sCacheRecord2* rec)
+tObjectEntry* cScriptPlayerChannelObject::AddActiveKey(tInSeqObjectChannelKey* pKey)
 {
-    sCacheEntry2* newKey = (sCacheEntry2*)&self->mpObjectArray[rec->id];
-    newKey->x = rec->x;
-    newKey->y = rec->y;
-    newKey->fx = rec->ix;
-    newKey->f = rec->f;
-    newKey->id = rec->id;
-    newKey->a = rec->a;
-    newKey->b = rec->b;
-    newKey->data = 0;
-    if (rec->size > 0x18) {
-        newKey->data = rec + 1;
+    tObjectEntry* pNewKey = &mpObjectArray[pKey->track];
+    pNewKey->data.objectID = pKey->objectID;
+    pNewKey->data.blendInFrames = pKey->blendInFrames;
+    pNewKey->data.currObjectFrame = pKey->objectFrameStart;
+    pNewKey->data.playRate = pKey->playRate;
+    pNewKey->data.trackIndex = pKey->track;
+    pNewKey->data.scriptStartFrame = pKey->frameStart;
+    pNewKey->data.scriptEndFrame = pKey->frameEnd;
+    pNewKey->pCustom = 0;
+    if (pKey->keySize > 0x18) {
+        pNewKey->pCustom = &pKey->customDataStart;
     }
-    newKey->next = (sCacheEntry2*)self->mpActiveObjectList;
-    self->mpActiveObjectList = (tObjectEntry*)newKey;
-    (self->mNumActiveObjects)++;
-    return newKey;
+    pNewKey->pNext = mpActiveObjectList;
+    mpActiveObjectList = pNewKey;
+    mNumActiveObjects++;
+    return pNewKey;
 }
 #endif
 

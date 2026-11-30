@@ -396,6 +396,8 @@ struct cBECharProfileDB {
     void applyStartingBolts() __asm__("cBECharProfileDB_applyStartingBolts");
     void restoreVisibleFlags() __asm__("cBECharProfileDB_restoreVisibleFlags");
     void buildBoltList(int k) __asm__("cBECharProfileDB_buildBoltList");
+    void resetRelations(int k) __asm__("cBECharProfileDB_resetRelations");
+    bool updateMedalStats(int ev, int mode, int place) __asm__("cBECharProfileDB_updateMedalStats");
     void normalizeBoltFlags() __asm__("cBECharProfileDB_normalizeBoltFlags");
     short getBoltIdAt(int i) __asm__("cBECharProfileDB_getBoltIdAt");
     void setBoltBought(int id, int on) __asm__("cBECharProfileDB_setBoltBought");

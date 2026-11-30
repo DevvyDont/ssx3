@@ -1294,46 +1294,25 @@ void cMenu::sortItems(int (*cmp)(int, int))
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cMenu_setFocus);
 #ifdef SKIP_ASM
-class cMenu_setFocus_cItem {
-public:
-    char pad[0x10];
-    // vptr at 0x10; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void gainFocus(int);
-    virtual void loseFocus();
-};
-
-struct cMenu_setFocus_sMenu {
-    int count;          // 0x0
-    int selected;       // 0x4
-    int unk8;           // 0x8
-    cMenu_setFocus_cItem* items[70];    // 0xC
-    int wrap;           // 0x124
-};
-
 /**
  * Gives focus to the item at an index, notifying the old and new items.
  *
  * A negative index counts from the end (NumItems is added once). Nothing happens when the index is already
- * focused; otherwise the old item gets loseFocus (slot 7), FocusItem is set, the new item gets gainFocus(2)
- * (slot 6), and cMenu_checkFocus() moves on if that item cannot hold focus.
+ * focused; otherwise the old item gets loseFocus (slot 7), FocusItem is set, the new item gets
+ * gainFocus(MIGF_FromOutside) (slot 6), and checkFocus() moves on if that item cannot hold focus.
  *
  * @param index  index of the item to focus; -1 is the last item
  */
-extern "C" void cMenu_setFocus(cMenu_setFocus_sMenu* self, int index)
+void cMenu::setFocus(int index)
 {
     if (index < 0) {
-        index += self->count;
+        index += NumItems;
     }
-    if (index != self->selected) {
-        self->items[self->selected]->loseFocus();
-        self->selected = index;
-        self->items[index]->gainFocus(2);
-        ((cMenu*)self)->checkFocus();
+    if (index != FocusItem) {
+        Items[FocusItem]->loseFocus();
+        FocusItem = index;
+        Items[index]->gainFocus(MIGF_FromOutside);
+        checkFocus();
     }
 }
 #endif
@@ -4290,14 +4269,14 @@ int cExpandMenuItem::input()
         if (prev < self->ExpandMenu.FocusItem) {
             return 0;
         }
-        cMenu_setFocus((cMenu_setFocus_sMenu*)&self->ExpandMenu, prev);
+        self->ExpandMenu.setFocus(prev);
         return MIR_NextItem;
     case MIR_PrevItem:
         cMenu_prevFocus((cMenu*)(&self->ExpandMenu));
         if (self->ExpandMenu.FocusItem < prev) {
             return 0;
         }
-        cMenu_setFocus((cMenu_setFocus_sMenu*)&self->ExpandMenu, prev);
+        self->ExpandMenu.setFocus(prev);
         return MIR_PrevItem;
     }
     return key;
@@ -4416,7 +4395,6 @@ void cExpandMenuItem::render(tRect* rect)
 //100%
 INCLUDE_ASM("util/menu", cExpandMenuItem_gainFocus);
 #ifdef SKIP_ASM
-extern "C" void cMenu_setFocus_v(void* self, int index) __asm__("cMenu_setFocus");
 
 /**
  * Gives an expandable menu item the focus and selects the sub-item matching the direction it was entered from.
@@ -4432,10 +4410,10 @@ void cExpandMenuItem::gainFocus(tMIGainFocus from)
     cMenuItem::gainFocus(from);
     switch (from) {
     case MIGF_FromAbove:
-        cMenu_setFocus_v(&ExpandMenu, 0);
+        ExpandMenu.setFocus(0);
         break;
     case MIGF_FromBelow:
-        cMenu_setFocus_v(&ExpandMenu, -1);
+        ExpandMenu.setFocus(-1);
         break;
     }
     ExpandMenu.onGainFocus(Menu->MenuSys);

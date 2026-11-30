@@ -474,38 +474,19 @@ void cUIPair::setUIData(tUIBaseObject*)
 //100%
 INCLUDE_ASM("ui/uimenu", cUIPair_setActive);
 #ifdef SKIP_ASM
-class cUIPair_setActive_cVirt {
-public:
-    char pad[0x8];
-    // vptr at 0x8; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void setActive(int);
-};
-
-struct cUIPair_setActive_s {
-    char pad0[0x14];
-    unsigned int b0 : 1;
-    unsigned int b1 : 1;
-    char pad18[0x78 - 0x18];
-    cUIPair_setActive_cVirt* a;
-    cUIPair_setActive_cVirt* b;
-};
-
 /**
  * Marks a UI pair and both of its child objects as active or not.
  *
- * Sets the pair's mActive bit to @p on != 0, then calls setActive (vtable slot 4) on the first child (at 0x78,
- * not null-checked) and on the second (at 0x7C) when there is one.
+ * Sets the pair's mActive bit to @p on != 0, then calls setActive (vtable slot 4) on the entry (mpEntry,
+ * not null-checked) and on the widget (mpWidget) when there is one.
  *
  * @param on  nonzero to activate (On Tour: active)
  */
-extern "C" void cUIPair_setActive(cUIPair_setActive_s* self, int on)
+void cUIPair::setActive(int on)
 {
-    self->b1 = (on != 0);
-    self->a->setActive(on);
-    cUIPair_setActive_cVirt* widget = self->b;
+    mAttr.mActive = (on != 0);
+    mpEntry->setActive(on);
+    cUIThing* widget = mpWidget;
     if (widget != 0) {
         widget->setActive(on);
     }

@@ -37,6 +37,7 @@ namespace luno { class cLunoTable; }    // luno/lunotable.h
 typedef luno::cLunoTable luno_cLunoTable;
 struct tWScriptProcessData;
 struct tWScriptMissionData;
+struct cBxReplayFrame;
 
 // A collect pool: the instances a mission collects (On Tour class cCollectPool : cCollectPoolState, 0x10C; no vptr).
 // FLAT: cCollectPoolState's members. [R] cWScriptMan_cWScriptMan sets the 64 ids to -1 per 0x10C pool and runs
@@ -66,6 +67,8 @@ struct cCollectPool {
     // Methods bound to their retail symbols by asm labels.
     void init() __asm__("cCollectPool_init");
     void collect(int id) __asm__("cCollectPool_collect");
+    void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cCollectPool_writeToReplayFrame");
+    void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cCollectPool_readFromReplayFrame");
 };
 
 CHECK_OFFSET(cCollectPool, PoolId, 0x000);
@@ -138,7 +141,6 @@ CHECK_OFFSET(tWScriptEventList, Events, 0x004);
 CHECK_SIZE(tWScriptEventList, 0x184);
 
 struct cBeing;
-struct cBxReplayFrame;
 struct nash_Node;
 
 // World-script "none" values (names ours). [U] The script functions' parameter blocks default their ids and riders
@@ -339,7 +341,9 @@ struct cWScriptMan : public cWScriptManState {
     void collect(int rider, int id, int instId) __asm__("cWScriptMan_collect");
     int collectCount(int id) __asm__("cWScriptMan_collectCount");
     void collectInst(int id, unsigned int* instIds, int size) __asm__("cWScriptMan_collectInst");
-    void writeReplayProcessList(void** list, cBxReplayFrame* stream) __asm__("cWScriptMan_writeReplayProcessList");
+    void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cWScriptMan_writeToReplayFrame");
+    void writeReplayProcessList(cProcessList* list, cBxReplayFrame* stream)
+        __asm__("cWScriptMan_writeReplayProcessList");
     void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cWScriptMan_readFromReplayFrame");
     void readReplayProcessList(cProcessList* list, cBxReplayFrame* stream) __asm__("cWScriptMan_readReplayProcessList");
     void setTrickDef(tTrickNameDef* trickDef) __asm__("cWScriptMan_setTrickDef");

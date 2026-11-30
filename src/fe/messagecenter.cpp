@@ -54,33 +54,6 @@ extern char* D_004411C0[];
 extern char* D_00441200[];
 
 
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
-struct sReqLine_6F98 {
-    char pad0[0x158];
-    ulong done;                  // 0x158
-    ulong sel;                   // 0x160
-    int count;                   // 0x168
-    int f16C;                    // 0x16C
-    cUIThing* w170;          // 0x170
-    cUIThing* slotA[8];      // 0x174
-    cUIThing* slotB[8];      // 0x194
-    cUIThing* title;         // 0x1B4
-    cUIThing* artist;        // 0x1B8
-    cUIThing* opts[6];       // 0x1BC
-    cUIThing* w1D4;          // 0x1D4
-    cUIThing* w1D8;          // 0x1D8
-    cUIThing* w1DC;          // 0x1DC
-    cUIThing* w1E0;          // 0x1E0
-    cUIThing* w1E4;          // 0x1E4
-    cUIThing* text;          // 0x1E8
-    cUIThing* w1EC;          // 0x1EC
-    cUIThing* w1F0;          // 0x1F0
-    cUIThing* w1F4;          // 0x1F4
-    cUIThing* w1F8;          // 0x1F8
-    cUIThing* w1FC;          // 0x1FC
-    cUIThing* w200;          // 0x200
-};
-
 static inline void show_6F98(cUIThing* w, int on)
 {
     w->setVisible(on);
@@ -100,25 +73,25 @@ static inline int countBits_6F98(ulong v)
  *
  * Keeps the song/artist texts, help text, arrows, menu, buttons, the 8 song rows ("songs%d") and check boxes
  * ("%dbox", misc data = row) and the 6 "%dfree" markers. The playlist counter gets kT_OVRCMNSongsInList with
- * the playlist size; the cost/cash widgets show only in the store (+0x16C), the cash (+0x168) as dollars.
+ * the playlist size; the cost/cash widgets show only in the store (mInStore), the cash (mMoney) as dollars.
  *
  * @param w  the widget being created; matched by its hash name
  */
-extern "C" void cFEStateRequestLine_onWidgetCreate(sReqLine_6F98* self, cUIThing* w)
+void cFEStateRequestLine::onWidgetCreate(cUIThing* w)
 {
     int hash = w->mHashName;
     if (hash == GetHashValue32(str_CurrentSong)) {
-        self->title = w;
+        mpCurSongTitle = (cUIText*)w;
         cUIText_setAsciiString((cUIText*)w, str_empty_d);
     } else if (hash == GetHashValue32(str_CurrentArtist)) {
-        self->artist = w;
+        mpCurSongArtist = (cUIText*)w;
         cUIText_setAsciiString((cUIText*)w, str_empty_d);
     } else if (hash == GetHashValue32(str_helptext)) {
-        self->text = w;
+        mpHelpText = (cUIText*)w;
     } else if (hash == GetHashValue32(str_arr_up)) {
-        self->w1EC = w;
+        mpArrowUp = (cUIIcon*)w;
     } else if (hash == GetHashValue32(str_arr_down)) {
-        self->w1F0 = w;
+        mpArrowDown = (cUIIcon*)w;
     } else if (hash == GetHashValue32(str_num_songs)) {
         show_6F98(w, 0);
     } else if (hash == GetHashValue32(str_song_list)) {
@@ -127,8 +100,8 @@ extern "C" void cFEStateRequestLine_onWidgetCreate(sReqLine_6F98* self, cUIThing
         unsigned short* fmt = vt[4].fn(vthis(db, vt[4]), GetHashValue32(str_kT_OVRCMNSongsInList));
         int len = USTR_length(fmt) + 5;
         unsigned short* buf = (unsigned short*)operator_new_tag(len * 2, str_cFEStateRequestLine, 0x100, 0);
-        sprintf1(buf, fmt, countBits_6F98(self->done));
-        self->w1E4 = w;
+        sprintf1(buf, fmt, countBits_6F98(mPlaylist));
+        mpNumSongs = (cUIText*)w;
         cUIText_setUnicodeString(w, buf);
         if (buf != 0) {
             cMemMan_free(buf);
@@ -136,57 +109,57 @@ extern "C" void cFEStateRequestLine_onWidgetCreate(sReqLine_6F98* self, cUIThing
     } else if (hash == GetHashValue32(str_singer)) {
         show_6F98(w, 0);
     } else if (hash == GetHashValue32(str_song_by)) {
-        self->w1D4 = w;
+        mpArtist = (cUIText*)w;
         show_6F98(w, 0);
     } else if (hash == GetHashValue32(str_cost)) {
-        if (self->f16C == 0) {
+        if (mInStore == 0) {
             show_6F98(w, 0);
         }
-        self->w1DC = w;
+        mpCostText = (cUIText*)w;
     } else if (hash == GetHashValue32(str_cost_answer)) {
-        self->w1D8 = w;
+        mpCost = (cUIText*)w;
         cUIText_setAsciiString((cUIText*)w, str_empty_d);
-        if (self->f16C == 0) {
+        if (mInStore == 0) {
             show_6F98(w, 0);
         }
     } else if (hash == GetHashValue32(str_you_have)) {
-        if (self->f16C == 0) {
+        if (mInStore == 0) {
             show_6F98(w, 0);
         }
     } else if (hash == GetHashValue32(str_you_have_answer)) {
-        self->w1E0 = w;
-        cUIText_setAsciiString((cUIText*)self->w1E0, getDollarString(self->count));
-        if (self->f16C == 0) {
+        mpCash = (cUIText*)w;
+        cUIText_setAsciiString(mpCash, getDollarString(mMoney));
+        if (mInStore == 0) {
             show_6F98(w, 0);
         }
     } else if (hash == GetHashValue32(str_free_songs)) {
-        if (self->f16C == 0 || countBits_6F98(self->sel) >= 6) {
+        if (mInStore == 0 || countBits_6F98(mOwnedSong) >= 6) {
             show_6F98(w, 0);
         }
     } else if (hash == GetHashValue32(str_Menu0000)) {
-        self->w170 = w;
+        mpRadioMenu = (cUIMenu*)w;
     } else if (hash == GetHashValue32(str_btext_select)) {
-        self->w1F4 = w;
+        mpSelectButtonText = (cUIText*)w;
         show_6F98(w, 0);
     } else if (hash == GetHashValue32(str_btext_preview)) {
-        self->w1FC = w;
+        mpPreviewButtonText = (cUIText*)w;
         show_6F98(w, 1);
     } else if (hash == GetHashValue32(D_004A18A0)) {
-        self->w1F8 = w;
-        show_6F98(self->w1F4, 0);
+        mpSelectButtonIcon = (cUIIcon*)w;
+        show_6F98(mpSelectButtonText, 0);
     } else if (hash == GetHashValue32(D_004A18A4)) {
-        self->w200 = w;
+        mpPreviewButtonIcon = (cUIIcon*)w;
         show_6F98(w, 1);
     } else {
         int i;
         for (i = 0; i < 8; i++) {
             if (hash == GetHashValue32(D_004411A0[i])) {
-                self->slotA[i] = w;
+                mpSongTitles[i] = (cUIText*)w;
                 show_6F98(w, 0);
                 break;
             }
             if (hash == GetHashValue32(D_004411C0[i])) {
-                self->slotB[i] = w;
+                mpCheckMarks[i] = (cUIIcon*)w;
                 show_6F98(w, 0);
                 break;
             }
@@ -197,8 +170,8 @@ extern "C" void cFEStateRequestLine_onWidgetCreate(sReqLine_6F98* self, cUIThing
         }
         for (i = 0; i < 6; i++) {
             if (hash == GetHashValue32(D_00441200[i])) {
-                self->opts[i] = w;
-                if (self->f16C != 0 && 6 - i > countBits_6F98(self->sel)) {
+                mpFreeSongMarker[i] = (cUIIcon*)w;
+                if (mInStore != 0 && 6 - i > countBits_6F98(mOwnedSong)) {
                     show_6F98(w, 1);
                 } else {
                     show_6F98(w, 0);

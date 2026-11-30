@@ -133,6 +133,7 @@ struct cFEStateRewardGalleryBase : public cFEState {
     cFEStateRewardGalleryBase() __asm__("cFEStateRewardGalleryBase_cFEStateRewardGalleryBase1");
     cFEStateRewardGalleryBase(cUIEngine* engine, signed char player, int inStore, int rewardType)
         __asm__("cFEStateRewardGalleryBase_cFEStateRewardGalleryBase");
+    int getIconID(const char* name) __asm__("cFEStateRewardGalleryBase_getIconID");
     int getStoreNum() __asm__("cFEStateRewardGalleryBase_getStoreNum");
     unsigned int isInStore() __asm__("cFEStateRewardGalleryBase_isInStore");
     int isIconsLoaded() __asm__("cFEStateRewardGalleryBase_isIconsLoaded");
@@ -149,6 +150,7 @@ struct cFEStateRewardGalleryBase : public cFEState {
     int getIconID1() __asm__("cFEStateRewardGalleryBase_getIconID1__FPv");
     virtual void onGainFocus(cUIState*) __asm__("cFEStateRewardGalleryBase_onGainFocus");
     virtual void onPopupEvent(cUIState* widget, unsigned int msg) __asm__("cFEStateRewardGalleryBase_onPopupEvent");
+    virtual void onWidgetCreate(cUIThing* pWidget) __asm__("cFEStateRewardGalleryBase_onWidgetCreate");
 };
 
 CHECK_OFFSET(cFEStateRewardGalleryBase, mLoadingState, 0x048);

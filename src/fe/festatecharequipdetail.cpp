@@ -599,8 +599,6 @@ INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_onPopupEvent);
 #ifdef SKIP_ASM
 extern "C" void cFEStateCharEquip_buySelectedItem(cFEStateCharEquip* self);
 extern "C" void cFEStateCharEquip_updateBankWidget(cFEStateCharEquip* self);
-struct sEquipDetail;
-extern "C" bool cFEStateCharEquip_removeItem(sEquipDetail* self, int idx);
 extern "C" void cFEStateCharEquip_redrawRows(cFEStateCharEquip* self, int a1, int a2);
 
 /**
@@ -630,7 +628,7 @@ void cFEStateCharEquip::onPopupEvent(cUIState* widget, unsigned int msg)
         if (widget->mHashName == cUIStateBuyPopup::kStateID && ((cUIStateBuyPopup*)widget)->mbAccept != 0) {
             this->buySelectedItem();
             updateBankWidget();
-            if (cFEStateCharEquip_removeItem((sEquipDetail*)this, mpMenu->mScrollItemCurrent)) {
+            if (removeItem(mpMenu->mScrollItemCurrent)) {
                 this->redrawRows(0, 1);
             }
         }
@@ -1846,43 +1844,28 @@ extern "C" int cFEStateCharEquip_buildItemList_impl(void* selfv, int cat)
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_removeItem);
 #ifdef SKIP_ASM
-struct sEquipListWidget {
-    char pad_0x0[0x95];
-    unsigned char sel;   // 0x95
-    char pad_0x96[2];
-    unsigned char top;   // 0x98
-};
-
-struct sEquipDetail {
-    char pad_0x0[0x5C];
-    sEquipListWidget* list;   // 0x5C
-    char pad_0x60[0x124 - 0x60];
-    int items[(0x958 - 0x124) / 4];  // 0x124
-    int count;   // 0x958
-};
-
 /**
  * Removes entry @p idx from the equip screen's item list and keeps the menu's top row and selection in range.
  *
- * cFEStateCharEquip_onPopupEvent calls it after a purchase.
+ * onPopupEvent calls it after a purchase.
  *
  * @param idx  the list position
  * @return true, or false when @p idx is past the end
  */
-extern "C" bool cFEStateCharEquip_removeItem(sEquipDetail* self, int idx)
+bool cFEStateCharEquip::removeItem(int idx)
 {
     int top, sel, n;
-    if (idx >= self->count) {
+    if (idx >= mNumItems) {
         return false;
     }
-    for (; idx < self->count - 1; idx++) {
-        self->items[idx] = self->items[idx + 1];
+    for (; idx < mNumItems - 1; idx++) {
+        mpItems[idx] = mpItems[idx + 1];
     }
-    self->count--;
-    self->items[self->count] = 0;
-    n = self->count;
-    top = self->list->top;
-    sel = self->list->sel;
+    mNumItems--;
+    mpItems[mNumItems] = 0;
+    n = mNumItems;
+    top = mpMenu->mScrollItemOffset;
+    sel = mpMenu->mScrollItemCurrent;
     if (n < top + 6) {
         top = n - 6;
     }
@@ -1892,11 +1875,11 @@ extern "C" bool cFEStateCharEquip_removeItem(sEquipDetail* self, int idx)
     if (top < 0) {
         top = 0;
     }
-    self->list->top = top;
+    mpMenu->mScrollItemOffset = top;
     if (sel < 0) {
         sel = 0;
     }
-    self->list->sel = sel;
+    mpMenu->mScrollItemCurrent = sel;
     return true;
 }
 #endif
@@ -3083,7 +3066,7 @@ void cFEBoltFileManager::init()
             slot->refCount = 0;
             slot->fileType = -1;
         }
-        unk_B4008[i] = 1;
+        mNextStamp[i] = 1;
     }
     mNumLoadThreads = 0;
     mMemUsed = 0;
@@ -3117,7 +3100,7 @@ void cFEBoltFileManager::purge()
         for (j = 0; j < 256; j++) {
             freeFile(i, j);
         }
-        unk_B4008[i] = 1;
+        mNextStamp[i] = 1;
     }
     if (cBoltFileIndexManager_instance != 0) {
         delete cBoltFileIndexManager_instance;
@@ -3586,7 +3569,7 @@ extern "C" int cFEBoltFileManager_requestFile(void* cache, int bank, void* namep
         if (deferred)
             slot->stamp = 0;
         else
-            slot->stamp = self->unk_B4008[bank]++;
+            slot->stamp = self->mNextStamp[bank]++;
         if (async) {
             if (slot->flags == 0)
                 slot->flags = 1;
@@ -3609,7 +3592,7 @@ extern "C" int cFEBoltFileManager_requestFile(void* cache, int bank, void* namep
     if (deferred)
         slot->stamp = 0;
     else
-        slot->stamp = self->unk_B4008[bank]++;
+        slot->stamp = self->mNextStamp[bank]++;
     strcpy(slot->fileName, name);
     slot->refCount++;
     slot->fileType = fileType;
@@ -3746,35 +3729,6 @@ INCLUDE_ASM("fe/festatecharequipdetail", cFEBoltFileManager_startDeferredModelPa
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-// One file slot of the FE file cache (0x120 bytes; the cache sits at game + 0x7C -> + 0x1A70, cFEBoltFileManager_instance points at
-// it). state: 0 idle, 1 loaded, 2 async load in flight, 3 queued.
-struct sFileSlot {
-    int state;              // 0x0
-    char name[0x100];       // 0x4
-    void* data;             // 0x104
-    int handle;             // 0x108: async file handle
-    int pending;            // 0x10C: load asynchronously
-    int type;               // 0x110
-    int timer;              // 0x114: use count
-    int size;               // 0x118
-    unsigned int stamp;     // 0x11C: least-recently-used stamp
-};
-
-// 256 slots per bank (0x12000 bytes).
-struct sFileBank {
-    sFileSlot slots[256];
-};
-
-// The FE file cache: ten banks, the loaded byte count, the number of loads in flight and per-bank stamp counters.
-struct sFileCache {
-    sFileBank banks[10];    // 0x0
-    int used;               // 0xB4000
-    int nPending;           // 0xB4004
-    int counts[10];         // 0xB4008
-};
-
-extern "C" void cFEBoltFileManager_loadFile_DF20(sFileCache* self, int bank, int i) __asm__("cFEBoltFileManager_loadFile");
-
 // (prototype from their definition at line 2766)
 extern "C" int compareDeferredModelPartFiles_DF20(const int* a, const int* b) __asm__("compareDeferredModelPartFiles");
 
@@ -3784,12 +3738,12 @@ extern "C" void qsort(void* base, int n, int size, int (*cmp)(const int*, const 
  * Stamps a bank's deferred kBoltFileType_ModelPart (8) loads in name order and starts the first one.
  *
  * Sorts the bank's 256 packed keys with qsort (qsort) and compareDeferredModelPartFiles, then walks them while the slot has
- * type 8 and stamp 0: each gets the bank's next stamp (counts) and, when no loads are in flight and it is queued,
- * starts loading (cFEBoltFileManager_loadFile). The rider manager (cFERider_loadModels) calls it after requesting deferred files.
+ * type 8 and stamp 0: each gets the bank's next stamp (mNextStamp) and, when no loads are in flight and it is queued,
+ * starts loading (loadFile). The rider manager (cFERider_loadModels) calls it after requesting deferred files.
  *
  * @param bank  the bank (0-9)
  */
-extern "C" void cFEBoltFileManager_startDeferredModelPartLoads(sFileCache* self, int bank)
+void cFEBoltFileManager::startDeferredModelPartLoads(int bank)
 {
     int keys[256];
     for (int i = 0; i < 256; i++)
@@ -3797,12 +3751,12 @@ extern "C" void cFEBoltFileManager_startDeferredModelPartLoads(sFileCache* self,
     qsort(keys, 256, 4, compareDeferredModelPartFiles_DF20);
     for (int i = 0; i < 256; i++) {
         unsigned short idx = keys[i] & 0xFFFF;
-        sFileSlot* slot = &self->banks[bank].slots[idx];
-        if (slot->stamp != 0 || slot->type != kBoltFileType_ModelPart)
+        tBoltFile* slot = &mFiles[bank][idx];
+        if (slot->stamp != 0 || slot->fileType != kBoltFileType_ModelPart)
             break;
-        slot->stamp = self->counts[bank]++;
-        if (self->nPending <= 0 && slot->state == kBoltFileFlag_Queued)
-            cFEBoltFileManager_loadFile_DF20(self, bank, idx);
+        slot->stamp = mNextStamp[bank]++;
+        if (mNumLoadThreads <= 0 && slot->flags == kBoltFileFlag_Queued)
+            loadFile(bank, idx);
     }
 }
 #endif
@@ -3812,12 +3766,6 @@ INCLUDE_ASM("fe/festatecharequipdetail", cFEBoltFileManager_startDeferredPartTex
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-// One file slot of the FE file cache (0x120 bytes; the cache sits at game + 0x7C -> + 0x1A70, cFEBoltFileManager_instance points at
-// it). state: 0 idle, 1 loaded, 2 async load in flight, 3 queued.
-// 256 slots per bank (0x12000 bytes).
-// The FE file cache: ten banks, the loaded byte count, the number of loads in flight and per-bank stamp counters.
-extern "C" void cFEBoltFileManager_loadFile_E070(sFileCache* self, int bank, int i) __asm__("cFEBoltFileManager_loadFile");
-
 // (prototype from their definition at line 2789)
 extern "C" int compareDeferredPartTextureFiles_E070(const int* a, const int* b) __asm__("compareDeferredPartTextureFiles");
 
@@ -3826,12 +3774,12 @@ extern "C" void qsort(void* base, int n, int size, int (*cmp)(const int*, const 
 /**
  * Stamps a bank's deferred kBoltFileType_PartTexture (11) loads in name order and starts the first one.
  *
- * Same as cFEBoltFileManager_startDeferredModelPartLoads with compareDeferredPartTextureFiles and kBoltFileType_PartTexture. The rider manager (cFERider_loadTextures)
- * calls it after requesting deferred files.
+ * Same as startDeferredModelPartLoads with compareDeferredPartTextureFiles and kBoltFileType_PartTexture. The rider
+ * manager (cFERider_loadTextures) calls it after requesting deferred files.
  *
  * @param bank  the bank (0-9)
  */
-extern "C" void cFEBoltFileManager_startDeferredPartTextureLoads(sFileCache* self, int bank)
+void cFEBoltFileManager::startDeferredPartTextureLoads(int bank)
 {
     int keys[256];
     for (int i = 0; i < 256; i++)
@@ -3839,12 +3787,12 @@ extern "C" void cFEBoltFileManager_startDeferredPartTextureLoads(sFileCache* sel
     qsort(keys, 256, 4, compareDeferredPartTextureFiles_E070);
     for (int i = 0; i < 256; i++) {
         unsigned short idx = keys[i] & 0xFFFF;
-        sFileSlot* slot = &self->banks[bank].slots[idx];
-        if (slot->stamp != 0 || slot->type != kBoltFileType_PartTexture)
+        tBoltFile* slot = &mFiles[bank][idx];
+        if (slot->stamp != 0 || slot->fileType != kBoltFileType_PartTexture)
             break;
-        slot->stamp = self->counts[bank]++;
-        if (self->nPending <= 0 && slot->state == kBoltFileFlag_Queued)
-            cFEBoltFileManager_loadFile_E070(self, bank, idx);
+        slot->stamp = mNextStamp[bank]++;
+        if (mNumLoadThreads <= 0 && slot->flags == kBoltFileFlag_Queued)
+            loadFile(bank, idx);
     }
 }
 #endif

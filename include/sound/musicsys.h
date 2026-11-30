@@ -97,6 +97,8 @@ struct cMusicSys : virtual cStreamSys {
     virtual int SetMusicState(int musicState) __asm__("cMusicSys_SetMusicState");                              // 4
 
     // Methods bound to their retail symbols by asm labels.
+    void PrevActiveSong(int filter, int kind) __asm__("cMusicSys_PrevActiveSong");
+    void NextActiveSong(int filter, int kind) __asm__("cMusicSys_NextActiveSong");
     cSongInstance* MUSIC_Current() __asm__("cMusicSys_MUSIC_Current");
     int MUSIC_GetStreamHandle() __asm__("cMusicSys_MUSIC_GetStreamHandle");
     int MUSIC_GetNumSongs() __asm__("cMusicSys_MUSIC_GetNumSongs");

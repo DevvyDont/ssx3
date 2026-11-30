@@ -35,77 +35,49 @@ int GetHashValue32(char* str);
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-struct sSelf0020A380;
-extern "C" void cOVState_onCreateScreen(cOVState* self);
 extern "C" int cFEAsyncManager_GetFreeAsyncFile(void* mgr);
-extern "C" void cOVState_MAP_setupMapPic(cOVState_MAP* self);
-extern "C" void cOVState_MAP_setupPopup(cOVState_MAP* self);
-extern "C" void cOVState_MAP_setupPlayerIndicator(cOVState_MAP* self);
-extern "C" void cOVState_MAP_setupLocalSessionList(cOVState_MAP* self);
 extern char str_38session[];
 extern char str_MapPic[];
-
-struct sMap_86A8 {
-    char pad_0x0[0x10];
-    void* engine;       // 0x10
-    char pad_0x14[0xA8];
-    int fBC;            // 0xBC
-    int mSessionPointsOnPic;            // 0xC0
-    int fC4;            // 0xC4
-    char pad_0xC8[0x8];
-    cUIThing* obj;   // 0xD0
-    void* screen;       // 0xD4
-    char pad_0xD8[0x4];
-    int fDC;            // 0xDC
-    int mpPlayerIcon;            // 0xE0
-    int a[8];           // 0xE4
-    int b[8];           // 0x104
-    char pad_0x124[0x60];
-    int c[8];           // 0x184
-    int d[8];           // 0x1A4
-    char pad_0x1C4[0x8];
-    float scale;        // 0x1CC
-    float speed;        // 0x1D0
-};
 
 /**
  * Creates the session map overlay screen ("38session") and builds its pieces.
  *
- * After cOVState_onCreateScreen it stores cFEAsyncManager_GetFreeAsyncFile(FE async manager) at +0xC4, closes the popup (+0xBC =
- * 0), sets scale 1.0 and speed 0.16, hides "MapPic" (kept at its field), clears the four 8-entry arrays, then
- * runs setupMapPic, setupPopup, setupPlayerIndicator and setupLocalSessionList.
+ * After cOVState::onCreateScreen it stores cFEAsyncManager_GetFreeAsyncFile(FE async manager) in
+ * mFEAsyncMapFileIndex, clears mScreenExiting and closes the popup, sets the indicator size 1.0 and its step 0.16,
+ * hides "MapPic" (kept in mpMap), clears the icon arrays, then runs setupMapPic, setupPopup, setupPlayerIndicator and
+ * setupLocalSessionList.
  */
-extern "C" void cOVState_MAP_onCreateScreen(sMap_86A8* self)
+void cOVState_MAP::onCreateScreen()
 {
-    void* engine = self->engine;
-    void* screen = cUIEngine_addScreenByHashName(engine, self, GetHashValue32(str_38session), 0);
-    self->screen = screen;
+    void* engine = mpEngine;
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_38session), 0);
+    mpMapScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
     }
-    ((cOVState_MAP*)self)->cOVState::onCreateScreen();
-    self->fC4 = cFEAsyncManager_GetFreeAsyncFile(SSXApp->mFEAsyncManager);
-    self->fDC = 0;
-    self->fBC = 0;
-    self->scale = 1.0f;
-    self->speed = 0.1599999964237213f;
-    cUIThing* mapPic = (cUIThing*)cUIScreen_getObjectByHashName(self->screen, GetHashValue32(str_MapPic));
-    self->obj = mapPic;
+    cOVState::onCreateScreen();
+    mFEAsyncMapFileIndex = cFEAsyncManager_GetFreeAsyncFile(SSXApp->mFEAsyncManager);
+    mScreenExiting = 0;
+    mSessionPopupActive = 0;
+    mIndicatorSize = 1.0f;
+    mIndicatorSizeDiff = 0.1599999964237213f;
+    cUIThing* mapPic = (cUIThing*)cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32(str_MapPic));
+    mpMap = (cUIIcon*)mapPic;
     if (mapPic != 0) {
         mapPic->setVisible(0);
     }
-    self->mSessionPointsOnPic = 0;
-    self->mpPlayerIcon = 0;
+    mSessionPointsOnPic = 0;
+    mpPlayerIcon = 0;
     for (int i = 0; i < 8; i++) {
-        self->a[i] = 0;
-        self->b[i] = 0;
-        self->c[i] = 0;
-        self->d[i] = 0;
+        mpSessionIcons[i] = 0;
+        mpSessionHighlights[i] = 0;
+        mpChallengeIcons[i] = 0;
+        mpChallengeHighlights[i] = 0;
     }
-    ((cOVState_MAP*)self)->setupMapPic();
-    ((cOVState_MAP*)self)->setupPopup();
-    ((cOVState_MAP*)self)->setupPlayerIndicator();
-    ((cOVState_MAP*)self)->setupLocalSessionList();
+    setupMapPic();
+    setupPopup();
+    setupPlayerIndicator();
+    setupLocalSessionList();
 }
 #endif
 

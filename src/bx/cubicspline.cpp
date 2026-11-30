@@ -7,44 +7,26 @@
 //100%
 INCLUDE_ASM("bx/cubicspline", cCubicSplineInterpolant_initCommon);
 #ifdef SKIP_ASM
-void cCubicSplineInterpolant_purge(void* self);
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern char str_cCSICubicSpline[];
 
-struct sCubicSplineFlags {
-    unsigned int Type : 1;
-    unsigned int Initialized : 1;
-    unsigned int Loaded : 1;
-    unsigned int LoadingIndex : 8;
-    unsigned int NumSplines : 8;
-    unsigned int LastEvaluatedIndex : 8;
-};
-
-struct sCubicSpline {
-    sCubicSplineFlags flags;
-    float MaxX; // cCubicSplineInterpolant::MaxX
-    void* data;
-};
-
-// PORT: binds the real 2-arg body; the unit declares a 1-arg prototype used by callers
-extern "C" void cCubicSplineInterpolant_initCommon_impl(sCubicSpline* self, int n) __asm__("cCubicSplineInterpolant_initCommon");
 /**
  * Prepares the spline for @p n points: frees any old data and allocates n - 1 segment records.
  *
- * Purges the old data (cCubicSplineInterpolant_purge), stores n - 1 in the 8-bit count field, allocates (n - 1) * 0x14 bytes
- * ("cCSICubicSpline"), sets the allocated flag (bit 1) and resets the added-point counter (bits 3-10).
+ * Purges the old data (purge), stores n - 1 in NumSplines, allocates (n - 1) cCSICubicSpline records
+ * ("cCSICubicSpline"), sets Initialized and resets the added-point counter LoadingIndex.
  *
  * @param n  number of points (On Tour numPoints); at most 256 fit the count field
  */
-extern "C" void cCubicSplineInterpolant_initCommon_impl(sCubicSpline* self, int n)
+void cCubicSplineInterpolant::initCommon(int n)
 {
-    if (self->data != 0) {
-        cCubicSplineInterpolant_purge(self);
+    if (CubicSplines != 0) {
+        purge();
     }
-    self->flags.NumSplines = n - 1;
-    self->data = operator_new_tag(self->flags.NumSplines * 20, str_cCSICubicSpline, 0, 0);
-    self->flags.Initialized = 1;
-    self->flags.LoadingIndex = 0;
+    NumSplines = n - 1;
+    CubicSplines = (cCSICubicSpline*)operator_new_tag(NumSplines * sizeof(cCSICubicSpline), str_cCSICubicSpline, 0, 0);
+    Initialized = 1;
+    LoadingIndex = 0;
 }
 #endif
 
@@ -119,16 +101,14 @@ void cCubicSplineInterpolant::purge()
 //100%
 INCLUDE_ASM("bx/cubicspline", cCubicSplineInterpolant_addPoint);
 #ifdef SKIP_ASM
-// calculateSplines still reads the interpolant through the sCubicSpline view above.
-extern "C" void cCubicSplineInterpolant_calculateSplines(sCubicSpline* self);
 
 /**
  * Adds the next point (@p x, @p y) to a spline interpolant; the last point completes it.
  *
  * While the added-point counter (bits 3-10) is below the segment count (bits 11-18), the point goes into that segment's
  * start (+0x0, +0x4 of its 0x14 bytes) and the counter goes up. The point after that becomes the last segment's end
- * (+0x8, +0xC); the coefficients are then computed (cCubicSplineInterpolant_calculateSplines) and the loaded flag (bit 2) is set. The camera code
- * feeds its key times and values through it.
+ * (+0x8, +0xC); the coefficients are then computed (calculateSplines) and the loaded flag (bit 2) is set. The camera
+ * code feeds its key times and values through it.
  *
  * @param x  the point's input value (time)
  * @param y  the point's output value
@@ -139,7 +119,7 @@ void cCubicSplineInterpolant::addPoint(float x, float y)
     if (LoadingIndex == NumSplines) {
         CubicSplines[LoadingIndex - 1].C = x;
         CubicSplines[LoadingIndex - 1].D = y;
-        cCubicSplineInterpolant_calculateSplines((sCubicSpline*)this);
+        calculateSplines();
         Loaded = 1;
     } else {
         CubicSplines[LoadingIndex].A = x;
@@ -163,10 +143,10 @@ INCLUDE_ASM("bx/cubicspline", cCubicSplineInterpolant_calculateSplines);
  * entries. cCubicSplineInterpolant_addPoint calls it after the last point.
  */
 // From peak3project's fork (github.com/peak3project/ssx3).
-// self->data holds 5 floats per key: x, y, end x, end y, start slope on input;
+// CubicSplines holds 5 floats per key: x, y, end x, end y, start slope on input;
 // d, c, b, a, x of each segment (y = a + b*u + c*u^2 + d*u^3, u = t - x) on output.
-// Builds the natural (flags.b0 == 0) or clamped (flags.b0 == 1) cubic spline through the added keys.
-extern "C" void cCubicSplineInterpolant_calculateSplines(sCubicSpline* self)
+// Builds the natural (Type kNatural) or clamped (Type kClamped) cubic spline through the added keys.
+void cCubicSplineInterpolant::calculateSplines()
 {
     float x[256];
     float yValues[256];
@@ -178,18 +158,18 @@ extern "C" void cCubicSplineInterpolant_calculateSplines(sCubicSpline* self)
     float linCoefs[256];
     float quadCoefs[256];
     float cubicCoefs[256];
-    int n = self->flags.NumSplines;
+    int n = NumSplines;
     int i;
     for (i = 0; i < n; i++) {
-        x[i] = ((float*)self->data)[i * 5 + 0];
-        yValues[i] = ((float*)self->data)[i * 5 + 1];
+        x[i] = ((float*)CubicSplines)[i * 5 + 0];
+        yValues[i] = ((float*)CubicSplines)[i * 5 + 1];
     }
-    x[n] = ((float*)self->data)[(n - 1) * 5 + 2];
-    yValues[n] = ((float*)self->data)[(n - 1) * 5 + 3];
+    x[n] = ((float*)CubicSplines)[(n - 1) * 5 + 2];
+    yValues[n] = ((float*)CubicSplines)[(n - 1) * 5 + 3];
     for (i = 0; i < n; i++) {
         spans[i] = x[i + 1] - x[i];
     }
-    switch (self->flags.Type) {
+    switch (Type) {
     case cCubicSplineInterpolant::kNatural:
         for (i = 1; i < n; i++) {
             alpha[i] = 3.0f / spans[i] * (yValues[i + 1] - yValues[i]) - 3.0f / spans[i - 1] * (yValues[i] - yValues[i - 1]);
@@ -212,8 +192,8 @@ extern "C" void cCubicSplineInterpolant_calculateSplines(sCubicSpline* self)
         }
         break;
     case cCubicSplineInterpolant::kClamped:
-        alpha[0] = 3.0f * (yValues[1] - yValues[0]) / spans[0] - 3.0f * ((float*)self->data)[4];
-        alpha[n] = 3.0f * self->MaxX - 3.0f * (yValues[n] - yValues[n - 1]) / spans[n - 1];
+        alpha[0] = 3.0f * (yValues[1] - yValues[0]) / spans[0] - 3.0f * ((float*)CubicSplines)[4];
+        alpha[n] = 3.0f * MaxX - 3.0f * (yValues[n] - yValues[n - 1]) / spans[n - 1];
         for (i = 1; i < n; i++) {
             alpha[i] = 3.0f / spans[i] * (yValues[i + 1] - yValues[i]) - 3.0f / spans[i - 1] * (yValues[i] - yValues[i - 1]);
         }
@@ -236,14 +216,14 @@ extern "C" void cCubicSplineInterpolant_calculateSplines(sCubicSpline* self)
         break;
     }
     for (i = 0; i < n; i++) {
-        ((float*)self->data)[i * 5 + 0] = cubicCoefs[i];
-        ((float*)self->data)[i * 5 + 1] = quadCoefs[i];
-        ((float*)self->data)[i * 5 + 2] = linCoefs[i];
-        ((float*)self->data)[i * 5 + 3] = yValues[i];
-        ((float*)self->data)[i * 5 + 4] = x[i];
+        ((float*)CubicSplines)[i * 5 + 0] = cubicCoefs[i];
+        ((float*)CubicSplines)[i * 5 + 1] = quadCoefs[i];
+        ((float*)CubicSplines)[i * 5 + 2] = linCoefs[i];
+        ((float*)CubicSplines)[i * 5 + 3] = yValues[i];
+        ((float*)CubicSplines)[i * 5 + 4] = x[i];
     }
-    self->MaxX = x[n];
-    self->flags.LastEvaluatedIndex = 0;
+    MaxX = x[n];
+    LastEvaluatedIndex = 0;
 }
 #endif
 
@@ -346,8 +326,8 @@ void cCubicSplineInterpolant::SpewGraphPoints()
 //100%
 INCLUDE_ASM("bx/cubicspline", cCubicSplineInterpolant_SpewSplineNumbers);
 #ifdef SKIP_ASM
-// Number of spline segments (flags.count, bits 11..18); the empty loop is a stripped debug walk.
-static inline int cCubicSpline_getCount(sCubicSpline* s) { return s->flags.NumSplines; }
+// Number of spline segments (NumSplines, bits 11..18); the empty loop is a stripped debug walk.
+static inline int cCubicSpline_getCount(cCubicSplineInterpolant* s) { return s->NumSplines; }
 
 /**
  * Loops over a spline interpolant's segments (count in bits 11-18) doing nothing.
@@ -356,7 +336,7 @@ static inline int cCubicSpline_getCount(sCubicSpline* s) { return s->flags.NumSp
  */
 void cCubicSplineInterpolant::SpewSplineNumbers()
 {
-    for (int i = 0; i < cCubicSpline_getCount(((sCubicSpline*)this)); i++) {
+    for (int i = 0; i < cCubicSpline_getCount(this); i++) {
     }
 }
 #endif

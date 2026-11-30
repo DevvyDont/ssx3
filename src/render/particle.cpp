@@ -1558,13 +1558,6 @@ extern "C" void MEM_fill(void* dst, int c, int n);
 // list, point / uv grids, a normal cache with its own free list, and the cubic basis tables.
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
-// One cache record (12 bytes; cBezierCache_cachePatch's sPEnt_47A0 names its words from use, names ours).
-struct sBzRec_2B78 {
-    int patch;                  // [U] the cached patch record (tPatchRecord*)
-    int flags;                  // [U] in-use / view bits (cBezierCache_cachePatch ORs 0xC | 1 << view)
-    int nrmSlot;                // [U] the normal-cache index; -1 = none
-};
-
 struct sBzV3_2B78 {
     float x, y, z;
     sBzV3_2B78() {}
@@ -1581,48 +1574,6 @@ struct sBzPts8_2B78 { sBzV3_2B78 p[8][8]; };
 struct sBzUV4_2B78 { sBzV2_2B78 p[4][4]; };
 struct sBzUV6_2B78 { sBzV2_2B78 p[6][6]; };
 struct sBzUV8_2B78 { sBzV2_2B78 p[8][8]; };
-
-struct sBzCache_2B78 {
-    int cacheSize[3];               // 0x000
-    sBzRec_2B78* m4x4CacheRecord;   // 0x00C
-    sBzRec_2B78* m6x6CacheRecord;   // 0x010
-    sBzRec_2B78* m8x8CacheRecord;   // 0x014
-    sBzRec_2B78* records[3];        // 0x018
-    int* freeBuf4;                  // 0x024
-    int* freeBuf6;                  // 0x028
-    int* freeBuf8;                  // 0x02C
-    int* freeList[3];               // 0x030
-    int freeListSP[3];              // 0x03C
-    sBzPts4_2B78* pts4;             // 0x048
-    sBzPts6_2B78* pts6;             // 0x04C
-    sBzPts8_2B78* pts8;             // 0x050
-    sBzUV4_2B78* m4x4UVCache;       // 0x054 [R] "4x4UVCache" (cBezierCache::mUVCache[0])
-    sBzUV6_2B78* m6x6UVCache;       // 0x058 [R] "6x6UVCache"
-    sBzUV8_2B78* m8x8UVCache;       // 0x05C [R] "8x8UVCache"
-    sBzUV4_2B78* m4x4LMUVCache;     // 0x060 [R] "4x4LMUVCache" (cBezierCache::mLMUVCache[0])
-    sBzUV6_2B78* m6x6LMUVCache;     // 0x064 [R] "6x6LMUVCache"
-    sBzUV8_2B78* m8x8LMUVCache;     // 0x068 [R] "8x8LMUVCache"
-    int pad06C;
-    t4Vector basis4[4];             // 0x070
-    t4Vector basis6[6];             // 0x0B0
-    t4Vector basis8[8];             // 0x110
-    t4Vector* basis[3];             // 0x190
-    int order[3];                   // 0x19C
-    int nrmCacheSize[3];            // 0x1A8
-    sBzPts4_2B78* nrm4;             // 0x1B4
-    sBzPts6_2B78* nrm6;             // 0x1B8
-    sBzPts8_2B78* nrm8;             // 0x1BC
-    int* nrmFreeBuf4;               // 0x1C0
-    int* nrmFreeBuf6;               // 0x1C4
-    int* nrmFreeBuf8;               // 0x1C8
-    int* nrmFreeList[3];            // 0x1CC
-    int nrmFreeListSP[3];           // 0x1D8
-    int pad1E4[3];
-    t4Vector dbasis4[4];            // 0x1F0
-    t4Vector dbasis6[6];            // 0x230
-    t4Vector dbasis8[8];            // 0x290
-    t4Vector* dbasis[3];            // 0x310
-};
 
 extern char str_4x4CacheRecord[];
 extern char str_6x6CacheRecord[];
@@ -1669,75 +1620,75 @@ extern char str_8x8FreeNrmList[];
  * @param nn6  number of 6x6 normal grids
  * @param nn8  number of 8x8 normal grids
  */
-extern "C" void cBezierCache_allocateCaches(sBzCache_2B78* self, int count4x4, int count6x6, int count8x8, int nn4, int nn6, int nn8)
+void cBezierCache::allocateCaches(int count4x4, int count6x6, int count8x8, int nn4, int nn6, int nn8)
 {
     int i, k;
     float curveT;
 
-    self->cacheSize[0] = count4x4;
-    self->cacheSize[1] = count6x6;
-    self->cacheSize[2] = count8x8;
-    self->m4x4CacheRecord = new (str_4x4CacheRecord, 0, 0) sBzRec_2B78[count4x4];
-    self->m6x6CacheRecord = new (str_6x6CacheRecord, 0, 0) sBzRec_2B78[count6x6];
-    self->m8x8CacheRecord = new (str_8x8CacheRecord, 0, 0) sBzRec_2B78[count8x8];
-    self->records[0] = self->m4x4CacheRecord;
-    self->records[1] = self->m6x6CacheRecord;
-    self->records[2] = self->m8x8CacheRecord;
-    MEM_fill(self->m4x4CacheRecord, 0, count4x4 * sizeof(sBzRec_2B78));
-    MEM_fill(self->m6x6CacheRecord, 0, count6x6 * sizeof(sBzRec_2B78));
-    MEM_fill(self->m8x8CacheRecord, 0, count8x8 * sizeof(sBzRec_2B78));
+    mCacheSize[0] = count4x4;
+    mCacheSize[1] = count6x6;
+    mCacheSize[2] = count8x8;
+    m4x4CacheRecord = new (str_4x4CacheRecord, 0, 0) sBezierCacheRecord[count4x4];
+    m6x6CacheRecord = new (str_6x6CacheRecord, 0, 0) sBezierCacheRecord[count6x6];
+    m8x8CacheRecord = new (str_8x8CacheRecord, 0, 0) sBezierCacheRecord[count8x8];
+    mCacheRecord[0] = m4x4CacheRecord;
+    mCacheRecord[1] = m6x6CacheRecord;
+    mCacheRecord[2] = m8x8CacheRecord;
+    MEM_fill(m4x4CacheRecord, 0, count4x4 * sizeof(sBezierCacheRecord));
+    MEM_fill(m6x6CacheRecord, 0, count6x6 * sizeof(sBezierCacheRecord));
+    MEM_fill(m8x8CacheRecord, 0, count8x8 * sizeof(sBezierCacheRecord));
 
-    self->freeBuf4 = new (str_4x4FreeList, 0, 0) int[count4x4];
-    self->freeBuf6 = new (str_6x6FreeList, 0, 0) int[count6x6];
-    self->freeBuf8 = new (str_8x8FreeList, 0, 0) int[count8x8];
-    self->freeList[0] = self->freeBuf4;
-    self->freeList[1] = self->freeBuf6;
-    self->freeList[2] = self->freeBuf8;
-    self->freeListSP[0] = 0;
-    self->freeListSP[1] = 0;
-    self->freeListSP[2] = 0;
+    mFreeListBuffer[0] = new (str_4x4FreeList, 0, 0) int[count4x4];
+    mFreeListBuffer[1] = new (str_6x6FreeList, 0, 0) int[count6x6];
+    mFreeListBuffer[2] = new (str_8x8FreeList, 0, 0) int[count8x8];
+    mFreeList[0] = mFreeListBuffer[0];
+    mFreeList[1] = mFreeListBuffer[1];
+    mFreeList[2] = mFreeListBuffer[2];
+    mFreeListSP[0] = 0;
+    mFreeListSP[1] = 0;
+    mFreeListSP[2] = 0;
     for (i = 0; i < count4x4; i++)
-        self->freeList[0][self->freeListSP[0]++] = i;
+        mFreeList[0][mFreeListSP[0]++] = i;
     for (i = 0; i < count6x6; i++)
-        self->freeList[1][self->freeListSP[1]++] = i;
+        mFreeList[1][mFreeListSP[1]++] = i;
     for (i = 0; i < count8x8; i++)
-        self->freeList[2][self->freeListSP[2]++] = i;
+        mFreeList[2][mFreeListSP[2]++] = i;
 
     {
-        sBzPts4_2B78*& cacheSlot = self->pts4;
-        cacheSlot = new (str_4x4PosCache, 0, 0) sBzPts4_2B78[count4x4];
+        t3Vector*& cacheSlot = mPosCache[0];
+        cacheSlot = (t3Vector*)new (str_4x4PosCache, 0, 0) sBzPts4_2B78[count4x4];
     }
     {
-        sBzPts6_2B78*& cacheSlot = self->pts6;
-        cacheSlot = new (str_6x6PosCache, 0, 0) sBzPts6_2B78[count6x6];
+        t3Vector*& cacheSlot = mPosCache[1];
+        cacheSlot = (t3Vector*)new (str_6x6PosCache, 0, 0) sBzPts6_2B78[count6x6];
     }
     {
-        sBzPts8_2B78*& cacheSlot = self->pts8;
-        cacheSlot = new (str_8x8PosCache, 0, 0) sBzPts8_2B78[count8x8];
+        t3Vector*& cacheSlot = mPosCache[2];
+        cacheSlot = (t3Vector*)new (str_8x8PosCache, 0, 0) sBzPts8_2B78[count8x8];
     }
     {
-        sBzUV4_2B78*& cacheSlot = self->m4x4UVCache;
-        cacheSlot = new (str_4x4UVCache, 0, 0) sBzUV4_2B78[count4x4];
+        t2Vector*& cacheSlot = mUVCache[0];
+        cacheSlot = (t2Vector*)new (str_4x4UVCache, 0, 0) sBzUV4_2B78[count4x4];
     }
     {
-        sBzUV6_2B78*& cacheSlot = self->m6x6UVCache;
-        cacheSlot = new (str_6x6UVCache, 0, 0) sBzUV6_2B78[count6x6];
+        t2Vector*& cacheSlot = mUVCache[1];
+        cacheSlot = (t2Vector*)new (str_6x6UVCache, 0, 0) sBzUV6_2B78[count6x6];
     }
     {
-        sBzUV8_2B78*& cacheSlot = self->m8x8UVCache;
-        cacheSlot = new (str_8x8UVCache, 0, 0) sBzUV8_2B78[count8x8];
+        t2Vector*& cacheSlot = mUVCache[2];
+        cacheSlot = (t2Vector*)new (str_8x8UVCache, 0, 0) sBzUV8_2B78[count8x8];
     }
     {
-        sBzUV4_2B78*& cacheSlot = self->m4x4LMUVCache;
-        cacheSlot = new (str_4x4LMUVCache, 0, 0) sBzUV4_2B78[count4x4];
+        t2Vector*& cacheSlot = mLMUVCache[0];
+        cacheSlot = (t2Vector*)new (str_4x4LMUVCache, 0, 0) sBzUV4_2B78[count4x4];
     }
     {
-        sBzUV6_2B78*& cacheSlot = self->m6x6LMUVCache;
-        cacheSlot = new (str_6x6LMUVCache, 0, 0) sBzUV6_2B78[count6x6];
+        t2Vector*& cacheSlot = mLMUVCache[1];
+        cacheSlot = (t2Vector*)new (str_6x6LMUVCache, 0, 0) sBzUV6_2B78[count6x6];
     }
     {
-        sBzUV8_2B78*& cacheSlot = self->m8x8LMUVCache;
-        cacheSlot = new (str_8x8LMUVCache, 0, 0) sBzUV8_2B78[count8x8];
+        t2Vector*& cacheSlot = mLMUVCache[2];
+        cacheSlot = (t2Vector*)new (str_8x8LMUVCache, 0, 0) sBzUV8_2B78[count8x8];
     }
 
     for (i = 0; i < 4; i++) {
@@ -1747,7 +1698,7 @@ extern "C" void cBezierCache_allocateCaches(sBzCache_2B78* self, int count4x4, i
         basisRow.y = curveT * curveT;
         basisRow.z = curveT;
         basisRow.w = 1.0f;
-        self->basis4[i] = basisRow;
+        m4x4Basis[i] = basisRow;
     }
     for (i = 0; i < 6; i++) {
         t4Vector basisRow;
@@ -1756,7 +1707,7 @@ extern "C" void cBezierCache_allocateCaches(sBzCache_2B78* self, int count4x4, i
         basisRow.y = curveT * curveT;
         basisRow.z = curveT;
         basisRow.w = 1.0f;
-        self->basis6[i] = basisRow;
+        m6x6Basis[i] = basisRow;
     }
     for (i = 0; i < 8; i++) {
         t4Vector basisRow;
@@ -1765,57 +1716,57 @@ extern "C" void cBezierCache_allocateCaches(sBzCache_2B78* self, int count4x4, i
         basisRow.y = curveT * curveT;
         basisRow.z = curveT;
         basisRow.w = 1.0f;
-        self->basis8[i] = basisRow;
+        m8x8Basis[i] = basisRow;
     }
-    self->basis[0] = self->basis4;
-    self->basis[1] = self->basis6;
-    self->basis[2] = self->basis8;
-    self->order[0] = 4;
-    self->order[1] = 6;
-    self->order[2] = 8;
-    self->nrmCacheSize[0] = nn4;
-    self->nrmCacheSize[1] = nn6;
-    self->nrmCacheSize[2] = nn8;
+    mBasis[0] = m4x4Basis;
+    mBasis[1] = m6x6Basis;
+    mBasis[2] = m8x8Basis;
+    mPatchOrder[0] = 4;
+    mPatchOrder[1] = 6;
+    mPatchOrder[2] = 8;
+    mNrmCacheSize[0] = nn4;
+    mNrmCacheSize[1] = nn6;
+    mNrmCacheSize[2] = nn8;
 
     for (k = 0; k < 3; k++) {
         int j;
-        for (j = 0; j < self->cacheSize[k]; j++)
-            self->records[k][j].nrmSlot = -1;
+        for (j = 0; j < mCacheSize[k]; j++)
+            mCacheRecord[k][j].mNrmSlot = -1;
     }
 
     if (nn4 > 0)
         {
-        sBzPts4_2B78*& cacheSlot = self->nrm4;
-        cacheSlot = new (str_4x4NrmCache, 0, 0) sBzPts4_2B78[nn4];
+        t3Vector*& cacheSlot = mNrmCache[0];
+        cacheSlot = (t3Vector*)new (str_4x4NrmCache, 0, 0) sBzPts4_2B78[nn4];
     }
     if (nn6 > 0)
         {
-        sBzPts6_2B78*& cacheSlot = self->nrm6;
-        cacheSlot = new (str_6x6NrmCache, 0, 0) sBzPts6_2B78[nn6];
+        t3Vector*& cacheSlot = mNrmCache[1];
+        cacheSlot = (t3Vector*)new (str_6x6NrmCache, 0, 0) sBzPts6_2B78[nn6];
     }
     if (nn8 > 0)
         {
-        sBzPts8_2B78*& cacheSlot = self->nrm8;
-        cacheSlot = new (str_8x8NrmCache, 0, 0) sBzPts8_2B78[nn8];
+        t3Vector*& cacheSlot = mNrmCache[2];
+        cacheSlot = (t3Vector*)new (str_8x8NrmCache, 0, 0) sBzPts8_2B78[nn8];
     }
     if (nn4 > 0)
-        self->nrmFreeBuf4 = new (str_4x4FreeNrmList, 0, 0) int[nn4];
+        mFreeNrmListBuffer[0] = new (str_4x4FreeNrmList, 0, 0) int[nn4];
     if (nn6 > 0)
-        self->nrmFreeBuf6 = new (str_6x6FreeNrmList, 0, 0) int[nn6];
+        mFreeNrmListBuffer[1] = new (str_6x6FreeNrmList, 0, 0) int[nn6];
     if (nn8 > 0)
-        self->nrmFreeBuf8 = new (str_8x8FreeNrmList, 0, 0) int[nn8];
-    self->nrmFreeList[0] = self->nrmFreeBuf4;
-    self->nrmFreeList[1] = self->nrmFreeBuf6;
-    self->nrmFreeList[2] = self->nrmFreeBuf8;
-    self->nrmFreeListSP[0] = 0;
-    self->nrmFreeListSP[1] = 0;
-    self->nrmFreeListSP[2] = 0;
+        mFreeNrmListBuffer[2] = new (str_8x8FreeNrmList, 0, 0) int[nn8];
+    mFreeNrmList[0] = mFreeNrmListBuffer[0];
+    mFreeNrmList[1] = mFreeNrmListBuffer[1];
+    mFreeNrmList[2] = mFreeNrmListBuffer[2];
+    mFreeNrmListSP[0] = 0;
+    mFreeNrmListSP[1] = 0;
+    mFreeNrmListSP[2] = 0;
     for (i = 0; i < nn4; i++)
-        self->nrmFreeList[0][self->nrmFreeListSP[0]++] = i;
+        mFreeNrmList[0][mFreeNrmListSP[0]++] = i;
     for (i = 0; i < nn6; i++)
-        self->nrmFreeList[1][self->nrmFreeListSP[1]++] = i;
+        mFreeNrmList[1][mFreeNrmListSP[1]++] = i;
     for (i = 0; i < nn8; i++)
-        self->nrmFreeList[2][self->nrmFreeListSP[2]++] = i;
+        mFreeNrmList[2][mFreeNrmListSP[2]++] = i;
 
     for (i = 0; i < 4; i++) {
         t4Vector basisRow;
@@ -1824,7 +1775,7 @@ extern "C" void cBezierCache_allocateCaches(sBzCache_2B78* self, int count4x4, i
         basisRow.y = curveT + curveT;
         basisRow.z = 1.0f;
         basisRow.w = 0.0f;
-        self->dbasis4[i] = basisRow;
+        m4x4DBasis[i] = basisRow;
     }
     for (i = 0; i < 6; i++) {
         t4Vector basisRow;
@@ -1833,7 +1784,7 @@ extern "C" void cBezierCache_allocateCaches(sBzCache_2B78* self, int count4x4, i
         basisRow.y = curveT + curveT;
         basisRow.z = 1.0f;
         basisRow.w = 0.0f;
-        self->dbasis6[i] = basisRow;
+        m6x6DBasis[i] = basisRow;
     }
     for (i = 0; i < 8; i++) {
         t4Vector basisRow;
@@ -1842,11 +1793,11 @@ extern "C" void cBezierCache_allocateCaches(sBzCache_2B78* self, int count4x4, i
         basisRow.y = curveT + curveT;
         basisRow.z = 1.0f;
         basisRow.w = 0.0f;
-        self->dbasis8[i] = basisRow;
+        m8x8DBasis[i] = basisRow;
     }
-    self->dbasis[0] = self->dbasis4;
-    self->dbasis[1] = self->dbasis6;
-    self->dbasis[2] = self->dbasis8;
+    mDBasis[0] = m4x4DBasis;
+    mDBasis[1] = m6x6DBasis;
+    mDBasis[2] = m8x8DBasis;
 }
 #endif
 
@@ -2026,19 +1977,12 @@ INCLUDE_ASM("render/particle", cBezierCache_evalPatchPositions);
 #ifdef SKIP_ASM
 
 
-struct sPatchSet {
-    char pad_0x00[0x190];
-    t4Vector* basis[3];    // 0x190
-    int count[3];           // 0x19C
-};
-
 /**
  * Evaluates a cubic Bezier patch on an order x order grid into a position cache entry (VU0 macro code).
  *
  * Loads the patch's 16 coefficient vectors (four 4x4 power-basis blocks, from +0x40 of @p mat) into VU0, and for each
- * row i and column j of the grid (order from +0x19C[@p idx], basis rows (t^3, t^2, t, 1) from +0x190[@p idx]) combines
- * them with basis[i] and basis[j]; writes x, y, z of each point (12 bytes) to @p out in row order. cBezierCache_cachePatch calls
- * it.
+ * row i and column j of the grid (order mPatchOrder[@p idx], basis rows (t^3, t^2, t, 1) from mBasis[@p idx]) combines
+ * them with basis[i] and basis[j]; writes x, y, z of each point (12 bytes) to @p out in row order. cachePatch calls it.
  *
  * @param mat  the patch record (tPatchRecord): coefficients m_fBm0..m_fBm3 (+0x40)
  * @param out  the order x order position grid to fill
@@ -2046,10 +1990,10 @@ struct sPatchSet {
  */
 // PORT: PS2-only VU0 inline asm (tensor-product patch evaluation: out[i][j] =
 // sum over basis[i] (x) basis[j] of the 4x4 control block at mat->m_fBm0).
-extern "C" void cBezierCache_evalPatchPositions(sPatchSet* self, tPatchRecord* mat, t3Vector* out, int idx)
+void cBezierCache::evalPatchPositions(tPatchRecord* mat, t3Vector* out, int idx)
 {
-    int n = self->count[idx];
-    t4Vector* basis = self->basis[idx];
+    int n = mPatchOrder[idx];
+    t4Vector* basis = mBasis[idx];
     int i;
     int j;
     __asm__ __volatile__(
@@ -2134,15 +2078,16 @@ static inline sV2_4298 operator*(const sV2_4298& a, float k)
  *
  * The corners come from @p src's m_fUV0: [0][0..1] and [0][2..3] (first row's ends), [1][0..1] and [1][2..3] (last
  * row's ends). With order n from mPatchOrder[@p idx], each of the n rows steps its two ends by 1 / (n - 1) of the way
- * to the last row and writes n evenly spaced uv pairs from one end to the other. cBezierCache_cachePatch calls it.
+ * to the last row and writes n evenly spaced uv pairs from one end to the other. cachePatch calls it.
  *
  * @param src  the patch record (tPatchRecord)
- * @param out  the n x n uv grid to fill
+ * @param uvs  the n x n uv grid to fill
  * @param idx  the patch order: 0 = 4x4, 1 = 6x6, 2 = 8x8
  */
-extern "C" void cBezierCache_fillPatchUVs(cBezierCache* self, tPatchRecord* src, sV2_4298* out, int idx)
+void cBezierCache::fillPatchUVs(tPatchRecord* src, t2Vector* uvs, int idx)
 {
-    int n = self->mPatchOrder[idx];
+    sV2_4298* out = (sV2_4298*)uvs;
+    int n = mPatchOrder[idx];
     sV2_4298 leftEdge = *(sV2_4298*)&src->m_fUV0[0][0];
     sV2_4298 rightEdge = *(sV2_4298*)&src->m_fUV0[0][2];
     sV2_4298 bottomLeft = *(sV2_4298*)&src->m_fUV0[1][0];
@@ -2180,19 +2125,21 @@ struct sPtRect {
 };
 
 /**
- * Fills a patch's lightmap-UV grid: an even n x n grid over the rectangle at +0x10 of @p rect.
+ * Fills a patch's lightmap-UV grid: an even n x n grid over the patch's lightmap rectangle (m_fMapScale).
  *
  * With order n from mPatchOrder[@p idx], the step is the rectangle's size (+0x18) / (n - 1); for each column x from the
- * origin (+0x10) it writes n points stepping y. cBezierCache_cachePatch calls it for the lightmap UV cache.
+ * origin (+0x10) it writes n points stepping y. cachePatch calls it for the lightmap UV cache.
  *
- * @param rect  the patch record (tPatchRecord): lightmap origin at +0x10, size at +0x18
- * @param out  the n x n uv grid to fill
+ * @param patch  the patch record: lightmap origin at +0x10, size at +0x18 (read as two uv pairs through sPtRect)
+ * @param uvs  the n x n uv grid to fill
  * @param idx  the patch order: 0 = 4x4, 1 = 6x6, 2 = 8x8
  */
-extern "C" void cBezierCache_fillPatchLightmapUVs(cBezierCache* self, sPtRect* rect, sPtVec2* out, int idx)
+void cBezierCache::fillPatchLightmapUVs(tPatchRecord* patch, t2Vector* uvs, int idx)
 {
     int i, j;
-    int n = self->mPatchOrder[idx];
+    sPtRect* rect = (sPtRect*)patch;
+    sPtVec2* out = (sPtVec2*)uvs;
+    int n = mPatchOrder[idx];
     sPtVec2 pos = rect->origin;
     sPtVec2 step = rect->size;
     float inv = 1.0f / (float)(n - 1);
@@ -2244,21 +2191,22 @@ static inline sPatchOut4518 Normalize4518(const sPatchOut4518& v)
  *
  * Loads the 16 coefficient vectors of @p mat (m_fBm0 .. m_fBm3). A first pass evaluates the patch with the
  * derivative basis (3t^2, 2t, 1, 0; mDBasis[@p idx]) in one direction and the basis (mBasis[@p idx]) in the other,
- * storing that tangent in @p out; a second pass evaluates the other tangent and replaces each entry with the
- * normalised cross product of the two (left unnormalised when its length is 0). cBezierCache_cachePatch calls it for patches
- * that need normals.
+ * storing that tangent in @p normals; a second pass evaluates the other tangent and replaces each entry with the
+ * normalised cross product of the two (left unnormalised when its length is 0). cachePatch calls it for patches that
+ * need normals.
  *
  * @param mat  the patch record: its coefficient rows m_fBm0 .. m_fBm3
- * @param out  the n x n normal grid to fill
+ * @param normals  the n x n normal grid to fill
  * @param idx  the patch order: 0 = 4x4, 1 = 6x6, 2 = 8x8
  */
 // PORT: PS2-only VU0 inline asm (tensor-product patch evaluation, then normals
 // as the normalised cross product of the two partial derivatives).
-extern "C" void cBezierCache_computePatchNormals(cBezierCache* self, tPatchRecord* mat, sPatchOut4518* out, int idx)
+void cBezierCache::computePatchNormals(tPatchRecord* mat, t3Vector* normals, int idx)
 {
-    int n = self->mPatchOrder[idx];
-    t4Vector* basis = self->mBasis[idx];
-    t4Vector* dbasis = self->mDBasis[idx];
+    sPatchOut4518* out = (sPatchOut4518*)normals;
+    int n = mPatchOrder[idx];
+    t4Vector* basis = mBasis[idx];
+    t4Vector* dbasis = mDBasis[idx];
     sPatchOut4518* cursor = out;
     int i;
     __asm__ __volatile__(
@@ -2358,100 +2306,67 @@ extern "C" void cBezierCache_computePatchNormals(cBezierCache* self, tPatchRecor
 //100%
 INCLUDE_ASM("render/particle", cBezierCache_cachePatch);
 #ifdef SKIP_ASM
-
-
-struct sPEnt_47A0 {
-    char* mat;      // 0x0
-    int flags;      // 0x4
-    int nslot;      // 0x8
-};
-
-struct sPMgr_47A0 {
-    char pad_0x0[0x18];
-    sPEnt_47A0* entries[3];         // 0x18
-    char pad_0x24[0xC];
-    int* freeList[3];               // 0x30
-    int freeCount[3];               // 0x3C
-    t3Vector (*pos0)[16];          // 0x48
-    t3Vector (*pos1)[36];          // 0x4C
-    t3Vector (*pos2)[64];          // 0x50
-    t2Vector (*uv0)[16];           // 0x54
-    t2Vector (*uv1)[36];           // 0x58
-    t2Vector (*uv2)[64];           // 0x5C
-    t2Vector (*col0)[16];          // 0x60
-    t2Vector (*col1)[36];          // 0x64
-    t2Vector (*col2)[64];          // 0x68
-    char pad_0x6C[0x1B4 - 0x6C];
-    t3Vector (*nrm0)[16];          // 0x1B4
-    t3Vector (*nrm1)[36];          // 0x1B8
-    t3Vector (*nrm2)[64];          // 0x1BC
-    char pad_0x1C0[0xC];
-    int* nfreeList[3];              // 0x1CC
-    int nfreeCount[3];              // 0x1D8
-};
-
-// cBezierCache_computePatchNormals is declared through a local view so the unit's own definition keeps its types
-extern "C" void cBezierCache_computePatchNormals_47A0(sPMgr_47A0* self, char* mat, t3Vector* out, int idx) __asm__("cBezierCache_computePatchNormals");
-
-static inline int PopSlot_47A0(sPMgr_47A0* self, int idx)
+// Pops a record index from the free list of patch order @p idx; -1 when the list is empty.
+static inline int PopSlot_47A0(cBezierCache* cache, int idx)
 {
     int r;
-    if (self->freeCount[idx] > 0) {
-        r = self->freeList[idx][--self->freeCount[idx]];
+    if (cache->mFreeListSP[idx] > 0) {
+        r = cache->mFreeList[idx][--cache->mFreeListSP[idx]];
     } else {
         r = -1;
     }
     return r;
 }
 
-static inline t3Vector* PosOf_47A0(sPMgr_47A0* self, int idx, int slot)
+// The grids of record @p slot in the caches of patch order @p idx: n x n entries per record (n = 4, 6, 8).
+static inline t3Vector* PosOf_47A0(cBezierCache* cache, int idx, int slot)
 {
     switch (idx) {
     case 0:
-        return self->pos0[slot];
+        return cache->mPosCache[0] + slot * 16;
     case 1:
-        return self->pos1[slot];
+        return cache->mPosCache[1] + slot * 36;
     case 2:
-        return self->pos2[slot];
+        return cache->mPosCache[2] + slot * 64;
     }
     return 0;
 }
 
-static inline t2Vector* UVOf_47A0(sPMgr_47A0* self, int idx, int slot)
+static inline t2Vector* UVOf_47A0(cBezierCache* cache, int idx, int slot)
 {
     switch (idx) {
     case 0:
-        return self->uv0[slot];
+        return cache->mUVCache[0] + slot * 16;
     case 1:
-        return self->uv1[slot];
+        return cache->mUVCache[1] + slot * 36;
     case 2:
-        return self->uv2[slot];
+        return cache->mUVCache[2] + slot * 64;
     }
     return 0;
 }
 
-static inline t2Vector* ColOf_47A0(sPMgr_47A0* self, int idx, int slot)
+static inline t2Vector* ColOf_47A0(cBezierCache* cache, int idx, int slot)
 {
     switch (idx) {
     case 0:
-        return self->col0[slot];
+        return cache->mLMUVCache[0] + slot * 16;
     case 1:
-        return self->col1[slot];
+        return cache->mLMUVCache[1] + slot * 36;
     case 2:
-        return self->col2[slot];
+        return cache->mLMUVCache[2] + slot * 64;
     }
     return 0;
 }
 
-static inline t3Vector* NrmOf_47A0(sPMgr_47A0* self, int idx, int slot)
+static inline t3Vector* NrmOf_47A0(cBezierCache* cache, int idx, int slot)
 {
     switch (idx) {
     case 0:
-        return self->nrm0[slot];
+        return cache->mNrmCache[0] + slot * 16;
     case 1:
-        return self->nrm1[slot];
+        return cache->mNrmCache[1] + slot * 36;
     case 2:
-        return self->nrm2[slot];
+        return cache->mNrmCache[2] + slot * 64;
     }
     return 0;
 }
@@ -2460,13 +2375,13 @@ static inline t3Vector* NrmOf_47A0(sPMgr_47A0* self, int idx, int slot)
  * Caches a patch in the Bezier patch cache: takes a free record and fills its position, UV, lightmap UV and
  * (optionally) normal grids.
  *
- * Pops a record index from the free list of order @p idx (-1 when empty), evaluates the positions (cBezierCache_evalPatchPositions), UVs
- * (cBezierCache_fillPatchUVs) and lightmap UVs (cBezierCache_fillPatchLightmapUVs) into that entry of each cache, stores @p mat in the record, the
- * index in the patch's halfword +0x1A6[@p idx], and ORs 0xC | (1 << @p bit) into the record's flags (marked in use for
- * two ageing passes of cBezierCache_ageRecords). With @p normals it also pops a normal-grid index, fills it with cBezierCache_computePatchNormals
- * and stores it in the record. Likely bug: there is no check for an empty free list (the preview asserts
- * mFreeListSP[Size] > 0), so a full cache writes entry -1. cPS2BezierMan_DrawPatches calls it for each queued patch
- * without a cached slot.
+ * Pops a record index from the free list of order @p idx (-1 when empty), evaluates the positions
+ * (evalPatchPositions), UVs (fillPatchUVs) and lightmap UVs (fillPatchLightmapUVs) into that entry of each cache,
+ * stores @p mat in the record, the index in the patch's m_sCacheRecord[@p idx], and ORs 0xC | (1 << @p bit) into the
+ * record's flags (marked in use for two ageing passes of ageRecords). With @p normals it also pops a normal-grid
+ * index, fills it with computePatchNormals and stores it in the record. Likely bug: there is no check for an empty free
+ * list (the preview asserts mFreeListSP[Size] > 0), so a full cache writes entry -1. cPS2BezierMan_DrawPatches
+ * calls it for each queued patch without a cached slot.
  *
  * @param mat  the patch record (tPatchRecord)
  * @param idx  the patch order: 0 = 4x4, 1 = 6x6, 2 = 8x8
@@ -2474,24 +2389,24 @@ static inline t3Vector* NrmOf_47A0(sPMgr_47A0* self, int idx, int slot)
  * @param normals  nonzero to also cache normals
  * @return the record index (-1 when the cache was full)
  */
-extern "C" int cBezierCache_cachePatch(sPMgr_47A0* self, tPatchRecord* mat, int idx, int bit, int normals)
+int cBezierCache::cachePatch(tPatchRecord* mat, int idx, int bit, int normals)
 {
-    int slot = PopSlot_47A0(self, idx);
-    t3Vector* pos = PosOf_47A0(self, idx, slot);
-    t2Vector* uv = UVOf_47A0(self, idx, slot);
-    t2Vector* col = ColOf_47A0(self, idx, slot);
-    cBezierCache_evalPatchPositions((sPatchSet*)self, (tPatchRecord*)((char*)mat), (t3Vector*)pos, idx);
-    cBezierCache_fillPatchUVs((cBezierCache*)self, (tPatchRecord*)((char*)mat), (sV2_4298*)uv, idx);
-    cBezierCache_fillPatchLightmapUVs((cBezierCache*)self, (sPtRect*)mat, (sPtVec2*)col, idx);
-    sPEnt_47A0* entry = &self->entries[idx][slot];
-    entry->mat = ((char*)mat);
+    int slot = PopSlot_47A0(this, idx);
+    t3Vector* pos = PosOf_47A0(this, idx, slot);
+    t2Vector* uv = UVOf_47A0(this, idx, slot);
+    t2Vector* col = ColOf_47A0(this, idx, slot);
+    evalPatchPositions(mat, pos, idx);
+    fillPatchUVs(mat, uv, idx);
+    fillPatchLightmapUVs(mat, col, idx);
+    sBezierCacheRecord* entry = &mCacheRecord[idx][slot];
+    entry->mPatch = mat;
     mat->m_sCacheRecord[idx] = slot;
-    entry->flags |= 0xC | (1 << bit);
+    entry->mFlags |= 0xC | (1 << bit);
     if (normals) {
-        int nslot = self->nfreeList[idx][--self->nfreeCount[idx]];
-        t3Vector* nrm = NrmOf_47A0(self, idx, nslot);
-        cBezierCache_computePatchNormals_47A0(self, ((char*)mat), nrm, idx);
-        entry->nslot = nslot;
+        int nslot = mFreeNrmList[idx][--mFreeNrmListSP[idx]];
+        t3Vector* nrm = NrmOf_47A0(this, idx, nslot);
+        computePatchNormals(mat, nrm, idx);
+        entry->mNrmSlot = nslot;
     }
     return slot;
 }
@@ -2500,31 +2415,25 @@ extern "C" int cBezierCache_cachePatch(sPMgr_47A0* self, tPatchRecord* mat, int 
 //100%
 INCLUDE_ASM("render/particle", cBezierCache_markPatchesUsed);
 #ifdef SKIP_ASM
-struct sPartItem {
-    char pad[0xC];
-    short v;
-    short pad2;
-};
-
 /**
  * Marks the cached records of a list of queued patches as used in this frame and view.
  *
- * For each of the @p count 16-byte entries of @p items whose slot (+0xC, a short) is not negative, ORs 0xC | (1 <<
- * @p bit) into the flags (+0x4) of that record in the cache's record array +0x18[@p idx]. cPS2BezierMan_DrawPatches
- * calls it for the 4x4, 6x6 and 8x8 lists; cBezierCache_markMixedPatchesUsed is the same for the 20-byte mixed-edge list.
+ * For each of the @p count entries of @p items whose cache record (mCacheRecord) is not negative, ORs 0xC | (1 <<
+ * @p bit) into that record's mFlags in mCacheRecord[@p idx]. cPS2BezierMan_DrawPatches calls it for the 4x4, 6x6 and
+ * 8x8 lists; markMixedPatchesUsed is the same for the mixed-edge list.
  *
  * @param count  number of queued patches
- * @param items  the queued patches (tBezierPatchEntry, 16 bytes each)
+ * @param items  the queued patches
  * @param idx  the patch order: 0 = 4x4, 1 = 6x6, 2 = 8x8
  * @param bit  the view index
  */
-extern "C" void cBezierCache_markPatchesUsed(cBezierCache* self, int count, sPartItem* items, int idx, int bit)
+void cBezierCache::markPatchesUsed(int count, tBezierPatchEntry* items, int idx, int bit)
 {
     int mask = (1 << bit) | 0xC;
     for (int i = 0; i < count; i++) {
-        short listIndex = items[i].v;
+        short listIndex = items[i].mCacheRecord;
         if (listIndex >= 0) {
-            sBezierCacheRecord* entry = self->mCacheRecord[idx] + listIndex;
+            sBezierCacheRecord* entry = mCacheRecord[idx] + listIndex;
             entry->mFlags |= mask;
         }
     }
@@ -2534,32 +2443,25 @@ extern "C" void cBezierCache_markPatchesUsed(cBezierCache* self, int count, sPar
 //100%
 INCLUDE_ASM("render/particle", cBezierCache_markMixedPatchesUsed);
 #ifdef SKIP_ASM
-struct sPartItem14 {
-    char pad[0xC];
-    short v;
-    short pad2;
-    int pad3;
-};
-
 /**
  * Marks the cached records of the mixed-edge patch list as used in this frame and view.
  *
- * The same loop as cBezierCache_markPatchesUsed over 20-byte entries (tBezierMixedPatchEntry): for each one with a slot (+0xC) of 0 or
- * more, ORs 0xC | (1 << @p bit) into that record's flags in the record array +0x18[@p idx]. cPS2BezierMan_DrawPatches
- * calls it with order 2 (8x8).
+ * The same loop as markPatchesUsed over the mixed-edge entries: for each one with a cache record (mCacheRecord) of 0
+ * or more, ORs 0xC | (1 << @p bit) into that record's mFlags in mCacheRecord[@p idx]. cPS2BezierMan_DrawPatches calls
+ * it with order 2 (8x8).
  *
  * @param count  number of mixed patches
- * @param items  the mixed patches (tBezierMixedPatchEntry, 20 bytes each)
+ * @param items  the mixed patches
  * @param idx  the patch order (2 = 8x8)
  * @param bit  the view index
  */
-extern "C" void cBezierCache_markMixedPatchesUsed(cBezierCache* self, int count, sPartItem14* items, int idx, int bit)
+void cBezierCache::markMixedPatchesUsed(int count, tBezierMixedPatchEntry* items, int idx, int bit)
 {
     int mask = (1 << bit) | 0xC;
     for (int i = 0; i < count; i++) {
-        short listIndex = items[i].v;
+        short listIndex = items[i].mCacheRecord;
         if (listIndex >= 0) {
-            sBezierCacheRecord* entry = self->mCacheRecord[idx] + listIndex;
+            sBezierCacheRecord* entry = mCacheRecord[idx] + listIndex;
             entry->mFlags |= mask;
         }
     }
@@ -2569,60 +2471,37 @@ extern "C" void cBezierCache_markMixedPatchesUsed(cBezierCache* self, int count,
 //100%
 INCLUDE_ASM("render/particle", cBezierCache_ageRecords);
 #ifdef SKIP_ASM
-struct sPartRef {
-    char pad_0x00[0x1A6];
-    short slot[3];          // 0x1A6
-};
-
-struct sPartSlotEntry {
-    sPartRef* owner;      // 0x00
-    int flags;              // 0x04
-    int slot;               // 0x08
-};
-
-struct sPartLists {
-    int count[3];               // 0x00
-    char pad_0x0C[0xC];
-    sPartSlotEntry* entries[3];     // 0x18
-    char pad_0x24[0xC];
-    int* freeList[3];           // 0x30
-    int freeCount[3];           // 0x3C
-    char pad_0x48[0x1CC - 0x48];
-    int* slotList[3];           // 0x1CC
-    int slotCount[3];           // 0x1D8
-};
-
 /**
  * Ages the Bezier patch cache records and frees those unused for two passes.
  *
  * For each order and record: a set bit 2 is cleared first, then bit 3 on the next pass; a record with other flags but
- * neither bit is freed: flags 0, the owning patch's slot halfword (+0x1A6[order]) set to -1, its normal-grid index (if
+ * neither bit is freed: flags 0, the owning patch's m_sCacheRecord[order] set to -1, its normal-grid index (if
  * 0 or more) pushed back on the normal free list and set to -1, and the record index pushed on the free list. Records
  * with no flags are left alone. cPS2BezierMan_DrawPatches calls it once a frame (for view 0) after marking the used
  * ones.
  */
-extern "C" void cBezierCache_ageRecords(sPartLists* self)
+void cBezierCache::ageRecords()
 {
     int i;
     for (i = 0; i < 3; i++) {
         int j;
-        int n = self->count[i];
-        sPartSlotEntry* list = self->entries[i];
+        int n = mCacheSize[i];
+        sBezierCacheRecord* list = mCacheRecord[i];
         for (j = 0; j < n; j++) {
-            sPartSlotEntry* entry = &list[j];
-            int curFlags = entry->flags;
+            sBezierCacheRecord* entry = &list[j];
+            int curFlags = entry->mFlags;
             if (curFlags & 4) {
-                entry->flags = curFlags & ~4;
+                entry->mFlags = curFlags & ~4;
             } else if (curFlags & 8) {
-                entry->flags = curFlags & ~8;
+                entry->mFlags = curFlags & ~8;
             } else if (curFlags != 0) {
-                entry->flags = 0;
-                entry->owner->slot[i] = -1;
-                if (entry->slot >= 0) {
-                    self->slotList[i][self->slotCount[i]++] = entry->slot;
-                    entry->slot = -1;
+                entry->mFlags = 0;
+                entry->mPatch->m_sCacheRecord[i] = -1;
+                if (entry->mNrmSlot >= 0) {
+                    mFreeNrmList[i][mFreeNrmListSP[i]++] = entry->mNrmSlot;
+                    entry->mNrmSlot = -1;
                 }
-                self->freeList[i][self->freeCount[i]++] = j;
+                mFreeList[i][mFreeListSP[i]++] = j;
             }
         }
     }

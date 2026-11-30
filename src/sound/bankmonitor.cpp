@@ -3956,23 +3956,7 @@ void cSpeechSys::ClearRequests()
 //100%
 INCLUDE_ASM("sound/bankmonitor", cSpeechSys_AddRequest);
 #ifdef SKIP_ASM
-struct sBankEntry20 {
-    int used;
-    int timer;
-    int a;
-    int b;
-    int c;
-    int d;
-    float f;
-    int e;
-};
-
-struct sBankEntries {
-    char pad[0x18];
-    sBankEntry20 entries[10];
-};
-
-// cSpeechSys_AddRequest's free-entry index before it has found one (name ours).
+// AddRequest's free-entry index before it has found one (name ours).
 enum { kNoFreeRequest = -1 };
 
 /**
@@ -3991,18 +3975,18 @@ enum { kNoFreeRequest = -1 };
  * @param requestValue  a float stored in the request
  * @return true when added or refreshed, false otherwise
  */
-extern "C" bool cSpeechSys_AddRequest(sBankEntries* self, int instIndex, int requestId, int object, int identity, int callback,
-                              int refresh, float requestValue)
+bool cSpeechSys::AddRequest(int instIndex, int requestId, void* object, int identity, void (*callback)(int),
+                            int refresh, float requestValue)
 {
     int freeIdx = kNoFreeRequest;
     int i;
     for (i = 0; i < 10; i++) {
-        if (self->entries[i].used != 0) {
-            if (self->entries[i].a == instIndex && self->entries[i].b == requestId) {
+        if (mRequest[i].used != 0) {
+            if (mRequest[i].instance == instIndex && mRequest[i].id == requestId) {
                 if (refresh == 0) {
                     return false;
                 }
-                self->entries[i].timer = 180;
+                mRequest[i].timer = 180;
                 return true;
             }
         } else {
@@ -4014,14 +3998,14 @@ extern "C" bool cSpeechSys_AddRequest(sBankEntries* self, int instIndex, int req
     if (freeIdx == kNoFreeRequest) {
         return false;
     }
-    self->entries[freeIdx].used = 1;
-    self->entries[freeIdx].timer = 180;
-    self->entries[freeIdx].a = instIndex;
-    self->entries[freeIdx].b = requestId;
-    self->entries[freeIdx].c = object;
-    self->entries[freeIdx].d = identity;
-    self->entries[freeIdx].f = requestValue;
-    self->entries[freeIdx].e = callback;
+    mRequest[freeIdx].used = 1;
+    mRequest[freeIdx].timer = 180;
+    mRequest[freeIdx].instance = instIndex;
+    mRequest[freeIdx].id = requestId;
+    mRequest[freeIdx].object = object;
+    mRequest[freeIdx].userInfo = identity;
+    mRequest[freeIdx].radius = requestValue;
+    mRequest[freeIdx].callback = callback;
     return true;
 }
 #endif
@@ -4051,27 +4035,6 @@ struct sBMObj_1520 {
     int z;                  // 0x870
 };
 
-struct sBMEnt_1520 {
-    int used;       // 0x18
-    int pad1C;
-    int id;         // 0x20
-    int key;        // 0x24
-    sBMObj_1520* obj;   // 0x28
-    int w;          // 0x2C
-    float t;        // 0x30
-    int k;          // 0x34
-};
-
-struct sBMon_1520 {
-    int pad0;
-    cSpeechInstance** slots; // 0x4 cSpeechSys::mSpeechInstance
-    char pad8[0xC - 0x8];
-    int curK;               // 0xC
-    int curId;              // 0x10
-    char pad14[0x18 - 0x14];
-    sBMEnt_1520 ents[10];   // 0x18
-};
-
 /**
  * Applies the pending speech request matching (id, key) to its speech instance; returns whether one matched.
  *
@@ -4084,30 +4047,30 @@ struct sBMon_1520 {
  * @param key  the request id
  * @return true when a request matched, else false
  */
-extern "C" bool cSpeechSys_ApplyRequest(sBMon_1520* self, int id, int key)
+bool cSpeechSys::ApplyRequest(int id, int key)
 {
     for (int j = 0; j < 10; j++) {
-        if (self->ents[j].used != 0 && self->ents[j].id == id && self->ents[j].key == key) {
+        if (mRequest[j].used != 0 && mRequest[j].instance == id && mRequest[j].id == key) {
             int slotFiveValue = 0;
             int slotEightValue = 0;
             int z = -1;
-            if (self->ents[j].obj != 0) {
-                slotFiveValue = ((cBMVoice_1520*)self->ents[j].obj->voice)->getPosition();
-                slotEightValue = ((cBMVoice_1520*)self->ents[j].obj->voice)->isHuman();
-                z = self->ents[j].obj->z;
+            if (mRequest[j].object != 0) {
+                slotFiveValue = ((cBMVoice_1520*)((sBMObj_1520*)mRequest[j].object)->voice)->getPosition();
+                slotEightValue = ((cBMVoice_1520*)((sBMObj_1520*)mRequest[j].object)->voice)->isHuman();
+                z = ((sBMObj_1520*)mRequest[j].object)->z;
             }
-            self->slots[id]->mPosition = slotFiveValue;
-            self->slots[id]->mIsHuman = slotEightValue;
-            self->slots[id]->mViewport = z;
-            self->slots[id]->mRadius = self->ents[j].t;
-            self->slots[id]->mUserInfo = self->ents[j].w;
-            int k = self->ents[j].k;
-            if (k != 0) {
-                self->curK = k;
-                self->curId = id;
+            mSpeechInstance[id]->mPosition = slotFiveValue;
+            mSpeechInstance[id]->mIsHuman = slotEightValue;
+            mSpeechInstance[id]->mViewport = z;
+            mSpeechInstance[id]->mRadius = mRequest[j].radius;
+            mSpeechInstance[id]->mUserInfo = mRequest[j].userInfo;
+            void (*callback)(int) = mRequest[j].callback;
+            if (callback != 0) {
+                mCallback = callback;
+                mCallbackInstance = id;
             } else {
-                self->curK = 0;
-                self->curId = -1;
+                mCallback = 0;
+                mCallbackInstance = -1;
             }
             return true;
         }
@@ -6119,37 +6082,24 @@ char* cMusicSys::GetSongAlbum(int i)
 INCLUDE_ASM("sound/bankmonitor", cMusicSys_SelectActiveSong);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cMusicSys_NextActiveSong_vii(void* self, int filter, int kind) __asm__("cMusicSys_NextActiveSong");
 
 /**
- * Resets mCurrentSongNum to -1 and advances to the next active song n + 1 times (cMusicSys_NextActiveSong, unfiltered).
+ * Resets mCurrentSongNum to -1 and advances to the next active song n + 1 times (NextActiveSong, unfiltered).
  *
  * @param n  the number of extra steps
  */
 void cMusicSys::SelectActiveSong(int n)
 {
     mCurrentSongNum = -1;
-    cMusicSys_NextActiveSong_vii(this, 0, 0);
+    NextActiveSong(0, 0);
     for (int i = 0; i < n; i++) {
-        cMusicSys_NextActiveSong_vii(this, 0, 0);
+        NextActiveSong(0, 0);
     }
 }
 #endif
 //100%
 INCLUDE_ASM("sound/bankmonitor", cMusicSys_PrevActiveSong);
 #ifdef SKIP_ASM
-struct sMon41E8 {
-    char pad[0x3E4];
-    int count;              // 0x3E4
-    char pad3E8[0x3F0 - 0x3E8];
-    int current;            // 0x3F0
-    char pad3F4[0x3F8 - 0x3F4];
-    unsigned long mask;     // 0x3F8 (PORT: 64-bit long)
-    char pad400[0x420 - 0x400];
-    int table[64][5];       // 0x420
-    int counts[5];          // 0x920
-};
-
 /**
  * Moves mCurrentSongNum back to the previous active song (wrapping), optionally within category kind.
  *
@@ -6158,20 +6108,20 @@ struct sMon41E8 {
  * @param filter  nonzero to stay within the category
  * @param kind  the category (0..4)
  */
-extern "C" void cMusicSys_PrevActiveSong(sMon41E8* self, int filter, int kind)
+void cMusicSys::PrevActiveSong(int filter, int kind)
 {
-    if (filter == 0 || self->counts[kind] == 0) {
+    if (filter == 0 || mCategoryCount[kind] == 0) {
         do {
-            if (--self->current < 0) {
-                self->current = self->count - 1;
+            if (--mCurrentSongNum < 0) {
+                mCurrentSongNum = mNumSongs - 1;
             }
-        } while (!((self->mask >> self->current) & 1));
+        } while (!((mActiveMap >> mCurrentSongNum) & 1));
     } else {
         do {
-            if (--self->current < 0) {
-                self->current = self->count - 1;
+            if (--mCurrentSongNum < 0) {
+                mCurrentSongNum = mNumSongs - 1;
             }
-        } while (!((self->mask >> self->current) & 1) || self->table[self->current][kind] == 0);
+        } while (!((mActiveMap >> mCurrentSongNum) & 1) || mCategory[mCurrentSongNum][kind] == 0);
     }
 }
 #endif
@@ -6179,18 +6129,6 @@ extern "C" void cMusicSys_PrevActiveSong(sMon41E8* self, int filter, int kind)
 //100%
 INCLUDE_ASM("sound/bankmonitor", cMusicSys_NextActiveSong);
 #ifdef SKIP_ASM
-struct cMusicSys_NextActiveSong_sMon {
-    char pad[0x3E4];
-    int count;              // 0x3E4
-    char pad3E8[0x3F0 - 0x3E8];
-    int current;            // 0x3F0
-    char pad3F4[0x3F8 - 0x3F4];
-    unsigned long mask;     // 0x3F8 (PORT: 64-bit long)
-    char pad400[0x420 - 0x400];
-    int table[64][5];       // 0x420
-    int counts[5];          // 0x920
-};
-
 /**
  * Moves mCurrentSongNum on to the next active song (wrapping), optionally within category kind.
  *
@@ -6200,20 +6138,20 @@ struct cMusicSys_NextActiveSong_sMon {
  * @param filter  nonzero to stay within the category
  * @param kind  the category (0..4)
  */
-extern "C" void cMusicSys_NextActiveSong(cMusicSys_NextActiveSong_sMon* self, int filter, int kind)
+void cMusicSys::NextActiveSong(int filter, int kind)
 {
-    if (filter == 0 || self->counts[kind] == 0) {
+    if (filter == 0 || mCategoryCount[kind] == 0) {
         do {
-            if (++self->current >= self->count) {
-                self->current = 0;
+            if (++mCurrentSongNum >= mNumSongs) {
+                mCurrentSongNum = 0;
             }
-        } while (!((self->mask >> self->current) & 1));
+        } while (!((mActiveMap >> mCurrentSongNum) & 1));
     } else {
         do {
-            if (++self->current >= self->count) {
-                self->current = 0;
+            if (++mCurrentSongNum >= mNumSongs) {
+                mCurrentSongNum = 0;
             }
-        } while (!((self->mask >> self->current) & 1) || self->table[self->current][kind] == 0);
+        } while (!((mActiveMap >> mCurrentSongNum) & 1) || mCategory[mCurrentSongNum][kind] == 0);
     }
 }
 #endif

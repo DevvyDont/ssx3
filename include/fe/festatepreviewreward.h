@@ -44,6 +44,7 @@ struct cFEStatePreviewReward : public cFEState {
     virtual void onCreateScreen() __asm__("cFEStatePreviewReward_onCreateScreen");
     virtual void onUpdate() __asm__("cFEStatePreviewReward_onUpdate");
     virtual bool onInputBegin(cUIInput* obj) __asm__("cFEStatePreviewReward_onInputBegin");
+    virtual void onWidgetCreate(cUIThing* pWidget) __asm__("cFEStatePreviewReward_onWidgetCreate");
     virtual int onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int)
         __asm__("cFEStatePreviewReward_onWidgetMenu");
 };

@@ -78,6 +78,8 @@ struct cCubicSplineInterpolant {
     float evaluate(float time) __asm__("cCubicSplineInterpolant_evaluate");
     void initAsClamped(float start, float end) __asm__("cCubicSplineInterpolant_initAsClamped__FPvff");
     void purge() __asm__("cCubicSplineInterpolant_purge__FPv");
+    void initCommon(int n) __asm__("cCubicSplineInterpolant_initCommon");
+    void calculateSplines() __asm__("cCubicSplineInterpolant_calculateSplines");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cCubicSplineInterpolant();

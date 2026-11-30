@@ -101,6 +101,7 @@ struct cOVState_MAP : public cOVState {
     void cleanupIndicators() __asm__("cOVState_MAP_cleanupIndicators");
     virtual ~cOVState_MAP();   // g++'s own symbol _$_12cOVState_MAP (the retail label renamed)
     virtual bool onGainTransition(int on) __asm__("cOVState_MAP_onGainTransition");
+    virtual void onCreateScreen() __asm__("cOVState_MAP_onCreateScreen");
     virtual void onDestroyScreen() __asm__("cOVState_MAP_onDestroyScreen");
     virtual void onUpdate() __asm__("cOVState_MAP_onUpdate");
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event) __asm__("cOVState_MAP_onWidgetEvent");

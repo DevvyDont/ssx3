@@ -785,9 +785,8 @@ struct sEcon_1600 {
 extern "C" void* memset(void* dst, int c, int n);
 extern "C" void MEM_fill(void* dst, int c, int n);
 struct sEconItems_151A88;
-struct sEcon_001519E0;
 extern "C" void cBECharProfileDB_buildBoltList(cBECharProfileDB* self, int k);
-extern "C" void cBECharProfileDB_resetRelations(sEcon_001519E0* self, int k);
+extern "C" void cBECharProfileDB_resetRelations(cBECharProfileDB* self, int k);
 extern "C" void be_initStartingTricks(int kind, void* dst);
 extern sEconDef_1600 cBELibrary_missionInfo_v1600[] __asm__("cBELibrary_missionInfo");
 extern sEconColRec_1600 D_005308D9[];
@@ -864,7 +863,7 @@ extern "C" void cBECharProfileDB_init(sEcon_1600* self, int k, int reload)
     self->col = D_005308D9[k].col;
     self->fAC4 = 0;
     self->fAC8 = 0;
-    cBECharProfileDB_resetRelations((sEcon_001519E0*)self, self->kind);
+    cBECharProfileDB_resetRelations((cBECharProfileDB*)self, self->kind);
     be_initStartingTricks(self->kind, self->fBE6);
     memset(self->fBB8, 0, 8);
     memset(self->fDE4, 0, 84);
@@ -886,13 +885,6 @@ extern "C" void cBECharProfileDB_init(sEcon_1600* self, int k, int reload)
 //100%
 INCLUDE_ASM("be/beintecon", cBECharProfileDB_resetRelations);
 #ifdef SKIP_ASM
-struct sEconColor_001519E0
-{
-    signed char a;
-    signed char b;
-    signed char c;
-};
-
 struct sEconRange_001519E0
 {
     int lo;
@@ -900,39 +892,33 @@ struct sEconRange_001519E0
     int pad;
 };
 
-extern sEconColor_001519E0 D_004A1218[];
+extern tBERelationDB D_004A1218[];
 extern sEconRange_001519E0 cBECharProfileDB_relationRiderTable[];
 
-struct sEcon_001519E0
-{
-    char pad0[0xBC1];
-    sEconColor_001519E0 colors[10];  // 0xBC1
-};
-
 /**
- * Resets a character profile's ten relation records (+0xBC1, 3 bytes each) to the default D_004A1218, then marks a
- * friend and an enemy.
+ * Resets a character profile's ten relation records (mRelations) to the default D_004A1218, then marks a friend and
+ * an enemy.
  *
- * Record cBECharProfileDB_relationRiderTable[@p k].lo becomes state 0, level 0; record cBECharProfileDB_relationRiderTable[@p k].hi state 3, level 2 (the aggression
- * states of cBEAggressionInterface_applyAggression).
+ * Record cBECharProfileDB_relationRiderTable[@p k].lo becomes aggState 0, aggLevel 0; record .hi aggState 3,
+ * aggLevel 2 (the aggression states of cBEAggressionInterface_applyAggression).
  *
  * @param k  the character the profile belongs to
  */
-extern "C" void cBECharProfileDB_resetRelations(sEcon_001519E0* self, int k)
+void cBECharProfileDB::resetRelations(int k)
 {
-    sEconColor_001519E0 def = D_004A1218[0];
+    tBERelationDB def = D_004A1218[0];
     for (int i = 0; i < 10; i++)
     {
-        self->colors[i] = def;
+        mRelations[i] = def;
         if (i == cBECharProfileDB_relationRiderTable[k].lo)
         {
-            self->colors[i].a = 0;
-            self->colors[i].b = 0;
+            mRelations[i].aggState = 0;
+            mRelations[i].aggLevel = 0;
         }
         else if (i == cBECharProfileDB_relationRiderTable[k].hi)
         {
-            self->colors[i].a = 3;
-            self->colors[i].b = 2;
+            mRelations[i].aggState = 3;
+            mRelations[i].aggLevel = 2;
         }
     }
 }
