@@ -58,7 +58,7 @@ cWScriptProcess::cWScriptProcess(cWScriptMan* man, int sectionId, const tWScript
     NumTasks = n;
     cWScriptTask** tasks = &Tasks;
     *tasks = new (str_WScriptTasks, 0x20000000, 0) cWScriptTask[n];
-    tWScriptTaskData* taskData = def->unk_008;
+    tWScriptTaskData* taskData = def->TaskData;
     for (int k = 0; k < NumTasks; k++, taskData++)
         Tasks[k].initTask(this, taskData);
     State = 0;
@@ -1721,7 +1721,7 @@ void cWScriptMan::update()
     for (int i = 0; i < list.NumEvents; i++) {
         tWScriptEvent* event = &list.Events[i];
         if ((unsigned short)event->EventId == 0)
-            Inst = (tInstanceRecord*)lookup_309270(*(sRefWorld_309270**)World, event->unk_04);
+            Inst = (tInstanceRecord*)lookup_309270(*(sRefWorld_309270**)World, event->Collide.InstId);
         char* next = *(char**)&ActiveList;
         while (next != 0) {
             cWScriptProcess* proc = (cWScriptProcess*)next;

@@ -141,7 +141,7 @@ cRider::cRider()
     }
     int invalidHandle = -1;
     mShadow = cPlayerShadow_cPlayerShadow(cMemMan_alloc(416, str_BoaderShadow, 0, 0));
-    unk_450 = invalidHandle;
+    TestSurfaceType = invalidHandle;
     mShadowRendered = 0;
     mIsOnScreen = 0;
     mUpdateMinAnimOnly = 0;

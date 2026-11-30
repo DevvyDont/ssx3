@@ -22,26 +22,29 @@ struct tWScriptTaskData;        // [O] 0x38 (laid out below)
 // A world-script process's data in the resolved script file (On Tour struct tWScriptProcessData, 0x40; same offsets;
 // the base of tWScriptMissionData, 0x54). [O] On Tour's cWScriptProcess(cWScriptMan*, unsigned int sectionId, const
 // tWScriptProcessData* data); [U] cWScriptProcess_cWScriptProcess (src/wscript/wscriptprocess.cpp, view sDef_307598):
-// ProcessId -> ProcessId, NumTasks -> NumTasks and the Tasks new[] count, the 0x38-byte task records at unk_008 to
+// ProcessId -> ProcessId, NumTasks -> NumTasks and the Tasks new[] count, the 0x38-byte task records at TaskData to
 // cWScriptTask_initTask, the script ids through cWScriptMan_getScriptCode.
 struct tWScriptProcessData {
     unsigned int ProcessId;         // 0x00 [O]; [U] -> cWScriptProcess::ProcessId
     int NumTasks;                   // 0x04 [O]; [U] -> NumTasks; the new[] count
-    tWScriptTaskData* unk_008;      // 0x08 [O] an anonymous union (member names lost); [U] the NumTasks task records
-                                    //      (0x38 each) handed to cWScriptTask_initTask
+    union {                         // 0x08 [O] On Tour's anonymous union { TaskData, TaskDataOff } (its member names
+                                    //      from the DWARF entry's children)
+        tWScriptTaskData* TaskData; // [O]; [U] the NumTasks task records (0x38 each) handed to cWScriptTask_initTask
+        int TaskDataOff;            // [O] the file offset the load turns into TaskData
+    };
     unsigned int ProcessScriptId[3]; // 0x0C [O] tResourceID[3]; [U] -> ProcessScriptCode[i] (getScriptCode)
     unsigned int EventScriptId[10]; // 0x18 [O] tResourceID[10]; [U] -> EventScriptCode[j] (getScriptCode)
 };
 
 CHECK_OFFSET(tWScriptProcessData, ProcessId, 0x00);
 CHECK_OFFSET(tWScriptProcessData, NumTasks, 0x04);
-CHECK_OFFSET(tWScriptProcessData, unk_008, 0x08);
+CHECK_OFFSET(tWScriptProcessData, TaskData, 0x08);
 CHECK_OFFSET(tWScriptProcessData, ProcessScriptId, 0x0C);
 CHECK_OFFSET(tWScriptProcessData, EventScriptId, 0x18);
 CHECK_SIZE(tWScriptProcessData, 0x40);
 
 // A world-script task's data in the resolved script file (On Tour struct tWScriptTaskData, 0x38; same offsets).
-// [U] tWScriptProcessData::unk_008 points at NumTasks of them; cWScriptTask::initTask copies TaskId and turns each
+// [U] tWScriptProcessData::TaskData points at NumTasks of them; cWScriptTask::initTask copies TaskId and turns each
 // script id into its script code (cWScriptProcess_getScriptCode).
 struct tWScriptTaskData {
     unsigned int TaskId;            // 0x00 [O]; [U] -> cWScriptTask::TaskId

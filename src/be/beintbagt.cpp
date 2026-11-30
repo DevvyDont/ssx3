@@ -6,13 +6,7 @@
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern const char str_BEBAGTInt[];
 
-struct sVTableBAGT {
-    char pad_0x00[0x10];
-    short field_0x10;
-    char pad_0x12[2];
-    void (*fn)(void*);
-};
-extern sVTableBAGT cBEBAGTInterface_vtbl;
+extern sVEntry<void(void*)> cBEBAGTInterface_vtbl[];
 
 
 //100%
@@ -31,11 +25,11 @@ void* cBEBAGTInterface_getThis()
     if (cBEBAGTInterface_instance == 0) {
         cBEBAGTInterface* mem = (cBEBAGTInterface*)cMemMan_alloc(0x10, str_BEBAGTInt, 0, 0);
         cBEBAGTInterface_instance = (cBEBAGTInterface*)(mem);
-        sVTableBAGT* vt = &cBEBAGTInterface_vtbl;
-        short delta = vt->field_0x10;
-        void (*fn)(void*) = vt->fn;
+        sVEntry<void(void*)>* vt = cBEBAGTInterface_vtbl;
+        short thisAdjust = vt[2].delta; // slot 2: discard, read before the vptr store
+        void (*fn)(void*) = vt[2].fn;
         (*(void**)&VPTR_OF(cBEInterface, mem)) = vt;
-        fn((char*)mem + delta);
+        fn(vthis(mem, thisAdjust));
         cBEBAGTInterface_instance->bIsActive = 0;
     }
     return cBEBAGTInterface_instance;

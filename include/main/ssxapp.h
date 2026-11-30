@@ -43,9 +43,11 @@ struct cSSXApp : cAppMan {
     // cAppMan (bx/appman.h, 0x00 .. 0x5F): modules, frame timer, load state, vptr
     int UseRealFE;                          // 0x060 [R] set to 1 by the constructor
     int ShowHUD;                          // 0x064 [R] set to 1 by the constructor
-    int unk_68;                          // 0x068 [R] zeroed by the constructor
-    int unk_6C;                          // 0x06C [R] zeroed by the constructor
-    int unk_70;                          // 0x070 [R] zeroed by the constructor
+    int EnableAudioTool;                 // 0x068 [O] cSSXApp::EnableAudioTool (bool), the first of the three members
+                                         //       On Tour has between ShowHUD and AutoLobby; [R] zeroed by the
+                                         //       constructor with the next two, right after AutoLobby (as On Tour's)
+    int EnableScreenShot;                // 0x06C [O] cSSXApp::EnableScreenShot (see EnableAudioTool); [R] zeroed
+    int EnableSpeechEvents;              // 0x070 [O] cSSXApp::EnableSpeechEvents (see EnableAudioTool); [R] zeroed
     int AutoLobby;                          // 0x074 [R] zeroed by the constructor
     cBE* BE;                             // 0x078 [P] getBE; [U] passed to cBE_getInterface
     cFE* RealFE;                         // 0x07C [P] getRealFE; [U] +0xB0 is cFE::mRiderManager (as in On Tour)
@@ -121,6 +123,9 @@ CHECK_OFFSET(cSSXApp, TimerTick, 0x18);
 CHECK_OFFSET(cSSXApp, Tick, 0x1C);
 CHECK_OFFSET(cSSXApp, LoadState, 0x58);
 CHECK_OFFSET(cSSXApp, mVtbl, 0x5C);
+CHECK_OFFSET(cSSXApp, EnableAudioTool, 0x68);
+CHECK_OFFSET(cSSXApp, EnableScreenShot, 0x6C);
+CHECK_OFFSET(cSSXApp, EnableSpeechEvents, 0x70);
 CHECK_OFFSET(cSSXApp, BE, 0x78);
 CHECK_OFFSET(cSSXApp, RealFE, 0x7C);
 CHECK_OFFSET(cSSXApp, Game, 0x84);

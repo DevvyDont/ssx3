@@ -101,8 +101,8 @@ struct cProcessList {
 // One queued world-script event (On Tour struct tWScriptEvent : tWScriptEventBase {EventId}, then an anonymous
 // union; retail 0xC, On Tour 0x10) and the 32-entry event list (On Tour tWScriptEventList; retail 4 + 32 x 0xC =
 // 0x184, cWScriptMan::Events). [U] cWScriptMan_update copies the list and walks it (views sCmdList_309270,
-// sCmd_309270: flags 0x0, the instance id 0x4 it looks up, a word 0x8). The union's member names are not in the
-// DWARF dump, so its words stay unk_.
+// sCmd_309270: flags 0x0, the instance id 0x4 it looks up, a word 0x8). The union's members (Collide, Jump, Land,
+// Trick) are the children of its DWARF entry; only Collide is laid out, the word at 0x8 stays unk_.
 // A world-script event's type, EventId's low halfword (names ours). [U] cWScriptMan_eventCollide / eventJump /
 // eventLand / eventTrick / eventWipeout / eventReset push 0x70000-0x70005, and cWScriptProcess_dispatchProcessEvent /
 // cWScriptTask_dispatchTaskEvent call eventOnCollide, OnJump, OnLand, OnTrick, OnWipeout, OnReset, OnCollect,
@@ -120,14 +120,21 @@ enum eWScriptEventType {
     kWSEvent_Event3 = 9
 };
 
+// A collide event's data (On Tour struct tEventCollide, 0x4: InstId), the first member of tWScriptEvent's union.
+struct tEventCollide {
+    unsigned int InstId;            // 0x0 [O] _tResourceID InstId; [U] the instance resource id update looks up
+};
+
 struct tWScriptEvent {
     unsigned int EventId;           // 0x0 [O] tWScriptEventBase::EventId; [U] masked and tested by update
-    unsigned int unk_04;            // 0x4 [O] union; [U] the instance resource id update looks up
+    tEventCollide Collide;          // 0x4 [O] On Tour's anonymous union { Collide, Jump, Land, Trick } (member names
+                                    //     from the DWARF entry's children); [U] update reads Collide.InstId for event
+                                    //     type 0 (kWSEvent_Collide)
     int unk_08;                     // 0x8 [O] union
 };
 
 CHECK_OFFSET(tWScriptEvent, EventId, 0x0);
-CHECK_OFFSET(tWScriptEvent, unk_04, 0x4);
+CHECK_OFFSET(tWScriptEvent, Collide, 0x4);
 CHECK_OFFSET(tWScriptEvent, unk_08, 0x8);
 CHECK_SIZE(tWScriptEvent, 0xC);
 

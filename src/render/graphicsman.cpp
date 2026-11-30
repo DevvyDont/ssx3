@@ -1357,14 +1357,14 @@ extern "C" void cPS2GraphicsMan_copyLightGlow(void* self, int idx);
  * Copies the seven cLightGlow PS2 tweak values into the graphics manager's glow entry for view @p idx.
  *
  * Writes cLightGlow_m_PS2MinIntensity, _m_PS2ModIntensity, _m_PS2CopyIntensity, _m_PS2FrameSrcScale,
- * _m_PS2FrameDstScale, _m_PS2IntensityTex2 and _m_PS2IntensityTex3 to unk_6CD4 + @p idx * 28. Caller: cPS2GraphicsMan_queueLightGlowPass
- * (when cLightGlow_m_OverrideWP is set).
+ * _m_PS2FrameDstScale, _m_PS2IntensityTex2 and _m_PS2IntensityTex3 to mLightGlow[@p idx]. Caller:
+ * cPS2GraphicsMan_queueLightGlowPass (when cLightGlow_m_OverrideWP is set).
  *
  * @param idx  the view index
  */
 void cPS2GraphicsMan::copyLightGlow(int idx)
 {
-    char* entry = (char*)&((sGmEntry_C740*)&((cPS2GraphicsMan*)this)->unk_6CD4[0][0])[idx];
+    char* entry = (char*)&((sGmEntry_C740*)&((cPS2GraphicsMan*)this)->mLightGlow[0][0])[idx];
     *(float*)(entry + 0x0) = cLightGlow_m_PS2MinIntensity;
     *(float*)(entry + 0x4) = cLightGlow_m_PS2ModIntensity;
     *(float*)(entry + 0x8) = cLightGlow_m_PS2CopyIntensity;
@@ -1434,7 +1434,7 @@ void cPS2GraphicsMan::queueLightGlowPass(int idx, void* pkt2, int* handle)
     if (cLightGlow_m_OverrideWP != 0) {
         cPS2GraphicsMan_copyLightGlow(((char*)this), idx);
     }
-    sGmBloom_C790* glowParams = (sGmBloom_C790*)(&unk_6CD4[0]) + idx;
+    sGmBloom_C790* glowParams = (sGmBloom_C790*)(&mLightGlow[0]) + idx;
     int alpha[4] = {
         (int)(cLightGlow_m_PS2IntensityTex0 * 127.5f),
         (int)(cLightGlow_m_PS2IntensityTex1 * 127.5f),

@@ -129,7 +129,8 @@ public:
     virtual void v33();
     virtual void v34();
     virtual void v35();
-    virtual void v36(void* buf, int a, int b, int c, int d, int e);
+    // [R] cFEMemCard_vtbl slot 36: cFEMemCard_getPopup (fe/fememcard.h cFEMemCard::getPopup)
+    virtual void getPopup(void* buf, int a, int b, int c, int d, int e);
 };
 extern cFEMemCardStateK186C98* cFEStateMemCard_mInstance_K186C98 __asm__("cFEStateMemCard_mInstance");
 
@@ -160,7 +161,7 @@ extern "C" void cFEStateMemCard_callbackConfirmFormat(void)
     sprintf1(buf, formatText, &loc);
     cFEMemCardStateK186C98* st = cFEStateMemCard_mInstance_K186C98;
     *(int*)((char*)st + 0x19C) = 4;
-    st->v36(buf, 1, 1, 0, 0, 0);
+    st->getPopup(buf, 1, 1, 0, 0, 0);
 }
 #endif
 
@@ -384,7 +385,7 @@ public:
     virtual void v38();
     virtual void v39();
     virtual void v40();
-    virtual void v41();
+    virtual void cancel();      // [R] cFEMemCard_vtbl slot 41: cFEMemCard_cancel (fe/fememcard.h cFEMemCard::cancel)
 };
 // Typed view of cFEStateMemCard_mInstance (other functions in this unit declare it as void*).
 extern cFEMemCardStateK187148* cFEStateMemCard_mInstance_K187148 __asm__("cFEStateMemCard_mInstance");
@@ -398,7 +399,7 @@ extern cFEMemCardStateK187148* cFEStateMemCard_mInstance_K187148 __asm__("cFESta
  */
 extern "C" void cFEStateMemCard_callbackFileNotFound(void)
 {
-    cFEStateMemCard_mInstance_K187148->v41();
+    cFEStateMemCard_mInstance_K187148->cancel();
     *(int*)((char*)cFEStateMemCard_mInstance_K187148 + 0x1C0) = 6;
 }
 #endif
@@ -621,7 +622,7 @@ extern "C" void cFEStateMemCard_callbackConfirmNoFreeBlocks(void)
     sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, locale);
     unsigned short* fmt = vt[4].fn(vthis(locale, vt[4]), GetHashValue32(str_kT_MEMNoSpaceStartPS2));
     sprintf1(buf, fmt, &loc, size);
-    cFEStateMemCard_mInstance_K186C98->v36(buf, 0, 0, 0, 0, 0);
+    cFEStateMemCard_mInstance_K186C98->getPopup(buf, 0, 0, 0, 0, 0);
     char* box = *(char**)((char*)cFEStateMemCard_mInstance + 0x218);
     sVtB_00187360* bvt = *(sVtB_00187360**)(box + 8);
     char* bthis = box + bvt[26].delta;

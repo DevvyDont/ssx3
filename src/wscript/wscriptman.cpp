@@ -4167,7 +4167,7 @@ cAnimModel::cAnimModel()
     localRot = 0;
     boneChannelIndex = 0;
     for (int i = 3; i >= 0; i--) {
-        ((sWSSlot8*)(&lodInfo[0].unk_04))[i].a = 0;
+        ((sWSSlot8*)(&lodInfo[0].Table))[i].a = 0;
     }
 }
 #endif

@@ -187,50 +187,30 @@ void cAnimSequence::removeAllTriggers()
 INCLUDE_ASM("animation/animsequencer", cAnimSequence_setSubAnim);
 #ifdef SKIP_ASM
 
-struct sSeqEntry_00313C50
-{
-    int anim;
-    int t;
-    float w;
-    float len;
-    float speed;
-    int active;
-    int f18;
-};
-
-struct sSeq_00313C50
-{
-    int f0;
-    sSeqEntry_00313C50 e[5];
-    char pad90[0xC4 - 0x90];
-    int dirty;
-};
-
 /**
  * Puts an animation into one of the sequence's sub-animation slots.
  *
- * Slot @p i (0x1C bytes from +0x4) gets @p anim and its length, (frame count - 1) / 30 s, read from the bank (@p anim &
- * 0xFF) of cAnimDataBase_TheAnimDataBase, clip (@p anim >> 8). An inactive slot is also reset: time 0, weight 1, speed
- * 1, active, and the sequence marked dirty (+0xC4).
+ * SubAnims[@p i] gets @p anim as its AnimID and its TotalTime, (frame count - 1) / 30 s, read from the bank (@p anim &
+ * 0xFF) of cAnimDataBase_TheAnimDataBase, clip (@p anim >> 8). An inactive slot is also reset (Time 0, TimeScale and
+ * Weight 1, IsActive, Type 0) and CheckTriggersAtCurrentFrame is set.
  *
  * @param i  the sub-animation slot (On Tour sub)
  * @param anim  the animation: bank in the low byte, clip above it (On Tour tAnimID)
  */
 void cAnimSequence::setSubAnim(int i, int anim)
 {
-    sSeq_00313C50* sequence = (sSeq_00313C50*)this;
-    (sequence->e + i)->anim = anim;
+    (SubAnims + i)->AnimID = anim;
     char* clip = (char*)cAnimDataBase_TheAnimDataBase->DataSources[anim & 0xFF];
     char* clipEntry = (char*)(((unsigned)anim >> 8) * 0x14 + *(int*)(clip + 0x8));
-    sequence->e[i].len = (*(unsigned short*)(clipEntry + 0xC) - 1) * 0.03333333507180214f;
-    if (sequence->e[i].active == 0)
+    SubAnims[i].TotalTime = (*(unsigned short*)(clipEntry + 0xC) - 1) * 0.03333333507180214f;
+    if (SubAnims[i].IsActive == 0)
     {
-        sequence->e[i].t = 0;
-        sequence->e[i].w = 1.0f;
-        sequence->e[i].speed = 1.0f;
-        sequence->e[i].active = 1;
-        sequence->e[i].f18 = 0;
-        sequence->dirty = 1;
+        SubAnims[i].Time = 0;
+        SubAnims[i].TimeScale = 1.0f;
+        SubAnims[i].Weight = 1.0f;
+        SubAnims[i].IsActive = 1;
+        SubAnims[i].Type = 0;
+        CheckTriggersAtCurrentFrame = 1;
     }
 }
 #endif

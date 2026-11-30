@@ -1013,10 +1013,10 @@ void cPS2ScratchPad::setLayout(int mode)
     // ORIGINAL-PTR: the EE scratchpad RAM (SPR) sits at the fixed address 0x70000000 (EE User's Manual); the buffers
     // are carved out of it from that base.
     int i;
-    if (unk_00 == mode) {
+    if (mLayout == mode) {
         return;
     }
-    unk_00 = mode;
+    mLayout = mode;
     switch (mode) {
     case cPS2ScratchPad::kLayout_1x1024: mNumBlocks = 1; break;
     case cPS2ScratchPad::kLayout_2x512: mNumBlocks = 2; break;
@@ -1028,7 +1028,7 @@ void cPS2ScratchPad::setLayout(int mode)
         mNumBlocks = 3;
         break;
     }
-    unk_08 = 0;
+    mClaimBlock = 0;
     mDMABlock = 0;
     switch (mode) {
     case cPS2ScratchPad::kLayout_1x1024: mBlockSize = 0x400; break;
@@ -1044,7 +1044,7 @@ void cPS2ScratchPad::setLayout(int mode)
     for (i = 0; i < mNumBlocks; i++) {
         mBlockAddr[i] = (char*)0x70000000 + mBlockSize * i * 16;
         ((int*)&mBlockMainAddr[0])[i] = 0;
-        unk_2C[i] = 0;
+        mBlockQwc[i] = 0;
     }
     int total = mBlockSize * mNumBlocks;
     if (total < 0x400) {
@@ -1142,7 +1142,7 @@ unsigned int cPS2ScratchPad_flushBuffer_f560(cPS2ScratchPad* self, int size, int
  */
 unsigned int cPS2ScratchPad::flushCurrentBuffer(int flags)
 {
-    return cPS2ScratchPad_flushBuffer_f560(this, unk_2C[mDMABlock] << 4, flags);
+    return cPS2ScratchPad_flushBuffer_f560(this, mBlockQwc[mDMABlock] << 4, flags);
 }
 #endif
 
@@ -1780,7 +1780,7 @@ extern float cScreenTint_m_FillB;
  */
 void cPS2GraphicsMan::copyScreenTint(int idx)
 {
-    float* entry = unk_6CA4[idx];
+    float* entry = mScreenTint[idx];
     entry[0] = cScreenTint_m_ColourR;
     entry[1] = cScreenTint_m_ColourG;
     entry[2] = cScreenTint_m_ColourB;
@@ -1823,7 +1823,7 @@ void cPS2GraphicsMan::queueScreenTintPass(int idx, void* pkt, int* addr)
     if (cScreenTint_m_OverrideWP != 0) {
         copyScreenTint(idx);
     }
-    float* tint = unk_6CA4[idx];
+    float* tint = mScreenTint[idx];
     if (tint[0] == 1.0f && tint[1] == 1.0f && tint[2] == 1.0f && tint[3] == 0.0f && tint[4] == 0.0f && tint[5] == 0.0f) {
         return;
     }

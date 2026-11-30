@@ -15,12 +15,22 @@
 
 struct tTextureRef;             // render/ps2graphicsman.h
 
-// One LOD's entry for one ref index: the source part block and its data (addModelPartLOD).
+// A blended-matrix table (On Tour struct tBlendedMatrixTable, 0x8: NumEntries, Table): [O] On Tour's
+// tModelPartVariant::BlendTable; [U] cAnimModel_render / cAnimModel_rendershadow pass Table and NumEntries to
+// GenerateBlendedMatrices as its blendedMatrixTranslationTable and numMatrices (On Tour's parameter names).
+struct sAnimModelLodInfo {
+    int NumEntries;             // 0x0 [O] tBlendedMatrixTable::NumEntries
+    int Table;                  // 0x4 [O] tBlendedMatrixTable::Table (a tMdfBlendedMatrix* there; an int here, cast
+                                //     at the call)
+};
+
+// One LOD's entry for one ref index: the source part block and its data (addModelPartLOD). [O] On Tour's
+// tModelPartVariant (0x10: Header, Data, BlendTable).
 struct sAnimModelLodRef {
     char* part;     // 0x0 source part block (non-null = drawable, cAnimModel_render)
     char* data;     // 0x4 part + 0x60
-    int unk_08;     // 0x8 passed to the renderer's set-matrices call (cAnimModel_render)
-    int unk_0C;     // 0xC same
+    sAnimModelLodInfo BlendTable; // 0x8 [O] tModelPartVariant::BlendTable; [U] passed to the renderer's
+                                  //     GenerateBlendedMatrices (cAnimModel_render)
 };
 
 // A part's LOD slot. The 4 slots double as the part's "channels": enabling a part sets used on all 4
@@ -30,7 +40,9 @@ struct sAnimModelLod {
     sAnimModelLodRef* refs;     // 0x4 numLodRefs entries (cAnimModel_addModelPartLOD)
 };
 
-// 0x58 bytes, one per model part (cAnimModel::parts).
+// 0x58 bytes, one per model part (cAnimModel::parts). [O] On Tour's struct tModelPartRef (0x58, the same members
+// in the same order: PartID, PartBoneOffset, PartMorphOffset, PartMorphIndex, PartMask, ModelLOD[4], Bones,
+// HotSpots, MorphTargInfo, NumBones, NumHotSpots, NumMorphTargs, ActiveVariant).
 struct sAnimModelPart {
     // The board's part id (name ours). [O] On Tour's cAnimModel::render(int lod, bool additiveBoard, bool
     // additivePlayer); [U] retail's render passes its first flag for the part with this id, the second for the others.
@@ -38,16 +50,17 @@ struct sAnimModelPart {
 
     int id;                     // 0x00 = the source part's signed byte at +0x52; 2 (or 1..2) picks the draw argument
     int firstBone;              // 0x04 first bone of this part (cAnimModel_applyOffset start + j; cAnimModel_getBoneSkelIndex returns firstBone + i)
-    int unk_08;
-    int unk_0C;                 // 0x0C a channel bit; >= 0 when the part has one (cAnimModel_getGraftMask)
+    int PartMorphOffset;        // 0x08 [O] tModelPartRef::PartMorphOffset
+    int PartMorphIndex;         // 0x0C [O] tModelPartRef::PartMorphIndex; [U] the part's first morph channel bit
+                                //      (numBones + it); >= 0 when the part has one (cAnimModel_getGraftMask "morph")
     unsigned long mask;         // 0x10 64-bit bone/channel mask OR'd into cAnimModel::mask (cAnimModel_enablePart)
     sAnimModelLod lods[4];      // 0x18
     char* boneNames;            // 0x38 numBones names of 0x50 bytes (cAnimModel_getBoneSkelIndex, cAnimModel_getGraftMask)
     char* HotSpots;               // 0x3C data + src[0x1C] (addModelPartLOD)
-    char* unk_40;               // 0x40 data + src[0x2C]
+    char* MorphTargInfo;        // 0x40 [O] tModelPartRef::MorphTargInfo (tMdfMorphTargetInfo*); [U] data + src[0x2C]
     int numBones;               // 0x44 = (short)src[0x4A]; loop bound over this part's bones and names
-    int unk_48;                 // 0x48 = (short)src[0x4E]
-    int unk_4C;                 // 0x4C = (short)src[0x50]
+    int NumHotSpots;            // 0x48 [O] tModelPartRef::NumHotSpots (after NumBones); [U] = (short)src[0x4E]
+    int NumMorphTargs;          // 0x4C [O] tModelPartRef::NumMorphTargs; [U] = (short)src[0x50]
     int refIndex;               // 0x50 which lods[].refs entry is current (addModelPartLOD, cAnimModel_setModelPartVariant)
     int unk_54;
 };
@@ -56,11 +69,6 @@ struct sAnimModelPart {
 struct sAnimModelBone {
     t4Vector pos;               // 0x00 translated with the model (cAnimModel_applyOffset)
     t4Vector rot;               // 0x10 a quaternion x, y, z, w (cRider_checkRailBoardCollisions)
-};
-
-struct sAnimModelLodInfo {
-    int unk_00;                 // passed with unk_04 to the renderer when the model isn't per-part LOD'd (cAnimModel_render)
-    int unk_04;
 };
 
 struct t4Vector;
@@ -76,7 +84,10 @@ struct cAnimModel {
     /* 0x00C */ sAnimModelPart* parts;
     /* 0x010 */ int numBones;               // bones/matrices count; also the first channel bit (cAnimModel_getGraftMask)
     /* 0x014 */ int maxPartIndex;           // i > this -> no such part (cAnimModel_enablePart, cAnimModel_getGraftMask)
-    /* 0x018 */ int unk_018;                // nonzero: draw per-part LOD refs, else one call with lodInfo (cAnimModel_render)
+    /* 0x018 */ int AllowVariance;          // [O] cAnimModel::AllowVariance (bool there); [R] cAnimModel_compile stores
+                                            //     its second argument here (On Tour compile(bool allowVariance));
+                                            //     [U] nonzero: draw each part's current variant, else one call with
+                                            //     lodInfo (cAnimModel_render)
     /* 0x01C */ int* partIndex;             // part number -> index into parts, < 0 = none
     /* 0x020 */ int* boneChannelIndex;      // per-bone first-component index into the channel data (func_0030ECD8: first = arr[k] - arr[firstBone])
     /* 0x024 */ t4Vector* localPos;         // numBones local bone positions, scaled componentwise by ScaleVect (cAnimModel_transform)
@@ -129,10 +140,20 @@ struct cAnimModel {
     t4Vector transformHotSpot(int id, int index) __asm__("cAnimModel_transformHotSpot");
 };
 
+CHECK_OFFSET(sAnimModelLodInfo, NumEntries, 0x0);
+CHECK_OFFSET(sAnimModelLodInfo, Table, 0x4);
+CHECK_SIZE(sAnimModelLodInfo, 0x8);
+CHECK_OFFSET(sAnimModelLodRef, BlendTable, 0x8);
+CHECK_SIZE(sAnimModelLodRef, 0x10);
+CHECK_OFFSET(sAnimModelPart, PartMorphOffset, 0x08);
+CHECK_OFFSET(sAnimModelPart, PartMorphIndex, 0x0C);
 CHECK_OFFSET(sAnimModelPart, mask, 0x10);
 CHECK_OFFSET(sAnimModelPart, lods, 0x18);
 CHECK_OFFSET(sAnimModelPart, boneNames, 0x38);
+CHECK_OFFSET(sAnimModelPart, MorphTargInfo, 0x40);
 CHECK_OFFSET(sAnimModelPart, numBones, 0x44);
+CHECK_OFFSET(sAnimModelPart, NumHotSpots, 0x48);
+CHECK_OFFSET(sAnimModelPart, NumMorphTargs, 0x4C);
 CHECK_OFFSET(sAnimModelPart, refIndex, 0x50);
 CHECK_OFFSET(cAnimModel, MaxModelParts, 0x0);
 CHECK_OFFSET(cAnimModel, numLodRefs, 0x4);
@@ -140,7 +161,7 @@ CHECK_OFFSET(cAnimModel, numParts, 0x8);
 CHECK_OFFSET(cAnimModel, parts, 0xC);
 CHECK_OFFSET(cAnimModel, numBones, 0x10);
 CHECK_OFFSET(cAnimModel, maxPartIndex, 0x14);
-CHECK_OFFSET(cAnimModel, unk_018, 0x18);
+CHECK_OFFSET(cAnimModel, AllowVariance, 0x18);
 CHECK_OFFSET(cAnimModel, partIndex, 0x1C);
 CHECK_OFFSET(cAnimModel, boneChannelIndex, 0x20);
 CHECK_OFFSET(cAnimModel, localPos, 0x24);

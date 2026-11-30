@@ -28,21 +28,11 @@ int cBECharacterInterface::getWeight(int riderIndex)
 //100%
 INCLUDE_ASM("be/beintcharacter", cBECharacterInterface_getIsGoofyFoot);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-// A view of the table cBELibrary_characterDB for the word at 0x44 (tBECharacterDB::bIsGoofyFoot).
-struct sCharWeightEntryView {
-    char pad_0x00[0x40];
-    int mWeight;        // 0x40
-    int field_0x44;     // 0x44
-    char pad_0x48[0x88 - 0x48];
-};
-extern sCharWeightEntryView cBELibrary_characterDB_view[] __asm__("cBELibrary_characterDB");
-
 /**
  * Tells whether a rider's character rides goofy (right foot forward).
  *
  * Looks up the character of @p riderIndex (cBELibrary_getCharacterID) in the 0x88-byte entries of cBELibrary_characterDB and tests
- * the word at +0x44 (field_0x44 in the C view).
+ * its bIsGoofyFoot.
  *
  * @param riderIndex  the rider (On Tour iRiderID)
  * @return true for a goofy-footed character
@@ -50,7 +40,7 @@ extern sCharWeightEntryView cBELibrary_characterDB_view[] __asm__("cBELibrary_ch
 bool cBECharacterInterface::getIsGoofyFoot(int riderIndex)
 {
     int charID = cBELibrary_getCharacterID(riderIndex);
-    return cBELibrary_characterDB_view[charID].field_0x44 != 0;
+    return cBELibrary_characterDB[charID].bIsGoofyFoot != 0;
 }
 #endif
 
@@ -157,43 +147,29 @@ void* cBECharacterInterface::getBloodType(int riderIndex)
 //100%
 INCLUDE_ASM("be/beintcharacter", cBECharacterInterface_getIsFemale);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-// View of the character table cBELibrary_characterDB (0x88-byte entries) for fields at 0x5C/0x60/0x84.
-struct sCharEntryView {
-    char pad_0x00[0x5C];
-    int field_0x5C;
-    int field_0x60;
-    char pad_0x64[0x84 - 0x64];
-    int field_0x84;
-};
-extern sCharEntryView cBELibrary_characterDB_flags[] __asm__("cBELibrary_characterDB");
-
 /**
- * Tests the word at +0x5C of @p riderIndex's character record (cBELibrary_characterDB, 0x88-byte entries).
+ * Tells whether @p riderIndex's character is female: bIsFemale (+0x5C) of its cBELibrary_characterDB record.
  *
  * @param riderIndex  the rider (cBELibrary_getCharacterID selects the record)
  * @return true when the word is nonzero
  */
 bool cBECharacterInterface::getIsFemale(int riderIndex)
 {
-    return cBELibrary_characterDB_flags[cBELibrary_getCharacterID(riderIndex)].field_0x5C != 0;
+    return cBELibrary_characterDB[cBELibrary_getCharacterID(riderIndex)].bIsFemale != 0;
 }
 #endif
 //100%
 INCLUDE_ASM("be/beintcharacter", cBECharacterInterface_getAge);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern sCharEntryView cBELibrary_characterDB_flags[] __asm__("cBELibrary_characterDB");
-
 /**
- * Returns the word at +0x60 of @p riderIndex's character record (cBELibrary_characterDB, 0x88-byte entries).
+ * Returns the age of @p riderIndex's character: iAge (+0x60) of its cBELibrary_characterDB record.
  *
  * @param riderIndex  the rider (cBELibrary_getCharacterID selects the record)
  * @return the value
  */
 int cBECharacterInterface::getAge(int riderIndex)
 {
-    return cBELibrary_characterDB_flags[cBELibrary_getCharacterID(riderIndex)].field_0x60;
+    return cBELibrary_characterDB[cBELibrary_getCharacterID(riderIndex)].iAge;
 }
 #endif
 //100%
@@ -229,17 +205,15 @@ void* cBECharacterInterface::getNationality(int riderIndex)
 //100%
 INCLUDE_ASM("be/beintcharacter", cBECharacterInterface_getVoiceID);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern sCharEntryView cBELibrary_characterDB_flags[] __asm__("cBELibrary_characterDB");
-
 /**
- * Returns the word at +0x84 (the last) of @p riderIndex's character record (cBELibrary_characterDB, 0x88-byte entries).
+ * Returns the voice id of @p riderIndex's character: iVoiceID (+0x84, the last word) of its cBELibrary_characterDB
+ * record.
  *
  * @param riderIndex  the rider (cBELibrary_getCharacterID selects the record)
  * @return the value
  */
 int cBECharacterInterface::getVoiceID(int riderIndex)
 {
-    return cBELibrary_characterDB_flags[cBELibrary_getCharacterID(riderIndex)].field_0x84;
+    return cBELibrary_characterDB[cBELibrary_getCharacterID(riderIndex)].iVoiceID;
 }
 #endif

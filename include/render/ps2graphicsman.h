@@ -358,10 +358,13 @@ public:
     int unk_6C50;                   // 0x6C50 [R] Init zeroes it
     int unk_6C54[4];                // 0x6C54 [R] Init zeroes them
     char unk_6C64[0x40];            // 0x6C64 [U] per-view depth-fog entries, 0x20 each (cPS2GraphicsMan_copyDepthFog, func_0036A428)
-    float unk_6CA4[2][6];           // 0x6CA4 [U] per-view screen-tint entries (colour r, g, b, fill r, g, b): cPS2GraphicsMan_copyScreenTint
-                                    //        writes cScreenTint_m_ColourR..m_FillB at +0x6CA4 + view * 0x18; cPS2GraphicsMan_queueScreenTintPass
+    float mScreenTint[2][6];        // 0x6CA4 name ours: [U] per-view screen-tint entries (colour r, g, b, fill
+                                    //        r, g, b): cPS2GraphicsMan_copyScreenTint writes cScreenTint_m_ColourR
+                                    //        .. m_FillB at +0x6CA4 + view * 0x18; cPS2GraphicsMan_queueScreenTintPass
                                     //        reads the six floats (skips the neutral 1, 1, 1 / 0, 0, 0)
-    float unk_6CD4[2][7];           // 0x6CD4 [U] per-view bloom parameters (cPS2GraphicsMan_copyLightGlow, cPS2GraphicsMan_queueLightGlowPass)
+    float mLightGlow[2][7];         // 0x6CD4 name ours: [U] per-view light-glow (bloom) parameters:
+                                    //        cPS2GraphicsMan_copyLightGlow writes the seven cLightGlow_m_PS2* tweaks
+                                    //        at +0x6CD4 + view * 28; cPS2GraphicsMan_queueLightGlowPass reads them
     void (*mPhase2Callback)(void*); // 0x6D0C [X] phase2Callback; [U] cPS2GraphicsMan_SetLensFXCallBack sets, cPS2GraphicsMan_runDmaKickThread calls
     void* mPhase2CallbackArg;       // 0x6D10 [X]
     int mShinyBoarder;              // 0x6D14 [P] SetShinyBoarder (cPS2GraphicsMan_SetShinyBoarder) bool
@@ -761,8 +764,8 @@ CHECK_OFFSET(cPS2GraphicsMan, mIrradianceInfo, 0x6BB0);
 CHECK_OFFSET(cPS2GraphicsMan, unk_6C50, 0x6C50);
 CHECK_OFFSET(cPS2GraphicsMan, unk_6C54, 0x6C54);
 CHECK_OFFSET(cPS2GraphicsMan, unk_6C64, 0x6C64);
-CHECK_OFFSET(cPS2GraphicsMan, unk_6CA4, 0x6CA4);
-CHECK_OFFSET(cPS2GraphicsMan, unk_6CD4, 0x6CD4);
+CHECK_OFFSET(cPS2GraphicsMan, mScreenTint, 0x6CA4);
+CHECK_OFFSET(cPS2GraphicsMan, mLightGlow, 0x6CD4);
 CHECK_OFFSET(cPS2GraphicsMan, mPhase2Callback, 0x6D0C);
 CHECK_OFFSET(cPS2GraphicsMan, mPhase2CallbackArg, 0x6D10);
 CHECK_OFFSET(cPS2GraphicsMan, mShinyBoarder, 0x6D14);

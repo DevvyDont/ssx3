@@ -224,7 +224,8 @@ public:
     virtual void v2();
     virtual void wait();
     virtual void sync();
-    virtual unsigned int v5();
+    // [R] slot 6 of cPS2ExecutionMan_vtbl is cPS2ExecutionMan_getCurrentThreadId (bx/execman.h)
+    virtual unsigned int getCurrentThreadId();
     virtual void v6();
     virtual void v7();
     virtual void v8();
@@ -271,7 +272,7 @@ unsigned int cAppMan::getCurrentThreadId()
 {
     cExecObj *obj = (cExecObj *)ExecutionMan;
     if (obj != 0) {
-        return obj->v5();
+        return obj->getCurrentThreadId();
     }
     return 0xFFFFFFFF;
 }

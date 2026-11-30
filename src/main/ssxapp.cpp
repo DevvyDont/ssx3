@@ -78,9 +78,9 @@ extern "C" cSSXApp* cSSXApp_cSSXApp(cSSXApp* self)
     }
     self->mRewardsBigFile = 0;
     self->AutoLobby = 0;
-    self->unk_68 = 0;
-    self->unk_6C = 0;
-    self->unk_70 = 0;
+    self->EnableAudioTool = 0;
+    self->EnableScreenShot = 0;
+    self->EnableSpeechEvents = 0;
     self->UseRealFE = 1;
     self->ShowHUD = 1;
     MEM_fill(((char*)&self->InputPads[0]), 0, 8);

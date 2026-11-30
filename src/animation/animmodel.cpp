@@ -49,11 +49,11 @@ void cAnimModel::addModelPartLOD(int lod, char* part, int index)
     parts[numParts].lods[lod].refs[index].part = part;
     parts[numParts].lods[lod].refs[index].data = data;
     parts[numParts].boneNames = data + *(int*)(part + 0x18);
-    parts[numParts].unk_40 = data + *(int*)(part + 0x2C);
+    parts[numParts].MorphTargInfo = data + *(int*)(part + 0x2C);
     parts[numParts].HotSpots = data + *(int*)(part + 0x1C);
     parts[numParts].numBones = *(short*)(part + 0x4A);
-    parts[numParts].unk_48 = *(short*)(part + 0x4E);
-    parts[numParts].unk_4C = *(short*)(part + 0x50);
+    parts[numParts].NumHotSpots = *(short*)(part + 0x4E);
+    parts[numParts].NumMorphTargs = *(short*)(part + 0x50);
     parts[numParts].refIndex = index;
     numParts++;
 }
@@ -788,7 +788,7 @@ extern sAmMat_0640 cAnimModel_render_skinMatrices[];
  * Draws the model at one LOD with its skinning palette.
  *
  * Builds the static 64-matrix palette cAnimModel_render_skinMatrices (constructed once) as unk_034[i] times unk_038[i]; the bone
- * count is not checked against 64. With per-part refs (unk_018 set), each used part's current variant ref
+ * count is not checked against 64. With per-part refs (AllowVariance set), each used part's current variant ref
  * gets a set-matrices call (graphics virtual slot 111) and a draw (slot 99); otherwise one slot-111 call uses
  * lodInfo[lod] and each used part's first ref is drawn. Each draw also gets unk_140.y.
  *
@@ -806,14 +806,16 @@ void cAnimModel::render(int lod, int x, int y)
     for (int i = 0; i < numBones; i++) {
         cAnimModel_render_skinMatrices[i] = mulMat_0640(((sAmMat_0640*)SkelMatricesScaled)[i], ((sAmMat_0640*)InvDefaultMatrices)[i]);
     }
-    if (unk_018 != 0) {
+    if (AllowVariance != 0) {
         for (int j = 0; j < numParts; j++) {
             // PORT: pointer arithmetic through int (offset-first addu).
             sAnimModelPart* animModelPart = (sAnimModelPart*)(j * (int)sizeof(sAnimModelPart) + (int)parts);
             if (animModelPart->lods[lod].used != 0) {
                 sAnimModelLodRef* animModelLodRef = &animModelPart->lods[lod].refs[animModelPart->refIndex];
                 if (animModelLodRef->part != 0) {
-                    ctx->GenerateBlendedMatrices((const t4Matrix*)cAnimModel_render_skinMatrices, 0, (const tMdfBlendedMatrix*)animModelLodRef->unk_0C, animModelLodRef->unk_08, 0);
+                    ctx->GenerateBlendedMatrices((const t4Matrix*)cAnimModel_render_skinMatrices, 0,
+                            (const tMdfBlendedMatrix*)animModelLodRef->BlendTable.Table,
+                            animModelLodRef->BlendTable.NumEntries, 0);
                     int additive = parts[j].id == sAnimModelPart::kPartBoard ? x : y;
                     ctx->DrawCharModel((const tMdfModelHeader*)animModelLodRef->part, animModelLodRef->data,
                             ScaleVect.y, additive, 0);
@@ -821,8 +823,8 @@ void cAnimModel::render(int lod, int x, int y)
             }
         }
     } else {
-        ctx->GenerateBlendedMatrices((const t4Matrix*)cAnimModel_render_skinMatrices, 0, (const tMdfBlendedMatrix*)lodInfo[lod].unk_04,
-                lodInfo[lod].unk_00, 0);
+        ctx->GenerateBlendedMatrices((const t4Matrix*)cAnimModel_render_skinMatrices, 0,
+                (const tMdfBlendedMatrix*)lodInfo[lod].Table, lodInfo[lod].NumEntries, 0);
         for (int j = 0; j < numParts; j++) {
             // PORT: pointer arithmetic through int (offset-first addu).
             sAnimModelPart* animModelPart = (sAnimModelPart*)(j * (int)sizeof(sAnimModelPart) + (int)parts);
@@ -938,8 +940,9 @@ extern sAmMat_0948 cAnimModel_rendershadow_skinMatrices[];
 /**
  * Draws the model's shadow pass with one colour for board parts and another for the rest.
  *
- * First builds cAnimModel_rendershadow_skinMatrices (64 matrices, constructed once) as unk_030[i] * unk_038[i] for each bone. With unk_018 set,
- * each part used at @p lod uploads the matrices for its selected variant (graphics manager slot 111) and draws it
+ * First builds cAnimModel_rendershadow_skinMatrices (64 matrices, constructed once) as unk_030[i] * unk_038[i] for
+ * each bone. With AllowVariance set, each part used at @p lod uploads the matrices for its selected variant (graphics
+ * manager slot 111) and draws it
  * (slot 100); otherwise the lod's matrices from lodInfo are uploaded once and every used part's first variant is
  * drawn. Parts with id 1 or 2 are drawn with @p x, the others with @p y.
  *
@@ -957,14 +960,16 @@ void cAnimModel::rendershadow(int lod, int x, int y)
     for (int i = 0; i < numBones; i++) {
         cAnimModel_rendershadow_skinMatrices[i] = mulMat_0948(((sAmMat_0948*)SkelMatrices)[i], ((sAmMat_0948*)InvDefaultMatrices)[i]);
     }
-    if (unk_018 != 0) {
+    if (AllowVariance != 0) {
         for (int j = 0; j < numParts; j++) {
             // PORT: pointer arithmetic through int (offset-first addu).
             sAnimModelPart* animModelPart = (sAnimModelPart*)(j * (int)sizeof(sAnimModelPart) + (int)parts);
             if (animModelPart->lods[lod].used != 0) {
                 sAnimModelLodRef* animModelLodRef = &animModelPart->lods[lod].refs[animModelPart->refIndex];
                 if (animModelLodRef->part != 0) {
-                    ctx->GenerateBlendedMatrices((const t4Matrix*)cAnimModel_rendershadow_skinMatrices, 0, (const tMdfBlendedMatrix*)animModelLodRef->unk_0C, animModelLodRef->unk_08, 0);
+                    ctx->GenerateBlendedMatrices((const t4Matrix*)cAnimModel_rendershadow_skinMatrices, 0,
+                            (const tMdfBlendedMatrix*)animModelLodRef->BlendTable.Table,
+                            animModelLodRef->BlendTable.NumEntries, 0);
                     int ok = (unsigned)(parts[j].id - 1) < 2;
                     int colour = ok ? x : y;
                     ctx->DrawCharShadowModel((const tMdfModelHeader*)animModelLodRef->part, animModelLodRef->data, *(const tARGB*)colour);
@@ -972,8 +977,8 @@ void cAnimModel::rendershadow(int lod, int x, int y)
             }
         }
     } else {
-        ctx->GenerateBlendedMatrices((const t4Matrix*)cAnimModel_rendershadow_skinMatrices, 0, (const tMdfBlendedMatrix*)lodInfo[lod].unk_04,
-                lodInfo[lod].unk_00, 0);
+        ctx->GenerateBlendedMatrices((const t4Matrix*)cAnimModel_rendershadow_skinMatrices, 0,
+                (const tMdfBlendedMatrix*)lodInfo[lod].Table, lodInfo[lod].NumEntries, 0);
         for (int j = 0; j < numParts; j++) {
             // PORT: pointer arithmetic through int (offset-first addu).
             sAnimModelPart* animModelPart = (sAnimModelPart*)(j * (int)sizeof(sAnimModelPart) + (int)parts);
@@ -1031,8 +1036,8 @@ extern char str_morph[];
  * Builds the 64-bit bone mask for a comma-separated list of bone names in one part.
  *
  * Each name sets bit firstBone + j of the part's bone with exactly that name. When the part has a channel bit
- * (unk_0C >= 0), "morph" sets bit numBones + unk_0C instead; that test compares only the name's own length,
- * so a prefix of "morph" matches too.
+ * (PartMorphIndex >= 0), "morph" sets bit numBones + PartMorphIndex instead; that test compares only the name's own
+ * length, so a prefix of "morph" matches too.
  *
  * @param idx  part number (On Tour: partID); an out-of-range or unmapped part gives 0
  * @param names  comma-separated bone names
@@ -1057,8 +1062,8 @@ ulong cAnimModel::getGraftMask(int idx, char* names)
             while (*tokenEnd != 0 && *tokenEnd != ',');
         }
         int len = tokenEnd - token;
-        if (part->unk_0C >= 0 && strncmp(token, str_morph, len) == 0) {
-            mask |= (ulong)1 << (part->unk_0C + numBones);
+        if (part->PartMorphIndex >= 0 && strncmp(token, str_morph, len) == 0) {
+            mask |= (ulong)1 << (part->PartMorphIndex + numBones);
         } else {
             char* list = part->boneNames;
             int j = 0;

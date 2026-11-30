@@ -1029,9 +1029,10 @@ struct sSprayParams {
     float fCC;
     int fD0;
     float fD4;
-    float fD8;
-    float fDC;
-    float fE0;
+    float velocityScale;        // 0xD8 name ours: [U] the share of the rider's velocity the particles inherit
+                                //      (cDynamicSprayFX_updateBoardSpray .. updateBodyShed: riderVel * it)
+    float normalScale;          // 0xDC name ours: [U] the push along the ground normal (or the board's up axis)
+    float normalSpeedScale;     // 0xE0 name ours: [U] the push along that axis per unit of speed (* mAbsSpeed)
     float fE4;
 };
 
@@ -1176,9 +1177,9 @@ extern "C" void* cDynamicSprayFX_cDynamicSprayFX(sSprayFxE4A8* self, int inChrg)
     self->SprayData()[0].fC4 = 5;
     self->SprayData()[0].fD0 = 1;
     self->SprayData()[0].fD4 = 20.0f;
-    self->SprayData()[0].fD8 = 0.4000000059604645f;
-    self->SprayData()[0].fDC = 0.0f;
-    self->SprayData()[0].fE0 = 0.0f;
+    self->SprayData()[0].velocityScale = 0.4000000059604645f;
+    self->SprayData()[0].normalScale = 0.0f;
+    self->SprayData()[0].normalSpeedScale = 0.0f;
     self->SprayData()[0].fE4 = 0.0f;
     self->SprayData()[1].f00 = 5;
     self->SprayData()[1].f04 = 0;
@@ -1234,9 +1235,9 @@ extern "C" void* cDynamicSprayFX_cDynamicSprayFX(sSprayFxE4A8* self, int inChrg)
     self->SprayData()[1].fC4 = 14;
     self->SprayData()[1].fD0 = 8;
     self->SprayData()[1].fD4 = 30.0f;
-    self->SprayData()[1].fD8 = 0.4000000059604645f;
-    self->SprayData()[1].fDC = 1000.0f;
-    self->SprayData()[1].fE0 = 0.019999999552965164f;
+    self->SprayData()[1].velocityScale = 0.4000000059604645f;
+    self->SprayData()[1].normalScale = 1000.0f;
+    self->SprayData()[1].normalSpeedScale = 0.019999999552965164f;
     self->SprayData()[1].fE4 = 0.15000000596046448f;
     self->SprayData()[2].f00 = 6;
     self->SprayData()[2].f04 = 0;
@@ -1292,9 +1293,9 @@ extern "C" void* cDynamicSprayFX_cDynamicSprayFX(sSprayFxE4A8* self, int inChrg)
     self->SprayData()[2].fC4 = 14;
     self->SprayData()[2].fD0 = 8;
     self->SprayData()[2].fD4 = 45.0f;
-    self->SprayData()[2].fD8 = 0.4000000059604645f;
-    self->SprayData()[2].fDC = 1000.0f;
-    self->SprayData()[2].fE0 = 0.019999999552965164f;
+    self->SprayData()[2].velocityScale = 0.4000000059604645f;
+    self->SprayData()[2].normalScale = 1000.0f;
+    self->SprayData()[2].normalSpeedScale = 0.019999999552965164f;
     self->SprayData()[2].fE4 = 0.30000001192092896f;
     self->SprayData()[3].f00 = 3;
     self->SprayData()[3].f04 = 0;
@@ -1350,9 +1351,9 @@ extern "C" void* cDynamicSprayFX_cDynamicSprayFX(sSprayFxE4A8* self, int inChrg)
     self->SprayData()[3].fC4 = 14;
     self->SprayData()[3].fD0 = 8;
     self->SprayData()[3].fD4 = 45.0f;
-    self->SprayData()[3].fD8 = 1.0f;
-    self->SprayData()[3].fDC = 900.0f;
-    self->SprayData()[3].fE0 = 0.11999999731779099f;
+    self->SprayData()[3].velocityScale = 1.0f;
+    self->SprayData()[3].normalScale = 900.0f;
+    self->SprayData()[3].normalSpeedScale = 0.11999999731779099f;
     self->SprayData()[3].fE4 = 0.25f;
     self->SprayData()[4].f00 = 1;
     self->SprayData()[4].f04 = 0;
@@ -1408,9 +1409,9 @@ extern "C" void* cDynamicSprayFX_cDynamicSprayFX(sSprayFxE4A8* self, int inChrg)
     self->SprayData()[4].fC4 = 25;
     self->SprayData()[4].fD0 = 1;
     self->SprayData()[4].fD4 = 20.0f;
-    self->SprayData()[4].fD8 = 1.0f;
-    self->SprayData()[4].fDC = 0.0f;
-    self->SprayData()[4].fE0 = 0.0f;
+    self->SprayData()[4].velocityScale = 1.0f;
+    self->SprayData()[4].normalScale = 0.0f;
+    self->SprayData()[4].normalSpeedScale = 0.0f;
     self->SprayData()[4].fE4 = 0.0f;
     self->SprayData()[5].f00 = 2;
     self->SprayData()[5].f04 = 0;
@@ -1466,9 +1467,9 @@ extern "C" void* cDynamicSprayFX_cDynamicSprayFX(sSprayFxE4A8* self, int inChrg)
     self->SprayData()[5].fC4 = 6;
     self->SprayData()[5].fD0 = 1;
     self->SprayData()[5].fD4 = 20.0f;
-    self->SprayData()[5].fD8 = 0.0f;
-    self->SprayData()[5].fDC = 0.0f;
-    self->SprayData()[5].fE0 = 0.0f;
+    self->SprayData()[5].velocityScale = 0.0f;
+    self->SprayData()[5].normalScale = 0.0f;
+    self->SprayData()[5].normalSpeedScale = 0.0f;
     self->SprayData()[5].fE4 = 0.0f;
     self->SprayData()[6].f00 = 1;
     self->SprayData()[6].f04 = 0;
@@ -1524,9 +1525,9 @@ extern "C" void* cDynamicSprayFX_cDynamicSprayFX(sSprayFxE4A8* self, int inChrg)
     self->SprayData()[6].fC4 = 6;
     self->SprayData()[6].fD0 = 1;
     self->SprayData()[6].fD4 = 20.0f;
-    self->SprayData()[6].fD8 = 0.0f;
-    self->SprayData()[6].fDC = 0.0f;
-    self->SprayData()[6].fE0 = 0.0f;
+    self->SprayData()[6].velocityScale = 0.0f;
+    self->SprayData()[6].normalScale = 0.0f;
+    self->SprayData()[6].normalSpeedScale = 0.0f;
     self->SprayData()[6].fE4 = 0.0f;
     self->SprayData()[7].f00 = 2;
     self->SprayData()[7].f04 = 0;
@@ -1582,9 +1583,9 @@ extern "C" void* cDynamicSprayFX_cDynamicSprayFX(sSprayFxE4A8* self, int inChrg)
     self->SprayData()[7].fC4 = 5;
     self->SprayData()[7].fD0 = 1;
     self->SprayData()[7].fD4 = 20.0f;
-    self->SprayData()[7].fD8 = 0.6499999761581421f;
-    self->SprayData()[7].fDC = 20.0f;
-    self->SprayData()[7].fE0 = 0.0f;
+    self->SprayData()[7].velocityScale = 0.6499999761581421f;
+    self->SprayData()[7].normalScale = 20.0f;
+    self->SprayData()[7].normalSpeedScale = 0.0f;
     self->SprayData()[7].fE4 = 0.0f;
     self->SprayData()[8].f00 = 1;
     self->SprayData()[8].f04 = 0;
@@ -1640,9 +1641,9 @@ extern "C" void* cDynamicSprayFX_cDynamicSprayFX(sSprayFxE4A8* self, int inChrg)
     self->SprayData()[8].fC4 = 5;
     self->SprayData()[8].fD0 = 1;
     self->SprayData()[8].fD4 = 20.0f;
-    self->SprayData()[8].fD8 = 0.30000001192092896f;
-    self->SprayData()[8].fDC = 0.0f;
-    self->SprayData()[8].fE0 = 0.0f;
+    self->SprayData()[8].velocityScale = 0.30000001192092896f;
+    self->SprayData()[8].normalScale = 0.0f;
+    self->SprayData()[8].normalSpeedScale = 0.0f;
     self->SprayData()[8].fE4 = 0.0f;
     self->SprayData()[9].f00 = 2;
     self->SprayData()[9].f04 = 0;
@@ -1698,9 +1699,9 @@ extern "C" void* cDynamicSprayFX_cDynamicSprayFX(sSprayFxE4A8* self, int inChrg)
     self->SprayData()[9].fC4 = 5;
     self->SprayData()[9].fD0 = 1;
     self->SprayData()[9].fD4 = 20.0f;
-    self->SprayData()[9].fD8 = 0.800000011920929f;
-    self->SprayData()[9].fDC = 0.0f;
-    self->SprayData()[9].fE0 = 0.0f;
+    self->SprayData()[9].velocityScale = 0.800000011920929f;
+    self->SprayData()[9].normalScale = 0.0f;
+    self->SprayData()[9].normalSpeedScale = 0.0f;
     self->SprayData()[9].fE4 = 0.0f;
     self->mBoneIndicies = operator new(0x78, str_BoneIndicies, 0, 0);
     cDynamicSprayFX_tuneBurstEmitters((cDynamicSprayFX*)self);
@@ -2312,9 +2313,9 @@ void cDynamicSprayFX::updateBoardSpray()
         cBeing& being = *this;
         t4Vector* riderVel = being.getVelocity();
         t4Vector vel = wakeAdd0EE8(
-            wakeAdd0EE8(wakeScale0EE8(*riderVel, mSprayData[0].fD8),
-                        wakeScale0EE8(mGroundNormal, mSprayData[0].fDC)),
-            wakeScale0EE8(wakeScale0EE8(mGroundNormal, mSprayData[0].fE0), mAbsSpeed));
+            wakeAdd0EE8(wakeScale0EE8(*riderVel, mSprayData[0].velocityScale),
+                        wakeScale0EE8(mGroundNormal, mSprayData[0].normalScale)),
+            wakeScale0EE8(wakeScale0EE8(mGroundNormal, mSprayData[0].normalSpeedScale), mAbsSpeed));
         cDynamicColourEmitter_update(em, &pos, &vel, &mColour, 1, 0.01666666753590107f);
     } else {
         cDynamicColourEmitter_update(em, &mBoardPos, 0, 0, 0, 0.01666666753590107f);
@@ -2539,9 +2540,9 @@ void cDynamicSprayFX::updateHeadPuff()
                 sWakeVtV1120* vv = *(sWakeVtV1120**)sub2;
                 sVec1120* riderVel = vv[2].fn(sub2 + vv[2].delta);
                 sVec1120 vel = wakeAdd1120(
-                    wakeAdd1120(wakeScale1120(*riderVel, mSprayData[4].fD8),
-                                wakeScale1120(*(sVec1120*)&mGroundNormal, mSprayData[4].fDC)),
-                    wakeScale1120(wakeScale1120(*(sVec1120*)&mGroundNormal, mSprayData[4].fE0),
+                    wakeAdd1120(wakeScale1120(*riderVel, mSprayData[4].velocityScale),
+                                wakeScale1120(*(sVec1120*)&mGroundNormal, mSprayData[4].normalScale)),
+                    wakeScale1120(wakeScale1120(*(sVec1120*)&mGroundNormal, mSprayData[4].normalSpeedScale),
                                   mAbsSpeed));
                 wakeAddEq1120(vel, wakeMulMat1120(&mat, sVec1120(zero, zero, 150.0f, one2)));
                 cDynamicColourEmitter_update(em, &pos, &vel, pcol, 1, dt);
@@ -2902,10 +2903,10 @@ void cDynamicSprayFX::updateSkidSpray()
         t4Vector w = vu0Scale_1A80(vu0Sub_1A80(boardBack, negVel), 0.30000001192092896f);
         t4Vector* riderVel = wakeVel1A80(this);
         t4Vector vel = vu0Add(
-            vu0Add(vu0Add(vu0Add(vu0Scale_1A80(*riderVel, mSprayData[7].fD8),
+            vu0Add(vu0Add(vu0Add(vu0Scale_1A80(*riderVel, mSprayData[7].velocityScale),
                                  vu0Scale_1A80(vu0Scale_1A80(side, mSpeed), 0.0f)),
-                          vu0Scale_1A80(mGroundNormal, mSprayData[7].fDC)),
-                   vu0Scale_1A80(vu0Scale_1A80(mGroundNormal, mSprayData[7].fE0), mAbsSpeed)),
+                          vu0Scale_1A80(mGroundNormal, mSprayData[7].normalScale)),
+                   vu0Scale_1A80(vu0Scale_1A80(mGroundNormal, mSprayData[7].normalSpeedScale), mAbsSpeed)),
             w);
         cDynamicColourEmitter_update(em, &pos, &vel, &mColour, 1, 0.01666666753590107f);
     } else {
@@ -2974,9 +2975,9 @@ void cDynamicSprayFX::updatePowderTrail()
         col.w = alpha;
         t4Vector* riderVel = wakeVel1F70(this);
         t4Vector vel = wakeAdd0EE8(
-            wakeAdd0EE8(wakeScale0EE8(*riderVel, mSprayData[8].fD8),
-                        wakeScale0EE8(mBoardUp, mSprayData[8].fDC)),
-            wakeScale0EE8(wakeScale0EE8(mBoardUp, mSprayData[8].fE0), mAbsSpeed));
+            wakeAdd0EE8(wakeScale0EE8(*riderVel, mSprayData[8].velocityScale),
+                        wakeScale0EE8(mBoardUp, mSprayData[8].normalScale)),
+            wakeScale0EE8(wakeScale0EE8(mBoardUp, mSprayData[8].normalSpeedScale), mAbsSpeed));
         scatterEmitPosition(&pos);
         cDynamicColourEmitter_update(em, &pos, &vel, &col, 1, 0.01666666753590107f);
     } else {
@@ -3036,7 +3037,7 @@ void cDynamicSprayFX::updateBodyShed()
         k = mBoneIndicies[mShedBone];
         boneMats = obj->mAnimModel->SkelMatrices;
         pos = ((t4Vector*)&((t4Matrix*)((char*)boneMats + (k << 6)))->row[0])[3];
-        wakeScaleE398(scaledVel, obj->mVelocity, mSprayData[9].fD8);
+        wakeScaleE398(scaledVel, obj->mVelocity, mSprayData[9].velocityScale);
         vel = scaledVel;
         cDynamicColourEmitter_update(em, &pos, &vel, &col, 1, dt);
         mShedBone++;

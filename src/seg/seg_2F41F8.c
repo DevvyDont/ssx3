@@ -7750,7 +7750,7 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_findTableEntry);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
-   block; f9C points to f94 entries; cipher / crcIface are the two driver interfaces. */
+   block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
 struct sMcEnt { int key; int a; int b; int c; };
 
 struct sMcKey { char b[4]; };
@@ -7779,24 +7779,36 @@ struct sMcIfB {
 };
 
 /* Member names are ours, from [U]: saveRec_open / saveRec_close (open, close), saveRec_beginOpen.. (the operations) and
-   the poll saveRec_update. f74 .. f9C keep their offsets: code that may not change spells them. */
+   the poll saveRec_update. */
 struct sMcState {
     struct sMcParams params;            /* 0x00 */
     char *cipherKey;                    /* 0x64: copy of the open parameters' cipher key */
     int cipherKeyLen;                   /* 0x68 */
     struct sMcIfA *cipher;              /* 0x6C: the save cipher (may be 0) */
     struct sMcIfB *crcIface;            /* 0x70: the CRC interface (mcReq_getCrcInterface) */
-    int f74;
-    int f78;                            /* current step */
+    /* 0x74: name ours: [U] the operation in progress, 0 when idle: saveRec_startCreate 1, startDelete 2, startClose 3,
+       startOpen 4, startReopen 5, startWriteRecord 6, startReadRecord 8 (saveRec_beginOpen stores its argument);
+       saveRec_update dispatches on it and clears it when done */
+    int operation;
+    /* 0x78: name ours: [U] the card request in flight within the operation (saveRec_beginOpen 4, startWriteRecord /
+       startReadRecord 5, writeRecord 6, readNextHeader 7, seekToStart 9, readRecord 10, addReadHeader 11);
+       saveRec_update matches the result to it */
+    int step;
     int recordBuf;                      /* 0x7C: the record being read or written (saveRec_startWriteRecord / saveRec_startReadRecord) */
     int headerBuf;                      /* 0x80: the 12-byte record header buffer */
     int recordSize;                     /* 0x84 */
     struct sMcKey recordCrc;            /* 0x88: the record's CRC (saveRec_computeCrc) */
     int recordKey;                      /* 0x8C */
-    int f90;
-    int f94;
-    int f98;
-    struct sMcEnt *f9C;
+    /* 0x90: name ours: [U] saveRec_open stores the open parameters' maxRecords and allocates recordTable for it;
+       saveRec_close frees maxRecords * 16 bytes */
+    int maxRecords;
+    /* 0x94: name ours: [U] the entries in recordTable: saveRec_open / saveRec_beginOpen 0, saveRec_appendTableEntry
+       adds one (until maxRecords), the lookups walk them */
+    int numRecords;
+    /* 0x98: name ours: [U] the file offset after the last record: saveRec_appendTableEntry advances it,
+       saveRec_startWriteRecord writes a new record there, saveRec_addReadHeader seeks to it */
+    int nextOffset;
+    struct sMcEnt *recordTable;         /* 0x9C: name ours: [U] maxRecords record entries (key, offset, size, CRC) */
     int heap;                           /* 0xA0 */
     int readOffset;                     /* 0xA4: saveRec_startReadRecord's read offset */
     char justCreated;                   /* 0xA8: set when a create finished; the next open then stops after its
@@ -7814,8 +7826,8 @@ extern struct sMcState *saveRec_session;
  */
 struct sMcEnt *saveRec_findTableEntry(int key, int n) {
     struct sMcState *state = saveRec_session;
-    struct sMcEnt *end = state->f9C + state->f94;
-    struct sMcEnt *entry = state->f9C;
+    struct sMcEnt *end = state->recordTable + state->numRecords;
+    struct sMcEnt *entry = state->recordTable;
     int cnt = 0;
     for (; entry < end; entry++) {
         if (key == entry->key) {
@@ -7832,7 +7844,7 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_setEntryCrc);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
-   block; f9C points to f94 entries; cipher / crcIface are the two driver interfaces. */
+   block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
 extern struct sMcState *saveRec_session;
 
 /**
@@ -7844,8 +7856,8 @@ extern struct sMcState *saveRec_session;
  */
 void saveRec_setEntryCrc(int key, int n, int *val) {
     struct sMcState *state = saveRec_session;
-    struct sMcEnt *end = state->f9C + state->f94;
-    struct sMcEnt *entry = state->f9C;
+    struct sMcEnt *end = state->recordTable + state->numRecords;
+    struct sMcEnt *entry = state->recordTable;
     int cnt = 0;
     for (; entry < end; entry++) {
         if (key == entry->key) {
@@ -7860,7 +7872,7 @@ void saveRec_setEntryCrc(int key, int n, int *val) {
 INCLUDE_ASM("seg/seg_2F41F8", saveRec_appendTableEntry);
 #ifdef SKIP_ASM
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
-   block; f9C points to f94 entries; f6C / f70 are the two driver interfaces. Field names are offsets. */
+   block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
 #include "fakematch.h"
 extern struct sMcState *saveRec_session;
 
@@ -7881,9 +7893,9 @@ int saveRec_appendTableEntry(int key, int size, int *val) {
     struct sMcEnt *e, *newEntry;
     int len;
     int end;
-    if (saveRec_session->f94 == saveRec_session->f90) return saveRec_session->f98;
-    newEntry = saveRec_session->f9C + saveRec_session->f94;
-    if (saveRec_session->f94 == 0) saveRec_session->f9C->a = 0;
+    if (saveRec_session->numRecords == saveRec_session->maxRecords) return saveRec_session->nextOffset;
+    newEntry = saveRec_session->recordTable + saveRec_session->numRecords;
+    if (saveRec_session->numRecords == 0) saveRec_session->recordTable->a = 0;
     e = newEntry;
     e->key = key;
     e->b = size;
@@ -7891,10 +7903,10 @@ int saveRec_appendTableEntry(int key, int size, int *val) {
     if (len == 0) len = 1;
     *(int *)&e->c = *val;
     FM_OPAQUE(e);
-    saveRec_session->f94++;
+    saveRec_session->numRecords++;
     end = e->a + len;
-    saveRec_session->f98 = end;
-    if (saveRec_session->f94 != saveRec_session->f90) e[1].a = end;
+    saveRec_session->nextOffset = end;
+    if (saveRec_session->numRecords != saveRec_session->maxRecords) e[1].a = end;
     return e->a;
 }
 #endif
@@ -7905,7 +7917,7 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_computeCrc);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
-   block; f9C points to f94 entries; cipher / crcIface are the two driver interfaces. */
+   block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
 extern struct sMcState *saveRec_session;
 
 extern int func_003FB840c(int) __asm__("saveRec_offsetCrcError");
@@ -7937,7 +7949,7 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_computeTableCrc);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
-   block; f9C points to f94 entries; cipher / crcIface are the two driver interfaces. */
+   block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
 extern struct sMcState *saveRec_session;
 
 extern int saveRec_computeCrc(void *, int, sDigestBlock **);
@@ -7949,11 +7961,11 @@ extern int saveRec_computeCrc(void *, int, sDigestBlock **);
 void saveRec_computeTableCrc(struct sMcKey *out) {
     struct sMcState *state = saveRec_session;
     sDigestBlock *digestBlock;
-    int sz = state->f94 << 4;
+    int sz = state->numRecords << 4;
     if (sz == 0) {
         *(int *)out = 0;
     } else {
-        saveRec_computeCrc(state->f9C, sz, &digestBlock);
+        saveRec_computeCrc(state->recordTable, sz, &digestBlock);
         *out = *(struct sMcKey *)digestBlock->digest;
     }
 }
@@ -7965,7 +7977,7 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_encrypt);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
-   block; f9C points to f94 entries; cipher / crcIface are the two driver interfaces. */
+   block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
 extern struct sMcState *saveRec_session;
 
 extern int fB828b(int) __asm__("saveRec_offsetCipherError");
@@ -7999,7 +8011,7 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_decrypt);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
-   block; f9C points to f94 entries; cipher / crcIface are the two driver interfaces. */
+   block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
 extern struct sMcState *saveRec_session;
 
 extern int fB828(int) __asm__("saveRec_offsetCipherError");
@@ -8031,7 +8043,7 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_beginOpen);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
-   block; f9C points to f94 entries; cipher / crcIface are the two driver interfaces. */
+   block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
 extern struct sMcState *saveRec_session;
 
 extern int mcReq_startOpen(int, int, int);
@@ -8047,10 +8059,10 @@ extern int mcReq_startOpen(int, int, int);
 int saveRec_beginOpen(int saveName, int unitCode, int searchDir, int operation) {
     int result = mcReq_startOpen(saveName, unitCode, searchDir);
     struct sMcState *state = saveRec_session;
-    state->f74 = operation;
-    state->f78 = 4;
-    state->f94 = 0;
-    state->f98 = 0;
+    state->operation = operation;
+    state->step = 4;
+    state->numRecords = 0;
+    state->nextOffset = 0;
     return saveRec_offsetCardError(result);
 }
 #endif
@@ -8060,7 +8072,7 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_seekToStart);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
-   block; f9C points to f94 entries; cipher / crcIface are the two driver interfaces. */
+   block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
 extern struct sMcState *saveRec_session;
 
 extern int mcReq_startSeek(struct sMcState *, int, int);
@@ -8072,7 +8084,7 @@ extern int saveRec_offsetCardError(int);
  */
 int saveRec_seekToStart(void) {
     struct sMcState *state = saveRec_session;
-    state->f78 = 9;
+    state->step = 9;
     return saveRec_offsetCardError(mcReq_startSeek(state, 0, 0));
 }
 #endif
@@ -8083,7 +8095,7 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_readNextHeader);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
-   block; f9C points to f94 entries; cipher / crcIface are the two driver interfaces. */
+   block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
 extern struct sMcState *saveRec_session;
 
 extern int saveRec_getBlockSize_BDF0(int, int) __asm__("saveRec_getBlockSize");
@@ -8096,7 +8108,7 @@ extern int saveRec_offsetCardError(int);
  */
 int saveRec_readNextHeader(void) {
     struct sMcState *state = saveRec_session;
-    state->f78 = 7;
+    state->step = 7;
     return saveRec_offsetCardError(mcReq_startRead(saveRec_session, state->headerBuf, saveRec_getBlockSize_BDF0(0, 1)));
 }
 #endif
@@ -8107,7 +8119,7 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_addReadHeader);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
-   block; f9C points to f94 entries; cipher / crcIface are the two driver interfaces. */
+   block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
 extern struct sMcState *saveRec_session;
 
 extern int saveRec_offsetCardError(int);
@@ -8127,15 +8139,15 @@ int saveRec_addReadHeader(void) {
     int result;
     int recordKey, recordSize;
     x[1] = 0;
-    saveRec_session->f78 = 11;
+    saveRec_session->step = 11;
     result = fBCD8(saveRec_session->headerBuf, 0xC);
     if (result != 0) return result;
     fB9D0(saveRec_session->headerBuf, &x[0], &x[1], saveRec_session->recordCrc.b);
     recordSize = x[1];
     recordKey = x[0];
     result = fBAD0(recordKey, recordSize, saveRec_session->recordCrc.b);
-    if (saveRec_session->f98 == result) return 5;
-    return saveRec_offsetCardError(f9C48(saveRec_session, saveRec_session->f98, 0));
+    if (saveRec_session->nextOffset == result) return 5;
+    return saveRec_offsetCardError(f9C48(saveRec_session, saveRec_session->nextOffset, 0));
 }
 #endif
 
@@ -8145,7 +8157,7 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_writeRecord);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
-   block; f9C points to f94 entries; cipher / crcIface are the two driver interfaces. */
+   block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
 extern struct sMcState *saveRec_session;
 
 extern int saveRec_getBlockSize_BED0(int, int) __asm__("saveRec_getBlockSize");
@@ -8167,7 +8179,7 @@ extern int f9F00(struct sMcState *, int, int) __asm__("mcReq_startWrite");
 int saveRec_writeRecord(void) {
     int header;
     int result;
-    saveRec_session->f78 = 6;
+    saveRec_session->step = 6;
     header = saveRec_getHeader(saveRec_session->recordBuf, 1);
     if (header == 0) return 4;
     fB958(header, saveRec_session->recordKey, saveRec_session->recordSize, saveRec_session->recordCrc.b);
@@ -8186,7 +8198,7 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_readRecord);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
-   block; f9C points to f94 entries; cipher / crcIface are the two driver interfaces. */
+   block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
 extern struct sMcState *saveRec_session;
 
 extern int saveRec_getHeader(int, int);
@@ -8202,7 +8214,7 @@ extern int saveRec_offsetCardError(int);
 int saveRec_readRecord(void) {
     struct sMcState *state = saveRec_session;
     int header;
-    state->f78 = 10;
+    state->step = 10;
     header = saveRec_getHeader(state->recordBuf, 0);
     return saveRec_offsetCardError(mcReq_startRead(saveRec_session, header, saveRec_getBlockSize_BF80(saveRec_session->recordSize, 1)));
 }
@@ -8214,7 +8226,7 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_verifyRecord);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
-   block; f9C points to f94 entries; cipher / crcIface are the two driver interfaces. */
+   block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
 extern struct sMcState *saveRec_session;
 
 typedef struct { int tag; int p; } P3FBFE0;
@@ -8233,7 +8245,7 @@ extern int f5FC8(int, char *, int) __asm__("memcmp");
 int saveRec_verifyRecord(void) {
     L3FBFE0 x; int header; int result; int err = 10; int hh;
     x.p = 0; hh = saveRec_session->recordBuf; x.b = 0;
-    saveRec_session->f78 = err;
+    saveRec_session->step = err;
     header = saveRec_getHeader(hh, 0);
     result = fBCD8(header, 0xC);
     if (result != 0) return result;
@@ -8255,7 +8267,7 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_isOpen);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
-   block; f9C points to f94 entries; cipher / crcIface are the two driver interfaces. */
+   block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
 extern struct sMcState *saveRec_session;
 
 /**
@@ -8272,7 +8284,7 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_open);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
-   block; f9C points to f94 entries; cipher / crcIface are the two driver interfaces. */
+   block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
 extern struct sMcState *saveRec_session;
 
 /* the open parameters (names ours, from [U] below) */
@@ -8328,11 +8340,11 @@ int saveRec_open(P0E8 *openParams) {
         if (saveRec_session->cipherKey == 0) return 6;
         func_0041605C(saveRec_session->cipherKey, openParams->cipherKey, saveRec_session->cipherKeyLen);
     }
-    saveRec_session->f90 = openParams->maxRecords;
-    saveRec_session->f94 = 0;
-    saveRec_session->f98 = 0;
-    saveRec_session->f9C = c0e8_6728(openParams->heap, openParams->maxRecords << 4, 4);
-    if (saveRec_session->f9C == 0) return 6;
+    saveRec_session->maxRecords = openParams->maxRecords;
+    saveRec_session->numRecords = 0;
+    saveRec_session->nextOffset = 0;
+    saveRec_session->recordTable = c0e8_6728(openParams->heap, openParams->maxRecords << 4, 4);
+    if (saveRec_session->recordTable == 0) return 6;
     result = saveRec_allocBuffer((char *)&saveRec_session->headerBuf, saveRec_session->heap, 0, 1);
     if (result != 0) return result;
     saveRec_session->headerBuf -= 0xC;
@@ -8348,7 +8360,7 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_close);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
-   block; f9C points to f94 entries; cipher / crcIface are the two driver interfaces. */
+   block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
 extern struct sMcState *saveRec_session;
 
 extern int saveRec_freeBuffer(int, int, int, int);
@@ -8377,9 +8389,9 @@ int saveRec_close(void) {
     saveRec_session->headerBuf = userBuf;
     result = saveRec_freeBuffer(userBuf, saveRec_session->heap, 0, 1);
     if (result != 0) return result;
-    c260_6760(saveRec_session->heap, saveRec_session->f9C, saveRec_session->f90 * 16, 4);
+    c260_6760(saveRec_session->heap, saveRec_session->recordTable, saveRec_session->maxRecords * 16, 4);
     cipher = saveRec_session->cipher;
-    saveRec_session->f9C = 0;
+    saveRec_session->recordTable = 0;
     if (cipher != 0) {
         result = cipher->stop();
         if (result != 0) return c260_B828(result);
@@ -8403,7 +8415,7 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_startCreate);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
-   block; f9C points to f94 entries; cipher / crcIface are the two driver interfaces. */
+   block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
 extern struct sMcState *saveRec_session;
 
 extern int mcReq_startCreate(char *str, int a, int b);
@@ -8418,8 +8430,8 @@ extern int saveRec_offsetCardError(int);
  */
 int saveRec_startCreate(char *str, int unitCode, int searchDir) {
     struct sMcState *state = saveRec_session;
-    state->f74 = 1;
-    state->f78 = 1;
+    state->operation = 1;
+    state->step = 1;
     return saveRec_offsetCardError(mcReq_startCreate(str, unitCode, searchDir));
 }
 #endif
@@ -8429,7 +8441,7 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_startDelete);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
-   block; f9C points to f94 entries; cipher / crcIface are the two driver interfaces. */
+   block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
 extern struct sMcState *saveRec_session;
 
 extern int mcReq_startDelete(char *str, int a, int b);
@@ -8444,8 +8456,8 @@ extern int saveRec_offsetCardError(int);
  */
 int saveRec_startDelete(char *str, int unitCode, int searchDir) {
     struct sMcState *state = saveRec_session;
-    state->f74 = 2;
-    state->f78 = 2;
+    state->operation = 2;
+    state->step = 2;
     return saveRec_offsetCardError(mcReq_startDelete(str, unitCode, searchDir));
 }
 #endif
@@ -8456,7 +8468,7 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_startReopen);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
-   block; f9C points to f94 entries; cipher / crcIface are the two driver interfaces. */
+   block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
 extern struct sMcState *saveRec_session;
 
 extern int fBD70(char *, int, int, int) __asm__("saveRec_beginOpen");
@@ -8500,7 +8512,7 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_startClose);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
-   block; f9C points to f94 entries; f6C / f70 are the two driver interfaces. Field names are offsets. */
+   block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
 extern struct sMcState *saveRec_session;
 
 extern int mcReq_startClose(struct sMcParams *);
@@ -8519,10 +8531,10 @@ int saveRec_startClose(struct sMcParams *x) {
     /* stored through a pointer (*&), not as a plain field store: the target reloads saveRec_session after this store */
     *&saveRec_session->params.crc = x->crc;
     state = saveRec_session;
-    state->f74 = 3;
-    state->f78 = 3;
-    state->f98 = 0;
-    state->f94 = 0;
+    state->operation = 3;
+    state->step = 3;
+    state->nextOffset = 0;
+    state->numRecords = 0;
     return saveRec_offsetCardError(mcReq_startClose(x));
 }
 #endif
@@ -8533,7 +8545,7 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_startWriteRecord);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
-   block; f9C points to f94 entries; cipher / crcIface are the two driver interfaces. */
+   block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
 extern struct sMcState *saveRec_session;
 
 extern int saveRec_offsetCardError(int);
@@ -8571,8 +8583,8 @@ int saveRec_startWriteRecord(sMcParamsAligned *saveParams, int recordKey, int re
     int writeOffset;
     struct sMcEnt *k;
     digestBlock[0] = 0;
-    saveRec_session->f74 = 6;
-    saveRec_session->f78 = 5;
+    saveRec_session->operation = 6;
+    saveRec_session->step = 5;
     __builtin_memcpy(saveRec_session, saveParams, 100);
     saveRec_session->recordSize = recordSize;
     saveRec_session->recordBuf = recordBuf;
@@ -8581,7 +8593,7 @@ int saveRec_startWriteRecord(sMcParamsAligned *saveParams, int recordKey, int re
     if (fBB50w(saveRec_session->recordBuf, saveRec_session->recordSize, digestBlock) == 0) {
         saveRec_session->recordCrc = *(struct sMcKey *)digestBlock[0]->digest;
         if (k == 0) {
-            writeOffset = saveRec_session->f98;
+            writeOffset = saveRec_session->nextOffset;
             fBAD0w(recordKey, saveRec_session->recordSize, &saveRec_session->recordCrc);
         } else {
             writeOffset = k->a;
@@ -8599,7 +8611,7 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_startReadRecord);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
-   block; f9C points to f94 entries; cipher / crcIface are the two driver interfaces. */
+   block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
 extern struct sMcState *saveRec_session;
 
 extern int saveRec_offsetCardError(int);
@@ -8624,8 +8636,8 @@ int saveRec_startReadRecord_impl(struct sMcParams *src, int recordKey, int recor
     struct sMcState *state = saveRec_session;
     struct sMcEnt *entry;
     int readOffset;
-    state->f74 = 8;
-    state->f78 = 5;
+    state->operation = 8;
+    state->step = 5;
     state->params = *src;
     saveRec_session->recordBuf = recordBuf;
     saveRec_session->recordKey = recordKey;
@@ -8645,7 +8657,7 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_countRecords);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
-   block; f9C points to f94 entries; cipher / crcIface are the two driver interfaces. */
+   block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
 extern struct sMcState *saveRec_session;
 
 extern int saveRec_isOpen(void);
@@ -8666,8 +8678,8 @@ int saveRec_countRecords_impl(int saveParams, int key, int *out) {
     if (out == 0) return 4;
     *out = 0;
     state = saveRec_session;
-    end = state->f9C + state->f94;
-    entry = state->f9C;
+    end = state->recordTable + state->numRecords;
+    entry = state->recordTable;
     for (; entry < end; entry++) {
         if (key == entry->key) *out = *out + 1;
     }
@@ -8681,7 +8693,7 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_getRecordSize);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
-   block; f9C points to f94 entries; cipher / crcIface are the two driver interfaces. */
+   block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
 // (prototype from their definition at line 3805)
 struct sMcEnt *saveRec_findTableEntry(int key, int n);
 
@@ -8716,7 +8728,7 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_copySaveParams);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
-   block; f9C points to f94 entries; cipher / crcIface are the two driver interfaces. */
+   block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
 extern struct sMcState *saveRec_session;
 
 int saveRec_copySaveParams_impl(struct sMcParams *dst) __asm__("saveRec_copySaveParams");
@@ -8738,7 +8750,7 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_update);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
-   block; f9C points to f94 entries; cipher / crcIface are the two driver interfaces. */
+   block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
 extern struct sMcState *saveRec_session;
 
 extern int saveRec_offsetCardError(int);
@@ -8770,18 +8782,19 @@ int saveRec_update(int *st, int *res) {
     if (res == 0) return 4;
     cardResult = mcReq_update(st, res);
     if (st[0] == 0) {
-        if (saveRec_session->f74 != 0) return 8;
+        if (saveRec_session->operation != 0) return 8;
     }
     if (st[0] != 2) return saveRec_offsetCardError(cardResult);
-    if (cardResult != 0 && saveRec_session->f74 != 4 && saveRec_session->f74 != 5) return saveRec_offsetCardError(cardResult);
-    if (saveRec_session->f74 == 1 && cardResult == 0) saveRec_session->justCreated = 1;
-    if (saveRec_session->f74 != 1 && saveRec_session->f74 != 4) saveRec_session->justCreated = 0;
-    if (saveRec_session->f74 == 6) {
-        if (saveRec_session->f78 == 5) {
+    if (cardResult != 0 && saveRec_session->operation != 4 && saveRec_session->operation != 5)
+        return saveRec_offsetCardError(cardResult);
+    if (saveRec_session->operation == 1 && cardResult == 0) saveRec_session->justCreated = 1;
+    if (saveRec_session->operation != 1 && saveRec_session->operation != 4) saveRec_session->justCreated = 0;
+    if (saveRec_session->operation == 6) {
+        if (saveRec_session->step == 5) {
             *st = 1;
             return saveRec_writeRecord();
         }
-        if (saveRec_session->f78 == 6) {
+        if (saveRec_session->step == 6) {
             int header = saveRec_getHeader(saveRec_session->recordBuf, 0);
             int stepError;
             fCA40_B9A0(header);
@@ -8792,12 +8805,12 @@ int saveRec_update(int *st, int *res) {
             if (cardResult == 0) saveRec_computeTableCrc((struct sMcKey *)&saveRec_session->params.crc);
         }
     }
-    if (saveRec_session->f74 == 8) {
-        if (saveRec_session->f78 == 5) {
+    if (saveRec_session->operation == 8) {
+        if (saveRec_session->step == 5) {
             *st = 1;
             return saveRec_readRecord();
         }
-        if (saveRec_session->f78 == 10) {
+        if (saveRec_session->step == 10) {
             int header = saveRec_getHeader(saveRec_session->recordBuf, 0);
             int stepError;
             if (saveRec_getBlockSize(saveRec_session->recordSize, 1) == *res) {
@@ -8810,8 +8823,8 @@ int saveRec_update(int *st, int *res) {
             return stepError;
         }
     }
-    if (saveRec_session->f74 == 4 || saveRec_session->f74 == 5) {
-        if (saveRec_session->f78 == 4) {
+    if (saveRec_session->operation == 4 || saveRec_session->operation == 5) {
+        if (saveRec_session->step == 4) {
             if (cardResult != 0) {
                 saveRec_session->justCreated = 0;
                 return saveRec_offsetCardError(cardResult);
@@ -8820,7 +8833,7 @@ int saveRec_update(int *st, int *res) {
             *st = 1;
             return saveRec_seekToStart();
         }
-        if (saveRec_session->f78 == 9) {
+        if (saveRec_session->step == 9) {
             if (cardResult != 0) {
                 saveRec_session->justCreated = 0;
                 return saveRec_offsetCardError(cardResult);
@@ -8834,16 +8847,17 @@ int saveRec_update(int *st, int *res) {
             *st = 1;
             return saveRec_readNextHeader();
         }
-        if (saveRec_session->f78 == 7) {
+        if (saveRec_session->step == 7) {
             if (cardResult != 0 && cardResult != 10) {
                 saveRec_session->justCreated = 0;
                 return saveRec_offsetCardError(cardResult);
             }
-            if (cardResult == 10 || saveRec_session->f94 == saveRec_session->f90) {
+            if (cardResult == 10 || saveRec_session->numRecords == saveRec_session->maxRecords) {
                 *st = 2;
                 fCA40_B9A0(saveRec_session->headerBuf);
                 saveRec_computeTableCrc((struct sMcKey *)&key);
-                if (saveRec_session->f74 == 5) return fCA40_5FC8(&key, &saveRec_session->params.crc, 4) != 0 ? 9 : 0;
+                if (saveRec_session->operation == 5)
+                    return fCA40_5FC8(&key, &saveRec_session->params.crc, 4) != 0 ? 9 : 0;
                 saveRec_session->params.crc = key;
                 return 0;
             }
@@ -8855,8 +8869,8 @@ int saveRec_update(int *st, int *res) {
             return saveRec_readNextHeader();
         }
     } else if (*st == 2) {
-        saveRec_session->f74 = 0;
-        saveRec_session->f78 = 0;
+        saveRec_session->operation = 0;
+        saveRec_session->step = 0;
     }
     return saveRec_offsetCardError(cardResult);
 }

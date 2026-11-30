@@ -1828,12 +1828,12 @@ void cRider::checkForProximityAction()
         float behind = 2.3561947345733643f;
         for (i = 0; i < 6; i++) {
             if (mRelations[i].mValid != 0 && mRelations[i].mAggressive != 0) {
-                if (mRelations[i].unk_20 + 600 <= AITick()) {
+                if (mRelations[i].LastTauntTick + 600 <= AITick()) {
                     float diff = Wrap_5D48(mRelations[i].mAngle - heading);
                     if (mRelations[i].mDistance < 1000.0f) {
                         float ad = __builtin_fabsf(diff);
                         if (ad > glance) {
-                            mRelations[i].unk_20 = AITick();
+                            mRelations[i].LastTauntTick = AITick();
                             // PORT: 64-bit long
                             mRiderAnim->GraftMask = mUpperBodyBoneMask;
                             if (ad > behind) {

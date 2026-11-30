@@ -90,7 +90,9 @@ struct sRiderPair {
     int OverlapTick;         // a tick (cRider_checkOpponentCollisions); On Tour OverlapTick
     int PunchTick;         // a tick (cRider_checkOpponentCollisions); On Tour PunchTick
     int mAggressive;         // [X] tested nonzero (cRider_checkForProximityAction); On Tour ShouldTaunt
-    int unk_20;         // tick of the last glance, compared against now - 600 (cRider_checkForProximityAction); On Tour LastTauntTick
+    int LastTauntTick;  // 0x20 [O] tOpponentInfo::LastTauntTick (after ShouldTaunt = mAggressive, as here); [U] the
+                        //      tick of the last taunt glance, compared against now - 600
+                        //      (cRider_checkForProximityAction)
 };
 
 CHECK_OFFSET(sRiderPair, mValid, 0x00);
@@ -101,7 +103,7 @@ CHECK_OFFSET(sRiderPair, CollideTick, 0x10);
 CHECK_OFFSET(sRiderPair, OverlapTick, 0x14);
 CHECK_OFFSET(sRiderPair, PunchTick, 0x18);
 CHECK_OFFSET(sRiderPair, mAggressive, 0x1C);
-CHECK_OFFSET(sRiderPair, unk_20, 0x20);
+CHECK_OFFSET(sRiderPair, LastTauntTick, 0x20);
 CHECK_SIZE(sRiderPair, 0x24);
 
 struct cTrackPath;
@@ -445,7 +447,9 @@ struct cRiderState {
     /* 0x434 */ int mGroundMaterial; // [X]
     /* 0x438 */ int mSurfaceType; // [X] ground material from the hit, -1 mapped to 0 (cRider_SetNISGroundVectors)
     /* 0x43C */ char unk_43C[0x14];
-    /* 0x450 */ int unk_450; // = -1 (ctor)
+    /* 0x450 */ int TestSurfaceType; // [O] cRiderState::TestSurfaceType (+0x1060, just before SnowOffset as
+                                     //     here); [R] the ctor stores -1 right after mShadow, as On Tour's ctor
+                                     //     does (sw -1 at +0x1060)
     /* 0x454 */ float SnowOffset; // Dot(probe - hit.pos, normal): height above ground (cRider_SetNISGroundVectors)
     /* 0x458 */ char unk_458[0x8];
     /* 0x460 */ t4Vector mGroundContactPoint; // [X] [U] ground hit position (cRider_SetNISGroundVectors)
@@ -974,7 +978,7 @@ CHECK_OFFSET(cRiderState, mBoundSphere, 0x420);
 CHECK_OFFSET(cRiderState, mGroundPolyId, 0x430);
 CHECK_OFFSET(cRiderState, mGroundMaterial, 0x434);
 CHECK_OFFSET(cRiderState, mSurfaceType, 0x438);
-CHECK_OFFSET(cRiderState, unk_450, 0x450);
+CHECK_OFFSET(cRiderState, TestSurfaceType, 0x450);
 CHECK_OFFSET(cRiderState, SnowOffset, 0x454);
 CHECK_OFFSET(cRiderState, mGroundContactPoint, 0x460);
 CHECK_OFFSET(cRiderState, mFinishTime, 0x470);

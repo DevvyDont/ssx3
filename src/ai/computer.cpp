@@ -172,7 +172,7 @@ struct sApp {
     char pad_0x0[0x84];
     sGame* game;                // 0x84
     char pad_0x88[0x38];
-    char* fC0;                  // 0xC0 (ai/ai: p)
+    cGameModeMan* GameModeMan;  // 0xC0 cSSXApp::GameModeMan (main/ssxapp.h)
 };
 extern sApp* SSXApp_UR __asm__("SSXApp");
 extern "C" void* cBE_getBE();
@@ -206,7 +206,7 @@ static inline int ValidOr_UR(int v, int invalid, int def)
 void cComputer::updateRiderDifficulty()
 {
     cRider* rider = this;
-    int mode = *(int*)SSXApp_UR->fC0;
+    int mode = SSXApp_UR->GameModeMan->iHeatNum;
     int aiIndex = rider->getAIIndex();
     int level = ValidOr_UR(aiIndex, -1, 1);
     mPathDifficulty = cComputer_updateRiderPathDifficulty(this, level, mode);
@@ -2163,7 +2163,7 @@ void cAI::RefreshGroupAI()
             Riders[i]->mRelations[j].OverlapTick = 0;
             Riders[i]->mRelations[j].PunchTick = 0;
             Riders[i]->mRelations[j].mAggressive = 0;
-            Riders[i]->mRelations[j].unk_20 = 0;
+            Riders[i]->mRelations[j].LastTauntTick = 0;
         }
         int none = -1;
         Riders[i]->TotalPathDistance = cRider_getDistanceLeft(Riders[i]);
