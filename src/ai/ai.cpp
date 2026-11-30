@@ -1075,13 +1075,13 @@ bool cAI::swaploadInjectedPathFile(int uiSectionID, int mode, int data)
     if ((unsigned)(lvl - 17) < 5)
     {
         signed char* newRace = (signed char*)((char*)&cBENewRaceInterface_newRace);
-        if (newRace[0x48] == kGAMEMODE_TIMECHALLENGE || newRace[0x4A] == kGAMEEVENT_POINTS_PEAK3)
+        if (newRace[72] == kGAMEMODE_TIMECHALLENGE || newRace[74] == kGAMEEVENT_POINTS_PEAK3)
         {
             if (mode != 1)
                 return false;
             goto ok;
         }
-        if (newRace[0x48] == kGAMEMODE_PNTSCHALLENGE)
+        if (newRace[72] == kGAMEMODE_PNTSCHALLENGE)
         {
             if (mode != 2)
                 return false;
@@ -2793,7 +2793,7 @@ extern "C" void cRider_flagEventReaction(void* self, int mode, float t);
 extern "C" void cRider_setupLean(void*, float);
 extern "C" void cRider_setupCrouchBrake(void* rider, float a, float b);
 extern "C" void cRider_setupBoostWarp(void* rider, int a, int b);
-extern "C" int cRider_isChangeFakieGround(void* rider);
+extern "C" bool cRider_isChangeFakieGround(void* rider);
 extern "C" void cRider_checkForReaction(void*);
 int cRider_getMotionState(void* self);
 extern "C" int cRiderAnimBase_getCurrentAnimCategory(void*, int);
@@ -4485,7 +4485,7 @@ extern "C" void cRider_setupRailBalance(void*, float);
 extern "C" void cRider_setupCrouchBrake(void* rider, float a, float b);
 extern "C" void cRider_setupBoostWarp(void* rider, int a, int b);
 extern "C" void cRider_applyJumpPop(void* rider, float v);
-extern "C" int cRider_isChangeFakieGround(void* rider);
+extern "C" bool cRider_isChangeFakieGround(void* rider);
 extern "C" void cRider_snapAxisIncrement(void* rider, void* a, void* b, float c, float d);
 extern "C" int cRider_checkForReset_i(void* rider, int a, int b) __asm__("cRider_checkForReset");
 extern "C" int cRider_checkForFinishLine(void*);
@@ -5739,7 +5739,7 @@ INCLUDE_ASM("ai/ai", cBoardPressControl_checkForFakie);
 #ifdef SKIP_ASM
 int cRiderAnimBase_getCurrentAnimID(void* self, int i);
 int cRider_getMotionState(void* self);
-extern "C" int cRider_isChangeFakieGround(void* rider);
+extern "C" bool cRider_isChangeFakieGround(void* rider);
 // PORT: cRiderAnimBase_play returns a value (the unit declares it void); int-returning view bound by asm label.
 extern "C" int cRiderAnimBase_play_i(void* self, int anim, int flags, float blend) __asm__("cRiderAnimBase_play");
 
@@ -6411,7 +6411,7 @@ extern "C" void cRider_setupLean(void*, float);
 extern "C" void cRider_setupCrouchBrake(void* rider, float a, float b);
 extern "C" void cRider_checkForReaction(void*);
 extern "C" void cRider_checkForProximityAction(void*);
-extern "C" int cRider_isChangeFakieGround(void* rider);
+extern "C" bool cRider_isChangeFakieGround(void* rider);
 extern "C" int cRiderAnimBase_getCurrentAnimCategory(void*, int);
 int cRiderAnimBase_getCurrentAnimID(void* self, int i);
 unsigned int AIrand();

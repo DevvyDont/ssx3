@@ -232,10 +232,10 @@ struct cGameComm {
     void updateWriteQueue() __asm__("cGameComm_updateWriteQueue");
     void updateCmdQueue() __asm__("cGameComm_updateCmdQueue");
     void freePacket(int *packet) __asm__("cGameComm_freePacket");
-    int asyncReadComplete() __asm__("cGameComm_asyncReadComplete");
+    bool asyncReadComplete() __asm__("cGameComm_asyncReadComplete");
     void asyncRead(void* data, int size) __asm__("cGameComm_asyncRead");
     void asyncReadUpdate() __asm__("cGameComm_asyncReadUpdate");
-    int asyncWriteComplete() __asm__("cGameComm_asyncWriteComplete");
+    bool asyncWriteComplete() __asm__("cGameComm_asyncWriteComplete");
     void asyncWrite(void* data, int size) __asm__("cGameComm_asyncWrite");
     void asyncWriteUpdate() __asm__("cGameComm_asyncWriteUpdate");
     void calcLatency() __asm__("cGameComm_calcLatency");
@@ -254,9 +254,9 @@ struct cGameComm {
     void sendChat(const char* message) __asm__("cGameComm_sendChat");
     void updateMessageDisplay() __asm__("cGameComm_updateMessageDisplay");
     void updateSyncPacket(int frame, int value) __asm__("cGameComm_updateSyncPacket");
-    int checkErrors() __asm__("cGameComm_checkErrors");
+    bool checkErrors() __asm__("cGameComm_checkErrors");
     void checkActive() __asm__("cGameComm_checkActive");
-    int writePacket(int type, const void* data, int len) __asm__("cGameComm_writePacket");
+    bool writePacket(int type, const void* data, int len) __asm__("cGameComm_writePacket");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cGameComm(int port, int isServer);

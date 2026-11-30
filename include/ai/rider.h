@@ -320,6 +320,17 @@ enum eBEAggLevel { kAGG_NONE = 0, kAGG_MILD = 1, kAGG_MOD = 2, kAGG_HARD = 3, kA
 // RailslideMode: [O] enum eRailslideMode, names and values. [U] changeFakieBoardPress swaps 1 and 2 (riding, fakie);
 // 3 and 4 turn the rider 90 degrees one way or the other (cRider_flagEventWipeout).
 enum eRailslideMode { kRSM_None = 0, kRSM_Riding = 1, kRSM_Fakie = 2, kRSM_FS = 3, kRSM_BS = 4, kRSM_Num = 5 };
+// ReactionEventType: [O] enum eReactionType (On Tour's cRiderState::ReactionEventType), names and values. [U]
+// cRider_checkForReaction plays the cheer for 1 .. 3 (cSSXAudio_SpeakCheer for 1 and 2), the sulk for 4 and one
+// animation for both 5 and 6, as On Tour's checkForReaction does.
+enum eReactionType {
+    kREACT_None = 0, kREACT_Pos = 1, kREACT_UberPos = 2, kREACT_EarnComboPos = 3, kREACT_Neg = 4, kREACT_UberOn = 5,
+    kREACT_UberOff = 6
+};
+// checkForReset's automatic-reset kind: [O] enum eAutoReset (On Tour's cRider::checkForReset(bool, eAutoReset)),
+// names and values. [U] cRider_checkForReset records the auto-reset metric (cRiderMetrix_evAutoResetSurface) for 1 and
+// 4, as On Tour's does.
+enum eAutoReset { eAR_None = 0, eAR_ResetSurface = 1, eAR_Stuck = 2, eAR_UberWipeout = 3, eAR_Scripted = 4 };
 // HandplantMode: [O] enum eHandplantMode, names and values. [U] the first index of the handplant anim table
 // (kHandplantAnim[7][2], riderhandler.h).
 enum eHandplantMode {
@@ -839,11 +850,11 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     float getStartGateHorizOffset() __asm__("cRider_getStartGateHorizOffset");
     void checkForReaction() __asm__("cRider_checkForReaction");
     void checkForProximityAction() __asm__("cRider_checkForProximityAction");
-    int checkForReset(int isResetInput, int forceAutoReset) __asm__("cRider_checkForReset");
-    int checkForBoardPress(float dir) __asm__("cRider_checkForBoardPress");
-    int checkForPrewind(int isJumpHeld, int isJumpPressed) __asm__("cRider_checkForPrewind");
-    int checkForFinishLine() __asm__("cRider_checkForFinishLine");
-    int checkForPunch(int isLeft, int isRight) __asm__("cRider_checkForPunch");
+    bool checkForReset(int isResetInput, int forceAutoReset) __asm__("cRider_checkForReset");
+    bool checkForBoardPress(float dir) __asm__("cRider_checkForBoardPress");
+    bool checkForPrewind(int isJumpHeld, int isJumpPressed) __asm__("cRider_checkForPrewind");
+    bool checkForFinishLine() __asm__("cRider_checkForFinishLine");
+    bool checkForPunch(int isLeft, int isRight) __asm__("cRider_checkForPunch");
     // retail's destructor _$_6cRider (g++'s name, which the destructors of the classes deriving from it call) stays
     // a C function bound to it by asm label (ai/rider.cpp: retail inlines ~cScriptObjRider and ~cBeing); declared
     // first, it keeps the vtable out of the units defining the overrides

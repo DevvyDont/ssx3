@@ -220,14 +220,14 @@ void BuddyApi_parsePresence(BuddyApiRefT* self, char* ev, char* out) {
     int fourcc;
     char* foundField;
     char* langSlot;
-    out[0xA7] = 0;
-    out[0xA4] = 0;
-    out[0x54] = 0;
+    out[167] = 0;
+    out[164] = 0;
+    out[84] = 0;
     out[0x40] = 0;
     cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(*(char**)(ev + 0xC), str_SHOW), buf, 0x100, (char*)str_empty_n);
     while (i < 6) {
         if (strcmp_a((const char*)BuddyApi_showNameTable[i], buf) == 0) {
-            out[0xA7] = i;
+            out[167] = i;
             break;
         }
         i++;
@@ -237,12 +237,12 @@ void BuddyApi_parsePresence(BuddyApiRefT* self, char* ev, char* out) {
         *(int*)(out + 0xA8) |= 0x2000;
     }
     cDirtysock_tag_TagFieldGetString(foundField, out + 0x54, 80, (char*)str_empty_n);
-    if (out[0x54] != 0) {
+    if (out[84] != 0) {
         LobbyUtil_findCodeName(((char*)self), self->mProductKey, (short*)(&self->mLangs[0]), 1, out + 0x40, 20);
-        out[0xA4] = *(unsigned short*)&self->mLangs[0] >> 8;
+        out[164] = *(unsigned short*)&self->mLangs[0] >> 8;
         w = self->mLangs[0];
-        out[0xA6] = 0;
-        out[0xA5] = w;
+        out[166] = 0;
+        out[165] = w;
     } else {
         i = 0;
         cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(*(char**)(ev + 0xC), str_STAT_b), buf, 0x100, (char*)str_empty_n);
@@ -260,22 +260,22 @@ void BuddyApi_parsePresence(BuddyApiRefT* self, char* ev, char* out) {
                     cDirtysock_tag_TagFieldGetString(foundField, out + 0x54, 80, (char*)str_empty_n);
                     langLow = key[1];
                     langHigh = key[0];
-                    out[0xA4] = langHigh;
-                    out[0xA5] = langLow;
-                    out[0xA6] = 0;
+                    out[164] = langHigh;
+                    out[165] = langLow;
+                    out[166] = 0;
                     langCode = (short)((((int)(langLow << 24) >> 8) | (langHigh << 24)) >> 16);
                     LobbyUtil_findCodeName(((char*)self), fourcc, &langCode, 1, out + 0x40, 20);
                     break;
                 }
             }
         }
-        if (out[0xA4] == 0) {
+        if (out[164] == 0) {
             int matchedCode = LobbyUtil_findCodeName(((char*)self), fourcc, (short*)(&self->mLangs[0]), self->mNumLangs, out + 0x40, 20);
             short matchedShort = matchedCode;
-            out[0xA6] = 0;
+            out[166] = 0;
             langCode = matchedCode;
-            out[0xA4] = matchedShort >> 8;
-            out[0xA5] = matchedShort;
+            out[164] = matchedShort >> 8;
+            out[165] = matchedShort;
         }
     }
 }
@@ -981,7 +981,7 @@ INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_clearPresenceTexts);
 // From peak3project's fork (github.com/peak3project/ssx3).
 void BuddyApi_clearPresenceTexts(char* buddyApi) {
     buddyApi[0x40] = 0;
-    buddyApi[0x140] = 0;
+    buddyApi[320] = 0;
 }
 #endif
 
@@ -997,7 +997,7 @@ extern int cDirtysock_tag_TagFieldDupl(char* dst, int len, const char* src);
  * @param src  the product text
  */
 void BuddyApi_setProductText(char* buddyApi, const char* src) {
-    if (buddyApi[0x2C8]) {
+    if (buddyApi[712]) {
         cDirtysock_tag_TagFieldDupl(buddyApi + 0x40, 0x100, src);
     }
 }
@@ -1367,7 +1367,7 @@ void BuddyApi_update(struct Conn_17D8* self) {
                 BuddyApi_parsePresence((BuddyApiRefT*)((char*)self), (char*)&ev, ent);
                 if (memcmp_a(&old, ent, 184) != 0) {
                     SortList_bumpChanged(self->roster, 1);
-                    BuddyApi_debugPrintf((char*)self, D_00496BB8, ent, ent[0xA7], ent + 0x40, ent + 0x54, ent + 0xA4);
+                    BuddyApi_debugPrintf((char*)self, D_00496BB8, ent, ent[167], ent + 0x40, ent + 0x54, ent + 0xA4);
                 }
             }
         }

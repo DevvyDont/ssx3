@@ -11,6 +11,7 @@
 #include "online/gamecomm.h"
 #include "online/dsockchannel.h"
 #include "ealib/netgamelink.h"
+#include "ealib/hlafile.h"
 #include "scripter/ssxscriptengine.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
@@ -878,7 +879,7 @@ extern char str_CONFIG_DAT[];
  */
 void DNASMan::updateLoadProgram()
 {
-    if (ASYNCFILE_getstatus_6460(FileHandle) == 1) {
+    if (ASYNCFILE_getstatus_6460(FileHandle) == kASYNCFILE_Done) {
         ElfSize = 0;
         ASYNCFILE_release_6460(FileHandle, 0, &ElfSize);
         char *readBuffer = ElfData;
@@ -911,7 +912,7 @@ extern tDNASFileKey DNASMan_configKey[];
  */
 void DNASMan::updateLoadConfig()
 {
-    if (ASYNCFILE_getstatus_6510(FileHandle) == 1) {
+    if (ASYNCFILE_getstatus_6510(FileHandle) == kASYNCFILE_Done) {
         AuthSize = 0;
         ASYNCFILE_release_6510(FileHandle, 0, &AuthSize);
         unsigned char *fileData = (unsigned char*)AuthData;
@@ -1949,60 +1950,60 @@ extern "C" void cGameComm_updateDisplayError(cGameComm* self);
 /**
  * Checks the game link for errors and starts the error display; returns whether there is one.
  *
- * In order: a running error display is updated (cGameComm_updateDisplayError); an existing error returns 1; a remote
+ * In order: a running error display is updated (cGameComm_updateDisplayError); an existing error returns true; a remote
  * end of game, a channel error (cCommSystem_getError, also cGameComm_setCommError), 3 or more of the local or remote counts
  * +0x54 / +0x58 (mCheating 3), 6 or more pauses (mCheating 2), mStallTimer reaching 3600 or the link timeout +0x94
- * running out (+0x2C set, cGameComm_setCommError) each show the error (cGameComm_displayError) and return 1.
+ * running out (+0x2C set, cGameComm_setCommError) each show the error (cGameComm_displayError) and return true.
  *
- * @return 1 when there is an error, else 0
+ * @return true when there is an error
  */
-int cGameComm::checkErrors()
+bool cGameComm::checkErrors()
 {
     if (mDisplayError > 0) {
         updateDisplayError();
-        return 1;
+        return true;
     }
-    if (mError != 0) return 1;
+    if (mError != 0) return true;
     if (mRemoteEndGame != 0) {
         displayError();
-        return 1;
+        return true;
     }
     if (cCommSystem_getError_77C8(cCommSystem_mCommSystem, mChannel) != 0) {
         setCommError();
         displayError();
-        return 1;
+        return true;
     }
     if (mLocalUnplugCount >= 3) {
         mCheating[0] = 3;
         displayError();
-        return 1;
+        return true;
     }
     if (mPauseCount[0] >= 6) {
         mCheating[0] = 2;
         displayError();
-        return 1;
+        return true;
     }
     if (mRemoteUnplugCount >= 3) {
         mCheating[1] = 3;
         displayError();
-        return 1;
+        return true;
     }
     if (mPauseCount[1] >= 6) {
         mCheating[1] = 2;
         displayError();
-        return 1;
+        return true;
     }
     if (mStallTimer >= 3600.0f) {
         setCommError();
         displayError();
-        return 1;
+        return true;
     }
-    if (mLinkTimeout <= 0) return 0;
-    if (--mLinkTimeout > 0) return 0;
+    if (mLinkTimeout <= 0) return false;
+    if (--mLinkTimeout > 0) return false;
     mLinkTimedOut = 1;
     setCommError();
     displayError();
-    return 1;
+    return true;
 }
 #endif
 
@@ -2073,7 +2074,8 @@ void cGameComm::updateDisplayError()
     if (mLoading == 0 && mDisplayError > 0) {
         char *uiEngine = (char*)SSXApp->Game->UI;
         char *st;
-        if (uiEngine != 0 && (uiEngine += 0x18) != 0 && ((st = cUIStateStack_getCurrentState_79C8(uiEngine), st == 0) || (st[0x1D] & 0x3F) == 5)) {
+        if (uiEngine != 0 && (uiEngine += 0x18) != 0 &&
+            ((st = cUIStateStack_getCurrentState_79C8(uiEngine), st == 0) || (st[29] & 0x3F) == 5)) {
             int n = mDisplayError - 1;
             mDisplayError = n;
             if (n <= 0) {
@@ -2289,26 +2291,26 @@ extern "C" void cGameComm_updateWriteQueue(cGameComm* self);
  * @param type  the packet type
  * @param data  the data
  * @param len  the data size (at most 0xEC)
- * @return 1 when sent or queued, 0 when busy
+ * @return true when sent or queued, false when busy
  */
-int cGameComm::writePacket(int type, const void* data, int len)
+bool cGameComm::writePacket(int type, const void* data, int len)
 {
     tGameCommPacket pkt;
-    if (mError != 0) return 0;
+    if (mError != 0) return false;
     updateWriteQueue();
     pkt.mType = type;
     pkt.mSize = len + 4;
     pkt.mPlayerID = 0;
     MEM_copy_7E98(pkt.mData, data, len);
     if (mWriteQueue.mTail == mWriteQueue.mHead) {
-        if (cCommSystem_writePacket_7E98(cCommSystem_mCommSystem, mChannel, &pkt, pkt.mSize)) return 1;
+        if (cCommSystem_writePacket_7E98(cCommSystem_mCommSystem, mChannel, &pkt, pkt.mSize)) return true;
     }
     {
         tGameCommPacket* queuedPacket = cGameComm_allocPacket_7E98(((char*)this));
         MEM_copy_7E98(queuedPacket, &pkt, pkt.mSize);
         mWriteQueue.mQueue[(mWriteQueue.mHead)++ % 32] = queuedPacket;
     }
-    return 1;
+    return true;
 }
 #endif
 
@@ -2404,9 +2406,9 @@ extern "C" int cGameComm_readPacket_8160(int, int, int, int) __asm__("cGameComm_
  * @param gameComm  the game link
  * @param data  the buffer
  * @param maxSize  its size
- * @return 1 when a message was read, else 0
+ * @return true when a message was read
  */
-extern "C" int cGameComm_getQueuedChat(int gameComm, int data, int maxSize) {
+extern "C" bool cGameComm_getQueuedChat(int gameComm, int data, int maxSize) {
     return cGameComm_readPacket_8160(gameComm, 1, data, maxSize) > 0;
 }
 #endif
@@ -2452,9 +2454,9 @@ INCLUDE_ASM("seg/seg_156860", cGameComm_asyncReadComplete);
 /**
  * Tells whether the game link's large read has finished (mAsyncReadData is 0).
  *
- * @return 1 when no read is pending
+ * @return true when no read is pending
  */
-int cGameComm::asyncReadComplete()
+bool cGameComm::asyncReadComplete()
 {
     return mAsyncReadData == 0;
 }
@@ -2514,9 +2516,9 @@ INCLUDE_ASM("seg/seg_156860", cGameComm_asyncWriteComplete);
 /**
  * Tells whether the game link's large write has finished (mAsyncWriteData is 0).
  *
- * @return 1 when no write is pending
+ * @return true when no write is pending
  */
-int cGameComm::asyncWriteComplete()
+bool cGameComm::asyncWriteComplete()
 {
     return mAsyncWriteData == 0;
 }
@@ -2866,9 +2868,9 @@ void cGameComm::setUnPauseTimer()
     cAI *gameAI;
     mUnPauseTimer = 0;
     game = ((SSXApp)->Game);
-    if (game->mCurrentStateID != 2 && mError == 0 && mAlone == 0 && mConnected != 0
+    if (game->mCurrentStateID != kGFSM_PreEvent && mError == 0 && mAlone == 0 && mConnected != 0
         && mState < kGameComm_GameOver
-        && ((gameAI = game->AI, gameAI->CurrentAIState != 4) || gameAI->CountdownTicksLeft < 151)
+        && ((gameAI = game->AI, gameAI->CurrentAIState != AIS_Countdown) || gameAI->CountdownTicksLeft < 151)
         && gameAI->EndOfRaceTimer <= 0 && mPauseMenu[0] == 0 && mPauseMenu[1] == 0) {
         mUnPauseTimer = 180;
     }
@@ -3233,8 +3235,8 @@ void cGameComm::updateSyncPacket(int frame, int value)
 {
     cGame* gs = SSXApp->Game;
     int st = *(int*)gs->AI;
-    if (st != 5) {
-        if (st != 3) return;
+    if (st != AIS_Race) {
+        if (st != AIS_PreRace) return;
         if (gs->mCurrentStateID != st) return;
     }
     if (mSyncInput == 0) return;

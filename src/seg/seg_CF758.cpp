@@ -4,6 +4,7 @@
 #include "ui/uiengine.h"
 #include "main/ssxapp.h"
 #include "be/beintplayer.h"
+#include "be/beintnewrace.h"
 #include "util/locale.h"
 #include "fe/festaterewards.h"
 //100%
@@ -355,11 +356,11 @@ cFEStateRewardGalleryBase::cFEStateRewardGalleryBase(cUIEngine* engine, signed c
     mCharID = cBENewPlayerInterface_getPlayerCharID(iface, mUserNum);
     if (inStore != 0) {
         switch (cBENewPlayerInterface_getLastHub(iface, cBELibrary_getRiderIndex(mUserNum))) {
-        case 17: mStoreNum = 1; break;
-        case 18: mStoreNum = 1; break;
-        case 19: mStoreNum = 2; break;
-        case 20: mStoreNum = 2; break;
-        case 21: mStoreNum = 3; break;
+        case kLOCATION_HUB_A: mStoreNum = 1; break;
+        case kLOCATION_HUB_B: mStoreNum = 1; break;
+        case kLOCATION_HUB_C: mStoreNum = 2; break;
+        case kLOCATION_HUB_D: mStoreNum = 2; break;
+        case kLOCATION_HUB_E: mStoreNum = 3; break;
         default: mStoreNum = 1; break;
         }
     } else {

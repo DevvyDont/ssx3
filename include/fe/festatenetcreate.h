@@ -195,8 +195,8 @@ struct cFEStateCreateStep2 : public cFEStateNet {
     int getDaysInMonth(int month, int year) __asm__("cFEStateCreateStep2_getDaysInMonth");
     bool isEmailAddress(const char* email) __asm__("cFEStateCreateStep2_isEmailAddress");
     bool canSubmit() __asm__("cFEStateCreateStep2_canSubmit__FPv");
-    int checkAge(int code) __asm__("cFEStateCreateStep2_checkAge");
-    int checkLegalAccepted() __asm__("cFEStateCreateStep2_checkLegalAccepted");
+    bool checkAge(int code) __asm__("cFEStateCreateStep2_checkAge");
+    bool checkLegalAccepted() __asm__("cFEStateCreateStep2_checkLegalAccepted");
     int isOnlineState() __asm__("cFEStateCreateStep2_isOnlineState__FPv");
 };
 

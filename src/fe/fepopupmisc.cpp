@@ -10,6 +10,7 @@
 #include "be/beintreward.h"
 #include "be/berewarddb.h"
 #include "be/beintscore.h"
+#include "be/bedbprofile.h"
 #include "fe/ovstate.h"
 #include "sound/ssxaudio.h"
 #include "bx/appman.h"
@@ -4672,7 +4673,7 @@ extern "C" void queueRivalChallengeMessages(void)
         if (isMessageFlagSet(1) == 0) {
             if (cBENewPlayerInterface_isRivalEventLocked(iface, 0, ch, 0, 1) == 0 && cBENewPlayerInterface_hasPlayedEvent(iface, 0, 0xE, 4) == 0) {
                 setMessageFlag(1, 1);
-                if (ch != 3) {
+                if (ch != kCHAR_MAC) {
                     queueMessage(BXrand() % 3, 0);
                 } else {
                     queueMessage(BXrand() % 3 + 3, 0);
@@ -4681,7 +4682,7 @@ extern "C" void queueRivalChallengeMessages(void)
         } else if (isMessageFlagSet(2) == 0) {
             if (cBENewPlayerInterface_isRivalEventLocked(iface, 0, ch, 1, 1) == 0 && cBENewPlayerInterface_hasPlayedEvent(iface, 0, 0xF, 4) == 0) {
                 setMessageFlag(2, 1);
-                if (ch != 7) {
+                if (ch != kCHAR_NATE) {
                     queueMessage(BXrand() % 3 + 6, 0);
                 } else {
                     queueMessage(BXrand() % 3 + 9, 0);
@@ -4690,7 +4691,7 @@ extern "C" void queueRivalChallengeMessages(void)
         } else if (isMessageFlagSet(3) == 0) {
             if (cBENewPlayerInterface_isRivalEventLocked(iface, 0, ch, 2, 1) == 0 && cBENewPlayerInterface_hasPlayedEvent(iface, 0, 0x10, 4) == 0) {
                 setMessageFlag(3, 1);
-                if (ch != 8) {
+                if (ch != kCHAR_PSYMON) {
                     queueMessage(BXrand() % 3 + 0xC, 0);
                 } else {
                     queueMessage(BXrand() % 3 + 0xF, 0);
@@ -4700,7 +4701,7 @@ extern "C" void queueRivalChallengeMessages(void)
         if (isMessageFlagSet(4) == 0) {
             if (cBENewPlayerInterface_isRivalEventLocked(iface, 0, ch, 0, 0) == 0 && cBENewPlayerInterface_hasPlayedEvent(iface, 0, 0xE, 5) == 0) {
                 setMessageFlag(4, 1);
-                if (ch != 3) {
+                if (ch != kCHAR_MAC) {
                     queueMessage(BXrand() % 3 + 18, 0);
                 } else {
                     queueMessage(BXrand() % 3 + 21, 0);
@@ -4709,7 +4710,7 @@ extern "C" void queueRivalChallengeMessages(void)
         } else if (isMessageFlagSet(5) == 0) {
             if (cBENewPlayerInterface_isRivalEventLocked(iface, 0, ch, 1, 0) == 0 && cBENewPlayerInterface_hasPlayedEvent(iface, 0, 0xF, 5) == 0) {
                 setMessageFlag(5, 1);
-                if (ch != 7) {
+                if (ch != kCHAR_NATE) {
                     queueMessage(BXrand() % 3 + 0x18, 0);
                 } else {
                     queueMessage(BXrand() % 3 + 27, 0);
@@ -4718,7 +4719,7 @@ extern "C" void queueRivalChallengeMessages(void)
         } else if (isMessageFlagSet(6) == 0) {
             if (cBENewPlayerInterface_isRivalEventLocked(iface, 0, ch, 2, 0) == 0 && cBENewPlayerInterface_hasPlayedEvent(iface, 0, 0x10, 5) == 0) {
                 setMessageFlag(6, 1);
-                if (ch != 8) {
+                if (ch != kCHAR_PSYMON) {
                     queueMessage(BXrand() % 3 + 0x1E, 0);
                 } else {
                     queueMessage(BXrand() % 3 + 33, 0);
@@ -4743,16 +4744,16 @@ INCLUDE_ASM("fe/fepopupmisc", isSameCharacterId);
 extern "C" bool isSameCharacterId(int x, int y)
 {
     switch (x) {
-    case 0: return y == 0;
-    case 1: return y == 1;
-    case 2: return y == 2;
-    case 3: return y == 3;
-    case 4: return y == 4;
-    case 5: return y == 5;
-    case 6: return y == 6;
-    case 7: return y == 7;
-    case 8: return y == 8;
-    case 9: return y == 9;
+    case kCHAR_MOBY: return y == kCHAR_MOBY;
+    case kCHAR_KAORI: return y == kCHAR_KAORI;
+    case kCHAR_ALLEGRA: return y == kCHAR_ALLEGRA;
+    case kCHAR_MAC: return y == kCHAR_MAC;
+    case kCHAR_ZOE: return y == kCHAR_ZOE;
+    case kCHAR_GRIFF: return y == kCHAR_GRIFF;
+    case kCHAR_ELISE: return y == kCHAR_ELISE;
+    case kCHAR_NATE: return y == kCHAR_NATE;
+    case kCHAR_PSYMON: return y == kCHAR_PSYMON;
+    case kCHAR_VIGGO: return y == kCHAR_VIGGO;
     }
     return false;
 }
@@ -4836,7 +4837,7 @@ extern "C" void queueForeshadowMessage(int which)
         int ch = cBENewPlayerInterface_getRiderCharID(iface, cBENewPlayerInterface_getHumanRider(iface, 0));
         int id;
         switch (which) {
-        case 0: {
+        case kPEAK_1: {
             if (isMessageFlagSet(28) != 0) {
                 break;
             }
@@ -4844,7 +4845,7 @@ extern "C" void queueForeshadowMessage(int which)
                 break;
             }
             sMessageGroup* foreshadowGroup;
-            if (ch != 3) {
+            if (ch != kCHAR_MAC) {
                 sMessageGroup* tbl = messageCenter_groupTable;
                 foreshadowGroup = &tbl[0x1C];
             } else {
@@ -4857,7 +4858,7 @@ extern "C" void queueForeshadowMessage(int which)
             }
             break;
         }
-        case 1: {
+        case kPEAK_2: {
             if (isMessageFlagSet(30) != 0) {
                 break;
             }
@@ -4865,7 +4866,7 @@ extern "C" void queueForeshadowMessage(int which)
                 break;
             }
             sMessageGroup* foreshadowGroup;
-            if (ch != 7) {
+            if (ch != kCHAR_NATE) {
                 sMessageGroup* tbl = messageCenter_groupTable;
                 foreshadowGroup = &tbl[0x1E];
             } else {
@@ -4878,7 +4879,7 @@ extern "C" void queueForeshadowMessage(int which)
             }
             break;
         }
-        case 2: {
+        case kPEAK_3: {
             if (isMessageFlagSet(32) != 0) {
                 break;
             }
@@ -4886,7 +4887,7 @@ extern "C" void queueForeshadowMessage(int which)
                 break;
             }
             sMessageGroup* foreshadowGroup;
-            if (ch != 8) {
+            if (ch != kCHAR_PSYMON) {
                 sMessageGroup* tbl = messageCenter_groupTable;
                 foreshadowGroup = &tbl[0x20];
             } else {
@@ -4931,12 +4932,12 @@ extern "C" void setChallengeMessagePending(void* self, int kind, int alt)
     if (IsBusy001E1DD0()) return;
     int id = 0;
     switch (kind) {
-    case 6: id = isMessageFlagSet(34) == 0 ? 40 : 0; break;
-    case 7: id = isMessageFlagSet(36) == 0 ? 44 : 0; break;
-    case 8: id = isMessageFlagSet(38) == 0 ? 0x30 : 0; break;
-    case 9: id = isMessageFlagSet(35) == 0 ? 42 : 0; break;
-    case 10: id = isMessageFlagSet(37) == 0 ? 46 : 0; break;
-    case 11: id = isMessageFlagSet(39) == 0 ? 50 : 0; break;
+    case kGAMEEVENT_TIME_PEAK1: id = isMessageFlagSet(34) == 0 ? 40 : 0; break;
+    case kGAMEEVENT_TIME_PEAK2: id = isMessageFlagSet(36) == 0 ? 44 : 0; break;
+    case kGAMEEVENT_TIME_PEAK3: id = isMessageFlagSet(38) == 0 ? 0x30 : 0; break;
+    case kGAMEEVENT_POINTS_PEAK1: id = isMessageFlagSet(35) == 0 ? 42 : 0; break;
+    case kGAMEEVENT_POINTS_PEAK2: id = isMessageFlagSet(37) == 0 ? 46 : 0; break;
+    case kGAMEEVENT_POINTS_PEAK3: id = isMessageFlagSet(39) == 0 ? 50 : 0; break;
     }
     if (id != 0) {
         if (alt != 0) id++;
@@ -5036,7 +5037,7 @@ extern "C" void queuePointsChallengeMessage(int which, int flag)
     int busy = n != 0 && n < 10;
     if (busy == 0) {
         switch (which) {
-        case 0:
+        case kPEAK_1:
             if (isMessageFlagSet(35) == 0) {
                 sMessageGroup* tbl = messageCenter_groupTable;
                 if (flag) {
@@ -5047,7 +5048,7 @@ extern "C" void queuePointsChallengeMessage(int which, int flag)
                 }
             }
             break;
-        case 1:
+        case kPEAK_2:
             if (isMessageFlagSet(37) == 0) {
                 sMessageGroup* tbl = messageCenter_groupTable;
                 if (flag) {
@@ -5058,7 +5059,7 @@ extern "C" void queuePointsChallengeMessage(int which, int flag)
                 }
             }
             break;
-        case 2:
+        case kPEAK_3:
             if (isMessageFlagSet(39) == 0) {
                 sMessageGroup* tbl = messageCenter_groupTable;
                 if (flag) {
@@ -5098,7 +5099,7 @@ extern "C" void queueTimeChallengeMessage(int which, int flag)
     int busy = n != 0 && n < 10;
     if (busy == 0) {
         switch (which) {
-        case 0:
+        case kPEAK_1:
             if (isMessageFlagSet(34) == 0) {
                 sMessageGroup* tbl = messageCenter_groupTable;
                 if (flag) {
@@ -5109,7 +5110,7 @@ extern "C" void queueTimeChallengeMessage(int which, int flag)
                 }
             }
             break;
-        case 1:
+        case kPEAK_2:
             if (isMessageFlagSet(36) == 0) {
                 sMessageGroup* tbl = messageCenter_groupTable;
                 if (flag) {
@@ -5120,7 +5121,7 @@ extern "C" void queueTimeChallengeMessage(int which, int flag)
                 }
             }
             break;
-        case 2:
+        case kPEAK_3:
             if (isMessageFlagSet(38) == 0) {
                 sMessageGroup* tbl = messageCenter_groupTable;
                 if (flag) {
@@ -5154,15 +5155,15 @@ extern "C" void flagForeshadowGroups(int which)
     int busy = n != 0 && n < 10;
     if (busy == 0) {
         switch (which) {
-        case 0:
+        case kPEAK_1:
             setMessageFlag(0x1C, 1);
             setMessageFlag(29, 1);
             break;
-        case 1:
+        case kPEAK_2:
             setMessageFlag(0x1E, 1);
             setMessageFlag(0x1F, 1);
             break;
-        case 2:
+        case kPEAK_3:
             setMessageFlag(0x20, 1);
             setMessageFlag(33, 1);
             break;
@@ -5192,19 +5193,19 @@ extern "C" void queuePeakCompletedMessage(int which)
     int busy = n != 0 && n < 10;
     if (busy == 0) {
         switch (which) {
-        case 0:
+        case kPEAK_1:
             if (isMessageFlagSet(57) == 0) {
                 setMessageFlag(57, 1);
                 queueMessage(0xFC, 0);
             }
             break;
-        case 1:
+        case kPEAK_2:
             if (isMessageFlagSet(58) == 0) {
                 setMessageFlag(57, 1);
                 queueMessage(253, 0);
             }
             break;
-        case 2:
+        case kPEAK_3:
             if (isMessageFlagSet(59) == 0) {
                 setMessageFlag(59, 1);
                 queueMessage(0xFE, 0);
@@ -5283,10 +5284,10 @@ extern "C" void queueRivalResultMessage(int key, void* locationId, int raceResul
     int busy = n != 0 && n < 10;
     if (busy == 0) {
         switch (key) {
-        case 4:
+        case kGAMEEVENT_RIVALTIME:
             queueRivalTimeResultMessage(locationId, raceResult);
             break;
-        case 5:
+        case kGAMEEVENT_RIVALPOINTS:
             queueRivalPointsResultMessage(locationId, raceResult);
             break;
         }
@@ -5327,7 +5328,7 @@ extern "C" void queueRivalTimeResultMessage_impl(int which, int flag)
         void* iface = cBE_getInterface_Fv(cBE_getBE(), 1);
         int ch = cBENewPlayerInterface_getRiderCharID(iface, cBENewPlayerInterface_getHumanRider(iface, 0));
         switch (which) {
-        case 0xE:
+        case kLOCATION_ABC1:
             if (isMessageFlagSet(22) != 0) {
                 break;
             }
@@ -5335,20 +5336,20 @@ extern "C" void queueRivalTimeResultMessage_impl(int which, int flag)
             removeGroupMessages(22);
             if (flag == 0) {
                 setMessageFlag(22, 1);
-                if (ch != 3) {
+                if (ch != kCHAR_MAC) {
                     queueMessage(116, 0);
                 } else {
                     queueMessage(118, 0);
                 }
             } else {
-                if (ch != 3) {
+                if (ch != kCHAR_MAC) {
                     queueMessage(115, 0);
                 } else {
                     queueMessage(117, 0);
                 }
             }
             break;
-        case 0xF:
+        case kLOCATION_DBC2:
             if (isMessageFlagSet(23) != 0) {
                 break;
             }
@@ -5356,20 +5357,20 @@ extern "C" void queueRivalTimeResultMessage_impl(int which, int flag)
             removeGroupMessages(23);
             if (flag == 0) {
                 setMessageFlag(23, 1);
-                if (ch != 7) {
+                if (ch != kCHAR_NATE) {
                     queueMessage(0x78, 0);
                 } else {
                     queueMessage(122, 0);
                 }
             } else {
-                if (ch != 7) {
+                if (ch != kCHAR_NATE) {
                     queueMessage(119, 0);
                 } else {
                     queueMessage(121, 0);
                 }
             }
             break;
-        case 0x10:
+        case kLOCATION_EBC3:
             if (isMessageFlagSet(24) != 0) {
                 break;
             }
@@ -5377,13 +5378,13 @@ extern "C" void queueRivalTimeResultMessage_impl(int which, int flag)
             removeGroupMessages(0x18);
             if (flag == 0) {
                 setMessageFlag(0x18, 1);
-                if (ch != 8) {
+                if (ch != kCHAR_PSYMON) {
                     queueMessage(0x7C, 0);
                 } else {
                     queueMessage(0x7E, 0);
                 }
             } else {
-                if (ch != 8) {
+                if (ch != kCHAR_PSYMON) {
                     queueMessage(123, 0);
                 } else {
                     queueMessage(125, 0);
@@ -5428,7 +5429,7 @@ extern "C" void queueRivalPointsResultMessage_impl(int which, int flag)
         void* iface = cBE_getInterface_Fv(cBE_getBE(), 1);
         int ch = cBENewPlayerInterface_getRiderCharID(iface, cBENewPlayerInterface_getHumanRider(iface, 0));
         switch (which) {
-        case 0xE:
+        case kLOCATION_ABC1:
             if (isMessageFlagSet(25) != 0) {
                 break;
             }
@@ -5436,20 +5437,20 @@ extern "C" void queueRivalPointsResultMessage_impl(int which, int flag)
             removeGroupMessages(25);
             if (flag == 0) {
                 setMessageFlag(25, 1);
-                if (ch != 3) {
+                if (ch != kCHAR_MAC) {
                     queueMessage(0x80, 0);
                 } else {
                     queueMessage(130, 0);
                 }
             } else {
-                if (ch != 3) {
+                if (ch != kCHAR_MAC) {
                     queueMessage(0x7F, 0);
                 } else {
                     queueMessage(129, 0);
                 }
             }
             break;
-        case 0xF:
+        case kLOCATION_DBC2:
             if (isMessageFlagSet(26) != 0) {
                 break;
             }
@@ -5457,20 +5458,20 @@ extern "C" void queueRivalPointsResultMessage_impl(int which, int flag)
             removeGroupMessages(26);
             if (flag == 0) {
                 setMessageFlag(26, 1);
-                if (ch != 7) {
+                if (ch != kCHAR_NATE) {
                     queueMessage(132, 0);
                 } else {
                     queueMessage(134, 0);
                 }
             } else {
-                if (ch != 7) {
+                if (ch != kCHAR_NATE) {
                     queueMessage(131, 0);
                 } else {
                     queueMessage(133, 0);
                 }
             }
             break;
-        case 0x10:
+        case kLOCATION_EBC3:
             if (isMessageFlagSet(27) != 0) {
                 break;
             }
@@ -5478,13 +5479,13 @@ extern "C" void queueRivalPointsResultMessage_impl(int which, int flag)
             removeGroupMessages(27);
             if (flag == 0) {
                 setMessageFlag(27, 1);
-                if (ch != 8) {
+                if (ch != kCHAR_PSYMON) {
                     queueMessage(136, 0);
                 } else {
                     queueMessage(138, 0);
                 }
             } else {
-                if (ch != 8) {
+                if (ch != kCHAR_PSYMON) {
                     queueMessage(135, 0);
                 } else {
                     queueMessage(137, 0);
@@ -8754,12 +8755,13 @@ void cOVState_FINAL_STANDINGS::onGainFocus(cUIState*)
     cUIState_onGainFocus_v(this);
     void* player = cBE_getInterface_Fv(cBE_getBE(), 1);
     cBE_getInterface_Fv(cBE_getBE(), 0);
-    int mode = cBENewRaceInterface_newRace.cGamePath;
-    int track = cBENewRaceInterface_newRace.cGameMode;
+    int gamePath = cBENewRaceInterface_newRace.cGamePath;
+    int gameMode = cBENewRaceInterface_newRace.cGameMode;
     int first = 1;
-    if (mode == 2) {
+    if (gamePath == kGAMEPATH_MULTIPLAYER) {
         second = 1;
-        if ((track >= 1 && track <= 3) || track == 5 || track == 6) {
+        if ((gameMode >= kGAMEMODE_SLOPESTYLE && gameMode <= kGAMEMODE_HALFPIPE) ||
+            gameMode == kGAMEMODE_TIMECHALLENGE || gameMode == kGAMEMODE_PNTSCHALLENGE) {
             first = 0;
             second = 0;
         }

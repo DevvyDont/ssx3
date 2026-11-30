@@ -330,7 +330,7 @@ extern "C" void* cFECustom_getNextState(void** self, sFEStateGNS* st, int pData)
                 cUITemplate_MAP_mMapStyle = 0;
                 cUITemplate_MAP_mMapFEStart = 0;
                 char* eventSelect = (char*)cFEStateEventSelect_cFEStateEventSelect1(cMemMan_alloc(828, str_cFEStateEventSelect, 0, 0), *self, 0);
-                eventSelect[0x44] = 0;
+                eventSelect[68] = 0;
                 return eventSelect;
             }
             case 2:
@@ -624,7 +624,7 @@ cUIState* cFECustom::getPrevState(cUIState* desc, int stateData)
         cUITemplate_MAP_mMapStyle = 0;
         char* eventSelect = (char*)cFEStateEventSelect_cFEStateEventSelect1(
             cMemMan_alloc(828, str_cFEStateEventSelect, 0, 0), mpEngine, 0);
-        eventSelect[0x44] = 0;
+        eventSelect[68] = 0;
         return (cUIState*)eventSelect;
     }
     case 21:

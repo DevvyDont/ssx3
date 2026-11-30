@@ -1,6 +1,7 @@
 #include "common.h"
 #include "world/instancerecord.h"
 #include "animation/animsequencer.h"
+#include "animation/rideranimbase.h"
 #include "ai/rider.h"
 #include "animation/animmodel.h"
 #include "vtable.h"
@@ -338,18 +339,18 @@ void cPunchFX::update()
     int flag = 0;
     int layer0Anim = cRiderAnimBase_getCurrentAnimID(mRiderAnim, 0);
     int layer1Anim = cRiderAnimBase_getCurrentAnimID(mRiderAnim, 1);
-    if (cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 1) == 13) {
+    if (cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 1) == kANCAT_Punch) {
         if (tEventFlags_isSet1(&cRiderAnimBase_getCurrentAnimSequence(mRiderAnim, 1)->Events, 1) == 0) {
             flag = tEventFlags_isSet1(&cRiderAnimBase_getCurrentAnimSequence(mRiderAnim, 1)->Events, 0)
                    != 0;
         }
     }
-    if (layer0Anim == 326 || (layer1Anim == 323 && flag)) {
+    if (layer0Anim == kAID_PunchTSCycle || (layer1Anim == kAID_PunchTS && flag)) {
         if (IsRidingFakie)
             bone = LHandSkelIndex;
         else
             bone = RHandSkelIndex;
-    } else if (layer0Anim == 327 || (layer1Anim == 324 && flag)) {
+    } else if (layer0Anim == kAID_PunchHSCycle || (layer1Anim == kAID_PunchHS && flag)) {
         if (IsRidingFakie)
             bone = RHandSkelIndex;
         else

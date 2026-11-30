@@ -146,19 +146,19 @@ static inline float fabs_7C48(float x)
  *
  * @param planeA  the first plane (normal xyz, offset w)
  * @param planeB  the second plane
- * @return 1 when similar, else 0
+ * @return true when similar
  */
-extern "C" int tSemiSpace_isSimilar(char *planeA, char *planeB) {
+extern "C" bool tSemiSpace_isSimilar(char *planeA, char *planeB) {
     float distA = *(float*)(planeA + 0xC);
     if (distA == 0.0f) {
-        if (fabs_7C48(*(float*)(planeB + 0xC)) > 0.1f) return 0;
+        if (fabs_7C48(*(float*)(planeB + 0xC)) > 0.1f) return false;
     } else {
         float distRatio = *(float*)(planeB + 0xC) / distA;
-        if (distRatio > 1.001f) return 0;
-        if (distRatio < 0.999f) return 0;
+        if (distRatio > 1.001f) return false;
+        if (distRatio < 0.999f) return false;
     }
-    if (vu0Dot_7C48(mk_7C48(planeA), mk_7C48(planeB)) < 0.999f) return 0;
-    return 1;
+    if (vu0Dot_7C48(mk_7C48(planeA), mk_7C48(planeB)) < 0.999f) return false;
+    return true;
 }
 #endif
 

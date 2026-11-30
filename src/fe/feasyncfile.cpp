@@ -7647,22 +7647,22 @@ void cFEStateChallengePopup::onGainFocus(cUIState* pPrevState)
     cUIListBox_setCurrentEntryByIndex(mpLBRankedGame, cBENetworkInterface_networkOpt.bIsRankedGame ^ 1);
     cBE_getInterface_Fv(cBE_getBE(), 0);
     switch (cBENewRaceInterface_newRace.cGameEvent) {
-    case 3:
+    case kGAMEEVENT_BIGAIR:
         mpEventOptions = (int*)D_00441288;
         break;
-    case 1:
+    case kGAMEEVENT_SLOPESTYLE:
         mpEventOptions = (int*)D_00441278;
         break;
-    case 2:
+    case kGAMEEVENT_SUPERPIPE:
         mpEventOptions = (int*)D_00441298;
         break;
-    case 5:
+    case kGAMEEVENT_RIVALPOINTS:
         mpEventOptions = (int*)D_004412A8;
         break;
-    case 4:
+    case kGAMEEVENT_RIVALTIME:
         mpEventOptions = (int*)D_004412B8;
         break;
-    case 0:
+    case kGAMEEVENT_RACE:
     default:
         mpEventOptions = (int*)cFEStateChallengePopup_defaultEventOptions;
         break;
@@ -8519,13 +8519,13 @@ void cFEStateChallengePopup::fillRaceTexts(cBENewRaceInterface* iface, cUIScreen
         cUIText_setAsciiString(uiText, str_sp);
     } else {
         switch (cBENewRaceInterface_getLocationPeak1(iface)) {
-        case 0:
+        case kPEAK_1:
             cUIText_setAsciiString(uiText, str_1_c);
             break;
-        case 1:
+        case kPEAK_2:
             cUIText_setAsciiString(uiText, str_2);
             break;
-        case 2:
+        case kPEAK_3:
             cUIText_setAsciiString(uiText, str_3);
             break;
         }
@@ -13318,16 +13318,16 @@ void cFEStateAuthDNAS::onCreateScreen()
     cBE_getInterface_Fv(cBE_getBE(), 4);
     int mode = 0;
     switch (GetOptions().iLanguage) {
-    case 0:
+    case kOPTLANG_English:
         mode = 0;
         break;
-    case 1:
+    case kOPTLANG_French:
         mode = 1;
         break;
-    case 2:
+    case kOPTLANG_German:
         mode = 2;
         break;
-    case 3:
+    case kOPTLANG_Spanish:
         mode = 3;
         break;
     }
@@ -17666,9 +17666,9 @@ extern "C" int cFEStateCreateStep2_checkAge_impl(cFEStateCreateStep2* self, int 
  * cFEStateCreateStep2_onParentEmailPopupEvent). The local cPopupInfo is built and destroyed but never used.
  *
  * @param code  the age the server reported ('tooy' reply), or 17 to ask for the parental e-mail again
- * @return 0 after showing a popup, 1 for 18 and over
+ * @return false after showing a popup, true for 18 and over
  */
-int cFEStateCreateStep2::checkAge(int code)
+bool cFEStateCreateStep2::checkAge(int code)
 {
     cPopupInfo popupInfo;
     if (code < 13) {
@@ -17680,7 +17680,7 @@ int cFEStateCreateStep2::checkAge(int code)
         sub->setPopupOptionNames2(0, GetHashValue32(str_kT_BTNOK));
         popup->info.miMiscData = 2061;
         this->showPopup(popup);
-        return 0;
+        return false;
     } else if (code < 18) {
         cScreenPopup* popup = (cScreenPopup*)this->createPopup();
         popup->info.meType = -1;
@@ -17697,9 +17697,9 @@ int cFEStateCreateStep2::checkAge(int code)
         sub->setPopupOptionNames2(0, GetHashValue32(str_kT_BTNOK));
         popup->info.miMiscData = 2081;
         this->showPopup(popup);
-        return 0;
+        return false;
     }
-    return 1;
+    return true;
 }
 #endif
 
@@ -17722,9 +17722,9 @@ extern "C" int cFEStateCreateStep2_checkLegalAccepted_r(cFEStateCreateStep2* sel
  * When mpAccount->mLegalAccepted (the "LBLegalYesNo" choice) is 0 it shows "kT_POPUP211AcceptLegal" with one "kT_BTNOK"
  * option (miMiscData 0x80D). The local cPopupInfo is unused.
  *
- * @return 1 when accepted, 0 after showing the popup
+ * @return true when accepted, false after showing the popup
  */
-int cFEStateCreateStep2::checkLegalAccepted()
+bool cFEStateCreateStep2::checkLegalAccepted()
 {
     cPopupInfo popupInfo;
     if (mpAccount->mLegalAccepted == 0) {
@@ -17736,9 +17736,9 @@ int cFEStateCreateStep2::checkLegalAccepted()
         sub->setPopupOptionNames2(0, GetHashValue32(str_kT_BTNOK));
         popup->info.miMiscData = 2061;
         this->showPopup(popup);
-        return 0;
+        return false;
     }
-    return 1;
+    return true;
 }
 #endif
 

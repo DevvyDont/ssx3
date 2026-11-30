@@ -9377,7 +9377,7 @@ void cPS2DeferManager::writeVu1ProgramSetup(int type, int mode, unsigned int w3,
             sMtx_4CD0 biasedWorld = mtxRec->world;
             biasedWorld = D_004FFB80_4CD0 * biasedWorld;
             ((cQuad128*)pk.p)[0xC] = *(cQuad128*)&biasedWorld.m[0];
-            ((cQuad128*)pk.p)[0xD] = *(cQuad128*)&biasedWorld.m[4];
+            ((cQuad128*)pk.p)[13] = *(cQuad128*)&biasedWorld.m[4];
             ((cQuad128*)pk.p)[0xE] = *(cQuad128*)&biasedWorld.m[8];
             pk.p += 0x1E;
             if (w3 != 0) {
@@ -9406,9 +9406,9 @@ void cPS2DeferManager::writeVu1ProgramSetup(int type, int mode, unsigned int w3,
             pk.p[21] = 1042;
             sMtx_4CD0 biasedWorld = mtxRec->world;
             biasedWorld = D_004FFB80_4CD0 * biasedWorld;
-            ((cQuad128*)pk.p)[0xB] = *(cQuad128*)&biasedWorld.m[0];
+            ((cQuad128*)pk.p)[11] = *(cQuad128*)&biasedWorld.m[0];
             ((cQuad128*)pk.p)[0xC] = *(cQuad128*)&biasedWorld.m[4];
-            ((cQuad128*)pk.p)[0xD] = *(cQuad128*)&biasedWorld.m[8];
+            ((cQuad128*)pk.p)[13] = *(cQuad128*)&biasedWorld.m[8];
             pk.p += 0x1C;
             if (w3 != 0) {
                 pk.p[0] = DMA_CALL_4CD0(w3);

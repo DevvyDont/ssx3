@@ -21,6 +21,11 @@
 
 #include "layout.h"
 
+// TibExtMemAlloc's alignment argument (uAlign). [P] the preview's TibExtMemAlloc (sharedloginman.cpp; the function
+// retail's TibExtMemAlloc pairs with) asserts "(uAlign == TIBMEM_ALIGN4) || (uAlign == TIBMEM_ALIGN32)" against 4 and
+// 32; [U] retail's callers pass 4, and 32 selects the other heap flags.
+enum { TIBMEM_ALIGN4 = 4, TIBMEM_ALIGN32 = 32 };
+
 void operator_delete(int* p);
 
 struct cSharedLoginMan {

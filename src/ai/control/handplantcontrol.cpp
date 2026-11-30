@@ -1046,7 +1046,7 @@ extern "C" bool tEventFlags_isSet1(tEventFlags* self, int bit);
 extern "C" int tEventFlags_isSet1_i(void* self, int bit) __asm__("tEventFlags_isSet1");
 extern "C" float cBEStatInterface_getLandingAttrib(void* be, int idx, int stat);
 extern "C" void cRider_undoRailslideModeOrientation(void* rider);
-extern "C" int cRider_isChangeFakieGround(void* rider);
+extern "C" bool cRider_isChangeFakieGround(void* rider);
 extern "C" void cAirMotion_chooseFakieLandAnim(cAirMotion* self, float v);
 extern "C" void cAirMotion_chooseLandAnim(cAirMotion* self, float v);
 extern "C" bool cAirMotion_checkTerrainCollisions(cAirMotion* self, t4Vector* out);

@@ -1023,9 +1023,9 @@ extern "C" void cOVStateHUD1P_renderBoostPart(float fill, float sx, float sy, ch
     sc.y *= bar->scale;
     one.x = 1.0f;
     one.y = 1.0f;
-    cOVStateHUD1P_calcElemPos(self, &drawPos, &a, &size, &one, hudDef[0x20], hudDef[0x21], x);
+    cOVStateHUD1P_calcElemPos(self, &drawPos, &a, &size, &one, hudDef[0x20], hudDef[33], x);
     int* w = (int*)&GrMan->m_pCurrentDrawState->m_bitGroups[2];
-    *w = (*w & ~0x3E0) | ((hudDef[0x22] << 5) & 0x3E0);
+    *w = (*w & ~0x3E0) | ((hudDef[34] << 5) & 0x3E0);
     sHudVertex vtx[4];
     sHudVertex* verts = vtx;
     for (int i = 0; i < 4; i++) {
@@ -1295,10 +1295,10 @@ extern "C" void cOVStateHUD1P_renderWipeoutMeter(float fill, float alpha, cOVSta
         tHUDDef_getColour(ie, &colourOrSize);
         if (alt == 0) {
             pos = elemPos;
-            drawTextPictLine(&self->mTextRecoverHelp, &pos, &sc, &colourOrSize, elems[0x7DC], elems[0x7DD]);
+            drawTextPictLine(&self->mTextRecoverHelp, &pos, &sc, &colourOrSize, elems[2012], elems[2013]);
         } else {
             pos = elemPos;
-            drawTextPictLine(&self->mTextRecoverHelpAlt, &pos, &sc, &colourOrSize, elems[0x7DC], elems[0x7DD]);
+            drawTextPictLine(&self->mTextRecoverHelpAlt, &pos, &sc, &colourOrSize, elems[2012], elems[2013]);
         }
     }
     char* meterDef = elems + 0x798;
@@ -1311,9 +1311,9 @@ extern "C" void cOVStateHUD1P_renderWipeoutMeter(float fill, float alpha, cOVSta
     colourOrSize.y *= sc.y;
     scratchVec.x = 1.0f;
     scratchVec.y = 1.0f;
-    cOVStateHUD1P_calcElemPos(self, &drawPos, &elemPos, &colourOrSize, &scratchVec, elems[0x7B8], elems[0x7B9], idx);
+    cOVStateHUD1P_calcElemPos(self, &drawPos, &elemPos, &colourOrSize, &scratchVec, elems[1976], elems[1977], idx);
     int* w = (int*)&GrMan->m_pCurrentDrawState->m_bitGroups[2];
-    *w = (*w & ~0x3E0) | ((elems[0x7BA] << 5) & 0x3E0);
+    *w = (*w & ~0x3E0) | ((elems[1978] << 5) & 0x3E0);
     sHudVertex vtx[4];
     sHudVertex* verts = vtx;
     for (int i = 0; i < 4; i++) {
@@ -1397,7 +1397,7 @@ extern "C" void cOVStateHUD1P_renderWipeoutMeter(float fill, float alpha, cOVSta
         scratchVec.x += fillInset.x;
         scratchVec.y += fillInset.y;
         int* w2 = (int*)&GrMan->m_pCurrentDrawState->m_bitGroups[2];
-        *w2 = (*w2 & ~0x3E0) | (((elems[0x7BA] + 1) << 5) & 0x3E0);
+        *w2 = (*w2 & ~0x3E0) | (((elems[1978] + 1) << 5) & 0x3E0);
         t2Vector one;
         one.x = 1.0f;
         one.y = 1.0f;
@@ -1490,7 +1490,7 @@ void cOVStateHUD1P::renderRank(char* obj, int* rider, int x)
     float k = 1.0f;
     cRider* panelRider = SSXApp->Game->AI->Riders[rider[0]];
     tHUDDef_getColour(cOVStateHUD1P_rankHUDDefs + panelRider->RaceRanking * 36, &col);
-    float rankAnimFrame = ((float*)rider)[0x12];
+    float rankAnimFrame = ((float*)rider)[18];
     if (rankAnimFrame >= 0.0f) {
         if (panelRider->RaceRanking == 0) {
             k = cSinCosTable_gSinCosTable[(int)(rankAnimFrame * 12.566370964050293f * 81.4873275756836f) & 0x1FF] * 0.199636310338974f * (1.0f - rankAnimFrame * rankAnimFrame) + k;
@@ -1510,11 +1510,11 @@ void cOVStateHUD1P::renderRank(char* obj, int* rider, int x)
     size2.y *= sc.y;
     dim.x = size2.x + size1.x;
     dim.y = size2.y;
-    cOVStateHUD1P_calcElemPos(((char*)this), &drawPos, &elemPos, &dim, &scale, obj[0x380], obj[0x381], x);
+    cOVStateHUD1P_calcElemPos(((char*)this), &drawPos, &elemPos, &dim, &scale, obj[0x380], obj[897], x);
     drawPos.x += size2.x;
     drawPos.y += size1.y;
     int* w = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
-    *w = (*w & ~0x3E0) | ((obj[0x382] << 5) & 0x3E0);
+    *w = (*w & ~0x3E0) | ((obj[898] << 5) & 0x3E0);
     tHUDDef_getColour(cOVStateHUD1P_rankHUDDefs + 0xFC, &totalColour);
     tHUDDef_getSize(cOVStateHUD1P_rankHUDDefs + 0xFC, &size3, 0);
     size3.x *= sc.x;
@@ -1534,9 +1534,9 @@ void cOVStateHUD1P::renderRank(char* obj, int* rider, int x)
         dim.x *= k;
         dim.y *= k;
     }
-    cOVStateHUD1P_calcElemPos(((char*)this), &drawPos, &elemPos, &dim, &scale, obj[0x380], obj[0x381], x);
+    cOVStateHUD1P_calcElemPos(((char*)this), &drawPos, &elemPos, &dim, &scale, obj[0x380], obj[897], x);
     w = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
-    *w = (*w & ~0x3E0) | ((obj[0x382] << 5) & 0x3E0);
+    *w = (*w & ~0x3E0) | ((obj[898] << 5) & 0x3E0);
     int off4 = panelRider->RaceRanking << 2;
     cOVStateHUD1P_renderBitmap(((char*)this), *(int*)((char*)tex + off4), &drawPos, &size2, &scale, &col);
     signed char n = panelRider->RaceRanking < 4 ? panelRider->RaceRanking : 3;
@@ -1545,16 +1545,16 @@ void cOVStateHUD1P::renderRank(char* obj, int* rider, int x)
     int tx = *(int*)(((char*)this) + off5 + 0x45C);
     suffixPos.x += size2.x;
     cOVStateHUD1P_renderBitmap(((char*)this), tx, &suffixPos, &size1, &scale, &col);
-    if (((float*)rider)[0x13] >= 0.0f) {
+    if (((float*)rider)[19] >= 0.0f) {
         w = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
-        *w = (*w & ~0x3E0) | (((obj[0x382] - 1) << 5) & 0x3E0);
+        *w = (*w & ~0x3E0) | (((obj[898] - 1) << 5) & 0x3E0);
         pa = drawPos;
         sa = size2;
-        cOVStateHUD1P_renderGlow_E1B0(((char*)this), &col, &pa, &sa, ((float*)rider)[0x13], 1.8101750612258911f,
+        cOVStateHUD1P_renderGlow_E1B0(((char*)this), &col, &pa, &sa, ((float*)rider)[19], 1.8101750612258911f,
                 1.8101750612258911f, 0.5f, 1.0f);
         pa = suffixPos;
         sb = size1;
-        cOVStateHUD1P_renderGlow_E1B0(((char*)this), &col, &pa, &sb, ((float*)rider)[0x13], 1.8101750612258911f,
+        cOVStateHUD1P_renderGlow_E1B0(((char*)this), &col, &pa, &sb, ((float*)rider)[19], 1.8101750612258911f,
                 1.8101750612258911f, 0.5f, 1.0f);
     }
 }
@@ -1864,7 +1864,8 @@ static inline void draw_ED48(char* vvself, const Col_E7E0* colp, const V2_ED48* 
  * @param idx  which letter of UBERSUPER, 0-8
  * @param scale  the letter's x / y scale; overwritten in place with the font scale
  * @param sc2  x / y scale for the background
- * @param kind  0 the letter only, 1 also the background, 2 lit: element colours, background and glow
+ * @param kind  the letter's state (eUberCharState): Unlit the letter only, UberInProgress also the background,
+ *              UberLocked lit (element colours, background and glow)
  * @param layer  added to the elements' layer bytes
  */
 // PORT: elems is a pointer passed as int
@@ -1891,18 +1892,18 @@ extern "C" void cOVStateHUD1P_renderUberChar(cOVStateHUD1P* self, int elems, tHU
     col.b = 1.0f;
     col.a = 1.0f;
     Col_E7E0* cp = &col;
-    if (kind == 2) {
+    if (kind == cOVStateHUD1P::keUberCharState_UberLocked) {
         tHUDDef_getColour((char*)(defIndex * 0x24 + elems), cp);
     }
     str.c[0] = D_004A21C8[idx];
     char* letterDef = (char*)(defIndex * 0x24 + elems);
     tHUDDef_getPos(letterDef, &elemPos);
     tHUDDef_getSize(letterDef, &size, 0);
-    cOVStateHUD1P_calcElemPos(((char*)self), &drawPos, &elemPos, &size, scale, letterDef[0x20], letterDef[0x21], mode);
+    cOVStateHUD1P_calcElemPos(((char*)self), &drawPos, &elemPos, &size, scale, letterDef[0x20], letterDef[33], mode);
     scale[0] = scale[0] * 0.0555555559694767f * size.x;
     scale[1] = scale[1] * 0.0555555559694767f * size.y;
     int* w = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
-    *w = (*w & ~0x3E0) | (((letterDef[0x22] + layer) << 5) & 0x3E0);
+    *w = (*w & ~0x3E0) | (((letterDef[34] + layer) << 5) & 0x3E0);
     *(Col_E7E0*)&self->mpHUDFont->Color[0] = col;
     cFont* hudFont = self->mpHUDFont;
     hudFont->Scale.x = hudFont->BaseScale.x * scale[0];
@@ -1911,22 +1912,22 @@ extern "C" void cOVStateHUD1P_renderUberChar(cOVStateHUD1P* self, int elems, tHU
     cFont* hudFont2 = self->mpHUDFont;
     hudFont2->Scale.x = hudFont2->BaseScale.x * one.x;
     hudFont2->Scale.y = hudFont2->BaseScale.y * one.y;
-    if (kind != 0) {
+    if (kind != cOVStateHUD1P::keUberCharState_Unlit) {
         char* bkgdDef = (char*)(elems + (defIndex + 1) * 0x24);
         tHUDDef_getPos(bkgdDef, &elemPos);
         tHUDDef_getSize(bkgdDef, &size, 0);
         size.x *= sc2->x;
         size.y *= sc2->y;
-        cOVStateHUD1P_calcElemPos(((char*)self), &drawPos, &elemPos, &size, &one, letterDef[0x20], letterDef[0x21], mode);
+        cOVStateHUD1P_calcElemPos(((char*)self), &drawPos, &elemPos, &size, &one, letterDef[0x20], letterDef[33], mode);
         tHUDDef_getColour(bkgdDef, cp);
         *(Col_E7E0*)&self->mpHUDFont->Color[0] = col;
         w = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
-        *w = (*w & ~0x3E0) | (((bkgdDef[0x22] + layer) << 5) & 0x3E0);
+        *w = (*w & ~0x3E0) | (((bkgdDef[34] + layer) << 5) & 0x3E0);
         cOVStateHUD1P_renderBitmap(((char*)self), (int)self->mpGenTexElem[0], &drawPos, &size, &one, cp);
-        if (kind == 2 && rider->uberGlowFrame >= 0.0f) {
+        if (kind == cOVStateHUD1P::keUberCharState_UberLocked && rider->uberGlowFrame >= 0.0f) {
             int under = layer - 1;
             w = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
-            *w = (*w & ~0x3E0) | (((bkgdDef[0x22] + under) << 5) & 0x3E0);
+            *w = (*w & ~0x3E0) | (((bkgdDef[34] + under) << 5) & 0x3E0);
             draw_ED48(((char*)self), (Col_E7E0*)(&rider->uberGlowColour), &drawPos, &size, rider->uberGlowFrame, 3.4000000953674316f, 3.4000000953674316f, 0.2603548765182495f, 0.49998536705970764f);
         }
     }
@@ -1986,14 +1987,14 @@ void cOVStateHUD1P::renderTrickLevel(char* obj, int n, int x, t2Vector* pos, t2V
         if (pos == 0) {
             dim.x = size.x * n + (n - 1) * 2.0f;
             dim.y = size.y;
-            cOVStateHUD1P_calcElemPos(((char*)this), &starPos, &elemPos, &dim, &sc, obj[0x260], obj[0x261], x);
+            cOVStateHUD1P_calcElemPos(((char*)this), &starPos, &elemPos, &dim, &sc, obj[608], obj[609], x);
         } else {
             starPos = *pos;
             starPos.x -= (size.x * n + (n - 1) * 2.0f) * sc.x * 0.5f;
             starPos.y -= size.y * sc.y * 0.5f;
         }
         int* w = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
-        *w = (*w & ~0x3E0) | ((obj[0x262] << 5) & 0x3E0);
+        *w = (*w & ~0x3E0) | ((obj[610] << 5) & 0x3E0);
         step = (size.x + 2.0f) * sc.x;
         col = cols[n - 1];
         col.A *= alpha;
@@ -2076,10 +2077,10 @@ void cOVStateHUD1P::renderFinishMessage(int elems, int* rider, int x, int flag)
     tHUDDef_getScale(msgDef, &sc);
     size.x *= sc.x;
     size.y *= sc.y;
-    cOVStateHUD1P_calcElemPos(((char*)this), &drawPos, &elemPos, &size, &scale, msgDef[0x20], msgDef[0x21], x);
+    cOVStateHUD1P_calcElemPos(((char*)this), &drawPos, &elemPos, &size, &scale, msgDef[0x20], msgDef[33], x);
     tHUDDef_getColour(msgDef, &spriteColour);
     int* w = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
-    *w = (*w & ~0x3E0) | ((msgDef[0x22] << 5) & 0x3E0);
+    *w = (*w & ~0x3E0) | ((msgDef[34] << 5) & 0x3E0);
     cOVStateHUD1P_renderBitmap(((char*)this), sz, &drawPos, &size, &scale, &spriteColour);
     if (flag == 0) {
         cBE_getInterface_Fv(cBE_getBE(), 0);
@@ -2189,9 +2190,9 @@ void cOVStateHUD1P::renderCollectibles(char* obj, cRider* rider, int x, float an
         size.y *= pulseScale;
         sc.x *= pulseScale;
         sc.y *= pulseScale;
-        cOVStateHUD1P_calcElemPos(((char*)this), &drawPos, &elemPos, &size, &scale, obj[0x824], obj[0x825], x);
+        cOVStateHUD1P_calcElemPos(((char*)this), &drawPos, &elemPos, &size, &scale, obj[2084], obj[2085], x);
         int* w = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
-        *w = (*w & ~0x3E0) | ((obj[0x826] << 5) & 0x3E0);
+        *w = (*w & ~0x3E0) | ((obj[2086] << 5) & 0x3E0);
         col.x = 1.0f;
         col.y = 1.0f;
         col.z = 1.0f;
@@ -2553,9 +2554,9 @@ void cOVStateHUD1P::renderNISSkipMessage(char* obj, float progress)
     spriteScale.y = 2.0f;
     mSkipMessage.pFont->ShadowOffset = spriteScale;
     int* w = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
-    *w = (*w & ~0x3E0) | ((obj[0xAF6] << 5) & 0x3E0);
+    *w = (*w & ~0x3E0) | ((obj[2806] << 5) & 0x3E0);
     drawPos = pos;
-    drawTextPictLine(&mSkipMessage, &drawPos, &scale, &colour, obj[0xAF4], obj[0xAF5]);
+    drawTextPictLine(&mSkipMessage, &drawPos, &scale, &colour, obj[2804], obj[2805]);
 }
 #endif
 

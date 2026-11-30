@@ -38,13 +38,13 @@ void LobbyMd5_final(sMd5 *ctx, unsigned char *out, int n) {
             i = 0;
         }
     } while (i != 0x38);
-    ctx->buf[0x3D] = 0;
+    ctx->buf[61] = 0;
     ctx->buf[0x38] = (unsigned char)ctx->count << 3;
     ctx->buf[0x3E] = 0;
     ctx->buf[0x3F] = 0;
-    ctx->buf[0x39] = ctx->count >> 5;
-    ctx->buf[0x3A] = ctx->count >> 13;
-    ctx->buf[0x3B] = ctx->count >> 21;
+    ctx->buf[57] = ctx->count >> 5;
+    ctx->buf[58] = ctx->count >> 13;
+    ctx->buf[59] = ctx->count >> 21;
     ctx->buf[0x3C] = ctx->count >> 29;
     f2220(ctx);
     for (i = 0; i < 16; i++) {
@@ -1619,10 +1619,10 @@ int NetLib_startQueue(void) {
     queue->bEnd = (struct sSifRes *)(((int)&queue->buf[0xC00] & 0xFFFFFFF) | 0x20000000);
     queue->payload = (char *)(((int)&queue->buf[0xC00] & 0xFFFFFFF) | 0x20000000);
     queue->payloadEnd = (char *)(((int)&queue->buf[0x4C00] & 0xFFFFFFF) | 0x20000000);
-    queue->dmaIds = (int *)&queue->buf[0x4C00];
-    queue->dmaIdsEnd = (int *)&queue->buf[0x4C40];
-    queue->c = (struct sSifCb *)&queue->buf[0x4C40];
-    queue->area4D40 = &queue->buf[0x4D40];
+    queue->dmaIds = (int *)&queue->buf[19456];
+    queue->dmaIdsEnd = (int *)&queue->buf[19520];
+    queue->c = (struct sSifCb *)&queue->buf[19520];
+    queue->area4D40 = &queue->buf[19776];
     size = 0x40;
     size += (queue->end - queue->beg) * sizeof(struct sSifEnt);
     size += (queue->aEnd - queue->a) * sizeof(struct sSifReq);

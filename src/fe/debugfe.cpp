@@ -657,9 +657,9 @@ void cDebugLobbyScreen::handleLobbyEvent(online_Event* ev)
             cMenuSys_popMenu(list);
         }
         if (SSXApp->AutoLobby != 0) {
-            self->mState = 0;
+            self->mState = initialize_network;
         } else {
-            self->mState = 19;
+            self->mState = disconnected_error;
             cMenuSys_pushMenu(((int*)&self->mMenuSys), ((char*)&self->mContinueMenu));
         }
         break;
@@ -672,26 +672,26 @@ void cDebugLobbyScreen::handleLobbyEvent(online_Event* ev)
             cBXString_operatorE1(&LobbyMan_mLobbyMan->mUserName, SSXApp->UserName.Str);
             cBXString_operatorE1(&LobbyMan_mLobbyMan->mPassword, SSXApp->Password.Str);
             LobbyMan_authenticate(LobbyMan_mLobbyMan);
-            self->mState = 5;
+            self->mState = wait_login_account;
         } else {
-            self->mState = 3;
+            self->mState = login_method;
             cMenuSys_pushMenu(((int*)&self->mMenuSys), ((char*)&self->mLoginMenu));
         }
         break;
     case 203:
-        self->mState = 5;
+        self->mState = wait_login_account;
         cBXString_operatorE1(&LobbyMan_mLobbyMan->mUserName, self->mUserName.Str);
         cBXString_operatorE1(&LobbyMan_mLobbyMan->mPassword, self->mPassword.Str);
         LobbyMan_authenticate(LobbyMan_mLobbyMan);
         break;
     case 212:
         if (SSXApp->AutoLobby != 0) {
-            self->mState = 7;
+            self->mState = wait_select_persona;
             LobbyMan_selectPersonaAt(LobbyMan_mLobbyMan, 0);
         } else {
             PersonaMenu_setpersonas(((char*)&self->mPersonaMenu), LobbyMan_mLobbyMan);
             cMenuSys_pushMenu(((int*)&self->mMenuSys), ((char*)&self->mPersonaMenu));
-            self->mState = 6;
+            self->mState = select_persona;
         }
         break;
     case 218:
@@ -700,27 +700,27 @@ void cDebugLobbyScreen::handleLobbyEvent(online_Event* ev)
             for (i = 0; i < LobbyMan_getnumrooms(LobbyMan_mLobbyMan); i++) {
                 if (strcmp(LobbyMan_getRoomNameAt(LobbyMan_mLobbyMan, i), str_A_West) == 0) {
                     LobbyMan_joinRoomAt(LobbyMan_mLobbyMan, i, 0);
-                    self->mState = 11;
+                    self->mState = wait_room_select;
                 }
             }
         } else {
             cMenuSys_pushMenu(((int*)&self->mMenuSys), ((char*)&self->mRoomMenu));
-            self->mState = 10;
+            self->mState = select_room;
         }
         break;
     case 214:
     case 216:
         PersonaMenu_setpersonas(((char*)&self->mPersonaMenu), LobbyMan_mLobbyMan);
         cMenuSys_pushMenu(((int*)&self->mMenuSys), ((char*)&self->mPersonaMenu));
-        self->mState = 6;
+        self->mState = select_persona;
         break;
     case 220:
         if (LobbyMan_isInRoom(LobbyMan_mLobbyMan) != 0) {
             cMenuSys_pushMenu(((int*)&self->mMenuSys), ((char*)&self->mOccupantsMenu));
-            self->mState = 0xC;
+            self->mState = present_room;
         } else {
             cMenuSys_pushMenu(((int*)&self->mMenuSys), ((char*)&self->mRoomMenu));
-            self->mState = 10;
+            self->mState = select_room;
         }
         break;
     case 237:
@@ -739,12 +739,12 @@ void cDebugLobbyScreen::handleLobbyEvent(online_Event* ev)
         self->mState = 0x10;
         break;
     case 236:
-        if (self->mState == 0xC) {
+        if (self->mState == present_room) {
             int* list = ((int*)&self->mMenuSys);
             while (*list != 0) {
                 cMenuSys_popMenu(list);
             }
-            self->mState = 0xF;
+            self->mState = challenge_response;
             cBXString_operatorE(&(*(int*)&self->mChallenger), (char*)ev + 8);
             (*(int*)&self->mChallengedMenu.mChallengerItem.Caption) = ((int)self->mChallenger.Str);
             cMenuSys_pushMenu(((int*)&self->mMenuSys), ((char*)&self->mChallengedMenu));
@@ -788,13 +788,13 @@ void cDebugLobbyScreen::showLobbyError(int errorCode)
 {
     mErrorCode = errorCode;
     switch (mState) {
-    case 2:
-        SetMode0017DA30(this, 18);
+    case wait_lobby_connect:
+        SetMode0017DA30(this, connection_error);
         break;
-    case 4:
+    case wait_create_account:
         SetMode0017DA30(this, 20);
         break;
-    case 5:
+    case wait_login_account:
         if (SSXApp->AutoLobby != 0) {
             cBXString_operatorE1(&LobbyMan_mLobbyMan->mUserName, SSXApp->UserName.Str);
             cBXString_operatorE1(&LobbyMan_mLobbyMan->mPassword, SSXApp->Password.Str);
@@ -803,19 +803,19 @@ void cDebugLobbyScreen::showLobbyError(int errorCode)
             SetMode0017DA30(this, 21);
         }
         break;
-    case 7:
+    case wait_select_persona:
         SetMode0017DA30(this, 22);
         break;
-    case 8:
+    case wait_create_persona:
         SetMode0017DA30(this, 22);
         break;
-    case 9:
+    case wait_delete_persona:
         SetMode0017DA30(this, 22);
         break;
-    case 11:
+    case wait_room_select:
         SetMode0017DA30(this, 23);
         break;
-    case 13:
+    case wait_challenge_response:
         SetMode0017DA30(this, 0x18);
         break;
     }
@@ -875,84 +875,85 @@ void cDebugLobbyScreen::runStateMachine()
     do {
         state = ((unsigned int)self->mState);
         switch (state) {
-        case 0: {
+        case initialize_network: {
             cCommSystem* comm = cCommSystem_mCommSystem;
-            bool busy = comm->mNetConnState != 1;
+            bool busy = comm->mNetConnState != kNetConn_Idle;
             if (!busy) {
                 cCommSystem_netConnConnect((char*)comm, 0);
             }
-            self->mState = 1;
+            self->mState = wait_network;
             break;
         }
-        case 1:
-            if (cCommSystem_mCommSystem->mNetConnState != 3 && cCommSystem_mCommSystem->mNetConnState != 4) {
+        case wait_network:
+            if (cCommSystem_mCommSystem->mNetConnState != kNetConn_Starting &&
+                cCommSystem_mCommSystem->mNetConnState != kNetConn_WaitingForAddress) {
                 LobbyMan_connect(LobbyMan_mLobbyMan, 0);
-                self->mState = 2;
+                self->mState = wait_lobby_connect;
             }
             break;
-        case 13:
+        case wait_challenge_response:
             if (cMenuSys_isActive(((int*)&self->mMenuSys)) == 0) {
                 cMenuSys_pushMenu(((int*)&self->mMenuSys), ((char*)&self->mAbortMenu));
             }
             break;
         case 17:
             if (cMenuSys_isActive(((int*)&self->mMenuSys)) == 0) {
-                self->mState = 0xC;
+                self->mState = present_room;
                 cMenuSys_pushMenu(((int*)&self->mMenuSys), ((char*)&self->mOccupantsMenu));
             }
             break;
         case 24:
             if (cMenuSys_isActive(((int*)&self->mMenuSys)) == 0) {
                 cMenuSys_pushMenu(((int*)&self->mMenuSys), ((char*)&self->mOccupantsMenu));
-                self->mState = 0xC;
+                self->mState = present_room;
             }
             break;
         case 21:
             if (cMenuSys_isActive(((int*)&self->mMenuSys)) == 0) {
-                self->mState = 3;
+                self->mState = login_method;
                 cMenuSys_pushMenu(((int*)&self->mMenuSys), ((char*)&self->mLoginMenu));
             }
             break;
         case 20:
             if (cMenuSys_isActive(((int*)&self->mMenuSys)) == 0) {
-                self->mState = 3;
+                self->mState = login_method;
                 cMenuSys_pushMenu(((int*)&self->mMenuSys), ((char*)&self->mLoginMenu));
             }
             break;
-        case 18:
-        case 19:
+        case connection_error:
+        case disconnected_error:
             if (cMenuSys_isActive(((int*)&self->mMenuSys)) == 0) {
-                self->mState = 0;
+                self->mState = initialize_network;
             }
             break;
         case 22:
             if (cMenuSys_isActive(((int*)&self->mMenuSys)) == 0) {
                 PersonaMenu_setpersonas(((char*)&self->mPersonaMenu), LobbyMan_mLobbyMan);
                 cMenuSys_pushMenu(((int*)&self->mMenuSys), ((char*)&self->mPersonaMenu));
-                self->mState = 6;
+                self->mState = select_persona;
             }
             break;
         case 23:
             if (cMenuSys_isActive(((int*)&self->mMenuSys)) == 0) {
                 cMenuSys_pushMenu(((int*)&self->mMenuSys), ((char*)&self->mRoomMenu));
-                self->mState = 10;
+                self->mState = select_room;
             }
             break;
-        case 15: {
+        case challenge_response: {
             int* menu = ((int*)&self->mMenuSys);
             if (*menu == 0) {
                 cMenuSys_pushMenu(menu, ((char*)&self->mChallengedMenu));
             }
             break;
         }
-        case 6: {
+        case select_persona: {
             int* menu = ((int*)&self->mMenuSys);
             if (*menu == 0) {
                 cMenuSys_pushMenu(menu, ((char*)&self->mPersonaMenu));
             }
             break;
         }
-        case 10: {
+        case select_room: {
             int* menu = ((int*)&self->mMenuSys);
             char* items = ((char*)&self->mRoomMenu);
             if (*menu == 0) {
@@ -961,25 +962,25 @@ void cDebugLobbyScreen::runStateMachine()
             LobbyMenu_updaterooms(items, LobbyMan_mLobbyMan);
             break;
         }
-        case 12:
+        case present_room:
             if (self->mMenuSys.MenuDepth == 0) {
                 LobbyMan_joinRoomAt(LobbyMan_mLobbyMan, -1, 0);
-                self->mState = 11;
+                self->mState = wait_room_select;
             } else {
                 RoomMenu_updateusers(((char*)&self->mOccupantsMenu), LobbyMan_mLobbyMan);
             }
             break;
-        case 3: {
+        case login_method: {
             int* menu = ((int*)&self->mMenuSys);
             if (*menu == 0) {
                 cMenuSys_pushMenu(menu, ((char*)&self->mLoginMenu));
             }
             break;
         }
-        case 14: {
+        case compose_chat: {
             int* menu = ((int*)&self->mMenuSys);
             if (*menu == 0) {
-                self->mState = 0xC;
+                self->mState = present_room;
                 cMenuSys_pushMenu(menu, ((char*)&self->mOccupantsMenu));
             }
             break;
@@ -1503,48 +1504,48 @@ void cDebugLobbyScreen::draw()
 {
     cFont* font = SSXApp->DebugFE->Font;
     switch (mState) {
-    case 0:
-    case 1:
+    case initialize_network:
+    case wait_network:
         scale17E5C8(font, 1.5f);
         font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
         cFont_centertext(font, 320.0f, 200.0f, str_Connecting_to_network);
         break;
-    case 2:
+    case wait_lobby_connect:
         scale17E5C8(font, 1.5f);
         font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
         cFont_centertext(font, 320.0f, 200.0f, str_Connecting_to_lobby);
         break;
-    case 4:
+    case wait_create_account:
         scale17E5C8(font, 1.5f);
         font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
         cFont_centertext(font, 320.0f, 200.0f, str_Creating_account);
         break;
-    case 5:
+    case wait_login_account:
         scale17E5C8(font, 1.5f);
         font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
         cFont_centertext(font, 320.0f, 200.0f, str_Authenticating_account);
         break;
-    case 8:
+    case wait_create_persona:
         scale17E5C8(font, 1.5f);
         font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
         cFont_centertext(font, 320.0f, 200.0f, str_Creating_Persona);
         break;
-    case 9:
+    case wait_delete_persona:
         scale17E5C8(font, 1.5f);
         font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
         cFont_centertext(font, 320.0f, 200.0f, str_Deleting_Persona);
         break;
-    case 7:
+    case wait_select_persona:
         scale17E5C8(font, 1.5f);
         font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
         cFont_centertext(font, 320.0f, 200.0f, str_Selecting_Persona);
         break;
-    case 11:
+    case wait_room_select:
         scale17E5C8(font, 1.5f);
         font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
         cFont_centertext(font, 320.0f, 200.0f, str_Selecting_Room);
         break;
-    case 13:
+    case wait_challenge_response:
         scale17E5C8(font, 1.5f);
         font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
         cFont_centertext(font, 320.0f, 100.0f, str_Waiting_for_reponse);
@@ -1554,7 +1555,7 @@ void cDebugLobbyScreen::draw()
         font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
         cFont_centertext(font, 320.0f, 100.0f, str_Challenge_Declined);
         break;
-    case 18: {
+    case connection_error: {
         scale17E5C8(font, 1.5f);
         font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
         cFont_centertext(font, 320.0f, 100.0f, str_Error_Connecting);
@@ -1563,7 +1564,7 @@ void cDebugLobbyScreen::draw()
         cFont_centertext(font, 320.0f, 150.0f, LobbyMan_mLobbyMan->getErrorText(mErrorCode).Str);
         break;
     }
-    case 19: {
+    case disconnected_error: {
         scale17E5C8(font, 1.5f);
         font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
         cFont_centertext(font, 320.0f, 100.0f, str_Disconnected_from_server);

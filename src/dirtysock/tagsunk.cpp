@@ -1521,7 +1521,7 @@ void LobbyMan::createAccount(tLobbyAccount* msg)
     cDirtysock_tag_TagFieldSetNumber(buf, 0x200, str_MINAGE, 13);
     cDirtysock_tag_TagFieldSetString(buf, 0x200, str_LANG, lobbyman_getLanguageCode());
     // PORT: function pointer passed through LobbyMan_sendRequest's int parameter.
-    sendRequest(4, 'acct', buf, (int)LobbyMan_LobbyFunctor_onaccountcreated_invoke, 20.0f);
+    sendRequest(creating_account, 'acct', buf, (int)LobbyMan_LobbyFunctor_onaccountcreated_invoke, 20.0f);
     online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
     online_Event* mp = event;
     EventList_insert(mEventList.mpHead, mp);
@@ -1662,7 +1662,7 @@ void LobbyMan::editAccount(tLobbyAccount* msg)
         cDirtysock_tag_TagFieldSetString(buf, 0x200, str_MAIL, msg->mMail.Str);
     }
     // PORT: function pointer passed through LobbyMan_sendRequest's int parameter.
-    sendRequest(5, 'edit', buf, (int)LobbyMan_LobbyFunctor_onaccountedited_invoke, 20.0f);
+    sendRequest(editing_account, 'edit', buf, (int)LobbyMan_LobbyFunctor_onaccountedited_invoke, 20.0f);
     int type = 205;
     online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
     online_Event* mp = event;
@@ -1726,7 +1726,8 @@ void LobbyMan::requestLostAccount(const char* value)
     cDirtysock_tag_TagFieldSetString(buf, 0x200, str_MAIL, value);
     int type = 209;
     // PORT: function pointer passed through LobbyMan_sendRequest's int parameter.
-    sendRequest(6, 'lost', buf, (int)LobbyMan_LobbyFunctor_onlostaccountrequestsent_invoke, 20.0f);
+    sendRequest(requesting_lost_account, 'lost', buf, (int)LobbyMan_LobbyFunctor_onlostaccountrequestsent_invoke,
+                20.0f);
     online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
     online_Event* mp = event;
     EventList_insert(mEventList.mpHead, mp);
@@ -1789,7 +1790,8 @@ void LobbyMan::requestLostPassword(const char* value)
     cDirtysock_tag_TagFieldSetString(buf, 0x200, str_NAME, value);
     int type = 208;
     // PORT: function pointer passed through LobbyMan_sendRequest's int parameter.
-    sendRequest(7, 'lost', buf, (int)LobbyMan_LobbyFunctor_onlostpasswordrequestsent_invoke, 20.0f);
+    sendRequest(requesting_lost_password, 'lost', buf, (int)LobbyMan_LobbyFunctor_onlostpasswordrequestsent_invoke,
+                20.0f);
     online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
     online_Event* mp = event;
     EventList_insert(mEventList.mpHead, mp);
@@ -1934,7 +1936,7 @@ void LobbyMan::authenticate()
     int type = 211;
     cDirtysock_tag_TagFieldSetNumber(buf, 0x200, str_HWMASK, caps);
     // PORT: function pointer passed through LobbyMan_sendRequest's int parameter.
-    sendRequest(8, 'auth', buf, (int)LobbyMan_LobbyFunctor_onauthentication_invoke, 20.0f);
+    sendRequest(authenticating, 'auth', buf, (int)LobbyMan_LobbyFunctor_onauthentication_invoke, 20.0f);
     online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
     tLobbyEventList* list = &mEventList;
     online_Event* mp = event;
@@ -1948,13 +1950,14 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_cancelAuthentication);
 extern "C" void LobbyApi_cancelCallbacks(void* p, int a);
 
 /**
- * Cancels a pending login: when mState is 8 (authenticating), passes mRequestId to LobbyApi_cancelCallbacks() on mpLobbyApi.
+ * Cancels a pending login: when mState is authenticating, passes mRequestId to LobbyApi_cancelCallbacks() on
+ * mpLobbyApi.
  *
  * mState itself is left unchanged.
  */
 void LobbyMan::cancelAuthentication()
 {
-    if (mState == 8) {
+    if (mState == authenticating) {
         LobbyApi_cancelCallbacks(mpLobbyApi, mRequestId);
     }
 }
@@ -2161,7 +2164,7 @@ void LobbyMan::selectPersona(const char* name)
     if (mHaveCPAT != 0)
         cDirtysock_tag_TagFieldSetString(buf, 0x200, str_CDEV, mCPAT);
     // PORT: function pointer passed through LobbyMan_sendRequest's int parameter.
-    sendRequest(9, 'pers', buf, (int)LobbyMan_LobbyFunctor_onpersonaselected_invoke, 20.0f);
+    sendRequest(selecting_persona, 'pers', buf, (int)LobbyMan_LobbyFunctor_onpersonaselected_invoke, 20.0f);
     int type = 217;
     online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
     online_Event* mp = event;
@@ -2315,7 +2318,7 @@ void LobbyMan::createPersona(const char* name)
         cDirtysock_tag_TagFieldSetString(buf, 0x200, str_PERS, name);
         int type = 213;
         // PORT: function pointer passed through LobbyMan_sendRequest's int parameter.
-        sendRequest(10, 'cper', buf, (int)LobbyMan_LobbyFunctor_onpersonacreated_invoke, 20.0f);
+        sendRequest(creating_persona, 'cper', buf, (int)LobbyMan_LobbyFunctor_onpersonacreated_invoke, 20.0f);
         LobbyMan* lobbyMan = this;
         cBXString_operatorE1(&lobbyMan->mPersonas[lobbyMan->mNumPersonas], name);
         online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
@@ -2393,7 +2396,7 @@ void LobbyMan::deletePersona(int idx)
         cDirtysock_tag_TagFieldSetString(buf, 0x200, str_PERS, (mPersonas + idx)->Str);
         int type = 215;
         // PORT: function pointer passed through LobbyMan_sendRequest's int parameter.
-        sendRequest(11, 'dper', buf, (int)LobbyMan_LobbyFunctor_onpersonadeleted_invoke, 20.0f);
+        sendRequest(deleting_persona, 'dper', buf, (int)LobbyMan_LobbyFunctor_onpersonadeleted_invoke, 20.0f);
         mDeletePersonaIdx = idx;
         online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
         online_Event* mp = event;
@@ -2565,7 +2568,7 @@ void LobbyMan::joinRoom(const char* name, const char* password)
             cDirtysock_tag_TagFieldSetString(buf, 0x100, str_PASS, password);
         }
         // PORT: function pointer passed through LobbyMan_sendRequest's int parameter.
-        sendRequest(0xC, 'move', buf, (int)LobbyMan_LobbyFunctor_onroomselected_invoke, 20.0f);
+        sendRequest(selecting_room, 'move', buf, (int)LobbyMan_LobbyFunctor_onroomselected_invoke, 20.0f);
     }
 }
 #endif
@@ -2670,7 +2673,7 @@ void LobbyMan::createRoom(int namePrefix, int nameSuffix, const char* password)
             cDirtysock_tag_TagFieldSetString(buf, 0x100, str_PASS, password);
         }
         // PORT: function pointer passed through LobbyMan_sendRequest's int parameter.
-        sendRequest(17, 'room', buf, (int)LobbyMan_LobbyFunctor_onRoomCreated_invoke, 20.0f);
+        sendRequest(creating_room, 'room', buf, (int)LobbyMan_LobbyFunctor_onRoomCreated_invoke, 20.0f);
     }
 }
 #endif
@@ -2839,7 +2842,7 @@ void LobbyMan::reportAbuse(const char* name)
         const char* key = str_LANG;
         cDirtysock_tag_TagFieldSetString(buf, 0x100, key, lobbyman_getLanguageCode());
         // PORT: function pointer passed through LobbyMan_sendRequest's int parameter.
-        sendRequest(0x10, 'rept', buf, (int)LobbyMan_LobbyFunctor_onAbuseReportReceived_invoke, 20.0f);
+        sendRequest(reporting_abuse, 'rept', buf, (int)LobbyMan_LobbyFunctor_onAbuseReportReceived_invoke, 20.0f);
     }
 }
 #endif
@@ -2904,7 +2907,7 @@ void LobbyMan::requestNews(int value)
         buf[0] = 0;
         cDirtysock_tag_TagFieldSetNumber(buf, 0x100, str_NAME, value);
         // PORT: function pointer passed through LobbyMan_sendRequest's int parameter.
-        sendRequest(0xE, 'news', buf, (int)LobbyMan_LobbyFunctor_onNewsRetrieved_invoke, 20.0f);
+        sendRequest(retrieving_news, 'news', buf, (int)LobbyMan_LobbyFunctor_onNewsRetrieved_invoke, 20.0f);
     }
 }
 #endif
@@ -5778,9 +5781,9 @@ INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_isBuddy__FPv);
  * BuddyMan_getBuddyEntry(), which returns the entry when bit 0x4 of its flags word (+0xA8) is set. BuddyMan_isBuddyByName is the by-name
  * wrapper.
  *
- * @return 1 when BuddyMan_getBuddyEntry() finds the entry with the flag, otherwise 0
+ * @return true when BuddyMan_getBuddyEntry() finds the entry with the flag
  */
-int BuddyMan::isBuddy()
+bool BuddyMan::isBuddy()
 {
     return (BuddyMan_getBuddyEntry(this) != 0);
 }
@@ -5821,9 +5824,9 @@ INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_isBlocked__FPv);
  * The roster index is not in the C declaration: it arrives in the second argument register and passes through to
  * BuddyMan_getBlockedEntry(), which returns the entry when bit 0x200 of its flags word (+0xA8) is set.
  *
- * @return 1 when BuddyMan_getBlockedEntry() finds the entry with the flag, otherwise 0
+ * @return true when BuddyMan_getBlockedEntry() finds the entry with the flag
  */
-int BuddyMan::isBlocked()
+bool BuddyMan::isBlocked()
 {
     return (BuddyMan_getBlockedEntry(this) != 0);
 }
@@ -9631,18 +9634,18 @@ void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __a
 /**
  * Allocates memory for the DirtySock libraries, adding 0x400 bytes of slack.
  *
- * Uses operator new with the tag "TibExtMemAlloc" and flags 0x20000000, or 0x23000000 when @p kind is 0x20. The
- * network-account and lobby code in seg_2F41F8 / seg_2FDDC8 call it as their allocator (slogin_createSession, mcReq_open,
- * crcIface_start, saveRec_open, saveRec_allocBuffer).
+ * Uses operator new with the tag "TibExtMemAlloc" and flags 0x20000000, or 0x23000000 when @p uAlign is
+ * TIBMEM_ALIGN32. The network-account and lobby code in seg_2F41F8 / seg_2FDDC8 call it as their allocator
+ * (slogin_createSession, mcReq_open, crcIface_start, saveRec_open, saveRec_allocBuffer).
  *
  * @param size  the number of bytes wanted
- * @param kind  the caller's memory kind; 0x20 selects the other heap flags
+ * @param uAlign  the alignment (TIBMEM_ALIGN4 or TIBMEM_ALIGN32); TIBMEM_ALIGN32 selects the other heap flags
  * @return the new block
  */
-extern "C" void* TibExtMemAlloc(void* self, int size, int kind)
+extern "C" void* TibExtMemAlloc(void* self, int size, int uAlign)
 {
     int flags = 0x20000000;
-    if (kind == 0x20) {
+    if (uAlign == TIBMEM_ALIGN32) {
         flags = 0x23000000;
     }
     return operator_new_tag(size + 0x400, str_TibExtMemAlloc, flags, 0);

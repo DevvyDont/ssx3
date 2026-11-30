@@ -156,6 +156,12 @@ struct cOVStateHUD1P : public cUIState {
     // The "no override" pivot (names ours): [U] renderText, renderText1, renderText2 and renderText3 take the HUD
     // element's own pivotX / pivotY when their align / flags argument is this value.
     enum { kPivotFromDef = 0x7F };
+    // An UBERSUPER letter's state (cOVStateHUD1P_renderUberChar's state argument). [O] On Tour's enum
+    // cOVStateHUD1P::eUberCharState (the same argument of its renderUberChar), names and values; [U] renderUberChar
+    // draws the letter alone for 0, adds the background for 1 and 2, and uses the element colours and the glow for 2.
+    enum eUberCharState {
+        keUberCharState_Unlit = 0, keUberCharState_UberInProgress = 1, keUberCharState_UberLocked = 2
+    };
 
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
     //   [R] cOVStateHUD1P_vtbl (both ctors and the dtor)

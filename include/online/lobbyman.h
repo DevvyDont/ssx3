@@ -23,7 +23,8 @@
 //   [U] how retail code uses the field (the LobbyApi tag names it sends or parses are quoted).
 // There is no On Tour DWARF for this class (On Tour has no lobby). Unnamed fields are unk_XXX.
 //
-// mState values (retail; names from the preview asserts where the request matches): 0 after disconnect,
+// mState values (retail; names from the preview asserts where the request matches; the named ones are LobbyMan's
+// enum below): 0 after disconnect,
 // 1 ready, 2/3 connecting (connect without / with a known server address), 4 creating_account ("acct"),
 // 5 editing_account ("edit"), 6 requesting_lost_account ("lost" by MAIL), 7 requesting_lost_password ("lost" by
 // NAME), 8 authenticating ("auth"), 9 selecting_persona ("pers"), 10 creating_persona ("cper"), 11 deleting_persona
@@ -140,6 +141,16 @@ struct LobbyMan {
     // A room-list index for no room (name ours): [U] LobbyMan_peekRoom ('peek') and LobbyMan_joinRoomAt (join) use an empty
     // room name for it instead of looking the room up (LobbyMan_getRoomNameAt).
     enum { kRoomIndex_None = -1 };
+    // The mState values tied to a request (see the mState note at the top). Spellings: [P] the preview's
+    // "state == ..." asserts. Values: retail's, each tied by the LobbyApi tag its request sends (LobbyMan_sendRequest:
+    // "acct", "edit", "lost" by MAIL / by NAME, "auth", "pers", "cper", "dper", "move", "news", "rept", "room"). The
+    // preview numbers creating_account .. reporting_abuse one lower (retail has two connecting states, 2 and 3) and
+    // creating_room the same (17; retail has no finding_player state). Values without such a tie stay numbers.
+    enum {
+        creating_account = 4, editing_account = 5, requesting_lost_account = 6, requesting_lost_password = 7,
+        authenticating = 8, selecting_persona = 9, creating_persona = 10, deleting_persona = 11, selecting_room = 12,
+        retrieving_news = 14, reporting_abuse = 16, creating_room = 17
+    };
 
     int mState;                     // 0x000 [P] "state == ..." asserts (preview offset 0x4); [R] ctor 0;
                                     //       [U] LobbyMan_sendRequest (send request) stores the new state; values above

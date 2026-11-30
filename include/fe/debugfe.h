@@ -310,6 +310,18 @@ struct Event;                       // online/onlineevent.h
 typedef online::Event online_Event;
 
 struct cDebugLobbyScreen : public cDebugScreen {
+    // mState's values. [P] the preview's debugfe.cpp asserts "state == ..." (and "state != initialize_network && ...
+    // state != disconnected_error"), names and values; [U] retail's draw prints the matching line for each (e.g.
+    // "Connecting to network" for 0 and 1, "Error Connecting!" for 18, "Disconnected from server!" for 19). 16, 17
+    // and 20 .. 24 (play game, challenge declined, the other errors) have no preview name and stay numbers.
+    enum {
+        initialize_network = 0, wait_network = 1, wait_lobby_connect = 2, login_method = 3, wait_create_account = 4,
+        wait_login_account = 5, select_persona = 6, wait_select_persona = 7, wait_create_persona = 8,
+        wait_delete_persona = 9, select_room = 10, wait_room_select = 11, present_room = 12,
+        wait_challenge_response = 13, compose_chat = 14, challenge_response = 15, connection_error = 18,
+        disconnected_error = 19
+    };
+
     //   the vptr 0x0000 (cDebugScreen's) [R] cDebugLobbyScreen_vtbl (ctor, dtor), then cDebugScreen_vtbl (dtor)
     // --- cDebugLobbyScreen
     int mState;                     // 0x0004 [R] ctor 0; [U] the lobby state (0 / 1 connecting, 2 lobby, 3 login menu,
