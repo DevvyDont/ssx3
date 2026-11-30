@@ -49,23 +49,13 @@ cBankMonitor::cBankMonitor(int audioMode) : cSoundSys(audioMode), cMonitor(audio
 //100%
 INCLUDE_ASM("sound/bankmonitor", _$_12cBankMonitor);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-extern "C" void _$_20cBankMonitorInstance(void* self, int flags);
-
 /**
- * Destroys a bank monitor: its 64 instances (last first; the count is the word 0x10 bytes before the array), then
- * g++ 2.95 destroys the cMonitor part (and the cSoundSys virtual base in a complete object).
+ * Destroys a bank monitor: delete[] destroys its 64 instances (last first) and frees the array, then g++ 2.95
+ * destroys the cMonitor part (and the cSoundSys virtual base in a complete object).
  */
 cBankMonitor::~cBankMonitor()
 {
-    if (mBankMonitorInstance != 0) {
-        cBankMonitorInstance* bankInstance = mBankMonitorInstance + ((int*)mBankMonitorInstance)[-4];
-        while (mBankMonitorInstance != bankInstance) {
-            bankInstance--;
-            _$_20cBankMonitorInstance(bankInstance, 0);
-        }
-        cMemMan_free((char*)mBankMonitorInstance - 0x10);
-    }
+    delete[] mBankMonitorInstance;
 }
 #endif
 
@@ -412,12 +402,12 @@ INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_DestroyAllWithPtr);
 /**
  * Destroys every bank-sound instance whose owner pointer (+0x80, On Tour mPtr) matches.
  *
- * @param id  the owner pointer to match (On Tour Ptr), as an int
+ * @param Ptr  the owner pointer to match (On Tour Ptr)
  */
-void cBankMonitor::BANKMONITOR_DestroyAllWithPtr(int id)
+void cBankMonitor::BANKMONITOR_DestroyAllWithPtr(void* Ptr)
 {
     for (int i = 0; i < 64; i++) {
-        if ((int)mBankMonitorInstance[i].mPtr == id) {
+        if (mBankMonitorInstance[i].mPtr == Ptr) {
             cBankMonitorInstance_Reset(&mBankMonitorInstance[i]);
         }
     }
@@ -627,21 +617,19 @@ void cMonitorInstance_Enable(void* self);
  * values, then enables it (cMonitorInstance_Enable, probably Enable).
  *
  * @param Freq   period of the callback in milliseconds (On Tour Freq)
- * @param key  the callback, a member-function pointer (On Tour CallbackFn)
+ * @param CallbackFn  the callback, a member-function pointer (On Tour CallbackFn)
  * @param Ptr    pointer value for the callback (mPtr, On Tour Ptr)
  * @param Data1    first data word (mData1)
  * @param Data2    second data word (mData2)
  * @param Data3    third data word (mData3)
  * @param Data4    fourth data word (mData4)
  */
-// PORT: 64-bit long sound key
-void cMonitorInstance::Create(int Freq, long key, int Ptr, int Data1, int Data2, int Data3, int Data4)
+void cMonitorInstance::Create(int Freq, tSndCallback CallbackFn, void* Ptr, int Data1, int Data2, int Data3, int Data4)
 {
     Reset();
     CountReset(Freq);
-    // PORT: the 8-byte key is copied through its in-memory layout
-    *(&mCallback) = *(tSndCallback*)&key;
-    mPtr = (void*)Ptr;
+    mCallback = CallbackFn;
+    mPtr = Ptr;
     mData1 = Data1;
     mData2 = Data2;
     mData3 = Data3;
@@ -827,7 +815,7 @@ extern "C" sSndPlayerD9C8* cMonitor_cMonitor(sSndPlayerD9C8* self, int inchrg, i
 INCLUDE_ASM("sound/bankmonitor", _$_8cMonitor);
 #ifdef SKIP_ASM
 void operator_delete(int* ptr);
-extern "C" void SNDSYS_remove100hzclient(int id);
+extern "C" void SNDSYS_remove100hzclient(void (*client)());
 extern "C" void _$_12cSndPlayOpts(void* self, int flags);
 extern "C" void cSoundSys__cSoundSys(cSoundSys* self, int flags) __asm__("_$_9cSoundSys");
 extern void* cMonitor_vtbl[];
@@ -870,8 +858,7 @@ extern "C" void cMonitor_destroy(cMonitor* self, int flags)
         int thisAdjust = (char*)self - base;
         vt.e[1].delta = cMonitor_cSoundSys_vtbl_DAC8.e[1].delta + thisAdjust;
     }
-    // PORT: function pointer passed as int
-    SNDSYS_remove100hzclient((int)cMonitor_Tick100Hz);
+    SNDSYS_remove100hzclient(cMonitor_Tick100Hz);
     gMonitor = 0;
     if (((&self->mMonitorInstance[0])) != 0) {
         cMonitorInstance* monitorInstance = end;
@@ -891,7 +878,7 @@ extern "C" void cMonitor_destroy(cMonitor* self, int flags)
 #endif
 
 extern "C" void cMonitor_Tick100Hz();
-extern "C" void* SNDSYS_add100hzclient(void*);
+extern "C" void* SNDSYS_add100hzclient(void (*client)());
 
 //98.75%
 INCLUDE_ASM("sound/bankmonitor", cMonitor_MONITOR_BeginMonitoring__FPv);
@@ -906,7 +893,7 @@ INCLUDE_ASM("sound/bankmonitor", cMonitor_MONITOR_BeginMonitoring__FPv);
  */
 void* cMonitor::MONITOR_BeginMonitoring()
 {
-    return SNDSYS_add100hzclient((void*)cMonitor_Tick100Hz);
+    return SNDSYS_add100hzclient(cMonitor_Tick100Hz);
 }
 #endif
 
@@ -1247,7 +1234,7 @@ extern "C" void printf();
 extern "C" void* MEM_alloc(void* a0, int a1, int a2);
 extern "C" void* resizeBlock(void* block, int size);
 extern "C" void SYNCTASK_add(int (*fn)(), int a, int b);
-extern int pathxSND_timerClientId;
+extern void (*pathxSND_timerClientId)();
 extern void (*D_004A3780)();
 extern void (*D_004A3784)();
 extern void* (*pathxSND_allocHook)(void*, int, int);
@@ -1258,15 +1245,16 @@ extern void* (*pathxSND_freeHook)(void*);
  * Starts the Pathfinder sound back end ("pathxSND"): clears its slot tables and installs its hooks and clients.
  *
  * Clears the 24 player-slot pointers pathxSND_players and resets the 24 bank records pathxSND_banks (words 0, 1, 2 = -1, word 6 =
- * 0). Stores cb in pathxSND_syncCallback and id in pathxSND_timerClientId, registers id as a 100 Hz sound-system client
- * (SNDSYS_add100hzclient) and pathxSND_syncTask as a sync task (SYNCTASK_add(.., 5, 100)), and installs the hooks
+ * 0). Stores cb in pathxSND_syncCallback and client in pathxSND_timerClientId, registers client as a 100 Hz
+ * sound-system client (SNDSYS_add100hzclient) and pathxSND_syncTask as a sync task (SYNCTASK_add(.., 5, 100)), and
+ * installs the hooks
  * D_004A3780 = REAL_abortmessage, D_004A3784 = printf, pathxSND_allocHook = MEM_alloc, D_004A3790 = resizeBlock,
  * pathxSND_freeHook = pathxSND_free. Called by the Pathfinder library (func_003D25F0) when it opens its first player.
  *
  * @param cb  the callback the sync task pathxSND_syncTask calls
- * @param id  the 100 Hz client to register (a function address)
+ * @param client  the 100 Hz client to register
  */
-extern "C" void pathxSND_init(void (*cb)(), int id)
+extern "C" void pathxSND_init(void (*cb)(), void (*client)())
 {
     for (int i = 0; i < 24; i++) {
         pathxSND_players[i] = 0;
@@ -1276,8 +1264,8 @@ extern "C" void pathxSND_init(void (*cb)(), int id)
         pathxSND_banks[i].unk_18 = 0;
     }
     pathxSND_syncCallback = cb;
-    pathxSND_timerClientId = id;
-    SNDSYS_add100hzclient((void*)id);
+    pathxSND_timerClientId = client;
+    SNDSYS_add100hzclient(client);
     SYNCTASK_add(pathxSND_syncTask, 5, 100);
     D_004A3780 = REAL_abortmessage;
     D_004A3784 = printf;
@@ -1292,9 +1280,9 @@ INCLUDE_ASM("sound/bankmonitor", pathxSND_shutdown);
 #ifdef SKIP_ASM
 extern "C" int pathxSND_syncTask();
 extern "C" void SYNCTASK_del(int (*fn)());
-extern "C" void SNDSYS_remove100hzclient(int id);
+extern "C" void SNDSYS_remove100hzclient(void (*client)());
 extern void (*pathxSND_syncCallback)();
-extern int pathxSND_timerClientId;
+extern void (*pathxSND_timerClientId)();
 
 /**
  * Stops the Pathfinder sound back end: unregisters its 100 Hz client and sync task when a callback is installed.
@@ -3231,7 +3219,7 @@ extern char str_pct_spct_spct_s_dat[];
 extern "C" bool cSpeechBank_HasBankId(cSpeechBank* self, int a1);
 extern "C" int cSpeechSys_ApplyRequest_c(void* sys, int a, int b) __asm__("cSpeechSys_ApplyRequest");
 extern "C" int SPCH_GetBankLanguage(const char* name);
-extern "C" void cStreamSys_STREAM_SetVolControl(void* self, int i, int w);
+extern "C" void cStreamSys_STREAM_SetVolControl(void* self, int i, float* val);
 
 
 // A speech driver event (names ours, from use): cSpeechInstance_PlayEvent matches bankId against its banks' driver ids, passes
@@ -3314,7 +3302,7 @@ extern "C" int cSpeechInstance_PlayEvent_impl(cSpeechInstance* self, sBmArgs_04D
             return playHandle;
         }
         speechBase = cSpeechSys_instance;
-        int w = (int)speechBase->UpdateSpeechVolume(self->mIndex, volumeId, self->mUserInfo);
+        float* w = speechBase->UpdateSpeechVolume(self->mIndex, volumeId, self->mUserInfo);
         if (w != 0) {
             cStreamSys& speechStreams = *cSpeechSys_instance;
             cStreamSys_STREAM_SetVolControl(&speechStreams, self->mStreamId, w);
@@ -3633,9 +3621,8 @@ extern const char str_SpeechInstance[];
  */
 void cSpeechSys::CreateInstance(int i, int streamId, int section, int memType, int loadLangHead, int reserved)
 {
-    // PORT: pointer arithmetic through int
-    void** slot = (void**)(i * 4 + (int)mSpeechInstance);
-    *slot = new (str_SpeechInstance, 0, 0) cSpeechInstance(i, streamId, section, memType, loadLangHead, reserved);
+    mSpeechInstance[i] =
+        new (str_SpeechInstance, 0, 0) cSpeechInstance(i, streamId, section, memType, loadLangHead, reserved);
 }
 #endif
 
@@ -3878,7 +3865,7 @@ INCLUDE_ASM("sound/bankmonitor", cSpeechSys_ApplyVolumeCallback);
 struct sPacked8_1268 { long v; } __attribute__((packed));
 extern const sPacked8_1268 D_004A37E0_2B1268[] __asm__("D_004A37E0");
 extern "C" int cStreamSys_STREAM_GetCurrActiveSampleHandle(void* self, int i);
-extern "C" void cStreamSys_STREAM_SetVolControl(void* self, int i, int val);
+extern "C" void cStreamSys_STREAM_SetVolControl(void* self, int i, float* val);
 extern "C" void cMonitor_MONITOR_Create(cBankMonitor* a, int b, long t, void* c, int d, int e, int f, int g);
 extern "C" int cSpeechSys_ReleaseHoldCallback_pp(void* self, void* msg) __asm__("cSpeechSys_ReleaseHoldCallback");
 
@@ -3905,7 +3892,7 @@ int cSpeechSys::ApplyVolumeCallback(cMonitorInstance* msg)
     }
     int slot = msg->mData2;
     if (slot != -1) {
-        int speechVolume = (int)UpdateSpeechVolume(ent->mIndex, slot, ent->mUserInfo);
+        float* speechVolume = UpdateSpeechVolume(ent->mIndex, slot, ent->mUserInfo);
         if (speechVolume != 0) {
             cStreamSys_STREAM_SetVolControl(static_cast<cStreamSys*>(this), ent->mStreamId, speechVolume);
         }
@@ -4697,7 +4684,7 @@ int cMusicSys_GetMPFFile(void* self);
 extern "C" void SNDSYS_entercritical(void);
 extern "C" void SNDSYS_leavecritical(void);
 extern "C" void SNDSTRM_setVolume(int h, int v);
-extern "C" void func_003D2350(int a);
+extern "C" void func_003D2350(char* mpf);
 extern "C" int func_003D25F0(int id, char* name, int a2, void* a3, int a4, int a5, void* buf, int size);
 extern char str_pct_spct_s_c[];
 extern float gMusicScaling;
@@ -6467,13 +6454,13 @@ INCLUDE_ASM("sound/bankmonitor", cMusicSys_IsOverlayArmed);
  *
  * @return mOverlayArmed, or 0
  */
-void* cMusicSys::IsOverlayArmed()
+int cMusicSys::IsOverlayArmed()
 {
     cSongInstance* inner = mSongInstance;
     if (((void*)inner) == 0) {
         return 0;
     }
-    return (void*)inner->mOverlayArmed;
+    return inner->mOverlayArmed;
 }
 #endif
 
@@ -6824,9 +6811,9 @@ INCLUDE_ASM("sound/bankmonitor", cMusicSys_GetMPFFile__FPv);
  *
  * @return mMPFFile
  */
-int cMusicSys::GetMPFFile()
+char* cMusicSys::GetMPFFile()
 {
-    return (int)mMPFFile;
+    return mMPFFile;
 }
 #endif
 

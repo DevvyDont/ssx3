@@ -69,7 +69,7 @@ struct cSpeechSys : virtual cStreamSys {
                                int userInfo, float radius, int isHuman, int viewport) = 0;                 // 1
     virtual int GetSpeechVolumeIdentifier(int instanceIndex, const char* name)
         __asm__("cSpeechSys_GetSpeechVolumeIdentifier");                                                 // 2
-    virtual void* UpdateSpeechVolume(int instanceIndex, int type, int charIndex)
+    virtual float* UpdateSpeechVolume(int instanceIndex, int type, int charIndex)
         __asm__("cSpeechSys_UpdateSpeechVolume");                                                        // 3
     virtual void PlayPendingDJLine() = 0;                                                                // 4
 

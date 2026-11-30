@@ -2013,12 +2013,12 @@ INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetCurrAppliedVolumePtr);
  * @param charIndex  the character for keVolumeControl_Character
  * @return a pointer to the level (float)
  */
-void* cSSXAudio::GetCurrAppliedVolumePtr(int volumeIndex, int charIndex)
+float* cSSXAudio::GetCurrAppliedVolumePtr(int volumeIndex, int charIndex)
 {
     if (volumeIndex != keVolumeControl_Character || charIndex >= 10) {
         return &mSoundVolume[volumeIndex].appliedVolume;
     }
-    return (char*)&mCharacterVolume[charIndex];
+    return &mCharacterVolume[charIndex];
 }
 #endif
 
@@ -2031,9 +2031,9 @@ INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetCurrSetVolumePtr);
  * @param idx  the volume control (eVolumeControl)
  * @return a pointer to the level
  */
-char* cSSXAudio::GetCurrSetVolumePtr(int idx)
+float* cSSXAudio::GetCurrSetVolumePtr(int idx)
 {
-    return (char*)&mSoundVolume[idx].setVolume;
+    return &mSoundVolume[idx].setVolume;
 }
 #endif
 //100%

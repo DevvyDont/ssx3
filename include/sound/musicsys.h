@@ -110,7 +110,7 @@ struct cMusicSys : virtual cStreamSys {
     long MUSIC_GetDefaultActiveMap() __asm__("cMusicSys_MUSIC_GetDefaultActiveMap");
     void setCurrentSongNum(int songNum) __asm__("cMusicSys_setCurrentSongNum");
     long getActiveMap() __asm__("cMusicSys_getActiveMap");
-    int GetMPFFile() __asm__("cMusicSys_GetMPFFile__FPv");
+    char* GetMPFFile() __asm__("cMusicSys_GetMPFFile__FPv");
     void clearSongPlaying() __asm__("cMusicSys_clearSongPlaying");
     int getMusicState() __asm__("cMusicSys_getMusicState");
     void StartSong(int songName, int bankIndex, int syncLoad) __asm__("cMusicSys_StartSong");
@@ -142,7 +142,7 @@ struct cMusicSys : virtual cStreamSys {
     void ArmBeatCallback(cSongInstance* ent) __asm__("cMusicSys_ArmBeatCallback");
     int StartOverlay() __asm__("cMusicSys_StartOverlay");
     void RequestOverlay() __asm__("cMusicSys_RequestOverlay");
-    void* IsOverlayArmed() __asm__("cMusicSys_IsOverlayArmed");
+    int IsOverlayArmed() __asm__("cMusicSys_IsOverlayArmed");
     void ClearOverlayArmed() __asm__("cMusicSys_ClearOverlayArmed");
     int GetBaseVolume() __asm__("cMusicSys_GetBaseVolume");
     bool WaitLoopBankCallback() __asm__("cMusicSys_WaitLoopBankCallback");

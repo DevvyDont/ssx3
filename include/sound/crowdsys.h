@@ -31,6 +31,7 @@
 // picked at random. Methods: ctor tCrowdEventData::tCrowdEventData, dtor tCrowdEventData::~tCrowdEventData, Add tCrowdEventData_LoadSample (FILE_loadz the file),
 // Pick tCrowdEventData_GetRandomSample (mpData[BXrand() % mNumEventData]), Clear tCrowdEventData_FreeSamples (cMemMan_free each).
 void operator_delete(int* p);
+void cMemMan_free(void* p);         // bx/memman (cMemMan_free__FPv)
 
 struct tCrowdEventData {
     int mNumEventData; // 0x00 [P] assert "mNumEventData < kCROWDSYS_MAXVARIATIONS_PER_CATEGORY" (Add); [R] ctor 0
@@ -124,6 +125,7 @@ struct cCrowdInstance {
     int AddObject(cBankMonitor* objectOpts, int key) __asm__("cCrowdInstance_AddObject");
     void RemoveObject(int idx, float fade) __asm__("cCrowdInstance_RemoveObject");
     void RemoveAllObjects(float fade) __asm__("cCrowdInstance_RemoveAllObjects");
+    void SetObjectLoudness(int i, int newValue) __asm__("cCrowdInstance_SetObjectLoudness");
     void PlayTrickCheer(int idx) __asm__("cCrowdInstance_PlayTrickCheer");
     void PlayFallCheer(int idx) __asm__("cCrowdInstance_PlayFallCheer");
     void RequestAnticipation() __asm__("cCrowdInstance_RequestAnticipation");
@@ -131,9 +133,13 @@ struct cCrowdInstance {
     void StopCheer() __asm__("cCrowdInstance_StopCheer");
     void UpdateLoopPitch(cBankMonitorInstance* obj, float dt) __asm__("cCrowdInstance_UpdateLoopPitch");
 
-    // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
+    // Constructor (defined in sound/soundsys.cpp through the constructor's own view of the class) / destructor (g++
+    // 2.95 names its symbol itself, _$_<n>cX).
+    cCrowdInstance() __asm__("cCrowdInstance_cCrowdInstance");
     ~cCrowdInstance();
     static void operator delete(void* p) { operator_delete((int*)p); }
+    // [R] cCrowdSys_Shutdown frees the "CrowdInstances" array (count cookie 0x10 bytes before it) with cMemMan_free.
+    static void operator delete[](void* p) { cMemMan_free(p); }
 };
 
 struct cBankMonitorInstance;
@@ -154,6 +160,7 @@ struct cCrowdSys : cMidiSys {
     // Methods bound to their retail symbols by asm labels.
     tCrowdData* CROWD_GetData(int i) __asm__("cCrowdSys_CROWD_GetData");
     void Update() __asm__("cCrowdSys_Update");
+    void Init(const char* name, const char* key, int n, int cheerBank) __asm__("cCrowdSys_Init");
     void Shutdown() __asm__("cCrowdSys_Shutdown");
     void ReadSection(void* parser) __asm__("cCrowdSys_ReadSection");
     void UnpackHandle(int packedId, int* outInstance, int* outSlot) __asm__("cCrowdSys_UnpackHandle");

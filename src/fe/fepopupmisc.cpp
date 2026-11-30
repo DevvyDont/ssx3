@@ -4427,9 +4427,6 @@ INCLUDE_ASM("fe/fepopupmisc", initMessageGroups);
 #ifdef SKIP_ASM
 #include "fakematch.h"
 #include "ui/uitext.h"
-// sPopupEntry14 (0x14 bytes: +0x4 start, +0x8 count) is defined later in the unit.
-struct sPopupEntry14;
-extern sPopupEntry14 messageCenter_groupTable[];
 
 struct sCount_12F0 {
     int f0;
@@ -4602,11 +4599,6 @@ INCLUDE_ASM("fe/fepopupmisc", runTimedMessageHooks);
 extern "C" bool isMessageFlagSet(int group);
 void func_001E1548(int group) __asm__("func_001E1548__FPv");
 
-struct sEntry14_14C0 {
-    int type;
-    char pad_0x4[0x14 - 0x4];
-};
-extern sEntry14_14C0 messageCenter_groupTable_14C0[] __asm__("messageCenter_groupTable");
 
 /**
  * Runs the timed-delivery hook for every message group of a given type that has not been flagged yet.
@@ -4622,7 +4614,7 @@ extern "C" void runTimedMessageHooks(int type)
     int i;
     for (i = 0; i < 61; i++) {
         if (isMessageFlagSet(i) == 0) {
-            int groupType = messageCenter_groupTable_14C0[i].type;
+            int groupType = messageCenter_groupTable[i].type;
             if (groupType == type || groupType == 5) {
                 func_001E1548(i);
             }
@@ -4777,21 +4769,7 @@ extern "C" bool isSameCharacterId(int kind, int arg);
 extern "C" int findMessage(int id);
 extern char str_AddForeshadowMessage[];
 
-struct sPopupEntry18_1AD0 {
-    int f0;
-    int f4;
-    int f8;
-    int fC;
-    int f10;
-    int f14;
-};
-extern sPopupEntry18_1AD0 messageCenter_messageTable_1AD0[] __asm__("messageCenter_messageTable");
 
-struct sRangeK1E1AD0 {
-    int f0;
-    int start;   // 0x4
-    int count;   // 0x8
-};
 
 /**
  * Picks a random message from a message group that is not about a given character and not already queued.
@@ -4805,13 +4783,13 @@ struct sRangeK1E1AD0 {
  * @param skipCharId  the character whose messages are skipped
  * @return a message index, or 0x100 when none qualifies
  */
-extern "C" int pickForeshadowMessage(sRangeK1E1AD0* messageGroup, int skipCharId)
+extern "C" int pickForeshadowMessage(sMessageGroup* messageGroup, int skipCharId)
 {
     int* list = (int*)operator_new_tag(messageGroup->count * 4, str_AddForeshadowMessage, 0x100, 0);
     int n = 0;
     int i;
     for (i = messageGroup->start; i < messageGroup->count + messageGroup->start; i++) {
-        if (isSameCharacterId(messageCenter_messageTable_1AD0[i].fC, skipCharId) == 0 && findMessage(i) == -1) {
+        if (isSameCharacterId(messageCenter_messageTable[i].sender, skipCharId) == 0 && findMessage(i) == -1) {
             list[n++] = i;
         }
     }
@@ -4835,12 +4813,6 @@ int cBENewPlayerInterface_getRiderCharID(void* self, int player);
 extern "C" bool isMessageFlagSet(int group);
 extern "C" void queueMessage(int a, unsigned char b);
 
-struct sEntry14_1C10 {
-    int type;
-    int f4;
-    char pad_0x8[0x14 - 0x8];
-};
-extern sEntry14_1C10 messageCenter_groupTable_1C10[] __asm__("messageCenter_groupTable");
 
 
 
@@ -4871,15 +4843,15 @@ extern "C" void queueForeshadowMessage(int which)
             if (isMessageFlagSet(29) != 0) {
                 break;
             }
-            sEntry14_1C10* foreshadowGroup;
+            sMessageGroup* foreshadowGroup;
             if (ch != 3) {
-                sEntry14_1C10* tbl = messageCenter_groupTable_1C10;
+                sMessageGroup* tbl = messageCenter_groupTable;
                 foreshadowGroup = &tbl[0x1C];
             } else {
-                sEntry14_1C10* tbl = messageCenter_groupTable_1C10;
+                sMessageGroup* tbl = messageCenter_groupTable;
                 foreshadowGroup = &tbl[29];
             }
-            id = pickForeshadowMessage((sRangeK1E1AD0*)foreshadowGroup, ch);
+            id = pickForeshadowMessage((sMessageGroup*)foreshadowGroup, ch);
             if (id != 0x100) {
                 queueMessage(id, 0);
             }
@@ -4892,15 +4864,15 @@ extern "C" void queueForeshadowMessage(int which)
             if (isMessageFlagSet(31) != 0) {
                 break;
             }
-            sEntry14_1C10* foreshadowGroup;
+            sMessageGroup* foreshadowGroup;
             if (ch != 7) {
-                sEntry14_1C10* tbl = messageCenter_groupTable_1C10;
+                sMessageGroup* tbl = messageCenter_groupTable;
                 foreshadowGroup = &tbl[0x1E];
             } else {
-                sEntry14_1C10* tbl = messageCenter_groupTable_1C10;
+                sMessageGroup* tbl = messageCenter_groupTable;
                 foreshadowGroup = &tbl[0x1F];
             }
-            id = pickForeshadowMessage((sRangeK1E1AD0*)foreshadowGroup, ch);
+            id = pickForeshadowMessage((sMessageGroup*)foreshadowGroup, ch);
             if (id != 0x100) {
                 queueMessage(id, 0);
             }
@@ -4913,15 +4885,15 @@ extern "C" void queueForeshadowMessage(int which)
             if (isMessageFlagSet(33) != 0) {
                 break;
             }
-            sEntry14_1C10* foreshadowGroup;
+            sMessageGroup* foreshadowGroup;
             if (ch != 8) {
-                sEntry14_1C10* tbl = messageCenter_groupTable_1C10;
+                sMessageGroup* tbl = messageCenter_groupTable;
                 foreshadowGroup = &tbl[0x20];
             } else {
-                sEntry14_1C10* tbl = messageCenter_groupTable_1C10;
+                sMessageGroup* tbl = messageCenter_groupTable;
                 foreshadowGroup = &tbl[33];
             }
-            id = pickForeshadowMessage((sRangeK1E1AD0*)foreshadowGroup, ch);
+            id = pickForeshadowMessage((sMessageGroup*)foreshadowGroup, ch);
             if (id != 0x100) {
                 queueMessage(id, 0);
             }
@@ -5048,12 +5020,6 @@ extern "C" bool isMessageFlagSet(int group);
 extern "C" void setMessageFlag(int a, int b);
 extern "C" void queueMessage(int a, unsigned char b);
 
-struct sEntry14_20D0 {   // a messageCenter_groupTable message group (names ours)
-    int type;
-    int start;
-    char pad_0x8[0x14 - 0x8];
-};
-extern sEntry14_20D0 messageCenter_groupTable_20D0[] __asm__("messageCenter_groupTable");
 
 /**
  * Queues the message of group 35, 37 or 39 for peak @p which unless that group's flag is set.
@@ -5072,7 +5038,7 @@ extern "C" void queuePointsChallengeMessage(int which, int flag)
         switch (which) {
         case 0:
             if (isMessageFlagSet(35) == 0) {
-                sEntry14_20D0* tbl = messageCenter_groupTable_20D0;
+                sMessageGroup* tbl = messageCenter_groupTable;
                 if (flag) {
                     setMessageFlag(35, 1);
                     queueMessage(tbl[35].start + 1, 0);
@@ -5083,7 +5049,7 @@ extern "C" void queuePointsChallengeMessage(int which, int flag)
             break;
         case 1:
             if (isMessageFlagSet(37) == 0) {
-                sEntry14_20D0* tbl = messageCenter_groupTable_20D0;
+                sMessageGroup* tbl = messageCenter_groupTable;
                 if (flag) {
                     setMessageFlag(37, 1);
                     queueMessage(tbl[37].start + 1, 0);
@@ -5094,7 +5060,7 @@ extern "C" void queuePointsChallengeMessage(int which, int flag)
             break;
         case 2:
             if (isMessageFlagSet(39) == 0) {
-                sEntry14_20D0* tbl = messageCenter_groupTable_20D0;
+                sMessageGroup* tbl = messageCenter_groupTable;
                 if (flag) {
                     setMessageFlag(39, 1);
                     queueMessage(tbl[39].start + 1, 0);
@@ -5116,12 +5082,6 @@ extern "C" bool isMessageFlagSet(int group);
 extern "C" void setMessageFlag(int a, int b);
 extern "C" void queueMessage(int a, unsigned char b);
 
-struct sEntry14_2220 {   // a messageCenter_groupTable message group (names ours)
-    int type;
-    int start;
-    char pad_0x8[0x14 - 0x8];
-};
-extern sEntry14_2220 messageCenter_groupTable_2220[] __asm__("messageCenter_groupTable");
 
 /**
  * Queues the message of group 34, 36 or 38 for peak @p which unless that group's flag is set.
@@ -5140,7 +5100,7 @@ extern "C" void queueTimeChallengeMessage(int which, int flag)
         switch (which) {
         case 0:
             if (isMessageFlagSet(34) == 0) {
-                sEntry14_2220* tbl = messageCenter_groupTable_2220;
+                sMessageGroup* tbl = messageCenter_groupTable;
                 if (flag) {
                     setMessageFlag(34, 1);
                     queueMessage(tbl[34].start + 1, 0);
@@ -5151,7 +5111,7 @@ extern "C" void queueTimeChallengeMessage(int which, int flag)
             break;
         case 1:
             if (isMessageFlagSet(36) == 0) {
-                sEntry14_2220* tbl = messageCenter_groupTable_2220;
+                sMessageGroup* tbl = messageCenter_groupTable;
                 if (flag) {
                     setMessageFlag(36, 1);
                     queueMessage(tbl[36].start + 1, 0);
@@ -5162,7 +5122,7 @@ extern "C" void queueTimeChallengeMessage(int which, int flag)
             break;
         case 2:
             if (isMessageFlagSet(38) == 0) {
-                sEntry14_2220* tbl = messageCenter_groupTable_2220;
+                sMessageGroup* tbl = messageCenter_groupTable;
                 if (flag) {
                     setMessageFlag(38, 1);
                     queueMessage(tbl[38].start + 1, 0);
@@ -5550,13 +5510,6 @@ extern "C" void setMessageFlag(int a, int b);
 extern "C" void queueMessage(int a, unsigned char b);
 unsigned int BXrand();
 
-struct sEntry14_2A08 {
-    int type;
-    int start;   // 0x4
-    int count;   // 0x8
-    char pad_0xC[0x14 - 0xC];
-};
-extern sEntry14_2A08 messageCenter_groupTable_2A08[] __asm__("messageCenter_groupTable");
 
 /**
  * Queues an aggression message about another character when the human rider's grudge against it runs high.
@@ -5579,7 +5532,7 @@ extern "C" void queueAggressionMessage(int charID, int level)
     if (cBENewPlayerInterface_getRiderCharID(iface, cBENewPlayerInterface_getHumanRider(iface, 0)) == charID)
         return;
     int id = getAggressionGroup(charID);
-    sEntry14_2A08* aggressionGroup = &messageCenter_groupTable_2A08[id];
+    sMessageGroup* aggressionGroup = &messageCenter_groupTable[id];
     if (isMessageFlagSet(id)) {
         if (level < 5)
             setMessageFlag(id, 0);
@@ -5626,14 +5579,6 @@ INCLUDE_ASM("fe/fepopupmisc", countMessageRows);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" bool isMessageFlagSet(int group);
 
-struct sEntry14_2BB8 {   // a messageCenter_groupTable message group (names ours)
-    int type;
-    int start;
-    int count;
-    int category;
-    int isFolder;
-};
-extern sEntry14_2BB8 messageCenter_groupTable_2BB8[] __asm__("messageCenter_groupTable");
 
 /**
  * Counts the message-center rows taken by all message groups of one type.
@@ -5650,7 +5595,7 @@ extern "C" int countMessageRows(int type, int all)
     int total = 0;
     int i;
     for (i = 0; i < 61; i++) {
-        sEntry14_2BB8* groupEntry = &messageCenter_groupTable_2BB8[i];
+        sMessageGroup* groupEntry = &messageCenter_groupTable[i];
         if (groupEntry->type == type) {
             if (all != 0 || (groupEntry->isFolder != 0 && isMessageFlagSet(i) != 0)) {
                 total += groupEntry->count;
@@ -5667,14 +5612,6 @@ extern "C" int countMessageRows(int type, int all)
 INCLUDE_ASM("fe/fepopupmisc", getMessageGroupCount);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-struct sEntry14_2C60 {
-    int type;
-    int start;   // 0x4
-    int count;   // 0x8
-    int fC;
-    int f10;
-};
-extern sEntry14_2C60 messageCenter_groupTable_2C60[] __asm__("messageCenter_groupTable");
 
 /**
  * Returns the number of messages in message group @p i (+0x8 of messageCenter_groupTable).
@@ -5684,7 +5621,7 @@ extern sEntry14_2C60 messageCenter_groupTable_2C60[] __asm__("messageCenter_grou
  */
 extern "C" int getMessageGroupCount(int i)
 {
-    return messageCenter_groupTable_2C60[i].count;
+    return messageCenter_groupTable[i].count;
 }
 #endif
 
@@ -5694,14 +5631,6 @@ INCLUDE_ASM("fe/fepopupmisc", getMessageForRow);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" bool isMessageFlagSet(int group);
 
-struct sEntry14_2C80 {   // a messageCenter_groupTable message group (names ours)
-    int type;
-    int first;
-    int count;
-    int category;
-    int isFolder;
-};
-extern sEntry14_2C80 messageCenter_groupTable_2C80[] __asm__("messageCenter_groupTable");
 
 /**
  * Returns the message shown in row @p idx of the rows built from the message groups of one type.
@@ -5721,7 +5650,7 @@ extern "C" int getMessageForRow(int type, int idx, int mode)
     int result = -1;
     int i;
     for (i = 0; i < 61; i++) {
-        sEntry14_2C80* groupEntry = &messageCenter_groupTable_2C80[i];
+        sMessageGroup* groupEntry = &messageCenter_groupTable[i];
         if (groupEntry->type == type) {
             int n;
             if (mode == 0 || groupEntry->isFolder == 0 || isMessageFlagSet(i) != 0) {
@@ -5731,7 +5660,7 @@ extern "C" int getMessageForRow(int type, int idx, int mode)
             }
             n += base;
             if (idx < n) {
-                result = groupEntry->first + (idx - base);
+                result = groupEntry->start + (idx - base);
                 goto done;
             }
             base = n;
@@ -5745,21 +5674,7 @@ done:
 //100%
 INCLUDE_ASM("fe/fepopupmisc", isMessageInCategory);
 #ifdef SKIP_ASM
-struct sPopupEntry18 {
-    int field_0x0;
-    int groupIndex;
-    char pad_0x8[0x18 - 0x8];
-};
-extern sPopupEntry18 messageCenter_messageTable[];
 
-struct sPopupEntry14 {
-    int type;
-    int start;   // 0x4: the group's first message
-    int count;   // 0x8: its message count
-    int category;   // 0xC: the category isMessageInCategory tests
-    int isFolder;   // 0x10
-};
-extern sPopupEntry14 messageCenter_groupTable[];
 
 /**
  * Reports whether message @p i belongs to a group of category @p category (+0xC of its messageCenter_groupTable group).
@@ -5771,8 +5686,8 @@ extern sPopupEntry14 messageCenter_groupTable[];
  */
 extern "C" bool isMessageInCategory(int category, int i)
 {
-    sPopupEntry18* messageEntry = &messageCenter_messageTable[i];
-    sPopupEntry14* groupEntry = &messageCenter_groupTable[messageEntry->groupIndex];
+    sMessage* messageEntry = &messageCenter_messageTable[i];
+    sMessageGroup* groupEntry = &messageCenter_groupTable[messageEntry->groupIndex];
     return groupEntry->category == category;
 }
 #endif
@@ -5781,7 +5696,6 @@ extern "C" bool isMessageInCategory(int category, int i)
 INCLUDE_ASM("fe/fepopupmisc", isMessageGroupInCategory);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern sEntry14_2C60 messageCenter_groupTable_2C60[] __asm__("messageCenter_groupTable");
 
 /**
  * Reports whether message group @p i has category @p category (+0xC of messageCenter_groupTable).
@@ -5792,8 +5706,8 @@ extern sEntry14_2C60 messageCenter_groupTable_2C60[] __asm__("messageCenter_grou
  */
 extern "C" bool isMessageGroupInCategory(int category, int i)
 {
-    int* groupWords = (int*)&messageCenter_groupTable_2C60[0] + i * 5;
-    return groupWords[3] == category;
+    sMessageGroup* group = &messageCenter_groupTable[i];
+    return group->category == category;
 }
 #endif
 
@@ -5811,13 +5725,13 @@ INCLUDE_ASM("fe/fepopupmisc", getMessagePositionInCategory);
  */
 extern "C" int getMessagePositionInCategory(int idx)
 {
-    sPopupEntry18* ta = &messageCenter_messageTable[idx];
-    sPopupEntry14* target = &messageCenter_groupTable[ta->groupIndex];
+    sMessage* ta = &messageCenter_messageTable[idx];
+    sMessageGroup* target = &messageCenter_groupTable[ta->groupIndex];
     int position = 0;
     int i = 0;
     while (i <= idx) {
-        sPopupEntry18* messageEntry = &messageCenter_messageTable[i];
-        sPopupEntry14* groupEntry = &messageCenter_groupTable[messageEntry->groupIndex];
+        sMessage* messageEntry = &messageCenter_messageTable[i];
+        sMessageGroup* groupEntry = &messageCenter_groupTable[messageEntry->groupIndex];
         int start = groupEntry->start;
         int count = groupEntry->count;
         if (start + count - 1 < idx) {
@@ -5836,7 +5750,6 @@ extern "C" int getMessagePositionInCategory(int idx)
 INCLUDE_ASM("fe/fepopupmisc", getGroupMessageIndex);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern sEntry14_2C60 messageCenter_groupTable_2C60[] __asm__("messageCenter_groupTable");
 
 /**
  * Returns the index of message @p n of message group @p i (the group's first message, +0x4, plus @p n).
@@ -5847,7 +5760,7 @@ extern sEntry14_2C60 messageCenter_groupTable_2C60[] __asm__("messageCenter_grou
  */
 extern "C" int getGroupMessageIndex(int i, int n)
 {
-    return messageCenter_groupTable_2C60[i].start + n;
+    return messageCenter_groupTable[i].start + n;
 }
 #endif
 
@@ -5922,26 +5835,7 @@ extern "C" void removeMessageAt(int idx);
 extern "C" unsigned char pickMessageVariant(int i);
 extern "C" void* cUIStateStack_findState(void* list, int hash);
 
-struct sPopupListEntry_2FE0 {
-    int id;
-    unsigned char flag;
-    char pad_0x5[3];
-};
-struct sPopupList_2FE0 {
-    sPopupListEntry_2FE0 entries[25];
-    int mask;
-    unsigned char count;
-};
-// PORT: unit declares getMessageList(void*), but its body takes no arguments
-extern "C" sPopupList_2FE0* getMessageList_list2FE0() __asm__("getMessageList");
 
-struct sPopupEntry18_2FE0 {   // a messageCenter_messageTable message (names ours)
-    int field_0x0;
-    int groupIndex;
-    int kind;
-    char pad_0xC[0x18 - 0xC];
-};
-extern sPopupEntry18_2FE0 messageCenter_messageTable_2FE0[] __asm__("messageCenter_messageTable");
 
 
 /**
@@ -5957,14 +5851,14 @@ extern sPopupEntry18_2FE0 messageCenter_messageTable_2FE0[] __asm__("messageCent
  */
 extern "C" void queueMessage(int id, unsigned char flag)
 {
-    sPopupList_2FE0* messageList = getMessageList_list2FE0();
+    sMessageList* messageList = getMessageList();
     if (messageList->count == 25)
         removeMessageAt(0);
-    if (messageCenter_messageTable_2FE0[id].kind == 1)
+    if (messageCenter_messageTable[id].kind == 1)
         flag = pickMessageVariant(id);
-    messageList->entries[messageList->count].id = id;
-    messageList->entries[messageList->count].flag = flag;
-    messageList->mask &= ~(1 << messageList->count);
+    messageList->entries[messageList->count].messageId = id;
+    messageList->entries[messageList->count].variant = flag;
+    messageList->readMask &= ~(1 << messageList->count);
     cUIEngine* gameUi = SSXApp->Game->UI;
     if (((char*)gameUi) != 0) {
         cUIState* obj = (cUIState*)((char*)cUIStateStack_findState(&gameUi->mStateStack, GetHashValue32(str_hud_b)));
@@ -6009,18 +5903,6 @@ extern "C" unsigned char pickMessageVariant(int i)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", removeMessageAt);
 #ifdef SKIP_ASM
-struct sPopupListEntry_31B8 {
-    int id;
-    unsigned char field_0x4;
-    char pad_0x5[3];
-};
-struct sPopupList_31B8 {
-    sPopupListEntry_31B8 entries[25];
-    int mask;
-    unsigned char count;
-};
-// PORT: unit declares getMessageList(void*), but its body takes no arguments
-extern "C" sPopupList_31B8* getMessageList_list31B8() __asm__("getMessageList");
 
 /**
  * Removes entry @p idx from the message list, moving later entries and their read bits down one place.
@@ -6031,15 +5913,15 @@ extern "C" sPopupList_31B8* getMessageList_list31B8() __asm__("getMessageList");
  */
 extern "C" void removeMessageAt(int idx)
 {
-    sPopupList_31B8* msgList = getMessageList_list31B8();
+    sMessageList* msgList = getMessageList();
     int i;
     for (i = idx; i < msgList->count - 1; i++) {
         msgList->entries[i] = msgList->entries[i + 1];
         int bit = 1 << (i + 1);
-        if (msgList->mask & bit) {
-            msgList->mask |= 1 << i;
+        if (msgList->readMask & bit) {
+            msgList->readMask |= 1 << i;
         } else {
-            msgList->mask &= ~(1 << i);
+            msgList->readMask &= ~(1 << i);
         }
     }
     msgList->count--;
@@ -6049,18 +5931,6 @@ extern "C" void removeMessageAt(int idx)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", removeMessage);
 #ifdef SKIP_ASM
-struct sPopupListEntry {
-    int id;
-    unsigned char field_0x4;
-    char pad_0x5[3];
-};
-struct sPopupList {
-    sPopupListEntry entries[25];
-    int mask;
-    unsigned char count;
-};
-// PORT: unit declares getMessageList(void*), but its body takes no arguments
-extern "C" sPopupList* getMessageList_list() __asm__("getMessageList");
 extern "C" void removeMessageAt(int idx);
 
 /**
@@ -6070,10 +5940,10 @@ extern "C" void removeMessageAt(int idx);
  */
 extern "C" void removeMessage(int id)
 {
-    sPopupList* msgList = getMessageList_list();
+    sMessageList* msgList = getMessageList();
     int i;
     for (i = 0; i < msgList->count; i++) {
-        if (id == msgList->entries[i].id) {
+        if (id == msgList->entries[i].messageId) {
             removeMessageAt(i);
             break;
         }
@@ -6084,24 +5954,6 @@ extern "C" void removeMessage(int id)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", removeGroupMessages);
 #ifdef SKIP_ASM
-struct sPopupEntry18_32C8 {
-    int field_0x0;
-    int groupIndex;
-    char pad_0x8[0x18 - 0x8];
-};
-extern sPopupEntry18_32C8 messageCenter_messageTable_32C8[] __asm__("messageCenter_messageTable");
-struct sPopupListEntry_32C8 {
-    int id;
-    unsigned char field_0x4;
-    char pad_0x5[3];
-};
-struct sPopupList_32C8 {
-    sPopupListEntry_32C8 entries[25];
-    int mask;
-    unsigned char count;
-};
-// PORT: unit declares getMessageList(void*), but its body takes no arguments
-extern "C" sPopupList_32C8* getMessageList_list32C8() __asm__("getMessageList");
 extern "C" void removeMessageAt(int idx);
 
 /**
@@ -6116,9 +5968,9 @@ extern "C" void removeGroupMessages(int type)
 {
     int n = 0;
     int j = 0;
-    sPopupList_32C8* messageList = getMessageList_list32C8();
+    sMessageList* messageList = getMessageList();
     for (; n < messageList->count; n++) {
-        sPopupEntry18_32C8* messageEntry = &messageCenter_messageTable_32C8[messageList->entries[j].id];
+        sMessage* messageEntry = &messageCenter_messageTable[messageList->entries[j].messageId];
         if (type == messageEntry->groupIndex) {
             removeMessageAt(j);
         } else {
@@ -6131,8 +5983,6 @@ extern "C" void removeGroupMessages(int type)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", findMessage);
 #ifdef SKIP_ASM
-// PORT: unit declares getMessageList(void*), but its body takes no arguments
-extern "C" sPopupList* getMessageList_list() __asm__("getMessageList");
 
 /**
  * Returns the message-list position of message @p id.
@@ -6142,10 +5992,10 @@ extern "C" sPopupList* getMessageList_list() __asm__("getMessageList");
  */
 extern "C" int findMessage(int id)
 {
-    sPopupList* msgList = getMessageList_list();
+    sMessageList* msgList = getMessageList();
     int i;
     for (i = 0; i < msgList->count; i++) {
-        if (id == msgList->entries[i].id) {
+        if (id == msgList->entries[i].messageId) {
             return i;
         }
     }
@@ -6153,7 +6003,6 @@ extern "C" int findMessage(int id)
 }
 #endif
 
-extern "C" void* getMessageList(void* self);
 
 //100%
 INCLUDE_ASM("fe/fepopupmisc", getMessageCount__FPv);
@@ -6165,15 +6014,13 @@ INCLUDE_ASM("fe/fepopupmisc", getMessageCount__FPv);
  */
 unsigned char getMessageCount(void* self)
 {
-    return getMessageList_list()->count;
+    return getMessageList()->count;
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/fepopupmisc", countUnreadMessages);
 #ifdef SKIP_ASM
-// PORT: unit declares getMessageList(void*), but its body takes no arguments
-extern "C" sPopupList* getMessageList_list() __asm__("getMessageList");
 
 /**
  * Counts the unread messages in the human rider's message list (entries whose read bit at +0xC8 is clear).
@@ -6184,12 +6031,12 @@ extern "C" sPopupList* getMessageList_list() __asm__("getMessageList");
  */
 extern "C" int countUnreadMessages()
 {
-    sPopupList* msgList = getMessageList_list();
+    sMessageList* msgList = getMessageList();
     int n = 0;
     int i;
     for (i = 0; i < msgList->count; i++) {
         int bit = 1 << i;
-        if (!(msgList->mask & bit)) {
+        if (!(msgList->readMask & bit)) {
             n++;
         }
     }
@@ -6200,8 +6047,6 @@ extern "C" int countUnreadMessages()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", findUnreadMessage);
 #ifdef SKIP_ASM
-// PORT: unit declares getMessageList(void*), but its body takes no arguments
-extern "C" sPopupList* getMessageList_list() __asm__("getMessageList");
 extern "C" int getListMessageId(int idx);
 
 /**
@@ -6212,11 +6057,11 @@ extern "C" int getListMessageId(int idx);
  */
 extern "C" int findUnreadMessage(int* out)
 {
-    sPopupList* msgList = getMessageList_list();
+    sMessageList* msgList = getMessageList();
     int i;
     for (i = 0; i < msgList->count; i++) {
         int bit = 1 << i;
-        if (!(msgList->mask & bit)) {
+        if (!(msgList->readMask & bit)) {
             *out = i;
             return getListMessageId(i);
         }
@@ -6236,9 +6081,9 @@ INCLUDE_ASM("fe/fepopupmisc", getNextMessageInGroup);
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern "C" int getNextMessageInGroup(int i)
 {
-    sPopupEntry18* currentEntry = &messageCenter_messageTable[i];
+    sMessage* currentEntry = &messageCenter_messageTable[i];
     int n = i + 1;
-    sPopupEntry18* followingEntry = &messageCenter_messageTable[n];
+    sMessage* followingEntry = &messageCenter_messageTable[n];
     if (followingEntry->groupIndex == currentEntry->groupIndex)
         return n;
     return -1;
@@ -6305,7 +6150,6 @@ extern "C" bool canOpenMessageCenter(void)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", getMessageListEntry);
 #ifdef SKIP_ASM
-extern "C" void* getMessageList(void* self);
 
 /**
  * Returns the address of message-list entry @p index (the list plus 8 bytes per entry).
@@ -6313,25 +6157,15 @@ extern "C" void* getMessageList(void* self);
  * @param index  the entry's index
  * @return the entry's address
  */
-extern "C" sPopupListEntry* getMessageListEntry(int index)
+extern "C" sMessageListEntry* getMessageListEntry(int index)
 {
-    return &getMessageList_list()->entries[index];
+    return &getMessageList()->entries[index];
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/fepopupmisc", getListMessageId);
 #ifdef SKIP_ASM
-struct sPopupEntry8 {
-    int messageId;
-    unsigned char variant;
-    char pad_0x5[3];
-};
-struct sPopupTable8 {
-    sPopupEntry8 entries[1];
-};
-// PORT: unit declares getMessageList(void*), but its body takes no arguments
-extern "C" sPopupTable8* getMessageList_get() __asm__("getMessageList");
 
 /**
  * Returns the message index stored in message-list entry @p idx.
@@ -6341,15 +6175,13 @@ extern "C" sPopupTable8* getMessageList_get() __asm__("getMessageList");
  */
 extern "C" int getListMessageId(int idx)
 {
-    return getMessageList_get()->entries[idx].messageId;
+    return getMessageList()->entries[idx].messageId;
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/fepopupmisc", getListMessageVariant);
 #ifdef SKIP_ASM
-// PORT: unit declares getMessageList(void*), but its body takes no arguments
-extern "C" sPopupTable8* getMessageList_get() __asm__("getMessageList");
 
 /**
  * Returns the variant byte stored in message-list entry @p idx.
@@ -6359,7 +6191,7 @@ extern "C" sPopupTable8* getMessageList_get() __asm__("getMessageList");
  */
 extern "C" unsigned char getListMessageVariant(int idx)
 {
-    return getMessageList_get()->entries[idx].variant;
+    return getMessageList()->entries[idx].variant;
 }
 #endif
 
@@ -6502,17 +6334,17 @@ INCLUDE_ASM("fe/fepopupmisc", getMessageList);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void* cBENewPlayerInterface_getRiderMessages(void* iface, int a1);
+extern "C" sMessageList* cBENewPlayerInterface_getRiderMessages(void* iface, int a1);
 
 /**
  * Returns the human rider's message list: cBENewPlayerInterface_getRiderMessages(player interface, 0), the character record at +0xE38.
  *
- * The list holds 25 {message, variant byte} entries, a read mask at +0xC8 and a count byte at +0xCC. The declared
- * parameter is not used.
+ * The list holds 25 {message, variant byte} entries, a read mask and a count byte (sMessageList). The parameter is
+ * not used.
  *
  * @return the message list
  */
-extern "C" void* getMessageList(void* self)
+sMessageList* getMessageList(void*)
 {
     return cBENewPlayerInterface_getRiderMessages(cBE_getInterface_Fv(cBE_getBE(), 1), 0);
 }
@@ -6898,28 +6730,6 @@ void cOVState_MESSAGECENTER::onGainFocus(cUIState*)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_MESSAGECENTER_onWidgetEvent);
 #ifdef SKIP_ASM
-struct sPopupEntry18_4200 {
-    int field_0x0;
-    int id;                         // 0x4
-    char pad_0x8[0x10];
-};
-extern sPopupEntry18_4200 messageCenter_messageTable_4200[] __asm__("messageCenter_messageTable");
-
-struct sPopupEntry14_4200 {
-    int type;
-    int start;                      // 0x4
-    int count;                      // 0x8
-    int field_0xC;
-    int enabled;                    // 0x10
-};
-extern sPopupEntry14_4200 messageCenter_groupTable_4200[] __asm__("messageCenter_groupTable");
-
-struct sVEntry001E4200 {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
-
 struct cUIScreen;
 int cUIScreen_getFrameByLabel(cUIScreen* screen, int hash);
 extern char str_TransitionOut_b[];
@@ -6945,7 +6755,7 @@ extern "C" void cOVState_MESSAGECENTER_deleteMessage(cOVState_MESSAGECENTER* sel
  * refreshes rows, arrows and buttons) or opens the view popup. kONOPTION: clears mbMessageDeleted and, on a queued row,
  * deletes that message (cOVState_MESSAGECENTER_deleteMessage) and sets mbMessageDeleted, then refreshes the buttons. kONPREV: plays the
  * screen's "TransitionOut" frame, calls cUIStateStack_pop(mpEngine + 0x18, 1) and clears cOVState_MESSAGECENTER_openFlag. kONGAINFOCUS:
- * calls vtable entry 5 with 0 on the eight subject texts. Ignores a null @p widget.
+ * calls setCached(0) on the eight subject texts. Ignores a null @p widget.
  *
  * @param widget  the widget (a row's From text holds its message index in mMiscData)
  * @param event   the widget event
@@ -6955,7 +6765,7 @@ void cOVState_MESSAGECENTER::onWidgetEvent(cUIThing* widget, unsigned int event)
     if (widget == 0) {
         return;
     }
-    sPopupList* list = getMessageList_list();
+    sMessageList* list = getMessageList();
     int faqRowCount = countMessageRows(4, 1);
     int queuedCount = getMessageCount_noarg();
     switch (event) {
@@ -6965,14 +6775,14 @@ void cOVState_MESSAGECENTER::onWidgetEvent(cUIThing* widget, unsigned int event)
             int idx = queuedCount - k - 1;
             if (idx >= 0) {
                 int id = getListMessageId(idx);
-                list->mask |= 1 << idx;
+                list->readMask |= 1 << idx;
                 this->openViewPopup(id, k + 1);
             } else if (idx + faqRowCount >= 0) {
                 int w = widget->mMiscData;
-                sPopupEntry18_4200* messageEntry = &messageCenter_messageTable_4200[w];
-                sPopupEntry14_4200* groupEntry = &messageCenter_groupTable_4200[messageEntry->id];
-                if (groupEntry->enabled != 0 && w == groupEntry->start) {
-                    setMessageFlag(messageEntry->id, !isMessageFlagSet_b(messageEntry->id));
+                sMessage* messageEntry = &messageCenter_messageTable[w];
+                sMessageGroup* groupEntry = &messageCenter_groupTable[messageEntry->groupIndex];
+                if (groupEntry->isFolder != 0 && w == groupEntry->start) {
+                    setMessageFlag(messageEntry->groupIndex, !isMessageFlagSet_b(messageEntry->groupIndex));
                     this->fillRows();
                     this->updateScrollArrows();
                     this->updateButtons();
@@ -7005,9 +6815,7 @@ void cOVState_MESSAGECENTER::onWidgetEvent(cUIThing* widget, unsigned int event)
     case cUIState::kONGAINFOCUS: {
         int i;
         for (i = 0; i < 8; i++) {
-            void* subjectText = ((void**)&mpSubject)[i];
-            sVEntry001E4200* vt = *(sVEntry001E4200**)((char*)subjectText + 8);
-            vt[5].fn(vthis(subjectText, vt[5]), 0);
+            mpSubject[i]->setCached(0);
         }
         break;
     }
@@ -7031,18 +6839,6 @@ extern char str_kT_BTNView[];
 extern char str_kT_BTNCollapse[];
 extern char str_kT_BTNExpand[];
 
-struct sEntry18_4458 {   // a messageCenter_messageTable message (names ours)
-    int field_0x0;
-    int groupIndex;
-    char pad_0x8[0x18 - 0x8];
-};
-extern sEntry18_4458 messageCenter_messageTable_4458[] __asm__("messageCenter_messageTable");
-struct sEntry14_4458 {   // a messageCenter_groupTable message group (names ours)
-    int type;
-    int start;
-    char pad_0x8[0x14 - 0x8];
-};
-extern sEntry14_4458 messageCenter_groupTable_4458[] __asm__("messageCenter_groupTable");
 
 /**
  * Updates the message center's buttons for the selected row.
@@ -7065,9 +6861,9 @@ void cOVState_MESSAGECENTER::updateButtons()
         hideWidget(mpButtonText3);
         if (mpButtonText1 != 0) {
             int id = getMessageForRow(4, -diff, 1);
-            sEntry18_4458* messageEntry = &messageCenter_messageTable_4458[id];
+            sMessage* messageEntry = &messageCenter_messageTable[id];
             int groupIndex = messageEntry->groupIndex;
-            sEntry14_4458* groupEntry = &messageCenter_groupTable_4458[groupIndex];
+            sMessageGroup* groupEntry = &messageCenter_groupTable[groupIndex];
             if (id == groupEntry->start) {
                 if (isMessageFlagSet(groupIndex))
                     cUIText_setUnicodeStringByID(mpButtonText1, GetHashValue32(str_kT_BTNCollapse));
@@ -7267,18 +7063,12 @@ void cOVState_MESSAGECENTER::showWidget(cUIThing* obj)
 INCLUDE_ASM("fe/fepopupmisc", cOVState_MESSAGECENTER_fillRows);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cUIState_showObjSafe_48B0(void* self, char* name) __asm__("cUIState_showObjSafe");
-extern "C" void cUIState_hideObjSafe_48B0(void* self, char* name) __asm__("cUIState_hideObjSafe");
-extern "C" int countMessageRows_48B0(int kind, int online) __asm__("countMessageRows");
-extern "C" int getMessageCount_48B0() __asm__("getMessageCount__FPv");
-extern "C" void cOVState_MESSAGECENTER_hideWidget_48B0(void* self, int obj) __asm__("cOVState_MESSAGECENTER_hideWidget");
-extern "C" void cOVState_MESSAGECENTER_showWidget_48B0(void* self, int obj) __asm__("cOVState_MESSAGECENTER_showWidget");
-extern "C" int getListMessageId_48B0(int idx) __asm__("getListMessageId");
-extern "C" int getListMessageVariant_48B0(int idx) __asm__("getListMessageVariant");
-extern "C" void cOVState_MESSAGECENTER_fillRow_48B0(void* self, int idx, int row, int a3, int a4) __asm__("cOVState_MESSAGECENTER_fillRow");
-extern "C" int getMessageForRow_48B0(int kind, int idx, int local) __asm__("getMessageForRow");
-extern "C" int cOVState_MESSAGECENTER_getFAQSubjectVariant_48B0(void* self, int entry) __asm__("cOVState_MESSAGECENTER_getFAQSubjectVariant");
-extern "C" void cUIMenu_setScrollableMenu_48B0(void* menu, unsigned char n) __asm__("cUIMenu_setScrollableMenu");
+extern "C" int countMessageRows(int type, int all);
+// PORT: getMessageCount is declared (void*) but never reads its argument; called here with none
+unsigned char getMessageCount_noarg() __asm__("getMessageCount__FPv");
+extern "C" int getListMessageId(int idx);
+extern "C" unsigned char getListMessageVariant(int idx);
+extern "C" int getMessageForRow(int type, int idx, int mode);
 extern int cOVState_MESSAGECENTER_expandFoldersFlag;
 extern char str_MessageNumbers[];
 extern char str_MessageFroms[];
@@ -7286,24 +7076,6 @@ extern char str_MessageSubjects[];
 extern char str_UnreadMailBitmaps[];
 extern char str_MessageHighlights[];
 extern char str_NoMessages[];
-
-struct sList_48B0 {
-    char pad0[0x9C];
-    int mpUnreadMail[8];    // 0x9C (cOVState_MESSAGECENTER's names)
-    int mpFAQIcon[8];       // 0xBC
-    int mpFrom[8];          // 0xDC
-    int mpSubject[8];       // 0xFC
-    int mpNumber[8];        // 0x11C
-    char pad13C[0x144 - 0x13C];
-    char* mpMenu;           // 0x144
-    char pad148[0x14C - 0x148];
-    int mpButtonSquare;     // 0x14C
-    int mpButtonText3;      // 0x150
-    int mpButtonCross;      // 0x154
-    int mpButtonText1;      // 0x158
-    char pad15C[0x174 - 0x15C];
-    int mScrollOffset;      // 0x174
-};
 
 /**
  * Rebuilds the message center's eight visible rows.
@@ -7318,66 +7090,65 @@ struct sList_48B0 {
  */
 void cOVState_MESSAGECENTER::fillRows()
 {
-    sList_48B0* self = (sList_48B0*)this;
     int online;
     if (cOVState_MESSAGECENTER_expandFoldersFlag) {
-        online = countMessageRows_48B0(4, 1);
+        online = countMessageRows(4, 1);
     } else {
-        online = countMessageRows_48B0(4, 0);
+        online = countMessageRows(4, 0);
     }
-    int local = getMessageCount_48B0();
+    int local = getMessageCount_noarg();
     int total = local + online;
     int sel;
     if (total == 0) {
         sel = 0;
-        cUIState_hideObjSafe_48B0(self, str_MessageNumbers);
-        cUIState_hideObjSafe_48B0(self, str_MessageFroms);
-        cUIState_hideObjSafe_48B0(self, str_MessageSubjects);
-        cUIState_hideObjSafe_48B0(self, str_UnreadMailBitmaps);
-        cUIState_hideObjSafe_48B0(self, str_MessageHighlights);
-        cUIState_showObjSafe_48B0(self, str_NoMessages);
-        cOVState_MESSAGECENTER_hideWidget_48B0(self, self->mpButtonCross);
-        cOVState_MESSAGECENTER_hideWidget_48B0(self, self->mpButtonText1);
-        cOVState_MESSAGECENTER_hideWidget_48B0(self, self->mpButtonSquare);
-        cOVState_MESSAGECENTER_hideWidget_48B0(self, self->mpButtonText3);
+        hideObjSafe(str_MessageNumbers);
+        hideObjSafe(str_MessageFroms);
+        hideObjSafe(str_MessageSubjects);
+        hideObjSafe(str_UnreadMailBitmaps);
+        hideObjSafe(str_MessageHighlights);
+        showObjSafe(str_NoMessages);
+        hideWidget(mpButtonCross);
+        hideWidget(mpButtonText1);
+        hideWidget(mpButtonSquare);
+        hideWidget(mpButtonText3);
     } else {
-        cUIState_showObjSafe_48B0(self, str_MessageNumbers);
+        showObjSafe(str_MessageNumbers);
         sel = total;
-        cUIState_showObjSafe_48B0(self, str_MessageFroms);
-        cUIState_showObjSafe_48B0(self, str_MessageSubjects);
-        cUIState_showObjSafe_48B0(self, str_UnreadMailBitmaps);
-        cUIState_hideObjSafe_48B0(self, str_NoMessages);
-        cOVState_MESSAGECENTER_showWidget_48B0(self, self->mpButtonCross);
-        cOVState_MESSAGECENTER_showWidget_48B0(self, self->mpButtonText1);
+        showObjSafe(str_MessageFroms);
+        showObjSafe(str_MessageSubjects);
+        showObjSafe(str_UnreadMailBitmaps);
+        hideObjSafe(str_NoMessages);
+        showWidget(mpButtonCross);
+        showWidget(mpButtonText1);
         for (int i = 0; i < 8; i++) {
             int n = i + 1;
-            int k = local - self->mScrollOffset - n;
+            int k = local - mScrollOffset - n;
             if (k >= 0) {
-                int messageIndex = getListMessageId_48B0(k);
-                cOVState_MESSAGECENTER_fillRow_48B0(self, k, i, messageIndex, getListMessageVariant_48B0(k));
+                int messageIndex = getListMessageId(k);
+                fillRow(k, i, messageIndex, getListMessageVariant(k));
             } else if (k + online >= 0) {
                 int nk = ~k;
                 int faqMessage;
                 if (cOVState_MESSAGECENTER_expandFoldersFlag) {
-                    faqMessage = getMessageForRow_48B0(4, nk, 0);
+                    faqMessage = getMessageForRow(4, nk, 0);
                 } else {
-                    faqMessage = getMessageForRow_48B0(4, nk, 1);
+                    faqMessage = getMessageForRow(4, nk, 1);
                 }
-                cOVState_MESSAGECENTER_fillRow_48B0(self, -1, i, faqMessage, (unsigned char)cOVState_MESSAGECENTER_getFAQSubjectVariant_48B0(self, faqMessage));
+                fillRow(-1, i, faqMessage, getFAQSubjectVariant(faqMessage));
             } else {
-                cOVState_MESSAGECENTER_hideWidget_48B0(self, self->mpUnreadMail[i]);
-                cOVState_MESSAGECENTER_hideWidget_48B0(self, self->mpFAQIcon[i]);
-                cOVState_MESSAGECENTER_hideWidget_48B0(self, self->mpFrom[i]);
-                cOVState_MESSAGECENTER_hideWidget_48B0(self, self->mpNumber[i]);
-                cOVState_MESSAGECENTER_hideWidget_48B0(self, self->mpSubject[i]);
+                hideWidget(mpUnreadMail[i]);
+                hideWidget(mpFAQIcon[i]);
+                hideWidget(mpFrom[i]);
+                hideWidget(mpNumber[i]);
+                hideWidget(mpSubject[i]);
             }
         }
     }
-    unsigned char keep = self->mpMenu[0x95];
-    cUIMenu_setScrollableMenu_48B0(self->mpMenu, sel);
-    self->mpMenu[0x95] = keep;
-    unsigned char scrollByte = self->mScrollOffset;
-    self->mpMenu[0x98] = scrollByte;
+    unsigned char keep = mpMenu->mScrollItemCurrent;
+    mpMenu->setScrollableMenu(sel);
+    mpMenu->mScrollItemCurrent = keep;
+    unsigned char scrollByte = mScrollOffset;
+    mpMenu->mScrollItemOffset = scrollByte;
 }
 #endif
 
@@ -7388,13 +7159,6 @@ INCLUDE_ASM("fe/fepopupmisc", cOVState_MESSAGECENTER_getFAQSubjectVariant);
 extern int cOVState_MESSAGECENTER_expandFoldersFlag;
 extern "C" int getMessagePositionInCategory(int idx);
 
-struct sPopupEntry18_4B80 {   // a messageCenter_messageTable message (names ours)
-    int field_0x0;
-    int groupIndex;
-    int kind;
-    char pad_0xC[0x18 - 0xC];
-};
-extern sPopupEntry18_4B80 messageCenter_messageTable_4B80[] __asm__("messageCenter_messageTable");
 
 /**
  * Returns the subject variant of a FAQ-row message when cOVState_MESSAGECENTER_expandFoldersFlag is set.
@@ -7405,17 +7169,17 @@ extern sPopupEntry18_4B80 messageCenter_messageTable_4B80[] __asm__("messageCent
  * @param idx  the message index
  * @return the variant, or 0xFF when cOVState_MESSAGECENTER_expandFoldersFlag is clear or the message is not of kind 1
  */
-unsigned char cOVState_MESSAGECENTER::getFAQSubjectVariant(int idx)
+int cOVState_MESSAGECENTER::getFAQSubjectVariant(int idx)
 {
     unsigned char variant = 0xFF;
     if (cOVState_MESSAGECENTER_expandFoldersFlag == 0) {
         return 0xFF;
     }
-    sPopupEntry18_4B80* messageEntry = &messageCenter_messageTable_4B80[idx];
+    sMessage* messageEntry = &messageCenter_messageTable[idx];
     if (messageEntry->kind == 1) {
         int position = getMessagePositionInCategory(idx);
         int div = 1;
-        sPopupEntry14* groupEntry = &messageCenter_groupTable[messageEntry->groupIndex];
+        sMessageGroup* groupEntry = &messageCenter_groupTable[messageEntry->groupIndex];
         switch (groupEntry->category) {
         case 3:
             div = 10;
@@ -7449,26 +7213,7 @@ extern char str_dash[];
 extern char str_sp_gt[];
 extern char str_pct_d_d[];
 
-// a messageCenter_messageTable message (names ours, from use: its group, kind, sender and subject string)
-struct sEnt18_4C78 {
-    int f0;
-    int groupIndex;
-    int kind;
-    int sender;
-    int subject;
-    int f14;
-};
-extern sEnt18_4C78 messageCenter_messageTable_4C78[] __asm__("messageCenter_messageTable");
 
-// a messageCenter_groupTable message group (names ours)
-struct sEnt14_4C78 {
-    int type;
-    int start;
-    int count;
-    int category;
-    int isFolder;
-};
-extern sEnt14_4C78 messageCenter_groupTable_4C78[] __asm__("messageCenter_groupTable");
 
 static inline void setTexture_4C78(cUIIcon* icon, const cTextureElement* elem, int textureId)
 {
@@ -7494,9 +7239,9 @@ static inline void setTexture_4C78(cUIIcon* icon, const cTextureElement* elem, i
 void cOVState_MESSAGECENTER::fillRow(int idx, int slot, int id, unsigned char sub)
 {
     char buf[16];
-    sEnt18_4C78* messageEntry = &messageCenter_messageTable_4C78[id];
-    sEnt14_4C78* groupEntry = &messageCenter_groupTable_4C78[messageEntry->groupIndex];
-    char* messageList = (char*)getMessageList(this);
+    sMessage* messageEntry = &messageCenter_messageTable[id];
+    sMessageGroup* groupEntry = &messageCenter_groupTable[messageEntry->groupIndex];
+    sMessageList* messageList = getMessageList(this);
     if (idx == -1) {
         if (groupEntry->isFolder != 0) {
             if (id == groupEntry->start) {
@@ -7512,7 +7257,7 @@ void cOVState_MESSAGECENTER::fillRow(int idx, int slot, int id, unsigned char su
         showWidget(mpFAQIcon[slot]);
     } else {
         int mask = 1 << idx;
-        if (*(int*)(messageList + 0xC8) & mask) {
+        if (messageList->readMask & mask) {
             hideWidget(mpUnreadMail[slot]);
             hideWidget(mpFAQIcon[slot]);
         } else {
@@ -7623,8 +7368,8 @@ extern char str_cOVState_ViewPopup[];
  * Opens the view popup for a message.
  *
  * Allocates a cOVState_ViewPopup (0x70 bytes, cMemMan_alloc), constructs it (cOVState_ViewPopup_cOVState_ViewPopup with
- * mpEngine, this, @p messageIndex, @p messageNumber) and pushes it (cUIStateStack_pushPopup) on the stack at +0x18 of the object reached
- * through mpMessageScreen's word +0xD0 and that object's +0x10.
+ * mpEngine, this, @p messageIndex, @p messageNumber) and pushes it (cUIStateStack_pushPopup) on the state stack of the
+ * engine of mpMessageScreen's state.
  *
  * @param messageIndex  the message index (the popup's miMessage)
  * @param messageNumber  the number to show (miNumber; -1 from onGainFocus)
@@ -7632,10 +7377,7 @@ extern char str_cOVState_ViewPopup[];
 void cOVState_MESSAGECENTER::openViewPopup(int messageIndex, int messageNumber)
 {
     void* item = cOVState_ViewPopup_cOVState_ViewPopup((cOVState_ViewPopup*)cMemMan_alloc(0x70, str_cOVState_ViewPopup, 0, 0), mpEngine, this, messageIndex, messageNumber);
-    void* screen = mpMessageScreen;
-    void* screenOwner = *(void**)((char*)screen + 0xD0);
-    void* ownerEngine = *(void**)((char*)screenOwner + 0x10);
-    cUIStateStack_pushPopup((char*)ownerEngine + 0x18, item);
+    cUIStateStack_pushPopup(&mpMessageScreen->mpState->mpEngine->mStateStack, item);
 }
 #endif
 
@@ -7816,27 +7558,8 @@ void cOVState_ViewPopup::onWidgetCreate(cUIThing* widget)
 INCLUDE_ASM("fe/fepopupmisc", cOVState_ViewPopup_fillMessage);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-struct sPopupEntry18_5428 {   // a messageCenter_messageTable message (names ours)
-    int field_0x0;
-    int groupIndex;
-    char pad_0x8[0x4];
-    int sender;
-    char pad_0x10[0x8];
-};
-extern sPopupEntry18_5428 messageCenter_messageTable_5428[] __asm__("messageCenter_messageTable");
-
-struct sPopupEntry14_5428 {
-    int type;
-    char pad_0x4[0x10];
-};
-extern sPopupEntry14_5428 messageCenter_groupTable_5428[] __asm__("messageCenter_groupTable");
 
 
-struct sVEntryS1E5428 {
-    short delta;
-    short index;
-    unsigned short* (*fn)(void*, int);
-};
 
 extern char str_kT_BTNKeepMsg[];
 extern char str_kT_MSGFAQNumber[];
@@ -7858,8 +7581,8 @@ extern "C" void cOVState_ViewPopup_setBody(cOVState_ViewPopup* self, int idx);
  */
 void cOVState_ViewPopup::fillMessage()
 {
-    sPopupEntry18_5428* messageEntry = &messageCenter_messageTable_5428[miMessage];
-    sPopupEntry14_5428* groupEntry = &messageCenter_groupTable_5428[messageEntry->groupIndex];
+    sMessage* messageEntry = &messageCenter_messageTable[miMessage];
+    sMessageGroup* groupEntry = &messageCenter_groupTable[messageEntry->groupIndex];
     if (groupEntry->type == kMessageGroupFAQ) {
         cUIThing* buttonWidget = mpButtonSquare;
         if (buttonWidget != 0) {
@@ -7877,7 +7600,8 @@ void cOVState_ViewPopup::fillMessage()
         if (groupEntry->type == kMessageGroupFAQ) {
             unsigned short buf[0x18];
             cFELocale* mgr = SSXApp->FELocale;
-            sVEntryS1E5428* vt = (sVEntryS1E5428*)VPTR_OF(cUILocaleInterface, mgr);
+            sVEntry<unsigned short*(void*, int)>* vt =
+                (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, mgr);
             unsigned short* fmt = vt[4].fn(vthis(mgr, vt[4]), GetHashValue32(str_kT_MSGFAQNumber));
             sprintf1(buf, fmt, getMessagePositionInCategory(miMessage));
             cUIText_setUnicodeString(mpNumber, buf);
@@ -7909,13 +7633,13 @@ extern "C" void cOVState_ViewPopup_setVariantSubject(cOVState_ViewPopup* self, i
  */
 void cOVState_ViewPopup::setSubject(int idx)
 {
-    char* messageEntry = (char*)&messageCenter_messageTable[idx];
-    if (*(int*)(messageEntry + 0x8) == 1) {
+    sMessage* messageEntry = &messageCenter_messageTable[idx];
+    if (messageEntry->kind == 1) {
         setVariantSubject(idx);
     } else {
         cUIText* uiText = mpSubject;
         if (uiText != 0) {
-            cUIText_setUnicodeStringByID(uiText, *(int*)(messageEntry + 0x10));
+            cUIText_setUnicodeStringByID(uiText, messageEntry->subject);
         }
     }
 }
@@ -7994,13 +7718,12 @@ INCLUDE_ASM("fe/fepopupmisc", cOVState_ViewPopup_setBody);
  */
 void cOVState_ViewPopup::setBody(int idx)
 {
-    char* messageEntry = (char*)&messageCenter_messageTable[idx];
-    int kind = *(int*)(messageEntry + 0x8);
+    sMessage* messageEntry = &messageCenter_messageTable[idx];
+    int kind = messageEntry->kind;
     if (kind < 2) {
         if (kind >= 0) {
-            char* lineWidget = (char*)mpMessageLine0;
-            *(int*)(lineWidget + 0x14) |= 0x80;
-            cUIText_setUnicodeStringByID(mpMessageLine0, *(int*)(messageEntry + 0x14));
+            mpMessageLine0->mAttr.mWrap = true;
+            cUIText_setUnicodeStringByID(mpMessageLine0, messageEntry->body);
             cUIText* obj = mpMessageLine0;
             obj->setVisible(1);
         }
@@ -8012,17 +7735,6 @@ void cOVState_ViewPopup::setBody(int idx)
 INCLUDE_ASM("fe/fepopupmisc", cOVState_ViewPopup_onWidgetEvent);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-struct sPopupEntry18_5800 {
-    int field_0x0;
-    int groupIndex;
-    char pad_0x8[0x18 - 0x8];
-};
-extern sPopupEntry18_5800 messageCenter_messageTable_5800[] __asm__("messageCenter_messageTable");
-struct sEntry14_5800 {
-    int type;
-    char pad_0x4[0x14 - 0x4];
-};
-extern sEntry14_5800 messageCenter_groupTable_5800[] __asm__("messageCenter_groupTable");
 extern "C" void removeMessage(int id);
 
 /**
@@ -8040,8 +7752,8 @@ void cOVState_ViewPopup::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
     switch (msg) {
     case cUIState::kONOPTION: {
         int id = miMessage;
-        sPopupEntry18_5800* popupEntry = &messageCenter_messageTable_5800[id];
-        sEntry14_5800* typeEntry = &messageCenter_groupTable_5800[popupEntry->groupIndex];
+        sMessage* popupEntry = &messageCenter_messageTable[id];
+        sMessageGroup* typeEntry = &messageCenter_groupTable[popupEntry->groupIndex];
         if (typeEntry->type == kMessageGroupFAQ) {
             return;
         }
@@ -8083,8 +7795,8 @@ unsigned char getMessageCount_noarg() __asm__("getMessageCount__FPv");
 void cOVState_ViewPopup::showNextMessage()
 {
     int id = miMessage;
-    sPopupEntry18_5800* messageEntry = &messageCenter_messageTable_5800[id];
-    sEntry14_5800* groupEntry = &messageCenter_groupTable_5800[messageEntry->groupIndex];
+    sMessage* messageEntry = &messageCenter_messageTable[id];
+    sMessageGroup* groupEntry = &messageCenter_groupTable[messageEntry->groupIndex];
     if (groupEntry->type == kMessageGroupFAQ) {
         int n = getNextMessageInGroup(id);
         if (n == -1) {
@@ -8096,10 +7808,10 @@ void cOVState_ViewPopup::showNextMessage()
         miNumber = miNumber + 1;
         fillMessage();
     } else if (countUnreadMessages() > 0) {
-        sPopupList* messageList = getMessageList_list();
+        sMessageList* messageList = getMessageList();
         int idx;
         miMessage = findUnreadMessage(&idx);
-        messageList->mask |= 1 << idx;
+        messageList->readMask |= 1 << idx;
         miNumber = getMessageCount_noarg() - idx;
         fillMessage();
     } else {
@@ -8129,8 +7841,8 @@ int cOVState_ViewPopup::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigne
     case cUIMenu::kONMISC:
         return 0;
     case cUIMenu::kONOPTION: {
-        sPopupEntry18* popupEntry = &messageCenter_messageTable[miMessage];
-        sPopupEntry14* typeEntry = &messageCenter_groupTable[popupEntry->groupIndex];
+        sMessage* popupEntry = &messageCenter_messageTable[miMessage];
+        sMessageGroup* typeEntry = &messageCenter_groupTable[popupEntry->groupIndex];
         return typeEntry->type != kMessageGroupFAQ;
     }
     }
@@ -8158,8 +7870,8 @@ unsigned char cOVState_ViewPopup::getSubjectVariant(int idx)
     }
     int position = getMessagePositionInCategory(idx);
     int div = 1;
-    sPopupEntry18* messageEntry = &messageCenter_messageTable[idx];
-    sPopupEntry14* groupEntry = &messageCenter_groupTable[messageEntry->groupIndex];
+    sMessage* messageEntry = &messageCenter_messageTable[idx];
+    sMessageGroup* groupEntry = &messageCenter_groupTable[messageEntry->groupIndex];
     switch (groupEntry->category) {
     case 3:
         div = 10;
@@ -8221,10 +7933,6 @@ extern char str_overlayOptpct_d[];
 extern char str_kT_OVRCMNFinalRound[];
 
 
-struct sIdx5_5B80 {
-    int v[5];
-};
-extern sIdx5_5B80 D_0046E488;
 
 
 /**
@@ -8237,7 +7945,8 @@ extern sIdx5_5B80 D_0046E488;
  * run 1 and run 2 scores and the total (cGameModeMan_getHeatScore) or DNF for a human rider who gave up
  * (cGameModeMan_bGiveUp); the player's help_current0N marker shows in heat 1 (kT_CMNHELPEarnedEnoughPoints in a final
  * qualifying round), help_advance or help_sorry in heat 2, and the five overlayOpt buttons take their option ids from
- * D_0046E488 (names cOVState_overlayOptionTextIDs, kT_OVRCMNFinalRound for a final round), stored at +0x18.
+ * {1, 5, 6, 7, 8} (retail's constant D_0046E488; names cOVState_overlayOptionTextIDs, kT_OVRCMNFinalRound for a final
+ * round), stored in their mMiscData.
  */
 void cOVState_HEAT_STANDINGS::onCreateScreen()
 {
@@ -8379,35 +8088,35 @@ void cOVState_HEAT_STANDINGS::onCreateScreen()
         }
     }
     {
-        sIdx5_5B80 ids = D_0046E488;
+        int ids[5] = {1, 5, 6, 7, 8};
         char name[32];
         int i;
         cUIState_hideObjSafe(this, str_help_advance);
         cUIState_hideObjSafe(this, str_help_sorry);
         if (any) {
-            ids.v[0] = 2;
+            ids[0] = 2;
         } else if (kind == 2) {
             if (cGameModeMan_iRanking[cBENewPlayerInterface_getHumanRider(iface1, 0)] < 3) {
                 cUIState_showObjSafe(this, str_help_advance);
             } else {
                 cUIState_showObjSafe(this, str_help_sorry);
-                ids.v[0] = kind;
+                ids[0] = kind;
             }
         }
         for (i = 0; i < 5; i++) {
             sprintf(name, str_overlayOptpct_d, i);
-            cFELocale* object = (cFELocale*)((cUIThing*)cUIScreen_getObjectByHashName(mpScreen,
-                    GetHashValue32(name)));
-            if (((cUIThing*)object) != 0) {
+            cUIThing* object = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(name));
+            if (object != 0) {
                 if (i < 5) {
-                    cUIText_setUnicodeStringByID((cUIText*)object, GetHashValue32(cOVState_overlayOptionTextIDs[ids.v[i]]));
-                    if (i == 0 && ids.v[0] == 1 && info->iNextHeat == 3) {
+                    cUIText_setUnicodeStringByID((cUIText*)object,
+                                                 GetHashValue32(cOVState_overlayOptionTextIDs[ids[i]]));
+                    if (i == 0 && ids[0] == 1 && info->iNextHeat == 3) {
                         cUIText_setUnicodeStringByID((cUIText*)object, GetHashValue32(str_kT_OVRCMNFinalRound));
                     }
-                    object->mpLocaleFile[4] = (cLocaleFile*)ids.v[i];
+                    object->mMiscData = ids[i];
                 } else {
-                    ((cUIThing*)object)->setVisible(0);
-                    ((cUIThing*)object)->setStatic(1);
+                    object->setVisible(0);
+                    object->setStatic(1);
                 }
             }
         }
@@ -8632,10 +8341,6 @@ extern "C" void cUIIcon_setTextureByHashValue(void* obj, int hash);
 extern int cGameModeMan_iCharRank[];
 extern char* cOVState_overlayOptionTextIDs[];
 extern int cOVState_platinumMedalFlag;
-struct sIdx5_6718 {
-    int v[5];
-};
-extern sIdx5_6718 D_0046E648;
 extern char str_screenData[];
 extern char str_track_event[];
 extern char str_kT_cmnRaceCaps_b[];
@@ -8836,7 +8541,7 @@ bool cOVState_FINAL_STANDINGS::onGainTransition(int)
                 cUIState_hideObjSafe(this, buf);
             }
         }
-        sIdx5_6718 ids = D_0046E648;
+        int ids[5] = {2, 5, 6, 7, 8};
         int same = 0;
         if (players == 2 && track != 0 && track != 5) {
             same = cGameModeMan::uiFinalScores[pl0] == cGameModeMan::uiFinalScores[pl1];
@@ -8851,7 +8556,7 @@ bool cOVState_FINAL_STANDINGS::onGainTransition(int)
                 }
             } else if (track == 0 && mode < 3) {
                 if (cGameModeMan_iRanking[pl0] < 3) {
-                    ids.v[0] = 1;
+                    ids[0] = 1;
                     if (mode == 1) {
                         cUIText_setUnicodeStringByID(uiText, GetHashValue32(str_kT_OVRCongratGoToSemi));
                     } else {
@@ -8874,10 +8579,10 @@ bool cOVState_FINAL_STANDINGS::onGainTransition(int)
                 cUIText_setUnicodeStringByID(uiText, GetHashValue32(str_kT_OVRHELPSorryLose));
             }
             if (players == 1) {
-                ids.v[0] = 3;
+                ids[0] = 3;
             }
         } else {
-            ids.v[0] = 3;
+            ids[0] = 3;
             if (SSXApp->Game->AI->NumberOfRidersAllocated != players || same) {
                 ((cUIThing*)uiText)->setVisible(0);
             } else {
@@ -8893,7 +8598,7 @@ bool cOVState_FINAL_STANDINGS::onGainTransition(int)
             }
         }
         if (done && players != 2 && players != 1) {
-            ids.v[0] = 2;
+            ids[0] = 2;
         }
         int show2 = 0;
         cUIState_hideObjSafe(this, str_gold);
@@ -8958,11 +8663,12 @@ bool cOVState_FINAL_STANDINGS::onGainTransition(int)
                     }
                 } else {
                     if (i < 5) {
-                        cUIText_setUnicodeStringByID((cUIText*)button, GetHashValue32(cOVState_overlayOptionTextIDs[ids.v[i]]));
-                        if (i == 0 && ids.v[0] == 1 && raceSetup->iNextHeat == 3) {
+                        cUIText_setUnicodeStringByID((cUIText*)button,
+                                                     GetHashValue32(cOVState_overlayOptionTextIDs[ids[i]]));
+                        if (i == 0 && ids[0] == 1 && raceSetup->iNextHeat == 3) {
                             cUIText_setUnicodeStringByID((cUIText*)button, GetHashValue32(str_kT_OVRCMNFinalRound));
                         }
-                        button->mMiscData = ids.v[i];
+                        button->mMiscData = ids[i];
                     } else {
                         button->setVisible(0);
                         button->setStatic(1);
@@ -9308,9 +9014,9 @@ void cOVState_RACE_FINISHOV::onCreateScreen()
     }
     cOVState_onCreateScreen(this);
     mElapsedTime = 0.0f;
-    char* obj = (char*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Menu0000_b));
-    if (obj != 0) {
-        *(int*)(obj + 0x90) |= 8;
+    cUIMenu* menu = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Menu0000_b));
+    if (menu != 0) {
+        menu->mAttrMenu.mDisableDirSound = true;
     }
     int* modeData = (int*)SSXApp->GameModeMan;
     cBE_getInterface_Fv(cBE_getBE(), 0);
@@ -9326,7 +9032,6 @@ void cOVState_RACE_FINISHOV::onCreateScreen()
     cUIState_hideObjSafe(this, str_finalrun);
     cUIObj_7BB0* screenWidget = (cUIObj_7BB0*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_pointstotal));
     cUIText_setAsciiString((cUIText*)screenWidget, formatMinutesSeconds(fptoui(cGameModeMan::uiFinalScores[pl] * 0.01666666753590107f)));
-    int off = pl * 4;
     int i;
     for (i = 1; i < 7; i++) {
         sprintf(buf, str_placepct_d, i);
@@ -9372,9 +9077,9 @@ void cOVState_RACE_FINISHOV::onCreateScreen()
     } else {
         screenWidget->setVisible(0);
     }
-    char* humanRider = *(char**)((char*)SSXApp->Game->AI + off + 0x28);
+    cRider* humanRider = SSXApp->Game->AI->Riders[pl];
     if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER
-        || *(int*)(humanRider + 0x480) != 0
+        || humanRider->mDidNotFinish != 0
         || cBENewRaceInterface_newRace.cGameEvent == kGAMEEVENT_TIME_PEAK1
         || cBENewRaceInterface_newRace.cGameEvent == kGAMEEVENT_TIME_PEAK2
         || cBENewRaceInterface_newRace.cGameEvent == kGAMEEVENT_TIME_PEAK3) {
@@ -9529,9 +9234,9 @@ void cOVState_BASSSP_QUAL_FINISHOV::onCreateScreen()
     }
     cOVState_onCreateScreen(this);
     mElapsedTime = 0.0f;
-    char* obj = (char*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Menu0000_b));
-    if (obj != 0) {
-        *(int*)(obj + 0x90) |= 8;
+    cUIMenu* menu = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Menu0000_b));
+    if (menu != 0) {
+        menu->mAttrMenu.mDisableDirSound = true;
     }
     cBE_getInterface_Fv(cBE_getBE(), 0);
     void* iface1 = cBE_getInterface_Fv(cBE_getBE(), 1);
@@ -9587,7 +9292,6 @@ void cOVState_BASSSP_QUAL_FINISHOV::onCreateScreen()
     } else {
         cUIState_hideObjSafe(this, str_bronze);
     }
-    int off = pl * 4;
     int i;
     cUIThing* screenWidget;
     for (i = 1; i < 7; i++) {
@@ -9605,7 +9309,7 @@ void cOVState_BASSSP_QUAL_FINISHOV::onCreateScreen()
     cFELocale* loc = SSXApp->FELocale;
     sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, loc);
     strcpy1(fmt, vt[4].fn(vthis(loc, vt[4]), GetHashValue32(str_kT_OVRCMNPointstotal)));
-    sprintf1(text, fmt, *(unsigned int*)((char*)cGameModeMan::uiFinalScores + off));
+    sprintf1(text, fmt, cGameModeMan::uiFinalScores[pl]);
     cUIText_setUnicodeString(screenWidget, text);
     screenWidget = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_new_record));
     int vis = 0;
@@ -9617,9 +9321,9 @@ void cOVState_BASSSP_QUAL_FINISHOV::onCreateScreen()
     } else {
         screenWidget->setVisible(0);
     }
-    char* humanRider = *(char**)((char*)SSXApp->Game->AI + off + 0x28);
+    cRider* humanRider = SSXApp->Game->AI->Riders[pl];
     if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER
-        || *(int*)(humanRider + 0x480) != 0
+        || humanRider->mDidNotFinish != 0
         || cBENewRaceInterface_newRace.cGameEvent == kGAMEEVENT_POINTS_PEAK1
         || cBENewRaceInterface_newRace.cGameEvent == kGAMEEVENT_POINTS_PEAK2
         || cBENewRaceInterface_newRace.cGameEvent == kGAMEEVENT_POINTS_PEAK3
@@ -9761,10 +9465,6 @@ extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern int cGameModeMan_iRanking[];
 extern int cGameModeMan_bGiveUp[];
 extern char* cOVState_overlayOptionTextIDs[];
-struct sIdx3_8920 {
-    int v[3];
-};
-extern sIdx3_8920 D_0046E9B0;
 extern char str_70peakchal_results[];
 extern char str_OV_darkblue[];
 extern char str_title1[];
@@ -9869,7 +9569,7 @@ done:
         screenWidget->setVisible(0);
     }
     {
-        sIdx3_8920 ids = D_0046E9B0;
+        int ids[3] = {2, 5, 8};
         char name[32];
         int i;
         for (i = 0; i < 5; i++) {
@@ -9877,8 +9577,9 @@ done:
             screenWidget = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(name));
             if (screenWidget != 0) {
                 if (i < 3) {
-                    cUIText_setUnicodeStringByID((cUIText*)screenWidget, GetHashValue32(cOVState_overlayOptionTextIDs[ids.v[i]]));
-                    screenWidget->mMiscData = ids.v[i];
+                    cUIText_setUnicodeStringByID((cUIText*)screenWidget,
+                                                 GetHashValue32(cOVState_overlayOptionTextIDs[ids[i]]));
+                    screenWidget->mMiscData = ids[i];
                 } else {
                     screenWidget->setVisible(0);
                     screenWidget->setStatic(1);

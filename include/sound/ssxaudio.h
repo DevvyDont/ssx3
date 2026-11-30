@@ -595,7 +595,7 @@ struct cSSXAudio : cController {
     int GetBoardBank(int surfaceType) __asm__("cSSXAudio_GetBoardBank");
     void BeginAllRiderSound() __asm__("cSSXAudio_BeginAllRiderSound");
     void BeginRiderSound(cRider* rider) __asm__("cSSXAudio_BeginRiderSound");
-    void StopRiderSound(int Rider) __asm__("cSSXAudio_StopRiderSound");
+    void StopRiderSound(cRider* Rider) __asm__("cSSXAudio_StopRiderSound");
     void StopAllRiderSounds() __asm__("cSSXAudio_StopAllRiderSounds");
     void HandleChatter(cBankMonitorInstance* obj) __asm__("cSSXAudio_HandleChatter");
     void HandleGlide(cBankMonitorInstance* obj) __asm__("cSSXAudio_HandleGlide");
@@ -681,7 +681,7 @@ struct cSSXAudio : cController {
     void PlayWipeoutRecoverHit(cRider* obj, float x) __asm__("cSSXAudio_PlayWipeoutRecoverHit");
     void PlayWipeoutRecoverFull(cRider* obj) __asm__("cSSXAudio_PlayWipeoutRecoverFull");
     int GetSpeechVolumeIdentifier(int instanceIndex, const char* name) __asm__("cSSXAudio_GetSpeechVolumeIdentifier");
-    void* UpdateSpeechVolume(int instanceIndex, int type, int charIndex) __asm__("cSSXAudio_UpdateSpeechVolume");
+    float* UpdateSpeechVolume(int instanceIndex, int type, int charIndex) __asm__("cSSXAudio_UpdateSpeechVolume");
     void PlayGrunt(cRider* vrider, int length, int allowAI) __asm__("cSSXAudio_PlayGrunt");
     int SetMode(int value) __asm__("cSSXAudio_SetMode");
     int PlayPositional(int streamIndex, const char* fileName, int fileOffset, int position, int holdTime, int userInfo,
@@ -713,8 +713,8 @@ struct cSSXAudio : cController {
     void SetCurrVolume(float volume, int ch) __asm__("cSSXAudio_SetCurrVolume");
     float GetCurrSetVolume(int volumeIndex) __asm__("cSSXAudio_GetCurrSetVolume");
     float GetCurrAppliedVolume(int volumeIndex, int charIndex) __asm__("cSSXAudio_GetCurrAppliedVolume");
-    void* GetCurrAppliedVolumePtr(int volumeIndex, int charIndex) __asm__("cSSXAudio_GetCurrAppliedVolumePtr");
-    char* GetCurrSetVolumePtr(int idx) __asm__("cSSXAudio_GetCurrSetVolumePtr");
+    float* GetCurrAppliedVolumePtr(int volumeIndex, int charIndex) __asm__("cSSXAudio_GetCurrAppliedVolumePtr");
+    float* GetCurrSetVolumePtr(int idx) __asm__("cSSXAudio_GetCurrSetVolumePtr");
     void IncCurrVolume(int idx) __asm__("cSSXAudio_IncCurrVolume");
     void DecCurrVolume(int idx) __asm__("cSSXAudio_DecCurrVolume");
     void DuckVolume(int mask, float finalLevel, float time) __asm__("cSSXAudio_DuckVolume");

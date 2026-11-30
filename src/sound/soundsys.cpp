@@ -1212,7 +1212,7 @@ extern "C" void cMonitor_MONITOR_DestroyAll1(void* bank, long id);
  * @param Rider  the rider (On Tour cRider* Rider)
  */
 // PORT: the 8-byte stream id is passed by value from an unaligned global (64-bit `long`).
-void cSSXAudio::StopRiderSound(int Rider)
+void cSSXAudio::StopRiderSound(cRider* Rider)
 {
     cBankManager* bankManager = this;
     bankManager->BANKMONITOR_DestroyAllWithPtr(Rider);
@@ -6920,16 +6920,16 @@ extern "C" void cSSXAudio_DuckToStream(void* self, int a1, float f0, float f1);
  * @param charIndex  the character index passed on to cSSXAudio_GetCurrAppliedVolumePtr
  * @return a pointer to the volume (float), or 0
  */
-void* cSSXAudio::UpdateSpeechVolume(int instanceIndex, int type, int charIndex)
+float* cSSXAudio::UpdateSpeechVolume(int instanceIndex, int type, int charIndex)
 {
     if (instanceIndex == 0) {
         if (type == keVolumeControl_DJ) {
             cSSXAudio_DuckToStream(this, 0, 0.9999024868011475f, 0.6499993801116943f);
         }
         if (type == kFrontEndDJVolumeClass) {
-            return (char*)&mFrontEndDJVolume;
+            return &mFrontEndDJVolume;
         }
-        return cSSXAudio_GetCurrAppliedVolumePtr(this, type, charIndex);
+        return GetCurrAppliedVolumePtr(type, charIndex);
     }
     return 0;
 }
@@ -11475,17 +11475,6 @@ void cCrowdInstance_Update_c(sCrowd4E88* self)
 //100%
 INCLUDE_ASM("sound/soundsys", cCrowdInstance_SetObjectLoudness);
 #ifdef SKIP_ASM
-struct s2A5CD8Entry {
-    int active;
-    int value;
-    int pad;
-};
-
-struct s2A5CD8 {
-    char pad[0x20];
-    s2A5CD8Entry entries[1];
-};
-
 /**
  * Sets the loudness of one crowd object of a crowd instance, when that slot is in use.
  *
@@ -11494,11 +11483,11 @@ struct s2A5CD8 {
  * @param i  the crowd object slot, or a negative value for none
  * @param newValue  the loudness, 0..127
  */
-extern "C" void cCrowdInstance_SetObjectLoudness(s2A5CD8* self, int i, int newValue)
+void cCrowdInstance::SetObjectLoudness(int i, int newValue)
 {
     if (i >= 0) {
-        if (self->entries[i].active) {
-            self->entries[i].value = newValue;
+        if (mCrowdObjectsInfo[i].pCrowdObjectPos) {
+            mCrowdObjectsInfo[i].loudness = newValue;
         }
     }
 }
@@ -11654,24 +11643,6 @@ int cCrowdInstance::AddObject(cBankMonitor* objectOpts, int key)
 INCLUDE_ASM("sound/soundsys", cCrowdInstance_RemoveObject);
 #ifdef SKIP_ASM
 
-struct sSsVoice62F0 { int sampleID; int id; int refs; };
-struct sSsEnt62F0 { int active; int f4; sSsVoice62F0* v; };
-struct sSsMgr62F0 {
-    int mViewPort;
-    char pad4[0x20 - 0x4];
-    sSsEnt62F0 ent[15];         // 0x20
-    int nactive;                // 0xD4
-    char padD8[0x170 - 0xD8];
-    int nvoices;                // 0x170
-    int id;                     // 0x174
-    int mLoudness;                   // 0x178
-    int f17C;
-    int state;                  // 0x180
-    int f184;
-    float vol;                  // 0x188
-    int mCurrentCheer;                   // 0x18C
-};
-
 /**
  * Removes a crowd object from a crowd instance, stopping its ambient loop when no object feeds it any more.
  *
@@ -11687,33 +11658,32 @@ struct sSsMgr62F0 {
  */
 void cCrowdInstance::RemoveObject(int idx, float fade)
 {
-    sSsMgr62F0* self = (sSsMgr62F0*)this;
     if (idx < 0) return;
-    if (self->ent[idx].active == 0) return;
-    sSsVoice62F0* ambientInfo = self->ent[idx].v;
-    self->nactive--;
-    self->ent[idx].active = 0;
-    self->ent[idx].v = 0;
-    if (--ambientInfo->refs == 0) {
-        if (ambientInfo->id >= 0) {
-            gpCrowdSys->BANKMONITOR_StopHandle(ambientInfo->id, 1, fade);
+    if (mCrowdObjectsInfo[idx].pCrowdObjectPos == 0) return;
+    tCrowdAmbientInfo* ambientInfo = mCrowdObjectsInfo[idx].pInfo;
+    mNumCrowdObjects--;
+    mCrowdObjectsInfo[idx].pCrowdObjectPos = 0;
+    mCrowdObjectsInfo[idx].pInfo = 0;
+    if (--ambientInfo->numObjects == 0) {
+        if (ambientInfo->handle >= 0) {
+            gpCrowdSys->BANKMONITOR_StopHandle(ambientInfo->handle, 1, fade);
         }
-        ambientInfo->id = -1;
+        ambientInfo->handle = -1;
         ambientInfo->sampleID = -1;
-        self->mCurrentCheer = 0;
-        self->nvoices--;
+        mCurrentCheer = 0;
+        mNumCrowdAmbience--;
     }
-    if (self->nactive != 0) return;
-    if (self->vol > 0.25f) self->vol = 0.25f;
-    if (self->id >= 0) {
+    if (mNumCrowdObjects != 0) return;
+    if (mCheerTimeLeft > 0.25f) mCheerTimeLeft = 0.25f;
+    if (mCheerHandle >= 0) {
         if (fade == 0.0f) {
-            gpCrowdSys->BANKMONITOR_StopHandle(self->id, 2, fade);
+            gpCrowdSys->BANKMONITOR_StopHandle(mCheerHandle, 2, fade);
         }
-        self->id = -1;
-        if (self->state == 2) self->state = 1;
+        mCheerHandle = -1;
+        if (mCheerState == 2) mCheerState = 1;
     }
-    self->mLoudness = 0;
-    self->mViewPort = -1;
+    mLoudness = 0;
+    mViewPort = -1;
 }
 #endif
 
@@ -12026,36 +11996,14 @@ INCLUDE_ASM("sound/soundsys", cCrowdSys_Init);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" void tCrowdEventData_FreeSamples(tCrowdEventData*);
-struct sSndFileBuf;
-extern "C" FileParser* __10FileParserPCci(FileParser* self, const char* name, int flags);
-extern "C" bool FileParser_FindSection(FileParser* self, const char* name);
-extern "C" void cCrowdSys_ReadSection(cCrowdSys* self, void* parser);
-extern "C" void _$_10FileParser(FileParser* self, int flags);
 extern const char str_CrowdInstances[];
 extern const char str_GLOBAL[];
-
-struct sSnd6D78Voice : public cCrowdInstance_cCrowdInstance_sObj {
-    void operator delete[](void* p, unsigned int size);
-};
-struct sSnd6D78Self {
-    char pad0[0x14];
-    int count;                  // 0x14
-    sSnd6D78Voice* voices;      // 0x18
-    tCrowdData ent[3];          // 0x1C (cCrowdSys::mCrowdData)
-};
-struct sSnd6D78Parser {
-    int size;
-    char* data;
-    char* cur;
-    char token[0x800];
-};
 
 /**
  * Sets up the crowd system: @p n crowd instances, all sample lists cleared, then crowd.inf's GLOBAL and level sections.
  *
  * Allocates the instances (operator new[], "CrowdInstances") into mpCrowdInstances, clears every intensity's mAttack,
- * mDecay, mMaxBend and sample lists, gives each instance the cheer bank @p cheerBank (unk_0D8), and reads the file
+ * mDecay, mMaxBend and sample lists, gives each instance the cheer bank @p cheerBank (mCrowdBank), and reads the file
  * @p name with a FileParser: section "GLOBAL" and then section @p key go through cCrowdSys_ReadSection. cSSXAudio_InGameLoad
  * calls it with 2 instances in the multiplayer game path, else 1, and bank 5.
  *
@@ -12064,29 +12012,27 @@ struct sSnd6D78Parser {
  * @param n  the number of crowd instances (viewports)
  * @param cheerBank  the bank the cheers play from
  */
-extern "C" void cCrowdSys_Init(sSnd6D78Self* self, const char* name, const char* key, int n, int cheerBank)
+void cCrowdSys::Init(const char* name, const char* key, int n, int cheerBank)
 {
-    self->count = n;
-    sSnd6D78Voice*& slot = self->voices;
-    slot = new (str_CrowdInstances, 0, 0) sSnd6D78Voice[n];
+    mNumInstances = n;
+    cCrowdInstance*& instances = mpCrowdInstances;
+    instances = new (str_CrowdInstances, 0, 0) cCrowdInstance[n];
     for (int i = 0; i < 3; i++) {
-        self->ent[i].mAttack = 0.0f;
-        self->ent[i].mDecay = 0.0f;
-        self->ent[i].mMaxBend = 0.0f;
-        self->ent[i].mAnticipate.FreeSamples();
-        self->ent[i].mFall.FreeSamples();
-        self->ent[i].mTrick.FreeSamples();
+        mCrowdData[i].mAttack = 0.0f;
+        mCrowdData[i].mDecay = 0.0f;
+        mCrowdData[i].mMaxBend = 0.0f;
+        mCrowdData[i].mAnticipate.FreeSamples();
+        mCrowdData[i].mFall.FreeSamples();
+        mCrowdData[i].mTrick.FreeSamples();
     }
     for (int i = 0; i < n; i++) {
-        self->voices[i].mCrowdBank = cheerBank;
+        mpCrowdInstances[i].mCrowdBank = cheerBank;
     }
-    sSnd6D78Parser infParser;
-    __10FileParserPCci((FileParser*)((FileParser*)&infParser), name, 0x100);
-    infParser.cur = infParser.data;
-    if (FileParser_FindSection((FileParser*)(&infParser), str_GLOBAL)) ((cCrowdSys*)self)->ReadSection(&infParser);
-    infParser.cur = infParser.data;
-    if (FileParser_FindSection((FileParser*)(&infParser), key)) ((cCrowdSys*)self)->ReadSection(&infParser);
-    _$_10FileParser((FileParser*)(&infParser), 2);
+    FileParser infParser(name, 0x100);
+    infParser.mPtr = infParser.mBasePtr;
+    if (infParser.FindSection(str_GLOBAL)) ReadSection(&infParser);
+    infParser.mPtr = infParser.mBasePtr;
+    if (infParser.FindSection(key)) ReadSection(&infParser);
 }
 #endif
 
@@ -12094,27 +12040,20 @@ extern "C" void cCrowdSys_Init(sSnd6D78Self* self, const char* name, const char*
 INCLUDE_ASM("sound/soundsys", cCrowdSys_Shutdown);
 #ifdef SKIP_ASM
 extern "C" void cCrowdSys_RemoveAllObjects(cCrowdSys* self);
-extern "C" void _$_14cCrowdInstance(cCrowdInstance* p, int flags);
 
 /**
  * Shuts the crowd system down: removes all crowd objects, destroys the crowd instances and frees the sample lists.
  *
- * Calls cCrowdSys_RemoveAllObjects, destroys each instance from the last one down (cCrowdInstance::~cCrowdInstance(.., 0)), frees the array
- * (cMemMan_free at its -0x10 header) and clears mpCrowdInstances and mNumInstances, then clears every intensity's
+ * Calls cCrowdSys_RemoveAllObjects, deletes the instance array (delete[]: each cCrowdInstance::~cCrowdInstance from
+ * the last one down, then cMemMan_free) and clears mpCrowdInstances and mNumInstances, then clears every intensity's
  * mAttack, mDecay, mMaxBend and its ANTICIPATE, FALL and TRICK lists (tCrowdEventData_FreeSamples). cSSXAudio_InGamePurge and
  * _$_9cCrowdSys call it.
  */
 void cCrowdSys::Shutdown()
 {
     RemoveAllObjects();
-    cCrowdInstance* base = mpCrowdInstances;
-    if (base != 0) {
-        cCrowdInstance* curInstance = base + *(int*)((char*)base - 0x10);
-        while (mpCrowdInstances != curInstance) {
-            curInstance--;
-            _$_14cCrowdInstance(curInstance, 0);
-        }
-        cMemMan_free((char*)mpCrowdInstances - 0x10);
+    if (mpCrowdInstances != 0) {
+        delete[] mpCrowdInstances;
         mpCrowdInstances = 0;
         mNumInstances = 0;
     }
@@ -12260,7 +12199,7 @@ void cCrowdSys::SetObjectLoudness(int id, int value)
         int instance;
         int slot;
         UnpackHandle(id, &instance, &slot);
-        cCrowdInstance_SetObjectLoudness((s2A5CD8*)&mpCrowdInstances[instance], slot, value);
+        mpCrowdInstances[instance].SetObjectLoudness(slot, value);
     }
 }
 #endif

@@ -49,6 +49,74 @@ struct cUIMenu;
 // next-message step (cOVState_ViewPopup_showNextMessage) walks the folder instead of the queue.
 enum { kMessageGroupFAQ = 4 };
 
+// The message center's data (fe/fepopupmisc): the static tables messageCenter_groupTable (61 groups) and
+// messageCenter_messageTable (256 messages), and the human rider's message list (getMessageList). EA's struct and
+// member names are unknown (no On Tour DWARF, no preview accessor): the struct names below are ours (helper structs,
+// `s` prefix) and each member is named from its retail use.
+
+// One message group of messageCenter_groupTable (0x14; struct and member names ours).
+struct sMessageGroup {
+    int type;       // 0x00 [U] runTimedMessageHooks delivers the groups of one type; kMessageGroupFAQ for the FAQ
+                    //      folders (countMessageRows / getMessageForRow, cOVState_ViewPopup)
+    int start;      // 0x04 [U] the group's first message (messageCenter_messageTable index): initMessageGroups sums the
+                    //      counts into it; the queue*Message functions queue start + n
+    int count;      // 0x08 [U] its message count (initMessageGroups); pickForeshadowMessage picks from start .. +count
+    int category;   // 0x0C [U] isMessageInCategory / isMessageGroupInCategory compare it
+    int isFolder;   // 0x10 [U] getMessageForRow and cOVState_MESSAGECENTER_fillRow: a folder row (+ / - / > marks)
+};
+CHECK_OFFSET(sMessageGroup, type, 0x00);
+CHECK_OFFSET(sMessageGroup, start, 0x04);
+CHECK_OFFSET(sMessageGroup, count, 0x08);
+CHECK_OFFSET(sMessageGroup, category, 0x0C);
+CHECK_OFFSET(sMessageGroup, isFolder, 0x10);
+CHECK_SIZE(sMessageGroup, 0x14);
+
+// One message of messageCenter_messageTable (0x18; struct and member names ours).
+struct sMessage {
+    char unk_00[0x4];   // 0x00 no access seen
+    int groupIndex;     // 0x04 [U] its group in messageCenter_groupTable (removeGroupMessages, the row and popup code)
+    int kind;           // 0x08 [U] 1: the subject has a variant (queueMessage picks one, setSubject / fillRow print
+                        //      it); cOVState_ViewPopup_setBody shows the body for 0 and 1
+    int sender;         // 0x0C [U] the sender: pickForeshadowMessage tests it with isSameCharacterId, fillRow /
+                        //      fillMessage show getMessageSenderName(sender)
+    int subject;        // 0x10 [U] the subject's text id (cUIText_setUnicodeStringByID in setSubject / fillRow)
+    int body;           // 0x14 [U] the body's text id (cOVState_ViewPopup_setBody)
+};
+CHECK_OFFSET(sMessage, groupIndex, 0x04);
+CHECK_OFFSET(sMessage, kind, 0x08);
+CHECK_OFFSET(sMessage, sender, 0x0C);
+CHECK_OFFSET(sMessage, subject, 0x10);
+CHECK_OFFSET(sMessage, body, 0x14);
+CHECK_SIZE(sMessage, 0x18);
+
+// One entry of the message list (0x8; struct and member names ours).
+struct sMessageListEntry {
+    int messageId;          // 0x0 [U] the queued message (messageCenter_messageTable index): queueMessage,
+                            //     getListMessageId
+    unsigned char variant;  // 0x4 [U] its subject variant (queueMessage's flag or pickMessageVariant;
+                            //     getListMessageVariant returns it, 0xFF for none)
+    char unk_05[0x3];       // 0x5 padding
+};
+CHECK_SIZE(sMessageListEntry, 0x8);
+
+// The human rider's message list (struct and member names ours): getMessageList returns it (a record inside the rider's
+// career data, cBENewPlayerInterface_getRiderMessages).
+struct sMessageList {
+    sMessageListEntry entries[25];  // 0x00 [U] queueMessage appends, removeMessageAt moves the later entries down
+    int readMask;                   // 0xC8 [U] bit i set: entry i was read (queueMessage clears the new entry's bit,
+                                    //      fillRow shows the unread-mail icon while it is clear)
+    unsigned char count;            // 0xCC [U] the number of entries (queueMessage, getMessageCount)
+};
+CHECK_OFFSET(sMessageList, entries, 0x00);
+CHECK_OFFSET(sMessageList, readMask, 0xC8);
+CHECK_OFFSET(sMessageList, count, 0xCC);
+
+extern sMessageGroup messageCenter_groupTable[];
+extern sMessage messageCenter_messageTable[];
+// getMessageList takes a parameter it never reads: callers pass one (cOVState_MESSAGECENTER_fillRow its this) or none.
+sMessageList* getMessageList() __asm__("getMessageList");
+sMessageList* getMessageList(void*) __asm__("getMessageList");
+
 struct cOVState_MESSAGECENTER : public cOVState {
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
     //   [R] cOVState_MESSAGECENTER_vtbl, stored by cOVState_MESSAGECENTER_cOVState_MESSAGECENTER (after cOVState's
@@ -96,8 +164,9 @@ struct cOVState_MESSAGECENTER : public cOVState {
                                     //       cOVState_MESSAGECENTER_fillRows also reads its low byte with lbu for the menu's byte 0x98)
     int unk_178;                    // 0x178 no access seen (placed by the 0x180 size)
     cUIScreen* mpMessageScreen;     // 0x17C [U] onCreateScreen (cOVState_MESSAGECENTER_onCreateScreen) stores the "112messagecenter" screen
-                                    //       (cUIEngine_addScreenByHashName, then cUIScreen_playFrame); cOVState_MESSAGECENTER_openViewPopup reads
-                                    //       its word at 0xD0 (the screen's engine path to the state stack); onWidgetEvent
+                                    //       (cUIEngine_addScreenByHashName, then cUIScreen_playFrame);
+                                    //       cOVState_MESSAGECENTER_openViewPopup pushes onto its mpState's engine's
+                                    //       state stack; onWidgetEvent
                                     //       plays its "TransitionOut" frame
 
     // Methods bound to their retail symbols by asm labels.
@@ -118,7 +187,7 @@ struct cOVState_MESSAGECENTER : public cOVState {
     void hideWidget(cUIThing* obj) __asm__("cOVState_MESSAGECENTER_hideWidget");
     void showWidget(cUIThing* obj) __asm__("cOVState_MESSAGECENTER_showWidget");
     void fillRows() __asm__("cOVState_MESSAGECENTER_fillRows");
-    unsigned char getFAQSubjectVariant(int idx) __asm__("cOVState_MESSAGECENTER_getFAQSubjectVariant");
+    int getFAQSubjectVariant(int idx) __asm__("cOVState_MESSAGECENTER_getFAQSubjectVariant");
     void fillRow(int idx, int slot, int id, unsigned char sub) __asm__("cOVState_MESSAGECENTER_fillRow");
     void setRowSubject(int slot, int id, unsigned char lvl) __asm__("cOVState_MESSAGECENTER_setRowSubject");
     void openViewPopup(int messageIndex, int messageNumber) __asm__("cOVState_MESSAGECENTER_openViewPopup");

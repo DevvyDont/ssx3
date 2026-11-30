@@ -79,6 +79,7 @@ struct cDelayOpts {
 // cMonitorInstance_CountReset__FPvi, Enable cMonitorInstance_Enable__FPv, Disable cMonitorInstance_Disable__FPv (On
 // Tour's order).
 void operator_delete(int* p);
+void cMemMan_free(void* p);         // bx/memman (cMemMan_free__FPv)
 
 struct cMonitorInstance {
     int mEnabled;           // 0x00 [O]; [U] Enable stores 1, Disable 0
@@ -96,7 +97,7 @@ struct cMonitorInstance {
     int mData4;             // 0x28 [O]; [U] Create
 
     // Methods bound to their retail symbols by asm labels.
-    void Create(int Freq, long key, int Ptr, int Data1, int Data2, int Data3, int Data4)
+    void Create(int Freq, tSndCallback CallbackFn, void* Ptr, int Data1, int Data2, int Data3, int Data4)
         __asm__("cMonitorInstance_Create");
     bool IsFree() __asm__("cMonitorInstance_IsFree");
     void Reset() __asm__("cMonitorInstance_Reset");
@@ -226,6 +227,8 @@ struct cBankMonitorInstance {
     cBankMonitorInstance();
     ~cBankMonitorInstance();
     static void operator delete(void* p) { operator_delete((int*)p); }
+    // [R] cBankMonitor's dtor frees the array (count cookie 0x10 bytes before it) with cMemMan_free.
+    static void operator delete[](void* p) { cMemMan_free(p); }
 };
 
 CHECK_OFFSET(tBankRestartInfo, mBank, 0x0);
@@ -421,7 +424,7 @@ struct cBankMonitor : cMonitor {
     // pure here ([R] __pure_virtual; cController / cSSXAudio override them).
     virtual void BANKMONITOR_DestroyAll() __asm__("cBankMonitor_BANKMONITOR_DestroyAll");                // 2
     virtual void BANKMONITOR_DestroyAll1(tSndCallback callback) __asm__("cBankMonitor_BANKMONITOR_DestroyAll1"); // 3
-    virtual void BANKMONITOR_DestroyAllWithPtr(int id) __asm__("cBankMonitor_BANKMONITOR_DestroyAllWithPtr");  // 4
+    virtual void BANKMONITOR_DestroyAllWithPtr(void* Ptr) __asm__("cBankMonitor_BANKMONITOR_DestroyAllWithPtr");  // 4
     virtual void BANKMONITOR_Update(float time) = 0;                                                    // 5
     virtual float Calc3DPos(cBankMonitorInstance* source, SNDPLAYOPTS* outAngles) = 0;                  // 6
 
