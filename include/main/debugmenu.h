@@ -536,11 +536,11 @@ struct cShellRendererMenu : cMenu {
     // cShellRendererMenu's rows (0x130-0x31B)
     cNullMenuItem TitleItem;            // 0x130 [O]; [R] ctor ("Shell Renderer Menu")
     cSpaceMenuItem SpaceItem;           // 0x14C [O]; [R] ctor (space 40)
-    cIntMenuItem EnableItem;            // 0x164 [O]; [R] ctor (0, "Enable", &D_004A46B8, 0..1)
-    cIntMenuItem ModelTextureIdItem;    // 0x194 [O]; [R] ctor (1, "Model Texture Id", &D_004A46BC, 0..200)
-    cIntMenuItem ShellTextureIdItem;    // 0x1C4 [O]; [R] ctor (2, "Shell Texture Id", &D_004A46C0, 0..200)
-    cIntMenuItem NearPlaneItem;         // 0x1F4 [O]; [R] ctor (3, "Near Plane", &D_004A46C4, 1..10000)
-    cIntMenuItem FarPlaneItem;          // 0x224 [O]; [R] ctor (4, "Far Plane", &D_004A46C8, 1..10000)
+    cIntMenuItem EnableItem;            // 0x164 [O]; [R] ctor (0, "Enable", &shellRenderer_enableFlag, 0..1)
+    cIntMenuItem ModelTextureIdItem;    // 0x194 [O]; [R] ctor (1, "Model Texture Id", &shellRenderer_modelTextureId, 0..200)
+    cIntMenuItem ShellTextureIdItem;    // 0x1C4 [O]; [R] ctor (2, "Shell Texture Id", &shellRenderer_shellTextureId, 0..200)
+    cIntMenuItem NearPlaneItem;         // 0x1F4 [O]; [R] ctor (3, "Near Plane", &shellRenderer_nearPlane, 1..10000)
+    cIntMenuItem FarPlaneItem;          // 0x224 [O]; [R] ctor (4, "Far Plane", &shellRenderer_farPlane, 1..10000)
     cIntMenuItem DistScaleItem;         // 0x254 [O]; [R] ctor (5, "DistScale", &D_004A46CC, 1..100000)
     cFloatMenuItem DepthScaleItem;      // 0x284 [O]; [R] ctor (6, "Depth Scale", &D_004A46D0, 1e-05..2)
     cFloatMenuItem DepthBrightnessItem; // 0x2B8 [O]; [R] ctor (7, "Depth Brightness", &D_004A46D4, 0..1)
@@ -1091,9 +1091,9 @@ struct cSplashTogglesMenu : cMenu {
                                                         //       &cSplashToggles_m_DropMaxVelocityUsage, 0..10)
     cFloatMenuItem DropMaxRotationChangeItem;           // 0x7C8 [O]; [R] ctor (32, "Crystal Max Rotation Overall
                                                         //       Change", &cSplashToggles_m_DropMaxRotationChange, 0..720)
-    cARGBMenuItem DropTintMinItem;                      // 0x7FC [O]; [R] ctor (33, "Drop Tint Min", &D_005046E0); the
+    cARGBMenuItem DropTintMinItem;                      // 0x7FC [O]; [R] ctor (33, "Drop Tint Min", &cSplashToggles_m_DropTintMin); the
                                                         //       dtor tears it down inline
-    cARGBMenuItem DropTintMaxItem;                      // 0xE58 [O]; [R] ctor (34, "Drop Tint Max", &D_005046F0); the
+    cARGBMenuItem DropTintMaxItem;                      // 0xE58 [O]; [R] ctor (34, "Drop Tint Max", &cSplashToggles_m_DropTintMax); the
                                                         //       dtor tears it down inline
     cFloatMenuItem CrystalGroupSpacingXItem;            // 0x14B4 [O]; [R] ctor (35, "Crystal Group Spacing X",
                                                         //       &cSplashToggles_m_CrystalGroupSpacingX, 0..100)
@@ -1133,9 +1133,9 @@ struct cSplashTogglesMenu : cMenu {
                                                         //       &cSplashToggles_m_CrystalMaxVelocity, 0..100)
     cFloatMenuItem CrystalMaxRotationChangeItem;        // 0x185C [O]; [R] ctor (53, "Crystal Max Rotation Overall
                                                         //       Change", &cSplashToggles_m_CrystalMaxRotationChange, 0..720)
-    cARGBMenuItem CrystalTintMinItem;                   // 0x1890 [O]; [R] ctor (54, "Crystal Tint Min", &D_00504700);
+    cARGBMenuItem CrystalTintMinItem;                   // 0x1890 [O]; [R] ctor (54, "Crystal Tint Min", &cSplashToggles_m_CrystalTintMin);
                                                         //       the dtor tears it down inline
-    cARGBMenuItem CrystalTintMaxItem;                   // 0x1EEC [O]; [R] ctor (55, "Crystal Tint Max", &D_00504710);
+    cARGBMenuItem CrystalTintMaxItem;                   // 0x1EEC [O]; [R] ctor (55, "Crystal Tint Max", &cSplashToggles_m_CrystalTintMax);
                                                         //       the dtor tears it down inline
 
     // Methods bound to their retail symbols by asm labels.

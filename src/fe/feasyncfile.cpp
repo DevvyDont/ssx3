@@ -7623,18 +7623,18 @@ extern "C" void cUIListBox_setCurrentEntryByIndex(void* self, int a1);
 extern "C" void cFEStateChallengePopup_setOptionListBoxes(cFEStateChallengePopup* self, int a1);
 extern "C" void cFEStateChallengePopup_setOptionsLocked(cFEStateChallengePopup* self, int a1);
 extern char cFEStateChallengePopup_defaultEventOptions[];
-extern char D_00441278[];
-extern char D_00441288[];
-extern char D_00441298[];
-extern char D_004412A8[];
-extern char D_004412B8[];
+extern char cFEStateChallengePopup_slopestyleEventOptions[];
+extern char cFEStateChallengePopup_bigAirEventOptions[];
+extern char cFEStateChallengePopup_superpipeEventOptions[];
+extern char cFEStateChallengePopup_rivalPointsEventOptions[];
+extern char cFEStateChallengePopup_rivalTimeEventOptions[];
 
 /**
  * Refreshes the challenge options when the popup regains focus.
  *
  * Runs the cFEStateNet onGainFocus (cFEStateNet_onGainFocus), shows the network interface's bIsRankedGame in
  * "ListBoxRankedGame" (row ranked ^ 1), picks the event's allowed-options table for mpEventOptions by the event kind
- * newRace.cGameEvent (1 D_00441278, 2 D_00441298, 3 D_00441288, 4 D_004412B8, 5 D_004412A8, else cFEStateChallengePopup_defaultEventOptions), then updates
+ * newRace.cGameEvent (1 cFEStateChallengePopup_slopestyleEventOptions, 2 cFEStateChallengePopup_superpipeEventOptions, 3 cFEStateChallengePopup_bigAirEventOptions, 4 cFEStateChallengePopup_rivalTimeEventOptions, 5 cFEStateChallengePopup_rivalPointsEventOptions, else cFEStateChallengePopup_defaultEventOptions), then updates
  * the option widgets for ranked play (cFEStateChallengePopup_setOptionListBoxes) and locks them while mbChallengeSent (cFEStateChallengePopup_setOptionsLocked). The
  * comment above it ("picks the mode title") does not match the code.
  *
@@ -7648,19 +7648,19 @@ void cFEStateChallengePopup::onGainFocus(cUIState* pPrevState)
     cBE_getInterface_Fv(cBE_getBE(), 0);
     switch (cBENewRaceInterface_newRace.cGameEvent) {
     case kGAMEEVENT_BIGAIR:
-        mpEventOptions = (int*)D_00441288;
+        mpEventOptions = (int*)cFEStateChallengePopup_bigAirEventOptions;
         break;
     case kGAMEEVENT_SLOPESTYLE:
-        mpEventOptions = (int*)D_00441278;
+        mpEventOptions = (int*)cFEStateChallengePopup_slopestyleEventOptions;
         break;
     case kGAMEEVENT_SUPERPIPE:
-        mpEventOptions = (int*)D_00441298;
+        mpEventOptions = (int*)cFEStateChallengePopup_superpipeEventOptions;
         break;
     case kGAMEEVENT_RIVALPOINTS:
-        mpEventOptions = (int*)D_004412A8;
+        mpEventOptions = (int*)cFEStateChallengePopup_rivalPointsEventOptions;
         break;
     case kGAMEEVENT_RIVALTIME:
-        mpEventOptions = (int*)D_004412B8;
+        mpEventOptions = (int*)cFEStateChallengePopup_rivalTimeEventOptions;
         break;
     case kGAMEEVENT_RACE:
     default:
@@ -10091,10 +10091,10 @@ extern "C" int cBEStatInterface_getHumanStability(void* iface, int a1, int idx);
 extern "C" int cBEStatInterface_getHumanToughness(void* iface, int a1, int idx);
 extern "C" int cBEStatInterface_getHumanTrick(void* iface, int a1, int idx);
 extern "C" void cUIProgress_setValue(void* self, int v);
-extern char* D_004412C8[];
+extern char* cFEStateOnlineCharacterSelect_riderNameTable[];
 extern char str_pct_spct_s[];
-extern char D_004A1B18[];
-extern char D_004A1B20[];
+extern char str_R_c[];
+extern char str_L[];
 extern char str_pct_d_b[];
 extern char str_0LeftValue[];
 extern char str_0RightValue[];
@@ -10104,7 +10104,7 @@ extern char str_0RightAttribute[];
 /**
  * Shows or hides one rider's stats panel and, when showing, fills its 7 attribute values and bars.
  *
- * Returns for ids of 31 or more (the name table D_004412C8 has 30 names, so id 30 would format a null pointer). The
+ * Returns for ids of 31 or more (the name table cFEStateOnlineCharacterSelect_riderNameTable has 30 names, so id 30 would format a null pointer). The
  * panel is the widget named after the rider plus "R" or "L" ("mobyR"); it gets setVisible (@p show). When shown, the
  * right side reads the opponent's 7 attributes (oppCharacterAttributes, cBENetworkInterface_networkOpt.oppCharacterAttributes); the left side uses 40 for each in
  * a ranked game (cBENetworkInterface_networkOpt.bIsRankedGame), else player 0's attributes for this rider (cBEStatInterface_getHumanSpeed .. cBEStatInterface_getHumanStability). Attribute i
@@ -10127,9 +10127,9 @@ void cFEStateOnlineCharacterSelect::setRiderStatsPanel(int index, int opponentSi
         return;
     }
     if (opponentSide != 0) {
-        sprintf(buf, str_pct_spct_s, D_004412C8[index], D_004A1B18);
+        sprintf(buf, str_pct_spct_s, cFEStateOnlineCharacterSelect_riderNameTable[index], str_R_c);
     } else {
-        sprintf(buf, str_pct_spct_s, D_004412C8[index], D_004A1B20);
+        sprintf(buf, str_pct_spct_s, cFEStateOnlineCharacterSelect_riderNameTable[index], str_L);
     }
     cUIThing* panel = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(buf));
     if (panel != 0) {
@@ -10618,11 +10618,11 @@ extern "C" int sprintf2_v(char* buf, const char* fmt, ...) __asm__("sprintf2");
 extern "C" void cUIText_setUnicodeString(cUIText* text, char* str);
 // PORT: SN soft-float float->double helper called by name
 extern "C" double fptodp(float f);
-extern const char* D_004A1B30;
-extern const char* D_004A1B34;
-extern const char* D_004A1B38;
-extern const char* D_004A1B3C;
-extern const char* D_004A1B40;
+extern const char* cFEStateChatRoom_rankingFormat;
+extern const char* cFEStateChatRoom_gamesPlayedFormat;
+extern const char* cFEStateChatRoom_winRatioFormat;
+extern const char* cFEStateChatRoom_disconnectsFormat;
+extern const char* cFEStateChatRoom_overallRankingFormat;
 extern char str_sp[];
 extern char str_empty_d[];
 extern char str_ps2X[];
@@ -10689,7 +10689,7 @@ void cFEStateChatRoom::showSelectedPlayer(int idx)
     cUIText* uiText = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_TextRanking));
     if (uiText != 0) {
         if (valid) {
-            sprintf2_v(buf, D_004A1B30, Loc1B25E0(str_kT_CMNRaceRanking), info.mRank);
+            sprintf2_v(buf, cFEStateChatRoom_rankingFormat, Loc1B25E0(str_kT_CMNRaceRanking), info.mRank);
             cUIText_setUnicodeString(uiText, buf);
         } else {
             cUIText_setAsciiString(uiText, str_empty_d);
@@ -10698,7 +10698,7 @@ void cFEStateChatRoom::showSelectedPlayer(int idx)
     uiText = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_TextGamesPlayed));
     if (uiText != 0) {
         if (valid) {
-            sprintf2_v(buf, D_004A1B34, Loc1B25E0(str_kT_CMNGamesPlayed), info.mGamesPlayed);
+            sprintf2_v(buf, cFEStateChatRoom_gamesPlayedFormat, Loc1B25E0(str_kT_CMNGamesPlayed), info.mGamesPlayed);
             cUIText_setUnicodeString(uiText, buf);
         } else {
             cUIText_setAsciiString(uiText, str_empty_d);
@@ -10715,7 +10715,7 @@ void cFEStateChatRoom::showSelectedPlayer(int idx)
             } else if (done != 0) {
                 pct = 100.0f;
             }
-            sprintf2_v(buf, D_004A1B38, Loc1B25E0(str_kT_CMNWinRatio), info.mWins, info.mGamesPlayed, fptodp(pct));
+            sprintf2_v(buf, cFEStateChatRoom_winRatioFormat, Loc1B25E0(str_kT_CMNWinRatio), info.mWins, info.mGamesPlayed, fptodp(pct));
             cUIText_setUnicodeString(uiText, buf);
         } else {
             cUIText_setAsciiString(uiText, str_empty_d);
@@ -10724,7 +10724,7 @@ void cFEStateChatRoom::showSelectedPlayer(int idx)
     uiText = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_TextDisconnects));
     if (uiText != 0) {
         if (valid) {
-            sprintf2_v(buf, D_004A1B3C, Loc1B25E0(str_kT_CMNDisconnects), info.mDisconnects);
+            sprintf2_v(buf, cFEStateChatRoom_disconnectsFormat, Loc1B25E0(str_kT_CMNDisconnects), info.mDisconnects);
             cUIText_setUnicodeString(uiText, buf);
         } else {
             cUIText_setAsciiString(uiText, str_empty_d);
@@ -10733,7 +10733,7 @@ void cFEStateChatRoom::showSelectedPlayer(int idx)
     uiText = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_TextOverallRanking));
     if (uiText != 0) {
         if (valid) {
-            sprintf2_v(buf, D_004A1B40, Loc1B25E0(str_kT_235OverallRanking), info.mRank);
+            sprintf2_v(buf, cFEStateChatRoom_overallRankingFormat, Loc1B25E0(str_kT_235OverallRanking), info.mRank);
             cUIText_setUnicodeString(uiText, buf);
         } else {
             cUIText_setAsciiString(uiText, str_empty_d);
@@ -12243,9 +12243,9 @@ extern "C" void cUIListBox_addEntryByUnicodeString(void* box, unsigned short* st
 extern "C" void _Utf8DecodeStringToUCS2(unsigned short* dst, int n, const char* src);
 extern "C" int strcmp(const char* a, const char* b);
 extern int cFEStateNetConfig_cardDevice;
-extern int D_004A1B90[2];
+extern int cFEStateNetConfig_cardDeviceNames[2];
 extern int cCommSystem_mNumNetConn;
-extern char* D_004A1B7C;
+extern char* cFEStateNetConfig_ethernetDeviceName;
 extern char str_LBSettings[];
 extern char str_pct_d_c[];
 // the 'netw'/'list' reply buffer filled by cCommSystem_netConnQuery (10 entries of 0x100 bytes, count in cCommSystem_mNumNetConn)
@@ -12257,7 +12257,7 @@ extern sNetEntry_4CD8 cCommSystem_mNetConns[10];
 /**
  * Loads the network configurations from the memory card in the current slot and lists them.
  *
- * Reads "mc0:" or "mc1:" (D_004A1B90[cFEStateNetConfig_cardDevice]) with cCommSystem_netConnQuery into cCommSystem_mNetConns; miNumSettings is the
+ * Reads "mc0:" or "mc1:" (cFEStateNetConfig_cardDeviceNames[cFEStateNetConfig_cardDevice]) with cCommSystem_netConnQuery into cCommSystem_mNetConns; miNumSettings is the
  * count, at most 4. None or an error on slot 1: tries slot 2 ("checking" popup, miState 1, miResult = the count). On
  * slot 2 an error goes to cFEStateNetConfig_reportLoadResult (miState 0), or, when slot 1 found none (miResult 0), the slot is reset to 0.
  * With configurations each one gets a row in mpLBSettings ("%d: " plus its name fitted to the box width when there are
@@ -12272,7 +12272,7 @@ void cFEStateNetConfig::loadConfigs()
     tRect size;
     t3Vector scale;
     tRect pos;
-    cCommSystem_netConnQuery(cCommSystem_mCommSystem, D_004A1B90[cFEStateNetConfig_cardDevice]);
+    cCommSystem_netConnQuery(cCommSystem_mCommSystem, cFEStateNetConfig_cardDeviceNames[cFEStateNetConfig_cardDevice]);
     miNumSettings = cCommSystem_mNumNetConn;
     if (miNumSettings > 4) {
         miNumSettings = 4;
@@ -12320,7 +12320,7 @@ void cFEStateNetConfig::loadConfigs()
             UIAsciiToUnicode(line, buf);
             cFont_textSmartLimit1(cUIListBox_getFont(mpLBSettings), scale.x, w, name, line + len, 0x40 - len);
             cUIListBox_addEntryByUnicodeString(mpLBSettings, line, i + 20);
-            if (strcmp(D_004A1B7C, rec) == 0) {
+            if (strcmp(cFEStateNetConfig_ethernetDeviceName, rec) == 0) {
                 cUIListBox_addEntryByAsciiString(mpLBAdapters, rec, i + 0x1E);
             } else {
                 cUIListBox_addEntryByAsciiString(mpLBAdapters, rec, i + 0x1E);
@@ -23739,14 +23739,14 @@ extern "C" void cFEStateStats_fillCourseList(cFEStateStats* self);
 extern "C" void cUIListBox_deleteAllEntries(void* self);
 extern char str_EventList[];
 extern char str_kT_CMNBackCountry[];
-extern int D_0046DB98[];
-extern int D_0046DB88[];
+extern int cFEStateStats_raceEventIds[];
+extern int cFEStateStats_freestyleEventIds[];
 
 /**
  * Refills the high-score screen's "EventList" box with the events of the current mode.
  *
  * Does nothing when the box is missing. Mode 0 clears it (cUIListBox_deleteAllEntries) and calls slot 8 with 1. Mode 1 clears it,
- * calls slot 8 with 0 and adds the 2 event ids of D_0046DB98; mode 2 does the same with the 4 ids of D_0046DB88. Id 4
+ * calls slot 8 with 0 and adds the 2 event ids of cFEStateStats_raceEventIds; mode 2 does the same with the 4 ids of cFEStateStats_freestyleEventIds. Id 4
  * is added as "kT_CMNBackCountry" by string id, the others by the name cBENewRaceInterface_getModeName1 returns from cBE_getInterface kind
  * 0; each entry's data is its id. Modes 1 and 2 then call cFEStateStats_fillCourseList.
  */
@@ -23766,7 +23766,7 @@ void cFEStateStats::fillEventList()
         cUIListBox_deleteAllEntries(box);
         box->setStatic(0);
         for (int i = 0; i < 2; i++) {
-            int id = D_0046DB98[i];
+            int id = cFEStateStats_raceEventIds[i];
             if (id == 4) {
                 cUIListBox_addEntryByStringID(box, GetHashValue32(str_kT_CMNBackCountry), 4);
             } else {
@@ -23779,7 +23779,7 @@ void cFEStateStats::fillEventList()
         cUIListBox_deleteAllEntries(box);
         box->setStatic(0);
         for (int j = 0; j < 4; j++) {
-            int id = D_0046DB88[j];
+            int id = cFEStateStats_freestyleEventIds[j];
             if (id == 4) {
                 cUIListBox_addEntryByStringID(box, GetHashValue32(str_kT_CMNBackCountry), 4);
             } else {

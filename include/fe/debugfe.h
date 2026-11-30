@@ -234,7 +234,7 @@ struct cDebugMenuScreen : public cDebugScreen {
                                     //       the TrackFileMan.LocationInfo index the race uses
     int CurrentBoard;               // 0x8C24 [O] tBoardTypes; [R] ctor 0, also stored into the back end's first word;
                                     //       [U] the board row: update cycles it (% 1) and stores it there; draw prints
-                                    //       D_004A12E0[CurrentBoard]
+                                    //       cDebugMenuScreen_boardNameTable[CurrentBoard]
     int CurrentChar;                // 0x8C28 [O]; [R] ctor 2 (player 0's character); [U] the character row: update
                                     //       cycles it over 10 and sets player 0's character; reloaded from the back end
                                     //       after a game

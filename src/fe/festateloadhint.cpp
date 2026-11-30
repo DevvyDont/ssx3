@@ -944,7 +944,7 @@ extern "C" signed char cBEStatInterface_getToughness(void* self, int rider);
 extern "C" signed char cBEStatInterface_getStability(void* self, int rider);
 extern "C" void cUIProgress_setValue(void* self, int pos);
 extern char str_100[];
-extern char D_004A2C18[];
+extern char str_0_d[];
 extern char str_00pb[];
 extern char str_pct_d_g_6CF8[] __asm__("str_pct_d_g");
 extern char str_ranking00[];
@@ -988,7 +988,7 @@ void cGameLoadState::showPlayerStats(char player)
     cBE_getInterface_Fv(cBE_getBE(), 0);
     if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
         sName4_6CF8 statName = *(sName4_6CF8*)str_100;
-        sName2_6CF8 picName = *(sName2_6CF8*)D_004A2C18;
+        sName2_6CF8 picName = *(sName2_6CF8*)str_0_d;
         sName5_6CF8 barName = *(sName5_6CF8*)str_00pb;
         int stats[12];                  // 7 used; the frame has room for 12 (buf sits at sp+0x60)
         char buf[0x20];
@@ -1137,7 +1137,7 @@ extern char str_1tricks[];
 extern char str_1handplants[];
 extern char str_1ubertricks[];
 extern char str_1ubergrinds[];
-extern char D_004A2C18[];
+extern char str_0_d[];
 // PORT: the literal "%d" (strcpy of a constant expands to an aligned 3-byte copy).
 extern char str_pct_d_g[] __attribute__((aligned(8)));
 extern char str_Time[];
@@ -1280,7 +1280,7 @@ void cFELoadState::InitwidgetMultiP(char player)
         sprintf(buf, fmt, st->NumUberGrindTricks);
         cUIText_setAsciiString((cUIText*)obj, buf);
     }
-    sName2_72C0 picName = *(sName2_72C0*)D_004A2C18;
+    sName2_72C0 picName = *(sName2_72C0*)str_0_d;
     picName.c[0] = side + '0';
     cUIIcon* pic = (cUIIcon*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(picName.c));
     cFELoadScreen* loadInfo = mpParentModule;

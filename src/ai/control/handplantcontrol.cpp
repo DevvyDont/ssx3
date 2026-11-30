@@ -3574,7 +3574,7 @@ extern sCurvePt_13D818* kMaxTurnKickAngle;
 extern sCurvePt_13D818* kKickAngleSpeed;
 extern sCurvePt_13D818* kSteerTuneMinAttribEffect;
 extern sCurvePt_13D818* kSteerTuneMaxAttribEffect;
-extern sCurvePt_13D818* D_004A1158;
+extern sCurvePt_13D818* kLowSpeedRotation;
 
 extern "C" float cGroundMotion_getSnowForce_13D818(void* self, tSurfData* e, float h, float vn, float dt) __asm__("cGroundMotion_getSnowForce");
 extern float cGroundMotion_getBoostForce_D818(void* self, tSurfData* e) __asm__("cGroundMotion_getBoostForce");
@@ -4103,7 +4103,7 @@ void cGroundMotion::step()
 
     float fwd = (0.0f < relSpeed) ? vu0Dot_13D818(rel, front_13D818(static_cast<cRider*>(this))) / relSpeed : 0.0f;
     fwd = (fwd - 0.10000000149011612f) >? 0.0f;
-    float kf = curve_13D818(D_004A1158, relSpeed * 0.035999998450279236f);
+    float kf = curve_13D818(kLowSpeedRotation, relSpeed * 0.035999998450279236f);
     yawRate -= fwd * mSlewed[0].cur * kf;
     if (yawRate != 0.0f)
         cRider_rotateOrientation(this, mGroundNormal, yawRate);

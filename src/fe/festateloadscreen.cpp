@@ -146,7 +146,7 @@ extern char str_data_ui_charpic_big[];
 extern char str_pct_spct_s_ssh[];
 extern char str_CharaPics[];
 extern char* cFELoadScreen_riderNameTable[];
-extern int D_004A2B38;
+extern int cFELoadScreen_flatSuffix;
 extern int cFELoadScreen_smallFlatSuffix;
 
 
@@ -164,7 +164,7 @@ static inline int loadTex_3640(char* data, const char* name)
  * otherwise, else the first human rider's character (cBENewPlayerInterface_getRiderCharID()). Type 2, only when the
  * game path (newRace.cGamePath) is 2 (online), loads players 0 and 1's characters
  * (cBENewPlayerInterface_getPlayerCharID()) into +0x10 and +0x14. Each file is "%s%s.ssh" of the character's name
- * cFELoadScreen_riderNameTable[id] and a suffix (D_004A2B38, "_flat", for type 1; cFELoadScreen_smallFlatSuffix for type 2), loaded with FILE_loadpackz()
+ * cFELoadScreen_riderNameTable[id] and a suffix (cFELoadScreen_flatSuffix, "_flat", for type 1; cFELoadScreen_smallFlatSuffix for type 2), loaded with FILE_loadpackz()
  * and uploaded through the graphics manager's slot 46 (cPS2GraphicsMan_AddTexture) as "CharaPics"; the file buffer is then freed.
  * cFELoadScreen_load() calls it with 1 or 2 depending on the screen it pushes.
  *
@@ -182,12 +182,12 @@ void cFELoadScreen::loadTexture(int type)
         tBENetworkDB* opt = ((&cBENetworkInterface_networkOpt));
         if (opt->bIsNetworkGame != 0) {
             if (opt->bIsHost != 0) {
-                sprintf(name, fmt, cFELoadScreen_riderNameTable[cBENewPlayerInterface_getRiderCharID(plr, 0)], D_004A2B38);
+                sprintf(name, fmt, cFELoadScreen_riderNameTable[cBENewPlayerInterface_getRiderCharID(plr, 0)], cFELoadScreen_flatSuffix);
             } else {
-                sprintf(name, fmt, cFELoadScreen_riderNameTable[cBENewPlayerInterface_getRiderCharID(plr, 1)], D_004A2B38);
+                sprintf(name, fmt, cFELoadScreen_riderNameTable[cBENewPlayerInterface_getRiderCharID(plr, 1)], cFELoadScreen_flatSuffix);
             }
         } else {
-            sprintf(name, fmt, cFELoadScreen_riderNameTable[cBENewPlayerInterface_getRiderCharID(plr, cBENewPlayerInterface_getHumanRider(plr, 0))], D_004A2B38);
+            sprintf(name, fmt, cFELoadScreen_riderNameTable[cBENewPlayerInterface_getRiderCharID(plr, cBENewPlayerInterface_getHumanRider(plr, 0))], cFELoadScreen_flatSuffix);
         }
         char* data = FILE_loadpackz(name, 0x3000100);
         mTexID[0] = loadTex_3640(data, str_CharaPics);

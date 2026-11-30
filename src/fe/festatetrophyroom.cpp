@@ -84,8 +84,8 @@ extern char str_kT_TITLEEarningsTrophy[];
 extern char str_kT_TITLEExploreTrophy[];
 extern char str_kT_TITLERaceTrophy[];
 extern char str_kT_TITLEFSTrophy[];
-extern char* D_00441600[];
-extern char* D_00441618[];
+extern char* cFEStateTrophyRoom_eventWidgetNameTable[];
+extern char* cFEStateTrophyRoom_textBlockWidgetNameTable[];
 
 struct sVEntry_43F0 {
     short delta;
@@ -154,7 +154,7 @@ void cFEStateTrophyRoom::onWidgetCreate(cUIThing* w)
         return;
     }
     for (int i = 0; i < 6; i++) {
-        if (hashName == GetHashValue32(D_00441600[i])) {
+        if (hashName == GetHashValue32(cFEStateTrophyRoom_eventWidgetNameTable[i])) {
             int n = countPeakEvents(mPeakNum, mTrophyType);
             w->mMiscData = i;
             if (n < i) {
@@ -166,7 +166,7 @@ void cFEStateTrophyRoom::onWidgetCreate(cUIThing* w)
             } else {
                 setChallengeName(w, mPeakNum, mTrophyType, i - 1);
             }
-        } else if (hashName == GetHashValue32(D_00441618[i])) {
+        } else if (hashName == GetHashValue32(cFEStateTrophyRoom_textBlockWidgetNameTable[i])) {
             if (countPeakEvents(mPeakNum, mTrophyType) < i) {
                 vcall_43F0(w, 9, 0);
                 vcall_43F0(w, 8, 1);

@@ -1798,8 +1798,8 @@ struct Ent_ED48 { signed char a, b, c, d; };
 struct Tab_ED48 { Ent_ED48 e[9]; } __attribute__((aligned(4)));
 struct Str_ED48 { char c[2]; };
 extern Tab_ED48 D_0046ED40;
-extern Str_ED48 D_004A22E8[];
-extern char* D_004A21C8;
+extern Str_ED48 str_star_c[];
+extern char* cOVStateHUD1P_uberLetters;
 extern "C" void tHUDDef_getPos(void*, void*);
 extern "C" void tHUDDef_getSize(void*, void*, int);
 void tHUDDef_getColour(void*, void*);
@@ -1844,7 +1844,7 @@ static inline void draw_ED48(char* vvself, const Col_E7E0* colp, const V2_ED48* 
 /**
  * Draws one letter of the HUD's UBERSUPER word, optionally on its "ubercharbkgd" background and with a glow.
  *
- * The letter is character @p idx of "UBERSUPER" (D_004A21C8) as a one-character string. Its element in @p elems is 30 +
+ * The letter is character @p idx of "UBERSUPER" (cOVStateHUD1P_uberLetters) as a one-character string. Its element in @p elems is 30 +
  * 2 * @p idx, or with nonzero @p mode entry @p idx of D_0046ED40 (36, 34, 32, 30, 46, 44, 42, 40, 38: each word's slots
  * reversed, so the mirrored layout still reads left to right); the background is the next element. cOVStateHUD1P_calcElemPos places
  * the letter with @p scale, the element's alignment and @p mode as the reflect flags. Then @p scale becomes scale *
@@ -1881,7 +1881,7 @@ extern "C" void cOVStateHUD1P_renderUberChar(cOVStateHUD1P* self, int elems, tHU
     one.x = 1.0f;
     one.y = 1.0f;
     tab = D_0046ED40;
-    str = D_004A22E8[0];
+    str = str_star_c[0];
     if (mode == 0) {
         defIndex = idx * 2 + 30;
     } else {
@@ -1895,7 +1895,7 @@ extern "C" void cOVStateHUD1P_renderUberChar(cOVStateHUD1P* self, int elems, tHU
     if (kind == cOVStateHUD1P::keUberCharState_UberLocked) {
         tHUDDef_getColour((char*)(defIndex * 0x24 + elems), cp);
     }
-    str.c[0] = D_004A21C8[idx];
+    str.c[0] = cOVStateHUD1P_uberLetters[idx];
     char* letterDef = (char*)(defIndex * 0x24 + elems);
     tHUDDef_getPos(letterDef, &elemPos);
     tHUDDef_getSize(letterDef, &size, 0);

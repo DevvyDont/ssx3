@@ -451,9 +451,9 @@ extern "C" void LobbyMan_sendHostChallenge(LobbyMan* self, const char* name);
 extern "C" void LobbyMan_sendGuestChallenge(LobbyMan* self, const char* name);
 extern "C" void* LobbyMan_sendPrivateMessage(LobbyMan*, int, void*);
 extern "C" void LobbyMan_postChatEvent(LobbyMan* self, const char* a, const char* b);
-extern char D_004A2F38[];
+extern char str_N[];
 extern char str_empty_i[];
-extern char D_004A2F48[];
+extern char str_T[];
 extern char str_pct_s_pct_d_pct_d_pct_d_pct_d_pct_d_pct[];
 extern char str_challenge[];
 extern char str_lockChal[];
@@ -462,8 +462,8 @@ extern char str_abortChal[];
 extern char str_ignore[];
 extern char str_badversion[];
 extern char str_broadcast[];
-extern char D_004807E8[];
-extern char D_004A2F50[];
+extern char str_badversion_b[];
+extern char str_ignore_b[];
 extern char str_abortChal_b[];
 
 static inline void post_9B10(LobbyMan* self, online_Event* msg)
@@ -513,9 +513,9 @@ void LobbyMan::onchatmsg(LobbyApiMsgT* msg)
 {
     char name[0x100];
     char text[0x100];
-    cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, D_004A2F38), name, 0x100,
+    cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_N), name, 0x100,
                                       str_empty_i);
-    cDirtysock_tag_TagFieldGetUnk4(cDirtysock_tag_TagFieldFind(msg->mpTagText, D_004A2F48), text, 0x100, str_empty_i);
+    cDirtysock_tag_TagFieldGetUnk4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_T), text, 0x100, str_empty_i);
     switch (msg->mKind) {
     case kLobbyMsg_priv: {
         int flags = msg->mStatus;
@@ -529,9 +529,9 @@ void LobbyMan::onchatmsg(LobbyApiMsgT* msg)
         sscanf(text, str_pct_s_pct_d_pct_d_pct_d_pct_d_pct_d_pct, cmd, &locationId, &gameMode, &gameEvent, &ranked, &multipliers, &powerUps, &numberAI, &pointIcons, sig, &i, &j, &k, &rank);
         if (strcmp(cmd, str_challenge) == 0) {
             if (strcmp(sig, cCommSystem_getSignature(cCommSystem_mCommSystem)) != 0) {
-                this->sendPrivateMessage(name, D_004807E8);
+                this->sendPrivateMessage(name, str_badversion_b);
             } else if (((BuddyMan*)Mgr_9B10())->isBlockedByName(name) != 0) {
-                this->sendPrivateMessage(name, D_004A2F50);
+                this->sendPrivateMessage(name, str_ignore_b);
             } else if (*(int*)this == 22 && strcmp(mOpponent.Str, name) == 0) {
                 this->cancelChallenge(1, 1);
             } else {
@@ -3244,11 +3244,11 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_handlePlayerInfoReply);
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // Handles a user record: with no type code it parses the record's name fields, counts and
 // stats into a 0x10D message; any type other than 'uusr' becomes a 0x102 message.
-extern char D_004A31D8[];
-extern char D_004A2F38[];
-extern char D_004A31E0[];
-extern char D_004A31E8[];
-extern char D_004A31F0[];
+extern char str_M[];
+extern char str_N[];
+extern char str_A_b[];
+extern char str_F[];
+extern char str_P_b[];
 extern char str_S[];
 extern char str_R[];
 extern void* online_PlayerInfoEvent_vtbl[];
@@ -3287,14 +3287,14 @@ void LobbyMan::handlePlayerInfoReply(LobbyApiMsgT* msg)
         char tagA[0x100];
         char raw[0x20];
         int st[0x10];
-        cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, D_004A31D8), name, 0x100,
+        cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_M), name, 0x100,
                                           str_empty_i);
-        cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, D_004A2F38), tagN, 0x100,
+        cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_N), tagN, 0x100,
                                           str_empty_i);
-        cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, D_004A31E0), tagA, 0x100,
+        cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_A_b), tagA, 0x100,
                                           str_empty_i);
-        int tagF = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, D_004A31E8), -1);
-        int tagP = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, D_004A31F0), -1);
+        int tagF = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_F), -1);
+        int tagP = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_P_b), -1);
         cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_S), raw, 20,
                                           str_empty_i);
         int rank = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_R), 0);
@@ -6921,8 +6921,8 @@ cConnMan::~cConnMan()
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cConnMan_connect);
 #ifdef SKIP_ASM
-extern float D_004A2F0C;
-extern float D_004A2F10;
+extern float cConnMan_broadbandConnectTimeout;
+extern float cConnMan_dialupConnectTimeout;
 extern "C" void cCommSystem_netConnConnect(void* p);
 
 /**
@@ -6938,9 +6938,9 @@ void cConnMan::connect()
     cCommSystem_netConnConnect(cCommSystem_mCommSystem);
     float timeout;
     if (cCommSystem_mCommSystem->mBroadBand != 0) {
-        timeout = D_004A2F0C;
+        timeout = cConnMan_broadbandConnectTimeout;
     } else {
-        timeout = D_004A2F10;
+        timeout = cConnMan_dialupConnectTimeout;
     }
     mTimeout = timeout;
     *(int*)this = 1;
@@ -8541,7 +8541,7 @@ extern int sharedlogin_cardCheckedFlag;
 extern int sharedlogin_cardCheckRetryCount;
 struct sDsInit265950 { void* buf; int len; };
 extern sDsInit265950 D_004A5B48_s __asm__("D_004A5B48");
-extern char D_00442A18[];
+extern char sharedlogin_cardCallbackTable[];
 extern char sharedlogin_dirEntryName[];
 extern "C" void* MEM_fill(void* dst, int value, int size);
 extern "C" void slogin_init(void* p);
@@ -8551,7 +8551,7 @@ extern "C" void slogin_init(void* p);
  *
  * Sets the state word (+0x0) to 1 and the result word (+0x4) to 0, clears the card globals sharedlogin_cardOp (current card
  * operation), MemCardDevice (port), sharedlogin_cardCheckedFlag (card-checked flag) and sharedlogin_cardCheckRetryCount (retry count), hands the 17-entry
- * memory-card callback table D_00442A18 (sharedlogin_cardGetDir .. sharedlogin_cardGetFoundName) to the library through slogin_init
+ * memory-card callback table sharedlogin_cardCallbackTable (sharedlogin_cardGetDir .. sharedlogin_cardGetFoundName) to the library through slogin_init
  * (D_004A5B48 = {table, 0}), clears the 0x40-byte name buffer sharedlogin_dirEntryName and creates the memory-card object sharedlogin_memCard
  * with cMemCard_CreateInstance (a cPS2MemCard).
  *
@@ -8563,7 +8563,7 @@ void cSharedLoginMan::init()
     mState = 1;
     sharedlogin_cardOp = 0;
     mError = 0;
-    D_004A5B48_s.buf = D_00442A18;
+    D_004A5B48_s.buf = sharedlogin_cardCallbackTable;
     sharedlogin_cardCheckedFlag = 0;
     MemCardDevice = 0;
     sharedlogin_cardCheckRetryCount = 0;
@@ -9043,7 +9043,7 @@ extern "C" void cPS2MemCard_startListDir(void* obj, void* a1);
  *
  * Decodes @p code into a port/slot pair (mcReq_getPortSlot; the result is not used), clears the 0x40-byte name buffer
  * sharedlogin_dirEntryName and starts a sceMcGetDir with @p pattern as the pattern (cPS2MemCard_startListDir on the card sharedlogin_memCard). Sets the
- * card operation sharedlogin_cardOp to 2; sharedlogin_cardPollStatus then looks for a matching entry. Entry 0 of D_00442A18.
+ * card operation sharedlogin_cardOp to 2; sharedlogin_cardPollStatus then looks for a matching entry. Entry 0 of sharedlogin_cardCallbackTable.
  *
  * @param pattern   the directory pattern
  * @param code  the library's card unit code
@@ -9068,7 +9068,7 @@ extern "C" int mcReq_getPortSlot(int code, void* out);
  * Memory-card callback 1 of the network-account library: asks for the card's free space.
  *
  * Decodes @p code (mcReq_getPortSlot) and sets the card operation sharedlogin_cardOp to 9; sharedlogin_cardPollStatus then reports the free
- * space in bytes. Entry 1 of D_00442A18.
+ * space in bytes. Entry 1 of sharedlogin_cardCallbackTable.
  *
  * @param code  the library's card unit code
  */
@@ -9089,7 +9089,7 @@ extern "C" int mcReq_getPortSlot(int code, void* out);
 /**
  * Memory-card callback 2 of the network-account library: sets up a query that sharedlogin_cardPollStatus answers with 0x800.
  *
- * Decodes @p code (mcReq_getPortSlot) and sets the card operation sharedlogin_cardOp to 10. Entry 2 of D_00442A18.
+ * Decodes @p code (mcReq_getPortSlot) and sets the card operation sharedlogin_cardOp to 10. Entry 2 of sharedlogin_cardCallbackTable.
  *
  * @param code  the library's card unit code
  */
@@ -9116,7 +9116,7 @@ void cPS2MemCard_selectDevice(void* self, int a1);
  *
  * Decodes @p code into a port/slot pair (mcReq_getPortSlot), stores the port in MemCardDevice, sets the retry count
  * sharedlogin_cardCheckRetryCount to 9, starts a card check on that port (cPS2MemCard_selectDevice: sceMcGetInfo) and sets the card operation
- * sharedlogin_cardOp to 1. sharedlogin_cardPollStatus repeats the check until the retries run out. Entry 3 of D_00442A18.
+ * sharedlogin_cardOp to 1. sharedlogin_cardPollStatus repeats the check until the retries run out. Entry 3 of sharedlogin_cardCallbackTable.
  *
  * @param code  the library's card unit code (port in the high bits, slot in the low two)
  */
@@ -9141,7 +9141,7 @@ extern "C" int mcReq_getPortSlot(int code, void* out);
  * Memory-card callback 4 of the network-account library: does no card work and reports success.
  *
  * Decodes @p code (mcReq_getPortSlot) and sets the card operation sharedlogin_cardOp to 3, which sharedlogin_cardPollStatus reports as done at
- * once. Entry 4 of D_00442A18.
+ * once. Entry 4 of sharedlogin_cardCallbackTable.
  *
  * @param code  the library's card unit code
  */
@@ -9168,7 +9168,7 @@ extern "C" void cPS2MemCard_startOpenFile(void* obj, char* str, int a2);
  *
  * Decodes @p code (mcReq_getPortSlot), joins @p dirName and @p fileName with "%s/%s" into an 80-byte stack buffer (no
  * length check), starts a sceMcOpen of it with mode @p openMode (cPS2MemCard_startOpenFile) and sets the card operation sharedlogin_cardOp
- * to 4. Entry 5 of D_00442A18.
+ * to 4. Entry 5 of sharedlogin_cardCallbackTable.
  *
  * @param dirName    the directory name
  * @param fileName    the file name
@@ -9196,7 +9196,7 @@ void cPS2MemCard_startCloseFile(void* obj);
 /**
  * Memory-card callback 6 of the network-account library: closes the open card file (cPS2MemCard_startCloseFile, sceMcClose).
  *
- * Sets the card operation sharedlogin_cardOp to 8. Entry 6 of D_00442A18.
+ * Sets the card operation sharedlogin_cardOp to 8. Entry 6 of sharedlogin_cardCallbackTable.
  */
 extern "C" void sharedlogin_cardCloseFile(void)
 {
@@ -9219,7 +9219,7 @@ extern "C" void cPS2MemCard_startMakeDir(void* obj, char* str, int a2);
  *
  * Decodes @p code (mcReq_getPortSlot), copies @p name into an 80-byte stack buffer (no length check), starts a sceMcMkdir
  * of it (cPS2MemCard_startMakeDir, which also stores @p requestValue in the card's unk_020) and sets the card operation sharedlogin_cardOp
- * to 11. Entry 7 of D_00442A18.
+ * to 11. Entry 7 of sharedlogin_cardCallbackTable.
  *
  * @param name  the directory name
  * @param requestValue    value stored with the request (the card's unk_020)
@@ -9251,7 +9251,7 @@ extern "C" void cPS2MemCard_startDeletePath(void* obj, char* str);
  *
  * Decodes @p code (mcReq_getPortSlot), joins @p dirName and @p fileName with "%s/%s" into an 80-byte stack buffer (no
  * length check), starts a sceMcDelete of it (cPS2MemCard_startDeletePath) and sets the card operation sharedlogin_cardOp to 12. Entry 8 of
- * D_00442A18.
+ * sharedlogin_cardCallbackTable.
  *
  * @param dirName    the directory name
  * @param fileName    the file name
@@ -9281,7 +9281,7 @@ extern "C" void cPS2MemCard_startDeletePath(void* obj, char* str);
  * Memory-card callback 9 of the network-account library: deletes a directory on the card.
  *
  * Decodes @p code (mcReq_getPortSlot), copies @p name into an 80-byte stack buffer (no length check), starts a sceMcDelete
- * of it (cPS2MemCard_startDeletePath) and sets the card operation sharedlogin_cardOp to 13. Entry 9 of D_00442A18.
+ * of it (cPS2MemCard_startDeletePath) and sets the card operation sharedlogin_cardOp to 13. Entry 9 of sharedlogin_cardCallbackTable.
  *
  * @param name  the directory name
  * @param code  the library's card unit code
@@ -9308,7 +9308,7 @@ void cPS2MemCard_startReadFile(void* obj, int a1, int a2);
  * Memory-card callback 10 of the network-account library: reads from the open card file.
  *
  * Starts a sceMcRead into @p dest of @p byteCount bytes (cPS2MemCard_startReadFile) and sets the card operation sharedlogin_cardOp to 6;
- * sharedlogin_cardPollStatus reports the libmc result (bytes read). Entry 10 of D_00442A18.
+ * sharedlogin_cardPollStatus reports the libmc result (bytes read). Entry 10 of sharedlogin_cardCallbackTable.
  *
  * @param fileHandle  not read (the library's file handle)
  * @param dest  the destination buffer
@@ -9332,7 +9332,7 @@ void cPS2MemCard_startWriteFile(void* obj, int a1, int a2);
  * Memory-card callback 11 of the network-account library: writes to the open card file.
  *
  * Starts a sceMcWrite from @p source of @p byteCount bytes (cPS2MemCard_startWriteFile) and sets the card operation sharedlogin_cardOp to
- * 14; sharedlogin_cardPollStatus reports the libmc result (bytes written). Entry 11 of D_00442A18.
+ * 14; sharedlogin_cardPollStatus reports the libmc result (bytes written). Entry 11 of sharedlogin_cardCallbackTable.
  *
  * @param fileHandle  not read (the library's file handle)
  * @param source  the source buffer
@@ -9357,7 +9357,7 @@ void cPS2MemCard_startSeekFile(void* obj, int a1, int a2);
  *
  * Starts a sceMcSeek to @p offset (cPS2MemCard_startSeekFile) and sets the card operation sharedlogin_cardOp to 5. The origin passed on is
  * 1 when @p origin is 1 and 0 otherwise. Quirk: an origin of 2 (from the end) becomes 0 (from the start). Entry 12 of
- * D_00442A18.
+ * sharedlogin_cardCallbackTable.
  *
  * @param fileHandle  not read (the library's file handle)
  * @param offset  the seek offset
@@ -9384,7 +9384,7 @@ void cPS2MemCard_startFlushFile(void* obj);
 /**
  * Memory-card callback 13 of the network-account library: flushes the open card file (cPS2MemCard_startFlushFile, sceMcFlush).
  *
- * Sets the card operation sharedlogin_cardOp to 7. Entry 13 of D_00442A18.
+ * Sets the card operation sharedlogin_cardOp to 7. Entry 13 of sharedlogin_cardCallbackTable.
  */
 extern "C" void sharedlogin_cardFlushFile(void)
 {
@@ -9510,7 +9510,7 @@ extern "C" char* strcpy(char* dst, const char* src);
  * Memory-card callback 16 of the network-account library: copies the name found by the directory search.
  *
  * Copies sharedlogin_dirEntryName (the entry sharedlogin_cardPollStatus accepted) into @p dst and sets the card operation sharedlogin_cardOp to 16. Entry
- * 16 of D_00442A18.
+ * 16 of sharedlogin_cardCallbackTable.
  *
  * @param dst  receives the file name
  */

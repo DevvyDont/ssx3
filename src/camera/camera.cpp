@@ -2429,9 +2429,9 @@ INCLUDE_ASM("camera/camera", cManualChaseAlgorithm_update);
 extern "C" void cLookAtChaseAlgorithm_setupChaseData(void* self, struct cChaseSetup* out, float a, float b, float c, float d,
                               float e, float f, float g, float h);
 extern "C" void cLookAtChaseAlgorithm_calcLookVectorFromPitchAndHeading(void* self, void* out);
-extern float D_004A127C;
-extern float D_004A1280;
-extern float D_004A1284;
+extern float cManualChaseAlgorithm_update_heading;
+extern float cManualChaseAlgorithm_update_pitch;
+extern float cManualChaseAlgorithm_update_distance;
 
 
 
@@ -2528,8 +2528,8 @@ static inline float Clamp_1604B8(float v, float lo, float hi)
  *
  * Runs setupChaseData (cLookAtChaseAlgorithm_setupChaseData) with the standard smoothing constants, then reads cInput_getValue channels
  * 0xBE, 0xBF and 0xC0 (negated) of the replay pad's input (SSXApp->Inputs[Game->Replay->PadNum]), squaring each
- * but keeping its sign. They drive three globals shared by every manual chase camera: heading D_004A127C (+= 0.05 * x,
- * wrapped into [0, 2pi]), pitch D_004A1280 (+= 0.05 * y, clamped to 0..0.48pi) and distance D_004A1284 (*= 1 + 0.05 *
+ * but keeping its sign. They drive three globals shared by every manual chase camera: heading cManualChaseAlgorithm_update_heading (+= 0.05 * x,
+ * wrapped into [0, 2pi]), pitch cManualChaseAlgorithm_update_pitch (+= 0.05 * y, clamped to 0..0.48pi) and distance cManualChaseAlgorithm_update_distance (*= 1 + 0.05 *
  * z, clamped to 150..850). Pitch and Heading take the globals, CamTargetPos becomes the setup's target position and
  * Position sits that distance back along the look vector (cLookAtChaseAlgorithm_calcLookVectorFromPitchAndHeading, normalised).
  */
@@ -2548,23 +2548,23 @@ void cManualChaseAlgorithm::update()
     ay *= Abs_1604B8(ay);
     az *= Abs_1604B8(az);
     ax *= 0.05000000074505806f;
-    D_004A127C += ax;
-    if (D_004A127C > 6.2831854820251465f) {
-        D_004A127C = D_004A127C - 6.2831854820251465f;
-    } else if (D_004A127C < 0.0f) {
-        D_004A127C = D_004A127C + 6.2831854820251465f;
+    cManualChaseAlgorithm_update_heading += ax;
+    if (cManualChaseAlgorithm_update_heading > 6.2831854820251465f) {
+        cManualChaseAlgorithm_update_heading = cManualChaseAlgorithm_update_heading - 6.2831854820251465f;
+    } else if (cManualChaseAlgorithm_update_heading < 0.0f) {
+        cManualChaseAlgorithm_update_heading = cManualChaseAlgorithm_update_heading + 6.2831854820251465f;
     }
     float k = 0.05000000074505806f;
-    D_004A1280 += ay * k;
-    D_004A1280 = Clamp_1604B8(D_004A1280, 0.0f, 1.5079644918441772f);
-    Pitch = D_004A1280;
-    Heading = D_004A127C;
+    cManualChaseAlgorithm_update_pitch += ay * k;
+    cManualChaseAlgorithm_update_pitch = Clamp_1604B8(cManualChaseAlgorithm_update_pitch, 0.0f, 1.5079644918441772f);
+    Pitch = cManualChaseAlgorithm_update_pitch;
+    Heading = cManualChaseAlgorithm_update_heading;
     t4Vector dir;
     cLookAtChaseAlgorithm_calcLookVectorFromPitchAndHeading(((char*)this), &dir);
     DivEq_1604B8(dir, Length_1604B8(dir));
-    D_004A1284 = Clamp_1604B8(D_004A1284 * (az * k + 1.0f), 150.0f, 850.0f);
+    cManualChaseAlgorithm_update_distance = Clamp_1604B8(cManualChaseAlgorithm_update_distance * (az * k + 1.0f), 150.0f, 850.0f);
     *(&CamTargetPos) = info.TPos;
-    *(&Position) = Sub_1604B8(*(&CamTargetPos), Scale_1604B8(dir, D_004A1284));
+    *(&Position) = Sub_1604B8(*(&CamTargetPos), Scale_1604B8(dir, cManualChaseAlgorithm_update_distance));
 }
 #endif
 

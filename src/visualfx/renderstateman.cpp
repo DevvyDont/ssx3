@@ -1292,7 +1292,7 @@ struct sRsCtx_EF950 {
 extern sRsCtx_EF950* GrMan_renderstateman __asm__("GrMan");
 extern sRsState_EF950 sDrawState_s_defaultDrawState[];
 extern int cPowerUpFXToggles_m_TestTrickBoost;
-extern float D_004A3B74;
+extern float cAirStreamerFX_glowTint;
 
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline t4Vector rsScale_EF950(const t4Vector& v, float s)
@@ -1394,7 +1394,7 @@ static inline void rsVert_EF950(tBxVertex* v, float u, float w, const sRsColor_E
  *
  * Needs at least two segments. Normally 15 units wide at alpha 0.3 with GrMan _EffectTexMap[63]; while a
  * trick boost runs (mPowerUpTrickTimer > 0 or the TestTrickBoost toggle) it glows: 37.5 wide, alpha 1, tinted
- * D_004A3B74, _EffectTexMap[61] scrolled by the trail offset. Segment alpha falls off as 1 - t^2/(len-1)^2,
+ * cAirStreamerFX_glowTint, _EffectTexMap[61] scrolled by the trail offset. Segment alpha falls off as 1 - t^2/(len-1)^2,
  * and the segments are placed back at 0.7 x the current hips position.
  */
 void cAirStreamerFX::render()
@@ -1447,7 +1447,7 @@ void cAirStreamerFX::render()
     t4Vector col = rsRow_EF950((char*)rider->mAnimModel->SkelMatricesScaled, rider->mBoneBoardChild, 0x20);
     float size = 15.0f;
     if (glow) {
-        float k = D_004A3B74;
+        float k = cAirStreamerFX_glowTint;
         color = sRsColor_EF950(1.0f, k, k, k);
         size = 37.5f;
     }
@@ -1514,14 +1514,14 @@ struct sShadowCfg_002EFF98 {
     int texIndex;
 };
 extern sShadowCfg_002EFF98 cBoardTrail_m_Texture;
-extern int D_004A443C;
+extern int cLightGlow_m_Texture;
 extern cVisualEffectsMan* gVisualEffectsMan;
 
 /**
  * Constructs the visual-effects manager base: empty effect slots, default effect textures, global pointer.
  *
  * g++ sets the vtable (+0x44); the constructor clears the 17 effect-object slots, stores 0x37 in
- * cBoardTrail_m_Texture and 0x30 in D_004A443C and makes itself the manager gVisualEffectsMan. On the graphics manager
+ * cBoardTrail_m_Texture and 0x30 in cLightGlow_m_Texture and makes itself the manager gVisualEffectsMan. On the graphics manager
  * it sets view 6's specular, patch specular, snow sparkle and rim texture ids (0x2E, 0x31, 0x44, 0x2F) and zeroes
  * views 6 and 7 of the per-view arrays m_isInNIS through m_ScreenTintOffsetB.
  */
@@ -1531,7 +1531,7 @@ cVisualEffectsMan::cVisualEffectsMan()
       m_PowerUpFXToggles(0), m_SnowfallToggles(0), m_SplashToggles(0), m_Tube(0), m_PathArrow(0)
 {
     cBoardTrail_m_Texture.texIndex = 55;
-    D_004A443C = 0x30;
+    cLightGlow_m_Texture = 0x30;
     gVisualEffectsMan = this;
     sRSEntry_002EFF98* rsEntries = cGraphicsMan_TheGraphicsMan_renderstateman;
     rsEntries[1].f4 = 46;

@@ -638,11 +638,11 @@ extern char str_Depth_Scale[];
 extern char str_Depth_Brightness[];
 extern char str_Max_Shells[];
 extern char str_Enable[];
-extern int D_004A46B8;
-extern int D_004A46BC;
-extern int D_004A46C0;
-extern int D_004A46C4;
-extern int D_004A46C8;
+extern int shellRenderer_enableFlag;
+extern int shellRenderer_modelTextureId;
+extern int shellRenderer_shellTextureId;
+extern int shellRenderer_nearPlane;
+extern int shellRenderer_farPlane;
 extern int D_004A46CC;
 extern float D_004A46D0;
 extern float D_004A46D4;
@@ -654,10 +654,10 @@ extern int D_004A46D8;
  * count.
  */
 cShellRendererMenu::cShellRendererMenu()
-    : TitleItem(str_Shell_Renderer_Menu), SpaceItem(40), EnableItem(0, &D_004A46B8, 0, 1, str_Enable),
-      ModelTextureIdItem(1, &D_004A46BC, 0, 200, str_Model_Texture_Id),
-      ShellTextureIdItem(2, &D_004A46C0, 0, 200, str_Shell_Texture_Id),
-      NearPlaneItem(3, &D_004A46C4, 1, 10000, str_Near_Plane), FarPlaneItem(4, &D_004A46C8, 1, 10000, str_Far_Plane),
+    : TitleItem(str_Shell_Renderer_Menu), SpaceItem(40), EnableItem(0, &shellRenderer_enableFlag, 0, 1, str_Enable),
+      ModelTextureIdItem(1, &shellRenderer_modelTextureId, 0, 200, str_Model_Texture_Id),
+      ShellTextureIdItem(2, &shellRenderer_shellTextureId, 0, 200, str_Shell_Texture_Id),
+      NearPlaneItem(3, &shellRenderer_nearPlane, 1, 10000, str_Near_Plane), FarPlaneItem(4, &shellRenderer_farPlane, 1, 10000, str_Far_Plane),
       DistScaleItem(5, &D_004A46CC, 1, 0x186a0, str_DistScale),
       DepthScaleItem(6, &D_004A46D0, 1e-05f, 2.0f, str_Depth_Scale),
       DepthBrightnessItem(7, &D_004A46D4, 0.0f, 1.0f, str_Depth_Brightness),
@@ -1290,10 +1290,10 @@ extern char str_Crystal_Tint_Min[];
 extern char str_Crystal_Tint_Max[];
 extern char str_Enable[];
 extern char str_Render[];
-extern char D_005046E0[];
-extern char D_005046F0[];
-extern char D_00504700[];
-extern char D_00504710[];
+extern char cSplashToggles_m_DropTintMin[];
+extern char cSplashToggles_m_DropTintMax[];
+extern char cSplashToggles_m_CrystalTintMin[];
+extern char cSplashToggles_m_CrystalTintMax[];
 extern int cSplashToggles_m_Enable;
 extern int cSplashToggles_m_Render;
 extern int cSplashToggles_m_NumDrops;
@@ -1396,8 +1396,8 @@ cSplashTogglesMenu::cSplashTogglesMenu()
       DropMaxVelocityUsageItem(0x1f, &cSplashToggles_m_DropMaxVelocityUsage, 0.0f, 10.0f, str_Drop_Max_Velocity_Usage),
       DropMaxRotationChangeItem(0x20, &cSplashToggles_m_DropMaxRotationChange, 0.0f, 720.0f,
           str_Crystal_Max_Rotation_Overall_Change),
-      DropTintMinItem(33, str_Drop_Tint_Min, (tARGB*)D_005046E0), DropTintMaxItem(34, str_Drop_Tint_Max,
-          (tARGB*)D_005046F0),
+      DropTintMinItem(33, str_Drop_Tint_Min, (tARGB*)cSplashToggles_m_DropTintMin), DropTintMaxItem(34, str_Drop_Tint_Max,
+          (tARGB*)cSplashToggles_m_DropTintMax),
       CrystalGroupSpacingXItem(35, &cSplashToggles_m_CrystalGroupSpacingX, 0.0f, 100.0f, str_Crystal_Group_Spacing_X),
       CrystalGroupSpacingYItem(36, &cSplashToggles_m_CrystalGroupSpacingY, 0.0f, 100.0f, str_Crystal_Group_Spacing_Y),
       CrystalMinLifeSpanItem(37, &cSplashToggles_m_CrystalMinLifeSpan, 0.0f, 100.0f, str_Crystal_Min_Life_Span),
@@ -1428,8 +1428,8 @@ cSplashTogglesMenu::cSplashTogglesMenu()
       CrystalMaxVelocityItem(52, &cSplashToggles_m_CrystalMaxVelocity, 0.0f, 100.0f, str_Crystal_Maximum_Velocity),
       CrystalMaxRotationChangeItem(53, &cSplashToggles_m_CrystalMaxRotationChange, 0.0f, 720.0f,
           str_Crystal_Max_Rotation_Overall_Change),
-      CrystalTintMinItem(54, str_Crystal_Tint_Min, (tARGB*)D_00504700),
-      CrystalTintMaxItem(55, str_Crystal_Tint_Max, (tARGB*)D_00504710)
+      CrystalTintMinItem(54, str_Crystal_Tint_Min, (tARGB*)cSplashToggles_m_CrystalTintMin),
+      CrystalTintMaxItem(55, str_Crystal_Tint_Max, (tARGB*)cSplashToggles_m_CrystalTintMax)
 {
     addItem(&TitleItem, -1);
     addItem(&SpaceItem, -1);
@@ -1499,9 +1499,9 @@ extern char str_Tube_Menu[];
 extern char str_Enable[];
 extern char str_Scale_Width[];
 extern char str_Scale_Height[];
-extern char D_004A2DA8[];
-extern char D_004A2DB0[];
-extern char D_004A2DB8[];
+extern char str_R_b[];
+extern char str_G[];
+extern char str_B_b[];
 extern int cTube_m_Enable;
 extern float cTube_m_ScaleWidth;
 extern float cTube_m_ScaleHeight;
@@ -1517,8 +1517,8 @@ cTubeMenu::cTubeMenu()
     : TitleItem(str_Tube_Menu), SpaceItem(40), EnableItem(0, &cTube_m_Enable, 0, 1, str_Enable),
       ScaleWidthItem(1, &cTube_m_ScaleWidth, 0.0f, 1000.0f, str_Scale_Width),
       ScaleHeightItem(2, &cTube_m_ScaleHeight, 0.0f, 1000.0f, str_Scale_Height),
-      RItem(3, &cTube_m_R, 0, 0xFF, D_004A2DA8), GItem(4, &cTube_m_G, 0, 0xFF, D_004A2DB0),
-      BItem(5, &cTube_m_B, 0, 0xFF, D_004A2DB8)
+      RItem(3, &cTube_m_R, 0, 0xFF, str_R_b), GItem(4, &cTube_m_G, 0, 0xFF, str_G),
+      BItem(5, &cTube_m_B, 0, 0xFF, str_B_b)
 {
     addItem(&TitleItem, -1);
     addItem(&SpaceItem, -1);
@@ -1545,11 +1545,11 @@ extern char str_Draw_Speed[];
 extern char str_Distance[];
 extern char str_Max_Tick[];
 extern char str_Enable[];
-extern char D_004A2DA8[];
-extern char D_004A2DB0[];
-extern char D_004A2DB8[];
+extern char str_R_b[];
+extern char str_G[];
+extern char str_B_b[];
 extern char str_Height[];
-extern char D_004A2DC8[];
+extern char str_A[];
 extern char str_Path_Id[];
 extern int cPathArrow_m_Enable;
 extern float cPathArrow_m_ScaleForwardWidth;
@@ -1580,8 +1580,8 @@ cPathArrowMenu::cPathArrowMenu()
       ScaleFowardLengthItem(4, &cPathArrow_m_ScaleFowardLength, 0.0f, 1000.0f, str_Forward_Length),
       ScaleRearLengthItem(5, &cPathArrow_m_ScaleRearLength, 0.0f, 1000.0f, str_Rear_Length),
       ScaleHeightItem(6, &cPathArrow_m_ScaleHeight, 0.0f, 1000.0f, str_Height),
-      RItem(7, &cPathArrow_m_R, 0, 0xff, D_004A2DA8), GItem(8, &cPathArrow_m_G, 0, 0xff, D_004A2DB0),
-      BItem(9, &cPathArrow_m_B, 0, 0xff, D_004A2DB8), AItem(10, &cPathArrow_m_A, 0, 0xff, D_004A2DC8),
+      RItem(7, &cPathArrow_m_R, 0, 0xff, str_R_b), GItem(8, &cPathArrow_m_G, 0, 0xff, str_G),
+      BItem(9, &cPathArrow_m_B, 0, 0xff, str_B_b), AItem(10, &cPathArrow_m_A, 0, 0xff, str_A),
       MoveSpeedItem(11, &cPathArrow_m_MoveSpeed, 0.0f, 1000.0f, str_Move_Speed),
       DrawSpeedItem(0xc, &cPathArrow_m_DrawSpeed, 0.0f, 1000.0f, str_Draw_Speed),
       DistanceItem(13, &cPathArrow_m_Distance, 50.0f, 1000.0f, str_Distance),

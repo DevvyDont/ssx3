@@ -102,7 +102,7 @@ enum eCrowd2dCmd {
     kCrowd2dCmd_RemoveQuad = 3
 };
 // tIsIconEnabledData::Type (IsIconEnabledFunc): the custom race rule each tests, by the rule's name text
-// (D_00441018: rule 10 kT_11Multipliers, bit 6; rule 12 kT_11PowerUps, bit 8; rule 11 kT_OVRCMNNoPtIcons, bit 7).
+// (cFEStateRuleSelect_ruleTextIDs: rule 10 kT_11Multipliers, bit 6; rule 12 kT_11PowerUps, bit 8; rule 11 kT_OVRCMNNoPtIcons, bit 7).
 enum eIconType { kIconType_Multiplier = 0, kIconType_PowerUp = 1, kIconType_Points = 2 };
 
 // The world script manager (cWScriptMan::TheWScriptMan): its constructor stores itself here.
@@ -128,10 +128,10 @@ INCLUDE_ASM("seg/seg_1FBE38", checkActiveNode);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cMemMan_alloc(int, void*, int, int);
-extern char D_00489618_AE38[] __asm__("D_00489618");
-extern char D_00489628_AE38[] __asm__("D_00489628");
-extern char D_00489638_AE38[] __asm__("D_00489638");
-extern char D_00489648_AE38[] __asm__("D_00489648");
+extern char D_00489618_AE38[] __asm__("str_cParticleNode");
+extern char D_00489628_AE38[] __asm__("str_cMeshAnim");
+extern char D_00489638_AE38[] __asm__("str_cDebounce");
+extern char D_00489648_AE38[] __asm__("str_cDeadFade");
 extern "C" void cParticleNode_cParticleNode1_AE38(void*, int, void*, void*, void*) __asm__("cParticleNode_cParticleNode1");
 extern "C" void cMeshAnimNode_cMeshAnimNode1_AE38(void*, int, void*, void*, tCollideInfo*, void*)
     __asm__("cMeshAnimNode_cMeshAnimNode1");
@@ -191,7 +191,7 @@ static inline tInstanceRecord *refToPtr_B060(unsigned i) { return (tInstanceReco
 static inline tInstanceRecord *conv_B060(unsigned i) { if (i == 0) return 0; return refToPtr_B060(i); }
 extern "C" int checkActiveNode(void*, int, void*);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern char D_00489658_B060[] __asm__("D_00489658");
+extern char D_00489658_B060[] __asm__("str_AnimDelta_b");
 extern t3Vector luno_gLunoNil_B060 __asm__("luno_gLunoNil");
 extern tMakeAnimDeltaData sAnimDeltaDefaults __asm__("D_004FB390");
 extern int D_004A55C0;
@@ -277,7 +277,7 @@ INCLUDE_ASM("seg/seg_1FBE38", MakeAnimComboFunc);
 static inline tInstanceRecord *refToPtr_B270(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_B270(unsigned i) { if (i == 0) return 0; return refToPtr_B270(i); }
 extern "C" int checkActiveNode(void*, int, void*);
-extern char D_00489668_B270[] __asm__("D_00489668");
+extern char D_00489668_B270[] __asm__("str_AnimCombo_b");
 extern t3Vector luno_gLunoNil_B270 __asm__("luno_gLunoNil");
 extern tMakeAnimComboData sAnimComboDefaults __asm__("D_004FB3C0");
 extern int D_004A55C4;
@@ -368,7 +368,7 @@ INCLUDE_ASM("seg/seg_1FBE38", MakeAnimTeeterFunc);
 static inline tInstanceRecord *refToPtr_B498(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_B498(unsigned i) { if (i == 0) return 0; return refToPtr_B498(i); }
 extern "C" int checkActiveNode(void*, int, void*);
-extern char D_00489678_B498[] __asm__("D_00489678");
+extern char D_00489678_B498[] __asm__("str_AnimTeeter_b");
 extern t3Vector luno_gLunoNil_B498 __asm__("luno_gLunoNil");
 extern tMakeAnimTeeterData sAnimTeeterDefaults __asm__("D_004FB400");
 extern int D_004A55C8;
@@ -457,7 +457,7 @@ static inline tInstanceRecord *conv_B6B8(unsigned i) { if (i == 0) return 0; ret
 extern "C" int checkActiveNode(void*, int, void*);
 extern "C" void* cMemMan_alloc(int, void*, int, int);
 extern "C" void cConveyorNode_cConveyorNode_B6B8(void*, int, void*, void*) __asm__("cConveyorNode_cConveyorNode");
-extern char D_00489688_B6B8[] __asm__("D_00489688");
+extern char D_00489688_B6B8[] __asm__("str_Conveyor_b");
 extern t3Vector luno_gLunoNil_B6B8 __asm__("luno_gLunoNil");
 extern tMakeConveyorData sConveyorDefaults __asm__("D_004FB430");
 extern int D_004A55CC;
@@ -548,7 +548,7 @@ static inline tInstanceRecord *conv_B8D0(unsigned i) { if (i == 0) return 0; ret
 extern "C" int checkActiveNode(void*, int, void*);
 extern "C" void* cMemMan_alloc(int, void*, int, int);
 extern "C" void cCounterNode_cCounterNode1_B8D0(void*, int, void*, void*) __asm__("cCounterNode_cCounterNode1");
-extern char D_004A3BE8_B8D0[] __asm__("D_004A3BE8");
+extern char D_004A3BE8_B8D0[] __asm__("str_Counter_b");
 extern t3Vector luno_gLunoNil_B8D0 __asm__("luno_gLunoNil");
 extern tMakeCounterData sCounterDefaults __asm__("D_004FB468");
 extern int D_004A55D0;
@@ -627,7 +627,7 @@ static inline tInstanceRecord *conv_BAB0(unsigned i) { if (i == 0) return 0; ret
 extern "C" int checkActiveNode(void*, int, void*);
 extern "C" void* cMemMan_alloc(int, void*, int, int);
 extern "C" void cFloatingNode_cFloatingNode_BAB0(void*, int, void*, void*) __asm__("cFloatingNode_cFloatingNode");
-extern char D_00489698_BAB0[] __asm__("D_00489698");
+extern char D_00489698_BAB0[] __asm__("str_Floating_b");
 extern t3Vector luno_gLunoNil_BAB0 __asm__("luno_gLunoNil");
 extern tMakeFloatingData sFloatingDefaults __asm__("D_004FB478");
 extern int D_004A55D4;
@@ -710,7 +710,7 @@ INCLUDE_ASM("seg/seg_1FBE38", MakeAnimObjectFunc);
 static inline tInstanceRecord *refToPtr_BCB8(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_BCB8(unsigned i) { if (i == 0) return 0; return refToPtr_BCB8(i); }
 extern "C" int checkActiveNode(void*, int, void*);
-extern char D_004896A8_BCB8[] __asm__("D_004896A8");
+extern char D_004896A8_BCB8[] __asm__("str_AnimObject_c");
 extern t3Vector luno_gLunoNil_BCB8 __asm__("luno_gLunoNil");
 extern tMakeAnimObjectData sAnimObjectDefaults __asm__("D_004FB498");
 extern int D_004A55D8;
@@ -798,7 +798,7 @@ static inline tInstanceRecord *conv_BEC8(unsigned i) { if (i == 0) return 0; ret
 extern "C" int checkActiveNode(void*, int, void*);
 extern "C" void* cMemMan_alloc(int, void*, int, int);
 extern "C" void cBoostNode_cBoostNode1_BEC8(void*, int, int, void*, void*) __asm__("cBoostNode_cBoostNode1");
-extern char D_004A3BF0_BEC8[] __asm__("D_004A3BF0");
+extern char D_004A3BF0_BEC8[] __asm__("str_Boost_b");
 extern t3Vector luno_gLunoNil_BEC8 __asm__("luno_gLunoNil");
 extern tMakeBoostData sBoostDefaults __asm__("D_004FB4C8");
 extern int D_004A55DC;
@@ -885,7 +885,7 @@ static inline tInstanceRecord *conv_C0D0(unsigned i) { if (i == 0) return 0; ret
 extern "C" int checkActiveNode(void*, int, void*);
 extern "C" void* cMemMan_alloc(int, void*, int, int);
 extern "C" void cObjectNode_cObjectNode_C0D0(void*, int, void*, int, bool) __asm__("cObjectNode_cObjectNode");
-extern char D_004A3BF8_C0D0[] __asm__("D_004A3BF8");
+extern char D_004A3BF8_C0D0[] __asm__("str_Object_b");
 extern t3Vector luno_gLunoNil_C0D0 __asm__("luno_gLunoNil");
 // World-script data that makes an object node (On Tour tMakeObjectData, 0x10; same offsets): the block below fills
 // it and passes Solid and ForceVisible to cObjectNode_cObjectNode.
@@ -1113,7 +1113,7 @@ static inline tInstanceRecord *conv_C5D8(unsigned i) { if (i == 0) return 0; ret
 extern "C" int checkActiveNode(void*, int, void*);
 extern "C" void* cMemMan_alloc(int, void*, int, int);
 extern "C" void cDeadFadeNode_cDeadFadeNode_C5D8(void*, int, void*, void*, int) __asm__("cDeadFadeNode_cDeadFadeNode");
-extern char D_004896D8_C5D8[] __asm__("D_004896D8");
+extern char D_004896D8_C5D8[] __asm__("str_DeadFade_b");
 extern t3Vector luno_gLunoNil_C5D8 __asm__("luno_gLunoNil");
 extern tMakeDeadFadeData sDeadFadeDefaults __asm__("D_004FB510");
 extern int D_004A55E8;
@@ -1188,7 +1188,7 @@ static inline tInstanceRecord *conv_C7D0(unsigned i) { if (i == 0) return 0; ret
 extern "C" int checkActiveNode(void*, int, void*);
 extern "C" void* cMemMan_alloc(int, void*, int, int);
 extern "C" void cDebounceNode_cDebounceNode1_C7D0(void*, int, void*, void*, int) __asm__("cDebounceNode_cDebounceNode1");
-extern char D_004896E8_C7D0[] __asm__("D_004896E8");
+extern char D_004896E8_C7D0[] __asm__("str_Debounce_b");
 extern t3Vector luno_gLunoNil_C7D0 __asm__("luno_gLunoNil");
 extern tMakeDebounceData sDebounceDefaults __asm__("D_004FB528");
 extern int D_004A55EC;
@@ -1265,7 +1265,7 @@ static inline tInstanceRecord *conv_C9C8(unsigned i) { if (i == 0) return 0; ret
 extern "C" int checkActiveNode(void*, int, void*);
 extern "C" void* cMemMan_alloc(int, void*, int, int);
 extern "C" void cFlagNode_cFlagNode1_C9C8(void*, int, void*, void*) __asm__("cFlagNode_cFlagNode1");
-extern char D_004A3C08_C9C8[] __asm__("D_004A3C08");
+extern char D_004A3C08_C9C8[] __asm__("str_Flag_b");
 extern t3Vector luno_gLunoNil_C9C8 __asm__("luno_gLunoNil");
 // World-script data that makes a flag node (On Tour tMakeFlagData, 0x6C; same offsets): the block below fills it,
 // cFlagNode_cFlagNode reads it.
@@ -1432,7 +1432,7 @@ INCLUDE_ASM("seg/seg_1FBE38", MakeFenceFunc);
 extern t3Vector luno_gLunoNil_CC20 __asm__("luno_gLunoNil");
 extern tMakeFenceData sFenceDefaults __asm__("D_004FB5B0");
 extern int D_004A55F4;
-extern const int D_00446028[];
+extern const int MakeFenceFunc_types[];
 extern "C" void* MEM_copy_CC20(void*, void*, int) __asm__("MEM_copy");
 extern "C" int checkActiveNode(void*, int, void*);
 #define ASSERT_CC20(c) do { } while (0)
@@ -1442,7 +1442,7 @@ extern "C" int checkActiveNode(void*, int, void*);
  *
  * Copies the static defaults (set up on the first call) into a 16-byte parameter block (On Tour tMakeFenceData: InstId,
  * Type, Flexibility) and lets each argument override the field its index names, turning an int into a float where the
- * field type table D_00446028 says eLunoVar_Float. Defaults: InstId -1, Flexibility 0.5.
+ * field type table MakeFenceFunc_types says eLunoVar_Float. Defaults: InstId -1, Flexibility 0.5.
  *
  * InstId -1 means the script's current instance (cWScriptMan_TheWScriptMan->Inst); otherwise its low byte picks a
  * world-cache section and the rest an instance in it. When the instance exists and has an active node (m_pActiveNode),
@@ -1471,7 +1471,7 @@ extern "C" t3Vector* MakeFenceFunc(t3Vector* ret, int n, luno_cLunoCArg *params)
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
-        int keywordType = D_00446028[idx];
+        int keywordType = MakeFenceFunc_types[idx];
         setArgField(&buf[idx], x, keywordType);
     }
     unsigned id = buf[0];
@@ -1509,7 +1509,7 @@ static inline tInstanceRecord *conv_CDC8(unsigned i) { if (i == 0) return 0; ret
 extern "C" int checkActiveNode(void*, int, void*);
 extern "C" void* cMemMan_alloc(int, void*, int, int);
 extern "C" void cFlexBridgeNode_cFlexBridgeNode_CDC8(void*, int, void*, void*) __asm__("cFlexBridgeNode_cFlexBridgeNode");
-extern char D_004896F8_CDC8[] __asm__("D_004896F8");
+extern char D_004896F8_CDC8[] __asm__("str_FlexBridge_b");
 extern t3Vector luno_gLunoNil_CDC8 __asm__("luno_gLunoNil");
 // World-script data that makes a flex bridge node (On Tour tMakeFlexBridgeData; same offsets): the block below fills
 // it.
@@ -1617,7 +1617,7 @@ extern "C" int checkActiveNode(void*, int, void*);
 extern "C" void* cMemMan_alloc(int, void*, int, int);
 extern "C" void cMeshAnimNode_cMeshAnimNode1_CFF0(void*, int, void*, void*, tCollideInfo*, int)
     __asm__("cMeshAnimNode_cMeshAnimNode1");
-extern char D_00489708_CFF0[] __asm__("D_00489708");
+extern char D_00489708_CFF0[] __asm__("str_MeshAnim_b");
 extern t3Vector luno_gLunoNil_CFF0 __asm__("luno_gLunoNil");
 // World-script data that makes a mesh-anim node (On Tour tMakeMeshAnimData; same offsets): the block below fills it.
 struct tMakeMeshAnimData {
@@ -1745,7 +1745,7 @@ extern "C" void cMoveNode_addRoller_D250(void*, void*, tIntersectInfo*, tCollide
 extern t3Vector luno_gLunoNil_D250 __asm__("luno_gLunoNil");
 extern tAddRollerData sRollerDefaults __asm__("D_004FB628");
 extern int D_004A5600;
-extern const int D_004460A0[];
+extern const int AddRollerFunc_types[];
 extern "C" void* MEM_copy_D250(void*, void*, int) __asm__("MEM_copy");
 /**
  * Script function: adds a roller modifier to a moving world instance, with the script's current collision.
@@ -1776,7 +1776,7 @@ extern "C" t3Vector AddRollerFunc(int n, luno_cLunoCArg *params) {
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
-        int keywordType = D_004460A0[idx];
+        int keywordType = AddRollerFunc_types[idx];
         setArgField(&buf[idx], x, keywordType);
     }
     unsigned id = buf[0];
@@ -1811,7 +1811,7 @@ extern "C" int checkActiveNode(void*, int, void*);
 extern "C" void* cMemMan_alloc(int, void*, int, int);
 extern "C" void cParticleNode_cParticleNode1_D420(void*, int, void*, void*, int) __asm__("cParticleNode_cParticleNode1");
 void operator_delete(int*);
-extern char D_00489718_D420[] __asm__("D_00489718");
+extern char D_00489718_D420[] __asm__("str_MakeParticleData");
 extern char str_ParticleNode_D420[] __asm__("str_ParticleNode");
 extern t3Vector luno_gLunoNil_D420 __asm__("luno_gLunoNil");
 // World-script data that makes a particle node (On Tour tMakeParticleData; same offsets): the block below fills it.
@@ -1934,7 +1934,7 @@ CHECK_OFFSET(tMakeParticleData, null, 0xDC);
 CHECK_SIZE(tMakeParticleData, 0xE0);
 extern tMakeParticleData sParticleDefaults __asm__("D_004FB640");
 extern int D_004A5604;
-extern const int D_004460B0[];
+extern const int MakeParticleFunc_types[];
 extern "C" void* MEM_copy_D420(void*, void*, int) __asm__("MEM_copy");
 /**
  * Script function (gLunoCFunctions[16]): attaches a particle effect to a world instance (a new Particle node), unless
@@ -1945,7 +1945,7 @@ extern "C" void* MEM_copy_D420(void*, void*, int) __asm__("MEM_copy");
  * R1Z, VelX, VelY, VelZ, R0VX, R0VY, R0VZ, R1VX, R1VY, R1VZ, R2VX, R2VY, R2VZ, ForceX, ForceY, ForceZ, StartColA,
  * StartColR, StartColG, StartColB, EndColA, EndColR, EndColG, EndColB, R0A, R0R, R0G, R0B, R1A, R1R, R1G, R1B,
  * TextureId, BlendMode, SizeFinal, NumFlipTextures, FlipTextureRate, InstId) and lets each argument override the field
- * its index names, turning an int into a float where the field type table D_004460B0 says eLunoVar_Float. Defaults:
+ * its index names, turning an int into a float where the field type table MakeParticleFunc_types says eLunoVar_Float. Defaults:
  * NumParticles 1, Duration -1, Damp 1, Size 4, StartColA 1, EndColA 1, EndColR 1, EndColG 1, EndColB 1, R0A 1, R1A 1,
  * TextureId 16, NumFlipTextures 1, FlipTextureRate 20, InstId -1.
  *
@@ -2030,7 +2030,7 @@ extern "C" t3Vector MakeParticleFunc(int n, luno_cLunoCArg *params) {
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
-        int expectedType = D_004460B0[idx];
+        int expectedType = MakeParticleFunc_types[idx];
         setArgField(&buf[idx], x, expectedType);
     }
     unsigned id = data->InstId;
@@ -2138,7 +2138,7 @@ CHECK_OFFSET(tAddRiderPositionData, null, 0x14);
 CHECK_SIZE(tAddRiderPositionData, 0x18);
 extern tAddRiderPositionData sRiderPositionDefaults __asm__("D_004FB720");
 extern int D_004A5608;
-extern const int D_00446190[];
+extern const int AddRiderPositionFunc_types[];
 extern "C" void* MEM_copy_D758(void*, void*, int) __asm__("MEM_copy");
 /**
  * Script function (gLunoCFunctions[23]): adds a position modifier that puts a moving world instance at a rider, with an
@@ -2146,7 +2146,7 @@ extern "C" void* MEM_copy_D758(void*, void*, int) __asm__("MEM_copy");
  *
  * Copies the static defaults (set up on the first call) into a 24-byte parameter block (On Tour tAddRiderPositionData:
  * InstId, Being, OffsetX, OffsetY, OffsetZ) and lets each argument override the field its index names, turning an int
- * into a float where the field type table D_00446190 says eLunoVar_Float. Defaults: InstId -1, Being -1.
+ * into a float where the field type table AddRiderPositionFunc_types says eLunoVar_Float. Defaults: InstId -1, Being -1.
  *
  * InstId -1 means the script's current instance (cWScriptMan_TheWScriptMan->Inst); otherwise its low byte picks a
  * world-cache section and the rest an instance in it. When the instance's active node (m_pActiveNode) is a move node
@@ -2182,7 +2182,7 @@ extern "C" t3Vector AddRiderPositionFunc(int n, luno_cLunoCArg *params) {
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
-        int keywordType = D_00446190[idx];
+        int keywordType = AddRiderPositionFunc_types[idx];
         setArgField(&buf[idx], x, keywordType);
     }
     unsigned id = data->InstId;
@@ -2656,14 +2656,14 @@ CHECK_OFFSET(tAddUVScrollData, null, 0x30);
 CHECK_SIZE(tAddUVScrollData, 0x34);
 extern tAddUVScrollData sUVScrollDefaults __asm__("D_004FB7E0");
 extern int D_004A561C;
-extern const int D_00446238[];
+extern const int AddUVScrollFunc_types[];
 extern "C" void* MEM_copy_E2C0(void*, void*, int) __asm__("MEM_copy");
 /**
  * Script function (gLunoCFunctions[21]): adds a UV-scroll modifier to a moving world instance.
  *
  * Copies the static defaults (set up on the first call) into a 52-byte parameter block (On Tour tAddUVScrollData:
  * InstId, Type, UStart, VStart, UScroll, VScroll, TimeOn, TimeOff, AngVel, AxisX, AxisY, AxisZ) and lets each argument
- * override the field its index names, turning an int into a float where the field type table D_00446238 says
+ * override the field its index names, turning an int into a float where the field type table AddUVScrollFunc_types says
  * eLunoVar_Float. Defaults: InstId -1, Type 5, UScroll 0.0166667, VScroll 0.0166667, TimeOn 1, AxisZ 1.
  *
  * InstId -1 means the script's current instance (cWScriptMan_TheWScriptMan->Inst); otherwise its low byte picks a
@@ -2703,7 +2703,7 @@ extern "C" t3Vector AddUVScrollFunc(int n, luno_cLunoCArg *params) {
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
-        int keywordType = D_00446238[idx];
+        int keywordType = AddUVScrollFunc_types[idx];
         setArgField(&buf[idx], x, keywordType);
     }
     unsigned id = buf[0];
@@ -2735,14 +2735,14 @@ extern "C" void cMoveNode_addTexFlip_E4A8(void*, void*) __asm__("cMoveNode_addTe
 extern t3Vector luno_gLunoNil_E4A8 __asm__("luno_gLunoNil");
 extern tAddTexFlipData sTexFlipDefaults __asm__("D_004FB818");
 extern int D_004A5620;
-extern const int D_00446268[];
+extern const int AddTexFlipFunc_types[];
 extern "C" void* MEM_copy_E4A8(void*, void*, int) __asm__("MEM_copy");
 /**
  * Script function (gLunoCFunctions[22]): adds a texture-flip modifier to a moving world instance.
  *
  * Copies the static defaults (set up on the first call) into a 24-byte parameter block (On Tour tAddTexFlipData:
  * InstId, Type, StartId, Dir, Speed) and lets each argument override the field its index names, turning an int into a
- * float where the field type table D_00446268 says eLunoVar_Float. Defaults: InstId -1, Speed 2.
+ * float where the field type table AddTexFlipFunc_types says eLunoVar_Float. Defaults: InstId -1, Speed 2.
  *
  * InstId -1 means the script's current instance (cWScriptMan_TheWScriptMan->Inst); otherwise its low byte picks a
  * world-cache section and the rest an instance in it. When the instance's active node (m_pActiveNode) is a move node
@@ -2771,7 +2771,7 @@ extern "C" t3Vector AddTexFlipFunc(int n, luno_cLunoCArg *params) {
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
-        int keywordType = D_00446268[idx];
+        int keywordType = AddTexFlipFunc_types[idx];
         setArgField(&buf[idx], x, keywordType);
     }
     unsigned id = buf[0];
@@ -2803,14 +2803,14 @@ extern "C" void cMoveNode_addBoost_E668(void*, void*) __asm__("cMoveNode_addBoos
 extern t3Vector luno_gLunoNil_E668 __asm__("luno_gLunoNil");
 extern tAddBoostData sAddBoostDefaults __asm__("D_004FB830");
 extern int D_004A5624;
-extern const int D_00446280[];
+extern const int AddBoostFunc_types[];
 extern "C" void* MEM_copy_E668(void*, void*, int) __asm__("MEM_copy");
 /**
  * Script function (gLunoCFunctions[24]): adds a boost modifier to a moving world instance.
  *
  * Copies the static defaults (set up on the first call) into a 36-byte parameter block (On Tour tAddBoostData: InstId,
  * Type, BoostTime, Drag, MaxSpeed, BoostX, BoostY, BoostZ) and lets each argument override the field its index names,
- * turning an int into a float where the field type table D_00446280 says eLunoVar_Float. Defaults: InstId -1, Type 1,
+ * turning an int into a float where the field type table AddBoostFunc_types says eLunoVar_Float. Defaults: InstId -1, Type 1,
  * Drag 0.1, MaxSpeed 20, BoostZ 1.
  *
  * InstId -1 means the script's current instance (cWScriptMan_TheWScriptMan->Inst); otherwise its low byte picks a
@@ -2846,7 +2846,7 @@ extern "C" t3Vector AddBoostFunc(int n, luno_cLunoCArg *params) {
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
-        int keywordType = D_00446280[idx];
+        int keywordType = AddBoostFunc_types[idx];
         setArgField(&buf[idx], x, keywordType);
     }
     unsigned id = buf[0];
@@ -2880,7 +2880,7 @@ extern "C" int checkActiveNode(void*, int, void*);
 extern "C" void* cMemMan_alloc(int, void*, int, int);
 extern "C" void cParticleNode_cParticleNode1_E840(void*, int, void*, void*, int) __asm__("cParticleNode_cParticleNode1");
 void operator_delete(int*);
-extern char D_00489740_E840[] __asm__("D_00489740");
+extern char D_00489740_E840[] __asm__("str_AddParticleData");
 extern char str_ParticleNode_E840[] __asm__("str_ParticleNode");
 extern "C" void cMoveNode_addParticle_E840(void*, void*) __asm__("cMoveNode_addParticle");
 // PORT: PS2-only VU0 inline asm (vector subtract).
@@ -3055,7 +3055,7 @@ CHECK_OFFSET(tAddParticleData, null, 0xDC);
 CHECK_SIZE(tAddParticleData, 0xE0);
 extern tAddParticleData sAddParticleDefaults __asm__("D_004FB858");
 extern int D_004A5628;
-extern const int D_004462A0[];
+extern const int AddParticleFunc_types[];
 extern "C" void* MEM_copy_E840(void*, void*, int) __asm__("MEM_copy");
 /**
  * Script function AddParticle (gLunoCFunctions, between AddBoost and AddDynamicParticle): adds a particle emitter
@@ -3139,7 +3139,7 @@ extern "C" t3Vector AddParticleFunc(int n, luno_cLunoCArg *params) {
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
-        int expectedType = D_004462A0[idx];
+        int expectedType = AddParticleFunc_types[idx];
         setArgField(&buf[idx], x, expectedType);
     }
     if (data->LifeR > data->Life)
@@ -3193,7 +3193,7 @@ extern "C" void* cMemMan_alloc(int, void*, int, int);
 struct V4_EE98 { float x, y, z, w; V4_EE98(float a, float b, float c, float d) : x(a), y(b), z(c), w(d) {} };
 extern "C" void cMoveNode_addDynamicParticle_EE98(void*, void*, int, V4_EE98*) __asm__("cMoveNode_addDynamicParticle");
 void operator_delete(int*);
-extern char D_00489750_EE98[] __asm__("D_00489750");
+extern char D_00489750_EE98[] __asm__("str_AddDynamicParticleData");
 extern t3Vector luno_gLunoNil_EE98 __asm__("luno_gLunoNil");
 // World-script data that adds a dynamic particle effect to a node (On Tour tAddDynamicParticleData; same offsets): the
 // block below fills it.
@@ -3324,7 +3324,7 @@ CHECK_OFFSET(tAddDynamicParticleData, null, 0xEC);
 CHECK_SIZE(tAddDynamicParticleData, 0xF0);
 extern tAddDynamicParticleData sDynamicParticleDefaults __asm__("D_004FB938");
 extern int D_004A562C;
-extern const int D_00446380[];
+extern const int AddDynamicParticleFunc_types[];
 extern "C" void* MEM_copy_EE98(void*, void*, int) __asm__("MEM_copy");
 /**
  * Script function (gLunoCFunctions[26]): adds a dynamic (moving) particle emitter to a moving world instance.
@@ -3335,7 +3335,7 @@ extern "C" void* MEM_copy_EE98(void*, void*, int) __asm__("MEM_copy");
  * ForceZ, StartColA, StartColR, StartColG, StartColB, EndColA, EndColR, EndColG, EndColB, R0A, R0R, R0G, R0B, R1A, R1R,
  * R1G, R1B, TextureId, BlendMode, SizeFinal, NumFlipTextures, FlipTextureRate, InstId, Mesh, OffsetX, OffsetY, OffsetZ)
  * and lets each argument override the field its index names, turning an int into a float where the field type table
- * D_00446380 says eLunoVar_Float. Defaults: NumParticles 1, Duration -1, Damp 1, Size 4, StartColA 1, EndColA 1,
+ * AddDynamicParticleFunc_types says eLunoVar_Float. Defaults: NumParticles 1, Duration -1, Damp 1, Size 4, StartColA 1, EndColA 1,
  * EndColR 1, EndColG 1, EndColB 1, R0A 1, R1A 1, TextureId 16, NumFlipTextures 1, FlipTextureRate 20, InstId -1.
  *
  * InstId -1 means the script's current instance (cWScriptMan_TheWScriptMan->Inst); otherwise its low byte picks a
@@ -3424,7 +3424,7 @@ extern "C" t3Vector AddDynamicParticleFunc(int n, luno_cLunoCArg *params) {
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
-        int expectedType = D_00446380[idx];
+        int expectedType = AddDynamicParticleFunc_types[idx];
         setArgField(&buf[idx], x, expectedType);
     }
     if (data->LifeR > data->Life)
@@ -3461,7 +3461,7 @@ extern "C" void cMoveNode_addRail_F1C8(void*, void*) __asm__("cMoveNode_addRail"
 extern t3Vector luno_gLunoNil_F1C8 __asm__("luno_gLunoNil");
 extern tAddRailData sRailDefaults __asm__("D_004FBA28");
 extern int D_004A5630;
-extern const int D_00446470[];
+extern const int AddRailFunc_types[];
 extern "C" void* MEM_copy_F1C8(void*, void*, int) __asm__("MEM_copy");
 /**
  * Script function: adds a rail to a moving world instance.
@@ -3490,7 +3490,7 @@ extern "C" t3Vector AddRailFunc(int n, luno_cLunoCArg *params) {
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
-        int keywordType = D_00446470[idx];
+        int keywordType = AddRailFunc_types[idx];
         setArgField(&buf[idx], x, keywordType);
     }
     unsigned id = buf[0];
@@ -3527,7 +3527,7 @@ static inline tInstanceRecord *conv_F390(unsigned i) { if (i == 0) return 0; ret
 extern "C" int checkActiveNode(void*, int, void*);
 extern "C" void* cMemMan_alloc(int, void*, int, int);
 extern "C" void cFloatRailNode_cFloatRailNode_F390(void*, void*, void*) __asm__("cFloatRailNode_cFloatRailNode");
-extern char D_00489768_F390[] __asm__("D_00489768");
+extern char D_00489768_F390[] __asm__("str_FloatRail_b");
 extern t3Vector luno_gLunoNil_F390 __asm__("luno_gLunoNil");
 extern tMakeFloatRailData sFloatRailDefaults __asm__("D_004FBA38");
 extern int D_004A5634;
@@ -3636,7 +3636,7 @@ static inline tInstanceRecord *conv_F5E8(unsigned i) { if (i == 0) return 0; ret
 extern "C" int checkActiveNode(void*, int, void*);
 extern "C" void* cMemMan_alloc(int, void*, int, int);
 extern "C" void cSpringRailNode_cSpringRailNode_F5E8(void*, void*, void*) __asm__("cSpringRailNode_cSpringRailNode");
-extern char D_00489778_F5E8[] __asm__("D_00489778");
+extern char D_00489778_F5E8[] __asm__("str_SpringRail_b");
 extern t3Vector luno_gLunoNil_F5E8 __asm__("luno_gLunoNil");
 extern tMakeSpringRailData sSpringRailDefaults __asm__("D_004FBA90");
 extern int D_004A5638;
@@ -3761,7 +3761,7 @@ extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*);
 extern luno_cLunoVar luno_gLunoNil_F850 __asm__("luno_gLunoNil");
 
-extern int D_00446530_F850[] __asm__("D_00446530");
+extern int D_00446530_F850[] __asm__("AIEventFunc_types");
 extern "C" void cRider_flagEventWorld(cRider*, int, float);
 extern int D_004A563C_F850 __asm__("D_004A563C");
 extern tAIEventData sAIEventDefaults __asm__("D_004FBAE8");
@@ -3770,7 +3770,7 @@ extern tAIEventData sAIEventDefaults __asm__("D_004FBAE8");
  *
  * Copies the static defaults (set up on the first call) into a 16-byte parameter block (On Tour tAIEventData: Being,
  * EventId, Arg) and lets each argument override the field its index names, turning an int into a float where the field
- * type table D_00446530 says eLunoVar_Float. Defaults: Being -1, EventId 0, Arg 0.
+ * type table AIEventFunc_types says eLunoVar_Float. Defaults: Being -1, EventId 0, Arg 0.
  *
  * Being -1 means the script's rider (cWScriptMan_TheWScriptMan->Being). Calls
  * cRider_flagEventWorld(SSXApp->Game->AI->Riders[Being], EventId, Arg); the rider slot is not checked.
@@ -3838,14 +3838,14 @@ CHECK_OFFSET(tSignalData, null, 0x0C);
 CHECK_SIZE(tSignalData, 0x10);
 extern tSignalData sSignalDefaults __asm__("D_004FBAF8");
 extern int D_004A5640;
-extern const int D_00446540[];
+extern const int SignalFunc_types[];
 extern "C" void* MEM_copy_F9A8(void*, void*, int) __asm__("MEM_copy");
 /**
  * Script function (gLunoCFunctions[28]): sends a signal to a world instance's active node.
  *
  * Copies the static defaults (set up on the first call) into a 16-byte parameter block (On Tour tSignalData: InstId,
  * Signal, Arg) and lets each argument override the field its index names, turning an int into a float where the field
- * type table D_00446540 says eLunoVar_Float. Defaults: InstId -1, Signal -1.
+ * type table SignalFunc_types says eLunoVar_Float. Defaults: InstId -1, Signal -1.
  *
  * InstId -1 means the script's current instance (cWScriptMan_TheWScriptMan->Inst); otherwise its low byte picks a
  * world-cache section and the rest an instance in it. When the instance has an active node (m_pActiveNode), its virtual
@@ -3873,7 +3873,7 @@ extern "C" t3Vector SignalFunc(int n, luno_cLunoCArg *params) {
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
-        int keywordType = D_00446540[idx];
+        int keywordType = SignalFunc_types[idx];
         setArgField(&buf[idx], x, keywordType);
     }
     tInstanceRecord *obj = look_F9A8(data->InstId);
@@ -3896,7 +3896,7 @@ static inline tInstanceRecord *refToPtr_FB50(unsigned i) { return (tInstanceReco
 static inline tInstanceRecord *conv_FB50(unsigned i) { if (i == 0) return 0; return refToPtr_FB50(i); }
 extern "C" void* cMemMan_alloc(int, void*, int, int);
 extern "C" void cHideNode_cHideNode_FB50(void*, void*) __asm__("cHideNode_cHideNode");
-extern char D_004A3C18_FB50[] __asm__("D_004A3C18");
+extern char D_004A3C18_FB50[] __asm__("str_Hide_b");
 extern t3Vector luno_gLunoNil_FB50 __asm__("luno_gLunoNil");
 extern "C" void* MEM_copy_FB50(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -3980,14 +3980,14 @@ extern t3Vector luno_gLunoNil_FD58 __asm__("luno_gLunoNil");
 extern unsigned D_FD58 __asm__("D_004A5658");
 extern WScriptNullType D_004A565C;
 extern int D_004A5660;
-extern int D_004A3C20;
+extern int ShowInstanceFunc_types;
 extern "C" void* MEM_copy_FD58(void*, void*, int) __asm__("MEM_copy");
 /**
  * Script function (gLunoCFunctions[58]): shows a hidden world instance again by deleting its Hide node.
  *
  * Copies the static defaults (set up on the first call) into an 8-byte parameter block (On Tour tShowInstanceData:
  * InstId) and lets each argument override the field its index names, turning an int into a float where the field type
- * table D_004A3C20 says eLunoVar_Float. Defaults: InstId -1.
+ * table ShowInstanceFunc_types says eLunoVar_Float. Defaults: InstId -1.
  *
  * InstId -1 means the script's current instance (cWScriptMan_TheWScriptMan->Inst); otherwise its low byte picks a
  * world-cache section and the rest an instance in it. When the instance exists and its active node (m_pActiveNode) is
@@ -4010,7 +4010,7 @@ extern "C" t3Vector ShowInstanceFunc(int n, luno_cLunoCArg *params) {
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
-        int keywordType = (&D_004A3C20)[idx];
+        int keywordType = (&ShowInstanceFunc_types)[idx];
         setArgField(&buf[idx], x, keywordType);
     }
     tInstanceRecord* obj = (tInstanceRecord *)look_FD58(buf[0]);
@@ -4300,14 +4300,14 @@ CHECK_OFFSET(tExpireData, null, 0x08);
 CHECK_SIZE(tExpireData, 0xC);
 extern tExpireData sExpireDefaults __asm__("D_004FBB38");
 extern int D_004A5670;
-extern int D_004A3C30;
+extern int ExpireFunc_types;
 extern "C" void* MEM_copy_0418(void*, void*, int) __asm__("MEM_copy");
 /**
  * Script function (gLunoCFunctions[32]): expires a world instance's active node.
  *
  * Copies the static defaults (set up on the first call) into a 12-byte parameter block (On Tour tExpireData: InstId,
  * Type) and lets each argument override the field its index names, turning an int into a float where the field type
- * table D_004A3C30 says eLunoVar_Float. Defaults: InstId -1, Type 0.
+ * table ExpireFunc_types says eLunoVar_Float. Defaults: InstId -1, Type 0.
  *
  * InstId -1 means the script's current instance (cWScriptMan_TheWScriptMan->Inst); otherwise its low byte picks a
  * world-cache section and the rest an instance in it. When the instance has an active node (m_pActiveNode), Type
@@ -4334,7 +4334,7 @@ extern "C" t3Vector ExpireFunc(int n, luno_cLunoCArg *params) {
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
-        int keywordType = (&D_004A3C30)[idx];
+        int keywordType = (&ExpireFunc_types)[idx];
         setArgField(&buf[idx], x, keywordType);
     }
     unsigned id = buf[0];
@@ -4369,14 +4369,14 @@ extern t3Vector luno_gLunoNil_05E8 __asm__("luno_gLunoNil");
 extern unsigned D_05E8 __asm__("D_004A5678");
 extern WScriptNullType D_004A567C;
 extern int D_004A5680;
-extern int D_004A3C38;
+extern int LoseFocusFunc_types;
 extern "C" void* MEM_copy_05E8(void*, void*, int) __asm__("MEM_copy");
 /**
  * Script function (gLunoCFunctions[33]): tells a world instance's active node that it lost focus.
  *
  * Copies the static defaults (set up on the first call) into an 8-byte parameter block (On Tour tLoseFocusData: InstId)
  * and lets each argument override the field its index names, turning an int into a float where the field type table
- * D_004A3C38 says eLunoVar_Float. Defaults: InstId -1.
+ * LoseFocusFunc_types says eLunoVar_Float. Defaults: InstId -1.
  *
  * InstId -1 means the script's current instance (cWScriptMan_TheWScriptMan->Inst); otherwise its low byte picks a
  * world-cache section and the rest an instance in it. When the instance has an active node (m_pActiveNode), its virtual
@@ -4401,7 +4401,7 @@ extern "C" t3Vector LoseFocusFunc(int n, luno_cLunoCArg *params) {
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
-        int keywordType = (&D_004A3C38)[idx];
+        int keywordType = (&LoseFocusFunc_types)[idx];
         setArgField(&buf[idx], x, keywordType);
     }
     unsigned id = buf[0];
@@ -4596,7 +4596,7 @@ extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*);
 extern luno_cLunoVar luno_gLunoNil_0B20 __asm__("luno_gLunoNil");
 
-extern int D_004A3C50_0B20[2] __asm__("D_004A3C50");
+extern int D_004A3C50_0B20[2] __asm__("RailFunc_types");
 extern "C" void cRailManNode_addRail(unsigned, int);
 extern int D_004A56A4_0B20 __asm__("D_004A56A4");
 extern tRailData sRailCmdDefaults __asm__("D_004FBB48");
@@ -4605,7 +4605,7 @@ extern tRailData sRailCmdDefaults __asm__("D_004FBB48");
  *
  * Copies the static defaults (set up on the first call) into a 12-byte parameter block (On Tour tRailData: SplineId,
  * Cmd) and lets each argument override the field its index names, turning an int into a float where the field type
- * table D_004A3C50 says eLunoVar_Float. Defaults: SplineId -1, Cmd 1.
+ * table RailFunc_types says eLunoVar_Float. Defaults: SplineId -1, Cmd 1.
  *
  * When SplineId is not -1, Cmd kRailCmd_On switches the rail on and kRailCmd_Off off through cRailManNode_addRail (the
  * rail manager); other values do nothing.
@@ -4662,14 +4662,14 @@ CHECK_OFFSET(tNISData, null, 0x08);
 CHECK_SIZE(tNISData, 0xC);
 extern tNISData sNISDefaults __asm__("D_004FBB58");
 extern int D_004A56A8;
-extern int D_004A3C58;
+extern int NISFunc_types;
 extern "C" void* MEM_copy_0C78(void*, void*, int) __asm__("MEM_copy");
 /**
  * Script function (gLunoCFunctions[36]): queues or plays an in-game cinematic (NIS) through the script engine.
  *
  * Copies the static defaults (set up on the first call) into a 12-byte parameter block (On Tour tNISData: ScriptId,
  * Cmd) and lets each argument override the field its index names, turning an int into a float where the field type
- * table D_004A3C58 says eLunoVar_Float. Defaults: ScriptId -1.
+ * table NISFunc_types says eLunoVar_Float. Defaults: ScriptId -1.
  *
  * Cmd kNISCmd_QueueScript adds the NIS whose script hash is ScriptId to list 0
  * (cSSXScriptEngine_AddToNISListByScriptHashID, mode 3) and readies the list (cSSXScriptEngine_ReadyNISList);
@@ -4695,7 +4695,7 @@ extern "C" t3Vector NISFunc(int n, luno_cLunoCArg *params) {
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
-        int keywordType = (&D_004A3C58)[idx];
+        int keywordType = (&NISFunc_types)[idx];
         setArgField(&buf[idx], x, keywordType);
     }
     unsigned id = data->ScriptId;
@@ -4735,7 +4735,7 @@ CHECK_SIZE(tCollectPoolData, 0xC);
 extern "C" void MEM_copy(void*, void*, int);
 extern luno_cLunoVar luno_gLunoNil_0E28 __asm__("luno_gLunoNil");
 
-extern int D_004A3C60_0E28[2] __asm__("D_004A3C60");
+extern int D_004A3C60_0E28[2] __asm__("CollectPoolFunc_types");
 extern "C" void cWScriptMan_collectPool(cWScriptMan*, unsigned, int);
 extern int D_004A56AC_0E28 __asm__("D_004A56AC");
 extern tCollectPoolData sCollectPoolDefaults __asm__("D_004FBB68");
@@ -4744,7 +4744,7 @@ extern tCollectPoolData sCollectPoolDefaults __asm__("D_004FBB68");
  *
  * Copies the static defaults (set up on the first call) into a 12-byte parameter block (On Tour tCollectPoolData:
  * PoolId, PoolSize) and lets each argument override the field its index names, turning an int into a float where the
- * field type table D_004A3C60 says eLunoVar_Float. Defaults: PoolId -1, PoolSize 1.
+ * field type table CollectPoolFunc_types says eLunoVar_Float. Defaults: PoolId -1, PoolSize 1.
  *
  * When PoolId is not -1, cWScriptMan_collectPool(cWScriptMan_TheWScriptMan, PoolId, PoolSize) runs.
  *
@@ -4934,7 +4934,7 @@ CHECK_OFFSET(tCollectData, null, 0x08);
 CHECK_SIZE(tCollectData, 0xC);
 extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*);
-extern int D_004A3C68_1120[2] __asm__("D_004A3C68");
+extern int D_004A3C68_1120[2] __asm__("CollectFunc_types");
 extern "C" int cWScriptMan_collect_1120(cWScriptMan*, int, unsigned, unsigned) __asm__("cWScriptMan_collect");
 extern int D_004A56B4_1120 __asm__("D_004A56B4");
 extern tCollectData sCollectDefaults __asm__("D_004FBBD0");
@@ -4952,7 +4952,7 @@ static inline bool isIdle_1120(int slot) {
  *
  * Only acts when the script's rider slot (cWScriptMan_TheWScriptMan->Being) is set and that rider
  * (SSXApp->Game->AI->Riders[slot]) is not a computer rider (cBeing virtual isComputer, slot 9, returns false). The
- * defaults (D_004FBBD0, under D_004A56B4: -1, -1) take the keyword arguments (types from D_004A3C68). With an item set,
+ * defaults (D_004FBBD0, under D_004A56B4: -1, -1) take the keyword arguments (types from CollectFunc_types). With an item set,
  * an instance of -1 becomes the current instance's resource ID (cWScriptMan_TheWScriptMan->Inst->m_RID) and
  * cWScriptMan_collect(slot, item, instance) runs; the result is the int 1, otherwise the int 0 (Type, value through
  * luno_cLunoVar_castInt).
@@ -5020,7 +5020,7 @@ extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*);
 extern luno_cLunoVar luno_gLunoNil_12F0 __asm__("luno_gLunoNil");
 
-extern int D_004A3C70_12F0[2] __asm__("D_004A3C70");
+extern int D_004A3C70_12F0[2] __asm__("MissionFunc_types");
 extern "C" int cWScriptMan_doMissionCmd_12F0(cWScriptMan*, unsigned, int, int) __asm__("cWScriptMan_doMissionCmd");
 extern int D_004A56B8_12F0 __asm__("D_004A56B8");
 extern tMissionData sMissionDefaults __asm__("D_004FBBE0");
@@ -5029,7 +5029,7 @@ extern tMissionData sMissionDefaults __asm__("D_004FBBE0");
  *
  * Copies the static defaults (set up on the first call) into a 12-byte parameter block (On Tour tMissionData:
  * MissionId, Cmd) and lets each argument override the field its index names, turning an int into a float where the
- * field type table D_004A3C70 says eLunoVar_Float. Defaults: MissionId -1, Cmd -1.
+ * field type table MissionFunc_types says eLunoVar_Float. Defaults: MissionId -1, Cmd -1.
  *
  * When MissionId is not -1, the result of cWScriptMan_doMissionCmd(cWScriptMan_TheWScriptMan, MissionId, Cmd, -1) is
  * returned as an int script value (type 1); otherwise nil. The value is built in the hidden result slot self.
@@ -5092,13 +5092,13 @@ extern "C" void MEM_copy(void*, void*, int);
 struct T12_1440 { unsigned a; int b; sBindEnd_1FBE38_1440 f; };
 extern T12_1440 D_004FBBF0_1440 __asm__("D_004FBBF0");
 extern int D_004A56BC_1440 __asm__("D_004A56BC");
-extern int D_004A3C78_1440[2] __asm__("D_004A3C78");
+extern int D_004A3C78_1440[2] __asm__("MovieFunc_types");
 /**
  * Script function (gLunoCFunctions[41]): looks up a world instance and does nothing else (a stubbed movie command).
  *
  * Copies the static defaults (set up on the first call) into a 12-byte parameter block (On Tour tMovieData: InstId,
  * Cmd) and lets each argument override the field its index names, turning an int into a float where the field type
- * table D_004A3C78 says 2. Defaults: InstId -1, Cmd 1.
+ * table MovieFunc_types says 2. Defaults: InstId -1, Cmd 1.
  *
  * InstId -1 means the script's current instance (cWScriptMan_TheWScriptMan->Inst); otherwise its low byte picks a
  * world-cache section and the rest an instance in it. The instance is resolved but not used; Cmd is ignored.
@@ -5158,7 +5158,7 @@ extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*);
 extern luno_cLunoVar luno_gLunoNil_1560 __asm__("luno_gLunoNil");
 
-extern int D_004A3C80_1560[2] __asm__("D_004A3C80");
+extern int D_004A3C80_1560[2] __asm__("CollectCountFunc_types");
 extern "C" int cWScriptMan_collectCount(cWScriptMan*, unsigned);
 extern int D_004A56C8_1560 __asm__("D_004A56C8");
 extern unsigned D_004A56C0_1560 __asm__("D_004A56C0");
@@ -5169,7 +5169,7 @@ extern WScriptNullType D_004A56C4_1560 __asm__("D_004A56C4");
  *
  * Copies the static defaults (set up on the first call) into an 8-byte parameter block (On Tour tCollectCountData:
  * PoolId) and lets each argument override the field its index names, turning an int into a float where the field type
- * table D_004A3C80 says eLunoVar_Float. Defaults: PoolId -1.
+ * table CollectCountFunc_types says eLunoVar_Float. Defaults: PoolId -1.
  *
  * Returns cWScriptMan_collectCount(cWScriptMan_TheWScriptMan, PoolId) as an int script value, or int 0 when PoolId is
  * -1. The value is built in the hidden result slot self.
@@ -5225,14 +5225,14 @@ float *luno_cLunoVar_castFloat_1680(void*) __asm__("luno_cLunoVar_castFloat__FPv
 extern unsigned D_1680 __asm__("D_004A56D0");
 extern WScriptNullType D_004A56D4;
 extern int D_004A56D8;
-extern int D_004A3C88;
+extern int AnimFrameFunc_types;
 extern "C" void* MEM_copy_1680(void*, void*, int) __asm__("MEM_copy");
 /**
  * Script function (gLunoCFunctions[54]): returns a world instance's current animation frame as a float.
  *
  * Copies the static defaults (set up on the first call) into an 8-byte parameter block (On Tour tAnimFrameData: InstId)
  * and lets each argument override the field its index names, turning an int into a float where the field type table
- * D_004A3C88 says eLunoVar_Float. Defaults: InstId -1.
+ * AnimFrameFunc_types says eLunoVar_Float. Defaults: InstId -1.
  *
  * InstId -1 means the script's current instance (cWScriptMan_TheWScriptMan->Inst); otherwise its low byte picks a
  * world-cache section and the rest an instance in it. The result is the active node's (m_pActiveNode) virtual
@@ -5257,7 +5257,7 @@ extern "C" luno_cLunoVar* AnimFrameFunc(luno_cLunoVar *ret, int n, luno_cLunoCAr
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
-        int keywordType = (&D_004A3C88)[idx];
+        int keywordType = (&AnimFrameFunc_types)[idx];
         setArgField(&buf[idx], x, keywordType);
     }
     tInstanceRecord *obj = look_1680(buf[0]);
@@ -5297,14 +5297,14 @@ int *luno_cLunoVar_castInt(void*);
 extern unsigned D_1830 __asm__("D_004A56E0");
 extern WScriptNullType D_004A56E4;
 extern int D_004A56E8;
-extern int D_004A3C90;
+extern int AnimDirFunc_types;
 extern "C" void* MEM_copy_1830(void*, void*, int) __asm__("MEM_copy");
 /**
  * Script function (gLunoCFunctions[109]): returns a world instance's animation direction as an int.
  *
  * Copies the static defaults (set up on the first call) into an 8-byte parameter block (On Tour tAnimDirData: InstId)
  * and lets each argument override the field its index names, turning an int into a float where the field type table
- * D_004A3C90 says eLunoVar_Float. Defaults: InstId -1.
+ * AnimDirFunc_types says eLunoVar_Float. Defaults: InstId -1.
  *
  * InstId -1 means the script's current instance (cWScriptMan_TheWScriptMan->Inst); otherwise its low byte picks a
  * world-cache section and the rest an instance in it. The result is the active node's (m_pActiveNode) virtual
@@ -5329,7 +5329,7 @@ extern "C" luno_cLunoVar* AnimDirFunc(luno_cLunoVar *ret, int n, luno_cLunoCArg 
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
-        int keywordType = (&D_004A3C90)[idx];
+        int keywordType = (&AnimDirFunc_types)[idx];
         setArgField(&buf[idx], x, keywordType);
     }
     unsigned id = buf[0];
@@ -5383,7 +5383,7 @@ CHECK_OFFSET(tFrameUpdateEventData, null, 0x08);
 CHECK_SIZE(tFrameUpdateEventData, 0xC);
 extern tFrameUpdateEventData sFrameUpdateEventDefaults __asm__("D_004FBC00");
 extern int D_004A56EC;
-extern int D_004A3C98;
+extern int FrameUpdateEventFunc_types;
 extern "C" void* MEM_copy_19C8(void*, void*, int) __asm__("MEM_copy");
 /**
  * Script function (gLunoCFunctions[55]): asks a world instance's active node whether its animation has passed a frame
@@ -5391,7 +5391,7 @@ extern "C" void* MEM_copy_19C8(void*, void*, int) __asm__("MEM_copy");
  *
  * Copies the static defaults (set up on the first call) into a 12-byte parameter block (On Tour tFrameUpdateEventData:
  * InstId, Frame) and lets each argument override the field its index names, turning an int into a float where the field
- * type table D_004A3C98 says eLunoVar_Float. Defaults: InstId -1, Frame -1.
+ * type table FrameUpdateEventFunc_types says eLunoVar_Float. Defaults: InstId -1, Frame -1.
  *
  * InstId -1 means the script's current instance (cWScriptMan_TheWScriptMan->Inst); otherwise its low byte picks a
  * world-cache section and the rest an instance in it. The result is the active node's (m_pActiveNode) virtual
@@ -5418,7 +5418,7 @@ extern "C" luno_cLunoVar* FrameUpdateEventFunc(luno_cLunoVar *ret, int n, luno_c
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
-        int keywordType = (&D_004A3C98)[idx];
+        int keywordType = (&FrameUpdateEventFunc_types)[idx];
         setArgField(&buf[idx], x, keywordType);
     }
     unsigned id = data->InstId;
@@ -5458,7 +5458,7 @@ INCLUDE_ASM("seg/seg_1FBE38", GotoTaskFunc);
 extern unsigned D_004A56F0_1B88 __asm__("D_004A56F0");
 extern WScriptNullType D_004A56F4_1B88 __asm__("D_004A56F4");
 extern int D_004A56F8_1B88 __asm__("D_004A56F8");
-extern int D_004A3CA0_1B88[2] __asm__("D_004A3CA0");
+extern int D_004A3CA0_1B88[2] __asm__("GotoTaskFunc_types");
 extern "C" void MEM_copy(void*, void*, int);
 extern "C" void cWScriptMan_gotoTask(cWScriptMan*, int);
 int* luno_cLunoVar_castInt(void*);
@@ -5469,7 +5469,7 @@ int* luno_cLunoVar_castInt(void*);
  *
  * Copies the static defaults (set up on the first call) into an 8-byte parameter block (On Tour tGotoTaskData: TaskId)
  * and lets each argument override the field its index names, turning an int into a float where the field type table
- * D_004A3CA0 says eLunoVar_Float. Defaults: TaskId -1.
+ * GotoTaskFunc_types says eLunoVar_Float. Defaults: TaskId -1.
  *
  * Calls cWScriptMan_gotoTask(cWScriptMan_TheWScriptMan, TaskId), even for the default -1, and returns int 0 in the
  * hidden result slot self.
@@ -5508,7 +5508,7 @@ INCLUDE_ASM("seg/seg_1FBE38", AdvanceToTaskFunc);
 extern unsigned D_004A5700_1C80 __asm__("D_004A5700");
 extern WScriptNullType D_004A5704_1C80 __asm__("D_004A5704");
 extern int D_004A5708_1C80 __asm__("D_004A5708");
-extern int D_004A3CA8_1C80[2] __asm__("D_004A3CA8");
+extern int D_004A3CA8_1C80[2] __asm__("AdvanceToTaskFunc_types");
 extern "C" void MEM_copy(void*, void*, int);
 extern "C" void cWScriptMan_advanceToTask(cWScriptMan*, int);
 int* luno_cLunoVar_castInt(void*);
@@ -5519,7 +5519,7 @@ int* luno_cLunoVar_castInt(void*);
  *
  * Copies the static defaults (set up on the first call) into an 8-byte parameter block (On Tour tAdvanceToTaskData:
  * TaskId) and lets each argument override the field its index names, turning an int into a float where the field type
- * table D_004A3CA8 says eLunoVar_Float. Defaults: TaskId -1.
+ * table AdvanceToTaskFunc_types says eLunoVar_Float. Defaults: TaskId -1.
  *
  * Calls cWScriptMan_advanceToTask(cWScriptMan_TheWScriptMan, TaskId), even for the default -1, and returns int 0 in the
  * hidden result slot self.
@@ -5644,7 +5644,7 @@ INCLUDE_ASM("seg/seg_1FBE38", SetGamePathFunc);
 extern int D_004A5720_1F48 __asm__("D_004A5720");
 extern WScriptNullType D_004A5724_1F48 __asm__("D_004A5724");
 extern int D_004A5728_1F48 __asm__("D_004A5728");
-extern int D_004A3CB8_1F48[2] __asm__("D_004A3CB8");
+extern int D_004A3CB8_1F48[2] __asm__("SetGamePathFunc_types");
 extern "C" void MEM_copy(void*, void*, int);
 extern "C" void setGamePath_1F48(int) __asm__("setGamePath");
 
@@ -5655,7 +5655,7 @@ extern luno_cLunoVar luno_gLunoNil_1F48 __asm__("luno_gLunoNil");
  *
  * Copies the static defaults (set up on the first call) into an 8-byte parameter block (On Tour tSetGamePathData: Path)
  * and lets each argument override the field its index names, turning an int into a float where the field type table
- * D_004A3CB8 says eLunoVar_Float. Defaults: Path -1.
+ * SetGamePathFunc_types says eLunoVar_Float. Defaults: Path -1.
  *
  * Calls setGamePath(Path), which has an empty body in this build, so the game path is not changed.
  *
@@ -5707,12 +5707,12 @@ CHECK_OFFSET(tSetGameModeData, null, 0x08);
 CHECK_SIZE(tSetGameModeData, 0xC);
 extern tSetGameModeData sSetGameModeDefaults __asm__("D_004FBC10");
 extern int D_004A572C;
-extern int D_004A3CC0;
+extern int SetGameModeFunc_types;
 extern "C" void* MEM_copy_2048(void*, void*, int) __asm__("MEM_copy");
 /**
  * Script command SetGameMode: switches the section manager to a game mode, failing the running mission first.
  *
- * Defaults (D_004FBC10, under D_004A572C: -1, -1) take the keyword arguments (types from D_004A3CC0). Only when the
+ * Defaults (D_004FBC10, under D_004A572C: -1, -1) take the keyword arguments (types from SetGameModeFunc_types). Only when the
  * script's rider is set and not a computer rider (cBeing virtual isComputer, slot 9): the mode index (< 8) selects the
  * eSectionManMode in SetGameModeFunc_sectionModeTable;
  * if the second value is 0, cWScriptMan_failActiveLocalMission runs unless that mode is kSMMode_Freeride, then
@@ -5735,7 +5735,7 @@ extern "C" t3Vector SetGameModeFunc(int n, luno_cLunoCArg *params) {
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
-        int argType = (&D_004A3CC0)[idx];
+        int argType = (&SetGameModeFunc_types)[idx];
         setArgField(&buf[idx], x, argType);
     }
     int notBusy;
@@ -5788,7 +5788,7 @@ CHECK_SIZE(tSectionData, 0x10);
 extern "C" void* MEM_copy_2210(void*, void*, int) __asm__("MEM_copy");
 extern tSectionData sSectionDefaults __asm__("D_004FBC20");
 extern int D_004A5730_2210 __asm__("D_004A5730");
-extern const int D_004465C8_2210[] __asm__("D_004465C8");
+extern const int D_004465C8_2210[] __asm__("SectionFunc_types");
 extern char* const SetGameModeFunc_sectionModeTable_2210[] __asm__("SetGameModeFunc_sectionModeTable");
 extern t3Vector luno_gLunoNil_2210 __asm__("luno_gLunoNil");
 extern "C" void* cBE_getBE_2210() __asm__("cBE_getBE");
@@ -5804,7 +5804,7 @@ extern "C" void cSSXAudio_BeginScriptedDJLine_2210(void* self) __asm__("cSSXAudi
 /**
  * Script command Section: loads or activates a location's world sections, or switches the game state.
  *
- * Defaults (D_004FBC20, under D_004A5730: -1, -1, -1) take the keyword arguments (types from D_004465C8). Only when the
+ * Defaults (D_004FBC20, under D_004A5730: -1, -1, -1) take the keyword arguments (types from SectionFunc_types). Only when the
  * script's rider is set and not a computer rider (cBeing virtual isComputer): the location comes from the script ID
  * through cBENewRaceInterface_getLocationIDFromScript (BE interface 0) and the mode from SetGameModeFunc_sectionModeTable (index < 8). The
  * action (eSectionCmd): kSectionCmd_Load cSectionMan_load, kSectionCmd_Activate cSectionMan_activate,
@@ -6014,7 +6014,7 @@ extern "C" void* cParticleNode_cParticleNode1(void*, int, void*, void*, void*);
     } while (0)
 
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern int D_004A3CD0_2680[2] __asm__("D_004A3CD0");
+extern int D_004A3CD0_2680[2] __asm__("IsGamePathFunc_types");
 extern "C" bool isGamePath(unsigned);
 extern int D_004A5740_2680 __asm__("D_004A5740");
 extern int D_004A5738_2680 __asm__("D_004A5738");
@@ -6024,7 +6024,7 @@ extern WScriptNullType D_004A573C_2680 __asm__("D_004A573C");
  *
  * Copies the static defaults (set up on the first call) into an 8-byte parameter block (On Tour tIsGamePathData: Path)
  * and lets each argument override the field its index names, turning an int into a float where the field type table
- * D_004A3CD0 says eLunoVar_Float. Defaults: Path -1.
+ * IsGamePathFunc_types says eLunoVar_Float. Defaults: Path -1.
  *
  * Stores isGamePath(Path) (1 when the race DB's cGamePath matches) in @p ret as an int script value.
  *
@@ -6072,7 +6072,7 @@ extern "C" void* cParticleNode_cParticleNode1(void*, int, void*, void*, void*);
     } while (0)
 
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern int D_004A3CD8_2778[2] __asm__("D_004A3CD8");
+extern int D_004A3CD8_2778[2] __asm__("IsGameModeFunc_types");
 extern "C" bool isGameMode(unsigned);
 extern int D_004A5750_2778 __asm__("D_004A5750");
 extern int D_004A5748_2778 __asm__("D_004A5748");
@@ -6082,7 +6082,7 @@ extern WScriptNullType D_004A574C_2778 __asm__("D_004A574C");
  *
  * Copies the static defaults (set up on the first call) into an 8-byte parameter block (On Tour tIsGameModeData: Mode)
  * and lets each argument override the field its index names, turning an int into a float where the field type table
- * D_004A3CD8 says eLunoVar_Float. Defaults: Mode -1.
+ * IsGameModeFunc_types says eLunoVar_Float. Defaults: Mode -1.
  *
  * Stores isGameMode(Mode) (1 when the race DB's cGameMode matches) in @p ret as an int script value.
  *
@@ -6130,7 +6130,7 @@ extern "C" void* cParticleNode_cParticleNode1(void*, int, void*, void*, void*);
     } while (0)
 
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern int D_004A3CE0_2870[2] __asm__("D_004A3CE0");
+extern int D_004A3CE0_2870[2] __asm__("IsGameEventFunc_types");
 extern "C" bool isGameEvent(unsigned);
 extern int D_004A5760_2870 __asm__("D_004A5760");
 extern int D_004A5758_2870 __asm__("D_004A5758");
@@ -6140,7 +6140,7 @@ extern WScriptNullType D_004A575C_2870 __asm__("D_004A575C");
  *
  * Copies the static defaults (set up on the first call) into an 8-byte parameter block (On Tour tIsGameEventData:
  * Event) and lets each argument override the field its index names, turning an int into a float where the field type
- * table D_004A3CE0 says eLunoVar_Float. Defaults: Event -1.
+ * table IsGameEventFunc_types says eLunoVar_Float. Defaults: Event -1.
  *
  * Stores isGameEvent(Event) (1 when the race DB's cGameEvent matches) in @p ret as an int script value. It sits at
  * table index 108, after the On Tour-era entries.
@@ -6173,7 +6173,7 @@ extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*);
 extern luno_cLunoVar luno_gLunoNil_2968 __asm__("luno_gLunoNil");
 
-extern int D_004A3CE8_2968[2] __asm__("D_004A3CE8");
+extern int D_004A3CE8_2968[2] __asm__("SetCurrentInstanceFunc_types");
 extern int D_004A5770_2968 __asm__("D_004A5770");
 extern unsigned D_004A5768_2968 __asm__("D_004A5768");
 extern WScriptNullType D_004A576C_2968 __asm__("D_004A576C");
@@ -6182,7 +6182,7 @@ extern WScriptNullType D_004A576C_2968 __asm__("D_004A576C");
  *
  * Copies the static defaults (set up on the first call) into an 8-byte parameter block (On Tour
  * tSetCurrentInstanceData: InstId) and lets each argument override the field its index names, turning an int into a
- * float where the field type table D_004A3CE8 says eLunoVar_Float. Defaults: InstId -1.
+ * float where the field type table SetCurrentInstanceFunc_types says eLunoVar_Float. Defaults: InstId -1.
  *
  * Sets cWScriptMan_TheWScriptMan->Inst to the instance InstId names (its low byte picks a world-cache section, the rest
  * an instance in it), or to 0 when it is not found. -1 is not special here: it looks in section 0xFF.
@@ -6243,7 +6243,7 @@ extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*);
 extern luno_cLunoVar luno_gLunoNil_2AC0 __asm__("luno_gLunoNil");
 
-extern int D_004A3CF0_2AC0[2] __asm__("D_004A3CF0");
+extern int D_004A3CF0_2AC0[2] __asm__("ProcessFunc_types");
 extern "C" void cWScriptMan_doProcessCmd(cWScriptMan*, int, int);
 extern int D_004A5774_2AC0 __asm__("D_004A5774");
 extern tProcessData sProcessDefaults __asm__("D_004FBC40");
@@ -6252,7 +6252,7 @@ extern tProcessData sProcessDefaults __asm__("D_004FBC40");
  *
  * Copies the static defaults (set up on the first call) into a 12-byte parameter block (On Tour tProcessData:
  * ProcessId, Cmd) and lets each argument override the field its index names, turning an int into a float where the
- * field type table D_004A3CF0 says eLunoVar_Float. Defaults: ProcessId -1, Cmd 0.
+ * field type table ProcessFunc_types says eLunoVar_Float. Defaults: ProcessId -1, Cmd 0.
  *
  * Calls cWScriptMan_doProcessCmd(cWScriptMan_TheWScriptMan, ProcessId, Cmd): -1 is the current process; Cmd 1 starts
  * it, 0 stops it, 2 ends its task, 18 ends it.
@@ -6291,7 +6291,7 @@ extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*);
 extern luno_cLunoVar luno_gLunoNil_2BD8 __asm__("luno_gLunoNil");
 
-extern int D_004A3CF8_2BD8[2] __asm__("D_004A3CF8");
+extern int D_004A3CF8_2BD8[2] __asm__("EndMissionFunc_types");
 extern "C" void cWScriptMan_doMissionCmd(cWScriptMan*, int, int, int);
 extern int D_004A5780_2BD8 __asm__("D_004A5780");
 extern unsigned D_004A5778_2BD8 __asm__("D_004A5778");
@@ -6301,7 +6301,7 @@ extern WScriptNullType D_004A577C_2BD8 __asm__("D_004A577C");
  *
  * Copies the static defaults (set up on the first call) into an 8-byte parameter block (On Tour tEndMissionData:
  * MissionId) and lets each argument override the field its index names, turning an int into a float where the field
- * type table D_004A3CF8 says eLunoVar_Float. Defaults: MissionId -1.
+ * type table EndMissionFunc_types says eLunoVar_Float. Defaults: MissionId -1.
  *
  * Calls cWScriptMan_doMissionCmd(cWScriptMan_TheWScriptMan, MissionId, 0, -1); -1 is the current mission.
  *
@@ -6338,7 +6338,7 @@ extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*);
 extern luno_cLunoVar luno_gLunoNil_2CE8 __asm__("luno_gLunoNil");
 
-extern int D_004A3D00_2CE8[2] __asm__("D_004A3D00");
+extern int D_004A3D00_2CE8[2] __asm__("EndProcessFunc_types");
 extern "C" void cWScriptMan_doProcessCmd(cWScriptMan*, int, int);
 extern int D_004A5790_2CE8 __asm__("D_004A5790");
 extern unsigned D_004A5788_2CE8 __asm__("D_004A5788");
@@ -6348,7 +6348,7 @@ extern WScriptNullType D_004A578C_2CE8 __asm__("D_004A578C");
  *
  * Copies the static defaults (set up on the first call) into an 8-byte parameter block (On Tour tEndProcessData:
  * ProcessId) and lets each argument override the field its index names, turning an int into a float where the field
- * type table D_004A3D00 says eLunoVar_Float. Defaults: ProcessId -1.
+ * type table EndProcessFunc_types says eLunoVar_Float. Defaults: ProcessId -1.
  *
  * Calls cWScriptMan_doProcessCmd(cWScriptMan_TheWScriptMan, ProcessId, 0); -1 is the current process.
  *
@@ -6385,7 +6385,7 @@ extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*);
 extern luno_cLunoVar luno_gLunoNil_2DF0 __asm__("luno_gLunoNil");
 
-extern int D_004A3D08_2DF0[2] __asm__("D_004A3D08");
+extern int D_004A3D08_2DF0[2] __asm__("EndTaskFunc_types");
 extern "C" void cWScriptMan_doProcessCmd(cWScriptMan*, int, int);
 extern int D_004A57A0_2DF0 __asm__("D_004A57A0");
 extern unsigned D_004A5798_2DF0 __asm__("D_004A5798");
@@ -6395,7 +6395,7 @@ extern WScriptNullType D_004A579C_2DF0 __asm__("D_004A579C");
  *
  * Copies the static defaults (set up on the first call) into an 8-byte parameter block (On Tour tEndTaskData:
  * ProcessId) and lets each argument override the field its index names, turning an int into a float where the field
- * type table D_004A3D08 says eLunoVar_Float. Defaults: ProcessId -1.
+ * type table EndTaskFunc_types says eLunoVar_Float. Defaults: ProcessId -1.
  *
  * Calls cWScriptMan_doProcessCmd(cWScriptMan_TheWScriptMan, ProcessId, 2); -1 is the current process.
  *
@@ -6431,7 +6431,7 @@ INCLUDE_ASM("seg/seg_1FBE38", RiderActionFunc);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*);
-extern int D_004A3D10_2EF8[2] __asm__("D_004A3D10");
+extern int D_004A3D10_2EF8[2] __asm__("RiderActionFunc_types");
 extern int D_004A57B0_2EF8 __asm__("D_004A57B0");
 extern int D_004A57A8_2EF8 __asm__("D_004A57A8");
 extern WScriptNullType D_004A57AC_2EF8 __asm__("D_004A57AC");
@@ -6442,7 +6442,7 @@ extern "C" int cRider_getMissionInt_2EF8(cRider*, int) __asm__("cRider_getMissio
  *
  * Copies the static defaults (set up on the first call) into an 8-byte parameter block (On Tour tRiderActionData: Type)
  * and lets each argument override the field its index names, turning an int into a float where the field type table
- * D_004A3D10 says eLunoVar_Float. Defaults: Type 0.
+ * RiderActionFunc_types says eLunoVar_Float. Defaults: Type 0.
  *
  * Cmd/Type (eScriptRiderQuery) is mapped to the cRider_getMissionInt query (eMissionQuery) of the same name (0
  * ground kMQ_Ground, 1 air, 2 railslide, 3 wipeout, 4 reset, 5-7 grab/tweak/uber held, 8 TotalStylePoints, 9
@@ -6536,13 +6536,13 @@ CHECK_OFFSET(tMovieData, null, 0x08);
 CHECK_SIZE(tMovieData, 0xC);
 extern tMovieData sHasActiveObjectDefaults __asm__("D_004FBC50");
 extern int D_004A57B4;
-extern int D_004A3D18;
+extern int HasActiveObjectFunc_types;
 extern "C" void* MEM_copy_3130(void*, void*, int) __asm__("MEM_copy");
 /**
  * Script function (gLunoCFunctions[52]): returns whether a world instance has an active node.
  *
  * Copies the static defaults (InstId -1, then 1; set up on the first call) into a 12-byte parameter block and lets each
- * argument override the field its index names, turning an int into a float where the field type table D_004A3D18 says
+ * argument override the field its index names, turning an int into a float where the field type table HasActiveObjectFunc_types says
  * eLunoVar_Float. Only InstId is used.
  *
  * InstId -1 means the script's current instance (cWScriptMan_TheWScriptMan->Inst); otherwise its low byte picks a
@@ -6568,7 +6568,7 @@ extern "C" luno_cLunoVar* HasActiveObjectFunc(luno_cLunoVar *ret, int n, luno_cL
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
-        int keywordType = (&D_004A3D18)[idx];
+        int keywordType = (&HasActiveObjectFunc_types)[idx];
         setArgField(&buf[idx], x, keywordType);
     }
     tInstanceRecord *obj = look_3130(buf[0]);
@@ -6783,7 +6783,7 @@ extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*);
 extern luno_cLunoVar luno_gLunoNil_3598 __asm__("luno_gLunoNil");
 
-extern int D_004A3D20_3598[2] __asm__("D_004A3D20");
+extern int D_004A3D20_3598[2] __asm__("AIRandomFunc_types");
 float AIrandf(float, float);
 void* luno_cLunoVar_castFloat(void*);
 extern int D_004A57B8_3598 __asm__("D_004A57B8");
@@ -6793,7 +6793,7 @@ extern tAIRandomData sAIRandomDefaults __asm__("D_004FBC60");
  *
  * Copies the static defaults (set up on the first call) into a 12-byte parameter block (On Tour tAIRandomData: Lo, Hi)
  * and lets each argument override the field its index names, turning an int into a float where the field type table
- * D_004A3D20 says eLunoVar_Float. Defaults: Lo 0, Hi 1.
+ * AIRandomFunc_types says eLunoVar_Float. Defaults: Lo 0, Hi 1.
  *
  * Returns AIrandf(Lo, Hi) as a float script value in the hidden result slot self.
  *
@@ -6832,7 +6832,7 @@ INCLUDE_ASM("seg/seg_1FBE38", CurrentTrickFunc);
 extern int D_004A57C0_36B0 __asm__("D_004A57C0");
 extern WScriptNullType D_004A57C4_36B0 __asm__("D_004A57C4");
 extern int D_004A57C8_36B0 __asm__("D_004A57C8");
-extern int D_004A3D28_36B0[2] __asm__("D_004A3D28");
+extern int D_004A3D28_36B0[2] __asm__("CurrentTrickFunc_types");
 extern "C" void MEM_copy(void*, void*, int);
 extern "C" int cWScriptMan_getCurrentTrick(cWScriptMan*, int, int);
 int* luno_cLunoVar_castInt(void*);
@@ -6843,7 +6843,7 @@ int* luno_cLunoVar_castInt(void*);
  *
  * Copies the static defaults (set up on the first call) into an 8-byte parameter block (On Tour tCurrentTrickData: Cmd)
  * and lets each argument override the field its index names, turning an int into a float where the field type table
- * D_004A3D28 says eLunoVar_Float. Defaults: Cmd -1.
+ * CurrentTrickFunc_types says eLunoVar_Float. Defaults: Cmd -1.
  *
  * Returns cWScriptMan_getCurrentTrick(cWScriptMan_TheWScriptMan, Being, Cmd), field Cmd of cWScriptMan::TrickDef (0 for
  * the default -1), as an int in the hidden result slot self.
@@ -6885,7 +6885,7 @@ int* luno_cLunoVar_castInt(void*);
 extern int D_004A57D0_37B0 __asm__("D_004A57D0");
 extern WScriptNullType D_004A57D4_37B0 __asm__("D_004A57D4");
 extern int D_004A57D8_37B0 __asm__("D_004A57D8");
-extern int D_004A3D30_37B0[2] __asm__("D_004A3D30");
+extern int D_004A3D30_37B0[2] __asm__("RiderMetricFunc_types");
 extern "C" int cRider_getMissionInt_37B0(cRider* rider, int which) __asm__("cRider_getMissionInt");
 
 
@@ -6895,7 +6895,7 @@ extern "C" int cRider_getMissionInt_37B0(cRider* rider, int which) __asm__("cRid
  *
  * Copies the static defaults (set up on the first call) into an 8-byte parameter block (On Tour tRiderMetricData: Cmd)
  * and lets each argument override the field its index names, turning an int into a float where the field type table
- * D_004A3D30 says eLunoVar_Float. Defaults: Cmd -1.
+ * RiderMetricFunc_types says eLunoVar_Float. Defaults: Cmd -1.
  *
  * Cmd/Type (eScriptRiderQuery) is mapped to the cRider_getMissionInt query (eMissionQuery) of the same name (0
  * ground kMQ_Ground, 1 air, 2 railslide, 3 wipeout, 4 reset, 5-7 grab/tweak/uber held, 8 TotalStylePoints, 9
@@ -6982,14 +6982,14 @@ CHECK_OFFSET(tCrowd3dData, null, 0x08);
 CHECK_SIZE(tCrowd3dData, 0xC);
 extern tCrowd3dData sCrowd3dDefaults __asm__("D_004FBC70");
 extern int D_004A57DC;
-extern int D_004A3D38;
+extern int Crowd3dFunc_types;
 extern "C" void* MEM_copy_39F0(void*, void*, int) __asm__("MEM_copy");
 /**
  * Script function (gLunoCFunctions[80]): adds a world instance to, or removes it from, its 3D crowd.
  *
  * Copies the static defaults (set up on the first call) into a 12-byte parameter block (On Tour tCrowd3dData: InstId,
  * Cmd) and lets each argument override the field its index names, turning an int into a float where the field type
- * table D_004A3D38 says eLunoVar_Float. Defaults: InstId -1, Cmd -1.
+ * table Crowd3dFunc_types says eLunoVar_Float. Defaults: InstId -1, Cmd -1.
  *
  * InstId -1 means the script's current instance (cWScriptMan_TheWScriptMan->Inst); otherwise its low byte picks a
  * world-cache section and the rest an instance in it. When the instance is found, Cmd kCrowd3dCmd_Join passes its id
@@ -7014,7 +7014,7 @@ extern "C" t3Vector Crowd3dFunc(int n, luno_cLunoCArg *params) {
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
-        int keywordType = (&D_004A3D38)[idx];
+        int keywordType = (&Crowd3dFunc_types)[idx];
         setArgField(&buf[idx], x, keywordType);
     }
     unsigned id = buf[0];
@@ -7302,7 +7302,7 @@ extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*);
 extern luno_cLunoVar luno_gLunoNil_3FF0 __asm__("luno_gLunoNil");
 
-extern int D_004A3D40_3FF0[2] __asm__("D_004A3D40");
+extern int D_004A3D40_3FF0[2] __asm__("UpdateDisplayPointsFunc_types");
 void cWScriptMan_updateMissionPoints(void*, int, int);
 extern int D_004A57E4_3FF0 __asm__("D_004A57E4");
 extern tUpdateDisplayPointsData sDisplayPointsDefaults __asm__("D_004FBC98");
@@ -7311,7 +7311,7 @@ extern tUpdateDisplayPointsData sDisplayPointsDefaults __asm__("D_004FBC98");
  *
  * Copies the static defaults (set up on the first call) into a 12-byte parameter block (On Tour
  * tUpdateDisplayPointsData: Points, Goal) and lets each argument override the field its index names, turning an int
- * into a float where the field type table D_004A3D40 says eLunoVar_Float. Defaults: Points 0, Goal -1.
+ * into a float where the field type table UpdateDisplayPointsFunc_types says eLunoVar_Float. Defaults: Points 0, Goal -1.
  *
  * Calls cWScriptMan_updateMissionPoints(cWScriptMan_TheWScriptMan, Points, Goal), which sets MissionPointsEnable,
  * MissionPoints and MissionPointsGoal.
@@ -7363,7 +7363,7 @@ extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*);
 extern luno_cLunoVar luno_gLunoNil_4100 __asm__("luno_gLunoNil");
 
-extern int D_004A3D48_4100[2] __asm__("D_004A3D48");
+extern int D_004A3D48_4100[2] __asm__("UpdateDisplayCountFunc_types");
 void cWScriptMan_updateMissionCount(void*, int, int);
 extern int D_004A57E8_4100 __asm__("D_004A57E8");
 extern tUpdateDisplayCountData sDisplayCountDefaults __asm__("D_004FBCA8");
@@ -7372,7 +7372,7 @@ extern tUpdateDisplayCountData sDisplayCountDefaults __asm__("D_004FBCA8");
  *
  * Copies the static defaults (set up on the first call) into a 12-byte parameter block (On Tour
  * tUpdateDisplayCountData: Count, Max) and lets each argument override the field its index names, turning an int into a
- * float where the field type table D_004A3D48 says eLunoVar_Float. Defaults: Count 0, Max 0.
+ * float where the field type table UpdateDisplayCountFunc_types says eLunoVar_Float. Defaults: Count 0, Max 0.
  *
  * Calls cWScriptMan_updateMissionCount(cWScriptMan_TheWScriptMan, Count, Max), which sets MissionCountEnable,
  * MissionCount and MissionCountMax.
@@ -7424,7 +7424,7 @@ extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*);
 extern luno_cLunoVar luno_gLunoNil_4210 __asm__("luno_gLunoNil");
 
-extern int D_004A3D50_4210[2] __asm__("D_004A3D50");
+extern int D_004A3D50_4210[2] __asm__("UpdateDisplayTicksFunc_types");
 void cWScriptMan_updateMissionTicks(void*, int, int);
 extern int D_004A57EC_4210 __asm__("D_004A57EC");
 extern tUpdateDisplayTicksData sDisplayTicksDefaults __asm__("D_004FBCB8");
@@ -7433,7 +7433,7 @@ extern tUpdateDisplayTicksData sDisplayTicksDefaults __asm__("D_004FBCB8");
  *
  * Copies the static defaults (set up on the first call) into a 12-byte parameter block (On Tour
  * tUpdateDisplayTicksData: Ticks, Dir) and lets each argument override the field its index names, turning an int into a
- * float where the field type table D_004A3D50 says eLunoVar_Float. Defaults: Ticks 0, Dir -1.
+ * float where the field type table UpdateDisplayTicksFunc_types says eLunoVar_Float. Defaults: Ticks 0, Dir -1.
  *
  * Calls cWScriptMan_updateMissionTicks(cWScriptMan_TheWScriptMan, Ticks, Dir), which sets MissionTicksEnable,
  * MissionTicks and MissionTicksDir.
@@ -7566,7 +7566,7 @@ extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*);
 extern luno_cLunoVar luno_gLunoNil_44A8 __asm__("luno_gLunoNil");
 
-extern int D_004A3D60_44A8[2] __asm__("D_004A3D60");
+extern int D_004A3D60_44A8[2] __asm__("PassthroughGateFunc_types");
 extern "C" void cGameModeMan_riderGateHit(cGameModeMan*, int, int);
 extern int D_004A5808_44A8 __asm__("D_004A5808");
 extern int D_004A5800_44A8 __asm__("D_004A5800");
@@ -7576,7 +7576,7 @@ extern WScriptNullType D_004A5804_44A8 __asm__("D_004A5804");
  *
  * Copies the static defaults (set up on the first call) into an 8-byte parameter block (On Tour tPassthroughGateData:
  * GateId) and lets each argument override the field its index names, turning an int into a float where the field type
- * table D_004A3D60 says eLunoVar_Float. Defaults: GateId -1.
+ * table PassthroughGateFunc_types says eLunoVar_Float. Defaults: GateId -1.
  *
  * Calls cGameModeMan_riderGateHit(SSXApp->GameModeMan, cWScriptMan_TheWScriptMan->Being, GateId), which forwards it to
  * the current game-mode handler.
@@ -7738,14 +7738,14 @@ void cMoveNode_addFade(void*, void*);
 extern t3Vector luno_gLunoNil_4980 __asm__("luno_gLunoNil");
 extern tAddFadeData sFadeDefaults __asm__("D_004FBD10");
 extern int D_004A5810;
-extern int D_004A3D68;
+extern int AddFadeFunc_types;
 extern "C" void* MEM_copy_4980(void*, void*, int) __asm__("MEM_copy");
 /**
  * Script function (gLunoCFunctions[84]): adds a fade modifier to a moving world instance.
  *
  * Copies the static defaults (set up on the first call) into a 12-byte parameter block (On Tour tAddFadeData: InstId,
  * Fade) and lets each argument override the field its index names, turning an int into a float where the field type
- * table D_004A3D68 says eLunoVar_Float. Defaults: InstId -1, Fade 1.
+ * table AddFadeFunc_types says eLunoVar_Float. Defaults: InstId -1, Fade 1.
  *
  * InstId -1 means the script's current instance (cWScriptMan_TheWScriptMan->Inst); otherwise its low byte picks a
  * world-cache section and the rest an instance in it. When the instance's active node (m_pActiveNode) is a move node
@@ -7771,7 +7771,7 @@ extern "C" t3Vector AddFadeFunc(int n, luno_cLunoCArg *params) {
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
-        int keywordType = (&D_004A3D68)[idx];
+        int keywordType = (&AddFadeFunc_types)[idx];
         setArgField(&buf[idx], x, keywordType);
     }
     unsigned id = buf[0];
@@ -7803,7 +7803,7 @@ extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*);
 extern luno_cLunoVar luno_gLunoNil_4B38 __asm__("luno_gLunoNil");
 
-extern int D_004A3D70_4B38[2] __asm__("D_004A3D70");
+extern int D_004A3D70_4B38[2] __asm__("ReplayFunc_types");
 extern "C" void cReplay_eventWScript(cReplay*, int, int);
 extern int D_004A5820_4B38 __asm__("D_004A5820");
 extern int D_004A5818_4B38 __asm__("D_004A5818");
@@ -7813,7 +7813,7 @@ extern WScriptNullType D_004A581C_4B38 __asm__("D_004A581C");
  *
  * Copies the static defaults (set up on the first call) into an 8-byte parameter block (On Tour tReplayData: Cmd) and
  * lets each argument override the field its index names, turning an int into a float where the field type table
- * D_004A3D70 says eLunoVar_Float. Defaults: Cmd -1.
+ * ReplayFunc_types says eLunoVar_Float. Defaults: Cmd -1.
  *
  * Calls cReplay_eventWScript(SSXApp->Game->Replay, cWScriptMan_TheWScriptMan->Being, Cmd).
  *
@@ -7931,14 +7931,14 @@ extern "C" void cMoveNode_addDebounce_4E38(void*, void*) __asm__("cMoveNode_addD
 extern t3Vector luno_gLunoNil_4E38 __asm__("luno_gLunoNil");
 extern tAddDebounceData sAddDebounceDefaults __asm__("D_004FBD20");
 extern int D_004A5834;
-extern int D_004A3D80;
+extern int AddDebounceFunc_types;
 extern "C" void* MEM_copy_4E38(void*, void*, int) __asm__("MEM_copy");
 /**
  * Script function (gLunoCFunctions[87]): adds a debounce modifier to a moving world instance.
  *
  * Copies the static defaults (set up on the first call) into a 12-byte parameter block (On Tour tAddDebounceData:
  * InstId, Time) and lets each argument override the field its index names, turning an int into a float where the field
- * type table D_004A3D80 says eLunoVar_Float. Defaults: InstId -1, Time 1.
+ * type table AddDebounceFunc_types says eLunoVar_Float. Defaults: InstId -1, Time 1.
  *
  * InstId -1 means the script's current instance (cWScriptMan_TheWScriptMan->Inst); otherwise its low byte picks a
  * world-cache section and the rest an instance in it. When the instance's active node (m_pActiveNode) is a move node
@@ -7964,7 +7964,7 @@ extern "C" t3Vector AddDebounceFunc(int n, luno_cLunoCArg *params) {
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
-        int keywordType = (&D_004A3D80)[idx];
+        int keywordType = (&AddDebounceFunc_types)[idx];
         setArgField(&buf[idx], x, keywordType);
     }
     unsigned id = buf[0];
@@ -8005,7 +8005,7 @@ CHECK_OFFSET(tCameraData, Type, 0x04);
 CHECK_OFFSET(tCameraData, null, 0x08);
 CHECK_SIZE(tCameraData, 0xC);
 extern int D_004A5838_4FF0 __asm__("D_004A5838");
-extern int D_004A3D88_4FF0[2] __asm__("D_004A3D88");
+extern int D_004A3D88_4FF0[2] __asm__("CameraFunc_types");
 extern "C" void MEM_copy(void*, void*, int);
 
 extern tCameraData sCameraDefaults __asm__("D_004FBD30");
@@ -8016,7 +8016,7 @@ extern luno_cLunoVar luno_gLunoNil_4FF0 __asm__("luno_gLunoNil");
  *
  * Copies the static defaults (set up on the first call) into a 12-byte parameter block (On Tour tCameraData: Cmd, Type)
  * and lets each argument override the field its index names, turning an int into a float where the field type table
- * D_004A3D88 says eLunoVar_Float. Defaults: Cmd 0, Type 0.
+ * CameraFunc_types says eLunoVar_Float. Defaults: Cmd 0, Type 0.
  *
  * No camera call follows; the block is unused.
  *
@@ -8125,8 +8125,8 @@ static inline float vLen_1FBE38(const t4Vector &v) {
 // dp->Index < kNumCameraShakeKeywords).
 extern tCameraShakeData sCameraShakeDefaults __asm__("D_004FBD40");
 extern int D_004A583C;
-extern const int D_00446690[];
-extern int D_004A3BD8[2];  // shake type per camera-shake keyword
+extern const int CameraShakeFunc_types[];
+extern int CameraShakeFunc_shakeTypeTable[2];  // shake type per camera-shake keyword
 extern "C" void cCamera_shakeCamera(cCamera* cam, int type, float amount, float dist);
 // Translation row of a transform (by value).
 static inline t4Vector trans_50F0(const t4Matrix *m) { return m->row[3]; }
@@ -8136,9 +8136,9 @@ static inline t4Vector trans_50F0(const t4Matrix *m) { return m->row[3]; }
  *
  * Copies the static defaults (set up on the first call) into a 20-byte parameter block (On Tour tCameraShakeData: Type,
  * Proximity, InstId, Scale) and lets each argument override the field its index names, turning an int into a float
- * where the field type table D_00446690 says eLunoVar_Float. Defaults: Type 0, Proximity 1, InstId -1, Scale 1.
+ * where the field type table CameraShakeFunc_types says eLunoVar_Float. Defaults: Type 0, Proximity 1, InstId -1, Scale 1.
  *
- * Only Type 0 does anything (shake type D_004A3BD8[Type]). With Proximity set the instance is looked up (InstId -1:
+ * Only Type 0 does anything (shake type CameraShakeFunc_shakeTypeTable[Type]). With Proximity set the instance is looked up (InstId -1:
  * cWScriptMan_TheWScriptMan->Inst). With an instance, each race player's rider (SSXApp->Game->AI->Players[i],
  * NumberOfPlayersAllocated of them) that is local (mIsLocal) gets cCamera_shakeCamera on its view's camera
  * (ViewMan->PlayerCamera[mViewIndex]) with weight 1 and its distance to the instance's root transform (node virtual
@@ -8168,7 +8168,7 @@ extern "C" cLunoValue CameraShakeFunc(int n, luno_cLunoCArg *params) {
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
-        int keywordType = D_00446690[idx];
+        int keywordType = CameraShakeFunc_types[idx];
         setArgField(&fields[idx], x, keywordType);
     }
     tInstanceRecord *obj = 0;
@@ -8202,7 +8202,7 @@ extern "C" cLunoValue CameraShakeFunc(int n, luno_cLunoCArg *params) {
                 cRider& rider = *game->AI->Players[i];
                 int view = rider.mViewIndex;
                 if (rider.mIsLocal)
-                    cCamera_shakeCamera(game->ViewMan->PlayerCamera[view], D_004A3BD8[keyword], 1.0f, dist * scale);
+                    cCamera_shakeCamera(game->ViewMan->PlayerCamera[view], CameraShakeFunc_shakeTypeTable[keyword], 1.0f, dist * scale);
             }
         } else {
             for (int i = 0; i < np; i++) {
@@ -8210,7 +8210,7 @@ extern "C" cLunoValue CameraShakeFunc(int n, luno_cLunoCArg *params) {
                     cRider& rider = *game->AI->Players[i];
                     int view = rider.mViewIndex;
                     if (rider.mIsLocal)
-                        cCamera_shakeCamera(game->ViewMan->PlayerCamera[view], D_004A3BD8[keyword], 1.0f, 0.0f);
+                        cCamera_shakeCamera(game->ViewMan->PlayerCamera[view], CameraShakeFunc_shakeTypeTable[keyword], 1.0f, 0.0f);
                     break;
                 }
             }
@@ -8313,14 +8313,14 @@ extern t3Vector luno_gLunoNil_5660 __asm__("luno_gLunoNil");
 extern unsigned D_5660 __asm__("D_004A5848");
 extern WScriptNullType D_004A584C;
 extern int D_004A5850;
-extern int D_004A3D90;
+extern int LightningFunc_types;
 extern "C" void* MEM_copy_5660(void*, void*, int) __asm__("MEM_copy");
 /**
  * Script function (gLunoCFunctions[92]): starts a lightning flash when the script's rider is human.
  *
  * Copies the static defaults (set up on the first call) into an 8-byte parameter block (On Tour tLightningData: InstId)
  * and lets each argument override the field its index names, turning an int into a float where the field type table
- * D_004A3D90 says eLunoVar_Float. Defaults: InstId -1.
+ * LightningFunc_types says eLunoVar_Float. Defaults: InstId -1.
  *
  * InstId is not used. When cWScriptMan_TheWScriptMan->Being is not -1 and that rider (SSXApp->Game->AI->Riders[Being])
  * is human (cRider virtual isHuman), DoLightningFlash(0) starts a flash at distance 0.
@@ -8344,7 +8344,7 @@ extern "C" t3Vector LightningFunc(int n, luno_cLunoCArg *params) {
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
-        int keywordType = (&D_004A3D90)[idx];
+        int keywordType = (&LightningFunc_types)[idx];
         setArgField(&buf[idx], x, keywordType);
     }
     int k = cWScriptMan_TheWScriptMan->Being;
@@ -8477,7 +8477,7 @@ CHECK_OFFSET(tMiniAvalancheData, Speed, 0xA4);
 CHECK_OFFSET(tMiniAvalancheData, null, 0xC4);
 CHECK_SIZE(tMiniAvalancheData, 0xC8);
 extern tMiniAvalancheData sMiniAvalancheDefaults __asm__("D_004FBD90");
-extern const int D_004466D8_59A0[] __asm__("D_004466D8");
+extern const int D_004466D8_59A0[] __asm__("MiniAvalancheFunc_types");
 extern int D_004A5858_59A0 __asm__("D_004A5858");
 static inline tInstanceRecord *conv_59A0(unsigned i) { return i ? refToPtr_1FBE38(i) : 0; }
 extern "C" void cAvalanche_addAvalancheNode(int, tInstanceRecord*, float, float, float, float, int);
@@ -8485,7 +8485,7 @@ extern "C" void cAvalanche_addAvalancheNode(int, tInstanceRecord*, float, float,
  * Script function (gLunoCFunctions[93]): adds up to eight world instances as falling nodes of an avalanche.
  *
  * Copies the static defaults (set up on the first call) into a 200-byte parameter block and lets each argument override
- * the field its index names, turning an int into a float where the field type table D_004466D8 says eLunoVar_Float. The
+ * the field its index names, turning an int into a float where the field type table MiniAvalancheFunc_types says eLunoVar_Float. The
  * block holds the avalanche id (default 0) and eight sets of instance id (-1), type (0), life (10 s), fade-in (0 s),
  * fade-out (3 s) and speed (1).
  *
@@ -8567,7 +8567,7 @@ extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*);
 extern luno_cLunoVar luno_gLunoNil_5C88 __asm__("luno_gLunoNil");
 
-extern int D_004A3D98_5C88[2] __asm__("D_004A3D98");
+extern int D_004A3D98_5C88[2] __asm__("TriggerMiniAvalancheFunc_types");
 extern "C" int cAvalanche_triggerAvalanche(int);
 extern int cAvalanche_m_badCookie_5C88 __asm__("cAvalanche_m_badCookie");
 extern int D_004A5868_5C88 __asm__("D_004A5868");
@@ -8577,7 +8577,7 @@ extern WScriptNullType D_004A5864_5C88 __asm__("D_004A5864");
  * Script function (gLunoCFunctions[94]): triggers an avalanche (cAvalanche_triggerAvalanche).
  *
  * Copies the static defaults (set up on the first call) into an 8-byte parameter block (the avalanche id) and lets each
- * argument override the field its index names, turning an int into a float where the field type table D_004A3D98 says
+ * argument override the field its index names, turning an int into a float where the field type table TriggerMiniAvalancheFunc_types says
  * eLunoVar_Float. Defaults: avalanche id 0.
  *
  * Calls cAvalanche_triggerAvalanche with the avalanche id when cAvalanche_m_badCookie is 0.
@@ -8620,13 +8620,13 @@ extern t3Vector luno_gLunoNil_5D90 __asm__("luno_gLunoNil");
 extern unsigned D_5D90 __asm__("D_004A5870");
 extern WScriptNullType D_004A5874;
 extern int D_004A5878;
-extern int D_004A3DA0;
+extern int AddAvaSplineFunc_types;
 extern "C" void* MEM_copy_5D90(void*, void*, int) __asm__("MEM_copy");
 /**
  * Script function (gLunoCFunctions[95]): puts a moving world instance on the avalanche spline.
  *
  * Copies the static defaults (set up on the first call) into an 8-byte parameter block (InstId) and lets each argument
- * override the field its index names, turning an int into a float where the field type table D_004A3DA0 says
+ * override the field its index names, turning an int into a float where the field type table AddAvaSplineFunc_types says
  * eLunoVar_Float. Defaults: InstId -1.
  *
  * InstId -1 means the script's current instance (cWScriptMan_TheWScriptMan->Inst); otherwise its low byte picks a
@@ -8650,7 +8650,7 @@ extern "C" t3Vector AddAvaSplineFunc(int n, luno_cLunoCArg *params) {
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
-        int expectedType = (&D_004A3DA0)[idx];
+        int expectedType = (&AddAvaSplineFunc_types)[idx];
         setArgField(&buf[idx], x, expectedType);
     }
     unsigned id = buf[0];
@@ -8826,7 +8826,7 @@ int* luno_cLunoVar_castInt(void*);
 
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 
-extern int D_004A3DA8_61B0[2] __asm__("D_004A3DA8");
+extern int D_004A3DA8_61B0[2] __asm__("IsIconEnabledFunc_types");
 extern int D_004A5888_61B0 __asm__("D_004A5888");
 extern int D_004A5880_61B0 __asm__("D_004A5880");
 extern WScriptNullType D_004A5884_61B0 __asm__("D_004A5884");
@@ -8835,7 +8835,7 @@ extern WScriptNullType D_004A5884_61B0 __asm__("D_004A5884");
  *
  * Copies the static defaults (set up on the first call) into an 8-byte parameter block (On Tour tIsIconEnabledData:
  * Type) and lets each argument override the field its index names, turning an int into a float where the field type
- * table D_004A3DA8 says eLunoVar_Float. Defaults: Type 0.
+ * table IsIconEnabledFunc_types says eLunoVar_Float. Defaults: Type 0.
  *
  * Type kIconType_Multiplier, kIconType_PowerUp and kIconType_Points test bits 6, 8 and 7 of the rule word D_005308D0
  * (rules 10, 12 and 11 of cFEStateRuleSelect_updateBE): the int result in @p ret is 1 when the bit is clear, else 0.
@@ -8909,7 +8909,7 @@ extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*);
 extern luno_cLunoVar luno_gLunoNil_6300 __asm__("luno_gLunoNil");
 
-extern int D_004A3DB0_6300[2] __asm__("D_004A3DB0");
+extern int D_004A3DB0_6300[2] __asm__("MessageCenterFunc_types");
 extern "C" void requestMessageCenter(int, int);
 extern "C" void* cBE_getInterface_6300(cBE*, int) __asm__("cBE_getInterface__Fv");
 extern int D_004A588C_6300 __asm__("D_004A588C");
@@ -8919,7 +8919,7 @@ extern tMessageCenterData sMessageCenterDefaults __asm__("D_004FBF38");
  *
  * Copies the static defaults (set up on the first call) into a 12-byte parameter block (On Tour tMessageCenterData:
  * TitleId, MsgId) and lets each argument override the field its index names, turning an int into a float where the
- * field type table D_004A3DB0 says eLunoVar_Float. Defaults: TitleId 0, MsgId 0.
+ * field type table MessageCenterFunc_types says eLunoVar_Float. Defaults: TitleId 0, MsgId 0.
  *
  * Unless cBENetworkInterface_networkOpt.bIsNetworkGame is set, calls requestMessageCenter(TitleId, MsgId) (fe/fepopup3). The
  * cBE_getInterface call before it has no effect.
@@ -8976,14 +8976,14 @@ CHECK_OFFSET(tDangerStartData, null, 0x0C);
 CHECK_SIZE(tDangerStartData, 0x10);
 extern tDangerStartData sDangerStartDefaults __asm__("D_004FBF48");
 extern int D_004A5890;
-extern const int D_00446880[];
+extern const int DangerStartFunc_types[];
 extern "C" void* MEM_copy_6438(void*, void*, int) __asm__("MEM_copy");
 /**
  * Script function (gLunoCFunctions[101]): registers a world instance as a danger the AI riders track.
  *
  * Copies the static defaults (set up on the first call) into a 16-byte parameter block (On Tour tDangerStartData:
  * InstId, Radius, Delay) and lets each argument override the field its index names, turning an int into a float where
- * the field type table D_00446880 says eLunoVar_Float. Defaults: InstId -1, Radius 1000, Delay 0.
+ * the field type table DangerStartFunc_types says eLunoVar_Float. Defaults: InstId -1, Radius 1000, Delay 0.
  *
  * InstId -1 means the script's current instance (cWScriptMan_TheWScriptMan->Inst); otherwise its low byte picks a
  * world-cache section and the rest an instance in it. When the instance is found, cDangerMan_AddDangerElem on the AI's
@@ -9010,7 +9010,7 @@ extern "C" t3Vector DangerStartFunc(int n, luno_cLunoCArg *params) {
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
-        int keywordType = D_00446880[idx];
+        int keywordType = DangerStartFunc_types[idx];
         setArgField(&buf[idx], x, keywordType);
     }
     unsigned id = data->InstId;
@@ -9055,14 +9055,14 @@ extern t3Vector luno_gLunoNil_65E8 __asm__("luno_gLunoNil");
 extern unsigned D_65E8 __asm__("D_004A5898");
 extern WScriptNullType D_004A589C;
 extern int D_004A58A0;
-extern int D_004A3DB8;
+extern int DangerEndFunc_types;
 extern "C" void* MEM_copy_65E8(void*, void*, int) __asm__("MEM_copy");
 /**
  * Script function (gLunoCFunctions[102]): stops tracking a world instance as a danger.
  *
  * Copies the static defaults (set up on the first call) into an 8-byte parameter block (On Tour tDangerEndData: InstId)
  * and lets each argument override the field its index names, turning an int into a float where the field type table
- * D_004A3DB8 says eLunoVar_Float. Defaults: InstId -1.
+ * DangerEndFunc_types says eLunoVar_Float. Defaults: InstId -1.
  *
  * InstId -1 means the script's current instance (cWScriptMan_TheWScriptMan->Inst); otherwise its low byte picks a
  * world-cache section and the rest an instance in it. When the instance is found, cDangerMan_RemoveDangerElem on the
@@ -9086,7 +9086,7 @@ extern "C" t3Vector DangerEndFunc(int n, luno_cLunoCArg *params) {
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
-        int keywordType = (&D_004A3DB8)[idx];
+        int keywordType = (&DangerEndFunc_types)[idx];
         setArgField(&buf[idx], x, keywordType);
     }
     tInstanceRecord *obj = look_65E8(buf[0]);
@@ -9128,14 +9128,14 @@ CHECK_OFFSET(tEnableDangerZoneData, null, 0x08);
 CHECK_SIZE(tEnableDangerZoneData, 0xC);
 extern tEnableDangerZoneData sEnableDangerZoneDefaults __asm__("D_004FBF58");
 extern int D_004A58A4;
-extern int D_004A3DC0;
+extern int EnableDangerZoneFunc_types;
 extern "C" void* MEM_copy_6770(void*, void*, int) __asm__("MEM_copy");
 /**
  * Script function (gLunoCFunctions[103]): enables a danger zone around a world instance.
  *
  * Copies the static defaults (set up on the first call) into a 12-byte parameter block (On Tour tEnableDangerZoneData:
  * InstId, Level) and lets each argument override the field its index names, turning an int into a float where the field
- * type table D_004A3DC0 says eLunoVar_Float. Defaults: InstId -1, Level 0.
+ * type table EnableDangerZoneFunc_types says eLunoVar_Float. Defaults: InstId -1, Level 0.
  *
  * InstId -1 means the script's current instance (cWScriptMan_TheWScriptMan->Inst); otherwise its low byte picks a
  * world-cache section and the rest an instance in it. When the instance is found, cDangerMan_AddDangerVolume on the
@@ -9160,7 +9160,7 @@ extern "C" t3Vector EnableDangerZoneFunc(int n, luno_cLunoCArg *params) {
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
-        int keywordType = (&D_004A3DC0)[idx];
+        int keywordType = (&EnableDangerZoneFunc_types)[idx];
         setArgField(&buf[idx], x, keywordType);
     }
     unsigned id = buf[0];
@@ -9195,14 +9195,14 @@ extern t3Vector luno_gLunoNil_6908 __asm__("luno_gLunoNil");
 extern unsigned D_6908 __asm__("D_004A58A8");
 extern WScriptNullType D_004A58AC;
 extern int D_004A58B0;
-extern int D_004A3DC8;
+extern int DisableDangerZoneFunc_types;
 extern "C" void* MEM_copy_6908(void*, void*, int) __asm__("MEM_copy");
 /**
  * Script function (gLunoCFunctions[104]): disables a danger zone around a world instance.
  *
  * Copies the static defaults (set up on the first call) into an 8-byte parameter block (On Tour tDisableDangerZoneData:
  * InstId) and lets each argument override the field its index names, turning an int into a float where the field type
- * table D_004A3DC8 says eLunoVar_Float. Defaults: InstId -1.
+ * table DisableDangerZoneFunc_types says eLunoVar_Float. Defaults: InstId -1.
  *
  * InstId -1 means the script's current instance (cWScriptMan_TheWScriptMan->Inst); otherwise its low byte picks a
  * world-cache section and the rest an instance in it. When the instance is found, cDangerMan_RemoveDangerVolume on the
@@ -9225,7 +9225,7 @@ extern "C" t3Vector DisableDangerZoneFunc(int n, luno_cLunoCArg *params) {
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
-        int keywordType = (&D_004A3DC8)[idx];
+        int keywordType = (&DisableDangerZoneFunc_types)[idx];
         setArgField(&buf[idx], x, keywordType);
     }
     unsigned id = buf[0];
@@ -9498,14 +9498,14 @@ CHECK_OFFSET(tMultiParticleInstData, null, 0x0C);
 CHECK_SIZE(tMultiParticleInstData, 0x10);
 extern tMultiParticleInstData sMultiParticleInstDefaults __asm__("D_004FC050");
 extern int D_004A58B8;
-extern const int D_00446970[];
+extern const int MultiParticleInstFunc_types[];
 extern "C" void* MEM_copy_6CB0(void*, void*, int) __asm__("MEM_copy");
 /**
  * Script function (gLunoCFunctions[106]): attaches a world instance to a multi-particle effect, or detaches it.
  *
  * Copies the static defaults (set up on the first call) into a 16-byte parameter block (On Tour tMultiParticleInstData:
  * Id, InstId, Cmd) and lets each argument override the field its index names, turning an int into a float where the
- * field type table D_00446970 says eLunoVar_Float. Defaults: Id 0, InstId -1, Cmd 0.
+ * field type table MultiParticleInstFunc_types says eLunoVar_Float. Defaults: Id 0, InstId -1, Cmd 0.
  *
  * InstId -1 means the script's current instance (cWScriptMan_TheWScriptMan->Inst); otherwise its low byte picks a
  * world-cache section and the rest an instance in it. When the instance is found, Cmd 0 calls
@@ -9532,7 +9532,7 @@ extern "C" t3Vector MultiParticleInstFunc(int n, luno_cLunoCArg *params) {
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
-        int keywordType = D_00446970[idx];
+        int keywordType = MultiParticleInstFunc_types[idx];
         setArgField(&buf[idx], x, keywordType);
     }
     unsigned id = data->InstId;
@@ -9668,7 +9668,7 @@ extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*);
 extern luno_cLunoVar luno_gLunoNil_7020 __asm__("luno_gLunoNil");
 
-extern int D_004A3DD0_7020[2] __asm__("D_004A3DD0");
+extern int D_004A3DD0_7020[2] __asm__("ShowMessageIconFunc_types");
 extern "C" int canOpenMessageCenter(int, int);
 extern int D_004A58C0_7020 __asm__("D_004A58C0");
 extern tShowMessageIconData sMessageIconDefaults __asm__("D_004FC070");
@@ -9677,7 +9677,7 @@ extern tShowMessageIconData sMessageIconDefaults __asm__("D_004FC070");
  *
  * Copies the static defaults (set up on the first call) into a 12-byte parameter block (On Tour tShowMessageIconData:
  * TitleId, MsgId) and lets each argument override the field its index names, turning an int into a float where the
- * field type table D_004A3DD0 says eLunoVar_Float. Defaults: TitleId 0, MsgId 0.
+ * field type table ShowMessageIconFunc_types says eLunoVar_Float. Defaults: TitleId 0, MsgId 0.
  *
  * Returns 1 when canOpenMessageCenter(TitleId, MsgId) (fe/fepopup3) returns non-zero, else 0, as an int in the hidden result
  * slot self.

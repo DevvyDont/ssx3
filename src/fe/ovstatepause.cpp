@@ -2056,7 +2056,7 @@ extern char str_timescoretobeat[];
 extern char str_kT_HELPGetToBottomPoints[];
 extern char str_kT_HELPBeatChallPeakJam[];
 extern char str_kT_OVRCMNTimeToBeatColon[];
-extern char D_004A2550[];
+extern char str_pct_s_pct_s_l[];
 extern char str_kT_HELPRaceToBottom[];
 extern char str_kT_HELPBeatPostedTime[];
 extern char str_kT_HELPBeatPostedTimePass[];
@@ -2205,7 +2205,7 @@ bool cOVState_CHALLENGE_PREEVENT::onGainTransition(int firstTime)
             void* wholeSeconds = fptoui(mins);
             strcpy3_r(num, formatMinutesSeconds(wholeSeconds));
             unsigned short* labelText = lookupString_1FD320(str_kT_OVRCMNTimeToBeatColon);
-            strcpy3_r(title, D_004A2550);
+            strcpy3_r(title, str_pct_s_pct_s_l);
             sprintf1(text, title, labelText, num);
             cUIText_setUnicodeStringWrap(widget, text);
             cUIText_setUnicodeStringByID(statusA, GetHashValue32(str_kT_HELPRaceToBottom));

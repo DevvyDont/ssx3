@@ -350,7 +350,7 @@ extern "C" float AudioTable_evaluate_impl(AudioTable* c, float x) __asm__("Audio
  *
  * The curve holds 5 ascending keys at +0x0 and their values at +0x14. Between two keys it interpolates linearly; below
  * the first key it returns the first value and from the last key on the last value. It returns 0 only when no case
- * applies (a NaN input or unsorted keys). The audio code keeps its volume and pitch curves in D_00482AF8..cSSXAudio_wipeoutVolumeCurve
+ * applies (a NaN input or unsorted keys). The audio code keeps its volume and pitch curves in cSSXAudio_chatterVolumeCurve..cSSXAudio_wipeoutVolumeCurve
  * and gAudioTables (AudioTable_evaluateByIndex).
  *
  * @param x  the input value
@@ -1504,13 +1504,13 @@ void cSSXAudio::HandleCarve(cBankMonitorInstance* obj)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_ChatterProgram);
 #ifdef SKIP_ASM
-extern AudioTable D_00482AF8;
-extern AudioTable D_00482B20;
+extern AudioTable cSSXAudio_chatterVolumeCurve;
+extern AudioTable cSSXAudio_chatterBendCurve;
 
 /**
  * Computes a chatter loop's volume and pitch bend from the rider's audio speed through two curves.
  *
- * The volume is curve D_00482AF8 at mAudioSpeed (AudioTable_evaluate) and the bend is curve D_00482B20 at the same speed
+ * The volume is curve cSSXAudio_chatterVolumeCurve at mAudioSpeed (AudioTable_evaluate) and the bend is curve cSSXAudio_chatterBendCurve at the same speed
  * times 4096 (0x1000 is no bend). Called by cSSXAudio_HandleChatter.
  *
  * @param rider  the rider
@@ -1520,8 +1520,8 @@ extern AudioTable D_00482B20;
 void cSSXAudio::ChatterProgram(cRider* rider, int* out1, int* out2)
 {
     float spd = rider->mAudioSpeed;
-    AudioTable volumeCurve = D_00482AF8;
-    AudioTable bendCurve = D_00482B20;
+    AudioTable volumeCurve = cSSXAudio_chatterVolumeCurve;
+    AudioTable bendCurve = cSSXAudio_chatterBendCurve;
     *out1 = (int)AudioTable_evaluate(&volumeCurve, spd);
     *out2 = (int)(AudioTable_evaluate(&bendCurve, spd) * 4096.0f);
 }
@@ -1668,16 +1668,16 @@ int cSSXAudio::GetSurfaceProgramType(int kind, cRider* rider)
 INCLUDE_ASM("sound/soundsys", cSSXAudio_HardGlideProgram);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern const AudioTable D_00482B78;
-extern const AudioTable D_00482BA0;
+extern const AudioTable cSSXAudio_hardGlideVolumeCurve;
+extern const AudioTable cSSXAudio_hardGlideBendCurve;
 
 /**
  * Computes a rider's glide volume and bend for surface program 0 from its pressure, edging, braking and speed.
  *
  * The level is mAudioPressure * (1 - (mAudioEdging + mAudioBraking)), scaled by mAudioSpeed * 10 below speed 0.1. When
  * it differs from the rider's last glide level (mLastGlide at the rider's AI index) by more than 0.1 it moves only a
- * quarter of the way there. The level is stored back; the volume is curve D_00482B78 at the level and the bend curve
- * D_00482BA0 at the level times 4096. cSSXAudio_GlideProgram runs it for program type 0 and cSSXAudio_AIHardGlideProgram for computer
+ * quarter of the way there. The level is stored back; the volume is curve cSSXAudio_hardGlideVolumeCurve at the level and the bend curve
+ * cSSXAudio_hardGlideBendCurve at the level times 4096. cSSXAudio_GlideProgram runs it for program type 0 and cSSXAudio_AIHardGlideProgram for computer
  * riders.
  *
  * @param rider  the rider
@@ -1702,9 +1702,9 @@ void cSSXAudio::HardGlideProgram(cRider* rider, int* volume, int* pitch)
             level = prev + (level - prev) * 0.25f;
         }
     }
-    AudioTable volumeCurve = D_00482B78;
+    AudioTable volumeCurve = cSSXAudio_hardGlideVolumeCurve;
     mLastGlide[idx] = level;
-    AudioTable bendCurve = D_00482BA0;
+    AudioTable bendCurve = cSSXAudio_hardGlideBendCurve;
     *volume = (int)AudioTable_evaluate(&volumeCurve, level);
     *pitch = (int)(AudioTable_evaluate(&bendCurve, level) * 4096.0f);
 }
@@ -1713,16 +1713,16 @@ void cSSXAudio::HardGlideProgram(cRider* rider, int* volume, int* pitch)
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SoftGlideProgram);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern const AudioTable D_00482BC8;
-extern const AudioTable D_00482BF0;
+extern const AudioTable cSSXAudio_softGlideVolumeCurve;
+extern const AudioTable cSSXAudio_softGlideBendCurve;
 
 /**
  * Computes a rider's glide volume and bend for surface program 1 from its pressure, edging, braking and speed.
  *
  * The level is mAudioPressure * (1 - (mAudioEdging + mAudioBraking)), scaled by mAudioSpeed * 10 below speed 0.1. When
  * it differs from the rider's last glide level (mLastGlide at the rider's AI index) by more than 0.1 it moves only a
- * quarter of the way there. The level is stored back; the volume is curve D_00482BC8 at the level and the bend curve
- * D_00482BF0 at the level times 4096. cSSXAudio_GlideProgram runs it for program type 1 and cSSXAudio_AISoftGlideProgram for computer
+ * quarter of the way there. The level is stored back; the volume is curve cSSXAudio_softGlideVolumeCurve at the level and the bend curve
+ * cSSXAudio_softGlideBendCurve at the level times 4096. cSSXAudio_GlideProgram runs it for program type 1 and cSSXAudio_AISoftGlideProgram for computer
  * riders.
  *
  * @param rider  the rider
@@ -1747,9 +1747,9 @@ void cSSXAudio::SoftGlideProgram(cRider* rider, int* volume, int* pitch)
             level = prev + (level - prev) * 0.25f;
         }
     }
-    AudioTable volumeCurve = D_00482BC8;
+    AudioTable volumeCurve = cSSXAudio_softGlideVolumeCurve;
     mLastGlide[idx] = level;
-    AudioTable bendCurve = D_00482BF0;
+    AudioTable bendCurve = cSSXAudio_softGlideBendCurve;
     *volume = (int)AudioTable_evaluate(&volumeCurve, level);
     *pitch = (int)(AudioTable_evaluate(&bendCurve, level) * 4096.0f);
 }
@@ -1758,16 +1758,16 @@ void cSSXAudio::SoftGlideProgram(cRider* rider, int* volume, int* pitch)
 INCLUDE_ASM("sound/soundsys", cSSXAudio_RailGlideProgram);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern const AudioTable D_00482C18;
-extern const AudioTable D_00482C40;
+extern const AudioTable cSSXAudio_railGlideVolumeCurve;
+extern const AudioTable cSSXAudio_railGlideBendCurve;
 
 /**
  * Computes a rider's glide volume and bend for surface program 2 from its pressure, edging, braking and speed.
  *
  * The level is mAudioPressure * (1 - (mAudioEdging + mAudioBraking)), scaled by mAudioSpeed * 10 below speed 0.1. When
  * it differs from the rider's last glide level (mLastGlide at the rider's AI index) by more than 0.1 it moves only a
- * quarter of the way there. The level is stored back; the volume is curve D_00482C18 at the level and the bend curve
- * D_00482C40 at the level times 4096. cSSXAudio_GlideProgram runs it for program type 2 and cSSXAudio_AIRailGlideProgram for computer
+ * quarter of the way there. The level is stored back; the volume is curve cSSXAudio_railGlideVolumeCurve at the level and the bend curve
+ * cSSXAudio_railGlideBendCurve at the level times 4096. cSSXAudio_GlideProgram runs it for program type 2 and cSSXAudio_AIRailGlideProgram for computer
  * riders.
  *
  * @param rider  the rider
@@ -1792,9 +1792,9 @@ void cSSXAudio::RailGlideProgram(cRider* rider, int* volume, int* pitch)
             level = prev + (level - prev) * 0.25f;
         }
     }
-    AudioTable volumeCurve = D_00482C18;
+    AudioTable volumeCurve = cSSXAudio_railGlideVolumeCurve;
     mLastGlide[idx] = level;
-    AudioTable bendCurve = D_00482C40;
+    AudioTable bendCurve = cSSXAudio_railGlideBendCurve;
     *volume = (int)AudioTable_evaluate(&volumeCurve, level);
     *pitch = (int)(AudioTable_evaluate(&bendCurve, level) * 4096.0f);
 }
@@ -1849,15 +1849,15 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_HardCarveProgram);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 static inline float* sndLevels5990(cSSXAudio* self) { return self->mLastCarveEdging; }
-extern const AudioTable D_00482C68;
-extern const AudioTable D_00482C90;
+extern const AudioTable cSSXAudio_hardCarveVolumeCurve;
+extern const AudioTable cSSXAudio_hardCarveBendCurve;
 
 /**
  * Computes a rider's carve volume and bend for surface program 0 from its edging, braking, pressure and speed.
  *
  * The level is mAudioEdging + mAudioBraking. When it differs from the rider's last carve level (mLastCarveEdging at the
  * rider's AI index) by more than 0.1 it falls by half the gap or rises by an eighth of it. The level is stored back;
- * the volume is curve D_00482C68 at the level and the bend curve D_00482C90 at mAudioPressure times 4096. Below
+ * the volume is curve cSSXAudio_hardCarveVolumeCurve at the level and the bend curve cSSXAudio_hardCarveBendCurve at mAudioPressure times 4096. Below
  * mAudioSpeed 0.1 the volume is scaled by speed * 10. cSSXAudio_CarveProgram runs it for program type 0.
  *
  * @param rider  the rider
@@ -1878,9 +1878,9 @@ void cSSXAudio::HardCarveProgram(cRider* rider, int* volume, int* pitch)
             level = prev + (level - prev) * 0.125f;
         }
     }
-    AudioTable volumeCurve = D_00482C68;
+    AudioTable volumeCurve = cSSXAudio_hardCarveVolumeCurve;
     sndLevels5990(this)[idx] = level;
-    AudioTable bendCurve = D_00482C90;
+    AudioTable bendCurve = cSSXAudio_hardCarveBendCurve;
     *volume = (int)AudioTable_evaluate(&volumeCurve, level);
     *pitch = (int)(AudioTable_evaluate(&bendCurve, pressure) * 4096.0f);
     float speed = rider->mAudioSpeed;
@@ -1892,15 +1892,15 @@ void cSSXAudio::HardCarveProgram(cRider* rider, int* volume, int* pitch)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SoftCarveProgram);
 #ifdef SKIP_ASM
-extern const AudioTable D_00482CB8;
-extern const AudioTable D_00482CE0;
+extern const AudioTable cSSXAudio_softCarveVolumeCurve;
+extern const AudioTable cSSXAudio_softCarveBendCurve;
 
 /**
  * Computes the carve volume and bend on a soft surface from the rider's edging, braking and pressure.
  *
  * The level (edging + braking, scaled down below speed 0.1) is smoothed per AI index once it moves by more
  * than
- * 0.1: halfway on a drop, an eighth on a rise. Volume and bend come from two curves (D_00482CB8, D_00482CE0).
+ * 0.1: halfway on a drop, an eighth on a rise. Volume and bend come from two curves (cSSXAudio_softCarveVolumeCurve, cSSXAudio_softCarveBendCurve).
  *
  * @param rider  the rider
  * @param volume  receives the volume
@@ -1924,9 +1924,9 @@ void cSSXAudio::SoftCarveProgram(cRider* rider, int* volume, int* pitch)
             level = prev + (level - prev) * 0.125f;
         }
     }
-    AudioTable volCurve = D_00482CB8;
+    AudioTable volCurve = cSSXAudio_softCarveVolumeCurve;
     mLastCarveEdging[idx] = level;
-    AudioTable bendCurve = D_00482CE0;
+    AudioTable bendCurve = cSSXAudio_softCarveBendCurve;
     *volume = (int)AudioTable_evaluate(&volCurve, level);
     *pitch = (int)(AudioTable_evaluate(&bendCurve, pressure) * 4096.0f);
 }

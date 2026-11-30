@@ -11680,7 +11680,7 @@ struct sVtx_7EC0 {
     sGifQuad q[3];                // 0x30 bytes
 };
 
-extern int D_004A43A0;
+extern int cPS2GraphicsMan_trailRibbonFirstFlag;
 extern sPair_7EC0 D_004A43A8[];
 extern char D_3A00[];
 extern char D_3A08[];
@@ -11695,7 +11695,7 @@ void cPS2GraphicsMan_sendTrailRibbon_impl(sPtGfx_7EC0* self, sVtx_7EC0** tbl, in
  * unpacked to the VU (a GIF tag for 2 * count vertices with PRIM 0x5C and registers ST, RGBAQ, XYZ2 when @p flag is
  * set, else PRIM 4 and NOP, RGBAQ, XYZ2; the counts; the current alpha @p fa and step @p fb); for ring @p ia then ring
  * @p ib, DMA ref UNPACKs of the vertices from @p start up to the ring end and of any that wrap round to index 0, and on
- * the last batch the last two vertices copied inline; then a VIF MSCAL of the VU1 program at D_3A00 when D_004A43A0 was
+ * the last batch the last two vertices copied inline; then a VIF MSCAL of the VU1 program at D_3A00 when cPS2GraphicsMan_trailRibbonFirstFlag was
  * set (it is cleared) or D_3A08 otherwise. Batches overlap by one vertex and @p fa grows by @p fb per vertex. The
  * cursor is stored back to mVifCursor. cPS2GraphicsMan_drawTrailRibbons and cPS2GraphicsMan_drawTrailRibbonsOwnAlpha call it.
  *
@@ -11710,10 +11710,10 @@ void cPS2GraphicsMan_sendTrailRibbon_impl(sPtGfx_7EC0* self, sVtx_7EC0** tbl, in
  */
 void cPS2GraphicsMan_sendTrailRibbon_impl(sPtGfx_7EC0* self, sVtx_7EC0** tbl, int start, int n, int ia, int ib, int flag, float fa, float fb)
 {
-    unsigned int addr = (D_004A43A0 ? (unsigned int)D_3A00 : (unsigned int)D_3A08) >> 3;
+    unsigned int addr = (cPS2GraphicsMan_trailRibbonFirstFlag ? (unsigned int)D_3A00 : (unsigned int)D_3A08) >> 3;
     int primBits;
     long regList;
-    D_004A43A0 = 0;
+    cPS2GraphicsMan_trailRibbonFirstFlag = 0;
     if (flag) {
         primBits = 92;
         regList = 1042;

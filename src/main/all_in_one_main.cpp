@@ -60,9 +60,9 @@ void cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* height);
 extern char ChallengeResponseMenu_vtbl[];
 extern char str_You_ve_been_Challenged[];
 extern char str_by[];
-extern char D_00467DC8[];
-extern int D_00467DD0[];
-extern int D_00467DD8[];
+extern char str_empty_v[];
+extern int str_Accept[];
+extern int str_Decline[];
 
 /**
  * Constructs the debug front end's "You've been Challenged!" menu; despite its name it is not a static
@@ -91,10 +91,10 @@ extern "C" char* ChallengeResponseMenu_ChallengeResponseMenu(ChallengeResponseMe
     self->mDeclineScreen = *declineOwner;
     cNullMenuItem_cNullMenuItem((cNullMenuItem*)item0, str_You_ve_been_Challenged);
     cNullMenuItem_cNullMenuItem((cNullMenuItem*)item1, str_by);
-    cNullMenuItem_cNullMenuItem((cNullMenuItem*)item2, D_00467DC8);
+    cNullMenuItem_cNullMenuItem((cNullMenuItem*)item2, str_empty_v);
     cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)item3, (void*)0xE);
-    cCommandMenuItem_cCommandMenuItem2(item4, ChallengeResponseMenu::kItem_Accept, D_00467DD0, 0);
-    cCommandMenuItem_cCommandMenuItem2(item5, ChallengeResponseMenu::kItem_Decline, D_00467DD8, 0);
+    cCommandMenuItem_cCommandMenuItem2(item4, ChallengeResponseMenu::kItem_Accept, str_Accept, 0);
+    cCommandMenuItem_cCommandMenuItem2(item5, ChallengeResponseMenu::kItem_Decline, str_Decline, 0);
     cMenu_addItem(self, item0, -1);
     cMenu_addItem(self, item1, -1);
     cMenu_addItem(self, item2, -1);

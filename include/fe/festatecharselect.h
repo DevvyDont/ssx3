@@ -100,7 +100,7 @@ struct cFEStateCheatCharSelect : public cFEState {
     cUIThing* mpArrowPrev;          // 0x048 [O][P] (preview 0x44); [U] widget "arrowleft" (shown from 7 entries)
     cUIThing* mpArrowNext;          // 0x04C [O][P]; [U] widget "arrowright"
     cUIText* mpNameWidget;          // 0x050 [O][P]; [U] widget "nametext"; onWidgetEvent shows the entry's name
-    cUIIcon* mpCharWidget[6];       // 0x054 [O][P]; [R] ctor zeroes; [U] widgets "pic1".. (D_00440FA0);
+    cUIIcon* mpCharWidget[6];       // 0x054 [O][P]; [R] ctor zeroes; [U] widgets "pic1".. (cFEStateCheatCharSelect_picWidgetNameTable);
                                     //       updateCharWidgets gives each its entry's texture element
     cUIMenu* mpMenu;                // 0x06C [O][P]; [U] widget "6pics" (scrollable from 6 entries); its scroll offset
                                     //       (+0x98) is the first shown entry

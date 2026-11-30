@@ -7,10 +7,10 @@ INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_logPacket);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char D_00496B58_FF40[] __asm__("D_00496B58");
-extern char D_00496B70_FF40[] __asm__("D_00496B70");
-extern char D_00496B80_FF40[] __asm__("D_00496B80");
-extern char D_00496B90_FF40[] __asm__("D_00496B90");
+extern char D_00496B58_FF40[] __asm__("str_pct_spct_cpct_cpct_cpct_c_pct_cpct_cpct");
+extern char D_00496B70_FF40[] __asm__("str_null_data_b");
+extern char D_00496B80_FF40[] __asm__("str_binary_data_b");
+extern char D_00496B90_FF40[] __asm__("str_long_data_b");
 extern char D_004A4AD0_FF40[] __asm__("D_004A4AD0");
 extern void BuddyApi_debugPrintf(char *, const char *, ...);
 struct I_FF40 { int f0; int f4; int f8; char *fC; };
@@ -349,12 +349,12 @@ INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_armRequest);
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct S0658E { int f0, f4, f8, fC, f10; };
 struct S0658 { int pad[5]; int f14; int pad2[(0x4C8-0x18)/4]; struct S0658E e[1]; };
-extern int D_004512B0[];
+extern int BuddyApi_requestKindTable[];
 extern int NetSession_getTick(int);
 /**
  * Arms one of the buddy client's three pending-request slots (0 add, 1 delete, 2 send).
  *
- * The slot is the 0x14-byte record at +0x4C8 + @p idx * 0x14: its kind becomes D_004512B0[idx] ('addu', 'delu',
+ * The slot is the 0x14-byte record at +0x4C8 + @p idx * 0x14: its kind becomes BuddyApi_requestKindTable[idx] ('addu', 'delu',
  * 'send'), its sequence number the next value of the request counter at +0x14 (which starts at 100), and it keeps the
  * callback, its user data and a deadline of now (NetSession_getTick) + @p ms * 1000 (0 when @p ms is not positive).
  * BuddyApi_update drops the connection when a deadline passes while the callback is still set. Callers pass 600, so
@@ -371,7 +371,7 @@ void BuddyApi_armRequest(struct S0658* buddyRef, int idx, int callback, int user
     if (ms > 0) {
         deadline = NetSession_getTick(((int*)buddyRef)[1]) + ms * 1000;
     }
-    buddyRef->e[idx].f0 = D_004512B0[idx];
+    buddyRef->e[idx].f0 = BuddyApi_requestKindTable[idx];
     buddyRef->f14++;
     buddyRef->e[idx].f4 = buddyRef->f14;
     buddyRef->e[idx].fC = userData;
@@ -1133,8 +1133,8 @@ INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_update);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char D_00496BA0[];
-extern char D_00496BB8[];
+extern char str_connecting_to_pct_08x_pct_d_b[];
+extern char str_PRES_buddy_pct_s_show_pct_d_prod_pct_s_p[];
 extern char str_recv[];
 extern char str_ID[];
 extern char str_SIZE[];
@@ -1243,7 +1243,7 @@ void BuddyApi_update(struct Conn_17D8* self) {
         if (i != 0) {
             if (i > 0) {
                 NetSession_connect(self->sess, self->obj->addr, self->port);
-                BuddyApi_debugPrintf((char*)self, D_00496BA0, self->obj->addr, self->port);
+                BuddyApi_debugPrintf((char*)self, str_connecting_to_pct_08x_pct_d_b, self->obj->addr, self->port);
                 BuddyApi_sendCommand((int*)self, 0x41555448, (int)self->auth);
             }
             if (i < 0) {
@@ -1367,7 +1367,7 @@ void BuddyApi_update(struct Conn_17D8* self) {
                 BuddyApi_parsePresence((BuddyApiRefT*)((char*)self), (char*)&ev, ent);
                 if (memcmp_a(&old, ent, 184) != 0) {
                     SortList_bumpChanged(self->roster, 1);
-                    BuddyApi_debugPrintf((char*)self, D_00496BB8, ent, ent[167], ent + 0x40, ent + 0x54, ent + 0xA4);
+                    BuddyApi_debugPrintf((char*)self, str_PRES_buddy_pct_s_show_pct_d_prod_pct_s_p, ent, ent[167], ent + 0x40, ent + 0x54, ent + 0xA4);
                 }
             }
         }

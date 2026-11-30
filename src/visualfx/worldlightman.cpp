@@ -1242,7 +1242,7 @@ extern int kWPR_Danger[2];
 extern float kBeamPulseRate;
 extern int cRenderStateMan_m_customIrradiance;
 extern int D_004A55B4;
-extern float D_004A55B8;
+extern float kSplashScreenCenter;
 extern float D_004A55BC;
 struct sWlV3 {
     float x, y, z;
@@ -1295,7 +1295,7 @@ void sti_002F6B88(int init, int prio) __asm__("func_002F6B88");
  * constructs vertlist (2048), collisionvertlist (64) and cAvalanche_m_activeNodes (64, each with a
  * cDynamicColourEmitter at +0xD0), sets kBeamPulseRate to 2 pi, constructs the 8 cRenderStateMan_m_state rows, clears
  * the custom irradiance name cRenderStateMan_m_customIrradiance, copies presets into the colours D_004FAAF0..D_004FAC80
- * and sets D_004A55B8, D_004A55BC to 320, 240. Destruction runs tActiveAvalancheNode::~tActiveAvalancheNode on the 64
+ * and sets kSplashScreenCenter, D_004A55BC to 320, 240. Destruction runs tActiveAvalancheNode::~tActiveAvalancheNode on the 64
  * active avalanche nodes, last first. func_002F8370 and func_002F8390 call it.
  *
  * @param init  nonzero to construct, 0 to destroy
@@ -1585,7 +1585,7 @@ void sti_002F6B88(int init, int prio)
             D_004FAB30[2] = 1.0f;
             D_004FAB30[3] = 1.0f;
             __builtin_memcpy(D_004FAB40, D_004D5890, 16);
-            D_004A55B8 = 320.0f;
+            kSplashScreenCenter = 320.0f;
             D_004A55BC = 240.0f;
             setCol(D_004FAB50, 1.0f, sWlV3(1.0f, 1.0f, 0.5f));
             __builtin_memcpy(D_004FAB60, D_004D57B0, 16);

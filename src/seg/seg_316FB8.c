@@ -1809,7 +1809,7 @@ INCLUDE_ASM("seg/seg_316FB8", __svfscanf);
 #define MB_CUR_MAX_00417AB8 (*(int *)__mb_cur_max)
 extern char D_00499C81[];
 extern char __mb_cur_max[];
-extern const short D_00499D90[17]; /* static const short basefix[17] */
+extern const short __svfscanf_basefix[17]; /* static const short basefix[17] */
 extern int mbtowc_r_7AB8(int, unsigned short *, char *, int, int *) __asm__("_mbtowc_r");
 extern char *__sccl(char *, char *);
 extern unsigned fread(char *buf, unsigned size, unsigned count, struct __sFILE *fp);
@@ -1889,7 +1889,7 @@ __svfscanf_(struct __sFILE *fp, char *fmt0, char *ap)
   long *lp;
 
   /* `basefix' is used to avoid `if' tests in the integer scanner: the function's static table
-     {10, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16} is retail's D_00499D90 */
+     {10, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16} is retail's __svfscanf_basefix */
 
   nassigned = 0;
   nread = 0;
@@ -2268,14 +2268,14 @@ __svfscanf_(struct __sFILE *fp, char *fmt0, char *ap)
 		case '5':
 		case '6':
 		case '7':
-		  base = D_00499D90[base];
+		  base = __svfscanf_basefix[base];
 		  flags &= ~(SIGNOK | PFXOK | NDIGITS);
 		  goto ok;
 
 		  /* digits 8 and 9 ok iff decimal or hex */
 		case '8':
 		case '9':
-		  base = D_00499D90[base];
+		  base = __svfscanf_basefix[base];
 		  if (base <= 8)
 		    break;	/* not legal here */
 		  flags &= ~(SIGNOK | PFXOK | NDIGITS);
@@ -4343,8 +4343,8 @@ void _vfflush(short *stream) {
 //100%
 INCLUDE_ASM("seg/seg_316FB8", func_0041B550);
 #ifdef SKIP_ASM
-extern char *D_00454CDC;
-extern int D_00454CD8;
+extern char *printBuf_cursor;
+extern int printBuf_count;
 extern char D_0052AE98[];
 extern int _write(int, const void *, int);
 int func_0041B550_(int fd, char *buf, unsigned n, int mode) __asm__("func_0041B550");
@@ -4352,8 +4352,8 @@ int func_0041B550_(int fd, char *buf, unsigned n, int mode) __asm__("func_0041B5
  * Buffers bytes for a descriptor in a 128-byte buffer, or flushes that buffer (PRINT_BUFFER_FLUSH), and returns a
  * count.
  *
- * PRINT_BUFFER_FLUSH writes the D_00454CD8 buffered bytes of D_0052AE98 with _write and resets the count and the cursor
- * D_00454CDC. Other modes copy n bytes in, writing the buffer out each time it holds 128; a write that returns 0 stops
+ * PRINT_BUFFER_FLUSH writes the printBuf_count buffered bytes of D_0052AE98 with _write and resets the count and the cursor
+ * printBuf_cursor. Other modes copy n bytes in, writing the buffer out each time it holds 128; a write that returns 0 stops
  * with 0. The buffer is shared by every descriptor. func_0041B728 uses it.
  *
  * @param fd    the descriptor
@@ -4366,19 +4366,19 @@ int func_0041B550_(int fd, char *buf, unsigned n, int mode) {
     unsigned i;
     int writeResult;
     if (mode == PRINT_BUFFER_FLUSH) {
-        writeResult = _write(fd, D_0052AE98, D_00454CD8);
-        D_00454CD8 = 0;
-        D_00454CDC = D_0052AE98;
+        writeResult = _write(fd, D_0052AE98, printBuf_count);
+        printBuf_count = 0;
+        printBuf_cursor = D_0052AE98;
         return writeResult;
     }
     for (i = 0; i < n; i++) {
-        *D_00454CDC = buf[i];
-        D_00454CDC++;
-        D_00454CD8++;
-        if (D_00454CD8 >= 128) {
-            writeResult = _write(fd, D_0052AE98, D_00454CD8);
-            D_00454CDC = D_0052AE98;
-            D_00454CD8 = 0;
+        *printBuf_cursor = buf[i];
+        printBuf_cursor++;
+        printBuf_count++;
+        if (printBuf_count >= 128) {
+            writeResult = _write(fd, D_0052AE98, printBuf_count);
+            printBuf_cursor = D_0052AE98;
+            printBuf_count = 0;
             if (writeResult == 0)
                 return 0;
         }
@@ -4508,14 +4508,14 @@ char *add_separators_impl(char *dest, char *start, char *end, int *outlen) {
 //100%
 INCLUDE_ASM("seg/seg_316FB8", func_0041C938);
 #ifdef SKIP_ASM
-extern char *D_00454CE4;
-extern int D_00454CE0;
+extern char *printBuf2_cursor;
+extern int printBuf2_count;
 extern char D_0052AF18[];
 int func_0041C938_(int fd, char *buf, unsigned n, int mode) __asm__("func_0041C938");
 /**
  * Buffers bytes for a descriptor in a second 128-byte buffer, or flushes it (PRINT_BUFFER_FLUSH), and returns a count.
  *
- * The same code as func_0041B550 with its own buffer D_0052AF18, count D_00454CE0 and cursor D_00454CE4; writes with
+ * The same code as func_0041B550 with its own buffer D_0052AF18, count printBuf2_count and cursor printBuf2_cursor; writes with
  * _write. func_0041CA70 uses it.
  *
  * @param fd    the descriptor
@@ -4528,19 +4528,19 @@ int func_0041C938_(int fd, char *buf, unsigned n, int mode) {
     unsigned i;
     int writeResult;
     if (mode == PRINT_BUFFER_FLUSH) {
-        writeResult = _write(fd, D_0052AF18, D_00454CE0);
-        D_00454CE0 = 0;
-        D_00454CE4 = D_0052AF18;
+        writeResult = _write(fd, D_0052AF18, printBuf2_count);
+        printBuf2_count = 0;
+        printBuf2_cursor = D_0052AF18;
         return writeResult;
     }
     for (i = 0; i < n; i++) {
-        *D_00454CE4 = buf[i];
-        D_00454CE4++;
-        D_00454CE0++;
-        if (D_00454CE0 >= 128) {
-            writeResult = _write(fd, D_0052AF18, D_00454CE0);
-            D_00454CE4 = D_0052AF18;
-            D_00454CE0 = 0;
+        *printBuf2_cursor = buf[i];
+        printBuf2_cursor++;
+        printBuf2_count++;
+        if (printBuf2_count >= 128) {
+            writeResult = _write(fd, D_0052AF18, printBuf2_count);
+            printBuf2_cursor = D_0052AF18;
+            printBuf2_count = 0;
             if (writeResult == 0)
                 return 0;
         }
@@ -4573,8 +4573,8 @@ INCLUDE_ASM("seg/seg_316FB8", func_0041CA70);
 INCLUDE_ASM("seg/seg_316FB8", malloc_extend_top);
 #ifdef SKIP_ASM
 extern unsigned __malloc_av_[];
-extern unsigned long D_004550F0;
-extern unsigned long D_004550F8;
+extern unsigned long __malloc_trim_threshold;
+extern unsigned long __malloc_top_pad;
 #define bin_at(i) ((mchunkptr)((char *)&__malloc_av_[2 * (i) + 2] - 8))
 #define top (bin_at(0)->fd)
 #define last_remainder (bin_at(1))
@@ -4636,20 +4636,20 @@ extern unsigned long D_004550F8;
 
 #define set_head_size(p, s) ((p)->size = (((p)->size & 1) | (s)))
 extern char *__malloc_sbrk_base;
-extern int D_00455118;
-extern unsigned long D_00455108;
-extern unsigned long D_00455110;
+extern int __malloc_current_mallinfo;
+extern unsigned long __malloc_max_sbrked_mem;
+extern unsigned long __malloc_max_total_mem;
 extern char *_sbrk_r_sbrk(int, int) __asm__("_sbrk_r");
 extern void _free_r_free(int, void *) __asm__("_free_r");
 void malloc_extend_top_(int ptr, unsigned nb) __asm__("malloc_extend_top");
 /**
  * Grows the C heap's top chunk by at least nb bytes with sbrk.
  *
- * Doug Lea's allocator 2.6.4 as built into newlib. Asks _sbrk_r for nb + top_pad (D_004550F8) + 16, rounded to
+ * Doug Lea's allocator 2.6.4 as built into newlib. Asks _sbrk_r for nb + top_pad (__malloc_top_pad) + 16, rounded to
  * 0x1000 pages once the heap has a base. Contiguous space just extends the top chunk. Otherwise it records the first
  * sbrk base (__malloc_sbrk_base), aligns the new space to 16 bytes with a second sbrk to the next page, makes it the top, and
- * fences the old top with two 5-byte-size headers before freeing it with _free_r. Updates sbrked_mem D_00455118
- * and the peaks D_00455108 and D_00455110. Gives up silently when sbrk fails or returns memory below the old top.
+ * fences the old top with two 5-byte-size headers before freeing it with _free_r. Updates sbrked_mem __malloc_current_mallinfo
+ * and the peaks __malloc_max_sbrked_mem and __malloc_max_total_mem. Gives up silently when sbrk fails or returns memory below the old top.
  *
  * @param ptr  the reentrancy struct
  * @param nb   the chunk size needed
@@ -4663,14 +4663,14 @@ void malloc_extend_top_(int ptr, unsigned nb) {
     mchunkptr old_top = top;
     unsigned old_top_size = chunksize(old_top);
     char *old_end = (char *)chunk_at_offset(old_top, old_top_size);
-    unsigned sbrk_size = nb + D_004550F8 + 16;
+    unsigned sbrk_size = nb + __malloc_top_pad + 16;
     unsigned long pagesz = 0x1000;
     if (__malloc_sbrk_base != (char *)-1)
         sbrk_size = (sbrk_size + (pagesz - 1)) & ~(pagesz - 1);
     brk = _sbrk_r_sbrk(ptr, sbrk_size);
     if (brk == (char *)-1 || (brk < old_end && old_top != (mchunkptr)__malloc_av_))
         return;
-    D_00455118 += sbrk_size;
+    __malloc_current_mallinfo += sbrk_size;
     if (brk == old_end) {
         top_size = sbrk_size + old_top_size;
         set_head(top, top_size | 1);
@@ -4678,7 +4678,7 @@ void malloc_extend_top_(int ptr, unsigned nb) {
         if (__malloc_sbrk_base == (char *)-1)
             __malloc_sbrk_base = brk;
         else
-            D_00455118 += brk - old_end;
+            __malloc_current_mallinfo += brk - old_end;
         front_misalign = (unsigned long)(brk + 8) & 15;
         if (front_misalign > 0) {
             correction = 16 - front_misalign;
@@ -4689,7 +4689,7 @@ void malloc_extend_top_(int ptr, unsigned nb) {
         new_brk = _sbrk_r_sbrk(ptr, correction);
         if (new_brk == (char *)-1)
             return;
-        D_00455118 += correction;
+        __malloc_current_mallinfo += correction;
         top = (mchunkptr)brk;
         top_size = new_brk - brk + correction;
         set_head(top, top_size | 1);
@@ -4708,10 +4708,10 @@ void malloc_extend_top_(int ptr, unsigned nb) {
                 _free_r_free(ptr, (char *)old_top + 8);
         }
     }
-    if ((unsigned long)D_00455118 > D_00455108)
-        D_00455108 = D_00455118;
-    if ((unsigned long)D_00455118 > D_00455110)
-        D_00455110 = D_00455118;
+    if ((unsigned long)__malloc_current_mallinfo > __malloc_max_sbrked_mem)
+        __malloc_max_sbrked_mem = __malloc_current_mallinfo;
+    if ((unsigned long)__malloc_current_mallinfo > __malloc_max_total_mem)
+        __malloc_max_total_mem = __malloc_current_mallinfo;
 }
 #endif
 
@@ -5067,7 +5067,7 @@ void _free_r_(int ptr, void *mem) __asm__("_free_r");
  * Returns a block to the C heap (no locking).
  *
  * Doug Lea's allocator 2.6.4 as built into newlib: a null block is ignored. A chunk next to the top merges into it, and
- * when the top then reaches trim_threshold (D_004550F0) the heap is trimmed by _malloc_trim_r with top_pad. Otherwise it
+ * when the top then reaches trim_threshold (__malloc_trim_threshold) the heap is trimmed by _malloc_trim_r with top_pad. Otherwise it
  * coalesces with free neighbours and links the result into its bin.
  *
  * @param ptr  the reentrancy struct
@@ -5102,8 +5102,8 @@ void _free_r_(int ptr, void *mem) {
         }
         set_head(p, sz | 1);
         top = p;
-        if ((unsigned long)sz >= D_004550F0)
-            _malloc_trim_r_trim(ptr, D_004550F8);
+        if ((unsigned long)sz >= __malloc_trim_threshold)
+            _malloc_trim_r_trim(ptr, __malloc_top_pad);
         __malloc_unlock_unlock(ptr);
         return;
     }
@@ -5140,7 +5140,7 @@ INCLUDE_ASM("seg/seg_316FB8", _malloc_trim_r);
 /* newlib stdlib/mallocr.c malloc_trim (_malloc_trim_r): "A version of malloc/free/realloc written by Doug Lea and
  * released to the public domain." Uses the unit's mallocr macros (top, chunksize, set_head) and declarations from
  * malloc_extend_top / _free_r, and its libgcc 64-bit helpers from _strtoul_r. */
-/* newlib's struct mallinfo; sbrked_mem is current_mallinfo.arena (D_00455118, declared int earlier in the unit) */
+/* newlib's struct mallinfo; sbrked_mem is current_mallinfo.arena (__malloc_current_mallinfo, declared int earlier in the unit) */
 struct mallinfo_E638 {
   int arena;    /* total space allocated from system */
   int ordblks;  /* number of non-inuse chunks */
@@ -5153,14 +5153,14 @@ struct mallinfo_E638 {
   int fordblks; /* total non-inuse space */
   int keepcost; /* top-most, releasable (via malloc_trim) space */
 };
-extern struct mallinfo_E638 current_mallinfo_E638 __asm__("D_00455118");
+extern struct mallinfo_E638 current_mallinfo_E638 __asm__("__malloc_current_mallinfo");
 #define sbrked_mem_E638  (current_mallinfo_E638.arena)
 int _malloc_trim_r_(int reent_ptr, unsigned int pad) __asm__("_malloc_trim_r");
 /**
  * Gives unused memory at the top of the C heap back to the system and returns 1 when it released any.
  *
  * Keeps pad bytes plus the minimum chunk; whole 0x1000-byte pages beyond that are released with a negative
- * _sbrk_r call when the heap end is still where the allocator left it. Updates sbrked_mem (D_00455118). When the
+ * _sbrk_r call when the heap end is still where the allocator left it. Updates sbrked_mem (__malloc_current_mallinfo). When the
  * shrink fails it re-reads the break to resynchronise the top chunk.
  *
  * @param reent_ptr  the reentrancy struct
@@ -5336,8 +5336,8 @@ int tolower(int charCode) {
 //100%
 INCLUDE_ASM("seg/seg_316FB8", _setlocale_r);
 #ifdef SKIP_ASM
-extern char D_0049A7D0b[] __asm__("D_0049A7D0");
-extern char str_empty_b[], D_0049A7D0[], D_0049A7D8[], D_0049A7E0[], D_0049A7E8[];
+extern char D_0049A7D0b[] __asm__("str_C_b");
+extern char str_empty_b[], str_C_b[], str_C_JIS[], str_C_EUCJP[], str_C_SJIS[];
 extern char __mb_cur_max[], lc_ctype[], last_lc_ctype[];
 extern int strcmp_cmp(char *, char *) __asm__("strcmp");
 extern char *strcpy_(char *, char *) __asm__("strcpy");
@@ -5360,7 +5360,7 @@ char *_setlocale_r_(struct _reent *p, int category, char *locale) __asm__("_setl
 char *_setlocale_r_(struct _reent *reent, int category, char *locale) {
     if (locale) {
         if (category != LC_CTYPE) {
-            if (strcmp_cmp(locale, D_0049A7D0) && strcmp_cmp(locale, str_empty_b))
+            if (strcmp_cmp(locale, str_C_b) && strcmp_cmp(locale, str_empty_b))
                 return 0;
             if (category == LC_ALL) {
                 strcpy_(last_lc_ctype, lc_ctype);
@@ -5368,13 +5368,13 @@ char *_setlocale_r_(struct _reent *reent, int category, char *locale) {
                 *(int *)__mb_cur_max = 1;
             }
         } else {
-            if (strcmp_cmp(locale, D_0049A7D0) && strcmp_cmp(locale, str_empty_b) && strcmp_cmp(locale, D_0049A7D0) &&
-                strcmp_cmp(locale, D_0049A7D8) && strcmp_cmp(locale, D_0049A7E0) &&
-                strcmp_cmp(locale, D_0049A7E8))
+            if (strcmp_cmp(locale, str_C_b) && strcmp_cmp(locale, str_empty_b) && strcmp_cmp(locale, str_C_b) &&
+                strcmp_cmp(locale, str_C_JIS) && strcmp_cmp(locale, str_C_EUCJP) &&
+                strcmp_cmp(locale, str_C_SJIS))
                 return 0;
             strcpy_(last_lc_ctype, lc_ctype);
             strcpy_(lc_ctype, locale);
-            if (strcmp_cmp(locale, D_0049A7D8) == 0)
+            if (strcmp_cmp(locale, str_C_JIS) == 0)
                 *(int *)__mb_cur_max = 8;
             else if (strlen_(locale) >= 2)
                 *(int *)__mb_cur_max = 2;

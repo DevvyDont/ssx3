@@ -692,7 +692,7 @@ extern "C" void cUIStateStack_push(void* list, void* item);
 // PORT: cGameLoadScreen_loadTexture takes (self) but this caller passes (self, 0).
 extern "C" void cGameLoadScreen_loadTexture_2E20(void* self, int a1) __asm__("cGameLoadScreen_loadTexture");
 extern int gInLodge;
-extern int D_004A19DC;
+extern int cFECustom_careerStartFlag;
 extern char str_UIEngine_b[];
 extern char str_data_ui_gl[];
 extern char str_GLUIInput[];
@@ -741,7 +741,7 @@ struct cLoadItemB_2E20 {
     {
         cUIState_cUIState(this, ui);
         *(void**)(pad + 8) = cGameLoadStateConquer_vtbl;
-        D_004A19DC = 0;
+        cFECustom_careerStartFlag = 0;
     }
 };
 
@@ -764,7 +764,7 @@ struct cLoadItemC_2E20 {
  * "GLUIInput" input. Then pushes one 0x48-byte state built on cUIState_cUIState:
  * - "cGameLoadStateOutLodge" (vtable cGameLoadStateOutLodge_vtbl, clears gInLodge) when gInLodge is set, or on the career path
  *   (cGamePath kGAMEPATH_WORLDCIRCUIT) in kGAMEMODE_TIMECHALLENGE or kGAMEMODE_PNTSCHALLENGE;
- * - "cGameLoadStateConquer" (cGameLoadStateConquer_vtbl, clears D_004A19DC) on the career path in any other mode;
+ * - "cGameLoadStateConquer" (cGameLoadStateConquer_vtbl, clears cFECustom_careerStartFlag) on the career path in any other mode;
  * - otherwise "cGameLoadState" (cGameLoadState_vtbl) with this screen as its owner (+0x48), after
  *   cGameLoadScreen_loadTexture(this, 0).
  *

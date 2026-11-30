@@ -745,13 +745,13 @@ extern "C" int cBERewardInterface_isCheatCharOwned(void* iface, int a1, int a2, 
 extern "C" cBERewardDB* cBERewardInterface_getDB();
 extern "C" int cUITextureBank_getElementByHashname(void* self, int id);
 extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, int a1);
-extern char* D_00440F78[];
+extern char* cFEStateCheatCharSelect_facePicTable[];
 
 /**
  * Constructs the cheat-character select state for a user and a base character.
  *
  * Builds the UI state (cUIState_cUIState1), sets state id 10, the cFEStateCheatCharSelect_vtbl vtable and the user.
- * Entry 0 is the base character itself: id 0, its face picture (D_00440F78[@p slot], looked up in the engine's texture
+ * Entry 0 is the base character itself: id 0, its face picture (cFEStateCheatCharSelect_facePicTable[@p slot], looked up in the engine's texture
  * bank) and its name (cBECharacterInterface_getShortNameByCharacter on interface 2). Then every reward-database
  * character (cBERewardInterface_getDB) that cBERewardInterface_isCheatCharOwned reports as owned by the user for @p
  * slot is appended with its id, picture and name (30 entries at most). Clears mCheatCharID, the six picture widgets and
@@ -771,7 +771,7 @@ cFEStateCheatCharSelect::cFEStateCheatCharSelect(cUIEngine* engine, cUIState* ow
     mCheatCharID = 0;
     mCharIDs[0] = 0;
     cUIEngine* ui = mpEngine;
-    int faceHash = GetHashValue32(D_00440F78[slot]);
+    int faceHash = GetHashValue32(cFEStateCheatCharSelect_facePicTable[slot]);
     mpCharElem[0] = (cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank, faceHash);
     void* iface = cBE_getInterface_Fv(cBE_getBE(), 13);
     cBERewardDB* list = cBERewardInterface_getDB();
@@ -829,7 +829,7 @@ extern char str_arrowleft[];
 extern char str_arrowright[];
 extern char str_nametext[];
 extern char str_empty_d[];
-extern char* D_00440FA0[];
+extern char* cFEStateCheatCharSelect_picWidgetNameTable[];
 extern char gBigSize[];
 extern "C" void cUIMenu_setScrollableMenu(void* w, unsigned char n);
 
@@ -891,7 +891,7 @@ void cFEStateCheatCharSelect::onWidgetCreate(cUIThing* pWidget)
         return;
     }
     int i = 0;
-    char** tb = D_00440FA0;
+    char** tb = cFEStateCheatCharSelect_picWidgetNameTable;
     sCW_2460** sp = ((sCW_2460**)&mpCharWidget[0]);
     for (; i < 6; sp++, tb++, i++) {
         if (hashName == GetHashValue32(*tb)) {

@@ -17,9 +17,9 @@ INCLUDE_ASM("camera/cameraalgorithms", cChaseCameraController_createChaseAlgorit
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void* cMemMan_alloc(unsigned int size, const char* tag, int flags, int d);
-extern char str_SUPERPIPE_Chase_Camera_Algorithm[], D_0045B278[], D_0045B298[], D_0045B2B0[], D_0045B2D8[], str_DEFAULT_4_Chase_Camera_Algorithm[];
-extern char str_Idle_Chase_Camera_Algorithm[], D_0045B348[], D_0045B370[], D_0045B390[], str_Lazy_Chase_Camera_Algorithm[];
-extern char D_0045B3D0[], D_0045B3F8[], D_0045B420[], D_0045B448[], D_0045B470[], D_0045B498[], D_0045B4C0[], str_Direction_NE_Chase_Camera_Algorithm[];
+extern char str_SUPERPIPE_Chase_Camera_Algorithm[], str_Bounded_Camera_Algorithm[], str_Spline_Camera_Algorithm[], D_0045B2B0[], D_0045B2D8[], str_DEFAULT_4_Chase_Camera_Algorithm[];
+extern char str_Idle_Chase_Camera_Algorithm[], str_Mid_Right_Chase_Camera_Algorithm[], str_Mid_Left_Chase_Camera_Algorithm[], str_Manual_Chase_Camera_Algorithm[], str_Lazy_Chase_Camera_Algorithm[];
+extern char str_Direction_N_Chase_Camera_Algorithm[], D_0045B3F8[], D_0045B420[], D_0045B448[], D_0045B470[], D_0045B498[], D_0045B4C0[], str_Direction_NE_Chase_Camera_Algorithm[];
 extern char D_0045B510[], D_0045B538[], D_0045B558[], D_0045B578[], str_POST_RACE_1_Chase_Camera_Algorithm[];
 
 
@@ -83,14 +83,14 @@ void cChaseCameraController::createChaseAlgorithmBlend(int kind, cCTAction* acti
                 break;
             }
         }
-        algo = cBoundedAlgorithm_cBoundedAlgorithm(cMemMan_alloc(144, D_0045B278, 0x20000000, 0));
+        algo = cBoundedAlgorithm_cBoundedAlgorithm(cMemMan_alloc(144, str_Bounded_Camera_Algorithm, 0x20000000, 0));
         static_cast<cBoundedAlgorithm*>(algo)->BoundAction = static_cast<cCTActionBoundedCam*>(action);
         break;
     }
     case CAMERA_ALGORITHM_TRIGGER_SPLINE: {
         cCTActionSpline* splineAction = static_cast<cCTActionSpline*>(action);
         cCTSpline* target = splineAction->Spline;
-        void* mem = cMemMan_alloc(976, D_0045B298, 0x20000000, 0);
+        void* mem = cMemMan_alloc(976, str_Spline_Camera_Algorithm, 0x20000000, 0);
         t4Vector point1;
         cCTSpline_worldPoint(&point1, target, 0);
         t4Vector point2;
@@ -108,19 +108,19 @@ void cChaseCameraController::createChaseAlgorithmBlend(int kind, cCTAction* acti
         algo = cIdleChaseAlgorithm_cIdleChaseAlgorithm(cMemMan_alloc(912, str_Idle_Chase_Camera_Algorithm, 0x20000000, 0));
         break;
     case CAMERA_ALGORITHM_CHASE_MID_RIGHT:
-        algo = cMidRightChaseAlgorithm_cMidRightChaseAlgorithm(cMemMan_alloc(912, D_0045B348, 0x20000000, 0));
+        algo = cMidRightChaseAlgorithm_cMidRightChaseAlgorithm(cMemMan_alloc(912, str_Mid_Right_Chase_Camera_Algorithm, 0x20000000, 0));
         break;
     case CAMERA_ALGORITHM_CHASE_MID_LEFT:
-        algo = cMidLeftChaseAlgorithm_cMidLeftChaseAlgorithm(cMemMan_alloc(912, D_0045B370, 0x20000000, 0));
+        algo = cMidLeftChaseAlgorithm_cMidLeftChaseAlgorithm(cMemMan_alloc(912, str_Mid_Left_Chase_Camera_Algorithm, 0x20000000, 0));
         break;
     case CAMERA_ALGORITHM_CHASE_MANUAL:
-        algo = cManualChaseAlgorithm_cManualChaseAlgorithm(cMemMan_alloc(912, D_0045B390, 0x20000000, 0));
+        algo = cManualChaseAlgorithm_cManualChaseAlgorithm(cMemMan_alloc(912, str_Manual_Chase_Camera_Algorithm, 0x20000000, 0));
         break;
     case CAMERA_ALGORITHM_CHASE_LAZY:
         algo = cLazyChaseAlgorithm_cLazyChaseAlgorithm(cMemMan_alloc(912, str_Lazy_Chase_Camera_Algorithm, 0x20000000, 0));
         break;
     case CAMERA_ALGORITHM_CHASE_DIRECTION_N:
-        algo = cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(cMemMan_alloc(928, D_0045B3D0, 0x20000000, 0), 0);
+        algo = cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(cMemMan_alloc(928, str_Direction_N_Chase_Camera_Algorithm, 0x20000000, 0), 0);
         break;
     case CAMERA_ALGORITHM_CHASE_DIRECTION_NW:
         algo = cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(cMemMan_alloc(928, D_0045B3F8, 0x20000000, 0), 1);

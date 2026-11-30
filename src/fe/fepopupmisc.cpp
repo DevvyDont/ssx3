@@ -4565,8 +4565,8 @@ extern "C" void func_001E1450(void) {
 INCLUDE_ASM("fe/fepopupmisc", updateTimedMessages);
 #ifdef SKIP_ASM
 extern int cOVState_MESSAGECENTER_openFlag;
-extern int D_004A20C8;
-extern int D_004A20BC;
+extern int messageCenter_groupsInitFlag;
+extern int messageCenter_timedMessageTick;
 extern "C" void initMessageGroups(void);
 extern "C" void runTimedMessageHooks(int type);
 
@@ -4574,20 +4574,20 @@ extern "C" void runTimedMessageHooks(int type);
  * Runs the message system's periodic check (called every frame by cGame_update).
  *
  * Skipped while the message center is open (cOVState_MESSAGECENTER_openFlag set). The first call fills in the message-group table
- * (initMessageGroups, guarded by D_004A20C8). Whenever the app manager's counter at +0x1C has moved more than 600 past
- * D_004A20BC, calls runTimedMessageHooks(1) and stores the counter in D_004A20BC.
+ * (initMessageGroups, guarded by messageCenter_groupsInitFlag). Whenever the app manager's counter at +0x1C has moved more than 600 past
+ * messageCenter_timedMessageTick, calls runTimedMessageHooks(1) and stores the counter in messageCenter_timedMessageTick.
  */
 extern "C" void updateTimedMessages(void)
 {
     if (cOVState_MESSAGECENTER_openFlag == 0) {
-        if (D_004A20C8 == 0) {
-            D_004A20C8 = 1;
+        if (messageCenter_groupsInitFlag == 0) {
+            messageCenter_groupsInitFlag = 1;
             initMessageGroups();
         }
         int appTicks = cAppMan_TheAppMan->Tick;
-        if (appTicks - D_004A20BC > 600) {
+        if (appTicks - messageCenter_timedMessageTick > 600) {
             runTimedMessageHooks(1);
-            D_004A20BC = appTicks;
+            messageCenter_timedMessageTick = appTicks;
         }
     }
 }

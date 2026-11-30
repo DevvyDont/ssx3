@@ -1067,8 +1067,8 @@ extern char str_kT_FEUnlockMonsterTrick[];
 extern char str_hlpct_d[];
 extern char str_pct_spct_d[];
 extern char str_hlsecpct_d[];
-extern char* D_00441BA0[];
-extern unsigned int D_00441B40[];
+extern char* cFEStateCareerStats_highlightTextIdTable[];
+extern unsigned int cFEStateCareerStats_highlightTrickTypeTable[];
 
 // PORT: 64-bit bitfield container (long is 8 bytes here).
 struct sTrickId5DA0 {
@@ -1119,7 +1119,7 @@ void cFEStateCareerStats::setupHighlightsList()
         int done = 0;
         cUIText* textObj = (cUIText*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(name));
         if (textObj != 0) {
-            sprintf(trickBuf.str, str_pct_spct_d, D_00441BA0[level], sub + 1);
+            sprintf(trickBuf.str, str_pct_spct_d, cFEStateCareerStats_highlightTextIdTable[level], sub + 1);
             cUIText_setUnicodeStringByID(textObj, GetHashValue32(trickBuf.str));
             sprintf(onName, str_checkmarkpct_d, i + 1);
             sprintf(offName, str_checkboxpct_d, i + 1);
@@ -1136,7 +1136,7 @@ void cFEStateCareerStats::setupHighlightsList()
         textObj = (cUIText*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(name));
         if (textObj != 0) {
             MEM_fill(&trickBuf, 0, 8);
-            trickBuf.id.type = D_00441B40[idx];
+            trickBuf.id.type = cFEStateCareerStats_highlightTrickTypeTable[idx];
             gGenTrickName(trick, (sTrickId*)&trickBuf.id, 100);
             sprintf(text, str_pct_s_Monster_Trick, trick);
             cUIText_setAsciiString(textObj, text);
@@ -1145,7 +1145,7 @@ void cFEStateCareerStats::setupHighlightsList()
         textObj = (cUIText*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(name));
         if (textObj != 0) {
             if (done) {
-                gGenMonsterTrickReqName(trickBuf.str, D_00441B40[idx], 100);
+                gGenMonsterTrickReqName(trickBuf.str, cFEStateCareerStats_highlightTrickTypeTable[idx], 100);
                 cUIText_setAsciiString(textObj, trickBuf.str);
             } else {
                 cUIText_setUnicodeStringByID(textObj, GetHashValue32(str_kT_FEUnlockMonsterTrick));
@@ -1182,14 +1182,14 @@ extern char str_pct_d_pct_d_d[];
 extern char str_pct_s_Race[];
 extern char str_timepct_d_b[];
 extern int cFEStateCareerStats_raceLocationTable[];
-extern int D_004780F0[];
+extern int cFEStateCareerStats_racePeakTable[];
 
 
 /**
  * Fills the career-stats race platinum medal list: five rows from the scroll position (+0x50).
  *
  * Shows "race_arrowup" while the scroll is above 0 and "race_arrowdown" while rows remain below; "race_medals" reads
- * "%d / %d" (owned +0x5C of the total +0x58). Each row gets its peak number (D_004780F0 + 1), the location name
+ * "%d / %d" (owned +0x5C of the total +0x58). Each row gets its peak number (cFEStateCareerStats_racePeakTable + 1), the location name
  * (cBENewRaceInterface_getLocationName of cFEStateCareerStats_raceLocationTable; "%s Race" with the mode-4 time for every third event, else the
  * mode-0 time), the best time formatted by formatMinutesSeconds (cBENewRaceInterface_getPlatinumGoal) and the "race_medal%d" icon when bit idx of
  * +0x60 is set; rows past the total are hidden.
@@ -1223,7 +1223,7 @@ void cFEStateCareerStats::setupRacePlatinumMedalsList()
             char medal[80];
             sprintf(peak, str_race_peakNumpct_d, i);
             textWidget = (cUIText*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(peak));
-            sprintf(num, str_pct_d_j, D_004780F0[idx] + 1);
+            sprintf(num, str_pct_d_j, cFEStateCareerStats_racePeakTable[idx] + 1);
             cUIText_setAsciiString(textWidget, num);
             sprintf(track, str_race_trackpct_d, i);
             textWidget = (cUIText*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(track));

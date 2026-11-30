@@ -1000,9 +1000,9 @@ extern char str_data_audio_music2_big[];
 extern char str_data_audio_audio_big[];
 extern char str_data_audio_speech_big[];
 extern char str_data_scripts_scdat_big[];
-extern char* D_004A29C8;
-extern char* D_004A29CC;
-extern char* D_00442100[];
+extern char* cSSXApp_modelBigFileName;
+extern char* cSSXApp_rewardsBigFileName;
+extern char* cSSXApp_textureBigFileTable[];
 extern char str_ScriptEngine[];
 extern char str_data_config_input_map[];
 extern char str_data_config_input2_map[];
@@ -1053,11 +1053,11 @@ void cSSXApp::initload()
     }
     dnas_addOverlayArchive();
     FILESYS_addbigsync(str_data_scripts_scdat_big, 0, 100, &mScriptDataBigFile);
-    FILESYS_addbigsync(D_004A29C8, 0, 100, &mModelBigFile);
+    FILESYS_addbigsync(cSSXApp_modelBigFileName, 0, 100, &mModelBigFile);
     for (int i = 0; i < 11; i++) {
-        FILESYS_addbigsync(D_00442100[i], 0, 100, &mTextureBigFile[i]);
+        FILESYS_addbigsync(cSSXApp_textureBigFileTable[i], 0, 100, &mTextureBigFile[i]);
     }
-    FILESYS_addbigsync(D_004A29CC, 0, 100, &mRewardsBigFile);
+    FILESYS_addbigsync(cSSXApp_rewardsBigFileName, 0, 100, &mRewardsBigFile);
     cSSXScriptEngine* sm = (cSSXScriptEngine*)cSSXScriptEngine_cSSXScriptEngine(cMemMan_alloc(2640, str_ScriptEngine, 0, 0));
     ScriptEngine = sm;
     cSSXScriptEngine_InitOnce(sm);

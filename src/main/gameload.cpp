@@ -58,7 +58,7 @@ extern "C" void cGame_load(cGame* self);
 //100%
 INCLUDE_ASM("main/gameload", cGame_load);
 #ifdef SKIP_ASM
-// FAKEMATCH: an unused 11-byte copy `name` of D_0047B6A8 (the call passes D_0047B6A8.c directly); plain form 99.21%.
+// FAKEMATCH: an unused 11-byte copy `name` of str_data_ui_ov (the call passes str_data_ui_ov.c directly); plain form 99.21%.
 // Byte-identical and behaves like the plain form; landed marked under the 2026-11-14
 // ruling (portable, behaviour-preserving steering only); replace it when an honest spelling matches.
 extern "C" void* cBE_getBE();
@@ -195,7 +195,7 @@ struct sVEntryVoidGL {
 };
 
 struct sName11GL { char c[11]; };
-extern sName11GL D_0047B6A8;
+extern sName11GL str_data_ui_ov;
 
 inline void* operator new(unsigned int, void* p) { return p; }
 
@@ -384,8 +384,8 @@ extern "C" void cGame_load(cGame* self)
     sUIGL* ui = (sUIGL*)cUIEngine_cUIEngine(operator new(0x70, str_UIEngine_b, 0, 0));
     self->UI = (cUIEngine*)ui;
     ui->p10 = (void*)SSXApp->FELocale;
-    sName11GL name = D_0047B6A8;
-    cUIEngine_loadFile((sUIGL*)self->UI, D_0047B6A8.c);
+    sName11GL name = str_data_ui_ov;
+    cUIEngine_loadFile((sUIGL*)self->UI, str_data_ui_ov.c);
     sUIDataGL* data = (sUIDataGL*)operator new(0x1C, str_OVUIInput, 0, 0);
     data->flag = 0;
     data->vtbl = cFEInput_vtbl;

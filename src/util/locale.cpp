@@ -21,7 +21,7 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 extern "C" void cLocaleFile_loadFile(void* file, const char* name, signed char lang);
 extern char str_LocaleFile[];
 extern const char* gLocaleFilenames[];
-extern signed char D_00441188[];
+extern signed char cFELocale_fileLanguageTable[];
 
 struct cFELocale_sFile {
     signed char lang;
@@ -55,7 +55,7 @@ void cFELocale::addFile(int lang)
             file->lang = -1;
             file->f4 = 0;
             file->fC = 0;
-            cLocaleFile_loadFile(file, gLocaleFilenames[i], D_00441188[i]);
+            cLocaleFile_loadFile(file, gLocaleFilenames[i], cFELocale_fileLanguageTable[i]);
         }
     }
 }

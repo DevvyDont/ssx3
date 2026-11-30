@@ -76,7 +76,7 @@ struct cSSXApp : cAppMan {
     int mSpeechBigFile;                  // 0x0E0 [O]; [U] "data/audio/speech.big" (when present)
     int mScriptDataBigFile;              // 0x0E4 [O]; [U] "data/scripts/scdat.big"
     int mModelBigFile;                   // 0x0E8 [O]; [U] "data/char/mdlps2.big"
-    int mTextureBigFile[11];             // 0x0EC [U] the D_00442100 list: "data/char/mobytxp.big" .. "viggotxp.big" (ten
+    int mTextureBigFile[11];             // 0x0EC [U] the cSSXApp_textureBigFileTable list: "data/char/mobytxp.big" .. "viggotxp.big" (ten
                                          //       riders), then "othertxp.big" = [O] On Tour's mTextureBigFileOthers
     int mRewardsBigFile;                 // 0x118 [O]; [U] "data/char/rwrdps2.big"
     cFEAsyncManager* mFEAsyncManager;    // 0x11C [P] GetFEAsyncManager; [R] init: new ("FEAsyncManager")

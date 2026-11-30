@@ -1453,8 +1453,8 @@ extern "C" int tex_reorder8BitBlock(void* self, unsigned char* src, unsigned cha
 INCLUDE_ASM("render/lightman", tex_rearrange4BitTile);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern int D_0044C060[];
-extern int D_0044BFE0[];
+extern int tex_4BitSlotTable[];
+extern int tex_4BitBlockOrderTable[];
 extern "C" int tex_reorder4BitBlock(void* self, unsigned char* src, unsigned char* dst);
 extern "C" void* memset(void* dst, int c, int n);
 
@@ -1468,7 +1468,7 @@ struct sRow32_F9C0 {
 
 /**
  * Rearranges a 4-bit texture block by block: each 32x16 block is reordered with tex_reorder4BitBlock and placed where the
- * tables D_0044BFE0 and D_0044C060 say.
+ * tables tex_4BitBlockOrderTable and tex_4BitSlotTable say.
  *
  * Reads @p w / 32 by @p height / 16 blocks from @p src (row pitch 0x40 bytes) and writes 8 rows of 32 bytes per block to @p
  * dst (row pitch 0x100). The pitches are fixed, so it only fits 128-texel-wide images. Caller: tex_rearrange4BitTexture (128x128
@@ -1492,7 +1492,7 @@ extern "C" int tex_rearrange4BitTile(void* self, int w, int height, unsigned cha
     int k;
     for (i = 0; i < 4; i++) {
         for (j = 0; j < 8; j++) {
-            int slot = D_0044C060[n++];
+            int slot = tex_4BitSlotTable[n++];
             xmap[slot] = j;
             ymap[slot] = i;
         }
@@ -1505,7 +1505,7 @@ extern "C" int tex_rearrange4BitTile(void* self, int w, int height, unsigned cha
     memset(out, 0, 0x100);
     for (i = 0; i < bh; i++) {
         for (j = 0; j < bw; j++) {
-            int id = D_0044BFE0[i * bw + j];
+            int id = tex_4BitBlockOrderTable[i * bw + j];
             sRow16_F9C0* srcRow = (sRow16_F9C0*)(src + (i * 16) * spitch + j * 16);
             sRow16_F9C0* blockRow = (sRow16_F9C0*)block;
             for (k = 0; k < 16; k++) {
@@ -1538,13 +1538,13 @@ struct sRow32_FC48 {
     unsigned char b[32];
 };
 
-extern int D_0044C160[];
-extern int D_0044C0E0[];
+extern int tex_8BitSlotTable[];
+extern int tex_8BitBlockOrderTable[];
 extern "C" void* memset(void* dst, int c, int n);
 
 /**
  * Rearranges an 8-bit texture block by block: each 16x16 block is reordered with tex_reorder8BitBlock and placed where the
- * tables D_0044C0E0 and D_0044C160 say.
+ * tables tex_8BitBlockOrderTable and tex_8BitSlotTable say.
  *
  * Reads @p w / 16 by @p height / 16 blocks from @p src (row pitch 0x80 bytes) and writes 8 rows of 32 bytes per block to @p
  * dst (row pitch 0x100). Caller: tex_rearrange8BitTexture (128x64 tiles).
@@ -1567,7 +1567,7 @@ extern "C" int tex_rearrange8BitTile(void* self, int w, int height, unsigned cha
     int k;
     for (i = 0; i < 4; i++) {
         for (j = 0; j < 8; j++) {
-            int slot = D_0044C160[n++];
+            int slot = tex_8BitSlotTable[n++];
             xmap[slot] = j;
             ymap[slot] = i;
         }
@@ -1580,7 +1580,7 @@ extern "C" int tex_rearrange8BitTile(void* self, int w, int height, unsigned cha
     memset(out, 0, 0x100);
     for (i = 0; i < bh; i++) {
         for (j = 0; j < bw; j++) {
-            int id = D_0044C0E0[i * bw + j];
+            int id = tex_8BitBlockOrderTable[i * bw + j];
             sRow16_FC48* srcRow = (sRow16_FC48*)(src + (i * 16) * spitch + j * 16);
             sRow16_FC48* blockRow = (sRow16_FC48*)block;
             for (k = 0; k < 16; k++) {

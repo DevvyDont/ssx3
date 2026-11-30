@@ -1059,7 +1059,7 @@ extern struct sSifQueue NetLib_queue;
 struct sSifSeg { int len; void *ptr; };
 /* Sony SDK sif.h: one EE-to-IOP DMA transfer for sceSifSetDma (addresses are words). */
 typedef struct { unsigned int data; unsigned int addr; unsigned int size; unsigned int mode; } sceSifDmaData;
-extern struct { unsigned char b; char pad[11]; int w; } D_00451300;
+extern struct { unsigned char b; char pad[11]; int w; } NetLib_noWaitCmdPacket;
 extern volatile int NetLib_queueSemaWaitCode;
 extern volatile int D_004A5B08;
 extern int WaitSema(int);
@@ -1193,7 +1193,7 @@ int NetLib_queueRequest(struct sSifEnt *cl, int flags, int fno, int callArg, cha
         }
         queue->dmaIds[queue->head] = dma[0].size != 0 ? sceSifSetDma(&dma[0], 2) : sceSifSetDma(&dma[1], 1);
     }
-    if (nowait) sceSifSendCmd(1, &D_00451300, D_00451300.b, 0, 0, 0);
+    if (nowait) sceSifSendCmd(1, &NetLib_noWaitCmdPacket, NetLib_noWaitCmdPacket.b, 0, 0, 0);
     key = queue->nextKey;
     if (size > 0) queue->writeOff = off + (asize & ~0x3F);
     queue->nextKey = (queue->nextKey + 1) % queue->keyLimit;
@@ -1540,7 +1540,7 @@ INCLUDE_ASM("seg/seg_2F41F8", NetLib_startQueue);
 extern struct sSifQueue NetLib_queue;
 
 extern int NetLib_queueStartedFlag;
-extern char D_00523F00[];   /* the queue thread's stack (0x2000 bytes) */
+extern char NetLib_queueThreadStack[];   /* the queue thread's stack (0x2000 bytes) */
 extern int _gp;   /* the linker-script $gp value (0x4A30F0, D_004A30F0); gas never addresses _gp off $gp */
 
 /* What NetLib_startQueue DMAs to the IOP buffer's first 0x40 bytes: per region, its IOP start / end and EE address. */
@@ -1589,7 +1589,7 @@ extern int NetLib_onCountInterrupt(int, void *);
  * completion ring. Allocates the IOP-side copy (sceSifAllocIopHeap, -2 on failure), DMAs a 0x40-byte header describing the
  * areas and then the request ring (sceSifSetDma, -3 / -4 on failure), initialises SIF commands (sceSifInitCmd) and
  * sends command 1 with the IOP address. Creates the queue semaphore and the queue thread (NetLib_queueThread, priority 10,
- * 0x2000-byte stack D_00523F00; -5 on failure), installs the Count handler NetLib_onCountInterrupt on interrupt 2 and enables it,
+ * 0x2000-byte stack NetLib_queueThreadStack; -5 on failure), installs the Count handler NetLib_onCountInterrupt on interrupt 2 and enables it,
  * starts the thread and sets the started flag NetLib_queueStartedFlag.
  *
  * @return 0, or -1 .. -5 on failure
@@ -1688,7 +1688,7 @@ int NetLib_startQueue(void) {
     queue->pollAlarmId = -1;
     tp.func = NetLib_queueThread;
     tp.initPriority = 10;
-    tp.stack = D_00523F00;
+    tp.stack = NetLib_queueThreadStack;
     tp.stackSize = 0x2000;
     tp.gpReg = &_gp;
     tp.option = 0;
@@ -2711,12 +2711,12 @@ short *kbReader_getAltKeyMapEntry(unsigned int keyCode) {
 INCLUDE_ASM("seg/seg_2F41F8", kbReader_getVirtualKey);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern short D_00451420[], kbReader_defaultKeyTable[];
+extern short kbReader_numLockKeypadTable[], kbReader_defaultKeyTable[];
 extern short *kbReader_getAltKeyMapEntry(unsigned int);
 /**
  * Translates a USB key code to its virtual-key byte (byte 1 of its key-map entry).
  *
- * With Num Lock on (bit 0 of the LED word at @p flags) the keypad codes 89..99 use D_00451420; otherwise map mode 0
+ * With Num Lock on (bit 0 of the LED word at @p flags) the keypad codes 89..99 use kbReader_numLockKeypadTable; otherwise map mode 0
  * uses the default map kbReader_defaultKeyTable and any other mode the alternate one (kbReader_getAltKeyMapEntry).
  *
  * @param out  receives the virtual-key byte
@@ -2728,7 +2728,7 @@ void kbReader_getVirtualKey(char *out, struct sKbRead *flags, int mode, int keyC
     unsigned char *mapEntry;
     unsigned int keypadIndex;
     if ((flags->led & 1) && (keypadIndex = keyCode - 89, keypadIndex < 11)) {
-        mapEntry = (unsigned char *)&D_00451420[keypadIndex];
+        mapEntry = (unsigned char *)&kbReader_numLockKeypadTable[keypadIndex];
     } else if (mode == 0) {
         mapEntry = (unsigned char *)&kbReader_defaultKeyTable[keyCode];
     } else {
@@ -2901,7 +2901,7 @@ INCLUDE_ASM("seg/seg_2F41F8", voipRpc_call);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-/* SIF RPC client (voipRpc_bind binds it): voipRpc_boundFlag = bound, voipRpc_client the client data, D_00526080 the
+/* SIF RPC client (voipRpc_bind binds it): voipRpc_boundFlag = bound, voipRpc_client the client data, voipRpc_sendBuffer the
    send buffer. */
 extern unsigned char voipRpc_boundFlag;
 
@@ -2909,7 +2909,7 @@ extern int voipRpc_client[];
 
 struct sRpcSend { int a; int b; };
 
-extern struct sRpcSend D_00526080[];
+extern struct sRpcSend voipRpc_sendBuffer[];
 
 extern int f6F08(int *) __asm__("sceSifCheckStatRpc");
 extern int f6D18(int *, int, int, struct sRpcSend *, int, int, int, int, int) __asm__("sceSifCallRpc");
@@ -2918,7 +2918,7 @@ void voipRpc_call_impl(int a, int b, int c, int d, int e) __asm__("voipRpc_call"
  * Calls the voice-chat IOP module (VOIPF) through its SIF RPC client.
  *
  * Only when bound (voipRpc_boundFlag): waits for the previous call to finish (sceSifCheckStatRpc), puts two words in the send
- * buffer D_00526080 and calls RPC function @p rpcFunc (sceSifCallRpc on the client voipRpc_client, 0x80-byte send buffer),
+ * buffer voipRpc_sendBuffer and calls RPC function @p rpcFunc (sceSifCallRpc on the client voipRpc_client, 0x80-byte send buffer),
  * retrying until the call is accepted.
  *
  * @param rpcFunc  RPC function number
@@ -2928,13 +2928,13 @@ void voipRpc_call_impl(int a, int b, int c, int d, int e) __asm__("voipRpc_call"
  * @param recvSize  receive buffer size
  */
 void voipRpc_call_impl(int rpcFunc, int argWord0, int argWord1, int recvBuf, int recvSize) {
-    struct sRpcSend *sendBuf = D_00526080;
+    struct sRpcSend *sendBuf = voipRpc_sendBuffer;
     if (voipRpc_boundFlag) {
         while (f6F08(voipRpc_client) > 0) ;
         sendBuf->a = argWord0;
         sendBuf->b = argWord1;
         do {
-            if (f6D18(voipRpc_client, rpcFunc, 0, D_00526080, 0x80, recvBuf, recvSize, 0, 0) >= 0) break;
+            if (f6D18(voipRpc_client, rpcFunc, 0, voipRpc_sendBuffer, 0x80, recvBuf, recvSize, 0, 0) >= 0) break;
         } while (1);
     }
 }
@@ -2945,13 +2945,13 @@ INCLUDE_ASM("seg/seg_2F41F8", voipRpc_bind);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-/* SIF RPC client (voipRpc_bind binds it): voipRpc_boundFlag = bound, voipRpc_client the client data, D_00526080 the
+/* SIF RPC client (voipRpc_bind binds it): voipRpc_boundFlag = bound, voipRpc_client the client data, voipRpc_sendBuffer the
    send buffer. */
 extern unsigned char voipRpc_boundFlag;
 
 extern int voipRpc_client[];
 
-extern int D_005261C0[];
+extern int voipRpc_statusWord[];
 
 extern int voipRpc_recvBuffer[];
 
@@ -2962,7 +2962,7 @@ extern void func_003F6960b(int, int, int, int *, int) __asm__("voipRpc_call");
 /**
  * Binds the voice-chat SIF RPC client (server id 567, sceSifBindRpc) and registers the status word with the module.
  *
- * Marks the client bound first, keeps an uncached pointer to D_005261C0 in voipRpc_uncachedStatusWord and sends it with RPC function 0.
+ * Marks the client bound first, keeps an uncached pointer to voipRpc_statusWord in voipRpc_uncachedStatusWord and sends it with RPC function 0.
  * initOnline calls it when VOIPF.IRX loaded. Quirk: the bind result is not checked.
  */
 void voipRpc_bind(void) {
@@ -2971,7 +2971,7 @@ void voipRpc_bind(void) {
     sceSifBindRpc(voipRpc_client, 567, 0);
     // ORIGINAL-PTR: the IOP module gets the status word's EE address as an RPC argument word and writes it there, so
     // the EE reads it through the uncached segment (address & 0x0FFFFFFF | 0x20000000, a hardware address segment)
-    statusWord = (int *)(((int)D_005261C0 & 0xFFFFFFF) | 0x20000000);
+    statusWord = (int *)(((int)voipRpc_statusWord & 0xFFFFFFF) | 0x20000000);
     voipRpc_uncachedStatusWord = statusWord;
     func_003F6960b(0, (int)statusWord, 0, voipRpc_recvBuffer, 0x80);
 }
@@ -2981,7 +2981,7 @@ void voipRpc_bind(void) {
 INCLUDE_ASM("seg/seg_2F41F8", voipRpc_unbind);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-/* SIF RPC client (voipRpc_bind binds it): voipRpc_boundFlag = bound, voipRpc_client the client data, D_00526080 the
+/* SIF RPC client (voipRpc_bind binds it): voipRpc_boundFlag = bound, voipRpc_client the client data, voipRpc_sendBuffer the
    send buffer. */
 extern unsigned char voipRpc_boundFlag;
 
@@ -3111,7 +3111,7 @@ INCLUDE_ASM("seg/seg_2F41F8", voipRpc_getStatusWord);
 extern int *voipRpc_uncachedStatusWord;
 
 /**
- * Returns the voice module's status word, which the IOP writes into D_005261C0 (read through the uncached pointer
+ * Returns the voice module's status word, which the IOP writes into voipRpc_statusWord (read through the uncached pointer
  * voipRpc_uncachedStatusWord).
  *
  * @return the status word
@@ -5111,7 +5111,7 @@ int mcReq_startReleaseCleanup(int unitCode, int *out) {
 INCLUDE_ASM("seg/seg_2F41F8", mcReq_acceptAnyResult);
 #ifdef SKIP_ASM
 /**
- * Result check of memory-card request state 0 (entry 0 of the per-state table D_004514A0): accepts any result.
+ * Result check of memory-card request state 0 (entry 0 of the per-state table mcReq_stateHandlerTable): accepts any result.
  *
  * @param cardResult  result of the finished card call
  * @return @p cardResult
@@ -5393,7 +5393,7 @@ int mcReq_checkState23Result(int cardResult) {
 INCLUDE_ASM("seg/seg_2F41F8", mcReq_stepNoOperation);
 #ifdef SKIP_ASM
 /**
- * Step handler of memory-card request operation 0 (entry 0 of the per-operation table D_00451468): passes the result
+ * Step handler of memory-card request operation 0 (entry 0 of the per-operation table mcReq_opHandlerTable): passes the result
  * on.
  *
  * @param cardResult  the checked result
@@ -5727,8 +5727,8 @@ struct sMcCallbacks {
 
 extern int mcReq_isOpen(void);
 extern void *TibExtMemAlloc(int, int, int);
-extern int (*D_00451468[])(int, int *, int *);  /* per-op handler table */
-extern int (*D_004514A0[])(int, int, int);      /* per-state handler table */
+extern int (*mcReq_opHandlerTable[])(int, int *, int *);  /* per-op handler table */
+extern int (*mcReq_stateHandlerTable[])(int, int, int);      /* per-state handler table */
 
 /* The unit's later caller declares this (int, int, int). */
 int mcReq_open_impl(int *ports, struct sMcCallbacks *cb, int heap) __asm__("mcReq_open");
@@ -5738,7 +5738,7 @@ int mcReq_open_impl(int *ports, struct sMcCallbacks *cb, int heap) __asm__("mcRe
  * Checks the arguments (every one of the 17 callbacks must be set), allocates the 1068-byte driver block mcReq_driver and
  * the 116-byte request mcReq_current from @p heap, builds the usable-unit mask from @p ports (a -1-terminated list of unit
  * codes 0..7, or 9 for all eight; at most 8 entries), copies the callbacks to driver +0x4..+0x44 and installs the
- * per-operation and per-state tables D_00451468 / D_004514A0. Quirk: on the second allocation failure the driver block
+ * per-operation and per-state tables mcReq_opHandlerTable / mcReq_stateHandlerTable. Quirk: on the second allocation failure the driver block
  * stays allocated and set.
  *
  * @param ports  the unit-code list
@@ -5793,8 +5793,8 @@ int mcReq_open_impl(int *ports, struct sMcCallbacks *cb, int heap) {
     mcReq_driver->reserved = cb->reserved;
     mcReq_driver->sync = cb->sync;
     mcReq_driver->getFoundName = cb->getFoundName;
-    mcReq_driver->opHandlers = D_00451468;
-    mcReq_driver->stateHandlers = D_004514A0;
+    mcReq_driver->opHandlers = mcReq_opHandlerTable;
+    mcReq_driver->stateHandlers = mcReq_stateHandlerTable;
     mcReq_current->op = 0;
     mcReq_current->st = 0;
     return 0;
@@ -6653,7 +6653,7 @@ extern char *fA8F8_A7A0(char *, sMcSaveParam *, char *) __asm__("mcReq_buildSear
 
 /**
  * Step handler of the memory-card create operations (1: search the usable units, 4: one unit); the per-op handler
- * table D_00451468 holds it for ops 1 and 4.
+ * table mcReq_opHandlerTable holds it for ops 1 and 4.
  *
  * Unit check, then a search for the save (it must not exist: error 8), the free space (at least driver +0x420 bytes,
  * else 14), a second query against +0x424 and the directory ("PSCD10088" + name). Then creates the main file dir/dir
@@ -6914,7 +6914,7 @@ extern char *fAE50_A7A0(char *, sMcSaveParam *, char *) __asm__("mcReq_buildSear
 
 /**
  * Step handler of the memory-card delete operations (2: search the usable units, 5: one unit); the per-op handler
- * table D_00451468 holds it for ops 2 and 5.
+ * table mcReq_opHandlerTable holds it for ops 2 and 5.
  *
  * Unit check, then a search for the save; when found, copies its name (driver callback +0x44) and deletes icon.sys,
  * view.ico and the main file in its directory, then the directory, and releases the unit. Not finding a file (4) is

@@ -4725,15 +4725,15 @@ void cVectorTitleMenuItem::render(tRect* rect)
 //100%
 INCLUDE_ASM("util/menu", cVectorMenuItem_cVectorMenuItem);
 #ifdef SKIP_ASM
-extern char D_004A39D8[];
-extern char D_004A39E0[];
-extern char D_004A39E8[];
+extern char str_X[];
+extern char str_Y_b[];
+extern char str_Z[];
 
 /**
  * Constructs a debug menu item that edits the three components of a vector.
  *
  * Builds the cExpandMenuItem base with the title item as its first row, keeps the vector and makes three
- * cFloatMenuItem children (ids 0 to 2, labels D_004A39D8..D_004A39E8) bound to x, y and z with the given range. The
+ * cFloatMenuItem children (ids 0 to 2, labels str_X..str_Z) bound to x, y and z with the given range. The
  * title item is built from the caption and the vector, the three children are added at the end and Normalize is
  * cleared.
  *
@@ -4744,8 +4744,8 @@ extern char D_004A39E8[];
  * @param maxValue  largest value each component may take
  */
 cVectorMenuItem::cVectorMenuItem(int id, t3Vector* vector, const char* caption, float minValue, float maxValue)
-    : cExpandMenuItem(id, &TitleItem), Vector(vector), X(0, &vector->x, minValue, maxValue, D_004A39D8),
-      Y(1, &vector->y, minValue, maxValue, D_004A39E0), Z(2, &vector->z, minValue, maxValue, D_004A39E8),
+    : cExpandMenuItem(id, &TitleItem), Vector(vector), X(0, &vector->x, minValue, maxValue, str_X),
+      Y(1, &vector->y, minValue, maxValue, str_Y_b), Z(2, &vector->z, minValue, maxValue, str_Z),
       TitleItem(caption, vector)
 {
     addItem(&X, -1);

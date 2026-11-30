@@ -1227,10 +1227,10 @@ extern "C" void* MEM_alloc(void* a0, int a1, int a2);
 extern "C" void* resizeBlock(void* block, int size);
 extern "C" void SYNCTASK_add(int (*fn)(), int a, int b);
 extern void (*pathxSND_timerClientId)();
-extern void (*D_004A3780)();
-extern void (*D_004A3784)();
+extern void (*pathxSND_abortHook)();
+extern void (*pathxSND_printHook)();
 extern void* (*pathxSND_allocHook)(void*, int, int);
-extern void* (*D_004A3790)(void*, int);
+extern void* (*pathxSND_resizeHook)(void*, int);
 extern void* (*pathxSND_freeHook)(void*);
 
 /**
@@ -1240,7 +1240,7 @@ extern void* (*pathxSND_freeHook)(void*);
  * 0). Stores cb in pathxSND_syncCallback and client in pathxSND_timerClientId, registers client as a 100 Hz
  * sound-system client (SNDSYS_add100hzclient) and pathxSND_syncTask as a sync task (SYNCTASK_add(.., 5, 100)), and
  * installs the hooks
- * D_004A3780 = REAL_abortmessage, D_004A3784 = printf, pathxSND_allocHook = MEM_alloc, D_004A3790 = resizeBlock,
+ * pathxSND_abortHook = REAL_abortmessage, pathxSND_printHook = printf, pathxSND_allocHook = MEM_alloc, pathxSND_resizeHook = resizeBlock,
  * pathxSND_freeHook = pathxSND_free. Called by the Pathfinder library (func_003D25F0) when it opens its first player.
  *
  * @param cb  the callback the sync task pathxSND_syncTask calls
@@ -1259,10 +1259,10 @@ extern "C" void pathxSND_init(void (*cb)(), void (*client)())
     pathxSND_timerClientId = client;
     SNDSYS_add100hzclient(client);
     SYNCTASK_add(pathxSND_syncTask, 5, 100);
-    D_004A3780 = REAL_abortmessage;
-    D_004A3784 = printf;
+    pathxSND_abortHook = REAL_abortmessage;
+    pathxSND_printHook = printf;
     pathxSND_allocHook = MEM_alloc;
-    D_004A3790 = resizeBlock;
+    pathxSND_resizeHook = resizeBlock;
     pathxSND_freeHook = pathxSND_free;
 }
 #endif
@@ -3366,11 +3366,11 @@ extern const char str_mSpeechInstance[];
 
 struct sName17_07F8 { char s[17]; };
 struct sName18_07F8 { char s[18]; } __attribute__((aligned(2)));
-extern const sName17_07F8 D_00483318;
-extern const sName18_07F8 D_00483330;
-extern const sName17_07F8 D_00483348;
-extern const sName17_07F8 D_00483360;
-extern const sName18_07F8 D_00483378;
+extern const sName17_07F8 str_audio_speech_big;
+extern const sName18_07F8 str_audio_english_big;
+extern const sName17_07F8 str_audio_french_big;
+extern const sName17_07F8 str_audio_german_big;
+extern const sName18_07F8 str_audio_spanish_big;
 
 struct sBmonVEntry07F8 {
     short delta;
@@ -3450,11 +3450,11 @@ extern "C" char* cSpeechSys_cSpeechSys(cSpeechSys* self, int inchrg, int maxBank
     for (int i = 0; i < 2; i++)
         (self->mSpeechInstance)[i] = 0;
     self->ClearRequests();
-    *(sName17_07F8*)&self->mBigFileName[0] = D_00483318;
-    *(sName18_07F8*)&self->mBigFileName[1] = D_00483330;
-    *(sName17_07F8*)&self->mBigFileName[2] = D_00483348;
-    *(sName17_07F8*)&self->mBigFileName[3] = D_00483360;
-    *(sName18_07F8*)&self->mBigFileName[4] = D_00483378;
+    *(sName17_07F8*)&self->mBigFileName[0] = str_audio_speech_big;
+    *(sName18_07F8*)&self->mBigFileName[1] = str_audio_english_big;
+    *(sName17_07F8*)&self->mBigFileName[2] = str_audio_french_big;
+    *(sName17_07F8*)&self->mBigFileName[3] = str_audio_german_big;
+    *(sName18_07F8*)&self->mBigFileName[4] = str_audio_spanish_big;
     return ((char*)self);
 }
 #endif
@@ -5154,7 +5154,7 @@ extern const sSndVtbl7 cMusicSys_cBankManager_vtbl_v __asm__("cMusicSys_cBankMan
 // cBankManager as this unit sees it (as in sound/soundsys): only its sound player at 0x1D8 is used here.
 extern "C" void SNDSYS_leavecritical(void);
 extern "C" void SNDSYS_entercritical(void);
-extern void* D_004A37E8;
+extern void* cMusicSys_musicInfPath;
 extern char str_GLOBAL[];
 extern char str_TITLE[];
 extern char str_ARTIST[];
@@ -5213,7 +5213,7 @@ static inline int* Row_28C0(int (*g)[5], int i)
  * sets the vptr cMusicSys_vtbl and gMusicSys = self, allocates the 25600-byte "MPF data file" buffer (mMPFFile), clears
  * mCategory / mCategoryCount and empties every title, artist and album.
  *
- * Parses music.inf (D_004A37E8): GLOBAL's BASEPATH goes to mBasePath; every other section (up to 64) becomes a song:
+ * Parses music.inf (cMusicSys_musicInfPath): GLOBAL's BASEPATH goes to mBasePath; every other section (up to 64) becomes a song:
  * its bit is set in mActiveMap, its name copied to mSongName, and a cSongConfiguration (0xAC, "cSongConfiguration")
  * reads TITLE, ARTIST, ALBUM, ADDTOFE (counted in mNumFESongs), CATEGORY (< 5 sets mCategory), PATHDATA, MUSDATA,
  * LOOPDATA (appended to mBankData), BeatsPerMeasure ... BPM, SEDVALUE, LOWPASS, DUCKTOLOOPS, PREVIEW and SONGBIG.
@@ -5288,7 +5288,7 @@ extern "C" char* cMusicSys_cMusicSys(cMusicSys* self, int inchrg, int maxBanks, 
         ((char*)self->mDisplaySongAlbum)[textOffset] = str_empty_j[0];
     }
     sLoc28C0 musicInf;
-    FileParser_FileParser_p(musicInf.parser, D_004A37E8, 0x100);
+    FileParser_FileParser_p(musicInf.parser, cMusicSys_musicInfPath, 0x100);
     *(int*)(musicInf.parser + 8) = *(int*)(musicInf.parser + 4);
     if (FileParser_FindSection(musicInf.parser, str_GLOBAL) != 0) {
         while (FileParser_IsEOF(musicInf.parser) == 0) {

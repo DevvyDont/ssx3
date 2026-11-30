@@ -1653,8 +1653,8 @@ find_fde (void *pc)
 //100%
 INCLUDE_ASM("seg/seg_313F58", extract_cie_info);
 #ifdef SKIP_ASM
-extern char D_004998F0[];
-extern char D_004998F8[];
+extern char str_empty_w[];
+extern char str_eh[];
 extern int strcmp_a(const char *, const char *) __asm__("strcmp");
 extern int strlen(char *);
 unsigned char *extract_cie_info_a(fde *f, struct cie_info *cieInfo) __asm__("extract_cie_info");
@@ -1662,7 +1662,7 @@ unsigned char *extract_cie_info_a(fde *f, struct cie_info *cieInfo) __asm__("ext
  * Reads the CIE that an FDE refers to into a cie_info and returns the address of its first instruction.
  *
  * The first parameter is the FDE: the CIE is at the FDE's CIE-pointer field minus its value (get_cie), and its
- * augmentation string at CIE + 9. Only "" (D_004998F0), "eh" (D_004998F8) and strings starting with 'z' are accepted
+ * augmentation string at CIE + 9. Only "" (str_empty_w), "eh" (str_eh) and strings starting with 'z' are accepted
  * (strcmp is strcmp); others return 0. "eh" is followed by a 4-byte eh_ptr (+4, else 0); then come the code
  * alignment (ULEB128, +8), the data alignment (SLEB128, +0xC) and the return-address column (one byte, +0x10); a 'z'
  * augmentation then skips its ULEB128-sized data block.
@@ -1676,13 +1676,13 @@ unsigned char *extract_cie_info_a(fde *f, struct cie_info *cieInfo) {
     unsigned char *cursor;
     unsigned augDataLength;
     cieInfo->augmentation = get_cie(f)->augmentation;
-    if (strcmp_a(cieInfo->augmentation, D_004998F0) == 0 || strcmp_a(cieInfo->augmentation, D_004998F8) == 0
+    if (strcmp_a(cieInfo->augmentation, str_empty_w) == 0 || strcmp_a(cieInfo->augmentation, str_eh) == 0
         || *cieInfo->augmentation == 'z') {
         /* ORIGINAL-PTR: gcc-2.95.3 gcc/frame.c extract_cie_info steps over the augmentation string as
            c->augmentation + strlen (c->augmentation) + 1. */
         augmentationEnd = cieInfo->augmentation + strlen(cieInfo->augmentation);
         cursor = (unsigned char *)augmentationEnd + 1;
-        if (strcmp_a(cieInfo->augmentation, D_004998F8) == 0) {
+        if (strcmp_a(cieInfo->augmentation, str_eh) == 0) {
             cieInfo->eh_ptr = read_pointer(cursor);
             cursor += sizeof(void *);
         } else {

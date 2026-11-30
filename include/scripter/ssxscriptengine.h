@@ -3,7 +3,7 @@
 
 // cSSXScriptEngine: the NIS / in-game cut-scene script engine (one instance: ssxapp's
 // `cSSXScriptEngine_cSSXScriptEngine(cMemMan_alloc(0xA50, "ScriptEngine", 0, 0))`; the class static
-// cSSXScriptEngine::mpScriptEngine is D_004A34B0, set by the constructor and cleared by the destructor).
+// cSSXScriptEngine::mpScriptEngine is cSSXScriptEngine_mpScriptEngine, set by the constructor and cleared by the destructor).
 // Its methods live in scripter/datamanager (ctor, dtor, InitOnce, DeInitOnce) and scripter/ssxscriptengine
 // (0x00278358 Load ... 0x0027BF90 ClearNISPlayListState).
 //

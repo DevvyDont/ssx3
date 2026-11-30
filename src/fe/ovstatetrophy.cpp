@@ -148,7 +148,7 @@ INCLUDE_ASM("fe/ovstatetrophy", cHUDRadar_init);
 int GetHashValue32(char* str);
 extern "C" void cHUDRadar_calcLayout(cHUDRadar* self, tRect* a, tRect* r);
 extern "C" int cUITextureBank_getElementByHashname(void* bank, int name);
-extern cFont* D_004A2764;
+extern cFont* cHUDRadar_font;
 extern int cHUDRadar_texturesLoadedFlag;
 extern char str_fefont[];
 struct sTex_20EB50 {
@@ -157,15 +157,15 @@ struct sTex_20EB50 {
     int f8;
     int handle;
 };
-extern sTex_20EB50 D_004C8C58[];
+extern sTex_20EB50 cHUDRadar_textureTable[];
 
 /**
  * Lays out a course-progress tracker in a screen rectangle, loading the shared icons and font first when needed.
  *
  * On the first call after the last tracker was destroyed (cHUDRadar_texturesLoadedFlag clear) it looks up the 11 icon records of
- * D_004C8C58 (name hash, width, height, texture) in the UI texture bank (SSXApp->Game->UI + 0x58,
+ * cHUDRadar_textureTable (name hash, width, height, texture) in the UI texture bank (SSXApp->Game->UI + 0x58,
  * cUITextureBank_getElementByHashname) and the "fefont" font in the UI's font bank (cUIFontInterface_getFontByHashName on UI + 0x8) into
- * D_004A2764, and sets cHUDRadar_texturesLoadedFlag. Then cHUDRadar_calcLayout does the layout. cOVStateHUD1P_onCreateScreen calls it for both
+ * cHUDRadar_font, and sets cHUDRadar_texturesLoadedFlag. Then cHUDRadar_calcLayout does the layout. cOVStateHUD1P_onCreateScreen calls it for both
  * panels' trackers.
  *
  * @param screenRect  the screen bounds (the HUD passes 0, 0, 640, 480); not used beyond being passed on
@@ -177,10 +177,10 @@ void cHUDRadar::init(tRect* screenRect, tRect* area)
         cUIEngine* res = SSXApp->Game->UI;
         int i;
         for (i = 0; i < 11; i++) {
-            D_004C8C58[i].handle = cUITextureBank_getElementByHashname(&res->mTextureBank, D_004C8C58[i].name);
+            cHUDRadar_textureTable[i].handle = cUITextureBank_getElementByHashname(&res->mTextureBank, cHUDRadar_textureTable[i].name);
         }
         cUIFontInterface* bank = res->mpFontInterface;
-        D_004A2764 = bank->getFontByHashName(GetHashValue32(str_fefont));
+        cHUDRadar_font = bank->getFontByHashName(GetHashValue32(str_fefont));
         cHUDRadar_texturesLoadedFlag = 1;
     }
     calcLayout(screenRect, area);
@@ -190,17 +190,17 @@ void cHUDRadar::init(tRect* screenRect, tRect* area)
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", cHUDRadar_calcLayout);
 #ifdef SKIP_ASM
-extern cFont* D_004A2764;
+extern cFont* cHUDRadar_font;
 extern int cHUDRadar_texturesLoadedFlag;
-// D_004C8C58 is the 11-entry texture table (size 0xB0); this float sits at +0x48 inside it.
-extern float D_004C8C58_f[] __asm__("D_004C8C58");
+// cHUDRadar_textureTable is the 11-entry texture table (size 0xB0); this float sits at +0x48 inside it.
+extern float D_004C8C58_f[] __asm__("cHUDRadar_textureTable");
 
 
 /**
  * Computes a course-progress tracker's screen layout from the rectangle it is drawn in.
  *
  * h is the height of the percentage text (the shared font's MaxCharHeight * BaseScale.y * 0.6667 once loaded, else 30)
- * and m the arrow icon's height (record 4 of D_004C8C58). It stores the text position (+0x0, +0x4) at the bottom centre
+ * and m the arrow icon's height (record 4 of cHUDRadar_textureTable). It stores the text position (+0x0, +0x4) at the bottom centre
  * of @p area, the top y (+0x8), the bottom of the bar area above the text and the bottom arrow row (+0xC, again at +0x18),
  * the centre x (+0x10), the bar top below the top arrow row (+0x14 = y + m), the pixels per course distance unit for
  * the single-player bar (+0x1C = (+0xC - +0x8 - m) / 10000, the window being 10000 units long), the rectangle itself
@@ -213,7 +213,7 @@ void cHUDRadar::calcLayout(tRect* screenRect, tRect* area)
 {
     float textHeight;
     if (cHUDRadar_texturesLoadedFlag != 0) {
-        cFont* tex = D_004A2764;
+        cFont* tex = cHUDRadar_font;
         textHeight = (float)tex->MaxCharHeight * tex->BaseScale.y * 0.666700005531311f;
     } else {
         textHeight = 30.0f;
@@ -356,7 +356,7 @@ struct sIcon_EDA0 {
     float h;
     sTex_EDA0* tex;
 };
-extern sIcon_EDA0 D_004C8C58_EDA0[] __asm__("D_004C8C58");
+extern sIcon_EDA0 D_004C8C58_EDA0[] __asm__("cHUDRadar_textureTable");
 
 
 struct sMarker_EDA0 {
@@ -401,7 +401,7 @@ struct sFont_EDA0 {
         *(float*)((char*)this + 0x3C) = *(float*)((char*)this + 0x34) * sy;
     }
 };
-extern sFont_EDA0* D_004A2764_EDA0 __asm__("D_004A2764");
+extern sFont_EDA0* D_004A2764_EDA0 __asm__("cHUDRadar_font");
 extern int D_004A4EB4;
 extern int D_004A4EB8;
 extern int D_004A4EC8;
@@ -918,7 +918,7 @@ struct sIcon_FB40 {
     float h;
     sTex_FB40* tex;
 };
-extern sIcon_FB40 D_004C8C58_FB40[] __asm__("D_004C8C58");
+extern sIcon_FB40 D_004C8C58_FB40[] __asm__("cHUDRadar_textureTable");
 
 
 struct sMarker_FB40 {

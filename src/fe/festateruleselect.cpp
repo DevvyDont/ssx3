@@ -59,8 +59,8 @@ extern char str_2[];
 extern char str_3[];
 extern char str_4[];
 extern char str_5[];
-extern signed char D_00441008[];
-extern char* D_00441018[];
+extern signed char cFEStateRuleSelect_ruleKindTable[];
+extern char* cFEStateRuleSelect_ruleTextIDs[];
 // PORT: the frame labels are copied with the builtin block move (the original likely used
 // strcpy on string literals); the two strings live at these symbols.
 extern char str_greyedout[] __attribute__((aligned(8)));
@@ -104,8 +104,8 @@ void cFEStateRuleSelect::setupMenu(signed char first)
             if (row >= self->mcArraySize)
                 break;
             int rule = ((signed char*)self->mpGameEventMapping)[row];
-            int kind = D_00441008[rule];
-            cUIText_setUnicodeStringByID(txt, GetHashValue32(D_00441018[rule]));
+            int kind = cFEStateRuleSelect_ruleKindTable[rule];
+            cUIText_setUnicodeStringByID(txt, GetHashValue32(cFEStateRuleSelect_ruleTextIDs[rule]));
             cUIListBox_deleteAllEntries(lb);
             lb->mMiscData = rule;
             switch (kind) {
@@ -204,12 +204,12 @@ extern "C" void MEM_fill(void* dst, int c, int n);
 extern char str_11my_rules[];
 extern char str_rule_help[];
 extern char str_Menu[];
-extern signed char D_00441098[11];
-extern signed char D_004410A8[10];
-extern signed char D_004410B8[11];
-extern signed char D_004A1690[8];
-extern signed char D_004A1698[8];
-extern signed char D_004A16A0[8];
+extern signed char cFEStateRuleSelect_raceRuleList[11];
+extern signed char cFEStateRuleSelect_slopestyleRuleList[10];
+extern signed char cFEStateRuleSelect_rivalTimeRuleList[11];
+extern signed char cFEStateRuleSelect_bigAirRuleList[8];
+extern signed char cFEStateRuleSelect_superpipeRuleList[8];
+extern signed char cFEStateRuleSelect_rivalPointsRuleList[8];
 extern char* cFEStateRuleSelect_ruleHelpTextIDs[];
 struct sStr3_19188 { char c[3]; };
 struct sStr2_19188 { char c[2]; };
@@ -256,27 +256,27 @@ extern "C" void cFEStateRuleSelect_onCreateScreen(sRuleSel_19188* self)
     cBE_getInterface_Fv(cBE_getBE(), 0);
     switch (cBENewRaceInterface_newRace.cGameEvent) {
     case kGAMEEVENT_RACE:
-        self->rules = D_00441098;
+        self->rules = cFEStateRuleSelect_raceRuleList;
         count = 11;
         break;
     case kGAMEEVENT_SLOPESTYLE:
-        self->rules = D_004410A8;
+        self->rules = cFEStateRuleSelect_slopestyleRuleList;
         count = 10;
         break;
     case kGAMEEVENT_BIGAIR:
-        self->rules = D_004A1690;
+        self->rules = cFEStateRuleSelect_bigAirRuleList;
         count = 8;
         break;
     case kGAMEEVENT_SUPERPIPE:
-        self->rules = D_004A1698;
+        self->rules = cFEStateRuleSelect_superpipeRuleList;
         count = 8;
         break;
     case kGAMEEVENT_RIVALTIME:
-        self->rules = D_004410B8;
+        self->rules = cFEStateRuleSelect_rivalTimeRuleList;
         count = 11;
         break;
     case kGAMEEVENT_RIVALPOINTS:
-        self->rules = D_004A16A0;
+        self->rules = cFEStateRuleSelect_rivalPointsRuleList;
         count = 8;
         break;
     }

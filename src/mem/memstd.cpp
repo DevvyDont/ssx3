@@ -543,15 +543,15 @@ struct sMemBlock002522B0;
 extern "C" int checksentinel(MEMBLOCK* blk);
 extern "C" int MEM_crc16(void* p, int size, int seed);
 extern char str_Type_Name_Address_Size_Actual_Type_CRC_S[];
-extern char D_00480140[];
+extern char str_dash_line_nl[];
 extern char str_Not_initialized[];
 extern char str_SPACE[];
-extern char D_004801C0[];
-extern char* D_004801E8[];
+extern char str_TOTAL_FREE_MEMORY_pct_ld_pct_08lx[];
+extern char* MEM_blockStateNameTable[];
 extern char str_empty_f[];
 extern char str_FREE[];
 extern char str_unknown[];
-extern char D_004A2E70[];
+extern char str_nl[];
 
 
 
@@ -575,7 +575,7 @@ extern "C" void MEM_printclassf(void* thing, const char* fmt, void (*cb)(const c
     int total = 0;
     int crc = 0;
     cb(str_Type_Name_Address_Size_Actual_Type_CRC_S);
-    cb(D_00480140);
+    cb(str_dash_line_nl);
     MEMCLASS* cls = (MEMCLASS*)memclass[(int)thing & 0x3F];
     if (cls == 0) {
         cb(str_Not_initialized);
@@ -595,7 +595,7 @@ extern "C" void MEM_printclassf(void* thing, const char* fmt, void (*cb)(const c
                 crc = MEM_crc16((char*)blk + 0x18, sz - 0x18, 64490);
             total += sz;
             int st = checksentinel(blk);
-            cb(fmt, str_FREE, str_SPACE, data, sz, ((char*)blk->next) - (char*)blk, blk->type, crc, D_004801E8[st],
+            cb(fmt, str_FREE, str_SPACE, data, sz, ((char*)blk->next) - (char*)blk, blk->type, crc, MEM_blockStateNameTable[st],
                str_empty_f);
         } else {
             int sz = blk->size;
@@ -603,12 +603,12 @@ extern "C" void MEM_printclassf(void* thing, const char* fmt, void (*cb)(const c
             if (sz != 0 && !(blk->type & 0x8000))
                 crc = MEM_crc16(data, sz, 64490);
             int st = checksentinel(blk);
-            cb(fmt, str_unknown, blockName, data, blk->size, ((char*)blk->next) - (char*)blk, blk->type, crc, D_004801E8[st], comment);
+            cb(fmt, str_unknown, blockName, data, blk->size, ((char*)blk->next) - (char*)blk, blk->type, crc, MEM_blockStateNameTable[st], comment);
         }
-        cb(D_004A2E70);
+        cb(str_nl);
     }
-    cb(D_004801C0, total, total);
-    cb(D_00480140);
+    cb(str_TOTAL_FREE_MEMORY_pct_ld_pct_08lx, total, total);
+    cb(str_dash_line_nl);
 }
 #endif
 
@@ -981,7 +981,7 @@ extern void* cMemMan_m_mutex[16];
 /**
  * Resizes a memory-manager block: cMemMan_internalResizeBlock under the cMemMan_m_mutex lock.
  *
- * The sound bank monitor installs it as its resize hook (D_004A3790).
+ * The sound bank monitor installs it as its resize hook (pathxSND_resizeHook).
  *
  * @param block  the block's data pointer
  * @param size  the new size

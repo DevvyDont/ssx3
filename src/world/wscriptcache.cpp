@@ -653,7 +653,7 @@ extern int D_004A5AC8[2];
 extern int D_004A5AD0[2];
 extern int D_004A5AD8[2];
 extern int D_004A5AE0[2];
-extern long D_00509400[2];
+extern long cPS2ChunkResolve_mscal2400Packet[2];
 extern long D_00509410[2];
 extern long D_00509420[2];
 extern char D_2400[];
@@ -675,7 +675,7 @@ void sti_003AD290(int init, int prio) __asm__("func_003AD290");
  *
  * Fills 56 four-float constants (D_00509080 .. D_005093F0), zeroes D_004A5A70 and D_004A5A74, gives the 14 two-word
  * records D_004A5A78 .. D_004A5AE0 their index 0-13 (in the low byte and in the bits above it) and builds the three
- * shared DMA packets used by cPS2ChunkResolve_patchSubMeshChain and cPS2ChunkResolve_patchInstanceChain: D_00509400, D_00509410 and D_00509420 hold a zero
+ * shared DMA packets used by cPS2ChunkResolve_patchSubMeshChain and cPS2ChunkResolve_patchInstanceChain: cPS2ChunkResolve_mscal2400Packet, D_00509410 and D_00509420 hold a zero
  * doubleword and a VIF MSCAL of the VU1 microprograms D_2400, D_2270 and D_22C8.
  *
  * @param init  1 to construct
@@ -924,7 +924,7 @@ void sti_003AD290(int init, int prio)
         initE(D_004A5AD0, 11);
         initE(D_004A5AD8, 12);
         initE(D_004A5AE0, 13);
-        initD(D_00509400, D_2400);
+        initD(cPS2ChunkResolve_mscal2400Packet, D_2400);
         initD(D_00509410, D_2270);
         initD(D_00509420, D_22C8);
     }

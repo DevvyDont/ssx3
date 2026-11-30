@@ -220,7 +220,7 @@ extern "C" int cUITextureBank_getElementByHashname(void* self, int id);
 extern "C" void memset(void* dst, int c, int n);
 
 struct sName5_2AD0 { char c[5]; };
-extern sName5_2AD0 D_00467298[];
+extern sName5_2AD0 str_nm1w_b[];
 extern char str_screentitle[];
 extern char str_kT_TITLETrophyRoom[];
 extern char str_Group_peak_pass[];
@@ -293,7 +293,7 @@ void cFEStateMountainRoom::onWidgetCreate(cUIThing* pWidget)
     }
     if (widgetHash == GetHashValue32(str_level_numb_back) || widgetHash == GetHashValue32(str_level_numb_front)) {
         char buf[20];
-        *(sName5_2AD0*)buf = D_00467298[0];
+        *(sName5_2AD0*)buf = str_nm1w_b[0];
         memset(buf + 5, 0, 15);
         cUIEngine* eng = mpEngine;
         buf[2] = *(unsigned char*)&mLevel + '0';
@@ -850,13 +850,13 @@ extern char str_kT_Peak1name[];
 extern char str_check[];
 extern char str_nocheck[];
 extern char str_helptext[];
-extern char* D_004415E0[];
-extern char* D_004415F0[];
-extern char* D_00441540[];
-extern char* D_00441558[];
-extern char* D_00441570[];
+extern char* cFEStatePeakRoom_categoryWidgetNameTable[];
+extern char* cFEStatePeakRoom_trophyWidgetNameTable[];
+extern char* cFEStatePeakRoom_textModelWidgetNameTable[];
+extern char* cFEStatePeakRoom_textBlockWidgetNameTable[];
+extern char* cFEStatePeakRoom_modelWidgetNameTable[];
 extern char* str_HuF[];
-extern char* D_004415A0[];
+extern char* cFEStatePeakRoom_checkWidgetNameTable[];
 extern char* D_004415B8[];
 
 /**
@@ -893,7 +893,7 @@ void cFEStatePeakRoom::onWidgetCreate(cUIThing* pWidget)
     }
     void* iface = cBE_getInterface_Fv(cBE_getBE(), 13);
     for (int i = 0; i < 4; i++) {
-        if (widgetHash == GetHashValue32(D_004415F0[i])) {
+        if (widgetHash == GetHashValue32(cFEStatePeakRoom_trophyWidgetNameTable[i])) {
             mpTrophyIcons[i] = (cUIIcon*)pWidget;
             if (cBERewardInterface_isTrophyOwned(iface, mUserNum, mCharID, mPeakNum, i)) {
                 char* info = cBERewardInterface_getTrophy(iface, mPeakNum, i);
@@ -908,7 +908,7 @@ void cFEStatePeakRoom::onWidgetCreate(cUIThing* pWidget)
             }
             return;
         }
-        if (widgetHash == GetHashValue32(D_004415E0[i])) {
+        if (widgetHash == GetHashValue32(cFEStatePeakRoom_categoryWidgetNameTable[i])) {
             pWidget->setMiscData(i);
             return;
         }
@@ -920,25 +920,25 @@ void cFEStatePeakRoom::onWidgetCreate(cUIThing* pWidget)
             pWidget->setMiscData(j);
             return;
         }
-        if (widgetHash == GetHashValue32(D_00441570[j])) {
+        if (widgetHash == GetHashValue32(cFEStatePeakRoom_modelWidgetNameTable[j])) {
             mpMedals[j] = (cUIIcon*)pWidget;
             pWidget->setVisible(0);
             pWidget->setMiscData(j);
             return;
         }
-        if (widgetHash == GetHashValue32(D_00441540[j])) {
+        if (widgetHash == GetHashValue32(cFEStatePeakRoom_textModelWidgetNameTable[j])) {
             mpMedalsText[j] = (cUIText*)pWidget;
             pWidget->setVisible(0);
             pWidget->setMiscData(j);
             return;
         }
-        if (widgetHash == GetHashValue32(D_00441558[j])) {
+        if (widgetHash == GetHashValue32(cFEStatePeakRoom_textBlockWidgetNameTable[j])) {
             mpMedalsTextBackground[j] = pWidget;
             pWidget->setVisible(0);
             pWidget->setMiscData(j);
             return;
         }
-        if (widgetHash == GetHashValue32(D_004415A0[j])) {
+        if (widgetHash == GetHashValue32(cFEStatePeakRoom_checkWidgetNameTable[j])) {
             mpMedalsCheckMark[j] = (cUIIcon*)pWidget;
             pWidget->setVisible(0);
             pWidget->setMiscData(j);

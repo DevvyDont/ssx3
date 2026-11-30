@@ -35,12 +35,12 @@ extern "C" unsigned char cUIListBox_addEntryByAsciiString_2DB0(void* box, const 
 extern "C" int cUIListBox_getEntryByData_2DB0(void* item, int key, unsigned char* out) __asm__("cUIListBox_getEntryByData");
 extern "C" void cUIListBox_setCurrentEntryByIndex_2DB0(void* item, int v) __asm__("cUIListBox_setCurrentEntryByIndex");
 extern int cFEStateNet_fePath;
-extern signed char D_004A1710[6];
-extern signed char D_004A1718[7];
-extern signed char D_004A1720[7];
-extern signed char D_004A1728[7];
-extern signed char D_004A1730[5];
-extern signed char D_004A1738[7];
+extern signed char cFEStateBraggingRights_raceRuleList[6];
+extern signed char cFEStateBraggingRights_slopestyleRuleList[7];
+extern signed char cFEStateBraggingRights_bigAirRuleList[7];
+extern signed char cFEStateBraggingRights_superpipeRuleList[7];
+extern signed char cFEStateBraggingRights_rivalTimeRuleList[5];
+extern signed char cFEStateBraggingRights_rivalPointsRuleList[7];
 extern char* D_00441108[];
 extern char str_65bragrights[];
 extern char str_1_c[];
@@ -118,27 +118,27 @@ void cFEStateBraggingRights::onCreateScreen()
     unsigned int mask = 0;
     switch (cBENewRaceInterface_newRace.cGameEvent) {
     case kGAMEEVENT_RACE:
-        (*(signed char**)&mpGameEventMapping) = D_004A1710;
+        (*(signed char**)&mpGameEventMapping) = cFEStateBraggingRights_raceRuleList;
         n = 6;
         break;
     case kGAMEEVENT_SLOPESTYLE:
-        (*(signed char**)&mpGameEventMapping) = D_004A1718;
+        (*(signed char**)&mpGameEventMapping) = cFEStateBraggingRights_slopestyleRuleList;
         n = 7;
         break;
     case kGAMEEVENT_BIGAIR:
-        (*(signed char**)&mpGameEventMapping) = D_004A1720;
+        (*(signed char**)&mpGameEventMapping) = cFEStateBraggingRights_bigAirRuleList;
         n = 7;
         break;
     case kGAMEEVENT_SUPERPIPE:
-        (*(signed char**)&mpGameEventMapping) = D_004A1728;
+        (*(signed char**)&mpGameEventMapping) = cFEStateBraggingRights_superpipeRuleList;
         n = 7;
         break;
     case kGAMEEVENT_RIVALTIME:
-        (*(signed char**)&mpGameEventMapping) = D_004A1730;
+        (*(signed char**)&mpGameEventMapping) = cFEStateBraggingRights_rivalTimeRuleList;
         n = 5;
         break;
     case kGAMEEVENT_RIVALPOINTS:
-        (*(signed char**)&mpGameEventMapping) = D_004A1738;
+        (*(signed char**)&mpGameEventMapping) = cFEStateBraggingRights_rivalPointsRuleList;
         n = 7;
         break;
     }

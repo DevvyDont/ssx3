@@ -2226,7 +2226,7 @@ extern void* cSSXScriptEngine_cInSeqComm_vtbl[];
 extern void* cSSXScriptEngine_cVidEngine_vtbl[];
 extern void* cSSXScriptEngine_cDataManager_vtbl[];
 extern void* cSSXScriptEngine_vtbl[];
-extern void* D_004A34B0;
+extern void* cSSXScriptEngine_mpScriptEngine;
 
 // The engine's two camera managers (cSSXScriptEngine::mObjectCameraManager) as one object, built in place by the
 // engine's ctor and destroyed by its dtor: g++ runs its member-array loops over them, as retail does (a placement new[]
@@ -2242,7 +2242,7 @@ struct sScriptObjCameraManagerPair {
  *
  * Builds the script, video and data-manager bases (256 data instances), the two object camera managers, the
  * game-state and event objects and the animation and sound bank managers; registers itself as the engine
- * instance (D_004A34B0); no NIS list playing (2), no bank attaching (10), no anchor tables and empty banks.
+ * instance (cSSXScriptEngine_mpScriptEngine); no NIS list playing (2), no bank attaching (10), no anchor tables and empty banks.
  *
  * @return @p self
  */
@@ -2268,7 +2268,7 @@ extern "C" cSSXScriptEngine* cSSXScriptEngine_cSSXScriptEngine(cSSXScriptEngine*
     self->mpCategoryFilterTable = 0;
     self->mpSetupInfoHeap = 0;
     self->mpSetupInfoUnused = 0;
-    D_004A34B0 = self;
+    cSSXScriptEngine_mpScriptEngine = self;
     self->mCurrAttachingBankNum = 10;
     self->mPlayingNISList = 2;
     self->mpNISLists = 0;
@@ -2319,7 +2319,7 @@ extern "C" void cSSXScriptEngine__cSSXScriptEngine(cSSXScriptEngine* self, int f
     if (self->mpMasterTableHeader != 0) {
         self->DeInitOnce();
     }
-    D_004A34B0 = 0;
+    cSSXScriptEngine_mpScriptEngine = 0;
     self->mSoundBankManager.cScriptSoundBankManager::~cScriptSoundBankManager();   // qualified: not a virtual call
     self->mAnimationBankManager.cScriptAnimBankManager::~cScriptAnimBankManager();
     VPTR_AT(&self->mObjectEvent, SCRIPTOBJEVENT_SCRIPTOBJECT_VPTR) = cScriptObjEvent_cScriptObject_vtbl;

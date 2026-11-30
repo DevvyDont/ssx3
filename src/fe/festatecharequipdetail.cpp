@@ -444,8 +444,8 @@ extern char str_kT_CMNBuyGear[];
 
 extern char str_kT_CMNEquipGear[];
 
-extern char* D_00441218[];
-extern char* D_00441230[];
+extern char* cFEStateCharEquip_slotWidgetNameTable[];
+extern char* cFEStateCharEquip_checkWidgetNameTable[];
 extern char str_helptext[];
 extern char str_title_equip_character[];
 extern char str_MnuGroups[];
@@ -562,7 +562,7 @@ void cFEStateCharEquip::onWidgetCreate(cUIThing* pWidget)
         mpLargePreview->setVisible(0);
     } else {
         for (int i = 0; i < 6; i++) {
-            if (id == GetHashValue32(D_00441218[i])) {
+            if (id == GetHashValue32(cFEStateCharEquip_slotWidgetNameTable[i])) {
                 mpBoltNameWidgets[i] = (cUIText*)pWidget;
                 pWidget->mMiscData = i;
                 if (i < mNumItems) {
@@ -576,7 +576,7 @@ void cFEStateCharEquip::onWidgetCreate(cUIThing* pWidget)
                 }
                 return;
             }
-            if (id == GetHashValue32(D_00441230[i])) {
+            if (id == GetHashValue32(cFEStateCharEquip_checkWidgetNameTable[i])) {
                 mpBoltCheckWidgets[i] = (cUIIcon*)pWidget;
                 if (i < mNumItems) {
                     if (inStore_FE(this)) {

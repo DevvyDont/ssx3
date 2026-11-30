@@ -738,8 +738,8 @@ INCLUDE_ASM("seg/seg_156860", DNASMan_start);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int ASYNCFILE_loadat(int *, void *, int);
-extern int D_004803E8[];
-extern int D_004A2EE0[];
+extern int str_OVERLAY_DAT[];
+extern int str_ElfData[];
 extern "C" void *operator_new__FUi_6258(unsigned int, int *, int, int) __asm__("operator_new__FUi");
 
 /**
@@ -756,9 +756,9 @@ void DNASMan::start(int authMode)
     CancelRequest = 0;
     AuthError = 0;
     State = 1;
-    void *mem = operator_new__FUi_6258(0x195000, D_004A2EE0, 0x04000100, 0);
+    void *mem = operator_new__FUi_6258(0x195000, str_ElfData, 0x04000100, 0);
     ElfData = (char*)mem;
-    FileHandle = ASYNCFILE_loadat(D_004803E8, mem, 0x195000);
+    FileHandle = ASYNCFILE_loadat(str_OVERLAY_DAT, mem, 0x195000);
 }
 #endif
 

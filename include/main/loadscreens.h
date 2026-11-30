@@ -411,7 +411,7 @@ __asm__("_vt$22cGameLoadStateOutLodge = cGameLoadStateOutLodge_vtbl");   // g++'
 // picks it when the race DB's online flag (+0x49) is clear and the game mode (+0x48) is neither 5 nor 6. The class name:
 // the retail allocation tag "cGameLoadStateConquer" (str_cGameLoadStateConquer in cGameLoadScreen_load). Retail code: the
 // dtor cGameLoadStateConquer__cGameLoadStateConquer, onCreateScreen cGameLoadStateConquer_onCreateScreen, onGainTransition cGameLoadStateConquer_onGainTransition and onWidgetCreate cGameLoadStateConquer_onWidgetCreate in
-// main/ssxappdtor; there is no out-of-line ctor (cGameLoadScreen_load also clears D_004A19DC). No On Tour class, no
+// main/ssxappdtor; there is no out-of-line ctor (cGameLoadScreen_load also clears cFECustom_careerStartFlag). No On Tour class, no
 // preview symbol.
 //
 // Size 0x48: [R] cGameLoadScreen_load: operator new(0x48, "cGameLoadStateConquer") + cUIState_cUIState(mem, mpUI) +

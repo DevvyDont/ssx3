@@ -901,7 +901,7 @@ struct sEconRange_001519E0
 };
 
 extern sEconColor_001519E0 D_004A1218[];
-extern sEconRange_001519E0 D_004406FC[];
+extern sEconRange_001519E0 cBECharProfileDB_relationRiderTable[];
 
 struct sEcon_001519E0
 {
@@ -913,7 +913,7 @@ struct sEcon_001519E0
  * Resets a character profile's ten relation records (+0xBC1, 3 bytes each) to the default D_004A1218, then marks a
  * friend and an enemy.
  *
- * Record D_004406FC[@p k].lo becomes state 0, level 0; record D_004406FC[@p k].hi state 3, level 2 (the aggression
+ * Record cBECharProfileDB_relationRiderTable[@p k].lo becomes state 0, level 0; record cBECharProfileDB_relationRiderTable[@p k].hi state 3, level 2 (the aggression
  * states of cBEAggressionInterface_applyAggression).
  *
  * @param k  the character the profile belongs to
@@ -924,12 +924,12 @@ extern "C" void cBECharProfileDB_resetRelations(sEcon_001519E0* self, int k)
     for (int i = 0; i < 10; i++)
     {
         self->colors[i] = def;
-        if (i == D_004406FC[k].lo)
+        if (i == cBECharProfileDB_relationRiderTable[k].lo)
         {
             self->colors[i].a = 0;
             self->colors[i].b = 0;
         }
-        else if (i == D_004406FC[k].hi)
+        else if (i == cBECharProfileDB_relationRiderTable[k].hi)
         {
             self->colors[i].a = 3;
             self->colors[i].b = 2;

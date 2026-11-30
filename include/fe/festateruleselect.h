@@ -157,7 +157,7 @@ struct cFEStateBraggingRights : public cFEStateNet {
                                     //       onWidgetEvent / onWidgetMenu / updateConfirmedState test mbConfirmed
                                     //       (0x6F8 / 0x72C); onCreateScreen / cFEStateBraggingRights_onNetEvent index the list boxes
     char* mpGameEventMapping;       // 0x738 [O]; [R] 0; [U] onCreateScreen picks one of six rule-id byte tables
-                                    //       (D_004A1710 ... D_004A1738) by game mode; onCreateScreen / onWidgetEvent /
+                                    //       (cFEStateBraggingRights_raceRuleList ... cFEStateBraggingRights_rivalPointsRuleList) by game mode; onCreateScreen / onWidgetEvent /
                                     //       cFEStateBraggingRights_onNetEvent read rule ids from it (lb; EE char is signed)
 
     // A row without a rule in mpGameEventMapping (names ours): [U] onWidgetEvent and cFEStateBraggingRights_onNetEvent skip

@@ -185,9 +185,9 @@ extern "C" void patchLodContext_end(void* self, int flags)
 //100%
 INCLUDE_ASM("main/game", patchLodContext_submitPatch);
 #ifdef SKIP_ASM
-// NOTE: D_004A2A10 is a 4-byte const fog table ({4, 4, 6, 8}) in small data. It must be const: its loads then don't
+// NOTE: patchLodContext_fogLevelTable is a 4-byte const fog table ({4, 4, 6, 8}) in small data. It must be const: its loads then don't
 // conflict with the stack stores of ids[], so the scheduler places the ids[0] store before them as retail does.
-extern const unsigned char D_004A2A10[4];
+extern const unsigned char patchLodContext_fogLevelTable[4];
 
 struct sRenderCam_C410 {
     cBezierMan* cam;    // 0x0
@@ -227,7 +227,7 @@ extern "C" void patchLodContext_submitPatch_impl(void* vctx, sPatch_C410* patch,
  *
  * Takes the squared distances from the context's eye position to the patch's four corners (+0x170, 12 bytes each), sums
  * them per edge (corners 0-1, 2-3, 0-2, 1-3), maps each sum to c + k * sum clamped to [n, f] (the values patchLodContext_begin
- * set up), and converts each level to a byte through the table D_004A2A10 ({4, 4, 6, 8}). Then calls the 4-argument
+ * set up), and converts each level to a byte through the table patchLodContext_fogLevelTable ({4, 4, 6, 8}). Then calls the 4-argument
  * AddPatch of the context's bezier manager with the patch, the four bytes, the patch's two ids (+0x1A0, +0x1A2, as
  * ints) and @p flag.
  * cGame_renderPatches calls it for each patch of its two lists, with flag 0 and 1.
@@ -268,10 +268,10 @@ void patchLodContext_submitPatch_impl(void* vctx, sPatch_C410* patch, int flag)
     level13 = clamp_C410(level13, lo, hi);
     unsigned char fog[4];
     int ids[2];
-    unsigned char detail01 = D_004A2A10[(int)level01];
-    unsigned char detail23 = D_004A2A10[(int)level23];
-    unsigned char detail02 = D_004A2A10[(int)level02];
-    unsigned char detail13 = D_004A2A10[(int)level13];
+    unsigned char detail01 = patchLodContext_fogLevelTable[(int)level01];
+    unsigned char detail23 = patchLodContext_fogLevelTable[(int)level23];
+    unsigned char detail02 = patchLodContext_fogLevelTable[(int)level02];
+    unsigned char detail13 = patchLodContext_fogLevelTable[(int)level13];
     fog[0] = detail01;
     fog[1] = detail23;
     fog[2] = detail02;

@@ -394,15 +394,15 @@ struct convertAsciiCharToShiftJis_sRange {
     unsigned short base;
     unsigned short first;
 };
-extern convertAsciiCharToShiftJis_sRange D_00445940[];
-extern unsigned short D_00445950[];
+extern convertAsciiCharToShiftJis_sRange asciiToSjis_rangeTable[];
+extern unsigned short asciiToSjis_punctuationTable[];
 
 /**
  * Returns the Shift-JIS full-width form of a printable ASCII character, byte-swapped so the lead byte comes first in
  * memory.
  *
- * Space and the punctuation ranges (0x20-0x2F, 0x3A-0x40, 0x5B-0x60, 0x7B-0x7E) come from the table D_00445950; digits,
- * upper-case and lower-case letters are their range's first code (D_00445940) plus the offset into the range. Any other
+ * Space and the punctuation ranges (0x20-0x2F, 0x3A-0x40, 0x5B-0x60, 0x7B-0x7E) come from the table asciiToSjis_punctuationTable; digits,
+ * upper-case and lower-case letters are their range's first code (asciiToSjis_rangeTable) plus the offset into the range. Any other
  * byte (control characters, 0x7F and above) gives 0. cMemCard_AsciiToShiftJIS calls it per character.
  *
  * @param asciiChar  the ASCII character
@@ -431,9 +431,9 @@ extern "C" short convertAsciiCharToShiftJis(unsigned char asciiChar)
         return 0;
     }
     if (off != 0) {
-        sjisCode = D_00445950[(asciiChar - 0x20) + 1 - off];
+        sjisCode = asciiToSjis_punctuationTable[(asciiChar - 0x20) + 1 - off];
     } else {
-        sjisCode = D_00445940[idx].base + asciiChar - D_00445940[idx].first;
+        sjisCode = asciiToSjis_rangeTable[idx].base + asciiChar - asciiToSjis_rangeTable[idx].first;
     }
     return (sjisCode << 8) | (sjisCode >> 8);
 }
@@ -442,12 +442,12 @@ extern "C" short convertAsciiCharToShiftJis(unsigned char asciiChar)
 //100%
 INCLUDE_ASM("worldpainter/quadtree", convertShiftJisCharToAscii);
 #ifdef SKIP_ASM
-extern unsigned char D_00445998[];
+extern unsigned char sjisToAscii_punctuationTable[];
 // Shift-JIS full-width range table: {first code, ASCII of first code} per range (digits, upper, lower case).
-extern unsigned char D_004A3890[6];
+extern unsigned char sjisToAscii_rangeTable[6];
 extern unsigned char D_004A3891[5];
 // The two Shift-JIS lead bytes the converter knows (names ours): 0x81 starts the full-width punctuation (looked up in
-// D_00445998), 0x82 the full-width digits and letters (the range table).
+// sjisToAscii_punctuationTable), 0x82 the full-width digits and letters (the range table).
 enum { kSJISLeadPunctuation = 0x81, kSJISLeadAlphanumeric = 0x82 };
 
 // Converts a Shift-JIS double-byte character (lead byte in the low byte) to ASCII; 0 if it has none.
@@ -457,10 +457,10 @@ extern "C" unsigned char convertShiftJisCharToAscii_impl(unsigned int code) __as
  * Returns the ASCII form of a Shift-JIS full-width character whose lead byte is in the low byte (the order
  * convertAsciiCharToShiftJis produces), or 0 when it has none.
  *
- * Lead byte kSJISLeadPunctuation (0x81) looks the trail byte up in D_00445998 (from trail byte 0x40);
+ * Lead byte kSJISLeadPunctuation (0x81) looks the trail byte up in sjisToAscii_punctuationTable (from trail byte 0x40);
  * kSJISLeadAlphanumeric (0x82) covers digits (trail 0x4F-0x58), upper-case (0x60-0x79) and lower-case letters
  * (0x81-0x9A), mapped through the range table
- * D_004A3890 / D_004A3891 (a trail byte outside the three ranges is mapped with the digits' entry). Any other lead byte
+ * sjisToAscii_rangeTable / D_004A3891 (a trail byte outside the three ranges is mapped with the digits' entry). Any other lead byte
  * gives 0. cMemCard_ShiftJISToAscii calls it per character.
  *
  * @param code  the 16-bit character (lead byte low, trail byte high)
@@ -473,7 +473,7 @@ extern "C" unsigned char convertShiftJisCharToAscii_impl(unsigned int code)
     unsigned char* ascii = D_004A3891;
     code &= 0xFF;
     if (code == kSJISLeadPunctuation)
-        return D_00445998[hi - 0x40];
+        return sjisToAscii_punctuationTable[hi - 0x40];
     if (code == kSJISLeadAlphanumeric) {
         if (hi - 79 < 10)
             i = 0;
@@ -483,7 +483,7 @@ extern "C" unsigned char convertShiftJisCharToAscii_impl(unsigned int code)
             i = 2;
         else
             i = 0;
-        return ascii[i * 2] + (hi - D_004A3890[i * 2]);
+        return ascii[i * 2] + (hi - sjisToAscii_rangeTable[i * 2]);
     }
     return 0;
 }
@@ -2068,11 +2068,11 @@ extern char str_pct_s_pct_s_h[];
 extern char str_pct_s_pct_s_i[];
 extern char str_PS2D[] __attribute__((aligned(4)));
 extern char str_icon_sys[];
-extern char* D_004459F0[];
-extern char D_00445A00[];
-extern char D_00445A40[];
-extern char D_00445A70[];
-extern char D_00445AA0[];
+extern char* cPS2MemCard_iconFileNames[];
+extern char cPS2MemCard_iconBgColor[];
+extern char cPS2MemCard_iconLightDir[];
+extern char cPS2MemCard_iconLightColor[];
+extern char cPS2MemCard_iconAmbient[];
 
 struct sIconSys_48C0 {
     char head[4];               // 0x000
@@ -2108,7 +2108,7 @@ static inline int slotOf_48C0(int state, int a, int b)
  * (8), whose read (10), close (9) and directory reads of the slot's files (11-14) fill the file list (a failed read
  * marks the slot with cPS2MemCard_markIconSysUnreadable); 22/23 open and write the save file, 28/29 open and read it, 24 and 30 close it;
  * 36-51 create the save directory and write icon.sys (title from mTitle through cMemCard_AsciiToShiftJIS, colours and
- * lights from D_00445A00..D_00445AA0) and the icon files (loaded asynchronously with ASYNCFILE_load from
+ * lights from cPS2MemCard_iconBgColor..cPS2MemCard_iconAmbient) and the icon files (loaded asynchronously with ASYNCFILE_load from
  * mSourceIconPath); 54-59 delete a save's files and directory. Waiting states return without a call; any other state
  * starts sceMcGetInfo when none is pending (mGetInfoPending clear). cPS2MemCard_Update polls sceMcSync and picks the
  * next state.
@@ -2170,13 +2170,13 @@ void* cPS2MemCard::enterState(int state)
         else
             D_005376F8.offsLF = strlen(title) * 2;
         D_005376F8.transRate = 0x60;
-        MEM_copy_K(D_005376F8.bgColor, D_00445A00, 0x40);
-        MEM_copy_K(D_005376F8.lightDir, D_00445A40, 0x30);
-        MEM_copy_K(D_005376F8.lightColor, D_00445A70, 0x30);
-        MEM_copy_K(D_005376F8.ambient, D_00445AA0, 0x10);
-        strcpy(D_005376F8.fnameView, D_004459F0[0]);
-        strcpy(D_005376F8.fnameCopy, D_004459F0[1]);
-        strcpy(D_005376F8.fnameDel, D_004459F0[2]);
+        MEM_copy_K(D_005376F8.bgColor, cPS2MemCard_iconBgColor, 0x40);
+        MEM_copy_K(D_005376F8.lightDir, cPS2MemCard_iconLightDir, 0x30);
+        MEM_copy_K(D_005376F8.lightColor, cPS2MemCard_iconLightColor, 0x30);
+        MEM_copy_K(D_005376F8.ambient, cPS2MemCard_iconAmbient, 0x10);
+        strcpy(D_005376F8.fnameView, cPS2MemCard_iconFileNames[0]);
+        strcpy(D_005376F8.fnameCopy, cPS2MemCard_iconFileNames[1]);
+        strcpy(D_005376F8.fnameDel, cPS2MemCard_iconFileNames[2]);
         int mcResult = sceMcWrite(mFileDescriptor, (int)&D_005376F8, 964);
         cPS2MemCard_mcResult = mcResult;
         if (mcResult < 0)
@@ -2201,14 +2201,14 @@ void* cPS2MemCard::enterState(int state)
             mIconFileData = 0;
         }
         int slot = slotOf_48C0(mState, 44, 0x30);
-        sprintf(path, str_pct_s_pct_s_i, mSourceIconPath, D_004459F0[slot]);
+        sprintf(path, str_pct_s_pct_s_i, mSourceIconPath, cPS2MemCard_iconFileNames[slot]);
         mIconFileHandle = ASYNCFILE_load(path, 0x100);
         break;
     }
     case 41: case 45: case 49: {
         int slot = slotOf_48C0(mState, 45, 49);
         char* path = mIconFilePath;
-        sprintf(path, str_pct_s_pct_s_h, mFileName, D_004459F0[slot]);
+        sprintf(path, str_pct_s_pct_s_h, mFileName, cPS2MemCard_iconFileNames[slot]);
         int mcResult = sceMcOpen(mDevice, 0, path, 515);
         cPS2MemCard_mcResult = mcResult;
         if (mcResult < 0) {
@@ -2316,7 +2316,7 @@ void* cPS2MemCard::enterState(int state)
     case 55: case 0x38: case 57: {
         int slot = slotOf_48C0(mState, 0x38, 57);
         char* path = mIconFilePath;
-        sprintf(path, str_pct_s_pct_s_h, mFileName, D_004459F0[slot]);
+        sprintf(path, str_pct_s_pct_s_h, mFileName, cPS2MemCard_iconFileNames[slot]);
         int mcResult = sceMcDelete(mDevice, 0, path);
         cPS2MemCard_mcResult = mcResult;
         if (mcResult < 0)
@@ -2397,7 +2397,7 @@ void* cPS2MemCard::enterState(int state)
         int slot = slotOf_48C0(mState, 13, 0xE);
         char* path = mIconFilePath;
         tPS2MemCardDirEntry* entry = &mFileDirEntry;
-        sprintf(path, str_pct_s_pct_s_h, mFileSlots[mScanFileSlot].mFileName, D_004459F0[slot]);
+        sprintf(path, str_pct_s_pct_s_h, mFileSlots[mScanFileSlot].mFileName, cPS2MemCard_iconFileNames[slot]);
         MEM_fill(entry, 0, 0x40);
         int mcResult = sceMcGetDir(mDevice, 0, path, 0, 1, entry);
         cPS2MemCard_mcResult = mcResult;
@@ -2912,7 +2912,7 @@ extern "C" void cPS2MemCard_issueReadFile(cPS2MemCard* self);
 extern "C" void cPS2MemCard_issueWriteFile(cPS2MemCard* self);
 extern "C" void cPS2MemCard_issueMakeDir(cPS2MemCard* self);
 extern "C" void cPS2MemCard_issueDeletePath(cPS2MemCard* self);
-extern int D_00487450[];
+extern int cPS2MemCard_saveFileSizeTable[];
 // PORT: void-returning alias of MEM_fill (memset); the unused result changes register choice in case 6.
 extern "C" void MEM_fill_v(void* dst, int c, int n) __asm__("MEM_fill");
 extern short D_005377B8[];
@@ -3106,7 +3106,7 @@ void cPS2MemCard::Update()
             } else {
                 k = 1;
             }
-            if (mFileDirEntry.m_fileSizeByte != D_00487450[k]) {
+            if (mFileDirEntry.m_fileSizeByte != cPS2MemCard_saveFileSizeTable[k]) {
                 this->markIconSysUnreadable(mScanFileSlot);
                 this->enterState(0x10);
                 return;
@@ -4325,7 +4325,7 @@ struct cLocaleFile_loadFile_sChunk {
  * each entry's index is replaced by its string pointer (cLocaleFile_getStringByIndex__FPv).
  *
  * @param name  the file path
- * @param kind  the language byte stored at +0x0 (cFELocale_addFile passes the file's D_00441188 entry)
+ * @param kind  the language byte stored at +0x0 (cFELocale_addFile passes the file's cFELocale_fileLanguageTable entry)
  */
 void cLocaleFile::loadFile(const char* name, char kind)
 {

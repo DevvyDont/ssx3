@@ -38,7 +38,7 @@ extern char str_pct_d_b[];
 extern char str_pct_s_pct_s_b[];
 extern char str_Track[];
 extern char str_Board[];
-extern char* D_004A12E0[2];
+extern char* cDebugMenuScreen_boardNameTable[2];
 extern char str_HDTV[];
 extern char str_pct_s[];
 extern char str_Lobby[];
@@ -176,7 +176,7 @@ extern "C" void cDebugMenuScreen_draw(cDebugMenuScreen* self)
     y += lineheight;
     font->setColor(self->SelectedItem == 7 ? selectColor : normalColor);
     cFont_text(font, 60.0f, y, str_Board);
-    cFont_righttext(font, D_004A12E0[self->CurrentBoard], 580.0f, y);
+    cFont_righttext(font, cDebugMenuScreen_boardNameTable[self->CurrentBoard], 580.0f, y);
     y += lineheight;
     font->setColor(self->SelectedItem == 8 ? selectColor : normalColor);
     cFont_text(font, 60.0f, y, str_Number_of_AI_riders);

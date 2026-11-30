@@ -1893,7 +1893,7 @@ INCLUDE_ASM("world/worldview", cPS2ChunkResolve_patchSubMeshChain);
 // PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 extern char D_2270[];
 extern char D_22C8[];
-extern char D_00509400[];
+extern char cPS2ChunkResolve_mscal2400Packet[];
 extern char D_00509410[];
 extern char D_00509420[];
 
@@ -1906,7 +1906,7 @@ extern "C" int cPS2ChunkResolve_patchSubMeshChain_impl(void* self, char* obj, ch
  * ref tags (ID 3) gets its offsets turned into addresses, and the last quadword of the second block gets the VIF code
  * MSCAL of a VU1 microprogram (0x14000000 | address >> 3): D_2270 for the first pair, D_22C8 for later ones. When bit
  * 31 of a tag's address is set (cleared here), or @p obj's flags have 0x60000, extra ref tags to the shared packets
- * D_00509400, D_00509410 (first) or D_00509420 that func_003AD290 builds are written into the chain, ending with a ret
+ * cPS2ChunkResolve_mscal2400Packet, D_00509410 (first) or D_00509420 that func_003AD290 builds are written into the chain, ending with a ret
  * tag (0x60000000) before the chain's own end.
  *
  * @param obj  the sub-mesh
@@ -1949,7 +1949,7 @@ extern "C" int cPS2ChunkResolve_patchSubMeshChain_impl(void* vself, char* obj, c
                 char* next = tagPtr + 0x10;
                 if ((((int)((*(long*)next << 4) >> 32)) & 7) == kDMATag_RET) {
                     *(long*)(tagPtr + 0x8) = 0;
-                    *(long*)tagPtr = ((unsigned long)(unsigned int)D_00509400 << 32) | 0x30000001;
+                    *(long*)tagPtr = ((unsigned long)(unsigned int)cPS2ChunkResolve_mscal2400Packet << 32) | 0x30000001;
                     if (first) {
                         *(long*)(tagPtr + 0x10) = ((unsigned long)(unsigned int)D_00509410 << 32) | 0x30000001;
                         *(long*)(tagPtr + 0x18) = 0;
@@ -2155,14 +2155,14 @@ INCLUDE_ASM("world/worldview", cPS2ChunkResolve_patchInstanceChain);
 // PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); pointers held in int; VU microprogram addresses.
 extern char D_2270[];
 extern char D_22C8[];
-extern char D_00509400[];
+extern char cPS2ChunkResolve_mscal2400Packet[];
 
 /**
  * Patches one per-instance DMA chain in place, like cPS2ChunkResolve_patchSubMeshChain.
  *
  * The first ref of each pair points into the model's data (+0x24 of @p list), the second into the instance's own data
  * (+0x98 of @p instance). MSCAL addresses are D_2270 for the first pair and D_22C8 after; a pair whose address has bit 31 set
- * gets the extra refs to D_00509400 (or two more converted refs) as in cPS2ChunkResolve_patchSubMeshChain.
+ * gets the extra refs to cPS2ChunkResolve_mscal2400Packet (or two more converted refs) as in cPS2ChunkResolve_patchSubMeshChain.
  *
  * @param instance  the tInstanceRecord
  * @param list  the tModelRecord
@@ -2215,7 +2215,7 @@ void* cPS2ChunkResolve::patchInstanceChain(tInstanceRecord* instance, tModelReco
                     }
                     *(long*)(tagPtr + 0x20) = 0x60000000;
                     *(long*)(tagPtr + 0x10) = (long)(0x30000000 | qwc) | ((long)addr << 32);
-                    *(long*)(tagPtr + 0x00) = ((unsigned long)(unsigned int)D_00509400 << 32) | 0x30000001;
+                    *(long*)(tagPtr + 0x00) = ((unsigned long)(unsigned int)cPS2ChunkResolve_mscal2400Packet << 32) | 0x30000001;
                     *(long*)(tagPtr + 0x08) = 0;
                     *(long*)(tagPtr + 0x18) = 0;
                     *(long*)(tagPtr + 0x28) = 0;

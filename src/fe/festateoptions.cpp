@@ -437,11 +437,11 @@ extern char str_kT_19WidescreenAnimorphic[];
 extern char str_1_c[];
 extern char str_2[];
 extern char str_Menu[];
-extern char* D_00440FB8[];
-extern char* D_00440FC8[];
+extern char* cFEStateOptionsGame_labelWidgetNameTable[];
+extern char* cFEStateOptionsGame_labelTextIdTable[];
 extern char* cFEStateOptionsGame_listBoxNameTable[];
-extern char* D_00440FE8[];
-extern char* D_00440FF8[];
+extern char* cFEStateOptionsGame_helpTextIdTable[];
+extern char* cFEStateOptionsGame_helpWidgetNameTable[];
 
 // cBEOptionInterface_mOption's first word (field names from On Tour's tBEOptionDB bitfields).
 struct sGameCfg_188F28 {
@@ -512,14 +512,14 @@ void cFEStateOptionsGame::onCreateScreen()
                 cUIListBox_setCurrentEntryByIndex(w, sel);
         }
         {
-            cUIText* label = (cUIText*)find_188F28((this), D_00440FB8, 0);
+            cUIText* label = (cUIText*)find_188F28((this), cFEStateOptionsGame_labelWidgetNameTable, 0);
             if (label != 0)
-                cUIText_setUnicodeStringByID(label, GetHashValue32(D_00440FC8[0]));
+                cUIText_setUnicodeStringByID(label, GetHashValue32(cFEStateOptionsGame_labelTextIdTable[0]));
         }
         {
-            cUIText* label = (cUIText*)find_188F28((this), D_00440FF8, 0);
+            cUIText* label = (cUIText*)find_188F28((this), cFEStateOptionsGame_helpWidgetNameTable, 0);
             if (label != 0)
-                cUIText_setUnicodeStringByID(label, GetHashValue32(D_00440FE8[0]));
+                cUIText_setUnicodeStringByID(label, GetHashValue32(cFEStateOptionsGame_helpTextIdTable[0]));
         }
     }
     if (((signed char*)&mLanguageSlot)[1] >= 0) {
@@ -530,14 +530,14 @@ void cFEStateOptionsGame::onCreateScreen()
             cUIListBox_setCurrentEntryByIndex(w, iface->getOptions().iUseMetricUnits);
         }
         {
-            cUIText* label = (cUIText*)find_188F28((this), D_00440FB8, 1);
+            cUIText* label = (cUIText*)find_188F28((this), cFEStateOptionsGame_labelWidgetNameTable, 1);
             if (label != 0)
-                cUIText_setUnicodeStringByID(label, GetHashValue32(D_00440FC8[1]));
+                cUIText_setUnicodeStringByID(label, GetHashValue32(cFEStateOptionsGame_labelTextIdTable[1]));
         }
         {
-            cUIText* label = (cUIText*)find_188F28((this), D_00440FF8, 1);
+            cUIText* label = (cUIText*)find_188F28((this), cFEStateOptionsGame_helpWidgetNameTable, 1);
             if (label != 0)
-                cUIText_setUnicodeStringByID(label, GetHashValue32(D_00440FE8[1]));
+                cUIText_setUnicodeStringByID(label, GetHashValue32(cFEStateOptionsGame_helpTextIdTable[1]));
         }
     }
     if (((signed char*)&mLanguageSlot)[2] >= 0) {
@@ -549,14 +549,14 @@ void cFEStateOptionsGame::onCreateScreen()
             cUIListBox_setCurrentEntryByIndex(w, iface->getOptions().iUseWidescreen);
         }
         {
-            cUIText* label = (cUIText*)find_188F28((this), D_00440FB8, 2);
+            cUIText* label = (cUIText*)find_188F28((this), cFEStateOptionsGame_labelWidgetNameTable, 2);
             if (label != 0)
-                cUIText_setUnicodeStringByID(label, GetHashValue32(D_00440FC8[2]));
+                cUIText_setUnicodeStringByID(label, GetHashValue32(cFEStateOptionsGame_labelTextIdTable[2]));
         }
         {
-            cUIText* label = (cUIText*)find_188F28((this), D_00440FF8, 2);
+            cUIText* label = (cUIText*)find_188F28((this), cFEStateOptionsGame_helpWidgetNameTable, 2);
             if (label != 0)
-                cUIText_setUnicodeStringByID(label, GetHashValue32(D_00440FE8[2]));
+                cUIText_setUnicodeStringByID(label, GetHashValue32(cFEStateOptionsGame_helpTextIdTable[2]));
         }
     }
 }
@@ -2261,15 +2261,15 @@ INCLUDE_ASM("fe/festateoptions", cFEStateOptionsController_displayPadConfig);
 #ifdef SKIP_ASM
 int GetHashValue32(char* str);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern char* D_004A15BC;
-extern char* D_004A15C0;
+extern char* cFEStateOptionsController_defaultPadPicName;
+extern char* cFEStateOptionsController_proPadPicName;
 extern char str_default_text[];
 extern char str_pro_text[];
 
 /**
  * Shows the default or the pro button-layout picture and caption on the controller options screen.
  *
- * With @p on set it shows "CtrlPS2_default" (D_004A15BC) and "default_text" and hides "CtrlPS2_pro" (D_004A15C0) and
+ * With @p on set it shows "CtrlPS2_default" (cFEStateOptionsController_defaultPadPicName) and "default_text" and hides "CtrlPS2_pro" (cFEStateOptionsController_proPadPicName) and
  * "pro_text"; with @p on clear it does the reverse. Each object is found on mpScreen (+0x40) and changed through its
  * virtual slot 9 (setVisible); missing ones are skipped.
  *
@@ -2277,11 +2277,11 @@ extern char str_pro_text[];
  */
 void cFEStateOptionsController::displayPadConfig(int on)
 {
-    cUIThing* defaultPicture = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(D_004A15BC));
+    cUIThing* defaultPicture = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(cFEStateOptionsController_defaultPadPicName));
     if (defaultPicture != 0) {
         defaultPicture->setVisible(on);
     }
-    cUIThing* proPicture = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(D_004A15C0));
+    cUIThing* proPicture = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(cFEStateOptionsController_proPadPicName));
     if (proPicture != 0) {
         proPicture->setVisible(on ^ 1);
     }

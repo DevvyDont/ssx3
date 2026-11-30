@@ -1199,8 +1199,8 @@ struct sV4_2598 {
     sV4_2598(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
 };
 
-extern sV4_2598 D_005046E0;
-extern sV4_2598 D_005046F0;
+extern sV4_2598 cSplashToggles_m_DropTintMin;
+extern sV4_2598 cSplashToggles_m_DropTintMax;
 extern t2Vector t2vect_Zero[]; // PORT: 8-byte object, declared unsized so it is not $gp-addressed
 
 struct sPart_2598 {
@@ -1245,8 +1245,8 @@ extern "C" void tDrop_init_2598(sPart_2598* p, const t2Vector& pos, t2Vector* ra
  * within "Drop Max Width Height Difference" (cSplashToggles_m_DropMaxWidthHeightDifference), clamped to the minimum size and @p range y. The life is
  * random between "Drop Min/Max Life Span" (cSplashToggles_m_DropMinLifeSpan, cSplashToggles_m_DropMaxLifeSpan); the velocity starts at t2vect_Zero, the rotation at
  * a random 0-360 degrees and its change over the life within +/- cSplashToggles_m_DropMaxRotationChange (the menu labels this one "Crystal Max
- * Rotation Overall Change"); the tint is a random blend of "Drop Tint Min" (D_005046E0) and "Drop Tint Max"
- * (D_005046F0). Sets the drop active and its age to 0.
+ * Rotation Overall Change"); the tint is a random blend of "Drop Tint Min" (cSplashToggles_m_DropTintMin) and "Drop Tint Max"
+ * (cSplashToggles_m_DropTintMax). Sets the drop active and its age to 0.
  *
  * @param drop  the drop
  * @param pos  the screen position
@@ -1268,7 +1268,7 @@ extern "C" void tDrop_init_2598(sPart_2598* drop, const t2Vector& pos, t2Vector*
     drop->angle = randf_2598() * 360.0f;
     drop->spin = randRange_2598(-cSplashToggles_m_DropMaxRotationChange_2598.v, cSplashToggles_m_DropMaxRotationChange_2598.v);
     float tintMix = randf_2598();
-    drop->color = D_005046E0 * (1.0f - tintMix) + D_005046F0 * tintMix;
+    drop->color = cSplashToggles_m_DropTintMin * (1.0f - tintMix) + cSplashToggles_m_DropTintMax * tintMix;
 }
 #endif
 
@@ -1292,7 +1292,7 @@ extern sTun_2810 cSplashToggles_m_DropMaxPushOffSpeed_2810 __asm__("cSplashToggl
 extern sTun_2810 cSplashToggles_m_DropMaxVelocity_2810 __asm__("cSplashToggles_m_DropMaxVelocity");
 extern sTun_2810 cSplashToggles_m_DropMinVelocityUsage_2810 __asm__("cSplashToggles_m_DropMinVelocityUsage");
 extern sTun_2810 cSplashToggles_m_DropMaxVelocityUsage_2810 __asm__("cSplashToggles_m_DropMaxVelocityUsage");
-extern sTun_2810 D_004A55B8_2810 __asm__("D_004A55B8");
+extern sTun_2810 D_004A55B8_2810 __asm__("kSplashScreenCenter");
 extern sTun_2810 D_004A55BC_2810 __asm__("D_004A55BC");
 
 // PORT: sqrt.s (sqrtf without errno check)
@@ -1371,7 +1371,7 @@ extern "C" void tDrop_update_2810(sPart_2810* p, float t) __asm__("tDrop_update"
  * Moves a screen-splash drop one frame and deactivates it when it expires or leaves the 640x480 screen.
  *
  * Ages it by 1/60, jiggles the velocity by random amounts ("Drop Min/Max Velocity Jiggle X/Y", cSplashToggles_m_DropMinVelocityJiggleX..AC) and
- * pushes it away from the screen centre (D_004A55B8, D_004A55BC) by a random "Drop Min/Max Push Off Speed" scaled by
+ * pushes it away from the screen centre (kSplashScreenCenter, D_004A55BC) by a random "Drop Min/Max Push Off Speed" scaled by
  * how far @p cameraSpeed is above "Min Velocity For Pushoff" (cSplashToggles_m_MinVelocityForPushoff) towards 120 (clamped 0-1). The size grows by a random
  * "Drop Min/Max Size Growth", the speed is capped at "Drop Maximum Velocity" and the position moves by the velocity
  * scaled per axis by a random "Drop Min/Max Velocity Usage" factor.
@@ -1608,8 +1608,8 @@ struct sV4_2D70 {
     sV4_2D70(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
 };
 
-extern sV4_2D70 D_00504700;
-extern sV4_2D70 D_00504710;
+extern sV4_2D70 cSplashToggles_m_CrystalTintMin;
+extern sV4_2D70 cSplashToggles_m_CrystalTintMax;
 extern sV2_2D70 t2vect_Zero_2D70[] __asm__("t2vect_Zero"); // PORT: 8-byte object, declared unsized so it is not $gp-addressed
 
 struct sPart_2D70 {
@@ -1667,7 +1667,7 @@ extern "C" void tCrystal_init_2D70(sPart_2D70* p, const sV2_2D70& pos, int n) __
  * The width is random between "Crystal Min/Max Size" (cSplashToggles_m_CrystalMinSize, cSplashToggles_m_CrystalMaxSize); the height is the width plus a random
  * amount within "Crystal Max Width Height Difference", clamped to the same range; both shrink by 0.7 per crystal
  * already placed in the group (@p n). The life is random between "Crystal Min/Max Life Span"; the velocity starts at
- * t2vect_Zero, the tint is a random blend of "Crystal Tint Min/Max" (D_00504700, D_00504710), the rotation a random
+ * t2vect_Zero, the tint is a random blend of "Crystal Tint Min/Max" (cSplashToggles_m_CrystalTintMin, cSplashToggles_m_CrystalTintMax), the rotation a random
  * 0-360 degrees and its change within +/- cSplashToggles_m_CrystalMaxRotationChange. Clears the jiggle timer and direction (+0x40..+0x48) and +0x0 (On
  * Tour mNumSpawned), and sets the crystal active.
  *
@@ -1691,7 +1691,7 @@ extern "C" void tCrystal_init_2D70(sPart_2D70* crystal, const sV2_2D70& pos, int
     crystal->pos = pos;
     crystal->vel = t2vect_Zero_2D70[0];
     float tintMix = randf_2D70();
-    crystal->color = D_00504700 * (1.0f - tintMix) + D_00504710 * tintMix;
+    crystal->color = cSplashToggles_m_CrystalTintMin * (1.0f - tintMix) + cSplashToggles_m_CrystalTintMax * tintMix;
     crystal->angle = randf_2D70() * 360.0f;
     crystal->spin = randSym_2D70(cSplashToggles_m_CrystalMaxRotationChange_2D70.v);
     crystal->f40 = 0;
@@ -1721,7 +1721,7 @@ extern sTun_3030 cSplashToggles_m_CrystalMaxSizeGrowth_3030 __asm__("cSplashTogg
 extern sTun_3030 cSplashToggles_m_CrystalMinPushOffSpeed_3030 __asm__("cSplashToggles_m_CrystalMinPushOffSpeed");
 extern sTun_3030 cSplashToggles_m_CrystalMaxPushOffSpeed_3030 __asm__("cSplashToggles_m_CrystalMaxPushOffSpeed");
 extern sTun_3030 cSplashToggles_m_CrystalMaxVelocity_3030 __asm__("cSplashToggles_m_CrystalMaxVelocity");
-extern sTun_3030 D_004A55B8_3030 __asm__("D_004A55B8");
+extern sTun_3030 D_004A55B8_3030 __asm__("kSplashScreenCenter");
 extern sTun_3030 D_004A55BC_3030 __asm__("D_004A55BC");
 
 // PORT: sqrt.s (sqrtf without errno check)
@@ -1801,7 +1801,7 @@ extern "C" void tCrystal_update_3030(sPart_3030* p, float t) __asm__("tCrystal_u
  *
  * Ages it by 1/60; when its jiggle timer (+0x40) runs out it picks a new one ("Crsytal Min/Max Time In One Jiggle
  * Direction") and a new random jiggle (+0x44, +0x48, "Crystal Min/Max Velocity Jiggle X/Y") that is added to the
- * velocity every frame. It is pushed away from the screen centre (D_004A55B8, D_004A55BC) by a random "Crystal Min/Max
+ * velocity every frame. It is pushed away from the screen centre (kSplashScreenCenter, D_004A55BC) by a random "Crystal Min/Max
  * Push Off Speed" scaled by how far @p cameraSpeed is above "Min Velocity For Pushoff" towards 120 (clamped 0-1), grows by a
  * random "Crystal Min/Max Size Growth", has its speed capped at "Crystal Maximum Velocity" and moves by its velocity.
  *

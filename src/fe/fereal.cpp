@@ -158,7 +158,7 @@ extern "C" cUIState* cFEStateRewardGalleryCheatChars_cFEStateRewardGalleryCheatC
 extern char gFlowState;
 extern int gInLodge;
 extern int cFEPopupSelectMultiplayerMode_selectedMode;
-extern int D_004A19DC;
+extern int cFECustom_careerStartFlag;
 extern int cBENewRaceInterface_bIsBamLocation;
 extern int cFEStateNet_fePath;
 extern int cUITemplate_MAP_mMapStyle;
@@ -303,7 +303,7 @@ extern "C" void* cFECustom_getNextState(void** self, sFEStateGNS* st, int pData)
                     cBENewRaceInterface_bIsBamLocation = one;
                 }
                 nr->submit();
-                D_004A19DC = 1;
+                cFECustom_careerStartFlag = 1;
                 SSXApp->setNextModule(
                     cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, str_cPreGameLoadScreen, 0x100, 0)));
                 break;
@@ -1279,12 +1279,12 @@ extern "C" void cFEAsyncManager_Update(void* p);
 extern "C" void LobbyMan_update(void* p);
 extern const char str_MoviePlayer[];
 extern int cRealFE_mMovieList;
-extern int D_004A19D0;
-extern int D_004A19E0;
-extern int D_004A19E4;
-extern int D_00441248[];
-extern int D_0044124C[];
-extern int D_00441250[];
+extern int cRealFE_currentMovie;
+extern int cRealFE_introDJAudioFile;
+extern int cRealFE_introAudioFile;
+extern int cRealFE_eaBigMovieFile[];
+extern int cRealFE_thxMovieFile[];
+extern int cRealFE_introDJMovieFile[];
 extern int D_00441254[];
 extern unsigned int cBEOptionInterface_mOption[];
 extern int EnableOnline;
@@ -1296,7 +1296,7 @@ extern int EnableOnline;
  * Does nothing while +0xB5ADC (a frame counter that cRealFE_render() counts down) is set; then calls
  * cFadeScreen_update(). If there is no movie player (+0xB5AD4) and cRealFE_mMovieList has a bit set, it creates one
  * ("MoviePlayer", 68 bytes) and starts the movie of the lowest set bit (1, 2 or 4; for 4 the file depends on the BE
- * option bits and cSSXAudio_PlayIntroMovieWithDJ), clearing that bit and recording it in D_004A19D0; bit 4 also makes the movie
+ * option bits and cSSXAudio_PlayIntroMovieWithDJ), clearing that bit and recording it in cRealFE_currentMovie; bit 4 also makes the movie
  * skippable (+0xB5AD8). While a movie plays it runs cMoviePlayer_asyncUpdate() and, when skippable, ends it on a
  * press of input 0x70 or 122 on either pad; when it ends the player is destroyed, +0xB5ADC is set to 1 and, if no
  * movie is left, cMusicSys_ResumeSong is called on the audio object (+0x118). Without a movie it updates the UI engine (+0xC,
@@ -1317,24 +1317,24 @@ void cRealFE::update()
             int movieBits = cRealFE_mMovieList;
             mMovieSkippable = 0;
             if (movieBits & 1) {
-                (*(int*)&info.sVideoFileName) = D_00441248[0];
+                (*(int*)&info.sVideoFileName) = cRealFE_eaBigMovieFile[0];
                 cRealFE_mMovieList = movieBits & 0xFFFFFFFE;
-                D_004A19D0 = 1;
+                cRealFE_currentMovie = 1;
             } else if (movieBits & 2) {
-                (*(int*)&info.sVideoFileName) = D_0044124C[0];
+                (*(int*)&info.sVideoFileName) = cRealFE_thxMovieFile[0];
                 cRealFE_mMovieList = movieBits & 0xFFFFFFFD;
-                D_004A19D0 = 2;
+                cRealFE_currentMovie = 2;
             } else if (movieBits & 4) {
                 cBE_getInterface_Fv(cBE_getBE(), 4);
                 if (((cBEOptionInterface_mOption[0] >> 22) & 7) == 0 && cSSXAudio_PlayIntroMovieWithDJ(cAudioInterface_bxAudio()) != 0) {
-                    (*(int*)&info.sAudioFileName) = D_004A19E0;
-                    (*(int*)&info.sVideoFileName) = D_00441250[0];
+                    (*(int*)&info.sAudioFileName) = cRealFE_introDJAudioFile;
+                    (*(int*)&info.sVideoFileName) = cRealFE_introDJMovieFile[0];
                 } else {
-                    (*(int*)&info.sAudioFileName) = D_004A19E4;
+                    (*(int*)&info.sAudioFileName) = cRealFE_introAudioFile;
                     (*(int*)&info.sVideoFileName) = D_00441254[0];
                 }
                 cRealFE_mMovieList &= 0xFFFFFFFB;
-                D_004A19D0 = 4;
+                cRealFE_currentMovie = 4;
                 mMovieSkippable = 1;
             }
             info.bSoundOn = 1;

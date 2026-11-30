@@ -46,7 +46,7 @@ struct tWorldPainterQuery; // worldpainter/worldpainterquery.h
 // AudioTable (0x28, all_in_one_sound.cpp) with TABLE_Scale(AudioTable* table, float input) and TABLE_Scale(int
 // tableIndex, float input) over AudioTable gAudioTables[4]; [R] retail's pair has the same shapes: AudioTable_evaluate walks
 // x[0..4] and interpolates y (TABLE_Scale(AudioTable*, float)), AudioTable_evaluateByIndex(i, v) = AudioTable_evaluate(&gAudioTables[i], v)
-// (gAudioTables = 0x00445898); [U] the cSSXAudio *Program methods pass their curves (D_00482AF8..cSSXAudio_wipeoutVolumeCurve) to it.
+// (gAudioTables = 0x00445898); [U] the cSSXAudio *Program methods pass their curves (cSSXAudio_chatterVolumeCurve..cSSXAudio_wipeoutVolumeCurve) to it.
 struct AudioTable {
     float x[5];                     // 0x00 [O]; [U] the keys, ascending
     float y[5];                     // 0x14 [O]; [U] the value at each key

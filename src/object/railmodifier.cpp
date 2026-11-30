@@ -8267,7 +8267,7 @@ INCLUDE_ASM("object/railmodifier", cPS2DeferManager_buildDmaChains);
 #ifdef SKIP_ASM
 extern void* SPRMan;
 extern char* cGraphicsMan_TheGraphicsMan_railmodifier __asm__("cGraphicsMan_TheGraphicsMan");
-extern const int D_004A4058[];
+extern const int cPS2DeferManager_passSplitTypes[];
 extern "C" void cPS2DeferManager_bucketRecords(cPS2DeferManager* self);
 extern "C" void cPS2DeferManager_writeDefaultState(cPS2DeferManager* self, ulong** pp);
 extern "C" void cPS2DeferManager_sortItems(cPS2DeferManager* self);
@@ -8319,14 +8319,14 @@ static inline void resetState_3490(sRail20_2CC8* d)
  * Buckets the records (cPS2DeferManager_bucketRecords), writes the default state (cPS2DeferManager_writeDefaultState), sorts the buckets (cPS2DeferManager_sortItems),
  * resets the texture use table (resetTextureUseTable) and prepares the texture manager (cGraphicsMan_TheGraphicsMan +0x18F4:
  * cTextureMan_resetBoundTextures and vramHeap_moveLinksToScratchpad on +0x1F60). It records each texture's last use and use count in cPS2DeferManager_textureUseTable, then
- * splits the sorted list into three passes at the pass types in D_004A4058 (state word 2 bits 5-9). For every bucket it
+ * splits the sorted list into three passes at the pass types in cPS2DeferManager_passSplitTypes (state word 2 bits 5-9). For every bucket it
  * writes the state change (cPS2DeferManager_writeStateChange) when the state differs, the texture setup (cTextureMan_ensureContextTextures) and a CALL to the
  * bucket's chain, whose tail becomes a RET. After a type-6 pass it runs cPS2GraphicsMan_queueDepthFogPass per entry and resets the state;
  * after a type-9 pass it ends both chains with END tags, reports their positions in out1/out2 and runs
  * cPS2GraphicsMan_queueLightGlowPass/cPS2GraphicsMan_queueScreenTintPass per entry. Finally it ends both chains, stores the main chain's end in *pktAddr and
  * closes the texture manager (vramHeap_moveLinksFromScratchpad).
  *
- * Likely bug: the copy of D_004A4058 holds two pass types, so the third pass switches on an unwritten stack word.
+ * Likely bug: the copy of cPS2DeferManager_passSplitTypes holds two pass types, so the third pass switches on an unwritten stack word.
  *
  * @param pktAddr  main chain cursor (in: start, out: end)
  * @param out1  receives the main chain position after the type-9 pass
@@ -8372,7 +8372,7 @@ extern "C" void cPS2DeferManager_buildDmaChains(sRmBatch_3490* self, int* pktAdd
                 idx++;
             }
         }
-        split = *(const sRmPassTypes_3490*)D_004A4058;
+        split = *(const sRmPassTypes_3490*)cPS2DeferManager_passSplitTypes;
         for (int j = 0; j < 2; j++) {
             int lo = (j == 0) ? 0 : bounds[j - 1];
             int hi = self->nItems;
@@ -8957,14 +8957,14 @@ void cPS2DeferManager::setCurrentState(const sDrawState* src)
 INCLUDE_ASM("object/railmodifier", cPS2DeferManager_writeVu1ProgramSetup);
 #ifdef SKIP_ASM
 // VU1 microprogram chains (static .vutext DMA chains) and their constant blocks.
-extern char D_0042E590[];
-extern char D_00430A80[];
+extern char vu1_deferProgramChain1[];
+extern char vu1_deferProgramChain2[];
 extern char D_00434990[];
-extern char D_00435BD0[];
-extern char D_00439A40[];
+extern char vu1_deferProgramChain3[];
+extern char vu1_deferProgramChain4[];
 extern char D_0043B3F0[];
-extern char D_0044B080[];
-extern char D_0044B140[];
+extern char vu1_deferProgram1Constants[];
+extern char vu1_deferProgram3Constants[];
 extern int D_004A5990;
 
 // PORT: PS2-only VU0 inline asm (64-byte matrix copy).
@@ -9092,8 +9092,8 @@ static inline void putQw_4CD0(ulong*& p, const void* src, int n)
  *
  * Uses the current matrix record (+0x69CC0 into the 0x180-byte records at +0x69CD0). Mode 0 writes the program's CALL
  * and its constants, mode 1 only the per-matrix constants, mode 2 only the per-draw CALL to w3 (types 6, 7). Types 1,
- * 2, 3 and 6 unpack record quadwords 8-13; type 1 CALLs D_0042E590, type 2 D_00430A80 (with fixed GS data, two
- * cBezierMan_TheBezierMan buffers and 1/3, 1/5, 1/7 constants), type 3 D_00435BD0; type 4 CALLs D_00439A40 with the
+ * 2, 3 and 6 unpack record quadwords 8-13; type 1 CALLs vu1_deferProgramChain1, type 2 vu1_deferProgramChain2 (with fixed GS data, two
+ * cBezierMan_TheBezierMan buffers and 1/3, 1/5, 1/7 constants), type 3 vu1_deferProgramChain3; type 4 CALLs vu1_deferProgramChain4 with the
  * world-view set (mode 0) or the world-clip set (mode 1); type 5 CALLs D_0043B3F0 with the screen set; type 6 CALLs
  * D_00434990 and adds the world matrix times a texture bias matrix built once into D_004FFB80 (flag D_004A5990); types
  * 6 and 7 add a CALL to w3 when it is nonzero. Types 0 and 8 write nothing.
@@ -9116,9 +9116,9 @@ void cPS2DeferManager::writeVu1ProgramSetup(int type, int mode, unsigned int w3,
     case 1:
         switch (mode) {
         case 0:
-            pk.p[0] = DMA_CALL_4CD0(D_0042E590);
+            pk.p[0] = DMA_CALL_4CD0(vu1_deferProgramChain1);
             pk.p[1] = 0;
-            pk.p[2] = ((ulong)(int)D_0044B080 << 32) | 0x3000000C;
+            pk.p[2] = ((ulong)(int)vu1_deferProgram1Constants << 32) | 0x3000000C;
             pk.p[3] = 0;
             pk.p += 4;
         case 1:
@@ -9143,7 +9143,7 @@ void cPS2DeferManager::writeVu1ProgramSetup(int type, int mode, unsigned int w3,
         case 0: {
             float k[4];
             int* ki = (int*)k;
-            pk.p[0] = DMA_CALL_4CD0(D_00430A80);
+            pk.p[0] = DMA_CALL_4CD0(vu1_deferProgramChain2);
             pk.p[1] = 0;
             pk.p[2] = 0x1000000D;
             pk.p[3] = 0;
@@ -9216,7 +9216,7 @@ void cPS2DeferManager::writeVu1ProgramSetup(int type, int mode, unsigned int w3,
     case 3:
         switch (mode) {
         case 0:
-            pk.p[0] = DMA_CALL_4CD0(D_00435BD0);
+            pk.p[0] = DMA_CALL_4CD0(vu1_deferProgramChain3);
             pk.p[1] = 0;
             pk.p[2] = 0x10000008;
             pk.p[3] = 0;
@@ -9231,7 +9231,7 @@ void cPS2DeferManager::writeVu1ProgramSetup(int type, int mode, unsigned int w3,
             pk.p[18] = 0x000002C20000010C;
             pk.p[19] = 0;
             pk.p += 0x14;
-            pk.p[0] = ((ulong)(int)D_0044B140 << 32) | 0x30000007;
+            pk.p[0] = ((ulong)(int)vu1_deferProgram3Constants << 32) | 0x30000007;
             pk.p[1] = 0;
             pk.p += 2;
             break;
@@ -9255,7 +9255,7 @@ void cPS2DeferManager::writeVu1ProgramSetup(int type, int mode, unsigned int w3,
     case 4:
         switch (mode) {
         case 0: {
-            pk.p[0] = DMA_CALL_4CD0(D_00439A40);
+            pk.p[0] = DMA_CALL_4CD0(vu1_deferProgramChain4);
             pk.p[1] = 0;
             pk.p[2] = 0x10000008;
             pk.p[3] = 0;

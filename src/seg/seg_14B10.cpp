@@ -2239,9 +2239,9 @@ struct sTrickDesc {
     unsigned int f59 : 5;
 };
 
-extern char* D_0043D118[];
-extern char* D_0043D130[];
-extern char* D_0043CF40[];
+extern char* gStrTrickNameRail[];
+extern char* gStrTrickNameRailspin[];
+extern char* gStrTrickNameTakeoff[];
 extern char* D_0043CF60[];
 extern char* D_0043CF70[];
 extern char* D_0043CFB0[];
@@ -2269,11 +2269,11 @@ extern "C" void gGenTrickName_desc(char* out, sTrickDesc* t, int) __asm__("gGenT
 extern "C" void gGenTrickName_desc(char* out, sTrickDesc* nameDef, int)
 {
     const char* part;
-    part = D_0043D118[nameDef->f0];
+    part = gStrTrickNameRail[nameDef->f0];
     while (*part) *out++ = *part++;
-    part = D_0043D130[nameDef->f3];
+    part = gStrTrickNameRailspin[nameDef->f3];
     while (*part) *out++ = *part++;
-    part = D_0043CF40[nameDef->f7];
+    part = gStrTrickNameTakeoff[nameDef->f7];
     while (*part) *out++ = *part++;
     part = D_0043CF60[nameDef->f10];
     while (*part) *out++ = *part++;
