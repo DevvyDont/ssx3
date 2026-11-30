@@ -92,4 +92,22 @@ CHECK_OFFSET(cFEStateStats, mbShowTime, 0x6EC);
 CHECK_SIZE(cFEStateStats, 0x6F0);
 __asm__("_vt$13cFEStateStats = cFEStateStats_vtbl");   // g++'s name for the retail vtable
 
+// One row of cFEStateStats_courseTable (29 rows of 0x10 bytes): a course of an event on the high-score screen. The
+// struct's name is ours; its members are named from [U] cFEStateStats_fillCourseList's use.
+struct sStatsCourseEntry {
+    int miRankSlot;                 // 0x0 [U] the "CourseList" entry's data; the LobbyMan rank slot that
+                                    //     requestResults asks for (0..28)
+    int miLocation;                 // 0x4 [U] cBENewRaceInterface_getLocationName's id: the course's name
+    int miEvent;                    // 0x8 [U] compared with the selected "EventList" entry's data (the event key)
+    int miMode;                     // 0xC [U] compared with cFEStateStats::miMode
+};
+
+CHECK_OFFSET(sStatsCourseEntry, miRankSlot, 0x0);
+CHECK_OFFSET(sStatsCourseEntry, miLocation, 0x4);
+CHECK_OFFSET(sStatsCourseEntry, miEvent, 0x8);
+CHECK_OFFSET(sStatsCourseEntry, miMode, 0xC);
+CHECK_SIZE(sStatsCourseEntry, 0x10);
+
+extern sStatsCourseEntry cFEStateStats_courseTable[29];
+
 #endif /* FE_FESTATESTATS_H */

@@ -27,6 +27,7 @@
 #include "layout.h"
 #include "bx/bxstring.h"
 #include "bx/memman.h"              // __builtin_delete (cChallenger's destructor's delete)
+#include "online/lobbyman.h"        // tLobbyStats
 
 struct BuddyApiRefT;
 struct cPrivateMessage;
@@ -243,13 +244,11 @@ public:
     int mbPowerUps;                 // 0x1C [R] 6th number as 0/1; [U] the popup: race-option bit 8 (power-ups) (view f1C)
     int miNumberAI;                 // 0x20 [R] 7th number; [U] the popup's cBENewRaceInterface_setNumberAI (view numAI)
     int mbPointIcons;               // 0x24 [R] 8th number as 0/1; [U] the popup: race-option bit 7 (point icons) (view f24)
-    // 0x28..0x3B: the challenger's lobby stats, a tLobbyStats (online/lobbyman.h, 0x14) that the popup block-copies into
-    // LobbyMan::mOpponentStats (view info[5]); written out as its five words with tLobbyStats' names.
-    int mRank;                      // 0x28 [R] the 4th number after the signature ("rank"); [U] tLobbyStats::mRank
-    int mWins;                      // 0x2C [R] 1st number after the signature (tLobbyStats::mWins, "STAT" field 2)
-    int mGamesPlayed;               // 0x30 [R] 2nd number after it (tLobbyStats::mGamesPlayed, "STAT" fields 2 + 3 + 4)
-    int mDisconnects;               // 0x34 [R] 3rd number after it (tLobbyStats::mDisconnects, "STAT" field 6)
-    int mPing;                      // 0x38 never written by BuddyMan_addChallenge; copied by the popup as tLobbyStats::mPing
+    tLobbyStats mStats;             // 0x28 (name ours, as LobbyMan's) the challenger's lobby stats; [U] the challenge
+                                    //      popup block-copies it into LobbyMan::mOpponentStats (view info[5]).
+                                    //      [R] BuddyMan_addChallenge stores mRank (the 4th number after the
+                                    //      signature), mWins / mGamesPlayed / mDisconnects (the 1st-3rd); mPing is
+                                    //      never written there
     //   the vptr 0x3C [R] cChallenger_vtbl (BuddyMan_addChallenge, the dtor); [U] BuddyMan_declineChallenge /
     //   BuddyMan_destroyBuddyApi delete through it
 
@@ -268,10 +267,10 @@ public:
         mbPowerUps = powerUps;
         miNumberAI = numberAI;
         mbPointIcons = pointIcons;
-        mWins = wins;
-        mGamesPlayed = gamesPlayed;
-        mDisconnects = disconnects;
-        mRank = rank;
+        mStats.mWins = wins;
+        mStats.mGamesPlayed = gamesPlayed;
+        mStats.mDisconnects = disconnects;
+        mStats.mRank = rank;
     }
     virtual ~cChallenger();         // 1 (_$_11cChallenger)
 };
@@ -286,11 +285,7 @@ CHECK_OFFSET(cChallenger, mbMultipliers, 0x18);
 CHECK_OFFSET(cChallenger, mbPowerUps, 0x1C);
 CHECK_OFFSET(cChallenger, miNumberAI, 0x20);
 CHECK_OFFSET(cChallenger, mbPointIcons, 0x24);
-CHECK_OFFSET(cChallenger, mRank, 0x28);
-CHECK_OFFSET(cChallenger, mWins, 0x2C);
-CHECK_OFFSET(cChallenger, mGamesPlayed, 0x30);
-CHECK_OFFSET(cChallenger, mDisconnects, 0x34);
-CHECK_OFFSET(cChallenger, mPing, 0x38);
+CHECK_OFFSET(cChallenger, mStats, 0x28);
 CHECK_SIZE(cChallenger, 0x40);
 __asm__("_vt$11cChallenger = cChallenger_vtbl");   // g++'s name for the retail vtable
 

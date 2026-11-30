@@ -358,15 +358,15 @@ INCLUDE_ASM("ui/uithing", cUIText_getFont);
 /**
  * Returns the font of the text widget's font slot from the UI engine's font interface.
  *
- * @return the cFont (as int), or 0 without a font interface
+ * @return the cFont, or 0 without a font interface
  */
-int cUIText::getFont()
+cFont* cUIText::getFont()
 {
     cUIEngine* engine = mpScreen->mpState->mpEngine;
     if (engine != 0) {
         // the font index is tAttrText::mFont, read as the low byte of mAttrText (EA's tAttrText is one byte);
         // indexing from &mFontEntry[0] keeps retail's index-first address add
-        return (int)(&engine->mpFontInterface->mFontEntry[0])[*(unsigned char*)&mAttrText & 3].mpFont;
+        return (&engine->mpFontInterface->mFontEntry[0])[*(unsigned char*)&mAttrText & 3].mpFont;
     }
     return 0;
 }

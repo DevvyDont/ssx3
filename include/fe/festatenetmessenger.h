@@ -37,6 +37,11 @@ struct tFEStringPtrVector {
 
     // Methods bound to their retail symbols by asm labels.
     void insertAux(cBXString** pos, cBXString* const& x) __asm__("tFEStringPtrVector_insertAux");
+
+    // [L] gcc-2.95.3 libstdc++/stl/stl_vector.h's inline begin / operator[] (the vector is
+    // std::vector<cBXString*>: insertAux is its _M_insert_aux).
+    cBXString** begin() { return mpStart; }
+    cBXString*& operator[](unsigned int n) { return *(begin() + n); }
 };
 
 CHECK_OFFSET(tFEStringPtrVector, unk_00, 0x0);

@@ -303,17 +303,16 @@ void operator_delete(int*);
  * the head's next and prev to the head. The head itself is kept. The LobbyMan destructor uses it on mEventList; the
  * async-file and lobby-tag code use it on their own lists.
  */
-void tLobbyEventList::clear()
+void sEventList::clear()
 {
-    typedef _List_node<online_Event*> Node;
-    Node *node = (Node*)((Node*)mpHead)->_M_next;
-    while (node != ((Node*)mpHead)) {
-        Node *n = node;
-        node = (Node*)node->_M_next;
+    tEventListNode* node = (tEventListNode*)mpHead->_M_next;
+    while (node != mpHead) {
+        tEventListNode* n = node;
+        node = (tEventListNode*)node->_M_next;
         operator_delete((int *)n);
     }
-    ((Node*)mpHead)->_M_next = mpHead;
-    ((Node*)mpHead)->_M_prev = mpHead;
+    mpHead->_M_next = mpHead;
+    mpHead->_M_prev = mpHead;
 }
 #endif
 
@@ -4922,17 +4921,6 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 extern char str_sp_E7B0[] __asm__("str_sp");
 extern char str_StlBlock[];
 
-struct sListNode_E7B0 {
-    sListNode_E7B0* next;   // 0x0
-    sListNode_E7B0* prev;   // 0x4
-    int data;               // 0x8
-};
-
-struct sList_E7B0 {
-    int count;              // 0x0
-    sListNode_E7B0* head;   // 0x4
-};
-
 /**
  * Constructs an online front-end state with no engine and no parent (the default constructor).
  *
@@ -4948,10 +4936,10 @@ cFEStateNet::cFEStateNet()
 {
     // An unused 16-byte local is needed to reproduce the 0x40-byte frame.
     int framePad[4];
-    sList_E7B0* msgList = (sList_E7B0*)(&mMsgList);
-    mMsgList.mpNode = (void*)((sListNode_E7B0*)cMemMan_alloc(0xC, str_StlBlock, 0x20000000, 0));
-    msgList->head->next = (sListNode_E7B0*)mMsgList.mpNode;
-    msgList->head->prev = (sListNode_E7B0*)mMsgList.mpNode;
+    sEventList* msgList = &mMsgList;
+    mMsgList.mpHead = (tEventListNode*)cMemMan_alloc(0xC, str_StlBlock, 0x20000000, 0);
+    msgList->mpHead->_M_next = mMsgList.mpHead;
+    msgList->mpHead->_M_prev = mMsgList.mpHead;
 }
 #endif
 

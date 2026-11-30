@@ -2129,7 +2129,7 @@ void cFEStateNetMessenger::colourRow(unsigned int index, int flag)
     }
     persona->setColour(tARGB(1.0f, 0.0f, 0.0f, 0.0f));
     switch (getBuddyStatus(BuddyMan_findRosterEntryNoCase(GetSession_001A66A8(),
-            *(cBXString**)((char*)mNames.mpStart + (idx << 2))))) {
+            mNames[idx]))) {
     case cFEStateNetMessenger::kBuddyOnline:
         overlay->setColour(tARGB(1.0f, 0.5372549295425415f, 0.7411764860153198f, 0.874509871006012f));
         break;
@@ -3329,10 +3329,10 @@ cFEStateNet::cFEStateNet(cUIEngine* engine, cUIState* owner)
 {
     // An unused 16-byte local is needed to reproduce the 0x40-byte frame.
     int framePad[4];
-    tFEStateNetMsgList* msgList = &mMsgList;
-    mMsgList.mpNode = cMemMan_alloc(0xC, str_StlBlock, 0x20000000, 0);
-    ((_List_node<void*>*)msgList->mpNode)->_M_next = mMsgList.mpNode;
-    ((_List_node<void*>*)msgList->mpNode)->_M_prev = mMsgList.mpNode;
+    sEventList* msgList = &mMsgList;
+    mMsgList.mpHead = (tEventListNode*)cMemMan_alloc(0xC, str_StlBlock, 0x20000000, 0);
+    msgList->mpHead->_M_next = mMsgList.mpHead;
+    msgList->mpHead->_M_prev = mMsgList.mpHead;
     mUserNum = 0;
 }
 #endif
@@ -3342,45 +3342,8 @@ INCLUDE_ASM("fe/feasyncfile", _$_11cFEStateNet);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void tLobbyEventList_clear(void* self);
 extern "C" void cUIState__cUIState(void* self, int flags) __asm__("_$_8cUIState");
 void operator_delete(int*);
-
-struct cObj_1A85D0 {
-    int pad;
-    virtual ~cObj_1A85D0();
-};
-
-struct sNode1A85D0 {
-    sNode1A85D0* next;
-    sNode1A85D0* prev;
-    cObj_1A85D0* data;
-};
-
-struct sIter1A85D0 {
-    sNode1A85D0* node;
-    sIter1A85D0(sNode1A85D0* x) : node(x) {}
-    sIter1A85D0(const sIter1A85D0& x) : node(x.node) {}
-    cObj_1A85D0*& operator*() const { return node->data; }
-};
-
-struct sList1A85D0 {
-    int alloc;
-    sNode1A85D0* node;
-    sIter1A85D0 begin() { return node->next; }
-    cObj_1A85D0*& front() { return *begin(); }
-    sIter1A85D0 erase(sIter1A85D0 pos)
-    {
-        sNode1A85D0* next = pos.node->next;
-        sNode1A85D0* prev = pos.node->prev;
-        prev->next = next;
-        next->prev = prev;
-        operator_delete((int*)pos.node);
-        return sIter1A85D0(next);
-    }
-    void pop_front() { erase(begin()); }
-    sNode1A85D0* first() { return node->next; }
-};
 
 extern void* cFEStateNet_vtbl[];
 extern "C" void f_1A85D0(cFEStateNet* self, int flags) __asm__("_$_11cFEStateNet");
@@ -3396,9 +3359,9 @@ extern "C" void f_1A85D0(cFEStateNet* self, int flags) __asm__("_$_11cFEStateNet
 extern "C" void f_1A85D0(cFEStateNet* self, int flags)
 {
     VPTR_OF(cListNode, self) = (void**)cFEStateNet_vtbl;
-    while (((sList1A85D0*)&self->mMsgList)->first() != (sNode1A85D0*)self->mMsgList.mpNode) {
-        cObj_1A85D0* queuedEvent = ((sList1A85D0*)&self->mMsgList)->front();
-        ((sList1A85D0*)&self->mMsgList)->pop_front();
+    while (self->mMsgList.first() != self->mMsgList.mpHead) {
+        online_Event* queuedEvent = self->mMsgList.front();
+        self->mMsgList.pop_front();
         if (queuedEvent) {
             delete queuedEvent;
         }
@@ -3407,9 +3370,9 @@ extern "C" void f_1A85D0(cFEStateNet* self, int flags)
         cMemMan_free(self->mpPopupTextBuf);
         self->mpPopupTextBuf = 0;
     }
-    sList1A85D0* msgList = (sList1A85D0*)&self->mMsgList;
-    tLobbyEventList_clear(msgList);
-    operator_delete((int*)msgList->node);
+    sEventList* msgList = &self->mMsgList;
+    msgList->clear();
+    operator_delete((int*)msgList->mpHead);
     self->mszTargetUser.~cBXString();
     cUIState__cUIState(self, flags);
 }
@@ -3676,29 +3639,19 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateNet_queueEvent);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern char str_StlBlock[];
 
-struct sListNode1A8AE8 {
-    void* mNext;
-    void* mPrev;
-    void* mData;
-};
-
-struct sListIter1A8AE8 {
-    sListNode1A8AE8* mNode;
-    sListIter1A8AE8(sListNode1A8AE8* x) : mNode(x) {}
-    sListIter1A8AE8(const sListIter1A8AE8& x) : mNode(x.mNode) {}
-};
-
-static inline sListIter1A8AE8 ListInsert1A8AE8(sListIter1A8AE8 pos, void* const& x)
+// The std::list<online::Event*>::insert(pos, x) that queueEvent inlines (SGI STL's code as g++ 2.95 ships it; the
+// name is ours, as in bx/bxstringctor; the node and iterator: online/eventlist.h).
+static inline tEventListIter EventList_insert(tEventListIter pos, online_Event* const& x)
 {
-    sListNode1A8AE8* tmp = (sListNode1A8AE8*)operator new(0xC, str_StlBlock, 0x20000000, 0);
-    void** data = &tmp->mData;
+    tEventListNode* tmp = (tEventListNode*)operator new(0xC, str_StlBlock, 0x20000000, 0);
+    online_Event** data = &tmp->_M_data;
     if (data != 0) {
         *data = x;
     }
-    tmp->mNext = pos.mNode;
-    tmp->mPrev = pos.mNode->mPrev;
-    ((sListNode1A8AE8*)(pos.mNode->mPrev))->mNext = tmp;
-    pos.mNode->mPrev = tmp;
+    tmp->_M_next = pos.node;
+    tmp->_M_prev = pos.node->_M_prev;
+    ((tEventListNode*)pos.node->_M_prev)->_M_next = tmp;
+    pos.node->_M_prev = tmp;
     return tmp;
 }
 
@@ -3712,9 +3665,9 @@ static inline sListIter1A8AE8 ListInsert1A8AE8(sListIter1A8AE8 pos, void* const&
 void cFEStateNet::queueEvent(online_Event* obj)
 {
     if (obj != 0) {
-        void* item = obj->clone();
+        online_Event* item = obj->clone();
         if (item != 0) {
-            ListInsert1A8AE8((sListNode1A8AE8*)mMsgList.mpNode, item);
+            EventList_insert(mMsgList.mpHead, item);
         }
     }
 }
@@ -3729,78 +3682,6 @@ extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_MenuSound(void* p, int id);
 void operator_delete(int* ptr);
 
-struct sNode1A8B88 {
-    sNode1A8B88* next;
-    sNode1A8B88* prev;
-    void* data;
-};
-
-struct sIter1A8B88 {
-    sNode1A8B88* node;
-    sIter1A8B88(sNode1A8B88* x) : node(x) {}
-    sIter1A8B88(const sIter1A8B88& x) : node(x.node) {}
-    void*& operator*() const { return node->data; }
-};
-
-struct sList1A8B88 {
-    int alloc;
-    sNode1A8B88* node;
-    sIter1A8B88 begin() { return node->next; }
-    void*& front() { return *begin(); }
-    sIter1A8B88 erase(sIter1A8B88 pos)
-    {
-        sNode1A8B88* next = pos.node->next;
-        sNode1A8B88* prev = pos.node->prev;
-        prev->next = next;
-        next->prev = prev;
-        operator_delete((int*)pos.node);
-        return sIter1A8B88(next);
-    }
-    void pop_front() { erase(begin()); }
-};
-
-
-class cFEState1A8B88 {
-public:
-    char pad[0x8];
-    // vptr at 0x8; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void pollBuddyMan();   // cFEStateNet_pollPendingMessages (name ours)
-    virtual void v28();
-    virtual void v29();
-    virtual int isProcessingEvents();
-    virtual int handleNetEvent(int msg, void* data);   // cFEStateNet_onNetEvent (name ours)
-};
-
-// PORT: the unit declares cFEStateNet_handleEvent as (void*, int, int) returning void*.
-extern "C" int cFEStateNet_handleEvent_impl(cFEState1A8B88* st, int msg, online_Event* data)
-    __asm__("cFEStateNet_handleEvent");
-
 /**
  * Receives an event for an online state: delivers network-error events at once and queues the others until the state
  * can process them.
@@ -3814,54 +3695,53 @@ extern "C" int cFEStateNet_handleEvent_impl(cFEState1A8B88* st, int msg, online_
  * popup defers events (mpPopup's mbDeferEventsFlag), it pops each queued event, passes it to entry 31, refreshes the
  * hints (entry 27) after 236/237/239/241/265/274/275 (menu sounds 7 for 236 and 8 for 265) and deletes it.
  *
- * @param st  the online state (this)
  * @param msg  event type
- * @param data  the online::Event (or the poll's 0)
+ * @param pParam  the online::Event (or the poll's 0)
  * @return 1 for a network-error event, otherwise 0
  */
-extern "C" int cFEStateNet_handleEvent_impl(cFEState1A8B88* st, int msg, online_Event* data)
+int cFEStateNet::handleEvent(int msg, void* pParam)
 {
-    cFEStateNet* net = (cFEStateNet*)st;
+    online_Event* data = (online_Event*)pParam;
     if ((unsigned int)(msg - 200) < 79) {
-        if ((unsigned int)(msg - 277) < 2 || net->mEventPending != 0) {
+        if ((unsigned int)(msg - 277) < 2 || mEventPending != 0) {
             if (msg == kNetEvent_ConnectionMsg && BuddyMan_mBuddyMan != 0) {
                 BuddyMan_clearConnectSettings(BuddyMan_mBuddyMan);
                 BuddyMan_disconnect(BuddyMan_mBuddyMan);
             }
-            if (st->isProcessingEvents() != 0) {
+            if (isProcessingEvents() != 0) {
                 if ((unsigned int)(msg - 277) < 2) {
-                    st->handleNetEvent(data->mType, data);
+                    onNetEvent(data->mType, data);
                 } else {
-                    st->handleNetEvent(277, 0);
+                    onNetEvent(277, 0);
                 }
-                net->mEventPending = 0;
+                mEventPending = 0;
             } else {
-                net->mEventPending = 1;
+                mEventPending = 1;
             }
             return 1;
         }
         if (msg != 276) {
-            net->queueEvent(data);
+            queueEvent(data);
         }
-        sList1A8B88* first = (sList1A8B88*)&net->mMsgList;
-        if (first->node->next != (sNode1A8B88*)net->mMsgList.mpNode) {
-            if (st->isProcessingEvents() == 0) {
+        sEventList* first = &mMsgList;
+        if (first->mpHead->_M_next != mMsgList.mpHead) {
+            if (isProcessingEvents() == 0) {
                 return 0;
             }
-            if (net->mAttrState & 6) {
-                cScreenPopup* popup = net->mpPopup;
+            if (mAttrState & 6) {
+                cScreenPopup* popup = mpPopup;
                 if (((char*)popup) != 0 && (char*)&popup->info != 0 && popup->info.mbDeferEventsFlag != 0) {
                     return 0;
                 }
             }
-            sList1A8B88* list = (sList1A8B88*)&net->mMsgList;
-            if (list->node->next == (sNode1A8B88*)net->mMsgList.mpNode) {
+            sEventList* list = &mMsgList;
+            if (list->mpHead->_M_next == mMsgList.mpHead) {
                 return 0;
             }
             do {
-                online_Event* item = (online_Event*)list->front();
+                online_Event* item = list->front();
                 list->pop_front();
-                st->handleNetEvent(item->mType, item);
+                onNetEvent(item->mType, item);
                 switch (item->mType) {
                 case 236:
                     cSSXAudio_MenuSound(cAudioInterface_bxAudio(), 7);
@@ -3870,19 +3750,19 @@ extern "C" int cFEStateNet_handleEvent_impl(cFEState1A8B88* st, int msg, online_
                 case 241:
                 case 274:
                 case 275:
-                    st->pollBuddyMan();
+                    pollPendingMessages();
                     break;
                 case 265:
                     cSSXAudio_MenuSound(cAudioInterface_bxAudio(), 8);
-                    st->pollBuddyMan();
+                    pollPendingMessages();
                     break;
                 }
                 delete item;
-            } while (list->node->next != (sNode1A8B88*)net->mMsgList.mpNode);
+            } while (list->mpHead->_M_next != mMsgList.mpHead);
         }
         return 0;
     }
-    st->handleNetEvent(msg, data);
+    onNetEvent(msg, data);
     return 0;
 }
 #endif
@@ -8936,8 +8816,7 @@ void cFEStateChallengeReceivedPopup::onCreateScreen()
     cBXString* name = &mszChallenger;
     cChallenger* challenge = (cChallenger*)BuddyMan_getChallengeFrom(BuddyMan_mBuddyMan, mszChallenger.Str);
     cBXString_operatorE(&LobbyMan_mLobbyMan->mOpponent, name);
-    // the stats words 0x28..0x3B are a tLobbyStats (online/buddyman.h)
-    LobbyMan_mLobbyMan->mOpponentStats = *(tLobbyStats*)&challenge->mRank;
+    LobbyMan_mLobbyMan->mOpponentStats = challenge->mStats;
     if (challenge == 0)
         return;
     cBXString_operatorE1(&LobbyMan_mLobbyMan->mMatch.mChallengeMessage, challenge->mMessage.Str);
@@ -18687,7 +18566,7 @@ bool cFEStateLobbyMenu::onGainTransition(int reset)
             if (miSelectedRoom >= n) {
                 miSelectedRoom = n - 1;
             }
-            cUIListBox_setCurrentEntryByIndex(list, *(unsigned char*)&miSelectedRoom);
+            list->setCurrentEntryByIndex((unsigned char)miSelectedRoom);
         }
         cUIMenu_setSelectedByIndex(mpMenuRoomMenus, miSelectedChannel);
         this->selectChannelRoom(mpChannelPair[miSelectedChannel]);
@@ -23934,24 +23813,18 @@ extern char str_EventList[];
 extern char str_CourseList[];
 extern char str_ResultsMenu[];
 
-struct sEntry1C49C8 {
-    int data;
-    int name;
-    int key;
-    int mode;
-};
-extern sEntry1C49C8 cFEStateStats_courseTable[];
 
 /**
  * Refills the high-score screen's "CourseList" with the courses of the selected event and asks for the first one's
  * results.
  *
- * Reads the selected "EventList" entry's data (the event key), clears "CourseList" (cUIListBox_deleteAllEntries) and walks the 29
- * entries {data, name, key, mode} of cFEStateStats_courseTable: each with that key and miMode is added with its location name
- * (cBENewRaceInterface_getLocationName on cBE_getInterface kind 0) and its data. When the first match's data is in
- * 0..28 it requests those results (cFEStateStats_requestResults), selects course 0 and row 0 of "ResultsMenu". Finally redraws the
- * rows (cFEStateStats_fillResultRows). Likely bug: with no matching entry the first-match copy is never written, so the range test
- * reads an uninitialised local. Returns early when either list box is missing.
+ * Reads the selected "EventList" entry's data (the event key), clears "CourseList" (cUIListBox_deleteAllEntries) and
+ * walks the 29 entries of cFEStateStats_courseTable: each with that miEvent and miMode is added with its location name
+ * (cBENewRaceInterface_getLocationName on cBE_getInterface kind 0) and its miRankSlot. When the first match's
+ * miRankSlot is in 0..28 it requests those results (cFEStateStats_requestResults), selects course 0 and row 0 of
+ * "ResultsMenu". Finally redraws the rows (cFEStateStats_fillResultRows). Likely bug: with no matching entry the
+ * first-match copy is never written, so the range test reads an uninitialised local. Returns early when either list box
+ * is missing.
  */
 void cFEStateStats::fillCourseList()
 {
@@ -23967,21 +23840,22 @@ void cFEStateStats::fillCourseList()
     }
     cUIListBox_deleteAllEntries(box);
     int found = 0;
-    sEntry1C49C8 first;
+    sStatsCourseEntry first;
     int i;
     for (i = 0; i < 29; i++) {
-        sEntry1C49C8 courseEntry = cFEStateStats_courseTable[i];
-        if (courseEntry.key == key && courseEntry.mode == miMode) {
-            cUIListBox_addEntryByAsciiString(box, cBENewRaceInterface_getLocationName(iface, courseEntry.name), courseEntry.data);
+        sStatsCourseEntry courseEntry = cFEStateStats_courseTable[i];
+        if (courseEntry.miEvent == key && courseEntry.miMode == miMode) {
+            cUIListBox_addEntryByAsciiString(box, cBENewRaceInterface_getLocationName(iface, courseEntry.miLocation),
+                                             courseEntry.miRankSlot);
             if (!found) {
                 first = courseEntry;
                 found = 1;
             }
         }
     }
-    if (first.data >= 0) {
-        if (first.data < 29) {
-            requestResults(first.data);
+    if (first.miRankSlot >= 0) {
+        if (first.miRankSlot < 29) {
+            requestResults(first.miRankSlot);
             cUIListBox_setCurrentEntryByIndex(box, 0);
             cUIMenu_setSelectedByIndex(cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ResultsMenu)), 0);
         }

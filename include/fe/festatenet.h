@@ -36,6 +36,7 @@
 #include "layout.h"
 #include "ui/uistate.h"
 #include "bx/bxstring.h"
+#include "online/eventlist.h"      // sEventList
 
 struct cListNode;
 struct cUIEngine;
@@ -44,20 +45,6 @@ struct cUIScreen;
 struct cUIText;
 struct cScreenPopup;
 struct cKeyboardPopup;
-
-// The pending-message queue at 0x6C8: an EA STL list (8 bytes). The constructor allocates its sentinel node with
-// cMemMan_alloc(0xC, "StlBlock") and links it to itself; nodes are {next, prev, data} (cFEStateNet_queueEvent inserts one per
-// message, handleEvent cFEStateNet_handleEvent walks them, the destructor deletes each message through its vtable).
-struct tFEStateNetMsgList {
-    int unk_00;                     // 0x0 never read or written directly (list allocator / first word); the list's
-                                    //     address (0x6C8) is what the list helpers take
-    void* mpNode;                   // 0x4 [R] the sentinel node (cMemMan_alloc(0xC, "StlBlock")); [U] node->next ==
-                                    //       mpNode means empty (cFEStateNet_handleEvent, the destructor)
-};
-
-CHECK_OFFSET(tFEStateNetMsgList, unk_00, 0x0);
-CHECK_OFFSET(tFEStateNetMsgList, mpNode, 0x4);
-CHECK_SIZE(tFEStateNetMsgList, 0x8);
 
 struct cUIListBox;
 namespace online {
@@ -140,7 +127,12 @@ struct cFEStateNet : public cUIState {
                                     //       (opens the user-actions popup) set it, the popup's actions clear it;
                                     //       cFEStateNet_openPlayerMessages / cFEStateNet_refreshUserPopup rebuild that popup only when it and mpPopup
                                     //       are set
-    tFEStateNetMsgList mMsgList;    // 0x6C8 [R] see tFEStateNetMsgList; [P] the preview's list at 0xA4
+    sEventList mMsgList;            // 0x6C8 [R] the pending-message queue, std::list<online::Event*>
+                                    //       (online/eventlist.h): the constructors allocate its head node
+                                    //       (cMemMan_alloc(0xC, "StlBlock")) linked to itself; queueEvent appends a
+                                    //       clone of each message, handleEvent drains it, the destructor deletes the
+                                    //       messages and clears it (tLobbyEventList_clear); [P] the preview's list
+                                    //       at 0xA4
 
     // The front-end path, the global cFEStateNet_fePath (names ours): [P] the preview reads it through getFEPath and
     // fePathIsOnline (path == 1); [U] its setter cFEStateNet_setFEPath is only passed 0 or 1 (fereal enters the online menus
@@ -156,6 +148,7 @@ struct cFEStateNet : public cUIState {
     virtual bool onGainTransition(int) __asm__("cFEStateNet_onGainTransition__FPv");
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int msg) __asm__("cFEStateNet_onWidgetEvent");
     virtual void onPopupEvent(cUIState* popup, unsigned int event) __asm__("cFEStateNet_onPopupEvent");
+    virtual int handleEvent(int msg, void* pParam) __asm__("cFEStateNet_handleEvent");   // 24
     // Its own virtuals, slots 25-32 of cFEStateNet_vtbl (the subclasses' vtables name 25 and 29):
     virtual void fillHelpPopup(cFEStateNetHelpPopup* popup) __asm__("func_001DE868");     // 25 (empty)
     virtual void* validatePushState(cUIState* msg) __asm__("cFEStateNet_validatePushState");  // 26

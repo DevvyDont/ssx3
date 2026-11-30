@@ -223,12 +223,12 @@ INCLUDE_ASM("ui/uitext", cUIText_getAsciiString);
  *
  * Tests the mUnicode bit (bit 3) of mAttrText.
  *
- * @return mpString as an int when the bit is clear, otherwise 0
+ * @return mpString when the bit is clear, otherwise 0
  */
-int cUIText::getAsciiString()
+const char* cUIText::getAsciiString() const
 {
     if (!mAttrText.isUnicode()) {
-        return (int)mpString;
+        return (const char*)mpString;
     }
     return 0;
 }
@@ -242,12 +242,12 @@ INCLUDE_ASM("ui/uitext", cUIText_getUnicodeString);
  *
  * Tests the mUnicode bit (bit 3) of mAttrText.
  *
- * @return mpString as an int when the bit is set, otherwise 0
+ * @return mpString when the bit is set, otherwise 0
  */
-int cUIText::getUnicodeString()
+const unsigned short* cUIText::getUnicodeString() const
 {
     if (mAttrText.isUnicode()) {
-        return (int)mpString;
+        return mpString;
     }
     return 0;
 }
@@ -420,7 +420,7 @@ void cUIText::setUnicodeStringPrivate(const unsigned short* str)
             unsigned short** lines = (unsigned short**)operator_new_tag(n * 4, str_UITextLine, 0x100, 0);
             unsigned short* text = mpString;
             mpLineOffset = lines;
-            mLineSize = *(unsigned short*)&mNumLines;
+            mLineSize = mNumLines;
             lines[0] = text;
             int k = 1;
             unsigned short* cursor = text;
@@ -465,7 +465,6 @@ void cUIText::setUnicodeStringByID(int id)
 INCLUDE_ASM("ui/uitext", cUIText_getTextExtent);
 #ifdef SKIP_ASM
 extern "C" void* cUIText_getFont(void* self);
-extern "C" float cFont_textExtent1(void* font, int str, void* out, int flags, float sx, float sy);
 
 extern t3Vector t3vect_Zero;
 
@@ -488,14 +487,14 @@ struct cUIText_getTextExtent_sRect {
  */
 void cUIText::getTextExtent(t3Vector* out)
 {
-    if ((int)mpString == 0 || !mAttr.isCached()) {
+    if (mpString == 0 || !mAttr.isCached()) {
         updateLocale();
     }
     void* font = cUIText_getFont(this);
-    int str = (int)mpString;
+    unsigned short* str = mpString;
     if (str != 0 && font != 0) {
         cUIText_getTextExtent_sRect textRect;
-        cFont_textExtent1(font, str, &textRect, 0, mScale.x, mScale.y);
+        cFont_textExtent1_s(font, str, &textRect, 0, mScale.x, mScale.y);
         out->x = textRect.x1;
         out->y = textRect.y1;
     } else {
@@ -516,7 +515,7 @@ INCLUDE_ASM("ui/uitext", cUIText_getNumLinesOfString);
  */
 int cUIText::getNumLinesOfString()
 {
-    if ((int)mpString == 0 || !mAttr.isCached()) {
+    if (mpString == 0 || !mAttr.isCached()) {
         updateLocale();
     }
     return mNumLines;
@@ -610,13 +609,13 @@ INCLUDE_ASM("ui/uitext", cUITextScroll_getFont);
  * Returns the text box's font: the mpFont of entry mFont (bits 1-2 of mAttrTextScroll) in the UI engine's font table
  * (mpFontInterface->mFontEntry), the engine being mpScreen->mpState->mpEngine.
  *
- * @return the cFont (as an int), or 0 without an engine
+ * @return the cFont, or 0 without an engine
  */
-int cUITextScroll::getFont()
+cFont* cUITextScroll::getFont()
 {
     cUIEngine* engine = mpScreen->mpState->mpEngine;
     if (((void*)engine) != 0) {
-        return (int)(&engine->mpFontInterface->mFontEntry[0])[(*(unsigned int*)&mAttrTextScroll >> 1) & 3].mpFont;
+        return (&engine->mpFontInterface->mFontEntry[0])[mAttrTextScroll.mFont].mpFont;
     }
     return 0;
 }
@@ -723,12 +722,12 @@ static inline int pressed13E0(char* input, int key)
  */
 bool cUITextScroll::onInput(cUIInput* input)
 {
-    cFont* font = (cFont*)this->getFont();
+    cFont* font = this->getFont();
     if (font == 0) {
         return false;
     }
     signed char rows = (int)(mSize.y / (mScale.y * ((float)font->MaxCharHeight * font->BaseScale.y) + 3.0f));
-    if ((*(unsigned int*)&mAttrTextScroll) & 1) {
+    if (mAttrTextScroll.mMode) {
         if (pressed13E0(((char*)input), (mInputMap[0])) != 0) {
             if (mSelectedIndex != 0) {
                 mSelectedIndex--;
@@ -811,7 +810,7 @@ void cUITextScroll::render2D(float x, float y)
     if (!mAttr.isCached()) {
         updateLocale();
     }
-    cFont* font = (cFont*)this->getFont();
+    cFont* font = this->getFont();
     if (font == 0) {
         return;
     }
@@ -941,7 +940,7 @@ extern "C" void strcpy3(void* dst, void* src);
 void cUITextScroll::addAsciiString(char* str)
 {
     setCached(1);
-    void* font = (void*)this->getFont();
+    cFont* font = this->getFont();
     if (font == 0) {
         return;
     }
@@ -1081,7 +1080,7 @@ void cUITextScroll::addUnicodeStringWrap(void* vstr)
 {
     unsigned short* str = (unsigned short*)vstr;
     setCached(1);
-    void* font = (void*)this->getFont();
+    cFont* font = this->getFont();
     if (font == 0) {
         return;
     }
@@ -1820,7 +1819,7 @@ void cUIVector::setColour(tARGB* colour)
     scaled.R = (int)(colour->R * 255.0f);
     scaled.G = (int)(colour->G * 255.0f);
     scaled.B = (int)(colour->B * 255.0f);
-    for (i = 0; i < *(unsigned int*)&mAttrVector >> 17; i++) {
+    for (i = 0; i < mAttrVector.mNumVertices; i++) {
         mpVertexColour[i] = scaled;
     }
 }

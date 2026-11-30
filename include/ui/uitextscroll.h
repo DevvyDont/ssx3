@@ -44,6 +44,7 @@ CHECK_SIZE(tAttrTextScroll, 0x4);
 struct cUIInput;
 
 struct tARGB;
+struct cFont;
 
 struct cUITextScroll : public cUIThing {
     // cUIThing (ui/uithing.h, 0x74): the vptr at 0x008:
@@ -105,7 +106,7 @@ struct cUITextScroll : public cUIThing {
     unsigned short getLineSize() __asm__("cUITextScroll_getLineSize");
     void setSelectedIndex(short selectedIndex) __asm__("cUITextScroll_setSelectedIndex");
     unsigned short getSelectedIndex() __asm__("cUITextScroll_getSelectedIndex");
-    int getFont() __asm__("cUITextScroll_getFont");
+    cFont* getFont() __asm__("cUITextScroll_getFont");   // [O]
     void setInputMap(char value) __asm__("cUITextScroll_setInputMap");
     virtual void setUIData(tUIBaseObject* pObj) __asm__("cUITextScroll_setUIData");
 };

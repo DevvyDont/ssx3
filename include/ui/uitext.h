@@ -53,6 +53,7 @@ struct tAttrText {
 CHECK_SIZE(tAttrText, 0x4);
 
 struct tARGB;
+struct cFont;
 
 struct cUIText : public cUIThing {
     // cUIThing (ui/uithing.h, 0x74): the vptr at 0x008:
@@ -103,8 +104,8 @@ struct cUIText : public cUIThing {
     virtual ~cUIText();   // g++'s own symbol _$_7cUIText (the retail label renamed)
     void render2D(float x, float y) __asm__("cUIText_render2D");
     void deleteText() __asm__("cUIText_deleteText");
-    int getAsciiString() __asm__("cUIText_getAsciiString");
-    int getUnicodeString() __asm__("cUIText_getUnicodeString");
+    const char* getAsciiString() const __asm__("cUIText_getAsciiString");                     // [O]
+    const unsigned short* getUnicodeString() const __asm__("cUIText_getUnicodeString");     // [O]
     void setAsciiString(const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
     void setAsciiStringPrivate(const char* str) __asm__("cUIText_setAsciiStringPrivate");
     void setUnicodeStringWrap(unsigned short* str) __asm__("cUIText_setUnicodeStringWrap");
@@ -112,7 +113,7 @@ struct cUIText : public cUIThing {
     void setUnicodeStringPrivate(const unsigned short* str) __asm__("cUIText_setUnicodeStringPrivate");
     void setUnicodeStringByID(int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
     int getNumLinesOfString() __asm__("cUIText_getNumLinesOfString");
-    int getFont() __asm__("cUIText_getFont");
+    cFont* getFont() __asm__("cUIText_getFont");   // [O]
     cUIText(cUIScreen* pScreen, cUIThing* pParent) __asm__("cUIText_cUIText");
     void* cUIText1() __asm__("cUIText_cUIText1");
     void setFontIndex(int fontIndex) __asm__("cUIText_setFontIndex");
