@@ -58,8 +58,17 @@ struct cStreamInstance;
 
 // A sound callback: a g++ 2.95 pointer to a cController member function (8 bytes: delta, index, function), as
 // cSndPlayOpts::OPTS_Callback takes it (preview .gnu.linkonce.t.OPTS_Callback__12cSndPlayOptsPM11cControllerFP11
-// cControllerP20cBankMonitorInstancef_v). sound/bankmonitor.cpp and sound/soundsys.cpp call the same type sSndCallback.
-typedef void (cController::*tSndCallback)(cController*, cBankMonitorInstance*, float);
+// cControllerP20cBankMonitorInstancef_v: g++ 2.95 mangles a method type's arguments with `this`, so the method
+// takes (cBankMonitorInstance*, float)). [O] On Tour's handlers have that signature (cSSXAudio::HandleWind(
+// cBankMonitorInstance* Inst, float Time) ...); cBankMonitorInstance_Update calls it every frame.
+typedef void (cController::*tSndCallback)(cBankMonitorInstance*, float);
+
+struct cMonitorInstance;
+
+// A monitor callback (type name ours): the pointer to a cController member function that cMonitorInstance_Update
+// calls every period with the instance; a nonzero result frees the instance. [O] On Tour's monitor callbacks are
+// int (cMonitorInstance* Inst) (cBankSys::Play2DCallback, cSSXAudio::TurboUseCheck ...).
+typedef int (cController::*tMonitorCallback)(cMonitorInstance*);
 
 // EA audio library play options: SNDPLAYOPTS (On Tour 0x18) is in ealib/snd.h (shared with the C library unit).
 
@@ -87,7 +96,7 @@ struct cMonitorInstance {
     // mCountReset of an unused instance (name ours). [R] ctor -1; [U] Reset passes it to CountReset, IsFree tests it.
     enum { kFree = -1 };
     int mCountdown;         // 0x08 [O]; [U] CountReset
-    tSndCallback mCallback; // 0x0C [O] (On Tour: a member-function pointer); [U] Create copies 8 bytes (sdl/sdr);
+    tMonitorCallback mCallback; // 0x0C [O] (On Tour: a member-function pointer); [U] Create copies 8 bytes (sdl/sdr);
                             //       cMonitor_MONITOR_DestroyAll1 compares its index (0xE) and function (0x10)
     int mCounter;           // 0x14 [O]
     void* mPtr;             // 0x18 [O]; [U] Create stores its Ptr argument
@@ -97,7 +106,7 @@ struct cMonitorInstance {
     int mData4;             // 0x28 [O]; [U] Create
 
     // Methods bound to their retail symbols by asm labels.
-    void Create(int Freq, tSndCallback CallbackFn, void* Ptr, int Data1, int Data2, int Data3, int Data4)
+    void Create(int Freq, tMonitorCallback CallbackFn, void* Ptr, int Data1, int Data2, int Data3, int Data4)
         __asm__("cMonitorInstance_Create");
     bool IsFree() __asm__("cMonitorInstance_IsFree");
     void Reset() __asm__("cMonitorInstance_Reset");
@@ -394,11 +403,11 @@ struct cMonitor : cSndPlayOpts {
     int MONITOR_Counter() __asm__("cMonitor_MONITOR_Counter");
     float MONITOR_Delta() __asm__("cMonitor_MONITOR_Delta");
     int MONITOR_GetFreeInstance(int n) __asm__("cMonitor_MONITOR_GetFreeInstance");
-    int MONITOR_Create(int Freq, tSndCallback CallbackFn, void* Ptr, int Data1, int Data2, int Data3, int Data4)
+    int MONITOR_Create(int Freq, tMonitorCallback CallbackFn, void* Ptr, int Data1, int Data2, int Data3, int Data4)
         __asm__("cMonitor_MONITOR_Create");
     void MONITOR_Destroy(int idx) __asm__("cMonitor_MONITOR_Destroy");
     void MONITOR_DestroyAll() __asm__("cMonitor_MONITOR_DestroyAll");
-    void MONITOR_DestroyAll1(tSndCallback callback) __asm__("cMonitor_MONITOR_DestroyAll1");
+    void MONITOR_DestroyAll1(tMonitorCallback callback) __asm__("cMonitor_MONITOR_DestroyAll1");
     void* MONITOR_BeginMonitoring() __asm__("cMonitor_MONITOR_BeginMonitoring__FPv");
 };
 

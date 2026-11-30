@@ -90,8 +90,6 @@ class cBankMonitorInstance;
 // Sound callback: a g++ 2.95 pointer to member function (8 bytes), as cSndPlayOpts::OPTS_Callback takes it
 // (same type as sound/soundsys).
 typedef void (cController::*sSndCallback)(cController*, cBankMonitorInstance*, float);
-extern const sSndCallback D_004A37D8[];
-extern const sSndCallback D_004A37E0[];
 struct sSndVtSlot {
     short delta;
     short index;
@@ -624,7 +622,8 @@ void cMonitorInstance_Enable(void* self);
  * @param Data3    third data word (mData3)
  * @param Data4    fourth data word (mData4)
  */
-void cMonitorInstance::Create(int Freq, tSndCallback CallbackFn, void* Ptr, int Data1, int Data2, int Data3, int Data4)
+void cMonitorInstance::Create(int Freq, tMonitorCallback CallbackFn, void* Ptr, int Data1, int Data2, int Data3,
+                              int Data4)
 {
     Reset();
     CountReset(Freq);
@@ -943,7 +942,7 @@ INCLUDE_ASM("sound/bankmonitor", cMonitor_MONITOR_Create);
  *
  * Increments mReEntryCheck around the search, passes the new count to cMonitor_MONITOR_GetFreeInstance and, for a free
  * index, calls cMonitorInstance_Create on mMonitorInstance[index] with all the arguments. The callback is a pointer to
- * a cController member (tSndCallback constants such as D_004A3648); the instance calls it every freq ms while it is
+ * a cController member (such as &cSSXAudio::PostMusicRequest); the instance calls it every freq ms while it is
  * enabled. The audio code uses it for delayed music changes, fades and checks.
  *
  * @param Freq        the callback period in ms
@@ -955,7 +954,8 @@ INCLUDE_ASM("sound/bankmonitor", cMonitor_MONITOR_Create);
  * @param Data4       mData4
  * @return the index of the new instance in mMonitorInstance, or a negative value when none is free
  */
-int cMonitor::MONITOR_Create(int Freq, tSndCallback CallbackFn, void* Ptr, int Data1, int Data2, int Data3, int Data4)
+int cMonitor::MONITOR_Create(int Freq, tMonitorCallback CallbackFn, void* Ptr, int Data1, int Data2, int Data3,
+                             int Data4)
 {
     mReEntryCheck = mReEntryCheck + 1;
     int idx = MONITOR_GetFreeInstance(mReEntryCheck);
@@ -1005,7 +1005,7 @@ void cMonitor::MONITOR_DestroyAll()
 //100%
 INCLUDE_ASM("sound/bankmonitor", cMonitor_MONITOR_DestroyAll1);
 #ifdef SKIP_ASM
-static inline int monitorCallbackMatches(cMonitorInstance* e, tSndCallback k)
+static inline int monitorCallbackMatches(cMonitorInstance* e, tMonitorCallback k)
 {
     return k == e->mCallback;
 }
@@ -1018,12 +1018,12 @@ static inline int monitorCallbackMatches(cMonitorInstance* e, tSndCallback k)
  * Resets every one of the monitor's 48 timed callbacks whose callback is the given pointer to member function.
  *
  * An instance matches when its mCallback has the same index and the same vtable offset (virtual) or function word.
- * Callers use it to cancel pending callbacks such as the music fades (D_004A3838..D_004A3850) and the audio system's
- * delayed events (D_004A3648..).
+ * Callers use it to cancel pending callbacks such as the music system's overlay callbacks (cMusicSys_StopSong) and the
+ * audio system's delayed music events (cSSXAudio_PostMusicRequest ...).
  *
  * @param callback  the callback to cancel (8-byte pointer to member function)
  */
-void cMonitor::MONITOR_DestroyAll1(tSndCallback callback)
+void cMonitor::MONITOR_DestroyAll1(tMonitorCallback callback)
 {
     for (int i = 0; i < 48; i++) {
         if (monitorCallbackMatches(&mMonitorInstance[i], callback)) {
@@ -3206,7 +3206,6 @@ static inline cSpeechBank** at_04D8(cSpeechBank** base, int i)
     return base + i;
 }
 
-extern "C" int cMonitor_MONITOR_Create_c(void* bank, int a1, sSndCallback id, int a3, int a4, int a5, int a6, int a7) __asm__("cMonitor_MONITOR_Create");
 extern "C" int cSpeechInstance_PlayEvent_impl(cSpeechInstance* self, sBmArgs_04D8* a) __asm__("cSpeechInstance_PlayEvent");
 
 /**
@@ -3217,10 +3216,10 @@ extern "C" int cSpeechInstance_PlayEvent_impl(cSpeechInstance* self, sBmArgs_04D
  * name>.dat" and gets a volume id from the virtual GetSpeechVolumeIdentifier.
  *
  * When the stream is busy, it starts the speech with the virtual PlayPositional (hold -1) and arms a monitor callback:
- * cSpeechSys_ApplyVolumeCallback (D_004A37D8) after the stream's remaining time when cStreamSys_STREAM_Playing is set, else cSpeechSys_PollStreamCallback
- * (D_004A37E0) every 200 ms, with the instance, the handle and the volume id. When it is idle it applies the virtual
- * UpdateSpeechVolume to the stream (cStreamSys_STREAM_SetVolControl) and starts the speech with hold mHoldTime.
- * Called by cSpeechSys_PlayEvent.
+ * cSpeechSys_ApplyVolumeCallback after the stream's remaining time when cStreamSys_STREAM_Playing is set, else
+ * cSpeechSys_PollStreamCallback every 200 ms, with the instance, the handle and the volume id. When it is idle it
+ * applies the virtual UpdateSpeechVolume to the stream (cStreamSys_STREAM_SetVolControl) and starts the speech with
+ * hold mHoldTime. Called by cSpeechSys_PlayEvent.
  *
  * @param speechEvent  the speech driver event (bankId, fileOffset, requestKey)
  * @return the speech handle from PlayPositional, or -1
@@ -3256,8 +3255,8 @@ extern "C" int cSpeechInstance_PlayEvent_impl(cSpeechInstance* self, sBmArgs_04D
                         -1, self->mUserInfo, self->mRadius, self->mIsHuman, self->mViewport);
                 if (playHandle >= 0) {
                     cBankMonitor& speechMonitor = *cSpeechSys_instance;
-                    cMonitor_MONITOR_Create_c(&speechMonitor, remainingMs,
-                                              D_004A37D8[0], (int)self, playHandle, volumeId, 0, 0);
+                    speechMonitor.MONITOR_Create(remainingMs, &cSpeechSys::ApplyVolumeCallback, self, playHandle,
+                                                 volumeId, 0, 0);
                 }
                 return playHandle;
             }
@@ -3266,8 +3265,7 @@ extern "C" int cSpeechInstance_PlayEvent_impl(cSpeechInstance* self, sBmArgs_04D
                     self->mUserInfo, self->mRadius, self->mIsHuman, self->mViewport);
             if (playHandle >= 0) {
                 cBankMonitor& speechMonitor = *cSpeechSys_instance;
-                cMonitor_MONITOR_Create_c(&speechMonitor, 200, D_004A37E0[0],
-                                          (int)self, playHandle, volumeId, 0, 0);
+                speechMonitor.MONITOR_Create(200, &cSpeechSys::PollStreamCallback, self, playHandle, volumeId, 0, 0);
             }
             return playHandle;
         }
@@ -3830,22 +3828,19 @@ void cSpeechSys::ReleaseHoldCallback()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmonitor", cSpeechSys_ApplyVolumeCallback);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-struct sPacked8_1268 { long v; } __attribute__((packed));
-extern const sPacked8_1268 D_004A37E0_2B1268[] __asm__("D_004A37E0");
 extern "C" int cStreamSys_STREAM_GetCurrActiveSampleHandle(void* self, int i);
 extern "C" void cStreamSys_STREAM_SetVolControl(void* self, int i, float* val);
-extern "C" void cMonitor_MONITOR_Create(cBankMonitor* a, int b, long t, void* c, int d, int e, int f, int g);
 extern "C" int cSpeechSys_ReleaseHoldCallback_pp(void* self, void* msg) __asm__("cSpeechSys_ReleaseHoldCallback");
 
 /**
  * Monitor callback after a speech started on a busy stream: applies its volume once the speech is current.
  *
  * msg is the cMonitorInstance (mPtr = the speech instance, mData1 = the speech handle, mData2 = the volume id). When
- * the instance's stream is not playing that handle yet (cStreamSys_STREAM_GetCurrActiveSampleHandle) it re-arms cSpeechSys_PollStreamCallback (D_004A37E0) in 200 ms
- * and returns 1. Otherwise, for a volume id other than -1, it calls the virtual UpdateSpeechVolume and stores
- * a nonzero result in the stream (cStreamSys_STREAM_SetVolControl), then ends through cSpeechSys_ReleaseHoldCallback. Armed by cSpeechInstance_PlayEvent (D_004A37D8).
+ * the instance's stream is not playing that handle yet (cStreamSys_STREAM_GetCurrActiveSampleHandle) it re-arms
+ * cSpeechSys_PollStreamCallback in 200 ms and returns 1. Otherwise, for a volume id other than -1, it calls the virtual
+ * UpdateSpeechVolume and stores a nonzero result in the stream (cStreamSys_STREAM_SetVolControl), then ends through
+ * cSpeechSys_ReleaseHoldCallback. Armed by cSpeechInstance_PlayEvent.
  *
  * @param msg  the cMonitorInstance
  * @return 1 when re-armed, else cSpeechSys_ReleaseHoldCallback's result
@@ -3856,8 +3851,7 @@ int cSpeechSys::ApplyVolumeCallback(cMonitorInstance* msg)
     int channel = cSpeechSys_instance->GetStreamId(ent->mIndex);
     if (cStreamSys_STREAM_GetCurrActiveSampleHandle(static_cast<cStreamSys*>(this), channel) != msg->mData1) {
         cBankMonitor& speechMonitor = *cSpeechSys_instance;
-        cMonitor_MONITOR_Create(&speechMonitor, 200,
-                                D_004A37E0_2B1268[0].v, msg->mPtr, msg->mData1, msg->mData2, 0, 0);
+        speechMonitor.MONITOR_Create(200, &cSpeechSys::PollStreamCallback, msg->mPtr, msg->mData1, msg->mData2, 0, 0);
         return 1;
     }
     int slot = msg->mData2;
@@ -3873,21 +3867,17 @@ int cSpeechSys::ApplyVolumeCallback(cMonitorInstance* msg)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmonitor", cSpeechSys_PollStreamCallback);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-struct sPacked8_1348 { long v; } __attribute__((packed));
-extern const sPacked8_1348 D_004A37D8_2B1348[] __asm__("D_004A37D8");
 extern "C" int cStreamSys_STREAM_GetCurrActiveSampleHandle(void* self, int i);
-extern "C" void cMonitor_MONITOR_Create(cBankMonitor* a, int b, long t, void* c, int d, int e, int f, int g);
 extern "C" int cSpeechSys_ApplyVolumeCallback(cSpeechSys* self, cMonitorInstance* msg);
 
 /**
  * Monitor callback polling a busy speech stream until the queued speech can be handled by cSpeechSys_ApplyVolumeCallback.
  *
  * msg is the cMonitorInstance (mPtr = the speech instance, mData1 / mData2 = handle and volume id). While the stream
- * state (cStreamSys_STREAM_Requests) is above 1: if cStreamSys_STREAM_Playing is set it arms cSpeechSys_ApplyVolumeCallback (D_004A37D8) after the remaining time
- * (cStreamSys_STREAM_TimeRemaining) and returns 1; if the stream is not playing the handle yet it returns 0 (poll again); otherwise it
- * hands over to cSpeechSys_ApplyVolumeCallback. Armed by cSpeechInstance_PlayEvent and cSpeechSys_ApplyVolumeCallback (D_004A37E0).
+ * state (cStreamSys_STREAM_Requests) is above 1: if cStreamSys_STREAM_Playing is set it arms
+ * cSpeechSys_ApplyVolumeCallback after the remaining time (cStreamSys_STREAM_TimeRemaining) and returns 1; if the
+ * stream is not playing the handle yet it returns 0 (poll again); otherwise it hands over to
+ * cSpeechSys_ApplyVolumeCallback. Armed by cSpeechInstance_PlayEvent and cSpeechSys_ApplyVolumeCallback.
  *
  * @param msg  the cMonitorInstance
  * @return 1 when re-armed, 0 to keep polling, else cSpeechSys_ApplyVolumeCallback's result
@@ -3899,8 +3889,8 @@ int cSpeechSys::PollStreamCallback(cMonitorInstance* msg)
         if (cStreamSys_STREAM_Playing(static_cast<cStreamSys*>(this), ent->mStreamId) != 0) {
             float remainingMs = cStreamSys_STREAM_TimeRemaining(static_cast<cStreamSys*>(this), ent->mStreamId);
             cBankMonitor& speechMonitor = *cSpeechSys_instance;
-            cMonitor_MONITOR_Create(&speechMonitor, (int)remainingMs,
-                                    D_004A37D8_2B1348[0].v, ent, msg->mData1, msg->mData2, 0, 0);
+            speechMonitor.MONITOR_Create((int)remainingMs, &cSpeechSys::ApplyVolumeCallback, ent, msg->mData1,
+                                         msg->mData2, 0, 0);
             return 1;
         }
         int channel = cSpeechSys_instance->GetStreamId(ent->mIndex);
@@ -5560,13 +5550,6 @@ void cMusicSys::ResumeSong()
 INCLUDE_ASM("sound/bankmonitor", cMusicSys_StopSong);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-struct sSndKey8_3AC0 {
-    long v;
-} __attribute__((packed));
-extern const sSndKey8_3AC0 D_004A3838[];
-extern const sSndKey8_3AC0 D_004A3840[];
-extern const sSndKey8_3AC0 D_004A3848[];
-extern void cMonitor_MONITOR_DestroyAll1_3AC0(void* bank, long key) __asm__("cMonitor_MONITOR_DestroyAll1");
 extern "C" void cAsyncSys_ASYNCSYS_Cancel(void* self, int i);
 extern "C" void cBankManager_BANK_UnLoad(void* self, int i);
 extern "C" void cMusicSys_ResumeSong(cMusicSys* self);
@@ -5575,16 +5558,16 @@ extern "C" void _$_13cSongInstance(cSongInstance* self, int flags);
 /**
  * Stops the current song: cancels its callbacks, unloads its overlay bank and destroys it.
  *
- * Cancels D_004A3838, D_004A3840 and D_004A3848 (cMonitor_MONITOR_DestroyAll1), cancels and unloads bank mBankIndex
+ * Cancels its monitor callbacks cMusicSys_WaitLoopBankCallback, cMusicSys_OverlayBeatCallback and
+ * cMusicSys_CheckLoopBankCallback (cMonitor_MONITOR_DestroyAll1), cancels and unloads bank mBankIndex
  * (cAsyncSys_ASYNCSYS_Cancel, cBankManager_BANK_UnLoad), resumes the song (cMusicSys_ResumeSong), clears mSongPlaying, destroys mCurrent
  * (cSongInstance::~cSongInstance with 3) and clears it.
  */
-// PORT: 64-bit long sound keys
 void cMusicSys::StopSong()
 {
-    cMonitor_MONITOR_DestroyAll1_3AC0(static_cast<cBankMonitor*>(this), D_004A3838[0].v);
-    cMonitor_MONITOR_DestroyAll1_3AC0(static_cast<cBankMonitor*>(this), D_004A3840[0].v);
-    cMonitor_MONITOR_DestroyAll1_3AC0(static_cast<cBankMonitor*>(this), D_004A3848[0].v);
+    static_cast<cBankMonitor*>(this)->MONITOR_DestroyAll1((tMonitorCallback)&cMusicSys::WaitLoopBankCallback);
+    static_cast<cBankMonitor*>(this)->MONITOR_DestroyAll1((tMonitorCallback)&cMusicSys::OverlayBeatCallback);
+    static_cast<cBankMonitor*>(this)->MONITOR_DestroyAll1((tMonitorCallback)&cMusicSys::CheckLoopBankCallback);
     if (mSongInstance != 0) {
         cAsyncSys_ASYNCSYS_Cancel(static_cast<cBankManager*>(this), mSongInstance->mBankIndex);
         cBankManager_BANK_UnLoad(static_cast<cBankManager*>(this), mSongInstance->mBankIndex);
@@ -5791,19 +5774,13 @@ void cMusicSys::FadeOut(float fadeTime)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmonitor", cMusicSys_FadeBaseVolume);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-struct sPacked8_3D80 { long v; } __attribute__((packed));
-extern const sPacked8_3D80 D_004A3850_3D80[] __asm__("D_004A3850");
-extern void cMonitor_MONITOR_Create_3D80(cBankMonitor* a, int b, long t, int c, int d, int e, int f,
-        int g) __asm__("cMonitor_MONITOR_Create");
 
 /**
  * Starts a base-volume fade of the current song to target over duration seconds, stepped by cMusicSys_StepBaseVolumeFade.
  *
  * When the song's mBaseVolume differs it sets mFadeTarget = target, mFadeVolume = the current value and mFadeStep =
  * ((target - current) / 25) / duration (integer division first, so differences below 25 give no step) and arms
- * D_004A3850 every 40 ms.
+ * cMusicSys_StepBaseVolumeFade every 40 ms.
  *
  * @param target  the target base volume
  * @param duration  the fade time in seconds
@@ -5817,8 +5794,8 @@ void cMusicSys::FadeBaseVolume(signed char target, float duration)
         mFadeTarget = target;
         mFadeVolume = (float)cur;
         mFadeStep = (float)steps / duration;
-        cMonitor_MONITOR_Create_3D80(static_cast<cBankMonitor*>(this), 40, D_004A3850_3D80[0].v,
-                                     0, 0, 0, 0, 0);
+        static_cast<cBankMonitor*>(this)->MONITOR_Create(40, (tMonitorCallback)&cMusicSys::StepBaseVolumeFade, 0, 0, 0,
+                                                         0, 0);
     }
 }
 #endif
@@ -5829,7 +5806,7 @@ INCLUDE_ASM("sound/bankmonitor", cMusicSys_StepBaseVolumeFade);
  * Monitor callback stepping the base-volume fade started by cMusicSys_FadeBaseVolume (adds mFadeStep to mFadeVolume).
  *
  * Writes the new value to the current song's mBaseVolume and returns false while short of the target (mFadeTarget);
- * then writes the target and returns true. Reached through D_004A3850.
+ * then writes the target and returns true. cMusicSys_FadeBaseVolume arms it.
  *
  * @return true when the fade is done, else false
  */
@@ -6191,39 +6168,28 @@ void cMusicSys::LoadRandomLoopBank()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmonitor", cMusicSys_ArmOverlay);
 #ifdef SKIP_ASM
-struct sPacked8_4470 { long v; } __attribute__((packed));
-extern const sPacked8_4470 D_004A3838_4470[] __asm__("D_004A3838");
-extern void cMonitor_MONITOR_Create_4470(cBankMonitor* a, int b, long t, int c, int d, int e, int f,
-        int g) __asm__("cMonitor_MONITOR_Create");
-
 /**
- * Arms the D_004A3838 callback (cMusicSys_WaitLoopBankCallback) at once and sets mOverlayArmed, when the current song's mOverlayArmed is
- * 0.
+ * Arms the callback cMusicSys_WaitLoopBankCallback at once and sets mOverlayArmed, when the current song's
+ * mOverlayArmed is 0.
  */
-// PORT: 64-bit long sound key, read unaligned from a const table
 void cMusicSys::ArmOverlay()
 {
     cSongInstance* songInstance = mSongInstance;
     if (((void*)songInstance) != 0 && songInstance->mOverlayArmed == 0) {
         songInstance->mOverlayArmed = 1;
-        cMonitor_MONITOR_Create_4470(static_cast<cBankMonitor*>(this), 0, D_004A3838_4470[0].v,
-                                     0, 0, 0, 0, 0);
+        static_cast<cBankMonitor*>(this)->MONITOR_Create(0, (tMonitorCallback)&cMusicSys::WaitLoopBankCallback, 0, 0, 0,
+                                                         0, 0);
     }
 }
 #endif
 //100%
 INCLUDE_ASM("sound/bankmonitor", cMusicSys_CancelOverlay);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-struct sPacked8 { long v; } __attribute__((packed));
-extern const sPacked8 D_004A3838_2B44D8[] __asm__("D_004A3838");
-extern const sPacked8 D_004A3840_2B44D8[] __asm__("D_004A3840");
-extern "C" void cMonitor_MONITOR_DestroyAll1(cBankMonitor* a, long t);
 extern "C" void cMusicSys_ClearOverlayArmed(cMusicSys* self);
 
 /**
- * Cancels the song's D_004A3838 and D_004A3840 callbacks (cMonitor_MONITOR_DestroyAll1) and clears mOverlayArmed
+ * Cancels the song's callbacks cMusicSys_WaitLoopBankCallback and cMusicSys_OverlayBeatCallback
+ * (cMonitor_MONITOR_DestroyAll1) and clears mOverlayArmed
  * (cMusicSys_ClearOverlayArmed).
  *
  * Only when there is a current song.
@@ -6231,8 +6197,8 @@ extern "C" void cMusicSys_ClearOverlayArmed(cMusicSys* self);
 void cMusicSys::CancelOverlay()
 {
     if (mSongInstance != 0) {
-        cMonitor_MONITOR_DestroyAll1(static_cast<cBankMonitor*>(this), D_004A3838_2B44D8[0].v);
-        cMonitor_MONITOR_DestroyAll1(static_cast<cBankMonitor*>(this), D_004A3840_2B44D8[0].v);
+        static_cast<cBankMonitor*>(this)->MONITOR_DestroyAll1((tMonitorCallback)&cMusicSys::WaitLoopBankCallback);
+        static_cast<cBankMonitor*>(this)->MONITOR_DestroyAll1((tMonitorCallback)&cMusicSys::OverlayBeatCallback);
         ClearOverlayArmed();
     }
 }
@@ -6250,7 +6216,7 @@ public:
 };
 
 /**
- * Monitor callback (D_004A3840): calls cMusicSys's virtual slot 1 with the monitor instance.
+ * Monitor callback: calls cMusicSys's virtual slot 1 with the monitor instance.
  *
  * On gSSXAudio the slot is cSSXAudio_PlayLoopBeat, which plays the next loop-bank phrase.
  *
@@ -6264,15 +6230,11 @@ void cMusicSys::OverlayBeatCallback(int monitorInst)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmonitor", cMusicSys_ArmBeatCallback);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern const sPacked8 D_004A3840_2B4568[] __asm__("D_004A3840");
 extern "C" int cSongInstance_GetCurrentBeat(cSongInstance* ent);
 extern "C" int cSongInstance_GetRandomPhraseStart(cSongInstance* ent);
-extern "C" void cMonitor_MONITOR_Create(cBankMonitor* a, int b, long t, void* c, int d, int e, int f, int g);
 
 /**
- * Arms the beat-synchronised overlay callback (D_004A3840, cMusicSys_OverlayBeatCallback) for the song ent.
+ * Arms the beat-synchronised overlay callback (cMusicSys_OverlayBeatCallback) for the song ent.
  *
  * The delay is the time to the next beat (cSongInstance_GetTimeToNextBeat); mPtr = mCurrent, mData1 = a random phrase start
  * (cSongInstance_GetRandomPhraseStart), mData2 = the next beat (cSongInstance_GetCurrentBeat + 1), mData3 = the beat length (cSongInstance_GetBeatLength). Only when
@@ -6287,8 +6249,9 @@ void cMusicSys::ArmBeatCallback(cSongInstance* ent)
         float timeToBeat = ent->GetTimeToNextBeat();
         int nextBeat = ent->GetCurrentBeat() + 1;
         int phraseStart = ent->GetRandomPhraseStart();
-        cMonitor_MONITOR_Create(static_cast<cBankMonitor*>(this), (int)timeToBeat,
-                                D_004A3840_2B4568[0].v, mSongInstance, phraseStart, nextBeat, (int)beatLength, 0);
+        static_cast<cBankMonitor*>(this)->MONITOR_Create(
+                (int)timeToBeat, (tMonitorCallback)&cMusicSys::OverlayBeatCallback, mSongInstance, phraseStart,
+                nextBeat, (int)beatLength, 0);
     }
 }
 #endif
@@ -6410,7 +6373,7 @@ INCLUDE_ASM("sound/bankmonitor", cMusicSys_WaitLoopBankCallback);
 extern "C" void cMusicSys_ArmBeatCallback(cMusicSys* self, cSongInstance* ent);
 
 /**
- * Monitor callback (D_004A3838) waiting for the song's loop bank: arms the beat callback once it is loaded.
+ * Monitor callback waiting for the song's loop bank: arms the beat callback once it is loaded.
  *
  * By the bank record's mBankStatus: USED arms cMusicSys_ArmBeatCallback and returns true; LOADING returns false (call again); EMPTY
  * and others return true.
@@ -6442,7 +6405,7 @@ extern "C" int cBankManager_BANK_Handle(void*, int);
 extern "C" int SNDbankinuse(int);
 
 /**
- * Monitor callback (D_004A3848): when the song's loop bank is not loaded or not in use, clears mOverlayArmed and ends.
+ * Monitor callback: when the song's loop bank is not loaded or not in use, clears mOverlayArmed and ends.
  *
  * The check (mBankStatus USED and SNDbankinuse true) runs inside the critical section.
  *

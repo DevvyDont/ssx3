@@ -33,13 +33,8 @@ INCLUDE_ASM("sound/soundsys", cBankSys_cBankSys);
 #ifdef SKIP_ASM
 class cController;
 class cBankMonitorInstance;
-// Sound callback: a g++ 2.95 pointer to member function (8 bytes), as cSndPlayOpts::OPTS_Callback takes it.
-typedef void (cController::*sSndCallback)(cController*, cBankMonitorInstance*, float);
-// A sound callback key as the monitor functions take it: the 8-byte tSndCallback constant (D_004A3678 ...) read as one
-// 64-bit word, unaligned (ldl/ldr), and passed in one register.
-struct sSndKey8 {
-    long v;
-} __attribute__((packed));
+// The monitor callback type (tMonitorCallback) under the name cSSXAudio_BigChallengeBegin's block spells it.
+typedef tMonitorCallback sSndCallback;
 #define SND_MIN(a, b) ((a) < (b) ? (a) : (b))
 #define SND_MAX(a, b) ((a) > (b) ? (a) : (b))
 #define SND_OPTS_MAX(a, b) ((a) >= (b) ? (a) : (b))
@@ -230,17 +225,11 @@ int cBankSys::Play2DCallbackWithPitchMult(cMonitorInstance* req)
 //100%
 INCLUDE_ASM("sound/soundsys", cBankSys_SFX_End);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void SNDSYS_entercritical();
 extern "C" void SNDSYS_leavecritical();
 extern "C" int SNDBANK_play(int bank, int id, void* ch);
 extern "C" void* cBankMonitor_BANKMONITOR_Create(void* sub, int h, int vol, int mode);
 void cBankMonitorInstance_SetBank(void* self, int a1, int a2);
-extern "C" void cMonitor_MONITOR_Create(void*, int, long, void*, int, int, int, int);
-
-// 64-bit sound key view of D_004A3678 (same packed layout as the unit's sSndKey8, declared later).
-extern sSndKey8 D_004A3678_06B8[] __asm__("D_004A3678");
 
 
 #define SND_06B8_MIN(a, b) ((a) < (b) ? (a) : (b))
@@ -329,7 +318,7 @@ int cBankSys::SFX_End()
                 if (Vol < 0) Vol = 0;
                 if (Vol == 0) break;
                 cBankMonitor& opts = *self;
-                cMonitor_MONITOR_Create(&opts, DelayTime, D_004A3678_06B8->v, opts.mVolControl[opts.mInst],
+                opts.MONITOR_Create(DelayTime, &cBankSys::Play2DCallback, opts.mVolControl[opts.mInst],
                         self->mBank[Inst], self->mPatch[Inst], Vol, 0);
             }
         }
@@ -582,19 +571,17 @@ static inline void snd10E0Init(void* vself, int a, int b)
 }
 
 
-extern tSndCallback D_004A3680[];
-
 /**
  * Starts the looping wind sound once (bank 0, patch 0x20) with mWindVolume as its volume control.
  *
  * Does nothing while mWindPlaying is set. Opens a play-option level with the default options (the inlined SFX_Begin)
  * for bank 0, patch 0x20, points the level's volume control at mWindVolume, clears its +0x7C option, arms the callback
- * key D_004A3680 (cSSXAudio_HandleWind, empty), plays it with cBankSys_SFX_End and sets mWindPlaying. The handle is not kept:
- * cSSXAudio_EndWind stops the sound through the same callback key. Called by cSSXAudio_UpdateAirTimeVolume.
+ * cSSXAudio_HandleWind (empty), plays it with cBankSys_SFX_End and sets mWindPlaying. The handle is not kept:
+ * cSSXAudio_EndWind stops the sound through the same callback. Called by cSSXAudio_UpdateAirTimeVolume.
  *
  * @param vself  the audio system (cSSXAudio)
  */
-// PORT: 64-bit long sound key; voice target stored as int
+// PORT: voice target stored as int
 void cSSXAudio::BeginWind()
 {
     cSSXAudio* self = this;
@@ -607,7 +594,7 @@ void cSSXAudio::BeginWind()
     mCloseOnEnd[
             mInst] = 0;
     cBankManager& bankManager = *self;
-    tSndCallback k = D_004A3680[0];
+    tSndCallback k = static_cast<tSndCallback>(&cSSXAudio::HandleWind);
     cBankMonitor& playOpts = bankManager;
     playOpts.mCallback[bankManager.mInst] = k;
     ((cBankSys*)self)->SFX_End();
@@ -620,18 +607,13 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_EndWind);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
-extern const sSndKey8 D_004A3680_13D8[] __asm__("D_004A3680");
-
 /**
  * Stops the wind stream and clears mWindVolume and mWindPlaying.
  */
-// PORT: 64-bit long sound key
 void cSSXAudio::EndWind()
 {
     cBankManager* bankManager = this;
-    sVEntry<void(void*, long)>* vt = (sVEntry<void(void*, long)>*)VPTR_AT(bankManager, BANKMANAGER_MONITOR_VPTR);
-    cBankMonitor& monitor = *bankManager;
-    vt[3].fn(vthis(&monitor, vt[3]), D_004A3680_13D8->v);
+    bankManager->BANKMONITOR_DestroyAll1(static_cast<tSndCallback>(&cSSXAudio::HandleWind));
     mWindVolume = 0.0f;
     mWindPlaying = 0;
 }
@@ -641,12 +623,12 @@ void cSSXAudio::EndWind()
 INCLUDE_ASM("sound/soundsys", cSSXAudio_HandleWind);
 #ifdef SKIP_ASM
 /**
- * Does nothing: the monitor callback of the wind loop (key D_004A3680, armed by cSSXAudio_BeginWind).
+ * Does nothing: the bank monitor callback of the wind loop (armed by cSSXAudio_BeginWind).
  *
- * cSSXAudio_EndWind cancels the loop by this key.
+ * cSSXAudio_EndWind cancels the loop by this callback.
  */
-extern "C" void cSSXAudio_HandleWind(void) {
-
+void cSSXAudio::HandleWind(cBankMonitorInstance*, float)
+{
 }
 #endif
 
@@ -796,15 +778,12 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int cSSXAudio_GetBoardBank(cSSXAudio* self, int a1);
 
-extern tSndCallback D_004A3688_17D0[] __asm__("D_004A3688");
-
-// PORT: 64-bit long sound key
 /**
  * Starts a local human rider's chatter loop: board-bank patch 0, following the rider, with cSSXAudio_HandleChatter as callback.
  *
  * Only for a local human (mIsHuman and mIsLocal set). Opens a play-option level for bank cSSXAudio_GetBoardBank(0) and
  * patch 0 (the inlined SFX_Begin), sets volume 0 and volume control cSSXAudio_GetCurrAppliedVolumePtr(6, 0), follows
- * the rider's position (mPosition), arms callback key D_004A3688 (cSSXAudio_HandleChatter) with the rider as user data,
+ * the rider's position (mPosition), arms the callback cSSXAudio_HandleChatter with the rider as user data,
  * sets the listening view (cSSXAudio_GetClosestCamera1) and a 3D distance of 100 (cSndPlayOpts_OPTS_Radius), clears the
  * +0x7C option and, when newRace.cGamePath is kGAMEPATH_MULTIPLAYER and not replaying, gives the level the rider's own
  * viewport (mViewIndex). cBankSys_SFX_End plays it; the handle is not kept. Called by cSSXAudio_BeginRiderSound;
@@ -864,7 +843,7 @@ void cSSXAudio::BeginChatter(cRider* obj)
     }
     {
         cBankManager* optsManager = this;
-        tSndCallback k = D_004A3688_17D0[0];
+        tSndCallback k = static_cast<tSndCallback>(&cSSXAudio::HandleChatter);
         cBankMonitor& callbackOpts = *optsManager;
         callbackOpts.mCallback[optsManager->mInst] = k;
     }
@@ -904,9 +883,6 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int cSSXAudio_GetBoardBank(cSSXAudio* self, int a1);
 
-extern tSndCallback D_004A3690_1C88[] __asm__("D_004A3690");
-extern tSndCallback D_004A3698_1C88[] __asm__("D_004A3698");
-
 static inline void snd1C88AddVoice(cSSXAudio* self, int a, int b)
 {
     cBankManager& m = *(cBankSys*)self;
@@ -935,16 +911,15 @@ static inline void snd1C88AddVoice(cSSXAudio* self, int a, int b)
     self->mPatch[self->cBankSys::mInst] = b;
 }
 
-// PORT: 64-bit long sound key
 /**
  * Starts a rider's glide loop on a surface: board-bank patch n * 8 + 4 for a local human, n * 8 + 6 for others.
  *
  * Both branches open a play-option level for bank cSSXAudio_GetBoardBank(@p n) with volume 0, volume control
  * cSSXAudio_GetCurrAppliedVolumePtr(6, 0), the rider's position (mPosition) to follow, the rider as user data, the
  * +0x7C option cleared and a 3D distance of 100 (cSndPlayOpts_OPTS_Radius). A local human (mIsHuman and mIsLocal set)
- * gets callback key D_004A3690 (cSSXAudio_HandleGlide), the listening view (cSSXAudio_GetClosestCamera1) and, when
+ * gets the callback cSSXAudio_HandleGlide, the listening view (cSSXAudio_GetClosestCamera1) and, when
  * newRace.cGamePath is kGAMEPATH_MULTIPLAYER and not replaying, its own viewport (mViewIndex); other riders get
- * D_004A3698 (cSSXAudio_HandleAIGlide) and no listening view. cBankSys_SFX_End plays it; the handle is not kept.
+ * cSSXAudio_HandleAIGlide and no listening view. cBankSys_SFX_End plays it; the handle is not kept.
  *
  * Called by cSSXAudio_BeginRiderSound, and by cSSXAudio_HandleGlide / cSSXAudio_HandleAIGlide with the new surface when
  * the rider's surface changes.
@@ -980,7 +955,7 @@ void cSSXAudio::BeginGlide(cRider* obj, int n)
         }
         {
             cBankManager* optsManager = this;
-            tSndCallback k = D_004A3690_1C88[0];
+            tSndCallback k = static_cast<tSndCallback>(&cSSXAudio::HandleGlide);
             cBankMonitor& callbackOpts = *optsManager;
             callbackOpts.mCallback[optsManager->mInst] = k;
         }
@@ -1023,7 +998,7 @@ void cSSXAudio::BeginGlide(cRider* obj, int n)
         }
         {
             cBankManager* optsManager = this;
-            tSndCallback k = D_004A3698_1C88[0];
+            tSndCallback k = static_cast<tSndCallback>(&cSSXAudio::HandleAIGlide);
             cBankMonitor& callbackOpts = *optsManager;
             callbackOpts.mCallback[optsManager->mInst] = k;
         }
@@ -1052,15 +1027,12 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int cSSXAudio_GetBoardBank(cSSXAudio* self, int a1);
 
-extern tSndCallback D_004A36A0_2508[] __asm__("D_004A36A0");
-
-// PORT: 64-bit long sound key
 /**
  * Starts a local human rider's carve loop on a surface: board-bank patch n * 8 + 3 with cSSXAudio_HandleCarve.
  *
  * Only for a local human (mIsHuman and mIsLocal set). Opens a play-option level for bank cSSXAudio_GetBoardBank(@p n)
  * and patch @p n * 8 + 3 with volume 0, volume control cSSXAudio_GetCurrAppliedVolumePtr(6, 0), the rider's position
- * (mPosition) to follow, callback key D_004A36A0 (cSSXAudio_HandleCarve), the +0x7C option cleared, the rider as user
+ * (mPosition) to follow, the callback cSSXAudio_HandleCarve, the +0x7C option cleared, the rider as user
  * data, the listening view (cSSXAudio_GetClosestCamera1), a 3D distance of 100 (cSndPlayOpts_OPTS_Radius) and, when
  * newRace.cGamePath is kGAMEPATH_MULTIPLAYER and not replaying, its own viewport (mViewIndex). cBankSys_SFX_End plays
  * it; the handle is not kept. Called by cSSXAudio_BeginRiderSound, and by cSSXAudio_HandleCarve on a surface change.
@@ -1121,7 +1093,7 @@ void cSSXAudio::BeginCarve(cRider* obj, int n)
     }
     {
         cBankManager* optsManager = this;
-        tSndCallback k = D_004A36A0_2508[0];
+        tSndCallback k = static_cast<tSndCallback>(&cSSXAudio::HandleCarve);
         cBankMonitor& callbackOpts = *optsManager;
         callbackOpts.mCallback[optsManager->mInst] = k;
     }
@@ -1202,86 +1174,53 @@ void cSSXAudio::BeginRiderSound(cRider* rider)
 INCLUDE_ASM("sound/soundsys", cSSXAudio_StopRiderSound);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern const sSndKey8 D_004A36A8[];
-extern "C" void cMonitor_MONITOR_DestroyAll1(void* bank, long id);
-
 
 /**
- * Stops a rider's sounds through the bank manager (the virtual BANKMONITOR_DestroyAllWithPtr), then calls
- * cMonitor_MONITOR_DestroyAll1() with stream key D_004A36A8.
+ * Stops a rider's sounds through the bank manager (the virtual BANKMONITOR_DestroyAllWithPtr), then destroys the
+ * monitors of cSSXAudio_TurboUseCheck (cMonitor_MONITOR_DestroyAll1).
  *
  * @param Rider  the rider (On Tour cRider* Rider)
  */
-// PORT: the 8-byte stream id is passed by value from an unaligned global (64-bit `long`).
 void cSSXAudio::StopRiderSound(cRider* Rider)
 {
     cBankManager* bankManager = this;
     bankManager->BANKMONITOR_DestroyAllWithPtr(Rider);
-    cMonitor_MONITOR_DestroyAll1(static_cast<cBankMonitor*>(this), D_004A36A8[0].v);
+    static_cast<cBankMonitor*>(this)->MONITOR_DestroyAll1(static_cast<tMonitorCallback>(&cSSXAudio::TurboUseCheck));
 }
 #endif
 
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_StopAllRiderSounds);
 #ifdef SKIP_ASM
-class cSndSub292B48 {
-public:
-    char pad[0x8D8];
-    virtual void v01();
-    virtual void v02();
-    virtual void v03(long key);
-};
-class cSndBase292B48 {
-public:
-    char pad[0x1D4];
-    virtual void b01();
-};
-class cSndObj292B48 : public cSndBase292B48, public cSndSub292B48 {
-};
-extern const sSndKey8 D_004A3688[];
-extern const sSndKey8 D_004A3690[];
-extern const sSndKey8 D_004A3698[];
-extern const sSndKey8 D_004A36A0[];
-// View (cSSXAudio_MaxPowerEvent declares D_004A36A8 with the unit's sSndKey8 type).
-extern const sSndKey8 D_004A36A8_b48[] __asm__("D_004A36A8");
-extern const sSndKey8 D_004A36B0[];
-extern const sSndKey8 D_004A36B8[];
 extern "C" void cSSXAudio_EndWind(cSSXAudio* self);
 extern "C" void cBankMonitor_BANKMONITOR_StopHandle(void* p, int idx, int a2, float v);
-extern "C" void cMonitor_MONITOR_DestroyAll1(void* p, long key);
-
-static inline void sndKeyCall(cSSXAudio* self, long key)
-{
-    cBankManager& bankManager = *self;
-    ((cSndObj292B48*)&bankManager)->v03(key);
-}
 
 /**
  * Stops every rider sound loop: the wind, the chatter, glide and carve loops, the turbo sound and the wipeout loops.
  *
- * Calls cSSXAudio_EndWind, then cancels the monitors armed with the callback keys D_004A3688 (cSSXAudio_HandleChatter),
- * D_004A3690 (cSSXAudio_HandleGlide), D_004A3698 (cSSXAudio_HandleAIGlide) and D_004A36A0 (cSSXAudio_HandleCarve)
- * through virtual slot 3 of the bank manager (MusicSys.mpVStreamSys->mpVBankManager), and D_004A36A8
- * (cSSXAudio_TurboUseCheck) with cMonitor_MONITOR_DestroyAll1. When mTurboRef is positive it stops mTurboHandle
- * (cBankMonitor_BANKMONITOR_StopHandle, type 1, no fade) and clears mTurboRef. Last it cancels D_004A36B0
- * (cSSXAudio_HandleWipeoutSlide) and D_004A36B8 (cSSXAudio_HandleWipeoutTumble).
+ * Calls cSSXAudio_EndWind, then cancels the monitors armed with the callbacks cSSXAudio_HandleChatter,
+ * cSSXAudio_HandleGlide, cSSXAudio_HandleAIGlide and cSSXAudio_HandleCarve through virtual slot 3 of the bank manager
+ * (MusicSys.mpVStreamSys->mpVBankManager), and cSSXAudio_TurboUseCheck with cMonitor_MONITOR_DestroyAll1. When
+ * mTurboRef is positive it stops mTurboHandle (cBankMonitor_BANKMONITOR_StopHandle, type 1, no fade) and clears
+ * mTurboRef. Last it cancels cSSXAudio_HandleWipeoutSlide and cSSXAudio_HandleWipeoutTumble.
  */
-// PORT: 64-bit long sound keys
 void cSSXAudio::StopAllRiderSounds()
 {
     EndWind();
-    sndKeyCall(this, D_004A3688[0].v);
-    sndKeyCall(this, D_004A3690[0].v);
-    sndKeyCall(this, D_004A3698[0].v);
-    sndKeyCall(this, D_004A36A0[0].v);
-    cMonitor_MONITOR_DestroyAll1(static_cast<cBankMonitor*>(this), D_004A36A8_b48[0].v);
+    static_cast<cBankManager*>(this)->BANKMONITOR_DestroyAll1(static_cast<tSndCallback>(&cSSXAudio::HandleChatter));
+    static_cast<cBankManager*>(this)->BANKMONITOR_DestroyAll1(static_cast<tSndCallback>(&cSSXAudio::HandleGlide));
+    static_cast<cBankManager*>(this)->BANKMONITOR_DestroyAll1(static_cast<tSndCallback>(&cSSXAudio::HandleAIGlide));
+    static_cast<cBankManager*>(this)->BANKMONITOR_DestroyAll1(static_cast<tSndCallback>(&cSSXAudio::HandleCarve));
+    static_cast<cBankMonitor*>(this)->MONITOR_DestroyAll1(static_cast<tMonitorCallback>(&cSSXAudio::TurboUseCheck));
     if (mTurboRef > 0) {
         cBankMonitor_BANKMONITOR_StopHandle(static_cast<cBankMonitor*>(this),
                                             mTurboHandle, 1, 0.0f);
         mTurboRef = 0;
     }
-    sndKeyCall(this, D_004A36B0[0].v);
-    sndKeyCall(this, D_004A36B8[0].v);
+    static_cast<cBankManager*>(this)->BANKMONITOR_DestroyAll1(
+            static_cast<tSndCallback>(&cSSXAudio::HandleWipeoutSlide));
+    static_cast<cBankManager*>(this)->BANKMONITOR_DestroyAll1(
+            static_cast<tSndCallback>(&cSSXAudio::HandleWipeoutTumble));
 }
 #endif
 
@@ -1301,11 +1240,11 @@ extern int cPauseState_Flags;
  * The instance's rider is its mPtr (its user data). Starts from volume 0 and bend 0x40; in MS_Ground
  * cSSXAudio_ChatterProgram fills both. MS_Wipeout, a finished rider (mFinishTime >= 0), cPauseState_Flags bit 0 or a
  * paused replay (cReplay_isPauseAI) force volume 0. Stores the volume in the instance's mBaseVol and passes the bend to
- * cBankMonitorInstance_PitchUpdate. Monitor callback of key D_004A3688, armed by cSSXAudio_BeginChatter.
+ * cBankMonitorInstance_PitchUpdate. A bank monitor callback, armed by cSSXAudio_BeginChatter.
  *
  * @param obj  the bank-monitor instance
  */
-void cSSXAudio::HandleChatter(cBankMonitorInstance* obj)
+void cSSXAudio::HandleChatter(cBankMonitorInstance* obj, float)
 {
     int volume;
     int pitchBend;
@@ -1357,7 +1296,7 @@ extern int cPauseState_Flags;
  */
 // PORT: the rider pointer is passed to cSSXAudio_Surface/cSSXAudio_BeginGlide as an int (the unit declares them that
 // way).
-void cSSXAudio::HandleGlide(cBankMonitorInstance* obj)
+void cSSXAudio::HandleGlide(cBankMonitorInstance* obj, float)
 {
     int volume;
     int bend;
@@ -1414,7 +1353,7 @@ extern int cPauseState_Flags;
  */
 // PORT: the rider pointer is passed to cSSXAudio_Surface/cSSXAudio_BeginGlide as an int (the unit declares them that
 // way).
-void cSSXAudio::HandleAIGlide(cBankMonitorInstance* obj)
+void cSSXAudio::HandleAIGlide(cBankMonitorInstance* obj, float)
 {
     int volume;
     int bend;
@@ -1465,7 +1404,7 @@ extern int cPauseState_Flags;
  */
 // PORT: the rider pointer is passed to cSSXAudio_Surface/cSSXAudio_BeginCarve as an int (the unit declares them that
 // way).
-void cSSXAudio::HandleCarve(cBankMonitorInstance* obj)
+void cSSXAudio::HandleCarve(cBankMonitorInstance* obj, float)
 {
     int volume;
     int bend;
@@ -2984,7 +2923,7 @@ struct sSSXAudioView : public sSndSys69A0 {  // a view of cSSXAudio (sound/ssxau
 };
 
 // cSndPlayOpts::OPTS_Callback (prototype name): sets the handler of the voice being pushed.
-static inline void OPTS_Callback(cBankManager& m, sSndCallback cb)
+static inline void OPTS_Callback(cBankManager& m, tSndCallback cb)
 {
     cBankMonitor& s = m;
     s.mCallback[m.mInst] = cb;
@@ -3117,12 +3056,9 @@ state23:
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_WipeoutSlideStart);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 class cController;
 class cBankMonitorInstance;
-// Sound callback: a g++ 2.95 pointer to member function (8 bytes), as cSndPlayOpts::OPTS_Callback takes it.
-typedef void (cController::*sSndCallback)(cController*, cBankMonitorInstance*, float);
 // One cSndPlayOpts mDelay[] entry (reset to 100 / 0 / 90 / 50 on every push).
 #define SND_MIN(a, b) ((a) < (b) ? (a) : (b))
 #define SND_MAX(a, b) ((a) > (b) ? (a) : (b))
@@ -3142,7 +3078,6 @@ extern "C" void* cBankManager_cBankManager(void* self, int embedded, int count, 
 extern "C" int cSSXAudio_CameraInRange(void* self, t4Vector* pos, float radius);
 extern "C" unsigned int cSoundSys_SndRand(void* rng);
 
-extern sSndCallback D_004A36B0_cb[] __asm__("D_004A36B0");
 extern AudioTable cSSXAudio_wipeoutVolumeCurve;
 /**
  * Starts a wiping-out rider's slide loop (bank 0, patch 51) unless it is already playing.
@@ -3151,8 +3086,8 @@ extern AudioTable cSSXAudio_wipeoutVolumeCurve;
  * non-local riders farther than 100 units from every camera (cSSXAudio_CameraInRange) get nothing. The volume is curve
  * cSSXAudio_wipeoutVolumeCurve at the rider's LastLandSpeed, clamped to 0..127. The play-option level (the inlined SFX_Begin) gets that
  * volume, volume control cSSXAudio_GetCurrAppliedVolumePtr(5, 0), the rider's mPosition to follow, the listening view
- * (cSSXAudio_GetClosestCamera1), @p wipeoutControl as user data, callback key D_004A36B0 (cSSXAudio_HandleWipeoutSlide,
- * empty), the +0x7C option cleared and, for a local human when the byte at newRace.cGamePath is kGAMEPATH_MULTIPLAYER
+ * (cSSXAudio_GetClosestCamera1), @p wipeoutControl as user data, the callback cSSXAudio_HandleWipeoutSlide
+ * (empty), the +0x7C option cleared and, for a local human when the byte at newRace.cGamePath is kGAMEPATH_MULTIPLAYER
  * and not replaying, the rider's mViewIndex. cBankSys_SFX_End's handle goes to the rider's mWipeoutSlideHandle;
  * cSSXAudio_WipeoutSlideEnd stops it.
  *
@@ -3235,7 +3170,7 @@ void cSSXAudio::WipeoutSlideStart(cWipeoutControl* wipeoutControl)
         cBankManager* optsManager = *self->mpVStreamSys;
         optsManager->mPtr[optsManager->mInst] = wipeoutControl;
     }
-    ::OPTS_Callback(**self->mpVStreamSys, D_004A36B0_cb[0]);
+    ::OPTS_Callback(**self->mpVStreamSys, static_cast<tSndCallback>(&cSSXAudio::HandleWipeoutSlide));
     (*self->mpVStreamSys)->mCloseOnEnd[(*self->mpVStreamSys)->mInst] = 0;
     if (flag) {
         (*self->mpVStreamSys)->mTwoPlayerPan[(*self->mpVStreamSys)->mInst] = 1;
@@ -3250,12 +3185,12 @@ void cSSXAudio::WipeoutSlideStart(cWipeoutControl* wipeoutControl)
 INCLUDE_ASM("sound/soundsys", cSSXAudio_HandleWipeoutSlide);
 #ifdef SKIP_ASM
 /**
- * Does nothing: the monitor callback of the wipeout-slide loop (key D_004A36B0, armed by cSSXAudio_WipeoutSlideStart).
+ * Does nothing: the bank monitor callback of the wipeout-slide loop (armed by cSSXAudio_WipeoutSlideStart).
  *
- * cSSXAudio_StopAllRiderSounds cancels monitors by this key.
+ * cSSXAudio_StopAllRiderSounds cancels monitors by this callback.
  */
-extern "C" void cSSXAudio_HandleWipeoutSlide(void) {
-
+void cSSXAudio::HandleWipeoutSlide(cBankMonitorInstance*, float)
+{
 }
 #endif
 
@@ -3287,12 +3222,9 @@ void cSSXAudio::WipeoutSlideEnd(cRider* obj)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_WipeoutTumbleStart);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 class cController;
 class cBankMonitorInstance;
-// Sound callback: a g++ 2.95 pointer to member function (8 bytes), as cSndPlayOpts::OPTS_Callback takes it.
-typedef void (cController::*sSndCallback)(cController*, cBankMonitorInstance*, float);
 // One cSndPlayOpts mDelay[] entry (reset to 100 / 0 / 90 / 50 on every push).
 #define SND_MIN(a, b) ((a) < (b) ? (a) : (b))
 #define SND_MAX(a, b) ((a) > (b) ? (a) : (b))
@@ -3312,7 +3244,6 @@ extern "C" void* cBankManager_cBankManager(void* self, int embedded, int count, 
 extern "C" int cSSXAudio_CameraInRange(void* self, t4Vector* pos, float radius);
 extern "C" unsigned int cSoundSys_SndRand(void* rng);
 
-extern sSndCallback D_004A36B8_cb[] __asm__("D_004A36B8");
 extern AudioTable cSSXAudio_wipeoutVolumeCurve;
 /**
  * Starts the wipeout tumble sound of the rider a wipeout control drives, unless one is already playing.
@@ -3323,7 +3254,7 @@ extern AudioTable cSSXAudio_wipeoutVolumeCurve;
  * defaults (the inlined SFX_Begin) for bank 0, patch 52 and gets that volume, the volume control
  * cSSXAudio_GetCurrAppliedVolumePtr(vself, 5, 0), the rider's mPosition to follow, the view from
  * cSSXAudio_GetClosestCamera1, @p wipeoutControl as its pointer, the empty callback cSSXAudio_HandleWipeoutTumble
- * (pointer to member D_004A36B8) and mCloseOnEnd 0. For a local human (mIsHuman and mIsLocal) when the new-race game
+ * and mCloseOnEnd 0. For a local human (mIsHuman and mIsLocal) when the new-race game
  * path (newRace.cGamePath) is kGAMEPATH_MULTIPLAYER and not replaying, it also gets two-player pan on side mViewIndex.
  * cBankSys_SFX_End starts it and the handle is stored in mWipeoutTumbleHandle.
  *
@@ -3403,7 +3334,7 @@ void cSSXAudio::WipeoutTumbleStart(cWipeoutControl* wipeoutControl)
         cBankManager* levelManager = *self->mpVStreamSys;
         levelManager->mPtr[levelManager->mInst] = wipeoutControl;
     }
-    ::OPTS_Callback(**self->mpVStreamSys, D_004A36B8_cb[0]);
+    ::OPTS_Callback(**self->mpVStreamSys, static_cast<tSndCallback>(&cSSXAudio::HandleWipeoutTumble));
     (*self->mpVStreamSys)->mCloseOnEnd[(*self->mpVStreamSys)->mInst] = 0;
     if (flag) {
         (*self->mpVStreamSys)->mTwoPlayerPan[(*self->mpVStreamSys)->mInst] = 1;
@@ -3418,12 +3349,12 @@ void cSSXAudio::WipeoutTumbleStart(cWipeoutControl* wipeoutControl)
 INCLUDE_ASM("sound/soundsys", cSSXAudio_HandleWipeoutTumble);
 #ifdef SKIP_ASM
 /**
- * Does nothing: the callback of the wipeout tumble sound.
+ * Does nothing: the bank monitor callback of the wipeout tumble sound.
  *
- * cSSXAudio_WipeoutTumbleStart installs it (pointer to member D_004A36B8) as the play-option callback of the tumble voice.
+ * cSSXAudio_WipeoutTumbleStart installs it as the play-option callback of the tumble voice.
  */
-extern "C" void cSSXAudio_HandleWipeoutTumble(void) {
-
+void cSSXAudio::HandleWipeoutTumble(cBankMonitorInstance*, float)
+{
 }
 #endif
 
@@ -3584,8 +3515,6 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_AttachSound);
 // From peak3project's fork (github.com/peak3project/ssx3).
 class cController;
 class cBankMonitorInstance;
-// Sound callback: a g++ 2.95 pointer to member function (8 bytes), as cSndPlayOpts::OPTS_Callback takes it.
-typedef void (cController::*sSndCallback)(cController*, cBankMonitorInstance*, float);
 // One cSndPlayOpts mDelay[] entry (reset to 100 / 0 / 90 / 50 on every push).
 #define SND_MIN(a, b) ((a) < (b) ? (a) : (b))
 #define SND_MAX(a, b) ((a) > (b) ? (a) : (b))
@@ -4116,24 +4045,20 @@ void cSSXAudio::WallCollision(cRider* obj)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_KnockdownSFX);
 #ifdef SKIP_ASM
-extern sSndKey8 D_004A3678[];
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" void cMonitor_MONITOR_Create(void*, int, long, void*, int, int, int, int);
 
 /**
  * Plays the knockdown effect (patch 0x72) for a local human rider.
  *
  * @param obj  the rider
  */
-// PORT: 64-bit long sound key
 void cSSXAudio::KnockdownSFX(cRider* obj)
 {
     bool ok = obj->mIsHuman && obj->mIsLocal;
     if (ok) {
         cBankMonitor* bankMon = this;
-        sSndKey8* key = D_004A3678;
-        float* volumePtr = (float*)cSSXAudio_GetCurrAppliedVolumePtr(this, 9, 0);
-        cMonitor_MONITOR_Create(bankMon, 250, key->v, volumePtr, 0, 114, 0x7F, 0);
+        bankMon->MONITOR_Create(250, &cBankSys::Play2DCallback, cSSXAudio_GetCurrAppliedVolumePtr(this, 9, 0), 0, 114,
+                                0x7F, 0);
     }
 }
 #endif
@@ -4144,12 +4069,13 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_TurboUseCheck);
 /**
  * Returns 1: the monitor callback of the turbo sound.
  *
- * Its pointer to member is D_004A36A8: cSSXAudio_TurboOn and cSSXAudio_MaxPowerEvent destroy every monitor that uses it
- * (cMonitor_MONITOR_DestroyAll1), and cSSXAudio_MaxPowerEvent creates a 3-second one with it.
+ * cSSXAudio_TurboOn and cSSXAudio_MaxPowerEvent destroy every monitor that uses it (cMonitor_MONITOR_DestroyAll1), and
+ * cSSXAudio_MaxPowerEvent creates a 3-second one with it.
  *
  * @return 1
  */
-extern "C" int cSSXAudio_TurboUseCheck(void) {
+int cSSXAudio::TurboUseCheck(cMonitorInstance*)
+{
     return 1;
 }
 #endif
@@ -4161,10 +4087,6 @@ extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
 extern "C" int cBankSys_SFX_End(cBankSys* self);
 extern "C" int cSSXAudio_ReplayMode(void* self);
-void cMonitor_MONITOR_DestroyAll1_8D90(void* p, long key) __asm__("cMonitor_MONITOR_DestroyAll1");
-
-extern const sSndKey8 D_004A36A8_8D90[] __asm__("D_004A36A8");
-
 
 static inline int snd8D90Add(void* vself, int a, int b)
 {
@@ -4237,24 +4159,22 @@ static inline void snd8D90Start(cSSXAudio* self, int a, int b)
  * Starts the turbo (boost) sound for a local human rider and counts the request.
  *
  * Does nothing while replaying or for a rider that is not a local human (mIsHuman and mIsLocal). Destroys every monitor
- * that uses the callback D_004A36A8 (cSSXAudio_TurboUseCheck) through cMonitor_MONITOR_DestroyAll1. When mTurboRef is 0 it starts bank 0, patch
- * 122 with the volume control cSSXAudio_GetCurrAppliedVolumePtr(this, 9, 0) and keeps its handle in mTurboHandle; when
- * @p flag is set it also plays the one-shot bank 0, patch 74 with the same control. mTurboRef then grows by 1
- * (cSSXAudio_TurboOff counts it down).
+ * that uses the callback cSSXAudio_TurboUseCheck through cMonitor_MONITOR_DestroyAll1. When mTurboRef is 0 it starts
+ * bank 0, patch 122 with the volume control cSSXAudio_GetCurrAppliedVolumePtr(this, 9, 0) and keeps its handle in
+ * mTurboHandle; when @p flag is set it also plays the one-shot bank 0, patch 74 with the same control. mTurboRef then
+ * grows by 1 (cSSXAudio_TurboOff counts it down).
  *
  * @param vself  the audio system
  * @param obj  the rider (cRider)
  * @param flag  nonzero when the boost has just been switched on (adds the one-shot)
  */
-// PORT: 64-bit long sound key
 void cSSXAudio::TurboOn(cRider* obj, int flag)
 {
     cSSXAudio* self = this;
     if (cSSXAudio_ReplayMode(self) != 0) return;
     bool ok = obj->mIsHuman && obj->mIsLocal;
     if (!ok) return;
-    const sSndKey8* key = D_004A36A8_8D90;
-    cMonitor_MONITOR_DestroyAll1_8D90(static_cast<cBankMonitor*>(this), key->v);
+    static_cast<cBankMonitor*>(this)->MONITOR_DestroyAll1(static_cast<tMonitorCallback>(&cSSXAudio::TurboUseCheck));
     snd8D90Start(self, 0, 122);
     if (flag != 0) {
         snd8D90Add(self, 0, 74);
@@ -4305,9 +4225,6 @@ extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
 extern "C" int cBankSys_SFX_End(cBankSys* self);
 
-
-extern const sSndKey8 D_004A36A8_9368[] __asm__("D_004A36A8");
-extern "C" void cMonitor_MONITOR_DestroyAll1(void* bank, long id);
 extern "C" int cSSXAudio_ReplayMode(void* self);
 
 static inline int IsReady299368(cRider* obj)
@@ -4349,11 +4266,10 @@ static inline void AddVoice299368(cSSXAudio* self, int a, int bb, int type)
 /**
  * Plays the turbo-denied sound (bank 9, patch 0x6C) for a rider, except during a replay.
  *
- * Only for a local human rider; calls cMonitor_MONITOR_DestroyAll1() with stream key D_004A36A8 first.
+ * Only for a local human rider; first destroys the monitors of cSSXAudio_TurboUseCheck (cMonitor_MONITOR_DestroyAll1).
  *
  * @param obj  the rider
  */
-// PORT: the 8-byte stream id is passed by value from an unaligned global (64-bit `long`).
 void cSSXAudio::TurboDeny(cRider* obj)
 {
     if (cSSXAudio_ReplayMode((this)) != 0) {
@@ -4362,7 +4278,7 @@ void cSSXAudio::TurboDeny(cRider* obj)
     if (!IsReady299368(obj)) {
         return;
     }
-    cMonitor_MONITOR_DestroyAll1(static_cast<cBankMonitor*>(this), D_004A36A8_9368[0].v);
+    static_cast<cBankMonitor*>(this)->MONITOR_DestroyAll1(static_cast<tMonitorCallback>(&cSSXAudio::TurboUseCheck));
     AddVoice299368((this), 0, 108, 9);
     ((cBankSys*)(this))->SFX_End();
 }
@@ -4372,12 +4288,6 @@ void cSSXAudio::TurboDeny(cRider* obj)
 INCLUDE_ASM("sound/soundsys", cSSXAudio_MaxPowerEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-// 64-bit key views of two of the handlers: the key stays in a saved register across calls.
-extern sSndKey8 D_004A36A8_key[] __asm__("D_004A36A8");
-extern "C" void cMonitor_MONITOR_DestroyAll1_key(void* bank, long id) __asm__("cMonitor_MONITOR_DestroyAll1");
-extern sSndKey8 D_004A3678_key[] __asm__("D_004A3678");
-extern "C" int cMonitor_MONITOR_Create_key(void*, int, long, void*, int, int, int,
-        int) __asm__("cMonitor_MONITOR_Create");
 extern "C" void cSSXAudio_SpeakArcadeResult(cSSXAudio* self, cRider* obj, int flags);
 
 /**
@@ -4385,15 +4295,14 @@ extern "C" void cSSXAudio_SpeakArcadeResult(cSSXAudio* self, cRider* obj, int fl
  *
  * Does nothing while replaying, for a rider that is not a local human, or once the rider is past the finish line
  * (mFinishTime >= 0). Creates a 400 ms monitor (cMonitor_MONITOR_Create) that plays bank 0, patch 107 at volume 127
- * through cBankSys_Play2DCallback (D_004A3678) with the volume control cSSXAudio_GetCurrAppliedVolumePtr(self, 9, 0).
+ * through cBankSys_Play2DCallback with the volume control cSSXAudio_GetCurrAppliedVolumePtr(self, 9, 0).
  * Then raises the DJ event cSSXAudio_SpeakArcadeResult with 0x10 when mUberLevel is eUS_SuperUberMax, 8 when it is 5 or more, else 4.
- * Finally destroys the monitors of cSSXAudio_TurboUseCheck (D_004A36A8) and, when mTurboRef is 0, creates a 3000 ms one
+ * Finally destroys the monitors of cSSXAudio_TurboUseCheck and, when mTurboRef is 0, creates a 3000 ms one
  * with the rider as its pointer. The peak3 comment above it ("landing thud ... airborne-and-dropping") is wrong: +0x470
  * is mFinishTime.
  *
  * @param obj  the rider (cRider)
  */
-// PORT: 64-bit long sound keys
 void cSSXAudio::MaxPowerEvent(cRider* obj)
 {
     if (cSSXAudio_ReplayMode(this) != 0) {
@@ -4408,9 +4317,8 @@ void cSSXAudio::MaxPowerEvent(cRider* obj)
         return;
     }
     cBankMonitor* bankMonitor = this;
-    sSndKey8* key = D_004A3678_key;
-    float* volControl = (float*)cSSXAudio_GetCurrAppliedVolumePtr(this, 9, 0);
-    cMonitor_MONITOR_Create_key(bankMonitor, 400, key->v, volControl, 0, 107, 0x7F, 0);
+    bankMonitor->MONITOR_Create(400, &cBankSys::Play2DCallback, cSSXAudio_GetCurrAppliedVolumePtr(this, 9, 0), 0, 107,
+                                0x7F, 0);
     int uberLevel = obj->mUberLevel;
     if (uberLevel == eUS_SuperUberMax) {
         this->SpeakArcadeResult((cRider*)(((char*)obj)), 0x10);
@@ -4419,13 +4327,12 @@ void cSSXAudio::MaxPowerEvent(cRider* obj)
     } else {
         this->SpeakArcadeResult((cRider*)(((char*)obj)), 0x4);
     }
-    long id = D_004A36A8_key[0].v;
-    cMonitor_MONITOR_DestroyAll1_key(static_cast<cBankMonitor*>(this), id);
+    static_cast<cBankMonitor*>(this)->MONITOR_DestroyAll1(static_cast<tMonitorCallback>(&cSSXAudio::TurboUseCheck));
     if (mTurboRef != 0) {
         return;
     }
-    cMonitor_MONITOR_Create_key(static_cast<cBankMonitor*>(this),
-                                3000, id, obj, 0, 0, 0, 0);
+    static_cast<cBankMonitor*>(this)->MONITOR_Create(3000, static_cast<tMonitorCallback>(&cSSXAudio::TurboUseCheck),
+                                                     obj, 0, 0, 0, 0);
 }
 #endif
 
@@ -4916,14 +4823,9 @@ extern "C" int cSSXAudio_ReplayMode(void* self);
 extern "C" cGame* cAudioInterface_getGame();
 extern "C" void* cAudioInterface_getAI();
 extern "C" int cReplay_isPauseAI(void* p);
-// PORT: cMonitor_MONITOR_Create returns int; the unit declares it void elsewhere.
-extern "C" int cMonitor_MONITOR_Create_AB40(void*, int, long, void*, int, int, int,
-        int) __asm__("cMonitor_MONITOR_Create");
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern int cPauseState_Flags;
-
-extern const sSndKey8 D_004A36C0_AB40[] __asm__("D_004A36C0");
 
 #define SND_AB40_MIN(a, b) ((a) < (b) ? (a) : (b))
 #define SND_AB40_MAX(a, b) ((a) > (b) ? (a) : (b))
@@ -4999,7 +4901,7 @@ static inline int sndAB40Add(void* vself, int a, int b, int type)
  * Does nothing while replaying. Handles riders 0..1 in the game path kGAMEPATH_MULTIPLAYER (newRace.cGamePath), else
  * rider 0; riders that are not local humans are skipped. The bar fill in tenths is floor(10 * CurDecay / MaxDecay) of
  * the rider's metrix HUD fx (mMetrix + 0x1B0, + 0x3A8); when it rose above mBoostBarPreviousValue[i] (and is above 0) a
- * 150 ms monitor (cMonitor_MONITOR_Create, callback cBankSys_Play2DCallbackWithPitchMult through D_004A36C0) plays bank
+ * 150 ms monitor (cMonitor_MONITOR_Create, callback cBankSys_Play2DCallbackWithPitchMult) plays bank
  * 0, patch 101 at volume 127 with the volume control cSSXAudio_GetCurrAppliedVolumePtr(self, 9, 0) and pitch
  * mBoostBarPitchMult[mViewIndex], which then grows by 0x100. The half-seconds left of uber, floor(mUberTimer * 2), are
  * kept in mUberSecPreviousValue[i]; when they drop by one to a value below 13 that is even or below 5, and the rider is
@@ -5008,7 +4910,7 @@ static inline int sndAB40Add(void* vself, int a, int b, int type)
  *
  * @param vself  the audio system
  */
-// PORT: 64-bit long sound key; PS2-only FPU asm
+// PORT: PS2-only FPU asm
 void cSSXAudio::UpdateBoostBar()
 {
     cSSXAudio* self = this;
@@ -5025,9 +4927,10 @@ void cSSXAudio::UpdateBoostBar()
         sMon_AB40* mp = mon ? &mon->m : 0;
         int barTenths = (int)ffloor_AB40(mp->CurDecay / mp->MaxDecay * 10.0f);
         if (self->mBoostBarPreviousValue[i] < barTenths && barTenths > 0) {
-            void* sub = static_cast<cBankMonitor*>(this);
+            cBankMonitor* sub = this;
             float* volControl = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, 9, 0);
-            cMonitor_MONITOR_Create_AB40(sub, 150, D_004A36C0_AB40[0].v, volControl, 0, 101, 0x7F, self->mBoostBarPitchMult[rider->mViewIndex]);
+            sub->MONITOR_Create(150, &cBankSys::Play2DCallbackWithPitchMult, volControl, 0, 101, 0x7F,
+                                self->mBoostBarPitchMult[rider->mViewIndex]);
             self->mBoostBarPitchMult[rider->mViewIndex] += 0x100;
         }
         self->mBoostBarPreviousValue[i] = barTenths;
@@ -5754,10 +5657,8 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_UpdateTimedEvent);
 extern "C" int cSSXAudio_ReplayMode(void* self);
 extern "C" void* cAudioInterface_getAI();
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" void cMonitor_MONITOR_Create(void*, int, long, void*, int, int, int, int);
 // PORT: fptoui is libgcc's float -> unsigned conversion (__fixunssfsi).
 extern "C" int fptoui(float f);
-extern sSndKey8 D_004A3678[];
 
 /**
  * Plays the countdown beep near the end of a timed event.
@@ -5765,7 +5666,6 @@ extern sSndKey8 D_004A3678[];
  * Only when the game mode is timed (GameModeMan + 0x88) and D_005308D0 bit 9 is clear, never during a replay.
  * Beeps once at 10, 8 and 6 seconds left and every second from 4 down to 1.
  */
-// PORT: 64-bit long sound key
 void cSSXAudio::UpdateTimedEvent()
 {
     if (cSSXAudio_ReplayMode(((char*)this)) != 0) {
@@ -5789,9 +5689,8 @@ void cSSXAudio::UpdateTimedEvent()
     }
     if (secsLeft != mLastTime && secsLeft < 11 && (secsLeft == 10 || secsLeft == 8 || secsLeft == 6 || secsLeft < 5)) {
         cBankMonitor* bankMon = this;
-        sSndKey8* key = D_004A3678;
-        float* volumePtr = (float*)cSSXAudio_GetCurrAppliedVolumePtr(((char*)this), 9, 0);
-        cMonitor_MONITOR_Create(bankMon, 450, key->v, volumePtr, 0, 78, 0x7F, 0);
+        bankMon->MONITOR_Create(450, &cBankSys::Play2DCallback, cSSXAudio_GetCurrAppliedVolumePtr(((char*)this), 9, 0),
+                                0, 78, 0x7F, 0);
     }
     mLastTime = secsLeft;
 }
@@ -6363,8 +6262,6 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_Avalanche);
 // From peak3project's fork (github.com/peak3project/ssx3).
 class cController;
 class cBankMonitorInstance;
-// Sound callback: a g++ 2.95 pointer to member function (8 bytes), as cSndPlayOpts::OPTS_Callback takes it.
-typedef void (cController::*sSndCallback)(cController*, cBankMonitorInstance*, float);
 // One cSndPlayOpts mDelay[] entry (reset to 100 / 0 / 90 / 50 on every push).
 #define SND_MIN(a, b) ((a) < (b) ? (a) : (b))
 #define SND_MAX(a, b) ((a) > (b) ? (a) : (b))
@@ -6384,8 +6281,6 @@ extern "C" void* cBankManager_cBankManager(void* self, int embedded, int count, 
 // g++ 2.95 vtable entry for a method taking (self, int).
 struct sSndVtVI { short delta; short index; void (*fn)(void*, int); };
 
-// g++ 2.95 vtable entry for a method taking (self, sSndCallback).
-struct sSndVtCb { short delta; short index; void (*fn)(void*, sSndCallback); };
 static inline void sndBeginVoice(sSSXAudioView* self, int a, int b)
 {
     cBankManager* m = self->mpVBankManager;
@@ -6423,7 +6318,6 @@ struct sOutDEF0 {
 };
 extern "C" void cAvalanche_getAvalancheDataByPosition_c(sOutDEF0* out, t3Vector* in) __asm__("cAvalanche_getAvalancheDataByPosition");
 
-extern sSndCallback D_004A36D0_cb[] __asm__("D_004A36D0");
 /**
  * Starts (reference-counted) or stops the avalanche rumble loop that follows the avalanche near the focus rider.
  *
@@ -6431,7 +6325,7 @@ extern sSndCallback D_004A36D0_cb[] __asm__("D_004A36D0");
  * keeps its AI index (cRider vtable slot 7) in mpAvalancheRiderIndex, fills mAvalancheData from its position (slot 5)
  * through cAvalanche_getAvalancheDataByPosition and plays bank 8, patch 2 with the volume cSSXAudio_GetAvalancheVolume(mAvalancheData), the volume control
  * cSSXAudio_GetCurrAppliedVolumePtr(vself, 5, 0), mAvalancheData's position to follow, a 3D radius of 100 (cSndPlayOpts_OPTS_Radius), the callback
- * cSSXAudio_HandleAvalanche (D_004A36D0), the rider's view (cSSXAudio_GetClosestCamera1) and mExternalVol 1; the handle goes to
+ * cSSXAudio_HandleAvalanche, the rider's view (cSSXAudio_GetClosestCamera1) and mExternalVol 1; the handle goes to
  * mAvalancheLoopHandle. With @p on clear, the last stop (count back to 0) stops that handle (mode 1, fade 2.0),
  * destroys the bank monitor's instances with that callback (its vtable slot 3) and resets mAvalancheHitHandles[0..2] to
  * -1. The peak3 comment above it ("Grind/ride loop sound") is wrong: visualfx/avalanche.cpp calls it.
@@ -6477,7 +6371,7 @@ void cSSXAudio::Avalanche(int on)
                 levelManager->mPosition[levelManager->mInst] = (const t4Vector*)&self->xf;
             }
             (*self->mpVStreamSys)->OPTS_Radius(100.0f, -1.0f);
-            ::OPTS_Callback(**self->mpVStreamSys, D_004A36D0_cb[0]);
+            ::OPTS_Callback(**self->mpVStreamSys, static_cast<tSndCallback>(&cSSXAudio::HandleAvalanche));
             {
                 cBankManager** pq = self->mpVStreamSys;
                 int viewIndex = cSSXAudio_GetClosestCamera1(self, rider);
@@ -6490,9 +6384,7 @@ void cSSXAudio::Avalanche(int on)
         if (--self->users == 0) {
             (*self->mpVStreamSys)->BANKMONITOR_StopHandle(self->handle5FF4, 1, 2.0f);
             cBankManager* mg = *self->mpVStreamSys;
-            sSndVtCb* vt = (sSndVtCb*)VPTR_AT(mg, BANKMANAGER_MONITOR_VPTR);
-            cBankMonitor& sub = *mg;
-            vt[3].fn(vthis(&sub, vt[3]), D_004A36D0_cb[0]);
+            mg->BANKMONITOR_DestroyAll1(static_cast<tSndCallback>(&cSSXAudio::HandleAvalanche));
             for (int i = 2; i >= 0; i--) {
                 self->slots[i] = -1;
             }
@@ -6539,11 +6431,11 @@ extern "C" void cAvalanche_getAvalancheDataByPosition(void *, float *);
  * When mpAvalancheRiderIndex is below the cAI's NumberOfRidersAllocated, rebuilds mAvalancheData from that rider's
  * position (getPosition, through cAvalanche_getAvalancheDataByPosition) and stores
  * cSSXAudio_GetAvalancheVolume(mAvalancheData) into the voice's mBaseVol (its volume). cSSXAudio_Avalanche installs it
- * as the loop's callback (D_004A36D0).
+ * as the loop's callback.
  *
  * @param voice  the playing voice (cBankMonitorInstance)
  */
-void cSSXAudio::HandleAvalanche(cBankMonitorInstance* voice)
+void cSSXAudio::HandleAvalanche(cBankMonitorInstance* voice, float)
 {
     if (mpAvalancheRiderIndex < ((cAI*)cAudioInterface_getAI())->NumberOfRidersAllocated) {
         tAvalanchePositionalData positional;
@@ -8029,8 +7921,8 @@ extern "C" void cSSXAudio_SpeakPlace(void* self, cRider* rider);
 /**
  * Monitor callback: requests the place speech line (cSSXAudio_SpeakPlace) for the rider whose index the monitor carries.
  *
- * The index is the monitor instance's +0x1C; one outside 0..NumberOfRidersAllocated - 1 uses rider 0. Its pointer to
- * member is D_004A36E8, which cSSXAudio_SpeakPAPlace and cSSXAudio_SpeakPARiderPlace pass to cMonitor_MONITOR_Create (cMonitor's create).
+ * The index is the monitor instance's +0x1C; one outside 0..NumberOfRidersAllocated - 1 uses rider 0.
+ * cSSXAudio_SpeakPAPlace and cSSXAudio_SpeakPARiderPlace pass it to cMonitor_MONITOR_Create (cMonitor's create).
  *
  * @param obj  the monitor instance (cMonitorInstance)
  * @return 1
@@ -8256,28 +8148,27 @@ extern "C" void cSSXAudio_SpeakDJCurrentLocation(cSSXAudio* self, int a1);
 extern "C" void cSSXAudio_SpeakDJLine8378(cSSXAudio* self);
 extern "C" void cSSXAudio_SpeakPALine8379(cSSXAudio* self);
 extern "C" void cSSXAudio_SpeakPARiderPlace(cSSXAudio* self, cRider* rider);
-extern const sSndKey8 D_004A3648_19D8[] __asm__("D_004A3648");
 
 /**
  * Plays a script-triggered speech event by id; returns whether the id is handled.
  *
  * 0: cSSXAudio_SpeakPAEventStart, and when no song is playing (MusicSys.mSongPlaying) cSSXAudio_PickRandomSong and a 10 ms monitor
- * (cMonitor_MONITOR_Create) with the callback D_004A3648 and data (0, 3, 1, 0, 0); 1: cSSXAudio_SpeakPALine8385; 2: cSSXAudio_SpeakPALine8386; 3:
+ * (cMonitor_MONITOR_Create) with the callback cSSXAudio_PostMusicRequest and data (0, 3, 1, 0, 0);
+ * 1: cSSXAudio_SpeakPALine8385; 2: cSSXAudio_SpeakPALine8386; 3:
  * cSSXAudio_SpeakPALine8387; 5: cSSXAudio_SpeakPARiderPlace for rider 0; 7: cSSXAudio_SpeakPAResult; 8: cSSXAudio_SpeakDJLine8392; 10: cSSXAudio_SpeakDJLine8394; 12:
  * cSSXAudio_SpeakDJCurrentLocation(self, -1); 14: cSSXAudio_SpeakDJLine8378; 15: cSSXAudio_SpeakPALine8379. The script engine's speech events call it.
  *
  * @param ev  the event id
  * @return true when handled, else false
  */
-// PORT: 64-bit long sound key
 bool cSSXAudio::PlayScriptSpeechEvent(int ev)
 {
     if (ev == 0) {
         SpeakPAEventStart();
         if (mSongPlaying == 0) {
             cSSXAudio_PickRandomSong(this);
-            cMonitor_MONITOR_Create(static_cast<cBankMonitor*>(this),
-                                    10, D_004A3648_19D8[0].v, 0, 3, 1, 0, 0);
+            static_cast<cBankMonitor*>(this)->MONITOR_Create(10, (tMonitorCallback)&cSSXAudio::PostMusicRequest, 0, 3,
+                                                             1, 0, 0);
         }
     } else if (ev == 1) {
         SpeakPALine8385();
@@ -9620,6 +9511,13 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakPAPlace);
 #ifdef SKIP_ASM
 // PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
+// The callback is read through its D_ constant: with the compiler's own literal (&cSSXAudio::SpeakPlaceCallback) the
+// rider and flag registers swap.
+// A sound callback key as the monitor functions take it: the 8-byte tSndCallback constant read as one 64-bit word,
+// unaligned (ldl/ldr), and passed in one register.
+struct sSndKey8 {
+    long v;
+} __attribute__((packed));
 extern "C" int cMonitor_MONITOR_Create_i(void*, int, long, void*, int, int, int,
         int) __asm__("cMonitor_MONITOR_Create");
 extern sSndKey8 D_004A36E8_p[] __asm__("D_004A36E8");
@@ -9734,19 +9632,17 @@ extern "C" int cSSXAudio_GetRiderPlaceBit(void* self, cRider* rider);
 bool cSSXAudio_IsRivalEvent_s(void* self) __asm__("cSSXAudio_IsRivalEvent");
 // PORT: SPCH_postRequestHook is called with 5 args here (the unit's later declaration has 3).
 extern void (*SPCH_postRequestHook_5)(void*, int, int, int, int) __asm__("SPCH_postRequestHook");
-extern sSndKey8 D_004A36E8[];
 
 /**
  * Requests the PA's speech line 8389 about a rider and its place, or schedules the place line for event types 4 and 5.
  *
  * Needs PA speech audible, no replay and no cheat identity. In game events 4 and 5 (cSSXAudio_IsRivalEvent) it only creates a
- * 1000 ms monitor (cMonitor_MONITOR_Create) with the callback D_004A36E8 (cSSXAudio_SpeakPlaceCallback) and the rider's AI index
+ * 1000 ms monitor (cMonitor_MONITOR_Create) with the callback cSSXAudio_SpeakPlaceCallback and the rider's AI index
  * (getAIIndex). Otherwise, when request 8389 (identity 11) is queued, the speech hook SPCH_postRequestHook gets its packed id,
  * the language bit, the rider's character bit (cSSXAudio_GetRiderSubjectBit) and its place bit (cSSXAudio_GetRiderPlaceBit).
  *
  * @param rider  the rider (cRider)
  */
-// PORT: 64-bit long sound key
 void cSSXAudio::SpeakPARiderPlace(cRider* rider)
 {
     if (IsPASpeechOn() == 0) return;
@@ -9755,9 +9651,8 @@ void cSSXAudio::SpeakPARiderPlace(cRider* rider)
     if (cSSXAudio_IsRivalEvent_s(this) != 0) {
         cBeing& being = *rider;
         cBankMonitor* bankMonitor = this;
-        sSndKey8* key = D_004A36E8;
-        int aiIndex = being.getAIIndex();
-        cMonitor_MONITOR_Create(bankMonitor, 1000, key->v, 0, aiIndex, 0, 0, 0);
+        bankMonitor->MONITOR_Create(1000, static_cast<tMonitorCallback>(&cSSXAudio::SpeakPlaceCallback), 0,
+                                    being.getAIIndex(), 0, 0, 0);
         return;
     }
     if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8389, 0, 11, 0, 0, 0.0f) == 0) return;
@@ -10811,22 +10706,19 @@ bool cSSXAudio::SpeakDJEventResult()
 INCLUDE_ASM("sound/soundsys", cSSXAudio_BeginScriptedDJLine);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern const sSndKey8 D_004A36F0[];
-extern "C" void cMonitor_MONITOR_Create(void* bank, int a1, long id, void* a3, int a4, int a5, int a6, int a7);
 
 /**
  * Marks a scripted DJ moment for 30 seconds: sets mScriptedDJLine and starts a 30000 ms monitor that clears it.
  *
- * The monitor (cMonitor_MONITOR_Create) has the callback D_004A36F0 (cSSXAudio_EndScriptedDJLineCallback). While mScriptedDJLine is set,
- * cSSXAudio_IsScriptedDJLinePlaying reports a playing DJ line, so cSSXAudio_HandleMusicEvent leaves speech instance 0 alone. The script command
- * SectionFunc calls it with its action 3 (cGame_setState(game, 0xE, 2, 0)).
+ * The monitor (cMonitor_MONITOR_Create) has the callback cSSXAudio_EndScriptedDJLineCallback. While mScriptedDJLine is
+ * set, cSSXAudio_IsScriptedDJLinePlaying reports a playing DJ line, so cSSXAudio_HandleMusicEvent leaves speech
+ * instance 0 alone. The script command SectionFunc calls it with its action 3 (cGame_setState(game, 0xE, 2, 0)).
  */
-// PORT: the 8-byte stream id is passed by value from an unaligned global (64-bit `long`).
 void cSSXAudio::BeginScriptedDJLine()
 {
     mScriptedDJLine = 1;
-    cMonitor_MONITOR_Create(static_cast<cBankMonitor*>(this),
-                            30000, D_004A36F0[0].v, 0, 0, 0, 0, 0);
+    static_cast<cBankMonitor*>(this)->MONITOR_Create(30000, (tMonitorCallback)&cSSXAudio::EndScriptedDJLineCallback,
+                                                     0, 0, 0, 0, 0);
 }
 #endif
 
@@ -10858,7 +10750,7 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_EndScriptedDJLineCallback);
 /**
  * Monitor callback: ends the scripted DJ moment by clearing mScriptedDJLine; returns 1.
  *
- * Its pointer to member is D_004A36F0, which cSSXAudio_BeginScriptedDJLine installs with a 30 s delay.
+ * cSSXAudio_BeginScriptedDJLine installs it with a 30 s delay.
  *
  * @return 1
  */
@@ -10873,8 +10765,6 @@ int cSSXAudio::EndScriptedDJLineCallback()
 INCLUDE_ASM("sound/soundsys", cSSXAudio_ScheduleDJOpening);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern const sSndKey8 D_004A3650[];
-extern "C" void cMonitor_MONITOR_Create(void*, int, long, void*, int, int, int, int);
 extern "C" int cSSXAudio_SetLastMusicState(void* self, int a1);
 
 /**
@@ -10882,23 +10772,21 @@ extern "C" int cSSXAudio_SetLastMusicState(void* self, int a1);
  *
  * Only when mFirstTimeOnPeak is 0 and the game path (newRace.cGamePath) is 0. At the locations 17..21 (cSSXAudio_IsAtHub)
  * it sets mLastMusicState to 13 (cSSXAudio_SetLastMusicState) and creates a monitor (cMonitor_MONITOR_Create) with the callback
- * D_004A3650 (cSSXAudio_HandleMusicChangeEvent) and kind 2; elsewhere the kind is 4 with the current song value (cMusicSys_GetCurrentSongSedValue) as its
- * argument. cSSXAudio_InGameInit calls it.
+ * cSSXAudio_HandleMusicChangeEvent and kind 2; elsewhere the kind is 4 with the current song value
+ * (cMusicSys_GetCurrentSongSedValue) as its argument. cSSXAudio_InGameInit calls it.
  */
-// PORT: 64-bit long sound key
 void cSSXAudio::ScheduleDJOpening()
 {
     cBE_getInterface_Fv(cBE_getBE(), 0);
     if (mFirstTimeOnPeak == 0 && cBENewRaceInterface_newRace.cGamePath == 0) {
         if (IsAtHub() != 0) {
             cSSXAudio_SetLastMusicState(this, 13);
-            cMonitor_MONITOR_Create(static_cast<cBankMonitor*>(this),
-                                    2, D_004A3650->v, 0, 2, 0, 0, 0);
+            static_cast<cBankMonitor*>(this)->MONITOR_Create(2,
+                static_cast<tMonitorCallback>(&cSSXAudio::HandleMusicChangeEvent), 0, 2, 0, 0, 0);
         } else {
             cBankMonitor* bankMonitor = this;
-            const sSndKey8* key = D_004A3650;
-            int songValue = cMusicSys_GetCurrentSongSedValue(static_cast<cMusicSys*>(this));
-            cMonitor_MONITOR_Create(bankMonitor, 2, key->v, 0, 4, songValue, 0, 0);
+            bankMonitor->MONITOR_Create(2, static_cast<tMonitorCallback>(&cSSXAudio::HandleMusicChangeEvent), 0, 4,
+                                        cMusicSys_GetCurrentSongSedValue(static_cast<cMusicSys*>(this)), 0, 0);
         }
     }
 }
@@ -11130,8 +11018,6 @@ INCLUDE_ASM("sound/soundsys", cCrowdInstance_Update);
 // From peak3project's fork (github.com/peak3project/ssx3).
 class cController;
 class cBankMonitorInstance;
-// Sound callback: a g++ 2.95 pointer to member function (8 bytes), as cSndPlayOpts::OPTS_Callback takes it.
-typedef void (cController::*sSndCallback)(cController*, cBankMonitorInstance*, float);
 // One cSndPlayOpts mDelay[] entry (reset to 100 / 0 / 90 / 50 on every push).
 #define SND_MIN(a, b) ((a) < (b) ? (a) : (b))
 #define SND_MAX(a, b) ((a) > (b) ? (a) : (b))
@@ -11144,7 +11030,6 @@ typedef void (cController::*sSndCallback)(cController*, cBankMonitorInstance*, f
 // cBankManager as this unit sees it: only its cSndPlayOpts part at 0x1D8 is used here.
 // handle lists (tCrowdEventData::tCrowdEventData clears them; tCrowdEventData_GetRandomSample picks from one) and their timing floats.
 extern "C" void* __15tCrowdEventData(tCrowdEventData* self);
-extern sSndCallback D_004A3700_cb[] __asm__("D_004A3700");
 extern "C" void cMidiSys_OpenMidiOpts_c(sSndSys8140* self, int a, int b) __asm__("cMidiSys_OpenMidiOpts");
 extern "C" int cMidiSys_PlayMidi_c(sSndSys8140* self) __asm__("cMidiSys_PlayMidi");
 // cSndPlayOpts::OPTS_Callback (prototype name): sets the handler of the voice being pushed.
@@ -11236,7 +11121,8 @@ void cCrowdInstance_Update_c(sCrowd4E88* self) __asm__("cCrowdInstance_Update");
  * loudest so far, and every quieter object adds a quarter of its loudness; with two or more ambient loops
  * (mNumCrowdAmbience) the same is done per loop. With one loop, that loop follows the overall average at the overall
  * loudness; otherwise each used loop follows its own. A loop whose voice is gone is restarted (bank mCrowdBank, its
- * sampleID, the vol control mpVolControl, viewport mViewPort, callback D_004A3700); a live one just gets the volume.
+ * sampleID, the vol control mpVolControl, viewport mViewPort, callback cCrowdSys_LoopPitchCallback); a live one just
+ * gets the volume.
  * When a cheer is wanted (mCheerState), the crowd system's vtable slot 2 (in cSSXAudio cSSXAudio_GetTrickPowerLevel) gives the
  * anticipation intensity 0..2 or 3 (none); 1 and 2 are kept in mCurrentCheer, and state 1 with an intensity starts a
  * random ANTICIPATE sample of it (cMidiSys_OpenMidiOpts / cMidiSys_PlayMidi) at the averaged position, moving to state 2. A cheer
@@ -11342,7 +11228,7 @@ void cCrowdInstance_Update_c(sCrowd4E88* self)
                     cBankManager& bankMgr = *gpCrowdSys;
                     bankMgr.mExternalVol[bankMgr.mInst] = 1;
                 }
-                ::OPTS_Callback(*gpCrowdSys, D_004A3700_cb[0]);
+                ::OPTS_Callback(*gpCrowdSys, &cCrowdSys::LoopPitchCallback);
                 {
                     cBankManager& bankMgr = *gpCrowdSys;
                     bankMgr.mPtr[bankMgr.mInst] = self;
@@ -11395,7 +11281,7 @@ void cCrowdInstance_Update_c(sCrowd4E88* self)
                         cBankManager& bankMgr = *gpCrowdSys;
                         bankMgr.mViewport[bankMgr.mInst] = self->mViewPort;
                     }
-                    ::OPTS_Callback(*gpCrowdSys, D_004A3700_cb[0]);
+                    ::OPTS_Callback(*gpCrowdSys, &cCrowdSys::LoopPitchCallback);
                     {
                         cBankManager& bankMgr = *gpCrowdSys;
                         bankMgr.mPtr[bankMgr.mInst] = self;
@@ -11508,7 +11394,6 @@ struct sSnd5D08Sys {
     int* a4;                 // 0x4
     int* a8;                 // 0x8
 };
-extern tSndCallback D_004A3700_5D08[] __asm__("D_004A3700");
 
 #define SND_5D08_MIN(a, b) ((a) < (b) ? (a) : (b))
 #define SND_5D08_MAX(a, b) ((a) > (b) ? (a) : (b))
@@ -11523,7 +11408,7 @@ int cCrowdInstance_AddObject_5D08(cCrowdInstance* self, cBankMonitor* P, int key
  * sample (@p key); the first object also sets the instance's viewport, vol control and averaged position. Without a
  * matching loop it takes a free one (mNumCrowdAmbience grows), places it at the object and starts the sample from the
  * instance's bank mCrowdBank at the loop's position, with the object's loudness, the vol control, external volume, the
- * viewport and the callback D_004A3700, keeping the handle. cCrowdSys_AddObject calls it.
+ * viewport and the callback cCrowdSys_LoopPitchCallback, keeping the handle. cCrowdSys_AddObject calls it.
  *
  * @param objectOpts  the current play-option level (cBankManager + 0x1D8) that describes the object
  * @param key  the ambient sample (patch) of the object
@@ -11624,7 +11509,7 @@ int cCrowdInstance::AddObject(cBankMonitor* objectOpts, int key)
         }
         {
             cBankManager& curBankMgr = *gpCrowdSys;
-            tSndCallback k = D_004A3700_5D08[0];
+            tSndCallback k = &cCrowdSys::LoopPitchCallback;
             cBankMonitor& callbackOpts = curBankMgr;
             callbackOpts.mCallback[curBankMgr.mInst] = k;
         }
@@ -11897,7 +11782,7 @@ extern "C" void SNDpitchbend(int, int);
  * A voice handle (+4) below 0 resets the instance (cBankMonitorInstance_Reset). Otherwise, while the cheer time
  * mCheerTimeLeft is above 0 it is lowered by @p dt and the pitch bend (SNDpitchbend, in a sound-driver critical
  * section) is set from the intensity's tCrowdData: rising to 0x40 + mMaxBend during mAttack, then falling back to 0x40
- * over mDecay. cCrowdSys_LoopPitchCallback (the loops' callback D_004A3700) calls it.
+ * over mDecay. cCrowdSys_LoopPitchCallback (the loops' callback) calls it.
  *
  * @param obj  the voice's monitor instance (cBankMonitorInstance)
  * @param dt  the elapsed time
@@ -12382,26 +12267,22 @@ int cCrowdSys::AddObject(int ambientPatch)
 INCLUDE_ASM("sound/soundsys", cCrowdSys_RemoveAllObjects);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern const sSndKey8 D_004A3700[];
 extern "C" void cCrowdInstance_RemoveAllObjects(cCrowdInstance* voice, float a1);
 
 
 /**
  * Removes every crowd object of every crowd instance and destroys the bank monitor instances of the crowd callback.
  *
- * Calls cCrowdInstance_RemoveAllObjects(instance, 0) for each instance, then the bank monitor's vtable slot 3 with the callback key
- * D_004A3700 (cCrowdSys_LoopPitchCallback). cSSXAudio_BANKMONITOR_DestroyAll and cCrowdSys_Shutdown call it.
+ * Calls cCrowdInstance_RemoveAllObjects(instance, 0) for each instance, then the bank monitor's vtable slot 3 with the
+ * callback cCrowdSys_LoopPitchCallback. cSSXAudio_BANKMONITOR_DestroyAll and cCrowdSys_Shutdown call it.
  */
-// PORT: 64-bit long sound key
 void cCrowdSys::RemoveAllObjects()
 {
     for (int i = 0; i < mNumInstances; i++) {
         mpCrowdInstances[i].RemoveAllObjects(0.0f);
     }
     cBankManager* bankManager = this;
-    sVEntry<void(void*, long)>* vt = (sVEntry<void(void*, long)>*)VPTR_AT(bankManager, BANKMANAGER_MONITOR_VPTR);
-    cBankMonitor& monitor = *bankManager;
-    vt[3].fn(vthis(&monitor, vt[3]), D_004A3700->v);
+    bankManager->BANKMONITOR_DestroyAll1(&cCrowdSys::LoopPitchCallback);
 }
 #endif
 
@@ -12413,7 +12294,7 @@ extern "C" void cCrowdInstance_UpdateLoopPitch(cCrowdInstance* self, cBankMonito
 /**
  * Monitor callback of the crowd voices: forwards to cCrowdInstance_UpdateLoopPitch for the crowd instance stored in the voice's mPtr.
  *
- * Its pointer to member is D_004A3700, which cCrowdInstance_Update, cCrowdInstance_AddObject install on the loop voices.
+ * cCrowdInstance_Update and cCrowdInstance_AddObject install it on the loop voices.
  *
  * @param obj  the voice's monitor instance
  * @param dt  the elapsed time
@@ -13079,10 +12960,6 @@ extern "C" void SNDSYS_leavecritical();
 extern "C" int SNDMIDI_play(void* ch, int id, int bank, int a3);
 extern "C" void* cBankMonitor_BANKMONITOR_Create(void* sub, int h, int vol, int mode);
 void cBankMonitorInstance_SetMIDI(void* self, int a1, int a2);
-extern "C" void cMonitor_MONITOR_Create(void*, int, long, void*, int, int, int, int);
-
-// PORT: 64-bit long sound key (view of D_004A3748, declared later in the unit).
-extern const sSndKey8 D_004A3748_86B8[] __asm__("D_004A3748");
 
 struct sSnd86B8Pair {
     int mBank;
@@ -13132,8 +13009,8 @@ static inline int snd86B8Handle(cBankManager* m, int id)
  * (clamped 0..127). When the level has no 3D radius (mRadius 0) and the bank is loaded, SNDMIDI_play starts the
  * sequence now (in a sound-driver critical section). The voice goes to cBankMonitor_BANKMONITOR_Create(.., type 2) and
  * cBankMonitorInstance_SetMIDI records the sequence and bank on it. Each delay echo (count, step, decay % and first-echo %) adds a
- * monitor (cMonitor_MONITOR_Create, callback D_004A3748 = cMidiSys_EchoCallback) at the accumulated delay and decayed volume, until the
- * volume reaches 0. Pops the level (cur--).
+ * monitor (cMonitor_MONITOR_Create, callback cMidiSys_EchoCallback) at the accumulated delay and decayed volume, until
+ * the volume reaches 0. Pops the level (cur--).
  *
  * @param vself  the MIDI system (cMidiSys)
  * @return the voice handle, or -1
@@ -13183,7 +13060,7 @@ extern "C" int cMidiSys_PlayMidi(char** vself)
             if (Vol < 0) Vol = 0;
             if (Vol == 0) break;
             cBankMonitor& opts = *self->mpVBankManager;
-            cMonitor_MONITOR_Create(&opts, DelayTime, D_004A3748_86B8->v, opts.mVolControl[opts.mInst],
+            opts.MONITOR_Create(DelayTime, &cMidiSys::EchoCallback, opts.mVolControl[opts.mInst],
                     self->mMidiBanks[Inst].mBank, self->mMidiBanks[Inst].mpData, Vol, 0);
         }
     }
@@ -13202,8 +13079,8 @@ extern "C" int cMidiSys_PlayMidi(char** sys);
  * Monitor callback for a MIDI echo: plays the monitor's sequence again at its volume through cMidiSys_instance.
  *
  * Opens a level (cMidiSys_OpenMidiOpts) with the bank (+0x1C) and sequence (+0x20) of the monitor instance, sets the vol
- * control (+0x18) and the volume (+0x24, clamped to 0x7F and 0) and plays it (cMidiSys_PlayMidi). Its pointer to member is
- * D_004A3748, which cMidiSys_PlayMidi installs for each echo.
+ * control (+0x18) and the volume (+0x24, clamped to 0x7F and 0) and plays it (cMidiSys_PlayMidi). cMidiSys_PlayMidi
+ * installs it for each echo.
  *
  * @param obj  the monitor instance
  * @return 1

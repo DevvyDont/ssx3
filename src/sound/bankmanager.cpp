@@ -1674,14 +1674,6 @@ void cSSXAudio::ResetLastMusicState()
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_SwitchToNextSong);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-struct sSndKey8_DF18 {
-    long v;
-} __attribute__((packed));
-extern const sSndKey8_DF18 D_004A3648_DF18[] __asm__("D_004A3648");
-extern const sSndKey8_DF18 D_004A3650_DF18[] __asm__("D_004A3650");
-extern const sSndKey8_DF18 D_004A3658_DF18[] __asm__("D_004A3658");
-// PORT: cMonitor_MONITOR_Create returns int; the unit declares it void elsewhere.
-extern "C" int cMonitor_MONITOR_Create_DF18(void*, int, long, int, int, int, int, int) __asm__("cMonitor_MONITOR_Create");
 extern "C" int cSSXAudio_IsCharacterSpeaking(void* self, int id);
 extern "C" void cMusicSys_FadeOut(void* self, float v);
 int cMusicSys_GetCurrentSongSedValue(void* self);
@@ -1706,7 +1698,6 @@ typedef int (*tBmSetDF18)(void*, int);
  * @param quiet  non-zero: don't schedule a retry
  * @return 1 when the switch started, else 0
  */
-// PORT: 64-bit long sound key
 int cSSXAudio::SwitchToNextSong(int quiet)
 {
     int ok = 0;
@@ -1718,15 +1709,14 @@ int cSSXAudio::SwitchToNextSong(int quiet)
         ok = 1;
         SetMusicState(18);
         PickRandomSong();
-        cMonitor_MONITOR_Create_DF18(static_cast<cBankMonitor*>(this),
-                                     2000, D_004A3648_DF18->v, 0, 1, 1, 0, 0);
+        static_cast<cBankMonitor*>(this)->MONITOR_Create(2000, (tMonitorCallback)&cSSXAudio::PostMusicRequest, 0, 1, 1,
+                                                         0, 0);
         cBankMonitor* bankMonitor = this;
-        const sSndKey8_DF18* key = D_004A3650_DF18;
-        int sedValue = cMusicSys_GetCurrentSongSedValue(mon);
-        cMonitor_MONITOR_Create_DF18(bankMonitor, 1500, key->v, 0, 3, sedValue, 0, 0);
+        bankMonitor->MONITOR_Create(1500, static_cast<tMonitorCallback>(&cSSXAudio::HandleMusicChangeEvent), 0, 3,
+                                    cMusicSys_GetCurrentSongSedValue(mon), 0, 0);
     } else if (quiet == 0) {
-        cMonitor_MONITOR_Create_DF18(static_cast<cBankMonitor*>(this),
-                                     100, D_004A3658_DF18->v, 0, 0, 0, 0, 0);
+        static_cast<cBankMonitor*>(this)->MONITOR_Create(100, (tMonitorCallback)&cSSXAudio::RetrySwitchToNextSong, 0, 0,
+                                                         0, 0, 0);
     }
     return ok;
 }
@@ -1934,7 +1924,8 @@ struct sLocks_E548 {
 /**
  * Monitor callback for delayed music-change events: queues DJ speech and sets the speech-cue flags by event kind.
  *
- * The kind is mData1 and the argument mData2 (armed through D_004A3650 by cSSXAudio_HandleMusicEvent, cSSXAudio_RestartMusicAfterMap and others).
+ * The kind is mData1 and the argument mData2 (armed by cSSXAudio_HandleMusicEvent, cSSXAudio_RestartMusicAfterMap and
+ * others).
  * Kinds 0, 1, 2, 3, 4 and 7 purge speech instance 0 (cSpeechSys_PurgeInstance), queue speech cue 8421 with cSSXAudio_SpeakDJChoiceLine(self, a,
  * b) ((1, 0) for 0, 3 and 7; (1, 1) for 1; (0, 1) for 2; (0, 0) for 4) and restart speech (cSpeechSys_StartNextSpeech). Outside
  * newRace.cGameEvent modes 6-11 (cSSXAudio_IsPeakChallengeEvent): kind 0 sets mPendingPeakLine8378 and, in a peak-1 location
@@ -2042,15 +2033,7 @@ void cSSXAudio::EndTransportMusic()
 //100%
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_HandleMusicEvent);
 #ifdef SKIP_ASM
-struct sSndKey8_E8C0 {
-    long v;
-} __attribute__((packed));
-extern const sSndKey8_E8C0 D_004A3648_E8C0[] __asm__("D_004A3648");
-extern const sSndKey8_E8C0 D_004A3650_E8C0[] __asm__("D_004A3650");
-extern const sSndKey8_E8C0 D_004A3658_E8C0[] __asm__("D_004A3658");
 extern char str_pktrans[];
-extern "C" void cMonitor_MONITOR_Create(void*, int, long, int, int, int, int, int);
-extern "C" void cMonitor_MONITOR_DestroyAll1(void* mon, long key);
 extern "C" int cSSXAudio_IsAtHub(void* self);
 extern "C" int cSSXAudio_IsInBackCountry(void* self);
 // PORT: cSSXAudio_IsBackCountryLocation takes (self, id); the unit declares it with one parameter (cSSXAudio_HandleMusicRequest).
@@ -2081,24 +2064,26 @@ typedef int (*tBmSetE8C0)(void*, int);
 /**
  * Handles a music event id: 19 and 20 end and start the transport sequence, 21-25 fade, others set the state.
  *
- * Id 19 with a2 set and mRaceMusicOn set: when the location qualifies (cSSXAudio_IsInBackCountry) and mFirstTimeOnPeak is 0, in a
- * music mode accepted by cSSXAudio_IsMusicRadioMode and a newRace.cGameMode other than kGAMEMODE_TIMECHALLENGE and
- * kGAMEMODE_PNTSCHALLENGE, it arms the D_004A3650 event (cSSXAudio_HandleMusicChangeEvent) with kind 4 (mBonusLineQueued clear) or 5 and
- * the song's mSedValue, and sets music state 0. With mFirstTimeOnPeak set it fades the song out over 2 s (unless
- * mDJSpeech), then in a peak-1 location (kPEAKBIT_Peak1) arms events 0 and 1 (3000 / 2500 ms) once (cSSXAudio_SetLastMusicState(self,
- * 11)), or else picks a new song (cSSXAudio_PickRandomSong) and arms kinds 1 and 7. Otherwise, for the stations
- * kLOCATION_HUB_A-HUB_E (cSSXAudio_IsAtHub) without mBonusLineQueued, it queues DJ speech (cSSXAudio_SpeakDJChoiceLine(self, 0, 1)) and
- * sets mPendingBetweenEventsLine. Clears mBonusLineQueued at the end.
+ * Id 19 with a2 set and mRaceMusicOn set: when the location qualifies (cSSXAudio_IsInBackCountry) and mFirstTimeOnPeak
+ * is 0, in a music mode accepted by cSSXAudio_IsMusicRadioMode and a newRace.cGameMode other than
+ * kGAMEMODE_TIMECHALLENGE and kGAMEMODE_PNTSCHALLENGE, it arms the event cSSXAudio_HandleMusicChangeEvent with kind 4
+ * (mBonusLineQueued clear) or 5 and the song's mSedValue, and sets music state 0. With mFirstTimeOnPeak set it fades
+ * the song out over 2 s (unless mDJSpeech), then in a peak-1 location (kPEAKBIT_Peak1) arms events 0 and 1 (3000 / 2500
+ * ms) once (cSSXAudio_SetLastMusicState(self, 11)), or else picks a new song (cSSXAudio_PickRandomSong) and arms kinds
+ * 1 and 7. Otherwise, for the stations kLOCATION_HUB_A-HUB_E (cSSXAudio_IsAtHub) without mBonusLineQueued, it queues DJ
+ * speech (cSSXAudio_SpeakDJChoiceLine(self, 0, 1)) and sets mPendingBetweenEventsLine. Clears mBonusLineQueued at the
+ * end.
  *
  * Id 20 with a2 set: stores the location (mTransportTrack) in mLastTransportTrack, sets mInTransport, clears the
- * speech-cue flags (cSSXAudio_ClearPendingLines) and the three pending callbacks D_004A3648..D_004A3658
- * (cMonitor_MONITOR_DestroyAll1), stops the tone, cSSXAudio_WipeoutSlideEnd / cSSXAudio_WipeoutTumbleEnd on rider 0 and
- * cSSXAudio_EndUberSpin. In a qualifying music mode it either plays the "pktrans" song (cMusicSys slot 2, tagged
- * kSONGTAG_PkTrans, state 2 for a peak-2 location else 3, volume 127, paused) for a back-country location
- * (kLOCATION_ABC1-EBC3) ridden for the first time (mFirstTimeOnTrack), or arms D_004A3648 kinds 3 / 2 and may queue
- * speech; otherwise it calls cSSXAudio_RefreshPeakAmbience(mTransportTrack) and sets state 30. Then sets mRaceMusicOn. Ids 21-25 pick a
- * new song, fade out over 1 s and arm kind 3 after 3000 ms. Any other id (and 19 / 20 with a2 == 0) sets the music
- * state through slot 4.
+ * speech-cue flags (cSSXAudio_ClearPendingLines) and the three pending callbacks cSSXAudio_PostMusicRequest,
+ * cSSXAudio_HandleMusicChangeEvent and cSSXAudio_RetrySwitchToNextSong (cMonitor_MONITOR_DestroyAll1), stops the tone,
+ * cSSXAudio_WipeoutSlideEnd / cSSXAudio_WipeoutTumbleEnd on rider 0 and cSSXAudio_EndUberSpin. In a qualifying music
+ * mode it either plays the "pktrans" song (cMusicSys slot 2, tagged kSONGTAG_PkTrans, state 2 for a peak-2 location
+ * else 3, volume 127, paused) for a back-country location (kLOCATION_ABC1-EBC3) ridden for the first time
+ * (mFirstTimeOnTrack), or arms cSSXAudio_PostMusicRequest kinds 3 / 2 and may queue speech; otherwise it calls
+ * cSSXAudio_RefreshPeakAmbience(mTransportTrack) and sets state 30. Then sets mRaceMusicOn. Ids 21-25 pick a new song,
+ * fade out over 1 s and arm kind 3 after 3000 ms. Any other id (and 19 / 20 with a2 == 0) sets the music state through
+ * slot 4.
  *
  * The NIS script engine passes its audio events here with a2 = 0; the transport-sequence starter passes 20 and
  * cSSXAudio_EndTransportMusic passes 19, both with 1.
@@ -2107,7 +2092,6 @@ typedef int (*tBmSetE8C0)(void*, int);
  * @param id  the music event id (a music state for the default case)
  * @param transportCall  nonzero to treat ids 19 and 20 as the transport end / start
  */
-// PORT: 64-bit long sound key
 void cSSXAudio::HandleMusicEvent(int id, int transportCall)
 {
     if (id == 19 && transportCall != 0 && mRaceMusicOn != 0) {
@@ -2118,14 +2102,14 @@ void cSSXAudio::HandleMusicEvent(int id, int transportCall)
                 if (mode != kGAMEMODE_TIMECHALLENGE && mode != kGAMEMODE_PNTSCHALLENGE) {
                     if (mBonusLineQueued == 0) {
                         cBankMonitor* monitor = this;
-                        const sSndKey8_E8C0* key = D_004A3650_E8C0;
-                        int sedValue = cMusicSys_GetCurrentSongSedValue(static_cast<cMusicSys*>(this));
-                        cMonitor_MONITOR_Create(monitor, 0, key->v, 0, 4, sedValue, 0, 0);
+                        monitor->MONITOR_Create(
+                                0, static_cast<tMonitorCallback>(&cSSXAudio::HandleMusicChangeEvent), 0, 4,
+                                cMusicSys_GetCurrentSongSedValue(static_cast<cMusicSys*>(this)), 0, 0);
                     } else {
                         cBankMonitor* monitor = this;
-                        const sSndKey8_E8C0* key = D_004A3650_E8C0;
-                        int sedValue = cMusicSys_GetCurrentSongSedValue(static_cast<cMusicSys*>(this));
-                        cMonitor_MONITOR_Create(monitor, 0, key->v, 0, 5, sedValue, 0, 0);
+                        monitor->MONITOR_Create(
+                                0, static_cast<tMonitorCallback>(&cSSXAudio::HandleMusicChangeEvent), 0, 5,
+                                cMusicSys_GetCurrentSongSedValue(static_cast<cMusicSys*>(this)), 0, 0);
                     }
                     SetMusicState(0);
                 }
@@ -2142,18 +2126,18 @@ void cSSXAudio::HandleMusicEvent(int id, int transportCall)
                 }
                 if (locationGroup == wantType) {
                     if (SetLastMusicState(11)) {
-                        cMonitor_MONITOR_Create(static_cast<cBankMonitor*>(this),
-                                                3000, D_004A3648_E8C0->v, 0, 0, 1, 0, 0);
-                        cMonitor_MONITOR_Create(static_cast<cBankMonitor*>(this),
-                                                2500, D_004A3650_E8C0->v, 0, 0, 0, 0, 0);
+                        static_cast<cBankMonitor*>(this)->MONITOR_Create(
+                                3000, (tMonitorCallback)&cSSXAudio::PostMusicRequest, 0, 0, 1, 0, 0);
+                        static_cast<cBankMonitor*>(this)->MONITOR_Create(
+                                2500, static_cast<tMonitorCallback>(&cSSXAudio::HandleMusicChangeEvent), 0, 0, 0, 0, 0);
                     }
                 } else {
                     cSSXAudio_ResetLastMusicState(((char*)this));
                     PickRandomSong();
-                    cMonitor_MONITOR_Create(static_cast<cBankMonitor*>(this),
-                                            2000, D_004A3648_E8C0->v, 0, 1, 1, 0, 0);
-                    cMonitor_MONITOR_Create(static_cast<cBankMonitor*>(this),
-                                            1500, D_004A3650_E8C0->v, 0, 7, 0, 0, 0);
+                    static_cast<cBankMonitor*>(this)->MONITOR_Create(
+                            2000, (tMonitorCallback)&cSSXAudio::PostMusicRequest, 0, 1, 1, 0, 0);
+                    static_cast<cBankMonitor*>(this)->MONITOR_Create(
+                            1500, static_cast<tMonitorCallback>(&cSSXAudio::HandleMusicChangeEvent), 0, 7, 0, 0, 0);
                 }
             }
         } else {
@@ -2174,12 +2158,10 @@ void cSSXAudio::HandleMusicEvent(int id, int transportCall)
             cMusicSys* mon = this;
             mFirstTimeOnPeak = 0;
             cSSXAudio_ClearPendingLines(((char*)this));
-            long key = D_004A3648_E8C0->v;
-            cMonitor_MONITOR_DestroyAll1(static_cast<cBankMonitor*>(this), key);
-            cMonitor_MONITOR_DestroyAll1(static_cast<cBankMonitor*>(this),
-                                         D_004A3650_E8C0->v);
-            cMonitor_MONITOR_DestroyAll1(static_cast<cBankMonitor*>(this),
-                                         D_004A3658_E8C0->v);
+            static_cast<cBankMonitor*>(this)->MONITOR_DestroyAll1((tMonitorCallback)&cSSXAudio::PostMusicRequest);
+            static_cast<cBankMonitor*>(this)->MONITOR_DestroyAll1(
+                    static_cast<tMonitorCallback>(&cSSXAudio::HandleMusicChangeEvent));
+            static_cast<cBankMonitor*>(this)->MONITOR_DestroyAll1((tMonitorCallback)&cSSXAudio::RetrySwitchToNextSong);
             cSSXAudio_StopTone(((char*)this), 5.029983997344971f);
             cSSXAudio_WipeoutSlideEnd(((char*)this), (int)((cAI*)cAudioInterface_getAI())->Riders[0]);
             cSSXAudio_WipeoutTumbleEnd(((char*)this), (int)((cAI*)cAudioInterface_getAI())->Riders[0]);
@@ -2191,8 +2173,8 @@ void cSSXAudio::HandleMusicEvent(int id, int transportCall)
                         if (*(int*)SSXApp->GameModeMan >= 2) {
                             PickRandomSong();
                             flag = 0;
-                            cMonitor_MONITOR_Create(static_cast<cBankMonitor*>(this),
-                                                    10, key, 0, 3, 1, 0, 0);
+                            static_cast<cBankMonitor*>(this)->MONITOR_Create(
+                                    10, (tMonitorCallback)&cSSXAudio::PostMusicRequest, 0, 3, 1, 0, 0);
                         }
                     }
                 }
@@ -2201,8 +2183,8 @@ void cSSXAudio::HandleMusicEvent(int id, int transportCall)
                     || mFirstTimeOnTrack[mTransportTrack] != true) {
                     if (flag && mTransportTrack != kMAX_LOCATIONS) {
                         PickRandomSong();
-                        cMonitor_MONITOR_Create(static_cast<cBankMonitor*>(this),
-                                                10, D_004A3648_E8C0->v, 0, 2, 1, 0, 0);
+                        static_cast<cBankMonitor*>(this)->MONITOR_Create(
+                                10, (tMonitorCallback)&cSSXAudio::PostMusicRequest, 0, 2, 1, 0, 0);
                     }
                     if (cSSXAudio_HasTransportTrackChanged(((char*)this))
                         && cSSXAudio_IsScriptedDJLinePlaying(((char*)this)) == 0) {
@@ -2241,8 +2223,8 @@ void cSSXAudio::HandleMusicEvent(int id, int transportCall)
         if (IsMusicRadioMode()) {
             PickRandomSong();
             cMusicSys_FadeOut(static_cast<cMusicSys*>(this), 1.0f);
-            cMonitor_MONITOR_Create(static_cast<cBankMonitor*>(this),
-                                    3000, D_004A3648_E8C0->v, 0, 3, 1, 0, 0);
+            static_cast<cBankMonitor*>(this)->MONITOR_Create(
+                    3000, (tMonitorCallback)&cSSXAudio::PostMusicRequest, 0, 3, 1, 0, 0);
         }
     } else {
         SetMusicState(id);
@@ -2254,20 +2236,14 @@ void cSSXAudio::HandleMusicEvent(int id, int transportCall)
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_RestartLocationMusic);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-struct sSndKey8_EF90 {
-    long v;
-} __attribute__((packed));
-extern const sSndKey8_EF90 D_004A3648_EF90[] __asm__("D_004A3648");
-extern "C" void cMonitor_MONITOR_Create(void*, int, long, int, int, int, int, int);
 
 /**
  * Restarts the in-game music for the current location: clears the change state, picks a song and arms kind 2.
  *
  * Clears mBonusLineQueued, mPendingLine8492, the last music event (cSSXAudio_ResetLastMusicState) and mFirstTimeOnPeak, picks the next
- * song (cSSXAudio_PickRandomSong) and arms the D_004A3648 callback (cSSXAudio_PostMusicRequest) after 10 ms with data (2, 1). Called by
- * cSSXAudio_SetTransportTrack.
+ * song (cSSXAudio_PickRandomSong) and arms the callback cSSXAudio_PostMusicRequest after 10 ms with data (2, 1). Called
+ * by cSSXAudio_SetTransportTrack.
  */
-// PORT: 64-bit long sound key
 void cSSXAudio::RestartLocationMusic()
 {
     mBonusLineQueued = 0;
@@ -2275,8 +2251,7 @@ void cSSXAudio::RestartLocationMusic()
     ResetLastMusicState();
     mFirstTimeOnPeak = 0;
     PickRandomSong();
-    cMonitor_MONITOR_Create(static_cast<cBankMonitor*>(this),
-                            10, D_004A3648_EF90->v, 0, 2, 1, 0, 0);
+    static_cast<cBankMonitor*>(this)->MONITOR_Create(10, (tMonitorCallback)&cSSXAudio::PostMusicRequest, 0, 2, 1, 0, 0);
 }
 #endif
 
@@ -2382,22 +2357,15 @@ INCLUDE_ASM("sound/bankmanager", cSSXAudio_BeginReplayMusic);
 #ifdef SKIP_ASM
 extern "C" bool cSSXAudio_IsMusicRadioMode(cSSXAudio* self);
 extern "C" int cMusicSys_GetSongTag(void* monitor);
-extern "C" void cMonitor_MONITOR_Create(void*, int, long, int, int, int, int, int);
-
-struct sSndKeyF200 {
-    long v;
-} __attribute__((packed));
-extern const sSndKeyF200 D_004A3648[];
 
 /**
  * Prepares the music for a replay: with no song (or the podium tune) arms a delayed change, else marks a resume.
  *
  * Clears mReplayMusicStarted and mReplaySongPlaying. When no song is playing (mSongPlaying 0) or the current song's tag
  * is kSONGTAG_CharTune: in a music mode accepted by cSSXAudio_IsMusicRadioMode it restores mCurrentSongNum from mSavedSongNum for
- * that song and arms D_004A3648 (cSSXAudio_PostMusicRequest) after 10 ms with data (3, 1); then sets mReplayMusicStarted. Otherwise
+ * that song and arms cSSXAudio_PostMusicRequest after 10 ms with data (3, 1); then sets mReplayMusicStarted. Otherwise
  * sets mReplaySongPlaying. Called from the replay code; cSSXAudio_EndReplayMusic undoes it.
  */
-// PORT: 64-bit long sound key
 void cSSXAudio::BeginReplayMusic()
 {
     cMusicSys* mon = this;
@@ -2408,8 +2376,8 @@ void cSSXAudio::BeginReplayMusic()
             if (cMusicSys_GetSongTag(mon) == kSONGTAG_CharTune) {
                 mCurrentSongNum = mSavedSongNum;
             }
-            cMonitor_MONITOR_Create(static_cast<cBankMonitor*>(this),
-                                    10, D_004A3648[0].v, 0, 3, 1, 0, 0);
+            static_cast<cBankMonitor*>(this)->MONITOR_Create(10, (tMonitorCallback)&cSSXAudio::PostMusicRequest, 0, 3,
+                                                             1, 0, 0);
         }
         mReplayMusicStarted = 1;
     } else {
@@ -2833,37 +2801,30 @@ extern "C" void cSSXAudio_StartLocationMusic(cSSXAudio* self, int a1, int a2, in
 extern "C" void cSSXAudio_PickRandomSong(cSSXAudio* self);
 extern "C" bool cSSXAudio_IsMusicRadioMode(cSSXAudio* self);
 extern "C" bool cSSXAudio_SetLastMusicState(cSSXAudio* self, int a1);
-extern int cMonitor_MONITOR_Create_FAE0(void*, int, long, int, int, int, int, int) __asm__("cMonitor_MONITOR_Create");
-extern "C" void cMonitor_MONITOR_DestroyAll1(void* mon, long key);
 extern "C" void* cMusicSys_StopSong(void*);
 int cMusicSys_GetCurrentSongSedValue(void* mon);
 extern "C" int cMusicSys_GetSongTag(void* monitor);
 
-struct sBmKeyFAE0 {
-    long v;
-} __attribute__((packed));
-extern const sBmKeyFAE0 D_004A3648_FAE0[] __asm__("D_004A3648");
-extern const sBmKeyFAE0 D_004A3650_FAE0[] __asm__("D_004A3650");
-extern const sBmKeyFAE0 D_004A3658_FAE0[] __asm__("D_004A3658");
-
 /**
  * Restarts the in-game music after the map screen: cancels pending events, stops the song and arms a new one.
  *
- * Only in a music mode accepted by cSSXAudio_IsMusicRadioMode. Cancels D_004A3648..D_004A3658 (cMonitor_MONITOR_DestroyAll1). When
- * the current song's tag is a peak theme (kSONGTAG_Peak1-Peak3) or kSONGTAG_PkTrans, or no song is playing, it records
- * event 18 (cSSXAudio_SetLastMusicState), sets mStopSpeechOnResume, stops the song, picks the next one (cSSXAudio_PickRandomSong), starts the
- * location music (cSSXAudio_StartLocationMusic) and arms the D_004A3650 event (cSSXAudio_HandleMusicChangeEvent) after 3000 ms with kind 4 and the song's
- * mSedValue. Called by the map state.
+ * Only in a music mode accepted by cSSXAudio_IsMusicRadioMode. Cancels the pending music callbacks
+ * cSSXAudio_PostMusicRequest, cSSXAudio_HandleMusicChangeEvent and cSSXAudio_RetrySwitchToNextSong
+ * (cMonitor_MONITOR_DestroyAll1). When the current song's tag is a peak theme (kSONGTAG_Peak1-Peak3) or
+ * kSONGTAG_PkTrans, or no song is playing, it records event 18 (cSSXAudio_SetLastMusicState), sets mStopSpeechOnResume,
+ * stops the song, picks the next one (cSSXAudio_PickRandomSong), starts the location music
+ * (cSSXAudio_StartLocationMusic) and arms the event cSSXAudio_HandleMusicChangeEvent after 3000 ms with kind 4 and the
+ * song's mSedValue. Called by the map state.
  */
-// PORT: 64-bit long sound keys.
 void cSSXAudio::RestartMusicAfterMap()
 {
     if (IsMusicRadioMode() == 0) {
         return;
     }
-    cMonitor_MONITOR_DestroyAll1(static_cast<cBankMonitor*>(this), D_004A3648_FAE0[0].v);
-    cMonitor_MONITOR_DestroyAll1(static_cast<cBankMonitor*>(this), D_004A3650_FAE0[0].v);
-    cMonitor_MONITOR_DestroyAll1(static_cast<cBankMonitor*>(this), D_004A3658_FAE0[0].v);
+    static_cast<cBankMonitor*>(this)->MONITOR_DestroyAll1((tMonitorCallback)&cSSXAudio::PostMusicRequest);
+    static_cast<cBankMonitor*>(this)->MONITOR_DestroyAll1(
+            static_cast<tMonitorCallback>(&cSSXAudio::HandleMusicChangeEvent));
+    static_cast<cBankMonitor*>(this)->MONITOR_DestroyAll1((tMonitorCallback)&cSSXAudio::RetrySwitchToNextSong);
     int st = cMusicSys_GetSongTag(static_cast<cMusicSys*>(this));
     if ((unsigned int)(st - kSONGTAG_Peak1) < 3 || st == kSONGTAG_PkTrans || mSongPlaying == 0) {
         SetLastMusicState(18);
@@ -2872,9 +2833,8 @@ void cSSXAudio::RestartMusicAfterMap()
         PickRandomSong();
         StartLocationMusic(0, 0, kPEAKBIT_FromLocation, 0);
         cBankMonitor* bankMonitor = this;
-        const sBmKeyFAE0* key = D_004A3650_FAE0;
-        int sedValue = cMusicSys_GetCurrentSongSedValue(static_cast<cMusicSys*>(this));
-        cMonitor_MONITOR_Create_FAE0(bankMonitor, 3000, key->v, 0, 4, sedValue, 0, 0);
+        bankMonitor->MONITOR_Create(3000, static_cast<tMonitorCallback>(&cSSXAudio::HandleMusicChangeEvent), 0, 4,
+                                    cMusicSys_GetCurrentSongSedValue(static_cast<cMusicSys*>(this)), 0, 0);
     }
 }
 #endif

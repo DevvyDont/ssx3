@@ -3070,21 +3070,16 @@ void cSSXAudio::NextPreset()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_DelayMonitorTriggers);
 #ifdef SKIP_ASM
-struct sSndKey8_9400 {
-    long v;
-} __attribute__((packed));
-extern const sSndKey8_9400 D_004A3600[];
-extern "C" void cMonitor_MONITOR_Create(void*, int, long, int, int, int, int, int);
-
 /**
- * Registers a 250 ms callback (D_004A3600: cSSXAudio_HandleDelayMonitorTriggers) with the bank monitor through cMonitor_MONITOR_Create.
+ * Registers a 250 ms callback (cSSXAudio_HandleDelayMonitorTriggers) with the bank monitor through
+ * cMonitor_MONITOR_Create.
  *
  * cMonitor_MONITOR_Create is probably MONITOR_Create; this probably holds back the monitor triggers for that time.
  */
-// PORT: 64-bit long sound key
 void cSSXAudio::DelayMonitorTriggers()
 {
-    cMonitor_MONITOR_Create(static_cast<cBankMonitor*>(this), 250, D_004A3600->v, 0, 0, 0, 0, 0);
+    static_cast<cBankMonitor*>(this)->MONITOR_Create(250,
+        static_cast<tMonitorCallback>(&cSSXAudio::HandleDelayMonitorTriggers), 0, 0, 0, 0, 0);
 }
 #endif
 //100%
@@ -3095,11 +3090,12 @@ extern "C" void cWorldTriggerManager_MonitorTriggers(cWorldTriggerManager* self,
 /**
  * Monitor callback: re-enables the world triggers (cWorldTriggerManager_MonitorTriggers(gWorldTriggerManager, 1, 0)); returns 1.
  *
- * cSSXAudio_DelayMonitorTriggers installs it (D_004A3600) as a 250 ms monitor.
+ * cSSXAudio_DelayMonitorTriggers installs it as a 250 ms monitor.
  *
  * @return 1
  */
-extern "C" int cSSXAudio_HandleDelayMonitorTriggers(void) {
+int cSSXAudio::HandleDelayMonitorTriggers(cMonitorInstance*)
+{
     cWorldTriggerManager_MonitorTriggers(gWorldTriggerManager, 1, 0);
     return 1;
 }

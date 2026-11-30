@@ -591,16 +591,18 @@ struct cSSXAudio : cController {
     void SetCurTrickPower(cRider* rider, float value) __asm__("cSSXAudio_SetCurTrickPower");
     void BeginWind() __asm__("cSSXAudio_BeginWind");
     void EndWind() __asm__("cSSXAudio_EndWind");
+    void HandleWind(cBankMonitorInstance* Inst, float Time) __asm__("cSSXAudio_HandleWind");
     void PlayThunder() __asm__("cSSXAudio_PlayThunder");
     int GetBoardBank(int surfaceType) __asm__("cSSXAudio_GetBoardBank");
     void BeginAllRiderSound() __asm__("cSSXAudio_BeginAllRiderSound");
     void BeginRiderSound(cRider* rider) __asm__("cSSXAudio_BeginRiderSound");
     void StopRiderSound(cRider* Rider) __asm__("cSSXAudio_StopRiderSound");
     void StopAllRiderSounds() __asm__("cSSXAudio_StopAllRiderSounds");
-    void HandleChatter(cBankMonitorInstance* obj) __asm__("cSSXAudio_HandleChatter");
-    void HandleGlide(cBankMonitorInstance* obj) __asm__("cSSXAudio_HandleGlide");
-    void HandleAIGlide(cBankMonitorInstance* obj) __asm__("cSSXAudio_HandleAIGlide");
-    void HandleCarve(cBankMonitorInstance* obj) __asm__("cSSXAudio_HandleCarve");
+    // Bank monitor callbacks (tSndCallback): [O] On Tour's signatures, (cBankMonitorInstance* Inst, float Time).
+    void HandleChatter(cBankMonitorInstance* Inst, float Time) __asm__("cSSXAudio_HandleChatter");
+    void HandleGlide(cBankMonitorInstance* Inst, float Time) __asm__("cSSXAudio_HandleGlide");
+    void HandleAIGlide(cBankMonitorInstance* Inst, float Time) __asm__("cSSXAudio_HandleAIGlide");
+    void HandleCarve(cBankMonitorInstance* Inst, float Time) __asm__("cSSXAudio_HandleCarve");
     void ChatterProgram(cRider* vrider, int* out1, int* out2) __asm__("cSSXAudio_ChatterProgram");
     void GlideProgram(int id, cRider* rider, int* out, int* size) __asm__("cSSXAudio_GlideProgram");
     void AIGlideProgram(int id, cRider* rider, int* out, int* size) __asm__("cSSXAudio_AIGlideProgram");
@@ -628,8 +630,10 @@ struct cSSXAudio : cController {
     void Wipeout(cRider* rider, float intensity) __asm__("cSSXAudio_Wipeout");
     void WipeoutHit(cRider* obj) __asm__("cSSXAudio_WipeoutHit");
     void WipeoutSlideStart(cWipeoutControl* wipeoutControl) __asm__("cSSXAudio_WipeoutSlideStart");
+    void HandleWipeoutSlide(cBankMonitorInstance* Inst, float Time) __asm__("cSSXAudio_HandleWipeoutSlide");
     void WipeoutSlideEnd(cRider* obj) __asm__("cSSXAudio_WipeoutSlideEnd");
     void WipeoutTumbleStart(cWipeoutControl* wipeoutControl) __asm__("cSSXAudio_WipeoutTumbleStart");
+    void HandleWipeoutTumble(cBankMonitorInstance* Inst, float Time) __asm__("cSSXAudio_HandleWipeoutTumble");
     void WipeoutTumbleEnd(cRider* obj) __asm__("cSSXAudio_WipeoutTumbleEnd");
     void WorldSound(tInstanceRecord* evt, int n) __asm__("cSSXAudio_WorldSound");
     void AttachSound(tInstanceRecord* obj, int type, int id) __asm__("cSSXAudio_AttachSound");
@@ -642,6 +646,7 @@ struct cSSXAudio : cController {
     void KnockdownSFX(cRider* obj) __asm__("cSSXAudio_KnockdownSFX");
     void TurboOn(cRider* obj, int flag) __asm__("cSSXAudio_TurboOn");
     void TurboDeny(cRider* obj) __asm__("cSSXAudio_TurboDeny");
+    int TurboUseCheck(cMonitorInstance* Inst) __asm__("cSSXAudio_TurboUseCheck");   // [O] a monitor callback
     void MaxPowerEvent(cRider* obj) __asm__("cSSXAudio_MaxPowerEvent");
     void LoseMaxPowerEvent(cRider* obj) __asm__("cSSXAudio_LoseMaxPowerEvent");
     void UberRailDeny(cRider* obj) __asm__("cSSXAudio_UberRailDeny");
@@ -676,7 +681,7 @@ struct cSSXAudio : cController {
     void HandPlantSound(cRider* obj) __asm__("cSSXAudio_HandPlantSound");
     void Avalanche(int on) __asm__("cSSXAudio_Avalanche");
     int GetAvalancheVolume(tAvalanchePositionalData* snd_) __asm__("cSSXAudio_GetAvalancheVolume");
-    void HandleAvalanche(cBankMonitorInstance* voice) __asm__("cSSXAudio_HandleAvalanche");
+    void HandleAvalanche(cBankMonitorInstance* Inst, float Time) __asm__("cSSXAudio_HandleAvalanche");
     void ResetWipeoutRecoverHit(cRider* rider) __asm__("cSSXAudio_ResetWipeoutRecoverHit");
     void PlayWipeoutRecoverHit(cRider* obj, float x) __asm__("cSSXAudio_PlayWipeoutRecoverHit");
     void PlayWipeoutRecoverFull(cRider* obj) __asm__("cSSXAudio_PlayWipeoutRecoverFull");
@@ -735,6 +740,7 @@ struct cSSXAudio : cController {
     void PrevPreset() __asm__("cSSXAudio_PrevPreset");
     void NextPreset() __asm__("cSSXAudio_NextPreset");
     void DelayMonitorTriggers() __asm__("cSSXAudio_DelayMonitorTriggers");
+    int HandleDelayMonitorTriggers(cMonitorInstance* Inst) __asm__("cSSXAudio_HandleDelayMonitorTriggers"); // [O]
     void ApplyRMSData() __asm__("cSSXAudio_ApplyRMSData");
     void DuckByRMS(float duckLevel) __asm__("cSSXAudio_DuckByRMS");
     void CancelRMSData() __asm__("cSSXAudio_CancelRMSData");
