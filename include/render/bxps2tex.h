@@ -131,6 +131,7 @@ struct cTextureMan {
 
     // Methods bound to their retail symbols by asm labels.
     void SetTextureMemType(int val) __asm__("cTextureMan_SetTextureMemType__FPvi");
+    void func_003673D0() __asm__("func_003673D0__FPv");
     void InitTexInfo() __asm__("cTextureMan_InitTexInfo");
     int NewNonBindTexID() __asm__("cTextureMan_NewNonBindTexID");
     void DeleteNonBindTexID(int id) __asm__("cTextureMan_DeleteNonBindTexID");

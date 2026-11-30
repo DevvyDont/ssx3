@@ -230,7 +230,6 @@ extern "C" void cUIStateStack_pop(void* list, int a);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFEStateAudioOptions_cFEStateAudioOptions(void* mem, void* engine, int a, int b);
 extern "C" void cUIStateStack_push(void* list, void* item);
-int cFEStateRequestLine_getSongCost(void* self, int idx) __asm__("cFEStateRequestLine_getSongCost__FPv");
 extern const char str_cFEStateAudioOptions[];
 
 static inline int isSet_7500(unsigned long m, int i)
@@ -284,7 +283,7 @@ extern "C" void cFEStateRequestLine_onWidgetEvent(void* requestLine, cUIThing* i
         int idx = self->mSongOrder[k];
         if (!isSet_7500(self->mOwnedSong, idx)) {
             if (self->mInStore != 0) {
-                if (self->mMoney >= cFEStateRequestLine_getSongCost(self, idx) || countSel_7500(self) < 6) {
+                if (self->mMoney >= self->getSongCost(idx) || countSel_7500(self) < 6) {
                     cFEStateRequestLine_showBuyPopup_7500(self, idx);
                 }
             }
@@ -382,7 +381,7 @@ extern "C" int cFEStateRequestLine_onWidgetMenu(void* requestLine, cUIMenu* item
             if (isSet_7500(self->mOwnedSong, idx))
                 return 257;
         } else {
-            if (self->mMoney < cFEStateRequestLine_getSongCost(self, idx)) {
+            if (self->mMoney < self->getSongCost(idx)) {
                 if (countSel_7500(self) >= 6)
                     goto ret10;
             }
@@ -755,7 +754,6 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 struct cUIText;
 void cUIText_setUnicodeStringByID(cUIText* text, int id);
-int cFEStateRequestLine_getSongCost(void* self);
 extern char str_kT_HELPAudio1SongMin[];
 extern char str_kT_HELPAUDIOAddRem[];
 extern char str_kT_HELPAUDIOAvailBuy[];
@@ -798,7 +796,7 @@ void cFEStateRequestLine::updateHelpText(int idx)
             cUIText_setUnicodeStringByID(self->mpHelpText, GetHashValue32(str_kT_HELPAUDIOAddRem));
         }
     } else if (self->mInStore != 0) {
-        if (self->mMoney >= cFEStateRequestLine_getSongCost(self) || countSel_001981F8(self) < 6) {
+        if (self->mMoney >= self->getSongCost(idx) || countSel_001981F8(self) < 6) {
             cUIText_setUnicodeStringByID(self->mpHelpText, GetHashValue32(str_kT_HELPAUDIOAvailBuy));
         } else {
             cUIText_setUnicodeStringByID(self->mpHelpText, GetHashValue32(str_kT_16SaveMoreCarsh));
@@ -986,8 +984,6 @@ extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, int n);
 extern "C" void cUIText_setUnicodeString(void* text, void* p);
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" void* cFEStateRequestLine_getSongArtist(cFEStateRequestLine* self, int i);
-// PORT: cFEStateRequestLine_getSongCost__FPv is called with (self, idx) here; bind the 2-arg form to that symbol.
-int cFEStateRequestLine_getSongCost_2(void* self, int idx) __asm__("cFEStateRequestLine_getSongCost__FPv");
 extern "C" const char* getDollarString(int amount);
 struct cUIText;
 void cUIText_setAsciiString(cUIText* self, const char* str);
@@ -1043,7 +1039,7 @@ void cFEStateRequestLine::updateHilightedSongInfo(int idx)
             self->mpCostText->setVisible(1);
         }
     } else {
-        cUIText_setAsciiString(self->mpCost, getDollarString(cFEStateRequestLine_getSongCost_2(self, idx)));
+        cUIText_setAsciiString(self->mpCost, getDollarString(self->getSongCost(idx)));
         if (self->mInStore) {
             self->mpCostText->setVisible(1);
         }
@@ -1094,8 +1090,6 @@ INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_showBuyPopup);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cUIStateBuyPopup_cUIStateBuyPopup(void* self, void* engine, void* owner, signed char idx);
 extern "C" void* cFEStateRequestLine_getSongTitle(cFEStateRequestLine* self, int i);
-// PORT: cFEStateRequestLine_getSongCost__FPv is called with (self, idx) here; bind the 2-arg form to that symbol.
-int cFEStateRequestLine_getSongCost_2(void* self, int idx) __asm__("cFEStateRequestLine_getSongCost__FPv");
 extern "C" void cBuyPopupInfo_initBuySong(cBuyPopupInfo* self, void* a1, int a2, int a3);
 extern "C" void cBuyPopupInfo_initBuySongByCredit(cBuyPopupInfo* self, void* song, int credit);
 extern "C" void cUIStateStack_pushPopup(void* stack, void* state);
@@ -1119,7 +1113,7 @@ void cFEStateRequestLine::showBuyPopup(int idx)
     }
     void* song = getSongTitle(idx);
     if (n >= 6) {
-        int cost = cFEStateRequestLine_getSongCost_2(this, idx);
+        int cost = getSongCost(idx);
         cBuyPopupInfo_initBuySong(&popup->mInfo, song, cost, mMoney);
     } else {
         cBuyPopupInfo_initBuySongByCredit(&popup->mInfo, song, 6 - n);
@@ -1171,13 +1165,11 @@ INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_getSongCost__FPv);
 /**
  * Returns the price of a request-line song: always 5000 points.
  *
- * The song index the callers pass (On Tour songIndex) is not declared or used.
- *
+ * @param songIndex  the song (On Tour songIndex); not used
  * @return 5000
  */
-int cFEStateRequestLine_getSongCost(void* vself)
+int cFEStateRequestLine::getSongCost(int songIndex)
 {
-    cFEStateRequestLine* self = (cFEStateRequestLine*)vself;
     return 5000;
 }
 #endif

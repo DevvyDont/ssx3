@@ -200,6 +200,8 @@ struct cWorldSound {
     void RemoveInstanceFromGrid(tInstanceAudio* instAudio) __asm__("cWorldSound_RemoveInstanceFromGrid");
     void RemoveInstanceFromOverlapList(tInstanceAudio* pInst) __asm__("cWorldSound_RemoveInstanceFromOverlapList");
     void TriggerWorldAudio(const t4Vector* pos, int k) __asm__("cWorldSound_TriggerWorldAudio");
+    void CalcAudioVolumeBox(tAudioVolume* pAVol, t3Vector& t3min, t3Vector& t3max)
+        __asm__("cWorldSound_CalcAudioVolumeBox");
     void GetAudioVolumeTriggers(tInstanceRecord* obj, int* id0, int* id1, int* id2, int* id3)
         __asm__("cWorldSound_GetAudioVolumeTriggers");
 

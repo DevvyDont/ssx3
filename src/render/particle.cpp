@@ -24,6 +24,7 @@
 #include "render/particle.h"
 #include "render/ps2bezierman.h"
 #include "render/ps2graphicsman.h"
+#include "render/bxps2tex.h"
 #include "render/ps2scratchpad.h"
 #include "replay/bxreplayframe.h"
 
@@ -3980,7 +3981,6 @@ extern "C" void* WaitSema(int sema);  // WaitSema (returns in $2: the call clobb
 extern "C" void SignalSema(int sema);
 extern "C" void InvalidDCache(unsigned int start, unsigned int end);
 extern "C" void cPS2DeferManager_resetFrame(void* ring);
-void func_003673D0(void* p);
 void func_00361F90(void* p);
 
 // PS2GraphicsMan (vptr at +0x10D8, old-style g++ 2.x vtable entries)
@@ -4099,7 +4099,7 @@ void cGfx_7A10::EndFrame_impl()
     InvalidDCache(gfxBase->mGifCursor, gfxBase->mGifCursor + 0x26600);
     *gfxBase->m_pCurrentDrawState = sDrawState_s_defaultDrawState_rs7A10;
     cPS2DeferManager_resetFrame(gfxBase->mpDeferMan);
-    func_003673D0(gfxBase->mTexMan);
+    gfxBase->mTexMan->func_003673D0();
     ResetViewport();
     func_00361F90(cPS2GraphicsMan_intcHandlerTable);
 }
@@ -11273,14 +11273,12 @@ void cPS2GraphicsMan::GenerateBlendedMatrices(const t4Matrix* matlist, int* part
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_update);
 #ifdef SKIP_ASM
-void cGraphicsMan_update(void* self);
-
 /**
- * Per-frame graphics update: calls cGraphicsMan_update.
+ * Per-frame graphics update: calls the base cGraphicsMan::update (empty).
  */
 void cPS2GraphicsMan::update()
 {
-    cGraphicsMan_update(this);
+    cGraphicsMan::update();
 }
 #endif
 

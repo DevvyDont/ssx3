@@ -196,7 +196,10 @@ struct sWSOpData {
 
 struct sWSOp {
     int op;
-    sWSOpData data;
+    union {
+        sWSOpData data;
+        tTrickNameDef trick;            // eventTrick's
+    };
 };
 
 struct sWSOpList {
@@ -258,16 +261,16 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_eventTrick);
 /**
  * Tells the world scripts that a rider landed a trick.
  *
- * Pushes an event with code 0x70003 and a copy of @p trickDef onto the event list at +0x40.
+ * Pushes an event with code 0x70003 and a copy of @p td onto the event list at +0x40.
  *
- * @param trickDef  the trick that was landed (On Tour td)
+ * @param td  the trick that was landed
  */
-extern "C" void cWScriptMan_eventTrick(cWScriptMan* self, sWSOpData* trickDef)
+void cWScriptMan::eventTrick(const tTrickNameDef* td)
 {
     sWSOp event;
     event.op = 0x70003;
-    event.data = *trickDef;
-    sWSOpList_push((sWSOpList*)(self->Events), event);
+    event.trick = *td;
+    sWSOpList_push((sWSOpList*)(Events), event);
 }
 #endif
 

@@ -260,32 +260,21 @@ const tWPInGameData* cWorldPainterQuery::queryPosition(float x, float z, float b
 //100%
 INCLUDE_ASM("worldpainter/worldpainterqueryctor", cWorldPainterQuery_lookupRegion);
 #ifdef SKIP_ASM
-struct cWorldPainterQuery_lookupRegion_sItem {
-    int a;
-    int b;
-};
-
-struct cWorldPainterQuery_lookupRegion_sList {
-    int field_0x0;
-    int field_0x4;
-    cWorldPainterQuery_lookupRegion_sItem* items;
-};
-
-extern "C" int cWorldPainterLayer_getQuadTreeContents(cWorldPainterQuery_lookupRegion_sList* list);
+extern "C" int cWorldPainterLayer_getQuadTreeContents(cWorldPainterLayer* layer, float fx, float fy);
 
 /**
- * Returns the region a layer paints at a position: m_pRegions[i] for the index its quad tree's leaf holds.
+ * Returns the region a layer paints at a position: m_pRegions[i] for the index its quad tree's leaf holds
+ * (cWorldPainterLayer_getQuadTreeContents, which takes the position in $f12/$f13 as it arrives here).
  *
- * On Tour's lookupRegion takes (pWPLayer, fx, fy); here the position is not declared and stays in $f12/$f13 for
- * cWorldPainterLayer_getQuadTreeContents, which reads the leaf's second word.
- *
- * @param list  the world-painter layer (On Tour cWorldPainterLayer* pWPLayer)
- * @return the region (On Tour const tWPRegion*), or 0 when the index is cWorldPainterLayer::kNoRegion (-1)
+ * @param pWPLayer  the world-painter layer
+ * @param fx        the position's x
+ * @param fy        the position's y (world z)
+ * @return the region, or 0 when the index is cWorldPainterLayer::kNoRegion (-1)
  */
-extern "C" cWorldPainterQuery_lookupRegion_sItem* cWorldPainterQuery_lookupRegion(cWorldPainterQuery* self, cWorldPainterQuery_lookupRegion_sList* list)
+const tWPRegion* cWorldPainterQuery::lookupRegion(cWorldPainterLayer* pWPLayer, float fx, float fy)
 {
-    int i = cWorldPainterLayer_getQuadTreeContents(list);
-    return (i != cWorldPainterLayer::kNoRegion) ? &list->items[i] : 0;
+    int i = cWorldPainterLayer_getQuadTreeContents(pWPLayer, fx, fy);
+    return (i != cWorldPainterLayer::kNoRegion) ? &pWPLayer->m_pRegions[i] : 0;
 }
 #endif
 

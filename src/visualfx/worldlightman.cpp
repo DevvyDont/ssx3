@@ -18,6 +18,7 @@
 #include "visualfx/lensfx.h"
 #include "visualfx/cutscenetransitionman.h"
 #include "visualfx/avalanche.h"
+#include "replay/replay.h"
 #include "visualfx/transitionman.h"
 #include "bx/math3d.h"
 #include "visualfx/fog.h"
@@ -1972,16 +1973,16 @@ void cLensFxMan::Lock(int locked)
 INCLUDE_ASM("visualfx/worldlightman", cReplay_isRecording);
 #ifdef SKIP_ASM
 /**
- * Returns whether a replay's state (its first word) is 0.
+ * Returns whether the replay is recording (State is kGameRecording).
  *
  * cVisualEffectsMan_commonUpdate calls it on the game's Replay: lightning is enabled when the state is 1 or this
  * returns true.
  *
  * @return true when the state is 0 (kGameRecording), else false
  */
-extern "C" bool cReplay_isRecording(void* self)
+bool cReplay::isRecording() const
 {
-    return *(unsigned int*)self == 0;
+    return State == kGameRecording;
 }
 #endif
 

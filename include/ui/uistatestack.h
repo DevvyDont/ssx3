@@ -27,6 +27,10 @@ struct cUIStateStack {
     void update() __asm__("cUIStateStack_update");
     void pop1(cUIState* node) __asm__("cUIStateStack_pop1");
     void pushExplicit(cUIState* state) __asm__("cUIStateStack_pushExplicit");
+    void push(cUIState* pPushState) __asm__("cUIStateStack_push");
+    void pushPopup(cUIState* pPushState) __asm__("cUIStateStack_pushPopup");
+    void pushSpecial(cUIState* pPushState, int bEnable, int bDestroyCurrent) __asm__("cUIStateStack_pushSpecial");
+    void pushCheck(cUIState* pPushState) __asm__("cUIStateStack_pushCheck");
     void setVisibleToChain(cUIState* state, int on, int last) __asm__("cUIStateStack_setVisibleToChain");
     void purgeNormalStates() __asm__("cUIStateStack_purgeNormalStates");
     void destroyStates() __asm__("cUIStateStack_destroyStates");

@@ -95,6 +95,10 @@ struct cFERider {
     void render() __asm__("cFERider_render");
     void update() __asm__("cFERider_update");
     void updateModelPose() __asm__("cFERider_updateModelPose");
+    void setPose(const tPose& pose) __asm__("cFERider_setPose");
+    void setBoardPose(const tPose& pose) __asm__("cFERider_setBoardPose");
+    void setBonePosition(int boneID, const t4Vector& position) __asm__("cFERider_setBonePosition");
+    void setBoneQuaternion(int boneID, const t4Vector& rotation) __asm__("cFERider_setBoneQuaternion");
     void translate(t4Vector* delta) __asm__("cFERider_translate");
     void rotate(t4Vector* axis, float angle) __asm__("cFERider_rotate");
     void translateBoard(t4Vector* delta) __asm__("cFERider_translateBoard");

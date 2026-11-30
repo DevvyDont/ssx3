@@ -128,9 +128,7 @@ extern "C" void cBERewardInterface_setRadioMode(void* iface, int player, int a2,
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_SetRadioMode(void* audio, int a1);
 extern "C" void* cFEStateRequestLine_cFEStateRequestLine(cFEStateRequestLine* p, char* a1, signed char idx, int a3);
-extern "C" void cUIStateStack_pushSpecial(void* stack, void* state, int a2, int a3);
 extern "C" void cUIStateStack_pop(void* stack, int a1);
-extern "C" void cUIStateStack_push(void* stack, void* state);
 extern char str_cFEStateRequestLine[];
 extern char str_helptext[];
 extern char str_kT_HELPAUDIORadioBig[];
@@ -208,9 +206,9 @@ void cFEStateAudioOptions::onWidgetEvent(cUIThing* w, unsigned int event)
                 mInStore);
         if (online_AOWE()) {
             popup->mAttrState = (popup->mAttrState & ~0x3F00) | 0x100;
-            cUIStateStack_pushSpecial(&mpEngine->mStateStack, popup, 0, 0);
+            mpEngine->mStateStack.pushSpecial(popup, 0, 0);
         } else {
-            cUIStateStack_push(&mpEngine->mStateStack, popup);
+            mpEngine->mStateStack.push(popup);
         }
         break;
     }
@@ -221,7 +219,7 @@ void cFEStateAudioOptions::onWidgetEvent(cUIThing* w, unsigned int event)
         } else {
             cUIState* nextState = mpEngine->mpCustom->getPrevState(this, w->mMiscData);
             if (nextState != 0)
-                cUIStateStack_push(&mpEngine->mStateStack, nextState);
+                mpEngine->mStateStack.push(nextState);
         }
         break;
     case cUIState::kONGAINFOCUS: {

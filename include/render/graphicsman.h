@@ -366,7 +366,8 @@ public:
     // slot 116: [R] cPS2GraphicsMan_RenderFullScreenEffects
     virtual void RenderFullScreenEffects(int View) __asm__("cGraphicsMan_RenderFullScreenEffects__FPv");
     virtual void SetLensFXCallBack(void* callback, void* param) = 0;                                     // slot 117: [R] cPS2GraphicsMan_SetLensFXCallBack__FPvii; parameters [O]
-    virtual void update() = 0;                                                                           // slot 118: [R] cPS2GraphicsMan_update
+    // slot 118: [R] cPS2GraphicsMan_update; pure, but defined (empty): cPS2GraphicsMan::update calls it
+    virtual void update() __asm__("cGraphicsMan_update__FPv") = 0;
     // slot 119: [R] cPS2GraphicsMan_loadexecpurge
     virtual void loadexecpurge() __asm__("cGraphicsMan_loadexecpurge__FPv");
     virtual void PlatformPurgeTextures() = 0;                                                            // slot 120: [R] cPS2GraphicsMan_PlatformPurgeTextures

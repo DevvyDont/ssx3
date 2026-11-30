@@ -504,20 +504,15 @@ INCLUDE_ASM("be/belibrary", cBEBoltInterface_getBolts);
 // From peak3project's fork (github.com/peak3project/ssx3).
 // One character's flag table inside a profile record: cBELibrary_profileLib is
 // [profile][character] of these (0x9B50 = 10 * 0xF88).
-struct sBEFlagEntryPC {
-    short id;
-    unsigned short flags;
-};
-
 struct sBEProfileChar {
     char pad_0x000[0x288];
     short* index;                       // 0x288
     int count;                          // 0x28C
-    sBEFlagEntryPC entries[0x20D];      // 0x290
+    tBEProfileBolt entries[0x20D];      // 0x290
     char pad_0xAC4[0xF88 - 0xAC4];
 
     int getCount() { return count; }
-    sBEFlagEntryPC* getEntries() { return entries; }
+    tBEProfileBolt* getEntries() { return entries; }
 };
 
 extern sBEProfileChar cBELibrary_profileLib_pc[][10] __asm__("cBELibrary_profileLib");
@@ -770,11 +765,10 @@ extern sBEProfileChar cBELibrary_profileLib_pc[][10] __asm__("cBELibrary_profile
  * @param out  receives the matching 4-byte entries
  * @return the number of entries copied
  */
-extern "C" int cBEBoltInterface_getBoltsWithFlags(cBEBoltInterface* self, int profileIndex, int characterId,
-                                                  unsigned int mask, sBEFlagEntryPC* out)
+int cBEBoltInterface::getBoltsWithFlags(int profileIndex, int characterId, unsigned int mask, tBEProfileBolt* out)
 {
     int count = cBELibrary_profileLib_pc[profileIndex][characterId].getCount();
-    sBEFlagEntryPC* flagEntry = cBELibrary_profileLib_pc[profileIndex][characterId].getEntries();
+    tBEProfileBolt* flagEntry = cBELibrary_profileLib_pc[profileIndex][characterId].getEntries();
     int n = 0;
     int i;
     for (i = 0; i < count; i++, flagEntry++) {
@@ -809,7 +803,7 @@ extern sBEProfileChar cBELibrary_profileLib_pc[][10] __asm__("cBELibrary_profile
 int cBEBoltInterface::countBoltsWithFlags(int profileIndex, int characterId, unsigned int mask)
 {
     int count = cBELibrary_profileLib_pc[profileIndex][characterId].getCount();
-    sBEFlagEntryPC* flagEntry = cBELibrary_profileLib_pc[profileIndex][characterId].getEntries();
+    tBEProfileBolt* flagEntry = cBELibrary_profileLib_pc[profileIndex][characterId].getEntries();
     int n = 0;
     int i;
     for (i = 0; i < count; i++, flagEntry++) {

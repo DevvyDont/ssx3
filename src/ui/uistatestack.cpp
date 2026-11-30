@@ -62,22 +62,23 @@ static inline void cUIStateStack_pushPopup_cover(cUIStateStack_pushPopup_sState*
  * The covered state is the popup's parent when it has one, else the current front of the stack: it loses its
  * enabled bit and its popup level goes up by one. The popup gets its is-popup and enabled bits set.
  *
- * @param st  the popup state to push (On Tour pPushState)
+ * @param pPushState  the popup state to push
  */
-extern "C" void cUIStateStack_pushPopup(cUIStateStack* self, cUIStateStack_pushPopup_sState* st)
+void cUIStateStack::pushPopup(cUIState* pPushState)
 {
+    cUIStateStack_pushPopup_sState* st = (cUIStateStack_pushPopup_sState*)pPushState;
     cUIStateStack_pushPopup_sState* top = st->parent;
     if (top != 0) {
         cUIStateStack_pushPopup_cover(top);
     } else {
-        top = (cUIStateStack_pushPopup_sState*)cList_first(((cList*)self));
+        top = (cUIStateStack_pushPopup_sState*)cList_first(&mStack);
         if (top != 0) {
             cUIStateStack_pushPopup_cover(top);
         }
     }
     st->mIsPopup = 1;
     st->mEnabled = 1;
-    cList_addToFront(((cList*)self), (cListNode*)st);
+    cList_addToFront(&mStack, (cListNode*)st);
 }
 #endif
 
@@ -102,7 +103,6 @@ struct cUIStateStack_sState {
 
 static inline int cUIStateStack_stateId(cUIStateStack_sState* s) { return s->id; }
 
-extern "C" void* cUIStateStack_getCurrentState(cUIStateStack* self);
 
 /**
  * Pushes a state onto the front of the stack, choosing whether it starts enabled and whether the current one
@@ -112,13 +112,14 @@ extern "C" void* cUIStateStack_getCurrentState(cUIStateStack* self);
  * bDestroyCurrent; other modes are left alone. With no current state the new one is forced enabled and set to
  * kPENDINGCREATE. The pushed state's mEnabled becomes @p bEnable.
  *
- * @param st               the state to push (On Tour pPushState)
+ * @param pPushState       the state to push
  * @param bEnable          whether the pushed state starts enabled
  * @param bDestroyCurrent  stored as the current state's mPendingDelete when it is in kUPDATE
  */
-extern "C" void cUIStateStack_pushSpecial(cUIStateStack* self, cUIStateStack_sState* st, int bEnable, int bDestroyCurrent)
+void cUIStateStack::pushSpecial(cUIState* pPushState, int bEnable, int bDestroyCurrent)
 {
-    cUIStateStack_sState* cur = (cUIStateStack_sState*)self->getCurrentState();
+    cUIStateStack_sState* st = (cUIStateStack_sState*)pPushState;
+    cUIStateStack_sState* cur = (cUIStateStack_sState*)getCurrentState();
     if (cur != 0) {
         if (((*(int*)((char*)cur + 0x1C) >> 5) & 1) && cUIStateStack_stateId(cur) == cUIState::kUPDATE) {
             cur->id = cUIState::kLOSEFOCUS;
@@ -128,7 +129,7 @@ extern "C" void cUIStateStack_pushSpecial(cUIStateStack* self, cUIStateStack_sSt
         bEnable = 1;
         st->id = cUIState::kPENDINGCREATE;
     }
-    cList_addToFront(((cList*)self), (cListNode*)st);
+    cList_addToFront(&mStack, (cListNode*)st);
     st->b5 = bEnable;
 }
 #endif
@@ -163,12 +164,13 @@ static inline int cUIStateStack_push_stateId(cUIStateStack_push_sState* s) { ret
  * and the new state starts disabled in mode 1, probably until the old one has left; otherwise the new state
  * starts enabled in mode 2.
  *
- * @param st  the state to push (On Tour pPushState)
+ * @param pPushState  the state to push
  */
-extern "C" void cUIStateStack_push(cUIStateStack* self, cUIStateStack_push_sState* st)
+void cUIStateStack::push(cUIState* pPushState)
 {
+    cUIStateStack_push_sState* st = (cUIStateStack_push_sState*)pPushState;
     int covered = 0;
-    cUIStateStack_push_sState* top = (cUIStateStack_push_sState*)cList_first(((cList*)self));
+    cUIStateStack_push_sState* top = (cUIStateStack_push_sState*)cList_first(&mStack);
     if (top != 0) {
         int attrBits = *(int*)((char*)top + 0x1C);
         if (((attrBits >> 5) & 1) && ((attrBits >> 6) & 1) == 0 && cUIStateStack_push_stateId(top) < 6) {
@@ -184,7 +186,7 @@ extern "C" void cUIStateStack_push(cUIStateStack* self, cUIStateStack_push_sStat
         st->id = 2;
         st->b5 = 1;
     }
-    cList_addToFront(((cList*)self), (cListNode*)st);
+    cList_addToFront(&mStack, (cListNode*)st);
 }
 #endif
 
@@ -228,13 +230,14 @@ static inline int cUIStateStack_pushCheck_stateId(cUIStateStack_pushCheck_sState
  * explicit (bit 6) and still active (mode below 6), it is marked mode 6 with bit 7 and the new state @p st gets mode 1
  * with bit 5 clear; otherwise @p st gets mode 2 with bit 5 set. @p st is then added at the list front.
  *
- * @param st  the state to push (On Tour pPushState)
+ * @param pPushState  the state to push
  */
-extern "C" void cUIStateStack_pushCheck(cUIStateStack* self, cUIStateStack_pushCheck_sState* st)
+void cUIStateStack::pushCheck(cUIState* pPushState)
 {
+    cUIStateStack_pushCheck_sState* st = (cUIStateStack_pushCheck_sState*)pPushState;
     int covered = 0;
     int skipped = 0;
-    cUIStateStack_pushCheck_sState* top = (cUIStateStack_pushCheck_sState*)cList_first(((cList*)self));
+    cUIStateStack_pushCheck_sState* top = (cUIStateStack_pushCheck_sState*)cList_first(&mStack);
     if (top != 0) {
         while (top->mIsPopup) {
             ASSERT_F4C0(top != 0);
@@ -264,7 +267,7 @@ extern "C" void cUIStateStack_pushCheck(cUIStateStack* self, cUIStateStack_pushC
         st->id = 2;
         st->mEnabled = 1;
     }
-    cList_addToFront(((cList*)self), (cListNode*)st);
+    cList_addToFront(&mStack, (cListNode*)st);
 }
 #endif
 

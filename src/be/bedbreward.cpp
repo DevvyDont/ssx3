@@ -1565,17 +1565,15 @@ extern "C" void* cBENetworkInterface_getMyName(void) {
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_setOpponentAttributes);
 #ifdef SKIP_ASM
-struct sBEBlk7_C5C8 { char c[7]; };
-
 /**
- * Copies the 7 attribute bytes at @p src into cBENetworkInterface_networkOpt.oppCharacterAttributes.
- * @p self is unused.
+ * Copies the 7 attribute bytes at @p attributes into cBENetworkInterface_networkOpt.oppCharacterAttributes (a 7-byte
+ * block copy). The interface itself is not used.
  *
- * @param src  the remote rider's seven attribute levels
+ * @param attributes  the remote rider's seven attribute levels
  */
-extern "C" void cBENetworkInterface_setOpponentAttributes(cBENetworkInterface* self, sBEBlk7_C5C8* src)
+void cBENetworkInterface::setOpponentAttributes(const unsigned char* attributes)
 {
-    *(sBEBlk7_C5C8*)&cBENetworkInterface_networkOpt.oppCharacterAttributes = *src;
+    __builtin_memcpy(cBENetworkInterface_networkOpt.oppCharacterAttributes, attributes, 7);
 }
 #endif
 //100%

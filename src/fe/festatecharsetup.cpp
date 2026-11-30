@@ -281,8 +281,6 @@ struct t4VectorXYZW : t4Vector {
 extern t4Vector t4vect_XAxis;
 extern t4Vector t4vect_YAxis;
 extern t4Vector t4vect_ZAxis;
-extern "C" void cFERider_setPose(void* rider, tPose* xf);
-extern "C" void cFERider_setBoardPose(void* rider, tPose* xf);
 
 // PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
 static inline t4VectorXYZW QuatMul_182EC0(const t4Vector& a, const t4Vector& b)
@@ -350,7 +348,7 @@ void cFEStateCharSetup::updateCharacter3DPos()
         }
         xf.Q = QuatMul_182EC0(xf.Q, AxisAngle_182EC0(t4vect_YAxis, 0.0f));
         xf.Q = QuatMul_182EC0(xf.Q, AxisAngle_182EC0(t4vect_ZAxis, 1.7453293800354004f));
-        cFERider_setPose(rider, &xf);
+        rider->setPose(xf);
         {
             t4VectorXYZW position;
             position.x = 0.0f;
@@ -359,7 +357,7 @@ void cFEStateCharSetup::updateCharacter3DPos()
             position.w = 1.0f;
             xf.P = position;
         }
-        cFERider_setBoardPose(rider, &xf);
+        rider->setBoardPose(xf);
         if (mbIsFirst != 0) {
             void* anim = rider->mpRiderAnim;
             if (anim != 0) {

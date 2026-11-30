@@ -363,7 +363,6 @@ INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_onWidgetEvent);
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void cUIStateStack_pushSpecial(void* stack, void* state, int a2, int a3);
 extern "C" void* cFEStateOptions_cFEStateOptions1(void* mem, void* owner, int a2);
 extern "C" void* cFEStateProfileLoad_cFEStateProfileLoad(void* mem, void* owner, int a2, unsigned char a3);
 extern "C" cFERider* cFERiderManager_getHuman1(void* self, int a1);
@@ -373,7 +372,6 @@ extern "C" void cFEStateCharSelect_updateWidget(void* self, int index, signed ch
 extern "C" void cBENewPlayerInterface_setPlayerCtrlID(void* iface, int rider, int idx);
 extern "C" void cBENewPlayerInterface_setPlayerCharID(void* iface, int rider, int id);
 extern "C" void cBENewPlayerInterface_setPlayerCheatCharID(void* iface, int rider, int id);
-extern "C" void cUIStateStack_push(void* stack, void* state);
 extern signed char cFEStateCharSelect_characterOrder[];
 extern char str_FEOptions[];
 extern char str_cFEStateProfileLoad[];
@@ -464,7 +462,7 @@ void cFEStateCharSelect::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         cFECustom_setPlayerCtrlMask(*(void**)(char*)mpEngine, mUserNum, mask);
         cUIState* st = (cUIState*)(*(cStateFactory_17E8**)(char*)mpEngine)->onSelect((this), widget->id);
         if (((void*)st) != 0)
-            cUIStateStack_push(&mpEngine->mStateStack, st);
+            mpEngine->mStateStack.push(st);
         cFERider_setVisible(riderSlot_17E8((this)), 0);
         mbDraw3D = 0;
         break;
@@ -472,7 +470,7 @@ void cFEStateCharSelect::onWidgetEvent(cUIThing* pWidget, unsigned int event)
     case cUIState::kONPREV: {
         cUIState* st = (cUIState*)(*(cStateFactory_17E8**)(char*)mpEngine)->onBack((this), widget->id);
         if (((void*)st) != 0) {
-            cUIStateStack_push(&mpEngine->mStateStack, st);
+            mpEngine->mStateStack.push(st);
             cFERider_setVisible(riderSlot_17E8((this)), 0);
             mbDraw3D = 0;
         }
@@ -504,7 +502,7 @@ void cFEStateCharSelect::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         refresh_17E8(iface);
         cUIState* st = (cUIState*)cFEStateOptions_cFEStateOptions1(cMemMan_alloc(84, str_FEOptions, 0x100, 0), (char*)mpEngine, 1);
         st->mAttrState = (st->mAttrState & ~0x3F00) | 0x100;
-        cUIStateStack_pushSpecial(&mpEngine->mStateStack, st, 0, 0);
+        mpEngine->mStateStack.pushSpecial(st, 0, 0);
         cFERider_setVisible(riderSlot_17E8((this)), 0);
         mbDraw3D = 0;
         break;
@@ -515,7 +513,7 @@ void cFEStateCharSelect::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         refresh_17E8(iface);
         cUIState* st = (cUIState*)cFEStateProfileLoad_cFEStateProfileLoad(cMemMan_alloc(640, str_cFEStateProfileLoad,
                 0x100, 0), (char*)mpEngine, 2, 1 << mCurrentCtrl);
-        cUIStateStack_push(&mpEngine->mStateStack, st);
+        mpEngine->mStateStack.push(st);
         char* top = *(char**)(char*)mpEngine;
         if (top != 0)
             *(int*)(top + 0xC) = 9;

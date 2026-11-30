@@ -225,7 +225,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 int GetHashValue32(char* str);
 extern "C" void* cUIStateStack_getCurrentState(void* stack);
 extern "C" void* cUIState_cUIState(void* self, void* mgr);
-extern "C" void cUIStateStack_pushPopup(void* list, void* item);
 extern "C" void* cOVState_SAVEREPLAY_cOVState_SAVEREPLAY(void* self, void* mgr, int type);
 extern "C" void* cOVState_SAVEOPTIONS_cOVState_SAVEOPTIONS(void* self, void* mgr, int type);
 extern "C" void* cOVState_MESSAGECENTER_cOVState_MESSAGECENTER(void* self, void* mgr, int type);
@@ -278,7 +277,6 @@ extern char cOVState_QUIT_vtbl[];
 extern char cOVState_RESTART_vtbl[];
 extern char cOVState_REPLAY_vtbl[];
 extern char cOVState_EMPTY_vtbl[];
-extern "C" void cUIStateStack_pushSpecial(void* stack, void* state, int a2, int a3);
 
 /**
  * Creates the in-game overlay state of the given type and pushes it onto the game UI's state stack.
@@ -718,7 +716,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
     }
 
     result->mAttrState = (result->mAttrState & ~0x3F00) | 0x100;
-    cUIStateStack_pushSpecial(&mgr->mStateStack, result, 0, 0);
+    mgr->mStateStack.pushSpecial(result, 0, 0);
 }
 #endif
 
@@ -732,7 +730,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 int GetHashValue32(char* str);
 extern "C" void* cUIStateStack_getCurrentState(void* stack);
 extern "C" void* cUIState_cUIState(void* self, void* mgr);
-extern "C" void cUIStateStack_pushPopup(void* list, void* item);
 extern "C" void* cOVState_SAVEREPLAY_cOVState_SAVEREPLAY(void* self, void* mgr, int type);
 extern "C" void* cOVState_SAVEOPTIONS_cOVState_SAVEOPTIONS(void* self, void* mgr, int type);
 extern "C" void* cOVState_MESSAGECENTER_cOVState_MESSAGECENTER(void* self, void* mgr, int type);
@@ -1232,7 +1229,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
     }
 
     result->mpParentState = (cUIState*)cur;
-    cUIStateStack_pushPopup(&mgr->mStateStack, result);
+    mgr->mStateStack.pushPopup(result);
 }
 #endif
 
@@ -1895,7 +1892,6 @@ extern "C" void cGame_partialRestart(void* self);
 void cGameModeMan_restorePreviousHeat(void* self);
 extern "C" void cGameComm_localDisconnected(void* self, int a1);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void cUIStateStack_pushSpecial(void* stack, void* st, int a2, int a3);
 extern int cOVStateManager_mIsPauseDialog;
 extern int cPauseState_StackIdx;
 extern int cPauseState_Flags;
@@ -2011,7 +2007,7 @@ void cOVTemplate_Dialog::onWidgetEvent(cUIThing* w, unsigned int ev)
                     cUIState* st = (cUIState*)cOVState_AUTOSAVE_cOVState_AUTOSAVE(
                         cMemMan_alloc(564, str_Save_Profile, 0x100, 0), mpEngine, 1);
                     st->mAttrState = (st->mAttrState & ~0x3F00) | 0x100;
-                    cUIStateStack_pushSpecial(&ui->mStateStack, st, 0, 0);
+                    ui->mStateStack.pushSpecial(st, 0, 0);
                 } else {
                     cOVStateManager_triggerOverlay(38);
                     cOVStateManager_addPDATemplate();
@@ -2059,7 +2055,7 @@ void cOVTemplate_Dialog::onWidgetEvent(cUIThing* w, unsigned int ev)
                                                                  mpEngine, (unsigned char)mCurrentCtrl,
                                                                  0x18);
                 st->mAttrState = (st->mAttrState & ~0x3F00) | 0x100;
-                cUIStateStack_pushSpecial(&ui->mStateStack, st, 0, 0);
+                ui->mStateStack.pushSpecial(st, 0, 0);
                 break;
             }
             }

@@ -515,7 +515,6 @@ extern "C" int cUIListBox_getCurrentEntryData_38F8(void* item) __asm__("cUIListB
 extern "C" void cBraggingRightsMenu_setConfirmed_38F8(void* panel, int on) __asm__("cBraggingRightsMenu_setConfirmed");
 extern "C" void cSetupMan_lockBragging(void* snd);
 extern "C" void cSetupMan_sendBraggingRule(void* snd, int slot, int value);
-extern "C" void cUIStateStack_push(void* list, void* obj);
 extern "C" void* cFEStateNet_createPopup(void* self);
 extern "C" void cFEStateNet_showPopup(void* self, void* popup);
 void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2);
@@ -568,7 +567,7 @@ void cFEStateBraggingRights::onWidgetEvent(cUIThing* w, unsigned int event)
             break;
         cUIState* nextState = mpEngine->mpCustom->getNextState(this, w->mMiscData);
         if (nextState != 0)
-            cUIStateStack_push(&mpEngine->mStateStack, nextState);
+            mpEngine->mStateStack.push(nextState);
         break;
     }
     case cUIState::kONPREV:
@@ -586,7 +585,7 @@ void cFEStateBraggingRights::onWidgetEvent(cUIThing* w, unsigned int event)
         } else {
             cUIState* nextState = mpEngine->mpCustom->getPrevState(this, w->mMiscData);
             if (nextState != 0)
-                cUIStateStack_push(&mpEngine->mStateStack, nextState);
+                mpEngine->mStateStack.push(nextState);
             MEM_fill(cBERules_mRules, 0, 0x20);
         }
         break;

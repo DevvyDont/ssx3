@@ -40,11 +40,21 @@ struct tCrowdBlock3d {
     unsigned int mKey;              // 0x008 [R] tCrowdBlock3d_reset stores -1; [U] the block is in use while it is not -1
                                     //       (cCrowdMan3d_update, cCrowdMan3d_render); the replay functions write / read it
     tCrowdMember3d mMembers[32];    // 0x00C [R] the ctor and tCrowdBlock3d_reset free all 32
-    char unk_10C[0xE8];             // 0x10C the animation state ([R] tCrowdBlock3d_reset clears +0x110, +0x114, +0x1DC and
-                                    //       +0x1E8..+0x1F0; [U] tCrowdBlock3d_setModel sets +0x1DC and +0x1E4)
+    // 0x10C..0x1F3: the animation state.
+    char unk_10C[0x4];              // 0x10C
+    int unk_110;                    // 0x110 an item count; [R] reset clears it
+    int unk_114;                    // 0x114 an item count; [R] reset clears it
+    char unk_118[0xC4];             // 0x118
+    int unk_1DC;                    // 0x1DC the animation time; [R] reset clears it; [U] setModel sets it
+    char unk_1E0[0x4];              // 0x1E0
+    int unk_1E4;                    // 0x1E4 [U] setModel sets it
+    void* unk_1E8;                  // 0x1E8 the animation matrices; [R] reset clears it
+    void* unk_1EC;                  // 0x1EC the mesh array; [R] reset clears it
+    void* unk_1F0;                  // 0x1F0 the anim def; [R] reset clears it
 
     // Methods bound to their retail symbols by asm labels.
     void* destroy() __asm__("tCrowdBlock3d_destroy__FPv");
+    void reset() __asm__("tCrowdBlock3d_reset");
     void setModel(int modelId) __asm__("tCrowdBlock3d_setModel");
     void render() __asm__("tCrowdBlock3d_render");
     void writeToReplayFrame(cBxReplayFrame* replayStream) __asm__("tCrowdBlock3d_writeToReplayFrame");
@@ -56,6 +66,15 @@ CHECK_OFFSET(tCrowdBlock3d, mModelId, 0x004);
 CHECK_OFFSET(tCrowdBlock3d, mKey, 0x008);
 CHECK_OFFSET(tCrowdBlock3d, mMembers, 0x00C);
 CHECK_OFFSET(tCrowdBlock3d, unk_10C, 0x10C);
+CHECK_OFFSET(tCrowdBlock3d, unk_110, 0x110);
+CHECK_OFFSET(tCrowdBlock3d, unk_114, 0x114);
+CHECK_OFFSET(tCrowdBlock3d, unk_118, 0x118);
+CHECK_OFFSET(tCrowdBlock3d, unk_1DC, 0x1DC);
+CHECK_OFFSET(tCrowdBlock3d, unk_1E0, 0x1E0);
+CHECK_OFFSET(tCrowdBlock3d, unk_1E4, 0x1E4);
+CHECK_OFFSET(tCrowdBlock3d, unk_1E8, 0x1E8);
+CHECK_OFFSET(tCrowdBlock3d, unk_1EC, 0x1EC);
+CHECK_OFFSET(tCrowdBlock3d, unk_1F0, 0x1F0);
 CHECK_SIZE(tCrowdBlock3d, 0x1F4);
 
 struct cBxReplayFrame;
@@ -72,6 +91,7 @@ struct cCrowdMan3d {
     void render() __asm__("cCrowdMan3d_render");
     void writeToReplayFrame(cBxReplayFrame* replayStream) __asm__("cCrowdMan3d_writeToReplayFrame");
     void readFromReplayFrame(cBxReplayFrame* replayStream) __asm__("cCrowdMan3d_readFromReplayFrame");
+    void clearAllBlocks() __asm__("cCrowdMan3d_clearAllBlocks");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cCrowdMan3d();

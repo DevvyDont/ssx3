@@ -23,6 +23,7 @@
 
 struct cWScriptMan;
 struct cWScriptProcess;
+struct tWScriptTaskData;            // wscript/wscriptcache.h
 namespace luno { class cLunoTable; }    // luno/lunotable.h
 typedef luno::cLunoTable luno_cLunoTable;
 void cMemMan_free(void* p);         // bx/memman (cMemMan_free__FPv)
@@ -72,6 +73,7 @@ struct cWScriptTask {
 
     // Methods bound to their retail symbols by asm labels.
     luno_cLunoTable* getLocalTable() __asm__("cWScriptTask_getLocalTable");
+    void initTask(cWScriptProcess* process, tWScriptTaskData* data) __asm__("cWScriptTask_initTask");
     int getTaskId() __asm__("cWScriptTask_getTaskId");
     void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cWScriptTask_writeToReplayFrame");
     void readFromReplayFrame(cBxReplayFrame* obj) __asm__("cWScriptTask_readFromReplayFrame");

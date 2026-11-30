@@ -2374,7 +2374,6 @@ int GetHashValue32(char* str);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cScreenPopup_cScreenPopup(cScreenPopup* mem, cUIEngine* engine, cUIState* owner);
 void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2);
-extern "C" void cUIStateStack_pushPopup(void* list, void* item);
 extern char str_Confirmation_Popup[];
 extern char str_kT_CMNYes[];
 extern char str_kT_CMNNo[];
@@ -2404,7 +2403,7 @@ void cScreenPopup::createConfirmationPopup(int idx)
     popup->info.miDefaultOption = mtConfirmation[idx].iDefaultOption;
     popup->info.mtMessage = mtConfirmation[idx];
     miActiveConfirmation = idx;
-    cUIStateStack_pushPopup(&mpScreen->mpState->mpEngine->mStateStack, mpConfirmPopup);
+    mpScreen->mpState->mpEngine->mStateStack.pushPopup(mpConfirmPopup);
 }
 #endif
 
@@ -2564,7 +2563,6 @@ extern "C" void cScreenPopup_createConfirmationPopup(cScreenPopup* self, int idx
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cKeyboardPopup_cKeyboardPopup(cKeyboardPopup* self, cUIEngine* engine, cUIState* owner, int a3, unsigned char a4);
 extern "C" void cKeyboardPopup_setMaxCharacters(cKeyboardPopup* popup, int a1);
-extern "C" void cUIStateStack_pushPopup(void* stack, void* item);
 extern char str_cKeyboardPopup[];
 
 struct sPopupVE_1CA298 {
@@ -2622,7 +2620,7 @@ void cScreenPopup::onWidgetEvent(cUIThing* id, unsigned int ev)
             mpKeyboard = (cKeyboardPopup*)cKeyboardPopup_cKeyboardPopup((cKeyboardPopup*)mem, mpEngine,
                     (cUIState*)(((char*)this)), 0, 0xF);
             mpKeyboard->setMaxCharacters(miMaxChars);
-            cUIStateStack_pushPopup(&mpScreen->mpState->mpEngine->mStateStack, mpKeyboard);
+            mpScreen->mpState->mpEngine->mStateStack.pushPopup(mpKeyboard);
             if (mpStaticBox != 0) {
                 setTextString(&mszStaticText, mpStaticBox);
             }
@@ -5434,7 +5432,6 @@ void cFEStateNetHelpPopup_setOption(void* self, int i, int a, int b);
 void cFEStateNetHelpPopup_setNumHelpOptions(void* self, int val);
 void cFEStateNetHelpPopup_setDescription(void* self, int i, int value);
 extern "C" void cUIStateStack_pop(void* self, int a1);
-extern "C" void cUIStateStack_pushPopup(void* list, void* item);
 extern int cFEStateNet_fePath;
 extern char str_cFEStateNetHelpPopup[];
 extern char str_kT_HELPKeyboard[];
@@ -5517,7 +5514,7 @@ bool cKeyboardPopup::onInputBegin(cUIInput* ev)
                     cFEStateNetHelpPopup_setOption(popup, 3, GetHashValue32(str_kT_HELPKeyboardShift), 6);
                     cFEStateNetHelpPopup_setOption(popup, 4, GetHashValue32(str_kT_HELPKeyboardSelectCharacter), 0);
                     cFEStateNetHelpPopup_setOption(popup, 5, GetHashValue32(str_kT_HELPKeyboardCancel), 1);
-                    cUIStateStack_pushPopup(&mpEngine->mStateStack, popup);
+                    mpEngine->mStateStack.pushPopup(popup);
                 }
                 sound = 5;
             }

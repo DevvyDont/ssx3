@@ -3795,7 +3795,6 @@ extern "C" int cRiderAnimBase_getCurrentAnimCategory(void*, int);
 extern "C" void cRiderAnimBase_play(void*, int, int, float);
 extern "C" void cRider_updateOrientationImplicit(cRider* self);
 // The unit declares this later with its own vector type; bind it by asm label.
-extern "C" void cAirPredictor_startLaunchIntoAir_57B8(void*, t4Vector*, t4Vector*, float) __asm__("cAirPredictor_startLaunchIntoAir");
 extern "C" void cRider_doBump(cRider* self, tCollideInfo* info, int flag);
 extern "C" void cRider_reactToCollision(void* rider, void* info, int id);
 extern "C" void cRider_moveFromCollision(void* rider, const t4Vector& v);
@@ -4033,7 +4032,7 @@ void cRider::doObjectCollision(tInstanceRecord* obj, tCollideInfo* info, tInters
         }
         t4Vector* pos = getPosition();
         t4Vector* vel = getVelocity();
-        cAirPredictor_startLaunchIntoAir_57B8(mAirPredictor, pos, vel, TerminalVelocity);
+        mAirPredictor->startLaunchIntoAir(*pos, *vel, TerminalVelocity);
         return;
     }
     AddEq_57B8(mVelocity, Scale_57B8(hit->Inorm, bounce));
@@ -4052,7 +4051,6 @@ extern "C" void cRider_checkForReset(void* rider, int a, int b);
 extern "C" void cRider_flagEventWipeout(void* rider, int anim, int a2, int a3, void* info);
 extern "C" void cRider_doBump(cRider* self, tCollideInfo* info, int flag);
 // The unit declares this later with its own vector type; bind it by asm label.
-extern "C" void cAirPredictor_startLaunchIntoAir_5D98(void*, t4Vector*, t4Vector*, float) __asm__("cAirPredictor_startLaunchIntoAir");
 // Per-material records (0xB0 bytes) reached from the game object; +0x44 makes the contact fatal.
 struct sMat_5D98 {
     char pad0[0x44];
@@ -4185,7 +4183,7 @@ void cRider::reactToCollision(tCollideInfo* info, int id)
             t4Vector* pos = vt2[kRiderVt_getPosition].fn(vthis(sub, vt2[kRiderVt_getPosition]));
             sVEntry<t4Vector*(void*)>* vt3 = *(sVEntry<t4Vector*(void*)>**)sub;
             t4Vector* vel = vt3[kRiderVt_getVelocity].fn(vthis(sub, vt3[kRiderVt_getVelocity]));
-            cAirPredictor_startLaunchIntoAir_5D98(mAirPredictor, pos, vel, TerminalVelocity);
+            mAirPredictor->startLaunchIntoAir(*pos, *vel, TerminalVelocity);
         }
         cRiderHandler* handler = mRiderHandler;
         handler->IsNewImpact = 1;
@@ -4197,7 +4195,7 @@ void cRider::reactToCollision(tCollideInfo* info, int id)
         t4Vector* pos = vt2[kRiderVt_getPosition].fn(vthis(sub, vt2[kRiderVt_getPosition]));
         sVEntry<t4Vector*(void*)>* vt3 = *(sVEntry<t4Vector*(void*)>**)sub;
         t4Vector* vel = vt3[kRiderVt_getVelocity].fn(vthis(sub, vt3[kRiderVt_getVelocity]));
-        cAirPredictor_startLaunchIntoAir_5D98(mAirPredictor, pos, vel, TerminalVelocity);
+        mAirPredictor->startLaunchIntoAir(*pos, *vel, TerminalVelocity);
     }
     float sideDot = Dot_5D98(Get_5D98((char*)&RiderRoot), info->Reflect);
     float frontDot = Dot_5D98(Get_5D98((char*)&RiderRoot.row[1]), info->Reflect);
@@ -5638,7 +5636,6 @@ int cRider_getControlState_7E70(void*) __asm__("cRider_getControlState__FPv");
 int cRider_getMotionState(void*);
 int AIrand();
 extern "C" int cRider_isGroundNormalValid(void*);
-extern "C" void cAirPredictor_startLaunchIntoAir(void*, t4Vector*, t4Vector*, float);
 extern "C" void cRider_flagEventWipeout_7E70(char*, int, int, int, tCollideInfo*) __asm__("cRider_flagEventWipeout");
 extern "C" void cRider_doBump_7E70(char*, tCollideInfo*, int) __asm__("cRider_doBump");
 extern "C" void cRider_flagEventPunchKnockdown(void*, void*);
@@ -5820,7 +5817,7 @@ void cRider::doOpponentCollision(cRider* other, t4Vector* n, int flag, float spe
             && mRiderHandler->WipeoutMotionState == cWipeoutMotion::kWMS_Air)) {
             cAI_7E70* ai = (cAI_7E70*)(&VPTR_AT(this, sizeof(cRiderState)));
             t4Vector* pos = ai->GetPos();
-            cAirPredictor_startLaunchIntoAir(mAirPredictor, pos, ai->GetDir(), TerminalVelocity);
+            mAirPredictor->startLaunchIntoAir(*pos, *ai->GetDir(), TerminalVelocity);
             if (Dot_7E70(*n, Get_7E70((char*)&mMatrix.row[2])) * clampedSpeed > 0.0f)
                 absSpd = 0.0f;
         }

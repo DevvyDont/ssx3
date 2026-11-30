@@ -268,9 +268,6 @@ extern "C" void cAirPredictor_simStep(cAirPredictor* vself)
 //100%
 INCLUDE_ASM("ai/airpredictor", cAirPredictor_startLaunchIntoAir);
 #ifdef SKIP_ASM
-struct sQuad;
-void cAirPredictor_initLaunch(char* self, sQuad* a, sQuad* b);
-
 /**
  * Starts predicting a jump: resets the predictor, sets the terminal velocity and seeds the flight with the
  * launch state.
@@ -279,19 +276,13 @@ void cAirPredictor_initLaunch(char* self, sQuad* a, sQuad* b);
  * @param launchVel  launch velocity (On Tour const t4Vector&)
  * @param terminalVel  maximum falling speed
  */
-extern "C" void cAirPredictor_startLaunchIntoAir(cAirPredictor* self, sQuad* launchPos, sQuad* launchVel, float terminalVel)
+void cAirPredictor::startLaunchIntoAir(const t4Vector& launchPos, const t4Vector& launchVel, float terminalVel)
 {
-    self->reset();
-    self->TerminalVel = terminalVel;
-    cAirPredictor_initLaunch(((char*)self), launchPos, launchVel);
+    reset();
+    TerminalVel = terminalVel;
+    initLaunch(launchPos, launchVel);
 }
 #endif
-
-// 16-byte aligned: the original copies these with lq/sq, which require it
-// (PS2 VU-style quadword).
-struct sQuad {
-    int x[4];
-} __attribute__((aligned(16)));
 
 //100%
 INCLUDE_ASM("ai/airpredictor", cAirPredictor_initLaunch__FPcP5sQuadT1);
@@ -303,16 +294,14 @@ INCLUDE_ASM("ai/airpredictor", cAirPredictor_initLaunch__FPcP5sQuadT1);
  * @param launchPos  launch position (On Tour const t4Vector&)
  * @param launchVel  launch velocity (On Tour const t4Vector&)
  */
-void cAirPredictor_initLaunch(char* vvself, sQuad* launchPos, sQuad* launchVel)
+void cAirPredictor::initLaunch(const t4Vector& launchPos, const t4Vector& launchVel)
 {
-    cAirPredictor* vself = (cAirPredictor*)vvself;
-    cAirPredictor* self = (cAirPredictor*)vself;
-    self->SimState = 0;
-    *(sQuad*)&self->PrevTickPos = *launchPos;
-    *(sQuad*)&self->PrevTickVel = *launchVel;
-    *(sQuad*)&self->CurSimPos = *launchPos;
-    *(sQuad*)&self->CurSimVel = *launchVel;
-    self->TotalAirTime = self->CurAirTime;
+    SimState = 0;
+    PrevTickPos = launchPos;
+    PrevTickVel = launchVel;
+    CurSimPos = launchPos;
+    CurSimVel = launchVel;
+    TotalAirTime = CurAirTime;
 }
 #endif
 
@@ -386,14 +375,12 @@ void cAirPredictor::updateFlightPath(t4Vector* airPos, t4Vector* airVel, float d
             *(sQuadR*)&GuessLandNormal = t4vect_ZAxis;
             GuessLandSurface = 13;
         } else {
-            // Same-layout cast: initLaunch takes the vectors as its 16-byte sQuad (kept: its mangled name has it).
-            cAirPredictor_initLaunch(((char*)this), (sQuad*)airPos, (sQuad*)airVel);
+            initLaunch(*airPos, *airVel);
             SimState = kSS_SimCheckObjects;
         }
     } else {
         if (SimState == kSS_SimDone && TotalAirTime - CurAirTime < -0.2f) {
-            // Same-layout cast: initLaunch takes the vectors as its 16-byte sQuad (kept: its mangled name has it).
-            cAirPredictor_initLaunch(((char*)this), (sQuad*)airPos, (sQuad*)airVel);
+            initLaunch(*airPos, *airVel);
         }
         int st = SimState;
         if (st == kSS_Sim) {
@@ -424,8 +411,8 @@ void cAirPredictor::updateFlightPath(t4Vector* airPos, t4Vector* airVel, float d
         *airVel = vu0Add_3648(vu0Scale_3648(nextSimVel, k), vu0Scale_3648(*(&PrevTickVel), 1.0f - k));
         airPos->w = 1.0f;
     } else {
-        *(sQuad*)airPos = *(sQuad*)&PrevTickPos;
-        *(sQuad*)airVel = *(sQuad*)&PrevTickVel;
+        *airPos = PrevTickPos;
+        *airVel = PrevTickVel;
     }
     CurAirTime += dt;
 }

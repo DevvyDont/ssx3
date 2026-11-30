@@ -90,22 +90,22 @@ CHECK_SIZE(tNISListEntry, 0x1C);
 // transitionOut / transitionColour (cSSXScriptEngine_MakeTransitionObject; transitionOut 7 = a screen grab) and starts
 // it over transitionOutTime. Enums are words.
 struct tVideoDB {
-    const char* unk_000;            // 0x00 [O] pFileName
+    const char* pFileName;          // 0x00 [O]; [U] SetupNextScript readies this video file
     int transitionOut;              // 0x04 [O] eScriptTransition; [U] MakeTransitionObject's type (7: screen grab)
     int transitionColour;           // 0x08 [O] eScriptTransitionColour; [U] MakeTransitionObject's colour
     float transitionOutTime;        // 0x0C [O]; [U] > 0: the transition-out time
-    int unk_010;                    // 0x10 [O] musicEventStart
-    int unk_014;                    // 0x14 [O] musicEventSkip
-    int unk_018;                    // 0x18 [O] musicEventEnd
+    int musicEventStart;            // 0x10 [O]
+    int musicEventSkip;             // 0x14 [O]; [U] RemoveFromHead: the music event when the video is cut short
+    int musicEventEnd;              // 0x18 [O]; [U] RemoveFromHead: the music event on the last frame
 };
 
-CHECK_OFFSET(tVideoDB, unk_000, 0x00);
+CHECK_OFFSET(tVideoDB, pFileName, 0x00);
 CHECK_OFFSET(tVideoDB, transitionOut, 0x04);
 CHECK_OFFSET(tVideoDB, transitionColour, 0x08);
 CHECK_OFFSET(tVideoDB, transitionOutTime, 0x0C);
-CHECK_OFFSET(tVideoDB, unk_010, 0x10);
-CHECK_OFFSET(tVideoDB, unk_014, 0x14);
-CHECK_OFFSET(tVideoDB, unk_018, 0x18);
+CHECK_OFFSET(tVideoDB, musicEventStart, 0x10);
+CHECK_OFFSET(tVideoDB, musicEventSkip, 0x14);
+CHECK_OFFSET(tVideoDB, musicEventEnd, 0x18);
 CHECK_SIZE(tVideoDB, 0x1C);
 
 // The script engine's NIS lists (cSSXScriptEngine::mPlayingNISList; keNISList_Num: none playing). [O] eNISList.
@@ -184,6 +184,7 @@ struct tNISList {
                          int aiCharIndexSupport1)
         __asm__("tNISList_AddByScriptIndex");
     bool TransferFromNISList(tNISList* other) __asm__("tNISList_TransferFromNISList");
+    const tVideoDB* GetVideoDBRecord(tNISListEntry* pEntry) __asm__("tNISList_GetVideoDBRecord");
     int ReadyList(int playOnReady) __asm__("tNISList_ReadyList");
     int SkipForward(int delta, int force) __asm__("tNISList_SkipForward");
     void Reset(int resetTransition) __asm__("tNISList_Reset");

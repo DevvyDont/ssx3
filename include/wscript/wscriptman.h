@@ -289,6 +289,7 @@ struct cWScriptMan : public cWScriptManState {
     void eventCollide(int value) __asm__("cWScriptMan_eventCollide");
     void eventJump() __asm__("cWScriptMan_eventJump");
     void eventLand() __asm__("cWScriptMan_eventLand");
+    void eventTrick(const tTrickNameDef* td) __asm__("cWScriptMan_eventTrick");
     void eventWipeout() __asm__("cWScriptMan_eventWipeout");
     void eventReset() __asm__("cWScriptMan_eventReset");
     int getScriptCode(int id) __asm__("cWScriptMan_getScriptCode");

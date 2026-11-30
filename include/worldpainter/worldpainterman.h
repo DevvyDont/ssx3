@@ -85,6 +85,8 @@ struct cQuadTree;
 struct t4Vector;
 struct tBxVertex;
 struct tQuadTreeNode;
+struct tWorldPainterQuery;
+struct tWorldPainterRegionType;
 
 void operator_delete(int* p);
 
@@ -102,6 +104,8 @@ struct cWorldPainterMan {
     void render1(cQuadTree* tree, tQuadTreeNode* node, tBxVertex* verts, t4Vector* lo, t4Vector* hi)
         __asm__("cWorldPainterMan_render1");
     void reset() __asm__("cWorldPainterMan_reset__FPv");
+    tWorldPainterQuery* getQuery(const tWorldPainterRegionType& type)
+        __asm__("cWorldPainterMan_getQuery__FPvP19cWorldPainterManArg");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cWorldPainterMan();

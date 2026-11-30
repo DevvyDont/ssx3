@@ -33,7 +33,6 @@ void cOVStateRewardsList::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovstaterewardslist", cOVStateRewardsList_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" void cUIStateStack_push(void* list, void* item);
 
 struct sColor_200288 {
     float r, g, b, a;
@@ -75,19 +74,19 @@ void cOVStateRewardsList::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
     switch (msg) {
     case cUIState::kONNEXT: {
         item->setColor(sColor_200288(1.0f, 1.0f, 0.0f, 0.0f));
-        void* nextState = 0;
+        cUIState* nextState = 0;
         if (*(int*)((char*)item + 0x18) == 1) {
             cUICustomInterface* obj = mpEngine->mpCustom;
             nextState = obj->getNextState((cUIState*)this, 1);
         }
-        cUIStateStack_push(&mpEngine->mStateStack, nextState);
+        mpEngine->mStateStack.push(nextState);
         break;
     }
     case cUIState::kONPREV: {
         cUICustomInterface* obj = mpEngine->mpCustom;
-        void* nextState = obj->getPrevState((cUIState*)this, *(int*)((char*)item + 0x18));
+        cUIState* nextState = obj->getPrevState((cUIState*)this, *(int*)((char*)item + 0x18));
         if (nextState != 0) {
-            cUIStateStack_push(&mpEngine->mStateStack, nextState);
+            mpEngine->mStateStack.push(nextState);
         }
         break;
     }

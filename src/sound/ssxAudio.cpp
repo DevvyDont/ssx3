@@ -11,6 +11,7 @@
 #include "sound/asyncsys.h"
 #include "ealib/hlafile.h"
 #include "sound/bankmonitor.h"
+#include "worldpainter/worldpainterman.h"
 #include "worldpainter/worldpainterquery.h"
 #include "ai/rider.h"
 #include "be/beintnewrace.h"
@@ -1126,11 +1127,9 @@ extern "C" int cBENewPlayerInterface_isFirstTimeOnTrack(void* self, int index, i
 void cSSXAudio_ResetLastMusicState_C7B0(void* p) __asm__("cSSXAudio_ResetLastMusicState__FPv");
 extern "C" void cSSXAudio_StartEvent(cSSXAudio* self);
 extern "C" void cSSXAudio_ScheduleDJOpening(void* self);
-struct cWorldPainterManArg;
-tWorldPainterQuery* cWorldPainterMan_getQuery(void*, cWorldPainterManArg*);
-extern char kWPR_MusicTrigger_2;
-extern char kWPR_Mix_2;
-extern char kWPR_Ambience_2;
+extern const tWorldPainterRegionType kWPR_MusicTrigger_2;
+extern const tWorldPainterRegionType kWPR_Mix_2;
+extern const tWorldPainterRegionType kWPR_Ambience_2;
 
 static inline int sa_state_867E8()
 {
@@ -1179,16 +1178,16 @@ void cSSXAudio::InGameInit()
         }
     }
     cSSXAudio_ResetLift(((char*)this));
-    cWorldPainterManArg* pa = (cWorldPainterManArg*)&kWPR_MusicTrigger_2;
-    cWorldPainterManArg* pb = (cWorldPainterManArg*)&kWPR_Ambience_2;
-    cWorldPainterManArg* pc = (cWorldPainterManArg*)&kWPR_Mix_2;
-    void* painterMan = SSXApp->Game->World->m_pWorldPainterMan;
-    mpMusicTriggerQuery[0] = cWorldPainterMan_getQuery(painterMan, pa);
-    mpMusicTriggerQuery[1] = cWorldPainterMan_getQuery(painterMan, pa);
-    mpAmbienceQuery[0] = cWorldPainterMan_getQuery(painterMan, pb);
-    mpAmbienceQuery[1] = cWorldPainterMan_getQuery(painterMan, pb);
-    mpMixQuery[0] = cWorldPainterMan_getQuery(painterMan, pc);
-    tWorldPainterQuery* secondMixQuery = cWorldPainterMan_getQuery(painterMan, pc);
+    const tWorldPainterRegionType* pa = &kWPR_MusicTrigger_2;
+    const tWorldPainterRegionType* pb = &kWPR_Ambience_2;
+    const tWorldPainterRegionType* pc = &kWPR_Mix_2;
+    cWorldPainterMan* painterMan = SSXApp->Game->World->m_pWorldPainterMan;
+    mpMusicTriggerQuery[0] = painterMan->getQuery(*pa);
+    mpMusicTriggerQuery[1] = painterMan->getQuery(*pa);
+    mpAmbienceQuery[0] = painterMan->getQuery(*pb);
+    mpAmbienceQuery[1] = painterMan->getQuery(*pb);
+    mpMixQuery[0] = painterMan->getQuery(*pc);
+    tWorldPainterQuery* secondMixQuery = painterMan->getQuery(*pc);
     unk_626C = 0;
     mMusicRequestPending = 0;
     mPlayingTone = 0;

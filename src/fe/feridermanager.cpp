@@ -597,19 +597,19 @@ void cFERider::updateModelPose()
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_setPose);
 #ifdef SKIP_ASM
-struct sQuadRM { int x[4]; } __attribute__((aligned(16)));
 extern "C" void cFERider_updateModelPose(cFERider* self);
 
 /**
- * Sets the front-end rider's transform (position +0xC30, rotation +0xC40) and rebuilds the pose (cFERider_updateModelPose).
+ * Sets the front-end rider's transform (mPose: position +0xC30, rotation +0xC40) and rebuilds the pose
+ * (updateModelPose).
  *
- * @param src  the new transform (two quadwords)
+ * @param pose  the new transform
  */
-extern "C" void cFERider_setPose(cFERider* self, sQuadRM* src)
+void cFERider::setPose(const tPose& pose)
 {
-    *(sQuadRM*)&self->mPose = src[0];
-    *(sQuadRM*)&self->mPose.Q = src[1];
-    self->updateModelPose();
+    mPose.P = pose.P;
+    mPose.Q = pose.Q;
+    updateModelPose();
 }
 #endif
 
@@ -732,15 +732,15 @@ INCLUDE_ASM("fe/feridermanager", cFERider_setBoardPose);
 extern "C" void cFERider_updateModelPose(cFERider* self);
 
 /**
- * Sets the front-end rider's board transform (position +0xC50, rotation +0xC60) and rebuilds the pose.
+ * Sets the front-end rider's board transform (mBoardPose: position +0xC50, rotation +0xC60) and rebuilds the pose.
  *
- * @param src  the new transform (two quadwords)
+ * @param pose  the new transform
  */
-extern "C" void cFERider_setBoardPose(cFERider* self, sQuadRM* src)
+void cFERider::setBoardPose(const tPose& pose)
 {
-    *(sQuadRM*)&self->mBoardPose = src[0];
-    *(sQuadRM*)&self->mBoardPose.Q = src[1];
-    self->updateModelPose();
+    mBoardPose.P = pose.P;
+    mBoardPose.Q = pose.Q;
+    updateModelPose();
 }
 #endif
 
@@ -875,21 +875,18 @@ int cFERider::getBonePosition(int index)
 INCLUDE_ASM("fe/feridermanager", cFERider_setBonePosition);
 #ifdef SKIP_ASM
 // R5900 128-bit GPR quadword (single lq/sq pair); same typedef as ai/rider.cpp.
-typedef int cQuad128 __attribute__((mode(TI)));
-
-
 /**
  * Sets a bone's position in the front-end rider's model (the mapped bone's first quadword).
  *
- * @param slot  the bone id (through the bone map at +0xC7C)
- * @param src   the new position
+ * @param boneID    the bone id (On Tour tBoneID; through the bone map mBoneMap)
+ * @param position  the new position
  */
-extern "C" void cFERider_setBonePosition(cFERider* self, int slot, cQuad128* src)
+void cFERider::setBonePosition(int boneID, const t4Vector& position)
 {
-    cAnimModel* model = self->mpAnimModel;
-    int bone = self->mBoneMap[slot];
+    cAnimModel* model = mpAnimModel;
+    int bone = mBoneMap[boneID];
     sAnimModelBone* bones = model->bones;
-    (*(cQuad128*)&bones[bone].pos) = *src;
+    bones[bone].pos = position;
 }
 #endif
 //100%
@@ -909,21 +906,18 @@ int cFERider::getBoneQuaternion(int index)
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_setBoneQuaternion);
 #ifdef SKIP_ASM
-typedef int cQuad128 __attribute__((mode(TI)));
-
-
 /**
  * Sets a bone's rotation in the front-end rider's model (the mapped bone's second quadword).
  *
- * @param slot  the bone id (through the bone map at +0xC7C)
- * @param src   the new quaternion
+ * @param boneID    the bone id (On Tour tBoneID; through the bone map mBoneMap)
+ * @param rotation  the new quaternion (On Tour const tQuaternion&; the bone's rot is a t4Vector here)
  */
-extern "C" void cFERider_setBoneQuaternion(cFERider* self, int slot, cQuad128* src)
+void cFERider::setBoneQuaternion(int boneID, const t4Vector& rotation)
 {
-    cAnimModel* model = self->mpAnimModel;
-    int bone = self->mBoneMap[slot];
+    cAnimModel* model = mpAnimModel;
+    int bone = mBoneMap[boneID];
     sAnimModelBone* bones = model->bones;
-    (*(cQuad128*)&bones[bone].rot) = *src;
+    bones[bone].rot = rotation;
 }
 #endif
 //100%

@@ -408,7 +408,6 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cOVState_PROFILE_cOVState_PROFILE(void* self, void* engine, unsigned char a2, int a3);
-extern "C" void cUIStateStack_pushSpecial(void* stack, void* state, int a2, int a3);
 extern "C" void cUIStateStack_pop(void* self, int a1);
 extern "C" int cUIListBox_getCurrentEntryData(void* obj);
 extern "C" void cChaseCameraController_switchCamera_UserChange(void* a0, int a1, void* a2);
@@ -506,7 +505,7 @@ void cOVState_PAUSE_OPTIONS::onWidgetEvent(cUIThing* obj, unsigned int msg)
                                                                         mpEngine,
                                                                         (unsigned char)mCurrentCtrl, 42);
             st->mAttrState = (st->mAttrState & ~0x3F00) | 0x100;
-            cUIStateStack_pushSpecial(&stack->mStateStack, st, 0, 0);
+            stack->mStateStack.pushSpecial(st, 0, 0);
         }
         break;
     case cUIState::kONPREV:

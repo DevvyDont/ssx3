@@ -117,6 +117,9 @@ struct cBENetworkInterface : public cBEInterface {
     void backupCharProfile(int idx) __asm__("cBENetworkInterface_backupCharProfile");
     void restoreCharProfile(int idx) __asm__("cBENetworkInterface_restoreCharProfile");
     int getSyncDataSize() __asm__("cBENetworkInterface_getSyncDataSize__FPv");
+    void getSyncData(int player, void* data) const __asm__("cBENetworkInterface_getSyncData");
+    void setSyncData(int player, void* data) __asm__("cBENetworkInterface_setSyncData");
+    void setOpponentAttributes(const unsigned char* attributes) __asm__("cBENetworkInterface_setOpponentAttributes");
     void setOpponentName(const char* src) __asm__("cBENetworkInterface_setOpponentName");
     void setMyName(const char* src) __asm__("cBENetworkInterface_setMyName");
 };

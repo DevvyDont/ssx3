@@ -381,25 +381,23 @@ INCLUDE_ASM("scripter/videngine", cCircularBuffer_RemoveFromHead);
 extern "C" int cCircularBuffer_IsEmpty(cCircularBuffer* self);
 extern "C" int cCircularBuffer_IncBufferIndex(cCircularBuffer* self, int a1);
 
-struct sVidEntry1C { int v[7]; };
-
 /**
  * Removes the head entry of a circular buffer of NIS list entries: clears the full flag (+0x94), copies the entry to
- * @p out when given, and advances the head (+0x8C, cCircularBuffer_IncBufferIndex).
+ * @p pData when given, and advances the head (+0x8C, cCircularBuffer_IncBufferIndex).
  *
- * @param out  receives the 0x1C-byte entry, or 0
+ * @param pData  receives the 0x1C-byte entry, or 0
  * @return true, or false when the buffer was empty
  */
-extern "C" bool cCircularBuffer_RemoveFromHead(cCircularBuffer* self, sVidEntry1C* out)
+bool cCircularBuffer::RemoveFromHead(tNISListEntry* pData)
 {
-    if (self->IsEmpty() != 0) {
+    if (IsEmpty() != 0) {
         return false;
     }
-    self->mIsFull = 0;
-    if (out != 0) {
-        *out = ((sVidEntry1C*)self)[self->mHeadIndex];
+    mIsFull = 0;
+    if (pData != 0) {
+        *pData = ((tNISListEntry*)this)[mHeadIndex];
     }
-    self->mHeadIndex = self->IncBufferIndex(self->mHeadIndex);
+    mHeadIndex = IncBufferIndex(mHeadIndex);
     return true;
 }
 #endif

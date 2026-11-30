@@ -938,13 +938,6 @@ INCLUDE_ASM("sound/bankmonitor", cMonitor_MONITOR_Create);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int cMonitor_MONITOR_GetFreeInstance(cMonitor* self, int n);
-
-void cMonitorInstance_Create_cb(cMonitorInstance* self, int a1, sSndCallback cb, int b, int c, int d, int e, int f)
-    __asm__("cMonitorInstance_Create");
-
-extern "C" int cMonitor_MONITOR_Create_pl(cMonitor* self, int a1, sSndCallback cb, int b, int c, int d, int e, int f)
-    __asm__("cMonitor_MONITOR_Create");
 /**
  * Starts a timed monitor callback: claims a free cMonitorInstance and fills it; returns its index or -1.
  *
@@ -953,24 +946,23 @@ extern "C" int cMonitor_MONITOR_Create_pl(cMonitor* self, int a1, sSndCallback c
  * a cController member (tSndCallback constants such as D_004A3648); the instance calls it every freq ms while it is
  * enabled. The audio code uses it for delayed music changes, fades and checks.
  *
- * @param freq  the callback period in ms
- * @param cb  the callback (8-byte pointer to member function)
- * @param userPtr  mPtr of the instance
- * @param data1  mData1 (the callbacks read it as their argument)
- * @param data2  mData2
- * @param data3  mData3
- * @param data4  mData4
+ * @param Freq        the callback period in ms
+ * @param CallbackFn  the callback (8-byte pointer to member function)
+ * @param Ptr         mPtr of the instance
+ * @param Data1       mData1 (the callbacks read it as their argument)
+ * @param Data2       mData2
+ * @param Data3       mData3
+ * @param Data4       mData4
  * @return the index of the new instance in mMonitorInstance, or a negative value when none is free
  */
-extern "C" int cMonitor_MONITOR_Create_pl(cMonitor* self, int freq, sSndCallback cb, int userPtr, int data1, int data2,
-                                          int data3, int data4)
+int cMonitor::MONITOR_Create(int Freq, tSndCallback CallbackFn, void* Ptr, int Data1, int Data2, int Data3, int Data4)
 {
-    self->mReEntryCheck = self->mReEntryCheck + 1;
-    int idx = self->MONITOR_GetFreeInstance(self->mReEntryCheck);
+    mReEntryCheck = mReEntryCheck + 1;
+    int idx = MONITOR_GetFreeInstance(mReEntryCheck);
     if (idx >= 0) {
-        cMonitorInstance_Create_cb(&self->mMonitorInstance[idx], freq, cb, userPtr, data1, data2, data3, data4);
+        mMonitorInstance[idx].Create(Freq, CallbackFn, Ptr, Data1, Data2, Data3, Data4);
     }
-    self->mReEntryCheck = self->mReEntryCheck - 1;
+    mReEntryCheck = mReEntryCheck - 1;
     return idx;
 }
 #endif

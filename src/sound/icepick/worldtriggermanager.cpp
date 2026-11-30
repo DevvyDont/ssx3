@@ -1556,10 +1556,9 @@ struct tWtVector3 : t3Vector {
     tWtVector3(float ax, float ay, float az) { x = ax; y = ay; z = az; }
 };
 
-extern "C" void cWorldSound_CalcAudioVolumeBox(cWorldSound* self, tAudioVolume* volume, tWtVector3* lo, tWtVector3* hi);
 
 /**
- * Computes an audio instance's world bounding box from its audio volumes (cWorldSound_CalcAudioVolumeBox) and its object position.
+ * Computes an audio instance's world bounding box from its audio volumes (CalcAudioVolumeBox) and its object position.
  *
  * Starts from +-10000, merges each volume record's box (the records follow the collision triggers after the
  * tAudioData header; 0x1C, 0x30, 0x30 or 0x18 bytes by type) and offsets both corners by the instance's position
@@ -1579,7 +1578,7 @@ void cWorldSound::CalcInstAudioBoundingBox(tInstanceAudio* entry, t3Vector* lo, 
     for (int i = 0; i < info->m_iNumVolumes; i++) {
         tWtVector3 recMin;
         tWtVector3 recMax;
-        cWorldSound_CalcAudioVolumeBox(this, (tAudioVolume*)cursor, &recMin, &recMax);
+        CalcAudioVolumeBox((tAudioVolume*)cursor, recMin, recMax);
         if (recMin.x < lo->x) lo->x = recMin.x;
         if (recMin.y < lo->y) lo->y = recMin.y;
         if (recMin.z < lo->z) lo->z = recMin.z;
@@ -1632,14 +1631,14 @@ static inline tWtVector3 operator+(const tWtVector3& a, const tWtVector3& b)
     return tWtVector3(a.x + b.x, a.y + b.y, a.z + b.z);
 }
 
-static inline void operator-=(tWtVector3& a, const tWtVector3& b)
+static inline void operator-=(t3Vector& a, const tWtVector3& b)
 {
     a.x -= b.x;
     a.y -= b.y;
     a.z -= b.z;
 }
 
-static inline void operator+=(tWtVector3& a, const tWtVector3& b)
+static inline void operator+=(t3Vector& a, const tWtVector3& b)
 {
     a.x += b.x;
     a.y += b.y;
@@ -1658,28 +1657,28 @@ static inline tWtVector3 Cross_2B6F40(const tWtVector3& a, const tWtVector3& b)
  * (kAUDIO_VOLUME_ELLIPSE) builds an orthonormal basis from its axis (m_f3dir) and the z axis and extends the centre by
  * its three half-extents along it.
  *
- * @param volume  the volume record (tAudioVolumeSphere / Ellipse / Cone / Ambient by m_eType)
- * @param lo  receives the minimum corner
- * @param hi  receives the maximum corner
+ * @param pAVol  the volume record (tAudioVolumeSphere / Ellipse / Cone / Ambient by m_eType)
+ * @param t3min  receives the minimum corner
+ * @param t3max  receives the maximum corner
  */
-extern "C" void cWorldSound_CalcAudioVolumeBox(cWorldSound* self, tAudioVolume* volume, tWtVector3* lo, tWtVector3* hi)
+void cWorldSound::CalcAudioVolumeBox(tAudioVolume* pAVol, t3Vector& t3min, t3Vector& t3max)
 {
-    switch (volume->m_eType)
+    switch (pAVol->m_eType)
     {
     case kAUDIO_VOLUME_SPHERE:
     {
-        tAudioVolumeSphere* sphere = (tAudioVolumeSphere*)volume;
-        lo->x = sphere->m_f3pos[0] - sphere->m_fRadius;
-        lo->y = sphere->m_f3pos[1] - sphere->m_fRadius;
-        lo->z = sphere->m_f3pos[2] - sphere->m_fRadius;
-        hi->x = sphere->m_f3pos[0] + sphere->m_fRadius;
-        hi->y = sphere->m_f3pos[1] + sphere->m_fRadius;
-        hi->z = sphere->m_f3pos[2] + sphere->m_fRadius;
+        tAudioVolumeSphere* sphere = (tAudioVolumeSphere*)pAVol;
+        t3min.x = sphere->m_f3pos[0] - sphere->m_fRadius;
+        t3min.y = sphere->m_f3pos[1] - sphere->m_fRadius;
+        t3min.z = sphere->m_f3pos[2] - sphere->m_fRadius;
+        t3max.x = sphere->m_f3pos[0] + sphere->m_fRadius;
+        t3max.y = sphere->m_f3pos[1] + sphere->m_fRadius;
+        t3max.z = sphere->m_f3pos[2] + sphere->m_fRadius;
         break;
     }
     case kAUDIO_VOLUME_ELLIPSE:
     {
-        tAudioVolumeEllipse* ellipse = (tAudioVolumeEllipse*)volume;
+        tAudioVolumeEllipse* ellipse = (tAudioVolumeEllipse*)pAVol;
         tWtVector3 axisDir;
         tWtVector3 sideDir;
         tWtVector3 upDir;
@@ -1689,32 +1688,32 @@ extern "C" void cWorldSound_CalcAudioVolumeBox(cWorldSound* self, tAudioVolume* 
         sideDir = Cross_2B6F40(z, axisDir);
         sideDir = sideDir * (1.0f / wtSqrt_2B6F40(sideDir.x * sideDir.x + sideDir.y * sideDir.y + sideDir.z * sideDir.z));
         upDir = Cross_2B6F40(axisDir, sideDir);
-        *lo = tWtVector3(ellipse->m_f3pos[0], ellipse->m_f3pos[1], ellipse->m_f3pos[2]);
-        *hi = tWtVector3(ellipse->m_f3pos[0], ellipse->m_f3pos[1], ellipse->m_f3pos[2]);
-        *lo -= axisDir * ellipse->m_f3radius[0] + sideDir * ellipse->m_f3radius[1] + upDir * ellipse->m_f3radius[2];
-        *hi += axisDir * ellipse->m_f3radius[0] + sideDir * ellipse->m_f3radius[1] + upDir * ellipse->m_f3radius[2];
+        t3min = tWtVector3(ellipse->m_f3pos[0], ellipse->m_f3pos[1], ellipse->m_f3pos[2]);
+        t3max = tWtVector3(ellipse->m_f3pos[0], ellipse->m_f3pos[1], ellipse->m_f3pos[2]);
+        t3min -= axisDir * ellipse->m_f3radius[0] + sideDir * ellipse->m_f3radius[1] + upDir * ellipse->m_f3radius[2];
+        t3max += axisDir * ellipse->m_f3radius[0] + sideDir * ellipse->m_f3radius[1] + upDir * ellipse->m_f3radius[2];
         break;
     }
     case kAUDIO_VOLUME_CONE:
     {
-        tAudioVolumeCone* cone = (tAudioVolumeCone*)volume;
-        lo->x = cone->m_f3pos[0] - cone->m_fRadius;
-        lo->y = cone->m_f3pos[1] - cone->m_fRadius;
-        lo->z = cone->m_f3pos[2] - cone->m_fRadius;
-        hi->x = cone->m_f3pos[0] + cone->m_fRadius;
-        hi->y = cone->m_f3pos[1] + cone->m_fRadius;
-        hi->z = cone->m_f3pos[2] + cone->m_fRadius;
+        tAudioVolumeCone* cone = (tAudioVolumeCone*)pAVol;
+        t3min.x = cone->m_f3pos[0] - cone->m_fRadius;
+        t3min.y = cone->m_f3pos[1] - cone->m_fRadius;
+        t3min.z = cone->m_f3pos[2] - cone->m_fRadius;
+        t3max.x = cone->m_f3pos[0] + cone->m_fRadius;
+        t3max.y = cone->m_f3pos[1] + cone->m_fRadius;
+        t3max.z = cone->m_f3pos[2] + cone->m_fRadius;
         break;
     }
     case kAUDIO_VOLUME_AMBIENT:
     {
-        tAudioVolumeAmbient* ambient = (tAudioVolumeAmbient*)volume;
-        lo->x = ambient->m_f3pos[0] - ambient->m_fRadius;
-        lo->y = ambient->m_f3pos[1] - ambient->m_fRadius;
-        lo->z = ambient->m_f3pos[2] - ambient->m_fRadius;
-        hi->x = ambient->m_f3pos[0] + ambient->m_fRadius;
-        hi->y = ambient->m_f3pos[1] + ambient->m_fRadius;
-        hi->z = ambient->m_f3pos[2] + ambient->m_fRadius;
+        tAudioVolumeAmbient* ambient = (tAudioVolumeAmbient*)pAVol;
+        t3min.x = ambient->m_f3pos[0] - ambient->m_fRadius;
+        t3min.y = ambient->m_f3pos[1] - ambient->m_fRadius;
+        t3min.z = ambient->m_f3pos[2] - ambient->m_fRadius;
+        t3max.x = ambient->m_f3pos[0] + ambient->m_fRadius;
+        t3max.y = ambient->m_f3pos[1] + ambient->m_fRadius;
+        t3max.z = ambient->m_f3pos[2] + ambient->m_fRadius;
         break;
     }
     }

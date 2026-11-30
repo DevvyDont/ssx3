@@ -22,6 +22,7 @@
 
 struct tInstanceList;       // On Tour: { tInstanceList* Next; } - the first word of a free record
 struct tInstanceManRecord;  // On Tour 0xB0: a tInstanceRecord (0xAC) + m_PadBytes[4]
+struct tInstanceRecord;
 
 void operator_delete(int* p);
 
@@ -38,6 +39,8 @@ struct cInstanceMan {
 
     // Methods bound to their retail symbols by asm labels.
     int freeInstance(void* node) __asm__("cInstanceMan_freeInstance__FPvT0");
+    void copyInstance(tInstanceRecord* dst, tInstanceRecord* src)
+        __asm__("cInstanceMan_copyInstance__FPvP15sInstanceStructT0");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cInstanceMan(int instanceSectionId, int n);

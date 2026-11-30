@@ -28,33 +28,25 @@ struct t4VectorCtor : public t4Vector {
     }
 };
 
-struct sInstanceStruct {
-    char pad_0x00[0x8];
-    int field_0x8;
-    char pad_0xC[0x78 - 0xC];
-    void* field_0x78;
-};
-
 //100%
 INCLUDE_ASM("object/instanceman", cInstanceMan_copyInstance__FPvP15sInstanceStructT0);
 #ifdef SKIP_ASM
 /**
- * Copies one instance record over another, keeping the destination's word at +0x78 and setting its flag
+ * Copies one instance record over another, keeping the destination's own id (m_RID) and setting its flag
  * 0x2000.
  *
- * MEM_copy of 0xA0 bytes, then the saved +0x78 word (probably the record's own id; multi-spline replays save
- * it per copy) is put back and bit 0x2000 of the flags (+0x8) is set. The manager itself is not used.
+ * MEM_copy of 0xA0 bytes, then the saved m_RID is put back and bit 0x2000 of m_iFlags is set. The manager itself
+ * is not used.
  *
  * @param dst  record to overwrite
  * @param src  record to copy from
  */
-void cInstanceMan_copyInstance(void* vself, sInstanceStruct* dst, void* src)
+void cInstanceMan::copyInstance(tInstanceRecord* dst, tInstanceRecord* src)
 {
-    cInstanceMan* self = (cInstanceMan*)vself;
-    void* saved = dst->field_0x78;
+    unsigned int saved = dst->m_RID;
     MEM_copy(dst, src, 160);
-    dst->field_0x78 = saved;
-    dst->field_0x8 |= 0x2000;
+    dst->m_RID = saved;
+    dst->m_iFlags |= 0x2000;
 }
 #endif
 

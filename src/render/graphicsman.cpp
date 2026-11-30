@@ -297,9 +297,8 @@ INCLUDE_ASM("render/graphicsman", cGraphicsMan_update__FPv);
  *
  * cPS2GraphicsMan_update calls it.
  */
-void cGraphicsMan_update(void* vself)
+void cGraphicsMan::update()
 {
-    cGraphicsMan* self = (cGraphicsMan*)vself;
 }
 #endif
 

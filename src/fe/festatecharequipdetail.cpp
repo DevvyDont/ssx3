@@ -761,7 +761,6 @@ extern "C" void cFEStateCharEquip_openBuyPopup(cFEStateCharEquip* self, tBEBoltD
 extern "C" void cFEStateCharEquip_updatePolyBar(cFEStateCharEquip* self);
 extern "C" void cFEStateCharEquip_updatePolyEquipPreviewBar(cFEStateCharEquip* self, int a1);
 extern "C" int cBEBoltInterface_getUsedEquipPoints(void* self, int a1, int a2);
-extern "C" void cUIStateStack_push(void* list, void* item);
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" cFERider* cFERiderManager_getHuman1(void* self, int a1);
@@ -847,7 +846,7 @@ void cFEStateCharEquip::onWidgetEvent(cUIThing* w, unsigned int ev)
             feRider->mCustomized = 1;
             cUIState* prevState = mpEngine->mpCustom->getPrevState(this, 0);
             if (prevState)
-                cUIStateStack_push(&mpEngine->mStateStack, prevState);
+                mpEngine->mStateStack.push(prevState);
         }
         break;
     }
@@ -2636,7 +2635,6 @@ INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_openBuyPopup);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cUIStateBuyPopup_cUIStateBuyPopup(void* self, void* engine, void* owner, signed char idx);
 extern "C" void cBuyPopupInfo_initBuyBolt(cBuyPopupInfo* self, const char* boltName, int cost, int money);
-extern "C" void cUIStateStack_pushPopup(void* list, void* item);
 extern char str_cUIStateBuyPopup[];
 
 /**
@@ -2657,7 +2655,7 @@ void cFEStateCharEquip::openBuyPopup(tBEBoltDef* item)
         price *= 10;
     }
     cBuyPopupInfo_initBuyBolt(&popup->mInfo, name, price, mMoneyAvailable);
-    cUIStateStack_pushPopup(&mpEngine->mStateStack, popup);
+    mpEngine->mStateStack.pushPopup(popup);
 }
 #endif
 

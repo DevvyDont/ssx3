@@ -97,6 +97,7 @@ struct SphereTree {
     float GetRadius() __asm__("SphereTree_GetRadius");
     float GetResolution() __asm__("SphereTree_GetResolution");
     void MoveOffset(t4Vector* offset) __asm__("SphereTree_MoveOffset");
+    void AddOffset(const t4Vector& offset) __asm__("SphereTree_AddOffset");
     void TransformAbs(t4Vector* transMat, float scale) __asm__("SphereTree_TransformAbs");
     int IsSphereCollision(t4Vector* spherePos, float sphereRadius, t4Vector* outPush, t4Vector* outContact)
         __asm__("SphereTree_IsSphereCollision");

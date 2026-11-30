@@ -29,6 +29,7 @@ struct cCircularBuffer {
     int IsFull() __asm__("cCircularBuffer_IsFull__FPv");
     int IncBufferIndex(int index) __asm__("cCircularBuffer_IncBufferIndex");
     bool AddToTail(tNISListEntry* cmd) __asm__("cCircularBuffer_AddToTail");
+    bool RemoveFromHead(tNISListEntry* pData) __asm__("cCircularBuffer_RemoveFromHead");
     int GetNumEntries() __asm__("cCircularBuffer_GetNumEntries");
     void* operatorIndex(int index) __asm__("cCircularBuffer_operatorIndex");
     int IsEmpty() __asm__("cCircularBuffer_IsEmpty");

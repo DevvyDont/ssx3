@@ -1742,7 +1742,7 @@ struct sSphereVec4_C5E0 {
 } __attribute__((aligned(16)));
 
 // PORT: PS2-only VU0 inline asm (a + b).
-static inline sSphereVec4_C5E0 Add_C5E0(const sSphereVec4_C5E0& a, const sSphereVec4_C5E0& b)
+static inline sSphereVec4_C5E0 Add_C5E0(const sSphereVec4_C5E0& a, const t4Vector& b)
 {
     sSphereVec4_C5E0 r;
     __asm__(
@@ -1764,11 +1764,11 @@ static inline sSphereVec4_C5E0 Add_C5E0(const sSphereVec4_C5E0& a, const sSphere
  *
  * @param offset  the offset (On Tour offset)
  */
-extern "C" void SphereTree_AddOffset(SphereTree* self, sSphereVec4_C5E0* offset)
+void SphereTree::AddOffset(const t4Vector& offset)
 {
-    float* n = (float*)self->treeInfo;
-    sSphereVec4_C5E0 newPos = Add_C5E0(sSphereVec4_C5E0(n), *offset);
-    *(sSphereVec4_C5E0*)&self->transCenter = newPos;
+    float* n = (float*)treeInfo;
+    sSphereVec4_C5E0 newPos = Add_C5E0(sSphereVec4_C5E0(n), offset);
+    *(sSphereVec4_C5E0*)&transCenter = newPos;
 }
 #endif
 

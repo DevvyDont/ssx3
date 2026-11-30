@@ -5,6 +5,7 @@
 #include "world/patchrecord.h"
 #include "ui/uistate.h"
 #include "ai/rider.h"
+#include "worldpainter/worldpainterman.h"
 #include "worldpainter/worldpainterquery.h"
 #include "ui/uithing.h"
 #include "vtable.h"
@@ -407,10 +408,6 @@ extern "C" void cRenderStateMan_purge(void)
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_init);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-struct cWorldPainterManArg {
-    void* field_0x0;
-};
-
 struct sLensVec_ED048 {
     float x, y, z, w;
 };
@@ -426,16 +423,15 @@ struct sLensRow_ED048 {
 // The unit declares cRenderStateMan_m_state later as tRenderState[]; bind views to the labels.
 extern sLensRow_ED048 D_lensRows_ED048[] __asm__("cRenderStateMan_m_state");
 extern int cRenderStateMan_m_initialized;
-extern cWorldPainterManArg kWPR_Camera;
-extern cWorldPainterManArg kWPR_Fog;
-extern cWorldPainterManArg kWPR_LightGlow;
-extern cWorldPainterManArg kWPR_ScreenTint;
-extern cWorldPainterManArg kWPR_SkyBox;
-extern cWorldPainterManArg kWPR_Sun;
-extern cWorldPainterManArg kWPR_Surface;
-extern cWorldPainterManArg kWPR_Lighting;
-extern cWorldPainterManArg kWPR_Weather;
-void* cWorldPainterMan_getQuery(void* self, cWorldPainterManArg* x);
+extern const tWorldPainterRegionType kWPR_Camera;
+extern const tWorldPainterRegionType kWPR_Fog;
+extern const tWorldPainterRegionType kWPR_LightGlow;
+extern const tWorldPainterRegionType kWPR_ScreenTint;
+extern const tWorldPainterRegionType kWPR_SkyBox;
+extern const tWorldPainterRegionType kWPR_Sun;
+extern const tWorldPainterRegionType kWPR_Surface;
+extern const tWorldPainterRegionType kWPR_Lighting;
+extern const tWorldPainterRegionType kWPR_Weather;
 
 static inline void lensVecOneED048(sLensVec_ED048* v)
 {
@@ -455,27 +451,27 @@ static inline void lensVecOneED048(sLensVec_ED048* v)
  */
 extern "C" void cRenderStateMan_init(void)
 {
-    void* pm = SSXApp->Game->World->m_pWorldPainterMan;
+    cWorldPainterMan* pm = SSXApp->Game->World->m_pWorldPainterMan;
     int i;
-    cWorldPainterManArg* cameraRegion = &kWPR_Camera;
-    cWorldPainterManArg* fogRegion = &kWPR_Fog;
-    cWorldPainterManArg* lightGlowRegion = &kWPR_LightGlow;
-    cWorldPainterManArg* screenTintRegion = &kWPR_ScreenTint;
-    cWorldPainterManArg* skyBoxRegion = &kWPR_SkyBox;
-    cWorldPainterManArg* sunRegion = &kWPR_Sun;
-    cWorldPainterManArg* surfaceRegion = &kWPR_Surface;
-    cWorldPainterManArg* lightingRegion = &kWPR_Lighting;
-    cWorldPainterManArg* weatherRegion = &kWPR_Weather;
+    const tWorldPainterRegionType* cameraRegion = &kWPR_Camera;
+    const tWorldPainterRegionType* fogRegion = &kWPR_Fog;
+    const tWorldPainterRegionType* lightGlowRegion = &kWPR_LightGlow;
+    const tWorldPainterRegionType* screenTintRegion = &kWPR_ScreenTint;
+    const tWorldPainterRegionType* skyBoxRegion = &kWPR_SkyBox;
+    const tWorldPainterRegionType* sunRegion = &kWPR_Sun;
+    const tWorldPainterRegionType* surfaceRegion = &kWPR_Surface;
+    const tWorldPainterRegionType* lightingRegion = &kWPR_Lighting;
+    const tWorldPainterRegionType* weatherRegion = &kWPR_Weather;
     for (i = 0; i < 8; i++) {
-        ((sLensRow_ED048*)&D_lensRows_ED048)[i].q[0] = cWorldPainterMan_getQuery(pm, cameraRegion);
-        ((sLensRow_ED048*)&D_lensRows_ED048)[i].q[1] = cWorldPainterMan_getQuery(pm, fogRegion);
-        ((sLensRow_ED048*)&D_lensRows_ED048)[i].q[2] = cWorldPainterMan_getQuery(pm, lightGlowRegion);
-        ((sLensRow_ED048*)&D_lensRows_ED048)[i].q[3] = cWorldPainterMan_getQuery(pm, screenTintRegion);
-        ((sLensRow_ED048*)&D_lensRows_ED048)[i].q[4] = cWorldPainterMan_getQuery(pm, skyBoxRegion);
-        ((sLensRow_ED048*)&D_lensRows_ED048)[i].q[5] = cWorldPainterMan_getQuery(pm, sunRegion);
-        ((sLensRow_ED048*)&D_lensRows_ED048)[i].q[6] = cWorldPainterMan_getQuery(pm, surfaceRegion);
-        ((sLensRow_ED048*)&D_lensRows_ED048)[i].q[7] = cWorldPainterMan_getQuery(pm, lightingRegion);
-        ((sLensRow_ED048*)&D_lensRows_ED048)[i].q[8] = cWorldPainterMan_getQuery(pm, weatherRegion);
+        ((sLensRow_ED048*)&D_lensRows_ED048)[i].q[0] = pm->getQuery(*cameraRegion);
+        ((sLensRow_ED048*)&D_lensRows_ED048)[i].q[1] = pm->getQuery(*fogRegion);
+        ((sLensRow_ED048*)&D_lensRows_ED048)[i].q[2] = pm->getQuery(*lightGlowRegion);
+        ((sLensRow_ED048*)&D_lensRows_ED048)[i].q[3] = pm->getQuery(*screenTintRegion);
+        ((sLensRow_ED048*)&D_lensRows_ED048)[i].q[4] = pm->getQuery(*skyBoxRegion);
+        ((sLensRow_ED048*)&D_lensRows_ED048)[i].q[5] = pm->getQuery(*sunRegion);
+        ((sLensRow_ED048*)&D_lensRows_ED048)[i].q[6] = pm->getQuery(*surfaceRegion);
+        ((sLensRow_ED048*)&D_lensRows_ED048)[i].q[7] = pm->getQuery(*lightingRegion);
+        ((sLensRow_ED048*)&D_lensRows_ED048)[i].q[8] = pm->getQuery(*weatherRegion);
         ((sLensRow_ED048*)&D_lensRows_ED048)[i].f24 = 0;
         lensVecOneED048(&D_lensRows_ED048[i].v28);
         lensVecOneED048(&D_lensRows_ED048[i].v38);

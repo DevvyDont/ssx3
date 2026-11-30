@@ -1143,7 +1143,6 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 extern "C" void* cFEPopupConfirm_cFEPopupConfirm_8530(void* self, void* engine, void* owner, unsigned short* text,
     int yesOnly, int noButtons, int layerOffset, int passUpdate, int snowFlake)
     __asm__("cFEPopupConfirm_cFEPopupConfirm");
-extern "C" void cUIStateStack_pushPopup(void* list, void* item);
 
 
 /**
@@ -1180,7 +1179,7 @@ void cFEMemCard::getPopup(unsigned short*displayText, int yesOnly, int noButtons
         cFEPopupConfirm* n = (cFEPopupConfirm*)cFEPopupConfirm_cFEPopupConfirm_8530(mem, engine, cFEMemCard_mInstance,
             displayText, yesOnly, noButtons, layerOffset, passUpdate, snowFlake);
         mStatusPopup = n;
-        cUIStateStack_pushPopup(&mpEngine->mStateStack, n);
+        mpEngine->mStateStack.pushPopup(n);
     }
     if (cFEMemCard_mInstance->mPopupType == cFEMemCard::kPOP_OVERWRITE) {
         mStatusPopup->setDefaultButton(1);

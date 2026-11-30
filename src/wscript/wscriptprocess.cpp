@@ -21,9 +21,6 @@ INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_cWScriptProcess);
 extern "C" void MEM_fill(void* dst, int value, int size);
 // PORT: cWScriptMan_getScriptCode takes (self, id) (wscriptman); the unit declares one int param.
 extern "C" int cWScriptMan_getScriptCode_2(void* self, int id) __asm__("cWScriptMan_getScriptCode");
-struct cWScriptTask_initTask_sObj;
-struct cWScriptTask_initTask_sDef;
-extern "C" void cWScriptTask_initTask(cWScriptTask* self, cWScriptProcess* owner, cWScriptTask_initTask_sDef* def);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -37,7 +34,7 @@ extern char str_WScriptTasks[];
  * Stores the manager (+0x10), section (+0x24) and the definition's id (+0x20), resolves the
  * definition's 3 script IDs into +0x28 (start script at +0x28, completion script at +0x30) and 10 more into
  * +0x34 with cWScriptMan_getScriptCode(), then allocates its "WScriptTasks" (0x44 bytes each) at +0x14 and
- * initialises each from its 0x38-byte task record with cWScriptTask_initTask().
+ * initialises each from its task record (tWScriptTaskData) with cWScriptTask::initTask().
  *
  * The state (+0x0), the Next process link (+0x18, On Tour Next) and the local table (+0x1C) start at 0; the task
  * count (+0x4) and the current task index (+0x8; equal to the count while no task runs) get the task count.
@@ -61,9 +58,9 @@ cWScriptProcess::cWScriptProcess(cWScriptMan* man, int sectionId, const tWScript
     NumTasks = n;
     cWScriptTask** tasks = &Tasks;
     *tasks = new (str_WScriptTasks, 0x20000000, 0) cWScriptTask[n];
-    const char* ed = ((const char*)def->unk_008);
-    for (int k = 0; k < NumTasks; k++, ed += 0x38)
-        cWScriptTask_initTask(&Tasks[k], this, (cWScriptTask_initTask_sDef*)ed);
+    tWScriptTaskData* taskData = def->unk_008;
+    for (int k = 0; k < NumTasks; k++, taskData++)
+        Tasks[k].initTask(this, taskData);
     State = 0;
     RunningTask = NumTasks;
     Next = 0;
@@ -740,41 +737,27 @@ INCLUDE_ASM("wscript/wscriptprocess", cWScriptTask_initTask);
 // PORT: cWScriptProcess_getScriptCode is declared (void*) but takes (self, id) and forwards id; bound by asm label
 void* cWScriptProcess_getScriptCode_2(void* self, int id) __asm__("cWScriptProcess_getScriptCode__FPv");
 
-struct cWScriptTask_initTask_sDef {
-    int f0;
-    int a[3];
-    int b[10];
-};
-
-struct cWScriptTask_initTask_sObj {
-    int f0;
-    int f4;
-    void* a[3];
-    void* b[10];
-    void* owner;
-};
-
 /**
  * Initialises a world-script task from its task data, resolving the data's script ids to script code.
  *
- * Stores @p owner, copies the task id from the data's first word to +0x4 (cWScriptProcess_gotoTask finds tasks by it),
- * and turns the data's 3 + 10 script resource ids into code pointers with cWScriptMan_getScriptCode() through the
- * owner's manager (cWScriptProcess_getScriptCode).
+ * Stores @p process, copies the task id (TaskId; cWScriptProcess_gotoTask finds tasks by it), and turns the data's
+ * 3 + 10 script resource ids into code pointers with cWScriptMan_getScriptCode() through the process's manager
+ * (cWScriptProcess_getScriptCode).
  *
- * @param owner  the cWScriptProcess the task belongs to
- * @param def    the task's data record (On Tour: tWScriptTaskData)
+ * @param process  the cWScriptProcess the task belongs to
+ * @param data     the task's data record
  */
-extern "C" void cWScriptTask_initTask(cWScriptTask* self, cWScriptProcess* owner, cWScriptTask_initTask_sDef* def)
+void cWScriptTask::initTask(cWScriptProcess* process, tWScriptTaskData* data)
 {
     int i;
     int j;
-    self->Process = (cWScriptProcess*)owner;
-    self->TaskId = (unsigned int)def->f0;
+    Process = process;
+    TaskId = data->TaskId;
     for (i = 0; i < 3; i++) {
-        self->TaskScriptCode[i] = (char*)cWScriptProcess_getScriptCode_2(self->Process, def->a[i]);
+        TaskScriptCode[i] = (char*)cWScriptProcess_getScriptCode_2(Process, data->TaskScriptId[i]);
     }
     for (j = 0; j < 10; j++) {
-        self->EventScriptCode[j] = (char*)cWScriptProcess_getScriptCode_2(self->Process, def->b[j]);
+        EventScriptCode[j] = (char*)cWScriptProcess_getScriptCode_2(Process, data->EventScriptId[j]);
     }
 }
 #endif

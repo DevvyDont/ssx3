@@ -16,7 +16,7 @@ struct cWorld;
 struct tCollideRecord;          // world/worldrecords.h
 struct tWScriptGlobalData;      // [O] 4 bytes (not laid out)
 struct tWScriptProcessData;     // [O] 0x40 (laid out below; resolve's view sRec40_CCD8)
-struct tWScriptTaskData;        // [O] 0x38 (not laid out)
+struct tWScriptTaskData;        // [O] 0x38 (laid out below)
 
 // One instance's event scripts in a section's script file (On Tour tWScriptInstanceData, 0x18).
 // A world-script process's data in the resolved script file (On Tour struct tWScriptProcessData, 0x40; same offsets;
@@ -39,6 +39,20 @@ CHECK_OFFSET(tWScriptProcessData, unk_008, 0x08);
 CHECK_OFFSET(tWScriptProcessData, ProcessScriptId, 0x0C);
 CHECK_OFFSET(tWScriptProcessData, EventScriptId, 0x18);
 CHECK_SIZE(tWScriptProcessData, 0x40);
+
+// A world-script task's data in the resolved script file (On Tour struct tWScriptTaskData, 0x38; same offsets).
+// [U] tWScriptProcessData::unk_008 points at NumTasks of them; cWScriptTask::initTask copies TaskId and turns each
+// script id into its script code (cWScriptProcess_getScriptCode).
+struct tWScriptTaskData {
+    unsigned int TaskId;            // 0x00 [O]; [U] -> cWScriptTask::TaskId
+    unsigned int TaskScriptId[3];   // 0x04 [O] tResourceID[3]; [U] -> TaskScriptCode[i]
+    unsigned int EventScriptId[10]; // 0x10 [O] tResourceID[10]; [U] -> EventScriptCode[j]
+};
+
+CHECK_OFFSET(tWScriptTaskData, TaskId, 0x00);
+CHECK_OFFSET(tWScriptTaskData, TaskScriptId, 0x04);
+CHECK_OFFSET(tWScriptTaskData, EventScriptId, 0x10);
+CHECK_SIZE(tWScriptTaskData, 0x38);
 
 // A world-script mission's data (On Tour tWScriptMissionData, 0x54: a tWScriptProcessData plus the mission's script
 // ids and scope). [O] the name, base and size; [U] cWorld_getMissionScripts returns a section's records and

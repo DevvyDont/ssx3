@@ -5,12 +5,8 @@
 #include "worldpainter/worldpainterquery.h"
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* cWorldPainterQuery_cWorldPainterQuery(void* self, void* arg);
+extern "C" tWorldPainterQuery* cWorldPainterQuery_cWorldPainterQuery(void* self, tWorldPainterRegionType type);
 extern const char str_WorldPainterQuery[];
-
-struct cWorldPainterManArg {
-    void* field_0x0;
-};
 
 //100%
 INCLUDE_ASM("worldpainter/worldpaintermanquery", cWorldPainterMan_getQuery__FPvP19cWorldPainterManArg);
@@ -18,18 +14,16 @@ INCLUDE_ASM("worldpainter/worldpaintermanquery", cWorldPainterMan_getQuery__FPvP
 /**
  * Creates a new world painter query for one painted resource.
  *
- * Allocates 0x18 bytes tagged "WorldPainterQuery" and constructs a cWorldPainterQuery from the first word
- * of @p x. The manager itself is not used.
+ * Allocates 0x18 bytes tagged "WorldPainterQuery" and constructs a cWorldPainterQuery for @p type (passed by
+ * value: its one word). The manager itself is not used.
  *
- * @param x  the painted resource record (such as kWPR_Lighting; the lens effects pass nine of them)
+ * @param type  the painted region type (such as kWPR_Lighting; the lens effects pass nine of them)
  * @return the new query
  */
-void* cWorldPainterMan_getQuery(void* vself, cWorldPainterManArg* x)
+tWorldPainterQuery* cWorldPainterMan::getQuery(const tWorldPainterRegionType& type)
 {
-    cWorldPainterMan* self = (cWorldPainterMan*)vself;
     void* mem = cMemMan_alloc(0x18, str_WorldPainterQuery, 0, 0);
-    void* queryArg = x->field_0x0;
-    return cWorldPainterQuery_cWorldPainterQuery(mem, queryArg);
+    return cWorldPainterQuery_cWorldPainterQuery(mem, type);
 }
 #endif
 

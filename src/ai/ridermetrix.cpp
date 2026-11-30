@@ -8,6 +8,7 @@
 #include "ai/rider.h"
 #include "ai/hudfx.h"
 #include "ai/ridermetrix.h"
+#include "wscript/wscriptman.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
 #include "replay/bxreplayframe.h"
@@ -1161,14 +1162,13 @@ INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_addTrick);
 #ifdef SKIP_ASM
 extern "C" void gGenTrickName(char* buf, tTrickNameDef* id, int size);
 extern "C" void cRiderMetrix_addHUDfx(void* self, int a, const char* b, float c, int d);
-extern "C" void cWScriptMan_eventTrick(void* self, void* d);
-extern void* cWScriptMan_TheWScriptMan;
+extern cWScriptMan* cWScriptMan_TheWScriptMan;
 
 /**
  * Announces a landed trick: shows its generated name on the HUD and tells the world scripts.
  *
- * gGenTrickName into a 256-byte buffer, cRiderMetrix_addHUDfx(0, name, 3.0f, @p repeat), then cWScriptMan_eventTrick (On Tour
- * cWScriptMan::eventTrick) on cWScriptMan_TheWScriptMan.
+ * gGenTrickName into a 256-byte buffer, cRiderMetrix_addHUDfx(0, name, 3.0f, @p repeat), then
+ * cWScriptMan::eventTrick on cWScriptMan_TheWScriptMan.
  *
  * @param id  the trick (On Tour tTrickNameDef *td)
  * @param repeat  On Tour isRepeat: the trick repeats a recent one
@@ -1178,7 +1178,7 @@ void cRiderMetrix::addTrick(tTrickNameDef* id, int repeat)
     char buf[0x100];
     gGenTrickName(buf, id, 0xFF);
     cRiderMetrix_addHUDfx(this, 0, buf, 3.0f, repeat);
-    cWScriptMan_eventTrick(cWScriptMan_TheWScriptMan, id);
+    cWScriptMan_TheWScriptMan->eventTrick(id);
 }
 #endif
 

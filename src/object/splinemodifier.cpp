@@ -4,6 +4,7 @@
 #include "object/movenode.h"
 #include "world/worldrecords.h"
 #include "object/instancenode.h"
+#include "object/instanceman.h"
 #include "world/instancerecord.h"
 #include "intersect/bxnash.h"
 #include "ui/uithing.h"
@@ -690,7 +691,7 @@ INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_cMultiSplineModifier1)
 extern "C" void cMultiSplineModifier_allocNodes(cMultiSplineModifier* self);
 extern "C" void cMultiSplineModifier_setupNodes(cMultiSplineModifier* self);
 extern "C" void cMultiSplineModifier_setupOverlapSystem(cMultiSplineModifier* self);
-void* cObjectInterface_getInstanceMan();
+cInstanceMan* cObjectInterface_getInstanceMan();
 extern "C" void* cInstanceMan_allocInstance(void* man, unsigned int id);
 
 /**
@@ -729,7 +730,7 @@ cMultiSplineModifier::cMultiSplineModifier(cBxReplayFrame* stream)
 INCLUDE_ASM("object/splinemodifier", _$_20cMultiSplineModifier);
 #ifdef SKIP_ASM
 void cMemMan_free(void*);
-void* cObjectInterface_getInstanceMan();
+cInstanceMan* cObjectInterface_getInstanceMan();
 void cInstanceMan_freeInstance(void* man, void* inst);
 
 /**
@@ -801,7 +802,7 @@ void cMultiSplineModifier::allocNodes()
 //100%
 INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_allocInstances);
 #ifdef SKIP_ASM
-void* cObjectInterface_getInstanceMan();
+cInstanceMan* cObjectInterface_getInstanceMan();
 extern "C" void* cInstanceMan_allocInstance1(void* man);
 
 /**
@@ -822,9 +823,7 @@ void cMultiSplineModifier::allocInstances()
 //100%
 INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_setupNodes);
 #ifdef SKIP_ASM
-struct sInstanceStruct;
-void* cObjectInterface_getInstanceMan();
-void cInstanceMan_copyInstance(void* man, sInstanceStruct* inst, void* tmpl);
+cInstanceMan* cObjectInterface_getInstanceMan();
 extern "C" void MEM_copy(void* dst, void* src, int n);
 
 
@@ -844,8 +843,7 @@ void cMultiSplineModifier::setupNodes()
     MEM_copy(self->NodeInst[0], ((void*)self->Instance), 160);
     self->NodeInst[0]->m_RID = keep;
     for (i = 1; i < self->NumModels; i++) {
-        cInstanceMan_copyInstance(cObjectInterface_getInstanceMan(), (sInstanceStruct*)self->NodeInst[i],
-                                  ((void*)self->Instance));
+        cObjectInterface_getInstanceMan()->copyInstance(self->NodeInst[i], self->Instance);
         self->NodeInst[i]->m_iFlags = (((unsigned int)self->NodeInst[i]->m_iFlags) & ~0x40) | 0x20;
         self->NodeInst[i]->m_iFlags &= ~0x100u;
     }

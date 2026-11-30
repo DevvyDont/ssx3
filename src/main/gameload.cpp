@@ -836,7 +836,6 @@ extern "C" void cReplay_reset(void* self);
 extern "C" void cSSXScriptEngine_Restart(void* self);
 extern "C" void cCamera_onRestart(void);
 extern "C" void cCrowdMan2d_restart(void* self);
-extern "C" void cCrowdMan3d_clearAllBlocks(void* self);
 extern "C" void* cUIStateStack_findState(void* list, int hash);
 extern "C" void cSSXAudio_PartialRestart(void* self);
 extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
@@ -868,7 +867,7 @@ void cGame::partialRestart()
     cSSXScriptEngine_Restart(ScriptEngine);
     cCamera_onRestart();
     cCrowdMan2d_restart(CrowdMan2d);
-    cCrowdMan3d_clearAllBlocks(CrowdMan3d);
+    CrowdMan3d->clearAllBlocks();
     MultiParticleMan->reset();
     void* list = (char*)&UI->mStateStack;
     cUIState* hudState = (cUIState*)((char*)cUIStateStack_findState(list, GetHashValue32(str_hud_c)));

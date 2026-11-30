@@ -220,6 +220,7 @@ struct cBankMonitorInstance {
     enum { kFadeStop = -1 };
     void* Dist2Vol(int vol) __asm__("cBankMonitorInstance_Dist2Vol__FPvi");
     void Update3D(cBankMonitor* bm, float time) __asm__("cBankMonitorInstance_Update3D");
+    void SetLastDistance(cBankMonitor* Monitor) __asm__("cBankMonitorInstance_SetLastDistance");
     void Pause() __asm__("cBankMonitorInstance_Pause");
     void Resume() __asm__("cBankMonitorInstance_Resume");
 
@@ -393,6 +394,8 @@ struct cMonitor : cSndPlayOpts {
     int MONITOR_Counter() __asm__("cMonitor_MONITOR_Counter");
     float MONITOR_Delta() __asm__("cMonitor_MONITOR_Delta");
     int MONITOR_GetFreeInstance(int n) __asm__("cMonitor_MONITOR_GetFreeInstance");
+    int MONITOR_Create(int Freq, tSndCallback CallbackFn, void* Ptr, int Data1, int Data2, int Data3, int Data4)
+        __asm__("cMonitor_MONITOR_Create");
     void MONITOR_Destroy(int idx) __asm__("cMonitor_MONITOR_Destroy");
     void MONITOR_DestroyAll() __asm__("cMonitor_MONITOR_DestroyAll");
     void MONITOR_DestroyAll1(tSndCallback callback) __asm__("cMonitor_MONITOR_DestroyAll1");

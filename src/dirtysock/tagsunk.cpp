@@ -8883,10 +8883,9 @@ INCLUDE_ASM("dirtysock/tagsunk", func_00265E20__FPv);
  *
  * cFEStateNetAccountMem_setStep uses it in its delete-account step ("kT_MEMDeletingPS2") and in step 26.
  */
-void func_00265E20(void* vself)
+void cSharedLoginMan::func_00265E20()
 {
-    cSharedLoginMan* self = (cSharedLoginMan*)vself;
-    *(int*)self = 14;
+    mState = 14;
 }
 #endif
 

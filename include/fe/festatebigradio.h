@@ -122,6 +122,7 @@ struct cFEStateRequestLine : public cFEState {
     void showBuyPopup(int idx) __asm__("cFEStateRequestLine_showBuyPopup");
     void* getSongTitle(int i) __asm__("cFEStateRequestLine_getSongTitle");
     void* getSongArtist(int i) __asm__("cFEStateRequestLine_getSongArtist");
+    int getSongCost(int songIndex) __asm__("cFEStateRequestLine_getSongCost__FPv");
     virtual ~cFEStateRequestLine();   // g++'s own symbol _$_19cFEStateRequestLine (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateRequestLine_onCreateScreen");
     virtual void onDestroyScreen() __asm__("cFEStateRequestLine_onDestroyScreen");

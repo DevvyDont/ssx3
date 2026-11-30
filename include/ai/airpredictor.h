@@ -68,6 +68,10 @@ struct cAirPredictor {
 
     // Methods bound to their retail symbols by asm labels.
     void reset() __asm__("cAirPredictor_reset");
+    void startLaunchIntoAir(const t4Vector& launchPos, const t4Vector& launchVel, float terminalVel)
+        __asm__("cAirPredictor_startLaunchIntoAir");
+    void initLaunch(const t4Vector& launchPos, const t4Vector& launchVel)
+        __asm__("cAirPredictor_initLaunch__FPcP5sQuadT1");
     void land() __asm__("cAirPredictor_land__FPv");
     void readFromReplayFrame(cBxReplayFrame* obj) __asm__("cAirPredictor_readFromReplayFrame");
     void simStep() __asm__("cAirPredictor_simStep");

@@ -579,8 +579,6 @@ bool tNISList::AddByScriptIndex(int scriptIndex, int controlBits, int aiCharInde
 INCLUDE_ASM("scripter/datamanager", tNISList_TransferFromNISList);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" bool cCircularBuffer_AddToTail(void* list, void* cmd);
-extern "C" bool cCircularBuffer_RemoveFromHead(void* self, void* out);
 extern "C" void tNISList_Reset(tNISList* self, int a1);
 extern "C" int tNISList_SetupNextScript(tNISList* self, int index, int a2);
 // The unit declares cCircularBuffer_GetNumEntries as returning void*, but it returns the list's count.
@@ -599,14 +597,14 @@ int cCircularBuffer_GetNumEntries_count(void* list) __asm__("cCircularBuffer_Get
  */
 bool tNISList::TransferFromNISList(tNISList* other)
 {
-    int cmd[8];
+    tNISListEntry cmd;
     int n = cCircularBuffer_GetNumEntries_count((char*)&mList);
     if (other->mState == keNISListState_Playing) {
         return false;
     }
     if (cCircularBuffer_GetNumEntries_count(&other->mList) != 0) {
-        while (cCircularBuffer_RemoveFromHead(&other->mList, cmd) != 0) {
-            cCircularBuffer_AddToTail((char*)&mList, cmd);
+        while (other->mList.RemoveFromHead(&cmd) != 0) {
+            mList.AddToTail(&cmd);
         }
         other->Reset(1);
         if (mState != keNISListState_Idle && mNextPendingScriptIndex < 0) {
@@ -1679,9 +1677,8 @@ INCLUDE_ASM("scripter/datamanager", tNISList_SetupNextScript);
 extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
 extern "C" int cSSXScriptEngine_RequestScriptByCategory(void* self, int category, int a, int b, int c);
 extern "C" int cSSXScriptEngine_RequestScriptByIndex(void* self, int key, int a, int b, int c);
-extern "C" bool cVidEngine_ReadyVideo(void** self, int file);
+extern "C" bool cVidEngine_ReadyVideo(void** self, const char* file);
 extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
-extern "C" int* tNISList_GetVideoDBRecord_p(void* self, void* ent) __asm__("tNISList_GetVideoDBRecord");
 int cCircularBuffer_GetNumEntries_count(void* list) __asm__("cCircularBuffer_GetNumEntries");
 
 
@@ -1717,8 +1714,8 @@ int tNISList::SetupNextScript(int index, int skipFlagged)
                 return i;
         } else {
             if (mpNISEngine->mpPlayer == 0) {
-                int* videoEntry = tNISList_GetVideoDBRecord_p(((char*)this), currEntry);
-                if (cVidEngine_ReadyVideo((void**)&mpNISEngine->mpPlayer, *videoEntry) != 0)
+                const tVideoDB* videoEntry = GetVideoDBRecord(currEntry);
+                if (cVidEngine_ReadyVideo((void**)&mpNISEngine->mpPlayer, videoEntry->pFileName) != 0)
                     currEntry->scriptHandle = 0;
             }
             return i;
@@ -1731,15 +1728,12 @@ int tNISList::SetupNextScript(int index, int skipFlagged)
 //100%
 INCLUDE_ASM("scripter/datamanager", tNISList_RemoveFromHead);
 #ifdef SKIP_ASM
-struct sDmEnt7DE8;
 extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
-extern "C" sDmEnt7DE8* tNISList_GetVideoDBRecord(tNISList* self, int* key);
 extern "C" int cBXScriptEngine_ReleaseRequest(void* self, int id);
 extern "C" void cVidEngine_ResetVideoEngine(void* p);
 extern "C" int cVidEngine_IsVideoOnLastFrame(void* self);
 extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
 extern "C" int cCircularBuffer_IsEmpty(void* self);
-extern "C" bool cCircularBuffer_RemoveFromHead(void* self, void* out);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 
 
@@ -1768,12 +1762,12 @@ void tNISList::RemoveFromHead(int n)
                 cBXScriptEngine_ReleaseRequest(*(void**)this, cmd.scriptHandle);
             } else {
                 if (mpNISEngine->mIsPlaying != 0) {
-                    int* ent = (int*)tNISList_GetVideoDBRecord(this, (int*)&cmd);
+                    const tVideoDB* ent = GetVideoDBRecord(&cmd);
                     int snd;
                     if (cVidEngine_IsVideoOnLastFrame(&mpNISEngine->mpPlayer) != 0) {
-                        snd = ent[6];
+                        snd = ent->musicEventEnd;
                     } else {
-                        snd = ent[5];
+                        snd = ent->musicEventSkip;
                     }
                     if (snd >= 0) {
                         cSSXAudio* soundMan = cAudioInterface_bxAudio();
@@ -1784,7 +1778,7 @@ void tNISList::RemoveFromHead(int n)
                 cVidEngine_ResetVideoEngine(&mpNISEngine->mpPlayer);
             }
         }
-        cCircularBuffer_RemoveFromHead(&mList, 0);
+        mList.RemoveFromHead(0);
         n--;
     }
 }
@@ -1948,8 +1942,6 @@ INCLUDE_ASM("scripter/datamanager", tNISList_DoTransitionToNext);
 cTransitionMan* cGame_getTransitionMan(void* self, int a1);
 char* GetSSXScriptHeader(void* obj);
 extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
-struct sDmEnt7DE8;
-extern "C" sDmEnt7DE8* tNISList_GetVideoDBRecord(tNISList* self, int* key);
 extern "C" cScriptPlayerMain* cBXScriptEngine_GetRequestPlayerByReqHandle(void* self, int a1);
 extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
 extern "C" void cTransitionMan_EndTransition(void* p);
@@ -2019,7 +2011,7 @@ int tNISList::DoTransitionToNext()
             }
         }
     } else {
-        tVideoDB* videoInfo = (tVideoDB*)tNISList_GetVideoDBRecord((tNISList*)this, (int*)item);
+        const tVideoDB* videoInfo = GetVideoDBRecord(item);
         cTransitionMan* snd = (cTransitionMan*)cGame_getTransitionMan(SSXApp->Game, 0);
         if (snd->mbPlayingTransition != 0) {
             cTransitionMan_EndTransition(snd);
@@ -2173,13 +2165,9 @@ struct sDmCfg7DE8 {
     int v[(0x288 - 4) / 4];
 };
 
-struct sDmEnt7DE8 {
-    int v[7];
-};
-
 extern sDmCfg7DE8 cBEOptionInterface_mOption;
-extern sDmEnt7DE8 D_004823DC[];
-extern sDmEnt7DE8 D_0048247C[];
+extern tVideoDB D_004823DC[];
+extern tVideoDB D_0048247C[];
 
 /**
  * Returns the video record (0x1C bytes: file name, transition out, colour, out time, music events) for a NIS list video
@@ -2191,17 +2179,17 @@ extern sDmEnt7DE8 D_0048247C[];
  * D_004823DC and D_0048247C are those tables less 29 records, so the entry's category (+0x0, 29-31) indexes them
  * directly.
  *
- * @param key  the list entry (its first word is the video category)
+ * @param pEntry  the list entry (its category is the video category)
  * @return the video record
  */
-extern "C" sDmEnt7DE8* tNISList_GetVideoDBRecord(tNISList* self, int* key)
+const tVideoDB* tNISList::GetVideoDBRecord(tNISListEntry* pEntry)
 {
     cBE_getInterface_Fv(cBE_getBE(), 4);
     sDmCfg7DE8 cfg = cBEOptionInterface_mOption;
     if ((cfg.flags & kOptionWidescreenMask) != kWidescreen_Anamorphic << kOptionWidescreenShift) {
-        return &D_0048247C[*key];
+        return &D_0048247C[pEntry->category];
     }
-    return &D_004823DC[*key];
+    return &D_004823DC[pEntry->category];
 }
 #endif
 

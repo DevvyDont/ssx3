@@ -192,9 +192,8 @@ INCLUDE_ASM("render/ps2graphicsman", func_003673D0__FPv);
 /**
  * Does nothing: an empty texture manager hook that the frame-end code calls on mTexMan.
  */
-void func_003673D0(void* vself)
+void cTextureMan::func_003673D0()
 {
-    cTextureMan* self = (cTextureMan*)vself;
 }
 #endif
 

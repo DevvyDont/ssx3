@@ -51,6 +51,7 @@ struct cSharedLoginMan {
     void startSaveAccount() __asm__("cSharedLoginMan_startSaveAccount");
     void startCreateAccount() __asm__("cSharedLoginMan_startCreateAccount");
     void startFormat() __asm__("cSharedLoginMan_startFormat");
+    void func_00265E20() __asm__("func_00265E20__FPv");
     void func_00265EC8() __asm__("func_00265EC8");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).

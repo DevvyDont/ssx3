@@ -1845,32 +1845,20 @@ void cBankMonitorInstance::SetMIDI(int midiData, int bank)
 //100%
 INCLUDE_ASM("sound/streamsys", cBankMonitorInstance_SetLastDistance);
 #ifdef SKIP_ASM
-class cBankMonitorInstance_SetLastDistance_cObj {
-public:
-    char pad[0x8D8];
-    // vptr at 0x8D8; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual float v06(void* a, void* out);
-};
-
 /**
- * Records a monitor instance's current distance: the square root of the monitor's vtable slot 6 (Calc3DPos) for it,
+ * Records a monitor instance's current distance: the square root of the monitor's Calc3DPos (vtable slot 6) for it,
  * stored at +0x5C.
  *
- * @param obj  the bank monitor
+ * @param Monitor  the bank monitor
  */
-extern "C" void cBankMonitorInstance_SetLastDistance(cBankMonitorInstance* self, cBankMonitorInstance_SetLastDistance_cObj* obj)
+void cBankMonitorInstance::SetLastDistance(cBankMonitor* Monitor)
 {
-    char buf[0x20];
+    SNDPLAYOPTS opts;
     float distance;
-    float distSq = obj->v06(self, buf);
+    float distSq = Monitor->Calc3DPos(this, &opts);
     // PORT: sqrt.s (sqrtf without errno check)
     __asm__("sqrt.s %0, %1" : "=f"(distance) : "f"(distSq));
-    self->mLastDist = distance;
+    mLastDist = distance;
 }
 #endif
 

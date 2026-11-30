@@ -145,10 +145,11 @@ extern char D_004A7887[];
  * +0xBDF and the BAGT data at +0xBE6.
  *
  * @param player    the player whose data is packed (cGameComm_syncGame uses 0 on the host, 1 on the client)
- * @param out  the sync buffer (cGameComm mBEBuffer)
+ * @param data    the sync buffer (cGameComm mBEBuffer)
  */
-extern "C" void cBENetworkInterface_getSyncData(cBENetworkInterface* self, int player, sNetState_E2C8* out)
+void cBENetworkInterface::getSyncData(int player, void* data) const
 {
+    sNetState_E2C8* out = (sNetState_E2C8*)data;
     out->a = cBENewRaceInterface_bIsBamLocation;
     out->b = cBENewRaceInterface_mNextLocation;
     out->hdr = cBELibrary_raceDB;
@@ -202,10 +203,11 @@ public:
  * (1) and BAGT (6), each reload being the interface's virtual discard (slot 2).
  *
  * @param player  the player slot the data belongs to (0 host, 1 client)
- * @param in      the sync buffer, as filled by cBENetworkInterface_getSyncData()
+ * @param data    the sync buffer, as filled by getSyncData()
  */
-extern "C" void cBENetworkInterface_setSyncData(cBENetworkInterface* self, int player, sNetState_E2C8* in)
+void cBENetworkInterface::setSyncData(int player, void* data)
 {
+    sNetState_E2C8* in = (sNetState_E2C8*)data;
     cBENewRaceInterface_bIsBamLocation = in->a;
     cBENewRaceInterface_mNextLocation = in->b;
     cBELibrary_raceDB = in->hdr;

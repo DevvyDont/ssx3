@@ -808,8 +808,6 @@ void cCounterNode::writeToReplayFrame(cBxReplayFrame* stream)
 INCLUDE_ASM("object/debouncenode", __11cCrowdMan3d);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-struct sDebounceState;
-extern "C" void tCrowdBlock3d_reset(sDebounceState* self);
 extern void* TheCrowdMan3d_p __asm__("TheCrowdMan3d");
 
 /**
@@ -832,12 +830,12 @@ cCrowdMan3d::cCrowdMan3d()
             memberSlot->mInstanceId = tCrowdBlock3d::kFree;
             memberSlot++;
         }
-        tCrowdBlock3d_reset((sDebounceState*)crowdBlock);
+        crowdBlock->reset();
         crowdBlock = next;
     }
     TheCrowdMan3d_p = this;
     for (i = 0; i < 5; i++) {
-        tCrowdBlock3d_reset((sDebounceState*)&mBlocks[i]);
+        mBlocks[i].reset();
     }
 }
 #endif
@@ -876,13 +874,6 @@ cCrowdMan3d::~cCrowdMan3d()
 //100%
 INCLUDE_ASM("object/debouncenode", cCrowdMan3d_clearAllBlocks);
 #ifdef SKIP_ASM
-struct sDebounceState;
-extern "C" void tCrowdBlock3d_reset(sDebounceState* self);
-void* tCrowdBlock3d_destroy(void* self);
-
-struct sDebounceBlock {
-    char data[0x1F4];
-};
 
 /**
  * Empties every crowd block of the 3D crowd manager.
@@ -890,12 +881,12 @@ struct sDebounceBlock {
  * For each of the five blocks: frees its animation data (tCrowdBlock3d_destroy) and resets its state (tCrowdBlock3d_reset). Used
  * before a replay frame is read (cCrowdMan3d_readFromReplayFrame).
  */
-extern "C" void cCrowdMan3d_clearAllBlocks(sDebounceBlock* self)
+void cCrowdMan3d::clearAllBlocks()
 {
     int i;
     for (i = 0; i < 5; i++) {
-        tCrowdBlock3d_destroy(&self[i]);
-        tCrowdBlock3d_reset((sDebounceState*)&self[i]);
+        mBlocks[i].destroy();
+        mBlocks[i].reset();
     }
 }
 #endif
@@ -1135,7 +1126,7 @@ extern "C" void tCrowdBlock3d_readFromReplayFrame(void* self, cBxReplayFrame* s)
 void cCrowdMan3d::readFromReplayFrame(cBxReplayFrame* replayStream)
 {
     int i;
-    cCrowdMan3d_clearAllBlocks((sDebounceBlock*)this);
+    clearAllBlocks();
     for (i = 0; i < 5; i++) {
         replayStream->read((char*)&mBlocks[i].mKey, 4);
         if (mBlocks[i].mKey != tCrowdBlock3d::kFree) {
@@ -1148,28 +1139,6 @@ void cCrowdMan3d::readFromReplayFrame(cBxReplayFrame* replayStream)
 //100%
 INCLUDE_ASM("object/debouncenode", tCrowdBlock3d_reset);
 #ifdef SKIP_ASM
-struct sDebounceSlot {
-    unsigned int id; // 0x0
-    int value;       // 0x4
-};
-
-struct sDebounceState {
-    int field_0x0;            // 0x000
-    unsigned int field_0x4;   // 0x004
-    unsigned int field_0x8;   // 0x008
-    sDebounceSlot slots[32];  // 0x00c
-    int field_0x10c;          // 0x10c
-    int field_0x110;          // 0x110
-    int field_0x114;          // 0x114
-    char pad_0x118[0xc4];     // 0x118
-    int field_0x1dc;          // 0x1dc
-    int field_0x1e0;          // 0x1e0
-    int field_0x1e4;          // 0x1e4
-    int field_0x1e8;          // 0x1e8
-    int field_0x1ec;          // 0x1ec
-    int field_0x1f0;          // 0x1f0
-};
-
 /**
  * Resets one crowd block to empty.
  *
@@ -1177,21 +1146,21 @@ struct sDebounceState {
  * (+0x1E8, +0x1EC, +0x1F0) and the item counts (+0x110, +0x114); sets the model id (+0x4) and key (+0x8) to -1 and
  * every member entry (+0xC, 32 of them) to id -1, value 0. It does not free anything.
  */
-extern "C" void tCrowdBlock3d_reset(sDebounceState* self)
+void tCrowdBlock3d::reset()
 {
     int i;
-    self->field_0x0 = 0;
-    self->field_0x1dc = 0;
-    self->field_0x8 = 0xFFFFFFFF;
-    self->field_0x4 = 0xFFFFFFFF;
-    self->field_0x1e8 = 0;
-    self->field_0x1ec = 0;
-    self->field_0x1f0 = 0;
-    self->field_0x114 = 0;
-    self->field_0x110 = 0;
+    mNumMembers = 0;
+    unk_1DC = 0;
+    mKey = kFree;
+    mModelId = kFree;
+    unk_1E8 = 0;
+    unk_1EC = 0;
+    unk_1F0 = 0;
+    unk_114 = 0;
+    unk_110 = 0;
     for (i = 0; i < 32; i++) {
-        self->slots[i].id = 0xFFFFFFFF;
-        self->slots[i].value = 0;
+        mMembers[i].mInstanceId = kFree;
+        mMembers[i].mValue = 0;
     }
 }
 #endif

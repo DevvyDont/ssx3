@@ -33,6 +33,8 @@
 #include "layout.h"
 #include "be/beinterface.h"
 
+struct tBEProfileBolt;          // be/bedbprofile.h
+
 struct tBEBoltDef;
 
 struct cBEBoltInterface : public cBEInterface {
@@ -63,6 +65,8 @@ struct cBEBoltInterface : public cBEInterface {
     void riderHasBoltFlags(int rider, int boltId, int flagMask) __asm__("cBEBoltInterface_riderHasBoltFlags");
     int countBoltsWithFlags(int profileIndex, int characterId, unsigned int mask)
         __asm__("cBEBoltInterface_countBoltsWithFlags");
+    int getBoltsWithFlags(int profileIndex, int characterId, unsigned int mask, tBEProfileBolt* out)
+        __asm__("cBEBoltInterface_getBoltsWithFlags");
     int getUsedEquipPoints(int profileIndex, int characterId) __asm__("cBEBoltInterface_getUsedEquipPoints");
     void buyBolt(int profileIndex, int characterId, int key, int flag) __asm__("cBEBoltInterface_buyBolt");
     char* getBigIconFileName(unsigned int x) __asm__("cBEBoltInterface_getBigIconFileName");

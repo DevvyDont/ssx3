@@ -1011,6 +1011,8 @@ struct cWorldPainterQuery : public tWorldPainterQuery {
     virtual ~cWorldPainterQuery();   // g++'s own symbol _$_18cWorldPainterQuery (the retail label renamed)
     virtual const tWPInGameData* queryPosition(float x, float z, float blend)
         __asm__("cWorldPainterQuery_queryPosition");
+    const tWPRegion* lookupRegion(cWorldPainterLayer* pWPLayer, float fx, float fy)
+        __asm__("cWorldPainterQuery_lookupRegion");
 };
 
 CHECK_OFFSET(cWorldPainterQuery, m_x, 0x08);
