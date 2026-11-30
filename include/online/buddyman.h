@@ -121,15 +121,19 @@ struct BuddyMan {
     void onconnect(int* msg) __asm__("BuddyMan_onconnect");
     void onrosterupdate(int* msg) __asm__("BuddyMan_onrosterupdate");
     void onReceiveMessage(BuddyApiMsgT* msg) __asm__("BuddyMan_onReceiveMessage");
+    void onBuddyDelete() __asm__("BuddyMan_onBuddyDelete");
+    void onBuddyAdd() __asm__("BuddyMan_onBuddyAdd");
     void onBuddySend() __asm__("BuddyMan_onBuddySend__FPv");
-    void BuddyFunctor_onconnect_invoke(void* message, int buddyMan) __asm__("BuddyMan_BuddyFunctor_onconnect_invoke");
-    void BuddyFunctor_onReceiveMessage_invoke(void* message, int buddyMan)
+    void BuddyFunctor_onconnect_invoke(int* message, BuddyMan* buddyMan)
+        __asm__("BuddyMan_BuddyFunctor_onconnect_invoke");
+    void BuddyFunctor_onReceiveMessage_invoke(BuddyApiMsgT* message, BuddyMan* buddyMan)
         __asm__("BuddyMan_BuddyFunctor_onReceiveMessage_invoke");
-    void BuddyFunctor_onrosterupdate_invoke(void* message, int buddyMan)
+    void BuddyFunctor_onrosterupdate_invoke(int* message, BuddyMan* buddyMan)
         __asm__("BuddyMan_BuddyFunctor_onrosterupdate_invoke");
-    void BuddyFunctor_onBuddyDelete_invoke(void* message, int buddyMan)
+    void BuddyFunctor_onBuddyDelete_invoke(void* message, BuddyMan* buddyMan)
         __asm__("BuddyMan_BuddyFunctor_onBuddyDelete_invoke");
-    void BuddyFunctor_onBuddyAdd_invoke(void* message, int buddyMan) __asm__("BuddyMan_BuddyFunctor_onBuddyAdd_invoke");
+    void BuddyFunctor_onBuddyAdd_invoke(void* message, BuddyMan* buddyMan)
+        __asm__("BuddyMan_BuddyFunctor_onBuddyAdd_invoke");
     void BuddyFunctor_onBuddySend_invoke(void* message, BuddyMan* buddyMan)
         __asm__("BuddyMan_BuddyFunctor_onBuddySend_invoke");
     void clearConnectSettings() __asm__("BuddyMan_clearConnectSettings__FPv");

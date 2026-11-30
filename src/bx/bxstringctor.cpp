@@ -106,12 +106,6 @@ extern "C" void BuddyMan__BuddyMan(BuddyMan* self, int flags)
 }
 #endif
 
-// padded past the 8-byte gp-relative threshold so the compiler emits
-// absolute lui/lo addressing like the target
-struct sShortPad16 { short v; int pad[3]; };
-extern sShortPad16 D_004A2FB0;
-extern "C" void LobbyMan_onroomlistupdate(int);
-
 //100%
 INCLUDE_ASM("bx/bxstringctor", func_00268A80);
 #ifdef SKIP_ASM
@@ -149,21 +143,19 @@ INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onroomlistupdate_invoke);
 /**
  * Calls LobbyMan_onroomlistupdate on the lobby manager passed as the third argument (callback thunk).
  *
- * A functor thunk: the third argument is the object registered with the callback; D_004A2FB0 holds the short
- * this-adjustment added to it. The second argument passes through untouched in its register as the handler's second
- * argument, and the first is not used. LobbyMan_openLists registers it as the callback of list 0 (rooms).
+ * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
+ * member pointer &LobbyMan::onroomlistupdate (g++ adds its this-adjustment, 0). The second argument passes through
+ * untouched in its register as the handler's second argument, and the first is not used. LobbyMan_openLists registers
+ * it as the callback of list 0 (rooms).
  *
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
-void LobbyMan::LobbyFunctor_onroomlistupdate_invoke(void* message, int lobbyMan)
+void LobbyMan::LobbyFunctor_onroomlistupdate_invoke(void* message, LobbyMan* lobbyMan)
 {
-    LobbyMan_onroomlistupdate(lobbyMan + D_004A2FB0.v);
+    (lobbyMan->*(&LobbyMan::onroomlistupdate))();
 }
 #endif
-
-extern sShortPad16 D_004A2FB8;
-extern "C" void LobbyMan_onuserlistupdate(int);
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onuserlistupdate_invoke);
@@ -171,573 +163,539 @@ INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onuserlistupdate_invoke);
 /**
  * Calls LobbyMan_onuserlistupdate on the lobby manager passed as the third argument (callback thunk).
  *
- * A functor thunk: the third argument is the object registered with the callback; D_004A2FB8 holds the short
- * this-adjustment added to it. The second argument passes through untouched in its register as the handler's second
- * argument, and the first is not used. LobbyMan_openLists registers it as the callback of list 1 (users).
+ * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
+ * member pointer &LobbyMan::onuserlistupdate (g++ adds its this-adjustment, 0). The second argument passes through
+ * untouched in its register as the handler's second argument, and the first is not used. LobbyMan_openLists registers
+ * it as the callback of list 1 (users).
  *
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
-void LobbyMan::LobbyFunctor_onuserlistupdate_invoke(void* message, int lobbyMan)
+void LobbyMan::LobbyFunctor_onuserlistupdate_invoke(void* message, LobbyMan* lobbyMan)
 {
-    LobbyMan_onuserlistupdate(lobbyMan + D_004A2FB8.v);
+    (lobbyMan->*(&LobbyMan::onuserlistupdate))();
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onranklistupdate_invoke);
 #ifdef SKIP_ASM
-extern sShortPad16 D_004A2FC0;
-extern "C" void LobbyMan_onranklistupdate(int);
 
 /**
  * Calls LobbyMan_onranklistupdate on the lobby manager passed as the third argument (callback thunk).
  *
- * A functor thunk: the third argument is the object registered with the callback; D_004A2FC0 holds the short
- * this-adjustment added to it. The second argument passes through untouched in its register as the handler's second
- * argument, and the first is not used. LobbyMan_openLists (list 2, ranks) and LobbyMan_selectRankList register it.
+ * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
+ * member pointer &LobbyMan::onranklistupdate (g++ adds its this-adjustment, 0). The second argument passes through
+ * untouched in its register as the handler's second argument, and the first is not used. LobbyMan_openLists (list 2,
+ * ranks) and LobbyMan_selectRankList register it.
  *
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
-void LobbyMan::LobbyFunctor_onranklistupdate_invoke(void* message, int lobbyMan)
+void LobbyMan::LobbyFunctor_onranklistupdate_invoke(int message, LobbyMan* lobbyMan)
 {
-    LobbyMan_onranklistupdate(lobbyMan + D_004A2FC0.v);
+    (lobbyMan->*(&LobbyMan::onranklistupdate))(message);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onincomingmsg_invoke);
 #ifdef SKIP_ASM
-extern sShortPad16 D_004A2FF0;
-void* LobbyMan_onincomingmsg(void* self);
 
 /**
  * Calls LobbyMan_onincomingmsg on the lobby manager passed as the third argument (callback thunk).
  *
- * A functor thunk: the third argument is the object registered with the callback; D_004A2FF0 holds the short
- * this-adjustment added to it. The second argument passes through untouched in its register as the handler's second
- * argument, and the first is not used. LobbyMan_createLobbyApi registers it as LobbyApi message callback 0.
+ * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
+ * member pointer &LobbyMan::onincomingmsg (g++ adds its this-adjustment, 0). The second argument passes through
+ * untouched in its register as the handler's second argument, and the first is not used. LobbyMan_createLobbyApi
+ * registers it as LobbyApi message callback 0.
  *
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
 void LobbyMan::LobbyFunctor_onincomingmsg_invoke(void* message, LobbyMan* lobbyMan)
 {
-    LobbyMan_onincomingmsg(((char*)lobbyMan) + D_004A2FF0.v);
+    (lobbyMan->*(&LobbyMan::onincomingmsg))();
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onchatmsg_invoke);
 #ifdef SKIP_ASM
-extern sShortPad16 D_004A2FF8;
-extern "C" void LobbyMan_onchatmsg(int);
 
 /**
  * Calls LobbyMan_onchatmsg on the lobby manager passed as the third argument (callback thunk).
  *
- * A functor thunk: the third argument is the object registered with the callback; D_004A2FF8 holds the short
- * this-adjustment added to it. The second argument passes through untouched in its register as the handler's second
- * argument, and the first is not used. LobbyMan_createLobbyApi registers it as LobbyApi message callback 1.
+ * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
+ * member pointer &LobbyMan::onchatmsg (g++ adds its this-adjustment, 0). The second argument passes through untouched
+ * in its register as the handler's second argument, and the first is not used. LobbyMan_createLobbyApi registers it as
+ * LobbyApi message callback 1.
  *
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
-void LobbyMan::LobbyFunctor_onchatmsg_invoke(void* message, int lobbyMan)
+void LobbyMan::LobbyFunctor_onchatmsg_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
 {
-    LobbyMan_onchatmsg(lobbyMan + D_004A2FF8.v);
+    (lobbyMan->*(&LobbyMan::onchatmsg))(message);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onconnectionmsg_invoke);
 #ifdef SKIP_ASM
-extern sShortPad16 D_004A3000;
-extern "C" void LobbyMan_onconnectionmsg(int);
 
 /**
  * Calls LobbyMan_onconnectionmsg on the lobby manager passed as the third argument (callback thunk).
  *
- * A functor thunk: the third argument is the object registered with the callback; D_004A3000 holds the short
- * this-adjustment added to it. The second argument passes through untouched in its register as the handler's second
- * argument, and the first is not used. LobbyMan_createLobbyApi registers it as LobbyApi message callback 3.
+ * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
+ * member pointer &LobbyMan::onconnectionmsg (g++ adds its this-adjustment, 0). The second argument passes through
+ * untouched in its register as the handler's second argument, and the first is not used. LobbyMan_createLobbyApi
+ * registers it as LobbyApi message callback 3.
  *
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
-void LobbyMan::LobbyFunctor_onconnectionmsg_invoke(void* message, int lobbyMan)
+void LobbyMan::LobbyFunctor_onconnectionmsg_invoke(int* message, LobbyMan* lobbyMan)
 {
-    LobbyMan_onconnectionmsg(lobbyMan + D_004A3000.v);
+    (lobbyMan->*(&LobbyMan::onconnectionmsg))(message);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onplaymsg_invoke);
 #ifdef SKIP_ASM
-extern sShortPad16 D_004A3008;
-extern "C" void LobbyMan_onplaymsg(int);
 
 /**
  * Calls LobbyMan_onplaymsg on the lobby manager passed as the third argument (callback thunk).
  *
- * A functor thunk: the third argument is the object registered with the callback; D_004A3008 holds the short
- * this-adjustment added to it. The second argument passes through untouched in its register as the handler's second
- * argument, and the first is not used. LobbyMan_createLobbyApi registers it as LobbyApi message callback 4.
+ * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
+ * member pointer &LobbyMan::onplaymsg (g++ adds its this-adjustment, 0). The second argument passes through untouched
+ * in its register as the handler's second argument, and the first is not used. LobbyMan_createLobbyApi registers it as
+ * LobbyApi message callback 4.
  *
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
-void LobbyMan::LobbyFunctor_onplaymsg_invoke(void* message, int lobbyMan)
+void LobbyMan::LobbyFunctor_onplaymsg_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
 {
-    LobbyMan_onplaymsg(lobbyMan + D_004A3008.v);
+    (lobbyMan->*(&LobbyMan::onplaymsg))(message);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onlobbyconnect_invoke);
 #ifdef SKIP_ASM
-extern sShortPad16 D_004A3020;
-extern "C" void LobbyMan_onlobbyconnect(int);
 
 /**
  * Calls LobbyMan_onlobbyconnect on the lobby manager passed as the third argument (callback thunk).
  *
- * A functor thunk: the third argument is the object registered with the callback; D_004A3020 holds the short
- * this-adjustment added to it. The second argument passes through untouched in its register as the handler's second
- * argument, and the first is not used. The lobby connect code passes it as the reply callback of LobbyApi_connect (port
- * 11000).
+ * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
+ * member pointer &LobbyMan::onlobbyconnect (g++ adds its this-adjustment, 0). The second argument passes through
+ * untouched in its register as the handler's second argument, and the first is not used. The lobby connect code passes
+ * it as the reply callback of LobbyApi_connect (port 11000).
  *
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
-void LobbyMan::LobbyFunctor_onlobbyconnect_invoke(void* message, int lobbyMan)
+void LobbyMan::LobbyFunctor_onlobbyconnect_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
 {
-    LobbyMan_onlobbyconnect(lobbyMan + D_004A3020.v);
+    (lobbyMan->*(&LobbyMan::onlobbyconnect))(message);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onaccountcreated_invoke);
 #ifdef SKIP_ASM
-extern sShortPad16 D_004A3088;
-extern "C" void LobbyMan_onaccountcreated(int);
 
 /**
  * Calls LobbyMan_onaccountcreated on the lobby manager passed as the third argument (callback thunk).
  *
- * A functor thunk: the third argument is the object registered with the callback; D_004A3088 holds the short
- * this-adjustment added to it. The second argument passes through untouched in its register as the handler's second
- * argument, and the first is not used. The account-create request passes it to LobbyMan_sendRequest as its reply callback.
+ * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
+ * member pointer &LobbyMan::onaccountcreated (g++ adds its this-adjustment, 0). The second argument passes through
+ * untouched in its register as the handler's second argument, and the first is not used. The account-create request
+ * passes it to LobbyMan_sendRequest as its reply callback.
  *
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
-void LobbyMan::LobbyFunctor_onaccountcreated_invoke(void* message, int lobbyMan)
+void LobbyMan::LobbyFunctor_onaccountcreated_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
 {
-    LobbyMan_onaccountcreated(lobbyMan + D_004A3088.v);
+    (lobbyMan->*(&LobbyMan::onaccountcreated))(message);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onaccountedited_invoke);
 #ifdef SKIP_ASM
-extern sShortPad16 D_004A30A8;
-extern "C" void LobbyMan_onaccountedited(int);
 
 /**
  * Calls LobbyMan_onaccountedited on the lobby manager passed as the third argument (callback thunk).
  *
- * A functor thunk: the third argument is the object registered with the callback; D_004A30A8 holds the short
- * this-adjustment added to it. The second argument passes through untouched in its register as the handler's second
- * argument, and the first is not used. The account-edit request passes it to LobbyMan_sendRequest as its reply callback.
+ * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
+ * member pointer &LobbyMan::onaccountedited (g++ adds its this-adjustment, 0). The second argument passes through
+ * untouched in its register as the handler's second argument, and the first is not used. The account-edit request
+ * passes it to LobbyMan_sendRequest as its reply callback.
  *
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
-void LobbyMan::LobbyFunctor_onaccountedited_invoke(void* message, int lobbyMan)
+void LobbyMan::LobbyFunctor_onaccountedited_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
 {
-    LobbyMan_onaccountedited(lobbyMan + D_004A30A8.v);
+    (lobbyMan->*(&LobbyMan::onaccountedited))(message);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onlostaccountrequestsent_invoke);
 #ifdef SKIP_ASM
-extern sShortPad16 D_004A30B0;
-extern "C" void LobbyMan_onlostaccountrequestsent(int);
 
 /**
  * Calls LobbyMan_onlostaccountrequestsent on the lobby manager passed as the third argument (callback thunk).
  *
- * A functor thunk: the third argument is the object registered with the callback; D_004A30B0 holds the short
- * this-adjustment added to it. The second argument passes through untouched in its register as the handler's second
- * argument, and the first is not used. The lost-account request passes it to LobbyMan_sendRequest as its reply callback.
+ * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
+ * member pointer &LobbyMan::onlostaccountrequestsent (g++ adds its this-adjustment, 0). The second argument passes
+ * through untouched in its register as the handler's second argument, and the first is not used. The lost-account
+ * request passes it to LobbyMan_sendRequest as its reply callback.
  *
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
-void LobbyMan::LobbyFunctor_onlostaccountrequestsent_invoke(void* message, int lobbyMan)
+void LobbyMan::LobbyFunctor_onlostaccountrequestsent_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
 {
-    LobbyMan_onlostaccountrequestsent(lobbyMan + D_004A30B0.v);
+    (lobbyMan->*(&LobbyMan::onlostaccountrequestsent))(message);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onlostpasswordrequestsent_invoke);
 #ifdef SKIP_ASM
-extern sShortPad16 D_004A30B8;
-extern "C" void LobbyMan_onlostpasswordrequestsent(int);
 
 /**
  * Calls LobbyMan_onlostpasswordrequestsent on the lobby manager passed as the third argument (callback thunk).
  *
- * A functor thunk: the third argument is the object registered with the callback; D_004A30B8 holds the short
- * this-adjustment added to it. The second argument passes through untouched in its register as the handler's second
- * argument, and the first is not used.
+ * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
+ * member pointer &LobbyMan::onlostpasswordrequestsent (g++ adds its this-adjustment, 0). The second argument passes
+ * through untouched in its register as the handler's second argument, and the first is not used.
  *
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
-void LobbyMan::LobbyFunctor_onlostpasswordrequestsent_invoke(void* message, int lobbyMan)
+void LobbyMan::LobbyFunctor_onlostpasswordrequestsent_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
 {
-    LobbyMan_onlostpasswordrequestsent(lobbyMan + D_004A30B8.v);
+    (lobbyMan->*(&LobbyMan::onlostpasswordrequestsent))(message);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onauthentication_invoke);
 #ifdef SKIP_ASM
-extern sShortPad16 D_004A30E8;
-extern "C" void LobbyMan_onauthentication(int);
 
 /**
  * Calls LobbyMan_onauthentication on the lobby manager passed as the third argument (callback thunk).
  *
- * A functor thunk: the third argument is the object registered with the callback; D_004A30E8 holds the short
- * this-adjustment added to it. The second argument passes through untouched in its register as the handler's second
- * argument, and the first is not used. The login request passes it to LobbyMan_sendRequest as its reply callback.
+ * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
+ * member pointer &LobbyMan::onauthentication (g++ adds its this-adjustment, 0). The second argument passes through
+ * untouched in its register as the handler's second argument, and the first is not used. The login request passes it to
+ * LobbyMan_sendRequest as its reply callback.
  *
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
-void LobbyMan::LobbyFunctor_onauthentication_invoke(void* message, int lobbyMan)
+void LobbyMan::LobbyFunctor_onauthentication_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
 {
-    LobbyMan_onauthentication(lobbyMan + D_004A30E8.v);
+    (lobbyMan->*(&LobbyMan::onauthentication))(message);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onpersonaselected_invoke);
 #ifdef SKIP_ASM
-extern sShortPad16 D_004A3118;
-extern "C" void LobbyMan_onpersonaselected(int);
 
 /**
  * Calls LobbyMan_onpersonaselected on the lobby manager passed as the third argument (callback thunk).
  *
- * A functor thunk: the third argument is the object registered with the callback; D_004A3118 holds the short
- * this-adjustment added to it. The second argument passes through untouched in its register as the handler's second
- * argument, and the first is not used.
+ * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
+ * member pointer &LobbyMan::onpersonaselected (g++ adds its this-adjustment, 0). The second argument passes through
+ * untouched in its register as the handler's second argument, and the first is not used.
  *
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
-void LobbyMan::LobbyFunctor_onpersonaselected_invoke(void* message, int lobbyMan)
+void LobbyMan::LobbyFunctor_onpersonaselected_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
 {
-    LobbyMan_onpersonaselected(lobbyMan + D_004A3118.v);
+    (lobbyMan->*(&LobbyMan::onpersonaselected))(message);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", func_00268CC0);
 #ifdef SKIP_ASM
-extern sShortPad16 D_004A3120;
-extern "C" void LobbyMan_handleStatsReply(int);
 
 /**
  * Calls LobbyMan_handleStatsReply on the lobby manager passed as the third argument (callback thunk).
  *
- * A functor thunk: the third argument is the object registered with the callback; D_004A3120 holds the short
- * this-adjustment added to it. The second argument passes through untouched in its register as the handler's second
- * argument, and the first is not used. LobbyMan_handleStatsReply handles the reply to the persona's 'onln' stats request.
+ * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
+ * member pointer &LobbyMan::handleStatsReply (g++ adds its this-adjustment, 0). The second argument passes through
+ * untouched in its register as the handler's second argument, and the first is not used. LobbyMan_handleStatsReply
+ * handles the reply to the persona's 'onln' stats request.
  *
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
-extern "C" void func_00268CC0(void* self, void* message, int lobbyMan)
+extern "C" void func_00268CC0(void* self, LobbyApiMsgT* message, LobbyMan* lobbyMan)
 {
-    LobbyMan_handleStatsReply(lobbyMan + D_004A3120.v);
+    (lobbyMan->*(&LobbyMan::handleStatsReply))(message);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onpersonacreated_invoke);
 #ifdef SKIP_ASM
-extern sShortPad16 D_004A3138;
-extern "C" void LobbyMan_onpersonacreated(int);
 
 /**
  * Calls LobbyMan_onpersonacreated on the lobby manager passed as the third argument (callback thunk).
  *
- * A functor thunk: the third argument is the object registered with the callback; D_004A3138 holds the short
- * this-adjustment added to it. The second argument passes through untouched in its register as the handler's second
- * argument, and the first is not used.
+ * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
+ * member pointer &LobbyMan::onpersonacreated (g++ adds its this-adjustment, 0). The second argument passes through
+ * untouched in its register as the handler's second argument, and the first is not used.
  *
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
-void LobbyMan::LobbyFunctor_onpersonacreated_invoke(void* message, int lobbyMan)
+void LobbyMan::LobbyFunctor_onpersonacreated_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
 {
-    LobbyMan_onpersonacreated(lobbyMan + D_004A3138.v);
+    (lobbyMan->*(&LobbyMan::onpersonacreated))(message);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onpersonadeleted_invoke);
 #ifdef SKIP_ASM
-extern sShortPad16 D_004A3140;
-extern "C" void LobbyMan_onpersonadeleted(int);
 
 /**
  * Calls LobbyMan_onpersonadeleted on the lobby manager passed as the third argument (callback thunk).
  *
- * A functor thunk: the third argument is the object registered with the callback; D_004A3140 holds the short
- * this-adjustment added to it. The second argument passes through untouched in its register as the handler's second
- * argument, and the first is not used.
+ * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
+ * member pointer &LobbyMan::onpersonadeleted (g++ adds its this-adjustment, 0). The second argument passes through
+ * untouched in its register as the handler's second argument, and the first is not used.
  *
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
-void LobbyMan::LobbyFunctor_onpersonadeleted_invoke(void* message, int lobbyMan)
+void LobbyMan::LobbyFunctor_onpersonadeleted_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
 {
-    LobbyMan_onpersonadeleted(lobbyMan + D_004A3140.v);
+    (lobbyMan->*(&LobbyMan::onpersonadeleted))(message);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onroomselected_invoke);
 #ifdef SKIP_ASM
-extern sShortPad16 D_004A3148;
-extern "C" void LobbyMan_onroomselected(int);
 
 /**
  * Calls LobbyMan_onroomselected on the lobby manager passed as the third argument (callback thunk).
  *
- * A functor thunk: the third argument is the object registered with the callback; D_004A3148 holds the short
- * this-adjustment added to it. The second argument passes through untouched in its register as the handler's second
- * argument, and the first is not used.
+ * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
+ * member pointer &LobbyMan::onroomselected (g++ adds its this-adjustment, 0). The second argument passes through
+ * untouched in its register as the handler's second argument, and the first is not used.
  *
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
-void LobbyMan::LobbyFunctor_onroomselected_invoke(void* message, int lobbyMan)
+void LobbyMan::LobbyFunctor_onroomselected_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
 {
-    LobbyMan_onroomselected(lobbyMan + D_004A3148.v);
+    (lobbyMan->*(&LobbyMan::onroomselected))(message);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onRoomCreated_invoke);
 #ifdef SKIP_ASM
-extern sShortPad16 D_004A3158;
-extern "C" void LobbyMan_onRoomCreated(int);
 
 /**
  * Calls LobbyMan_onRoomCreated on the lobby manager passed as the third argument (callback thunk).
  *
- * A functor thunk: the third argument is the object registered with the callback; D_004A3158 holds the short
- * this-adjustment added to it. The second argument passes through untouched in its register as the handler's second
- * argument, and the first is not used.
+ * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
+ * member pointer &LobbyMan::onRoomCreated (g++ adds its this-adjustment, 0). The second argument passes through
+ * untouched in its register as the handler's second argument, and the first is not used.
  *
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
-void LobbyMan::LobbyFunctor_onRoomCreated_invoke(void* message, int lobbyMan)
+void LobbyMan::LobbyFunctor_onRoomCreated_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
 {
-    LobbyMan_onRoomCreated(lobbyMan + D_004A3158.v);
+    (lobbyMan->*(&LobbyMan::onRoomCreated))(message);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onPingReceived_invoke);
 #ifdef SKIP_ASM
-extern sShortPad16 D_004A3160;
-extern "C" void LobbyMan_onPingReceived(int);
 
 /**
  * Calls LobbyMan_onPingReceived on the lobby manager passed as the third argument (callback thunk).
  *
- * A functor thunk: the third argument is the object registered with the callback; D_004A3160 holds the short
- * this-adjustment added to it. The second argument passes through untouched in its register as the handler's second
- * argument, and the first is not used.
+ * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
+ * member pointer &LobbyMan::onPingReceived (g++ adds its this-adjustment, 0). The second argument passes through
+ * untouched in its register as the handler's second argument, and the first is not used.
  *
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
-void LobbyMan::LobbyFunctor_onPingReceived_invoke(void* message, int lobbyMan)
+void LobbyMan::LobbyFunctor_onPingReceived_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
 {
-    LobbyMan_onPingReceived(lobbyMan + D_004A3160.v);
+    (lobbyMan->*(&LobbyMan::onPingReceived))(message);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onAbuseReportReceived_invoke);
 #ifdef SKIP_ASM
-extern sShortPad16 D_004A3170;
-extern "C" void LobbyMan_onAbuseReportReceived(int);
 
 /**
  * Calls LobbyMan_onAbuseReportReceived on the lobby manager passed as the third argument (callback thunk).
  *
- * A functor thunk: the third argument is the object registered with the callback; D_004A3170 holds the short
- * this-adjustment added to it. The second argument passes through untouched in its register as the handler's second
- * argument, and the first is not used.
+ * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
+ * member pointer &LobbyMan::onAbuseReportReceived (g++ adds its this-adjustment, 0). The second argument passes through
+ * untouched in its register as the handler's second argument, and the first is not used.
  *
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
-void LobbyMan::LobbyFunctor_onAbuseReportReceived_invoke(void* message, int lobbyMan)
+void LobbyMan::LobbyFunctor_onAbuseReportReceived_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
 {
-    LobbyMan_onAbuseReportReceived(lobbyMan + D_004A3170.v);
+    (lobbyMan->*(&LobbyMan::onAbuseReportReceived))(message);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onNewsRetrieved_invoke);
 #ifdef SKIP_ASM
-extern sShortPad16 D_004A3178;
-extern "C" void LobbyMan_onNewsRetrieved(int);
 
 /**
  * Calls LobbyMan_onNewsRetrieved on the lobby manager passed as the third argument (callback thunk).
  *
- * A functor thunk: the third argument is the object registered with the callback; D_004A3178 holds the short
- * this-adjustment added to it. The second argument passes through untouched in its register as the handler's second
- * argument, and the first is not used. The news request passes it to LobbyMan_sendRequest as its reply callback.
+ * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
+ * member pointer &LobbyMan::onNewsRetrieved (g++ adds its this-adjustment, 0). The second argument passes through
+ * untouched in its register as the handler's second argument, and the first is not used. The news request passes it to
+ * LobbyMan_sendRequest as its reply callback.
  *
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
-void LobbyMan::LobbyFunctor_onNewsRetrieved_invoke(void* message, int lobbyMan)
+void LobbyMan::LobbyFunctor_onNewsRetrieved_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
 {
-    LobbyMan_onNewsRetrieved(lobbyMan + D_004A3178.v);
+    (lobbyMan->*(&LobbyMan::onNewsRetrieved))(message);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onRanklistRetrieved_invoke);
 #ifdef SKIP_ASM
-extern sShortPad16 D_004A31B0;
-extern "C" void LobbyMan_onRanklistRetrieved(int);
 
 /**
  * Calls LobbyMan_onRanklistRetrieved on the lobby manager passed as the third argument (callback thunk).
  *
- * A functor thunk: the third argument is the object registered with the callback; D_004A31B0 holds the short
- * this-adjustment added to it. The second argument passes through untouched in its register as the handler's second
- * argument, and the first is not used.
+ * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
+ * member pointer &LobbyMan::onRanklistRetrieved (g++ adds its this-adjustment, 0). The second argument passes through
+ * untouched in its register as the handler's second argument, and the first is not used.
  *
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
-void LobbyMan::LobbyFunctor_onRanklistRetrieved_invoke(void* message, int lobbyMan)
+void LobbyMan::LobbyFunctor_onRanklistRetrieved_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
 {
-    LobbyMan_onRanklistRetrieved(lobbyMan + D_004A31B0.v);
+    (lobbyMan->*(&LobbyMan::onRanklistRetrieved))(message);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onPlayerFound_invoke);
 #ifdef SKIP_ASM
-extern sShortPad16 D_004A31B8;
-extern "C" void LobbyMan_onPlayerFound(int);
 
 /**
  * Calls LobbyMan_onPlayerFound on the lobby manager passed as the third argument (callback thunk).
  *
- * A functor thunk: the third argument is the object registered with the callback; D_004A31B8 holds the short
- * this-adjustment added to it. The second argument passes through untouched in its register as the handler's second
- * argument, and the first is not used.
+ * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
+ * member pointer &LobbyMan::onPlayerFound (g++ adds its this-adjustment, 0). The second argument passes through
+ * untouched in its register as the handler's second argument, and the first is not used.
  *
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
-void LobbyMan::LobbyFunctor_onPlayerFound_invoke(void* message, int lobbyMan)
+void LobbyMan::LobbyFunctor_onPlayerFound_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
 {
-    LobbyMan_onPlayerFound(lobbyMan + D_004A31B8.v);
+    (lobbyMan->*(&LobbyMan::onPlayerFound))(message);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", func_00268E50);
 #ifdef SKIP_ASM
-extern sShortPad16 D_004A31D0;
-extern "C" void LobbyMan_handlePlayerInfoReply(int);
 
 /**
  * Calls LobbyMan_handlePlayerInfoReply on the lobby manager passed as the third argument (callback thunk).
  *
- * A functor thunk: the third argument is the object registered with the callback; D_004A31D0 holds the short
- * this-adjustment added to it. The second argument passes through untouched in its register as the handler's second
- * argument, and the first is not used. LobbyMan_handlePlayerInfoReply handles the reply to another player's 'onln' info request.
+ * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
+ * member pointer &LobbyMan::handlePlayerInfoReply (g++ adds its this-adjustment, 0). The second argument passes through
+ * untouched in its register as the handler's second argument, and the first is not used. LobbyMan_handlePlayerInfoReply
+ * handles the reply to another player's 'onln' info request.
  *
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
-extern "C" void func_00268E50(void* self, void* message, int lobbyMan)
+extern "C" void func_00268E50(void* self, LobbyApiMsgT* message, LobbyMan* lobbyMan)
 {
-    LobbyMan_handlePlayerInfoReply(lobbyMan + D_004A31D0.v);
+    (lobbyMan->*(&LobbyMan::handlePlayerInfoReply))(message);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onQuickMatchResponse_invoke);
 #ifdef SKIP_ASM
-extern sShortPad16 D_004A3210;
-extern "C" void LobbyMan_onQuickMatchResponse(int);
 
 /**
  * Calls LobbyMan_onQuickMatchResponse on the lobby manager passed as the third argument (callback thunk).
  *
- * A functor thunk: the third argument is the object registered with the callback; D_004A3210 holds the short
- * this-adjustment added to it. The second argument passes through untouched in its register as the handler's second
- * argument, and the first is not used.
+ * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
+ * member pointer &LobbyMan::onQuickMatchResponse (g++ adds its this-adjustment, 0). The second argument passes through
+ * untouched in its register as the handler's second argument, and the first is not used.
  *
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
-void LobbyMan::LobbyFunctor_onQuickMatchResponse_invoke(void* message, int lobbyMan)
+void LobbyMan::LobbyFunctor_onQuickMatchResponse_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
 {
-    LobbyMan_onQuickMatchResponse(lobbyMan + D_004A3210.v);
+    (lobbyMan->*(&LobbyMan::onQuickMatchResponse))(message);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onchallengeresponse_invoke);
 #ifdef SKIP_ASM
-extern sShortPad16 D_004A3248;
-extern "C" void LobbyMan_onchallengeresponse(int);
 
 /**
  * Calls LobbyMan_onchallengeresponse on the lobby manager passed as the third argument (callback thunk).
  *
- * A functor thunk: the third argument is the object registered with the callback; D_004A3248 holds the short
- * this-adjustment added to it. The second argument passes through untouched in its register as the handler's second
- * argument, and the first is not used.
+ * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
+ * member pointer &LobbyMan::onchallengeresponse (g++ adds its this-adjustment, 0). The second argument passes through
+ * untouched in its register as the handler's second argument, and the first is not used.
  *
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
-void LobbyMan::LobbyFunctor_onchallengeresponse_invoke(void* message, int lobbyMan)
+void LobbyMan::LobbyFunctor_onchallengeresponse_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
 {
-    LobbyMan_onchallengeresponse(lobbyMan + D_004A3248.v);
+    (lobbyMan->*(&LobbyMan::onchallengeresponse))(message);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", func_00268EC8);
 #ifdef SKIP_ASM
+// The member pointer's constant, read through a view: its target func_0025FC20 is not a member. The view is padded
+// past the 8-byte gp-relative threshold so the compiler emits absolute lui/lo addressing like the target.
+struct sShortPad16 { short v; int pad[3]; };
 extern sShortPad16 D_004A3268;
 void func_0025FC20(void* self);
 
@@ -761,154 +719,145 @@ extern "C" void func_00268EC8(void* self, void* message, LobbyMan* lobbyMan)
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onresultsreportresponse_invoke);
 #ifdef SKIP_ASM
-extern sShortPad16 D_004A3318;
-extern "C" void LobbyMan_onresultsreportresponse(int);
 
 /**
  * Calls LobbyMan_onresultsreportresponse on the lobby manager passed as the third argument (callback thunk).
  *
- * A functor thunk: the third argument is the object registered with the callback; D_004A3318 holds the short
- * this-adjustment added to it. The second argument passes through untouched in its register as the handler's second
- * argument, and the first is not used.
+ * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
+ * member pointer &LobbyMan::onresultsreportresponse (g++ adds its this-adjustment, 0). The second argument passes
+ * through untouched in its register as the handler's second argument, and the first is not used.
  *
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
-void LobbyMan::LobbyFunctor_onresultsreportresponse_invoke(void* message, int lobbyMan)
+void LobbyMan::LobbyFunctor_onresultsreportresponse_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
 {
-    LobbyMan_onresultsreportresponse(lobbyMan + D_004A3318.v);
+    (lobbyMan->*(&LobbyMan::onresultsreportresponse))(message);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", BuddyMan_BuddyFunctor_onconnect_invoke);
 #ifdef SKIP_ASM
-extern sShortPad16 D_004A3340;
-extern "C" void BuddyMan_onconnect(int);
 
 /**
  * Calls BuddyMan_onconnect on the buddy manager passed as the third argument (callback thunk).
  *
- * A functor thunk: the third argument is the object registered with the callback; D_004A3340 holds the short
- * this-adjustment added to it. The second argument passes through untouched in its register as the handler's second
- * argument, and the first is not used. BuddyMan_connect (the buddy connect) registers it.
+ * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
+ * member pointer &BuddyMan::onconnect (g++ adds its this-adjustment, 0). The second argument passes through untouched
+ * in its register as the handler's second argument, and the first is not used. BuddyMan_connect (the buddy connect)
+ * registers it.
  *
  * @param message  the callback's message, passed through to the handler
  * @param buddyMan  the buddy manager the callback was registered with
  */
-void BuddyMan::BuddyFunctor_onconnect_invoke(void* message, int buddyMan)
+void BuddyMan::BuddyFunctor_onconnect_invoke(int* message, BuddyMan* buddyMan)
 {
-    BuddyMan_onconnect(buddyMan + D_004A3340.v);
+    (buddyMan->*(&BuddyMan::onconnect))(message);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", BuddyMan_BuddyFunctor_onReceiveMessage_invoke);
 #ifdef SKIP_ASM
-extern sShortPad16 D_004A3348;
-extern "C" void BuddyMan_onReceiveMessage(int);
 
 /**
  * Calls BuddyMan_onReceiveMessage on the buddy manager passed as the third argument (callback thunk).
  *
- * A functor thunk: the third argument is the object registered with the callback; D_004A3348 holds the short
- * this-adjustment added to it. The second argument passes through untouched in its register as the handler's second
- * argument, and the first is not used. Registered when the BuddyApi handle is created (mpBuddyApi).
+ * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
+ * member pointer &BuddyMan::onReceiveMessage (g++ adds its this-adjustment, 0). The second argument passes through
+ * untouched in its register as the handler's second argument, and the first is not used. Registered when the BuddyApi
+ * handle is created (mpBuddyApi).
  *
  * @param message  the callback's message, passed through to the handler
  * @param buddyMan  the buddy manager the callback was registered with
  */
-void BuddyMan::BuddyFunctor_onReceiveMessage_invoke(void* message, int buddyMan)
+void BuddyMan::BuddyFunctor_onReceiveMessage_invoke(BuddyApiMsgT* message, BuddyMan* buddyMan)
 {
-    BuddyMan_onReceiveMessage(buddyMan + D_004A3348.v);
+    (buddyMan->*(&BuddyMan::onReceiveMessage))(message);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", BuddyMan_BuddyFunctor_onrosterupdate_invoke);
 #ifdef SKIP_ASM
-extern sShortPad16 D_004A3350;
-extern "C" void BuddyMan_onrosterupdate(int);
 
 /**
  * Calls BuddyMan_onrosterupdate on the buddy manager passed as the third argument (callback thunk).
  *
- * A functor thunk: the third argument is the object registered with the callback; D_004A3350 holds the short
- * this-adjustment added to it. The second argument passes through untouched in its register as the handler's second
- * argument, and the first is not used. BuddyMan_onconnect registers it on the roster it creates.
+ * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
+ * member pointer &BuddyMan::onrosterupdate (g++ adds its this-adjustment, 0). The second argument passes through
+ * untouched in its register as the handler's second argument, and the first is not used. BuddyMan_onconnect registers
+ * it on the roster it creates.
  *
  * @param message  the callback's message, passed through to the handler
  * @param buddyMan  the buddy manager the callback was registered with
  */
-void BuddyMan::BuddyFunctor_onrosterupdate_invoke(void* message, int buddyMan)
+void BuddyMan::BuddyFunctor_onrosterupdate_invoke(int* message, BuddyMan* buddyMan)
 {
-    BuddyMan_onrosterupdate(buddyMan + D_004A3350.v);
+    (buddyMan->*(&BuddyMan::onrosterupdate))(message);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", BuddyMan_BuddyFunctor_onBuddyDelete_invoke);
 #ifdef SKIP_ASM
-extern sShortPad16 D_004A3380;
-extern "C" void BuddyMan_onBuddyDelete(int);
 
 /**
  * Calls BuddyMan_onBuddyDelete on the buddy manager passed as the third argument (callback thunk).
  *
- * A functor thunk: the third argument is the object registered with the callback; D_004A3380 holds the short
- * this-adjustment added to it. The second argument passes through untouched in its register as the handler's second
- * argument, and the first is not used. BuddyMan_moveToRosterList and two other BuddyMan functions register it with the delete call.
+ * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
+ * member pointer &BuddyMan::onBuddyDelete (g++ adds its this-adjustment, 0). The second argument passes through
+ * untouched in its register as the handler's second argument, and the first is not used. BuddyMan_moveToRosterList and
+ * two other BuddyMan functions register it with the delete call.
  *
  * @param message  the callback's message, passed through to the handler
  * @param buddyMan  the buddy manager the callback was registered with
  */
-void BuddyMan::BuddyFunctor_onBuddyDelete_invoke(void* message, int buddyMan)
+void BuddyMan::BuddyFunctor_onBuddyDelete_invoke(void* message, BuddyMan* buddyMan)
 {
-    BuddyMan_onBuddyDelete(buddyMan + D_004A3380.v);
+    (buddyMan->*(&BuddyMan::onBuddyDelete))();
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", BuddyMan_BuddyFunctor_onBuddyAdd_invoke);
 #ifdef SKIP_ASM
-extern sShortPad16 D_004A3388;
-extern "C" void BuddyMan_onBuddyAdd(int);
 
 /**
  * Calls BuddyMan_onBuddyAdd on the buddy manager passed as the third argument (callback thunk).
  *
- * A functor thunk: the third argument is the object registered with the callback; D_004A3388 holds the short
- * this-adjustment added to it. The second argument passes through untouched in its register as the handler's second
- * argument, and the first is not used. BuddyMan_addRosterEntry registers it with the add call BuddyApi_addUser.
+ * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
+ * member pointer &BuddyMan::onBuddyAdd (g++ adds its this-adjustment, 0). The second argument passes through untouched
+ * in its register as the handler's second argument, and the first is not used. BuddyMan_addRosterEntry registers it
+ * with the add call BuddyApi_addUser.
  *
  * @param message  the callback's message, passed through to the handler
  * @param buddyMan  the buddy manager the callback was registered with
  */
-void BuddyMan::BuddyFunctor_onBuddyAdd_invoke(void* message, int buddyMan)
+void BuddyMan::BuddyFunctor_onBuddyAdd_invoke(void* message, BuddyMan* buddyMan)
 {
-    BuddyMan_onBuddyAdd(buddyMan + D_004A3388.v);
+    (buddyMan->*(&BuddyMan::onBuddyAdd))();
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", BuddyMan_BuddyFunctor_onBuddySend_invoke);
 #ifdef SKIP_ASM
-extern sShortPad16 D_004A33A0;
-void BuddyMan_onBuddySend(void* self);
 
 /**
  * Calls BuddyMan_onBuddySend on the buddy manager passed as the third argument (callback thunk).
  *
- * A functor thunk: the third argument is the object registered with the callback; D_004A33A0 holds the short
- * this-adjustment added to it. The second argument passes through untouched in its register as the handler's second
- * argument, and the first is not used.
+ * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
+ * member pointer &BuddyMan::onBuddySend (g++ adds its this-adjustment, 0). The second argument passes through untouched
+ * in its register as the handler's second argument, and the first is not used.
  *
  * @param message  the callback's message, passed through to the handler
  * @param buddyMan  the buddy manager the callback was registered with
  */
 void BuddyMan::BuddyFunctor_onBuddySend_invoke(void* message, BuddyMan* buddyMan)
 {
-    BuddyMan_onBuddySend(((char*)buddyMan) + D_004A33A0.v);
+    (buddyMan->*(&BuddyMan::onBuddySend))();
 }
 #endif
 

@@ -5330,10 +5330,8 @@ extern char str_StlBlock_b[];
  *
  * The callback thunk BuddyMan_BuddyFunctor_onBuddyAdd_invoke calls it; BuddyMan_addRosterEntry registers it with the add call BuddyApi_addUser. The reply
  * itself is not read.
- *
- * @param buddyMan  not read
  */
-extern "C" void BuddyMan_onBuddyAdd(int buddyMan)
+void BuddyMan::onBuddyAdd()
 {
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
     online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(266);
@@ -5358,10 +5356,8 @@ extern char str_StlBlock_b[];
  *
  * The callback thunk BuddyMan_BuddyFunctor_onBuddyDelete_invoke calls it; BuddyMan_moveToRosterList and two other BuddyMan functions register it with the delete
  * call BuddyApi_removeUser. The reply itself is not read.
- *
- * @param buddyMan  not read
  */
-extern "C" void BuddyMan_onBuddyDelete(int buddyMan)
+void BuddyMan::onBuddyDelete()
 {
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
     online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(267);
