@@ -24,6 +24,7 @@
 #include "online/gamecomm.h"
 #include "online/dsockchannel.h"
 #include "main/ssxapp.h"
+#include "main/loadscreens.h"
 #include "main/gamemode.h"
 
 #ifdef SKIP_ASM
@@ -7211,9 +7212,7 @@ void cGameConnMan::shutdown(int reason)
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cGameConnMan_update);
 #ifdef SKIP_ASM
-struct cAppMan;
-void cAppMan_setNextModule(cAppMan* self, unsigned int module);
-void* cPreGameLoadScreen_cPreGameLoadScreen(void* self);
+cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* self);
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cBENewPlayerInterface_setRiderCharID(void* iface, int rider, int ch);
 extern "C" void cGameComm_construct(int a, int b);
@@ -7334,7 +7333,8 @@ void cGameConnMan::update()
             if (cGameComm_mGameComm != 0)
                 cGameComm_destroy();
             cGameComm_construct(mChannel, mIsHost);
-            cAppMan_setNextModule((cAppMan*)SSXApp, (unsigned int)cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, str_cPreGameLoadScreen_c, 0x100, 0)));
+            SSXApp->setNextModule(
+                cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, str_cPreGameLoadScreen_c, 0x100, 0)));
             mState = 0;
         }
         return;

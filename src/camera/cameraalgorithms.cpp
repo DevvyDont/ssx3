@@ -9,6 +9,8 @@
 #include "camera/race/racecontroller.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
+#include "camera/trigger/triggeralgorithms.h"
+#include "replay/replay.h"
 
 //100%
 INCLUDE_ASM("camera/cameraalgorithms", cChaseCameraController_createChaseAlgorithmBlend);
@@ -21,36 +23,27 @@ extern char D_0045B3D0[], D_0045B3F8[], D_0045B420[], D_0045B448[], D_0045B470[]
 extern char D_0045B510[], D_0045B538[], D_0045B558[], D_0045B578[], str_POST_RACE_1_Chase_Camera_Algorithm[];
 
 
-class cCamAlgo_D0A0 {
-public:
-    char pad[0x10];
-    virtual void v01(); virtual void v02(); virtual void v03(); virtual void activate();
-    virtual void v05(); virtual void v06(); virtual void v07(); virtual void v08();
-    virtual void v09(); virtual void v10(); virtual void v11(); virtual void setTarget(void* target);
-};
-
-extern "C" void cCTBoundObjLine_worldPoint1(t4Vector* out, void* target);
-extern "C" void cCTBoundObjLine_worldPoint2(t4Vector* out, void* target);
-extern "C" void cCTSpline_worldPoint(t4Vector* out, void* target, int corner);
-extern "C" cCamAlgo_D0A0* cSUPERPIPEChaseAlgorithm_cSUPERPIPEChaseAlgorithm(void* mem, t4Vector* a, t4Vector* b);
-extern "C" cCamAlgo_D0A0* cBoundedAlgorithm_cBoundedAlgorithm(void* mem);
-extern "C" cCamAlgo_D0A0* cSplineCamAlgorithm_cSplineCamAlgorithm(void* mem, t4Vector* a, t4Vector* b, t4Vector* c, t4Vector* d,
-                               float f0, float f1, float f2, float f3);
-extern "C" cCamAlgo_D0A0* cIdleChaseAlgorithm_cIdleChaseAlgorithm(void* mem);
-extern "C" cCamAlgo_D0A0* cMidRightChaseAlgorithm_cMidRightChaseAlgorithm(void* mem);
-extern "C" cCamAlgo_D0A0* cMidLeftChaseAlgorithm_cMidLeftChaseAlgorithm(void* mem);
-extern "C" cCamAlgo_D0A0* cManualChaseAlgorithm_cManualChaseAlgorithm(void* mem);
-extern "C" cCamAlgo_D0A0* cLazyChaseAlgorithm_cLazyChaseAlgorithm(void* mem);
-extern "C" cCamAlgo_D0A0* cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(void* mem, int index);
-extern "C" cCamAlgo_D0A0* cLookBackChaseAlgorithm_cLookBackChaseAlgorithm(void* mem);
-extern "C" cCamAlgo_D0A0* cMatrixChaseAlgorithm_cMatrixChaseAlgorithm(void* mem);
-extern "C" cCamAlgo_D0A0* cRelativeChaseAlgorithm_cRelativeChaseAlgorithm(void* mem, float angle);
-extern "C" cCamAlgo_D0A0* cDEFAULT_2ChaseAlgorithm_cDEFAULT_2ChaseAlgorithm(void* mem);
-extern "C" cCamAlgo_D0A0* cDEFAULT_4ChaseAlgorithm_cDEFAULT_4ChaseAlgorithm(void* mem);
-extern "C" cCamAlgo_D0A0* cDEFAULT_3ChaseAlgorithm_cDEFAULT_3ChaseAlgorithm(void* mem);
-extern "C" cCamAlgo_D0A0* cSPOKEChaseAlgorithm_cSPOKEChaseAlgorithm(void* mem);
-extern "C" cCamAlgo_D0A0* cPOST_RACE_1ChaseAlgorithm_cPOST_RACE_1ChaseAlgorithm(void* mem, void* target);
-extern "C" void cChaseCameraController_addAlgorithm(char* self, cCamAlgo_D0A0* algo, float blend);
+extern "C" void cCTBoundObjLine_worldPoint1(t4Vector* out, cCTBoundObjLine* line);
+extern "C" void cCTBoundObjLine_worldPoint2(t4Vector* out, cCTBoundObjLine* line);
+extern "C" void cCTSpline_worldPoint(t4Vector* out, cCTSpline* spline, int corner);
+extern "C" cChaseAlgorithm* cSUPERPIPEChaseAlgorithm_cSUPERPIPEChaseAlgorithm(void* mem, t4Vector* a, t4Vector* b);
+extern "C" cBoundedAlgorithm* cBoundedAlgorithm_cBoundedAlgorithm(void* mem);
+extern "C" cChaseAlgorithm* cSplineCamAlgorithm_cSplineCamAlgorithm(void* mem, t4Vector* a, t4Vector* b, t4Vector* c,
+                               t4Vector* d, float f0, float f1, float f2, float f3);
+extern "C" cChaseAlgorithm* cIdleChaseAlgorithm_cIdleChaseAlgorithm(void* mem);
+extern "C" cChaseAlgorithm* cMidRightChaseAlgorithm_cMidRightChaseAlgorithm(void* mem);
+extern "C" cChaseAlgorithm* cMidLeftChaseAlgorithm_cMidLeftChaseAlgorithm(void* mem);
+extern "C" cChaseAlgorithm* cManualChaseAlgorithm_cManualChaseAlgorithm(void* mem);
+extern "C" cChaseAlgorithm* cLazyChaseAlgorithm_cLazyChaseAlgorithm(void* mem);
+extern "C" cChaseAlgorithm* cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(void* mem, int index);
+extern "C" cChaseAlgorithm* cLookBackChaseAlgorithm_cLookBackChaseAlgorithm(void* mem);
+extern "C" cChaseAlgorithm* cMatrixChaseAlgorithm_cMatrixChaseAlgorithm(void* mem);
+extern "C" cChaseAlgorithm* cRelativeChaseAlgorithm_cRelativeChaseAlgorithm(void* mem, float angle);
+extern "C" cChaseAlgorithm* cDEFAULT_2ChaseAlgorithm_cDEFAULT_2ChaseAlgorithm(void* mem);
+extern "C" cChaseAlgorithm* cDEFAULT_4ChaseAlgorithm_cDEFAULT_4ChaseAlgorithm(void* mem);
+extern "C" cChaseAlgorithm* cDEFAULT_3ChaseAlgorithm_cDEFAULT_3ChaseAlgorithm(void* mem);
+extern "C" cChaseAlgorithm* cSPOKEChaseAlgorithm_cSPOKEChaseAlgorithm(void* mem);
+extern "C" cChaseAlgorithm* cPOST_RACE_1ChaseAlgorithm_cPOST_RACE_1ChaseAlgorithm(void* mem, void* target);
 
 static inline int camNetActive_D0A0(int n) { return n != 0 && n < 10; }
 
@@ -63,38 +56,40 @@ static inline int camNetActive_D0A0(int n) { return n != 0 && n < 10; }
  * and unlisted types leave no algorithm and then call through a null pointer.
  *
  * @param kind  the camera algorithm type (On Tour eCamAlgoType type)
- * @param ctx  the camera action that asked for it (On Tour cCTAction* action)
- * @param blend  blend rate; bit 1 of the controller's flags (+0x30) forces an instant switch (1.0)
+ * @param action  the camera action that asked for it: a cCTActionBoundedCam for CAMERA_ALGORITHM_TRIGGER_BOUNDED,
+ *                a cCTActionSpline for CAMERA_ALGORITHM_TRIGGER_SPLINE
+ * @param blend  blend rate; a replay (CamSwitchRecord.IsInReplay) forces an instant switch (1.0)
  */
 // Creates the chase-camera algorithm for the given kind and blends it in.
-void cChaseCameraController::createChaseAlgorithmBlend(int kind, char* ctx, float blend)
+void cChaseCameraController::createChaseAlgorithmBlend(int kind, cCTAction* action, float blend)
 {
-    cCamAlgo_D0A0* algo = 0;
+    cChaseAlgorithm* algo = 0;
     float blendRate = blend;
     if (CamSwitchRecord.IsInReplay) {
         blendRate = 1.0f;
     }
     switch (kind) {
     case CAMERA_ALGORITHM_TRIGGER_BOUNDED: {
-        int n = *(int*)SSXApp->Game->Replay;
+        int n = SSXApp->Game->Replay->State;
         if (!camNetActive_D0A0(n)) {
-            char* target = *(char**)(ctx + 8);
-            if (*(int*)(target + 0x28) == eCTBoundObjLine) {
+            cCTBoundObj* target = static_cast<cCTActionBoundedCam*>(action)->BoundObj;
+            if (target->Type == eCTBoundObjLine) {
                 void* mem = cMemMan_alloc(944, str_SUPERPIPE_Chase_Camera_Algorithm, 0x20000000, 0);
                 t4Vector lineStart;
-                cCTBoundObjLine_worldPoint1(&lineStart, target);
+                cCTBoundObjLine_worldPoint1(&lineStart, static_cast<cCTBoundObjLine*>(target));
                 t4Vector lineEnd;
-                cCTBoundObjLine_worldPoint2(&lineEnd, target);
+                cCTBoundObjLine_worldPoint2(&lineEnd, static_cast<cCTBoundObjLine*>(target));
                 algo = cSUPERPIPEChaseAlgorithm_cSUPERPIPEChaseAlgorithm(mem, &lineStart, &lineEnd);
                 break;
             }
         }
         algo = cBoundedAlgorithm_cBoundedAlgorithm(cMemMan_alloc(144, D_0045B278, 0x20000000, 0));
-        *(char**)((char*)algo + 0x80) = ctx;
+        static_cast<cBoundedAlgorithm*>(algo)->BoundAction = static_cast<cCTActionBoundedCam*>(action);
         break;
     }
     case CAMERA_ALGORITHM_TRIGGER_SPLINE: {
-        char* target = *(char**)(ctx + 8);
+        cCTActionSpline* splineAction = static_cast<cCTActionSpline*>(action);
+        cCTSpline* target = splineAction->Spline;
         void* mem = cMemMan_alloc(976, D_0045B298, 0x20000000, 0);
         t4Vector point1;
         cCTSpline_worldPoint(&point1, target, 0);
@@ -105,7 +100,8 @@ void cChaseCameraController::createChaseAlgorithmBlend(int kind, char* ctx, floa
         t4Vector point4;
         cCTSpline_worldPoint(&point4, target, 3);
         algo = cSplineCamAlgorithm_cSplineCamAlgorithm(mem, &point1, &point2, &point3, &point4,
-                          *(float*)(ctx + 0x18), *(float*)(ctx + 0x14), *(float*)(ctx + 0x1C), *(float*)(ctx + 0x10));
+                          splineAction->Time, splineAction->LeadDistance, splineAction->HeightOffset,
+                          splineAction->FieldOfView);
         break;
     }
     case CAMERA_ALGORITHM_CHASE_IDLE:
@@ -163,7 +159,7 @@ void cChaseCameraController::createChaseAlgorithmBlend(int kind, char* ctx, floa
     case CAMERA_ALGORITHM_CHASE_RELATIVE_FRONT_RIGHT: {
         float angle = (float)(kind - CAMERA_ALGORITHM_CHASE_RELATIVE_FRONT) * 0.7853982f;
         algo = cRelativeChaseAlgorithm_cRelativeChaseAlgorithm(cMemMan_alloc(0x3C0, D_0045B558, 0x20000000, 0), angle);
-        *(int*)((char*)algo + 0xC) = kind;
+        algo->AlgorithmType = kind;
         break;
     }
     case CAMERA_ALGORITHM_CHASE_NEAR: case CAMERA_ALGORITHM_CHASE_DEFAULT_2:
@@ -226,24 +222,24 @@ void cChaseCameraController::createChaseAlgorithmBlend(int kind, char* ctx, floa
         break;
     case CAMERA_ALGORITHM_REPLAY_FRONT_RIGHT:
         algo = cRelativeChaseAlgorithm_cRelativeChaseAlgorithm(cMemMan_alloc(0x3C0, D_0045B558, 0x20000000, 0), -0.3926991f);
-        *(int*)((char*)algo + 0xC) = kind;
+        algo->AlgorithmType = kind;
         break;
     case CAMERA_ALGORITHM_REPLAY_FRONT_LEFT:
         algo = cRelativeChaseAlgorithm_cRelativeChaseAlgorithm(cMemMan_alloc(0x3C0, D_0045B558, 0x20000000, 0), 0.3926991f);
-        *(int*)((char*)algo + 0xC) = kind;
+        algo->AlgorithmType = kind;
         break;
     case CAMERA_ALGORITHM_REPLAY_REAR_RIGHT:
         algo = cRelativeChaseAlgorithm_cRelativeChaseAlgorithm(cMemMan_alloc(0x3C0, D_0045B558, 0x20000000, 0), -2.3561945f);
-        *(int*)((char*)algo + 0xC) = kind;
+        algo->AlgorithmType = kind;
         break;
     case CAMERA_ALGORITHM_REPLAY_REAR_LEFT:
         algo = cRelativeChaseAlgorithm_cRelativeChaseAlgorithm(cMemMan_alloc(0x3C0, D_0045B558, 0x20000000, 0), 2.3561945f);
-        *(int*)((char*)algo + 0xC) = kind;
+        algo->AlgorithmType = kind;
         break;
     }
     algo->setTarget(Target);
-    cChaseCameraController_addAlgorithm(((char*)this), algo, blendRate);
-    algo->activate();
+    addAlgorithm(algo, blendRate);
+    algo->snapCurrent();
 }
 #endif
 
@@ -263,13 +259,13 @@ cSimpleCamera::cSimpleCamera()
 {
     t4Vector poseVec;
     poseVec.x = 0; poseVec.y = 0; poseVec.z = 0; poseVec.w = 0;
-    *(t4Vector*)&Pose = poseVec;
+    Pose.P = poseVec;
     poseVec.w = 1.0f;
     poseVec.x = 0;
     poseVec.y = 1.0f;
     poseVec.z = 0;
-    *(t4Vector*)&Pose.Q = poseVec;
-    *(t4Vector*)&Direction = t4vect_XAxis;
+    Pose.Q = poseVec;
+    Direction = t4vect_XAxis;
 }
 #endif
 
@@ -300,13 +296,13 @@ void cSimpleCamera::init(float x, float y, float z, int)
     Near = y;
     Far = z;
     poseVec.x = 0; poseVec.y = 0; poseVec.z = 0; poseVec.w = 0;
-    *(t4Vector*)&Pose = poseVec;
+    Pose.P = poseVec;
     poseVec.w = 1.0f;
     poseVec.x = 0;
     poseVec.y = 1.0f;
     poseVec.z = 0;
-    *(t4Vector*)&Pose.Q = poseVec;
-    *(t4Vector*)&Direction = t4vect_XAxis;
+    Pose.Q = poseVec;
+    Direction = t4vect_XAxis;
     cSimpleCamera_updateCamMat(this);
 }
 #endif
@@ -620,13 +616,13 @@ extern "C" void cCamera_onRestart(void)
     int n = riders->m_uiNumPlayers;
     cChaseCameraController_switchCamera_Restart(riders->PlayerCamera[0]->ChaseController);
     riders->PlayerCamera[0]->ChaseController->snapCurrent();
-    *(int*)&riders->PlayerCamera[0]->LastGroundMove = 0;
+    riders->PlayerCamera[0]->LastGroundMove = 0.0f;
     riders->PlayerCamera[0]->LastSafePositionInvalid = 1;
     if (n >= 2)
     {
         cChaseCameraController_switchCamera_Restart(riders->PlayerCamera[1]->ChaseController);
         riders->PlayerCamera[1]->ChaseController->snapCurrent();
-        *(int*)&riders->PlayerCamera[1]->LastGroundMove = 0;
+        riders->PlayerCamera[1]->LastGroundMove = 0.0f;
     }
 }
 #endif

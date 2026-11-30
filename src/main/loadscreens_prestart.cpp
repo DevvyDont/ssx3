@@ -21,8 +21,6 @@ struct tRGBInit : tRGB {
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cPreStartScreen_update);
 #ifdef SKIP_ASM
-struct cAppMan;
-void cAppMan_setNextModule(cAppMan* self, unsigned int module);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" int cPadCache_numButtons(cPadCache* pads, int port);
 extern "C" float* cPadCache_buttonValues(cPadCache* pads, int port);
@@ -53,11 +51,9 @@ void cPreStartScreen::update()
     }
     if (SSXApp->LoadingModule == 0) {
         cInitLoadScreen* loadScreen = new (str_InitLoadScreen, 0x100, 0) cInitLoadScreen;
-        cAppMan* app = (cAppMan*)SSXApp;
+        cAppMan* app = SSXApp;
         nextscreen = loadScreen;
-        // ORIGINAL-PTR: the retail symbol cAppMan_setNextModule__FP7cAppManUi mangles the module parameter as unsigned
-        // int, so the original converted the new module's pointer to it too
-        cAppMan_setNextModule(app, (unsigned int)loadScreen);
+        app->setNextModule(loadScreen);
     }
     progressivetimer += 0.01666666753590107f;
     if (PadCache->NumPadDevices > 0) {
@@ -145,8 +141,6 @@ void cInitLoadScreen::load()
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cInitLoadScreen_update);
 #ifdef SKIP_ASM
-struct cAppMan;
-void cAppMan_setNextModule(cAppMan* self, unsigned int module);
 extern char str_StartScreen[];
 
 /**
@@ -175,9 +169,7 @@ void cInitLoadScreen::update()
         }
     }
     if (SSXApp->LoadingModule == 0) {
-        // ORIGINAL-PTR: the retail symbol cAppMan_setNextModule__FP7cAppManUi mangles the module parameter as unsigned
-        // int, so the original converted the new module's pointer to it too
-        cAppMan_setNextModule((cAppMan*)SSXApp, (unsigned int)new (str_StartScreen, 0x100, 0)
+        SSXApp->setNextModule(new (str_StartScreen, 0x100, 0)
             cStartScreen(progressive ? cStartScreen::eStartScreen_Progressive : cStartScreen::eStartScreen_Legal));
     }
 }

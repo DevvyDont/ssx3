@@ -42,25 +42,25 @@ void cCameraTriggerList::reset()
     cCameraTriggerList* self = this;
     for (int i = 0; i < self->NumTriggers; i++)
     {
-        if (((int*)((tCameraTrigger**)self->Triggers)[i]->Volume))
+        if (self->Triggers[i]->Volume)
         {
-            operator_delete(((int*)((tCameraTrigger**)self->Triggers)[i]->Volume));
-            (*(int**)&((tCameraTrigger**)self->Triggers)[i]->Volume) = 0;
+            operator_delete(((int*)self->Triggers[i]->Volume));
+            self->Triggers[i]->Volume = 0;
         }
-        if (((tCameraTrigger**)self->Triggers)[i]->EnterAction)
+        if (self->Triggers[i]->EnterAction)
         {
-            ((tCameraTrigger**)self->Triggers)[i]->EnterAction->purge();
-            operator_delete((int*)((tCameraTrigger**)self->Triggers)[i]->EnterAction);
-            ((tCameraTrigger**)self->Triggers)[i]->EnterAction = 0;
+            self->Triggers[i]->EnterAction->purge();
+            operator_delete((int*)self->Triggers[i]->EnterAction);
+            self->Triggers[i]->EnterAction = 0;
         }
-        if (((tCameraTrigger**)self->Triggers)[i]->ExitAction)
+        if (self->Triggers[i]->ExitAction)
         {
-            ((tCameraTrigger**)self->Triggers)[i]->ExitAction->purge();
-            operator_delete((int*)((tCameraTrigger**)self->Triggers)[i]->ExitAction);
-            ((tCameraTrigger**)self->Triggers)[i]->ExitAction = 0;
+            self->Triggers[i]->ExitAction->purge();
+            operator_delete((int*)self->Triggers[i]->ExitAction);
+            self->Triggers[i]->ExitAction = 0;
         }
-        delete ((tCameraTrigger**)self->Triggers)[i];
-        ((tCameraTrigger**)self->Triggers)[i] = 0;
+        delete self->Triggers[i];
+        self->Triggers[i] = 0;
     }
     self->initHeader();
 }

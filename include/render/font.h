@@ -14,8 +14,7 @@
 //   [U] how retail code uses the field;
 //   [O] SSX On Tour's DWARF class cFont: the same members in the same order at the same offsets up to FontName
 //       (On Tour's size 0x90 only rounds up for its 16-aligned tARGBs; retail's are 4-aligned).
-// The t2Vector members are written as float arrays (several units define their own 2-float views); Color and
-// ShadowColor are tARGBs (ui/uithing.h).
+// Offset .. Scale are t2Vectors (bx/math3d.h); Color and ShadowColor are tARGBs (ui/uithing.h).
 
 #include "layout.h"
 #include "ui/uithing.h"          // tARGB
@@ -48,11 +47,11 @@ struct cFont {
     int FirstCode;                  // 0x0C [O]; [U] cFont_charAdvance
     int LastLinearCode;             // 0x10 [O]; [U] cFont_charAdvance
     int MaxCharHeight;              // 0x14 [O]; [U] cFont_linkFont
-    float Offset[2];                // 0x18 [O] t2Vector; [U] cFont_linkFont
-    float UVScale[2];               // 0x20 [O] t2Vector; [U] cFont_linkFont / cFont_downloadTexture
-    float ShadowOffset[2];          // 0x28 [O] t2Vector; [R] ctor (0, 0)
-    float BaseScale[2];             // 0x30 [O] t2Vector; [R] ctor (1, 1)
-    float Scale[2];                 // 0x38 [O] t2Vector; [R] ctor copies BaseScale
+    t2Vector Offset;                // 0x18 [O]; [U] cFont_linkFont
+    t2Vector UVScale;               // 0x20 [O]; [U] cFont_linkFont / cFont_downloadTexture
+    t2Vector ShadowOffset;          // 0x28 [O]; [R] ctor (0, 0)
+    t2Vector BaseScale;             // 0x30 [O]; [R] ctor (1, 1)
+    t2Vector Scale;                 // 0x38 [O]; [R] ctor copies BaseScale
     tARGB Color;                    // 0x40 [O]; [R] ctor (1, 1, 1, 1)
     tARGB ShadowColor;              // 0x50 [O]; [R] ctor (1, 0, 0, 0)
     int TextureID;                  // 0x60 [O]; [U] cFont_downloadTexture

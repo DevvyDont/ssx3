@@ -334,7 +334,7 @@ static inline cFont* font_2CA4C8(cMenuItem* item)
 static inline float width_2CA4C8(cMenuItem* item, const char* s)
 {
     cFont* f = font_2CA4C8(item);
-    return cFont_textExtent(f, s, 0, 0, f->Scale[0], f->Scale[1]);
+    return cFont_textExtent(f, s, 0, 0, f->Scale.x, f->Scale.y);
 }
 
 static inline float widthOr0_2CA4C8(cMenuItem* item, const char* s)
@@ -377,9 +377,9 @@ tRect cMenuItem::textPreRender(const char* left, const char* center, const char*
     rect.Y = zero;
     rect.X = zero;
     cFont* font = font_2CA4C8(this);
-    float lineHeight = (float)font->MaxCharHeight * font->BaseScale[1];
-    float sx = font->Scale[0] / font->BaseScale[0];
-    float sy = font->Scale[1] / font->BaseScale[1];
+    float lineHeight = (float)font->MaxCharHeight * font->BaseScale.y;
+    float sx = font->Scale.x / font->BaseScale.x;
+    float sy = font->Scale.y / font->BaseScale.y;
     sc.x = sx;
     sc.y = sy;
     rect.H = lineHeight * sy;
@@ -444,21 +444,21 @@ void cMenuItem::textRender(tRect* rect, const char* left, const char* center, co
     cFont* font = font_2CA768(this);
     t2Vector sc(2.0f, 2.0f);
     // Same-layout cast: cFont::ShadowOffset is On Tour's t2Vector, kept as float[2] in render/font.h.
-    *(t2Vector*)font->ShadowOffset = sc;
+    font->ShadowOffset = sc;
     if (left) {
         cFont_text(font_2CA768(this), rect->X + 16.0f, rect->Y + 6.0f - 1.0f, left);
     }
     if (center) {
         cFont* measureFont = font_2CA768(this);
-        float w = cFont_textExtent(measureFont, center, 0, 0, measureFont->Scale[0], measureFont->Scale[1]);
+        float w = cFont_textExtent(measureFont, center, 0, 0, measureFont->Scale.x, measureFont->Scale.y);
         cFont_text(font_2CA768(this), rect->X + (rect->W - w) * 0.5f, rect->Y + 6.0f - 1.0f, center);
     }
     if (right) {
         cFont* measureFont = font_2CA768(this);
-        float w = cFont_textExtent(measureFont, right, 0, 0, measureFont->Scale[0], measureFont->Scale[1]);
+        float w = cFont_textExtent(measureFont, right, 0, 0, measureFont->Scale.x, measureFont->Scale.y);
         cFont_text(font_2CA768(this), rect->X + (rect->W - w) - 16.0f, rect->Y + 6.0f - 1.0f, right);
     }
-    *(t2Vector*)font_2CA768(this)->ShadowOffset = t2Vector(0.0f, 0.0f);
+    font_2CA768(this)->ShadowOffset = t2Vector(0.0f, 0.0f);
 }
 #endif
 
@@ -1731,8 +1731,8 @@ void cMenuSys::render()
 {
     cMenuSys_render_sVec2 scale(0.8500000238418579f, 0.8500000238418579f);
     cFont* font = Font;
-    font->Scale[0] = font->BaseScale[0] * scale.x;
-    font->Scale[1] = font->BaseScale[1] * scale.y;
+    font->Scale.x = font->BaseScale.x * scale.x;
+    font->Scale.y = font->BaseScale.y * scale.y;
     MenuStack[MenuDepth - 1]->render();
 }
 #endif
@@ -3703,20 +3703,20 @@ void cTextMenuItem::render(tRect* rect)
     textColor.B = col->z;
     Menu->MenuSys->Font->Color = textColor;
     // Same-layout cast: cFont::ShadowOffset is On Tour's t2Vector, kept as float[2] in render/font.h.
-    *(t2Vector*)Menu->MenuSys->Font->ShadowOffset = t2Vector(2.0f, 2.0f);
+    Menu->MenuSys->Font->ShadowOffset = t2Vector(2.0f, 2.0f);
     char* label = (char*)Caption;
     if (label) {
         cFont_text(Menu->MenuSys->Font, rect->X + 16.0f, rect->Y + 6.0f - 1.0f, label);
     }
     cFont* font = Menu->MenuSys->Font;
-    float w = cFont_textExtent(font, buf, 0, 0, font->Scale[0], font->Scale[1]);
+    float w = cFont_textExtent(font, buf, 0, 0, font->Scale.x, font->Scale.y);
     cFont_text(Menu->MenuSys->Font, rect->X + (rect->W - w) - 16.0f, rect->Y + 6.0f - 1.0f, buf);
     if (focused) {
         font = Menu->MenuSys->Font;
-        float w1 = cFont_textExtent(font, buf + CursorPos, 0, 0, font->Scale[0], font->Scale[1]);
+        float w1 = cFont_textExtent(font, buf + CursorPos, 0, 0, font->Scale.x, font->Scale.y);
         font = Menu->MenuSys->Font;
         char* next = buf + 1;
-        float w2 = cFont_textExtent(font, next + CursorPos, 0, 0, font->Scale[0], font->Scale[1]);
+        float w2 = cFont_textExtent(font, next + CursorPos, 0, 0, font->Scale.x, font->Scale.y);
         float x1 = rect->X + (rect->W - w1) - 16.0f;
         float bot = rect->Y + rect->H - 6.0f;
         float x2 = rect->X + (rect->W - w2) - 16.0f;
@@ -3761,7 +3761,7 @@ void cTextMenuItem::render(tRect* rect)
         *GrMan->m_pCurrentDrawState->m_textureState.m_texid = -1;
         GrMan->RenderTriStrip(4, cursorVerts, 0);
     }
-    *(t2Vector*)Menu->MenuSys->Font->ShadowOffset = t2Vector(0.0f, 0.0f);
+    Menu->MenuSys->Font->ShadowOffset = t2Vector(0.0f, 0.0f);
 }
 #endif
 
@@ -3868,7 +3868,7 @@ static inline cFont* font_2CEEE8(cColorMenuItem* item)
 static inline float textWidth_2CEEE8(cColorMenuItem* item, const char* str)
 {
     cFont* f = font_2CEEE8(item);
-    return cFont_textExtent(f, str, 0, 0, f->Scale[0], f->Scale[1]);
+    return cFont_textExtent(f, str, 0, 0, f->Scale.x, f->Scale.y);
 }
 
 #define MAX_2CEEE8(a, b) ((a) > (b) ? (a) : (b))
@@ -3896,7 +3896,7 @@ extern "C" sRect_2CEEE8* cColorMenuItem_preRender(sRect_2CEEE8* ret, cColorMenuI
     rect.y = z;
     rect.x = z;
     cFont* font = font_2CEEE8(item);
-    rect.h = (float)font->MaxCharHeight * font->BaseScale[1] + 12.0f;
+    rect.h = (float)font->MaxCharHeight * font->BaseScale.y + 12.0f;
     rect.w = MAX_2CEEE8(MAX_2CEEE8(textWidth_2CEEE8(item, ColorNames[0]), textWidth_2CEEE8(item, ColorNames[1])),
                      textWidth_2CEEE8(item, ColorNames[2]));
     rect.w = rect.w + textWidth_2CEEE8(item, buf) + 144.0f;
@@ -3955,7 +3955,7 @@ void cColorMenuItem::render(tRect* rect)
     textClr.B = col->z;
     Menu->MenuSys->Font->Color = textClr;
     // Same-layout cast: cFont::ShadowOffset is On Tour's t2Vector, kept as float[2] in render/font.h.
-    *(t2Vector*)Menu->MenuSys->Font->ShadowOffset = t2Vector(2.0f, 2.0f);
+    Menu->MenuSys->Font->ShadowOffset = t2Vector(2.0f, 2.0f);
     cFont_text(Menu->MenuSys->Font, rect->X + 16.0f, rect->Y + 6.0f - 1.0f,
                   ColorNames[Adjust]);
     char buf[0x10];
@@ -3963,7 +3963,7 @@ void cColorMenuItem::render(tRect* rect)
             fptodp(colorChannel(Color, Adjust)),
             (int)(colorChannel(Color, Adjust) * 255.99000549316406f));
     cFont* font = Menu->MenuSys->Font;
-    float w = cFont_textExtent(font, buf, 0, 0, font->Scale[0], font->Scale[1]);
+    float w = cFont_textExtent(font, buf, 0, 0, font->Scale.x, font->Scale.y);
     cFont_text(font, textX - w, rect->Y + 6.0f - 1.0f, buf);
 
     tARGB rampStart = *Color;
@@ -5016,10 +5016,10 @@ extern "C" tRect* cGraphMenuItem_preRender(tRect* ret, cGraphMenuItem* item)
     }
     int minHeight = focused ? 80 : 20;
     cFont* font = font_2D0D48(item);
-    float lh = (float)font->MaxCharHeight * font->BaseScale[1];
-    float w = cFont_textExtent(font, (char*)item->Caption, 0, 0, font->Scale[0], font->Scale[1]);
+    float lh = (float)font->MaxCharHeight * font->BaseScale.y;
+    float w = cFont_textExtent(font, (char*)item->Caption, 0, 0, font->Scale.x, font->Scale.y);
     cFont* font2 = font_2D0D48(item);
-    float w2 = cFont_textExtent(font2, str_9_999_9_999, 0, 0, font2->Scale[0], font2->Scale[1]);
+    float w2 = cFont_textExtent(font2, str_9_999_9_999, 0, 0, font2->Scale.x, font2->Scale.y);
     if (w < w2) w = w2;
     tRect rect;
     float zero = 0.0f;
@@ -5036,7 +5036,7 @@ extern "C" tRect* cGraphMenuItem_preRender(tRect* ret, cGraphMenuItem* item)
         rect.H = height;
     } else {
         cFont* font3 = font_2D0D48(item);
-        rect.H = (float)font3->MaxCharHeight * font3->BaseScale[1] + 12.0f;
+        rect.H = (float)font3->MaxCharHeight * font3->BaseScale.y + 12.0f;
     }
     rect.W = (float)margin + w + 64.0f;
     *ret = rect;
@@ -5246,7 +5246,7 @@ void cGraphMenuItem::render(tRect* rect)
     int focused = this == Menu->getFocusItem();
     Menu->drawBox1(rect, focused);
     cFont* font = Menu->MenuSys->Font;
-    float lineH = (float)font->MaxCharHeight * font->BaseScale[1];
+    float lineH = (float)font->MaxCharHeight * font->BaseScale.y;
     cMenuItem_textRender1_sVec3* col =
         this == Menu->getFocusItem() ? &kTextSelectedColor : &kTextUnselectedColor;
     tARGB textColor;
@@ -5255,7 +5255,7 @@ void cGraphMenuItem::render(tRect* rect)
     textColor.G = col->y;
     textColor.B = col->z;
     Menu->MenuSys->Font->Color = textColor;
-    *(sVec2r_D0EF8*)Menu->MenuSys->Font->ShadowOffset = sVec2r_D0EF8(2.0f, 2.0f);
+    Menu->MenuSys->Font->ShadowOffset = t2Vector(2.0f, 2.0f);
     cFont_text(Menu->MenuSys->Font, rect->X + 16.0f, rect->Y + 6.0f - 1.0f, ((char*)Caption));
     if (IsEditMode && focused) {
         cBXString str = prettyFloat(((sGraphPt_D0EF8*)Points)[OnPoint].x) + str_comma

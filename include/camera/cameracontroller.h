@@ -30,6 +30,7 @@
 struct cCameraAlgoList;
 struct cInput;
 struct cCamera;
+struct cCameraAlgorithm;
 struct cManualCameraAlgorithm;
 struct cEditorCameraAlgorithm;
 
@@ -105,7 +106,9 @@ struct cManualCameraController : public cCameraController {
     virtual void snapCurrent() __asm__("cManualCameraController_snapCurrent");  // 4
     cManualCameraAlgorithm* getManualAlgo() __asm__("cManualCameraController_getManualAlgo");
     cEditorCameraAlgorithm* getEditorAlgo() __asm__("cManualCameraController_getEditorAlgo");
-    void addAlgorithm(int algo, int deleteAlgorithmOnDestruction) __asm__("cManualCameraController_addAlgorithm");
+    // [O] addAlgorithm(cCameraAlgorithm* algo, bool deleteAlgorithmOnDestruction); the flag stays an int here
+    void addAlgorithm(cCameraAlgorithm* algo, int deleteAlgorithmOnDestruction)
+        __asm__("cManualCameraController_addAlgorithm");
     void setCurrentAlgorithmType(int msg) __asm__("cManualCameraController_setCurrentAlgorithmType");
     int getCurrentAlgorithmType() __asm__("cManualCameraController_getCurrentAlgorithmType");
 };

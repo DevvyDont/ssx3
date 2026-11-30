@@ -56,7 +56,7 @@ struct cUITextureBank {
     cUIEngine* mpEngine;                         // 0x014 [O]
 
     // Methods bound to their retail symbols by asm labels.
-    void setData(int id, void* vdata) __asm__("cUITextureBank_setData");
+    void setData(const char* pShapeName, void* vdata) __asm__("cUITextureBank_setData");   // [O] pShapeName
     cTextureElement* getElementByHashname(int id) __asm__("cUITextureBank_getElementByHashname");
     int getTextureByHashname(int key) __asm__("cUITextureBank_getTextureByHashname");
 

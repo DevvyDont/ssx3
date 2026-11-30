@@ -7,6 +7,7 @@
 #include "camera/cameracontroller.h"
 #include "camera/cameraalgolist.h"
 #include "ai/rider.h"
+#include "ai/ai.h"
 #include "camera/race/racealgorithms.h"
 #include "camera/camerajitterer.h"
 #include "camera/cameraalgorithms.h"
@@ -17,6 +18,8 @@
 #include "main/game.h"
 #include "main/ssxapp.h"
 #include "intersect/worldline.h"
+#include "input/input.h"
+#include "replay/replay.h"
 
 // R5900 128-bit GPR quadword, for functions that copy a 16-byte block via a
 // single lq/sq pair instead of word-by-word.
@@ -110,102 +113,52 @@ cCamera::~cCamera()
 //100%
 INCLUDE_ASM("camera/camera", cCamera_init);
 #ifdef SKIP_ASM
-extern "C" void cManualCameraController_setCurrentAlgorithmType(void* self, int msg);
-extern "C" void cChaseCameraController_setTarget(cChaseCameraController* self, int* p);
-extern "C" void cChaseCameraController_switchCamera_Volume(cChaseCameraController* self, int mode, int arg, float blend);
-void cChaseAlgorithm_setTarget(void* self, int val);
-void* cCamera_snapResultAlgorithm(void* self);
 extern const char str_RiderCameraTarget[];
 extern void* cRiderCameraTarget_vtbl[];
-
-struct sCamCtrl_15DE60
-{
-    char pad_0x00[0xC];
-    int viewport;   // 0xC
-};
-
-struct sCamera_15DE60
-{
-    char pad_0x00[0xC];
-    float f0C;      // 0xC
-    float f10;      // 0x10
-    float f14;      // 0x14
-    int index;      // 0x18
-    char pad_0x1C[0xA4 - 0x1C];
-    sCamCtrl_15DE60* manual;   // 0xA4
-    sCamCtrl_15DE60* chase;    // 0xA8
-    sCamCtrl_15DE60* script;   // 0xAC
-    int fB0;        // 0xB0
-    int fB4;        // 0xB4
-    char pad_0xB8[0x454 - 0xB8];
-    int f454;       // 0x454
-    int f458;       // 0x458
-    int f45C;       // 0x45C
-    int f460;       // 0x460
-};
-
-struct sCamWorld_15DE60
-{
-    char pad_0x00[0xC];
-    char* riders;   // 0xC
-};
-
-struct sApp_15DE60
-{
-    char pad_0x00[0x84];
-    sCamWorld_15DE60* world;   // 0x84
-    char pad_0x88[0xB0 - 0x88];
-    int viewports[4];          // 0xB0
-};
-
 
 /**
  * Sets up the camera for one view: limits, controllers, rider target and stream focus.
  *
- * The float arguments are misnamed: MIPS EABI passes them in order, so nearPlane is stored as MaxView,
- * farPlane as MinNear and riderIndex as MaxFar (On Tour: init(float v, float nearPlane, float farPlane, int
- * riderIndex)).
+ * Gives the manual and script controllers input 0 and the chase controller the view's input, selects
+ * CAMERA_ALGORITHM_MANUAL, gives the chase controller and ResultAlgorithm a new cRiderCameraTarget on the view's
+ * rider, switches the chase camera to the player's choice (CAMERA_ALGORITHM_CHASE_PREFERRED), snaps the result and
+ * uses stream focus 0 or 1.
  *
- * Gives the manual and script controllers input 0 and the chase controller the view's input, selects the
- * manual algorithm 0x51, gives the chase controller and ResultAlgorithm a new cRiderCameraTarget on the
- * view's rider, switches the chase camera to the player's choice (0x4C), snaps the result and uses stream
- * focus 0 or 1.
- *
- * @param riderIndex  view index (also picks the rider and the stream focus)
- * @param view  stored as MaxView (the maximum field of view; see above)
+ * @param view  stored as MaxView (the maximum field of view)
  * @param nearPlane  stored as MinNear
  * @param farPlane  stored as MaxFar
+ * @param riderIndex  view index (also picks the rider and the stream focus)
  */
-extern "C" void cCamera_init(sCamera_15DE60* self, int riderIndex, float view, float nearPlane, float farPlane)
+void cCamera::init(float view, float nearPlane, float farPlane, int riderIndex)
 {
-    self->f0C = view;
-    self->f10 = nearPlane;
-    self->f14 = farPlane;
-    self->index = riderIndex;
-    self->f460 = 0;
-    self->manual->viewport = ((sApp_15DE60*)SSXApp)->viewports[0];
-    cManualCameraController_setCurrentAlgorithmType(self->manual, 81);
-    self->chase->viewport = ((sApp_15DE60*)SSXApp)->viewports[riderIndex];
+    MaxView = view;
+    MinNear = nearPlane;
+    MaxFar = farPlane;
+    ViewIndex = riderIndex;
+    LastGroundMove = 0.0f;
+    ManualController->Input = SSXApp->Inputs[0];
+    ManualController->setCurrentAlgorithmType(CAMERA_ALGORITHM_MANUAL);
+    ChaseController->Input = SSXApp->Inputs[riderIndex];
     cRiderCameraTarget* riderRef = (cRiderCameraTarget*)operator new(8, str_RiderCameraTarget, 0, 0);
     VPTR_AT(riderRef, 0) = cRiderCameraTarget_vtbl;
-    (*(int*)&riderRef->Rider) = *(int*)(((sApp_15DE60*)SSXApp)->world->riders + (riderIndex << 2) + 0x28);
-    ((cChaseCameraController*)self->chase)->setTarget((int*)riderRef);
-    ((cChaseCameraController*)self->chase)->switchCamera_Volume(76, 0, 1.0f);
-    cChaseAlgorithm_setTarget((char*)self + 0xC0, (int)riderRef);
-    cCamera_snapResultAlgorithm(self);
-    self->f454 = 0;
-    self->f458 = 0;
-    self->f45C = 0;
+    riderRef->Rider = SSXApp->Game->AI->Riders[riderIndex];
+    ChaseController->setTarget(riderRef);
+    ChaseController->switchCamera_Volume(CAMERA_ALGORITHM_CHASE_PREFERRED, 0, 1.0f);
+    ResultAlgorithm.setTarget(riderRef);
+    snapResultAlgorithm();
+    MaxShakeVariance = 0.0f;
+    DoingCamShake = 0;
+    DoingCamShakeLastFrame = 0;
     switch (riderIndex) {
     case cGameViewMan::kPlayer1View:
-        self->fB0 = 0;
+        StreamFocusID = 0;
         break;
     case cGameViewMan::kPlayer2View:
-        self->fB0 = 1;
+        StreamFocusID = 1;
         break;
     }
-    self->fB4 = 0;
-    self->script->viewport = ((sApp_15DE60*)SSXApp)->viewports[0];
+    bStreamIsReady = 0;
+    ScriptController->Input = SSXApp->Inputs[0];
 }
 #endif
 
@@ -276,19 +229,13 @@ INCLUDE_ASM("camera/camera", cSimpleCamera_setupCamWithPosAndTarget);
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
 
-// A transform as position + rotation quaternion, returned by value (tPose_tPose builds one from a matrix).
-struct sXf {
-    t4Vector pos;
-    t4Vector rot;
-};
-
 extern t4Matrix CamAxisFlip_E050 __asm__("CamAxisFlip");
 
 
 extern "C" void* cDEFAULT_3ChaseAlgorithm_cDEFAULT_3ChaseAlgorithm(void* self);
 extern "C" void cLookAtChaseAlgorithm_calcPitchHeading(void* self, int a1);
 extern "C" void cLookAtChaseAlgorithm_calcPose(void* self);
-extern "C" sXf cLookAtChaseAlgorithm_getPose_E050(void* a1) __asm__("cLookAtChaseAlgorithm_getPose");
+extern "C" tPose cLookAtChaseAlgorithm_getPose_E050(void* a1) __asm__("cLookAtChaseAlgorithm_getPose");
 void cDEFAULT_3ChaseAlgorithm__cDEFAULT_3ChaseAlgorithm_E050(void* self, int flags)
     __asm__("_$_24cDEFAULT_3ChaseAlgorithm");
 
@@ -439,10 +386,10 @@ void cSimpleCamera::setupCamWithPosAndTarget(const t4Vector* camPos, const t4Vec
     lookAtAlgo->CamTargetPos.w = 1.0f;
     cLookAtChaseAlgorithm_calcPitchHeading(lookAtAlgo, 1);
     cLookAtChaseAlgorithm_calcPose(lookAtAlgo);
-    sXf out = cLookAtChaseAlgorithm_getPose_E050(lookAtAlgo);
-    t4Vector* poseQuat = (t4Vector*)(&Pose.Q);
-    t4Matrix* camMatrix = (t4Matrix*)(&CamMat);
-    *(sXf*)&Pose = out;
+    tPose out = cLookAtChaseAlgorithm_getPose_E050(lookAtAlgo);
+    t4Vector* poseQuat = &Pose.Q;
+    t4Matrix* camMatrix = &CamMat;
+    Pose = out;
     vu0CopyMtx_E050(camMatrix, &CamAxisFlip_E050);
     t4Matrix rot;
     vu0QuatToMtx_E050(&rot, poseQuat);
@@ -451,19 +398,19 @@ void cSimpleCamera::setupCamWithPosAndTarget(const t4Vector* camPos, const t4Vec
     posePos.x = Pose.P.x;
     posePos.y = Pose.P.y;
     posePos.z = Pose.P.z;
-    out.rot.x = -posePos.x;
-    out.rot.y = -posePos.y;
-    out.rot.z = -posePos.z;
-    out.pos.x = -posePos.x;
-    out.pos.y = -posePos.y;
-    out.pos.z = -posePos.z;
-    out.pos.w = 1.0f;
-    vu0TransMtx_E050(camMatrix, out.pos);
-    out.pos.x = CamMat.row[0].z;
-    out.pos.y = CamMat.row[1].z;
-    out.pos.z = CamMat.row[2].z;
-    out.pos.w = 0.0f;
-    Direction = out.pos;
+    out.Q.x = -posePos.x;
+    out.Q.y = -posePos.y;
+    out.Q.z = -posePos.z;
+    out.P.x = -posePos.x;
+    out.P.y = -posePos.y;
+    out.P.z = -posePos.z;
+    out.P.w = 1.0f;
+    vu0TransMtx_E050(camMatrix, out.P);
+    out.P.x = CamMat.row[0].z;
+    out.P.y = CamMat.row[1].z;
+    out.P.z = CamMat.row[2].z;
+    out.P.w = 0.0f;
+    Direction = out.P;
     cDEFAULT_3ChaseAlgorithm__cDEFAULT_3ChaseAlgorithm_E050(lookAtAlgo, 2);
 }
 #endif
@@ -1039,7 +986,7 @@ struct sHit_EE00 {
     char pad_0x20[0x60];
 } __attribute__((aligned(16)));
 
-extern "C" float cBXNash_terrainIntersect1(void* world, void* seg, sHit_EE00* out, int a3);
+extern "C" float cBXNash_terrainIntersect1(void* world, void* seg, sHit_EE00* out, tIntHint* hint);
 extern "C" int cChaseCameraController_shouldDoExtraGroundTest(void* self);
 
 static inline const t4Vector& Forward_EE00()
@@ -1243,7 +1190,7 @@ void cCamera::avoidGround()
         dir = -1.0f;
     ScaleEq_EE00(screenLeft, dir * 50.0f / Length_EE00(screenLeft));
     cWorldLine line(Add_EE00(testHigh, screenLeft), Add_EE00(testLow, screenLeft), 0.5f, kIntPrecision_High);
-    float hitFraction = cBXNash_terrainIntersect1(nash, &line, &info, (int)(&IntersectionHint[0]));
+    float hitFraction = cBXNash_terrainIntersect1(nash, &line, &info, &IntersectionHint);
     if (hitFraction > 0.0f) {
         float normZ = info.normal.z;
         float move;
@@ -2035,8 +1982,6 @@ void cManualCameraAlgorithm::snap(int)
 //100%
 INCLUDE_ASM("camera/camera", cManualCameraAlgorithm_update);
 #ifdef SKIP_ASM
-// PORT: cInput_getValue returns a float (input axis value, $f0).
-extern "C" float cInput_getValue(int pad, int axis);
 extern "C" float fSin(float x);
 extern "C" float fCos(float x);
 
@@ -2126,12 +2071,12 @@ static inline float ffloor_0015FD50(float x)
 // PORT: g++ `>?` / `<?` (max/min) operators.
 void cManualCameraAlgorithm::update()
 {
-    int input = (int)SSXApp->Game->ViewMan->PlayerCamera[0]->ManualController->Input;
-    float speed = cInput_getValue(input, 52);
-    float ry = cInput_getValue(input, 49);
-    float rx = cInput_getValue(input, 0x30);
-    float mf = cInput_getValue(input, 50);
-    float ms = cInput_getValue(input, 51);
+    cInput* input = SSXApp->Game->ViewMan->PlayerCamera[0]->ManualController->Input;
+    float speed = input->getValue(52);
+    float ry = input->getValue(49);
+    float rx = input->getValue(0x30);
+    float mf = input->getValue(50);
+    float ms = input->getValue(51);
     float rs = speed >? 2.0f;
     float pitch = fcClamp_0015FD50(Pitch + rs * (ry * 0.6283185482025146f) * 0.01666666753590107f,
                                    -1.5707963705062866f, 1.5707963705062866f);
@@ -2481,7 +2426,6 @@ void cManualChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* oth
 //100%
 INCLUDE_ASM("camera/camera", cManualChaseAlgorithm_update);
 #ifdef SKIP_ASM
-extern "C" float cInput_getValue(int pad, int axis);
 extern "C" void cLookAtChaseAlgorithm_setupChaseData(void* self, struct cChaseSetup* out, float a, float b, float c, float d,
                               float e, float f, float g, float h);
 extern "C" void cLookAtChaseAlgorithm_calcLookVectorFromPitchAndHeading(void* self, void* out);
@@ -2579,19 +2523,12 @@ static inline float Clamp_1604B8(float v, float lo, float hi)
 }
 
 
-struct sGame_1604B8 {
-    char pad0[0x84];
-    char* f84;          // 0x84
-    char pad88[0xB0 - 0x88];
-    int pads[4];        // 0xB0
-};
-
 /**
  * Runs one frame of the manual chase camera: the player orbits the rider and zooms with three analogue axes.
  *
  * Runs setupChaseData (cLookAtChaseAlgorithm_setupChaseData) with the standard smoothing constants, then reads cInput_getValue channels
- * 0xBE, 0xBF and 0xC0 (negated) of the pad SSXApp->pads selects through +0x84, +0x28, +0x28, squaring each but
- * keeping its sign. They drive three globals shared by every manual chase camera: heading D_004A127C (+= 0.05 * x,
+ * 0xBE, 0xBF and 0xC0 (negated) of the replay pad's input (SSXApp->Inputs[Game->Replay->PadNum]), squaring each
+ * but keeping its sign. They drive three globals shared by every manual chase camera: heading D_004A127C (+= 0.05 * x,
  * wrapped into [0, 2pi]), pitch D_004A1280 (+= 0.05 * y, clamped to 0..0.48pi) and distance D_004A1284 (*= 1 + 0.05 *
  * z, clamped to 150..850). Pitch and Heading take the globals, CamTargetPos becomes the setup's target position and
  * Position sits that distance back along the look vector (cLookAtChaseAlgorithm_calcLookVectorFromPitchAndHeading, normalised).
@@ -2603,11 +2540,10 @@ void cManualChaseAlgorithm::update()
             0.29420721530914307f,
                   0.8513929843902588f, 0.8500000238418579f, 0.9700000286102295f, 0.10000000149011612f,
                   0.6000000238418579f);
-    sGame_1604B8* app = (sGame_1604B8*)SSXApp;
-    int inputPad = app->pads[*(int*)(*(char**)(app->f84 + 0x28) + 0x28)];
-    float ax = cInput_getValue(inputPad, 190);
-    float ay = cInput_getValue(inputPad, 191);
-    float az = -cInput_getValue(inputPad, 0xC0);
+    cInput* inputPad = SSXApp->Inputs[SSXApp->Game->Replay->PadNum];
+    float ax = inputPad->getValue(190);
+    float ay = inputPad->getValue(191);
+    float az = -inputPad->getValue(0xC0);
     ax *= Abs_1604B8(ax);
     ay *= Abs_1604B8(ay);
     az *= Abs_1604B8(az);
@@ -3228,6 +3164,7 @@ struct sVec4R : t4Vector
 {
     sVec4R() {}
     sVec4R(float ax, float ay, float az, const float& aw) { x = ax; y = ay; z = az; w = aw; }
+    sVec4R(const t4Vector& v) : t4Vector(v) {}
 } __attribute__((aligned(16)));
 
 
@@ -3271,7 +3208,7 @@ static inline float Length_13F0(const sVec4R& v)
 }
 
 // PORT: PS2-only VU0 inline asm (vector at pointer times scalar).
-static inline sVec4R ScaleP_13F0(float s, const sVec4R* v)
+static inline sVec4R ScaleP_13F0(float s, const t4Vector* v)
 {
     sVec4R r;
     int t;
@@ -3288,7 +3225,7 @@ static inline sVec4R ScaleP_13F0(float s, const sVec4R* v)
 }
 
 // PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline sVec4R Scale_13F0(float s, const sVec4R& v)
+static inline sVec4R Scale_13F0(float s, const t4Vector& v)
 {
     sVec4R r;
     int t;
@@ -3305,7 +3242,7 @@ static inline sVec4R Scale_13F0(float s, const sVec4R& v)
 }
 
 // PORT: PS2-only VU0 inline asm (vector add).
-static inline sVec4R Add_13F0(const sVec4R& a, const sVec4R& b)
+static inline sVec4R Add_13F0(const t4Vector& a, const t4Vector& b)
 {
     sVec4R r;
     __asm__(
@@ -3319,20 +3256,13 @@ static inline sVec4R Add_13F0(const sVec4R& a, const sVec4R& b)
     return r;
 }
 
-static inline sVec4R Get_13F0(cSplineCamAlgorithm* self, int slot)
-{
-    char* o = (char*)self->Target;
-    sVEntry<sVec4R(void*)>* vEntry = &(*(sVEntry<sVec4R(void*)>**)o)[slot];
-    return vEntry->fn(vthis(o, *vEntry));
-}
-
 /**
  * Moves the spline camera one frame along its path at constant speed and aims it ahead of the rider.
  *
  * Evaluates the x/y/z splines (+0x390/+0x39C/+0x3A8, cCubicSplineInterpolant_evaluate) one 1/60 s step past LastEvaluatedTime (capped at
  * TotalTime), then rescales the step so the camera moves Speed / 60 units: LastEvaluatedTime advances by the step
  * times (Speed / 60) / distance and Position is re-evaluated there. CamTargetPos becomes the target's position +
- * HeightOffset up (t4vect_ZAxis) + LeadDistance along the target's front (target slots 1 and 4).
+ * HeightOffset up (t4vect_ZAxis) + LeadDistance along the target's front (Target->getPosition, getFront).
  */
 void cSplineCamAlgorithm::update()
 {
@@ -3342,7 +3272,7 @@ void cSplineCamAlgorithm::update()
     float nextTime = (LastEvaluatedTime + 0.01666666753590107f) <? TotalTime;
     float speed = Speed * 0.01666666753590107f;
     {
-        sVec4R prev = *(sVec4R*)&Position;
+        sVec4R prev = Position;
         sVec4R cur(cCubicSplineInterpolant_evaluate(sx, nextTime), cCubicSplineInterpolant_evaluate(sy, nextTime), cCubicSplineInterpolant_evaluate(sz, nextTime), 1.0f);
         sVec4R step = Sub_13F0(cur, prev);
         float len = Length_13F0(step);
@@ -3350,13 +3280,13 @@ void cSplineCamAlgorithm::update()
             float lastTime = LastEvaluatedTime;
             float nt = (lastTime + (nextTime - lastTime) / (len / speed)) <? TotalTime;
             LastEvaluatedTime = nt;
-            *(sVec4R*)&Position = sVec4R(cCubicSplineInterpolant_evaluate(sx, nt), cCubicSplineInterpolant_evaluate(sy,
+            Position = sVec4R(cCubicSplineInterpolant_evaluate(sx, nt), cCubicSplineInterpolant_evaluate(sy,
                     nt), cCubicSplineInterpolant_evaluate(sz, nt), 1.0f);
         }
     }
-    *(sVec4R*)&CamTargetPos =
-        Add_13F0(Add_13F0(Get_13F0(this, 1), ScaleP_13F0(HeightOffset, (const sVec4R*)&t4vect_ZAxis)),
-                 Scale_13F0(LeadDistance, Get_13F0(this, 4)));
+    CamTargetPos =
+        Add_13F0(Add_13F0(Target->getPosition(), ScaleP_13F0(HeightOffset, &t4vect_ZAxis)),
+                 Scale_13F0(LeadDistance, Target->getFront()));
 }
 #endif
 
@@ -3708,13 +3638,13 @@ void operator_delete(int* ptr);
  *
  * @param target  the new cRiderCameraTarget (owned by the controller)
  */
-void cChaseCameraController::setTarget(int* target)
+void cChaseCameraController::setTarget(cRiderCameraTarget* target)
 {
-    int* old = (int*)Target;
+    cRiderCameraTarget* old = Target;
     if (old != 0) {
-        operator_delete(old);
+        operator_delete((int*)old);
     }
-    Target = (cRiderCameraTarget*)target;
+    Target = target;
 }
 #endif
 
@@ -3909,7 +3839,6 @@ void cChaseCameraController::addAlgorithm(cCameraAlgorithm* algo, float w)
 INCLUDE_ASM("camera/camera", cChaseCameraController_switchCamera_UserChange);
 #ifdef SKIP_ASM
 extern int persistentPlayerChoiceType[2];
-extern "C" void* cChaseCameraController_createChaseAlgorithmCut(void*, int, int);
 
 /**
  * Stores the player's chosen chase camera and switches to it when nothing overrides it.
@@ -3924,7 +3853,7 @@ void cChaseCameraController::switchCamera_UserChange(int type)
     CamSwitchRecord.PlayerChoiceType = type;
     persistentPlayerChoiceType[Target->Rider->mViewIndex] = type;
     if (!CamSwitchRecord.IsInVolume && !CamSwitchRecord.IsInReplay && !CamSwitchRecord.IsSlow) {
-        cChaseCameraController_createChaseAlgorithmCut(this, type, 0);
+        createChaseAlgorithmCut(type, 0);
     }
 }
 #endif
@@ -3932,7 +3861,6 @@ void cChaseCameraController::switchCamera_UserChange(int type)
 //100%
 INCLUDE_ASM("camera/camera", cChaseCameraController_switchCamera_EndReplay);
 #ifdef SKIP_ASM
-extern "C" void* cChaseCameraController_createChaseAlgorithmCut(void*, int, int);
 
 /**
  * Leaves replay camera mode and cuts back to the normal chase camera.
@@ -3949,7 +3877,7 @@ void cChaseCameraController::switchCamera_EndReplay()
     if (!CamSwitchRecord.IsSlow) {
         mode = CamSwitchRecord.PlayerChoiceType;
     }
-    cChaseCameraController_createChaseAlgorithmCut(this, mode, (int)CamSwitchRecord.TriggerAction);
+    createChaseAlgorithmCut(mode, CamSwitchRecord.TriggerAction);
 }
 #endif
 
@@ -3970,17 +3898,16 @@ void cChaseCameraController::switchCamera_ReplayToggle(int mode)
     CamSwitchRecord.IsInReplay = 1;
     if (mode == CAMERA_ALGORITHM_CHASE_PREFERRED) {
         mode = CamSwitchRecord.PlayerChoiceType;
-        cChaseCameraController_createChaseAlgorithmCut(this, mode, 0);
+        createChaseAlgorithmCut(mode, 0);
     } else if (mode == CAMERA_ALGORITHM_WEBCAM) {
         if (CamSwitchRecord.IsInVolume)
-            cChaseCameraController_createChaseAlgorithmCut(this, CamSwitchRecord.VolumeType,
-                    (int)CamSwitchRecord.TriggerAction);
+            createChaseAlgorithmCut(CamSwitchRecord.VolumeType, CamSwitchRecord.TriggerAction);
         else if (CamSwitchRecord.IsSlow)
-            cChaseCameraController_createChaseAlgorithmCut(this, CAMERA_ALGORITHM_CHASE_SPOKE, 0);
+            createChaseAlgorithmCut(CAMERA_ALGORITHM_CHASE_SPOKE, 0);
         else
-            cChaseCameraController_createChaseAlgorithmCut(this, CamSwitchRecord.PlayerChoiceType, 0);
+            createChaseAlgorithmCut(CamSwitchRecord.PlayerChoiceType, 0);
     } else {
-        cChaseCameraController_createChaseAlgorithmCut(this, mode, 0);
+        createChaseAlgorithmCut(mode, 0);
     }
     CamSwitchRecord.LatestReplayType = mode;
 }
@@ -3989,7 +3916,6 @@ void cChaseCameraController::switchCamera_ReplayToggle(int mode)
 //100%
 INCLUDE_ASM("camera/camera", cChaseCameraController_switchCamera_Volume);
 #ifdef SKIP_ASM
-extern "C" void* cChaseCameraController_createChaseAlgorithmBlend(void*, int, int, float);
 
 /**
  * Switches the chase camera for a camera-trigger volume.
@@ -4001,7 +3927,7 @@ extern "C" void* cChaseCameraController_createChaseAlgorithmBlend(void*, int, in
  * @param action  the trigger's action (cCTAction *)
  * @param blend  blend rate
  */
-void cChaseCameraController::switchCamera_Volume(int mode, int action, float blend)
+void cChaseCameraController::switchCamera_Volume(int mode, cCTAction* action, float blend)
 {
     if (mode == CAMERA_ALGORITHM_CHASE_PREFERRED) {
         CamSwitchRecord.IsInVolume = 0;
@@ -4009,11 +3935,11 @@ void cChaseCameraController::switchCamera_Volume(int mode, int action, float ble
     } else {
         CamSwitchRecord.VolumeType = mode;
         CamSwitchRecord.IsInVolume = 1;
-        CamSwitchRecord.TriggerAction = (cCTAction*)action;
+        CamSwitchRecord.TriggerAction = action;
     }
     int ok = !CamSwitchRecord.IsInReplay ? 1 : CamSwitchRecord.LatestReplayType == CAMERA_ALGORITHM_WEBCAM;
     if (ok) {
-        cChaseCameraController_createChaseAlgorithmBlend(this, mode, action, blend);
+        createChaseAlgorithmBlend(mode, action, blend);
     }
 }
 #endif
@@ -4022,7 +3948,6 @@ void cChaseCameraController::switchCamera_Volume(int mode, int action, float ble
 INCLUDE_ASM("camera/camera", cChaseCameraController_switchCamera_Chapter);
 #ifdef SKIP_ASM
 extern "C" void cCamera_invalidateSafePosition();
-extern "C" void* cChaseCameraController_createChaseAlgorithmBlend(void*, int, int, float);
 
 /**
  * Re-applies the chase camera at a chapter change.
@@ -4037,7 +3962,7 @@ void cChaseCameraController::switchCamera_Chapter()
     if (mode == CAMERA_ALGORITHM_WEBCAM)
         mode = CamSwitchRecord.PlayerChoiceType;
     cCamera_invalidateSafePosition();
-    cChaseCameraController_createChaseAlgorithmBlend(this, mode, 0, 1.0f);
+    createChaseAlgorithmBlend(mode, 0, 1.0f);
 }
 #endif
 
@@ -4065,7 +3990,6 @@ void cChaseCameraController::switchCamera_SoftReset()
 //100%
 INCLUDE_ASM("camera/camera", cChaseCameraController_switchCamera_Restart);
 #ifdef SKIP_ASM
-extern "C" void* cChaseCameraController_createChaseAlgorithmCut(void*, int, int);
 
 /**
  * Soft-resets the chase camera and cuts to the player's choice.
@@ -4075,7 +3999,7 @@ extern "C" void* cChaseCameraController_createChaseAlgorithmCut(void*, int, int)
 void* cChaseCameraController::switchCamera_Restart()
 {
     switchCamera_SoftReset();
-    return cChaseCameraController_createChaseAlgorithmCut(this, CamSwitchRecord.PlayerChoiceType, 0);
+    return createChaseAlgorithmCut(CamSwitchRecord.PlayerChoiceType, 0);
 }
 #endif
 
@@ -4096,7 +4020,7 @@ void cChaseCameraController::switchCamera_Slow()
     if (!CamSwitchRecord.IsInVolume && !CamSwitchRecord.IsInReplay) {
         float blendTime = cRider_getMotionState(Target->Rider) == MS_Handplant ? 1.2000000476837158f
                                                                                : 0.6000000238418579f;
-        cChaseCameraController_createChaseAlgorithmBlend(this, CAMERA_ALGORITHM_CHASE_SPOKE, 0,
+        createChaseAlgorithmBlend(CAMERA_ALGORITHM_CHASE_SPOKE, 0,
                                                          blendTime * 0.01666666753590107f);
     }
 }
@@ -4115,7 +4039,7 @@ void cChaseCameraController::switchCamera_EndSlow()
 {
     CamSwitchRecord.IsSlow = 0;
     if (!CamSwitchRecord.IsInVolume && !CamSwitchRecord.IsInReplay) {
-        cChaseCameraController_createChaseAlgorithmBlend(this, CamSwitchRecord.PlayerChoiceType, 0,
+        createChaseAlgorithmBlend(CamSwitchRecord.PlayerChoiceType, 0,
                                                          0.0066666672937572f);
     }
 }
@@ -4130,12 +4054,11 @@ INCLUDE_ASM("camera/camera", cChaseCameraController_switchCamera_EndRace);
 void cChaseCameraController::switchCamera_EndRace()
 {
     if (!CamSwitchRecord.IsInVolume) {
-        cChaseCameraController_createChaseAlgorithmBlend(this, 68, 0, 0.016793444752693176f);
+        createChaseAlgorithmBlend(68, 0, 0.016793444752693176f);
     }
 }
 #endif
 
-extern "C" void* cChaseCameraController_createChaseAlgorithmCut(void*, int, int);
 
 //100%
 INCLUDE_ASM("camera/camera", cChaseCameraController_switchCamera_EndPostRace__FPv);
@@ -4149,7 +4072,7 @@ INCLUDE_ASM("camera/camera", cChaseCameraController_switchCamera_EndPostRace__FP
  */
 void* cChaseCameraController::switchCamera_EndPostRace()
 {
-    return cChaseCameraController_createChaseAlgorithmCut(this, CamSwitchRecord.PlayerChoiceType, 0);
+    return createChaseAlgorithmCut(CamSwitchRecord.PlayerChoiceType, 0);
 }
 #endif
 
@@ -4599,16 +4522,13 @@ void cLookAtChaseAlgorithm::setupHalfPipeCam(cChaseSetup* trig)
 INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_updateCamTarget);
 #ifdef SKIP_ASM
 /**
- * Aims the chase camera at the rider: copies the setup's target position (+0x10, On Tour TPos) into CamTargetPos.
+ * Aims the chase camera at the rider: copies the setup's target position (TPos) into CamTargetPos.
  *
  * @param setup  the frame's chase setup (On Tour const cChaseSetup&)
- * @return the copied position (On Tour's returns void)
  */
-extern "C" cQuad128 cLookAtChaseAlgorithm_updateCamTarget(cLookAtChaseAlgorithm* self, cChaseSetup* setup)
+void cLookAtChaseAlgorithm::updateCamTarget(cChaseSetup* setup)
 {
-    cQuad128 targetPos = *(cQuad128*)&setup->TPos;
-    *(cQuad128*)&self->CamTargetPos = targetPos;
-    return targetPos;
+    CamTargetPos = setup->TPos;
 }
 #endif
 
@@ -5441,28 +5361,28 @@ extern "C" int doRenderAirTargetGraph(void) {
 //100%
 INCLUDE_ASM("camera/camera", getAirPositionCamCSI);
 #ifdef SKIP_ASM
-extern int cLookAtChaseAlgorithm_curAirPositionSpline;
+extern cCubicSplineInterpolant* cLookAtChaseAlgorithm_curAirPositionSpline;
 
 /**
  * Returns cLookAtChaseAlgorithm_curAirPositionSpline: the AirPositionSpline that cLookAtChaseAlgorithm_updateAirCam evaluated this frame, or 0.
  *
  * @return the spline's address (0 when no air curve is running; cLookAtChaseAlgorithm_airSplineActiveFlag is the matching flag)
  */
-extern "C" int getAirPositionCamCSI(void) {
+extern "C" cCubicSplineInterpolant* getAirPositionCamCSI(void) {
     return cLookAtChaseAlgorithm_curAirPositionSpline;
 }
 #endif
 //100%
 INCLUDE_ASM("camera/camera", getAirTargetCamCSI);
 #ifdef SKIP_ASM
-extern int cLookAtChaseAlgorithm_curAirTargetSpline;
+extern cCubicSplineInterpolant* cLookAtChaseAlgorithm_curAirTargetSpline;
 
 /**
  * Returns cLookAtChaseAlgorithm_curAirTargetSpline: the AirTargetSpline that cLookAtChaseAlgorithm_updateAirCam evaluated this frame, or 0.
  *
  * @return the spline's address (0 when no air curve is running)
  */
-extern "C" int getAirTargetCamCSI(void) {
+extern "C" cCubicSplineInterpolant* getAirTargetCamCSI(void) {
     return cLookAtChaseAlgorithm_curAirTargetSpline;
 }
 #endif
@@ -5759,8 +5679,8 @@ void cLookAtChaseAlgorithm::updateAirCam(cChaseSetup* info, float fullScalar, fl
         LastAirTargetDelta = yc;
         cLookAtChaseAlgorithm_airSplineActiveFlag = 1;
         // PORT: spline pointers kept in int globals.
-        cLookAtChaseAlgorithm_curAirPositionSpline = (int)(&AirPositionSpline);
-        cLookAtChaseAlgorithm_curAirTargetSpline = (int)(&AirTargetSpline);
+        cLookAtChaseAlgorithm_curAirPositionSpline = &AirPositionSpline;
+        cLookAtChaseAlgorithm_curAirTargetSpline = &AirTargetSpline;
     } else {
         cLookAtChaseAlgorithm_airSplineActiveFlag = 0;
         cLookAtChaseAlgorithm_curAirPositionSpline = 0;
@@ -6373,14 +6293,14 @@ extern "C" int doRenderHalfPipeAngleGraph(void) {
 //100%
 INCLUDE_ASM("camera/camera", getHalfPipeAngleCSI);
 #ifdef SKIP_ASM
-extern int cLookAtChaseAlgorithm_curHalfPipeAngleSpline;
+extern cCubicSplineInterpolant* cLookAtChaseAlgorithm_curHalfPipeAngleSpline;
 
 /**
  * Returns cLookAtChaseAlgorithm_curHalfPipeAngleSpline: the HalfPipeAngleSpline that cLookAtChaseAlgorithm_updateHalfPipeCam last evaluated.
  *
  * @return the spline's address (0 until one is evaluated; never cleared afterwards, cLookAtChaseAlgorithm_halfPipeSplineActiveFlag is the activity flag)
  */
-extern "C" int getHalfPipeAngleCSI(void) {
+extern "C" cCubicSplineInterpolant* getHalfPipeAngleCSI(void) {
     return cLookAtChaseAlgorithm_curHalfPipeAngleSpline;
 }
 #endif
@@ -6786,8 +6706,7 @@ void cLookAtChaseAlgorithm::updateHalfPipeCam(cChaseSetup* info, float blendOut)
             if (F_164878(564) < F_164878(560)) {
                 float timeFraction = F_164878(564) / F_164878(560);
                 cLookAtChaseAlgorithm_halfPipeSplineActiveFlag = 1;
-                // PORT: spline pointer kept in an int global.
-                cLookAtChaseAlgorithm_curHalfPipeAngleSpline = (int)(S_164878 + 0x334);
+                cLookAtChaseAlgorithm_curHalfPipeAngleSpline = &HalfPipeAngleSpline;
                 float fraction = cCubicSplineInterpolant_evaluate(S_164878 + 0x334, timeFraction);
                 float sn, cs;
                 fSinCos(&sn, &cs, fraction * F_164878(568) * 0.5f);
@@ -7045,21 +6964,20 @@ struct sVec4 : t4Vector
 {
     sVec4() {}
     sVec4(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-    sVec4& operator+=(const sVec4& b);
 } __attribute__((aligned(16)));
 
 // PORT: PS2-only VU0 inline asm (vector add, in place).
-inline sVec4& sVec4::operator+=(const sVec4& b)
+static inline t4Vector& AddEq_165938(t4Vector& v, const t4Vector& b)
 {
     __asm__(
         "lqc2      $vf3, %1\n"
         "lqc2      $vf4, %2\n"
         "vadd.xyzw $vf5, $vf3, $vf4\n"
         "sqc2      $vf5, %0\n"
-        : "=m"(*this)
-        : "m"(*this), "m"(b)
+        : "=m"(v)
+        : "m"(v), "m"(b)
         : "memory");
-    return *this;
+    return v;
 }
 
 int BXrand();
@@ -7105,7 +7023,7 @@ static inline float Lerp_165938(const float& a, const float& b, float k)
 }
 
 // PORT: PS2-only VU0 inline asm (a - b).
-static inline sVec4 Sub_165938(const sVec4& a, const sVec4& b)
+static inline sVec4 Sub_165938(const t4Vector& a, const t4Vector& b)
 {
     sVec4 r;
     __asm__(
@@ -7253,12 +7171,12 @@ void cLookAtChaseAlgorithm::updateCameraShake(int flag, int sel, float base, flo
     y += Lerp_165938(SecondaryShakeLastYTarget, SecondaryShakeYTarget, ySecondaryFraction);
     z += Lerp_165938(SecondaryShakeLastZTarget, SecondaryShakeZTarget, zSecondaryFraction);
     float amp;
-    if (sel && Length_165938(Sub_165938(*(sVec4*)&CamTargetPos, *(sVec4*)&Position)) <= 150.0f) {
-        amp = Length_165938(Sub_165938(*(sVec4*)&CamTargetPos, *(sVec4*)&Position)) * 0.1f;
+    if (sel && Length_165938(Sub_165938(CamTargetPos, Position)) <= 150.0f) {
+        amp = Length_165938(Sub_165938(CamTargetPos, Position)) * 0.1f;
     } else {
         amp = 15.0f;
     }
-    *(sVec4*)&CamTargetPos += Scale_165938(sVec4(x, y, z, 0.0f), scale * amp);
+    AddEq_165938(CamTargetPos, Scale_165938(sVec4(x, y, z, 0.0f), scale * amp));
 }
 #endif
 
@@ -8056,12 +7974,13 @@ INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_snapCurrent);
 /**
  * Snaps the camera to its current target: calls its own slot 3 (snap) with the target rider's subject id.
  *
- * The id comes from slot 7 of the target rider's cRider vtable (+0x6C0).
+ * The id comes from slot 7 of the target rider's cRider vtable (+0x6C0, getAIIndex). The vtable entry is read by
+ * hand: a real virtual call `snap(...)` re-derives the entry address and schedules differently.
  */
 void cLookAtChaseAlgorithm::snapCurrent()
 {
-    sVEntry<void*(void*, void*)>* vt = (sVEntry<void*(void*, void*)>*)VPTR_OF(cCameraAlgorithm, this);
-    vt[3].fn(vthis(this, vt[3]), (void*)Target->Rider->getAIIndex());
+    sVEntry<void*(void*, int)>* vt = (sVEntry<void*(void*, int)>*)VPTR_OF(cCameraAlgorithm, this);
+    vt[3].fn(vthis(this, vt[3]), Target->Rider->getAIIndex());
 }
 #endif
 
@@ -10059,7 +9978,7 @@ void cLookBackChaseAlgorithm::update()
                   0.8500000238418579f, 0.9700000286102295f, 0.10000000149011612f, 0.6000000238418579f);
     float zero = 0.0f;
     setupHalfPipeCam((cChaseSetup*)((char*)&info));
-    cLookAtChaseAlgorithm_updateCamTarget(((cLookAtChaseAlgorithm*)this), &info);
+    updateCamTarget(&info);
     cLookAtChaseAlgorithm_setupCamDirection(((char*)this), &info);
     cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), &info, 193.1998291015625f, zero, 76.68663024902344f,
             zero, 1.7668397426605225f,
@@ -10203,7 +10122,7 @@ void cMidRightChaseAlgorithm::update()
     float k = 0.9800000190734863f;
     setupHandplantBlend(&info);
     setupHalfPipeCam((cChaseSetup*)((char*)&info));
-    cLookAtChaseAlgorithm_updateCamTarget(((cLookAtChaseAlgorithm*)this), &info);
+    updateCamTarget(&info);
     cLookAtChaseAlgorithm_setupCamDirection(((char*)this), &info);
     cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), &info, 555.0844116210938f, 11.549837112426758f,
             76.68663024902344f, 307.0549621582031f,
@@ -10344,7 +10263,7 @@ void cMidLeftChaseAlgorithm::update()
     float k = 0.9800000190734863f;
     setupHandplantBlend(&info);
     setupHalfPipeCam((cChaseSetup*)((char*)&info));
-    cLookAtChaseAlgorithm_updateCamTarget(((cLookAtChaseAlgorithm*)this), &info);
+    updateCamTarget(&info);
     cLookAtChaseAlgorithm_setupCamDirection(((char*)this), &info);
     cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), &info, 555.0844116210938f, 11.549837112426758f,
             76.68663024902344f, 307.0549621582031f,

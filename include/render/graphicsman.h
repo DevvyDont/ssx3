@@ -255,7 +255,8 @@ public:
     virtual void ShadowClearLockTexture(int texid, const tARGB& clearCol) = 0;                           // slot 55: [O] reference parameters as On Tour; [R] cPS2GraphicsMan_ShadowClearLockTexture
     virtual int GetTextureWidth(int texid) = 0;                                                          // slot 56: [R] cPS2GraphicsMan_GetTextureWidth
     virtual int GetTextureHeight(int texid) = 0;                                                         // slot 57: [R] cPS2GraphicsMan_GetTextureHeight
-    virtual int GetTexel(unsigned int textureId, float u, float v, int filter);                          // slot 58: [R] cPS2GraphicsMan_GetTexel; O/O/O/O?
+    // slot 58: [R] cPS2GraphicsMan_GetTexel; [O] tARGB GetTexel(unsigned int, float, float, eGMFilterMode)
+    virtual tARGB GetTexel(unsigned int textureId, float u, float v, int filter) __asm__("cGraphicsMan_GetTexel");
     virtual void CreateScreenGrabTexture(tScreenGrabHandle& screenGrabHandle, unsigned int width, unsigned int height)
         __asm__("cGraphicsMan_CreateScreenGrabTexture__FPvT0"); // slot 59: [O] reference parameters as On Tour; [R] cPS2GraphicsMan_CreateScreenGrabTexture
     // slot 60: [O] reference parameters as On Tour; [R] cPS2GraphicsMan_RemoveScreenGrabTexture

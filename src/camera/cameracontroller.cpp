@@ -112,7 +112,7 @@ void cCameraController::snapCurrent()
 }
 #endif
 
-extern "C" void* cCameraAlgoList_removeAll(int);
+extern "C" void* cCameraAlgoList_removeAll(cCameraAlgoList* list);
 
 //100%
 INCLUDE_ASM("camera/cameracontroller", cCameraController_clearAlgorithms__FPv);
@@ -128,7 +128,7 @@ void* cCameraController_clearAlgorithms(void* vself);
  */
 void* cCameraController::clearAlgorithms()
 {
-    return cCameraAlgoList_removeAll((int)AlgorithmList);
+    return cCameraAlgoList_removeAll(AlgorithmList);
 }
 #endif
 
@@ -234,7 +234,7 @@ void cManualCameraController::snapCurrent()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("camera/cameracontroller", cManualCameraController_addAlgorithm);
 #ifdef SKIP_ASM
-extern "C" void cCameraAlgoList_insert(void* list, int a, int b, float w);
+extern "C" void cCameraAlgoList_insert(cCameraAlgoList* list, cCameraAlgorithm* algo, int owned, float w);
 
 /**
  * Makes an algorithm the manual controller's only one: clears the list, then inserts it with a full blend.
@@ -244,7 +244,7 @@ extern "C" void cCameraAlgoList_insert(void* list, int a, int b, float w);
  * @param algo  the camera algorithm to use
  * @param deleteAlgorithmOnDestruction  nonzero when the list should delete the algorithm when it removes it
  */
-void cManualCameraController::addAlgorithm(int algo, int deleteAlgorithmOnDestruction)
+void cManualCameraController::addAlgorithm(cCameraAlgorithm* algo, int deleteAlgorithmOnDestruction)
 {
     cCameraController_clearAlgorithms(this);
     cCameraAlgoList_insert(AlgorithmList, algo, deleteAlgorithmOnDestruction, 1.0f);
@@ -254,7 +254,6 @@ void cManualCameraController::addAlgorithm(int algo, int deleteAlgorithmOnDestru
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("camera/cameracontroller", cManualCameraController_setCurrentAlgorithmType);
 #ifdef SKIP_ASM
-extern "C" void cManualCameraController_addAlgorithm(cManualCameraController* self, int a, int b);
 
 /**
  * Switches the manual camera controller to its editor or its manual algorithm.
@@ -269,10 +268,10 @@ void cManualCameraController::setCurrentAlgorithmType(int msg)
 {
     switch (msg) {
     case CAMERA_ALGORITHM_EDITOR:
-        addAlgorithm((int)EditorAlgo, 0);
+        addAlgorithm(EditorAlgo, 0);
         break;
     case CAMERA_ALGORITHM_MANUAL:
-        addAlgorithm((int)ManualAlgo, 0);
+        addAlgorithm(ManualAlgo, 0);
         break;
     }
 }
@@ -333,7 +332,7 @@ int cChaseCameraController::shouldDoExtraGroundTest()
 //100%
 INCLUDE_ASM("camera/cameracontroller", cChaseCameraController_createChaseAlgorithmCut);
 #ifdef SKIP_ASM
-extern "C" void* cChaseCameraController_createChaseAlgorithmBlend(void*, int, int, float);
+extern "C" void* cChaseCameraController_createChaseAlgorithmBlend(void*, int, cCTAction*, float);
 
 /**
  * Switches the chase camera to an algorithm type with an immediate cut (no blend).
@@ -345,7 +344,7 @@ extern "C" void* cChaseCameraController_createChaseAlgorithmBlend(void*, int, in
  * @param action  the camera-trigger action that asked for the switch, if any (On Tour cCTAction*)
  * @return no meaningful value (cChaseCameraController_createChaseAlgorithmBlend returns nothing)
  */
-void* cChaseCameraController::createChaseAlgorithmCut(int type, int action)
+void* cChaseCameraController::createChaseAlgorithmCut(int type, cCTAction* action)
 {
     return cChaseCameraController_createChaseAlgorithmBlend(this, type, action, 1.0f);
 }

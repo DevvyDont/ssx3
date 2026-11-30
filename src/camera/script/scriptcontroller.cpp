@@ -89,11 +89,10 @@ cScriptCameraController::~cScriptCameraController()
 INCLUDE_ASM("camera/script/scriptcontroller", cScriptCameraController_addCamera);
 #ifdef SKIP_ASM
 int cScriptPlayerEntity_GetType(void* self);
-void cScriptAlgorithm_setScriptObj(void* self, int val);
-extern "C" void* cScriptManualAlgorithm_cScriptManualAlgorithm(cScriptManualAlgorithm* self);
-extern "C" void* cScriptPointAlgorithm_cScriptPointAlgorithm(cScriptPointAlgorithm* self);
-extern "C" void* cScriptTargetAlgorithm_cScriptTargetAlgorithm(cScriptTargetAlgorithm* self);
-extern "C" void* cScriptRelativeAlgorithm_cScriptRelativeAlgorithm(cScriptRelativeAlgorithm* self);
+extern "C" cScriptAlgorithm* cScriptManualAlgorithm_cScriptManualAlgorithm(cScriptManualAlgorithm* self);
+extern "C" cScriptAlgorithm* cScriptPointAlgorithm_cScriptPointAlgorithm(cScriptPointAlgorithm* self);
+extern "C" cScriptAlgorithm* cScriptTargetAlgorithm_cScriptTargetAlgorithm(cScriptTargetAlgorithm* self);
+extern "C" cScriptAlgorithm* cScriptRelativeAlgorithm_cScriptRelativeAlgorithm(cScriptRelativeAlgorithm* self);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 // PORT: cScriptCameraController_addAlgorithm is defined with (self, algo); this caller passes a third int argument.
 extern "C" void cScriptCameraController_addAlgorithm_3(void* self, void* algo, int a) __asm__("cScriptCameraController_addAlgorithm");
@@ -113,7 +112,7 @@ extern char str_Algorithmic_Script_Camera_Algo[];
  */
 void cScriptCameraController::addCamera(cScriptObjCamera* cam)
 {
-    void* ctl;
+    cScriptAlgorithm* ctl;
     switch (cScriptPlayerEntity_GetType(cam->mpCameraEntity->mpEntity))
     {
     case kScriptCam_Manual:
@@ -131,10 +130,9 @@ void cScriptCameraController::addCamera(cScriptObjCamera* cam)
     default:
         return;
     }
-    // PORT: the camera pointer is passed through an int parameter.
-    cScriptAlgorithm_setScriptObj(ctl, (int)cam);
-    cam->mpCameraAlgorithm = (cScriptAlgorithm*)ctl;
-    cScriptCameraController_addAlgorithm_3(((char*)this), ctl, 1);
+    ctl->setScriptObj(cam);
+    cam->mpCameraAlgorithm = ctl;
+    cScriptCameraController_addAlgorithm_3(this, ctl, 1);
     IsActive = 1;
 }
 #endif
@@ -273,9 +271,9 @@ INCLUDE_ASM("camera/script/scriptcontroller", cScriptAlgorithm_setScriptObj__FPv
  *
  * @param val  the script camera object (On Tour cScriptObjCamera*)
  */
-void cScriptAlgorithm::setScriptObj(int val)
+void cScriptAlgorithm::setScriptObj(cScriptObjCamera* val)
 {
-    ScriptObj = (cScriptObjCamera*)val;
+    ScriptObj = val;
 }
 #endif
 

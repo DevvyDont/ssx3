@@ -16169,7 +16169,7 @@ extern char str_dot_dot_dot[];
 static inline void Measure1B9950(cUIText* text, const char* s, tRect* out)
 {
     cFont* f = (cFont*)cUIText_getFont(text);
-    cFont_textExtent(f, s, out, 0, f->Scale[0], f->Scale[1]);
+    cFont_textExtent(f, s, out, 0, f->Scale.x, f->Scale.y);
 }
 
 /**
@@ -16191,8 +16191,8 @@ void cFEStateCreateStep1::setFittedText(cUIText* text, char* str)
     cFont* font = (cFont*)cUIText_getFont(text);
     float sx = scale.x;
     float sy = scale.y;
-    font->Scale[0] = font->BaseScale[0] * sx;
-    font->Scale[1] = font->BaseScale[1] * sy;
+    font->Scale.x = font->BaseScale.x * sx;
+    font->Scale.y = font->BaseScale.y * sy;
     int i = strlen(str) - 1;
     char buf[80];
     strcpy(buf, str);
@@ -22682,7 +22682,7 @@ extern char str_dot_dot_dot[];
 static inline void Measure1C2578(cUIText* text, const char* s, tRect* out)
 {
     cFont* f = (cFont*)cUIText_getFont(text);
-    cFont_textExtent(f, s, out, 0, f->Scale[0], f->Scale[1]);
+    cFont_textExtent(f, s, out, 0, f->Scale.x, f->Scale.y);
 }
 
 /**
@@ -22707,8 +22707,8 @@ void cFEStateNetQuickMessages::setFittedText(cUIText* vtext, char* str)
     cFont* font = (cFont*)cUIText_getFont(text);
     float sx = scale.x;
     float sy = scale.y;
-    font->Scale[0] = font->BaseScale[0] * sx;
-    font->Scale[1] = font->BaseScale[1] * sy;
+    font->Scale.x = font->BaseScale.x * sx;
+    font->Scale.y = font->BaseScale.y * sy;
     int i = strlen(str) - 1;
     char buf[80];
     strcpy(buf, str);

@@ -1394,10 +1394,10 @@ void cFont::textf1(int fmt, float posX, float posY, float sx, float sy, ...)
 {
     char *ap;
     cFont_textf1_va_start(ap);
-    Scale[0] = BaseScale[0] * sx;
-    Scale[1] = BaseScale[1] * sy;
+    Scale.x = BaseScale.x * sx;
+    Scale.y = BaseScale.y * sy;
     cFont_vtextf_C9D0(this, fmt, ap);
-    *(V2_C9D0*)&Scale[0] = *(V2_C9D0*)&BaseScale[0];
+    Scale = BaseScale;
 }
 #endif
 

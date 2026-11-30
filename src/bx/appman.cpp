@@ -147,15 +147,13 @@ int cAppMan::run(cExecutionMan* exec, int ac, char** av)
 INCLUDE_ASM("bx/appman", cAppMan_setNextModule__FP7cAppManUi);
 #ifdef SKIP_ASM
 /**
- * Records which module the application manager should switch to next.
+ * Records which module the application manager should switch to next (mainLoop loads it).
  *
- * @param module  the module, stored in LoadingModule
+ * @param next  the module, stored in LoadingModule
  */
-void cAppMan::setNextModule(unsigned int module)
+void cAppMan::setNextModule(cAppModule* next)
 {
-    // ORIGINAL-PTR: the retail symbol cAppMan_setNextModule__FP7cAppManUi mangles the module parameter as unsigned
-    // int, so the original converted it back to the module pointer too
-    LoadingModule = (cAppModule*)module;
+    LoadingModule = next;
 }
 #endif
 

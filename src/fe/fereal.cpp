@@ -20,6 +20,7 @@
 #include "online/commsystem.h"
 #include "online/gamecomm.h"
 #include "main/ssxapp.h"
+#include "main/loadscreens.h"
 #include "render/graphicsman.h"
 #include "render/playerlights.h"
 #include "animation/animdatabase.h"
@@ -110,10 +111,9 @@ extern "C" cUIState* cFEStateCharSetup_cFEStateCharSetup(void* self, void* owner
 extern "C" cUIState* cFEStateEventSelect_cFEStateEventSelect1(void* self, void* owner, int a);
 extern "C" cUIState* cFEStateMainMenu_cFEStateMainMenu1(void* self, void* owner);
 extern "C" cUIState* cFEStateOptionsSaveLoad_cFEStateOptionsSaveLoad1(void* self, void* owner);
-unsigned int cPreGameLoadScreen_cPreGameLoadScreen(void* mem);
-void* cPreFELoadScreen_cPreFELoadScreen(void* self);
+cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* mem);
+cPreFELoadScreen* cPreFELoadScreen_cPreFELoadScreen(void* self);
 class cAppMan;
-void cAppMan_setNextModule(cAppMan* self, unsigned int module);
 extern "C" cUIState* cFEStateTitle_cFEStateTitle1(void* self, void* owner);
 extern "C" cUIState* cFEStateLodgeRiderDetail_cFEStateLodgeRiderDetail(void* self, void* owner);
 extern "C" cUIState* cFEStateRiderDetail_cFEStateRiderDetail(void* self, void* owner, int a);
@@ -247,7 +247,7 @@ extern "C" void* cFECustom_getNextState(void** self, sFEStateGNS* st, int pData)
         }
         case 1:
             SSXApp->UseRealFE = 0;
-            cAppMan_setNextModule((cAppMan*)SSXApp, (unsigned int)cPreFELoadScreen_cPreFELoadScreen(cMemMan_alloc(8, str_cPreFELoadScreen, 0x100, 0)));
+            SSXApp->setNextModule(cPreFELoadScreen_cPreFELoadScreen(cMemMan_alloc(8, str_cPreFELoadScreen, 0x100, 0)));
             return 0;
         }
     case 1:
@@ -277,7 +277,8 @@ extern "C" void* cFECustom_getNextState(void** self, sFEStateGNS* st, int pData)
         cFEPopupSelectMultiplayerMode_selectedMode = pData != 0;
         return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, str_cFEStateCharSelect, 0, 0), *self, 0);
     case 23:
-        cAppMan_setNextModule((cAppMan*)SSXApp, cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, str_cPreGameLoadScreen, 0x100, 0)));
+        SSXApp->setNextModule(
+            cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, str_cPreGameLoadScreen, 0x100, 0)));
         return 0;
     case 9:
     case 11:
@@ -303,7 +304,8 @@ extern "C" void* cFECustom_getNextState(void** self, sFEStateGNS* st, int pData)
                 }
                 nr->submit();
                 D_004A19DC = 1;
-                cAppMan_setNextModule((cAppMan*)SSXApp, cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, str_cPreGameLoadScreen, 0x100, 0)));
+                SSXApp->setNextModule(
+                    cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, str_cPreGameLoadScreen, 0x100, 0)));
                 break;
             }
             case 2:
@@ -420,7 +422,8 @@ extern "C" void* cFECustom_getNextState(void** self, sFEStateGNS* st, int pData)
         break;
     case 20:
     case 21:
-        cAppMan_setNextModule((cAppMan*)SSXApp, cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, str_cPreGameLoadScreen, 0x100, 0)));
+        SSXApp->setNextModule(
+            cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, str_cPreGameLoadScreen, 0x100, 0)));
         break;
     case 39:
         switch (pData) {
@@ -433,7 +436,8 @@ extern "C" void* cFECustom_getNextState(void** self, sFEStateGNS* st, int pData)
             cBENewRaceInterface_newRace.iLocationIdx = cBENewPlayerInterface_getLastHub(pl, 0);
             cBENewRaceInterface_bIsBamLocation = 1;
             nr->submit();
-            cAppMan_setNextModule((cAppMan*)SSXApp, cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, str_cPreGameLoadScreen, 0x100, 0)));
+            SSXApp->setNextModule(
+                cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, str_cPreGameLoadScreen, 0x100, 0)));
             break;
         }
         case 1:
@@ -500,8 +504,7 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-void cAppMan_setNextModule(struct cAppMan* app, unsigned int module);
-unsigned int cPreGameLoadScreen_cPreGameLoadScreen(void* mem);
+cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* mem);
 extern "C" cUIState* cFEStateCharSelect_cFEStateCharSelect(void* mem, void* owner, int a2);
 extern "C" cUIState* cFEStateCharSetup_cFEStateCharSetup(void* mem, void* owner, int a2);
 extern "C" cUIState* cFEStateRiderDetail_cFEStateRiderDetail(void* mem, void* owner, int a2);
@@ -678,8 +681,7 @@ cUIState* cFECustom::getPrevState(cUIState* desc, int stateData)
             return cFEStateOptionsSaveLoad_cFEStateOptionsSaveLoad1(
                 cMemMan_alloc(76, str_cFEStateOptionsSaveLoad, 0, 0), mpEngine);
         case 1:
-            cAppMan_setNextModule((struct cAppMan*)SSXApp,
-                                  cPreGameLoadScreen_cPreGameLoadScreen(
+            SSXApp->setNextModule(cPreGameLoadScreen_cPreGameLoadScreen(
                                       cMemMan_alloc(8, str_cPreGameLoadScreen, 0x100, 0)));
             break;
         case 2:

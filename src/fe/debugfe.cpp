@@ -17,6 +17,7 @@
 #include "be/beintnewrace.h"
 #include "online/commsystem.h"
 #include "main/ssxapp.h"
+#include "main/loadscreens.h"
 #include "render/playerlights.h"
 
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
@@ -838,8 +839,7 @@ extern "C" void LobbyMan_joinRoomAt(void* a, int b, int c);
 extern "C" int cCommSystem_isChannelConnected(void* comm, int ch);
 extern "C" void cGameComm_construct(int ch, int host);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-void* cPreGameLoadScreen_cPreGameLoadScreen(void* mem);
-void cAppMan_setNextModule(cAppMan* app, unsigned int module);
+cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* mem);
 extern "C" void cCommSystem_netConnLocalAddr(void* comm, int* info);
 extern "C" void cVoipMan_connect(void* p, int ip);
 extern "C" void cVoipMan_turnVoiceOn(void* p);
@@ -988,7 +988,8 @@ void cDebugLobbyScreen::runStateMachine()
             if (cCommSystem_isChannelConnected(cCommSystem_mCommSystem, self->mGameChannel) != 0) {
                 int info[4];
                 cGameComm_construct(self->mGameChannel, LobbyMan_mLobbyMan->mIsHost);
-                cAppMan_setNextModule((cAppMan*)SSXApp, (unsigned int)cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, str_cPreGameLoadScreen, 0x100, 0)));
+                SSXApp->setNextModule(
+                    cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, str_cPreGameLoadScreen, 0x100, 0)));
                 cCommSystem_netConnLocalAddr(cCommSystem_mCommSystem, info);
                 cVoipMan_connect(VoipMan, info[0]);
                 cVoipMan_turnVoiceOn(VoipMan);
@@ -1458,8 +1459,8 @@ extern "C" void cCommSystem_netConnLocalAddr(void* comm, int* out);
 
 static inline void scale17E5C8(cFont* f, float s)
 {
-    f->Scale[0] = f->BaseScale[0] * s;
-    f->Scale[1] = f->BaseScale[1] * s;
+    f->Scale.x = f->BaseScale.x * s;
+    f->Scale.y = f->BaseScale.y * s;
 }
 
 // The menu on top of the menu system's stack, or 0 when no menu is open. (cFont's Color is a tARGB stored as float[4]:
@@ -1879,8 +1880,8 @@ void cDebugFE::load()
     Font = new (str_DebugFont, 0, 0) cFont(str_data_fonts_debugfnt_sfn, 0);
     t2Vector sc(1.600000023841858f, 1.600000023841858f);
     // cFont keeps its t2Vectors (BaseScale, Scale) as float[2]: the same two floats.
-    *(t2Vector*)&Font->BaseScale[0] = sc;
-    *(t2Vector*)&Font->Scale[0] = *(t2Vector*)&Font->BaseScale[0];
+    Font->BaseScale = sc;
+    Font->Scale = Font->BaseScale;
     ParticleTID = -1;
     SHAPEFILE* data = (SHAPEFILE*)FILE_loadz(str_data_textures_dot_ssh, 0x100);
     // ORIGINAL-PTR: a shape file's table holds each shape's byte offset from the start of the file (a file blob)

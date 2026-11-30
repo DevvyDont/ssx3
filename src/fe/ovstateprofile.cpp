@@ -10,6 +10,7 @@
 #include "fe/ovstateprofile.h"
 #include "fe/ovstateautosave.h"
 #include "main/ssxapp.h"
+#include "main/loadscreens.h"
 #include "util/bxmemcard.h"
 #include "util/locale.h"
 #include "ui/uitext.h"
@@ -814,8 +815,7 @@ extern "C" void cGame_exit(void* game, int a);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFEStateTitle_cFEStateTitle1(void* self, void* mgr);
 extern "C" void* cFEStateLodge_cFEStateLodge(void* self, void* mgr);
-void* cPreGameLoadScreen_cPreGameLoadScreen(void* self);
-void cAppMan_setNextModule(cAppMan* self, unsigned int module);
+cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* self);
 extern "C" int cBENewRaceInterface_setGameMode(void* iface, int mode);
 extern "C" int cBENewRaceInterface_setGameEvent(void* iface, int ev);
 extern "C" int cBENewPlayerInterface_getLastHub(void* self, int index);
@@ -849,7 +849,8 @@ void cOVState_AUTOSAVE::onDestroyScreen()
         cBENewRaceInterface_newRace.iLocationIdx = cBENewPlayerInterface_getLastHub(player, 0);
         cBENewRaceInterface_bIsBamLocation = 1;
         race->submit();
-        cAppMan_setNextModule((cAppMan*)SSXApp, (unsigned int)cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, str_cPreGameLoadScreen_b, 0x100, 0)));
+        SSXApp->setNextModule(
+            cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, str_cPreGameLoadScreen_b, 0x100, 0)));
     }
 }
 #endif

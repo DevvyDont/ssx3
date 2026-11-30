@@ -233,7 +233,7 @@ void cHUDRadar::calcLayout(tRect* screenRect, tRect* area)
     float textHeight;
     if (cHUDRadar_texturesLoadedFlag != 0) {
         cFont* tex = (cFont*)((char*)D_004A2764);
-        textHeight = (float)tex->MaxCharHeight * tex->BaseScale[1] * 0.666700005531311f;
+        textHeight = (float)tex->MaxCharHeight * tex->BaseScale.y * 0.666700005531311f;
     } else {
         textHeight = 30.0f;
     }

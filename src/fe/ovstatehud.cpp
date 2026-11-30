@@ -269,8 +269,8 @@ extern "C" void splitTextPictLine(tTextPictLine* textLine)
     tTextPictElemSpec* segs = ((&self->elems[0]));
     char buf[16];
     char name[32];
-    font->Scale[0] = font->BaseScale[0] * self->fontScaleBase.x;
-    font->Scale[1] = font->BaseScale[1] * self->fontScaleBase.y;
+    font->Scale.x = font->BaseScale.x * self->fontScaleBase.x;
+    font->Scale.y = font->BaseScale.y * self->fontScaleBase.y;
     ((&self->elems[0]))[0].width = 0;
     float maxh = ((&self->elems[0]))[0].width;
     self->numElems = 0;
@@ -282,7 +282,7 @@ extern "C" void splitTextPictLine(tTextPictLine* textLine)
             *cursor = 0;
             cursor++;
             if (*segs[n].pText != 0) {
-                float w = cFont_textExtent1(font, segs[n].pText, buf, 1, font->Scale[0], font->Scale[1]);
+                float w = cFont_textExtent1(font, segs[n].pText, buf, 1, font->Scale.x, font->Scale.y);
                 total += w;
                 segs[n].width = w;
             }
@@ -314,13 +314,13 @@ extern "C" void splitTextPictLine(tTextPictLine* textLine)
         }
     }
     if (*segs[n].pText != 0) {
-        float w = cFont_textExtent1(font, segs[n].pText, buf, 0, font->Scale[0], font->Scale[1]);
+        float w = cFont_textExtent1(font, segs[n].pText, buf, 0, font->Scale.x, font->Scale.y);
         total += w;
         segs[n].width = w;
         n++;
     }
     self->numElems = n;
-    float textHeight = (float)font->MaxCharHeight * font->BaseScale[1] * self->fontScaleBase.y;
+    float textHeight = (float)font->MaxCharHeight * font->BaseScale.y * self->fontScaleBase.y;
     self->width = total;
     // PORT: `>?` is the g++ maximum operator (EE max.s).
     float lineHeight = textHeight >? maxh;
@@ -398,8 +398,8 @@ static inline int texOf_E95A0(tHUDPictureDB* i) { return i->texID; }
 
 static inline void setScale_E95A0(cFont* f, const t2Vector& s)
 {
-    f->Scale[0] = f->BaseScale[0] * s.x;
-    f->Scale[1] = f->BaseScale[1] * s.y;
+    f->Scale.x = f->BaseScale.x * s.x;
+    f->Scale.y = f->BaseScale.y * s.y;
 }
 
 /**
@@ -1366,8 +1366,8 @@ static inline tGlyph* findGlyph_1F14B0(cFont* t, int c)
 void cOVStateHUD1P::renderExplodeText(const char* str, cFont* font, float amp, float x, float y)
 {
     t2Vector sc;
-    sc.x = font->Scale[0] / font->BaseScale[0];
-    sc.y = font->Scale[1] / font->BaseScale[1];
+    sc.x = font->Scale.x / font->BaseScale.x;
+    sc.y = font->Scale.y / font->BaseScale.y;
     int len = strlen(str);
     char buf[2];
     buf[1] = 0;
@@ -1501,12 +1501,12 @@ void cOVStateHUD1P::renderTime(int hour, int minute, int sec, int secFrac, int t
     char bufs[3][4];
     float n = 3.0f;
     if (timeRenderFlags & 1) n = 4.0f;
-    size[1] = (float)(self->mpHUDFont)->MaxCharHeight * (self->mpHUDFont)->BaseScale[1];
+    size[1] = (float)(self->mpHUDFont)->MaxCharHeight * (self->mpHUDFont)->BaseScale.y;
     size[0] = self->mTimeValueWidth * n + (self->mTimeSeparatorWidth + 2.0f + 2.0f) * (n - 1.0f);
     self->calcElemPos(out, pos, size, scale, align, flags, reflect);
     cFont* font = (self->mpHUDFont);
-    font->Scale[0] = font->BaseScale[0] * scale[0];
-    font->Scale[1] = font->BaseScale[1] * scale[1];
+    font->Scale.x = font->BaseScale.x * scale[0];
+    font->Scale.y = font->BaseScale.y * scale[1];
     (self->mpHUDFont)->Color = *color;
     float sepW = (self->mTimeValueWidth + 2.0f) * scale[0];
     float digW = (self->mTimeSeparatorWidth + 2.0f) * scale[0];
@@ -1592,9 +1592,9 @@ void cOVStateHUD1P::renderText(cFont* font, tHUDDef* defs, int idx, const char* 
         escale[0] *= scaleMul[0];
         escale[1] *= scaleMul[1];
     }
-    font->Scale[0] = font->BaseScale[0] * escale[0];
-    font->Scale[1] = font->BaseScale[1] * escale[1];
-    cFont_textExtent(font, str, extent, 0, font->Scale[0], font->Scale[1]);
+    font->Scale.x = font->BaseScale.x * escale[0];
+    font->Scale.y = font->BaseScale.y * escale[1];
+    cFont_textExtent(font, str, extent, 0, font->Scale.x, font->Scale.y);
     int ax = (align == kPivotFromDef) ? (hudDef->pivotX) : align;
     int ay = (flags == kPivotFromDef) ? (defs[idx].pivotY) : flags;
     size[0] = extent[2];
@@ -1622,8 +1622,8 @@ void cOVStateHUD1P::renderText(cFont* font, tHUDDef* defs, int idx, const char* 
     font->ShadowColor = shadowColour;
     cFont_text(font, out[0], out[1], str);
     font->ShadowColor = tARGBInit(1.0f, 0.0f, 0.0f, 0.0f);
-    font->Scale[0] = font->BaseScale[0] * scale[0];
-    font->Scale[1] = font->BaseScale[1] * scale[1];
+    font->Scale.x = font->BaseScale.x * scale[0];
+    font->Scale.y = font->BaseScale.y * scale[1];
 }
 #endif
 
@@ -1740,9 +1740,9 @@ void cOVStateHUD1P::renderText1(float blend, cFont* font, tHUDDef* defs, int idx
     float dEsc[2];
     scale[0] = 1.0f;
     scale[1] = 1.0f;
-    font->Scale[0] = font->BaseScale[0];
-    font->Scale[1] = font->BaseScale[1];
-    cFont_textExtent(font, str, extent, 0, font->Scale[0], font->Scale[1]);
+    font->Scale.x = font->BaseScale.x;
+    font->Scale.y = font->BaseScale.y;
+    cFont_textExtent(font, str, extent, 0, font->Scale.x, font->Scale.y);
     tHUDDef* startDef = &defs[idx1];
     startDef->getPos(pos1);
     startDef->getScale(esc1);
@@ -1807,15 +1807,15 @@ void cOVStateHUD1P::renderText1(float blend, cFont* font, tHUDDef* defs, int idx
     sDrawState* rs = GrMan->m_pCurrentDrawState;
     rs->m_bitGroups[2] = (((int)rs->m_bitGroups[2]) & ~0x3E0) | ((defs[26].layer << 5) & 0x3E0);
     font->Color = col;
-    float baseScaleX = font->BaseScale[0];
+    float baseScaleX = font->BaseScale.x;
     float blendScaleX = resEsc[0];
     float blendScaleY = resEsc[1];
-    float baseScaleY = font->BaseScale[1];
-    font->Scale[1] = baseScaleY * blendScaleY;
-    font->Scale[0] = baseScaleX * blendScaleX;
+    float baseScaleY = font->BaseScale.y;
+    font->Scale.y = baseScaleY * blendScaleY;
+    font->Scale.x = baseScaleX * blendScaleX;
     cFont_text(font, resPos[0], resPos[1], str);
-    font->Scale[0] = font->BaseScale[0] * scale[0];
-    font->Scale[1] = font->BaseScale[1] * scale[1];
+    font->Scale.x = font->BaseScale.x * scale[0];
+    font->Scale.y = font->BaseScale.y * scale[1];
 }
 #endif
 
@@ -1868,9 +1868,9 @@ void cOVStateHUD1P::renderText2(cFont* font, tHUDDef* defs, int idx, const unsig
         escale[0] *= scaleMul[0];
         escale[1] *= scaleMul[1];
     }
-    font->Scale[0] = font->BaseScale[0] * escale[0];
-    font->Scale[1] = font->BaseScale[1] * escale[1];
-    cFont_textExtent1(font, str, extent, 0, font->Scale[0], font->Scale[1]);
+    font->Scale.x = font->BaseScale.x * escale[0];
+    font->Scale.y = font->BaseScale.y * escale[1];
+    cFont_textExtent1(font, str, extent, 0, font->Scale.x, font->Scale.y);
     int ax = (align == kPivotFromDef) ? (hudDef->pivotX) : align;
     int ay = (flags == kPivotFromDef) ? (defs[idx].pivotY) : flags;
     size[0] = extent[2];
@@ -1898,8 +1898,8 @@ void cOVStateHUD1P::renderText2(cFont* font, tHUDDef* defs, int idx, const unsig
     font->ShadowColor = shadowColour;
     cFont_text1(font, out[0], out[1], str);
     font->ShadowColor = tARGBInit(1.0f, 0.0f, 0.0f, 0.0f);
-    font->Scale[0] = font->BaseScale[0] * scale[0];
-    font->Scale[1] = font->BaseScale[1] * scale[1];
+    font->Scale.x = font->BaseScale.x * scale[0];
+    font->Scale.y = font->BaseScale.y * scale[1];
 }
 #endif
 
@@ -2001,9 +2001,9 @@ void cOVStateHUD1P::renderText3(float blend, cFont* font, tHUDDef* defs, int idx
     float dEsc[2];
     scale[0] = 1.0f;
     scale[1] = 1.0f;
-    font->Scale[0] = font->BaseScale[0];
-    font->Scale[1] = font->BaseScale[1];
-    cFont_textExtent1(font, str, extent, 0, font->Scale[0], font->Scale[1]);
+    font->Scale.x = font->BaseScale.x;
+    font->Scale.y = font->BaseScale.y;
+    cFont_textExtent1(font, str, extent, 0, font->Scale.x, font->Scale.y);
     tHUDDef* startDef = &defs[idx1];
     startDef->getPos(pos1);
     startDef->getScale(esc1);
@@ -2068,15 +2068,15 @@ void cOVStateHUD1P::renderText3(float blend, cFont* font, tHUDDef* defs, int idx
     sDrawState* rs = GrMan->m_pCurrentDrawState;
     rs->m_bitGroups[2] = (((int)rs->m_bitGroups[2]) & ~0x3E0) | ((defs[26].layer << 5) & 0x3E0);
     font->Color = col;
-    float baseScaleX = font->BaseScale[0];
+    float baseScaleX = font->BaseScale.x;
     float blendScaleX = resEsc[0];
     float blendScaleY = resEsc[1];
-    float baseScaleY = font->BaseScale[1];
-    font->Scale[1] = baseScaleY * blendScaleY;
-    font->Scale[0] = baseScaleX * blendScaleX;
+    float baseScaleY = font->BaseScale.y;
+    font->Scale.y = baseScaleY * blendScaleY;
+    font->Scale.x = baseScaleX * blendScaleX;
     cFont_text1(font, resPos[0], resPos[1], str);
-    font->Scale[0] = font->BaseScale[0] * scale[0];
-    font->Scale[1] = font->BaseScale[1] * scale[1];
+    font->Scale.x = font->BaseScale.x * scale[0];
+    font->Scale.y = font->BaseScale.y * scale[1];
 }
 #endif
 
@@ -2132,11 +2132,11 @@ void cOVStateHUD1P::renderMultiText(cFont* font, tHUDDef* defs, int idx, const c
     hudDef->getPos(pos);
     hudDef->getScale(escale);
     cFont* sf = mpFEFont;
-    sf->Scale[0] = sf->BaseScale[0] * escale[0];
-    sf->Scale[1] = sf->BaseScale[1] * escale[1];
+    sf->Scale.x = sf->BaseScale.x * escale[0];
+    sf->Scale.y = sf->BaseScale.y * escale[1];
     const char* remaining = str;
     while (remaining != 0) {
-        remaining = cFont_textSmartLimit(mpFEFont, remaining, lines[n], 50, mpFEFont->Scale[0], wrap[0]);
+        remaining = cFont_textSmartLimit(mpFEFont, remaining, lines[n], 50, mpFEFont->Scale.x, wrap[0]);
         n++;
     }
     defs[idx].getColour(col);
@@ -2144,7 +2144,7 @@ void cOVStateHUD1P::renderMultiText(cFont* font, tHUDDef* defs, int idx, const c
     float fn = (float)n;
     sDrawState* rs = GrMan->m_pCurrentDrawState;
     rs->m_bitGroups[2] = (((int)rs->m_bitGroups[2]) & ~0x3E0) | ((defs[idx].layer << 5) & 0x3E0);
-    float lineH = (float)font->MaxCharHeight * font->BaseScale[1] * escale[1];
+    float lineH = (float)font->MaxCharHeight * font->BaseScale.y * escale[1];
     float totalH = lineH * fn;
     float y = alignPos_001F2AA0(pos[1], (defs[idx].pivotY), totalH);
     if (rect != 0) {
@@ -2156,7 +2156,7 @@ void cOVStateHUD1P::renderMultiText(cFont* font, tHUDDef* defs, int idx, const c
     int i = 0;
     if (n > 0) do {
         char* line = lines[i];
-        float w = cFont_textExtent(font, line, 0, 0, font->Scale[0], font->Scale[1]);
+        float w = cFont_textExtent(font, line, 0, 0, font->Scale.x, font->Scale.y);
         float x = pos[0];
         int al = (defs[idx].pivotX);
         if (flags & 1) {
@@ -2176,8 +2176,8 @@ void cOVStateHUD1P::renderMultiText(cFont* font, tHUDDef* defs, int idx, const c
     } while (++i < n);
     scale[0] = 1.0f;
     scale[1] = 1.0f;
-    font->Scale[0] = font->BaseScale[0] * scale[0];
-    font->Scale[1] = font->BaseScale[1] * scale[1];
+    font->Scale.x = font->BaseScale.x * scale[0];
+    font->Scale.y = font->BaseScale.y * scale[1];
 }
 #endif
 
@@ -2231,11 +2231,11 @@ void cOVStateHUD1P::renderMultiText1(cFont* font, tHUDDef* defs, int idx, const 
     hudDef->getPos(pos);
     hudDef->getScale(escale);
     cFont* sf = mpFEFont;
-    sf->Scale[0] = sf->BaseScale[0] * escale[0];
-    sf->Scale[1] = sf->BaseScale[1] * escale[1];
+    sf->Scale.x = sf->BaseScale.x * escale[0];
+    sf->Scale.y = sf->BaseScale.y * escale[1];
     const unsigned short* remaining = str;
     while (remaining != 0) {
-        remaining = cFont_textSmartLimit1(mpFEFont, mpFEFont->Scale[0], wrap[0], remaining, lines[n], 50);
+        remaining = cFont_textSmartLimit1(mpFEFont, mpFEFont->Scale.x, wrap[0], remaining, lines[n], 50);
         n++;
     }
     defs[idx].getColour(col);
@@ -2243,7 +2243,7 @@ void cOVStateHUD1P::renderMultiText1(cFont* font, tHUDDef* defs, int idx, const 
     float fn = (float)n;
     sDrawState* rs = GrMan->m_pCurrentDrawState;
     rs->m_bitGroups[2] = (((int)rs->m_bitGroups[2]) & ~0x3E0) | ((defs[idx].layer << 5) & 0x3E0);
-    float lineH = (float)font->MaxCharHeight * font->BaseScale[1] * escale[1];
+    float lineH = (float)font->MaxCharHeight * font->BaseScale.y * escale[1];
     float totalH = lineH * fn;
     float y = alignPos_001F2DB0(pos[1], (defs[idx].pivotY), totalH);
     if (rect != 0) {
@@ -2255,7 +2255,7 @@ void cOVStateHUD1P::renderMultiText1(cFont* font, tHUDDef* defs, int idx, const 
     int i = 0;
     if (n > 0) do {
         unsigned short* line = lines[i];
-        float w = cFont_textExtent1(font, line, 0, 0, font->Scale[0], font->Scale[1]);
+        float w = cFont_textExtent1(font, line, 0, 0, font->Scale.x, font->Scale.y);
         float x = pos[0];
         int al = (defs[idx].pivotX);
         if (flags & 1) {
@@ -2275,8 +2275,8 @@ void cOVStateHUD1P::renderMultiText1(cFont* font, tHUDDef* defs, int idx, const 
     } while (++i < n);
     scale[0] = 1.0f;
     scale[1] = 1.0f;
-    font->Scale[0] = font->BaseScale[0] * scale[0];
-    font->Scale[1] = font->BaseScale[1] * scale[1];
+    font->Scale.x = font->BaseScale.x * scale[0];
+    font->Scale.y = font->BaseScale.y * scale[1];
 }
 #endif
 

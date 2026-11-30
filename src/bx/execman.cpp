@@ -450,18 +450,17 @@ extern "C" int memlog2(int x)
 //100%
 INCLUDE_ASM("bx/execman", cInput_getValue);
 #ifdef SKIP_ASM
-extern "C" void* cInputMap_getValue(cInputMap* map, cInputPad* pad, int state);
+extern "C" float cInputMap_getValue(cInputMap* map, cInputPad* pad, int state);
 
 /**
  * Reads the analogue value of one input state from the input's map and pad.
  *
- * Calls cInputMap_getValue(Map, Pad, state). On Tour's getValue returns a float; this
- * declaration returns void*, so the value really comes back in the float return register.
+ * Calls cInputMap_getValue(Map, Pad, state).
  *
  * @param state  input state id (On Tour eInputStates), the index of the compiled map statement to evaluate
- * @return the state's value (a float in practice; meaningless as a pointer)
+ * @return the state's value
  */
-void* cInput::getValue(int state)
+float cInput::getValue(int state)
 {
     return cInputMap_getValue(Map, Pad, state);
 }

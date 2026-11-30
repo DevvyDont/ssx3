@@ -482,6 +482,7 @@ struct cLookAtChaseAlgorithm : public cChaseAlgorithm {
     void calcPose() __asm__("cLookAtChaseAlgorithm_calcPose");
     void verify() __asm__("cLookAtChaseAlgorithm_verify");
     void setupCamDirection(cChaseSetup* info) __asm__("cLookAtChaseAlgorithm_setupCamDirection");
+    void updateCamTarget(cChaseSetup* setup) __asm__("cLookAtChaseAlgorithm_updateCamTarget");
     void updateFOVWithSpeed(cChaseSetup* obj, float fOVSpeedScalar, float defaultViewScalar, float fOVBoostScalar,
                             float smoothness)
         __asm__("cLookAtChaseAlgorithm_updateFOVWithSpeed");

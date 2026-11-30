@@ -1465,31 +1465,31 @@ void cScreenPopup::getStringSize(cUIText* text, const tPopupElement* info, tRect
 {
     t3Vector textScale = text->mScale;
     cFont* scaledFont = (cFont*)cUIText_getFont(text);
-    float sx = scaledFont->BaseScale[0] * textScale.x;
-    float sy = scaledFont->BaseScale[1] * textScale.y;
-    scaledFont->Scale[0] = sx;
-    scaledFont->Scale[1] = sy;
+    float sx = scaledFont->BaseScale.x * textScale.x;
+    float sy = scaledFont->BaseScale.y * textScale.y;
+    scaledFont->Scale.x = sx;
+    scaledFont->Scale.y = sy;
     cFont* measureFont;
     switch (info->eType) {
     case ePopupStringType_Unicode:
         measureFont = (cFont*)cUIText_getFont(text);
-        cFont_textExtent1(measureFont, (const char*)info->pustr, out, 0, measureFont->Scale[0], measureFont->Scale[1]);
+        cFont_textExtent1(measureFont, (const char*)info->pustr, out, 0, measureFont->Scale.x, measureFont->Scale.y);
         break;
     case ePopupStringType_Ascii:
         measureFont = (cFont*)cUIText_getFont(text);
-        cFont_textExtent(measureFont, info->psz, out, 0, measureFont->Scale[0], measureFont->Scale[1]);
+        cFont_textExtent(measureFont, info->psz, out, 0, measureFont->Scale.x, measureFont->Scale.y);
         break;
     case ePopupStringType_ID: {
         cFELocale* feLocale = SSXApp->FELocale;
         char* str = (char*)feLocale->getStringByHash(info->ui);
         if (str) {
             measureFont = (cFont*)cUIText_getFont(text);
-            cFont_textExtent1(measureFont, str, out, 0, measureFont->Scale[0], measureFont->Scale[1]);
+            cFont_textExtent1(measureFont, str, out, 0, measureFont->Scale.x, measureFont->Scale.y);
         } else {
             char buf[0x40];
             sprintf(buf, str_String_pct_08x, info->ui);
             measureFont = (cFont*)cUIText_getFont(text);
-            cFont_textExtent(measureFont, buf, out, 0, measureFont->Scale[0], measureFont->Scale[1]);
+            cFont_textExtent(measureFont, buf, out, 0, measureFont->Scale.x, measureFont->Scale.y);
         }
         break;
     }
@@ -1522,14 +1522,14 @@ void cScreenPopup::getStringSize1(cUIText* text, const char* str, tRect* out)
 {
     t3Vector scale = text->mScale;
     cFont* font = (cFont*)cUIText_getFont(text);
-    float sx = font->BaseScale[0] * scale.x;
-    float sy = font->BaseScale[1] * scale.y;
-    font->Scale[0] = sx;
-    font->Scale[1] = sy;
+    float sx = font->BaseScale.x * scale.x;
+    float sy = font->BaseScale.y * scale.y;
+    font->Scale.x = sx;
+    font->Scale.y = sy;
     font = (cFont*)cUIText_getFont(text);
-    cFont_textExtent(font, str, out, 0, font->Scale[0], font->Scale[1]);
+    cFont_textExtent(font, str, out, 0, font->Scale.x, font->Scale.y);
     font = (cFont*)cUIText_getFont(text);
-    out->H = scale.y * ((float)font->MaxCharHeight * font->BaseScale[1]);
+    out->H = scale.y * ((float)font->MaxCharHeight * font->BaseScale.y);
 }
 #endif
 
@@ -1553,14 +1553,14 @@ void cScreenPopup::getStringSize2(cUIText* text, const char* str, tRect* out)
 {
     t3Vector scale = text->mScale;
     cFont* font = (cFont*)cUIText_getFont(text);
-    float sx = font->BaseScale[0] * scale.x;
-    float sy = font->BaseScale[1] * scale.y;
-    font->Scale[0] = sx;
-    font->Scale[1] = sy;
+    float sx = font->BaseScale.x * scale.x;
+    float sy = font->BaseScale.y * scale.y;
+    font->Scale.x = sx;
+    font->Scale.y = sy;
     font = (cFont*)cUIText_getFont(text);
-    cFont_textExtent1(font, str, out, 0, font->Scale[0], font->Scale[1]);
+    cFont_textExtent1(font, str, out, 0, font->Scale.x, font->Scale.y);
     font = (cFont*)cUIText_getFont(text);
-    out->H = scale.y * ((float)font->MaxCharHeight * font->BaseScale[1]);
+    out->H = scale.y * ((float)font->MaxCharHeight * font->BaseScale.y);
 }
 #endif
 
@@ -2852,7 +2852,7 @@ extern char str_dot_dot_dot[];
 static inline void measure_A6A0(cUIText* text, const char* s, float* out)
 {
     cFont* f = (cFont*)cUIText_getFont(text);
-    cFont_textExtent(f, s, out, 0, f->Scale[0], f->Scale[1]);
+    cFont_textExtent(f, s, out, 0, f->Scale.x, f->Scale.y);
 }
 
 /**
@@ -2874,10 +2874,10 @@ void cScreenPopup::checkAndFixTextEntry(cUIText* text, const char* str)
     float dots[4];
     text->getSize((t3Vector*)&size);
     cFont* font = (cFont*)cUIText_getFont(text);
-    float sx = font->BaseScale[0] * scale.x;
-    float sy = font->BaseScale[1] * scale.y;
-    font->Scale[0] = sx;
-    font->Scale[1] = sy;
+    float sx = font->BaseScale.x * scale.x;
+    float sy = font->BaseScale.y * scale.y;
+    font->Scale.x = sx;
+    font->Scale.y = sy;
     char* buf = new (str_checkAndFixTextEntry, 0x100, 0) char[miMaxChars + 4];
     int len = strlen(str) - 1;
     strcpy(buf, str);
@@ -4750,7 +4750,7 @@ struct sRect_CC30 {
     float x, y, w, h;
     void Measure(cFont* f, const char* str, int flag)
     {
-        cFont_textExtent(f, str, this, flag, f->Scale[0], f->Scale[1]);
+        cFont_textExtent(f, str, this, flag, f->Scale.x, f->Scale.y);
     }
 };
 extern "C" void cKeyboardPopup_setScale(cKeyboardPopup* self, cUIText* obj);
@@ -5737,10 +5737,10 @@ void cKeyboardPopup::setScale(cUIText* obj)
 {
     t3Vector objScale = obj->mScale;
     cFont* font = (cFont*)cUIText_getFont(obj);
-    float x = font->BaseScale[0] * objScale.x;
-    float y = font->BaseScale[1] * objScale.y;
-    font->Scale[0] = x;
-    font->Scale[1] = y;
+    float x = font->BaseScale.x * objScale.x;
+    float y = font->BaseScale.y * objScale.y;
+    font->Scale.x = x;
+    font->Scale.y = y;
 }
 #endif
 

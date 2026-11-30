@@ -95,8 +95,8 @@ void cUIText::render2D(float x, float y)
         return;
     }
     t2Vector textScale(mScale.x, mScale.y);
-    (*(t2Vector*)&font->Scale[0]).x = (*(t2Vector*)&font->BaseScale[0]).x * textScale.x;
-    (*(t2Vector*)&font->Scale[0]).y = (*(t2Vector*)&font->BaseScale[0]).y * textScale.y;
+    font->Scale.x = font->BaseScale.x * textScale.x;
+    font->Scale.y = font->BaseScale.y * textScale.y;
     if (mAttr.isStatic() && mAttrText.getUseStaticColour()) {
         font->Color = *(&mStaticColour);
     } else if (!mAttr.isEnabled() && mAttrText.getUseDisabledColour()) {
@@ -108,9 +108,9 @@ void cUIText::render2D(float x, float y)
         tARGB shadowCol = *(&mShadowColour);
         shadowCol.A = (*(&mColour)).A;
         font->ShadowColor = shadowCol;
-        (*(t2Vector*)&font->ShadowOffset[0]) = D_004A5A60;
+        font->ShadowOffset = D_004A5A60;
     } else {
-        (*(t2Vector*)&font->ShadowOffset[0]) = t2Vector(0.0f, 0.0f);
+        font->ShadowOffset = t2Vector(0.0f, 0.0f);
     }
     int* drawFlags = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
     *drawFlags = (*drawFlags & ~0x3E0) | (((((sLayerBits_05E8*)&mAttr)->layer + 9) << 5) & 0x3E0);
@@ -131,11 +131,11 @@ void cUIText::render2D(float x, float y)
             usprintf(buf, D_004A47B0, str);
             sRect_05E8 textBounds;
             cFont_textExtent1_s(font, buf, &textBounds, 0, textScale.x, textScale.y);
-            sV3_05E8 size(textBounds.x1, mScale.y * ((float)font->MaxCharHeight * (*(t2Vector*)&font->BaseScale[0]).y),
+            sV3_05E8 size(textBounds.x1, mScale.y * ((float)font->MaxCharHeight * font->BaseScale.y),
                     0.0f);
             sV3_05E8 drawPos = pos;
             cUIThing_applyPivot(this, &drawPos, &size);
-            pos.y += (float)font->MaxCharHeight * (*(t2Vector*)&font->BaseScale[0]).y * textScale.y + 3.0f;
+            pos.y += (float)font->MaxCharHeight * font->BaseScale.y * textScale.y + 3.0f;
             cFont_text1_s(font, drawPos.x, drawPos.y, buf);
             if (buf != 0) {
                 cMemMan_free(buf);
@@ -145,11 +145,11 @@ void cUIText::render2D(float x, float y)
         sRect_05E8 textBounds;
         cFont_textExtent1_s(font, str, &textBounds, 0, textScale.x, textScale.y);
         i++;
-        sV3_05E8 size(textBounds.x1, mScale.y * ((float)font->MaxCharHeight * (*(t2Vector*)&font->BaseScale[0]).y),
+        sV3_05E8 size(textBounds.x1, mScale.y * ((float)font->MaxCharHeight * font->BaseScale.y),
                 0.0f);
         sV3_05E8 drawPos = pos;
         cUIThing_applyPivot(this, &drawPos, &size);
-        pos.y += (float)font->MaxCharHeight * (*(t2Vector*)&font->BaseScale[0]).y * textScale.y + 3.0f;
+        pos.y += (float)font->MaxCharHeight * font->BaseScale.y * textScale.y + 3.0f;
         cFont_text1_s(font, drawPos.x, drawPos.y, str);
     } while (i < mNumLines);
 }
@@ -727,7 +727,7 @@ bool cUITextScroll::onInput(cUIInput* input)
     if (font == 0) {
         return false;
     }
-    signed char rows = (int)(mSize.y / (mScale.y * ((float)font->MaxCharHeight * font->BaseScale[1]) + 3.0f));
+    signed char rows = (int)(mSize.y / (mScale.y * ((float)font->MaxCharHeight * font->BaseScale.y) + 3.0f));
     if ((*(unsigned int*)&mAttrTextScroll) & 1) {
         if (pressed13E0(((char*)input), (mInputMap[0])) != 0) {
             if (mSelectedIndex != 0) {
@@ -816,20 +816,20 @@ void cUITextScroll::render2D(float x, float y)
         return;
     }
     t2Vector textScale(mScale.x, mScale.y);
-    (*(t2Vector*)&font->Scale[0]).x = (*(t2Vector*)&font->BaseScale[0]).x * textScale.x;
-    (*(t2Vector*)&font->Scale[0]).y = (*(t2Vector*)&font->BaseScale[0]).y * textScale.y;
+    font->Scale.x = font->BaseScale.x * textScale.x;
+    font->Scale.y = font->BaseScale.y * textScale.y;
     if (mAttrTextScroll.hasShadow()) {
         tARGB shadowCol = mShadowColour;
         shadowCol.A = mColour.A;
         font->ShadowColor = shadowCol;
-        (*(t2Vector*)&font->ShadowOffset[0]) = t2Vector(2.0f, 2.0f);
+        font->ShadowOffset = t2Vector(2.0f, 2.0f);
     } else {
-        (*(t2Vector*)&font->ShadowOffset[0]) = t2Vector(0.0f, 0.0f);
+        font->ShadowOffset = t2Vector(0.0f, 0.0f);
     }
     int* drawFlags = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
     *drawFlags = (*drawFlags & ~0x3E0) | (((((sLayerBits_1588*)&mAttr)->layer + 9) << 5) & 0x3E0);
     sV3_1588 pos(mPosition.x + x, mPosition.y + y, 0.0f);
-    float lineH = mScale.y * ((float)font->MaxCharHeight * (*(t2Vector*)&font->BaseScale[0]).y) + 3.0f;
+    float lineH = mScale.y * ((float)font->MaxCharHeight * font->BaseScale.y) + 3.0f;
     signed char rows = (int)(mSize.y / lineH);
     int i = 0;
     if (rows > 0) do {
@@ -846,7 +846,7 @@ void cUITextScroll::render2D(float x, float y)
         i++;
         sRect_1588 textBounds;
         cFont_textExtent1(font, str, &textBounds, 0, mScale.x, mScale.y);
-        sV3_1588 size(textBounds.x1, mScale.y * ((float)font->MaxCharHeight * (*(t2Vector*)&font->BaseScale[0]).y),
+        sV3_1588 size(textBounds.x1, mScale.y * ((float)font->MaxCharHeight * font->BaseScale.y),
                 0.0f);
         sV3_1588 drawPos = pos;
         cUIThing_applyPivot(this, &drawPos, &size);

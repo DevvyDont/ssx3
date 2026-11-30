@@ -55,7 +55,7 @@ void cFont::linkFont(void* vdata, int flags)
     t2Vector offset;
     offset.x = (float)data[16];
     offset.y = (float)data[17];
-    *(t2Vector*)&self->Offset[0] = offset;
+    self->Offset = offset;
     self->NumGlyphs = *(short*)(data + 0xA);
     *(tGlyph**)&self->Glyphs = (tGlyph*)operator_new_tag(self->NumGlyphs * 12, str_Glyphs, flags, 0);
     int space = 0;
@@ -160,10 +160,6 @@ struct sFontTexHdr {
     int offset;     // 0x10
 };
 
-struct sFontUV {
-    float u, v;
-};
-
 /**
  * Uploads a font's 4-bit glyph sheet as a texture with a white palette whose alpha ramps over the 16 indices.
  *
@@ -180,10 +176,10 @@ extern "C" void cFont_downloadTexture(cFont* self, sFontTexHdr* img)
     do {
         newHeight <<= 1;
     } while (newHeight <= img->h);
-    sFontUV uv;
-    uv.v = 1.0f / newHeight;
-    uv.u = 1.0f / img->w;
-    *(sFontUV*)&self->UVScale[0] = uv;
+    t2Vector uv;
+    uv.y = 1.0f / newHeight;
+    uv.x = 1.0f / img->w;
+    self->UVScale = uv;
     unsigned char* pix = (unsigned char*)operator_new_tag((img->w * newHeight) >> 1, str_FontTemp, 0x100, 0);
     unsigned char* pal = (unsigned char*)operator_new_tag(0x40, str_FontPalTemp, 0x100, 0);
     MEM_fill(pix, 0, (img->w * newHeight) >> 1);
@@ -267,22 +263,22 @@ void cFont::text(float x, float y, const char* str)
 {
     cPS2GraphicsMan* ps2GraphicsMan = cGraphicsMan_TheGraphicsMan;
     ps2GraphicsMan->m_pCurrentDrawState->m_textureState.m_texid[0] = fontGetTex(this);
-    t4VectorXYZW pos(x + Offset[0] * Scale[0],
-                     y + Offset[1] * Scale[1], 0.0f, 0.0f);
-    if (ShadowOffset[0] != 0.0f || ShadowOffset[1] != 0.0f) {
+    t4VectorXYZW pos(x + Offset.x * Scale.x,
+                     y + Offset.y * Scale.y, 0.0f, 0.0f);
+    if (ShadowOffset.x != 0.0f || ShadowOffset.y != 0.0f) {
         sDrawState* top = ps2GraphicsMan->m_pCurrentDrawState;
         int saved = (unsigned)(((int)top->m_bitGroups[2]) & 0x3E0) >> 5;
         int shadowLayer = saved - 1;
         if (shadowLayer < 0) shadowLayer = 0;
         top->m_bitGroups[2] = (((int)top->m_bitGroups[2]) & ~0x3E0) | ((shadowLayer << 5) & 0x3E0);
-        ps2GraphicsMan->DrawString3D(*this, pos.x + ShadowOffset[0], pos.y + ShadowOffset[1], str,
-                                     Scale[0], Scale[1], UVScale[0], UVScale[1],
+        ps2GraphicsMan->DrawString3D(*this, pos.x + ShadowOffset.x, pos.y + ShadowOffset.y, str,
+                                     Scale.x, Scale.y, UVScale.x, UVScale.y,
                                      ShadowColor, pos.z);
         sDrawState* top2 = ps2GraphicsMan->m_pCurrentDrawState;
         top2->m_bitGroups[2] = (((int)top2->m_bitGroups[2]) & ~0x3E0) | (saved << 5);
     }
-    ps2GraphicsMan->DrawString3D(*this, pos.x, pos.y, str, Scale[0], Scale[1], UVScale[0],
-                                 UVScale[1], Color, pos.z);
+    ps2GraphicsMan->DrawString3D(*this, pos.x, pos.y, str, Scale.x, Scale.y, UVScale.x,
+                                 UVScale.y, Color, pos.z);
 }
 #endif
 
@@ -316,22 +312,22 @@ void cFont::text1(float x, float y, void* unicodeStr)
 {
     cPS2GraphicsMan* ps2GraphicsMan = cGraphicsMan_TheGraphicsMan;
     ps2GraphicsMan->m_pCurrentDrawState->m_textureState.m_texid[0] = fontGetTex1E30(this);
-    t4VectorXYZW pos(x + Offset[0] * Scale[0],
-                     y + Offset[1] * Scale[1], 0.0f, 0.0f);
-    if (ShadowOffset[0] != 0.0f || ShadowOffset[1] != 0.0f) {
+    t4VectorXYZW pos(x + Offset.x * Scale.x,
+                     y + Offset.y * Scale.y, 0.0f, 0.0f);
+    if (ShadowOffset.x != 0.0f || ShadowOffset.y != 0.0f) {
         sDrawState* top = ps2GraphicsMan->m_pCurrentDrawState;
         int saved = (unsigned)(((int)top->m_bitGroups[2]) & 0x3E0) >> 5;
         int shadowLayer = saved - 1;
         if (shadowLayer < 0) shadowLayer = 0;
         top->m_bitGroups[2] = (((int)top->m_bitGroups[2]) & ~0x3E0) | ((shadowLayer << 5) & 0x3E0);
-        ps2GraphicsMan->DrawString3D1(*this, pos.x + ShadowOffset[0], pos.y + ShadowOffset[1],
-                (const unsigned short*)unicodeStr, Scale[0], Scale[1], UVScale[0], UVScale[1],
+        ps2GraphicsMan->DrawString3D1(*this, pos.x + ShadowOffset.x, pos.y + ShadowOffset.y,
+                (const unsigned short*)unicodeStr, Scale.x, Scale.y, UVScale.x, UVScale.y,
                 ShadowColor, pos.z);
         sDrawState* top2 = ps2GraphicsMan->m_pCurrentDrawState;
         top2->m_bitGroups[2] = (((int)top2->m_bitGroups[2]) & ~0x3E0) | (saved << 5);
     }
-    ps2GraphicsMan->DrawString3D1(*this, pos.x, pos.y, (const unsigned short*)unicodeStr, Scale[0], Scale[1],
-            UVScale[0], UVScale[1], Color, pos.z);
+    ps2GraphicsMan->DrawString3D1(*this, pos.x, pos.y, (const unsigned short*)unicodeStr, Scale.x, Scale.y,
+            UVScale.x, UVScale.y, Color, pos.z);
 }
 #endif
 
@@ -407,17 +403,17 @@ float cFont::textExtent(const char* str, void* r_, int mono, float sx, float sy)
     }
     rc->W = rc->W + rc->X;
     rc->H = rc->H + rc->Y;
-    if (font->ShadowOffset[0] < 0.0f) {
-        rc->X = rc->X - font->ShadowOffset[0];
-        rc->W = rc->W - font->ShadowOffset[0];
+    if (font->ShadowOffset.x < 0.0f) {
+        rc->X = rc->X - font->ShadowOffset.x;
+        rc->W = rc->W - font->ShadowOffset.x;
     } else {
-        rc->W = rc->W + font->ShadowOffset[0];
+        rc->W = rc->W + font->ShadowOffset.x;
     }
-    if (font->ShadowOffset[1] < 0.0f) {
-        rc->Y = rc->Y - font->ShadowOffset[1];
-        rc->H = rc->H - font->ShadowOffset[1];
+    if (font->ShadowOffset.y < 0.0f) {
+        rc->Y = rc->Y - font->ShadowOffset.y;
+        rc->H = rc->H - font->ShadowOffset.y;
     } else {
-        rc->H = rc->H + font->ShadowOffset[1];
+        rc->H = rc->H + font->ShadowOffset.y;
     }
     return rc->W;
 }
@@ -500,17 +496,17 @@ float cFont::textExtent1(const unsigned short* unicodeText, void* r_, int mono, 
     }
     rc->W = rc->W + rc->X;
     rc->H = rc->H + rc->Y;
-    if (font->ShadowOffset[0] < 0.0f) {
-        rc->X = rc->X - font->ShadowOffset[0];
-        rc->W = rc->W - font->ShadowOffset[0];
+    if (font->ShadowOffset.x < 0.0f) {
+        rc->X = rc->X - font->ShadowOffset.x;
+        rc->W = rc->W - font->ShadowOffset.x;
     } else {
-        rc->W = rc->W + font->ShadowOffset[0];
+        rc->W = rc->W + font->ShadowOffset.x;
     }
-    if (font->ShadowOffset[1] < 0.0f) {
-        rc->Y = rc->Y - font->ShadowOffset[1];
-        rc->H = rc->H - font->ShadowOffset[1];
+    if (font->ShadowOffset.y < 0.0f) {
+        rc->Y = rc->Y - font->ShadowOffset.y;
+        rc->H = rc->H - font->ShadowOffset.y;
     } else {
-        rc->H = rc->H + font->ShadowOffset[1];
+        rc->H = rc->H + font->ShadowOffset.y;
     }
     return rc->W;
 }
@@ -570,7 +566,7 @@ static inline float fabs_2430(float x)
 char* cFont::textSmartLimit(const char* str, char* dst, int max, float sx, float width)
 {
     cFont* font = this;
-    width -= fabs_2430(font->ShadowOffset[0]);
+    width -= fabs_2430(font->ShadowOffset.x);
     if (width < 0.0f)
         width = 0.0f;
     const char* start = str;
@@ -677,7 +673,7 @@ static inline float fabs_2680(float x)
 unsigned short* cFont::textSmartLimit1(float sx, float width, const unsigned short* str, unsigned short* dst, int max)
 {
     cFont* font = this;
-    width -= fabs_2680(font->ShadowOffset[0]);
+    width -= fabs_2680(font->ShadowOffset.x);
     if (width < 0.0f)
         width = 0.0f;
     const unsigned short* start = str;
@@ -747,7 +743,7 @@ extern "C" float cFont_textExtent(cFont* self, const char* str, void* out, int n
  */
 void cFont::centertext(float x, float y, const char* str)
 {
-    float w = textExtent(str, 0, 0, Scale[0], Scale[1]);
+    float w = textExtent(str, 0, 0, Scale.x, Scale.y);
     text(x - w * 0.5f, y, str);
 }
 #endif
@@ -765,7 +761,7 @@ INCLUDE_ASM("render/font", cFont_centertext1);
  */
 void cFont::centertext1(const unsigned short* str, float x, float y)
 {
-    float w = textExtent1(str, 0, 0, Scale[0], Scale[1]);
+    float w = textExtent1(str, 0, 0, Scale.x, Scale.y);
     text1(x - w * 0.5f, y, (void*)str);
 }
 #endif
@@ -807,7 +803,7 @@ extern "C" float cFont_textExtent(cFont* self, const char* str, void* out, int n
  */
 void cFont::righttext(const char* str, float x, float y)
 {
-    float w = textExtent(str, 0, 0, Scale[0], Scale[1]);
+    float w = textExtent(str, 0, 0, Scale.x, Scale.y);
     text(x - w, y, str);
 }
 #endif
@@ -825,7 +821,7 @@ INCLUDE_ASM("render/font", cFont_righttext1);
  */
 void cFont::righttext1(const unsigned short* str, float x, float y)
 {
-    float w = textExtent1(str, 0, 0, Scale[0], Scale[1]);
+    float w = textExtent1(str, 0, 0, Scale.x, Scale.y);
     text1(x - w, y, (void*)str);
 }
 #endif
@@ -1893,21 +1889,16 @@ extern "C" float cGraphicsMan_getScreenTintOffsetB(cPS2GraphicsMan* base, int id
 INCLUDE_ASM("render/font", cGraphicsMan_GetTexel);
 #ifdef SKIP_ASM
 /**
- * Base-class default for reading one texel: returns a fixed colour without looking at any texture.
+ * Base-class default for reading one texel: returns magenta (A 1, R 1, G 0, B 1) without looking at any texture.
  *
- * The C parameter called self is really the hidden pointer to the returned tARGB (the object pointer and the texture
- * id, u, v and filter arguments follow it in registers and are ignored). It stores 1.0 in words 0, 1 and 3 and 0 in
- * word 2 and returns the same pointer. cPS2GraphicsMan overrides the slot with cPS2GraphicsMan_GetTexel.
+ * The arguments (On Tour: textureId, u, v, filter) are ignored, and the tARGB comes back through the hidden result
+ * pointer. cPS2GraphicsMan overrides the slot with cPS2GraphicsMan_GetTexel.
  *
- * @return the result pointer
+ * @return magenta
  */
-extern "C" void* cGraphicsMan_GetTexel(cGraphicsMan* self)
+tARGB cGraphicsMan::GetTexel(unsigned int, float, float, int)
 {
-    *(float*)self = 1.0f;
-    self->m_screenOffset[1] = 1.0f;
-    self->m_AIUpdatesPerRender = 0;
-    *(float*)&self->m_SpecularTextureId[0] = 1.0f;
-    return ((void*)self);
+    return tARGB(1.0f, 1.0f, 0.0f, 1.0f);
 }
 #endif
 
@@ -3291,9 +3282,9 @@ INCLUDE_ASM("render/font", cPS2BezierMan_GetBezST);
  *
  * @return the word at +0x1A0
  */
-int cPS2BezierMan::GetBezST()
+t4Vector* cPS2BezierMan::GetBezST()
 {
-    return ((int)mPatchCache.mBasis[0]);
+    return mPatchCache.mBasis[0];
 }
 #endif
 //100%
@@ -3304,9 +3295,9 @@ INCLUDE_ASM("render/font", cPS2BezierMan_GetBezdST);
  *
  * @return the word at +0x320
  */
-int cPS2BezierMan::GetBezdST()
+t4Vector* cPS2BezierMan::GetBezdST()
 {
-    return ((int)mPatchCache.mDBasis[0]);
+    return mPatchCache.mDBasis[0];
 }
 #endif
 //100%
@@ -3683,14 +3674,15 @@ INCLUDE_ASM("render/font", cPS2DeferManager_Find1);
  * @param matrixIndex  the matrix index
  * @return the bucket, or 0 if none matches
  */
-tDeferBucket* cPS2DeferManager::Find1(int stateEntry, int texKey, unsigned char hash, int matrixIndex)
+tDeferBucket* cPS2DeferManager::Find1(cDrawStateList* stateEntry, int texKey, unsigned char hash, int matrixIndex)
 {
     tDeferBucket** pp = &mBucketHash[hash];
     while (*pp != 0) {
         tDeferBucket* node;
         int hit = 0;
         if ((*pp)->mLinked == 0) {
-            int keysMatch = (*pp)->mTexKey == texKey && (*pp)->mViewIndex == matrixIndex && ((int)(*pp)->mpState) == stateEntry;
+            int keysMatch = (*pp)->mTexKey == texKey && (*pp)->mViewIndex == matrixIndex
+                && (*pp)->mpState == stateEntry;
             if (keysMatch) hit = 1;
         }
         node = *pp;
@@ -6303,18 +6295,13 @@ extern "C" int cStaticEmitter_getPosition(int emitter) {
 INCLUDE_ASM("render/font", cStaticEmitter_setPosition);
 #ifdef SKIP_ASM
 /**
- * Copies the 16-byte vector at @p position to @p emitter + 0xC0 (in cStaticEmitter's layout, Emitter.X0).
+ * Moves the emitter: copies @p position into Emitter.X0 (one lq/sq pair). No caller.
  *
- * One lq/sq pair: long long is 128-bit on ee-gcc, so the copy is 16 bytes. No caller.
- *
- * @param emitter  the emitter (cStaticEmitter)
  * @param position  the new position
  */
-// PORT: `long long` is 128-bit on the EE (one lq/sq copy); off-PS2 the same C copies only 8 bytes, so use a
-// 16-byte type.
-void cStaticEmitter::setPosition(long long *position)
+void cStaticEmitter::setPosition(const t4Vector* position)
 {
-    (*(long long*)&Emitter.X0) = (long long) *position;
+    Emitter.X0 = *position;
 }
 #endif
 //100%
@@ -8359,14 +8346,14 @@ INCLUDE_ASM("render/font", cUIAnimationBank_setData__FPvi);
 /**
  * Points an animation bank at its loaded animation block.
  *
- * Stores @p val in the bank's first word (On Tour mpAnimationBlock). cUIEngine_loadFile calls it for the engine's bank
- * at +0x50 with the file's animation block (file + *(file + 8)).
+ * cUIEngine_loadFile calls it for the engine's bank (mAnimBank) with the UI file's animation block (file +
+ * mAnimBlockOffset).
  *
- * @param val  the animation block's address (On Tour: char* pData)
+ * @param pData  the animation block
  */
-void cUIAnimationBank::setData(int val)
+void cUIAnimationBank::setData(char* pData)
 {
-    mpAnimationBlock = (tUIAnimationBlock*)val;
+    mpAnimationBlock = (tUIAnimationBlock*)pData;
 }
 #endif
 

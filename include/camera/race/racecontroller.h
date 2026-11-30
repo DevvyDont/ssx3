@@ -75,14 +75,15 @@ struct cChaseCameraController : public cCameraController {
     ~cChaseCameraController();                                              // 1 (_$_22cChaseCameraController)
     virtual void update() __asm__("cChaseCameraController_update");         // 2
     void switchCamera_HardReset(int i) __asm__("cChaseCameraController_switchCamera_HardReset");
-    void setTarget(int* target) __asm__("cChaseCameraController_setTarget");
+    void setTarget(cRiderCameraTarget* target) __asm__("cChaseCameraController_setTarget");   // [O] signature
     cRider* getRider() __asm__("cChaseCameraController_getRider");
     void processInput() __asm__("cChaseCameraController_processInput");
     void addAlgorithm(cCameraAlgorithm* algo, float w) __asm__("cChaseCameraController_addAlgorithm");
     void switchCamera_UserChange(int type) __asm__("cChaseCameraController_switchCamera_UserChange");
     void switchCamera_EndReplay() __asm__("cChaseCameraController_switchCamera_EndReplay");
     void switchCamera_ReplayToggle(int mode) __asm__("cChaseCameraController_switchCamera_ReplayToggle");
-    void switchCamera_Volume(int mode, int action, float blend) __asm__("cChaseCameraController_switchCamera_Volume");
+    void switchCamera_Volume(int mode, cCTAction* action, float blend)
+        __asm__("cChaseCameraController_switchCamera_Volume");
     void switchCamera_Chapter() __asm__("cChaseCameraController_switchCamera_Chapter");
     void switchCamera_SoftReset() __asm__("cChaseCameraController_switchCamera_SoftReset");
     void* switchCamera_Restart() __asm__("cChaseCameraController_switchCamera_Restart");
@@ -92,10 +93,11 @@ struct cChaseCameraController : public cCameraController {
     void* switchCamera_EndPostRace() __asm__("cChaseCameraController_switchCamera_EndPostRace__FPv");
     int getLatestAlgoType() __asm__("cChaseCameraController_getLatestAlgoType");
     cRiderCameraTarget* getTarget() __asm__("cChaseCameraController_getTarget");
-    void createChaseAlgorithmBlend(int kind, char* ctx, float blend)
+    void createChaseAlgorithmBlend(int kind, cCTAction* action, float blend)
         __asm__("cChaseCameraController_createChaseAlgorithmBlend");
     int shouldDoExtraGroundTest() __asm__("cChaseCameraController_shouldDoExtraGroundTest");
-    void* createChaseAlgorithmCut(int type, int action) __asm__("cChaseCameraController_createChaseAlgorithmCut");
+    void* createChaseAlgorithmCut(int type, cCTAction* action)
+        __asm__("cChaseCameraController_createChaseAlgorithmCut");
 };
 
 CHECK_OFFSET(cChaseCameraController, LatestAlgoType, 0x18);

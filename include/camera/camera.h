@@ -32,6 +32,7 @@
 
 #include "layout.h"
 #include "bx/math3d.h"
+#include "intersect/worldinttypes.h"   // tIntHint
 #include "camera/cameraalgorithms.h"
 #include "camera/race/directionchasealgo.h"    // cDEFAULT_3ChaseAlgorithm
 
@@ -203,8 +204,8 @@ struct cCamera : public cSimpleCamera {
     float LastGroundMove;           // 0x460 [O]; [R] 0; [U] cCamera_avoidGround lwc1/swc1
     char unk_464[0xC];              // 0x464 alignment gap
     t4Vector LastGroundNormal;      // 0x470 [O]; [R] = t4vect_ZAxis; [U] cCamera_avoidGround
-    char IntersectionHint[0x10];    // 0x480 [O] tIntHint (intersect: mPatch, mU/mV, mFirstTri, mPrecision); only its
-                                    //       address is used (cCamera_avoidGround)
+    tIntHint IntersectionHint;      // 0x480 [O]; only its address is used (cCamera_avoidGround passes it to
+                                    //       cBXNash_terrainIntersect1)
     t4Vector LastSafePosition;      // 0x490 [O]; [R] = t4vect_Origin; [U] cCamera_avoidGround
     int UsingSafePositionLastFrame; // 0x4A0 [O] bool; [R] 0; [U] cCamera_avoidGround
     int LastSafePositionInvalid;    // 0x4A4 [O] bool; [R] 1; [U] cCamera_avoidGround

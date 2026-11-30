@@ -2380,9 +2380,9 @@ INCLUDE_ASM("render/lightman", cFont_cFont1);
  */
 void* cFont::cFont1()
 {
-    *(t2Vector*)&ShadowOffset[0] = t2Vector(0.0f, 0.0f);
-    *(t2Vector*)&BaseScale[0] = t2Vector(1.0f, 1.0f);
-    *(t2Vector*)&Scale[0] = *(t2Vector*)&BaseScale[0];
+    ShadowOffset = t2Vector(0.0f, 0.0f);
+    BaseScale = t2Vector(1.0f, 1.0f);
+    Scale = BaseScale;
     {
         tARGB allOnes;
         allOnes.A = 1.0f; allOnes.R = 1.0f; allOnes.G = 1.0f; allOnes.B = 1.0f;
@@ -2420,9 +2420,9 @@ extern "C" void cFont_loadFont(cFont* self, const char* name, int flags);
 cFont::cFont(const char* name, int flags)
 {
     MissingGlyph = 0;
-    (*(t2Vector*)&ShadowOffset[0]) = t2Vector(0.0f, 0.0f);
-    (*(t2Vector*)&BaseScale[0]) = t2Vector(1.0f, 1.0f);
-    (*(t2Vector*)&Scale[0]) = (*(t2Vector*)&BaseScale[0]);
+    ShadowOffset = t2Vector(0.0f, 0.0f);
+    BaseScale = t2Vector(1.0f, 1.0f);
+    Scale = BaseScale;
     {
         tARGB white;
         white.A = 1.0f;

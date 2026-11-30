@@ -78,7 +78,7 @@ struct cAppMan {
     void postpause() __asm__("cAppMan_postpause");
     void lockThirtyFps(int value) __asm__("cAppMan_lockThirtyFps");
     int run(cExecutionMan* exec, int ac, char** av) __asm__("cAppMan_run");
-    void setNextModule(unsigned int module) __asm__("cAppMan_setNextModule__FP7cAppManUi");
+    void setNextModule(cAppModule* next) __asm__("cAppMan_setNextModule__FP7cAppManUi");   // [O] signature
     void halt() __asm__("cAppMan_halt");
     void loadexecpurge() __asm__("cAppMan_loadexecpurge");
 };

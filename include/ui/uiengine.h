@@ -49,7 +49,7 @@ struct cUIEngine {
                                            //      [R]); [U] cUITextureBank_getElementByHashname(&mTextureBank, ...)
 
     // Methods bound to their retail symbols by asm labels.
-    int loadFile(int id) __asm__("cUIEngine_loadFile");
+    int loadFile(const char* pszFilename) __asm__("cUIEngine_loadFile");   // [O] pszFilename (bool in On Tour)
     void* addScreenByHashName(cUIState* owner, unsigned int hash, void* screen)
         __asm__("cUIEngine_addScreenByHashName");
     void render2D() __asm__("cUIEngine_render2D");

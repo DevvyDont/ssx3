@@ -33,6 +33,9 @@
 #include "animation/animdatabase.h"
 #include "animation/gameanimmap.h"
 #include "main/streampause.h"
+#include "main/loadscreens.h"
+#include "fe/fereal.h"
+#include "fe/debugfe.h"
 
 //100%
 INCLUDE_ASM("main/ssxapp", cSSXApp_cSSXApp);
@@ -114,11 +117,9 @@ void cBezierMan_construct();
 extern "C" void cSSXApp_parseCommandLine(cSSXApp* self, int argc, char** argv);
 extern "C" void* SHAPE_locate(const char* name, void* list);
 extern "C" void cGraphicsMan_UploadTextures(void* gfx);
-void* cPreStartScreen_cPreStartScreen(void* p);
+cPreStartScreen* cPreStartScreen_cPreStartScreen(void* p);
 extern "C" void cFEAsyncManager_Init(void* p);
 extern "C" void* cGameModeMan_getGM();
-struct cAppMan;
-void cAppMan_setNextModule(cAppMan* self, unsigned int module);
 
 /**
  * Initialises the application: creates the core subsystems, parses the command line and queues the first
@@ -165,11 +166,10 @@ void cSSXApp::init(int argc, char** argv)
     SSXApp->LoadIconTextureID = vt3[46].fn(gfxThis, loadShape, str_loadicon, 0, 1, -1);
     cGraphicsMan_UploadTextures(GrMan);
     LoadIndicator = new (str_LoadIndicator, 0, 0) cLoadIndicatorNew;
-    cAppMan_setNextModule((cAppMan*)this, (unsigned int)cPreStartScreen_cPreStartScreen(cMemMan_alloc(0xC,
-            str_PreStartScreen, 0x100, 0)));
+    setNextModule(cPreStartScreen_cPreStartScreen(cMemMan_alloc(0xC, str_PreStartScreen, 0x100, 0)));
     GameModeMan = (cGameModeMan*)cGameModeMan_getGM();
-    void* feAsyncManager = new (str_FEAsyncManager, 0, 0) cFEAsyncManager;
-    *(void**)&mFEAsyncManager = feAsyncManager;
+    cFEAsyncManager* feAsyncManager = new (str_FEAsyncManager, 0, 0) cFEAsyncManager;
+    mFEAsyncManager = feAsyncManager;
     cFEAsyncManager_Init(feAsyncManager);
 }
 #endif
@@ -919,9 +919,7 @@ void cSSXApp::purge()
 INCLUDE_ASM("main/ssxapp", cSSXApp_startGameLoad);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* cGame_cGame(void* self);
-struct cAppMan;
-void cAppMan_setNextModule(cAppMan* self, unsigned int module);
+extern "C" cGame* cGame_cGame(void* self);
 extern "C" void* cGameModeMan_getGM();
 extern char str_GameModule[];
 
@@ -933,9 +931,9 @@ extern char str_GameModule[];
  */
 void cSSXApp::startGameLoad()
 {
-    void* game = cGame_cGame(cMemMan_alloc(556, str_GameModule, 0, 0));
-    Game = (cGame*)game;
-    cAppMan_setNextModule((cAppMan*)this, (unsigned int)game);
+    cGame* game = cGame_cGame(cMemMan_alloc(556, str_GameModule, 0, 0));
+    Game = game;
+    setNextModule(game);
     GameModeMan = (cGameModeMan*)cGameModeMan_getGM();
 }
 #endif
@@ -945,8 +943,8 @@ INCLUDE_ASM("main/ssxapp", cSSXApp_startFELoad);
 #ifdef SKIP_ASM
 extern int cFEPopupConfirm_mUsePreFE;
 extern char str_FEModule[];
-extern "C" void* cRealFE_cRealFE(void* p);
-extern "C" void* cDebugFE_cDebugFE(void* p);
+extern "C" cRealFE* cRealFE_cRealFE(void* p);
+extern "C" cDebugFE* cDebugFE_cDebugFE(void* p);
 
 /**
  * Starts the front-end module: creates the real or the debug front end and queues it as the next module.
@@ -958,13 +956,13 @@ void cSSXApp::startFELoad()
 {
     cFEPopupConfirm_mUsePreFE = 0;
     if (UseRealFE != 0) {
-        void* frontEnd = cRealFE_cRealFE(cMemMan_alloc(0xB5AE0, str_FEModule, 0, 0));
-        RealFE = (cFE*)frontEnd;
-        cAppMan_setNextModule((cAppMan*)this, (unsigned int)frontEnd);
+        cRealFE* frontEnd = cRealFE_cRealFE(cMemMan_alloc(0xB5AE0, str_FEModule, 0, 0));
+        RealFE = frontEnd;
+        setNextModule(frontEnd);
     } else {
-        void* frontEnd = cDebugFE_cDebugFE(cMemMan_alloc(568, str_FEModule, 0, 0));
-        DebugFE = (cDebugFE*)frontEnd;
-        cAppMan_setNextModule((cAppMan*)this, (unsigned int)frontEnd);
+        cDebugFE* frontEnd = cDebugFE_cDebugFE(cMemMan_alloc(568, str_FEModule, 0, 0));
+        DebugFE = frontEnd;
+        setNextModule(frontEnd);
     }
 }
 #endif

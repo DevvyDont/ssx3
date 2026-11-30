@@ -111,7 +111,7 @@ struct cUIAnimationBank {
     cUIEngine* mpEngine;            // 0x004 [O]; [R] cUIEngine_cUIEngine stores the engine (sw this, 0x54)
 
     // Methods bound to their retail symbols by asm labels.
-    void setData(int val) __asm__("cUIAnimationBank_setData__FPvi");
+    void setData(char* pData) __asm__("cUIAnimationBank_setData__FPvi");   // [O] signature
 };
 
 CHECK_OFFSET(cUIAnimationBank, mpAnimationBlock, 0x000);

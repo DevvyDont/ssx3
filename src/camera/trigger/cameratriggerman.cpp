@@ -21,6 +21,7 @@ void cCameraTriggerList_init(cCameraTriggerList* self);
 extern "C" void cCameraTriggerMan_purge(cCameraTriggerMan* self);
 extern "C" void cCamera_resetChaseControllerSwitches();
 #include "camera/camera.h"
+#include "camera/race/racecontroller.h"
 /**
  * Clears all camera trigger state when leaving a track.
  *
@@ -184,10 +185,6 @@ INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_purge);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void operator_delete(int*);
 
-struct sCtBox_P {
-    t4Vector min;
-    t4Vector max;
-};
 struct sCtCell_P {
     int level;
     int x, y, z;
@@ -215,28 +212,7 @@ struct sCtRoot_P {
 extern "C" void nash_Nash_findkey_P(void* out, const void* box) __asm__("nash_Nash_findkey");
 extern "C" void nash_Cell_remnode_P(void* node, int idx, void* item, const void* target, const void* cur) __asm__("nash_Cell_remnode");
 
-class cCtShape_P {
-public:
-    char pad[0x24];
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual sCtBox_P bounds();
-};
-
-struct sCtTrig_P {
-    int f0;
-    unsigned int mask;              // 0x4
-    cCtShape_P* shape;              // 0x8
-    char padC[0x8];
-    char item[0xC];                 // 0x14
-    sCtTrig_P* reg;                 // 0x20
-};
-
-
-static inline void remove_P(char* w, void* item, const sCtBox_P* box)
+static inline void remove_P(char* w, void* item, const tBoundBox* box)
 {
     (*(int*)(w + 0xA0))++;
     sCtCell_P c;
@@ -257,8 +233,8 @@ static inline void remove_P(char* w, void* item, const sCtBox_P* box)
  * Takes every registered camera trigger out of the world's space hash, then frees the trigger list and clears
  * the trigger stacks and active lists.
  *
- * Each trigger with a registration (+0x20) is removed, with its shape's bounds, from SSXApp->Game->BXNash;
- * the registration word is left as it was. Then both trigger stacks (+0x1C, +0x3C) are reset, the trigger
+ * Each trigger whose space node is registered (SpaceNode.Trigger set) is removed, with its volume's bound box, from
+ * SSXApp->Game->BXNash; the node is left as it was. Then both trigger stacks (+0x1C, +0x3C) are reset, the trigger
  * list is reset and its array freed (cCameraTriggerList_purge), both active lists (+0x14, +0x18) are purged and the
  * chase controller switches are reset.
  *
@@ -269,11 +245,11 @@ void cCameraTriggerMan::purge()
 {
     cCameraTriggerMan* self = this;
     for (int i = 0; i < self->TriggerList.NumTriggers; i++) {
-        sCtTrig_P* trigger = (*(sCtTrig_P***)&self->TriggerList)[i];
-        if (trigger->reg != 0) {
+        tCameraTrigger* trigger = self->TriggerList.Triggers[i];
+        if (trigger->SpaceNode.Trigger != 0) {
             char* w = (char*)SSXApp->Game->BXNash;
-            sCtBox_P box = trigger->shape->bounds();
-            remove_P(w, trigger->item, &box);
+            tBoundBox box = trigger->Volume->boundBox();
+            remove_P(w, &trigger->SpaceNode, &box);
         }
     }
     cCameraTriggerStack_init((cCameraTriggerStack*)&CameraTriggerStack);
@@ -873,26 +849,12 @@ void cCameraTriggerMan::checkCollisions(cRider* rider)
 INCLUDE_ASM("camera/trigger/cameratriggerman", doTriggerAction);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern "C" void cChaseCameraController_switchCamera_Volume(void* self, int mode, int arg, float blend);
-
-struct sCamEvt_E1D8 {
-    int type;
-    int pad4;
-    unsigned int id;
-    float dur;
-};
-
-struct sCams_E1D8 {
-    int count;
-    char* cam[1];
-};
-
 /**
  * Plays a camera trigger action for a rider: switches the rider's chase camera to the camera the action names.
  *
- * The chase controller is +0xA8 of the camera SSXApp->Game->ViewMan lists for the rider's mViewIndex (+0x870). The
- * blend rate is 1 / (BlendTime (+0xC) x 60) per frame, or 1 (a cut) when BlendTime is 0. By the action's Type (+0x0, On
- * Tour eCTActionType): eCTActionSwitchCam maps the action's SwitchType (+0x8, eCTSwitchType) to the eCamAlgoType of
+ * The chase controller is the ChaseController of the camera SSXApp->Game->ViewMan lists for the rider's mViewIndex.
+ * The blend rate is 1 / (BlendTime x 60) per frame, or 1 (a cut) when BlendTime is 0. By the action's Type (On Tour
+ * eCTActionType): eCTActionSwitchCam maps the action's SwitchType (eCTSwitchType) to the eCamAlgoType of
  * the same name (eCTSwitchMid, eCTSwitchCustom and unknown values give CAMERA_ALGORITHM_CHASE_MID; the relative
  * cameras are one lower) and calls cChaseCameraController_switchCamera_Volume(type, 0, rate); eCTActionBoundedCam and
  * eCTActionSpline call it with CAMERA_ALGORITHM_TRIGGER_BOUNDED or CAMERA_ALGORITHM_TRIGGER_SPLINE and the action
@@ -900,40 +862,43 @@ struct sCams_E1D8 {
  *
  * Called by cCameraTriggerMan_checkCollisions with a trigger's enter or exit action.
  *
- * @param evt  the camera trigger action (On Tour cCTAction*)
+ * @param action  the camera trigger action
  * @param rider  the rider whose camera to switch (On Tour cRider&)
  */
-extern "C" void doTriggerAction(sCamEvt_E1D8* evt, cRider* rider)
+extern "C" void doTriggerAction(cCTAction* action, cRider* rider)
 {
     cGameViewMan* cams = SSXApp->Game->ViewMan;
-    void* cam = cams->PlayerCamera[rider->mViewIndex]->ChaseController;
-    switch (evt->type) {
+    cChaseCameraController* cam = cams->PlayerCamera[rider->mViewIndex]->ChaseController;
+    switch (action->Type) {
     case eCTActionSpline: {
+        cCTActionSpline* spline = static_cast<cCTActionSpline*>(action);
         float rate;
-        if (evt->dur != 0.0f)
-            rate = 1.0f / evt->dur * 0.016666668f;
+        if (spline->BlendTime != 0.0f)
+            rate = 1.0f / spline->BlendTime * 0.016666668f;
         else
             rate = 1.0f;
-        cChaseCameraController_switchCamera_Volume(cam, CAMERA_ALGORITHM_TRIGGER_SPLINE, (int)evt, rate);
+        cam->switchCamera_Volume(CAMERA_ALGORITHM_TRIGGER_SPLINE, action, rate);
         break;
     }
     case eCTActionBoundedCam: {
+        cCTActionBoundedCam* bounded = static_cast<cCTActionBoundedCam*>(action);
         float rate;
-        if (evt->dur != 0.0f)
-            rate = 1.0f / evt->dur * 0.016666668f;
+        if (bounded->BlendTime != 0.0f)
+            rate = 1.0f / bounded->BlendTime * 0.016666668f;
         else
             rate = 1.0f;
-        cChaseCameraController_switchCamera_Volume(cam, CAMERA_ALGORITHM_TRIGGER_BOUNDED, (int)evt, rate);
+        cam->switchCamera_Volume(CAMERA_ALGORITHM_TRIGGER_BOUNDED, action, rate);
         break;
     }
     case eCTActionSwitchCam: {
+        cCTActionSwitchCam* switchCam = static_cast<cCTActionSwitchCam*>(action);
         float rate = 0.0f;
-        if (evt->dur == rate)
+        if (switchCam->BlendTime == rate)
             rate = 1.0f;
         else
-            rate = 1.0f / evt->dur * 0.016666668f;
+            rate = 1.0f / switchCam->BlendTime * 0.016666668f;
         int mode;
-        switch (evt->id) {
+        switch (switchCam->SwitchType) {
         case eCTSwitchHalfPipe: mode = CAMERA_ALGORITHM_CHASE_HALFPIPE; break;
         case eCTSwitchFirstPerson: mode = CAMERA_ALGORITHM_CHASE_FIRST_PERSON; break;
         case eCTSwitchNear: mode = CAMERA_ALGORITHM_CHASE_NEAR; break;
@@ -974,7 +939,7 @@ extern "C" void doTriggerAction(sCamEvt_E1D8* evt, cRider* rider)
         case eCTSwitchRelativeRear:
         case eCTSwitchRelativeRearRight:
         case eCTSwitchRelativeRight:
-        case eCTSwitchRelativeFrontRight: mode = evt->id - 1; break;
+        case eCTSwitchRelativeFrontRight: mode = switchCam->SwitchType - 1; break;
         case eCTSwitchARA1: mode = CAMERA_ALGORITHM_CHASE_ARA1; break;
         case eCTSwitchASS1: mode = CAMERA_ALGORITHM_CHASE_ASS1; break;
         case eCTSwitchABA1: mode = CAMERA_ALGORITHM_CHASE_ABA1; break;
@@ -1012,7 +977,7 @@ extern "C" void doTriggerAction(sCamEvt_E1D8* evt, cRider* rider)
         case eCTSwitchCustom:
         default: mode = CAMERA_ALGORITHM_CHASE_MID; break;
         }
-        cChaseCameraController_switchCamera_Volume(cam, mode, 0, rate);
+        cam->switchCamera_Volume(mode, 0, rate);
         break;
     }
     }

@@ -20,7 +20,7 @@ struct cInput {
     cInputMap* Map;                 // 0x04 [O]; [U] the map whose statements getState / getValue evaluate
 
     // Methods bound to their retail symbols by asm labels.
-    void* getValue(int state) __asm__("cInput_getValue");
+    float getValue(int state) __asm__("cInput_getValue");   // [O] float getValue(eInputStates)
     void getValue1(int state, int modifier) __asm__("cInput_getValue1");
     void getState1(int state, int modifier) __asm__("cInput_getState1");
     void setPad(int val) __asm__("cInput_setPad__FPvi");

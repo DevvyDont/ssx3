@@ -1033,9 +1033,8 @@ void cReplay_stopAutoReplay(void* self);
 extern "C" void cGameComm_gameExit(void* p);
 extern "C" void cVoipMan_disconnect(void* p);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-void* cPreGameLoadScreen_cPreGameLoadScreen(void* self);
-void* cPreFELoadScreen_cPreFELoadScreen(void* self);
-void cAppMan_setNextModule(cAppMan* self, unsigned int module);
+cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* self);
+cPreFELoadScreen* cPreFELoadScreen_cPreFELoadScreen(void* self);
 extern void* VoipMan;
 extern char str_PreGameLoadScreen[];
 extern char str_PreFELoad[];
@@ -1060,12 +1059,10 @@ void cGame::exit(int toFrontEnd)
     if (VoipMan != 0) {
         cVoipMan_disconnect(VoipMan);
     }
-    // ORIGINAL-PTR: the retail symbol cAppMan_setNextModule__FP7cAppManUi mangles the module parameter as unsigned
-    // int, so the original converted the new module's pointer to it too
     if (toFrontEnd != 0) {
-        cAppMan_setNextModule((cAppMan*)SSXApp, (unsigned int)cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, str_PreGameLoadScreen, 0x100, 0)));
+        SSXApp->setNextModule(cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, str_PreGameLoadScreen, 0x100, 0)));
     } else {
-        cAppMan_setNextModule((cAppMan*)SSXApp, (unsigned int)cPreFELoadScreen_cPreFELoadScreen(cMemMan_alloc(8, str_PreFELoad, 0x100, 0)));
+        SSXApp->setNextModule(cPreFELoadScreen_cPreFELoadScreen(cMemMan_alloc(8, str_PreFELoad, 0x100, 0)));
     }
 }
 #endif

@@ -339,7 +339,7 @@ struct cStaticEmitter {
 
     cStaticEmitter() __asm__("cStaticEmitter_cStaticEmitter");
     // Methods bound to their retail symbols by asm labels.
-    void setPosition(long long *position) __asm__("cStaticEmitter_setPosition");
+    void setPosition(const t4Vector* position) __asm__("cStaticEmitter_setPosition");
     void setupEmitter(t4Matrix* transform, tParticleData* particleData) __asm__("cStaticEmitter_setupEmitter");
     void setTime(float duration) __asm__("cStaticEmitter_setTime");
     void update(float dt) __asm__("cStaticEmitter_update");

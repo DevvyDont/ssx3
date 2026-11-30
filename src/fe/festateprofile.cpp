@@ -11,6 +11,7 @@
 #include "fe/festateriderbio.h"
 #include "be/beintnewrace.h"
 #include "main/ssxapp.h"
+#include "main/loadscreens.h"
 #include "util/bxmemcard.h"
 #include "util/locale.h"
 #include "ui/uimenu.h"
@@ -582,8 +583,7 @@ extern "C" int cBENewRaceInterface_setGameMode(void* iface, int mode);
 extern "C" int cBENewRaceInterface_setGameEvent(void* iface, int ev);
 extern "C" int cBENewPlayerInterface_getLastHub(void* iface, int a1);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-void* cPreGameLoadScreen_cPreGameLoadScreen(void* self);
-void cAppMan_setNextModule(cAppMan* self, unsigned int module);
+cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* self);
 extern "C" void* cFEStateTitle_cFEStateTitle1(void* self, void* engine);
 extern "C" void cUIStateStack_push(void* self, void* state);
 extern "C" void cUIStateStack_pushCheck(void* self, void* state);
@@ -624,7 +624,8 @@ void cFEStateProfileLoad::updateDone()
             cBENewRaceInterface_bIsBamLocation = 1;
             cBENewRaceInterface_newRace.iLocationIdx = x;
             race->submit();
-            cAppMan_setNextModule((cAppMan*)SSXApp, (unsigned int)cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, str_cPreGameLoadScreen, 0x100, 0)));
+            SSXApp->setNextModule(
+                cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, str_cPreGameLoadScreen, 0x100, 0)));
         } else if (sel == cFEStateProfileLoad::kQuitToTitle) {
             gInLodge = 0;
             void* st = cFEStateTitle_cFEStateTitle1(cMemMan_alloc(76, str_cFEStateTitle, 0, 0), mpEngine);

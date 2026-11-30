@@ -196,10 +196,10 @@ struct sRS_185F40 {
 static inline void DrawText_185F40(char* vfont, unsigned short* s, float x, float y, const t2Vector& sc)
 {
     cFont* font = (cFont*)vfont;
-    font->Scale[0] = font->BaseScale[0] * sc.x;
-    font->Scale[1] = font->BaseScale[1] * sc.y;
+    font->Scale.x = font->BaseScale.x * sc.x;
+    font->Scale.y = font->BaseScale.y * sc.y;
     cFont_text1(font, x, y, s);
-    *(t2Vector*)&font->Scale[0] = *(t2Vector*)&font->BaseScale[0];
+    font->Scale = font->BaseScale;
 }
 
 /**
@@ -222,7 +222,7 @@ void cFEStateCredits::onRender2D()
         cFont* font = (cFont*)cUITextScroll_getFont(mpTextScroll);
         if (((char*)font) != 0)
         {
-            float lineH = (float)font->MaxCharHeight * font->BaseScale[1];
+            float lineH = (float)font->MaxCharHeight * font->BaseScale.y;
             int any = 0;
             tARGB white;
             white.A = 1.0f;

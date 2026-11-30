@@ -25,13 +25,33 @@ struct tPatchRecord;
 struct tPolyModelMesh;
 struct tAIFwdDiff;
 struct t2Vector;
-struct tIntHint;
 struct t3Vector;
 
 // cWorldIntersectType::mPrecision. [O] On Tour's enum tIntPrecision, names and values; [U] the cWorldSphTree ctor
 // stores Low or Med, cBXNash_getGroundHeight builds its line with High; cWorldIntersectType_IsPatchInt walks the coarse
 // cells for Low and refines a High hit's uv (virtual slot 8).
 enum tIntPrecision { kIntPrecision_Low = 0, kIntPrecision_Med = 1, kIntPrecision_High = 2 };
+
+// A ray-cast cache: the patch and triangle the last line / wall test hit (On Tour struct tIntHint, size 0x10, with an
+// inline Clear()). cRider owns two (mLineHint, mWallHint), cCamera one (IntersectionHint, [O] tIntHint). [R] cRider's
+// ctor allocates each with cMemMan_alloc(0x10, "Line Intersect Hint" / "Wall Intersect Hint"); [U] cRider_putAt's
+// inline clear (ClearCache_D660 in ai/rider.cpp, On Tour tIntHint::Clear) zeroes exactly these widths: word 0x0,
+// halves 0x4 / 0x6, words 0x8 / 0xC.
+struct tIntHint {
+    const tPatchRecord* mPatch; // 0x0 [O]; [U] the clear zeroes it; cRiderHandler_writeToReplayFrame reads the patch's
+                                //      id (+0x150) through it, cRiderHandler_readFromReplayFrame stores the patch back
+    unsigned short mU;          // 0x4 [O]; [U] the clear (sh 0x4)
+    unsigned short mV;          // 0x6 [O]; [U] the clear (sh 0x6)
+    int mFirstTri;              // 0x8 [O] bool (a word in retail); [U] the clear (sw 0x8)
+    int mPrecision;             // 0xC [O] tIntPrecision; [U] the clear (sw 0xC)
+};
+
+CHECK_OFFSET(tIntHint, mPatch, 0x0);
+CHECK_OFFSET(tIntHint, mU, 0x4);
+CHECK_OFFSET(tIntHint, mV, 0x6);
+CHECK_OFFSET(tIntHint, mFirstTri, 0x8);
+CHECK_OFFSET(tIntHint, mPrecision, 0xC);
+CHECK_SIZE(tIntHint, 0x10);
 
 struct cWorldIntersectType {
     int mPrecision;                 // 0x000 [O] tIntPrecision; [R] cWorldSphTree ctor: 0 when isLow, else 1

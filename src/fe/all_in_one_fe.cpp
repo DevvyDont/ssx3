@@ -1903,12 +1903,12 @@ extern "C" void cOVStateHUD1P_renderUberChar(cOVStateHUD1P* self, int elems, tHU
     *w = (*w & ~0x3E0) | (((letterDef[0x22] + layer) << 5) & 0x3E0);
     *(Col_E7E0*)&self->mpHUDFont->Color[0] = col;
     cFont* hudFont = self->mpHUDFont;
-    hudFont->Scale[0] = hudFont->BaseScale[0] * scale[0];
-    hudFont->Scale[1] = hudFont->BaseScale[1] * scale[1];
+    hudFont->Scale.x = hudFont->BaseScale.x * scale[0];
+    hudFont->Scale.y = hudFont->BaseScale.y * scale[1];
     cFont_text((char*)self->mpHUDFont, drawPos.x, drawPos.y, str.c);
     cFont* hudFont2 = self->mpHUDFont;
-    hudFont2->Scale[0] = hudFont2->BaseScale[0] * one.x;
-    hudFont2->Scale[1] = hudFont2->BaseScale[1] * one.y;
+    hudFont2->Scale.x = hudFont2->BaseScale.x * one.x;
+    hudFont2->Scale.y = hudFont2->BaseScale.y * one.y;
     if (kind != 0) {
         char* bkgdDef = (char*)(elems + (defIndex + 1) * 0x24);
         tHUDDef_getPos(bkgdDef, &elemPos);
@@ -2097,14 +2097,14 @@ void cOVStateHUD1P::renderFinishMessage(int elems, int* rider, int x, int flag)
         drawPos.y += size.y;
         sc.x *= 1.907578468322754f;
         sc.y *= 1.907578468322754f;
-        t->Scale[0] = t->BaseScale[0] * sc.x;
-        t->Scale[1] = t->BaseScale[1] * sc.y;
+        t->Scale.x = t->BaseScale.x * sc.x;
+        t->Scale.y = t->BaseScale.y * sc.y;
         col = D_004C8808;
         mpHUDFont->Color = col;
         cFont_centertext((char*)mpHUDFont, drawPos.x, drawPos.y, buf);
         t = (cFont*)((char*)mpHUDFont);
-        t->Scale[0] = t->BaseScale[0] * scale.x;
-        t->Scale[1] = t->BaseScale[1] * scale.y;
+        t->Scale.x = t->BaseScale.x * scale.x;
+        t->Scale.y = t->BaseScale.y * scale.y;
     }
 }
 #endif
@@ -2197,22 +2197,22 @@ void cOVStateHUD1P::renderCollectibles(char* obj, cRider* rider, int x, float an
         cOVStateHUD1P_renderBitmap(((char*)this), (int)mpGenTexElem[5], &drawPos, &size, &scale, &col);
         cFont* tx = mpHUDFont;
         drawPos.x += size.x;
-        drawPos.y += (size.y - (float)tx->MaxCharHeight * tx->BaseScale[1] * sc.y) * 0.5f;
+        drawPos.y += (size.y - (float)tx->MaxCharHeight * tx->BaseScale.y * sc.y) * 0.5f;
         if (animFrame > 0.4399542808532715f) {
             tHUDDef_getColour(obj + 0x804, &col);
         } else {
             col = cOVStateHUD1P_collectibleFlashColour;
         }
         cFont* tx2 = mpHUDFont;
-        tx2->Scale[0] = tx2->BaseScale[0] * sc.x;
-        tx2->Scale[1] = tx2->BaseScale[1] * sc.y;
+        tx2->Scale.x = tx2->BaseScale.x * sc.x;
+        tx2->Scale.y = tx2->BaseScale.y * sc.y;
         *(V4_F9B0*)&mpHUDFont->Color[0] = col;
         Obj_F9B0* being = (Obj_F9B0*)(&VPTR_AT(rider, sizeof(cRiderState)));
         sprintf(buf, str_pct_d_pct_d_b, cBEMissionInterface_getCurrentCollectForSection(iface, being->getAIIndex(), id), cBEMissionInterface_getTotalCollectForSection(iface, id));
         cFont_text((char*)mpHUDFont, drawPos.x, drawPos.y, buf);
         tx = (cFont*)((char*)mpHUDFont);
-        tx->Scale[0] = tx->BaseScale[0] * scale.x;
-        tx->Scale[1] = tx->BaseScale[1] * scale.y;
+        tx->Scale.x = tx->BaseScale.x * scale.x;
+        tx->Scale.y = tx->BaseScale.y * scale.y;
     }
 }
 #endif
@@ -2530,7 +2530,7 @@ void cOVStateHUD1P::renderNISSkipMessage(char* obj, float progress)
     V4_0AD0 scale;
     Big_0AD0 big;
     V4_0AD0 colour;
-    V2_0AD0 spriteScale;
+    t2Vector spriteScale;
     V2_0AD0 drawPos;
     void* elem = obj + 0xAD4;
     tHUDDef_getPos(elem, &pos);
@@ -2549,7 +2549,7 @@ void cOVStateHUD1P::renderNISSkipMessage(char* obj, float progress)
     }
     spriteScale.x = 2.0f;
     spriteScale.y = 2.0f;
-    *(V2_0AD0*)&mSkipMessage.pFont->ShadowOffset[0] = spriteScale;
+    mSkipMessage.pFont->ShadowOffset = spriteScale;
     int* w = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
     *w = (*w & ~0x3E0) | ((obj[0xAF6] << 5) & 0x3E0);
     drawPos = pos;

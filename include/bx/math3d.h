@@ -33,21 +33,20 @@ struct t4Matrix {
 
 // EA's 2-float vector (8 bytes, 4-byte aligned). [P] the preview mangles it (setTileUV__7cUIIconG8t2Vector,
 // __8t2Vectorff ...); [O] On Tour struct t2Vector (size 0x8, base t2vect; ctors t2Vector() and
-// t2Vector(float ix, float iy)). Uses: cFont's Offset / UVScale / ShadowOffset / BaseScale / Scale ([O] t2Vector members;
-// render/font.h keeps them as float[2]), the UV argument of cGraphicsMan::RenderIndexedTriList ([O] const t2Vector*).
+// t2Vector(float ix, float iy)). Uses: cFont's Offset / UVScale / ShadowOffset / BaseScale / Scale ([O] t2Vector
+// members, render/font.h), the UV argument of cGraphicsMan::RenderIndexedTriList ([O] const t2Vector*).
 // Both constructors are EA's: [R] cFont::cFont / cFont_cFont1 build (0, 0) and (1, 1) temporaries through the 2-float
 // one. Members x, y as in the units' local copies. On Tour's t2Vector derives from t2vect, whose float& x() / y()
 // accessors its 2-float ctor assigns through; X() / Y() stand in for them (the flat struct keeps the field names).
-// This is src/fe/ovstatehud.cpp's local definition verbatim (matched code: onRender2D needs the accessor form).
-// NOTE: src/fe/all_in_one_fe.cpp (POD {x, y}) and src/fe/ovstatehud.cpp define their own struct t2Vector and include
-// this header: both must drop theirs when this one lands (the scratch compile shows the redefinition errors), and
-// all_in_one_fe's 42 uses must be re-checked byte for byte (its copy has no constructors).
+// operator[] is t2vect's float& operator[](int i) [O]; the code that read cFont's members when they were float arrays
+// still indexes them through it.
 struct t2Vector {
     float x, y;
     float& X() { return x; }
     float& Y() { return y; }
     float X() const { return x; }   // [O] t2vect's float x() const / y() const
     float Y() const { return y; }
+    float& operator[](int i) { return (&x)[i]; }
     t2Vector() {}
     t2Vector(float x_, float y_) { X() = x_; Y() = y_; }
 };

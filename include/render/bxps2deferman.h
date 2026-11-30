@@ -183,7 +183,7 @@ struct cPS2DeferManager {
     char unk_6B0D4[0x2C];           // 0x6B0D4 not accessed by any matched or asm method (size from the allocation)
 
     // Methods bound to their retail symbols by asm labels.
-    tDeferBucket* Find1(int stateEntry, int texKey, unsigned char hash, int matrixIndex)
+    tDeferBucket* Find1(cDrawStateList* stateEntry, int texKey, unsigned char hash, int matrixIndex)
         __asm__("cPS2DeferManager_Find1");
 
     // Methods bound to their retail symbols by asm labels.

@@ -90,31 +90,25 @@ INCLUDE_ASM("ui/uiengine", cUIEngine_loadFile);
 #ifdef SKIP_ASM
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void* FILE_load(const char* name, int flags);
-void cUIAnimationBank_setData(void* self, int val);
-extern "C" void cUITextureBank_setData(cUITextureBank* bank, int id, void* data);
 extern const char str_pct_s_lui[];
 
 /**
- * Loads a UI file ("<name>.lui") and sets up its fonts and texture bank from the blocks it contains.
+ * Loads a UI file ("<name>.lui") and sets up its animation and texture banks from the blocks it contains.
  *
- * Despite the int type, @p id is the file's base name (it is formatted with %s; On Tour const char*
- * pszFilename).
- *
- * @param id  base name of the UI file (char*, passed as int)
+ * @param pszFilename  base name of the UI file
  * @return 1 (the load result is not checked)
  */
-int cUIEngine::loadFile(int id)
+int cUIEngine::loadFile(const char* pszFilename)
 {
     char name[100];
-    sprintf(name, str_pct_s_lui, id);
+    sprintf(name, str_pct_s_lui, pszFilename);
     char* file = (char*)FILE_load(name, 0);
     mpData = file;
     tUIHeaderBlock* header = (tUIHeaderBlock*)file;
-    // PORT: the animation bank's setter takes the data pointer as an int.
-    cUIAnimationBank_setData(&mAnimBank, (int)(file + header->mAnimBlockOffset));
+    mAnimBank.setData(file + header->mAnimBlockOffset);
     file = mpData;
     header = (tUIHeaderBlock*)file;
-    mTextureBank.setData(id, file + header->mTextureBlockOffset);
+    mTextureBank.setData(pszFilename, file + header->mTextureBlockOffset);
     return 1;
 }
 #endif
@@ -438,16 +432,16 @@ void* operator new[](unsigned int size, const char* tag, unsigned int flags, int
  * Every shape becomes a texture in the "UITPage" group (renderer slot 46); each element of @p vdata keeps its
  * texture coordinates and the texture ID of its shape.
  *
- * @param id  base name of the texture sheet (char*, passed as int; On Tour pShapeName)
+ * @param pShapeName  base name of the texture sheet
  * @param vdata  the UI file's texture-element block (On Tour pData)
  */
-void cUITextureBank::setData(int id, void* vdata)
+void cUITextureBank::setData(const char* pShapeName, void* vdata)
 {
     cUITextureBank* self = this;
     sUITexData8138* data = (sUITexData8138*)vdata;
     char name[0x70];
     int i = 0;
-    sprintf(name, str_pct_s_1_ssh, id);
+    sprintf(name, str_pct_s_1_ssh, pShapeName);
     SHAPEFILE* fsh = FILE_loadpack(name, 0x3000100);
     self->mNumTextureIDs = fsh->num;
     self->mpTexturesIDs = (int*)operator_new_tag(self->mNumTextureIDs * 4, str_UITextureIDs, 0, 0);
@@ -1517,8 +1511,8 @@ void cUIListBox::render2D(float x, float y)
         return;
     }
     t2Vector listScale(mScale.x, mScale.y);
-    (*(t2Vector*)&font->Scale[0]).x = (*(t2Vector*)&font->BaseScale[0]).x * listScale.x;
-    (*(t2Vector*)&font->Scale[0]).y = (*(t2Vector*)&font->BaseScale[0]).y * listScale.y;
+    font->Scale.x = font->BaseScale.x * listScale.x;
+    font->Scale.y = font->BaseScale.y * listScale.y;
     if (mAttr.isStatic() && mAttrListBox.getUseStaticColour()) {
         font->Color = (*(&mStaticColour));
     } else {
@@ -1528,9 +1522,9 @@ void cUIListBox::render2D(float x, float y)
         tARGB shadow = (*(&mShadowColour));
         shadow.A = mColour.A;
         font->ShadowColor = shadow;
-        (*(t2Vector*)&font->ShadowOffset[0]) = t2Vector(2.0f, 2.0f);
+        font->ShadowOffset = t2Vector(2.0f, 2.0f);
     } else {
-        (*(t2Vector*)&font->ShadowOffset[0]) = t2Vector(0.0f, 0.0f);
+        font->ShadowOffset = t2Vector(0.0f, 0.0f);
     }
     int str;
     if (mAttrListBox.mCallback) {
@@ -1547,7 +1541,7 @@ void cUIListBox::render2D(float x, float y)
         if (mSize.x < textRect.x1) {
             over = 1;
         }
-        sV3_9F00 size(textRect.x1, mScale.y * ((float)font->MaxCharHeight * (*(t2Vector*)&font->BaseScale[0]).y), 0.0f);
+        sV3_9F00 size(textRect.x1, mScale.y * ((float)font->MaxCharHeight * font->BaseScale.y), 0.0f);
         sV3_9F00 position(mPosition.x + x, mPosition.y + y, 0.0f);
         cUIThing_applyPivot((this), &position, &size);
         cFont_text1(font, position.x, position.y, str);

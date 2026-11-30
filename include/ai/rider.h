@@ -37,6 +37,7 @@
 #include "bx/math3d.h"
 #include "animation/animmodel.h"
 #include "render/irradiance.h"
+#include "intersect/worldinttypes.h"   // tIntHint
 
 class cRiderAnim;
 struct cAirPredictor;
@@ -177,25 +178,7 @@ struct tCollideInfo {
     float Vel;                  // 0x30 [O] [U]
 };
 
-// A ray-cast cache: the patch and triangle the last line / wall test hit (On Tour struct tIntHint, size 0x10, with an
-// inline Clear()). cRider owns two (mLineHint, mWallHint). [R] cRider's ctor allocates each with
-// cMemMan_alloc(0x10, "Line Intersect Hint" / "Wall Intersect Hint"); [U] cRider_putAt's inline clear (ClearCache_D660
-// in ai/rider.cpp, On Tour tIntHint::Clear) zeroes exactly these widths: word 0x0, halves 0x4 / 0x6, words 0x8 / 0xC.
-struct tIntHint {
-    const tPatchRecord* mPatch; // 0x0 [O]; [U] the clear zeroes it; cRiderHandler_writeToReplayFrame reads the patch's
-                                //      id (+0x150) through it, cRiderHandler_readFromReplayFrame stores the patch back
-    unsigned short mU;          // 0x4 [O]; [U] the clear (sh 0x4)
-    unsigned short mV;          // 0x6 [O]; [U] the clear (sh 0x6)
-    int mFirstTri;              // 0x8 [O] bool (a word in retail); [U] the clear (sw 0x8)
-    int mPrecision;             // 0xC [O] tIntPrecision; [U] the clear (sw 0xC)
-};
-
-CHECK_OFFSET(tIntHint, mPatch, 0x0);
-CHECK_OFFSET(tIntHint, mU, 0x4);
-CHECK_OFFSET(tIntHint, mV, 0x6);
-CHECK_OFFSET(tIntHint, mFirstTri, 0x8);
-CHECK_OFFSET(tIntHint, mPrecision, 0xC);
-CHECK_SIZE(tIntHint, 0x10);
+// tIntHint (cRider's mLineHint / mWallHint): intersect/worldinttypes.h.
 
 // One snow surface's physics and effects settings (On Tour struct tSurfData, 0xB0). [Staged by views group A.]
 // cGroundMotion_getSlipForce (On Tour getSlipForce(const tSurfData* snow, float v, float gforce)) reads SlipFriction at
