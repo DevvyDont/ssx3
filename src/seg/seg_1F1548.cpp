@@ -1292,7 +1292,7 @@ extern sTun_2810 cSplashToggles_m_DropMaxPushOffSpeed_2810 __asm__("cSplashToggl
 extern sTun_2810 cSplashToggles_m_DropMaxVelocity_2810 __asm__("cSplashToggles_m_DropMaxVelocity");
 extern sTun_2810 cSplashToggles_m_DropMinVelocityUsage_2810 __asm__("cSplashToggles_m_DropMinVelocityUsage");
 extern sTun_2810 cSplashToggles_m_DropMaxVelocityUsage_2810 __asm__("cSplashToggles_m_DropMaxVelocityUsage");
-extern sTun_2810 D_004A55B8_2810 __asm__("kSplashScreenCenter");
+extern sTun_2810 kSplashScreenCenter_2810 __asm__("kSplashScreenCenter");
 extern sTun_2810 D_004A55BC_2810 __asm__("D_004A55BC");
 
 // PORT: sqrt.s (sqrtf without errno check)
@@ -1384,7 +1384,7 @@ extern "C" void tDrop_update_2810(sPart_2810* drop, float cameraSpeed)
     drop->age += 0.016666667f;
     addRand_2810(drop->vel.x, cSplashToggles_m_DropMinVelocityJiggleX_2810.v, cSplashToggles_m_DropMaxVelocityJiggleX_2810.v);
     addRand_2810(drop->vel.y, cSplashToggles_m_DropMinVelocityJiggleY_2810.v, cSplashToggles_m_DropMaxVelocityJiggleY_2810.v);
-    sV2_2810 dir = Normalize_2810(sV2_2810(drop->pos.x - D_004A55B8_2810.v, drop->pos.y - D_004A55BC_2810.v));
+    sV2_2810 dir = Normalize_2810(sV2_2810(drop->pos.x - kSplashScreenCenter_2810.v, drop->pos.y - D_004A55BC_2810.v));
     float k = clamp_2810((cameraSpeed - cSplashToggles_m_MinVelocityForPushoff_2810.v) / (120.0f - cSplashToggles_m_MinVelocityForPushoff_2810.v), 0.0f, 1.0f);
     {
         sV2_2810 push = dir * k * randRange_2810(cSplashToggles_m_DropMinPushOffSpeed_2810.v, cSplashToggles_m_DropMaxPushOffSpeed_2810.v);
@@ -1721,7 +1721,7 @@ extern sTun_3030 cSplashToggles_m_CrystalMaxSizeGrowth_3030 __asm__("cSplashTogg
 extern sTun_3030 cSplashToggles_m_CrystalMinPushOffSpeed_3030 __asm__("cSplashToggles_m_CrystalMinPushOffSpeed");
 extern sTun_3030 cSplashToggles_m_CrystalMaxPushOffSpeed_3030 __asm__("cSplashToggles_m_CrystalMaxPushOffSpeed");
 extern sTun_3030 cSplashToggles_m_CrystalMaxVelocity_3030 __asm__("cSplashToggles_m_CrystalMaxVelocity");
-extern sTun_3030 D_004A55B8_3030 __asm__("kSplashScreenCenter");
+extern sTun_3030 kSplashScreenCenter_3030 __asm__("kSplashScreenCenter");
 extern sTun_3030 D_004A55BC_3030 __asm__("D_004A55BC");
 
 // PORT: sqrt.s (sqrtf without errno check)
@@ -1819,7 +1819,8 @@ extern "C" void tCrystal_update_3030(sPart_3030* crystal, float cameraSpeed)
     }
     crystal->vel.x += crystal->f44;
     crystal->vel.y += crystal->f48;
-    sV2_3030 dir = Normalize_3030(sV2_3030(crystal->pos.x - D_004A55B8_3030.v, crystal->pos.y - D_004A55BC_3030.v));
+    sV2_3030 dir = Normalize_3030(sV2_3030(crystal->pos.x - kSplashScreenCenter_3030.v,
+                                           crystal->pos.y - D_004A55BC_3030.v));
     float k = clamp_3030((cameraSpeed - cSplashToggles_m_MinVelocityForPushoff_3030.v) / (120.0f - cSplashToggles_m_MinVelocityForPushoff_3030.v), 0.0f, 1.0f);
     {
         sV2_3030 push = dir * k * randRange_3030(cSplashToggles_m_CrystalMinPushOffSpeed_3030.v, cSplashToggles_m_CrystalMaxPushOffSpeed_3030.v);

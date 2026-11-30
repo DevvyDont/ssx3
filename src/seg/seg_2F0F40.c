@@ -7,10 +7,10 @@ INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_logPacket);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char D_00496B58_FF40[] __asm__("str_pct_spct_cpct_cpct_cpct_c_pct_cpct_cpct");
-extern char D_00496B70_FF40[] __asm__("str_null_data_b");
-extern char D_00496B80_FF40[] __asm__("str_binary_data_b");
-extern char D_00496B90_FF40[] __asm__("str_long_data_b");
+extern char str_pct_spct_cpct_cpct_cpct_c_pct_cpct_cpct_FF40[] __asm__("str_pct_spct_cpct_cpct_cpct_c_pct_cpct_cpct");
+extern char str_null_data_b_FF40[] __asm__("str_null_data_b");
+extern char str_binary_data_b_FF40[] __asm__("str_binary_data_b");
+extern char str_long_data_b_FF40[] __asm__("str_long_data_b");
 extern char D_004A4AD0_FF40[] __asm__("D_004A4AD0");
 extern void BuddyApi_debugPrintf(char *, const char *, ...);
 struct I_FF40 { int f0; int f4; int f8; char *fC; };
@@ -47,7 +47,9 @@ void BuddyApi_logPacket_impl(char *self, char *x, struct I_FF40 *info) {
             kindTag = 0x2D2D2D2D;
         }
     }
-    BuddyApi_debugPrintf(self, D_00496B58_FF40, x, cmdTag >> 24, cmdTag >> 16, cmdTag >> 8, cmdTag, kindTag >> 24, kindTag >> 16, kindTag >> 8, kindTag);
+    BuddyApi_debugPrintf(self, str_pct_spct_cpct_cpct_cpct_c_pct_cpct_cpct_FF40, x,
+                         cmdTag >> 24, cmdTag >> 16, cmdTag >> 8, cmdTag,
+                         kindTag >> 24, kindTag >> 16, kindTag >> 8, kindTag);
     n = 0;
     flag = 0;
     if (*bodyText != 0 && *bodyText < 0x7F) {
@@ -65,11 +67,11 @@ void BuddyApi_logPacket_impl(char *self, char *x, struct I_FF40 *info) {
         } while (scanPos++, n++, *scanPos != 0 && *scanPos < 0x7F);
     }
     if (n == 0) {
-        BuddyApi_debugPrintf(self, D_00496B70_FF40);
+        BuddyApi_debugPrintf(self, str_null_data_b_FF40);
     } else if (flag == 1) {
-        BuddyApi_debugPrintf(self, D_00496B80_FF40);
+        BuddyApi_debugPrintf(self, str_binary_data_b_FF40);
     } else if (n >= 513) {
-        BuddyApi_debugPrintf(self, D_00496B90_FF40);
+        BuddyApi_debugPrintf(self, str_long_data_b_FF40);
     } else {
         BuddyApi_debugPrintf(self, D_004A4AD0_FF40, bodyText);
     }

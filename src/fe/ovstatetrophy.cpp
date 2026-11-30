@@ -193,7 +193,7 @@ INCLUDE_ASM("fe/ovstatetrophy", cHUDRadar_calcLayout);
 extern cFont* cHUDRadar_font;
 extern int cHUDRadar_texturesLoadedFlag;
 // cHUDRadar_textureTable is the 11-entry texture table (size 0xB0); this float sits at +0x48 inside it.
-extern float D_004C8C58_f[] __asm__("cHUDRadar_textureTable");
+extern float cHUDRadar_textureTable_f[] __asm__("cHUDRadar_textureTable");
 
 
 /**
@@ -218,7 +218,7 @@ void cHUDRadar::calcLayout(tRect* screenRect, tRect* area)
     } else {
         textHeight = 30.0f;
     }
-    float arrowHeight = D_004C8C58_f[72 / 4];
+    float arrowHeight = cHUDRadar_textureTable_f[72 / 4];
     unk_000 = t2Vector(area->X + area->W * 0.5f, (area->Y + area->H) - textHeight);
     unk_008 = area->Y;
     unk_00C = area->Y + area->H - textHeight - arrowHeight;
@@ -356,7 +356,7 @@ struct sIcon_EDA0 {
     float h;
     sTex_EDA0* tex;
 };
-extern sIcon_EDA0 D_004C8C58_EDA0[] __asm__("cHUDRadar_textureTable");
+extern sIcon_EDA0 cHUDRadar_textureTable_EDA0[] __asm__("cHUDRadar_textureTable");
 
 
 struct sMarker_EDA0 {
@@ -542,7 +542,7 @@ void cHUDRadar::renderTracker(cRider* rider)
     cFont_centertext(D_004A2764_EDA0, unk_000[0], unk_000[1], buf);
     D_004A2764_EDA0->SetScale(1.0f, 1.0f);
 
-    sIcon_EDA0* arrow = &D_004C8C58_EDA0[4];
+    sIcon_EDA0* arrow = &cHUDRadar_textureTable_EDA0[4];
     sTex_EDA0* atex = arrow->tex;
     for (int i = 0; i < n; i++) {
         float d = cHUDRadar_riderSlots[i].mDistance;
@@ -593,7 +593,7 @@ void cHUDRadar::renderTracker(cRider* rider)
         GrMan->RenderTriStrip(4, (tBxVertex*)verts, 0);
     }
 
-    sTex_EDA0* tex = D_004C8C58_EDA0[0].tex;
+    sTex_EDA0* tex = cHUDRadar_textureTable_EDA0[0].tex;
     float barTop = unk_018;
     float barBottom = unk_014;
     if (course->mCourseLength < hi)
@@ -692,7 +692,7 @@ void cHUDRadar::renderTracker(cRider* rider)
                 icon = 2;
             }
         }
-        sIcon_EDA0* iconEntry = &D_004C8C58_EDA0[icon];
+        sIcon_EDA0* iconEntry = &cHUDRadar_textureTable_EDA0[icon];
         sTex_EDA0* iconTexture = iconEntry->tex;
         float hh = iconEntry->h * 0.5f;
         float y0 = y - hh;
@@ -758,7 +758,7 @@ void cHUDRadar::renderTracker(cRider* rider)
                 continue;
             if (markers[i].type == 1 && !show)
                 continue;
-            sIcon_EDA0* iconEntry = &D_004C8C58_EDA0[markers[i].type + 5];
+            sIcon_EDA0* iconEntry = &cHUDRadar_textureTable_EDA0[markers[i].type + 5];
             sTex_EDA0* iconTexture = iconEntry->tex;
             float y = unk_018 - (d - lo) * unk_01C;
             float hw = iconEntry->w * 0.5f;
@@ -918,7 +918,7 @@ struct sIcon_FB40 {
     float h;
     sTex_FB40* tex;
 };
-extern sIcon_FB40 D_004C8C58_FB40[] __asm__("cHUDRadar_textureTable");
+extern sIcon_FB40 cHUDRadar_textureTable_FB40[] __asm__("cHUDRadar_textureTable");
 
 
 struct sMarker_FB40 {
@@ -1024,7 +1024,7 @@ void cHUDRadar::renderSplitTracker(cRider* rider, int right)
     ((cGfx_FB40*)GrMan)->stateTop->f4_2 = 5;
     GrMan->SetView1(t4mat_Identity);
 
-    sTex_FB40* tex = D_004C8C58_FB40[0].tex;
+    sTex_FB40* tex = cHUDRadar_textureTable_FB40[0].tex;
     float top = unk_020.Y;
     float bottom = top + unk_020.H;
     float lo = myDist - 5000.0f;
@@ -1083,7 +1083,7 @@ void cHUDRadar::renderSplitTracker(cRider* rider, int right)
                 icon = 9;
             }
         }
-        sIcon_FB40* iconEntry = &D_004C8C58_FB40[icon];
+        sIcon_FB40* iconEntry = &cHUDRadar_textureTable_FB40[icon];
         sTex_FB40* iconTexture = iconEntry->tex;
         float y0 = y - iconEntry->h * 0.5f;
         float y1 = y + iconEntry->h * 0.5f;
@@ -1180,7 +1180,7 @@ void cHUDRadar::renderSplitTracker(cRider* rider, int right)
                 continue;
             if (markers[i].type == 1 && !show)
                 continue;
-            sIcon_FB40* iconEntry = &D_004C8C58_FB40[markers[i].type + 5];
+            sIcon_FB40* iconEntry = &cHUDRadar_textureTable_FB40[markers[i].type + 5];
             sTex_FB40* iconTexture = iconEntry->tex;
             float hw = iconEntry->w * 0.5f;
             float hh = iconEntry->h * 0.5f;
