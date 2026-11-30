@@ -761,7 +761,6 @@ extern "C" void cFEStateNet_pushState(void* self, void* obj);
 extern "C" void* cFEStateOnlineMainMenu_cFEStateOnlineMainMenu(void* mem, cUIEngine* a1);
 extern "C" void LobbyMan_authenticate(void* mgr);
 extern "C" void* LobbyMan_selectPersona(void*, char*);
-extern "C" void LobbyMan_reportRaceResult(void* mgr, int a1, int a2, int a3, char* a4, char* a5);
 extern char str_cFEStateOnlineMainMenu[];
 
 /**
@@ -794,7 +793,8 @@ int cFEStateRelogin::onNetEvent(int msg, void* data)
     case 273: {
         cBE_getInterface_Fv(SSXApp->BE, 7);
         tBENetworkDB* netOpt = &cBENetworkInterface_networkOpt;
-        LobbyMan_reportRaceResult(LobbyMan_mLobbyMan, netOpt->bIsRankedGame, netOpt->bIsHost == 0, netOpt->bIsHost != 0, (char*)&netOpt->MyStats, (char*)&netOpt->OpponentStats);
+        LobbyMan_mLobbyMan->reportRaceResult(netOpt->bIsRankedGame, netOpt->bIsHost == 0, netOpt->bIsHost != 0,
+                                             &netOpt->MyStats, &netOpt->OpponentStats);
         break;
     }
     default:

@@ -48,6 +48,7 @@ struct cInstanceMan {
                                     //     the dtor frees it (cMemMan_free)
 
     // Methods bound to their retail symbols by asm labels.
+    tInstanceManRecord* getInstanceRecord(unsigned int handle) __asm__("cInstanceMan_getInstanceRecord");
     int freeInstance(void* node) __asm__("cInstanceMan_freeInstance__FPvT0");
     void copyInstance(tInstanceRecord* dst, tInstanceRecord* src)
         __asm__("cInstanceMan_copyInstance__FPvP15sInstanceStructT0");

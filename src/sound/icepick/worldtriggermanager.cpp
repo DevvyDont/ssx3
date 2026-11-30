@@ -1950,13 +1950,12 @@ void cWorldSound::RemoveInstanceFromOverlapList(tInstanceAudio* pInst)
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldSound_TriggerWorldAudio);
 #ifdef SKIP_ASM
-extern "C" void cWorldSound_TriggerGridAudioNode(void* self, const t4Vector* pos, int k, tInstanceAudio* pInstA);
 
 /**
  * Fires the world audio triggers around a position for one viewport.
  *
  * Refreshes the viewport's overlap list (slot @p k, 0x120 bytes each) for @p pos with cAudioOverlapList_update, then calls
- * cWorldSound_TriggerGridAudioNode for every non-zero trigger id in it.
+ * TriggerGridAudioNode for every non-zero trigger id in it.
  *
  * @param pos  world position to trigger around (On Tour wpos)
  * @param k  viewport index (On Tour ViewPort)
@@ -1966,7 +1965,7 @@ void cWorldSound::TriggerWorldAudio(const t4Vector* pos, int k)
     m_OverlapLists[k].update(pos);
     for (int i = 0; i < m_OverlapLists[k].numoverlaps; i++) {
         if (getOverlap(&m_OverlapLists[k], i) != 0) {
-            cWorldSound_TriggerGridAudioNode(this, pos, k, getOverlap(&m_OverlapLists[k], i));
+            TriggerGridAudioNode(*pos, k, getOverlap(&m_OverlapLists[k], i));
         }
     }
 }
@@ -2014,8 +2013,6 @@ static inline float Acos_7908(float x)
     return 1.5707964f - func_0031C128(x);
 }
 
-extern "C" void wtEval_7908(void* self, const tWtVector4* listener, int c, tInstanceAudio* e)
-    __asm__("cWorldSound_TriggerGridAudioNode");
 
 /**
  * Fires the audio volumes of one grid audio instance that contain the listener position.
@@ -2030,7 +2027,7 @@ extern "C" void wtEval_7908(void* self, const tWtVector4* listener, int c, tInst
  * @param viewPort  the viewport
  * @param instAudio  the audio instance
  */
-extern "C" void wtEval_7908(void* self, const tWtVector4* listener, int viewPort, tInstanceAudio* instAudio)
+void cWorldSound::TriggerGridAudioNode(const t4Vector& listener, int viewPort, tInstanceAudio* instAudio)
 {
     tWtVector3 org;
     tAudioVolume* recs[4];
@@ -2071,14 +2068,14 @@ extern "C" void wtEval_7908(void* self, const tWtVector4* listener, int viewPort
         case kAUDIO_VOLUME_SPHERE: {
             tAudioVolumeSphere* sphere = (tAudioVolumeSphere*)shapeRec;
             pos = org + tWtVector3(sphere->m_f3pos[0], sphere->m_f3pos[1], sphere->m_f3pos[2]);
-            tWtVector4 diff = Sub_75D0(*listener, tWtVector4(pos.x, pos.y, pos.z, 0.0f));
+            tWtVector4 diff = Sub_75D0(listener, tWtVector4(pos.x, pos.y, pos.z, 0.0f));
             toListener.x = diff.x;
             toListener.y = diff.y;
             toListener.z = diff.z;
             dist = __builtin_fabsf(wtSqrt_2B6F40(toListener.x * toListener.x + toListener.y * toListener.y + toListener.z * toListener.z));
             if (dist < sphere->m_fRadius) {
                 wtSet_7908(gWorldTriggerManager, instAudio->mpInstance, i, viewPort, sphere->m_eTrigger, 1,
-                        wtCurve_7908(self, sphere->m_fDecayRate, dist / sphere->m_fRadius), pos);
+                        wtCurve_7908(this, sphere->m_fDecayRate, dist / sphere->m_fRadius), pos);
             }
             break;
         }
@@ -2086,7 +2083,7 @@ extern "C" void wtEval_7908(void* self, const tWtVector4* listener, int viewPort
             tAudioVolumeEllipse* ellipse = (tAudioVolumeEllipse*)shapeRec;
             pos = org + tWtVector3(ellipse->m_f3pos[0], ellipse->m_f3pos[1], ellipse->m_f3pos[2]);
             {
-                tWtVector4 diff = Sub_75D0(*listener, tWtVector4(pos.x, pos.y, pos.z, 0.0f));
+                tWtVector4 diff = Sub_75D0(listener, tWtVector4(pos.x, pos.y, pos.z, 0.0f));
                 toListener.x = diff.x;
                 toListener.y = diff.y;
                 toListener.z = diff.z;
@@ -2107,22 +2104,22 @@ extern "C" void wtEval_7908(void* self, const tWtVector4* listener, int viewPort
             dist = ta + tb + tc;
             if (dist < 1.0f) {
                 wtSet_7908(gWorldTriggerManager, instAudio->mpInstance, i, viewPort, ellipse->m_eTrigger, 1,
-                        wtCurve_7908(self, ellipse->m_fDecayRate, dist), pos);
+                        wtCurve_7908(this, ellipse->m_fDecayRate, dist), pos);
             }
             break;
         }
         case kAUDIO_VOLUME_CONE: {
             tAudioVolumeCone* coneRec = (tAudioVolumeCone*)shapeRec;
             pos = org + tWtVector3(coneRec->m_f3pos[0], coneRec->m_f3pos[1], coneRec->m_f3pos[2]);
-            tWtVector3 dir = tWtVector3(listener->x, listener->y, listener->z) - pos;
+            tWtVector3 dir = tWtVector3(listener.x, listener.y, listener.z) - pos;
             dist = __builtin_fabsf(wtSqrt_2B6F40(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z));
             if (dist < coneRec->m_fRadius) {
                 dir *= 1.0f / dist;
                 float dot = Dot_7908(dir, tWtVector3(coneRec->m_f3dir[0], coneRec->m_f3dir[1], coneRec->m_f3dir[2]));
                 if (dot > coneRec->m_fcoscone) {
-                    volume = wtCurve_7908(self, coneRec->m_fDecayRate, dist / coneRec->m_fRadius);
+                    volume = wtCurve_7908(this, coneRec->m_fDecayRate, dist / coneRec->m_fRadius);
                     float cone = Acos_7908(coneRec->m_fcoscone);
-                    volume *= wtCurve_7908(self, coneRec->m_fDropOff, Acos_7908(dot) / cone);
+                    volume *= wtCurve_7908(this, coneRec->m_fDropOff, Acos_7908(dot) / cone);
                     wtSet_7908(gWorldTriggerManager, instAudio->mpInstance, i, viewPort, coneRec->m_eTrigger, 1,
                             volume, pos);
                 }
@@ -2132,7 +2129,7 @@ extern "C" void wtEval_7908(void* self, const tWtVector4* listener, int viewPort
         case kAUDIO_VOLUME_AMBIENT: {
             tAudioVolumeAmbient* ambient = (tAudioVolumeAmbient*)shapeRec;
             pos = org + tWtVector3(ambient->m_f3pos[0], ambient->m_f3pos[1], ambient->m_f3pos[2]);
-            tWtVector4 diff = Sub_75D0(*listener, tWtVector4(pos.x, pos.y, pos.z, 0.0f));
+            tWtVector4 diff = Sub_75D0(listener, tWtVector4(pos.x, pos.y, pos.z, 0.0f));
             dist = __builtin_fabsf(Length_75D0(diff));
             if (dist < ambient->m_fRadius) {
                 if (dist <= 0.9f) {

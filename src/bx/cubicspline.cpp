@@ -1753,7 +1753,7 @@ INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_dlmallopt);
 /**
  * Sets a heap parameter and returns whether the value was accepted (dlmalloc 2.7's mallopt).
  *
- * Consolidates the fast bins first (cDynamicMemMan_malloc_consolidate). @p kind M_MXFAST sets the fastbin limit (+0x0)
+ * Consolidates the fast bins first (malloc_consolidate). @p kind M_MXFAST sets the fastbin limit (+0x0)
  * for values up to 80; M_TRIM_THRESHOLD the trim threshold (+0x344), M_TOP_PAD the top pad (+0x348),
  * M_MMAP_THRESHOLD the mmap threshold (+0x34C), and M_MMAP_MAX the mmap count (+0x354), which only accepts 0.
  *
@@ -1761,9 +1761,9 @@ INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_dlmallopt);
  * @param val  the new value
  * @return true when accepted
  */
-extern "C" bool cDynamicMemMan_dlmallopt(void** self, int kind, unsigned int val) {
-    malloc_state* ms = (malloc_state*)((char*)*self);
-    ((cDynamicMemMan*)self)->malloc_consolidate((malloc_state*)ms);
+bool cDynamicMemMan::dlmallopt(int kind, unsigned int val) {
+    malloc_state* ms = MallocState;
+    malloc_consolidate(ms);
     switch (kind) {
     case M_MXFAST:
         if (val < 81U) {

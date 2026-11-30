@@ -2,6 +2,7 @@
 #include "common.h"
 #include "object/instancenode.h"
 #include "world/instancerecord.h"
+#include "object/instanceman.h"
 #include "replay/frame.h"
 #include "sound/ssxaudio.h"
 #include "main/gameviewman.h"
@@ -228,7 +229,6 @@ struct sRefWorld_EB48 {
 };
 
 
-extern "C" void* cInstanceMan_getInstanceRecord(void* table, unsigned int id);
 
 static inline void* refToPtr_EB48(unsigned int p)
 {
@@ -270,7 +270,7 @@ extern "C" void* cReplayFramePtr_readReplayInstance(cBxReplayFrame* stream)
     sRefH_EB48 savedId;
     stream->read((char*)&savedId, 4);
     if (~savedId.id != 0) {
-        instRecord = cInstanceMan_getInstanceRecord(SSXApp->Game->InstanceMan, savedId.id);
+        instRecord = SSXApp->Game->InstanceMan->getInstanceRecord(savedId.id);
         if (instRecord == 0) {
             void* cachedRecord = lookup_EB48(savedId.id);
             instRecord = cachedRecord;

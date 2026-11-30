@@ -39,6 +39,7 @@ struct cBE {
                                      //     retail access
 
     // Methods bound to their retail symbols by asm labels.
+    static cBE* getBE() __asm__("cBE_getBE");   // [O] On Tour's static cBE::getBE (the C definition in be/be.cpp)
     cBEInterface* getInterface(int kind) __asm__("cBE_getInterface__Fv");
     void newProfile(char playerIndex) __asm__("cBE_newProfile");
     void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cBE_writeToReplayFrame");

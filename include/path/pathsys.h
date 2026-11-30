@@ -52,6 +52,8 @@ struct cPathSys {
     void purgePaths() __asm__("cPathSys_purgePaths");
     cTrackPath* getTrackPath(int pathIndex) __asm__("cPathSys_getTrackPath");
     cAIPath* getAIPath(int index) __asm__("cPathSys_getAIPath");
+    int getNearAIPaths(float* pos, cAIPath** pathList, int maxListLen, int onlyResetPaths)
+        __asm__("cPathSys_getNearAIPaths");
     int getNearTrackPaths(float* pos, cTrackPath** out, int max) __asm__("cPathSys_getNearTrackPaths");
     int loadTrackPaths(char* data) __asm__("cPathSys_loadTrackPaths");
     int loadAIPaths(char* data) __asm__("cPathSys_loadAIPaths");

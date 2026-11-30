@@ -53,25 +53,6 @@ void cInstanceMan::copyInstance(tInstanceRecord* dst, tInstanceRecord* src)
 //100%
 INCLUDE_ASM("object/instanceman", cInstanceMan_getInstanceRecord);
 #ifdef SKIP_ASM
-struct sInstHandle {
-    unsigned int gen : 8;
-    unsigned int index : 24;
-};
-
-struct sInstSlot {
-    char pad_0x00[0x8];
-    int flags;              // 0x08
-    char pad_0x0C[0x6C];    // 0x0C
-    sInstHandle handle;     // 0x78
-    char pad_0x7C[0x34];    // 0x7C
-};
-
-struct sInstPool {
-    int gen;                // 0x0
-    char pad_0x4[0x8];      // 0x4
-    sInstSlot* slots;       // 0xC
-};
-
 /**
  * Claims the dynamic instance record with a given id.
  *
@@ -81,14 +62,14 @@ struct sInstPool {
  * @param handle  instance id (tResourceID)
  * @return the record, or 0 when the id belongs to another section
  */
-extern "C" sInstSlot* cInstanceMan_getInstanceRecord(sInstPool* self, unsigned int handle)
+tInstanceManRecord* cInstanceMan::getInstanceRecord(unsigned int handle)
 {
-    if ((handle & 0xFF) == self->gen) {
-        sInstSlot* slot = &self->slots[handle >> 8];
-        slot->handle.gen = self->gen;
-        slot->handle.index = slot - self->slots;
-        slot->flags |= 0x2000;
-        return slot;
+    if ((handle & 0xFF) == InstanceSectionId) {
+        tInstanceManRecord* record = &Instances[handle >> 8];
+        record->m_bfRID.m_uiSectionID = InstanceSectionId;
+        record->m_bfRID.m_uiUID = record - Instances;
+        record->m_iFlags |= 0x2000;
+        return record;
     }
     return 0;
 }

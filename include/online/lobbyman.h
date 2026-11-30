@@ -120,6 +120,7 @@ struct tLobbyEventList : public sEventList {
 CHECK_SIZE(tLobbyEventList, 0x8);
 
 struct LobbyApiMsgT;
+struct tRiderStats;                  // ai/ridermetrix.h
 
 struct LobbyMan;
 
@@ -379,6 +380,8 @@ struct LobbyMan {
     void sendLockChallenge(const char* playerName, int newState) __asm__("LobbyMan_sendLockChallenge");
     void resetNewAccount() __asm__("LobbyMan_resetNewAccount");
     void getUserInfo(int userIndex, tLobbyStats* out) __asm__("LobbyMan_getUserInfo");
+    void reportRaceResult(int sendName, int idxA, int idxB, const tRiderStats* statsA, const tRiderStats* statsB)
+        __asm__("LobbyMan_reportRaceResult");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     LobbyMan();

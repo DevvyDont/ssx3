@@ -67,8 +67,15 @@ struct tInstanceRecord {
     tf4Vector m_fvBSphere;          // 0x50 [O]; [U] cMoveNode_render passes it to isSphereOccluded
     tf3Vector m_fvMin;              // 0x60 [O]; [U] the instance's bound box (cMoveNode_render)
     tf3Vector m_fvMax;              // 0x6C [O]; [U] ditto
-    unsigned int m_RID;             // 0x78 [O] tResourceID (by order); [U] cInstanceMan_allocInstance writes the section
-                                    //      byte at +0x78; view sFrRider_B168 id (cFlagSet_RemoveFlag)
+    union {
+        unsigned int m_RID;         // 0x78 [O] tResourceID (by order); [U] cInstanceMan_allocInstance writes the
+                                    //      section byte at +0x78; view sFrRider_B168 id (cFlagSet_RemoveFlag)
+        struct {
+            unsigned int m_uiSectionID : 8; // the low byte, as tResourceID (world/worldcache.h)
+            unsigned int m_uiUID : 24;      // the record index
+        } m_bfRID;                  // 0x78 tResourceID's bit-fields ([P] "instId.m_bfRID.m_uiUID"); [U]
+                                    //      cInstanceMan_getInstanceRecord stores both
+    };
     tStreamMap m_SMap;              // 0x7C [O]; [U] section +0x7D, hull +0x7E (cMoveNode_render)
     tModelRecord* m_Model;          // 0x80 [O] (by order; tModelID); [U] the model {m_RID, m_iNumMeshes +4,
                                     //      m_MeshHeirarchy +8, m_MaterialBlock +0xC} (views sWsInst_4888,

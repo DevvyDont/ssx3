@@ -11213,12 +11213,12 @@ extern "C" void cPS2GraphicsMan_sendTrailRibbon(void* self, tBxVertex** verts, i
  * @param secondRing  index of the ring for its second edge
  * @param textured  nonzero for a textured strip
  */
-extern "C" void cPS2GraphicsMan_drawTrailRibbonsOwnAlpha(void* self, BoardTrailInfoT* strips, int n, int firstRing,
-                                                         int secondRing, int textured)
+void cPS2GraphicsMan::drawTrailRibbonsOwnAlpha(BoardTrailInfoT* strips, int n, int firstRing, int secondRing,
+                                               int textured)
 {
     for (; n > 0; n--, strips++) {
         if (strips->stripLength >= 2) {
-            cPS2GraphicsMan_sendTrailRibbon(self, strips->verts, strips->startIndex, strips->stripLength, firstRing,
+            cPS2GraphicsMan_sendTrailRibbon(this, strips->verts, strips->startIndex, strips->stripLength, firstRing,
                                             secondRing, textured, strips->alphaMultiplier, strips->alphaDelta);
         }
     }
@@ -11491,11 +11491,11 @@ void cPS2GraphicsMan::RenderMultipleBoardTrails(BoardTrailInfoT* strips, int n)
     AddQuad_6E78(pkt, mGuardOffset);
     UnpackEnd_6E78(pkt);
     DmaEnd_6E78(pkt, this);
-    cPS2GraphicsMan_drawTrailRibbonsOwnAlpha((void*)this, strips, n, 2, 0, 1);
-    cPS2GraphicsMan_drawTrailRibbonsOwnAlpha((void*)this, strips, n, 0, 3, 1);
-    cPS2GraphicsMan_drawTrailRibbonsOwnAlpha((void*)this, strips, n, 3, 4, 1);
-    cPS2GraphicsMan_drawTrailRibbonsOwnAlpha((void*)this, strips, n, 4, 1, 1);
-    cPS2GraphicsMan_drawTrailRibbonsOwnAlpha((void*)this, strips, n, 1, 5, 1);
+    drawTrailRibbonsOwnAlpha(strips, n, 2, 0, 1);
+    drawTrailRibbonsOwnAlpha(strips, n, 0, 3, 1);
+    drawTrailRibbonsOwnAlpha(strips, n, 3, 4, 1);
+    drawTrailRibbonsOwnAlpha(strips, n, 4, 1, 1);
+    drawTrailRibbonsOwnAlpha(strips, n, 1, 5, 1);
 
     if (cBoardTrail_m_DrawFixupLayer.fba) {
         DmaBegin_6E78(pkt, mVifCursor);
@@ -11506,7 +11506,7 @@ void cPS2GraphicsMan::RenderMultipleBoardTrails(BoardTrailInfoT* strips, int n)
         GifEnd_6E78(pkt);
         DirectEnd_6E78(pkt);
         DmaEnd_6E78(pkt, this);
-        cPS2GraphicsMan_drawTrailRibbonsOwnAlpha((void*)this, strips, n, 0, 1, 1);
+        drawTrailRibbonsOwnAlpha(strips, n, 0, 1, 1);
 
         DmaBegin_6E78(pkt, mVifCursor);
         Flush_6E78(pkt);

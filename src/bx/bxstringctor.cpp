@@ -2789,15 +2789,12 @@ cAIPath* cPathSys::getAIPath(int index)
 }
 #endif
 
-extern "C" void* cPathSys_getNearAIPaths(void*);
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", cPathSys_getNearResetPaths__FPv);
 #ifdef SKIP_ASM
-// PORT: the unit declares cPathSys_getNearAIPaths(void*) and this symbol's mangling says (void*),
-// but both really take more arguments (callers pass $5-$7, and this passes a 5th arg in $8).
-// Bind the real signatures to the existing symbol names with asm labels.
-int cPathSys_getNearAIPaths_impl(void* self, void* a1, void** out, int maxOut, int flag) __asm__("cPathSys_getNearAIPaths");
+// PORT: this symbol's mangling says (void*), but it really takes more arguments (callers pass $5-$7).
+// Bind the real signature to the existing symbol name with an asm label.
 int cPathSys_getNearResetPaths_impl(void* self, void* a1, void** out, int maxOut) __asm__("cPathSys_getNearResetPaths__FPv");
 
 /**
@@ -2813,30 +2810,13 @@ int cPathSys_getNearResetPaths_impl(void* self, void* a1, void** out, int maxOut
  */
 int cPathSys::getNearResetPaths(void* position, void** out, int maxOut)
 {
-    return cPathSys_getNearAIPaths_impl(this, position, out, maxOut, 1);
+    return getNearAIPaths((float*)position, (cAIPath**)out, maxOut, 1);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", cPathSys_getNearAIPaths);
 #ifdef SKIP_ASM
-// PORT: the unit declares cPathSys_getNearAIPaths(void*) and this symbol's mangling says (void*),
-// but it really takes five arguments; bound by asm label (same as cPathSys_getNearResetPaths).
-int cPathSys_getNearAIPaths_impl(void* self, float* pos, void** pathList, int maxListLen, int onlyResetPaths) __asm__("cPathSys_getNearAIPaths");
-
-// cAIPath (On Tour name): 0x40-byte path record
-struct cAIPath_AFB8 {
-    char pad0[0x3C];
-    int mIsReset;   // 0x3C: only these qualify when onlyResetPaths
-};
-
-// cPathSys (On Tour member names)
-struct cPathSys_AFB8 {
-    int NumStartpoints;        // 0x0
-    void* Startpoints;         // 0x4
-    int NumAIPaths;            // 0x8
-    cAIPath_AFB8* AIPaths;     // 0xC
-};
 
 extern "C" float cPath_getProximity(cPath* self, float* p);
 
@@ -2849,32 +2829,28 @@ extern "C" float cPath_getProximity(cPath* self, float* p);
  * listed when fewer suitable paths exist than requested; the proximity buffer is a fixed 200 floats with no check
  * against the path count.
  *
- * @param vself  the path system (this)
  * @param pos  the position
  * @param pathList  receives the paths
  * @param maxListLen  the most paths to return; clamped to the path count
  * @param onlyResetPaths  nonzero to consider only reset paths
  * @return the number of paths written
  */
-// cPathSys::getNearAIPaths (On Tour name): up to maxListLen AI paths nearest to pos
-// (paths containing it first), nearest first; returns how many.
-int cPathSys_getNearAIPaths_impl(void* vself, float* pos, void** pathList, int maxListLen, int onlyResetPaths)
+int cPathSys::getNearAIPaths(float* pos, cAIPath** pathList, int maxListLen, int onlyResetPaths)
 {
-    cPathSys_AFB8* self = (cPathSys_AFB8*)vself;
     int i;
     int listLen = 0;
     float prox[200];
-    if (self->NumAIPaths < maxListLen) {
-        maxListLen = self->NumAIPaths;
+    if (NumAIPaths < maxListLen) {
+        maxListLen = NumAIPaths;
     }
-    for (i = 0; i < self->NumAIPaths; i++) {
-        prox[i] = cPath_getProximity((cPath*)&self->AIPaths[i], pos);
-        if (onlyResetPaths && self->AIPaths[i].mIsReset == 0) {
+    for (i = 0; i < NumAIPaths; i++) {
+        prox[i] = cPath_getProximity(&AIPaths[i], pos);
+        if (onlyResetPaths && AIPaths[i].IsResetPath == 0) {
             prox[i] = 9.999999933815813e+36f;
         }
         if (prox[i] == 0.0f) {
             prox[i] = 9.999999933815813e+36f;
-            pathList[listLen++] = &self->AIPaths[i];
+            pathList[listLen++] = &AIPaths[i];
             if (listLen == maxListLen) {
                 break;
             }
@@ -2883,14 +2859,14 @@ int cPathSys_getNearAIPaths_impl(void* vself, float* pos, void** pathList, int m
     while (listLen < maxListLen) {
         float bestProx = prox[0];
         int bestI = 0;
-        for (i = 1; i < self->NumAIPaths; i++) {
+        for (i = 1; i < NumAIPaths; i++) {
             if (prox[i] < bestProx) {
                 bestProx = prox[i];
                 bestI = i;
             }
         }
         prox[bestI] = 9.999999933815813e+36f;
-        pathList[listLen++] = &self->AIPaths[bestI];
+        pathList[listLen++] = &AIPaths[bestI];
     }
     return listLen;
 }

@@ -22,7 +22,7 @@
 // A FLAT layout, like main/game.h. Evidence tags:
 //   [R] the constructor cSetupMan::cSetupMan, the destructor cSetupMan::~cSetupMan, the allocation in cSetupMan_createInstance;
 //   [U] how retail code uses the field (src/dirtysock/tagsunk.cpp views sRingOwner_264138, sNetSession42B8,
-//       sDsPacketQueueK2, sDsRecvQueue_00264A58, sDsSendQueue_00264B20 / _00264BE8, and the asm).
+//       sDsRecvQueue_00264A58, sDsSendQueue_00264B20 / _00264BE8, and the asm).
 // mState values (retail use): 1 start (ctor, dtor); 2 the host has a pick; 3 the peer confirmed; 4 / 5 this host
 // confirmed (5: both confirmed); 6..10 bragging-rights phase (7 rules being edited, 9 / 10 panels locked); 11 cancelled
 // (cSetupMan_cancelSetup, peer codes 0xF8 / 250); 12 the host sent "start" (0xF); 13 the race starts.
@@ -75,6 +75,7 @@ struct cSetupMan {
     void update() __asm__("cSetupMan_update");
     void freePacket(int* packet) __asm__("cSetupMan_freePacket");
     void receivePackets() __asm__("cSetupMan_receivePackets");
+    int readMessage(void* dst, int size) __asm__("cSetupMan_readMessage");
     void flushSendQueue() __asm__("cSetupMan_flushSendQueue");
     void sendRank() __asm__("cSetupMan_sendRank");
     void applyMyCharacter(int charID) __asm__("cSetupMan_applyMyCharacter");

@@ -18,6 +18,7 @@
 #include "online/connman.h"
 #include "online/buddyman.h"
 #include "online/lobbyman.h"
+#include "ai/ridermetrix.h"
 #include "be/beintnewrace.h"
 #include "be/beintnetwork.h"
 #include "online/commsystem.h"
@@ -4210,24 +4211,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 extern char str_StlBlock_b[];
 
 
-struct sName7 {
-    char c[7];
-};
-
-// The network game state cBENetworkInterface_networkOpt (be/beintnetwork.h); this unit reads bIsRankedGame (+0x4)
-// and MyCharacterID (+0x328) by name.
-struct sNetState {
-    int active;                     // 0x000
-    int f4;                         // 0x004
-    int chan;                       // 0x008
-    int port;                       // 0x00C
-    float rate;                     // 0x010
-    char pad_0x014[0x328 - 0x14];
-    int charID0;                    // 0x328
-    int charID;                     // 0x32C
-    char pad_0x330[0x4A8 - 0x330];
-    sName7 name;                    // 0x4A8
-};
 
 
 
@@ -4253,44 +4236,6 @@ static inline void postMsg(LobbyMan* self, int type)
     EventList_insert(self->mEventList.mpHead, mp);
 }
 
-// One rider's race statistics (cBENetworkInterface_networkOpt + 0x330 / + 0x3DC).
-struct sRaceStats {                 // tRiderStats (ai/ridermetrix.h; [O] names)
-    int SpinDegs;                   // 0x00
-    int FlipDegs;                   // 0x04
-    int NumGrabs;                   // 0x08
-    int pad_0x0C;
-    int NumRails;                   // 0x10
-    int NumTricksLanded;            // 0x14
-    int NumUberTricks;              // 0x18
-    int pad_0x1C[2];
-    int NumResets;                  // 0x24
-    int NumWipeouts;                // 0x28
-    int NumFrags;                   // 0x2C
-    int NumDeaths;                  // 0x30
-    int NumMultipliers;             // 0x34
-    int NumComboChainLinks;         // 0x38
-    int NumPerfectLandingBonus;     // 0x3C
-    int NumLastSecondLandingBonus;  // 0x40
-    float AirTime;                  // 0x44
-    float GrabTime;                 // 0x48
-    float RailDist;                 // 0x4C
-    float BiggestAirTime;           // 0x50
-    float BiggestGrabTime;          // 0x54
-    float BiggestRailDist;          // 0x58
-    int pad_0x5C;
-    float MaxSpeedCPS;              // 0x60
-    float MaxAvgSpeedCPS;           // 0x64
-    float SumSpeedCPS;              // 0x68
-    float SumTick;                  // 0x6C
-    int TricksAtLevel[6];           // 0x70
-    int pad_0x88[2];
-    int BestTrickPoints;            // 0x90
-    int pad_0x94[2];
-    int TotalPoints;                // 0x9C
-    int pad_0xA0;
-    int TotalPointsLostToWipeouts;  // 0xA4
-    int TotalPointsLostToResets;    // 0xA8
-};
 
 
 extern "C" int cDirtysock_tag_TagFieldSetEpoch(char* record, int len, char* name, unsigned int epoch);
@@ -4447,12 +4392,11 @@ static inline int RaceTime(int end)
  * @param statsA    this machine's race statistics (networkOpt MyStats)
  * @param statsB    the peer's race statistics (networkOpt OpponentStats)
  */
-// self is a const parameter: its spill reloads are unchanging memory, so sched2 lets the message stores pass them.
-extern "C" void LobbyMan_reportRaceResult(LobbyMan* const self, int sendName, int idxA, int idxB, sRaceStats* statsA,
-                                          sRaceStats* statsB)
+void LobbyMan::reportRaceResult(int sendName, int idxA, int idxB, const tRiderStats* statsA,
+                                const tRiderStats* statsB)
 {
     char buf[0x800];
-    if (self->mState == 0)
+    if (mState == 0)
         return;
     void* iface = cBE_getInterface_Fv(cBE_getBE(), 0);
     cBE_getInterface_Fv(SSXApp->BE, 7);
@@ -4477,7 +4421,7 @@ extern "C" void LobbyMan_reportRaceResult(LobbyMan* const self, int sendName, in
     int myQuitTime;
     int myDone;
     int myOut;
-    sRaceStats* mine;
+    const tRiderStats* mine;
     int myScore;
     int oppIdx;
     int oppChar;
@@ -4485,11 +4429,11 @@ extern "C" void LobbyMan_reportRaceResult(LobbyMan* const self, int sendName, in
     int oppQuitTime;
     int oppOut;
     int oppDone;
-    sRaceStats* opp;
+    const tRiderStats* opp;
     int oppScore;
     if (cBENetworkInterface_networkOpt.bIsHost != 0) {
         myIdx = idxA;
-        myName = self->mMatch.mHostName.Str;
+        myName = mMatch.mHostName.Str;
         myTime = finA ? RaceTime(Race()->mLocalEndTime) : 0;
         myQuitTime = quitA ? RaceTime(Race()->mLocalEndTime) : 0;
         myDone = 0;
@@ -4514,7 +4458,7 @@ extern "C" void LobbyMan_reportRaceResult(LobbyMan* const self, int sendName, in
             oppOut = 1;
     } else {
         myIdx = idxB;
-        myName = self->mMatch.mOppoName.Str;
+        myName = mMatch.mOppoName.Str;
         myTime = finB ? RaceTime(Race()->mRemoteEndTime) : 0;
         myQuitTime = quitB ? RaceTime(Race()->mRemoteEndTime) : 0;
         myDone = 0;
@@ -4539,10 +4483,10 @@ extern "C" void LobbyMan_reportRaceResult(LobbyMan* const self, int sendName, in
             oppOut = 1;
     }
     buf[0] = 0;
-    cDirtysock_tag_TagFieldSetEpoch(buf, 0x800, str_WHEN, self->mWhen);
+    cDirtysock_tag_TagFieldSetEpoch(buf, 0x800, str_WHEN, mWhen);
     cDirtysock_tag_TagFieldSetString(buf, 0x800, str_REPT, myName);
     if (sendName != 0)
-        cDirtysock_tag_TagFieldSetString(buf, 0x800, str_AUTH, self->mAuth.Str);
+        cDirtysock_tag_TagFieldSetString(buf, 0x800, str_AUTH, mAuth.Str);
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_COMMERR, Race()->mCommError);
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_SCOMERR, Race()->mCommErrorWasSignificant);
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_PINGRSLT, Race()->mPingResult);
@@ -4567,7 +4511,7 @@ extern "C" void LobbyMan_reportRaceResult(LobbyMan* const self, int sendName, in
     }
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_RACEEVE0, ranked);
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_DESYNC, Race()->mDesync);
-    cDirtysock_tag_TagFieldSetString(buf, 0x800, str_NAME0, self->mMatch.mHostName.Str);
+    cDirtysock_tag_TagFieldSetString(buf, 0x800, str_NAME0, mMatch.mHostName.Str);
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_QUIT0, myTime);
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_CHEAT0, myScore);
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_DISC0, myQuitTime);
@@ -4615,7 +4559,7 @@ extern "C" void LobbyMan_reportRaceResult(LobbyMan* const self, int sendName, in
         cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_RACETIM1, cGameModeMan_uiFinalScores[oppIdx]);
     else
         cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_SCORE1, cGameModeMan_uiFinalScores[oppIdx]);
-    cDirtysock_tag_TagFieldSetString(buf, 0x800, str_NAME1, self->mMatch.mOppoName.Str);
+    cDirtysock_tag_TagFieldSetString(buf, 0x800, str_NAME1, mMatch.mOppoName.Str);
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_QUIT1, oppTime);
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_CHEAT1, oppScore);
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_DISC1, oppQuitTime);
@@ -4654,9 +4598,9 @@ extern "C" void LobbyMan_reportRaceResult(LobbyMan* const self, int sendName, in
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_PLOSTWI1, opp->TotalPointsLostToWipeouts);
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_PLOSTRE1, opp->TotalPointsLostToResets);
     // PORT: function pointer passed through LobbyMan_sendRequest's int parameter.
-    self->sendRequest(self->mState, 'rank', buf,
+    sendRequest(mState, 'rank', buf,
                                    (int)LobbyMan_LobbyFunctor_onresultsreportresponse_invoke, 20.0f);
-    postMsg(self, 0x100);
+    postMsg(this, 0x100);
 }
 #endif
 
@@ -7484,8 +7428,6 @@ extern char str_StlBlock_b[];
 extern "C" void cSetupMan_receivePackets(cSetupMan* self);
 extern "C" void cSetupMan_flushSendQueue(cSetupMan* p);
 extern "C" void cSetupMan_sendMessage(void* self, void* msg, int size);
-// PORT: cSetupMan_readMessage is defined with two parameters; this caller also passes the buffer size.
-extern "C" int cSetupMan_readMessage_3(void* self, void* dst, int size) __asm__("cSetupMan_readMessage");
 extern "C" void cSetupMan_highlightCharacter(cSetupMan* self, int a1);
 extern "C" void LobbyMan_leaveGame(LobbyMan* self, int type);
 extern "C" void BuddyMan_createInstance(void);
@@ -7582,7 +7524,7 @@ void cSetupMan::update()
             post_42B8(lobbyMan, netEvent);
         }
     }
-    if (cSetupMan_readMessage_3(self, &msg, 20) == 0)
+    if (self->readMessage(&msg, 20) == 0)
         return;
     if (msg.type == 0xF) {
         if (self->mIsHost == 0) {
@@ -7717,41 +7659,27 @@ INCLUDE_ASM("dirtysock/tagsunk", cSetupMan_readMessage);
 extern "C" void cSetupMan_receivePackets(cSetupMan* self);
 extern "C" void* MEM_copy(void* dst, const void* src, int n);
 
-struct sDsPacketK2 {
-    unsigned short kind;   // 0x0
-    unsigned short size;   // 0x2 (including this 4-byte header)
-    char data[1];          // 0x4
-};
-
-struct sDsPacketQueueK2 {
-    int pad_0x0[2];
-    int tail;                    // 0x8
-    int head;                    // 0xC
-    sDsPacketK2* slots[32];      // 0x10
-};
-
 /**
  * Pops the oldest received packet of the setup manager and copies its payload out.
  *
- * Receive queue: tail +0x8, head +0xC, 32 slots at +0x10. First pumps the channel (cSetupMan_receivePackets()). Copies the
- * packet's size (u16 at +0x2, header included) minus 4 bytes from +0x4 into @p dst, then frees the packet. Quirk: there
- * is no destination size; cSetupMan_update passes one (20) in the third argument register, which is ignored, so a larger
- * packet would overrun its buffer.
+ * Receive queue mReadQueue (pushed at mHead, popped at mTail). First pumps the channel (receivePackets). Copies the
+ * packet's mSize (header included) minus 4 bytes from mData into @p dst, then frees the packet. Quirk: @p size is
+ * never checked (update passes 20), so a larger packet would overrun the buffer.
  *
  * @param dst   receives the payload
+ * @param size  the size of @p dst (unused)
  * @return the payload size, or 0 when the queue is empty
  */
-// Pops the oldest queued packet into `dst`; returns its payload size (0 if empty).
-extern "C" int cSetupMan_readMessage(sDsPacketQueueK2* self, void* dst)
+int cSetupMan::readMessage(void* dst, int size)
 {
-    ((cSetupMan*)self)->receivePackets();
-    int head = self->head;
-    if (head != self->tail) {
-        self->head = head + 1;
-        sDsPacketK2* packet = self->slots[head % 32];
-        int len = packet->size - 4;
-        MEM_copy(dst, packet->data, len);
-        ((cSetupMan*)self)->freePacket((int*)packet);
+    receivePackets();
+    int tail = mReadQueue.mTail;
+    if (tail != mReadQueue.mHead) {
+        mReadQueue.mTail = tail + 1;
+        tGameCommPacket* packet = mReadQueue.mQueue[tail % 32];
+        int len = packet->mSize - 4;
+        MEM_copy(dst, packet->mData, len);
+        freePacket((int*)packet);
         return len;
     }
     return 0;

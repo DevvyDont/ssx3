@@ -3,6 +3,8 @@
 #include "ui/uithing.h"
 #include "ui/uiscreen.h"
 #include "be/beinterface.h"
+#include "be/be.h"
+#include "be/beintplayer.h"
 #include "main/gamestate.h"
 #include "ui/uiengine.h"
 #include "movie/mcoverlaymanager.h"
@@ -1205,17 +1207,14 @@ extern char str_kT_CMNStateMultiPlay[];
 extern char str_kT_CMNStateQuickPlay[];
 extern char str_riderpct_d[];
 
+// FELocale's getStringByHash (slot 4) by hand: its vtable slot is read before the key is hashed, and a real virtual
+// call keeps the slot's address (vtable + 0x20) live across GetHashValue32 where retail indexes the vtable twice.
 static inline unsigned short* lookupString_1FB6B8(char* name)
 {
     cFELocale* g = SSXApp->FELocale;
     sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, g);
     void* t = vthis(g, vt[4]);
     return vt[4].fn(t, GetHashValue32(name));
-}
-
-static inline cUIThing* getObj_1FB6B8(cUIState* self, char* name)
-{
-    return cUIScreen_getObjectByHashName(self->mpScreen, GetHashValue32(name));
 }
 
 /**
@@ -1231,61 +1230,60 @@ static inline cUIThing* getObj_1FB6B8(cUIState* self, char* name)
  * event's record time (cBEScoreInterface_getCurrentHighScore on BE interface 8). Plays menu sound
  * keMenuSoundType_IGOverlayPopup and the announcer's event-start line.
  */
-// NOTE: cOVState_HEAT_PREEVENT::onCreateScreen (cUIState's onCreateScreen slot) is not declared in fe/ovstateheat.h.
-extern "C" void cOVState_HEAT_PREEVENT_onCreateScreen(cOVState_HEAT_PREEVENT* self)
+void cOVState_HEAT_PREEVENT::onCreateScreen()
 {
     char name[0x20];
     unsigned short title[0x38];
     unsigned short line[104];
     char riderName[0xD0];
-    void* eng = self->mpEngine;
-    void* scr = cUIEngine_addScreenByHashName(eng, self, GetHashValue32("40race_pre"), 0);
-    self->mpScreen = (cUIScreen*)scr;
+    cUIEngine* eng = mpEngine;
+    cUIScreen* scr = (cUIScreen*)eng->addScreenByHashName(this, GetHashValue32("40race_pre"), 0);
+    mpScreen = scr;
     if (scr != 0)
-        cUIScreen_playFrame(scr, 0, 0);
-    eng = self->mpEngine;
-    scr = cUIEngine_addScreenByHashName(eng, self, GetHashValue32(str_OV_darkblue), 0);
+        scr->playFrame(0, 0);
+    eng = mpEngine;
+    scr = (cUIScreen*)eng->addScreenByHashName(this, GetHashValue32(str_OV_darkblue), 0);
     if (scr != 0)
-        cUIScreen_playFrame(scr, 0, 0);
-    cOVTemplate_Simple_onCreateScreen(self);
-    void* iface1 = cBE_getInterface_Fv(cBE_getBE(), 1);
-    void* iface2 = cBE_getInterface_Fv(cBE_getBE(), 2);
-    void* iface0 = cBE_getInterface_Fv(cBE_getBE(), 0);
-    void* iface8 = cBE_getInterface_Fv(cBE_getBE(), 8);
+        scr->playFrame(0, 0);
+    cOVTemplate_Simple_onCreateScreen(this);
+    cBENewPlayerInterface* players = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+    void* iface2 = cBE::getBE()->getInterface(2);
+    void* iface0 = cBE::getBE()->getInterface(0);
+    void* iface8 = cBE::getBE()->getInterface(8);
     cGameModeMan* stats = SSXApp->GameModeMan;
     int heat = stats->iHeatNum;
-    int human0 = cBENewPlayerInterface_getHumanRider(iface1, 0);
-    int human1 = cBENewPlayerInterface_getHumanRider(iface1, 1);
-    cUIThing* textObj = getObj_1FB6B8(self, str_track_event);
+    int human0 = players->getHumanRider(0);
+    int human1 = players->getHumanRider(1);
+    cUIThing* textObj = mpScreen->getObjectByHashName(GetHashValue32(str_track_event));
     strcpy3_BD20(title, cBENewRaceInterface_getLocationName1(iface0));
     unsigned short* race = lookupString_1FB6B8(str_kT_cmnRaceCaps_b);
     sprintf2(line, str_pct_s_pct_s_k, title, race);
     cUIText_setUnicodeString(textObj, line);
-    cUIState_hideObjSafe(self, "tab_qualifier");
-    cUIState_hideObjSafe(self, "tab_semifinal");
-    cUIState_hideObjSafe(self, "tab_final");
+    hideObjSafe("tab_qualifier");
+    hideObjSafe("tab_semifinal");
+    hideObjSafe("tab_final");
     if (cBENewRaceInterface_newRace.cGamePath == 0) {
         switch (heat) {
         case 0:
         case cGameModeMan::kHeat1:
-            cUIState_showObjSafe(self, "tab_qualifier");
+            showObjSafe("tab_qualifier");
             break;
         case cGameModeMan::kHeat2:
-            cUIState_showObjSafe(self, "tab_semifinal");
+            showObjSafe("tab_semifinal");
             break;
         case cGameModeMan::kFinalHeat:
-            cUIState_showObjSafe(self, "tab_final");
+            showObjSafe("tab_final");
             break;
         }
-        cUIState_hideObjSafe(self, str_title_b);
+        hideObjSafe(str_title_b);
     } else {
-        textObj = getObj_1FB6B8(self, str_title_b);
+        textObj = mpScreen->getObjectByHashName(GetHashValue32(str_title_b));
         if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER)
             cUIText_setUnicodeStringByID((cUIText*)textObj, GetHashValue32(str_kT_CMNStateMultiPlay));
         else
             cUIText_setUnicodeStringByID((cUIText*)textObj, GetHashValue32(str_kT_CMNStateQuickPlay));
     }
-    textObj = getObj_1FB6B8(self, "objTextLine1");
+    textObj = mpScreen->getObjectByHashName(GetHashValue32("objTextLine1"));
     if (heat == cGameModeMan::kHeat1)
         cUIText_setUnicodeStringByID((cUIText*)textObj, GetHashValue32("kT_CMNRaceTop3SemiFinal"));
     else if (heat == cGameModeMan::kHeat2)
@@ -1297,15 +1295,15 @@ extern "C" void cOVState_HEAT_PREEVENT_onCreateScreen(cOVState_HEAT_PREEVENT* se
         int character = stats->iCharacters[i];
         int cheat = stats->iCheatCharacters[i];
         sprintf(name, str_riderpct_d, i + 1);
-        textObj = getObj_1FB6B8(self, name);
+        textObj = mpScreen->getObjectByHashName(GetHashValue32(name));
         if (i < numRiders) {
             if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER && i == human0) {
                 char* shortName = cBECharacterInterface_getShortNameByCharacter(iface2, character, cheat);
-                sprintf(riderName, "%s (%s)", shortName, cBENewPlayerInterface_getRiderName(iface1, human0));
+                sprintf(riderName, "%s (%s)", shortName, players->getRiderName(human0));
                 cUIText_setAsciiString((cUIText*)textObj, riderName);
             } else if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER && i == human1) {
                 char* shortName = cBECharacterInterface_getShortNameByCharacter(iface2, character, cheat);
-                sprintf(riderName, "%s (%s)", shortName, cBENewPlayerInterface_getRiderName(iface1, human1));
+                sprintf(riderName, "%s (%s)", shortName, players->getRiderName(human1));
                 cUIText_setAsciiString((cUIText*)textObj, riderName);
             } else {
                 cUIText_setAsciiString((cUIText*)textObj,
@@ -1315,7 +1313,7 @@ extern "C" void cOVState_HEAT_PREEVENT_onCreateScreen(cOVState_HEAT_PREEVENT* se
             textObj->setVisible(0);
         }
     }
-    textObj = getObj_1FB6B8(self, "topTime");
+    textObj = mpScreen->getObjectByHashName(GetHashValue32("topTime"));
     cUIText_setAsciiString((cUIText*)textObj, formatMinutesSeconds(cBEScoreInterface_getCurrentHighScore(iface8, 0)));
     cSSXAudio_MenuSound(cAudioInterface_bxAudio(), keMenuSoundType_IGOverlayPopup);
     cSSXAudio_SpeakPAEventStart(cAudioInterface_bxAudio());

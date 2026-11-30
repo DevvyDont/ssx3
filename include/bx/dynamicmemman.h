@@ -135,6 +135,7 @@ struct cDynamicMemMan {
     bool sYSTRIm(unsigned int topPad, malloc_state* av) __asm__("cDynamicMemMan_sYSTRIm");
     void* dlmalloc(unsigned int bytes) __asm__("cDynamicMemMan_dlmalloc");
     void malloc_consolidate(malloc_state* av) __asm__("cDynamicMemMan_malloc_consolidate");
+    bool dlmallopt(int kind, unsigned int val) __asm__("cDynamicMemMan_dlmallopt");
     void* dlrealloc(void* oldmem, unsigned int bytes) __asm__("cDynamicMemMan_dlrealloc");
     void* dlcalloc(unsigned int n, unsigned int elem_size) __asm__("cDynamicMemMan_dlcalloc");
     void dlcfree(void* mem) __asm__("cDynamicMemMan_dlcfree");
