@@ -4554,11 +4554,11 @@ extern "C" void LobbyMan_reportRaceResult(LobbyMan* const self, int sendName, in
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_DNF0, IsSet(cGameModeMan_bDidNotFinish[myIdx]));
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_DNF1, IsSet(cGameModeMan_bDidNotFinish[oppIdx]));
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_RSLTSLCK, IsSet(prof->bAreResultsLocked));
-    int mode = cBENewRaceInterface_getLocationID(iface);
-    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_RACETRA0, mode);
+    int locationId = cBENewRaceInterface_getLocationID(iface);
+    cDirtysock_tag_TagFieldSetNumber(buf, 0x800, str_RACETRA0, locationId);
     int ranked = cBENewRaceInterface_newRace.cGameEvent;
-    if (mode >= 0xE && mode <= 0x10) {
-        if (ranked == 4)
+    if (locationId >= kLOCATION_ABC1 && locationId <= kLOCATION_EBC3) {
+        if (ranked == kGAMEEVENT_RIVALTIME)
             ranked = 0;
         else
             ranked = 1;

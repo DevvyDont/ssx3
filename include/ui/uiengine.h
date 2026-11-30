@@ -113,6 +113,13 @@ __asm__("_vt$18cUICustomInterface = cUICustomInterface_vtbl");   // g++'s name f
 // polymorphic class. Evidence tags as above.
 class cUISoundInterface {
 public:
+    // A UI sound event (playSound's argument). [O] On Tour's cUISoundInterface::tUISoundEnums, names and values; [U]
+    // retail's cFESound / cOVSound playSound turn 1 into the left-right menu sound, 2 into up-down, 3 into back, 4 into
+    // error and 5 and 6 into forward (eMenuSoundType), and play nothing for 0.
+    enum tUISoundEnums {
+        kNone = 0, kMenuNavHorizontal = 1, kMenuNavVertical = 2, kMenuCancel = 3, kMenuError = 4, kMenuOption = 5,
+        kMenuSelect = 6
+    };
     // 0x000: the vptr only ([O] On Tour size 0x4). [R] cUISoundInterface_vtbl (cUISoundInterface_cUISoundInterface;
     // the cFESound / cOVSound dtors restore it); cFESound_cFESound stores cFESound_vtbl. Slots [R], names [O]:
     // slot 1; inline and empty: cFESound's and cOVSound's destructors inline it (retail's out-of-line copy

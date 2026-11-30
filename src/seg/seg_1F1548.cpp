@@ -1,4 +1,5 @@
 #include "common.h"
+#include "bx/floatbits.h"
 #include "world/instancerecord.h"
 #include "animation/animsequencer.h"
 #include "animation/rideranimbase.h"
@@ -2299,7 +2300,7 @@ extern "C" void cSplashManager_update(sEmitter_39E0* self)
         unsigned int i;
         float f;
     } rnd;
-    rnd.i = (BXrand() & 0x7FFFFF) | 0x3F800000;
+    rnd.i = (BXrand() & 0x7FFFFF) | kFloatOneBits;
     if ((rnd.f - 1.0f) * (float)self->nParts / (float)cSplashToggles_m_NumIceCrystals < cSplashToggles_m_PercentageIceCrystalSpawnChance && self->nParts > 0)
         pick = BXrand() % self->nParts;
 

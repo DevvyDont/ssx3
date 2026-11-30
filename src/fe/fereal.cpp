@@ -1569,31 +1569,32 @@ extern "C" void cSSXAudio_MenuSound(void* snd, int a1);
 /**
  * Plays the front-end menu sound for a UI sound event (vtable cFESound_vtbl entry 2, playSound).
  *
- * Event 1 plays menu sound 2, 2 plays 3, 3 plays 1, 4 plays 4 and 5 and 6 play 0 (cSSXAudio_MenuSound on
- * cAudioInterface_bxAudio()); other events are silent.
+ * kMenuNavHorizontal plays keMenuSoundType_FELeftRight, kMenuNavVertical FEUpDown, kMenuCancel FEBack, kMenuError
+ * FEError, and kMenuOption and kMenuSelect FEForward (cSSXAudio_MenuSound on cAudioInterface_bxAudio()); other events
+ * are silent.
  *
- * @param sel  the UI sound event
+ * @param sel  the UI sound event (cUISoundInterface::tUISoundEnums)
  */
 void cFESound::playSound(int sel)
 {
     switch (sel) {
-    case 1:
-        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), 2);
+    case kMenuNavHorizontal:
+        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), keMenuSoundType_FELeftRight);
         break;
-    case 2:
-        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), 3);
+    case kMenuNavVertical:
+        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), keMenuSoundType_FEUpDown);
         break;
-    case 3:
-        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), 1);
+    case kMenuCancel:
+        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), keMenuSoundType_FEBack);
         break;
-    case 4:
-        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), 4);
+    case kMenuError:
+        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), keMenuSoundType_FEError);
         break;
-    case 5:
-        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), 0);
+    case kMenuOption:
+        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), keMenuSoundType_FEForward);
         break;
-    case 6:
-        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), 0);
+    case kMenuSelect:
+        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), keMenuSoundType_FEForward);
         break;
     }
 }
@@ -1622,31 +1623,32 @@ extern "C" void cSSXAudio_MenuSound(void* snd, int a1);
 /**
  * Plays the overlay menu sound for a UI sound event.
  *
- * Maps @p sel to a front-end menu sound played with cSSXAudio_MenuSound() on the audio object (cAudioInterface_bxAudio()):
- * 1 -> 11, 2 -> 12, 3 -> 10, 4 -> 13, 5 and 6 -> 9; other values play nothing.
+ * Maps @p sel to an in-game menu sound played with cSSXAudio_MenuSound() on the audio object
+ * (cAudioInterface_bxAudio()): kMenuNavHorizontal plays keMenuSoundType_IGLeftRight, kMenuNavVertical IGUpDown,
+ * kMenuCancel IGBack, kMenuError IGError, and kMenuOption and kMenuSelect IGForward; other values play nothing.
  *
- * @param sel  the sound event (On Tour: int e)
+ * @param sel  the sound event (cUISoundInterface::tUISoundEnums; On Tour: int e)
  */
 void cOVSound::playSound(int sel)
 {
     switch (sel) {
-    case 1:
-        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), 11);
+    case kMenuNavHorizontal:
+        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), keMenuSoundType_IGLeftRight);
         break;
-    case 2:
-        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), 12);
+    case kMenuNavVertical:
+        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), keMenuSoundType_IGUpDown);
         break;
-    case 3:
-        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), 10);
+    case kMenuCancel:
+        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), keMenuSoundType_IGBack);
         break;
-    case 4:
-        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), 13);
+    case kMenuError:
+        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), keMenuSoundType_IGError);
         break;
-    case 5:
-        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), 9);
+    case kMenuOption:
+        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), keMenuSoundType_IGForward);
         break;
-    case 6:
-        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), 9);
+    case kMenuSelect:
+        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), keMenuSoundType_IGForward);
         break;
     }
 }

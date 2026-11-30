@@ -5,6 +5,7 @@
 #include "main/ssxapp.h"
 #include "be/beintplayer.h"
 #include "be/beintnewrace.h"
+#include "be/beintreward.h"
 #include "util/locale.h"
 #include "fe/festaterewards.h"
 //100%
@@ -74,11 +75,11 @@ static inline int Loc_CE758(char* key)
  */
 extern "C" void setChallengeName(cUIText* text, int peak, int kind, int idx)
 {
-    if (kind == 3) {
+    if (kind == kTROPHY_EARNINGS) {
         cUIText_setUnicodeStringByID(text, GetHashValue32(str_kT_OVRCMNEarnings));
         return;
     }
-    if (kind == 2) {
+    if (kind == kTROPHY_EXPLORE) {
         if (idx == 0) {
             cUIText_setUnicodeStringByID(text, GetHashValue32(str_kT_OVRCMNCollectibles));
         } else {
@@ -89,37 +90,37 @@ extern "C" void setChallengeName(cUIText* text, int peak, int kind, int idx)
     void* iface = cBE_getInterface_CE758(cBE_getBE(), 0);
     int type = gMedalsInfo_CE758[peak][kind][idx].type;
     int track = gMedalsInfo_CE758[peak][kind][idx].track;
-    if (type == 4) {
+    if (type == kGAMEEVENT_RIVALTIME) {
         unsigned short buf[200];
         unsigned short fmt[32];
-        if (peak == 0) {
+        if (peak == kPEAK_1) {
             strcpy3(fmt, str_Happiness_pct_s);
-        } else if (peak == 1) {
+        } else if (peak == kPEAK_2) {
             strcpy3(fmt, str_Ruthless_pct_s);
-        } else if (peak == 2) {
+        } else if (peak == kPEAK_3) {
             strcpy3(fmt, str_Throne_pct_s);
         }
         sprintf1_CE758(buf, fmt, Loc_CE758(str_kT_cmnRaceCaps));
         cUIText_setUnicodeString(text, buf);
-    } else if (type == 5) {
-        if (peak == 0) {
+    } else if (type == kGAMEEVENT_RIVALPOINTS) {
+        if (peak == kPEAK_1) {
             cUIText_setAsciiString(text, str_Happiness_Jam);
-        } else if (peak == 1) {
+        } else if (peak == kPEAK_2) {
             cUIText_setAsciiString(text, str_Ruthless_Jam);
-        } else if (peak == 2) {
+        } else if (peak == kPEAK_3) {
             cUIText_setAsciiString(text, str_Throne_Jam);
         }
-    } else if (type == 6) {
+    } else if (type == kGAMEEVENT_TIME_PEAK1) {
         cUIText_setUnicodeStringByID(text, GetHashValue32(str_kT_EventPk1Race));
-    } else if (type == 7) {
+    } else if (type == kGAMEEVENT_TIME_PEAK2) {
         cUIText_setUnicodeStringByID(text, GetHashValue32(str_kT_EventPk2Race));
-    } else if (type == 8) {
+    } else if (type == kGAMEEVENT_TIME_PEAK3) {
         cUIText_setUnicodeStringByID(text, GetHashValue32(str_kT_EventAllPeakRace));
-    } else if (type == 9) {
+    } else if (type == kGAMEEVENT_POINTS_PEAK1) {
         cUIText_setUnicodeStringByID(text, GetHashValue32(str_kT_EventPk1Jam));
-    } else if (type == 10) {
+    } else if (type == kGAMEEVENT_POINTS_PEAK2) {
         cUIText_setUnicodeStringByID(text, GetHashValue32(str_kT_EventPk2Jam));
-    } else if (type == 11) {
+    } else if (type == kGAMEEVENT_POINTS_PEAK3) {
         cUIText_setUnicodeStringByID(text, GetHashValue32(str_kT_EventAllPeakJam));
     } else {
         cUIText_setAsciiString(text, cBENewRaceInterface_getLocationName(iface, track));

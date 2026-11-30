@@ -20,6 +20,7 @@
 #include "sound/ssxaudio.h"
 #include "be/beintoption.h"
 #include "be/beintnewrace.h"
+#include "be/beintreward.h"
 #include "scripter/ssxscriptengine.h"
 #include "main/ssxapp.h"
 #include "ai/rider.h"
@@ -7421,11 +7422,11 @@ void cSSXAudio::SpeakBigAir(cRider* rider)
     int speakerBit = cSSXAudio_GetRiderSpeechBit_i(rider);
     if (cSSXAudio_CameraInRange(this, rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
     int sel = GetLocationPeakBit(*cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
-    if (sel == 1) {
+    if (sel == kPEAKBIT_Peak1) {
         if (cSpeechSys_AddRequest(snd, 0, 8324, rider, cRider_getIdentity(rider), 0, 0, zero) != 0) {
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8324), 2, speakerBit, 3);
         }
-    } else if (sel == 2) {
+    } else if (sel == kPEAKBIT_Peak2) {
         if (cSpeechSys_AddRequest(snd, 0, 8323, rider, cRider_getIdentity(rider), 0, 0, zero) != 0) {
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8323), 2, speakerBit, 3);
         }
@@ -7482,12 +7483,12 @@ void cSSXAudio::SpeakCheer(cRider* rider, int alt)
     if (cSSXAudio_CameraInRange(this, rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
     if (alt != 0) {
         int sel = GetLocationPeakBit(*cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
-        if (sel == 1) {
+        if (sel == kPEAKBIT_Peak1) {
             if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8336, rider, cRider_getIdentity(rider),
                     0, 0, 0.0f) != 0) {
                 SPCH_postRequestHook(SPCH_makeKey(1, 0, 8336), 1, speakerBit);
             }
-        } else if (sel == 2) {
+        } else if (sel == kPEAKBIT_Peak2) {
             if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8347, rider, cRider_getIdentity(rider),
                     0, 0, 0.0f) != 0) {
                 SPCH_postRequestHook(SPCH_makeKey(1, 0, 8347), 1, speakerBit);
@@ -7500,12 +7501,12 @@ void cSSXAudio::SpeakCheer(cRider* rider, int alt)
         }
     } else {
         int sel = GetLocationPeakBit(*cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
-        if (sel == 1) {
+        if (sel == kPEAKBIT_Peak1) {
             if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8322, rider, cRider_getIdentity(rider),
                     0, 0, 0.0f) != 0) {
                 SPCH_postRequestHook(SPCH_makeKey(1, 0, 8322), 1, speakerBit);
             }
-        } else if (sel == 2) {
+        } else if (sel == kPEAKBIT_Peak2) {
             if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8346, rider, cRider_getIdentity(rider),
                     0, 0, 0.0f) != 0) {
                 SPCH_postRequestHook(SPCH_makeKey(1, 0, 8346), 1, speakerBit);
@@ -7572,12 +7573,12 @@ void cSSXAudio::SpeakWipeout(cRider* rider)
     }
     if (cSSXAudio_CameraInRange(this, rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
     int sel = GetLocationPeakBit(*cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
-    if (sel == 1) {
+    if (sel == kPEAKBIT_Peak1) {
         if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8328, rider, cRider_getIdentity(rider), 0,
                 0, 0.0f) != 0) {
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8328), 2, speakerBit, mode);
         }
-    } else if (sel == 2) {
+    } else if (sel == kPEAKBIT_Peak2) {
         if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8352, rider, cRider_getIdentity(rider), 0,
                 0, 0.0f) != 0) {
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8352), 2, speakerBit, mode);
@@ -9393,17 +9394,19 @@ void cSSXAudio::SpeakDJBetweenEvents(int bonus)
             if (left == 0) {
                 mUsedBetweenEventsPicks = (int)0;
                 left = n;
-                int track = 0xE;
+                int track = kLOCATION_ABC1;
                 void* players = cBE_getInterface_Fv(cBE_getBE(), 1);
                 signed char ch = cBENewPlayerInterface_getRiderCharID_i(players, cBENewPlayerInterface_getHumanRider(players, 0));
                 int sel = GetLocationPeakBit(
                         *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
-                if (sel != 1) {
-                    track = sel == 2 ? 0xF : 0x10;
+                if (sel != kPEAKBIT_Peak1) {
+                    track = sel == kPEAKBIT_Peak2 ? kLOCATION_DBC2 : kLOCATION_EBC3;
                 }
                 void* rewards = cBE_getInterface_Fv(cBE_getBE(), 13);
-                int gold = cBERewardInterface_getTrackMedal(rewards, 0, ch, 4, track) != -1;
-                int plat = cBERewardInterface_getTrackMedal(rewards, 0, ch, 5, track) != -1;
+                int gold =
+                    cBERewardInterface_getTrackMedal(rewards, 0, ch, kGAMEEVENT_RIVALTIME, track) != kMEDAL_NONE;
+                int plat =
+                    cBERewardInterface_getTrackMedal(rewards, 0, ch, kGAMEEVENT_RIVALPOINTS, track) != kMEDAL_NONE;
                 if (gold && plat) {
                     mUsedBetweenEventsPicks |= 8;
                 }

@@ -1956,26 +1956,26 @@ void cOVTemplate_Dialog::onWidgetEvent(cUIThing* w, unsigned int ev)
             switch (mDialogType) {
             case 0: {
                 int kind = cBENewRaceInterface_newRace.cGameEvent;
-                if (kind >= 6 && kind <= 11) {
+                if (kind >= kGAMEEVENT_TIME_PEAK1 && kind <= kGAMEEVENT_POINTS_PEAK3) {
                     if (cOVStateManager_mIsPauseDialog) {
                         Pop_20D5A8();
                     } else {
                         cReplay_stopAutoReplay(SSXApp->Game->Replay);
                         cOVStateManager_mStatus = 3;
                     }
-                    int mode = 0xE;
-                    if (kind == 7 || kind == 10) {
-                        mode = 0xF;
-                    } else if (kind == 8 || kind == 11) {
-                        mode = 0x10;
+                    int location = kLOCATION_ABC1;
+                    if (kind == kGAMEEVENT_TIME_PEAK2 || kind == kGAMEEVENT_POINTS_PEAK2) {
+                        location = kLOCATION_DBC2;
+                    } else if (kind == kGAMEEVENT_TIME_PEAK3 || kind == kGAMEEVENT_POINTS_PEAK3) {
+                        location = kLOCATION_EBC3;
                     }
                     cBEInterface* iface = cBE_getInterface_Fv(SSXApp->BE, 0);
                     void* gm = SSXApp->GameModeMan;
                     cBE_setState(0);
                     cBENewRaceInterface_setGameMode(iface, cBENewRaceInterface_newRace.cGameMode);
                     cBENewRaceInterface_setGameEvent(iface, kind);
-                    cBENewRaceInterface_mNextLocation = mode;
-                    cBENewRaceInterface_newRace.iLocationIdx = mode;
+                    cBENewRaceInterface_mNextLocation = location;
+                    cBENewRaceInterface_newRace.iLocationIdx = location;
                     cBENewRaceInterface_bIsBamLocation = 1;
                     iface->submit();
                     cGameModeMan_initGameMode(gm, cBENewRaceInterface_newRace.cGameEvent);

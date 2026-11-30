@@ -2,6 +2,8 @@
 #include "common.h"
 #include "be/beinterface.h"
 #include "be/beintplayer.h"
+#include "be/beintnewrace.h"
+#include "be/beintreward.h"
 #include "be/berewarddb.h"
 #include "sound/ssxaudio.h"
 #include "fe/fereal.h"
@@ -691,8 +693,8 @@ INCLUDE_ASM("fe/ovstatelodge", cFEStateMountainRoom_updateMarkers);
 extern "C" int getChallengeMedal(int player, int charId, int mountain, int peak, int i);
 
 struct sPeakEvent_3340 {
-    signed char track;          // widget list selector; < 0 ends the peak's list
-    signed char kind;
+    signed char event;          // eBEGameEvent (be/beintreward.h); < 0 ends the peak's list
+    signed char location;       // eBELocationID
 };
 extern sPeakEvent_3340 gMedalsInfo[][4][5];
 
@@ -734,26 +736,26 @@ void cFEStateMountainRoom::updateMarkers()
     int baCount = 0;
     int raceBACount = 0;
     int freeBACount = 0;
-    for (int mountain = 0; mountain < 3; mountain++) {
-        for (int peak = 0; peak < 4; peak++) {
-            if (peak == 2 || peak == 3)
+    for (int peak = 0; peak < 3; peak++) {
+        for (int trophy = 0; trophy < 4; trophy++) {
+            if (trophy == kTROPHY_EXPLORE || trophy == kTROPHY_EARNINGS)
                 continue;
             for (int i = 0; i < 5; i++) {
-                int track = gMedalsInfo[mountain][peak][i].track;
-                if (track < 0)
+                int event = gMedalsInfo[peak][trophy][i].event;
+                if (event < 0)
                     break;
-                unsigned int st = getChallengeMedal(mUserNum, mCharID, mountain, peak, i);
-                if (track == 0) {
+                unsigned int st = getChallengeMedal(mUserNum, mCharID, peak, trophy, i);
+                if (event == kGAMEEVENT_RACE) {
                     SHOW_MARKER_3340(mpRaceMarkers, raceCount);
-                } else if (track == 1) {
+                } else if (event == kGAMEEVENT_SLOPESTYLE) {
                     SHOW_MARKER_3340(mpSlopeStyleMarkers, ssCount);
-                } else if (track == 2) {
+                } else if (event == kGAMEEVENT_SUPERPIPE) {
                     SHOW_MARKER_3340(mpSuperPipeMarkers, hpCount);
-                } else if (track == 3) {
+                } else if (event == kGAMEEVENT_BIGAIR) {
                     SHOW_MARKER_3340(mpBigAirMarkers, baCount);
-                } else if (track == 4) {
+                } else if (event == kGAMEEVENT_RIVALTIME) {
                     SHOW_MARKER_3340(mpRaceBackCountryMarkers, raceBACount);
-                } else if (track == 5) {
+                } else if (event == kGAMEEVENT_RIVALPOINTS) {
                     SHOW_MARKER_3340(mpFreestyleBackCountryMarkers, freeBACount);
                 }
             }

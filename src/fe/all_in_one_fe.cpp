@@ -2084,11 +2084,11 @@ void cOVStateHUD1P::renderFinishMessage(int elems, int* rider, int x, int flag)
     cOVStateHUD1P_renderBitmap(((char*)this), sz, &drawPos, &size, &scale, &spriteColour);
     if (flag == 0) {
         cBE_getInterface_Fv(cBE_getBE(), 0);
-        signed char mode = cBENewRaceInterface_newRace.cGameMode;
+        signed char gameMode = cBENewRaceInterface_newRace.cGameMode;
         Obj_F660* being = (Obj_F660*)(&VPTR_AT(panelRider, sizeof(cRiderState)));
         int k = being->getAIIndex();
         int val = cGameModeMan_uiFinalScores[k];
-        if (mode == 0 || mode == 5) {
+        if (gameMode == kGAMEMODE_RACE || gameMode == kGAMEMODE_TIMECHALLENGE) {
             int t = (int)((float)val * 0.01666666753590107f);
             int rem = t % 3600;
             sprintf(buf, str_pct_02d_pct_02d_pct_02d_b, t / 3600, rem / 60, rem % 60);

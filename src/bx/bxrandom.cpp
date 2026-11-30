@@ -1,4 +1,5 @@
 #include "common.h"
+#include "bx/floatbits.h"
 extern "C" void cBxPseudoRng_Seed(uint* state, uint seed);
 extern "C" uint cBxPseudoRng_NextInt(uint* state);
 void BXsrand(uint seed);
@@ -54,10 +55,6 @@ unsigned int AIrand()
 //100%
 INCLUDE_ASM("bx/bxrandom", AIrandf__Fff);
 #ifdef SKIP_ASM
-// The bits of 1.0f (sign 0, exponent 127, mantissa 0; name ours): OR-ed onto 23 random mantissa bits, they make a
-// float in [1, 2).
-enum { kFloatOneBits = 0x3F800000 };
-
 /**
  * Draws a random float between two bounds from the AI's random generator.
  *

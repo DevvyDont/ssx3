@@ -2142,14 +2142,14 @@ bool cFEInput::getState(char k) const
 {
     int id = 0;
     switch (k) {
-    case 0: id = 114; break;
-    case 1: id = 115; break;
-    case 2: id = 116; break;
-    case 3: id = 117; break;
-    case 4: id = 118; break;
-    case 5: id = 119; break;
-    case 6: id = 0x78; break;
-    case 7: id = 121; break;
+    case kUp1: id = 114; break;
+    case kDown1: id = 115; break;
+    case kLeft1: id = 116; break;
+    case kRight1: id = 117; break;
+    case kUp2: id = 118; break;
+    case kDown2: id = 119; break;
+    case kLeft2: id = 120; break;
+    case kRight2: id = 121; break;
     }
     return cInput_getState(mpInput, id);
 }

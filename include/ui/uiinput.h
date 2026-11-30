@@ -15,6 +15,10 @@
 #include "ui/virtualkey.h"         // tUIVirtualKey
 
 struct cUIInput {
+    // The UI input states (getState's argument). [O] On Tour's anonymous enum in cUIInput, names and values; its
+    // cFEInput::getState switches over the same eight states (kIS_UIUp .. kIS_UIRight2); [U] retail's
+    // cFEInput_getState maps 0-7 to its input ids 114-121.
+    enum { kUp1 = 0, kDown1 = 1, kLeft1 = 2, kRight1 = 3, kUp2 = 4, kDown2 = 5, kLeft2 = 6, kRight2 = 7 };
     int mKey;                       // 0x0 [O]; [U] cUIInput_setKey
     unsigned char mPadNum;          // 0x4 [O]; [U] cUIInput_setPadNum
     char unk_5[0x3];                // 0x5 padding

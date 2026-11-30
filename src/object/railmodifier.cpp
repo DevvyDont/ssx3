@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "bx/floatbits.h"
 #include "object/effectmodifier.h"
 #include "render/particle.h"
 #include "object/boostnode.h"
@@ -2297,7 +2298,7 @@ cTexFlipModifier::cTexFlipModifier(void* def, tInstanceRecord* owner)
     int n = defData->StartId;
     if ((float)n < *(float*)(int*)&Time) {
         union { int i; float f; } randBits;
-        randBits.i = (BXrand() & 0x7FFFFF) | 0x3F800000;
+        randBits.i = (BXrand() & 0x7FFFFF) | kFloatOneBits;
         float x = (randBits.f - one) * 8.0f;
         float rounded = ftrunc_0035F0B8(x);
         if (rounded < x) {
@@ -2500,7 +2501,7 @@ void cTexFlipModifier::update()
     } else if (Type == cTexFlipModifier::kTexFlip_RandomFast) {
         union { int i; float f; } bits;
         float base = 0.25f;
-        bits.i = (BXrand() & 0x7FFFFF) | 0x3F800000;
+        bits.i = (BXrand() & 0x7FFFFF) | kFloatOneBits;
         Type = cTexFlipModifier::kTexFlip_RandomSlow;
         Speed = BaseSpeed * ((bits.f - one) * 0.75f + base);
         if (++TexIndex >= NumTexFlipMaterials) {

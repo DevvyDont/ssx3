@@ -420,51 +420,51 @@ void cFERider::render()
     if (self->mRiderIsPosed == 0)
         return;
     cIrradiance_Clear(&worldMatrix);
-    int type = self->mCharID;
+    int charId = self->mCharID;
     if (self->mUberIrradiance != 0) {
-        switch (type) {
-        case 0:
-        case 7:
-        case 8:
-            type = 6;
+        switch (charId) {
+        case kCHAR_MOBY:
+        case kCHAR_NATE:
+        case kCHAR_PSYMON:
+            charId = kCHAR_ELISE;
             break;
         }
     }
-    switch (type) {
-    case 7:
-    case 8:
-        type = 6;
+    switch (charId) {
+    case kCHAR_NATE:
+    case kCHAR_PSYMON:
+        charId = kCHAR_ELISE;
         break;
     }
-    switch (type) {
-    case 0:
+    switch (charId) {
+    case kCHAR_MOBY:
         cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, str_moby), cIrradiance_kv4White, 1.0f);
         break;
-    case 1:
+    case kCHAR_KAORI:
         cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, str_kaori), cIrradiance_kv4White, 1.0f);
         break;
-    case 2:
+    case kCHAR_ALLEGRA:
         cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, str_allegra), cIrradiance_kv4White, 1.0f);
         break;
-    case 3:
+    case kCHAR_MAC:
         cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, str_mac), cIrradiance_kv4White, 1.0f);
         break;
-    case 4:
+    case kCHAR_ZOE:
         cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, str_zoe), cIrradiance_kv4White, 1.0f);
         break;
-    case 5:
+    case kCHAR_GRIFF:
         cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, str_griff), cIrradiance_kv4White, 1.0f);
         break;
-    case 6:
+    case kCHAR_ELISE:
         cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, str_elise), cIrradiance_kv4White, 1.0f);
         break;
-    case 7:
+    case kCHAR_NATE:
         cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, str_nate), cIrradiance_kv4White, 1.0f);
         break;
-    case 8:
+    case kCHAR_PSYMON:
         cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, str_psymon), cIrradiance_kv4White, 1.0f);
         break;
-    case 9:
+    case kCHAR_VIGGO:
         cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, str_viggo), cIrradiance_kv4White, 1.0f);
         break;
     default:

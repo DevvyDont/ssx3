@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "bx/floatbits.h"
 #include "render/bezierman.h"
 #include "world/patchrecord.h"
 #include "render/beziercache.h"
@@ -8867,7 +8868,8 @@ void cPS2GraphicsMan::RenderSpline(const t4Matrix& BezMat, const tARGB& col, int
     packet[3] = (unsigned long)55313 << 47;
     packet[4] = ((unsigned long)0x10014000 << 32) | 1;
     packet[5] = 0xE;
-    packet[6] = (long)(int)(col.R * 128.0f) | ((long)(int)(col.G * 128.0f) << 8) | ((long)(int)(col.B * 128.0f) << 16) | ((long)(int)(col.A * 128.0f) << 24) | ((unsigned long)0x3F800000 << 32);
+    packet[6] = (long)(int)(col.R * 128.0f) | ((long)(int)(col.G * 128.0f) << 8) | ((long)(int)(col.B * 128.0f) << 16) |
+                ((long)(int)(col.A * 128.0f) << 24) | ((unsigned long)kFloatOneBits << 32);
     packet[7] = 1;
     packet[8] = (unsigned long)(n | 0x8000) | ((unsigned long)32778 << 45);
     packet[9] = 4;
@@ -9654,7 +9656,7 @@ void cPS2GraphicsMan::flipDisplayBuffers(int en1, int waitVsync)
         gsPacket[3] = 71; // TEST_1
         gsPacket[4] = 6;
         gsPacket[5] = 0; // PRIM: sprite
-        gsPacket[6] = (ulong)(mClearColour | 0x80000000) | ((ulong)0x3F800000 << 32);
+        gsPacket[6] = (ulong)(mClearColour | 0x80000000) | ((ulong)kFloatOneBits << 32);
         gsPacket[7] = 1; // RGBAQ
         gsPacket += 8;
         for (; n != 0; n--) {
