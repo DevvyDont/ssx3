@@ -28,7 +28,8 @@ and splat moved that pool into the shared rodata segment. Each `li.d` whose valu
 `ld ... %lo(D_x)` of the function's retail asm with that value becomes `lui $at, %hi(D_x)` + `ld $N, %lo(D_x)($at)`:
 the same two instructions, relocated to the retail entry. Values the retail code didn't load from memory are left alone. String literals
 (`$LCn: .ascii "..."`) likewise: a function's references to one are renamed to the retail D_x it addresses whose
-`.asciz` bytes are the same.
+`.asciz` bytes are the same. Pointer-to-member-function constants (`$LCn: .half delta / .half index / .word f` in
+.sdata) are renamed to the retail .sdata entry the function addresses with the same delta, index and function.
 """
 import re
 import subprocess
@@ -327,6 +328,112 @@ def repoint_pool(text: str, unit: str) -> tuple[str, list[str]]:
     return text, log
 
 
+# g++ 2.95 pointer-to-member-function constant: {short delta, short index, pfn} (index -1 = non-virtual).
+PTMF_DEF = re.compile(r"^(\$LC\d+):[ \t]*\n[ \t]*\.half[ \t]+(-?\d+)[ \t]*\n[ \t]*\.half[ \t]+(-?\d+)[ \t]*\n"
+                      r"[ \t]*\.word[ \t]+([A-Za-z_$.][\w$.]*)[ \t]*\n", re.M)
+
+
+@lru_cache(maxsize=None)
+def symbol_addrs() -> dict[str, int]:
+    """name -> address, from config/symbol_addrs.txt, gap_symbol_addrs.txt and lib_symbol_addrs.txt."""
+    out = {}
+    for name in ("symbol_addrs.txt", "gap_symbol_addrs.txt", "lib_symbol_addrs.txt"):
+        p = ROOT / "config" / name
+        if p.exists():
+            for s, a in re.findall(r"^\s*([^\s=;/]+)\s*=\s*0x([0-9A-Fa-f]+)\s*;", p.read_text(errors="replace"), re.M):
+                out.setdefault(s, int(a, 16))
+    return out
+
+
+@lru_cache(maxsize=None)
+def retail_ptmfs() -> dict[str, tuple[int, int, object]]:
+    """D_x -> (delta, index, pfn) for .sdata entries that start like a pointer-to-member constant: 4 numeric bytes,
+    then the function as a symbolic `.word SYM` (pfn = the name) or as numeric bytes (pfn = the address; splat
+    writes an entry that is only read with lh as four `.short`s)."""
+    out = {}
+    item = re.compile(r"^\s+/\* [0-9A-F]+ [0-9A-F]{8}(?: [0-9A-F]+)? \*/ \.(word|short|half|byte) (\S+)\s*$")
+    for f in (ROOT / "asm/data").glob("*.sdata.s"):
+        blocks = re.findall(r"dlabel (" + DSYM + r")\n(.*?)enddlabel \1", f.read_text(errors="replace"), re.S)
+        for name, block in blocks:
+            data, sym = b"", None
+            for line in block.split("\n"):
+                if len(data) >= 8:
+                    break
+                m = item.match(line)
+                if not m:
+                    if line.strip() and not line.strip().startswith("/*"):
+                        break
+                    continue
+                kind, arg = m.groups()
+                vm = re.fullmatch(r"0x([0-9A-Fa-f]+)", arg)
+                if vm:
+                    data += int(vm.group(1), 16).to_bytes({"word": 4, "short": 2, "half": 2, "byte": 1}[kind], "little")
+                elif kind == "word" and len(data) == 4 and re.fullmatch(DSYM, arg):
+                    data, sym = data + b"\0\0\0\0", arg
+                else:
+                    break
+            if len(data) >= 8:
+                out[name] = (int.from_bytes(data[0:2], "little", signed=True),
+                             int.from_bytes(data[2:4], "little", signed=True),
+                             sym if sym is not None else int.from_bytes(data[4:8], "little"))
+    return out
+
+
+def _same_function(ours: str, retail) -> bool:
+    if ours == retail:
+        return True
+    addrs = symbol_addrs()
+    a = addrs.get(ours)
+    b = retail if isinstance(retail, int) else addrs.get(retail)
+    return a is not None and a == b
+
+
+def repoint_ptmf(text: str, unit: str) -> tuple[str, list[str]]:
+    """References to a pointer-to-member-function constant `$LCn` -> the retail D_x with the same value.
+
+    g++ 2.95 writes `&cX::f` as a constant `$LCn: .half delta / .half index / .word f` in .sdata and loads it with
+    %hi / %lo (uld, lh). As for the pools above, the retail function names the unit's entry (D_x in the shared .sdata
+    segment): each constant a function references is renamed to the k-th not-yet-used D_x of its retail asm with the
+    same delta, index and function, and a definition nothing references any more is dropped.
+    """
+    defs = {m.group(1): (int(m.group(2)), int(m.group(3)), m.group(4)) for m in PTMF_DEF.finditer(text)}
+    if not defs:
+        return text, []
+    log = []
+    for func, a, b in reversed(list(functions(text))):
+        body = text[a:b]
+        labels = [l for l in dict.fromkeys(re.findall(r"\$LC\d+\b", body)) if l in defs]
+        if not labels:
+            continue
+        p = ROOT / "asm/nonmatchings" / unit / f"{func}.s"
+        if not p.exists():
+            continue
+        ptmfs = retail_ptmfs()
+        refs = [s for s in dict.fromkeys(re.findall(r"%(?:hi|lo)\((" + DSYM + r")", p.read_text(errors="replace")))
+                if s in ptmfs]
+        used = set()
+        for label in labels:
+            delta, index, fn = defs[label]
+            hit = next((s for s in refs if s not in used and ptmfs[s][:2] == (delta, index)
+                        and _same_function(fn, ptmfs[s][2])), None)
+            if hit is None:
+                continue
+            used.add(hit)
+            body = re.sub(re.escape(label) + r"\b(?!:)", hit, body)
+            log.append(f"{func}: {label} -> {hit} (ptmf {delta}, {index}, {fn})")
+        text = text[:a] + body + text[b:]
+    dropped = False
+    for label in defs:
+        if re.search(re.escape(label) + r"\b(?!:)", text):
+            continue
+        text, n = re.subn(r"^(?:[ \t]*\.align[ \t]+\d+[ \t]*\n)?" + re.escape(label) + r":[ \t]*\n[ \t]*\.half[^\n]*\n"
+                          r"[ \t]*\.half[^\n]*\n[ \t]*\.word[^\n]*\n", "", text, flags=re.M)
+        dropped = dropped or n > 0
+    if dropped:
+        text = re.sub(r"^[ \t]*\.sdata[ \t]*\n(?=[ \t]*\.text[ \t]*\n)", "", text, flags=re.M)
+    return text, log
+
+
 def repoint(text: str, unit: str, assemble, symbols=None) -> tuple[str, list[str]]:
     """assemble(asm_text, extra_flags) -> object Path. Returns the rewritten assembly and a log.
 
@@ -337,6 +444,8 @@ def repoint(text: str, unit: str, assemble, symbols=None) -> tuple[str, list[str
     log += slog
     text, plog = repoint_pool(text, unit)
     log += plog
+    text, mlog = repoint_ptmf(text, unit)
+    log += mlog
     if not TABLE.search(text):
         return text, log
     syms = symbols(text) if symbols else local_symbols(assemble(text, ["-Wa,-L"]))
