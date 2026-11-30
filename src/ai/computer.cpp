@@ -3259,7 +3259,7 @@ void cRiderHandler::readFromReplayFrame(cBxReplayFrame* data)
     st->read((char*)ids, 8);
     this->cGroundMotion::TrackPath = (cTrackPath*)cPathSys_getTrackPath(gPaths, ids[0]);
     this->cGroundMotion::AIPath = (cAIPath*)cPathSys_getAIPath(gPaths, ids[1]);
-    cFocusBox* focusBox = (cFocusBox*)this->cGroundMotion::mFocusBox;
+    cFocusBox* focusBox = this->cGroundMotion::mFocusBox;
     if (focusBox != 0) {
         focusBox->Position = this->cGroundMotion::mPosition;
     }

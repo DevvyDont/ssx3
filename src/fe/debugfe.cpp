@@ -83,14 +83,6 @@ extern "C" void cFont_centertext(void* self, float x, float y, const char* str);
 extern "C" void cFont_righttext(void* self, const char* str, float x, float y);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 
-// tARGB (On Tour layout: A, R, G, B floats).
-struct tARGB {
-    float A, R, G, B;
-    tARGB() {}
-    float& operator[](int i) { return (&A)[i]; }
-    tARGB(float ia, float ir, float ig, float ib) { (*this)[0] = ia; (*this)[1] = ir; (*this)[2] = ig; (*this)[3] = ib; }
-};
-
 struct t2Vector_Dbg { float x, y; };
 // cFont (On Tour layout).
 struct cFont_Dbg {
@@ -1513,123 +1505,123 @@ void cDebugLobbyScreen::draw()
     case 0:
     case 1:
         scale17E5C8(font, 1.5f);
-        (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
+        font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
         cFont_centertext(font, 320.0f, 200.0f, str_Connecting_to_network);
         break;
     case 2:
         scale17E5C8(font, 1.5f);
-        (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
+        font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
         cFont_centertext(font, 320.0f, 200.0f, str_Connecting_to_lobby);
         break;
     case 4:
         scale17E5C8(font, 1.5f);
-        (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
+        font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
         cFont_centertext(font, 320.0f, 200.0f, str_Creating_account);
         break;
     case 5:
         scale17E5C8(font, 1.5f);
-        (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
+        font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
         cFont_centertext(font, 320.0f, 200.0f, str_Authenticating_account);
         break;
     case 8:
         scale17E5C8(font, 1.5f);
-        (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
+        font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
         cFont_centertext(font, 320.0f, 200.0f, str_Creating_Persona);
         break;
     case 9:
         scale17E5C8(font, 1.5f);
-        (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
+        font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
         cFont_centertext(font, 320.0f, 200.0f, str_Deleting_Persona);
         break;
     case 7:
         scale17E5C8(font, 1.5f);
-        (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
+        font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
         cFont_centertext(font, 320.0f, 200.0f, str_Selecting_Persona);
         break;
     case 11:
         scale17E5C8(font, 1.5f);
-        (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
+        font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
         cFont_centertext(font, 320.0f, 200.0f, str_Selecting_Room);
         break;
     case 13:
         scale17E5C8(font, 1.5f);
-        (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
+        font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
         cFont_centertext(font, 320.0f, 100.0f, str_Waiting_for_reponse);
         break;
     case 17:
         scale17E5C8(font, 1.5f);
-        (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
+        font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
         cFont_centertext(font, 320.0f, 100.0f, str_Challenge_Declined);
         break;
     case 18: {
         scale17E5C8(font, 1.5f);
-        (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
+        font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
         cFont_centertext(font, 320.0f, 100.0f, str_Error_Connecting);
         scale17E5C8(font, 0.8f);
-        (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.9f, 0.9f);
+        font->Color = tARGB(1.0f, 0.9f, 0.9f, 0.9f);
         cFont_centertext(font, 320.0f, 150.0f, LobbyMan_mLobbyMan->getErrorText(mErrorCode).Str);
         break;
     }
     case 19: {
         scale17E5C8(font, 1.5f);
-        (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
+        font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
         cFont_centertext(font, 320.0f, 100.0f, str_Disconnected_from_server);
         scale17E5C8(font, 0.8f);
-        (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.9f, 0.9f);
+        font->Color = tARGB(1.0f, 0.9f, 0.9f, 0.9f);
         cFont_centertext(font, 320.0f, 150.0f, LobbyMan_mLobbyMan->getErrorText(mErrorCode).Str);
         break;
     }
     case 20: {
         scale17E5C8(font, 1.5f);
-        (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
+        font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
         cFont_centertext(font, 320.0f, 100.0f, str_Error_Creating_Account);
         scale17E5C8(font, 0.8f);
-        (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.9f, 0.9f);
+        font->Color = tARGB(1.0f, 0.9f, 0.9f, 0.9f);
         cFont_centertext(font, 320.0f, 150.0f, LobbyMan_mLobbyMan->getErrorText(mErrorCode).Str);
         break;
     }
     case 22: {
         scale17E5C8(font, 1.5f);
-        (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
+        font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
         cFont_centertext(font, 320.0f, 100.0f, str_Persona_Error);
         scale17E5C8(font, 0.8f);
-        (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.9f, 0.9f);
+        font->Color = tARGB(1.0f, 0.9f, 0.9f, 0.9f);
         cFont_centertext(font, 320.0f, 150.0f, LobbyMan_mLobbyMan->getErrorText(mErrorCode).Str);
         break;
     }
     case 21: {
         scale17E5C8(font, 1.5f);
-        (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
+        font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
         cFont_centertext(font, 320.0f, 100.0f, str_Error_Authenticating_Account);
         scale17E5C8(font, 0.8f);
-        (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.9f, 0.9f);
+        font->Color = tARGB(1.0f, 0.9f, 0.9f, 0.9f);
         cFont_centertext(font, 320.0f, 150.0f, LobbyMan_mLobbyMan->getErrorText(mErrorCode).Str);
         break;
     }
     case 23: {
         scale17E5C8(font, 1.5f);
-        (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
+        font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
         cFont_centertext(font, 320.0f, 100.0f, str_Error_Entering_room);
         scale17E5C8(font, 0.8f);
-        (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.9f, 0.9f);
+        font->Color = tARGB(1.0f, 0.9f, 0.9f, 0.9f);
         cFont_centertext(font, 320.0f, 150.0f, LobbyMan_mLobbyMan->getErrorText(mErrorCode).Str);
         break;
     }
     case 24: {
         scale17E5C8(font, 1.5f);
-        (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
+        font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
         cFont_centertext(font, 320.0f, 100.0f, str_Error_Issueing_Challenge);
         scale17E5C8(font, 0.8f);
-        (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.9f, 0.9f);
+        font->Color = tARGB(1.0f, 0.9f, 0.9f, 0.9f);
         cFont_centertext(font, 320.0f, 150.0f, LobbyMan_mLobbyMan->getErrorText(mErrorCode).Str);
         break;
     }
     case 16: {
         scale17E5C8(font, 1.5f);
-        (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
+        font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
         cFont_centertext(font, 320.0f, 100.0f, str_Play_Game);
         scale17E5C8(font, 0.7f);
-        (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.9f, 0.6f);
+        font->Color = tARGB(1.0f, 0.9f, 0.9f, 0.6f);
         float y = 200.0f;
         cFont_text(font, 110.0f, y, str_Game);
         cFont_righttext(font, LobbyMan_mLobbyMan->mMatch.mGameName.Str, 530.0f, y);
@@ -1660,7 +1652,7 @@ void cDebugLobbyScreen::draw()
         unsigned int ip;
         cCommSystem_netConnLocalAddr(cCommSystem_mCommSystem, (int*)&ip);
         scale17E5C8(font, 0.8f);
-        (*(tARGB*)&font->Color[0]) = tARGB(1.0f, 0.9f, 0.9f, 0.2f);
+        font->Color = tARGB(1.0f, 0.9f, 0.9f, 0.2f);
         unsigned int localAddr = ip;
         cFont_centertextf(font, 320.0f, 420.0f, str_pct_d_pct_d_pct_d_pct_d, localAddr >> 24, (localAddr >> 16) & 0xFF, (localAddr >> 8) & 0xFF, localAddr & 0xFF);
     }

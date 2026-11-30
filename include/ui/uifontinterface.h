@@ -48,7 +48,7 @@ struct cUIFontInterface {
     char* mpFontExt;                // 0x40 [O]; [R] = 0
 
     // Methods bound to their retail symbols by asm labels.
-    int getFontByHashName(int key) __asm__("cUIFontInterface_getFontByHashName");
+    cFont* getFontByHashName(unsigned int hashname) __asm__("cUIFontInterface_getFontByHashName");  // [O]
     void purgeFonts() __asm__("cUIFontInterface_purgeFonts");
     void setData(tUIFontTableHeader* hdr) __asm__("cUIFontInterface_setData");
     void loadFonts() __asm__("cUIFontInterface_loadFonts");

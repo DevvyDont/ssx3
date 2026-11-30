@@ -46,6 +46,7 @@
 #include "object/instancenode.h"
 #include "inseq/scriptplayerentity.h"
 #include "input/ps2pad.h"
+#include "ai/focusbox.h"
 
 // R5900 128-bit GPR quadword, for functions that copy a 16-byte block via a
 // single lq/sq pair instead of word-by-word.
@@ -269,7 +270,7 @@ extern "C" void cFocusMan_addbox(void* self, void* box);
  */
 void cRider::addFocusBox()
 {
-    void* box = cMemMan_alloc(0x10, str_FocusBox, 0, 0);
+    cFocusBox* box = (cFocusBox*)cMemMan_alloc(sizeof(cFocusBox), str_FocusBox, 0, 0);
     mFocusBox = box;
     cFocusMan_addbox(SSXApp->Game->AI->FocusMan, box);
 }
@@ -2479,21 +2480,16 @@ INCLUDE_ASM("ai/rider", cRider_getHipPosition);
 #ifdef SKIP_ASM
 
 /**
- * Returns the position of the rider's hip bone (mBoneHips) in its animation model, as a 16-byte vector.
+ * Returns the position of the rider's hip bone (mBoneHips) in its animation model.
  *
- * The vector is returned through @p dst (On Tour returns a t4Vector by value).
- *
- * @param dst  receives the hip bone's position quadword
- * @return @p dst
+ * @return the hip bone's position
  */
-// Copies the quadword of the anim model's transform unk_89C into dst.
-extern "C" void* cRider_getHipPosition(void* dst, cRider* self)
+t4Vector cRider::getHipPosition() const
 {
-    cAnimModel* animModel = self->mAnimModel;
-    int i = self->mBoneHips;
+    cAnimModel* animModel = mAnimModel;
+    int i = mBoneHips;
     sAnimModelBone* animModelBone = animModel->bones;
-    *(cQuad128*)dst = (*(cQuad128*)&animModelBone[i].pos);
-    return dst;
+    return animModelBone[i].pos;
 }
 #endif
 
@@ -2507,19 +2503,16 @@ extern "C" float cBEStatInterface_getCollisionAttrib(void* iface, int character,
 INCLUDE_ASM("ai/rider", cRider_getHeadPosition);
 #ifdef SKIP_ASM
 /**
- * Copies the position of the rider's head bone (mBoneHead in mAnimModel's bone array) into @p dst.
+ * Returns the position of the rider's head bone (mBoneHead in mAnimModel's bone array).
  *
- * @param dst  receives the position
- * @return @p dst
+ * @return the head bone's position
  */
-// Copies the quadword of the anim model's transform unk_8A8 into dst (sibling of cRider_getHipPosition).
-extern "C" void* cRider_getHeadPosition(void* dst, cRider* self)
+t4Vector cRider::getHeadPosition() const
 {
-    cAnimModel* animModel = self->mAnimModel;
-    int i = self->mBoneHead;
+    cAnimModel* animModel = mAnimModel;
+    int i = mBoneHead;
     sAnimModelBone* animModelBone = animModel->bones;
-    *(cQuad128*)dst = (*(cQuad128*)&animModelBone[i].pos);
-    return dst;
+    return animModelBone[i].pos;
 }
 #endif
 
@@ -2946,9 +2939,9 @@ INCLUDE_ASM("ai/rider", cRider_updateFocus);
  */
 void cRider::updateFocus()
 {
-    void* focusBox = mFocusBox;
+    cFocusBox* focusBox = mFocusBox;
     if (focusBox != 0) {
-        *(cQuad128*)focusBox = *(cQuad128*)&mPosition;
+        focusBox->Position = mPosition;
     }
 }
 #endif
@@ -3759,8 +3752,7 @@ extern "C" void cWorldLightMan_IntersectLights(void* a, void* q, void* b, void* 
  */
 void cRider::updateActiveLights()
 {
-    cQuad128 hipPos;
-    cRider_getHipPosition(&hipPos, this);
+    t4Vector hipPos = getHipPosition();
     cWorldLightMan_IntersectLights(SSXApp->Game->WorldLightMan, &hipPos, mOverlapList, ActiveLights, 8);
 }
 #endif
@@ -3780,7 +3772,6 @@ struct tRGBColour : tRGB {
 extern "C" void cIrradiance_Clear(void* p);
 extern "C" void* cRenderStateMan_getIrradiance(int index);
 extern "C" float cRenderStateMan_RimLightIntensityOffset(int index);
-extern "C" void* cRider_getHipPosition(void* dst, cRider* self);
 extern "C" void cIrradiance_addSunTerm(void* m, void* q, float f);
 extern "C" void cIrradiance_addWorldLight(void* m, void* q, void* p);
 extern "C" void addVec3InPlace(void* m, tRGB* v);
@@ -3796,12 +3787,11 @@ extern "C" void cIrradiance_addLightFromDirection(void* m, t4Vector* q, tRGB* v)
  */
 void cRider::SetRiderLights()
 {
-    t4Vector hipPos;
     cIrradiance_Clear(&PlayerIrradiance);
     {
         (cIrradiance&)PlayerIrradiance = *(cIrradiance*)cRenderStateMan_getIrradiance(getAIIndex());
     }
-    cRider_getHipPosition(&hipPos, this);
+    t4Vector hipPos = getHipPosition();
     tIrradianceInfo* lightState = &PlayerIrradiance;
     {
         cIrradiance_addSunTerm(lightState, &hipPos, cRenderStateMan_RimLightIntensityOffset(getAIIndex()));

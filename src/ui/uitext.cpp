@@ -98,16 +98,16 @@ void cUIText::render2D(float x, float y)
     (*(t2Vector*)&font->Scale[0]).x = (*(t2Vector*)&font->BaseScale[0]).x * textScale.x;
     (*(t2Vector*)&font->Scale[0]).y = (*(t2Vector*)&font->BaseScale[0]).y * textScale.y;
     if (mAttr.isStatic() && mAttrText.getUseStaticColour()) {
-        (*(tARGB*)&font->Color[0]) = *(&mStaticColour);
+        font->Color = *(&mStaticColour);
     } else if (!mAttr.isEnabled() && mAttrText.getUseDisabledColour()) {
-        (*(tARGB*)&font->Color[0]) = *(&mDisabledColour);
+        font->Color = *(&mDisabledColour);
     } else {
-        (*(tARGB*)&font->Color[0]) = *(&mColour);
+        font->Color = *(&mColour);
     }
     if (mAttrText.hasShadow()) {
         tARGB shadowCol = *(&mShadowColour);
         shadowCol.A = (*(&mColour)).A;
-        (*(tARGB*)&font->ShadowColor[0]) = shadowCol;
+        font->ShadowColor = shadowCol;
         (*(t2Vector*)&font->ShadowOffset[0]) = D_004A5A60;
     } else {
         (*(t2Vector*)&font->ShadowOffset[0]) = t2Vector(0.0f, 0.0f);
@@ -821,7 +821,7 @@ void cUITextScroll::render2D(float x, float y)
     if (mAttrTextScroll.hasShadow()) {
         tARGB shadowCol = mShadowColour;
         shadowCol.A = mColour.A;
-        (*(tARGB*)&font->ShadowColor[0]) = shadowCol;
+        font->ShadowColor = shadowCol;
         (*(t2Vector*)&font->ShadowOffset[0]) = t2Vector(2.0f, 2.0f);
     } else {
         (*(t2Vector*)&font->ShadowOffset[0]) = t2Vector(0.0f, 0.0f);
@@ -838,9 +838,9 @@ void cUITextScroll::render2D(float x, float y)
             break;
         }
         if (mAttrTextScroll.mMode && idx == mSelectedIndex) {
-            (*(tARGB*)&font->Color[0]) = mSelectedColour;
+            font->Color = mSelectedColour;
         } else {
-            (*(tARGB*)&font->Color[0]) = mColour;
+            font->Color = mColour;
         }
         int str = ((int*)mpLineOffset)[i + mLinesOffset];
         i++;

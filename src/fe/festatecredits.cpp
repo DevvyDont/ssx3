@@ -270,12 +270,12 @@ void cFEStateCredits::onRender2D()
                         sz.y = size.y;
                         if (*line == '^')
                         {
-                            *(tARGB*)&font->Color[0] = white;
+                            font->Color = white;
                             line++;
                         }
                         else
                         {
-                            *(tARGB*)&font->Color[0] = save;
+                            font->Color = save;
                             sz.x -= 0.10000000149011612f;
                             sz.y -= 0.10000000149011612f;
                         }

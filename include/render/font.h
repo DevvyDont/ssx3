@@ -14,9 +14,11 @@
 //   [U] how retail code uses the field;
 //   [O] SSX On Tour's DWARF class cFont: the same members in the same order at the same offsets up to FontName
 //       (On Tour's size 0x90 only rounds up for its 16-aligned tARGBs; retail's are 4-aligned).
-// t2Vector (2 floats) and tARGB (4 floats {A, R, G, B}) are written as float arrays: several units define their own.
+// The t2Vector members are written as float arrays (several units define their own 2-float views); Color and
+// ShadowColor are tARGBs (ui/uithing.h).
 
 #include "layout.h"
+#include "ui/uithing.h"          // tARGB
 
 // [O] tGlyph, 0xC bytes: one character of the glyph table.
 struct tGlyph {
@@ -51,8 +53,8 @@ struct cFont {
     float ShadowOffset[2];          // 0x28 [O] t2Vector; [R] ctor (0, 0)
     float BaseScale[2];             // 0x30 [O] t2Vector; [R] ctor (1, 1)
     float Scale[2];                 // 0x38 [O] t2Vector; [R] ctor copies BaseScale
-    float Color[4];                 // 0x40 [O] tARGB; [R] ctor (1, 1, 1, 1)
-    float ShadowColor[4];           // 0x50 [O] tARGB; [R] ctor (1, 0, 0, 0)
+    tARGB Color;                    // 0x40 [O]; [R] ctor (1, 1, 1, 1)
+    tARGB ShadowColor;              // 0x50 [O]; [R] ctor (1, 0, 0, 0)
     int TextureID;                  // 0x60 [O]; [U] cFont_downloadTexture
     char FontName[32];              // 0x64 [O]; [R] cFont_loadFont sprintf("font:%24s")
 

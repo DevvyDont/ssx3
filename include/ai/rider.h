@@ -41,6 +41,7 @@
 class cRiderAnim;
 struct cAirPredictor;
 struct cAttachedEmitterFX;          // visualfx/attachedemitterfx.h
+struct cFocusBox;                   // ai/focusbox.h
 struct cBoltOnFXInterface;          // visualfx/boltonfx.h
 class cRiderMetrix;
 class cRiderHandler;
@@ -559,7 +560,7 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     /* 0x780 */ cAnimModel* mAnimModel; // [P] getAnimModel (seen); passed to cAnimModel_addModelPartLOD
     /* 0x784 */ cRiderAnim* mRiderAnim; // [P] getRiderAnim (seen)
     /* 0x788 */ cAirPredictor* mAirPredictor; // [P] getAirPredictor (seen); passed to cAirPredictor_startLaunchIntoAir
-    /* 0x78C */ void* mFocusBox; // [P] getFocusBox (seen); set by cRider_addFocusBox
+    /* 0x78C */ cFocusBox* mFocusBox; // [O]; [P] getFocusBox (seen); set by cRider_addFocusBox
     /* 0x790 */ cRiderMetrix* mMetrix; // [P] getMetrix (seen); set by cRider_addRiderMetrix
     /* 0x794 */ void* ActiveLights[8]; // cleared as 0x20 bytes (cRider_flushActiveLights)
     /* 0x7B4 */ char unk_7B4[0xC];
@@ -717,6 +718,8 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     void putAtStartpoint(int StartpointID, int StartpointType) __asm__("cRider_putAtStartpoint");
     void cleanupAfterPutAt(int notify) __asm__("cRider_cleanupAfterPutAt");
     int getMotionState() __asm__("cRider_getMotionState__FPv");
+    t4Vector getHipPosition() const __asm__("cRider_getHipPosition");    // [O]
+    t4Vector getHeadPosition() const __asm__("cRider_getHeadPosition");  // [O]
     void getMotionStateName() __asm__("cRider_getMotionStateName");
     int getControlState() __asm__("cRider_getControlState__FPv");
     void getControlStateName() __asm__("cRider_getControlStateName");

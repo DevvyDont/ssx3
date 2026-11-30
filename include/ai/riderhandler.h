@@ -1552,7 +1552,9 @@ __asm__("_vt$18cPlayerIndicatorFX$15cScriptObjRider = cRider_cScriptObjRider_vtb
 // cDynamicSprayFX (cRiderHandler + 0xB40, 0x130 bytes): FX part; ctor cDynamicSprayFX_cDynamicSprayFX (in charge: cRider at this +
 // 0x130); vtable cDynamicSprayFX$6cRider cDynamicSprayFX_cRider_vtbl.
 // Members: partly laid out (names ours); the gaps are still covered by the unit's local views (src/visualfx/
-// boardwakefx.cpp: sSprayFxE4A8, sWakeFxF920, ...).
+// boardwakefx.cpp: sSprayFxE4A8, ...).
+struct sSprayParams;  // ours: one spray setting record (visualfx/boardwakefx.cpp)
+
 class cDynamicSprayFX : virtual public cRider {
 public:
     // 0x000: the virtual-base pointer to the shared cRider (g++ 2.95's _vb$6cRider);
@@ -1581,7 +1583,7 @@ public:
     cDynamicColourEmitter* mEmitters;   // 0x028 (name ours) [R] ctor new cDynamicColourEmitter[10]
                                         //       ("DynamicSprayEmitter"), dtor delete[]; [U] cDynamicSprayFX_selectEmittersForLOD sets their
                                         //       m_enabled, cDynamicSprayFX_tuneBurstEmitters re-runs emitters 5 and 6's setupEmitter
-    void* mSprayData;                   // 0x02C (name ours) the 10 spray settings (0xE8 bytes each: a
+    sSprayParams* mSprayData;           // 0x02C (name ours) the 10 spray settings (0xE8 bytes each: a
                                         //       tParticleData and 4 velocity scales; ctor "DynamicSprayData"; local
                                         //       view sSprayParams)
     t4Vector mBoardUp;                  // 0x030 (name ours) [U] cDynamicSprayFX_update: row 1 of the board bone's matrix
@@ -1656,6 +1658,15 @@ public:
     void lookUpBones() __asm__("cDynamicSprayFX_lookUpBones");
     void selectEmittersForLOD() __asm__("cDynamicSprayFX_selectEmittersForLOD");
     void tuneBurstEmitters() __asm__("cDynamicSprayFX_tuneBurstEmitters");
+    void initHeadPuff() __asm__("cDynamicSprayFX_initHeadPuff");
+    void updateBoardSpray() __asm__("cDynamicSprayFX_updateBoardSpray");
+    void updateHeadPuff() __asm__("cDynamicSprayFX_updateHeadPuff");
+    void updateBodyShed() __asm__("cDynamicSprayFX_updateBodyShed");
+    void updatePowderTrail() __asm__("cDynamicSprayFX_updatePowderTrail");
+    void updateSkidSpray() __asm__("cDynamicSprayFX_updateSkidSpray");
+    void updateBurst() __asm__("cDynamicSprayFX_updateBurst");
+    void recordBurst(t4Vector* pos, t4Vector* dir, int surfaceType, int isSlowdown, float speed)
+        __asm__("cDynamicSprayFX_recordBurst");
 
     cDynamicSprayFX() __asm__("cDynamicSprayFX_cDynamicSprayFX");
     ~cDynamicSprayFX();

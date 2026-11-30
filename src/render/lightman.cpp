@@ -2369,12 +2369,6 @@ extern "C" int vu0_waitReadVi1(void)
 //100%
 INCLUDE_ASM("render/lightman", cFont_cFont1);
 #ifdef SKIP_ASM
-// A tARGB with EA's constructors (ours has none): cFont's Color and ShadowColor are tARGBs ([O]).
-struct tARGBInit : tARGB {
-    tARGBInit() {}
-    tARGBInit(float a, float r, float g, float b) { A = a; R = r; G = g; B = b; }
-};
-
 /**
  * Initialises a font object to its defaults without loading anything.
  *
@@ -2390,11 +2384,11 @@ void* cFont::cFont1()
     *(t2Vector*)&BaseScale[0] = t2Vector(1.0f, 1.0f);
     *(t2Vector*)&Scale[0] = *(t2Vector*)&BaseScale[0];
     {
-        tARGBInit allOnes;
+        tARGB allOnes;
         allOnes.A = 1.0f; allOnes.R = 1.0f; allOnes.G = 1.0f; allOnes.B = 1.0f;
-        *(tARGB*)&Color[0] = allOnes;
+        Color = allOnes;
     }
-    *(tARGB*)&ShadowColor[0] = tARGBInit(1.0f, 0.0f, 0.0f, 0.0f);
+    ShadowColor = tARGB(1.0f, 0.0f, 0.0f, 0.0f);
     TextureID = -1;
     NumGlyphs = 0;
     Glyphs = 0;
@@ -2430,14 +2424,14 @@ cFont::cFont(const char* name, int flags)
     (*(t2Vector*)&BaseScale[0]) = t2Vector(1.0f, 1.0f);
     (*(t2Vector*)&Scale[0]) = (*(t2Vector*)&BaseScale[0]);
     {
-        tARGBInit white;
+        tARGB white;
         white.A = 1.0f;
         white.R = 1.0f;
         white.G = 1.0f;
         white.B = 1.0f;
-        (*(tARGB*)&Color[0]) = white;
+        Color = white;
     }
-    (*(tARGB*)&ShadowColor[0]) = tARGBInit(1.0f, 0.0f, 0.0f, 0.0f);
+    ShadowColor = tARGB(1.0f, 0.0f, 0.0f, 0.0f);
     FontName[0] = 0;
     loadFont(name, flags);
 }

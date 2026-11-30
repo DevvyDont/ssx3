@@ -440,7 +440,7 @@ void cMenuItem::textRender(tRect* rect, const char* left, const char* center, co
                            tARGB* color)
 {
     Menu->drawBox((float*)rect, (const tARGB*)style);
-    *(tARGB*)font_2CA768(this)->Color = *color;
+    font_2CA768(this)->Color = *color;
     cFont* font = font_2CA768(this);
     t2Vector sc(2.0f, 2.0f);
     // Same-layout cast: cFont::ShadowOffset is On Tour's t2Vector, kept as float[2] in render/font.h.
@@ -3701,7 +3701,7 @@ void cTextMenuItem::render(tRect* rect)
     textColor.R = col->x;
     textColor.G = col->y;
     textColor.B = col->z;
-    *(tARGB*)Menu->MenuSys->Font->Color = textColor;
+    Menu->MenuSys->Font->Color = textColor;
     // Same-layout cast: cFont::ShadowOffset is On Tour's t2Vector, kept as float[2] in render/font.h.
     *(t2Vector*)Menu->MenuSys->Font->ShadowOffset = t2Vector(2.0f, 2.0f);
     char* label = (char*)Caption;
@@ -3953,7 +3953,7 @@ void cColorMenuItem::render(tRect* rect)
     textClr.R = col->x;
     textClr.G = col->y;
     textClr.B = col->z;
-    *(tARGB*)Menu->MenuSys->Font->Color = textClr;
+    Menu->MenuSys->Font->Color = textClr;
     // Same-layout cast: cFont::ShadowOffset is On Tour's t2Vector, kept as float[2] in render/font.h.
     *(t2Vector*)Menu->MenuSys->Font->ShadowOffset = t2Vector(2.0f, 2.0f);
     cFont_text(Menu->MenuSys->Font, rect->X + 16.0f, rect->Y + 6.0f - 1.0f,
@@ -5249,12 +5249,12 @@ void cGraphMenuItem::render(tRect* rect)
     float lineH = (float)font->MaxCharHeight * font->BaseScale[1];
     cMenuItem_textRender1_sVec3* col =
         this == Menu->getFocusItem() ? &kTextSelectedColor : &kTextUnselectedColor;
-    sColor textColor;
-    textColor.a = 1.0f;
-    textColor.r = col->x;
-    textColor.g = col->y;
-    textColor.b = col->z;
-    *(sColor*)Menu->MenuSys->Font->Color = textColor;
+    tARGB textColor;
+    textColor.A = 1.0f;
+    textColor.R = col->x;
+    textColor.G = col->y;
+    textColor.B = col->z;
+    Menu->MenuSys->Font->Color = textColor;
     *(sVec2r_D0EF8*)Menu->MenuSys->Font->ShadowOffset = sVec2r_D0EF8(2.0f, 2.0f);
     cFont_text(Menu->MenuSys->Font, rect->X + 16.0f, rect->Y + 6.0f - 1.0f, ((char*)Caption));
     if (IsEditMode && focused) {

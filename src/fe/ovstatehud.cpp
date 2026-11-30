@@ -17,6 +17,7 @@
 #include "main/ssxapp.h"
 #include "render/graphicsman.h"
 #include "util/locale.h"
+#include "ui/uifontinterface.h"
 
 
 //100%
@@ -114,22 +115,20 @@ void cOVStateHiScoreList::onWidgetEvent(cUIThing* item, unsigned int Event)
 INCLUDE_ASM("fe/ovstatehud", tHUDDef_getColour__FPvT0);
 #ifdef SKIP_ASM
 /**
- * Copies a HUD element definition's colour into @p outColor in alpha, red, green, blue order.
+ * Copies a HUD element definition's colour into @p clr in alpha, red, green, blue order.
  *
  * The four floats at +0x10..+0x1C (x, y, z, w in this unit's cOVStateHUDElem view; On Tour tHUDDef::a, r, g, b) are
  * copied unchanged. The text renderers (cOVStateHUD1P_renderTime1, cOVStateHUD1P_renderText, cOVStateHUD1P_renderMultiText, ...) use it for an element's
  * default colour.
  *
- * @param outColor  receives the colour as four floats (a tARGB: alpha, red, green, blue)
+ * @param clr  receives the colour as four floats (a tARGB: alpha, red, green, blue)
  */
-void tHUDDef::getColour(void* outColor)
+void tHUDDef::getColour(tARGB& clr) const
 {
-    cTextureElement* elem = (cTextureElement*)this;
-    float* out = (float*)outColor;
-    out[0] = elem->mLeft;
-    out[1] = elem->mRight;
-    out[2] = elem->mBottom;
-    out[3] = (*(float*)&elem->mHashID);
+    clr.A = a;
+    clr.R = r;
+    clr.G = g;
+    clr.B = b;
 }
 #endif
 
@@ -137,21 +136,19 @@ void tHUDDef::getColour(void* outColor)
 INCLUDE_ASM("fe/ovstatehud", tHUDDef_getColour1__FPvT0);
 #ifdef SKIP_ASM
 /**
- * Copies a HUD element definition's colour into @p outColor as an (r, g, b, a) vector.
+ * Copies a HUD element definition's colour into @p clr as an (r, g, b, a) vector.
  *
  * The alpha at +0x10 goes to the fourth float and red, green, blue (+0x14..+0x1C) to the first three. The blending text
  * renderers cOVStateHUD1P_renderText1 and cOVStateHUD1P_renderText3 use it to interpolate two elements' colours with VU0 vector maths.
  *
- * @param outColor  receives the colour as an (r, g, b, a) 4-vector
+ * @param clr  receives the colour as an (r, g, b, a) 4-vector
  */
-void tHUDDef::getColour1(void* outColor)
+void tHUDDef::getColour(t4Vector& clr) const
 {
-    cTextureElement* elem = (cTextureElement*)this;
-    float* out = (float*)outColor;
-    out[3] = elem->mLeft;
-    out[0] = elem->mRight;
-    out[1] = elem->mBottom;
-    out[2] = (*(float*)&elem->mHashID);
+    clr.w = a;
+    clr.x = r;
+    clr.y = g;
+    clr.z = b;
 }
 #endif
 
@@ -272,8 +269,8 @@ extern "C" void splitTextPictLine(tTextPictLine* textLine)
     tTextPictElemSpec* segs = ((&self->elems[0]));
     char buf[16];
     char name[32];
-    font->Scale[0] = font->BaseScale[0] * self->fontScaleBase[0];
-    font->Scale[1] = font->BaseScale[1] * self->fontScaleBase[1];
+    font->Scale[0] = font->BaseScale[0] * self->fontScaleBase.x;
+    font->Scale[1] = font->BaseScale[1] * self->fontScaleBase.y;
     ((&self->elems[0]))[0].width = 0;
     float maxh = ((&self->elems[0]))[0].width;
     self->numElems = 0;
@@ -323,7 +320,7 @@ extern "C" void splitTextPictLine(tTextPictLine* textLine)
         n++;
     }
     self->numElems = n;
-    float textHeight = (float)font->MaxCharHeight * font->BaseScale[1] * self->fontScaleBase[1];
+    float textHeight = (float)font->MaxCharHeight * font->BaseScale[1] * self->fontScaleBase.y;
     self->width = total;
     // PORT: `>?` is the g++ maximum operator (EE max.s).
     float lineHeight = textHeight >? maxh;
@@ -350,11 +347,11 @@ struct sVec2f { float x, y; };
  * @param font  the font (a cFont*) to measure and draw with
  * @param scale  the line's x and y scale
  */
-extern "C" void makeTextPictLineAscii(tTextPictLine* self, char* str, cFont* font, sVec2f* scale)
+extern "C" void makeTextPictLineAscii(tTextPictLine* self, char* str, cFont* font, const t2Vector& scale)
 {
     strcpy3((unsigned short*)(&self->text[0]), str);
     self->pFont = font;
-    *(sVec2f*)&self->fontScaleBase[0] = *scale;
+    self->fontScaleBase = scale;
     splitTextPictLine(self);
 }
 #endif
@@ -374,11 +371,11 @@ extern "C" void splitTextPictLine(tTextPictLine* self);
  * @param font  the font (a cFont*) to measure and draw with
  * @param scale  the line's x and y scale
  */
-extern "C" void makeTextPictLine(tTextPictLine* self, unsigned short* str, cFont* font, sVec2f* scale)
+extern "C" void makeTextPictLine(tTextPictLine* self, unsigned short* str, cFont* font, const t2Vector& scale)
 {
     strcpy1((unsigned short*)(&self->text[0]), str);
     self->pFont = font;
-    *(sVec2f*)&self->fontScaleBase[0] = *scale;
+    self->fontScaleBase = scale;
     splitTextPictLine(self);
 }
 #endif
@@ -398,8 +395,6 @@ extern void cFont_text1_95A0(void* self, float x, float y, void* m) __asm__("cFo
 
 
 static inline int texOf_E95A0(tHUDPictureDB* i) { return i->texID; }
-
-struct sVEnt_E95A0 { short delta; short index; void (*fn)(void*, int, tBxVertex*, int); };
 
 static inline void setScale_E95A0(cFont* f, const t2Vector& s)
 {
@@ -431,16 +426,16 @@ extern "C" void drawTextPictLine(tTextPictLine* self, float* pos, float* scale, 
         return;
     }
     float alpha = color->A;
-    tARGB saved = (*(tARGB*)&(self->pFont)->ShadowColor[0]);
+    tARGB saved = (self->pFont)->ShadowColor;
     tARGB shadow = saved;
     t2Vector sz;
     float sx0 = scale[0];
-    sz.x = self->fontScaleBase[0] * sx0;
-    sz.y = self->fontScaleBase[1] * scale[1];
+    sz.x = self->fontScaleBase.x * sx0;
+    sz.y = self->fontScaleBase.y * scale[1];
     shadow.A *= alpha;
     setScale_E95A0((self->pFont), sz);
-    (*(tARGB*)&(self->pFont)->Color[0]) = *color;
-    (*(tARGB*)&(self->pFont)->ShadowColor[0]) = shadow;
+    (self->pFont)->Color = *color;
+    (self->pFont)->ShadowColor = shadow;
     if (alignX == 0) {
         float axisScale = scale[0];
         pos[0] -= self->width * axisScale * 0.5f;
@@ -515,12 +510,11 @@ extern "C" void drawTextPictLine(tTextPictLine* self, float* pos, float* scale, 
             corner.w = 1.0f;
             (*(&verts[3].p)) = corner;
             *GrMan->m_pCurrentDrawState->m_textureState.m_texid = texOf_E95A0(img);
-            sVEnt_E95A0* vt = (sVEnt_E95A0*)VPTR_OF(cGraphicsMan, GrMan);
-            vt[71].fn((char*)GrMan + vt[71].delta, 4, verts, 0);
+            GrMan->RenderTriStrip(4, verts, 0);
             pos[0] += wh.x;
         }
     }
-    (*(tARGB*)&(self->pFont)->ShadowColor[0]) = saved;
+    (self->pFont)->ShadowColor = saved;
     t2Vector one;
     one.x = 1.0f;
     one.y = 1.0f;
@@ -1447,7 +1441,7 @@ void cOVStateHUD1P::renderTime1(int hour, int minute, int sec, int secFrac, int 
         pos[1] += posOff[1];
     }
     if (color == 0) {
-        elemDef->getColour(&col);
+        elemDef->getColour(col);
     } else {
         col = *color;
     }
@@ -1513,7 +1507,7 @@ void cOVStateHUD1P::renderTime(int hour, int minute, int sec, int secFrac, int t
     cFont* font = (self->mpHUDFont);
     font->Scale[0] = font->BaseScale[0] * scale[0];
     font->Scale[1] = font->BaseScale[1] * scale[1];
-    (*(tARGB*)&(self->mpHUDFont)->Color[0]) = *color;
+    (self->mpHUDFont)->Color = *color;
     float sepW = (self->mTimeValueWidth + 2.0f) * scale[0];
     float digW = (self->mTimeSeparatorWidth + 2.0f) * scale[0];
     float oneW = self->mDigitOneOffsetX * scale[0];
@@ -1617,17 +1611,17 @@ void cOVStateHUD1P::renderText(cFont* font, tHUDDef* defs, int idx, const char* 
         rect[3] = extent[3];
     }
     if (color == 0) {
-        defs[idx].getColour(&col);
+        defs[idx].getColour(col);
     } else {
         col = *color;
     }
     tARGBInit shadowColour(col.A, 0.0f, 0.0f, 0.0f);
     sDrawState* rs = GrMan->m_pCurrentDrawState;
     rs->m_bitGroups[2] = (((int)rs->m_bitGroups[2]) & ~0x3E0) | ((defs[idx].layer << 5) & 0x3E0);
-    (*(tARGB*)&font->Color[0]) = col;
-    (*(tARGB*)&font->ShadowColor[0]) = shadowColour;
+    font->Color = col;
+    font->ShadowColor = shadowColour;
     cFont_text(font, out[0], out[1], str);
-    (*(tARGB*)&font->ShadowColor[0]) = tARGBInit(1.0f, 0.0f, 0.0f, 0.0f);
+    font->ShadowColor = tARGBInit(1.0f, 0.0f, 0.0f, 0.0f);
     font->Scale[0] = font->BaseScale[0] * scale[0];
     font->Scale[1] = font->BaseScale[1] * scale[1];
 }
@@ -1801,8 +1795,8 @@ void cOVStateHUD1P::renderText1(float blend, cFont* font, tHUDDef* defs, int idx
     if (color == 0) {
         t4Vector startColour;
         t4Vector endColour;
-        defs[idx1].getColour1(&startColour);
-        defs[idx2].getColour1(&endColour);
+        defs[idx1].getColour(startColour);
+        defs[idx2].getColour(endColour);
         endColour.w = 0.0f;
         t4Vector blendedColour = vu0Add_1E28(vu0Scale_1E28(vu0Sub_1E28(endColour, startColour), blend), startColour);
         col = tARGBInit(blendedColour.w, blendedColour.x, blendedColour.y, blendedColour.z);
@@ -1812,7 +1806,7 @@ void cOVStateHUD1P::renderText1(float blend, cFont* font, tHUDDef* defs, int idx
     }
     sDrawState* rs = GrMan->m_pCurrentDrawState;
     rs->m_bitGroups[2] = (((int)rs->m_bitGroups[2]) & ~0x3E0) | ((defs[26].layer << 5) & 0x3E0);
-    (*(tARGB*)&font->Color[0]) = col;
+    font->Color = col;
     float baseScaleX = font->BaseScale[0];
     float blendScaleX = resEsc[0];
     float blendScaleY = resEsc[1];
@@ -1893,17 +1887,17 @@ void cOVStateHUD1P::renderText2(cFont* font, tHUDDef* defs, int idx, const unsig
         rect[3] = extent[3];
     }
     if (color == 0) {
-        defs[idx].getColour(&col);
+        defs[idx].getColour(col);
     } else {
         col = *color;
     }
     tARGBInit shadowColour(col.A, 0.0f, 0.0f, 0.0f);
     sDrawState* rs = GrMan->m_pCurrentDrawState;
     rs->m_bitGroups[2] = (((int)rs->m_bitGroups[2]) & ~0x3E0) | ((defs[idx].layer << 5) & 0x3E0);
-    (*(tARGB*)&font->Color[0]) = col;
-    (*(tARGB*)&font->ShadowColor[0]) = shadowColour;
+    font->Color = col;
+    font->ShadowColor = shadowColour;
     cFont_text1(font, out[0], out[1], str);
-    (*(tARGB*)&font->ShadowColor[0]) = tARGBInit(1.0f, 0.0f, 0.0f, 0.0f);
+    font->ShadowColor = tARGBInit(1.0f, 0.0f, 0.0f, 0.0f);
     font->Scale[0] = font->BaseScale[0] * scale[0];
     font->Scale[1] = font->BaseScale[1] * scale[1];
 }
@@ -2062,8 +2056,8 @@ void cOVStateHUD1P::renderText3(float blend, cFont* font, tHUDDef* defs, int idx
     if (color == 0) {
         t4Vector startColour;
         t4Vector endColour;
-        defs[idx1].getColour1(&startColour);
-        defs[idx2].getColour1(&endColour);
+        defs[idx1].getColour(startColour);
+        defs[idx2].getColour(endColour);
         endColour.w = 0.0f;
         t4Vector blendedColour = vu0Add_25E0(vu0Scale_25E0(vu0Sub_25E0(endColour, startColour), blend), startColour);
         col = tARGBInit(blendedColour.w, blendedColour.x, blendedColour.y, blendedColour.z);
@@ -2073,7 +2067,7 @@ void cOVStateHUD1P::renderText3(float blend, cFont* font, tHUDDef* defs, int idx
     }
     sDrawState* rs = GrMan->m_pCurrentDrawState;
     rs->m_bitGroups[2] = (((int)rs->m_bitGroups[2]) & ~0x3E0) | ((defs[26].layer << 5) & 0x3E0);
-    (*(tARGB*)&font->Color[0]) = col;
+    font->Color = col;
     float baseScaleX = font->BaseScale[0];
     float blendScaleX = resEsc[0];
     float blendScaleY = resEsc[1];
@@ -2145,8 +2139,8 @@ void cOVStateHUD1P::renderMultiText(cFont* font, tHUDDef* defs, int idx, const c
         remaining = cFont_textSmartLimit(mpFEFont, remaining, lines[n], 50, mpFEFont->Scale[0], wrap[0]);
         n++;
     }
-    defs[idx].getColour(&col);
-    (*(tARGB*)&font->Color[0]) = col;
+    defs[idx].getColour(col);
+    font->Color = col;
     float fn = (float)n;
     sDrawState* rs = GrMan->m_pCurrentDrawState;
     rs->m_bitGroups[2] = (((int)rs->m_bitGroups[2]) & ~0x3E0) | ((defs[idx].layer << 5) & 0x3E0);
@@ -2244,8 +2238,8 @@ void cOVStateHUD1P::renderMultiText1(cFont* font, tHUDDef* defs, int idx, const 
         remaining = cFont_textSmartLimit1(mpFEFont, mpFEFont->Scale[0], wrap[0], remaining, lines[n], 50);
         n++;
     }
-    defs[idx].getColour(&col);
-    (*(tARGB*)&font->Color[0]) = col;
+    defs[idx].getColour(col);
+    font->Color = col;
     float fn = (float)n;
     sDrawState* rs = GrMan->m_pCurrentDrawState;
     rs->m_bitGroups[2] = (((int)rs->m_bitGroups[2]) & ~0x3E0) | ((defs[idx].layer << 5) & 0x3E0);
@@ -2305,7 +2299,6 @@ cBXLoadIndicator::cBXLoadIndicator()
 INCLUDE_ASM("fe/ovstatehud", cBXLoadIndicator_Init);
 #ifdef SKIP_ASM
 int GetHashValue32(char* str);
-extern "C" int cUIFontInterface_getFontByHashName(void* self, int key);
 extern char str_kT_ovrcmnloading_b[];
 extern char str_fefont[];
 
@@ -2326,8 +2319,8 @@ void cBXLoadIndicator::Init()
     void* adj = vthis(locale, vt[4]);
     int loadingHash = GetHashValue32(str_kT_ovrcmnloading_b);
     mpLoadText = vt[4].fn(adj, loadingHash);
-    void* tbl = SSXApp->Game->UI->mpFontInterface;
-    mpFont = (cFont*)cUIFontInterface_getFontByHashName(tbl, GetHashValue32(str_fefont));
+    cUIFontInterface* fonts = SSXApp->Game->UI->mpFontInterface;
+    mpFont = fonts->getFontByHashName(GetHashValue32(str_fefont));
     mLoadIndicators = 0;
     mAnimFrame = 0.0f;
 }
@@ -2343,12 +2336,10 @@ INCLUDE_ASM("fe/ovstatehud", cBXLoadIndicator_DeInit__FPv);
  */
 void cBXLoadIndicator::DeInit()
 {
-    cTextureElement* indicator = (cTextureElement*)this;
-    int zero = 0;
-    indicator->mSourceShape = zero;
-    *(int*)&indicator->mTop = zero;
-    (*(int*)&indicator->mWidth) = zero;
-    *(int*)&indicator->mHeight = zero;
+    mpLoadText = 0;
+    mpFont = 0;
+    mLoadIndicators = 0;
+    mAnimFrame = 0.0f;
 }
 #endif
 

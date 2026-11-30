@@ -18,6 +18,7 @@
 // sLine_1E92A8 / sHudLine_E95A0).
 
 #include "layout.h"
+#include "bx/math3d.h"            // t2Vector
 
 struct cFont;
 struct tHUDPictureDB;
@@ -45,8 +46,7 @@ struct tTextPictLine {
     float height;                    // 0x004 [O]; [U] split stores the line height; draw centres on it
     cFont* pFont;                    // 0x008 [O]; [U] make stores its font argument; split / draw read it
     float fontOffsetY;               // 0x00C [O]; [U] split stores it, draw adds it
-    float fontScaleBase[2];          // 0x010 [O] t2Vector fontScaleBase (no shared t2Vector definition in include/
-                                     //       yet); [U] make copies its scale argument; split / draw read x / y (lwc1
+    t2Vector fontScaleBase;          // 0x010 [O]; [U] make copies its scale argument; split / draw read x / y (lwc1
                                      //       0x10 / 0x14)
     int numElems;                    // 0x018 [O]; [U] split counts the segments (sw); draw returns early at 0
     tTextPictElemSpec elems[6];      // 0x01C [O]; [U] split fills them; draw walks them

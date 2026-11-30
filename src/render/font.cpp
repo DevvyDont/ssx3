@@ -277,12 +277,12 @@ void cFont::text(float x, float y, const char* str)
         top->m_bitGroups[2] = (((int)top->m_bitGroups[2]) & ~0x3E0) | ((shadowLayer << 5) & 0x3E0);
         ps2GraphicsMan->DrawString3D(*this, pos.x + ShadowOffset[0], pos.y + ShadowOffset[1], str,
                                      Scale[0], Scale[1], UVScale[0], UVScale[1],
-                                     *(const tARGB*)&ShadowColor[0], pos.z);
+                                     ShadowColor, pos.z);
         sDrawState* top2 = ps2GraphicsMan->m_pCurrentDrawState;
         top2->m_bitGroups[2] = (((int)top2->m_bitGroups[2]) & ~0x3E0) | (saved << 5);
     }
     ps2GraphicsMan->DrawString3D(*this, pos.x, pos.y, str, Scale[0], Scale[1], UVScale[0],
-                                 UVScale[1], *(const tARGB*)&Color[0], pos.z);
+                                 UVScale[1], Color, pos.z);
 }
 #endif
 
@@ -326,12 +326,12 @@ void cFont::text1(float x, float y, void* unicodeStr)
         top->m_bitGroups[2] = (((int)top->m_bitGroups[2]) & ~0x3E0) | ((shadowLayer << 5) & 0x3E0);
         ps2GraphicsMan->DrawString3D1(*this, pos.x + ShadowOffset[0], pos.y + ShadowOffset[1],
                 (const unsigned short*)unicodeStr, Scale[0], Scale[1], UVScale[0], UVScale[1],
-                *(const tARGB*)&ShadowColor[0], pos.z);
+                ShadowColor, pos.z);
         sDrawState* top2 = ps2GraphicsMan->m_pCurrentDrawState;
         top2->m_bitGroups[2] = (((int)top2->m_bitGroups[2]) & ~0x3E0) | (saved << 5);
     }
     ps2GraphicsMan->DrawString3D1(*this, pos.x, pos.y, (const unsigned short*)unicodeStr, Scale[0], Scale[1],
-            UVScale[0], UVScale[1], *(const tARGB*)&Color[0], pos.z);
+            UVScale[0], UVScale[1], Color, pos.z);
 }
 #endif
 

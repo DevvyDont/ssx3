@@ -120,6 +120,9 @@ struct tBarConfig {
 // [P] the preview mangles the type (renderTrickLevel__13cOVStateHUD1PPC7tHUDDef ...); [R] retail's out-of-line
 // accessors tHUDDef_getPos / tHUDDef_getSize / tHUDDef_getScale / tHUDDef_getColour. Replaces ovstatehud.cpp's
 // sHudElem_9AD0 / sHudElemDef_001F16C0 and cOVStateHUDElem views (same layout).
+struct tARGB;
+struct t4Vector;
+
 struct tHUDDef {
     short px;                       // 0x00 [O]; [U] tHUDDef_getPos: the x position (short -> float)
     short py;                       // 0x02 [O]; [U] tHUDDef_getPos: the y position
@@ -139,8 +142,8 @@ struct tHUDDef {
     // Methods bound to their retail symbols by asm labels.
     void getPos(void* outPos) __asm__("tHUDDef_getPos");
     void getSize(void* outVec, void* fallback) __asm__("tHUDDef_getSize");
-    void getColour(void* outColor) __asm__("tHUDDef_getColour__FPvT0");
-    void getColour1(void* outColor) __asm__("tHUDDef_getColour1__FPvT0");
+    void getColour(tARGB& clr) const __asm__("tHUDDef_getColour__FPvT0");        // [O]
+    void getColour(t4Vector& clr) const __asm__("tHUDDef_getColour1__FPvT0");    // [O]
     float getScale(void* outRange) __asm__("tHUDDef_getScale__FPvT0");
 };
 

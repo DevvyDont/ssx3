@@ -2100,7 +2100,7 @@ void cOVStateHUD1P::renderFinishMessage(int elems, int* rider, int x, int flag)
         t->Scale[0] = t->BaseScale[0] * sc.x;
         t->Scale[1] = t->BaseScale[1] * sc.y;
         col = D_004C8808;
-        *(tARGB*)&mpHUDFont->Color[0] = col;
+        mpHUDFont->Color = col;
         cFont_centertext((char*)mpHUDFont, drawPos.x, drawPos.y, buf);
         t = (cFont*)((char*)mpHUDFont);
         t->Scale[0] = t->BaseScale[0] * scale.x;

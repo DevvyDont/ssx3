@@ -536,21 +536,21 @@ INCLUDE_ASM("ui/uiengine", cUIFontInterface_getFontByHashName);
 
 
 /**
- * Returns the font of the font-interface entry with hash name @p key, or 0.
+ * Returns the font of the font-interface entry with hash name @p hashname, or 0.
  *
- * Searches the up to 4 entries (0xC bytes from +0x4; count at +0x34) for hash @p key and returns its font (+0x8). The
- * HUD (cOVStateHUD1P_onCreateScreen) and trophy screens fetch the "fefont" font with it.
+ * Searches the up to 4 entries (0xC bytes from +0x4; count at +0x34) for hash @p hashname and returns its font
+ * (+0x8). The HUD (cOVStateHUD1P_onCreateScreen) and trophy screens fetch the "fefont" font with it.
  *
- * @param key  the font hash name
+ * @param hashname  the font hash name
  * @return the font, or 0 when not found
  */
-int cUIFontInterface::getFontByHashName(int key)
+cFont* cUIFontInterface::getFontByHashName(unsigned int hashname)
 {
     signed char i;
     for (i = 0; i < mFontCount; i++) {
         cUIFontEntry* entry = &((&mFontEntry[0]))[i];
-        if (((int)entry->mHashID) == key) {
-            return ((int)entry->mpFont);
+        if (entry->mHashID == hashname) {
+            return entry->mpFont;
         }
     }
     return 0;
@@ -1520,14 +1520,14 @@ void cUIListBox::render2D(float x, float y)
     (*(t2Vector*)&font->Scale[0]).x = (*(t2Vector*)&font->BaseScale[0]).x * listScale.x;
     (*(t2Vector*)&font->Scale[0]).y = (*(t2Vector*)&font->BaseScale[0]).y * listScale.y;
     if (mAttr.isStatic() && mAttrListBox.getUseStaticColour()) {
-        (*(tARGB*)&font->Color[0]) = (*(&mStaticColour));
+        font->Color = (*(&mStaticColour));
     } else {
-        (*(tARGB*)&font->Color[0]) = (*(&mColour));
+        font->Color = (*(&mColour));
     }
     if (mAttrListBox.hasShadow()) {
         tARGB shadow = (*(&mShadowColour));
         shadow.A = mColour.A;
-        (*(tARGB*)&font->ShadowColor[0]) = shadow;
+        font->ShadowColor = shadow;
         (*(t2Vector*)&font->ShadowOffset[0]) = t2Vector(2.0f, 2.0f);
     } else {
         (*(t2Vector*)&font->ShadowOffset[0]) = t2Vector(0.0f, 0.0f);
