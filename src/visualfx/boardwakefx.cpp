@@ -2084,23 +2084,24 @@ INCLUDE_ASM("visualfx/boardwakefx", cDynamicSprayFX_updateCarveSpray);
 // the 2026-11-14 ruling (portable, behaviour-preserving steering only); replace it when an honest spelling matches.
 extern "C" void cDynamicColourEmitter_update(void* em, void* pos, void* d, void* vel, int alive, float dt);
 
+// Member names cDynamicSprayFX's (ai/riderhandler.h).
 struct sWakeFxFE88 {
     char* obj;                  // 0x00
     char pad4[0x24];            // 0x04
-    char* p28;                  // 0x28
-    char* p2C;                  // 0x2C
-    t4Vector dir;           // 0x30
+    char* mEmitters;            // 0x28
+    char* mSprayData;           // 0x2C
+    t4Vector mBoardUp;          // 0x30
     char pad40[0x10];           // 0x40
-    t4Vector v50;           // 0x50
+    t4Vector mBoardForward;     // 0x50
     char pad60[0x30];           // 0x60
-    t4Vector col;           // 0x90
-    t4Vector pos;           // 0xA0
-    int iB0;                    // 0xB0
-    float fB4;                  // 0xB4
-    float fB8;                  // 0xB8
-    float fBC;                  // 0xBC
-    t4Vector vC0;           // 0xC0
-    char* pD0;                  // 0xD0
+    t4Vector mColour;           // 0x90
+    t4Vector mBoardPos;         // 0xA0
+    int mbSprayOn;              // 0xB0
+    float mEdgeLean;            // 0xB4
+    float mSpeed;               // 0xB8
+    float mAbsSpeed;            // 0xBC
+    t4Vector mVelocityDir;      // 0xC0
+    char* mpSurfData;           // 0xD0
 };
 
 struct sWakeVtFE88 {
@@ -2203,13 +2204,13 @@ static inline float wakeClampFE88(float v, float lo, float hi)
  */
 extern "C" void cDynamicSprayFX_updateCarveSpray(sWakeFxFE88* self)
 {
-    void* em = self->p28 + 0x630;
-    if (self->iB0 != 0) {
-        float lim = *(float*)(self->pD0 + 0x6C);
+    void* em = self->mEmitters + 0x630;
+    if (self->mbSprayOn != 0) {
+        float lim = *(float*)(self->mpSurfData + 0x6C);
         if (wakeRandE398() < lim) {
-        t4Vector pos = wakeAddFE88(self->pos, wakeScaleFE88(self->dir, 15.0f));
+        t4Vector pos = wakeAddFE88(self->mBoardPos, wakeScaleFE88(self->mBoardUp, 15.0f));
         cDynamicSprayFX_scatterEmitPosition((cDynamicSprayFX*)self, &pos);
-        float k = wakeAbsE398(wakeDotFE88(*(t4Vector*)(self->obj + 0x3B0), self->vC0)) * 1.5f;
+        float k = wakeAbsE398(wakeDotFE88(*(t4Vector*)(self->obj + 0x3B0), self->mVelocityDir)) * 1.5f;
         float faceFactor;
         if (k < 1.0f) {
             if (self) {
@@ -2221,14 +2222,14 @@ extern "C" void cDynamicSprayFX_updateCarveSpray(sWakeFxFE88* self)
             faceFactor = 1.0f;
         }
         float leanFactor = (wakeAbsE398(*(float*)(self->obj + 0x214)) - 0.2f) * 3.0f;
-        float carveFactor = (wakeAbsE398(self->fB4) - -0.2f) * 0.8f + faceFactor;
+        float carveFactor = (wakeAbsE398(self->mEdgeLean) - -0.2f) * 0.8f + faceFactor;
         float leanChance = wakeClampFE88(leanFactor, 0.0f, 1.0f) * 0.3f;
         float w = leanChance < wakeClampFE88(carveFactor, 0.0f, 1.0f) ? wakeClampFE88(carveFactor, 0.0f, 1.0f) : leanChance;
         float dt = 0.01666666753590107f;
-        w *= wakeClampFE88((self->fB8 * 0.035999998450279236f - 20.0f) * dt, 0.0f, 1.0f);
+        w *= wakeClampFE88((self->mSpeed * 0.035999998450279236f - 20.0f) * dt, 0.0f, 1.0f);
         int alive = wakeRandE398() < w;
-        t4Vector side = wakeCrossFE88(self->v50, *(t4Vector*)(self->obj + 0x370));
-        if (self->fB4 < 0.0f) {
+        t4Vector side = wakeCrossFE88(self->mBoardForward, *(t4Vector*)(self->obj + 0x370));
+        if (self->mEdgeLean < 0.0f) {
             t4Vector n = wakeScaleFE88(side, -1.0f);
             side = n;
         }
@@ -2237,15 +2238,16 @@ extern "C" void cDynamicSprayFX_updateCarveSpray(sWakeFxFE88* self)
         t4Vector* riderVel = vt[2].fn(sub + vt[2].delta);
         t4Vector vel = wakeAddFE88(
             wakeAddFE88(
-                wakeAddFE88(wakeScaleFE88(*riderVel, *(float*)(self->p2C + 0x390)),
-                            wakeScaleFE88(*(t4Vector*)(self->obj + 0x370), *(float*)(self->p2C + 0x394))),
-                wakeScaleFE88(wakeScaleFE88(*(t4Vector*)(self->obj + 0x370), *(float*)(self->p2C + 0x398)), self->fBC)),
-            wakeScaleFE88(wakeScaleFE88(side, *(float*)(self->p2C + 0x39C)), self->fBC));
-        cDynamicColourEmitter_update(em, &pos, &vel, &self->col, alive, dt);
+                wakeAddFE88(wakeScaleFE88(*riderVel, *(float*)(self->mSprayData + 0x390)),
+                            wakeScaleFE88(*(t4Vector*)(self->obj + 0x370), *(float*)(self->mSprayData + 0x394))),
+                wakeScaleFE88(wakeScaleFE88(*(t4Vector*)(self->obj + 0x370), *(float*)(self->mSprayData + 0x398)),
+                              self->mAbsSpeed)),
+            wakeScaleFE88(wakeScaleFE88(side, *(float*)(self->mSprayData + 0x39C)), self->mAbsSpeed));
+        cDynamicColourEmitter_update(em, &pos, &vel, &self->mColour, alive, dt);
         return;
         }
     }
-    cDynamicColourEmitter_update(em, &self->pos, 0, 0, 0, 0.01666666753590107f);
+    cDynamicColourEmitter_update(em, &self->mBoardPos, 0, 0, 0, 0.01666666753590107f);
 }
 #endif
 

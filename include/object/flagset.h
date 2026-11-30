@@ -30,6 +30,7 @@
 #include "layout.h"
 #include "bx/memman.h"              // __builtin_delete (the destructors' delete)
 #include "object/objnode.h"
+#include "wscript/wscriptnull.h"
 
 struct t3Vector;
 
@@ -66,6 +67,68 @@ CHECK_OFFSET(tFlagState, mMinWindFactor, 0x04C);
 CHECK_OFFSET(tFlagState, mUScrollRate, 0x050);
 CHECK_OFFSET(tFlagState, mVScrollRate, 0x054);
 CHECK_SIZE(tFlagState, 0x058);
+
+// World-script data that makes a flag node (On Tour tMakeFlagData, 0x6C; same offsets): MakeFlagFunc (seg/seg_1FBE38)
+// fills it, cFlagNode_cFlagNode reads it and tFlagState_tFlagState converts it.
+struct tMakeFlagData {
+    unsigned int InstId;            // 0x00 [O] tResourceID
+    int BaseSideHeld;               // 0x04 [O]
+    int OppositeSideHeld;           // 0x08 [O]
+    int PerpSideHeld;               // 0x0C [O]
+    float Speed1;                   // 0x10 [O]
+    float Magnitude1;               // 0x14 [O]
+    float Frequency1;               // 0x18 [O]
+    float Speed2;                   // 0x1C [O]
+    float Magnitude2;               // 0x20 [O]
+    float Frequency2;               // 0x24 [O]
+    float Speed3;                   // 0x28 [O]
+    float Magnitude3;               // 0x2C [O]
+    float Frequency3;               // 0x30 [O]
+    float Speed4;                   // 0x34 [O]
+    float Magnitude4;               // 0x38 [O]
+    float Frequency4;               // 0x3C [O]
+    float LowWindX;                 // 0x40 [O]
+    float LowWindY;                 // 0x44 [O]
+    float LowWindZ;                 // 0x48 [O]
+    float HighWindX;                // 0x4C [O]
+    float HighWindY;                // 0x50 [O]
+    float HighWindZ;                // 0x54 [O]
+    float MinWindFactor;            // 0x58 [O]
+    float UScroll;                  // 0x5C [O]
+    float VScroll;                  // 0x60 [O]
+    int OverSaturate;               // 0x64 [O]
+    WScriptNullType null;           // 0x68 [O]
+    char unk_069[0x3];              // 0x69 padding
+};
+
+CHECK_OFFSET(tMakeFlagData, InstId, 0x00);
+CHECK_OFFSET(tMakeFlagData, BaseSideHeld, 0x04);
+CHECK_OFFSET(tMakeFlagData, OppositeSideHeld, 0x08);
+CHECK_OFFSET(tMakeFlagData, PerpSideHeld, 0x0C);
+CHECK_OFFSET(tMakeFlagData, Speed1, 0x10);
+CHECK_OFFSET(tMakeFlagData, Magnitude1, 0x14);
+CHECK_OFFSET(tMakeFlagData, Frequency1, 0x18);
+CHECK_OFFSET(tMakeFlagData, Speed2, 0x1C);
+CHECK_OFFSET(tMakeFlagData, Magnitude2, 0x20);
+CHECK_OFFSET(tMakeFlagData, Frequency2, 0x24);
+CHECK_OFFSET(tMakeFlagData, Speed3, 0x28);
+CHECK_OFFSET(tMakeFlagData, Magnitude3, 0x2C);
+CHECK_OFFSET(tMakeFlagData, Frequency3, 0x30);
+CHECK_OFFSET(tMakeFlagData, Speed4, 0x34);
+CHECK_OFFSET(tMakeFlagData, Magnitude4, 0x38);
+CHECK_OFFSET(tMakeFlagData, Frequency4, 0x3C);
+CHECK_OFFSET(tMakeFlagData, LowWindX, 0x40);
+CHECK_OFFSET(tMakeFlagData, LowWindY, 0x44);
+CHECK_OFFSET(tMakeFlagData, LowWindZ, 0x48);
+CHECK_OFFSET(tMakeFlagData, HighWindX, 0x4C);
+CHECK_OFFSET(tMakeFlagData, HighWindY, 0x50);
+CHECK_OFFSET(tMakeFlagData, HighWindZ, 0x54);
+CHECK_OFFSET(tMakeFlagData, MinWindFactor, 0x58);
+CHECK_OFFSET(tMakeFlagData, UScroll, 0x5C);
+CHECK_OFFSET(tMakeFlagData, VScroll, 0x60);
+CHECK_OFFSET(tMakeFlagData, OverSaturate, 0x64);
+CHECK_OFFSET(tMakeFlagData, null, 0x68);
+CHECK_SIZE(tMakeFlagData, 0x6C);
 
 struct cBxReplayFrame;
 

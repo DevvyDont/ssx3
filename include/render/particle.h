@@ -489,6 +489,34 @@ CHECK_OFFSET(cAttachedDynamicEmitter, mTypeData, 0x20C);
 CHECK_SIZE(cAttachedDynamicEmitter, 0x210);
 __asm__("_vt$23cAttachedDynamicEmitter = cAttachedDynamicEmitter_vtbl");   // g++'s name for the retail vtable
 
+// One attached-emitter type: [R] cAttachedEmitterFX_loadEmitterTypes allocates the 20-record table
+// cAttachedEmitterFX_mEmitterDataArray as "AttachedEmitterTypeData" (5440 bytes, 0x110 each) and
+// cAttachedEmitterFX_fillEmitterTypes0To9 / 10To19 fill it; [U] cAttachedEmitterFX_createEmitter passes a record to the
+// emitter's setupEmitter as its tParticleData, and cAttachedEmitterFX_update reads the attach parameters after it
+// (names ours, as that function's view sFxParams_1A08 has them).
+struct tAttachedEmitterTypeData {
+    tParticleData particle;         // 0x000 [U] setupEmitter's particle data
+    float velScale;                 // 0x0D8 (name ours) [U] update: the rider velocity's factor
+    float nrmScale;                 // 0x0DC (name ours) [U] update: the ground normal's factor
+    float nrmSpeedScale;            // 0x0E0 (name ours) [U] update: the ground normal's factor times the speed
+    float offX;                     // 0x0E4 (name ours) [U] update: the offset from the bone
+    float offY;                     // 0x0E8
+    float offZ;                     // 0x0EC
+    float dirX;                     // 0x0F0 (name ours) [U] update: the extra velocity in bone space
+    float dirY;                     // 0x0F4
+    float dirZ;                     // 0x0F8
+    float minSpeed;                 // 0x0FC (name ours) [U] update: emits only from this speed (km/h) ..
+    float maxSpeed;                 // 0x100 (name ours) [U] .. up to this one
+    float chance;                   // 0x104 (name ours) [U] update: below 0.99, the chance to emit per frame
+    float pulse;                    // 0x108 (name ours) [U] update: below 0.99, the threshold on a noise pulse
+    float pulseRate;                // 0x10C (name ours) [U] update: the pulse phase's rate
+};
+
+CHECK_OFFSET(tAttachedEmitterTypeData, velScale, 0x0D8);
+CHECK_OFFSET(tAttachedEmitterTypeData, minSpeed, 0x0FC);
+CHECK_OFFSET(tAttachedEmitterTypeData, pulseRate, 0x10C);
+CHECK_SIZE(tAttachedEmitterTypeData, 0x110);
+
 // cDynamicEmitter: cBaseClass_DynamicEmitter with its own vtable (cDynamicEmitter_vtbl) and render; no members.
 struct cDynamicEmitter : cBaseClass_DynamicEmitter {
     // Methods bound to their retail symbols by asm labels.

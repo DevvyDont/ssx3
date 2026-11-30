@@ -354,16 +354,6 @@ extern "C" bool cCircularBuffer_AddToTail(void* list, void* cmd);
 extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
 // The unit declares cCircularBuffer_GetNumEntries as returning void*, but it returns the list's count.
 int cCircularBuffer_GetNumEntries_count(void* list) __asm__("cCircularBuffer_GetNumEntries");
-struct sDmCmd5DD8 {
-    int a1;         // 0x0
-    int id;         // 0x4
-    int a2;         // 0x8
-    int field_0xC;  // 0xC
-    int a4;         // 0x10
-    int a5;         // 0x14
-    int a6;         // 0x18
-};
-
 /**
  * Appends a video entry of category @p videoCategory to the NIS list, then sets up the next script if the list is
  * running.
@@ -387,16 +377,16 @@ bool tNISList::AddByVideoCategory(int videoCategory, int controlBits)
     if (cCircularBuffer_IsFull(&mList) != 0) {
         return false;
     }
-    sDmCmd5DD8 cmd;
-    cmd.a1 = videoCategory;
-    cmd.id = -1;
-    cmd.a2 = controlBits;
-    cmd.field_0xC = -1;
-    cmd.a4 = -1;
-    cmd.a5 = -1;
+    tNISListEntry cmd;
+    cmd.category = videoCategory;
+    cmd.scriptIndex = -1;
+    cmd.controlBits = controlBits;
+    cmd.scriptHandle = -1;
+    cmd.aiCharIndexMain = -1;
+    cmd.aiCharIndexSupport0 = -1;
     // 64-bit "none" value compared against the pending index below; needed for the target's branch layout
     long none = 0;
-    cmd.a6 = -1;
+    cmd.aiCharIndexSupport1 = -1;
     void* list = (char*)&mList;
     cCircularBuffer_AddToTail(list, &cmd);
     if (mState == keNISListState_Idle) {
@@ -432,16 +422,6 @@ extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
 // The unit declares cCircularBuffer_GetNumEntries as returning void*, but it returns the list's count.
 int cCircularBuffer_GetNumEntries_count(void* list) __asm__("cCircularBuffer_GetNumEntries");
 
-struct sDmCmd5ED0 {
-    int a1;         // 0x0
-    int id;         // 0x4
-    int a2;         // 0x8
-    int field_0xC;  // 0xC
-    int a4;         // 0x10
-    int a5;         // 0x14
-    int a6;         // 0x18
-};
-
 /**
  * Appends a script entry of category @p scriptCategory to the NIS list, then sets up the next script if the list is
  * running.
@@ -467,21 +447,21 @@ bool tNISList::AddByScriptCategory(int scriptCategory, int controlBits, int look
     if (cCircularBuffer_IsFull(&mList) != 0) {
         return false;
     }
-    sDmCmd5ED0 cmd;
-    cmd.a1 = scriptCategory;
-    cmd.id = -1;
-    cmd.a2 = controlBits;
-    cmd.field_0xC = -1;
-    cmd.a4 = aiCharIndexMain;
-    cmd.a5 = aiCharIndexSupport0;
-    cmd.a6 = aiCharIndexSupport1;
+    tNISListEntry cmd;
+    cmd.category = scriptCategory;
+    cmd.scriptIndex = -1;
+    cmd.controlBits = controlBits;
+    cmd.scriptHandle = -1;
+    cmd.aiCharIndexMain = aiCharIndexMain;
+    cmd.aiCharIndexSupport0 = aiCharIndexSupport0;
+    cmd.aiCharIndexSupport1 = aiCharIndexSupport1;
     if (lookup != 0) {
         int id = cSSXScriptEngine_SelectScriptFromCategory(*(void**)this, scriptCategory, aiCharIndexMain,
                 aiCharIndexSupport0, aiCharIndexSupport1);
         if (id < 0) {
             return false;
         }
-        cmd.id = id;
+        cmd.scriptIndex = id;
     }
     void* list = (char*)&mList;
     cCircularBuffer_AddToTail(list, &cmd);

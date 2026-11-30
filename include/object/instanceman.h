@@ -19,10 +19,20 @@
 // code uses the field; [O] SSX On Tour's DWARF (class cInstanceMan: same names, types, order and offsets).
 
 #include "layout.h"
+#include "world/instancerecord.h"
 
-struct tInstanceList;       // On Tour: { tInstanceList* Next; } - the first word of a free record
-struct tInstanceManRecord;  // On Tour 0xB0: a tInstanceRecord (0xAC) + m_PadBytes[4]
-struct tInstanceRecord;
+// [O] struct tInstanceList: the link a free record keeps in its first word.
+struct tInstanceList {
+    tInstanceList* Next;            // 0x0 [O]; [U] the ctor links every record, allocInstance pops the head
+};
+
+// [O] struct tInstanceManRecord (0xB0): a tInstanceRecord and m_PadBytes; [R] the ctor allocates n * 0xB0 and sets each
+// record's m_RID to -1 and its m_SMap to {0, 0xFF, -1} (On Tour's inline tInstanceManRecord constructor).
+struct tInstanceManRecord : tInstanceRecord {
+    char m_PadBytes[4];             // 0xAC [O]
+};
+
+CHECK_SIZE(tInstanceManRecord, 0xB0);
 
 void operator_delete(int* p);
 

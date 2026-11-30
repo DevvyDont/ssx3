@@ -367,8 +367,10 @@ struct cBECharProfileDB {
     tBERelationDB mRelations[10];   // 0xBC1 [O] tBERelationDB; [U] cBECharProfileDB_resetRelations resets 10 (one per character);
                                     //       beintaggression's view sAggrCharProfile declares 16 (indexes stay < 10)
     tBEStatDB statDB;               // 0xBDF [O]; [R] init copies D_005308D9[k] (7 bytes); [U] "the seven attribute bytes"
-    char unk_BE6[0x1FE];            // 0xBE6 [U] the BAGT data: be_initStartingTricks(character, self + 0xBE6) (On Tour keeps
-                                    //       careerStatDB, uberV2Unlocked, unlockedBoards/Skis/Skins, ... in this area)
+    char mTrickChoices[0x1FE];      // 0xBE6 (name ours) [U] the BAGT trick record (85 six-byte grab entries: chosen
+                                    //       variants and variant masks): init's be_initStartingTricks fills it,
+                                    //       cBEBAGTInterface_submit / discard copy it (On Tour keeps careerStatDB,
+                                    //       uberV2Unlocked, unlockedBoards/Skis/Skins, ... in this area)
     tRiderBest mRiderBest;          // 0xDE4 [O] tRiderBest (0x54: tStat eventStat[10], int comboLongestOverall); [R] init
                                     //       clears 84 bytes; [U] beintplayer's best-stats getter returns +0xDE4
     int mMessages[25][2];           // 0xE38 (name ours) [R] init zeroes the first word of each pair; [U] cBENewPlayerInterface_getRiderMessages
@@ -389,6 +391,7 @@ struct cBECharProfileDB {
                                     //       mode getter / setter
 
     // Methods bound to their retail symbols by asm labels.
+    void init(int k, int reload) __asm__("cBECharProfileDB_init");
     bool hasVisitedPeak(int kind) __asm__("cBECharProfileDB_hasVisitedPeak");
     void setLocationVisited(int bit, int on) __asm__("cBECharProfileDB_setLocationVisited");
     bool updateScoreStats(int locationId, int stat, unsigned int value) __asm__("cBECharProfileDB_updateScoreStats");
@@ -432,7 +435,7 @@ CHECK_OFFSET(cBECharProfileDB, mCareerHighlights, 0xBB8);
 CHECK_OFFSET(cBECharProfileDB, mCharacterID, 0xBC0);
 CHECK_OFFSET(cBECharProfileDB, mRelations, 0xBC1);
 CHECK_OFFSET(cBECharProfileDB, statDB, 0xBDF);
-CHECK_OFFSET(cBECharProfileDB, unk_BE6, 0xBE6);
+CHECK_OFFSET(cBECharProfileDB, mTrickChoices, 0xBE6);
 CHECK_OFFSET(cBECharProfileDB, mRiderBest, 0xDE4);
 CHECK_OFFSET(cBECharProfileDB, mMessages, 0xE38);
 CHECK_OFFSET(cBECharProfileDB, mMessageReadBits, 0xF00);

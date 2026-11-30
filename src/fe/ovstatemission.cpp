@@ -258,38 +258,27 @@ cFEAsyncManager::~cFEAsyncManager()
 //100%
 INCLUDE_ASM("fe/ovstatemission", cFEAsyncManager_Init);
 #ifdef SKIP_ASM
-struct sMissionSlot {
-    char name[0x100];
-    int f100;
-    int f104;
-    int f108;
-    int f10C;
-    int f110;
-    int f114;
-    int f118;
-};
-
 extern unsigned char str_empty_d[];
 
 /**
  * Resets the front-end async file manager's five file slots to empty.
  *
- * Each 0x11C-byte slot gets an empty name, a null data pointer, handle -1, 1 at 0x108, size 0, id -1, status 0
- * (idle) and -1 at 0x118.
+ * Each slot (tFEAsyncFile) gets an empty name, a null data pointer, handle -1, useAsync 1, size 0, texture id -1,
+ * status kFileFree and safeToDeleteTick -1.
  */
 void cFEAsyncManager::Init()
 {
     int i;
     for (i = 0; i < 5; i++) {
         unsigned char nulChar = str_empty_d[0];
-        ((sMissionSlot*)this)[i].f100 = 0;
-        ((sMissionSlot*)this)[i].name[0] = nulChar;
-        ((sMissionSlot*)this)[i].f104 = -1;
-        ((sMissionSlot*)this)[i].f108 = 1;
-        ((sMissionSlot*)this)[i].f10C = 0;
-        ((sMissionSlot*)this)[i].f110 = -1;
-        ((sMissionSlot*)this)[i].f114 = 0;
-        ((sMissionSlot*)this)[i].f118 = -1;
+        fileList[i].dataPtr = 0;
+        fileList[i].fileName[0] = nulChar;
+        fileList[i].asyncFileHandle = -1;
+        fileList[i].useAsync = 1;
+        fileList[i].fileSize = 0;
+        fileList[i].texID = -1;
+        fileList[i].fileStatus = kFileFree;
+        fileList[i].safeToDeleteTick = -1;
     }
 }
 #endif

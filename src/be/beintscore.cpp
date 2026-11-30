@@ -600,22 +600,6 @@ struct sEvent_155420 {
 };
 extern sEvent_155420 cBELibrary_locationDB_r155420[] __asm__("cBELibrary_locationDB");
 
-struct sRaceStats_155420 {
-    char pad_0x00[0x18];
-    int f18;            // 0x18
-    int f1C;            // 0x1C
-    int f20;            // 0x20
-    char pad_0x24[0x2C - 0x24];
-    int f2C;            // 0x2C
-    char pad_0x30[0x50 - 0x30];
-    float f50;          // 0x50
-    char pad_0x54[0x58 - 0x54];
-    float f58;          // 0x58
-    float f5C;          // 0x5C
-    char pad_0x60[0x88 - 0x60];
-    int f88;            // 0x88
-};
-
 struct sRecord_155420 {
     int score;
     int event;
@@ -626,14 +610,13 @@ struct sRecord_155420 {
  *
  * Does nothing when raceDB +0x49 is set or the rider's profile is above 2. The best stats are the ten (value, location)
  * pairs at +0xDE4 of the character record; the location is cBELibrary_locationDB[raceDB +0x40].id (kLOCATION_DEBUG
- * becomes 0). Pairs 0-7 take the larger of the stored value and the stats words at +0x2C, +0x18, +0x1C, +0x20, +0x88
- * and the rounded floats at +0x5C, +0x58, +0x50 (On Tour tRiderStats has NumFrags, NumUberTricks, NumSuperUberTricks,
- * NumUberGrindTricks, LongestCombo, BiggestHandplantTime, BiggestRailDist, BiggestAirTime there), each also raising a
- * highlight with cBEScoreInterface_processHighlight (pair 1 excepted).
+ * becomes 0). Pairs 0-7 take the larger of the stored value and the rider stats NumFrags, NumUberTricks,
+ * NumSuperUberTricks, NumUberGrindTricks, LongestCombo and the rounded BiggestHandplantTime, BiggestRailDist,
+ * BiggestAirTime, each also raising a highlight with cBEScoreInterface_processHighlight (pair 1 excepted).
  *
  * Pair 8 keeps the shortest positive @p eventTime in race event 0 (raceDB +0x4A); pair 9 keeps the largest positive @p eventPoints in
  * events 1-3 or race kind 6 (raceDB +0x48) and raises highlight 6 with @p eventPoints / 100. Without @p statsArg, or in event
- * 12, only pairs 8 and 9 are looked at. Finally the word after the ten pairs keeps the largest stats +0x88.
+ * 12, only pairs 8 and 9 are looked at. Finally the word after the ten pairs keeps the largest LongestCombo.
  *
  * @param rider  race rider slot
  * @param statsArg  the rider stats block, passed as an int; 0 for none
@@ -643,7 +626,7 @@ struct sRecord_155420 {
 // PORT: the unit declares this as (int, int, int, int) (cBEScoreInterface_processRiderStats passes the stats pointer as int).
 extern "C" void cBEScoreInterface_processRiderBest(int rider, int statsArg, int eventPoints, int eventTime)
 {
-    sRaceStats_155420* stats = (sRaceStats_155420*)statsArg;
+    tRiderStats* stats = (tRiderStats*)statsArg;
     cBERaceDB* rs = &cBELibrary_raceDB_r155420;
     if (rs->cGamePath != 0)
         return;
@@ -666,7 +649,7 @@ extern "C" void cBEScoreInterface_processRiderBest(int rider, int statsArg, int 
         int statValue;
         switch (i) {
         case tRiderBest::keEventStat_KnockdownMax:
-            statValue = stats->f2C;
+            statValue = stats->NumFrags;
             if (statValue >= slot->score) {
                 slot->score = statValue;
                 slot->event = event;
@@ -674,14 +657,14 @@ extern "C" void cBEScoreInterface_processRiderBest(int rider, int statsArg, int 
             }
             break;
         case tRiderBest::keEventStat_UbersMax:
-            statValue = stats->f18;
+            statValue = stats->NumUberTricks;
             if (statValue >= slot->score) {
                 slot->score = statValue;
                 slot->event = event;
             }
             break;
         case tRiderBest::keEventStat_SuperUbersMax:
-            statValue = stats->f1C;
+            statValue = stats->NumSuperUberTricks;
             if (statValue >= slot->score) {
                 slot->score = statValue;
                 slot->event = event;
@@ -689,7 +672,7 @@ extern "C" void cBEScoreInterface_processRiderBest(int rider, int statsArg, int 
             }
             break;
         case tRiderBest::keEventStat_UberGrindsMax:
-            statValue = stats->f20;
+            statValue = stats->NumUberGrindTricks;
             if (statValue >= slot->score) {
                 slot->score = statValue;
                 slot->event = event;
@@ -697,7 +680,7 @@ extern "C" void cBEScoreInterface_processRiderBest(int rider, int statsArg, int 
             }
             break;
         case tRiderBest::keEventStat_ComboLongest:
-            statValue = stats->f88;
+            statValue = stats->LongestCombo;
             if (statValue >= slot->score) {
                 slot->score = statValue;
                 slot->event = event;
@@ -705,7 +688,7 @@ extern "C" void cBEScoreInterface_processRiderBest(int rider, int statsArg, int 
             }
             break;
         case tRiderBest::keEventStat_HandplantSecsLongest:
-            statValue = (int)(stats->f5C + 0.5f);
+            statValue = (int)(stats->BiggestHandplantTime + 0.5f);
             if (statValue >= slot->score) {
                 slot->score = statValue;
                 slot->event = event;
@@ -713,7 +696,7 @@ extern "C" void cBEScoreInterface_processRiderBest(int rider, int statsArg, int 
             }
             break;
         case tRiderBest::keEventStat_RailLengthLongest:
-            statValue = (int)(stats->f58 + 0.5f);
+            statValue = (int)(stats->BiggestRailDist + 0.5f);
             if (statValue >= slot->score) {
                 slot->score = statValue;
                 slot->event = event;
@@ -721,7 +704,7 @@ extern "C" void cBEScoreInterface_processRiderBest(int rider, int statsArg, int 
             }
             break;
         case tRiderBest::keEventStat_AirSecsLongest:
-            statValue = (int)(stats->f50 + 0.5f);
+            statValue = (int)(stats->BiggestAirTime + 0.5f);
             if (statValue >= slot->score) {
                 slot->score = statValue;
                 slot->event = event;
@@ -750,8 +733,8 @@ extern "C" void cBEScoreInterface_processRiderBest(int rider, int statsArg, int 
         }
     }
     if (stats != 0) {
-        if (stats->f88 >= best[10].score)
-            best[10].score = stats->f88;
+        if (stats->LongestCombo >= best[10].score)
+            best[10].score = stats->LongestCombo;
     }
 }
 #endif

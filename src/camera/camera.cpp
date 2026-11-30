@@ -419,14 +419,8 @@ void cSimpleCamera::setupCamWithPosAndTarget(const t4Vector* camPos, const t4Vec
 INCLUDE_ASM("camera/camera", InitCamShakeValuesTable);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-struct sCamLag_15E2A8 {
-    float f0, f4, f8, fC;
-    struct {
-        float a, b, c, d;
-    } group[3];             // 0x10
-    float f40, f44, f48, f4C;
-};
-extern sCamLag_15E2A8 kCamShakeValues;
+// [O] On Tour: float kCamShakeValues[5][4] (one row per shake type: time step, time variance, weight, fade distance).
+extern float kCamShakeValues[5][4];
 extern int kCamShakeDependsOnDistance[5];
 
 /**
@@ -441,30 +435,30 @@ extern int kCamShakeDependsOnDistance[5];
  */
 extern "C" void InitCamShakeValuesTable(void)
 {
-    kCamShakeValues.f0 = 0.05f;
-    kCamShakeValues.f4 = 0.01f;
-    kCamShakeValues.f8 = 0.4f;
-    kCamShakeValues.fC = 20000.0f;
+    kCamShakeValues[0][0] = 0.05f;
+    kCamShakeValues[0][1] = 0.01f;
+    kCamShakeValues[0][2] = 0.4f;
+    kCamShakeValues[0][3] = 20000.0f;
     kCamShakeDependsOnDistance[0] = 0;
-    kCamShakeValues.group[0].a = 0.02f;
-    kCamShakeValues.group[0].b = 0.01366f;
-    kCamShakeValues.group[0].c = 0.07f;
-    kCamShakeValues.group[0].d = -1.0f;
+    kCamShakeValues[1][0] = 0.02f;
+    kCamShakeValues[1][1] = 0.01366f;
+    kCamShakeValues[1][2] = 0.07f;
+    kCamShakeValues[1][3] = -1.0f;
     kCamShakeDependsOnDistance[1] = 1;
-    kCamShakeValues.group[1].a = 0.02f;
-    kCamShakeValues.group[1].b = 0.01366f;
-    kCamShakeValues.group[1].c = 0.08f;
-    kCamShakeValues.group[1].d = -1.0f;
+    kCamShakeValues[2][0] = 0.02f;
+    kCamShakeValues[2][1] = 0.01366f;
+    kCamShakeValues[2][2] = 0.08f;
+    kCamShakeValues[2][3] = -1.0f;
     kCamShakeDependsOnDistance[2] = 1;
-    kCamShakeValues.group[2].a = 0.02f;
-    kCamShakeValues.group[2].b = 0.01366f;
-    kCamShakeValues.group[2].c = 0.09f;
-    kCamShakeValues.group[2].d = -1.0f;
+    kCamShakeValues[3][0] = 0.02f;
+    kCamShakeValues[3][1] = 0.01366f;
+    kCamShakeValues[3][2] = 0.09f;
+    kCamShakeValues[3][3] = -1.0f;
     kCamShakeDependsOnDistance[3] = 1;
-    kCamShakeValues.f40 = 0.1f;
-    kCamShakeValues.f44 = 0.03f;
-    kCamShakeValues.f48 = 1.4f;
-    kCamShakeValues.f4C = -1.0f;
+    kCamShakeValues[4][0] = 0.1f;
+    kCamShakeValues[4][1] = 0.03f;
+    kCamShakeValues[4][2] = 1.4f;
+    kCamShakeValues[4][3] = -1.0f;
     kCamShakeDependsOnDistance[4] = 1;
 }
 #endif

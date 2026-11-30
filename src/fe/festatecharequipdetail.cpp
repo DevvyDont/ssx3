@@ -51,62 +51,6 @@ extern char str_dollarred[];
 extern char str_checkbox[];
 extern char str_empty_box[];
 
-struct sVec4_8DB8 {
-    float x, y, z, w;
-};
-
-struct sCharEquip_8DB8 {
-    char pad0[0x8];
-    void** vtbl;             // 0x8
-    int fC;                  // 0xC
-    char** mgr;              // 0x10
-    char pad14;
-    unsigned char f15;       // 0x15
-    char pad16[0x44 - 0x16];
-    signed char team;        // 0x44
-    char pad45[3];
-    int f48[11];             // 0x48..0x70
-    int f74;                 // 0x74
-    int f78;                 // 0x78
-    int f7C;                 // 0x7C
-    int f80;                 // 0x80
-    int f84;                 // 0x84
-    int f88;                 // 0x88
-    int a8C[6];              // 0x8C
-    int aA4[6];              // 0xA4
-    int slot;                // 0xBC
-    int fC0;                 // 0xC0
-    int fC4;                 // 0xC4
-    int fC8;                 // 0xC8
-    int fCC;                 // 0xCC
-    char bufD0[0x50];        // 0xD0
-    int f120;                // 0x120
-    char pad124[0x958 - 0x124];
-    int f958;                // 0x958
-    int f95C;                // 0x95C
-    char f960;               // 0x960
-    char pad961[0xA60 - 0x961];
-    int fA60;                // 0xA60
-    int fA64;                // 0xA64
-    int fA68;                // 0xA68
-    int fA6C;                // 0xA6C
-    int fA70;                // 0xA70
-    int fA74;                // 0xA74
-    int aA78[6];             // 0xA78
-    int fA90;                // 0xA90
-    int fA94;                // 0xA94
-    int fA98;                // 0xA98
-    int fA9C;                // 0xA9C
-    int fAA0;                // 0xAA0
-    char padAA4[0xAB0 - 0xAA4];
-    int fAB0;                // 0xAB0
-    char padAB4[0xAC0 - 0xAB4];
-    sVec4_8DB8 camPos;       // 0xAC0
-    sVec4_8DB8 camTarget;    // 0xAD0
-    int fAE0;                // 0xAE0
-    int fAE4;                // 0xAE4
-};
-
 static inline int BoardClass_8DB8(int kind)
 {
     switch (kind) {
@@ -124,137 +68,138 @@ static inline int BoardClass_8DB8(int kind)
     return 1;
 }
 
-static inline int Find_8DB8(cUIEngine* mgr, int hash)
+static inline cTextureElement* Find_8DB8(cUIEngine* mgr, int hash)
 {
-    return cUITextureBank_getElementByHashname(&mgr->mTextureBank, hash);
+    return (cTextureElement*)cUITextureBank_getElementByHashname(&mgr->mTextureBank, hash);
 }
 
 /**
  * Constructs the equip-gear state for a user in store (buy) or inventory (equip) mode.
  *
- * Sets state id 0xE, the two preview positions (0xAC0, 0xAD0), the user's controller bits, the character
- * (0xBC), the mode (0xC8: 1 in the store), money (0xC0) and equip points (0xC4, cBEBoltInterface_getUsedEquipPoints); clears the
- * widget pointers and the category stack (root -1), finds the dollar and checkbox texture elements and sets
- * the user's FE rider to the character (cFERiderManager_setHumanCharacter).
+ * Sets state id 0xE, the two preview positions (mCharPos, mBoardPos), the user's controller bits, the character
+ * (mCharID), the mode (mEquipMode), money (mMoneyAvailable) and equip points (mCurrentPolyCount,
+ * cBEBoltInterface_getUsedEquipPoints); clears the widget pointers and the category stack (root -1), finds the dollar
+ * and checkbox texture elements and sets the user's FE rider to the character (cFERiderManager_setHumanCharacter).
  *
- * With a store or a mode switch, 0xCC (On Tour mStoreNum) is the last hub's peak (2 for kLOCATION_HUB_C / _D, 3
- * for kLOCATION_HUB_E, else 1), otherwise -1. Builds the root item list (cFEStateCharEquip_buildItemList) and loads the character's icon
- * file into the FE file cache (slot kept at 0xA64).
+ * With a store or a mode switch, mStoreNum is the last hub's peak (2 for kLOCATION_HUB_C / _D, 3 for
+ * kLOCATION_HUB_E, else 1), otherwise -1. Builds the root item list (cFEStateCharEquip_buildItemList) and loads the
+ * character's icon file into the FE file cache (slot kept in mIconsFileIndex).
  *
  * @param mem  the state being constructed (this)
  * @param owner  the UI engine (On Tour pEngine)
  * @param team  the user number (On Tour userNum)
  * @param inStore  nonzero to open in store mode (buying), zero for the inventory (equipping)
- * @param canSwitchMode  nonzero when the option button may switch between the two modes (kept at 0xAE4)
+ * @param canSwitchMode  nonzero when the option button may switch between the two modes (kept in mCanSwitchMode)
  * @return the constructed state
  */
 extern "C" void* cFEStateCharEquip_cFEStateCharEquip(cFEStateCharEquip* mem, cUIEngine* owner, signed char team, int inStore, int canSwitchMode)
 {
-    sCharEquip_8DB8* self = (sCharEquip_8DB8*)mem;
+    cFEStateCharEquip* self = mem;
     cUIState_cUIState(self);
-    self->vtbl = cFEStateCharEquip_vtbl;
-    self->camPos.x = -105.0f;
-    self->camPos.y = -100.0f;
-    self->camPos.z = -80.0f;
-    self->camPos.w = 1.0f;
-    self->camTarget.x = 265.75f;
-    self->camTarget.y = -1073.5f;
-    self->camTarget.z = -232.0f;
-    self->camTarget.w = 1.0f;
-    self->fC = 0xE;
-    self->team = team;
-    self->f15 = cFECustom_getPlayerCtrlMask(*self->mgr, team);
+    VPTR_OF(cListNode, self) = cFEStateCharEquip_vtbl;
+    self->mCharPos.x = -105.0f;
+    self->mCharPos.y = -100.0f;
+    self->mCharPos.z = -80.0f;
+    self->mCharPos.w = 1.0f;
+    self->mBoardPos.x = 265.75f;
+    self->mBoardPos.y = -1073.5f;
+    self->mBoardPos.z = -232.0f;
+    self->mBoardPos.w = 1.0f;
+    self->mHashName = 0xE;
+    self->mUserNum = team;
+    self->mCtrlBits = cFECustom_getPlayerCtrlMask(self->mpEngine->mpCustom, team);
     void* player = cBE_getInterface(cBE_getBE(), 1);
-    self->slot = cBENewPlayerInterface_getPlayerCharID(player, self->team);
+    self->mCharID = cBENewPlayerInterface_getPlayerCharID(player, self->mUserNum);
     if (inStore != 0) {
-        self->fC8 = 1;
+        self->mEquipMode = cFEStateCharEquip::kEquipModeStore;
     } else {
-        self->fC8 = 0;
+        self->mEquipMode = cFEStateCharEquip::kEquipModeInventory;
     }
-    self->f958 = 0;
-    self->f960 = 0;
-    self->fA60 = 0;
-    self->f48[0] = 0;
-    self->f48[1] = 0;
-    self->f48[2] = 0;
-    self->f48[3] = 0;
-    self->f48[4] = 0;
-    self->f48[5] = 0;
-    self->f48[6] = 0;
-    self->f48[7] = 0;
-    self->f48[8] = 0;
-    self->f48[9] = 0;
-    self->f48[10] = 0;
-    self->f78 = 0;
-    self->f7C = 0;
-    self->fAB0 = 0;
-    self->f95C = -1;
-    self->fA64 = -1;
-    self->fA68 = -1;
-    self->fA6C = -1;
-    self->fA70 = -1;
-    self->fA74 = -1;
-    self->fAE0 = 1;
-    MEM_fill(self->bufD0, kBolt_None_c, 80);
-    self->f120 = 0;
+    self->mNumItems = 0;
+    self->mLargePreviewFileName[0] = 0;
+    self->mIconsLoaded = 0;
+    self->mpTitleText = 0;
+    self->mpHelpText = 0;
+    self->mpButtonHelpText = 0;
+    self->mpButtonHelpIcon = 0;
+    self->mpHeading = 0;
+    self->mpMenu = 0;
+    self->mpMoneyGroup = 0;
+    self->mpBank = 0;
+    self->mpCost = 0;
+    self->mpPointsGroup = 0;
+    self->mpPointsBar = 0;
+    self->mpPointsBarValue = 0;
+    self->mpPointsCost = 0;
+    self->mBoardRotation = 0;
+    self->mLargePreviewDelay = -1;
+    self->mIconsFileIndex = -1;
+    self->mIconTextureID = -1;
+    self->mPreviewTextureFileIndex = -1;
+    self->mPreviewTextureID = -1;
+    self->mOldPreviewTextureID = -1;
+    self->mCameraState = 1;
+    MEM_fill(self->mCategoryStack, kBolt_None_c, 80);
+    self->mCurrentStackPos = 0;
     for (int i = 0; i < 6; i++) {
-        self->a8C[i] = 0;
-        self->aA4[i] = 0;
-        self->aA78[i] = -99999;
+        self->mpBoltNameWidgets[i] = 0;
+        self->mpBoltCheckWidgets[i] = 0;
+        self->mRowPoints[i] = -99999;
     }
-    self->f80 = 0;
-    self->f84 = 0;
-    self->f88 = 0;
+    self->mpSmallIconPreviewGroup = 0;
+    self->mpSmallBoltIcon = 0;
+    self->mpLargePreview = 0;
     {
-        cUIEngine* mgr = (cUIEngine*)self->mgr;
-        self->fA90 = Find_8DB8(mgr, GetHashValue32(str_dollargreen));
-    }
-    {
-        cUIEngine* mgr = (cUIEngine*)self->mgr;
-        self->fA94 = Find_8DB8(mgr, GetHashValue32(str_dollarred));
+        cUIEngine* mgr = self->mpEngine;
+        self->mpGreenDollarSignElem = Find_8DB8(mgr, GetHashValue32(str_dollargreen));
     }
     {
-        cUIEngine* mgr = (cUIEngine*)self->mgr;
-        self->fA98 = Find_8DB8(mgr, GetHashValue32(str_checkbox));
+        cUIEngine* mgr = self->mpEngine;
+        self->mpRedDollarSignElem = Find_8DB8(mgr, GetHashValue32(str_dollarred));
     }
     {
-        cUIEngine* mgr = (cUIEngine*)self->mgr;
-        self->fA9C = Find_8DB8(mgr, GetHashValue32(str_empty_box));
+        cUIEngine* mgr = self->mpEngine;
+        self->mpCheckMarkElem = Find_8DB8(mgr, GetHashValue32(str_checkbox));
     }
-    self->fAA0 = 0;
-    cFERiderManager_setHumanCharacter(&SSXApp->RealFE->mRiderManager, self->team, self->slot, 1);
-    self->fC0 = cBEEconInterface_getMoney(cBE_getInterface(cBE_getBE(), 11), self->team, self->slot);
+    {
+        cUIEngine* mgr = self->mpEngine;
+        self->mpEmptyBoxElem = Find_8DB8(mgr, GetHashValue32(str_empty_box));
+    }
+    self->mpPlusElem = 0;
+    cFERiderManager_setHumanCharacter(&SSXApp->RealFE->mRiderManager, self->mUserNum, self->mCharID, 1);
+    self->mMoneyAvailable = cBEEconInterface_getMoney(cBE_getInterface(cBE_getBE(), 11), self->mUserNum, self->mCharID);
     void* shop = cBE_getInterface(cBE_getBE(), 9);
-    cBEBoltInterface_storeVisibleFlags(shop, self->team, self->slot);
-    self->fC4 = cBEBoltInterface_getUsedEquipPoints(shop, self->team, self->slot);
-    self->fAE4 = canSwitchMode;
+    cBEBoltInterface_storeVisibleFlags(shop, self->mUserNum, self->mCharID);
+    self->mCurrentPolyCount = cBEBoltInterface_getUsedEquipPoints(shop, self->mUserNum, self->mCharID);
+    self->mCanSwitchMode = canSwitchMode;
     if (inStore != 0 || canSwitchMode != 0) {
-        switch (cBENewPlayerInterface_getLastHub(player, cBELibrary_getRiderIndex(self->team))) {
+        switch (cBENewPlayerInterface_getLastHub(player, cBELibrary_getRiderIndex(self->mUserNum))) {
         case kLOCATION_HUB_A:
-            self->fCC = 1;
+            self->mStoreNum = 1;
             break;
         case kLOCATION_HUB_B:
-            self->fCC = 1;
+            self->mStoreNum = 1;
             break;
         case kLOCATION_HUB_C:
-            self->fCC = 2;
+            self->mStoreNum = 2;
             break;
         case kLOCATION_HUB_D:
-            self->fCC = 2;
+            self->mStoreNum = 2;
             break;
         case kLOCATION_HUB_E:
-            self->fCC = 3;
+            self->mStoreNum = 3;
             break;
         default:
-            self->fCC = 1;
+            self->mStoreNum = 1;
             break;
         }
     } else {
-        self->fCC = -1;
+        self->mStoreNum = -1;
     }
     cFEStateCharEquip_buildItemList(self, kBolt_None_c);
-    char* name = cBEBoltInterface_getBigIconFileName(shop, self->slot);
-    self->fA64 = cFEBoltFileManager_requestFile(SSXApp->RealFE->mBoltFileManager, self->slot, name, 9, 1, 0);
+    char* name = cBEBoltInterface_getBigIconFileName(shop, self->mCharID);
+    self->mIconsFileIndex =
+        cFEBoltFileManager_requestFile(SSXApp->RealFE->mBoltFileManager, self->mCharID, name, 9, 1, 0);
     return self;
 }
 #endif

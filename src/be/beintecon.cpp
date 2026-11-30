@@ -3,6 +3,7 @@
 #include "be/beinterface.h"
 #include "be/beprofilelib.h"
 #include "be/bedbprofile.h"
+#include "be/beintmission.h"
 #include "be/beintecon.h"
 #include "be/bedbbolt.h"
 #include "be/beintnewrace.h"
@@ -683,202 +684,108 @@ void cBECharProfileDB::restoreVisibleFlags()
 //100%
 INCLUDE_ASM("be/beintecon", cBECharProfileDB_init);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-struct sEconBits_1600 {
-    unsigned long bPeak1RivalPtsChallengePlayed : 1;
-    unsigned long bPeak2RivalPtsChallengePlayed : 1;
-    unsigned long bPeak3RivalPtsChallengePlayed : 1;
-    unsigned long bPeak1RivalTimeChallengePlayed : 1;
-    unsigned long bPeak2RivalTimeChallengePlayed : 1;
-    unsigned long bPeak3RivalTimeChallengePlayed : 1;
-    unsigned long bPeak1TimeRCLocked : 1;
-    unsigned long bPeak2TimeRCLocked : 1;
-    unsigned long bPeak3TimeRCLocked : 1;
-    unsigned long bPeak1FreeRCLocked : 1;
-    unsigned long bPeak2FreeRCLocked : 1;
-    unsigned long bPeak3FreeRCLocked : 1;
-    unsigned long bPeak2Locked : 1;
-    unsigned long bPeak3Locked : 1;
-    unsigned long bPeak1TCLocked : 1;
-    unsigned long bPeak2TCLocked : 1;
-    unsigned long bPeak3TCLocked : 1;
-    unsigned long bPeak1FCLocked : 1;
-    unsigned long bPeak2FCLocked : 1;
-    unsigned long bPeak3FCLocked : 1;
-};
-
-struct sEconSlot_1600 {
-    char b[8];
-};
-
-struct sEconEnt_1600 {
-    signed char flag;               // 0x0
-    char pad1[3];
-    int data[2];                    // 0x4
-};
-
-struct sEconFlags_1600 {
-    unsigned int f0 : 1;
-    unsigned int f1 : 1;
-    unsigned int f2 : 1;
-    unsigned int f3 : 1;
-    unsigned int f4 : 1;
-};
-
-struct sEconDef_1600 {
-    char pad0[0x1A];
-    signed char a;                  // 0x1A
-    signed char b;                  // 0x1B
-    char pad1C[0x8];
-};
-
-struct sEconCol_1600 {
-    char b[7];
-};
-
+// The stat-default table read one byte in: D_005308D9 is cBELibrary_statDefault + 1 (tBEStatDefault::start), so
+// each 15-byte record begins with the character's starting attributes.
 struct sEconColRec_1600 {
-    sEconCol_1600 col;
+    tBEStatDB start;
     char pad[8];
-};
-
-struct sEcon_1600 {
-    int f0;                         // 0x0
-    sEconEnt_1600 ents[23][1];      // 0x4
-    sEconFlags_1600 flags[0x58];    // 0x118
-    char pad_0x278[0x0];
-    sEconBits_1600 bits;            // 0x278
-    char pad_0x280[0x0];
-    short h280;                     // 0x280
-    short h282;                     // 0x282
-    short h284;                     // 0x284
-    short h286;                     // 0x286
-    char pad_0x288[0xAC4 - 0x288];
-    int fAC4;                       // 0xAC4
-    int fAC8;                       // 0xAC8
-    int fACC;                       // 0xACC
-    sEconSlot_1600 slots[26];       // 0xAD0
-    char fBA0[0x18];                // 0xBA0
-    char fBB8[0x8];                 // 0xBB8
-    signed char kind;               // 0xBC0
-    char pad_0xBC1[0xBDF - 0xBC1];
-    sEconCol_1600 col;              // 0xBDF
-    char fBE6[0xDE4 - 0xBE6];       // 0xBE6
-    char fDE4[0x54];                // 0xDE4
-    int pad_0xE38_[0];
-    struct {
-        int v;
-        int pad;
-    } fE38[25];                    // 0xE38
-    char pad_0xF00_[0xF00 - 0xE38 - 25 * 8];
-    unsigned int fF00;              // 0xF00
-    signed char fF04;               // 0xF04
-    char pad_0xF05[3];
-    unsigned int fF08[2];           // 0xF08
-    char pad_0xF10[0xF28 - 0xF10];
-    char fF28[4];                   // 0xF28
-    char pad_0xF2C[4];
-    char fF30[0x50];                // 0xF30
-    int fF80;                       // 0xF80
 };
 
 extern "C" void* memset(void* dst, int c, int n);
 extern "C" void MEM_fill(void* dst, int c, int n);
-struct sEconItems_151A88;
-extern "C" void cBECharProfileDB_buildBoltList(cBECharProfileDB* self, int k);
-extern "C" void cBECharProfileDB_resetRelations(cBECharProfileDB* self, int k);
 extern "C" void be_initStartingTricks(int kind, void* dst);
-extern sEconDef_1600 cBELibrary_missionInfo_v1600[] __asm__("cBELibrary_missionInfo");
+extern tBEMissionInfo cBELibrary_missionInfo[];
 extern sEconColRec_1600 D_005308D9[];
 
 /**
- * Resets one character's career profile to its starting state.
+ * Resets one character's career record to its starting state.
  *
- * With @p reload, cBECharProfileDB_buildBoltList first reloads the item data for character @p k. Then: the unlock bits at +0x278 get
- * their defaults, money (+0xAC4, +0xAC8) and the visited-locations mask (+0xACC) are zeroed, the 26 slots are blanked,
- * the 23 entries cleared, the 0x58 mission flags (+0x118) take their initial lock state from cBELibrary_missionInfo, the outfit
- * colours come from D_005308D9[@p k], cBECharProfileDB_resetRelations and be_initStartingTricks set the character kind's defaults, and the
- * remaining records are cleared; +0x27C ends as 0x11. Unlike On Tour's init(void) the retail version takes the
- * character and a reload flag.
+ * With @p reload, buildBoltList first reloads the item data for character @p k. Then: the peak flags get their
+ * defaults, money (mMoney, mTotalMoneyEarned) and the visited-locations mask (mVisitLocFlags) are zeroed, the 26
+ * score slots are blanked, the 23 collectible records cleared, the 88 mission flags (mMissions) take their initial
+ * lock state from cBELibrary_missionInfo, the attributes come from D_005308D9[@p k], resetRelations and
+ * be_initStartingTricks set the character's defaults, and the remaining records are cleared; locLastHub ends as 17.
+ * Unlike On Tour's init(void) the retail version takes the character and a reload flag.
  *
  * @param k  the character the profile belongs to
- * @param reload  nonzero to reload the character's item data first (cBECharProfileDB_buildBoltList)
+ * @param reload  nonzero to reload the character's item data first (buildBoltList)
  */
-extern "C" void cBECharProfileDB_init(sEcon_1600* self, int k, int reload)
+void cBECharProfileDB::init(int k, int reload)
 {
     if (reload) {
-        ((cBECharProfileDB*)((sEconItems_151A88*)self))->buildBoltList(k);
+        buildBoltList(k);
     }
-    self->bits.bPeak1RivalPtsChallengePlayed = 0;
-    self->bits.bPeak2RivalPtsChallengePlayed = 0;
-    self->bits.bPeak3RivalPtsChallengePlayed = 0;
-    self->bits.bPeak1RivalTimeChallengePlayed = 0;
-    self->bits.bPeak2RivalTimeChallengePlayed = 0;
-    self->bits.bPeak3RivalTimeChallengePlayed = 0;
-    self->bits.bPeak2Locked = 1;
-    self->bits.bPeak3Locked = 1;
-    self->bits.bPeak1TimeRCLocked = 1;
-    self->bits.bPeak2TimeRCLocked = 1;
-    self->bits.bPeak3TimeRCLocked = 1;
-    self->bits.bPeak1FreeRCLocked = 1;
-    self->bits.bPeak2FreeRCLocked = 1;
-    self->bits.bPeak3FreeRCLocked = 1;
-    self->bits.bPeak1TCLocked = 1;
-    self->bits.bPeak2TCLocked = 1;
-    self->bits.bPeak3TCLocked = 1;
-    self->bits.bPeak1FCLocked = 1;
-    self->bits.bPeak2FCLocked = 1;
-    self->bits.bPeak3FCLocked = 1;
-    self->f0 = 1;
-    self->h280 = 1;
-    self->h284 = 1;
-    self->h282 = 0;
-    self->h286 = 0;
-    self->fACC = 0;
-    memset(self->fBA0, 0, 0x18);
-    sEconSlot_1600 blank;
+    bPeak1RivalPtsChallengePlayed = 0;
+    bPeak2RivalPtsChallengePlayed = 0;
+    bPeak3RivalPtsChallengePlayed = 0;
+    bPeak1RivalTimeChallengePlayed = 0;
+    bPeak2RivalTimeChallengePlayed = 0;
+    bPeak3RivalTimeChallengePlayed = 0;
+    bPeak2Locked = 1;
+    bPeak3Locked = 1;
+    bPeak1TimeRCLocked = 1;
+    bPeak2TimeRCLocked = 1;
+    bPeak3TimeRCLocked = 1;
+    bPeak1FreeRCLocked = 1;
+    bPeak2FreeRCLocked = 1;
+    bPeak3FreeRCLocked = 1;
+    bPeak1TCLocked = 1;
+    bPeak2TCLocked = 1;
+    bPeak3TCLocked = 1;
+    bPeak1FCLocked = 1;
+    bPeak2FCLocked = 1;
+    bPeak3FCLocked = 1;
+    bFirstTimeWorldCircuit = 1;
+    mDifficulty = 1;
+    mFreestyleDifficulty = 1;
+    mDifference = 0;
+    mFreestyleDifference = 0;
+    mVisitLocFlags = 0;
+    memset(mPeakMainEventMedals, 0, 0x18);
+    tBETrackScore blank;
     memset(&blank, 0, 8);
-    blank.b[1] = -1;
+    blank.BestMedal = -1;
     int i;
     for (i = 0; i < 17; i++) {
         for (int j = 0; j < 26; j++) {
-            self->slots[j] = blank;
+            mScoreStats[j] = blank;
         }
     }
     for (i = 0; i < 1; i++) {
         for (int j = 0; j < 23; j++) {
-            memset(self->ents[j][i].data, 0, 8);
-            self->ents[j][i].flag = 0;
+            memset((mCollectibles + i)[j].uiCollectedBits, 0, 8);
+            (mCollectibles + i)[j].cTotalCollected = 0;
         }
     }
     for (i = 0; i < 88; i++) {
-        sEconDef_1600* missionDef = &cBELibrary_missionInfo_v1600[i];
-        self->flags[i].f0 = missionDef->a;
-        self->flags[i].f1 = 1;
-        self->flags[i].f2 = 0;
-        self->flags[i].f3 = 0;
-        self->flags[i].f4 = missionDef->b;
+        tBEMissionInfo* missionDef = &cBELibrary_missionInfo[i];
+        mMissions[i].bIsLocked = missionDef->bStartLocked;
+        mMissions[i].bIsReady = 1;
+        mMissions[i].bIsAvailable = 0;
+        mMissions[i].bIsCompleted = 0;
+        mMissions[i].bIsShowIcon = missionDef->bStartShowIcon;
     }
-    memset(&self->col, 1, 7);
-    self->col = D_005308D9[k].col;
-    self->fAC4 = 0;
-    self->fAC8 = 0;
-    cBECharProfileDB_resetRelations((cBECharProfileDB*)self, self->kind);
-    be_initStartingTricks(self->kind, self->fBE6);
-    memset(self->fBB8, 0, 8);
-    memset(self->fDE4, 0, 84);
-    self->fF04 = 0;
+    memset(&statDB, 1, 7);
+    statDB = D_005308D9[k].start;
+    mMoney = 0;
+    mTotalMoneyEarned = 0;
+    resetRelations(mCharacterID);
+    be_initStartingTricks(mCharacterID, mTrickChoices);
+    memset(mCareerHighlights, 0, 8);
+    memset(&mRiderBest, 0, 84);
+    mNumMessages = 0;
     for (int i = 0; i < 25; i++) {
-        *(int*)((char*)self + 0xE38 + i * 8) = 0;
-        self->fF00 &= ~(1 << i);
+        *mMessages[i] = 0;
+        mMessageReadBits &= ~(1 << i);
     }
     for (int i = 0; i < 61; i++) {
-        self->fF08[i / 32] &= ~(1 << (i % 32));
+        mMessageGroupFlags[i / 32] &= ~(1 << (i % 32));
     }
-    MEM_fill(self->fF28, 0, 4);
-    MEM_fill(self->fF30, 0, 80);
-    self->fF80 = 0;
-    *(int*)((char*)self + 0x27C) = 17;
+    MEM_fill(mAwardsReceived, 0, 4);
+    MEM_fill(&mRewards, 0, 80);
+    mRadioMode = 0;
+    locLastHub = 17;
 }
 #endif
 

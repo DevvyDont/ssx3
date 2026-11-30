@@ -6,9 +6,11 @@
 #include "fe/screenpopup.h"
 #include "ui/uiinput.h"
 #include "ui/uithing.h"
+#include "ui/uilistbox.h"
 #include "fe/festateruleselect.h"
 #include "ui/uistate.h"
 #include "be/beintnewrace.h"
+#include "be/beintoption.h"
 #include "online/lobbyman.h"
 #include "fe/festatenet.h"
 #include "ui/uiscreen.h"
@@ -411,35 +413,6 @@ extern char str_Player2_name[];
 extern char str_player1_info[];
 extern char str_player2_info[];
 
-class cUIObj_193650 {
-public:
-    int pad[2];
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void setFocus(int on);
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24(int on);
-};
-
 static inline int Is_193650(int id, char* s) { return id == GetHashValue32(s); }
 
 /**
@@ -453,32 +426,32 @@ static inline int Is_193650(int id, char* s) { return id == GetHashValue32(s); }
  */
 void cFEStateBraggingRights::onWidgetCreate(cUIThing* pWidget)
 {
-    cUIObj_193650* w = (cUIObj_193650*)pWidget;
-    cUIThing* wp = (cUIThing*)w;
-    if (Is_193650(wp->mHashName, str_1Menu)) {
+    if (Is_193650(pWidget->mHashName, str_1Menu)) {
         *(void**)&mMenuCtrl[0] = 0;
-        w->setFocus(1);
-        *(void**)&mMenuCtrl[0] = w;
-        wp->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
-        *(int*)(((char*)wp) + 0x90) |= 1;
-    } else if (Is_193650(wp->mHashName, str_2Menu)) {
+        pWidget->setFocus(1);
+        *(void**)&mMenuCtrl[0] = pWidget;
+        pWidget->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
+        *(int*)(((char*)pWidget) + 0x90) |= 1;
+    } else if (Is_193650(pWidget->mHashName, str_2Menu)) {
         *(void**)&mMenuCtrl[1] = 0;
-        w->setFocus(1);
-        *(void**)&mMenuCtrl[1] = w;
-        wp->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
-        *(int*)(((char*)wp) + 0x90) |= 1;
-    } else if (Is_193650(wp->mHashName, str_Player1_title) || Is_193650(wp->mHashName, str_Player1_name)) {
+        pWidget->setFocus(1);
+        *(void**)&mMenuCtrl[1] = pWidget;
+        pWidget->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
+        *(int*)(((char*)pWidget) + 0x90) |= 1;
+    } else if (Is_193650(pWidget->mHashName, str_Player1_title) || Is_193650(pWidget->mHashName, str_Player1_name)) {
         void* newPlayer = cBE_getInterface_Fv(cBE_getBE(), 1);
         void* character = cBE_getInterface_Fv(cBE_getBE(), 2);
-        cUIText_setAsciiString((cUIText*)w, cBECharacterInterface_getShortName(character, cBENewPlayerInterface_getHumanRider(newPlayer, 0)));
-    } else if (Is_193650(wp->mHashName, str_Player2_title) || Is_193650(wp->mHashName, str_Player2_name)) {
+        cUIText_setAsciiString((cUIText*)pWidget, cBECharacterInterface_getShortName(character,
+                               cBENewPlayerInterface_getHumanRider(newPlayer, 0)));
+    } else if (Is_193650(pWidget->mHashName, str_Player2_title) || Is_193650(pWidget->mHashName, str_Player2_name)) {
         void* newPlayer = cBE_getInterface_Fv(cBE_getBE(), 1);
         void* character = cBE_getInterface_Fv(cBE_getBE(), 2);
-        cUIText_setAsciiString((cUIText*)w, cBECharacterInterface_getShortName(character, cBENewPlayerInterface_getHumanRider(newPlayer, 1)));
-    } else if (Is_193650(wp->mHashName, str_player1_info)) {
-        mMenuCtrl[0].mpGroup = (cUIGroup*)w;
-    } else if (Is_193650(wp->mHashName, str_player2_info)) {
-        mMenuCtrl[1].mpGroup = (cUIGroup*)w;
+        cUIText_setAsciiString((cUIText*)pWidget, cBECharacterInterface_getShortName(character,
+                               cBENewPlayerInterface_getHumanRider(newPlayer, 1)));
+    } else if (Is_193650(pWidget->mHashName, str_player1_info)) {
+        mMenuCtrl[0].mpGroup = (cUIGroup*)pWidget;
+    } else if (Is_193650(pWidget->mHashName, str_player2_info)) {
+        mMenuCtrl[1].mpGroup = (cUIGroup*)pWidget;
     } else {
         char name[3];
         name[2] = 0;
@@ -487,11 +460,11 @@ void cFEStateBraggingRights::onWidgetCreate(cUIThing* pWidget)
             for (int j = 0; j < 8; j++) {
                 name[0] = '1' + i;
                 name[1] = '1' + j;
-                if (wp->mHashName == GetHashValue32(name)) {
-                    slots[j] = w;
-                    wp->mMiscData = i;
-                    wp->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
-                    w->v24(1);
+                if (pWidget->mHashName == GetHashValue32(name)) {
+                    slots[j] = pWidget;
+                    pWidget->mMiscData = i;
+                    pWidget->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
+                    ((cUIListBox*)pWidget)->setUseStaticColour(1);
                 }
             }
         }
@@ -523,7 +496,6 @@ extern "C" void MEM_fill(void* dst, int c, int n);
 extern char str_kT_POPUPCMNCancelChallenge[];
 extern char str_kT_CMNYes[];
 extern char str_kT_CMNNo[];
-extern char cBERules_mRules[];
 
 static inline int isOn_38F8()
 {
@@ -586,7 +558,7 @@ void cFEStateBraggingRights::onWidgetEvent(cUIThing* w, unsigned int event)
             cUIState* nextState = mpEngine->mpCustom->getPrevState(this, w->mMiscData);
             if (nextState != 0)
                 mpEngine->mStateStack.push(nextState);
-            MEM_fill(cBERules_mRules, 0, 0x20);
+            MEM_fill(&cBERules_mRules, 0, 0x20);
         }
         break;
     case cUIState::kONGAINFOCUS:
@@ -712,32 +684,20 @@ INCLUDE_ASM("fe/festatebigradio", cFEStateBraggingRights_updateBE);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-struct sPlayerOpts_193DE0 {
-    unsigned int b0 : 1;
-    unsigned int b1 : 1;
-    unsigned int b2 : 1;
-    unsigned int b3 : 1;
-    unsigned int b4 : 1;
-    unsigned int b5 : 1;
-    unsigned int pad : 26;
-    int f4;     // 0x4
-    int f8;     // 0x8
-};
-extern sPlayerOpts_193DE0 cBERules_mRules_193DE0[] __asm__("cBERules_mRules");
-
 static inline int other_193DE0(int p)
 {
     return p == 0;
 }
 
 /**
- * Stores the value of one bragging-rights rule for a player in the rule records cBERules_mRules (0xC bytes per player).
+ * Stores the value of one bragging-rights rule for a player in the rule records cBERules_mRules.Bragging.
  *
- * kBRAGRIGHTS_GIVEHEADSTART (word +0x8), kBRAGRIGHTS_GIVEFULLBOOST (bit 3), kBRAGRIGHTS_GIVEFASTRECOVERY (bit 0) and
- * kBRAGRIGHTS_STARTINHOLE (word +0x4) go into the other player's record; kBRAGRIGHTS_TAKENOUBER (bit 4),
- * kBRAGRIGHTS_TAKELEAKYAD (bit 5), kBRAGRIGHTS_TAKELV1CHAR (bit 1) and kBRAGRIGHTS_TAKEHALFPOINTS (bit 2) into the
- * player's own. Other rules are ignored. The bragging-rights widget handler
- * calls it when a choice changes, and cFEStateBraggingRights_onNetEvent when the online peer reports one.
+ * kBRAGRIGHTS_GIVEHEADSTART (HeadStartSecs), kBRAGRIGHTS_GIVEFULLBOOST (StartFullBoost), kBRAGRIGHTS_GIVEFASTRECOVERY
+ * (FastRecovery) and kBRAGRIGHTS_STARTINHOLE (StartingPoints) go into the other player's record;
+ * kBRAGRIGHTS_TAKENOUBER (NoUberTricks), kBRAGRIGHTS_TAKELEAKYAD (LooseAdrenalin), kBRAGRIGHTS_TAKELV1CHAR
+ * (Level1Character) and kBRAGRIGHTS_TAKEHALFPOINTS (HalfPoints) into the player's own. Other rules are ignored.
+ * The bragging-rights widget handler calls it when a choice changes, and cFEStateBraggingRights_onNetEvent when the
+ * online peer reports one.
  *
  * @param player  the player whose panel set the rule (0 or 1)
  * @param which   the rule (eBRAGRIGHTs)
@@ -746,14 +706,14 @@ static inline int other_193DE0(int p)
 void cFEStateBraggingRights::updateBE(int player, int which, int value)
 {
     switch (which) {
-    case kBRAGRIGHTS_GIVEHEADSTART: cBERules_mRules_193DE0[other_193DE0(player)].f8 = value; break;
-    case kBRAGRIGHTS_GIVEFULLBOOST: cBERules_mRules_193DE0[other_193DE0(player)].b3 = value; break;
-    case kBRAGRIGHTS_GIVEFASTRECOVERY: cBERules_mRules_193DE0[other_193DE0(player)].b0 = value; break;
-    case kBRAGRIGHTS_TAKENOUBER: cBERules_mRules_193DE0[player].b4 = value; break;
-    case kBRAGRIGHTS_TAKELEAKYAD: cBERules_mRules_193DE0[player].b5 = value; break;
-    case kBRAGRIGHTS_TAKELV1CHAR: cBERules_mRules_193DE0[player].b1 = value; break;
-    case kBRAGRIGHTS_TAKEHALFPOINTS: cBERules_mRules_193DE0[player].b2 = value; break;
-    case kBRAGRIGHTS_STARTINHOLE: cBERules_mRules_193DE0[other_193DE0(player)].f4 = value; break;
+    case kBRAGRIGHTS_GIVEHEADSTART: cBERules_mRules.Bragging[other_193DE0(player)].HeadStartSecs = value; break;
+    case kBRAGRIGHTS_GIVEFULLBOOST: cBERules_mRules.Bragging[other_193DE0(player)].StartFullBoost = value; break;
+    case kBRAGRIGHTS_GIVEFASTRECOVERY: cBERules_mRules.Bragging[other_193DE0(player)].FastRecovery = value; break;
+    case kBRAGRIGHTS_TAKENOUBER: cBERules_mRules.Bragging[player].NoUberTricks = value; break;
+    case kBRAGRIGHTS_TAKELEAKYAD: cBERules_mRules.Bragging[player].LooseAdrenalin = value; break;
+    case kBRAGRIGHTS_TAKELV1CHAR: cBERules_mRules.Bragging[player].Level1Character = value; break;
+    case kBRAGRIGHTS_TAKEHALFPOINTS: cBERules_mRules.Bragging[player].HalfPoints = value; break;
+    case kBRAGRIGHTS_STARTINHOLE: cBERules_mRules.Bragging[other_193DE0(player)].StartingPoints = value; break;
     }
 }
 #endif
@@ -763,21 +723,9 @@ INCLUDE_ASM("fe/festatebigradio", cFEStateBraggingRights_getBEData);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 static inline int other_3F38(int c) { return c == 0; }
-struct sRadioChan_3F38 {
-    unsigned b0 : 1;
-    unsigned b1 : 1;
-    unsigned b2 : 1;
-    unsigned b3 : 1;
-    unsigned b4 : 1;
-    unsigned b5 : 1;
-    unsigned rest : 26;
-    int f4;
-    int f8;
-};
-extern sRadioChan_3F38 cBERules_mRules_a[] __asm__("cBERules_mRules");
 
 /**
- * Returns the value of one bragging-rights rule for a player from the rule records cBERules_mRules.
+ * Returns the value of one bragging-rights rule for a player from the rule records cBERules_mRules.Bragging.
  *
  * Reads the same fields cFEStateBraggingRights_updateBE writes: the GIVE rules and kBRAGRIGHTS_STARTINHOLE from the
  * other player's record, the TAKE rules from the player's own.
@@ -790,21 +738,21 @@ int cFEStateBraggingRights::getBEData(int chan, int kind)
 {
     switch (kind) {
     case kBRAGRIGHTS_GIVEHEADSTART:
-        return cBERules_mRules_a[other_3F38(chan)].f8;
+        return cBERules_mRules.Bragging[other_3F38(chan)].HeadStartSecs;
     case kBRAGRIGHTS_GIVEFULLBOOST:
-        return cBERules_mRules_a[other_3F38(chan)].b3;
+        return cBERules_mRules.Bragging[other_3F38(chan)].StartFullBoost;
     case kBRAGRIGHTS_GIVEFASTRECOVERY:
-        return cBERules_mRules_a[other_3F38(chan)].b0;
+        return cBERules_mRules.Bragging[other_3F38(chan)].FastRecovery;
     case kBRAGRIGHTS_TAKENOUBER:
-        return cBERules_mRules_a[chan].b4;
+        return cBERules_mRules.Bragging[chan].NoUberTricks;
     case kBRAGRIGHTS_TAKELEAKYAD:
-        return cBERules_mRules_a[chan].b5;
+        return cBERules_mRules.Bragging[chan].LooseAdrenalin;
     case kBRAGRIGHTS_TAKELV1CHAR:
-        return cBERules_mRules_a[chan].b1;
+        return cBERules_mRules.Bragging[chan].Level1Character;
     case kBRAGRIGHTS_TAKEHALFPOINTS:
-        return cBERules_mRules_a[chan].b2;
+        return cBERules_mRules.Bragging[chan].HalfPoints;
     case kBRAGRIGHTS_STARTINHOLE:
-        return cBERules_mRules_a[other_3F38(chan)].f4;
+        return cBERules_mRules.Bragging[other_3F38(chan)].StartingPoints;
     default:
         return -1;
     }

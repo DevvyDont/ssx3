@@ -1412,32 +1412,6 @@ void cSpringRailNode::writeToReplayFrame(cBxReplayFrame* stream)
 INCLUDE_ASM("object/flexrailnode", tFlagState_tFlagState);
 #ifdef SKIP_ASM
 
-struct sFrRailOut_AC88 {
-    char on0, on1, on2, on3;  // 0x0
-    float a[4];               // 0x4
-    float b[4];               // 0x14
-    float c[4];               // 0x24
-    float p[3];               // 0x34
-    float q[4];               // 0x40
-    float r0;                 // 0x50
-    float r1;                 // 0x54
-};
-
-struct sFrRailTriple_AC88 {
-    float a, b, c;
-};
-
-struct sFrRailSrc_AC88 {
-    int f0;
-    int on0, on1, on2;        // 0x4
-    sFrRailTriple_AC88 t[4];  // 0x10
-    float p[3];               // 0x40
-    float q[4];               // 0x4C
-    float r0;                 // 0x5C
-    float r1;                 // 0x60
-    int on3;                  // 0x64
-};
-
 static inline float perSec_34AC88(float x)
 {
     return x * (1.0f / (float)cAppMan_TheAppMan->TimerHz);
@@ -1456,43 +1430,43 @@ static inline float perSec_34AC88(float x)
  */
 extern "C" tFlagState* tFlagState_tFlagState(tFlagState* out, void* src)
 {
-    sFrRailOut_AC88* flagState = (sFrRailOut_AC88*)out;
-    sFrRailSrc_AC88* makeData = (sFrRailSrc_AC88*)src;
-    flagState->on0 = makeData->on0 != 0;
-    flagState->on1 = makeData->on1 != 0;
-    flagState->on2 = makeData->on2 != 0;
-    flagState->on3 = makeData->on3 != 0;
+    tFlagState* flagState = out;
+    tMakeFlagData* makeData = (tMakeFlagData*)src;
+    flagState->mBaseSideHeld = makeData->BaseSideHeld != 0;
+    flagState->mOppositeSideHeld = makeData->OppositeSideHeld != 0;
+    flagState->mPerpSideHeld = makeData->PerpSideHeld != 0;
+    flagState->mOverSaturate = makeData->OverSaturate != 0;
     {
-        float x = makeData->p[0];
-        float y = makeData->p[1];
-        float z = makeData->p[2];
-        flagState->p[0] = x;
-        flagState->p[1] = y;
-        flagState->p[2] = z;
+        float x = makeData->LowWindX;
+        float y = makeData->LowWindY;
+        float z = makeData->LowWindZ;
+        flagState->mLowWindMovement[0] = x;
+        flagState->mLowWindMovement[1] = y;
+        flagState->mLowWindMovement[2] = z;
     }
     {
-        float x = makeData->q[0];
-        float y = makeData->q[1];
-        float z = makeData->q[2];
-        flagState->q[0] = x;
-        flagState->q[1] = y;
-        flagState->q[2] = z;
+        float x = makeData->HighWindX;
+        float y = makeData->HighWindY;
+        float z = makeData->HighWindZ;
+        flagState->mHighWindMovement[0] = x;
+        flagState->mHighWindMovement[1] = y;
+        flagState->mHighWindMovement[2] = z;
     }
-    flagState->q[3] = makeData->q[3];
-    flagState->r0 = perSec_34AC88(makeData->r0);
-    flagState->r1 = perSec_34AC88(makeData->r1);
-    flagState->a[0] = perSec_34AC88(makeData->t[0].a);
-    flagState->b[0] = makeData->t[0].b;
-    flagState->c[0] = makeData->t[0].c;
-    flagState->a[1] = perSec_34AC88(makeData->t[1].a);
-    flagState->b[1] = makeData->t[1].b;
-    flagState->c[1] = makeData->t[1].c;
-    flagState->a[2] = perSec_34AC88(makeData->t[2].a);
-    flagState->b[2] = makeData->t[2].b;
-    flagState->c[2] = makeData->t[2].c;
-    flagState->a[3] = perSec_34AC88(makeData->t[3].a);
-    flagState->b[3] = makeData->t[3].b;
-    flagState->c[3] = makeData->t[3].c;
+    flagState->mMinWindFactor = makeData->MinWindFactor;
+    flagState->mUScrollRate = perSec_34AC88(makeData->UScroll);
+    flagState->mVScrollRate = perSec_34AC88(makeData->VScroll);
+    flagState->mSpeed[0] = perSec_34AC88(makeData->Speed1);
+    flagState->mMagnitude[0] = makeData->Magnitude1;
+    flagState->mFrequency[0] = makeData->Frequency1;
+    flagState->mSpeed[1] = perSec_34AC88(makeData->Speed2);
+    flagState->mMagnitude[1] = makeData->Magnitude2;
+    flagState->mFrequency[1] = makeData->Frequency2;
+    flagState->mSpeed[2] = perSec_34AC88(makeData->Speed3);
+    flagState->mMagnitude[2] = makeData->Magnitude3;
+    flagState->mFrequency[2] = makeData->Frequency3;
+    flagState->mSpeed[3] = perSec_34AC88(makeData->Speed4);
+    flagState->mMagnitude[3] = makeData->Magnitude4;
+    flagState->mFrequency[3] = makeData->Frequency4;
     return out;
 }
 #endif

@@ -57,43 +57,6 @@ struct sBsElem {
     void* operator new[](unsigned int, void* p) { return p; }
 };
 
-struct sBsParams {
-    int mode;           // 0x00
-    int f04;            // 0x04
-    float f08;          // 0x08
-    float f0C;          // 0x0C
-    float f10;          // 0x10
-    float f14;          // 0x14
-    float f18;          // 0x18
-    float f1C[13];      // 0x1C
-    float f50;          // 0x50
-    float f54;          // 0x54
-    float f58;          // 0x58
-    float f5C;          // 0x5C
-    float f60;          // 0x60
-    float f64;          // 0x64
-    float f68;          // 0x68
-    float f6C;          // 0x6C
-    float f70;          // 0x70
-    float f74;          // 0x74
-    float f78;          // 0x78
-    float f7C;          // 0x7C
-    float f80;          // 0x80
-    float f84;          // 0x84
-    float f88;          // 0x88
-    float f8C;          // 0x8C
-    float f90;          // 0x90
-    float f94;          // 0x94
-    float f98;          // 0x98
-    float f9C;          // 0x9C
-    float fA0;          // 0xA0
-    float fA4[8];       // 0xA4
-    int count;          // 0xC4
-    int fC8;            // 0xC8
-    float fCC;          // 0xCC
-    int fD0;            // 0xD0
-    float fD4;          // 0xD4
-};
 
 
 
@@ -114,7 +77,7 @@ cBoardSparkFX::cBoardSparkFX()
     new (&(*(sBsSlot*)&mSparkFlashDrawState)) sBsSlot;
     float zeroF = 0.0f;
     mEmitter = new (str_mEmitter, 0, 0) cDynamicColourEmitter;
-    (*(sBsParams**)&mEmitterData) = (sBsParams*)cMemMan_alloc(216, str_mEmitterData, 0, 0);
+    mEmitterData = (tParticleData*)cMemMan_alloc(216, str_mEmitterData, 0, 0);
     mSparkEmitter = new (str_Board_Spark_Emitter, 0, 0) tParticleEmitter;
     tParticleEmitter_randomize(((void*)mSparkEmitter));
     sBsVec4 force;
@@ -127,61 +90,61 @@ cBoardSparkFX::cBoardSparkFX()
     tParticleEmitter_setLife(((void*)mSparkEmitter), 0.10000000149011612f, 0.1940000057220459f);
     tParticleEmitter_stopMotion(((void*)mSparkEmitter));
     tParticleEmitter_setTime(((void*)mSparkEmitter), zeroF);
-    ((sBsParams*)mEmitterData)->mode = 1;
-    ((sBsParams*)mEmitterData)->f04 = 0;
-    ((sBsParams*)mEmitterData)->f08 = -1.0f;
-    ((sBsParams*)mEmitterData)->f0C = 1.0f;
-    ((sBsParams*)mEmitterData)->f10 = 6.0f;
-    ((sBsParams*)mEmitterData)->f14 = 4.0f;
-    ((sBsParams*)mEmitterData)->f18 = 6.0f;
-    ((sBsParams*)mEmitterData)->f1C[0] = zeroF;
-    ((sBsParams*)mEmitterData)->f1C[1] = zeroF;
-    ((sBsParams*)mEmitterData)->f1C[2] = zeroF;
-    ((sBsParams*)mEmitterData)->f1C[3] = zeroF;
-    ((sBsParams*)mEmitterData)->f1C[4] = zeroF;
-    ((sBsParams*)mEmitterData)->f1C[5] = zeroF;
-    ((sBsParams*)mEmitterData)->f1C[6] = zeroF;
-    ((sBsParams*)mEmitterData)->f1C[7] = zeroF;
-    ((sBsParams*)mEmitterData)->f1C[8] = zeroF;
-    ((sBsParams*)mEmitterData)->f1C[9] = zeroF;
-    ((sBsParams*)mEmitterData)->f1C[10] = zeroF;
-    ((sBsParams*)mEmitterData)->f1C[11] = zeroF;
-    ((sBsParams*)mEmitterData)->f1C[12] = zeroF;
-    ((sBsParams*)mEmitterData)->f50 = 600.0f;
-    ((sBsParams*)mEmitterData)->f54 = 200.0f;
-    ((sBsParams*)mEmitterData)->f58 = zeroF;
-    ((sBsParams*)mEmitterData)->f5C = zeroF;
-    ((sBsParams*)mEmitterData)->f60 = zeroF;
-    ((sBsParams*)mEmitterData)->f64 = 200.0f;
-    ((sBsParams*)mEmitterData)->f68 = zeroF;
-    ((sBsParams*)mEmitterData)->f6C = zeroF;
-    ((sBsParams*)mEmitterData)->f70 = zeroF;
-    ((sBsParams*)mEmitterData)->f74 = 100.0f;
-    ((sBsParams*)mEmitterData)->f78 = zeroF;
-    ((sBsParams*)mEmitterData)->f7C = zeroF;
-    ((sBsParams*)mEmitterData)->f80 = -800.0f;
-    ((sBsParams*)mEmitterData)->f84 = 1.0f;
-    ((sBsParams*)mEmitterData)->f88 = 1.0f;
-    ((sBsParams*)mEmitterData)->f8C = 1.0f;
-    ((sBsParams*)mEmitterData)->f90 = 1.0f;
-    ((sBsParams*)mEmitterData)->f94 = zeroF;
-    ((sBsParams*)mEmitterData)->f98 = 0.21559999883174896f;
-    ((sBsParams*)mEmitterData)->f9C = 0.18000000715255737f;
-    ((sBsParams*)mEmitterData)->fA0 = 0.13699999451637268f;
-    ((sBsParams*)mEmitterData)->fA4[0] = zeroF;
-    ((sBsParams*)mEmitterData)->fA4[1] = zeroF;
-    ((sBsParams*)mEmitterData)->fA4[2] = zeroF;
-    ((sBsParams*)mEmitterData)->fA4[3] = zeroF;
-    ((sBsParams*)mEmitterData)->fA4[4] = zeroF;
-    ((sBsParams*)mEmitterData)->fA4[5] = zeroF;
-    ((sBsParams*)mEmitterData)->fA4[6] = zeroF;
-    ((sBsParams*)mEmitterData)->fA4[7] = zeroF;
-    ((sBsParams*)mEmitterData)->fC8 = 1;
-    ((sBsParams*)mEmitterData)->fCC = 6.0f;
-    ((sBsParams*)mEmitterData)->count = 5;
-    ((sBsParams*)mEmitterData)->fD0 = 8;
-    ((sBsParams*)mEmitterData)->fD4 = 27.0f;
-    ((sBsParams*)mEmitterData)->count = 14;
+    mEmitterData->NumParticles = 1;
+    mEmitterData->NumBlur = 0;
+    mEmitterData->Duration = -1.0f;
+    mEmitterData->Damp = 1.0f;
+    mEmitterData->Size = 6.0f;
+    mEmitterData->Life = 4.0f;
+    mEmitterData->SizeR = 6.0f;
+    mEmitterData->LifeR = zeroF;
+    mEmitterData->BlurStep = zeroF;
+    mEmitterData->OffX = zeroF;
+    mEmitterData->OffY = zeroF;
+    mEmitterData->OffZ = zeroF;
+    mEmitterData->R0X = zeroF;
+    mEmitterData->R0Y = zeroF;
+    mEmitterData->R0Z = zeroF;
+    mEmitterData->R1X = zeroF;
+    mEmitterData->R1Y = zeroF;
+    mEmitterData->R1Z = zeroF;
+    mEmitterData->VelX = zeroF;
+    mEmitterData->VelY = zeroF;
+    mEmitterData->VelZ = 600.0f;
+    mEmitterData->R0VX = 200.0f;
+    mEmitterData->R0VY = zeroF;
+    mEmitterData->R0VZ = zeroF;
+    mEmitterData->R1VX = zeroF;
+    mEmitterData->R1VY = 200.0f;
+    mEmitterData->R1VZ = zeroF;
+    mEmitterData->R2VX = zeroF;
+    mEmitterData->R2VY = zeroF;
+    mEmitterData->R2VZ = 100.0f;
+    mEmitterData->ForceX = zeroF;
+    mEmitterData->ForceY = zeroF;
+    mEmitterData->ForceZ = -800.0f;
+    mEmitterData->StartColA = 1.0f;
+    mEmitterData->StartColR = 1.0f;
+    mEmitterData->StartColG = 1.0f;
+    mEmitterData->StartColB = 1.0f;
+    mEmitterData->EndColA = zeroF;
+    mEmitterData->EndColR = 0.21559999883174896f;
+    mEmitterData->EndColG = 0.18000000715255737f;
+    mEmitterData->EndColB = 0.13699999451637268f;
+    mEmitterData->R0A = zeroF;
+    mEmitterData->R0R = zeroF;
+    mEmitterData->R0G = zeroF;
+    mEmitterData->R0B = zeroF;
+    mEmitterData->R1A = zeroF;
+    mEmitterData->R1R = zeroF;
+    mEmitterData->R1G = zeroF;
+    mEmitterData->R1B = zeroF;
+    mEmitterData->BlendMode = 1;
+    mEmitterData->SizeFinal = 6.0f;
+    mEmitterData->TextureId = 5;
+    mEmitterData->NumFlipTextures = 8;
+    mEmitterData->FlipTextureRate = 27.0f;
+    mEmitterData->TextureId = 14;
     cDynamicColourEmitter* em = mEmitter;
     em->setupEmitter(mEmitterData, em->m_emitter.SeedX0);
     mSetupEmitters = 0;

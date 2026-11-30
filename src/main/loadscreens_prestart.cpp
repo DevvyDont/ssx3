@@ -705,24 +705,16 @@ extern char cGameLoadStateConquer_vtbl[];
 extern char cGameLoadState_vtbl[];
 
 
+// The UI engine's input, a cFEInput built inline (member names cFEInput's, fe/feinput.h; its constructor is not
+// called: retail stores the vptr and clears the members itself).
 struct sNode_2E20 {
-    int f0;
-    char f4;
-    void* f8;
-    int fC;
-    int f10;
-    int f14;
-    int f18;
-};
-
-struct sUI_2E20 {
-    int f0;
-    int f4;
-    int f8;
-    sNode_2E20* fC;
-    int f10;
-    int f14;
-    char list[4];
+    int mKey;                       // 0x00
+    char mPadNum;                   // 0x04
+    void* vtbl;                     // 0x08
+    int mbKeyReady;                 // 0x0C
+    int miVKey;                     // 0x10
+    int miAsciiKey;                 // 0x14
+    int mpInput;                    // 0x18
 };
 
 struct cLoadItemA_2E20 {
@@ -778,16 +770,16 @@ void cGameLoadScreen::load()
     cUIEngine* ui = new (str_UIEngine_b, 0x100, 0) cUIEngine;
     mpUI = ui;
     cUIEngine_loadFile(ui, str_data_ui_gl);
-    ((sUI_2E20*)mpUI)->f8 = (int)SSXApp->Fonts;
-    ((sUI_2E20*)mpUI)->f10 = (int)SSXApp->FELocale;
+    mpUI->mpFontInterface = SSXApp->Fonts;
+    mpUI->mpLocaleInterface = (cUILocaleInterface*)SSXApp->FELocale;
     sNode_2E20* n = (sNode_2E20*)operator new(0x1C, str_GLUIInput, 0x100, 0);
-    n->f4 = 0;
-    n->f8 = cFEInput_vtbl;
-    n->f18 = 0;
-    n->fC = 0;
-    n->f10 = 0;
-    n->f14 = 0;
-    ((sUI_2E20*)mpUI)->fC = n;
+    n->mPadNum = 0;
+    n->vtbl = cFEInput_vtbl;
+    n->mpInput = 0;
+    n->mbKeyReady = 0;
+    n->miVKey = 0;
+    n->miAsciiKey = 0;
+    mpUI->mpInput = (cUIInput*)n;
     void* item;
     if (gInLodge == 0) {
         cBERaceDB* newRace = &cBENewRaceInterface_newRace;

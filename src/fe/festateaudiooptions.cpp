@@ -337,55 +337,22 @@ extern char str_checkbox[];
 extern char str_empty_box[];
 extern char str_yell_dollar_sign[];
 
-struct sAudioState_196B90
+static inline cTextureElement* Find_196B90(cUIEngine* mgr, int hash)
 {
-    char pad0[0x4C];
-    char buf[0x100];        // 0x4C
-    int f14C;               // 0x14C
-    int f150;               // 0x150
-    char pad154[4];
-    long f158;              // 0x158
-    long f160;              // 0x160
-    int f168;               // 0x168
-    int f16C;               // 0x16C
-    int f170;               // 0x170
-    int a174[8];            // 0x174
-    int a194[8];            // 0x194
-    int f1B4;               // 0x1B4
-    int f1B8;               // 0x1B8
-    int a1BC[6];            // 0x1BC
-    int f1D4;               // 0x1D4
-    int f1D8;               // 0x1D8
-    int f1DC;               // 0x1DC
-    int f1E0;               // 0x1E0
-    int f1E4;
-    int f1E8;
-    int f1EC;
-    int f1F0;
-    int f1F4;
-    int f1F8;
-    int f1FC;
-    int f200;
-    int f204;               // 0x204
-    int f208;               // 0x208
-    int f20C;               // 0x20C
-};
-
-static inline int Find_196B90(char* mgr, int hash)
-{
-    return cUITextureBank_getElementByHashname(mgr + 0x58, hash);
+    return (cTextureElement*)cUITextureBank_getElementByHashname(&mgr->mTextureBank, hash);
 }
 
 /**
  * Constructs a request-line (playlist) state for a user.
  *
  * Runs the cUIState constructor cUIState_cUIState (the engine reaches it in the second argument register), sets the state
- * id (+0xC) to 17, stores cFEStateRequestLine_vtbl and the user (+0x44), and copies the user's control mask from the
- * custom interface (cFECustom_getPlayerCtrlMask) into +0x15 when there is one. Zeroes the 0x100-byte buffer at +0x4C and the fields
- * up to +0x200, keeps @p inStore at +0x16C, finds the "checkbox", "empty_box" and "yell_dollar_sign" texture elements
- * (+0x204, +0x208, +0x20C), reads the user's character (+0x48, cBENewPlayerInterface_getPlayerCharID), money (+0x168,
- * cBEEconInterface_getMoney) and two 64-bit values of BE interface 13 (cBERewardInterface_getOwnedSongList into +0x160, cBERewardInterface_getPlayList into
- * +0x158), copies the audio object's word +0x504 into +0x14C and runs cFEStateRequestLine_generatePlayList.
+ * id (mHashName) to 17, stores cFEStateRequestLine_vtbl and the user (mUserNum), and copies the user's control mask
+ * from the custom interface (cFECustom_getPlayerCtrlMask) into mCtrlBits when there is one. Zeroes mSongOrder and the
+ * widget pointers, keeps @p inStore in mInStore, finds the "checkbox", "empty_box" and "yell_dollar_sign" texture
+ * elements (mpCheckBox, mpEmptyBox, mpDollarSign), reads the user's character (mCharID,
+ * cBENewPlayerInterface_getPlayerCharID), money (mMoney, cBEEconInterface_getMoney) and the two 64-bit song masks of BE
+ * interface 13 (cBERewardInterface_getOwnedSongList into mOwnedSong, cBERewardInterface_getPlayList into mPlaylist),
+ * copies the audio object's mNumFESongs into mNumSongs and runs cFEStateRequestLine_generatePlayList.
  *
  * @param requestLine    the state's memory (528 bytes)
  * @param uiEngine   the UI engine (not read here; see above)
@@ -396,58 +363,58 @@ static inline int Find_196B90(char* mgr, int hash)
 extern "C" void* cFEStateRequestLine_cFEStateRequestLine(cFEStateRequestLine* requestLine, char* uiEngine,
         signed char idx, int inStore)
 {
-    sAudioState_196B90* self = (sAudioState_196B90*)requestLine;
+    cFEStateRequestLine* self = requestLine;
     cUIState_cUIState(self);
-    *(int*)((char*)self + 0xC) = 17;
-    *(void***)((char*)self + 0x8) = cFEStateRequestLine_vtbl;
-    *(signed char*)((char*)self + 0x44) = idx;
-    if (**(void***)((char*)self + 0x10) != 0)
-        *(char*)((char*)self + 0x15) = cFECustom_getPlayerCtrlMask(**(void***)((char*)self + 0x10), idx);
-    MEM_fill(self->buf, 0, 0x100);
-    self->f14C = 0;
-    self->f150 = 0;
-    self->f170 = 0;
+    self->mHashName = 17;
+    VPTR_OF(cListNode, self) = cFEStateRequestLine_vtbl;
+    self->mUserNum = idx;
+    if (self->mpEngine->mpCustom != 0)
+        self->mCtrlBits = cFECustom_getPlayerCtrlMask(self->mpEngine->mpCustom, idx);
+    MEM_fill(self->mSongOrder, 0, 0x100);
+    self->mNumSongs = 0;
+    self->mFirstVisibleSong = 0;
+    self->mpRadioMenu = 0;
     for (int i = 0; i < 8; i++)
     {
-        self->a174[i] = 0;
-        self->a194[i] = 0;
+        self->mpSongTitles[i] = 0;
+        self->mpCheckMarks[i] = 0;
     }
-    self->f1B4 = 0;
-    self->f1B8 = 0;
+    self->mpCurSongTitle = 0;
+    self->mpCurSongArtist = 0;
     for (int i = 5; i >= 0; i--)
-        self->a1BC[i] = 0;
-    self->f16C = inStore;
-    self->f1D4 = 0;
-    self->f1DC = 0;
-    self->f1D8 = 0;
-    self->f1E0 = 0;
-    self->f1E4 = 0;
-    self->f1E8 = 0;
-    self->f1EC = 0;
-    self->f1F0 = 0;
-    self->f1F4 = 0;
-    self->f1F8 = 0;
-    self->f1FC = 0;
-    self->f200 = 0;
-    self->f158 = 0;
+        self->mpFreeSongMarker[i] = 0;
+    self->mInStore = inStore;
+    self->mpArtist = 0;
+    self->mpCostText = 0;
+    self->mpCost = 0;
+    self->mpCash = 0;
+    self->mpNumSongs = 0;
+    self->mpHelpText = 0;
+    self->mpArrowUp = 0;
+    self->mpArrowDown = 0;
+    self->mpSelectButtonText = 0;
+    self->mpSelectButtonIcon = 0;
+    self->mpPreviewButtonText = 0;
+    self->mpPreviewButtonIcon = 0;
+    self->mPlaylist = 0;
     {
-        char* mgr = *(char**)((char*)self + 0x10);
-        self->f204 = Find_196B90(mgr, GetHashValue32(str_checkbox));
+        cUIEngine* mgr = self->mpEngine;
+        self->mpCheckBox = Find_196B90(mgr, GetHashValue32(str_checkbox));
     }
     {
-        char* mgr = *(char**)((char*)self + 0x10);
-        self->f208 = Find_196B90(mgr, GetHashValue32(str_empty_box));
+        cUIEngine* mgr = self->mpEngine;
+        self->mpEmptyBox = Find_196B90(mgr, GetHashValue32(str_empty_box));
     }
     {
-        char* mgr = *(char**)((char*)self + 0x10);
-        self->f20C = Find_196B90(mgr, GetHashValue32(str_yell_dollar_sign));
+        cUIEngine* mgr = self->mpEngine;
+        self->mpDollarSign = Find_196B90(mgr, GetHashValue32(str_yell_dollar_sign));
     }
-    *(int*)((char*)self + 0x48) = cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(cBE_getBE(), 1), *(signed char*)((char*)self + 0x44));
-    self->f168 = cBEEconInterface_getMoney(cBE_getInterface_Fv(cBE_getBE(), 11), *(signed char*)((char*)self + 0x44), *(int*)((char*)self + 0x48));
+    self->mCharID = cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(cBE_getBE(), 1), self->mUserNum);
+    self->mMoney = cBEEconInterface_getMoney(cBE_getInterface_Fv(cBE_getBE(), 11), self->mUserNum, self->mCharID);
     void* ifc = cBE_getInterface_Fv(cBE_getBE(), 13);
-    self->f160 = cBERewardInterface_getOwnedSongList(ifc, *(signed char*)((char*)self + 0x44), *(int*)((char*)self + 0x48));
-    self->f158 = cBERewardInterface_getPlayList(ifc, *(signed char*)((char*)self + 0x44), *(int*)((char*)self + 0x48));
-    self->f14C = cAudioInterface_bxAudio()->mNumFESongs;
+    self->mOwnedSong = cBERewardInterface_getOwnedSongList(ifc, self->mUserNum, self->mCharID);
+    self->mPlaylist = cBERewardInterface_getPlayList(ifc, self->mUserNum, self->mCharID);
+    self->mNumSongs = cAudioInterface_bxAudio()->mNumFESongs;
     cFEStateRequestLine_generatePlayList(self);
     return self;
 }

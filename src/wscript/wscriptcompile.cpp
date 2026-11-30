@@ -8,16 +8,6 @@ INCLUDE_ASM("wscript/wscriptcompile", __12cInstanceManii);
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern char str_Instance[];
 
-struct cWScriptKeyword {
-    cWScriptKeyword* next;
-    char pad04[0x74];
-    unsigned int f78;
-    unsigned char f7C;
-    unsigned char f7D;
-    short f7E;
-    char pad80[0x30];
-};
-
 
 /**
  * Despite the name, constructs the instance manager: a pool of instance records on a free list.
@@ -36,21 +26,21 @@ cInstanceMan::cInstanceMan(int instanceSectionId, int n)
     int i;
     InstanceSectionId = instanceSectionId;
     NumInstances = n;
-    cWScriptKeyword** slot = &(*(cWScriptKeyword**)&Instances);
-    cWScriptKeyword* mem = (cWScriptKeyword*)operator_new_tag(n * 176, str_Instance, 0x20000000, 0);
-    cWScriptKeyword* keyword = mem;
+    tInstanceManRecord** slot = &Instances;
+    tInstanceManRecord* mem = (tInstanceManRecord*)operator_new_tag(n * 176, str_Instance, 0x20000000, 0);
+    tInstanceManRecord* record = mem;
     int j;
-    for (j = n - 1; j != -1; j--, keyword++) {
-        keyword->f78 = 0xFFFFFFFF;
-        keyword->f7C = 0;
-        keyword->f7D = 0xFF;
-        keyword->f7E = -1;
+    for (j = n - 1; j != -1; j--, record++) {
+        record->m_RID = 0xFFFFFFFF;
+        record->m_SMap.m_uiLocked = 0;
+        record->m_SMap.m_uiSectionID = 0xFF;
+        record->m_SMap.m_iHullID = -1;
     }
     *slot = mem;
-    (*(cWScriptKeyword**)&FreeInstances) = 0;
+    FreeInstances = 0;
     for (i = 0; i < NumInstances; i++) {
-        ((cWScriptKeyword*)Instances)[i].next = ((cWScriptKeyword*)FreeInstances);
-        (*(cWScriptKeyword**)&FreeInstances) = &((cWScriptKeyword*)Instances)[i];
+        ((tInstanceList*)&Instances[i])->Next = FreeInstances;
+        FreeInstances = (tInstanceList*)&Instances[i];
     }
 }
 #endif

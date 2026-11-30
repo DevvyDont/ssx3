@@ -83,29 +83,30 @@ extern char str_7lb_b[];
 extern char str_8lb[];
 extern char str_EATalk[];
 
-// The pause-options settings word (same layout as cOVState_PAUSE_OPTIONS_onWidgetEvent's view).
+// The pause-options settings word (same layout as cOVState_PAUSE_OPTIONS_onWidgetEvent's view). Member names are
+// tBEOptionDB's (be/beintoption.h, [O]); a view because the two flag bits are read signed here.
 struct sOptions_PO {
-    unsigned int f0 : 4;
-    unsigned int f4 : 4;
-    unsigned int f8 : 4;
+    unsigned int iRadioBigVolume : 4;
+    unsigned int iCharVolume : 4;
+    unsigned int iSFXVolume : 4;
     unsigned int pad12 : 4;
     int iUseArcadeSFX : 1;
     int iUseDJSpeech : 1;
     unsigned int pad18 : 12;
-    unsigned int f30 : 2;
+    unsigned int iHUDDetail : 2;
     int data[0x288 / 4 - 1];
 };
 
 // The options interface's view of the same word (unsigned flag bits).
 struct sOptionsU_PO {
-    unsigned int f0 : 4;
-    unsigned int f4 : 4;
-    unsigned int f8 : 4;
+    unsigned int iRadioBigVolume : 4;
+    unsigned int iCharVolume : 4;
+    unsigned int iSFXVolume : 4;
     unsigned int pad12 : 4;
     unsigned int iUseArcadeSFX : 1;
     unsigned int iUseDJSpeech : 1;
     unsigned int pad18 : 12;
-    unsigned int f30 : 2;
+    unsigned int iHUDDetail : 2;
     int data[0x288 / 4 - 1];
 };
 // PORT: cBEOptionInterface_mOption is viewed with different types across the program; view bound by asm label
@@ -223,7 +224,7 @@ void cOVState_PAUSE_OPTIONS::onCreateScreen()
             cUIListBox_addEntryByStringID(w, GetHashValue32(str_kT_CMNHUDFull), 0);
             cUIListBox_addEntryByStringID(w, GetHashValue32(str_kT_CMNHUDMinimal), 1);
             cUIListBox_addEntryByStringID(w, GetHashValue32(str_kT_CMNHUDNone_b), 2);
-            if (cUIListBox_getEntryByData(w, iface->getOptions().f30, &sel))
+            if (cUIListBox_getEntryByData(w, iface->getOptions().iHUDDetail, &sel))
                 cUIListBox_setCurrentEntryByIndex(w, sel);
         }
     }
@@ -264,24 +265,24 @@ void cOVState_PAUSE_OPTIONS::onCreateScreen()
         cUISlider* w = (cUISlider*)find_PO(this, str_4sl_b);
         if (w != 0) {
             w->mNumValues = 12;
-            w->mValue = iface->getOptions().f0;
-            cSSXAudio_ApplyMusicVolume(cAudioInterface_bxAudio(), Cfg_PO().f0);
+            w->mValue = iface->getOptions().iRadioBigVolume;
+            cSSXAudio_ApplyMusicVolume(cAudioInterface_bxAudio(), Cfg_PO().iRadioBigVolume);
         }
     }
     {
         cUISlider* w = (cUISlider*)find_PO(this, str_5sl);
         if (w != 0) {
             w->mNumValues = 12;
-            w->mValue = iface->getOptions().f8;
-            cSSXAudio_SetSFXVolume(cAudioInterface_bxAudio(), Cfg_PO().f8);
+            w->mValue = iface->getOptions().iSFXVolume;
+            cSSXAudio_SetSFXVolume(cAudioInterface_bxAudio(), Cfg_PO().iSFXVolume);
         }
     }
     {
         cUISlider* w = (cUISlider*)find_PO(this, str_6sl);
         if (w != 0) {
             w->mNumValues = 12;
-            w->mValue = iface->getOptions().f4;
-            cSSXAudio_ApplySpeechVolume(cAudioInterface_bxAudio(), Cfg_PO().f4);
+            w->mValue = iface->getOptions().iCharVolume;
+            cSSXAudio_ApplySpeechVolume(cAudioInterface_bxAudio(), Cfg_PO().iCharVolume);
         }
     }
     {
@@ -435,14 +436,14 @@ extern char str_8lb[];
 extern char str_save[];
 
 struct sOptions_A238 {
-    unsigned int f0 : 4;
-    unsigned int f4 : 4;
-    unsigned int f8 : 4;
+    unsigned int iRadioBigVolume : 4;
+    unsigned int iCharVolume : 4;
+    unsigned int iSFXVolume : 4;
     unsigned int pad12 : 4;
     int iUseArcadeSFX : 1;
     int iUseDJSpeech : 1;
     unsigned int pad18 : 12;
-    unsigned int f30 : 2;
+    unsigned int iHUDDetail : 2;
     int data[0x288 / 4 - 1];
 };
 // PORT: cBEOptionInterface_mOption is viewed with different types across the program; view bound by asm label
@@ -461,9 +462,9 @@ struct cBEOptionInterface_A238 {
     sOptions_A238 getOptions() { return cBEOptionInterface_mOption_A238; }
 };
 
-static inline void SetF0_A238(unsigned char v) { cBEOptionInterface_mOption_A238.f0 = v; }
-static inline void SetF4_A238(unsigned char v) { cBEOptionInterface_mOption_A238.f4 = v; }
-static inline void SetF8_A238(unsigned char v) { cBEOptionInterface_mOption_A238.f8 = v; }
+static inline void SetRadioBigVolume_A238(unsigned char v) { cBEOptionInterface_mOption_A238.iRadioBigVolume = v; }
+static inline void SetCharVolume_A238(unsigned char v) { cBEOptionInterface_mOption_A238.iCharVolume = v; }
+static inline void SetSFXVolume_A238(unsigned char v) { cBEOptionInterface_mOption_A238.iSFXVolume = v; }
 
 static inline bool IsId_A238(cUIThing* obj, char* key)
 {
@@ -513,7 +514,7 @@ void cOVState_PAUSE_OPTIONS::onWidgetEvent(cUIThing* obj, unsigned int msg)
         break;
     case cUIState::kONCHANGE:
         if (IsId_A238(obj, str_0lb)) {
-            cBEOptionInterface_mOption_A238.f30 = ((cUIListBox*)obj)->mCurrentEntry;
+            cBEOptionInterface_mOption_A238.iHUDDetail = ((cUIListBox*)obj)->mCurrentEntry;
         } else if (IsId_A238(obj, str_1lb_b)) {
             int on = cUIListBox_getCurrentEntryData(obj);
             cCamera* camera = Camera_A238(0);
@@ -523,14 +524,14 @@ void cOVState_PAUSE_OPTIONS::onWidgetEvent(cUIThing* obj, unsigned int msg)
             cCamera* camera = Camera_A238(1);
             cChaseCameraController_switchCamera_UserChange(camera->ChaseController, on, camera);
         } else if (IsId_A238(obj, str_4sl_b)) {
-            SetF0_A238(((cUISlider*)obj)->mValue);
-            cSSXAudio_ApplyMusicVolume(cAudioInterface_bxAudio(), iface->getOptions().f0);
+            SetRadioBigVolume_A238(((cUISlider*)obj)->mValue);
+            cSSXAudio_ApplyMusicVolume(cAudioInterface_bxAudio(), iface->getOptions().iRadioBigVolume);
         } else if (IsId_A238(obj, str_5sl)) {
-            SetF8_A238(((cUISlider*)obj)->mValue);
-            cSSXAudio_SetSFXVolume(cAudioInterface_bxAudio(), iface->getOptions().f8);
+            SetSFXVolume_A238(((cUISlider*)obj)->mValue);
+            cSSXAudio_SetSFXVolume(cAudioInterface_bxAudio(), iface->getOptions().iSFXVolume);
         } else if (IsId_A238(obj, str_6sl)) {
-            SetF4_A238(((cUISlider*)obj)->mValue);
-            cSSXAudio_ApplySpeechVolume(cAudioInterface_bxAudio(), iface->getOptions().f4);
+            SetCharVolume_A238(((cUISlider*)obj)->mValue);
+            cSSXAudio_ApplySpeechVolume(cAudioInterface_bxAudio(), iface->getOptions().iCharVolume);
         } else if (IsId_A238(obj, str_7lb_b)) {
             cBEOptionInterface_mOption_A238.iUseDJSpeech = cUIListBox_getCurrentEntryData(obj) != 0;
             cSSXAudio_SetDJSpeech(cAudioInterface_bxAudio(), iface->getOptions().iUseDJSpeech != 0);
