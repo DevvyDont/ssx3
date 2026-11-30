@@ -834,20 +834,22 @@ extern char gBigSize[];
 extern "C" void cUIMenu_setScrollableMenu(void* w, unsigned char n);
 
 struct sCWVt_2460 { short delta; short index; void (*fn)(void*, int); };
+// A widget as this function reads it: member names cUIThing's (ui/uithing.h) and, for the picture slots, cUIIcon's
+// (ui/uiicon.h); a view because the calls go through the widget's vtable by slot.
 struct sCW_2460 {
     int f0;
     int f4;
     sCWVt_2460* vt;             // 0x8
     int fC;
     int f10;
-    unsigned b0 : 1;            // 0x14
+    unsigned mOrientation : 1;  // 0x14 tAttrThing::mOrientation
     unsigned b1 : 31;
-    int id18;                   // 0x18
+    int mMiscData;              // 0x18
     char pad1C[0x38 - 0x1C];
-    int hash;                   // 0x38
+    int mHashName;              // 0x38
     char pad3C[0x78 - 0x3C];
-    int f78;                    // 0x78
-    int f7C;                    // 0x7C
+    int mTextureID;             // 0x78
+    int mpTextureElem;          // 0x7C
 };
 
 static inline void vcall_2460(sCW_2460* w, int k, int v)
@@ -867,11 +869,11 @@ static inline void vcall_2460(sCW_2460* w, int k, int v)
 void cFEStateCheatCharSelect::onWidgetCreate(cUIThing* pWidget)
 {
     sCW_2460* w = (sCW_2460*)pWidget;
-    int hashName = w->hash;
+    int hashName = w->mHashName;
     if (hashName == GetHashValue32(str_6pics)) {
         mpMenu = (cUIMenu*)w;
-        w->id18 = 0;
-        ((sCW_2460*)mpMenu)->b0 = 0;
+        w->mMiscData = 0;
+        ((sCW_2460*)mpMenu)->mOrientation = 0;
         if (mNumCharacters >= 6) cUIMenu_setScrollableMenu(((sCW_2460*)mpMenu), mNumCharacters);
         return;
     }
@@ -896,7 +898,7 @@ void cFEStateCheatCharSelect::onWidgetCreate(cUIThing* pWidget)
     for (; i < 6; sp++, tb++, i++) {
         if (hashName == GetHashValue32(*tb)) {
             *sp = w;
-            w->id18 = i;
+            w->mMiscData = i;
             if (i == 0) {
                 sVEntry<void(void*, void*)>* vtEntry = &((sVEntry<void(void*,
                         void*)>*)((sCW_2460*)mpCharWidget[0])->vt)[21];
@@ -907,8 +909,8 @@ void cFEStateCheatCharSelect::onWidgetCreate(cUIThing* pWidget)
                 vcall_2460(*sp, 8, 1);
             } else {
                 sCW_2460* sl = *sp;
-                sl->f7C = (&((int*)&mpCharElem[0])[0])[i];
-                sl->f78 = -1;
+                sl->mpTextureElem = (&((int*)&mpCharElem[0])[0])[i];
+                sl->mTextureID = -1;
             }
         }
     }

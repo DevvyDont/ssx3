@@ -184,17 +184,17 @@ struct sBezMan_B190 {
  * (at most 50, mLod kPatchLod_8x8, m_sCacheRecord[2]); any other uniform value is dropped. Otherwise it goes to
  * mMixedPatches (at most 75) with mLod kPatchLod_8x8 when any edge is kPatchGrid_8x8 (else kPatchLod_4x4),
  * mCacheRecord = m_sCacheRecord[2] and the four edge LODs copied into mEdgeLods. Each entry stores @p patchRec in
- * mpPatch and @p extra in unk_04. A full list drops the patch silently. This is slot 22 of the cPS2BezierMan vtable
+ * mpPatch and @p clip in mClip. A full list drops the patch silently. This is slot 22 of the cPS2BezierMan vtable
  * (cPSPBezierMan_vtbl): the preview's 5-argument AddPatch.
  *
  * @param patchRec  the patch record
  * @param edgeLods  the four edge LODs (ePatchGrid each)
  * @param textureIds  ignored
- * @param extra  the clip flag, stored in the entry's unk_04 (used as the patch's program/table index when the patch
- *               is drawn)
+ * @param clip  the clip flag (On Tour's bool clip), stored in the entry's mClip (used as the patch's program/table
+ *              index when the patch is drawn)
  * @param lightMats  ignored
  */
-void cPS2BezierMan::AddPatch(tPatchRecord* patchRec, const unsigned char* edgeLods, const int* textureIds, int extra,
+void cPS2BezierMan::AddPatch(tPatchRecord* patchRec, const unsigned char* edgeLods, const int* textureIds, int clip,
                              tLightMats* lightMats)
 {
     if (edgeLods[0] == edgeLods[2] && edgeLods[1] == edgeLods[3] && edgeLods[0] == edgeLods[1]) {
@@ -202,7 +202,7 @@ void cPS2BezierMan::AddPatch(tPatchRecord* patchRec, const unsigned char* edgeLo
         case kPatchGrid_4x4:
             if (mNum4x4Patches < 900) {
                 tBezierPatchEntry* patchEntry = &((&m4x4Patches[0]))[mNum4x4Patches++];
-                patchEntry->unk_04 = extra;
+                patchEntry->mClip = clip;
                 patchEntry->mpPatch = patchRec;
                 patchEntry->mLod = kPatchLod_4x4;
                 patchEntry->mCacheRecord = patchRec->m_sCacheRecord[0];
@@ -211,7 +211,7 @@ void cPS2BezierMan::AddPatch(tPatchRecord* patchRec, const unsigned char* edgeLo
         case kPatchGrid_6x6:
             if (mNum6x6Patches < 220) {
                 tBezierPatchEntry* patchEntry = &((&m6x6Patches[0]))[mNum6x6Patches++];
-                patchEntry->unk_04 = extra;
+                patchEntry->mClip = clip;
                 patchEntry->mLod = kPatchLod_6x6;
                 patchEntry->mpPatch = patchRec;
                 patchEntry->mCacheRecord = patchRec->m_sCacheRecord[1];
@@ -220,7 +220,7 @@ void cPS2BezierMan::AddPatch(tPatchRecord* patchRec, const unsigned char* edgeLo
         case kPatchGrid_8x8:
             if (mNum8x8Patches < 50) {
                 tBezierPatchEntry* patchEntry = &((&m8x8Patches[0]))[mNum8x8Patches++];
-                patchEntry->unk_04 = extra;
+                patchEntry->mClip = clip;
                 patchEntry->mLod = kPatchLod_8x8;
                 patchEntry->mpPatch = patchRec;
                 patchEntry->mCacheRecord = patchRec->m_sCacheRecord[2];
@@ -231,7 +231,7 @@ void cPS2BezierMan::AddPatch(tPatchRecord* patchRec, const unsigned char* edgeLo
     }
     if (mNumMixedPatches < 75) {
         tBezierMixedPatchEntry* patchEntry = &((&mMixedPatches[0]))[mNumMixedPatches++];
-        patchEntry->unk_04 = extra;
+        patchEntry->mClip = clip;
         patchEntry->mpPatch = patchRec;
         int* pk = &patchEntry->mLod;
         *pk = (edgeLods[0] == kPatchGrid_8x8 || edgeLods[1] == kPatchGrid_8x8 || edgeLods[2] == kPatchGrid_8x8

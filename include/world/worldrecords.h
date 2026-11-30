@@ -134,7 +134,8 @@ struct tModelRecord {
     float m_fAnimTime;              // 0x14 [O]; [U] cAnimObjectNode_signal / the anim-node ctors (setRateMax) use it as
                                     //      the default end time
     char unk_018[0xC];              // 0x18 [O] m_fvVertexScale (not placed)
-    void* unk_024;                  // 0x24 [U] the model's DMA data base (cPS2ChunkResolve_patchSubMeshChain / cPS2ChunkResolve_patchInstanceChain read ctx +0x24)
+    void* m_pDmaData;               // 0x24 (name ours) [U] the model's DMA data: cPS2ChunkResolve_patchSubMeshChain
+                                    //      / patchInstanceChain add it to the model's REF tag addresses
 };
 
 CHECK_OFFSET(tModelRecord, m_RID, 0x00);
@@ -144,7 +145,7 @@ CHECK_OFFSET(tModelRecord, m_MaterialBlock, 0x0C);
 CHECK_OFFSET(tModelRecord, unk_010, 0x10);
 CHECK_OFFSET(tModelRecord, m_fAnimTime, 0x14);
 CHECK_OFFSET(tModelRecord, unk_018, 0x18);
-CHECK_OFFSET(tModelRecord, unk_024, 0x24);
+CHECK_OFFSET(tModelRecord, m_pDmaData, 0x24);
 CHECK_SIZE(tModelRecord, 0x28);
 
 // One animation segment (On Tour tSegmentRecord, 0x18; same layout).

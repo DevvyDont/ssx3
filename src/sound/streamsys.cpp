@@ -2095,33 +2095,28 @@ struct sSndDesc_C220 {
     char c[0x18];
 };
 
-struct sSndEnv_C220 {
-    int f0;
-    int f4;
-    int f8;
-    int fC;
-};
-
+// The play options as RestartSound reads them: member names cSndPlayOpts' (sound/bankmonitor.h); a view because
+// it stores every array level as an int word.
 struct sSndPlayOpts_C220 {
     char* vbase;                // 0x00
-    sSndDesc_C220 cur;          // 0x04
-    volatile int depth;         // 0x1C
-    sSndDesc_C220* descs;       // 0x20
-    int f24[4];                 // 0x24
-    int* f34;                   // 0x34
-    int* f38;                   // 0x38
-    int* f3C;                   // 0x3C
-    char f40[4][8];             // 0x40
-    int* f60;                   // 0x60
-    int* f64;                   // 0x64
-    int* f68;                   // 0x68
-    int* f6C;                   // 0x6C
-    sSndEnv_C220* env;          // 0x70
-    int* f74;                   // 0x74
-    int* f78;                   // 0x78
-    int* f7C;                   // 0x7C
-    int* f80;                   // 0x80
-    int* f84;                   // 0x84
+    sSndDesc_C220 mDefault;     // 0x04
+    volatile int mInst;         // 0x1C
+    sSndDesc_C220* mCurrent;    // 0x20
+    int mPosition[4];           // 0x24
+    int* mPosStatic;            // 0x34
+    int* mBaseVol;              // 0x38
+    int* mVolControl;           // 0x3C
+    char mCallback[4][8];       // 0x40
+    int* mPtr;                  // 0x60
+    int* mViewport;             // 0x64
+    int* mVanish;               // 0x68
+    int* mRadius;               // 0x6C
+    cDelayOpts* mDelay;         // 0x70
+    int* mExternalVol;          // 0x74
+    int* mMapToMaxVol;          // 0x78
+    int* mCloseOnEnd;           // 0x7C
+    int* mTwoPlayerPan;         // 0x80
+    int* mTwoPlayerSide;        // 0x84
 };
 
 #define C220_MIN(a, b) ((a) < (b) ? (a) : (b))
@@ -2151,62 +2146,64 @@ extern "C" void cBankMonitorInstance_RestartSound_impl(void* vself, sSndPlayOpts
     self->mFading = 0;
     switch (*(int*)self) {
     case MONITOR_BANK:
-        opts->depth++;
-        opts->descs[opts->depth] = opts->cur;
-        opts->f24[opts->depth] = 0;
-        opts->f34[opts->depth] = 0;
-        opts->f38[opts->depth] = opts->descs[opts->depth].c[0];
-        opts->f3C[opts->depth] = 0;
-        memset((char*)opts + opts->depth * 8 + 0x40, 0, 8);
-        opts->f60[opts->depth] = 0;
-        opts->f64[opts->depth] = 0;
-        opts->f68[opts->depth] = 0;
-        opts->f6C[opts->depth] = 0;
-        opts->env[opts->depth].f4 = 0;
-        opts->env[opts->depth].f0 = 100;
-        opts->env[opts->depth].f8 = 90;
-        opts->env[opts->depth].fC = 50;
-        opts->f74[opts->depth] = 0;
-        opts->f80[opts->depth] = 0;
-        opts->f84[opts->depth] = 0;
-        opts->f78[opts->depth] = 127;
-        opts->f7C[opts->depth] = 1;
-        opts->f3C[opts->depth] = (int)self->mVolControl;
-        opts->f38[opts->depth] = 0;
-        opts->descs[opts->depth].c[0] = C220_MAX(C220_MIN(opts->f38[opts->depth], 127), 0);
+        opts->mInst++;
+        opts->mCurrent[opts->mInst] = opts->mDefault;
+        opts->mPosition[opts->mInst] = 0;
+        opts->mPosStatic[opts->mInst] = 0;
+        opts->mBaseVol[opts->mInst] = opts->mCurrent[opts->mInst].c[0];
+        opts->mVolControl[opts->mInst] = 0;
+        memset((char*)opts + opts->mInst * 8 + 0x40, 0, 8);
+        opts->mPtr[opts->mInst] = 0;
+        opts->mViewport[opts->mInst] = 0;
+        opts->mVanish[opts->mInst] = 0;
+        opts->mRadius[opts->mInst] = 0;
+        opts->mDelay[opts->mInst].mCount = 0;
+        opts->mDelay[opts->mInst].mTime = 100;
+        opts->mDelay[opts->mInst].mFeedback = 90;
+        opts->mDelay[opts->mInst].mLevel = 50;
+        opts->mExternalVol[opts->mInst] = 0;
+        opts->mTwoPlayerPan[opts->mInst] = 0;
+        opts->mTwoPlayerSide[opts->mInst] = 0;
+        opts->mMapToMaxVol[opts->mInst] = 127;
+        opts->mCloseOnEnd[opts->mInst] = 1;
+        opts->mVolControl[opts->mInst] = (int)self->mVolControl;
+        opts->mBaseVol[opts->mInst] = 0;
+        opts->mCurrent[opts->mInst].c[0] = C220_MAX(C220_MIN(opts->mBaseVol[opts->mInst], 127), 0);
         SNDSYS_entercritical();
-        self->mHandle = SNDBANK_play(self->mRestartInfo.bank.mBank, self->mRestartInfo.bank.mPatch, &opts->descs[opts->depth]);
+        self->mHandle = SNDBANK_play(self->mRestartInfo.bank.mBank, self->mRestartInfo.bank.mPatch,
+                                     &opts->mCurrent[opts->mInst]);
         SNDSYS_leavecritical();
-        opts->depth--;
+        opts->mInst--;
         break;
     case MONITOR_MIDI:
-        opts->depth++;
-        opts->descs[opts->depth] = opts->cur;
-        opts->f24[opts->depth] = 0;
-        opts->f34[opts->depth] = 0;
-        opts->f38[opts->depth] = opts->descs[opts->depth].c[0];
-        opts->f3C[opts->depth] = 0;
-        memset((char*)opts + opts->depth * 8 + 0x40, 0, 8);
-        opts->f60[opts->depth] = 0;
-        opts->f64[opts->depth] = 0;
-        opts->f68[opts->depth] = 0;
-        opts->f6C[opts->depth] = 0;
-        opts->env[opts->depth].f4 = 0;
-        opts->env[opts->depth].f0 = 100;
-        opts->env[opts->depth].f8 = 90;
-        opts->env[opts->depth].fC = 50;
-        opts->f74[opts->depth] = 0;
-        opts->f80[opts->depth] = 0;
-        opts->f84[opts->depth] = 0;
-        opts->f78[opts->depth] = 127;
-        opts->f7C[opts->depth] = 1;
-        opts->f3C[opts->depth] = (int)self->mVolControl;
-        opts->f38[opts->depth] = 0;
-        opts->descs[opts->depth].c[0] = C220_MAX(C220_MIN(opts->f38[opts->depth], 127), 0);
+        opts->mInst++;
+        opts->mCurrent[opts->mInst] = opts->mDefault;
+        opts->mPosition[opts->mInst] = 0;
+        opts->mPosStatic[opts->mInst] = 0;
+        opts->mBaseVol[opts->mInst] = opts->mCurrent[opts->mInst].c[0];
+        opts->mVolControl[opts->mInst] = 0;
+        memset((char*)opts + opts->mInst * 8 + 0x40, 0, 8);
+        opts->mPtr[opts->mInst] = 0;
+        opts->mViewport[opts->mInst] = 0;
+        opts->mVanish[opts->mInst] = 0;
+        opts->mRadius[opts->mInst] = 0;
+        opts->mDelay[opts->mInst].mCount = 0;
+        opts->mDelay[opts->mInst].mTime = 100;
+        opts->mDelay[opts->mInst].mFeedback = 90;
+        opts->mDelay[opts->mInst].mLevel = 50;
+        opts->mExternalVol[opts->mInst] = 0;
+        opts->mTwoPlayerPan[opts->mInst] = 0;
+        opts->mTwoPlayerSide[opts->mInst] = 0;
+        opts->mMapToMaxVol[opts->mInst] = 127;
+        opts->mCloseOnEnd[opts->mInst] = 1;
+        opts->mVolControl[opts->mInst] = (int)self->mVolControl;
+        opts->mBaseVol[opts->mInst] = 0;
+        opts->mCurrent[opts->mInst].c[0] = C220_MAX(C220_MIN(opts->mBaseVol[opts->mInst], 127), 0);
         SNDSYS_entercritical();
-        self->mHandle = SNDMIDI_play(&opts->descs[opts->depth], self->mRestartInfo.bank.mBank, self->mRestartInfo.bank.mPatch, -1);
+        self->mHandle = SNDMIDI_play(&opts->mCurrent[opts->mInst], self->mRestartInfo.bank.mBank,
+                                     self->mRestartInfo.bank.mPatch, -1);
         SNDSYS_leavecritical();
-        opts->depth--;
+        opts->mInst--;
         break;
     case MONITOR_STREAM:
         break;

@@ -2169,7 +2169,7 @@ extern char cPS2ChunkResolve_mscal2400Packet[];
  * @param cur  the first DMA tag of this chain
  * @return the address after the ret tag (the next chain)
  */
-// Walks one instance DMA chain: relocates the ref tags (+0x98 instance base for geometry, +0x24 for the
+// Walks one instance DMA chain: relocates the ref tags (+0x98 instance base for geometry, m_pDmaData for the
 // rest) and patches each packet's MSCAL (first one D_2270, later ones D_22C8).
 void* cPS2ChunkResolve::patchInstanceChain(tInstanceRecord* instance, tModelRecord* list, void* cur)
 {
@@ -2187,7 +2187,7 @@ void* cPS2ChunkResolve::patchInstanceChain(tInstanceRecord* instance, tModelReco
                 *(int*)(tagPtr + 4) &= 0x7FFFFFFF;
                 flag = 1;
             }
-            *(int*)(tagPtr + 4) = (int)ctx->unk_024 + *(int*)(tagPtr + 4);
+            *(int*)(tagPtr + 4) = (int)ctx->m_pDmaData + *(int*)(tagPtr + 4);
             tagPtr += 0x10;
             tag = *(long*)tagPtr;
             int* ap = (int*)(tagPtr + 4);
@@ -2205,7 +2205,7 @@ void* cPS2ChunkResolve::patchInstanceChain(tInstanceRecord* instance, tModelReco
                 char* next = tagPtr + 0x10;
                 if ((((int)((*(long*)next << 4) >> 32)) & 7) == kDMATag_RET) {
                     tag = *(long*)tagPtr;
-                    int addr = (int)ctx->unk_024 + *(int*)(tagPtr + 4);
+                    int addr = (int)ctx->m_pDmaData + *(int*)(tagPtr + 4);
                     qwc = ((int)tag) & 0xFFFF;
                     lastQword = (char*)addr + (qwc - 1) * 0x10;
                     if (first) {
@@ -2224,7 +2224,7 @@ void* cPS2ChunkResolve::patchInstanceChain(tInstanceRecord* instance, tModelReco
                     if (*(int*)(tagPtr + 4) & 0x80000000) {
                         *(int*)(tagPtr + 4) &= 0x7FFFFFFF;
                     }
-                    *(int*)(tagPtr + 4) = (int)ctx->unk_024 + *(int*)(tagPtr + 4);
+                    *(int*)(tagPtr + 4) = (int)ctx->m_pDmaData + *(int*)(tagPtr + 4);
                     tagPtr = next;
                     tag = *(long*)tagPtr;
                     ap = (int*)(tagPtr + 4);
@@ -2236,7 +2236,7 @@ void* cPS2ChunkResolve::patchInstanceChain(tInstanceRecord* instance, tModelReco
                     *(int*)(lastQword + 8) = ((unsigned int)D_22C8 >> 3) | 0x14000000;
                     tag = *(long*)tagPtr;
                     ap = (int*)(tagPtr + 4);
-                    *ap = (int)ctx->unk_024 + *ap;
+                    *ap = (int)ctx->m_pDmaData + *ap;
                     qwc = ((int)tag) & 0xFFFF;
                     tagPtr += 0x10;
                     lastQword = *(char**)ap;
@@ -2248,7 +2248,7 @@ void* cPS2ChunkResolve::patchInstanceChain(tInstanceRecord* instance, tModelReco
                     }
                     tag = *(long*)tagPtr;
                     ap = (int*)(tagPtr + 4);
-                    *ap = (int)ctx->unk_024 + *ap;
+                    *ap = (int)ctx->m_pDmaData + *ap;
                     qwc = ((int)tag) & 0xFFFF;
                     tagPtr += 0x10;
                     lastQword = *(char**)ap;

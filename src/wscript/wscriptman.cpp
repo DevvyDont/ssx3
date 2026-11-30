@@ -4179,60 +4179,6 @@ INCLUDE_ASM("wscript/wscriptman", cAnimModel__cAnimModel);
 void cMemMan_free(void* p);
 void operator_delete(int* ptr);
 
-struct sWSTex_D540 {
-    void* f0;
-    int f4;
-    int f8;
-    void* fC;
-};
-
-struct sWSSlot2_D540 {
-    sWSTex_D540* arr;
-    int cnt;
-};
-
-struct sWSGrp_D540 {
-    char pad[0x1C];
-    sWSSlot2_D540 s[4];         // 0x1C
-    char pad3C[0x58 - 0x3C];
-};
-
-struct sWSSlot_D540 {
-    void* a;
-    int b;
-};
-
-
-
-struct sWSRec_D540 {
-    int id;
-    int f4;
-    int f8;
-};
-
-struct sWSMan_D540 {
-    int f0;
-    int f4;                     // 0x4
-    int f8;                     // 0x8
-    sWSGrp_D540* grps;          // 0xC
-    char pad10[0xC];
-    void* f1C;                  // 0x1C
-    void* f20;                  // 0x20
-    void* f24;                  // 0x24
-    void* f28;                  // 0x28
-    void* f2C;                  // 0x2C
-    void* f30;                  // 0x30
-    void* f34;                  // 0x34
-    void* f38;                  // 0x38
-    void* f3C;                  // 0x3C
-    int f40;
-    sWSSlot_D540 slots[4];      // 0x44
-    char pad64[0x12C - 0x64];
-    int f12C;                   // 0x12C
-    sWSRec_D540* f130;          // 0x130
-};
-
-
 // render context singleton (cGraphicsMan_TheGraphicsMan) accessor
 static inline cPS2GraphicsMan* GetGfx_D540()
 {
@@ -4242,79 +4188,79 @@ static inline cPS2GraphicsMan* GetGfx_D540()
 /**
  * Destroys an animated model: frees every per-slot and per-group array and releases its graphics resources.
  *
- * Each animation element's model goes to the graphics manager's PurgeCharModel (virtual slot 112) and each valid
- * texture id (+0x130 entries) to its RemoveTexture (slot 50) before the arrays are freed.
+ * Each part's LOD variants hand their model to the graphics manager's PurgeCharModel (virtual slot 112) and each
+ * valid TextureRefs id goes to its RemoveTexture (slot 50) before the arrays are freed.
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
-extern "C" void cAnimModel__cAnimModel(sWSMan_D540* self, int flags)
+extern "C" void cAnimModel__cAnimModel(cAnimModel* self, int flags)
 {
     cPS2GraphicsMan* gfx = GetGfx_D540();
     int i;
     int j;
     int variant;
     int textureId;
-    if (self->f38 != 0) {
-        cMemMan_free(self->f38);
+    if (self->InvDefaultMatrices != 0) {
+        cMemMan_free(self->InvDefaultMatrices);
     }
-    if (self->grps != 0) {
+    if (self->parts != 0) {
         for (int k = 0; k < 4; k++) {
-            if (self->slots[k].a != 0) {
-                cMemMan_free(self->slots[k].a);
+            if (self->lodInfo[k].Table != 0) {
+                cMemMan_free((void*)self->lodInfo[k].Table);
             }
-            for (j = 0; j < self->f8; j++) {
-                for (variant = 0; variant < self->f4; variant++) {
-                    if (self->grps[j].s[k].arr[variant].fC != 0) {
-                        cMemMan_free(self->grps[j].s[k].arr[variant].fC);
+            for (j = 0; j < self->numParts; j++) {
+                for (variant = 0; variant < self->numLodRefs; variant++) {
+                    if (self->parts[j].lods[k].refs[variant].BlendTable.Table != 0) {
+                        cMemMan_free((void*)self->parts[j].lods[k].refs[variant].BlendTable.Table);
                     }
-                    gfx->PurgeCharModel((tMdfModelHeader*)self->grps[j].s[k].arr[variant].f0);
-                    if (self->grps[j].s[k].arr[variant].f0 != 0) {
-                        cMemMan_free(self->grps[j].s[k].arr[variant].f0);
+                    gfx->PurgeCharModel((tMdfModelHeader*)self->parts[j].lods[k].refs[variant].part);
+                    if (self->parts[j].lods[k].refs[variant].part != 0) {
+                        cMemMan_free(self->parts[j].lods[k].refs[variant].part);
                     }
                 }
-                if (self->grps[j].s[k].arr != 0) {
-                    cMemMan_free(self->grps[j].s[k].arr);
+                if (self->parts[j].lods[k].refs != 0) {
+                    cMemMan_free(self->parts[j].lods[k].refs);
                 }
             }
         }
     }
-    if (self->f130 != 0) {
-        for (i = 0; i < self->f12C; i++) {
-            textureId = self->f130[i].id;
+    if (self->TextureRefs != 0) {
+        for (i = 0; i < self->NumTextureRefs; i++) {
+            textureId = self->TextureRefs[i].TextureID;
             if (textureId >= 0) {
                 gfx->RemoveTexture(textureId);
             }
         }
     }
-    if (self->f30 != 0) {
-        cMemMan_free(self->f30);
+    if (self->SkelMatrices != 0) {
+        cMemMan_free(self->SkelMatrices);
     }
-    if (self->f34 != 0) {
-        cMemMan_free(self->f34);
+    if (self->SkelMatricesScaled != 0) {
+        cMemMan_free(self->SkelMatricesScaled);
     }
-    if (self->f2C != 0) {
-        cMemMan_free(self->f2C);
+    if (self->bones != 0) {
+        cMemMan_free(self->bones);
     }
-    if (self->grps != 0) {
-        cMemMan_free(self->grps);
+    if (self->parts != 0) {
+        cMemMan_free(self->parts);
     }
-    if (self->f1C != 0) {
-        cMemMan_free(self->f1C);
+    if (self->partIndex != 0) {
+        cMemMan_free(self->partIndex);
     }
-    if (self->f3C != 0) {
-        cMemMan_free(self->f3C);
+    if (self->MorphChannels != 0) {
+        cMemMan_free(self->MorphChannels);
     }
-    if (self->f130 != 0) {
-        cMemMan_free(self->f130);
+    if (self->TextureRefs != 0) {
+        cMemMan_free(self->TextureRefs);
     }
-    if (self->f24 != 0) {
-        cMemMan_free(self->f24);
+    if (self->localPos != 0) {
+        cMemMan_free(self->localPos);
     }
-    if (self->f28 != 0) {
-        cMemMan_free(self->f28);
+    if (self->localRot != 0) {
+        cMemMan_free(self->localRot);
     }
-    if (self->f20 != 0) {
-        cMemMan_free(self->f20);
+    if (self->boneChannelIndex != 0) {
+        cMemMan_free(self->boneChannelIndex);
     }
     if (flags & 1) {
         operator_delete((int*)self);

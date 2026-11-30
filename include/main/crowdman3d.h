@@ -15,6 +15,8 @@
 
 #include "layout.h"
 
+struct tModelRecord;
+
 // One crowd member slot (8 bytes).
 struct tCrowdMember3d {
     unsigned int mInstanceId;       // 0x0 [R] the ctor and tCrowdBlock3d_reset store -1 (free); [U] cCrowdMan3d_removeMember finds the
@@ -40,17 +42,23 @@ struct tCrowdBlock3d {
     unsigned int mKey;              // 0x008 [R] tCrowdBlock3d_reset stores -1; [U] the block is in use while it is not -1
                                     //       (cCrowdMan3d_update, cCrowdMan3d_render); the replay functions write / read it
     tCrowdMember3d mMembers[32];    // 0x00C [R] the ctor and tCrowdBlock3d_reset free all 32
-    // 0x10C..0x1F3: the animation state.
-    char unk_10C[0x4];              // 0x10C
-    int unk_110;                    // 0x110 an item count; [R] reset clears it
-    int unk_114;                    // 0x114 an item count; [R] reset clears it
-    char unk_118[0xC4];             // 0x118
-    int unk_1DC;                    // 0x1DC the animation time; [R] reset clears it; [U] setModel sets it
-    char unk_1E0[0x4];              // 0x1E0
-    int unk_1E4;                    // 0x1E4 [U] setModel sets it
-    void* unk_1E8;                  // 0x1E8 the animation matrices; [R] reset clears it
-    void* unk_1EC;                  // 0x1EC the mesh array; [R] reset clears it
-    void* unk_1F0;                  // 0x1F0 the anim def; [R] reset clears it
+    // 0x10C..0x1F3: the animation state (names ours; [U] tCrowdBlock3d_buildAnimation fills it, its views
+    // sDbOwner_43A8 / sDebounceOwner49F0).
+    char unk_10C[0x4];              // 0x10C [U] buildAnimation: the number of animated meshes (mpMeshAnims entries)
+    int mNumMaterials;              // 0x110 [R] reset clears it; [U] buildAnimation: the model's material count
+    int mFirstMaterialKind;         // 0x114 [R] reset clears it; [U] buildAnimation: the first word of the first
+                                    //       material's data; tCrowdBlock3d_render draws with the block's own
+                                    //       material block (0x118) when it is >= 2
+    char unk_118[0xC4];             // 0x118 [U] the block's material block copy (render passes it to RenderModel)
+    float mAnimTime;                // 0x1DC [R] reset clears it; [U] setModel clears it, updateAnimation advances
+                                    //       it by mAnimStep and wraps it at the animation length (0x1E0)
+    char unk_1E0[0x4];              // 0x1E0 [U] buildAnimation: the animation length (the model's m_fAnimTime)
+    int unk_1E4;                    // 0x1E4 [U] setModel sets it: 1 / TimerHz (updateAnimation's time step)
+    void* mpAnimMats;               // 0x1E8 [R] reset clears it; [U] buildAnimation: new[] "AnimMats" (one matrix per
+                                    //       mesh)
+    void* mpMeshAnims;              // 0x1EC [R] reset clears it; [U] buildAnimation: new cMeshAnimFrame[]
+                                    //       ("CrowdAnimMesh"), updateAnimation updates each
+    tModelRecord* mpModel;          // 0x1F0 [R] reset clears it; [U] buildAnimation: the crowd instance's m_Model
 
     // Methods bound to their retail symbols by asm labels.
     void* destroy() __asm__("tCrowdBlock3d_destroy__FPv");
@@ -66,15 +74,15 @@ CHECK_OFFSET(tCrowdBlock3d, mModelId, 0x004);
 CHECK_OFFSET(tCrowdBlock3d, mKey, 0x008);
 CHECK_OFFSET(tCrowdBlock3d, mMembers, 0x00C);
 CHECK_OFFSET(tCrowdBlock3d, unk_10C, 0x10C);
-CHECK_OFFSET(tCrowdBlock3d, unk_110, 0x110);
-CHECK_OFFSET(tCrowdBlock3d, unk_114, 0x114);
+CHECK_OFFSET(tCrowdBlock3d, mNumMaterials, 0x110);
+CHECK_OFFSET(tCrowdBlock3d, mFirstMaterialKind, 0x114);
 CHECK_OFFSET(tCrowdBlock3d, unk_118, 0x118);
-CHECK_OFFSET(tCrowdBlock3d, unk_1DC, 0x1DC);
+CHECK_OFFSET(tCrowdBlock3d, mAnimTime, 0x1DC);
 CHECK_OFFSET(tCrowdBlock3d, unk_1E0, 0x1E0);
 CHECK_OFFSET(tCrowdBlock3d, unk_1E4, 0x1E4);
-CHECK_OFFSET(tCrowdBlock3d, unk_1E8, 0x1E8);
-CHECK_OFFSET(tCrowdBlock3d, unk_1EC, 0x1EC);
-CHECK_OFFSET(tCrowdBlock3d, unk_1F0, 0x1F0);
+CHECK_OFFSET(tCrowdBlock3d, mpAnimMats, 0x1E8);
+CHECK_OFFSET(tCrowdBlock3d, mpMeshAnims, 0x1EC);
+CHECK_OFFSET(tCrowdBlock3d, mpModel, 0x1F0);
 CHECK_SIZE(tCrowdBlock3d, 0x1F4);
 
 struct cBxReplayFrame;

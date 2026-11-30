@@ -1142,22 +1142,22 @@ INCLUDE_ASM("object/debouncenode", tCrowdBlock3d_reset);
 /**
  * Resets one crowd block to empty.
  *
- * Zeroes the member count (+0x0), the animation time (+0x1DC), the animation matrices, mesh array and anim def pointers
- * (+0x1E8, +0x1EC, +0x1F0) and the item counts (+0x110, +0x114); sets the model id (+0x4) and key (+0x8) to -1 and
- * every member entry (+0xC, 32 of them) to id -1, value 0. It does not free anything.
+ * Zeroes mNumMembers, mAnimTime, the animation pointers (mpAnimMats, mpMeshAnims, mpModel), mFirstMaterialKind and
+ * mNumMaterials; sets mModelId and mKey to kFree and every member entry (32 of them) to id kFree, value 0. It does not
+ * free anything.
  */
 void tCrowdBlock3d::reset()
 {
     int i;
     mNumMembers = 0;
-    unk_1DC = 0;
+    mAnimTime = 0.0f;
     mKey = kFree;
     mModelId = kFree;
-    unk_1E8 = 0;
-    unk_1EC = 0;
-    unk_1F0 = 0;
-    unk_114 = 0;
-    unk_110 = 0;
+    mpAnimMats = 0;
+    mpMeshAnims = 0;
+    mpModel = 0;
+    mFirstMaterialKind = 0;
+    mNumMaterials = 0;
     for (i = 0; i < 32; i++) {
         mMembers[i].mInstanceId = kFree;
         mMembers[i].mValue = 0;

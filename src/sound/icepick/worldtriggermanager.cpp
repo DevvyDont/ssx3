@@ -910,34 +910,15 @@ extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" int cSoundSys_SndRand(cSoundSys* soundSys);
 extern "C" int cWorldTriggerManager_AdvancedTriggerToPatch(cWorldTriggerManager* self, int type, int* a, int* b, int* c, int arg);
 
-struct sWTMObj {
-    char pad0[0x10];
-    int f10;
-    int f14;
-    int f18;
-    int f1C;
-    int f20;
-    int f24;
-    int f28;
-    int f2C;
-    int pad30;
-    int f34;
-};
-
-struct sWTMEntry {
-    int type;
-    sWTMObj* obj;
-};
-
 /**
  * Looks up the sound bank and patch a world audio trigger plays.
  *
- * Clears *noAudio. A trigger number at or past the count (+0x340) gives bank 0, patch 0 and returns 0. Otherwise the
- * entry in the table at +0x33C (type, then type data; On Tour tTriggerTypePointer) decides: eTRIGGERTYPE_Banked gives
- * the bank (+0x10) and patch (+0x14) of its data; eTRIGGERTYPE_Random gives the bank (+0x10) and one of four patches
- * (+0x14 .. +0x20) picked with BXrand (cSoundSys_SndRand) by the weights at +0x24, +0x28 and +0x2C out of the total at
- * +0x34; type 3 (Swap) gives bank 3 and patch 0. Other types go to cWorldTriggerManager_AdvancedTriggerToPatch when
- * @p check is 0; with another @p check they return 1 and leave *bank and *patch unwritten.
+ * Clears *noAudio. A trigger number at or past m_iNumTriggers gives bank 0, patch 0 and returns 0. Otherwise the
+ * m_aTriggerInfo entry decides: eTRIGGERTYPE_Banked gives its tBankedTrigger's bank and patch; eTRIGGERTYPE_Random
+ * gives its tRandomTrigger's bank and one of the four patches, picked with BXrand (cSoundSys_SndRand) by the weights
+ * out of m_iTotalWeight; type 3 (Swap) gives bank 3 and patch 0. Other types go to
+ * cWorldTriggerManager_AdvancedTriggerToPatch when @p check is 0; with another @p check they return 1 and leave *bank
+ * and *patch unwritten.
  *
  * @param trigger   the trigger number
  * @param bank      out: the sound bank
@@ -956,24 +937,25 @@ int cWorldTriggerManager::TriggerToPatch(int trigger, int* bank, int* patch, int
         return 0;
     }
     int result = 1;
-    int triggerType = ((sWTMEntry*)m_aTriggerInfo)[trigger].type;
+    int triggerType = m_aTriggerInfo[trigger].m_TriggerType;
     if (triggerType == eTRIGGERTYPE_Swap) {
         *bank = triggerType;
         *patch = 0;
     } else if (triggerType == eTRIGGERTYPE_Banked) {
-        *bank = ((sWTMEntry*)m_aTriggerInfo)[trigger].obj->f10;
-        *patch = ((sWTMEntry*)m_aTriggerInfo)[trigger].obj->f14;
+        *bank = ((tBankedTrigger*)m_aTriggerInfo[trigger].m_pTriggerTypeStruct)->m_iBank;
+        *patch = ((tBankedTrigger*)m_aTriggerInfo[trigger].m_pTriggerTypeStruct)->m_iPatch;
     } else if (triggerType == eTRIGGERTYPE_Random) {
-        *bank = ((sWTMEntry*)m_aTriggerInfo)[trigger].obj->f10;
+        *bank = ((tRandomTrigger*)m_aTriggerInfo[trigger].m_pTriggerTypeStruct)->m_iBank;
         cSSXAudio* audio = cAudioInterface_bxAudio();
         cSoundSys& soundSys = *audio;
         int rnd = cSoundSys_SndRand(&soundSys);
-        sWTMObj* randomData = ((sWTMEntry*)m_aTriggerInfo)[trigger].obj;
-        int pick = (unsigned)((rnd & 0x7FFF) * randomData->f34) / 0x7FFF;
-        if (pick < randomData->f24) *patch = randomData->f14;
-        else if (pick < randomData->f28 + randomData->f24) *patch = randomData->f18;
-        else if (pick < randomData->f2C + randomData->f28 + randomData->f24) *patch = randomData->f1C;
-        else *patch = randomData->f20;
+        tRandomTrigger* randomData = (tRandomTrigger*)m_aTriggerInfo[trigger].m_pTriggerTypeStruct;
+        int pick = (unsigned)((rnd & 0x7FFF) * randomData->m_iTotalWeight) / 0x7FFF;
+        if (pick < randomData->m_aiWeight[0]) *patch = randomData->m_aiPatch[0];
+        else if (pick < randomData->m_aiWeight[1] + randomData->m_aiWeight[0]) *patch = randomData->m_aiPatch[1];
+        else if (pick < randomData->m_aiWeight[2] + randomData->m_aiWeight[1] + randomData->m_aiWeight[0])
+            *patch = randomData->m_aiPatch[2];
+        else *patch = randomData->m_aiPatch[3];
     } else if (check == eTriggerToPatchCheck_General) {
         result = AdvancedTriggerToPatch(trigger, bank, patch, noAudio, viewPort);
     }

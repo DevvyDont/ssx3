@@ -2555,28 +2555,6 @@ extern "C" void MEM_fill(void* dst, int value, int size);
 extern unsigned char gKickerSpecial[][11];
 extern unsigned char gWallSpecial[][11];
 
-// Bit layout of the 8-byte trick identity (same fields cRiderMetrix_checkForMonsterTrick compares).
-struct sTrickBits_A8C8 {
-    unsigned int k0 : 3;    // w0 bits 0-2
-    unsigned int k1 : 4;    // w0 bits 3-6
-    unsigned int k2 : 3;    // w0 bits 7-9
-    unsigned int a : 2;     // w0 bits 10-11
-    unsigned int b : 4;     // w0 bits 12-15
-    unsigned int c : 3;     // w0 bits 16-18
-    unsigned int d : 3;     // w0 bits 19-21
-    unsigned int tbl : 6;   // w0 bits 22-27
-    unsigned int e : 4;     // w0 bits 28-31
-    unsigned int m0 : 3;    // w1 bits 0-2
-    unsigned int f : 7;     // w1 bits 3-9
-    unsigned int h : 1;     // w1 bit 10
-    unsigned int g : 7;     // w1 bits 11-17
-    unsigned int n : 2;     // w1 bits 18-19
-    unsigned int p : 4;     // w1 bits 20-23
-    unsigned int q : 3;     // w1 bits 24-26
-    unsigned int grade : 5; // w1 bits 27-31
-};
-
-
 /**
  * Builds the name record of the trick in progress from its spins, flips, grabs and landing.
  *
@@ -2594,7 +2572,7 @@ struct sTrickBits_A8C8 {
 bool cRiderMetrix::buildTrickName(tTrickNameDef* vid, int stance, int alternate, int style, int flag)
 {
     cRiderMetrix* self = this;
-    sTrickBits_A8C8* id = (sTrickBits_A8C8*)vid;
+    tTrickNameDef* id = vid;
     int spinDeg;
     int flipDeg;
     int flips;
@@ -2606,10 +2584,10 @@ bool cRiderMetrix::buildTrickName(tTrickNameDef* vid, int stance, int alternate,
 
     MEM_fill(id, 0, 8);
     if (self->CurTrickUberGrind != 0) {
-        id->k0 = self->InitTrickRailslideMode;
-        id->m0 = self->CurTrickUberGrind;
+        id->rail = self->InitTrickRailslideMode;
+        id->uberGrind = self->CurTrickUberGrind;
         if (style != 0) {
-            id->q = 3;
+            id->land = 3;
         }
         return true;
     }
@@ -2631,7 +2609,7 @@ bool cRiderMetrix::buildTrickName(tTrickNameDef* vid, int stance, int alternate,
             } else {
                 nameCode = 15;
             }
-            id->p = nameCode;
+            id->press = nameCode;
         } else if (spins == 1 && self->CurTrickPressSec >= 3.0f) {
             if (self->CurTrickPressMode == spins) {
                 if (self->CurTrickPressSec < 12.0f) {
@@ -2646,28 +2624,28 @@ bool cRiderMetrix::buildTrickName(tTrickNameDef* vid, int stance, int alternate,
                     } else nameCode = 10;
                 } else nameCode = 12;
             }
-            id->p = nameCode;
+            id->press = nameCode;
         } else {
             if (self->CurTrickPressMode == kPM_Nose) {
-                id->p = self->CurTrickRailslideMode ? 3 : 1;
+                id->press = self->CurTrickRailslideMode ? 3 : 1;
             } else {
-                id->p = self->CurTrickRailslideMode == 0 ? 2 : 4;
+                id->press = self->CurTrickRailslideMode == 0 ? 2 : 4;
             }
-            id->k1 = spins < 11 ? spins : 10;
+            id->railSpin = spins < 11 ? spins : 10;
         }
         return true;
     }
     if (self->CurTrickRailslideMode != 0) {
         if (self->CurTrickRailslideDist <= 50.0f) {
-            id->k0 = 5;
+            id->rail = 5;
         } else {
-            id->k0 = self->CurTrickRailslideMode;
-            id->k1 = spins < 11 ? spins : 10;
+            id->rail = self->CurTrickRailslideMode;
+            id->railSpin = spins < 11 ? spins : 10;
             if (self->Rider->IsGoofyStance != 0) {
                 if (self->CurTrickRailslideMode == kRSM_Riding) {
-                    id->k0 = 2;
+                    id->rail = 2;
                 } else if (self->CurTrickRailslideMode == kRSM_Fakie) {
-                    id->k0 = 1;
+                    id->rail = 1;
                 }
             }
         }
@@ -2692,88 +2670,88 @@ bool cRiderMetrix::buildTrickName(tTrickNameDef* vid, int stance, int alternate,
     for (n = 0; n < 3 && self->CurTrickGrabList[n] != 0; n++) {
     }
     if (self->InitTrickPressMode == kPM_Nose) {
-        id->k2 = 5;
+        id->takeoff = 5;
     } else if (self->InitTrickPressMode == kPM_Tail) {
-        id->k2 = 6;
+        id->takeoff = 6;
     } else if (self->InitTrickRailslideMode != 0) {
         if (self->InitTrickIsFakie != 0) {
-            id->k2 = 3;
+            id->takeoff = 3;
         } else {
-            id->k2 = 2;
+            id->takeoff = 2;
         }
     } else if (self->InitTrickIsLateSpin != 0) {
-        id->k2 = 4;
+        id->takeoff = 4;
     } else if (self->InitTrickIsFakie != 0) {
-        id->k2 = 1;
+        id->takeoff = 1;
     }
     if (idx < 29 && fidx < 11) {
         if (self->InitTrickIsPipe != 0 && alternate != 0) {
-            id->tbl = gWallSpecial[idx][fidx];
+            id->special = gWallSpecial[idx][fidx];
         } else {
-            id->tbl = gKickerSpecial[idx][fidx];
+            id->special = gKickerSpecial[idx][fidx];
         }
     } else {
         MEM_fill(id, 0, 8);
-        id->tbl = 1;
+        id->special = 1;
         return true;
     }
-    if (id->tbl == 0) {
+    if (id->special == 0) {
         if (spins > 0) {
             if (spinDeg > 0) {
-                id->a = 2;
+                id->orient = 2;
             } else {
-                id->a = 1;
+                id->orient = 1;
             }
         }
         if (flips == 0) {
-            id->b = spins;
+            id->spin = spins;
         }
-        id->c = flips;
+        id->reps = flips;
         if (flips > 0) {
             if (cnt > 0 && cnt == flips) {
                 if (self->CurTrickFlipAng > 0.0f) {
-                    id->d = 4;
+                    id->flip = 4;
                 } else {
-                    id->d = 3;
+                    id->flip = 3;
                 }
             } else {
                 if (self->CurTrickFlipAng > 0.0f) {
-                    id->d = 1;
+                    id->flip = 1;
                 } else {
-                    id->d = 2;
+                    id->flip = 2;
                 }
             }
         }
     }
     if (flips > 0 && spins != flips * 3 && spins < 15) {
-        id->e = spins;
+        id->postSpin = spins;
     }
     if (flag == kPM_Nose) {
-        id->q = 4;
+        id->land = 4;
     } else if (flag == kPM_Tail) {
-        id->q = 5;
+        id->land = 5;
     } else if (style != 0) {
-        id->q = 3;
-    } else if (id->tbl == 0 && (cnt == 0 || id->e != 0)) {
+        id->land = 3;
+    } else if (id->special == 0 && (cnt == 0 || id->postSpin != 0)) {
         if (stance != 0 && self->InitTrickIsFakie == 0) {
-            id->q = 2;
+            id->land = 2;
         } else if (spins == 0 && flips == 0 && n > 0) {
-            id->q = 1;
+            id->land = 1;
         }
     }
     if (n > 0) {
-        id->f = self->CurTrickGrabList[0];
+        id->grab = self->CurTrickGrabList[0];
         if (n >= 2) {
-            id->h = 1;
+            id->toLate = 1;
             if (n == 2) {
-                id->g = self->CurTrickGrabList[1];
+                id->lateGrab = self->CurTrickGrabList[1];
             } else {
-                id->g = 1;
+                id->lateGrab = 1;
             }
         }
     }
     if (self->CurTrickHandplant != 0) {
-        id->n = self->CurTrickHandplant;
+        id->handplant = self->CurTrickHandplant;
     }
     return flips > 0 || spins > 0 || n > 0 || self->CurTrickHandplant != 0;
 }

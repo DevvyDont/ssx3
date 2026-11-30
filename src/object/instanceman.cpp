@@ -737,18 +737,19 @@ struct sImRef {
     }
 };
 
+// The make-data as ctor1 reads it; member names On Tour's tMakeMeshAnimData (Disperse / Vel: DisperseX..Z, VelX..Z).
 struct sImDef {
     char pad_0x0[0x4];
-    int f4;               // 0x4
-    float f8;             // 0x8
-    float fC;             // 0xC
-    float f10;            // 0x10
-    float a[3];           // 0x14
-    float b[3];           // 0x20
-    float angle;          // 0x2C
-    float f30;            // 0x30
-    sImRef model;         // 0x34
-    int bone;             // 0x38
+    int Type;             // 0x4
+    float Drag;           // 0x8
+    float VelScale;       // 0xC
+    float Life;           // 0x10
+    float Disperse[3];    // 0x14
+    float Vel[3];         // 0x20
+    float AngVel;         // 0x2C
+    float FadeTime;       // 0x30
+    sImRef RootInstId;    // 0x34
+    int RootMesh;         // 0x38
 };
 
 struct sImPair {
@@ -758,24 +759,25 @@ struct sImPair {
 
 extern "C" sImPair tPose_tPose(sImMtx* m);
 
+// The node as ctor1 builds it; member names cMeshAnimNode's (object/meshanimnode.h, [O]).
 struct sImInst {
     char pad_0x00[0xC];
     void* vt;             // 0xC
     char pad_0x10[0x8];
     sImModel* model;      // 0x18
-    float f1C;            // 0x1C
-    float f20;            // 0x20
-    float f24;            // 0x24
+    float Life;           // 0x1C
+    float AngVel;         // 0x20
+    float FadeTime;       // 0x24
     char pad_0x28[0x8];
-    sImV4 rot[24];        // 0x30
-    sImV4 arr1[24];       // 0x1B0
+    sImV4 Qrot[24];       // 0x30
+    sImV4 Axis[24];       // 0x1B0
     char pad_0x330[0x60];
-    sImV4 f390;           // 0x390
-    sImV4 f3A0;           // 0x3A0
-    sImV4 pos[24];        // 0x3B0
-    sImV4 arr3[24];       // 0x530
-    int f6B0;             // 0x6B0
-    float f6B4;           // 0x6B4
+    sImV4 Disperse;       // 0x390
+    sImV4 InitVel;        // 0x3A0
+    sImV4 Pos[24];        // 0x3B0
+    sImV4 Vel[24];        // 0x530
+    int Type;             // 0x6B0
+    float Drag;           // 0x6B4
 };
 
 struct sImSrc {
@@ -808,23 +810,23 @@ extern "C" sImInst* cMeshAnimNode_cMeshAnimNode1(sImInst* self, void* bucket, vo
 {
     cInstanceNode_cInstanceNode1(self, bucket, 11, instRecord);
     self->vt = cMeshAnimNode_vtbl;
-    new (&self->rot) sImV4[24];
-    new (&self->arr1) sImV4[24];
-    new (&self->pos) sImV4[24];
-    new (&self->arr3) sImV4[24];
-    self->f6B0 = def->f4;
-    self->f1C = def->f10;
-    self->f24 = def->f30;
-    self->f6B4 = def->f8;
-    float rot = def->angle * 0.01745329424738884f;
-    self->f20 = rot * cObjectInterface_getUpdateTime();
+    new (&self->Qrot) sImV4[24];
+    new (&self->Axis) sImV4[24];
+    new (&self->Pos) sImV4[24];
+    new (&self->Vel) sImV4[24];
+    self->Type = def->Type;
+    self->Life = def->Life;
+    self->FadeTime = def->FadeTime;
+    self->Drag = def->Drag;
+    float rot = def->AngVel * 0.01745329424738884f;
+    self->AngVel = rot * cObjectInterface_getUpdateTime();
     sImSkel* skel = self->model->skel;
     sImMtx local[24];
     sImMtx* mats = local;
     sImObj* obj = owner;
     sImMtx* root = (sImMtx*)((char*)self->model + 0x10);
-    if (~def->model.id != 0) {
-        sImModelInst* rootInst = (sImModelInst*)def->model.get();
+    if (~def->RootInstId.id != 0) {
+        sImModelInst* rootInst = (sImModelInst*)def->RootInstId.get();
         if (rootInst != 0 && rootInst->getOwner() != 0) {
             obj = rootInst->getOwner();
         }
@@ -836,8 +838,8 @@ extern "C" sImInst* cMeshAnimNode_cMeshAnimNode1(sImInst* self, void* bucket, vo
         if (ownerSlot->fn(vthis(obj, *ownerSlot)) != 0) {
             ownerSlot = &obj->vt[27];
             mats = (sImMtx*)ownerSlot->fn(vthis(obj, *ownerSlot));
-            if (def->bone != cMeshAnimNode::kNoRootMesh) {
-                root = &mats[def->bone];
+            if (def->RootMesh != cMeshAnimNode::kNoRootMesh) {
+                root = &mats[def->RootMesh];
                 mats = local;
             }
         }
@@ -856,17 +858,17 @@ extern "C" sImInst* cMeshAnimNode_cMeshAnimNode1(sImInst* self, void* bucket, vo
     }
     for (int i = 0; i < skel->count; i++) {
         sImPair bonePose = tPose_tPose(&mats[i]);
-        self->rot[i] = bonePose.rot;
-        self->pos[i] = bonePose.pos;
+        self->Qrot[i] = bonePose.rot;
+        self->Pos[i] = bonePose.pos;
     }
     if (owner != 0) {
         sImVEntryI* vt = (sImVEntryI*)owner->vt;
         vt[1].fn(vthis(owner, vt[1]), 3);
     }
-    self->f390 = sImV4(def->a[0], def->a[1], def->a[2]);
-    self->f3A0 = sImV4(def->b[0], def->b[1], def->b[2]);
+    self->Disperse = sImV4(def->Disperse[0], def->Disperse[1], def->Disperse[2]);
+    self->InitVel = sImV4(def->Vel[0], def->Vel[1], def->Vel[2]);
     if (src != 0) {
-        vu0AddIM(self->f3A0, vu0ScaleIM(vu0ScaleIM(src->v, absIM(src->s)), def->fC));
+        vu0AddIM(self->InitVel, vu0ScaleIM(vu0ScaleIM(src->v, absIM(src->s)), def->VelScale));
     }
     self->model->flags = (self->model->flags & ~2u) | 4u;
     self->model->flags &= ~0x60u;

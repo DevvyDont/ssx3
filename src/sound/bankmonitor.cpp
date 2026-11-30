@@ -759,13 +759,14 @@ struct sBmSlotD9C8 {
     char pad_0x0[0x2C];
 };
 
+// cMonitor as its ctor builds it; member names cMonitor's (sound/bankmonitor.h).
 struct sSndPlayerD9C8 {
     char* vbase;                // 0x0
     char pad_0x4[0x88 - 0x4];
-    volatile int f88;                    // 0x88
-    volatile int f8C;                    // 0x8C
-    volatile int f90;                    // 0x90
-    int f94;                    // 0x94
+    volatile int mCounter;      // 0x88
+    volatile int mLastCounter;  // 0x8C
+    volatile int mReEntryCheck; // 0x90
+    int mPaused;                // 0x94
     sBmSlotD9C8 slots[48];      // 0x98
     void** vtbl;                // 0x8D8
     char vb[0x4];               // 0x8DC
@@ -774,8 +775,8 @@ struct sSndPlayerD9C8 {
 /**
  * Constructs the sound monitor: its play-options part, 48 timed callback instances, and the global gMonitor.
  *
- * When @p inchrg is set it also constructs the cSoundSys virtual base at +0x8DC. The counter and the fields
- * at +0x8C/+0x90 start at 0.
+ * When @p inchrg is set it also constructs the cSoundSys virtual base at +0x8DC. mCounter, mLastCounter and
+ * mReEntryCheck start at 0.
  *
  * @param inchrg  nonzero when this object is complete and must construct its virtual base
  * @param heap    the audio mode passed to the bases (On Tour audioMode)
@@ -797,10 +798,10 @@ extern "C" sSndPlayerD9C8* cMonitor_cMonitor(sSndPlayerD9C8* self, int inchrg, i
         int thisAdjust = (char*)self - base;
         vt.e[1].delta = cMonitor_cSoundSys_vtbl.e[1].delta + thisAdjust;
     }
-    self->f88 = 0;
-    self->f8C = 0;
+    self->mCounter = 0;
+    self->mLastCounter = 0;
     self->vtbl = cMonitor_vtbl;
-    self->f90 = 0;
+    self->mReEntryCheck = 0;
     {
         sBmSlotD9C8* slot = self->slots;
         for (int i = 47; i != -1; i--, slot++) cMonitorInstance_cMonitorInstance(slot);

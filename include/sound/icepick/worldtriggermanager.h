@@ -61,6 +61,34 @@ CHECK_OFFSET(tTriggerType, m_SyncToAnimation, 0x8);
 CHECK_OFFSET(tTriggerType, m_DuckAmbientAudio, 0xC);
 CHECK_SIZE(tTriggerType, 0x10);
 
+// The data of a banked trigger (eTRIGGERTYPE_Banked; names ours): a fixed sound. [U] LoadTriggerInfo steps 6 words
+// over it; TriggerToPatch returns its bank (+0x10) and patch (+0x14).
+struct tBankedTrigger : tTriggerType {
+    int m_iBank;                    // 0x10 [U] TriggerToPatch's *bank
+    int m_iPatch;                   // 0x14 [U] TriggerToPatch's *patch
+};
+
+CHECK_OFFSET(tBankedTrigger, m_iBank, 0x10);
+CHECK_OFFSET(tBankedTrigger, m_iPatch, 0x14);
+CHECK_SIZE(tBankedTrigger, 0x18);
+
+// The data of a random trigger (eTRIGGERTYPE_Random; names ours): one bank and four patches picked by weight. [U]
+// LoadTriggerInfo steps 14 words over it; TriggerToPatch returns the bank and picks patch k when a random number
+// scaled to m_iTotalWeight falls below the sum of the weights up to k (the last patch takes the rest, so the
+// fourth weight is never read).
+struct tRandomTrigger : tTriggerType {
+    int m_iBank;                    // 0x10 [U] TriggerToPatch's *bank
+    int m_aiPatch[4];               // 0x14 [U] the patches TriggerToPatch picks from
+    int m_aiWeight[4];              // 0x24 [U] each patch's weight (+0x24 .. +0x2C read)
+    int m_iTotalWeight;             // 0x34 [U] the weights' sum: the random number's scale
+};
+
+CHECK_OFFSET(tRandomTrigger, m_iBank, 0x10);
+CHECK_OFFSET(tRandomTrigger, m_aiPatch, 0x14);
+CHECK_OFFSET(tRandomTrigger, m_aiWeight, 0x24);
+CHECK_OFFSET(tRandomTrigger, m_iTotalWeight, 0x34);
+CHECK_SIZE(tRandomTrigger, 0x38);
+
 // cWorldTriggerInstance: one playing world trigger (On Tour class cWorldTriggerInstance, 0x70): which object volume
 // and view port it is for, its trigger number, volume and position, and the sound it plays (bank-monitor handle, or a
 // crowd-system handle for crowd triggers; -9999 = a trigger with no audio). The manager owns 40 of them

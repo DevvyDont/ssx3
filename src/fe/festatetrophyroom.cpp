@@ -1556,41 +1556,18 @@ extern "C" void cSSXAudio_SetDJSpeech(void* opt, int v);
 extern "C" void cSSXAudio_SetArcadeSFX(void* opt, int v);
 extern "C" void cSSXAudio_FrontEndLoad(void* opt);
 
-struct sLang_001D64C0 {
-    int f0;
-    virtual void v01();
-    virtual int v02(int lang);
-};
-struct sLangHolder_001D64C0 {
-    char pad0[0x1D8];
-    sLang_001D64C0* lang;   // 0x1D8
-};
-struct sOptSub_001D64C0 {
-    sLangHolder_001D64C0** holder;  // 0x0
-    char pad4[0x543C];
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04(int v);
-};
-struct sOptBase_001D64C0 {
-    char pad0[0x118];
-};
-struct sOpt_001D64C0 : sOptBase_001D64C0, sOptSub_001D64C0 {
-};
-
 /**
  * Switches the audio output mode, restarting the sound system when the mode changes.
  *
  * The output setting @p mode maps to an SSXAUDIO mode: kSpeakerSurround -> keSOUNDDEF_MODE_DOLBYSURROUND, kSpeakerMono
  * -> keSOUNDDEF_MODE_MONO, kSpeakerDTS -> 3, anything else -> keSOUNDDEF_MODE_STEREO. The audio object
- * (cAudioInterface_bxAudio) is asked to switch through method slot 2 of the object at +0x1D8 of its +0x118 member's
- * first pointer; only when that returns 1 does the restart run: it saves the SFX, speech and music volumes
- * (cSSXAudio_GetMusicVolumeSetting, cSSXAudio_GetSFXVolume, cSSXAudio_GetSpeechVolumeSetting), the DJ-speech flag (mDJSpeech), the arcade-SFX flag (+0x62B4)
- * and the +0x534 word, then calls cSSXAudio_FrontEndPurge, SSXAUDIO_DeInit and SSXAUDIO_Init(new mode), puts the
- * volumes and flags back (cSSXAudio_ApplyMusicVolume, cSSXAudio_SetSFXVolume, cSSXAudio_ApplySpeechVolume, cSSXAudio_SetDJSpeech,
- * cSSXAudio_SetArcadeSFX), reloads with cSSXAudio_FrontEndLoad and hands the saved +0x534 word back through virtual
- * slot 4 of the audio object's second base.
+ * (cAudioInterface_bxAudio) is asked to switch through its cSoundSys base's SetMode (reached from the cMusicSys
+ * base); only when that returns keSOUNDMANAGER_SETMODE_RESTART does the restart run: it saves the music, SFX and
+ * speech volumes (cSSXAudio_GetMusicVolumeSetting, cSSXAudio_GetSFXVolume, cSSXAudio_GetSpeechVolumeSetting), the
+ * DJ-speech flag (mDJSpeech), the arcade-SFX flag (mArcadeSFX) and mMusicState, then calls cSSXAudio_FrontEndPurge,
+ * SSXAUDIO_DeInit and SSXAUDIO_Init(new mode), puts the volumes and flags back (cSSXAudio_ApplyMusicVolume,
+ * cSSXAudio_SetSFXVolume, cSSXAudio_ApplySpeechVolume, cSSXAudio_SetDJSpeech, cSSXAudio_SetArcadeSFX), reloads with
+ * cSSXAudio_FrontEndLoad and hands the saved music state back through SetMusicState (cMusicSys virtual slot 4).
  *
  * @param mode  the output setting, kSpeakerStereo .. kSpeakerDTS (bits 12-13 of cBEOptionInterface_mOption)
  */
@@ -1612,13 +1589,15 @@ extern "C" void cFEMemCard_setSoundMode(unsigned int mode)
         lang = keSOUNDDEF_MODE_STEREO;
         break;
     }
-    if ((*((sOpt_001D64C0*)cAudioInterface_bxAudio())->holder)->lang->v02(lang) == keSOUNDMANAGER_SETMODE_RESTART) {
+    cMusicSys& musicSys = *cAudioInterface_bxAudio();
+    cSoundSys& soundSys = musicSys;
+    if (soundSys.SetMode(lang) == keSOUNDMANAGER_SETMODE_RESTART) {
         float sfxVolume = cSSXAudio_GetMusicVolumeSetting(cAudioInterface_bxAudio());
         float speechVolume = cSSXAudio_GetSFXVolume(cAudioInterface_bxAudio());
         float musicVolume = cSSXAudio_GetSpeechVolumeSetting(cAudioInterface_bxAudio());
         int djSpeech = cAudioInterface_bxAudio()->mDJSpeech;
         int arcadeSfx = cAudioInterface_bxAudio()->mArcadeSFX;
-        int saved534 = cAudioInterface_bxAudio()->mMusicState;
+        int savedMusicState = cAudioInterface_bxAudio()->mMusicState;
         cSSXAudio_FrontEndPurge(cAudioInterface_bxAudio());
         SSXAUDIO_DeInit();
         SSXAUDIO_Init(lang);
@@ -1628,8 +1607,8 @@ extern "C" void cFEMemCard_setSoundMode(unsigned int mode)
         cSSXAudio_SetDJSpeech(cAudioInterface_bxAudio(), djSpeech);
         cSSXAudio_SetArcadeSFX(cAudioInterface_bxAudio(), arcadeSfx);
         cSSXAudio_FrontEndLoad(cAudioInterface_bxAudio());
-        sOpt_001D64C0* audio = (sOpt_001D64C0*)cAudioInterface_bxAudio();
-        audio->v04(saved534);
+        cSSXAudio* audio = cAudioInterface_bxAudio();
+        audio->SetMusicState(savedMusicState);
     }
 }
 #endif
