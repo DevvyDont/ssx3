@@ -445,7 +445,6 @@ INCLUDE_ASM("worldpainter/quadtree", convertShiftJisCharToAscii);
 extern unsigned char sjisToAscii_punctuationTable[];
 // Shift-JIS full-width range table: {first code, ASCII of first code} per range (digits, upper, lower case).
 extern unsigned char sjisToAscii_rangeTable[6];
-extern unsigned char D_004A3891[5];
 // The two Shift-JIS lead bytes the converter knows (names ours): 0x81 starts the full-width punctuation (looked up in
 // sjisToAscii_punctuationTable), 0x82 the full-width digits and letters (the range table).
 enum { kSJISLeadPunctuation = 0x81, kSJISLeadAlphanumeric = 0x82 };
@@ -460,7 +459,8 @@ extern "C" unsigned char convertShiftJisCharToAscii_impl(unsigned int code) __as
  * Lead byte kSJISLeadPunctuation (0x81) looks the trail byte up in sjisToAscii_punctuationTable (from trail byte 0x40);
  * kSJISLeadAlphanumeric (0x82) covers digits (trail 0x4F-0x58), upper-case (0x60-0x79) and lower-case letters
  * (0x81-0x9A), mapped through the range table
- * sjisToAscii_rangeTable / D_004A3891 (a trail byte outside the three ranges is mapped with the digits' entry). Any other lead byte
+ * sjisToAscii_rangeTable (its ASCII column read from &sjisToAscii_rangeTable[1]; a trail byte outside the three ranges
+ * is mapped with the digits' entry). Any other lead byte
  * gives 0. cMemCard_ShiftJISToAscii calls it per character.
  *
  * @param code  the 16-bit character (lead byte low, trail byte high)
@@ -470,7 +470,7 @@ extern "C" unsigned char convertShiftJisCharToAscii_impl(unsigned int code)
 {
     unsigned int hi = (code >> 8) & 0xFF;
     int i = 0;
-    unsigned char* ascii = D_004A3891;
+    unsigned char* ascii = &sjisToAscii_rangeTable[1];
     code &= 0xFF;
     if (code == kSJISLeadPunctuation)
         return sjisToAscii_punctuationTable[hi - 0x40];
@@ -2915,7 +2915,6 @@ extern "C" void cPS2MemCard_issueDeletePath(cPS2MemCard* self);
 extern int cPS2MemCard_saveFileSizeTable[];
 // PORT: void-returning alias of MEM_fill (memset); the unused result changes register choice in case 6.
 extern "C" void MEM_fill_v(void* dst, int c, int n) __asm__("MEM_fill");
-extern short D_005377B8[];
 
 
 /**
@@ -3082,7 +3081,7 @@ void cPS2MemCard::Update()
         this->enterState(10);
         return;
     case 10:
-        ShiftJISToAscii(mFileSlots[mScanFileSlot].mTitle, D_005377B8);
+        ShiftJISToAscii(mFileSlots[mScanFileSlot].mTitle, cPS2MemCard_iconSys.title);
         this->enterState(9);
         return;
     case 9:

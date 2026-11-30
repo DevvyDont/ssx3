@@ -499,10 +499,7 @@ INCLUDE_ASM("render/particle", cDynamicColourEmitter_reset);
 
 // Function-local static `sRGBA black(0,0,0,0)` and its init guard, spelled out
 // as the globals splat named.
-extern unsigned char cDynamicColourEmitter_reset_clearColour;
-extern unsigned char D_004A5999;
-extern unsigned char D_004A599A;
-extern unsigned char D_004A599B;
+extern tPackedRGBA cDynamicColourEmitter_reset_clearColour;
 extern int cDynamicColourEmitter_reset_initFlag;
 
 /**
@@ -516,13 +513,13 @@ void cDynamicColourEmitter::reset()
     cBaseClass_DynamicEmitter::reset();
     for (i = 0; i < m_numSubEmitters; i++) {
         if (cDynamicColourEmitter_reset_initFlag == 0) {
-            cDynamicColourEmitter_reset_clearColour = 0;
-            D_004A5999 = 0;
-            D_004A599A = 0;
-            D_004A599B = 0;
+            cDynamicColourEmitter_reset_clearColour.r = 0;
+            cDynamicColourEmitter_reset_clearColour.g = 0;
+            cDynamicColourEmitter_reset_clearColour.b = 0;
+            cDynamicColourEmitter_reset_clearColour.a = 0;
             cDynamicColourEmitter_reset_initFlag = 1;
         }
-        m_colours[i] = *(tPackedRGBA*)&cDynamicColourEmitter_reset_clearColour;
+        m_colours[i] = cDynamicColourEmitter_reset_clearColour;
     }
 }
 #endif

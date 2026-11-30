@@ -64,4 +64,17 @@ CHECK_OFFSET(cSharedLoginMan, mState, 0x0);
 CHECK_OFFSET(cSharedLoginMan, mError, 0x4);
 CHECK_SIZE(cSharedLoginMan, 0x8);
 
+// AccountData: the account record the shared-login library reads from and writes to the memory card (type name ours).
+// Size 0x24: [R] cSharedLoginMan::startReadAccount clears 36 bytes before reading it. Members: [S] the July 2003
+// preview's asserts "strlen(name) < sizeof(AccountData.strAccountName)" / "... sizeof(AccountData.strAccountPassword)";
+// [R] 17 bytes each (sharedlogin_setAccountName / sharedlogin_setAccountPassword clear 17 bytes before the copy).
+struct tSharedLoginAccount {
+    char strAccountName[0x11];      // 0x00 [S]; [U] sharedlogin_setAccountName
+    char strAccountPassword[0x11];  // 0x11 [S]; [U] sharedlogin_setAccountPassword
+    char pad22[2];                  // 0x22 cleared with the record; no reader found
+};
+CHECK_OFFSET(tSharedLoginAccount, strAccountPassword, 0x11);
+CHECK_SIZE(tSharedLoginAccount, 0x24);
+extern tSharedLoginAccount AccountData;
+
 #endif /* ONLINE_SHAREDLOGINMAN_H */

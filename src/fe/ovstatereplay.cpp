@@ -99,7 +99,6 @@ extern int cPauseState_Flags;
 extern int cPauseState_StackIdx;
 extern int cPauseState_Stack[];
 extern int cPauseState_FlagsTable[];
-extern int D_004428F8[];
 extern char str_top[];
 extern char str_hidetimeline[];
 extern char str_showtimeline[];
@@ -187,7 +186,7 @@ bool cOVState_REPLAY::onInputBegin(cUIInput* basePInput)
         snd->playSound(6);
         int n = cPauseState_StackIdx + 1;
         cPauseState_Stack[n] = 2;
-        cPauseState_Flags = D_004428F8[0];
+        cPauseState_Flags = cPauseState_FlagsTable[2];
         cPauseState_StackIdx = n;
         mShowPopupMenu = 1;
         cUIMenu* obj = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ReplayMenu));

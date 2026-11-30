@@ -2679,8 +2679,7 @@ struct sFlags_2BBC38 {
     sFlags_2BBC38(unsigned char aa, unsigned int ab) : a(aa), b(ab) {}
 };
 
-extern int kNullNameField_3;
-extern int D_004A535C;
+extern tWPNameField kNullNameField_3;
 extern sFlags_2BBC38 kWPR_MusicTrigger_4;
 extern sFlags_2BBC38 kWPR_Mix_4;
 extern sFlags_2BBC38 kWPR_Ambience_4;
@@ -2770,8 +2769,8 @@ extern "C" void func_002BBC38_impl(int initialize, int priority) __asm__("func_0
 extern "C" void func_002BBC38_impl(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
-        D_004A535C = 0;
-        kNullNameField_3 = 0;
+        kNullNameField_3.m_nameId[1] = 0;
+        kNullNameField_3.m_nameId[0] = 0;
         new (&kWPR_MusicTrigger_4) sFlags_2BBC38(0, 0);
         new (&kWPR_Mix_4) sFlags_2BBC38(1, 1);
         new (&kWPR_Ambience_4) sFlags_2BBC38(2, 2);

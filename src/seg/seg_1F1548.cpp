@@ -1296,8 +1296,7 @@ extern sTun_2810 cSplashToggles_m_DropMaxPushOffSpeed_2810 __asm__("cSplashToggl
 extern sTun_2810 cSplashToggles_m_DropMaxVelocity_2810 __asm__("cSplashToggles_m_DropMaxVelocity");
 extern sTun_2810 cSplashToggles_m_DropMinVelocityUsage_2810 __asm__("cSplashToggles_m_DropMinVelocityUsage");
 extern sTun_2810 cSplashToggles_m_DropMaxVelocityUsage_2810 __asm__("cSplashToggles_m_DropMaxVelocityUsage");
-extern sTun_2810 kSplashScreenCenter_2810 __asm__("kSplashScreenCenter");
-extern sTun_2810 D_004A55BC_2810 __asm__("D_004A55BC");
+extern t2Vector kSplashScreenCenter;
 
 // PORT: sqrt.s (sqrtf without errno check)
 static inline float sqrtf_2810(float x)
@@ -1375,7 +1374,7 @@ extern "C" void tDrop_update_2810(sPart_2810* p, float t) __asm__("tDrop_update"
  * Moves a screen-splash drop one frame and deactivates it when it expires or leaves the 640x480 screen.
  *
  * Ages it by 1/60, jiggles the velocity by random amounts ("Drop Min/Max Velocity Jiggle X/Y", cSplashToggles_m_DropMinVelocityJiggleX..AC) and
- * pushes it away from the screen centre (kSplashScreenCenter, D_004A55BC) by a random "Drop Min/Max Push Off Speed" scaled by
+ * pushes it away from the screen centre (kSplashScreenCenter) by a random "Drop Min/Max Push Off Speed" scaled by
  * how far @p cameraSpeed is above "Min Velocity For Pushoff" (cSplashToggles_m_MinVelocityForPushoff) towards 120 (clamped 0-1). The size grows by a random
  * "Drop Min/Max Size Growth", the speed is capped at "Drop Maximum Velocity" and the position moves by the velocity
  * scaled per axis by a random "Drop Min/Max Velocity Usage" factor.
@@ -1388,7 +1387,7 @@ extern "C" void tDrop_update_2810(sPart_2810* drop, float cameraSpeed)
     drop->age += 0.016666667f;
     addRand_2810(drop->vel.x, cSplashToggles_m_DropMinVelocityJiggleX_2810.v, cSplashToggles_m_DropMaxVelocityJiggleX_2810.v);
     addRand_2810(drop->vel.y, cSplashToggles_m_DropMinVelocityJiggleY_2810.v, cSplashToggles_m_DropMaxVelocityJiggleY_2810.v);
-    sV2_2810 dir = Normalize_2810(sV2_2810(drop->pos.x - kSplashScreenCenter_2810.v, drop->pos.y - D_004A55BC_2810.v));
+    sV2_2810 dir = Normalize_2810(sV2_2810(drop->pos.x - kSplashScreenCenter.x, drop->pos.y - kSplashScreenCenter.y));
     float k = clamp_2810((cameraSpeed - cSplashToggles_m_MinVelocityForPushoff_2810.v) / (120.0f - cSplashToggles_m_MinVelocityForPushoff_2810.v), 0.0f, 1.0f);
     {
         sV2_2810 push = dir * k * randRange_2810(cSplashToggles_m_DropMinPushOffSpeed_2810.v, cSplashToggles_m_DropMaxPushOffSpeed_2810.v);
@@ -1514,11 +1513,9 @@ public:
     virtual void DrawSprite(const sVec4_2C30& pos, void* tex, void* a, void* b, sVec4_2C30* col, int n, float ang);
 };
 
-extern int tDrop_render_uv0;
-extern int D_004A54F4;
+extern t2Vector tDrop_render_uv0;
 extern int tDrop_render_uv0InitFlag;
-extern float tDrop_render_uv1;
-extern float D_004A5504;
+extern t2Vector tDrop_render_uv1;
 extern int tDrop_render_uv1InitFlag;
 
 // Writes *m_texid: the subscript m_texid[0] reschedules tDrop_render against retail.
@@ -1549,14 +1546,14 @@ extern "C" void tDrop_render_impl(tDrop* obj, sVec2_2C30* off) __asm__("tDrop_re
 extern "C" void tDrop_render_impl(tDrop* obj, sVec2_2C30* off)
 {
     if (!tDrop_render_uv0InitFlag) {
-        tDrop_render_uv0 = 0;
+        tDrop_render_uv0.x = 0.0f;
         tDrop_render_uv0InitFlag = 1;
-        D_004A54F4 = 0;
+        tDrop_render_uv0.y = 0.0f;
     }
     if (!tDrop_render_uv1InitFlag) {
         tDrop_render_uv1InitFlag = 1;
-        tDrop_render_uv1 = 1.0f;
-        D_004A5504 = 1.0f;
+        tDrop_render_uv1.x = 1.0f;
+        tDrop_render_uv1.y = 1.0f;
     }
     // The life ratio time/duration is written out twice (fade, then rotation);
     // CSE turns the second division into the mov.s copy retail has.
@@ -1725,8 +1722,7 @@ extern sTun_3030 cSplashToggles_m_CrystalMaxSizeGrowth_3030 __asm__("cSplashTogg
 extern sTun_3030 cSplashToggles_m_CrystalMinPushOffSpeed_3030 __asm__("cSplashToggles_m_CrystalMinPushOffSpeed");
 extern sTun_3030 cSplashToggles_m_CrystalMaxPushOffSpeed_3030 __asm__("cSplashToggles_m_CrystalMaxPushOffSpeed");
 extern sTun_3030 cSplashToggles_m_CrystalMaxVelocity_3030 __asm__("cSplashToggles_m_CrystalMaxVelocity");
-extern sTun_3030 kSplashScreenCenter_3030 __asm__("kSplashScreenCenter");
-extern sTun_3030 D_004A55BC_3030 __asm__("D_004A55BC");
+extern t2Vector kSplashScreenCenter;
 
 // PORT: sqrt.s (sqrtf without errno check)
 static inline float sqrtf_3030(float x)
@@ -1805,7 +1801,7 @@ extern "C" void tCrystal_update_3030(sPart_3030* p, float t) __asm__("tCrystal_u
  *
  * Ages it by 1/60; when its jiggle timer (+0x40) runs out it picks a new one ("Crsytal Min/Max Time In One Jiggle
  * Direction") and a new random jiggle (+0x44, +0x48, "Crystal Min/Max Velocity Jiggle X/Y") that is added to the
- * velocity every frame. It is pushed away from the screen centre (kSplashScreenCenter, D_004A55BC) by a random "Crystal Min/Max
+ * velocity every frame. It is pushed away from the screen centre (kSplashScreenCenter) by a random "Crystal Min/Max
  * Push Off Speed" scaled by how far @p cameraSpeed is above "Min Velocity For Pushoff" towards 120 (clamped 0-1), grows by a
  * random "Crystal Min/Max Size Growth", has its speed capped at "Crystal Maximum Velocity" and moves by its velocity.
  *
@@ -1826,8 +1822,8 @@ extern "C" void tCrystal_update_3030(sPart_3030* crystal, float cameraSpeed)
     }
     crystal->vel.x += crystal->mSmallMovementX;
     crystal->vel.y += crystal->mSmallMovementY;
-    sV2_3030 dir = Normalize_3030(sV2_3030(crystal->pos.x - kSplashScreenCenter_3030.v,
-                                           crystal->pos.y - D_004A55BC_3030.v));
+    sV2_3030 dir = Normalize_3030(sV2_3030(crystal->pos.x - kSplashScreenCenter.x,
+                                           crystal->pos.y - kSplashScreenCenter.y));
     float k = clamp_3030((cameraSpeed - cSplashToggles_m_MinVelocityForPushoff_3030.v) / (120.0f - cSplashToggles_m_MinVelocityForPushoff_3030.v), 0.0f, 1.0f);
     {
         sV2_3030 push = dir * k * randRange_3030(cSplashToggles_m_CrystalMinPushOffSpeed_3030.v, cSplashToggles_m_CrystalMaxPushOffSpeed_3030.v);
@@ -1914,12 +1910,10 @@ struct sEm_3418 {
     float f38, f3C;
 };
 
-extern float D_004A5510_3418 __asm__("tCrystal_render_uv0");
-extern float D_004A5514_3418 __asm__("D_004A5514");
-extern int D_004A5518_3418 __asm__("tCrystal_render_uv0InitFlag");
-extern float D_004A5520_3418 __asm__("tCrystal_render_uv1");
-extern float D_004A5524_3418 __asm__("D_004A5524");
-extern int D_004A5528_3418 __asm__("tCrystal_render_uv1InitFlag");
+extern t2Vector tCrystal_render_uv0;
+extern int tCrystal_render_uv0InitFlag;
+extern t2Vector tCrystal_render_uv1;
+extern int tCrystal_render_uv1InitFlag;
 
 /**
  * Draws a screen-splash ice crystal as a rotated sprite offset by @p off.
@@ -1933,22 +1927,25 @@ extern int D_004A5528_3418 __asm__("tCrystal_render_uv1InitFlag");
  */
 void tCrystal::render(const t2Vector* off)
 {
-    if (D_004A5518_3418 == 0) {
-        D_004A5510_3418 = 0.0f;
-        D_004A5518_3418 = 1;
-        D_004A5514_3418 = 0.0f;
+    if (tCrystal_render_uv0InitFlag == 0) {
+        tCrystal_render_uv0.x = 0.0f;
+        tCrystal_render_uv0InitFlag = 1;
+        tCrystal_render_uv0.y = 0.0f;
     }
-    if (D_004A5528_3418 == 0) {
-        D_004A5528_3418 = 1;
-        D_004A5520_3418 = 1.0f;
-        D_004A5524_3418 = 1.0f;
+    if (tCrystal_render_uv1InitFlag == 0) {
+        tCrystal_render_uv1InitFlag = 1;
+        tCrystal_render_uv1.x = 1.0f;
+        tCrystal_render_uv1.y = 1.0f;
     }
     float fade = mAge / mDeath;
     sV4_3418 col = *(sV4_3418*)&mColour[0];
     fade = 1.0f - fade * fade;
     col.x *= fade;
     *GrMan->m_pCurrentDrawState->m_textureState.m_texid = ((sWorld_3418*)GrMan)->GetFB();
-    ((cGfx_3418*)cGraphicsMan_TheGraphicsMan)->DrawX((mRotation + mAge / mDeath * mRotationChangeOverLifetime) * 0.01745329424738884f, sPos_3418(mPosition[0] + off->x, mPosition[1] + off->y), *(t3Vector*)&mSize[0], *(t2Vector*)&D_004A5510_3418, *(t2Vector*)&D_004A5520_3418, col, 1);
+    ((cGfx_3418*)cGraphicsMan_TheGraphicsMan)->DrawX(
+        (mRotation + mAge / mDeath * mRotationChangeOverLifetime) * 0.01745329424738884f,
+        sPos_3418(mPosition[0] + off->x, mPosition[1] + off->y), *(t3Vector*)&mSize[0], tCrystal_render_uv0,
+        tCrystal_render_uv1, col, 1);
 }
 #endif
 

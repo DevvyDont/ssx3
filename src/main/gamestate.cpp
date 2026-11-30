@@ -1310,7 +1310,6 @@ extern int cPauseState_StackIdx;
 extern int cPauseState_Flags;
 extern int cPauseState_Stack[];
 extern int cPauseState_FlagsTable[];
-extern int D_004428F8[];
 
 
 
@@ -1328,7 +1327,7 @@ struct sGS_6418 {
 static inline void push2_6418()
 {
     cPauseState_Stack[++cPauseState_StackIdx] = 2;
-    cPauseState_Flags = D_004428F8[0];
+    cPauseState_Flags = cPauseState_FlagsTable[2];
 }
 
 static inline int atLeast_6418(int n)

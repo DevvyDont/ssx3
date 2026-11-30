@@ -2631,9 +2631,7 @@ extern void* PadCache;
 extern void* cWScriptMan_TheWScriptMan;
 // Pending script pause request; 0xFFFFFFFF = none (the store is lui/ori, so the global is unsigned).
 extern unsigned int cOVState_MESSAGECENTER_openRequest_4B48 __asm__("cOVState_MESSAGECENTER_openRequest");
-extern int D_004428F8[];
-extern int D_004428FC[];
-extern int D_00442920[];
+extern int cPauseState_FlagsTable[];
 extern char str_90bc_fail_b[];
 
 
@@ -2688,7 +2686,7 @@ static inline bool playing_4B48(char* pb)
  * Runs the in-game UI for one frame (overlays, script messages, pause requests) and decides whether the race updates.
  *
  * Calls cOVStateManager_update. While MenuSys (+0xA4) is not active, the next message of the world script manager's
- * queue is handled: kMissionCmd_MenuStart opens overlay 29 and pushes pause owner 3 (its flags from D_004428FC) with an
+ * queue is handled: kMissionCmd_MenuStart opens overlay 29 and pushes pause owner 3 (cPauseState_FlagsTable[3]) with an
  * icon sound; kMissionCmd_MenuFail runs cWScriptMan_doMissionCmd(..., kMissionCmd_Fail, ...) and either opens overlay
  * 0x1E with pause owner 3 (when the UI has no "fail" state) or pops the message. A pending script pause request
  * (cOVState_MESSAGECENTER_openRequest not 0xFFFFFFFF) opens overlay 34 with pause owner 0xC and clears the request. An active MenuSys is
@@ -2711,7 +2709,7 @@ bool cGame::updateUI()
             if (msg->Cmd == kMissionCmd_MenuStart) {
                 cOVStateManager_triggerOverlay(29);
                 cPauseState_Stack[++cPauseState_StackIdx] = 3;
-                cPauseState_Flags = D_004428FC[0];
+                cPauseState_Flags = cPauseState_FlagsTable[3];
                 cSSXAudio_PlayIconSound(cAudioInterface_bxAudio(), 4, 0, 1.0f);
                 return false;
             }
@@ -2722,7 +2720,7 @@ bool cGame::updateUI()
                         GetHashValue32(str_90bc_fail_b)) == 0) {
                     cOVStateManager_triggerOverlay(0x1E);
                     cPauseState_Stack[++cPauseState_StackIdx] = 3;
-                    cPauseState_Flags = D_004428FC[0];
+                    cPauseState_Flags = cPauseState_FlagsTable[3];
                     cUIEngine_update(UI);
                 } else {
                     ((sScript_4B48*)cWScriptMan_TheWScriptMan)->popMessage();
@@ -2734,7 +2732,7 @@ bool cGame::updateUI()
     if (pending_4B48()) {
         cOVStateManager_triggerOverlay(34);
         cPauseState_Stack[++cPauseState_StackIdx] = 0xC;
-        cPauseState_Flags = D_00442920[0];
+        cPauseState_Flags = cPauseState_FlagsTable[12];
         cOVState_MESSAGECENTER_openRequest_4B48 = 0xFFFFFFFF;
         cSSXAudio_StopRiderLoops(cAudioInterface_bxAudio());
         return false;
@@ -2749,7 +2747,7 @@ bool cGame::updateUI()
         cPadCache_clearAllVibrations(PadCache);
         cOVStateManager_triggerPauseMenu();
         cPauseState_Stack[++cPauseState_StackIdx] = 2;
-        cPauseState_Flags = D_004428F8[0];
+        cPauseState_Flags = cPauseState_FlagsTable[2];
         sUIObj_4B48* uiObject = ((sUIObj_4B48*)(UI)->mpInput);
         uiObject->vt[44].fn(vthis(uiObject, uiObject->vt[44]), *(unsigned char*)&PauseOwner);
         cSSXAudio_PauseAudio(cAudioInterface_bxAudio());

@@ -1246,8 +1246,7 @@ struct sHudRoot_D9A0 {
     sHudSprite* sprites[0x20];    // 0x494
 };
 extern int cOVStateHUD1P_renderWipeoutMeter_initFlag;
-extern float cOVStateHUD1P_renderWipeoutMeter_fillInset;
-extern float D_004A5B2C;
+extern t2Vector cOVStateHUD1P_renderWipeoutMeter_fillInset;
 extern sColour kWipeoutRecoverFillColour;
 extern "C" int cBENewPlayerInterface_getControllerMapping(void* iface, int a1);
 extern "C" void cOVStateHUD1P_renderQuad(void* self, void* pos, void* size, void* scale, void* col);
@@ -1268,7 +1267,8 @@ extern "C" void cOVStateHUD1P_renderQuad(void* self, void* pos, void* size, void
  * * bar->scale wide (scaled); when bar->count > 0 the "Wipeout Bar Mid" icons[17] stretched over the rest of the width
  * less two caps; and the cap again with its u mirrored. When @p fill > 0 an untextured quad (cOVStateHUD1P_renderQuad) in
  * kWipeoutRecoverFillColour, its alpha times @p alpha, one layer above the bar, fills (bar width - 2 * inset) * @p fill, the inset
- * being 3 (scaled; the function-static pair cOVStateHUD1P_renderWipeoutMeter_fillInset / D_004A5B2C, set once under the guard cOVStateHUD1P_renderWipeoutMeter_initFlag).
+ * being 3 (scaled; the function-static t2Vector cOVStateHUD1P_renderWipeoutMeter_fillInset, set once under the guard
+ * cOVStateHUD1P_renderWipeoutMeter_initFlag).
  *
  * @param fill  fill fraction of the bar; nothing is filled at 0 or below
  * @param alpha  opacity multiplier for the whole meter
@@ -1383,12 +1383,12 @@ extern "C" void cOVStateHUD1P_renderWipeoutMeter(float fill, float alpha, cOVSta
     {
         if (cOVStateHUD1P_renderWipeoutMeter_initFlag == 0) {
             cOVStateHUD1P_renderWipeoutMeter_initFlag = 1;
-            cOVStateHUD1P_renderWipeoutMeter_fillInset = 3.0f;
-            D_004A5B2C = 3.0f;
+            cOVStateHUD1P_renderWipeoutMeter_fillInset.x = 3.0f;
+            cOVStateHUD1P_renderWipeoutMeter_fillInset.y = 3.0f;
         }
         t2Vector fillInset;
-        fillInset.x = cOVStateHUD1P_renderWipeoutMeter_fillInset * sc.x;
-        fillInset.y = D_004A5B2C * sc.y;
+        fillInset.x = cOVStateHUD1P_renderWipeoutMeter_fillInset.x * sc.x;
+        fillInset.y = cOVStateHUD1P_renderWipeoutMeter_fillInset.y * sc.y;
         t2Vector fs;
         fs.x = (colourOrSize.x - (fillInset.x + fillInset.x)) * fill;
         fs.y = colourOrSize.y - (fillInset.y + fillInset.y);

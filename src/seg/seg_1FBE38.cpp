@@ -3829,9 +3829,16 @@ extern "C" t3Vector SignalFunc(int n, luno_cLunoCArg *params) {
 INCLUDE_ASM("seg/seg_1FBE38", HideInstanceFunc);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern unsigned D_004A5648_FB50 __asm__("HideInstanceFunc_init");
-extern WScriptNullType D_004A564C_FB50 __asm__("D_004A564C");
-extern int D_004A5650_FB50 __asm__("HideInstanceFunc_initFlag");
+// The parameter block (On Tour tHideInstanceData; same offsets) and its static defaults.
+struct tHideInstanceData {
+    unsigned int InstId;            // 0x00 [O] tResourceID
+    WScriptNullType null;           // 0x04 [O]
+    char unk_005[0x3];              // 0x05 padding
+};
+CHECK_OFFSET(tHideInstanceData, null, 0x04);
+CHECK_SIZE(tHideInstanceData, 0x8);
+extern tHideInstanceData sHideInstanceDefaults __asm__("HideInstanceFunc_init");
+extern int HideInstanceFunc_initFlag;
 extern int HideInstanceFunc_types[2];
 static inline tInstanceRecord *refToPtr_FB50(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_FB50(unsigned i) { if (i == 0) return 0; return refToPtr_FB50(i); }
@@ -3857,16 +3864,16 @@ extern "C" void* MEM_copy_FB50(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector HideInstanceFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A5650_FB50 == 0) {
-        D_004A5648_FB50 = 0xFFFFFFFF;
-        D_004A5650_FB50 = 1;
+    if (HideInstanceFunc_initFlag == 0) {
+        sHideInstanceDefaults.InstId = 0xFFFFFFFF;
+        HideInstanceFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb 0(sp)).
-        D_004A564C_FB50 = WScriptNullType(D_004A564C_FB50);
+        sHideInstanceDefaults.null = WScriptNullType(sHideInstanceDefaults.null);
     }
     unsigned buf64[2];
     unsigned *buf = buf64;
     buf64[0] = 0xFFFFFFFF;
-    MEM_copy_FB50(buf, &D_004A5648_FB50, 8);
+    MEM_copy_FB50(buf, &sHideInstanceDefaults, 8);
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
@@ -3918,8 +3925,15 @@ static inline tInstanceRecord *look_FD58(unsigned id) {
 }
 
 extern t3Vector luno_gLunoNil_FD58 __asm__("luno_gLunoNil");
-extern unsigned D_FD58 __asm__("D_004A5658");
-extern WScriptNullType D_004A565C;
+// The parameter block (On Tour tShowInstanceData; same offsets) and its static defaults.
+struct tShowInstanceData {
+    unsigned int InstId;            // 0x00 [O] tResourceID
+    WScriptNullType null;           // 0x04 [O]
+    char unk_005[0x3];              // 0x05 padding
+};
+CHECK_OFFSET(tShowInstanceData, null, 0x04);
+CHECK_SIZE(tShowInstanceData, 0x8);
+extern tShowInstanceData sShowInstanceDefaults __asm__("D_004A5658");
 extern int ShowInstanceFunc_initFlag;
 extern int ShowInstanceFunc_types;
 extern "C" void* MEM_copy_FD58(void*, void*, int) __asm__("MEM_copy");
@@ -3940,14 +3954,14 @@ extern "C" void* MEM_copy_FD58(void*, void*, int) __asm__("MEM_copy");
  */
 extern "C" t3Vector ShowInstanceFunc(int n, luno_cLunoCArg *params) {
     if (ShowInstanceFunc_initFlag == 0) {
-        D_FD58 = 0xFFFFFFFF;
+        sShowInstanceDefaults.InstId = 0xFFFFFFFF;
         ShowInstanceFunc_initFlag = 1;
-        D_004A565C = WScriptNullType(D_004A565C);
+        sShowInstanceDefaults.null = WScriptNullType(sShowInstanceDefaults.null);
     }
     unsigned buf64[2];
     unsigned *buf = buf64;
     buf[0] = 0xFFFFFFFF;
-    MEM_copy_FD58(buf, &D_FD58, 8);
+    MEM_copy_FD58(buf, &sShowInstanceDefaults, 8);
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
@@ -4307,8 +4321,15 @@ INCLUDE_ASM("seg/seg_1FBE38", LoseFocusFunc);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern t3Vector luno_gLunoNil_05E8 __asm__("luno_gLunoNil");
-extern unsigned D_05E8 __asm__("D_004A5678");
-extern WScriptNullType D_004A567C;
+// The parameter block (On Tour tLoseFocusData; same offsets) and its static defaults.
+struct tLoseFocusData {
+    unsigned int InstId;            // 0x00 [O] tResourceID
+    WScriptNullType null;           // 0x04 [O]
+    char unk_005[0x3];              // 0x05 padding
+};
+CHECK_OFFSET(tLoseFocusData, null, 0x04);
+CHECK_SIZE(tLoseFocusData, 0x8);
+extern tLoseFocusData sLoseFocusDefaults __asm__("D_004A5678");
 extern int LoseFocusFunc_initFlag;
 extern int LoseFocusFunc_types;
 extern "C" void* MEM_copy_05E8(void*, void*, int) __asm__("MEM_copy");
@@ -4331,14 +4352,14 @@ extern "C" void* MEM_copy_05E8(void*, void*, int) __asm__("MEM_copy");
  */
 extern "C" t3Vector LoseFocusFunc(int n, luno_cLunoCArg *params) {
     if (LoseFocusFunc_initFlag == 0) {
-        D_05E8 = 0xFFFFFFFF;
+        sLoseFocusDefaults.InstId = 0xFFFFFFFF;
         LoseFocusFunc_initFlag = 1;
-        D_004A567C = WScriptNullType(D_004A567C);
+        sLoseFocusDefaults.null = WScriptNullType(sLoseFocusDefaults.null);
     }
     unsigned buf64[2];
     unsigned *buf = buf64;
     buf[0] = 0xFFFFFFFF;
-    MEM_copy_05E8(buf, &D_05E8, 8);
+    MEM_copy_05E8(buf, &sLoseFocusDefaults, 8);
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
@@ -4369,9 +4390,16 @@ extern "C" t3Vector LoseFocusFunc(int n, luno_cLunoCArg *params) {
 INCLUDE_ASM("seg/seg_1FBE38", TransportFunc);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern unsigned D_004A5688_0770 __asm__("TransportFunc_init");
-extern WScriptNullType D_004A568C_0770 __asm__("D_004A568C");
-extern int D_004A5690_0770 __asm__("TransportFunc_initFlag");
+// The parameter block (On Tour tTransportData; same offsets) and its static defaults.
+struct tTransportData {
+    unsigned int InstId;            // 0x00 [O] tResourceID
+    WScriptNullType null;           // 0x04 [O]
+    char unk_005[0x3];              // 0x05 padding
+};
+CHECK_OFFSET(tTransportData, null, 0x04);
+CHECK_SIZE(tTransportData, 0x8);
+extern tTransportData sTransportDefaults __asm__("TransportFunc_init");
+extern int TransportFunc_initFlag;
 extern int TransportFunc_types[2];
 static inline tInstanceRecord *refToPtr_0770(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_0770(unsigned i) { if (i == 0) return 0; return refToPtr_0770(i); }
@@ -4395,16 +4423,16 @@ extern "C" void* MEM_copy_0770(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector TransportFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A5690_0770 == 0) {
-        D_004A5688_0770 = 0xFFFFFFFF;
-        D_004A5690_0770 = 1;
+    if (TransportFunc_initFlag == 0) {
+        sTransportDefaults.InstId = 0xFFFFFFFF;
+        TransportFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb 0(sp)).
-        D_004A568C_0770 = WScriptNullType(D_004A568C_0770);
+        sTransportDefaults.null = WScriptNullType(sTransportDefaults.null);
     }
     unsigned buf64[2];
     unsigned *buf = buf64;
     buf64[0] = 0xFFFFFFFF;
-    MEM_copy_0770(buf, &D_004A5688_0770, 8);
+    MEM_copy_0770(buf, &sTransportDefaults, 8);
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
@@ -4445,9 +4473,16 @@ extern "C" t3Vector TransportFunc(int n, luno_cLunoCArg *params) {
 INCLUDE_ASM("seg/seg_1FBE38", SetupMissionRiderFunc);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern unsigned D_004A5698_0948 __asm__("SetupMissionRiderFunc_init");
-extern WScriptNullType D_004A569C_0948 __asm__("D_004A569C");
-extern int D_004A56A0_0948 __asm__("SetupMissionRiderFunc_initFlag");
+// The parameter block (tSetupMissionRiderData, names ours, shaped as the others) and its static defaults.
+struct tSetupMissionRiderData {
+    unsigned int InstId;            // 0x00 (names ours) the instance id, as the others
+    WScriptNullType null;           // 0x04 [O]
+    char unk_005[0x3];              // 0x05 padding
+};
+CHECK_OFFSET(tSetupMissionRiderData, null, 0x04);
+CHECK_SIZE(tSetupMissionRiderData, 0x8);
+extern tSetupMissionRiderData sSetupMissionRiderDefaults __asm__("SetupMissionRiderFunc_init");
+extern int SetupMissionRiderFunc_initFlag;
 extern int SetupMissionRiderFunc_types[2];
 static inline tInstanceRecord *refToPtr_0948(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_0948(unsigned i) { if (i == 0) return 0; return refToPtr_0948(i); }
@@ -4471,16 +4506,16 @@ extern "C" void* MEM_copy_0948(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector SetupMissionRiderFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A56A0_0948 == 0) {
-        D_004A5698_0948 = 0xFFFFFFFF;
-        D_004A56A0_0948 = 1;
+    if (SetupMissionRiderFunc_initFlag == 0) {
+        sSetupMissionRiderDefaults.InstId = 0xFFFFFFFF;
+        SetupMissionRiderFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb 0(sp)).
-        D_004A569C_0948 = WScriptNullType(D_004A569C_0948);
+        sSetupMissionRiderDefaults.null = WScriptNullType(sSetupMissionRiderDefaults.null);
     }
     unsigned buf64[2];
     unsigned *buf = buf64;
     buf64[0] = 0xFFFFFFFF;
-    MEM_copy_0948(buf, &D_004A5698_0948, 8);
+    MEM_copy_0948(buf, &sSetupMissionRiderDefaults, 8);
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
@@ -5101,9 +5136,16 @@ extern luno_cLunoVar luno_gLunoNil_1560 __asm__("luno_gLunoNil");
 
 extern int CollectCountFunc_types_1560[2] __asm__("CollectCountFunc_types");
 extern "C" int cWScriptMan_collectCount(cWScriptMan*, unsigned);
-extern int D_004A56C8_1560 __asm__("CollectCountFunc_initFlag");
-extern unsigned D_004A56C0_1560 __asm__("CollectCountFunc_init");
-extern WScriptNullType D_004A56C4_1560 __asm__("D_004A56C4");
+// The parameter block (On Tour tCollectCountData; same offsets) and its static defaults.
+struct tCollectCountData {
+    unsigned int PoolId;            // 0x00 [O]
+    WScriptNullType null;           // 0x04 [O]
+    char unk_005[0x3];              // 0x05 padding
+};
+CHECK_OFFSET(tCollectCountData, null, 0x04);
+CHECK_SIZE(tCollectCountData, 0x8);
+extern tCollectCountData sCollectCountDefaults __asm__("CollectCountFunc_init");
+extern int CollectCountFunc_initFlag;
 /**
  * Script function (gLunoCFunctions[53]): returns how many items of a collection pool are collected
  * (cWScriptMan_collectCount).
@@ -5120,16 +5162,16 @@ extern WScriptNullType D_004A56C4_1560 __asm__("D_004A56C4");
  * @return self, set to an int script value
  */
 extern "C" void* CollectCountFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* params) {
-    if (D_004A56C8_1560 == 0) {
+    if (CollectCountFunc_initFlag == 0) {
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
-        D_004A56C4_1560 = WScriptNullType(D_004A56C4_1560);
-        D_004A56C0_1560 = -1;
-        D_004A56C8_1560 = 1;
+        sCollectCountDefaults.null = WScriptNullType(sCollectCountDefaults.null);
+        sCollectCountDefaults.PoolId = -1;
+        CollectCountFunc_initFlag = 1;
     }
     int block[4] __attribute__((aligned(16)));
     int* vp = block;
-    MEM_copy(vp, &D_004A56C0_1560, 8);
+    MEM_copy(vp, &sCollectCountDefaults, 8);
     luno_cLunoCArg* curArg = params;
     for (int i = 0; i < n; i++, curArg++) {
         int k = curArg->Index;
@@ -5163,8 +5205,15 @@ static inline tInstanceRecord *look_1680(unsigned id) {
 }
 
 float *luno_cLunoVar_castFloat_1680(void*) __asm__("luno_cLunoVar_castFloat__FPv");
-extern unsigned D_1680 __asm__("D_004A56D0");
-extern WScriptNullType D_004A56D4;
+// The parameter block (On Tour tAnimFrameData; same offsets) and its static defaults.
+struct tAnimFrameData {
+    unsigned int InstId;            // 0x00 [O] tResourceID
+    WScriptNullType null;           // 0x04 [O]
+    char unk_005[0x3];              // 0x05 padding
+};
+CHECK_OFFSET(tAnimFrameData, null, 0x04);
+CHECK_SIZE(tAnimFrameData, 0x8);
+extern tAnimFrameData sAnimFrameDefaults __asm__("D_004A56D0");
 extern int AnimFrameFunc_initFlag;
 extern int AnimFrameFunc_types;
 extern "C" void* MEM_copy_1680(void*, void*, int) __asm__("MEM_copy");
@@ -5187,14 +5236,14 @@ extern "C" void* MEM_copy_1680(void*, void*, int) __asm__("MEM_copy");
  */
 extern "C" luno_cLunoVar* AnimFrameFunc(luno_cLunoVar *ret, int n, luno_cLunoCArg *params) {
     if (AnimFrameFunc_initFlag == 0) {
-        D_1680 = 0xFFFFFFFF;
+        sAnimFrameDefaults.InstId = 0xFFFFFFFF;
         AnimFrameFunc_initFlag = 1;
-        D_004A56D4 = WScriptNullType(D_004A56D4);
+        sAnimFrameDefaults.null = WScriptNullType(sAnimFrameDefaults.null);
     }
     unsigned buf64[2];
     unsigned *buf = buf64;
     buf[0] = 0xFFFFFFFF;
-    MEM_copy_1680(buf, &D_1680, 8);
+    MEM_copy_1680(buf, &sAnimFrameDefaults, 8);
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
@@ -5235,8 +5284,15 @@ static inline tInstanceRecord *look_1830(unsigned id) {
 }
 
 int *luno_cLunoVar_castInt(void*);
-extern unsigned D_1830 __asm__("D_004A56E0");
-extern WScriptNullType D_004A56E4;
+// The parameter block (On Tour tAnimDirData; same offsets) and its static defaults.
+struct tAnimDirData {
+    unsigned int InstId;            // 0x00 [O] tResourceID
+    WScriptNullType null;           // 0x04 [O]
+    char unk_005[0x3];              // 0x05 padding
+};
+CHECK_OFFSET(tAnimDirData, null, 0x04);
+CHECK_SIZE(tAnimDirData, 0x8);
+extern tAnimDirData sAnimDirDefaults __asm__("D_004A56E0");
 extern int AnimDirFunc_initFlag;
 extern int AnimDirFunc_types;
 extern "C" void* MEM_copy_1830(void*, void*, int) __asm__("MEM_copy");
@@ -5259,14 +5315,14 @@ extern "C" void* MEM_copy_1830(void*, void*, int) __asm__("MEM_copy");
  */
 extern "C" luno_cLunoVar* AnimDirFunc(luno_cLunoVar *ret, int n, luno_cLunoCArg *params) {
     if (AnimDirFunc_initFlag == 0) {
-        D_1830 = 0xFFFFFFFF;
+        sAnimDirDefaults.InstId = 0xFFFFFFFF;
         AnimDirFunc_initFlag = 1;
-        D_004A56E4 = WScriptNullType(D_004A56E4);
+        sAnimDirDefaults.null = WScriptNullType(sAnimDirDefaults.null);
     }
     unsigned buf64[2];
     unsigned *buf = buf64;
     buf[0] = 0xFFFFFFFF;
-    MEM_copy_1830(buf, &D_1830, 8);
+    MEM_copy_1830(buf, &sAnimDirDefaults, 8);
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
@@ -5396,9 +5452,16 @@ extern "C" luno_cLunoVar* FrameUpdateEventFunc(luno_cLunoVar *ret, int n, luno_c
 INCLUDE_ASM("seg/seg_1FBE38", GotoTaskFunc);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern unsigned D_004A56F0_1B88 __asm__("GotoTaskFunc_init");
-extern WScriptNullType D_004A56F4_1B88 __asm__("D_004A56F4");
-extern int D_004A56F8_1B88 __asm__("GotoTaskFunc_initFlag");
+// The parameter block (On Tour tGotoTaskData; same offsets) and its static defaults.
+struct tGotoTaskData {
+    unsigned int TaskId;            // 0x00 [O]
+    WScriptNullType null;           // 0x04 [O]
+    char unk_005[0x3];              // 0x05 padding
+};
+CHECK_OFFSET(tGotoTaskData, null, 0x04);
+CHECK_SIZE(tGotoTaskData, 0x8);
+extern tGotoTaskData sGotoTaskDefaults __asm__("GotoTaskFunc_init");
+extern int GotoTaskFunc_initFlag;
 extern int GotoTaskFunc_types_1B88[2] __asm__("GotoTaskFunc_types");
 extern "C" void MEM_copy(void*, void*, int);
 extern "C" void cWScriptMan_gotoTask(cWScriptMan*, int);
@@ -5420,16 +5483,16 @@ int* luno_cLunoVar_castInt(void*);
  * @return self, set to int 0
  */
 extern "C" void* GotoTaskFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* params) {
-    if (D_004A56F8_1B88 == 0) {
+    if (GotoTaskFunc_initFlag == 0) {
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
-        D_004A56F4_1B88 = WScriptNullType(D_004A56F4_1B88);
-        D_004A56F0_1B88 = -1;
-        D_004A56F8_1B88 = 1;
+        sGotoTaskDefaults.null = WScriptNullType(sGotoTaskDefaults.null);
+        sGotoTaskDefaults.TaskId = -1;
+        GotoTaskFunc_initFlag = 1;
     }
     int block[4] __attribute__((aligned(16)));
     int* vp = block;
-    MEM_copy(vp, &D_004A56F0_1B88, 8);
+    MEM_copy(vp, &sGotoTaskDefaults, 8);
     luno_cLunoCArg* curArg = params;
     for (int i = 0; i < n; i++, curArg++) {
         int k = curArg->Index;
@@ -5446,9 +5509,16 @@ extern "C" void* GotoTaskFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* params
 INCLUDE_ASM("seg/seg_1FBE38", AdvanceToTaskFunc);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern unsigned D_004A5700_1C80 __asm__("AdvanceToTaskFunc_init");
-extern WScriptNullType D_004A5704_1C80 __asm__("D_004A5704");
-extern int D_004A5708_1C80 __asm__("AdvanceToTaskFunc_initFlag");
+// The parameter block (On Tour tAdvanceToTaskData; same offsets) and its static defaults.
+struct tAdvanceToTaskData {
+    unsigned int TaskId;            // 0x00 [O]
+    WScriptNullType null;           // 0x04 [O]
+    char unk_005[0x3];              // 0x05 padding
+};
+CHECK_OFFSET(tAdvanceToTaskData, null, 0x04);
+CHECK_SIZE(tAdvanceToTaskData, 0x8);
+extern tAdvanceToTaskData sAdvanceToTaskDefaults __asm__("AdvanceToTaskFunc_init");
+extern int AdvanceToTaskFunc_initFlag;
 extern int AdvanceToTaskFunc_types_1C80[2] __asm__("AdvanceToTaskFunc_types");
 extern "C" void MEM_copy(void*, void*, int);
 extern "C" void cWScriptMan_advanceToTask(cWScriptMan*, int);
@@ -5470,16 +5540,16 @@ int* luno_cLunoVar_castInt(void*);
  * @return self, set to int 0
  */
 extern "C" void* AdvanceToTaskFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* params) {
-    if (D_004A5708_1C80 == 0) {
+    if (AdvanceToTaskFunc_initFlag == 0) {
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
-        D_004A5704_1C80 = WScriptNullType(D_004A5704_1C80);
-        D_004A5700_1C80 = -1;
-        D_004A5708_1C80 = 1;
+        sAdvanceToTaskDefaults.null = WScriptNullType(sAdvanceToTaskDefaults.null);
+        sAdvanceToTaskDefaults.TaskId = -1;
+        AdvanceToTaskFunc_initFlag = 1;
     }
     int block[4] __attribute__((aligned(16)));
     int* vp = block;
-    MEM_copy(vp, &D_004A5700_1C80, 8);
+    MEM_copy(vp, &sAdvanceToTaskDefaults, 8);
     luno_cLunoCArg* curArg = params;
     for (int i = 0; i < n; i++, curArg++) {
         int k = curArg->Index;
@@ -5496,9 +5566,16 @@ extern "C" void* AdvanceToTaskFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* p
 INCLUDE_ASM("seg/seg_1FBE38", RiderInVolumeFunc);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern unsigned D_004A5710_1D78 __asm__("RiderInVolumeFunc_init");
-extern WScriptNullType D_004A5714_1D78 __asm__("D_004A5714");
-extern int D_004A5718_1D78 __asm__("RiderInVolumeFunc_initFlag");
+// The parameter block (On Tour tRiderInVolumeData; same offsets) and its static defaults.
+struct tRiderInVolumeData {
+    unsigned int InstId;            // 0x00 [O] tResourceID
+    WScriptNullType null;           // 0x04 [O]
+    char unk_005[0x3];              // 0x05 padding
+};
+CHECK_OFFSET(tRiderInVolumeData, null, 0x04);
+CHECK_SIZE(tRiderInVolumeData, 0x8);
+extern tRiderInVolumeData sRiderInVolumeDefaults __asm__("RiderInVolumeFunc_init");
+extern int RiderInVolumeFunc_initFlag;
 extern int RiderInVolumeFunc_types[2];
 static inline tInstanceRecord *refToPtr_1D78(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_1D78(unsigned i) { if (i == 0) return 0; return refToPtr_1D78(i); }
@@ -5526,16 +5603,16 @@ int* luno_cLunoVar_castInt_1D78(void*) __asm__("luno_cLunoVar_castInt__FPv");
  * @return self, set to int 1 or 0
  */
 extern "C" void* RiderInVolumeFunc(luno_cLunoVar* self, int n, luno_cLunoCArg *params) {
-    if (D_004A5718_1D78 == 0) {
-        D_004A5710_1D78 = 0xFFFFFFFF;
-        D_004A5718_1D78 = 1;
+    if (RiderInVolumeFunc_initFlag == 0) {
+        sRiderInVolumeDefaults.InstId = 0xFFFFFFFF;
+        RiderInVolumeFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb 0(sp)).
-        D_004A5714_1D78 = WScriptNullType(D_004A5714_1D78);
+        sRiderInVolumeDefaults.null = WScriptNullType(sRiderInVolumeDefaults.null);
     }
     unsigned buf64[2];
     unsigned *buf = buf64;
     buf64[0] = 0xFFFFFFFF;
-    MEM_copy_1D78(buf, &D_004A5710_1D78, 8);
+    MEM_copy_1D78(buf, &sRiderInVolumeDefaults, 8);
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
@@ -5582,9 +5659,16 @@ done:
 INCLUDE_ASM("seg/seg_1FBE38", SetGamePathFunc);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern int D_004A5720_1F48 __asm__("SetGamePathFunc_init");
-extern WScriptNullType D_004A5724_1F48 __asm__("D_004A5724");
-extern int D_004A5728_1F48 __asm__("SetGamePathFunc_initFlag");
+// The parameter block (On Tour tSetGamePathData; same offsets) and its static defaults.
+struct tSetGamePathData {
+    int Path;                       // 0x00 [O]
+    WScriptNullType null;           // 0x04 [O]
+    char unk_005[0x3];              // 0x05 padding
+};
+CHECK_OFFSET(tSetGamePathData, null, 0x04);
+CHECK_SIZE(tSetGamePathData, 0x8);
+extern tSetGamePathData sSetGamePathDefaults __asm__("SetGamePathFunc_init");
+extern int SetGamePathFunc_initFlag;
 extern int SetGamePathFunc_types_1F48[2] __asm__("SetGamePathFunc_types");
 extern "C" void MEM_copy(void*, void*, int);
 extern "C" void setGamePath_1F48(int) __asm__("setGamePath");
@@ -5605,16 +5689,16 @@ extern luno_cLunoVar luno_gLunoNil_1F48 __asm__("luno_gLunoNil");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" luno_cLunoVar SetGamePathFunc(int n, luno_cLunoCArg* params) {
-    if (D_004A5728_1F48 == 0) {
-        D_004A5720_1F48 = -1;
-        D_004A5728_1F48 = 1;
+    if (SetGamePathFunc_initFlag == 0) {
+        sSetGamePathDefaults.Path = -1;
+        SetGamePathFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
-        D_004A5724_1F48 = WScriptNullType(D_004A5724_1F48);
+        sSetGamePathDefaults.null = WScriptNullType(sSetGamePathDefaults.null);
     }
     int block[4] __attribute__((aligned(16)));
     int* vp = block;
-    MEM_copy(vp, &D_004A5720_1F48, 8);
+    MEM_copy(vp, &sSetGamePathDefaults, 8);
     luno_cLunoCArg* curArg = params;
     for (int i = 0; i < n; i++, curArg++) {
         int k = curArg->Index;
@@ -5957,9 +6041,16 @@ extern "C" void* cParticleNode_cParticleNode1(void*, int, void*, void*, void*);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int IsGamePathFunc_types_2680[2] __asm__("IsGamePathFunc_types");
 extern "C" bool isGamePath(unsigned);
-extern int D_004A5740_2680 __asm__("IsGamePathFunc_initFlag");
-extern int D_004A5738_2680 __asm__("IsGamePathFunc_init");
-extern WScriptNullType D_004A573C_2680 __asm__("D_004A573C");
+// The parameter block (On Tour tIsGamePathData; same offsets) and its static defaults.
+struct tIsGamePathData {
+    int Path;                       // 0x00 [O]
+    WScriptNullType null;           // 0x04 [O]
+    char unk_005[0x3];              // 0x05 padding
+};
+CHECK_OFFSET(tIsGamePathData, null, 0x04);
+CHECK_SIZE(tIsGamePathData, 0x8);
+extern tIsGamePathData sIsGamePathDefaults __asm__("IsGamePathFunc_init");
+extern int IsGamePathFunc_initFlag;
 /**
  * Script function (gLunoCFunctions[42]): returns whether the game is on a given game path.
  *
@@ -5975,15 +6066,15 @@ extern WScriptNullType D_004A573C_2680 __asm__("D_004A573C");
  * @return @p ret
  */
 extern "C" cLunoValue* IsGamePathFunc(cLunoValue* ret, int n, luno_cLunoCArg* params) {
-    if (D_004A5740_2680 == 0) {
+    if (IsGamePathFunc_initFlag == 0) {
         // NOTE: guarded static-local init (defaults record = { int, WScriptNullType }).
-        D_004A5738_2680 = -1;
-        D_004A573C_2680 = WScriptNullType(D_004A573C_2680);
-        D_004A5740_2680 = 1;
+        sIsGamePathDefaults.Path = -1;
+        sIsGamePathDefaults.null = WScriptNullType(sIsGamePathDefaults.null);
+        IsGamePathFunc_initFlag = 1;
     }
     int fields[4];
     int* vp;
-    BIND_UNPACK_ARGS_1FBE38(vp, fields, &D_004A5738_2680, 8, IsGamePathFunc_types_2680, n, params);
+    BIND_UNPACK_ARGS_1FBE38(vp, fields, &sIsGamePathDefaults, 8, IsGamePathFunc_types_2680, n, params);
     BIND_SET_RESULT_1FBE38(ret, isGamePath(vp[0]));
     return ret;
 }
@@ -6015,9 +6106,16 @@ extern "C" void* cParticleNode_cParticleNode1(void*, int, void*, void*, void*);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int IsGameModeFunc_types_2778[2] __asm__("IsGameModeFunc_types");
 extern "C" bool isGameMode(unsigned);
-extern int D_004A5750_2778 __asm__("IsGameModeFunc_initFlag");
-extern int D_004A5748_2778 __asm__("IsGameModeFunc_init");
-extern WScriptNullType D_004A574C_2778 __asm__("D_004A574C");
+// The parameter block (On Tour tIsGameModeData; same offsets) and its static defaults.
+struct tIsGameModeData {
+    int Mode;                       // 0x00 [O]
+    WScriptNullType null;           // 0x04 [O]
+    char unk_005[0x3];              // 0x05 padding
+};
+CHECK_OFFSET(tIsGameModeData, null, 0x04);
+CHECK_SIZE(tIsGameModeData, 0x8);
+extern tIsGameModeData sIsGameModeDefaults __asm__("IsGameModeFunc_init");
+extern int IsGameModeFunc_initFlag;
 /**
  * Script function (gLunoCFunctions[43]): returns whether the game is in a given game mode.
  *
@@ -6033,15 +6131,15 @@ extern WScriptNullType D_004A574C_2778 __asm__("D_004A574C");
  * @return @p ret
  */
 extern "C" cLunoValue* IsGameModeFunc(cLunoValue* ret, int n, luno_cLunoCArg* params) {
-    if (D_004A5750_2778 == 0) {
+    if (IsGameModeFunc_initFlag == 0) {
         // NOTE: guarded static-local init (defaults record = { int, WScriptNullType }).
-        D_004A5748_2778 = -1;
-        D_004A574C_2778 = WScriptNullType(D_004A574C_2778);
-        D_004A5750_2778 = 1;
+        sIsGameModeDefaults.Mode = -1;
+        sIsGameModeDefaults.null = WScriptNullType(sIsGameModeDefaults.null);
+        IsGameModeFunc_initFlag = 1;
     }
     int fields[4];
     int* vp;
-    BIND_UNPACK_ARGS_1FBE38(vp, fields, &D_004A5748_2778, 8, IsGameModeFunc_types_2778, n, params);
+    BIND_UNPACK_ARGS_1FBE38(vp, fields, &sIsGameModeDefaults, 8, IsGameModeFunc_types_2778, n, params);
     BIND_SET_RESULT_1FBE38(ret, isGameMode(vp[0]));
     return ret;
 }
@@ -6073,9 +6171,16 @@ extern "C" void* cParticleNode_cParticleNode1(void*, int, void*, void*, void*);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int IsGameEventFunc_types_2870[2] __asm__("IsGameEventFunc_types");
 extern "C" bool isGameEvent(unsigned);
-extern int D_004A5760_2870 __asm__("IsGameEventFunc_initFlag");
-extern int D_004A5758_2870 __asm__("IsGameEventFunc_init");
-extern WScriptNullType D_004A575C_2870 __asm__("D_004A575C");
+// The parameter block (On Tour tIsGameEventData; same offsets) and its static defaults.
+struct tIsGameEventData {
+    int Event;                      // 0x00 [O]
+    WScriptNullType null;           // 0x04 [O]
+    char unk_005[0x3];              // 0x05 padding
+};
+CHECK_OFFSET(tIsGameEventData, null, 0x04);
+CHECK_SIZE(tIsGameEventData, 0x8);
+extern tIsGameEventData sIsGameEventDefaults __asm__("IsGameEventFunc_init");
+extern int IsGameEventFunc_initFlag;
 /**
  * Script function (gLunoCFunctions[108]): returns whether the game is running a given game event.
  *
@@ -6092,15 +6197,15 @@ extern WScriptNullType D_004A575C_2870 __asm__("D_004A575C");
  * @return @p ret
  */
 extern "C" cLunoValue* IsGameEventFunc(cLunoValue* ret, int n, luno_cLunoCArg* params) {
-    if (D_004A5760_2870 == 0) {
+    if (IsGameEventFunc_initFlag == 0) {
         // NOTE: guarded static-local init (defaults record = { int, WScriptNullType }).
-        D_004A5758_2870 = -1;
-        D_004A575C_2870 = WScriptNullType(D_004A575C_2870);
-        D_004A5760_2870 = 1;
+        sIsGameEventDefaults.Event = -1;
+        sIsGameEventDefaults.null = WScriptNullType(sIsGameEventDefaults.null);
+        IsGameEventFunc_initFlag = 1;
     }
     int fields[4];
     int* vp;
-    BIND_UNPACK_ARGS_1FBE38(vp, fields, &D_004A5758_2870, 8, IsGameEventFunc_types_2870, n, params);
+    BIND_UNPACK_ARGS_1FBE38(vp, fields, &sIsGameEventDefaults, 8, IsGameEventFunc_types_2870, n, params);
     BIND_SET_RESULT_1FBE38(ret, isGameEvent(vp[0]));
     return ret;
 }
@@ -6115,9 +6220,16 @@ int* luno_cLunoVar_castInt(void*);
 extern luno_cLunoVar luno_gLunoNil_2968 __asm__("luno_gLunoNil");
 
 extern int SetCurrentInstanceFunc_types_2968[2] __asm__("SetCurrentInstanceFunc_types");
-extern int D_004A5770_2968 __asm__("SetCurrentInstanceFunc_initFlag");
-extern unsigned D_004A5768_2968 __asm__("SetCurrentInstanceFunc_init");
-extern WScriptNullType D_004A576C_2968 __asm__("D_004A576C");
+// The parameter block (On Tour tSetCurrentInstanceData; same offsets) and its static defaults.
+struct tSetCurrentInstanceData {
+    unsigned int InstId;            // 0x00 [O] tResourceID
+    WScriptNullType null;           // 0x04 [O]
+    char unk_005[0x3];              // 0x05 padding
+};
+CHECK_OFFSET(tSetCurrentInstanceData, null, 0x04);
+CHECK_SIZE(tSetCurrentInstanceData, 0x8);
+extern tSetCurrentInstanceData sSetCurrentInstanceDefaults __asm__("SetCurrentInstanceFunc_init");
+extern int SetCurrentInstanceFunc_initFlag;
 /**
  * Script function (gLunoCFunctions[44]): makes a world instance the script's current instance.
  *
@@ -6133,17 +6245,17 @@ extern WScriptNullType D_004A576C_2968 __asm__("D_004A576C");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" luno_cLunoVar SetCurrentInstanceFunc(int n, luno_cLunoCArg* params) {
-    if (D_004A5770_2968 == 0) {
+    if (SetCurrentInstanceFunc_initFlag == 0) {
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
-        D_004A576C_2968 = WScriptNullType(D_004A576C_2968);
-        D_004A5768_2968 = -1;
-        D_004A5770_2968 = 1;
+        sSetCurrentInstanceDefaults.null = WScriptNullType(sSetCurrentInstanceDefaults.null);
+        sSetCurrentInstanceDefaults.InstId = -1;
+        SetCurrentInstanceFunc_initFlag = 1;
     }
     unsigned block[4] __attribute__((aligned(16)));
     unsigned* vp = block;
     vp[0] = 0xFFFFFFFFu;
-    MEM_copy(vp, &D_004A5768_2968, 8);
+    MEM_copy(vp, &sSetCurrentInstanceDefaults, 8);
     luno_cLunoCArg* curArg = params;
     for (int i = 0; i < n; i++, curArg++) {
         int k = curArg->Index;
@@ -6234,9 +6346,16 @@ extern luno_cLunoVar luno_gLunoNil_2BD8 __asm__("luno_gLunoNil");
 
 extern int EndMissionFunc_types_2BD8[2] __asm__("EndMissionFunc_types");
 extern "C" void cWScriptMan_doMissionCmd(cWScriptMan*, int, int, int);
-extern int D_004A5780_2BD8 __asm__("EndMissionFunc_initFlag");
-extern unsigned D_004A5778_2BD8 __asm__("EndMissionFunc_init");
-extern WScriptNullType D_004A577C_2BD8 __asm__("D_004A577C");
+// The parameter block (On Tour tEndMissionData; same offsets) and its static defaults.
+struct tEndMissionData {
+    unsigned int MissionId;         // 0x00 [O]
+    WScriptNullType null;           // 0x04 [O]
+    char unk_005[0x3];              // 0x05 padding
+};
+CHECK_OFFSET(tEndMissionData, null, 0x04);
+CHECK_SIZE(tEndMissionData, 0x8);
+extern tEndMissionData sEndMissionDefaults __asm__("EndMissionFunc_init");
+extern int EndMissionFunc_initFlag;
 /**
  * Script function (gLunoCFunctions[51]): ends a mission (mission command 0).
  *
@@ -6251,16 +6370,16 @@ extern WScriptNullType D_004A577C_2BD8 __asm__("D_004A577C");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" luno_cLunoVar EndMissionFunc(int n, luno_cLunoCArg* params) {
-    if (D_004A5780_2BD8 == 0) {
+    if (EndMissionFunc_initFlag == 0) {
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
-        D_004A577C_2BD8 = WScriptNullType(D_004A577C_2BD8);
-        D_004A5778_2BD8 = -1;
-        D_004A5780_2BD8 = 1;
+        sEndMissionDefaults.null = WScriptNullType(sEndMissionDefaults.null);
+        sEndMissionDefaults.MissionId = -1;
+        EndMissionFunc_initFlag = 1;
     }
     int block[4] __attribute__((aligned(16)));
     int* vp = block;
-    MEM_copy(vp, &D_004A5778_2BD8, 8);
+    MEM_copy(vp, &sEndMissionDefaults, 8);
     luno_cLunoCArg* curArg = params;
     for (int i = 0; i < n; i++, curArg++) {
         int k = curArg->Index;
@@ -6281,9 +6400,16 @@ extern luno_cLunoVar luno_gLunoNil_2CE8 __asm__("luno_gLunoNil");
 
 extern int EndProcessFunc_types_2CE8[2] __asm__("EndProcessFunc_types");
 extern "C" void cWScriptMan_doProcessCmd(cWScriptMan*, int, int);
-extern int D_004A5790_2CE8 __asm__("EndProcessFunc_initFlag");
-extern unsigned D_004A5788_2CE8 __asm__("EndProcessFunc_init");
-extern WScriptNullType D_004A578C_2CE8 __asm__("D_004A578C");
+// The parameter block (On Tour tEndProcessData; same offsets) and its static defaults.
+struct tEndProcessData {
+    unsigned int ProcessId;         // 0x00 [O]
+    WScriptNullType null;           // 0x04 [O]
+    char unk_005[0x3];              // 0x05 padding
+};
+CHECK_OFFSET(tEndProcessData, null, 0x04);
+CHECK_SIZE(tEndProcessData, 0x8);
+extern tEndProcessData sEndProcessDefaults __asm__("EndProcessFunc_init");
+extern int EndProcessFunc_initFlag;
 /**
  * Script function (gLunoCFunctions[46]): stops a script process (process command 0).
  *
@@ -6298,16 +6424,16 @@ extern WScriptNullType D_004A578C_2CE8 __asm__("D_004A578C");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" luno_cLunoVar EndProcessFunc(int n, luno_cLunoCArg* params) {
-    if (D_004A5790_2CE8 == 0) {
+    if (EndProcessFunc_initFlag == 0) {
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
-        D_004A578C_2CE8 = WScriptNullType(D_004A578C_2CE8);
-        D_004A5788_2CE8 = -1;
-        D_004A5790_2CE8 = 1;
+        sEndProcessDefaults.null = WScriptNullType(sEndProcessDefaults.null);
+        sEndProcessDefaults.ProcessId = -1;
+        EndProcessFunc_initFlag = 1;
     }
     int block[4] __attribute__((aligned(16)));
     int* vp = block;
-    MEM_copy(vp, &D_004A5788_2CE8, 8);
+    MEM_copy(vp, &sEndProcessDefaults, 8);
     luno_cLunoCArg* curArg = params;
     for (int i = 0; i < n; i++, curArg++) {
         int k = curArg->Index;
@@ -6328,9 +6454,16 @@ extern luno_cLunoVar luno_gLunoNil_2DF0 __asm__("luno_gLunoNil");
 
 extern int EndTaskFunc_types_2DF0[2] __asm__("EndTaskFunc_types");
 extern "C" void cWScriptMan_doProcessCmd(cWScriptMan*, int, int);
-extern int D_004A57A0_2DF0 __asm__("EndTaskFunc_initFlag");
-extern unsigned D_004A5798_2DF0 __asm__("EndTaskFunc_init");
-extern WScriptNullType D_004A579C_2DF0 __asm__("D_004A579C");
+// The parameter block (On Tour tEndTaskData; same offsets) and its static defaults.
+struct tEndTaskData {
+    unsigned int ProcessId;         // 0x00 [O]
+    WScriptNullType null;           // 0x04 [O]
+    char unk_005[0x3];              // 0x05 padding
+};
+CHECK_OFFSET(tEndTaskData, null, 0x04);
+CHECK_SIZE(tEndTaskData, 0x8);
+extern tEndTaskData sEndTaskDefaults __asm__("EndTaskFunc_init");
+extern int EndTaskFunc_initFlag;
 /**
  * Script function (gLunoCFunctions[47]): ends a script process's current task (process command 2).
  *
@@ -6345,16 +6478,16 @@ extern WScriptNullType D_004A579C_2DF0 __asm__("D_004A579C");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" luno_cLunoVar EndTaskFunc(int n, luno_cLunoCArg* params) {
-    if (D_004A57A0_2DF0 == 0) {
+    if (EndTaskFunc_initFlag == 0) {
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
-        D_004A579C_2DF0 = WScriptNullType(D_004A579C_2DF0);
-        D_004A5798_2DF0 = -1;
-        D_004A57A0_2DF0 = 1;
+        sEndTaskDefaults.null = WScriptNullType(sEndTaskDefaults.null);
+        sEndTaskDefaults.ProcessId = -1;
+        EndTaskFunc_initFlag = 1;
     }
     int block[4] __attribute__((aligned(16)));
     int* vp = block;
-    MEM_copy(vp, &D_004A5798_2DF0, 8);
+    MEM_copy(vp, &sEndTaskDefaults, 8);
     luno_cLunoCArg* curArg = params;
     for (int i = 0; i < n; i++, curArg++) {
         int k = curArg->Index;
@@ -6373,9 +6506,16 @@ INCLUDE_ASM("seg/seg_1FBE38", RiderActionFunc);
 extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*);
 extern int RiderActionFunc_types_2EF8[2] __asm__("RiderActionFunc_types");
-extern int D_004A57B0_2EF8 __asm__("RiderActionFunc_initFlag");
-extern int D_004A57A8_2EF8 __asm__("RiderActionFunc_init");
-extern WScriptNullType D_004A57AC_2EF8 __asm__("D_004A57AC");
+// The parameter block (On Tour tRiderActionData; same offsets) and its static defaults.
+struct tRiderActionData {
+    int Type;                       // 0x00 [O]
+    WScriptNullType null;           // 0x04 [O]
+    char unk_005[0x3];              // 0x05 padding
+};
+CHECK_OFFSET(tRiderActionData, null, 0x04);
+CHECK_SIZE(tRiderActionData, 0x8);
+extern tRiderActionData sRiderActionDefaults __asm__("RiderActionFunc_init");
+extern int RiderActionFunc_initFlag;
 extern "C" int cRider_getMissionInt_2EF8(cRider*, int) __asm__("cRider_getMissionInt");
 /**
  * Script function (gLunoCFunctions[50]): answers a rider-action question about the script's rider
@@ -6400,16 +6540,16 @@ extern "C" int cRider_getMissionInt_2EF8(cRider*, int) __asm__("cRider_getMissio
  */
 // Script call: maps the script condition id to a rider condition and returns whether the current rider meets it.
 extern "C" void* RiderActionFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* params) {
-    if (D_004A57B0_2EF8 == 0) {
+    if (RiderActionFunc_initFlag == 0) {
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
-        D_004A57B0_2EF8 = 1;
-        D_004A57A8_2EF8 = 0;
-        D_004A57AC_2EF8 = WScriptNullType(D_004A57AC_2EF8);
+        RiderActionFunc_initFlag = 1;
+        sRiderActionDefaults.Type = 0;
+        sRiderActionDefaults.null = WScriptNullType(sRiderActionDefaults.null);
     }
     int block[4] __attribute__((aligned(16)));
     int* vp = block;
-    MEM_copy(vp, &D_004A57A8_2EF8, 8);
+    MEM_copy(vp, &sRiderActionDefaults, 8);
     luno_cLunoCArg* curArg = params;
     for (int i = 0; i < n; i++, curArg++) {
         int k = curArg->Index;
@@ -6770,9 +6910,16 @@ extern "C" void* AIRandomFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* params
 INCLUDE_ASM("seg/seg_1FBE38", CurrentTrickFunc);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern int D_004A57C0_36B0 __asm__("CurrentTrickFunc_init");
-extern WScriptNullType D_004A57C4_36B0 __asm__("D_004A57C4");
-extern int D_004A57C8_36B0 __asm__("CurrentTrickFunc_initFlag");
+// The parameter block (On Tour tCurrentTrickData; same offsets) and its static defaults.
+struct tCurrentTrickData {
+    int Cmd;                        // 0x00 [O]
+    WScriptNullType null;           // 0x04 [O]
+    char unk_005[0x3];              // 0x05 padding
+};
+CHECK_OFFSET(tCurrentTrickData, null, 0x04);
+CHECK_SIZE(tCurrentTrickData, 0x8);
+extern tCurrentTrickData sCurrentTrickDefaults __asm__("CurrentTrickFunc_init");
+extern int CurrentTrickFunc_initFlag;
 extern int CurrentTrickFunc_types_36B0[2] __asm__("CurrentTrickFunc_types");
 extern "C" void MEM_copy(void*, void*, int);
 extern "C" int cWScriptMan_getCurrentTrick(cWScriptMan*, int, int);
@@ -6794,16 +6941,16 @@ int* luno_cLunoVar_castInt(void*);
  * @return self, set to the field value
  */
 extern "C" void* CurrentTrickFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* params) {
-    if (D_004A57C8_36B0 == 0) {
-        D_004A57C0_36B0 = -1;
-        D_004A57C8_36B0 = 1;
+    if (CurrentTrickFunc_initFlag == 0) {
+        sCurrentTrickDefaults.Cmd = -1;
+        CurrentTrickFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
-        D_004A57C4_36B0 = WScriptNullType(D_004A57C4_36B0);
+        sCurrentTrickDefaults.null = WScriptNullType(sCurrentTrickDefaults.null);
     }
     int block[4] __attribute__((aligned(16)));
     int* vp = block;
-    MEM_copy(vp, &D_004A57C0_36B0, 8);
+    MEM_copy(vp, &sCurrentTrickDefaults, 8);
     luno_cLunoCArg* curArg = params;
     for (int i = 0; i < n; i++, curArg++) {
         int k = curArg->Index;
@@ -6823,9 +6970,16 @@ INCLUDE_ASM("seg/seg_1FBE38", RiderMetricFunc);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*);
-extern int D_004A57D0_37B0 __asm__("RiderMetricFunc_init");
-extern WScriptNullType D_004A57D4_37B0 __asm__("D_004A57D4");
-extern int D_004A57D8_37B0 __asm__("RiderMetricFunc_initFlag");
+// The parameter block (On Tour tRiderMetricData; same offsets) and its static defaults.
+struct tRiderMetricData {
+    int Cmd;                        // 0x00 [O]
+    WScriptNullType null;           // 0x04 [O]
+    char unk_005[0x3];              // 0x05 padding
+};
+CHECK_OFFSET(tRiderMetricData, null, 0x04);
+CHECK_SIZE(tRiderMetricData, 0x8);
+extern tRiderMetricData sRiderMetricDefaults __asm__("RiderMetricFunc_init");
+extern int RiderMetricFunc_initFlag;
 extern int RiderMetricFunc_types_37B0[2] __asm__("RiderMetricFunc_types");
 extern "C" int cRider_getMissionInt_37B0(cRider* rider, int which) __asm__("cRider_getMissionInt");
 
@@ -6853,16 +7007,16 @@ extern "C" int cRider_getMissionInt_37B0(cRider* rider, int which) __asm__("cRid
  */
 extern "C" void* RiderMetricFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* params)
 {
-    if (D_004A57D8_37B0 == 0) {
-        D_004A57D0_37B0 = -1;
-        D_004A57D8_37B0 = 1;
+    if (RiderMetricFunc_initFlag == 0) {
+        sRiderMetricDefaults.Cmd = -1;
+        RiderMetricFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
-        D_004A57D4_37B0 = WScriptNullType(D_004A57D4_37B0);
+        sRiderMetricDefaults.null = WScriptNullType(sRiderMetricDefaults.null);
     }
     int block[4] __attribute__((aligned(16)));
     int* vp = block;
-    MEM_copy(vp, &D_004A57D0_37B0, 8);
+    MEM_copy(vp, &sRiderMetricDefaults, 8);
     luno_cLunoCArg* curArg = params;
     for (int i = 0; i < n; i++, curArg++) {
         int k = curArg->Index;
@@ -7430,9 +7584,16 @@ int* luno_cLunoVar_castInt(void*);
 static inline tInstanceRecord *refToPtr_1FBE38(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *refToObj_1FBE38(unsigned i) { if (i == 0) return 0; return refToPtr_1FBE38(i); }
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern unsigned D_004A57F0_4320 __asm__("UpdateDisplayHeightFunc_init");
-extern WScriptNullType D_004A57F4_4320 __asm__("D_004A57F4");
-extern int D_004A57F8_4320 __asm__("UpdateDisplayHeightFunc_initFlag");
+// The parameter block (On Tour tUpdateDisplayHeightData; same offsets) and its static defaults.
+struct tUpdateDisplayHeightData {
+    unsigned int InstId;            // 0x00 [O] tResourceID
+    WScriptNullType null;           // 0x04 [O]
+    char unk_005[0x3];              // 0x05 padding
+};
+CHECK_OFFSET(tUpdateDisplayHeightData, null, 0x04);
+CHECK_SIZE(tUpdateDisplayHeightData, 0x8);
+extern tUpdateDisplayHeightData sUpdateDisplayHeightDefaults __asm__("UpdateDisplayHeightFunc_init");
+extern int UpdateDisplayHeightFunc_initFlag;
 extern int UpdateDisplayHeightFunc_types[2];
 // Inline accessor of the script manager, cWScriptMan_TheWScriptMan (wscript/wscriptman cWScriptMan_getTheWScriptMan is
 // its
@@ -7458,17 +7619,17 @@ void cWScriptMan_updateMissionHeight(void*, int, void*);
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" cLunoValue UpdateDisplayHeightFunc(int n, luno_cLunoCArg* params) {
-    if (D_004A57F8_4320 == 0) {
-        D_004A57F0_4320 = 0xFFFFFFFF;
-        D_004A57F8_4320 = 1;
+    if (UpdateDisplayHeightFunc_initFlag == 0) {
+        sUpdateDisplayHeightDefaults.InstId = 0xFFFFFFFF;
+        UpdateDisplayHeightFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor's stack temp
         //       (lbu; sb 0(sp)).
-        D_004A57F4_4320 = WScriptNullType(D_004A57F4_4320);
+        sUpdateDisplayHeightDefaults.null = WScriptNullType(sUpdateDisplayHeightDefaults.null);
     }
     unsigned buf64[2];
     unsigned* buf = buf64;
     buf64[0] = 0xFFFFFFFF;
-    MEM_copy(buf, &D_004A57F0_4320, 8);
+    MEM_copy(buf, &sUpdateDisplayHeightDefaults, 8);
     luno_cLunoCArg* x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
@@ -7509,9 +7670,16 @@ extern luno_cLunoVar luno_gLunoNil_44A8 __asm__("luno_gLunoNil");
 
 extern int PassthroughGateFunc_types_44A8[2] __asm__("PassthroughGateFunc_types");
 extern "C" void cGameModeMan_riderGateHit(cGameModeMan*, int, int);
-extern int D_004A5808_44A8 __asm__("PassthroughGateFunc_initFlag");
-extern int D_004A5800_44A8 __asm__("PassthroughGateFunc_init");
-extern WScriptNullType D_004A5804_44A8 __asm__("D_004A5804");
+// The parameter block (On Tour tPassthroughGateData; same offsets) and its static defaults.
+struct tPassthroughGateData {
+    int GateId;                     // 0x00 [O]
+    WScriptNullType null;           // 0x04 [O]
+    char unk_005[0x3];              // 0x05 padding
+};
+CHECK_OFFSET(tPassthroughGateData, null, 0x04);
+CHECK_SIZE(tPassthroughGateData, 0x8);
+extern tPassthroughGateData sPassthroughGateDefaults __asm__("PassthroughGateFunc_init");
+extern int PassthroughGateFunc_initFlag;
 /**
  * Script function (gLunoCFunctions[82]): reports that the script's rider passed a gate.
  *
@@ -7527,16 +7695,16 @@ extern WScriptNullType D_004A5804_44A8 __asm__("D_004A5804");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" luno_cLunoVar PassthroughGateFunc(int n, luno_cLunoCArg* params) {
-    if (D_004A5808_44A8 == 0) {
-        D_004A5800_44A8 = -1;
-        D_004A5808_44A8 = 1;
+    if (PassthroughGateFunc_initFlag == 0) {
+        sPassthroughGateDefaults.GateId = -1;
+        PassthroughGateFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
-        D_004A5804_44A8 = WScriptNullType(D_004A5804_44A8);
+        sPassthroughGateDefaults.null = WScriptNullType(sPassthroughGateDefaults.null);
     }
     int block[4] __attribute__((aligned(16)));
     int* vp = block;
-    MEM_copy(vp, &D_004A5800_44A8, 8);
+    MEM_copy(vp, &sPassthroughGateDefaults, 8);
     luno_cLunoCArg* curArg = params;
     for (int i = 0; i < n; i++, curArg++) {
         int k = curArg->Index;
@@ -7746,9 +7914,16 @@ extern luno_cLunoVar luno_gLunoNil_4B38 __asm__("luno_gLunoNil");
 
 extern int ReplayFunc_types_4B38[2] __asm__("ReplayFunc_types");
 extern "C" void cReplay_eventWScript(cReplay*, int, int);
-extern int D_004A5820_4B38 __asm__("ReplayFunc_initFlag");
-extern int D_004A5818_4B38 __asm__("ReplayFunc_init");
-extern WScriptNullType D_004A581C_4B38 __asm__("D_004A581C");
+// The parameter block (On Tour tReplayData; same offsets) and its static defaults.
+struct tReplayData {
+    int Cmd;                        // 0x00 [O]
+    WScriptNullType null;           // 0x04 [O]
+    char unk_005[0x3];              // 0x05 padding
+};
+CHECK_OFFSET(tReplayData, null, 0x04);
+CHECK_SIZE(tReplayData, 0x8);
+extern tReplayData sReplayDefaults __asm__("ReplayFunc_init");
+extern int ReplayFunc_initFlag;
 /**
  * Script function (gLunoCFunctions[85]): records a world-script event in the replay.
  *
@@ -7763,16 +7938,16 @@ extern WScriptNullType D_004A581C_4B38 __asm__("D_004A581C");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" luno_cLunoVar ReplayFunc(int n, luno_cLunoCArg* params) {
-    if (D_004A5820_4B38 == 0) {
-        D_004A5818_4B38 = -1;
-        D_004A5820_4B38 = 1;
+    if (ReplayFunc_initFlag == 0) {
+        sReplayDefaults.Cmd = -1;
+        ReplayFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
-        D_004A581C_4B38 = WScriptNullType(D_004A581C_4B38);
+        sReplayDefaults.null = WScriptNullType(sReplayDefaults.null);
     }
     int block[4] __attribute__((aligned(16)));
     int* vp = block;
-    MEM_copy(vp, &D_004A5818_4B38, 8);
+    MEM_copy(vp, &sReplayDefaults, 8);
     luno_cLunoCArg* curArg = params;
     for (int i = 0; i < n; i++, curArg++) {
         int k = curArg->Index;
@@ -8251,8 +8426,15 @@ INCLUDE_ASM("seg/seg_1FBE38", LightningFunc);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void DoLightningFlash_5660(float) __asm__("DoLightningFlash");
 extern t3Vector luno_gLunoNil_5660 __asm__("luno_gLunoNil");
-extern unsigned D_5660 __asm__("D_004A5848");
-extern WScriptNullType D_004A584C;
+// The parameter block (On Tour tLightningData; same offsets) and its static defaults.
+struct tLightningData {
+    unsigned int InstId;            // 0x00 [O] tResourceID
+    WScriptNullType null;           // 0x04 [O]
+    char unk_005[0x3];              // 0x05 padding
+};
+CHECK_OFFSET(tLightningData, null, 0x04);
+CHECK_SIZE(tLightningData, 0x8);
+extern tLightningData sLightningDefaults __asm__("D_004A5848");
 extern int LightningFunc_initFlag;
 extern int LightningFunc_types;
 extern "C" void* MEM_copy_5660(void*, void*, int) __asm__("MEM_copy");
@@ -8274,14 +8456,14 @@ extern "C" void* MEM_copy_5660(void*, void*, int) __asm__("MEM_copy");
  */
 extern "C" t3Vector LightningFunc(int n, luno_cLunoCArg *params) {
     if (LightningFunc_initFlag == 0) {
-        D_5660 = 0xFFFFFFFF;
+        sLightningDefaults.InstId = 0xFFFFFFFF;
         LightningFunc_initFlag = 1;
-        D_004A584C = WScriptNullType(D_004A584C);
+        sLightningDefaults.null = WScriptNullType(sLightningDefaults.null);
     }
     unsigned buf64[2];
     unsigned *buf = buf64;
     buf[0] = 0xFFFFFFFF;
-    MEM_copy_5660(buf, &D_5660, 8);
+    MEM_copy_5660(buf, &sLightningDefaults, 8);
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
@@ -8511,9 +8693,16 @@ extern luno_cLunoVar luno_gLunoNil_5C88 __asm__("luno_gLunoNil");
 extern int TriggerMiniAvalancheFunc_types_5C88[2] __asm__("TriggerMiniAvalancheFunc_types");
 extern "C" int cAvalanche_triggerAvalanche(int);
 extern int cAvalanche_m_badCookie_5C88 __asm__("cAvalanche_m_badCookie");
-extern int D_004A5868_5C88 __asm__("TriggerMiniAvalancheFunc_initFlag");
-extern int D_004A5860_5C88 __asm__("TriggerMiniAvalancheFunc_init");
-extern WScriptNullType D_004A5864_5C88 __asm__("D_004A5864");
+// The parameter block (tTriggerMiniAvalancheData, names ours, shaped as the others) and its static defaults.
+struct tTriggerMiniAvalancheData {
+    int AvalancheId;                // 0x00 (names ours) the avalanche id
+    WScriptNullType null;           // 0x04 [O]
+    char unk_005[0x3];              // 0x05 padding
+};
+CHECK_OFFSET(tTriggerMiniAvalancheData, null, 0x04);
+CHECK_SIZE(tTriggerMiniAvalancheData, 0x8);
+extern tTriggerMiniAvalancheData sTriggerMiniAvalancheDefaults __asm__("TriggerMiniAvalancheFunc_init");
+extern int TriggerMiniAvalancheFunc_initFlag;
 /**
  * Script function (gLunoCFunctions[94]): triggers an avalanche (cAvalanche_triggerAvalanche).
  *
@@ -8528,16 +8717,16 @@ extern WScriptNullType D_004A5864_5C88 __asm__("D_004A5864");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" luno_cLunoVar TriggerMiniAvalancheFunc(int n, luno_cLunoCArg* params) {
-    if (D_004A5868_5C88 == 0) {
-        D_004A5868_5C88 = 1;
-        D_004A5860_5C88 = 0;
+    if (TriggerMiniAvalancheFunc_initFlag == 0) {
+        TriggerMiniAvalancheFunc_initFlag = 1;
+        sTriggerMiniAvalancheDefaults.AvalancheId = 0;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
-        D_004A5864_5C88 = WScriptNullType(D_004A5864_5C88);
+        sTriggerMiniAvalancheDefaults.null = WScriptNullType(sTriggerMiniAvalancheDefaults.null);
     }
     int block[4] __attribute__((aligned(16)));
     int* vp = block;
-    MEM_copy(vp, &D_004A5860_5C88, 8);
+    MEM_copy(vp, &sTriggerMiniAvalancheDefaults, 8);
     luno_cLunoCArg* curArg = params;
     for (int i = 0; i < n; i++, curArg++) {
         int k = curArg->Index;
@@ -8558,8 +8747,15 @@ static inline tInstanceRecord *refToPtr_5D90(unsigned i) { return (tInstanceReco
 static inline tInstanceRecord *conv_5D90(unsigned i) { if (i == 0) return 0; return refToPtr_5D90(i); }
 extern "C" void cMoveNode_addAvaSpline_5D90(void*, void*) __asm__("cMoveNode_addAvaSpline");
 extern t3Vector luno_gLunoNil_5D90 __asm__("luno_gLunoNil");
-extern unsigned D_5D90 __asm__("D_004A5870");
-extern WScriptNullType D_004A5874;
+// The parameter block (tAddAvaSplineData, names ours, shaped as the others) and its static defaults.
+struct tAddAvaSplineData {
+    unsigned int InstId;            // 0x00 (name ours) the instance id, as the others
+    WScriptNullType null;           // 0x04 [O]
+    char unk_005[0x3];              // 0x05 padding
+};
+CHECK_OFFSET(tAddAvaSplineData, null, 0x04);
+CHECK_SIZE(tAddAvaSplineData, 0x8);
+extern tAddAvaSplineData sAddAvaSplineDefaults __asm__("D_004A5870");
 extern int AddAvaSplineFunc_initFlag;
 extern int AddAvaSplineFunc_types;
 extern "C" void* MEM_copy_5D90(void*, void*, int) __asm__("MEM_copy");
@@ -8580,14 +8776,14 @@ extern "C" void* MEM_copy_5D90(void*, void*, int) __asm__("MEM_copy");
  */
 extern "C" t3Vector AddAvaSplineFunc(int n, luno_cLunoCArg *params) {
     if (AddAvaSplineFunc_initFlag == 0) {
-        D_5D90 = 0xFFFFFFFF;
+        sAddAvaSplineDefaults.InstId = 0xFFFFFFFF;
         AddAvaSplineFunc_initFlag = 1;
-        D_004A5874 = WScriptNullType(D_004A5874);
+        sAddAvaSplineDefaults.null = WScriptNullType(sAddAvaSplineDefaults.null);
     }
     unsigned buf64[2];
     unsigned *buf = buf64;
     buf[0] = 0xFFFFFFFF;
-    MEM_copy_5D90(buf, &D_5D90, 8);
+    MEM_copy_5D90(buf, &sAddAvaSplineDefaults, 8);
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
@@ -8768,9 +8964,16 @@ int* luno_cLunoVar_castInt(void*);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 
 extern int IsIconEnabledFunc_types_61B0[2] __asm__("IsIconEnabledFunc_types");
-extern int D_004A5888_61B0 __asm__("IsIconEnabledFunc_initFlag");
-extern int D_004A5880_61B0 __asm__("IsIconEnabledFunc_init");
-extern WScriptNullType D_004A5884_61B0 __asm__("D_004A5884");
+// The parameter block (On Tour tIsIconEnabledData; same offsets) and its static defaults.
+struct tIsIconEnabledData {
+    int Type;                       // 0x00 [O]
+    WScriptNullType null;           // 0x04 [O]
+    char unk_005[0x3];              // 0x05 padding
+};
+CHECK_OFFSET(tIsIconEnabledData, null, 0x04);
+CHECK_SIZE(tIsIconEnabledData, 0x8);
+extern tIsIconEnabledData sIsIconEnabledDefaults __asm__("IsIconEnabledFunc_init");
+extern int IsIconEnabledFunc_initFlag;
 /**
  * Script function (gLunoCFunctions[99]): returns whether a type of on-course icon is enabled by the custom race rules.
  *
@@ -8788,16 +8991,16 @@ extern WScriptNullType D_004A5884_61B0 __asm__("D_004A5884");
  * @return @p ret
  */
 extern "C" cLunoValue* IsIconEnabledFunc(cLunoValue* ret, int n, luno_cLunoCArg *params) {
-    if (D_004A5888_61B0 == 0) {
+    if (IsIconEnabledFunc_initFlag == 0) {
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor's stack temp
         //       (lbu; sb 0(sp)).
-        D_004A5880_61B0 = 0;
-        D_004A5884_61B0 = WScriptNullType(D_004A5884_61B0);
-        D_004A5888_61B0 = 1;
+        sIsIconEnabledDefaults.Type = 0;
+        sIsIconEnabledDefaults.null = WScriptNullType(sIsIconEnabledDefaults.null);
+        IsIconEnabledFunc_initFlag = 1;
     }
     int fields[4];
     int *vp;
-    BIND_UNPACK_ARGS_1FBE38(vp, fields, &D_004A5880_61B0, 8, IsIconEnabledFunc_types_61B0, n, params);
+    BIND_UNPACK_ARGS_1FBE38(vp, fields, &sIsIconEnabledDefaults, 8, IsIconEnabledFunc_types_61B0, n, params);
     int enabled;
     switch (vp[0]) {
     case kIconType_Multiplier: {
@@ -8993,8 +9196,15 @@ static inline tInstanceRecord *look_65E8(unsigned id) {
 
 extern "C" void cDangerMan_RemoveDangerElem_65E8(void*, void*) __asm__("cDangerMan_RemoveDangerElem");
 extern t3Vector luno_gLunoNil_65E8 __asm__("luno_gLunoNil");
-extern unsigned D_65E8 __asm__("D_004A5898");
-extern WScriptNullType D_004A589C;
+// The parameter block (On Tour tDangerEndData; same offsets) and its static defaults.
+struct tDangerEndData {
+    unsigned int InstId;            // 0x00 [O] tResourceID
+    WScriptNullType null;           // 0x04 [O]
+    char unk_005[0x3];              // 0x05 padding
+};
+CHECK_OFFSET(tDangerEndData, null, 0x04);
+CHECK_SIZE(tDangerEndData, 0x8);
+extern tDangerEndData sDangerEndDefaults __asm__("D_004A5898");
 extern int DangerEndFunc_initFlag;
 extern int DangerEndFunc_types;
 extern "C" void* MEM_copy_65E8(void*, void*, int) __asm__("MEM_copy");
@@ -9016,14 +9226,14 @@ extern "C" void* MEM_copy_65E8(void*, void*, int) __asm__("MEM_copy");
  */
 extern "C" t3Vector DangerEndFunc(int n, luno_cLunoCArg *params) {
     if (DangerEndFunc_initFlag == 0) {
-        D_65E8 = 0xFFFFFFFF;
+        sDangerEndDefaults.InstId = 0xFFFFFFFF;
         DangerEndFunc_initFlag = 1;
-        D_004A589C = WScriptNullType(D_004A589C);
+        sDangerEndDefaults.null = WScriptNullType(sDangerEndDefaults.null);
     }
     unsigned buf64[2];
     unsigned *buf = buf64;
     buf[0] = 0xFFFFFFFF;
-    MEM_copy_65E8(buf, &D_65E8, 8);
+    MEM_copy_65E8(buf, &sDangerEndDefaults, 8);
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;
@@ -9133,8 +9343,15 @@ INCLUDE_ASM("seg/seg_1FBE38", DisableDangerZoneFunc);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cDangerMan_RemoveDangerVolume_6908(void*, void*) __asm__("cDangerMan_RemoveDangerVolume");
 extern t3Vector luno_gLunoNil_6908 __asm__("luno_gLunoNil");
-extern unsigned D_6908 __asm__("D_004A58A8");
-extern WScriptNullType D_004A58AC;
+// The parameter block (On Tour tDisableDangerZoneData; same offsets) and its static defaults.
+struct tDisableDangerZoneData {
+    unsigned int InstId;            // 0x00 [O] tResourceID
+    WScriptNullType null;           // 0x04 [O]
+    char unk_005[0x3];              // 0x05 padding
+};
+CHECK_OFFSET(tDisableDangerZoneData, null, 0x04);
+CHECK_SIZE(tDisableDangerZoneData, 0x8);
+extern tDisableDangerZoneData sDisableDangerZoneDefaults __asm__("D_004A58A8");
 extern int DisableDangerZoneFunc_initFlag;
 extern int DisableDangerZoneFunc_types;
 extern "C" void* MEM_copy_6908(void*, void*, int) __asm__("MEM_copy");
@@ -9155,14 +9372,14 @@ extern "C" void* MEM_copy_6908(void*, void*, int) __asm__("MEM_copy");
  */
 extern "C" t3Vector DisableDangerZoneFunc(int n, luno_cLunoCArg *params) {
     if (DisableDangerZoneFunc_initFlag == 0) {
-        D_6908 = 0xFFFFFFFF;
+        sDisableDangerZoneDefaults.InstId = 0xFFFFFFFF;
         DisableDangerZoneFunc_initFlag = 1;
-        D_004A58AC = WScriptNullType(D_004A58AC);
+        sDisableDangerZoneDefaults.null = WScriptNullType(sDisableDangerZoneDefaults.null);
     }
     unsigned buf64[2];
     unsigned *buf = buf64;
     buf[0] = 0xFFFFFFFF;
-    MEM_copy_6908(buf, &D_6908, 8);
+    MEM_copy_6908(buf, &sDisableDangerZoneDefaults, 8);
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
         int idx = x->Index;

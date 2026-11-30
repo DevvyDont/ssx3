@@ -442,14 +442,11 @@ extern "C" t4VectorCtor cAvalanche_getColour(tInstanceRecord* inst)
 //100%
 INCLUDE_ASM("visualfx/avalanche", _$_10cAvalanche);
 #ifdef SKIP_ASM
-struct cAvalanche__cAvalanche_sElem {
-    char pad[0x2F0];
-};
-extern cAvalanche__cAvalanche_sElem D_004EE840[];
+extern tActiveAvalancheNode cAvalanche_m_activeNodes[64];
 extern "C" void cDynamicColourEmitter_purge(void* p, int flags);
 
 /**
- * Destroys the avalanche effect: resets it and purges its 64 dynamic colour emitters (D_004EE840); the inline
+ * Destroys the avalanche effect: resets it and purges the 64 active nodes' colour emitters (m_emitter); the inline
  * cVisualEffect destructor then restores cVisualEffect_vtbl and frees the object when asked.
  */
 cAvalanche::~cAvalanche()
@@ -457,7 +454,7 @@ cAvalanche::~cAvalanche()
     reset();
     int i;
     for (i = 0; i < 64; i++) {
-        cDynamicColourEmitter_purge(&D_004EE840[i], 1);
+        cDynamicColourEmitter_purge(&cAvalanche_m_activeNodes[i].m_emitter, 1);
     }
 }
 #endif

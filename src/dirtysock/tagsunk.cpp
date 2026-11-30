@@ -8809,7 +8809,6 @@ bool cSharedLoginMan::isCardMissing()
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cSharedLoginMan_startReadAccount);
 #ifdef SKIP_ASM
-extern char AccountData[0x11];
 extern int sharedlogin_cardCheckedFlag;
 extern "C" void* MEM_fill(void* dst, int value, int size);
 extern "C" int slogin_startReadAccount(void* p);
@@ -8825,8 +8824,8 @@ void cSharedLoginMan::startReadAccount()
 {
     mError = 0;
     sharedlogin_cardCheckedFlag = 0;
-    MEM_fill(AccountData, 0, 36);
-    slogin_startReadAccount(AccountData);
+    MEM_fill(&AccountData, 0, sizeof(AccountData));
+    slogin_startReadAccount(&AccountData);
     *(int*)this = 3;
 }
 #endif
@@ -8904,7 +8903,6 @@ void cSharedLoginMan::requestFormat()
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cSharedLoginMan_startSaveAccount);
 #ifdef SKIP_ASM
-extern char AccountData[0x11];
 extern int sharedlogin_cardCheckedFlag;
 extern "C" int slogin_startSaveAccount(void* p);
 
@@ -8918,7 +8916,7 @@ void cSharedLoginMan::startSaveAccount()
 {
     mError = 0;
     sharedlogin_cardCheckedFlag = 0;
-    slogin_startSaveAccount(AccountData);
+    slogin_startSaveAccount(&AccountData);
     *(int*)this = 7;
 }
 #endif
@@ -8926,7 +8924,6 @@ void cSharedLoginMan::startSaveAccount()
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cSharedLoginMan_startCreateAccount);
 #ifdef SKIP_ASM
-extern char AccountData[0x11];
 extern char sharedlogin_accountIconData[];
 extern int sharedlogin_cardCheckedFlag;
 extern "C" int slogin_startCreateAccount(void* a, void* b);
@@ -8941,7 +8938,7 @@ void cSharedLoginMan::startCreateAccount()
 {
     mError = 0;
     sharedlogin_cardCheckedFlag = 0;
-    slogin_startCreateAccount(sharedlogin_accountIconData, AccountData);
+    slogin_startCreateAccount(sharedlogin_accountIconData, &AccountData);
     *(int*)this = 11;
 }
 #endif
@@ -8987,7 +8984,6 @@ void cSharedLoginMan::startFormat()
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", sharedlogin_setAccountName);
 #ifdef SKIP_ASM
-extern char AccountData[0x11];
 extern "C" void* MEM_fill(void* dst, int value, int size);
 extern "C" char* strcpy(char* dst, const char* src);
 
@@ -9000,20 +8996,20 @@ extern "C" char* strcpy(char* dst, const char* src);
  */
 extern "C" void sharedlogin_setAccountName(const char* name)
 {
-    MEM_fill(AccountData, 0, 17);
-    strcpy(AccountData, name);
+    MEM_fill(AccountData.strAccountName, 0, sizeof(AccountData.strAccountName));
+    strcpy(AccountData.strAccountName, name);
 }
 #endif
 
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", sharedlogin_setAccountPassword);
 #ifdef SKIP_ASM
-extern char D_00536771[0x11];
 extern "C" void* MEM_fill(void* dst, int value, int size);
 extern "C" char* strcpy(char* dst, const char* src);
 
 /**
- * Copies a password into the account buffer's password field D_00536771 (17 bytes, cleared first; no length check).
+ * Copies a password into the account record's password field AccountData.strAccountPassword (17 bytes, cleared
+ * first; no length check).
  *
  * cFEStateNetAccountMem_copyToAccountData passes the account screen's mszPassword.
  *
@@ -9021,8 +9017,8 @@ extern "C" char* strcpy(char* dst, const char* src);
  */
 extern "C" void sharedlogin_setAccountPassword(const char* name)
 {
-    MEM_fill(D_00536771, 0, 17);
-    strcpy(D_00536771, name);
+    MEM_fill(AccountData.strAccountPassword, 0, sizeof(AccountData.strAccountPassword));
+    strcpy(AccountData.strAccountPassword, name);
 }
 #endif
 
