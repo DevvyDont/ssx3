@@ -14,6 +14,7 @@
 #include "visualfx/boltonfx.h"
 #include "visualfx/ps2lensfx.h"
 #include "visualfx/renderstateman.h"
+#include "render/irradiance.h"
 #include "render/ps2graphicsman.h"
 #include "world/world.h"
 #include "main/game.h"
@@ -552,30 +553,30 @@ INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_update);
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_calculatePatchColour);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-struct sV4_DB20 {
-    float x, y, z, w;
+// A tARGB with a by-value channel constructor (stores A, R, G, B directly, unlike tARGB's own through operator[]).
+struct sV4_DB20 : public tARGB {
     sV4_DB20() {}
-    sV4_DB20(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
+    sV4_DB20(float a, float r, float g, float b) { A = a; R = r; G = g; B = b; }
 };
 
 static inline sV4_DB20 operator-(const sV4_DB20& a, const sV4_DB20& b)
 {
-    return sV4_DB20(a.x - b.x, a.y - b.y, a.z - b.z, a.w - b.w);
+    return sV4_DB20(a.A - b.A, a.R - b.R, a.G - b.G, a.B - b.B);
 }
 
 static inline sV4_DB20 operator*(const sV4_DB20& a, const sV4_DB20& b)
 {
-    return sV4_DB20(a.x * b.x, a.y * b.y, a.z * b.z, a.w * b.w);
+    return sV4_DB20(a.A * b.A, a.R * b.R, a.G * b.G, a.B * b.B);
 }
 
 static inline sV4_DB20 operator*(const sV4_DB20& a, float s)
 {
-    return sV4_DB20(a.x * s, a.y * s, a.z * s, a.w * s);
+    return sV4_DB20(a.A * s, a.R * s, a.G * s, a.B * s);
 }
 
-static inline sV4_DB20 operator/(const sV4_DB20& a, const sV4_DB20& b)
+static inline sV4_DB20 operator/(const tARGB& a, const tARGB& b)
 {
-    return sV4_DB20(a.x / b.x, a.y / b.y, a.z / b.z, a.w / b.w);
+    return sV4_DB20(a.A / b.A, a.R / b.R, a.G / b.G, a.B / b.B);
 }
 
 struct sVE57_DB20 {
@@ -584,27 +585,15 @@ struct sVE57_DB20 {
     sV4_DB20 (*fn)(void*, float, float, short, int);
 };
 
-struct sLensSrc_DB20 {
-    char pad00[0xC];
-    int types;              // 0x0C: 3 bits per layer
-    float x0, y0, w0, h0;   // 0x10
-    float c00, c01, c02, c03, c10, c11, c12, c13; // 0x20
-    char pad40[0x155 - 0x40];
-    unsigned char page;     // 0x155
-    short slot;             // 0x156
-    char pad158[0x1A0 - 0x158];
-    short tex[3];           // 0x1A0
-};
-
 extern sV4_DB20 D_004FAB00;
 
-static inline int IsLoaded_DB20(sLensSrc_DB20* s)
+static inline int IsLoaded_DB20(tPatchRecord* patch)
 {
     cWorldCache* wc = cWorld_m_pTheWorld->m_pWorldCache;
-    if (s->slot < 0)
+    if (patch->m_SMap.m_iHullID < 0)
         return 0;
-    int ok = wc->m_WorldView.mp_SectionState[s->page].state == 6;
-    return ok ? wc->m_HullPages[s->slot].m_State == 3 : 0;
+    int ok = wc->m_WorldView.mp_SectionState[patch->m_SMap.m_uiSectionID].state == 6;
+    return ok ? wc->m_HullPages[patch->m_SMap.m_iHullID].m_State == 3 : 0;
 }
 
 // PORT: g++ `<?` (min) operator, removed in GCC 4.3.
@@ -628,42 +617,46 @@ static inline sV4_DB20 Sample_DB20(float u, float v, short tex)
  * Samples a world patch's textures at a point and derives the two colours for the render state from them.
  *
  * Does nothing for a null patch or one whose texture page is not loaded (world cache checks). Of the patch's three
- * layers (3 type bits each at +0xC), a kPatchLayer_Lightmap (5) layer is sampled at the patch rectangle (+0x10..+0x1C)
- * point given by @p tx, @p ty clamped to 0..1, and a kPatchLayer_Base (1) layer at the UV interpolated from the corner
- * values (+0x20..+0x3C), wrapped to 0..1; samples come from GrMan virtual slot 58 with the layer texture (+0x1A0). Then
- * *@p baseColour = (type-1 sample - type-5 sample) * D_004FAB00 * (2 * type-5 sample.x) and *@p lightmapColour = *@p
- * baseColour / type-1 sample, with both alphas (x) set to 0.5. cRenderStateMan_update and tAvalancheNode_calculate call
- * it.
+ * layers (3 type bits each in m_iFlags), a kPatchLayer_Lightmap (5) layer is sampled at the m_fMapScale rectangle
+ * point given by @p pu, @p pv clamped to 0..1, and a kPatchLayer_Base (1) layer at the UV interpolated from the corner
+ * values (m_fUV0), wrapped to 0..1; samples come from GrMan virtual slot 58 with the layer texture (m_sTextures). Then
+ * @p basefinalcolour = (type-1 sample - type-5 sample) * D_004FAB00 * (2 * type-5 sample.A) and @p lightmapfinalcolour
+ * = basefinalcolour / type-1 sample, with both alphas set to 0.5. cRenderStateMan_update and tAvalancheNode_calculate
+ * call it.
  *
- * @param tx  u position on the patch, 0..1
- * @param ty  v position on the patch, 0..1
- * @param baseColour  receives the first colour
- * @param lightmapColour  receives the second colour
+ * @param patch  the patch under the point (On Tour patch)
+ * @param pu  u position on the patch, 0..1 (On Tour pu)
+ * @param pv  v position on the patch, 0..1 (On Tour pv)
+ * @param basefinalcolour  receives the base colour (On Tour basefinalcolour)
+ * @param lightmapfinalcolour  receives the lightmap colour (On Tour lightmapfinalcolour)
  */
-extern "C" void cRenderStateMan_calculatePatchColour(sLensSrc_DB20* self, float tx, float ty, sV4_DB20* baseColour, sV4_DB20* lightmapColour)
+void cRenderStateMan::calculatePatchColour(tPatchRecord* patch, float pu, float pv, tARGB& basefinalcolour,
+                                           tARGB& lightmapfinalcolour)
 {
     sV4_DB20 type5Sample(0.0f, 0.0f, 0.0f, 0.0f);
     sV4_DB20 type1Sample(0.0f, 0.0f, 0.0f, 0.0f);
-    if (self && IsLoaded_DB20(self)) {
+    if (patch && IsLoaded_DB20(patch)) {
         for (int i = 0; i < 3; i++) {
-            if (((self->types >> (i * 3)) & 7) == tPatchRecord::kPatchLayer_Lightmap) {
-                type5Sample = Sample_DB20(self->x0 + self->w0 * Clamp_DB20(tx, 0.0f, 1.0f), self->y0 + self->h0 * Clamp_DB20(ty, 0.0f, 1.0f), self->tex[i]);
+            if (((patch->m_iFlags >> (i * 3)) & 7) == tPatchRecord::kPatchLayer_Lightmap) {
+                type5Sample = Sample_DB20(patch->m_fMapScale[0] + patch->m_fMapScale[2] * Clamp_DB20(pu, 0.0f, 1.0f),
+                                          patch->m_fMapScale[1] + patch->m_fMapScale[3] * Clamp_DB20(pv, 0.0f, 1.0f),
+                                          patch->m_sTextures[i]);
             }
-            if (((self->types >> (i * 3)) & 7) == tPatchRecord::kPatchLayer_Base) {
-                float top = Lerp_DB20(self->c00, self->c10, tx);
-                float bot = Lerp_DB20(self->c02, self->c12, tx);
-                float lft = Lerp_DB20(self->c01, self->c03, ty);
-                float rgt = Lerp_DB20(self->c11, self->c13, ty);
-                float texU = Lerp_DB20(top, bot, ty) + 1000.0f;
-                float texV = Lerp_DB20(lft, rgt, tx) + 1000.0f;
-                type1Sample = Sample_DB20(texU - (float)(int)texU, texV - (float)(int)texV, self->tex[i]);
+            if (((patch->m_iFlags >> (i * 3)) & 7) == tPatchRecord::kPatchLayer_Base) {
+                float top = Lerp_DB20(patch->m_fUV0[0][0], patch->m_fUV0[1][0], pu);
+                float bot = Lerp_DB20(patch->m_fUV0[0][2], patch->m_fUV0[1][2], pu);
+                float lft = Lerp_DB20(patch->m_fUV0[0][1], patch->m_fUV0[0][3], pv);
+                float rgt = Lerp_DB20(patch->m_fUV0[1][1], patch->m_fUV0[1][3], pv);
+                float texU = Lerp_DB20(top, bot, pv) + 1000.0f;
+                float texV = Lerp_DB20(lft, rgt, pu) + 1000.0f;
+                type1Sample = Sample_DB20(texU - (float)(int)texU, texV - (float)(int)texV, patch->m_sTextures[i]);
             }
         }
-        float scale = type5Sample.x * 2.0f;
-        *baseColour = (type1Sample - type5Sample) * D_004FAB00 * scale;
-        *lightmapColour = *baseColour / type1Sample;
-        baseColour->x = 0.5f;
-        lightmapColour->x = 0.5f;
+        float scale = type5Sample.A * 2.0f;
+        basefinalcolour = (type1Sample - type5Sample) * D_004FAB00 * scale;
+        lightmapfinalcolour = basefinalcolour / type1Sample;
+        basefinalcolour.A = 0.5f;
+        lightmapfinalcolour.A = 0.5f;
     }
 }
 #endif
@@ -694,16 +687,17 @@ static inline float clamp_DF00(float f, float lo, float hi)
 /**
  * Maps a colour's luminance to a 0..1 factor: 0 at or below 0.1, 1 at or above 0.45, ((lum - 0.1) / 0.35)^0.6 between.
  *
- * The luminance is 0.299 r + 0.587 g + 0.114 b of the floats at +0x4, +0x8, +0xC (an a, r, g, b colour); the power uses
- * expf (expf) of logf (logf) times 0.6. cRenderStateMan_update calls it.
+ * The luminance is 0.299 R + 0.587 G + 0.114 B of the colour; the power uses expf of logf times 0.6.
+ * cRenderStateMan_update calls it.
  *
+ * @param colour  the colour (On Tour colour)
  * @return the factor, 0..1
  */
-extern "C" float cRenderStateMan_calculateIrradianceBlend(tARGB* self)
+float cRenderStateMan::calculateIrradianceBlend(const tARGB& colour)
 {
-    float lum = self->R * 0.29899999499320984f
-              + self->G * 0.5870000123977661f
-              + self->B * 0.11400000005960464f;
+    float lum = colour.R * 0.29899999499320984f
+              + colour.G * 0.5870000123977661f
+              + colour.B * 0.11400000005960464f;
     if (lum <= 0.10000000149011612f) {
         return 0.0f;
     }
@@ -738,20 +732,21 @@ extern "C" void* cRenderStateMan_getIrradiance(int index)
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_resolveIrradianceName);
 #ifdef SKIP_ASM
-extern char cIrradianceDataBase_TheDataBase[];
-extern "C" int cIrradianceDataBase_GetIDByName(void*, void*);
+extern cIrradianceDataBase cIrradianceDataBase_TheDataBase;
 
 /**
  * Resolves an irradiance name field in place: replaces its first word with the name's id and sets +0x4 to
  * tWPNameField::kResolved (0x123400) to mark it resolved.
  *
- * Looks the name up with cIrradianceDataBase_GetIDByName in the irradiance database cIrradianceDataBase_TheDataBase. cRenderStateMan_Irradiance calls it
- * on first use.
+ * Looks the name up with cIrradianceDataBase_GetIDByName in the irradiance database cIrradianceDataBase_TheDataBase.
+ * Irradiance calls it on first use.
+ *
+ * @param namefield  the name field (On Tour namefield)
  */
-extern "C" void cRenderStateMan_resolveIrradianceName(tWPNameField* self)
+void cRenderStateMan::resolveIrradianceName(tWPNameField& namefield)
 {
-    *(int*)self = cIrradianceDataBase_GetIDByName(cIrradianceDataBase_TheDataBase, self);
-    self->m_nameId[1] = tWPNameField::kResolved;
+    namefield.m_nameId[0] = cIrradianceDataBase_TheDataBase.GetIDByName(namefield.m_name);
+    namefield.m_nameId[1] = tWPNameField::kResolved;
 }
 #endif
 
@@ -759,32 +754,30 @@ extern "C" void cRenderStateMan_resolveIrradianceName(tWPNameField* self)
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_Irradiance);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void* cIrradianceDataBase_Get(void* self, int i);
 extern int cIrradianceDataBase_mDefaultId;
 
-extern "C" void* cRenderStateMan_Irradiance_r(void* self) __asm__("cRenderStateMan_Irradiance");
 /**
  * Returns the irradiance record for an irradiance name field, resolving the name on first use.
  *
- * A field not yet tagged tWPNameField::kResolved at +0x4 is resolved with cRenderStateMan_resolveIrradianceName, or,
+ * A field not yet tagged tWPNameField::kResolved (m_nameId[1]) is resolved with resolveIrradianceName, or,
  * when its name is empty, gives the default id cIrradianceDataBase_mDefaultId. The record comes from
  * cIrradianceDataBase_Get on the irradiance database cIrradianceDataBase_TheDataBase.
  * cRenderStateMan_getCustomIrradiance, cRenderStateMan_LightIrradiance, cRenderStateMan_ShadowIrradiance,
  * cRenderStateMan_TunnelIrradiance and cRenderStateMan_ObjectIrradiance call it.
  *
+ * @param namefield  the irradiance name field (On Tour namefield)
  * @return the irradiance record
  */
-extern "C" void* cRenderStateMan_Irradiance_r(void* vself)
+const cIrradiance& cRenderStateMan::Irradiance(tWPNameField& namefield)
 {
-    tWPNameField* self = (tWPNameField*)vself;
-    if (self->m_nameId[1] != tWPNameField::kResolved) {
-        if (*(signed char*)self == 0) {
-            return cIrradianceDataBase_Get(cIrradianceDataBase_TheDataBase, cIrradianceDataBase_mDefaultId);
+    if (namefield.m_nameId[1] != tWPNameField::kResolved) {
+        if (namefield.m_name[0] == 0) {
+            return *cIrradianceDataBase_TheDataBase.Get(cIrradianceDataBase_mDefaultId);
         }
-        cRenderStateMan_resolveIrradianceName((tWPNameField*)self);
-        return cIrradianceDataBase_Get(cIrradianceDataBase_TheDataBase, *(int*)self);
+        resolveIrradianceName(namefield);
+        return *cIrradianceDataBase_TheDataBase.Get(namefield.m_nameId[0]);
     }
-    return cIrradianceDataBase_Get(cIrradianceDataBase_TheDataBase, *(int*)self);
+    return *cIrradianceDataBase_TheDataBase.Get(namefield.m_nameId[0]);
 }
 #endif
 

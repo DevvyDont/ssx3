@@ -80,4 +80,19 @@ CHECK_OFFSET(tRenderState, unk_048, 0x048);
 CHECK_OFFSET(tRenderState, m_irradiance, 0x050);
 CHECK_SIZE(tRenderState, 0x0F0);
 
+struct cIrradiance;
+struct tPatchRecord;
+struct tWPNameField;
+
+// cRenderStateMan itself: [O] class cRenderStateMan (size 1, every member static). Only the methods defined as
+// members are declared here, bound to their retail symbols by asm labels; the statics stay the C globals listed above.
+struct cRenderStateMan {
+    static void calculatePatchColour(tPatchRecord* patch, float pu, float pv, tARGB& basefinalcolour,
+                                     tARGB& lightmapfinalcolour) __asm__("cRenderStateMan_calculatePatchColour");
+    static float calculateIrradianceBlend(const tARGB& colour) __asm__("cRenderStateMan_calculateIrradianceBlend");
+    static void resolveIrradianceName(tWPNameField& namefield) __asm__("cRenderStateMan_resolveIrradianceName");
+    // [O] takes const tWPNameField&; the field is resolved in place, so non-const here.
+    static const cIrradiance& Irradiance(tWPNameField& namefield) __asm__("cRenderStateMan_Irradiance");
+};
+
 #endif /* VISUALFX_RENDERSTATEMAN_H */

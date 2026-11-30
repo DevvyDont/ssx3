@@ -86,7 +86,12 @@ struct tWPNameField {
     // m_nameId[1] of a resolved field (name ours). [U] cRenderStateMan_resolveIrradianceName replaces the name in
     // m_nameId[0] with its id and stores this; cRenderStateMan_Irradiance resolves a field without it first.
     enum { kResolved = 0x123400 };
-    int m_nameId[2];                // 0x0 [O] m_nameId (written as two words); [R] kNullNameField's ctor zeroes both
+    union {
+        int m_nameId[2];            // 0x0 [O] m_nameId (written as two words); [R] kNullNameField's ctor zeroes both
+        char m_name[8];             // 0x0 (name ours) the name before it is resolved: [U] setCustomIrradiance
+                                    //     strcpy's into it, cIrradianceDataBase_GetIDByName looks it up,
+                                    //     cRenderStateMan_Irradiance tests its first char (lb)
+    };
 
     // Methods bound to their retail symbols by asm labels.
     int operatorNotEqual(tWPNameField* rhs) __asm__("tWPNameField_operatorNotEqual");
