@@ -25,31 +25,31 @@ extern const char str_VidEnginePlayer[];
 /**
  * Creates the video player and prepares a video for playback, unless a player already exists.
  *
- * Allocates and constructs the 0x44-byte "VidEnginePlayer" at +0x0, fills a parameter block from the defaults
- * (tMoviePlayOptions_SetDefaults), sets @p file and the words +0x8 = 1, +0x18 = 0x100 and +0x1C = 9 in it and hands it
- * to cMoviePlayer_init. Its failure branch (destroy the player, return false) is dead: cMoviePlayer_init always returns
- * 1.
+ * Allocates and constructs the 0x44-byte "VidEnginePlayer" (mpPlayer), fills a parameter block from the defaults
+ * (tMoviePlayOptions_SetDefaults), sets @p pVideoFileName, bSoundOn = 1, iMemType = 0x100 and iDrawLayer = 9 in it
+ * and hands it to cMoviePlayer_init. Its failure branch (destroy the player, return false) is dead:
+ * cMoviePlayer_init always returns 1.
  *
- * @param file  the video to play (On Tour pVideoFileName)
+ * @param pVideoFileName  the video to play (On Tour pVideoFileName)
  * @return true when the player was created, false when one already existed
  */
-extern "C" bool cVidEngine_ReadyVideo(void** self, int file)
+bool cVidEngine::ReadyVideo(const char* pVideoFileName)
 {
-    if (*self != 0) return false;
-    *self = new (str_VidEnginePlayer, 0x100, 0) cMoviePlayer;
+    if (mpPlayer != 0) return false;
+    mpPlayer = new (str_VidEnginePlayer, 0x100, 0) cMoviePlayer;
     tMoviePlayOptions params;
     tMoviePlayOptions_SetDefaults(&params);
     //S
-    (*(int*)&params.sVideoFileName) = file;
+    params.sVideoFileName = pVideoFileName;
     params.bSoundOn = 1;
     params.iMemType = 0x100;
     params.iDrawLayer = 9;
     params.bFullScreen = 0;
     params.bPreLoad = 0;
     //E
-    if (cMoviePlayer_init(*self, &params) == 0) {
-        delete (cMoviePlayer*)(*self);
-        *self = 0;
+    if (cMoviePlayer_init(mpPlayer, &params) == 0) {
+        delete mpPlayer;
+        mpPlayer = 0;
         return false;
     }
     return true;

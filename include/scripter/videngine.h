@@ -52,6 +52,7 @@ struct cVidEngine {
     // Methods bound to their retail symbols by asm labels.
     int IsVideoEnginePlaying() __asm__("cVidEngine_IsVideoEnginePlaying");
     void ResetVideoEngine() __asm__("cVidEngine_ResetVideoEngine");
+    bool ReadyVideo(const char* pVideoFileName) __asm__("cVidEngine_ReadyVideo");
     bool PlayVideo() __asm__("cVidEngine_PlayVideo");
     void UpdateVideo() __asm__("cVidEngine_UpdateVideo");
     void RenderVideo() __asm__("cVidEngine_RenderVideo");

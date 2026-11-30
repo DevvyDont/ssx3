@@ -9,10 +9,21 @@
 // On Tour names only Seg and Length (0x0/0x4 come from an unnamed base or were dropped).
 
 #include "layout.h"
-
-struct tSplineSegmentRecord;  // world/worldrecords.h
+#include "world/worldrecords.h"   // tSplineSegmentRecord (cSplineSegment's base)
 
 struct t4Vector;
+
+// cSplineSegment: EA's class over one spline segment record. [O] class cSplineSegment is 0x90 with no members of its
+// own, the record's size, and its accessors (getMinPt, getLength, getNextSegment, getParentSpline) read the record's
+// members: it is the record with methods. Retail methods: cSplineSegment_getPos (object/debouncenode) and
+// cSplineSegment_isVisible (object/spline3d).
+struct cSplineSegment : public tSplineSegmentRecord {
+    // Methods bound to their retail symbols by asm labels ([O] signatures).
+    void getPos(float dist, t4Vector& pos, t4Vector& vel, t4Vector& acc) const __asm__("cSplineSegment_getPos");
+    bool isVisible() const __asm__("cSplineSegment_isVisible");
+};
+
+CHECK_SIZE(cSplineSegment, 0x90);
 
 struct cBxReplayFrame;
 

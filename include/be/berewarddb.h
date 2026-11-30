@@ -91,6 +91,7 @@ struct cBERewardDB {
     void purge() __asm__("cBERewardDB_purge");
     int getRewardName(int type, int idx) __asm__("cBERewardDB_getRewardName");
     void init(int async) __asm__("cBERewardDB_init");
+    void initRewards(char* data) __asm__("cBERewardDB_initRewards");   // [O] signature
     void update() __asm__("cBERewardDB_update");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).

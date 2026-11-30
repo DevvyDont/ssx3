@@ -578,7 +578,7 @@ static inline void vreset_149A88(char* o)
  *
  * @param idx  the profile slot (On Tour index)
  */
-extern "C" void cBELibrary_newProfile(void* self, signed char idx)
+void cBELibrary::newProfile(char idx)
 {
     char buf[64];
     cBEPlayerDB* playerEntry = &cBELibrary_playerDB[idx];

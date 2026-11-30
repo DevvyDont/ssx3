@@ -1117,7 +1117,6 @@ cUIScrollBar::~cUIScrollBar()
 }
 #endif
 
-extern "C" void* cUIThing_setUIData(void* self);
 
 //100%
 INCLUDE_ASM("ui/uiscreen", cUIScrollBar_setUIData__FPv);
@@ -1126,10 +1125,12 @@ INCLUDE_ASM("ui/uiscreen", cUIScrollBar_setUIData__FPv);
  * Sets a scroll bar up from its screen record: only cUIThing's setUIData.
  *
  * The record (On Tour tUIBaseObject* pUIBase) is not passed on explicitly; it stays in $a1 for the call.
+ *
+ * @param pObj  the object's screen-data record (On Tour tUIBaseObject* pObj)
  */
-void cUIScrollBar::setUIData(tUIBaseObject*)
+void cUIScrollBar::setUIData(tUIBaseObject* pObj)
 {
-    cUIThing_setUIData(this);
+    cUIThing::setUIData(pObj);
 }
 #endif
 
@@ -1323,10 +1324,12 @@ INCLUDE_ASM("ui/uiscreen", cUISlider_setUIData);
  * Sets a slider up from its screen record: cUIThing's setUIData, then mNumValues 10 and mBackWidth 100.
  *
  * The record (On Tour tUIBaseObject* pUIBase) is not declared here; it stays in $a1 for the cUIThing call.
+ *
+ * @param pObj  the object's screen-data record (On Tour tUIBaseObject* pObj)
  */
-void cUISlider::setUIData(tUIBaseObject*)
+void cUISlider::setUIData(tUIBaseObject* pObj)
 {
-    cUIThing_setUIData(this);
+    cUIThing::setUIData(pObj);
     mNumValues = 10;
     mBackWidth = 100;
 }

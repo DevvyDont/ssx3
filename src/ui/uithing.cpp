@@ -315,8 +315,6 @@ INCLUDE_ASM("ui/uithing", cUIText_setUIData);
 #ifdef SKIP_ASM
 struct cUIText;
 void cUIText_setUnicodeStringByID(cUIText*, int);
-// PORT: cUIThing_setUIData really takes (self, data); other units declare it with one argument.
-void* cUIThing_setUIData_2(void* self, void* data) __asm__("cUIThing_setUIData");
 
 // tARGB with EA's 4-float constructor (ours has none).
 struct tARGBInit : tARGB {
@@ -338,7 +336,7 @@ struct tARGBInit : tARGB {
 void cUIText::setUIData(tUIBaseObject* pObj)
 {
     tUIText* data = (tUIText*)pObj;
-    cUIThing_setUIData_2(this, data);
+    cUIThing::setUIData(pObj);
     mAttrText.mFont = data->mFontID & 3;
     setShadow(data->mBools1 & 1);
     cUIText_setUnicodeStringByID(this, ((int)data->mStringID));

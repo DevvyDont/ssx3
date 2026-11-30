@@ -207,18 +207,11 @@ extern char str_cFEStateRewardGalleryCheatChars[];
 
 static inline int isOneGNS(int x) { return x == 1; }
 
-struct sFEStateGNS {
-    char pad0[0xC];
-    int id;
-    char pad10[0x34];
-    signed char x44;
-};
-
 /**
  * Creates the front-end state to go to from a state, given the state's id and the choice made in it.
  *
- * The current state's id (its word at +0xC) and @p pData select the next state, allocated under its class
- * name and built on the same engine, usually with the current state's user number (+0x44): the main menu,
+ * The current state's id (mHashName) and @p pData select the next state, allocated under its class
+ * name and built on the same engine, usually with the current state's user number (mUserNum): the main menu,
  * character select and setup, event select, the options screens, rider bio and details, the rooms and reward
  * galleries, the lodge states and the online states. Some choices switch the app module instead
  * (cPreFELoadScreen, cPreGameLoadScreen, or a game at the player's last hub with game mode 4, event 12) and
@@ -227,19 +220,19 @@ struct sFEStateGNS {
  * Several cases let unlisted @p pData values fall through into the next case's code (for example id 12 into
  * 13 and on to 16, the request line).
  *
- * @param st  the current state (On Tour: cUIState *pCurrentState)
+ * @param pCurrentState  the current state (On Tour: cUIState *pCurrentState)
  * @param pData  the choice, usually the selected option's id (On Tour: void *pData)
  * @return the new state to push, or 0 when there is none or the app module was switched
  */
 // Cross-jumping keeps the later copy of identical case bodies, so the cases
 // whose code the original shares with a later case come first.
-extern "C" void* cFECustom_getNextState(void** self, sFEStateGNS* st, int pData)
+cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
 {
-    switch (st->id) {
+    switch (pCurrentState->mHashName) {
     case 0:
         switch (pData) {
         case 0: {
-            cFEStateTransition* transition = ((cFECustom*)self)->mpTransitionState;
+            cFEStateTransition* transition = mpTransitionState;
             if (transition != 0) {
                 transition->handleEvent(0, 0);
             }
@@ -252,30 +245,32 @@ extern "C" void* cFECustom_getNextState(void** self, sFEStateGNS* st, int pData)
         }
     case 1:
         cFEFlowState_setValue(&gFlowState, 2, 0);
-        return cFEStateMainMenu_cFEStateMainMenu1(cMemMan_alloc(88, str_cFEStateMainMenu, 0, 0), *self);
+        return cFEStateMainMenu_cFEStateMainMenu1(cMemMan_alloc(88, str_cFEStateMainMenu, 0, 0), mpEngine);
     case 59:
         cFEStateNet_setFEPath(1);
-        return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, str_cFEStateCharSelect, 0, 0), *self, st->x44);
+        return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, str_cFEStateCharSelect, 0, 0), mpEngine,
+                                                     pCurrentState->mUserNum);
     case 2:
         switch (pData) {
         case 11:
             cFEStateNet_setFEPath(0);
-            return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, str_cFEStateCharSelect, 0, 0), *self, 0);
+            return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, str_cFEStateCharSelect, 0, 0), mpEngine, 0);
         case 9:
             cFEStateNet_setFEPath(0);
-            return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, str_cFEStateCharSelect, 0, 0), *self, 0);
+            return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, str_cFEStateCharSelect, 0, 0), mpEngine, 0);
         case 22:
             cFEStateNet_setFEPath(0);
-            return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, str_cFEStateCharSelect, 0, 0), *self, 0);
+            return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, str_cFEStateCharSelect, 0, 0), mpEngine, 0);
         case 5:
-            return cFEStateBonusMaterial_cFEStateBonusMaterial1(cMemMan_alloc(72, str_cFEStateBonusMaterial, 0, 0), *self);
+            return cFEStateBonusMaterial_cFEStateBonusMaterial1(cMemMan_alloc(72, str_cFEStateBonusMaterial, 0, 0),
+                                                                mpEngine);
         case 49:
             cFEStateNet_setFEPath(1);
-            return cFEStateNetConfig_cFEStateNetConfig(cMemMan_alloc(2332, str_cFEStateNetConfig, 0, 0), *self);
+            return cFEStateNetConfig_cFEStateNetConfig(cMemMan_alloc(2332, str_cFEStateNetConfig, 0, 0), mpEngine);
         }
     case 22:
         cFEPopupSelectMultiplayerMode_selectedMode = pData != 0;
-        return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, str_cFEStateCharSelect, 0, 0), *self, 0);
+        return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, str_cFEStateCharSelect, 0, 0), mpEngine, 0);
     case 23:
         SSXApp->setNextModule(
             cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, str_cPreGameLoadScreen, 0x100, 0)));
@@ -283,7 +278,7 @@ extern "C" void* cFECustom_getNextState(void** self, sFEStateGNS* st, int pData)
     case 9:
     case 11:
         if (isOneGNS(cFEStateNet_fePath))
-            return cFEStateCharSetup_cFEStateCharSetup(cMemMan_alloc(80, str_cFEStateCharSetup, 0, 0), *self, 0);
+            return cFEStateCharSetup_cFEStateCharSetup(cMemMan_alloc(80, str_cFEStateCharSetup, 0, 0), mpEngine, 0);
         {
             int one = 1;
             cBENewRaceInterface* nr = (cBENewRaceInterface*)cBE_getInterface_Fv(cBE_getBE(), 0);
@@ -291,7 +286,7 @@ extern "C" void* cFECustom_getNextState(void** self, sFEStateGNS* st, int pData)
             cBERaceDB* beRaceDB = &(*(&cBENewRaceInterface_newRace));
             switch (beRaceDB->cGamePath) {
             case 1:
-                return cFEStateCharSetup_cFEStateCharSetup(cMemMan_alloc(80, str_cFEStateCharSetup, 0, 0), *self, 0);
+                return cFEStateCharSetup_cFEStateCharSetup(cMemMan_alloc(80, str_cFEStateCharSetup, 0, 0), mpEngine, 0);
             case 0: {
                 cBENewRaceInterface_setGameMode(nr, 4);
                 cBENewRaceInterface_setGameEvent(nr, 12);
@@ -309,7 +304,8 @@ extern "C" void* cFECustom_getNextState(void** self, sFEStateGNS* st, int pData)
                 break;
             }
             case 2:
-                return cFEStateCharSetup_cFEStateCharSetup(cMemMan_alloc(80, str_cFEStateCharSetup, 0, 0), *self, st->x44);
+                return cFEStateCharSetup_cFEStateCharSetup(cMemMan_alloc(80, str_cFEStateCharSetup, 0, 0), mpEngine,
+                                                           pCurrentState->mUserNum);
             default:
                 return 0;
             }
@@ -319,9 +315,10 @@ extern "C" void* cFECustom_getNextState(void** self, sFEStateGNS* st, int pData)
         switch (pData) {
         case 0:
             if (isOneGNS(cFEStateNet_fePath))
-                return cFEStateOnlineMainMenu_cFEStateOnlineMainMenu(cMemMan_alloc(1744, str_cFEStateOnlineMainMenu, 0, 0), *self);
-            if (cFEPopupSelectMultiplayerMode_selectedMode != 0 && st->x44 == 1)
-                return cFEStateMPCircuit_cFEStateMPCircuit(cMemMan_alloc(72, str_cFEStateMPCircuit, 0, 0), *self);
+                return cFEStateOnlineMainMenu_cFEStateOnlineMainMenu(
+                        cMemMan_alloc(1744, str_cFEStateOnlineMainMenu, 0, 0), mpEngine);
+            if (cFEPopupSelectMultiplayerMode_selectedMode != 0 && pCurrentState->mUserNum == 1)
+                return cFEStateMPCircuit_cFEStateMPCircuit(cMemMan_alloc(72, str_cFEStateMPCircuit, 0, 0), mpEngine);
             cBE_getInterface_Fv(cBE_getBE(), 0);
             switch (cBENewRaceInterface_newRace.cGamePath) {
             case 0:
@@ -329,69 +326,85 @@ extern "C" void* cFECustom_getNextState(void** self, sFEStateGNS* st, int pData)
                 cUITemplate_MAP_mPeak = 1;
                 cUITemplate_MAP_mMapStyle = 0;
                 cUITemplate_MAP_mMapFEStart = 0;
-                char* eventSelect = (char*)cFEStateEventSelect_cFEStateEventSelect1(cMemMan_alloc(828, str_cFEStateEventSelect, 0, 0), *self, 0);
-                eventSelect[68] = 0;
+                cUIState* eventSelect = cFEStateEventSelect_cFEStateEventSelect1(
+                        cMemMan_alloc(828, str_cFEStateEventSelect, 0, 0), mpEngine, 0);
+                eventSelect->mUserNum = 0;
                 return eventSelect;
             }
             case 2:
-                if (st->x44 == 0)
-                    return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, str_cFEStateCharSelect, 0, 0), *self, 1);
+                if (pCurrentState->mUserNum == 0)
+                    return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, str_cFEStateCharSelect, 0, 0),
+                                                                 mpEngine, 1);
                 if (cFEPopupSelectMultiplayerMode_selectedMode != 0)
-                    return cFEStateMPCircuit_cFEStateMPCircuit(cMemMan_alloc(72, str_cFEStateMPCircuit, 0, 0), *self);
+                    return cFEStateMPCircuit_cFEStateMPCircuit(cMemMan_alloc(72, str_cFEStateMPCircuit, 0, 0),
+                                                               mpEngine);
                 cUITemplate_MAP_mPeak = 1;
                 cUITemplate_MAP_mMapStyle = 0;
                 cUITemplate_MAP_mMapFEStart = 0;
-                return cFEStateEventSelect_cFEStateEventSelect1(cMemMan_alloc(828, str_cFEStateEventSelect, 0, 0), *self, 0);
+                return cFEStateEventSelect_cFEStateEventSelect1(cMemMan_alloc(828, str_cFEStateEventSelect, 0, 0),
+                                                                mpEngine, 0);
             }
             break;
         case 1:
-            return cFEStateCharEquip_cFEStateCharEquip(cMemMan_alloc(2800, str_cFEStateCharEquip, 0, 0), *self, st->x44, 0, 0);
+            return cFEStateCharEquip_cFEStateCharEquip(cMemMan_alloc(2800, str_cFEStateCharEquip, 0, 0), mpEngine,
+                                                       pCurrentState->mUserNum, 0, 0);
         case 2:
-            return cFEStateRiderDetail_cFEStateRiderDetail(cMemMan_alloc(84, str_cFEStateRiderDetail, 0, 0), *self, st->x44);
+            return cFEStateRiderDetail_cFEStateRiderDetail(cMemMan_alloc(84, str_cFEStateRiderDetail, 0, 0), mpEngine,
+                                                           pCurrentState->mUserNum);
         case 3:
-            return cFEStateAudioOptions_cFEStateAudioOptions(cMemMan_alloc(0x80, str_cFEStateAudioOptions, 0, 0), *self, st->x44, 0);
+            return cFEStateAudioOptions_cFEStateAudioOptions(cMemMan_alloc(0x80, str_cFEStateAudioOptions, 0, 0),
+                                                             mpEngine, pCurrentState->mUserNum, 0);
         case 4:
             break;
         }
     case 13:
         switch (pData) {
         case 5:
-            return cFEStateRewardsRoom_cFEStateRewardsRoom(cMemMan_alloc(80, str_cFEStateRewardsRoom, 0, 0), *self, st->x44, 1);
+            return cFEStateRewardsRoom_cFEStateRewardsRoom(cMemMan_alloc(80, str_cFEStateRewardsRoom, 0, 0), mpEngine,
+                                                           pCurrentState->mUserNum, 1);
         case 7:
-            return cFEStateUberTrick_cFEStateUberTrick(cMemMan_alloc(0x60, str_cFEStateUberTrick, 0, 0), *self, st->x44);
+            return cFEStateUberTrick_cFEStateUberTrick(cMemMan_alloc(0x60, str_cFEStateUberTrick, 0, 0), mpEngine,
+                                                       pCurrentState->mUserNum);
         case 9:
-            return cFEStateRiderBio_cFEStateRiderBio(cMemMan_alloc(80, str_cFEStateRiderBio, 0, 0), *self, st->x44);
+            return cFEStateRiderBio_cFEStateRiderBio(cMemMan_alloc(80, str_cFEStateRiderBio, 0, 0), mpEngine,
+                                                     pCurrentState->mUserNum);
         }
     case 16:
-        return cFEStateRequestLine_cFEStateRequestLine(cMemMan_alloc(528, str_cFEStateRequestLine, 0, 0), *self, st->x44, gInLodge);
+        return cFEStateRequestLine_cFEStateRequestLine(cMemMan_alloc(528, str_cFEStateRequestLine, 0, 0), mpEngine,
+                                                       pCurrentState->mUserNum, gInLodge);
     case 19:
         cBE_getInterface_Fv(cBE_getBE(), 0);
         switch (cBENewRaceInterface_newRace.cGamePath) {
         case 0:
         case 1:
-            return cFEStateRuleSelect_cFEStateRuleSelect(cMemMan_alloc(156, str_cFEStateRuleSelect, 0, 0), *self);
+            return cFEStateRuleSelect_cFEStateRuleSelect(cMemMan_alloc(156, str_cFEStateRuleSelect, 0, 0), mpEngine);
         case 2:
-            return cFEStateBraggingRights_cFEStateBraggingRights(cMemMan_alloc(1852, str_cFEStateBraggingRights, 0, 0), *self);
+            return cFEStateBraggingRights_cFEStateBraggingRights(cMemMan_alloc(1852, str_cFEStateBraggingRights, 0, 0),
+                                                                 mpEngine);
         }
-        return cFEStateRuleSelect_cFEStateRuleSelect(cMemMan_alloc(156, str_cFEStateRuleSelect, 0, 0), *self);
+        return cFEStateRuleSelect_cFEStateRuleSelect(cMemMan_alloc(156, str_cFEStateRuleSelect, 0, 0), mpEngine);
     case 24:
         switch (pData) {
         case 28:
-            return cFEStateOptionsGame_cFEStateOptionsGame1(cMemMan_alloc(76, str_cFEStateOptionsGame, 0, 0), *self);
+            return cFEStateOptionsGame_cFEStateOptionsGame1(cMemMan_alloc(76, str_cFEStateOptionsGame, 0, 0), mpEngine);
         case 29:
-            return cFEStateOptionsSound_cFEStateOptionsSound1(cMemMan_alloc(72, str_cFEStateOptionsSound, 0, 0), *self);
+            return cFEStateOptionsSound_cFEStateOptionsSound1(cMemMan_alloc(72, str_cFEStateOptionsSound, 0, 0),
+                                                              mpEngine);
         case 30:
-            return cFEStateOptionsHUD_cFEStateOptionsHUD1(cMemMan_alloc(72, str_cFEStateOptionsHUD, 0, 0), *self);
+            return cFEStateOptionsHUD_cFEStateOptionsHUD1(cMemMan_alloc(72, str_cFEStateOptionsHUD, 0, 0), mpEngine);
         case 31:
-            return cFEStateOptionsController_cFEStateOptionsController1(cMemMan_alloc(84, str_cFEStateOptionsController, 0, 0), *self);
+            return cFEStateOptionsController_cFEStateOptionsController1(
+                    cMemMan_alloc(84, str_cFEStateOptionsController, 0, 0), mpEngine);
         case 32:
-            ((int*)self)[3] = 0x18;
-            return cFEStateOptionsSaveLoad_cFEStateOptionsSaveLoad1(cMemMan_alloc(76, str_cFEStateOptionsSaveLoad, 0, 0), *self);
+            mProfileLaunchScreen = 0x18;
+            return cFEStateOptionsSaveLoad_cFEStateOptionsSaveLoad1(
+                    cMemMan_alloc(76, str_cFEStateOptionsSaveLoad, 0, 0), mpEngine);
         case 36:
-            return cFEStateCredits_cFEStateCredits1(cMemMan_alloc(104, str_cFEOptionsCredits, 0, 0), *self);
+            return cFEStateCredits_cFEStateCredits1(cMemMan_alloc(104, str_cFEOptionsCredits, 0, 0), mpEngine);
         case 34:
-            ((int*)self)[3] = 34;
-            return cFEStateOptionsDeviceSelect_cFEStateOptionsDeviceSelect1(cMemMan_alloc(572, str_cFEStateOptionsDeviceSelect, 0, 0), *self, 2, 1, 0);
+            mProfileLaunchScreen = 34;
+            return cFEStateOptionsDeviceSelect_cFEStateOptionsDeviceSelect1(
+                    cMemMan_alloc(572, str_cFEStateOptionsDeviceSelect, 0, 0), mpEngine, 2, 1, 0);
         }
         break;
     case 32:
@@ -399,25 +412,29 @@ extern "C" void* cFECustom_getNextState(void** self, sFEStateGNS* st, int pData)
     case 38:
         switch (pData) {
         case 0:
-            return cFEStateOptionsDeviceSelect_cFEStateOptionsDeviceSelect1(cMemMan_alloc(572, str_cFEStateOptionsDeviceSelect, 0, 0), *self, 2, 1, 0);
+            return cFEStateOptionsDeviceSelect_cFEStateOptionsDeviceSelect1(
+                    cMemMan_alloc(572, str_cFEStateOptionsDeviceSelect, 0, 0), mpEngine, 2, 1, 0);
         case 1:
-            return cFEStateOptionsDeviceSelect_cFEStateOptionsDeviceSelect1(cMemMan_alloc(572, str_cFEStateOptionsDeviceSelect, 0, 0), *self, 1, 0, 0);
+            return cFEStateOptionsDeviceSelect_cFEStateOptionsDeviceSelect1(
+                    cMemMan_alloc(572, str_cFEStateOptionsDeviceSelect, 0, 0), mpEngine, 1, 0, 0);
         case 2:
-            return cFEStateOptionsDeviceSelect_cFEStateOptionsDeviceSelect1(cMemMan_alloc(572, str_cFEStateOptionsDeviceSelect, 0, 0), *self, 2, 0, 0);
+            return cFEStateOptionsDeviceSelect_cFEStateOptionsDeviceSelect1(
+                    cMemMan_alloc(572, str_cFEStateOptionsDeviceSelect, 0, 0), mpEngine, 2, 0, 0);
         }
         {
             int hi = pData >> 8;
             int lo = pData & 0xFF;
-            return cFEStateProfileLoad_cFEStateProfileLoad(cMemMan_alloc(640, str_cFEStateProfileLoad, 0, 0), *self, hi, lo);
+            return cFEStateProfileLoad_cFEStateProfileLoad(cMemMan_alloc(640, str_cFEStateProfileLoad, 0, 0), mpEngine,
+                                                           hi, lo);
         }
     case 8:
         cBE_getInterface_Fv(cBE_getBE(), 0);
         switch (cBENewRaceInterface_newRace.cGamePath) {
         case 0:
-            return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, str_cFEStateCharSelect, 0, 0), *self, 0);
+            return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, str_cFEStateCharSelect, 0, 0), mpEngine, 0);
         case 1:
         case 2:
-            return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, str_cFEStateCharSelect, 0, 0), *self, 0);
+            return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, str_cFEStateCharSelect, 0, 0), mpEngine, 0);
         }
         break;
     case 20:
@@ -441,55 +458,78 @@ extern "C" void* cFECustom_getNextState(void** self, sFEStateGNS* st, int pData)
             break;
         }
         case 1:
-            return cFEStateCharEquip_cFEStateCharEquip(cMemMan_alloc(2800, str_cFEStateCharEquip, 0, 0), *self, 0, 0, 1);
+            return cFEStateCharEquip_cFEStateCharEquip(cMemMan_alloc(2800, str_cFEStateCharEquip, 0, 0), mpEngine, 0, 0,
+                                                       1);
         case 2:
-            return cFEStateCharEquip_cFEStateCharEquip(cMemMan_alloc(2800, str_cFEStateCharEquip, 0, 0), *self, 0, 1, 1);
+            return cFEStateCharEquip_cFEStateCharEquip(cMemMan_alloc(2800, str_cFEStateCharEquip, 0, 0), mpEngine, 0, 1,
+                                                       1);
         case 3:
-            return cFEStateBuyAttrib_cFEStateBuyAttrib(cMemMan_alloc(176, str_cFEStateBuyAttrib, 0, 0), *self);
+            return cFEStateBuyAttrib_cFEStateBuyAttrib(cMemMan_alloc(176, str_cFEStateBuyAttrib, 0, 0), mpEngine);
         case 4:
-            return cFEStateLodgeRiderDetail_cFEStateLodgeRiderDetail(cMemMan_alloc(76, str_cFEStateLodgeRiderDetail, 0, 0), *self);
+            return cFEStateLodgeRiderDetail_cFEStateLodgeRiderDetail(
+                    cMemMan_alloc(76, str_cFEStateLodgeRiderDetail, 0, 0), mpEngine);
         case 5:
-            return cFEStateAudioOptions_cFEStateAudioOptions(cMemMan_alloc(0x80, str_cFEStateAudioOptions, 0, 0), *self, 0, 1);
+            return cFEStateAudioOptions_cFEStateAudioOptions(cMemMan_alloc(0x80, str_cFEStateAudioOptions, 0, 0),
+                                                             mpEngine, 0, 1);
         case 7:
             break;
         case 6:
             gInLodge = 0;
             cBE_getInterface_Fv(cBE_getBE(), 4);
-            return cFEStateTitle_cFEStateTitle1(cMemMan_alloc(76, str_cFEStateTitle, 0, 0), *self);
+            return cFEStateTitle_cFEStateTitle1(cMemMan_alloc(76, str_cFEStateTitle, 0, 0), mpEngine);
         }
         break;
     case 40:
         switch (pData) {
         case 9:
-            return cFEStateRewardsRoom_cFEStateRewardsRoom(cMemMan_alloc(80, str_cFEStateRewardsRoom, 0, 0), *self, st->x44, 1);
+            return cFEStateRewardsRoom_cFEStateRewardsRoom(cMemMan_alloc(80, str_cFEStateRewardsRoom, 0, 0), mpEngine,
+                                                           pCurrentState->mUserNum, 1);
         case 10:
-            return cFEStateMountainRoom_cFEStateMountainRoom(cMemMan_alloc(200, str_cFEStateMountainRoom, 0, 0), *self, st->x44);
+            return cFEStateMountainRoom_cFEStateMountainRoom(cMemMan_alloc(200, str_cFEStateMountainRoom, 0, 0),
+                                                             mpEngine, pCurrentState->mUserNum);
         case 12:
-            return cFEStateUberTrick_cFEStateUberTrick(cMemMan_alloc(0x60, str_cFEStateUberTrick, 0, 0), *self, st->x44);
+            return cFEStateUberTrick_cFEStateUberTrick(cMemMan_alloc(0x60, str_cFEStateUberTrick, 0, 0), mpEngine,
+                                                       pCurrentState->mUserNum);
         case 13:
-            return cFEStateCareerStats_cFEStateCareerStats(cMemMan_alloc(0x78, str_cFEStateCareerStats, 0, 0), *self);
+            return cFEStateCareerStats_cFEStateCareerStats(cMemMan_alloc(0x78, str_cFEStateCareerStats, 0, 0),
+                                                           mpEngine);
         case 15:
-            return cFEStateRiderBio_cFEStateRiderBio(cMemMan_alloc(80, str_cFEStateRiderBio, 0, 0), *self, st->x44);
+            return cFEStateRiderBio_cFEStateRiderBio(cMemMan_alloc(80, str_cFEStateRiderBio, 0, 0), mpEngine,
+                                                     pCurrentState->mUserNum);
         }
         break;
     case 43:
-        return cFEStatePeakRoom_cFEStatePeakRoom(cMemMan_alloc(228, str_cFEStatePeakRoom, 0, 0), *self, st->x44, pData);
+        return cFEStatePeakRoom_cFEStatePeakRoom(cMemMan_alloc(228, str_cFEStatePeakRoom, 0, 0), mpEngine,
+                                                 pCurrentState->mUserNum, pData);
     case 44:
-        return cFEStateTrophyRoom_cFEStateTrophyRoom(cMemMan_alloc(160, str_cFEStateTrophyRoom, 0, 0), *self, st->x44, pData >> 16, pData & 0xFFFF);
+        return cFEStateTrophyRoom_cFEStateTrophyRoom(cMemMan_alloc(160, str_cFEStateTrophyRoom, 0, 0), mpEngine,
+                                                     pCurrentState->mUserNum, pData >> 16, pData & 0xFFFF);
     case 46:
         switch (pData) {
         case 3:
-            return cFEStateRewardGalleryPosters_cFEStateRewardGalleryPosters(cMemMan_alloc(2772, str_cFEStateRewardGalleryPosters, 0, 0), *self, st->x44, gInLodge);
+            return cFEStateRewardGalleryPosters_cFEStateRewardGalleryPosters(
+                    cMemMan_alloc(2772, str_cFEStateRewardGalleryPosters, 0, 0), mpEngine, pCurrentState->mUserNum,
+                    gInLodge);
         case 4:
-            return cFEStateRewardGalleryTradingCards_cFEStateRewardGalleryTradingCards(cMemMan_alloc(3064, str_cFEStateRewardGalleryTradingCards, 0, 0), *self, st->x44, gInLodge);
+            return cFEStateRewardGalleryTradingCards_cFEStateRewardGalleryTradingCards(
+                    cMemMan_alloc(3064, str_cFEStateRewardGalleryTradingCards, 0, 0), mpEngine, pCurrentState->mUserNum,
+                    gInLodge);
         case 5:
-            return cFEStateRewardGalleryConceptArts_cFEStateRewardGalleryConceptArts(cMemMan_alloc(3000, str_cFEStateRewardGalleryConceptArts, 0, 0), *self, st->x44, gInLodge);
+            return cFEStateRewardGalleryConceptArts_cFEStateRewardGalleryConceptArts(
+                    cMemMan_alloc(3000, str_cFEStateRewardGalleryConceptArts, 0, 0), mpEngine, pCurrentState->mUserNum,
+                    gInLodge);
         case 7:
-            return cFEStateRewardGalleryToys_cFEStateRewardGalleryToys(cMemMan_alloc(2712, str_cFEStateRewardGalleryToys, 0, 0), *self, st->x44, gInLodge);
+            return cFEStateRewardGalleryToys_cFEStateRewardGalleryToys(
+                    cMemMan_alloc(2712, str_cFEStateRewardGalleryToys, 0, 0), mpEngine, pCurrentState->mUserNum,
+                    gInLodge);
         case 6:
-            return cFEStateRewardGalleryVideos_cFEStateRewardGalleryVideos(cMemMan_alloc(2608, str_cFEStateRewardGalleryVideos, 0, 0), *self, st->x44, gInLodge);
+            return cFEStateRewardGalleryVideos_cFEStateRewardGalleryVideos(
+                    cMemMan_alloc(2608, str_cFEStateRewardGalleryVideos, 0, 0), mpEngine, pCurrentState->mUserNum,
+                    gInLodge);
         case 8:
-            return cFEStateRewardGalleryCheatChars_cFEStateRewardGalleryCheatChars(cMemMan_alloc(2712, str_cFEStateRewardGalleryCheatChars, 0, 0), *self, st->x44, gInLodge);
+            return cFEStateRewardGalleryCheatChars_cFEStateRewardGalleryCheatChars(
+                    cMemMan_alloc(2712, str_cFEStateRewardGalleryCheatChars, 0, 0), mpEngine, pCurrentState->mUserNum,
+                    gInLodge);
         }
         break;
     }

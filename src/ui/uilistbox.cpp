@@ -236,21 +236,6 @@ void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __a
 void UIAsciiToUnicode(unsigned short* dst, const char* src);
 extern char str_UIListBoxEntry[];
 
-struct cUIListBox_sEntry {
-    int id;
-    unsigned short* str;
-    const char* text;
-    int data;
-    signed char cap;
-};
-
-struct cUIListBox_sObj {
-    char pad[0x98];
-    cUIListBox_sEntry entries[32];
-    unsigned char count;
-    unsigned char cur;
-};
-
 /**
  * Sets a list box entry's text from an ASCII string, plus its data word.
  *
@@ -260,14 +245,14 @@ struct cUIListBox_sObj {
  *
  * @param idx   the entry index
  * @param text  the ASCII text
- * @param data  the data word stored with the entry
+ * @param data  the data pointer stored with the entry (mpData)
  */
-extern "C" void cUIListBox_setEntryByAsciiString(cUIListBox_sObj* self, unsigned char idx, const char* text, int data)
+void cUIListBox::setEntryByAsciiString(unsigned char idx, const char* text, void* data)
 {
     int len = strlen(text) + 1;
-    unsigned short* wide = self->entries[idx].str;
+    unsigned short* wide = (unsigned short*)mpEntries[idx].mpString;
     if (wide != 0) {
-        if (len < self->entries[idx].cap) {
+        if (len < mpEntries[idx].mUnicodeBufferSize) {
             cMemMan_free(wide);
             wide = 0;
         }
@@ -276,9 +261,9 @@ extern "C" void cUIListBox_setEntryByAsciiString(cUIListBox_sObj* self, unsigned
         wide = (unsigned short*)operator_new_tag(len * 2, str_UIListBoxEntry, 0x100, 0);
     }
     UIAsciiToUnicode(wide, text);
-    self->entries[idx].str = wide;
-    self->entries[idx].text = text;
-    self->entries[idx].data = data;
+    mpEntries[idx].mpString = wide;
+    mpEntries[idx].mpAsciiString = text;
+    mpEntries[idx].mpData = data;
 }
 #endif
 
@@ -370,7 +355,6 @@ void cUIMenu::setFocus(int on)
 //100%
 INCLUDE_ASM("ui/uilistbox", cUIMenu_setUIData);
 #ifdef SKIP_ASM
-extern "C" void* cUIThing_setUIData(void* self);
 extern "C" char cList_size(void*);
 extern "C" void cUIMenu_setInputMap(cUIMenu* self, char a1);
 
@@ -378,10 +362,12 @@ extern "C" void cUIMenu_setInputMap(cUIMenu* self, char a1);
  * Sets a menu up from its screen data: one row per child widget, all visible, with the vertical input map.
  *
  * On Tour passes the screen-data record; this build's declaration drops it.
+ *
+ * @param pObj  the object's screen-data record (On Tour tUIBaseObject* pObj)
  */
-void cUIMenu::setUIData(tUIBaseObject*)
+void cUIMenu::setUIData(tUIBaseObject* pObj)
 {
-    cUIThing_setUIData(this);
+    cUIThing::setUIData(pObj);
     char count = cList_size((char*)&mList);
     mScrollItemNumVisible = count;
     mScrollItemNum = count;

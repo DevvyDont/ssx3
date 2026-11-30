@@ -3489,41 +3489,7 @@ cBERewardDB::~cBERewardDB()
 //100%
 INCLUDE_ASM("be/beintreward", cBERewardDB_initRewards);
 #ifdef SKIP_ASM
-struct sRewardStr3 {
-    char* s[3];
-};
-struct sRewardStr2 {
-    char* s[2];
-};
-struct sRewardStr4 {
-    char* s[3];
-    int pad;
-};
-struct sRewardData {
-    int unk0;
-    int* base;
-    sRewardStr3* t0;
-    sRewardStr3* t1;
-    sRewardStr2* t2;
-    sRewardStr4* t3;
-    sRewardStr4* t4;
-    sRewardStr4* t5;
-    sRewardStr4* t7;
-    sRewardStr4* t6;
-    sRewardStr4* t8;
-    char* strings;
-    int n0;
-    int n1;
-    int n2;
-    int n3;
-    int n4;
-    int n5;
-    int n7;
-    int n6;
-    int n8;
-};
-
-#define FIXUP(e) if (e) e = self->strings + ((int)e - 1)
+#define FIXUP(e) if (e) e = mpStrings + ((int)e - 1)
 
 /**
  * Parses a loaded reward file into the reward database's tables and turns its string offsets into pointers.
@@ -3540,121 +3506,121 @@ struct sRewardData {
  *
  * @param data  the loaded reward file (On Tour pFileData)
  */
-extern "C" void cBERewardDB_initRewards(sRewardData* self, int* data)
+void cBERewardDB::initRewards(char* data)
 {
     // ORIGINAL-PTR: a reward file blob (On Tour initRewards(char* pFileData)): variable-length records, each
     // (type, count) pair followed by its count records, whose char* strings (On Tour tTrophyInfo::mNameStringID and
     // the like) hold pool offsets + 1 that are relocated in place.
     int n;
-    int* cursor = data;
-    self->base = data;
+    int* cursor = (int*)data;
+    mpRewardsFile = data;
     for (n = 0; n < 9; n++) {
         unsigned int type = *cursor++;
         int count = *cursor++;
         if (count != 0) {
             switch (type) {
             case kRewardTrophy:
-                self->t0 = (sRewardStr3*)cursor;
-                self->n0 = count;
-                cursor = (int*)((sRewardStr3*)cursor + count);
+                mpTrophies = (tTrophyInfo*)cursor;
+                mNumTrophies = count;
+                cursor = (int*)((tTrophyInfo*)cursor + count);
                 break;
             case kRewardMedal:
-                self->t1 = (sRewardStr3*)cursor;
-                self->n1 = count;
-                cursor = (int*)((sRewardStr3*)cursor + count);
+                mpMedals = (tMedalInfo*)cursor;
+                mNumMedals = count;
+                cursor = (int*)((tMedalInfo*)cursor + count);
                 break;
             case kRewardPeakPass:
-                self->t2 = (sRewardStr2*)cursor;
-                self->n2 = count;
-                cursor = (int*)((sRewardStr2*)cursor + count);
+                mpPeakPasses = (tPeakPassInfo*)cursor;
+                mNumPeakPasses = count;
+                cursor = (int*)((tPeakPassInfo*)cursor + count);
                 break;
             case kRewardPoster:
-                self->t3 = (sRewardStr4*)cursor;
-                self->n3 = count;
-                cursor = (int*)((sRewardStr4*)cursor + count);
+                mpPosters = (tPosterInfo*)cursor;
+                mNumPosters = count;
+                cursor = (int*)((tPosterInfo*)cursor + count);
                 break;
             case kRewardCard:
-                self->t4 = (sRewardStr4*)cursor;
-                self->n4 = count;
-                cursor = (int*)((sRewardStr4*)cursor + count);
+                mpTradingCards = (tTradingCardInfo*)cursor;
+                mNumTradingCards = count;
+                cursor = (int*)((tTradingCardInfo*)cursor + count);
                 break;
             case kRewardArt:
-                self->t5 = (sRewardStr4*)cursor;
-                self->n5 = count;
-                cursor = (int*)((sRewardStr4*)cursor + count);
+                mpConceptArts = (tConceptArtInfo*)cursor;
+                mNumConceptArts = count;
+                cursor = (int*)((tConceptArtInfo*)cursor + count);
                 break;
             case kRewardVideo:
-                self->t6 = (sRewardStr4*)cursor;
-                self->n6 = count;
-                cursor = (int*)((sRewardStr4*)cursor + count);
+                mpVideos = (tVideoInfo*)cursor;
+                mNumVideos = count;
+                cursor = (int*)((tVideoInfo*)cursor + count);
                 break;
             case kRewardToy:
-                self->t7 = (sRewardStr4*)cursor;
-                self->n7 = count;
-                cursor = (int*)((sRewardStr4*)cursor + count);
+                mpToys = (tToyInfo*)cursor;
+                mNumToys = count;
+                cursor = (int*)((tToyInfo*)cursor + count);
                 break;
             case kRewardCheatChar:
-                self->t8 = (sRewardStr4*)cursor;
-                self->n8 = count;
-                cursor = (int*)((sRewardStr4*)cursor + count);
+                mpCheatChars = (tCheatCharInfo*)cursor;
+                mNumCheatChars = count;
+                cursor = (int*)((tCheatCharInfo*)cursor + count);
                 break;
             }
         }
     }
     cursor++;
-    self->strings = (char*)cursor;
-    for (int i = 0; i < self->n0; i++) {
-        sRewardStr3* e = &self->t0[i];
-        FIXUP(e->s[0]);
-        FIXUP(e->s[1]);
-        FIXUP(e->s[2]);
+    mpStrings = (char*)cursor;
+    for (int i = 0; i < mNumTrophies; i++) {
+        tTrophyInfo* e = &mpTrophies[i];
+        FIXUP(e->mNameStringID);
+        FIXUP(e->mpTextureFileName);
+        FIXUP(e->mpIconName);
     }
-    for (int i = 0; i < self->n1; i++) {
-        sRewardStr3* e = &self->t1[i];
-        FIXUP(e->s[0]);
-        FIXUP(e->s[1]);
-        FIXUP(e->s[2]);
+    for (int i = 0; i < mNumMedals; i++) {
+        tMedalInfo* e = &mpMedals[i];
+        FIXUP(e->mNameStringID);
+        FIXUP(e->mpTextureFileName);
+        FIXUP(e->mpIconName);
     }
-    for (int i = 0; i < self->n2; i++) {
-        sRewardStr2* e = &self->t2[i];
-        FIXUP(e->s[0]);
-        FIXUP(e->s[1]);
+    for (int i = 0; i < mNumPeakPasses; i++) {
+        tPeakPassInfo* e = &mpPeakPasses[i];
+        FIXUP(e->mNameStringID);
+        FIXUP(e->mpTextureFileName);
     }
-    for (int i = 0; i < self->n3; i++) {
-        sRewardStr4* e = &self->t3[i];
-        FIXUP(e->s[0]);
-        FIXUP(e->s[1]);
-        FIXUP(e->s[2]);
+    for (int i = 0; i < mNumPosters; i++) {
+        tPosterInfo* e = &mpPosters[i];
+        FIXUP(e->mNameStringID);
+        FIXUP(e->mpTextureFileName);
+        FIXUP(e->mpIconName);
     }
-    for (int i = 0; i < self->n4; i++) {
-        sRewardStr4* e = &self->t4[i];
-        FIXUP(e->s[0]);
-        FIXUP(e->s[1]);
-        FIXUP(e->s[2]);
+    for (int i = 0; i < mNumTradingCards; i++) {
+        tTradingCardInfo* e = &mpTradingCards[i];
+        FIXUP(e->mNameStringID);
+        FIXUP(e->mpTextureFileName);
+        FIXUP(e->mpIconName);
     }
-    for (int i = 0; i < self->n5; i++) {
-        sRewardStr4* e = &self->t5[i];
-        FIXUP(e->s[0]);
-        FIXUP(e->s[1]);
-        FIXUP(e->s[2]);
+    for (int i = 0; i < mNumConceptArts; i++) {
+        tConceptArtInfo* e = &mpConceptArts[i];
+        FIXUP(e->mNameStringID);
+        FIXUP(e->mpTextureFileName);
+        FIXUP(e->mpIconName);
     }
-    for (int i = 0; i < self->n6; i++) {
-        sRewardStr4* e = &self->t6[i];
-        FIXUP(e->s[0]);
-        FIXUP(e->s[1]);
-        FIXUP(e->s[2]);
+    for (int i = 0; i < mNumVideos; i++) {
+        tVideoInfo* e = &mpVideos[i];
+        FIXUP(e->mNameStringID);
+        FIXUP(e->mpVideoFileName);
+        FIXUP(e->mpIconName);
     }
-    for (int i = 0; i < self->n7; i++) {
-        sRewardStr4* e = &self->t7[i];
-        FIXUP(e->s[0]);
-        FIXUP(e->s[1]);
-        FIXUP(e->s[2]);
+    for (int i = 0; i < mNumToys; i++) {
+        tToyInfo* e = &mpToys[i];
+        FIXUP(e->mNameStringID);
+        FIXUP(e->mpTextureFileName);
+        FIXUP(e->mpIconName);
     }
-    for (int i = 0; i < self->n8; i++) {
-        sRewardStr4* e = &self->t8[i];
-        FIXUP(e->s[0]);
-        FIXUP(e->s[1]);
-        FIXUP(e->s[2]);
+    for (int i = 0; i < mNumCheatChars; i++) {
+        tCheatCharInfo* e = &mpCheatChars[i];
+        FIXUP(e->mNameStringID);
+        FIXUP(e->mpIconName);
+        FIXUP(e->mpHelpStringID);
     }
 }
 #endif

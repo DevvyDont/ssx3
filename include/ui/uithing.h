@@ -172,7 +172,8 @@ struct cUIThing : public cListNode {
         __asm__("cUIThing_setStatic");                                        // 8  cUIThing_setStatic
     virtual void setVisible(int a)
         __asm__("cUIThing_setVisible");                                       // 9  cUIThing_setVisible
-    virtual void setUIData(tUIBaseObject* pObj);                          // 10 cUIThing_setUIData
+    virtual void setUIData(tUIBaseObject* pObj)
+        __asm__("cUIThing_setUIData");                                        // 10 cUIThing_setUIData
     virtual void setColour(const tARGB& colour)
         __asm__("cUIThing_setColour");                          // 11 cUIThing_setColour
     virtual void setChannelData(unsigned short channel, float data)

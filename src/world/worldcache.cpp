@@ -589,9 +589,6 @@ extern "C" void* __16cWorldCacheTablePv(cWorldCacheTable* self, void* data);
 extern "C" void* FILE_load(const char* name, int flags);
 extern "C" void* cChunkResolve_construct(void);
 extern "C" int cStreamMan_init(void* self, const char* name, void* owner);
-// PORT: the unit defines cWorldView_init(sWorldCacheMap*, sWCHdr*, int id); this caller passes the cache in the
-// third argument. Bound by asm label with pointer parameters.
-extern "C" int cWorldView_init_p(void* self, void* data, void* owner) __asm__("cWorldView_init");
 extern "C" void cWorldCache_initPageMap(cWorldCache* self);
 extern char str_WORLD_MEMMAN[];
 extern char str_SharedTable[];
@@ -626,7 +623,7 @@ int cWorldCache::init(const char* name, Nash* pNash)
     resolver->init(pNash);
     if (cStreamMan_init((char*)&m_StreamMan, name, this) == 0)
         return 0;
-    int viewOk = cWorldView_init_p((char*)&m_WorldView, mp_DataHeader, this);
+    int viewOk = m_WorldView.init(mp_DataHeader, this);
     if (viewOk == 0)
         return 0;
     initPageMap();
@@ -1311,17 +1308,15 @@ void cWorldCache::activateSectionPatches(int idx)
 //100%
 INCLUDE_ASM("world/worldcache", cWorldView_cWorldView);
 #ifdef SKIP_ASM
-extern "C" void cWorldView_reset_8F80(void* self) __asm__("cWorldView_reset");
-
 /**
  * Constructs a world view by clearing its state.
  *
- * cWorldView_reset() zeroes the view's counters and its 64 entry pairs, and sets both of its view slots and its two
- * position vectors to t4vect_Origin.
+ * reset() zeroes the view's pointers, counters and its 64 section states, and puts both stream foci and the world
+ * bound box at t4vect_Origin.
  */
 cWorldView::cWorldView()
 {
-    cWorldView_reset_8F80(this);
+    reset();
 }
 #endif
 
@@ -1343,106 +1338,61 @@ cWorldView::~cWorldView()
 //100%
 INCLUDE_ASM("world/worldcache", cWorldView_init);
 #ifdef SKIP_ASM
-struct sWCQuad {
-    float v[4];
-} __attribute__((aligned(16)));
-
-struct sWCNode {
-    sWCQuad min;
-    sWCQuad max;
-    char pad20[0x30];
-    int left;
-    int right;
-    int leaf;
-    char pad5C[4];
-};
-
-struct sWCLeaf {
-    char pad00[0x44];
-};
-
-struct sWCSect {
-    char pad00[0x1C];
-    int node;
-    char pad20[0x38];
-};
-
-struct sWCHdr {
-    char pad00[8];
-    unsigned int numSects;
-    unsigned int numNodes;
-    char pad10[0x40];
-};
-
-struct sWCPair {
-    int a;
-    int b;
-};
-
-struct sWorldCacheMap {
-    int id;
-    sWCHdr* hdr;
-    sWCSect* sects;
-    sWCNode* nodes;
-    sWCLeaf* leaves;
-    sWCPair pairs[65];
-    char pad21C[4];
-    sWCQuad min;
-    sWCQuad max;
-};
-
 /**
- * Sets the world view up over the stream-data header, turning the section, BSP-node and leaf indices into
+ * Sets the world view up over the stream-data header, turning the section, BSP-node and hull indices into
  * pointers in place.
  *
- * The world's bounds are taken from the first section's root node.
+ * The section records follow the header, the BSP nodes follow them 16-aligned, and the hulls follow the nodes. Every
+ * section's root index and every node's child and hull indices become pointers (a negative node index, none, becomes
+ * 0), the section states are emptied, and the world's bounds are taken from the first section's root node.
  *
  * @param hdr  the stream-data header (On Tour tStreamDataHeader* pHeader)
- * @param id  the world cache (On Tour cWorldCache* pWorldCache, passed as int)
- * @return 1
+ * @param cache  the world cache that owns the view (On Tour cWorldCache* pWorldCache)
+ * @return true
  */
-// PORT: offsets in the loaded data are rewritten in place as pointers (pointer in int)
-extern "C" int cWorldView_init(sWorldCacheMap* self, sWCHdr* hdr, int id)
+bool cWorldView::init(tStreamDataHeader* hdr, cWorldCache* cache)
 {
     unsigned int i;
 
     char* data;
-    self->id = id;
-    self->hdr = hdr;
-    self->sects = (sWCSect*)&hdr[1]; // the section records follow the 0x50-byte header
-    data = (char*)&self->sects[hdr->numSects];
+    mp_WorldCache = cache;
+    mp_Hdr = hdr;
+    mp_Section = (tBxSection*)&hdr[1]; // the section records follow the 0x50-byte header
+    data = (char*)&mp_Section[hdr->m_uiNumSections];
+    // ORIGINAL-PTR: the .sdb file blob: the nodes start at the next 16-byte boundary after the sections (On Tour's
+    // init asserts math3d.h's (int(a) & 15) == 0 there), and the node boxes are read as t4Vectors in place.
     data = (char*)(((unsigned int)data + 0xF) & 0xFFFFFFF0);
-    sWCNode* nodes = (sWCNode*)data;
-    self->nodes = nodes;
-    self->leaves = (sWCLeaf*)&nodes[hdr->numNodes];
+    tBxBSPNode* nodes = (tBxBSPNode*)data;
+    mp_Nodes = nodes;
+    mp_Hulls = (tBxBSPHull*)&nodes[hdr->m_uiNumBSPNodes];
 
-    for (i = 0; i < self->hdr->numSects; i++) {
-        self->sects[i].node = (int)&self->nodes[self->sects[i].node];
-        self->pairs[i].a = 0;
-        self->pairs[i].b = 0;
+    for (i = 0; i < mp_Hdr->m_uiNumSections; i++) {
+        mp_Section[i].m_BSP.m_pRoot = &mp_Nodes[mp_Section[i].m_BSP.m_uiRoot];
+        mp_SectionState[i].state = kSection_Empty;
+        mp_SectionState[i].priority = 0;
     }
 
-    for (i = 0; i < self->hdr->numNodes; i++) {
-        if (self->nodes[i].left >= 0) {
-            self->nodes[i].left = (int)&self->nodes[self->nodes[i].left];
+    for (i = 0; i < mp_Hdr->m_uiNumBSPNodes; i++) {
+        if (mp_Nodes[i].m_iInChild >= 0) {
+            mp_Nodes[i].m_pInChild = &mp_Nodes[mp_Nodes[i].m_iInChild];
         } else {
-            self->nodes[i].left = 0;
+            mp_Nodes[i].m_pInChild = 0;
         }
-        if (self->nodes[i].right >= 0) {
-            self->nodes[i].right = (int)&self->nodes[self->nodes[i].right];
+        if (mp_Nodes[i].m_iOutChild >= 0) {
+            mp_Nodes[i].m_pOutChild = &mp_Nodes[mp_Nodes[i].m_iOutChild];
         } else {
-            self->nodes[i].right = 0;
+            mp_Nodes[i].m_pOutChild = 0;
         }
-        if (self->nodes[i].leaf >= 0) {
-            self->nodes[i].leaf = (int)&self->leaves[self->nodes[i].leaf];
+        if (mp_Nodes[i].m_iHull >= 0) {
+            mp_Nodes[i].m_pHull = &mp_Hulls[mp_Nodes[i].m_iHull];
         } else {
-            self->nodes[i].leaf = 0;
+            mp_Nodes[i].m_pHull = 0;
         }
     }
 
-    self->min = ((sWCNode*)self->sects[0].node)->min;
-    self->max = ((sWCNode*)self->sects[0].node)->max;
-    return 1;
+    m_WorldBoundBox.MinPoint = *(const t4Vector*)mp_Section[0].m_BSP.m_pRoot->m_v4BoxMin.m;
+    m_WorldBoundBox.MaxPoint = *(const t4Vector*)mp_Section[0].m_BSP.m_pRoot->m_v4BoxMax.m;
+    return true;
 }
 #endif
 
@@ -1462,59 +1412,33 @@ INCLUDE_ASM("world/worldcache", cWorldView_reset);
 #ifdef SKIP_ASM
 extern t4Vector t4vect_Origin;
 
-extern "C" void cWorldView_setFocus(void* self, unsigned int i, t4Vector* v, float f);
-
-struct cWorldView_reset_sPair {
-    int a;
-    int b;
-};
-
-struct cWorldView_reset_sSlot {
-    int f0;
-    char pad[0x4C];
-};
-
-struct cWorldView_reset_sCache {
-    int f0;
-    int f4;
-    int f8;
-    int fC;
-    int f10;
-    cWorldView_reset_sPair pairs[64];
-    char pad214[0x220 - 0x214];
-    t4Vector v220;
-    t4Vector v230;
-    cWorldView_reset_sSlot slots[2];
-    int f2E0;
-    int f2E4;
-};
-
 /**
  * Resets a world view to an empty state focused on the origin.
  *
- * Clears +0x0 to +0x10, sets the vectors at +0x220 and +0x230 to t4vect_Origin, zeroes the 64 pairs, clears each of the
- * two focus slots and calls cWorldView_setFocus(self, slot, origin, 0.0f) for it, and clears +0x2E0 and +0x2E4.
+ * Clears the cache, header, section, node and hull pointers, sets the world bound box to t4vect_Origin, empties all 64
+ * section states, deactivates both stream foci and puts each at the origin with radius 0 (setFocus), and clears the
+ * loaded / active section counts.
  */
-extern "C" void cWorldView_reset(cWorldView_reset_sCache* self)
+void cWorldView::reset()
 {
     unsigned int i;
-    self->f0 = 0;
-    self->f4 = 0;
-    self->f8 = 0;
-    self->fC = 0;
-    self->f10 = 0;
-    self->v220 = t4vect_Origin;
-    self->v230 = t4vect_Origin;
+    mp_WorldCache = 0;
+    mp_Hdr = 0;
+    mp_Section = 0;
+    mp_Nodes = 0;
+    mp_Hulls = 0;
+    m_WorldBoundBox.MinPoint = t4vect_Origin;
+    m_WorldBoundBox.MaxPoint = t4vect_Origin;
     for (i = 0; i < 64; i++) {
-        self->pairs[i].a = 0;
-        self->pairs[i].b = 0;
+        mp_SectionState[i].state = kSection_Empty;
+        mp_SectionState[i].priority = 0;
     }
     for (i = 0; i < 2; i++) {
-        self->slots[i].f0 = 0;
-        cWorldView_setFocus(self, i, &t4vect_Origin, 0.0f);
+        m_StreamFocus[i].m_bActive = 0;
+        setFocus(i, t4vect_Origin, 0.0f);
     }
-    self->f2E0 = 0;
-    self->f2E4 = 0;
+    m_uiNumSectionsLoaded = 0;
+    m_uiNumSectionsActive = 0;
 }
 #endif
 

@@ -197,6 +197,7 @@ struct cWorldSound {
     void CalcInstAudioBoundingBox(tInstanceAudio* entry, t3Vector* lo, t3Vector* hi)
         __asm__("cWorldSound_CalcInstAudioBoundingBox");
     void AddInstanceToGrid(tInstanceAudio* entry) __asm__("cWorldSound_AddInstanceToGrid");
+    bool DesolveAudioFile(char* pIcePickData) __asm__("cWorldSound_DesolveAudioFile");   // [O] signature
     void RemoveInstanceFromGrid(tInstanceAudio* instAudio) __asm__("cWorldSound_RemoveInstanceFromGrid");
     void RemoveInstanceFromOverlapList(tInstanceAudio* pInst) __asm__("cWorldSound_RemoveInstanceFromOverlapList");
     void TriggerWorldAudio(const t4Vector* pos, int k) __asm__("cWorldSound_TriggerWorldAudio");

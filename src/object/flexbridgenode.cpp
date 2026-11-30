@@ -49,25 +49,20 @@ inline sGridV2 operator-(const sGridV2& a, const sGridV2& b) { return sGridV2(a.
 inline sGridV2 operator+(const sGridV2& a, const sGridV2& b) { return sGridV2(a.x + b.x, a.y + b.y); }
 inline sGridV2 operator*(const sGridV2& a, const float& s) { return sGridV2(a.x * s, a.y * s); }
 
-struct sGridV4 {
-    float x, y, z, w;
+// A t4Vector with the constructors setupGrid builds its points and box corners with.
+struct sGridV4 : public t4Vector {
     sGridV4() {}
-    sGridV4(const sGridV3& v, const float& ww) : x(v.x), y(v.y), z(v.z), w(ww) {}
-    sGridV4(const float& a, const float& b, const float& c, const float& d) : x(a), y(b), z(c), w(d) {}
-} __attribute__((aligned(16)));
+    sGridV4(const sGridV3& v, const float& ww) { x = v.x; y = v.y; z = v.z; w = ww; }
+    sGridV4(const float& a, const float& b, const float& c, const float& d) { x = a; y = b; z = c; w = d; }
+};
 
 struct sGridCol {
     float a, r, g, b;
     sGridCol() {}
 };
 
-struct sGridBox {
-    sGridV4 min;
-    sGridV4 max;
-};
-
 // PORT: PS2-only VU0 inline asm (d = a - b)
-static inline void gridVecSub(sGridV4& d, const sGridV4& a, const sGridV4& b)
+static inline void gridVecSub(t4Vector& d, const t4Vector& a, const t4Vector& b)
 {
     __asm__(
         ".set push\n"
@@ -83,7 +78,7 @@ static inline void gridVecSub(sGridV4& d, const sGridV4& a, const sGridV4& b)
 }
 
 // PORT: PS2-only VU0 inline asm (d = a + b)
-static inline void gridVecAdd(sGridV4& d, const sGridV4& a, const sGridV4& b)
+static inline void gridVecAdd(t4Vector& d, const t4Vector& a, const t4Vector& b)
 {
     __asm__(
         ".set push\n"
@@ -98,26 +93,6 @@ static inline void gridVecAdd(sGridV4& d, const sGridV4& a, const sGridV4& b)
         : "memory");
 }
 
-struct sGridDef {
-    char pad_0x00[0x60];
-    sGridV3 min;    // 0x60
-    sGridV3 max;    // 0x6C
-};
-
-struct sFlexGrid {
-    char pad_0x00[0x18];
-    sGridDef* def;        // 0x18
-    char pad_0x1C[0x50 - 0x1C];
-    int count;            // 0x50
-    char pad_0x54[0x78 - 0x54];
-    cGridMesh* mesh;      // 0x78
-    sGridV4* pts[2];      // 0x7C: current/previous points
-    unsigned char* idx;   // 0x84
-    char pad_0x88[0x90 - 0x88];
-    sGridBox box;         // 0x90
-};
-
-
 /**
  * Builds a flexible bridge's strip mesh: two rows of points along the instance's quad, with UVs, colours and
  * faces.
@@ -127,29 +102,29 @@ struct sFlexGrid {
  * and colours over the spring node count; the colours and UVs go to the mesh (its slot 6). The bounding box
  * is the instance's, grown by 100 on each side and moved in the Nash grid; each segment gets two triangles.
  */
-extern "C" void cFlexBridgeNode_setupGrid(sFlexGrid* self)
+void cFlexBridgeNode::setupGrid()
 {
     cPS2GraphicsMan* world = cGraphicsMan_TheGraphicsMan;
-    int n = self->count;
+    int n = Mesh.Width;
     int nverts = n * 2;
     int ntris = (n - 1) * 2;
-    self->mesh = world->CreateGridMesh(n, 2, 0x20000000);
-    sGridV4*& pts0 = self->pts[0];
+    GridMesh = world->CreateGridMesh(n, 2, 0x20000000);
+    t4Vector*& pts0 = Verts;
     pts0 = new (str_BridgeVerts, 0x20000000, 0) sGridV4[nverts];
-    sGridV4*& pts1 = self->pts[1];
+    t4Vector*& pts1 = FaceNorms;
     pts1 = new (str_BridgeNorms, 0x20000000, 0) sGridV4[nverts];
-    self->idx = new (str_BridgeFaces, 0x20000000, 0) unsigned char[ntris * 3];
+    Faces = new (str_BridgeFaces, 0x20000000, 0) unsigned char[ntris * 3];
     sGridV3 pos[4];
     sGridV2 uvs[4];
     sGridCol cols[4];
     sGridV2* uv = new (str_TempBridgeUVs, 0x100, 0) sGridV2[nverts];
     sGridCol* col = new (str_TempBridgeRGBs, 0x100, 0) sGridCol[nverts];
-    world->GetMeshQuad((const tInstanceRecord*)self->def, 0, (t3Vector*)pos, (t2Vector*)uvs, (tARGB*)cols);
+    world->GetMeshQuad(Instance, 0, (t3Vector*)pos, (t2Vector*)uvs, (tARGB*)cols);
     for (int i = 0; i < n; i++) {
         float floatIndex = (float)i;
         float inv = 1.0f / (float)(n - 1);
-        self->pts[0][i] = sGridV4(pos[0] + (pos[1] - pos[0]) * floatIndex * inv, 1.0f);
-        self->pts[0][n + i] = sGridV4(pos[2] + (pos[3] - pos[2]) * floatIndex * inv, 1.0f);
+        Verts[i] = sGridV4(pos[0] + (pos[1] - pos[0]) * floatIndex * inv, 1.0f);
+        Verts[n + i] = sGridV4(pos[2] + (pos[3] - pos[2]) * floatIndex * inv, 1.0f);
         uv[i] = uvs[0] + (uvs[1] - uvs[0]) * floatIndex * inv;
         uv[n + i] = uvs[2] + (uvs[3] - uvs[2]) * floatIndex * inv;
         col[i].a = 1.0f;
@@ -161,31 +136,31 @@ extern "C" void cFlexBridgeNode_setupGrid(sFlexGrid* self)
         col[n + i].g = cols[2].g + (cols[3].g - cols[2].g) * floatIndex * inv;
         col[n + i].b = cols[2].b + (cols[3].b - cols[2].b) * floatIndex * inv;
     }
-    self->mesh->Update((float*)pos, (float*)col, (float*)uv);
+    GridMesh->Update((float*)pos, (float*)col, (float*)uv);
     if (uv != 0) {
         cMemMan_free(uv);
     }
     if (col != 0) {
         cMemMan_free(col);
     }
-    sGridDef* def = self->def;
-    self->box.min = sGridV4(def->min.x, def->min.y, def->min.z, 1.0f);
-    self->box.max = sGridV4(def->max.x, def->max.y, def->max.z, 1.0f);
-    sGridBox old = self->box;
+    tInstanceRecord* def = Instance;
+    BoundBox.MinPoint = sGridV4(def->m_fvMin.m[0], def->m_fvMin.m[1], def->m_fvMin.m[2], 1.0f);
+    BoundBox.MaxPoint = sGridV4(def->m_fvMax.m[0], def->m_fvMax.m[1], def->m_fvMax.m[2], 1.0f);
+    tBoundBox old = BoundBox;
     sGridV4 ext(100.0f, 100.0f, 100.0f, 0.0f);
-    gridVecSub(self->box.min, self->box.min, ext);
-    gridVecAdd(self->box.max, self->box.max, ext);
-    sGridDef* node = self->def;
-    nash_Nash_movenode(cObjectInterface_getNash(), 0, node, (tBoundBox*)&self->box, (tBoundBox*)&old);
+    gridVecSub(BoundBox.MinPoint, BoundBox.MinPoint, ext);
+    gridVecAdd(BoundBox.MaxPoint, BoundBox.MaxPoint, ext);
+    tInstanceRecord* node = Instance;
+    nash_Nash_movenode(cObjectInterface_getNash(), 0, node, &BoundBox, &old);
     int baseVertex = 0;
     int j = 0;
     for (int k = 0; k < ntris - 1; k += 2) {
-        self->idx[j + 0] = baseVertex;
-        self->idx[j + 1] = baseVertex + n;
-        self->idx[j + 2] = baseVertex + 1;
-        self->idx[j + 3] = baseVertex + n;
-        self->idx[j + 4] = baseVertex + n + 1;
-        self->idx[j + 5] = baseVertex + 1;
+        Faces[j + 0] = baseVertex;
+        Faces[j + 1] = baseVertex + n;
+        Faces[j + 2] = baseVertex + 1;
+        Faces[j + 3] = baseVertex + n;
+        Faces[j + 4] = baseVertex + n + 1;
+        Faces[j + 5] = baseVertex + 1;
         baseVertex++;
         j += 6;
     }
@@ -252,39 +227,23 @@ static inline t4Vector flexVecScale(const t4Vector& v, float s)
     return r;
 }
 
-struct sFlexSeg {
-    t4Vector pos;       // 0x00
-    char pad_0x10[0x40];
-};
-
-struct sFlexBridge {
-    char pad_0x00[0x20];
-    t4Vector end;       // 0x20
-    t4Vector start;     // 0x30
-    char pad_0x40[0x10];
-    int count;           // 0x50
-    char pad_0x54[0x20];
-    sFlexSeg* segs;      // 0x74
-    char pad_0x78[0x4];
-    t4Vector* pts;      // 0x7C: 2 * count points
-};
-
 /**
  * Places the flex bridge's spring segments and records its end offsets.
  *
- * Each of the count segments goes to the midpoint between pts[i] and pts[count + i]. Then start is set to
- * pts[0] and end to pts[count], both relative to the first segment's position.
+ * Each of the Mesh.Width spring nodes goes to the midpoint between Verts[i] and Verts[Width + i]. Then
+ * BottomRightOffset is set to Verts[0] and BottomLeftOffset to Verts[Width], both relative to the first node's
+ * position.
  */
-extern "C" void cFlexBridgeNode_initSpringNodes(sFlexBridge* self)
+void cFlexBridgeNode::initSpringNodes()
 {
-    int n = self->count;
-    sFlexSeg* seg = self->segs;
-    for (int i = 0; i < self->count; i++, seg++) {
-        seg->pos = flexVecAdd(self->pts[i], flexVecScale(flexVecSub(self->pts[n + i], self->pts[i]), 0.5f));
+    int n = Mesh.Width;
+    tSpringNode* seg = Mesh.Nodes;
+    for (int i = 0; i < Mesh.Width; i++, seg++) {
+        seg->P = flexVecAdd(Verts[i], flexVecScale(flexVecSub(Verts[n + i], Verts[i]), 0.5f));
     }
-    seg = self->segs;
-    self->start = flexVecSub(self->pts[0], seg->pos);
-    self->end = flexVecSub(self->pts[n], seg->pos);
+    seg = Mesh.Nodes;
+    BottomRightOffset = flexVecSub(Verts[0], seg->P);
+    BottomLeftOffset = flexVecSub(Verts[n], seg->P);
 }
 #endif
 

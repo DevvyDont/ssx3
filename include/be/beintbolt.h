@@ -80,6 +80,7 @@ struct cBEBoltInterface : public cBEInterface {
         __asm__("cBEBoltInterface_buildRiderBoltModelFileName");
     void* getBoltDB() __asm__("cBEBoltInterface_getBoltDB__FPv");
     int func_0014B2F8(int characterId) __asm__("func_0014B2F8");
+    int func_0014B378(int characterId, tBEBoltDef* out) __asm__("func_0014B378");
     int func_0014BC18(int profile, int ch, char* out) __asm__("func_0014BC18");
 };
 

@@ -1005,35 +1005,14 @@ void cMonitor::MONITOR_DestroyAll()
 //100%
 INCLUDE_ASM("sound/bankmonitor", cMonitor_MONITOR_DestroyAll1);
 #ifdef SKIP_ASM
-extern "C" void cMonitorInstance_Reset(cMonitorInstance*);
-
-struct sBmKeyDDE0 {
-    short a;
-    short id;
-    union {
-        int v;
-        short s;
-    };
-};
-
-static inline int cMonitor_MONITOR_DestroyAll1_match(cMonitorInstance* e, sBmKeyDDE0 k)
+static inline int monitorCallbackMatches(cMonitorInstance* e, tSndCallback k)
 {
-    // e->mCallback viewed as a key: its index, then its vtable offset (virtual) or function word
-    int r = 0;
-    if (k.id == ((sBmKeyDDE0*)&e->mCallback)->id) {
-        if ((k.id != -1 && k.s == ((sBmKeyDDE0*)&e->mCallback)->s) || k.v == ((sBmKeyDDE0*)&e->mCallback)->v) {
-            r = 1;
-        }
-    }
-    return r;
+    return k == e->mCallback;
 }
 
 // Release-build assert: expands to an empty do { } while (0). Its loop notes keep GCC from reversing the
 // slot loop into a count-down, as in the target.
 #define ASSERT_DDE0(cond) do { } while (0)
-
-// PORT: callers in this unit declare cMonitor_MONITOR_DestroyAll1(void*, long); the key is the same 8 bytes viewed as a struct.
-void cMonitor_MONITOR_DestroyAll1_impl(void* self, sBmKeyDDE0 key) __asm__("cMonitor_MONITOR_DestroyAll1");
 
 /**
  * Resets every one of the monitor's 48 timed callbacks whose callback is the given pointer to member function.
@@ -1042,14 +1021,13 @@ void cMonitor_MONITOR_DestroyAll1_impl(void* self, sBmKeyDDE0 key) __asm__("cMon
  * Callers use it to cancel pending callbacks such as the music fades (D_004A3838..D_004A3850) and the audio system's
  * delayed events (D_004A3648..).
  *
- * @param key  the callback to cancel (8-byte pointer to member function)
+ * @param callback  the callback to cancel (8-byte pointer to member function)
  */
-void cMonitor_MONITOR_DestroyAll1_impl(void* vself, sBmKeyDDE0 key)
+void cMonitor::MONITOR_DestroyAll1(tSndCallback callback)
 {
-    cMonitor* self = (cMonitor*)vself;
     for (int i = 0; i < 48; i++) {
-        if (cMonitor_MONITOR_DestroyAll1_match(&self->mMonitorInstance[i], key)) {
-            self->mMonitorInstance[i].Reset();
+        if (monitorCallbackMatches(&mMonitorInstance[i], callback)) {
+            mMonitorInstance[i].Reset();
         }
         ASSERT_DDE0(i < 48);
     }

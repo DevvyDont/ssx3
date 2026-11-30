@@ -1491,35 +1491,32 @@ INCLUDE_ASM("sound/icepick/worldtriggermanager", func_002B6B50);
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldSound_DesolveAudioFile);
 #ifdef SKIP_ASM
-struct sWtmEntList {
-    char pad[0xC];
-    int count;
-    tInstanceAudio entries[1];
+// The head of a world audio (IcePick) file as DesolveAudioFile reads it (name ours): the instance-audio count at
+// +0xC and the tInstanceAudio records from +0x10 (On Tour's CreateAudioGrid takes the same list and count).
+struct sIcePickData {
+    char unk_000[0xC];              // 0x00 not read here
+    int mNumInstAudio;              // 0x0C [U] DesolveAudioFile's loop bound
+    tInstanceAudio mInstAudio[1];   // 0x10 [U] the records it walks (0x18 bytes each)
 };
-extern "C" void cWorldSound_RemoveInstanceFromGrid(cWorldSound* self, tInstanceAudio* e);
-
-// PORT: the unit declares cWorldSound_DesolveAudioFile as void(void*); its callers pass a1 through.
-int cWorldSound_DesolveAudioFile_impl(void* self, sWtmEntList* list) __asm__("cWorldSound_DesolveAudioFile");
 
 /**
- * Removes every active audio instance of a world audio file from the audio grid (cWorldSound_RemoveInstanceFromGrid); returns 1.
+ * Removes every active audio instance of a world audio file from the audio grid (RemoveInstanceFromGrid).
  *
- * The C declaration has one parameter; the data pointer arrives as the second argument.
- *
- * @param list  the file data (count at +0xC, then 0x18-byte instances)
- * @return 1
+ * @param pIcePickData  the world audio file data (On Tour pIcePickData)
+ * @return true
  */
-int cWorldSound_DesolveAudioFile_impl(void* self, sWtmEntList* list)
+bool cWorldSound::DesolveAudioFile(char* pIcePickData)
 {
-    int n = list->count;
-    tInstanceAudio* entries = list->entries;
+    sIcePickData* list = (sIcePickData*)pIcePickData;
+    int n = list->mNumInstAudio;
+    tInstanceAudio* entries = list->mInstAudio;
     for (int i = 0; i < n; i++) {
         tInstanceAudio* entry = &entries[i];
         if (entry->mpInstance != 0) {
-            ((cWorldSound*)self)->RemoveInstanceFromGrid(entry);
+            RemoveInstanceFromGrid(entry);
         }
     }
-    return 1;
+    return true;
 }
 #endif
 

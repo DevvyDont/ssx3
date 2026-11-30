@@ -89,6 +89,7 @@ struct cFERider {
     // Methods bound to their retail symbols by asm labels.
     void initBoneMap() __asm__("cFERider_initBoneMap");
     void queueLoadExtraTextures() __asm__("cFERider_queueLoadExtraTextures");
+    bool init(int profileIndex, int charID, int loadAll) __asm__("cFERider_init");   // [O] (loadAll a bool)
     void purge() __asm__("cFERider_purge");
     void cancelAllFiles() __asm__("cFERider_cancelAllFiles");
     void compileModel() __asm__("cFERider_compileModel");

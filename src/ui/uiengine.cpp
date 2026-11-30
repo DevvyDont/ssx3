@@ -668,17 +668,18 @@ void cUIFontInterface::loadFonts()
 }
 #endif
 
-extern "C" void* cUIThing_setUIData(void* self);
 
 //100%
 INCLUDE_ASM("ui/uiengine", cUIGroup_setUIData__FPv);
 #ifdef SKIP_ASM
 /**
- * Sets the group's UI data using the base cUIThing_setUIData().
+ * Sets the group's UI data using the base cUIThing::setUIData().
+ *
+ * @param pObj  the object's screen-data record (On Tour tUIBaseObject* pObj)
  */
-void cUIGroup::setUIData(tUIBaseObject*)
+void cUIGroup::setUIData(tUIBaseObject* pObj)
 {
-    cUIThing_setUIData(this);
+    cUIThing::setUIData(pObj);
 }
 #endif
 
@@ -854,8 +855,6 @@ void cUIGroup::update(unsigned short ev)
 //100%
 INCLUDE_ASM("ui/uiengine", cUIIcon_setUIData);
 #ifdef SKIP_ASM
-// PORT: cUIThing_setUIData really takes (self, data) and its result is unused here; the unit declares it with one argument.
-void cUIThing_setUIData_8998(void* self, void* data) __asm__("cUIThing_setUIData");
 
 /**
  * Sets an icon up from its screen-data record: clip and alignment bits, its texture element and its size.
@@ -868,7 +867,7 @@ void cUIThing_setUIData_8998(void* self, void* data) __asm__("cUIThing_setUIData
 void cUIIcon::setUIData(tUIBaseObject* pObj)
 {
     tUIIcon* data = (tUIIcon*)pObj;
-    cUIThing_setUIData_8998(this, data);
+    cUIThing::setUIData(pObj);
     mAttrIcon.mIconFlip = data->mIconFlags >> 2;
     mAttrIcon.mIconRotate = (unsigned char)data->mIconFlags;
     mpTextureElem = (const cTextureElement*)mpScreen->mpState->mpEngine->mTextureBank.getElementByHashname(
@@ -1194,8 +1193,6 @@ extern "C" cUIListBox* cUIListBox_cUIListBox(cUIListBox* self)
 //100%
 INCLUDE_ASM("ui/uiengine", cUIListBox_setUIData);
 #ifdef SKIP_ASM
-// PORT: cUIThing_setUIData really takes (self, data); the unit declares it with one argument.
-void* cUIThing_setUIData_2(void* self, void* data) __asm__("cUIThing_setUIData");
 
 // A tARGB built from its four components (A, R, G, B).
 struct tARGBInit : tARGB {
@@ -1214,7 +1211,7 @@ struct tARGBInit : tARGB {
 void cUIListBox::setUIData(tUIBaseObject* pObj)
 {
     tUIListBox* data = (tUIListBox*)pObj;
-    cUIThing_setUIData_2(this, data);
+    cUIThing::setUIData(pObj);
     mAttrListBox.mFont = data->mFontID & 3;
     // slot 23 (cUIListBox_setShadow) by hand: cUIListBox declares no virtual for it
     setShadow(data->mFlags & 1);

@@ -70,9 +70,10 @@ struct tBxBSPHeader {
     int m_iNumHulls;                // 0x4 [O]
     int m_iGlobalHull;              // 0x8 [P] assert mp_Section[i].m_BSP.m_iGlobalHull; [U] the section's own hull page
                                     //     (cWorldView_update touchPage/isPageLoaded; cWorldView_isBoxValid)
-    tBxBSPNode* m_pRoot;            // 0xC [O] an anonymous union {tBxBSPNode* m_pRoot; unsigned int m_uiRoot} (names
-                                    //     from the prx DIEs); [R] cWorldView_init fixes the root node index up to a
-                                    //     pointer; [U] the recursive tree walks start here
+    union {                         // 0xC [O] an anonymous union (names from the prx DIEs)
+        tBxBSPNode* m_pRoot;        // 0xC [O]; [U] the recursive tree walks start here
+        unsigned int m_uiRoot;      // 0xC [O]; [R] the root node index before cWorldView::init's fix-up
+    };
 };
 
 CHECK_OFFSET(tBxBSPHeader, m_iNumNodes, 0x0);
@@ -217,8 +218,8 @@ struct t4Vector;
 void operator_delete(int* p);
 
 struct cWorldView {
-    cWorldCache* mp_WorldCache;     // 0x000 [P] assert mp_WorldCache->isPageEmpty; [R] init's third argument (the
-                                    //       cache; the init view calls it `id`), reset = 0; [U] every page call
+    cWorldCache* mp_WorldCache;     // 0x000 [P] assert mp_WorldCache->isPageEmpty; [R] init's cache argument, reset
+                                    //       = 0; [U] every page call
     tStreamDataHeader* mp_Hdr;      // 0x004 [P] assert mp_Hdr->m_uiNumSections; [R] init; [U] all the section getters
     tBxSection* mp_Section;         // 0x008 [P] assert mp_Section[i]; [R] init = hdr + 0x50
     tBxBSPNode* mp_Nodes;           // 0x00C [O]; [R] init: 16-aligned after the sections, indices fixed up to pointers
@@ -235,6 +236,8 @@ struct cWorldView {
 
     // Methods bound to their retail symbols by asm labels.
     void update() __asm__("cWorldView_update");
+    void reset() __asm__("cWorldView_reset");
+    bool init(tStreamDataHeader* hdr, cWorldCache* cache) __asm__("cWorldView_init");   // [O] signature
     int getFocus(int i, t4Vector* outPos, float* outT) __asm__("cWorldView_getFocus");
     int getTestFocus(int i, t4Vector* outPos, float* outT) __asm__("cWorldView_getTestFocus");
     int getNumSections() __asm__("cWorldView_getNumSections__FP10cWorldView");

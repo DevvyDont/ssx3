@@ -11,31 +11,26 @@ INCLUDE_ASM("ui/uianimation", cUIAnimationBank_getAnimationByHashName);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern const char str_UIAnim[];
 
-struct sUIAnimEntry {
-    int f0;
-    int f4;
-    int hash;
-    int size;
-};
-
 /**
  * Finds an animation in the bank by hash name and returns a new cUIAnimation over it.
  *
- * Walks the bank's records (count in the first word, then records with the hash at +0x8 and their size at
- * +0xC); on a match it allocates 0x14 bytes ("UIAnim") and constructs a cUIAnimation over the record. The
- * caller owns the result.
+ * Walks the animation block's records (tUIAnimationBlock::mNumAnims of them, each tUIAnimation::mByteSize long);
+ * on a match it allocates 0x14 bytes ("UIAnim") and constructs a cUIAnimation over the record. The caller owns the
+ * result.
  *
  * @param hash  the animation's name hash (On Tour index)
  * @return the new animation, or 0 when no record has that hash
  */
-extern "C" void* cUIAnimationBank_getAnimationByHashName(unsigned int** self, int hash)
+cUIAnimation* cUIAnimationBank::getAnimationByHashName(unsigned int hash)
 {
-    sUIAnimEntry* entry = (sUIAnimEntry*)(*self + 1);
-    for (unsigned int i = 0; i < **self; i++) {
-        if (entry->hash == hash) {
-            return new (str_UIAnim, 0x100, 0) cUIAnimation((tUIAnimation*)entry);
+    // ORIGINAL-PTR: the UI file's animation block (a file blob): the records start right after the count and each
+    // one is mByteSize bytes long (On Tour walks them with its local tUIAnimation * pAnim).
+    tUIAnimation* pAnim = (tUIAnimation*)(mpAnimationBlock + 1);
+    for (unsigned int i = 0; i < mpAnimationBlock->mNumAnims; i++) {
+        if (pAnim->mHashID == hash) {
+            return new (str_UIAnim, 0x100, 0) cUIAnimation(pAnim);
         }
-        entry = (sUIAnimEntry*)((char*)entry + entry->size);
+        pAnim = (tUIAnimation*)((char*)pAnim + pAnim->mByteSize);
     }
     return 0;
 }
@@ -44,17 +39,6 @@ extern "C" void* cUIAnimationBank_getAnimationByHashName(unsigned int** self, in
 //100%
 INCLUDE_ASM("ui/uianimation", cUIAnimationChannel_evalAtFrameFloat);
 #ifdef SKIP_ASM
-struct cUIAnimationChannel_evalAtFrameFloat_sKey {
-    unsigned short dt;
-    short value;
-};
-
-struct cUIAnimationChannel_evalAtFrameFloat_sAnim {
-    char pad[6];
-    unsigned short count;
-    cUIAnimationChannel_evalAtFrameFloat_sKey keys[1];
-};
-
 /**
  * Evaluates an animation channel at a frame by linear interpolation between its keys.
  *
@@ -65,22 +49,25 @@ struct cUIAnimationChannel_evalAtFrameFloat_sAnim {
  * @param FrameNum  frame number (On Tour: FrameNum)
  * @return the channel's value at that frame
  */
-extern "C" float cUIAnimationChannel_evalAtFrameFloat(cUIAnimationChannel_evalAtFrameFloat_sAnim** self, int FrameNum)
+float cUIAnimationChannel::evalAtFrameFloat(int FrameNum) const
 {
-    cUIAnimationChannel_evalAtFrameFloat_sAnim* anim = *self;
+    const tUIAnimChannel* anim = mpAnimChan;
     if (anim == 0) {
         return 0.0f;
     }
+    // ORIGINAL-PTR: a channel record of the UI file (a file blob): its mPoints keys follow the 8-byte header (On Tour
+    // reads them through its local tUIAnimLine * pLine).
+    const tUIAnimLine* pLine = (const tUIAnimLine*)(anim + 1);
     unsigned int i;
     int prevT = 0;
-    float prevV = anim->keys[0].value;
+    float prevV = pLine[0].mValue;
     int accT = 0;
     float keyValue = 0.0f;
-    cUIAnimationChannel_evalAtFrameFloat_sKey* k = &anim->keys[1];
-    for (i = 1; i < anim->count; i++, k++) {
-        int dt = k->dt;
+    const tUIAnimLine* k = &pLine[1];
+    for (i = 1; i < anim->mPoints; i++, k++) {
+        int dt = k->mFrames;
         accT += dt;
-        keyValue = k->value;
+        keyValue = k->mValue;
         if (accT >= FrameNum) {
             return (float)(FrameNum - prevT) / (float)dt * (keyValue - prevV) + prevV;
         }
@@ -357,7 +344,7 @@ void cUIAnimation::updateThing(cUIThing* obj, int mode, unsigned short FrameNum)
     if (mLastFrameEval == frame) return;
     if (frame < mpAnimHeader->mNumFrames) {
         for (unsigned int i = 0; i < mpAnimHeader->mNumChannels; i++) {
-            float chanValue = cUIAnimationChannel_evalAtFrameFloat((cUIAnimationChannel_evalAtFrameFloat_sAnim**)&mpAnimChannels[i], frame);
+            float chanValue = mpAnimChannels[i].evalAtFrameFloat(frame);
             sVEntry<void(void*, int, float)>* vt = (sVEntry<void(void*, int, float)>*)VPTR_OF(cListNode, obj);
             vt[12].fn(vthis(obj, vt[12]), mpAnimChannels[i].getAnimChanType(), chanValue);
         }

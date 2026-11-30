@@ -28,7 +28,6 @@
 //100%
 INCLUDE_ASM("ui/uivector", cUIVector_setUIData);
 #ifdef SKIP_ASM
-extern "C" void cUIThing_setUIData(void* self, void* data);
 extern char str_UIVectorClr[];
 extern char str_UIVectorVtx[];
 extern char str_UIVectorVtxRdr[];
@@ -65,7 +64,7 @@ extern t3Vector t3vect_Zero;
 void cUIVector::setUIData(tUIBaseObject* pUIBase)
 {
     cUIVector* self = this;
-    cUIThing_setUIData(self, pUIBase);
+    cUIThing::setUIData(pUIBase);
     tUIVector* pIYFVector = (tUIVector*)pUIBase;
     self->mAttrVector.mFill = pIYFVector->mFlags & 1;
     self->mAttrVector.mLoop = pIYFVector->mFlags & 2;

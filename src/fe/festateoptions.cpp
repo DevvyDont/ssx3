@@ -2522,8 +2522,6 @@ extern "C" void cUIStateStack_push(void* list, void* item);
 extern "C" void cBENewPlayerInterface_setPlayerName(void* self, int a1, const char* name);
 extern "C" void cBE_newProfile(void* self, int c);
 extern "C" cFERider* cFERiderManager_getHuman1(void* self, int a1);
-extern "C" void cFERider_purge(void* self);
-extern "C" int cFERider_init(void* self, int a1, int a2, int a3);
 struct cUIScreen;
 int cUIScreen_getFrameByLabel(cUIScreen* self, int label);
 extern char str_empty_d[];
@@ -2568,12 +2566,12 @@ void cFEStateOptionsSaveLoad::onPopupEvent(cUIState* widget, unsigned int event)
         cBENewPlayerInterface_setPlayerName(iface, sel, str_empty_d);
         iface->submit();
         cBE_newProfile(cBE_getBE(), sel);
-        void* feRider = cFERiderManager_getHuman1(&SSXApp->RealFE->mRiderManager, 0);
-        cFERider_purge(feRider);
-        cFERider_init(feRider, 0, 4, 0);
+        cFERider* feRider = cFERiderManager_getHuman1(&SSXApp->RealFE->mRiderManager, 0);
+        feRider->purge();
+        feRider->init(0, 4, 0);
         feRider = cFERiderManager_getHuman1(&SSXApp->RealFE->mRiderManager, 1);
-        cFERider_purge(feRider);
-        cFERider_init(feRider, 1, 0, 0);
+        feRider->purge();
+        feRider->init(1, 0, 0);
         cUICustomInterface* obj = mpEngine->mpCustom;
         void* x = obj->getNextState((cUIState*)this, (1 << mSaveLoadCurrentCtrl) | 0x100);
         if (x != 0) {

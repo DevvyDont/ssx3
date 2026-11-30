@@ -562,8 +562,6 @@ extern "C" void* cUITextScroll_cUITextScroll(cUITextScroll* self, int pState, in
 //100%
 INCLUDE_ASM("ui/uitext", cUITextScroll_setUIData);
 #ifdef SKIP_ASM
-// PORT: cUIThing_setUIData really takes (self, data); other units declare it with one argument.
-void* cUIThing_setUIData_2(void* self, void* data) __asm__("cUIThing_setUIData");
 // PORT: called with only self here (the unit declares two arguments).
 void cUITextScroll_clearBuffer_1(void* self) __asm__("cUITextScroll_clearBuffer");
 extern "C" void cUITextScroll_addUnicodeStringByID(cUITextScroll* self, int id);
@@ -586,7 +584,7 @@ struct tARGBInit : tARGB {
 void cUITextScroll::setUIData(tUIBaseObject* pObj)
 {
     tUITextScroll* data = (tUITextScroll*)pObj;
-    cUIThing_setUIData_2(this, data);
+    cUIThing::setUIData(pObj);
     mAttrTextScroll.mFont = data->mFontID & 3;
     setShadow(data->mTextFlags & 1);
     if (((int)data->mStringID) != 0) {

@@ -1885,12 +1885,8 @@ void tCrowdBlock3d::readFromReplayFrame(cBxReplayFrame* replayStream)
 INCLUDE_ASM("object/debouncenode", cSplineSegment_getPos);
 #ifdef SKIP_ASM
 
-struct sDebMtx {
-    t4Vector r[4];
-};
-
 // PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (matrix * vector).
-static inline t4Vector debMtxApply(sDebMtx* m, const t4Vector& v)
+static inline t4Vector debMtxApply(const tf4Matrix* m, const t4Vector& v)
 {
     t4Vector out;
     __asm__(
@@ -1933,19 +1929,11 @@ static inline t4Vector debVecScale(const t4Vector& v, float s)
     return out;
 }
 
-struct sDebCurve {
-    char pad_0x00[0x10];
-    sDebMtx basis;   // 0x10
-    float coef[4];   // 0x50: time-warp cubic
-    char pad_0x60[0x24];
-    float t0;        // 0x84
-};
-
 /**
  * Evaluates one spline segment at a distance along the spline: position, direction and the direction's change.
  *
- * The distance is made relative to the segment's start (+0x84) and mapped to the curve parameter u by the cubic at
- * +0x50 (u = ((c0 d + c1) d + c2) d + c3; du is its derivative). With the 4x4 basis matrix at +0x10 (B):
+ * The distance is made relative to the segment's start (m_fDistance) and mapped to the curve parameter u by the cubic
+ * m_fvInv (u = ((c0 d + c1) d + c2) d + c3; du is its derivative). With the 4x4 basis matrix m_fmBasisMat (B):
  * @p pos = B (u^3, u^2, u, 1), @p vel = B (3u^2, 2u, 1, 0) and @p acc = B (6u, 2, 0, 0) * du. On Tour asserts the
  * distance lies within the segment and the position within +-5e6; retail does not.
  *
@@ -1954,30 +1942,29 @@ struct sDebCurve {
  * @param vel  receives the direction (the derivative with respect to u, not normalised)
  * @param acc  receives the direction's derivative with respect to the distance (On Tour dDir)
  */
-// Evaluate the curve at time t: position, velocity and acceleration.
-extern "C" void cSplineSegment_getPos(sDebCurve* self, float dist, t4Vector* pos, t4Vector* vel, t4Vector* acc)
+void cSplineSegment::getPos(float dist, t4Vector& pos, t4Vector& vel, t4Vector& acc) const
 {
-    dist -= self->t0;
-    float splineParam = ((self->coef[0] * dist + self->coef[1]) * dist + self->coef[2]) * dist + self->coef[3];
-    float du = (self->coef[0] * (dist * 3.0f) + self->coef[1] * 2.0f) * dist + self->coef[2];
+    dist -= m_fDistance;
+    float splineParam = ((m_fvInv.m[0] * dist + m_fvInv.m[1]) * dist + m_fvInv.m[2]) * dist + m_fvInv.m[3];
+    float du = (m_fvInv.m[0] * (dist * 3.0f) + m_fvInv.m[1] * 2.0f) * dist + m_fvInv.m[2];
     t4Vector secondDeriv;
     secondDeriv.x = splineParam * 6.0f;
     secondDeriv.y = 2.0f;
     secondDeriv.z = 0.0f;
     secondDeriv.w = 0.0f;
-    *acc = debVecScale(debMtxApply(&self->basis, secondDeriv), du);
+    acc = debVecScale(debMtxApply(&m_fmBasisMat, secondDeriv), du);
     t4Vector powerBasis;
     powerBasis.x = splineParam * splineParam * splineParam;
     powerBasis.y = splineParam * splineParam;
     powerBasis.z = splineParam;
     powerBasis.w = 1.0f;
-    *pos = debMtxApply(&self->basis, powerBasis);
+    pos = debMtxApply(&m_fmBasisMat, powerBasis);
     t4Vector firstDeriv;
     firstDeriv.x = splineParam * splineParam * 3.0f;
     firstDeriv.y = splineParam * 2.0f;
     firstDeriv.z = 1.0f;
     firstDeriv.w = 0.0f;
-    *vel = debMtxApply(&self->basis, firstDeriv);
+    vel = debMtxApply(&m_fmBasisMat, firstDeriv);
 }
 #endif
 
@@ -2073,7 +2060,7 @@ void cSpline::getPos(float distance, t4Vector* pos, t4Vector* vel, t4Vector* acc
         Seg = following;
         next = Seg->m_NextSeg;
     }
-    cSplineSegment_getPos((sDebCurve*)Seg, distance, pos, vel, acc);
+    static_cast<cSplineSegment*>(Seg)->getPos(distance, *pos, *vel, *acc);
 }
 #endif
 
@@ -2113,7 +2100,6 @@ bool cSpline::isVisible()
 INCLUDE_ASM("object/debouncenode", cSpline_draw);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" int cSplineSegment_isVisible(void* node);
 
 class cWorld00345430 {
 public:
@@ -2224,7 +2210,7 @@ void cSpline::draw(int lineColour)
     (((sCtl00345430*)w->m_pCurrentDrawState))->mode = 1;
     int i;
     for (i = 0; i < n; i++) {
-        if (cSplineSegment_isVisible(node) != 0) {
+        if (static_cast<cSplineSegment*>(node)->isVisible()) {
             ((cWorld00345430*)w)->RenderSpline(&node->m_fmBasisMat, lineColour, 10);
         }
         node = (tSplineSegmentRecord*)node->m_NextSeg;

@@ -14,6 +14,7 @@ struct cBELibrary {
     // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
     cBELibrary() __asm__("cBELibrary_cBELibrary");
     ~cBELibrary();
+    void newProfile(char idx) __asm__("cBELibrary_newProfile");   // [O] signature
     static void operator delete(void* p) { operator_delete((int*)p); }
 };
 

@@ -114,6 +114,8 @@ struct cUIListBox : public cUIThing {
     bool getEntryByData(int key, unsigned char* out) __asm__("cUIListBox_getEntryByData");
     void setCurrentEntryByIndex(int Index) __asm__("cUIListBox_setCurrentEntryByIndex");
     void setEntryDataByIndex(int Index, int value) __asm__("cUIListBox_setEntryDataByIndex");
+    void setEntryByAsciiString(unsigned char idx, const char* text, void* data)
+        __asm__("cUIListBox_setEntryByAsciiString");                            // [O] signature
     void setCallbackListBox(int count) __asm__("cUIListBox_setCallbackListBox");
     void* cUIListBox1() __asm__("cUIListBox_cUIListBox1");
     void setFontIndex(int font) __asm__("cUIListBox_setFontIndex");

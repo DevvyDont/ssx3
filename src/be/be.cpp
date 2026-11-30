@@ -100,13 +100,12 @@ extern "C" void cBE_purgeBE(void)
 //100%
 INCLUDE_ASM("be/be", cBE_newProfile);
 #ifdef SKIP_ASM
-extern "C" void cBELibrary_newProfile(cBELibrary* p, char c);
 extern "C" void cBEBAGTInterface_reloadProfileTricks(char c);
 
 /**
  * Starts a fresh profile in slot @p playerIndex: resets its library entry and its BAGT interface state.
  *
- * Calls cBELibrary_newProfile(cBE_library, @p playerIndex) when the library exists (clears the player entry, gives it the
+ * Calls cBE_library->newProfile(@p playerIndex) when the library exists (clears the player entry, gives it the
  * default player name, re-inits its profile and resets the new-player, stat and BAGT interfaces), then
  * cBEBAGTInterface_reloadProfileTricks(@p playerIndex). fe/fereal resets slots 0-2 this way when the back end has to be cleared.
  *
@@ -115,7 +114,7 @@ extern "C" void cBEBAGTInterface_reloadProfileTricks(char c);
 void cBE::newProfile(char playerIndex)
 {
     if (cBE_library)
-        cBELibrary_newProfile(cBE_library, playerIndex);
+        cBE_library->newProfile(playerIndex);
     cBEBAGTInterface_reloadProfileTricks(playerIndex);
 }
 #endif

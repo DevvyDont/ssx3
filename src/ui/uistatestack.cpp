@@ -3,6 +3,7 @@
 #include "ui/uistate.h"
 #include "ui/uianimation.h"
 #include "ui/uistatestack.h"
+#include "ui/uidata.h"
 #include "ui/uithing.h"
 #include "ui/uiscreen.h"
 
@@ -814,53 +815,23 @@ int cUIThing::isLastAnimFrame()
 //100%
 INCLUDE_ASM("ui/uistatestack", cUIThing_setUIData);
 #ifdef SKIP_ASM
-struct sStateDef39FE00 {
-    int f0;
-    int id;                 // 0x04
-    unsigned char layer : 5; // 0x08
-    unsigned char b5 : 1;
-    unsigned char b6 : 1;
-    unsigned char b7 : 1;
-    unsigned char pad9[3];
-};
-
-struct sVE39FE00 {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
-
-struct sState39FE00 {
-    char pad0[0x8];
-    sVE39FE00* vt;          // 0x08
-    char padC[0x8];
-    unsigned int b0 : 1;    // 0x14
-    unsigned int b1 : 6;
-    unsigned int b7 : 1;
-    unsigned int layer : 5;
-    unsigned int rest : 19;
-    char pad18[0x20];
-    int id;                 // 0x38
-    void* data;             // 0x3C
-};
-
 /**
  * Initialises a UI object from its screen-data record: hash name, layer, flags, visibility and event table.
  *
- * Copies the record's hash (+0x4) to mHashName and its 5-bit layer (+0x8) to mLayer; mOrientation and mWrap
- * come from bits 6 and 7 of the record's flag word and the visibility from bit 9, through the virtual
- * setVisible (slot 9). mpEvents points just past the 12-byte record.
+ * Copies the record's mHashID to mHashName and the low 5 bits of its mBaseFlags to the draw layer; the orientation
+ * and wrap bits come from bits 6 and 7 of mBaseFlags and the visibility from bit 9, through the virtual setVisible.
+ * mpEvents points at the record's mEventAnims.
  *
- * @param def  the object's record in the screen data (On Tour pObj, a tUIBaseObject)
+ * @param pObj  the object's record in the screen data (On Tour pObj)
  */
-extern "C" void cUIThing_setUIData(sState39FE00* self, sStateDef39FE00* def)
+void cUIThing::setUIData(tUIBaseObject* pObj)
 {
-    self->id = def->id;
-    self->layer = def->layer;
-    self->b0 = (*(int*)((char*)def + 8) >> 6) & 1;
-    self->vt[9].fn(vthis(self, self->vt[9]), (*(int*)((char*)def + 8) >> 9) & 1);
-    self->b7 = def->b7;
-    self->data = def + 1;
+    mHashName = pObj->mHashID;
+    mAttr.mLayer = pObj->mBaseFlagBits.mLayer;
+    mAttr.mOrientation = ((int)pObj->mBaseFlags >> 6) & 1;
+    setVisible(((int)pObj->mBaseFlags >> 9) & 1);
+    mAttr.mWrap = pObj->mBaseFlagBits.mWrap;
+    mpEvents = pObj->mEventAnims;
 }
 #endif
 

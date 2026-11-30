@@ -25,6 +25,14 @@ struct tUIARGB {
     unsigned char b;                // 0x3 [O]
 };
 
+// The low byte of tUIBaseObject::mBaseFlags as cUIThing::setUIData reads it, a byte at a time (names ours, after the
+// tAttrThing bits they set). Bits 6 and 9 (the orientation and the visibility) it reads from the whole word.
+struct sUIBaseFlags {
+    unsigned char mLayer : 5;       // bits 0-4 [U] setUIData: tAttrThing::mLayer (lbu 0x8, andi 0x1f)
+    unsigned char : 2;              // bits 5-6
+    unsigned char mWrap : 1;        // bit 7 [U] setUIData: tAttrThing::mWrap (lbu 0x8, dsrl 7)
+};
+
 // The common head of every object record. [O] struct tUIBaseObject (0x20).
 struct tUIBaseObject {
     // The object kinds mTag holds (names ours). [U] cUIScreen::createObjectByStruct builds the widget for each, and
@@ -37,7 +45,11 @@ struct tUIBaseObject {
     unsigned short mTag;            // 0x00 [O] the object kind
     unsigned short mByteSize;       // 0x02 [O]; [U] cUIScreen_createObjectByHashName steps to the next record by it
     unsigned int mHashID;           // 0x04 [O]; [U] createObjectByHashName matches the hash; the object's mHashName
-    unsigned int mBaseFlags;        // 0x08 [O]; [U] the base setUIData reads the layer bits
+    union {
+        unsigned int mBaseFlags;    // 0x08 [O]; [U] the base setUIData reads the layer, orientation, wrap and
+                                    //      visibility bits
+        sUIBaseFlags mBaseFlagBits; // 0x08 (name ours) its low byte's bits
+    };
     unsigned short mEventAnims[10]; // 0x0C [O]; [U] the object's keyframer events (cUIThing::mpEvents points here)
 };
 
@@ -200,15 +212,27 @@ struct tUIAnimation {
 };
 
 // One animation channel's record (cUIAnimationChannel::mpAnimChan, ui/uianimation.h); the channel records follow the
-// tUIAnimation header from 0x10, each mByteSize long, and a record's keys follow it from 0x8 ([O] tUIAnimLine
-// {unsigned short mFrames; short mValue}, the {dt, value} keys of cUIAnimationChannel_evalAtFrameFloat's view).
-// [O] struct tUIAnimChannel (0x8).
+// tUIAnimation header from 0x10, each mByteSize long, and a record's mPoints keys (tUIAnimLine, below) follow it from
+// 0x8. [O] struct tUIAnimChannel (0x8).
 struct tUIAnimChannel {
     unsigned short mTag;            // 0x0 [O]
     unsigned short mType;           // 0x2 [O]; [U] cUIAnimationChannel_getAnimChanType returns it (lhu 0x2), the
                                     //     property cUIAnimation_updateThing hands to the object's setChannelData
     unsigned short mByteSize;       // 0x4 [O]; [U] cUIAnimation_cUIAnimation steps to the next record by it
     unsigned short mPoints;         // 0x6 [O]; [U] cUIAnimationChannel_evalAtFrameFloat: the key count (lhu 0x6)
+};
+
+// One key of a channel record: the frames since the previous key and the value there. [O] struct tUIAnimLine (0x4)
+// and On Tour cUIAnimationChannel::evalAtFrameFloat's local tUIAnimLine * pLine.
+struct tUIAnimLine {
+    unsigned short mFrames;         // 0x0 [O]; [U] evalAtFrameFloat adds it to the running frame (lhu 0x0)
+    short mValue;                   // 0x2 [O]; [U] evalAtFrameFloat interpolates between two keys' values (lh 0x2)
+};
+
+// The UI file's animation block (cUIAnimationBank::mpAnimationBlock, ui/uianimation.h): the animation count, then
+// that many tUIAnimation records, each mByteSize long with its channels. [O] struct tUIAnimationBlock (0x4).
+struct tUIAnimationBlock {
+    unsigned int mNumAnims;         // 0x0 [O]; [U] cUIAnimationBank::getAnimationByHashName walks this many records
 };
 
 // A keyframe's header; its key-channel packets follow from 0xC. [O] struct tUIFrameHeader (0xC).
@@ -363,6 +387,13 @@ CHECK_OFFSET(tUIAnimChannel, mType, 0x2);
 CHECK_OFFSET(tUIAnimChannel, mByteSize, 0x4);
 CHECK_OFFSET(tUIAnimChannel, mPoints, 0x6);
 CHECK_SIZE(tUIAnimChannel, 0x8);
+
+CHECK_OFFSET(tUIAnimLine, mFrames, 0x0);
+CHECK_OFFSET(tUIAnimLine, mValue, 0x2);
+CHECK_SIZE(tUIAnimLine, 0x4);
+
+CHECK_OFFSET(tUIAnimationBlock, mNumAnims, 0x0);
+CHECK_SIZE(tUIAnimationBlock, 0x4);
 
 CHECK_OFFSET(tUIFrameHeader, mHashID, 0x00);
 CHECK_OFFSET(tUIFrameHeader, mByteSize, 0x04);

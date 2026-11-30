@@ -137,82 +137,69 @@ extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind); bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
-extern "C" void cFERider_purge(cFERider* self);
-extern "C" void cFERider_queueLoadExtraTextures(cFERider* self);
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void cAnimModel_init(void* pool, int a1, int a2);
-extern "C" void cAttachedEmitterFX_setModel(void* a, void* b);
-// PORT: these are defined later in the unit with struct-typed params; bind void* views by asm label
-extern "C" void cFERider_loadModels_E980(int* self, void* list, void* prev, int force, int a4) __asm__("cFERider_loadModels");
-extern "C" void cFERider_loadTextures_E980(int* self, void* list, int a2, int a3) __asm__("cFERider_loadTextures");
-extern "C" void cFERider_update_E980(void* self) __asm__("cFERider_update");
 extern char str_AttachedEmitterFX_b[];
 extern char str_cBoltOnFXInterface_b[];
 extern char str_AnimModel[];
 
-// PORT: callers declare cFERider_init as returning void; the body returns 1
-extern "C" int cFERider_init_impl(int* self, int profile, int character, int slot) __asm__("cFERider_init");
 /**
  * Sets up a front-end rider for a character: emitters, bolt-on FX, the animated model, then the character's
  * item list.
  *
- * Does nothing when the same character and @p slot are already loaded; otherwise releases the previous rider.
- * Also
- * sets a one-bit mask for the character (+0xCD8).
+ * Does nothing when the same character and @p loadAll are already loaded; otherwise releases the previous rider.
+ * Also sets a one-bit mask for the character (mAnimFilter).
  *
- * @param profile  profile index (On Tour profileIndex)
- * @param character  character ID (On Tour charID)
- * @param slot  nonzero to load everything (On Tour loadAll), which adds cFERider_queueLoadExtraTextures()
- * @return 1
+ * @param profileIndex  profile index (On Tour profileIndex)
+ * @param charID  character ID (On Tour charID)
+ * @param loadAll  nonzero to load everything (On Tour loadAll), which adds queueLoadExtraTextures()
+ * @return true
  */
-extern "C" int cFERider_init_impl(int* self, int profile, int character, int slot)
+bool cFERider::init(int profileIndex, int charID, int loadAll)
 {
     void* iface = cBE_getInterface_Fv(cBE_getBE(), 9);
-    if (self[0] == character && self[4] == slot) {
-        return 1;
+    if (mCharID == charID && mLoadAll == loadAll) {
+        return true;
     }
-    if (self[0] >= 0) {
-        ((cFERider*)self)->purge();
+    if (mCharID >= 0) {
+        purge();
     }
-    int dirty = (self[3268 / 4] != 0) | (self[3272 / 4] != 0);
-    self[4] = slot;
-    self[1] = profile;
-    self[0] = character;
-    self[3112 / 4] = 0;
-    self[20 / 4] = 0;
-    self[3272 / 4] = 0;
-    self[3252 / 4] = 0;
-    self[3256 / 4] = 0;
-    self[3260 / 4] = 0;
-    self[3264 / 4] = 0;
-    self[3108 / 4] = -1;
-    self[3268 / 4] = dirty;
-    *(void**)&self[3184 / 4] = new (str_AttachedEmitterFX_b, 0, 0) cAttachedEmitterFX((cFERider*)self);
-    ((cFERider*)self)->mpBoltOnFX = new (str_cBoltOnFXInterface_b, 0, 0)
-        cBoltOnFXInterface(self, ((cFERider*)self)->mpAttachedEmitterFX);
-    *(void**)&self[2] = new (str_AnimModel, 0, 0) cAnimModel;
-    cAnimModel_init(*(void**)&self[2], 100, 15);
-    cAttachedEmitterFX_setModel(*(void**)&self[3184 / 4], *(void**)&self[2]);
-    void* list = cBEBoltInterface_getCharProfile(iface, profile, character);
-    cFERider_loadModels_E980(self, list, 0, self[4], 1);
-    if (self[4] != 0) {
-        ((cFERider*)self)->queueLoadExtraTextures();
+    int dirty = (mSetVisible != 0) | (mVisible != 0);
+    mLoadAll = loadAll;
+    mProfileIndex = profileIndex;
+    mCharID = charID;
+    mNewLoadAll = 0;
+    mRiderIsPosed = 0;
+    mVisible = 0;
+    mCompiledModel = 0;
+    mDoneLoadingTextures = 0;
+    mDoneLoadingModels = 0;
+    mDoneUpdatingModelParts = 0;
+    mNewCharID = -1;
+    mSetVisible = dirty;
+    mpAttachedEmitterFX = new (str_AttachedEmitterFX_b, 0, 0) cAttachedEmitterFX(this);
+    mpBoltOnFX = new (str_cBoltOnFXInterface_b, 0, 0) cBoltOnFXInterface(&mCharID, mpAttachedEmitterFX);
+    mpAnimModel = new (str_AnimModel, 0, 0) cAnimModel;
+    mpAnimModel->init(100, 15);
+    mpAttachedEmitterFX->setModel(mpAnimModel);
+    cBECharProfileDB* list = (cBECharProfileDB*)cBEBoltInterface_getCharProfile(iface, profileIndex, charID);
+    loadModels(list, 0, mLoadAll, 1);
+    if (mLoadAll != 0) {
+        queueLoadExtraTextures();
     }
-    cFERider_loadTextures_E980(self, list, 0, 1);
-    cFERider_update_E980(self);
-    switch (self[0]) {
-    case 0: self[3288 / 4] = 1; break;
-    case 1: self[3288 / 4] = 4; break;
-    case 2: self[3288 / 4] = 0x20; break;
-    case 3: self[3288 / 4] = 2; break;
-    case 4: self[3288 / 4] = 8; break;
-    case 5: self[3288 / 4] = 0x100; break;
-    case 6: self[3288 / 4] = 0x200; break;
-    case 7: self[3288 / 4] = 0x80; break;
-    case 8: self[3288 / 4] = 0x10; break;
-    case 9: self[3288 / 4] = 0x40; break;
+    loadTextures(list, 0, 1);
+    update();
+    switch (mCharID) {
+    case 0: mAnimFilter = 1; break;
+    case 1: mAnimFilter = 4; break;
+    case 2: mAnimFilter = 0x20; break;
+    case 3: mAnimFilter = 2; break;
+    case 4: mAnimFilter = 8; break;
+    case 5: mAnimFilter = 0x100; break;
+    case 6: mAnimFilter = 0x200; break;
+    case 7: mAnimFilter = 0x80; break;
+    case 8: mAnimFilter = 0x10; break;
+    case 9: mAnimFilter = 0x40; break;
     }
-    return 1;
+    return true;
 }
 #endif
 
@@ -492,7 +479,6 @@ void cFERider::render()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/feridermanager", cFERider_update);
 #ifdef SKIP_ASM
-extern "C" void cFERider_init(void* self, int a1, int a2, int a3);
 extern "C" int cFERider_isDoneLoadingModels(int* self);
 extern "C" int cFERider_isDoneLoadingTextures(cFERider* self);
 extern "C" void cFERider_updateAnimModelParts(cFERider* self);
@@ -507,7 +493,7 @@ extern "C" void cAttachedEmitterFX_update(void* p);
  * Updates the front-end rider each frame: finishes deferred loads, compiles the model and advances its animation.
  *
  * While an init is deferred (its frame word not negative) waits until the graphics manager's vtable entry 114 passes it
- * and then runs cFERider_init with the stored arguments. Otherwise, for a loaded character (id below 10): marks the
+ * and then runs init with the stored arguments. Otherwise, for a loaded character (id below 10): marks the
  * model parts loaded once cFERider_isDoneLoadingModels succeeds (+0xCBC), the textures once cFERider_isDoneLoadingTextures does (+0xCB8) and then
  * compiles the model (cFERider_compileModel) if needed; once all three are done applies the part variants once (cFERider_updateAnimModelParts,
  * +0xCC0) and folds the pending show request (+0xCC4) into the shown flag (+0xCC8). While shown, advances the animation
@@ -521,7 +507,7 @@ void cFERider::update()
         cPS2GraphicsMan* ps2GraphicsMan = GrMan;
         if (self->mSafeRenderCount < ps2GraphicsMan->getCurrentFrameCount()) {
             self->mSafeRenderCount = -1;
-            cFERider_init(self, self->mProfileIndex, self->mNewCharID, self->mNewLoadAll);
+            self->init(self->mProfileIndex, self->mNewCharID, self->mNewLoadAll);
         }
     } else {
         if (((unsigned int)self->mCharID) >= 10) {

@@ -28,7 +28,6 @@ INCLUDE_ASM("be/bedbreward", cBERewardDB_init);
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" int BXFILE_sizez(int file);
 extern "C" void FILE_loadatz(int file, void* data, int size);
-extern void cBERewardDB_initRewards_s(void* self, void* data) __asm__("cBERewardDB_initRewards");
 extern "C" int cFEBoltFileManager_requestFile(void* self, int bank, int id, int a3, int a4, int a5);
 extern int gRewardsFileName;
 extern char str_Rewards_File[];
@@ -36,7 +35,7 @@ extern char str_Rewards_File[];
 /**
  * Loads the reward database "data/be/rwrdps2.dat", at once or through the front end's asynchronous loader.
  *
- * Synchronously it reads the whole file into a "Rewards File" block, parses it (cBERewardDB_initRewards) and stores -1
+ * Synchronously it reads the whole file into a "Rewards File" block, parses it (initRewards) and stores -1
  * at +0x0; otherwise it stores the request id that cFEBoltFileManager_requestFile returns for the front end's +0x1A70 object.
  *
  * @param async  0 to load now, else passed on to the asynchronous request
@@ -48,7 +47,7 @@ void cBERewardDB::init(int async)
         int size = BXFILE_sizez(gRewardsFileName);
         void* data = operator_new_tag(size, str_Rewards_File, 0, 0);
         FILE_loadatz(gRewardsFileName, data, size);
-        cBERewardDB_initRewards_s(this, data);
+        initRewards((char*)data);
         *((int*)this) = -1;
     }
     else
@@ -134,22 +133,22 @@ void cBERewardDB::purge()
 INCLUDE_ASM("be/bedbreward", cBERewardDB_update);
 #ifdef SKIP_ASM
 extern "C" int cFEBoltFileManager_isFileLoaded(void* self, int bank, int i);
-extern "C" int cFEBoltFileManager_detachFileData(void* self, int bank, int i);
-extern "C" void cBERewardDB_initRewards(int* self, int v);
+extern "C" void* cFEBoltFileManager_detachFileData(void* self, int bank, int i);
 
 /**
  * Finishes an asynchronous rewards-file load once the file has arrived.
  *
  * When the request id at +0x0 is not negative and the front end's loader (SSXApp->RealFE + 0x1A70) reports it done
- * (cFEBoltFileManager_isFileLoaded), parses the loaded data (cBERewardDB_initRewards with the buffer from cFEBoltFileManager_detachFileData), releases the request
- * (cFEBoltFileManager_releaseFile) and sets +0x0 to -1. cBERewardDB_init starts such a load when called with async set.
+ * (cFEBoltFileManager_isFileLoaded), parses the loaded data (initRewards with the buffer from
+ * cFEBoltFileManager_detachFileData), releases the request (cFEBoltFileManager_releaseFile) and sets +0x0 to -1.
+ * cBERewardDB_init starts such a load when called with async set.
  */
 void cBERewardDB::update()
 {
     if (*((int*)this) >= 0) {
         char* snd = SSXApp->RealFE->mBoltFileManager;
         if (cFEBoltFileManager_isFileLoaded(snd, 0, *((int*)this)) != 0) {
-            cBERewardDB_initRewards(((int*)this), cFEBoltFileManager_detachFileData(snd, 0, *((int*)this)));
+            initRewards((char*)cFEBoltFileManager_detachFileData(snd, 0, *((int*)this)));
             cFEBoltFileManager_releaseFile(snd, 0, *((int*)this));
             *((int*)this) = -1;
         }

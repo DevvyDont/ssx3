@@ -786,9 +786,6 @@ struct tARGBCtor : tARGB {
 };
 
 extern "C" void cSpring_setupSpring(void* self, int a1, float len);
-extern "C" void cFlexBridgeNode_initSpringNodes(void* self);
-extern "C" void cFlexBridgeNode_setupGrid(void* self);
-extern "C" void cFlexBridgeNode_updateGrid(void*);
 
 // PORT: SN sqrt.s asm helper (PS2 FPU).
 static inline float sqrtf_346350(float x)
@@ -833,9 +830,9 @@ cFlexBridgeNode::cFlexBridgeNode(int bucket, tInstanceRecord* pInst, int tdata)
     span.y = pts[1].y - pts[0].y;
     span.z = pts[1].z - pts[0].z;
     cSpring_setupSpring((char*)&Mesh, tdata, sqrtf_346350(span.x * span.x + span.y * span.y + span.z * span.z));
-    cFlexBridgeNode_setupGrid(this);
-    cFlexBridgeNode_initSpringNodes(this);
-    cFlexBridgeNode_updateGrid(this);
+    setupGrid();
+    initSpringNodes();
+    updateGrid();
     unsigned int* flags = (unsigned int*)(&Instance->m_iFlags);
     *flags = (*flags & 0xFFFFFFFD) | 4;
     flags = (unsigned int*)(&Instance->m_iFlags);
@@ -846,8 +843,6 @@ cFlexBridgeNode::cFlexBridgeNode(int bucket, tInstanceRecord* pInst, int tdata)
 //100%
 INCLUDE_ASM("object/effectlink", cFlexBridgeNode_cFlexBridgeNode1);
 #ifdef SKIP_ASM
-extern "C" void cFlexBridgeNode_setupGrid(void* self);
-extern "C" void cFlexBridgeNode_updateGrid(void*);
 
 
 /**
@@ -862,9 +857,9 @@ extern "C" void cFlexBridgeNode_updateGrid(void*);
 cFlexBridgeNode::cFlexBridgeNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(bucket, stream), Mesh(stream)
 {
     void* payload = (char*)&BottomLeftOffset;
-    cFlexBridgeNode_setupGrid(this);
+    setupGrid();
     stream->read((char*)payload, 0x30);
-    cFlexBridgeNode_updateGrid(this);
+    updateGrid();
 }
 #endif
 

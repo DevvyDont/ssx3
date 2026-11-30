@@ -820,29 +820,23 @@ INCLUDE_ASM("be/belibrary", func_0014B2F8);
 int cBEBoltDB_getNumCharBolts(void* self, int i);
 extern "C" tBEBoltDef* cBEBoltDB_getCharBolts(cBEBoltDB* self, int i);
 
-struct sBEEntry38_B2F8 {
-    char pad_0x00;
-    signed char used; // 0x1
-    char pad_0x02[0x36];
-};
-
 /**
- * Counts a character's bolt definitions whose byte +0x1 is zero.
+ * Counts a character's bolt definitions whose variant is 0.
  *
  * Walks the character's 0x38-byte definitions in the bolt database cBELibrary_boltDB (cBEBoltDB_getCharBolts, count cBEBoltDB_getNumCharBolts).
  * Nothing calls it.
  *
  * @param characterId  character ID (the bolt database group)
- * @return the number of definitions with byte +0x1 == 0
+ * @return the number of definitions with variant 0
  */
 int cBEBoltInterface::func_0014B2F8(int characterId)
 {
     int count = cBELibrary_boltDB.getNumCharBolts(characterId);
-    sBEEntry38_B2F8* boltDef = (sBEEntry38_B2F8*)cBELibrary_boltDB.getCharBolts(characterId);
+    tBEBoltDef* boltDef = cBELibrary_boltDB.getCharBolts(characterId);
     int n = 0;
     int i;
     for (i = 0; i < count; i++, boltDef++) {
-        if (boltDef->used == 0)
+        if (boltDef->variant == 0)
             n++;
     }
     return n;
@@ -854,30 +848,24 @@ INCLUDE_ASM("be/belibrary", func_0014B378);
 int cBEBoltDB_getNumCharBolts(void* self, int i);
 extern "C" tBEBoltDef* cBEBoltDB_getCharBolts(cBEBoltDB* self, int i);
 
-struct sBEEntry38_B378 {
-    char pad_0x00;
-    signed char used; // 0x1
-    char pad_0x02[0x36];
-};
-
 /**
- * Copies a character's bolt definitions whose byte +0x1 is zero to @p out and returns how many.
+ * Copies a character's bolt definitions whose variant is 0 to @p out and returns how many.
  *
  * Walks the character's 0x38-byte definitions in the bolt database cBELibrary_boltDB (cBEBoltDB_getCharBolts, count cBEBoltDB_getNumCharBolts).
  * Nothing calls it.
  *
  * @param characterId  character ID (the bolt database group)
- * @param out  receives the 0x38-byte definitions
+ * @param out  receives the definitions
  * @return the number of definitions copied
  */
-extern "C" int func_0014B378(cBEBoltInterface* self, int characterId, sBEEntry38_B378* out)
+int cBEBoltInterface::func_0014B378(int characterId, tBEBoltDef* out)
 {
     int count = cBELibrary_boltDB.getNumCharBolts(characterId);
-    sBEEntry38_B378* boltDef = (sBEEntry38_B378*)cBELibrary_boltDB.getCharBolts(characterId);
+    tBEBoltDef* boltDef = cBELibrary_boltDB.getCharBolts(characterId);
     int n = 0;
     int i;
     for (i = 0; i < count; i++, boltDef++) {
-        if (boltDef->used == 0) {
+        if (boltDef->variant == 0) {
             *out++ = *boltDef;
             n++;
         }

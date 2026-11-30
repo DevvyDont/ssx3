@@ -457,17 +457,18 @@ void cUIMenu::setSelectedByIndex(unsigned char idx)
 }
 #endif
 
-extern "C" void* cUIThing_setUIData(void* self);
 
 //100%
 INCLUDE_ASM("ui/uimenu", cUIPair_setUIData__FPv);
 #ifdef SKIP_ASM
 /**
- * Sets the pair's UI data using the base cUIThing_setUIData().
+ * Sets the pair's UI data using the base cUIThing::setUIData().
+ *
+ * @param pObj  the object's screen-data record (On Tour tUIBaseObject* pObj)
  */
-void cUIPair::setUIData(tUIBaseObject*)
+void cUIPair::setUIData(tUIBaseObject* pObj)
 {
-    cUIThing_setUIData(this);
+    cUIThing::setUIData(pObj);
 }
 #endif
 
@@ -836,13 +837,14 @@ INCLUDE_ASM("ui/uimenu", cUIProgress_setUIData);
 /**
  * Sets up a progress bar from its UI data, then sets its default range.
  *
- * Runs the base cUIThing_setUIData(), then stores 10 at 0x80 (the full-scale value that the bar setter
- * cUIProgress_setValue() divides by) and 100 at 0x84. The UI data parameter is unnamed: the pointer reaches
- * cUIThing_setUIData() unchanged in its register.
+ * Runs the base cUIThing::setUIData(), then stores 10 at 0x80 (the full-scale value that the bar setter
+ * cUIProgress_setValue() divides by) and 100 at 0x84.
+ *
+ * @param pObj  the object's screen-data record (On Tour tUIBaseObject* pObj)
  */
-void cUIProgress::setUIData(tUIBaseObject*)
+void cUIProgress::setUIData(tUIBaseObject* pObj)
 {
-    cUIThing_setUIData(this);
+    cUIThing::setUIData(pObj);
     mNumValues = 10;
     mBackWidth = 100;
 }

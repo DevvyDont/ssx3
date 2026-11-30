@@ -195,7 +195,8 @@ struct tSplineSegmentRecord {
                                     //      m_fDistance + m_fLength (the spline's length, stored in cSpline::Length);
                                     //      view sSplinePoint field_0xC. [Renamed from unk_00C by lstruct L2.]
     tf4Matrix m_fmBasisMat;         // 0x10 [O]; [U] cSpline_draw evaluates the segment with it
-    char unk_050[0x10];             // 0x50 [O] tf4Vector m_fvInv
+    tf4Vector m_fvInv;              // 0x50 [O]; [U] cSplineSegment::getPos maps the distance to the curve
+                                    //      parameter by this cubic (as tSegmentRecord::m_fvInv)
     tSplineSegmentRecord* m_PrevSeg; // 0x60 [O] tSplineSegmentID; [U] resolveSpline links it
     tSplineSegmentRecord* m_NextSeg; // 0x64 [O]; [U] resolveSpline links it; cSpline_draw, cRailManNode_enable/
                                     //      disableRail, cPS2ChunkResolve_resolve / unresolve walk it
@@ -212,7 +213,7 @@ struct tSplineSegmentRecord {
 CHECK_OFFSET(tSplineSegmentRecord, m_iIntersect, 0x00);
 CHECK_OFFSET(tSplineSegmentRecord, m_fLength, 0x0C);
 CHECK_OFFSET(tSplineSegmentRecord, m_fmBasisMat, 0x10);
-CHECK_OFFSET(tSplineSegmentRecord, unk_050, 0x50);
+CHECK_OFFSET(tSplineSegmentRecord, m_fvInv, 0x50);
 CHECK_OFFSET(tSplineSegmentRecord, m_PrevSeg, 0x60);
 CHECK_OFFSET(tSplineSegmentRecord, m_NextSeg, 0x64);
 CHECK_OFFSET(tSplineSegmentRecord, m_Parent, 0x68);

@@ -20,8 +20,7 @@ struct tUIAnimation;
 
 // cUIAnimationChannel: one animated channel of a cUIAnimation (cUIAnimation::mpAnimChannels points at an array of
 // them, one per channel of the animation record): a wrapper of the channel's data record that evaluates it at a frame.
-// Methods in ui/uianimation: cUIAnimationChannel_setAnimChanData, cUIAnimationChannel_evalAtFrameFloat,
-// cUIAnimationChannel_getAnimChanType. No vtable.
+// Methods in ui/uianimation: setAnimChanData, evalAtFrameFloat, getAnimChanType. No vtable.
 // Size 0x4: [O] On Tour's class is 0x4 (mpAnimChan; methods evalAtFrameFloat, getAnimChanType, setAnimChanData);
 // [R] cUIAnimation_cUIAnimation allocates the array with operator new(n * 4 + 0x10, "UIAnimChan") and calls
 // cUIAnimationChannel_setAnimChanData(mpAnimChannels + (i << 2), record) for each channel.
@@ -32,6 +31,7 @@ struct cUIAnimationChannel {
                                      //       and getAnimChanType read it (lw 0x0) and walk the record
 
     // Methods bound to their retail symbols by asm labels.
+    float evalAtFrameFloat(int FrameNum) const __asm__("cUIAnimationChannel_evalAtFrameFloat");   // [O] signature
     unsigned short getAnimChanType() __asm__("cUIAnimationChannel_getAnimChanType");
     void setAnimChanData(int val) __asm__("cUIAnimationChannel_setAnimChanData__FPvi");
 };
@@ -112,6 +112,8 @@ struct cUIAnimationBank {
 
     // Methods bound to their retail symbols by asm labels.
     void setData(char* pData) __asm__("cUIAnimationBank_setData__FPvi");   // [O] signature
+    cUIAnimation* getAnimationByHashName(unsigned int hash)
+        __asm__("cUIAnimationBank_getAnimationByHashName");                // [O] signature
 };
 
 CHECK_OFFSET(cUIAnimationBank, mpAnimationBlock, 0x000);
