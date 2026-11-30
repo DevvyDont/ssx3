@@ -20,23 +20,6 @@ void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm
 extern char str_WORLD_BLOCK_ARRAY[];
 extern char str_WORLD_MEMBLOCK[];
 
-struct sWBABlock {
-    void* data;
-    int size;
-    int f08;
-    int f0C;
-    int used;
-    sWBABlock* next;
-};
-
-struct sWBAlloc {
-    int blockSize;
-    unsigned int count;
-    int numFree;
-    sWBABlock* blocks;
-    sWBABlock* freeList;
-};
-
 /**
  * Sets up a world block allocator with a fixed number of equal-sized memory blocks.
  *
@@ -49,21 +32,20 @@ struct sWBAlloc {
  */
 void cWorldBlockAllocator::init(int count, int blockSize)
 {
-    sWBAlloc* self = (sWBAlloc*)this;
-    self->blockSize = blockSize;
-    self->count = count;
-    self->numFree = count;
-    self->blocks = new (str_WORLD_BLOCK_ARRAY, 0x20000000, 0) sWBABlock[count];
+    m_uiBlockSize = blockSize;
+    m_uiTotalBlocks = count;
+    m_uiNumFreeBlocks = count;
+    m_pBlockArray = new (str_WORLD_BLOCK_ARRAY, 0x20000000, 0) tWorldMemBlock[count];
     unsigned int i;
-    for (i = 0; i < self->count; i++) {
-        self->blocks[i].used = 0;
-        self->blocks[i].size = self->blockSize;
-        self->blocks[i].f08 = 0;
-        self->blocks[i].f0C = 0;
-        self->blocks[i].data = new (str_WORLD_MEMBLOCK, 0x25000000, 0) char[self->blockSize];
-        self->blocks[i].next = (i < self->count - 1) ? &self->blocks[i + 1] : 0;
+    for (i = 0; i < m_uiTotalBlocks; i++) {
+        m_pBlockArray[i].bActive = 0;
+        m_pBlockArray[i].iBaseSize = m_uiBlockSize;
+        m_pBlockArray[i].iOffset = 0;
+        m_pBlockArray[i].iPad = 0;
+        m_pBlockArray[i].pBaseMem = new (str_WORLD_MEMBLOCK, 0x25000000, 0) char[m_uiBlockSize];
+        m_pBlockArray[i].pNext = (i < m_uiTotalBlocks - 1) ? &m_pBlockArray[i + 1] : 0;
     }
-    self->freeList = self->blocks;
+    m_pFreeBlocks = m_pBlockArray;
 }
 #endif
 

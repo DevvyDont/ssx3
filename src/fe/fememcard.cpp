@@ -428,16 +428,8 @@ extern "C" void cFEStateMemCard_callbackFileChecked(void)
 INCLUDE_ASM("fe/fememcard", cFEStateMemCard_callbackCardsChecked);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-struct sFEMemCardK1871A8 {
-    char pad_0x000[0x1BC];
-    int state;     // 0x1BC
-    char pad_0x1C0[0x22C - 0x1C0];
-    int f22C;      // 0x22C
-    int pad_0x230;
-    int f234;      // 0x234
-};
-// Typed view of cFEStateMemCard_mInstance (other functions in this unit declare it as void*).
-extern sFEMemCardK1871A8* cFEStateMemCard_mInstance_K1871A8 __asm__("cFEStateMemCard_mInstance");
+// cFEStateMemCard_mInstance, typed (other functions in this unit declare it as void*).
+extern cFEStateMemCard* cFEStateMemCard_mInstance_K1871A8 __asm__("cFEStateMemCard_mInstance");
 extern int cFEStateMemCard_mStage;
 extern "C" void* cSSXApp_getMCManager(void* p);
 void cMCOverlayManager_selectDevice(void* mp, int a);
@@ -455,9 +447,9 @@ public:
  *
  * Callback for the manager's callbackCardsChecked slot (0x90), installed by cFEStateMemCard_cFEStateMemCard1. Selects device 0
  * (cMCOverlayManager_selectDevice, then cMCOverlayManager_setSelectedDevice) and moves the manager to InitFileCheckDevice (54, SetState
- * through vtable slot 1). Then restarts the check: stage cFEStateMemCard_mStage = 0, every file marked missing (+0x22C of
- * cFEStateMemCard_mInstance = -1), +0x234 cleared, the manager's file type set to 2 (cMCOverlayManager_readSetFileType) and the screen's file type
- * (+0x1BC) to 2.
+ * through vtable slot 1). Then restarts the check: stage cFEStateMemCard_mStage = 0, every file marked missing
+ * (mMissingSavedFileTypeFlags of cFEStateMemCard_mInstance = -1), mFreespaceCheckDone cleared, the manager's file type
+ * set to 2 (cMCOverlayManager_readSetFileType) and the screen's mType to 2.
  */
 extern "C" void cFEStateMemCard_callbackCardsChecked(void)
 {
@@ -466,10 +458,10 @@ extern "C" void cFEStateMemCard_callbackCardsChecked(void)
     cMCOverlayManager_setSelectedDevice(mp);
     mp->SetState(54);
     cFEStateMemCard_mStage = 0;
-    cFEStateMemCard_mInstance_K1871A8->f22C = -1;
-    cFEStateMemCard_mInstance_K1871A8->f234 = 0;
+    cFEStateMemCard_mInstance_K1871A8->mMissingSavedFileTypeFlags = -1;
+    cFEStateMemCard_mInstance_K1871A8->mFreespaceCheckDone = 0;
     cMCOverlayManager_readSetFileType(mp, 2);
-    cFEStateMemCard_mInstance_K1871A8->state = 2;
+    cFEStateMemCard_mInstance_K1871A8->mType = 2;
 }
 #endif
 
@@ -478,14 +470,8 @@ INCLUDE_ASM("fe/fememcard", cFEStateMemCard_callbackSysRecheckFile);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int cFEStateMemCard_mStage;
-struct sFEMemCardK187230 {
-    char pad_0x000[0x22C];
-    int f22C;      // 0x22C
-    int pad_0x230;
-    int f234;      // 0x234
-};
-// Typed view of cFEStateMemCard_mInstance (other functions in this unit declare it as void*).
-extern sFEMemCardK187230* cFEStateMemCard_mInstance_K187230 __asm__("cFEStateMemCard_mInstance");
+// cFEStateMemCard_mInstance, typed (other functions in this unit declare it as void*).
+extern cFEStateMemCard* cFEStateMemCard_mInstance_K187230 __asm__("cFEStateMemCard_mInstance");
 extern "C" void* cSSXApp_getMCManager(void* p);
 extern "C" void cMCOverlayManager_readSetFileType(void* mp, int mode);
 
@@ -493,15 +479,16 @@ extern "C" void cMCOverlayManager_readSetFileType(void* mp, int mode);
  * Restarts the memory-card state's free-space check when the manager rechecks the files.
  *
  * Callback for the manager's callbackSysRecheckFile slot (0xAC; cMCOverlayManager_InitiateFileCheck calls it),
- * installed by cFEStateMemCard_cFEStateMemCard1. Resets the stage cFEStateMemCard_mStage to 0, marks every file missing (+0x22C of cFEStateMemCard_mInstance = -1),
- * clears +0x234 and sets the manager's file type to 2 (cMCOverlayManager_readSetFileType).
+ * installed by cFEStateMemCard_cFEStateMemCard1. Resets the stage cFEStateMemCard_mStage to 0, marks every file
+ * missing (mMissingSavedFileTypeFlags of cFEStateMemCard_mInstance = -1), clears mFreespaceCheckDone and sets the
+ * manager's file type to 2 (cMCOverlayManager_readSetFileType).
  */
 extern "C" void cFEStateMemCard_callbackSysRecheckFile(void)
 {
     void* mp = cSSXApp_getMCManager(SSXApp);
     cFEStateMemCard_mStage = 0;
-    cFEStateMemCard_mInstance_K187230->f22C = -1;
-    cFEStateMemCard_mInstance_K187230->f234 = 0;
+    cFEStateMemCard_mInstance_K187230->mMissingSavedFileTypeFlags = -1;
+    cFEStateMemCard_mInstance_K187230->mFreespaceCheckDone = 0;
     cMCOverlayManager_readSetFileType(mp, 2);
 }
 #endif
@@ -939,7 +926,14 @@ extern "C" void cMCOverlayManager_readSetFileType(void* mp, int mode);
 extern int cFEStateMemCard_mStage;
 extern int cFEStateMemCard_mProfileFile;
 
-struct sMcFlags_87A38 { unsigned b0 : 1; unsigned b1 : 1; unsigned b2 : 1; unsigned rest : 29; };
+// The missing-file bits of mMissingSavedFileTypeFlags (names ours: each bit is cleared when the card holds files of
+// the type just read: stage 0 kMCFileType_Settings, stage 1 kMCFileType_Profile, stage 2 kMCFileType_Replay).
+struct sMcFlags_87A38 {
+    unsigned profileMissing : 1;    // name ours: cleared after the kMCFileType_Profile read
+    unsigned settingsMissing : 1;   // name ours: cleared after the kMCFileType_Settings read
+    unsigned replayMissing : 1;     // name ours: cleared after the kMCFileType_Replay read
+    unsigned rest : 29;
+};
 
 /**
  * Advances the memory-card state's free-space check by one file type.
@@ -964,7 +958,7 @@ void cFEStateMemCard::updateFreeSpaceCheckState()
     switch (cFEStateMemCard_mStage) {
     case 0:
         if (card->GetNumFiles())
-            (*(sMcFlags_87A38*)&self->mMissingSavedFileTypeFlags).b1 = 0;
+            (*(sMcFlags_87A38*)&self->mMissingSavedFileTypeFlags).settingsMissing = 0;
         cMCOverlayManager_readSetFileType(mp, 1);
         mp->SetState(kMCOverlay_InitFileCheck);
         cFEStateMemCard_mStage++;
@@ -972,7 +966,7 @@ void cFEStateMemCard::updateFreeSpaceCheckState()
         break;
     case 1:
         if (card->GetNumFiles())
-            (*(sMcFlags_87A38*)&self->mMissingSavedFileTypeFlags).b0 = 0;
+            (*(sMcFlags_87A38*)&self->mMissingSavedFileTypeFlags).profileMissing = 0;
         if (mp->mSelectedDevice == 0) {
             int lastSavedFile = mp->mpMemCard->GetLastSavedFile();
             cFEStateMemCard_mProfileFile = lastSavedFile;
@@ -986,7 +980,7 @@ void cFEStateMemCard::updateFreeSpaceCheckState()
         break;
     case 2:
         if (card->GetNumFiles())
-            (*(sMcFlags_87A38*)&self->mMissingSavedFileTypeFlags).b2 = 0;
+            (*(sMcFlags_87A38*)&self->mMissingSavedFileTypeFlags).replayMissing = 0;
         cFEStateMemCard_mStage++;
     case 3:
         if (mp->mSelectedDevice == 0)

@@ -287,23 +287,24 @@ struct sVE_B1B0 {
 };
 
 // Load-screen entry table (see cTrackFileMan_getNextWCBAMStartLocation: `count` at 0, entries' `active` flag).
+// cTrackFileMan's tLocationInfo (fe/debugfe.h) as this unit reads it; bIsBAM and the two counts carry the [O] names.
 struct sLSEntry_B1B0 {
     char name[0x80];
-    int kind;                    // 0x80
-    int f84;
-    int active;                  // 0x88
+    int kind;                    // 0x80 tLocationInfo::locationID
+    int bIsBAM;                  // 0x84 tLocationInfo::bIsBAM
+    int active;                  // 0x88 tLocationInfo::bIsWCBAMStart
 };                               // 0x8C
 
 struct sLSSub_B1B0 {
     int count;
     sLSEntry_B1B0 e[256];        // 0x4
-    int f8C04;
-    int f8C08;
+    int NumBAMLocations;         // 0x8C04 cTrackFileMan::NumBAMLocations
+    int NumWCBAMStartLocations;  // 0x8C08 cTrackFileMan::NumWCBAMStartLocations
 };                               // 0x8C0C
 
 static inline int lsSubLoaded_B1B0(sLSSub_B1B0* s)
 {
-    return s->f8C08;
+    return s->NumWCBAMStartLocations;
 }
 
 static inline char* lsEntryName_B1B0(sLSSub_B1B0* s, int i)
@@ -364,7 +365,7 @@ cDebugMenuScreen::cDebugMenuScreen()
     int kind = (*(sLSSub_B1B0*)&TrackFileMan).e[idx].kind;
     cBENewRaceInterface_bIsBamLocation = 1;
     cBENewRaceInterface_newRace.iLocationIdx = kind;
-    if ((*(sLSSub_B1B0*)&TrackFileMan).e[currentLocation].f84 == 0) {
+    if ((*(sLSSub_B1B0*)&TrackFileMan).e[currentLocation].bIsBAM == 0) {
         cBENewRaceInterface_bIsBamLocation = 0;
     }
     if (kind == kLOCATION_DEBUG) {
@@ -449,19 +450,14 @@ extern char str_cPreGameLoadScreen[];
 extern int cCommSystem_mNumNetConn;
 
 
-struct sTime_B4E0 {
-    char pad[0x10];
-    int f10;
-    int f14;
-};
-
+// cSSXApp (main/ssxapp.h) as cDebugMenuScreen_update reads it.
 struct sApp_B4E0 {
     char pad[0x60];
-    int f60;                     // 0x60
+    int UseRealFE;               // 0x60 cSSXApp::UseRealFE
     char pad64[0x78 - 0x64];
     int* be;                     // 0x78
     char pad7C[0x4];
-    sTime_B4E0* f80;             // 0x80
+    cDebugFE* DebugFE;           // 0x80 cSSXApp::DebugFE
     char pad84[0xB0 - 0x84];
     void* input;                 // 0xB0
 };
@@ -525,15 +521,15 @@ static inline int bgCount_B4E0(cBackgroundMan* bg)
  * (cBENewPlayerInterface_setControllerMapping), 7 a one-value option stored in the BE's first word (always 0), 8 the AI
  * rider count up to getMaxAIRiders, 9 the background preview, 10 GrMan slot 8 toggled from slot 9, 11 the song, 12 the
  * network mode (tNetworkMode kNetwork_Disabled .. kNetwork_DNAS; sets bIsNetworkGame / bIsHost and starts or stops the
- * comm system), 13 (on kMenuKeySelect) copies a word of the app's +0x80 object. Mode, event, location and AI count are
- * re-validated after each change.
+ * comm system), 13 (on kMenuKeySelect) makes the lobby screen (DebugFE->Screens[1]) the active screen. Mode, event,
+ * location and AI count are re-validated after each change.
  */
 void cDebugMenuScreen::update()
 {
     if (cInput_getState(SSXApp_b4->input, 101)) {
         connectDebugDirectLink(this);
         if (SelectedItem == kRealFEItem) {
-            SSXApp_b4->f60 = 1;
+            SSXApp_b4->UseRealFE = 1;
             cAppMan_setNextModule((cAppMan*)SSXApp_b4, (unsigned int)cPreFELoadScreen_cPreFELoadScreen(cMemMan_alloc(8, str_cPreFELoadScreen, 0x100, 0)));
         } else {
             cAppMan_setNextModule((cAppMan*)SSXApp_b4, (unsigned int)cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, str_cPreGameLoadScreen, 0x100, 0)));
@@ -616,7 +612,7 @@ void cDebugMenuScreen::update()
             int kind = (*(sLSSub_B1B0*)&TrackFileMan).e[currentLocation].kind;
             cBENewRaceInterface_bIsBamLocation = 1;
             cBENewRaceInterface_newRace.iLocationIdx = kind;
-            if ((*(sLSSub_B1B0*)&TrackFileMan).e[currentLocation].f84 == 0) {
+            if ((*(sLSSub_B1B0*)&TrackFileMan).e[currentLocation].bIsBAM == 0) {
                 cBENewRaceInterface_bIsBamLocation = 0;
             }
             if (kind == kLOCATION_DEBUG) {
@@ -673,7 +669,7 @@ void cDebugMenuScreen::update()
             int kind = (*(sLSSub_B1B0*)&TrackFileMan).e[currentLocation].kind;
             cBENewRaceInterface_bIsBamLocation = 1;
             cBENewRaceInterface_newRace.iLocationIdx = kind;
-            if ((*(sLSSub_B1B0*)&TrackFileMan).e[currentLocation].f84 == 0) {
+            if ((*(sLSSub_B1B0*)&TrackFileMan).e[currentLocation].bIsBAM == 0) {
                 cBENewRaceInterface_bIsBamLocation = 0;
             }
             if (kind == kLOCATION_DEBUG) {
@@ -781,7 +777,7 @@ void cDebugMenuScreen::update()
         int kind = sub->e[currentLocation].kind;
         cBENewRaceInterface_bIsBamLocation = 1;
         cBENewRaceInterface_newRace.iLocationIdx = kind;
-        if (sub->e[currentLocation].f84 == 0) {
+        if (sub->e[currentLocation].bIsBAM == 0) {
             cBENewRaceInterface_bIsBamLocation = 0;
         }
         if (kind == kLOCATION_DEBUG) {
@@ -928,7 +924,7 @@ void cDebugMenuScreen::update()
             return;
         }
         if (dir == kMenuKeySelect) {
-            SSXApp_b4->f80->f14 = SSXApp_b4->f80->f10;
+            SSXApp_b4->DebugFE->ActiveScreen = SSXApp_b4->DebugFE->Screens[1];
         }
         break;
     case kRealFEItem:

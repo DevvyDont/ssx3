@@ -2076,10 +2076,7 @@ extern int cScreenTint_m_blendMode_i __asm__("cScreenTint_m_blendMode");
 
 class cGfx_0F20 {
 public:
-    char pad[0x270];
-    int f270;
-    int f274;
-    char pad278[0xE84 - 0x278];
+    char pad[0xE84];
     sGs_0F20* stateTop;
     char padE88[0x10D8 - 0xE88];
     void PushState() { stateTop[1] = stateTop[0]; stateTop++; }
@@ -2130,13 +2127,13 @@ extern "C" void cScreenTint_render()
         ps2GraphicsMan->IdentityView();
         float quadWidth;
         float quadLeft;
-        if (((cGfx_0F20*)ps2GraphicsMan)->f270 == 1) {
+        if (ps2GraphicsMan->cGraphicsMan::mNumViews == 1) {
             quadWidth = 640.0f;
             quadLeft = 0.0f;
         } else {
             quadWidth = 320.0f;
             quadLeft = 0.0f;
-            if (((cGfx_0F20*)ps2GraphicsMan)->f274 != 0) {
+            if (ps2GraphicsMan->mViewIndex != 0) {
                 quadLeft = quadWidth;
             }
         }

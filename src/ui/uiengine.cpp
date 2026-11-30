@@ -1468,9 +1468,6 @@ struct sV4_9F00 {
     sV4_9F00() {}
     sV4_9F00(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
 } __attribute__((aligned(16)));
-struct sRect_9F00 {
-    float x0, y0, x1, y1;
-};
 
 
 struct sLayerBits_9F00 {
@@ -1533,12 +1530,12 @@ void cUIListBox::render2D(float x, float y)
     int over = 0;
     float* box = &mSize.x;
     {
-        sRect_9F00 textRect;
+        tRect textRect;
         cFont_textExtent1(font, str, &textRect, 0, listScale.x, listScale.y);
-        if (mSize.x < textRect.x1) {
+        if (mSize.x < textRect.W) {
             over = 1;
         }
-        sV3_9F00 size(textRect.x1, mScale.y * ((float)font->MaxCharHeight * font->BaseScale.y), 0.0f);
+        sV3_9F00 size(textRect.W, mScale.y * ((float)font->MaxCharHeight * font->BaseScale.y), 0.0f);
         sV3_9F00 position(mPosition.x + x, mPosition.y + y, 0.0f);
         cUIThing_applyPivot((this), &position, &size);
         cFont_text1(font, position.x, position.y, str);

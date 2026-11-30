@@ -305,19 +305,6 @@ struct sPair_CCD8 {
     unsigned short b;
 };
 
-struct sRec40_CCD8 {
-    int f0;
-    int f4;
-    int f8;
-    char pad[0x34];
-};
-
-struct sRec54_CCD8 {
-    int f0;
-    int f4;
-    int f8;
-    char pad[0x48];
-};
 
 
 static inline void* toPtr_CCD8(unsigned int v)
@@ -354,7 +341,7 @@ static inline void* resolve_CCD8(char* w, sRef_CCD8 ref, int tblOff)
  * +0x88 (from +0x48) and a rebuilt flag word at +0x8; script records of Method CR_Polygon or CR_SphereTree get their
  * collide model (kBxStreamData_CollideModel) at +0xC, others 0; each spline (count +0x54, kBxStreamData_Spline) gets
  * two values from the +0x58 pairs at +0x28 and +0x1C; and the records of the tables at +0x2C (0x40 bytes) and +0x24
- * (0x54 bytes) get their +0x8 offsets fixed. There are no null checks on the looked-up resources.
+ * (0x54 bytes) get their TaskDataOff offsets fixed. There are no null checks on the looked-up resources.
  *
  * @param world  the cWorld
  * @param index  the section id
@@ -427,17 +414,17 @@ void cWScriptCacheEntry::resolve(cWorld* world, int index)
                 *(unsigned int*)&record->m_fmTransform.m[0][3] = (highBits & 0xFFFF0000) | (highBits >> 16);
             }
             {
-                sRec40_CCD8* tableEntry = (sRec40_CCD8*)mpScriptHeader->ProcessScriptData;
+                tWScriptProcessData* tableEntry = mpScriptHeader->ProcessScriptData;
                 int n = mpScriptHeader->NumProcessScriptData;
                 for (int i = 0; i < n; i++, tableEntry++) {
-                    tableEntry->f8 = (int)mpScriptHeader + tableEntry->f8;
+                    tableEntry->TaskDataOff = (int)mpScriptHeader + tableEntry->TaskDataOff;
                 }
             }
             {
-                sRec54_CCD8* tableEntry = (sRec54_CCD8*)mpScriptHeader->MissionScriptData;
+                tWScriptMissionData* tableEntry = mpScriptHeader->MissionScriptData;
                 int n = mpScriptHeader->NumMissionScriptData;
                 for (int i = 0; i < n; i++, tableEntry++) {
-                    tableEntry->f8 = (int)mpScriptHeader + tableEntry->f8;
+                    tableEntry->TaskDataOff = (int)mpScriptHeader + tableEntry->TaskDataOff;
                 }
             }
         }

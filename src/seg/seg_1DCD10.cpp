@@ -248,7 +248,8 @@ struct RS_BF98 {
     int w3;
     int w4;
 };
-struct Ctx_BF98 { char pad[0xE84]; RS_BF98* top; char pad2[0xF60 - 0xE88]; int f60; };
+// cGraphicsMan (render/graphicsman.h) as this unit reads it: the draw-state stack top and the effect textures.
+struct Ctx_BF98 { char pad[0xE84]; RS_BF98* top; char pad2[0xF50 - 0xE88]; int _EffectTexMap[86]; };
 extern Ctx_BF98* GrMan_seg_1DCD10 __asm__("GrMan");
 extern char cFogParticleMan_mSortKey[];
 struct Obj_BF98 { int n; char* vt; };
@@ -285,7 +286,7 @@ void cFogParticleMan::render()
         Push_BF98();
         {
             Ctx_BF98* ctx = GrMan_seg_1DCD10;
-            int texId = ctx->f60;
+            int texId = ctx->_EffectTexMap[4];
             ctx->top->h = 7;
             ctx->top->b = 2;
             ctx->top->i = 0x3FF;
@@ -645,16 +646,8 @@ struct sDma_C7B0 {
     char pad[0x10];
     int size : 28;
 };
-struct sRS_C7B0 {
-    int f0;
-    int f4;
-    int f8;
-    int fC;
-    short tex;
-    short pad;
-};
 struct sEnt_C7B0 {
-    sRS_C7B0 rs;
+    sDrawState rs;
     unsigned int buf;
     unsigned int next;
     short key;
@@ -668,7 +661,7 @@ struct sRing_C7B0 {
 };
 struct sGfx_C7B0 {
     char pad_0x0[0xE84];
-    sRS_C7B0* top;
+    sDrawState* top;
     char pad_0xE88[0x18F0 - 0xE88];
     sRing_C7B0* ring;
     char pad_0x18F4[0x5A00 - 0x18F4];
@@ -761,9 +754,9 @@ void cPS2FogParticleMan::platformrender()
         if (oddCount) *packet++ = 0;
         unsigned int next = cPS2ScratchPad_flushBufferTo_C7B0(SPRMan_C7B0, packet, 4);
         sRing_C7B0* ring = graphicsMan->ring;
-        sRS_C7B0* rs = graphicsMan->top;
+        sDrawState* rs = graphicsMan->top;
         if (ring->count < 2600) {
-            rs->f8 = (rs->f8 & ~0x1F) | (*(int*)((char*)ring + 0x69CC4) & 0x1F);
+            rs->m_bitGroups[2] = ((int)rs->m_bitGroups[2] & ~0x1F) | (*(int*)((char*)ring + 0x69CC4) & 0x1F);
             int key = *(int*)((char*)ring + 0x69CC0);
             sEnt_C7B0* ringEntry = (sEnt_C7B0*)((ring->count++ << 7) + ((unsigned int)ring->ents | 0x30000000));
             ringEntry->rs = *rs;

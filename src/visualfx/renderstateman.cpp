@@ -1261,15 +1261,6 @@ struct sRsVertUV_EF950 {
 } __attribute__((aligned(16)));
 
 
-struct sRsState_EF950 {
-    int f0;                 // 0x0
-    int flagsA;             // 0x4
-    int flagsB;             // 0x8
-    int fC;                 // 0xC
-    short tex;              // 0x10
-    short pad;
-};
-
 struct sRsVEnt_EF950 {
     short delta;
     short index;
@@ -1278,7 +1269,7 @@ struct sRsVEnt_EF950 {
 
 struct sRsCtx_EF950 {
     char pad0[0xE84];
-    sRsState_EF950* top;        // 0xE84
+    sDrawState* top;            // 0xE84 cGraphicsMan::m_pCurrentDrawState
     char pad1[0x1044 - 0xE88];
     int tex1044;                // 0x1044
     int pad1048;
@@ -1290,7 +1281,7 @@ struct sRsCtx_EF950 {
 
 
 extern sRsCtx_EF950* GrMan_renderstateman __asm__("GrMan");
-extern sRsState_EF950 sDrawState_s_defaultDrawState[];
+extern sDrawState sDrawState_s_defaultDrawState[];
 extern int cPowerUpFXToggles_m_TestTrickBoost;
 extern float cAirStreamerFX_glowTint;
 
@@ -1364,12 +1355,12 @@ static inline void rsPop_EF950(sRsCtx_EF950* ctx)
 
 static inline void rsSetA_EF950(sRsCtx_EF950* ctx, int mask, int shift, int v)
 {
-    ctx->top->flagsA = (ctx->top->flagsA & ~mask) | ((v << shift) & mask);
+    ctx->top->m_bitGroups[1] = ((int)ctx->top->m_bitGroups[1] & ~mask) | ((v << shift) & mask);
 }
 
 static inline void rsSetB_EF950(sRsCtx_EF950* ctx, int mask, int shift, int v)
 {
-    ctx->top->flagsB = (ctx->top->flagsB & ~mask) | ((v << shift) & mask);
+    ctx->top->m_bitGroups[2] = ((int)ctx->top->m_bitGroups[2] & ~mask) | ((v << shift) & mask);
 }
 
 static inline t4Vector rsRow_EF950(char* base, int idx, int off)
@@ -1410,13 +1401,13 @@ void cAirStreamerFX::render()
     if (cPowerUpFXToggles_m_TestTrickBoost != 0 || 0.0f < mPowerUpTrickTimer) {
         glow = 1;
         alpha = 1.0f;
-        *(short*)((char*)GrMan_renderstateman->top + 0x10) = rsTex1044_EF950(GrMan_renderstateman);
-        GrMan_renderstateman->top->f0 &= ~0xC;
+        *GrMan_renderstateman->top->m_textureState.m_texid = rsTex1044_EF950(GrMan_renderstateman);
+        GrMan_renderstateman->top->m_bitGroups[0] = (int)GrMan_renderstateman->top->m_bitGroups[0] & ~0xC;
         start = mVOffset;
     } else {
         sRsCtx_EF950* renderCtx = GrMan_renderstateman;
-        renderCtx->top->f0 |= 0xC;
-        *(short*)((char*)renderCtx->top + 0x10) = rsTex104C_EF950(renderCtx);
+        renderCtx->top->m_bitGroups[0] |= 0xC;
+        *renderCtx->top->m_textureState.m_texid = rsTex104C_EF950(renderCtx);
     }
     sRsCtx_EF950* ctx = GrMan_renderstateman;
     rsSetA_EF950(ctx, 0x400000, 22, 1);

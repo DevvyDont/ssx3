@@ -1816,14 +1816,6 @@ void cMoviePlayer::init1(const char* videoFile)
 //100%
 INCLUDE_ASM("mem/memstd", cMoviePlayer_init);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-struct sMemAllocFuncs_2534A8 {
-    void* (*alloc)(void*, int, int, int, int);
-    void* (*free)(void*);
-    int field_0x8;
-};
-// Typed view of the allocator table (the unit defines sMemAllocFuncs later).
-extern sMemAllocFuncs_2534A8 RCMP_rcmp_sys_2534A8 __asm__("RCMP_rcmp_sys");
 extern char str_empty_g[];
 extern "C" void* RCMP_AV_PLAYER_AV_PLAYER1(void* mem, const char* videoFile, int a2, char* name, int a4, int a5, int a6);
 extern "C" void* RCMP_AV_PLAYER_AV_PLAYER(void* mem, const char* videoFile, int a2, int a3, int a4);
@@ -1856,12 +1848,12 @@ int cMoviePlayer::init(tMoviePlayOptions* cfg)
     m_fSpeed = m_PlayOp.fPlaySpeed;
     char* name = (char*)m_PlayOp.sAudioFileName;
     if (name != 0 && *name != 0) {
-        void* mem = RCMP_rcmp_sys_2534A8.alloc(str_empty_g, 0x78, 0, 0, RCMP_rcmp_sys_2534A8.field_0x8);
+        void* mem = RCMP_rcmp_sys.AllocMemFunc(str_empty_g, 0x78, 0, 0, RCMP_rcmp_sys.m_DefaultMemDir);
         m_pPlayer = (RCMP_AV_PLAYER*)RCMP_AV_PLAYER_AV_PLAYER1(mem, m_PlayOp.sVideoFileName, 0x60000,
                                                          (char*)m_PlayOp.sAudioFileName, 0x20000, optionSet,
                                                          soundOff);
     } else {
-        void* mem = RCMP_rcmp_sys_2534A8.alloc(str_empty_g, 0x78, 0, 0, RCMP_rcmp_sys_2534A8.field_0x8);
+        void* mem = RCMP_rcmp_sys.AllocMemFunc(str_empty_g, 0x78, 0, 0, RCMP_rcmp_sys.m_DefaultMemDir);
         m_pPlayer = (RCMP_AV_PLAYER*)RCMP_AV_PLAYER_AV_PLAYER(mem, m_PlayOp.sVideoFileName, 0x80000, optionSet, soundOff);
     }
     return 1;
@@ -2575,18 +2567,10 @@ struct sVtx_2548D0 {
     sVtx_2548D0() {}
 };
 
-struct sRS_2548D0 {
-    int f0;
-    int f4;
-    int f8;
-    int fC;
-    short f10;
-};
-
 class cWorld_2548D0 {
 public:
     char pad0[0xE84];
-    sRS_2548D0* top;
+    sDrawState* top;            // 0xE84 cGraphicsMan::m_pCurrentDrawState
     char pad1[0x10D8 - 0xE88];
     virtual void v01();
     virtual void v02();
@@ -2674,7 +2658,7 @@ struct sMesh_2548D0 {
     int rows;               // 0x1C
     int cols;               // 0x20
     int widths[6];          // 0x24
-    int f3C;                // 0x3C
+    int mDrawLayer;         // 0x3C SSX_VD_PS2_SINGLE_BUFFERD::mDrawLayer (movie/videodriver.h)
     float x;                // 0x40
     float y;                // 0x44
     float z;                // 0x48
@@ -2704,8 +2688,8 @@ extern "C" void SSX_VD_PS2_SINGLE_BUFFERD_drawTiles_impl(void* videoDriver)
     float screenHeight = (float)self->world->GetScreenHeight();
     self->world->SetViewportOrthographic(0, 0, 0.0f, 0.0f, w, screenHeight, 0.0f, 1.0f);
     self->world->SetView1(&t4mat_Identity);
-    sRS_2548D0* rs = self->world->top;
-    rs->f8 = (rs->f8 & ~0x3E0) | ((self->f3C << 5) & 0x3E0);
+    sDrawState* rs = self->world->top;
+    rs->m_bitGroups[2] = ((int)rs->m_bitGroups[2] & ~0x3E0) | ((self->mDrawLayer << 5) & 0x3E0);
     sVtx_2548D0 quadVerts[4];
     int i;
     for (i = 0; i < 4; i++) {
@@ -2737,7 +2721,7 @@ extern "C" void SSX_VD_PS2_SINGLE_BUFFERD_drawTiles_impl(void* videoDriver)
                 float y = self->y + 0.5f + yoff;
                 float ch = (float)*wp * self->ch;
                 int id = *self->items[cell];
-                ((cWorld_2548D0*)cGraphicsMan_TheGraphicsMan)->top->f10 = id;
+                ((cWorld_2548D0*)cGraphicsMan_TheGraphicsMan)->top->m_textureState.m_texid[0] = id;
                 { sVec4_2548D0 cornerPos; cornerPos.v[0] = x0; cornerPos.v[1] = y; cornerPos.v[2] = self->z; cornerPos.v[3] = 1.0f; quadVerts[0].pos = cornerPos; }
                 { sVec4_2548D0 cornerPos; cornerPos.v[0] = x1; cornerPos.v[1] = y; cornerPos.v[2] = self->z; cornerPos.v[3] = 1.0f; quadVerts[1].pos = cornerPos; }
                 { sVec4_2548D0 cornerPos; cornerPos.v[0] = x0; cornerPos.v[1] = y + ch; cornerPos.v[2] = self->z; cornerPos.v[3] = 1.0f; quadVerts[2].pos = cornerPos; }

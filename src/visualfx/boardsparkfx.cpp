@@ -210,30 +210,15 @@ cBoardSparkFX::~cBoardSparkFX()
 //100%
 INCLUDE_ASM("visualfx/boardsparkfx", cBoardSparkFX_reset);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-struct sRS_AA78 {
-    int f0;
-    int flagsA;     // 0x4
-    int flagsB;     // 0x8
-    int fC;
-    short tex;      // 0x10
-    short pad;
-};
 extern t4Vector t4vect_Origin;
-extern sRS_AA78 sDrawState_s_defaultDrawState_AA78 __asm__("sDrawState_s_defaultDrawState");
+extern sDrawState sDrawState_s_defaultDrawState;
 
-// Render-state field setters (mask, shift, value), as the unit's other effects write them.
-#define RS_SETA_AA78(rs, mask, shift, v) ((rs).flagsA = ((rs).flagsA & ~(mask)) | (((v) << (shift)) & (mask)))
-#define RS_SETB_AA78(rs, mask, shift, v) ((rs).flagsB = ((rs).flagsB & ~(mask)) | (((v) << (shift)) & (mask)))
-
-struct sSparkFx_AA78 {
-    char pad0[0x10];
-    t4Vector pos;           // 0x10
-    char pad20[0x50];
-    int f70, f74, f78;      // 0x70
-    sRS_AA78 rsA;           // 0x7C
-    sRS_AA78 rsB;           // 0x90
-};
+// Render-state field setters (mask, shift, value) on words 1 and 2 of a draw state's m_bitGroups, as the unit's other
+// effects write them.
+#define RS_SETA_AA78(rs, mask, shift, v) \
+    ((rs).m_bitGroups[1] = ((int)(rs).m_bitGroups[1] & ~(mask)) | (((v) << (shift)) & (mask)))
+#define RS_SETB_AA78(rs, mask, shift, v) \
+    ((rs).m_bitGroups[2] = ((int)(rs).m_bitGroups[2] & ~(mask)) | (((v) << (shift)) & (mask)))
 
 /**
  * Resets a board spark effect; despite the name it reads no replay data (it takes no frame).
@@ -243,35 +228,35 @@ struct sSparkFx_AA78 {
  *
  * @param vself  the spark effect
  */
-// Spark FX init: two render states copied from the defaults with their mode bits set (the second also sets f0 bits 2-3).
+// Spark FX init: two render states copied from the defaults with their mode bits set (the second also sets bits 2-3
+// of m_bitGroups[0]).
 void cBoardSparkFX::reset()
 {
-    sSparkFx_AA78* self = (sSparkFx_AA78*)this;
-    self->pos = t4vect_Origin;
-    self->f70 = 0;
-    self->f74 = 0;
-    self->f78 = 0;
-    self->rsA = sDrawState_s_defaultDrawState_AA78;
-    RS_SETB_AA78(self->rsA, 0x3E0, 5, 7);
-    RS_SETA_AA78(self->rsA, 0x400000, 22, 1);
-    RS_SETA_AA78(self->rsA, 0x1800000, 23, 0);
-    RS_SETA_AA78(self->rsA, 0x300000, 20, 0);
-    RS_SETA_AA78(self->rsA, 0xFF000, 12, 0);
-    RS_SETA_AA78(self->rsA, 0x3, 0, 2);
-    RS_SETA_AA78(self->rsA, 0x7C, 2, 7);
+    mFlashBasePosition = t4vect_Origin;
+    mRenderSparks = 0;
+    mRenderSparkFlash = 0;
+    mRenderChunks = 0;
+    mSparkDrawState = sDrawState_s_defaultDrawState;
+    RS_SETB_AA78(mSparkDrawState, 0x3E0, 5, 7);
+    RS_SETA_AA78(mSparkDrawState, 0x400000, 22, 1);
+    RS_SETA_AA78(mSparkDrawState, 0x1800000, 23, 0);
+    RS_SETA_AA78(mSparkDrawState, 0x300000, 20, 0);
+    RS_SETA_AA78(mSparkDrawState, 0xFF000, 12, 0);
+    RS_SETA_AA78(mSparkDrawState, 0x3, 0, 2);
+    RS_SETA_AA78(mSparkDrawState, 0x7C, 2, 7);
     int texA = GrMan->_EffectTexMap[22];
-    self->rsA.tex = texA;
-    self->rsB = sDrawState_s_defaultDrawState_AA78;
-    RS_SETB_AA78(self->rsB, 0x3E0, 5, 7);
-    RS_SETA_AA78(self->rsB, 0x400000, 22, 1);
-    RS_SETA_AA78(self->rsB, 0x1800000, 23, 0);
-    RS_SETA_AA78(self->rsB, 0x300000, 20, 0);
-    RS_SETA_AA78(self->rsB, 0xFF000, 12, 9);
-    RS_SETA_AA78(self->rsB, 0x3, 0, 2);
-    RS_SETA_AA78(self->rsB, 0x7C, 2, 7);
+    mSparkDrawState.m_textureState.m_texid[0] = texA;
+    mSparkFlashDrawState = sDrawState_s_defaultDrawState;
+    RS_SETB_AA78(mSparkFlashDrawState, 0x3E0, 5, 7);
+    RS_SETA_AA78(mSparkFlashDrawState, 0x400000, 22, 1);
+    RS_SETA_AA78(mSparkFlashDrawState, 0x1800000, 23, 0);
+    RS_SETA_AA78(mSparkFlashDrawState, 0x300000, 20, 0);
+    RS_SETA_AA78(mSparkFlashDrawState, 0xFF000, 12, 9);
+    RS_SETA_AA78(mSparkFlashDrawState, 0x3, 0, 2);
+    RS_SETA_AA78(mSparkFlashDrawState, 0x7C, 2, 7);
     int texB = GrMan->_EffectTexMap[22];
-    self->rsB.tex = texB;
-    self->rsB.f0 |= 0xC;
+    mSparkFlashDrawState.m_textureState.m_texid[0] = texB;
+    mSparkFlashDrawState.m_bitGroups[0] |= 0xC;
 }
 #endif
 

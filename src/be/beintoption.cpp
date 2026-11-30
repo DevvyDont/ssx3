@@ -126,61 +126,36 @@ void cBEOptionInterface::defaultSound()
 //100%
 INCLUDE_ASM("be/beintoption", cBEOptionInterface_defaultGame);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
-struct sOptBits_0014F4F8
-{
-    unsigned int pad0 : 19;
-    unsigned int i : 1;     // 19
-    unsigned int j : 2;     // 20-21
-    unsigned int k : 3;     // 22-24
-    unsigned int l : 4;     // 25-28
-    unsigned int m : 1;     // 29
-    unsigned int top : 2;   // 30-31
-    unsigned char b4;
-    unsigned char b5;
-    unsigned char b6;
-    unsigned char b7;
-};
-extern sOptBits_0014F4F8 cBEOptionInterface_mOption_v0014F4F8[] __asm__("cBEOptionInterface_mOption");
-
-class cBEOptionInterfaceV_0014F4F8
-{
-public:
-    char pad_0x00[0xC];
-    virtual void apply();
-};
-
 /**
  * Resets the game options and submits them.
  *
  * Widescreen mode follows the console configuration (SSXApp->ConsoleConfig->mTVAspect: anamorphic for an anamorphic
  * TV, 16:9 for a 16:9 one, else off);
- * language, metric units and the replay option become 0, brightness 9, and the screen offsets (mOption +5, +6) 0. Then
- * calls the option interface's vtable slot 1 (cBEOptionInterface_submit).
+ * language, metric units and the replay option become 0, brightness 9, and the screen offsets (iVtDelta, iHzDelta)
+ * 0. Then calls the option interface's vtable slot 1 (cBEOptionInterface_submit).
  */
 void cBEOptionInterface::defaultGame()
 {
     switch (SSXApp->ConsoleConfig->mTVAspect)
     {
     case cConsoleConfig::kCTV_AspectAnimorphic:
-        cBEOptionInterface_mOption_v0014F4F8[0].j = kWidescreen_Anamorphic;
+        cBEOptionInterface_mOptionDB[0].iUseWidescreen = kWidescreen_Anamorphic;
         break;
     case cConsoleConfig::kCTV_Aspect169:
-        cBEOptionInterface_mOption_v0014F4F8[0].j = kWidescreen_16x9;
+        cBEOptionInterface_mOptionDB[0].iUseWidescreen = kWidescreen_16x9;
         break;
     case cConsoleConfig::kCTV_Aspect43:
     default:
-        cBEOptionInterface_mOption_v0014F4F8[0].j = kWidescreen_Off;
+        cBEOptionInterface_mOptionDB[0].iUseWidescreen = kWidescreen_Off;
         break;
     }
-    cBEOptionInterface_mOption_v0014F4F8[0].k = 0;
-    cBEOptionInterface_mOption_v0014F4F8[0].i = 0;
-    cBEOptionInterface_mOption_v0014F4F8[0].m = 0;
-    cBEOptionInterface_mOption_v0014F4F8[0].l = 9;
-    cBEOptionInterface_mOption_v0014F4F8[0].b5 = 0;
-    cBEOptionInterface_mOption_v0014F4F8[0].b6 = 0;
-    ((cBEOptionInterfaceV_0014F4F8*)cBEOptionInterface_instance)->apply();
+    cBEOptionInterface_mOptionDB[0].iLanguage = 0;
+    cBEOptionInterface_mOptionDB[0].iUseMetricUnits = 0;
+    cBEOptionInterface_mOptionDB[0].iReplayOption = 0;
+    cBEOptionInterface_mOptionDB[0].iBrightness = 9;
+    cBEOptionInterface_mOptionDB[0].iVtDelta = 0;
+    cBEOptionInterface_mOptionDB[0].iHzDelta = 0;
+    cBEOptionInterface_instance->submit();
 }
 #endif
 

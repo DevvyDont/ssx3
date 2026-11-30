@@ -5040,23 +5040,11 @@ struct sColor {
     float a, r, g, b;
 };
 
-// One entry of the render-state stack (0x14 bytes); f8 holds 5-bit fields that are read through masks, f10 an id
-// (-1 = none).
-struct sRenderState {
-    int f0;
-    unsigned int f4_0 : 2;
-    unsigned int f4_2 : 5;
-    unsigned int f4_7 : 25;
-    int f8;
-    int fC;
-    short f10;
-};
-
 // The render context (D_004A289C_0EF8): render-state stack top at 0xE84, vtable pointer at 0x10D8.
 class cRenderCtx {
 public:
     char pad0[0xE84];
-    sRenderState* top;          // 0xE84
+    sDrawState* top;            // 0xE84 cGraphicsMan::m_pCurrentDrawState
     char pad1[0x10D8 - 0xE88];
     virtual void v01();
     virtual void v02();
@@ -5191,17 +5179,17 @@ static inline float GraphY_D0EF8(const sGraphPt_D0EF8& pt, float scale, float of
     return pt.y * scale + offset;
 }
 
-static inline int GetDepth_D0EF8(sRenderState* rs)
+static inline int GetDepth_D0EF8(sDrawState* rs)
 {
-    return (unsigned int)(rs->f8 & 0x3E0) >> 5;
+    return (unsigned int)(rs->m_bitGroups[2] & 0x3E0) >> 5;
 }
 
 // Puts the render state's 5-bit depth field `layer` steps above `base` (at most 31).
-static inline void SetDepth_D0EF8(sRenderState* rs, int base, int layer)
+static inline void SetDepth_D0EF8(sDrawState* rs, int base, int layer)
 {
     int d = base + layer;
     if (d > 31) d = 31;
-    rs->f8 = (rs->f8 & ~0x3E0) | ((d << 5) & 0x3E0);
+    rs->m_bitGroups[2] = ((int)rs->m_bitGroups[2] & ~0x3E0) | ((d << 5) & 0x3E0);
 }
 
 /**
@@ -5343,7 +5331,8 @@ void cGraphMenuItem::render(tRect* rect)
         drawTexturedScreenQuad_0EF8((tBxVertex*)quadVerts, markerRect, tt);
     }
     // Restore the depth the item started with.
-    ((cRenderCtx*)GrMan)->top->f8 = (((cRenderCtx*)GrMan)->top->f8 & ~0x3E0) | ((old << 5) & 0x3E0);
+    ((cRenderCtx*)GrMan)->top->m_bitGroups[2] =
+        ((int)((cRenderCtx*)GrMan)->top->m_bitGroups[2] & ~0x3E0) | ((old << 5) & 0x3E0);
 }
 #endif
 

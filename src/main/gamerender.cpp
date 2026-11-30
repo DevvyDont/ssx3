@@ -49,10 +49,7 @@ struct cGameViewMan22E3B8 {
     int m_GFState;
     int m_uiNumView;
     int m_uiCurrentView;
-    int f18;
-    int f1C;
-    float width;
-    float height;
+    tRect m_ViewRect[2];        // 0x18 cGameViewMan::m_ViewRect (main/gameviewman.h)
 };
 
 /**
@@ -90,10 +87,10 @@ extern "C" cGameViewMan22E3B8* cGameViewMan_cGameViewMan(cGameViewMan22E3B8* sel
     self->m_uiCurrentView = 0;
     float w = (float)((cDisp22E3B8*)GrMan)->GetScreenWidth();
     float screenHeight = (float)((cDisp22E3B8*)GrMan)->GetScreenHeight();
-    self->width = w;
-    self->height = screenHeight;
-    self->f18 = 0;
-    self->f1C = 0;
+    self->m_ViewRect[0].W = w;
+    self->m_ViewRect[0].H = screenHeight;
+    self->m_ViewRect[0].X = 0;
+    self->m_ViewRect[0].Y = 0;
     return self;
 }
 #endif

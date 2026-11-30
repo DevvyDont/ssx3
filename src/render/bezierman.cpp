@@ -1053,16 +1053,8 @@ void cPS2BezierMan::testProjectiveTextureHits(void* obj)
 //100%
 INCLUDE_ASM("render/bezierman", cPS2BezierMan_emitUniformPatch);
 #ifdef SKIP_ASM
-struct sRS_CA70 {
-    int f0;
-    int f4;
-    int f8;
-    int fC;
-    short tex;
-    short tex2;
-};
 struct sEnt_CA70 {
-    sRS_CA70 rs;                    // 0x00
+    sDrawState rs;                    // 0x00
     unsigned int buf;               // 0x14
     unsigned int next;              // 0x18
     short key;                      // 0x1C
@@ -1076,7 +1068,7 @@ struct sRing_CA70 {
 };
 struct sGfx_CA70 {
     char pad_0x0[0xE84];
-    sRS_CA70* top;                  // 0xE84
+    sDrawState* top;                  // 0xE84
     char pad_0xE88[0x18F0 - 0xE88];
     sRing_CA70* ring;               // 0x18F0
 };
@@ -1155,25 +1147,25 @@ extern "C" void cPS2BezierMan_emitUniformPatch(sBezMan_CA70* self, int kind, int
     switch (patchCopy->m_iFlags & 0x180000) {
     case 0x80000:
         draw = 1;
-        gfx->top->f0 = (gfx->top->f0 & ~0xC) | 8;
+        gfx->top->m_bitGroups[0] = ((int)gfx->top->m_bitGroups[0] & ~0xC) | 8;
         break;
     case 0x100000:
         draw = 1;
-        gfx->top->f0 = (gfx->top->f0 & ~0xC) | 4;
+        gfx->top->m_bitGroups[0] = ((int)gfx->top->m_bitGroups[0] & ~0xC) | 4;
         break;
     case 0x180000:
         draw = 1;
-        gfx->top->f0 |= 0xC;
+        gfx->top->m_bitGroups[0] |= 0xC;
         break;
     default:
-        gfx->top->f0 &= ~0xC;
+        gfx->top->m_bitGroups[0] = (int)gfx->top->m_bitGroups[0] & ~0xC;
         break;
     }
     if (draw) {
         int tex = patchCopy->m_sTextures[0];
-        gfx->top->tex = tex;
+        gfx->top->m_textureState.m_texid[0] = tex;
         int tex2 = patchCopy->m_sTextures[1];
-        gfx->top->tex2 = tex2;
+        gfx->top->m_textureState.m_texid[1] = tex2;
         unsigned int buf = *handle;
         long* packetCursor = (long*)(buf | 0x30000000);
         packetCursor[0] = ((long)addr << 32) | 0x50000000;
@@ -1188,9 +1180,9 @@ extern "C" void cPS2BezierMan_emitUniformPatch(sBezMan_CA70* self, int kind, int
         unsigned int next = (unsigned int)packetCursor & 0x0FFFFFFF;
         *handle = next;
         sRing_CA70* ring = gfx->ring;
-        sRS_CA70* rs = gfx->top;
+        sDrawState* rs = gfx->top;
         if (ring->count < 2600) {
-            rs->f8 = (rs->f8 & ~0x1F) | (*(int*)((char*)ring + 0x69CC4) & 0x1F);
+            rs->m_bitGroups[2] = ((int)rs->m_bitGroups[2] & ~0x1F) | (*(int*)((char*)ring + 0x69CC4) & 0x1F);
             int key = *(int*)((char*)ring + 0x69CC0);
             sEnt_CA70* ringEntry = (sEnt_CA70*)((ring->count++ << 7) + ((unsigned int)ring->ents | 0x30000000));
             ringEntry->rs = *rs;
@@ -1218,16 +1210,8 @@ extern "C" void cPS2BezierMan_emitUniformPatch(sBezMan_CA70* self, int kind, int
 //100%
 INCLUDE_ASM("render/bezierman", cPS2BezierMan_emitMixedPatch);
 #ifdef SKIP_ASM
-struct sRS_CE20 {
-    int f0;
-    int f4;
-    int f8;
-    int fC;
-    short tex;
-    short tex2;
-};
 struct sEnt_CE20 {
-    sRS_CE20 rs;                    // 0x00
+    sDrawState rs;                    // 0x00
     unsigned int buf;               // 0x14
     unsigned int next;              // 0x18
     short key;                      // 0x1C
@@ -1241,7 +1225,7 @@ struct sRing_CE20 {
 };
 struct sGfx_CE20 {
     char pad_0x0[0xE84];
-    sRS_CE20* top;                  // 0xE84
+    sDrawState* top;                  // 0xE84
     char pad_0xE88[0x18F0 - 0xE88];
     sRing_CE20* ring;               // 0x18F0
 };
@@ -1301,21 +1285,21 @@ extern "C" void cPS2BezierMan_emitMixedPatch(sBezMan_CE20* self, int sub, sPatch
     if (cRenderToggles_m_DisablePatchShadow != 0)
         doB = 0;
     int tex = patchCopy->m_sTextures[0];
-    gfx->top->tex = tex;
+    gfx->top->m_textureState.m_texid[0] = tex;
     int tex2 = patchCopy->m_sTextures[1];
-    gfx->top->tex2 = tex2;
+    gfx->top->m_textureState.m_texid[1] = tex2;
     switch (patchCopy->m_iFlags & 0x180000) {
     case 0x80000:
-        gfx->top->f0 = (gfx->top->f0 & ~0xC) | 8;
+        gfx->top->m_bitGroups[0] = ((int)gfx->top->m_bitGroups[0] & ~0xC) | 8;
         break;
     case 0x100000:
-        gfx->top->f0 = (gfx->top->f0 & ~0xC) | 4;
+        gfx->top->m_bitGroups[0] = ((int)gfx->top->m_bitGroups[0] & ~0xC) | 4;
         break;
     case 0x180000:
-        gfx->top->f0 |= 0xC;
+        gfx->top->m_bitGroups[0] |= 0xC;
         break;
     default:
-        gfx->top->f0 &= ~0xC;
+        gfx->top->m_bitGroups[0] = (int)gfx->top->m_bitGroups[0] & ~0xC;
         break;
     }
     unsigned int buf = *handle;
@@ -1343,9 +1327,9 @@ extern "C" void cPS2BezierMan_emitMixedPatch(sBezMan_CE20* self, int sub, sPatch
     unsigned int next = (unsigned int)packetCursor & 0x0FFFFFFF;
     *handle = next;
     sRing_CE20* ring = gfx->ring;
-    sRS_CE20* rs = gfx->top;
+    sDrawState* rs = gfx->top;
     if (ring->count < 2600) {
-        rs->f8 = (rs->f8 & ~0x1F) | (*(int*)((char*)ring + 0x69CC4) & 0x1F);
+        rs->m_bitGroups[2] = ((int)rs->m_bitGroups[2] & ~0x1F) | (*(int*)((char*)ring + 0x69CC4) & 0x1F);
         int key = *(int*)((char*)ring + 0x69CC0);
         sEnt_CE20* ringEntry = (sEnt_CE20*)((ring->count++ << 7) + ((unsigned int)ring->ents | 0x30000000));
         ringEntry->rs = *rs;

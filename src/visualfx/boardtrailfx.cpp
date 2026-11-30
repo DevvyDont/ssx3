@@ -1412,16 +1412,6 @@ void cTrickBoostFX::update()
 //100%
 INCLUDE_ASM("visualfx/boardtrailfx", cTrickBoostFX_render);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-// Render state record (20 bytes) on the render context's state stack.
-struct sRS_B198 {
-    int f0;         // bits 2..3 = 3 here
-    int f4;         // bits 0..1, 2..6, 12..19, 20..21, 22, 23..24
-    int f8;         // bits 5..9, 10..28
-    int fC;
-    short tex;      // 0x10
-    short pad;
-};
 
 struct sRctxVE_B198 {
     short delta;
@@ -1431,14 +1421,14 @@ struct sRctxVE_B198 {
 
 struct sRctx_B198 {
     char pad_0x0[0xE84];
-    sRS_B198* top;              // 0xE84
+    sDrawState* top;            // 0xE84 cGraphicsMan::m_pCurrentDrawState
     char pad_0xE88[0x1048 - 0xE88];
     int curTex;                 // 0x1048
     char pad_0x104C[0x10D8 - 0x104C];
     sRctxVE_B198* vtable;       // 0x10D8
 };
 
-extern sRS_B198 sDrawState_s_defaultDrawState_B198 __asm__("sDrawState_s_defaultDrawState");
+extern sDrawState sDrawState_s_defaultDrawState;
 
 
 struct sTrailCol_B198 {
@@ -1478,19 +1468,19 @@ void cTrickBoostFX::render()
         return;
     }
     push_B198((sRctx_B198*)GrMan);
-    *((sRS_B198*)GrMan->m_pCurrentDrawState) = sDrawState_s_defaultDrawState_B198;
+    *GrMan->m_pCurrentDrawState = sDrawState_s_defaultDrawState;
     int tex = GrMan->_EffectTexMap[62];
-    short* texSlot = &((sRS_B198*)GrMan->m_pCurrentDrawState)->tex;
+    short* texSlot = &GrMan->m_pCurrentDrawState->m_textureState.m_texid[0];
     *texSlot = tex;
-    ((sRS_B198*)GrMan->m_pCurrentDrawState)->f0 |= 0xC;
-    ((sRS_B198*)GrMan->m_pCurrentDrawState)->f4 &= 0xFE7FFFFF;
-    ((sRS_B198*)GrMan->m_pCurrentDrawState)->f4 &= 0xFFCFFFFF;
-    ((sRS_B198*)GrMan->m_pCurrentDrawState)->f4 = (((sRS_B198*)GrMan->m_pCurrentDrawState)->f4 & 0xFFF00FFF) | 0x14000;
-    ((sRS_B198*)GrMan->m_pCurrentDrawState)->f4 = (((sRS_B198*)GrMan->m_pCurrentDrawState)->f4 & ~3) | 2;
-    ((sRS_B198*)GrMan->m_pCurrentDrawState)->f8 &= 0xE00003FF;
-    ((sRS_B198*)GrMan->m_pCurrentDrawState)->f8 = (((sRS_B198*)GrMan->m_pCurrentDrawState)->f8 & ~0x3E0) | 0xE0;
-    ((sRS_B198*)GrMan->m_pCurrentDrawState)->f4 = (((sRS_B198*)GrMan->m_pCurrentDrawState)->f4 & ~0x7C) | 0x1C;
-    ((sRS_B198*)GrMan->m_pCurrentDrawState)->f4 = (((sRS_B198*)GrMan->m_pCurrentDrawState)->f4 & 0xFFBFFFFF) | 0x400000;
+    GrMan->m_pCurrentDrawState->m_bitGroups[0] |= 0xC;
+    GrMan->m_pCurrentDrawState->m_bitGroups[1] &= 0xFE7FFFFF;
+    GrMan->m_pCurrentDrawState->m_bitGroups[1] &= 0xFFCFFFFF;
+    GrMan->m_pCurrentDrawState->m_bitGroups[1] = (GrMan->m_pCurrentDrawState->m_bitGroups[1] & 0xFFF00FFF) | 0x14000;
+    GrMan->m_pCurrentDrawState->m_bitGroups[1] = ((int)GrMan->m_pCurrentDrawState->m_bitGroups[1] & ~3) | 2;
+    GrMan->m_pCurrentDrawState->m_bitGroups[2] &= 0xE00003FF;
+    GrMan->m_pCurrentDrawState->m_bitGroups[2] = ((int)GrMan->m_pCurrentDrawState->m_bitGroups[2] & ~0x3E0) | 0xE0;
+    GrMan->m_pCurrentDrawState->m_bitGroups[1] = ((int)GrMan->m_pCurrentDrawState->m_bitGroups[1] & ~0x7C) | 0x1C;
+    GrMan->m_pCurrentDrawState->m_bitGroups[1] = (GrMan->m_pCurrentDrawState->m_bitGroups[1] & 0xFFBFFFFF) | 0x400000;
 
     tBxVertex verts[4][7];
     int counts[4];
@@ -1524,7 +1514,7 @@ void cTrickBoostFX::render()
         cPS2GraphicsMan* ctx = GrMan;
         ctx->RenderTriStrip(counts[k], verts[k], 0);
     }
-    (*(sRS_B198**)&GrMan->m_pCurrentDrawState)--;
+    GrMan->m_pCurrentDrawState--;
 }
 #endif
 

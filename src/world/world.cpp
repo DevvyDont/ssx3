@@ -92,12 +92,6 @@ struct sWRMTable {
     sWRMEntry* entries;
 };
 
-struct sWRMObj {
-    int f0;
-    int f4;
-    int f8;
-};
-
 struct sWRMSection {
     char pad00[0x26];
     short count;
@@ -117,19 +111,19 @@ struct sWRMWorld {
     char view[4];
 };
 
-static inline sWRMObj* sWRM_toPtr(unsigned int p)
+static inline tInstanceRecord* sWRM_toPtr(unsigned int p)
 {
-    return (sWRMObj*)(p << 2);
+    return (tInstanceRecord*)(p << 2);
 }
 
-static inline sWRMObj* sWRM_lookup(sWRMTable* t, unsigned int idx)
+static inline tInstanceRecord* sWRM_lookup(sWRMTable* t, unsigned int idx)
 {
     unsigned int p = t->entries[idx].ptr;
     if (p == 0) return 0;
     return sWRM_toPtr(p);
 }
 
-static inline sWRMObj* sWRM_get(sWRMWorld* w, unsigned int id)
+static inline tInstanceRecord* sWRM_get(sWRMWorld* w, unsigned int id)
 {
     sWRMTable* t = w->tables[id & 0xFF];
     if (t == 0) return 0;
@@ -139,8 +133,8 @@ static inline sWRMObj* sWRM_get(sWRMWorld* w, unsigned int id)
 /**
  * Resets the state flags of every object in the loaded world sections.
  *
- * For each loaded section of the world view, looks up each of its objects by handle (object index << 8 | section
- * index) and rewrites the object's flag word: the low half is replaced by the high half, probably the initial
+ * For each loaded section of the world view, looks up each of its instances by handle (object index << 8 | section
+ * index) and rewrites the instance's m_iFlags: the low half is replaced by the high half, probably the initial
  * state, and bit 1 (value 2) is set. cInstanceNode_loseFocus applies the same change to one instance.
  *
  */
@@ -158,10 +152,10 @@ void cWorld::resetMap()
             int j;
             for (j = 0; j < n; j++) {
                 ref = (ref & 0xFF) | (j << 8);
-                sWRMObj* mapObj = sWRM_get(*self, ref);
+                tInstanceRecord* mapObj = sWRM_get(*self, ref);
                 if (mapObj) {
-                    int highBits = mapObj->f8 & 0xFFFF0000;
-                    mapObj->f8 = highBits | (highBits >> 16) | 2;
+                    int highBits = mapObj->m_iFlags & 0xFFFF0000;
+                    mapObj->m_iFlags = highBits | (highBits >> 16) | 2;
                 }
             }
         }

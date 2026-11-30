@@ -201,8 +201,7 @@ struct sRenderCam_C410 {
 struct sPatch_C410 {
     char pad0[0x170];
     t3Vector v[4];    // 0x170
-    short id0;              // 0x1A0
-    short id1;              // 0x1A2
+    short m_sTextures[2];   // 0x1A0 tPatchRecord::m_sTextures (world/patchrecord.h)
 };
 
 static inline float distSq_C410(const sRenderCam_C410* ctx, const sPatch_C410* p, int i)
@@ -276,8 +275,8 @@ void patchLodContext_submitPatch_impl(void* vctx, sPatch_C410* patch, int flag)
     fog[1] = detail23;
     fog[2] = detail02;
     fog[3] = detail13;
-    ids[0] = patch->id0;
-    ids[1] = patch->id1;
+    ids[0] = patch->m_sTextures[0];
+    ids[1] = patch->m_sTextures[1];
     ctx->cam->AddPatch((tPatchRecord*)patch, fog, ids, flag);
 }
 #endif
@@ -753,9 +752,10 @@ struct sGroup_D088 {
     int iBETransportSectionID; // 0xC (-1: none)
     int iBESectionID[6];      // 0x10
 };
+// One cSectionMan::mLocationModeMap entry (On Tour struct tLocationModeMap, 0x8).
 struct sPair_D088 {
-    int f0;
-    int f4;
+    int LocationID;     // 0x0 [O] eBELocationID
+    int Mode;           // 0x4 [O] eSectionManMode
 };
 extern sGroup_D088 cSectionMan_mLocationMap_D088[] __asm__("cSectionMan_mLocationMap");
 extern sPair_D088 cSectionMan_mLocationModeMap_D088[] __asm__("cSectionMan_mLocationModeMap");
@@ -777,7 +777,7 @@ void cSectionMan::activate(int idx, int mode)
 {
     int sectionMode;
     if (mode == kSMMode_Default) {
-        sectionMode = cSectionMan_mLocationModeMap_D088[idx].f4;
+        sectionMode = cSectionMan_mLocationModeMap_D088[idx].Mode;
     } else {
         sectionMode = mode;
     }
@@ -1502,19 +1502,6 @@ bool cSectionMan::isSectionLoaded(int SectionID)
 //100%
 INCLUDE_ASM("main/game", cSectionMan_getWorldSectionIDFromBELocationID);
 #ifdef SKIP_ASM
-struct sGameEntry2 {
-    int field_0x0;
-    int field_0x4;
-    int field_0x8;
-    int field_0xc;
-    int field_0x10;
-    int field_0x14;
-    int field_0x18;
-    int field_0x1c;
-    int field_0x20;
-    int field_0x24;
-};
-extern sGameEntry2 cSectionMan_mLocationMap[];
 
 /**
  * Returns the world section of a location's main section.
@@ -1524,7 +1511,7 @@ extern sGameEntry2 cSectionMan_mLocationMap[];
  */
 int cSectionMan::getWorldSectionIDFromBELocationID(int LocationID)
 {
-    return cSectionMan_mSectionMap[cSectionMan_mLocationMap[LocationID].field_0x10].iWorldSectionID;
+    return cSectionMan_mSectionMap[cSectionMan_mLocationMap_D088[LocationID].iBESectionID[0]].iWorldSectionID;
 }
 #endif
 

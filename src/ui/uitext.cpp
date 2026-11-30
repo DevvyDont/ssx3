@@ -39,9 +39,6 @@ struct sV3_05E8 {
     sV3_05E8() {}
     sV3_05E8(float ax, float ay, float az) : x(ax), y(ay), z(az) {}
 };
-struct sRect_05E8 {
-    float x0, y0, x1, y1;
-};
 
 // Default drop-shadow offset ($gp-relative, 8 bytes).
 extern t2Vector kDefaultShadowOffset;
@@ -129,9 +126,9 @@ void cUIText::render2D(float x, float y)
         if (mAttrText.isEllipses() && mNumLines >= 2) {
             unsigned short* buf = (unsigned short*)operator_new_tag((USTR_length(str) + 5) * 2, str_UITEXTTEMP_b, 0x100, 0);
             usprintf(buf, str_pct_s_d, str);
-            sRect_05E8 textBounds;
+            tRect textBounds;
             cFont_textExtent1_s(font, buf, &textBounds, 0, textScale.x, textScale.y);
-            sV3_05E8 size(textBounds.x1, mScale.y * ((float)font->MaxCharHeight * font->BaseScale.y),
+            sV3_05E8 size(textBounds.W, mScale.y * ((float)font->MaxCharHeight * font->BaseScale.y),
                     0.0f);
             sV3_05E8 drawPos = pos;
             cUIThing_applyPivot(this, &drawPos, &size);
@@ -142,10 +139,10 @@ void cUIText::render2D(float x, float y)
             }
             return;
         }
-        sRect_05E8 textBounds;
+        tRect textBounds;
         cFont_textExtent1_s(font, str, &textBounds, 0, textScale.x, textScale.y);
         i++;
-        sV3_05E8 size(textBounds.x1, mScale.y * ((float)font->MaxCharHeight * font->BaseScale.y),
+        sV3_05E8 size(textBounds.W, mScale.y * ((float)font->MaxCharHeight * font->BaseScale.y),
                 0.0f);
         sV3_05E8 drawPos = pos;
         cUIThing_applyPivot(this, &drawPos, &size);
@@ -468,19 +465,13 @@ extern "C" void* cUIText_getFont(void* self);
 
 extern t3Vector t3vect_Zero;
 
-struct cUIText_getTextExtent_sRect {
-    float x0;
-    float y0;
-    float x1;
-    float y1;
-};
 
 /**
  * Returns the size of a UI text's string at its font and scale.
  *
  * Refreshes the text first (virtual slot 16) when it has no string (+0xB4) or bit 2 of +0x14 is clear; then measures
- * the string with cFont_textExtent1 using cUIText_getFont and mScale and returns the measured rectangle's far corner (+0x8,
- * +0xC) as x and y. Without a string or font it returns t3vect_Zero. cFEStateUberTrick_updateTrickMenu uses it to size
+ * the string with cFont_textExtent1 using cUIText_getFont and mScale and returns the measured tRect's W and H as x and
+ * y. Without a string or font it returns t3vect_Zero. cFEStateUberTrick_updateTrickMenu uses it to size
  * the trick menu.
  *
  * @param out  receives the size (x, y)
@@ -493,10 +484,10 @@ void cUIText::getTextExtent(t3Vector* out)
     void* font = cUIText_getFont(this);
     unsigned short* str = mpString;
     if (str != 0 && font != 0) {
-        cUIText_getTextExtent_sRect textRect;
+        tRect textRect;
         cFont_textExtent1_s(font, str, &textRect, 0, mScale.x, mScale.y);
-        out->x = textRect.x1;
-        out->y = textRect.y1;
+        out->x = textRect.W;
+        out->y = textRect.H;
     } else {
         *out = t3vect_Zero;
     }
@@ -777,9 +768,6 @@ struct sV3_1588 {
     sV3_1588() {}
     sV3_1588(float ax, float ay, float az) : x(ax), y(ay), z(az) {}
 };
-struct sRect_1588 {
-    float x0, y0, x1, y1;
-};
 
 
 struct sLayerBits_1588 {
@@ -841,9 +829,9 @@ void cUITextScroll::render2D(float x, float y)
         }
         int str = ((int*)mpLineOffset)[i + mLinesOffset];
         i++;
-        sRect_1588 textBounds;
+        tRect textBounds;
         cFont_textExtent1(font, str, &textBounds, 0, mScale.x, mScale.y);
-        sV3_1588 size(textBounds.x1, mScale.y * ((float)font->MaxCharHeight * font->BaseScale.y),
+        sV3_1588 size(textBounds.W, mScale.y * ((float)font->MaxCharHeight * font->BaseScale.y),
                 0.0f);
         sV3_1588 drawPos = pos;
         cUIThing_applyPivot(this, &drawPos, &size);

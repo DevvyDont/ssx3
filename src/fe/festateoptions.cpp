@@ -1,6 +1,7 @@
 #include "vtable.h"
 #include "common.h"
 #include "be/beinterface.h"
+#include "be/beintoption.h"
 #include "fe/fepopupoptionreset.h"
 #include "fe/fepopupscreenpos.h"
 #include "input/padcache.h"
@@ -590,15 +591,7 @@ extern char str_111resetopts[];
 extern char str_24screen_position[];
 extern int cFEStateOptions_gameChangedFlag;
 
-struct sGameCfg_189610 {
-    unsigned int flags;     // 0x0
-    signed char f4;
-    signed char f5;         // 0x5
-    signed char f6;         // 0x6
-    char pad7[0x288 - 7];
-};
-// PORT: cBEOptionInterface_mOption is viewed with different types across the unit; view bound by asm label
-extern sGameCfg_189610 cBEOptionInterface_mOption_189610 __asm__("cBEOptionInterface_mOption");
+extern tBEOptionDB cBEOptionInterface_mOption; // [O] cBEOptionInterface::mOption (be/beintoption.h)
 
 struct sVE_189610a {
     short delta;
@@ -617,9 +610,9 @@ static inline int GetOpt_189610(char* w, int i)
     return vt[23].fn(vthis(w, vt[23]), i);
 }
 
-static inline sGameCfg_189610 Cfg_189610()
+static inline tBEOptionDB Cfg_189610()
 {
-    return cBEOptionInterface_mOption_189610;
+    return cBEOptionInterface_mOption;
 }
 
 /**
@@ -630,9 +623,9 @@ static inline sGameCfg_189610 Cfg_189610()
  * - "111resetopts" accepted: resets the game options to their defaults (cBEOptionInterface_defaultGame), sets the changed flag
  *   cFEStateOptions_gameChangedFlag, refreshes the widgets (cFEStateOptionsGame_updateWidget) and reloads the language audio (cSSXAudio_OpenSpeechLanguage on cAudioInterface_bxAudio's
  *   gSSXAudio, restart 1).
- * - "24screen_position" accepted: stores the popup's getData(0) and getData(1) into bytes 6 and 5 (f6, f5) of
- *   cBEOptionInterface_mOption, the horizontal and vertical screen offsets, and sets cFEStateOptions_gameChangedFlag. Declined: sends the
- *   stored f6 and f5 back to GrMan's virtual slot 12.
+ * - "24screen_position" accepted: stores the popup's getData(0) and getData(1) into iHzDelta and iVtDelta of
+ *   cBEOptionInterface_mOption, the horizontal and vertical screen offsets, and sets cFEStateOptions_gameChangedFlag.
+ *   Declined: sends the stored iHzDelta and iVtDelta back to GrMan's virtual slot 12.
  * - 27 (the cFEPopupVideoCalibration popup) accepted: the same reset as "111resetopts" without the audio reload.
  *
  * After any kONPOPUPDESTROY it submits the option interface (cBE interface 4).
@@ -658,16 +651,16 @@ void cFEStateOptionsGame::onPopupEvent(cUIState* popup, unsigned int event)
             if (GetOpt_189610(((char*)popup), 2)) {
                 int hzOffset = GetOpt_189610(((char*)popup), 0);
                 int vtOffset = GetOpt_189610(((char*)popup), 1);
-                sGameCfg_189610* gameOptions = &cBEOptionInterface_mOption_189610;
+                tBEOptionDB* gameOptions = &cBEOptionInterface_mOption;
                 cFEStateOptions_gameChangedFlag = 1;
-                gameOptions->f6 = hzOffset;
-                gameOptions->f5 = vtOffset;
+                gameOptions->iHzDelta = hzOffset;
+                gameOptions->iVtDelta = vtOffset;
             } else {
                 cPS2GraphicsMan* ps2GraphicsMan = GrMan;
                 sVEntry<void(void*, int, int)>* vt = (sVEntry<void(void*, int, int)>*)VPTR_OF(cGraphicsMan, ps2GraphicsMan);
                 char* thisp = (char*)ps2GraphicsMan + vt[12].delta;
                 void (**pf)(void*, int, int) = &vt[12].fn;
-                (*pf)(thisp, Cfg_189610().f6, Cfg_189610().f5);
+                (*pf)(thisp, Cfg_189610().iHzDelta, Cfg_189610().iVtDelta);
             }
         } else if (popup->mHashName == cFEPopupVideoCalibration::kStateID) {
             if (GetOpt_189610(((char*)popup), 2)) {
@@ -880,23 +873,10 @@ extern "C" void cUIListBox_setCurrentEntryByIndex(void* self, int v);
 extern "C" int cUIListBox_getCurrentEntryData(void* self);
 extern char* cFEStateOptionsGame_listBoxNameTable[];
 
-// cBEOptionInterface_mOption's first word (field names from On Tour's tBEOptionDB bitfields).
-struct sGameCfg_189D60 {
-    unsigned int pad0 : 19;
-    unsigned int iUseMetricUnits : 1;       // bit 19: MPH (0) / KPH (1)
-    unsigned int iUseWidescreen : 2;           // bits 20-21: off / 16:9 / anamorphic
-    unsigned int iLanguage : 3;          // bits 22-24 (FELocale's language)
-    unsigned int pad25 : 7;
-    signed char f4;
-    signed char f5;                 // 0x5
-    signed char f6;                 // 0x6
-    char pad7[0x288 - 7];
-};
-// PORT: cBEOptionInterface_mOption is viewed with different types across the unit; view bound by asm label
-extern sGameCfg_189D60 cBEOptionInterface_mOption_189D60 __asm__("cBEOptionInterface_mOption");
+extern tBEOptionDB cBEOptionInterface_mOption; // [O] cBEOptionInterface::mOption (be/beintoption.h)
 
 struct sOptionIface_189D60 {
-    sGameCfg_189D60 getOptions() { return cBEOptionInterface_mOption_189D60; }
+    tBEOptionDB getOptions() { return cBEOptionInterface_mOption; }
 };
 
 struct sVE_189D60a {
@@ -921,13 +901,13 @@ static inline void* find_189D60(cFEStateOptionsGame* self, int i)
  *
  * The three list boxes are found on mpScreen (+0x40) by the names cFEStateOptionsGame_listBoxNameTable[item[i]] (item[0..2] at +0x48: language,
  * speed units and widescreen; a negative slot is skipped, as is a missing widget). Their current entries come from
- * cBEOptionInterface_mOption: item[0] from bits 22-24 (the view's `mode`), whose selected entry data is also passed to
+ * cBEOptionInterface_mOption: item[0] from iLanguage (bits 22-24), whose selected entry data is also passed to
  * SSXApp->FELocale's virtual slot 3 before virtual slot 16 of the screen's sub-object at +0x40 is called; item[1] from
  * bit 19 (iUseMetricUnits, the speed-unit choice); item[2]
- * from bits 20-21 (`f20`).
+ * from bits 20-21 (iUseWidescreen).
  *
- * It then sends the screen offsets f6 and f5 to GrMan's virtual slot 12 and calls cSSXApp::activateBEOptions.
- * cFEStateOptionsGame_onPopupEvent calls it after resetting the options to their defaults.
+ * It then sends the screen offsets iHzDelta and iVtDelta to GrMan's virtual slot 12 and calls
+ * cSSXApp::activateBEOptions. cFEStateOptionsGame_onPopupEvent calls it after resetting the options to their defaults.
  *
  */
 void cFEStateOptionsGame::updateWidget()
@@ -961,7 +941,7 @@ void cFEStateOptionsGame::updateWidget()
     sVE_189D60c* vt = (sVE_189D60c*)VPTR_OF(cGraphicsMan, ps2GraphicsMan);
     char* thisp = (char*)ps2GraphicsMan + vt[12].delta;
     void (**pf)(void*, int, int) = &vt[12].fn;
-    (*pf)(thisp, iface->getOptions().f6, iface->getOptions().f5);
+    (*pf)(thisp, iface->getOptions().iHzDelta, iface->getOptions().iVtDelta);
     SSXApp->activateBEOptions();
 }
 #endif
@@ -1220,7 +1200,7 @@ struct sSndCfg_18A8D0 {
     unsigned int pad14 : 2;
     int iUseArcadeSFX : 1;          // bit 16
     int iUseDJSpeech : 1;           // bit 17
-    int f18 : 1;                    // bit 18
+    int iUseVOIP : 1;               // bit 18 [O] tBEOptionDB; [U] the "7lb" list, online path only
     int pad19 : 13;
     char rest[0x288 - 4];
 };
@@ -1252,8 +1232,8 @@ static inline sSndCfg_18A8D0 Cfg_18A8D0()
  * kONCHANGE (a value changed) stores the widget's value into cBEOptionInterface_mOption and applies it: "1lb" the
  * speaker mode `output` (cFEStateOptionsSound_setSoundMode), the sliders "2sl" `sfxVol` (cSSXAudio_ApplyMusicVolume), "3sl"
  * `speechVol` (cSSXAudio_SetSFXVolume) and "4sl" `musicVol` (cSSXAudio_ApplySpeechVolume) from the slider value at +0x74, "5lb" bit
- * 17 (cSSXAudio_SetDJSpeech) and "6lb" bit 16 (cSSXAudio_SetArcadeSFX); "7lb" sets bit 18 (`f18`) only while cFEStateNet_fePath
- * is kFEPathOnline. Every kONCHANGE sets the sound changed flag cFEStateOptions_soundChangedFlag.
+ * 17 (cSSXAudio_SetDJSpeech) and "6lb" bit 16 (cSSXAudio_SetArcadeSFX); "7lb" sets bit 18 (`iUseVOIP`) only while
+ * cFEStateNet_fePath is kFEPathOnline. Every kONCHANGE sets the sound changed flag cFEStateOptions_soundChangedFlag.
  *
  * @param widget  the widget the event is for (null: nothing happens)
  * @param event  UI event code (kONPREV, kONOPTION and kONCHANGE are handled)
@@ -1319,7 +1299,7 @@ void cFEStateOptionsSound::onWidgetEvent(cUIThing* widget, unsigned int event)
         }
         bool on = cFEStateNet_fePath == cFEStateNet::kFEPathOnline;
         if (on && Is_18A8D0(widget->mHashName, str_7lb))
-            cBEOptionInterface_mOption_18A8D0.f18 = cUIListBox_getCurrentEntryData(((char*)widget)) != 0;
+            cBEOptionInterface_mOption_18A8D0.iUseVOIP = cUIListBox_getCurrentEntryData(((char*)widget)) != 0;
         cFEStateOptions_soundChangedFlag = 1;
         break;
     }
@@ -1367,7 +1347,7 @@ struct sSndCfg_18B380 {
     unsigned int pad14 : 2;
     int iUseArcadeSFX : 1;          // bit 16
     int iUseDJSpeech : 1;           // bit 17
-    int f18 : 1;                    // bit 18
+    int iUseVOIP : 1;               // bit 18 [O] tBEOptionDB; [U] the "7lb" list, online path only
     int pad19 : 13;
     char rest[0x288 - 4];
 };
@@ -1383,7 +1363,7 @@ struct sSndOpts_18B380 {
     unsigned int pad14 : 2;
     unsigned int iUseArcadeSFX : 1; // bit 16
     unsigned int iUseDJSpeech : 1;  // bit 17
-    unsigned int f18 : 1;           // bit 18
+    unsigned int iUseVOIP : 1;      // bit 18 [O] tBEOptionDB; [U] the "7lb" list, online path only
     unsigned int pad19 : 13;
     char rest[0x288 - 4];
 };
@@ -1488,7 +1468,7 @@ void cFEStateOptionsSound::updateWidget()
             cUIListBox_addEntryByStringID_i(w, GetHashValue32(str_kT_CMNOff), 0);
             cUIListBox_addEntryByStringID_i(w, GetHashValue32(str_kT_CMNOn), 1);
             unsigned char sel;
-            if (cUIListBox_getEntryByData(w, iface->getOptions().f18, &sel))
+            if (cUIListBox_getEntryByData(w, iface->getOptions().iUseVOIP, &sel))
                 cUIListBox_setCurrentEntryByIndex(w, sel);
         }
     }

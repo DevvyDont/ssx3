@@ -911,28 +911,30 @@ extern "C" int EnableIntc(int n);
 extern int _gp;     // linker-defined $gp base (0x4A30F0; splat names it D_004A30F0)
 extern int cPS2ExecutionMan_loaderThreadId;
 
+// cPS2ExecutionMan (bx/execman.h) as cPS2ExecutionMan_init sees it: the same members; mQuit keeps the view's
+// qualifier (retail stores it before the vu0_saveState call).
 struct sMgr_31A6D8 {
-    char pad0[0xC];
-    int fC;
-    int f10;
-    int f14;
-    int f18;
-    int f1C;
-    volatile int f20;
+    char pad0[0xC];                 // 0x0 cExecutionMan
+    int mHaltSema;                  // 0xC
+    int mMainThreadId;              // 0x10
+    int mMainThreadPriority;        // 0x14
+    int mSyncSema;                  // 0x18
+    int mIsWaiting;                 // 0x1C
+    volatile int mQuit;             // 0x20
     char pad24[0xC];
-    char stack2[0x4000];
-    int f4030;
-    int f4034;
-    int f4038;
+    char mTimerThreadStack[0x4000]; // 0x30
+    int mTimerThreadId;             // 0x4030
+    int mTimerSema;                 // 0x4034
+    int mTimerHalted;               // 0x4038
     int pad403C;
-    char stack1[0x10000];
-    int f14040;
-    int f14044;
-    int f14048;
+    char mLoadThreadStack[0x10000]; // 0x4040
+    int mLoadThreadId;              // 0x14040
+    int mLoadSema;                  // 0x14044
+    int mpLoadModule;               // 0x14048
     int pad1404C;
     char pad14050[0x30];
-    char vu0[0x210];
-    int f14290;
+    char mVU0State[0x210];          // 0x14080
+    int mIntcHandlerId;             // 0x14290
 };
 // Sony EE kernel ThreadParam / SemaParam.
 struct sThreadParam_31A6D8 {
@@ -978,52 +980,52 @@ extern "C" void cPS2ExecutionMan_init(sMgr_31A6D8* self)
     sSemaParam_31A6D8 syncSemaParam;
     sSemaParam_31A6D8 countingSemaParam;
     sThreadParam_31A6D8 tp;
-    self->f20 = 0;
-    vu0_saveState(self->vu0);
-    self->f10 = GetThreadId();
+    self->mQuit = 0;
+    vu0_saveState(self->mVU0State);
+    self->mMainThreadId = GetThreadId();
     memset(&st, 0, 0x30);
-    ReferThreadStatus(self->f10, &st);
-    self->f14 = st.currentPriority;
+    ReferThreadStatus(self->mMainThreadId, &st);
+    self->mMainThreadPriority = st.currentPriority;
     memset(&haltSemaParam, 0, 0x18);
-    self->fC = CreateSema(&haltSemaParam);
+    self->mHaltSema = CreateSema(&haltSemaParam);
     memset(&syncSemaParam, 0, 0x18);
-    self->f18 = CreateSema(&syncSemaParam);
-    self->f1C = 0;
+    self->mSyncSema = CreateSema(&syncSemaParam);
+    self->mIsWaiting = 0;
     memset(&countingSemaParam, 0, 0x18);
     countingSemaParam.maxCount = 0x400;
-    self->f14044 = CreateSema(&countingSemaParam);
-    self->f14048 = 0;
+    self->mLoadSema = CreateSema(&countingSemaParam);
+    self->mpLoadModule = 0;
     memset(&tp, 0, 0x30);
     tp.status = 0x10;
     tp.entry = cPS2ExecutionMan_runLoaderThread;
-    tp.stack = self->stack1;
+    tp.stack = self->mLoadThreadStack;
     tp.stackSize = 0x10000;
-    tp.initPriority = self->f14 + 1;
+    tp.initPriority = self->mMainThreadPriority + 1;
     tp.gpReg = &_gp;
-    tp.currentPriority = self->f14 + 1;
+    tp.currentPriority = self->mMainThreadPriority + 1;
     tp.attr = 0;
     tp.option = 0;
-    self->f14040 = CreateThread(&tp);
-    cPS2ExecutionMan_loaderThreadId = self->f14040;
-    StartThread(self->f14040, self);
-    self->f4038 = 0;
+    self->mLoadThreadId = CreateThread(&tp);
+    cPS2ExecutionMan_loaderThreadId = self->mLoadThreadId;
+    StartThread(self->mLoadThreadId, self);
+    self->mTimerHalted = 0;
     memset(&countingSemaParam, 0, 0x18);
     countingSemaParam.maxCount = 0x400;
-    self->f4034 = CreateSema(&countingSemaParam);
+    self->mTimerSema = CreateSema(&countingSemaParam);
     memset(&tp, 0, 0x30);
     tp.status = 0x10;
     tp.entry = cPS2ExecutionMan_runTimerThread;
-    tp.stack = self->stack2;
+    tp.stack = self->mTimerThreadStack;
     tp.stackSize = 0x4000;
     tp.gpReg = &_gp;
-    tp.initPriority = self->f14 - 1;
-    tp.currentPriority = self->f14 - 1;
+    tp.initPriority = self->mMainThreadPriority - 1;
+    tp.currentPriority = self->mMainThreadPriority - 1;
     tp.attr = 0;
     tp.option = 0;
-    self->f4030 = CreateThread(&tp);
-    StartThread(self->f4030, self);
+    self->mTimerThreadId = CreateThread(&tp);
+    StartThread(self->mTimerThreadId, self);
     DisableIntc(3);
-    self->f14290 = AddIntcHandler2(3, (void (*)())intc_callWithFpuSaved, 0, cPS2ExecutionMan_signalTimer);
+    self->mIntcHandlerId = AddIntcHandler2(3, (void (*)())intc_callWithFpuSaved, 0, cPS2ExecutionMan_signalTimer);
     EnableIntc(3);
 }
 #endif

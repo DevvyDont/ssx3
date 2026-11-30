@@ -23,24 +23,12 @@ extern char str_LocaleFile[];
 extern const char* gLocaleFilenames[];
 extern signed char cFELocale_fileLanguageTable[];
 
-struct cFELocale_sFile {
-    signed char lang;
-    char pad1[3];
-    int f4;
-    int f8;
-    int fC;
-    int f10;
-};
-
-struct cFELocale_sFiles {
-    cFELocale_sFile* items[4];
-};
 
 /**
  * Loads the common string file for a language unless it is already loaded.
  *
  * For lang 0-3 this is data/locale/cmnamer, cmnfren, cmngrmn or cmnspan.loc, loaded by cLocaleFile_loadFile() into a
- * new 0x14-byte entry ("LocaleFile") of the table at +0x8. A negative lang does nothing.
+ * new cLocaleFile ("LocaleFile", 0x14 bytes) in mpLocaleFile[lang]. A negative lang does nothing.
  *
  * @param lang  language index (0 English, 1 French, 2 German, 3 Spanish)
  */
@@ -48,13 +36,12 @@ void cFELocale::addFile(int lang)
 {
     signed char i = lang;
     if (i >= 0) {
-        cFELocale_sFiles* arr = (cFELocale_sFiles*)&mpLocaleFile;
-        if (arr->items[i] == 0) {
-            cFELocale_sFile* file = (cFELocale_sFile*)operator new(20, str_LocaleFile, 0, 0);
-            arr->items[i] = file;
-            file->lang = -1;
-            file->f4 = 0;
-            file->fC = 0;
+        if (mpLocaleFile[i] == 0) {
+            cLocaleFile* file = (cLocaleFile*)operator new(20, str_LocaleFile, 0, 0);
+            mpLocaleFile[i] = file;
+            file->mLanguage = -1;
+            file->mpStringTableData = 0;
+            file->mpHashTableHeader = 0;
             cLocaleFile_loadFile(file, gLocaleFilenames[i], cFELocale_fileLanguageTable[i]);
         }
     }
