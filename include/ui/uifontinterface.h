@@ -35,6 +35,9 @@ struct cUIFontEntry {
                                     //      loadFonts passes it to cFont::cFont
     cFont* mpFont;                  // 0x8 [O]; [U] loadFonts stores the new cFont; purgeFonts deletes it;
                                     //      getFontByHashName returns it
+
+    // [O] cUIFontEntry(); [R] inlined into cSSXApp::initload's new cUIFontInterface: the three words zeroed.
+    cUIFontEntry() : mHashID(0), mpFileName(0), mpFont(0) {}
 };
 
 struct cUIFontInterface {
@@ -46,6 +49,9 @@ struct cUIFontInterface {
     cUIEngine* mpEngine;            // 0x38 [O]; [R] = 0
     char* mpFontPath;               // 0x3C [O]; [R] = 0
     char* mpFontExt;                // 0x40 [O]; [R] = 0
+
+    // [O] cUIFontInterface(); [R] inlined into cSSXApp::initload (the zero stores above, then each entry's).
+    cUIFontInterface() : mpFontTableHeader(0) { mFontCount = 0; mpEngine = 0; mpFontPath = 0; mpFontExt = 0; }
 
     // Methods bound to their retail symbols by asm labels.
     cFont* getFontByHashName(unsigned int hashname) __asm__("cUIFontInterface_getFontByHashName");  // [O]

@@ -724,7 +724,6 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 // PORT: cMemMan_alloc bound as operator new so gcc treats it as malloc-like.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" void cSSXApp_activateBEOptions(void* p);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_OpenSpeechLanguage(void* p, int a);
 extern "C" int cUIListBox_getCurrentEntryData(void* self);
@@ -784,7 +783,7 @@ static inline void Refresh_189980(cFEStateOptionsGame* self)
  *
  * kONOPTION pushes a cFEPopupOptionReset popup. kONNEXT opens cFEPopupScreenPos (entry "6") or
  * cFEPopupVideoCalibration (entry "7"). kONPREV (back) applies the options (interface 4 slot 1,
- * cSSXApp_activateBEOptions), sets the locale's language, refreshes and pushes the state from the engine's
+ * cSSXApp::activateBEOptions), sets the locale's language, refreshes and pushes the state from the engine's
  * custom interface (engine + 0x0) virtual slot 5, probably getPrevState.
  *
  * kONCHANGE (a list changed) stores the language, speed-unit or widescreen choice into the options block
@@ -830,7 +829,7 @@ void cFEStateOptionsGame::onWidgetEvent(cUIThing* widget, unsigned int event)
         {
             iface->submit();
         }
-        cSSXApp_activateBEOptions(SSXApp);
+        SSXApp->activateBEOptions();
         {
             cFELocale* locale = SSXApp->FELocale;
             locale->setLanguage(cBEOptionInterface_mOption_189980.iLanguage);
@@ -863,7 +862,7 @@ void cFEStateOptionsGame::onWidgetEvent(cUIThing* widget, unsigned int event)
                 cFEStateOptionsGame_listBoxNameTable[((signed char*)&mLanguageSlot)[2]])) {
             cBEOptionInterface_mOption_189980.iUseWidescreen = *(unsigned char*)(((char*)widget) + 0x319);
         }
-        cSSXApp_activateBEOptions(SSXApp);
+        SSXApp->activateBEOptions();
         cFEStateOptions_gameChangedFlag = 1;
         break;
     }
@@ -879,7 +878,6 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cUIListBox_setCurrentEntryByIndex(void* self, int v);
 extern "C" int cUIListBox_getCurrentEntryData(void* self);
-extern "C" void cSSXApp_activateBEOptions(void* p);
 extern char* cFEStateOptionsGame_listBoxNameTable[];
 
 // cBEOptionInterface_mOption's first word (field names from On Tour's tBEOptionDB bitfields).
@@ -928,7 +926,7 @@ static inline void* find_189D60(cFEStateOptionsGame* self, int i)
  * bit 19 (iUseMetricUnits, the speed-unit choice); item[2]
  * from bits 20-21 (`f20`).
  *
- * It then sends the screen offsets f6 and f5 to GrMan's virtual slot 12 and calls cSSXApp_activateBEOptions.
+ * It then sends the screen offsets f6 and f5 to GrMan's virtual slot 12 and calls cSSXApp::activateBEOptions.
  * cFEStateOptionsGame_onPopupEvent calls it after resetting the options to their defaults.
  *
  */
@@ -964,7 +962,7 @@ void cFEStateOptionsGame::updateWidget()
     char* thisp = (char*)ps2GraphicsMan + vt[12].delta;
     void (**pf)(void*, int, int) = &vt[12].fn;
     (*pf)(thisp, iface->getOptions().f6, iface->getOptions().f5);
-    cSSXApp_activateBEOptions(SSXApp);
+    SSXApp->activateBEOptions();
 }
 #endif
 

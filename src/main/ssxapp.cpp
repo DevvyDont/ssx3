@@ -10,8 +10,12 @@
 #include "render/occlusionman.h"
 #include "vtable.h"
 #include "input/inputparse.h"
+#include "input/inputmap.h"
+#include "input/input.h"
+#include "ui/uifontinterface.h"
 #include "bx/math3d.h"
 #include "main/crowdman2d.h"
+#include "visualfx/crowdanim2d.h"
 #include "main/gamerender.h"
 #include "sound/icepick/worldtriggermanager.h"
 #include "sound/ssxaudio.h"
@@ -178,10 +182,9 @@ void cSSXApp::init(int argc, char** argv)
 INCLUDE_ASM("main/ssxapp", cSSXApp_loadInputMap);
 #ifdef SKIP_ASM
 extern "C" void* cInputPreProcessor_loadFileSize(void* buf, const char* path, int* outSize);
-extern "C" void cInputMap_init(void* self, int count);
-extern "C" void cInputMap_loadMapFile(void* self, void* data, int size);
-extern "C" void cInputMap_compileMap(void* self, int idx, char* src);
-extern "C" void cInputMap_purgeMapFile(void* self);
+// The member cInputMap::loadMapFile takes the length as a void* (its parser's constructor, __15cInputMapParserPvT1,
+// takes two pointers); this caller passes the int size.
+extern "C" void cInputMap_loadMapFile(cInputMap* self, void* data, int size);
 void cMemMan_free(void* p);
 extern char str_InputMap[];
 extern char str_CruiseTurn[];
@@ -399,227 +402,226 @@ extern char str_ReplayTimeLine[];
  * "ReplayTimeLine"), then drops the parsed file.
  *
  * @param path  the map file, e.g. "data/config/input.map"
- * @return the new cInputMap, as an int (On Tour returns cInputMap*)
+ * @return the new cInputMap
  */
-// PORT: the unit declares it returning int (callers store the map pointer in an int field).
-int cSSXApp::loadInputMap(const char* path)
+cInputMap* cSSXApp::loadInputMap(const char* path)
 {
     cInputPreProcessor buf;
     int size;
     void* data = cInputPreProcessor_loadFileSize(&buf, path, &size);
-    void* map = cMemMan_alloc(0x18, str_InputMap, 0, 0);
-    cInputMap_init(map, 205);
+    cInputMap* map = new (str_InputMap, 0, 0) cInputMap;
+    map->init(205);
     cInputMap_loadMapFile(map, data, size);
     if (data != 0) {
         cMemMan_free(data);
     }
-    cInputMap_compileMap(map, 0, str_CruiseTurn);
-    cInputMap_compileMap(map, 1, str_CruiseCrouch);
-    cInputMap_compileMap(map, 2, str_CruiseBrake);
-    cInputMap_compileMap(map, 3, str_BoardPress);
-    cInputMap_compileMap(map, 4, str_BoardPivot);
-    cInputMap_compileMap(map, 5, str_AttackLeft);
-    cInputMap_compileMap(map, 6, str_AttackRight);
-    cInputMap_compileMap(map, 7, str_PrewindTurn);
-    cInputMap_compileMap(map, 8, str_PrewindSpin);
-    cInputMap_compileMap(map, 9, str_PrewindFlip);
-    cInputMap_compileMap(map, 10, str_AirAdjRotFB);
-    cInputMap_compileMap(map, 11, str_AirAdjRotLR);
-    cInputMap_compileMap(map, 12, str_LateSpin);
-    cInputMap_compileMap(map, 13, str_RailSpin);
-    cInputMap_compileMap(map, 14, str_Spin);
-    cInputMap_compileMap(map, 15, str_Flip);
-    cInputMap_compileMap(map, 16, str_WipeoutRecover);
-    cInputMap_compileMap(map, 17, str_JumpPressed);
-    cInputMap_compileMap(map, 18, str_JumpHeld);
-    cInputMap_compileMap(map, 19, str_BoostPressed);
-    cInputMap_compileMap(map, 20, str_BoostHeld);
-    cInputMap_compileMap(map, 21, str_Tweak);
-    cInputMap_compileMap(map, 22, str_OllieHeld);
-    cInputMap_compileMap(map, 23, str_RailBalance);
-    cInputMap_compileMap(map, 24, str_HandplantBalance);
-    cInputMap_compileMap(map, 25, str_Handplant);
-    cInputMap_compileMap(map, 26, str_GateAnticipate);
-    cInputMap_compileMap(map, 27, str_UberGrind1);
-    cInputMap_compileMap(map, 28, str_UberGrind2);
-    cInputMap_compileMap(map, 29, str_UberGrind3);
-    cInputMap_compileMap(map, 30, str_UberGrind4);
-    cInputMap_compileMap(map, 31, str_Trick1);
-    cInputMap_compileMap(map, 32, str_Trick2);
-    cInputMap_compileMap(map, 33, str_Trick3);
-    cInputMap_compileMap(map, 34, str_Trick4);
-    cInputMap_compileMap(map, 35, str_Trick5);
-    cInputMap_compileMap(map, 36, str_Trick6);
-    cInputMap_compileMap(map, 37, str_Trick7);
-    cInputMap_compileMap(map, 38, str_Trick8);
-    cInputMap_compileMap(map, 39, str_Trick9);
-    cInputMap_compileMap(map, 40, str_Trick10);
-    cInputMap_compileMap(map, 41, str_Trick11);
-    cInputMap_compileMap(map, 42, str_Trick12);
-    cInputMap_compileMap(map, 43, str_Trick13);
-    cInputMap_compileMap(map, 44, str_Trick14);
-    cInputMap_compileMap(map, 45, str_Trick15);
-    cInputMap_compileMap(map, 46, str_ResetPath);
-    cInputMap_compileMap(map, 47, str_CameraActivate);
-    cInputMap_compileMap(map, 48, str_CameraTurn);
-    cInputMap_compileMap(map, 49, str_CameraPitch);
-    cInputMap_compileMap(map, 50, str_CameraMove);
-    cInputMap_compileMap(map, 51, str_CameraStrafe);
-    cInputMap_compileMap(map, 52, str_CameraBoost);
-    cInputMap_compileMap(map, 53, str_CameraInGameTurn);
-    cInputMap_compileMap(map, 54, str_CameraInGamePitch);
-    cInputMap_compileMap(map, 55, str_CameraInGameZoom);
-    cInputMap_compileMap(map, 56, str_CameraInGameNext);
-    cInputMap_compileMap(map, 57, str_CameraNextStatCam);
-    cInputMap_compileMap(map, 58, str_CameraPrevStatCam);
-    cInputMap_compileMap(map, 59, str_CameraGoToStatCam);
-    cInputMap_compileMap(map, 60, str_MenuButton);
-    cInputMap_compileMap(map, 61, str_MenuKey);
-    cInputMap_compileMap(map, 62, str_MenuLeft);
-    cInputMap_compileMap(map, 63, str_MenuRight);
-    cInputMap_compileMap(map, 64, str_MenuUp);
-    cInputMap_compileMap(map, 65, str_MenuDown);
-    cInputMap_compileMap(map, 66, str_MenuLeftShift);
-    cInputMap_compileMap(map, 67, str_MenuRightShift);
-    cInputMap_compileMap(map, 68, str_EditorHelp);
-    cInputMap_compileMap(map, 69, str_EditorCursorSnap);
-    cInputMap_compileMap(map, 70, str_EditorRotateLeft);
-    cInputMap_compileMap(map, 71, str_EditorRotateRight);
-    cInputMap_compileMap(map, 72, str_EditorRotateUp);
-    cInputMap_compileMap(map, 73, str_EditorRotateDown);
-    cInputMap_compileMap(map, 74, str_EditorRotateHold);
-    cInputMap_compileMap(map, 75, str_EditorZoomIn);
-    cInputMap_compileMap(map, 76, str_EditorZoomOut);
-    cInputMap_compileMap(map, 77, str_EditorModeOrient);
-    cInputMap_compileMap(map, 78, str_EditorModeSlow);
-    cInputMap_compileMap(map, 79, str_EditorModeFast);
-    cInputMap_compileMap(map, 80, str_EditorModeFaster);
-    cInputMap_compileMap(map, 81, str_EditorModeLeft);
-    cInputMap_compileMap(map, 82, str_EditorModeRight);
-    cInputMap_compileMap(map, 83, str_EditorModeUp);
-    cInputMap_compileMap(map, 84, str_EditorModeDown);
-    cInputMap_compileMap(map, 85, str_EditorTeleportAI);
-    cInputMap_compileMap(map, 86, str_PEAddEvent);
-    cInputMap_compileMap(map, 87, str_PEStartPath);
-    cInputMap_compileMap(map, 88, str_PEMoveNode);
-    cInputMap_compileMap(map, 89, str_PEDeleteNode);
-    cInputMap_compileMap(map, 90, str_PEWaitForNoInput);
-    cInputMap_compileMap(map, 91, str_CVToggleDisplayMode);
-    cInputMap_compileMap(map, 92, str_CVMoveCursor);
-    cInputMap_compileMap(map, 93, str_CVTriggerHeld);
-    cInputMap_compileMap(map, 94, str_CVTriggerReleased);
-    cInputMap_compileMap(map, 95, str_CVMoveModelChangeAxis);
-    cInputMap_compileMap(map, 96, str_CVMoveModelToggle);
-    cInputMap_compileMap(map, 97, str_CVMoveModelCancel);
-    cInputMap_compileMap(map, 98, str_CVEditModelSelect);
-    cInputMap_compileMap(map, 99, str_CVEditModelHideMenu);
-    cInputMap_compileMap(map, 100, str_CVEditModelZeroValue);
-    cInputMap_compileMap(map, 101, str_FEAdvance);
-    cInputMap_compileMap(map, 102, str_ReplayExit);
-    cInputMap_compileMap(map, 103, str_ReplayPlay);
-    cInputMap_compileMap(map, 104, str_ReplayFForward);
-    cInputMap_compileMap(map, 105, str_ReplayFBackward);
-    cInputMap_compileMap(map, 106, str_ReplayStepForward);
-    cInputMap_compileMap(map, 107, str_ReplayStepSlow);
-    cInputMap_compileMap(map, 108, str_ReplayCycleCamera);
-    cInputMap_compileMap(map, 109, str_ReplayDebugLoad);
-    cInputMap_compileMap(map, 110, str_ReplayDebugSave);
-    cInputMap_compileMap(map, 111, str_NISSkip);
-    cInputMap_compileMap(map, 112, str_UIStart);
-    cInputMap_compileMap(map, 113, str_UISelect);
-    cInputMap_compileMap(map, 114, str_UIUp);
-    cInputMap_compileMap(map, 115, str_UIDown);
-    cInputMap_compileMap(map, 116, str_UILeft);
-    cInputMap_compileMap(map, 117, str_UIRight);
-    cInputMap_compileMap(map, 118, str_UIUp2);
-    cInputMap_compileMap(map, 119, str_UIDown2);
-    cInputMap_compileMap(map, 120, str_UILeft2);
-    cInputMap_compileMap(map, 121, str_UIRight2);
-    cInputMap_compileMap(map, 122, str_UINext);
-    cInputMap_compileMap(map, 123, str_UIPrevious);
-    cInputMap_compileMap(map, 124, str_UIOption);
-    cInputMap_compileMap(map, 125, str_UIMisc);
-    cInputMap_compileMap(map, 126, str_UIRShift1);
-    cInputMap_compileMap(map, 127, str_UIRShift2);
-    cInputMap_compileMap(map, 128, str_UILShift1);
-    cInputMap_compileMap(map, 129, str_UILShift2);
-    cInputMap_compileMap(map, 130, str_UIRShift1Held);
-    cInputMap_compileMap(map, 131, str_UIRShift2Held);
-    cInputMap_compileMap(map, 132, str_UILShift1Held);
-    cInputMap_compileMap(map, 133, str_UILShift2Held);
-    cInputMap_compileMap(map, 134, str_UICheatMode);
-    cInputMap_compileMap(map, 135, str_UICheatUp);
-    cInputMap_compileMap(map, 136, str_UICheatDown);
-    cInputMap_compileMap(map, 137, str_UICheatLeft);
-    cInputMap_compileMap(map, 138, str_UICheatRight);
-    cInputMap_compileMap(map, 139, str_UICheatButton1);
-    cInputMap_compileMap(map, 140, str_UICheatButton2);
-    cInputMap_compileMap(map, 141, str_UICheatButton3);
-    cInputMap_compileMap(map, 142, str_UICheatButton4);
-    cInputMap_compileMap(map, 143, str_UICheatAnyKey);
-    cInputMap_compileMap(map, 144, str_UICamZoom);
-    cInputMap_compileMap(map, 145, str_UICamRotate);
-    cInputMap_compileMap(map, 146, str_UICamPan);
-    cInputMap_compileMap(map, 147, str_UIUpHeld);
-    cInputMap_compileMap(map, 148, str_UIDownHeld);
-    cInputMap_compileMap(map, 149, str_UILeftHeld);
-    cInputMap_compileMap(map, 150, str_UIRightHeld);
-    cInputMap_compileMap(map, 151, str_UINextHeld);
-    cInputMap_compileMap(map, 152, str_UIPreviousHeld);
-    cInputMap_compileMap(map, 153, str_UIOptionHeld);
-    cInputMap_compileMap(map, 154, str_UIMiscHeld);
-    cInputMap_compileMap(map, 155, str_UINextReleased);
-    cInputMap_compileMap(map, 156, str_UIPreviousReleased);
-    cInputMap_compileMap(map, 157, str_UIOptionReleased);
-    cInputMap_compileMap(map, 158, str_UIMiscReleased);
-    cInputMap_compileMap(map, 159, str_ScriptMenuKey);
-    cInputMap_compileMap(map, 160, str_ScriptEditHelp);
-    cInputMap_compileMap(map, 161, str_ScriptEditHeadingDelta);
-    cInputMap_compileMap(map, 162, str_ScriptEditPitchDelta);
-    cInputMap_compileMap(map, 163, str_ScriptEditFOVDelta);
-    cInputMap_compileMap(map, 164, str_ScriptEditRollDelta);
-    cInputMap_compileMap(map, 165, str_ScriptEditJitterDelta);
-    cInputMap_compileMap(map, 166, str_ScriptEditJitterRollDelta);
-    cInputMap_compileMap(map, 167, str_ScriptEditManualForwardMove);
-    cInputMap_compileMap(map, 168, str_ScriptEditManualSideMove);
-    cInputMap_compileMap(map, 169, str_ScriptEditManualUpMove);
-    cInputMap_compileMap(map, 170, str_ScriptEditTargetForwardMove);
-    cInputMap_compileMap(map, 171, str_ScriptEditTargetSideMove);
-    cInputMap_compileMap(map, 172, str_ScriptEditTargetUpMove);
-    cInputMap_compileMap(map, 173, str_ScriptEditTargetCamDistDelta);
-    cInputMap_compileMap(map, 174, str_ScriptEditSubjectLeadDistDelta);
-    cInputMap_compileMap(map, 175, str_ScriptEditSubjectLeadHeightDelta);
-    cInputMap_compileMap(map, 176, str_ScriptEditSubjectMoveCamForward);
-    cInputMap_compileMap(map, 177, str_ScriptEditAlgoLeadDistDelta);
-    cInputMap_compileMap(map, 178, str_ScriptEditAlgoLeadHeightDelta);
-    cInputMap_compileMap(map, 179, str_ScriptEditAlgoCamDistDelta);
-    cInputMap_compileMap(map, 180, str_ScreenCapture);
-    cInputMap_compileMap(map, 181, str_VideoCapture);
-    cInputMap_compileMap(map, 182, str_NetRiderAnalyzerToggle);
-    cInputMap_compileMap(map, 183, str_MemCardKey);
-    cInputMap_compileMap(map, 184, str_TestCameraFB);
-    cInputMap_compileMap(map, 185, str_TestCameraLR);
-    cInputMap_compileMap(map, 186, str_TestCameraOnOff);
-    cInputMap_compileMap(map, 187, str_ChaseCamZoom);
-    cInputMap_compileMap(map, 188, str_ChaseCamLR);
-    cInputMap_compileMap(map, 189, str_ChaseCam);
-    cInputMap_compileMap(map, 190, str_ChaseManualCamHeading);
-    cInputMap_compileMap(map, 191, str_ChaseManualCamPitch);
-    cInputMap_compileMap(map, 192, str_ChaseManualCamStrafe);
-    cInputMap_compileMap(map, 193, str_ChaseManualCamForward);
-    cInputMap_compileMap(map, 194, str_ChaseManualCamFast);
-    cInputMap_compileMap(map, 195, str_TestTerrainType);
-    cInputMap_compileMap(map, 196, str_MissionDebugPlay);
-    cInputMap_compileMap(map, 197, str_MissionDebugPreview);
-    cInputMap_compileMap(map, 198, str_MissionDebugRecord);
-    cInputMap_compileMap(map, 199, str_MissionDebugAnyPressed);
-    cInputMap_compileMap(map, 200, str_VoipOnOff);
-    cInputMap_compileMap(map, 201, str_ConsoleReset);
-    cInputMap_compileMap(map, 202, str_ReplayMenuUp);
-    cInputMap_compileMap(map, 203, str_ReplayMenuDown);
-    cInputMap_compileMap(map, 204, str_ReplayTimeLine);
-    cInputMap_purgeMapFile(map);
-    return (int)map;
+    map->compileMap(0, str_CruiseTurn);
+    map->compileMap(1, str_CruiseCrouch);
+    map->compileMap(2, str_CruiseBrake);
+    map->compileMap(3, str_BoardPress);
+    map->compileMap(4, str_BoardPivot);
+    map->compileMap(5, str_AttackLeft);
+    map->compileMap(6, str_AttackRight);
+    map->compileMap(7, str_PrewindTurn);
+    map->compileMap(8, str_PrewindSpin);
+    map->compileMap(9, str_PrewindFlip);
+    map->compileMap(10, str_AirAdjRotFB);
+    map->compileMap(11, str_AirAdjRotLR);
+    map->compileMap(12, str_LateSpin);
+    map->compileMap(13, str_RailSpin);
+    map->compileMap(14, str_Spin);
+    map->compileMap(15, str_Flip);
+    map->compileMap(16, str_WipeoutRecover);
+    map->compileMap(17, str_JumpPressed);
+    map->compileMap(18, str_JumpHeld);
+    map->compileMap(19, str_BoostPressed);
+    map->compileMap(20, str_BoostHeld);
+    map->compileMap(21, str_Tweak);
+    map->compileMap(22, str_OllieHeld);
+    map->compileMap(23, str_RailBalance);
+    map->compileMap(24, str_HandplantBalance);
+    map->compileMap(25, str_Handplant);
+    map->compileMap(26, str_GateAnticipate);
+    map->compileMap(27, str_UberGrind1);
+    map->compileMap(28, str_UberGrind2);
+    map->compileMap(29, str_UberGrind3);
+    map->compileMap(30, str_UberGrind4);
+    map->compileMap(31, str_Trick1);
+    map->compileMap(32, str_Trick2);
+    map->compileMap(33, str_Trick3);
+    map->compileMap(34, str_Trick4);
+    map->compileMap(35, str_Trick5);
+    map->compileMap(36, str_Trick6);
+    map->compileMap(37, str_Trick7);
+    map->compileMap(38, str_Trick8);
+    map->compileMap(39, str_Trick9);
+    map->compileMap(40, str_Trick10);
+    map->compileMap(41, str_Trick11);
+    map->compileMap(42, str_Trick12);
+    map->compileMap(43, str_Trick13);
+    map->compileMap(44, str_Trick14);
+    map->compileMap(45, str_Trick15);
+    map->compileMap(46, str_ResetPath);
+    map->compileMap(47, str_CameraActivate);
+    map->compileMap(48, str_CameraTurn);
+    map->compileMap(49, str_CameraPitch);
+    map->compileMap(50, str_CameraMove);
+    map->compileMap(51, str_CameraStrafe);
+    map->compileMap(52, str_CameraBoost);
+    map->compileMap(53, str_CameraInGameTurn);
+    map->compileMap(54, str_CameraInGamePitch);
+    map->compileMap(55, str_CameraInGameZoom);
+    map->compileMap(56, str_CameraInGameNext);
+    map->compileMap(57, str_CameraNextStatCam);
+    map->compileMap(58, str_CameraPrevStatCam);
+    map->compileMap(59, str_CameraGoToStatCam);
+    map->compileMap(60, str_MenuButton);
+    map->compileMap(61, str_MenuKey);
+    map->compileMap(62, str_MenuLeft);
+    map->compileMap(63, str_MenuRight);
+    map->compileMap(64, str_MenuUp);
+    map->compileMap(65, str_MenuDown);
+    map->compileMap(66, str_MenuLeftShift);
+    map->compileMap(67, str_MenuRightShift);
+    map->compileMap(68, str_EditorHelp);
+    map->compileMap(69, str_EditorCursorSnap);
+    map->compileMap(70, str_EditorRotateLeft);
+    map->compileMap(71, str_EditorRotateRight);
+    map->compileMap(72, str_EditorRotateUp);
+    map->compileMap(73, str_EditorRotateDown);
+    map->compileMap(74, str_EditorRotateHold);
+    map->compileMap(75, str_EditorZoomIn);
+    map->compileMap(76, str_EditorZoomOut);
+    map->compileMap(77, str_EditorModeOrient);
+    map->compileMap(78, str_EditorModeSlow);
+    map->compileMap(79, str_EditorModeFast);
+    map->compileMap(80, str_EditorModeFaster);
+    map->compileMap(81, str_EditorModeLeft);
+    map->compileMap(82, str_EditorModeRight);
+    map->compileMap(83, str_EditorModeUp);
+    map->compileMap(84, str_EditorModeDown);
+    map->compileMap(85, str_EditorTeleportAI);
+    map->compileMap(86, str_PEAddEvent);
+    map->compileMap(87, str_PEStartPath);
+    map->compileMap(88, str_PEMoveNode);
+    map->compileMap(89, str_PEDeleteNode);
+    map->compileMap(90, str_PEWaitForNoInput);
+    map->compileMap(91, str_CVToggleDisplayMode);
+    map->compileMap(92, str_CVMoveCursor);
+    map->compileMap(93, str_CVTriggerHeld);
+    map->compileMap(94, str_CVTriggerReleased);
+    map->compileMap(95, str_CVMoveModelChangeAxis);
+    map->compileMap(96, str_CVMoveModelToggle);
+    map->compileMap(97, str_CVMoveModelCancel);
+    map->compileMap(98, str_CVEditModelSelect);
+    map->compileMap(99, str_CVEditModelHideMenu);
+    map->compileMap(100, str_CVEditModelZeroValue);
+    map->compileMap(101, str_FEAdvance);
+    map->compileMap(102, str_ReplayExit);
+    map->compileMap(103, str_ReplayPlay);
+    map->compileMap(104, str_ReplayFForward);
+    map->compileMap(105, str_ReplayFBackward);
+    map->compileMap(106, str_ReplayStepForward);
+    map->compileMap(107, str_ReplayStepSlow);
+    map->compileMap(108, str_ReplayCycleCamera);
+    map->compileMap(109, str_ReplayDebugLoad);
+    map->compileMap(110, str_ReplayDebugSave);
+    map->compileMap(111, str_NISSkip);
+    map->compileMap(112, str_UIStart);
+    map->compileMap(113, str_UISelect);
+    map->compileMap(114, str_UIUp);
+    map->compileMap(115, str_UIDown);
+    map->compileMap(116, str_UILeft);
+    map->compileMap(117, str_UIRight);
+    map->compileMap(118, str_UIUp2);
+    map->compileMap(119, str_UIDown2);
+    map->compileMap(120, str_UILeft2);
+    map->compileMap(121, str_UIRight2);
+    map->compileMap(122, str_UINext);
+    map->compileMap(123, str_UIPrevious);
+    map->compileMap(124, str_UIOption);
+    map->compileMap(125, str_UIMisc);
+    map->compileMap(126, str_UIRShift1);
+    map->compileMap(127, str_UIRShift2);
+    map->compileMap(128, str_UILShift1);
+    map->compileMap(129, str_UILShift2);
+    map->compileMap(130, str_UIRShift1Held);
+    map->compileMap(131, str_UIRShift2Held);
+    map->compileMap(132, str_UILShift1Held);
+    map->compileMap(133, str_UILShift2Held);
+    map->compileMap(134, str_UICheatMode);
+    map->compileMap(135, str_UICheatUp);
+    map->compileMap(136, str_UICheatDown);
+    map->compileMap(137, str_UICheatLeft);
+    map->compileMap(138, str_UICheatRight);
+    map->compileMap(139, str_UICheatButton1);
+    map->compileMap(140, str_UICheatButton2);
+    map->compileMap(141, str_UICheatButton3);
+    map->compileMap(142, str_UICheatButton4);
+    map->compileMap(143, str_UICheatAnyKey);
+    map->compileMap(144, str_UICamZoom);
+    map->compileMap(145, str_UICamRotate);
+    map->compileMap(146, str_UICamPan);
+    map->compileMap(147, str_UIUpHeld);
+    map->compileMap(148, str_UIDownHeld);
+    map->compileMap(149, str_UILeftHeld);
+    map->compileMap(150, str_UIRightHeld);
+    map->compileMap(151, str_UINextHeld);
+    map->compileMap(152, str_UIPreviousHeld);
+    map->compileMap(153, str_UIOptionHeld);
+    map->compileMap(154, str_UIMiscHeld);
+    map->compileMap(155, str_UINextReleased);
+    map->compileMap(156, str_UIPreviousReleased);
+    map->compileMap(157, str_UIOptionReleased);
+    map->compileMap(158, str_UIMiscReleased);
+    map->compileMap(159, str_ScriptMenuKey);
+    map->compileMap(160, str_ScriptEditHelp);
+    map->compileMap(161, str_ScriptEditHeadingDelta);
+    map->compileMap(162, str_ScriptEditPitchDelta);
+    map->compileMap(163, str_ScriptEditFOVDelta);
+    map->compileMap(164, str_ScriptEditRollDelta);
+    map->compileMap(165, str_ScriptEditJitterDelta);
+    map->compileMap(166, str_ScriptEditJitterRollDelta);
+    map->compileMap(167, str_ScriptEditManualForwardMove);
+    map->compileMap(168, str_ScriptEditManualSideMove);
+    map->compileMap(169, str_ScriptEditManualUpMove);
+    map->compileMap(170, str_ScriptEditTargetForwardMove);
+    map->compileMap(171, str_ScriptEditTargetSideMove);
+    map->compileMap(172, str_ScriptEditTargetUpMove);
+    map->compileMap(173, str_ScriptEditTargetCamDistDelta);
+    map->compileMap(174, str_ScriptEditSubjectLeadDistDelta);
+    map->compileMap(175, str_ScriptEditSubjectLeadHeightDelta);
+    map->compileMap(176, str_ScriptEditSubjectMoveCamForward);
+    map->compileMap(177, str_ScriptEditAlgoLeadDistDelta);
+    map->compileMap(178, str_ScriptEditAlgoLeadHeightDelta);
+    map->compileMap(179, str_ScriptEditAlgoCamDistDelta);
+    map->compileMap(180, str_ScreenCapture);
+    map->compileMap(181, str_VideoCapture);
+    map->compileMap(182, str_NetRiderAnalyzerToggle);
+    map->compileMap(183, str_MemCardKey);
+    map->compileMap(184, str_TestCameraFB);
+    map->compileMap(185, str_TestCameraLR);
+    map->compileMap(186, str_TestCameraOnOff);
+    map->compileMap(187, str_ChaseCamZoom);
+    map->compileMap(188, str_ChaseCamLR);
+    map->compileMap(189, str_ChaseCam);
+    map->compileMap(190, str_ChaseManualCamHeading);
+    map->compileMap(191, str_ChaseManualCamPitch);
+    map->compileMap(192, str_ChaseManualCamStrafe);
+    map->compileMap(193, str_ChaseManualCamForward);
+    map->compileMap(194, str_ChaseManualCamFast);
+    map->compileMap(195, str_TestTerrainType);
+    map->compileMap(196, str_MissionDebugPlay);
+    map->compileMap(197, str_MissionDebugPreview);
+    map->compileMap(198, str_MissionDebugRecord);
+    map->compileMap(199, str_MissionDebugAnyPressed);
+    map->compileMap(200, str_VoipOnOff);
+    map->compileMap(201, str_ConsoleReset);
+    map->compileMap(202, str_ReplayMenuUp);
+    map->compileMap(203, str_ReplayMenuDown);
+    map->compileMap(204, str_ReplayTimeLine);
+    map->purgeMapFile();
+    return map;
 }
 #endif
 
@@ -976,20 +978,11 @@ extern "C" int FILESYS_addbigsync(const char* name, int a1, int a2, void* out);
 extern "C" void dnas_addOverlayArchive();
 extern "C" void* cSSXScriptEngine_cSSXScriptEngine(void* self);
 extern "C" void cSSXScriptEngine_InitOnce(void* self);
-extern "C" int cSSXApp_loadInputMap(cSSXApp* self, const char* name);
-void cInput_setPad(void* self, int a1);
-void cInput_setMap(void* self, int a1);
 int GetHashValue32(char* s);
-extern "C" void cUIFontInterface_addFontEntry(void* self, unsigned int index, void* data, int type);
-extern "C" void cUIFontInterface_loadFonts(void* self);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-// PORT: cSSXApp_activateBEOptions receives self here; the unit defines it later with no parameters.
-extern "C" void cSSXApp_activateBEOptions_self(void* self) __asm__("cSSXApp_activateBEOptions");
-extern "C" void cSSXApp_initLocale(cSSXApp* self);
 extern "C" void cRiderAnimBase_initAIAnimEventMap();
-extern "C" void cGameAnimMap_initMap(void* self);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" int cSSXAudio_BEAudioModeToAudioMode(void* self, unsigned char a1);
 extern "C" void SSXAUDIO_Init(int a);
@@ -1024,72 +1017,13 @@ extern char str_AnimDataBase[];
 extern char str_empty_t[];
 extern int cBENewRaceInterface_commandLineTrack;
 
-struct sSndCfg_82D0 {
-    unsigned int sfxVol : 4;        // bits 0-3
-    unsigned int musicVol : 4;      // bits 4-7
-    unsigned int speechVol : 4;     // bits 8-11
-    unsigned int output : 2;        // bits 12-13
-    unsigned int pad14 : 2;
-    int iUseArcadeSFX : 1;          // bit 16
-    int iUseDJSpeech : 1;           // bit 17
-    int pad18 : 14;
-    char rest[0x288 - 4];
-};
-// PORT: cBEOptionInterface_mOption is viewed with different types across the program; view bound by asm label
-extern sSndCfg_82D0 cBEOptionInterface_mOption_82D0 __asm__("cBEOptionInterface_mOption");
+extern tBEOptionDB cBEOptionInterface_mOption;
 
-static inline sSndCfg_82D0 Cfg_82D0()
+// The option block by value, as be/bedbreward's getOptions returns it (retail copies all 0x288 bytes per read).
+static inline tBEOptionDB getOptions()
 {
-    return cBEOptionInterface_mOption_82D0;
+    return cBEOptionInterface_mOption;
 }
-
-struct sFontEntry_82D0 {
-    int key;
-    int unk4;
-    int value;
-    sFontEntry_82D0() : key(0), unk4(0), value(0) {}
-};
-
-struct sFontIface_82D0 {
-    int unk0;
-    sFontEntry_82D0 entries[4];
-    signed char count;
-    int f38;
-    int f3C;
-    int f40;
-    sFontIface_82D0() : unk0(0) { count = 0; f38 = 0; f3C = 0; f40 = 0; }
-};
-
-struct sPlayerInput_82D0 {
-    int a;
-    int b;
-    sPlayerInput_82D0(int x, int y) { cInput_setPad(this, x); cInput_setMap(this, y); }
-};
-
-struct sSSXApp_82D0 {
-    char pad_0x00[0x78];
-    void* f78;          // 0x78
-    char pad_0x7C[0xC];
-    sFontIface_82D0* f88; // 0x88
-    char pad_0x8C[0x4];
-    void* f90;          // 0x90
-    void* f94;          // 0x94
-    char pad_0x98[0x10];
-    int fA8[2];         // 0xA8
-    sPlayerInput_82D0* fB0[2]; // 0xB0
-    int fB8[2];         // 0xB8
-    char pad_0xC0[0xC];
-    char* fCC;          // 0xCC
-    char pad_0xD0[0x4];
-    void* fD4;          // 0xD4
-    void* fD8;          // 0xD8
-    void* fDC;          // 0xDC
-    void* fE0;          // 0xE0
-    void* fE4;          // 0xE4
-    void* fE8;          // 0xE8
-    void* fEC[11];      // 0xEC
-    void* f118;         // 0x118
-};
 
 /**
  * Runs the game's one-time load: network modules, big files, scripts, input, fonts, animation data and audio.
@@ -1102,52 +1036,60 @@ struct sSSXApp_82D0 {
  * saved volumes, inits the world triggers, and copies a non-empty CommandLineTrack into the string
  * cBENewRaceInterface_commandLineTrack.
  */
-extern "C" void cSSXApp_initload(sSSXApp_82D0* self)
+void cSSXApp::initload()
 {
     initOnline();
-    if (BXFILE_exists(str_data_audio_music_big)) FILESYS_addbigsync(str_data_audio_music_big, 0, 100, &self->fD8);
-    if (BXFILE_exists(str_data_audio_music2_big)) FILESYS_addbigsync(str_data_audio_music2_big, 0, 100, &self->fDC);
-    if (BXFILE_exists(str_data_audio_audio_big)) FILESYS_addbigsync(str_data_audio_audio_big, 0, 100, &self->fD4);
-    if (BXFILE_exists(str_data_audio_speech_big)) FILESYS_addbigsync(str_data_audio_speech_big, 0, 100, &self->fE0);
-    dnas_addOverlayArchive();
-    FILESYS_addbigsync(str_data_scripts_scdat_big, 0, 100, &self->fE4);
-    FILESYS_addbigsync(D_004A29C8, 0, 100, &self->fE8);
-    for (int i = 0; i < 11; i++) {
-        FILESYS_addbigsync(D_00442100[i], 0, 100, &self->fEC[i]);
+    if (BXFILE_exists(str_data_audio_music_big)) {
+        FILESYS_addbigsync(str_data_audio_music_big, 0, 100, &mMusicBigFile);
     }
-    FILESYS_addbigsync(D_004A29CC, 0, 100, &self->f118);
+    if (BXFILE_exists(str_data_audio_music2_big)) {
+        FILESYS_addbigsync(str_data_audio_music2_big, 0, 100, &mMusic2BigFile);
+    }
+    if (BXFILE_exists(str_data_audio_audio_big)) {
+        FILESYS_addbigsync(str_data_audio_audio_big, 0, 100, &mAudioBigFile);
+    }
+    if (BXFILE_exists(str_data_audio_speech_big)) {
+        FILESYS_addbigsync(str_data_audio_speech_big, 0, 100, &mSpeechBigFile);
+    }
+    dnas_addOverlayArchive();
+    FILESYS_addbigsync(str_data_scripts_scdat_big, 0, 100, &mScriptDataBigFile);
+    FILESYS_addbigsync(D_004A29C8, 0, 100, &mModelBigFile);
+    for (int i = 0; i < 11; i++) {
+        FILESYS_addbigsync(D_00442100[i], 0, 100, &mTextureBigFile[i]);
+    }
+    FILESYS_addbigsync(D_004A29CC, 0, 100, &mRewardsBigFile);
     cSSXScriptEngine* sm = (cSSXScriptEngine*)cSSXScriptEngine_cSSXScriptEngine(cMemMan_alloc(2640, str_ScriptEngine, 0, 0));
     ScriptEngine = sm;
     cSSXScriptEngine_InitOnce(sm);
-    self->fB8[0] = ((cSSXApp*)self)->loadInputMap(str_data_config_input_map);
-    self->fB8[1] = ((cSSXApp*)self)->loadInputMap(str_data_config_input2_map);
+    InputMaps[0] = loadInputMap(str_data_config_input_map);
+    InputMaps[1] = loadInputMap(str_data_config_input2_map);
     for (int j = 0; j < 2; j++) {
-        self->fB0[j] = new (str_Input, 0, 0) sPlayerInput_82D0(self->fA8[j], self->fB8[0]);
+        Inputs[j] = new (str_Input, 0, 0) cInput(InputPads[j], InputMaps[0]);
     }
-    sFontIface_82D0*& fonts = self->f88;
-    fonts = new (str_cUIFontInterface, 0, 0) sFontIface_82D0;
-    cUIFontInterface_addFontEntry(self->f88, 0, str_data_fonts_fefont_sfn, GetHashValue32(str_fefont_b));
-    cUIFontInterface_addFontEntry(self->f88, 1, str_data_fonts_hudfont_sfn, GetHashValue32(str_hudfont_b));
-    cUIFontInterface_loadFonts(self->f88);
-    self->f78 = cBE_getBE();
-    cSSXApp_activateBEOptions_self(self);
-    ((cSSXApp*)self)->initLocale();
+    cUIFontInterface*& fonts = Fonts;
+    fonts = new (str_cUIFontInterface, 0, 0) cUIFontInterface;
+    Fonts->addFontEntry(0, str_data_fonts_fefont_sfn, GetHashValue32(str_fefont_b));
+    Fonts->addFontEntry(1, str_data_fonts_hudfont_sfn, GetHashValue32(str_hudfont_b));
+    Fonts->loadFonts();
+    BE = (cBE*)cBE_getBE();
+    activateBEOptions();
+    initLocale();
     cRiderAnimBase_initAIAnimEventMap();
-    self->f94 = new (str_GameAnimMap, 0, 0) cGameAnimMap;
-    cGameAnimMap_initMap(self->f94);
-    self->f90 = new (str_AnimDataBase, 0, 0) cAnimDataBase;
+    GameAnimMap = new (str_GameAnimMap, 0, 0) cGameAnimMap;
+    GameAnimMap->initMap();
+    AnimDataBase = new (str_AnimDataBase, 0, 0) cAnimDataBase;
     cBE_getInterface_Fv(cBE_getBE(), 4);
-    SSXAUDIO_Init(cSSXAudio_BEAudioModeToAudioMode(cAudioInterface_bxAudio(), cBEOptionInterface_mOption_82D0.output));
+    SSXAUDIO_Init(cSSXAudio_BEAudioModeToAudioMode(cAudioInterface_bxAudio(), cBEOptionInterface_mOption.iSoundMode));
     setLoaderThreadPriority();
-    cSSXAudio_ApplyMusicVolume(cAudioInterface_bxAudio(), Cfg_82D0().sfxVol);
-    cSSXAudio_SetSFXVolume(cAudioInterface_bxAudio(), Cfg_82D0().speechVol);
-    cSSXAudio_ApplySpeechVolume(cAudioInterface_bxAudio(), Cfg_82D0().musicVol);
-    cSSXAudio_SetDJSpeech(cAudioInterface_bxAudio(), Cfg_82D0().iUseDJSpeech != 0);
-    cSSXAudio_SetArcadeSFX(cAudioInterface_bxAudio(), Cfg_82D0().iUseArcadeSFX != 0);
+    cSSXAudio_ApplyMusicVolume(cAudioInterface_bxAudio(), getOptions().iRadioBigVolume);
+    cSSXAudio_SetSFXVolume(cAudioInterface_bxAudio(), getOptions().iSFXVolume);
+    cSSXAudio_ApplySpeechVolume(cAudioInterface_bxAudio(), getOptions().iCharVolume);
+    cSSXAudio_SetDJSpeech(cAudioInterface_bxAudio(), getOptions().iUseDJSpeech != 0);
+    cSSXAudio_SetArcadeSFX(cAudioInterface_bxAudio(), getOptions().iUseArcadeSFX != 0);
     WORLDTRIGGERMANAGER_Init();
-    if (strcmp(self->fCC, str_empty_t)) {
+    if (strcmp(CommandLineTrack.Str, str_empty_t)) {
         cBE_getInterface_Fv(cBE_getBE(), 0);
-        cBXString_operatorE1(&cBENewRaceInterface_commandLineTrack, self->fCC);
+        cBXString_operatorE1(&cBENewRaceInterface_commandLineTrack, CommandLineTrack.Str);
     }
 }
 #endif
@@ -1238,10 +1180,9 @@ static inline tBEOptionDB GetOptions_228C08()
  *
  * Passes the options' 2-bit display format (iUseWidescreen of cBEOptionInterface_mOption; values above 2 count as 0) to
  * GrMan's slot 40 (0 normal, 1 letterbox, 2 widescreen, by the scales cPS2GraphicsMan_SetTVDisplayFormat sets), then
- * iHzDelta and iVtDelta to slot 12 (SetScreenOffset), the screen x and y offset. The C takes no arguments; initload
- * passes the app anyway.
+ * iHzDelta and iVtDelta to slot 12 (SetScreenOffset), the screen x and y offset.
  */
-extern "C" void cSSXApp_activateBEOptions()
+void cSSXApp::activateBEOptions()
 {
     cBE_getInterface_Fv(cBE_getBE(), 4);
     switch (GetOptions_228C08().iUseWidescreen) {
@@ -1501,7 +1442,7 @@ void cCrowdMan2d::releaseAllQuads()
 {
     int i;
     for (i = 0; i < 0x80; i++) {
-        unsigned* slotId = (unsigned*)(&mQuadId[0]) + i;
+        unsigned int* slotId = &mQuadId[0] + i;
         if (*slotId != cCrowdMan2d::kFreeQuad) {
             freeQuad(i);
         }
@@ -1526,7 +1467,7 @@ void cCrowdMan2d::releaseSectionQuads(int id)
 {
     int i;
     for (i = 0; i < 0x80; i++) {
-        unsigned* slotId = (unsigned*)(&mQuadId[0]) + i;
+        unsigned int* slotId = &mQuadId[0] + i;
         if (*slotId != cCrowdMan2d::kFreeQuad && *(unsigned char*)slotId == id) {
             freeQuad(i);
         }
@@ -1555,8 +1496,6 @@ void cCrowdMan2d::restart()
 //100%
 INCLUDE_ASM("main/ssxapp", cCrowdMan2d_update);
 #ifdef SKIP_ASM
-extern "C" void cCrowdAnim2D_update(void* p);
-extern "C" void cCrowdMan2d_spawnMarkers(cCrowdMan2d* self);
 extern short cCrowdMan2d_sharedPose[];
 
 /**
@@ -1569,18 +1508,13 @@ extern short cCrowdMan2d_sharedPose[];
  */
 void cCrowdMan2d::update()
 {
-    int i;
-    char* marker;
-    int frameTexId;
-    cCrowdAnim2D_update(mpAnim);
-    frameTexId = *(int*)((char*)mpAnim + 0x10);
+    mpAnim->update();
+    int frameTexId = mpAnim->m_iCurrentFrameTexID;
     cCrowdMan2d_sharedPose[0] = frameTexId;
-    marker = (char*)this;
-    for (i = 39; i >= 0; i--) {
-        if (*(int*)(marker + 0x2230) > 0) {
-            *(int*)(marker + 0x2230) = *(int*)(marker + 0x2230) - 1;
+    for (int i = 0; i < 40; i++) {
+        if (mMarker[i].mLife > 0) {
+            mMarker[i].mLife--;
         }
-        marker += 0x20;
     }
     spawnMarkers();
 }
@@ -1591,27 +1525,7 @@ INCLUDE_ASM("main/ssxapp", cCrowdMan2d_spawnMarkers);
 #ifdef SKIP_ASM
 unsigned int BXrand();
 extern "C" int cCrowdSys_GetCurrentCheer(void* self, int a1);
-struct sRingOwner;
-struct sQuad229;
-extern "C" void cCrowdMan2d_addMarker(sRingOwner* self, sQuad229* q, int value);
 
-
-struct sCrowdSlot_229530 {
-    t4Vector pos;       // 0x00
-    t4Vector dx;        // 0x10
-    t4Vector dy;        // 0x20
-    int delay;              // 0x30
-    char pad_0x34[0xC];
-};
-
-struct sCrowd_229530 {
-    int pad0;
-    int* anim;                          // 0x4
-    unsigned int ids[128];              // 0x8
-    char pad_0x208[0x8];
-    sCrowdSlot_229530 slots[128];       // 0x210
-    int count;                          // 0x2210
-};
 
 // PORT: PS2-only VU0 inline asm (a + b).
 static inline t4Vector Add_229530(const t4Vector& a, const t4Vector& b)
@@ -1669,25 +1583,24 @@ static inline float rands_229530(float lo, float hi)
  */
 void cCrowdMan2d::spawnMarkers()
 {
-    sCrowd_229530* self = (sCrowd_229530*)this;
     int n = cCrowdSys_GetCurrentCheer(gSSXAudio, 0);
     n = n > -1 ? n : -n;
-    if (n != self->count) {
+    if (n != mCheerLevel) {
         int animCount = n > 0 ? n : 1;
-        self->count = n;
-        *self->anim = animCount;
+        mCheerLevel = n;
+        mpAnim->m_TargetState = animCount;
     }
-    int dec = self->count * 10 + 4;
+    int dec = mCheerLevel * 10 + 4;
     for (int i = 0; i < 128; i++) {
-        if (self->ids[i] != cCrowdMan2d::kFreeQuad) {
-            self->slots[i].delay -= dec;
-            if (self->slots[i].delay <= 0) {
+        if (mQuadId[i] != cCrowdMan2d::kFreeQuad) {
+            mQuad[i].mDelay -= dec;
+            if (mQuad[i].mDelay <= 0) {
                 float dxScale = rands_229530(-1.0f, 1.0f);
                 float dyScale = rands_229530(-1.0f, 1.0f);
-                t4Vector spawnPos = Add_229530(Add_229530(self->slots[i].pos, Scale_229530(self->slots[i].dx, dxScale)),
-                                            Scale_229530(self->slots[i].dy, dyScale));
-                cCrowdMan2d_addMarker((sRingOwner*)self, (sQuad229*)&spawnPos, 3);
-                self->slots[i].delay = BXrand() % 300 + 300;
+                t4Vector spawnPos = Add_229530(Add_229530(mQuad[i].mCentre, Scale_229530(mQuad[i].mHalfX, dxScale)),
+                                            Scale_229530(mQuad[i].mHalfY, dyScale));
+                addMarker(&spawnPos, 3);
+                mQuad[i].mDelay = BXrand() % 300 + 300;
             }
         }
     }
@@ -1697,38 +1610,21 @@ void cCrowdMan2d::spawnMarkers()
 //100%
 INCLUDE_ASM("main/ssxapp", cCrowdMan2d_addMarker);
 #ifdef SKIP_ASM
-struct sQuad229 {
-    int v[4];
-} __attribute__((aligned(16)));
-
-struct sRingEntry {
-    sQuad229 q;     // 0x0
-    int value;      // 0x10
-    int pad[3];
-};
-
-struct sRingOwner {
-    char pad_0x0[0x2214];
-    int index;              // 0x2214
-    int pad_0x2218[2];
-    sRingEntry entries[40]; // 0x2220
-};
-
 /**
- * Adds a marker to the 2D crowd manager's 40-entry ring: stores @p pos and @p value in the entry at the ring index
- * (+0x2214), then advances the index modulo 40.
+ * Adds a marker to the 2D crowd manager's 40-entry ring: stores @p pos and @p life in the entry at the ring index
+ * (mMarkerIndex), then advances the index modulo 40.
  *
  * The oldest marker is overwritten when the ring is full.
  *
- * @param pos  the marker position (a 16-byte vector)
- * @param value  the marker's lifetime in updates
+ * @param pos  the marker position
+ * @param life  the marker's lifetime in updates
  */
-extern "C" void cCrowdMan2d_addMarker(sRingOwner* self, sQuad229* pos, int value)
+void cCrowdMan2d::addMarker(const t4Vector* pos, int life)
 {
-    self->entries[self->index].q = *pos;
-    self->entries[self->index].value = value;
-    self->index++;
-    self->index %= 40;
+    mMarker[mMarkerIndex].mPos = *pos;
+    mMarker[mMarkerIndex].mLife = life;
+    mMarkerIndex++;
+    mMarkerIndex %= 40;
 }
 #endif
 
@@ -1783,55 +1679,34 @@ void cCrowdMan2d::removeQuad(int val)
 //100%
 INCLUDE_ASM("main/ssxapp", cCrowdMan2d_attachBoneToCrowdPose);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-struct sHTable_229820 {
-    char pad[0x1C];
-    unsigned int* entries;      // 0x1C
-};
+// PORT: decodes the cache's word address into a pointer ((void*)(memLoc << 2)); not 64-bit safe.
+extern "C" cWorld* cObjectInterface_getWorld(void);
+extern tMaterialRecord cCrowdMan2d_sharedPose_229820 __asm__("cCrowdMan2d_sharedPose");
 
-struct sHMgr_229820 {
-    char pad[0x8];
-    sHTable_229820** tables;    // 0x8
-};
-
-extern "C" sHMgr_229820** cObjectInterface_getWorld(void);
-
-
-
-
-struct sModel_229820 {
-    char pad[0x80];
-    tModelRecord* skel;         // 0x80
-    char pad84[0x94 - 0x84];
-    struct {
-        int f0;
-        void* bones[1];
-    }* pose;                    // 0x94
-};
-
-extern char cCrowdMan2d_sharedPose_229820[] __asm__("cCrowdMan2d_sharedPose");
-
-static inline sModel_229820* refToPtr_229820(unsigned int p)
+static inline tInstanceRecord* memLocToInstance_229820(unsigned int memLoc)
 {
-    return (sModel_229820*)(p << 2);
+    return (tInstanceRecord*)(memLoc << 2);
 }
 
-static inline sModel_229820* lookup_229820(sHTable_229820* t, unsigned int idx)
+// The instance entry @p uid of a section's cache table: its memory location (a word address), or 0 when empty.
+static inline tInstanceRecord* lookup_229820(cWorldCacheTable* table, unsigned int uid)
 {
-    unsigned int p = t->entries[idx] >> 8;
-    if (p == 0) {
+    unsigned int memLoc = table->m_pCacheTable[kBxStreamData_Instance].m_pDataTag[uid].m_bfuiMemLoc;
+    if (memLoc == 0) {
         return 0;
     }
-    return refToPtr_229820(p);
+    return memLocToInstance_229820(memLoc);
 }
 
-static inline sModel_229820* HandleToModel_229820(unsigned int h)
+// The loaded instance record behind a resource id: the section's cache table (low byte), then the instance entry (the
+// upper 24 bits), or 0 when either is missing.
+static inline tInstanceRecord* instanceOf_229820(unsigned int handle)
 {
-    sHTable_229820* t = (*cObjectInterface_getWorld())->tables[h & 0xFF];
-    if (t == 0) {
+    cWorldCacheTable* table = cObjectInterface_getWorld()->m_pWorldCache->m_pSectionCacheTable[handle & 0xFF];
+    if (table == 0) {
         return 0;
     }
-    return lookup_229820(t, h >> 8);
+    return lookup_229820(table, handle >> 8);
 }
 
 /**
@@ -1848,15 +1723,15 @@ static inline sModel_229820* HandleToModel_229820(unsigned int h)
 // Points bone b of part a of the model behind handle at the shared crowd pose.
 void cCrowdMan2d::attachBoneToCrowdPose(unsigned int handle, int partIndex, int boneIndex)
 {
-    sModel_229820* model = HandleToModel_229820(handle);
+    tInstanceRecord* model = instanceOf_229820(handle);
     if (model != 0) {
-        tModelRecord* skeleton = model->skel;
-        void** dst = model->pose->bones;
+        tModelRecord* skeleton = model->m_Model;
+        tMaterialRecord** dst = model->m_MaterialBlock->GetMaterialRecordList();
         tMeshHeirarchyRecord* parts = (skeleton->m_MeshHeirarchy);
         if (partIndex < skeleton->m_iNumMeshes) {
             tMeshRecord* skelPart = (parts[partIndex].m_Mesh);
             if (boneIndex < skelPart->m_iNumContexts)
-                dst[*((short*)skelPart->m_pContexts[boneIndex])] = cCrowdMan2d_sharedPose_229820;
+                dst[*((short*)skelPart->m_pContexts[boneIndex])] = &cCrowdMan2d_sharedPose_229820;
         }
     }
 }
@@ -2644,7 +2519,7 @@ extern "C" void FrustumIntersector_crossinginstance(void* self, void* node, int 
 void FrustumIntersector::AddAllInstancesCrossing(CellClipT* list, int count)
 {
     for (; count > 0; count--, list++) {
-        nash_Node* n = ((nash_Cell*)list->pCell)->nodesinside[0].head;
+        nash_Node* n = list->pCell->nodesinside[0].head;
         while (n != 0) {
             FrustumIntersector_crossinginstance(this, n, ((int)list->uVisMask));
             n = n->next;
@@ -2673,7 +2548,7 @@ extern "C" void FrustumIntersector_crossingpatch(void* self, void* node, int fru
 void FrustumIntersector::AddAllPatchesCrossing(CellClipT* list, int count)
 {
     for (; count > 0; count--, list++) {
-        nash_Node* n = ((nash_Cell*)list->pCell)->nodesinside[1].head;
+        nash_Node* n = list->pCell->nodesinside[1].head;
         while (n != 0) {
             FrustumIntersector_crossingpatch(this, n, ((int)list->uVisMask));
             n = n->next;
@@ -2707,7 +2582,7 @@ extern "C" void FrustumIntersector_crossingfogvolume(void* self, cTypedSpaceNode
 void FrustumIntersector::AddAllTypedCrossing(CellClipT* items, int n)
 {
     for (; n > 0; n--, items++) {
-        cTypedSpaceNode* object = (cTypedSpaceNode*)((nash_Cell*)items->pCell)->nodesinside[2].head;
+        cTypedSpaceNode* object = (cTypedSpaceNode*)items->pCell->nodesinside[2].head;
         for (; object != 0; object = ((cTypedSpaceNode*)object->next)) {
             if (object->type == kSNT_FogVol) {
                 FrustumIntersector_crossingfogvolume(this, object, ((int)items->uVisMask));
@@ -2888,7 +2763,7 @@ void FrustumIntersector::AddAllPatchesInside(void* list_, int count)
 {
     CellClipT* list = (CellClipT*)list_;
     for (; count > 0; count--, list++) {
-        tPatchRecord* n = (tPatchRecord*)((nash_Cell*)list->pCell)->nodesinside[1].head;
+        tPatchRecord* n = (tPatchRecord*)list->pCell->nodesinside[1].head;
         while (n != 0) {
             // A do/while(0) block around the body (as a macro would) reproduces the target's register choice.
             do {
@@ -2937,7 +2812,7 @@ static inline int visSphereTest_A770(tf4Vector* sphere, int frustum)
 void FrustumIntersector::AddAllTypedInside(CellClipT* list, int count)
 {
     for (; count > 0; count--, list++) {
-        cTypedSpaceNode* n = (cTypedSpaceNode*)((nash_Cell*)list->pCell)->nodesinside[2].head;
+        cTypedSpaceNode* n = (cTypedSpaceNode*)list->pCell->nodesinside[2].head;
         while (n != 0) {
             if (n->type == kSNT_FogVol) {
                 // the typed records begin with the cTypedSpaceNode words: the casts view the node as its record
@@ -2964,19 +2839,6 @@ extern char FrustumCallback_cellBoxExtents[];
 
 
 
-struct sVisEntry_A830 {
-    nash_Cell* node;
-    int mask;
-};
-
-struct sVisOwner_A830 {
-    char pad_0x0[0x94];
-    int countIn;                    // 0x94
-    sVisEntry_A830 in[0x200];       // 0x98
-    int countPart;                  // 0x1098
-    sVisEntry_A830 part[0x200];     // 0x109C
-};
-
 
 static inline float cellScale_A830(int level)
 {
@@ -2987,9 +2849,8 @@ static inline float cellScale_A830(int level)
 
 // PORT: PS2-only VU0 microprogram call (lqc2/ctc2/vcallmsr/cfc2); the PC port needs a C
 // version of the microprogram at D_948 (sphere vs frustum plane test).
-static inline int sphereTest_A830(char* vinst, int* mask, t4Vector* sphere)
+static inline int sphereTest_A830(cOcclusionMan* inst, int* mask, t4Vector* sphere)
 {
-    cOcclusionMan* inst = (cOcclusionMan*)vinst;
     int res = 1;
     for (int i = 0; i < inst->m_iNumActive; i++) {
         int bit = 1 << i;
@@ -3099,16 +2960,16 @@ extern "C" void FrustumCallback_operatorCall(void* vctx, void* vnode, void* vcfg
     bool out_ = cullResult == GM_CLIPCODE_OUTSIDE;
     if (out_)
         return;
-    if (mask != 0 && sphereTest_A830(((char*)ctx->occlusionman), &mask, &sphere) == 0)
+    if (mask != 0 && sphereTest_A830(ctx->occlusionman, &mask, &sphere) == 0)
         return;
     if (cullResult == GM_CLIPCODE_INSIDE) {
-        ((sVisOwner_A830*)ctx->intersector)->in[((sVisOwner_A830*)ctx->intersector)->countIn].node = node;
-        ((sVisOwner_A830*)ctx->intersector)->in[((sVisOwner_A830*)ctx->intersector)->countIn].mask = mask;
-        ((sVisOwner_A830*)ctx->intersector)->countIn++;
+        ctx->intersector->cellsinside[ctx->intersector->numcellsinside].pCell = node;
+        ctx->intersector->cellsinside[ctx->intersector->numcellsinside].uVisMask = mask;
+        ctx->intersector->numcellsinside++;
         FrustumCallback childCtx;
         childCtx.insidefrustum_ = 1;
-        (*(char**)&childCtx.intersector) = ((char*)ctx->intersector);
-        (*(char**)&childCtx.occlusionman) = ((char*)ctx->occlusionman);
+        childCtx.intersector = ctx->intersector;
+        childCtx.occlusionman = ctx->occlusionman;
         childCtx.vismask_ = mask;
         if (cfg->level != nash_CellKey::kLeafLevel) {
             nash_CellKey n;
@@ -3116,30 +2977,30 @@ extern "C" void FrustumCallback_operatorCall(void* vctx, void* vnode, void* vcfg
             n.x = cfg->x * 2;
             n.y = cfg->y * 2;
             n.z = cfg->z * 2;
-            if (((nash_Cell**)&node->children[0][0][0])[0]) FrustumCallback_operatorCall(&childCtx, ((nash_Cell**)&node->children[0][0][0])[0], &n);
+            if (node->children[0][0][0]) FrustumCallback_operatorCall(&childCtx, node->children[0][0][0], &n);
             n.x++;
-            if (((nash_Cell**)&node->children[0][0][0])[4]) FrustumCallback_operatorCall(&childCtx, ((nash_Cell**)&node->children[0][0][0])[4], &n);
+            if (node->children[1][0][0]) FrustumCallback_operatorCall(&childCtx, node->children[1][0][0], &n);
             n.y++;
-            if (((nash_Cell**)&node->children[0][0][0])[6]) FrustumCallback_operatorCall(&childCtx, ((nash_Cell**)&node->children[0][0][0])[6], &n);
+            if (node->children[1][1][0]) FrustumCallback_operatorCall(&childCtx, node->children[1][1][0], &n);
             n.x--;
-            if (((nash_Cell**)&node->children[0][0][0])[2]) FrustumCallback_operatorCall(&childCtx, ((nash_Cell**)&node->children[0][0][0])[2], &n);
+            if (node->children[0][1][0]) FrustumCallback_operatorCall(&childCtx, node->children[0][1][0], &n);
             n.z++;
-            if (((nash_Cell**)&node->children[0][0][0])[3]) FrustumCallback_operatorCall(&childCtx, ((nash_Cell**)&node->children[0][0][0])[3], &n);
+            if (node->children[0][1][1]) FrustumCallback_operatorCall(&childCtx, node->children[0][1][1], &n);
             n.x++;
-            if (((nash_Cell**)&node->children[0][0][0])[7]) FrustumCallback_operatorCall(&childCtx, ((nash_Cell**)&node->children[0][0][0])[7], &n);
+            if (node->children[1][1][1]) FrustumCallback_operatorCall(&childCtx, node->children[1][1][1], &n);
             n.y--;
-            if (((nash_Cell**)&node->children[0][0][0])[5]) FrustumCallback_operatorCall(&childCtx, ((nash_Cell**)&node->children[0][0][0])[5], &n);
+            if (node->children[1][0][1]) FrustumCallback_operatorCall(&childCtx, node->children[1][0][1], &n);
             n.x--;
-            if (((nash_Cell**)&node->children[0][0][0])[1]) FrustumCallback_operatorCall(&childCtx, ((nash_Cell**)&node->children[0][0][0])[1], &n);
+            if (node->children[0][0][1]) FrustumCallback_operatorCall(&childCtx, node->children[0][0][1], &n);
         }
     } else if (cullResult == GM_CLIPCODE_CROSSING) {
-        ((sVisOwner_A830*)ctx->intersector)->part[((sVisOwner_A830*)ctx->intersector)->countPart].node = node;
-        ((sVisOwner_A830*)ctx->intersector)->part[((sVisOwner_A830*)ctx->intersector)->countPart].mask = mask;
-        ((sVisOwner_A830*)ctx->intersector)->countPart++;
+        ctx->intersector->cellscrossing[ctx->intersector->numcellscrossing].pCell = node;
+        ctx->intersector->cellscrossing[ctx->intersector->numcellscrossing].uVisMask = mask;
+        ctx->intersector->numcellscrossing++;
         FrustumCallback childCtx;
         childCtx.insidefrustum_ = 0;
-        (*(char**)&childCtx.intersector) = ((char*)ctx->intersector);
-        (*(char**)&childCtx.occlusionman) = ((char*)ctx->occlusionman);
+        childCtx.intersector = ctx->intersector;
+        childCtx.occlusionman = ctx->occlusionman;
         childCtx.vismask_ = mask;
         if (cfg->level != nash_CellKey::kLeafLevel) {
             nash_CellKey n;
@@ -3147,21 +3008,21 @@ extern "C" void FrustumCallback_operatorCall(void* vctx, void* vnode, void* vcfg
             n.x = cfg->x * 2;
             n.y = cfg->y * 2;
             n.z = cfg->z * 2;
-            if (((nash_Cell**)&node->children[0][0][0])[0]) FrustumCallback_operatorCall(&childCtx, ((nash_Cell**)&node->children[0][0][0])[0], &n);
+            if (node->children[0][0][0]) FrustumCallback_operatorCall(&childCtx, node->children[0][0][0], &n);
             n.x++;
-            if (((nash_Cell**)&node->children[0][0][0])[4]) FrustumCallback_operatorCall(&childCtx, ((nash_Cell**)&node->children[0][0][0])[4], &n);
+            if (node->children[1][0][0]) FrustumCallback_operatorCall(&childCtx, node->children[1][0][0], &n);
             n.y++;
-            if (((nash_Cell**)&node->children[0][0][0])[6]) FrustumCallback_operatorCall(&childCtx, ((nash_Cell**)&node->children[0][0][0])[6], &n);
+            if (node->children[1][1][0]) FrustumCallback_operatorCall(&childCtx, node->children[1][1][0], &n);
             n.x--;
-            if (((nash_Cell**)&node->children[0][0][0])[2]) FrustumCallback_operatorCall(&childCtx, ((nash_Cell**)&node->children[0][0][0])[2], &n);
+            if (node->children[0][1][0]) FrustumCallback_operatorCall(&childCtx, node->children[0][1][0], &n);
             n.z++;
-            if (((nash_Cell**)&node->children[0][0][0])[3]) FrustumCallback_operatorCall(&childCtx, ((nash_Cell**)&node->children[0][0][0])[3], &n);
+            if (node->children[0][1][1]) FrustumCallback_operatorCall(&childCtx, node->children[0][1][1], &n);
             n.x++;
-            if (((nash_Cell**)&node->children[0][0][0])[7]) FrustumCallback_operatorCall(&childCtx, ((nash_Cell**)&node->children[0][0][0])[7], &n);
+            if (node->children[1][1][1]) FrustumCallback_operatorCall(&childCtx, node->children[1][1][1], &n);
             n.y--;
-            if (((nash_Cell**)&node->children[0][0][0])[5]) FrustumCallback_operatorCall(&childCtx, ((nash_Cell**)&node->children[0][0][0])[5], &n);
+            if (node->children[1][0][1]) FrustumCallback_operatorCall(&childCtx, node->children[1][0][1], &n);
             n.x--;
-            if (((nash_Cell**)&node->children[0][0][0])[1]) FrustumCallback_operatorCall(&childCtx, ((nash_Cell**)&node->children[0][0][0])[1], &n);
+            if (node->children[0][0][1]) FrustumCallback_operatorCall(&childCtx, node->children[0][0][1], &n);
         }
     }
 }

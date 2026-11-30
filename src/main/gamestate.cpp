@@ -12,6 +12,7 @@
 #include "main/sectionman.h"
 #include "main/inputsync.h"
 #include "input/inputpad.h"
+#include "input/input.h"
 #include "main/gamestate.h"
 #include "replay/frameptr.h"
 #include "replay/replay.h"
@@ -2198,58 +2199,39 @@ INCLUDE_ASM("main/gamestate", cInputSync_createlocalinput);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
+// PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void MEM_fill(void* dst, int value, int size);
-// PORT: cInput_setPad__FPvi takes the 0x2A4-byte block as an int (pointer in int)
-void cInput_setPad(void* self, int a1);
-void cInput_setMap(void* self, int a1);
 extern char str_InputSamples[];
 extern char str_SyncedPad[];
 extern char str_SyncedInput[];
-
-
-
-struct sOwner_237140 {
-    int f0;
-    int count;
-    int pad8[2];
-    int n;
-    cInputSync_SyncedPad entries[1];
-};
-
-static inline void* initObj_237140(void* o, int a, int b)
-{
-    cInput_setPad(o, a);
-    cInput_setMap(o, b);
-    return o;
-}
 
 /**
  * Wraps a local player's input in a network-synchronised input and returns the wrapper.
  *
  * Takes the next synced pad entry, allocates and clears its sample ring ("InputSamples", 100 bytes per sample,
- * each marked 0x18), records the frame (+0x0) and the real input's pad (@p realinput[0]), allocates the "SyncedPad"
- * buffer and builds a "SyncedInput" on it with the real input's map (@p realinput[1]).
+ * each marked 0x18), records the real input's pad as the source, allocates the "SyncedPad" (its button count
+ * zeroed) and builds a "SyncedInput" on it with the real input's map.
  *
  * @param realinput  the real input (On Tour realinput)
  * @return the synced input that replaces it
  */
-void* cInputSync::createlocalinput(int* realinput)
+cInput* cInputSync::createlocalinput(cInput* realinput)
 {
     cInputSync_SyncedPad* syncedPad = &((&syncedpads[0]))[numsyncedpads++];
-    *(cInputSync_PadSample**)&syncedPad->samples = (cInputSync_PadSample*)operator_new_tag(latency * 100,
-            str_InputSamples, 0, 0);
+    syncedPad->samples = (cInputSync_PadSample*)operator_new_tag(latency * 100, str_InputSamples, 0, 0);
     MEM_fill(syncedPad->samples, 0, latency * 100);
     for (int i = 0; i < latency; i++) {
         (syncedPad->samples)[i].NumButtons = 0x18;
     }
     syncedPad->readpos = 0;
     syncedPad->writepos = sendlimit;
-    *(int*)&syncedPad->sourcepad = realinput[0];
-    *(int**)&syncedPad->destinationpad = (int*)cMemMan_alloc(676, str_SyncedPad, 0, 0);
-    *((int*)syncedPad->destinationpad) = 0;
-    void* syncedInput = initObj_237140(cMemMan_alloc(8, str_SyncedInput, 0, 0), (int)((int*)syncedPad->destinationpad), realinput[1]);
-    *(void**)&syncedPad->input = syncedInput;
+    syncedPad->sourcepad = realinput->Pad;
+    syncedPad->destinationpad = (cInputPad*)cMemMan_alloc(676, str_SyncedPad, 0, 0);
+    syncedPad->destinationpad->NumButtons = 0;
+    cInput* syncedInput = new (str_SyncedInput, 0, 0) cInput(syncedPad->destinationpad, realinput->Map);
+    syncedPad->input = syncedInput;
     return syncedInput;
 }
 #endif
@@ -2261,55 +2243,34 @@ INCLUDE_ASM("main/gamestate", cInputSync_createremoteinput);
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void MEM_fill(void* dst, int value, int size);
-// PORT: cInput_setPad__FPvi takes the 0x2A4-byte block as an int (pointer in int)
-void cInput_setPad(void* self, int a1);
-void cInput_setMap(void* self, int a1);
 extern char str_InputSamples[];
 extern char str_SyncedPad[];
 extern char str_SyncedInput[];
 
-
-
-struct sOwner_237280 {
-    int f0;
-    int count;
-    int pad8[2];
-    int n;
-    cInputSync_SyncedPad entries[1];
-};
-
-static inline void* initObj_237280(void* o, int a, int b)
-{
-    cInput_setPad(o, a);
-    cInput_setMap(o, b);
-    return o;
-}
-
 /**
  * Creates a network-synchronised input for a remote player, fed only from received samples.
  *
- * Like cInputSync_createlocalinput, but the entry has no local pad (+0xC = 0) and the "SyncedInput" is built on @p realinputmap, the input
- * map to use.
+ * Like cInputSync::createlocalinput, but the entry has no source pad (0) and the "SyncedInput" is built on
+ * @p realinputmap, the input map to use.
  *
  * @param realinputmap  the input map (On Tour realinputmap)
  * @return the synced input
  */
-void* cInputSync::createremoteinput(int realinputmap)
+cInput* cInputSync::createremoteinput(cInputMap* realinputmap)
 {
     cInputSync_SyncedPad* syncedPad = &((&syncedpads[0]))[numsyncedpads++];
-    *(cInputSync_PadSample**)&syncedPad->samples = (cInputSync_PadSample*)operator_new_tag(latency * 100,
-            str_InputSamples, 0, 0);
+    syncedPad->samples = (cInputSync_PadSample*)operator_new_tag(latency * 100, str_InputSamples, 0, 0);
     MEM_fill(syncedPad->samples, 0, latency * 100);
     for (int i = 0; i < latency; i++) {
         (syncedPad->samples)[i].NumButtons = 0x18;
     }
     syncedPad->readpos = 0;
     syncedPad->writepos = sendlimit;
-    *(int*)&syncedPad->sourcepad = 0;
-    *(int**)&syncedPad->destinationpad = (int*)cMemMan_alloc(676, str_SyncedPad, 0, 0);
-    *((int*)syncedPad->destinationpad) = 0;
-    void* syncedInput = initObj_237280(cMemMan_alloc(8, str_SyncedInput, 0, 0), (int)((int*)syncedPad->destinationpad), realinputmap);
-    *(void**)&syncedPad->input = syncedInput;
+    syncedPad->sourcepad = 0;
+    syncedPad->destinationpad = (cInputPad*)cMemMan_alloc(676, str_SyncedPad, 0, 0);
+    syncedPad->destinationpad->NumButtons = 0;
+    cInput* syncedInput = new (str_SyncedInput, 0, 0) cInput(syncedPad->destinationpad, realinputmap);
+    syncedPad->input = syncedInput;
     return syncedInput;
 }
 #endif

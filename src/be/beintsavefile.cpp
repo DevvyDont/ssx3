@@ -287,8 +287,6 @@ public:
 cBEIface_2BB0* cBEOptionInterface_getThis();
 cBEIface_2BB0* cBEScoreInterface_getThis();
 cBEIface_2BB0* cBENewPlayerInterface_getThis();
-extern "C" void cSSXApp_initLocale(void* app);
-extern "C" void cSSXApp_activateBEOptions(void* app);
 
 /**
  * Loads a game save written by cBESaveInterface_generateSaveGame, after checking its CRC.
@@ -297,7 +295,7 @@ extern "C" void cSSXApp_activateBEOptions(void* app);
  * one and returns false on a mismatch. Otherwise restores cBELibrary_optionDB and calls the option interface's onLoad,
  * restores the high-score tables cBELibrary_highScores (2600 bytes) and calls the score interface's onLoad, restores
  * the two player bits of cBELibrary_playerDB and calls the player interface's onLoad, then re-applies the locale and
- * options (cSSXApp_initLocale, cSSXApp_activateBEOptions).
+ * options (cSSXApp::initLocale, cSSXApp::activateBEOptions).
  *
  * @param buf  the save data read from the memory card
  * @return true when loaded, false when the CRC is wrong
@@ -328,8 +326,8 @@ bool cBESaveInterface::loadSaveGame(char* buf)
     }
     iface = cBENewPlayerInterface_getThis();
     iface->onLoad();
-    cSSXApp_initLocale(SSXApp);
-    cSSXApp_activateBEOptions(SSXApp);
+    SSXApp->initLocale();
+    SSXApp->activateBEOptions();
     return true;
 }
 #endif

@@ -493,7 +493,9 @@ INCLUDE_ASM("fe/all_in_one_fe", tRadarRiderInfo_Reset);
 /**
  * Initialises a six-word block: the first word to 1, the other five to 0.
  *
- * No callers; the block's type is not known.
+ * No callers. It is retail's out-of-line copy of the inline tRadarRiderInfo::Reset (fe/hudradar.h; [P] the preview's
+ * linkonce Reset__15tRadarRiderInfo), whose inlined body resetRadarRiders uses; the copy stays on the block's words
+ * because the inline member cannot also be this out-of-line definition.
  *
  * @param block  the block to fill
  */

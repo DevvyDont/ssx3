@@ -20,7 +20,8 @@
 #include "layout.h"
 
 struct cInputPad;   // the pad a SyncedPad reads from / writes to (cInputPad_update; 0x2A4 bytes, first word = button count)
-struct cInput;      // 8 bytes: {cInputPad* pad, cInputMap* map} (cInput_setPad / cInput_setMap)
+struct cInput;      // input/input.h
+struct cInputMap;   // input/inputmap.h
 
 // One input sample: a button count and the button values. [O] struct PadSample (size 0x64, same members);
 // [R] createlocalinput / createremoteinput allocate latency * 100 bytes and set NumButtons = 0x18 in each.
@@ -85,8 +86,8 @@ struct cInputSync {
     cInputSync_SyncedPad syncedpads[2]; // 0x014 [O] (On Tour: 4); [R] 0x44 - 0x14 = 2 * 0x18
 
     // Methods bound to their retail symbols by asm labels.
-    void* createlocalinput(int* realinput) __asm__("cInputSync_createlocalinput");
-    void* createremoteinput(int realinputmap) __asm__("cInputSync_createremoteinput");
+    cInput* createlocalinput(cInput* realinput) __asm__("cInputSync_createlocalinput");         // [O]
+    cInput* createremoteinput(cInputMap* realinputmap) __asm__("cInputSync_createremoteinput");  // [O]
     void preupdate() __asm__("cInputSync_preupdate");
     bool aiinputready() __asm__("cInputSync_aiinputready");
     bool aiupdate() __asm__("cInputSync_aiupdate");

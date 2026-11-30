@@ -27,15 +27,97 @@
 #include "layout.h"
 #include "bx/memman.h"         // __builtin_delete (the destructor's delete)
 #include "render/2drender.h"   // tRect
+#include "bx/math3d.h"          // t2Vector
 
 
 struct cRider;
 struct tRect;
 
+// One node of the course-progress path (0x14 bytes): a line across the course at a distance along it. Name ours;
+// [P] the preview's hudradar.cpp asserts name the table ("pRadarPathNodes", "radarNodeDist >= 0.0f"). Members: [U]
+// retail use (updateRadarRider walks the nodes by mDistance; getRadarRiderLateralPos projects the rider's position,
+// relative to the node's origin, onto its axis).
+struct sRadarPathNode {
+    float mAxisX;                   // 0x00 [U] getRadarRiderLateralPos: the axis the lateral position is measured on
+    float mAxisY;                   // 0x04 [U] ditto
+    float mOriginX;                 // 0x08 [U] getRadarRiderLateralPos: the origin of that measure
+    float mOriginY;                 // 0x0C [U] ditto
+    float mDistance;                // 0x10 [U] updateRadarRider: the node's distance along the course
+};
+
+CHECK_OFFSET(sRadarPathNode, mAxisX, 0x00);
+CHECK_OFFSET(sRadarPathNode, mAxisY, 0x04);
+CHECK_OFFSET(sRadarPathNode, mOriginX, 0x08);
+CHECK_OFFSET(sRadarPathNode, mOriginY, 0x0C);
+CHECK_OFFSET(sRadarPathNode, mDistance, 0x10);
+CHECK_SIZE(sRadarPathNode, 0x14);
+
+// The course-progress data of a world: the stream data of kind kBxStreamData_Radar (21), which cPS2ChunkResolve_resolve
+// hands to setRadarCourseData. Name ours; [P] the preview's asserts name its first member
+// ("pRadarHeader->numRadarPathNodes", "mpRadarHeader->numRadarPathNodes > 1"). The rest: [U] retail use.
+struct sRadarHeader {
+    int numRadarPathNodes;          // 0x00 [P]; [U] updateRadarRider: the last node is numRadarPathNodes - 1
+    int mPathNodeOffset;            // 0x04 [U] setRadarCourseData: the path node table's offset from the header
+    int mNumMarkers;                // 0x08 [U] cHUDRadar_renderTracker / renderSplitTracker loop over the markers
+    int mMarkerOffset;              // 0x0C [U] setRadarCourseData: the marker table's offset from the header
+    float mCourseLength;            // 0x10 [U] updateRadarRider: a rider's distance is mCourseLength minus its
+                                    //      distance left; the renders' percentage
+
+    // The tables after the header (setRadarCourseData keeps them in cHUDRadar_segmentTable / cHUDRadar_markerTable).
+    sRadarPathNode* getPathNodes() { return (sRadarPathNode*)((char*)this + mPathNodeOffset); }
+    char* getMarkers() { return (char*)this + mMarkerOffset; }
+};
+
+CHECK_OFFSET(sRadarHeader, numRadarPathNodes, 0x00);
+CHECK_OFFSET(sRadarHeader, mPathNodeOffset, 0x04);
+CHECK_OFFSET(sRadarHeader, mNumMarkers, 0x08);
+CHECK_OFFSET(sRadarHeader, mMarkerOffset, 0x0C);
+CHECK_OFFSET(sRadarHeader, mCourseLength, 0x10);
+
+// One rider's course progress for the trackers (cHUDRadar_riderSlots[6], 0x18 bytes). [P] the preview's linkonce
+// Reset__15tRadarRiderInfo; retail's out-of-line copy tRadarRiderInfo_Reset (fe/all_in_one_fe) stores 1 in the first
+// word and 0 in the other five, and resetRadarRiders inlines it. Member names ours, from [U] retail use.
+struct tRadarRiderInfo {
+    int mReset;                     // 0x00 [U] Reset / setRadarRiderResetFlag set it, updateRadarRiders clears
+                                    //      it; while set updateRadarRider takes the real progress (no step limit)
+                                    //      and getRadarRiderLateralPos clears mRelLateralValid
+    int mPathNode;                  // 0x04 [U] updateRadarRider: the path node the rider is past (sRadarPathNode index)
+    float mDistance;                // 0x08 [U] updateRadarRider: the distance along the course; the renders place it
+    float mLateralPos;              // 0x0C [U] updateRadarRider stores getRadarRiderLateralPos
+    float mRelLateralPos;           // 0x10 [U] the renders: the lateral position relative to the viewer's, smoothed
+    int mRelLateralValid;           // 0x14 [U] the renders set it once mRelLateralPos holds a value (bool, a word)
+
+    // [P] Reset(); [R] tRadarRiderInfo_Reset's body.
+    void Reset()
+    {
+        mReset = 1;
+        mPathNode = 0;
+        mDistance = 0;
+        mLateralPos = 0;
+        mRelLateralPos = 0;
+        mRelLateralValid = 0;
+    }
+};
+
+CHECK_OFFSET(tRadarRiderInfo, mReset, 0x00);
+CHECK_OFFSET(tRadarRiderInfo, mPathNode, 0x04);
+CHECK_OFFSET(tRadarRiderInfo, mDistance, 0x08);
+CHECK_OFFSET(tRadarRiderInfo, mLateralPos, 0x0C);
+CHECK_OFFSET(tRadarRiderInfo, mRelLateralPos, 0x10);
+CHECK_OFFSET(tRadarRiderInfo, mRelLateralValid, 0x14);
+CHECK_SIZE(tRadarRiderInfo, 0x18);
+
+// The course data (setRadarCourseData / clearRadarCourseData; [P] the preview's asserts name it mpRadarHeader:
+// "!mpRadarHeader", "pRadarData == (const char *) mpRadarHeader") and the riders' progress (resetRadarRiders,
+// updateRadarRiders).
+extern sRadarHeader* cHUDRadar_mpRadarHeader;
+extern sRadarPathNode* cHUDRadar_segmentTable;
+extern tRadarRiderInfo cHUDRadar_riderSlots[6];
+
 struct cHUDRadar {
-    float unk_000[2];                // 0x000 [U] text position x, y (On Tour t2Vector shape; no shared definition in
-                                     //       include/ yet): cHUDRadar_calcLayout stores it as one unaligned doubleword
-                                     //       (sdl/sdr); cHUDRadar_renderTracker prints the trophy line there
+    t2Vector unk_000;                // 0x000 [U] text position x, y (a t2Vector: cHUDRadar_calcLayout stores it as one
+                                     //       unaligned doubleword (sdl/sdr), a t2Vector copy); cHUDRadar_renderTracker
+                                     //       prints the trophy line there
     float unk_008;                   // 0x008 [U] strip top (cHUDRadar_calcLayout swc1; cHUDRadar_renderTracker lwc1)
     float unk_00C;                   // 0x00C [U] strip bottom (ditto)
     float unk_010;                   // 0x010 [U] strip centre x (ditto)

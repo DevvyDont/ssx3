@@ -91,6 +91,7 @@ struct cCrowdMan2d {
     void restart() __asm__("cCrowdMan2d_restart");
     void update() __asm__("cCrowdMan2d_update");
     void spawnMarkers() __asm__("cCrowdMan2d_spawnMarkers");
+    void addMarker(const t4Vector* pos, int life) __asm__("cCrowdMan2d_addMarker");
     void addQuad(int resourceId) __asm__("cCrowdMan2d_addQuad");
     void removeQuad(int val) __asm__("cCrowdMan2d_removeQuad");
     void attachBoneToCrowdPose(unsigned int handle, int partIndex, int boneIndex)

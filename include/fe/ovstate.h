@@ -54,6 +54,7 @@ enum tOVStateEnum {
 };
 
 struct cUIThing;
+struct cKeyboardPopup;
 
 struct cOVState : public cUIState {
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
@@ -116,17 +117,6 @@ struct cOVState : public cUIState {
     void MULTI_PREEVENT_onUpdate() __asm__("cOVState_MULTI_PREEVENT_onUpdate");
     void CHALLENGE_PREEVENT_onCreateScreen() __asm__("cOVState_CHALLENGE_PREEVENT_onCreateScreen");
     int CHALLENGE_PREEVENT_onWidgetMenu(int menu, int event) __asm__("cOVState_CHALLENGE_PREEVENT_onWidgetMenu");
-    void PRIVATEMESSAGE_onCreateScreen() __asm__("cOVState_PRIVATEMESSAGE_onCreateScreen");
-    int PRIVATEMESSAGE_onGainTransition(int ok) __asm__("cOVState_PRIVATEMESSAGE_onGainTransition");
-    void PRIVATEMESSAGE_addChatLine(char* name, int ownMessage) __asm__("cOVState_PRIVATEMESSAGE_addChatLine");
-    void PRIVATEMESSAGE_onUpdate() __asm__("cOVState_PRIVATEMESSAGE_onUpdate");
-    void PRIVATEMESSAGE_onPopupEvent(int popup, int event) __asm__("cOVState_PRIVATEMESSAGE_onPopupEvent");
-    void PRIVATEMESSAGE_onWidgetEvent(void* item, unsigned int key) __asm__("cOVState_PRIVATEMESSAGE_onWidgetEvent");
-    void PRIVATEMESSAGE_openKeyboard(int textObj, char* staticText, char* inputText, int password, int miscData,
-                                     int maxChars)
-        __asm__("cOVState_PRIVATEMESSAGE_openKeyboard");
-    void PRIVATEMESSAGE_createKeyboard(int textObj, int password, int miscData, int maxChars)
-        __asm__("cOVState_PRIVATEMESSAGE_createKeyboard");
     virtual void onRender2D() __asm__("cOVState_onRender2D__FPv");
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event) __asm__("cOVState_onWidgetEvent");
 };
@@ -142,8 +132,8 @@ __asm__("_vt$8cOVState = cOVState_vtbl");   // g++'s name for the retail vtable
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Six overlays that have no header of their own yet (names from their retail vtables; ids from tOVStateEnum above;
-// their other methods are still declared on cOVState as <NAME>_method). All but cOVState_PRIVATEMESSAGE (0xE4: members
-// not identified) have no members: [R] cMemMan_alloc(0x9C, "cOVStateOverlay") in cOVStateManager_triggerOverlay, which
+// their other methods are still declared on cOVState as <NAME>_method). All but cOVState_PRIVATEMESSAGE (0xE4) have
+// no members: [R] cMemMan_alloc(0x9C, "cOVStateOverlay") in cOVStateManager_triggerOverlay, which
 // builds each inline. Constructors and destructors in fe/all_in_one_fe.cpp. The vtables of FREESTYLE_PREEVENT and
 // MULTI_PREEVENT reuse cOVTemplate_Simple_onWidgetEvent / onWidgetMenu, so EA derives them from cOVTemplate_Simple
 // (fe/ovtemplatedialog.h) like cOVState_HEAT_PREEVENT (fe/ovstateheat.h); here, as there, they derive from cOVState.
@@ -209,13 +199,42 @@ CHECK_SIZE(cOVState_PEAKCHAL_RESULTS, 0x9C);
 __asm__("_vt$25cOVState_PEAKCHAL_RESULTS = cOVState_PEAKCHAL_RESULTS_vtbl");   // g++'s name for the retail vtable
 
 // cOVState_PRIVATEMESSAGE: overlay id 40, the private-message screen ("282ReadPrivateMessage").
+// [R] cOVStateManager_triggerOverlay allocates 0xE4 bytes for it. On Tour has no such overlay, so its own members are
+// named from retail use.
 struct cOVState_PRIVATEMESSAGE : public cOVState {
     // the vptr: [R] cOVState_PRIVATEMESSAGE_vtbl, stored after cOVState_vtbl by the constructors
     cOVState_PRIVATEMESSAGE() __asm__("cOVState_PRIVATEMESSAGE_cOVState_PRIVATEMESSAGE1");
     cOVState_PRIVATEMESSAGE(cUIEngine* engine, tOVStateEnum overlayId)
         __asm__("cOVState_PRIVATEMESSAGE_cOVState_PRIVATEMESSAGE");
     virtual ~cOVState_PRIVATEMESSAGE();   // g++'s own symbol _$_23cOVState_PRIVATEMESSAGE (the retail label renamed)
+    // cUIState overrides ([R] cOVState_PRIVATEMESSAGE_vtbl's entries; cUIState's [O] signatures)
+    virtual void onCreateScreen() __asm__("cOVState_PRIVATEMESSAGE_onCreateScreen");
+    virtual bool onGainTransition(int bFirstTime) __asm__("cOVState_PRIVATEMESSAGE_onGainTransition");
+    virtual void onUpdate() __asm__("cOVState_PRIVATEMESSAGE_onUpdate");
+    virtual void onPopupEvent(cUIState* pPopup, unsigned int Event) __asm__("cOVState_PRIVATEMESSAGE_onPopupEvent");
+    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event) __asm__("cOVState_PRIVATEMESSAGE_onWidgetEvent");
+
+    // Methods bound to their retail symbols by asm labels.
+    void addChatLine(char* text, int ownMessage) __asm__("cOVState_PRIVATEMESSAGE_addChatLine");
+    void openKeyboard(int textObj, char* staticText, char* inputText, int password, int miscData, int maxChars)
+        __asm__("cOVState_PRIVATEMESSAGE_openKeyboard");
+    void createKeyboard(int textObj, int password, int miscData, int maxChars)
+        __asm__("cOVState_PRIVATEMESSAGE_createKeyboard");
+
+    // The incoming chat text (name ours): [U] onGainTransition / onUpdate / onWidgetEvent pass it to
+    // cGameComm::getQueuedChat ([O] chatbuffer) with a maxsize of 65 and show it with addChatLine. 0x40 bytes reach the
+    // next member, so the 65th byte of a full message lands on it.
+    char mszMessage[0x40];          // 0x09C
+    int unk_0DC;                    // 0x0DC [U] createKeyboard stores its textObj (the callers pass 0)
+    cKeyboardPopup* mpKeyboard;     // 0x0E0 [O] EA's name for this role (cFEStateOptions, cFEMemCard, cScreenPopup);
+                                    //       [U] createKeyboard stores the pushed popup, onPopupEvent clears it when
+                                    //       that popup is destroyed, onWidgetEvent reads its mszEditString
 };
+
+CHECK_OFFSET(cOVState_PRIVATEMESSAGE, mszMessage, 0x09C);
+CHECK_OFFSET(cOVState_PRIVATEMESSAGE, unk_0DC, 0x0DC);
+CHECK_OFFSET(cOVState_PRIVATEMESSAGE, mpKeyboard, 0x0E0);
+CHECK_SIZE(cOVState_PRIVATEMESSAGE, 0xE4);
 
 __asm__("_vt$23cOVState_PRIVATEMESSAGE = cOVState_PRIVATEMESSAGE_vtbl");   // g++'s name for the retail vtable
 

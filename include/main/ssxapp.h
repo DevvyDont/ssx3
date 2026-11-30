@@ -83,7 +83,9 @@ struct cSSXApp : cAppMan {
 
     // Methods bound to their retail symbols by asm labels.
     void init(int argc, char** argv) __asm__("cSSXApp_init");
-    int loadInputMap(const char* path) __asm__("cSSXApp_loadInputMap");
+    cInputMap* loadInputMap(const char* path) __asm__("cSSXApp_loadInputMap");   // [O] cInputMap* loadInputMap(fn)
+    void initload() __asm__("cSSXApp_initload");                                  // [O]
+    void activateBEOptions() __asm__("cSSXApp_activateBEOptions");                // [O]
     void parseCommandLine(int argc, char** argv) __asm__("cSSXApp_parseCommandLine");
     bool preUpdate() __asm__("cSSXApp_preUpdate");
     void purge() __asm__("cSSXApp_purge");

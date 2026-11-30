@@ -127,14 +127,12 @@ cInitLoadScreen::~cInitLoadScreen()
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cInitLoadScreen_load);
 #ifdef SKIP_ASM
-extern "C" void cSSXApp_initload(void* app);
-
 /**
- * Runs the application's initial load for the init load screen via cSSXApp_initload(SSXApp).
+ * Runs the application's initial load for the init load screen (SSXApp->initload()).
  */
 void cInitLoadScreen::load()
 {
-    cSSXApp_initload(SSXApp);
+    SSXApp->initload();
 }
 #endif
 

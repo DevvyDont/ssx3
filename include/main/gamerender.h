@@ -34,12 +34,12 @@ struct tInstanceRecord;
 struct tPatchRecord;
 struct tParticleInstanceRecord;
 struct tHaloRecord;
-struct Cell;
+struct nash_Cell;                       // intersect/bxnash.h (On Tour nash::Cell)
 
 // On Tour's CellClipT (size 8): an octree cell and the clip planes still to test for it.
 struct CellClipT {
-    const Cell* pCell;              // 0x0 [O]; [U] the AddAll* walk the cell's lists (+0x20 instances, +0x24 patches,
-                                    //     +0x28 typed objects)
+    const nash_Cell* pCell;         // 0x0 [O] const Cell* (nash::Cell); [U] the AddAll* walk the cell's lists
+                                    //     (+0x20 instances, +0x24 patches, +0x28 typed objects)
     unsigned int uVisMask;          // 0x4 [O]; [U] passed to the crossing tests (0: no test)
 };
 

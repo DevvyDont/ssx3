@@ -5,14 +5,19 @@
 #include "be/beintoption.h"
 #include "render/font.h"
 #include "ui/uiengine.h"
+#include "ui/uifontinterface.h"
 #include "bx/math3d.h"
 #include "bx/bxstring.h"
 #include "main/gamemode.h"
 #include "ui/uiscrollbar.h"
 #include "ui/uitextscroll.h"
+#include "ui/uitext.h"
+#include "ui/uiscreen.h"
+#include "fe/keyboardpopup.h"
 #include "fe/ovstate.h"
 #include "render/2drender.h"
 #include "ai/rider.h"
+#include "ai/ai.h"
 #include "fe/hudradar.h"
 #include "fe/ovstatetrophy.h"
 #include "be/beintnetwork.h"
@@ -50,28 +55,6 @@ INCLUDE_ASM("fe/ovstatetrophy", cOVStateTrophy_onWidgetEvent);
 #ifdef SKIP_ASM
 extern "C" void cUIStateStack_push(void* list, void* item);
 
-struct sColor_20E9A0 {
-    float r, g, b, a;
-    sColor_20E9A0(float r_, float g_, float b_, float a_) : r(r_), g(g_), b(b_), a(a_) {}
-};
-
-class cUIObj_20E9A0 {
-public:
-    int pad[2];
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void setStatic(int v);
-    virtual void setVisible(int v);
-    virtual void v10();
-    virtual int setColor(const sColor_20E9A0& c);
-};
-
-
 /**
  * Handles the trophy screen's buttons: Cross recolours the item and pushes the next state, Triangle goes
  * back.
@@ -85,15 +68,15 @@ public:
  */
 void cOVStateTrophy::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 {
-    cUIObj_20E9A0* item = (cUIObj_20E9A0*)pWidget;
+    cUIThing* item = pWidget;
     if (item == 0) {
         return;
     }
     switch (msg) {
     case cUIState::kONNEXT: {
-        item->setColor(sColor_20E9A0(1.0f, 1.0f, 0.0f, 0.0f));
+        item->setColour(tARGB(1.0f, 1.0f, 0.0f, 0.0f));
         void* nextState = 0;
-        if (*(int*)((char*)item + 0x18) == 1) {
+        if (item->mMiscData == 1) {
             cUICustomInterface* obj = mpEngine->mpCustom;
             nextState = obj->getNextState((cUIState*)this, 1);
         }
@@ -102,7 +85,7 @@ void cOVStateTrophy::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
     }
     case cUIState::kONPREV: {
         cUICustomInterface* obj = mpEngine->mpCustom;
-        void* nextState = obj->getPrevState((cUIState*)this, *(int*)((char*)item + 0x18));
+        void* nextState = obj->getPrevState((cUIState*)this, item->mMiscData);
         if (nextState != 0) {
             cUIStateStack_push(&mpEngine->mStateStack, nextState);
         }
@@ -165,8 +148,7 @@ INCLUDE_ASM("fe/ovstatetrophy", cHUDRadar_init);
 int GetHashValue32(char* str);
 extern "C" void cHUDRadar_calcLayout(cHUDRadar* self, tRect* a, tRect* r);
 extern "C" int cUITextureBank_getElementByHashname(void* bank, int name);
-extern "C" int cUIFontInterface_getFontByHashName(void* bank, int hash);
-extern int D_004A2764;
+extern cFont* D_004A2764;
 extern int cHUDRadar_texturesLoadedFlag;
 extern char str_fefont[];
 struct sTex_20EB50 {
@@ -197,8 +179,8 @@ void cHUDRadar::init(tRect* screenRect, tRect* area)
         for (i = 0; i < 11; i++) {
             D_004C8C58[i].handle = cUITextureBank_getElementByHashname(&res->mTextureBank, D_004C8C58[i].name);
         }
-        void* bank = res->mpFontInterface;
-        D_004A2764 = cUIFontInterface_getFontByHashName(bank, GetHashValue32(str_fefont));
+        cUIFontInterface* bank = res->mpFontInterface;
+        D_004A2764 = bank->getFontByHashName(GetHashValue32(str_fefont));
         cHUDRadar_texturesLoadedFlag = 1;
     }
     calcLayout(screenRect, area);
@@ -208,7 +190,7 @@ void cHUDRadar::init(tRect* screenRect, tRect* area)
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", cHUDRadar_calcLayout);
 #ifdef SKIP_ASM
-extern int D_004A2764;
+extern cFont* D_004A2764;
 extern int cHUDRadar_texturesLoadedFlag;
 // D_004C8C58 is the 11-entry texture table (size 0xB0); this float sits at +0x48 inside it.
 extern float D_004C8C58_f[] __asm__("D_004C8C58");
@@ -227,18 +209,17 @@ extern float D_004C8C58_f[] __asm__("D_004C8C58");
  * @param screenRect  the screen bounds; not used
  * @param area  the rectangle (x, y, w, h)
  */
-// PORT: D_004A2764 holds a texture pointer in an int (declared int elsewhere in the unit).
 void cHUDRadar::calcLayout(tRect* screenRect, tRect* area)
 {
     float textHeight;
     if (cHUDRadar_texturesLoadedFlag != 0) {
-        cFont* tex = (cFont*)((char*)D_004A2764);
+        cFont* tex = D_004A2764;
         textHeight = (float)tex->MaxCharHeight * tex->BaseScale.y * 0.666700005531311f;
     } else {
         textHeight = 30.0f;
     }
     float arrowHeight = D_004C8C58_f[72 / 4];
-    (*(t2Vector*)&unk_000[0]) = t2Vector(area->X + area->W * 0.5f, (area->Y + area->H) - textHeight);
+    unk_000 = t2Vector(area->X + area->W * 0.5f, (area->Y + area->H) - textHeight);
     unk_008 = area->Y;
     unk_00C = area->Y + area->H - textHeight - arrowHeight;
     unk_010 = area->X + area->W * 0.5f;
@@ -253,31 +234,25 @@ void cHUDRadar::calcLayout(tRect* screenRect, tRect* area)
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", updateRadarRiders);
 #ifdef SKIP_ASM
-struct sTrophySlot20ED20 {
-    int active;
-    int pad[5];
-};
-struct sPad16;
-extern sPad16 cHUDRadar_riderSlots;
-extern char* cHUDRadar_mpRadarHeader;
 extern int cHUDRadar_ridersResetFlag;
 extern "C" void updateRadarRider(int i);
 
 /**
  * Updates every rider's course progress for the trackers.
  *
- * When course data is loaded (cHUDRadar_mpRadarHeader) it runs updateRadarRider for each rider of the race (SSXApp->Game->AI, count at
- * +0x78), clears that rider's reset flag in cHUDRadar_riderSlots and finally clears cHUDRadar_ridersResetFlag so the trackers may draw.
+ * When course data is loaded (cHUDRadar_mpRadarHeader) it runs updateRadarRider for each rider of the race
+ * (SSXApp->Game->AI, NumberOfRidersAllocated), clears that rider's mReset in cHUDRadar_riderSlots and finally clears
+ * cHUDRadar_ridersResetFlag so the trackers may draw.
  * cOVStateHUD1P_onUpdate calls it.
  */
 extern "C" void updateRadarRiders(void)
 {
     if (cHUDRadar_mpRadarHeader != 0) {
-        char* race = (char*)SSXApp->Game->AI;
+        cAI* race = SSXApp->Game->AI;
         int i;
-        for (i = 0; i < *(int*)(race + 0x78); i++) {
+        for (i = 0; i < race->NumberOfRidersAllocated; i++) {
             updateRadarRider(i);
-            ((sTrophySlot20ED20*)&cHUDRadar_riderSlots)[i].active = 0;
+            cHUDRadar_riderSlots[i].mReset = 0;
         }
         cHUDRadar_ridersResetFlag = 0;
     }
@@ -383,15 +358,6 @@ struct sIcon_EDA0 {
 };
 extern sIcon_EDA0 D_004C8C58_EDA0[] __asm__("D_004C8C58");
 
-struct sSlot_EDA0 {
-    int active;
-    int seg;
-    float dist;
-    float pos;
-    float rel;
-    int relValid;
-};
-extern sSlot_EDA0 cHUDRadar_riderSlots_EDA0[6] __asm__("cHUDRadar_riderSlots");
 
 struct sMarker_EDA0 {
     int type;
@@ -478,7 +444,7 @@ static inline float limitStep_EDA0(float v, float prev, float lim)
  * is smoothed into the slot (+0x10), moving at most 46.3 per frame unless the slot is invalid, and all slots are
  * invalidated when the viewer changed since the last draw (+0x34). The drawing runs inside cPS2GraphicsMan_PushView and
  * a pushed draw state reset to sDrawState_s_defaultDrawState with an identity view (cPS2GraphicsMan_SetView1):
- * - "%d%%" of the course done (distance / course length, cHUDRadar_mpRadarHeader + 0x10), centred at the text position
+ * - "%d%%" of the course done (distance / mCourseLength), centred at the text position
  *   (cFont_centertext) in the shared font at 0.6667 scale, white with a black shadow offset by (2, 2);
  * - an arrow (icon 4) at the top for each racer ahead of the window and at the bottom for each one behind it, shifted
  *   sideways by -offset * 0.005;
@@ -504,27 +470,27 @@ void cHUDRadar::renderTracker(cRider* rider)
     if (((char*)rider) == 0)
         return;
     sMarker_EDA0* markers = (sMarker_EDA0*)cHUDRadar_markerTable;
-    char* course = cHUDRadar_mpRadarHeader;
+    sRadarHeader* course = cHUDRadar_mpRadarHeader;
     if (course == 0)
         return;
     int me = ((cBeing_EDA0*)(&VPTR_AT(rider, sizeof(cRiderState))))->getAIIndex();
     sRace_EDA0* race = (sRace_EDA0*)SSXApp->Game->AI;
-    float myDist = cHUDRadar_riderSlots_EDA0[me].dist;
-    float myPos = cHUDRadar_riderSlots_EDA0[me].pos;
+    float myDist = cHUDRadar_riderSlots[me].mDistance;
+    float myPos = cHUDRadar_riderSlots[me].mLateralPos;
     int n = race->count;
     for (int i = 0; i < 6; i++) {
         if (unk_034 != me)
-            cHUDRadar_riderSlots_EDA0[i].relValid = 0;
+            cHUDRadar_riderSlots[i].mRelLateralValid = 0;
         if (i < n) {
-            float d = cHUDRadar_riderSlots_EDA0[i].pos - myPos;
+            float d = cHUDRadar_riderSlots[i].mLateralPos - myPos;
             if (d < -2000.0f)
                 d = -2000.0f;
             else if (d > 2000.0f)
                 d = 2000.0f;
-            if (cHUDRadar_riderSlots_EDA0[i].relValid != 0)
-                d = limitStep_EDA0(d, cHUDRadar_riderSlots_EDA0[i].rel, 46.29629898071289f);
-            cHUDRadar_riderSlots_EDA0[i].rel = d;
-            cHUDRadar_riderSlots_EDA0[i].relValid = 1;
+            if (cHUDRadar_riderSlots[i].mRelLateralValid != 0)
+                d = limitStep_EDA0(d, cHUDRadar_riderSlots[i].mRelLateralPos, 46.29629898071289f);
+            cHUDRadar_riderSlots[i].mRelLateralPos = d;
+            cHUDRadar_riderSlots[i].mRelLateralValid = 1;
         }
     }
     sVert_EDA0 verts[4];
@@ -546,7 +512,7 @@ void cHUDRadar::renderTracker(cRider* rider)
 
     float lo = myDist - 5000.0f;
     float hi = lo + 10000.0f;
-    float frac = cHUDRadar_riderSlots_EDA0[me].dist / *(float*)(course + 0x10);
+    float frac = cHUDRadar_riderSlots[me].mDistance / course->mCourseLength;
     if (D_004A4EB4 == 0) {
         D_004C6868.r = 1.0f;
         D_004C6868.g = 1.0f;
@@ -579,14 +545,14 @@ void cHUDRadar::renderTracker(cRider* rider)
     sIcon_EDA0* arrow = &D_004C8C58_EDA0[4];
     sTex_EDA0* atex = arrow->tex;
     for (int i = 0; i < n; i++) {
-        float d = cHUDRadar_riderSlots_EDA0[i].dist;
+        float d = cHUDRadar_riderSlots[i].mDistance;
         if (lo <= d && d <= hi)
             continue;
         float va = atex->v1;
         float vb = atex->v0;
         float y = unk_00C;
         // retail scale literal is 0x3BA3D70B, one ulp above 0.005f
-        float ax = unk_010 + -cHUDRadar_riderSlots_EDA0[i].rel * 0.0050000004f;
+        float ax = unk_010 + -cHUDRadar_riderSlots[i].mRelLateralPos * 0.0050000004f;
         float hw = arrow->w * 0.5f;
         if (d > hi) {
             y = unk_008;
@@ -630,8 +596,8 @@ void cHUDRadar::renderTracker(cRider* rider)
     sTex_EDA0* tex = D_004C8C58_EDA0[0].tex;
     float barTop = unk_018;
     float barBottom = unk_014;
-    if (*(float*)(course + 0x10) < hi)
-        barBottom += (hi - *(float*)(course + 0x10)) * unk_01C;
+    if (course->mCourseLength < hi)
+        barBottom += (hi - course->mCourseLength) * unk_01C;
     if (lo < 0.0f)
         barTop += lo * unk_01C;
     verts[0].u = tex->u0;
@@ -706,7 +672,7 @@ void cHUDRadar::renderTracker(cRider* rider)
     float lo2 = lo - margin;
     float hi2 = hi + margin;
     for (int i = 0; i < n; i++) {
-        float d = cHUDRadar_riderSlots_EDA0[i].dist;
+        float d = cHUDRadar_riderSlots[i].mDistance;
         if (d < lo2)
             continue;
         if (d > hi2)
@@ -716,7 +682,7 @@ void cHUDRadar::renderTracker(cRider* rider)
         int prim = 0xC;
         int icon = 1;
         if (me != i) {
-            x -= cHUDRadar_riderSlots_EDA0[i].rel * 0.0050000004f;
+            x -= cHUDRadar_riderSlots[i].mRelLateralPos * 0.0050000004f;
             char* otherRider = race->riders[i];
             if (((cBeing_EDA0*)(otherRider + 0x6C0))->isHuman()) {
                 prim = 13;
@@ -778,13 +744,13 @@ void cHUDRadar::renderTracker(cRider* rider)
         GrMan->RenderTriStrip(4, (tBxVertex*)verts, 0);
     }
 
-    if (*(int*)(course + 8) != 0) {
+    if (course->mNumMarkers != 0) {
         int show = 1;
         if ((cBERules_mRules.MyRules.Flags >> 9) & 1) {
             if (SSXApp->GameModeMan->bIsTimedEvent != 0)
                 show = 0;
         }
-        for (int i = 0; i < *(int*)(course + 8); i++) {
+        for (int i = 0; i < course->mNumMarkers; i++) {
             float d = markers[i].dist;
             if (d < lo2)
                 continue;
@@ -954,15 +920,6 @@ struct sIcon_FB40 {
 };
 extern sIcon_FB40 D_004C8C58_FB40[] __asm__("D_004C8C58");
 
-struct sSlot_FB40 {
-    int active;
-    int seg;
-    float dist;
-    float pos;
-    float rel;
-    int relValid;
-};
-extern sSlot_FB40 cHUDRadar_riderSlots_FB40[6] __asm__("cHUDRadar_riderSlots");
 
 struct sMarker_FB40 {
     int type;
@@ -1024,27 +981,27 @@ void cHUDRadar::renderSplitTracker(cRider* rider, int right)
     if (((char*)rider) == 0)
         return;
     sMarker_FB40* markers = (sMarker_FB40*)cHUDRadar_markerTable;
-    char* course = cHUDRadar_mpRadarHeader;
+    sRadarHeader* course = cHUDRadar_mpRadarHeader;
     if (course == 0)
         return;
     int me = ((cBeing_FB40*)(&VPTR_AT(rider, sizeof(cRiderState))))->getAIIndex();
     sRace_FB40* race = (sRace_FB40*)SSXApp->Game->AI;
-    float myDist = cHUDRadar_riderSlots_FB40[me].dist;
-    float myPos = cHUDRadar_riderSlots_FB40[me].pos;
+    float myDist = cHUDRadar_riderSlots[me].mDistance;
+    float myPos = cHUDRadar_riderSlots[me].mLateralPos;
     int n = race->count;
     for (int i = 0; i < 6; i++) {
         if (unk_034 != me)
-            cHUDRadar_riderSlots_FB40[i].relValid = 0;
+            cHUDRadar_riderSlots[i].mRelLateralValid = 0;
         if (i < n) {
-            float d = cHUDRadar_riderSlots_FB40[i].pos - myPos;
+            float d = cHUDRadar_riderSlots[i].mLateralPos - myPos;
             if (d < -2000.0f)
                 d = -2000.0f;
             else if (d > 2000.0f)
                 d = 2000.0f;
-            if (cHUDRadar_riderSlots_FB40[i].relValid != 0)
-                d = limitStep_FB40(d, cHUDRadar_riderSlots_FB40[i].rel, 46.29629898071289f);
-            cHUDRadar_riderSlots_FB40[i].rel = d;
-            cHUDRadar_riderSlots_FB40[i].relValid = 1;
+            if (cHUDRadar_riderSlots[i].mRelLateralValid != 0)
+                d = limitStep_FB40(d, cHUDRadar_riderSlots[i].mRelLateralPos, 46.29629898071289f);
+            cHUDRadar_riderSlots[i].mRelLateralPos = d;
+            cHUDRadar_riderSlots[i].mRelLateralValid = 1;
         }
     }
     sVert_FB40 verts[4];
@@ -1108,7 +1065,7 @@ void cHUDRadar::renderSplitTracker(cRider* rider, int right)
     float topFade = top + 60.0f;
     float bottomFade = bottom - 60.0f;
     for (int i = 0; i < n; i++) {
-        float d = cHUDRadar_riderSlots_FB40[i].dist;
+        float d = cHUDRadar_riderSlots[i].mDistance;
         if (d < lo)
             continue;
         if (d > hi)
@@ -1209,13 +1166,13 @@ void cHUDRadar::renderSplitTracker(cRider* rider, int right)
 
     for (int i = 0; i < 4; i++)
         verts[i].a = 0x80;
-    if (*(int*)(course + 8) != 0) {
+    if (course->mNumMarkers != 0) {
         int show = 1;
         if ((cBERules_mRules.MyRules.Flags >> 9) & 1) {
             if (SSXApp->GameModeMan->bIsTimedEvent != 0)
                 show = 0;
         }
-        for (int i = 0; i < *(int*)(course + 8); i++) {
+        for (int i = 0; i < course->mNumMarkers; i++) {
             float d = markers[i].dist;
             if (d < lo)
                 continue;
@@ -1313,8 +1270,6 @@ void cHUDRadar::renderSplitTracker(cRider* rider, int right)
 }
 #endif
 
-struct sPad16 { char x; int pad[3]; };
-extern sPad16 cHUDRadar_riderSlots;
 
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", setRadarRiderResetFlag);
@@ -1330,32 +1285,29 @@ INCLUDE_ASM("fe/ovstatetrophy", setRadarRiderResetFlag);
  */
 extern "C" void setRadarRiderResetFlag(int riderIndex)
 {
-    char* slot = (char*)&cHUDRadar_riderSlots + riderIndex * 0x18;
-    *(int*)slot = 1;
+    cHUDRadar_riderSlots[riderIndex].mReset = 1;
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", setRadarCourseData);
 #ifdef SKIP_ASM
-extern char* cHUDRadar_mpRadarHeader;
-extern char* cHUDRadar_segmentTable;
 extern char* cHUDRadar_markerTable;
 extern "C" void resetRadarRiders(void);
 
 /**
  * Installs the course-progress data of a resolved world chunk (kind 21 in cPS2ChunkResolve_resolve).
  *
- * Stores @p data in cHUDRadar_mpRadarHeader, its segment table (data + the offset at +0x4) in cHUDRadar_segmentTable and its marker table (data
- * + the offset at +0xC) in cHUDRadar_markerTable, then resets every rider slot (resetRadarRiders). The data also holds the segment
- * count (+0x0), the marker count (+0x8) and the course length (+0x10).
+ * Stores @p data in cHUDRadar_mpRadarHeader, its path node table (getPathNodes: data + mPathNodeOffset) in
+ * cHUDRadar_segmentTable and its marker table (getMarkers: data + mMarkerOffset) in cHUDRadar_markerTable, then resets
+ * every rider slot (resetRadarRiders). The header also holds numRadarPathNodes, mNumMarkers and mCourseLength.
  *
  * @param data  the chunk's data
  */
-extern "C" void setRadarCourseData(char* data)
+extern "C" void setRadarCourseData(sRadarHeader* data)
 {
-    char* segments = data + *(int*)(data + 4);
-    char* markers = data + *(int*)(data + 0xC);
+    sRadarPathNode* segments = data->getPathNodes();
+    char* markers = data->getMarkers();
     cHUDRadar_mpRadarHeader = data;
     cHUDRadar_segmentTable = segments;
     cHUDRadar_markerTable = markers;
@@ -1366,8 +1318,6 @@ extern "C" void setRadarCourseData(char* data)
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", clearRadarCourseData);
 #ifdef SKIP_ASM
-extern char* cHUDRadar_mpRadarHeader;
-extern char* cHUDRadar_segmentTable;
 extern char* cHUDRadar_markerTable;
 
 /**
@@ -1385,51 +1335,34 @@ extern "C" void clearRadarCourseData(void)
 INCLUDE_ASM("fe/ovstatetrophy", updateRadarRider);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern char* cHUDRadar_mpRadarHeader;
-extern char* cHUDRadar_segmentTable;
 float cRider_getDistanceLeft(void* rider);
 extern "C" float getRadarRiderLateralPos(int i);
 
-struct sTrophyEntry_210618 {
-    int active;
-    int seg;
-    float dist;
-    float pos;
-    int pad[2];
-};
-
-struct sTrophySeg_210618 {
-    char pad[0x10];
-    float dist;
-};
-
-// The unit declares cHUDRadar_riderSlots as a 16-byte pad struct; view it as the per-rider table by asm label.
-extern sTrophyEntry_210618 cHUDRadar_riderSlots_210618[] __asm__("cHUDRadar_riderSlots");
 
 /**
  * Updates rider @p i's course progress: its distance along the course, current segment and lateral position.
  *
- * Does nothing without course data or for an index past the race's rider count. The distance is the course length
- * (+0x10) minus cRider_getDistanceLeft; unless the slot's reset flag is set it may change by at most 138.89 per call.
- * At or below 0 the slot gets segment 0 and distance 0; at or past the last segment's start it gets the last segment
- * and the full course length; otherwise the segment index is walked from its previous value to the segment holding the
- * distance (0x14-byte segments, start distance at +0x10). The lateral position comes from getRadarRiderLateralPos.
+ * Does nothing without course data or for an index past the race's rider count. The distance is mCourseLength minus
+ * cRider_getDistanceLeft; unless the slot's mReset is set it may change by at most 138.89 per call. At or below 0 the
+ * slot gets path node 0 and distance 0; at or past the last node's mDistance it gets the last node and the full course
+ * length; otherwise the node index is walked from its previous value to the node holding the distance. The lateral
+ * position comes from getRadarRiderLateralPos.
  *
  * @param i  the rider's index in the race
  */
 extern "C" void updateRadarRider(int i)
 {
-    char* course = cHUDRadar_mpRadarHeader;
-    sTrophySeg_210618* segs = (sTrophySeg_210618*)cHUDRadar_segmentTable;
+    sRadarHeader* course = cHUDRadar_mpRadarHeader;
+    sRadarPathNode* segs = cHUDRadar_segmentTable;
     if (course == 0)
         return;
-    char* race = (char*)SSXApp->Game->AI;
-    if (i >= *(int*)(race + 0x78))
+    cAI* race = SSXApp->Game->AI;
+    if (i >= race->NumberOfRidersAllocated)
         return;
-    float travelled = *(float*)(course + 0x10) - cRider_getDistanceLeft(*(void**)(race + (i << 2) + 0x28));
-    if (cHUDRadar_riderSlots_210618[i].active == 0)
+    float travelled = course->mCourseLength - cRider_getDistanceLeft(race->Riders[i]);
+    if (cHUDRadar_riderSlots[i].mReset == 0)
     {
-        float prev = cHUDRadar_riderSlots_210618[i].dist;
+        float prev = cHUDRadar_riderSlots[i].mDistance;
         float dd = travelled - prev;
         float lim = 138.88890075683594f;
         if (dd > lim)
@@ -1439,29 +1372,29 @@ extern "C" void updateRadarRider(int i)
     }
     if (travelled <= 0.0f)
     {
-        cHUDRadar_riderSlots_210618[i].seg = 0;
-        cHUDRadar_riderSlots_210618[i].dist = 0.0f;
-        cHUDRadar_riderSlots_210618[i].pos = getRadarRiderLateralPos(i);
+        cHUDRadar_riderSlots[i].mPathNode = 0;
+        cHUDRadar_riderSlots[i].mDistance = 0.0f;
+        cHUDRadar_riderSlots[i].mLateralPos = getRadarRiderLateralPos(i);
     }
     else
     {
-        int last = *(int*)course - 1;
-        if (segs[last].dist <= travelled)
+        int last = course->numRadarPathNodes - 1;
+        if (segs[last].mDistance <= travelled)
         {
-            cHUDRadar_riderSlots_210618[i].seg = last;
-            cHUDRadar_riderSlots_210618[i].dist = *(float*)(course + 0x10);
-            cHUDRadar_riderSlots_210618[i].pos = getRadarRiderLateralPos(i);
+            cHUDRadar_riderSlots[i].mPathNode = last;
+            cHUDRadar_riderSlots[i].mDistance = course->mCourseLength;
+            cHUDRadar_riderSlots[i].mLateralPos = getRadarRiderLateralPos(i);
         }
         else
         {
-            int k = cHUDRadar_riderSlots_210618[i].seg;
-            while (segs[k].dist <= travelled)
+            int k = cHUDRadar_riderSlots[i].mPathNode;
+            while (segs[k].mDistance <= travelled)
                 k++;
-            while (travelled < segs[k].dist)
+            while (travelled < segs[k].mDistance)
                 k--;
-            cHUDRadar_riderSlots_210618[i].seg = k;
-            cHUDRadar_riderSlots_210618[i].dist = travelled;
-            cHUDRadar_riderSlots_210618[i].pos = getRadarRiderLateralPos(i);
+            cHUDRadar_riderSlots[i].mPathNode = k;
+            cHUDRadar_riderSlots[i].mDistance = travelled;
+            cHUDRadar_riderSlots[i].mLateralPos = getRadarRiderLateralPos(i);
         }
     }
 }
@@ -1470,64 +1403,46 @@ extern "C" void updateRadarRider(int i)
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", getRadarRiderLateralPos);
 #ifdef SKIP_ASM
-class cPosObj_210820 {
-public:
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual t4Vector* getPosition();
-};
-struct sZone_210820 {
-    float sx, sy, ox, oy, f10;
-};
-struct sSlot_210820 {
-    int active;
-    int zone;
-    int b, c, d, e;
-};
-extern sSlot_210820 D_slots210820[6] __asm__("cHUDRadar_riderSlots");
-extern char* cHUDRadar_segmentTable;
 
-static inline float subx_210820(sZone_210820* z, t4Vector& p)
+static inline float subx_210820(sRadarPathNode* z, t4Vector& p)
 {
-    return p.x - z->ox;
+    return p.x - z->mOriginX;
 }
-static inline float suby_210820(sZone_210820* z, t4Vector& p)
+static inline float suby_210820(sRadarPathNode* z, t4Vector& p)
 {
-    return p.y - z->oy;
+    return p.y - z->mOriginY;
 }
 
-static inline float sx_210820(sZone_210820* z)
+static inline float sx_210820(sRadarPathNode* z)
 {
-    return z->sx;
+    return z->mAxisX;
 }
-static inline float sy_210820(sZone_210820* z)
+static inline float sy_210820(sRadarPathNode* z)
 {
-    return z->sy;
+    return z->mAxisY;
 }
 
 /**
  * Returns rider @p idx's lateral position in its current course segment.
  *
- * Projects the rider's position (cBeing getPosition, at rider + 0x6C0) relative to the segment's origin (+0x8, +0xC)
- * onto the segment's axis (+0x0, +0x4): (x - ox) * ax + (y - oy) * ay. When the slot's reset flag is set it also
- * invalidates the slot's smoothed offset (+0x14).
+ * Projects the rider's position (its cBeing's getPosition) relative to the path node's origin (mOriginX, mOriginY)
+ * onto the node's axis (mAxisX, mAxisY): (x - ox) * ax + (y - oy) * ay. When the slot's mReset is set it also clears
+ * the slot's mRelLateralValid.
  *
  * @param idx  the rider's index in the race
  * @return the lateral position
  */
 extern "C" float getRadarRiderLateralPos(int idx)
 {
-    sZone_210820* zones = (sZone_210820*)cHUDRadar_segmentTable;
-    char* world = (char*)SSXApp->Game->AI;
-    char* rider = *(char**)(world + (idx << 2) + 0x28);
-    t4Vector pos = *((cPosObj_210820*)(rider + 0x6C0))->getPosition();
-    float dy = suby_210820(&zones[D_slots210820[idx].zone], pos);
-    float dx = subx_210820(&zones[D_slots210820[idx].zone], pos);
-    float lateral = dy * sy_210820(&zones[D_slots210820[idx].zone]) + dx * sx_210820(&zones[D_slots210820[idx].zone]);
-    if (D_slots210820[idx].active) {
-        D_slots210820[idx].e = 0;
+    sRadarPathNode* zones = cHUDRadar_segmentTable;
+    cRider* rider = SSXApp->Game->AI->Riders[idx];
+    t4Vector pos = *rider->getPosition();
+    float dy = suby_210820(&zones[cHUDRadar_riderSlots[idx].mPathNode], pos);
+    float dx = subx_210820(&zones[cHUDRadar_riderSlots[idx].mPathNode], pos);
+    float lateral = dy * sy_210820(&zones[cHUDRadar_riderSlots[idx].mPathNode])
+                  + dx * sx_210820(&zones[cHUDRadar_riderSlots[idx].mPathNode]);
+    if (cHUDRadar_riderSlots[idx].mReset) {
+        cHUDRadar_riderSlots[idx].mRelLateralValid = 0;
     }
     return lateral;
 }
@@ -1537,22 +1452,7 @@ extern "C" float getRadarRiderLateralPos(int idx)
 INCLUDE_ASM("fe/ovstatetrophy", resetRadarRiders);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-struct sTrophySlot2108F8 {
-    int active;
-    int a, b, c, d, e;
-};
-extern sTrophySlot2108F8 D_slots2108F8[6] __asm__("cHUDRadar_riderSlots");
 extern int cHUDRadar_ridersResetFlag;
-
-static inline void resetSlot2108F8(sTrophySlot2108F8* s)
-{
-    s->active = 1;
-    s->a = 0;
-    s->b = 0;
-    s->c = 0;
-    s->d = 0;
-    s->e = 0;
-}
 
 /**
  * Resets all six rider slots of the course-progress table cHUDRadar_riderSlots.
@@ -1564,7 +1464,7 @@ extern "C" void resetRadarRiders(void)
 {
     int i;
     for (i = 0; i < 6; i++) {
-        resetSlot2108F8(&D_slots2108F8[i]);
+        cHUDRadar_riderSlots[i].Reset();
     }
     cHUDRadar_ridersResetFlag = 1;
 }
@@ -1573,28 +1473,6 @@ extern "C" void resetRadarRiders(void)
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", cOVState_PRIVATEMESSAGE_onCreateScreen);
 #ifdef SKIP_ASM
-struct sColor_210940 {
-    float r, g, b, a;
-    sColor_210940(float ar, float ag, float ab, float aa) : r(ar), g(ag), b(ab), a(aa) {}
-};
-class cUIText;
-class cUIObj_210940 {
-public:
-    int pad[2];
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void setVisible(int v);
-    virtual void v10();
-    virtual int setColor(const sColor_210940& c);
-};
-
-struct sRect_210940 { int a, b, c, d; };
 int GetHashValue32(char* str);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
@@ -1612,7 +1490,7 @@ extern char str_ChatUpArrow_b[];
 extern char str_ChatDownArrow_b[];
 extern char str_slideroutline2_b[];
 extern char str_textScrollChat_b[];
-extern sRect_210940 cOVState_PRIVATEMESSAGE_chatSelectedColour;
+extern tARGB cOVState_PRIVATEMESSAGE_chatSelectedColour;
 
 /**
  * Builds the in-race private-message screen ("282ReadPrivateMessage") of the online chat overlay (overlay id 40).
@@ -1625,7 +1503,7 @@ extern sRect_210940 cOVState_PRIVATEMESSAGE_chatSelectedColour;
  * as mpScrollBar. Ends with cOVState_onCreateScreen; returns early when the screen cannot be added. "AgreementSlider"
  * is used without a null check.
  */
-void cOVState::PRIVATEMESSAGE_onCreateScreen()
+void cOVState_PRIVATEMESSAGE::onCreateScreen()
 {
     void* engine = mpEngine;
     void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_282ReadPrivateMessage_b), 0);
@@ -1633,12 +1511,12 @@ void cOVState::PRIVATEMESSAGE_onCreateScreen()
     if (screen == 0)
         return;
     cUIScreen_playFrame(screen, 0, 0);
-    cUIObj_210940* fromText = (cUIObj_210940*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_TextFromX_b));
+    cUIText* fromText = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_TextFromX_b));
     if (fromText != 0)
     {
         fromText->setVisible(1);
         cBE_getInterface_Fv(SSXApp->BE, 7);
-        cUIText_setAsciiString((cUIText*)fromText, cBENetworkInterface_networkOpt.strOpponentName);
+        cUIText_setAsciiString(fromText, cBENetworkInterface_networkOpt.strOpponentName);
     }
     cUIScrollBar* scrollBar = (cUIScrollBar*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_AgreementSlider_b));
     scrollBar->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
@@ -1649,16 +1527,17 @@ void cOVState::PRIVATEMESSAGE_onCreateScreen()
     scrollBar->mpDownArrow = (cUIThing*)downArrow;
     scrollBar->mpHideOnEmpty = (cUIThing*)sliderOutline;
     scrollBar->meHideState = 2;
-    cUIObj_210940* chatScroll = (cUIObj_210940*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_textScrollChat_b));
+    cUITextScroll* chatScroll =
+        (cUITextScroll*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_textScrollChat_b));
     if (chatScroll != 0)
     {
-        *(int*)((char*)chatScroll + 0x74) |= 1;
+        chatScroll->mAttrTextScroll.mMode = 1;
         cUITextScroll_setInputMap(chatScroll, 1);
         chatScroll->setVisible(1);
-        *(int*)((char*)chatScroll + 0x14) |= 0x80;
-        chatScroll->setColor(sColor_210940(1.0f, 0.0f, 0.0f, 0.0f));
-        *(sRect_210940*)((char*)chatScroll + 0xA8) = cOVState_PRIVATEMESSAGE_chatSelectedColour;
-        *(char**)((char*)chatScroll + 0xB8) = ((char*)scrollBar);
+        chatScroll->mAttr.mWrap = 1;
+        chatScroll->setColour(tARGB(1.0f, 0.0f, 0.0f, 0.0f));
+        chatScroll->mSelectedColour = cOVState_PRIVATEMESSAGE_chatSelectedColour;
+        chatScroll->mpScrollBar = scrollBar;
     }
     cOVState_onCreateScreen(this);
 }
@@ -1669,32 +1548,31 @@ INCLUDE_ASM("fe/ovstatetrophy", cOVState_PRIVATEMESSAGE_onGainTransition);
 #ifdef SKIP_ASM
 extern char str_empty_e[];
 extern "C" int cGameComm_getQueuedChat(cGameComm* a, char* name, int len);
-extern "C" void cOVState_PRIVATEMESSAGE_addChatLine(cOVState* self, char* name, int a);
-extern "C" void cOVState_PRIVATEMESSAGE_openKeyboard(void* self, int a1, char* a2, char* a3, int a4, int a5, int a6);
 
 /**
  * Starts the chat overlay: on the first transition it shows a waiting incoming message, or else opens the keyboard.
  *
- * When @p ok is set it reads an incoming chat packet into the buffer at +0x9C (cGameComm_getQueuedChat, up to 65 bytes) and
- * appends it as the opponent's line (cOVState_PRIVATEMESSAGE_addChatLine); without one it opens the keyboard (cOVState_PRIVATEMESSAGE_openKeyboard with empty texts
- * and a 61-character limit).
+ * When @p bFirstTime is set it reads an incoming chat packet into mszMessage (cGameComm_getQueuedChat, up to 65
+ * bytes) and appends it as the opponent's line (addChatLine); without one it opens the keyboard (openKeyboard with
+ * empty texts and a 61-character limit).
  *
- * Likely bug: 65 bytes are allowed into the buffer at +0x9C, which ends at +0xDC, where cOVState_PRIVATEMESSAGE_createKeyboard keeps a word.
+ * Likely bug: 65 bytes are allowed into mszMessage, which is 0x40 bytes; the 65th lands on the next word (unk_0DC,
+ * where createKeyboard keeps its textObj).
  *
- * @param ok  nonzero on the first transition
- * @return 1 (the transition is done)
+ * @param bFirstTime  nonzero on the first transition
+ * @return true (the transition is done)
  */
-int cOVState::PRIVATEMESSAGE_onGainTransition(int ok)
+bool cOVState_PRIVATEMESSAGE::onGainTransition(int bFirstTime)
 {
-    if (ok != 0) {
-        char* name = (char*)this + 0x9C;
-        if (cGameComm_getQueuedChat(cGameComm_mGameComm, name, 65) != 0) {
-            ((cOVState*)this)->PRIVATEMESSAGE_addChatLine(name, 0);
+    if (bFirstTime != 0) {
+        char* message = mszMessage;
+        if (cGameComm_getQueuedChat(cGameComm_mGameComm, message, 65) != 0) {
+            addChatLine(message, 0);
         } else {
-            cOVState_PRIVATEMESSAGE_openKeyboard(this, 0, str_empty_e, str_empty_e, 0, 0, 61);
+            openKeyboard(0, str_empty_e, str_empty_e, 0, 0, 61);
         }
     }
-    return 1;
+    return true;
 }
 #endif
 
@@ -1718,13 +1596,13 @@ extern char str_colon_sp_b[];
  * Finds "textScrollChat" and does nothing without it. It saves the scroller's mLineSize, mSelectedIndex and
  * mLinesOffset, builds the line in a cBXString from our name (cBENetworkInterface_networkOpt.strMyName) when @p
  * ownMessage is set or the opponent's (cBENetworkInterface_networkOpt.strOpponentName) otherwise, ": " (str_colon_sp_b)
- * and @p name, adds it with cUITextScroll_addAsciiString, then trimAndRestoreTextScroll trims the scroller to 30 lines and
- * restores its scroll state from the saved values.
+ * and @p text, adds it with cUITextScroll_addAsciiString, then trimAndRestoreTextScroll trims the scroller to 30 lines
+ * and restores its scroll state from the saved values.
  *
- * @param name  the message text
+ * @param text  the message text
  * @param ownMessage  nonzero for our own message, 0 for the opponent's
  */
-void cOVState::PRIVATEMESSAGE_addChatLine(char* name, int ownMessage)
+void cOVState_PRIVATEMESSAGE::addChatLine(char* text, int ownMessage)
 {
     cUITextScroll* obj = (cUITextScroll*)((char*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_textScrollChat_b)));
     if (((char*)obj) == 0) {
@@ -1737,12 +1615,12 @@ void cOVState::PRIVATEMESSAGE_addChatLine(char* name, int ownMessage)
     if (ownMessage != 0) {
         cBXString lineText(cBENetworkInterface_networkOpt.strMyName);
         cBXString_Concat(&lineText, str_colon_sp_b);
-        cBXString_Concat(&lineText, name);
+        cBXString_Concat(&lineText, text);
         cUITextScroll_addAsciiString(obj, lineText.Str);
     } else {
         cBXString lineText(cBENetworkInterface_networkOpt.strOpponentName);
         cBXString_Concat(&lineText, str_colon_sp_b);
-        cBXString_Concat(&lineText, name);
+        cBXString_Concat(&lineText, text);
         cUITextScroll_addAsciiString(obj, lineText.Str);
     }
     trimAndRestoreTextScroll(obj, 0x1E, 8, lineCount, selectedIndex, linesOffset, 0, 1);
@@ -1756,17 +1634,16 @@ INCLUDE_ASM("fe/ovstatetrophy", cOVState_PRIVATEMESSAGE_onUpdate);
 extern "C" void* cOVState_onUpdate(void* self);
 extern "C" void* cUIStateStack_popToState(void* list);
 extern "C" int cGameComm_getQueuedChat(cGameComm* a, char* name, int len);
-extern "C" void cOVState_PRIVATEMESSAGE_addChatLine(cOVState* self, char* name, int a);
 
 /**
  * Updates the chat overlay each frame: closes it when the online pause runs out and shows incoming messages.
  *
  * After cOVState_onUpdate, if cGameComm_mGameComm exists and its mPauseTimeout or mOverlayTimeout has reached 0, it
  * closes the engine's popups (cUIStateStack_popToState on the state stack) and sets this state's mAttrState to mode 7 with
- * mPendingDelete. While the screen exists it then reads an incoming chat packet into +0x9C (cGameComm_getQueuedChat, up to 65
- * bytes) and appends it as the opponent's line (cOVState_PRIVATEMESSAGE_addChatLine).
+ * mPendingDelete. While the screen exists it then reads an incoming chat packet into mszMessage
+ * (cGameComm_getQueuedChat, up to 65 bytes) and appends it as the opponent's line (addChatLine).
  */
-void cOVState::PRIVATEMESSAGE_onUpdate()
+void cOVState_PRIVATEMESSAGE::onUpdate()
 {
     cOVState_onUpdate(this);
     cGameComm* gameComm = cGameComm_mGameComm;
@@ -1777,10 +1654,10 @@ void cOVState::PRIVATEMESSAGE_onUpdate()
             mAttrState = (mAttrState & ~0x3F00) | 0x780;
         }
     }
-    if ((int)mpScreen != 0) {
-        char* name = (char*)this + 0x9C;
-        if (cGameComm_getQueuedChat(cGameComm_mGameComm, name, 65) != 0) {
-            PRIVATEMESSAGE_addChatLine(name, 0);
+    if (mpScreen != 0) {
+        char* message = mszMessage;
+        if (cGameComm_getQueuedChat(cGameComm_mGameComm, message, 65) != 0) {
+            addChatLine(message, 0);
         }
     }
 }
@@ -1790,16 +1667,16 @@ void cOVState::PRIVATEMESSAGE_onUpdate()
 INCLUDE_ASM("fe/ovstatetrophy", cOVState_PRIVATEMESSAGE_onPopupEvent);
 #ifdef SKIP_ASM
 /**
- * Forgets the chat overlay's keyboard popup (+0xE0) when that popup reports kONPOPUPDESTROY.
+ * Forgets the chat overlay's keyboard popup (mpKeyboard) when that popup reports kONPOPUPDESTROY.
  *
- * @param popup  the popup that sent the event
- * @param event  the event id; only kONPOPUPDESTROY is handled
+ * @param pPopup  the popup that sent the event
+ * @param Event  the event id; only kONPOPUPDESTROY is handled
  */
-void cOVState::PRIVATEMESSAGE_onPopupEvent(int popup, int event)
+void cOVState_PRIVATEMESSAGE::onPopupEvent(cUIState* pPopup, unsigned int Event)
 {
-    if (event == cUIState::kONPOPUPDESTROY) {
-        if (popup == *(int*)((char*)this + 0xe0)) {
-            *(int*)((char*)this + 0xe0) = 0;
+    if (Event == cUIState::kONPOPUPDESTROY) {
+        if (pPopup == mpKeyboard) {
+            mpKeyboard = 0;
         }
     }
 }
@@ -1809,7 +1686,6 @@ void cOVState::PRIVATEMESSAGE_onPopupEvent(int popup, int event)
 INCLUDE_ASM("fe/ovstatetrophy", cOVState_PRIVATEMESSAGE_onWidgetEvent);
 #ifdef SKIP_ASM
 extern char str_empty_e[];
-extern "C" void cKeyboardPopup_setIncludeKey(void* self, int i, int v, int mode);
 extern "C" void cOVState_onWidgetEvent(void* self);
 extern "C" void cGameComm_sendChat(cGameComm* a, char* name);
 // PORT: cUIStateStack_pop returns the last node it touched; bound with its value return.
@@ -1821,42 +1697,41 @@ extern "C" int strlen(const char* s);
  *
  * Ignored without a screen. kONPREV, while no keyboard is open, pops the top state (cUIStateStack_pop on the engine's
  * stack) and sets this state's mAttrState to mode 7 with mPendingDelete. kONNEXT, while no keyboard is open, opens the
- * keyboard (cOVState_PRIVATEMESSAGE_openKeyboard, empty texts, 61 characters) and calls cKeyboardPopup_setIncludeKey(75, 1, 2) on it.
- * kONKEYBOARDEND first shows any incoming message (cGameComm_getQueuedChat, cOVState_PRIVATEMESSAGE_addChatLine), then sends the keyboard's
- * mszEditString (+0x74) when it is not empty (cGameComm_sendChat on cGameComm_mGameComm) and appends it as our own
- * line. Other events go to cOVState_onWidgetEvent. kONKEYBOARDEND reads the keyboard at +0xE0 without checking that one
- * is open.
+ * keyboard (openKeyboard, empty texts, 61 characters) and calls setIncludeKey(75, 1, 2) on it. kONKEYBOARDEND first
+ * shows any incoming message (cGameComm_getQueuedChat, addChatLine), then sends the keyboard's mszEditString when it
+ * is not empty (cGameComm_sendChat on cGameComm_mGameComm) and appends it as our own line. Other events go to
+ * cOVState_onWidgetEvent. kONKEYBOARDEND reads mpKeyboard without checking that one is open.
  *
- * @param item  the widget (not read)
- * @param key  the event id
+ * @param pWidget  the widget (not read)
+ * @param Event  the event id
  */
-void cOVState::PRIVATEMESSAGE_onWidgetEvent(void* item, unsigned int key)
+void cOVState_PRIVATEMESSAGE::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
 {
-    if ((int)mpScreen == 0) {
+    if (mpScreen == 0) {
         return;
     }
-    switch (key) {
+    switch (Event) {
     case cUIState::kONPREV:
-        if (*(int*)((char*)this + 0xE0) == 0) {
+        if (mpKeyboard == 0) {
             cUIStateStack_pop_r(&mpEngine->mStateStack, 1);
             mAttrState = (mAttrState & ~0x3F00) | 0x780;
         }
         break;
     case cUIState::kONNEXT:
-        if (*(int*)((char*)this + 0xE0) == 0) {
-            PRIVATEMESSAGE_openKeyboard(0, str_empty_e, str_empty_e, 0, 0, 61);
-            cKeyboardPopup_setIncludeKey(*(void**)((char*)this + 0xE0), 75, 1, 2);
+        if (mpKeyboard == 0) {
+            openKeyboard(0, str_empty_e, str_empty_e, 0, 0, 61);
+            mpKeyboard->setIncludeKey(75, 1, 2);
         }
         break;
     case cUIState::kONKEYBOARDEND: {
-        char* name = (char*)this + 0x9C;
-        if (cGameComm_getQueuedChat(cGameComm_mGameComm, name, 65) != 0) {
-            PRIVATEMESSAGE_addChatLine(name, 0);
+        char* message = mszMessage;
+        if (cGameComm_getQueuedChat(cGameComm_mGameComm, message, 65) != 0) {
+            addChatLine(message, 0);
         }
-        char* typedText = *(char**)((char*)this + 0xE0) + 0x74;
+        char* typedText = mpKeyboard->mszEditString;
         if (strlen(typedText) != 0) {
             cGameComm_sendChat(cGameComm_mGameComm, typedText);
-            PRIVATEMESSAGE_addChatLine(typedText, 1);
+            addChatLine(typedText, 1);
         }
         break;
     }
@@ -1870,29 +1745,26 @@ void cOVState::PRIVATEMESSAGE_onWidgetEvent(void* item, unsigned int key)
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", cOVState_PRIVATEMESSAGE_openKeyboard);
 #ifdef SKIP_ASM
-extern "C" void cOVState_PRIVATEMESSAGE_createKeyboard(cOVState* self, int a1, int a2, int a3, int a4);
-extern "C" void cKeyboardPopup_setStatic2(void* p, char* a);
-extern "C" void cKeyboardPopup_setInputText(void* p, char* a);
 
 /**
  * Opens the chat overlay's keyboard with a prompt and a starting text.
  *
- * cOVState_PRIVATEMESSAGE_createKeyboard creates and pushes the keyboard popup, cKeyboardPopup_setStatic2 sets its static (prompt) text to @p staticText and
- * cKeyboardPopup_setInputText its edit text to @p inputText.
+ * createKeyboard creates and pushes the keyboard popup (mpKeyboard), setStatic2 sets its static (prompt) text to
+ * @p staticText and setInputText its edit text to @p inputText.
  *
- * @param textObj  stored at +0xDC by cOVState_PRIVATEMESSAGE_createKeyboard (the callers pass 0)
+ * @param textObj  stored in unk_0DC by createKeyboard (the callers pass 0)
  * @param staticText  the prompt text (a char*)
  * @param inputText  the initial edit text (a char*)
  * @param password  nonzero for a password keyboard
  * @param miscData  the popup's miMiscData
  * @param maxChars  the text length limit
  */
-void cOVState::PRIVATEMESSAGE_openKeyboard(int textObj, char* staticText, char* inputText, int password, int miscData,
+void cOVState_PRIVATEMESSAGE::openKeyboard(int textObj, char* staticText, char* inputText, int password, int miscData,
                                            int maxChars)
 {
-    ((cOVState*)this)->PRIVATEMESSAGE_createKeyboard(textObj, password, miscData, maxChars);
-    cKeyboardPopup_setStatic2(*(void**)((char*)this + 0xE0), staticText);
-    cKeyboardPopup_setInputText(*(void**)((char*)this + 0xE0), inputText);
+    createKeyboard(textObj, password, miscData, maxChars);
+    mpKeyboard->setStatic2(staticText);
+    mpKeyboard->setInputText(inputText);
 }
 #endif
 
@@ -1902,36 +1774,35 @@ INCLUDE_ASM("fe/ovstatetrophy", cOVState_PRIVATEMESSAGE_createKeyboard);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cKeyboardPopup_cKeyboardPopup(void* mem, void* engine, void* owner, int a3, int a4);
 extern "C" void cUIStateStack_pushPopup(void* list, void* item);
-extern "C" void cKeyboardPopup_setMaxCharacters(void* self, int v);
-extern "C" void cKeyboardPopup_setIncludeKey(void* self, int i, int v, int mode);
-extern "C" void cKeyboardPopup_setIncludeQuickKeyRow(void* self, int v);
 extern char str_cKeyboardPopup_b[];
 
 /**
  * Creates the chat overlay's keyboard popup and pushes it on the UI state stack.
  *
  * Allocates a 1092-byte cKeyboardPopup ("cKeyboardPopup", flags 0x100), constructs it for this state's engine with this
- * state as owner, @p password and controller bits 0xF, stores it at +0xE0 and pushes it with cUIStateStack_pushPopup on
- * the stack reached through the screen (mpScreen + 0xD0, then + 0x10, + 0x18). Then it sets the popup's miMiscData
- * to @p miscData, cKeyboardPopup_setMaxCharacters(@p maxChars), meType 0, includes key 75 and keys 0..13
- * (cKeyboardPopup_setIncludeKey, cKeyboardPopup_setIncludeQuickKeyRow), sets mbCallParentsUpdate and stores @p textObj at +0xDC.
+ * state as owner, @p password and controller bits 0xF, stores it in mpKeyboard and pushes it with
+ * cUIStateStack_pushPopup on the state stack of the screen's engine (mpScreen->mpState->mpEngine). Then it sets the
+ * popup's miMiscData to @p miscData, setMaxCharacters(@p maxChars), meType 0, includes key 75 and keys 0..13
+ * (setIncludeKey, setIncludeQuickKeyRow), sets mbCallParentsUpdate and stores @p textObj in unk_0DC.
  *
- * @param textObj  stored at +0xDC (the callers pass 0)
+ * @param textObj  stored in unk_0DC (the callers pass 0)
  * @param password  nonzero for a password keyboard
  * @param miscData  the popup's miMiscData
  * @param maxChars  the text length limit
  */
-void cOVState::PRIVATEMESSAGE_createKeyboard(int textObj, int password, int miscData, int maxChars)
+void cOVState_PRIVATEMESSAGE::createKeyboard(int textObj, int password, int miscData, int maxChars)
 {
-    void* w = cKeyboardPopup_cKeyboardPopup(cMemMan_alloc(1092, str_cKeyboardPopup_b, 0x100, 0), mpEngine, this, password, 0xF);
-    *(void**)((char*)this + 0xE0) = w;
-    cUIStateStack_pushPopup((char*)*(void**)((char*)*(void**)((char*)mpScreen + 0xD0) + 0x10) + 0x18, w);
-    *(int*)((char*)*(void**)((char*)this + 0xE0) + 0x18) = miscData;
-    cKeyboardPopup_setMaxCharacters(*(void**)((char*)this + 0xE0), maxChars);
-    *(int*)((char*)*(void**)((char*)this + 0xE0) + 0x43C) = 0;
-    cKeyboardPopup_setIncludeKey(*(void**)((char*)this + 0xE0), 75, 1, 2);
-    cKeyboardPopup_setIncludeQuickKeyRow(*(void**)((char*)this + 0xE0), 1);
-    *(int*)((char*)*(void**)((char*)this + 0xE0) + 0x440) = 1;
+    void* keyboard = cKeyboardPopup_cKeyboardPopup(cMemMan_alloc(1092, str_cKeyboardPopup_b, 0x100, 0), mpEngine, this,
+                                                   password, 0xF);
+    mpKeyboard = (cKeyboardPopup*)keyboard;
+    cUIStateStack_pushPopup(&mpScreen->mpState->mpEngine->mStateStack, keyboard);
+    mpKeyboard->miMiscData = miscData;
+    mpKeyboard->setMaxCharacters(maxChars);
+    mpKeyboard->meType = 0;
+    mpKeyboard->setIncludeKey(75, 1, 2);
+    mpKeyboard->setIncludeQuickKeyRow(1);
+    mpKeyboard->mbCallParentsUpdate = 1;
+    // unk_0DC has no evidence-backed name; it stays an offset store
     *(int*)((char*)this + 0xDC) = textObj;
 }
 #endif

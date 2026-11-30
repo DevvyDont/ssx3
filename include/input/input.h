@@ -19,12 +19,16 @@ struct cInput {
     cInputPad* Pad;                 // 0x00 [O]; [U] passed as the pad to cInputMap_getState / getValue
     cInputMap* Map;                 // 0x04 [O]; [U] the map whose statements getState / getValue evaluate
 
+    // [O] cInput(cInputPad * pad, cInputMap * map); [R] inlined after each new "Input" in cSSXApp::initload as the two
+    // out-of-line setter calls.
+    cInput(cInputPad* inputPad, cInputMap* map) { setPad(inputPad); setMap(map); }
+
     // Methods bound to their retail symbols by asm labels.
     float getValue(int state) __asm__("cInput_getValue");   // [O] float getValue(eInputStates)
     void getValue1(int state, int modifier) __asm__("cInput_getValue1");
     void getState1(int state, int modifier) __asm__("cInput_getState1");
-    void setPad(int val) __asm__("cInput_setPad__FPvi");
-    void setMap(int val) __asm__("cInput_setMap__FPvi");
+    void setPad(cInputPad* inputPad) __asm__("cInput_setPad__FPvi");   // [O] void setPad(cInputPad * pad)
+    void setMap(cInputMap* map) __asm__("cInput_setMap__FPvi");   // [O] void setMap(cInputMap * map)
     void* getState(int state) __asm__("cInput_getState__FPvi");
 };
 

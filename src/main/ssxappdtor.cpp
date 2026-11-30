@@ -1719,14 +1719,14 @@ INCLUDE_ASM("main/ssxappdtor", cInput_setPad__FPvi);
 /**
  * Sets an input's pad (+0x0).
  *
- * cSSXApp_initload, cInputSync_createlocalinput / createremoteinput and cPlaybackMan::cPlaybackMan call it on new
- * 8-byte "cInput" objects with a 0x2A4-byte "cInputPad" block.
+ * The cInput constructor (cSSXApp::initload, cInputSync_createlocalinput / createremoteinput) and
+ * cPlaybackMan::cPlaybackMan call it on new 8-byte "cInput" objects with a 0x2A4-byte "cInputPad" block.
  *
- * @param val  the pad (a pointer passed as an int)
+ * @param inputPad  the pad
  */
-void cInput::setPad(int val)
+void cInput::setPad(cInputPad* inputPad)
 {
-    Pad = (cInputPad*)val;
+    Pad = inputPad;
 }
 #endif
 
@@ -1736,13 +1736,13 @@ INCLUDE_ASM("main/ssxappdtor", cInput_setMap__FPvi);
 /**
  * Sets an input's input map (+0x4).
  *
- * Called right after cInput_setPad on the same new "cInput" objects.
+ * Called right after cInput::setPad on the same new "cInput" objects.
  *
- * @param val  the input map (passed as an int)
+ * @param map  the input map
  */
-void cInput::setMap(int val)
+void cInput::setMap(cInputMap* map)
 {
-    Map = (cInputMap*)val;
+    Map = map;
 }
 #endif
 

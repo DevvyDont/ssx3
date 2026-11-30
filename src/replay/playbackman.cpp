@@ -25,9 +25,6 @@ INCLUDE_ASM("replay/playbackman", __12cPlaybackMani);
 extern "C" void* cMemMan_alloc(unsigned int size, const char* tag, int flags, int d);
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-// PORT: the second argument is a pointer passed as int (mangled FPvi).
-void cInput_setPad(void* self, int buf);
-void cInput_setMap(void* self, int n);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern char* kPlaybackBigFmt;
 extern int kPlaybackPath;
@@ -68,11 +65,7 @@ cPlaybackMan::cPlaybackMan(int maxPlaybackFiles)
     RealInputPad = playerInput->Pad;
     InputPad = (cInputPad*)cMemMan_alloc(676, str_cInputPad, 0x20000000, 0);
     InputPad->NumButtons = 0;
-    cInput* replayStream = (cInput*)cMemMan_alloc(8, str_cInput, 0x20000000, 0);
-    // ORIGINAL-PTR: the retail symbols cInput_setPad__FPvi / cInput_setMap__FPvi mangle the pad and the map as int, so
-    // the original converted the pointers to them too
-    cInput_setPad(replayStream, (int)InputPad);
-    cInput_setMap(replayStream, (int)map);
+    cInput* replayStream = new (str_cInput, 0x20000000, 0) cInput(InputPad, map);
     Input = replayStream;
     char name[0x100];
     sprintf(name, kPlaybackBigFmt, kPlaybackPath);
