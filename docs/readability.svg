@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="840" height="150" viewBox="0 0 840 150" role="img" aria-labelledby="t d">
 <title id="t">SSX 3 readability</title>
-<desc id="d">Mean readability 4.70 of 5 over 15,107 functions (2026-11-30). score 5: 11,894, score 4: 2,427, score 3: 521, score 2: 155, score 1: 27, score 0: 83. Criteria met: documented 100% · named variables 94% · real C++ function 94% · real types 91% · no magic numbers 94%.</desc>
+<desc id="d">Mean readability 4.71 of 5 over 15,107 functions (2026-11-30). score 5: 11,935, score 4: 2,399, score 3: 510, score 2: 154, score 1: 26, score 0: 83. Criteria met: documented 100% · named variables 94% · real C++ function 94% · real types 91% · no magic numbers 94%.</desc>
 <style>
   .surface { fill: #fcfcfb; } text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; fill: #0b0b0b; }
   .ink2 { fill: #52514e; } .muted { fill: #898781; } .track { fill: #c3c2b7; } .rule { stroke: #e1e0d9; stroke-width: 1; }
@@ -14,19 +14,19 @@
 </style>
 <rect class="surface" width="840" height="150" rx="8"/>
 <text x="20" y="34" font-size="14" font-weight="600">Readability</text>
-<text x="124" y="34" font-size="14" font-weight="600">4.70 / 5 mean</text>
+<text x="124" y="34" font-size="14" font-weight="600">4.71 / 5 mean</text>
 <text x="820" y="34" font-size="13" class="ink2 num" text-anchor="end">15,107 functions, scored 0-5</text>
-<clipPath id="rclip20_44_800"><rect x="20" y="44" width="800" height="20" rx="4"/></clipPath><g clip-path="url(#rclip20_44_800)"><rect class="s5" x="20.00" y="44" width="621.98" height="20"><title>Functions · score 5 (fully readable): 11,894 functions (78.7%)</title></rect><rect class="s4" x="643.98" y="44" width="126.92" height="20"><title>Functions · score 4: 2,427 functions (16.1%)</title></rect><rect class="s3" x="772.90" y="44" width="27.24" height="20"><title>Functions · score 3: 521 functions (3.4%)</title></rect><rect class="s2" x="802.14" y="44" width="8.11" height="20"><title>Functions · score 2: 155 functions (1.0%)</title></rect><rect class="s1" x="812.25" y="44" width="1.41" height="20"><title>Functions · score 1: 27 functions (0.2%)</title></rect><rect class="track" x="815.66" y="44" width="4.34" height="20"><title>Functions · score 0 or not matched: 83 functions (0.5%)</title></rect></g>
+<clipPath id="rclip20_44_800"><rect x="20" y="44" width="800" height="20" rx="4"/></clipPath><g clip-path="url(#rclip20_44_800)"><rect class="s5" x="20.00" y="44" width="624.12" height="20"><title>Functions · score 5 (fully readable): 11,935 functions (79.0%)</title></rect><rect class="s4" x="646.12" y="44" width="125.45" height="20"><title>Functions · score 4: 2,399 functions (15.9%)</title></rect><rect class="s3" x="773.58" y="44" width="26.67" height="20"><title>Functions · score 3: 510 functions (3.4%)</title></rect><rect class="s2" x="802.25" y="44" width="8.05" height="20"><title>Functions · score 2: 154 functions (1.0%)</title></rect><rect class="s1" x="812.30" y="44" width="1.36" height="20"><title>Functions · score 1: 26 functions (0.2%)</title></rect><rect class="track" x="815.66" y="44" width="4.34" height="20"><title>Functions · score 0 or not matched: 83 functions (0.5%)</title></rect></g>
 <rect class="s5" x="20" y="72" width="12" height="12" rx="3"/>
-<text x="38" y="82" font-size="12"><tspan>score 5 (fully readable)</tspan><tspan class="muted num"> · 11,894</tspan></text>
+<text x="38" y="82" font-size="12"><tspan>score 5 (fully readable)</tspan><tspan class="muted num"> · 11,935</tspan></text>
 <rect class="s4" x="308" y="72" width="12" height="12" rx="3"/>
-<text x="326" y="82" font-size="12"><tspan>score 4</tspan><tspan class="muted num"> · 2,427</tspan></text>
+<text x="326" y="82" font-size="12"><tspan>score 4</tspan><tspan class="muted num"> · 2,399</tspan></text>
 <rect class="s3" x="456" y="72" width="12" height="12" rx="3"/>
-<text x="474" y="82" font-size="12"><tspan>score 3</tspan><tspan class="muted num"> · 521</tspan></text>
+<text x="474" y="82" font-size="12"><tspan>score 3</tspan><tspan class="muted num"> · 510</tspan></text>
 <rect class="s2" x="590" y="72" width="12" height="12" rx="3"/>
-<text x="608" y="82" font-size="12"><tspan>score 2</tspan><tspan class="muted num"> · 155</tspan></text>
+<text x="608" y="82" font-size="12"><tspan>score 2</tspan><tspan class="muted num"> · 154</tspan></text>
 <rect class="s1" x="20" y="94" width="12" height="12" rx="3"/>
-<text x="38" y="104" font-size="12"><tspan>score 1</tspan><tspan class="muted num"> · 27</tspan></text>
+<text x="38" y="104" font-size="12"><tspan>score 1</tspan><tspan class="muted num"> · 26</tspan></text>
 <rect class="track" x="146" y="94" width="12" height="12" rx="3"/>
 <text x="164" y="104" font-size="12"><tspan>score 0 or not matched</tspan><tspan class="muted num"> · 83</tspan></text>
 <text x="20" y="128" font-size="12" class="ink2">Criteria met: documented 100% · named variables 94% · real C++ function 94% · real types 91% · no magic numbers 94%</text>
