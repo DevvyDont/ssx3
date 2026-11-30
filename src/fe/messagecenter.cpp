@@ -24,8 +24,8 @@ extern "C" int USTR_length(unsigned short* s);
 void cMemMan_free(void* p);
 extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, int n);
 extern "C" void cUIText_setUnicodeString(void* text, void* p);
-// getDollarString formats a money amount; the unit declares its parameter as void*.
-extern "C" const char* getDollarString_amount(int amount) __asm__("getDollarString");
+// getDollarString formats a money amount (defined below).
+extern "C" const char* getDollarString(int amount);
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern char str_cFEStateRequestLine[];
 extern char str_helptext[];
@@ -155,7 +155,7 @@ extern "C" void cFEStateRequestLine_onWidgetCreate(sReqLine_6F98* self, cUIThing
         }
     } else if (hash == GetHashValue32(str_you_have_answer)) {
         self->w1E0 = w;
-        cUIText_setAsciiString((cUIText*)self->w1E0, getDollarString_amount(self->count));
+        cUIText_setAsciiString((cUIText*)self->w1E0, getDollarString(self->count));
         if (self->f16C == 0) {
             show_6F98(w, 0);
         }
@@ -933,7 +933,7 @@ INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_updateCash);
 #ifdef SKIP_ASM
 struct cUIText;
 void cUIText_setAsciiString(cUIText* self, const char* str);
-extern "C" const char* getDollarString(void* a0);
+extern "C" const char* getDollarString(int amount);
 
 /**
  * Shows the player's cash (+0x168) in the cash text (+0x1E0) through getDollarString(), when the text exists.
@@ -941,7 +941,7 @@ extern "C" const char* getDollarString(void* a0);
 void cFEStateRequestLine::updateCash()
 {
     if (mpCash != 0) {
-        cUIText_setAsciiString(mpCash, getDollarString((void*)mMoney));
+        cUIText_setAsciiString(mpCash, getDollarString(mMoney));
     }
 }
 #endif
@@ -988,7 +988,7 @@ void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __a
 extern "C" void* cFEStateRequestLine_getSongArtist(cFEStateRequestLine* self, int i);
 // PORT: cFEStateRequestLine_getSongCost__FPv is called with (self, idx) here; bind the 2-arg form to that symbol.
 int cFEStateRequestLine_getSongCost_2(void* self, int idx) __asm__("cFEStateRequestLine_getSongCost__FPv");
-extern "C" const char* getDollarString(void* a0);
+extern "C" const char* getDollarString(int amount);
 struct cUIText;
 void cUIText_setAsciiString(cUIText* self, const char* str);
 void cUIText_setUnicodeStringByID(cUIText* text, int id);
@@ -1043,7 +1043,7 @@ void cFEStateRequestLine::updateHilightedSongInfo(int idx)
             self->mpCostText->setVisible(1);
         }
     } else {
-        cUIText_setAsciiString(self->mpCost, getDollarString((void*)cFEStateRequestLine_getSongCost_2(self, idx)));
+        cUIText_setAsciiString(self->mpCost, getDollarString(cFEStateRequestLine_getSongCost_2(self, idx)));
         if (self->mInStore) {
             self->mpCostText->setVisible(1);
         }
@@ -1211,14 +1211,12 @@ struct cBEOptionInterface_8AF0 {
  * Money format 0 gives "$ 1,234", 2 gives "$ 1.234", and 1 and 3 give "1 234 $". Negative amounts get a '-'.
  * The text is built in the static buffer getDollarString_FinalString, which the next call overwrites.
  *
- * @param amount_  the amount, passed as void*
+ * @param amount  the amount ([O] char* getDollarString(int value))
  * @return the formatted string
  */
 // Formats a money amount with the currency sign and thousands separator chosen in the options.
-extern "C" const char* getDollarString(void* amount_)
+extern "C" const char* getDollarString(int amount)
 {
-    // PORT: callers in this unit declare the amount parameter as void*.
-    int amount = (int)amount_;
     int prefix = 1;
     char sep = ' ';
     char n;

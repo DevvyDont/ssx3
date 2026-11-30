@@ -62,7 +62,7 @@ struct cInSeq {
     int ReadyPlayer(void* src) __asm__("cInSeq_ReadyPlayer");
     void RecyclePlayer(int playerID) __asm__("cInSeq_RecyclePlayer");
     void RecycleAll() __asm__("cInSeq_RecycleAll");
-    void Preview(int playerID, int flag) __asm__("cInSeq_Preview");
+    void Preview(int playerID, cInSeqComm* pPreviewCommInterface) __asm__("cInSeq_Preview");
     void* Play(int playerID, int loopScript) __asm__("cInSeq_Play");
     void PlayAll(int loopScript) __asm__("cInSeq_PlayAll");
     void Stop(int playerID) __asm__("cInSeq_Stop");
@@ -74,7 +74,9 @@ struct cInSeq {
     void* GetPlayer(int playerID) __asm__("cInSeq_GetPlayer");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    cInSeq(void* pHeap, void* heapSize, unsigned int count, int tag);
+    // The retail symbol __6cInSeqPvT1Uii is g++'s mangling of this build's signature (void*, void*, unsigned int,
+    // int); On Tour's later one is (char* pHeap, unsigned int heapSize, int maxScripts, cInSeqComm* pCommInterface).
+    cInSeq(void* pHeap, void* heapSize, unsigned int count, int commInterface);
     ~cInSeq();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };

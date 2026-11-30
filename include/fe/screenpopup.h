@@ -156,10 +156,10 @@ struct cScreenPopup : public cUIState {
     float centerOffset() __asm__("cScreenPopup_centerOffset");
     void centerPopup() __asm__("cScreenPopup_centerPopup");
     void FillTextEntryBox() __asm__("cScreenPopup_FillTextEntryBox");
-    void setTextString2(cUIText* text, int* info) __asm__("cScreenPopup_setTextString2");
-    void setTextString1(void* dst, int* info) __asm__("cScreenPopup_setTextString1");
+    void setTextString2(cUIText* text, const tPopupElement* info) __asm__("cScreenPopup_setTextString2");
+    void setTextString1(cBXString& dst, const tPopupElement* info) __asm__("cScreenPopup_setTextString1");
     void setTextString(void* dst, cUIText* text) __asm__("cScreenPopup_setTextString");
-    void getStringSize(cUIText* text, int* info, float* out) __asm__("cScreenPopup_getStringSize");
+    void getStringSize(cUIText* text, const tPopupElement* info, tRect* out) __asm__("cScreenPopup_getStringSize");
     void getStringSize1(cUIText* text, const char* str, tRect* out) __asm__("cScreenPopup_getStringSize1");
     void getStringSize2(cUIText* text, const char* str, tRect* out) __asm__("cScreenPopup_getStringSize2");
     void getStringSize3(void* obj, tRect* out) __asm__("cScreenPopup_getStringSize3");
@@ -168,19 +168,24 @@ struct cScreenPopup : public cUIState {
     void adjustButtonPosition() __asm__("cScreenPopup_adjustButtonPosition");
     void changePivot(cUIThing* obj, unsigned char state, float fOffset) __asm__("cScreenPopup_changePivot");
     void restoreElements() __asm__("cScreenPopup_restoreElements");
-    void getTextBoxSize(int* item, float* size, int flag, float extra) __asm__("cScreenPopup_getTextBoxSize");
-    void getTextBoxSize1(void* text, unsigned short* str, float* size) __asm__("cScreenPopup_getTextBoxSize1");
-    void getTextBoxSize2(cUIText* text, const char* str, int sizePtr) __asm__("cScreenPopup_getTextBoxSize2");
-    void getMessageLineWrapSize1(int* msg, t3Vector* out) __asm__("cScreenPopup_getMessageLineWrapSize1");
-    void getMessageLineWrapSize2(cUIText* text, void* strp, t3Vector* outp)
+    void getTextBoxSize(const tPopupElement* item, t3Vector* size, int flag, float extra)
+        __asm__("cScreenPopup_getTextBoxSize");
+    void getTextBoxSize1(cUIText* text, const unsigned short* str, t3Vector* size)
+        __asm__("cScreenPopup_getTextBoxSize1");
+    void getTextBoxSize2(cUIText* text, const char* str, t3Vector* size) __asm__("cScreenPopup_getTextBoxSize2");
+    void getMessageLineWrapSize1(const tPopupElement* msg, t3Vector* out)
+        __asm__("cScreenPopup_getMessageLineWrapSize1");
+    void getMessageLineWrapSize2(cUIText* text, const unsigned short* strp, t3Vector* outp)
         __asm__("cScreenPopup_getMessageLineWrapSize2");
     void getMessageLineWrapSize(cUIText* pText, const char* pString, t3Vector* pvSize)
         __asm__("cScreenPopup_getMessageLineWrapSize");
-    void getTextBoxWrapSize(void* ptElement, void* vSize, int which, float bMessage)
+    void getTextBoxWrapSize(const tPopupElement* ptElement, t3Vector* vSize, int which, float bMessage)
         __asm__("cScreenPopup_getTextBoxWrapSize");
-    void getTextBoxWrapSize1(cUIText* text, void* strp, float* out) __asm__("cScreenPopup_getTextBoxWrapSize1");
-    void getTextBoxWrapSize2(cUIText* text, const char* str, int sizePtr) __asm__("cScreenPopup_getTextBoxWrapSize2");
-    void increaseBoxSize(float* size, float* item) __asm__("cScreenPopup_increaseBoxSize");
+    void getTextBoxWrapSize1(cUIText* text, const unsigned short* str, t3Vector* out)
+        __asm__("cScreenPopup_getTextBoxWrapSize1");
+    void getTextBoxWrapSize2(cUIText* text, const char* str, t3Vector* size)
+        __asm__("cScreenPopup_getTextBoxWrapSize2");
+    void increaseBoxSize(t3Vector* size, tRect* item) __asm__("cScreenPopup_increaseBoxSize");
     void createConfirmationPopup(int idx) __asm__("cScreenPopup_createConfirmationPopup");
     void adjustLayer(int layerOffset) __asm__("cScreenPopup_adjustLayer");
     void setStatic(int idx, int bStatic) __asm__("cScreenPopup_setStatic");

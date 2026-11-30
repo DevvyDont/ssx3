@@ -267,7 +267,6 @@ bool cScreenPopup::onLoseTransition()
 INCLUDE_ASM("fe/fepopup", cScreenPopup_redrawPopup);
 #ifdef SKIP_ASM
 struct sColor_7738;
-struct sColor5DD8 { int r, g, b; };
 extern "C" void cScreenPopup_restoreElements(cScreenPopup* self);
 extern "C" void cScreenPopup_initScreenPopup(cScreenPopup* self, cPopupInfo* p);
 extern "C" void cScreenPopup_scaleBackground(cScreenPopup* self, t3Vector* color);
@@ -284,8 +283,8 @@ void cScreenPopup::redrawPopup()
     if (mbFirstGainTran != 0) {
         restoreElements();
         initScreenPopup((cPopupInfo*)&info);
-        sColor5DD8 bgScale = *(sColor5DD8*)&mvCurrentScale;
-        scaleBackground((t3Vector*)&bgScale);
+        t3Vector bgScale = mvCurrentScale;
+        scaleBackground(&bgScale);
         onGainFocus(0);
     }
 }
@@ -624,7 +623,6 @@ INCLUDE_ASM("fe/fepopup", cScreenPopup_initScreenPopup);
 #ifdef SKIP_ASM
 struct cUIText;
 extern "C" void cScreenPopup_FillObjectPointers(cScreenPopup* self);
-extern "C" tConfirmElement* cPopupInfo_getPopupConfirmation(cPopupInfo* info, int i);
 extern "C" void cScreenPopup_createTitleBar(cScreenPopup* self, cPopupInfo* a1);
 extern "C" void cScreenPopup_setPopupMessage(cScreenPopup* self, cPopupInfo* a1);
 extern "C" void cScreenPopup_FillOptions(cScreenPopup* self, cPopupInfo* a1);
@@ -667,7 +665,7 @@ void cScreenPopup::initScreenPopup(cPopupInfo* info)
     else
         mvCurSize = t3VectorInit(300.0f, 0.0f, 0.0f);
     for (int i = 0; i < 5; i++)
-        mtConfirmation[i] = *cPopupInfo_getPopupConfirmation(info, i);
+        mtConfirmation[i] = *info->getPopupConfirmation(i);
     t3Vector offset = info->mvOffset;
     mvOffset = offset;
     createTitleBar(info);
@@ -699,11 +697,7 @@ INCLUDE_ASM("fe/fepopup", cScreenPopup_handleEntryBox);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct cUIText;
 extern t3Vector t3vect_Zero_6D30 __asm__("t3vect_Zero");
-extern "C" void cScreenPopup_setTextString1(cScreenPopup* self, void* dst, int* info);
-extern "C" void cScreenPopup_setTextString2(cScreenPopup* self, cUIText* text, int* info);
 extern "C" void cScreenPopup_getStringSize3(cScreenPopup* self, void* obj, tRect* out);
-extern "C" void cScreenPopup_getStringSize(cScreenPopup* self, cUIText* text, int* info, float* out);
-extern "C" void cScreenPopup_increaseBoxSize(cScreenPopup* self, float* size, float* item);
 
 /**
  * Shows or hides the popup's text-entry widgets, depending on whether the popup is a text-entry popup.
@@ -718,29 +712,27 @@ extern "C" void cScreenPopup_increaseBoxSize(cScreenPopup* self, float* size, fl
  */
 bool cScreenPopup::handleEntryBox(cPopupInfo* infop)
 {
-    int* info = (int*)infop;
     cScreenPopup* screenPopup = this;
-    float size[4];
-    if (info[0] == ePopupType_EntryBox) {
+    tRect size;
+    if (infop->meType == ePopupType_EntryBox) {
         t3Vector pos = t3vect_Zero_6D30;
         float w = 0.0f;
         if (screenPopup->mpStaticBox != 0) {
-            float item[4];
-            int* it = info + 5;
-            setTextString2(screenPopup->mpStaticBox, it);
-            getStringSize3(screenPopup->mpStaticBox, (tRect*)size);
-            getStringSize(screenPopup->mpStaticBox, it, item);
-            w = item[2];
+            tRect item;
+            setTextString2(screenPopup->mpStaticBox, &infop->mtEntryBoxTitle);
+            getStringSize3(screenPopup->mpStaticBox, &size);
+            getStringSize(screenPopup->mpStaticBox, &infop->mtEntryBoxTitle, &item);
+            w = item.W;
             pos = screenPopup->mpStaticBox->mPosition;
             screenPopup->mpStaticBox->setStatic(0);
             screenPopup->mpStaticBox->setVisible(1);
         }
         if (screenPopup->mpEnterBox != 0) {
-            setTextString1(&mszInputText, info + 7);
+            setTextString1(mszInputText, &infop->mtEntryBoxInitial);
             t3Vector boxPos = pos;
             boxPos.x = boxPos.x + w + 10.0f;
             screenPopup->mpEnterBox->mPosition = boxPos;
-            increaseBoxSize((float*)&mvCurSize, size);
+            increaseBoxSize(&mvCurSize, &size);
             screenPopup->mpEnterBox->setStatic(0);
             screenPopup->mpEnterBox->setVisible(1);
         }
@@ -751,7 +743,7 @@ bool cScreenPopup::handleEntryBox(cPopupInfo* infop)
         if (screenPopup->mpEnterBoxBackground != 0) {
             screenPopup->mpEnterBoxBackground->setVisible(1);
         }
-        info[0] = ePopupType_1Option;
+        infop->meType = ePopupType_1Option;
         return true;
     }
     if (screenPopup->mpTextBoxPair != 0) {
@@ -769,8 +761,8 @@ bool cScreenPopup::handleEntryBox(cPopupInfo* infop)
     if (screenPopup->mpEnterBoxBackground != 0) {
         screenPopup->mpEnterBoxBackground->setVisible(0);
     }
-    getStringSize3(screenPopup->mpEnterBox, (tRect*)size);
-    increaseBoxSize((float*)&mvCurSize, size);
+    getStringSize3(screenPopup->mpEnterBox, &size);
+    increaseBoxSize(&mvCurSize, &size);
     return false;
 }
 #endif
@@ -778,7 +770,6 @@ bool cScreenPopup::handleEntryBox(cPopupInfo* infop)
 //100%
 INCLUDE_ASM("fe/fepopup", cScreenPopup_handlePostPending);
 #ifdef SKIP_ASM
-extern "C" void cScreenPopup_getTextBoxWrapSize(cScreenPopup* self, void* a, void* b, int which, float t);
 extern "C" void cScreenPopup_changePivot(cScreenPopup* self, cUIThing* obj, unsigned char state, float t);
 
 /**
@@ -799,7 +790,7 @@ void cScreenPopup::handlePostPending(cPopupInfo* pInfo)
             t3Vector textPos = mvPosTitle;
             textPos.y += mvCurSize.y;
             postText->mPosition = textPos;
-            getTextBoxWrapSize((char*)&pInfo->mtPostPending, (char*)&mvCurSize, 0, 10.0f);
+            getTextBoxWrapSize(&pInfo->mtPostPending, &mvCurSize, 0, 10.0f);
             if (mbCenterText != 0) {
                 changePivot(mpPostText, kPivotTopCenter, 0.0f);
             }
@@ -856,8 +847,6 @@ INCLUDE_ASM("fe/fepopup", cScreenPopup_setPopupMessage);
 #ifdef SKIP_ASM
 extern t3Vector t3vect_Zero;
 extern "C" void cScreenPopup_setTextObjectSize(cScreenPopup* self, t3Vector* v);
-extern "C" void cScreenPopup_getMessageLineWrapSize1(cScreenPopup* self, int* msg, t3Vector* out);
-extern "C" void cScreenPopup_getTextBoxWrapSize(cScreenPopup* self, void* a, void* b, int which, float t);
 extern "C" void cScreenPopup_changePivot(cScreenPopup* self, cUIThing* obj, unsigned char state, float t);
 
 /**
@@ -877,14 +866,13 @@ void cScreenPopup::setPopupMessage(cPopupInfo* pInfo)
         t3Vector textPos = mvPosTitle;
         textPos.y += mvCurSize.y;
         messageText->mPosition = textPos;
-        char* message = (char*)&pInfo->mtMessage;
         if (mbCenterText != 0) {
             t3Vector wrapSize = t3vect_Zero;
-            getMessageLineWrapSize1((int*)message, &wrapSize);
+            getMessageLineWrapSize1(&pInfo->mtMessage, &wrapSize);
             if (wrapSize.x > mvCurSize.x)
                 setTextObjectSize(&wrapSize);
         }
-        getTextBoxWrapSize(message, (char*)&mvCurSize, 1, 10.0f);
+        getTextBoxWrapSize(&pInfo->mtMessage, &mvCurSize, 1, 10.0f);
         if (mbCenterText != 0)
             changePivot(mpMessageText, kPivotTopCenter, 0.0f);
     }
@@ -897,11 +885,7 @@ INCLUDE_ASM("fe/fepopup", cScreenPopup_FillOptions);
 #ifdef SKIP_ASM
 struct cUIText;
 extern "C" bool cScreenPopup_handleEntryBox(cScreenPopup* self, cPopupInfo* info);
-extern "C" int* cPopupInfo_getPopupOptionNames(void* info, int i);
-extern "C" void cScreenPopup_setTextString2(cScreenPopup* self, cUIText* text, int* info);
 extern "C" void cScreenPopup_getStringSize3(cScreenPopup* self, void* obj, tRect* out);
-extern "C" void cScreenPopup_getStringSize(cScreenPopup* self, cUIText* text, int* info, float* out);
-extern "C" void cScreenPopup_increaseBoxSize(cScreenPopup* self, float* size, float* item);
 
 /**
  * Fills the popup's option texts from its description and hides the unused ones.
@@ -915,50 +899,49 @@ extern "C" void cScreenPopup_increaseBoxSize(cScreenPopup* self, float* size, fl
  */
 void cScreenPopup::FillOptions(cPopupInfo* infop)
 {
-    int* info = (int*)infop;
-    switch (info[0]) {
+    switch (infop->meType) {
     case ePopupType_NoButton:
-        *(int*)&mpMenu->mAttrMenu |= 8;
+        mpMenu->mAttrMenu.mDisableDirSound = true;
         break;
     case ePopupType_1Option:
-        *(int*)&mpMenu->mAttrMenu |= 8;
+        mpMenu->mAttrMenu.mDisableDirSound = true;
         break;
     default:
-        *(int*)&mpMenu->mAttrMenu &= ~8;
+        mpMenu->mAttrMenu.mDisableDirSound = false;
         break;
     }
-    *(int*)&mvButtonOffset = 0;
-    *(int*)&mvLargestOption = 0;
-    bool hasEntryBox = handleEntryBox((cPopupInfo*)info);
-    if (info[0] == 0)
+    mvButtonOffset.x = 0.0f;
+    mvLargestOption.x = 0.0f;
+    bool hasEntryBox = handleEntryBox(infop);
+    if (infop->meType == 0)
         mpButtonGroup->setVisible(0);
     else
         mpButtonGroup->setVisible(1);
-    for (int i = info[0]; i < 5; i++) {
+    for (int i = infop->meType; i < 5; i++) {
         if (mpOptions[i] != 0) {
             mpOptions[i]->setStatic(1);
             mpOptions[i]->setVisible(0);
         }
     }
-    for (int j = 0; j < info[0]; j++) {
+    for (int j = 0; j < infop->meType; j++) {
         cUIText* itemObj = mpOptions[j];
         if (itemObj != 0) {
-            float size[4];
-            float item[4];
-            int* it = cPopupInfo_getPopupOptionNames(info, j);
-            setTextString2(itemObj, it);
-            getStringSize3(itemObj, (tRect*)size);
-            getStringSize(itemObj, it, item);
-            if (mvLargestOption.x < item[2])
-                mvLargestOption.x = item[2];
-            increaseBoxSize((float*)&mvCurSize, size);
+            tRect size;
+            tRect item;
+            tPopupElement* optionName = infop->getPopupOptionNames(j);
+            setTextString2(itemObj, optionName);
+            getStringSize3(itemObj, &size);
+            getStringSize(itemObj, optionName, &item);
+            if (mvLargestOption.x < item.W)
+                mvLargestOption.x = item.W;
+            increaseBoxSize(&mvCurSize, &size);
             itemObj->setStatic(0);
             itemObj->setVisible(1);
         }
     }
     mvCurSize.y += 10.0f;
     if (hasEntryBox)
-        info[0] = ePopupType_EntryBox;
+        infop->meType = ePopupType_EntryBox;
 }
 #endif
 
@@ -1315,9 +1298,6 @@ void cScreenPopup::FillTextEntryBox()
 INCLUDE_ASM("fe/fepopup", cScreenPopup_setTextString2);
 #ifdef SKIP_ASM
 struct cUIText;
-void cUIText_setAsciiString(cUIText* self, const char* str);
-void cUIText_setUnicodeStringByID(cUIText* text, int id);
-extern "C" void cUIText_setUnicodeString(cUIText* text, void* p);
 extern char str_empty_d[];
 
 /**
@@ -1328,22 +1308,22 @@ extern char str_empty_d[];
  * Invalid sets the empty string str_empty_d. Other types leave the text unchanged.
  *
  * @param text  the text widget to fill
- * @param info  the string element: eType at [0], the string or id at [1]
+ * @param info  the string element (On Tour: const tPopupElement *ptElement)
  */
-void cScreenPopup::setTextString2(cUIText* text, int* info)
+void cScreenPopup::setTextString2(cUIText* text, const tPopupElement* info)
 {
-    switch (info[0]) {
+    switch (info->eType) {
     case ePopupStringType_Unicode:
-        cUIText_setUnicodeString(text, (void*)info[1]);
+        text->setUnicodeString(info->pustr);
         break;
     case ePopupStringType_Ascii:
-        cUIText_setAsciiString(text, (const char*)info[1]);
+        text->setAsciiString(info->psz);
         break;
     case ePopupStringType_ID:
-        cUIText_setUnicodeStringByID(text, info[1]);
+        text->setUnicodeStringByID(info->ui);
         break;
     case ePopupStringType_Invalid:
-        cUIText_setAsciiString(text, str_empty_d);
+        text->setAsciiString(str_empty_d);
         break;
     }
 }
@@ -1352,9 +1332,8 @@ void cScreenPopup::setTextString2(cUIText* text, int* info)
 //100%
 INCLUDE_ASM("fe/fepopup", cScreenPopup_setTextString1);
 #ifdef SKIP_ASM
-extern "C" int USTR_length(unsigned short* s);
-extern "C" char* strcpy2(char* dst, unsigned short* src);
-extern "C" void* cBXString_operatorE1(void* self, const char* str);
+extern "C" int USTR_length(const unsigned short* s);
+extern "C" char* strcpy2(char* dst, const unsigned short* src);
 void cMemMan_free(void* ptr);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
@@ -1372,43 +1351,43 @@ extern char str_empty_d[];
  * element gives an empty string.
  *
  * @param dst  the cBXString to set (On Tour: cBXString &bxString)
- * @param info  the popup element (On Tour: const tPopupElement *ptElement): type, then the string or id
+ * @param info  the popup element (On Tour: const tPopupElement *ptElement)
  */
-void cScreenPopup::setTextString1(void* dst, int* info)
+void cScreenPopup::setTextString1(cBXString& dst, const tPopupElement* info)
 {
-    switch (info[0]) {
+    switch (info->eType) {
     case ePopupStringType_Unicode: {
-        unsigned short* unicode = (unsigned short*)info[1];
+        const unsigned short* unicode = info->pustr;
         char* buf = (char*)operator_new_tag(USTR_length(unicode) + 1, str_setTextString, 0x100, 0);
-        strcpy2(buf, (unsigned short*)info[1]);
-        cBXString_operatorE1(dst, buf);
+        strcpy2(buf, info->pustr);
+        dst = buf;
         if (buf != 0) {
             cMemMan_free(buf);
         }
         break;
     }
     case ePopupStringType_Ascii:
-        cBXString_operatorE1(dst, (const char*)info[1]);
+        dst = info->psz;
         break;
     case ePopupStringType_ID: {
         cFELocale* locale = SSXApp->FELocale;
-        unsigned short* str = locale->getStringByHash(info[1]);
+        unsigned short* str = locale->getStringByHash(info->ui);
         if (str) {
             char* buf = (char*)operator_new_tag(USTR_length(str) + 1, str_setTextString, 0x100, 0);
             strcpy2(buf, str);
-            cBXString_operatorE1(dst, buf);
+            dst = buf;
             if (buf != 0) {
                 cMemMan_free(buf);
             }
         } else {
             char idText[0x40];
-            sprintf(idText, str_String_pct_08x, info[1]);
-            cBXString_operatorE1(dst, idText);
+            sprintf(idText, str_String_pct_08x, info->ui);
+            dst = idText;
         }
         break;
     }
     case ePopupStringType_Invalid:
-        cBXString_operatorE1(dst, str_empty_d);
+        dst = str_empty_d;
         break;
     }
 }
@@ -1420,8 +1399,8 @@ INCLUDE_ASM("fe/fepopup", cScreenPopup_setTextString);
 struct cUIText;
 extern "C" char* cUIText_getAsciiString(cUIText* text);
 extern "C" unsigned short* cUIText_getUnicodeString(cUIText* text);
-extern "C" int USTR_length(unsigned short* s);
-extern "C" char* strcpy2(char* dst, unsigned short* src);
+extern "C" int USTR_length(const unsigned short* s);
+extern "C" char* strcpy2(char* dst, const unsigned short* src);
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
 void cMemMan_free(void* ptr);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
@@ -1479,10 +1458,10 @@ extern char str_String_pct_08x[];
  * %08x" of the id (64-byte stack buffer) as ascii. Invalid sets @p out[2] and @p out[3] (width and height) to 0.
  *
  * @param text  the text widget whose font and scale are used
- * @param info  the string element: eType at [0], the string or id at [1]
- * @param out   the result rectangle (four floats, written by the font's extent function)
+ * @param info  the string element (On Tour: const tPopupElement *ptElement)
+ * @param out   the result rectangle (written by the font's extent function)
  */
-void cScreenPopup::getStringSize(cUIText* text, int* info, float* out)
+void cScreenPopup::getStringSize(cUIText* text, const tPopupElement* info, tRect* out)
 {
     t3Vector textScale = text->mScale;
     cFont* scaledFont = (cFont*)cUIText_getFont(text);
@@ -1491,32 +1470,32 @@ void cScreenPopup::getStringSize(cUIText* text, int* info, float* out)
     scaledFont->Scale[0] = sx;
     scaledFont->Scale[1] = sy;
     cFont* measureFont;
-    switch (info[0]) {
+    switch (info->eType) {
     case ePopupStringType_Unicode:
         measureFont = (cFont*)cUIText_getFont(text);
-        cFont_textExtent1(measureFont, (const char*)info[1], out, 0, measureFont->Scale[0], measureFont->Scale[1]);
+        cFont_textExtent1(measureFont, (const char*)info->pustr, out, 0, measureFont->Scale[0], measureFont->Scale[1]);
         break;
     case ePopupStringType_Ascii:
         measureFont = (cFont*)cUIText_getFont(text);
-        cFont_textExtent(measureFont, (const char*)info[1], out, 0, measureFont->Scale[0], measureFont->Scale[1]);
+        cFont_textExtent(measureFont, info->psz, out, 0, measureFont->Scale[0], measureFont->Scale[1]);
         break;
     case ePopupStringType_ID: {
         cFELocale* feLocale = SSXApp->FELocale;
-        char* str = (char*)feLocale->getStringByHash(info[1]);
+        char* str = (char*)feLocale->getStringByHash(info->ui);
         if (str) {
             measureFont = (cFont*)cUIText_getFont(text);
             cFont_textExtent1(measureFont, str, out, 0, measureFont->Scale[0], measureFont->Scale[1]);
         } else {
             char buf[0x40];
-            sprintf(buf, str_String_pct_08x, info[1]);
+            sprintf(buf, str_String_pct_08x, info->ui);
             measureFont = (cFont*)cUIText_getFont(text);
             cFont_textExtent(measureFont, buf, out, 0, measureFont->Scale[0], measureFont->Scale[1]);
         }
         break;
     }
     case ePopupStringType_Invalid:
-        out[2] = 0.0f;
-        out[3] = 0.0f;
+        out->W = 0.0f;
+        out->H = 0.0f;
         break;
     }
 }
@@ -1611,9 +1590,6 @@ void cScreenPopup::getStringSize3(void* obj, tRect* out)
 INCLUDE_ASM("fe/fepopup", cScreenPopup_createTitleBar);
 #ifdef SKIP_ASM
 struct cUIText;
-extern "C" void cScreenPopup_setTextString2(cScreenPopup* self, cUIText* text, int* info);
-extern "C" void cScreenPopup_getStringSize(cScreenPopup* self, cUIText* text, int* info, float* out);
-extern "C" void cScreenPopup_increaseBoxSize(cScreenPopup* self, float* size, float* item);
 extern "C" void cScreenPopup_changePivot(cScreenPopup* self, cUIThing* obj, unsigned char state, float t);
 
 /**
@@ -1629,16 +1605,16 @@ void cScreenPopup::createTitleBar(cPopupInfo* pInfo)
 {
     cUIText* text = mpTitleText;
     if (text != 0) {
-        int* info = (int*)&pInfo->mtTitle;
+        tPopupElement* title = &pInfo->mtTitle;
         if (pInfo->mtTitle.eType != 0) {
-            float item[4];
-            setTextString2(text, info);
+            tRect item;
+            setTextString2(text, title);
             {
                 cUIThing* titleText = mpTitleText;
                 titleText->setVisible(1);
             }
-            getStringSize(mpTitleText, info, item);
-            increaseBoxSize((float*)&mvCurSize, item);
+            getStringSize(mpTitleText, title, &item);
+            increaseBoxSize(&mvCurSize, &item);
             mvCurSize.y += 5.0f;
             if (mbCenterText != 0) {
                 changePivot(mpTitleText, kPivotTopCenter, 0.0f);
@@ -1852,8 +1828,6 @@ void cScreenPopup::restoreElements()
 INCLUDE_ASM("fe/fepopup", cScreenPopup_getTextBoxSize);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cScreenPopup_getTextBoxSize1(cScreenPopup* self, void* text, unsigned short* str, float* size);
-extern "C" void cScreenPopup_getTextBoxSize2_s(void* self, void* text, const char* str, float* size) __asm__("cScreenPopup_getTextBoxSize2");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern char str_String_pct_08x[];
 
@@ -1871,40 +1845,40 @@ extern char str_String_pct_08x[];
  * @param flag   nonzero to measure with the message text, 0 with the post text
  * @param extra  gap added to the height
  */
-void cScreenPopup::getTextBoxSize(int* item, float* size, int flag, float extra)
+void cScreenPopup::getTextBoxSize(const tPopupElement* item, t3Vector* size, int flag, float extra)
 {
-    void* text;
+    cUIText* text;
     if (flag != 0)
-        text = (void*)mpMessageText;
+        text = mpMessageText;
     else
-        text = (void*)mpPostText;
+        text = mpPostText;
     if (text == 0)
         return;
-    switch (item[0]) {
+    switch (item->eType) {
     case ePopupStringType_Invalid:
         break;
     case ePopupStringType_Ascii:
-        cScreenPopup_getTextBoxSize2_s(((char*)this), text, (const char*)item[1], size);
+        getTextBoxSize2(text, item->psz, size);
         goto add;
     case ePopupStringType_Unicode:
-        getTextBoxSize1(text, (unsigned short*)item[1], size);
+        getTextBoxSize1(text, item->pustr, size);
         goto add;
     case ePopupStringType_ID: {
         cFELocale* locale = SSXApp->FELocale;
-        unsigned short* str = locale->getStringByHash(item[1]);
+        unsigned short* str = locale->getStringByHash(item->ui);
         if (str) {
             getTextBoxSize1(text, str, size);
             goto add;
         } else {
             char buf[0x40];
-            sprintf(buf, str_String_pct_08x, item[1]);
-            cScreenPopup_getTextBoxSize2_s(((char*)this), text, buf, size);
+            sprintf(buf, str_String_pct_08x, item->ui);
+            getTextBoxSize2(text, buf, size);
         }
         break;
     }
     default:
     add:
-        size[1] += extra;
+        size->y += extra;
         break;
     }
 }
@@ -1914,11 +1888,10 @@ void cScreenPopup::getTextBoxSize(int* item, float* size, int flag, float extra)
 INCLUDE_ASM("fe/fepopup", cScreenPopup_getTextBoxSize1);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" int USTR_length(unsigned short* s);
+extern "C" int USTR_length(const unsigned short* s);
 void cMemMan_free(void* ptr);
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" void cScreenPopup_getStringSize2(cScreenPopup* self, cUIText* text, const char* str, tRect* out);
-extern "C" void cScreenPopup_increaseBoxSize(cScreenPopup* self, float* size, float* item);
 extern char str_getTextBoxSize[];
 extern char gUSTRBackSlash1;
 
@@ -1933,11 +1906,11 @@ extern char gUSTRBackSlash1;
  * @param str   the unicode string
  * @param size  the box size (t3Vector) to grow
  */
-void cScreenPopup::getTextBoxSize1(void* text, unsigned short* str, float* size)
+void cScreenPopup::getTextBoxSize1(cUIText* text, const unsigned short* str, t3Vector* size)
 {
     int j = 0;
     int i = 0;
-    float item[4];
+    tRect item;
     unsigned short* buf = new (str_getTextBoxSize, 0x100, 0) unsigned short[USTR_length(str) + 1];
     buf[0] = 0;
     int n = USTR_length(str);
@@ -1946,18 +1919,18 @@ void cScreenPopup::getTextBoxSize1(void* text, unsigned short* str, float* size)
         unsigned short next = str[i + 1];
         if (curChar == gUSTRBackSlash1 && next == gUSTRBackSlash1) {
             buf[j] = 0;
-            getStringSize2((cUIText*)text, (const char*)buf, (tRect*)item);
+            getStringSize2(text, (const char*)buf, &item);
             i += 2;
             j = 0;
-            increaseBoxSize(size, item);
-            size[1] += 3.0f;
+            increaseBoxSize(size, &item);
+            size->y += 3.0f;
         } else if (curChar == '\r') {
             buf[j] = 0;
-            getStringSize2((cUIText*)text, (const char*)buf, (tRect*)item);
+            getStringSize2(text, (const char*)buf, &item);
             i += 1;
             j = 0;
-            increaseBoxSize(size, item);
-            size[1] += 3.0f;
+            increaseBoxSize(size, &item);
+            size->y += 3.0f;
         } else {
             buf[j] = curChar;
             i++;
@@ -1966,9 +1939,9 @@ void cScreenPopup::getTextBoxSize1(void* text, unsigned short* str, float* size)
     }
     if (j != 0) {
         buf[j] = 0;
-        getStringSize2((cUIText*)text, (const char*)buf, (tRect*)item);
-        increaseBoxSize(size, item);
-        size[1] += 3.0f;
+        getStringSize2(text, (const char*)buf, &item);
+        increaseBoxSize(size, &item);
+        size->y += 3.0f;
     }
     if (buf != 0)
         cMemMan_free(buf);
@@ -1983,7 +1956,6 @@ extern "C" int strlen(const char* s);
 void cMemMan_free(void* ptr);
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" void cScreenPopup_getStringSize1(cScreenPopup* self, cUIText* text, const char* str, tRect* out);
-extern "C" void cScreenPopup_increaseBoxSize(cScreenPopup* self, float* size, float* item);
 extern char str_getTextBoxSize[];
 
 /**
@@ -1995,15 +1967,13 @@ extern char str_getTextBoxSize[];
  *
  * @param text     the text widget whose font is used
  * @param str      the ascii string
- * @param sizePtr  the box size (a float* to a t3Vector, declared int)
+ * @param size  the box size being grown (On Tour t3Vector& vSize)
  */
-// PORT: a3 is the float* size out pointer (the unit declares it int)
-void cScreenPopup::getTextBoxSize2(cUIText* text, const char* str, int sizePtr)
+void cScreenPopup::getTextBoxSize2(cUIText* text, const char* str, t3Vector* size)
 {
-    float* size = (float*)sizePtr;
     int j = 0;
     int i = 0;
-    float item[4];
+    tRect item;
     char* buf = new (str_getTextBoxSize, 0x100, 0) char[strlen(str) + 1];
     buf[0] = 0;
     int n = strlen(str);
@@ -2012,18 +1982,18 @@ void cScreenPopup::getTextBoxSize2(cUIText* text, const char* str, int sizePtr)
         char next = str[i + 1];
         if (chr == '\\' && next == '\\') {
             buf[j] = 0;
-            getStringSize1(text, buf, (tRect*)item);
+            getStringSize1(text, buf, &item);
             i += 2;
-            increaseBoxSize(size, item);
+            increaseBoxSize(size, &item);
             j = 0;
-            size[1] += 3.0f;
+            size->y += 3.0f;
         } else if (chr == '\r') {
             buf[j] = 0;
-            getStringSize1(text, buf, (tRect*)item);
+            getStringSize1(text, buf, &item);
             i += 1;
-            increaseBoxSize(size, item);
+            increaseBoxSize(size, &item);
             j = 0;
-            size[1] += 3.0f;
+            size->y += 3.0f;
         } else {
             buf[j] = chr;
             i++;
@@ -2032,8 +2002,8 @@ void cScreenPopup::getTextBoxSize2(cUIText* text, const char* str, int sizePtr)
     }
     if (j != 0) {
         buf[j] = 0;
-        getStringSize1(text, buf, (tRect*)item);
-        increaseBoxSize(size, item);
+        getStringSize1(text, buf, &item);
+        increaseBoxSize(size, &item);
     }
     if (buf != 0)
         cMemMan_free(buf);
@@ -2044,8 +2014,6 @@ void cScreenPopup::getTextBoxSize2(cUIText* text, const char* str, int sizePtr)
 INCLUDE_ASM("fe/fepopup", cScreenPopup_getMessageLineWrapSize1);
 #ifdef SKIP_ASM
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" void cScreenPopup_getMessageLineWrapSize(cScreenPopup* self, cUIText* text, const char* str, t3Vector* out);
-extern "C" void cScreenPopup_getMessageLineWrapSize2(cScreenPopup* self, cUIText* text, void* str, t3Vector* out);
 extern char str_String_pct_08x[];
 
 
@@ -2059,27 +2027,27 @@ extern char str_String_pct_08x[];
  * @param msg  the message element (On Tour: tPopupElement *ptElement)
  * @param out  receives the width in x (On Tour: t3Vector &vSize)
  */
-void cScreenPopup::getMessageLineWrapSize1(int* msg, t3Vector* out)
+void cScreenPopup::getMessageLineWrapSize1(const tPopupElement* msg, t3Vector* out)
 {
     if (mpMessageText == 0)
         return;
-    switch (msg[0]) {
+    switch (msg->eType) {
     case ePopupStringType_Invalid:
         break;
     case ePopupStringType_Ascii:
-        getMessageLineWrapSize(mpMessageText, (const char*)msg[1], out);
+        getMessageLineWrapSize(mpMessageText, msg->psz, out);
         break;
     case ePopupStringType_Unicode:
-        getMessageLineWrapSize2(mpMessageText, (void*)msg[1], out);
+        getMessageLineWrapSize2(mpMessageText, msg->pustr, out);
         break;
     case ePopupStringType_ID: {
         cFELocale* locale = SSXApp->FELocale;
-        void* str = locale->getStringByHash(msg[1]);
+        unsigned short* str = locale->getStringByHash(msg->ui);
         if (str) {
             getMessageLineWrapSize2(mpMessageText, str, out);
         } else {
             char buf[0x40];
-            sprintf(buf, str_String_pct_08x, msg[1]);
+            sprintf(buf, str_String_pct_08x, msg->ui);
             getMessageLineWrapSize(mpMessageText, buf, out);
         }
         break;
@@ -2094,8 +2062,8 @@ INCLUDE_ASM("fe/fepopup", cScreenPopup_getMessageLineWrapSize2);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cUIText_getFont(void* self);
 extern "C" float cFont_charAdvance1(void* font, int c);
-extern "C" int USTR_length(unsigned short* s);
-extern "C" void USTR_copy(unsigned short* dst, unsigned short* src);
+extern "C" int USTR_length(const unsigned short* s);
+extern "C" void USTR_copy(unsigned short* dst, const unsigned short* src);
 void cMemMan_free(void* ptr);
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern char str_UITEXTTEMP[];
@@ -2113,9 +2081,9 @@ extern char gUSTRBackSlash1;
  * @param strp  the unicode string
  * @param outp  receives the width (float)
  */
-void cScreenPopup::getMessageLineWrapSize2(cUIText* text, void* strp, t3Vector* outp)
+void cScreenPopup::getMessageLineWrapSize2(cUIText* text, const unsigned short* strp, t3Vector* outp)
 {
-    unsigned short* str = (unsigned short*)strp;
+    const unsigned short* str = strp;
     float* out = (float*)outp;
     text->mAttr.mWrap = true;
     void* font = cUIText_getFont(text);
@@ -2226,10 +2194,6 @@ void cScreenPopup::getMessageLineWrapSize(cUIText* pText, const char* pString, t
 INCLUDE_ASM("fe/fepopup", cScreenPopup_getTextBoxWrapSize);
 #ifdef SKIP_ASM
 struct cUIText;
-extern "C" void cScreenPopup_setTextString2(cScreenPopup* self, cUIText* text, int* info);
-extern "C" void cScreenPopup_getTextBoxWrapSize1(cScreenPopup* self, cUIText* text, void* str, float* out);
-// PORT: cScreenPopup_getTextBoxWrapSize2's 4th parameter is the out pointer (declared int in the unit)
-extern "C" void cScreenPopup_getTextBoxWrapSize2(cScreenPopup* self, cUIText* text, const char* str, int a3);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern char str_String_pct_08x[];
 
@@ -2243,15 +2207,13 @@ extern char str_String_pct_08x[];
  * (slot 4) and wraps that string, or, when missing, the ascii text "String %08x" and returns without the gap; 0
  * only sets the text (cScreenPopup_setTextString2) and returns. Otherwise adds @p bMessage to the size's y.
  *
- * @param ptElement  the popup string (On Tour tPopupElement* ptElement): type word, then the value
- * @param vSize  the size to grow (On Tour t3Vector& vSize)
+ * @param info  the popup string (On Tour const tPopupElement* ptElement)
+ * @param out   the size to grow (On Tour t3Vector& vSize)
  * @param which  nonzero for the message text, 0 for the post text (On Tour bMessage)
  * @param bMessage  the gap added below the text (On Tour fGapDistance)
  */
-void cScreenPopup::getTextBoxWrapSize(void* ptElement, void* vSize, int which, float bMessage)
+void cScreenPopup::getTextBoxWrapSize(const tPopupElement* info, t3Vector* out, int which, float bMessage)
 {
-    int* info = (int*)ptElement;
-    float* out = (float*)vSize;
     cUIText* text;
     if (which != 0)
         text = mpMessageText;
@@ -2259,22 +2221,22 @@ void cScreenPopup::getTextBoxWrapSize(void* ptElement, void* vSize, int which, f
         text = mpPostText;
     if (text == 0)
         return;
-    switch (info[0]) {
+    switch (info->eType) {
     case ePopupStringType_Ascii:
-        getTextBoxWrapSize2(text, (const char*)info[1], (int)out);
+        getTextBoxWrapSize2(text, info->psz, out);
         break;
     case ePopupStringType_Unicode:
-        getTextBoxWrapSize1(text, (void*)info[1], out);
+        getTextBoxWrapSize1(text, info->pustr, out);
         break;
     case ePopupStringType_ID: {
         cFELocale* locale = SSXApp->FELocale;
-        void* str = locale->getStringByHash(info[1]);
+        unsigned short* str = locale->getStringByHash(info->ui);
         if (str) {
             getTextBoxWrapSize1(text, str, out);
         } else {
             char buf[0x40];
-            sprintf(buf, str_String_pct_08x, info[1]);
-            getTextBoxWrapSize2(text, buf, (int)out);
+            sprintf(buf, str_String_pct_08x, info->ui);
+            getTextBoxWrapSize2(text, buf, out);
             return;
         }
         break;
@@ -2283,7 +2245,7 @@ void cScreenPopup::getTextBoxWrapSize(void* ptElement, void* vSize, int which, f
         setTextString2(text, info);
         return;
     }
-    out[1] += bMessage;
+    out->y += bMessage;
 }
 #endif
 
@@ -2294,10 +2256,9 @@ INCLUDE_ASM("fe/fepopup", cScreenPopup_getTextBoxWrapSize1);
 struct cUIText;
 extern "C" void* cUIText_getFont(void* self);
 extern "C" float cFont_charAdvance1(void* font, int c);
-extern "C" int USTR_length(unsigned short* s);
-extern "C" void USTR_copy(unsigned short* dst, unsigned short* src);
+extern "C" int USTR_length(const unsigned short* s);
+extern "C" void USTR_copy(unsigned short* dst, const unsigned short* src);
 extern "C" void cUIText_setUnicodeString(cUIText* text, void* p);
-extern "C" void cScreenPopup_getTextBoxSize1(cScreenPopup* self, void* text, unsigned short* str, float* size);
 void cMemMan_free(void* ptr);
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern char str_UITEXTTEMP[];
@@ -2312,12 +2273,11 @@ extern char gUSTRBackSlash1;
  * The wrapped copy is measured into @p out with cScreenPopup_getTextBoxSize1() and set with cUIText_setUnicodeString(), then freed.
  *
  * @param text  the text widget
- * @param strp  the unicode string
+ * @param str   the unicode string
  * @param out   the box size (t3Vector) to grow
  */
-void cScreenPopup::getTextBoxWrapSize1(cUIText* text, void* strp, float* out)
+void cScreenPopup::getTextBoxWrapSize1(cUIText* text, const unsigned short* str, t3Vector* out)
 {
-    unsigned short* str = (unsigned short*)strp;
     text->mAttr.mWrap = true;
     void* font = cUIText_getFont(text);
     if (font == 0)
@@ -2368,7 +2328,6 @@ INCLUDE_ASM("fe/fepopup", cScreenPopup_getTextBoxWrapSize2);
 #ifdef SKIP_ASM
 struct cUIText;
 void cUIText_setAsciiString(cUIText* self, const char* str);
-extern "C" void cScreenPopup_getTextBoxSize2(cScreenPopup* self, cUIText* text, const char* str, int a3);
 
 /**
  * Grows a box size to fit an ascii string and puts the string in the text widget.
@@ -2377,11 +2336,11 @@ extern "C" void cScreenPopup_getTextBoxSize2(cScreenPopup* self, cUIText* text, 
  *
  * @param text     the text widget
  * @param str      the ascii string
- * @param sizePtr  the box size (a float* to a t3Vector, declared int)
+ * @param size  the box size being grown (On Tour t3Vector& vSize)
  */
-void cScreenPopup::getTextBoxWrapSize2(cUIText* text, const char* str, int sizePtr)
+void cScreenPopup::getTextBoxWrapSize2(cUIText* text, const char* str, t3Vector* size)
 {
-    getTextBoxSize2(text, str, sizePtr);
+    getTextBoxSize2(text, str, size);
     cUIText_setAsciiString(text, str);
 }
 #endif
@@ -2398,13 +2357,13 @@ INCLUDE_ASM("fe/fepopup", cScreenPopup_increaseBoxSize);
  * @param size  the box size being accumulated (On Tour vBox)
  * @param item  the line's rectangle (On Tour rectString)
  */
-void cScreenPopup::increaseBoxSize(float* size, float* item)
+void cScreenPopup::increaseBoxSize(t3Vector* size, tRect* item)
 {
-    float w = item[2];
-    if (size[0] < w) {
-        size[0] = w;
+    float w = item->W;
+    if (size->x < w) {
+        size->x = w;
     }
-    size[1] += item[3];
+    size->y += item->H;
 }
 #endif
 
@@ -2443,8 +2402,7 @@ void cScreenPopup::createConfirmationPopup(int idx)
     popup->info.mvOffset = popupOffset;
     popup->info.miLayerOffset = miLayerOffset + 3;
     popup->info.miDefaultOption = mtConfirmation[idx].iDefaultOption;
-    // same layout: On Tour's tConfirmElement derives from tPopupElement (eType and the string union come first)
-    popup->info.mtMessage = *(tPopupElement*)&mtConfirmation[idx];
+    popup->info.mtMessage = mtConfirmation[idx];
     miActiveConfirmation = idx;
     cUIStateStack_pushPopup(&mpScreen->mpState->mpEngine->mStateStack, mpConfirmPopup);
 }
@@ -3200,7 +3158,7 @@ int GetHashValue32(char* str);
 void cUIText_setAsciiString(cUIText* self, const char* str);
 void cUIText_setUnicodeStringByID(cUIText* text, int id);
 extern "C" void cUIText_setUnicodeString(cUIText* text, void* p);
-extern "C" char* getDollarString(void* p);
+extern "C" char* getDollarString(int value);  // [O] char* getDollarString(int value)
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern char str_item_type[];
 extern char str_item_name[];
@@ -3251,10 +3209,10 @@ void cUIStateBuyPopup::onWidgetCreate(cUIThing* widget)
             cUIText_setUnicodeStringByID(text, mInfo.mQuestion.ui);
     } else if (id == GetHashValue32(str_cost_answer)) {
         if (mInfo.mCreditsLeft <= 0)
-            cUIText_setAsciiString(text, getDollarString((void*)mInfo.mCost));
+            cUIText_setAsciiString(text, getDollarString(mInfo.mCost));
     } else if (id == GetHashValue32(str_you_have_answer)) {
         if (mInfo.mCreditsLeft <= 0)
-            cUIText_setAsciiString(text, getDollarString((void*)mInfo.mMoney));
+            cUIText_setAsciiString(text, getDollarString(mInfo.mMoney));
     } else if (id == GetHashValue32(str_credits_remain)) {
         int n = mInfo.mCreditsLeft;
         if (n > 0) {
@@ -3420,7 +3378,7 @@ cKeyboardPopup::cKeyboardPopup(cUIEngine* engine, cUIState* owner, int Password,
     mbTransistionDone = 0;
     mbPopOnEnd = 1;
     miMinCharacters = 0;
-    mbShiftOn = 0;
+    mbShiftOn = false;
     mbCapsOn = 1;
     mszEditString[0] = 0;
     miCursorPos = 0;
@@ -3510,7 +3468,7 @@ extern "C" void cUIStateStack_pop(void* self, int a1);
 void cKeyboardPopup::onUpdate()
 {
     cUIState_onUpdate(this);
-    if (cGameComm_mGameComm != 0 && cGameComm_mGameComm->mOverlayTimeout == 0 && (int)SSXApp->Game != 0) {
+    if (cGameComm_mGameComm != 0 && cGameComm_mGameComm->mOverlayTimeout == 0 && SSXApp->Game != 0) {
         cUIStateStack_pop(&mpEngine->mStateStack, 1);
     }
     if (mbCallParentsUpdate != 0) {
@@ -3580,7 +3538,7 @@ void cKeyboardPopup::onWidgetCreate(cUIThing* widget)
         if (isOnK1CB2C8()) {
             widget->setVisible(1);
         }
-        if ((int)SSXApp->Game != 0) {
+        if (SSXApp->Game != 0) {
             widget->setVisible(0);
         }
     } else if (IsK1CB2C8(widget->mHashName, str_back_com)) {
@@ -3693,8 +3651,7 @@ void cKeyboardPopup::kbMoveLeft(int bControllerInput)
     int idx = miCurrentKey;
     int old = miLastKey;
     if (idx >= 15 && idx <= 26) {
-        // PORT: reads the int field at 0x6C as a bool (bool is 4 bytes in SN gcc 2.95); use `*(int*)... == 0` off-PS2.
-        flag = !*(bool*)&mbShiftOn;
+        flag = !mbShiftOn;
     }
     int st = meLastDirection;
     if (bControllerInput) {
@@ -3755,8 +3712,7 @@ void cKeyboardPopup::kbMoveRight(int bControllerInput)
     int idx = miCurrentKey;
     int old = miLastKey;
     if (idx >= 15 && idx <= 26) {
-        // PORT: reads the int field at 0x6C as a bool (bool is 4 bytes in SN gcc 2.95); use `*(int*)... == 0` off-PS2.
-        flag = !*(bool*)&mbShiftOn;
+        flag = !mbShiftOn;
     }
     int st = meLastDirection;
     if (bControllerInput) {
@@ -3830,8 +3786,7 @@ void cKeyboardPopup::kbMoveUp(int bControllerInput)
     int idx = miCurrentKey;
     int old = miLastKey;
     if (idx >= 15 && idx <= 26) {
-        // PORT: reads the int field at 0x6C as a bool (bool is 4 bytes in SN gcc 2.95); use `*(int*)... == 0` off-PS2.
-        flag = !*(bool*)&mbShiftOn;
+        flag = !mbShiftOn;
     }
     int st = meLastDirection;
     if (bControllerInput) {
@@ -3913,8 +3868,7 @@ void cKeyboardPopup::kbMoveDown(int bControllerInput)
     int idx = miCurrentKey;
     int old = miLastKey;
     if (idx >= 15 && idx <= 26) {
-        // PORT: reads the int field at 0x6C as a bool (bool is 4 bytes in SN gcc 2.95); use `*(int*)... == 0` off-PS2.
-        flag = !*(bool*)&mbShiftOn;
+        flag = !mbShiftOn;
     }
     int st = meLastDirection;
     if (bControllerInput) {
@@ -4461,7 +4415,7 @@ void cKeyboardPopup::pressKey(int flag)
             redrawScreen();
             break;
         case eKeyboard_LSHIFT:
-            mbShiftOn ^= 1;
+            mbShiftOn = !mbShiftOn;
             redrawScreen();
             break;
         case eKeyboard_CLEAR:
@@ -4522,7 +4476,7 @@ void cKeyboardPopup::pressKey(int flag)
         }
     }
     if (miCurrentKey != eKeyboard_LSHIFT && mbShiftOn != 0) {
-        mbShiftOn ^= 1;
+        mbShiftOn = !mbShiftOn;
         redrawScreen();
     }
     updateEdit(moved);
@@ -4649,8 +4603,7 @@ void cKeyboardPopup::AddCharacterEdit()
     }
     int idx = miCurrentKey;
     if (idx >= 15 && idx <= 26) {
-        // PORT: reads the int field at 0x6C as a bool (bool is 4 bytes in SN gcc 2.95); use `*(int*)... == 0` off-PS2.
-        flag = !*(bool*)&mbShiftOn;
+        flag = !mbShiftOn;
     }
     if (flag) {
         AddAsciiEdit(cKeyboardPopup_m_KeyValues[idx]);
@@ -4922,8 +4875,8 @@ int GetHashValue32(char* str);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cUIText_setUnicodeString(cUIText* text, void* p);
 void cMemMan_free(void* ptr);
-extern "C" int USTR_length(unsigned short* s);
-extern "C" void USTR_copy(unsigned short* dst, unsigned short* src);
+extern "C" int USTR_length(const unsigned short* s);
+extern "C" void USTR_copy(unsigned short* dst, const unsigned short* src);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern char str_StaticValue[];
@@ -5035,10 +4988,6 @@ INCLUDE_ASM("fe/fepopup", cKeyboardPopup_getObjName);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-struct sName8_1CD0E8 { char s[8]; };
-struct sName10_1CD0E8 { char s[10]; };
-extern char str_cursor[];
-extern sName10_1CD0E8 str_keyboard_1CD0E8 __asm__("str_keyboard");
 extern char str_back[];
 extern char str_caps[];
 extern char str_Lshift[];
@@ -5070,9 +5019,9 @@ bool cKeyboardPopup::getObjName(int key, char* out, int shifted)
     char num[16];
     char ch[2];
     if (shifted != 0) {
-        *(sName8_1CD0E8*)out = *(sName8_1CD0E8*)str_cursor;
+        strcpy(out, "cursor_");
     } else {
-        *(sName10_1CD0E8*)out = str_keyboard_1CD0E8;
+        strcpy(out, "keyboard_");
     }
     switch (key) {
     case eKeyboard_BACKSPACE: strcat(out, str_back); break;
@@ -5180,7 +5129,7 @@ bool cKeyboardPopup::onGainTransition(int first)
         if (Keyboard != 0) {
             mbCapsOn = (((cUsbKeyboard*)Keyboard)->mSlots[0].mFlags >> 1) & 1;
         }
-        mbShiftOn = 0;
+        mbShiftOn = false;
         if (mbSetInputText == 0) {
             mszEditString[0] = 0;
         }
@@ -5254,7 +5203,7 @@ bool cKeyboardPopup::onGainTransition(int first)
         if ((int)muiStatic != 0) {
             setStatic1((int)muiStatic);
             muiStatic = (unsigned int)0;
-        } else if ((int)mpustrStatic != 0) {
+        } else if (mpustrStatic != 0) {
             setStatic(mpustrStatic);
             if (mpustrStatic != 0) {
                 cMemMan_free(mpustrStatic);
@@ -5279,7 +5228,6 @@ bool cKeyboardPopup::onGainTransition(int first)
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_redrawScreen);
 #ifdef SKIP_ASM
 static inline bool Neg_D708(bool b) { return !b; }
-static inline bool Shift_D708(cKeyboardPopup* s) { return *(bool*)&s->mbShiftOn; }
 struct cUIText;
 extern "C" bool cKeyboardPopup_getObjName(cKeyboardPopup* self, int i, char* out, int mode);
 extern "C" void cKeyboardPopup_SetNameForKey(cKeyboardPopup* self, cUIText* text, int i);
@@ -5317,13 +5265,13 @@ void cKeyboardPopup::redrawScreen()
         } else {
             int caps = mbCapsOn != 0;
             bool upper;
-            if (Shift_D708(this)) {
+            if (mbShiftOn) {
                 upper = Neg_D708(caps);
             } else {
                 upper = caps;
             }
             if (i >= 0xF && i < 27) {
-                upper = !Shift_D708(this);
+                upper = !mbShiftOn;
             }
             checkAndFixConflict();
             if (upper) {
@@ -5556,7 +5504,7 @@ bool cKeyboardPopup::onInputBegin(cUIInput* ev)
             pressKey(0);
         } else if (InputK1CDB98(((char*)ev), 7)) {
             if (isOnK1CDB98()) {
-                if ((int)SSXApp->Game == 0) {
+                if (SSXApp->Game == 0) {
                     changed = 1;
                     cFEStateNetHelpPopup* popup = (cFEStateNetHelpPopup*)cFEStateNetHelpPopup_cFEStateNetHelpPopup(
                         cMemMan_alloc(320, str_cFEStateNetHelpPopup, 0x100, 0), mpEngine, this);
@@ -5585,7 +5533,7 @@ bool cKeyboardPopup::onInputBegin(cUIInput* ev)
             redrawScreen();
         } else if (InputK1CDB98(((char*)ev), 27)) {
             changed = 1;
-            mbShiftOn ^= 1;
+            mbShiftOn = !mbShiftOn;
             redrawScreen();
         } else {
             int fail = 0;
@@ -5829,8 +5777,7 @@ INCLUDE_ASM("fe/fepopup", cKeyboardPopup_allowSelection);
  * @param out  address of an int that receives the key's flag in the other set (On Tour: bOtherSet); may be 0
  * @return nonzero when the key is included in the set that applies
  */
-// PORT: out is an int* out-param (the unit declares it int)
-int cKeyboardPopup::allowSelection(int idx, int out)
+int cKeyboardPopup::allowSelection(int idx, int* out)
 {
     bool capsOn = mbCapsOn != 0;
     int flag;
@@ -5841,16 +5788,15 @@ int cKeyboardPopup::allowSelection(int idx, int out)
         flag = capsOn != 0;
     }
     if (idx >= 15 && idx <= 26) {
-        // PORT: reads the int field at 0x6C as a bool (bool is 4 bytes in SN gcc 2.95); use `*(int*)... == 0` off-PS2.
-        flag = !*(bool*)&mbShiftOn;
+        flag = !mbShiftOn;
     }
     if (flag) {
         if (out)
-            *(int*)out = mbAlternate[idx];
+            *out = mbAlternate[idx];
         return mbRegular[idx];
     } else {
         if (out)
-            *(int*)out = mbRegular[idx];
+            *out = mbRegular[idx];
         return mbAlternate[idx];
     }
 }

@@ -96,10 +96,10 @@ struct cReplayHighlight {
                            //       cReplay_endMarkHighlight)
 
     // Methods bound to their retail symbols by asm labels.
-    void begin(cReplayFrame* rider, tRiderStats* src) __asm__("cReplayHighlight_begin");
+    void begin(cReplayFrame* frame, const tRiderStats* stats) __asm__("cReplayHighlight_begin");
     void end() __asm__("cReplayHighlight_end__FPv");
     void cancel() __asm__("cReplayHighlight_cancel");
-    bool setRanking(tRiderStats* stats, int mode) __asm__("cReplayHighlight_setRanking");
+    bool setRanking(const tRiderStats* stats, int mode) __asm__("cReplayHighlight_setRanking");
     void reset() __asm__("cReplayHighlight_reset");
     ~cReplayHighlight() {}  // [O]; [R] cReplay's destructor runs its (empty) loop over Highlight[2]
 };
@@ -294,24 +294,24 @@ struct cReplay {
     void lastFrame() __asm__("cReplay_lastFrame");
     void stepFrame(int reset) __asm__("cReplay_stepFrame");
     void purgeIdleFrames() __asm__("cReplay_purgeIdleFrames");
-    void endMarkInstantReplay(int obj, int alt) __asm__("cReplay_endMarkInstantReplay");
+    void endMarkInstantReplay(const tRiderStats* stats, int land) __asm__("cReplay_endMarkInstantReplay");
     void startInstantReplay() __asm__("cReplay_startInstantReplay");
     void stopInstantReplay() __asm__("cReplay_stopInstantReplay");
     void startAutoReplay() __asm__("cReplay_startAutoReplay");
     void stopAutoReplay() __asm__("cReplay_stopAutoReplay__FPv");
-    void eventJump(int key, int id) __asm__("cReplay_eventJump");
-    void eventLand(int key, int id) __asm__("cReplay_eventLand");
-    void eventWipeout(int key, int id) __asm__("cReplay_eventWipeout");
+    void eventJump(int key, const tRiderStats& stats) __asm__("cReplay_eventJump");
+    void eventLand(int key, const tRiderStats& stats) __asm__("cReplay_eventLand");
+    void eventWipeout(int key, const tRiderStats& stats) __asm__("cReplay_eventWipeout");
     void eventReset(int key) __asm__("cReplay_eventReset");
     // eventWScript's command (names ours; On Tour's cmd is a plain int): [U] cReplay_eventWScript begins an
     // instant-replay mark for kWScriptReplay_MarkInstantReplay and a highlight mark for kWScriptReplay_MarkHighlight.
     enum { kWScriptReplay_MarkInstantReplay = 0, kWScriptReplay_MarkHighlight = 1 };
     void eventWScript(int key, int mode) __asm__("cReplay_eventWScript");
     void eventChapter(int key, int bit) __asm__("cReplay_eventChapter");
-    void beginMarkHighlight(int playerId, int id) __asm__("cReplay_beginMarkHighlight");
+    void beginMarkHighlight(int playerId, const tRiderStats* stats) __asm__("cReplay_beginMarkHighlight");
     int countHighlights(int i, int positive) __asm__("cReplay_countHighlights");
     int maxHighlights(int land) __asm__("cReplay_maxHighlights");
-    void endMarkHighlight(int playerId, int id, int positive) __asm__("cReplay_endMarkHighlight");
+    void endMarkHighlight(int playerId, const tRiderStats* stats, int positive) __asm__("cReplay_endMarkHighlight");
     void cancelMarkHighlight(int i) __asm__("cReplay_cancelMarkHighlight");
     void cancelMarkHighlights() __asm__("cReplay_cancelMarkHighlights");
     void initSave() __asm__("cReplay_initSave");
@@ -329,13 +329,13 @@ struct cReplay {
     void writeInput() __asm__("cReplay_writeInput");
     void writePadStart() __asm__("cReplay_writePadStart");
     void writePad() __asm__("cReplay_writePad");
-    void* writeCheckSumStart() __asm__("cReplay_writeCheckSumStart__FPv");
+    void writeCheckSumStart() __asm__("cReplay_writeCheckSumStart__FPv");
     void writeCheckSum() __asm__("cReplay_writeCheckSum");
     bool load(char* buf) __asm__("cReplay_load");
     void frameSync() __asm__("cReplay_frameSync__FPv");
     void startRace() __asm__("cReplay_startRace");
     void updateCameraSelect() __asm__("cReplay_updateCameraSelect");
-    void beginMarkInstantReplay() __asm__("cReplay_beginMarkInstantReplay__FPv");
+    void beginMarkInstantReplay(const tRiderStats* stats) __asm__("cReplay_beginMarkInstantReplay__FPv");
     void* purgeSave() __asm__("cReplay_purgeSave__FPv");
     void* initLoad() __asm__("cReplay_initLoad__FPv");
     void purgeLoad() __asm__("cReplay_purgeLoad__FPv");

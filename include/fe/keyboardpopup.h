@@ -109,7 +109,7 @@ struct cKeyboardPopup : public cUIState {
     int miMinCharacters;            // 0x064 [O]; [R] ctor zeroes; [U] setMinCharacters (cKeyboardPopup_setMinCharacters); the accept key is
                                     //       disabled while the text is shorter
     int mbCapsOn;                   // 0x068 [O]; [R] ctor 1 (or bit 1 of Keyboard + 0x88); [U] key 42 toggles it
-    int mbShiftOn;                  // 0x06C [O]; [R] ctor zeroes; [U] key 56 toggles it, other keys clear it
+    bool mbShiftOn;                 // 0x06C [O] bool; [R] ctor zeroes; [U] key 56 toggles it, other keys clear it
     int mbPassword;                 // 0x070 [O]; [R] the ctor's Password argument; [U] updateEdit shows mszPasswordString
     char mszEditString[64];         // 0x074 [O]; [R] ctor stores 0 in byte 0; [U] setInputText strcpy, key 70 clears 0x40
     char mszViewableString[64];     // 0x0B4 [O]; [U] cKeyboardPopup_updateViewable strncpy's the visible part into it
@@ -188,7 +188,7 @@ struct cKeyboardPopup : public cUIState {
     void setIncludeQuickKeyRow(int included) __asm__("cKeyboardPopup_setIncludeQuickKeyRow");
     void setScale(cUIText* obj) __asm__("cKeyboardPopup_setScale");
     void checkAndFixConflict() __asm__("cKeyboardPopup_checkAndFixConflict");
-    int allowSelection(int idx, int out) __asm__("cKeyboardPopup_allowSelection");
+    int allowSelection(int idx, int* out) __asm__("cKeyboardPopup_allowSelection");
     void handleQuickKeyPress(int key) __asm__("cKeyboardPopup_handleQuickKeyPress");
     cKeyboardPopup() __asm__("cKeyboardPopup_cKeyboardPopup1");
     int getCurrentKey() __asm__("cKeyboardPopup_getCurrentKey");

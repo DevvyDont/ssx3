@@ -24685,11 +24685,11 @@ INCLUDE_ASM("fe/feasyncfile", cPopupInfo_getPopupOptionNames);
  * Returns option @p iEntryNum's name element (mtOptionNames[i], at +0x24 + 8 * i).
  *
  * @param iEntryNum  the option index, 0-4
- * @return the option's tPopupElement (declared void* here)
+ * @return the option's tPopupElement
  */
-void* cPopupInfo::getPopupOptionNames(int iEntryNum)
+tPopupElement* cPopupInfo::getPopupOptionNames(int iEntryNum)
 {
-    return (char*)&mtOptionNames[iEntryNum];
+    return &mtOptionNames[iEntryNum];
 }
 #endif
 
@@ -24807,11 +24807,11 @@ INCLUDE_ASM("fe/feasyncfile", cPopupInfo_getPopupConfirmation);
  * Returns option @p iEntryNum's confirmation element (mtConfirmation[i], at +0x54 + 0xC * i).
  *
  * @param iEntryNum  the option index, 0-4
- * @return the option's tConfirmElement (declared void* here)
+ * @return the option's tConfirmElement
  */
-void* cPopupInfo::getPopupConfirmation(int iEntryNum)
+tConfirmElement* cPopupInfo::getPopupConfirmation(int iEntryNum)
 {
-    return (char*)&mtConfirmation[iEntryNum];
+    return &mtConfirmation[iEntryNum];
 }
 #endif
 

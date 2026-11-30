@@ -72,14 +72,14 @@ struct cReplayFramePtr : public cBxReplayFrame {
     short peekObjNodeType() __asm__("cReplayFramePtr_peekObjNodeType");
     int loadBlock(char** pp, tFramePtrSave* src) __asm__("cReplayFramePtr_loadBlock");
     void clearBlock() __asm__("cReplayFramePtr_clearBlock");
-    int getBlock() __asm__("cReplayFramePtr_getBlock");
-    void getReadPos(int *outPos) __asm__("cReplayFramePtr_getReadPos");
-    void setReadPos(int *readPos) __asm__("cReplayFramePtr_setReadPos");
+    char* getBlock() __asm__("cReplayFramePtr_getBlock");
+    void getReadPos(tFramePos* outPos) __asm__("cReplayFramePtr_getReadPos");
+    void setReadPos(const tFramePos* readPos) __asm__("cReplayFramePtr_setReadPos");
     int getBlockSaveSize() __asm__("cReplayFramePtr_getBlockSaveSize");
     int GetSize() __asm__("cReplayFramePtr_GetSize");
     void putFrameBlock() __asm__("cReplayFramePtr_putFrameBlock__FPv");
     virtual void read(char* dst, int n) __asm__("cReplayFramePtr_read");
-    void setBlockPointer(int block) __asm__("cReplayFramePtr_setBlockPointer");
+    void setBlockPointer(char* block) __asm__("cReplayFramePtr_setBlockPointer");
     virtual void write(const char* src, int n) __asm__("cReplayFramePtr_write");
 };
 

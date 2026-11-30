@@ -377,8 +377,10 @@ INCLUDE_ASM("replay/replaycache", cReplay_beginMarkInstantReplay__FPv);
  *
  * cReplay_eventJump and cReplay_eventWScript call it where an instant-replay mark would begin;
  * cReplay_endMarkInstantReplay and cReplay_cancelMarkInstantReplay do the real work.
+ *
+ * @param stats  the rider's stats ([O] const tRiderStats* stats; unused)
  */
-void cReplay::beginMarkInstantReplay()
+void cReplay::beginMarkInstantReplay(const tRiderStats* stats)
 {
 }
 #endif
@@ -397,13 +399,11 @@ extern "C" void cReplay_startInstantReplay(cReplay* self);
  * landing or +0xA4 for a wipeout. A gain of 1000 or more starts the instant replay; otherwise the mark is dropped
  * (InstantReplayFrame = 0).
  *
- * @param obj  the rider's tRiderStats (declared int; On Tour stats)
- * @param alt  non-zero for a landing, 0 for a wipeout (On Tour land)
+ * @param stats  the rider's stats ([O] stats)
+ * @param land  non-zero for a landing, 0 for a wipeout ([O] land)
  */
-// PORT: the unit declares the object argument as int.
-void cReplay::endMarkInstantReplay(int obj, int alt)
+void cReplay::endMarkInstantReplay(const tRiderStats* stats, int land)
 {
-    tRiderStats* stats = (tRiderStats*)obj;
     if (InstantReplayFrame == 0) {
         return;
     }
@@ -412,7 +412,7 @@ void cReplay::endMarkInstantReplay(int obj, int alt)
     }
     int now;
     int start;
-    if (alt != 0) {
+    if (land != 0) {
         now = stats->TotalPoints;
         start = InstantReplayStats.TotalPoints;
     } else {
@@ -568,10 +568,6 @@ extern "C" int findPlayerId(int id)
 INCLUDE_ASM("replay/replaycache", cReplay_eventJump);
 #ifdef SKIP_ASM
 extern "C" int findPlayerId(int id);
-extern "C" void cReplay_beginMarkHighlight(cReplay* self, int slot, int id);
-// PORT: the unit defines cReplay_beginMarkInstantReplay(void*) (an empty stub), but this caller
-// passes (self, id); bind the 2-arg call by asm label.
-void cReplay_beginMarkInstantReplay_2(void* self, int id) __asm__("cReplay_beginMarkInstantReplay__FPv");
 
 /**
  * Records a rider's jump while recording (On Tour eventJump(int rider, const tRiderStats& stats)).
@@ -581,17 +577,17 @@ void cReplay_beginMarkInstantReplay_2(void* self, int id) __asm__("cReplay_begin
  * an instant-replay mark (cReplay_beginMarkInstantReplay).
  *
  * @param key  the rider index (On Tour rider)
- * @param id  the rider's tRiderStats (declared int; On Tour stats)
+ * @param stats  the rider's stats ([O] const tRiderStats& stats)
  */
-void cReplay::eventJump(int key, int id)
+void cReplay::eventJump(int key, const tRiderStats& stats)
 {
     if (AutoReplay == 0 && InstantReplay == 0 &&
         ReplayError == 0 && EndReplay == 0 &&
         State == 0) {
         int slot = findPlayerId(key);
         if (slot >= 0) {
-            beginMarkHighlight(slot, id);
-            cReplay_beginMarkInstantReplay_2(this, id);
+            beginMarkHighlight(slot, &stats);
+            beginMarkInstantReplay(&stats);
         }
     }
 }
@@ -601,8 +597,6 @@ void cReplay::eventJump(int key, int id)
 INCLUDE_ASM("replay/replaycache", cReplay_eventLand);
 #ifdef SKIP_ASM
 extern "C" int findPlayerId(int id);
-extern "C" void cReplay_endMarkHighlight(cReplay* self, int slot, int id, int flag);
-extern "C" void cReplay_endMarkInstantReplay(cReplay* self, int id, int flag);
 
 /**
  * Records a rider's landing while recording (On Tour eventLand(int rider, const tRiderStats& stats)).
@@ -612,16 +606,16 @@ extern "C" void cReplay_endMarkInstantReplay(cReplay* self, int id, int flag);
  * (cReplay_endMarkInstantReplay with land 1).
  *
  * @param key  the rider index (On Tour rider)
- * @param id  the rider's tRiderStats (declared int; On Tour stats)
+ * @param stats  the rider's stats ([O] const tRiderStats& stats)
  */
-void cReplay::eventLand(int key, int id)
+void cReplay::eventLand(int key, const tRiderStats& stats)
 {
     if (AutoReplay == 0 && InstantReplay == 0 &&
         State == 0) {
         int slot = findPlayerId(key);
         if (slot >= 0) {
-            endMarkHighlight(slot, id, 1);
-            endMarkInstantReplay(id, 1);
+            endMarkHighlight(slot, &stats, 1);
+            endMarkInstantReplay(&stats, 1);
         }
     }
 }
@@ -631,8 +625,6 @@ void cReplay::eventLand(int key, int id)
 INCLUDE_ASM("replay/replaycache", cReplay_eventWipeout);
 #ifdef SKIP_ASM
 extern "C" int findPlayerId(int id);
-extern "C" void cReplay_endMarkHighlight(cReplay* self, int slot, int id, int flag);
-extern "C" void cReplay_endMarkInstantReplay(cReplay* self, int id, int flag);
 
 /**
  * Records a rider's wipeout while recording (On Tour eventWipeout(int rider, const tRiderStats& stats)).
@@ -642,16 +634,16 @@ extern "C" void cReplay_endMarkInstantReplay(cReplay* self, int id, int flag);
  * (cReplay_endMarkInstantReplay with land 0).
  *
  * @param key  the rider index (On Tour rider)
- * @param id  the rider's tRiderStats (declared int; On Tour stats)
+ * @param stats  the rider's stats ([O] const tRiderStats& stats)
  */
-void cReplay::eventWipeout(int key, int id)
+void cReplay::eventWipeout(int key, const tRiderStats& stats)
 {
     if (AutoReplay == 0 && InstantReplay == 0 &&
         State == 0) {
         int slot = findPlayerId(key);
         if (slot >= 0) {
-            endMarkHighlight(slot, id, 0);
-            endMarkInstantReplay(id, 0);
+            endMarkHighlight(slot, &stats, 0);
+            endMarkInstantReplay(&stats, 0);
         }
     }
 }
@@ -690,16 +682,12 @@ void cReplay::eventReset(int key)
 INCLUDE_ASM("replay/replaycache", cReplay_eventWScript);
 #ifdef SKIP_ASM
 extern "C" int findPlayerId(int id);
-extern "C" void cReplay_beginMarkHighlight(cReplay* self, int slot, int id);
-// PORT: the unit defines cReplay_beginMarkInstantReplay(void*) (an empty stub), but this caller
-// passes (self, id); bind the 2-arg call by asm label.
-void cReplay_beginMarkInstantReplay_2(void* self, int id) __asm__("cReplay_beginMarkInstantReplay__FPv");
 
 /**
  * Handles a world-script replay command for a rider while recording (On Tour eventWScript(int rider, int cmd)).
  *
  * Ignored during auto or instant replays, after ReplayError or EndReplay, or outside kGameRecording. For a player
- * rider (findPlayerId) it takes the rider's stats (its +0x790 object + 0xFC, from cAI Riders[rider]): command 0
+ * rider (findPlayerId) it takes the rider's stats (mMetrix->Totals of cAI Riders[rider]): command 0
  * begins an instant-replay mark (cReplay_beginMarkInstantReplay), command 1 begins a highlight mark (cReplay_beginMarkHighlight); others are
  * ignored.
  *
@@ -716,10 +704,10 @@ void cReplay::eventWScript(int key, int mode)
             cRider* rider = SSXApp->Game->AI->Riders[key];
             switch (mode) {
             case kWScriptReplay_MarkInstantReplay:
-                cReplay_beginMarkInstantReplay_2(this, (int)rider->mMetrix + 0xFC);
+                beginMarkInstantReplay(&rider->mMetrix->Totals);
                 break;
             case kWScriptReplay_MarkHighlight:
-                beginMarkHighlight(slot, (int)rider->mMetrix + 0xFC);
+                beginMarkHighlight(slot, &rider->mMetrix->Totals);
                 break;
             }
         }
@@ -770,7 +758,6 @@ INCLUDE_ASM("replay/replaycache", cReplay_beginMarkHighlight);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cReplayHighlight_begin_3(void* slot, void* rider, int src) __asm__("cReplayHighlight_begin");
 
 // Whether a highlight slot is idle (not marking a frame).
 static inline bool highlightIsFree(cReplayHighlight* highlight)
@@ -787,13 +774,13 @@ static inline bool highlightIsFree(cReplayHighlight* highlight)
  * call it.
  *
  * @param playerId  the player (0 or 1)
- * @param id  the rider stats at the start (a tRiderStats pointer passed as int)
+ * @param stats  the rider stats at the start ([O] const tRiderStats* stats)
  */
-void cReplay::beginMarkHighlight(int playerId, int id)
+void cReplay::beginMarkHighlight(int playerId, const tRiderStats* stats)
 {
     cReplay* self = this;
     if (self->State == 0 && highlightIsFree(&self->Highlight[playerId])) {
-        cReplayHighlight_begin_3(&self->Highlight[playerId], ((void*)self->FrameList.Head), id);
+        self->Highlight[playerId].begin(self->FrameList.Head, stats);
     }
 }
 #endif
@@ -889,7 +876,6 @@ INCLUDE_ASM("replay/replaycache", cReplay_endMarkHighlight);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" bool cReplayHighlight_setRanking_s(void* self, int id, int mode) __asm__("cReplayHighlight_setRanking");
 extern "C" void cReplayHighlight_cancel(void* p);
 void cReplayHighlight_end(void* self);
 
@@ -916,14 +902,14 @@ static inline cReplayFrame* highlightFrame(cReplayHighlight* highlight)
  * cancelled (cReplayHighlight_cancel). Either way the mark ends with cReplayHighlight_end.
  *
  * @param playerId  the player (0 or 1)
- * @param id  the rider stats at the end (a tRiderStats pointer passed as int)
+ * @param stats  the rider stats at the end ([O] const tRiderStats* stats)
  * @param positive  non-zero for a landing (cReplay_eventLand), 0 for a wipeout (cReplay_eventWipeout)
  */
-void cReplay::endMarkHighlight(int playerId, int id, int positive)
+void cReplay::endMarkHighlight(int playerId, const tRiderStats* stats, int positive)
 {
     cReplay* self = this;
     if (highlightIsMarking(&self->Highlight[playerId])) {
-        if (cReplayHighlight_setRanking_s(&self->Highlight[playerId], id, positive)) {
+        if (self->Highlight[playerId].setRanking(stats, positive)) {
             if (!(self->countHighlights(playerId, positive) < self->maxHighlights(positive))) {
                 cReplayFrame* n =
                     self->compareHighlights(playerId, highlightFrame(&self->Highlight[playerId]), positive);
@@ -1376,7 +1362,7 @@ void cReplay::writeFrames()
         hdr[8] = WriteFrame->HighlightEndTick[1];
         writeSetup((signed char*)hdr, 40);
         cReplayFrame* currentFrame = WriteFrame;
-        *(void**)&WriteBlockData = ((void*)currentFrame->Block);
+        WriteBlockData = currentFrame->Block;
         WriteBlockDataSize = currentFrame->Size;
         cReplayFrame* next = currentFrame->Next;
         WriteFrame = next;
@@ -1450,8 +1436,8 @@ void cReplay::writeInput()
         WriteCmdFrameSize = 0;
         cReplayCache* inputCache = InputCache[cur];
         if (inputCache != 0) {
-            (*(void**)&WriteCmdFrame) = ((void*)inputCache->CmdFrame);
-            (*(int**)&WriteCacheSave) = ((int*)WriteTmp);
+            WriteCmdFrame = inputCache->CmdFrame;
+            WriteCacheSave = (tReplayCacheSave*)WriteTmp;
             WriteCmdFrameSize = 0x8000;
             *((int*)WriteTmp) = 0x11111112;
             WriteCacheSave->RecordCursor = inputCache->RecordCursor;
@@ -1514,17 +1500,12 @@ INCLUDE_ASM("replay/replaycache", cReplay_writeCheckSumStart__FPv);
 #ifdef SKIP_ASM
 /**
  * Starts the checksum step: advances WriteState and clears WriteSrc / WriteSrcSize.
- *
- * @return the new WriteState (declared void*)
  */
-void* cReplay::writeCheckSumStart()
+void cReplay::writeCheckSumStart()
 {
-    int zero = 0;
-    int nextState = WriteState + 0x1;
-    WriteSrc = (char*)zero;
-    WriteSrcSize = zero;
-    WriteState = nextState;
-    return (void*)nextState;
+    WriteSrc = 0;
+    WriteSrcSize = 0;
+    WriteState++;
 }
 #endif
 
@@ -1772,9 +1753,9 @@ INCLUDE_ASM("replay/replaycache", cReplayFramePtr_getBlock);
  *
  * @return Block (as an int)
  */
-int cReplayFramePtr::getBlock()
+char* cReplayFramePtr::getBlock()
 {
-    return ((int)Block);
+    return Block;
 }
 #endif
 //100%
@@ -1787,9 +1768,9 @@ INCLUDE_ASM("replay/replaycache", cReplayFramePtr_getReadPos);
  *
  * @param outPos  receives the read position
  */
-void cReplayFramePtr::getReadPos(int *outPos)
+void cReplayFramePtr::getReadPos(tFramePos* outPos)
 {
-    *outPos = ((int)ReadData);
+    outPos->Data = ReadData;
 }
 #endif
 //100%
@@ -1803,9 +1784,9 @@ INCLUDE_ASM("replay/replaycache", cReplayFramePtr_setReadPos);
  *
  * @param readPos  the saved read position
  */
-void cReplayFramePtr::setReadPos(int *readPos)
+void cReplayFramePtr::setReadPos(const tFramePos* readPos)
 {
-    ReadData = (char*)((int) *readPos);
+    ReadData = readPos->Data;
 }
 #endif
 //100%
@@ -1863,9 +1844,9 @@ INCLUDE_ASM("replay/replaycache", cReplayFramePtr_setBlockPointer);
  *
  * @param block  the value to store
  */
-void cReplayFramePtr::setBlockPointer(int block)
+void cReplayFramePtr::setBlockPointer(char* block)
 {
-    Block = (char*)block;
+    Block = block;
 }
 #endif
 
@@ -1905,7 +1886,7 @@ void cReplayHighlight::reset()
 {
     (this)->PlayerId = -1;
     (this)->Frame = 0;
-    MEM_fill(((int*)this) + 1, 0, 172);
+    MEM_fill(&Stats, 0, sizeof(Stats));
 }
 #endif
 
@@ -1938,14 +1919,14 @@ INCLUDE_ASM("replay/replaycache", cScriptHeap_cScriptHeap__FPvN20);
  * @param pHeap  the heap buffer
  * @param heapSize  the buffer size in bytes
  */
-cScriptHeap::cScriptHeap(void* pHeap, void* heapSize)
+cScriptHeap::cScriptHeap(char* pHeap, int heapSize)
 {
     tFreeBlock* first = (tFreeBlock*)pHeap;
     mpTopFreeBlock = first;
-    mpHeap = (char*)pHeap;
-    mHeapSize = (int)heapSize;
+    mpHeap = pHeap;
+    mHeapSize = heapSize;
     first->pNext = 0;
-    mpTopFreeBlock->size = (unsigned int)heapSize - 0x8;
+    mpTopFreeBlock->size = heapSize - 0x8;
 }
 #endif
 
@@ -2352,19 +2333,21 @@ void* operator new[](unsigned int size, void* heap) __asm__("operator_new_array_
  * Constructs the in-game sequence (InSeq) manager: a heap over the caller's buffer and a pool of script
  * players.
  *
- * Sets up the heap member over @p pHeap, stores @p tag at +0x0 and @p count at +0x4, then allocates @p count 0x58-byte
- * script nodes from that heap (each constructs its cScriptPlayerMain), numbers them and links them all into the free
- * list (+0x18); the active list (+0x1C) starts empty.
+ * Sets up the heap member over @p pHeap, stores @p commInterface at +0x0 and @p count at +0x4, then allocates
+ * @p count 0x58-byte script nodes from that heap (each constructs its cScriptPlayerMain), numbers them and links
+ * them all into the free list (+0x18); the active list (+0x1C) starts empty. The parameter types are this build's
+ * (the mangled symbol __6cInSeqPvT1Uii); On Tour's are (char*, unsigned int, int, cInSeqComm*).
  *
  * @param pHeap     start of the memory the manager's heap manages
- * @param heapSize  size of that memory in bytes
+ * @param heapSize  size of that memory in bytes (declared void* in this build)
  * @param count     number of script players to create (On Tour maxScripts)
- * @param tag       despite the name, the comm interface (On Tour pCommInterface):
- *                  cScriptPlayerMain_GetInSeqCommInterface() falls back to this word (+0x0)
+ * @param commInterface  the comm interface (On Tour cInSeqComm* pCommInterface, declared int in this build):
+ *                       cScriptPlayerMain_GetInSeqCommInterface() falls back to it
  */
-cInSeq::cInSeq(void* pHeap, void* heapSize, unsigned int count, int tag) : mHeap(pHeap, heapSize)
+cInSeq::cInSeq(void* pHeap, void* heapSize, unsigned int count, int commInterface)
+    : mHeap((char*)pHeap, (int)heapSize)
 {
-    *(int*)&mpCommInterface = tag;
+    *(int*)&mpCommInterface = commInterface;
     mMaxScripts = count;
     mpScriptHeap = 0;
     mpScriptUnused = 0;
@@ -2513,17 +2496,14 @@ extern "C" void* cInSeq_GetPlayer(cInSeq* self, int a1);
 extern "C" void cScriptPlayerMain_Preview(cScriptPlayerMain* self, int flag);
 
 /**
- * Previews one script player (cScriptPlayerMain_Preview).
- *
- * On Tour's Preview takes a cInSeqComm* (pPreviewCommInterface) as its last argument; here it is an int, passed
- * through unchanged.
+ * Previews one script player (cScriptPlayerMain_Preview) through @p pPreviewCommInterface.
  *
  * @param playerID  the script player
- * @param flag  the preview argument (On Tour cInSeqComm* pPreviewCommInterface)
+ * @param pPreviewCommInterface  the comm interface to preview through ([O])
  */
-void cInSeq::Preview(int playerID, int flag)
+void cInSeq::Preview(int playerID, cInSeqComm* pPreviewCommInterface)
 {
-    ((cScriptPlayerMain*)cInSeq_GetPlayer(this, playerID))->Preview(flag);
+    ((cScriptPlayerMain*)cInSeq_GetPlayer(this, playerID))->Preview(pPreviewCommInterface);
 }
 #endif
 
@@ -3708,7 +3688,7 @@ int cScriptPlayerEntity::SetupPlay()
         }
     }
     mIsPlaying = 1;
-    cInSeqComm* comm = (cInSeqComm*)mpOwner->GetInSeqCommInterface();
+    cInSeqComm* comm = mpOwner->GetInSeqCommInterface();
     if (comm) {
         mpEntityComm = comm->OnInSeqRequestEntityCommInterface(this, mpSystemHeader->type);
     }
@@ -3907,16 +3887,14 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerEntity_SetUserData);
 /**
  * Replaces the entity's mpUserData with @p userData and returns the previous value.
  *
- * @param userData  the new user data
+ * @param pUserData  the new user data
  * @return the old mpUserData
  */
-int cScriptPlayerEntity::SetUserData(int userData)
+void* cScriptPlayerEntity::SetUserData(void* pUserData)
 {
-    int temp_2;
-
-    temp_2 = ((int)mpUserData);
-    mpUserData = (void*)userData;
-    return temp_2;
+    void* old = mpUserData;
+    mpUserData = pUserData;
+    return old;
 }
 #endif
 
@@ -4437,12 +4415,12 @@ extern "C" void cScriptPlayerMain_UpdateFrame(cScriptPlayerMain* p);
  * player) and calls the frame update cScriptPlayerMain_UpdateFrame at speed 1.0 until the play state is back to stopped; then
  * restores mPlaySpeed and mLoopScript and clears the preview interface.
  *
- * @param flag  despite the name, the comm interface to preview through (On Tour pPreviewCommInterface)
+ * @param pPreviewCommInterface  the comm interface to preview through ([O])
  */
-void cScriptPlayerMain::Preview(int flag)
+void cScriptPlayerMain::Preview(cInSeqComm* pPreviewCommInterface)
 {
     float savedScale = mPlaySpeed;
-    mpPreviewCommInterface = (cInSeqComm*)flag;
+    mpPreviewCommInterface = pPreviewCommInterface;
     mPlaySpeed = 1.0f;
     int savedIdx = mLoopScript;
     cScriptPlayerMain_Play1_v(((char*)this), 0);
@@ -4512,7 +4490,7 @@ void cScriptPlayerMain::Stop()
     mNumSteps = 0;
     mScriptLength = -1;
     mJumpFrame = -1;
-    cInSeqComm* inSeqComm = (cInSeqComm*)GetInSeqCommInterface();
+    cInSeqComm* inSeqComm = GetInSeqCommInterface();
     if (inSeqComm != 0) {
         inSeqComm->OnInSeqStop(this);
     }
@@ -4653,13 +4631,13 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerMain_SetUserData__FPvi);
  * The BX script engine stores its play request there (cBXScriptEngine_RequestAnimationScript, cBXScriptEngine_UpdatePendingRequestState, cBXScriptEngine_OnInSeqRemoteScriptPlayerReady) and clears it
  * (cBXScriptEngine_ReleaseRequest).
  *
- * @param userData  the new user data
+ * @param pUserData  the new user data
  * @return the old mpUserData
  */
-int cScriptPlayerMain::SetUserData(int userData)
+void* cScriptPlayerMain::SetUserData(void* pUserData)
 {
-    int old = (int)mpUserData;
-    mpUserData = (void*)userData;
+    void* old = mpUserData;
+    mpUserData = pUserData;
     return old;
 }
 #endif
@@ -4823,13 +4801,13 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerMain_GetInSeqCommInterface);
  *
  * @return the cInSeqComm interface, as an int
  */
-int cScriptPlayerMain::GetInSeqCommInterface()
+cInSeqComm* cScriptPlayerMain::GetInSeqCommInterface()
 {
-    int previewComm = (int)mpPreviewCommInterface;
+    cInSeqComm* previewComm = mpPreviewCommInterface;
     if (previewComm != 0) {
         return previewComm;
     }
-    return *(int*)mpManager;
+    return mpManager->mpCommInterface;
 }
 #endif
 
@@ -5044,7 +5022,7 @@ int cScriptPlayerMain::DoUpdate(float time, float prev, float speed)
         }
         changed = anyChanged;
     }
-    cInSeqComm* comm = (cInSeqComm*)GetInSeqCommInterface();
+    cInSeqComm* comm = GetInSeqCommInterface();
     if (comm != 0) {
         comm->OnInSeqUpdate(this, mCurrFrame, speed);
     }

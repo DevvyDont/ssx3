@@ -688,15 +688,15 @@ void cReplayFrame_setRanking(void*, int, int);
  * Sets bit PlayerId in the frame's highlight byte (+0x1E), resets the player's ranking on the frame to 0
  * (cReplayFrame_setRanking), stores the frame in Frame (+0xB0) and copies the 0xAC bytes of @p src into Stats (+0x4).
  *
- * @param rider  the replay frame the highlight starts on
- * @param src  the rider stats at the start of the highlight
+ * @param frame  the replay frame the highlight starts on
+ * @param stats  the rider stats at the start of the highlight
  */
-void cReplayHighlight::begin(cReplayFrame* rider, tRiderStats* src)
+void cReplayHighlight::begin(cReplayFrame* frame, const tRiderStats* stats)
 {
-    rider->FrameType.Highlights |= 1 << PlayerId;
-    cReplayFrame_setRanking(rider, PlayerId, 0);
-    (*(void**)&Frame) = ((char*)rider);
-    Stats = *src;
+    frame->FrameType.Highlights |= 1 << PlayerId;
+    cReplayFrame_setRanking(frame, PlayerId, 0);
+    Frame = frame;
+    Stats = *stats;
 }
 #endif
 
@@ -751,24 +751,24 @@ void cReplayFrame_setRanking(void*, int, int);
  * @param mode  non-zero when the highlight ended with a landing
  * @return true when a ranking was stored, false when nothing changed
  */
-bool cReplayHighlight::setRanking(tRiderStats* stats, int mode)
+bool cReplayHighlight::setRanking(const tRiderStats* stats, int mode)
 {
     if (mode) {
         int pointsGained = stats->TotalPoints - Stats.TotalPoints;
         if (pointsGained == 0) return false;
         if (pointsGained >= 1000) {
-            cReplayFrame_setRanking(Frame, *(int*)this, pointsGained);
+            cReplayFrame_setRanking(Frame, PlayerId, pointsGained);
             return true;
         }
         float airTime = stats->AirTime;
         if (airTime >= 5.0f) {
-            cReplayFrame_setRanking(Frame, *(int*)this, (int)(airTime * 1000.0f));
+            cReplayFrame_setRanking(Frame, PlayerId, (int)(airTime * 1000.0f));
             return true;
         }
     }
     int pointsLost = stats->TotalPointsLostToWipeouts - Stats.TotalPointsLostToWipeouts;
     if (pointsLost == 0) return false;
-    cReplayFrame_setRanking(Frame, *(int*)this, -pointsLost);
+    cReplayFrame_setRanking(Frame, PlayerId, -pointsLost);
     return true;
 }
 #endif

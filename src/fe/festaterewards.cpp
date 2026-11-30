@@ -1252,9 +1252,7 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updateRewardInfo);
 #ifdef SKIP_ASM
 struct cUIText;
 void cUIText_setAsciiString(cUIText* self, const char* str);
-extern "C" const char* getDollarString(void* a0);
-// PORT: getDollarString really takes the int value to format; bound by asm label
-extern "C" const char* getDollarString_i(int v) __asm__("getDollarString");
+extern "C" const char* getDollarString(int amount);
 extern char str_empty_d[];
 
 
@@ -1285,7 +1283,7 @@ void cFEStateRewardGalleryBase::updateRewardInfo()
         int price = getRewardCost(item);
         if (price > 0) {
             if (isRewardOwned(idx) == 0) {
-                cUIText_setAsciiString(mpRewardCostText, getDollarString_i(price));
+                cUIText_setAsciiString(mpRewardCostText, getDollarString(price));
                 return;
             }
         }
@@ -1299,7 +1297,7 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updateAvailableCash);
 #ifdef SKIP_ASM
 struct cUIText;
 void cUIText_setAsciiString(cUIText* self, const char* str);
-extern "C" const char* getDollarString(void* a0);
+extern "C" const char* getDollarString(int amount);
 
 /**
  * Shows the player's cash (+0x54) as a dollar string in the "you_have_amount" text (+0x910), when that widget exists.
@@ -1307,7 +1305,7 @@ extern "C" const char* getDollarString(void* a0);
 void cFEStateRewardGalleryBase::updateAvailableCash()
 {
     if (mpAvailableCashText != 0) {
-        cUIText_setAsciiString(mpAvailableCashText, getDollarString((void*)mMoney));
+        cUIText_setAsciiString(mpAvailableCashText, getDollarString(mMoney));
     }
 }
 #endif

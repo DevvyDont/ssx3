@@ -42,7 +42,7 @@ struct cScriptHeap {
     void* AllocMem(unsigned int size) __asm__("cScriptHeap_AllocMem");
 
     // The constructor keeps its retail symbol by an asm label.
-    cScriptHeap(void* pHeap, void* heapSize) __asm__("cScriptHeap_cScriptHeap__FPvN20");
+    cScriptHeap(char* pHeap, int heapSize) __asm__("cScriptHeap_cScriptHeap__FPvN20");
 };
 
 // cScriptMemOp: EA's allocation mix-in for the script player's objects (On Tour class cScriptMemOp, size 1, no data;

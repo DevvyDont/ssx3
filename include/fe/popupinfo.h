@@ -83,16 +83,9 @@ CHECK_OFFSET(tPopupElement, pustr, 0x4);
 CHECK_SIZE(tPopupElement, 0x8);
 
 // One option's confirmation request (On Tour: tConfirmElement, 0xC bytes: a tPopupElement base + iDefaultOption).
-// fe/screenpopup.h defines the same 0xC-byte struct (eType, unk_04, iDefaultOption) for cScreenPopup::mtConfirmation;
-// when this header lands, screenpopup.h should include it and drop its own copy (no src code names its fields yet).
-struct tConfirmElement {
-    int eType;                      // 0x0 [O] tPopupElement::eType; [R] setPopupConfirmation stores 1/2/3,
-                                    //     clearPopupConfirmation (cPopupInfo_clearPopupConfirmation) 0; [U] non-zero = ask for confirmation
-    union {                         // 0x4 [O] tPopupElement's union; [R] setPopupConfirmation stores the string / id
-        const unsigned short* pustr;
-        const char* psz;
-        unsigned int ui;
-    };
+// The base's eType: [R] setPopupConfirmation stores 1/2/3, clearPopupConfirmation (cPopupInfo_clearPopupConfirmation)
+// 0; [U] non-zero = ask for confirmation. Its union: [R] setPopupConfirmation stores the string / id.
+struct tConfirmElement : tPopupElement {
     int iDefaultOption;             // 0x8 [O]; [R] setPopupConfirmation's iDefault; [U] copied to the confirmation
                                     //     popup's default option
 };
@@ -134,9 +127,9 @@ struct cPopupInfo {
     cPopupInfo() __asm__("cPopupInfo_cPopupInfo");
     virtual ~cPopupInfo();          // 1 (_$_10cPopupInfo)
     void clear() __asm__("cPopupInfo_clear");
-    void* getPopupOptionNames(int iEntryNum) __asm__("cPopupInfo_getPopupOptionNames");
+    tPopupElement* getPopupOptionNames(int iEntryNum) __asm__("cPopupInfo_getPopupOptionNames");
     void clearPopupConfirmation(int iEntryNum) __asm__("cPopupInfo_clearPopupConfirmation");
-    void* getPopupConfirmation(int iEntryNum) __asm__("cPopupInfo_getPopupConfirmation");
+    tConfirmElement* getPopupConfirmation(int iEntryNum) __asm__("cPopupInfo_getPopupConfirmation");
     void setMiscData(int miscData) __asm__("cPopupInfo_setMiscData");
     int getMiscData() __asm__("cPopupInfo_getMiscData");
     void setPassUpdate(int passUpdate) __asm__("cPopupInfo_setPassUpdate");
