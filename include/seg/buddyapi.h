@@ -40,8 +40,9 @@ struct BuddyApiRefT {
     int mPort;                          // 0x010 [U] BuddyApi_connect stores the port; BuddyApi_update connects with it
     int mRequestSeq;                    // 0x014 [R] create 100; [U] BuddyApi_armRequest numbers request slots from it;
                                         //       BuddyApi_addUser
-    int unk_018;                        // 0x018 [U] BuddyApi_configure stores its last argument; when 0, BuddyApi_addUser /
-                                        //       BuddyApi_removeUser refuse names containing '.'; BuddyApi_update
+    int mAllowDottedNames;              // 0x018 [U] BuddyApi_configure stores its last argument; when 0,
+                                        //       BuddyApi_addUser / BuddyApi_removeUser refuse names containing '.'
+                                        //       and BuddyApi_update skips such roster entries (name ours: that use)
     int mProductKey;                    // 0x01C [U] BuddyApi_configure stores the product key (BuddyMan passes 'ssx3');
                                         //       BuddyApi_sendPresence puts it in STAT as 'P'; BuddyApi_parsePresence matches received
                                         //       presence against it
@@ -96,7 +97,7 @@ CHECK_OFFSET(BuddyApiRefT, mState, 0x008);
 CHECK_OFFSET(BuddyApiRefT, mConnectDeadline, 0x00C);
 CHECK_OFFSET(BuddyApiRefT, mPort, 0x010);
 CHECK_OFFSET(BuddyApiRefT, mRequestSeq, 0x014);
-CHECK_OFFSET(BuddyApiRefT, unk_018, 0x018);
+CHECK_OFFSET(BuddyApiRefT, mAllowDottedNames, 0x018);
 CHECK_OFFSET(BuddyApiRefT, mProductKey, 0x01C);
 CHECK_OFFSET(BuddyApiRefT, unk_020, 0x020);
 CHECK_OFFSET(BuddyApiRefT, mProdText, 0x040);

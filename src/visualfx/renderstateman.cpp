@@ -1494,13 +1494,6 @@ extern "C" cVisualEffectsMan* visualEffectsMan(void) {
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cVisualEffectsMan_cVisualEffectsMan);
 #ifdef SKIP_ASM
-struct sRSEntry_002EFF98 {
-    int f0;
-    int f4;
-    int f8;
-    int pad[5];
-};
-extern sRSEntry_002EFF98* cGraphicsMan_TheGraphicsMan_renderstateman __asm__("cGraphicsMan_TheGraphicsMan");
 struct sShadowCfg_002EFF98 {
     int texIndex;
 };
@@ -1524,26 +1517,41 @@ cVisualEffectsMan::cVisualEffectsMan()
     cBoardTrail_m_Texture.texIndex = 55;
     cLightGlow_m_Texture = 0x30;
     gVisualEffectsMan = this;
-    sRSEntry_002EFF98* rsEntries = cGraphicsMan_TheGraphicsMan_renderstateman;
-    rsEntries[1].f4 = 46;
-    rsEntries[2].f4 = 49;
-    rsEntries[4].f4 = 47;
-    rsEntries[3].f4 = 68;
-    rsEntries[5].f4 = 0; rsEntries[5].f8 = 0;
-    rsEntries[6].f4 = 0; rsEntries[6].f8 = 0;
-    rsEntries[7].f4 = 0; rsEntries[7].f8 = 0;
-    rsEntries[8].f4 = 0; rsEntries[8].f8 = 0;
-    rsEntries[9].f4 = 0; rsEntries[9].f8 = 0;
-    rsEntries[10].f4 = 0; rsEntries[10].f8 = 0;
-    rsEntries[11].f4 = 0; rsEntries[11].f8 = 0;
-    rsEntries[12].f4 = 0; rsEntries[12].f8 = 0;
-    rsEntries[13].f4 = 0; rsEntries[13].f8 = 0;
-    rsEntries[14].f4 = 0; rsEntries[14].f8 = 0;
-    rsEntries[15].f4 = 0; rsEntries[15].f8 = 0;
-    rsEntries[16].f4 = 0; rsEntries[16].f8 = 0;
-    rsEntries[17].f4 = 0; rsEntries[17].f8 = 0;
-    rsEntries[18].f4 = 0; rsEntries[18].f8 = 0;
-    rsEntries[19].f4 = 0; rsEntries[19].f8 = 0;
+    cGraphicsMan* graphicsMan = cGraphicsMan_TheGraphicsMan;
+    graphicsMan->m_SpecularTextureId[6] = 46;
+    graphicsMan->m_PatchSpecularTextureId[6] = 49;
+    graphicsMan->m_RimTextureId[6] = 47;
+    graphicsMan->m_SnowSparkleTextureId[6] = 68;
+    graphicsMan->m_isInNIS[6] = 0;
+    graphicsMan->m_isInNIS[7] = 0;
+    graphicsMan->m_SnowSparkleDensity[6] = 0.0f;
+    graphicsMan->m_SnowSparkleDensity[7] = 0.0f;
+    graphicsMan->m_DrawDistance[6] = 0.0f;
+    graphicsMan->m_DrawDistance[7] = 0.0f;
+    graphicsMan->m_FogDensity[6] = 0.0f;
+    graphicsMan->m_FogDensity[7] = 0.0f;
+    graphicsMan->m_FogColourR[6] = 0.0f;
+    graphicsMan->m_FogColourR[7] = 0.0f;
+    graphicsMan->m_FogColourG[6] = 0.0f;
+    graphicsMan->m_FogColourG[7] = 0.0f;
+    graphicsMan->m_FogColourB[6] = 0.0f;
+    graphicsMan->m_FogColourB[7] = 0.0f;
+    graphicsMan->m_FogNear[6] = 0.0f;
+    graphicsMan->m_FogNear[7] = 0.0f;
+    graphicsMan->m_FogFar[6] = 0.0f;
+    graphicsMan->m_FogFar[7] = 0.0f;
+    graphicsMan->m_ScreenTintScaleR[6] = 0.0f;
+    graphicsMan->m_ScreenTintScaleR[7] = 0.0f;
+    graphicsMan->m_ScreenTintScaleG[6] = 0.0f;
+    graphicsMan->m_ScreenTintScaleG[7] = 0.0f;
+    graphicsMan->m_ScreenTintScaleB[6] = 0.0f;
+    graphicsMan->m_ScreenTintScaleB[7] = 0.0f;
+    graphicsMan->m_ScreenTintOffsetR[6] = 0.0f;
+    graphicsMan->m_ScreenTintOffsetR[7] = 0.0f;
+    graphicsMan->m_ScreenTintOffsetG[6] = 0.0f;
+    graphicsMan->m_ScreenTintOffsetG[7] = 0.0f;
+    graphicsMan->m_ScreenTintOffsetB[6] = 0.0f;
+    graphicsMan->m_ScreenTintOffsetB[7] = 0.0f;
 }
 #endif
 

@@ -937,6 +937,7 @@ extern t4Matrix t4mat_Identity;
 
 
 
+// Words 0 and 1 of sDrawState::m_bitGroups as the bit-fields cSkyBox::render stores.
 struct sRS_53B10 {
     unsigned int f0lo : 2;
     unsigned int f0b : 2;
@@ -947,9 +948,6 @@ struct sRS_53B10 {
     unsigned int zon : 1;
     unsigned int blendm : 2;
     unsigned int f4hi : 7;
-    int f8;                     // bits 5..9 = blend
-    int fC;
-    int f10;
 };
 
 struct sVE_53B10 { short delta; short index; void (*fn)(void*, void*, float, void*, void*, int, int, int); };
@@ -1004,11 +1002,11 @@ void cSkyBox::render()
     vu0CopyMatrix_53B10(&skyMatrix, &t4mat_Identity);
     t4Vector pos = *(t4Vector*)cObjectInterface_getCameraPosition(cObjectInterface_getCurrentCameraNum_i());
     *(t4Vector*)&((float*)&skyMatrix.row[0])[12] = pos;
-    ((sRS_53B10*)ctx->m_pCurrentDrawState)[1] = *(sRS_53B10*)&ctx->m_pCurrentDrawState->m_bitGroups[0];
-    sRS_53B10* drawState = (sRS_53B10*)ctx->m_pCurrentDrawState;
-    *(sRS_53B10**)&ctx->m_pCurrentDrawState = drawState + 1;
-    int stateFlags = drawState[1].f8;
-    drawState[1].f8 = stateFlags & ~0x3E0;
+    ctx->m_pCurrentDrawState[1] = ctx->m_pCurrentDrawState[0];
+    sDrawState* drawState = ctx->m_pCurrentDrawState;
+    ctx->m_pCurrentDrawState = drawState + 1;
+    int stateFlags = drawState[1].m_bitGroups[2];
+    drawState[1].m_bitGroups[2] = stateFlags & ~0x3E0;
     int old = (unsigned int)(stateFlags & 0x3E0) >> 5;
     ((sRS_53B10*)ctx->m_pCurrentDrawState)->f0b = 3;
     SetZOn_53B10(((sRS_53B10*)ctx->m_pCurrentDrawState), 1);
@@ -1022,10 +1020,10 @@ void cSkyBox::render()
         tInstanceRecord* instToDraw = m_pInstanceSky;
         ctx->RenderModel(instToDraw, instToDraw->m_Model->m_MaterialBlock, skyMatrix, 1.0f, 0, (const t4Matrix*)(0), 21536);
     }
-    sRS_53B10* topDrawState = (sRS_53B10*)ctx->m_pCurrentDrawState;
-    *(sRS_53B10**)&ctx->m_pCurrentDrawState = topDrawState - 1;
-    int* pf = (int*)((char*)topDrawState - 0xC);
-    *pf = (*pf & ~0x3E0) | (old << 5);
+    sDrawState* topDrawState = ctx->m_pCurrentDrawState;
+    ctx->m_pCurrentDrawState = topDrawState - 1;
+    unsigned int* pf = &topDrawState[-1].m_bitGroups[2];
+    *pf = ((int)*pf & ~0x3E0) | (old << 5);
 }
 #endif
 

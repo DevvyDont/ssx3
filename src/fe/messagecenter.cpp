@@ -808,17 +808,18 @@ public:
     virtual void setVisible(int on);
 };
 
+// cFEStateRequestLine (fe/festatebigradio.h) under its [O] member names.
 struct sReqLine_UBT {
     char pad_0x0[0x158];
-    unsigned long done;     // 0x158
-    unsigned long sel;      // 0x160
-    int count;              // 0x168
-    int f16C;               // 0x16C
+    unsigned long mPlaylist;                // 0x158
+    unsigned long mOwnedSong;               // 0x160
+    int mMoney;                             // 0x168
+    int mInStore;                           // 0x16C
     char pad_0x170[0x1F4 - 0x170];
-    cUIObj_UBT* text;       // 0x1F4
-    cUIObj_UBT* back;       // 0x1F8
-    cUIObj_UBT* btnA;       // 0x1FC
-    cUIObj_UBT* btnB;       // 0x200
+    cUIObj_UBT* mpSelectButtonText;         // 0x1F4
+    cUIObj_UBT* mpSelectButtonIcon;         // 0x1F8
+    cUIObj_UBT* mpPreviewButtonText;        // 0x1FC
+    cUIObj_UBT* mpPreviewButtonIcon;        // 0x200
 };
 
 // Release-build assert: expands to an empty do { } while (0). The empty loop still leaves loop notes in the
@@ -834,7 +835,7 @@ static inline int countSel_UBT(sReqLine_UBT* self)
 {
     int n = 0;
     for (int i = 0; i < 64; i++) {
-        n += (self->sel >> i) & 1;
+        n += (self->mOwnedSong >> i) & 1;
     }
     return n;
 }
@@ -842,11 +843,10 @@ static inline int countSel_UBT(sReqLine_UBT* self)
 /**
  * Sets the action label for one song on the request line screen and shows or hides the buttons.
  *
- * For a song whose bit is set in the mask at +0x160, the label is "kT_BTNRemSong" when it is in the play list
- * mask (+0x158) with other songs, or "kT_BTNAddSong" when it is not in the play list. For any other song, when
- * +0x16C is set, the label is "kT_16BuyMusicTracks" if the cash (+0x168) is at least the 5000 price or fewer
- * than 6 songs have their bit set. In a game (SSXApp->Game set), the two buttons hide for songs without their
- * bit.
+ * For an owned song (its bit set in mOwnedSong), the label is "kT_BTNRemSong" when it is in mPlaylist with other
+ * songs, or "kT_BTNAddSong" when it is not in the play list. For any other song, in the store (mInStore), the label
+ * is "kT_16BuyMusicTracks" if mMoney is at least the 5000 price or fewer than 6 songs are owned. In a game
+ * (SSXApp->Game set), the preview buttons hide for songs that are not owned.
  *
  * @param requestLine    the request line state (this)
  * @param idx  the song index (bit number in the masks)
@@ -855,46 +855,47 @@ static inline int countSel_UBT(sReqLine_UBT* self)
 void cFEStateRequestLine::updateButtonsText(int idx)
 {
     sReqLine_UBT* self = (sReqLine_UBT*)this;
-    if (self->text != 0) {
+    if (self->mpSelectButtonText != 0) {
         int shown = 0;
-        cUIText_setAsciiString((cUIText*)self->text, str_sp);
-        self->text->setVisible(0);
-        self->back->setVisible(0);
-        int on = (self->sel >> idx) & 1;
+        cUIText_setAsciiString((cUIText*)self->mpSelectButtonText, str_sp);
+        self->mpSelectButtonText->setVisible(0);
+        self->mpSelectButtonIcon->setVisible(0);
+        int on = (self->mOwnedSong >> idx) & 1;
         if (on) {
-            unsigned long rest = self->done;
+            unsigned long rest = self->mPlaylist;
             ASSERT_UBT(idx < 64);
             rest &= ~((unsigned long)1 << idx);
             int only = rest == 0;
             if (!only) {
-                if (isSet_UBT(self->done, idx)) {
+                if (isSet_UBT(self->mPlaylist, idx)) {
                     shown = 1;
-                    cUIText_setUnicodeStringByID((cUIText*)self->text, GetHashValue32(str_kT_BTNRemSong));
+                    cUIText_setUnicodeStringByID((cUIText*)self->mpSelectButtonText, GetHashValue32(str_kT_BTNRemSong));
                 } else {
                     shown = 1;
-                    cUIText_setUnicodeStringByID((cUIText*)self->text, GetHashValue32(str_kT_BTNAddSong));
+                    cUIText_setUnicodeStringByID((cUIText*)self->mpSelectButtonText, GetHashValue32(str_kT_BTNAddSong));
                 }
-            } else if (!isSet_UBT(self->done, idx)) {
+            } else if (!isSet_UBT(self->mPlaylist, idx)) {
                 shown = 1;
-                cUIText_setUnicodeStringByID((cUIText*)self->text, GetHashValue32(str_kT_BTNAddSong));
+                cUIText_setUnicodeStringByID((cUIText*)self->mpSelectButtonText, GetHashValue32(str_kT_BTNAddSong));
             }
-        } else if (self->f16C != 0) {
-            if (self->count >= cFEStateRequestLine_getSongCost_UBT(self, idx) || countSel_UBT(self) < 6) {
+        } else if (self->mInStore != 0) {
+            if (self->mMoney >= cFEStateRequestLine_getSongCost_UBT(self, idx) || countSel_UBT(self) < 6) {
                 shown = 1;
-                cUIText_setUnicodeStringByID((cUIText*)self->text, GetHashValue32(str_kT_16BuyMusicTracks));
+                cUIText_setUnicodeStringByID((cUIText*)self->mpSelectButtonText,
+                                             GetHashValue32(str_kT_16BuyMusicTracks));
             }
         }
         if (shown) {
-            self->text->setVisible(1);
-            self->back->setVisible(1);
+            self->mpSelectButtonText->setVisible(1);
+            self->mpSelectButtonIcon->setVisible(1);
         }
     }
-    if ((int)SSXApp->Game != 0 && !isSet_UBT(self->sel, idx)) {
-        self->btnA->setVisible(0);
-        self->btnB->setVisible(0);
+    if ((int)SSXApp->Game != 0 && !isSet_UBT(self->mOwnedSong, idx)) {
+        self->mpPreviewButtonText->setVisible(0);
+        self->mpPreviewButtonIcon->setVisible(0);
     } else {
-        self->btnA->setVisible(1);
-        self->btnB->setVisible(1);
+        self->mpPreviewButtonText->setVisible(1);
+        self->mpPreviewButtonIcon->setVisible(1);
     }
 }
 #endif

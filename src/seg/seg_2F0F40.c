@@ -349,8 +349,8 @@ void BuddyApi_setState(int* buddyApi, int state) {
 INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_armRequest);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-struct S0658E { int f0, f4, f8, fC, f10; };
-struct S0658 { int pad[5]; int f14; int pad2[(0x4C8-0x18)/4]; struct S0658E e[1]; };
+struct S0658E { int kind, seq, deadline, userData, callback; };
+struct S0658 { int pad[5]; int mRequestSeq; int pad2[(0x4C8-0x18)/4]; struct S0658E e[1]; };
 extern int BuddyApi_requestKindTable[];
 extern int NetSession_getTick(int);
 /**
@@ -373,12 +373,12 @@ void BuddyApi_armRequest(struct S0658* buddyRef, int idx, int callback, int user
     if (ms > 0) {
         deadline = NetSession_getTick(((int*)buddyRef)[1]) + ms * 1000;
     }
-    buddyRef->e[idx].f0 = BuddyApi_requestKindTable[idx];
-    buddyRef->f14++;
-    buddyRef->e[idx].f4 = buddyRef->f14;
-    buddyRef->e[idx].fC = userData;
-    buddyRef->e[idx].f10 = callback;
-    buddyRef->e[idx].f8 = deadline;
+    buddyRef->e[idx].kind = BuddyApi_requestKindTable[idx];
+    buddyRef->mRequestSeq++;
+    buddyRef->e[idx].seq = buddyRef->mRequestSeq;
+    buddyRef->e[idx].userData = userData;
+    buddyRef->e[idx].callback = callback;
+    buddyRef->e[idx].deadline = deadline;
 }
 #endif
 
@@ -513,7 +513,7 @@ int BuddyApi_configure(BuddyApiRefT* buddyApi, const char* src, int key, char* l
         langCodes += 2;
         langSlot++;
     } while (j < 4);
-    buddyApi->unk_018 = x;
+    buddyApi->mAllowDottedNames = x;
     buddyApi->mNumLangs = j;
     return 0;
 }
@@ -809,7 +809,7 @@ int BuddyApi_addUser(BuddyApiRefT* self, char* buddyRecord, int callback, int us
         return -3;
     if (strchr(buddyRecord, '@') != 0)
         return -3;
-    if (self->unk_018 == 0) {
+    if (self->mAllowDottedNames == 0) {
         if (strchr(buddyRecord, '.') != 0)
             return -3;
     }
@@ -902,7 +902,7 @@ int BuddyApi_removeUser(BuddyApiRefT* self, char* name, int callback, int userDa
         if ((int)self->mpRoster != 0) {
             if (strchr(name, '/')) return -3;
             if (strchr(name, '@')) return -3;
-            if (self->unk_018 == 0) {
+            if (self->mAllowDottedNames == 0) {
                 if (strchr(name, '.')) return -3;
             }
             BuddyApi_armRequest((struct S0658*)self, 1, callback, userData, ms);
@@ -1186,10 +1186,10 @@ struct Conn_17D8 {
     int state;
     unsigned int timeout;
     int port;
-    int f14;
-    int f18;
+    int mRequestSeq;
+    int mAllowDottedNames;
     char pad1C[0x2C0 - 0x1C];
-    unsigned int f2C0;
+    unsigned int mPresenceSendTime;
     char pad2C4[0x394 - 0x2C4];
     char auth[0x4A4 - 0x394];
     int names;
@@ -1203,7 +1203,7 @@ struct Conn_17D8 {
     Cb_17D8 stateCb;
     struct Req_17D8 req[3];
     int f504;
-    int f508;
+    int mpDebugProc;
 };
 typedef struct { char b[0xB8]; } Ent_17D8;
 /**
@@ -1261,7 +1261,7 @@ void BuddyApi_update(struct Conn_17D8* self) {
         self->stateCb = 0;
     }
     if (self->state == 5) {
-        if (self->f2C0 != 0 && now >= self->f2C0) {
+        if (self->mPresenceSendTime != 0 && now >= self->mPresenceSendTime) {
             BuddyApi_sendPresence((BuddyApiRefT*)((char*)self));
         }
     }
@@ -1287,7 +1287,7 @@ void BuddyApi_update(struct Conn_17D8* self) {
     while (NetSession_peek(self->sess, &ev.type, &ev.arg, &data) >= 0) {
         done = 0;
         ev.data = data;
-        if (self->f508 != 0) {
+        if (self->mpDebugProc != 0) {
             BuddyApi_logPacket((int*)self, str_recv, (int*)&ev);
         }
         if (ev.type == -1) {
@@ -1337,7 +1337,7 @@ void BuddyApi_update(struct Conn_17D8* self) {
             }
             cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(ev.data, str_USER_b), name, 0x20, (char*)str_empty_n);
             BuddyApi_stripNameSuffix(name);
-            if (self->f18 != 0 || strchr(name, '.') == 0) {
+            if (self->mAllowDottedNames != 0 || strchr(name, '.') == 0) {
                 id = HashTable_findString(self->names, (int)name);
                 if (id == 0) {
                     if ((unsigned int)strlen(name) < 0x20) {

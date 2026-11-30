@@ -95,65 +95,64 @@ struct sMapTmpl_200700 {
  */
 void cUITemplate_MAP::onCreateScreen(void* screen, cUIState* owner)
 {
-    sMapTmpl_200700* self = (sMapTmpl_200700*)this;
-    self->owner = ((void*)owner);
-    self->screen = screen;
+    mpUIState = owner;
+    mpScreen = (cUIScreen*)screen;
     if (cUITemplate_MAP_mMapStyle == cUITemplate_MAP::kMAPSTYLE_BE_SELECTPEAKEVENT
         || cUITemplate_MAP_mMapStyle == cUITemplate_MAP::kMAPSTYLE_TRANSPORT
         || cUITemplate_MAP_mMapStyle == cUITemplate_MAP::kMAPSTYLE_EOE_TRANSPORT)
         cOVStateManager_addPDATemplate();
     if (cUITemplate_MAP_mMapStyle != cUITemplate_MAP::kMAPSTYLE_FE_SELECTPEAKEVENT || cUITemplate_MAP_mMapFEStart == 0)
         cUITemplate_MAP_mMapState = 0;
-    ((cUITemplate_MAP*)self)->setShowInfo(0);
-    self->popup = 0;
-    self->mode = -1;
-    self->file = cFEAsyncManager_GetFreeAsyncFile(SSXApp->mFEAsyncManager);
-    self->pic = 0;
-    cUIThing* mapObj = (cUIThing*)cUIScreen_getObjectByHashName(self->screen, GetHashValue32(str_MapPic));
-    self->map = mapObj;
+    setShowInfo(0);
+    mTransportPopupActive = 0;
+    mPopupType = -1;
+    mFEAsyncMapFileIndex = cFEAsyncManager_GetFreeAsyncFile(SSXApp->mFEAsyncManager);
+    mMapPicType = 0;
+    cUIThing* mapObj = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_MapPic));
+    mpMap = (cUIIcon*)mapObj;
     if (mapObj != 0)
         mapObj->setVisible(0);
-    self->f2F0 = 0;
-    ((cUITemplate_MAP*)self)->setupPeakUnlock();
-    ((cUITemplate_MAP*)self)->setupEventUnlock();
-    ((cUITemplate_MAP*)self)->setupLayout();
-    ((cUITemplate_MAP*)self)->setupMapPic();
-    ((cUITemplate_MAP*)self)->setupPopup();
+    mScreenExiting = 0;
+    setupPeakUnlock();
+    setupEventUnlock();
+    setupLayout();
+    setupMapPic();
+    setupPopup();
     if (cUITemplate_MAP_mMapStyle >= cUITemplate_MAP::kMAPSTYLE_PAUSE_MAP)
-        ((cUITemplate_MAP*)self)->setupPeakInfo();
+        setupPeakInfo();
     if (cUITemplate_MAP_mMapStyle < cUITemplate_MAP::kMAPSTYLE_PAUSE_MAP) {
-        cUIState_hideObjSafe(self->owner, str_femaptab_back);
-        cUIState_hideObjSafe(self->owner, str_maptab);
+        cUIState_hideObjSafe(mpUIState, str_femaptab_back);
+        cUIState_hideObjSafe(mpUIState, str_maptab);
         if (cUITemplate_MAP_mMapStyle == cUITemplate_MAP::kMAPSTYLE_FE_SELECTPEAKEVENT) {
-            cUIState_hideObjSafe(self->owner, str_pdaart);
+            cUIState_hideObjSafe(mpUIState, str_pdaart);
         } else {
-            cUIState_hideObjSafe(self->owner, str_pdatitle);
-            cUIState_hideObjSafe(self->owner, str_pdabuttons);
-            cUIState_hideObjSafe(self->owner, str_locktab1);
-            cUIState_hideObjSafe(self->owner, str_locktab2);
+            cUIState_hideObjSafe(mpUIState, str_pdatitle);
+            cUIState_hideObjSafe(mpUIState, str_pdabuttons);
+            cUIState_hideObjSafe(mpUIState, str_locktab1);
+            cUIState_hideObjSafe(mpUIState, str_locktab2);
         }
     } else {
-        cUIState_hideObjSafe(self->owner, str_feart);
-        cUIState_showObjSafe(self->owner, str_title_title);
+        cUIState_hideObjSafe(mpUIState, str_feart);
+        cUIState_showObjSafe(mpUIState, str_title_title);
     }
     if (cUITemplate_MAP_mMapStyle == cUITemplate_MAP::kMAPSTYLE_EOE_TRANSPORT) {
-        cUIState_hideObjSafe(self->owner, str_pdabtext2);
-        cUIState_hideObjSafe(self->owner, str_pdaps2tri);
-        cUIState_hideObjSafe(self->owner, str_pdaxbb);
-        cUIState_hideObjSafe(self->owner, str_pdangcb);
+        cUIState_hideObjSafe(mpUIState, str_pdabtext2);
+        cUIState_hideObjSafe(mpUIState, str_pdaps2tri);
+        cUIState_hideObjSafe(mpUIState, str_pdaxbb);
+        cUIState_hideObjSafe(mpUIState, str_pdangcb);
     }
-    cUIState_hideObjSafe(self->owner, str_PEAKno);
-    cUIState_hideObjSafe(self->owner, str_pdaPEAKno_back);
-    cUIState_hideObjSafe(self->owner, str_fePEAKno_back);
-    cUIState_hideObjSafe(self->owner, str_SP_GameInfo);
-    cUIState_hideObjSafe(self->owner, str_HelpText);
-    cUIState_hideObjSafe(self->owner, str_peak1outline);
-    cUIState_hideObjSafe(self->owner, str_peak2outline);
-    cUIState_hideObjSafe(self->owner, str_peak3outline);
-    cUIState_hideObjSafe(self->owner, str_P1you_are_here);
-    cUIState_hideObjSafe(self->owner, str_P2you_are_here);
-    cUIState_hideObjSafe(self->owner, str_P3you_are_here);
-    cUIState_hideObjSafe(self->owner, str_SP_InfoDataTitle);
+    cUIState_hideObjSafe(mpUIState, str_PEAKno);
+    cUIState_hideObjSafe(mpUIState, str_pdaPEAKno_back);
+    cUIState_hideObjSafe(mpUIState, str_fePEAKno_back);
+    cUIState_hideObjSafe(mpUIState, str_SP_GameInfo);
+    cUIState_hideObjSafe(mpUIState, str_HelpText);
+    cUIState_hideObjSafe(mpUIState, str_peak1outline);
+    cUIState_hideObjSafe(mpUIState, str_peak2outline);
+    cUIState_hideObjSafe(mpUIState, str_peak3outline);
+    cUIState_hideObjSafe(mpUIState, str_P1you_are_here);
+    cUIState_hideObjSafe(mpUIState, str_P2you_are_here);
+    cUIState_hideObjSafe(mpUIState, str_P3you_are_here);
+    cUIState_hideObjSafe(mpUIState, str_SP_InfoDataTitle);
 }
 #endif
 
@@ -291,7 +290,8 @@ int cBERewardInterface_getTrackMedal(void* self, int player, int charID, int mod
 bool cBENewPlayerInterface_isEventLocked_b(void* iface, int player, int charID, int x) __asm__("cBENewPlayerInterface_isEventLocked");
 
 
-// PORT: the unit declares cUITemplate_MAP_isMapEventCompleted(void*, sPeakGoal*, int) further down; the goal is really taken by value
+// PORT: the unit declares cUITemplate_MAP_isMapEventCompleted(void*, tMapLocation*, int) further down; the goal is
+// really taken by value
 // (the callee copies it), so this definition binds the by-value form to the symbol. Each kind returns through its
 // own call; g++ merges the two identical tails.
 /**
@@ -301,7 +301,7 @@ bool cBENewPlayerInterface_isEventLocked_b(void* iface, int player, int charID, 
  * kGAMEEVENT_TIME_PEAK1 .. 3 and kGAMEEVENT_RIVALPOINTS to kGAMEEVENT_POINTS_PEAK1 .. 3, and counts as done when
  * cBENewPlayerInterface_isEventLocked reports that event unlocked for character cBELibrary_getCharacterID(0); any other
  * kind is done when cBERewardInterface_getTrackMedal returns a medal (not kMEDAL_NONE) for its kind and track. The
- * location is taken by value (a 0x6C-byte sPeakGoal).
+ * location is taken by value (a 0x6C-byte tMapLocation).
  *
  * @param ev    the map location: track (+0x0) and event kind (+0x8) (On Tour tMapLocation)
  * @param peak  the peak (On Tour eBEPeakID)
@@ -394,27 +394,15 @@ extern "C" int sprintf(char* buf, const char* fmt, ...);
 
 extern char str_ConfirmMenu_No[];
 
-// One 0x6C-byte goal entry of the per-peak goal tables (race: 4 per peak, freestyle: 5 per peak,
-// freeride: 8 per peak).
-struct sPeakGoal {
-    int track;          // 0x00
-    int f04;
-    int kind;           // 0x08
-    int f0C;
-    int useTrackName;   // 0x10
-    char name[0x1E];    // 0x14
-    char help[0x23];    // 0x32 help-text key (cUITemplate_MAP_setupLocationInfo)
-    char path[0x17];    // 0x55
-};
 
-extern sPeakGoal kPeakRaceLocations_enus[3][4] __asm__("kPeakRaceLocations");
+extern tMapLocation kPeakRaceLocations_enus[3][4] __asm__("kPeakRaceLocations");
 
-extern sPeakGoal kPeakFreestyleLocations_enus[3][5] __asm__("kPeakFreestyleLocations");
+extern tMapLocation kPeakFreestyleLocations_enus[3][5] __asm__("kPeakFreestyleLocations");
 
-extern sPeakGoal kPeakFreerideLocations_enus[3][8] __asm__("kPeakFreerideLocations");
+extern tMapLocation kPeakFreerideLocations_enus[3][8] __asm__("kPeakFreerideLocations");
 
 extern "C" void cUITemplate_MAP_setWidgetUnHiliteColor_enus(void* self, void* obj, int on) __asm__("cUITemplate_MAP_setWidgetUnHiliteColor");
-extern "C" bool cUITemplate_MAP_isMapEventCompleted(void* self, sPeakGoal* loc, int peak);
+extern "C" bool cUITemplate_MAP_isMapEventCompleted(void* self, tMapLocation* loc, int peak);
 extern "C" int cUITemplate_MAP_isMapEventLocked_enus(void* self, int kind, int x) __asm__("cUITemplate_MAP_isMapEventLocked");
 extern "C" int strcmp(const char*, const char*);
 extern "C" const char* cBENewRaceInterface_getLocationName_enus(void* iface, int id) __asm__("cBENewRaceInterface_getLocationName");
@@ -519,7 +507,7 @@ void cUITemplate_MAP::setupMenus()
                 strcpy(fmt, "Peak%dFreerideLoc%d");
             }
             for (int j = 0; j < count; j++) {
-                sPeakGoal goal = kPeakRaceLocations_enus[peak][j];
+                tMapLocation goal = kPeakRaceLocations_enus[peak][j];
                 if (mode == cUITemplate_MAP::kMAPEVENT_FREESTYLE)
                     goal = kPeakFreestyleLocations_enus[peak][j];
                 if (mode == cUITemplate_MAP::kMAPEVENT_FREERIDE)
@@ -528,30 +516,33 @@ void cUITemplate_MAP::setupMenus()
                     self->mbLocationEventCompleted[peak][mode][j] = cUITemplate_MAP_isMapEventCompleted(self, &goal, peak);
                 sprintf(buf, fmt, peak + 1, j);
                 menuObj = (cUIText*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(buf));
-                if (cUITemplate_MAP_mMapStyle < cUITemplate_MAP::kMAPSTYLE_PAUSE_MAP && goal.f0C != 0) {
+                if (cUITemplate_MAP_mMapStyle < cUITemplate_MAP::kMAPSTYLE_PAUSE_MAP
+                    && goal.disableInSingleEvent != 0) {
                     self->mbLocationUnlocked[peak][mode][j] = 0;
                     if (menuObj != 0) {
                         menuObj->setVisible(0);
                         menuObj->setStatic(1);
                     }
                 } else {
-                    self->mbLocationUnlocked[peak][mode][j] = cUITemplate_MAP_isMapEventLocked_enus(self, goal.kind, peak) ^ 1;
+                    self->mbLocationUnlocked[peak][mode][j]
+                        = cUITemplate_MAP_isMapEventLocked_enus(self, goal.gameEvent, peak) ^ 1;
                 }
-                if (hasEvent(goal.track))
+                if (hasEvent(goal.location))
                     cUITemplate_MAP_setWidgetUnHiliteColor_enus(self, menuObj, self->mbLocationUnlocked[peak][mode][j]);
-                if (hasEvent(goal.track)) {
-                    if (goal.useTrackName == true) {
-                        cUIText_setAsciiString((cUIText*)menuObj, cBENewRaceInterface_getLocationName_enus(iface, goal.track));
-                    } else if (strcmp(goal.name, str_empty_e)) {
-                        cUIText_setAsciiString((cUIText*)menuObj, goal.name);
-                    } else if (goal.kind == kGAMEEVENT_RIVALTIME) {
+                if (hasEvent(goal.location)) {
+                    if (goal.useLocationAsLabel == true) {
+                        cUIText_setAsciiString((cUIText*)menuObj,
+                                               cBENewRaceInterface_getLocationName_enus(iface, goal.location));
+                    } else if (strcmp(goal.labelName, str_empty_e)) {
+                        cUIText_setAsciiString((cUIText*)menuObj, goal.labelName);
+                    } else if (goal.gameEvent == kGAMEEVENT_RIVALTIME) {
                         unsigned short text[200];
                         unsigned short wfmt[24];
                         strcpy3_enus(wfmt, str_pct_S_b);
-                        sprintf1(text, wfmt, cBENewRaceInterface_getLocationName_enus(iface, goal.track));
+                        sprintf1(text, wfmt, cBENewRaceInterface_getLocationName_enus(iface, goal.location));
                         cUIText_setUnicodeString_enus(menuObj, text);
                     } else {
-                        cUIText_setUnicodeString_enus(menuObj, getPeakChallengeEventName(goal.kind));
+                        cUIText_setUnicodeString_enus(menuObj, getPeakChallengeEventName(goal.gameEvent));
                     }
                     menuObj->setMiscData(j);
                 } else if (menuObj != 0) {
@@ -1338,9 +1329,9 @@ extern "C" int sprintf(char* buf, const char* fmt, ...);
 
 // One 0x6C-byte goal entry of the per-peak goal tables (race: 4 per peak, freestyle: 5 per peak,
 // freeride: 8 per peak).
-extern sPeakGoal kPeakRaceLocations_Info[3][4] __asm__("kPeakRaceLocations");
+extern tMapLocation kPeakRaceLocations_Info[3][4] __asm__("kPeakRaceLocations");
 
-extern sPeakGoal kPeakFreestyleLocations_Info[3][5] __asm__("kPeakFreestyleLocations");
+extern tMapLocation kPeakFreestyleLocations_Info[3][5] __asm__("kPeakFreestyleLocations");
 
 // The text database (SSXApp + 0x8C): localised strings by hash through vtable slot 4 (as in cUITemplate_MAP_getMedalStr).
 struct cTextDB_5098 {
@@ -1526,8 +1517,8 @@ void cUITemplate_MAP::setupPeakInfo()
         if (peak == kPEAK_3)
             cnt = 3;
         for (int k = 0; k < cnt; k++) {
-            sPeakGoal goal = kPeakRaceLocations_Info[peak][k];
-            if (cBERewardInterface_getTrackMedal(rew, 0, ch, goal.kind, goal.track) != kMEDAL_NONE)
+            tMapLocation goal = kPeakRaceLocations_Info[peak][k];
+            if (cBERewardInterface_getTrackMedal(rew, 0, ch, goal.gameEvent, goal.location) != kMEDAL_NONE)
                 found++;
         }
         char buf[32];
@@ -1540,8 +1531,8 @@ void cUITemplate_MAP::setupPeakInfo()
             cUIState_hideObjSafe(((void*)self->mpUIState), D_00470C20);
         int found2 = 0;
         for (int k = 0; k < 5; k++) {
-            sPeakGoal goal = kPeakFreestyleLocations_Info[peak][k];
-            if (cBERewardInterface_getTrackMedal(rew, 0, ch, goal.kind, goal.track) != kMEDAL_NONE)
+            tMapLocation goal = kPeakFreestyleLocations_Info[peak][k];
+            if (cBERewardInterface_getTrackMedal(rew, 0, ch, goal.gameEvent, goal.location) != kMEDAL_NONE)
                 found2++;
         }
         textObj = (cUIText*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(D_00470C30));
@@ -1583,16 +1574,18 @@ void cUITemplate_MAP::setupPeakInfo()
             if (p == kPEAK_3)
                 cnt = 3;
             for (int k = 0; k < cnt; k++) {
-                sPeakGoal goal = kPeakRaceLocations_Info[p][k];
-                if (!isKind(goal.kind, 4) && !isKind(goal.kind, 6) && !isKind(goal.kind, 7) && !isKind(goal.kind, 8)) {
-                    if ((unsigned)cBERewardInterface_getTrackMedal(rew, 0, ch, goal.kind, goal.track) < 2)
+                tMapLocation goal = kPeakRaceLocations_Info[p][k];
+                if (!isKind(goal.gameEvent, 4) && !isKind(goal.gameEvent, 6) && !isKind(goal.gameEvent, 7)
+                    && !isKind(goal.gameEvent, 8)) {
+                    if ((unsigned)cBERewardInterface_getTrackMedal(rew, 0, ch, goal.gameEvent, goal.location) < 2)
                         done++;
                 }
             }
             for (int k = 0; k < 5; k++) {
-                sPeakGoal goal = kPeakFreestyleLocations_Info[p][k];
-                if (!isKind(goal.kind, 5) && !isKind(goal.kind, 9) && !isKind(goal.kind, 10) && !isKind(goal.kind, 11)) {
-                    if ((unsigned)cBERewardInterface_getTrackMedal(rew, 0, ch, goal.kind, goal.track) < 2)
+                tMapLocation goal = kPeakFreestyleLocations_Info[p][k];
+                if (!isKind(goal.gameEvent, 5) && !isKind(goal.gameEvent, 9) && !isKind(goal.gameEvent, 10)
+                    && !isKind(goal.gameEvent, 11)) {
+                    if ((unsigned)cBERewardInterface_getTrackMedal(rew, 0, ch, goal.gameEvent, goal.location) < 2)
                         done++;
                 }
             }
@@ -1774,9 +1767,9 @@ extern int cUITemplate_MAP_mPeak;
 // One 0x6C-byte goal entry of the per-peak goal tables (race: 4 per peak, freestyle: 5 per peak,
 // freeride: 8 per peak).
 
-extern sPeakGoal kPeakRaceLocations_oals[3][4] __asm__("kPeakRaceLocations");
+extern tMapLocation kPeakRaceLocations_oals[3][4] __asm__("kPeakRaceLocations");
 
-extern sPeakGoal kPeakFreestyleLocations_oals[3][5] __asm__("kPeakFreestyleLocations");
+extern tMapLocation kPeakFreestyleLocations_oals[3][5] __asm__("kPeakFreestyleLocations");
 
 // The text database (SSXApp + 0x8C): localised strings by hash through vtable slot 4 (as in cUITemplate_MAP_getMedalStr_oals).
 
@@ -1942,17 +1935,18 @@ void cUITemplate_MAP::setupPeakGoals()
             char name1[24];
             unsigned short ev[50];
             unsigned short medal[50];
-            sPeakGoal goal = kPeakRaceLocations_oals[cUITemplate_MAP_mPeak][k];
-            if (goal.useTrackName) {
-                sprintf2(ev, cBENewRaceInterface_getLocationName_oals(race, goal.track));
-            } else if (strcmp(goal.name, D_004A2560_oals)) {
-                strcpy3_oals(ev, goal.name);
-            } else if (goal.kind == kGAMEEVENT_RIVALTIME) {
+            tMapLocation goal = kPeakRaceLocations_oals[cUITemplate_MAP_mPeak][k];
+            if (goal.useLocationAsLabel) {
+                sprintf2(ev, cBENewRaceInterface_getLocationName_oals(race, goal.location));
+            } else if (strcmp(goal.labelName, D_004A2560_oals)) {
+                strcpy3_oals(ev, goal.labelName);
+            } else if (goal.gameEvent == kGAMEEVENT_RIVALTIME) {
                 unsigned short fmt[20];
                 strcpy3_oals(fmt, str_pct_S_pct_s_b);
-                sprintf1(ev, fmt, cBENewRaceInterface_getLocationName_oals(race, goal.track), Loc_5098(str_kT_cmnRaceCaps_b_oals));
+                sprintf1(ev, fmt, cBENewRaceInterface_getLocationName_oals(race, goal.location),
+                         Loc_5098(str_kT_cmnRaceCaps_b_oals));
             } else {
-                strcpy1_oals(ev, getPeakChallengeEventName(goal.kind));
+                strcpy1_oals(ev, getPeakChallengeEventName(goal.gameEvent));
             }
             sprintf(name1, D_00471040, k);
             char name2[24];
@@ -1962,7 +1956,7 @@ void cUITemplate_MAP::setupPeakGoals()
             sprintf(name3, D_00471068, k);
             cUIState_showObjSafe(mpUIState, name3);
             strcpy3_oals(medal, D_004A2560_oals);
-            int medalLevel = cBERewardInterface_getTrackMedal(rew, 0, ch, goal.kind, goal.track);
+            int medalLevel = cBERewardInterface_getTrackMedal(rew, 0, ch, goal.gameEvent, goal.location);
             if (medalLevel != kMEDAL_NONE) {
                 unsigned short fmt[8];
                 done++;
@@ -1994,17 +1988,17 @@ void cUITemplate_MAP::setupPeakGoals()
         for (int k = 0; k < 5; k++) {
             unsigned short ev[50];
             unsigned short medal[50];
-            sPeakGoal goal = kPeakFreestyleLocations_oals[cUITemplate_MAP_mPeak][k];
-            if (goal.useTrackName) {
-                sprintf2(ev, cBENewRaceInterface_getLocationName_oals(race, goal.track));
-            } else if (strcmp(goal.name, D_004A2560_oals)) {
-                strcpy3_oals(ev, goal.name);
-            } else if (goal.kind == kGAMEEVENT_RIVALPOINTS) {
+            tMapLocation goal = kPeakFreestyleLocations_oals[cUITemplate_MAP_mPeak][k];
+            if (goal.useLocationAsLabel) {
+                sprintf2(ev, cBENewRaceInterface_getLocationName_oals(race, goal.location));
+            } else if (strcmp(goal.labelName, D_004A2560_oals)) {
+                strcpy3_oals(ev, goal.labelName);
+            } else if (goal.gameEvent == kGAMEEVENT_RIVALPOINTS) {
                 unsigned short fmt[20];
                 strcpy3_oals(fmt, str_pct_S_Jam_b_oals);
-                sprintf1(ev, fmt, cBENewRaceInterface_getLocationName_oals(race, goal.track));
+                sprintf1(ev, fmt, cBENewRaceInterface_getLocationName_oals(race, goal.location));
             } else {
-                strcpy1_oals(ev, getPeakChallengeEventName(goal.kind));
+                strcpy1_oals(ev, getPeakChallengeEventName(goal.gameEvent));
             }
             char name1[24];
             sprintf(name1, D_00471040, k);
@@ -2015,7 +2009,7 @@ void cUITemplate_MAP::setupPeakGoals()
             sprintf(name3, D_00471068, k);
             cUIState_showObjSafe(mpUIState, name3);
             strcpy3_oals(medal, D_004A2560_oals);
-            int medalLevel = cBERewardInterface_getTrackMedal(rew, 0, ch, goal.kind, goal.track);
+            int medalLevel = cBERewardInterface_getTrackMedal(rew, 0, ch, goal.gameEvent, goal.location);
             char medalFmt[16];
             if (medalLevel != kMEDAL_NONE) {
                 strcpy(medalFmt, "[%s]");

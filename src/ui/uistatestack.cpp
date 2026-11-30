@@ -89,20 +89,20 @@ INCLUDE_ASM("ui/uistatestack", cUIStateStack_pushSpecial);
 struct cListNode;
 void cList_addToFront(cList*, cListNode*);
 
+// The state's tAttrState word (+0x1C) as int bit-fields, under tAttrState's [O] names.
 struct cUIStateStack_sState {
     char pad0[0x1C];
-    unsigned int b0 : 1;
-    unsigned int b1 : 1;
-    unsigned int b2 : 1;
-    unsigned int b3 : 1;
-    unsigned int b4 : 1;
-    unsigned int b5 : 1;
-    unsigned int b6 : 1;
-    unsigned int b7 : 1;
-    unsigned int id : 6;
+    unsigned int mIsPopup : 1;
+    unsigned int mHasPopup : 2;
+    unsigned int mVisible : 1;
+    unsigned int mFirstTime : 1;
+    unsigned int mEnabled : 1;
+    unsigned int mExplicit : 1;
+    unsigned int mPendingDelete : 1;
+    unsigned int mMode : 6;
 };
 
-static inline int cUIStateStack_stateId(cUIStateStack_sState* s) { return s->id; }
+static inline int cUIStateStack_stateId(cUIStateStack_sState* s) { return s->mMode; }
 
 
 /**
@@ -123,15 +123,15 @@ void cUIStateStack::pushSpecial(cUIState* pPushState, int bEnable, int bDestroyC
     cUIStateStack_sState* cur = (cUIStateStack_sState*)getCurrentState();
     if (cur != 0) {
         if (((*(int*)((char*)cur + 0x1C) >> 5) & 1) && cUIStateStack_stateId(cur) == cUIState::kUPDATE) {
-            cur->id = cUIState::kLOSEFOCUS;
-            cur->b7 = bDestroyCurrent;
+            cur->mMode = cUIState::kLOSEFOCUS;
+            cur->mPendingDelete = bDestroyCurrent;
         }
     } else {
         bEnable = 1;
-        st->id = cUIState::kPENDINGCREATE;
+        st->mMode = cUIState::kPENDINGCREATE;
     }
     cList_addToFront(&mStack, (cListNode*)st);
-    st->b5 = bEnable;
+    st->mEnabled = bEnable;
 }
 #endif
 
@@ -143,20 +143,20 @@ void* cList_first(cList*);
 struct cListNode;
 void cList_addToFront(cList*, cListNode*);
 
+// The state's tAttrState word (+0x1C) as int bit-fields, under tAttrState's [O] names.
 struct cUIStateStack_push_sState {
     char pad0[0x1C];
-    unsigned int b0 : 1;
-    unsigned int b1 : 1;
-    unsigned int b2 : 1;
-    unsigned int b3 : 1;
-    unsigned int b4 : 1;
-    unsigned int b5 : 1;
-    unsigned int b6 : 1;
-    unsigned int b7 : 1;
-    unsigned int id : 6;
+    unsigned int mIsPopup : 1;
+    unsigned int mHasPopup : 2;
+    unsigned int mVisible : 1;
+    unsigned int mFirstTime : 1;
+    unsigned int mEnabled : 1;
+    unsigned int mExplicit : 1;
+    unsigned int mPendingDelete : 1;
+    unsigned int mMode : 6;
 };
 
-static inline int cUIStateStack_push_stateId(cUIStateStack_push_sState* s) { return s->id; }
+static inline int cUIStateStack_push_stateId(cUIStateStack_push_sState* s) { return s->mMode; }
 
 /**
  * Pushes a state onto the front of the stack, retiring the state on top.
@@ -176,16 +176,16 @@ void cUIStateStack::push(cUIState* pPushState)
         int attrBits = *(int*)((char*)top + 0x1C);
         if (((attrBits >> 5) & 1) && ((attrBits >> 6) & 1) == 0 && cUIStateStack_push_stateId(top) < 6) {
             covered = 1;
-            top->id = 6;
-            top->b7 = 1;
+            top->mMode = 6;
+            top->mPendingDelete = 1;
         }
     }
     if (covered) {
-        st->id = 1;
-        st->b5 = 0;
+        st->mMode = 1;
+        st->mEnabled = 0;
     } else {
-        st->id = 2;
-        st->b5 = 1;
+        st->mMode = 2;
+        st->mEnabled = 1;
     }
     cList_addToFront(&mStack, (cListNode*)st);
 }

@@ -1455,8 +1455,8 @@ struct sWsInstDef_4888 {
 struct sWsHit_4888 {
     t4Vector pos;       // 0x00
     t4Vector nrm;       // 0x10
-    t4Vector v20;       // 0x20
-    t4Vector v30;       // 0x30
+    t4Vector Ivel;      // 0x20 (tIntersectInfo's [O] name, ai/rider.h)
+    t4Vector Iangvel;   // 0x30 (same)
     float dist;         // 0x40
     int type;           // 0x44
     void* tri;          // 0x48
@@ -1794,8 +1794,8 @@ extern "C" int func_4888(cWorldIntersectType* intersectType, tInstanceRecord* no
             buf[n].bone = i;
             buf[n].id = -1;
             buf[n].tri = tri;
-            buf[n].v20 = *t4vect_Zero_4888;
-            buf[n].v30 = *t4vect_Zero_4888;
+            buf[n].Ivel = *t4vect_Zero_4888;
+            buf[n].Iangvel = *t4vect_Zero_4888;
             buf[n].obj = 0;
             if (GetPart_4888(((sWsInstDef_4888*)node->m_pCollideRecord), i)->id != eST_Undefined)
                 buf[n].id = GetPart_4888(((sWsInstDef_4888*)node->m_pCollideRecord), i)->id;

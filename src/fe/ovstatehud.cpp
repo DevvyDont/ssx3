@@ -2457,18 +2457,17 @@ public:
 };
 
 
+// A view of cFont (render/font.h): its members under cFont's [O] names, with the view's own vector types.
 struct sFont_001F31E0 {
     char pad0[0x14];
-    int count;          // 0x14
+    int MaxCharHeight;          // 0x14
     char pad18[0x10];
-    sV2_31E0 scale;     // 0x28
-    float f30;          // 0x30
-    float f34;          // 0x34
-    float f38;          // 0x38
-    float f3C;          // 0x3C
-    sVec4_31E0 color;   // 0x40
-    sVec4_31E0 color2;  // 0x50
-    void SetScale(float sx, float sy) { f38 = f30 * sx; f3C = f34 * sy; }
+    sV2_31E0 ShadowOffset;      // 0x28
+    sV2_31E0 BaseScale;         // 0x30
+    sV2_31E0 Scale;             // 0x38
+    sVec4_31E0 Color;           // 0x40
+    sVec4_31E0 ShadowColor;     // 0x50
+    void SetScale(float sx, float sy) { Scale.x = BaseScale.x * sx; Scale.y = BaseScale.y * sy; }
 };
 
 
@@ -2517,17 +2516,18 @@ void cBXLoadIndicator::Render()
         (*pfn)(thisp, 0.0f, 0.0f, (float)((cGfx_31E0*)GrMan)->GetScreenWidth(), (float)((cGfx_31E0*)GrMan)->GetScreenHeight(), 1);
     }
     ((cGfx_31E0*)GrMan)->SetViewportOrthographic(0.0f, 0.0f, 640.0f, 480.0f, 1, 0, 0.0f, 1.0f);
-    ((sFont_001F31E0*)mpFont)->color = sVec4_31E0(1.0f, 1.0f, 1.0f, 0.0f);
+    ((sFont_001F31E0*)mpFont)->Color = sVec4_31E0(1.0f, 1.0f, 1.0f, 0.0f);
     ((sFont_001F31E0*)mpFont)->SetScale(0.7f, 0.7f);
-    ((sFont_001F31E0*)mpFont)->color2 = sVec4_31E0(1.0f, 0.0f, 0.0f, 0.0f);
-    ((sFont_001F31E0*)mpFont)->scale = cBXLoadIndicator_Render_kDropShadowOffset;
+    ((sFont_001F31E0*)mpFont)->ShadowColor = sVec4_31E0(1.0f, 0.0f, 0.0f, 0.0f);
+    ((sFont_001F31E0*)mpFont)->ShadowOffset = cBXLoadIndicator_Render_kDropShadowOffset;
     float w = cFont_textExtent1(((sFont_001F31E0*)mpFont), ((const unsigned short*)mpLoadText), 0, 0,
-            ((sFont_001F31E0*)mpFont)->f38, ((sFont_001F31E0*)mpFont)->f3C);
+            ((sFont_001F31E0*)mpFont)->Scale.x, ((sFont_001F31E0*)mpFont)->Scale.y);
     sVec4_31E0 pos(620.0f - w,
-            445.0f - (float)((sFont_001F31E0*)mpFont)->count * ((sFont_001F31E0*)mpFont)->f34 * 0.35f, 0.0f, 1.0f);
+            445.0f - (float)((sFont_001F31E0*)mpFont)->MaxCharHeight * ((sFont_001F31E0*)mpFont)->BaseScale.y * 0.35f,
+            0.0f, 1.0f);
     ((cGfx_31E0*)GrMan)->stateTop->f8_5 = 0x1F;
     cFont_text1(((sFont_001F31E0*)mpFont), pos.x, pos.y, ((const unsigned short*)mpLoadText));
-    ((sFont_001F31E0*)mpFont)->scale = sV2_31E0(2.0f, 2.0f);
+    ((sFont_001F31E0*)mpFont)->ShadowOffset = sV2_31E0(2.0f, 2.0f);
     pos.x = pos.x - 17.0f;
     pos.y = 445.0f;
     sV2_31E0 size;

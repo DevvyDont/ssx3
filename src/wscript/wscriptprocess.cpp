@@ -1418,12 +1418,6 @@ void cWScriptMan::setupMissions()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_updateWorld);
 #ifdef SKIP_ASM
-struct sWSPDef8DB8 {
-    int f0;                     // 0x00
-    char pad4[0x48];
-    int f4C;                    // 0x4C
-    char pad50[0x4];
-};
 
 extern const char str_SetupLocalTable[];
 extern "C" int cWorld_getNumMissionScripts(void* world, int i);
@@ -1436,8 +1430,9 @@ extern "C" void luno_cLunoVM_run(void* self, void* args, void* table, void* ret)
 /**
  * Applies every mission's world-update script to the world.
  *
- * For each world section and each of its mission scripts whose id differs from the local mission (+0x2A0), creates an
- * 8-slot local table, runs the code for the mission's +0x4C script id in it if there is any, and destroys the table.
+ * For each world section and each of its mission scripts whose ProcessId differs from the local mission (+0x2A0),
+ * creates an 8-slot local table, runs the code for the mission's MissionScriptId[3] in it if there is any, and destroys
+ * the table.
  * Then clears the current instance, infos, process and task.
  */
 void cWScriptMan::updateWorld()
@@ -1446,12 +1441,12 @@ void cWScriptMan::updateWorld()
     int n = cWorldView_getNumSections(&World->m_pWorldCache->m_WorldView);
     for (; i < n; i++) {
         int cnt = cWorld_getNumMissionScripts(World, i);
-        sWSPDef8DB8* defs = (sWSPDef8DB8*)cWorld_getMissionScripts(World, i);
+        tWScriptMissionData* defs = (tWScriptMissionData*)cWorld_getMissionScripts(World, i);
         int j;
         for (j = 0; j < cnt; j++) {
-            if (defs[j].f0 != (int)LocalMissionId) {
+            if (defs[j].ProcessId != LocalMissionId) {
                 luno_cLunoTable* table = new (str_SetupLocalTable, 0x20000000, 0) luno_cLunoTable(8);
-                int scriptCode = cWScriptMan_getScriptCode_2(this, defs[j].f4C);
+                int scriptCode = cWScriptMan_getScriptCode_2(this, defs[j].MissionScriptId[3]);
                 if (scriptCode != 0) {
                     luno_cLunoFunc scriptFunc;
                     luno_cLunoVar ret;

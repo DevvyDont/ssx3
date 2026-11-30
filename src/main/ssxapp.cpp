@@ -38,6 +38,8 @@
 #include "animation/gameanimmap.h"
 #include "main/streampause.h"
 #include "main/loadscreens.h"
+#include "object/skybox.h"
+#include "render/font.h"
 #include "fe/fereal.h"
 #include "fe/debugfe.h"
 
@@ -3176,43 +3178,12 @@ struct sBox_22B008 {
     t4Vector max;
 };
 
-struct sScale_22B008 {
-    float x, y;
-    sScale_22B008(float ax, float ay) : x(ax), y(ay) {}
-};
-
-struct sColor_22B008 {
-    float r, g, b, a;
-    sColor_22B008(float ar, float ag, float ab, float aa) : r(ar), g(ag), b(ab), a(aa) {}
-};
-
-struct sDrawState_22B008 {
-    int f0;
-    int f4;
-    int f8;
-    int fC;
-    int f10;
-};
-
-extern sDrawState_22B008 sDrawState_s_defaultDrawState_22B008 __asm__("sDrawState_s_defaultDrawState");
+extern sDrawState sDrawState_s_defaultDrawState_22B008 __asm__("sDrawState_s_defaultDrawState");
 extern t4Matrix t4mat_Identity_22B008 __asm__("t4mat_Identity");
 
 class cGfx_22B008 {
 public:
-    char pad_0x0[0x24];
-    int cur;                        // 0x24
-    char pad_0x28[0x44 - 0x28];
-    int f44;                        // 0x44
-    char pad_0x48[0x270 - 0x48];
-    int f270;                       // 0x270
-    int view;                       // 0x274
-    char pad_0x278[0xE84 - 0x278];
-    sDrawState_22B008* top;         // 0xE84
-    char pad_0xE88[0xF50 - 0xE88];
-    int tbl[(0x10A8 - 0xF50) / 4];  // 0xF50
-    int f10A8;                      // 0x10A8
-    int f10AC;                      // 0x10AC
-    char pad_0x10B0[0x10D8 - 0x10B0];
+    char pad_0x0[0x10D8];           // cGraphicsMan's data (cGame::render reads it through GrMan)
     // vptr at 0x10D8; slot N at vtable offset N*8
     virtual void v01(); virtual void v02(); virtual void v03(); virtual void v04();
     virtual void v05(); virtual void v06(); virtual void v07(); virtual void v08();
@@ -3259,11 +3230,6 @@ public:
 };
 
 
-static inline int CurLayer_22B008(cGfx_22B008* g)
-{
-    return g->tbl[g->cur];
-}
-
 struct sCam_22B008 {
     float fov;              // 0x0
     float nearClip;         // 0x4
@@ -3280,28 +3246,11 @@ struct sViewMan_22B008 {
     sRect_22B008 rects[2];      // 0x18
 };
 
-class cRenderer_22B008 {
-public:
-    char pad_0x0[0xC];
-    virtual void v01(); virtual void v02(); virtual void v03();
-    virtual void v04();
-};
-
 
 struct sVEView_22B008 {
     short delta;
     short index;
     void (*fn)(void*, float, float, float, float, int);
-};
-
-struct sHud_22B008 {
-    char pad_0x0[0x28];
-    sScale_22B008 scale;        // 0x28
-    float f30;                  // 0x30
-    float f34;                  // 0x34
-    float f38;                  // 0x38
-    float f3C;                  // 0x3C
-    sColor_22B008 color;        // 0x40
 };
 
 struct sRenderTarget_22B008 {
@@ -3417,16 +3366,15 @@ static inline bool IsReady_22B008(cGame* self)
  * Returns false when GrMan's slot 17 returns 0; returns true early while StreamPause (StreamFocusRender) holds the
  * frame, while the fade screen is fully faded (drawFade) or while a script plays (cGame_renderVideo draws the cut
  * scene).
- * For each ViewMan view: sets the view, viewport (slot 24), camera matrix (slot 34) and projection (slot 25), draws
- * SkyBox (slot 4) with a near plane of 1.0, then the real near / far planes and render states; builds the world-space
- * box of the view frustum's eight corners (each corner sum, camera position included, is scaled by the near or far
- * distance), gathers the visible world (FrustumIntersector::FrustumIntersector with BXNash, OcclusionMan and World),
- * and draws cGame_renderBuckets, CrowdMan2d, CrowdMan3d, MultiParticleMan, the AI (riders, slot 4), models, fog
- * volumes, light halos and patches. Then a 640x480 2D pass: DebugFont at 0.8 scale, MenuSys when active, the UI engine
- * and WScriptMan (unless cRenderToggles_m_DisableHUD), the script engine, LoadIndicator, GrMan slot 20, the audio
- * update for mUpdateTick
- * / 60 seconds and the world triggers; clears mUpdateTick. The local view's names are off: scene is AI, renderer
- * SkyBox, target LensFxMan, cfg BXNash, hud DebugFont, loader StreamPause, frames mUpdateTick.
+ * Picks the frame's specular texture ids (mSpecTexID / mPatchSpecTexID) from the effect texture map, then for each
+ * ViewMan view: sets the view, viewport (slot 24), camera matrix (slot 34) and projection (slot 25), draws the
+ * SkyBox (cSkyBox::render) with a near plane of 1.0, then the real near / far planes and render states; builds the
+ * world-space box of the view frustum's eight corners (each corner sum, camera position included, is scaled by the
+ * near or far distance), gathers the visible world (FrustumIntersector::FrustumIntersector with BXNash, OcclusionMan
+ * and World), and draws cGame_renderBuckets, CrowdMan2d, CrowdMan3d, MultiParticleMan, the AI (riders, slot 4),
+ * models, fog volumes, light halos and patches. Then a 640x480 2D pass: DebugFont at 0.8 scale, MenuSys when active,
+ * the UI engine and WScriptMan (unless cRenderToggles_m_DisableHUD), the script engine, LoadIndicator, GrMan slot 20,
+ * the audio update for mUpdateTick / 60 seconds and the world triggers; clears mUpdateTick.
  *
  * @return false when GrMan's slot 17 returns 0, otherwise true
  */
@@ -3455,33 +3403,38 @@ bool cGame::render()
     }
     cGarbageMan_Update();
     cPS2GraphicsMan* ps2GraphicsMan = GrMan;
-    ((cGfx_22B008*)ps2GraphicsMan)->f10A8 = ((cGfx_22B008*)ps2GraphicsMan)->tbl[((cGfx_22B008*)ps2GraphicsMan)->cur];
-    ((cGfx_22B008*)ps2GraphicsMan)->f10AC = ((cGfx_22B008*)ps2GraphicsMan)->tbl[((cGfx_22B008*)ps2GraphicsMan)->f44];
+    ps2GraphicsMan->mSpecTexID = ps2GraphicsMan->_EffectTexMap[ps2GraphicsMan->m_SpecularTextureId[6]];
+    ps2GraphicsMan->mPatchSpecTexID = ps2GraphicsMan->_EffectTexMap[ps2GraphicsMan->m_PatchSpecularTextureId[6]];
     ((sRenderTarget_22B008*)LensFxMan)->views = ((sViewMan_22B008*)ViewMan)->views;
-    ((cGfx_22B008*)ps2GraphicsMan)->f270 = ((sViewMan_22B008*)ViewMan)->views;
+    ps2GraphicsMan->cGraphicsMan::mNumViews = ((sViewMan_22B008*)ViewMan)->views;
     sWorld_22B008* world = 0;
     for (unsigned int i = 0; i < ((sViewMan_22B008*)ViewMan)->views; i++) {
-        ((cGfx_22B008*)GrMan)->view = i;
+        GrMan->mViewIndex = i;
         ((cGfx_22B008*)GrMan)->ClearProjTextures();
         ((sViewMan_22B008*)ViewMan)->cur = i;
         sCam_22B008* cam = ((sViewMan_22B008*)ViewMan)->cams[((sViewMan_22B008*)ViewMan)->cur];
         ((cGfx_22B008*)GrMan)->SetViewportWindow1(&((sViewMan_22B008*)ViewMan)->rects[i], 1);
         ((cGfx_22B008*)GrMan)->SetView1(&cam->mat);
         ((cGfx_22B008*)GrMan)->SetViewportPerspective(cam->fov, 1.0f, cam->farClip);
-        ((cGfx_22B008*)GrMan)->top->f4 = (((cGfx_22B008*)GrMan)->top->f4 & 0xFE7FFFFF) | 0x800000;
-        ((cGfx_22B008*)GrMan)->top->f4 = (((cGfx_22B008*)GrMan)->top->f4 & 0xFFCFFFFF) | 0x300000;
-        ((cGfx_22B008*)GrMan)->top->f4 = (((cGfx_22B008*)GrMan)->top->f4 & 0xFFF00FFF) | 0xD000;
-        ((cRenderer_22B008*)SkyBox)->v04();
+        GrMan->m_pCurrentDrawState->m_bitGroups[1] =
+            (GrMan->m_pCurrentDrawState->m_bitGroups[1] & 0xFE7FFFFF) | 0x800000;
+        GrMan->m_pCurrentDrawState->m_bitGroups[1] =
+            (GrMan->m_pCurrentDrawState->m_bitGroups[1] & 0xFFCFFFFF) | 0x300000;
+        GrMan->m_pCurrentDrawState->m_bitGroups[1] = (GrMan->m_pCurrentDrawState->m_bitGroups[1] & 0xFFF00FFF) | 0xD000;
+        SkyBox->render();
         ((cGfx_22B008*)GrMan)->SetViewportPerspective(cam->fov, cam->nearClip, cam->farClip);
         ((cGfx_22B008*)GrMan)->RenderFullScreenEffects(i);
-        ((cGfx_22B008*)GrMan)->top->f8 = (((cGfx_22B008*)GrMan)->top->f8 & ~0x3E0) | 0x80;
-        *(short*)((char*)((cGfx_22B008*)GrMan)->top + 0x12) = CurLayer_22B008((cGfx_22B008*)GrMan);
-        ((cGfx_22B008*)GrMan)->top->f4 = (((cGfx_22B008*)GrMan)->top->f4 & ~0xF80) | 0x380;
-        ((cGfx_22B008*)GrMan)->top->f0 |= 0x30;
-        ((cGfx_22B008*)GrMan)->top->f4 = (((cGfx_22B008*)GrMan)->top->f4 & 0xFE7FFFFF) | 0x800000;
-        ((cGfx_22B008*)GrMan)->top->f4 = (((cGfx_22B008*)GrMan)->top->f4 & 0xFFCFFFFF) | 0x300000;
-        ((cGfx_22B008*)GrMan)->top->f4 = (((cGfx_22B008*)GrMan)->top->f4 & 0xFFF00FFF) | 0xD000;
-        ((cGfx_22B008*)GrMan)->top->f8 = (((cGfx_22B008*)GrMan)->top->f8 & ~0x3E0) | 0x80;
+        GrMan->m_pCurrentDrawState->m_bitGroups[2] = ((int)GrMan->m_pCurrentDrawState->m_bitGroups[2] & ~0x3E0) | 0x80;
+        short* texSlot = &GrMan->m_pCurrentDrawState->m_textureState.m_texid[1];
+        *texSlot = GrMan->getEffectTexMap(GrMan->m_SpecularTextureId[6]);
+        GrMan->m_pCurrentDrawState->m_bitGroups[1] = ((int)GrMan->m_pCurrentDrawState->m_bitGroups[1] & ~0xF80) | 0x380;
+        GrMan->m_pCurrentDrawState->m_bitGroups[0] |= 0x30;
+        GrMan->m_pCurrentDrawState->m_bitGroups[1] =
+            (GrMan->m_pCurrentDrawState->m_bitGroups[1] & 0xFE7FFFFF) | 0x800000;
+        GrMan->m_pCurrentDrawState->m_bitGroups[1] =
+            (GrMan->m_pCurrentDrawState->m_bitGroups[1] & 0xFFCFFFFF) | 0x300000;
+        GrMan->m_pCurrentDrawState->m_bitGroups[1] = (GrMan->m_pCurrentDrawState->m_bitGroups[1] & 0xFFF00FFF) | 0xD000;
+        GrMan->m_pCurrentDrawState->m_bitGroups[2] = ((int)GrMan->m_pCurrentDrawState->m_bitGroups[2] & ~0x3E0) | 0x80;
         sBox_22B008 box;
         t4Matrix view = ((cGfx_22B008*)GrMan)->GetNetMatrix();
         float nearClip = cam->nearClip;
@@ -3530,12 +3483,12 @@ bool cGame::render()
         CrowdMan2d->renderMarkers();
         cCrowdMan3d_render(((void*)CrowdMan3d));
         cMultiParticleMan_render(((void*)MultiParticleMan));
-        ((cGfx_22B008*)GrMan)->top->f8 = (((cGfx_22B008*)GrMan)->top->f8 & ~0x3E0) | 0x80;
+        GrMan->m_pCurrentDrawState->m_bitGroups[2] = ((int)GrMan->m_pCurrentDrawState->m_bitGroups[2] & ~0x3E0) | 0x80;
         AI->render();
         cGame_renderModels(this, world);
         cGame_renderFogVolumes(this, world);
         cGame_renderLightHalos(this, world, i);
-        ((cGfx_22B008*)GrMan)->top->f8 = (((cGfx_22B008*)GrMan)->top->f8 & ~0x3E0) | 0x40;
+        GrMan->m_pCurrentDrawState->m_bitGroups[2] = ((int)GrMan->m_pCurrentDrawState->m_bitGroups[2] & ~0x3E0) | 0x40;
         cGame_renderPatches(this, world);
     }
     {
@@ -3546,25 +3499,25 @@ bool cGame::render()
     }
     ((cGfx_22B008*)GrMan)->SetViewportOrthographic(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f, 0, 0);
     ((cGfx_22B008*)GrMan)->SetView1(&t4mat_Identity_22B008);
-    ((cGfx_22B008*)GrMan)->top->f8 = (((cGfx_22B008*)GrMan)->top->f8 & ~0x3E0) | 0x300;
-    ((cGfx_22B008*)GrMan)->top->f4 = (((cGfx_22B008*)GrMan)->top->f4 & ~0x7C) | 0x14;
-    sHud_22B008* hud = ((sHud_22B008*)DebugFont);
-    hud->f38 = hud->f30 * 0.8f;
-    hud->f3C = hud->f34 * 0.8f;
-    ((sHud_22B008*)DebugFont)->scale = sScale_22B008(2.0f, 2.0f);
-    ((sHud_22B008*)DebugFont)->color = sColor_22B008(1.0f, 0.8f, 0.8f, 0.0f);
+    GrMan->m_pCurrentDrawState->m_bitGroups[2] = ((int)GrMan->m_pCurrentDrawState->m_bitGroups[2] & ~0x3E0) | 0x300;
+    GrMan->m_pCurrentDrawState->m_bitGroups[1] = ((int)GrMan->m_pCurrentDrawState->m_bitGroups[1] & ~0x7C) | 0x14;
+    cFont* hud = DebugFont;
+    hud->Scale.x = hud->BaseScale.x * 0.8f;
+    hud->Scale.y = hud->BaseScale.y * 0.8f;
+    DebugFont->ShadowOffset = t2Vector(2.0f, 2.0f);
+    DebugFont->Color = tARGB(1.0f, 0.8f, 0.8f, 0.0f);
     if (cMenuSys_isActive(((void*)MenuSys)) != 0) {
         cMenuSys_render(((void*)MenuSys));
-        ((sHud_22B008*)DebugFont)->scale = sScale_22B008(2.0f, 2.0f);
-        ((sHud_22B008*)DebugFont)->color = sColor_22B008(1.0f, 0.8f, 0.8f, 0.0f);
+        DebugFont->ShadowOffset = t2Vector(2.0f, 2.0f);
+        DebugFont->Color = tARGB(1.0f, 0.8f, 0.8f, 0.0f);
     }
-    *((cGfx_22B008*)GrMan)->top = sDrawState_s_defaultDrawState_22B008;
-    ((cGfx_22B008*)GrMan)->top->f8 = (((cGfx_22B008*)GrMan)->top->f8 & ~0x3E0) | 0x300;
-    ((cGfx_22B008*)GrMan)->top->f4 = (((cGfx_22B008*)GrMan)->top->f4 & ~0x7C) | 0x14;
-    ((sHud_22B008*)DebugFont)->scale = sScale_22B008(2.0f, 2.0f);
-    ((sHud_22B008*)DebugFont)->color = sColor_22B008(1.0f, 0.8f, 0.8f, 0.0f);
+    *GrMan->m_pCurrentDrawState = sDrawState_s_defaultDrawState_22B008;
+    GrMan->m_pCurrentDrawState->m_bitGroups[2] = ((int)GrMan->m_pCurrentDrawState->m_bitGroups[2] & ~0x3E0) | 0x300;
+    GrMan->m_pCurrentDrawState->m_bitGroups[1] = ((int)GrMan->m_pCurrentDrawState->m_bitGroups[1] & ~0x7C) | 0x14;
+    DebugFont->ShadowOffset = t2Vector(2.0f, 2.0f);
+    DebugFont->Color = tARGB(1.0f, 0.8f, 0.8f, 0.0f);
     if (cRenderToggles_m_DisableHUD == 0) {
-        ((sHud_22B008*)DebugFont)->scale = sScale_22B008(0.0f, 0.0f);
+        DebugFont->ShadowOffset = t2Vector(0.0f, 0.0f);
         cUIEngine_render2D(((void*)UI));
         cWScriptMan_render(((void*)WScriptMan));
     }

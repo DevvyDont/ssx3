@@ -732,11 +732,12 @@ struct sTable17_2464E8 {
 extern sTable17_2464E8 D_0047BAE0;
 extern sTable17_2464E8 D_0047BB28;
 
+// tBEBraggingRights (be/beintoption.h) with its flag word as bits, under their [O] names.
 struct sOptTriple_2464E8 {
-    unsigned int b0 : 1;
-    unsigned int b1 : 1;
-    int b;
-    int c;
+    unsigned int FastRecovery : 1;
+    unsigned int Level1Character : 1;
+    int StartingPoints;
+    int HeadStartSecs;
 };
 extern sOptTriple_2464E8 cBERules_mRules[];
 
@@ -882,7 +883,7 @@ void cGameLoadState::widgetCreateQP(cUIThing* pWidget)
         strcpy1(fmtA, Loc_2464E8(str_kT_OVRCMNLevelNum));
         int v = cBEStatInterface_getStatLevel(iface3, cBENewPlayerInterface_getHumanRider(iface1, 0));
         int idx = cBENewPlayerInterface_getHumanRider(iface1, 0);
-        sprintf1((unsigned short*)buf, fmtA, cBERules_mRules[idx].b1 ? 1 : v);
+        sprintf1((unsigned short*)buf, fmtA, cBERules_mRules[idx].Level1Character ? 1 : v);
         cUIText_setUnicodeString(pWidget, buf);
     } else if (IsId_2464E8(pWidget, str_map_box)) {
         cGameLoadScreen* loadScreen = mpParentModule;
@@ -999,7 +1000,7 @@ void cGameLoadState::showPlayerStats(char player)
         int idx = cBENewPlayerInterface_getHumanRider(iface1, player != 0);
         void* iface3 = cBE_getInterface_Fv(cBE_getBE(), 3);
         int rank = cBEStatInterface_getStatLevel(iface3, cBENewPlayerInterface_getHumanRider(iface1, player != 0));
-        if (cBERules_mRules[cBENewPlayerInterface_getHumanRider(iface1, player != 0)].b1) {
+        if (cBERules_mRules[cBENewPlayerInterface_getHumanRider(iface1, player != 0)].Level1Character) {
             rank = 1;
         }
         cBE_getInterface_Fv(SSXApp->BE, 7);
@@ -1009,7 +1010,7 @@ void cGameLoadState::showPlayerStats(char player)
                 for (int i = 0; i < 7; i++) {
                     stats[i] = 40;
                 }
-            } else if (cBERules_mRules[idx].b1) {
+            } else if (cBERules_mRules[idx].Level1Character) {
                 for (int i = 0; i < 7; i++) {
                     stats[i] = 5;
                 }
@@ -1025,7 +1026,7 @@ void cGameLoadState::showPlayerStats(char player)
                 }
             }
         } else {
-            if (cBERules_mRules[idx].b1) {
+            if (cBERules_mRules[idx].Level1Character) {
                 for (int i = 0; i < 7; i++) {
                     stats[i] = 5;
                 }

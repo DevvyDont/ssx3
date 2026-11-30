@@ -2181,22 +2181,13 @@ public:
     virtual void RenderSpline(void* a, int b, int c);
 };
 
-struct sCtl00345430 {
-    int f0;
-    unsigned int lo : 2;
-    unsigned int mode : 5;
-    unsigned int hi : 25;
-    int f8;
-    int fC;
-    short f10;
-};
-
 /**
  * Draws a spline's visible segments as debug lines in one colour.
  *
- * Sets the current draw state's +0x10 short to -1 and mode bits to 1, then walks the segment list of Seg's spline
- * (+0x68: count +0x20, first +0x24, next +0x64) and, for each segment that cSplineSegment_isVisible reports visible, calls
- * graphics-manager slot 75 with the segment data (+0x10), the colour and 10.
+ * Sets the current draw state's texture id to none and the mode bits (2-6 of word 1) to 1, then walks the segment
+ * list of Seg's spline (+0x68: count +0x20, first +0x24, next +0x64) and, for each segment that
+ * cSplineSegment_isVisible reports visible, calls graphics-manager slot 75 with the segment data (+0x10), the colour
+ * and 10.
  *
  * @param lineColour  address of the colour to draw with (cSplineModifier passes its +0x20)
  */
@@ -2206,8 +2197,8 @@ void cSpline::draw(int lineColour)
     tSplineRecord* list = (tSplineRecord*)Seg->m_Parent;
     int n = list->m_iNumSegments;
     tSplineSegmentRecord* node = list->m_HeaderSeg;
-    (((sCtl00345430*)w->m_pCurrentDrawState))->f10 = -1;
-    (((sCtl00345430*)w->m_pCurrentDrawState))->mode = 1;
+    w->m_pCurrentDrawState->m_textureState.m_texid[0] = sTextureState::kNoTexture;
+    w->m_pCurrentDrawState->m_bitGroups[1] = ((int)w->m_pCurrentDrawState->m_bitGroups[1] & ~0x7C) | 4;
     int i;
     for (i = 0; i < n; i++) {
         if (static_cast<cSplineSegment*>(node)->isVisible()) {

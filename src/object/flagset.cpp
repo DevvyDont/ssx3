@@ -352,9 +352,9 @@ inline sFsV3_CM& operator+=(sFsV3_CM& a, const sFsV3_CM& b)
 }
 
 struct sFlagElem_BCA0 {
-    signed char b0;         // 0x0
-    signed char mode;       // 0x1
-    signed char b2;         // 0x2
+    signed char mBaseSideHeld;      // 0x0 (tFlagState's [O] names)
+    signed char mOppositeSideHeld;  // 0x1
+    signed char mPerpSideHeld;      // 0x2
     char pad3[0x11];
     float amp[4];           // 0x14 (0x1C/0x20: windX/windY in cFlagSet_CreateMesh)
     float freqX;            // 0x24
@@ -395,8 +395,8 @@ void cFlagSet::updateGrid(t3Vector* vout)
 {
     sFlagElem_BCA0* self = (sFlagElem_BCA0*)this;
     sFsV3_CM* out = (sFsV3_CM*)vout;
-    int bothHeld = self->b0 != 0 && self->mode != 0;
-    int neitherHeld = self->b0 == 0 && self->mode == 0;
+    int bothHeld = self->mBaseSideHeld != 0 && self->mOppositeSideHeld != 0;
+    int neitherHeld = self->mBaseSideHeld == 0 && self->mOppositeSideHeld == 0;
     float windRatio = self->blend + cObjectInterface_getFlagManager()->mCurrentWindFactor * (1.0f - self->blend);
     float aTime[4];
     float mag[4];
@@ -419,7 +419,7 @@ void cFlagSet::updateGrid(t3Vector* vout)
             if (iRatioMultiplier > 0.5f) {
                 iRatioMultiplier = 1.0f - iRatioMultiplier;
             }
-        } else if (self->mode == true) {
+        } else if (self->mOppositeSideHeld == true) {
             idx = self->cols - i - 1;
         }
         float colAngle = iRatio * 6.2831854820251465f;
@@ -456,13 +456,13 @@ void cFlagSet::updateGrid(t3Vector* vout)
                 if (iRatioMultiplier > 0.5f) {
                     iRatioMultiplier = 1.0f - iRatioMultiplier;
                 }
-            } else if (self->mode == true) {
+            } else if (self->mOppositeSideHeld == true) {
                 iRatioMultiplier = 1.0f - iRatioMultiplier;
                 iRatio = iRatioMultiplier;
             } else if (neitherHeld) {
                 iRatioMultiplier = 1.0f;
             }
-            if (self->b2 && jRatio == 0.0f) {
+            if (self->mPerpSideHeld && jRatio == 0.0f) {
                 out[vertexIndex] = self->verts[vertexIndex];
             } else {
                 out[vertexIndex] = self->verts[vertexIndex] + horizontalOffset[i];

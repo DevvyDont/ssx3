@@ -392,21 +392,22 @@ INCLUDE_ASM("main/gamestate", cGFTrackStartState_preloadUpdate);
 
 
 
-// The race (seg/seg_1FBE38 / main/gamemode layout). It is a class with its vtable pointer at 0xCC.
+// The race (seg/seg_1FBE38 / main/gamemode layout). It is a class with its vtable pointer at 0xCC. The named members
+// are cAI's (ai/ai.h) at the same offsets.
 class cRace {
 public:
     char pad_0x0[0x14];
-    int f14;                    // 0x14
+    int ComputerRidersActive;   // 0x14
     char pad_0x18[0x4];
     int f1C;                    // 0x1C frame counter
     char pad_0x20[0x20];
     void* players[12];          // 0x40
     char pad_0x70[0xC];
     int numPlayers;             // 0x7C
-    int f80;                    // 0x80
-    int f84;                    // 0x84
+    int NumberOfComputersAllocated; // 0x80
+    int NumberOfActorsAllocated; // 0x84
     char pad_0x88[0x4];
-    int f8C;                    // 0x8C
+    int ComputerActorsActive;   // 0x8C
     char pad_0x90[0x3C];
     virtual void v01();         // vtable pointer at 0xCC
     virtual void v02();
@@ -428,7 +429,7 @@ struct sGame {
     char pad_0x4C[0x18];
     void* f64;                  // 0x64
     char pad_0x68[0x10];
-    char* f78;                  // 0x78
+    char* SectionMan;           // 0x78 (cGame's [P] name)
     char pad_0x7C[0x8];
     void* cameras;              // 0x84
     char pad_0x88[0xC];
@@ -513,7 +514,7 @@ extern "C" void cGFTrackStartState_preloadUpdate(cGFTrackStartState* self)
         if (cSSXScriptEngine_IsLoadTrackComplete(ScriptEngine) == 0)
             break;
         cSSXScriptEngine_ReadyNISList(ScriptEngine, 0);
-        cSectionMan* sectionMan = (cSectionMan*)SSXApp_date->game->f78;
+        cSectionMan* sectionMan = (cSectionMan*)SSXApp_date->game->SectionMan;
         int locationId = sectionMan->mBELocationID;
         int range = locationId >= 14 && locationId <= 16;
         if (self->mPlayFirstTimeBCVideo != 0) {
@@ -597,10 +598,10 @@ extern "C" void cGFTrackStartState_preloadUpdate(cGFTrackStartState* self)
             int gameMode = beRaceDB->cGameMode;
             if (gameMode == 0) {
                 cAI_resolveRace(cGameState_mpGame_date->race);
-                if (cGameState_mpGame_date->race->f80 > 0)
-                    cGameState_mpGame_date->race->f14 = 1;
-                if (cGameState_mpGame_date->race->f84 > 0)
-                    cGameState_mpGame_date->race->f8C = 1;
+                if (cGameState_mpGame_date->race->NumberOfComputersAllocated > 0)
+                    cGameState_mpGame_date->race->ComputerRidersActive = 1;
+                if (cGameState_mpGame_date->race->NumberOfActorsAllocated > 0)
+                    cGameState_mpGame_date->race->ComputerActorsActive = 1;
             }
             if (gameMode == 5) {
                 cBERaceDB* raceDB = &(*(&cBENewRaceInterface_newRace));
@@ -1311,10 +1312,6 @@ extern int cPauseState_Stack[];
 extern int cPauseState_FlagsTable[];
 extern int D_004428F8[];
 
-struct sIface_6418 {
-    char pad0[0x10];
-    int f10;
-};
 
 
 struct sGS_6418 {
@@ -1410,7 +1407,7 @@ void cGFUserSelectState::update()
             int destInBackcountry = (unsigned)(destLocation - 0xE) < 3;
             if (destLocation == curLocation && !destInBackcountry) {
                 mCurrState = US_WAITEND;
-                ((sIface_6418*)cBE_getInterface_Fv(cBE_getBE(), 10))->f10 = one;
+                ((cBEMissionInterface*)cBE_getInterface_Fv(cBE_getBE(), 10))->nextSessionID = one;
                 cGame_setState(SSXApp->Game, 0xF, 0, 0);
                 return;
             }

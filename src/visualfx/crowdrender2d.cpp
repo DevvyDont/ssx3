@@ -150,39 +150,29 @@ void* cCrowdRender2D_constructCrowdAnim2D(void* self) {
 //100%
 INCLUDE_ASM("visualfx/crowdrender2d", cCrowdAnim2D_cCrowdAnim2D__FPvT0);
 #ifdef SKIP_ASM
-struct sCrowdAnim2D {
-    int f0;
-    int f4;
-    int f8;
-    int fC;
-    int f10;
-    int f14;
-    int f18;
-    void* f1C;
-};
-
 // cCrowdRender2D_mAnimTable is one 0xD8-byte crowd anim def (sCrowdAnimDef_BAC0 below); its frames[] start at +0x98.
 struct sCrowdAnimDefFrames_ctor { char pad_0x0[0x98]; int frames[16]; };
 extern sCrowdAnimDefFrames_ctor cCrowdRender2D_mAnimTable_ctor __asm__("cCrowdRender2D_mAnimTable");
 
 /**
- * Constructs a 2D crowd animation: type and animation 0 at frame 0, advancing every 3 ticks from now.
+ * Constructs a 2D crowd animation: target state and animation 0 at frame 0, looping play (kAT_CycLoop), advancing
+ * every 3 ticks from now.
  *
- * @param memory   the memory for the animation (0x20 bytes)
- * @param param_1  stored at +0x1C (purpose unknown)
+ * @param memory    the memory for the animation (0x20 bytes)
+ * @param renderer  its crowd renderer (m_pCR2D)
  * @return @p memory
  */
-void* cCrowdAnim2D_cCrowdAnim2D(void* memory, void* param_1)
+void* cCrowdAnim2D_cCrowdAnim2D(void* memory, void* renderer)
 {
-    sCrowdAnim2D* anim = (sCrowdAnim2D*)memory;
-    anim->f1C = param_1;
-    anim->f8 = 4;
-    anim->f4 = 0;
-    anim->fC = 0;
-    anim->f10 = cCrowdRender2D_mAnimTable_ctor.frames[0];
-    anim->f0 = 0;
-    anim->f18 = cAppMan_TheAppMan->Tick;
-    anim->f14 = 3;
+    cCrowdAnim2D* anim = (cCrowdAnim2D*)memory;
+    anim->m_pCR2D = (cCrowdRender2D*)renderer;
+    anim->m_CurrentPlayType = kAT_CycLoop;
+    anim->m_CurrentAnimation = 0;
+    anim->m_iCurrentFrame = 0;
+    anim->m_iCurrentFrameTexID = cCrowdRender2D_mAnimTable_ctor.frames[0];
+    anim->m_TargetState = 0;
+    anim->m_iLastTick = cAppMan_TheAppMan->Tick;
+    anim->m_iUpdateTick = 3;
     return anim;
 }
 #endif

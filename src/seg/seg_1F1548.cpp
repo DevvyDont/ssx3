@@ -714,14 +714,15 @@ struct sFxVE_1A08 {
 };
 
 // Same object as sObj_22C8 (cAttachedEmitterFX_lookUpBones fills ready/h).
+// cAttachedEmitterFX (visualfx/attachedemitterfx.h) under its member names.
 struct sFxMgr_1A08 {
-    int ready;              // 0x00
-    int h[26];              // 0x04: bone handles
-    sFxEmit_1A08* fx[10];   // 0x6C
-    char* model;            // 0x94 (cAnimModel*)
-    char* rider;            // 0x98 (cRider*)
-    int f9C;                // 0x9C
-    int fA0;                // 0xA0
+    int mBonesLookedUp;             // 0x00
+    int mBoneIndices[26];           // 0x04: bone handles
+    sFxEmit_1A08* mEmitters[10];    // 0x6C
+    char* mModel;                   // 0x94 (cAnimModel*)
+    char* mRider;                   // 0x98 (cRider*)
+    int mFERider;                   // 0x9C
+    int mDisableSnowTrailSpray;     // 0xA0
 };
 
 // PORT: PS2-only VU0 inline asm (4-component vector length).
@@ -840,39 +841,40 @@ static inline t4Vector bonePos_1A08(char* model, int i)
  */
 extern "C" void cAttachedEmitterFX_update(sFxMgr_1A08* self)
 {
-    if (self->ready == 0)
+    if (self->mBonesLookedUp == 0)
         cAttachedEmitterFX_lookUpBones((sObj_22C8*)self);
     t4Vector vel = t4vect_Zero;
-    self->fA0 = 0;
+    self->mDisableSnowTrailSpray = 0;
     t4Vector nrm;
     nrm.x = 0.0f;
     nrm.y = 0.0f;
     nrm.z = 1.0f;
     nrm.w = 1.0f;
-    if (self->rider != 0) {
-        char* sub = self->rider + 0x6C0;
+    if (self->mRider != 0) {
+        char* sub = self->mRider + 0x6C0;
         sFxVE_1A08* vt = *(sFxVE_1A08**)sub;
         vel = *vt[2].fn(vthis(sub, vt[2]));
-        nrm = groundNormal_1A08(self->rider);
+        nrm = groundNormal_1A08(self->mRider);
     }
     float speed = len_1A08(vel);
     for (int i = 0; i < 10; i++) {
         int emit = 0;
-        if (self->fx[i] == 0)
+        if (self->mEmitters[i] == 0)
             continue;
-        sFxParams_1A08* typeData = self->fx[i]->params;
-        if (self->fx[i]->off == 0 && typeData->minSpeed * 27.77777862548828f <= speed && speed <= typeData->maxSpeed * 27.77777862548828f)
+        sFxParams_1A08* typeData = self->mEmitters[i]->params;
+        if (self->mEmitters[i]->off == 0 && typeData->minSpeed * 27.77777862548828f <= speed
+            && speed <= typeData->maxSpeed * 27.77777862548828f)
             emit = 1;
         if (typeData->chance < 0.99f && typeData->chance < randf_1150())
             emit = 0;
         if (typeData->pulse < 0.99f) {
-            self->fx[i]->phase += typeData->pulseRate * 0.01666666753590107f;
-            if (self->fx[i]->phase >= 4.0f)
-                self->fx[i]->phase -= 4.0f;
-            if (typeData->pulse < (perlinNoise(3, self->fx[i]->phase) + 1.0f) * 0.5f)
+            self->mEmitters[i]->phase += typeData->pulseRate * 0.01666666753590107f;
+            if (self->mEmitters[i]->phase >= 4.0f)
+                self->mEmitters[i]->phase -= 4.0f;
+            if (typeData->pulse < (perlinNoise(3, self->mEmitters[i]->phase) + 1.0f) * 0.5f)
                 emit = 0;
         }
-        t4Vector pos = bonePos_1A08(self->model, self->h[self->fx[i]->bone]);
+        t4Vector pos = bonePos_1A08(self->mModel, self->mBoneIndices[self->mEmitters[i]->bone]);
         {
             float ox = typeData->offX;
             float oy = typeData->offY;
@@ -882,10 +884,10 @@ extern "C" void cAttachedEmitterFX_update(sFxMgr_1A08* self)
             off.y = oy;
             off.z = oz;
             off.w = 1.0f;
-            int which = self->fx[i]->bone;
+            int which = self->mEmitters[i]->bone;
             float side;
             if (which == 25) {
-                self->fA0 = 1;
+                self->mDisableSnowTrailSpray = 1;
                 float rx = randRange_1150(-85.0f, 85.0f);
                 float rz = randRange_1150(-14.0f, 14.0f);
                 off.x = ox + rx;
@@ -897,12 +899,13 @@ extern "C" void cAttachedEmitterFX_update(sFxMgr_1A08* self)
                 side = 75.0f;
                 off.x = ox - side;
             }
-            off.x *= *(float*)(self->model + 0x140);
-            off.y *= *(float*)(self->model + 0x144);
-            off.z *= *(float*)(self->model + 0x148);
+            off.x *= *(float*)(self->mModel + 0x140);
+            off.y *= *(float*)(self->mModel + 0x144);
+            off.z *= *(float*)(self->mModel + 0x148);
             if (off.x != 0.0f || off.y != 0.0f || off.z != 0.0f) {
                 sMat_1150 boneMatrix;
-                CopyMat_1150(&boneMatrix, &(*(sMat_1150**)(self->model + 0x30))[self->h[self->fx[i]->bone]]);
+                CopyMat_1150(&boneMatrix,
+                             &(*(sMat_1150**)(self->mModel + 0x30))[self->mBoneIndices[self->mEmitters[i]->bone]]);
                 boneMatrix.r[3] = t4vect_Zero;
                 off = mul_1A08(boneMatrix, off);
                 addEq_1A08(pos, off);
@@ -913,7 +916,8 @@ extern "C" void cAttachedEmitterFX_update(sFxMgr_1A08* self)
                                     scale_1A08(scale_1A08(nrm, typeData->nrmSpeedScale), speed));
             if (typeData->dirX != 0.0f || typeData->dirY != 0.0f || typeData->dirZ != 0.0f) {
                 sMat_1150 boneMatrix;
-                CopyMat_1150(&boneMatrix, &(*(sMat_1150**)(self->model + 0x30))[self->h[self->fx[i]->bone]]);
+                CopyMat_1150(&boneMatrix,
+                             &(*(sMat_1150**)(self->mModel + 0x30))[self->mBoneIndices[self->mEmitters[i]->bone]]);
                 boneMatrix.r[3] = t4vect_Zero;
                 float dx = typeData->dirX;
                 float dy = typeData->dirY;
@@ -926,9 +930,9 @@ extern "C" void cAttachedEmitterFX_update(sFxMgr_1A08* self)
                 dir = mul_1A08(boneMatrix, dir);
                 addEq_1A08(emitVel, dir);
             }
-            cBaseClass_DynamicEmitter_updateBASE(self->fx[i], &pos, &emitVel, 1, 0.01666666753590107f);
+            cBaseClass_DynamicEmitter_updateBASE(self->mEmitters[i], &pos, &emitVel, 1, 0.01666666753590107f);
         } else {
-            cBaseClass_DynamicEmitter_updateBASE(self->fx[i], &pos, 0, 0, 0.01666666753590107f);
+            cBaseClass_DynamicEmitter_updateBASE(self->mEmitters[i], &pos, 0, 0, 0.01666666753590107f);
         }
     }
 }
@@ -1623,9 +1627,9 @@ struct sPart_2D70 {
     sV4_2D70 color;
     float angle;
     float spin;
-    int f40;
-    int f44;
-    int f48;
+    int mSmallMovementTimeLeft;     // 0x40 (tCrystal's [O] names)
+    int mSmallMovementX;
+    int mSmallMovementY;
 };
 
 // PORT: float bit-pattern random number in [0,1) (seed reused as float storage).
@@ -1694,9 +1698,9 @@ extern "C" void tCrystal_init_2D70(sPart_2D70* crystal, const sV2_2D70& pos, int
     crystal->color = cSplashToggles_m_CrystalTintMin * (1.0f - tintMix) + cSplashToggles_m_CrystalTintMax * tintMix;
     crystal->angle = randf_2D70() * 360.0f;
     crystal->spin = randSym_2D70(cSplashToggles_m_CrystalMaxRotationChange_2D70.v);
-    crystal->f40 = 0;
-    crystal->f44 = 0;
-    crystal->f48 = 0;
+    crystal->mSmallMovementTimeLeft = 0;
+    crystal->mSmallMovementX = 0;
+    crystal->mSmallMovementY = 0;
     crystal->dead = 0;
 }
 #endif
@@ -1749,9 +1753,9 @@ struct sPart_3030 {
     float age;
     float life;
     char pad28[0x40 - 0x28];
-    float f40;
-    float f44;
-    float f48;
+    float mSmallMovementTimeLeft;   // 0x40 (tCrystal's [O] names)
+    float mSmallMovementX;
+    float mSmallMovementY;
 };
 
 static inline float randf_3030()
@@ -1810,15 +1814,18 @@ extern "C" void tCrystal_update_3030(sPart_3030* p, float t) __asm__("tCrystal_u
  */
 extern "C" void tCrystal_update_3030(sPart_3030* crystal, float cameraSpeed)
 {
-    crystal->f40 -= 0.016666667f;
+    crystal->mSmallMovementTimeLeft -= 0.016666667f;
     crystal->age += 0.016666667f;
-    if (crystal->f40 < 0.0f) {
-        crystal->f40 = randRange_3030(cSplashToggles_m_CrystalMinJiggleTime_3030.v, cSplashToggles_m_CrystalMaxJiggleTime_3030.v);
-        crystal->f44 = randRange_3030(cSplashToggles_m_CrystalMinVelocityJiggleX_3030.v, cSplashToggles_m_CrystalMaxVelocityJiggleX_3030.v);
-        crystal->f48 = randRange_3030(cSplashToggles_m_CrystalMinVelocityJiggleY_3030.v, cSplashToggles_m_CrystalMaxVelocityJiggleY_3030.v);
+    if (crystal->mSmallMovementTimeLeft < 0.0f) {
+        crystal->mSmallMovementTimeLeft = randRange_3030(cSplashToggles_m_CrystalMinJiggleTime_3030.v,
+                                                         cSplashToggles_m_CrystalMaxJiggleTime_3030.v);
+        crystal->mSmallMovementX = randRange_3030(cSplashToggles_m_CrystalMinVelocityJiggleX_3030.v,
+                                                  cSplashToggles_m_CrystalMaxVelocityJiggleX_3030.v);
+        crystal->mSmallMovementY = randRange_3030(cSplashToggles_m_CrystalMinVelocityJiggleY_3030.v,
+                                                  cSplashToggles_m_CrystalMaxVelocityJiggleY_3030.v);
     }
-    crystal->vel.x += crystal->f44;
-    crystal->vel.y += crystal->f48;
+    crystal->vel.x += crystal->mSmallMovementX;
+    crystal->vel.y += crystal->mSmallMovementY;
     sV2_3030 dir = Normalize_3030(sV2_3030(crystal->pos.x - kSplashScreenCenter_3030.v,
                                            crystal->pos.y - D_004A55BC_3030.v));
     float k = clamp_3030((cameraSpeed - cSplashToggles_m_MinVelocityForPushoff_3030.v) / (120.0f - cSplashToggles_m_MinVelocityForPushoff_3030.v), 0.0f, 1.0f);

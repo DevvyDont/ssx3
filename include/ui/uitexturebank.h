@@ -16,7 +16,7 @@ struct cUIEngine;
 // The UI file's texture table: a header word, then mNumEntries entries. [O] struct tUITextureTableHeader (0x4) and
 // struct tUITextureTableEntry (0x18), cUITextureBank::mpTextureTableHeader's type; [R] cUITextureBank_setData (On
 // Tour cUITextureBank::setData(pShapeName, pData)) stores pData there, takes the element count from its first word
-// and reads entries of 0x18 bytes from +0x4 (ui/uiengine's views sUITexData8138 / sUITexSrc8138).
+// and reads entries of 0x18 bytes from +0x4 (ui/uiengine's view sUITexData8138).
 struct tUITextureTableHeader {
     unsigned int mNumEntries;       // 0x000 [O]; [U] setData: mNumElements (the entries follow the header)
 };

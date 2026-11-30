@@ -4,13 +4,13 @@
 //100%
 INCLUDE_ASM("seg/seg_21E5A8", cCSICubicSpline_evaluate);
 #ifdef SKIP_ASM
-// Evaluates the cubic a*t^3 + b*t^2 + c*t + d at t = x - x0.
+// cCSICubicSpline (bx/cubicspline.h) under its [O] member names: the cubic A t^3 + B t^2 + C t + D at t = x - X0.
 struct Cubic_D5A8 {
-    float a;
-    float b;
-    float c;
-    float d;
-    float x0; // 0x10
+    float A;
+    float B;
+    float C;
+    float D;
+    float X0; // 0x10
 };
 /**
  * Evaluates one cubic segment of a spline interpolant at @p x.
@@ -23,11 +23,11 @@ struct Cubic_D5A8 {
  * @return the cubic's value
  */
 extern "C" float cCSICubicSpline_evaluate(Cubic_D5A8 *spline, float x) {
-    float relX = x - spline->x0;
-    float coefA = spline->a;
-    float coefB = spline->b;
-    float coefC = spline->c;
-    float coefD = spline->d;
+    float relX = x - spline->X0;
+    float coefA = spline->A;
+    float coefB = spline->B;
+    float coefC = spline->C;
+    float coefD = spline->D;
     float relXSq = relX * relX;
     float lowerTerms = coefC * relX + coefD;
     lowerTerms += coefB * relXSq;

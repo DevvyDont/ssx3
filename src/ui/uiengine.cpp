@@ -129,22 +129,24 @@ extern char str_UIScreen[];
 extern void* cUIScreen_vtbl[];
 extern void* cUIGroup_vtbl[];
 
+// cUIScreen (ui/uiscreen.h) as its inlined constructor writes it: members under cUIScreen's names; the root group is
+// split into its start (its cUIThing), its vptr and its cList.
 struct sUIScreenD4 {
     sUIScreenD4* next;          // 0x0
     sUIScreenD4* prev;          // 0x4
     void** vt;                  // 0x8
-    int fC;
-    int f10;
-    char o14[4];                // 0x14
-    char o18[0x1C];             // 0x18
-    int f34;
-    int f38;
-    int f3C;
-    char o40[8];                // 0x40
-    void** vt48;                // 0x48
+    int mpBuffer;               // 0xC
+    int mpScreenHeader;         // 0x10
+    char mAttrScreen[4];        // 0x14
+    char mThreads[0x1C];        // 0x18
+    int mpKeyframeBlock;        // 0x34
+    int mpObjectBlock;          // 0x38
+    int mppObjectList;          // 0x3C
+    char mRootGroup[8];         // 0x40
+    void** rootGroupVtbl;       // 0x48
     char pad4C[0xB4 - 0x4C];
-    char oB4[0x1C];             // 0xB4
-    void* owner;                // 0xD0
+    char rootGroupList[0x1C];   // 0xB4
+    void* mpState;              // 0xD0
 };
 struct sUIScrEnt { unsigned int hash; int offset; };
 struct sUIScrTbl { unsigned int count; sUIScrEnt ents[1]; };
@@ -179,17 +181,17 @@ void* cUIEngine::addScreenByHashName(cUIState* owner, unsigned int hash, void* s
         newScreen->prev = newScreen;
         newScreen->next = newScreen;
         newScreen->vt = cUIScreen_vtbl;
-        newScreen->fC = 0;
-        newScreen->f10 = 0;
-        tAttrScreen_tAttrScreen(newScreen->o14);
-        cList_cList(newScreen->o18);
-        newScreen->f34 = 0;
-        newScreen->f38 = 0;
-        newScreen->f3C = 0;
-        cUIThing_cUIThing_3(newScreen->o40, 0, 0);
-        newScreen->vt48 = cUIGroup_vtbl;
-        cList_cList(newScreen->oB4);
-        newScreen->owner = ((void*)owner);
+        newScreen->mpBuffer = 0;
+        newScreen->mpScreenHeader = 0;
+        tAttrScreen_tAttrScreen(newScreen->mAttrScreen);
+        cList_cList(newScreen->mThreads);
+        newScreen->mpKeyframeBlock = 0;
+        newScreen->mpObjectBlock = 0;
+        newScreen->mppObjectList = 0;
+        cUIThing_cUIThing_3(newScreen->mRootGroup, 0, 0);
+        newScreen->rootGroupVtbl = cUIGroup_vtbl;
+        cList_cList(newScreen->rootGroupList);
+        newScreen->mpState = ((void*)owner);
         screen = newScreen;
     }
     cUIScreen_setData(screen, data);
@@ -391,20 +393,9 @@ struct sUITexElem8138 {
     }
 };
 
-struct sUITexSrc8138 {
-    int id;                 // 0x00
-    char b4;                // 0x04
-    unsigned char tex;      // 0x05
-    char pad6[2];
-    float f8;               // 0x08
-    float fC;               // 0x0C
-    float f10;              // 0x10
-    float f14;              // 0x14
-};
-
 struct sUITexData8138 {
-    int count;              // 0x00
-    sUITexSrc8138 e[1];     // 0x04
+    int count;                  // 0x00
+    tUITextureTableEntry e[1];  // 0x04
 };
 
 
@@ -453,7 +444,7 @@ void cUITextureBank::setData(const char* pShapeName, void* vdata)
         }
     }
     MEM_free(fsh);
-    sUITexSrc8138* src = data->e;
+    tUITextureTableEntry* src = data->e;
     self->mpTextureTableHeader = (tUITextureTableHeader*)data;
     int n = data->count;
     self->mNumElements = n;
@@ -462,12 +453,12 @@ void cUITextureBank::setData(const char* pShapeName, void* vdata)
     memset(((sUITexElem8138*)self->mpElements), 0xFF, self->mNumElements * 4);
     int j;
     for (j = 0; j < self->mNumElements; j++, src++) {
-        ((sUITexElem8138*)self->mpElements)[j].mTop = src->fC;
-        ((sUITexElem8138*)self->mpElements)[j].mLeft = src->f8;
-        ((sUITexElem8138*)self->mpElements)[j].mBottom = src->f14;
-        ((sUITexElem8138*)self->mpElements)[j].mRight = src->f10;
-        ((sUITexElem8138*)self->mpElements)[j].mHashID = src->id;
-        ((sUITexElem8138*)self->mpElements)[j].mSourceShape = self->mpTexturesIDs[src->tex];
+        ((sUITexElem8138*)self->mpElements)[j].mTop = src->mTopLeft.v;
+        ((sUITexElem8138*)self->mpElements)[j].mLeft = src->mTopLeft.u;
+        ((sUITexElem8138*)self->mpElements)[j].mBottom = src->mBottomRight.v;
+        ((sUITexElem8138*)self->mpElements)[j].mRight = src->mBottomRight.u;
+        ((sUITexElem8138*)self->mpElements)[j].mHashID = src->mHashID;
+        ((sUITexElem8138*)self->mpElements)[j].mSourceShape = self->mpTexturesIDs[src->mTPageID];
     }
 }
 #endif

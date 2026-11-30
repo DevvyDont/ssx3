@@ -3255,14 +3255,16 @@ extern void* online_PlayerInfoEvent_vtbl[];
 
 struct sUserStats_25EB00 { int a, b, c, d, e; };
 
+// The player-info event (type 269, 356 bytes); text and number members are named after the reply tag each is read
+// from (names ours).
 struct sUserMsg_25EB00 {
     int kind;
     void** vt;
-    char name[0x20];
-    char s2[0x20];
-    char s3[0x100];
-    int n2;                     // 0x148
-    int n1;                     // 0x14C
+    char name[0x20];            // 0x008 the "M" tag
+    char tagN[0x20];            // 0x028
+    char tagA[0x100];           // 0x048
+    int tagP;                   // 0x148
+    int tagF;                   // 0x14C
     sUserStats_25EB00 stats;    // 0x150
 };
 
@@ -3308,11 +3310,11 @@ void LobbyMan::handlePlayerInfoReply(LobbyApiMsgT* msg)
         sUserMsg_25EB00* netEvent = (sUserMsg_25EB00*)operator new(356, str_NetEvent, 0x20000000, 0);
         netEvent->kind = 269;
         netEvent->vt = online_PlayerInfoEvent_vtbl;
-        netEvent->n2 = tagP;
-        netEvent->n1 = tagF;
+        netEvent->tagP = tagP;
+        netEvent->tagF = tagF;
         strcpy(netEvent->name, name);
-        strcpy(netEvent->s2, tagN);
-        strcpy(netEvent->s3, tagA);
+        strcpy(netEvent->tagN, tagN);
+        strcpy(netEvent->tagA, tagA);
         netEvent->stats = info;
         online_Event* mp = (online_Event*)netEvent;
         EventList_insert(mEventList.end(), mp);

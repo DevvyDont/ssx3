@@ -3736,7 +3736,7 @@ struct sLens3130 {
     char pad6068[8];
     sSun3130 suns[1][2];        // 0x6070
     int viewCount;              // 0x6490
-    int f6494;                  // 0x6494
+    int mbLocked;               // 0x6494
     int pad6498;
     sVE3130* vt;                // 0x649C
 };
@@ -3768,7 +3768,7 @@ struct sLensHaloBanks3130 {
 extern "C" void cLensFxMan_SampleLens(cLensFxMan* selfp)
 {
     sLens3130* self = (sLens3130*)selfp;
-    if (self->f6494 == 0) {
+    if (self->mbLocked == 0) {
         // Double-buffered state with a bank dimension of one: bank 0 is current, the previous bank is !bufferId.
         int bufferId = 0;
         if (cLensFxMan_mbDrawSun != 0) {
@@ -3882,10 +3882,11 @@ struct sBW3478Data {
     char pad6490[0x649C - 0x6490];
 };
 
+// cLensFxMan's first virtual slots ([R] cLensFxMan_vtbl; [O] names, visualfx/lensfx.h).
 struct sBW3478Fx : sBW3478Data {
     virtual void vf08();
-    virtual void vf10();
-    virtual void vf18();
+    virtual void beginDrawFrame();
+    virtual void endDrawFrame();
 };
 
 extern int cLensFxMan_mbDrawSun;
@@ -3911,13 +3912,13 @@ extern "C" void cLensFxMan_DrawLens(cLensFxMan* selfv, int i)
     if (cLensFxMan_mbDrawSun != 0) {
         cSunHalo_Render(&self->blk[bank][i], self, i);
     }
-    self->vf10();
+    self->beginDrawFrame();
     for (int n = 0; n < self->cnt[bank][i]; n++) {
         if (self->strip[bank][i][n].mbOnScreen != 0) {
             cLightHalo_Render(&self->strip[bank][i][n], i);
         }
     }
-    self->vf18();
+    self->endDrawFrame();
 }
 #endif
 

@@ -22,6 +22,8 @@
 #include "render/playerlights.h"
 #include "camera/camera.h"
 #include "scripter/nislist.h"
+#include "world/world.h"
+#include "world/worldcache.h"
 
 //100%
 INCLUDE_ASM("fe/festateloadscreen", cFELoadScreen_load);
@@ -47,12 +49,6 @@ extern void* cFELoadHintState_vtbl[];
 extern void* cFELoadState_vtbl[];
 
 
-struct sEngine_233438 {
-    char pad0[0x8];
-    int f8;
-    void* fC;
-    int f10;
-};
 
 
 static inline char* newScreenA_233438(void* self)
@@ -100,8 +96,8 @@ void cFELoadScreen::load()
     cUIEngine* eng = new (str_UIEngine_b, 0x100, 0) cUIEngine;
     mpUI = eng;
     cUIEngine_loadFile(eng, str_data_ui_fl);
-    ((sEngine_233438*)mpUI)->f8 = (int)SSXApp->Fonts;
-    ((sEngine_233438*)mpUI)->f10 = (int)SSXApp->FELocale;
+    mpUI->mpFontInterface = SSXApp->Fonts;
+    mpUI->mpLocaleInterface = (cUILocaleInterface*)SSXApp->FELocale;
     {
         cFEInput* feInput = (cFEInput*)operator new(sizeof(cFEInput), str_FLUIInput, 0x100, 0);
         feInput->mPadNum = 0;
@@ -110,7 +106,7 @@ void cFELoadScreen::load()
         feInput->mbKeyReady = 0;
         feInput->miVKey = 0;
         feInput->miAsciiKey = 0;
-        ((sEngine_233438*)mpUI)->fC = feInput;
+        mpUI->mpInput = feInput;
     }
     cGameModeMan* gm = SSXApp->GameModeMan;
     cBE_getInterface_3438(cBE_getBE(), 0);
@@ -1081,15 +1077,6 @@ extern cGame* cGameState_mpGame;
 extern void* cWScriptMan_TheWScriptMan;
 
 
-struct sRaceMan_234750 {
-    char pad0[0x8C];
-    int f8C;
-};
-
-struct sTbl_234750 {
-    char pad[0x250];
-    struct { int f0; char pad[0x4C]; } slot[2];
-};
 
 static inline int otherSide_234750(char* p)
 {
@@ -1101,9 +1088,9 @@ static inline int otherSide_234750(char* p)
  *
  * Resets NIS list 1; game mode 0 initialises the AI riders, other modes cAI_initFreeride() and the replay's race start.
  * Outside mode 4 the AI restarts in AIS_PreRace (cAI::restart) and the computer riders are made active. Sets the rank
- * type, missions (cWScriptMan_setupMissions()), AI state 3 and back-end state 1, refreshes the riders' animation,
- * re-clamps aggression on game paths other than 0 and clears mHasTransitionNIS (+0x14). When the view manager's word at
- * +0x10 is 1 it also clears a word in the world's slot for the other view.
+ * type, missions (cWScriptMan_setupMissions()), clears ComputerActorsActive, sets AI state 3 and back-end state 1,
+ * refreshes the riders' animation, re-clamps aggression on game paths other than 0 and clears mHasTransitionNIS
+ * (+0x14). With one view it also deactivates the world view's stream focus for the other side.
  */
 void cGFEventStartState::loseFocus()
 {
@@ -1129,7 +1116,7 @@ void cGFEventStartState::loseFocus()
         cAI_setRaceRankType(cGameState_mpGame->AI, 2);
     cWScriptMan_purgeMissions(cWScriptMan_TheWScriptMan);
     cWScriptMan_setupMissions(cWScriptMan_TheWScriptMan);
-    ((sRaceMan_234750*)cGameState_mpGame->AI)->f8C = 0;
+    cGameState_mpGame->AI->ComputerActorsActive = 0;
     cAI_setAIState(cGameState_mpGame->AI, 3);
     cBE_setState(1);
     cAI_updateAnimation(cGameState_mpGame->AI);
@@ -1140,8 +1127,8 @@ void cGFEventStartState::loseFocus()
     cGame* game = SSXApp->Game;
     cGameViewMan* x = game->ViewMan;
     if ((int)x->m_uiNumView == 1) {
-        sTbl_234750* slotTable = *(sTbl_234750**)game->World;
-        slotTable->slot[otherSide_234750((char*)x->PlayerCamera[0])].f0 = 0;
+        cWorldCache* cache = game->World->m_pWorldCache;
+        cache->m_WorldView.m_StreamFocus[otherSide_234750((char*)x->PlayerCamera[0])].m_bActive = 0;
     }
 }
 #endif

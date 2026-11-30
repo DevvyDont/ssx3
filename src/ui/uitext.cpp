@@ -1569,17 +1569,19 @@ struct sQuadVtx_2BC8 {
     float pos[4];
     sQuadVtx_2BC8() {}
 };
-struct sSprite_2BC8 {
-    int tex;                // 0x0
-    char pad[8];
-    float v0;               // 0xC
-    float u0;               // 0x10
-    float u1;               // 0x14
-    float v1;               // 0x18
-};
 extern int G2D_2BC8 __asm__("G2D");
 extern "C" void c2DRender_drawRect3(int ctx, sQuadVtx_2BC8* v, sRect_2BC8* dst, sRect_2BC8* uv, t3Matrix* m);
 extern "C" void c2DRender_drawRotRect3(int ctx, sQuadVtx_2BC8* v, sRect_2BC8* dst, sRect_2BC8* uv, t3Matrix* m);
+
+// cTextureElement (fe/ovstatehud.h) under its [O] member names.
+struct sSprite_2BC8 {
+    int mSourceShape;       // 0x0
+    char pad[8];
+    float mTop;             // 0xC
+    float mLeft;            // 0x10
+    float mRight;           // 0x14
+    float mBottom;          // 0x18
+};
 
 /**
  * Draws the texture element @p element tiled @p tx times across and @p ty times down the rectangle @p destRect, like cTextureElement_renderTiled,
@@ -1601,18 +1603,19 @@ extern "C" void c2DRender_drawRotRect3(int ctx, sQuadVtx_2BC8* v, sRect_2BC8* ds
  * @param tx  how many times the texture repeats across (may be fractional)
  * @param ty  how many times the texture repeats down (may be fractional)
  */
-extern "C" void cTextureElement_renderRotTiled(sSprite_2BC8* element, sRect_2BC8 destRect, t3Matrix transform, sColor_2BC8 colour, int flags, float tx, float ty)
+extern "C" void cTextureElement_renderRotTiled(sSprite_2BC8* element, sRect_2BC8 destRect, t3Matrix transform,
+                                               sColor_2BC8 colour, int flags, float tx, float ty)
 {
     int j;
     float x;
-    int tex = element->tex;
+    int tex = element->mSourceShape;
     GrMan->m_pCurrentDrawState->m_textureState.m_texid[0] = tex;
     float x0 = destRect.x;
     float y0 = destRect.y;
-    float topV = element->v0;
-    float bottomV = element->v1;
-    float leftU = element->u0;
-    float rightU = element->u1;
+    float topV = element->mTop;
+    float bottomV = element->mBottom;
+    float leftU = element->mLeft;
+    float rightU = element->mRight;
     if (tx <= 0.0f) {
         return;
     }
@@ -1623,11 +1626,11 @@ extern "C" void cTextureElement_renderRotTiled(sSprite_2BC8* element, sRect_2BC8
     float tileHeight = destRect.h / ty;
     if (flags & 1) {
         leftU = rightU;
-        rightU = element->u0;
+        rightU = element->mLeft;
     }
     if (flags & 2) {
         topV = bottomV;
-        bottomV = element->v0;
+        bottomV = element->mTop;
     }
     int nx = (int)tx;
     float y = y0;
@@ -1716,17 +1719,6 @@ extern void* cUIVector_vtbl[];
 struct cUIVector_cUIVector_s {
     char pad0[0x8];
     void** vtbl; // 0x8
-    char padC[0x74 - 0xC];
-    unsigned int b0 : 1;
-    unsigned int b1 : 1;
-    unsigned int mid : 15;
-    unsigned int hi : 15;
-    int unk78;
-    int unk7C;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8C;
 };
 
 /**
@@ -1741,9 +1733,9 @@ extern "C" cUIVector_cUIVector_s* cUIVector_cUIVector(cUIVector* self, int pScre
 {
     cUIThing_cUIThing(((cUIVector_cUIVector_s*)self), pScreen, pParent);
     VPTR_OF(cListNode, self) = cUIVector_vtbl;
-    ((cUIVector_cUIVector_s*)self)->b0 = 0;
-    ((cUIVector_cUIVector_s*)self)->b1 = 0;
-    ((cUIVector_cUIVector_s*)self)->hi = 0;
+    self->mAttrVector.mFill = 0;
+    self->mAttrVector.mLoop = 0;
+    self->mAttrVector.mNumVertices = 0;
     self->mpTriangles = 0;
     self->mpVertexColour = 0;
     self->mpVertexPosition = 0;

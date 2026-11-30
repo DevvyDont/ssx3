@@ -192,12 +192,12 @@ struct sAvAct_5778 {
     sMat_5778 mat;              // 0x20
     sV4_5778 curPos;            // 0x60
     sMat_5778 curMat;           // 0x70
-    float fB0;                  // 0xB0
-    float fB4;                  // 0xB4
+    float m_objectScale;        // 0xB0 (tActiveAvalancheNode's [O] names)
+    float m_emitterAlphaScale;  // 0xB4
     char padB8[0xC0 - 0xB8];
     sV4_5778 curColour;         // 0xC0
     char emitter[0x12C];        // 0xD0
-    float f1FC;                 // 0x1FC
+    float emitterCr0W;          // 0x1FC m_emitter.m_emitter.Cr0.w (emitter + 0x20 + 0x10C, render/particle.h)
     char pad200[0x2E0 - 0x200];
     sAvData_5778* data;         // 0x2E0
     sAvAct_5778* next;          // 0x2E4
@@ -333,9 +333,9 @@ extern "C" tFrameData_5778 tActiveAvalancheNode_getFrameData(sAvAct_5778* self, 
                                                              (unsigned char)self->data->frames[(i + 1) * kAvFrameSize_5778 + kAvCol_5778 + 1] * blend) * (1.0f / 128.0f),
                                                             ((unsigned char)self->data->frames[i * kAvFrameSize_5778 + kAvCol_5778 + 2] * invBlend +
                                                              (unsigned char)self->data->frames[(i + 1) * kAvFrameSize_5778 + kAvCol_5778 + 2] * blend) * (1.0f / 128.0f),
-                                                            self->fB4),
+                                                            self->m_emitterAlphaScale),
                                                    cAvalanche_m_PatchColourScale2);
-                        self->f1FC = self->fB4;
+                        self->emitterCr0W = self->m_emitterAlphaScale;
                         cDynamicColourEmitter_update_Data(1.0f / 60.0f, self->emitter, &pos, &t4vect_Zero_5778, &col, ft < self->data->length);
                     }
                 }
@@ -363,7 +363,7 @@ extern "C" tFrameData_5778 tActiveAvalancheNode_getFrameData(sAvAct_5778* self, 
                                       (unsigned char)self->data->frames[(frame + 1) * kAvFrameSize_5778 + kAvCol_5778 + 1] * frac) * (1.0f / 128.0f),
                                      ((unsigned char)self->data->frames[frame * kAvFrameSize_5778 + kAvCol_5778 + 2] * ifrac +
                                       (unsigned char)self->data->frames[(frame + 1) * kAvFrameSize_5778 + kAvCol_5778 + 2] * frac) * (1.0f / 128.0f),
-                                     self->fB4),
+                                     self->m_emitterAlphaScale),
                             cAvalanche_m_PatchColourScale2);
     fd.mat = self->mat;
     sV4_5778 axis(Normalize_5778(sV3_5778(self->data->frames[frame * kAvFrameSize_5778 + kAvAxis_5778] * (1.0f / 127.0f),

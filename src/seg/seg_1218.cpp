@@ -6574,7 +6574,7 @@ class cObj_A960 {
 public:
     virtual void v0();
     char pad[0xE20];
-    int fE20;
+    int mToRail;                // 0xE20 cComputer's cComputerState::mToRail (ai/computer.h)
     char padE24[0xF44 - 0xE24];
     Fn_A960 state;
 };
@@ -6586,10 +6586,10 @@ extern "C" int cComputer_checkForPunching(void*, int*);
 /**
  * Fills the computer rider's cruise command.
  *
- * Sets bit 12 of the command from cComputer_checkForReset and clears +0xE20. When cComputer_checkForPunching finds a
- * punch it sets bit 19 (its flag set) or bit 18 (flag clear); otherwise when cComputer_checkForBlock is true it sets
- * both. Then it calls the current cruise logic, the pointer-to-member at +0xF44 (set from cComputer_mCruiseLogic), with the
- * command. cComputer_getControlCmd calls it.
+ * Sets bit 12 of the command from cComputer_checkForReset and clears mToRail (+0xE20). When
+ * cComputer_checkForPunching finds a punch it sets bit 19 (its flag set) or bit 18 (flag clear); otherwise when
+ * cComputer_checkForBlock is true it sets both. Then it calls the current cruise logic, the pointer-to-member at
+ * +0xF44 (set from cComputer_mCruiseLogic), with the command. cComputer_getControlCmd calls it.
  *
  * @param cruiseCmd  the cruise command
  */
@@ -6597,7 +6597,7 @@ extern "C" void cComputer_getCruiseCmd(cObj_A960* self, tCruiseCmd* cruiseCmd)
 {
     int punchRight;
     cruiseCmd->Reset = cComputer_checkForReset(self);
-    self->fE20 = 0;
+    self->mToRail = 0;
     if (cComputer_checkForPunching(self, &punchRight)) {
         if (punchRight)
             cruiseCmd->AttackRight = 1;
