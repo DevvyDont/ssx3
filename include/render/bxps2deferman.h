@@ -50,7 +50,7 @@ CHECK_SIZE(tDeferSubmit, 0x80);
 // Find(const cDrawStateList*, cTexKey, unsigned char, int) takes one).
 struct cDrawStateList {
     sDrawState mDrawState;          // 0x00 [R] ctor fills the texture ids with -1; [U] Find compares the 4 words + texture
-    cDrawStateList* mpNext;         // 0x14 [U] the hash chain (mStateHash) cPS2DeferManager_Find walks (sGlyphEntry::next)
+    cDrawStateList* mpNext;         // 0x14 [U] the hash chain (mStateHash) cPS2DeferManager_Find walks
 };
 
 CHECK_OFFSET(cDrawStateList, mDrawState, 0x00);
@@ -145,7 +145,7 @@ struct cPS2DeferManager {
     int mUsedDrawStates;            // 0x51480 [P] "mUsedDrawStates < kMaxDrawStates" in Find, "mUsedDrawStates ==
                                     //         kMaxStaticStates" after the presets; [U] Find appends at it; cPS2DeferManager_resetFrame
                                     //         resets it to mNumStaticStates
-    cDrawStateList mDrawStates[0x400]; // 0x51484 [R] ctor (1024); [P] kMaxDrawStates 1024; [U] Find (sGlyphCache::entries)
+    cDrawStateList mDrawStates[0x400]; // 0x51484 [R] ctor (1024); [P] kMaxDrawStates 1024; [U] Find
     int mNumStaticStates;           // 0x57484 [U] cPS2DeferManager_buildPresetStates 0, then the count after the 3 presets
                                     //         (sRmBatch_29B8::base); cPS2DeferManager_resetFrame copies it to mUsedDrawStates
     cDrawStateList* mpPresetStates[3]; // 0x57488 (name ours) [U] cPS2DeferManager_buildPresetStates saves the three presets (blend modes
@@ -183,6 +183,7 @@ struct cPS2DeferManager {
     char unk_6B0D4[0x2C];           // 0x6B0D4 not accessed by any matched or asm method (size from the allocation)
 
     // Methods bound to their retail symbols by asm labels.
+    cDrawStateList* Find(const sDrawState& key, unsigned char hash) __asm__("cPS2DeferManager_Find");
     tDeferBucket* Find1(cDrawStateList* stateEntry, int texKey, unsigned char hash, int matrixIndex)
         __asm__("cPS2DeferManager_Find1");
 

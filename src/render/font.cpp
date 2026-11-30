@@ -18,6 +18,7 @@
 #include "render/ps2lightman.h"
 #include "render/playerlights.h"
 #include "render/font.h"
+#include "ealib/shape.h"
 #include "render/ps2graphicsman.h"
 
 // R5900 128-bit GPR quadword, for functions that copy a 16-byte block via a
@@ -29,8 +30,6 @@ INCLUDE_ASM("render/font", cFont_linkFont);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-struct sFontTexHdr;
-extern "C" void cFont_downloadTexture(cFont* self, sFontTexHdr* img);
 extern char str_Glyphs[];
 
 
@@ -92,7 +91,7 @@ void cFont::linkFont(void* vdata, int flags)
             self->MaxCharHeight = (self->Glyphs)[i].height + (self->Glyphs)[i].yoffset;
         }
     }
-    cFont_downloadTexture((cFont*)self, (sFontTexHdr*)(data + *(int*)(data + 0x1C)));
+    self->downloadTexture((const SHAPEIMAGE*)(data + *(int*)(data + 0x1C)));
 }
 #endif
 
@@ -151,15 +150,6 @@ struct sFontCtxDL {
 };
 
 
-struct sFontTexHdr {
-    int f0;
-    short w;        // 0x4
-    short h;        // 0x6
-    int f8;
-    int flags;      // 0xC
-    int offset;     // 0x10
-};
-
 /**
  * Uploads a font's 4-bit glyph sheet as a texture with a white palette whose alpha ramps over the 16 indices.
  *
@@ -169,29 +159,29 @@ struct sFontTexHdr {
  *
  * @param img  the glyph sheet (On Tour const SHAPE* shape)
  */
-extern "C" void cFont_downloadTexture(cFont* self, sFontTexHdr* img)
+void cFont::downloadTexture(const SHAPEIMAGE* img)
 {
     cPS2GraphicsMan* ps2GraphicsMan = cGraphicsMan_TheGraphicsMan;
     int newHeight = 1;
     do {
         newHeight <<= 1;
-    } while (newHeight <= img->h);
+    } while (newHeight <= img->height);
     t2Vector uv;
     uv.y = 1.0f / newHeight;
-    uv.x = 1.0f / img->w;
-    self->UVScale = uv;
-    unsigned char* pix = (unsigned char*)operator_new_tag((img->w * newHeight) >> 1, str_FontTemp, 0x100, 0);
+    uv.x = 1.0f / img->width;
+    UVScale = uv;
+    unsigned char* pix = (unsigned char*)operator_new_tag((img->width * newHeight) >> 1, str_FontTemp, 0x100, 0);
     unsigned char* pal = (unsigned char*)operator_new_tag(0x40, str_FontPalTemp, 0x100, 0);
-    MEM_fill(pix, 0, (img->w * newHeight) >> 1);
+    MEM_fill(pix, 0, (img->width * newHeight) >> 1);
     MEM_fill(pal, 0, 0x40);
-    char* src;
-    // ORIGINAL-PTR: a SHAPE file blob: its pixels start img->offset bytes into the shape (flag 0x1000) or right after
-    // the 16-byte header
+    const char* src;
+    // ORIGINAL-PTR: a SHAPE file blob: its pixels start img->dataoffset bytes into the shape (flag 0x1000) or right
+    // after the 16-byte header
     if (img->flags & 0x1000)
-        src = (char*)img + img->offset;
+        src = (const char*)img + img->dataoffset;
     else
-        src = (char*)img + 0x10;
-    MEM_copy(pix, src, (img->w * img->h) >> 1);
+        src = (const char*)img + 0x10;
+    MEM_copy(pix, src, (img->width * img->height) >> 1);
     int i;
     signed char* palEntry;
     for (i = 0, palEntry = (signed char*)pal; i < 16; i++) {
@@ -201,7 +191,8 @@ extern "C" void cFont_downloadTexture(cFont* self, sFontTexHdr* img)
         palEntry[3] = (i << 7) / 15;
         palEntry += 4;
     }
-    self->TextureID = ps2GraphicsMan->AddTexture1((const char*)pix, (const char*)self->FontName, img->w, newHeight, 0, 11, 1, (const char*)pal, 0, 1, -1);
+    TextureID = ps2GraphicsMan->AddTexture1((const char*)pix, (const char*)FontName, img->width, newHeight, 0, 11, 1,
+                                            (const char*)pal, 0, 1, -1);
     if (pix != 0)
         cMemMan_free(pix);
     if (pal != 0)
@@ -3591,25 +3582,7 @@ cPS2DeferManager::cPS2DeferManager()
 //100%
 INCLUDE_ASM("render/font", cPS2DeferManager_Find);
 #ifdef SKIP_ASM
-struct sGlyphKey {
-    int k[4];
-    int v;
-};
-
-struct sGlyphEntry {
-    sGlyphKey key;          // 0x00
-    sGlyphEntry* next;      // 0x14
-};
-
-struct sGlyphCache {
-    char pad_0x00[0x51480];
-    int count;                  // 0x51480
-    sGlyphEntry entries[3755];  // 0x51484
-    char pad_0x6748C[0x14];
-    sGlyphEntry* buckets[256];  // 0x674A0
-};
-
-static inline int glyphKeyEq(const int* a, const int* b)
+static inline int glyphKeyEq(const unsigned int* a, const unsigned int* b)
 {
     unsigned int i;
     for (i = 0; i < 4; i++) {
@@ -3632,26 +3605,26 @@ static inline int glyphKeyEq(const int* a, const int* b)
  * @param hash  the bucket index (an 8-bit hash of the state words)
  * @return the matching or new state entry
  */
-extern "C" sGlyphEntry* cPS2DeferManager_Find(sGlyphCache* self, sGlyphKey* key, unsigned char hash)
+cDrawStateList* cPS2DeferManager::Find(const sDrawState& key, unsigned char hash)
 {
-    sGlyphEntry** pp = &self->buckets[hash];
+    cDrawStateList** pp = &mStateHash[hash];
     while (*pp != 0) {
-        sGlyphEntry* entry = *pp;
-        if (glyphKeyEq(entry->key.k, key->k)) {
-            if (entry == self->buckets[hash]) {
+        cDrawStateList* entry = *pp;
+        if (glyphKeyEq(entry->mDrawState.m_bitGroups, key.m_bitGroups)) {
+            if (entry == mStateHash[hash]) {
                 return entry;
             }
-            *pp = entry->next;
-            entry->next = self->buckets[hash];
-            self->buckets[hash] = entry;
+            *pp = entry->mpNext;
+            entry->mpNext = mStateHash[hash];
+            mStateHash[hash] = entry;
             return entry;
         }
-        pp = &entry->next;
+        pp = &entry->mpNext;
     }
-    sGlyphEntry* entry = &self->entries[self->count++];
-    entry->key = *key;
-    entry->next = self->buckets[hash];
-    self->buckets[hash] = entry;
+    cDrawStateList* entry = &mDrawStates[mUsedDrawStates++];
+    entry->mDrawState = key;
+    entry->mpNext = mStateHash[hash];
+    mStateHash[hash] = entry;
     return entry;
 }
 #endif

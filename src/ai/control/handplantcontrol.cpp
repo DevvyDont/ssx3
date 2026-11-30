@@ -407,7 +407,6 @@ extern t4Vector t4vect_ZAxis_91A8 __asm__("t4vect_ZAxis");
 extern "C" void cRider_updateOrientationImplicit(void*);
 extern "C" void cAirPredictor_startLaunchIntoAir(void* self, void* a, void* b, float t);
 extern "C" void cAirPredictor_updateFlightPath(void* ap, void* pos, void* vel, float dt);
-extern "C" void cRider_alignRiderAxis(void* rider, void* a, void* b, float x, float y);
 extern "C" bool cHandplantMotion_calcExitVel(void* self);
 extern "C" void fSinCos(float* s, float* c, float angle);
 
@@ -591,9 +590,9 @@ void cHandplantMotion::step()
             if (landed_91A8(mAirPredictor)) {
                 cAirPredictor* ap = mAirPredictor;
                 if (0.0f < vu0Dot_91A8(ap->GuessLandNormal, ExitVel))
-                    cRider_alignRiderAxis((char*)static_cast<cRider*>(this), &ap->GuessLandNormal,
-                                          &ap->GuessLandVelocity, mTimeScale + mTimeScale,
-                                  mTimeScale * 6.632251739501953f);
+                    static_cast<cRider*>(this)->alignRiderAxis(ap->GuessLandNormal, ap->GuessLandVelocity,
+                                                              mTimeScale + mTimeScale,
+                                                              mTimeScale * 6.632251739501953f);
             } else {
                 cAirPredictor_updateFlightPath(mAirPredictor, &AirPredictorPos,
                                                &AirPredictorVel, 0.01666666753590107f);
@@ -1881,7 +1880,6 @@ extern "C" float cBEStatInterface_getBalanceAttrib(void* self, int rider, int va
 extern "C" t4Vector cRailslideMotion_getRailUpNorm_AF28(cRailslideMotion* p, const t4Vector& n)
     __asm__("cRailslideMotion_getRailUpNorm");
 extern "C" void fSinCos(float* s, float* c, float angle);
-extern "C" void cRider_alignRiderAxis(void* rider, void* a, void* b, float x, float y);
 extern "C" void cRider_updateOrientationImplicit(void*);
 int cRider_getControlState(void* rider);
 
@@ -2281,9 +2279,9 @@ void cRailslideMotion::step()
             t4Vector axis = Normalize_AF28(Cross_AF28(rollDir, leanDir));
             float forwardWeight = Dot_AF28(axis, fwd_AF28(this)) * 0.5f + 0.5f;
             cRider* rider4 = this;
-            cRider_alignRiderAxis(rider4, &leanDir, &axis,
-                                  (forwardWeight * 15.0f + (1.0f - forwardWeight)) * rider4->mTimeScale,
-                                  10000000000.0f);
+            rider4->alignRiderAxis(leanDir, axis,
+                                   (forwardWeight * 15.0f + (1.0f - forwardWeight)) * rider4->mTimeScale,
+                                   10000000000.0f);
         } else {
             t4Vector fromHit = Sub_AF28(*pt, hit.Ipos);
             t4Vector dirn;

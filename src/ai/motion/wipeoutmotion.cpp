@@ -749,7 +749,6 @@ INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_stepAirMotion);
 #ifdef SKIP_ASM
 extern "C" void cRider_updateOrientationImplicit(void*);
 extern "C" void cAirPredictor_updateFlightPath(void* ap, void* pos, void* vel, float dt);
-extern "C" void cRider_alignRiderAxis(void* rider, void* a, void* b, float x, float y);
 
 
 // PORT: PS2-only VU0 inline asm (vector times-assign scalar).
@@ -796,7 +795,8 @@ void cWipeoutMotion::stepAirMotion()
             x *= 59.999996185302734f;
         cRider* alignRider = this;
         float k = 6.632251739501953f;
-        cRider_alignRiderAxis(alignRider, &alignRider->mAirPredictor->GuessLandNormal, &alignRider->mAirPredictor->GuessLandVelocity, x, alignRider->mTimeScale * k);
+        alignRider->alignRiderAxis(alignRider->mAirPredictor->GuessLandNormal,
+                                   alignRider->mAirPredictor->GuessLandVelocity, x, alignRider->mTimeScale * k);
     }
     vu0ScaleEqW7(RiderAngVelocity, 1.0f - dt * 1.5f);
     updateOrientationImplicit();
@@ -997,7 +997,6 @@ struct sCurvePt_137D18 { float x, y; };
 
 extern "C" float cWipeoutMotion_intersectGround(cWipeoutMotion* self, tIntersectInfo* hit, t4Vector* dir);
 extern "C" int cRiderAnimBase_getCurrentAnimCategory(void*, int);
-extern "C" void cRider_alignRiderAxis(void* rider, void* a, void* b, float x, float y);
 void cRiderHandler_recordSprayBurst_137D18(void* self, void* a, void* b, int c, float x) __asm__("cRiderHandler_recordSprayBurst__FPv");
 extern "C" int cRider_checkForReset(void* rider, int a, int b);
 extern "C" void cRider_updateOrientationImplicit(void*);
@@ -1271,8 +1270,8 @@ void cWipeoutMotion::stepGroundMotion()
         vu0ScaleEq_137D18(mVelocity, 3333.33349609375f / sp);
     t4Vector dir = vu0Normalize_137D18(vu0Add_137D18(getFront_137D18(this), vu0Scale_137D18(mVelocity,
             0.0036000001709908247f)));
-    cRider_alignRiderAxis(static_cast<cRider*>(this), &mGroundNormal, &dir, mTimeScale * 2.0f,
-            mTimeScale * 6.632251739501953f);
+    static_cast<cRider*>(this)->alignRiderAxis(mGroundNormal, dir, mTimeScale * 2.0f,
+                                               mTimeScale * 6.632251739501953f);
     tIntersectInfo hit;
     float groundParam = intersectGround((tIntersectInfo*)((char*)&hit), (t4Vector*)&mGroundNormal);
     if (0.0f <= groundParam) {

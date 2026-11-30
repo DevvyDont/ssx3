@@ -7450,42 +7450,23 @@ t4Vector cPS2GraphicsMan::transformByNetMatrix(t4Vector* point)
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_CheckProjectiveTexturesHits);
 #ifdef SKIP_ASM
-struct sPartVEntry_DF88 {
-    short delta;
-    short index;
-    int (*fn)(void*, void*, void*, void*);
-};
-
-struct sPartItem_DF88 {
-    char data[0xA0];
-};
-
-struct sPartSys_DF88 {
-    char pad_0x0[0x10D8];
-    sPartVEntry_DF88* vt;       // 0x10D8
-    char pad_0x10dc[0x310];
-    unsigned int count;         // 0x13EC
-    char pad_0x13f0[0x10];
-    sPartItem_DF88 items[1];    // 0x1400
-};
 
 /**
  * Returns a bit mask of the projective textures whose clip volume a box is not outside of (GM_CLIPCODE_OUTSIDE).
  *
- * For each of the mNumShdw entries of mProjTextures it calls virtual slot 93 (cPS2GraphicsMan_ClipBoundBox) with @p
- * boxMin, @p boxMax and the entry's clip matrix (tProjTexInfo +0x10) and sets bit i when the result is not
+ * For each of the mNumShdw entries of mProjTextures it calls ClipBoundBox (virtual slot 93) with @p boxMin, @p
+ * boxMax and the entry's mShdwClipMat and sets bit i when the result is not
  * GM_CLIPCODE_OUTSIDE. cPS2BezierMan_testProjectiveTextureHits in render/bezierman calls it.
  *
  * @param boxMin  the box's minimum corner
  * @param boxMax  the box's maximum corner
  * @return the mask, bit i for projective texture i
  */
-extern "C" unsigned int cPS2GraphicsMan_CheckProjectiveTexturesHits(sPartSys_DF88* self, void* boxMin, void* boxMax)
+unsigned int cPS2GraphicsMan::CheckProjectiveTexturesHits(const t4Vector& boxMin, const t4Vector& boxMax)
 {
     unsigned int mask = 0;
-    for (unsigned int i = 0; i < self->count; i++) {
-        sPartVEntry_DF88* vtEntry = &self->vt[93];
-        if (vtEntry->fn(vthis(self, *vtEntry), boxMin, boxMax, &self->items[i]) != GM_CLIPCODE_OUTSIDE) {
+    for (unsigned int i = 0; i < mNumShdw; i++) {
+        if (ClipBoundBox(boxMin, boxMax, mProjTextures[i].mShdwClipMat) != GM_CLIPCODE_OUTSIDE) {
             mask |= 1 << i;
         }
     }

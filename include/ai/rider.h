@@ -798,6 +798,8 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     int isUberRailAllowed() __asm__("cRider_isUberRailAllowed");
     void rotateOrientation(t4Vector* axis, float angle) __asm__("cRider_rotateOrientation");
     void updateOrientationImplicit() __asm__("cRider_updateOrientationImplicit");
+    void alignRiderAxis(const t4Vector& up, const t4Vector& fwd, float rate, float maxRate)
+        __asm__("cRider_alignRiderAxis");
     void updateAnimation(float value) __asm__("cRider_updateAnimation");
     void* setMotionState() __asm__("cRider_setMotionState__FPv");
     void* setControlState() __asm__("cRider_setControlState__FPv");

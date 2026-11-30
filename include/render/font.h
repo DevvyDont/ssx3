@@ -19,6 +19,8 @@
 #include "layout.h"
 #include "ui/uithing.h"          // tARGB
 
+struct SHAPEIMAGE;                      // ealib/shape.h
+
 // [O] tGlyph, 0xC bytes: one character of the glyph table.
 struct tGlyph {
     unsigned short code;            // 0x0 [O]; [U] cFont_charAdvance / cFont_charAdvance1 (find glyph by code)
@@ -60,6 +62,7 @@ struct cFont {
     // Methods bound to their retail symbols by asm labels.
     void linkFont(void* vdata, int flags) __asm__("cFont_linkFont");
     void purge() __asm__("cFont_purge");
+    void downloadTexture(const SHAPEIMAGE* img) __asm__("cFont_downloadTexture");
     void vtextf(float x, float y) __asm__("cFont_vtextf");
     void text(float x, float y, const char* str) __asm__("cFont_text");
     void text1(float x, float y, void* unicodeStr) __asm__("cFont_text1");

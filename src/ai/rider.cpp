@@ -3484,7 +3484,7 @@ extern "C" float fSin(float x);
 
 
 // PORT: PS2-only VU0 macro-mode asm (rotate v by the conjugate of quaternion q).
-static inline sVec4 QuatRot_1AA0(const sVec4W& q, const sVec4& v)
+static inline sVec4 QuatRot_1AA0(const sVec4W& q, const t4Vector& v)
 {
     sVec4 r;
     __asm__(
@@ -3560,7 +3560,7 @@ static inline sVec4W AxisAngle_1AA0(const t4Vector& axis, float angle)
 // forgotten return); the caller ignores the result, and that ignored by-value result is the unwritten 16-byte temp the
 // retail frame keeps during the heading rotation. The final rotation below is written out instead (99.19 with this
 // helper).
-static inline sVec4W Rotate_1AA0(sVec4W& q, const sVec4& axis, float angle)
+static inline sVec4W Rotate_1AA0(sVec4W& q, const t4Vector& axis, float angle)
 {
     q = QuatMul_1AA0(AxisAngle_1AA0(axis, angle), q);
 }
@@ -3600,10 +3600,14 @@ static inline sVec4W Conj_1AA0(cRider* self)
     return r;
 }
 
-static inline int neq_1AA0(const sVec4* a, const t4Vector& b)
+static inline int neq_1AA0(const t4Vector* a, const t4Vector& b)
 {
     return a->x != b.x || a->y != b.y || a->z != b.z || a->w != b.w;
 }
+
+// The members below reach mRotation through this.
+#undef ROT_1AA0
+#define ROT_1AA0 (*(sVec4W*)&mRotation)
 
 /**
  * Turns the rider's orientation toward a desired up axis and heading, limited per frame.
@@ -3617,20 +3621,20 @@ static inline int neq_1AA0(const sVec4* a, const t4Vector& b)
  * @param rate  fraction of the remaining angle to turn per second (On Tour: rateFactor)
  * @param maxRate  turn-rate limit in radians per second
  */
-extern "C" void cRider_alignRiderAxis(cRider* self, const sVec4* up, const sVec4* fwd, float rate, float maxRate)
+void cRider::alignRiderAxis(const t4Vector& up, const t4Vector& fwd, float rate, float maxRate)
 {
     sVec4W targetRot = ROT_1AA0;
     {
         sVec4 cur(2.0f * (ROT_1AA0.z * ROT_1AA0.x + ROT_1AA0.w * ROT_1AA0.y), 2.0f * (ROT_1AA0.z * ROT_1AA0.y - ROT_1AA0.w * ROT_1AA0.x),
                     1.0f - 2.0f * (ROT_1AA0.x * ROT_1AA0.x + ROT_1AA0.y * ROT_1AA0.y), 0.0f);
-        tquat_prerotateto(&targetRot, &cur, up);
+        tquat_prerotateto(&targetRot, &cur, &up);
     }
-    if (neq_1AA0(fwd, t4vect_Zero_1AA0)) {
-        sVec4 rotatedFwd = QuatRot_1AA0(targetRot, *fwd);
+    if (neq_1AA0(&fwd, t4vect_Zero_1AA0)) {
+        sVec4 rotatedFwd = QuatRot_1AA0(targetRot, fwd);
         float heading = -Atan2_1AA0(rotatedFwd.x, rotatedFwd.y);
-        Rotate_1AA0(targetRot, *up, heading);
+        Rotate_1AA0(targetRot, up, heading);
     }
-    sVec4W deltaRot = QuatMul_1AA0(targetRot, Conj_1AA0(self));
+    sVec4W deltaRot = QuatMul_1AA0(targetRot, Conj_1AA0(this));
     float angle;
     t4Vector axis;
     if (0.0f < deltaRot.w) {
@@ -3651,7 +3655,7 @@ have_axis:
     angle = (maxRate <? angle * rate) * 0.01666666753590107f;
     deltaRot = AxisAngle_1AA0(axis, angle);
     ROT_1AA0 = QuatMul_1AA0(deltaRot, ROT_1AA0);
-    self->updateOrientationImplicit();
+    updateOrientationImplicit();
 }
 #undef ROT_1AA0
 #endif

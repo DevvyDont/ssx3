@@ -516,6 +516,8 @@ public:
         __asm__("cPS2GraphicsMan_drawTrailRibbons");
     void drawTrailRibbonsOwnAlpha(BoardTrailInfoT* strips, int n, int firstRing, int secondRing, int textured)
         __asm__("cPS2GraphicsMan_drawTrailRibbonsOwnAlpha");
+    unsigned int CheckProjectiveTexturesHits(const t4Vector& boxMin, const t4Vector& boxMax)
+        __asm__("cPS2GraphicsMan_CheckProjectiveTexturesHits");
     void sendWakeRibbon(tBxVertex** strips, int start, int ring, int count, int firstRow, int secondRow,
                         float alphaStart, float dt)
         __asm__("cPS2GraphicsMan_sendWakeRibbon");
