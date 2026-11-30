@@ -8260,12 +8260,12 @@ struct sMatrix_1673F8 {
     }
 };
 
-extern sColor_1673F8 D_004C5020;
-extern sColor_1673F8 D_004C5030;
-extern sColor_1673F8 D_004C5040;
-extern sColor_1673F8 D_004C5050;
-extern sColor_1673F8 D_004C5060;
-extern sColor_1673F8 D_004C5070;
+extern sColor_1673F8 cfm_sav_Render_Halo_SUN_kSunColour_5;
+extern sColor_1673F8 cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_5;
+extern sColor_1673F8 cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_5;
+extern sColor_1673F8 cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_5;
+extern sColor_1673F8 cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_5;
+extern sColor_1673F8 cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_5;
 extern sColor_1673F8 D_004C5080;
 extern sColor_1673F8 D_004C5090;
 extern sColor_1673F8 D_004C50A0;
@@ -8345,7 +8345,7 @@ extern "C" void __sti__all_in_one_camera_cpp_impl(int initialize, int priority) 
  * Constructs camera/camera.cpp's static constants (its static initializer).
  *
  * Runs only when @p initialize is set and @p priority is 0xFFFF. Zeroes the 8-byte name field D_004A4D40, builds the
- * fourteen region-type keys D_004A4D48..D_004A4DB0 with ids 0-13 and 56 float4 colour constants D_004C5020..D_004C5390
+ * fourteen region-type keys D_004A4D48..D_004A4DB0 with ids 0-13 and 56 float4 colour constants cfm_sav_Render_Halo_SUN_kSunColour_5..D_004C5390
  * (the same per-unit copies the world-painter unit's func_002BBC38 builds), sets the axis-flip matrix CamAxisFlip (rows
  * (0, 0, 1, 0), (-1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1)) that CamMat is built from, fills the camera-shake table
  * (InitCamShakeValuesTable), builds the key D_004A4DC0 with id -1, and sets both views' persistentPlayerChoiceType to 61 (0x3D,
@@ -8357,12 +8357,12 @@ extern "C" void __sti__all_in_one_camera_cpp_impl(int initialize, int priority) 
 extern "C" void __sti__all_in_one_camera_cpp_impl(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
-        new (&D_004C5020) sColor_1673F8(1.0f, 1.0f, 1.0f, 0.5f);
-        new (&D_004C5030) sColor_1673F8(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
-        new (&D_004C5040) sColor_1673F8(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
-        new (&D_004C5050) sColor_1673F8(0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
-        new (&D_004C5060) sColor_1673F8(0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
-        new (&D_004C5070) sColor_1673F8(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_kSunColour_5) sColor_1673F8(1.0f, 1.0f, 1.0f, 0.5f);
+        new (&cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_5) sColor_1673F8(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_5) sColor_1673F8(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_5) sColor_1673F8(0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
+        new (&cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_5) sColor_1673F8(0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_5) sColor_1673F8(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
         new (&D_004C5080) sColor_1673F8(0.4411740005016327f, 0.41388601064682007f, 0.3211260139942169f, 0.4398239850997925f);
         new (&D_004C5090) sColor_1673F8(0.500997006893158f, 0.24849599599838257f, 1.0f, 1.0f);
         new (&D_004C50A0) sColor_1673F8(0.27687299251556396f, 0.6395620107650757f, 0.13423900306224823f, 0.0f);

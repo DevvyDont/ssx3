@@ -655,7 +655,7 @@ extern cChunkResolve_cChunkResolve_sState cChunkResolve_cChunkResolve_colliderec
 
 // splat labels cChunkResolve_cChunkResolve_colliderecord+8 separately
 extern unsigned int D_00508F58[];
-extern int D_004A5A68;
+extern int cChunkResolve_cChunkResolve_initFlag;
 
 /**
  * Constructs the stream chunk resolver and resets its shared state.
@@ -667,9 +667,9 @@ extern int D_004A5A68;
 cChunkResolve::cChunkResolve()
 {
     mp_World = 0;
-    if (D_004A5A68 == 0) {
+    if (cChunkResolve_cChunkResolve_initFlag == 0) {
         cChunkResolve_cChunkResolve_colliderecord.f08 = 0xFFFFFFFF;
-        D_004A5A68 = 1;
+        cChunkResolve_cChunkResolve_initFlag = 1;
     }
     cChunkResolve_cChunkResolve_sState* sharedState = &cChunkResolve_cChunkResolve_colliderecord;
     m_pDummyCollideRecord = (tCollideRecord*)sharedState;
@@ -1894,8 +1894,8 @@ INCLUDE_ASM("world/worldview", cPS2ChunkResolve_patchSubMeshChain);
 extern char D_2270[];
 extern char D_22C8[];
 extern char cPS2ChunkResolve_mscal2400Packet[];
-extern char D_00509410[];
-extern char D_00509420[];
+extern char cPS2ChunkResolve_mscal2270Packet[];
+extern char cPS2ChunkResolve_mscal22C8Packet[];
 
 // PORT: cPS2ChunkResolve_fixupMesh declares this symbol as returning void; bound by asm label.
 extern "C" int cPS2ChunkResolve_patchSubMeshChain_impl(void* self, char* obj, char* ctx, int index) __asm__("cPS2ChunkResolve_patchSubMeshChain");
@@ -1906,7 +1906,7 @@ extern "C" int cPS2ChunkResolve_patchSubMeshChain_impl(void* self, char* obj, ch
  * ref tags (ID 3) gets its offsets turned into addresses, and the last quadword of the second block gets the VIF code
  * MSCAL of a VU1 microprogram (0x14000000 | address >> 3): D_2270 for the first pair, D_22C8 for later ones. When bit
  * 31 of a tag's address is set (cleared here), or @p obj's flags have 0x60000, extra ref tags to the shared packets
- * cPS2ChunkResolve_mscal2400Packet, D_00509410 (first) or D_00509420 that func_003AD290 builds are written into the chain, ending with a ret
+ * cPS2ChunkResolve_mscal2400Packet, cPS2ChunkResolve_mscal2270Packet (first) or cPS2ChunkResolve_mscal22C8Packet that func_003AD290 builds are written into the chain, ending with a ret
  * tag (0x60000000) before the chain's own end.
  *
  * @param obj  the sub-mesh
@@ -1951,10 +1951,10 @@ extern "C" int cPS2ChunkResolve_patchSubMeshChain_impl(void* vself, char* obj, c
                     *(long*)(tagPtr + 0x8) = 0;
                     *(long*)tagPtr = ((unsigned long)(unsigned int)cPS2ChunkResolve_mscal2400Packet << 32) | 0x30000001;
                     if (first) {
-                        *(long*)(tagPtr + 0x10) = ((unsigned long)(unsigned int)D_00509410 << 32) | 0x30000001;
+                        *(long*)(tagPtr + 0x10) = ((unsigned long)(unsigned int)cPS2ChunkResolve_mscal2270Packet << 32) | 0x30000001;
                         *(long*)(tagPtr + 0x18) = 0;
                     } else {
-                        *(long*)(tagPtr + 0x10) = ((unsigned long)(unsigned int)D_00509420 << 32) | 0x30000001;
+                        *(long*)(tagPtr + 0x10) = ((unsigned long)(unsigned int)cPS2ChunkResolve_mscal22C8Packet << 32) | 0x30000001;
                         *(long*)(tagPtr + 0x18) = 0;
                     }
                     *(long*)(tagPtr + 0x20) = 0x60000000;
@@ -1975,12 +1975,12 @@ extern "C" int cPS2ChunkResolve_patchSubMeshChain_impl(void* vself, char* obj, c
                     lastQword += (qwc - 1) * 0x10;
                     *(int*)(lastQword + 8) = ((unsigned int)D_22C8 >> 3) | 0x14000000;
                     if (first) {
-                        *(long*)tagPtr = ((unsigned long)(unsigned int)D_00509410 << 32) | 0x30000001;
+                        *(long*)tagPtr = ((unsigned long)(unsigned int)cPS2ChunkResolve_mscal2270Packet << 32) | 0x30000001;
                     } else {
-                        *(long*)tagPtr = ((unsigned long)(unsigned int)D_00509420 << 32) | 0x30000001;
+                        *(long*)tagPtr = ((unsigned long)(unsigned int)cPS2ChunkResolve_mscal22C8Packet << 32) | 0x30000001;
                     }
                     *(long*)(tagPtr + 0x8) = 0;
-                    *(long*)(tagPtr + 0x10) = ((unsigned long)(unsigned int)D_00509420 << 32) | 0x30000001;
+                    *(long*)(tagPtr + 0x10) = ((unsigned long)(unsigned int)cPS2ChunkResolve_mscal22C8Packet << 32) | 0x30000001;
                     *(long*)(tagPtr + 0x18) = 0;
                 }
                 tagPtr += 0x20;

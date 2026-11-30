@@ -614,7 +614,7 @@ void *bad_exception_bad_exception(void **excObject) {
 //100%
 INCLUDE_ASM("seg/seg_313800_exception", __tf13bad_exception);
 #ifdef SKIP_ASM
-extern int D_0053EA10[];
+extern int __ti13bad_exception[];
 extern char str_13bad_exception[];
 extern int __ti9exception[];
 extern int *__tf9exception_a(void) __asm__("__tf9exception");
@@ -623,18 +623,18 @@ int *__tf13bad_exception_a(void) __asm__("__tf13bad_exception");
 /**
  * Returns the type_info object of class bad_exception, building it on first use.
  *
- * When D_0053EA10 is still zero, builds the base's type_info first (__tf9exception) and then constructs a
- * single-inheritance type_info in D_0053EA10 with __rtti_si, name "13bad_exception" (str_13bad_exception) and base
+ * When __ti13bad_exception is still zero, builds the base's type_info first (__tf9exception) and then constructs a
+ * single-inheritance type_info in __ti13bad_exception with __rtti_si, name "13bad_exception" (str_13bad_exception) and base
  * __ti9exception (exception's).
  *
- * @return the type_info object D_0053EA10
+ * @return the type_info object __ti13bad_exception
  */
 int *__tf13bad_exception_a(void) {
-    if (D_0053EA10[0] == 0) {
+    if (__ti13bad_exception[0] == 0) {
         __tf9exception_a();
-        __rtti_si(D_0053EA10, str_13bad_exception, __ti9exception);
+        __rtti_si(__ti13bad_exception, str_13bad_exception, __ti9exception);
     }
-    return D_0053EA10;
+    return __ti13bad_exception;
 }
 #endif
 

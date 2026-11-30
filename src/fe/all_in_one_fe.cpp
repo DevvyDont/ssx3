@@ -1245,10 +1245,10 @@ struct sHudRoot_D9A0 {
     char pad118[0x494 - 0x118];
     sHudSprite* sprites[0x20];    // 0x494
 };
-extern int D_004A4E98;
-extern float D_004A5B28;
+extern int cOVStateHUD1P_renderWipeoutMeter_initFlag;
+extern float cOVStateHUD1P_renderWipeoutMeter_fillInset;
 extern float D_004A5B2C;
-extern sColour D_004C8668;
+extern sColour kWipeoutRecoverFillColour;
 extern "C" int cBENewPlayerInterface_getControllerMapping(void* iface, int a1);
 extern "C" void cOVStateHUD1P_renderQuad(void* self, void* pos, void* size, void* scale, void* col);
 
@@ -1267,8 +1267,8 @@ extern "C" void cOVStateHUD1P_renderQuad(void* self, void* pos, void* size, void
  * (both "square NML"), 20 by 20 scaled and centred vertically; a gap of 3 (scaled); the "Wipeout Bar Cap" icons[16], 9
  * * bar->scale wide (scaled); when bar->count > 0 the "Wipeout Bar Mid" icons[17] stretched over the rest of the width
  * less two caps; and the cap again with its u mirrored. When @p fill > 0 an untextured quad (cOVStateHUD1P_renderQuad) in
- * D_004C8668, its alpha times @p alpha, one layer above the bar, fills (bar width - 2 * inset) * @p fill, the inset
- * being 3 (scaled; the function-static pair D_004A5B28 / D_004A5B2C, set once under the guard D_004A4E98).
+ * kWipeoutRecoverFillColour, its alpha times @p alpha, one layer above the bar, fills (bar width - 2 * inset) * @p fill, the inset
+ * being 3 (scaled; the function-static pair cOVStateHUD1P_renderWipeoutMeter_fillInset / D_004A5B2C, set once under the guard cOVStateHUD1P_renderWipeoutMeter_initFlag).
  *
  * @param fill  fill fraction of the bar; nothing is filled at 0 or below
  * @param alpha  opacity multiplier for the whole meter
@@ -1381,18 +1381,18 @@ extern "C" void cOVStateHUD1P_renderWipeoutMeter(float fill, float alpha, cOVSta
     if (fill <= 0.0f)
         return;
     {
-        if (D_004A4E98 == 0) {
-            D_004A4E98 = 1;
-            D_004A5B28 = 3.0f;
+        if (cOVStateHUD1P_renderWipeoutMeter_initFlag == 0) {
+            cOVStateHUD1P_renderWipeoutMeter_initFlag = 1;
+            cOVStateHUD1P_renderWipeoutMeter_fillInset = 3.0f;
             D_004A5B2C = 3.0f;
         }
         t2Vector fillInset;
-        fillInset.x = D_004A5B28 * sc.x;
+        fillInset.x = cOVStateHUD1P_renderWipeoutMeter_fillInset * sc.x;
         fillInset.y = D_004A5B2C * sc.y;
         t2Vector fs;
         fs.x = (colourOrSize.x - (fillInset.x + fillInset.x)) * fill;
         fs.y = colourOrSize.y - (fillInset.y + fillInset.y);
-        sColour col = D_004C8668;
+        sColour col = kWipeoutRecoverFillColour;
         col.a *= alpha;
         scratchVec.x += fillInset.x;
         scratchVec.y += fillInset.y;
@@ -1937,11 +1937,11 @@ extern "C" void cOVStateHUD1P_renderUberChar(cOVStateHUD1P* self, int elems, tHU
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVStateHUD1P_renderTrickLevel);
 #ifdef SKIP_ASM
-extern tARGB D_004C8568;
-extern tARGB D_004C8588;
-extern tARGB D_004C85A8;
-extern tARGB D_004C85C8;
-extern tARGB D_004C85E8;
+extern tARGB kTrickColourLevel1;
+extern tARGB kTrickColourLevel2;
+extern tARGB kTrickColourLevel3;
+extern tARGB kTrickColourLevel4;
+extern tARGB kTrickColourLevel5;
 extern "C" void tHUDDef_getPos(void*, void*);
 extern "C" void tHUDDef_getSize(void*, void*, int);
 void tHUDDef_getScale(void*, void*);
@@ -1954,8 +1954,8 @@ extern "C" void cOVStateHUD1P_renderBitmap(void*, int, void*, void*, void*, void
  * Nothing is drawn for @p n <= 0. Element 16 of @p obj (+0x240) gives position, scale and the star size (fallback: the
  * "ptstar" texture icons[3], +0x4A0); @p scale, when not null, multiplies the scale. Without @p pos the row (n stars
  * with gaps of 2) is placed by cOVStateHUD1P_calcElemPos with the element's alignment and @p x; with @p pos the row is centred on
- * *pos and @p x is not used. The stars use the element's layer and colour cols[n - 1] of local copies of D_004C8568,
- * D_004C8588, D_004C85A8, D_004C85C8 and D_004C85E8, its alpha times @p alpha. There is no clamp: @p n above 5 would
+ * *pos and @p x is not used. The stars use the element's layer and colour cols[n - 1] of local copies of kTrickColourLevel1,
+ * kTrickColourLevel2, kTrickColourLevel3, kTrickColourLevel4 and kTrickColourLevel5, its alpha times @p alpha. There is no clamp: @p n above 5 would
  * read past the five colours.
  *
  * @param obj  the HUD element table (0x24-byte tHUDDef records)
@@ -1968,7 +1968,7 @@ extern "C" void cOVStateHUD1P_renderBitmap(void*, int, void*, void*, void*, void
 void cOVStateHUD1P::renderTrickLevel(char* obj, int n, int x, t2Vector* pos, t2Vector* scale, float alpha)
 {
     if (n > 0) {
-        tARGB cols[5] = { D_004C8568, D_004C8588, D_004C85A8, D_004C85C8, D_004C85E8 };
+        tARGB cols[5] = { kTrickColourLevel1, kTrickColourLevel2, kTrickColourLevel3, kTrickColourLevel4, kTrickColourLevel5 };
         tARGB elemPos;
         t2Vector starPos;
         t2Vector size;
@@ -2021,7 +2021,7 @@ struct Obj_F660 {
 extern int cGameModeMan_uiFinalScores[];
 extern char str_pct_02d_pct_02d_pct_02d_b[];
 extern char str_pct_d_j[];
-extern tARGB D_004C8808;
+extern tARGB kFinishResultsMsgColour;
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void tHUDDef_getPos(void*, void*);
@@ -2045,7 +2045,7 @@ extern "C" void cFont_centertext(void*, float, float, char*);
  * (cBENewRaceInterface_newRace.cGameMode) it is a time in 1/60 s ticks, printed as "%02d:%02d:%02d" hours, minutes and
  * seconds; otherwise it is printed "%d" after adding the panel's f7C (+0x7C; On Tour pointOffset). The text is drawn
  * centred (cFont_centertext) under the banner's middle with the HUD font (+0x42C) at 1.91 times the element's scale in
- * D_004C8808; the font Scale is then restored to BaseScale. The result of the back-end interface 0 lookup is discarded.
+ * kFinishResultsMsgColour; the font Scale is then restored to BaseScale. The result of the back-end interface 0 lookup is discarded.
  *
  * @param elems  the HUD element table (0x24-byte tHUDDef records), passed as an int
  * @param rider  the HUD panel (sRiderPanel in ovstatehud; On Tour tHUDRiderInfo): aiIndex at +0, f7C at +0x7C
@@ -2102,7 +2102,7 @@ void cOVStateHUD1P::renderFinishMessage(int elems, int* rider, int x, int flag)
         sc.y *= 1.907578468322754f;
         t->Scale.x = t->BaseScale.x * sc.x;
         t->Scale.y = t->BaseScale.y * sc.y;
-        col = D_004C8808;
+        col = kFinishResultsMsgColour;
         mpHUDFont->Color = col;
         cFont_centertext((char*)mpHUDFont, drawPos.x, drawPos.y, buf);
         t = (cFont*)((char*)mpHUDFont);
@@ -2224,24 +2224,24 @@ void cOVStateHUD1P::renderCollectibles(char* obj, cRider* rider, int x, float an
 INCLUDE_ASM("fe/all_in_one_fe", cOVStateHUD1P_renderMissionIndicator);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-// FAKEMATCH: the inline `scaleP()` returning &D_004A5B38 (a return-value pseudo keeps the address in $20 across 3
+// FAKEMATCH: the inline `scaleP()` returning &cOVStateHUD1P_renderMissionIndicator_scale (a return-value pseudo keeps the address in $20 across 3
 // calls), and the PrintAt_FD38 helper (by-value position + reference offset, so q.x loads before half.x); plain form
 // 94.30% (94.35% / 99.95% without each alone). Byte-identical and behaves like the plain form; landed marked under
 // the 2026-11-14 ruling (portable, behaviour-preserving steering only); replace it when an honest spelling matches.
-// scaleP(): returns &D_004A5B38 (the static scale vec); the target keeps that address in $20 across 3 calls, a pointer
+// scaleP(): returns &cOVStateHUD1P_renderMissionIndicator_scale (the static scale vec); the target keeps that address in $20 across 3 calls, a pointer
 // local
-//   or a direct &D_004A5B38 does not; only an inline returning the address (a return-value pseudo) matches.
+//   or a direct &cOVStateHUD1P_renderMissionIndicator_scale does not; only an inline returning the address (a return-value pseudo) matches.
 // PrintAt_FD38(font, float x, float y, const t2Vector& off, f, n): the target loads q.x before half.x but adds half.x +
 // q.x;
 //   by-value position args + a reference offset reproduce it.
 // Scale2(out, const float&, const float&, float s): the by-value 0.5 param fixes the block-6 FPR order.
 static inline void Scale2(t2Vector& out, const float& x, const float& y, float s) { out.x = x * s; out.y = y * s; }
-extern int D_004A4E9C;
-extern int D_004A4EA0;
+extern int cOVStateHUD1P_renderMissionIndicator_scaleInitFlag;
+extern int cOVStateHUD1P_renderMissionIndicator_circleOffsetInitFlag;
 extern int D_004A4EA4;
-extern float D_004A5B30;
+extern float cOVStateHUD1P_renderMissionIndicator_circleOffset;
 extern float D_004A5B34;
-extern float D_004A5B38;
+extern float cOVStateHUD1P_renderMissionIndicator_scale;
 extern float D_004A5B3C;
 extern float D_004A5B40;
 extern float D_004A5B44;
@@ -2257,20 +2257,20 @@ static inline void PrintAt_FD38(void* font, float x, float y, const t2Vector& of
 {
     cFont_centertextf(font, off.x + x, (off.y + y) - f, str_pct_d_j, n);
 }
-static inline float* scaleP() { return &D_004A5B38; }
+static inline float* scaleP() { return &cOVStateHUD1P_renderMissionIndicator_scale; }
 /**
  * Draws the mission indicator: the "bigc" texture with a "bigcCIRC" circle, coloured by whether the current mission is
  * completed, and the mission's number in it.
  *
  * The mission is the HUD state's f18C (+0x18C in ovstatehud's sHUD1P; On Tour has mLastMissionID in that place, after
  * the time fields). Element 69 of @p obj (+0x9B4) gives position, size (fallback: "bigc", icons[14], +0x4CC) and
- * colour; cOVStateHUD1P_calcElemPos places it with its alignment and no reflection at scale (1, 1) (the function-static D_004A5B38
+ * colour; cOVStateHUD1P_calcElemPos places it with its alignment and no reflection at scale (1, 1) (the function-static cOVStateHUD1P_renderMissionIndicator_scale
  * / D_004A5B3C), on the element's layer. The circle "bigcCIRC" (icons[15], +0x4D0) is 34 by 34 (D_004A5B40 /
- * D_004A5B44) at offset (6, 6) (D_004A5B30 / D_004A5B34), one layer up, in D_004C8828 when
+ * D_004A5B44) at offset (6, 6) (cOVStateHUD1P_renderMissionIndicator_circleOffset / D_004A5B34), one layer up, in D_004C8828 when
  * cBEMissionInterface_isMissionCompleted (back-end interface 10) says so, else in D_004C8848. The number is
  * cBEMissionInterface_getMissionIdx's index of the mission in cBELibrary_missionInfo plus 1, printed "%d" with cFont_centertextf, centred
  * on the element position + (23, 23) in D_004C8868 with the HUD font (+0x42C) at 0.776 times BaseScale, three layers
- * up; the font Scale is then restored. The three statics are set once under the guards D_004A4E9C, D_004A4EA0 and
+ * up; the font Scale is then restored. The three statics are set once under the guards cOVStateHUD1P_renderMissionIndicator_scaleInitFlag, cOVStateHUD1P_renderMissionIndicator_circleOffsetInitFlag and
  * D_004A4EA4. The local half first holds half the circle size, then the element's placed position.
  *
  * Likely bug: the circle's y is the element's x + 6 (half.x is used for both coordinates), so the circle lines up with
@@ -2285,20 +2285,20 @@ extern "C" void cOVStateHUD1P_renderMissionIndicator(cOVStateHUD1P* self, char* 
     sFloat4 elemPos;
     t2Vector size;
     t2Vector circlePos;
-    if (D_004A4E9C == 0) {
-        D_004A4E9C = 1;
-        D_004A5B3C = D_004A5B38 = 1.0f;
+    if (cOVStateHUD1P_renderMissionIndicator_scaleInitFlag == 0) {
+        cOVStateHUD1P_renderMissionIndicator_scaleInitFlag = 1;
+        D_004A5B3C = cOVStateHUD1P_renderMissionIndicator_scale = 1.0f;
     }
-    if (D_004A4EA0 == 0) {
-        D_004A4EA0 = 1;
-        D_004A5B34 = D_004A5B30 = 6.0f;
+    if (cOVStateHUD1P_renderMissionIndicator_circleOffsetInitFlag == 0) {
+        cOVStateHUD1P_renderMissionIndicator_circleOffsetInitFlag = 1;
+        D_004A5B34 = cOVStateHUD1P_renderMissionIndicator_circleOffset = 6.0f;
     }
     if (D_004A4EA4 == 0) {
         D_004A4EA4 = 1;
         D_004A5B44 = D_004A5B40 = 34.0f;
     }
     Scale2(half, D_004A5B40, D_004A5B44, 0.5f);
-    circleCentre.x = D_004A5B30 + half.x;
+    circleCentre.x = cOVStateHUD1P_renderMissionIndicator_circleOffset + half.x;
     circleCentre.y = D_004A5B34 + half.y;
     int drawLayer = obj[0x9D6];
     tHUDDef_getPos(obj + 0x9B4, &elemPos);
@@ -2314,7 +2314,7 @@ extern "C" void cOVStateHUD1P_renderMissionIndicator(cOVStateHUD1P* self, char* 
     } else {
         col = D_004C8828;
     }
-    circlePos.x = half.x + D_004A5B30;
+    circlePos.x = half.x + cOVStateHUD1P_renderMissionIndicator_circleOffset;
     circlePos.y = half.x + D_004A5B34;
     w = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
     *w = (*w & ~0x3E0) | (((++drawLayer) << 5) & 0x3E0);

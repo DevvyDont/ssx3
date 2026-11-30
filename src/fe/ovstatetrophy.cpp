@@ -402,11 +402,11 @@ struct sFont_EDA0 {
     }
 };
 extern sFont_EDA0* D_004A2764_EDA0 __asm__("cHUDRadar_font");
-extern int D_004A4EB4;
-extern int D_004A4EB8;
+extern int cHUDRadar_renderTracker_textColourInitFlag;
+extern int cHUDRadar_renderTracker_shadowColourInitFlag;
 extern int D_004A4EC8;
-extern sColour_EDA0 D_004C6868;
-extern sColour_EDA0 D_004C6878;
+extern sColour_EDA0 cHUDRadar_renderTracker_textColour;
+extern sColour_EDA0 cHUDRadar_renderTracker_shadowColour;
 extern sV2_EDA0 D_004A4EC0;
 extern char str_pct_dpct_pct[];
 extern "C" int sprintf(char* buf, const char* fmt, ...);
@@ -513,19 +513,19 @@ void cHUDRadar::renderTracker(cRider* rider)
     float lo = myDist - 5000.0f;
     float hi = lo + 10000.0f;
     float frac = cHUDRadar_riderSlots[me].mDistance / course->mCourseLength;
-    if (D_004A4EB4 == 0) {
-        D_004C6868.r = 1.0f;
-        D_004C6868.g = 1.0f;
-        D_004C6868.b = 1.0f;
-        D_004C6868.a = 1.0f;
-        D_004A4EB4 = 1;
+    if (cHUDRadar_renderTracker_textColourInitFlag == 0) {
+        cHUDRadar_renderTracker_textColour.r = 1.0f;
+        cHUDRadar_renderTracker_textColour.g = 1.0f;
+        cHUDRadar_renderTracker_textColour.b = 1.0f;
+        cHUDRadar_renderTracker_textColour.a = 1.0f;
+        cHUDRadar_renderTracker_textColourInitFlag = 1;
     }
-    if (D_004A4EB8 == 0) {
-        D_004C6878.r = 1.0f;
-        D_004C6878.g = 0.0f;
-        D_004C6878.b = 0.0f;
-        D_004C6878.a = 0.0f;
-        D_004A4EB8 = 1;
+    if (cHUDRadar_renderTracker_shadowColourInitFlag == 0) {
+        cHUDRadar_renderTracker_shadowColour.r = 1.0f;
+        cHUDRadar_renderTracker_shadowColour.g = 0.0f;
+        cHUDRadar_renderTracker_shadowColour.b = 0.0f;
+        cHUDRadar_renderTracker_shadowColour.a = 0.0f;
+        cHUDRadar_renderTracker_shadowColourInitFlag = 1;
     }
     if (D_004A4EC8 == 0) {
         D_004A4EC0.x = 2.0f;
@@ -534,9 +534,9 @@ void cHUDRadar::renderTracker(cRider* rider)
     }
     char buf[16];
     sprintf(buf, str_pct_dpct_pct, (int)(frac * 100.0f + 0.5f));
-    D_004A2764_EDA0->color = D_004C6868;
+    D_004A2764_EDA0->color = cHUDRadar_renderTracker_textColour;
     D_004A2764_EDA0->SetScale(0.666700005531311f, 0.666700005531311f);
-    D_004A2764_EDA0->color2 = D_004C6878;
+    D_004A2764_EDA0->color2 = cHUDRadar_renderTracker_shadowColour;
     D_004A2764_EDA0->scale = D_004A4EC0;
     ((cGfx_EDA0*)GrMan)->stateTop->SetPrim(10);
     cFont_centertext(D_004A2764_EDA0, unk_000[0], unk_000[1], buf);

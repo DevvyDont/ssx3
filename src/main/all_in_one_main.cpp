@@ -777,12 +777,12 @@ extern char gFlowState;
 extern int D_004A4E84;
 extern int cFEStateChallengePopup_raceSetup_v[2] __asm__("cFEStateChallengePopup_raceSetup"); // {int, int} pair (feasyncfile names it the same way)
 extern "C" void cFEFlowState_purge(void*);
-extern float D_004C6328[4];
-extern float D_004C6338[4];
-extern float D_004C6348[4];
-extern float D_004C6358[4];
-extern float D_004C6368[4];
-extern float D_004C6378[4];
+extern float cfm_sav_Render_Halo_SUN_kSunColour_10[4];
+extern float cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_10[4];
+extern float cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_10[4];
+extern float cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_10[4];
+extern float cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_10[4];
+extern float cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_10[4];
 extern float D_004C6388[4];
 extern float D_004C6398[4];
 extern float D_004C63A8[4];
@@ -864,7 +864,7 @@ void sti_001DBC98(int init, int prio) __asm__("func_001DBC98");
  * Static initializer and destructor for all_in_one_main's globals (the init/priority routine g++ emits per unit).
  *
  * Only acts when @p prio is 0xFFFF. On the construct pass (@p init non-zero) it fills about 80 four-float colour
- * constants (D_004C6328 .. D_004C6838, including gDisableColour = {1, 0.6, 0.6, 0.6}, gPopupWhite = {1, 1, 1, 1} and
+ * constants (cfm_sav_Render_Halo_SUN_kSunColour_10 .. D_004C6838, including gDisableColour = {1, 0.6, 0.6, 0.6}, gPopupWhite = {1, 1, 1, 1} and
  * gPopupBlack = {1, 0, 0, 0}), two three-float vectors (gSmallSize = {100, 128, 0}, gBigSize = {130, 166, 0}),
  * fifteen packed id/value pairs D_004A4E08 .. D_004A4E78 (0 to 13, then -1), and zeroes D_004A4E00, D_004A4E04 and the
  * front-end flow state words gFlowState .. D_004A4E8C. On the destroy pass it calls cFEFlowState_purge on gFlowState. The
@@ -878,30 +878,30 @@ void sti_001DBC98(int init, int prio)
 {
     if (prio == DEFAULT_INIT_PRIORITY) {
         if (init) {
-            D_004C6328[0] = 1.0f;
-            D_004C6328[1] = 1.0f;
-            D_004C6328[2] = 1.0f;
-            D_004C6328[3] = 0.5f;
-            D_004C6338[0] = 0.499868006f;
-            D_004C6338[1] = 1.0f;
-            D_004C6338[2] = 1.0f;
-            D_004C6338[3] = 0.0f;
-            D_004C6348[0] = 0.129517004f;
-            D_004C6348[1] = 1.0f;
-            D_004C6348[2] = 1.0f;
-            D_004C6348[3] = 0.0f;
-            D_004C6358[0] = 0.224269003f;
-            D_004C6358[1] = 0.940231025f;
-            D_004C6358[2] = 0.54250598f;
-            D_004C6358[3] = 0.000403000013f;
-            D_004C6368[0] = 0.465207994f;
-            D_004C6368[1] = 0.321705014f;
-            D_004C6368[2] = 0.994343996f;
-            D_004C6368[3] = 0.0f;
-            D_004C6378[0] = 0.177926004f;
-            D_004C6378[1] = 1.0f;
-            D_004C6378[2] = 1.0f;
-            D_004C6378[3] = 0.0f;
+            cfm_sav_Render_Halo_SUN_kSunColour_10[0] = 1.0f;
+            cfm_sav_Render_Halo_SUN_kSunColour_10[1] = 1.0f;
+            cfm_sav_Render_Halo_SUN_kSunColour_10[2] = 1.0f;
+            cfm_sav_Render_Halo_SUN_kSunColour_10[3] = 0.5f;
+            cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_10[0] = 0.499868006f;
+            cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_10[1] = 1.0f;
+            cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_10[2] = 1.0f;
+            cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_10[3] = 0.0f;
+            cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_10[0] = 0.129517004f;
+            cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_10[1] = 1.0f;
+            cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_10[2] = 1.0f;
+            cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_10[3] = 0.0f;
+            cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_10[0] = 0.224269003f;
+            cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_10[1] = 0.940231025f;
+            cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_10[2] = 0.54250598f;
+            cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_10[3] = 0.000403000013f;
+            cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_10[0] = 0.465207994f;
+            cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_10[1] = 0.321705014f;
+            cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_10[2] = 0.994343996f;
+            cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_10[3] = 0.0f;
+            cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_10[0] = 0.177926004f;
+            cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_10[1] = 1.0f;
+            cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_10[2] = 1.0f;
+            cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_10[3] = 0.0f;
             D_004C6388[0] = 0.441174001f;
             D_004C6388[1] = 0.413886011f;
             D_004C6388[2] = 0.321126014f;
@@ -1126,9 +1126,9 @@ void sti_001DBC98(int init, int prio)
             gBigSize[1] = 166.0f;
             gBigSize[2] = 0.0f;
             gStaticColour[0] = 0.5f;
-            gStaticColour[1] = D_004C6338[3];
-            gStaticColour[2] = D_004C6338[3];
-            gStaticColour[3] = D_004C6338[3];
+            gStaticColour[1] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_10[3];
+            gStaticColour[2] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_10[3];
+            gStaticColour[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_10[3];
             gDisableColour[0] = 1.0f;
             gDisableColour[1] = 0.600000024f;
             gDisableColour[2] = 0.600000024f;
@@ -1140,7 +1140,7 @@ void sti_001DBC98(int init, int prio)
             kOriginalColour[0] = 1.0f;
             kOriginalColour[1] = 0.862745166f;
             kOriginalColour[2] = 0.34117648f;
-            kOriginalColour[3] = D_004C6338[3];
+            kOriginalColour[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_10[3];
             kColourEnabled[0] = 1.0f;
             kColourEnabled[1] = 1.0f;
             kColourEnabled[2] = 1.0f;
@@ -1150,17 +1150,17 @@ void sti_001DBC98(int init, int prio)
             D_004C6718[2] = 0.200000003f;
             D_004C6718[3] = 0.200000003f;
             D_004C6728[0] = 1.0f;
-            D_004C6728[1] = D_004C6338[3];
+            D_004C6728[1] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_10[3];
             D_004C6728[2] = 1.0f;
-            D_004C6728[3] = D_004C6338[3];
+            D_004C6728[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_10[3];
             D_004C6738[0] = 1.0f;
-            D_004C6738[1] = D_004C6338[3];
-            D_004C6738[2] = D_004C6338[3];
-            D_004C6738[3] = D_004C6338[3];
+            D_004C6738[1] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_10[3];
+            D_004C6738[2] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_10[3];
+            D_004C6738[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_10[3];
             D_004C6748[0] = 1.0f;
             D_004C6748[1] = 1.0f;
             D_004C6748[2] = 1.0f;
-            D_004C6748[3] = D_004C6338[3];
+            D_004C6748[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_10[3];
             D_004C6758[0] = 1.0f;
             D_004C6758[1] = 1.0f;
             D_004C6758[2] = 1.0f;
@@ -1174,7 +1174,7 @@ void sti_001DBC98(int init, int prio)
             cFEStateChallengePopup_raceSetup_v[0] = 0;
             cFEStateChallengePopup_raceSetup_v[1] = 0;
             D_004C6778[0] = 1.0f;
-            D_004C6778[1] = D_004C6338[3];
+            D_004C6778[1] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_10[3];
             D_004C6778[2] = 0.100000001f;
             D_004C6778[3] = 0.899999976f;
             gPopupWhite[0] = 1.0f;
@@ -1182,17 +1182,17 @@ void sti_001DBC98(int init, int prio)
             gPopupWhite[2] = 1.0f;
             gPopupWhite[3] = 1.0f;
             gPopupBlack[0] = 1.0f;
-            gPopupBlack[1] = D_004C6338[3];
-            gPopupBlack[2] = D_004C6338[3];
-            gPopupBlack[3] = D_004C6338[3];
+            gPopupBlack[1] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_10[3];
+            gPopupBlack[2] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_10[3];
+            gPopupBlack[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_10[3];
             gPopupBlue[0] = 1.0f;
             gPopupBlue[1] = 0.400000006f;
             gPopupBlue[2] = 0.720000029f;
             gPopupBlue[3] = 0.790000021f;
             gtStaticColor[0] = 0.400000006f;
-            gtStaticColor[1] = D_004C6338[3];
-            gtStaticColor[2] = D_004C6338[3];
-            gtStaticColor[3] = D_004C6338[3];
+            gtStaticColor[1] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_10[3];
+            gtStaticColor[2] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_10[3];
+            gtStaticColor[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_10[3];
             gtNotStatic[0] = 1.0f;
             gtNotStatic[1] = 1.0f;
             gtNotStatic[2] = 1.0f;
@@ -1202,13 +1202,13 @@ void sti_001DBC98(int init, int prio)
             gtEnabled[2] = 0.5f;
             gtEnabled[3] = 0.25f;
             gtSelectedKey[0] = 1.0f;
-            gtSelectedKey[1] = D_004C6338[3];
-            gtSelectedKey[2] = D_004C6338[3];
-            gtSelectedKey[3] = D_004C6338[3];
+            gtSelectedKey[1] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_10[3];
+            gtSelectedKey[2] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_10[3];
+            gtSelectedKey[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_10[3];
             gtNonSelectedKey[0] = 0.300000012f;
-            gtNonSelectedKey[1] = D_004C6338[3];
-            gtNonSelectedKey[2] = D_004C6338[3];
-            gtNonSelectedKey[3] = D_004C6338[3];
+            gtNonSelectedKey[1] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_10[3];
+            gtNonSelectedKey[2] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_10[3];
+            gtNonSelectedKey[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_10[3];
             gSolidColour[0] = 1.0f;
             gSolidColour[1] = 1.0f;
             gSolidColour[2] = 1.0f;

@@ -8536,7 +8536,7 @@ extern int MemCardDevice;
 extern int sharedlogin_cardCheckedFlag;
 extern int sharedlogin_cardCheckRetryCount;
 struct sDsInit265950 { void* buf; int len; };
-extern sDsInit265950 D_004A5B48_s __asm__("D_004A5B48");
+extern sDsInit265950 D_004A5B48_s __asm__("sharedlogin_initParams");
 extern char sharedlogin_cardCallbackTable[];
 extern char sharedlogin_dirEntryName[];
 extern "C" void* MEM_fill(void* dst, int value, int size);
@@ -8548,7 +8548,7 @@ extern "C" void slogin_init(void* p);
  * Sets the state word (+0x0) to 1 and the result word (+0x4) to 0, clears the card globals sharedlogin_cardOp (current card
  * operation), MemCardDevice (port), sharedlogin_cardCheckedFlag (card-checked flag) and sharedlogin_cardCheckRetryCount (retry count), hands the 17-entry
  * memory-card callback table sharedlogin_cardCallbackTable (sharedlogin_cardGetDir .. sharedlogin_cardGetFoundName) to the library through slogin_init
- * (D_004A5B48 = {table, 0}), clears the 0x40-byte name buffer sharedlogin_dirEntryName and creates the memory-card object sharedlogin_memCard
+ * (sharedlogin_initParams = {table, 0}), clears the 0x40-byte name buffer sharedlogin_dirEntryName and creates the memory-card object sharedlogin_memCard
  * with cMemCard_CreateInstance (a cPS2MemCard).
  *
  * @param vself  the shared-login manager
@@ -10436,12 +10436,12 @@ struct sPair_267468 {
     sPair_267468() { b = 0; a = 0; }
 };
 
-extern sColor_267468 D_004D2C38;
-extern sColor_267468 D_004D2C48;
-extern sColor_267468 D_004D2C58;
-extern sColor_267468 D_004D2C68;
-extern sColor_267468 D_004D2C78;
-extern sColor_267468 D_004D2C88;
+extern sColor_267468 cfm_sav_Render_Halo_SUN_kSunColour_15;
+extern sColor_267468 cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_15;
+extern sColor_267468 cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_15;
+extern sColor_267468 cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_15;
+extern sColor_267468 cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_15;
+extern sColor_267468 cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_15;
 extern sColor_267468 D_004D2C98;
 extern sColor_267468 D_004D2CA8;
 extern sColor_267468 D_004D2CB8;
@@ -10513,7 +10513,7 @@ extern sHandle_267468 D_004A5150;
  * Constructs the unit's static constants: 56 colours and 16 handle words.
  *
  * Runs only for @p initialize non-zero and @p priority 0xFFFF (func_00269EA0 passes 1, 0xFFFF). The colours
- * (D_004D2C38..D_004D2FA8, four floats each) are the table also built in cameratriggerfactory and gameanimmap; the
+ * (cfm_sav_Render_Halo_SUN_kSunColour_15..D_004D2FA8, four floats each) are the table also built in cameratriggerfactory and gameanimmap; the
  * handles are D_004A50D8 = (-1, 0xFFFFFF) and D_004A50E8..D_004A5150 = (n, n) for n = 0..13, each an 8-bit bank plus a
  * 24-bit index; D_004A50E0 is zeroed.
  *
@@ -10524,12 +10524,12 @@ extern sHandle_267468 D_004A5150;
 extern "C" void func_00267468(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
-        new (&D_004D2C38) sColor_267468(1.0f, 1.0f, 1.0f, 0.5f);
-        new (&D_004D2C48) sColor_267468(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
-        new (&D_004D2C58) sColor_267468(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
-        new (&D_004D2C68) sColor_267468(0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
-        new (&D_004D2C78) sColor_267468(0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
-        new (&D_004D2C88) sColor_267468(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_kSunColour_15) sColor_267468(1.0f, 1.0f, 1.0f, 0.5f);
+        new (&cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_15) sColor_267468(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_15) sColor_267468(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_15) sColor_267468(0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
+        new (&cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_15) sColor_267468(0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_15) sColor_267468(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
         new (&D_004D2C98) sColor_267468(0.4411740005016327f, 0.41388601064682007f, 0.3211260139942169f, 0.4398239850997925f);
         new (&D_004D2CA8) sColor_267468(0.500997006893158f, 0.24849599599838257f, 1.0f, 1.0f);
         new (&D_004D2CB8) sColor_267468(0.27687299251556396f, 0.6395620107650757f, 0.13423900306224823f, 0.0f);

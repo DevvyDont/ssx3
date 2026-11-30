@@ -643,10 +643,10 @@ extern int shellRenderer_modelTextureId;
 extern int shellRenderer_shellTextureId;
 extern int shellRenderer_nearPlane;
 extern int shellRenderer_farPlane;
-extern int D_004A46CC;
-extern float D_004A46D0;
-extern float D_004A46D4;
-extern int D_004A46D8;
+extern int shellRenderer_distScale;
+extern float shellRenderer_depthScale;
+extern float shellRenderer_depthBrightness;
+extern int shellRenderer_maxShells;
 
 /**
  * Builds the "Shell Renderer Menu" debug menu: a title, a spacer and 9 items for the shell renderer: enable,
@@ -658,10 +658,10 @@ cShellRendererMenu::cShellRendererMenu()
       ModelTextureIdItem(1, &shellRenderer_modelTextureId, 0, 200, str_Model_Texture_Id),
       ShellTextureIdItem(2, &shellRenderer_shellTextureId, 0, 200, str_Shell_Texture_Id),
       NearPlaneItem(3, &shellRenderer_nearPlane, 1, 10000, str_Near_Plane), FarPlaneItem(4, &shellRenderer_farPlane, 1, 10000, str_Far_Plane),
-      DistScaleItem(5, &D_004A46CC, 1, 0x186a0, str_DistScale),
-      DepthScaleItem(6, &D_004A46D0, 1e-05f, 2.0f, str_Depth_Scale),
-      DepthBrightnessItem(7, &D_004A46D4, 0.0f, 1.0f, str_Depth_Brightness),
-      MaxShellsItem(8, &D_004A46D8, 1, 0x40, str_Max_Shells)
+      DistScaleItem(5, &shellRenderer_distScale, 1, 0x186a0, str_DistScale),
+      DepthScaleItem(6, &shellRenderer_depthScale, 1e-05f, 2.0f, str_Depth_Scale),
+      DepthBrightnessItem(7, &shellRenderer_depthBrightness, 0.0f, 1.0f, str_Depth_Brightness),
+      MaxShellsItem(8, &shellRenderer_maxShells, 1, 0x40, str_Max_Shells)
 {
     addItem(&TitleItem, -1);
     addItem(&SpaceItem, -1);
@@ -1642,8 +1642,8 @@ extern char __ShadowMenu[];
 extern char __SnowSurfaceMenu[];
 extern char __BoardTrailMenu[];
 extern char __FlagsMenu[];
-extern char D_004CD840[];
-extern char D_004CDC88[];
+extern char __PowerUpFXTogglesMenu[];
+extern char __SnowfallTogglesMenu[];
 extern char __SplashTogglesMenu[];
 extern char __TubeMenu[];
 extern char __PathArrowMenu[];
@@ -1662,8 +1662,8 @@ cVisualEffectsMainMenu::cVisualEffectsMainMenu()
       ScreenTintItem((cMenu*)__ScreenTintMenu, str_Screen_Tint), ShadowItem((cMenu*)__ShadowMenu, str_Shadow_b),
       SnowSurfaceItem((cMenu*)__SnowSurfaceMenu, str_Snow_Surface),
       BoardTrailItem((cMenu*)__BoardTrailMenu, str_Board_Trail), FlagsItem((cMenu*)__FlagsMenu, str_Flags),
-      PowerUpFXTogglesItem((cMenu*)D_004CD840, str_Power_Up_Effects_Toggles),
-      SnowfallTogglesItem((cMenu*)D_004CDC88, str_Snowfall_Test_Effects),
+      PowerUpFXTogglesItem((cMenu*)__PowerUpFXTogglesMenu, str_Power_Up_Effects_Toggles),
+      SnowfallTogglesItem((cMenu*)__SnowfallTogglesMenu, str_Snowfall_Test_Effects),
       SplashTogglesItem((cMenu*)__SplashTogglesMenu, str_Camera_Snow_Splash_Effects),
       TubeItem((cMenu*)__TubeMenu, str_Tube_Effects), PathArrowItem((cMenu*)__PathArrowMenu, str_Path_Arrow_Effects)
 {
@@ -2467,12 +2467,12 @@ extern sV4_E8D8 cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour;
 extern sV4_E8D8 cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour;
 extern sV4_E8D8 cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour;
 extern sV4_E8D8 cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour;
-extern sV4_E8D8 D_004C95C0;
-extern sV4_E8D8 D_004C95D0;
-extern sV4_E8D8 D_004C95E0;
-extern sV4_E8D8 D_004C95F0;
-extern sV4_E8D8 D_004C9600;
-extern sV4_E8D8 D_004C9610;
+extern sV4_E8D8 cfm_sav_Render_Halo_SUN_LENS5_kLens5Colour;
+extern sV4_E8D8 cfm_sav_Render_Halo_SUN_LENS6_kLens6Colour;
+extern sV4_E8D8 cfm_sav_Render_Halo_SUN_LENS7_kLens7Colour;
+extern sV4_E8D8 cfm_sav_Render_Halo_SUN_LENS8_kLens8Colour;
+extern sV4_E8D8 cfm_sav_Render_Irradiance_kAmbientModulate;
+extern sV4_E8D8 cfm_sav_Render_Sky_kSkyColor;
 extern sV4_E8D8 D_004C9620;
 extern sV4_E8D8 D_004C9630;
 extern sV4_E8D8 D_004C9640;
@@ -2517,7 +2517,7 @@ extern sV4_E8D8 D_004C98A0;
 extern sV4_E8D8 D_004C98B0;
 extern sV4_E8D8 D_004C98C0;
 extern sV4_E8D8 D_004C98D0;
-extern char __RenderTogglesMenu[], __VisualEffectsTestMenu[], __LightGlowMenu[], __PlantsMenu[], __DepthFogMenu[], __HeightFogMenu[], __DetailSystemMenu[], __ScreenTintMenu[], __ShadowMenu[], __SnowSurfaceMenu[], __BoardTrailMenu[], __FlagsMenu[], D_004CD840[], D_004CDC88[], __SplashTogglesMenu[], __TubeMenu[], __PathArrowMenu[];
+extern char __RenderTogglesMenu[], __VisualEffectsTestMenu[], __LightGlowMenu[], __PlantsMenu[], __DepthFogMenu[], __HeightFogMenu[], __DetailSystemMenu[], __ScreenTintMenu[], __ShadowMenu[], __SnowSurfaceMenu[], __BoardTrailMenu[], __FlagsMenu[], __PowerUpFXTogglesMenu[], __SnowfallTogglesMenu[], __SplashTogglesMenu[], __TubeMenu[], __PathArrowMenu[];
 extern int D_004A4FE8;
 extern int D_004A4FEC;
 extern sSlot_E8D8 D_004A4FF0, D_004A4FF8, D_004A5000, D_004A5008, D_004A5010, D_004A5018, D_004A5020, D_004A5028, D_004A5030, D_004A5038, D_004A5040, D_004A5048, D_004A5050, D_004A5058;
@@ -2549,14 +2549,14 @@ extern "C" void __sti__visualeffectsmenu_cpp_impl(int init, int prio)
             new (&cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour) sV4_E8D8(0.4652079939842224f, 0.32170501351356506f,
           0.9943439960479736f, 0.0f);
             new (&cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour) sV4_E8D8(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
-            new (&D_004C95C0) sV4_E8D8(0.4411740005016327f, 0.41388601064682007f, 0.3211260139942169f,
+            new (&cfm_sav_Render_Halo_SUN_LENS5_kLens5Colour) sV4_E8D8(0.4411740005016327f, 0.41388601064682007f, 0.3211260139942169f,
           0.4398239850997925f);
-            new (&D_004C95D0) sV4_E8D8(0.500997006893158f, 0.24849599599838257f, 1.0f, 1.0f);
-            new (&D_004C95E0) sV4_E8D8(0.27687299251556396f, 0.6395620107650757f, 0.13423900306224823f, 0.0f);
-            new (&D_004C95F0) sV4_E8D8(0.8936439752578735f, 0.5263469815254211f, 0.5051450133323669f,
+            new (&cfm_sav_Render_Halo_SUN_LENS6_kLens6Colour) sV4_E8D8(0.500997006893158f, 0.24849599599838257f, 1.0f, 1.0f);
+            new (&cfm_sav_Render_Halo_SUN_LENS7_kLens7Colour) sV4_E8D8(0.27687299251556396f, 0.6395620107650757f, 0.13423900306224823f, 0.0f);
+            new (&cfm_sav_Render_Halo_SUN_LENS8_kLens8Colour) sV4_E8D8(0.8936439752578735f, 0.5263469815254211f, 0.5051450133323669f,
           0.8687300086021423f);
-            new (&D_004C9600) sV4_E8D8(1.0f, 1.0f, 1.0f, 1.0f);
-            new (&D_004C9610) sV4_E8D8(1.0f, 0.0f, 0.0f, 0.0f);
+            new (&cfm_sav_Render_Irradiance_kAmbientModulate) sV4_E8D8(1.0f, 1.0f, 1.0f, 1.0f);
+            new (&cfm_sav_Render_Sky_kSkyColor) sV4_E8D8(1.0f, 0.0f, 0.0f, 0.0f);
             new (&D_004C9620) sV4_E8D8(1.0f, 0.550000011920929f, 0.5350000262260437f, 0.550000011920929f);
             new (&D_004C9630) sV4_E8D8(1.0f, 1.0f, 1.0f, 1.0f);
             new (&D_004C9640) sV4_E8D8(1.0f, 1.0f, 1.0f, 1.0f);
@@ -2629,8 +2629,8 @@ extern "C" void __sti__visualeffectsmenu_cpp_impl(int init, int prio)
             cSnowSurfaceMenu_cSnowSurfaceMenu((cSnowSurfaceMenu*)__SnowSurfaceMenu);
             cBoardTrailMenu_cBoardTrailMenu((cBoardTrailMenu*)__BoardTrailMenu);
             cFlagsMenu_cFlagsMenu((cFlagsMenu*)__FlagsMenu);
-            cPowerUpFXTogglesMenu_cPowerUpFXTogglesMenu((cPowerUpFXTogglesMenu*)D_004CD840);
-            cSnowfallTogglesMenu_cSnowfallTogglesMenu((cSnowfallTogglesMenu*)D_004CDC88);
+            cPowerUpFXTogglesMenu_cPowerUpFXTogglesMenu((cPowerUpFXTogglesMenu*)__PowerUpFXTogglesMenu);
+            cSnowfallTogglesMenu_cSnowfallTogglesMenu((cSnowfallTogglesMenu*)__SnowfallTogglesMenu);
             cSplashTogglesMenu_cSplashTogglesMenu((cSplashTogglesMenu*)__SplashTogglesMenu);
             cTubeMenu_cTubeMenu((cTubeMenu*)__TubeMenu);
             cPathArrowMenu_cPathArrowMenu((cPathArrowMenu*)__PathArrowMenu);
@@ -2638,8 +2638,8 @@ extern "C" void __sti__visualeffectsmenu_cpp_impl(int init, int prio)
             cPathArrowMenu__cPathArrowMenu((cPathArrowMenu*)__PathArrowMenu, 2);
             cTubeMenu_dtor(__TubeMenu);
             cSplashTogglesMenu__cSplashTogglesMenu((cSplashTogglesMenu*)__SplashTogglesMenu, 2);
-            cSnowfallTogglesMenu__cSnowfallTogglesMenu((cSnowfallTogglesMenu*)D_004CDC88, 2);
-            cPowerUpFXTogglesMenu__cPowerUpFXTogglesMenu((cPowerUpFXTogglesMenu*)D_004CD840, 2);
+            cSnowfallTogglesMenu__cSnowfallTogglesMenu((cSnowfallTogglesMenu*)__SnowfallTogglesMenu, 2);
+            cPowerUpFXTogglesMenu__cPowerUpFXTogglesMenu((cPowerUpFXTogglesMenu*)__PowerUpFXTogglesMenu, 2);
             cFlagsMenu_dtor(__FlagsMenu);
             cBoardTrailMenu__cBoardTrailMenu((cBoardTrailMenu*)__BoardTrailMenu, 2);
             cSnowSurfaceMenu_dtor(__SnowSurfaceMenu);
@@ -3780,7 +3780,7 @@ struct sSlot_0CB0 {
 extern "C" void* cAvalancheMenu_cAvalancheMenu(cAvalancheMenu* self);
 extern "C" void cAvalancheMenu__cAvalancheMenu(cAvalancheMenu* self, int flags);
 
-extern char cfm_sav_Render_Halo_SUN_kSunColour_2[], cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_2[], cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_2[], cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_2[], cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_2[], cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_2[], D_004D1968[], D_004D1978[], D_004D1988[], D_004D1998[], D_004D19A8[], D_004D19B8[], D_004D19C8[], D_004D19D8[], D_004D19E8[], D_004D19F8[], D_004D1A08[], D_004D1A18[], D_004D1A28[], D_004D1A38[], D_004D1A48[], D_004D1A58[], D_004D1A68[], D_004D1A78[], D_004D1A88[], D_004D1A98[], D_004D1AA8[], D_004D1AB8[], D_004D1AC8[], D_004D1AD8[], D_004D1AE8[], D_004D1AF8[], D_004D1B08[], D_004D1B18[], D_004D1B28[], D_004D1B38[], D_004D1B48[], D_004D1B58[], D_004D1B68[], D_004D1B78[], D_004D1B88[], D_004D1B98[], D_004D1BA8[], D_004D1BB8[], D_004D1BC8[], D_004D1BD8[], D_004D1BE8[], D_004D1BF8[], D_004D1C08[], D_004D1C18[], D_004D1C28[], D_004D1C38[], D_004D1C48[], D_004D1C58[], D_004D1C68[], D_004D1C78[];
+extern char cfm_sav_Render_Halo_SUN_kSunColour_2[], cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_2[], cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_2[], cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_2[], cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_2[], cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_2[], cfm_sav_Render_Halo_SUN_LENS5_kLens5Colour_2[], cfm_sav_Render_Halo_SUN_LENS6_kLens6Colour_2[], cfm_sav_Render_Halo_SUN_LENS7_kLens7Colour_2[], cfm_sav_Render_Halo_SUN_LENS8_kLens8Colour_2[], cfm_sav_Render_Irradiance_kAmbientModulate_2[], cfm_sav_Render_Sky_kSkyColor_2[], D_004D19C8[], D_004D19D8[], D_004D19E8[], D_004D19F8[], D_004D1A08[], D_004D1A18[], D_004D1A28[], D_004D1A38[], D_004D1A48[], D_004D1A58[], D_004D1A68[], D_004D1A78[], D_004D1A88[], D_004D1A98[], D_004D1AA8[], D_004D1AB8[], D_004D1AC8[], D_004D1AD8[], D_004D1AE8[], D_004D1AF8[], D_004D1B08[], D_004D1B18[], D_004D1B28[], D_004D1B38[], D_004D1B48[], D_004D1B58[], D_004D1B68[], D_004D1B78[], D_004D1B88[], D_004D1B98[], D_004D1BA8[], D_004D1BB8[], D_004D1BC8[], D_004D1BD8[], D_004D1BE8[], D_004D1BF8[], D_004D1C08[], D_004D1C18[], D_004D1C28[], D_004D1C38[], D_004D1C48[], D_004D1C58[], D_004D1C68[], D_004D1C78[];
 extern char __AvalancheMenu[];
 extern int D_004A5060;
 extern int D_004A5064;
@@ -3812,14 +3812,14 @@ extern "C" void __sti__aivisualeffectsmenu_cpp_impl(int init, int prio)
             new (cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_2) sV4_0CB0(0.4652079939842224f, 0.32170501351356506f,
           0.9943439960479736f, 0.0f);
             new (cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_2) sV4_0CB0(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
-            new (D_004D1968) sV4_0CB0(0.4411740005016327f, 0.41388601064682007f, 0.3211260139942169f,
+            new (cfm_sav_Render_Halo_SUN_LENS5_kLens5Colour_2) sV4_0CB0(0.4411740005016327f, 0.41388601064682007f, 0.3211260139942169f,
           0.4398239850997925f);
-            new (D_004D1978) sV4_0CB0(0.500997006893158f, 0.24849599599838257f, 1.0f, 1.0f);
-            new (D_004D1988) sV4_0CB0(0.27687299251556396f, 0.6395620107650757f, 0.13423900306224823f, 0.0f);
-            new (D_004D1998) sV4_0CB0(0.8936439752578735f, 0.5263469815254211f, 0.5051450133323669f,
+            new (cfm_sav_Render_Halo_SUN_LENS6_kLens6Colour_2) sV4_0CB0(0.500997006893158f, 0.24849599599838257f, 1.0f, 1.0f);
+            new (cfm_sav_Render_Halo_SUN_LENS7_kLens7Colour_2) sV4_0CB0(0.27687299251556396f, 0.6395620107650757f, 0.13423900306224823f, 0.0f);
+            new (cfm_sav_Render_Halo_SUN_LENS8_kLens8Colour_2) sV4_0CB0(0.8936439752578735f, 0.5263469815254211f, 0.5051450133323669f,
           0.8687300086021423f);
-            new (D_004D19A8) sV4_0CB0(1.0f, 1.0f, 1.0f, 1.0f);
-            new (D_004D19B8) sV4_0CB0(1.0f, 0.0f, 0.0f, 0.0f);
+            new (cfm_sav_Render_Irradiance_kAmbientModulate_2) sV4_0CB0(1.0f, 1.0f, 1.0f, 1.0f);
+            new (cfm_sav_Render_Sky_kSkyColor_2) sV4_0CB0(1.0f, 0.0f, 0.0f, 0.0f);
             new (D_004D19C8) sV4_0CB0(1.0f, 0.550000011920929f, 0.5350000262260437f, 0.550000011920929f);
             new (D_004D19D8) sV4_0CB0(1.0f, 1.0f, 1.0f, 1.0f);
             new (D_004D19E8) sV4_0CB0(1.0f, 1.0f, 1.0f, 1.0f);

@@ -402,14 +402,14 @@ void* cUISoundInterface_cUISoundInterface(void* self);
 extern void* cUISoundInterface_vtbl[];
 extern void* gUISoundNull;
 
-extern t2Vector D_004A5A60;
+extern t2Vector kDefaultShadowOffset;
 
-extern tARGB D_005083D0;
-extern tARGB D_005083E0;
-extern tARGB D_005083F0;
-extern tARGB D_00508400;
-extern tARGB D_00508410;
-extern tARGB D_00508420;
+extern tARGB cfm_sav_Render_Halo_SUN_kSunColour_29;
+extern tARGB cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_29;
+extern tARGB cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_29;
+extern tARGB cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_29;
+extern tARGB cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_29;
+extern tARGB cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_29;
 extern tARGB D_00508430;
 extern tARGB D_00508440;
 extern tARGB D_00508450;
@@ -467,9 +467,9 @@ extern "C" void __sti__all_in_one_ui_cpp_impl(int initialize, int priority) __as
 /**
  * Constructs or tears down the UI module's static objects (g++'s static initialisation and destruction routine).
  *
- * Only when @p priority is 0xFFFF: with @p initialize set it constructs 59 tARGB colour constants (D_005083D0 ..
+ * Only when @p priority is 0xFFFF: with @p initialize set it constructs 59 tARGB colour constants (cfm_sav_Render_Halo_SUN_kSunColour_29 ..
  * D_00508740, A/R/G/B, many 1/1/1/1 or 1/0/0/0), constructs the null UI sound interface gUISoundNull with
- * cUISoundInterface_cUISoundInterface and sets D_004A5A60, the default text shadow offset that uitext copies into each
+ * cUISoundInterface_cUISoundInterface and sets kDefaultShadowOffset, the default text shadow offset that uitext copies into each
  * font, to (2, 2). With @p initialize clear it only puts the base sound-interface vtable cUISoundInterface_vtbl back
  * into gUISoundNull (its destructor). The static initialiser func_003A6648 calls it with (1, 0xFFFF), the static
  * destructor func_003A6668 with (0, 0xFFFF).
@@ -481,12 +481,12 @@ extern "C" void __sti__all_in_one_ui_cpp_impl(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY) {
         if (initialize != 0) {
-        new (&D_005083D0) tARGB(1.0f, 1.0f, 1.0f, 0.5f);
-        new (&D_005083E0) tARGB(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
-        new (&D_005083F0) tARGB(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
-        new (&D_00508400) tARGB(0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
-        new (&D_00508410) tARGB(0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
-        new (&D_00508420) tARGB(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_kSunColour_29) tARGB(1.0f, 1.0f, 1.0f, 0.5f);
+        new (&cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_29) tARGB(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_29) tARGB(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_29) tARGB(0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
+        new (&cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_29) tARGB(0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_29) tARGB(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
         new (&D_00508430) tARGB(0.4411740005016327f, 0.41388601064682007f, 0.3211260139942169f, 0.4398239850997925f);
         new (&D_00508440) tARGB(0.500997006893158f, 0.24849599599838257f, 1.0f, 1.0f);
         new (&D_00508450) tARGB(0.27687299251556396f, 0.6395620107650757f, 0.13423900306224823f, 0.0f);
@@ -538,7 +538,7 @@ extern "C" void __sti__all_in_one_ui_cpp_impl(int initialize, int priority)
         new (&D_00508730) tARGB(1.0f, 0.0f, 1.0f, 0.0f);
         new (&D_00508740) tARGB(1.0f, 1.0f, 0.0f, 0.0f);
             cUISoundInterface_cUISoundInterface(&gUISoundNull);
-            new (&D_004A5A60) t2Vector(2.0f, 2.0f);
+            new (&kDefaultShadowOffset) t2Vector(2.0f, 2.0f);
         } else {
             gUISoundNull = cUISoundInterface_vtbl;
         }

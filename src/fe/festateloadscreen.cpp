@@ -566,10 +566,10 @@ extern "C" int cSSXScriptEngine_GetNISListState(void* self, int i);
 extern "C" int cSSXScriptEngine_GetNISListLength(void* self, int i);
 extern "C" void cSSXScriptEngine_AppendEndEventSequence(void* self);
 extern "C" void* cUIStateStack_findState(void* list, int hash);
-// PORT: function-local `static const float` with a dynamic initializer (guard D_004A4F64),
+// PORT: function-local `static const float` with a dynamic initializer (guard cGFFinishlineState_update_initFlag),
 // spelled with splat's globals; the const object's loads are loop-invariant (RTX_UNCHANGING).
-extern const float D_004A4F60;
-extern int D_004A4F64;
+extern const float cGFFinishlineState_update_kVelocityStopThresholdCPS;
+extern int cGFFinishlineState_update_initFlag;
 extern char str_finishov_b[];
 
 struct sRace_233CD8 {
@@ -691,11 +691,11 @@ void cGFFinishlineState::update()
         int cnt = gameAI->NumberOfPlayersAllocated;
         if (cGameModeMan::bDidNotFinish[0] == 0) {
             for (int i = 0; i < cnt; i++) {
-                if (D_004A4F64 == 0) {
-                    *(float*)&D_004A4F60 = 277.77777099609375f;
-                    D_004A4F64 = 1;
+                if (cGFFinishlineState_update_initFlag == 0) {
+                    *(float*)&cGFFinishlineState_update_kVelocityStopThresholdCPS = 277.77777099609375f;
+                    cGFFinishlineState_update_initFlag = 1;
                 }
-                if (D_004A4F60 < vLen_233CD8(*riderPos_233CD8(*(char**)(((char*)gameAI->Players[i]) + 0x18)))) {
+                if (cGFFinishlineState_update_kVelocityStopThresholdCPS < vLen_233CD8(*riderPos_233CD8(*(char**)(((char*)gameAI->Players[i]) + 0x18)))) {
                     return;
                 }
             }

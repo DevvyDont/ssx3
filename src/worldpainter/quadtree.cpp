@@ -2090,7 +2090,7 @@ struct sIconSys_48C0 {
     char fnameDel[64];          // 0x184
     char reserve3[512];         // 0x1C4
 };
-extern sIconSys_48C0 D_005376F8;
+extern sIconSys_48C0 cPS2MemCard_iconSys;
 
 static inline int slotOf_48C0(int state, int a, int b)
 {
@@ -2162,22 +2162,22 @@ void* cPS2MemCard::enterState(int state)
     }
     case 38: {
         char* title = mTitle;
-        MEM_fill(&D_005376F8, 0, 964);
-        memcpy(&D_005376F8, str_PS2D, 5);
-        AsciiToShiftJIS(D_005376F8.title, title);
+        MEM_fill(&cPS2MemCard_iconSys, 0, 964);
+        memcpy(&cPS2MemCard_iconSys, str_PS2D, 5);
+        AsciiToShiftJIS(cPS2MemCard_iconSys.title, title);
         if (mTitleOffsLF > 0)
-            D_005376F8.offsLF = mTitleOffsLF;
+            cPS2MemCard_iconSys.offsLF = mTitleOffsLF;
         else
-            D_005376F8.offsLF = strlen(title) * 2;
-        D_005376F8.transRate = 0x60;
-        MEM_copy_K(D_005376F8.bgColor, cPS2MemCard_iconBgColor, 0x40);
-        MEM_copy_K(D_005376F8.lightDir, cPS2MemCard_iconLightDir, 0x30);
-        MEM_copy_K(D_005376F8.lightColor, cPS2MemCard_iconLightColor, 0x30);
-        MEM_copy_K(D_005376F8.ambient, cPS2MemCard_iconAmbient, 0x10);
-        strcpy(D_005376F8.fnameView, cPS2MemCard_iconFileNames[0]);
-        strcpy(D_005376F8.fnameCopy, cPS2MemCard_iconFileNames[1]);
-        strcpy(D_005376F8.fnameDel, cPS2MemCard_iconFileNames[2]);
-        int mcResult = sceMcWrite(mFileDescriptor, (int)&D_005376F8, 964);
+            cPS2MemCard_iconSys.offsLF = strlen(title) * 2;
+        cPS2MemCard_iconSys.transRate = 0x60;
+        MEM_copy_K(cPS2MemCard_iconSys.bgColor, cPS2MemCard_iconBgColor, 0x40);
+        MEM_copy_K(cPS2MemCard_iconSys.lightDir, cPS2MemCard_iconLightDir, 0x30);
+        MEM_copy_K(cPS2MemCard_iconSys.lightColor, cPS2MemCard_iconLightColor, 0x30);
+        MEM_copy_K(cPS2MemCard_iconSys.ambient, cPS2MemCard_iconAmbient, 0x10);
+        strcpy(cPS2MemCard_iconSys.fnameView, cPS2MemCard_iconFileNames[0]);
+        strcpy(cPS2MemCard_iconSys.fnameCopy, cPS2MemCard_iconFileNames[1]);
+        strcpy(cPS2MemCard_iconSys.fnameDel, cPS2MemCard_iconFileNames[2]);
+        int mcResult = sceMcWrite(mFileDescriptor, (int)&cPS2MemCard_iconSys, 964);
         cPS2MemCard_mcResult = mcResult;
         if (mcResult < 0)
             enterState(1);
@@ -2362,7 +2362,7 @@ void* cPS2MemCard::enterState(int state)
         break;
     }
     case 10: {
-        int mcResult = sceMcRead(mFileDescriptor, (int)&D_005376F8, 964);
+        int mcResult = sceMcRead(mFileDescriptor, (int)&cPS2MemCard_iconSys, 964);
         cPS2MemCard_mcResult = mcResult;
         if (mcResult < 0) {
             markIconSysUnreadable(mScanFileSlot);

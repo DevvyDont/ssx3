@@ -31,11 +31,11 @@
 //
 // Statics (not declared here: the .cpp files declare these D_ symbols with differing types):
 //   cWorldPainterQuery::m_queryListStart = cWorldPainterQuery_m_queryListStart ([O] static member; [U] ctor, dtor, reset);
-//   kNullNameField (static const tWPNameField, a copy per translation unit: D_004A52E0 worldpainterlayer,
-//   D_004A5358 worldpainterman, kNullNameField worldpainterquery; [O] On Tour globals; [R] the static initializers zero
+//   kNullNameField (static const tWPNameField, a copy per translation unit: kNullNameField_2 worldpainterlayer,
+//   kNullNameField_3 worldpainterman, kNullNameField worldpainterquery; [O] On Tour globals; [R] the static initializers zero
 //   it, the Lighting ctor/setDefaults copy it into the names);
 //   kWPR_MusicTrigger..kWPR_Danger (static const tWorldPainterRegionType(n, n), n = 0..13, a copy per translation
-//   unit, 8 bytes apart: D_004A52E8.. worldpainterlayer, D_004A5360.. worldpainterman, D_004A53D8.. worldpainterquery,
+//   unit, 8 bytes apart: kWPR_MusicTrigger_3.. worldpainterlayer, kWPR_MusicTrigger_4.. worldpainterman, D_004A53D8.. worldpainterquery,
 //   and the visualfx copy named kWPR_MusicTrigger..kWPR_Danger at 0x4A5540 (worldlightman's static initializer
 //   func_002F6B88 fills it; lensfx's cRenderStateMan_init reads it); [O] On Tour globals kWPR_*).
 //

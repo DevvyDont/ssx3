@@ -41,7 +41,7 @@ extern signed char cFEStateBraggingRights_bigAirRuleList[7];
 extern signed char cFEStateBraggingRights_superpipeRuleList[7];
 extern signed char cFEStateBraggingRights_rivalTimeRuleList[5];
 extern signed char cFEStateBraggingRights_rivalPointsRuleList[7];
-extern char* D_00441108[];
+extern char* cFEStateBraggingRights_ruleTextIdTable[];
 extern char str_65bragrights[];
 extern char str_1_c[];
 extern char str_kT_CMNNo[];
@@ -93,7 +93,7 @@ static inline bool isNet_2DB0()
  * Builds the bragging-rights screen: the rule rows of the current event and both players' choice lists.
  *
  * Creates "65bragrights", unlocks both panels when bit 4 of +0x1C is set, and picks the rule table and row
- * count (5-7) from the game event. Each row's label gets the rule's text id (D_00441108), and each panel's
+ * count (5-7) from the game event. Each row's label gets the rule's text id (cFEStateBraggingRights_ruleTextIdTable), and each panel's
  * list gets No/Yes for kBRAGRIGHTS_GIVEFULLBOOST .. kBRAGRIGHTS_TAKEHALFPOINTS, Off/5s-20s for
  * kBRAGRIGHTS_GIVEHEADSTART and Off/3000-15000 for kBRAGRIGHTS_STARTINHOLE, with the current value
  * (cFEStateBraggingRights_getBEData) selected. Online (cFEStateNet_fePath == cFEStateNet::kFEPathOnline) shows "ongroup" and
@@ -153,7 +153,7 @@ void cFEStateBraggingRights::onCreateScreen()
         name.c[0] = row + '1';
         cUIText* txt = (cUIText*)find_2DB0(this, name.c);
         if (txt != 0)
-            cUIText_setUnicodeStringByID(txt, GetHashValue32(D_00441108[((signed char*)mpGameEventMapping)[row]]));
+            cUIText_setUnicodeStringByID(txt, GetHashValue32(cFEStateBraggingRights_ruleTextIdTable[((signed char*)mpGameEventMapping)[row]]));
         for (int playerIndex = 0; playerIndex < 2; playerIndex++) {
             unsigned char out = 0;
             void* lb = (&((cBraggingRightsMenu*)(&mMenuCtrl[0]))[playerIndex].mpListBox[0])[row];

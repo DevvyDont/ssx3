@@ -3023,12 +3023,12 @@ struct sPair_C8D8 {
     int b;
 };
 
-extern sColour_C8D8 D_004FC080;
-extern sColour_C8D8 D_004FC090;
-extern sColour_C8D8 D_004FC0A0;
-extern sColour_C8D8 D_004FC0B0;
-extern sColour_C8D8 D_004FC0C0;
-extern sColour_C8D8 D_004FC0D0;
+extern sColour_C8D8 cfm_sav_Render_Halo_SUN_kSunColour_24;
+extern sColour_C8D8 cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_24;
+extern sColour_C8D8 cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_24;
+extern sColour_C8D8 cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_24;
+extern sColour_C8D8 cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_24;
+extern sColour_C8D8 cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_24;
 extern sColour_C8D8 D_004FC0E0;
 extern sColour_C8D8 D_004FC0F0;
 extern sColour_C8D8 D_004FC100;
@@ -3116,7 +3116,7 @@ extern "C" void func_0030C8D8_impl(int init, int prio) __asm__("func_0030C8D8");
  * Builds wscriptman.cpp's static constants (this unit's g++ static initialisation routine).
  *
  * Acts only when @p init is nonzero and @p prio is DEFAULT_INIT_PRIORITY; there is no destruction branch. Fills the 56
- * four-float constants D_004FC080..D_004FC3F0 (the same values every unit's static initialiser starts with, as in
+ * four-float constants cfm_sav_Render_Halo_SUN_kSunColour_24..D_004FC3F0 (the same values every unit's static initialiser starts with, as in
  * path/pathsys), gives the key D_004A58C8 -1 in both its 8-bit index and 24-bit id fields, zeroes the two-word
  * D_004A58D0, numbers the 14 keys D_004A58D8..D_004A5940 from 0 to 13 (index and id alike), then sets the unit's own
  * two constants D_004FC400 = (1, 0.2, 0.2, 0.7) and D_004FC410 = (0.5, 0.9, 0.9, 0.9). func_0030D498 runs it with (1,
@@ -3129,30 +3129,30 @@ extern "C" void func_0030C8D8_impl(int init, int prio) __asm__("func_0030C8D8");
 extern "C" void func_0030C8D8_impl(int init, int prio)
 {
     if (prio == DEFAULT_INIT_PRIORITY && init) {
-        D_004FC080.a = 1.0f;
-        D_004FC080.b = 1.0f;
-        D_004FC080.c = 1.0f;
-        D_004FC080.d = 0.5f;
-        D_004FC090.a = 0.4998680055141449f;
-        D_004FC090.b = 1.0f;
-        D_004FC090.c = 1.0f;
-        D_004FC090.d = 0.0f;
-        D_004FC0A0.a = 0.12951700389385223f;
-        D_004FC0A0.b = 1.0f;
-        D_004FC0A0.c = 1.0f;
-        D_004FC0A0.d = 0.0f;
-        D_004FC0B0.a = 0.22426900267601013f;
-        D_004FC0B0.b = 0.9402310252189636f;
-        D_004FC0B0.c = 0.5425059795379639f;
-        D_004FC0B0.d = 0.0004030000127386302f;
-        D_004FC0C0.a = 0.4652079939842224f;
-        D_004FC0C0.b = 0.32170501351356506f;
-        D_004FC0C0.c = 0.9943439960479736f;
-        D_004FC0C0.d = 0.0f;
-        D_004FC0D0.a = 0.17792600393295288f;
-        D_004FC0D0.b = 1.0f;
-        D_004FC0D0.c = 1.0f;
-        D_004FC0D0.d = 0.0f;
+        cfm_sav_Render_Halo_SUN_kSunColour_24.a = 1.0f;
+        cfm_sav_Render_Halo_SUN_kSunColour_24.b = 1.0f;
+        cfm_sav_Render_Halo_SUN_kSunColour_24.c = 1.0f;
+        cfm_sav_Render_Halo_SUN_kSunColour_24.d = 0.5f;
+        cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_24.a = 0.4998680055141449f;
+        cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_24.b = 1.0f;
+        cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_24.c = 1.0f;
+        cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_24.d = 0.0f;
+        cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_24.a = 0.12951700389385223f;
+        cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_24.b = 1.0f;
+        cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_24.c = 1.0f;
+        cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_24.d = 0.0f;
+        cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_24.a = 0.22426900267601013f;
+        cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_24.b = 0.9402310252189636f;
+        cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_24.c = 0.5425059795379639f;
+        cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_24.d = 0.0004030000127386302f;
+        cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_24.a = 0.4652079939842224f;
+        cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_24.b = 0.32170501351356506f;
+        cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_24.c = 0.9943439960479736f;
+        cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_24.d = 0.0f;
+        cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_24.a = 0.17792600393295288f;
+        cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_24.b = 1.0f;
+        cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_24.c = 1.0f;
+        cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_24.d = 0.0f;
         D_004FC0E0.a = 0.4411740005016327f;
         D_004FC0E0.b = 0.41388601064682007f;
         D_004FC0E0.c = 0.3211260139942169f;

@@ -2926,12 +2926,12 @@ struct sList_FE10 {
 };
 void* cBucketMan_cBucketMan(void* self);
 
-extern sV4_FE10 D_004FF740_v __asm__("D_004FF740");
-extern sV4_FE10 D_004FF750_v __asm__("D_004FF750");
-extern sV4_FE10 D_004FF760_v __asm__("D_004FF760");
-extern sV4_FE10 D_004FF770_v __asm__("D_004FF770");
-extern sV4_FE10 D_004FF780_v __asm__("D_004FF780");
-extern sV4_FE10 D_004FF790_v __asm__("D_004FF790");
+extern sV4_FE10 D_004FF740_v __asm__("cfm_sav_Render_Halo_SUN_kSunColour_28");
+extern sV4_FE10 D_004FF750_v __asm__("cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_28");
+extern sV4_FE10 D_004FF760_v __asm__("cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_28");
+extern sV4_FE10 D_004FF770_v __asm__("cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_28");
+extern sV4_FE10 D_004FF780_v __asm__("cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_28");
+extern sV4_FE10 D_004FF790_v __asm__("cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_28");
 extern sV4_FE10 D_004FF7A0_v __asm__("D_004FF7A0");
 extern sV4_FE10 D_004FF7B0_v __asm__("D_004FF7B0");
 extern sV4_FE10 D_004FF7C0_v __asm__("D_004FF7C0");
@@ -2987,7 +2987,7 @@ extern sV4_FE10 D_004FFB00_v __asm__("D_004FFB00");
 extern sV4_FE10 D_004FFB10_v __asm__("D_004FFB10");
 extern char gBucketMan;
 
-// Static initialisation of the unit's colour globals D_004FF740..D_004FFAB0, the spline basis CatmullRom,
+// Static initialisation of the unit's colour globals cfm_sav_Render_Halo_SUN_kSunColour_28..D_004FFAB0, the spline basis CatmullRom,
 // D_004FFB00/D_004FFB10 and the list gBucketMan (g++ __static_initialization_and_destruction_0).
 // The unit declares __sti__all_in_one_object_cpp returning void*; bind this definition by asm label.
 extern "C" void __sti__all_in_one_object_cpp_init(int initialize, int priority) __asm__("__sti__all_in_one_object_cpp");
@@ -2995,7 +2995,7 @@ extern "C" void __sti__all_in_one_object_cpp_init(int initialize, int priority) 
  * Runs the railmodifier unit's static initialisation: builds its global vectors and matrices and the bucket manager.
  *
  * Only for priority DEFAULT_INIT_PRIORITY with initialize set. Constructs the colour/parameter vectors
- * D_004FF740..D_004FFAB0, the Catmull-Rom basis CatmullRom used for rail segment matrices, D_004FFB00/D_004FFB10, and
+ * cfm_sav_Render_Halo_SUN_kSunColour_28..D_004FFAB0, the Catmull-Rom basis CatmullRom used for rail segment matrices, D_004FFB00/D_004FFB10, and
  * gBucketMan (cBucketMan_cBucketMan).
  *
  * @param initialize  nonzero for construction
@@ -8959,13 +8959,13 @@ INCLUDE_ASM("object/railmodifier", cPS2DeferManager_writeVu1ProgramSetup);
 // VU1 microprogram chains (static .vutext DMA chains) and their constant blocks.
 extern char vu1_deferProgramChain1[];
 extern char vu1_deferProgramChain2[];
-extern char D_00434990[];
+extern char vu1_deferProgramChain6[];
 extern char vu1_deferProgramChain3[];
 extern char vu1_deferProgramChain4[];
-extern char D_0043B3F0[];
+extern char vu1_deferProgramChain5[];
 extern char vu1_deferProgram1Constants[];
 extern char vu1_deferProgram3Constants[];
-extern int D_004A5990;
+extern int cPS2DeferManager_writeVu1ProgramSetup_initFlag;
 
 // PORT: PS2-only VU0 inline asm (64-byte matrix copy).
 static inline void vu0CopyMtx_4CD0(void* dst, const void* src)
@@ -9065,7 +9065,7 @@ struct sMtxRec_4CD0 {
 
 
 // Bias matrix for the context-2 texture projection (a guarded function-local static in the original).
-extern sMtx_4CD0 D_004FFB80_4CD0 __asm__("D_004FFB80");
+extern sMtx_4CD0 D_004FFB80_4CD0 __asm__("cPS2DeferManager_writeVu1ProgramSetup_texBiasMatrix");
 
 // The packet cursor being written.
 struct sPkt_4CD0 {
@@ -9094,8 +9094,8 @@ static inline void putQw_4CD0(ulong*& p, const void* src, int n)
  * and its constants, mode 1 only the per-matrix constants, mode 2 only the per-draw CALL to w3 (types 6, 7). Types 1,
  * 2, 3 and 6 unpack record quadwords 8-13; type 1 CALLs vu1_deferProgramChain1, type 2 vu1_deferProgramChain2 (with fixed GS data, two
  * cBezierMan_TheBezierMan buffers and 1/3, 1/5, 1/7 constants), type 3 vu1_deferProgramChain3; type 4 CALLs vu1_deferProgramChain4 with the
- * world-view set (mode 0) or the world-clip set (mode 1); type 5 CALLs D_0043B3F0 with the screen set; type 6 CALLs
- * D_00434990 and adds the world matrix times a texture bias matrix built once into D_004FFB80 (flag D_004A5990); types
+ * world-view set (mode 0) or the world-clip set (mode 1); type 5 CALLs vu1_deferProgramChain5 with the screen set; type 6 CALLs
+ * vu1_deferProgramChain6 and adds the world matrix times a texture bias matrix built once into cPS2DeferManager_writeVu1ProgramSetup_texBiasMatrix (flag cPS2DeferManager_writeVu1ProgramSetup_initFlag); types
  * 6 and 7 add a CALL to w3 when it is nonzero. Types 0 and 8 write nothing.
  *
  * @param vself  the defer manager
@@ -9305,7 +9305,7 @@ void cPS2DeferManager::writeVu1ProgramSetup(int type, int mode, unsigned int w3,
     case 5:
         switch (mode) {
         case 0: {
-            pk.p[0] = DMA_CALL_4CD0(D_0043B3F0);
+            pk.p[0] = DMA_CALL_4CD0(vu1_deferProgramChain5);
             pk.p[1] = 0;
             pk.p[2] = 0x10000004;
             pk.p[3] = 0;
@@ -9351,13 +9351,13 @@ void cPS2DeferManager::writeVu1ProgramSetup(int type, int mode, unsigned int w3,
         }
         break;
     case 6:
-        if (D_004A5990 == 0) {
+        if (cPS2DeferManager_writeVu1ProgramSetup_initFlag == 0) {
             D_004FFB80_4CD0.set(0.5f, 0, 0, 0.5f, 0, -0.5f, 0, 0.5f, 0, 0, 0, 1.0f, 0, 0, 0, 1.0f);
-            D_004A5990 = 1;
+            cPS2DeferManager_writeVu1ProgramSetup_initFlag = 1;
         }
         switch (mode) {
         case 0: {
-            pk.p[0] = DMA_CALL_4CD0(D_00434990);
+            pk.p[0] = DMA_CALL_4CD0(vu1_deferProgramChain6);
             pk.p[1] = 0;
             pk.p[2] = 0x10000007;
             pk.p[3] = 0;
@@ -9430,7 +9430,7 @@ void cPS2DeferManager::writeVu1ProgramSetup(int type, int mode, unsigned int w3,
     case 7:
         switch (mode) {
         case 0:
-            pk.p[0] = DMA_CALL_4CD0(D_00434990);
+            pk.p[0] = DMA_CALL_4CD0(vu1_deferProgramChain6);
             pk.p[1] = 0;
             pk.p += 2;
             if (w3 != 0) {

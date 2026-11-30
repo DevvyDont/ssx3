@@ -1201,15 +1201,15 @@ INCLUDE_ASM("object/flexbridgenode", cFlexRailNode_render);
 // The graphics manager's ClipBoundBox (slot 93) with the matrix by reference, as render/graphicsman.h declares it.
 typedef sVEntry<int(void*, const t4Vector*, const t4Vector*, const t4Matrix&)> tClipBoundBoxRefSlot;
 
-extern int D_004A5980;
-extern float D_004FF6C0[8][4];
+extern int cFlexRailNode_render_initFlag;
+extern float cFlexRailNode_render_t[8][4];
 
 
 /**
  * Starts drawing a flex rail but draws nothing.
  *
- * Returns when graphics-manager slot 93 culls BoundBox (+0x30, +0x40). Otherwise fills the 8-row basis table D_004FF6C0
- * once (guard D_004A5980) with (t^3, t^2, t, 1), clears the draw state's first texture id and sets its blend bits to 4,
+ * Returns when graphics-manager slot 93 culls BoundBox (+0x30, +0x40). Otherwise fills the 8-row basis table cFlexRailNode_render_t
+ * once (guard cFlexRailNode_render_initFlag) with (t^3, t^2, t, 1), clears the draw state's first texture id and sets its blend bits to 4,
  * then runs empty loops over the segments.
  *
  * Quirks: the loops have no body, so nothing is drawn; and rows 4 to 7 of the table repeat t = 3/7 instead of
@@ -1221,40 +1221,40 @@ void cFlexRailNode::render()
     tClipBoundBoxRefSlot* vt = (tClipBoundBoxRefSlot*)VPTR_OF(cGraphicsMan, ctx);
     if (vt[93].fn(vthis(ctx, vt[93]), &BoundBox.MinPoint, &BoundBox.MaxPoint, ctx->GetNetMatrix())
         == GM_CLIPCODE_OUTSIDE) return;
-    if (D_004A5980 == 0) {
-        D_004FF6C0[0][0] = 0.0f;
-        D_004FF6C0[0][1] = 0.0f;
-        D_004FF6C0[0][2] = 0.0f;
-        D_004FF6C0[0][3] = 1.0f;
-        D_004FF6C0[1][0] = 0.0029154522344470024f;
-        D_004FF6C0[1][1] = 0.020408164709806442f;
-        D_004FF6C0[1][2] = 0.1428571492433548f;
-        D_004FF6C0[1][3] = 1.0f;
-        D_004FF6C0[2][0] = 0.02332361787557602f;
-        D_004FF6C0[2][1] = 0.08163265883922577f;
-        D_004FF6C0[2][2] = 0.2857142984867096f;
-        D_004FF6C0[2][3] = 1.0f;
-        D_004FF6C0[3][0] = 0.07871722429990768f;
-        D_004FF6C0[3][1] = 0.18367350101470947f;
-        D_004FF6C0[3][2] = 0.4285714626312256f;
-        D_004FF6C0[3][3] = 1.0f;
-        D_004FF6C0[4][0] = 0.07871722429990768f;
-        D_004FF6C0[4][1] = 0.18367350101470947f;
-        D_004FF6C0[4][2] = 0.4285714626312256f;
-        D_004FF6C0[4][3] = 1.0f;
-        D_004FF6C0[5][0] = 0.07871722429990768f;
-        D_004FF6C0[5][1] = 0.18367350101470947f;
-        D_004FF6C0[5][2] = 0.4285714626312256f;
-        D_004FF6C0[5][3] = 1.0f;
-        D_004FF6C0[6][0] = 0.07871722429990768f;
-        D_004FF6C0[6][1] = 0.18367350101470947f;
-        D_004FF6C0[6][2] = 0.4285714626312256f;
-        D_004FF6C0[6][3] = 1.0f;
-        D_004FF6C0[7][0] = 0.07871722429990768f;
-        D_004FF6C0[7][1] = 0.18367350101470947f;
-        D_004FF6C0[7][2] = 0.4285714626312256f;
-        D_004FF6C0[7][3] = 1.0f;
-        D_004A5980 = 1;
+    if (cFlexRailNode_render_initFlag == 0) {
+        cFlexRailNode_render_t[0][0] = 0.0f;
+        cFlexRailNode_render_t[0][1] = 0.0f;
+        cFlexRailNode_render_t[0][2] = 0.0f;
+        cFlexRailNode_render_t[0][3] = 1.0f;
+        cFlexRailNode_render_t[1][0] = 0.0029154522344470024f;
+        cFlexRailNode_render_t[1][1] = 0.020408164709806442f;
+        cFlexRailNode_render_t[1][2] = 0.1428571492433548f;
+        cFlexRailNode_render_t[1][3] = 1.0f;
+        cFlexRailNode_render_t[2][0] = 0.02332361787557602f;
+        cFlexRailNode_render_t[2][1] = 0.08163265883922577f;
+        cFlexRailNode_render_t[2][2] = 0.2857142984867096f;
+        cFlexRailNode_render_t[2][3] = 1.0f;
+        cFlexRailNode_render_t[3][0] = 0.07871722429990768f;
+        cFlexRailNode_render_t[3][1] = 0.18367350101470947f;
+        cFlexRailNode_render_t[3][2] = 0.4285714626312256f;
+        cFlexRailNode_render_t[3][3] = 1.0f;
+        cFlexRailNode_render_t[4][0] = 0.07871722429990768f;
+        cFlexRailNode_render_t[4][1] = 0.18367350101470947f;
+        cFlexRailNode_render_t[4][2] = 0.4285714626312256f;
+        cFlexRailNode_render_t[4][3] = 1.0f;
+        cFlexRailNode_render_t[5][0] = 0.07871722429990768f;
+        cFlexRailNode_render_t[5][1] = 0.18367350101470947f;
+        cFlexRailNode_render_t[5][2] = 0.4285714626312256f;
+        cFlexRailNode_render_t[5][3] = 1.0f;
+        cFlexRailNode_render_t[6][0] = 0.07871722429990768f;
+        cFlexRailNode_render_t[6][1] = 0.18367350101470947f;
+        cFlexRailNode_render_t[6][2] = 0.4285714626312256f;
+        cFlexRailNode_render_t[6][3] = 1.0f;
+        cFlexRailNode_render_t[7][0] = 0.07871722429990768f;
+        cFlexRailNode_render_t[7][1] = 0.18367350101470947f;
+        cFlexRailNode_render_t[7][2] = 0.4285714626312256f;
+        cFlexRailNode_render_t[7][3] = 1.0f;
+        cFlexRailNode_render_initFlag = 1;
     }
     ctx->m_pCurrentDrawState->m_textureState.m_texid[0] = -1;
     ctx->m_pCurrentDrawState->m_bitGroups[1] = (((int)(ctx->m_pCurrentDrawState)->m_bitGroups[1]) & ~0x7C) | 4;

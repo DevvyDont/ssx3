@@ -31,8 +31,8 @@ void cMemMan_free(void*);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern char str_UITEXTTEMP_b[];
-extern unsigned short D_004A47B0[];
-extern unsigned short D_00508750[];
+extern unsigned short str_pct_s_d[];
+extern unsigned short cUIText_render2D_widthTestText[];
 
 struct sV3_05E8 {
     float x, y, z;
@@ -44,7 +44,7 @@ struct sRect_05E8 {
 };
 
 // Default drop-shadow offset ($gp-relative, 8 bytes).
-extern t2Vector D_004A5A60;
+extern t2Vector kDefaultShadowOffset;
 
 
 struct sLayerBits_05E8 {
@@ -82,10 +82,10 @@ void cUIText::render2D(float x, float y)
         int i = 0;
         if (n < 0x400) {
             for (i = 0; i < n; i++) {
-                D_00508750[i] = 'W';
+                cUIText_render2D_widthTestText[i] = 'W';
             }
         }
-        D_00508750[i] = 0;
+        cUIText_render2D_widthTestText[i] = 0;
     }
     if (mpString == 0) {
         return;
@@ -108,7 +108,7 @@ void cUIText::render2D(float x, float y)
         tARGB shadowCol = *(&mShadowColour);
         shadowCol.A = (*(&mColour)).A;
         font->ShadowColor = shadowCol;
-        font->ShadowOffset = D_004A5A60;
+        font->ShadowOffset = kDefaultShadowOffset;
     } else {
         font->ShadowOffset = t2Vector(0.0f, 0.0f);
     }
@@ -124,11 +124,11 @@ void cUIText::render2D(float x, float y)
             str = mpString;
         }
         if (ov != 0 && ((*ov >> 27) & 1)) {
-            str = D_00508750;
+            str = cUIText_render2D_widthTestText;
         }
         if (mAttrText.isEllipses() && mNumLines >= 2) {
             unsigned short* buf = (unsigned short*)operator_new_tag((USTR_length(str) + 5) * 2, str_UITEXTTEMP_b, 0x100, 0);
-            usprintf(buf, D_004A47B0, str);
+            usprintf(buf, str_pct_s_d, str);
             sRect_05E8 textBounds;
             cFont_textExtent1_s(font, buf, &textBounds, 0, textScale.x, textScale.y);
             sV3_05E8 size(textBounds.x1, mScale.y * ((float)font->MaxCharHeight * font->BaseScale.y),

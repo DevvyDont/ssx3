@@ -152,25 +152,25 @@ void eh_context_initialize(void) {
 //100%
 INCLUDE_ASM("seg/seg_3113A0_eh", eh_context_static);
 #ifdef SKIP_ASM
-extern struct eh_context D_0052ADA0[];
-extern void *D_0052ADB8[];
-extern int D_0052ADB0[];
+extern struct eh_context eh_context_static_eh[];
+extern void *eh_context_static_top_elt[];
+extern int eh_context_static_initialized[];
 extern void *memset_4104E0(void *, int, int) __asm__("memset");
 /**
  * Returns the static EH context, clearing it on the first call.
  *
- * On the first call (flag D_0052ADB0) it clears the 16-byte context D_0052ADA0 and points its handler chain (word 1) at
- * the top element D_0052ADB8.
+ * On the first call (flag eh_context_static_initialized) it clears the 16-byte context eh_context_static_eh and points its handler chain (word 1) at
+ * the top element eh_context_static_top_elt.
  *
- * @return the address of D_0052ADA0
+ * @return the address of eh_context_static_eh
  */
 struct eh_context *eh_context_static(void) {
-    if (D_0052ADB0[0] == 0) {
-        D_0052ADB0[0] = 1;
-        memset_4104E0(D_0052ADA0, 0, sizeof D_0052ADA0[0]);
-        D_0052ADA0[0].dynamic_handler_chain = D_0052ADB8;
+    if (eh_context_static_initialized[0] == 0) {
+        eh_context_static_initialized[0] = 1;
+        memset_4104E0(eh_context_static_eh, 0, sizeof eh_context_static_eh[0]);
+        eh_context_static_eh[0].dynamic_handler_chain = eh_context_static_top_elt;
     }
-    return D_0052ADA0;
+    return eh_context_static_eh;
 }
 #endif
 

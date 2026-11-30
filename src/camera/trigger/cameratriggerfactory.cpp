@@ -1262,7 +1262,7 @@ static inline float Dot_28F8(const t4Vector& a, const t4Vector& b)
     return r;
 }
 
-extern int D_004A4DEC;              // guard of the static axis table below
+extern int cCTVolumeBox_containsPoint_initFlag;              // guard of the static axis table below
 extern t4Vector D_004C5480[3];      // static local: the three box axes
 
 /**
@@ -1271,7 +1271,7 @@ extern t4Vector D_004C5480[3];      // static local: the three box axes
  * Starts from t4mat_Identity, multiplies in a rotation about t4vect_XAxis by -pitch (rot[1], +0x10) and one about
  * t4vect_ZAxis by -heading (rot[0], +0xC), then a translation by -position, and maps @p pt into the box's space (w
  * forced to 1). The point is inside when, on each of the three axes (a static table D_004C5480 filled once with the X,
- * Y and Z axes, guarded by D_004A4DEC), it lies between -size and +size (the scale at +0x18 is a half-extent).
+ * Y and Z axes, guarded by cCTVolumeBox_containsPoint_initFlag), it lies between -size and +size (the scale at +0x18 is a half-extent).
  *
  * Unlike the ellipse test (cCTVolumeEllipse_containsPoint) and the box bound object's limiter (cCTBoundObjBox_limitPoint), the roll (+0x14) is
  * ignored. Slot 7 of the box volume vtable cCTVolumeBox_vtbl.
@@ -1301,11 +1301,11 @@ extern "C" bool cCTVolumeBox_containsPoint(const sXform_28F8* t, const t4Vector*
     localPt.w = 1.0f;
     t4Vector dmin = Sub_28F8(localPt, sVec4_28F8(sVec3_28F8(-t->size.x, -t->size.y, -t->size.z), 1.0f));
     t4Vector dmax = Sub_28F8(localPt, sVec4_28F8(t->size.x, t->size.y, t->size.z, 1.0f));
-    if (D_004A4DEC == 0) {
+    if (cCTVolumeBox_containsPoint_initFlag == 0) {
         D_004C5480[0] = t4vect_XAxis;
         D_004C5480[1] = t4vect_YAxis_28F8;
         D_004C5480[2] = t4vect_ZAxis_28F8;
-        D_004A4DEC = 1;
+        cCTVolumeBox_containsPoint_initFlag = 1;
     }
     for (int i = 0; i < 3; i++) {
         t4Vector n = Scale_28F8(D_004C5480[i], -1.0f);
@@ -2714,12 +2714,12 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", func_00175A20);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern float D_004C54B0[4];
-extern float D_004C54C0[4];
-extern float D_004C54D0[4];
-extern float D_004C54E0[4];
-extern float D_004C54F0[4];
-extern float D_004C5500[4];
+extern float cfm_sav_Render_Halo_SUN_kSunColour_6[4];
+extern float cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_6[4];
+extern float cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_6[4];
+extern float cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_6[4];
+extern float cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_6[4];
+extern float cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_6[4];
 extern float D_004C5510[4];
 extern float D_004C5520[4];
 extern float D_004C5530[4];
@@ -2776,7 +2776,7 @@ void sti_00175A20(int init, int prio) __asm__("func_00175A20");
 /**
  * Runs the static constructors or destructors of this unit's globals (g++'s static initialization and destruction).
  *
- * Only priority 0xFFFF does anything. With @p init set it fills the 56 four-float constants D_004C54B0..D_004C5820 (the
+ * Only priority 0xFFFF does anything. With @p init set it fills the 56 four-float constants cfm_sav_Render_Halo_SUN_kSunColour_6..D_004C5820 (the
  * colour and blend vectors every unit of this kind sets up; nothing else in the ELF reads these copies), sets the word
  * D_004A4DF0 to all ones (its low byte, then the upper 24 bits) and constructs the camera trigger manager
  * gCamTriggerMan. With @p init clear it destroys gCamTriggerMan. func_00176A28 calls it with (1, 0xFFFF) and func_00176A48 with (0,
@@ -2789,30 +2789,30 @@ void sti_00175A20(int init, int prio)
 {
     if (prio == DEFAULT_INIT_PRIORITY) {
         if (init) {
-            D_004C54B0[0] = 1.0f;
-            D_004C54B0[1] = 1.0f;
-            D_004C54B0[2] = 1.0f;
-            D_004C54B0[3] = 0.5f;
-            D_004C54C0[0] = 0.4998680055141449f;
-            D_004C54C0[1] = 1.0f;
-            D_004C54C0[2] = 1.0f;
-            D_004C54C0[3] = 0.0f;
-            D_004C54D0[0] = 0.12951700389385223f;
-            D_004C54D0[1] = 1.0f;
-            D_004C54D0[2] = 1.0f;
-            D_004C54D0[3] = 0.0f;
-            D_004C54E0[0] = 0.22426900267601013f;
-            D_004C54E0[1] = 0.9402310252189636f;
-            D_004C54E0[2] = 0.5425059795379639f;
-            D_004C54E0[3] = 0.0004030000127386302f;
-            D_004C54F0[0] = 0.4652079939842224f;
-            D_004C54F0[1] = 0.32170501351356506f;
-            D_004C54F0[2] = 0.9943439960479736f;
-            D_004C54F0[3] = 0.0f;
-            D_004C5500[0] = 0.17792600393295288f;
-            D_004C5500[1] = 1.0f;
-            D_004C5500[2] = 1.0f;
-            D_004C5500[3] = 0.0f;
+            cfm_sav_Render_Halo_SUN_kSunColour_6[0] = 1.0f;
+            cfm_sav_Render_Halo_SUN_kSunColour_6[1] = 1.0f;
+            cfm_sav_Render_Halo_SUN_kSunColour_6[2] = 1.0f;
+            cfm_sav_Render_Halo_SUN_kSunColour_6[3] = 0.5f;
+            cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_6[0] = 0.4998680055141449f;
+            cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_6[1] = 1.0f;
+            cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_6[2] = 1.0f;
+            cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_6[3] = 0.0f;
+            cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_6[0] = 0.12951700389385223f;
+            cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_6[1] = 1.0f;
+            cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_6[2] = 1.0f;
+            cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_6[3] = 0.0f;
+            cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_6[0] = 0.22426900267601013f;
+            cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_6[1] = 0.9402310252189636f;
+            cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_6[2] = 0.5425059795379639f;
+            cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_6[3] = 0.0004030000127386302f;
+            cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_6[0] = 0.4652079939842224f;
+            cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_6[1] = 0.32170501351356506f;
+            cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_6[2] = 0.9943439960479736f;
+            cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_6[3] = 0.0f;
+            cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_6[0] = 0.17792600393295288f;
+            cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_6[1] = 1.0f;
+            cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_6[2] = 1.0f;
+            cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_6[3] = 0.0f;
             D_004C5510[0] = 0.4411740005016327f;
             D_004C5510[1] = 0.41388601064682007f;
             D_004C5510[2] = 0.3211260139942169f;
@@ -4279,12 +4279,12 @@ struct sColor_177650 {
     sColor_177650(float ar, float ag, float ab, float aa) : r(ar), g(ag), b(ab), a(aa) {}
 };
 
-extern sColor_177650 D_004C5890;
-extern sColor_177650 D_004C58A0;
-extern sColor_177650 D_004C58B0;
-extern sColor_177650 D_004C58C0;
-extern sColor_177650 D_004C58D0;
-extern sColor_177650 D_004C58E0;
+extern sColor_177650 cfm_sav_Render_Halo_SUN_kSunColour_7;
+extern sColor_177650 cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_7;
+extern sColor_177650 cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_7;
+extern sColor_177650 cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_7;
+extern sColor_177650 cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_7;
+extern sColor_177650 cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_7;
 extern sColor_177650 D_004C58F0;
 extern sColor_177650 D_004C5900;
 extern sColor_177650 D_004C5910;
@@ -4343,7 +4343,7 @@ extern "C" void func_00177650_impl(int initialize, int priority) __asm__("func_0
  * Runs the static constructors of this unit's globals (g++'s static initialization; there is nothing to destroy).
  *
  * Only priority 0xFFFF with @p initialize set does anything: it constructs the 56 four-float constants
- * D_004C5890..D_004C5C00 (the colour and blend vectors every unit of this kind sets up; nothing else in the ELF reads
+ * cfm_sav_Render_Halo_SUN_kSunColour_7..D_004C5C00 (the colour and blend vectors every unit of this kind sets up; nothing else in the ELF reads
  * these copies). func_00177E30 calls it with (1, 0xFFFF).
  *
  * @param initialize  1 to construct; 0 does nothing
@@ -4352,12 +4352,12 @@ extern "C" void func_00177650_impl(int initialize, int priority) __asm__("func_0
 extern "C" void func_00177650_impl(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
-        new (&D_004C5890) sColor_177650(1.0f, 1.0f, 1.0f, 0.5f);
-        new (&D_004C58A0) sColor_177650(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
-        new (&D_004C58B0) sColor_177650(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
-        new (&D_004C58C0) sColor_177650(0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
-        new (&D_004C58D0) sColor_177650(0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
-        new (&D_004C58E0) sColor_177650(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_kSunColour_7) sColor_177650(1.0f, 1.0f, 1.0f, 0.5f);
+        new (&cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_7) sColor_177650(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_7) sColor_177650(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_7) sColor_177650(0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
+        new (&cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_7) sColor_177650(0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_7) sColor_177650(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
         new (&D_004C58F0) sColor_177650(0.4411740005016327f, 0.41388601064682007f, 0.3211260139942169f, 0.4398239850997925f);
         new (&D_004C5900) sColor_177650(0.500997006893158f, 0.24849599599838257f, 1.0f, 1.0f);
         new (&D_004C5910) sColor_177650(0.27687299251556396f, 0.6395620107650757f, 0.13423900306224823f, 0.0f);
@@ -5825,12 +5825,12 @@ struct sColor_178F58 {
     sColor_178F58(float ar, float ag, float ab, float aa) : r(ar), g(ag), b(ab), a(aa) {}
 };
 
-extern sColor_178F58 D_004C5C10;
-extern sColor_178F58 D_004C5C20;
-extern sColor_178F58 D_004C5C30;
-extern sColor_178F58 D_004C5C40;
-extern sColor_178F58 D_004C5C50;
-extern sColor_178F58 D_004C5C60;
+extern sColor_178F58 cfm_sav_Render_Halo_SUN_kSunColour_8;
+extern sColor_178F58 cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_8;
+extern sColor_178F58 cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_8;
+extern sColor_178F58 cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_8;
+extern sColor_178F58 cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_8;
+extern sColor_178F58 cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_8;
 extern sColor_178F58 D_004C5C70;
 extern sColor_178F58 D_004C5C80;
 extern sColor_178F58 D_004C5C90;
@@ -5889,7 +5889,7 @@ extern "C" void func_00178F58_impl(int initialize, int priority) __asm__("func_0
  * Runs the static constructors of this unit's globals (g++'s static initialization; there is nothing to destroy).
  *
  * Only priority 0xFFFF with @p initialize set does anything: it constructs the 56 four-float constants
- * D_004C5C10..D_004C5F80 (the colour and blend vectors every unit of this kind sets up; nothing else in the ELF reads
+ * cfm_sav_Render_Halo_SUN_kSunColour_8..D_004C5F80 (the colour and blend vectors every unit of this kind sets up; nothing else in the ELF reads
  * these copies). func_00179738 calls it with (1, 0xFFFF).
  *
  * @param initialize  1 to construct; 0 does nothing
@@ -5898,12 +5898,12 @@ extern "C" void func_00178F58_impl(int initialize, int priority) __asm__("func_0
 extern "C" void func_00178F58_impl(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
-        new (&D_004C5C10) sColor_178F58(1.0f, 1.0f, 1.0f, 0.5f);
-        new (&D_004C5C20) sColor_178F58(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
-        new (&D_004C5C30) sColor_178F58(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
-        new (&D_004C5C40) sColor_178F58(0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
-        new (&D_004C5C50) sColor_178F58(0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
-        new (&D_004C5C60) sColor_178F58(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_kSunColour_8) sColor_178F58(1.0f, 1.0f, 1.0f, 0.5f);
+        new (&cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_8) sColor_178F58(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_8) sColor_178F58(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_8) sColor_178F58(0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
+        new (&cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_8) sColor_178F58(0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_8) sColor_178F58(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
         new (&D_004C5C70) sColor_178F58(0.4411740005016327f, 0.41388601064682007f, 0.3211260139942169f, 0.4398239850997925f);
         new (&D_004C5C80) sColor_178F58(0.500997006893158f, 0.24849599599838257f, 1.0f, 1.0f);
         new (&D_004C5C90) sColor_178F58(0.27687299251556396f, 0.6395620107650757f, 0.13423900306224823f, 0.0f);
@@ -6016,12 +6016,12 @@ struct sColor_179798 {
 
 
 extern tWorldPainterRegionType D_004A4DF8;
-extern sColor_179798 D_004C5F90;
-extern sColor_179798 D_004C5FA0;
-extern sColor_179798 D_004C5FB0;
-extern sColor_179798 D_004C5FC0;
-extern sColor_179798 D_004C5FD0;
-extern sColor_179798 D_004C5FE0;
+extern sColor_179798 cfm_sav_Render_Halo_SUN_kSunColour_9;
+extern sColor_179798 cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_9;
+extern sColor_179798 cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_9;
+extern sColor_179798 cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_9;
+extern sColor_179798 cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_9;
+extern sColor_179798 cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_9;
 extern sColor_179798 D_004C5FF0;
 extern sColor_179798 D_004C6000;
 extern sColor_179798 D_004C6010;
@@ -6080,7 +6080,7 @@ extern "C" void func_00179798_impl(int initialize, int priority) __asm__("func_0
  * Runs the static constructors of this unit's globals (g++'s static initialization; there is nothing to destroy).
  *
  * Only priority 0xFFFF with @p initialize set does anything: it constructs the 56 four-float constants
- * D_004C5F90..D_004C6300 (the colour and blend vectors every unit of this kind sets up; nothing else in the ELF reads
+ * cfm_sav_Render_Halo_SUN_kSunColour_9..D_004C6300 (the colour and blend vectors every unit of this kind sets up; nothing else in the ELF reads
  * these copies), then the two-word slot D_004A4DF8 (a byte 0xFF followed by the 24-bit value 0xFFFFFF). func_00179FA8
  * calls it with (1, 0xFFFF).
  *
@@ -6090,12 +6090,12 @@ extern "C" void func_00179798_impl(int initialize, int priority) __asm__("func_0
 extern "C" void func_00179798_impl(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
-        new (&D_004C5F90) sColor_179798(1.0f, 1.0f, 1.0f, 0.5f);
-        new (&D_004C5FA0) sColor_179798(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
-        new (&D_004C5FB0) sColor_179798(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
-        new (&D_004C5FC0) sColor_179798(0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
-        new (&D_004C5FD0) sColor_179798(0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
-        new (&D_004C5FE0) sColor_179798(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_kSunColour_9) sColor_179798(1.0f, 1.0f, 1.0f, 0.5f);
+        new (&cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_9) sColor_179798(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_9) sColor_179798(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_9) sColor_179798(0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
+        new (&cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_9) sColor_179798(0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_9) sColor_179798(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
         new (&D_004C5FF0) sColor_179798(0.4411740005016327f, 0.41388601064682007f, 0.3211260139942169f, 0.4398239850997925f);
         new (&D_004C6000) sColor_179798(0.500997006893158f, 0.24849599599838257f, 1.0f, 1.0f);
         new (&D_004C6010) sColor_179798(0.27687299251556396f, 0.6395620107650757f, 0.13423900306224823f, 0.0f);

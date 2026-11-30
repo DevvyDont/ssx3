@@ -4754,12 +4754,12 @@ extern sIdx D_004A4C68;
 extern sIdx D_004A4C70;
 extern sIdx D_004A4C78;
 extern sIdx D_004A4C80;
-extern float D_004A5E60[4];
-extern float D_004A5E70[4];
-extern float D_004A5E80[4];
-extern float D_004A5E90[4];
-extern float D_004A5EA0[4];
-extern float D_004A5EB0[4];
+extern float cfm_sav_Render_Halo_SUN_kSunColour_4[4];
+extern float cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_4[4];
+extern float cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_4[4];
+extern float cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_4[4];
+extern float cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_4[4];
+extern float cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_4[4];
 extern float D_004A5EC0[4];
 extern float D_004A5ED0[4];
 extern float D_004A5EE0[4];
@@ -4825,7 +4825,7 @@ void sti_0013FB20(int init, int prio) __asm__("__sti__all_in_one_ai_cpp");
  * Static initializer of the AI unit (all_in_one_ai.cpp): sets its constant tables and builds the terminal-velocity
  * table.
  *
- * Runs only when @p init is set and @p prio is 0xFFFF. It writes dozens of 4-float colour/curve constants (D_004A5E60
+ * Runs only when @p init is set and @p prio is 0xFFFF. It writes dozens of 4-float colour/curve constants (cfm_sav_Render_Halo_SUN_kSunColour_4
  * ... kRiderBoxOffset), the packed anim-id words kAnimIDInvalid_2 (-1) and D_004A4C18 ... D_004A4C80 (0 ... 13), kHighSpeedCollideThresh =
  * 2222.22 (80 kph in cm/s), nFinishLineControl_kFinishStopThreshCPS = 277.78 (10 kph), angle limits in radians (45, 5,
  * 100, 20 and 360 degrees) and seven 4-key (x, y) curves, and calls InitTerminalVelocityTable (On Tour InitTerminalVelocityTable).
@@ -4838,30 +4838,30 @@ void sti_0013FB20(int init, int prio) __asm__("__sti__all_in_one_ai_cpp");
 void sti_0013FB20(int init, int prio)
 {
     if (prio == DEFAULT_INIT_PRIORITY && init) {
-        D_004A5E60[0] = 1.0f;
-        D_004A5E60[1] = 1.0f;
-        D_004A5E60[2] = 1.0f;
-        D_004A5E60[3] = 0.5f;
-        D_004A5E70[0] = 0.499868006f;
-        D_004A5E70[1] = 1.0f;
-        D_004A5E70[2] = 1.0f;
-        D_004A5E70[3] = 0.0f;
-        D_004A5E80[0] = 0.129517004f;
-        D_004A5E80[1] = 1.0f;
-        D_004A5E80[2] = 1.0f;
-        D_004A5E80[3] = 0.0f;
-        D_004A5E90[0] = 0.224269003f;
-        D_004A5E90[1] = 0.940231025f;
-        D_004A5E90[2] = 0.54250598f;
-        D_004A5E90[3] = 0.000403000013f;
-        D_004A5EA0[0] = 0.465207994f;
-        D_004A5EA0[1] = 0.321705014f;
-        D_004A5EA0[2] = 0.994343996f;
-        D_004A5EA0[3] = 0.0f;
-        D_004A5EB0[0] = 0.177926004f;
-        D_004A5EB0[1] = 1.0f;
-        D_004A5EB0[2] = 1.0f;
-        D_004A5EB0[3] = 0.0f;
+        cfm_sav_Render_Halo_SUN_kSunColour_4[0] = 1.0f;
+        cfm_sav_Render_Halo_SUN_kSunColour_4[1] = 1.0f;
+        cfm_sav_Render_Halo_SUN_kSunColour_4[2] = 1.0f;
+        cfm_sav_Render_Halo_SUN_kSunColour_4[3] = 0.5f;
+        cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_4[0] = 0.499868006f;
+        cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_4[1] = 1.0f;
+        cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_4[2] = 1.0f;
+        cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_4[3] = 0.0f;
+        cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_4[0] = 0.129517004f;
+        cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_4[1] = 1.0f;
+        cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_4[2] = 1.0f;
+        cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_4[3] = 0.0f;
+        cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_4[0] = 0.224269003f;
+        cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_4[1] = 0.940231025f;
+        cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_4[2] = 0.54250598f;
+        cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_4[3] = 0.000403000013f;
+        cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_4[0] = 0.465207994f;
+        cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_4[1] = 0.321705014f;
+        cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_4[2] = 0.994343996f;
+        cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_4[3] = 0.0f;
+        cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_4[0] = 0.177926004f;
+        cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_4[1] = 1.0f;
+        cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_4[2] = 1.0f;
+        cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_4[3] = 0.0f;
         D_004A5EC0[0] = 0.441174001f;
         D_004A5EC0[1] = 0.413886011f;
         D_004A5EC0[2] = 0.321126014f;

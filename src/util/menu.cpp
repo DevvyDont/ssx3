@@ -5167,9 +5167,9 @@ struct sGraphPt_D0EF8 {
 
 
 extern char str_comma[];
-extern sColor D_004D53C0;
-extern sColor D_004D53D0;
-extern sColor D_004D53E0;
+extern sColor kGraphBackColor;
+extern sColor kGraphLineColor;
+extern sColor kGraphCursorColor;
 // The focused-row style passed to the menu's frame draw is the line colour of the graph's axis.
 extern sColor kBoxSelectedColor_c __asm__("kBoxSelectedColor");
 
@@ -5212,10 +5212,10 @@ static inline void SetDepth_D0EF8(sRenderState* rs, int base, int layer)
  * kTextUnselectedColor, alpha 1) and ShadowOffset (2, 2), and draws the caption at rect.x + 16. With IsEditMode and the
  * focus it prints prettyFloat(x) + "," + prettyFloat(y) of point OnPoint one line lower at rect.x + 32. The
  * plot box (100 wide, rect.h - 12 high, or - 24 when edited) is centred vertically, 16 from the right edge, and filled
- * in D_004D53C0 with texture -1 (drawTexturedScreenQuad); the y axis is flipped (MaxPoint.y at the top). Each further
+ * in kGraphBackColor with texture -1 (drawTexturedScreenQuad); the y axis is flipped (MaxPoint.y at the top). Each further
  * layer is drawn one step higher in the draw state's 5-bit field at word +0x8 bits 5-9: the y = 0 line in kBoxSelectedColor
- * when the y range spans 0, the polyline through the points in D_004D53D0 (GrMan's vtable slot 73, 2-vertex lines), and
- * in edit mode a 5x5 marker on the current point in D_004D53E0. Restores the field at the end.
+ * when the y range spans 0, the polyline through the points in kGraphLineColor (GrMan's vtable slot 73, 2-vertex lines), and
+ * in edit mode a 5x5 marker on the current point in kGraphCursorColor. Restores the field at the end.
  *
  * @param rect  the row's rect (x, y, w, h)
  */
@@ -5255,10 +5255,10 @@ void cGraphMenuItem::render(tRect* rect)
     sVtxF quadVerts[4];
     int i;
     for (i = 0; i < 4; i++) {
-        quadVerts[i].a = (int)(D_004D53C0.a * 128.0f);
-        quadVerts[i].r = (int)(D_004D53C0.r * 128.0f);
-        quadVerts[i].g = (int)(D_004D53C0.g * 128.0f);
-        quadVerts[i].b = (int)(D_004D53C0.b * 128.0f);
+        quadVerts[i].a = (int)(kGraphBackColor.a * 128.0f);
+        quadVerts[i].r = (int)(kGraphBackColor.r * 128.0f);
+        quadVerts[i].g = (int)(kGraphBackColor.g * 128.0f);
+        quadVerts[i].b = (int)(kGraphBackColor.b * 128.0f);
         quadVerts[i].q = 1.0f;
     }
     *GrMan->m_pCurrentDrawState->m_textureState.m_texid = -1;
@@ -5297,10 +5297,10 @@ void cGraphMenuItem::render(tRect* rect)
     }
     SetDepth_D0EF8(((cRenderCtx*)GrMan)->top, old, 2);
     for (i = 0; i < 2; i++) {
-        quadVerts[i].a = (int)(D_004D53D0.a * 128.0f);
-        quadVerts[i].r = (int)(D_004D53D0.r * 128.0f);
-        quadVerts[i].g = (int)(D_004D53D0.g * 128.0f);
-        quadVerts[i].b = (int)(D_004D53D0.b * 128.0f);
+        quadVerts[i].a = (int)(kGraphLineColor.a * 128.0f);
+        quadVerts[i].r = (int)(kGraphLineColor.r * 128.0f);
+        quadVerts[i].g = (int)(kGraphLineColor.g * 128.0f);
+        quadVerts[i].b = (int)(kGraphLineColor.b * 128.0f);
     }
     for (i = 1; i < NumPoints; i++) {
         float x0 = GraphX_D0EF8(((sGraphPt_D0EF8*)Points)[i - 1], sx, ox);
@@ -5323,10 +5323,10 @@ void cGraphMenuItem::render(tRect* rect)
     if (IsEditMode) {
         SetDepth_D0EF8(((cRenderCtx*)GrMan)->top, old, 3);
         for (i = 0; i < 4; i++) {
-            quadVerts[i].a = (int)(D_004D53E0.a * 128.0f);
-            quadVerts[i].r = (int)(D_004D53E0.r * 128.0f);
-            quadVerts[i].g = (int)(D_004D53E0.g * 128.0f);
-            quadVerts[i].b = (int)(D_004D53E0.b * 128.0f);
+            quadVerts[i].a = (int)(kGraphCursorColor.a * 128.0f);
+            quadVerts[i].r = (int)(kGraphCursorColor.r * 128.0f);
+            quadVerts[i].g = (int)(kGraphCursorColor.g * 128.0f);
+            quadVerts[i].b = (int)(kGraphCursorColor.b * 128.0f);
         }
         float markerRect[4];
         float tt[4];

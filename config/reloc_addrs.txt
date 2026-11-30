@@ -44,7 +44,7 @@ rom:0x99B44 reloc:MIPS_HI16 symbol:str_pct_d_b
 // object/splinemodifier cRailModifier__cRailModifier (tools/gen/reloc_from_diff.py)
 rom:0x25CE9C reloc:MIPS_HI16 symbol:cRailLink_vtbl
 // object/flexbridgenode cFlexRailNode_render (tools/gen/reloc_from_diff.py)
-rom:0x24917C reloc:MIPS_LO16 symbol:D_004FF6C0
+rom:0x24917C reloc:MIPS_LO16 symbol:cFlexRailNode_render_t
 // object/animnode cFloatingNode_cFloatingNode (tools/gen/reloc_from_diff.py)
 rom:0x24FC84 reloc:MIPS_HI16 symbol:cFloatingNode_vtbl
 rom:0x24FC8C reloc:MIPS_LO16 symbol:cFloatingNode_vtbl
@@ -166,9 +166,9 @@ rom:0x15235C reloc:MIPS_LO16 symbol:D_004D1C08
 rom:0x152474 reloc:MIPS_HI16 symbol:D_004D1C68
 rom:0x152488 reloc:MIPS_LO16 symbol:D_004D1C68
 rom:0x15249C reloc:MIPS_LO16 symbol:D_004D1C68
-rom:0x184EA4 reloc:MIPS_HI16 symbol:D_004D37A8
-rom:0x184EC0 reloc:MIPS_LO16 symbol:D_004D37A8
-rom:0x184F20 reloc:MIPS_LO16 symbol:D_004D37A8
+rom:0x184EA4 reloc:MIPS_HI16 symbol:cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_18
+rom:0x184EC0 reloc:MIPS_LO16 symbol:cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_18
+rom:0x184F20 reloc:MIPS_LO16 symbol:cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_18
 rom:0x18536C reloc:MIPS_HI16 symbol:D_004D39E8
 rom:0x185390 reloc:MIPS_LO16 symbol:D_004D39E8
 rom:0x1853EC reloc:MIPS_HI16 symbol:D_004D39F8
@@ -329,8 +329,8 @@ rom:0x261484 reloc:MIPS_HI16 symbol:D_004FFA30
 rom:0x2614A8 reloc:MIPS_HI16 symbol:D_004FFA60
 rom:0x2614D0 reloc:MIPS_LO16 symbol:D_004FFA30
 rom:0x2614EC reloc:MIPS_LO16 symbol:D_004FFA30
-rom:0x2614F4 reloc:MIPS_HI16 symbol:D_004FF750
-rom:0x2614FC reloc:MIPS_LO16 symbol:D_004FF750
+rom:0x2614F4 reloc:MIPS_HI16 symbol:cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_28
+rom:0x2614FC reloc:MIPS_LO16 symbol:cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_28
 rom:0x26151C reloc:MIPS_LO16 symbol:D_004FFA60
 rom:0x261588 reloc:MIPS_HI16 symbol:D_004FFAB0
 rom:0x2615A4 reloc:MIPS_HI16 symbol:D_004FFB00
@@ -396,10 +396,10 @@ rom:0x2CD3B0 reloc:MIPS_LO16 symbol:D_00515D44
 rom:0x2CD404 reloc:MIPS_LO16 symbol:D_00515D44
 rom:0x2CD41C reloc:MIPS_LO16 symbol:D_00515D44
 // render/bezierman cPS2BezierMan_Init (tools/gen/reloc_from_diff.py)
-rom:0x28C008 reloc:MIPS_HI16 symbol:D_005049C0 addend:0x40
-rom:0x28C010 reloc:MIPS_LO16 symbol:D_005049C0 addend:0x40
-rom:0x28C078 reloc:MIPS_HI16 symbol:D_005049C0 addend:0x1C0
-rom:0x28C080 reloc:MIPS_LO16 symbol:D_005049C0 addend:0x1C0
+rom:0x28C008 reloc:MIPS_HI16 symbol:cPS2BezierMan_shineBaseMatrix addend:0x40
+rom:0x28C010 reloc:MIPS_LO16 symbol:cPS2BezierMan_shineBaseMatrix addend:0x40
+rom:0x28C078 reloc:MIPS_HI16 symbol:cPS2BezierMan_shineBaseMatrix addend:0x1C0
+rom:0x28C080 reloc:MIPS_LO16 symbol:cPS2BezierMan_shineBaseMatrix addend:0x1C0
 // fe/ovstatepause cOVState_REWARDS_updateMenu (tools/gen/reloc_from_diff.py)
 rom:0x100D38 reloc:MIPS_HI16 symbol:str_up
 rom:0x100D40 reloc:MIPS_HI16 symbol:str_down
@@ -445,7 +445,7 @@ rom:0x1446B0 reloc:MIPS_LO16 symbol:D_004C9418
 
 // Unpaired %hi/%lo uses found by diffing near-miss candidates (same text, value-checked).
 // scripter/ssxscriptengine cSSXScriptEngine_GetAnchorOrientation (tools/gen/reloc_from_diff.py)
-rom:0x17B384 reloc:MIPS_LO16 symbol:D_004D3770
+rom:0x17B384 reloc:MIPS_LO16 symbol:cSSXScriptEngine_GetAnchorOrientation_kPodiumOffsetTable
 
 // Unpaired %hi/%lo uses found by diffing near-miss candidates (same text, value-checked).
 // world/wscriptcache func_003AD290 (tools/gen/reloc_from_diff.py)
@@ -460,23 +460,23 @@ rom:0x2AE81C reloc:MIPS_LO16 symbol:D_005092C0
 rom:0x2AE950 reloc:MIPS_LO16 symbol:D_00509360
 rom:0x2AEACC reloc:MIPS_LO16 symbol:D_005093F0
 // visualfx/worldlightman func_002F6B88 (tools/gen/reloc_from_diff.py)
-rom:0x1F7C6C reloc:MIPS_LO16 symbol:D_004D57F0
-rom:0x1F7C94 reloc:MIPS_LO16 symbol:D_004D5800
+rom:0x1F7C6C reloc:MIPS_LO16 symbol:cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_21
+rom:0x1F7C94 reloc:MIPS_LO16 symbol:cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_21
 rom:0x1F7CDC reloc:MIPS_LO16 symbol:D_004D5820
-rom:0x1F7CFC reloc:MIPS_LO16 symbol:D_004D57B0
+rom:0x1F7CFC reloc:MIPS_LO16 symbol:cfm_sav_Render_Halo_SUN_kSunColour_21
 rom:0x1F7DA8 reloc:MIPS_LO16 symbol:D_004D5840
 rom:0x1F7E18 reloc:MIPS_HI16 symbol:D_004D5870
 rom:0x1F7E20 reloc:MIPS_LO16 symbol:D_004D5870
 rom:0x1F7E74 reloc:MIPS_HI16 symbol:D_004D58D0
 rom:0x1F7EA8 reloc:MIPS_LO16 symbol:D_004D58D0
-rom:0x1F7F28 reloc:MIPS_HI16 symbol:D_004D5B50
+rom:0x1F7F28 reloc:MIPS_HI16 symbol:cAngerFX_aggression2Colour
 rom:0x1F831C reloc:MIPS_HI16 symbol:D_004D5AF0
-rom:0x1F8374 reloc:MIPS_LO16 symbol:D_004D5B50
+rom:0x1F8374 reloc:MIPS_LO16 symbol:cAngerFX_aggression2Colour
 rom:0x1F8384 reloc:MIPS_LO16 symbol:D_004D5AF0
 rom:0x1F8394 reloc:MIPS_HI16 symbol:D_004D5B00
 rom:0x1F83A0 reloc:MIPS_LO16 symbol:D_004D5B00
-rom:0x1F83F4 reloc:MIPS_LO16 symbol:D_004D5B50
-rom:0x1F84B0 reloc:MIPS_LO16 symbol:D_004D5B60
+rom:0x1F83F4 reloc:MIPS_LO16 symbol:cAngerFX_aggression2Colour
+rom:0x1F84B0 reloc:MIPS_LO16 symbol:cAngerFX_aggressionLowColour
 rom:0x1F85C0 reloc:MIPS_HI16 symbol:D_004FAB10
 rom:0x1F85D0 reloc:MIPS_LO16 symbol:D_004FAB10
 // ai/control/handplantcontrol __sti__all_in_one_ai_cpp (tools/gen/reloc_from_diff.py)
@@ -493,9 +493,9 @@ rom:0x41330 reloc:MIPS_LO16 symbol:kRiderBoxOffset
 rom:0x414A4 reloc:MIPS_LO16 symbol:D_004A6210
 rom:0x4150C reloc:MIPS_LO16 symbol:D_004A6230
 // animation/gameanimmap func_003150F8 (tools/gen/reloc_from_diff.py)
-rom:0x216138 reloc:MIPS_HI16 symbol:D_004FE430
-rom:0x216154 reloc:MIPS_LO16 symbol:D_004FE430
-rom:0x2161B4 reloc:MIPS_LO16 symbol:D_004FE430
+rom:0x216138 reloc:MIPS_HI16 symbol:cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_25
+rom:0x216154 reloc:MIPS_LO16 symbol:cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_25
+rom:0x2161B4 reloc:MIPS_LO16 symbol:cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_25
 rom:0x2164A8 reloc:MIPS_HI16 symbol:D_004FE5A0
 rom:0x2164B0 reloc:MIPS_LO16 symbol:D_004FE5A0
 rom:0x2164B8 reloc:MIPS_LO16 symbol:D_004FE5A0

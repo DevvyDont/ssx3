@@ -1822,12 +1822,12 @@ static inline void initColour(tARGB* c, float a, float r, float g, float b)
 }
 
 extern tAnimID D_004A54C0;
-extern tARGB D_004D53F0;
-extern tARGB D_004D5400;
-extern tARGB D_004D5410;
-extern tARGB D_004D5420;
-extern tARGB D_004D5430;
-extern tARGB D_004D5440;
+extern tARGB cfm_sav_Render_Halo_SUN_kSunColour_20;
+extern tARGB cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_20;
+extern tARGB cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_20;
+extern tARGB cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_20;
+extern tARGB cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_20;
+extern tARGB cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_20;
 extern tARGB D_004D5450;
 extern tARGB D_004D5460;
 extern tARGB D_004D5470;
@@ -1882,7 +1882,7 @@ extern tARGB D_004D5760;
 /**
  * Constructs this unit's static four-float values (a g++ static-initialization function).
  *
- * Only for @p initialize nonzero and @p priority 0xFFFF: fills the 56 16-byte values D_004D53F0 to D_004D5760 with
+ * Only for @p initialize nonzero and @p priority 0xFFFF: fills the 56 16-byte values cfm_sav_Render_Halo_SUN_kSunColour_20 to D_004D5760 with
  * their constant floats, and sets both bit-fields of D_004A54C0 (8 and 24 bits) to -1. func_002D48D0 calls it.
  *
  * @param initialize  nonzero to construct
@@ -1891,12 +1891,12 @@ extern tARGB D_004D5760;
 extern "C" void func_002D40C0(int initialize, int priority)
 {
     if (priority == 0xFFFF && initialize != 0) {
-        initColour(&D_004D53F0, 1.0f, 1.0f, 1.0f, 0.5f);
-        initColour(&D_004D5400, 0.4998680055141449f, 1.0f, 1.0f, 0.0f);
-        initColour(&D_004D5410, 0.12951700389385223f, 1.0f, 1.0f, 0.0f);
-        initColour(&D_004D5420, 0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
-        initColour(&D_004D5430, 0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
-        initColour(&D_004D5440, 0.17792600393295288f, 1.0f, 1.0f, 0.0f);
+        initColour(&cfm_sav_Render_Halo_SUN_kSunColour_20, 1.0f, 1.0f, 1.0f, 0.5f);
+        initColour(&cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_20, 0.4998680055141449f, 1.0f, 1.0f, 0.0f);
+        initColour(&cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_20, 0.12951700389385223f, 1.0f, 1.0f, 0.0f);
+        initColour(&cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_20, 0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
+        initColour(&cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_20, 0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
+        initColour(&cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_20, 0.17792600393295288f, 1.0f, 1.0f, 0.0f);
         initColour(&D_004D5450, 0.4411740005016327f, 0.41388601064682007f, 0.3211260139942169f, 0.4398239850997925f);
         initColour(&D_004D5460, 0.500997006893158f, 0.24849599599838257f, 1.0f, 1.0f);
         initColour(&D_004D5470, 0.27687299251556396f, 0.6395620107650757f, 0.13423900306224823f, 0.0f);

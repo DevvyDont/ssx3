@@ -499,11 +499,11 @@ INCLUDE_ASM("render/particle", cDynamicColourEmitter_reset);
 
 // Function-local static `sRGBA black(0,0,0,0)` and its init guard, spelled out
 // as the globals splat named.
-extern unsigned char D_004A5998;
+extern unsigned char cDynamicColourEmitter_reset_clearColour;
 extern unsigned char D_004A5999;
 extern unsigned char D_004A599A;
 extern unsigned char D_004A599B;
-extern int D_004A599C;
+extern int cDynamicColourEmitter_reset_initFlag;
 
 /**
  * Resets a colour emitter: runs the base reset, then sets every colour to transparent black.
@@ -515,14 +515,14 @@ void cDynamicColourEmitter::reset()
     int i;
     cBaseClass_DynamicEmitter::reset();
     for (i = 0; i < m_numSubEmitters; i++) {
-        if (D_004A599C == 0) {
-            D_004A5998 = 0;
+        if (cDynamicColourEmitter_reset_initFlag == 0) {
+            cDynamicColourEmitter_reset_clearColour = 0;
             D_004A5999 = 0;
             D_004A599A = 0;
             D_004A599B = 0;
-            D_004A599C = 1;
+            cDynamicColourEmitter_reset_initFlag = 1;
         }
-        m_colours[i] = *(tPackedRGBA*)&D_004A5998;
+        m_colours[i] = *(tPackedRGBA*)&cDynamicColourEmitter_reset_clearColour;
     }
 }
 #endif
@@ -8783,8 +8783,8 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_DrawSphere);
 
 
 
-extern t4Vector D_004FFBC0[];
-extern int D_004A59A0;
+extern t4Vector cPS2GraphicsMan_DrawSphere_circleTable[];
+extern int cPS2GraphicsMan_DrawSphere_initFlag;
 
 // PORT: PS2-only VU0 inline asm (matrix copy); the PC port needs a C fallback.
 static inline void CopyMat2170(t4Matrix* dst, const t4Matrix* src)
@@ -8861,7 +8861,7 @@ static inline t4Vector Add2170(const t4Vector& a, const t4Vector& b)
  *
  * Transforms @p pos by the view matrix (virtual GetView, slot 35) and returns when its view depth is more than 3000.
  * @p segs > 0 sets the step through the 16-point circle table; otherwise the step is 4 beyond 2000 units, 2 beyond 750
- * and 1 nearer. The first call fills the static unit-circle table D_004FFBC0 (flag D_004A59A0).
+ * and 1 nearer. The first call fills the static unit-circle table cPS2GraphicsMan_DrawSphere_circleTable (flag cPS2GraphicsMan_DrawSphere_initFlag).
  *
  * Sets the current draw state untextured (texture id -1, bits 0x7C of its word 1 to 4), pushes the view and loads the
  * identity (slots 31 and 37), then builds the points centre + table[k] * radius in view space, closed back to the
@@ -8894,72 +8894,72 @@ void cPS2GraphicsMan::DrawSphere(t4Vector* pos, float* col, float radius, int se
     } else {
         step = 1;
     }
-    if (D_004A59A0 == 0) {
-        D_004FFBC0[0].x = 0.0f;
-        D_004FFBC0[0].y = 1.0f;
-        D_004FFBC0[0].z = 0.0f;
-        D_004FFBC0[0].w = 0.0f;
-        D_004FFBC0[1].x = 0.3799999952316284f;
-        D_004FFBC0[1].y = 0.9200000166893005f;
-        D_004FFBC0[1].z = 0.0f;
-        D_004FFBC0[1].w = 0.0f;
-        D_004FFBC0[2].x = 0.7099999785423279f;
-        D_004FFBC0[2].y = 0.7099999785423279f;
-        D_004FFBC0[2].z = 0.0f;
-        D_004FFBC0[2].w = 0.0f;
-        D_004FFBC0[3].x = 0.9200000166893005f;
-        D_004FFBC0[3].y = 0.3799999952316284f;
-        D_004FFBC0[3].z = 0.0f;
-        D_004FFBC0[3].w = 0.0f;
-        D_004FFBC0[4].x = 1.0f;
-        D_004FFBC0[4].y = 0.0f;
-        D_004FFBC0[4].z = 0.0f;
-        D_004FFBC0[4].w = 0.0f;
-        D_004FFBC0[5].x = 0.9200000166893005f;
-        D_004FFBC0[5].y = -0.3799999952316284f;
-        D_004FFBC0[5].z = 0.0f;
-        D_004FFBC0[5].w = 0.0f;
-        D_004FFBC0[6].x = 0.7099999785423279f;
-        D_004FFBC0[6].y = -0.7099999785423279f;
-        D_004FFBC0[6].z = 0.0f;
-        D_004FFBC0[6].w = 0.0f;
-        D_004FFBC0[7].x = 0.3799999952316284f;
-        D_004FFBC0[7].y = -0.9200000166893005f;
-        D_004FFBC0[7].z = 0.0f;
-        D_004FFBC0[7].w = 0.0f;
-        D_004FFBC0[8].x = 0.0f;
-        D_004FFBC0[8].y = -1.0f;
-        D_004FFBC0[8].z = 0.0f;
-        D_004FFBC0[8].w = 0.0f;
-        D_004FFBC0[9].x = -0.3799999952316284f;
-        D_004FFBC0[9].y = -0.9200000166893005f;
-        D_004FFBC0[9].z = 0.0f;
-        D_004FFBC0[9].w = 0.0f;
-        D_004FFBC0[10].x = -0.7099999785423279f;
-        D_004FFBC0[10].y = -0.7099999785423279f;
-        D_004FFBC0[10].z = 0.0f;
-        D_004FFBC0[10].w = 0.0f;
-        D_004FFBC0[11].x = -0.9200000166893005f;
-        D_004FFBC0[11].y = -0.3799999952316284f;
-        D_004FFBC0[11].z = 0.0f;
-        D_004FFBC0[11].w = 0.0f;
-        D_004FFBC0[12].x = -1.0f;
-        D_004FFBC0[12].y = 0.0f;
-        D_004FFBC0[12].z = 0.0f;
-        D_004FFBC0[12].w = 0.0f;
-        D_004FFBC0[13].x = -0.9200000166893005f;
-        D_004FFBC0[13].y = 0.3799999952316284f;
-        D_004FFBC0[13].z = 0.0f;
-        D_004FFBC0[13].w = 0.0f;
-        D_004FFBC0[14].x = -0.7099999785423279f;
-        D_004FFBC0[14].y = 0.7099999785423279f;
-        D_004FFBC0[14].z = 0.0f;
-        D_004FFBC0[14].w = 0.0f;
-        D_004FFBC0[15].x = -0.3799999952316284f;
-        D_004FFBC0[15].y = 0.9200000166893005f;
-        D_004FFBC0[15].z = 0.0f;
-        D_004FFBC0[15].w = 0.0f;
-        D_004A59A0 = 1;
+    if (cPS2GraphicsMan_DrawSphere_initFlag == 0) {
+        cPS2GraphicsMan_DrawSphere_circleTable[0].x = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[0].y = 1.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[0].z = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[0].w = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[1].x = 0.3799999952316284f;
+        cPS2GraphicsMan_DrawSphere_circleTable[1].y = 0.9200000166893005f;
+        cPS2GraphicsMan_DrawSphere_circleTable[1].z = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[1].w = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[2].x = 0.7099999785423279f;
+        cPS2GraphicsMan_DrawSphere_circleTable[2].y = 0.7099999785423279f;
+        cPS2GraphicsMan_DrawSphere_circleTable[2].z = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[2].w = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[3].x = 0.9200000166893005f;
+        cPS2GraphicsMan_DrawSphere_circleTable[3].y = 0.3799999952316284f;
+        cPS2GraphicsMan_DrawSphere_circleTable[3].z = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[3].w = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[4].x = 1.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[4].y = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[4].z = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[4].w = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[5].x = 0.9200000166893005f;
+        cPS2GraphicsMan_DrawSphere_circleTable[5].y = -0.3799999952316284f;
+        cPS2GraphicsMan_DrawSphere_circleTable[5].z = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[5].w = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[6].x = 0.7099999785423279f;
+        cPS2GraphicsMan_DrawSphere_circleTable[6].y = -0.7099999785423279f;
+        cPS2GraphicsMan_DrawSphere_circleTable[6].z = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[6].w = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[7].x = 0.3799999952316284f;
+        cPS2GraphicsMan_DrawSphere_circleTable[7].y = -0.9200000166893005f;
+        cPS2GraphicsMan_DrawSphere_circleTable[7].z = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[7].w = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[8].x = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[8].y = -1.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[8].z = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[8].w = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[9].x = -0.3799999952316284f;
+        cPS2GraphicsMan_DrawSphere_circleTable[9].y = -0.9200000166893005f;
+        cPS2GraphicsMan_DrawSphere_circleTable[9].z = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[9].w = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[10].x = -0.7099999785423279f;
+        cPS2GraphicsMan_DrawSphere_circleTable[10].y = -0.7099999785423279f;
+        cPS2GraphicsMan_DrawSphere_circleTable[10].z = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[10].w = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[11].x = -0.9200000166893005f;
+        cPS2GraphicsMan_DrawSphere_circleTable[11].y = -0.3799999952316284f;
+        cPS2GraphicsMan_DrawSphere_circleTable[11].z = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[11].w = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[12].x = -1.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[12].y = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[12].z = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[12].w = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[13].x = -0.9200000166893005f;
+        cPS2GraphicsMan_DrawSphere_circleTable[13].y = 0.3799999952316284f;
+        cPS2GraphicsMan_DrawSphere_circleTable[13].z = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[13].w = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[14].x = -0.7099999785423279f;
+        cPS2GraphicsMan_DrawSphere_circleTable[14].y = 0.7099999785423279f;
+        cPS2GraphicsMan_DrawSphere_circleTable[14].z = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[14].w = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[15].x = -0.3799999952316284f;
+        cPS2GraphicsMan_DrawSphere_circleTable[15].y = 0.9200000166893005f;
+        cPS2GraphicsMan_DrawSphere_circleTable[15].z = 0.0f;
+        cPS2GraphicsMan_DrawSphere_circleTable[15].w = 0.0f;
+        cPS2GraphicsMan_DrawSphere_initFlag = 1;
     }
     m_pCurrentDrawState->m_textureState.m_texid[0] = -1;
     m_pCurrentDrawState->m_bitGroups[1] = (((int)(m_pCurrentDrawState)->m_bitGroups[1]) & ~0x7C) | 4;
@@ -8973,7 +8973,7 @@ void cPS2GraphicsMan::DrawSphere(t4Vector* pos, float* col, float radius, int se
         verts[i].g = (int)(col[2] * 128.0f);
         verts[i].b = (int)(col[3] * 128.0f);
         verts[i].a = (int)(col[0] * 128.0f);
-        t4Vector circlePoint = Add2170(viewCenter, Scale2170(D_004FFBC0[k], radius));
+        t4Vector circlePoint = Add2170(viewCenter, Scale2170(cPS2GraphicsMan_DrawSphere_circleTable[k], radius));
         verts[i].p = circlePoint;
         i++;
     }
@@ -8981,7 +8981,7 @@ void cPS2GraphicsMan::DrawSphere(t4Vector* pos, float* col, float radius, int se
     verts[i].g = (int)(col[2] * 128.0f);
     verts[i].b = (int)(col[3] * 128.0f);
     verts[i].a = (int)(col[0] * 128.0f);
-    t4Vector circlePoint = Add2170(viewCenter, Scale2170(D_004FFBC0[0], radius));
+    t4Vector circlePoint = Add2170(viewCenter, Scale2170(cPS2GraphicsMan_DrawSphere_circleTable[0], radius));
     verts[i].p = circlePoint;
     i++;
     RenderLineStrip(i, verts, 0);
@@ -12483,14 +12483,14 @@ struct sVEnt_9CB8 {
 };
 
 extern float D_004A43C0[];
-extern int D_004A59A4;
+extern int cIrradiance_addSunTerm_initFlag;
 extern char* cGraphicsMan_TheGraphicsMan_9CB8 __asm__("cGraphicsMan_TheGraphicsMan");
 extern t4Vector t4vect_Origin;
 extern t4Vector t4vect_XAxis_9CB8 __asm__("t4vect_XAxis");
 extern t4Vector t4vect_YAxis_9CB8 __asm__("t4vect_YAxis");
 extern t4Vector t4vect_ZAxis_9CB8 __asm__("t4vect_ZAxis");
 extern sMat_9CB8 t4mat_Identity_9CB8 __asm__("t4mat_Identity");
-extern sMat_9CB8 D_00500C60;
+extern sMat_9CB8 cIrradiance_addSunTerm_axisSwapMatrix;
 
 extern "C" void fSinCos(float* s, float* c, float angle);
 extern "C" float func_0031C128(float x);
@@ -12824,7 +12824,7 @@ static inline void RotateAxis_9CB8(sMat_9CB8* R, const t4Vector* axis, float ang
  * position comes from the graphics manager's view (virtual slot 35, cPS2GraphicsMan_GetView__FPv); the direction from
  * it to *@p sunp gives an elevation (func_0031C228) and an azimuth (from func_0031C128 against the x axis). A rotation
  * built from them (translate to the eye, rotate about y by -elevation and z by -azimuth, then a fixed axis swap held in
- * the function-static D_00500C60, set up on first use with guard D_004A59A4) is reduced to 3 x 3 and applied to the
+ * the function-static cIrradiance_addSunTerm_axisSwapMatrix, set up on first use with guard cIrradiance_addSunTerm_initFlag) is reduced to 3 x 3 and applied to the
  * lobe by func_00389840; the result times @p scale * 0.7500066 is added with cIrradiance_addScaledW. cIrradiance_buildDefault calls it.
  *
  * @param out  the set to add to
@@ -12878,13 +12878,13 @@ extern "C" void cIrradiance_addSunTerm(t4Vector* out, void* sunp, float scale)
     RotateAxis_9CB8(&sunFrame, &t4vect_YAxis_9CB8, -elev);
     RotateAxis_9CB8(&sunFrame, &t4vect_ZAxis_9CB8, -azim);
     MMI_TRANSPOSE4(&sunFrame);
-    // NOTE: D_00500C60 is a function-static matrix and D_004A59A4 its first-use guard.
-    if (D_004A59A4 == 0) {
-        SetCols_9CB8(&D_00500C60, 0.0f, -1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f,
+    // NOTE: cIrradiance_addSunTerm_axisSwapMatrix is a function-static matrix and cIrradiance_addSunTerm_initFlag its first-use guard.
+    if (cIrradiance_addSunTerm_initFlag == 0) {
+        SetCols_9CB8(&cIrradiance_addSunTerm_axisSwapMatrix, 0.0f, -1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f,
                      1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f);
-        D_004A59A4 = 1;
+        cIrradiance_addSunTerm_initFlag = 1;
     }
-    sMat_9CB8 basisRotation = Mul_9CB8(D_00500C60, sunFrame);
+    sMat_9CB8 basisRotation = Mul_9CB8(cIrradiance_addSunTerm_axisSwapMatrix, sunFrame);
     sMat3_9CB8 rotation3x3 = ToMat3_9CB8(basisRotation);
     func_00389840(prm, &rotation3x3, 3, 3);
     cIrradiance_addScaledW_9CB8(out, prm, scale * 0.7500065565109253f);

@@ -1401,8 +1401,8 @@ extern "C" int cBEEconInterface_getTotalMoneyEarned1(void* self, int rider);
 int cBEScoreInterface_getCurrentHighlightLevel(void* self, int i);
 void cUIText_setAsciiString(cUIText* text, const char* str);
 extern char str_SP_PeakList_Art[], str_phl[], str_peaklistcheck0[], str_peaklist_emptybox0[], str_lock0[], str_peaklist_checkpct_d[], str_Mountain[];
-extern char str_lockpct_d[], D_00470B38[], D_00470B50[], D_00470B68[], D_00470B80[], D_00470B98[], str_kT_10HELPUnlockPeak3[];
-extern char D_00470BC8[], D_00470BE0[], D_00470BF8[], D_00470C10[], D_00470C20[], D_00470C30[], str_SP_Freestylecheck[];
+extern char str_lockpct_d[], str_peaklist_emptyboxpct_d[], str_kT_FEChoosePeakSelMode[], str_kT_MAPHELPOnPeak[], str_kT_10HELPUnlockPeak2[], str_kT_MAPHELPLockedPeak2_b[], str_kT_10HELPUnlockPeak3[];
+extern char str_kT_MAPHELPLockedPeak3_b[], D_00470BE0[], D_00470BF8[], D_00470C10[], D_00470C20[], D_00470C30[], str_SP_Freestylecheck[];
 extern char D_00470C60[], D_00470C70[], D_00470C88[], D_00470C98[], D_00470CB0[], D_00470CC8[], str_SP_GameStat1[];
 extern char D_00470CE8[], D_00470D00[], D_00470D10[], D_00470D28[], D_00470D40[], D_00470D58[], str_SP_GameStat3check[];
 extern char D_00470D80[], D_00470D90[], D_00470DA8[], D_00470DC0[], D_00470DD8[], D_00470DE8[], str_SP_GameComplete[];
@@ -1478,7 +1478,7 @@ void cUITemplate_MAP::setupPeakInfo()
     cUIState_hideObjSafe(((void*)self->mpUIState), str_fePEAKno_back);
     for (int i = 0; i < 3; i++) {
         sprintf(name1, str_lockpct_d, i + 1);
-        sprintf(name2, D_00470B38, i + 1);
+        sprintf(name2, str_peaklist_emptyboxpct_d, i + 1);
         if (cUITemplate_MAP_mMapState == 0 && self->mbPeakUnlocked[i] == 0) {
             cUIState_hideObjSafe(((void*)self->mpUIState), name2);
         } else {
@@ -1501,18 +1501,18 @@ void cUITemplate_MAP::setupPeakInfo()
         title->setVisible(1);
         if (self->mbPeakUnlocked[peak] != 0) {
             if (cUITemplate_MAP_mMapStyle < cUITemplate_MAP::kMAPSTYLE_PAUSE_MAP)
-                cUIText_setUnicodeStringByID((cUIText*)title, GetHashValue32(D_00470B50));
+                cUIText_setUnicodeStringByID((cUIText*)title, GetHashValue32(str_kT_FEChoosePeakSelMode));
             else
-                cUIText_setUnicodeStringByID((cUIText*)title, GetHashValue32(D_00470B68));
+                cUIText_setUnicodeStringByID((cUIText*)title, GetHashValue32(str_kT_MAPHELPOnPeak));
         } else if (peak == kPEAK_2) {
             if (cUITemplate_MAP_mMapStyle < cUITemplate_MAP::kMAPSTYLE_PAUSE_MAP)
-                cUIText_setUnicodeStringByID((cUIText*)title, GetHashValue32(D_00470B80));
+                cUIText_setUnicodeStringByID((cUIText*)title, GetHashValue32(str_kT_10HELPUnlockPeak2));
             else
-                cUIText_setUnicodeStringByID((cUIText*)title, GetHashValue32(D_00470B98));
+                cUIText_setUnicodeStringByID((cUIText*)title, GetHashValue32(str_kT_MAPHELPLockedPeak2_b));
         } else if (cUITemplate_MAP_mMapStyle < cUITemplate_MAP::kMAPSTYLE_PAUSE_MAP) {
             cUIText_setUnicodeStringByID((cUIText*)title, GetHashValue32(str_kT_10HELPUnlockPeak3));
         } else {
-            cUIText_setUnicodeStringByID((cUIText*)title, GetHashValue32(D_00470BC8));
+            cUIText_setUnicodeStringByID((cUIText*)title, GetHashValue32(str_kT_MAPHELPLockedPeak3_b));
         }
         if (cUITemplate_MAP_mMapStyle < cUITemplate_MAP::kMAPSTYLE_PAUSE_MAP)
             return;
@@ -1836,8 +1836,8 @@ extern char str_pct_S_pct_s_b[];
 extern char str_pct_S_Jam_b_oals[] __asm__("str_pct_S_Jam_b");
 extern char str_kT_cmnRaceCaps_b_oals[] __asm__("str_kT_cmnRaceCaps_b");
 extern char str_peakgoal_emptybox3[], str_peakgoal_emptybox2[], str_peakgoal_emptybox1[], str_peakgoal_emptybox0[], str_kT_Peak1name_c[], str_kT_Peak2name_c[], str_kT_Peak3name_b[];
-extern char str_peakpct_dracegroup[], D_00470EF0[], D_00470F00[], D_00470F18[], D_00470F28[], D_00470F38[], str_peakgoal_check0[];
-extern char D_00470F58[], D_00470F70[], D_00470F90[], D_00470FA8[], D_00470FC0[], D_00470FD0[], str_SPG_Event4[];
+extern char str_peakpct_dracegroup[], str_peakpct_dfsgroup[], str_peakpct_dfreeridegroup[], str_peakgoal_check3[], str_peakgoal_check2[], str_peakgoal_check1[], str_peakgoal_check0[];
+extern char str_kT_FEChooseModeSelEvent[], D_00470F70[], D_00470F90[], D_00470FA8[], D_00470FC0[], D_00470FD0[], str_SPG_Event4[];
 extern char D_00470FF0[], D_00471000[], D_00471010[], D_00471020[], D_00471030[], D_00471040[], str_SPG_Eventpct_dbox[];
 extern char D_00471068[], D_00471078[], D_00471088[], D_004710A0[], D_004710B8[], D_004710D0[], str_SPG_Eventpct_dCheckbox[];
 extern char D_00471108[], D_00471128[], D_00471140[], D_00471158[], D_00471170[], D_00471188[], str_kT_CMNPlatinumAt[];
@@ -1896,27 +1896,27 @@ void cUITemplate_MAP::setupPeakGoals()
             sprintf(path, str_peakpct_dracegroup, cUITemplate_MAP_mPeak + 1);
             cUITemplate_MAP_showEventPath_oals(((char*)this), path);
         } else if (goalGroup == cUITemplate_MAP::kMAPEVENT_FREESTYLE) {
-            sprintf(path, D_00470EF0, cUITemplate_MAP_mPeak + 1);
+            sprintf(path, str_peakpct_dfsgroup, cUITemplate_MAP_mPeak + 1);
             cUITemplate_MAP_showEventPath_oals(((char*)this), path);
         } else {
-            sprintf(path, D_00470F00, cUITemplate_MAP_mPeak + 1);
+            sprintf(path, str_peakpct_dfreeridegroup, cUITemplate_MAP_mPeak + 1);
             cUITemplate_MAP_showEventPath_oals(((char*)this), path);
         }
     }
-    cUIState_hideObjSafe(mpUIState, D_00470F18);
-    cUIState_hideObjSafe(mpUIState, D_00470F28);
-    cUIState_hideObjSafe(mpUIState, D_00470F38);
+    cUIState_hideObjSafe(mpUIState, str_peakgoal_check3);
+    cUIState_hideObjSafe(mpUIState, str_peakgoal_check2);
+    cUIState_hideObjSafe(mpUIState, str_peakgoal_check1);
     cUIState_hideObjSafe(mpUIState, str_peakgoal_check0);
     if (cUITemplate_MAP_mMapStyle < cUITemplate_MAP::kMAPSTYLE_PAUSE_MAP) {
-        cUIText_setUnicodeStringByID(title, GetHashValue32(D_00470F58));
+        cUIText_setUnicodeStringByID(title, GetHashValue32(str_kT_FEChooseModeSelEvent));
         return;
     }
     if (cBERewardInterface_isTrophyOwned(rew, 0, ch, cUITemplate_MAP_mPeak, 0))
-        cUIState_showObjSafe(mpUIState, D_00470F18);
+        cUIState_showObjSafe(mpUIState, str_peakgoal_check3);
     if (cBERewardInterface_isTrophyOwned(rew, 0, ch, cUITemplate_MAP_mPeak, 1))
-        cUIState_showObjSafe(mpUIState, D_00470F28);
+        cUIState_showObjSafe(mpUIState, str_peakgoal_check2);
     if (cBERewardInterface_isTrophyOwned(rew, 0, ch, cUITemplate_MAP_mPeak, 2))
-        cUIState_showObjSafe(mpUIState, D_00470F38);
+        cUIState_showObjSafe(mpUIState, str_peakgoal_check1);
     if (cBERewardInterface_isTrophyOwned(rew, 0, ch, cUITemplate_MAP_mPeak, 3))
         cUIState_showObjSafe(mpUIState, str_peakgoal_check0);
     switch (goalGroup) {

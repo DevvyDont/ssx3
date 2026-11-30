@@ -521,15 +521,15 @@ extern "C" void bxIop_powerOffThread(int sema);
 extern "C" void bxIop_onPowerOff(void);
 extern int _gp;
 extern char str_dev9[];
-extern char D_00538B10[];
-extern int D_004A5B54;
-extern int D_004A5B70;
+extern char bxIop_powerOffThreadStack[];
+extern int bxIop_powerOffSema;
+extern int bxIop_powerOffThreadId;
 
 /**
  * Sets up a semaphore, a worker thread running bxIop_powerOffThread and a callback (bxIop_onPowerOff) that wakes it.
  *
- * Only when sceSifSearchModuleByName("dev9") succeeds: creates a semaphore (initial count 0, maximum 1; D_004A5B54), creates and
- * starts a thread (priority 1, 0x2000-byte stack D_00538B10, _gp; id in D_004A5B70) on bxIop_powerOffThread with the semaphore
+ * Only when sceSifSearchModuleByName("dev9") succeeds: creates a semaphore (initial count 0, maximum 1; bxIop_powerOffSema), creates and
+ * starts a thread (priority 1, 0x2000-byte stack bxIop_powerOffThreadStack, _gp; id in bxIop_powerOffThreadId) on bxIop_powerOffThread with the semaphore
  * as its argument, and registers bxIop_onPowerOff with sceCdPOffCallback as the callback, with the same argument. initOnline
  * calls it.
  */
@@ -541,15 +541,15 @@ extern "C" void bxIop_installPowerOffHandler(void)
         sema.initCount = 0;
         sema.maxCount = 1;
         sema.option = 0;
-        D_004A5B54 = CreateSema(&sema);
+        bxIop_powerOffSema = CreateSema(&sema);
         tp.stackSize = 0x2000;
         tp.gpReg = &_gp;
         tp.entry = bxIop_powerOffThread;
-        tp.stack = D_00538B10;
+        tp.stack = bxIop_powerOffThreadStack;
         tp.initPriority = 1;
-        D_004A5B70 = CreateThread(&tp);
-        StartThread(D_004A5B70, D_004A5B54);
-        sceCdPOffCallback(bxIop_onPowerOff, D_004A5B54);
+        bxIop_powerOffThreadId = CreateThread(&tp);
+        StartThread(bxIop_powerOffThreadId, bxIop_powerOffSema);
+        sceCdPOffCallback(bxIop_onPowerOff, bxIop_powerOffSema);
     }
 }
 #endif

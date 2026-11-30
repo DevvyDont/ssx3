@@ -151,7 +151,7 @@ struct tSunLens {
                                     //       texture quarter by it
     float mPosition;                // 0x004 [O]; [U] RenderLens: the element sits at centre + (sun - centre) * this
     float mScale;                   // 0x008 [O]; [U] RenderLens draws a mScale * 300 square
-    float mColor[4];                // 0x00C [O] tARGB {A, R, G, B}; [U] InitLens copies D_004FAB80.. (sdl/sdr pairs, so
+    float mColor[4];                // 0x00C [O] tARGB {A, R, G, B}; [U] InitLens copies kLens0Colour.. (sdl/sdr pairs, so
                                     //       4-aligned); RenderLens scales the first float (alpha) by the occlusion
 };
 

@@ -19,7 +19,7 @@ INCLUDE_ASM("camera/cameraalgorithms", cChaseCameraController_createChaseAlgorit
 extern "C" void* cMemMan_alloc(unsigned int size, const char* tag, int flags, int d);
 extern char str_SUPERPIPE_Chase_Camera_Algorithm[], str_Bounded_Camera_Algorithm[], str_Spline_Camera_Algorithm[], D_0045B2B0[], D_0045B2D8[], str_DEFAULT_4_Chase_Camera_Algorithm[];
 extern char str_Idle_Chase_Camera_Algorithm[], str_Mid_Right_Chase_Camera_Algorithm[], str_Mid_Left_Chase_Camera_Algorithm[], str_Manual_Chase_Camera_Algorithm[], str_Lazy_Chase_Camera_Algorithm[];
-extern char str_Direction_N_Chase_Camera_Algorithm[], D_0045B3F8[], D_0045B420[], D_0045B448[], D_0045B470[], D_0045B498[], D_0045B4C0[], str_Direction_NE_Chase_Camera_Algorithm[];
+extern char str_Direction_N_Chase_Camera_Algorithm[], str_Direction_NW_Chase_Camera_Algorithm[], str_Direction_W_Chase_Camera_Algorithm[], str_Direction_SW_Chase_Camera_Algorithm[], str_Direction_S_Chase_Camera_Algorithm[], str_Direction_SE_Chase_Camera_Algorithm[], str_Direction_E_Chase_Camera_Algorithm[], str_Direction_NE_Chase_Camera_Algorithm[];
 extern char D_0045B510[], D_0045B538[], D_0045B558[], D_0045B578[], str_POST_RACE_1_Chase_Camera_Algorithm[];
 
 
@@ -123,22 +123,22 @@ void cChaseCameraController::createChaseAlgorithmBlend(int kind, cCTAction* acti
         algo = cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(cMemMan_alloc(928, str_Direction_N_Chase_Camera_Algorithm, 0x20000000, 0), 0);
         break;
     case CAMERA_ALGORITHM_CHASE_DIRECTION_NW:
-        algo = cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(cMemMan_alloc(928, D_0045B3F8, 0x20000000, 0), 1);
+        algo = cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(cMemMan_alloc(928, str_Direction_NW_Chase_Camera_Algorithm, 0x20000000, 0), 1);
         break;
     case CAMERA_ALGORITHM_CHASE_DIRECTION_W:
-        algo = cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(cMemMan_alloc(928, D_0045B420, 0x20000000, 0), 2);
+        algo = cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(cMemMan_alloc(928, str_Direction_W_Chase_Camera_Algorithm, 0x20000000, 0), 2);
         break;
     case CAMERA_ALGORITHM_CHASE_DIRECTION_SW:
-        algo = cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(cMemMan_alloc(928, D_0045B448, 0x20000000, 0), 3);
+        algo = cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(cMemMan_alloc(928, str_Direction_SW_Chase_Camera_Algorithm, 0x20000000, 0), 3);
         break;
     case CAMERA_ALGORITHM_CHASE_DIRECTION_S:
-        algo = cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(cMemMan_alloc(928, D_0045B470, 0x20000000, 0), 4);
+        algo = cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(cMemMan_alloc(928, str_Direction_S_Chase_Camera_Algorithm, 0x20000000, 0), 4);
         break;
     case CAMERA_ALGORITHM_CHASE_DIRECTION_SE:
-        algo = cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(cMemMan_alloc(928, D_0045B498, 0x20000000, 0), 5);
+        algo = cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(cMemMan_alloc(928, str_Direction_SE_Chase_Camera_Algorithm, 0x20000000, 0), 5);
         break;
     case CAMERA_ALGORITHM_CHASE_DIRECTION_E:
-        algo = cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(cMemMan_alloc(928, D_0045B4C0, 0x20000000, 0), 6);
+        algo = cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(cMemMan_alloc(928, str_Direction_E_Chase_Camera_Algorithm, 0x20000000, 0), 6);
         break;
     case CAMERA_ALGORITHM_CHASE_DIRECTION_NE:
         algo = cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(cMemMan_alloc(928, str_Direction_NE_Chase_Camera_Algorithm, 0x20000000, 0), 7);

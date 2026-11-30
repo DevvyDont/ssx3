@@ -1509,7 +1509,7 @@ struct sXform_F068 {
         R.m[3][3] = 1.0f; \
     }
 
-extern int D_004A4DE8;              // guard of the static axis table below
+extern int cCTBoundObjBox_limitPoint_initFlag;              // guard of the static axis table below
 extern t4Vector D_004C5450[3];      // static local: the three box axes
 
 /**
@@ -1517,7 +1517,7 @@ extern t4Vector D_004C5450[3];      // static local: the three box axes
  *
  * Starts from t4mat_Identity, multiplies in rotations about Z by -heading (rot[0]), about Y by -roll (rot[2]) and about
  * X by -pitch (rot[1]) and a translation by -position, and maps @p point into box space (w = 1). On each axis of the static
- * table D_004C5450 (X, Y and Z axes, filled once under the guard D_004A4DE8) the coordinate is clamped to [-size,
+ * table D_004C5450 (X, Y and Z axes, filled once under the guard cCTBoundObjBox_limitPoint_initFlag) the coordinate is clamped to [-size,
  * +size] (the scale at +0x18 is a half-extent). The result is mapped back (translate, pitch, roll, heading) and stored
  * in @p point with w = 1. Slot 6 (limitPoint) of the box bound-object vtable cCTBoundObjBox_vtbl.
  *
@@ -1551,11 +1551,11 @@ extern "C" void cCTBoundObjBox_limitPoint(const sXform_F068* t, t4Vector* point)
     localPt.w = 1.0f;
     t4Vector dmin = Sub_F068(localPt, sVec4_F068(sVec3_F068(-t->size.x, -t->size.y, -t->size.z), 1.0f));
     t4Vector dmax = Sub_F068(localPt, sVec4_F068(t->size.x, t->size.y, t->size.z, 1.0f));
-    if (D_004A4DE8 == 0) {
+    if (cCTBoundObjBox_limitPoint_initFlag == 0) {
         D_004C5450[0] = t4vect_XAxis_F068;
         D_004C5450[1] = t4vect_YAxis_F068;
         D_004C5450[2] = t4vect_ZAxis_F068;
-        D_004A4DE8 = 1;
+        cCTBoundObjBox_limitPoint_initFlag = 1;
     }
     for (int i = 0; i < 3; i++) {
         t4Vector n = Scale_F068(D_004C5450[i], -1.0f);

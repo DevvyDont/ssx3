@@ -86,9 +86,9 @@ struct cFEStateRequestLine : public cFEState {
     cUIIcon* mpArrowUp;             // 0x1EC [O]; [R] 0; [U] "arr_up", updatePlayListArrows
     cUIIcon* mpArrowDown;           // 0x1F0 [O]; [R] 0; [U] "arr_down"
     cUIText* mpSelectButtonText;    // 0x1F4 [O]; [R] 0; [U] "btext_select", updateButtonsText
-    cUIIcon* mpSelectButtonIcon;    // 0x1F8 [O]; [R] 0; [U] the platform button icon D_004A18A0
+    cUIIcon* mpSelectButtonIcon;    // 0x1F8 [O]; [R] 0; [U] the platform button icon cFEStateRequestLine_selectIconName
     cUIText* mpPreviewButtonText;   // 0x1FC [O]; [R] 0; [U] "btext_preview"
-    cUIIcon* mpPreviewButtonIcon;   // 0x200 [O]; [R] 0; [U] the platform button icon D_004A18A4
+    cUIIcon* mpPreviewButtonIcon;   // 0x200 [O]; [R] 0; [U] the platform button icon cFEStateRequestLine_previewIconName
     cTextureElement* mpCheckBox;    // 0x204 [O]; [R] the texture bank's "checkbox" element
     cTextureElement* mpEmptyBox;    // 0x208 [O]; [R] "empty_box"
     cTextureElement* mpDollarSign;  // 0x20C [O]; [R] "yell_dollar_sign"

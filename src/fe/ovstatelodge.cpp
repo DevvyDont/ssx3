@@ -857,7 +857,7 @@ extern char* cFEStatePeakRoom_textBlockWidgetNameTable[];
 extern char* cFEStatePeakRoom_modelWidgetNameTable[];
 extern char* str_HuF[];
 extern char* cFEStatePeakRoom_checkWidgetNameTable[];
-extern char* D_004415B8[];
+extern char* cFEStatePeakRoom_noCheckWidgetNameTable[];
 
 /**
  * Binds the peak room's widgets by name: the peak title, check marks, help text, trophies and event grid.
@@ -944,7 +944,7 @@ void cFEStatePeakRoom::onWidgetCreate(cUIThing* pWidget)
             pWidget->setMiscData(j);
             return;
         }
-        if (widgetHash == GetHashValue32(D_004415B8[j])) {
+        if (widgetHash == GetHashValue32(cFEStatePeakRoom_noCheckWidgetNameTable[j])) {
             mpMedalsCrossMark[j] = (cUIIcon*)pWidget;
             pWidget->setVisible(0);
             pWidget->setMiscData(j);

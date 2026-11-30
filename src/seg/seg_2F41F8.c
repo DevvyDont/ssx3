@@ -1061,7 +1061,7 @@ struct sSifSeg { int len; void *ptr; };
 typedef struct { unsigned int data; unsigned int addr; unsigned int size; unsigned int mode; } sceSifDmaData;
 extern struct { unsigned char b; char pad[11]; int w; } NetLib_noWaitCmdPacket;
 extern volatile int NetLib_queueSemaWaitCode;
-extern volatile int D_004A5B08;
+extern volatile int NetLib_replyWaitCode;
 extern int WaitSema(int);
 extern int SignalSema(int);
 extern int NetLib_completeReplies(void);
@@ -1201,9 +1201,9 @@ int NetLib_queueRequest(struct sSifEnt *cl, int flags, int fno, int callArg, cha
     SignalSema(queue->sema);
     if (queue->sendAlarmId < 0 && fn == SIF_DONE_WAIT) queue->sendAlarmId = SetAlarm(8, (void *)NetLib_onPollAlarm, queue);
     if (fn == SIF_DONE_WAIT) {
-        D_004A5B08 = 2;
+        NetLib_replyWaitCode = 2;
         SleepThread();
-        D_004A5B08 = 0;
+        NetLib_replyWaitCode = 0;
     }
     return key;
 }
@@ -4783,7 +4783,7 @@ typedef struct { iconFVECTOR v; } sIconLight1;
 extern sIconLight3 D_00497320; /* light directions */
 extern sIconLight3 D_00497350; /* light colours */
 extern sIconLight1 D_00497380; /* ambient */
-extern char D_004A4BD0[] __attribute__((aligned(8))); /* "PS2D" (.sdata) */
+extern char str_PS2D_b[] __attribute__((aligned(8))); /* "PS2D" (.sdata) */
 extern char str_EA_Login[];         /* "EA Login" */
 extern char str_view_ico[];         /* "view.ico" */
 extern void mcReq_asciiToSjis(char *src, unsigned short *dst);
@@ -4818,7 +4818,7 @@ int slogin_buildSaveDescription(void *port) {
     if (port == 0) err = 7;
     if (err == 0) {
         f8258_memset(&saveDesc.icon, 0, sizeof(saveDesc.icon));
-        __builtin_memcpy(saveDesc.icon.Head, D_004A4BD0, 5);
+        __builtin_memcpy(saveDesc.icon.Head, str_PS2D_b, 5);
         mcReq_asciiToSjis(str_EA_Login, saveDesc.icon.TitleName);
         saveDesc.icon.OffsLF = 16;
         saveDesc.icon.TransRate = 0x60;

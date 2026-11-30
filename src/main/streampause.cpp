@@ -139,7 +139,7 @@ struct sSSXApp_2EB8 : sAppMan_2EB8 {
     cBXString s2;
 };
 
-extern char D_004C90A8[], D_004C90B8[], D_004C90C8[], D_004C90D8[], D_004C90E8[], D_004C90F8[], D_004C9108[], D_004C9118[], D_004C9128[], D_004C9138[], D_004C9148[], D_004C9158[], D_004C9168[], D_004C9178[], D_004C9188[], D_004C9198[], D_004C91A8[], D_004C91B8[], D_004C91C8[], D_004C91D8[], D_004C91E8[], D_004C91F8[], D_004C9208[], D_004C9218[], D_004C9228[], D_004C9238[], D_004C9248[], D_004C9258[], D_004C9268[], D_004C9278[], D_004C9288[], D_004C9298[], D_004C92A8[], D_004C92B8[], D_004C92C8[], D_004C92D8[], D_004C92E8[], D_004C92F8[], D_004C9308[], D_004C9318[], D_004C9328[], D_004C9338[], D_004C9348[], D_004C9358[], D_004C9368[], D_004C9378[], D_004C9388[], D_004C9398[], D_004C93A8[], D_004C93B8[], D_004C93C8[], D_004C93D8[], D_004C93E8[], D_004C93F8[], D_004C9408[], D_004C9418[];
+extern char cfm_sav_Render_Halo_SUN_kSunColour_12[], cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_12[], cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_12[], cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_12[], cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_12[], cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_12[], D_004C9108[], D_004C9118[], D_004C9128[], D_004C9138[], D_004C9148[], D_004C9158[], D_004C9168[], D_004C9178[], D_004C9188[], D_004C9198[], D_004C91A8[], D_004C91B8[], D_004C91C8[], D_004C91D8[], D_004C91E8[], D_004C91F8[], D_004C9208[], D_004C9218[], D_004C9228[], D_004C9238[], D_004C9248[], D_004C9258[], D_004C9268[], D_004C9278[], D_004C9288[], D_004C9298[], D_004C92A8[], D_004C92B8[], D_004C92C8[], D_004C92D8[], D_004C92E8[], D_004C92F8[], D_004C9308[], D_004C9318[], D_004C9328[], D_004C9338[], D_004C9348[], D_004C9358[], D_004C9368[], D_004C9378[], D_004C9388[], D_004C9398[], D_004C93A8[], D_004C93B8[], D_004C93C8[], D_004C93D8[], D_004C93E8[], D_004C93F8[], D_004C9408[], D_004C9418[];
 extern char D_004C9428[];
 extern char GMrandom[];
 extern int D_004A4F70;
@@ -150,7 +150,7 @@ extern sSlot_2EB8 D_004A4F68, D_004A4F78, D_004A4F80, D_004A4F88, D_004A4F90, D_
  * Runs the static constructors or destructors of this unit's globals (g++'s static initialization and destruction).
  *
  * Only priority DEFAULT_INIT_PRIORITY (0xFFFF) does anything. With @p init set it constructs the 56 four-float
- * constants D_004C90A8..D_004C9418 (colour and blend vectors), the fifteen two-word slots D_004A4F68 (-1) and
+ * constants cfm_sav_Render_Halo_SUN_kSunColour_12..D_004C9418 (colour and blend vectors), the fifteen two-word slots D_004A4F68 (-1) and
  * D_004A4F78..D_004A4FE0 (0..13) whose first word packs the number twice (8 + 24 bits), clears D_004A4F70 / D_004A4F74,
  * constructs the application object at D_004C9428 with cSSXApp_cSSXApp and GMrandom with cRandom_init. With @p init
  * clear it destroys the application object (its three cBXString members, then the cAppMan base). func_00247E20 calls it
@@ -163,12 +163,12 @@ extern "C" void func_00242EB8(int init, int prio)
 {
     if (prio == DEFAULT_INIT_PRIORITY) {
         if (init != 0) {
-            new (D_004C90A8) sV4_2EB8(1.0f, 1.0f, 1.0f, 0.5f);
-            new (D_004C90B8) sV4_2EB8(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
-            new (D_004C90C8) sV4_2EB8(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
-            new (D_004C90D8) sV4_2EB8(0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
-            new (D_004C90E8) sV4_2EB8(0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
-            new (D_004C90F8) sV4_2EB8(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
+            new (cfm_sav_Render_Halo_SUN_kSunColour_12) sV4_2EB8(1.0f, 1.0f, 1.0f, 0.5f);
+            new (cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_12) sV4_2EB8(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
+            new (cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_12) sV4_2EB8(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
+            new (cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_12) sV4_2EB8(0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
+            new (cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_12) sV4_2EB8(0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
+            new (cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_12) sV4_2EB8(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
             new (D_004C9108) sV4_2EB8(0.4411740005016327f, 0.41388601064682007f, 0.3211260139942169f, 0.4398239850997925f);
             new (D_004C9118) sV4_2EB8(0.500997006893158f, 0.24849599599838257f, 1.0f, 1.0f);
             new (D_004C9128) sV4_2EB8(0.27687299251556396f, 0.6395620107650757f, 0.13423900306224823f, 0.0f);

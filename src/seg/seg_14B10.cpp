@@ -2242,8 +2242,8 @@ struct sTrickDesc {
 extern char* gStrTrickNameRail[];
 extern char* gStrTrickNameRailspin[];
 extern char* gStrTrickNameTakeoff[];
-extern char* D_0043CF60[];
-extern char* D_0043CF70[];
+extern char* gStrTrickNameOrient[];
+extern char* gStrTrickNameSpin[];
 extern char* D_0043CFB0[];
 extern char* D_0043CFC8[];
 extern char* D_0043CFE0[];
@@ -2275,9 +2275,9 @@ extern "C" void gGenTrickName_desc(char* out, sTrickDesc* nameDef, int)
     while (*part) *out++ = *part++;
     part = gStrTrickNameTakeoff[nameDef->f7];
     while (*part) *out++ = *part++;
-    part = D_0043CF60[nameDef->f10];
+    part = gStrTrickNameOrient[nameDef->f10];
     while (*part) *out++ = *part++;
-    part = D_0043CF70[nameDef->f12];
+    part = gStrTrickNameSpin[nameDef->f12];
     while (*part) *out++ = *part++;
     part = D_0043CFB0[nameDef->f16];
     while (*part) *out++ = *part++;

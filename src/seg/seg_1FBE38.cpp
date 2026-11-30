@@ -194,7 +194,7 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 extern char D_00489658_B060[] __asm__("str_AnimDelta_b");
 extern t3Vector luno_gLunoNil_B060 __asm__("luno_gLunoNil");
 extern tMakeAnimDeltaData sAnimDeltaDefaults __asm__("D_004FB390");
-extern int D_004A55C0;
+extern int MakeAnimDeltaFunc_initFlag;
 extern const int MakeAnimDeltaFunc_types[];
 extern "C" void* MEM_copy_B060(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -217,7 +217,7 @@ extern "C" void* MEM_copy_B060(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector MakeAnimDeltaFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A55C0 == 0) {
+    if (MakeAnimDeltaFunc_initFlag == 0) {
         sAnimDeltaDefaults.InstId = 0xFFFFFFFF;
         sAnimDeltaDefaults.Type = 1;
         sAnimDeltaDefaults.Dir = 0;
@@ -228,7 +228,7 @@ extern "C" t3Vector MakeAnimDeltaFunc(int n, luno_cLunoCArg *params) {
         sAnimDeltaDefaults.StartTime = -1.0f;
         sAnimDeltaDefaults.RandomStart = 0;
         sAnimDeltaDefaults.ForceVisible = 0;
-        D_004A55C0 = 1;
+        MakeAnimDeltaFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
         sAnimDeltaDefaults.null = WScriptNullType(sAnimDeltaDefaults.null);
@@ -280,7 +280,7 @@ extern "C" int checkActiveNode(void*, int, void*);
 extern char D_00489668_B270[] __asm__("str_AnimCombo_b");
 extern t3Vector luno_gLunoNil_B270 __asm__("luno_gLunoNil");
 extern tMakeAnimComboData sAnimComboDefaults __asm__("D_004FB3C0");
-extern int D_004A55C4;
+extern int MakeAnimComboFunc_initFlag;
 extern const int MakeAnimComboFunc_types[];
 extern "C" void* MEM_copy_B270(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -304,7 +304,7 @@ extern "C" void* MEM_copy_B270(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector MakeAnimComboFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A55C4 == 0) {
+    if (MakeAnimComboFunc_initFlag == 0) {
         sAnimComboDefaults.InstId = 0xFFFFFFFF;
         sAnimComboDefaults.Type = 1;
         sAnimComboDefaults.Dir = 0;
@@ -319,7 +319,7 @@ extern "C" t3Vector MakeAnimComboFunc(int n, luno_cLunoCArg *params) {
         sAnimComboDefaults.ToTime2 = -1.0f;
         sAnimComboDefaults.Speed2 = 30.0f;
         sAnimComboDefaults.Stop = 0;
-        D_004A55C4 = 1;
+        MakeAnimComboFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
         sAnimComboDefaults.null = WScriptNullType(sAnimComboDefaults.null);
@@ -371,7 +371,7 @@ extern "C" int checkActiveNode(void*, int, void*);
 extern char D_00489678_B498[] __asm__("str_AnimTeeter_b");
 extern t3Vector luno_gLunoNil_B498 __asm__("luno_gLunoNil");
 extern tMakeAnimTeeterData sAnimTeeterDefaults __asm__("D_004FB400");
-extern int D_004A55C8;
+extern int MakeAnimTeeterFunc_initFlag;
 extern const int MakeAnimTeeterFunc_types[];
 extern "C" void* MEM_copy_B498(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -395,7 +395,7 @@ extern "C" void* MEM_copy_B498(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector MakeAnimTeeterFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A55C8 == 0) {
+    if (MakeAnimTeeterFunc_initFlag == 0) {
         sAnimTeeterDefaults.InstId = 0xFFFFFFFF;
         sAnimTeeterDefaults.TorqueScale = 0.6000000238418579f;
         sAnimTeeterDefaults.BounceFactor = 0.0f;
@@ -406,7 +406,7 @@ extern "C" t3Vector MakeAnimTeeterFunc(int n, luno_cLunoCArg *params) {
         sAnimTeeterDefaults.AnimSign = 0;
         sAnimTeeterDefaults.FromTime = -1.0f;
         sAnimTeeterDefaults.ToTime = -1.0f;
-        D_004A55C8 = 1;
+        MakeAnimTeeterFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
         sAnimTeeterDefaults.null = WScriptNullType(sAnimTeeterDefaults.null);
@@ -460,7 +460,7 @@ extern "C" void cConveyorNode_cConveyorNode_B6B8(void*, int, void*, void*) __asm
 extern char D_00489688_B6B8[] __asm__("str_Conveyor_b");
 extern t3Vector luno_gLunoNil_B6B8 __asm__("luno_gLunoNil");
 extern tMakeConveyorData sConveyorDefaults __asm__("D_004FB430");
-extern int D_004A55CC;
+extern int MakeConveyorFunc_initFlag;
 extern const int MakeConveyorFunc_types[];
 extern "C" void* MEM_copy_B6B8(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -483,7 +483,7 @@ extern "C" void* MEM_copy_B6B8(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector MakeConveyorFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A55CC == 0) {
+    if (MakeConveyorFunc_initFlag == 0) {
         sConveyorDefaults.InstId = 0xFFFFFFFF;
         sConveyorDefaults.Vel = 100.0f;
         float z = 0.0f;
@@ -497,7 +497,7 @@ extern "C" t3Vector MakeConveyorFunc(int n, luno_cLunoCArg *params) {
         sConveyorDefaults.Rotate5 = 0;
         sConveyorDefaults.Rotate6 = 0;
         sConveyorDefaults.Rotate7 = 0;
-        D_004A55CC = 1;
+        MakeConveyorFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
         sConveyorDefaults.null = WScriptNullType(sConveyorDefaults.null);
@@ -551,7 +551,7 @@ extern "C" void cCounterNode_cCounterNode1_B8D0(void*, int, void*, void*) __asm_
 extern char D_004A3BE8_B8D0[] __asm__("str_Counter_b");
 extern t3Vector luno_gLunoNil_B8D0 __asm__("luno_gLunoNil");
 extern tMakeCounterData sCounterDefaults __asm__("D_004FB468");
-extern int D_004A55D0;
+extern int MakeCounterFunc_initFlag;
 extern int MakeCounterFunc_types[2];
 extern "C" void* MEM_copy_B8D0(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -573,10 +573,10 @@ extern "C" void* MEM_copy_B8D0(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector MakeCounterFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A55D0 == 0) {
+    if (MakeCounterFunc_initFlag == 0) {
         sCounterDefaults.InstId = 0xFFFFFFFF;
         sCounterDefaults.StartCount = 3;
-        D_004A55D0 = 1;
+        MakeCounterFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
         sCounterDefaults.null = WScriptNullType(sCounterDefaults.null);
@@ -630,7 +630,7 @@ extern "C" void cFloatingNode_cFloatingNode_BAB0(void*, int, void*, void*) __asm
 extern char D_00489698_BAB0[] __asm__("str_Floating_b");
 extern t3Vector luno_gLunoNil_BAB0 __asm__("luno_gLunoNil");
 extern tMakeFloatingData sFloatingDefaults __asm__("D_004FB478");
-extern int D_004A55D4;
+extern int MakeFloatingFunc_initFlag;
 extern const int MakeFloatingFunc_types[];
 extern "C" void* MEM_copy_BAB0(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -653,7 +653,7 @@ extern "C" void* MEM_copy_BAB0(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector MakeFloatingFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A55D4 == 0) {
+    if (MakeFloatingFunc_initFlag == 0) {
         sFloatingDefaults.InstId = 0xFFFFFFFF;
         sFloatingDefaults.LSpring = 10.0f;
         sFloatingDefaults.LDamp = 10.0f;
@@ -661,7 +661,7 @@ extern "C" t3Vector MakeFloatingFunc(int n, luno_cLunoCArg *params) {
         sFloatingDefaults.ADamp = 10.0f;
         sFloatingDefaults.ForceScale = 0.20000000298023224f;
         sFloatingDefaults.TorqueScale = 10.0f;
-        D_004A55D4 = 1;
+        MakeFloatingFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
         sFloatingDefaults.null = WScriptNullType(sFloatingDefaults.null);
@@ -713,7 +713,7 @@ extern "C" int checkActiveNode(void*, int, void*);
 extern char D_004896A8_BCB8[] __asm__("str_AnimObject_c");
 extern t3Vector luno_gLunoNil_BCB8 __asm__("luno_gLunoNil");
 extern tMakeAnimObjectData sAnimObjectDefaults __asm__("D_004FB498");
-extern int D_004A55D8;
+extern int MakeAnimObjectFunc_initFlag;
 extern const int MakeAnimObjectFunc_types[];
 extern "C" void* MEM_copy_BCB8(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -736,7 +736,7 @@ extern "C" void* MEM_copy_BCB8(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector MakeAnimObjectFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A55D8 == 0) {
+    if (MakeAnimObjectFunc_initFlag == 0) {
         sAnimObjectDefaults.InstId = 0xFFFFFFFF;
         sAnimObjectDefaults.Type = 1;
         sAnimObjectDefaults.Dir = 0;
@@ -747,7 +747,7 @@ extern "C" t3Vector MakeAnimObjectFunc(int n, luno_cLunoCArg *params) {
         sAnimObjectDefaults.StartTime = -1.0f;
         sAnimObjectDefaults.RandomStart = 0;
         sAnimObjectDefaults.ForceVisible = 0;
-        D_004A55D8 = 1;
+        MakeAnimObjectFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
         sAnimObjectDefaults.null = WScriptNullType(sAnimObjectDefaults.null);
@@ -801,7 +801,7 @@ extern "C" void cBoostNode_cBoostNode1_BEC8(void*, int, int, void*, void*) __asm
 extern char D_004A3BF0_BEC8[] __asm__("str_Boost_b");
 extern t3Vector luno_gLunoNil_BEC8 __asm__("luno_gLunoNil");
 extern tMakeBoostData sBoostDefaults __asm__("D_004FB4C8");
-extern int D_004A55DC;
+extern int MakeBoostFunc_initFlag;
 extern const int MakeBoostFunc_types[];
 extern "C" void* MEM_copy_BEC8(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -824,7 +824,7 @@ extern "C" void* MEM_copy_BEC8(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector MakeBoostFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A55DC == 0) {
+    if (MakeBoostFunc_initFlag == 0) {
         sBoostDefaults.InstId = 0xFFFFFFFF;
         sBoostDefaults.Type = 0;
         sBoostDefaults.BoostTime = 1.0f;
@@ -834,7 +834,7 @@ extern "C" t3Vector MakeBoostFunc(int n, luno_cLunoCArg *params) {
         sBoostDefaults.BoostX = z;
         sBoostDefaults.BoostY = 1.0f;
         sBoostDefaults.BoostZ = z;
-        D_004A55DC = 1;
+        MakeBoostFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
         sBoostDefaults.null = WScriptNullType(sBoostDefaults.null);
@@ -903,7 +903,7 @@ CHECK_OFFSET(tMakeObjectData, ForceVisible, 0x08);
 CHECK_OFFSET(tMakeObjectData, null, 0x0C);
 CHECK_SIZE(tMakeObjectData, 0x10);
 extern tMakeObjectData sObjectDefaults __asm__("D_004FB4F0");
-extern int D_004A55E0;
+extern int MakeObjectFunc_initFlag;
 extern const int MakeObjectFunc_types[];
 extern "C" void* MEM_copy_C0D0(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -925,11 +925,11 @@ extern "C" void* MEM_copy_C0D0(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector MakeObjectFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A55E0 == 0) {
+    if (MakeObjectFunc_initFlag == 0) {
         sObjectDefaults.InstId = 0xFFFFFFFF;
         sObjectDefaults.Solid = 0;
         sObjectDefaults.ForceVisible = 0;
-        D_004A55E0 = 1;
+        MakeObjectFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
         sObjectDefaults.null = WScriptNullType(sObjectDefaults.null);
@@ -1116,7 +1116,7 @@ extern "C" void cDeadFadeNode_cDeadFadeNode_C5D8(void*, int, void*, void*, int) 
 extern char D_004896D8_C5D8[] __asm__("str_DeadFade_b");
 extern t3Vector luno_gLunoNil_C5D8 __asm__("luno_gLunoNil");
 extern tMakeDeadFadeData sDeadFadeDefaults __asm__("D_004FB510");
-extern int D_004A55E8;
+extern int MakeDeadFadeFunc_initFlag;
 extern const int MakeDeadFadeFunc_types[];
 extern "C" void* MEM_copy_C5D8(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -1132,12 +1132,12 @@ extern "C" void* MEM_copy_C5D8(void*, void*, int) __asm__("MEM_copy");
  * @return a void script value
  */
 extern "C" t3Vector MakeDeadFadeFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A55E8 == 0) {
+    if (MakeDeadFadeFunc_initFlag == 0) {
         sDeadFadeDefaults.InstId = 0xFFFFFFFF;
         sDeadFadeDefaults.Type = 0;
         sDeadFadeDefaults.FadeTime = 2.0f;
         sDeadFadeDefaults.ZVel = 25.0f;
-        D_004A55E8 = 1;
+        MakeDeadFadeFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
         sDeadFadeDefaults.null = WScriptNullType(sDeadFadeDefaults.null);
@@ -1191,13 +1191,13 @@ extern "C" void cDebounceNode_cDebounceNode1_C7D0(void*, int, void*, void*, int)
 extern char D_004896E8_C7D0[] __asm__("str_Debounce_b");
 extern t3Vector luno_gLunoNil_C7D0 __asm__("luno_gLunoNil");
 extern tMakeDebounceData sDebounceDefaults __asm__("D_004FB528");
-extern int D_004A55EC;
+extern int MakeDebounceFunc_initFlag;
 extern const int MakeDebounceFunc_types[];
 extern "C" void* MEM_copy_C7D0(void*, void*, int) __asm__("MEM_copy");
 /**
  * Script command MakeDebounce: turns an instance into a debounce node.
  *
- * Copies the static defaults (D_004FB528, set once under D_004A55EC: instance -1, 1.0, 1, -1) and applies each keyword
+ * Copies the static defaults (D_004FB528, set once under MakeDebounceFunc_initFlag: instance -1, 1.0, 1, -1) and applies each keyword
  * argument by index, converting an int to float where the keyword table MakeDebounceFunc_types says eLunoVar_Float. The
  * instance ID -1 means cWScriptMan_TheWScriptMan's current instance (Inst); otherwise it is looked up in
  * cWorld_m_pTheWorld's world cache (section = low byte, entry = the rest). Nothing happens if there is no instance, or
@@ -1209,12 +1209,12 @@ extern "C" void* MEM_copy_C7D0(void*, void*, int) __asm__("MEM_copy");
  * @return luno_gLunoNil (no value)
  */
 extern "C" t3Vector MakeDebounceFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A55EC == 0) {
+    if (MakeDebounceFunc_initFlag == 0) {
         sDebounceDefaults.InstId = 0xFFFFFFFF;
         sDebounceDefaults.Time = 1.0f;
         sDebounceDefaults.Type = 1;
         sDebounceDefaults.Visible = -1;
-        D_004A55EC = 1;
+        MakeDebounceFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
         sDebounceDefaults.null = WScriptNullType(sDebounceDefaults.null);
@@ -1329,7 +1329,7 @@ CHECK_OFFSET(tMakeFlagData, OverSaturate, 0x64);
 CHECK_OFFSET(tMakeFlagData, null, 0x68);
 CHECK_SIZE(tMakeFlagData, 0x6C);
 extern tMakeFlagData sFlagDefaults __asm__("D_004FB540");
-extern int D_004A55F0;
+extern int MakeFlagFunc_initFlag;
 extern const int MakeFlagFunc_types[];
 extern "C" void* MEM_copy_C9C8(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -1355,7 +1355,7 @@ extern "C" void* MEM_copy_C9C8(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector MakeFlagFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A55F0 == 0) {
+    if (MakeFlagFunc_initFlag == 0) {
         sFlagDefaults.InstId = 0xFFFFFFFF;
         sFlagDefaults.BaseSideHeld = 1;
         sFlagDefaults.OppositeSideHeld = 0;
@@ -1383,7 +1383,7 @@ extern "C" t3Vector MakeFlagFunc(int n, luno_cLunoCArg *params) {
         sFlagDefaults.UScroll = z;
         sFlagDefaults.VScroll = z;
         sFlagDefaults.OverSaturate = 0;
-        D_004A55F0 = 1;
+        MakeFlagFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
         sFlagDefaults.null = WScriptNullType(sFlagDefaults.null);
@@ -1431,7 +1431,7 @@ INCLUDE_ASM("seg/seg_1FBE38", MakeFenceFunc);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern t3Vector luno_gLunoNil_CC20 __asm__("luno_gLunoNil");
 extern tMakeFenceData sFenceDefaults __asm__("D_004FB5B0");
-extern int D_004A55F4;
+extern int MakeFenceFunc_initFlag;
 extern const int MakeFenceFunc_types[];
 extern "C" void* MEM_copy_CC20(void*, void*, int) __asm__("MEM_copy");
 extern "C" int checkActiveNode(void*, int, void*);
@@ -1457,11 +1457,11 @@ extern "C" int checkActiveNode(void*, int, void*);
  */
 // PORT: struct return written with the hidden return pointer explicit.
 extern "C" t3Vector* MakeFenceFunc(t3Vector* ret, int n, luno_cLunoCArg *params) {
-    if (D_004A55F4 == 0) {
+    if (MakeFenceFunc_initFlag == 0) {
         sFenceDefaults.InstId = 0xFFFFFFFF;
         sFenceDefaults.Flexibility = 0.5f;
         sFenceDefaults.Type = 0;
-        D_004A55F4 = 1;
+        MakeFenceFunc_initFlag = 1;
         sFenceDefaults.null = WScriptNullType(sFenceDefaults.null);
     }
     unsigned buf64[4];
@@ -1539,7 +1539,7 @@ CHECK_OFFSET(tMakeFlexBridgeData, InstId, 0x20);
 CHECK_OFFSET(tMakeFlexBridgeData, null, 0x24);
 CHECK_SIZE(tMakeFlexBridgeData, 0x28);
 extern tMakeFlexBridgeData sFlexBridgeDefaults __asm__("D_004FB5C0");
-extern int D_004A55F8;
+extern int MakeFlexBridgeFunc_initFlag;
 extern const int MakeFlexBridgeFunc_types[];
 extern "C" void* MEM_copy_CDC8(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -1555,7 +1555,7 @@ extern "C" void* MEM_copy_CDC8(void*, void*, int) __asm__("MEM_copy");
  * @return a void script value
  */
 extern "C" t3Vector MakeFlexBridgeFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A55F8 == 0) {
+    if (MakeFlexBridgeFunc_initFlag == 0) {
         sFlexBridgeDefaults.LSpring = 500.0f;
         sFlexBridgeDefaults.LDamp = 1.0f;
         sFlexBridgeDefaults.ASpring = 2400.0f;
@@ -1565,7 +1565,7 @@ extern "C" t3Vector MakeFlexBridgeFunc(int n, luno_cLunoCArg *params) {
         sFlexBridgeDefaults.LengthScale = 0.0f;
         sFlexBridgeDefaults.Width = 16;
         sFlexBridgeDefaults.InstId = 0xFFFFFFFF;
-        D_004A55F8 = 1;
+        MakeFlexBridgeFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
         sFlexBridgeDefaults.null = WScriptNullType(sFlexBridgeDefaults.null);
@@ -1658,13 +1658,13 @@ CHECK_OFFSET(tMakeMeshAnimData, RootMesh, 0x38);
 CHECK_OFFSET(tMakeMeshAnimData, null, 0x3C);
 CHECK_SIZE(tMakeMeshAnimData, 0x40);
 extern tMakeMeshAnimData sMeshAnimDefaults __asm__("D_004FB5E8");
-extern int D_004A55FC;
+extern int MakeMeshAnimFunc_initFlag;
 extern const int MakeMeshAnimFunc_types[];
 extern "C" void* MEM_copy_CFF0(void*, void*, int) __asm__("MEM_copy");
 /**
  * Script command MakeMeshAnim: turns an instance into an animated-mesh node.
  *
- * Copies the static 0x40-byte defaults (D_004FB5E8, set once under D_004A55FC: instance -1, 0, 0.1, 1.0, 2.0, 600, 600,
+ * Copies the static 0x40-byte defaults (D_004FB5E8, set once under MakeMeshAnimFunc_initFlag: instance -1, 0, 0.1, 1.0, 2.0, 600, 600,
  * 300, 0, 0, 0, 360, -1, -1, -1) and applies the keyword arguments (types from MakeMeshAnimFunc_types; an int becomes a
  * float where the type is eLunoVar_Float). The instance is resolved as in MakeDebounceFunc (-1 = the script's current
  * instance). Unless it is missing or checkActiveNode(node, 11, data) finds it already animated,
@@ -1676,7 +1676,7 @@ extern "C" void* MEM_copy_CFF0(void*, void*, int) __asm__("MEM_copy");
  * @return luno_gLunoNil (no value)
  */
 extern "C" t3Vector MakeMeshAnimFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A55FC == 0) {
+    if (MakeMeshAnimFunc_initFlag == 0) {
         sMeshAnimDefaults.InstId = 0xFFFFFFFF;
         sMeshAnimDefaults.Type = 0;
         sMeshAnimDefaults.Drag = 0.10000000149011612f;
@@ -1693,7 +1693,7 @@ extern "C" t3Vector MakeMeshAnimFunc(int n, luno_cLunoCArg *params) {
         sMeshAnimDefaults.FadeTime = -1.0f;
         sMeshAnimDefaults.RootInstId = 0xFFFFFFFF;
         sMeshAnimDefaults.RootMesh = -1;
-        D_004A55FC = 1;
+        MakeMeshAnimFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
         sMeshAnimDefaults.null = WScriptNullType(sMeshAnimDefaults.null);
@@ -1744,7 +1744,7 @@ INCLUDE_ASM("seg/seg_1FBE38", AddRollerFunc);
 extern "C" void cMoveNode_addRoller_D250(void*, void*, tIntersectInfo*, tCollideInfo*) __asm__("cMoveNode_addRoller");
 extern t3Vector luno_gLunoNil_D250 __asm__("luno_gLunoNil");
 extern tAddRollerData sRollerDefaults __asm__("D_004FB628");
-extern int D_004A5600;
+extern int AddRollerFunc_initFlag;
 extern const int AddRollerFunc_types[];
 extern "C" void* MEM_copy_D250(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -1759,12 +1759,12 @@ extern "C" void* MEM_copy_D250(void*, void*, int) __asm__("MEM_copy");
  * @return a void script value
  */
 extern "C" t3Vector AddRollerFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A5600 == 0) {
+    if (AddRollerFunc_initFlag == 0) {
         sRollerDefaults.InstId = 0xFFFFFFFF;
         sRollerDefaults.Mass = 1.0f;
         sRollerDefaults.Elast = 0.699999988079071f;
         sRollerDefaults.Friction = 0.5f;
-        D_004A5600 = 1;
+        AddRollerFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
         sRollerDefaults.null = WScriptNullType(sRollerDefaults.null);
@@ -1933,7 +1933,7 @@ CHECK_OFFSET(tMakeParticleData, InstId, 0xD8);
 CHECK_OFFSET(tMakeParticleData, null, 0xDC);
 CHECK_SIZE(tMakeParticleData, 0xE0);
 extern tMakeParticleData sParticleDefaults __asm__("D_004FB640");
-extern int D_004A5604;
+extern int MakeParticleFunc_initFlag;
 extern const int MakeParticleFunc_types[];
 extern "C" void* MEM_copy_D420(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -1961,7 +1961,7 @@ extern "C" void* MEM_copy_D420(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector MakeParticleFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A5604 == 0) {
+    if (MakeParticleFunc_initFlag == 0) {
         sParticleDefaults.NumParticles = 1;
         sParticleDefaults.NumBlur = 0;
         sParticleDefaults.Duration = -1.0f;
@@ -2018,7 +2018,7 @@ extern "C" t3Vector MakeParticleFunc(int n, luno_cLunoCArg *params) {
         sParticleDefaults.NumFlipTextures = 1;
         sParticleDefaults.FlipTextureRate = 20.0f;
         sParticleDefaults.InstId = 0xFFFFFFFF;
-        D_004A5604 = 1;
+        MakeParticleFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
         sParticleDefaults.null = WScriptNullType(sParticleDefaults.null);
@@ -2137,7 +2137,7 @@ CHECK_OFFSET(tAddRiderPositionData, OffsetZ, 0x10);
 CHECK_OFFSET(tAddRiderPositionData, null, 0x14);
 CHECK_SIZE(tAddRiderPositionData, 0x18);
 extern tAddRiderPositionData sRiderPositionDefaults __asm__("D_004FB720");
-extern int D_004A5608;
+extern int AddRiderPositionFunc_initFlag;
 extern const int AddRiderPositionFunc_types[];
 extern "C" void* MEM_copy_D758(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -2162,14 +2162,14 @@ extern "C" void* MEM_copy_D758(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector AddRiderPositionFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A5608 == 0) {
+    if (AddRiderPositionFunc_initFlag == 0) {
         sRiderPositionDefaults.InstId = 0xFFFFFFFF;
         sRiderPositionDefaults.Being = -1;
         float z = 0.0f;
         sRiderPositionDefaults.OffsetX = z;
         sRiderPositionDefaults.OffsetY = z;
         sRiderPositionDefaults.OffsetZ = z;
-        D_004A5608 = 1;
+        AddRiderPositionFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
         sRiderPositionDefaults.null = WScriptNullType(sRiderPositionDefaults.null);
@@ -2655,7 +2655,7 @@ CHECK_OFFSET(tAddUVScrollData, AxisZ, 0x2C);
 CHECK_OFFSET(tAddUVScrollData, null, 0x30);
 CHECK_SIZE(tAddUVScrollData, 0x34);
 extern tAddUVScrollData sUVScrollDefaults __asm__("D_004FB7E0");
-extern int D_004A561C;
+extern int AddUVScrollFunc_initFlag;
 extern const int AddUVScrollFunc_types[];
 extern "C" void* MEM_copy_E2C0(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -2677,7 +2677,7 @@ extern "C" void* MEM_copy_E2C0(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector AddUVScrollFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A561C == 0) {
+    if (AddUVScrollFunc_initFlag == 0) {
         sUVScrollDefaults.InstId = 0xFFFFFFFF;
         sUVScrollDefaults.Type = 5;
         float z = 0.0f;
@@ -2691,7 +2691,7 @@ extern "C" t3Vector AddUVScrollFunc(int n, luno_cLunoCArg *params) {
         sUVScrollDefaults.AxisX = z;
         sUVScrollDefaults.AxisY = z;
         sUVScrollDefaults.AxisZ = 1.0f;
-        D_004A561C = 1;
+        AddUVScrollFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
         sUVScrollDefaults.null = WScriptNullType(sUVScrollDefaults.null);
@@ -2734,7 +2734,7 @@ INCLUDE_ASM("seg/seg_1FBE38", AddTexFlipFunc);
 extern "C" void cMoveNode_addTexFlip_E4A8(void*, void*) __asm__("cMoveNode_addTexFlip");
 extern t3Vector luno_gLunoNil_E4A8 __asm__("luno_gLunoNil");
 extern tAddTexFlipData sTexFlipDefaults __asm__("D_004FB818");
-extern int D_004A5620;
+extern int AddTexFlipFunc_initFlag;
 extern const int AddTexFlipFunc_types[];
 extern "C" void* MEM_copy_E4A8(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -2755,13 +2755,13 @@ extern "C" void* MEM_copy_E4A8(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector AddTexFlipFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A5620 == 0) {
+    if (AddTexFlipFunc_initFlag == 0) {
         sTexFlipDefaults.InstId = 0xFFFFFFFF;
         sTexFlipDefaults.Type = 0;
         sTexFlipDefaults.StartId = 0;
         sTexFlipDefaults.Dir = 0;
         sTexFlipDefaults.Speed = 2.0f;
-        D_004A5620 = 1;
+        AddTexFlipFunc_initFlag = 1;
         sTexFlipDefaults.null = WScriptNullType(sTexFlipDefaults.null);
     }
     unsigned buf64[6];
@@ -2802,7 +2802,7 @@ INCLUDE_ASM("seg/seg_1FBE38", AddBoostFunc);
 extern "C" void cMoveNode_addBoost_E668(void*, void*) __asm__("cMoveNode_addBoost");
 extern t3Vector luno_gLunoNil_E668 __asm__("luno_gLunoNil");
 extern tAddBoostData sAddBoostDefaults __asm__("D_004FB830");
-extern int D_004A5624;
+extern int AddBoostFunc_initFlag;
 extern const int AddBoostFunc_types[];
 extern "C" void* MEM_copy_E668(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -2824,7 +2824,7 @@ extern "C" void* MEM_copy_E668(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector AddBoostFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A5624 == 0) {
+    if (AddBoostFunc_initFlag == 0) {
         sAddBoostDefaults.InstId = 0xFFFFFFFF;
         sAddBoostDefaults.Type = 1;
         float z = 0.0f;
@@ -2834,7 +2834,7 @@ extern "C" t3Vector AddBoostFunc(int n, luno_cLunoCArg *params) {
         sAddBoostDefaults.BoostX = z;
         sAddBoostDefaults.BoostY = z;
         sAddBoostDefaults.BoostZ = 1.0f;
-        D_004A5624 = 1;
+        AddBoostFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
         sAddBoostDefaults.null = WScriptNullType(sAddBoostDefaults.null);
@@ -3054,7 +3054,7 @@ CHECK_OFFSET(tAddParticleData, InstId, 0xD8);
 CHECK_OFFSET(tAddParticleData, null, 0xDC);
 CHECK_SIZE(tAddParticleData, 0xE0);
 extern tAddParticleData sAddParticleDefaults __asm__("D_004FB858");
-extern int D_004A5628;
+extern int AddParticleFunc_initFlag;
 extern const int AddParticleFunc_types[];
 extern "C" void* MEM_copy_E840(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -3070,7 +3070,7 @@ extern "C" void* MEM_copy_E840(void*, void*, int) __asm__("MEM_copy");
  * @return a void script value
  */
 extern "C" t3Vector AddParticleFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A5628 == 0) {
+    if (AddParticleFunc_initFlag == 0) {
         sAddParticleDefaults.NumParticles = 1;
         sAddParticleDefaults.NumBlur = 0;
         sAddParticleDefaults.Duration = -1.0f;
@@ -3127,7 +3127,7 @@ extern "C" t3Vector AddParticleFunc(int n, luno_cLunoCArg *params) {
         sAddParticleDefaults.NumFlipTextures = 1;
         sAddParticleDefaults.FlipTextureRate = 20.0f;
         sAddParticleDefaults.InstId = 0xFFFFFFFF;
-        D_004A5628 = 1;
+        AddParticleFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
         sAddParticleDefaults.null = WScriptNullType(sAddParticleDefaults.null);
@@ -3323,7 +3323,7 @@ CHECK_OFFSET(tAddDynamicParticleData, OffsetZ, 0xE8);
 CHECK_OFFSET(tAddDynamicParticleData, null, 0xEC);
 CHECK_SIZE(tAddDynamicParticleData, 0xF0);
 extern tAddDynamicParticleData sDynamicParticleDefaults __asm__("D_004FB938");
-extern int D_004A562C;
+extern int AddDynamicParticleFunc_initFlag;
 extern const int AddDynamicParticleFunc_types[];
 extern "C" void* MEM_copy_EE98(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -3351,7 +3351,7 @@ extern "C" void* MEM_copy_EE98(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector AddDynamicParticleFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A562C == 0) {
+    if (AddDynamicParticleFunc_initFlag == 0) {
         sDynamicParticleDefaults.NumParticles = 1;
         sDynamicParticleDefaults.NumBlur = 0;
         sDynamicParticleDefaults.Duration = -1.0f;
@@ -3412,7 +3412,7 @@ extern "C" t3Vector AddDynamicParticleFunc(int n, luno_cLunoCArg *params) {
         sDynamicParticleDefaults.OffsetX = z;
         sDynamicParticleDefaults.OffsetY = z;
         sDynamicParticleDefaults.OffsetZ = z;
-        D_004A562C = 1;
+        AddDynamicParticleFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
         sDynamicParticleDefaults.null = WScriptNullType(sDynamicParticleDefaults.null);
@@ -3460,7 +3460,7 @@ INCLUDE_ASM("seg/seg_1FBE38", AddRailFunc);
 extern "C" void cMoveNode_addRail_F1C8(void*, void*) __asm__("cMoveNode_addRail");
 extern t3Vector luno_gLunoNil_F1C8 __asm__("luno_gLunoNil");
 extern tAddRailData sRailDefaults __asm__("D_004FBA28");
-extern int D_004A5630;
+extern int AddRailFunc_initFlag;
 extern const int AddRailFunc_types[];
 extern "C" void* MEM_copy_F1C8(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -3475,11 +3475,11 @@ extern "C" void* MEM_copy_F1C8(void*, void*, int) __asm__("MEM_copy");
  * @return a void script value
  */
 extern "C" t3Vector AddRailFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A5630 == 0) {
+    if (AddRailFunc_initFlag == 0) {
         sRailDefaults.InstId = 0xFFFFFFFF;
         sRailDefaults.SplineId = 0xFFFFFFFF;
         sRailDefaults.Mesh = -1;
-        D_004A5630 = 1;
+        AddRailFunc_initFlag = 1;
         sRailDefaults.null = WScriptNullType(sRailDefaults.null);
     }
     unsigned buf64[4];
@@ -3530,7 +3530,7 @@ extern "C" void cFloatRailNode_cFloatRailNode_F390(void*, void*, void*) __asm__(
 extern char D_00489768_F390[] __asm__("str_FloatRail_b");
 extern t3Vector luno_gLunoNil_F390 __asm__("luno_gLunoNil");
 extern tMakeFloatRailData sFloatRailDefaults __asm__("D_004FBA38");
-extern int D_004A5634;
+extern int MakeFloatRailFunc_initFlag;
 extern const int MakeFloatRailFunc_types[];
 extern "C" void* MEM_copy_F390(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -3555,7 +3555,7 @@ extern "C" void* MEM_copy_F390(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector MakeFloatRailFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A5634 == 0) {
+    if (MakeFloatRailFunc_initFlag == 0) {
         sFloatRailDefaults.InstId = 0xFFFFFFFF;
         sFloatRailDefaults.InstId1 = 0xFFFFFFFF;
         sFloatRailDefaults.InstId2 = 0xFFFFFFFF;
@@ -3577,7 +3577,7 @@ extern "C" t3Vector MakeFloatRailFunc(int n, luno_cLunoCArg *params) {
         sFloatRailDefaults.LSpring = 0.5f;
         sFloatRailDefaults.LDamp = 0.5f;
         sFloatRailDefaults.ForceScale = 1.0f;
-        D_004A5634 = 1;
+        MakeFloatRailFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
         sFloatRailDefaults.null = WScriptNullType(sFloatRailDefaults.null);
@@ -3639,7 +3639,7 @@ extern "C" void cSpringRailNode_cSpringRailNode_F5E8(void*, void*, void*) __asm_
 extern char D_00489778_F5E8[] __asm__("str_SpringRail_b");
 extern t3Vector luno_gLunoNil_F5E8 __asm__("luno_gLunoNil");
 extern tMakeSpringRailData sSpringRailDefaults __asm__("D_004FBA90");
-extern int D_004A5638;
+extern int MakeSpringRailFunc_initFlag;
 extern const int MakeSpringRailFunc_types[];
 extern "C" void* MEM_copy_F5E8(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -3664,7 +3664,7 @@ extern "C" void* MEM_copy_F5E8(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector MakeSpringRailFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A5638 == 0) {
+    if (MakeSpringRailFunc_initFlag == 0) {
         sSpringRailDefaults.InstId = 0xFFFFFFFF;
         sSpringRailDefaults.InstId1 = 0xFFFFFFFF;
         sSpringRailDefaults.InstId2 = 0xFFFFFFFF;
@@ -3686,7 +3686,7 @@ extern "C" t3Vector MakeSpringRailFunc(int n, luno_cLunoCArg *params) {
         sSpringRailDefaults.ASpring = 0.5f;
         sSpringRailDefaults.ADamp = 0.5f;
         sSpringRailDefaults.TorqueScale = 1.0f;
-        D_004A5638 = 1;
+        MakeSpringRailFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
         //       0(sp)).
         sSpringRailDefaults.null = WScriptNullType(sSpringRailDefaults.null);
@@ -3763,7 +3763,7 @@ extern luno_cLunoVar luno_gLunoNil_F850 __asm__("luno_gLunoNil");
 
 extern int D_00446530_F850[] __asm__("AIEventFunc_types");
 extern "C" void cRider_flagEventWorld(cRider*, int, float);
-extern int D_004A563C_F850 __asm__("D_004A563C");
+extern int D_004A563C_F850 __asm__("AIEventFunc_initFlag");
 extern tAIEventData sAIEventDefaults __asm__("D_004FBAE8");
 /**
  * Script function (gLunoCFunctions[27]): flags a world event on a rider (cRider_flagEventWorld).
@@ -3837,7 +3837,7 @@ CHECK_OFFSET(tSignalData, Arg, 0x08);
 CHECK_OFFSET(tSignalData, null, 0x0C);
 CHECK_SIZE(tSignalData, 0x10);
 extern tSignalData sSignalDefaults __asm__("D_004FBAF8");
-extern int D_004A5640;
+extern int SignalFunc_initFlag;
 extern const int SignalFunc_types[];
 extern "C" void* MEM_copy_F9A8(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -3858,11 +3858,11 @@ extern "C" void* MEM_copy_F9A8(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector SignalFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A5640 == 0) {
+    if (SignalFunc_initFlag == 0) {
         sSignalDefaults.InstId = 0xFFFFFFFF;
         sSignalDefaults.Signal = -1;
         sSignalDefaults.Arg = 0.0f;
-        D_004A5640 = 1;
+        SignalFunc_initFlag = 1;
         sSignalDefaults.null = WScriptNullType(sSignalDefaults.null);
     }
     unsigned buf64[4];
@@ -3888,9 +3888,9 @@ extern "C" t3Vector SignalFunc(int n, luno_cLunoCArg *params) {
 INCLUDE_ASM("seg/seg_1FBE38", HideInstanceFunc);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern unsigned D_004A5648_FB50 __asm__("D_004A5648");
+extern unsigned D_004A5648_FB50 __asm__("HideInstanceFunc_init");
 extern WScriptNullType D_004A564C_FB50 __asm__("D_004A564C");
-extern int D_004A5650_FB50 __asm__("D_004A5650");
+extern int D_004A5650_FB50 __asm__("HideInstanceFunc_initFlag");
 extern int HideInstanceFunc_types[2];
 static inline tInstanceRecord *refToPtr_FB50(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_FB50(unsigned i) { if (i == 0) return 0; return refToPtr_FB50(i); }
@@ -3979,7 +3979,7 @@ static inline tInstanceRecord *look_FD58(unsigned id) {
 extern t3Vector luno_gLunoNil_FD58 __asm__("luno_gLunoNil");
 extern unsigned D_FD58 __asm__("D_004A5658");
 extern WScriptNullType D_004A565C;
-extern int D_004A5660;
+extern int ShowInstanceFunc_initFlag;
 extern int ShowInstanceFunc_types;
 extern "C" void* MEM_copy_FD58(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -3998,9 +3998,9 @@ extern "C" void* MEM_copy_FD58(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector ShowInstanceFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A5660 == 0) {
+    if (ShowInstanceFunc_initFlag == 0) {
         D_FD58 = 0xFFFFFFFF;
-        D_004A5660 = 1;
+        ShowInstanceFunc_initFlag = 1;
         D_004A565C = WScriptNullType(D_004A565C);
     }
     unsigned buf64[2];
@@ -4299,7 +4299,7 @@ CHECK_OFFSET(tExpireData, Type, 0x04);
 CHECK_OFFSET(tExpireData, null, 0x08);
 CHECK_SIZE(tExpireData, 0xC);
 extern tExpireData sExpireDefaults __asm__("D_004FBB38");
-extern int D_004A5670;
+extern int ExpireFunc_initFlag;
 extern int ExpireFunc_types;
 extern "C" void* MEM_copy_0418(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -4321,10 +4321,10 @@ extern "C" void* MEM_copy_0418(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector ExpireFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A5670 == 0) {
+    if (ExpireFunc_initFlag == 0) {
         sExpireDefaults.InstId = 0xFFFFFFFF;
         sExpireDefaults.Type = 0;
-        D_004A5670 = 1;
+        ExpireFunc_initFlag = 1;
         sExpireDefaults.null = WScriptNullType(sExpireDefaults.null);
     }
     unsigned buf64[3];
@@ -4368,7 +4368,7 @@ INCLUDE_ASM("seg/seg_1FBE38", LoseFocusFunc);
 extern t3Vector luno_gLunoNil_05E8 __asm__("luno_gLunoNil");
 extern unsigned D_05E8 __asm__("D_004A5678");
 extern WScriptNullType D_004A567C;
-extern int D_004A5680;
+extern int LoseFocusFunc_initFlag;
 extern int LoseFocusFunc_types;
 extern "C" void* MEM_copy_05E8(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -4389,9 +4389,9 @@ extern "C" void* MEM_copy_05E8(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector LoseFocusFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A5680 == 0) {
+    if (LoseFocusFunc_initFlag == 0) {
         D_05E8 = 0xFFFFFFFF;
-        D_004A5680 = 1;
+        LoseFocusFunc_initFlag = 1;
         D_004A567C = WScriptNullType(D_004A567C);
     }
     unsigned buf64[2];
@@ -4428,9 +4428,9 @@ extern "C" t3Vector LoseFocusFunc(int n, luno_cLunoCArg *params) {
 INCLUDE_ASM("seg/seg_1FBE38", TransportFunc);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern unsigned D_004A5688_0770 __asm__("D_004A5688");
+extern unsigned D_004A5688_0770 __asm__("TransportFunc_init");
 extern WScriptNullType D_004A568C_0770 __asm__("D_004A568C");
-extern int D_004A5690_0770 __asm__("D_004A5690");
+extern int D_004A5690_0770 __asm__("TransportFunc_initFlag");
 extern int TransportFunc_types[2];
 static inline tInstanceRecord *refToPtr_0770(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_0770(unsigned i) { if (i == 0) return 0; return refToPtr_0770(i); }
@@ -4504,9 +4504,9 @@ extern "C" t3Vector TransportFunc(int n, luno_cLunoCArg *params) {
 INCLUDE_ASM("seg/seg_1FBE38", SetupMissionRiderFunc);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern unsigned D_004A5698_0948 __asm__("D_004A5698");
+extern unsigned D_004A5698_0948 __asm__("SetupMissionRiderFunc_init");
 extern WScriptNullType D_004A569C_0948 __asm__("D_004A569C");
-extern int D_004A56A0_0948 __asm__("D_004A56A0");
+extern int D_004A56A0_0948 __asm__("SetupMissionRiderFunc_initFlag");
 extern int SetupMissionRiderFunc_types[2];
 static inline tInstanceRecord *refToPtr_0948(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_0948(unsigned i) { if (i == 0) return 0; return refToPtr_0948(i); }
@@ -4598,7 +4598,7 @@ extern luno_cLunoVar luno_gLunoNil_0B20 __asm__("luno_gLunoNil");
 
 extern int D_004A3C50_0B20[2] __asm__("RailFunc_types");
 extern "C" void cRailManNode_addRail(unsigned, int);
-extern int D_004A56A4_0B20 __asm__("D_004A56A4");
+extern int D_004A56A4_0B20 __asm__("RailFunc_initFlag");
 extern tRailData sRailCmdDefaults __asm__("D_004FBB48");
 /**
  * Script function (gLunoCFunctions[35]): switches a rail (spline) on or off.
@@ -4661,7 +4661,7 @@ CHECK_OFFSET(tNISData, Cmd, 0x04);
 CHECK_OFFSET(tNISData, null, 0x08);
 CHECK_SIZE(tNISData, 0xC);
 extern tNISData sNISDefaults __asm__("D_004FBB58");
-extern int D_004A56A8;
+extern int NISFunc_initFlag;
 extern int NISFunc_types;
 extern "C" void* MEM_copy_0C78(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -4682,10 +4682,10 @@ extern "C" void* MEM_copy_0C78(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector NISFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A56A8 == 0) {
+    if (NISFunc_initFlag == 0) {
         sNISDefaults.ScriptId = 0xFFFFFFFF;
         sNISDefaults.Cmd = 0;
-        D_004A56A8 = 1;
+        NISFunc_initFlag = 1;
         sNISDefaults.null = WScriptNullType(sNISDefaults.null);
     }
     unsigned buf64[3];
@@ -4737,7 +4737,7 @@ extern luno_cLunoVar luno_gLunoNil_0E28 __asm__("luno_gLunoNil");
 
 extern int D_004A3C60_0E28[2] __asm__("CollectPoolFunc_types");
 extern "C" void cWScriptMan_collectPool(cWScriptMan*, unsigned, int);
-extern int D_004A56AC_0E28 __asm__("D_004A56AC");
+extern int D_004A56AC_0E28 __asm__("CollectPoolFunc_initFlag");
 extern tCollectPoolData sCollectPoolDefaults __asm__("D_004FBB68");
 /**
  * Script function (gLunoCFunctions[37]): sets up a collection pool (cWScriptMan_collectPool).
@@ -4936,7 +4936,7 @@ extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*);
 extern int D_004A3C68_1120[2] __asm__("CollectFunc_types");
 extern "C" int cWScriptMan_collect_1120(cWScriptMan*, int, unsigned, unsigned) __asm__("cWScriptMan_collect");
-extern int D_004A56B4_1120 __asm__("D_004A56B4");
+extern int D_004A56B4_1120 __asm__("CollectFunc_initFlag");
 extern tCollectData sCollectDefaults __asm__("D_004FBBD0");
 static inline bool isIdle_1120(int slot) {
     if (slot != -1) {
@@ -4952,7 +4952,7 @@ static inline bool isIdle_1120(int slot) {
  *
  * Only acts when the script's rider slot (cWScriptMan_TheWScriptMan->Being) is set and that rider
  * (SSXApp->Game->AI->Riders[slot]) is not a computer rider (cBeing virtual isComputer, slot 9, returns false). The
- * defaults (D_004FBBD0, under D_004A56B4: -1, -1) take the keyword arguments (types from CollectFunc_types). With an item set,
+ * defaults (D_004FBBD0, under CollectFunc_initFlag: -1, -1) take the keyword arguments (types from CollectFunc_types). With an item set,
  * an instance of -1 becomes the current instance's resource ID (cWScriptMan_TheWScriptMan->Inst->m_RID) and
  * cWScriptMan_collect(slot, item, instance) runs; the result is the int 1, otherwise the int 0 (Type, value through
  * luno_cLunoVar_castInt).
@@ -5022,7 +5022,7 @@ extern luno_cLunoVar luno_gLunoNil_12F0 __asm__("luno_gLunoNil");
 
 extern int D_004A3C70_12F0[2] __asm__("MissionFunc_types");
 extern "C" int cWScriptMan_doMissionCmd_12F0(cWScriptMan*, unsigned, int, int) __asm__("cWScriptMan_doMissionCmd");
-extern int D_004A56B8_12F0 __asm__("D_004A56B8");
+extern int D_004A56B8_12F0 __asm__("MissionFunc_initFlag");
 extern tMissionData sMissionDefaults __asm__("D_004FBBE0");
 /**
  * Script function (gLunoCFunctions[40]): runs a mission command and returns its result (cWScriptMan_doMissionCmd).
@@ -5090,8 +5090,8 @@ struct sBindEnd_1FBE38_1440 {};  // empty trailing member of a defaults record; 
                                  //       stack temp
 extern "C" void MEM_copy(void*, void*, int);
 struct T12_1440 { unsigned a; int b; sBindEnd_1FBE38_1440 f; };
-extern T12_1440 D_004FBBF0_1440 __asm__("D_004FBBF0");
-extern int D_004A56BC_1440 __asm__("D_004A56BC");
+extern T12_1440 D_004FBBF0_1440 __asm__("MovieFunc_init");
+extern int D_004A56BC_1440 __asm__("MovieFunc_initFlag");
 extern int D_004A3C78_1440[2] __asm__("MovieFunc_types");
 /**
  * Script function (gLunoCFunctions[41]): looks up a world instance and does nothing else (a stubbed movie command).
@@ -5160,8 +5160,8 @@ extern luno_cLunoVar luno_gLunoNil_1560 __asm__("luno_gLunoNil");
 
 extern int D_004A3C80_1560[2] __asm__("CollectCountFunc_types");
 extern "C" int cWScriptMan_collectCount(cWScriptMan*, unsigned);
-extern int D_004A56C8_1560 __asm__("D_004A56C8");
-extern unsigned D_004A56C0_1560 __asm__("D_004A56C0");
+extern int D_004A56C8_1560 __asm__("CollectCountFunc_initFlag");
+extern unsigned D_004A56C0_1560 __asm__("CollectCountFunc_init");
 extern WScriptNullType D_004A56C4_1560 __asm__("D_004A56C4");
 /**
  * Script function (gLunoCFunctions[53]): returns how many items of a collection pool are collected
@@ -5224,7 +5224,7 @@ static inline tInstanceRecord *look_1680(unsigned id) {
 float *luno_cLunoVar_castFloat_1680(void*) __asm__("luno_cLunoVar_castFloat__FPv");
 extern unsigned D_1680 __asm__("D_004A56D0");
 extern WScriptNullType D_004A56D4;
-extern int D_004A56D8;
+extern int AnimFrameFunc_initFlag;
 extern int AnimFrameFunc_types;
 extern "C" void* MEM_copy_1680(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -5245,9 +5245,9 @@ extern "C" void* MEM_copy_1680(void*, void*, int) __asm__("MEM_copy");
  * @return @p ret
  */
 extern "C" luno_cLunoVar* AnimFrameFunc(luno_cLunoVar *ret, int n, luno_cLunoCArg *params) {
-    if (D_004A56D8 == 0) {
+    if (AnimFrameFunc_initFlag == 0) {
         D_1680 = 0xFFFFFFFF;
-        D_004A56D8 = 1;
+        AnimFrameFunc_initFlag = 1;
         D_004A56D4 = WScriptNullType(D_004A56D4);
     }
     unsigned buf64[2];
@@ -5296,7 +5296,7 @@ static inline tInstanceRecord *look_1830(unsigned id) {
 int *luno_cLunoVar_castInt(void*);
 extern unsigned D_1830 __asm__("D_004A56E0");
 extern WScriptNullType D_004A56E4;
-extern int D_004A56E8;
+extern int AnimDirFunc_initFlag;
 extern int AnimDirFunc_types;
 extern "C" void* MEM_copy_1830(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -5317,9 +5317,9 @@ extern "C" void* MEM_copy_1830(void*, void*, int) __asm__("MEM_copy");
  * @return @p ret
  */
 extern "C" luno_cLunoVar* AnimDirFunc(luno_cLunoVar *ret, int n, luno_cLunoCArg *params) {
-    if (D_004A56E8 == 0) {
+    if (AnimDirFunc_initFlag == 0) {
         D_1830 = 0xFFFFFFFF;
-        D_004A56E8 = 1;
+        AnimDirFunc_initFlag = 1;
         D_004A56E4 = WScriptNullType(D_004A56E4);
     }
     unsigned buf64[2];
@@ -5382,7 +5382,7 @@ CHECK_OFFSET(tFrameUpdateEventData, Frame, 0x04);
 CHECK_OFFSET(tFrameUpdateEventData, null, 0x08);
 CHECK_SIZE(tFrameUpdateEventData, 0xC);
 extern tFrameUpdateEventData sFrameUpdateEventDefaults __asm__("D_004FBC00");
-extern int D_004A56EC;
+extern int FrameUpdateEventFunc_initFlag;
 extern int FrameUpdateEventFunc_types;
 extern "C" void* MEM_copy_19C8(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -5404,10 +5404,10 @@ extern "C" void* MEM_copy_19C8(void*, void*, int) __asm__("MEM_copy");
  * @return @p ret
  */
 extern "C" luno_cLunoVar* FrameUpdateEventFunc(luno_cLunoVar *ret, int n, luno_cLunoCArg *params) {
-    if (D_004A56EC == 0) {
+    if (FrameUpdateEventFunc_initFlag == 0) {
         sFrameUpdateEventDefaults.InstId = 0xFFFFFFFF;
         sFrameUpdateEventDefaults.Frame = -1.0f;
-        D_004A56EC = 1;
+        FrameUpdateEventFunc_initFlag = 1;
         sFrameUpdateEventDefaults.null = WScriptNullType(sFrameUpdateEventDefaults.null);
     }
     unsigned buf64[3];
@@ -5455,9 +5455,9 @@ extern "C" luno_cLunoVar* FrameUpdateEventFunc(luno_cLunoVar *ret, int n, luno_c
 INCLUDE_ASM("seg/seg_1FBE38", GotoTaskFunc);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern unsigned D_004A56F0_1B88 __asm__("D_004A56F0");
+extern unsigned D_004A56F0_1B88 __asm__("GotoTaskFunc_init");
 extern WScriptNullType D_004A56F4_1B88 __asm__("D_004A56F4");
-extern int D_004A56F8_1B88 __asm__("D_004A56F8");
+extern int D_004A56F8_1B88 __asm__("GotoTaskFunc_initFlag");
 extern int D_004A3CA0_1B88[2] __asm__("GotoTaskFunc_types");
 extern "C" void MEM_copy(void*, void*, int);
 extern "C" void cWScriptMan_gotoTask(cWScriptMan*, int);
@@ -5505,9 +5505,9 @@ extern "C" void* GotoTaskFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* params
 INCLUDE_ASM("seg/seg_1FBE38", AdvanceToTaskFunc);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern unsigned D_004A5700_1C80 __asm__("D_004A5700");
+extern unsigned D_004A5700_1C80 __asm__("AdvanceToTaskFunc_init");
 extern WScriptNullType D_004A5704_1C80 __asm__("D_004A5704");
-extern int D_004A5708_1C80 __asm__("D_004A5708");
+extern int D_004A5708_1C80 __asm__("AdvanceToTaskFunc_initFlag");
 extern int D_004A3CA8_1C80[2] __asm__("AdvanceToTaskFunc_types");
 extern "C" void MEM_copy(void*, void*, int);
 extern "C" void cWScriptMan_advanceToTask(cWScriptMan*, int);
@@ -5555,9 +5555,9 @@ extern "C" void* AdvanceToTaskFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* p
 INCLUDE_ASM("seg/seg_1FBE38", RiderInVolumeFunc);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern unsigned D_004A5710_1D78 __asm__("D_004A5710");
+extern unsigned D_004A5710_1D78 __asm__("RiderInVolumeFunc_init");
 extern WScriptNullType D_004A5714_1D78 __asm__("D_004A5714");
-extern int D_004A5718_1D78 __asm__("D_004A5718");
+extern int D_004A5718_1D78 __asm__("RiderInVolumeFunc_initFlag");
 extern int RiderInVolumeFunc_types[2];
 static inline tInstanceRecord *refToPtr_1D78(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_1D78(unsigned i) { if (i == 0) return 0; return refToPtr_1D78(i); }
@@ -5641,9 +5641,9 @@ done:
 INCLUDE_ASM("seg/seg_1FBE38", SetGamePathFunc);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern int D_004A5720_1F48 __asm__("D_004A5720");
+extern int D_004A5720_1F48 __asm__("SetGamePathFunc_init");
 extern WScriptNullType D_004A5724_1F48 __asm__("D_004A5724");
-extern int D_004A5728_1F48 __asm__("D_004A5728");
+extern int D_004A5728_1F48 __asm__("SetGamePathFunc_initFlag");
 extern int D_004A3CB8_1F48[2] __asm__("SetGamePathFunc_types");
 extern "C" void MEM_copy(void*, void*, int);
 extern "C" void setGamePath_1F48(int) __asm__("setGamePath");
@@ -5706,13 +5706,13 @@ CHECK_OFFSET(tSetGameModeData, Cmd, 0x04);
 CHECK_OFFSET(tSetGameModeData, null, 0x08);
 CHECK_SIZE(tSetGameModeData, 0xC);
 extern tSetGameModeData sSetGameModeDefaults __asm__("D_004FBC10");
-extern int D_004A572C;
+extern int SetGameModeFunc_initFlag;
 extern int SetGameModeFunc_types;
 extern "C" void* MEM_copy_2048(void*, void*, int) __asm__("MEM_copy");
 /**
  * Script command SetGameMode: switches the section manager to a game mode, failing the running mission first.
  *
- * Defaults (D_004FBC10, under D_004A572C: -1, -1) take the keyword arguments (types from SetGameModeFunc_types). Only when the
+ * Defaults (D_004FBC10, under SetGameModeFunc_initFlag: -1, -1) take the keyword arguments (types from SetGameModeFunc_types). Only when the
  * script's rider is set and not a computer rider (cBeing virtual isComputer, slot 9): the mode index (< 8) selects the
  * eSectionManMode in SetGameModeFunc_sectionModeTable;
  * if the second value is 0, cWScriptMan_failActiveLocalMission runs unless that mode is kSMMode_Freeride, then
@@ -5723,10 +5723,10 @@ extern "C" void* MEM_copy_2048(void*, void*, int) __asm__("MEM_copy");
  * @return luno_gLunoNil (no value)
  */
 extern "C" t3Vector SetGameModeFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A572C == 0) {
+    if (SetGameModeFunc_initFlag == 0) {
         sSetGameModeDefaults.Mode = -1;
         sSetGameModeDefaults.Cmd = -1;
-        D_004A572C = 1;
+        SetGameModeFunc_initFlag = 1;
         sSetGameModeDefaults.null = WScriptNullType(sSetGameModeDefaults.null);
     }
     unsigned buf64[3];
@@ -5787,7 +5787,7 @@ CHECK_OFFSET(tSectionData, null, 0x0C);
 CHECK_SIZE(tSectionData, 0x10);
 extern "C" void* MEM_copy_2210(void*, void*, int) __asm__("MEM_copy");
 extern tSectionData sSectionDefaults __asm__("D_004FBC20");
-extern int D_004A5730_2210 __asm__("D_004A5730");
+extern int D_004A5730_2210 __asm__("SectionFunc_initFlag");
 extern const int D_004465C8_2210[] __asm__("SectionFunc_types");
 extern char* const SetGameModeFunc_sectionModeTable_2210[] __asm__("SetGameModeFunc_sectionModeTable");
 extern t3Vector luno_gLunoNil_2210 __asm__("luno_gLunoNil");
@@ -5804,7 +5804,7 @@ extern "C" void cSSXAudio_BeginScriptedDJLine_2210(void* self) __asm__("cSSXAudi
 /**
  * Script command Section: loads or activates a location's world sections, or switches the game state.
  *
- * Defaults (D_004FBC20, under D_004A5730: -1, -1, -1) take the keyword arguments (types from SectionFunc_types). Only when the
+ * Defaults (D_004FBC20, under SectionFunc_initFlag: -1, -1, -1) take the keyword arguments (types from SectionFunc_types). Only when the
  * script's rider is set and not a computer rider (cBeing virtual isComputer): the location comes from the script ID
  * through cBENewRaceInterface_getLocationIDFromScript (BE interface 0) and the mode from SetGameModeFunc_sectionModeTable (index < 8). The
  * action (eSectionCmd): kSectionCmd_Load cSectionMan_load, kSectionCmd_Activate cSectionMan_activate,
@@ -6016,8 +6016,8 @@ extern "C" void* cParticleNode_cParticleNode1(void*, int, void*, void*, void*);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int D_004A3CD0_2680[2] __asm__("IsGamePathFunc_types");
 extern "C" bool isGamePath(unsigned);
-extern int D_004A5740_2680 __asm__("D_004A5740");
-extern int D_004A5738_2680 __asm__("D_004A5738");
+extern int D_004A5740_2680 __asm__("IsGamePathFunc_initFlag");
+extern int D_004A5738_2680 __asm__("IsGamePathFunc_init");
 extern WScriptNullType D_004A573C_2680 __asm__("D_004A573C");
 /**
  * Script function (gLunoCFunctions[42]): returns whether the game is on a given game path.
@@ -6074,8 +6074,8 @@ extern "C" void* cParticleNode_cParticleNode1(void*, int, void*, void*, void*);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int D_004A3CD8_2778[2] __asm__("IsGameModeFunc_types");
 extern "C" bool isGameMode(unsigned);
-extern int D_004A5750_2778 __asm__("D_004A5750");
-extern int D_004A5748_2778 __asm__("D_004A5748");
+extern int D_004A5750_2778 __asm__("IsGameModeFunc_initFlag");
+extern int D_004A5748_2778 __asm__("IsGameModeFunc_init");
 extern WScriptNullType D_004A574C_2778 __asm__("D_004A574C");
 /**
  * Script function (gLunoCFunctions[43]): returns whether the game is in a given game mode.
@@ -6132,8 +6132,8 @@ extern "C" void* cParticleNode_cParticleNode1(void*, int, void*, void*, void*);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int D_004A3CE0_2870[2] __asm__("IsGameEventFunc_types");
 extern "C" bool isGameEvent(unsigned);
-extern int D_004A5760_2870 __asm__("D_004A5760");
-extern int D_004A5758_2870 __asm__("D_004A5758");
+extern int D_004A5760_2870 __asm__("IsGameEventFunc_initFlag");
+extern int D_004A5758_2870 __asm__("IsGameEventFunc_init");
 extern WScriptNullType D_004A575C_2870 __asm__("D_004A575C");
 /**
  * Script function (gLunoCFunctions[108]): returns whether the game is running a given game event.
@@ -6174,8 +6174,8 @@ int* luno_cLunoVar_castInt(void*);
 extern luno_cLunoVar luno_gLunoNil_2968 __asm__("luno_gLunoNil");
 
 extern int D_004A3CE8_2968[2] __asm__("SetCurrentInstanceFunc_types");
-extern int D_004A5770_2968 __asm__("D_004A5770");
-extern unsigned D_004A5768_2968 __asm__("D_004A5768");
+extern int D_004A5770_2968 __asm__("SetCurrentInstanceFunc_initFlag");
+extern unsigned D_004A5768_2968 __asm__("SetCurrentInstanceFunc_init");
 extern WScriptNullType D_004A576C_2968 __asm__("D_004A576C");
 /**
  * Script function (gLunoCFunctions[44]): makes a world instance the script's current instance.
@@ -6245,7 +6245,7 @@ extern luno_cLunoVar luno_gLunoNil_2AC0 __asm__("luno_gLunoNil");
 
 extern int D_004A3CF0_2AC0[2] __asm__("ProcessFunc_types");
 extern "C" void cWScriptMan_doProcessCmd(cWScriptMan*, int, int);
-extern int D_004A5774_2AC0 __asm__("D_004A5774");
+extern int D_004A5774_2AC0 __asm__("ProcessFunc_initFlag");
 extern tProcessData sProcessDefaults __asm__("D_004FBC40");
 /**
  * Script function (gLunoCFunctions[45]): sends a command to a script process (cWScriptMan_doProcessCmd).
@@ -6293,8 +6293,8 @@ extern luno_cLunoVar luno_gLunoNil_2BD8 __asm__("luno_gLunoNil");
 
 extern int D_004A3CF8_2BD8[2] __asm__("EndMissionFunc_types");
 extern "C" void cWScriptMan_doMissionCmd(cWScriptMan*, int, int, int);
-extern int D_004A5780_2BD8 __asm__("D_004A5780");
-extern unsigned D_004A5778_2BD8 __asm__("D_004A5778");
+extern int D_004A5780_2BD8 __asm__("EndMissionFunc_initFlag");
+extern unsigned D_004A5778_2BD8 __asm__("EndMissionFunc_init");
 extern WScriptNullType D_004A577C_2BD8 __asm__("D_004A577C");
 /**
  * Script function (gLunoCFunctions[51]): ends a mission (mission command 0).
@@ -6340,8 +6340,8 @@ extern luno_cLunoVar luno_gLunoNil_2CE8 __asm__("luno_gLunoNil");
 
 extern int D_004A3D00_2CE8[2] __asm__("EndProcessFunc_types");
 extern "C" void cWScriptMan_doProcessCmd(cWScriptMan*, int, int);
-extern int D_004A5790_2CE8 __asm__("D_004A5790");
-extern unsigned D_004A5788_2CE8 __asm__("D_004A5788");
+extern int D_004A5790_2CE8 __asm__("EndProcessFunc_initFlag");
+extern unsigned D_004A5788_2CE8 __asm__("EndProcessFunc_init");
 extern WScriptNullType D_004A578C_2CE8 __asm__("D_004A578C");
 /**
  * Script function (gLunoCFunctions[46]): stops a script process (process command 0).
@@ -6387,8 +6387,8 @@ extern luno_cLunoVar luno_gLunoNil_2DF0 __asm__("luno_gLunoNil");
 
 extern int D_004A3D08_2DF0[2] __asm__("EndTaskFunc_types");
 extern "C" void cWScriptMan_doProcessCmd(cWScriptMan*, int, int);
-extern int D_004A57A0_2DF0 __asm__("D_004A57A0");
-extern unsigned D_004A5798_2DF0 __asm__("D_004A5798");
+extern int D_004A57A0_2DF0 __asm__("EndTaskFunc_initFlag");
+extern unsigned D_004A5798_2DF0 __asm__("EndTaskFunc_init");
 extern WScriptNullType D_004A579C_2DF0 __asm__("D_004A579C");
 /**
  * Script function (gLunoCFunctions[47]): ends a script process's current task (process command 2).
@@ -6432,8 +6432,8 @@ INCLUDE_ASM("seg/seg_1FBE38", RiderActionFunc);
 extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*);
 extern int D_004A3D10_2EF8[2] __asm__("RiderActionFunc_types");
-extern int D_004A57B0_2EF8 __asm__("D_004A57B0");
-extern int D_004A57A8_2EF8 __asm__("D_004A57A8");
+extern int D_004A57B0_2EF8 __asm__("RiderActionFunc_initFlag");
+extern int D_004A57A8_2EF8 __asm__("RiderActionFunc_init");
 extern WScriptNullType D_004A57AC_2EF8 __asm__("D_004A57AC");
 extern "C" int cRider_getMissionInt_2EF8(cRider*, int) __asm__("cRider_getMissionInt");
 /**
@@ -6535,7 +6535,7 @@ CHECK_OFFSET(tMovieData, Cmd, 0x04);
 CHECK_OFFSET(tMovieData, null, 0x08);
 CHECK_SIZE(tMovieData, 0xC);
 extern tMovieData sHasActiveObjectDefaults __asm__("D_004FBC50");
-extern int D_004A57B4;
+extern int HasActiveObjectFunc_initFlag;
 extern int HasActiveObjectFunc_types;
 extern "C" void* MEM_copy_3130(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -6555,10 +6555,10 @@ extern "C" void* MEM_copy_3130(void*, void*, int) __asm__("MEM_copy");
  * @return @p ret
  */
 extern "C" luno_cLunoVar* HasActiveObjectFunc(luno_cLunoVar *ret, int n, luno_cLunoCArg *params) {
-    if (D_004A57B4 == 0) {
+    if (HasActiveObjectFunc_initFlag == 0) {
         sHasActiveObjectDefaults.InstId = 0xFFFFFFFF;
         sHasActiveObjectDefaults.Cmd = 1;
-        D_004A57B4 = 1;
+        HasActiveObjectFunc_initFlag = 1;
         sHasActiveObjectDefaults.null = WScriptNullType(sHasActiveObjectDefaults.null);
     }
     unsigned buf64[3];
@@ -6786,7 +6786,7 @@ extern luno_cLunoVar luno_gLunoNil_3598 __asm__("luno_gLunoNil");
 extern int D_004A3D20_3598[2] __asm__("AIRandomFunc_types");
 float AIrandf(float, float);
 void* luno_cLunoVar_castFloat(void*);
-extern int D_004A57B8_3598 __asm__("D_004A57B8");
+extern int D_004A57B8_3598 __asm__("AIRandomFunc_initFlag");
 extern tAIRandomData sAIRandomDefaults __asm__("D_004FBC60");
 /**
  * Script function (gLunoCFunctions[77]): returns a random float between two bounds (AIrandf).
@@ -6829,9 +6829,9 @@ extern "C" void* AIRandomFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* params
 INCLUDE_ASM("seg/seg_1FBE38", CurrentTrickFunc);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern int D_004A57C0_36B0 __asm__("D_004A57C0");
+extern int D_004A57C0_36B0 __asm__("CurrentTrickFunc_init");
 extern WScriptNullType D_004A57C4_36B0 __asm__("D_004A57C4");
-extern int D_004A57C8_36B0 __asm__("D_004A57C8");
+extern int D_004A57C8_36B0 __asm__("CurrentTrickFunc_initFlag");
 extern int D_004A3D28_36B0[2] __asm__("CurrentTrickFunc_types");
 extern "C" void MEM_copy(void*, void*, int);
 extern "C" int cWScriptMan_getCurrentTrick(cWScriptMan*, int, int);
@@ -6882,9 +6882,9 @@ INCLUDE_ASM("seg/seg_1FBE38", RiderMetricFunc);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*);
-extern int D_004A57D0_37B0 __asm__("D_004A57D0");
+extern int D_004A57D0_37B0 __asm__("RiderMetricFunc_init");
 extern WScriptNullType D_004A57D4_37B0 __asm__("D_004A57D4");
-extern int D_004A57D8_37B0 __asm__("D_004A57D8");
+extern int D_004A57D8_37B0 __asm__("RiderMetricFunc_initFlag");
 extern int D_004A3D30_37B0[2] __asm__("RiderMetricFunc_types");
 extern "C" int cRider_getMissionInt_37B0(cRider* rider, int which) __asm__("cRider_getMissionInt");
 
@@ -6981,7 +6981,7 @@ CHECK_OFFSET(tCrowd3dData, Cmd, 0x04);
 CHECK_OFFSET(tCrowd3dData, null, 0x08);
 CHECK_SIZE(tCrowd3dData, 0xC);
 extern tCrowd3dData sCrowd3dDefaults __asm__("D_004FBC70");
-extern int D_004A57DC;
+extern int Crowd3dFunc_initFlag;
 extern int Crowd3dFunc_types;
 extern "C" void* MEM_copy_39F0(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -7001,10 +7001,10 @@ extern "C" void* MEM_copy_39F0(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector Crowd3dFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A57DC == 0) {
+    if (Crowd3dFunc_initFlag == 0) {
         sCrowd3dDefaults.InstId = 0xFFFFFFFF;
         sCrowd3dDefaults.Cmd = -1;
-        D_004A57DC = 1;
+        Crowd3dFunc_initFlag = 1;
         sCrowd3dDefaults.null = WScriptNullType(sCrowd3dDefaults.null);
     }
     unsigned buf64[3];
@@ -7304,7 +7304,7 @@ extern luno_cLunoVar luno_gLunoNil_3FF0 __asm__("luno_gLunoNil");
 
 extern int D_004A3D40_3FF0[2] __asm__("UpdateDisplayPointsFunc_types");
 void cWScriptMan_updateMissionPoints(void*, int, int);
-extern int D_004A57E4_3FF0 __asm__("D_004A57E4");
+extern int D_004A57E4_3FF0 __asm__("UpdateDisplayPointsFunc_initFlag");
 extern tUpdateDisplayPointsData sDisplayPointsDefaults __asm__("D_004FBC98");
 /**
  * Script function (gLunoCFunctions[98]): shows the mission points display with a value and a goal.
@@ -7365,7 +7365,7 @@ extern luno_cLunoVar luno_gLunoNil_4100 __asm__("luno_gLunoNil");
 
 extern int D_004A3D48_4100[2] __asm__("UpdateDisplayCountFunc_types");
 void cWScriptMan_updateMissionCount(void*, int, int);
-extern int D_004A57E8_4100 __asm__("D_004A57E8");
+extern int D_004A57E8_4100 __asm__("UpdateDisplayCountFunc_initFlag");
 extern tUpdateDisplayCountData sDisplayCountDefaults __asm__("D_004FBCA8");
 /**
  * Script function (gLunoCFunctions[75]): shows the mission count display with a count and a maximum.
@@ -7426,7 +7426,7 @@ extern luno_cLunoVar luno_gLunoNil_4210 __asm__("luno_gLunoNil");
 
 extern int D_004A3D50_4210[2] __asm__("UpdateDisplayTicksFunc_types");
 void cWScriptMan_updateMissionTicks(void*, int, int);
-extern int D_004A57EC_4210 __asm__("D_004A57EC");
+extern int D_004A57EC_4210 __asm__("UpdateDisplayTicksFunc_initFlag");
 extern tUpdateDisplayTicksData sDisplayTicksDefaults __asm__("D_004FBCB8");
 /**
  * Script function (gLunoCFunctions[76]): shows the mission clock with a tick count and a direction.
@@ -7489,9 +7489,9 @@ int* luno_cLunoVar_castInt(void*);
 static inline tInstanceRecord *refToPtr_1FBE38(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *refToObj_1FBE38(unsigned i) { if (i == 0) return 0; return refToPtr_1FBE38(i); }
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern unsigned D_004A57F0_4320 __asm__("D_004A57F0");
+extern unsigned D_004A57F0_4320 __asm__("UpdateDisplayHeightFunc_init");
 extern WScriptNullType D_004A57F4_4320 __asm__("D_004A57F4");
-extern int D_004A57F8_4320 __asm__("D_004A57F8");
+extern int D_004A57F8_4320 __asm__("UpdateDisplayHeightFunc_initFlag");
 extern int UpdateDisplayHeightFunc_types[2];
 // Inline accessor of the script manager, cWScriptMan_TheWScriptMan (wscript/wscriptman cWScriptMan_getTheWScriptMan is
 // its
@@ -7568,8 +7568,8 @@ extern luno_cLunoVar luno_gLunoNil_44A8 __asm__("luno_gLunoNil");
 
 extern int D_004A3D60_44A8[2] __asm__("PassthroughGateFunc_types");
 extern "C" void cGameModeMan_riderGateHit(cGameModeMan*, int, int);
-extern int D_004A5808_44A8 __asm__("D_004A5808");
-extern int D_004A5800_44A8 __asm__("D_004A5800");
+extern int D_004A5808_44A8 __asm__("PassthroughGateFunc_initFlag");
+extern int D_004A5800_44A8 __asm__("PassthroughGateFunc_init");
 extern WScriptNullType D_004A5804_44A8 __asm__("D_004A5804");
 /**
  * Script function (gLunoCFunctions[82]): reports that the script's rider passed a gate.
@@ -7737,7 +7737,7 @@ INCLUDE_ASM("seg/seg_1FBE38", AddFadeFunc);
 void cMoveNode_addFade(void*, void*);
 extern t3Vector luno_gLunoNil_4980 __asm__("luno_gLunoNil");
 extern tAddFadeData sFadeDefaults __asm__("D_004FBD10");
-extern int D_004A5810;
+extern int AddFadeFunc_initFlag;
 extern int AddFadeFunc_types;
 extern "C" void* MEM_copy_4980(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -7758,10 +7758,10 @@ extern "C" void* MEM_copy_4980(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector AddFadeFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A5810 == 0) {
+    if (AddFadeFunc_initFlag == 0) {
         sFadeDefaults.InstId = 0xFFFFFFFF;
         sFadeDefaults.Fade = 1.0f;
-        D_004A5810 = 1;
+        AddFadeFunc_initFlag = 1;
         sFadeDefaults.null = WScriptNullType(sFadeDefaults.null);
     }
     unsigned buf64[3];
@@ -7805,8 +7805,8 @@ extern luno_cLunoVar luno_gLunoNil_4B38 __asm__("luno_gLunoNil");
 
 extern int D_004A3D70_4B38[2] __asm__("ReplayFunc_types");
 extern "C" void cReplay_eventWScript(cReplay*, int, int);
-extern int D_004A5820_4B38 __asm__("D_004A5820");
-extern int D_004A5818_4B38 __asm__("D_004A5818");
+extern int D_004A5820_4B38 __asm__("ReplayFunc_initFlag");
+extern int D_004A5818_4B38 __asm__("ReplayFunc_init");
 extern WScriptNullType D_004A581C_4B38 __asm__("D_004A581C");
 /**
  * Script function (gLunoCFunctions[85]): records a world-script event in the replay.
@@ -7930,7 +7930,7 @@ INCLUDE_ASM("seg/seg_1FBE38", AddDebounceFunc);
 extern "C" void cMoveNode_addDebounce_4E38(void*, void*) __asm__("cMoveNode_addDebounce");
 extern t3Vector luno_gLunoNil_4E38 __asm__("luno_gLunoNil");
 extern tAddDebounceData sAddDebounceDefaults __asm__("D_004FBD20");
-extern int D_004A5834;
+extern int AddDebounceFunc_initFlag;
 extern int AddDebounceFunc_types;
 extern "C" void* MEM_copy_4E38(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -7951,10 +7951,10 @@ extern "C" void* MEM_copy_4E38(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector AddDebounceFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A5834 == 0) {
+    if (AddDebounceFunc_initFlag == 0) {
         sAddDebounceDefaults.InstId = 0xFFFFFFFF;
         sAddDebounceDefaults.Time = 1.0f;
-        D_004A5834 = 1;
+        AddDebounceFunc_initFlag = 1;
         sAddDebounceDefaults.null = WScriptNullType(sAddDebounceDefaults.null);
     }
     unsigned buf64[3];
@@ -8004,7 +8004,7 @@ CHECK_OFFSET(tCameraData, Cmd, 0x00);
 CHECK_OFFSET(tCameraData, Type, 0x04);
 CHECK_OFFSET(tCameraData, null, 0x08);
 CHECK_SIZE(tCameraData, 0xC);
-extern int D_004A5838_4FF0 __asm__("D_004A5838");
+extern int D_004A5838_4FF0 __asm__("CameraFunc_initFlag");
 extern int D_004A3D88_4FF0[2] __asm__("CameraFunc_types");
 extern "C" void MEM_copy(void*, void*, int);
 
@@ -8124,7 +8124,7 @@ static inline float vLen_1FBE38(const t4Vector &v) {
 // Defaults record of this camera-shake binding; keyword indexes the shake keyword table (the prototype asserts
 // dp->Index < kNumCameraShakeKeywords).
 extern tCameraShakeData sCameraShakeDefaults __asm__("D_004FBD40");
-extern int D_004A583C;
+extern int CameraShakeFunc_initFlag;
 extern const int CameraShakeFunc_types[];
 extern int CameraShakeFunc_shakeTypeTable[2];  // shake type per camera-shake keyword
 extern "C" void cCamera_shakeCamera(cCamera* cam, int type, float amount, float dist);
@@ -8150,7 +8150,7 @@ static inline t4Vector trans_50F0(const t4Matrix *m) { return m->row[3]; }
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" cLunoValue CameraShakeFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A583C == 0) {
+    if (CameraShakeFunc_initFlag == 0) {
         sCameraShakeDefaults.Type = 0;
         sCameraShakeDefaults.Proximity = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor's stack temp
@@ -8158,7 +8158,7 @@ extern "C" cLunoValue CameraShakeFunc(int n, luno_cLunoCArg *params) {
         sCameraShakeDefaults.null = WScriptNullType(sCameraShakeDefaults.null);
         sCameraShakeDefaults.Scale = 1.0f;
         sCameraShakeDefaults.InstId = 0xFFFFFFFF;
-        D_004A583C = 1;
+        CameraShakeFunc_initFlag = 1;
     }
     tCameraShakeData rec;
     tCameraShakeData *buf = &rec;
@@ -8312,7 +8312,7 @@ extern "C" void DoLightningFlash_5660(float) __asm__("DoLightningFlash");
 extern t3Vector luno_gLunoNil_5660 __asm__("luno_gLunoNil");
 extern unsigned D_5660 __asm__("D_004A5848");
 extern WScriptNullType D_004A584C;
-extern int D_004A5850;
+extern int LightningFunc_initFlag;
 extern int LightningFunc_types;
 extern "C" void* MEM_copy_5660(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -8332,9 +8332,9 @@ extern "C" void* MEM_copy_5660(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector LightningFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A5850 == 0) {
+    if (LightningFunc_initFlag == 0) {
         D_5660 = 0xFFFFFFFF;
-        D_004A5850 = 1;
+        LightningFunc_initFlag = 1;
         D_004A584C = WScriptNullType(D_004A584C);
     }
     unsigned buf64[2];
@@ -8478,7 +8478,7 @@ CHECK_OFFSET(tMiniAvalancheData, null, 0xC4);
 CHECK_SIZE(tMiniAvalancheData, 0xC8);
 extern tMiniAvalancheData sMiniAvalancheDefaults __asm__("D_004FBD90");
 extern const int D_004466D8_59A0[] __asm__("MiniAvalancheFunc_types");
-extern int D_004A5858_59A0 __asm__("D_004A5858");
+extern int D_004A5858_59A0 __asm__("MiniAvalancheFunc_initFlag");
 static inline tInstanceRecord *conv_59A0(unsigned i) { return i ? refToPtr_1FBE38(i) : 0; }
 extern "C" void cAvalanche_addAvalancheNode(int, tInstanceRecord*, float, float, float, float, int);
 /**
@@ -8570,8 +8570,8 @@ extern luno_cLunoVar luno_gLunoNil_5C88 __asm__("luno_gLunoNil");
 extern int D_004A3D98_5C88[2] __asm__("TriggerMiniAvalancheFunc_types");
 extern "C" int cAvalanche_triggerAvalanche(int);
 extern int cAvalanche_m_badCookie_5C88 __asm__("cAvalanche_m_badCookie");
-extern int D_004A5868_5C88 __asm__("D_004A5868");
-extern int D_004A5860_5C88 __asm__("D_004A5860");
+extern int D_004A5868_5C88 __asm__("TriggerMiniAvalancheFunc_initFlag");
+extern int D_004A5860_5C88 __asm__("TriggerMiniAvalancheFunc_init");
 extern WScriptNullType D_004A5864_5C88 __asm__("D_004A5864");
 /**
  * Script function (gLunoCFunctions[94]): triggers an avalanche (cAvalanche_triggerAvalanche).
@@ -8619,7 +8619,7 @@ extern "C" void cMoveNode_addAvaSpline_5D90(void*, void*) __asm__("cMoveNode_add
 extern t3Vector luno_gLunoNil_5D90 __asm__("luno_gLunoNil");
 extern unsigned D_5D90 __asm__("D_004A5870");
 extern WScriptNullType D_004A5874;
-extern int D_004A5878;
+extern int AddAvaSplineFunc_initFlag;
 extern int AddAvaSplineFunc_types;
 extern "C" void* MEM_copy_5D90(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -8638,9 +8638,9 @@ extern "C" void* MEM_copy_5D90(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector AddAvaSplineFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A5878 == 0) {
+    if (AddAvaSplineFunc_initFlag == 0) {
         D_5D90 = 0xFFFFFFFF;
-        D_004A5878 = 1;
+        AddAvaSplineFunc_initFlag = 1;
         D_004A5874 = WScriptNullType(D_004A5874);
     }
     unsigned buf64[2];
@@ -8827,8 +8827,8 @@ int* luno_cLunoVar_castInt(void*);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 
 extern int D_004A3DA8_61B0[2] __asm__("IsIconEnabledFunc_types");
-extern int D_004A5888_61B0 __asm__("D_004A5888");
-extern int D_004A5880_61B0 __asm__("D_004A5880");
+extern int D_004A5888_61B0 __asm__("IsIconEnabledFunc_initFlag");
+extern int D_004A5880_61B0 __asm__("IsIconEnabledFunc_init");
 extern WScriptNullType D_004A5884_61B0 __asm__("D_004A5884");
 /**
  * Script function (gLunoCFunctions[99]): returns whether a type of on-course icon is enabled by the custom race rules.
@@ -8912,7 +8912,7 @@ extern luno_cLunoVar luno_gLunoNil_6300 __asm__("luno_gLunoNil");
 extern int D_004A3DB0_6300[2] __asm__("MessageCenterFunc_types");
 extern "C" void requestMessageCenter(int, int);
 extern "C" void* cBE_getInterface_6300(cBE*, int) __asm__("cBE_getInterface__Fv");
-extern int D_004A588C_6300 __asm__("D_004A588C");
+extern int D_004A588C_6300 __asm__("MessageCenterFunc_initFlag");
 extern tMessageCenterData sMessageCenterDefaults __asm__("D_004FBF38");
 /**
  * Script function (gLunoCFunctions[100]): shows a message-centre popup, except in a network game.
@@ -8975,7 +8975,7 @@ CHECK_OFFSET(tDangerStartData, Delay, 0x08);
 CHECK_OFFSET(tDangerStartData, null, 0x0C);
 CHECK_SIZE(tDangerStartData, 0x10);
 extern tDangerStartData sDangerStartDefaults __asm__("D_004FBF48");
-extern int D_004A5890;
+extern int DangerStartFunc_initFlag;
 extern const int DangerStartFunc_types[];
 extern "C" void* MEM_copy_6438(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -8995,11 +8995,11 @@ extern "C" void* MEM_copy_6438(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector DangerStartFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A5890 == 0) {
+    if (DangerStartFunc_initFlag == 0) {
         sDangerStartDefaults.InstId = 0xFFFFFFFF;
         sDangerStartDefaults.Radius = 1000.0f;
         sDangerStartDefaults.Delay = 0.0f;
-        D_004A5890 = 1;
+        DangerStartFunc_initFlag = 1;
         sDangerStartDefaults.null = WScriptNullType(sDangerStartDefaults.null);
     }
     unsigned buf64[4];
@@ -9054,7 +9054,7 @@ extern "C" void cDangerMan_RemoveDangerElem_65E8(void*, void*) __asm__("cDangerM
 extern t3Vector luno_gLunoNil_65E8 __asm__("luno_gLunoNil");
 extern unsigned D_65E8 __asm__("D_004A5898");
 extern WScriptNullType D_004A589C;
-extern int D_004A58A0;
+extern int DangerEndFunc_initFlag;
 extern int DangerEndFunc_types;
 extern "C" void* MEM_copy_65E8(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -9074,9 +9074,9 @@ extern "C" void* MEM_copy_65E8(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector DangerEndFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A58A0 == 0) {
+    if (DangerEndFunc_initFlag == 0) {
         D_65E8 = 0xFFFFFFFF;
-        D_004A58A0 = 1;
+        DangerEndFunc_initFlag = 1;
         D_004A589C = WScriptNullType(D_004A589C);
     }
     unsigned buf64[2];
@@ -9127,7 +9127,7 @@ CHECK_OFFSET(tEnableDangerZoneData, Level, 0x04);
 CHECK_OFFSET(tEnableDangerZoneData, null, 0x08);
 CHECK_SIZE(tEnableDangerZoneData, 0xC);
 extern tEnableDangerZoneData sEnableDangerZoneDefaults __asm__("D_004FBF58");
-extern int D_004A58A4;
+extern int EnableDangerZoneFunc_initFlag;
 extern int EnableDangerZoneFunc_types;
 extern "C" void* MEM_copy_6770(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -9147,10 +9147,10 @@ extern "C" void* MEM_copy_6770(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector EnableDangerZoneFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A58A4 == 0) {
+    if (EnableDangerZoneFunc_initFlag == 0) {
         sEnableDangerZoneDefaults.InstId = 0xFFFFFFFF;
         sEnableDangerZoneDefaults.Level = 0;
-        D_004A58A4 = 1;
+        EnableDangerZoneFunc_initFlag = 1;
         sEnableDangerZoneDefaults.null = WScriptNullType(sEnableDangerZoneDefaults.null);
     }
     unsigned buf64[3];
@@ -9194,7 +9194,7 @@ extern "C" void cDangerMan_RemoveDangerVolume_6908(void*, void*) __asm__("cDange
 extern t3Vector luno_gLunoNil_6908 __asm__("luno_gLunoNil");
 extern unsigned D_6908 __asm__("D_004A58A8");
 extern WScriptNullType D_004A58AC;
-extern int D_004A58B0;
+extern int DisableDangerZoneFunc_initFlag;
 extern int DisableDangerZoneFunc_types;
 extern "C" void* MEM_copy_6908(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -9213,9 +9213,9 @@ extern "C" void* MEM_copy_6908(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector DisableDangerZoneFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A58B0 == 0) {
+    if (DisableDangerZoneFunc_initFlag == 0) {
         D_6908 = 0xFFFFFFFF;
-        D_004A58B0 = 1;
+        DisableDangerZoneFunc_initFlag = 1;
         D_004A58AC = WScriptNullType(D_004A58AC);
     }
     unsigned buf64[2];
@@ -9497,7 +9497,7 @@ CHECK_OFFSET(tMultiParticleInstData, Cmd, 0x08);
 CHECK_OFFSET(tMultiParticleInstData, null, 0x0C);
 CHECK_SIZE(tMultiParticleInstData, 0x10);
 extern tMultiParticleInstData sMultiParticleInstDefaults __asm__("D_004FC050");
-extern int D_004A58B8;
+extern int MultiParticleInstFunc_initFlag;
 extern const int MultiParticleInstFunc_types[];
 extern "C" void* MEM_copy_6CB0(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -9517,11 +9517,11 @@ extern "C" void* MEM_copy_6CB0(void*, void*, int) __asm__("MEM_copy");
  * @return the nil script value (luno_gLunoNil)
  */
 extern "C" t3Vector MultiParticleInstFunc(int n, luno_cLunoCArg *params) {
-    if (D_004A58B8 == 0) {
+    if (MultiParticleInstFunc_initFlag == 0) {
         sMultiParticleInstDefaults.Id = 0;
         sMultiParticleInstDefaults.InstId = 0xFFFFFFFF;
         sMultiParticleInstDefaults.Cmd = 0;
-        D_004A58B8 = 1;
+        MultiParticleInstFunc_initFlag = 1;
         sMultiParticleInstDefaults.null = WScriptNullType(sMultiParticleInstDefaults.null);
     }
     unsigned buf64[4];
@@ -9670,7 +9670,7 @@ extern luno_cLunoVar luno_gLunoNil_7020 __asm__("luno_gLunoNil");
 
 extern int D_004A3DD0_7020[2] __asm__("ShowMessageIconFunc_types");
 extern "C" int canOpenMessageCenter(int, int);
-extern int D_004A58C0_7020 __asm__("D_004A58C0");
+extern int D_004A58C0_7020 __asm__("ShowMessageIconFunc_initFlag");
 extern tShowMessageIconData sMessageIconDefaults __asm__("D_004FC070");
 /**
  * Script function (gLunoCFunctions[110]): shows a message icon and returns whether it was shown.

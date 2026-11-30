@@ -581,12 +581,12 @@ INCLUDE_ASM("world/wscriptcache", func_003AD290);
 // PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern float D_00509080[4];
-extern float D_00509090[4];
-extern float D_005090A0[4];
-extern float D_005090B0[4];
-extern float D_005090C0[4];
-extern float D_005090D0[4];
+extern float cfm_sav_Render_Halo_SUN_kSunColour_30[4];
+extern float cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_30[4];
+extern float cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_30[4];
+extern float cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_30[4];
+extern float cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_30[4];
+extern float cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_30[4];
 extern float D_005090E0[4];
 extern float D_005090F0[4];
 extern float D_00509100[4];
@@ -654,8 +654,8 @@ extern int D_004A5AD0[2];
 extern int D_004A5AD8[2];
 extern int D_004A5AE0[2];
 extern long cPS2ChunkResolve_mscal2400Packet[2];
-extern long D_00509410[2];
-extern long D_00509420[2];
+extern long cPS2ChunkResolve_mscal2270Packet[2];
+extern long cPS2ChunkResolve_mscal22C8Packet[2];
 extern char D_2400[];
 extern char D_2270[];
 extern char D_22C8[];
@@ -673,9 +673,9 @@ void sti_003AD290(int init, int prio) __asm__("func_003AD290");
 /**
  * Static initialiser of the unit's render data, run with (1, 0xFFFF).
  *
- * Fills 56 four-float constants (D_00509080 .. D_005093F0), zeroes D_004A5A70 and D_004A5A74, gives the 14 two-word
+ * Fills 56 four-float constants (cfm_sav_Render_Halo_SUN_kSunColour_30 .. D_005093F0), zeroes D_004A5A70 and D_004A5A74, gives the 14 two-word
  * records D_004A5A78 .. D_004A5AE0 their index 0-13 (in the low byte and in the bits above it) and builds the three
- * shared DMA packets used by cPS2ChunkResolve_patchSubMeshChain and cPS2ChunkResolve_patchInstanceChain: cPS2ChunkResolve_mscal2400Packet, D_00509410 and D_00509420 hold a zero
+ * shared DMA packets used by cPS2ChunkResolve_patchSubMeshChain and cPS2ChunkResolve_patchInstanceChain: cPS2ChunkResolve_mscal2400Packet, cPS2ChunkResolve_mscal2270Packet and cPS2ChunkResolve_mscal22C8Packet hold a zero
  * doubleword and a VIF MSCAL of the VU1 microprograms D_2400, D_2270 and D_22C8.
  *
  * @param init  1 to construct
@@ -684,30 +684,30 @@ void sti_003AD290(int init, int prio) __asm__("func_003AD290");
 void sti_003AD290(int init, int prio)
 {
     if (prio == DEFAULT_INIT_PRIORITY && init) {
-        D_00509080[0] = 1.0f;
-        D_00509080[1] = 1.0f;
-        D_00509080[2] = 1.0f;
-        D_00509080[3] = 0.5f;
-        D_00509090[0] = 0.4998680055141449f;
-        D_00509090[1] = 1.0f;
-        D_00509090[2] = 1.0f;
-        D_00509090[3] = 0.0f;
-        D_005090A0[0] = 0.12951700389385223f;
-        D_005090A0[1] = 1.0f;
-        D_005090A0[2] = 1.0f;
-        D_005090A0[3] = 0.0f;
-        D_005090B0[0] = 0.22426900267601013f;
-        D_005090B0[1] = 0.9402310252189636f;
-        D_005090B0[2] = 0.5425059795379639f;
-        D_005090B0[3] = 0.0004030000127386302f;
-        D_005090C0[0] = 0.4652079939842224f;
-        D_005090C0[1] = 0.32170501351356506f;
-        D_005090C0[2] = 0.9943439960479736f;
-        D_005090C0[3] = 0.0f;
-        D_005090D0[0] = 0.17792600393295288f;
-        D_005090D0[1] = 1.0f;
-        D_005090D0[2] = 1.0f;
-        D_005090D0[3] = 0.0f;
+        cfm_sav_Render_Halo_SUN_kSunColour_30[0] = 1.0f;
+        cfm_sav_Render_Halo_SUN_kSunColour_30[1] = 1.0f;
+        cfm_sav_Render_Halo_SUN_kSunColour_30[2] = 1.0f;
+        cfm_sav_Render_Halo_SUN_kSunColour_30[3] = 0.5f;
+        cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_30[0] = 0.4998680055141449f;
+        cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_30[1] = 1.0f;
+        cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_30[2] = 1.0f;
+        cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_30[3] = 0.0f;
+        cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_30[0] = 0.12951700389385223f;
+        cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_30[1] = 1.0f;
+        cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_30[2] = 1.0f;
+        cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_30[3] = 0.0f;
+        cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_30[0] = 0.22426900267601013f;
+        cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_30[1] = 0.9402310252189636f;
+        cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_30[2] = 0.5425059795379639f;
+        cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_30[3] = 0.0004030000127386302f;
+        cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_30[0] = 0.4652079939842224f;
+        cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_30[1] = 0.32170501351356506f;
+        cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_30[2] = 0.9943439960479736f;
+        cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_30[3] = 0.0f;
+        cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_30[0] = 0.17792600393295288f;
+        cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_30[1] = 1.0f;
+        cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_30[2] = 1.0f;
+        cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_30[3] = 0.0f;
         D_005090E0[0] = 0.4411740005016327f;
         D_005090E0[1] = 0.41388601064682007f;
         D_005090E0[2] = 0.3211260139942169f;
@@ -925,8 +925,8 @@ void sti_003AD290(int init, int prio)
         initE(D_004A5AD8, 12);
         initE(D_004A5AE0, 13);
         initD(cPS2ChunkResolve_mscal2400Packet, D_2400);
-        initD(D_00509410, D_2270);
-        initD(D_00509420, D_22C8);
+        initD(cPS2ChunkResolve_mscal2270Packet, D_2270);
+        initD(cPS2ChunkResolve_mscal22C8Packet, D_22C8);
     }
 }
 #endif

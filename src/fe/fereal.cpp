@@ -1325,7 +1325,7 @@ extern int cRealFE_introAudioFile;
 extern int cRealFE_eaBigMovieFile[];
 extern int cRealFE_thxMovieFile[];
 extern int cRealFE_introDJMovieFile[];
-extern int D_00441254[];
+extern int cRealFE_introMovieFile[];
 extern unsigned int cBEOptionInterface_mOption[];
 extern int EnableOnline;
 
@@ -1371,7 +1371,7 @@ void cRealFE::update()
                     (*(int*)&info.sVideoFileName) = cRealFE_introDJMovieFile[0];
                 } else {
                     (*(int*)&info.sAudioFileName) = cRealFE_introAudioFile;
-                    (*(int*)&info.sVideoFileName) = D_00441254[0];
+                    (*(int*)&info.sVideoFileName) = cRealFE_introMovieFile[0];
                 }
                 cRealFE_mMovieList &= 0xFFFFFFFB;
                 cRealFE_currentMovie = 4;

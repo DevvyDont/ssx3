@@ -360,9 +360,9 @@ extern long str_Near_cam[];
 extern long str_Mid_cam[];
 extern long str_Far_cam[];
 extern long str_2_00[];
-extern long D_00471C90[];
-extern long D_004A2740[];
-extern long D_004A2748[];
+extern long str_10_00[];
+extern long str_4_00[];
+extern long str_8_00[];
 extern char str_pct_d_j[];
 
 /**
@@ -387,9 +387,9 @@ void cOVState_REPLAY::setupCameraName()
     case 3: __builtin_memcpy(buf, str_Mid_cam, 11); break;
     case 4: __builtin_memcpy(buf, str_Far_cam, 11); break;
     case 5: __builtin_memcpy(buf, str_2_00, 8); break;
-    case 6: __builtin_memcpy(buf, D_00471C90, 9); break;
-    case 7: __builtin_memcpy(buf, D_004A2740, 8); break;
-    case 8: __builtin_memcpy(buf, D_004A2748, 8); break;
+    case 6: __builtin_memcpy(buf, str_10_00, 9); break;
+    case 7: __builtin_memcpy(buf, str_4_00, 8); break;
+    case 8: __builtin_memcpy(buf, str_8_00, 8); break;
     default:
         sprintf((char*)buf, str_pct_d_j, cam + 1);
         break;

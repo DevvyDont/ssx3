@@ -4345,14 +4345,14 @@ INCLUDE_ASM("seg/seg_316FB8", func_0041B550);
 #ifdef SKIP_ASM
 extern char *printBuf_cursor;
 extern int printBuf_count;
-extern char D_0052AE98[];
+extern char printBuf_buffer[];
 extern int _write(int, const void *, int);
 int func_0041B550_(int fd, char *buf, unsigned n, int mode) __asm__("func_0041B550");
 /**
  * Buffers bytes for a descriptor in a 128-byte buffer, or flushes that buffer (PRINT_BUFFER_FLUSH), and returns a
  * count.
  *
- * PRINT_BUFFER_FLUSH writes the printBuf_count buffered bytes of D_0052AE98 with _write and resets the count and the cursor
+ * PRINT_BUFFER_FLUSH writes the printBuf_count buffered bytes of printBuf_buffer with _write and resets the count and the cursor
  * printBuf_cursor. Other modes copy n bytes in, writing the buffer out each time it holds 128; a write that returns 0 stops
  * with 0. The buffer is shared by every descriptor. func_0041B728 uses it.
  *
@@ -4366,9 +4366,9 @@ int func_0041B550_(int fd, char *buf, unsigned n, int mode) {
     unsigned i;
     int writeResult;
     if (mode == PRINT_BUFFER_FLUSH) {
-        writeResult = _write(fd, D_0052AE98, printBuf_count);
+        writeResult = _write(fd, printBuf_buffer, printBuf_count);
         printBuf_count = 0;
-        printBuf_cursor = D_0052AE98;
+        printBuf_cursor = printBuf_buffer;
         return writeResult;
     }
     for (i = 0; i < n; i++) {
@@ -4376,8 +4376,8 @@ int func_0041B550_(int fd, char *buf, unsigned n, int mode) {
         printBuf_cursor++;
         printBuf_count++;
         if (printBuf_count >= 128) {
-            writeResult = _write(fd, D_0052AE98, printBuf_count);
-            printBuf_cursor = D_0052AE98;
+            writeResult = _write(fd, printBuf_buffer, printBuf_count);
+            printBuf_cursor = printBuf_buffer;
             printBuf_count = 0;
             if (writeResult == 0)
                 return 0;
@@ -4510,12 +4510,12 @@ INCLUDE_ASM("seg/seg_316FB8", func_0041C938);
 #ifdef SKIP_ASM
 extern char *printBuf2_cursor;
 extern int printBuf2_count;
-extern char D_0052AF18[];
+extern char printBuf2_buffer[];
 int func_0041C938_(int fd, char *buf, unsigned n, int mode) __asm__("func_0041C938");
 /**
  * Buffers bytes for a descriptor in a second 128-byte buffer, or flushes it (PRINT_BUFFER_FLUSH), and returns a count.
  *
- * The same code as func_0041B550 with its own buffer D_0052AF18, count printBuf2_count and cursor printBuf2_cursor; writes with
+ * The same code as func_0041B550 with its own buffer printBuf2_buffer, count printBuf2_count and cursor printBuf2_cursor; writes with
  * _write. func_0041CA70 uses it.
  *
  * @param fd    the descriptor
@@ -4528,9 +4528,9 @@ int func_0041C938_(int fd, char *buf, unsigned n, int mode) {
     unsigned i;
     int writeResult;
     if (mode == PRINT_BUFFER_FLUSH) {
-        writeResult = _write(fd, D_0052AF18, printBuf2_count);
+        writeResult = _write(fd, printBuf2_buffer, printBuf2_count);
         printBuf2_count = 0;
-        printBuf2_cursor = D_0052AF18;
+        printBuf2_cursor = printBuf2_buffer;
         return writeResult;
     }
     for (i = 0; i < n; i++) {
@@ -4538,8 +4538,8 @@ int func_0041C938_(int fd, char *buf, unsigned n, int mode) {
         printBuf2_cursor++;
         printBuf2_count++;
         if (printBuf2_count >= 128) {
-            writeResult = _write(fd, D_0052AF18, printBuf2_count);
-            printBuf2_cursor = D_0052AF18;
+            writeResult = _write(fd, printBuf2_buffer, printBuf2_count);
+            printBuf2_cursor = printBuf2_buffer;
             printBuf2_count = 0;
             if (writeResult == 0)
                 return 0;

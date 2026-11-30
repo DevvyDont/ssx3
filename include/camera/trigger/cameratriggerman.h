@@ -11,7 +11,7 @@
 //
 // Size 0x5C: [R] cCameraTriggerMan::cCameraTriggerMan constructs the trigger list at 0x0, 2 active lists 4 bytes apart
 // from 0x14 and 2 trigger stacks 0x20 apart from 0x1C (ending at 0x5C); the static initialiser func_00175A20 builds
-// gCamTriggerMan (D_004C5830) with it, and the next .bss object (D_004C5890) is 0x60 further (0x5C rounded to 16).
+// gCamTriggerMan (D_004C5830) with it, and the next .bss object (cfm_sav_Render_Halo_SUN_kSunColour_7) is 0x60 further (0x5C rounded to 16).
 // [O] On Tour's cCameraTriggerMan is 0x5C with the same three members at the same offsets. No bases, no vtable.
 //
 // A FLAT layout: every field at its retail offset, no C++ inheritance or virtuals.

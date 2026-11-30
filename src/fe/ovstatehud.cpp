@@ -2412,8 +2412,8 @@ struct sGs_31E0 {
 
 extern sGs_31E0 sDrawState_s_defaultDrawState_31E0 __asm__("sDrawState_s_defaultDrawState");
 extern t4Matrix t4mat_Identity;
-extern int D_004A4EB0;
-extern sV2_31E0 D_004A4EA8;
+extern int cBXLoadIndicator_Render_initFlag;
+extern sV2_31E0 cBXLoadIndicator_Render_kDropShadowOffset;
 extern "C" float cFont_textExtent1(void* obj, const unsigned short* txt, void* a, int b, float x, float y);
 
 class cGfx_31E0 {
@@ -2491,9 +2491,9 @@ void cBXLoadIndicator::Render()
     if (((int)mLoadIndicators) == 0) {
         return;
     }
-    if (D_004A4EB0 == 0) {
-        D_004A4EB0 = 1;
-        D_004A4EA8.y = D_004A4EA8.x = 3.0f;
+    if (cBXLoadIndicator_Render_initFlag == 0) {
+        cBXLoadIndicator_Render_initFlag = 1;
+        cBXLoadIndicator_Render_kDropShadowOffset.y = cBXLoadIndicator_Render_kDropShadowOffset.x = 3.0f;
     }
     float flipScale = mAnimFrame - 1.0f;
     if (flipScale < 0.0f) {
@@ -2520,7 +2520,7 @@ void cBXLoadIndicator::Render()
     ((sFont_001F31E0*)mpFont)->color = sVec4_31E0(1.0f, 1.0f, 1.0f, 0.0f);
     ((sFont_001F31E0*)mpFont)->SetScale(0.7f, 0.7f);
     ((sFont_001F31E0*)mpFont)->color2 = sVec4_31E0(1.0f, 0.0f, 0.0f, 0.0f);
-    ((sFont_001F31E0*)mpFont)->scale = D_004A4EA8;
+    ((sFont_001F31E0*)mpFont)->scale = cBXLoadIndicator_Render_kDropShadowOffset;
     float w = cFont_textExtent1(((sFont_001F31E0*)mpFont), ((const unsigned short*)mpLoadText), 0, 0,
             ((sFont_001F31E0*)mpFont)->f38, ((sFont_001F31E0*)mpFont)->f3C);
     sVec4_31E0 pos(620.0f - w,

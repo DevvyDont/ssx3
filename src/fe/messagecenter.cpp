@@ -47,11 +47,11 @@ extern char str_arr_up[];
 extern char str_singer[];
 extern char str_song_by[];
 extern char str_cost[];
-extern char* D_004A18A0;
-extern char* D_004A18A4;
-extern char* D_004411A0[];
-extern char* D_004411C0[];
-extern char* D_00441200[];
+extern char* cFEStateRequestLine_selectIconName;
+extern char* cFEStateRequestLine_previewIconName;
+extern char* cFEStateRequestLine_songTitleWidgetNameTable[];
+extern char* cFEStateRequestLine_checkMarkWidgetNameTable[];
+extern char* cFEStateRequestLine_freeSongWidgetNameTable[];
 
 
 static inline void show_6F98(cUIThing* w, int on)
@@ -144,21 +144,21 @@ void cFEStateRequestLine::onWidgetCreate(cUIThing* w)
     } else if (hash == GetHashValue32(str_btext_preview)) {
         mpPreviewButtonText = (cUIText*)w;
         show_6F98(w, 1);
-    } else if (hash == GetHashValue32(D_004A18A0)) {
+    } else if (hash == GetHashValue32(cFEStateRequestLine_selectIconName)) {
         mpSelectButtonIcon = (cUIIcon*)w;
         show_6F98(mpSelectButtonText, 0);
-    } else if (hash == GetHashValue32(D_004A18A4)) {
+    } else if (hash == GetHashValue32(cFEStateRequestLine_previewIconName)) {
         mpPreviewButtonIcon = (cUIIcon*)w;
         show_6F98(w, 1);
     } else {
         int i;
         for (i = 0; i < 8; i++) {
-            if (hash == GetHashValue32(D_004411A0[i])) {
+            if (hash == GetHashValue32(cFEStateRequestLine_songTitleWidgetNameTable[i])) {
                 mpSongTitles[i] = (cUIText*)w;
                 show_6F98(w, 0);
                 break;
             }
-            if (hash == GetHashValue32(D_004411C0[i])) {
+            if (hash == GetHashValue32(cFEStateRequestLine_checkMarkWidgetNameTable[i])) {
                 mpCheckMarks[i] = (cUIIcon*)w;
                 show_6F98(w, 0);
                 break;
@@ -169,7 +169,7 @@ void cFEStateRequestLine::onWidgetCreate(cUIThing* w)
             return;
         }
         for (i = 0; i < 6; i++) {
-            if (hash == GetHashValue32(D_00441200[i])) {
+            if (hash == GetHashValue32(cFEStateRequestLine_freeSongWidgetNameTable[i])) {
                 mpFreeSongMarker[i] = (cUIIcon*)w;
                 if (mInStore != 0 && 6 - i > countBits_6F98(mOwnedSong)) {
                     show_6F98(w, 1);

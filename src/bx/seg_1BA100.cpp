@@ -2039,12 +2039,12 @@ struct sPair_AFB0 {
     }
 };
 
-extern sPair_AFB0 D_004A52E0;
-extern sKey_AFB0 D_004A52E8;
-extern sKey_AFB0 D_004A52F0;
-extern sKey_AFB0 D_004A52F8;
-extern sKey_AFB0 D_004A5300;
-extern sKey_AFB0 D_004A5308;
+extern sPair_AFB0 kNullNameField_2;
+extern sKey_AFB0 kWPR_MusicTrigger_3;
+extern sKey_AFB0 kWPR_Mix_3;
+extern sKey_AFB0 kWPR_Ambience_3;
+extern sKey_AFB0 kWPR_Speech_3;
+extern sKey_AFB0 kWPR_Camera_3;
 extern sKey_AFB0 D_004A5310;
 extern sKey_AFB0 D_004A5318;
 extern sKey_AFB0 D_004A5320;
@@ -2056,7 +2056,7 @@ extern sKey_AFB0 D_004A5348;
 extern sKey_AFB0 D_004A5350;
 
 /**
- * Constructs a static table of fourteen 8-byte keys (D_004A52E8..D_004A5350) and zeroes its header D_004A52E0.
+ * Constructs a static table of fourteen 8-byte keys (kWPR_MusicTrigger_3..D_004A5350) and zeroes its header kNullNameField_2.
  *
  * Runs only when @p initialize is set and @p priority is DEFAULT_INIT_PRIORITY. Key n (0-13) gets n in its low byte and
  * n << 8 in the rest of its first word. func_002BB0E0 calls it from the constructor table.
@@ -2068,12 +2068,12 @@ extern sKey_AFB0 D_004A5350;
 extern "C" void func_002BAFB0(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
-        new (&D_004A52E0) sPair_AFB0();
-        new (&D_004A52E8) sKey_AFB0(0);
-        new (&D_004A52F0) sKey_AFB0(1);
-        new (&D_004A52F8) sKey_AFB0(2);
-        new (&D_004A5300) sKey_AFB0(3);
-        new (&D_004A5308) sKey_AFB0(4);
+        new (&kNullNameField_2) sPair_AFB0();
+        new (&kWPR_MusicTrigger_3) sKey_AFB0(0);
+        new (&kWPR_Mix_3) sKey_AFB0(1);
+        new (&kWPR_Ambience_3) sKey_AFB0(2);
+        new (&kWPR_Speech_3) sKey_AFB0(3);
+        new (&kWPR_Camera_3) sKey_AFB0(4);
         new (&D_004A5310) sKey_AFB0(5);
         new (&D_004A5318) sKey_AFB0(6);
         new (&D_004A5320) sKey_AFB0(7);
@@ -2679,12 +2679,12 @@ struct sFlags_2BBC38 {
     sFlags_2BBC38(unsigned char aa, unsigned int ab) : a(aa), b(ab) {}
 };
 
-extern int D_004A5358;
+extern int kNullNameField_3;
 extern int D_004A535C;
-extern sFlags_2BBC38 D_004A5360;
-extern sFlags_2BBC38 D_004A5368;
-extern sFlags_2BBC38 D_004A5370;
-extern sFlags_2BBC38 D_004A5378;
+extern sFlags_2BBC38 kWPR_MusicTrigger_4;
+extern sFlags_2BBC38 kWPR_Mix_4;
+extern sFlags_2BBC38 kWPR_Ambience_4;
+extern sFlags_2BBC38 kWPR_Speech_4;
 extern sFlags_2BBC38 D_004A5380;
 extern sFlags_2BBC38 D_004A5388;
 extern sFlags_2BBC38 D_004A5390;
@@ -2759,8 +2759,8 @@ extern "C" void func_002BBC38_impl(int initialize, int priority) __asm__("func_0
 /**
  * Constructs the world-painter manager unit's static constants (its static initializer).
  *
- * Runs only when @p initialize is set and @p priority is 0xFFFF. Zeroes the 8-byte name field at D_004A5358 (On Tour
- * has such per-unit copies of kNullNameField), builds the fourteen 8-byte region-type keys D_004A5360..D_004A53C8 with
+ * Runs only when @p initialize is set and @p priority is 0xFFFF. Zeroes the 8-byte name field at kNullNameField_3 (On Tour
+ * has such per-unit copies of kNullNameField), builds the fourteen 8-byte region-type keys kWPR_MusicTrigger_4..D_004A53C8 with
  * ids 0-13 (the kWPR_MusicTrigger..kWPR_Danger copies in On Tour's layout) and constructs 56 float4 colour
  * constants D_004D42B8..D_004D4628 from literal values. func_002BC4E0 calls it from the constructor table.
  *
@@ -2771,11 +2771,11 @@ extern "C" void func_002BBC38_impl(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
         D_004A535C = 0;
-        D_004A5358 = 0;
-        new (&D_004A5360) sFlags_2BBC38(0, 0);
-        new (&D_004A5368) sFlags_2BBC38(1, 1);
-        new (&D_004A5370) sFlags_2BBC38(2, 2);
-        new (&D_004A5378) sFlags_2BBC38(3, 3);
+        kNullNameField_3 = 0;
+        new (&kWPR_MusicTrigger_4) sFlags_2BBC38(0, 0);
+        new (&kWPR_Mix_4) sFlags_2BBC38(1, 1);
+        new (&kWPR_Ambience_4) sFlags_2BBC38(2, 2);
+        new (&kWPR_Speech_4) sFlags_2BBC38(3, 3);
         new (&D_004A5380) sFlags_2BBC38(4, 4);
         new (&D_004A5388) sFlags_2BBC38(5, 5);
         new (&D_004A5390) sFlags_2BBC38(6, 6);

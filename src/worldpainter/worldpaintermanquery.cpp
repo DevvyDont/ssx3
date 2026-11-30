@@ -111,12 +111,12 @@ extern tWorldPainterRegionType D_004A5430;
 extern tWorldPainterRegionType D_004A5438;
 extern tWorldPainterRegionType D_004A5440;
 
-extern sColor_2C0B70 D_004D4638;
-extern sColor_2C0B70 D_004D4648;
-extern sColor_2C0B70 D_004D4658;
-extern sColor_2C0B70 D_004D4668;
-extern sColor_2C0B70 D_004D4678;
-extern sColor_2C0B70 D_004D4688;
+extern sColor_2C0B70 cfm_sav_Render_Halo_SUN_kSunColour_19;
+extern sColor_2C0B70 cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_19;
+extern sColor_2C0B70 cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_19;
+extern sColor_2C0B70 cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_19;
+extern sColor_2C0B70 cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_19;
+extern sColor_2C0B70 cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_19;
 extern sColor_2C0B70 D_004D4698;
 extern sColor_2C0B70 D_004D46A8;
 extern sColor_2C0B70 D_004D46B8;
@@ -175,7 +175,7 @@ extern "C" void func_002C0B70_impl(int initialize, int priority) __asm__("func_0
  * Runs the static constructors of the world-painter query unit (g++'s static initialisation and destruction function).
  *
  * Only when @p initialize is nonzero and @p priority is DEFAULT_INIT_PRIORITY: constructs the 56 four-float colour
- * constants D_004D4638 .. D_004D49A8, zeroes this unit's kNullNameField copy (kNullNameField) and builds its 14
+ * constants cfm_sav_Render_Halo_SUN_kSunColour_19 .. D_004D49A8, zeroes this unit's kNullNameField copy (kNullNameField) and builds its 14
  * region-type constants kWPR_MusicTrigger .. kWPR_Danger (D_004A53D8 .. D_004A5440, each tWorldPainterRegionType(n, n),
  * n = 0 .. 13). The destruction pass does nothing. func_002C1688__FPv calls it with (1, 0xFFFF).
  *
@@ -185,12 +185,12 @@ extern "C" void func_002C0B70_impl(int initialize, int priority) __asm__("func_0
 extern "C" void func_002C0B70_impl(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
-        new (&D_004D4638) sColor_2C0B70(1.0f, 1.0f, 1.0f, 0.5f);
-        new (&D_004D4648) sColor_2C0B70(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
-        new (&D_004D4658) sColor_2C0B70(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
-        new (&D_004D4668) sColor_2C0B70(0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
-        new (&D_004D4678) sColor_2C0B70(0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
-        new (&D_004D4688) sColor_2C0B70(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_kSunColour_19) sColor_2C0B70(1.0f, 1.0f, 1.0f, 0.5f);
+        new (&cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_19) sColor_2C0B70(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_19) sColor_2C0B70(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_19) sColor_2C0B70(0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
+        new (&cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_19) sColor_2C0B70(0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_19) sColor_2C0B70(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
         new (&D_004D4698) sColor_2C0B70(0.4411740005016327f, 0.41388601064682007f, 0.3211260139942169f, 0.4398239850997925f);
         new (&D_004D46A8) sColor_2C0B70(0.500997006893158f, 0.24849599599838257f, 1.0f, 1.0f);
         new (&D_004D46B8) sColor_2C0B70(0.27687299251556396f, 0.6395620107650757f, 0.13423900306224823f, 0.0f);

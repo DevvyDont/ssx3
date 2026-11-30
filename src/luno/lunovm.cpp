@@ -1447,14 +1447,14 @@ struct sV4_5DE8 {
     sV4_5DE8(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
 } __attribute__((aligned(16)));
 
-extern char D_004C8D18[], D_004C8D28[], D_004C8D38[], D_004C8D48[], D_004C8D58[], D_004C8D68[], D_004C8D78[], D_004C8D88[], D_004C8D98[], D_004C8DA8[], D_004C8DB8[], D_004C8DC8[], D_004C8DD8[], D_004C8DE8[], D_004C8DF8[], D_004C8E08[], D_004C8E18[], D_004C8E28[], D_004C8E38[], D_004C8E48[], D_004C8E58[], D_004C8E68[], D_004C8E78[], D_004C8E88[], D_004C8E98[], D_004C8EA8[], D_004C8EB8[], D_004C8EC8[], D_004C8ED8[], D_004C8EE8[], D_004C8EF8[], D_004C8F08[], D_004C8F18[], D_004C8F28[], D_004C8F38[], D_004C8F48[], D_004C8F58[], D_004C8F68[], D_004C8F78[], D_004C8F88[], D_004C8F98[], D_004C8FA8[], D_004C8FB8[], D_004C8FC8[], D_004C8FD8[], D_004C8FE8[], D_004C8FF8[], D_004C9008[], D_004C9018[], D_004C9028[], D_004C9038[], D_004C9048[], D_004C9058[], D_004C9068[], D_004C9078[], D_004C9088[];
+extern char cfm_sav_Render_Halo_SUN_kSunColour_11[], cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_11[], cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_11[], cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_11[], cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_11[], cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_11[], D_004C8D78[], D_004C8D88[], D_004C8D98[], D_004C8DA8[], D_004C8DB8[], D_004C8DC8[], D_004C8DD8[], D_004C8DE8[], D_004C8DF8[], D_004C8E08[], D_004C8E18[], D_004C8E28[], D_004C8E38[], D_004C8E48[], D_004C8E58[], D_004C8E68[], D_004C8E78[], D_004C8E88[], D_004C8E98[], D_004C8EA8[], D_004C8EB8[], D_004C8EC8[], D_004C8ED8[], D_004C8EE8[], D_004C8EF8[], D_004C8F08[], D_004C8F18[], D_004C8F28[], D_004C8F38[], D_004C8F48[], D_004C8F58[], D_004C8F68[], D_004C8F78[], D_004C8F88[], D_004C8F98[], D_004C8FA8[], D_004C8FB8[], D_004C8FC8[], D_004C8FD8[], D_004C8FE8[], D_004C8FF8[], D_004C9008[], D_004C9018[], D_004C9028[], D_004C9038[], D_004C9048[], D_004C9058[], D_004C9068[], D_004C9078[], D_004C9088[];
 // PORT: the unit declares func_00225DE8 as void*(int, int); it returns nothing.
 extern "C" void func_00225DE8_impl(int initialize, int priority) __asm__("func_00225DE8");
 /**
  * Constructs or destroys the unit's static objects: 56 colours and the Luno nil value luno_gLunoNil.
  *
  * Only for @p priority DEFAULT_INIT_PRIORITY (65535). With @p initialize set it builds the colour table
- * D_004C8D18..D_004C9088 (four floats each, the table other units build too) and sets luno_gLunoNil to nil (type 0,
+ * cfm_sav_Render_Halo_SUN_kSunColour_11..D_004C9088 (four floats each, the table other units build too) and sets luno_gLunoNil to nil (type 0,
  * word 0); otherwise it destroys luno_gLunoNil (cLunoVar's destructor). func_002267F0 and func_00226810
  * call it as the unit's constructor and destructor (g++ __static_initialization_and_destruction_0).
  *
@@ -1465,12 +1465,12 @@ extern "C" void func_00225DE8_impl(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY) {
         if (initialize != 0) {
-            new (D_004C8D18) sV4_5DE8(1.0f, 1.0f, 1.0f, 0.5f);
-            new (D_004C8D28) sV4_5DE8(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
-            new (D_004C8D38) sV4_5DE8(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
-            new (D_004C8D48) sV4_5DE8(0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
-            new (D_004C8D58) sV4_5DE8(0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
-            new (D_004C8D68) sV4_5DE8(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
+            new (cfm_sav_Render_Halo_SUN_kSunColour_11) sV4_5DE8(1.0f, 1.0f, 1.0f, 0.5f);
+            new (cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_11) sV4_5DE8(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
+            new (cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_11) sV4_5DE8(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
+            new (cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_11) sV4_5DE8(0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
+            new (cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_11) sV4_5DE8(0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
+            new (cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_11) sV4_5DE8(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
             new (D_004C8D78) sV4_5DE8(0.4411740005016327f, 0.41388601064682007f, 0.3211260139942169f, 0.4398239850997925f);
             new (D_004C8D88) sV4_5DE8(0.500997006893158f, 0.24849599599838257f, 1.0f, 1.0f);
             new (D_004C8D98) sV4_5DE8(0.27687299251556396f, 0.6395620107650757f, 0.13423900306224823f, 0.0f);

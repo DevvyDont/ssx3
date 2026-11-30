@@ -585,7 +585,7 @@ struct sVE57_DB20 {
     sV4_DB20 (*fn)(void*, float, float, short, int);
 };
 
-extern sV4_DB20 D_004FAB00;
+extern sV4_DB20 ColourScale;
 
 static inline int IsLoaded_DB20(tPatchRecord* patch)
 {
@@ -620,7 +620,7 @@ static inline sV4_DB20 Sample_DB20(float u, float v, short tex)
  * layers (3 type bits each in m_iFlags), a kPatchLayer_Lightmap (5) layer is sampled at the m_fMapScale rectangle
  * point given by @p pu, @p pv clamped to 0..1, and a kPatchLayer_Base (1) layer at the UV interpolated from the corner
  * values (m_fUV0), wrapped to 0..1; samples come from GrMan virtual slot 58 with the layer texture (m_sTextures). Then
- * @p basefinalcolour = (type-1 sample - type-5 sample) * D_004FAB00 * (2 * type-5 sample.A) and @p lightmapfinalcolour
+ * @p basefinalcolour = (type-1 sample - type-5 sample) * ColourScale * (2 * type-5 sample.A) and @p lightmapfinalcolour
  * = basefinalcolour / type-1 sample, with both alphas set to 0.5. cRenderStateMan_update and tAvalancheNode_calculate
  * call it.
  *
@@ -653,7 +653,7 @@ void cRenderStateMan::calculatePatchColour(tPatchRecord* patch, float pu, float 
             }
         }
         float scale = type5Sample.A * 2.0f;
-        basefinalcolour = (type1Sample - type5Sample) * D_004FAB00 * scale;
+        basefinalcolour = (type1Sample - type5Sample) * ColourScale * scale;
         lightmapfinalcolour = basefinalcolour / type1Sample;
         basefinalcolour.A = 0.5f;
         lightmapfinalcolour.A = 0.5f;

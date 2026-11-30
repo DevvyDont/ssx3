@@ -1748,9 +1748,9 @@ struct sVec_27A0D8 {
     sVec_27A0D8() {}
     sVec_27A0D8(float a, float b, float c, float d) : x(a), y(b), z(c), w(d) {}
 } __attribute__((aligned(16)));
-extern int D_004A51D8;
-extern t3Vector D_004D3770[3];
-// D_004D3680[20..22] is D_004D3770[0..2]; the lookup indexes by the raw id.
+extern int cSSXScriptEngine_GetAnchorOrientation_initFlag;
+extern t3Vector cSSXScriptEngine_GetAnchorOrientation_kPodiumOffsetTable[3];
+// D_004D3680[20..22] is cSSXScriptEngine_GetAnchorOrientation_kPodiumOffsetTable[0..2]; the lookup indexes by the raw id.
 extern t3Vector D_004D3680[];
 extern "C" void cSSXScriptEngine_FillOrientationFromStartPointInfo_v(void* self, void* obj, sVec_27A0D8* pos, int* flag, float* pitch, float* yaw)
     __asm__("cSSXScriptEngine_FillOrientationFromStartPointInfo");
@@ -1772,8 +1772,8 @@ extern "C" void cSSXScriptEngine_GetAnchorOrientation_impl(char* self, int id, v
  * of subject rider @p id - 40 (cSSXScriptEngine_FillOrientationFromRiderOrientationInfo). - Everything else uses
  * cSSXScriptEngine_FillOrientationFromObjectOrientationInfo with object type 0 (20-23), 1-4 (25-28), 5-6 (29-30), 7
  * (19), 8 (24), 9-11 (31-33) or 12-17 (34-39), category 50, or 43 for 29-30 when the player's script header
- * (GetSSXScriptHeader) starts with a nonzero byte. - 20-22 add a fixed offset from D_004D3770, filled once (guard
- * D_004A51D8): (-20, 0, 340), (-20, -275, 280), (-20, 275, 280). - 19, 23, 25-28, 31 and 34-36 drop the position onto
+ * (GetSSXScriptHeader) starts with a nonzero byte. - 20-22 add a fixed offset from cSSXScriptEngine_GetAnchorOrientation_kPodiumOffsetTable, filled once (guard
+ * cSSXScriptEngine_GetAnchorOrientation_initFlag): (-20, 0, 340), (-20, -275, 280), (-20, 275, 280). - 19, 23, 25-28, 31 and 34-36 drop the position onto
  * the ground: z becomes the hit point's z from cBXNash_getGroundHeight on the game's BXNash; 25 first lowers z by 1000.
  * Other ids leave the cleared values.
  *
@@ -1895,17 +1895,17 @@ extern "C" void cSSXScriptEngine_GetAnchorOrientation_impl(char* self, int id, v
         }
         break;
     case 20: case 21: case 22: {
-        if (D_004A51D8 == 0) {
-            D_004D3770[0].x = -20.0f;
-            D_004D3770[0].y = 0.0f;
-            D_004D3770[0].z = 340.0f;
-            D_004D3770[1].x = -20.0f;
-            D_004D3770[1].y = -275.0f;
-            D_004D3770[1].z = 280.0f;
-            D_004D3770[2].x = -20.0f;
-            D_004D3770[2].y = 275.0f;
-            D_004D3770[2].z = 280.0f;
-            D_004A51D8 = 1;
+        if (cSSXScriptEngine_GetAnchorOrientation_initFlag == 0) {
+            cSSXScriptEngine_GetAnchorOrientation_kPodiumOffsetTable[0].x = -20.0f;
+            cSSXScriptEngine_GetAnchorOrientation_kPodiumOffsetTable[0].y = 0.0f;
+            cSSXScriptEngine_GetAnchorOrientation_kPodiumOffsetTable[0].z = 340.0f;
+            cSSXScriptEngine_GetAnchorOrientation_kPodiumOffsetTable[1].x = -20.0f;
+            cSSXScriptEngine_GetAnchorOrientation_kPodiumOffsetTable[1].y = -275.0f;
+            cSSXScriptEngine_GetAnchorOrientation_kPodiumOffsetTable[1].z = 280.0f;
+            cSSXScriptEngine_GetAnchorOrientation_kPodiumOffsetTable[2].x = -20.0f;
+            cSSXScriptEngine_GetAnchorOrientation_kPodiumOffsetTable[2].y = 275.0f;
+            cSSXScriptEngine_GetAnchorOrientation_kPodiumOffsetTable[2].z = 280.0f;
+            cSSXScriptEngine_GetAnchorOrientation_initFlag = 1;
         }
         t3Vector* anchorOffset = &D_004D3680[id];
         sVec_27A0D8 off(anchorOffset->x, anchorOffset->y, anchorOffset->z, 0.0f);
@@ -5648,7 +5648,7 @@ extern "C" void* memset(void* dst, int c, int n);
 extern void* cWScriptMan_TheWScriptMan;
 extern int cRenderStateMan_m_indoor;
 // The "no link" hash: a const global with a dynamic initializer (set by the scripter's static init).
-extern const int D_004A525C; // const with a dynamic initializer: set once by __sti__all_in_one_scripter_cpp (=
+extern const int kNoScriptHashID; // const with a dynamic initializer: set once by __sti__all_in_one_scripter_cpp (=
                              //       GetHashValue32(str_NoScript))
 
 struct sWtEnt_08E8 {
@@ -5745,7 +5745,7 @@ struct sSeEngine_08E8 {
  * transport section (cSSXScriptEngine_GetTransportWorldSectionID) when the script header's first byte
  * (GetSSXScriptHeader on the entity's player) is set, else the section of the BE new-race location
  * (cSectionMan_getWorldSectionIDFromBELocationID). Then: - each world script event runs with
- * cWScriptMan_runFunc(section, event ID); its abort-script hash, unless D_004A525C (no script), is recorded once per
+ * cWScriptMan_runFunc(section, event ID); its abort-script hash, unless kNoScriptHashID (no script), is recorded once per
  * (hash, section) in the abort list (+0x1C, count +0xEC); - event bit 8 clears and bit 4 sets the render-state flag
  * cRenderStateMan_m_indoor; - each music event (kMusicEventID_None skipped) goes to cSSXAudio_HandleMusicEvent on the audio
  * interface; each speech event goes to cSSXAudio_PlayScriptSpeechEvent and sets +0xF0, except kSpeechEventID_None (skipped) and
@@ -5780,7 +5780,7 @@ extern "C" void cScriptObjEvent_OnInSeqKeyEvent(sSeEngine_08E8* self, cScriptPla
         tWorldScriptEvent* worldEvent = &(info.pWorldScriptEventArray)[i];
         cWScriptMan_runFunc(cWScriptMan_TheWScriptMan, owner, worldEvent->eventID);
         int id = *((int*)worldEvent->pCustom);
-        if (id != D_004A525C) {
+        if (id != kNoScriptHashID) {
             int found = 0;
             int j;
             for (j = 0; j < self->pairCount; j++) {

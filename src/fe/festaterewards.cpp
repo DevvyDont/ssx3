@@ -363,8 +363,8 @@ extern char str_reward_cost[];
 extern char str_you_have_amount[];
 extern char str_pct_d_b[];
 extern char str_empty_d[];
-extern char* D_00441440[][8];
-extern char* D_004414C0[][8];
+extern char* cFEStateRewardGalleryBase_iconWidgetNameTable[][8];
+extern char* cFEStateRewardGalleryBase_iconBackWidgetNameTable[][8];
 
 static inline void show_F820(cUIThing* w, int on)
 {
@@ -507,11 +507,11 @@ void cFEStateRewardGalleryBase::onWidgetCreate(cUIThing* w)
     } else {
         for (int row = 0; row < mMaxRewardRows; row++) {
             for (int col = 0; col < mMaxRewardColumns; col++) {
-                if (hash == GetHashValue32(D_00441440[row][col])) {
+                if (hash == GetHashValue32(cFEStateRewardGalleryBase_iconWidgetNameTable[row][col])) {
                     w->mMiscData = row * mMaxRewardColumns + col;
                     show_F820(w, 0);
                     mpIcons[row][col] = (cUIIcon*)w;
-                } else if (hash == GetHashValue32(D_004414C0[row][col])) {
+                } else if (hash == GetHashValue32(cFEStateRewardGalleryBase_iconBackWidgetNameTable[row][col])) {
                     mpIconBacks[row][col] = w;
                     show_F820(w, 0);
                 }

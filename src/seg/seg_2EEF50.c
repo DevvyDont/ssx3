@@ -1231,16 +1231,16 @@ typedef struct sceCdCLOCK {
     unsigned char month;
     unsigned char year;
 } sceCdCLOCK;
-extern int D_004A4A94;
+extern int LobbyUtil_timeZoneOffset;
 extern void sceScfGetGMTfromRTC(void*);
 extern void sceScfGetLocalTimefromRTC(void*);
 #define BCD(x) (((x) >> 4) * 10 + ((x) & 0xF))
 /**
  * Returns, computed once, the difference in seconds between two clock conversions of the same date.
  *
- * On the first call (D_004A4A94 is -1) it fills an 8-byte clock record (BCD seconds, minutes, hours, day 2, month 1,
+ * On the first call (LobbyUtil_timeZoneOffset is -1) it fills an 8-byte clock record (BCD seconds, minutes, hours, day 2, month 1,
  * year 1), converts it with sceScfGetGMTfromRTC and with sceScfGetLocalTimefromRTC, turns each result into seconds (day * 86400 + hours *
- * 3600 + minutes * 60 + seconds) and caches the second minus the first in D_004A4A94 (in effect a time-zone offset). No
+ * 3600 + minutes * 60 + seconds) and caches the second minus the first in LobbyUtil_timeZoneOffset (in effect a time-zone offset). No
  * retail code calls it.
  *
  * @return the cached difference in seconds
@@ -1252,7 +1252,7 @@ int LobbyUtil_getTimeZoneOffset(void) {
     } c;
     int firstSecs;
     int secondSecs;
-    if (D_004A4A94 == -1) {
+    if (LobbyUtil_timeZoneOffset == -1) {
         *&c.bits = 0;
         c.clock.day = 2;
         c.clock.month = 1;
@@ -1267,9 +1267,9 @@ int LobbyUtil_getTimeZoneOffset(void) {
         sceScfGetLocalTimefromRTC(&c.clock);
         secondSecs = BCD(c.clock.day) * 86400 + BCD(c.clock.hour) * 3600 + BCD(c.clock.minute) * 60 +
                      BCD(c.clock.second);
-        D_004A4A94 = secondSecs - firstSecs;
+        LobbyUtil_timeZoneOffset = secondSecs - firstSecs;
     }
-    return D_004A4A94;
+    return LobbyUtil_timeZoneOffset;
 }
 
 #endif
@@ -1700,14 +1700,14 @@ extern unsigned int LobbyUtil_parseHexRange(unsigned int, unsigned int*, unsigne
 extern void LobbyMd5_init(void*);
 extern void LobbyMd5_update(void*, unsigned int, int);
 extern void LobbyMd5_final(void*, int, int);
-extern unsigned int D_004A4A98;
-extern unsigned int D_004A4A9C;
+extern unsigned int LobbyUtil_hashRangeLow;
+extern unsigned int LobbyUtil_hashRangeHigh;
 /**
  * Computes an MD5 digest over a range list and the memory ranges it names (a memory check).
  *
  * Starts an MD5 context (LobbyMd5_init, the 0x67452301... constants), adds the range-list text (LobbyMd5_update), then
- * parses its "lo:hi," entries (LobbyUtil_parseHexRange) until one is empty and adds every range with lo < hi inside [D_004A4A98,
- * D_004A4A9C) (0x00100000 to 0x02000000); then adds the text again and finishes into @p digestOut (LobbyMd5_final).
+ * parses its "lo:hi," entries (LobbyUtil_parseHexRange) until one is empty and adds every range with lo < hi inside [LobbyUtil_hashRangeLow,
+ * LobbyUtil_hashRangeHigh) (0x00100000 to 0x02000000); then adds the text again and finishes into @p digestOut (LobbyMd5_final).
  * LobbyMan_onauthentication calls it.
  *
  * @param rangeSpec  the range-list text
@@ -1728,7 +1728,7 @@ void LobbyUtil_hashMemoryRanges(unsigned int rangeSpec, int specLen, int digestO
             if (!lo || !hi) {
                 break;
             }
-            if (lo >= D_004A4A98 && hi < D_004A4A9C && lo < hi) {
+            if (lo >= LobbyUtil_hashRangeLow && hi < LobbyUtil_hashRangeHigh && lo < hi) {
                 LobbyMd5_update(buf, lo, hi - lo);
             }
         } while (rangeSpec);

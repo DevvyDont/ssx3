@@ -562,12 +562,12 @@ struct sVec4_B478 {
 
 // Function-local statics `uv0(0,0)`, `uv1(1,1)`, `col(1,1,1,1)` and their init guards, spelled out
 // as the globals splat named.
-extern float D_004A54D0;
+extern float cBoardSparkFX_render_uv0;
 extern float D_004A54D4;
-extern int D_004A54D8;
-extern float D_004A54E0;
+extern int cBoardSparkFX_render_uv0InitFlag;
+extern float cBoardSparkFX_render_uv1;
 extern float D_004A54E4;
-extern int D_004A54E8;
+extern int cBoardSparkFX_render_uv1InitFlag;
 extern int D_004A54EC;
 extern sVec4_B478 D_004D57A0;
 
@@ -604,14 +604,14 @@ void cBoardSparkFX::render()
     if (mRenderSparkFlash != 0) {
         push_B478(GrMan);
         *GrMan->m_pCurrentDrawState = mSparkFlashDrawState;
-        if (D_004A54D8 == 0) {
-            D_004A54D8 = 1;
-            D_004A54D0 = 0.0f;
+        if (cBoardSparkFX_render_uv0InitFlag == 0) {
+            cBoardSparkFX_render_uv0InitFlag = 1;
+            cBoardSparkFX_render_uv0 = 0.0f;
             D_004A54D4 = 0.0f;
         }
-        if (D_004A54E8 == 0) {
-            D_004A54E8 = 1;
-            D_004A54E0 = 1.0f;
+        if (cBoardSparkFX_render_uv1InitFlag == 0) {
+            cBoardSparkFX_render_uv1InitFlag = 1;
+            cBoardSparkFX_render_uv1 = 1.0f;
             D_004A54E4 = 1.0f;
         }
         if (D_004A54EC == 0) {
@@ -621,8 +621,8 @@ void cBoardSparkFX::render()
             D_004D57A0.z = 1.0f;
             D_004D57A0.w = 1.0f;
         }
-        t2Vector* uv0 = (t2Vector*)&D_004A54D0;
-        t2Vector* uv1 = (t2Vector*)&D_004A54E0;
+        t2Vector* uv0 = (t2Vector*)&cBoardSparkFX_render_uv0;
+        t2Vector* uv1 = (t2Vector*)&cBoardSparkFX_render_uv1;
         for (int i = 0; i < 3; i++) {
             t2Vector size(((float*)(((char*)this) + 0x60))[i], ((float*)(((char*)this) + 0x60))[i]);
             cPS2GraphicsMan* ctx = cGraphicsMan_TheGraphicsMan;

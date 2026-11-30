@@ -4217,12 +4217,12 @@ struct sV4_3400D8 {
     void* operator new(unsigned int, void* p) { return p; }
 };
 
-extern sV4_3400D8 D_004FF2C0_v __asm__("D_004FF2C0");
-extern sV4_3400D8 D_004FF2D0_v __asm__("D_004FF2D0");
-extern sV4_3400D8 D_004FF2E0_v __asm__("D_004FF2E0");
-extern sV4_3400D8 D_004FF2F0_v __asm__("D_004FF2F0");
-extern sV4_3400D8 D_004FF300_v __asm__("D_004FF300");
-extern sV4_3400D8 D_004FF310_v __asm__("D_004FF310");
+extern sV4_3400D8 D_004FF2C0_v __asm__("cfm_sav_Render_Halo_SUN_kSunColour_27");
+extern sV4_3400D8 D_004FF2D0_v __asm__("cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_27");
+extern sV4_3400D8 D_004FF2E0_v __asm__("cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_27");
+extern sV4_3400D8 D_004FF2F0_v __asm__("cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_27");
+extern sV4_3400D8 D_004FF300_v __asm__("cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_27");
+extern sV4_3400D8 D_004FF310_v __asm__("cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_27");
 extern sV4_3400D8 D_004FF320_v __asm__("D_004FF320");
 extern sV4_3400D8 D_004FF330_v __asm__("D_004FF330");
 extern sV4_3400D8 D_004FF340_v __asm__("D_004FF340");
@@ -4315,7 +4315,7 @@ struct sCorners_3400D8 {
 extern sCorners_3400D8 gSphTreeAlignAxis_c __asm__("gSphTreeAlignAxis");
 
 
-// Static initialisation of the unit's vector globals D_004FF2C0..D_004FF630 and the corner table gSphTreeAlignAxis
+// Static initialisation of the unit's vector globals cfm_sav_Render_Halo_SUN_kSunColour_27..D_004FF630 and the corner table gSphTreeAlignAxis
 // (g++ __static_initialization_and_destruction_0).
 // The unit declares func_003400D8 returning void*; bind this definition by asm label.
 extern "C" void func_003400D8_init(int initialize, int priority) __asm__("func_003400D8");
@@ -4323,7 +4323,7 @@ extern "C" void func_003400D8_init(int initialize, int priority) __asm__("func_0
  * Constructs the unit's static constants: 56 colours and the eight unit-cube corners.
  *
  * Runs only for @p initialize non-zero and @p priority 0xFFFF (func_00341368 passes 1, 0xFFFF). The colours
- * (D_004FF2C0..D_004FF630, four floats each) are the table also built in pathsys, memstd and all_in_one_scripter;
+ * (cfm_sav_Render_Halo_SUN_kSunColour_27..D_004FF630, four floats each) are the table also built in pathsys, memstd and all_in_one_scripter;
  * gSphTreeAlignAxis gets the corners (+-1, +-1, +-1, 0) in x-major order, the default axes riderspheretree's sphere-tree code
  * copies (g++ __static_initialization_and_destruction_0).
  *

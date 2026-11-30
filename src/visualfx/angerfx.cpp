@@ -96,10 +96,10 @@ extern float D_00489150[];
 struct sCol_2D4C08 {
     float r, g, b, a;
 };
-extern sCol_2D4C08 D_004D5B30;
-extern sCol_2D4C08 D_004D5B40;
-extern sCol_2D4C08 D_004D5B50;
-extern sCol_2D4C08 D_004D5B60;
+extern sCol_2D4C08 cAngerFX_aggression4Colour;
+extern sCol_2D4C08 cAngerFX_aggression3Colour;
+extern sCol_2D4C08 cAngerFX_aggression2Colour;
+extern sCol_2D4C08 cAngerFX_aggressionLowColour;
 
 struct sAngerSlot_2D4C08 {
     float level;            // 0x0
@@ -148,8 +148,8 @@ static inline sPlayers_2D4C08* players_2D4C08()
  * the part's level (+0x0) and returns, leaving the remaining views as they are.
  *
  * Otherwise it stores the aggression between the two riders (cBEAggressionInterface_getAggression with both riders'
- * kRiderVt_getAIIndex) at +0x1C and picks the colour (+0x4..+0x13): D_004D5B30 for 4 or more, D_004D5B40 for 3,
- * D_004D5B50 for 2, D_004D5B60 below. The level moves toward 1.0 by 0.1 a frame at aggression 2 or more, otherwise
+ * kRiderVt_getAIIndex) at +0x1C and picks the colour (+0x4..+0x13): cAngerFX_aggression4Colour for 4 or more, cAngerFX_aggression3Colour for 3,
+ * cAngerFX_aggression2Colour for 2, cAngerFX_aggressionLowColour below. The level moves toward 1.0 by 0.1 a frame at aggression 2 or more, otherwise
  * toward 0 by 1/15, and the colour's first float (drawn as the alpha by cAngerFX_render) becomes level * 0.8.
  *
  * Three pulse counters follow: +0x20 (mod 41, started when the aggression changes), +0x24 (mod 31, started at
@@ -186,13 +186,13 @@ extern "C" void cAngerFX_update(sAnger_2D4C08* self)
         int old = st->anger;
         st->anger = lvl;
         if (lvl >= 4) {
-            st->col = D_004D5B30;
+            st->col = cAngerFX_aggression4Colour;
         } else if (lvl >= 3) {
-            st->col = D_004D5B40;
+            st->col = cAngerFX_aggression3Colour;
         } else if (lvl >= 2) {
-            st->col = D_004D5B50;
+            st->col = cAngerFX_aggression2Colour;
         } else {
-            st->col = D_004D5B60;
+            st->col = cAngerFX_aggressionLowColour;
         }
         if (lvl >= 2) {
             st->level = approach_2D4C08(st->level, 1.0f, 0.10000000894069672f);

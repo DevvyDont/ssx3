@@ -541,10 +541,10 @@ struct cShellRendererMenu : cMenu {
     cIntMenuItem ShellTextureIdItem;    // 0x1C4 [O]; [R] ctor (2, "Shell Texture Id", &shellRenderer_shellTextureId, 0..200)
     cIntMenuItem NearPlaneItem;         // 0x1F4 [O]; [R] ctor (3, "Near Plane", &shellRenderer_nearPlane, 1..10000)
     cIntMenuItem FarPlaneItem;          // 0x224 [O]; [R] ctor (4, "Far Plane", &shellRenderer_farPlane, 1..10000)
-    cIntMenuItem DistScaleItem;         // 0x254 [O]; [R] ctor (5, "DistScale", &D_004A46CC, 1..100000)
-    cFloatMenuItem DepthScaleItem;      // 0x284 [O]; [R] ctor (6, "Depth Scale", &D_004A46D0, 1e-05..2)
-    cFloatMenuItem DepthBrightnessItem; // 0x2B8 [O]; [R] ctor (7, "Depth Brightness", &D_004A46D4, 0..1)
-    cIntMenuItem MaxShellsItem;         // 0x2EC [O]; [R] ctor (8, "Max Shells", &D_004A46D8, 1..64)
+    cIntMenuItem DistScaleItem;         // 0x254 [O]; [R] ctor (5, "DistScale", &shellRenderer_distScale, 1..100000)
+    cFloatMenuItem DepthScaleItem;      // 0x284 [O]; [R] ctor (6, "Depth Scale", &shellRenderer_depthScale, 1e-05..2)
+    cFloatMenuItem DepthBrightnessItem; // 0x2B8 [O]; [R] ctor (7, "Depth Brightness", &shellRenderer_depthBrightness, 0..1)
+    cIntMenuItem MaxShellsItem;         // 0x2EC [O]; [R] ctor (8, "Max Shells", &shellRenderer_maxShells, 1..64)
 
     // Methods bound to their retail symbols by asm labels.
     cShellRendererMenu() __asm__("cShellRendererMenu_cShellRendererMenu");
@@ -850,7 +850,7 @@ __asm__("_vt$15cBoardTrailMenu = cBoardTrailMenu_vtbl");   // g++'s name for the
 
 // cFlagsMenu (0x1C4): the "Flags Menu" debug menu: a title, a spacer and 2 editing rows.
 // Size: [R] the constructor's last row, cIntMenuItem EnableRenderItem, is at 0x194 and ends at 0x1C4; the static
-// instance __FlagsMenu (built by __sti__visualeffectsmenu_cpp) ends at the next object, D_004CD840 (+0x1C8); [O] size
+// instance __FlagsMenu (built by __sti__visualeffectsmenu_cpp) ends at the next object, __PowerUpFXTogglesMenu (+0x1C8); [O] size
 // 0x1C4.
 // Base cMenu. Vtable cFlagsMenu_vtbl (0x0047F8C0); destructor cFlagsMenu__cFlagsMenu (the static instance's destruction
 // in __sti__visualeffectsmenu_cpp inlines it). EA source: main/visualeffectsmenu.cpp.
@@ -880,7 +880,7 @@ __asm__("_vt$10cFlagsMenu = cFlagsMenu_vtbl");   // g++'s name for the retail vt
 
 // cPowerUpFXTogglesMenu (0x448): the "PowerUpFXToggles Menu" debug menu: a title, a spacer and 15 editing rows.
 // Size: [R] the constructor's last row, cIntMenuItem TestOrangeRibbonItem, is at 0x418 and ends at 0x448; the static
-// instance D_004CD840 (built by __sti__visualeffectsmenu_cpp) ends at the next object, D_004CDC88 (+0x448); [O] size
+// instance __PowerUpFXTogglesMenu (built by __sti__visualeffectsmenu_cpp) ends at the next object, __SnowfallTogglesMenu (+0x448); [O] size
 // 0x448.
 // Base cMenu. Vtable cPowerUpFXTogglesMenu_vtbl (0x0047F868); destructor cPowerUpFXTogglesMenu__cPowerUpFXTogglesMenu.
 // EA source: main/visualeffectsmenu.cpp.
@@ -956,7 +956,7 @@ __asm__("_vt$21cPowerUpFXTogglesMenu = cPowerUpFXTogglesMenu_vtbl");   // g++'s 
 
 // cSnowfallTogglesMenu (0x101C): the "Snowfall Toggles" debug menu: a title, a spacer and 12 editing rows.
 // Size: [R] the constructor's last row, cIntMenuItem TestAdditiveItem, is at 0xFEC and ends at 0x101C; the static
-// instance D_004CDC88 (built by __sti__visualeffectsmenu_cpp) ends at the next object, __SplashTogglesMenu (+0x1020); [O] size
+// instance __SnowfallTogglesMenu (built by __sti__visualeffectsmenu_cpp) ends at the next object, __SplashTogglesMenu (+0x1020); [O] size
 // 0x101C.
 // Base cMenu. Vtable cSnowfallTogglesMenu_vtbl (0x0047F810); destructor cSnowfallTogglesMenu__cSnowfallTogglesMenu. EA
 // source: main/visualeffectsmenu.cpp.
@@ -1334,9 +1334,9 @@ struct cVisualEffectsMainMenu : cMenu {
     cSubMenuItem BoardTrailItem;        // 0x27C [O]; [R] ctor ("Board Trail", Sub = &__BoardTrailMenu, the static
                                         //       cBoardTrailMenu)
     cSubMenuItem FlagsItem;             // 0x298 [O]; [R] ctor ("Flags", Sub = &__FlagsMenu, the static cFlagsMenu)
-    cSubMenuItem PowerUpFXTogglesItem;  // 0x2B4 [O]; [R] ctor ("Power Up Effects Toggles", Sub = &D_004CD840, the
+    cSubMenuItem PowerUpFXTogglesItem;  // 0x2B4 [O]; [R] ctor ("Power Up Effects Toggles", Sub = &__PowerUpFXTogglesMenu, the
                                         //       static cPowerUpFXTogglesMenu)
-    cSubMenuItem SnowfallTogglesItem;   // 0x2D0 [O]; [R] ctor ("Snowfall Test Effects", Sub = &D_004CDC88, the static
+    cSubMenuItem SnowfallTogglesItem;   // 0x2D0 [O]; [R] ctor ("Snowfall Test Effects", Sub = &__SnowfallTogglesMenu, the static
                                         //       cSnowfallTogglesMenu)
     cSubMenuItem SplashTogglesItem;     // 0x2EC [O]; [R] ctor ("Camera Snow Splash Effects", Sub = &__SplashTogglesMenu, the
                                         //       static cSplashTogglesMenu)

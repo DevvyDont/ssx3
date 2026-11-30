@@ -49,7 +49,7 @@ struct sUVTables_AF30 {
     sUV_AF30 grid8[8][8];       // 0x1C0
 };
 
-extern sUVTables_AF30 D_005049C0_AF30 __asm__("D_005049C0");
+extern sUVTables_AF30 D_005049C0_AF30 __asm__("cPS2BezierMan_shineBaseMatrix");
 
 /**
  * Initialises the Bezier patch manager: VIF caches, render switches, LOD distances and the UV grids.
@@ -57,7 +57,7 @@ extern sUVTables_AF30 D_005049C0_AF30 __asm__("D_005049C0");
  * Sets up the patch builder mPatchCache (allocateCaches with 900, 220, 140, 0, 146, 93), allocates the three VIF packet
  * caches (0x38400, 0xDC00 and 0x8C00 bytes, tags str_4x4VifCache / str_6x6VifCache / str_8x8VifCache) and their positions, turns on
  * wire mode, the base pass, light maps and shadows, sets mLmapStart 0, unk_0358 8, mNearLODcm 3000 and mFarLODcm
- * 15000, calls virtual slot 17 (cPS2BezierMan_invokeClearPatches) and fills the UV grids in D_005049C0: 6 x 6 at step 0.2 and 8 x 8 at
+ * 15000, calls virtual slot 17 (cPS2BezierMan_invokeClearPatches) and fills the UV grids in cPS2BezierMan_shineBaseMatrix: 6 x 6 at step 0.2 and 8 x 8 at
  * step 1/7.
  */
 void cPS2BezierMan::Init()
@@ -615,7 +615,7 @@ extern float t4vect_XAxis[4];
 extern float t4vect_YAxis[4];
 extern float t4vect_ZAxis[4];
 extern sM4_B370 t4mat_Identity_B370 __asm__("t4mat_Identity");
-extern sM4_B370 D_005049C0;
+extern sM4_B370 cPS2BezierMan_shineBaseMatrix;
 extern char* str_at_HP[];
 extern "C" void cPS2GraphicsMan_computeMatrices_B370(void* gm) __asm__("cPS2GraphicsMan_computeMatrices");
 extern "C" void cBezierCache_markPatchesUsed(void* cache, int n, void* list, int lod, int view);
@@ -696,7 +696,7 @@ static inline void Render_B370(sBezMan_B370* self)
     b.r[0].z = nc2; b.r[1].z = 0.0f; b.r[2].z = s2; b.r[3].z = 0.0f;
     b.r[0].w = 0.0f; b.r[1].w = 0.0f; b.r[2].w = 0.0f; b.r[3].w = 1.0f;
     sM4_B370 rot = a * b;
-    sM4_B370 shine = D_005049C0 * rot;
+    sM4_B370 shine = cPS2BezierMan_shineBaseMatrix * rot;
     self->shine = shine;
     }
 
@@ -848,7 +848,7 @@ static inline void Render_B370(sBezMan_B370* self)
 /**
  * Draws all queued Bezier patches: uploads the 4x4, 6x6, 8x8 and mixed patch lists and emits or defers each patch.
  *
- * Builds the shine matrix from the camera position (D_004A4440) and D_005049C0, and the effect rotation (cDetailSystem_m_SpinScale)
+ * Builds the shine matrix from the camera position (D_004A4440) and cPS2BezierMan_shineBaseMatrix, and the effect rotation (cDetailSystem_m_SpinScale)
  * about the X, Y and Z axes; sets colour 128 and pushes the draw state. The patch lists go to the VIF cache
  * (cBezierCache_markPatchesUsed / cBezierCache_markMixedPatchesUsed, cBezierCache_ageRecords for view 0); new patches are cached (cBezierCache_cachePatch) and emitted
  * (cPS2BezierMan_buildVifCachePacket, cPS2BezierMan_emitUniformPatch, cPS2BezierMan_emitMixedPatch for the mixed list). Deferred patches are flushed into DeferMan
@@ -1261,7 +1261,7 @@ struct sTex_CE20 {
     int addr;
     int pad;
 };
-extern sTex_CE20 D_00504960[];
+extern sTex_CE20 cPS2BezierMan_mixedPatchProgramTable[];
 extern "C" int cPS2BezierMan_testProjectiveTextureHits_i(void* self, void* obj) __asm__("cPS2BezierMan_testProjectiveTextureHits");
 extern "C" void* scratchpad_loadSpareArea(void* obj, int a1, int a2);
 extern "C" void cPS2BezierMan_addShinePass(void* self, int a1, void* obj, int kind, void* tbl, void* patch, unsigned int* handle);
@@ -1271,7 +1271,7 @@ extern "C" void cPS2BezierMan_addProjectorPasses(void* self, int kind, void* tbl
  * Emits one cached mixed-LOD patch into the frame's packet stream (always immediately; mixed patches are never
  * deferred).
  *
- * Works like cPS2BezierMan_emitUniformPatch with the 8x8 programs (D_00504960): copies the patch record to the scratchpad, sets the
+ * Works like cPS2BezierMan_emitUniformPatch with the 8x8 programs (cPS2BezierMan_mixedPatchProgramTable): copies the patch record to the scratchpad, sets the
  * texture ids from +0x1A0/+0x1A2 and the draw-state bits from flags 0x180000, and decides the shine pass (flags
  * 0x600000, debug switch cRenderToggles_m_DisablePatchReflection) and the projector pass (cPS2BezierMan_testProjectiveTextureHits, debug switch cRenderToggles_m_DisablePatchShadow). When @p ext is
  * not null it first uploads the four bytes at @p ext as one V4-8 element to VU address 0xD0 and the 16 control-point
@@ -1335,10 +1335,10 @@ extern "C" void cPS2BezierMan_emitMixedPatch(sBezMan_CE20* self, int sub, sPatch
     packetCursor[2] = 0x10000001;
     packetCursor[1] = 0;
     packetCursor[3] = 0;
-    sTex_CE20* tbl = D_00504960;
+    sTex_CE20* tbl = cPS2BezierMan_mixedPatchProgramTable;
     int extra = patch->extra;
     packetCursor[4] = 0;
-    packetCursor[5] = (long)(D_00504960[extra + 2].addr | 0x14000000) << 32;
+    packetCursor[5] = (long)(cPS2BezierMan_mixedPatchProgramTable[extra + 2].addr | 0x14000000) << 32;
     packetCursor += 6;
     unsigned int next = (unsigned int)packetCursor & 0x0FFFFFFF;
     *handle = next;

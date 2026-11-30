@@ -8,7 +8,7 @@ D_0 = 0x0;
 /* Static-init table targets named only by config/reloc_addrs.txt (__sti__aivisualeffectsmenu_cpp, __sti__all_in_one_scripter_cpp),
    so, like D_0 above, splat never lists them in undefined_syms_auto.txt. */
 D_004D1C68 = 0x4D1C68;
-D_004D37A8 = 0x4D37A8;
+cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_18 = 0x4D37A8;
 D_004D3AC8 = 0x4D3AC8;
 /* Static-init table targets named only by config/reloc_addrs.txt (__sti__all_in_one_object_cpp, batch b12 round 2). */
 D_004FFAB0 = 0x4FFAB0;
@@ -30,5 +30,5 @@ D_004A6100 = 0x4A6100;
 kRiderBoxOffset = 0x4A61E0;
 D_004A6210 = 0x4A6210;
 D_004A6230 = 0x4A6230;
-D_004FE430 = 0x4FE430;
+cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_25 = 0x4FE430;
 D_004FE5A0 = 0x4FE5A0;

@@ -502,12 +502,12 @@ struct sSlot_BAE8 {
     void* operator new(unsigned int, void* p) { return p; }
 };
 
-extern sV4_BAE8 D_004D2FB8;
-extern sV4_BAE8 D_004D2FC8;
-extern sV4_BAE8 D_004D2FD8;
-extern sV4_BAE8 D_004D2FE8;
-extern sV4_BAE8 D_004D2FF8;
-extern sV4_BAE8 D_004D3008;
+extern sV4_BAE8 cfm_sav_Render_Halo_SUN_kSunColour_16;
+extern sV4_BAE8 cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_16;
+extern sV4_BAE8 cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_16;
+extern sV4_BAE8 cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_16;
+extern sV4_BAE8 cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_16;
+extern sV4_BAE8 cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_16;
 extern sV4_BAE8 D_004D3018;
 extern sV4_BAE8 D_004D3028;
 extern sV4_BAE8 D_004D3038;
@@ -572,7 +572,7 @@ extern "C" void func_0026BAE8_init(int initialize, int priority) __asm__("func_0
  * Builds pathsys.cpp's static constants (this unit's g++ static initialisation routine).
  *
  * Acts only when @p initialize is nonzero and @p priority is 0xFFFF; there is no destruction branch. Fills the 56
- * four-float constants D_004D2FB8..D_004D3328, the three-float vectors D_004D3338 (1, 0, 0.5), D_004D3348 (0.5, 0, 0),
+ * four-float constants cfm_sav_Render_Halo_SUN_kSunColour_16..D_004D3328, the three-float vectors D_004D3338 (1, 0, 0.5), D_004D3348 (0.5, 0, 0),
  * D_004D3358 (0, 0.5, 1) and D_004D3368 (0, 0, 0.5), the nine floats D_004D3378 (1, 1, 1, 0.5, 0.5, 0.5, 0.8, 0.3,
  * 0.8), and gives the key D_004A5158 -1 in both its fields. func_0026C438 runs it with (1, 0xFFFF).
  *
@@ -582,12 +582,12 @@ extern "C" void func_0026BAE8_init(int initialize, int priority) __asm__("func_0
 extern "C" void func_0026BAE8_init(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
-        new (&D_004D2FB8) sV4_BAE8(1.0f, 1.0f, 1.0f, 0.5f);
-        new (&D_004D2FC8) sV4_BAE8(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
-        new (&D_004D2FD8) sV4_BAE8(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
-        new (&D_004D2FE8) sV4_BAE8(0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
-        new (&D_004D2FF8) sV4_BAE8(0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
-        new (&D_004D3008) sV4_BAE8(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_kSunColour_16) sV4_BAE8(1.0f, 1.0f, 1.0f, 0.5f);
+        new (&cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_16) sV4_BAE8(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_16) sV4_BAE8(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_16) sV4_BAE8(0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
+        new (&cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_16) sV4_BAE8(0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_16) sV4_BAE8(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
         new (&D_004D3018) sV4_BAE8(0.4411740005016327f, 0.41388601064682007f, 0.3211260139942169f, 0.4398239850997925f);
         new (&D_004D3028) sV4_BAE8(0.500997006893158f, 0.24849599599838257f, 1.0f, 1.0f);
         new (&D_004D3038) sV4_BAE8(0.27687299251556396f, 0.6395620107650757f, 0.13423900306224823f, 0.0f);

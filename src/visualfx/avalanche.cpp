@@ -826,7 +826,7 @@ struct sAvNode_7EF8 {
 struct sAvEnd_7EF8 {};  // empty trailing member of the defaults record; its value-init copies a byte through a stack temp
 
 extern float cAvalanche_m_UpdateTimeStep;
-extern int D_004A54C8;
+extern int tActiveAvalanche_update_initFlag;
 // Defaults record of an animated-float spawn (read by cAnimObjectNode_cAnimObjectNode1 as a tMakeAnimObjectData,
 // object/animobject.h).
 // The original keeps it as a function-local static; the ctor's float parameters are what lets loop.c hoist -1.0f/30.0f.
@@ -848,7 +848,7 @@ struct sAvFloatDef_7EF8 {
 // PORT: placement new; builds the defaults record in place in its retail storage.
 inline void* operator new(unsigned int, void* p) { return p; }
 
-extern sAvFloatDef_7EF8 D_004D5770;
+extern sAvFloatDef_7EF8 tActiveAvalanche_update_data;
 extern char str_AnimObject_b[];
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cAnimObjectNode_cAnimObjectNode1(void* self, int a, int type, void* b, void* c);
@@ -897,13 +897,13 @@ void tActiveAvalanche::update()
     }
     while (m_nextCollision < ((sAvData_7EF8*)m_avalanche)->nEvents && ((sAvData_7EF8*)m_avalanche)->events[m_nextCollision].time <= m_currTime) {
         if (((sAvData_7EF8*)m_avalanche)->events[m_nextCollision].obj->spawned == 0) {
-            // NOTE: function-local static of the original (guard D_004A54C8), written out as its guarded in-place construction.
-            if (D_004A54C8 == 0) {
-                new (&D_004D5770) sAvFloatDef_7EF8();
-                D_004A54C8 = 1;
+            // NOTE: function-local static of the original (guard tActiveAvalanche_update_initFlag), written out as its guarded in-place construction.
+            if (tActiveAvalanche_update_initFlag == 0) {
+                new (&tActiveAvalanche_update_data) sAvFloatDef_7EF8();
+                tActiveAvalanche_update_initFlag = 1;
             }
             cAnimObjectNode_cAnimObjectNode1(cMemMan_alloc(108, str_AnimObject_b, 0x20000000, 0), 1, 1,
-                    ((sAvData_7EF8*)m_avalanche)->events[m_nextCollision].obj, &D_004D5770);
+                    ((sAvData_7EF8*)m_avalanche)->events[m_nextCollision].obj, &tActiveAvalanche_update_data);
         }
         cSSXAudio_AvalancheGroundHit_7EF8(cAudioInterface_bxAudio(),
                 pos_7EF8(((sAvData_7EF8*)m_avalanche)->events[m_nextCollision].obj));

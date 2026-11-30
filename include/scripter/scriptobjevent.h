@@ -51,7 +51,7 @@ struct tTagCustomSound;              // [O] (not laid out): its first byte is re
 // A world-script function to run when the script ends (On Tour tScriptObjEventWSAbort, 8 bytes).
 struct tScriptObjEventWSAbort {
     unsigned int hashID;           // 0x0 [O]; [U] OnInSeqKeyEvent records the event's abort hash (unless the
-                                   //     "no script" hash D_004A525C); OnEndObjectUse passes it to cWScriptMan_runFunc
+                                   //     "no script" hash kNoScriptHashID); OnEndObjectUse passes it to cWScriptMan_runFunc
     int worldSectionID;            // 0x4 [O]; [U] the world section it ran in (OnInSeqKeyEvent), cWScriptMan_runFunc's
                                    //     section argument (OnEndObjectUse)
 };

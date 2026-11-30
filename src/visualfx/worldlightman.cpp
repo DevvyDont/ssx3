@@ -1136,12 +1136,12 @@ INCLUDE_ASM("visualfx/worldlightman", func_002F6B88);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern float D_004D57B0[4];
-extern float D_004D57C0[4];
-extern float D_004D57D0[4];
-extern float D_004D57E0[4];
-extern float D_004D57F0[4];
-extern float D_004D5800[4];
+extern float cfm_sav_Render_Halo_SUN_kSunColour_21[4];
+extern float cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_21[4];
+extern float cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_21[4];
+extern float cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_21[4];
+extern float cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_21[4];
+extern float cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_21[4];
 extern float D_004D5810[4];
 extern float D_004D5820[4];
 extern float D_004D5830[4];
@@ -1192,12 +1192,12 @@ extern float D_004D5AF0[4];
 extern float D_004D5B00[4];
 extern float D_004D5B10[4];
 extern float D_004D5B20[4];
-extern float D_004D5B30[4];
-extern float D_004D5B40[4];
-extern float D_004D5B50[4];
-extern float D_004D5B60[4];
+extern float cAngerFX_aggression4Colour[4];
+extern float cAngerFX_aggression3Colour[4];
+extern float cAngerFX_aggression2Colour[4];
+extern float cAngerFX_aggressionLowColour[4];
 extern float D_004FAAF0[4];
-extern float D_004FAB00[4];
+extern float ColourScale[4];
 extern float D_004FAB10[4];
 extern float D_004FAB20[4];
 extern float D_004FAB30[4];
@@ -1205,17 +1205,17 @@ extern float D_004FAB40[4];
 extern float D_004FAB50[4];
 extern float D_004FAB60[4];
 extern float D_004FAB70[4];
-extern float D_004FAB80[4];
+extern float kLens0Colour[4];
 extern float D_004FAB90[4];
-extern float D_004FABA0[4];
+extern float kLens1Colour[4];
 extern float D_004FABB0[4];
-extern float D_004FABC0[4];
+extern float kLens2Colour[4];
 extern float D_004FABD0[4];
-extern float D_004FABE0[4];
+extern float kLens3Colour[4];
 extern float D_004FABF0[4];
-extern float D_004FAC00[4];
+extern float kLens4Colour[4];
 extern float D_004FAC10[4];
-extern float D_004FAC20[4];
+extern float kLens5Colour[4];
 extern float D_004FAC30[4];
 extern float D_004FAC40[4];
 extern float D_004FAC50[4];
@@ -1291,7 +1291,7 @@ void sti_002F6B88(int init, int prio) __asm__("func_002F6B88");
  * Runs the static constructors (@p init nonzero) or destructors (@p init 0) of this visual-effects unit's globals.
  *
  * Acts only for @p prio DEFAULT_INIT_PRIORITY (0xFFFF). Construction fills the colour preset table
- * D_004D57B0..D_004D5B60 (a, r, g, b), sets the region type constants kWPR_MusicTrigger..kWPR_Danger to 0..13,
+ * cfm_sav_Render_Halo_SUN_kSunColour_21..cAngerFX_aggressionLowColour (a, r, g, b), sets the region type constants kWPR_MusicTrigger..kWPR_Danger to 0..13,
  * constructs vertlist (2048), collisionvertlist (64) and cAvalanche_m_activeNodes (64, each with a
  * cDynamicColourEmitter at +0xD0), sets kBeamPulseRate to 2 pi, constructs the 8 cRenderStateMan_m_state rows, clears
  * the custom irradiance name cRenderStateMan_m_customIrradiance, copies presets into the colours D_004FAAF0..D_004FAC80
@@ -1305,30 +1305,30 @@ void sti_002F6B88(int init, int prio)
 {
     if (prio == DEFAULT_INIT_PRIORITY) {
         if (init) {
-            D_004D57B0[0] = 1.0f;
-            D_004D57B0[1] = 1.0f;
-            D_004D57B0[2] = 1.0f;
-            D_004D57B0[3] = 0.5f;
-            D_004D57C0[0] = 0.4998680055141449f;
-            D_004D57C0[1] = 1.0f;
-            D_004D57C0[2] = 1.0f;
-            D_004D57C0[3] = 0.0f;
-            D_004D57D0[0] = 0.12951700389385223f;
-            D_004D57D0[1] = 1.0f;
-            D_004D57D0[2] = 1.0f;
-            D_004D57D0[3] = 0.0f;
-            D_004D57E0[0] = 0.22426900267601013f;
-            D_004D57E0[1] = 0.9402310252189636f;
-            D_004D57E0[2] = 0.5425059795379639f;
-            D_004D57E0[3] = 0.0004030000127386302f;
-            D_004D57F0[0] = 0.4652079939842224f;
-            D_004D57F0[1] = 0.32170501351356506f;
-            D_004D57F0[2] = 0.9943439960479736f;
-            D_004D57F0[3] = 0.0f;
-            D_004D5800[0] = 0.17792600393295288f;
-            D_004D5800[1] = 1.0f;
-            D_004D5800[2] = 1.0f;
-            D_004D5800[3] = 0.0f;
+            cfm_sav_Render_Halo_SUN_kSunColour_21[0] = 1.0f;
+            cfm_sav_Render_Halo_SUN_kSunColour_21[1] = 1.0f;
+            cfm_sav_Render_Halo_SUN_kSunColour_21[2] = 1.0f;
+            cfm_sav_Render_Halo_SUN_kSunColour_21[3] = 0.5f;
+            cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_21[0] = 0.4998680055141449f;
+            cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_21[1] = 1.0f;
+            cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_21[2] = 1.0f;
+            cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_21[3] = 0.0f;
+            cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_21[0] = 0.12951700389385223f;
+            cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_21[1] = 1.0f;
+            cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_21[2] = 1.0f;
+            cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_21[3] = 0.0f;
+            cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_21[0] = 0.22426900267601013f;
+            cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_21[1] = 0.9402310252189636f;
+            cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_21[2] = 0.5425059795379639f;
+            cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_21[3] = 0.0004030000127386302f;
+            cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_21[0] = 0.4652079939842224f;
+            cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_21[1] = 0.32170501351356506f;
+            cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_21[2] = 0.9943439960479736f;
+            cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_21[3] = 0.0f;
+            cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_21[0] = 0.17792600393295288f;
+            cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_21[1] = 1.0f;
+            cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_21[2] = 1.0f;
+            cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_21[3] = 0.0f;
             D_004D5810[0] = 0.4411740005016327f;
             D_004D5810[1] = 0.41388601064682007f;
             D_004D5810[2] = 0.3211260139942169f;
@@ -1531,22 +1531,22 @@ void sti_002F6B88(int init, int prio)
             D_004D5B20[3] = 0.0f;
             *(char*)&D_004A5530 = -1;
             D_004A5530 = (D_004A5530 & 0xFF) | 0xFFFFFF00u;
-            D_004D5B30[0] = 1.0f;
-            D_004D5B30[1] = 1.0f;
-            D_004D5B30[2] = D_004D57C0[3];
-            D_004D5B30[3] = D_004D57C0[3];
-            D_004D5B40[0] = 1.0f;
-            D_004D5B40[1] = 1.0f;
-            D_004D5B40[2] = 0.5f;
-            D_004D5B40[3] = D_004D57C0[3];
-            D_004D5B50[0] = 1.0f;
-            D_004D5B50[1] = 1.0f;
-            D_004D5B50[2] = 1.0f;
-            D_004D5B50[3] = D_004D57C0[3];
-            D_004D5B60[0] = 1.0f;
-            D_004D5B60[1] = 1.0f;
-            D_004D5B60[2] = 1.0f;
-            D_004D5B60[3] = 1.0f;
+            cAngerFX_aggression4Colour[0] = 1.0f;
+            cAngerFX_aggression4Colour[1] = 1.0f;
+            cAngerFX_aggression4Colour[2] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_21[3];
+            cAngerFX_aggression4Colour[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_21[3];
+            cAngerFX_aggression3Colour[0] = 1.0f;
+            cAngerFX_aggression3Colour[1] = 1.0f;
+            cAngerFX_aggression3Colour[2] = 0.5f;
+            cAngerFX_aggression3Colour[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_21[3];
+            cAngerFX_aggression2Colour[0] = 1.0f;
+            cAngerFX_aggression2Colour[1] = 1.0f;
+            cAngerFX_aggression2Colour[2] = 1.0f;
+            cAngerFX_aggression2Colour[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_21[3];
+            cAngerFX_aggressionLowColour[0] = 1.0f;
+            cAngerFX_aggressionLowColour[1] = 1.0f;
+            cAngerFX_aggressionLowColour[2] = 1.0f;
+            cAngerFX_aggressionLowColour[3] = 1.0f;
             D_004A553C = 0;
             D_004A5538 = 0;
             initE(kWPR_MusicTrigger, 0);
@@ -1574,7 +1574,7 @@ void sti_002F6B88(int init, int prio)
             D_004FAAF0[1] = 0.55f;
             D_004FAAF0[2] = 0.535f;
             D_004FAAF0[3] = 0.55f;
-            __builtin_memcpy(D_004FAB00, D_004D5870, 16);
+            __builtin_memcpy(ColourScale, D_004D5870, 16);
             D_004FAB10[0] = 1.0f;
             D_004FAB10[1] = 1.0f;
             D_004FAB10[2] = 1.0f;
@@ -1588,37 +1588,37 @@ void sti_002F6B88(int init, int prio)
             kSplashScreenCenter = 320.0f;
             D_004A55BC = 240.0f;
             setCol(D_004FAB50, 1.0f, sWlV3(1.0f, 1.0f, 0.5f));
-            __builtin_memcpy(D_004FAB60, D_004D57B0, 16);
+            __builtin_memcpy(D_004FAB60, cfm_sav_Render_Halo_SUN_kSunColour_21, 16);
             D_004FAB70[0] = 1.0f;
             D_004FAB70[1] = 1.0f;
             D_004FAB70[2] = 1.0f;
             D_004FAB70[3] = 0.0f;
-            __builtin_memcpy(D_004FAB80, D_004D57C0, 16);
+            __builtin_memcpy(kLens0Colour, cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_21, 16);
             D_004FAB90[0] = 1.0f;
             D_004FAB90[1] = 1.0f;
             D_004FAB90[2] = 1.0f;
             D_004FAB90[3] = 0.0f;
-            __builtin_memcpy(D_004FABA0, D_004D57D0, 16);
+            __builtin_memcpy(kLens1Colour, cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_21, 16);
             D_004FABB0[0] = 1.0f;
             D_004FABB0[1] = 1.0f;
             D_004FABB0[2] = 1.0f;
             D_004FABB0[3] = 0.0f;
-            __builtin_memcpy(D_004FABC0, D_004D57E0, 16);
+            __builtin_memcpy(kLens2Colour, cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_21, 16);
             D_004FABD0[0] = 1.0f;
             D_004FABD0[1] = 1.0f;
             D_004FABD0[2] = 1.0f;
             D_004FABD0[3] = 0.0f;
-            __builtin_memcpy(D_004FABE0, D_004D57F0, 16);
+            __builtin_memcpy(kLens3Colour, cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_21, 16);
             D_004FABF0[0] = 1.0f;
             D_004FABF0[1] = 1.0f;
             D_004FABF0[2] = 1.0f;
             D_004FABF0[3] = 0.0f;
-            __builtin_memcpy(D_004FAC00, D_004D5800, 16);
+            __builtin_memcpy(kLens4Colour, cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_21, 16);
             D_004FAC10[0] = 1.0f;
             D_004FAC10[1] = 1.0f;
             D_004FAC10[2] = 1.0f;
             D_004FAC10[3] = 0.0f;
-            __builtin_memcpy(D_004FAC20, D_004D5810, 16);
+            __builtin_memcpy(kLens5Colour, D_004D5810, 16);
             D_004FAC30[0] = 1.0f;
             D_004FAC30[1] = 1.0f;
             D_004FAC30[2] = 1.0f;
@@ -4100,12 +4100,12 @@ struct sColor_2F9040 {
     sColor_2F9040(float ar, float ag, float ab, float aa) : r(ar), g(ag), b(ab), a(aa) {}
 };
 
-extern sColor_2F9040 D_004FAC90;
-extern sColor_2F9040 D_004FACA0;
-extern sColor_2F9040 D_004FACB0;
-extern sColor_2F9040 D_004FACC0;
-extern sColor_2F9040 D_004FACD0;
-extern sColor_2F9040 D_004FACE0;
+extern sColor_2F9040 cfm_sav_Render_Halo_SUN_kSunColour_22;
+extern sColor_2F9040 cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_22;
+extern sColor_2F9040 cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_22;
+extern sColor_2F9040 cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_22;
+extern sColor_2F9040 cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_22;
+extern sColor_2F9040 cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_22;
 extern sColor_2F9040 D_004FACF0;
 extern sColor_2F9040 D_004FAD00;
 extern sColor_2F9040 D_004FAD10;
@@ -4161,10 +4161,10 @@ extern sColor_2F9040 D_004FB000;
 extern "C" void func_002F9040_impl(int initialize, int priority) __asm__("func_002F9040");
 
 /**
- * Runs the static constructors of a second copy of the visual-effects colour presets (D_004FAC90..D_004FB000).
+ * Runs the static constructors of a second copy of the visual-effects colour presets (cfm_sav_Render_Halo_SUN_kSunColour_22..D_004FB000).
  *
  * Acts only for @p priority DEFAULT_INIT_PRIORITY with @p initialize set: builds the 56 (a, r, g, b) colours, the same
- * presets func_002F6B88 writes to D_004D57B0 onward. func_002F9818__FPv calls it.
+ * presets func_002F6B88 writes to cfm_sav_Render_Halo_SUN_kSunColour_21 onward. func_002F9818__FPv calls it.
  *
  * @param initialize  nonzero to construct; 0 does nothing
  * @param priority  the init priority; only DEFAULT_INIT_PRIORITY does anything
@@ -4172,12 +4172,12 @@ extern "C" void func_002F9040_impl(int initialize, int priority) __asm__("func_0
 extern "C" void func_002F9040_impl(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
-        new (&D_004FAC90) sColor_2F9040(1.0f, 1.0f, 1.0f, 0.5f);
-        new (&D_004FACA0) sColor_2F9040(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
-        new (&D_004FACB0) sColor_2F9040(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
-        new (&D_004FACC0) sColor_2F9040(0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
-        new (&D_004FACD0) sColor_2F9040(0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
-        new (&D_004FACE0) sColor_2F9040(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_kSunColour_22) sColor_2F9040(1.0f, 1.0f, 1.0f, 0.5f);
+        new (&cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_22) sColor_2F9040(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_22) sColor_2F9040(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_22) sColor_2F9040(0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
+        new (&cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_22) sColor_2F9040(0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_22) sColor_2F9040(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
         new (&D_004FACF0) sColor_2F9040(0.4411740005016327f, 0.41388601064682007f, 0.3211260139942169f, 0.4398239850997925f);
         new (&D_004FAD00) sColor_2F9040(0.500997006893158f, 0.24849599599838257f, 1.0f, 1.0f);
         new (&D_004FAD10) sColor_2F9040(0.27687299251556396f, 0.6395620107650757f, 0.13423900306224823f, 0.0f);
@@ -5054,12 +5054,12 @@ struct sColor_2FA640 {
     sColor_2FA640(float ar, float ag, float ab, float aa) : r(ar), g(ag), b(ab), a(aa) {}
 };
 
-extern sColor_2FA640 D_004FB010;
-extern sColor_2FA640 D_004FB020;
-extern sColor_2FA640 D_004FB030;
-extern sColor_2FA640 D_004FB040;
-extern sColor_2FA640 D_004FB050;
-extern sColor_2FA640 D_004FB060;
+extern sColor_2FA640 cfm_sav_Render_Halo_SUN_kSunColour_23;
+extern sColor_2FA640 cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_23;
+extern sColor_2FA640 cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_23;
+extern sColor_2FA640 cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_23;
+extern sColor_2FA640 cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_23;
+extern sColor_2FA640 cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_23;
 extern sColor_2FA640 D_004FB070;
 extern sColor_2FA640 D_004FB080;
 extern sColor_2FA640 D_004FB090;
@@ -5115,7 +5115,7 @@ extern sColor_2FA640 D_004FB380;
 extern "C" void func_002FA640_impl(int initialize, int priority) __asm__("func_002FA640");
 
 /**
- * Runs the static constructors of a third copy of the visual-effects colour presets (56 colours from D_004FB010).
+ * Runs the static constructors of a third copy of the visual-effects colour presets (56 colours from cfm_sav_Render_Halo_SUN_kSunColour_23).
  *
  * Acts only for @p priority DEFAULT_INIT_PRIORITY with @p initialize set; the same presets as func_002F9040.
  * func_002FAE18__FPv calls it.
@@ -5126,12 +5126,12 @@ extern "C" void func_002FA640_impl(int initialize, int priority) __asm__("func_0
 extern "C" void func_002FA640_impl(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
-        new (&D_004FB010) sColor_2FA640(1.0f, 1.0f, 1.0f, 0.5f);
-        new (&D_004FB020) sColor_2FA640(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
-        new (&D_004FB030) sColor_2FA640(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
-        new (&D_004FB040) sColor_2FA640(0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
-        new (&D_004FB050) sColor_2FA640(0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
-        new (&D_004FB060) sColor_2FA640(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_kSunColour_23) sColor_2FA640(1.0f, 1.0f, 1.0f, 0.5f);
+        new (&cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_23) sColor_2FA640(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_23) sColor_2FA640(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_23) sColor_2FA640(0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
+        new (&cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_23) sColor_2FA640(0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_23) sColor_2FA640(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
         new (&D_004FB070) sColor_2FA640(0.4411740005016327f, 0.41388601064682007f, 0.3211260139942169f, 0.4398239850997925f);
         new (&D_004FB080) sColor_2FA640(0.500997006893158f, 0.24849599599838257f, 1.0f, 1.0f);
         new (&D_004FB090) sColor_2FA640(0.27687299251556396f, 0.6395620107650757f, 0.13423900306224823f, 0.0f);

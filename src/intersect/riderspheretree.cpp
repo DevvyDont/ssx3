@@ -3462,7 +3462,7 @@ int cWorldLine::IsSphTreeInt(bxSphereTree*, tIntersectInfo*, int) const
 INCLUDE_ASM("intersect/riderspheretree", cWorldLine_IsBoxInt);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern int D_004A5978;
+extern int cWorldLine_IsBoxInt_initFlag;
 extern t4Vector cWorldLine_IsBoxInt_norms[];
 extern t4Vector t4vect_Zero_E690[] __asm__("t4vect_Zero");
 
@@ -3495,7 +3495,7 @@ struct sRay_E690 {
  *
  * A slab test over t in [0, 1] (tmin starts at -1, tmax at 2); an axis whose direction is under 1e-10 is skipped
  * entirely, so a segment parallel to a face but outside that slab is not rejected. The face normals come from a
- * table cWorldLine_IsBoxInt_norms built on first use (flag D_004A5978). A hit is written for the entry (tmin >= 0) and for the
+ * table cWorldLine_IsBoxInt_norms built on first use (flag cWorldLine_IsBoxInt_initFlag). A hit is written for the entry (tmin >= 0) and for the
  * exit (tmax < 1): normal, point and t.
  *
  * @param bMin  the box's minimum corner
@@ -3542,7 +3542,7 @@ int cWorldLine::IsBoxInt(const t3Vector& bMin, const t3Vector& bMax, tIntersectI
                 return 0;
         }
     }
-    if (D_004A5978 == 0) {
+    if (cWorldLine_IsBoxInt_initFlag == 0) {
         cWorldLine_IsBoxInt_norms[0].x = -1.0f;
         cWorldLine_IsBoxInt_norms[0].y = 0.0f;
         cWorldLine_IsBoxInt_norms[0].z = 0.0f;
@@ -3567,7 +3567,7 @@ int cWorldLine::IsBoxInt(const t3Vector& bMin, const t3Vector& bMax, tIntersectI
         cWorldLine_IsBoxInt_norms[5].y = 0.0f;
         cWorldLine_IsBoxInt_norms[5].z = 1.0f;
         cWorldLine_IsBoxInt_norms[5].w = 0.0f;
-        D_004A5978 = 1;
+        cWorldLine_IsBoxInt_initFlag = 1;
     }
     int n = 0;
     if (0.0f <= tmin) {

@@ -290,7 +290,7 @@ int *__class_type_info___class_type_info(int *typeInfo, int typeName, int baseLi
 //100%
 INCLUDE_ASM("seg/seg_315B68_tinfo", __tf17__class_type_info);
 #ifdef SKIP_ASM
-extern int D_0053EA60[];
+extern int __ti17__class_type_info[];
 extern int str_17_class_type_info[];
 extern int __ti16__user_type_info[];
 extern int *__tf16__user_type_info_a(void) __asm__("__tf16__user_type_info");
@@ -299,17 +299,17 @@ int *__tf17__class_type_info_a(void) __asm__("__tf17__class_type_info");
 /**
  * Returns the type_info object of class __class_type_info, building it on first use.
  *
- * When D_0053EA60 is still zero, builds the base's type_info (__tf16__user_type_info) and constructs a single-inheritance
- * type_info in D_0053EA60 with __rtti_si, name "17__class_type_info" (str_17_class_type_info) and base __ti16__user_type_info.
+ * When __ti17__class_type_info is still zero, builds the base's type_info (__tf16__user_type_info) and constructs a single-inheritance
+ * type_info in __ti17__class_type_info with __rtti_si, name "17__class_type_info" (str_17_class_type_info) and base __ti16__user_type_info.
  *
- * @return the type_info object D_0053EA60
+ * @return the type_info object __ti17__class_type_info
  */
 int *__tf17__class_type_info_a(void) {
-    if (D_0053EA60[0] == 0) {
+    if (__ti17__class_type_info[0] == 0) {
         __tf16__user_type_info_a();
-        __rtti_si(D_0053EA60, (int)str_17_class_type_info, (int)__ti16__user_type_info);
+        __rtti_si(__ti17__class_type_info, (int)str_17_class_type_info, (int)__ti16__user_type_info);
     }
-    return D_0053EA60;
+    return __ti17__class_type_info;
 }
 #endif
 
@@ -349,7 +349,7 @@ int *__si_type_info___si_type_info(int *typeInfo, int typeName, int baseType) {
 //100%
 INCLUDE_ASM("seg/seg_315B68_tinfo", __tf14__si_type_info);
 #ifdef SKIP_ASM
-extern int D_0053EA50[];
+extern int __ti14__si_type_info[];
 extern int str_14_si_type_info[];
 extern int __ti16__user_type_info[];
 extern int *__tf16__user_type_info_a(void) __asm__("__tf16__user_type_info");
@@ -358,17 +358,17 @@ int *__tf14__si_type_info_a(void) __asm__("__tf14__si_type_info");
 /**
  * Returns the type_info object of class __si_type_info, building it on first use.
  *
- * When D_0053EA50 is still zero, builds the base's type_info (__tf16__user_type_info) and constructs a single-inheritance
- * type_info in D_0053EA50 with __rtti_si, name "14__si_type_info" (str_14_si_type_info) and base __ti16__user_type_info.
+ * When __ti14__si_type_info is still zero, builds the base's type_info (__tf16__user_type_info) and constructs a single-inheritance
+ * type_info in __ti14__si_type_info with __rtti_si, name "14__si_type_info" (str_14_si_type_info) and base __ti16__user_type_info.
  *
- * @return the type_info object D_0053EA50
+ * @return the type_info object __ti14__si_type_info
  */
 int *__tf14__si_type_info_a(void) {
-    if (D_0053EA50[0] == 0) {
+    if (__ti14__si_type_info[0] == 0) {
         __tf16__user_type_info_a();
-        __rtti_si(D_0053EA50, (int)str_14_si_type_info, (int)__ti16__user_type_info);
+        __rtti_si(__ti14__si_type_info, (int)str_14_si_type_info, (int)__ti16__user_type_info);
     }
-    return D_0053EA50;
+    return __ti14__si_type_info;
 }
 #endif
 
@@ -482,7 +482,7 @@ int *bad_typeid_bad_typeid(int **excObject) {
 //100%
 INCLUDE_ASM("seg/seg_315B68_tinfo", __tf10bad_typeid);
 #ifdef SKIP_ASM
-extern int D_0053EA20[];
+extern int __ti10bad_typeid[];
 extern int str_10bad_typeid[];
 extern int __ti9exception[];
 extern int *__tf9exception(void);
@@ -490,17 +490,17 @@ extern void __rtti_si(int *, int, int);
 /**
  * Returns the type_info object of class bad_typeid, building it on first use.
  *
- * When D_0053EA20 is still zero, builds exception's type_info (__tf9exception) and constructs a single-inheritance
- * type_info in D_0053EA20 with __rtti_si, name "10bad_typeid" (str_10bad_typeid) and base __ti9exception.
+ * When __ti10bad_typeid is still zero, builds exception's type_info (__tf9exception) and constructs a single-inheritance
+ * type_info in __ti10bad_typeid with __rtti_si, name "10bad_typeid" (str_10bad_typeid) and base __ti9exception.
  *
- * @return the type_info object D_0053EA20
+ * @return the type_info object __ti10bad_typeid
  */
 int *__tf10bad_typeid(void) {
-    if (D_0053EA20[0] == 0) {
+    if (__ti10bad_typeid[0] == 0) {
         __tf9exception();
-        __rtti_si(D_0053EA20, (int)str_10bad_typeid, (int)__ti9exception);
+        __rtti_si(__ti10bad_typeid, (int)str_10bad_typeid, (int)__ti9exception);
     }
-    return D_0053EA20;
+    return __ti10bad_typeid;
 }
 #endif
 
@@ -544,7 +544,7 @@ int *bad_cast_bad_cast(int **excObject) {
 //100%
 INCLUDE_ASM("seg/seg_315B68_tinfo", __tf8bad_cast);
 #ifdef SKIP_ASM
-extern int D_0053EA30[];
+extern int __ti8bad_cast[];
 extern int str_8bad_cast[];
 extern int __ti9exception[];
 extern int *__tf9exception(void);
@@ -552,17 +552,17 @@ extern void __rtti_si(int *, int, int);
 /**
  * Returns the type_info object of class bad_cast, building it on first use.
  *
- * When D_0053EA30 is still zero, builds exception's type_info (__tf9exception) and constructs a single-inheritance
- * type_info in D_0053EA30 with __rtti_si, name "8bad_cast" (str_8bad_cast) and base __ti9exception.
+ * When __ti8bad_cast is still zero, builds exception's type_info (__tf9exception) and constructs a single-inheritance
+ * type_info in __ti8bad_cast with __rtti_si, name "8bad_cast" (str_8bad_cast) and base __ti9exception.
  *
- * @return the type_info object D_0053EA30
+ * @return the type_info object __ti8bad_cast
  */
 int *__tf8bad_cast(void) {
-    if (D_0053EA30[0] == 0) {
+    if (__ti8bad_cast[0] == 0) {
         __tf9exception();
-        __rtti_si(D_0053EA30, (int)str_8bad_cast, (int)__ti9exception);
+        __rtti_si(__ti8bad_cast, (int)str_8bad_cast, (int)__ti9exception);
     }
-    return D_0053EA30;
+    return __ti8bad_cast;
 }
 #endif
 
@@ -1303,7 +1303,7 @@ extern "C" {
 //100%
 INCLUDE_ASM("seg/seg_315B68_tinfo", __tf17__array_type_info);
 #ifdef SKIP_ASM
-extern int D_0053EAA0[];
+extern int __ti17__array_type_info[];
 extern int str_17_array_type_info[];
 extern int __ti9type_info[];
 extern int *__tf9type_info_a(void) __asm__("__tf9type_info");
@@ -1312,17 +1312,17 @@ int *__tf17__array_type_info_a(void) __asm__("__tf17__array_type_info");
 /**
  * Returns the type_info object of class __array_type_info, building it on first use.
  *
- * When D_0053EAA0 is still zero, builds type_info's own type_info (__tf9type_info) and constructs a single-inheritance
- * type_info in D_0053EAA0 with __rtti_si, name "17__array_type_info" (str_17_array_type_info) and base __ti9type_info.
+ * When __ti17__array_type_info is still zero, builds type_info's own type_info (__tf9type_info) and constructs a single-inheritance
+ * type_info in __ti17__array_type_info with __rtti_si, name "17__array_type_info" (str_17_array_type_info) and base __ti9type_info.
  *
- * @return the type_info object D_0053EAA0
+ * @return the type_info object __ti17__array_type_info
  */
 int *__tf17__array_type_info_a(void) {
-    if (D_0053EAA0[0] == 0) {
+    if (__ti17__array_type_info[0] == 0) {
         __tf9type_info_a();
-        __rtti_si(D_0053EAA0, (int)str_17_array_type_info, (int)__ti9type_info);
+        __rtti_si(__ti17__array_type_info, (int)str_17_array_type_info, (int)__ti9type_info);
     }
-    return D_0053EAA0;
+    return __ti17__array_type_info;
 }
 #endif
 
@@ -1342,7 +1342,7 @@ void __array_type_info____array_type_info(void) {
 //100%
 INCLUDE_ASM("seg/seg_315B68_tinfo", __tf16__ptmd_type_info);
 #ifdef SKIP_ASM
-extern int D_0053EAC0[];
+extern int __ti16__ptmd_type_info[];
 extern int str_16_ptmd_type_info[];
 extern int __ti9type_info[];
 extern int *__tf9type_info_a(void) __asm__("__tf9type_info");
@@ -1351,17 +1351,17 @@ int *__tf16__ptmd_type_info_a(void) __asm__("__tf16__ptmd_type_info");
 /**
  * Returns the type_info object of class __ptmd_type_info, building it on first use.
  *
- * When D_0053EAC0 is still zero, builds type_info's own type_info (__tf9type_info) and constructs a single-inheritance
- * type_info in D_0053EAC0 with __rtti_si, name "16__ptmd_type_info" (str_16_ptmd_type_info) and base __ti9type_info.
+ * When __ti16__ptmd_type_info is still zero, builds type_info's own type_info (__tf9type_info) and constructs a single-inheritance
+ * type_info in __ti16__ptmd_type_info with __rtti_si, name "16__ptmd_type_info" (str_16_ptmd_type_info) and base __ti9type_info.
  *
- * @return the type_info object D_0053EAC0
+ * @return the type_info object __ti16__ptmd_type_info
  */
 int *__tf16__ptmd_type_info_a(void) {
-    if (D_0053EAC0[0] == 0) {
+    if (__ti16__ptmd_type_info[0] == 0) {
         __tf9type_info_a();
-        __rtti_si(D_0053EAC0, (int)str_16_ptmd_type_info, (int)__ti9type_info);
+        __rtti_si(__ti16__ptmd_type_info, (int)str_16_ptmd_type_info, (int)__ti9type_info);
     }
-    return D_0053EAC0;
+    return __ti16__ptmd_type_info;
 }
 #endif
 
