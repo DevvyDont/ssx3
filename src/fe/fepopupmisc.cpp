@@ -2071,7 +2071,7 @@ int cFEStateMountainRoom::isPassVisible()
     temp_3 = mpPassGroup;
     var_2 = 0;
     if (temp_3 != 0) {
-        var_2 = (temp_3->mAttr >> 6) & 1;
+        var_2 = temp_3->mAttr.isVisible();
     }
     return var_2;
 }
@@ -2101,12 +2101,12 @@ int cFEStateMountainRoom::isPassFrontVisible()
     frontVisible = 0;
     groupVisible = 0;
     if (group != 0) {
-        groupVisible = (group->mAttr >> 6) & 1;
+        groupVisible = group->mAttr.isVisible();
     }
     if (groupVisible != 0) {
         front = mpPassFrontGroup;
         if (front != 0) {
-            frontVisible = (front->mAttr >> 6) & 1;
+            frontVisible = front->mAttr.isVisible();
         }
     }
     return frontVisible;
@@ -2261,9 +2261,9 @@ void cFEPopupSelectMultiplayerMode::onWidgetCreate(cUIThing* item)
 {
     int itemHash = item->mHashName;
     if (itemHash == GetHashValue32(str_menu0000)) {
-        item->mAttr |= 1;
+        item->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
         cUIMenu_setScrollableMenu(item, 2);
-        item->mAttr |= 0x80;
+        item->mAttr.mWrap = true;
         return;
     }
     int itemHash2 = item->mHashName;

@@ -69,7 +69,7 @@ struct sLayerBits_05E8 {
  */
 void cUIText::render2D(float x, float y)
 {
-    if (mpString == 0 || ((mAttr >> 2) & 1) == 0) {
+    if (mpString == 0 || !mAttr.isCached()) {
         updateLocale();
     }
     int* ov = (int*)mpScreen->mpState->mpEngine->mpLocaleInterface;
@@ -97,14 +97,14 @@ void cUIText::render2D(float x, float y)
     t2Vector textScale(mScale.x, mScale.y);
     (*(t2Vector*)&font->Scale[0]).x = (*(t2Vector*)&font->BaseScale[0]).x * textScale.x;
     (*(t2Vector*)&font->Scale[0]).y = (*(t2Vector*)&font->BaseScale[0]).y * textScale.y;
-    if (((mAttr >> 5) & 1) && ((mAttrText >> 4) & 1)) {
+    if (mAttr.isStatic() && mAttrText.getUseStaticColour()) {
         (*(tARGB*)&font->Color[0]) = *(&mStaticColour);
-    } else if (((mAttr >> 3) & 1) == 0 && ((mAttrText >> 5) & 1)) {
+    } else if (!mAttr.isEnabled() && mAttrText.getUseDisabledColour()) {
         (*(tARGB*)&font->Color[0]) = *(&mDisabledColour);
     } else {
         (*(tARGB*)&font->Color[0]) = *(&mColour);
     }
-    if ((mAttrText >> 2) & 1) {
+    if (mAttrText.hasShadow()) {
         tARGB shadowCol = *(&mShadowColour);
         shadowCol.A = (*(&mColour)).A;
         (*(tARGB*)&font->ShadowColor[0]) = shadowCol;
@@ -126,7 +126,7 @@ void cUIText::render2D(float x, float y)
         if (ov != 0 && ((*ov >> 27) & 1)) {
             str = D_00508750;
         }
-        if (((mAttrText >> 6) & 1) && mNumLines >= 2) {
+        if (mAttrText.isEllipses() && mNumLines >= 2) {
             unsigned short* buf = (unsigned short*)operator_new_tag((USTR_length(str) + 5) * 2, str_UITEXTTEMP_b, 0x100, 0);
             usprintf(buf, D_004A47B0, str);
             sRect_05E8 textBounds;
@@ -227,7 +227,7 @@ INCLUDE_ASM("ui/uitext", cUIText_getAsciiString);
  */
 int cUIText::getAsciiString()
 {
-    if (((mAttrText >> 3) & 1) == 0) {
+    if (!mAttrText.isUnicode()) {
         return (int)mpString;
     }
     return 0;
@@ -246,7 +246,7 @@ INCLUDE_ASM("ui/uitext", cUIText_getUnicodeString);
  */
 int cUIText::getUnicodeString()
 {
-    if (((mAttrText >> 3) & 1) != 0) {
+    if (mAttrText.isUnicode()) {
         return (int)mpString;
     }
     return 0;
@@ -488,7 +488,7 @@ struct cUIText_getTextExtent_sRect {
  */
 void cUIText::getTextExtent(t3Vector* out)
 {
-    if ((int)mpString == 0 || ((mAttr >> 2) & 1) == 0) {
+    if ((int)mpString == 0 || !mAttr.isCached()) {
         updateLocale();
     }
     void* font = cUIText_getFont(this);
@@ -516,7 +516,7 @@ INCLUDE_ASM("ui/uitext", cUIText_getNumLinesOfString);
  */
 int cUIText::getNumLinesOfString()
 {
-    if ((int)mpString == 0 || ((mAttr >> 2) & 1) == 0) {
+    if ((int)mpString == 0 || !mAttr.isCached()) {
         updateLocale();
     }
     return mNumLines;
@@ -594,8 +594,7 @@ void cUITextScroll::setUIData(tUIBaseObject* pObj)
         cUITextScroll_clearBuffer_1(this);
         addUnicodeStringByID(((int)data->mStringID));
     }
-    int bits = *(int*)&mAttrTextScroll >> 3;
-    if (bits & 1) {
+    if (mAttrTextScroll.hasShadow()) {
         mShadowColour = tARGBInit(data->mSColour.a * 0.003921568859368563f,
                                         data->mSColour.r * 0.003921568859368563f,
                                         data->mSColour.g * 0.003921568859368563f,
@@ -809,7 +808,7 @@ struct sDrawBits_1588 {
  */
 void cUITextScroll::render2D(float x, float y)
 {
-    if (((mAttr >> 2) & 1) == 0) {
+    if (!mAttr.isCached()) {
         updateLocale();
     }
     cFont* font = (cFont*)this->getFont();
@@ -819,7 +818,7 @@ void cUITextScroll::render2D(float x, float y)
     t2Vector textScale(mScale.x, mScale.y);
     (*(t2Vector*)&font->Scale[0]).x = (*(t2Vector*)&font->BaseScale[0]).x * textScale.x;
     (*(t2Vector*)&font->Scale[0]).y = (*(t2Vector*)&font->BaseScale[0]).y * textScale.y;
-    if (((*(int*)&mAttrTextScroll) >> 3) & 1) {
+    if (mAttrTextScroll.hasShadow()) {
         tARGB shadowCol = mShadowColour;
         shadowCol.A = mColour.A;
         (*(tARGB*)&font->ShadowColor[0]) = shadowCol;
@@ -838,7 +837,7 @@ void cUITextScroll::render2D(float x, float y)
         if (idx >= mLineSize) {
             break;
         }
-        if (((*(int*)&mAttrTextScroll) & 1) && idx == mSelectedIndex) {
+        if (mAttrTextScroll.mMode && idx == mSelectedIndex) {
             (*(tARGB*)&font->Color[0]) = mSelectedColour;
         } else {
             (*(tARGB*)&font->Color[0]) = mColour;

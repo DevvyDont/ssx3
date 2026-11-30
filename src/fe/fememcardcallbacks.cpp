@@ -1727,7 +1727,7 @@ void cFEMemCard::setMenuHighlight()
     if (((void*)menu) != 0) {
         cUIThing* item = menu->mpSelected;
         int idx = menu->mScrollItemCurrent;
-        if (((void*)item) == 0 || ((item->mAttr >> 5) & 1)) {
+        if (((void*)item) == 0 || item->mAttr.isStatic()) {
             idx = cUIMenu_findFirstHighlightable(menu, 0);
         }
         if (idx != cUIMenu::kNoItem) {

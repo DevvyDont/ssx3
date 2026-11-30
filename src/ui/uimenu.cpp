@@ -31,7 +31,7 @@ void cUIMenu::setSelected(cUIThing* item, int play)
 {
     mStoredIndex = 0xFF;
     cUIThing* cur = mpSelected;
-    if (((char*)cur) != 0 && ((cur->mAttr >> 4) & 1)) {
+    if (((char*)cur) != 0 && cur->mAttr.isFocused()) {
         unsigned short ev = cUIThing_getKeyframerEvent((cUIThing*)cur, 1);
         if (ev != cUIScreen::kNoFrame) {
             void* scr = mpSelected->mpScreen;
@@ -149,7 +149,7 @@ static inline void playEvent_B000(cUIThing* thing, int which)
  */
 bool cUIMenu::onInput(const cUIInput* in)
 {
-    if (((mAttr >> 5) & 1) || (char*)mpSelected == 0) {
+    if (mAttr.isStatic() || (char*)mpSelected == 0) {
         return false;
     }
     cUIThing* cur = mpSelected;
@@ -164,10 +164,10 @@ bool cUIMenu::onInput(const cUIInput* in)
     int result = 0;
     unsigned char old = mScrollItemCurrent;
     int moveResult;
-    if ((in->getState(mInputMap[3]) && !(mAttr & 1)) ||
-        (in->getState(mInputMap[1]) && (mAttr & 1))) {
+    if ((in->getState(mInputMap[3]) && mAttr.isHorizontal()) ||
+        (in->getState(mInputMap[1]) && mAttr.isVertical())) {
         unsigned short ev;
-        if (in->getState(mInputMap[3]) && !(mAttr & 1)) {
+        if (in->getState(mInputMap[3]) && mAttr.isHorizontal()) {
             ev = cUIThing_getKeyframerEvent((cUIThing*)this, 9);
         } else {
             ev = cUIThing_getKeyframerEvent((cUIThing*)this, 7);
@@ -187,10 +187,10 @@ bool cUIMenu::onInput(const cUIInput* in)
                 result = cUIThing_getSound(mpSelected, 0);
             }
         }
-    } else if ((in->getState(mInputMap[2]) && !(mAttr & 1)) ||
-               (in->getState(mInputMap[0]) && (mAttr & 1))) {
+    } else if ((in->getState(mInputMap[2]) && mAttr.isHorizontal()) ||
+               (in->getState(mInputMap[0]) && mAttr.isVertical())) {
         unsigned short ev;
-        if (in->getState(mInputMap[2]) && !(mAttr & 1)) {
+        if (in->getState(mInputMap[2]) && mAttr.isHorizontal()) {
             ev = cUIThing_getKeyframerEvent((cUIThing*)this, 8);
         } else {
             ev = cUIThing_getKeyframerEvent((cUIThing*)this, 6);
@@ -300,7 +300,7 @@ void cUIMenu::render2D(float x, float y)
     cUIThing* n = (cUIThing*)cList_first((cList*)&mList);
     if (((void*)n) != 0) {
         do {
-            if ((n->mAttr >> 6) & 1) {
+            if (n->mAttr.isVisible()) {
                 n->render2D(mPosition.x + x, mPosition.y + y);
             }
             n = (cUIThing*)((void*)n->mpNext);
@@ -324,7 +324,7 @@ void cUIMenu::setScrollableMenu(unsigned char NumItems)
 {
     mScrollItemCurrent = 0;
     mScrollItemNum = NumItems;
-    *(int*)&mAttrMenu |= 4;
+    mAttrMenu.mScrollMenu = true;
     mScrollItemNumVisible = cList_size((char*)&mList);
     mScrollItemOffset = 0;
 }
@@ -364,15 +364,15 @@ unsigned char cUIMenu::findFirstHighlightable(unsigned char start)
 {
     unsigned char i = start == kNoItem ? 0 : start;
     for (; i < mScrollItemNum; i++) {
-        void* item = cList_getByIndex((char*)&mList, i);
-        if (*(int*)&mAttrMenu & 4) {
+        cUIThing* item = (cUIThing*)cList_getByIndex((char*)&mList, i);
+        if (mAttrMenu.mScrollMenu) {
             cUIState* mgr = mpScreen->mpState;
             if (mgr->onWidgetMenu(this, 1, i)) {
                 return i;
             }
         } else {
-            int itemAttr = *(int*)((char*)item + 0x14);
-            if (((itemAttr >> 5) & 1) == 0) {
+            bool isStatic = item->mAttr.mStatic;
+            if (!isStatic) {
                 return i;
             }
         }
@@ -400,9 +400,7 @@ unsigned char cUIMenu::reverseFindFirstHighlightable(unsigned char idx)
 {
     short i;
     unsigned char cnt;
-    char* obj;
-    char* vtbl;
-    char* item;
+    cUIThing* item;
 
     cnt = mScrollItemNum;
     if (idx >= cnt) {
@@ -410,14 +408,12 @@ unsigned char cUIMenu::reverseFindFirstHighlightable(unsigned char idx)
     }
     i = idx;
     for (; i >= 0; i--) {
-        item = (char*)cList_getByIndex_i(&mList, i);
-        if (*(int*)&mAttrMenu & 4) {
-            obj = (char*)mpScreen->mpState;
-            vtbl = *(char**)(obj + 8);
-            if ((*(int (**)(void*, void*, int, int))(vtbl + 0xA4))(obj + *(short*)(vtbl + 0xA0), ((char*)this), 1, i)) {
+        item = (cUIThing*)cList_getByIndex_i(&mList, i);
+        if (mAttrMenu.mScrollMenu) {
+            if (mpScreen->mpState->onWidgetMenu(this, 1, i)) {
                 return i;
             }
-        } else if (((*(int*)(item + 0x14) >> 5) & 1) == 0) {
+        } else if (!item->mAttr.isStatic()) {
             return i;
         }
     }
@@ -441,7 +437,7 @@ void* cList_getByIndex_i(void* list, int i) __asm__("cList_getByIndex");
  */
 void cUIMenu::setSelectedByIndex(unsigned char idx)
 {
-    if (((mAttr >> 4) & 1) == 0 || ((mpScreen->mpState->mAttrState >> 5) & 1) == 0) {
+    if (!mAttr.isFocused() || ((mpScreen->mpState->mAttrState >> 5) & 1) == 0) {
         mStoredIndex = idx;
         return;
     }
@@ -519,11 +515,6 @@ extern "C" void cUIPair_setActive(cUIPair_setActive_s* self, int on)
 //100%
 INCLUDE_ASM("ui/uimenu", cUIPair_setVisible);
 #ifdef SKIP_ASM
-struct cUIPair_setVisible_sFlags {
-    unsigned int pad0 : 6;
-    unsigned int on : 1;
-};
-
 /**
  * Shows or hides a widget pair and both of its widgets.
  *
@@ -531,7 +522,7 @@ struct cUIPair_setVisible_sFlags {
  */
 void cUIPair::setVisible(int on)
 {
-    ((cUIPair_setVisible_sFlags*)&mAttr)->on = (on != 0);
+    mAttr.mVisible = on != 0;
     cUIThing* entry = mpEntry;
     if (entry != 0) {
         entry->setVisible(on);
@@ -550,14 +541,6 @@ struct cUIThing;
 unsigned short cUIThing_getKeyframerEvent(cUIThing* self, int x);
 extern "C" void cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 
-struct cUIPair_setFocus_sFlags {
-    unsigned int b0 : 1;
-    unsigned int b1 : 1;
-    unsigned int b2 : 1;
-    unsigned int b3 : 1;
-    unsigned int on : 1;
-};
-
 /**
  * Gives or removes focus on a widget pair: the label follows, the second widget plays its gain or lose event.
  *
@@ -567,7 +550,7 @@ struct cUIPair_setFocus_sFlags {
  */
 void cUIPair::setFocus(int on)
 {
-    ((cUIPair_setFocus_sFlags*)(&mAttr))->on = on != 0;
+    mAttr.mFocused = on != 0;
     cUIThing* entry = mpEntry;
     if (((char*)entry) != 0) {
         entry->setFocus(on);
@@ -991,7 +974,7 @@ void cUIProgress::setValue(int pos)
     if (mpObjKnob != 0) {
         int n = mNumValues;
         if (n != 0) {
-            if (!(mAttr & 1)) {
+            if (mAttr.isHorizontal()) {
                 newSize.x *= (float)mValue / (float)n;
             } else {
                 newSize.y *= (float)mValue / (float)n;

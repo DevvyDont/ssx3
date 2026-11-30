@@ -68,10 +68,10 @@ bool cFEStateTransition::onScreenEvent(cUIScreen* screen, unsigned int id)
     int eventHash2 = GetHashValue32(str_start);
     if (id == eventHash1) {
         mAttrState &= ~8;
-        screen->mRootGroup.mAttr &= ~0x40;
+        screen->mRootGroup.mAttr.mVisible = false;
     } else if (id == eventHash2) {
         mAttrState |= 8;
-        screen->mRootGroup.mAttr |= 0x40;
+        screen->mRootGroup.mAttr.mVisible = true;
     }
     return false;
 }
@@ -98,14 +98,14 @@ int cFEStateTransition::handleEvent(int which, void*)
     if (which == 0) {
         cUIScreen* screen = mpSnow;
         if (screen != 0) {
-            screen->mRootGroup.mAttr |= 0x40;
+            screen->mRootGroup.mAttr.mVisible = true;
             cUIScreen_playFrame(mpSnow, 0, 0);
             cSSXAudio_MenuSound(cAudioInterface_bxAudio(), 0xF);
         }
     } else if (which == 1) {
         cUIScreen* screen = mpWhite;
         if (screen != 0) {
-            screen->mRootGroup.mAttr |= 0x40;
+            screen->mRootGroup.mAttr.mVisible = true;
             cUIScreen_playFrame(mpWhite, 0, 0);
         }
     }

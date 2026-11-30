@@ -34,7 +34,8 @@ void cFEStateMPCircuit::onCreateScreen()
     }
     cUIThing* obj = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ListBox));
     if (((void*)obj) != 0) {
-        obj->mAttr = (obj->mAttr & ~1) | 0x80;
+        obj->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
+        obj->mAttr.mWrap = true;
         cFEStateMPCircuit_initCircuitList_2(this, obj);
     }
 }

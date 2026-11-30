@@ -33,6 +33,12 @@ struct tAttrListBox {
     unsigned int mUnicode : 1;       // bit 3 [O]; [R] ctor clears it
     unsigned int mCallback : 1;      // bit 4 [O]; [R] ctor clears it
     unsigned int mStaticColour : 1;  // bit 5 [O]; [U] cUIListBox_getUseStaticColour getUseStaticColour, cUIListBox_setUseStaticColour setUseStaticColour
+
+    // The bodies of cUIListBox's inline bit accessors ([O] hasShadow / getUseStaticColour, bool const), placed on the
+    // bit struct because cUIListBox's own accessors are the out-of-line copies retail keeps (cUIListBox_hasShadow,
+    // cUIListBox_getUseStaticColour); callers use these, which inline.
+    bool hasShadow() const { return mShadow; }
+    bool getUseStaticColour() const { return mStaticColour; }
 };
 
 CHECK_SIZE(tAttrListBox, 0x4);
@@ -113,7 +119,7 @@ struct cUIListBox : public cUIThing {
     void setFontIndex(int font) __asm__("cUIListBox_setFontIndex");
     bool hasShadow() __asm__("cUIListBox_hasShadow");
     bool getUseStaticColour() __asm__("cUIListBox_getUseStaticColour");
-    int isWrapping() __asm__("cUIListBox_isWrapping");
+    bool isWrapping() __asm__("cUIListBox_isWrapping");
     void setWrapping(int enable) __asm__("cUIListBox_setWrapping");
     void setShadowColour(tARGB* in) __asm__("cUIListBox_setShadowColour");
     void setStaticColour(tARGB* in) __asm__("cUIListBox_setStaticColour");

@@ -315,7 +315,8 @@ void cFEStateCharSelect::onWidgetCreate(cUIThing* pWidget)
 {
     int hashName = pWidget->mHashName;
     if (hashName == GetHashValue32(str_names_menu)) {
-        pWidget->mAttr = (pWidget->mAttr & ~1) | 0x80;   // tAttrThing: mOrientation off, mWrap on
+        pWidget->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
+        pWidget->mAttr.mWrap = true;   // tAttrThing: mOrientation off, mWrap on
         return;
     }
     cBE_getInterface_Fv(cBE_getBE(), 0);

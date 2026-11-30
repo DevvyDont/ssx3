@@ -825,7 +825,7 @@ void cOVState_MAP::setupPlayerIndicator()
     cUIIcon_setTextureByHashValue(self->mpPlayerIcon, GetHashValue32(str_location));
     self->mpPlayerIcon->setVisible(0);
     cUIThing* indicatorData = self->mpPlayerIcon;
-    indicatorData->mAttr = (indicatorData->mAttr & ~0x1F00) | 0xD00;
+    indicatorData->mAttr.mLayer = 13;
     cList_addToEnd(&self->mpMapScreen->mRootGroup.mList, self->mpPlayerIcon);
 }
 #endif
@@ -912,7 +912,7 @@ void cOVState_MAP::setupLocalSessionList()
         cUIIcon_setTextureByHashValue(self->mpSessionIcons[i], GetHashValue32(str_dot_visited));
         self->mpSessionIcons[i]->setVisible(0);
         cUIThing* da = self->mpSessionIcons[i];
-        da->mAttr = (da->mAttr & ~0x1F00) | 0xB00;
+        da->mAttr.mLayer = 11;
         cList_addToEnd(&self->mpMapScreen->mRootGroup.mList, self->mpSessionIcons[i]);
 
         self->mpSessionHighlights[i] =
@@ -925,7 +925,7 @@ void cOVState_MAP::setupLocalSessionList()
         cUIIcon_setTextureByHashValue(self->mpSessionHighlights[i], GetHashValue32(str_indicator));
         self->mpSessionHighlights[i]->setVisible(0);
         cUIThing* db = self->mpSessionHighlights[i];
-        db->mAttr = (db->mAttr & ~0x1F00) | 0xC00;
+        db->mAttr.mLayer = 12;
         cList_addToEnd(&self->mpMapScreen->mRootGroup.mList, self->mpSessionHighlights[i]);
         }
     }

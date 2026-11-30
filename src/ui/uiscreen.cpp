@@ -870,7 +870,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
         cUIThing_cUIThing(created, this, 0);
         VPTR_OF(cListNode, created) = cUIPair_vtbl;
         __9tAttrPair(&created->mAttrPair);
-        created->mAttr |= 2;
+        created->mAttr.mActive = true;
         created->mpEntry = 0;
         created->mpWidget = 0;
         created->setUIData(rec);
@@ -885,7 +885,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
         }
         child = getObjectByHashName(pPBW[1].mHashID);
         if (child != 0) {
-            child->mAttr &= ~1;
+            child->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
             cListNode_removeFromList(child);
             child->mpParent = created;
             cUIThing* old = created->mpWidget;
@@ -1149,11 +1149,11 @@ void cUIScrollBar::render2D(float x, float y)
     if (((char*)background) != 0 && mpObjKnob != 0) {
         float px = x + mPosition.x;
         float py = y + mPosition.y;
-        if ((background->mAttr >> 6) & 1) {
+        if (background->mAttr.isVisible()) {
             background->render2D(px, py);
         }
         cUIThing* knob = mpObjKnob;
-        if ((knob->mAttr >> 6) & 1) {
+        if (knob->mAttr.isVisible()) {
             knob->render2D(px, py);
         }
     }
@@ -1215,7 +1215,7 @@ void cUIScrollBar::setValues(int pos, int visible, int total)
     mpObjKnob->getSize(&nsize);
     setScrollVisibile(1);
     if (mNumValues != 0) {
-        if (mAttr & 1) {
+        if (mAttr.isVertical()) {
             float posRatio = (float)mValue / (float)mNumValues;
             float fv = (float)mPage / (float)mNumValues;
             npos.x = tpos.x;
@@ -1725,7 +1725,7 @@ void cUIState::onRender2D()
         onPreRender2D();
         do {
             char* obj = (char*)&n->mRootGroup;
-            if ((n->mRootGroup.mAttr >> 6) & 1) {
+            if (n->mRootGroup.mAttr.isVisible()) {
                 sVEntry<void(void*, float, float)>* vt2 = (sVEntry<void(void*, float, float)>*)VPTR_OF(cListNode, &n->mRootGroup);
                 vt2[17].fn(vthis(obj, vt2[17]), 0.0f, 0.0f);
             }
@@ -1779,7 +1779,7 @@ void cUIState::hideScreens()
     if (((void*)n) != 0) {
         do {
             char* obj = (char*)&n->mRootGroup;
-            if ((n->mRootGroup.mAttr >> 6) & 1) {
+            if (n->mRootGroup.mAttr.isVisible()) {
                 sVEntry_cUIState_hideScreens* vt = (sVEntry_cUIState_hideScreens*)VPTR_OF(cListNode, &n->mRootGroup);
                 vt[9].fn(vthis(obj, vt[9]), 0);
             }
@@ -1814,7 +1814,7 @@ void cUIState::showScreens()
     if (((void*)n) != 0) {
         do {
             char* obj = (char*)&n->mRootGroup;
-            if ((n->mRootGroup.mAttr >> 6) & 1) {
+            if (n->mRootGroup.mAttr.isVisible()) {
                 sVEntry_cUIState_showScreens* vt = (sVEntry_cUIState_showScreens*)VPTR_OF(cListNode, &n->mRootGroup);
                 vt[9].fn(vthis(obj, vt[9]), 1);
             }

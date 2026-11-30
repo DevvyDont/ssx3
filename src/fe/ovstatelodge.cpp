@@ -613,7 +613,7 @@ extern char str_pass[];
 
 static inline int isActive_31C0(cUIGroup* w)
 {
-    return w != 0 && ((w->mAttr >> 6) & 1);
+    return w != 0 && w->mAttr.isVisible();
 }
 
 /**
@@ -651,7 +651,7 @@ void cFEStateMountainRoom::updateTextureLoad()
         if (isActive_31C0(passGroup)) {
             cUIGroup* passFrontGroup = mpPassFrontGroup;
             if (passFrontGroup != 0) {
-                both = (passFrontGroup->mAttr >> 6) & 1;
+                both = passFrontGroup->mAttr.isVisible();
             }
         }
         if (!both) {

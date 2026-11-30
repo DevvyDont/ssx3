@@ -25,16 +25,6 @@
 
 // Flag words at cUIVector + 0x14 and + 0x74. The setters take an int and store it into a
 // bool bitfield: that int->bool conversion is the `sltu` in their asm.
-struct sUIVectorFlags {
-    bool bit0 : 1;
-    bool bit1 : 1;
-    bool bit2 : 1;
-    bool bit3 : 1;
-    bool bit4 : 1;
-    bool bit5 : 1;
-    bool bit6 : 1;
-};
-
 //100%
 INCLUDE_ASM("ui/uivector", cUIVector_setUIData);
 #ifdef SKIP_ASM
@@ -188,7 +178,7 @@ void cUIVector::setChannelDataKCP(unsigned int n, short* keys)
             case cUIThing::kUIChannel_PosY: mPosition.y = data; break;
             case cUIThing::kUIChannel_ScaleX: mScale.x = data * 0.01f; break;
             case cUIThing::kUIChannel_ScaleY: mScale.y = data * 0.01f; break;
-            case cUIThing::kUIChannel_Pivot: ((tAttrThing*)&mAttr)->mPivot = (int)data; break;
+            case cUIThing::kUIChannel_Pivot: mAttr.mPivot = (int)data; break;
             case cUIThing::kUIChannel_Alpha: mColour.A = data * (1.0f / 255.0f); break;
             case cUIThing::kUIChannel_Red: mColour.R = data * (1.0f / 255.0f); break;
             case cUIThing::kUIChannel_Green: mColour.G = data * (1.0f / 255.0f); break;
@@ -776,7 +766,7 @@ void* cUIThing::cUIThing1()
     mpNext = (cListNode*)this;
     mpPrev = (cListNode*)this;
     VPTR_OF(cListNode, this) = cUIThing_vtbl;
-    __10tAttrThing((tAttrThing*)(&mAttr));
+    __10tAttrThing(&mAttr);
     return ((char*)this);
 }
 #endif
@@ -814,9 +804,9 @@ INCLUDE_ASM("ui/uivector", cUIThing_isHorizontal);
  *
  * @return 1 for horizontal, 0 for vertical
  */
-int cUIThing::isHorizontal()
+bool cUIThing::isHorizontal()
 {
-    return ((mAttr) ^ 1) & 1;
+    return mAttr.mOrientation == kORIENTATION_HORIZONTAL;
 }
 #endif
 //100%
@@ -827,9 +817,9 @@ INCLUDE_ASM("ui/uivector", cUIThing_isVertical);
  *
  * @return 1 for vertical, 0 for horizontal
  */
-int cUIThing::isVertical()
+bool cUIThing::isVertical()
 {
-    return (mAttr) & 1;
+    return mAttr.mOrientation == kORIENTATION_VERTICAL;
 }
 #endif
 //100%
@@ -840,9 +830,9 @@ INCLUDE_ASM("ui/uivector", cUIThing_isActive);
  *
  * @return 1 when active, else 0
  */
-int cUIThing::isActive()
+bool cUIThing::isActive()
 {
-    return ((int) (mAttr) >> 1) & 1;
+    return mAttr.mActive;
 }
 #endif
 //100%
@@ -853,9 +843,9 @@ INCLUDE_ASM("ui/uivector", cUIThing_isCached);
  *
  * @return 1 when cached, else 0
  */
-int cUIThing::isCached()
+bool cUIThing::isCached()
 {
-    return ((int) (mAttr) >> 2) & 1;
+    return mAttr.mCached;
 }
 #endif
 //100%
@@ -866,9 +856,9 @@ INCLUDE_ASM("ui/uivector", cUIThing_isEnabled);
  *
  * @return 1 when enabled, else 0
  */
-int cUIThing::isEnabled()
+bool cUIThing::isEnabled()
 {
-    return ((int) (mAttr) >> 3) & 1;
+    return mAttr.mEnabled;
 }
 #endif
 //100%
@@ -879,9 +869,9 @@ INCLUDE_ASM("ui/uivector", cUIThing_isFocused);
  *
  * @return 1 when focused, else 0
  */
-int cUIThing::isFocused()
+bool cUIThing::isFocused()
 {
-    return ((int) (mAttr) >> 4) & 1;
+    return mAttr.mFocused;
 }
 #endif
 //100%
@@ -892,9 +882,9 @@ INCLUDE_ASM("ui/uivector", cUIThing_isStatic);
  *
  * @return 1 when static, else 0
  */
-int cUIThing::isStatic()
+bool cUIThing::isStatic()
 {
-    return ((int) (mAttr) >> 5) & 1;
+    return mAttr.mStatic;
 }
 #endif
 //100%
@@ -905,9 +895,9 @@ INCLUDE_ASM("ui/uivector", cUIThing_isVisible);
  *
  * @return 1 when visible, else 0
  */
-int cUIThing::isVisible()
+bool cUIThing::isVisible()
 {
-    return ((int) (mAttr) >> 6) & 1;
+    return mAttr.mVisible;
 }
 #endif
 //100%
@@ -918,10 +908,9 @@ INCLUDE_ASM("ui/uivector", cUIThing_isWrap);
  *
  * @return 1 when wrapping is on, else 0
  */
-int cUIThing::isWrap()
+bool cUIThing::isWrap()
 {
-    int wrapBits = mAttr >> 7;
-    return wrapBits & 1;
+    return mAttr.mWrap;
 }
 #endif
 
@@ -937,7 +926,7 @@ INCLUDE_ASM("ui/uivector", cUIThing_setActive);
  */
 void cUIThing::setActive(int enable)
 {
-    ((sUIVectorFlags*)&mAttr)->bit1 = enable;
+    mAttr.mActive = enable != 0;
 }
 #endif
 
@@ -953,7 +942,7 @@ INCLUDE_ASM("ui/uivector", cUIThing_setCached);
  */
 void cUIThing::setCached(int enable)
 {
-    ((sUIVectorFlags*)&mAttr)->bit2 = enable;
+    mAttr.mCached = enable != 0;
 }
 #endif
 
@@ -969,7 +958,7 @@ INCLUDE_ASM("ui/uivector", cUIThing_setEnabled);
  */
 void cUIThing::setEnabled(int enable)
 {
-    ((sUIVectorFlags*)&mAttr)->bit3 = enable;
+    mAttr.mEnabled = enable != 0;
 }
 #endif
 
@@ -985,7 +974,7 @@ INCLUDE_ASM("ui/uivector", cUIThing_setFocus);
  */
 void cUIThing::setFocus(int enable)
 {
-    ((sUIVectorFlags*)&mAttr)->bit4 = enable;
+    mAttr.mFocused = enable != 0;
 }
 #endif
 
@@ -1001,7 +990,7 @@ INCLUDE_ASM("ui/uivector", cUIThing_setStatic);
  */
 void cUIThing::setStatic(int enable)
 {
-    ((sUIVectorFlags*)&mAttr)->bit5 = enable;
+    mAttr.mStatic = enable != 0;
 }
 #endif
 
@@ -1017,23 +1006,13 @@ INCLUDE_ASM("ui/uivector", cUIThing_setVisible);
  */
 void cUIThing::setVisible(int enable)
 {
-    ((sUIVectorFlags*)&mAttr)->bit6 = enable;
+    mAttr.mVisible = enable != 0;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ui/uivector", cUIThing_setWrap);
 #ifdef SKIP_ASM
-struct sUIVectorFlags8 {
-    bool bit0 : 1;
-    bool bit1 : 1;
-    bool bit2 : 1;
-    bool bit3 : 1;
-    bool bit4 : 1;
-    bool bit5 : 1;
-    bool bit6 : 1;
-    bool bit7 : 1;
-};
 /**
  * Sets the wrap flag (mWrap, bit 7 of mAttr).
  *
@@ -1041,7 +1020,7 @@ struct sUIVectorFlags8 {
  */
 void cUIThing::setWrap(int enable)
 {
-    ((sUIVectorFlags8*)&mAttr)->bit7 = enable;
+    mAttr.mWrap = enable != 0;
 }
 #endif
 //100%
@@ -1080,7 +1059,7 @@ INCLUDE_ASM("ui/uivector", cUIThing_setOrientation);
  */
 void cUIThing::setOrientation(int orientation)
 {
-    mAttr = (int) (((mAttr) & ~1) | (orientation & 1));
+    mAttr.mOrientation = orientation;
 }
 #endif
 
@@ -1161,7 +1140,7 @@ INCLUDE_ASM("ui/uivector", cUIThing_getDrawLayer);
  * @return the draw layer
  */
 extern "C" int cUIThing_getDrawLayer(cUIThing* uiThing) {
-    return ((unsigned int) ((unsigned int)uiThing->mAttr) >> 8) & 0x1F;
+    return uiThing->mAttr.mLayer;
 }
 #endif
 //100%
@@ -1174,7 +1153,7 @@ INCLUDE_ASM("ui/uivector", cUIThing_setDrawLayer);
  * @param layer  the draw layer (0..31)
  */
 extern "C" void cUIThing_setDrawLayer(cUIThing* uiThing, int layer) {
-    uiThing->mAttr = (int) (((uiThing->mAttr) & ~0x1F00) | ((layer & 0x1F) << 8));
+    uiThing->mAttr.mLayer = layer;
 }
 #endif
 //100%
@@ -1187,7 +1166,7 @@ INCLUDE_ASM("ui/uivector", cUIThing_setPivot);
  */
 void cUIThing::setPivot(int pivot)
 {
-    mAttr = (int) (((mAttr) & 0xFFF81FFF) | ((pivot & 0x3F) << 13));
+    mAttr.mPivot = pivot;
 }
 #endif
 //100%
@@ -1200,7 +1179,7 @@ INCLUDE_ASM("ui/uivector", cUIThing_getPivot);
  */
 int cUIThing::getPivot()
 {
-    return ((unsigned int) ((unsigned int)mAttr) >> 0xD) & 0x3F;
+    return mAttr.mPivot;
 }
 #endif
 //100%
@@ -2313,7 +2292,7 @@ cUIPair::cUIPair(cUIScreen* pScreen, cUIThing* pParent) : cUIThing(pScreen, pPar
 {
     mpEntry = 0;
     mpWidget = 0;
-    ((sUIVectorFlags*)(&mAttr))->bit1 = true;
+    mAttr.mActive = true;
 }
 #endif
 
@@ -2564,10 +2543,9 @@ INCLUDE_ASM("ui/uivector", cUIListBox_isWrapping);
  *
  * @return 1 when wrapping, else 0
  */
-int cUIListBox::isWrapping()
+bool cUIListBox::isWrapping()
 {
-    int wrapBits = mAttr >> 7;
-    return wrapBits & 1;
+    return mAttr.mWrap;
 }
 #endif
 //100%
@@ -2580,7 +2558,7 @@ INCLUDE_ASM("ui/uivector", cUIListBox_setWrapping);
  */
 void cUIListBox::setWrapping(int enable)
 {
-    ((sUIVectorFlags8*)&mAttr)->bit7 = enable;
+    mAttr.mWrap = enable != 0;
 }
 #endif
 //100%
@@ -3518,7 +3496,7 @@ INCLUDE_ASM("ui/uivector", cUIScreen_setVisible);
  */
 void cUIScreen::setVisible(int enable)
 {
-    ((sUIVectorFlags*)(&mRootGroup.mAttr))->bit6 = enable;
+    mRootGroup.mAttr.mVisible = enable != 0;
 }
 #endif
 //100%
@@ -3529,9 +3507,9 @@ INCLUDE_ASM("ui/uivector", cUIScreen_isVisible);
  *
  * @return 1 when visible, else 0
  */
-int cUIScreen::isVisible()
+bool cUIScreen::isVisible()
 {
-    return ((int) (mRootGroup.mAttr) >> 6) & 1;
+    return mRootGroup.mAttr.mVisible;
 }
 #endif
 //100%
@@ -3627,7 +3605,7 @@ INCLUDE_ASM("ui/uivector", cUIText_setFontIndex);
  */
 void cUIText::setFontIndex(int fontIndex)
 {
-    mAttrText = (int) (((mAttrText) & ~3) | (fontIndex & 3));
+    mAttrText.mFont = fontIndex;
 }
 #endif
 //100%
@@ -3638,9 +3616,9 @@ INCLUDE_ASM("ui/uivector", cUIText_hasShadow);
  *
  * @return 1 when shadowed, else 0
  */
-int cUIText::hasShadow()
+bool cUIText::hasShadow()
 {
-    return ((int) (mAttrText) >> 2) & 1;
+    return mAttrText.mShadow;
 }
 #endif
 //100%
@@ -3651,9 +3629,9 @@ INCLUDE_ASM("ui/uivector", cUIText_isUnicode);
  *
  * @return 1 for Unicode, else 0
  */
-int cUIText::isUnicode()
+bool cUIText::isUnicode()
 {
-    return ((int) (mAttrText) >> 3) & 1;
+    return mAttrText.mUnicode;
 }
 #endif
 //100%
@@ -3665,9 +3643,9 @@ INCLUDE_ASM("ui/uivector", cUIText_getUseStaticColour);
  *
  * @return 1 when set, else 0
  */
-int cUIText::getUseStaticColour()
+bool cUIText::getUseStaticColour()
 {
-    return ((int) (mAttrText) >> 4) & 1;
+    return mAttrText.mStaticColour;
 }
 #endif
 //100%
@@ -3679,9 +3657,9 @@ INCLUDE_ASM("ui/uivector", cUIText_getUseDisabledColour);
  *
  * @return 1 when set, else 0
  */
-int cUIText::getUseDisabledColour()
+bool cUIText::getUseDisabledColour()
 {
-    return ((int) (mAttrText) >> 5) & 1;
+    return mAttrText.mDisabledColour;
 }
 #endif
 //100%
@@ -3692,9 +3670,9 @@ INCLUDE_ASM("ui/uivector", cUIText_isEllipses);
  *
  * @return 1 when set, else 0
  */
-int cUIText::isEllipses()
+bool cUIText::isEllipses()
 {
-    return ((int) (mAttrText) >> 6) & 1;
+    return mAttrText.mEllipses;
 }
 #endif
 
@@ -3708,7 +3686,7 @@ INCLUDE_ASM("ui/uivector", cUIText_setShadow);
  */
 void cUIText::setShadow(int enable)
 {
-    ((sUIVectorFlags*)&mAttrText)->bit2 = enable;
+    mAttrText.mShadow = enable != 0;
 }
 #endif
 
@@ -3722,7 +3700,7 @@ INCLUDE_ASM("ui/uivector", cUIText_setUnicode);
  */
 void cUIText::setUnicode(int enable)
 {
-    ((sUIVectorFlags*)&mAttrText)->bit3 = enable;
+    mAttrText.mUnicode = enable != 0;
 }
 #endif
 
@@ -3737,7 +3715,7 @@ INCLUDE_ASM("ui/uivector", cUIText_setUseStaticColour);
  */
 void cUIText::setUseStaticColour(int enable)
 {
-    ((sUIVectorFlags*)&mAttrText)->bit4 = enable;
+    mAttrText.mStaticColour = enable != 0;
 }
 #endif
 
@@ -3752,7 +3730,7 @@ INCLUDE_ASM("ui/uivector", cUIText_setUseDisabledColour);
  */
 void cUIText::setUseDisabledColour(int enable)
 {
-    ((sUIVectorFlags*)&mAttrText)->bit5 = enable;
+    mAttrText.mDisabledColour = enable != 0;
 }
 #endif
 
@@ -3767,7 +3745,7 @@ INCLUDE_ASM("ui/uivector", cUIText_setEllipses);
  */
 void cUIText::setEllipses(int enable)
 {
-    ((sUIVectorFlags*)&mAttrText)->bit6 = enable;
+    mAttrText.mEllipses = enable != 0;
 }
 #endif
 

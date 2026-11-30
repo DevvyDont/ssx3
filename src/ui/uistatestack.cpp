@@ -654,19 +654,6 @@ struct cUIThing_cUIThing_sVec3 {
 extern cUIThing_cUIThing_sVec3 t3vect_Zero;
 extern char cUIThing_vtbl[];
 
-struct cUIThing_cUIThing_sFlags {
-    unsigned int b0 : 1;
-    unsigned int b1 : 1;
-    unsigned int b2 : 1;
-    unsigned int b3 : 1;
-    unsigned int b4 : 1;
-    unsigned int b5 : 1;
-    unsigned int b6 : 1;
-    unsigned int b7 : 1;
-    unsigned int b8 : 5;
-    unsigned int align : 6;
-};
-
 
 /**
  * Constructs the base UI widget object.
@@ -682,16 +669,16 @@ struct cUIThing_cUIThing_sFlags {
 extern "C" cUIThing* cUIThing_cUIThing(cUIThing* self, cUIScreen* pScreen, cUIThing* pParent)
 {
     VPTR_OF(cListNode, self) = (void**)cUIThing_vtbl;
-    (*(cUIThing_cUIThing_sFlags*)&self->mAttr).b0 = 1;
-    (*(cUIThing_cUIThing_sFlags*)&self->mAttr).b7 = 0;
-    (*(cUIThing_cUIThing_sFlags*)&self->mAttr).b8 = 0;
-    (*(cUIThing_cUIThing_sFlags*)&self->mAttr).b5 = 0;
-    (*(cUIThing_cUIThing_sFlags*)&self->mAttr).b4 = 0;
-    (*(cUIThing_cUIThing_sFlags*)&self->mAttr).b2 = 0;
-    (*(cUIThing_cUIThing_sFlags*)&self->mAttr).b1 = 1;
-    (*(cUIThing_cUIThing_sFlags*)&self->mAttr).b3 = 1;
-    (*(cUIThing_cUIThing_sFlags*)&self->mAttr).b6 = 1;
-    (*(cUIThing_cUIThing_sFlags*)&self->mAttr).align = 9;
+    self->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
+    self->mAttr.mWrap = false;
+    self->mAttr.mLayer = 0;
+    self->mAttr.mStatic = false;
+    self->mAttr.mFocused = false;
+    self->mAttr.mCached = false;
+    self->mAttr.mActive = true;
+    self->mAttr.mEnabled = true;
+    self->mAttr.mVisible = true;
+    self->mAttr.mPivot = kPivotTopLeft;
     self->mpNext = (cListNode*)(self);
     self->mpPrev = (cListNode*)(self);
     self->mpAnim = 0;

@@ -92,7 +92,7 @@ struct cUIScreen : public cListNode {
     int hasFocus() __asm__("cUIScreen_hasFocus");
     void setFocus(int focused) __asm__("cUIScreen_setFocus");
     void setVisible(int enable) __asm__("cUIScreen_setVisible");
-    int isVisible() __asm__("cUIScreen_isVisible");
+    bool isVisible() __asm__("cUIScreen_isVisible");
     cUIEngine* getEngine() __asm__("cUIScreen_getEngine");
     cUIState* getParentState() __asm__("cUIScreen_getParentState");
     void parseObjectVisible() __asm__("cUIScreen_parseObjectVisible__FPv");

@@ -292,7 +292,7 @@ extern "C" void cFEStateRuleSelect_onCreateScreen(sRuleSel_19188* self)
     ((cFEStateRuleSelect*)self)->setupMenu(0);
     cUIThing* menu = (cUIThing*)find_19188(self, str_Menu);
     if (menu != 0) {
-        menu->mAttr |= 0x80;
+        menu->mAttr.mWrap = true;
         cUIMenu_setScrollableMenu(menu, count);
         cUIMenu_setSelectedByIndex(menu, 0);
         cUIText* help = (cUIText*)find_19188(self, str_rule_help);
@@ -304,7 +304,7 @@ extern "C" void cFEStateRuleSelect_onCreateScreen(sRuleSel_19188* self)
     label = *(sStr2_19188*)str_0;
     for (signed char i = 0; i < 11; i++) {
         cUIThing* rowListBox = (cUIThing*)find_19188(self, name.c);
-        rowListBox->mAttr &= ~1;
+        rowListBox->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
         cUIThing* rowItem = (cUIThing*)find_19188(self, lp);
         if (i >= count) {
             rowItem->setVisible(0);

@@ -27,11 +27,11 @@
 #include "layout.h"
 #include "ui/uithing.h" // t3Vector, tARGB and the cUIThing members' pointee types
 
-// EA's tAttrText, the type of cUIText::mAttrText (bits named for code that reads one field, as tAttrThing for
-// cUIThing::mAttr: ((tAttrText*)&text->mAttrText)->mFont). [O] On Tour struct tAttrText (1 byte, unsigned char
-// bit-fields, LSB first); [P] the preview's inline accessors setFontIndex (bits 0-1), hasShadow (2), isUnicode (3),
-// getUseStaticColour (4); [U] retail reads and writes the word (lw/sw 0x74; the views sUIThing03F0 mode : 2,
-// cUITextScroll's sibling tAttrTextScroll is a word too), so the bit-fields are unsigned int here.
+// EA's tAttrText, the type of cUIText::mAttrText (as tAttrThing is cUIThing::mAttr's). [O] On Tour struct tAttrText
+// (1 byte, unsigned char bit-fields, LSB first); [P] the preview's inline accessors setFontIndex (bits 0-1), hasShadow
+// (2), isUnicode (3), getUseStaticColour (4); [U] retail reads and writes the word (lw/sw 0x74; the views
+// sUIThing03F0 mode : 2, cUITextScroll's sibling tAttrTextScroll is a word too), so the bit-fields are unsigned int
+// here.
 struct tAttrText {
     unsigned int mFont : 2;          // bits 0-1 [O]; [P] setFontIndex; [U] cUIText_getFont, cUIText_setUIData
     unsigned int mShadow : 1;        // bit 2 [O]; [P] hasShadow; [R] the ctor sets it
@@ -39,6 +39,15 @@ struct tAttrText {
     unsigned int mStaticColour : 1;  // bit 4 [O]; [P] getUseStaticColour
     unsigned int mDisabledColour : 1; // bit 5 [O]; [U] get/setUseDisabledColour (On Tour's order)
     unsigned int mEllipses : 1;      // bit 6 [O]; [U] isEllipses / setEllipses (On Tour's order)
+
+    // The bodies of cUIText's inline bit accessors ([O] cUIText hasShadow .. isEllipses, bool const). They are placed
+    // on the bit struct because cUIText's own accessors are the out-of-line copies retail keeps (cUIText_hasShadow ..
+    // cUIText_isEllipses); callers use these, which inline.
+    bool hasShadow() const { return mShadow; }
+    bool isUnicode() const { return mUnicode; }
+    bool getUseStaticColour() const { return mStaticColour; }
+    bool getUseDisabledColour() const { return mDisabledColour; }
+    bool isEllipses() const { return mEllipses; }
 };
 
 CHECK_SIZE(tAttrText, 0x4);
@@ -68,7 +77,8 @@ struct cUIText : public cUIThing {
         __asm__("cUIText_setUseDisabledColour");                             // 26 cUIText_setUseDisabledColour
     virtual void setEllipses(int a)
         __asm__("cUIText_setEllipses");                                      // 27 cUIText_setEllipses
-    int mAttrText;                   // 0x074 [P] tAttrText: setFontIndex (bits 0-1), hasShadow (2), isUnicode (3), getUseStaticColour (4)
+    tAttrText mAttrText;             // 0x074 [O]; [P] setFontIndex (bits 0-1), hasShadow (2), isUnicode (3),
+                                     //       getUseStaticColour (4)
                                      //       (preview lw 0x6C; retail cUIText_setFontIndex..cUIText_setEllipses, which in On Tour's order also have
                                      //       get/setUseDisabledColour (5) and isEllipses/setEllipses (6)); [R] ctor sets bit 2, clears 3-6;
                                      //       [U] font index in cUIText_getFont, bit 3 in cUIText_getAsciiString/getUnicodeString
@@ -106,11 +116,11 @@ struct cUIText : public cUIThing {
     cUIText(cUIScreen* pScreen, cUIThing* pParent) __asm__("cUIText_cUIText");
     void* cUIText1() __asm__("cUIText_cUIText1");
     void setFontIndex(int fontIndex) __asm__("cUIText_setFontIndex");
-    int hasShadow() __asm__("cUIText_hasShadow");
-    int isUnicode() __asm__("cUIText_isUnicode");
-    int getUseStaticColour() __asm__("cUIText_getUseStaticColour");
-    int getUseDisabledColour() __asm__("cUIText_getUseDisabledColour");
-    int isEllipses() __asm__("cUIText_isEllipses");
+    bool hasShadow() __asm__("cUIText_hasShadow");
+    bool isUnicode() __asm__("cUIText_isUnicode");
+    bool getUseStaticColour() __asm__("cUIText_getUseStaticColour");
+    bool getUseDisabledColour() __asm__("cUIText_getUseDisabledColour");
+    bool isEllipses() __asm__("cUIText_isEllipses");
     void setShadowColour(tARGB* in) __asm__("cUIText_setShadowColour");
     void setStaticColour(tARGB* in) __asm__("cUIText_setStaticColour");
     int getStringID() __asm__("cUIText_getStringID");

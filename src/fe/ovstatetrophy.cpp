@@ -1641,7 +1641,7 @@ void cOVState::PRIVATEMESSAGE_onCreateScreen()
         cUIText_setAsciiString((cUIText*)fromText, cBENetworkInterface_networkOpt.strOpponentName);
     }
     cUIScrollBar* scrollBar = (cUIScrollBar*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_AgreementSlider_b));
-    scrollBar->mAttr |= 1;
+    scrollBar->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
     void* upArrow = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ChatUpArrow_b));
     void* downArrow = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ChatDownArrow_b));
     void* sliderOutline = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_slideroutline2_b));

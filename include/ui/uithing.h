@@ -22,8 +22,8 @@
 // Retail = On Tour - 4 from mColour on (On Tour aligns tARGB to 16), and has no field after mSound.
 //
 // The attribute word mAttr is EA's tAttrThing bitfield (On Tour, LSB first): mOrientation:1 mActive:1 mCached:1
-// mEnabled:1 mFocused:1 mStatic:1 mVisible:1 mWrap:1 mLayer:5 mPivot:6 (struct tAttrThing below). Retail code reads and
-// writes it as a whole word (lw/sw 0x14), so it is an int here.
+// mEnabled:1 mFocused:1 mStatic:1 mVisible:1 mWrap:1 mLayer:5 mPivot:6 (struct tAttrThing below). Its unsigned int
+// bit-fields are read and written as the whole word (lw/sw 0x14), as retail does.
 
 #include "layout.h"
 #include "bx/math3d.h"
@@ -55,9 +55,8 @@ struct tARGB {
     }
 };
 
-// EA's tAttrThing, the type of cUIThing::mAttr (On Tour struct tAttrThing, size 0x4, LSB first). cUIThing keeps mAttr
-// an int (every accessor uses lw/sw 0x14); this type names the bits for code that reads one field, e.g.
-// ((tAttrThing*)&thing->mAttr)->mPivot. [R] tAttrThing::tAttrThing (the ctor: sets bits 0, 1, 3, 6, clears 2, 4, 5, 7,
+// EA's tAttrThing, the type of cUIThing::mAttr (On Tour struct tAttrThing, size 0x4, LSB first; every access is lw/sw
+// 0x14). [R] tAttrThing::tAttrThing (the ctor: sets bits 0, 1, 3, 6, clears 2, 4, 5, 7,
 // mLayer = 0, mPivot = 9); [P] the inline accessors isActive .. isWrap, get/setDrawLayer, get/setPivot.
 struct tAttrThing {
     unsigned int mOrientation : 1;   // bit 0 [O]; [P] isHorizontal
@@ -74,6 +73,18 @@ struct tAttrThing {
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     tAttrThing();
+
+    // The bodies of cUIThing's inline bit accessors ([O] cUIThing isHorizontal .. isWrap, bool; [P] the preview's
+    // inline accessors). They are placed on the bit struct because cUIThing's own isHorizontal .. isWrap are the
+    // out-of-line copies retail keeps (cUIThing_isHorizontal .. cUIThing_isWrap); callers use these, which inline.
+    bool isHorizontal() const { return mOrientation == 0; }   // 0: cUIThing::kORIENTATION_HORIZONTAL
+    bool isVertical() const { return mOrientation != 0; }
+    bool isCached() const { return mCached; }
+    bool isEnabled() const { return mEnabled; }
+    bool isFocused() const { return mFocused; }
+    bool isStatic() const { return mStatic; }
+    bool isVisible() const { return mVisible; }
+    bool isWrap() const { return mWrap; }
 };
 
 struct t3Vector;
@@ -103,8 +114,9 @@ struct cUIThing : public cListNode {
                                      //       [U] cUIThing_playAnimation stores it, cUIThing_deleteAnimation deletes it
     unsigned char mAnimPlaybackStatus; // 0x010 [O]; [R] = 0; [U] cUIThing_playAnimation stores the playback mode, cUIThing_update passes it on
     char unk_011[0x3];               // 0x011 padding
-    int mAttr;                       // 0x014 [P] tAttrThing: isActive..isWrap, get/setDrawLayer, get/setPivot (lw/sw 0x14;
-                                     //       retail cUIThing_isHorizontal..cUIThing_getPivot, cUIThing_setActive..setVisible); [R] ctor sets it
+    tAttrThing mAttr;                // 0x014 [O] tAttrThing; [P] isActive..isWrap, get/setDrawLayer, get/setPivot
+                                     //       (lw/sw 0x14; retail cUIThing_isHorizontal..cUIThing_getPivot,
+                                     //       cUIThing_setActive..setVisible); [R] ctor sets it
     int mMiscData;                   // 0x018 [P] getMiscData/setMiscData (lw/sw 0x18; retail cUIThing_getMiscData/cUIThing_setMiscData); [R] = 0
     tARGB mColour;                   // 0x01C [P] setColour/getColour (0x1C; retail cUIThing_setColour, cUIThing_getColour/cUIThing_getColour1);
                                      //       [R] = {1,1,1,1}; [U] keyframe channels 13-16 (x 1/255) in cUIThing_setChannelData
@@ -115,6 +127,8 @@ struct cUIThing : public cListNode {
     // Keyframe channels (names ours). [U] cUIThing_setChannelData / setChannelDataKCP: position, angle in degrees,
     // size, scale in percent, the pivot bits of mAttr and the colour in 0-255; cUIVector_setChannelData takes the
     // channels from kUIChannel_FirstVertex on as vertex data and passes the rest here.
+    // [O] cUIThing::tOrientation, the value of tAttrThing::mOrientation (setOrientation's parameter).
+    enum tOrientation { kORIENTATION_HORIZONTAL = 0, kORIENTATION_VERTICAL = 1 };
     enum eUIChannel {
         kUIChannel_PosX = 0, kUIChannel_PosY = 1, kUIChannel_AngleX = 3, kUIChannel_AngleY = 4,
         kUIChannel_AngleZ = 5, kUIChannel_SizeX = 6, kUIChannel_SizeY = 7, kUIChannel_ScaleX = 9,
@@ -136,8 +150,8 @@ struct cUIThing : public cListNode {
     void setMiscData(int data) { mMiscData = data; }
     // EA's inline draw-layer accessors, bits 8-12 of mAttr ([P] the preview's getDrawLayer / setDrawLayer; retail's
     // out-of-line copies cUIThing_getDrawLayer / cUIThing_setDrawLayer; inlined in cScreenPopup_adjustLayer).
-    int getDrawLayer() { return ((unsigned int)mAttr >> 8) & 0x1F; }
-    void setDrawLayer(int layer) { mAttr = (mAttr & ~0x1F00) | ((layer & 0x1F) << 8); }
+    int getDrawLayer() { return mAttr.mLayer; }
+    void setDrawLayer(int layer) { mAttr.mLayer = layer; }
 
     // Virtuals. Slots [R] cUIThing_vtbl (slots 2-3 are cListNode's traverseFlat / traverseRecurse, not overridden),
     // names and order [O] (On Tour class cUIThing); parameter types from the retail implementations (the bool
@@ -202,15 +216,15 @@ struct cUIThing : public cListNode {
     void* cUIThing1() __asm__("cUIThing_cUIThing1");
     bool isPlayingAnimation() __asm__("cUIThing_isPlayingAnimation");
     cUIAnimation* getAnimation() __asm__("cUIThing_getAnimation");
-    int isHorizontal() __asm__("cUIThing_isHorizontal");
-    int isVertical() __asm__("cUIThing_isVertical");
-    int isActive() __asm__("cUIThing_isActive");
-    int isCached() __asm__("cUIThing_isCached");
-    int isEnabled() __asm__("cUIThing_isEnabled");
-    int isFocused() __asm__("cUIThing_isFocused");
-    int isStatic() __asm__("cUIThing_isStatic");
-    int isVisible() __asm__("cUIThing_isVisible");
-    int isWrap() __asm__("cUIThing_isWrap");
+    bool isHorizontal() __asm__("cUIThing_isHorizontal");
+    bool isVertical() __asm__("cUIThing_isVertical");
+    bool isActive() __asm__("cUIThing_isActive");
+    bool isCached() __asm__("cUIThing_isCached");
+    bool isEnabled() __asm__("cUIThing_isEnabled");
+    bool isFocused() __asm__("cUIThing_isFocused");
+    bool isStatic() __asm__("cUIThing_isStatic");
+    bool isVisible() __asm__("cUIThing_isVisible");
+    bool isWrap() __asm__("cUIThing_isWrap");
     void setWrap(int enable) __asm__("cUIThing_setWrap");
     int getMiscData() __asm__("cUIThing_getMiscData");
     void setOrientation(int orientation) __asm__("cUIThing_setOrientation");

@@ -1559,7 +1559,7 @@ static inline void copyRow_19AD18(cFEStateCharEquip* self, int dst, int src)
     o->setColour(self->mpBoltNameWidgets[src]->mColour);
     cUIText_setUnicodeString(self->mpBoltNameWidgets[dst], cUIText_getUnicodeString(self->mpBoltNameWidgets[src]));
     o = self->mpBoltCheckWidgets[dst];
-    o->setVisible((self->mpBoltCheckWidgets[src]->mAttr >> 6) & 1);
+    o->setVisible(self->mpBoltCheckWidgets[src]->mAttr.isVisible());
 }
 
 /**

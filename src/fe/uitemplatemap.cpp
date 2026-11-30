@@ -1093,7 +1093,7 @@ void cUITemplate_MAP::setupMenuFocus(int focus)
     case cUITemplate_MAP::kMAPSTATE_SELECTPEAK:
         setupPeakInfo();
         if (peak != 0) {
-            peak->mAttr |= 1;
+            peak->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
             peak->setFocus(1);
             peak->setVisible(1);
         }
@@ -1105,15 +1105,15 @@ void cUITemplate_MAP::setupMenuFocus(int focus)
     case cUITemplate_MAP::kMAPSTATE_SELECTGOAL:
         setupPeakGoals();
         if (cUITemplate_MAP_mPeak == kPEAK_1 && goal0 != 0) {
-            goal0->mAttr |= 1;
+            goal0->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
             goal0->setVisible(1);
             goal0->setFocus(1);
         } else if (cUITemplate_MAP_mPeak == kPEAK_2 && goal1 != 0) {
-            goal1->mAttr |= 1;
+            goal1->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
             goal1->setVisible(1);
             goal1->setFocus(1);
         } else if (goal2 != 0) {
-            goal2->mAttr |= 1;
+            goal2->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
             goal2->setVisible(1);
             goal2->setFocus(1);
         }
@@ -1147,7 +1147,7 @@ void cUITemplate_MAP::setupMenuFocus(int focus)
                 widget = ev22;
         }
         if (widget != 0) {
-            widget->mAttr |= 1;
+            widget->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
             widget->setVisible(1);
             widget->setFocus(1);
         }

@@ -723,7 +723,7 @@ void cOVState_PAUSE_ONLINE_ERROR::onCreateScreen()
     if (errorText != 0) {
         errorText->setVisible(1);
         cGameComm* gameComm = cGameComm_mGameComm;
-        errorText->mAttr |= 0x80;
+        errorText->mAttr.mWrap = true;
         int localCheating = gameComm->mCheating[0];
         int one = 1;
         if (localCheating != 0) {
@@ -3325,7 +3325,7 @@ void cOVState_REWARDS::onCreateScreen()
     cOVState_REWARDS_checkRewardList(this, 0, -1);
     cUIMenu* menu = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Menu0000_b));
     if (menu != 0) {
-        menu->mAttr &= ~0x80;
+        menu->mAttr.mWrap = false;
         if (menu->mScrollItemNum < mItemSize) {
             cUIMenu_setScrollableMenu(menu, mItemSize);
         } else {

@@ -152,13 +152,13 @@ void cFEStateNetHelpPopup::onWidgetCreate(cUIThing* w)
     int hashName = w->mHashName;
     if (hashName == GetHashValue32(str_OnlineAccSetup)) {
         mpScreenName = (cUIText*)w;
-        (w->mAttr) |= 0x80;
+        w->mAttr.mWrap = true;
     } else if (hashName == GetHashValue32(str_TopText)) {
         mpDescription = (cUIText*)w;
-        (w->mAttr) |= 0x80;
+        w->mAttr.mWrap = true;
     } else if (hashName == GetHashValue32(str_BottomNote)) {
         mpBottom = (cUIText*)w;
-        (w->mAttr) |= 0x80;
+        w->mAttr.mWrap = true;
     } else if (IsHash_1D9F38(w->mHashName, str_xselect)) {
         mpObject[0] = (cUIIcon*)w;
     } else if (IsHash_1D9F38(w->mHashName, str_ps2triangle)) {

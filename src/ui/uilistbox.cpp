@@ -297,7 +297,7 @@ void cUIListBox::setCallbackListBox(int count)
 {
     mNumEntries = count;
     mCurrentEntry = 0;
-    *(int*)&mAttrListBox |= 0x10;
+    mAttrListBox.mCallback = true;
     cUIState* obj = mpScreen->mpState;
     obj->onWidgetEvent((cUIThing*)this, 9);
 }
@@ -323,7 +323,7 @@ extern "C" unsigned char cUIMenu_findFirstHighlightable(void* self, int a1);
  */
 void cUIMenu::setFocus(int on)
 {
-    ((tAttrThing*)&mAttr)->mFocused = on != 0;
+    mAttr.mFocused = on != 0;
     if (on) {
         if (mStoredIndex != cUIMenu::kNoItem) {
             cUIMenu_setSelectedByIndex(((char*)this), mStoredIndex);
@@ -335,7 +335,7 @@ void cUIMenu::setFocus(int on)
             if (idx == cUIMenu::kNoItem)
                 idx = 0;
             cUIMenu_setSelectedByIndex(((char*)this), idx);
-        } else if (((cur->mAttr >> 4) & 1) == 0) {
+        } else if (!cur->mAttr.isFocused()) {
             unsigned short ev = cUIThing_getKeyframerEvent((cUIThing*)cur, 0);
             if (ev != cUIScreen::kNoFrame) {
                 void* scr = mpSelected->mpScreen;
@@ -432,18 +432,18 @@ unsigned char cUIMenu::getNext()
     unsigned char n = mScrollItemNum;
     do {
         if (i < mScrollItemNum) {
-            if (*(int*)&mAttrMenu & 4) {
+            if (mAttrMenu.mScrollMenu) {
                 cUIState* owner = mpScreen->mpState;
                 if (owner->onWidgetMenu(this, 1, i) != 0) return i;
             } else {
                 cUIThing* item = (cUIThing*)cList_getByIndex((char*)&mList, i);
-                int bits = item->mAttr >> 5;
-                if ((bits & 1) == 0) return i;
+                bool isStatic = item->mAttr.mStatic;
+                if (!isStatic) return i;
             }
             i = i + 1;
         } else {
-            int bits = mAttr >> 7;
-            if ((bits & 1) == 0) return mScrollItemCurrent;
+            bool wrap = mAttr.mWrap;
+            if (!wrap) return mScrollItemCurrent;
             i = 0;
         }
     } while (n-- != 0);
@@ -471,22 +471,22 @@ unsigned char cUIMenu::getPrev()
     unsigned char i = mScrollItemCurrent - 1;
     do {
         if (i != kNoItem) {
-            if (*(int*)&mAttrMenu & 4) {
+            if (mAttrMenu.mScrollMenu) {
                 cUIState* mgr = mpScreen->mpState;
                 if (mgr->onWidgetMenu(this, 1, i)) {
                     return i;
                 }
             } else {
                 cUIThing* item = (cUIThing*)cList_getByIndex((char*)&mList, i);
-                int bits = item->mAttr;
-                if (((bits >> 5) & 1) == 0) {
+                bool isStatic = item->mAttr.mStatic;
+                if (!isStatic) {
                     return i;
                 }
             }
             i--;
         } else {
-            int bits = mAttr >> 7;
-            if ((bits & 1) == 0) {
+            bool wrap = mAttr.mWrap;
+            if (!wrap) {
                 return mScrollItemCurrent;
             }
             i = mScrollItemNum - 1;

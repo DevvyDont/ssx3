@@ -681,12 +681,12 @@ void cFEStateNetMessenger::onWidgetCreate(cUIThing* pWidget)
         text->setVisible(1);
     } else if (IsHash1A41C0(text->mHashName, str_TextBuddyLocation)) {
         text->setVisible(1);
-        text->mAttr |= 0x80;
+        text->mAttr.mWrap = true;
     } else if (IsHash1A41C0(text->mHashName, str_TextEqGoToNext)) {
         text->setVisible(0);
         cUIText_setUnicodeStringByID(text, GetHashValue32(str_kT_279GoToNext));
     } else if (IsHash1A41C0(text->mHashName, str_playerMenu)) {
-        text->mAttr |= 1;
+        text->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
     }
 }
 #endif
@@ -2804,7 +2804,7 @@ void cFEStateReadMessagePopup::onCreateScreen()
     }
     cUIScrollBar* scrollBar = (cUIScrollBar*)cUIScreen_getObjectByHashName(mpScreen,
             GetHashValue32(str_AgreementSlider));
-    scrollBar->mAttr |= 1;
+    scrollBar->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
     void* upArrow = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ChatUpArrow));
     void* downArrow = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ChatDownArrow));
     void* sliderOutline = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_slideroutline2));
@@ -2818,7 +2818,7 @@ void cFEStateReadMessagePopup::onCreateScreen()
         textScroll->mAttrTextScroll.mMode = 1;
         cUITextScroll_setInputMap(textScroll, 1);
         textScroll->setVisible(1);
-        textScroll->mAttr |= 0x80;
+        textScroll->mAttr.mWrap = true;
         textScroll->setColour(tARGB(1.0f, 0.0f, 0.0f, 0.0f));
         *(tARGB*)(int*)&textScroll->mSelectedColour = *(&mTextColour);
         textScroll->mpScrollBar = (cUIThing*)scrollBar;
@@ -4683,7 +4683,8 @@ extern char str_kT_CMNNo[];
  */
 void cFEStateNet::fillYesNoListBox(cUIListBox* box, int value)
 {
-    box->mAttr = (box->mAttr & ~1) | 0x80;
+    box->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
+    box->mAttr.mWrap = true;
     cUIListBox_addEntryByStringID(box, GetHashValue32(str_kT_CMNYes), 1);
     cUIListBox_addEntryByStringID(box, GetHashValue32(str_kT_CMNNo), 0);
     cUIListBox_setCurrentEntryByIndex(box, value == 0);
@@ -4711,7 +4712,8 @@ extern char str_kT_CMNOff[];
  */
 void cFEStateNet::fillOnOffListBox(cUIListBox* box, int value)
 {
-    box->mAttr = (box->mAttr & ~1) | 0x80;
+    box->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
+    box->mAttr.mWrap = true;
     cUIListBox_addEntryByStringID(box, GetHashValue32(str_kT_CMNOn), 1);
     cUIListBox_addEntryByStringID(box, GetHashValue32(str_kT_CMNOff), 0);
     cUIListBox_setCurrentEntryByIndex(box, value == 0);
@@ -7950,7 +7952,7 @@ void cFEStateChallengePopup::onWidgetCreate(cUIThing* pWidget)
         ((cUIListBox*)item)->setUseStaticColour(1);
         mpLBPointIcons = (cUIListBox*)item;
     } else if (IsHash1AE128(item->mHashName, str_MenuChallenge)) {
-        item->mAttr |= 0x80;
+        item->mAttr.mWrap = true;
     }
 }
 #endif
@@ -9125,7 +9127,7 @@ void cFEStateChallengeReceivedPopup::onWidgetCreate(cUIThing* obj)
     } else if (IsHash_001B0150(widget->mHashName, str_TextCPURidersResult)) {
         obj->setVisible(1);
     } else if (IsHash_001B0150(widget->mHashName, str_MenuChallenge)) {
-        widget->mAttr |= 0x80;
+        widget->mAttr.mWrap = true;
     }
 }
 #endif
@@ -9765,12 +9767,12 @@ void cFEStateOnlineCharacterSelect::onWidgetCreate(cUIThing* pWidget)
     cUIText* text = (cUIText*)pWidget;
     cUIListBox* box = (cUIListBox*)text;
     if (IsHash_001B10F8(text->mHashName, str_LBChallengerSelect)) {
-        text->mAttr &= ~1;
+        text->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
         int i;
         for (i = 0; i < 10; i++) {
             cUIListBox_addEntryByAsciiString(text, (const char*)cBECharacterInterface_getShortNameByCharacter(cBE_getInterface_Fv(cBE_getBE(), 2), cFEStateCharSelect_characterOrder[i], 0), cFEStateCharSelect_characterOrder[i]);
         }
-        text->mAttr &= ~1;
+        text->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
         box->setVisible(1);
         int id = cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(SSXApp->BE, 1), 0);
         miCharID = id;
@@ -11005,7 +11007,7 @@ void cFEStateChatRoom::onWidgetCreate(cUIThing* obj)
         obj->setVisible(1);
         cUIText_setUnicodeStringByID((cUIText*)obj, GetHashValue32(str_kT_235AvailablePlayers));
     } else if (id == GetHashValue32(str_PlayerListMenu)) {
-        obj->mAttr |= 0x80;
+        obj->mAttr.mWrap = true;
         obj->setFocus(1);
         int n = LobbyMan_getNumUsers(LobbyMan_mLobbyMan);
         if (n <= 0) {
@@ -11027,12 +11029,12 @@ void cFEStateChatRoom::onWidgetCreate(cUIThing* obj)
         cUIText_setUnicodeStringByID((cUIText*)obj, GetHashValue32(str_kT_BTNBuddies));
     } else if (id == GetHashValue32(str_slider1)) {
         mpSlider1 = (cUIScrollBar*)obj;
-        obj->mAttr |= 1;
+        obj->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
     } else if (id == GetHashValue32(str_TextScrollChat)) {
         mpTextScrollChat = (cUITextScroll*)obj;
     } else if (id == GetHashValue32(str_slider2)) {
         mpSlider2 = (cUIScrollBar*)obj;
-        obj->mAttr |= 1;
+        obj->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
     }
     for (int i = 0; i < 6; i++) {
         sprintf(buf, str_qualitypct_d, i + 1);
@@ -12629,7 +12631,7 @@ void cFEStateNetConfig::onWidgetCreate(cUIThing* item)
     } else if (IsHash1B52C8(item->mHashName, str_MenuConfig)) {
         mpMenuConfig = (cUIMenu*)item;
         item->mMiscData = -1;
-        item->mAttr |= 0x80;
+        item->mAttr.mWrap = true;
     } else if (IsHash1B52C8(item->mHashName, str_PairSettings)) {
         mpPairSettings = item;
     }
@@ -17518,7 +17520,8 @@ extern char str_kT_CMNFemale[];
 void cFEStateCreateStep2::fillGenderListBox(cUIListBox* box, int flag)
 {
     unsigned char out = 0;
-    box->mAttr = (box->mAttr & ~1) | 0x80;
+    box->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
+    box->mAttr.mWrap = true;
     cUIListBox_addEntryByStringID(box, GetHashValue32(str_kT_CMNMale), 0);
     cUIListBox_addEntryByStringID(box, GetHashValue32(str_kT_CMNFemale), 1);
     cUIListBox_getEntryByData(box, flag == 0, &out);
@@ -17560,7 +17563,8 @@ extern char str_kT_CMNDecember[];
 void cFEStateCreateStep2::fillMonthListBox(cUIListBox* box, int ignored)
 {
     unsigned char out = 0;
-    box->mAttr = (box->mAttr & ~1) | 0x80;
+    box->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
+    box->mAttr.mWrap = true;
     cUIListBox_addEntryByStringID(box, GetHashValue32(str_kT_CMNJanuary), 1);
     cUIListBox_addEntryByStringID(box, GetHashValue32(str_kT_CMNFebruary), 2);
     cUIListBox_addEntryByStringID(box, GetHashValue32(str_kT_CMNMarch), 3);
@@ -17604,7 +17608,8 @@ void cFEStateCreateStep2::fillYearListBox(cUIListBox* box, int value)
 {
     char buf[16];
     cUIListBox_deleteAllEntries(box);
-    box->mAttr = (box->mAttr & ~1) | 0x80;
+    box->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
+    box->mAttr.mWrap = true;
     cUIListBox_setCallbackListBox(box, 103);
     sprintf(buf, str_pct_d_b, value);
     cUIListBox_setEntryByAsciiString(box, 0, buf, 0);
@@ -17643,7 +17648,8 @@ void cFEStateCreateStep2::fillDayListBox(cUIText* box, int month, int year, int 
     unsigned char idx;
     int n = getDaysInMonth(month, year);
     cUIListBox_deleteAllEntries(box);
-    box->mAttr = (box->mAttr & ~1) | 0x80;
+    box->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
+    box->mAttr.mWrap = true;
     int i;
     for (i = 1; i < n + 1; i++) {
         sprintf(buf, str_pct_d_b, i);
@@ -18762,8 +18768,8 @@ void cFEStateLobbyMenu::onWidgetCreate(cUIThing* obj)
         cUIMenu_setInputMap(obj, 1);
         mpMenuPlayers->setFocus(1);
         cUIMenu_setScrollableMenu(mpMenuPlayers, 1);
-        mpMenuPlayers->mAttr &= ~0x80;
-        mpMenuPlayers->mAttr |= 1;
+        mpMenuPlayers->mAttr.mWrap = false;
+        mpMenuPlayers->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
     } else if (id == GetHashValue32(str_TextVoiceChannel)) {
         cUIText_setUnicodeStringByID((cUIText*)obj, GetHashValue32(str_kT_231VoiceChannel));
     } else if (id == GetHashValue32(str_3inroom)) {
@@ -18801,16 +18807,16 @@ void cFEStateLobbyMenu::onWidgetCreate(cUIThing* obj)
         mpPlayerDown = obj;
     } else if (id == GetHashValue32(str_ListBoxBeginnerChannel)) {
         mpChannelList[0] = (cUIListBox*)obj;
-        obj->mAttr &= ~1;
+        obj->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
     } else if (id == GetHashValue32(str_ListBoxVoiceChannel)) {
         mpChannelList[1] = (cUIListBox*)obj;
-        obj->mAttr &= ~1;
+        obj->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
     } else if (id == GetHashValue32(str_ListBoxAdvancedChannel)) {
         mpChannelList[2] = (cUIListBox*)obj;
-        obj->mAttr &= ~1;
+        obj->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
     } else if (id == GetHashValue32(str_ListBoxExpertChannel)) {
         mpChannelList[3] = (cUIListBox*)obj;
-        obj->mAttr &= ~1;
+        obj->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
     } else if (id == GetHashValue32(str_LockBeginner)) {
         mpChannelLock[0] = obj;
         obj->setVisible(0);
@@ -20527,7 +20533,7 @@ void cFEStateLogin::onAccountMemPopupEvent(cUIState* popup, int kind)
         cUIMenu* menu = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Menu0000));
         if (((void*)menu)) {
             cUIThing* item = menu->mpSelected;
-            if (item && ((item->mAttr >> 5) & 1)) {
+            if (item && item->mAttr.isStatic()) {
                 cUIMenu_setSelectedByIndex(menu, 1);
             }
         }
@@ -21573,7 +21579,7 @@ void cFEStateOnlineAgreement::onWidgetCreate(cUIThing* item)
 {
     int hash = item->mHashName;
     if (hash == GetHashValue32(str_AgreementSlider)) {
-        item->mAttr |= 1;
+        item->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
     }
 }
 #endif
@@ -22554,7 +22560,7 @@ void cFEStateNetQuickMessages::onWidgetCreate(cUIThing* pWidget)
         cUIText_setAsciiString(text, str_sp);
         text->setVisible(1);
     } else if (IsHash1C2298(text->mHashName, str_Menu)) {
-        text->mAttr |= 1;
+        text->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
     } else {
         int i;
         for (i = 0; i < 10; i++) {
@@ -23160,7 +23166,7 @@ static inline int IsHash_001C2F00(int id, char* name) { return id == GetHashValu
 void cFEStateStats::onWidgetCreate(cUIThing* obj)
 {
     if (IsHash_001C2F00(obj->mHashName, str_EventList) || IsHash_001C2F00(obj->mHashName, str_CourseList)) {
-        obj->mAttr &= ~1;
+        obj->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
         obj->setColour(tARGB(1.0f, 0.0f, 0.0f, 0.0f));
     } else if (IsHash_001C2F00(obj->mHashName, str_EventLeftArrow)) {
         obj->setVisible(0);
@@ -23185,7 +23191,7 @@ void cFEStateStats::onWidgetCreate(cUIThing* obj)
     } else if (IsHash_001C2F00(obj->mHashName, str_Title)) {
         obj->setVisible(1);
     } else if (IsHash_001C2F00(obj->mHashName, str_HeadingsMenu)) {
-        obj->mAttr &= ~1;
+        obj->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
         obj->setFocus(1);
         mpMenus[0] = (cUIMenu*)obj;
     } else if (IsHash_001C2F00(obj->mHashName, str_EventsMenu)) {
@@ -24133,7 +24139,7 @@ void cFEStateStats::focusNextMenu()
         focusNextMenu();
     } else {
         cUIMenu* item = mpMenus[miFocusMenu];
-        if ((item->mAttr >> 6) & 1) {
+        if (item->mAttr.isVisible()) {
             item->setFocus(1);
         } else {
             focusNextMenu();
@@ -24173,7 +24179,7 @@ void cFEStateStats::focusPrevMenu()
         focusPrevMenu();
     } else {
         cUIMenu* item = mpMenus[miFocusMenu];
-        if ((item->mAttr >> 6) & 1) {
+        if (item->mAttr.isVisible()) {
             item->setFocus(1);
         } else {
             focusPrevMenu();

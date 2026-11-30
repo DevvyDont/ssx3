@@ -459,13 +459,13 @@ void cFEStateBraggingRights::onWidgetCreate(cUIThing* pWidget)
         *(void**)&mMenuCtrl[0] = 0;
         w->setFocus(1);
         *(void**)&mMenuCtrl[0] = w;
-        wp->mAttr |= 1;
+        wp->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
         *(int*)(((char*)wp) + 0x90) |= 1;
     } else if (Is_193650(wp->mHashName, str_2Menu)) {
         *(void**)&mMenuCtrl[1] = 0;
         w->setFocus(1);
         *(void**)&mMenuCtrl[1] = w;
-        wp->mAttr |= 1;
+        wp->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
         *(int*)(((char*)wp) + 0x90) |= 1;
     } else if (Is_193650(wp->mHashName, str_Player1_title) || Is_193650(wp->mHashName, str_Player1_name)) {
         void* newPlayer = cBE_getInterface_Fv(cBE_getBE(), 1);
@@ -490,7 +490,7 @@ void cFEStateBraggingRights::onWidgetCreate(cUIThing* pWidget)
                 if (wp->mHashName == GetHashValue32(name)) {
                     slots[j] = w;
                     wp->mMiscData = i;
-                    wp->mAttr &= ~1;
+                    wp->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
                     w->v24(1);
                 }
             }

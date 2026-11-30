@@ -31,6 +31,12 @@ struct tAttrTextScroll {
     unsigned int mShadow : 1;        // bit 3 [O]; [U] cUITextScroll_hasShadow (get), cUITextScroll_setShadow (set)
     unsigned int mUnicode : 1;       // bit 4 [O]; [U] cUITextScroll_isUnicode (get), cUITextScroll_setUnicode (set)
     unsigned int mStaticColour : 1;  // bit 5 [O]; [R] the ctor clears it
+
+    // The bodies of cUITextScroll's inline bit accessors ([O] hasShadow / isChatWindowMode, bool const), placed on the
+    // bit struct because cUITextScroll's own accessors are the out-of-line copies retail keeps
+    // (cUITextScroll_hasShadow, cUITextScroll_isChatWindowMode); callers use these, which inline.
+    bool hasShadow() const { return mShadow; }
+    bool isChatWindowMode() const { return mMode; }
 };
 
 CHECK_SIZE(tAttrTextScroll, 0x4);

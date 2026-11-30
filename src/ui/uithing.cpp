@@ -116,7 +116,7 @@ void cUIThing::setChannelData(unsigned short key, float data)
         mAngle.z = data * 0.017444444820284843f;
         break;
     case cUIThing::kUIChannel_Pivot:
-        ((tAttrThing*)&mAttr)->mPivot = (int)data;
+        mAttr.mPivot = (int)data;
         break;
     case cUIThing::kUIChannel_Alpha:
         mColour.A = data * 0.003921568859368563f;
@@ -184,7 +184,7 @@ void cUIThing::setChannelDataKCP(unsigned int count, short*pPtr)
                 mAngle.z = data * 0.017444445f;
                 break;
             case cUIThing::kUIChannel_Pivot:
-                mAttr = (mAttr & 0xFFF81FFF) | (((int)data & 0x3F) << 13);
+                mAttr.mPivot = (int)data;
                 break;
             case cUIThing::kUIChannel_Alpha:
                 mColour.A = data * 0.003921569f;
@@ -339,11 +339,11 @@ void cUIText::setUIData(tUIBaseObject* pObj)
 {
     tUIText* data = (tUIText*)pObj;
     cUIThing_setUIData_2(this, data);
-    ((tAttrText*)&mAttrText)->mFont = data->mFontID & 3;
+    mAttrText.mFont = data->mFontID & 3;
     setShadow(data->mBools1 & 1);
     cUIText_setUnicodeStringByID(this, ((int)data->mStringID));
-    int textFlags = mAttrText >> 2;
-    if (textFlags & 1) {
+    bool shadow = mAttrText.mShadow;
+    if (shadow) {
         mShadowColour = tARGBInit(data->mSColour.a * 0.003921568859368563f,
                                         data->mSColour.r * 0.003921568859368563f,
                                         data->mSColour.g * 0.003921568859368563f,
@@ -392,8 +392,7 @@ void cUIText::updateLocale()
         if (loc != 0) {
             unsigned short* str = loc->getStringByHash(id);
             if (str != 0) {
-                int attrBits = mAttr >> 7;
-                if ((attrBits & 1) || ((mAttrText >> 6) & 1)) {
+                if (mAttr.isWrap() || mAttrText.isEllipses()) {
                     cUIText_setUnicodeStringWrap(this, str);
                 } else {
                     cUIText_setUnicodeStringPrivate(this, str);

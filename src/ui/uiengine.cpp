@@ -691,11 +691,6 @@ void cUIGroup::setUIData(tUIBaseObject*)
 //100%
 INCLUDE_ASM("ui/uiengine", cUIGroup_setFocus);
 #ifdef SKIP_ASM
-struct cUIGroup_setFocus_sFlags {
-    unsigned int pad0 : 4;
-    unsigned int on : 1;
-};
-
 /**
  * Gives or removes focus on a widget group and all of its children.
  *
@@ -707,7 +702,7 @@ void cUIGroup::setFocus(int on)
         cListOpSetFocus focusOp(on);
         mList.traverseFlat(&focusOp);
     }
-    ((cUIGroup_setFocus_sFlags*)&mAttr)->on = (on != 0);
+    mAttr.mFocused = on != 0;
 }
 #endif
 
@@ -782,7 +777,7 @@ INCLUDE_ASM("ui/uiengine", cUIGroup_onInput);
  */
 bool cUIGroup::onInput(const cUIInput* pInput)
 {
-    if ((mAttr >> 5) & 1) {
+    if (mAttr.isStatic()) {
         return false;
     }
     cListOpOnInput inputOp(pInput);
@@ -824,7 +819,7 @@ void cUIGroup::render2D(float x, float y)
     cUIThing* n = (cUIThing*)cList_first((cList*)&mList);
     if (((void*)n) != 0) {
         do {
-            if ((n->mAttr >> 6) & 1) {
+            if (n->mAttr.isVisible()) {
                 n->render2D(mPosition.x + x, mPosition.y + y);
             }
             n = (cUIThing*)((void*)n->mpNext);
@@ -1230,13 +1225,13 @@ void cUIListBox::setUIData(tUIBaseObject* pObj)
     // slot 23 (cUIListBox_setShadow) by hand: cUIListBox declares no virtual for it
     setShadow(data->mFlags & 1);
     // hasShadow, read as cUIListBox_hasShadow does: mShadow from the attribute word
-    if ((*(int*)&mAttrListBox >> 2) & 1) {
+    if (mAttrListBox.hasShadow()) {
         mShadowColour = tARGBInit(data->mSColour.a * 0.003921568859368563f,
                                         data->mSColour.r * 0.003921568859368563f,
                                         data->mSColour.g * 0.003921568859368563f,
                                         data->mSColour.b * 0.003921568859368563f);
     }
-    mAttr |= 0x80;
+    mAttr.mWrap = true;
 }
 #endif
 
@@ -1279,10 +1274,6 @@ void* cUIThing_getEngine(void* self);
 extern "C" int cUIThing_getSound(void* self, int a);
 extern cUISoundInterface gUISoundNull;
 
-static inline int isClear_9970(int flags)
-{
-    return (flags & 1) == 0;
-}
 
 /**
  * Moves the list box's current entry on left / right (or down / up when vertical) and reports it to the state.
@@ -1308,20 +1299,19 @@ bool cUIListBox::onInput(const cUIInput* in)
         listener = owner->mpSound;
     }
     int moveResult;
-    if ((in->isLeft() && isClear_9970(mAttr))
-        || (in->isDown() && (mAttr & 1))) {
+    if ((in->isLeft() && mAttr.isHorizontal())
+        || (in->isDown() && mAttr.isVertical())) {
         int cur = mCurrentEntry;
         if (cur != 0) {
             mCurrentEntry = cur - 1;
             mpScreen->mpState->onWidgetEvent(this, cUIState::kONCHANGE);
         } else {
-            int wrapBits = mAttr >> 7;
-            if (wrapBits & 1) {
+            if (mAttr.isWrap()) {
                 mCurrentEntry = mNumEntries - 1;
                 mpScreen->mpState->onWidgetEvent(this, cUIState::kONCHANGE);
             }
         }
-        if (isClear_9970(mAttr))
+        if (mAttr.isHorizontal())
             moveResult = mpScreen->mpState->onWidgetListBox(this, 0);
         else
             moveResult = mpScreen->mpState->onWidgetListBox(this, 3);
@@ -1340,20 +1330,19 @@ bool cUIListBox::onInput(const cUIInput* in)
             listener->playSound(result);
         }
         return true;
-    } else if ((in->isRight() && isClear_9970(mAttr))
-               || (in->isUp() && (mAttr & 1))) {
+    } else if ((in->isRight() && mAttr.isHorizontal())
+               || (in->isUp() && mAttr.isVertical())) {
         int next = mCurrentEntry + 1;
         if (next < mNumEntries) {
             mCurrentEntry = next;
             mpScreen->mpState->onWidgetEvent(this, cUIState::kONCHANGE);
         } else {
-            int wrapBits = mAttr >> 7;
-            if (wrapBits & 1) {
+            if (mAttr.isWrap()) {
                 mCurrentEntry = 0;
                 mpScreen->mpState->onWidgetEvent(this, cUIState::kONCHANGE);
             }
         }
-        if (isClear_9970(mAttr))
+        if (mAttr.isHorizontal())
             moveResult = mpScreen->mpState->onWidgetListBox(this, 1);
         else
             moveResult = mpScreen->mpState->onWidgetListBox(this, 2);
@@ -1530,12 +1519,12 @@ void cUIListBox::render2D(float x, float y)
     t2Vector listScale(mScale.x, mScale.y);
     (*(t2Vector*)&font->Scale[0]).x = (*(t2Vector*)&font->BaseScale[0]).x * listScale.x;
     (*(t2Vector*)&font->Scale[0]).y = (*(t2Vector*)&font->BaseScale[0]).y * listScale.y;
-    if (((mAttr >> 5) & 1) && ((*(int*)&mAttrListBox >> 5) & 1)) {
+    if (mAttr.isStatic() && mAttrListBox.getUseStaticColour()) {
         (*(tARGB*)&font->Color[0]) = (*(&mStaticColour));
     } else {
         (*(tARGB*)&font->Color[0]) = (*(&mColour));
     }
-    if ((*(int*)&mAttrListBox >> 2) & 1) {
+    if (mAttrListBox.hasShadow()) {
         tARGB shadow = (*(&mShadowColour));
         shadow.A = mColour.A;
         (*(tARGB*)&font->ShadowColor[0]) = shadow;
@@ -1544,7 +1533,7 @@ void cUIListBox::render2D(float x, float y)
         (*(t2Vector*)&font->ShadowOffset[0]) = t2Vector(0.0f, 0.0f);
     }
     int str;
-    if (*(int*)&mAttrListBox & 0x10) {
+    if (mAttrListBox.mCallback) {
         str = ((sStrEntry_9F00*)&mpEntries[0].mpString)[0].str;
     } else {
         str = ((sStrEntry_9F00*)&mpEntries[0].mpString)[mCurrentEntry].str;

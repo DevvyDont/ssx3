@@ -1726,7 +1726,7 @@ INCLUDE_ASM("fe/fepopup", cScreenPopup_changePivot);
  */
 void cScreenPopup::changePivot(cUIThing* obj, unsigned char state, float fOffset)
 {
-    tAttrThing* pivotBits = (tAttrThing*)&obj->mAttr;
+    tAttrThing* pivotBits = &obj->mAttr;
     if (pivotBits->mPivot == state)
         return;
     t2Vector size;
@@ -2117,7 +2117,7 @@ void cScreenPopup::getMessageLineWrapSize2(cUIText* text, void* strp, t3Vector* 
 {
     unsigned short* str = (unsigned short*)strp;
     float* out = (float*)outp;
-    text->mAttr |= 0x80;
+    text->mAttr.mWrap = true;
     void* font = cUIText_getFont(text);
     if (font == 0)
         return;
@@ -2181,7 +2181,7 @@ extern char str_getMessageLineWrapSize[];
 void cScreenPopup::getMessageLineWrapSize(cUIText* pText, const char* pString, t3Vector* pvSize)
 {
     t3Vector& vSize = *(t3Vector*)pvSize;
-    pText->mAttr |= 0x80;
+    pText->mAttr.mWrap = true;
     void* pFont = cUIText_getFont(pText);
     if (pFont == 0)
         return;
@@ -2318,7 +2318,7 @@ extern char gUSTRBackSlash1;
 void cScreenPopup::getTextBoxWrapSize1(cUIText* text, void* strp, float* out)
 {
     unsigned short* str = (unsigned short*)strp;
-    text->mAttr |= 0x80;
+    text->mAttr.mWrap = true;
     void* font = cUIText_getFont(text);
     if (font == 0)
         return;
