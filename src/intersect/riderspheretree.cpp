@@ -15,6 +15,7 @@
 #include "intersect/riderspheretree.h"
 #include "intersect/worldinttypes.h"
 #include "world/patchrecord.h"
+#include "vu0prog.h"
 
 // R5900 128-bit GPR quadword, for functions that copy a 16-byte block via a
 // single lq/sq pair instead of word-by-word.
@@ -1214,11 +1215,12 @@ extern char D_6E0[];
  */
 // Loads four vectors into vf10-vf13, runs the VU0 microprogram at D_6E0 and
 // returns whether it left a nonzero result in vi2.
-// PORT: PS2-only VU0 microprogram call (ctc2/vcallmsr/cfc2); the PC port needs a C version
-// of the microprogram.
+// PORT: PS2-only VU0 microprogram call (ctc2/vcallmsr/cfc2); other builds call Vu0PointInTriangle
+// (include/vu0prog.h).
 extern "C" bool gIsPointInsideTri(t4Vector* corner1, t4Vector* corner2, t4Vector* corner3, t4Vector* testPoint)
 {
     int hit;
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set push\n"
         ".set noreorder\n"
@@ -1234,6 +1236,9 @@ extern "C" bool gIsPointInsideTri(t4Vector* corner1, t4Vector* corner2, t4Vector
         ".set pop\n"
         : "=r"(hit)
         : "r"(corner1), "r"(corner2), "r"(corner3), "r"(testPoint), "0"((int)D_6E0 >> 3));
+#else
+    hit = Vu0PointInTriangle(*corner1, *corner2, *corner3, *testPoint);
+#endif /* EE_INLINE_ASM */
     return hit != 0;
 }
 #endif

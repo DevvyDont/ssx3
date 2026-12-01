@@ -3,6 +3,7 @@
 #include "minmax.h"
 #include "eefpu.h"
 #include "vu0.h"
+#include "vu0prog.h"
 #include "plat/eesystem.h"
 #include "bx/floatbits.h"
 #include "render/bezierman.h"
@@ -7156,12 +7157,13 @@ extern char D_570[];
  * @return GM_CLIPCODE_OUTSIDE when the microprogram's second result is set, else GM_CLIPCODE_CROSSING when its first
  *         is set, else GM_CLIPCODE_INSIDE
  */
-// PORT: PS2-only VU0 microprogram call (lqc2/ctc2/vcallmsr/cfc2); the PC port needs a C
-// version of the microprogram.
+// PORT: PS2-only VU0 microprogram call (lqc2/ctc2/vcallmsr/cfc2); other builds call Vu0ClipBox
+// (include/vu0prog.h).
 int cPS2GraphicsMan::ClipBoundBox(const t4Vector& minp, const t4Vector& maxp, const t4Matrix& mat)
 {
     int vi1Result;
     int vi2Result;
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf15, 0x0(%2)\n"
         "lqc2      $vf16, 0x0(%3)\n"
@@ -7177,6 +7179,11 @@ int cPS2GraphicsMan::ClipBoundBox(const t4Vector& minp, const t4Vector& maxp, co
         "cfc2.ni   %1, $vi2\n"
         : "=r"(vi1Result), "=r"(vi2Result)
         : "r"(&minp), "r"(&maxp), "r"(&mat), "r"((unsigned int)D_570 >> 3));
+#else
+    Vu0BoxClipCodes codes = Vu0ClipBox(mat, minp, maxp);
+    vi1Result = codes.anyCorner;
+    vi2Result = codes.everyCorner;
+#endif /* EE_INLINE_ASM */
     if (vi2Result != 0) {
         return GM_CLIPCODE_OUTSIDE;
     }

@@ -43,6 +43,7 @@
 #include "render/font.h"
 #include "fe/fereal.h"
 #include "fe/debugfe.h"
+#include "vu0prog.h"
 
 //100%
 INCLUDE_ASM("main/ssxapp", cSSXApp_cSSXApp);
@@ -2164,9 +2165,11 @@ INCLUDE_ASM("main/ssxapp", vu0_storeTwoMatrices);
  * @param secondMatrix  the second 4x4 matrix (16-byte aligned)
  */
 // Upload two 4x4 matrices (a, b) to VU0 data memory starting at quadword 0x40 (vi1 counts quadwords).
-// PORT: PS2-only VU0 inline asm (ctc2/lqc2/vsqi); the PC port needs its own matrix store.
-extern "C" void vu0_storeTwoMatrices(void* firstMatrix, void* secondMatrix)
+// PORT: PS2-only VU0 inline asm (ctc2/lqc2/vsqi); other builds store the matrices in gVu0Frustum
+// (include/vu0prog.h).
+extern "C" void vu0_storeTwoMatrices(const t4Matrix* firstMatrix, const t4Matrix* secondMatrix)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "ctc2.ni   %0, $vi1\n"
@@ -2190,6 +2193,10 @@ extern "C" void vu0_storeTwoMatrices(void* firstMatrix, void* secondMatrix)
         :
         : "r"(0x40), "r"(firstMatrix), "r"(secondMatrix)
         : "memory");
+#else
+    gVu0Frustum.view = *firstMatrix;
+    gVu0Frustum.guardBand = *secondMatrix;
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
@@ -2218,9 +2225,11 @@ INCLUDE_ASM("main/ssxapp", vu0_storeVectorAndMatrix);
  */
 // Upload a vector plus a 4x4 matrix (5 qwords) to VU0 data memory slot `index`,
 // starting at qword 0x50 + index * 5.
-// PORT: PS2-only VU0 inline asm (ctc2/lqc2/vsqi); the PC port needs its own store.
-extern "C" void vu0_storeVectorAndMatrix(int index, void* vector, void* matrix)
+// PORT: PS2-only VU0 inline asm (ctc2/lqc2/vsqi); other builds store the slot in gVu0Occluders
+// (include/vu0prog.h).
+extern "C" void vu0_storeVectorAndMatrix(int index, const t4Vector* vector, const t4Matrix* matrix)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "ctc2.ni   %0, $vi1\n"
@@ -2238,6 +2247,13 @@ extern "C" void vu0_storeVectorAndMatrix(int index, void* vector, void* matrix)
         :
         : "r"(index * 5 + 80), "r"(vector), "r"(matrix)
         : "memory");
+#else
+    Vu0OccluderVolume& slot = gVu0Occluders[index];
+    int row;
+    slot.planes[0] = *vector;
+    for (row = 0; row < 4; row++)
+        slot.planes[1 + row] = matrix->row[row];
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
@@ -2286,8 +2302,8 @@ static inline int visOk_9FC8(sVisOwner_9FC8 *self, char *vvnode)
     return 0;
 }
 
-// PORT: PS2-only VU0 microprogram call (lqc2/ctc2/vcallms/cfc2); the PC port needs a C
-// version of the microprogram at 0xDB8 (box vs frustum test).
+// PORT: PS2-only VU0 microprogram call (lqc2/ctc2/vcallms/cfc2) at 0xDB8; other builds call Vu0ClassifyObject
+// (include/vu0prog.h) and keep its result in pendingTestResult, as the PS2 keeps it in vi1.
 extern "C" void FrustumIntersector_crossinginstance_impl(sVisOwner_9FC8 *self, void *vnode, int frustum) __asm__("FrustumIntersector_crossinginstance");
 /**
  * Files the previously tested world node by its VU0 frustum result, then starts the test for @p vnode.
@@ -2302,12 +2318,17 @@ extern "C" void FrustumIntersector_crossinginstance_impl(sVisOwner_9FC8 *self, v
  * FrustumIntersector_AddAllInstancesCrossing calls it for each node, then once with null to file the last one.
  *
  * @param vnode  the node to test, or null to file the pending node
- * @param frustum  the value put in vi14 for the microprogram
+ * @param frustum  the occluder mask put in vi14 for the microprogram (0: no occluder test)
  */
 extern "C" void FrustumIntersector_crossinginstance_impl(sVisOwner_9FC8 *self, void *vnode, int frustum)
 {
     tInstanceRecord* node = (tInstanceRecord*)vnode;
     unsigned int testResult;
+#if !EE_INLINE_ASM
+    // the previous object's result, which the PS2 reads from VU0's vi1 in each branch below
+    FrustumIntersector* intersector = (FrustumIntersector*)self;
+    testResult = intersector->pendingTestResult;
+#endif /* !EE_INLINE_ASM */
 
     if (((char*)node) != 0) {
         if (!visOk_9FC8(self, ((char*)node))) {
@@ -2324,6 +2345,7 @@ extern "C" void FrustumIntersector_crossinginstance_impl(sVisOwner_9FC8 *self, v
             hi[2] = node->m_fvMax.m[2];
             lo[3] = 1.0f;
             hi[3] = 1.0f;
+#if EE_INLINE_ASM
             __asm__ __volatile__("cfc2.i    %0, $vi1\n" : "=r"(testResult));
             __asm__ __volatile__(
                 "lqc2      $vf20, 0x0(%0)\n"
@@ -2333,9 +2355,15 @@ extern "C" void FrustumIntersector_crossinginstance_impl(sVisOwner_9FC8 *self, v
                 "vcallms   0xDB8\n"
                 :
                 : "r"(lo), "r"(hi), "r"((char*)&node->m_fvBSphere), "r"(frustum));
+#else
+            intersector->pendingTestResult = Vu0ClassifyObject(frustum, node->m_fvMin, node->m_fvMax,
+                                                               node->m_fvBSphere);
+#endif /* EE_INLINE_ASM */
         }
     } else {
+#if EE_INLINE_ASM
         __asm__ __volatile__("cfc2.i    %0, $vi1\n" : "=r"(testResult));
+#endif /* EE_INLINE_ASM */
     }
     switch (testResult) {
     case 0:
@@ -2373,8 +2401,8 @@ static inline int visOk_A128(FrustumIntersector *self, tPatchRecord *node)
     return 0;
 }
 
-// PORT: PS2-only VU0 microprogram call (lqc2/ctc2/vcallms/cfc2); the PC port needs a C
-// version of the microprogram at 0xDB8 (box vs frustum test).
+// PORT: PS2-only VU0 microprogram call (lqc2/ctc2/vcallms/cfc2) at 0xDB8; other builds call Vu0ClassifyObject
+// (include/vu0prog.h) and keep its result in pendingTestResult, as the PS2 keeps it in vi1.
 /**
  * Files the previously tested patch (a tPatchRecord) by its VU0 frustum result, then starts the test for @p vnode.
  *
@@ -2385,12 +2413,16 @@ static inline int visOk_A128(FrustumIntersector *self, tPatchRecord *node)
  * m_fvMax and m_fvBSphere. FrustumIntersector_AddAllPatchesCrossing calls it.
  *
  * @param vnode  the node to test, or null to file the pending node
- * @param frustum  the value put in vi14 for the microprogram
+ * @param frustum  the occluder mask put in vi14 for the microprogram (0: no occluder test)
  */
 void FrustumIntersector::crossingpatch(void *vnode, int frustum)
 {
     tPatchRecord *node = (tPatchRecord *)vnode;
     unsigned int testResult;
+#if !EE_INLINE_ASM
+    // the previous object's result, which the PS2 reads from VU0's vi1 in each branch below
+    testResult = pendingTestResult;
+#endif /* !EE_INLINE_ASM */
 
     if (node != 0) {
         if (!visOk_A128(this, node)) {
@@ -2407,6 +2439,7 @@ void FrustumIntersector::crossingpatch(void *vnode, int frustum)
             hi[2] = node->m_fvMax.m[2];
             lo[3] = 1.0f;
             hi[3] = 1.0f;
+#if EE_INLINE_ASM
             __asm__ __volatile__("cfc2.i    %0, $vi1\n" : "=r"(testResult));
             __asm__ __volatile__(
                 "lqc2      $vf20, 0x0(%0)\n"
@@ -2416,9 +2449,14 @@ void FrustumIntersector::crossingpatch(void *vnode, int frustum)
                 "vcallms   0xDB8\n"
                 :
                 : "r"(lo), "r"(hi), "r"((char*)&node->m_fvBSphere), "r"(frustum));
+#else
+            pendingTestResult = Vu0ClassifyObject(frustum, node->m_fvMin, node->m_fvMax, node->m_fvBSphere);
+#endif /* EE_INLINE_ASM */
         }
     } else {
+#if EE_INLINE_ASM
         __asm__ __volatile__("cfc2.i    %0, $vi1\n" : "=r"(testResult));
+#endif /* EE_INLINE_ASM */
     }
     switch (testResult) {
     case 0:
@@ -2457,14 +2495,18 @@ extern "C" void FrustumIntersector_crossingfogvolume_impl(FrustumIntersector* se
  * objects of type 7.
  *
  * @param obj  the object to test, or null to file the pending object
- * @param frustum  the value put in vi14 for the microprogram
+ * @param frustum  the occluder mask put in vi14 for the microprogram (0: no occluder test)
  */
-// PORT: PS2-only VU0 microprogram call (lqc2/ctc2/vcallms/cfc2); the PC port needs a C
-// version of the microprogram at 0xDB8 (box vs frustum test).
+// PORT: PS2-only VU0 microprogram call (lqc2/ctc2/vcallms/cfc2) at 0xDB8; other builds call Vu0ClassifyObject
+// (include/vu0prog.h) and keep its result in pendingTestResult, as the PS2 keeps it in vi1.
 // Files the previous object by the result of its test, then starts the test for this one.
 void FrustumIntersector::crossingfogvolume(tParticleInstanceRecord* obj, int frustum)
 {
     unsigned int testResult;
+#if !EE_INLINE_ASM
+    // the previous object's result, which the PS2 reads from VU0's vi1 in each branch below
+    testResult = pendingTestResult;
+#endif /* !EE_INLINE_ASM */
     if (obj != 0) {
         float lo[4] __attribute__((aligned(16)));
         float hi[4] __attribute__((aligned(16)));
@@ -2476,6 +2518,7 @@ void FrustumIntersector::crossingfogvolume(tParticleInstanceRecord* obj, int fru
         hi[2] = obj->m_fvMax.m[2];
         lo[3] = 1.0f;
         hi[3] = 1.0f;
+#if EE_INLINE_ASM
         __asm__ __volatile__("cfc2.i    %0, $vi1
 " : "=r"(testResult));
         __asm__ __volatile__(
@@ -2491,9 +2534,14 @@ void FrustumIntersector::crossingfogvolume(tParticleInstanceRecord* obj, int fru
 "
             :
             : "r"(lo), "r"(hi), "r"(obj->m_fvBSphere.m), "r"(frustum));
+#else
+        pendingTestResult = Vu0ClassifyObject(frustum, obj->m_fvMin, obj->m_fvMax, obj->m_fvBSphere);
+#endif /* EE_INLINE_ASM */
     } else {
+#if EE_INLINE_ASM
         __asm__ __volatile__("cfc2.i    %0, $vi1
 " : "=r"(testResult));
+#endif /* EE_INLINE_ASM */
     }
     switch (testResult) {
     case 0:
@@ -2620,7 +2668,7 @@ struct sVisNode_A5A0 {
     int pad_0x4;
     unsigned int flags;     // 0x08
     char pad_0xC[0x44];
-    int sphere[4];          // 0x50
+    tf4Vector sphere;       // 0x50
     char pad_0x60[0x1D];
     unsigned char slot;     // 0x7D
     short path;             // 0x7E
@@ -2658,11 +2706,12 @@ struct sVisOwner_A5A0 {
     sVisNode_A5A0* nodes[1];        // 0x20A0
 };
 
-// PORT: PS2-only VU0 microprogram call (lqc2/ctc2/vcallms/cfc2); the PC port needs a C
-// version of the microprogram at 0xEF0 (sphere vs frustum test; 2 = outside).
-static inline int visSphereTest_A5A0(int* sphere, int frustum)
+// PORT: PS2-only VU0 microprogram call (lqc2/ctc2/vcallms/cfc2) at 0xEF0; other builds call
+// Vu0SphereHiddenByOccluders (include/vu0prog.h).
+static inline int visSphereTest_A5A0(tf4Vector* sphere, int frustum)
 {
     int r;
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf22, 0x0(%1)\n"
         "ctc2.ni   %2, $vi14\n"
@@ -2670,6 +2719,9 @@ static inline int visSphereTest_A5A0(int* sphere, int frustum)
         "cfc2.i    %0, $vi1\n"
         : "=&r"(r)
         : "r"(sphere), "r"(frustum));
+#else
+    r = Vu0SphereHiddenByOccluders(frustum, *sphere);
+#endif /* EE_INLINE_ASM */
     return r;
 }
 
@@ -2701,10 +2753,10 @@ static inline int visUsable_A5A0(sVisOwner_A5A0* self, sVisNode_A5A0* n)
  * Each of the @p count 8-byte entries holds a cell (its linked object list starts at +0x20, next link at +0x0) and the
  * cell's remaining clip-plane mask. An object qualifies when both low bits of its flags (+0x8) are set and it is either
  * unassigned (slot +0x7D is 0xFF) or its slot in the camera-slot table (*(self + 0x90), entries at +0x20) has type 6
- * and the path it names (+0x7E) has kind 3. Qualifying objects are sphere-tested against the masked planes by the VU0
- * microprogram at 0xEF0 (skipped when the mask is 0; kSphereTestOutside means outside) and appended to the list at
- * +0x20A0, count +0x209C (no bounds check). FrustumIntersector::FrustumIntersector calls it with the fully-inside cell
- * list (+0x98, count +0x94).
+ * and the path it names (+0x7E) has kind 3. Qualifying objects are sphere-tested against the masked occluders by the
+ * VU0 microprogram at 0xEF0 (skipped when the mask is 0; kSphereTestOccluded: an occluder hides the object) and, unless
+ * hidden, appended to the list at +0x20A0, count +0x209C (no bounds check). FrustumIntersector::FrustumIntersector
+ * calls it with the fully-inside cell list (+0x98, count +0x94).
  *
  * @param list_  the cell entries (cell, plane mask)
  * @param count  the number of entries
@@ -2719,7 +2771,7 @@ void FrustumIntersector::AddAllInstancesInside(void* list_, int count)
 
                 int frustum = list->vuFrustum;
                 if (visUsable_A5A0(self, n)) {
-                    if (frustum == 0 || visSphereTest_A5A0(n->sphere, frustum) != kSphereTestOutside) {
+                    if (frustum == 0 || visSphereTest_A5A0(&n->sphere, frustum) != kSphereTestOccluded) {
                         self->nodes[self->count++] = n;
                     }
                 }
@@ -2733,11 +2785,12 @@ void FrustumIntersector::AddAllInstancesInside(void* list_, int count)
 //100%
 INCLUDE_ASM("main/ssxapp", FrustumIntersector_AddAllPatchesInside);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 microprogram call (lqc2/ctc2/vcallms/cfc2); the PC port needs a C
-// version of the microprogram at 0xEF0 (sphere vs frustum test; 2 = outside).
+// PORT: PS2-only VU0 microprogram call (lqc2/ctc2/vcallms/cfc2) at 0xEF0; other builds call
+// Vu0SphereHiddenByOccluders (include/vu0prog.h).
 static inline int visSphereTest_A698(tf4Vector* sphere, int frustum)
 {
     int r;
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf22, 0x0(%1)\n"
         "ctc2.ni   %2, $vi14\n"
@@ -2745,6 +2798,9 @@ static inline int visSphereTest_A698(tf4Vector* sphere, int frustum)
         "cfc2.i    %0, $vi1\n"
         : "=&r"(r)
         : "r"(sphere), "r"(frustum));
+#else
+    r = Vu0SphereHiddenByOccluders(frustum, *sphere);
+#endif /* EE_INLINE_ASM */
     return r;
 }
 
@@ -2767,7 +2823,7 @@ static inline int visOnPath_A698(cWorldCache* cache, tPatchRecord* n)
  *
  * Same walk as FrustumIntersector_AddAllInstancesInside over each cell's patch list (nodesinside[1]): a patch qualifies
  * when its m_SMap hull page is not negative, its section's state in the world cache's view is 6 and that page is loaded
- * (m_State 3). Its m_fvBSphere is tested on VU0 (microprogram 0xEF0, kSphereTestOutside = outside) unless the entry's
+ * (m_State 3). Its m_fvBSphere is tested on VU0 (microprogram 0xEF0, kSphereTestOccluded = hidden) unless the entry's
  * plane mask is 0; survivors go to patchesinside, count numpatchesinside (no bounds check).
  *
  * @param list_  the cell entries (cell, plane mask)
@@ -2783,7 +2839,7 @@ void FrustumIntersector::AddAllPatchesInside(void* list_, int count)
             do {
                 int frustum = ((int)list->uVisMask);
                 if (visOnPath_A698(world->m_pWorldCache, n)) {
-                    if (frustum == 0 || visSphereTest_A698(&n->m_fvBSphere, frustum) != kSphereTestOutside) {
+                    if (frustum == 0 || visSphereTest_A698(&n->m_fvBSphere, frustum) != kSphereTestOccluded) {
                         patchesinside[numpatchesinside++] = n;
                     }
                 }
@@ -2797,11 +2853,12 @@ void FrustumIntersector::AddAllPatchesInside(void* list_, int count)
 //100%
 INCLUDE_ASM("main/ssxapp", FrustumIntersector_AddAllTypedInside);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 microprogram call (lqc2/ctc2/vcallms/cfc2); the PC port needs a C
-// version of the microprogram at 0xEF0 (sphere vs frustum test; 2 = outside).
+// PORT: PS2-only VU0 microprogram call (lqc2/ctc2/vcallms/cfc2) at 0xEF0; other builds call
+// Vu0SphereHiddenByOccluders (include/vu0prog.h).
 static inline int visSphereTest_A770(tf4Vector* sphere, int frustum)
 {
     int r;
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf22, 0x0(%1)\n"
         "ctc2.ni   %0, $vi14\n"
@@ -2809,6 +2866,9 @@ static inline int visSphereTest_A770(tf4Vector* sphere, int frustum)
         "cfc2.i    %0, $vi1\n"
         : "=r"(r)
         : "r"(sphere), "0"(frustum));
+#else
+    r = Vu0SphereHiddenByOccluders(frustum, *sphere);
+#endif /* EE_INLINE_ASM */
     return r;
 }
 
@@ -2816,7 +2876,7 @@ static inline int visSphereTest_A770(tf4Vector* sphere, int frustum)
  * Sorts the objects of each listed octree cell by type into two lists of the world view.
  *
  * Walks each entry's cell's typed list (nodesinside[2]), switching on each node's type. Fog volumes (kSNT_FogVol) are
- * sphere-tested on VU0 (microprogram 0xEF0, kSphereTestOutside = outside; skipped when the entry's plane mask is 0) and
+ * sphere-tested on VU0 (microprogram 0xEF0, kSphereTestOccluded = hidden; skipped when the entry's plane mask is 0) and
  * appended to fogvolumesinside (count numfogvolumesinside); light halos (kSNT_Halo) go to lighthalosinside (count
  * numlighthalosinside) untested. Other types are skipped. Neither append checks for overflow.
  *
@@ -2832,7 +2892,7 @@ void FrustumIntersector::AddAllTypedInside(CellClipT* list, int count)
                 // the typed records begin with the cTypedSpaceNode words: the casts view the node as its record
                 tParticleInstanceRecord* fog = (tParticleInstanceRecord*)n;
                 int frustum = ((int)list->uVisMask);
-                if (frustum == 0 || visSphereTest_A770(&fog->m_fvBSphere, frustum) != kSphereTestOutside) {
+                if (frustum == 0 || visSphereTest_A770(&fog->m_fvBSphere, frustum) != kSphereTestOccluded) {
                     fogvolumesinside[numfogvolumesinside++] = fog;
                 }
             } else if (n->type == kSNT_Halo) {
@@ -2848,7 +2908,7 @@ void FrustumIntersector::AddAllTypedInside(CellClipT* list, int count)
 INCLUDE_ASM("main/ssxapp", FrustumCallback_operatorCall);
 #ifdef SKIP_ASM
 extern char D_948[];
-extern char FrustumCallback_cellBoxExtents[];
+extern t4Vector FrustumCallback_cellBoxExtents[2];
 
 
 
@@ -2861,8 +2921,8 @@ static inline float cellScale_A830(int level)
     return s.f;
 }
 
-// PORT: PS2-only VU0 microprogram call (lqc2/ctc2/vcallmsr/cfc2); the PC port needs a C
-// version of the microprogram at D_948 (sphere vs frustum plane test).
+// PORT: PS2-only VU0 microprogram call (lqc2/ctc2/vcallmsr/cfc2) at D_948; other builds call
+// Vu0ClassifySphereAgainstCurtain (include/vu0prog.h).
 static inline int sphereTest_A830(cOcclusionMan* inst, int* mask, t4Vector* sphere)
 {
     int res = 1;
@@ -2871,6 +2931,7 @@ static inline int sphereTest_A830(cOcclusionMan* inst, int* mask, t4Vector* sphe
         if (*mask & bit) {
             t4Vector* m = ((&inst->m_InView[i].pVis->m_fvPlaneCoeffs));
             int r;
+#if EE_INLINE_ASM
             __asm__ __volatile__(
                 "lqc2      $vf1, %1\n"
                 "lqc2      $vf2, %2\n"
@@ -2886,6 +2947,9 @@ static inline int sphereTest_A830(cOcclusionMan* inst, int* mask, t4Vector* sphe
                 : "=r"(r)
                 : "m"(m[0]), "m"(m[1]), "m"(m[2]), "m"(m[3]), "m"(m[4]), "m"(*sphere), "r"((int)D_948 >> 3)
                 : "memory");
+#else
+            r = Vu0ClassifySphereAgainstCurtain(*inst->m_InView[i].pVis, *sphere);
+#endif /* EE_INLINE_ASM */
             if (r == 0)
                 return 0;
             if (r == 2)
@@ -2949,7 +3013,9 @@ extern "C" void FrustumCallback_operatorCall(void* vctx, void* vnode, void* vcfg
         vec[1] = cfg->y;
         vec[2] = cfg->z;
         vec[3] = (cfg->level + 127) << 23;
-        // PORT: PS2-only VU0 microprogram call (box vs frustum test at 0x570).
+        // PORT: PS2-only VU0 microprogram call (box vs frustum test at 0x570); other builds call Vu0ClipBox
+        // (include/vu0prog.h) on the same box.
+#if EE_INLINE_ASM
         __asm__ __volatile__(
             "lqc2      $vf1, 0x0(%0)\n"
             "lqc2      $vf2, 0x0(%1)\n"
@@ -2967,9 +3033,29 @@ extern "C" void FrustumCallback_operatorCall(void* vctx, void* vnode, void* vcfg
             :
             : "r"(vec), "r"(FrustumCallback_cellBoxExtents), "r"((char*)&ctx->intersector->VFIntersect)
             : "memory");
+#else
+        // the cell's box: (corner + extent) * size in cell units, summed as the PS2's vmulaw / vmaddw pair does
+        float boxSize = cellScale_A830(cfg->level);
+        t4Vector boxMin, boxMax;
+        boxMin.x = (float)cfg->x * boxSize + FrustumCallback_cellBoxExtents[0].x * boxSize;
+        boxMin.y = (float)cfg->y * boxSize + FrustumCallback_cellBoxExtents[0].y * boxSize;
+        boxMin.z = (float)cfg->z * boxSize + FrustumCallback_cellBoxExtents[0].z * boxSize;
+        boxMax.x = (float)cfg->x * boxSize + FrustumCallback_cellBoxExtents[1].x * boxSize;
+        boxMax.y = (float)cfg->y * boxSize + FrustumCallback_cellBoxExtents[1].y * boxSize;
+        boxMax.z = (float)cfg->z * boxSize + FrustumCallback_cellBoxExtents[1].z * boxSize;
+        Vu0BoxClipCodes cellClip = Vu0ClipBox(ctx->intersector->VFIntersect, boxMin, boxMax);
+        if (cellClip.everyCorner != 0)
+            cullResult = GM_CLIPCODE_OUTSIDE;
+        else if (cellClip.anyCorner != 0)
+            cullResult = GM_CLIPCODE_CROSSING;
+        else
+            cullResult = GM_CLIPCODE_INSIDE;
+#endif /* EE_INLINE_ASM */
         if (mask != 0)
             { t4Vector cellSphere; float cellSize = cellScale_A830(cfg->level); cellSphere.w = cellSize * 1.2124354839324951f; cellSphere.x = ((float)cfg->x + 0.5f) * cellSize; cellSphere.y = ((float)cfg->y + 0.5f) * cellSize; cellSphere.z = ((float)cfg->z + 0.5f) * cellSize; sphere = cellSphere; }
-        boxResult_A830(&cullResult);
+#if EE_INLINE_ASM
+        boxResult_A830(&cullResult); // VU0 ran the box test while the EE built the sphere
+#endif /* EE_INLINE_ASM */
     }
     bool out_ = cullResult == GM_CLIPCODE_OUTSIDE;
     if (out_)
@@ -3046,7 +3132,7 @@ extern "C" void FrustumCallback_operatorCall(void* vctx, void* vnode, void* vcfg
 INCLUDE_ASM("main/ssxapp", __18FrustumIntersectorP7cBXNashP13cOcclusionManPC9tBoundBoxP6cWorld);
 #ifdef SKIP_ASM
 extern "C" void cOcclusionMan_updateView(void* a, void* b);
-extern "C" void vu0_storeTwoMatrices(void* a, void* b);
+extern "C" void vu0_storeTwoMatrices(const t4Matrix* a, const t4Matrix* b);
 void func_00229F80(void* p);
 extern "C" void FrustumCallback_operatorCall(void* ctx, void* data, void* cfg);
 extern "C" void FrustumIntersector_AddAllPatchesInside(FrustumIntersector* self, void* list, int n);
@@ -3103,6 +3189,9 @@ FrustumIntersector::FrustumIntersector(cBXNash* nash, cOcclusionMan* occlusionMa
     lastinstance = 0;
     lastpatch = 0;
     lastfogvolume = 0;
+#if !EE_INLINE_ASM
+    pendingTestResult = 0; // nothing pending: last* are null (the PS2's vi1 holds whatever the last program left)
+#endif /* !EE_INLINE_ASM */
     {
         cPS2GraphicsMan* ps2GraphicsMan = GrMan;
         t4Matrix gfxMatrix = ps2GraphicsMan->GetNetMatrix();

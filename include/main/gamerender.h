@@ -26,6 +26,7 @@
 
 #include "layout.h"
 #include "bx/math3d.h"                  // t4Matrix
+#include "eeasm.h"                      // EE_INLINE_ASM
 
 struct cOcclusionMan;
 struct tBoundBox;
@@ -83,12 +84,20 @@ struct FrustumIntersector {
     tHaloRecord* lighthalosinside[256]; // 0x7BC4 [O] [P]
     int numlighthaloscrossing;      // 0x7FC4 [O] [P]; [R] ctor 0
     tHaloRecord* lighthaloscrossing[128]; // 0x7FC8 [O] [P]
+#if EE_INLINE_ASM
     char unk_81C8[0x8];             // 0x81C8 no access (tail padding to the 16-byte alignment)
+#else
+    unsigned int pendingTestResult; // 0x81C8 not on the PS2 (tail padding there): the VU0 crossing test's result
+                                    //        for the pending object (last*), which the PS2 keeps in VU0's vi1
+                                    //        until the next crossing* call reads it (include/vu0prog.h)
+    char unk_81CC[0x4];
+#endif /* EE_INLINE_ASM */
 
     // Methods bound to their retail symbols by asm labels.
-    // The VU0 sphere-vs-frustum microprogram's (0xEF0) result for a sphere wholly outside the planes (name ours): [U]
-    // AddAllInstancesInside, AddAllPatchesInside and AddAllTypedInside keep a node unless the test gives 2.
-    enum { kSphereTestOutside = 2 };
+    // The VU0 occluder microprogram's (0xEF0) result for a bounding sphere that a masked occluder hides (name ours;
+    // notes/port/VU0_MICRO.md): [U] AddAllInstancesInside, AddAllPatchesInside and AddAllTypedInside keep a node
+    // unless the test gives 2.
+    enum { kSphereTestOccluded = 2 };
 
     void AddAllInstancesCrossing(CellClipT* list, int count) __asm__("FrustumIntersector_AddAllInstancesCrossing");
     void AddAllPatchesCrossing(CellClipT* list, int count) __asm__("FrustumIntersector_AddAllPatchesCrossing");
@@ -132,7 +141,11 @@ CHECK_OFFSET(FrustumIntersector, numlighthalosinside, 0x7BC0);
 CHECK_OFFSET(FrustumIntersector, lighthalosinside, 0x7BC4);
 CHECK_OFFSET(FrustumIntersector, numlighthaloscrossing, 0x7FC4);
 CHECK_OFFSET(FrustumIntersector, lighthaloscrossing, 0x7FC8);
+#if EE_INLINE_ASM
 CHECK_OFFSET(FrustumIntersector, unk_81C8, 0x81C8);
+#else
+CHECK_OFFSET(FrustumIntersector, pendingTestResult, 0x81C8);
+#endif /* EE_INLINE_ASM */
 CHECK_SIZE(FrustumIntersector, 0x81D0);
 
 // The per-cell visitor the ctor runs over the nash cell tree (On Tour struct FrustumCallback, 0x10:

@@ -3,6 +3,7 @@
 #include "minmax.h"
 #include "eefpu.h"
 #include "vu0.h"
+#include "vu0prog.h"
 #include "ai/controlcmd.h"
 #include "world/instancerecord.h"
 #include "world/patchrecord.h"
@@ -3820,7 +3821,8 @@ void cRider::SetRiderLights()
 //100%
 INCLUDE_ASM("ai/rider", cRider_renderClip);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 microprogram call (lqc2/ctc2/vcallmsr/cfc2); the PC port needs a C version.
+// PORT: PS2-only VU0 microprogram call (lqc2/ctc2/vcallmsr/cfc2); other builds call Vu0SphereHiddenByCurtain
+// (include/vu0prog.h).
 extern char D_828[];
 
 struct sMat_122278 { float m[16]; };
@@ -3841,6 +3843,7 @@ static inline int inFrustum_122278(t4Vector* v)
         if (mask & bit) {
             t4Vector* m = (t4Vector*)(&inst->m_InView[i].pVis->m_fvPlaneCoeffs);
             int r;
+#if EE_INLINE_ASM
             __asm__ __volatile__(
                 ".set push\n"
                 ".set noreorder\n"
@@ -3859,6 +3862,9 @@ static inline int inFrustum_122278(t4Vector* v)
                 : "=&r"(r)
                 : "m"(m[0]), "m"(m[1]), "m"(m[2]), "m"(m[3]), "m"(m[4]), "m"(*v), "r"((int)D_828 >> 3)
                 : "memory");
+#else
+            r = Vu0SphereHiddenByCurtain(*inst->m_InView[i].pVis, *v);
+#endif /* EE_INLINE_ASM */
             int ok = r == 1;
             if (ok)
                 return 1;

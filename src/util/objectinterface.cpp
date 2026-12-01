@@ -7,6 +7,7 @@
 #include "render/occlusionman.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
+#include "vu0prog.h"
 
 
 
@@ -131,22 +132,21 @@ INCLUDE_ASM("util/objectinterface", cObjectInterface_isSphereOccluded);
 // VU0 microprogram entry (micro-memory address 0x828)
 extern char D_828[];
 
-struct sQ128 { float v[4]; } __attribute__((aligned(16)));
-
 /**
- * Tells whether @p box is hidden behind one of the active occluders, using a VU0 microprogram.
+ * Tells whether @p sphere is hidden behind one of the active occluders, using a VU0 microprogram.
  *
  * Walks the occluders of SSXApp->Game->OcclusionMan (m_iNumActive of them, enabled by m_uiVisMask; curtain i is
  * m_InView[i].pVis): for each enabled one it loads the curtain's plane and its four view-frustum planes
- * (m_fvPlaneCoeffs, m_fvVisFrustum) and @p box into vf1-vf6, runs the VU0 micro routine at 0x828 (vcallmsr) and reads
- * vi1, a flag that is set (true) when the curtain hides the box. cMoveNode's render skips drawing when it returns
- * true.
+ * (m_fvPlaneCoeffs, m_fvVisFrustum) and @p sphere into vf1-vf6, runs the VU0 micro routine at 0x828 (vcallmsr) and
+ * reads vi1, a flag that is set (true) when the sphere is wholly inside the curtain's volume (hidden). cMoveNode's
+ * render skips drawing when it returns true.
  *
- * @param box  the bounds to test (one quadword)
+ * @param sphere  the bounding sphere to test (centre xyz, radius w; the instance's m_fvBSphere)
  * @return true when an occluder hides it
  */
-// PORT: PS2-only VU0 microprogram call (ctc2/vcallmsr/cfc2); the PC port needs a C version.
-extern "C" bool cObjectInterface_isSphereOccluded(sQ128* box)
+// PORT: PS2-only VU0 microprogram call (ctc2/vcallmsr/cfc2); other builds call Vu0SphereHiddenByCurtain
+// (include/vu0prog.h).
+extern "C" bool cObjectInterface_isSphereOccluded(t4Vector* sphere)
 {
     cOcclusionMan* occlusionMan = SSXApp->Game->OcclusionMan;
     int mask = occlusionMan->m_uiVisMask;
@@ -155,6 +155,7 @@ extern "C" bool cObjectInterface_isSphereOccluded(sQ128* box)
         if (mask & bit) {
             tVisCurtainRecord* curtain = occlusionMan->m_InView[i].pVis;
             int result;
+#if EE_INLINE_ASM
             __asm__ __volatile__(
                 ".set push\n"
                 ".set noreorder\n"
@@ -172,8 +173,11 @@ extern "C" bool cObjectInterface_isSphereOccluded(sQ128* box)
                 ".set pop\n"
                 : "=&r"(result)
                 : "m"(curtain->m_fvPlaneCoeffs), "m"(curtain->m_fvVisFrustum[0]), "m"(curtain->m_fvVisFrustum[1]),
-                  "m"(curtain->m_fvVisFrustum[2]), "m"(curtain->m_fvVisFrustum[3]), "m"(*box), "r"((int)D_828 >> 3)
+                  "m"(curtain->m_fvVisFrustum[2]), "m"(curtain->m_fvVisFrustum[3]), "m"(*sphere), "r"((int)D_828 >> 3)
                 : "memory");
+#else
+            result = Vu0SphereHiddenByCurtain(*curtain, *sphere);
+#endif /* EE_INLINE_ASM */
             int ok = result == true;
             if (ok) return true;
         }

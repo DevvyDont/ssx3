@@ -2,6 +2,7 @@
 #include "common.h"
 #include "eefpu.h"
 #include "vu0.h"
+#include "vu0prog.h"
 #include "plat/eesystem.h"
 #include "render/bxps2tex.h"
 #include "visualfx/worldlightman.h"
@@ -16,6 +17,14 @@
 
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern const char str_LightMan[];
+
+#ifdef HOST
+// PORT: the host's stand-ins for the parts of VU0 data memory the EE writes and reads (include/vu0prog.h): on the
+// PS2 the patch program's output overlaps the other two, here each has its own storage.
+Vu0FrustumMatrices gVu0Frustum;
+Vu0OccluderVolume gVu0Occluders[kVu0OccluderSlots];
+Vu0PatchVertices gVu0PatchVertices;
+#endif /* HOST */
 
 //100%
 INCLUDE_ASM("render/lightman", cLightMan_construct__Fv);
@@ -2163,9 +2172,10 @@ INCLUDE_ASM("render/lightman", vu0_runProgramWithMatrices);
  * @param mats  16 quadwords (four 4x4 matrices)
  */
 // PORT: PS2-only VU0 inline asm (lqc2 x16 into vf1-vf16, then vcallmsr of the
-// microprogram at VU0 micro-memory address 0); the PC port needs a C version.
-extern "C" void vu0_runProgramWithMatrices(void* self, void* mats)
+// microprogram at VU0 micro-memory address 0); other builds call Vu0TessellatePatch (include/vu0prog.h).
+extern "C" void vu0_runProgramWithMatrices(void* self, const t4Matrix* mats)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set push\n"
         ".set noreorder\n"
@@ -2196,26 +2206,30 @@ extern "C" void vu0_runProgramWithMatrices(void* self, void* mats)
         :
         : "r"(mats)
         : "$2", "memory");
+#else
+    Vu0TessellatePatch(mats);
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
 //100%
 INCLUDE_ASM("render/lightman", vu0_readDataMemory);
 #ifdef SKIP_ASM
-struct sQuad16 {
-    int w[4];
-} __attribute__((aligned(16)));
-
 /**
- * Copies 100 quadwords from VU0 data memory (0x11004200) to @p dst.
+ * Copies 100 quadwords from VU0 data memory (0x11004200: the patch program's output) to @p dst.
  *
  * @p self is unused. Caller: cAIFwdDiffCache_TesselatePatch.
  *
  * @param dst  the 1600-byte destination
  */
-extern "C" void vu0_readDataMemory(void* self, sQuad16* dst)
+// PORT: reads VU0 data memory through its EE address; other builds read gVu0PatchVertices (include/vu0prog.h).
+extern "C" void vu0_readDataMemory(void* self, t4Vector* dst)
 {
-    sQuad16* src = (sQuad16*)0x11004200;
+#if EE_INLINE_ASM
+    t4Vector* src = (t4Vector*)0x11004200;
+#else
+    t4Vector* src = gVu0PatchVertices.vertex;
+#endif /* EE_INLINE_ASM */
     int i;
     for (i = 0; i < 10; i++) {
         dst[0] = src[0];
@@ -2244,11 +2258,13 @@ INCLUDE_ASM("render/lightman", vu0_waitReadVi1);
  *
  * @return the value of vi1
  */
-// PORT: PS2-only VU0 integer register read (vi1); the PC port needs a C fallback.
+// PORT: PS2-only VU0 integer register read (vi1); other builds run each microprogram to its end at once.
 extern "C" int vu0_waitReadVi1(void)
 {
-    int result;
+    int result = 0; // 0 on the host: the patch program leaves vi1 as it was, and the only caller ignores it
+#if EE_INLINE_ASM
     __asm__ __volatile__("cfc2.i %0, $vi1" : "=r"(result));
+#endif /* EE_INLINE_ASM */
     return result;
 }
 #endif
