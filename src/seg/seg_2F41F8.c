@@ -1,4 +1,6 @@
 #include "common.h"
+#include "eeasm.h"
+#include "plat/eesystem.h"
 #include "seg/dirtynet.h"
 #include "seg/kbreader.h"
 #include "ui/virtualkey.h"
@@ -961,9 +963,15 @@ INCLUDE_ASM("seg/seg_2F41F8", NetLib_onCountInterrupt);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: PS2-only COP0 (read the Count register, enable interrupts) and memory barrier.
+#if EE_INLINE_ASM
 #define MFC0_COUNT_2F41(v) __asm__ volatile("mfc0 %0, $9" : "=r"(v))
 #define EI_2F41() __asm__ volatile("ei")
 #define SYNC_2F41() __asm__ volatile("sync")
+#else
+#define MFC0_COUNT_2F41(v) ((v) = PlatCycleCount())
+#define EI_2F41() PlatEnableInterrupts()
+#define SYNC_2F41() PlatSyncMemory()
+#endif /* EE_INLINE_ASM */
 
 /**
  * Interrupt handler that extends the COP0 Count register into the IOP queue's 64-bit cycle total.
@@ -1213,7 +1221,11 @@ INCLUDE_ASM("seg/seg_2F41F8", NetLib_completeReplies);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
+#if EE_INLINE_ASM
 #define SYNC_2F41() __asm__ volatile("sync")
+#else
+#define SYNC_2F41() PlatSyncMemory()
+#endif /* EE_INLINE_ASM */
 
 /* NetLib_queue: the SIF request queue (layout from every user in this unit). Requests a[] are sent, results b[] come
    back with the same key; c[] holds the completion callback (fn 0 = none, 1 = store result and wake th). */
@@ -1395,7 +1407,11 @@ INCLUDE_ASM("seg/seg_2F41F8", NetTick);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: PS2-only COP0 (read the Count register).
+#if EE_INLINE_ASM
 #define MFC0_COUNT_2F41(v) __asm__ volatile("mfc0 %0, $9" : "=r"(v))
+#else
+#define MFC0_COUNT_2F41(v) ((v) = PlatCycleCount())
+#endif /* EE_INLINE_ASM */
 
 extern long __udivdi3_4DE8(long, long) __asm__("__udivdi3");
 /**
@@ -1487,7 +1503,11 @@ INCLUDE_ASM("seg/seg_2F41F8", NetLib_pingIop);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: PS2-only COP0 (read the Count register).
+#if EE_INLINE_ASM
 #define MFC0_COUNT_2F41(v) __asm__ volatile("mfc0 %0, $9" : "=r"(v))
+#else
+#define MFC0_COUNT_2F41(v) ((v) = PlatCycleCount())
+#endif /* EE_INLINE_ASM */
 
 /* NetLib_queue: the SIF request queue (layout from every user in this unit). Requests a[] are sent, results b[] come
    back with the same key; c[] holds the completion callback (fn 0 = none, 1 = store result and wake th). */

@@ -3,6 +3,7 @@
 #include "minmax.h"
 #include "eefpu.h"
 #include "vu0.h"
+#include "plat/eesystem.h"
 #include "bx/floatbits.h"
 #include "render/bezierman.h"
 #include "world/patchrecord.h"
@@ -1907,7 +1908,7 @@ void cBezierCache::evalPatchPositions(tPatchRecord* mat, t3Vector* out, int idx)
         :
         : "r"(mat->m_fBm0));
 #else
-
+    // The host reads the coefficient matrices in the loop below.
 #endif /* EE_INLINE_ASM */
     for (i = 0; i < n; i++) {
 #if EE_INLINE_ASM
@@ -1932,10 +1933,16 @@ void cBezierCache::evalPatchPositions(tPatchRecord* mat, t3Vector* out, int idx)
             :
             : "r"(&basis[i]));
 #else
-
+        // the patch's four coefficient matrices, each combined by basis[i]
+        t4Matrix curve;
+        Mat4MulVecOut(curve.row[0], basis[i], &mat->m_fBm0[0][0]);
+        Mat4MulVecOut(curve.row[1], basis[i], &mat->m_fBm1[0][0]);
+        Mat4MulVecOut(curve.row[2], basis[i], &mat->m_fBm2[0][0]);
+        Mat4MulVecOut(curve.row[3], basis[i], &mat->m_fBm3[0][0]);
 #endif /* EE_INLINE_ASM */
         for (j = 0; j < n; j++) {
             t4Vector point;
+#if EE_INLINE_ASM
             __asm__(
                 "lqc2      $vf22, 0x0(%1)\n"
                 "vmulax.xyzw ACC, $vf18, $vf22x\n"
@@ -1945,6 +1952,9 @@ void cBezierCache::evalPatchPositions(tPatchRecord* mat, t3Vector* out, int idx)
                 "sqc2      $vf23, %0\n"
                 : "=m"(point)
                 : "r"(&basis[j]));
+#else
+            point = Mat4MulVec(&curve, basis[j]);
+#endif /* EE_INLINE_ASM */
             *out++ = *(t3Vector*)&point;
         }
     }
@@ -2127,7 +2137,7 @@ void cBezierCache::computePatchNormals(tPatchRecord* mat, t3Vector* normals, int
         :
         : "r"(mat->m_fBm0));
 #else
-
+    // The host reads the coefficient matrices in the loop below.
 #endif /* EE_INLINE_ASM */
     for (i = 0; i < n; i++) {
 #if EE_INLINE_ASM
@@ -2152,10 +2162,16 @@ void cBezierCache::computePatchNormals(tPatchRecord* mat, t3Vector* normals, int
             :
             : "r"(&dbasis[i]));
 #else
-
+        // the patch's four coefficient matrices, each combined by dbasis[i]
+        t4Matrix curve;
+        Mat4MulVecOut(curve.row[0], dbasis[i], &mat->m_fBm0[0][0]);
+        Mat4MulVecOut(curve.row[1], dbasis[i], &mat->m_fBm1[0][0]);
+        Mat4MulVecOut(curve.row[2], dbasis[i], &mat->m_fBm2[0][0]);
+        Mat4MulVecOut(curve.row[3], dbasis[i], &mat->m_fBm3[0][0]);
 #endif /* EE_INLINE_ASM */
         for (int j = 0; j < n; j++) {
             t4Vector point;
+#if EE_INLINE_ASM
             __asm__(
                 "lqc2      $vf22, 0x0(%1)\n"
                 "vmulax.xyzw ACC, $vf18, $vf22x\n"
@@ -2165,6 +2181,9 @@ void cBezierCache::computePatchNormals(tPatchRecord* mat, t3Vector* normals, int
                 "sqc2      $vf23, %0\n"
                 : "=m"(point)
                 : "r"(&basis[j]));
+#else
+            point = Mat4MulVec(&curve, basis[j]);
+#endif /* EE_INLINE_ASM */
             *cursor++ = *(sPatchOut4518*)&point;
         }
     }
@@ -2192,10 +2211,16 @@ void cBezierCache::computePatchNormals(tPatchRecord* mat, t3Vector* normals, int
             :
             : "r"(&basis[i]));
 #else
-
+        // the patch's four coefficient matrices, each combined by basis[i]
+        t4Matrix curve;
+        Mat4MulVecOut(curve.row[0], basis[i], &mat->m_fBm0[0][0]);
+        Mat4MulVecOut(curve.row[1], basis[i], &mat->m_fBm1[0][0]);
+        Mat4MulVecOut(curve.row[2], basis[i], &mat->m_fBm2[0][0]);
+        Mat4MulVecOut(curve.row[3], basis[i], &mat->m_fBm3[0][0]);
 #endif /* EE_INLINE_ASM */
         for (int j = 0; j < n; j++) {
             t4Vector point;
+#if EE_INLINE_ASM
             __asm__(
                 "lqc2      $vf22, 0x0(%1)\n"
                 "vmulax.xyzw ACC, $vf18, $vf22x\n"
@@ -2205,6 +2230,9 @@ void cBezierCache::computePatchNormals(tPatchRecord* mat, t3Vector* normals, int
                 "sqc2      $vf23, %0\n"
                 : "=m"(point)
                 : "r"(&dbasis[j]));
+#else
+            point = Mat4MulVec(&curve, dbasis[j]);
+#endif /* EE_INLINE_ASM */
             sPatchOut4518 normal = Normalize4518(Cross4518(*(sPatchOut4518*)&point, *cursor));
             *cursor++ = normal;
         }
@@ -5004,6 +5032,7 @@ static inline int Depth_A610(cPS2GraphicsMan* self, t4Vector v)
     if (self->mMatricesValid == 0) {
         self->computeMatrices();
     }
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf5, %1\n"
         "lqc2      $vf10, %2\n"
@@ -5024,6 +5053,11 @@ static inline int Depth_A610(cPS2GraphicsMan* self, t4Vector v)
         : "=&r"(r)
         : "m"(*(sPtQuadF*)&self->mSortZScale), "m"(v), "r"((&self->mNetMatrix))
         : "memory");
+#else
+    t4Vector viewPoint = Mat4MulVec(&self->mNetMatrix, v);
+    float depth = MinOf(MaxOf(viewPoint.w * self->mSortZScale.w, 0.0f), self->mSortZScale.x);
+    r = (int)depth & 0xFFFF; // vmtir keeps the low 16 bits: VU0 integer registers are 16-bit
+#endif /* EE_INLINE_ASM */
     return (int)r;
 }
 
@@ -7170,6 +7204,7 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_projectToScreen);
 t4Vector cPS2GraphicsMan::projectToScreen(t4Vector* point)
 {
     t4Vector result;
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf10, 0x0(%1)\n"
         "lqc2      $vf1, 0x0(%2)\n"
@@ -7192,6 +7227,14 @@ t4Vector cPS2GraphicsMan::projectToScreen(t4Vector* point)
         : "r"(point), "r"((char*)&mNetMatrix),
           "m"(mScreenScale),
           "m"(mScreenOffset));
+#else
+    t4Vector clip = Mat4MulVec(&mNetMatrix, *point);
+    float invW = 1.0f / clip.w;
+    result.x = mScreenScale.x * (clip.x * invW) + mScreenOffset.x;
+    result.y = mScreenScale.y * (clip.y * invW) + mScreenOffset.y;
+    result.z = mScreenScale.z * (clip.z * invW) + mScreenOffset.z;
+    result.w = mScreenScale.w * (clip.w * invW) + mScreenOffset.w;
+#endif /* EE_INLINE_ASM */
     return result;
 }
 #endif
@@ -8679,11 +8722,20 @@ extern "C" int intc_handleVblankStart(int cause, void* graphicsMan)
 {
     if (cause != kINTC_VBLANK_S) {
         // PORT: PS2-only debug trap (assert).
+#if EE_INLINE_ASM
         __asm__ __volatile__("break 0");
+#else
+        PlatBreak(0);
+#endif /* EE_INLINE_ASM */
     }
     ((cPS2GraphicsMan*)graphicsMan)->handleVblank();
     // PORT: PS2-only: re-enable interrupts (EI).
+#if EE_INLINE_ASM
     __asm__ __volatile__("sync.l\n\tei");
+#else
+    PlatSyncMemory();
+    PlatEnableInterrupts();
+#endif /* EE_INLINE_ASM */
     return 1;
 }
 #endif
@@ -8733,11 +8785,20 @@ extern "C" int dmac_handleVif1End(int cause, void* graphicsMan)
 {
     if (cause != kDMAC_VIF1) {
         // PORT: PS2-only debug trap (assert).
+#if EE_INLINE_ASM
         __asm__ __volatile__("break 0");
+#else
+        PlatBreak(0);
+#endif /* EE_INLINE_ASM */
     }
     ((cPS2GraphicsMan*)graphicsMan)->handleVif1DmaEnd();
     // PORT: PS2-only: re-enable interrupts (EI).
+#if EE_INLINE_ASM
     __asm__ __volatile__("sync.l\n\tei");
+#else
+    PlatSyncMemory();
+    PlatEnableInterrupts();
+#endif /* EE_INLINE_ASM */
     return 1;
 }
 #endif
@@ -9235,7 +9296,11 @@ void cPS2GraphicsMan::flipDisplayBuffers(int en1, int waitVsync)
     gsPacket += 6;
     {
         unsigned int size = ((unsigned int)gsPacket & 0x0FFFFFFF) - (unsigned int)cPS2GraphicsMan_flipPacketBuffer;
+#if EE_INLINE_ASM
         __asm__ __volatile__("sync.l"); // PORT: EE memory barrier before the DMA kick
+#else
+        PlatSyncMemory();
+#endif /* EE_INLINE_ASM */
         dma_sendGifNormal((unsigned int)cPS2GraphicsMan_flipPacketBuffer, size >> 4, 6);
     }
 }
@@ -12322,6 +12387,7 @@ typedef int tMmiQuad __attribute__((mode(TI)));
 
 // PORT: hand-written MMI 4x4 transpose in place (lq/pextlw/pextuw/pcpyld/pcpyud/sq: no gcc 2.95 pattern); a port
 // swaps m[i][j] and m[j][i] in plain C.
+#if EE_INLINE_ASM
 #define MMI_TRANSPOSE4(m)                                                                                              \
     {                                                                                                                  \
         tMmiQuad r0_, r1_, r2_, r3_, t0_, t1_, t2_, t3_;                                                               \
@@ -12346,6 +12412,18 @@ typedef int tMmiQuad __attribute__((mode(TI)));
             : "r"(m)                                                                                                   \
             : "memory");                                                                                               \
     }
+#else
+// The host transposes through a plain array: element (i, j) of the result is element (j, i) of the input.
+#define MMI_TRANSPOSE4(m)                                                                                              \
+    {                                                                                                                  \
+        float in_[4][4], out_[4][4];                                                                                   \
+        __builtin_memcpy(in_, (m), sizeof(in_));                                                                       \
+        for (int i_ = 0; i_ < 4; i_++)                                                                                 \
+            for (int j_ = 0; j_ < 4; j_++)                                                                             \
+                out_[i_][j_] = in_[j_][i_];                                                                            \
+        __builtin_memcpy((m), out_, sizeof(out_));                                                                     \
+    }
+#endif /* EE_INLINE_ASM */
 
 // PORT: PS2-only VU0 inline asm (row 3 = m * v: translate in the matrix's own frame).
 static inline void Translate_9CB8(sMat_9CB8* m, const t4Vector& v)

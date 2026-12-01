@@ -678,9 +678,13 @@ extern int D_004A3AFC;
 // PORT: PS2-only inline asm (float absolute value).
 static inline float wakeAbsE398(float x)
 {
+#if EE_INLINE_ASM
     float r;
     __asm__("abs.s %0, %1" : "=f"(r) : "f"(x));
     return r;
+#else
+    return __builtin_fabsf(x);
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: the seed is reinterpreted as a float in [1,2) through memory (type pun).
@@ -1905,7 +1909,11 @@ static inline float wakeClampFE88(float v, float lo, float hi)
 {
     float r;
     if (v >= lo) {
+#if EE_INLINE_ASM
         r = v <? hi;
+#else
+        r = MinOf(v, hi);
+#endif /* EE_INLINE_ASM */
     } else {
         r = lo;
     }
@@ -4915,6 +4923,7 @@ static inline t4MatrixVu0 wakeMulMat55D8(const t4Matrix& a, const t4Matrix& b)
 // PORT: PS2-only VU0 inline asm (a += b).
 static inline void wakeAddEq55D8(t4Vector& a, const cQuad128& b)
 {
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf3, %0\n"
         "lqc2      $vf4, %1\n"
@@ -4923,11 +4932,20 @@ static inline void wakeAddEq55D8(t4Vector& a, const cQuad128& b)
         : "+m"(a)
         : "m"(b)
         : "memory");
+#else
+    t4Vector bv; // b holds a t4Vector's bits
+    __builtin_memcpy(&bv, &b, sizeof(bv));
+    a.x += bv.x;
+    a.y += bv.y;
+    a.z += bv.z;
+    a.w += bv.w;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (a -= b).
 static inline void wakeSubEq55D8(t4Vector& a, const cQuad128& b)
 {
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf3, %0\n"
         "lqc2      $vf4, %1\n"
@@ -4936,6 +4954,14 @@ static inline void wakeSubEq55D8(t4Vector& a, const cQuad128& b)
         : "+m"(a)
         : "m"(b)
         : "memory");
+#else
+    t4Vector bv; // b holds a t4Vector's bits
+    __builtin_memcpy(&bv, &b, sizeof(bv));
+    a.x -= bv.x;
+    a.y -= bv.y;
+    a.z -= bv.z;
+    a.w -= bv.w;
+#endif /* EE_INLINE_ASM */
 }
 
 /**

@@ -1575,6 +1575,7 @@ INCLUDE_ASM("render/bezierman", vu0_advanceRandom1);
 extern "C" void vu0_advanceRandom1(float* seed)
 {
     float rngState = *seed;
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "qmtc2.ni  %0, $vf3\n"
         "vrinit    R, $vf3x\n"
@@ -1582,6 +1583,9 @@ extern "C" void vu0_advanceRandom1(float* seed)
         "qmfc2.ni  %0, $vf3\n"
         : "=r"(rngState)
         : "0"(rngState));
+#else
+    rngState = Vu0RandomNext(rngState);
+#endif /* EE_INLINE_ASM */
     *seed = rngState;
 }
 #endif

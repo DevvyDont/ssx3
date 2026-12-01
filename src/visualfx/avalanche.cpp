@@ -198,9 +198,13 @@ static inline sV4_5778 vScale_5778(const sV4_5778& v, float s)
 // PORT: sqrt.s (sqrtf without errno check)
 static inline float Sqrt_5778(float x)
 {
+#if EE_INLINE_ASM
     float r;
     __asm__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
     return r;
+#else
+    return __builtin_sqrtf(x);
+#endif /* EE_INLINE_ASM */
 }
 
 static inline sV3_5778 Normalize_5778(const sV3_5778& v)

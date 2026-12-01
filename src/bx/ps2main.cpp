@@ -324,6 +324,7 @@ extern "C" void t4mat_invert(void* mat)
     adjoint(mat);
     float invDet = 1.0f / det;
     int scratch;
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "mfc1      %0, %2\n"
         "lqc2      $vf4, 0x0(%1)\n"
@@ -342,6 +343,14 @@ extern "C" void t4mat_invert(void* mat)
         : "=&r"(scratch)
         : "r"(mat), "f"(invDet)
         : "memory");
+#else
+    float elements[16];
+    __builtin_memcpy(elements, mat, sizeof(elements));
+    for (int k = 0; k < 16; k++) {
+        elements[k] *= invDet;
+    }
+    __builtin_memcpy(mat, elements, sizeof(elements));
+#endif /* EE_INLINE_ASM */
 }
 #endif
 

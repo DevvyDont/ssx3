@@ -1,5 +1,6 @@
 #include "common.h"
 #include "eeasm.h"
+#include "vu0.h"
 #include "bx/math3d.h"
 #include "vtable.h"
 #include "visualfx/fog.h"
@@ -353,6 +354,7 @@ struct sMat_C190;
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply, d = a * b).
 static inline void mulMat_C190(sMat_C190* d, const sMat_C190* a, const sMat_C190* b)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf4, 0x0(%1)\n"
         "lqc2      $vf5, 0x10(%1)\n"
@@ -385,6 +387,9 @@ static inline void mulMat_C190(sMat_C190* d, const sMat_C190* a, const sMat_C190
         :
         : "r"(d), "r"(a), "r"(b)
         : "memory");
+#else
+    Mat4MulVolatile(d, a, b); // sMat_C190 is still incomplete here
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix copy through VU0 registers).

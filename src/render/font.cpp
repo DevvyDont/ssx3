@@ -4495,6 +4495,7 @@ static inline void Rotate_5750(void* vvself, float* axis, float angle)
     r.m[1][3] = 0.0f;
     r.m[2][3] = 0.0f;
     r.m[3][3] = 1.0f;
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2      $vf4, 0x0(%0)\n"
@@ -4529,6 +4530,9 @@ static inline void Rotate_5750(void* vvself, float* axis, float angle)
         :
         : "r"(top), "r"(&r)
         : "memory");
+#else
+    Mat4MulInPlaceSetReorderVolatile(top, &r); // top = r * top
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (matrix-vector product into row 3).
@@ -4750,6 +4754,7 @@ int cPS2GraphicsMan::CalcSortZ(void* vec)
     if (mMatricesValid == 0) {
         cPS2GraphicsMan_computeMatrices(this);
     }
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf5, 0x5920(%1)\n"
         "lqc2      $vf10, 0x0(%2)\n"
@@ -4770,6 +4775,15 @@ int cPS2GraphicsMan::CalcSortZ(void* vec)
         : "=&r"(sortZ)
         : "r"(((void*)this)), "r"(vec), "r"((char*)&mNetMatrix)
         : "memory");
+#else
+    t4Vector point;
+    __builtin_memcpy(&point, vec, sizeof(point));
+    t4Vector viewPoint = Mat4MulVec(&mNetMatrix, point);
+    float depth = viewPoint.w * mSortZScale.w;
+    float maxDepth = mSortZScale.x;
+    depth = MinOf(MaxOf(depth, 0.0f), maxDepth);
+    sortZ = (int)depth & 0xFFFF; // vmtir keeps the low 16 bits: VU0 integer registers are 16-bit
+#endif /* EE_INLINE_ASM */
     return (int)sortZ;
 }
 #endif

@@ -341,6 +341,7 @@ INCLUDE_ASM("animation/animmodel", cAnimModel_setSkelMatrix);
 // PORT: index-first (int) address arithmetic (pointer in int).
 void cAnimModel::setSkelMatrix(int i, sAnimModelBone* animModelBone)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set push\n"
         ".set noreorder\n"
@@ -381,6 +382,10 @@ void cAnimModel::setSkelMatrix(int i, sAnimModelBone* animModelBone)
         :
         : "r"(animModelBone), "r"((t4Matrix*)((i << 6) + (int)SkelMatrices))
         : "memory");
+#else
+    QuatPosToMat4Volatile(&SkelMatrices[i], animModelBone->rot, animModelBone->pos);
+#endif /* EE_INLINE_ASM */
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set push\n"
         ".set noreorder\n"
@@ -402,6 +407,14 @@ void cAnimModel::setSkelMatrix(int i, sAnimModelBone* animModelBone)
         : "r"((t4Matrix*)((i << 6) + (int)SkelMatrices)), "r"((t4Matrix*)((i << 6) + (int)SkelMatricesScaled)),
                 "r"(this)
         : "memory");
+#else
+    const t4Matrix& bone = SkelMatrices[i];
+    t4Matrix& scaled = SkelMatricesScaled[i];
+    scaled.row[0] = Vec4Scale(bone.row[0], ScaleVect.x);
+    scaled.row[1] = Vec4Scale(bone.row[1], ScaleVect.y);
+    scaled.row[2] = Vec4Scale(bone.row[2], ScaleVect.z);
+    scaled.row[3] = Vec4Scale(bone.row[3], ScaleVect.w);
+#endif /* EE_INLINE_ASM */
 }
 #endif
 

@@ -1344,6 +1344,7 @@ struct sMtx_F068;
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply in place, d = b * d).
 static inline void vu0MulMatEq_F068(sMtx_F068* d, const sMtx_F068* b)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf4, 0x0(%0)\n"
         "lqc2      $vf5, 0x10(%0)\n"
@@ -1376,6 +1377,9 @@ static inline void vu0MulMatEq_F068(sMtx_F068* d, const sMtx_F068* b)
         :
         : "r"(d), "r"(b)
         : "memory");
+#else
+    Mat4MulVolatile(d, d, b); // d = b * d; sMtx_F068 is still incomplete here
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix copy through VU0 registers).

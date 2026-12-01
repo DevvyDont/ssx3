@@ -2812,4 +2812,26 @@ static inline void Mat4CopySwappedVolatile(void* dst, const void* src)
 #endif
 }
 
+#if !EE_INLINE_ASM
+/**
+ * The host's model of the VU0 random unit, for the PS2 code that issues `vrinit R` (R = 1.0's exponent with the
+ * seed's 23 mantissa bits) and then `vrnext` (one step of R's shift register, fed back from bits 4 and 22) as asm.
+ * Returns the new R: a float in [1, 2).
+ */
+static inline float Vu0RandomNext(float seed)
+{
+    const unsigned int kOneBits = 0x3F800000;
+    const unsigned int kMantissaMask = 0x007FFFFF;
+    union {
+        float value;
+        unsigned int bits;
+    } word;
+    word.value = seed;
+    unsigned int state = kOneBits | (word.bits & kMantissaMask);
+    state = ((state << 1) ^ ((state >> 4) & 1) ^ ((state >> 22) & 1)) & kMantissaMask;
+    word.bits = kOneBits | state;
+    return word.value;
+}
+#endif /* !EE_INLINE_ASM */
+
 #endif /* VU0_H */

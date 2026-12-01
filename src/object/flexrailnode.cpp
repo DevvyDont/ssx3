@@ -387,6 +387,7 @@ typedef int tMmiQuad __attribute__((mode(TI)));
 
 // PORT: hand-written MMI 4x4 transpose in place (lq/pextlw/pextuw/pcpyld/pcpyud/sq: no gcc 2.95 pattern); a port
 // swaps m[i][j] and m[j][i] in plain C.
+#if EE_INLINE_ASM
 #define MMI_TRANSPOSE4(m)                                                                                              \
     {                                                                                                                  \
         tMmiQuad r0_, r1_, r2_, r3_, t0_, t1_, t2_, t3_;                                                               \
@@ -411,6 +412,18 @@ typedef int tMmiQuad __attribute__((mode(TI)));
             : "r"(m)                                                                                                   \
             : "memory");                                                                                               \
     }
+#else
+// The host transposes through a plain array: element (i, j) of the result is element (j, i) of the input.
+#define MMI_TRANSPOSE4(m)                                                                                              \
+    {                                                                                                                  \
+        float in_[4][4], out_[4][4];                                                                                   \
+        __builtin_memcpy(in_, (m), sizeof(in_));                                                                       \
+        for (int i_ = 0; i_ < 4; i_++)                                                                                 \
+            for (int j_ = 0; j_ < 4; j_++)                                                                             \
+                out_[i_][j_] = in_[j_][i_];                                                                            \
+        __builtin_memcpy((m), out_, sizeof(out_));                                                                     \
+    }
+#endif /* EE_INLINE_ASM */
 
 static inline void set4_92A8(t4Vector& r, float x, float y, float z, float w)
 {
@@ -790,6 +803,7 @@ typedef int tMmiQuad __attribute__((mode(TI)));
 
 // PORT: hand-written MMI 4x4 transpose in place (lq/pextlw/pextuw/pcpyld/pcpyud/sq: no gcc 2.95 pattern); a port
 // swaps m[i][j] and m[j][i] in plain C.
+#if EE_INLINE_ASM
 #define MMI_TRANSPOSE4(m)                                                                                              \
     {                                                                                                                  \
         tMmiQuad r0_, r1_, r2_, r3_, t0_, t1_, t2_, t3_;                                                               \
@@ -814,6 +828,18 @@ typedef int tMmiQuad __attribute__((mode(TI)));
             : "r"(m)                                                                                                   \
             : "memory");                                                                                               \
     }
+#else
+// The host transposes through a plain array: element (i, j) of the result is element (j, i) of the input.
+#define MMI_TRANSPOSE4(m)                                                                                              \
+    {                                                                                                                  \
+        float in_[4][4], out_[4][4];                                                                                   \
+        __builtin_memcpy(in_, (m), sizeof(in_));                                                                       \
+        for (int i_ = 0; i_ < 4; i_++)                                                                                 \
+            for (int j_ = 0; j_ < 4; j_++)                                                                             \
+                out_[i_][j_] = in_[j_][i_];                                                                            \
+        __builtin_memcpy((m), out_, sizeof(out_));                                                                     \
+    }
+#endif /* EE_INLINE_ASM */
 
 static inline void set4_A0B0(t4Vector& r, float x, float y, float z, float w)
 {

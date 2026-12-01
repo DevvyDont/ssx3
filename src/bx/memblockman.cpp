@@ -1,4 +1,6 @@
 #include "common.h"
+#include "eeasm.h"
+#include "plat/eesystem.h"
 #include "vtable.h"
 #include "bx/appman.h"
 #include "bx/execman.h"
@@ -592,6 +594,7 @@ extern "C" void vu0_restoreMacFlags(int flags)
         rhs[i] = component;
         flags <<= 1;
     }
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "qmfc2.ni   $8, $vf1\n"
         "qmfc2.ni   $9, $vf2\n"
@@ -604,6 +607,9 @@ extern "C" void vu0_restoreMacFlags(int flags)
         :
         : "m"(lhs[0]), "m"(rhs[0])
         : "$8", "$9");
+#else
+    // The host has no VU0 MAC flags: the values above only feed the PS2's flag-setting multiply.
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
@@ -623,6 +629,7 @@ INCLUDE_ASM("bx/memblockman", vu0_saveState);
 // PORT: PS2-only VU0 state save (VF1-VF31, MAC/status/Q/clip flags, ACC) to a 0x210-byte buffer.
 extern "C" void vu0_saveState(void* buf)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set push\n"
         ".set noreorder\n"
@@ -673,6 +680,9 @@ extern "C" void vu0_saveState(void* buf)
         :
         : "r"(buf)
         : "$8", "$9", "memory");
+#else
+    // The host has no VU0 register state to save (no interrupt context switches it).
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
@@ -692,6 +702,7 @@ extern "C" void vu0_restoreMacFlags(int status);
 // PORT: PS2-only VU0 state restore (inverse of vu0_saveState): VF1-VF31, flags, ACC.
 extern "C" void vu0_restoreState(void* buf)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set push\n"
         ".set noreorder\n"
@@ -712,7 +723,11 @@ extern "C" void vu0_restoreState(void* buf)
         :
         : "r"(buf)
         : "$8", "$9", "memory");
+#else
+    // The host has no VU0 register state to restore (vu0_saveState saves none).
+#endif /* EE_INLINE_ASM */
     vu0_restoreMacFlags(*(int*)((char*)buf + 0x200));
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set push\n"
         ".set noreorder\n"
@@ -748,6 +763,9 @@ extern "C" void vu0_restoreState(void* buf)
         :
         : "r"(buf)
         : "$8", "$9", "memory");
+#else
+    // The host has no VU0 registers to restore.
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
@@ -768,6 +786,7 @@ INCLUDE_ASM("bx/memblockman", intc_callWithFpuSaved);
 // handler call and re-enables interrupts (sync; ei). Needs a native replacement off-PS2.
 extern "C" int intc_callWithFpuSaved(int handlerArg, void (*handler)(int))
 {
+#if EE_INLINE_ASM
     int save[32];
     __asm__ __volatile__(
         "mfc1 $2, $f0\n\tsw $2, %0\n\t"
@@ -868,6 +887,13 @@ extern "C" int intc_callWithFpuSaved(int handlerArg, void (*handler)(int))
         : "$2");
     __asm__ __volatile__("sync\n\tei");
     return 1;
+#else
+    // The host runs no handler in interrupt context: there are no FPU registers to save around it.
+    handler(handlerArg);
+    PlatSyncMemory();
+    PlatEnableInterrupts();
+    return 1;
+#endif /* EE_INLINE_ASM */
 }
 #endif
 

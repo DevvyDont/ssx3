@@ -1,4 +1,6 @@
 #include "common.h"
+#include "eeasm.h"
+#include "plat/eesystem.h"
 #include "eevarargs.h"
 #include "ealib/hlafile.h"
 #include "ealib/filesys.h"
@@ -5790,6 +5792,7 @@ extern int unpacksizez_2190(int) __asm__("unpacksizez");
 extern int unpackz_2190(int, int) __asm__("unpackz");
 extern void func_003E6574_2190(int, int, int) __asm__("MEM_copy");
 // PORT: PS2-only data-cache index writeback loop (sync + cache op 0x14, way 0/1, 64 sets of 64 bytes).
+#if EE_INLINE_ASM
 #define DCACHE_WB_ALL_2190() __asm__ volatile( \
     ".set push\n\t" \
     ".set noreorder\n\t" \
@@ -5806,6 +5809,9 @@ extern void func_003E6574_2190(int, int, int) __asm__("MEM_copy");
     "nop\n\t" \
     "nop\n\t" \
     ".set pop" : : : "$8", "$9", "memory")
+#else
+#define DCACHE_WB_ALL_2190() PlatFlushDataCache()
+#endif /* EE_INLINE_ASM */
 int FILE_loadpackz_impl(int a, int size) __asm__("FILE_loadpackz");
 /**
  * Loads a file and unpacks it if it is compressed; returns the (unpacked) data.
@@ -5909,6 +5915,7 @@ int FILE_loadpackatz_pkz(int name, int dst, int max) {
     MEM_copy_pkz(dst, buffer, size);
     gFileSysOpts.free((void *)buffer);
     /* PORT: hand-written data-cache writeback loop (see the PORT line above the function). */
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set push\n\t"
         ".set noreorder\n\t"
@@ -5925,6 +5932,9 @@ int FILE_loadpackatz_pkz(int name, int dst, int max) {
         "nop\n\t"
         "nop\n\t"
         ".set pop" : : : "$8", "$9", "memory");
+#else
+    PlatFlushDataCache();
+#endif /* EE_INLINE_ASM */
     return size;
 }
 #endif
@@ -6809,7 +6819,12 @@ void iSignalSema_3588(int) __asm__("iSignalSema");
 void CDVD_signalAlarmSema(int alarmId, int alarmTime, int semaId) {
     iSignalSema_3588(semaId);
     // PORT: MIPS sync + EE ei (no C equivalent)
+#if EE_INLINE_ASM
     __asm__ volatile("sync\n\tei");
+#else
+    PlatSyncMemory();
+    PlatEnableInterrupts();
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
@@ -7693,7 +7708,11 @@ extern void REAL_restore(void);
  */
 void REAL_exit(void) {
     REAL_restore();
+#if EE_INLINE_ASM
     __asm__ volatile("break 0xFFFF");  // PORT: trap
+#else
+    PlatBreak(0xFFFF);
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
@@ -7923,7 +7942,12 @@ int tmrint(void) {
             bInTimerSubroutine = 0;
         }
     }
+#if EE_INLINE_ASM
     __asm__ volatile("sync.l\n\tei");
+#else
+    PlatSyncMemory();
+    PlatEnableInterrupts();
+#endif /* EE_INLINE_ASM */
     return 0;
 }
 #endif
@@ -9435,7 +9459,11 @@ extern int DEBUG_breakEnabled[];
  */
 void DEBUG_breakIfEnabled(void) {
     if (DEBUG_breakEnabled[0] != 0) {
+#if EE_INLINE_ASM
         __asm__ volatile("break 6");  // PORT: trap
+#else
+        PlatBreak(6);
+#endif /* EE_INLINE_ASM */
     }
 }
 #endif
@@ -9638,6 +9666,7 @@ INCLUDE_ASM("ealib/seg_2DCAE8", MEM_copy);
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: PS2-only hand-written memcpy (0x80-byte lq/sq blocks, ld/sd and byte tails, unfilled delay slots; it branches into MEM_copy_2, which jumps back into it); the whole
 // body is one asm block so the PS2 build stays byte-exact. A port replaces this function.
+#if EE_INLINE_ASM
 __asm__(
     ".set push\n.set noreorder\n.set noat\n"
     ".text\n.align 2\n.globl MEM_copy\n.type MEM_copy, @function\nMEM_copy:\n"
@@ -9709,6 +9738,22 @@ __asm__(
     "nop\n"
     ".size MEM_copy, . - MEM_copy\n"
     ".set pop\n");
+#else
+/**
+ * Copies n bytes from src to dst, byte by byte (the host's version; the PS2 routine moves quadword blocks).
+ *
+ * @param dst  destination
+ * @param src  source
+ * @param n    number of bytes to copy
+ */
+void MEM_copy(void *dst, const void *src, int n) {
+    unsigned char *dstBytes = (unsigned char *)dst;
+    const unsigned char *srcBytes = (const unsigned char *)src;
+    while (n-- > 0) {
+        *dstBytes++ = *srcBytes++;
+    }
+}
+#endif /* EE_INLINE_ASM */
 #endif
 
 //100%
@@ -9717,6 +9762,7 @@ INCLUDE_ASM("ealib/seg_2DCAE8", MEM_copy_2);
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: PS2-only hand-written byte-align head of the memcpy above (jumps back into MEM_copy once the destination is 16-byte aligned); the whole
 // body is one asm block so the PS2 build stays byte-exact. A port replaces this function.
+#if EE_INLINE_ASM
 __asm__(
     ".set push\n.set noreorder\n.set noat\n"
     ".text\n.align 2\n.globl MEM_copy_2\n.type MEM_copy_2, @function\nMEM_copy_2:\n"
@@ -9735,6 +9781,19 @@ __asm__(
     "nop\n"
     ".size MEM_copy_2, . - MEM_copy_2\n"
     ".set pop\n");
+#else
+/**
+ * Copies n bytes from src to dst. On the PS2 this is MEM_copy's alignment head, which continues the copy inside
+ * MEM_copy; the host's version is the whole copy.
+ *
+ * @param dst  destination
+ * @param src  source
+ * @param n    number of bytes to copy
+ */
+void MEM_copy_2(void *dst, const void *src, int n) {
+    MEM_copy(dst, src, n);
+}
+#endif /* EE_INLINE_ASM */
 #endif
 
 //100%

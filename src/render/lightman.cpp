@@ -2,6 +2,7 @@
 #include "common.h"
 #include "eefpu.h"
 #include "vu0.h"
+#include "plat/eesystem.h"
 #include "render/bxps2tex.h"
 #include "visualfx/worldlightman.h"
 #include "render/ps2scratchpad.h"
@@ -1084,7 +1085,11 @@ unsigned int cPS2ScratchPad::flushBuffer(int size, int flags)
     }
     size >>= 4;
     // PORT: EE sync (memory barrier before kicking the DMA)
+#if EE_INLINE_ASM
     __asm__ __volatile__("sync");
+#else
+    PlatSyncMemory();
+#endif /* EE_INLINE_ASM */
     dma_copyFromScratchpad((int)mBlockAddr[mDMABlock], mBlockMainAddr[mDMABlock], size, flags);
     int cur = mDMABlock;
     unsigned int retAddr = mBlockMainAddr[cur] + (size << 4);

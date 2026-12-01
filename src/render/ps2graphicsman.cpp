@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "eeasm.h"
 #include "bx/math3d.h"
 #include "render/bxps2tex.h"
 #include "render/graphicsman.h"
@@ -238,9 +239,15 @@ void* operator_new_7440(unsigned int size, const char* tag, int flags, int d) __
 // Volatile: the target keeps each log2 in order (zero-extend, plzcw, truncate) before the next.
 static inline int texLog2_7440(unsigned int x)
 {
+#if EE_INLINE_ASM
     long r;
     __asm__ __volatile__("plzcw %0, %1\n\txori %0, %0, 0x1f\n\taddiu %0, %0, -1" : "=r"(r) : "r"((unsigned long)x));
     return r;
+#else
+    // plzcw counts the bits after the sign bit that equal it: this is floor(log2(x)) for x > 0 and -1 for x = 0
+    unsigned int bits = (int)x < 0 ? ~x : x;
+    return bits == 0 ? -1 : 31 - __builtin_clz(bits);
+#endif /* EE_INLINE_ASM */
 }
 
 // GS pixel storage mode -> bits per pixel

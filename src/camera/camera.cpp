@@ -567,6 +567,7 @@ static inline t4Vector operator+(const t4Vector& a, const t4Vector& b)
 // PORT: PS2-only VU0 inline asm (unit quaternion -> rotation matrix, row 3 = identity).
 static inline void QuatToMtx_E668(const t4Vector* q, t4Matrix* m)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2       $vf4, 0x0(%1)\n"
@@ -605,6 +606,9 @@ static inline void QuatToMtx_E668(const t4Vector* q, t4Matrix* m)
         :
         : "r"(m), "r"(q)
         : "memory");
+#else
+    QuatToMat4Volatile(m, *q);
+#endif /* EE_INLINE_ASM */
 }
 
 static inline float bracket_E668(float lo, float v, float hi)
@@ -3832,9 +3836,13 @@ extern "C" void* cLookAtChaseAlgorithm_verify(void* self);
 // PORT: PS2 sqrt.s asm helper; use sqrtf on PC.
 static inline float Sqrt_163010(float x)
 {
+#if EE_INLINE_ASM
     float r;
     __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x));
     return r;
+#else
+    return __builtin_sqrtf(x);
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (4-component vector length).
@@ -3937,7 +3945,11 @@ extern "C" void cLookAtChaseAlgorithm_updateFollowDistance_impl(char* self, char
     if (reducedSpeed < 0.0f)
         reducedSpeed = 0.0f;
     float idealDist = stoppedDist + distPerSpeed * (reducedSpeed * 9.999999747378752e-05f) * Sqrt_163010(reducedSpeed);
+#if EE_INLINE_ASM
     idealDist = (stoppedDist * 5.0f) <? (idealDist >? stoppedDist);
+#else
+    idealDist = MinOf(stoppedDist * 5.0f, MaxOf(idealDist, stoppedDist));
+#endif /* EE_INLINE_ASM */
     if (*(float*)(self + 0x1EC) < *(float*)(trig + 0x4C))
         *(float*)(self + 0x1E8) = boostDist * Sqrt_163010(*(float*)(trig + 0x4C));
     float extra = (*(float*)(self + 0x1E8) - boostBleed) >? 0.0f;

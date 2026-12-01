@@ -1752,6 +1752,7 @@ static inline sVec4W Rot_EB98(const sVec4W& q, const sVec4W& v)
 // PORT: PS2-only VU0 macro-mode asm (quaternion + position to a 4x4 matrix).
 static inline void QuatToMat_EB98(void* dst, const sVec4W* q, const sVec4W* p)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2       $vf4, 0(%1)\n"
         "lqc2       $vf3, 0(%2)\n"
@@ -1789,6 +1790,9 @@ static inline void QuatToMat_EB98(void* dst, const sVec4W* q, const sVec4W* p)
         :
         : "r"(dst), "r"(q), "r"(p)
         : "memory");
+#else
+    QuatPosToMat4Volatile(dst, *q, *p);
+#endif /* EE_INLINE_ASM */
 }
 
 static inline sVec4W AxisAngle_EB98(const sVec4W& axis, float angle)

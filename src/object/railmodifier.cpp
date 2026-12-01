@@ -3,6 +3,7 @@
 #include "minmax.h"
 #include "eefpu.h"
 #include "vu0.h"
+#include "plat/eesystem.h"
 #include "bx/floatbits.h"
 #include "object/effectmodifier.h"
 #include "render/particle.h"
@@ -5155,6 +5156,7 @@ typedef int tMmiQuad __attribute__((mode(TI)));
 
 // PORT: hand-written MMI 4x4 transpose in place (lq/pextlw/pextuw/pcpyld/pcpyud/sq: no gcc 2.95 pattern); a port
 // swaps m[i][j] and m[j][i] in plain C.
+#if EE_INLINE_ASM
 #define MMI_TRANSPOSE4(m)                                                                                              \
     {                                                                                                                  \
         tMmiQuad r0_, r1_, r2_, r3_, t0_, t1_, t2_, t3_;                                                               \
@@ -5179,6 +5181,18 @@ typedef int tMmiQuad __attribute__((mode(TI)));
             : "r"(m)                                                                                                   \
             : "memory");                                                                                               \
     }
+#else
+// The host transposes through a plain array: element (i, j) of the result is element (j, i) of the input.
+#define MMI_TRANSPOSE4(m)                                                                                              \
+    {                                                                                                                  \
+        float in_[4][4], out_[4][4];                                                                                   \
+        __builtin_memcpy(in_, (m), sizeof(in_));                                                                       \
+        for (int i_ = 0; i_ < 4; i_++)                                                                                 \
+            for (int j_ = 0; j_ < 4; j_++)                                                                             \
+                out_[i_][j_] = in_[j_][i_];                                                                            \
+        __builtin_memcpy((m), out_, sizeof(out_));                                                                     \
+    }
+#endif /* EE_INLINE_ASM */
 
 /**
  * Builds a rail segment's cubic coefficient matrix from four control points.
@@ -6604,6 +6618,7 @@ INCLUDE_ASM("object/railmodifier", saveFpuRegisters);
 // PORT: PS2-only inline asm (dump all 32 FPU registers as 64-bit words into buf).
 extern "C" void saveFpuRegisters(void* buf)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set push\n"
         ".set noreorder\n"
@@ -6676,6 +6691,9 @@ extern "C" void saveFpuRegisters(void* buf)
         :
         : "r"(buf)
         : "$2", "memory");
+#else
+    // The host's handlers run in no interrupt context: the FPU registers need no saving.
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
@@ -6691,6 +6709,7 @@ INCLUDE_ASM("object/railmodifier", restoreFpuRegisters);
 // no FPU clobbers so the compiler doesn't save/restore $f20-$f31 around it).
 extern "C" void restoreFpuRegisters(void* buf)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set push\n"
         ".set noreorder\n"
@@ -6763,6 +6782,9 @@ extern "C" void restoreFpuRegisters(void* buf)
         :
         : "r"(buf)
         : "$2", "memory");
+#else
+    // The host's handlers run in no interrupt context: saveFpuRegisters saved nothing.
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
@@ -6794,7 +6816,12 @@ extern "C" int intc_handleVif1(void)
     table->mCounters[0].count++;
     restoreFpuRegisters(buf);
     // PORT: PS2-only: re-enable interrupts (EI).
+#if EE_INLINE_ASM
     __asm__ __volatile__("sync.l\n\tei");
+#else
+    PlatSyncMemory();
+    PlatEnableInterrupts();
+#endif /* EE_INLINE_ASM */
     return 1;
 }
 #endif
@@ -6816,7 +6843,12 @@ extern "C" int intc_handleVu1(void)
     saveFpuRegisters(buf);
     restoreFpuRegisters(buf);
     // PORT: PS2-only: re-enable interrupts (EI).
+#if EE_INLINE_ASM
     __asm__ __volatile__("sync.l\n\tei");
+#else
+    PlatSyncMemory();
+    PlatEnableInterrupts();
+#endif /* EE_INLINE_ASM */
     return 1;
 }
 #endif
@@ -7698,7 +7730,11 @@ extern "C" void cPS2DeferManager_buildDmaChains(sRmBatch_3490* self, int* pktAdd
     pkt += 2;
     *pktAddr = (int)pkt & 0x0FFFFFFF;
     // PORT: EE `sync` (orders the uncached DMA-tag writes); no C equivalent.
+#if EE_INLINE_ASM
     __asm__ __volatile__("sync");
+#else
+    PlatSyncMemory();
+#endif /* EE_INLINE_ASM */
     vramHeap_moveLinksFromScratchpad(obj->mMainHeap);
     cPS2ScratchPad_setLayout(ring, saved);
 }
@@ -8834,9 +8870,15 @@ INCLUDE_ASM("object/railmodifier", vramHeap_fileBlock);
 // the size-class multiply, as in the target schedule.
 static inline int railFloorLog2_60A8(int x)
 {
+#if EE_INLINE_ASM
     int64_t r;
     __asm__ __volatile__("plzcw %0, %1\n\txori %0, %0, 0x1f\n\taddiu %0, %0, -1" : "=r"(r) : "r"(x));
     return r;
+#else
+    // plzcw counts the bits after the sign bit that equal it: this is floor(log2(x)) for x > 0 and -1 for x = 0
+    unsigned int bits = x < 0 ? ~x : x;
+    return bits == 0 ? -1 : 31 - __builtin_clz(bits);
+#endif /* EE_INLINE_ASM */
 }
 
 /**
@@ -9174,9 +9216,15 @@ INCLUDE_ASM("object/railmodifier", vramHeap_findFreeBlock);
 // PORT: PS2-only MMI count-leading-sign-bits (plzcw); off-PS2 use a clz builtin.
 static inline int railFloorLog2(int x)
 {
+#if EE_INLINE_ASM
     int64_t r;
     __asm__("plzcw %0, %1\n\txori %0, %0, 0x1f\n\taddiu %0, %0, -1" : "=r"(r) : "0"(x));
     return r;
+#else
+    // plzcw counts the bits after the sign bit that equal it: this is floor(log2(x)) for x > 0 and -1 for x = 0
+    unsigned int bits = x < 0 ? ~x : x;
+    return bits == 0 ? -1 : 31 - __builtin_clz(bits);
+#endif /* EE_INLINE_ASM */
 }
 
 /**
@@ -9249,9 +9297,15 @@ extern "C" void vramHeap_freeBlock(void* selfp, int idx);
 // schedule keeps the prologue and the loop constants on either side of it.
 static inline int railFloorLog2v(int x)
 {
+#if EE_INLINE_ASM
     int64_t r;
     __asm__ __volatile__("plzcw %0, %1\n\txori %0, %0, 0x1f\n\taddiu %0, %0, -1" : "=r"(r) : "0"(x));
     return r;
+#else
+    // plzcw counts the bits after the sign bit that equal it: this is floor(log2(x)) for x > 0 and -1 for x = 0
+    unsigned int bits = x < 0 ? ~x : x;
+    return bits == 0 ? -1 : 31 - __builtin_clz(bits);
+#endif /* EE_INLINE_ASM */
 }
 
 /**
