@@ -8139,37 +8139,6 @@ int* luno_cLunoVar_castInt(void*);
         *luno_cLunoVar_castInt(ret) = r_; \
     } while (0)
 
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector vSub_1FBE38(const t4Vector &a, const t4Vector &b) {
-    t4Vector result;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(result)
-        : "m"(a), "m"(b));
-    return result;
-}
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float vLen_1FBE38(const t4Vector &v) {
-    float length;
-    int bits;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(length), "=&r"(bits)
-        : "m"(v));
-    return length;
-}
 // True when the race slot (-1 = none) holds a rider that is not computer-controlled.
 // Defaults record of this camera-shake binding; keyword indexes the shake keyword table (the prototype asserts
 // dp->Index < kNumCameraShakeKeywords).
@@ -8247,8 +8216,8 @@ extern "C" cLunoValue CameraShakeFunc(int n, luno_cLunoCArg *params) {
                 const t4Vector *rp = game->AI->Players[i]->getPosition();
                 cInstanceNode *node = obj->m_pActiveNode;
                 const t4Matrix *rootTransform = node ? node->getRootTransform() : (const t4Matrix*)&obj->m_fmTransform;
-                t4Vector delta = vSub_1FBE38(*rp, trans_50F0(rootTransform));
-                float dist = vLen_1FBE38(delta);
+                t4Vector delta = Vec4SubNoClobber(*rp, trans_50F0(rootTransform));
+                float dist = Vec4Length(delta);
                 cRider& rider = *game->AI->Players[i];
                 int view = rider.mViewIndex;
                 if (rider.mIsLocal)

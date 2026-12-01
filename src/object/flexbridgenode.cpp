@@ -209,26 +209,6 @@ static inline t4Vector flexVecAdd(const t4Vector& a, const t4Vector& b)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (v * s).
-static inline t4Vector flexVecScale(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        ".set pop\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
 /**
  * Places the flex bridge's spring segments and records its end offsets.
  *
@@ -241,7 +221,7 @@ void cFlexBridgeNode::initSpringNodes()
     int n = Mesh.Width;
     tSpringNode* seg = Mesh.Nodes;
     for (int i = 0; i < Mesh.Width; i++, seg++) {
-        seg->P = flexVecAdd(Verts[i], flexVecScale(flexVecSub(Verts[n + i], Verts[i]), 0.5f));
+        seg->P = flexVecAdd(Verts[i], Vec4ScaleNoReorder(flexVecSub(Verts[n + i], Verts[i]), 0.5f));
     }
     seg = Mesh.Nodes;
     BottomRightOffset = flexVecSub(Verts[0], seg->P);
@@ -258,23 +238,6 @@ INCLUDE_ASM("object/flexbridgenode", cFlexBridgeNode_applyForce);
 
 
 
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0Scale_6E38(float s, const t4Vector& v)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
 static inline t4Vector Pos_6E38(const t4Matrix* m)
 {
     return m->row[3];
@@ -283,7 +246,7 @@ static inline t4Vector Pos_6E38(const t4Matrix* m)
 static inline t4Vector ToLocal_6E38(const t4Matrix* m, const t4Vector& v)
 {
     t4Vector r;
-    t4Vector f = Vec4Sub(v, vu0Scale_6E38(v.w, Pos_6E38(m)));
+    t4Vector f = Vec4Sub(v, Vec4Scale(v.w, Pos_6E38(m)));
     r.x = m->row[0].x * f.x + m->row[0].y * f.y + m->row[0].z * f.z;
     r.y = m->row[1].x * f.x + m->row[1].y * f.y + m->row[1].z * f.z;
     r.z = m->row[2].x * f.x + m->row[2].y * f.y + m->row[2].z * f.z;
@@ -319,7 +282,7 @@ void cFlexBridgeNode::applyForce(const tIntersectInfo& intInfo, const t4Vector& 
     float yoffset = Vec4Dot(relPos, y);
     int seg = intInfo.Face / 2;
     tSpringNode* pNode = data->Mesh.Nodes;
-    Vec4AddInPlaceSplitByValue(pNode[seg].F, vu0Scale_6E38(data->Mesh.ForceScale, ToLocal_6E38(transform, force)));
+    Vec4AddInPlaceSplitByValue(pNode[seg].F, Vec4Scale(data->Mesh.ForceScale, ToLocal_6E38(transform, force)));
     pNode[seg].T += Torque_6E38(data->Mesh.TorqueScale, n, force) * yoffset;
 }
 #endif
@@ -329,22 +292,6 @@ INCLUDE_ASM("object/flexbridgenode", cFlexBridgeNode_updateIntersectInfo);
 #ifdef SKIP_ASM
 
 extern t4Vector t4vect_XAxis_70D0 __asm__("t4vect_XAxis");
-
-// PORT: PS2-only VU0 inline asm (*v * s).
-static inline t4Vector vu0ScaleP_70D0(const t4Vector* v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "o"(*v), "f"(s));
-    return r;
-}
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix times vector).
 static inline t4Vector vu0MtxMul_70D0(const t4Vector* m, const t4Vector& v)
@@ -397,7 +344,7 @@ void cFlexBridgeNode::updateIntersectInfo(tIntersectInfo& intInfo)
         tSpringNode* ents = Mesh.Nodes;
         t4Vector* matrix = (t4Vector*)getRootTransform();
         tSpringNode* entry = (tSpringNode*)(pairIndex * 0x50 + (int)ents);
-        t4Vector axisVec = vu0MtxMul_70D0(matrix, vu0ScaleP_70D0(&t4vect_XAxis_70D0, entry->W));
+        t4Vector axisVec = vu0MtxMul_70D0(matrix, Vec4ScaleOffsettableNoClobber(&t4vect_XAxis_70D0, entry->W));
         t4Vector arm = Vec4SubNoClobber(intInfo.Ipos, vu0MtxMul_70D0(matrix, entry->P));
         t4Vector pointVelocity = Vec4AddNoClobber(vu0MtxMul_70D0(matrix, entry->V), Vec3CrossNoClobber(arm, axisVec));
         Vec4AddInPlaceNoClobber(intInfo.Ivel, pointVelocity);

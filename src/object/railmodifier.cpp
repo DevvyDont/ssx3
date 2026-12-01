@@ -581,47 +581,6 @@ static inline t4Vector vu0MtxMul_C698(const sRmMat44* m, const t4Vector& v)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm (dot product).
-static inline float vu0Dot_C698(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int bits;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(bits)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float vu0Length_C698(const t4Vector& v)
-{
-    float r;
-    int bits;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(bits)
-        : "m"(v));
-    return r;
-}
-
 // Point on a cubic segment at parameter param.
 static inline t4Vector evalSeg_C698(const sRmMat44* c, float param)
 {
@@ -707,15 +666,15 @@ void cRailModifier::splineIntersect(t4Vector* box, t4Vector* box2, const t4Vecto
             vu0CopyMat_C698(&segMat, &product);
         }
         pos = evalSeg_C698(&segMat, tLo);
-        float best = vu0Length_C698(Vec4Sub(*point, pos));
+        float best = Vec4Length(Vec4Sub(*point, pos));
         int bestIdx = 0;
         int k;
         for (k = 1; k < 5; k++) {
             next = evalSeg_C698(&segMat, k * 0.25f);
             dir = Vec4Sub(next, pos);
-            float proj = vu0Dot_C698(Vec4Sub(*point, pos), dir) / vu0Dot_C698(dir, dir);
+            float proj = Vec4Dot(Vec4Sub(*point, pos), dir) / Vec4Dot(dir, dir);
             dir = Vec4Add(pos, Vec4Scale(dir, clamp_C698(proj, 0.0f, 1.0f)));
-            float pointDist = vu0Length_C698(Vec4Sub(*point, dir));
+            float pointDist = Vec4Length(Vec4Sub(*point, dir));
             if (pointDist < best) {
                 best = pointDist;
                 bestIdx = k;
@@ -732,15 +691,15 @@ void cRailModifier::splineIntersect(t4Vector* box, t4Vector* box2, const t4Vecto
         // evaluations; their lengths drop out).
         float fa, fb, fc, fd;
         pos = evalSeg_C698(&segMat, tLo);
-        fa = vu0Length_C698(Vec4Sub(pos, *point));
+        fa = Vec4Length(Vec4Sub(pos, *point));
         pos = evalSeg_C698(&segMat, tc);
-        fc = vu0Length_C698(Vec4Sub(pos, *point));
+        fc = Vec4Length(Vec4Sub(pos, *point));
         pos = evalSeg_C698(&segMat, td);
-        fd = vu0Length_C698(Vec4Sub(pos, *point));
+        fd = Vec4Length(Vec4Sub(pos, *point));
         float hitT = td;
         float dist = fd;
         pos = evalSeg_C698(&segMat, tHi);
-        fb = vu0Length_C698(Vec4Sub(pos, *point));
+        fb = Vec4Length(Vec4Sub(pos, *point));
         for (k = 0; k < 24; k++) {
             if (fsAbs_C698(tHi - tLo) <= 0.0005f) {
                 break;
@@ -750,7 +709,7 @@ void cRailModifier::splineIntersect(t4Vector* box, t4Vector* box2, const t4Vecto
                 tc = td;
                 td = tc * 0.618034f + tHi * 0.381966f;
                 pos = evalSeg_C698(&segMat, td);
-                float probeDist = vu0Length_C698(Vec4Sub(pos, *point));
+                float probeDist = Vec4Length(Vec4Sub(pos, *point));
                 fc = fd;
                 fd = probeDist;
                 hitT = td;
@@ -760,7 +719,7 @@ void cRailModifier::splineIntersect(t4Vector* box, t4Vector* box2, const t4Vecto
                 td = tc;
                 tc = td * 0.618034f + tLo * 0.381966f;
                 pos = evalSeg_C698(&segMat, tc);
-                float probeDist = vu0Length_C698(Vec4Sub(pos, *point));
+                float probeDist = Vec4Length(Vec4Sub(pos, *point));
                 fd = fc;
                 fc = probeDist;
                 hitT = tc;
@@ -1124,28 +1083,6 @@ struct sV4c_DA70 {
     sV4c_DA70(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
 } __attribute__((aligned(16)));
 
-// PORT: PS2-only VU0 inline asm (dst = v rotated by quaternion q).
-static inline void QuatRotTo_DA70(t4Vector& dst, const t4Vector& q, const t4Vector& v)
-{
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vsub.w    $vf8, $vf8, $vf8\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vopmula.xyz ACC, $vf4, $vf6\n"
-        "vopmsub.xyz $vf7, $vf6, $vf4\n"
-        "vmulaw.xyz ACC, $vf5, $vf0w\n"
-        "vmaddaw.xyz ACC, $vf6, $vf4w\n"
-        "vmaddaw.xyz ACC, $vf6, $vf4w\n"
-        "vmaddaw.xyz ACC, $vf7, $vf0w\n"
-        "vmaddw.xyz $vf8, $vf7, $vf0w\n"
-        "sqc2      $vf8, %0\n"
-        : "=m"(dst)
-        : "m"(q), "m"(v)
-        : "memory");
-}
-
 // PORT: PS2-only VU0 inline asm (unit quaternion + position -> 4x4 matrix).
 static inline void QuatPosToMtx_DA70(void* m, const t4Vector& q, const t4Vector& p)
 {
@@ -1250,11 +1187,11 @@ extern "C" char* cRollerModifier_cRollerModifier(cRollerModifier* self, tAddRoll
     tPose x = tPose_tPose(&self->m_pInstance->m_fmTransform);
     {
         t4Vector rotated;
-        QuatRotTo_DA70(rotated, x.Q, self->COMOffset);
+        QuatRotateOut(rotated, x.Q, self->COMOffset);
         offset = rotated;
         t4Vector shift;
         t4Vector rotatedAgain;
-        QuatRotTo_DA70(rotatedAgain, x.Q, offset);
+        QuatRotateOut(rotatedAgain, x.Q, offset);
         shift = rotatedAgain;
         Vec4AddInPlaceSplit(x.P, shift);
     }
@@ -1577,19 +1514,6 @@ void cRollerModifier::updateMOI()
 //100%
 INCLUDE_ASM("object/railmodifier", cRollerModifier_getBodyPose);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm (dst = v * s).
-static inline void vu0ScaleToRM(t4Vector& dst, const t4Vector& v, float s)
-{
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(dst), "=&r"(t)
-        : "m"(v), "f"(s));
-}
 
 // PORT: PS2-only VU0 inline asm (dst = v rotated by quaternion q).
 static inline void vu0QuatRotToRM(t4Vector& dst, const t4Vector& q, const t4Vector& v)
@@ -1631,7 +1555,7 @@ tPose cRollerModifier::getBodyPose()
     t4Vector poseOffset;
     vu0QuatRotToRM(comOffset, Pose.Q, COMOffset);
     rotatedCom = comOffset;
-    vu0ScaleToRM(comOffset, rotatedCom, -1.0f);
+    Vec4ScaleOutNoClobber(comOffset, rotatedCom, -1.0f);
     negatedCom = comOffset;
     vu0QuatRotToRM(poseOffset, pose.Q, negatedCom);
     posDelta = poseOffset;
@@ -1658,21 +1582,6 @@ INCLUDE_ASM("object/railmodifier", cRollerModifier_translateMe);
 #ifdef SKIP_ASM
 extern "C" void SphereTree_MoveOffset(void* p, const t4Vector* d);
 
-// PORT: PS2-only VU0 inline asm (dst += b).
-static inline void vu0AddED90(t4Vector& dst, const t4Vector& b)
-{
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        ".set pop\n"
-        : "=m"(dst)
-        : "m"(dst), "m"(b));
-}
-
 /**
  * Moves the roller by an offset: its rigid body's position and its collision sphere tree.
  *
@@ -1683,7 +1592,7 @@ static inline void vu0AddED90(t4Vector& dst, const t4Vector& b)
  */
 void cRollerModifier::translateMe(const t4Vector* off)
 {
-    vu0AddED90(Pose.P, *off);
+    Vec4AddInPlaceSplitNoClobberNoReorder(Pose.P, *off);
     SphereTree_MoveOffset(&SphTree, off);
 }
 #endif

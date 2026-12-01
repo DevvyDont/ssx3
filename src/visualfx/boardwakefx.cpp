@@ -2227,26 +2227,6 @@ INCLUDE_ASM("visualfx/boardwakefx", cDynamicSprayFX_updateBurst);
 #ifdef SKIP_ASM
 extern "C" void ReportImpact(void*, float);
 
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float wakeDot1598(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int bits;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(bits)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 
 static inline float wakeClamp1598(float v, float lo, float hi)
 {
@@ -2338,7 +2318,7 @@ void cDynamicSprayFX::updateBurst()
         t4Vector* va = wakeVel1598(this);
         t4Vector* vb = wakeVel1598(this);
         t4Vector* up = &mGroundNormal;
-        t4Vector flatVel = Vec4Sub(*va, Vec4Scale(*up, wakeDot1598(*vb, *up) * 0.75f));
+        t4Vector flatVel = Vec4Sub(*va, Vec4Scale(*up, Vec4Dot(*vb, *up) * 0.75f));
         float velScale = 0.30000001192092896f;
         if (mbBurstIsSlowdown == 0) velScale = 0.4000000059604645f;
         t4Vector vel = Vec4Scale(flatVel, velScale);
@@ -4694,23 +4674,6 @@ static inline void BringIntoRange_4F50(float& v, float range)
     }
 }
 
-// PORT: PS2-only VU0 inline asm (scalar * vector).
-static inline t4Vector Scale_4F50(float s, const t4Vector& v)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "o"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
 /**
  * Updates a snow box for this frame: takes its flake settings from the snowfall parameters, varies the wind and moves
  * the box offset.
@@ -4775,7 +4738,8 @@ void cSnowBox::update(const tWorldPainterSnowfallParameters* params)
     Vec4AddInPlaceSplit(mOffset, Vec4Scale(Vec4Add(Vec4Scale(mWindNext, 1.0f - windBlend),
                                                          Vec4Scale(mWindLast, windBlend)),
                                              kTimeDiff));
-    Vec4AddInPlaceSplit(mOffset, Scale_4F50(mGravity * params->mGravityMultiplier * kTimeDiff, t4vect_ZAxis_4F50));
+    Vec4AddInPlaceSplit(mOffset, Vec4ScaleOffsettable(mGravity * params->mGravityMultiplier * kTimeDiff,
+                                                      t4vect_ZAxis_4F50));
     x = mOffset.x;
     y = mOffset.y;
     z = mOffset.z;

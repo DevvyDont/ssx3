@@ -4064,26 +4064,6 @@ static inline t4VectorInit vu0Scale_25C0(const t4VectorInit& v, float s)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm (squared 3D distance).
-static inline float vu0DistSq_25C0(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf4, %3\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf7, $vf5, $vf5\n"
-        "vadday.x  ACC, $vf7, $vf7y\n"
-        "vmaddz.x  $vf7, $vf6, $vf7z\n"
-        "qmfc2.ni  %1, $vf7\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 static inline t4VectorInit rowPos_25C0(const t4Matrix* m)
 {
     return *(const t4VectorInit*)&m->row[3];
@@ -4152,7 +4132,7 @@ void cOcclusionMan::updateView(tBoundBox* bb)
             bool vis = !vt[93].fn(vthis(graphics, vt[93]), &box.MinPoint, &box.MaxPoint, &mtx); // slot 93: ClipBoundBox
             if (vis) {
                 if (!(0.0f < Vec4Dot(eye, candidate->m_fvPlaneCoeffs))) {
-                    float distSq = vu0DistSq_25C0(eye, candidate->m_fvBSphere);
+                    float distSq = Vec3DistanceSquared(eye, candidate->m_fvBSphere);
                     m_InView[m_iNumInView].pVis = candidate;
                     m_InView[m_iNumInView].fDist = distSq;
                     m_iNumInView++;

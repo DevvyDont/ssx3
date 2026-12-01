@@ -925,23 +925,6 @@ INCLUDE_ASM("object/flexrailnode", cSpringRailNode_updateIntersectInfo);
 
 
 
-// PORT: PS2-only VU0 inline asm (cross product into dst, w = 0).
-static inline void vu0CrossTo_A838(t4Vector& dst, const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vsub.w    $vf6, $vf6, $vf6\n"
-        "sqc2      $vf6, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    dst = r;
-}
-
 /**
  * Adds the spring rail's rotational motion at the hit point to an intersect info.
  *
@@ -957,7 +940,7 @@ void cSpringRailNode::updateIntersectInfo(tIntersectInfo& node)
     for (int i = 0; i <= node.Seg; i++) {
         t4Vector cross;
         t4Vector arm = Vec4Sub(node.Ipos, Nodes[i].P);
-        vu0CrossTo_A838(cross, arm, Nodes[i].W);
+        Vec3CrossOutCopy(cross, arm, Nodes[i].W);
         Vec4AddInPlaceSplit(node.Ivel, cross);
     }
 }

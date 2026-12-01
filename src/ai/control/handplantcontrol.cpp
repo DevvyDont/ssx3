@@ -542,23 +542,6 @@ static inline int neq_9548(cHandplantMotion* a, const t4Vector& b)
     return a->ExitVel.x != b.x || a->ExitVel.y != b.y || a->ExitVel.z != b.z || a->ExitVel.w != b.w;
 }
 
-// PORT: PS2-only VU0 inline asm (dst = a x b, w = 0).
-static inline void vu0CrossTo_9548(t4Vector& dst, const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vsub.w    $vf6, $vf6, $vf6\n"
-        "sqc2      $vf6, %0\n"
-        : "=m"(r)
-        : "o"(a), "o"(b)
-        : "memory");
-    dst = r;
-}
-
 // PORT: PS2-only VU0 inline asm (dst = normalized v via rsqrt).
 static inline void vu0NormTo_9548(t4Vector& dst, const t4Vector& v)
 {
@@ -600,7 +583,7 @@ bool cHandplantMotion::calcExitVel()
     t4Vector n;
     if (kind == kHM_TransitionReflect) {
         t4Vector exitVel;
-        vu0CrossTo_9548(exitVel, t4vect_ZAxis_9548, SplineDir);
+        Vec3CrossOffsettableOutCopy(exitVel, t4vect_ZAxis_9548, SplineDir);
         vu0NormTo_9548(n, exitVel);
         float tangentSpeed = InitTangentSpeed * 0.699999988079071f;
         float k = 2.0f;
@@ -624,7 +607,7 @@ bool cHandplantMotion::calcExitVel()
     }
     if (kind == kHM_ExitBalanceThrough) {
         t4Vector exitVel;
-        vu0CrossTo_9548(exitVel, SplineDir, t4vect_ZAxis_9548);
+        Vec3CrossOffsettableOutCopy(exitVel, SplineDir, t4vect_ZAxis_9548);
         vu0NormTo_9548(n, exitVel);
         float z = 0.0f;
         float approachDot = Vec4Dot(n, ApproachDir);
@@ -644,7 +627,7 @@ bool cHandplantMotion::calcExitVel()
     }
     if (kind == kHM_ExitBalanceReflect) {
         t4Vector exitVel;
-        vu0CrossTo_9548(exitVel, SplineDir, t4vect_ZAxis_9548);
+        Vec3CrossOffsettableOutCopy(exitVel, SplineDir, t4vect_ZAxis_9548);
         vu0NormTo_9548(n, exitVel);
         float z = 0.0f;
         float approachDot = Vec4Dot(n, ApproachDir);
@@ -748,26 +731,6 @@ extern "C" void cRider_updateWind(char* self);
 int cRider_getControlState(void* rider);
 extern t4Vector t4vect_Zero;
 
-// PORT: PS2-only VU0 inline asm (4-component dot product, by-value second operand).
-static inline float vu0Dot_139A20(const t4Vector& a, t4Vector b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 // PORT: PS2 FPU abs.s via inline asm; use fabsf off-PS2.
 static inline float absf_139A20(float x)
 {
@@ -836,7 +799,7 @@ void cAirMotion::step()
             char* tgt = (char*)&ap4->GuessLandNormal;
             if (ap4->GuessLandNormal.z < 0.30000001192092896f || *(int*)this != 0) {
                 t4Vector frontAlign = ap4->GuessLandVelocity;
-                if (vu0Dot_139A20(frontAlign, rider4->mMatrix.row[1]) < 0.0f) {
+                if (Vec4DotSecondByValue(frontAlign, rider4->mMatrix.row[1]) < 0.0f) {
                     Vec4ScaleInPlaceSplitNoClobber(frontAlign, -1.0f);
                 }
                 cRider* rider5 = this;
@@ -1687,21 +1650,6 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRailslideMotion_getRailUpNorm);
 extern t4Vector t4vect_ZAxis_BD80 __asm__("t4vect_ZAxis");
 extern "C" void fSinCos(float* s, float* c, float angle);
 
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector vu0Sub_BD80(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "o"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
 // PORT: PS2 FPU abs.s via inline asm; use fabsf off-PS2.
 static inline float absf_BD80(float x)
 {
@@ -1732,13 +1680,13 @@ t4Vector cRailslideMotion::getRailUpNorm(const t4Vector& n)
     bool steep = absf_BD80(n.z) > 0.92f;
     t4Vector railUp;
     if (!steep) {
-        railUp = Vec4Normalize(vu0Sub_BD80(t4vect_ZAxis_BD80, Vec4Scale(n, n.z)));
+        railUp = Vec4Normalize(Vec4SubOffsettableFirst(t4vect_ZAxis_BD80, Vec4Scale(n, n.z)));
         if (Vec4Dot(railUp, up_BD80(this)) < 0.0f)
             Vec4ScaleInPlaceNoClobber(railUp, -1.0f);
     } else {
         t4Vector sideDir = Vec4Normalize(Vec3Cross(up_BD80(this), n));
         t4Vector perpDir = Vec3Cross(n, sideDir);
-        railUp = vu0Sub_BD80(Vec4Scale(perpDir, cosLean), Vec4Scale(sideDir, sinLean));
+        railUp = Vec4SubOffsettableFirst(Vec4Scale(perpDir, cosLean), Vec4Scale(sideDir, sinLean));
     }
     return railUp;
 }
@@ -2538,23 +2486,6 @@ extern t4Vector t4vect_Zero_13D818 __asm__("t4vect_Zero");
 extern t4Vector t4vect_ZAxis_13D818 __asm__("t4vect_ZAxis");
 
 
-// PORT: PS2-only VU0 inline asm (cross product, w = 0).
-static inline t4Vector vu0Cross_13D818(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vsub.w    $vf6, $vf6, $vf6\n"
-        "sqc2      $vf6, %0\n"
-        : "=m"(r)
-        : "m"(a), "o"(b)
-        : "memory");
-    return r;
-}
-
 // PORT: PS2 FPU abs.s via inline asm; use fabsf off-PS2.
 static inline float absf_13D818(float x)
 {
@@ -2788,7 +2719,7 @@ void cGroundMotion::step()
     if ((st != CS_Prewind
          || (cRider_getControlState(static_cast<cRider*>(this)) == CS_Prewind && 0.6499999761581421f < mGroundNormal.z))
         && 9.999999747378752e-06f < relSpeed) {
-        t4Vector ax = Vec4Div(vu0Cross_13D818(rel, mGroundForward), relSpeed);
+        t4Vector ax = Vec4Div(Vec3CrossOffsettableSecond(rel, mGroundForward), relSpeed);
         float yaw = -func_0031C128(clamp_13D818(Vec4Dot(ax, mGroundNormal), -1.0f, 1.0f));
         float turnKickFlare = snow->TurnKickFlare;
         float turn = (turnKickFlare * ((1.0f - lean * lean) * 0.4000000059604645f) + 1.100000023841858f) * lean *
@@ -2801,11 +2732,11 @@ void cGroundMotion::step()
         float rate = MinOf(snow->TurnHeadAdjustRate * (relSpeed * 9.999999974752427e-07f) * relSpeed * dt, 1.0f);
         float lowSpd = 555.5555419921875f; // kph2cps(20)
         t4Vector dir;
-        t4Vector side = vu0Cross_13D818(mGroundNormal, t4vect_ZAxis_13D818);
+        t4Vector side = Vec3CrossOffsettableSecond(mGroundNormal, t4vect_ZAxis_13D818);
         float sl = Vec4Length(side);
         if (0.0010000000474974513f < sl) {
             Vec4DivInPlaceNoClobber(side, sl);
-            dir = vu0Cross_13D818(mGroundNormal, side);
+            dir = Vec3CrossOffsettableSecond(mGroundNormal, side);
         } else {
             dir = front_13D818(static_cast<cRider*>(this));
         }
@@ -2906,7 +2837,7 @@ void cGroundMotion::step()
         if (dist < 5.0f) {
             t4Vector biasedNormal = Vec4Normalize(Vec4Add(mGroundNormal,
                 sVec4XYZW(0.0f, 0.0f, mGroundNormal.z * 0.5f, 0.0f)));
-            t4Vector axis = vu0Cross_13D818(biasedNormal, up_13D818(this));
+            t4Vector axis = Vec3CrossOffsettableSecond(biasedNormal, up_13D818(this));
             float al = Vec4Length(axis);
             if (0.0010000000474974513f < al) {
                 Vec4DivInPlaceNoClobber(axis, al);

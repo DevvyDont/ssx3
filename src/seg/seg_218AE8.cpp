@@ -66,26 +66,6 @@ extern "C" void tSemiSpace_set(t4Vector* out, t4Vector* n, t4Vector* point, t4Ve
 INCLUDE_ASM("seg/seg_218AE8", tSemiSpace_isSimilar);
 #ifdef SKIP_ASM
 
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float vu0Dot_7C48(t4Vector a, t4Vector b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 static inline t4Vector mk_7C48(char *p)
 {
     t4Vector v = *(t4Vector*)p;
@@ -121,7 +101,7 @@ extern "C" bool tSemiSpace_isSimilar(char *planeA, char *planeB) {
         if (distRatio > 1.001f) return false;
         if (distRatio < 0.999f) return false;
     }
-    if (vu0Dot_7C48(mk_7C48(planeA), mk_7C48(planeB)) < 0.999f) return false;
+    if (Vec4DotBothByValue(mk_7C48(planeA), mk_7C48(planeB)) < 0.999f) return false;
     return true;
 }
 #endif

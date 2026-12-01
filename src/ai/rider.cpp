@@ -1489,18 +1489,6 @@ static inline sVec4W Add_EB98(const sVec4W& a, const sVec4W& b)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm (in-place vector add).
-static inline void AddTo_EB98(sVec4W& a, const sVec4W& b)
-{
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(a)
-        : "m"(a), "m"(b)
-        : "memory");
-}
 // vector += vector through VU0. Declared to return the vector by value (as if for chaining) but there is no return
 // statement: g++ 2.95 accepts it, every caller ignores the result, and the ignored by-value result is the unwritten
 // 16-byte call temp the retail frame (and the July 2003 prototype's) has at 0x70.
@@ -1545,47 +1533,6 @@ static inline sVec4W Cross_EB98(const sVec4W& a, const sVec4W& b)
         : "=m"(r)
         : "m"(a), "m"(b)
         : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector length).
-static inline float Length_EB98(const sVec4W& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float Dot_EB98(const sVec4W& a, const sVec4W& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
     return r;
 }
 
@@ -1796,7 +1743,7 @@ void cRider::updateSkeleton()
         ax.y = 2.0f * (qx * qy + qw * qz);
         ax.z = 2.0f * (qx * qz - qw * qy);
         sVec4W tiltAxis = Cross_EB98(*(sVec4W*)&DampGroundNormal, ax);
-        float len = Length_EB98(tiltAxis);
+        float len = Vec4Length(tiltAxis);
         if (len > 9.99999993922529e-09f)
         {
             float tiltDot = DivDot_EB98(tiltAxis, len, *(sVec4W*)&DampGroundNormal, ax);
@@ -1809,7 +1756,8 @@ void cRider::updateSkeleton()
             boardRoot->rot = QuatMul_EB98(tiltRot, boardRoot->rot);
         }
         if (0.0f < ChatterMag)
-            AddTo_EB98(boardRoot->pos, Scale_EB98(Scale_EB98(*(sVec4W*)&mGroundNormal, ChatterMag), mSlewed[17].cur));
+            Vec4AddInPlaceSplit(boardRoot->pos, Scale_EB98(Scale_EB98(*(sVec4W*)&mGroundNormal, ChatterMag),
+                                                           mSlewed[17].cur));
         {
             cAnimModel* am = mAnimModel;
             sXf_EB98 local;
@@ -1917,7 +1865,8 @@ extern "C" void cRider_doLegIK_impl(cRider* self, int* chain, sXf_EB98* target, 
                      am->localPos[chain[2]].z * am->ScaleVect.z, am->localPos[chain[2]].w * am->ScaleVect.w).x;
     sXf_EB98* root = (sXf_EB98*)&bones[chain[0]];
     sVec4W rootToEnd = Sub_EB98(end->pos, root->pos);
-    float ang = func_0031C128(Clamp_F3D8((Dot_EB98(rootToEnd, rootToEnd) - upperLen * upperLen - lowerLen * lowerLen) * 0.5f / (upperLen * lowerLen), -1.0f, 1.0f));
+    float ang = func_0031C128(Clamp_F3D8((Vec4Dot(rootToEnd, rootToEnd) - upperLen * upperLen - lowerLen * lowerLen)
+                                         * 0.5f / (upperLen * lowerLen), -1.0f, 1.0f));
     sXf_EB98 local;
     // x-first sVec4 here (the store order shows it); local.pos itself is an sVec4W.
     (t4Vector&)local.pos = sVec4(upperLen, 0.0f, 0.0f, 1.0f);
@@ -1925,7 +1874,7 @@ extern "C" void cRider_doLegIK_impl(cRider* self, int* chain, sXf_EB98* target, 
     sXf_EB98 kneeXf = Combine_EB98(*root, local);
     sVec4W dir = Sub_EB98(XformPoint_F3D8(kneeXf, sVec4(lowerLen, 0.0f, 0.0f, 1.0f)), root->pos);
     sVec4W axis = Cross_EB98(Normalize_F3D8(dir), Normalize_F3D8(rootToEnd));
-    float len = Length_EB98(axis);
+    float len = Vec4Length(axis);
     if (len > 9.999999747378752e-06f) {
         DivEq_EB98(axis, len);
         sVec4W alignRot;
@@ -2913,20 +2862,6 @@ extern "C" void cRider_updateBoost(cRider* self);
 extern "C" void cRider_updateLegIK(cRider* self);
 
 
-// PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (v *= s).
-static inline void VecScale_1210B0(t4Vector* v, float s)
-{
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(*v), "=&r"(t)
-        : "m"(*v), "f"(s));
-}
-
 /**
  * Damps the rider's impact values and auto-resets it after hard hits or long falls.
  *
@@ -2937,7 +2872,7 @@ static inline void VecScale_1210B0(t4Vector* v, float s)
  */
 void cRider::updateSplit3()
 {
-    VecScale_1210B0((&mImpulse), 0.9800000190734863f);
+    Vec4ScaleInPlaceSplitNoClobber((&mImpulse), 0.9800000190734863f);
     mImpactAccum *= 0.9559999704360962f;
     mImpactAccum2 *= 0.9783333539962769f;
     if (mImpactAccum > 4.5f)
@@ -4514,40 +4449,6 @@ static inline sVec4 Scale_3210(const sVec4& v, float s)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm (a += b).
-static inline void AddEq_3210(sVec4& a, const sVec4& b)
-{
-    __asm__(
-        "lqc2      $vf3, %0\n"
-        "lqc2      $vf4, %1\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(a)
-        : "m"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float Length_3210(const sVec4& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
 
 // Inline wrapper: the vector addresses reach cRider_putAt through inline parameters,
 // so they are not CSE'd with the if-chain's temporaries (the target recomputes sp+0x20).
@@ -4587,7 +4488,7 @@ void cRider::transport(t4Matrix* mat)
         off = sVec4(2.0f, 1.0f, 0.0f, 0.0f);
     }
     off = Scale_3210(MatMulV_3210(mat, off), 100.0f);
-    AddEq_3210(pos, off);
+    Vec4AddInPlace(pos, off);
     sVec4 dir = MatMulV_3210(mat, t4vect_XAxis);
     cRiderMetrix_evReset(mMetrix, 1);
     cRider_setMotionState_impl(this, 0);
@@ -4597,7 +4498,7 @@ void cRider::transport(t4Matrix* mat)
     sVEntry<void(void*, int)>* vtB = (sVEntry<void(void*, int)>*)VPTR_OF(cCameraController, ctrl); // slot 3: snap
     void* objB = vthis(ctrl, vtB[3]);
     vtB[3].fn(objB, getAIIndex());
-    float len = Length_3210(*(sVec4*)&mVelocity);
+    float len = Vec4Length(*(sVec4*)&mVelocity);
     SetPath_3210(this, &pos, &dir);
     mVelocity = Scale_3210(sVec4(*(sVec4*)&mMatrix.row[1]), len);
     cRiderHandler_resetRiderFX(mRiderHandler);

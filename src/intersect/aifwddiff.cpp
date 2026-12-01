@@ -448,33 +448,6 @@ void bxSphereTree::Draw()
 INCLUDE_ASM("intersect/aifwddiff", bxSphereTree_drawLeaves);
 #ifdef SKIP_ASM
 
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline void vu0Scale_281D0(t4Vector& r, const t4Vector& v, float s)
-{
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline void vu0Add_281D0(t4Vector& r, const t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-}
-
 
 /**
  * Recursively draws the occupied leaf cells of a sphere tree as magenta boxes.
@@ -499,9 +472,9 @@ void bxSphereTree::drawLeaves(int end, t4Vector* pos, int level, int off)
                 t4Vector sum;
                 t4Vector offsetVec;
                 t4Vector tmpVec;
-                vu0Scale_281D0(tmpVec, axis[i], levelOffset);
+                Vec4ScaleOutNoClobber(tmpVec, axis[i], levelOffset);
                 offsetVec = tmpVec;
-                vu0Add_281D0(tmpVec, *pos, offsetVec);
+                Vec4AddOut(tmpVec, *pos, offsetVec);
                 sum = tmpVec;
                 int st = (treeInfo->levels)[level].indexOffset;
                 drawLeaves(end, &sum, level + 1, (i + 1) * st + off);
@@ -988,22 +961,6 @@ extern t4Vector t4vect_XAxis;
 extern t4Vector t4vect_YAxis;
 extern t4Vector t4vect_ZAxis;
 
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0Scale_29590(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "o"(v), "f"(s));
-    return r;
-}
-
 /**
  * Tests a sphere against an axis-aligned box face by face and returns the shallowest face contact.
  *
@@ -1036,7 +993,7 @@ extern "C" bool gIsBoxSphereInt(float margin, t4Vector* mn, t4Vector* mx, t4Vect
                 *hp = *point;
                 hp->x = mn->x;
                 *outDist = distMin;
-                t4Vector n = vu0Scale_29590(t4vect_XAxis, -1.0f);
+                t4Vector n = Vec4ScaleOffsettableNoClobber(t4vect_XAxis, -1.0f);
                 *nrm = n;
             }
             if (distMax < *outDist) {
@@ -1055,7 +1012,7 @@ extern "C" bool gIsBoxSphereInt(float margin, t4Vector* mn, t4Vector* mx, t4Vect
                 *hp = *point;
                 hp->y = mn->y;
                 *outDist = distMin;
-                t4Vector n = vu0Scale_29590(t4vect_YAxis, -1.0f);
+                t4Vector n = Vec4ScaleOffsettableNoClobber(t4vect_YAxis, -1.0f);
                 *nrm = n;
             }
             if (distMax < *outDist) {
@@ -1074,7 +1031,7 @@ extern "C" bool gIsBoxSphereInt(float margin, t4Vector* mn, t4Vector* mx, t4Vect
                 *hp = *point;
                 hp->z = mn->z;
                 *outDist = distMin;
-                t4Vector n = vu0Scale_29590(t4vect_ZAxis, -1.0f);
+                t4Vector n = Vec4ScaleOffsettableNoClobber(t4vect_ZAxis, -1.0f);
                 *nrm = n;
             }
             if (distMax < *outDist) {

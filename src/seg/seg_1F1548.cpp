@@ -296,21 +296,6 @@ static inline void MulMat_1150(t4Vector* out, const t4Matrix* m, const t4Vector&
     *out = r;
 }
 
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline void Add_1150(t4Vector* out, const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    *out = r;
-}
-
 // PORT: float bit-pattern random number in [0,1) (seed reused as float storage).
 static inline float randf_1150()
 {
@@ -377,7 +362,7 @@ void cPunchFX::update()
             dir.z = 0.0f;
             dir.w = 0.0f;
             MulMat_1150(&rnd, &boneMat, dir);
-            Add_1150(&point, base, rnd);
+            Vec4AddOutCopy(&point, base, rnd);
             base = point;
         }
         for (int i = 0; i < 4; i++) {
@@ -388,7 +373,7 @@ void cPunchFX::update()
             rnd.x = randRange_1150(-jitter, jitter);
             rnd.y = randRange_1150(-jitter, jitter);
             rnd.z = randRange_1150(-jitter, jitter);
-            Add_1150(&point, base, rnd);
+            Vec4AddOutCopy(&point, base, rnd);
             mSpritePos[i] = point;
             mSpriteSize[i] = randRange_1150(15.0f, hi);
             float shade = PunchStrength * 0.9f;
@@ -2223,21 +2208,6 @@ extern "C" void tDrop_update_39E0(sSmoke_39E0*, float) __asm__("tDrop_update");
 extern "C" void tCrystal_update_39E0(sPart_39E0*, float) __asm__("tCrystal_update");
 extern "C" void cSplashManager_AddDrop_39E0(void*, sV2_39E0*, sV2_39E0*) __asm__("cSplashManager_AddDrop");
 
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline void Sub_39E0(t4Vector* out, const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    *out = r;
-}
-
 /**
  * Updates this view's screen splashes: tracks the camera speed, spawns ice crystals and lets them shed drops.
  *
@@ -2257,7 +2227,7 @@ extern "C" void cSplashManager_update(sEmitter_39E0* self)
     t4Vector pos = w->PlayerCamera[self->idx]->Pose.P;
     if (self->hasPrev) {
         t4Vector moved;
-        Sub_39E0(&moved, pos, self->prevPos);
+        Vec4SubOutCopy(&moved, pos, self->prevPos);
         self->speed = Vec4Length(moved) * 59.999996185302734f * 0.035999998450279236f;
     } else {
         self->speed = 0.0f;

@@ -4085,21 +4085,6 @@ extern "C" int cOverlapList_splineIntersect_6F78(void*, t4Vector*, t4Vector*, in
 
 
 
-// PORT: PS2-only VU0 inline asm (a -= b).
-static inline void SubEq_6F78(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        ".set noreorder\n"
-        "lqc2      $vf3, %0\n"
-        "lqc2      $vf4, %1\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        ".set reorder\n"
-        : "+m"(a)
-        : "m"(b)
-        : "memory");
-}
-
 static inline float Clamp_6F78(float x, float lo, float hi)
 {
     if (lo <= x)
@@ -4177,9 +4162,9 @@ bool cRider::checkRailBodyCollisions()
     info.Direct = Vec4Normalize(mVelocity);
     info.Vel = vn;
     t4Vector off = Vec4Sub(animModelBone->pos, hit.Ipos);
-    SubEq_6F78(off, Vec4Scale(hit.Inorm, Vec4Dot(off, hit.Inorm)));
+    Vec4SubInPlaceSetReorder(off, Vec4Scale(hit.Inorm, Vec4Dot(off, hit.Inorm)));
     if (cRider_isGroundNormalValid(this)) {
-        SubEq_6F78(off, Vec4Scale(mGroundNormal, Vec4Dot(off, mGroundNormal)));
+        Vec4SubInPlaceSetReorder(off, Vec4Scale(mGroundNormal, Vec4Dot(off, mGroundNormal)));
     }
     float offLen = Vec4Length(off);
     if (offLen < 0.0010000000474974513f) {
@@ -4429,21 +4414,6 @@ extern "C" int cRiderSphereTree_IsRiderCollision(void* a, void* b, t4Vector* dir
 extern "C" float cBEStatInterface_getStrikingAttrib(void* iface, int index, int column);
 extern "C" void cRider_doOpponentCollision_7888(cRider* self, cRider* other, t4Vector* n, int flag, float speed) __asm__("cRider_doOpponentCollision");
 
-// PORT: PS2-only VU0 inline asm (a -= b).
-static inline void SubEq_7888(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        ".set pop\n"
-        : "=m"(a)
-        : "m"(a), "m"(b));
-}
-
 // Vector times scalar.
 static inline t4Vector operator*(const t4Vector& v, float s) { return Scale_7888(v, s); }
 
@@ -4482,9 +4452,12 @@ void cRider::checkOpponentCollisions()
                 t4Vector selfPush = dir * -0.550000011920929f;
                 t4Vector otherPush = dir * 0.550000011920929f;
                 if (cRider_isGroundNormalValid(this))
-                    SubEq_7888(selfPush, Scale_7888(mGroundNormal, Vec4Dot(selfPush, mGroundNormal)));
+                    Vec4SubInPlaceSplitNoClobberNoReorder(selfPush,
+                                                          Scale_7888(mGroundNormal, Vec4Dot(selfPush, mGroundNormal)));
                 if (cRider_isGroundNormalValid(other))
-                    SubEq_7888(otherPush, Scale_7888(other->mGroundNormal, Vec4Dot(otherPush, other->mGroundNormal)));
+                    Vec4SubInPlaceSplitNoClobberNoReorder(otherPush,
+                                                          Scale_7888(other->mGroundNormal,
+                                                                     Vec4Dot(otherPush, other->mGroundNormal)));
                 cRider_moveFromCollision_m2537(this, selfPush);
                 cRider_moveFromCollision_m2537(other, otherPush);
                 if (srec->CollideTick < AITick() - 3) {

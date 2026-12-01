@@ -3244,26 +3244,6 @@ static inline t4Vector vecAdd_2F650(t4Vector* a, t4Vector* b)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (v * s).
-static inline t4Vector vecScale_2F650(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        ".set pop\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
 
 cRiderSphereTree* cRiderSphereTree_cRiderSphereTree(cRiderSphereTree* self);
 
@@ -3286,7 +3266,7 @@ cWorldRider::cWorldRider(cRiderSphereTree* ast, bool isLow)
     st = ast;
     mPrecision = isLow ? kIntPrecision_Low : kIntPrecision_Med;
     ast->GetMaskBoundBox(&boxMin, &boxMax);
-    boxCenter = vecScale_2F650(vecAdd_2F650(&boxMin, &boxMax), 0.5f);
+    boxCenter = Vec4ScaleNoReorder(vecAdd_2F650(&boxMin, &boxMax), 0.5f);
 }
 #endif
 
@@ -3956,25 +3936,6 @@ bool cWorldSphere::edgeSphereCollision(const t4Vector* vert0, const t4Vector* ve
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("intersect/riderspheretree", cWorldSphere_isIntersectingPlane);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float sphereDot_330360(const t4Vector& a, const t4Vector& b)
-{
-    float d;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(d), "=&r"(t)
-        : "m"(a), "m"(b));
-    return d;
-}
 
 // PORT: PS2-only inline asm (float absolute value).
 static inline float sphereAbs_330360(float x)
@@ -3998,7 +3959,7 @@ static inline float sphereAbs_330360(float x)
 bool cWorldSphere::isIntersectingPlane(const t4Vector* plane, const t4Vector* point, float* out) const
 {
     float planeConst = planeDistance((t4Vector*)plane, (t4Vector*)point);
-    float signedDist = sphereDot_330360(*plane, cen) + planeConst;
+    float signedDist = Vec4Dot(*plane, cen) + planeConst;
     *out = signedDist;
     return sphereAbs_330360(signedDist) < rad;
 }

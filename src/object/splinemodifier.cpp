@@ -844,34 +844,6 @@ struct sSub_A5F8 {
 extern "C" void cInstanceNode_getBoundBoxInfo(void* self, void* box, float* radius);
 extern "C" void* cObjectInterface_getNash();
 
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline void vu0Sub_A5F8(t4Vector& out, const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    out = r;
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline void vu0Add_A5F8(t4Vector& out, const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    out = r;
-}
-
 static inline t4Vector instPos_A5F8(cMultiSplineModifier* self, int i)
 {
     return ((sSmInst_A5F8*)self->NodeInst[i])->pos;
@@ -907,9 +879,9 @@ void cMultiSplineModifier::setupOverlapSystem()
         ext.w = 0.0f;
         {
             t4Vector corner;
-            vu0Sub_A5F8(corner, instPos_A5F8(self, i), ext);
+            Vec4SubOutCopyNoClobber(corner, instPos_A5F8(self, i), ext);
             self->Nodes[i].BoundBox.MinPoint = corner;
-            vu0Add_A5F8(corner, instPos_A5F8(self, i), ext);
+            Vec4AddOutCopyNoClobber(corner, instPos_A5F8(self, i), ext);
             self->Nodes[i].BoundBox.MaxPoint = corner;
         }
         void* item = self->NodeInst[i];
@@ -2116,21 +2088,6 @@ extern "C" void cRailModifier__cRailModifier(cRailModifier* self, int flags)
 //100%
 INCLUDE_ASM("object/splinemodifier", cRailModifier_updateBoundBox);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (a -= b, 4 floats).
-static inline void vecSubEq_C040(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        ".set pop\n"
-        : "=m"(a)
-        : "m"(a), "m"(b)
-        : "memory");
-}
 
 /**
  * Refreshes a rail modifier's bound box from its instance node's box, grown by 100 on each side.
@@ -2151,7 +2108,7 @@ void cRailModifier::updateBoundBox()
         margin.y = 100.0f;
         margin.z = 100.0f;
         margin.w = 0.0f;
-        vecSubEq_C040((*(&(*(&BoundBox)).MinPoint)), margin);
+        Vec4SubInPlaceSplitNoReorder((*(&(*(&BoundBox)).MinPoint)), margin);
         Vec4AddInPlaceSplitNoReorder((*(&(*(&BoundBox)).MaxPoint)), margin);
     }
 }

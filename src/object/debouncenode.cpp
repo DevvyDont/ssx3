@@ -1771,26 +1771,6 @@ static inline t4Vector debMtxApply(const tf4Matrix* m, const t4Vector& v)
     return out;
 }
 
-// PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (v * s).
-static inline t4Vector debVecScale(const t4Vector& v, float s)
-{
-    t4Vector out;
-    int t;
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        ".set pop\n"
-        : "=m"(out), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return out;
-}
-
 /**
  * Evaluates one spline segment at a distance along the spline: position, direction and the direction's change.
  *
@@ -1814,7 +1794,7 @@ void cSplineSegment::getPos(float dist, t4Vector& pos, t4Vector& vel, t4Vector& 
     secondDeriv.y = 2.0f;
     secondDeriv.z = 0.0f;
     secondDeriv.w = 0.0f;
-    acc = debVecScale(debMtxApply(&m_fmBasisMat, secondDeriv), du);
+    acc = Vec4ScaleNoReorder(debMtxApply(&m_fmBasisMat, secondDeriv), du);
     t4Vector powerBasis;
     powerBasis.x = splineParam * splineParam * splineParam;
     powerBasis.y = splineParam * splineParam;
