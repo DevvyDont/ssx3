@@ -21176,6 +21176,7 @@ INCLUDE_ASM("ealib/seg_2B4578", decodexac);
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: PS2-only hand-written entry stub that falls through into decodexac_decodeBlocks; the whole
 // body is one asm block so the PS2 build stays byte-exact. A port replaces this function.
+#if EE_INLINE_ASM
 __asm__(
     ".set push\n.set noreorder\n.set noat\n"
     ".text\n.align 3\n.globl decodexac\n.type decodexac, @function\ndecodexac:\n"
@@ -21193,6 +21194,65 @@ __asm__(
     "lw $8, 0x10($4)\n"
     ".size decodexac, . - decodexac\n"
     ".set pop\n");
+#else
+/**
+ * Decodes EA-XA ADPCM blocks into floats (the host's version of the PS2 entry stub and its decode loop).
+ *
+ * While the frame count is above 0 it takes 28 off it and decodes the next block. A 0xEE header marks an uncompressed
+ * block (process_raw_block). Otherwise the header's high nibble picks the predictor and its low nibble the shift; the
+ * 14 bytes that follow give 28 signed 4-bit samples (high nibble first), each added to the prediction from the two
+ * previous outputs. The source advances 15 bytes and the destination 28 floats per block. The last block is always
+ * decoded whole, so the count ends at 0 or below.
+ *
+ * @param packet  the decode job: frame count, history, source and destination, all updated
+ */
+void decodexac(MXAPACKETF *packet) {
+    /* {weight of the newest output, weight of the one before} per predictor. Valid headers use predictors 0-3; the
+       PS2 code reads past its 8-float table for higher ones, the host masks them to 0-3. */
+    static const float predictors[4][2] = {
+        { 0.0f, 0.0f }, { 0.9375f, 0.0f }, { 1.796875f, -0.8125f }, { 1.53125f, -0.859375f }
+    };
+    const unsigned char rawBlockHeader = 0xEE;
+    int frames = packet->numframes;
+
+    while (frames > 0) {
+        const unsigned char *src = packet->psrc;
+        float *dst = packet->pdst;
+        float newest = packet->sample1;
+        float previous = packet->sample2;
+        int predictor = (src[0] >> 4) & 3;
+        int shift = src[0] & 0x0F;
+        int highShift = (12 - shift) & 31; /* the PS2 shifts by the low 5 bits of the count */
+        int lowShift = shift + 16;
+        int i;
+
+        frames -= 28;
+        if (src[0] == rawBlockHeader) {
+            process_raw_block(packet);
+            continue;
+        }
+        for (i = 1; i <= 14; i++) {
+            int byte = (signed char)src[i];
+            int nibbles[2];
+            int k;
+            nibbles[0] = (int)((unsigned int)(byte >> 4) << highShift);
+            nibbles[1] = (int)((unsigned int)byte << 28) >> lowShift;
+            for (k = 0; k < 2; k++) {
+                float sample = ((float)nibbles[k] + newest * predictors[predictor][0]) +
+                               previous * predictors[predictor][1];
+                previous = newest;
+                newest = sample;
+                *dst++ = sample;
+            }
+        }
+        packet->sample1 = newest;
+        packet->sample2 = previous;
+        packet->psrc = src + 15;
+        packet->pdst = dst;
+    }
+    packet->numframes = frames;
+}
+#endif /* EE_INLINE_ASM */
 #endif
 
 //100%
@@ -21213,6 +21273,7 @@ INCLUDE_ASM("ealib/seg_2B4578", decodexac_decodeBlocks);
 // PORT: PS2-only hand-written FPU routine (mula.s/madda.s accumulator ops, unsaved $f20-$f25); the whole
 // body is one asm block so the PS2 build stays byte-exact. A port replaces this function.
 void decodexac_decodeBlocks(void) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         ".set push\n.set noreorder\n.set noat\n"
         "blez $6, 2f\n"
@@ -21518,6 +21579,9 @@ void decodexac_decodeBlocks(void) {
         "addi $29, $29, 0x10\n"
         ".set pop\n"
         : : : "memory");
+#else
+    // Host: no C counterpart. decodexac's host C decodes every block itself; nothing enters this routine there.
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
@@ -22540,14 +22604,20 @@ INCLUDE_ASM("ealib/seg_2B4578", lpcSynthesisFilter);
 /**
  * MicroTalk 12-tap synthesis (all-pole) filter, run in place over blocks of 12 float samples.
  *
- * Arguments as filter passes them: $4 the block count, $5 the 12 filter coefficients, $6 the 12-value filter history,
- * $7 the samples. Each sample becomes itself plus the sum of coefficient times history (adda.s / madda.s / madd.s),
- * is stored back and rotates into the history; after the last block the history is written back to $6.
+ * Each sample becomes itself plus the sum of coefficient times history (adda.s / madda.s / madd.s), is stored back
+ * and rotates into the history; after the last block the history is written back. Quirk: one block runs at least,
+ * whatever @p blockCount is. Called by filter (the PS2 asm reads the arguments from $4-$7).
+ *
+ * @param blockCount  the number of 12-sample blocks
+ * @param coefs  the 12 filter coefficients
+ * @param history  the 12 previous outputs, newest first; updated
+ * @param samples  the samples, filtered in place
  */
 // PORT: PS2-only hand-written FPU routine (mula.s/madda.s accumulator ops no compiler emits); the whole
 // body is one asm block so the PS2 build stays byte-exact. A port replaces this function.
-void lpcSynthesisFilter_asmbody(void) __asm__("lpcSynthesisFilter");
-void lpcSynthesisFilter_asmbody(void) {
+void lpcSynthesisFilter_asmbody(int, const float *, float *, float *) __asm__("lpcSynthesisFilter");
+void lpcSynthesisFilter_asmbody(int blockCount, const float *coefs, float *history, float *samples) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         ".set push\n.set noreorder\n.set noat\n"
         "lwc1 $f0, 0x0($5)\n"
@@ -22786,6 +22856,36 @@ void lpcSynthesisFilter_asmbody(void) {
         "swc1 $f23, 0x2C($6)\n"
         ".set pop\n"
         : : : "memory");
+#else
+    float recent[12]; /* recent[k]: the output k + 1 samples back, as the history stores them (newest first) */
+    int k;
+
+    for (k = 0; k < 12; k++)
+        recent[k] = history[k];
+    do {
+        int j;
+        for (j = 0; j < 12; j++) {
+            float total = samples[j];
+            /* The PS2 adds the newest output's term last, except for a block's first sample (its pipelining);
+               the same order keeps the sums bit-identical. */
+            if (j == 0) {
+                for (k = 0; k < 12; k++)
+                    total += coefs[k] * recent[k];
+            } else {
+                for (k = 1; k < 12; k++)
+                    total += coefs[k] * recent[k];
+                total += coefs[0] * recent[0];
+            }
+            for (k = 11; k > 0; k--)
+                recent[k] = recent[k - 1];
+            recent[0] = total;
+            samples[j] = total;
+        }
+        samples += 12;
+    } while (--blockCount > 0);
+    for (k = 0; k < 12; k++)
+        history[k] = recent[k];
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
