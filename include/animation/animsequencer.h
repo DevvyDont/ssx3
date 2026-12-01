@@ -22,9 +22,10 @@
 // at 0xC0-0xC1 are words in retail, so CheckTriggersAtCurrentFrame is 0xC4 (On Tour 0xC1) and Next 0xC8 (On Tour
 // 0xC4). [P] the July 2003 preview's cAnimSequence::tEventFlags::isSet / isJustChanged / clear read IsSet at +0x0 and
 // IsJustChanged at +0x8 with ld/sd (tools/layout_xlate.py: same offsets in retail).
-// Enums and bools are words. The 64-bit masks are `unsigned long` (64-bit on the EE, as in animation/rideranimbase.h;
-// On Tour: unsigned long long). PORT: use a 64-bit type on other targets.
+// Enums and bools are words. The 64-bit masks are ulong (`unsigned long` on the EE, as in animation/rideranimbase.h;
+// On Tour: unsigned long long).
 
+#include "common.h"
 #include "layout.h"
 #include "bx/math3d.h"
 
@@ -77,8 +78,8 @@ CHECK_SIZE(tTrigger, 0x10);
 // The event bits raised by triggers (On Tour struct tEventFlags, 0x10; EA nests it: the preview mangles
 // cAnimSequence::tEventFlags).
 struct tEventFlags {
-    unsigned long IsSet;            // 0x0 [O]; [P] isSet / clear: ld 0x0
-    unsigned long IsJustChanged;    // 0x8 [O]; [P] isJustChanged / clear: ld/sd 0x8
+    ulong IsSet;                    // 0x0 [O]; [P] isSet / clear: ld 0x0
+    ulong IsJustChanged;            // 0x8 [O]; [P] isJustChanged / clear: ld/sd 0x8
 
     // Methods bound to their retail symbols by asm labels.
     bool isSet1(int bit) __asm__("tEventFlags_isSet1");
@@ -101,7 +102,7 @@ struct cAnimSequence {
                                     //       cRiderAnimBase_onInput copies the rider's offset here
     int IsFlipped;                  // 0x080 [O] bool; [R] ctor 0; [U] cRiderAnimBase_onInput / changeIsFlipped
     int Priority;                   // 0x084 [O]; [R] ctor 0
-    unsigned long Mask;             // 0x088 [O] (unsigned long long); [R] the ctor stores -1 (sd); [U]
+    ulong Mask;                     // 0x088 [O] (unsigned long long); [R] the ctor stores -1 (sd); [U]
                                     //       cRiderAnimBase_onInput copies the grafting mask here
     float TimeScale;                // 0x090 [O]; [R] ctor 1.0; [U] updateSubAnim reads it
     float CurrentWeight;            // 0x094 [O]; [R] ctor 1.0; [U] updateWeight fades it, getNetWeight reads it
@@ -193,7 +194,7 @@ struct tAnimBlendFrame {
     tAnimSourceFrame SourceFrame;   // 0x00 [O]; [U] getAnimBlendFrames: the sub-animation's AnimID and Time
     int Priority;                   // 0x08 [O]; [U] getAnimBlendFrames copies cAnimSequence::Priority
     float Weight;                   // 0x0C [O]; [U] getAnimBlendFrames stores cAnimSequence_getNetWeight
-    unsigned long Mask;             // 0x10 [O] (unsigned long long; 64-bit on the EE); [U] getAnimBlendFrames copies
+    ulong Mask;                     // 0x10 [O] (unsigned long long; 64-bit on the EE); [U] getAnimBlendFrames copies
                                     //       cAnimSequence::Mask (ld/sd)
     char unk_018[0x8];              // 0x18 alignment of the 16-byte tPose (On Tour has the same gap)
     tPose OrientationOffset;        // 0x20 [O]; [U] getAnimBlendFrames copies cAnimSequence::OrientationOffset (lq/sq)

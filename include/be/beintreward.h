@@ -23,6 +23,7 @@
 // Methods use `self` only as a handle (they read the BE library globals), so the fields are reached mostly through
 // cBERewardInterface_instance or the cBE_getInterface(.., 13) pointer.
 
+#include "common.h"
 #include "layout.h"
 #include "be/beinterface.h"
 
@@ -152,13 +153,14 @@ struct cBERewardInterface : public cBEInterface {
     void buySong(int profile, int characterId, int bit, int award) __asm__("cBERewardInterface_buySong");
     void buyCheatChar(int profile, int characterId, int idx, int award) __asm__("cBERewardInterface_buyCheatChar");
     int getRadioMode(int profileIndex, int characterId) __asm__("cBERewardInterface_getRadioMode");
-    long getOwnedSongList(int profileIndex, int characterId) __asm__("cBERewardInterface_getOwnedSongList");
-    long getPlayList(int profileIndex, int characterId) __asm__("cBERewardInterface_getPlayList");
+    int64_t getOwnedSongList(int profileIndex, int characterId) __asm__("cBERewardInterface_getOwnedSongList");
+    int64_t getPlayList(int profileIndex, int characterId) __asm__("cBERewardInterface_getPlayList");
     int getNumOwnedSongs(int profileIndex, int characterId) __asm__("cBERewardInterface_getNumOwnedSongs");
     int getNumSongsInPlayList(int iProfileIndex, int iCharacterID) __asm__("cBERewardInterface_getNumSongsInPlayList");
     void setRadioMode(int profileIndex, int characterId, int value) __asm__("cBERewardInterface_setRadioMode");
-    void setOwnedSongList(int profileIndex, int characterId, long value) __asm__("cBERewardInterface_setOwnedSongList");
-    void setPlayList(int profileIndex, int characterId, long value) __asm__("cBERewardInterface_setPlayList");
+    void setOwnedSongList(int profileIndex, int characterId, int64_t value)
+        __asm__("cBERewardInterface_setOwnedSongList");
+    void setPlayList(int profileIndex, int characterId, int64_t value) __asm__("cBERewardInterface_setPlayList");
     int getCollectibleMedalTarget(int peakID, int medal) __asm__("cBERewardInterface_getCollectibleMedalTarget");
     int getChallengesMedalTarget(int peakID, int medal) __asm__("cBERewardInterface_getChallengesMedalTarget");
     int calculateCollectibleMedal(int idx, int numCollected) __asm__("cBERewardInterface_calculateCollectibleMedal");

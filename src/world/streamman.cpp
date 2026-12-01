@@ -373,7 +373,7 @@ struct sStreamMan7238 {
  * @param pdata_   read position in the buffer; advanced as data is consumed (On Tour pData)
  * @return true when the buffer was used up, false when the cache had no room and the call must be repeated
  */
-// PORT: header fields are packed in a 64-bit long; data pointers pass through int parameters.
+// PORT: header fields are packed in a 64-bit word; data pointers pass through int parameters.
 bool cStreamMan::processChunk(void* pcount_, void* pdata_)
 {
     sStreamMan7238* self = (sStreamMan7238*)this;
@@ -419,7 +419,7 @@ bool cStreamMan::processChunk(void* pcount_, void* pdata_)
                 }
                 self->id = hdr[0];
                 self->key = *(int*)(hdr + 4);
-                self->size = (int)(*(long*)hdr >> 8) & 0xFFFFFF;
+                self->size = (int)(*(int64_t*)hdr >> 8) & 0xFFFFFF;
                 self->partial = 0;
             }
             else
@@ -433,7 +433,7 @@ bool cStreamMan::processChunk(void* pcount_, void* pdata_)
                 }
                 self->id = hdr[0];
                 self->key = *(int*)(hdr + 4);
-                self->size = (int)(*(long*)hdr >> 8) & 0xFFFFFF;
+                self->size = (int)(*(int64_t*)hdr >> 8) & 0xFFFFFF;
             }
             addResult = cWorldCache_addBxStreamDataTest(self->cache, self->group, self->id, self->key, self->size);
             self->result = addResult;

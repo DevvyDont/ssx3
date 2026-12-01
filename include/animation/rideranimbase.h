@@ -21,6 +21,7 @@
 // (the same members as its class cRiderAnimState, plus a BlendTimeScale at 0x50 that retail lacks), then Sequencer
 // at 0x60 and AnimModel at 0x64; retail has them at 0x50 and 0x54 (On Tour's cRiderAnim is 0x10 bigger too: 0x80).
 
+#include "common.h"
 #include "layout.h"
 #include "bx/math3d.h"
 #include "animation/animsequencer.h"   // tAnimBlendFrame (getAIAnimFrame)
@@ -200,9 +201,9 @@ struct cRiderAnimBase {
                                     //       cRiderAnimBase_changeIsFlipped does for every sequence
     float FrameRateFactor;          // 0x01C [P] get/setFrameRateFactor (lwc1/swc1); [O]; [R] reset: 1.0f;
                                     //       [U] cRiderAnimBase_onInput copies it to the sequence (+0x90)
-    unsigned long GraftMask;        // 0x020 [P] get/setGraftingMask (ld/sd, `Ul`), clearGraftingMask stores -1; [O];
+    ulong GraftMask;                // 0x020 [P] get/setGraftingMask (ld/sd, `Ul`), clearGraftingMask stores -1; [O];
                                     //       [R] reset: -1; [U] cRiderAnimBase_onInput copies it to the sequence (+0x88); cRider
-                                    //       copies mUpperBodyBoneMask here before play. PORT: 64-bit long on the EE
+                                    //       copies mUpperBodyBoneMask here before play
     char unk_028[0x8];              // 0x028 alignment gap before the 16-byte-aligned tPose (On Tour has it too)
     tPose OrientationOffset;        // 0x030 [P] getOrientationOffset (this + 0x30), setOrientationOffset (sq 0x30,
                                     //       0x40); [O]; [R] reset copies tPose_Identity (the identity pose) into it;
@@ -230,7 +231,7 @@ struct cRiderAnimBase {
 
     // Methods bound to their retail symbols by asm labels.
     float getFrameRateFactor() __asm__("cRiderAnimBase_getFrameRateFactor");
-    long getGraftingMask() __asm__("cRiderAnimBase_getGraftingMask");
+    int64_t getGraftingMask() __asm__("cRiderAnimBase_getGraftingMask");
     int isFlipped() __asm__("cRiderAnimBase_isFlipped");
     void clearGraftingMask() __asm__("cRiderAnimBase_clearGraftingMask");
     int getAIAnimSequencerName(int anim) __asm__("cRiderAnimBase_getAIAnimSequencerName");
@@ -243,7 +244,7 @@ struct cRiderAnimBase {
     float getAIAnimDuration(int aid) __asm__("cRiderAnimBase_getAIAnimDuration");
     float getAIAnimEventTime(int anim, int frame) __asm__("cRiderAnimBase_getAIAnimEventTime");
     void setFrameRateFactor(float fparg0) __asm__("cRiderAnimBase_setFrameRateFactor");
-    void setGraftingMask(long graftMask) __asm__("cRiderAnimBase_setGraftingMask");
+    void setGraftingMask(int64_t graftMask) __asm__("cRiderAnimBase_setGraftingMask");
     int getSequencer(int slot) __asm__("cRiderAnimBase_getSequencer");
     int getCurrentAnimCategory(int i) __asm__("cRiderAnimBase_getCurrentAnimCategory");
     cAnimSequence* getCurrentAnimSequence(int i) __asm__("cRiderAnimBase_getCurrentAnimSequence");

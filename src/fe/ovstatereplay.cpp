@@ -334,7 +334,6 @@ void cOVState_REPLAY::onUpdate()
 //100%
 INCLUDE_ASM("fe/ovstatereplay", cOVState_REPLAY_setupCameraName);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 int GetHashValue32(char* str);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
@@ -353,15 +352,15 @@ extern char str_camera[];
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 struct cUIText;
 void cUIText_setAsciiString(cUIText* text, const char* str);
-extern long str_Web_cam[];
-extern long str_Manual_cam[];
-extern long str_Near_cam[];
-extern long str_Mid_cam[];
-extern long str_Far_cam[];
-extern long str_2_00[];
-extern long str_10_00[];
-extern long str_4_00[];
-extern long str_8_00[];
+extern int64_t str_Web_cam[];
+extern int64_t str_Manual_cam[];
+extern int64_t str_Near_cam[];
+extern int64_t str_Mid_cam[];
+extern int64_t str_Far_cam[];
+extern int64_t str_2_00[];
+extern int64_t str_10_00[];
+extern int64_t str_4_00[];
+extern int64_t str_8_00[];
 extern char str_pct_d_j[];
 
 /**
@@ -374,7 +373,7 @@ extern char str_pct_d_j[];
 // Shows the name of the current replay camera.
 void cOVState_REPLAY::setupCameraName()
 {
-    long buf[2];
+    int64_t buf[2];
     cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_camera));
     if (text == 0)
         return;

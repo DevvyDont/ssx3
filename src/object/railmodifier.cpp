@@ -6792,10 +6792,9 @@ extern "C" void gsPacket_addScissor(sGifPacket* pkt, int x, int w, int y, int he
 //100%
 INCLUDE_ASM("object/railmodifier", gsPacket_addTexFlush);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 struct sPair64 {
-    long a;
-    long b;
+    int64_t a;
+    int64_t b;
 };
 
 /**
@@ -6962,7 +6961,6 @@ extern "C" void gsPacket_addZBuf(sGifPacket* pkt, unsigned int zbp, unsigned int
 //100%
 INCLUDE_ASM("object/railmodifier", gsPacket_addTest);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 struct sRmGsPacket {
     int count;      // 0x0
     ulong* ptr;     // 0x4
@@ -8772,7 +8770,7 @@ INCLUDE_ASM("object/railmodifier", vramHeap_fileBlock);
 // the size-class multiply, as in the target schedule.
 static inline int railFloorLog2_60A8(int x)
 {
-    long r;
+    int64_t r;
     __asm__ __volatile__("plzcw %0, %1\n\txori %0, %0, 0x1f\n\taddiu %0, %0, -1" : "=r"(r) : "r"(x));
     return r;
 }
@@ -9112,7 +9110,7 @@ INCLUDE_ASM("object/railmodifier", vramHeap_findFreeBlock);
 // PORT: PS2-only MMI count-leading-sign-bits (plzcw); off-PS2 use a clz builtin.
 static inline int railFloorLog2(int x)
 {
-    long r;
+    int64_t r;
     __asm__("plzcw %0, %1\n\txori %0, %0, 0x1f\n\taddiu %0, %0, -1" : "=r"(r) : "0"(x));
     return r;
 }
@@ -9187,7 +9185,7 @@ extern "C" void vramHeap_freeBlock(void* selfp, int idx);
 // schedule keeps the prologue and the loop constants on either side of it.
 static inline int railFloorLog2v(int x)
 {
-    long r;
+    int64_t r;
     __asm__ __volatile__("plzcw %0, %1\n\txori %0, %0, 0x1f\n\taddiu %0, %0, -1" : "=r"(r) : "0"(x));
     return r;
 }

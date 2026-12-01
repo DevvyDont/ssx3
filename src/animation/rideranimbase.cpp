@@ -1431,7 +1431,6 @@ INCLUDE_ASM("animation/rideranimbase", cAnimSequence_checkTriggers);
  */
 // Fires every kind-0 event whose time lies in (from, to] (or [to, from) when
 // playing backwards).
-// PORT: ulong is 64-bit here
 void cAnimSequence::checkTriggers(float from, float to)
 {
     if (from == to)
@@ -1475,7 +1474,6 @@ INCLUDE_ASM("animation/rideranimbase", cAnimSequence_checkTriggersAtTime);
  *
  * @param time  the time to check
  */
-// PORT: ulong is 64-bit here
 void cAnimSequence::checkTriggersAtTime(float time)
 {
     for (tTrigger* event = Triggers; event != 0; event = event->Next)
@@ -1499,7 +1497,6 @@ INCLUDE_ASM("animation/rideranimbase", cAnimSequence_setEndTriggers);
  *
  * Each end trigger's id bit is set in the event flags (+0xB0) and, if newly set, in the just-changed flags (+0xB8).
  */
-// PORT: ulong is 64-bit here
 void cAnimSequence::setEndTriggers()
 {
     EndEvent = 1;

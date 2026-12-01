@@ -731,7 +731,7 @@ static inline void Render_B370(sBezMan_B370* self)
         gm->top->f0 |= 0x30;
         sBucket_B370* cur = GetBucket_B370(dm, base, key, matrix);
         unsigned int start = *cursor;
-        unsigned long* p = (unsigned long*)(start | 0x30000000);
+        ulong* p = (ulong*)(start | 0x30000000);
         int j;
         for (j = 0; j < self->nDefer; j++) {
             sDefer_B370* d = &self->defer[j];
@@ -742,20 +742,20 @@ static inline void Render_B370(sBezMan_B370* self)
                 tDeferBucket_appendPacket_B370(cur, start, end);
                 *cursor += 0x10;
                 start = *cursor;
-                p = (unsigned long*)(start | 0x30000000);
+                p = (ulong*)(start | 0x30000000);
                 SetTexture_B370(gm, 0, d->tex);
                 SetTexture_B370(gm, 1, d->tex2);
                 cur = GetBucket_B370(dm, base, k2, matrix);
                 key = k2;
             }
-            p[0] = ((unsigned long)d->addr << 32) | 0x50000000;
+            p[0] = ((ulong)d->addr << 32) | 0x50000000;
             p[1] = 0;
             p[2] = 0x10000001;
             p[3] = 0;
             char* tbl = str_at_HP[d->kind];
             int extra = d->patch->extra;
             p[4] = 0;
-            p[5] = (unsigned long)(*(int*)(tbl + extra * 8 + 0x10) | 0x14000000) << 32;
+            p[5] = (ulong)(*(int*)(tbl + extra * 8 + 0x10) | 0x14000000) << 32;
             p += 6;
         }
         unsigned int end = (unsigned int)p & 0x0FFFFFFF;
@@ -909,7 +909,7 @@ void cPS2BezierMan::buildVifCachePacket(int type, int idx)
         break;
     }
     int nn = n * n;
-    long* packet = (long*)((*(int*)(manager + (type << 2) + 0x44C) + (idx << 8)) | 0x30000000);
+    int64_t* packet = (int64_t*)((*(int*)(manager + (type << 2) + 0x44C) + (idx << 8)) | 0x30000000);
     packet[0] = 0x10000003;
     packet[1] = 0;
     packet[2] = 0x3000000005000000;
@@ -917,21 +917,21 @@ void cPS2BezierMan::buildVifCachePacket(int type, int idx)
     packet[4] = 0x3F8000003F800000;
     packet[5] = 0x4040404020000000;
     packet[6] = 0;
-    packet[7] = (long)((nn << 16) | 0x78008000) << 32;
-    packet[8] = (((nn * 3) >> 2) | 0x30000000) | ((long)v3Addr << 32);
+    packet[7] = (int64_t)((nn << 16) | 0x78008000) << 32;
+    packet[8] = (((nn * 3) >> 2) | 0x30000000) | ((int64_t)v3Addr << 32);
     packet[9] = 0;
     packet[10] = 0x10000001;
     packet[11] = 0;
     packet[12] = 0x5050505020000000;
-    packet[13] = (long)((nn << 16) | 0x74008040) << 32;
-    packet[14] = ((nn >> 1) | 0x30000000) | ((long)v2AddrA << 32);
+    packet[13] = (int64_t)((nn << 16) | 0x74008040) << 32;
+    packet[14] = ((nn >> 1) | 0x30000000) | ((int64_t)v2AddrA << 32);
     packet[15] = 0;
     packet += 16;
     packet[0] = 0x10000001;
     packet[1] = 0;
     packet[2] = 0x5050505020000000;
-    packet[3] = (long)((nn << 16) | 0x74008080) << 32;
-    packet[4] = ((nn >> 1) | 0x30000000) | ((long)v2AddrB << 32);
+    packet[3] = (int64_t)((nn << 16) | 0x74008080) << 32;
+    packet[4] = ((nn >> 1) | 0x30000000) | ((int64_t)v2AddrB << 32);
     packet[5] = 0;
     packet += 6;
     packet[0] = 0x60000000;
@@ -1093,15 +1093,15 @@ extern "C" void cPS2BezierMan_emitUniformPatch(sBezMan_CA70* self, int kind, int
         int tex2 = patchCopy->m_sTextures[1];
         gfx->top->m_textureState.m_texid[1] = tex2;
         unsigned int buf = *handle;
-        long* packetCursor = (long*)(buf | 0x30000000);
-        packetCursor[0] = ((long)addr << 32) | 0x50000000;
+        int64_t* packetCursor = (int64_t*)(buf | 0x30000000);
+        packetCursor[0] = ((int64_t)addr << 32) | 0x50000000;
         packetCursor[2] = 0x10000001;
         packetCursor[1] = 0;
         packetCursor[3] = 0;
         char* tbl = str_at_HP[kind];
         int extra = patch->extra;
         packetCursor[4] = 0;
-        packetCursor[5] = (long)(*(int*)(tbl + extra * 8 + 0x10) | 0x14000000) << 32;
+        packetCursor[5] = (int64_t)(*(int*)(tbl + extra * 8 + 0x10) | 0x14000000) << 32;
         packetCursor += 6;
         unsigned int next = (unsigned int)packetCursor & 0x0FFFFFFF;
         *handle = next;
@@ -1229,26 +1229,26 @@ extern "C" void cPS2BezierMan_emitMixedPatch(sBezMan_CE20* self, int sub, sPatch
         break;
     }
     unsigned int buf = *handle;
-    long* packetCursor = (long*)(buf | 0x30000000);
+    int64_t* packetCursor = (int64_t*)(buf | 0x30000000);
     if (ext) {
         packetCursor[0] = 0x10000002;
         packetCursor[1] = 0;
-        packetCursor[2] = ((long)*ext << 32) | 0x6E0180D0;
+        packetCursor[2] = ((int64_t)*ext << 32) | 0x6E0180D0;
         packetCursor[3] = 0;
         packetCursor[4] = 0;
-        packetCursor[5] = (long)0x6C1080C0 << 32;
-        packetCursor[6] = ((long)((int)patch->obj + 0x40) << 32) | 0x30000010;
+        packetCursor[5] = (int64_t)0x6C1080C0 << 32;
+        packetCursor[6] = ((int64_t)((int)patch->obj + 0x40) << 32) | 0x30000010;
         packetCursor[7] = 0;
         packetCursor += 8;
     }
-    packetCursor[0] = ((long)addr << 32) | 0x50000000;
+    packetCursor[0] = ((int64_t)addr << 32) | 0x50000000;
     packetCursor[2] = 0x10000001;
     packetCursor[1] = 0;
     packetCursor[3] = 0;
     sTex_CE20* tbl = cPS2BezierMan_mixedPatchProgramTable;
     int extra = patch->extra;
     packetCursor[4] = 0;
-    packetCursor[5] = (long)(cPS2BezierMan_mixedPatchProgramTable[extra + 2].addr | 0x14000000) << 32;
+    packetCursor[5] = (int64_t)(cPS2BezierMan_mixedPatchProgramTable[extra + 2].addr | 0x14000000) << 32;
     packetCursor += 6;
     unsigned int next = (unsigned int)packetCursor & 0x0FFFFFFF;
     *handle = next;
@@ -1490,15 +1490,15 @@ void cPS2BezierMan::addProjectorPasses(int kind, void* tbl, void* patch, int mas
         if ((mask >> i) & 1) {
             unsigned int buf = *handle;
             (gfx->m_pCurrentDrawState)->m_textureState.m_texid[1] = Tex_D448(projTex);
-            long* packetCursor = (long*)(buf | 0x30000000);
+            int64_t* packetCursor = (int64_t*)(buf | 0x30000000);
             (gfx->m_pCurrentDrawState)->m_bitGroups[0] = (((int)(gfx->m_pCurrentDrawState)->m_bitGroups[0]) & ~0x30) | 0x30;
             packetCursor[0] = 0x10000006;
             packetCursor[1] = 0;
             packetCursor[2] = 0x20000000;
-            packetCursor[3] = (long)0x6C048080 << 32;
+            packetCursor[3] = (int64_t)0x6C048080 << 32;
             Mat4CopyVolatile(packetCursor + 4, &(*(&projTex->mShdwProjMat)));
             packetCursor[12] = 0;
-            packetCursor[13] = (long)(programTable[extra + 6].addr | 0x14000000) << 32;
+            packetCursor[13] = (int64_t)(programTable[extra + 6].addr | 0x14000000) << 32;
             packetCursor += 14;
             unsigned int next = (unsigned int)packetCursor & 0x0FFFFFFF;
             *handle = next;
@@ -1563,7 +1563,7 @@ extern "C" void vu0_advanceRandom1(float* seed)
 //100%
 INCLUDE_ASM("render/bezierman", cPS2BezierMan_addSnowSparklePass);
 #ifdef SKIP_ASM
-struct sQuad_D690 { long lo; long hi; } __attribute__((aligned(16)));
+struct sQuad_D690 { int64_t lo; int64_t hi; } __attribute__((aligned(16)));
 struct sEnt_D690 {
     sDrawState rs;                    // 0x00
     unsigned int buf;               // 0x14
@@ -1632,17 +1632,17 @@ void cPS2BezierMan::addSnowSparklePass(void* obj, tBezierPatchEntry* patch, unsi
     }
     unsigned int buf = *handle;
     char* packetCursor = cPS2ScratchPad_claimBuffer(SPRMan, buf, -1, 0);
-    ((long*)packetCursor)[0] = 0x10000018;
-    ((long*)packetCursor)[1] = 0;
-    ((long*)packetCursor)[2] = 0;
-    ((long*)packetCursor)[3] = (long)0x6C168000 << 32;
+    ((int64_t*)packetCursor)[0] = 0x10000018;
+    ((int64_t*)packetCursor)[1] = 0;
+    ((int64_t*)packetCursor)[2] = 0;
+    ((int64_t*)packetCursor)[3] = (int64_t)0x6C168000 << 32;
     *(int*)(((char*)manager) + 0x43C) = n;
     packetCursor += 0x20;
     CopyQuads_D690(&packetCursor, (sQuad_D690*)(&patchRec->m_fBm0[0][0]), 16);
     CopyQuads_D690(&packetCursor, (sQuad_D690*)(((char*)manager) + 0x3E0), 4);
     CopyQuads_D690(&packetCursor, (sQuad_D690*)(((char*)manager) + 0x420), 2);
-    ((long*)packetCursor)[0] = (long)(((unsigned int)D_1460 >> 3) | 0x14000000) << 32;
-    ((long*)packetCursor)[1] = (long)0x11000000 << 32;
+    ((int64_t*)packetCursor)[0] = (int64_t)(((unsigned int)D_1460 >> 3) | 0x14000000) << 32;
+    ((int64_t*)packetCursor)[1] = (int64_t)0x11000000 << 32;
     packetCursor += 0x10;
     unsigned int next = cPS2ScratchPad_flushBufferTo(SPRMan, packetCursor, 4);
     *handle = next;

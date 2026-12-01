@@ -952,7 +952,7 @@ struct sSifQueue {
     int intcHandlerId;                  /* 0x4DF4: the Count interrupt handler (AddIntcHandler2, NetLib_onCountInterrupt) */
     volatile unsigned last;             /* 0x4DF8: Count at the last update */
     int pad4DFC;
-    volatile unsigned long total;       /* 0x4E00 */
+    volatile ulong total;               /* 0x4E00 */
     int sema;                           /* 0x4E08 */
 };
 
@@ -999,7 +999,6 @@ int NetLib_onCountInterrupt(int cause, void *handlerArg) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", NetLib_onPollAlarm);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 

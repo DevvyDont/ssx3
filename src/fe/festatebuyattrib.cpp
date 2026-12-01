@@ -1057,10 +1057,9 @@ extern char str_hlsecpct_d[];
 extern char* cFEStateCareerStats_highlightTextIdTable[];
 extern unsigned int cFEStateCareerStats_highlightTrickTypeTable[];
 
-// PORT: 64-bit bitfield container (long is 8 bytes here).
 struct sTrickId5DA0 {
-    unsigned long rest : 59;
-    unsigned long type : 5;
+    ulong rest : 59;
+    ulong type : 5;
 };
 
 union uTrickBuf5DA0 {

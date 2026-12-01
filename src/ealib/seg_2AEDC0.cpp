@@ -408,7 +408,6 @@ static inline bool wsCanAlloc_AE450(RCMP_RCMP_SYSTEM* a)
  * @param timeOffsetMs  milliseconds added to the playback time when choosing the frame (+0x40)
  * @return the first decoded frame (+0x74)
  */
-// PORT: 64-bit long tick counter
 RCMP_FRAME* RCMP_AV_PLAYER::GetFirstFrame(int framesToBuffer, int timeOffsetMs)
 {
     STREAM_setpriority(mAudioStream, 151, 51);
@@ -573,7 +572,6 @@ extern "C" unsigned int TIMER_gettick();
  * @param speed  the new speed in 1/0x1000 units
  * @return 0
  */
-// PORT: accum is a 64-bit ulong
 void* RCMP_AV_PLAYER::SetSpeed(int speed)
 {
     if ((unsigned int)speed > 0x4000) {
@@ -3902,7 +3900,7 @@ INCLUDE_ASM("ealib/seg_2AEDC0", decodeAlpha);
 // anything else is DXT5 (two endpoints + 3-bit indices).
 // NOTE: the DXT3 path steps through dst as `unsigned long` (64-bit on the EE), not as 32-bit pixels.
 // PORT: callers declare decodeAlpha with char* parameters; defined under an asm label.
-extern "C" void decodeAlpha_impl(unsigned long* dst, int stride, unsigned char* src, int mode) __asm__("decodeAlpha");
+extern "C" void decodeAlpha_impl(ulong* dst, int stride, unsigned char* src, int mode) __asm__("decodeAlpha");
 /**
  * Decodes the alpha of one DXT block into the alpha bytes of its 4x4 texels.
  *
@@ -3915,7 +3913,7 @@ extern "C" void decodeAlpha_impl(unsigned long* dst, int stride, unsigned char* 
  * @param src  the compressed alpha block (On Tour blockbuf)
  * @param mode  the DXT type (On Tour dxttype)
  */
-extern "C" void decodeAlpha_impl(unsigned long* dst, int stride, unsigned char* src, int mode)
+extern "C" void decodeAlpha_impl(ulong* dst, int stride, unsigned char* src, int mode)
 {
     if (mode == 3) {
         for (unsigned int y = 0; y < 4; y++) {
@@ -3929,7 +3927,7 @@ extern "C" void decodeAlpha_impl(unsigned long* dst, int stride, unsigned char* 
                 dst++;
             }
             // ORIGINAL-PTR: the output is a bitmap whose rows lie stride bytes apart
-            dst = (unsigned long*)((char*)dst + stride - 0x20);
+            dst = (ulong*)((char*)dst + stride - 0x20);
         }
         return;
     }
@@ -3955,7 +3953,7 @@ extern "C" void decodeAlpha_impl(unsigned long* dst, int stride, unsigned char* 
         alpha7 = 0xFF;
     }
     for (int i = 0; i < 2; i++) {
-        unsigned long bits = *(unsigned long*)curPtr;
+        ulong bits = *(ulong*)curPtr;
         curPtr += 3;
         for (int y = 0; y < 2; y++) {
             for (int x = 0; x < 4; x++) {
@@ -4087,15 +4085,14 @@ INCLUDE_ASM("ealib/seg_2AEDC0", hasAlpha);
  * @param type  DXT type (On Tour: dxttype)
  * @return true at the first block that fails the test, false when all pass
  */
-// PORT: 64-bit `long` compares (ld); `long` is 8 bytes on this compiler.
 extern "C" bool hasAlpha(void* buf, int size, int type)
 {
     if (type == 3) {
-        unsigned long* pixel32 = (unsigned long*)buf;
+        ulong* pixel32 = (ulong*)buf;
         int n = size / 16;
         int i;
         for (i = 0; i < n; i++) {
-            unsigned long first = *pixel32++;
+            ulong first = *pixel32++;
             if (first != 0xFFFFFFFF) {
                 return true;
             }

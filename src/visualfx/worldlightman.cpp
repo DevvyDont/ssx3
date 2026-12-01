@@ -371,8 +371,7 @@ tLightCacheEntry* cWorldLightMan::evictHashTableEntry(int priority)
         }
     }
     // Retail loads RID together with iTick as one doubleword and hashes bits 8-12 of it.
-    // PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t off-PS2.
-    long ridAndTick = *(long*)&best->RID;
+    int64_t ridAndTick = *(int64_t*)&best->RID;
     int slot = (int)(ridAndTick >> 8) & 0x1F;
     if (best->pPrev == 0) {
         LightCacheHashTable[slot] = best->pNext;
@@ -2958,10 +2957,9 @@ INCLUDE_ASM("visualfx/worldlightman", testBit64);
  * @param n  the bit number, 0..63
  * @return true when the bit is set, else false
  */
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
-extern "C" bool testBit64(unsigned long* bits, int n)
+extern "C" bool testBit64(ulong* bits, int n)
 {
-    unsigned long mask = (unsigned long)1 << n;
+    ulong mask = (ulong)1 << n;
     return (*bits & mask) != 0;
 }
 #endif

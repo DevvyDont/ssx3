@@ -25,6 +25,7 @@
 //       only DisplayModes/NumDisplayModes/CurrentDisplayMode carry over);
 //   [X] refs/ssx3-rust docs/investigation/structs/render.md (names are guesses; used where retail code agrees).
 
+#include "common.h"
 #include "layout.h"
 #include "bx/math3d.h"
 #include "render/graphicsman.h"
@@ -254,8 +255,9 @@ public:
     int mDither;                    // 0x59D0 (name ours) [R] Init; [U] cPS2GraphicsMan_applyDisplayMode sets 1 for a 16-bit display
                                     //        format, cPS2GraphicsMan_flipDisplayBuffers sends it as DTHE; [X] dither
     char unk_59D4[0xC];             // 0x59D4
-    unsigned long mDitherMatrix;    // 0x59E0 (name ours; 64-bit: EE long) [U] cPS2GraphicsMan_setDitherMatrix packs the 4 x 4 dither
-                                    //        matrix into it (ld/sd), cPS2GraphicsMan_flipDisplayBuffers sends it as DIMX; [X] dimx
+    ulong mDitherMatrix;            // 0x59E0 (name ours; 64-bit: EE long) [U] cPS2GraphicsMan_setDitherMatrix packs the
+                                    //        4 x 4 dither matrix into it (ld/sd), cPS2GraphicsMan_flipDisplayBuffers
+                                    //        sends it as DIMX; [X] dimx
     int mFilterEnabled;             // 0x59E8 [P] EnableFilter/DisableFilter (cPS2GraphicsMan_EnableFilter/cPS2GraphicsMan_DisableFilter); [X] blitToDisplay
     int mBrightnessColour[3];       // 0x59EC (name ours) [U] cPS2GraphicsMan_setBrightnessColour sets r, g, b (0..128), cPS2GraphicsMan_getBrightnessColour
                                     //        returns them, cPS2GraphicsMan_flipDisplayBuffers colours the filter pass with them; [X]
@@ -275,8 +277,9 @@ public:
     int mGifBuildIndex;             // 0x5A24 [X]
     unsigned int mStripPacketStart; // 0x5A28 (name ours) [U] cPS2GraphicsMan_beginTriStripPacket keeps the strip packet's start (mVifCursor)
                                     //        here, cPS2GraphicsMan_endTriStripPacket queues the packet from it and clears it
-    unsigned long* mStripCursor;    // 0x5A2C (name ours) [U] the strip packet's write cursor: cPS2GraphicsMan_beginTriStripPacket writes the
-                                    //        headers through it, cPS2GraphicsMan_endTriStripPacket ends the packet there and clears it
+    ulong* mStripCursor;            // 0x5A2C (name ours) [U] the strip packet's write cursor:
+                                    //        cPS2GraphicsMan_beginTriStripPacket writes the headers through it,
+                                    //        cPS2GraphicsMan_endTriStripPacket ends the packet there and clears it
     int mFBWidth;                   // 0x5A30 [X] fbWidth; [U] cPS2GraphicsMan_applyDisplayMode (SetDisplayMode)
     int mFBHeight;                  // 0x5A34 [X] fbHeight
     int mDisplayFormat;             // 0x5A38 (name ours) [U] cPS2GraphicsMan_applyDisplayMode stores the display buffer's pixel format,
@@ -489,7 +492,7 @@ public:
     void copyScreenTint(int idx) __asm__("cPS2GraphicsMan_copyScreenTint");
     void queueScreenTintPass(int idx, void* pkt, int* addr) __asm__("cPS2GraphicsMan_queueScreenTintPass");
     void setClippedScissor(float x, float y, float w, float rectHeight) __asm__("cPS2GraphicsMan_setClippedScissor");
-    unsigned long* beginTriStripPacket(int n) __asm__("cPS2GraphicsMan_beginTriStripPacket");
+    ulong* beginTriStripPacket(int n) __asm__("cPS2GraphicsMan_beginTriStripPacket");
     void endTriStripPacket() __asm__("cPS2GraphicsMan_endTriStripPacket");
     bool applyDisplayMode(unsigned int displayWidth, unsigned int displayHeight, unsigned int w,
                           unsigned int bufferHeight, unsigned int psm, unsigned int psm2, unsigned int zpsm,
@@ -535,7 +538,7 @@ public:
     virtual bool IsRenderIdle() __asm__("cPS2GraphicsMan_IsRenderIdle__FPv");
     virtual void DrawCharModel(const tMdfModelHeader* mdfheader, const char* base, float, int shadow, int)
         __asm__("cPS2GraphicsMan_DrawCharModel");
-    void writeFrameRegPacket(unsigned long** pp, int frameMask, int mode)
+    void writeFrameRegPacket(ulong** pp, int frameMask, int mode)
         __asm__("cPS2GraphicsMan_writeFrameRegPacket");
     virtual void GetMeshQuad(const tInstanceRecord* obj, int idx, t3Vector* pos, t2Vector* uv, tARGB* col)
         __asm__("cPS2GraphicsMan_GetMeshQuad");

@@ -6543,7 +6543,6 @@ INCLUDE_ASM("ai/control/handplantcontrol", tEventFlags_clear1);
  *
  * @param bit  the flag number, 0-63
  */
-// PORT: ulong is 64-bit here
 void tEventFlags::clear1(int bit)
 {
     ulong mask = (ulong)1 << bit;

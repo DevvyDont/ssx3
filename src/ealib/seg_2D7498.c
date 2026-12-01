@@ -160,13 +160,12 @@ typedef struct SPCHTABLEHDR {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_registerBank);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct E_6498 { unsigned char *p; unsigned int x; };
 extern struct E_6498 SPCHI_bankSlots_6498[] __asm__("SPCHI_bankSlots");
 void SPCHI_getBankIds(void *arg0, int *arg1, int *arg2);
 
-static __inline__ void clear_6498(unsigned long key) {
+static __inline__ void clear_6498(ulong key) {
     int i, j;
     for (i = 0; i < 8; i++) {
         unsigned char *p = SPCHI_bankSlots_6498[i].p;
@@ -222,7 +221,6 @@ out:
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_resetBankUsage);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern SPCHBANKSLOT SPCHI_bankSlots_6618[] __asm__("SPCHI_bankSlots");
 
@@ -232,7 +230,7 @@ extern SPCHBANKSLOT SPCHI_bankSlots_6618[] __asm__("SPCHI_bankSlots");
  *
  * @param key  the key the banks were registered under
  */
-void SPCHI_resetBankUsage(unsigned long key) {
+void SPCHI_resetBankUsage(ulong key) {
     int i, j;
     for (i = 0; i < 8; i++) {
         unsigned char *bankData = SPCHI_bankSlots_6618[i].data;
@@ -385,7 +383,6 @@ void SPCH_shutdown(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCH_initDriver);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct S_6840 { int a; int b; int c; };
 struct E_6840 { unsigned short h; int w; };
@@ -421,7 +418,7 @@ void SPCHI_resetRequests(void);
  */
 int SPCH_initDriver(int playCallback, int seed, int workBuf) {
     int i;
-    long j;
+    int64_t j;
     SPCHI_hooks_6840.a = playCallback;
     SPCHI_hooks_6840.b = 0;
     SPCHI_hooks_6840.c = 0;
@@ -512,7 +509,6 @@ void SPCH_setApproveHook(int hookFunc) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_resetChannelLines);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct E_69A8 { unsigned short h; int w; };
 extern struct E_69A8 SPCHI_channelLines_69A8[] __asm__("SPCHI_channelLines");
@@ -521,7 +517,7 @@ extern struct E_69A8 SPCHI_channelLines_69A8[] __asm__("SPCHI_channelLines");
  * Resets the 8 speech channel entries of SPCHI_channelLines: id 0xFFFF and word 0.
  */
 void SPCHI_resetChannelLines(void) {
-    long i;
+    int64_t i;
     for (i = 0; i < 8; i++) {
         SPCHI_channelLines_69A8[(int)i].h = 0xFFFF;
         SPCHI_channelLines_69A8[(int)i].w = 0;
@@ -3816,7 +3812,6 @@ extern struct sFF90 SPCHI_hooks_AE48 __asm__("SPCHI_hooks");
 struct G_AE48 { int f0, f4, f8; struct sPlayLine q[0x30]; };
 extern struct G_AE48 SPCHI_playListState_AE48 __asm__("SPCHI_playListState");
 int SPCHI_readRow(unsigned char *shp, int idx, struct sShapeInfo *out);
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SPCHI_getTagId_AE48(int, int) __asm__("SPCHI_getTagId");
 
@@ -3843,7 +3838,7 @@ void SPCHI_reportSlotTags(void *speechKey, int eventEntry, struct sLayer *phrase
     unsigned char tagRef;
     int tagId;
     unsigned yy;
-    long tagBit;
+    int64_t tagBit;
 
     if (SPCHI_hooks_AE48.f08 != 0) {
         SPCHI_getBankSubId(speechKey, &out);

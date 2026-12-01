@@ -944,18 +944,17 @@ INCLUDE_ASM("render/particle", dma_rebaseChainRefs);
  * @param chain  the first tag of the chain
  * @return the address just past the ret tag's data
  */
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // Walks a DMA chain, rebasing REF tag addresses onto the chain start; returns the address past the RET tag.
-extern "C" unsigned long* dma_rebaseChainRefs(unsigned long* chain)
+extern "C" ulong* dma_rebaseChainRefs(ulong* chain)
 {
-    unsigned long* tagPtr = chain;
+    ulong* tagPtr = chain;
     int done = 0;
 
     do {
-        unsigned long tag = *tagPtr;
+        ulong tag = *tagPtr;
         int id = (int)(tag >> 28) & 7;
-        int addr = (long)tag >> 32;
+        int addr = (int64_t)tag >> 32;
         int qwc = (int)tag & 0xFFFF;
 
         switch (id) {
@@ -970,7 +969,7 @@ extern "C" unsigned long* dma_rebaseChainRefs(unsigned long* chain)
             tagPtr += qwc * 2;
             break;
         case kDMATag_REF:
-            *tagPtr = ((unsigned long)(unsigned int)((char*)chain + addr) << 32) | (*tagPtr & 0xFFFFFFFF);
+            *tagPtr = ((ulong)(unsigned int)((char*)chain + addr) << 32) | (*tagPtr & 0xFFFFFFFF);
             tagPtr += 2;
             break;
         case kDMATag_RET:
@@ -986,7 +985,6 @@ extern "C" unsigned long* dma_rebaseChainRefs(unsigned long* chain)
 //100%
 INCLUDE_ASM("render/particle", dma_flattenChain);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 
 extern "C" void* MEM_copy(void*, void*, int);
@@ -1013,12 +1011,12 @@ extern "C" void dma_flattenChain(char* buf, int addrA, int addrB, int addrC)
     char* src = buf;
     int count = 0;
     int done = 0;
-    unsigned long tag;
+    ulong tag;
 
     while (done == 0) {
-        tag = *(unsigned long*)src;
+        tag = *(ulong*)src;
         int id = (int)(tag >> 28) & 7;
-        int addr = (long)tag >> 32;
+        int addr = (int64_t)tag >> 32;
         int qwc = (int)tag & 0xFFFF;
 
         switch (id) {
@@ -1039,25 +1037,25 @@ extern "C" void dma_flattenChain(char* buf, int addrA, int addrB, int addrC)
         }
         case kDMATag_REF:
             if (addr == addrA) {
-                *(unsigned long*)dst = 0;
+                *(ulong*)dst = 0;
                 count++;
                 dst += 8;
                 src += 0x10;
-                *(unsigned long*)dst = 0;
+                *(ulong*)dst = 0;
                 dst += 8;
             } else if (addr == addrB) {
-                *(unsigned long*)dst = 0;
+                *(ulong*)dst = 0;
                 count++;
                 dst += 8;
                 src += 0x10;
-                *(unsigned long*)dst = 0;
+                *(ulong*)dst = 0;
                 dst += 8;
             } else if (addr == addrC) {
-                *(unsigned long*)dst = 0x3000000005000001;
+                *(ulong*)dst = 0x3000000005000001;
                 count++;
                 src += 0x10;
                 dst += 8;
-                *(unsigned long*)dst = 0;
+                *(ulong*)dst = 0;
                 dst += 8;
             }
             break;
@@ -1072,14 +1070,13 @@ extern "C" void dma_flattenChain(char* buf, int addrA, int addrB, int addrC)
         }
     }
 
-    tag = *(unsigned long*)buf;
-    *(unsigned long*)buf = (tag & 0xFFFF0000) | (count & 0xFFFF);
+    tag = *(ulong*)buf;
+    *(ulong*)buf = (tag & 0xFFFF0000) | (count & 0xFFFF);
 }
 #endif
 //100%
 INCLUDE_ASM("render/particle", dma_packChainCntBlocks);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // Repacks a DMA chain in place: copies CNT payloads, blanks REF tags to addrA/addrB, rebases a REF to addrC, stops after RET.
 extern "C" void* MEM_copy(void*, void*, int);
@@ -1106,13 +1103,13 @@ extern "C" void dma_packChainCntBlocks(char* buf, int addrA, int addrB, int addr
     char* src = buf;
     char* dst = buf + 0x10;
     int count = 0;
-    unsigned long* hdr = (unsigned long*)buf;
+    ulong* hdr = (ulong*)buf;
     int done = 0;
 
     while (done == 0) {
-        unsigned long tag = *(unsigned long*)src;
+        ulong tag = *(ulong*)src;
         int id = (int)(tag >> 28) & 7;
-        int addr = (long)tag >> 32;
+        int addr = (int64_t)tag >> 32;
         int qwc = (int)tag & 0xFFFF;
 
         switch (id) {
@@ -1133,22 +1130,22 @@ extern "C" void dma_packChainCntBlocks(char* buf, int addrA, int addrB, int addr
         }
         case kDMATag_REF:
             if (addr == addrA || addr == addrB) {
-                *(unsigned long*)dst = 0;
+                *(ulong*)dst = 0;
                 count++;
                 dst += 8;
                 src += 0x10;
-                *(unsigned long*)dst = 0;
+                *(ulong*)dst = 0;
                 dst += 8;
             } else if (addr == addrC) {
                 hdr[0] = count | 0x10000000;
                 hdr[1] = 0;
                 count = 0;
-                *(unsigned long*)dst = ((unsigned long)(int)(buf + addr) << 32) | *(unsigned int*)src;
+                *(ulong*)dst = ((ulong)(int)(buf + addr) << 32) | *(unsigned int*)src;
                 src += 0x10;
                 dst += 8;
-                *(unsigned long*)dst = 0;
+                *(ulong*)dst = 0;
                 dst += 8;
-                hdr = (unsigned long*)dst;
+                hdr = (ulong*)dst;
                 dst += 0x10;
             }
             break;
@@ -3916,20 +3913,20 @@ extern "C" void cPS2GraphicsMan_DrawSprite(cPS2GraphicsMan* self, t4Vector* pos,
     unsigned int buf = self->mVifCursor;
     // ORIGINAL-PTR: the GIF packet and the defer record are written through the EE's uncached-accelerated alias
     // (address | 0x30000000, a hardware address segment)
-    unsigned long* packet = (unsigned long*)(buf | 0x30000000);
+    ulong* packet = (ulong*)(buf | 0x30000000);
     *(cQuad_7CF0*)packet = 0x10000005;
     packet[2] = 0;
-    packet[3] = (unsigned long)0x50000004 << 32;
-    packet[4] = ((unsigned long)0x64000000 << 32) | 0x8001;
+    packet[3] = (ulong)0x50000004 << 32;
+    packet[4] = ((ulong)0x64000000 << 32) | 0x8001;
     packet[5] = 0x525120;
     packet[6] = 94;
-    packet[7] = (unsigned long)uv0[0] | ((unsigned long)uv0[1] << 32);
-    packet[8] = (unsigned long)(int)(col[1] * 128.0f) | ((unsigned long)(int)(col[2] * 128.0f) << 8) |
-           ((unsigned long)(int)(col[3] * 128.0f) << 16) | ((unsigned long)(int)(col[0] * 128.0f) << 24) |
-           ((unsigned long)*(unsigned int*)&gsQ << 32);
-    packet[9] = (unsigned long)(int)lo.x | ((unsigned long)(int)lo.y << 16) | ((unsigned long)(int)(lo.z * lo.w) << 32);
-    packet[10] = (unsigned long)uv1[0] | ((unsigned long)uv1[1] << 32);
-    packet[11] = (unsigned long)(int)hi.x | ((unsigned long)(int)hi.y << 16) | ((unsigned long)(int)(hi.z * hi.w) << 32);
+    packet[7] = (ulong)uv0[0] | ((ulong)uv0[1] << 32);
+    packet[8] = (ulong)(int)(col[1] * 128.0f) | ((ulong)(int)(col[2] * 128.0f) << 8) |
+           ((ulong)(int)(col[3] * 128.0f) << 16) | ((ulong)(int)(col[0] * 128.0f) << 24) |
+           ((ulong)*(unsigned int*)&gsQ << 32);
+    packet[9] = (ulong)(int)lo.x | ((ulong)(int)lo.y << 16) | ((ulong)(int)(lo.z * lo.w) << 32);
+    packet[10] = (ulong)uv1[0] | ((ulong)uv1[1] << 32);
+    packet[11] = (ulong)(int)hi.x | ((ulong)(int)hi.y << 16) | ((ulong)(int)(hi.z * hi.w) << 32);
     packet += 12;
     unsigned int next = (unsigned int)packet & 0x0FFFFFFF;
     self->mVifCursor = next;
@@ -4062,7 +4059,7 @@ extern "C" void cPS2GraphicsMan_DrawRotatedSprite(cPS2GraphicsMan* self, const t
     unsigned int buf = self->mVifCursor;
     // ORIGINAL-PTR: the GIF packet and the defer record are written through the EE's uncached-accelerated alias
     // (address | 0x30000000, a hardware address segment)
-    unsigned long* packet = (unsigned long*)(buf | 0x30000000);
+    ulong* packet = (ulong*)(buf | 0x30000000);
     int xoff = (0x800 - (((unsigned int)self->mFBWidth) >> 1)) << 4;
     int yoff = (0x800 - (((unsigned int)self->mFBHeight) >> 1)) << 4;
     int x0 = xoff + (int)(corner0.x * 16.0f);
@@ -4082,19 +4079,20 @@ extern "C" void cPS2GraphicsMan_DrawRotatedSprite(cPS2GraphicsMan* self, const t
         packet[0] = 0x10000007;
         packet[1] = 0;
         packet[2] = 0;
-        packet[3] = (unsigned long)0x50000006 << 32;
-        packet[4] = ((unsigned long)0xA4000000 << 32) | 0x8001;
+        packet[3] = (ulong)0x50000006 << 32;
+        packet[4] = ((ulong)0xA4000000 << 32) | 0x8001;
         packet[5] = 0x5252525210;
         packet[6] = 84;
-        packet[7] = (unsigned long)cr | ((unsigned long)cg << 8) | ((unsigned long)cb << 16) | ((unsigned long)ca << 24) | ((unsigned long)*(unsigned int*)&gsQ << 32);
-        packet[8] = (unsigned long)uv0[0] | ((unsigned long)uv0[1] << 32);
-        packet[9] = (unsigned long)x0 | ((unsigned long)y0 << 16) | ((unsigned long)z << 32);
-        packet[10] = (unsigned long)uv1[0] | ((unsigned long)uv0[1] << 32);
-        packet[11] = (unsigned long)x1 | ((unsigned long)y1 << 16) | ((unsigned long)z << 32);
-        packet[12] = (unsigned long)uv0[0] | ((unsigned long)uv1[1] << 32);
-        packet[13] = (unsigned long)x2 | ((unsigned long)y2 << 16) | ((unsigned long)z << 32);
-        packet[14] = (unsigned long)uv1[0] | ((unsigned long)uv1[1] << 32);
-        packet[15] = (unsigned long)x3 | ((unsigned long)y3 << 16) | ((unsigned long)z << 32);
+        packet[7] = (ulong)cr | ((ulong)cg << 8) | ((ulong)cb << 16) | ((ulong)ca << 24) |
+                    ((ulong)*(unsigned int*)&gsQ << 32);
+        packet[8] = (ulong)uv0[0] | ((ulong)uv0[1] << 32);
+        packet[9] = (ulong)x0 | ((ulong)y0 << 16) | ((ulong)z << 32);
+        packet[10] = (ulong)uv1[0] | ((ulong)uv0[1] << 32);
+        packet[11] = (ulong)x1 | ((ulong)y1 << 16) | ((ulong)z << 32);
+        packet[12] = (ulong)uv0[0] | ((ulong)uv1[1] << 32);
+        packet[13] = (ulong)x2 | ((ulong)y2 << 16) | ((ulong)z << 32);
+        packet[14] = (ulong)uv1[0] | ((ulong)uv1[1] << 32);
+        packet[15] = (ulong)x3 | ((ulong)y3 << 16) | ((ulong)z << 32);
         packet += 16;
     }
     unsigned int next = (unsigned int)packet & 0x0FFFFFFF;
@@ -4247,8 +4245,8 @@ void cPS2GraphicsMan::DrawString3D(cFont& font, float x, float y, const char* te
     unsigned int buf = mVifCursor;
     // ORIGINAL-PTR: the GIF packet and the defer record are written through the EE's uncached-accelerated alias
     // (address | 0x30000000, a hardware address segment)
-    unsigned long* packetHead = (unsigned long*)(buf | 0x30000000);
-    unsigned long* glyphOut = packetHead + 10;
+    ulong* packetHead = (ulong*)(buf | 0x30000000);
+    ulong* glyphOut = packetHead + 10;
     int nloop = 0;
     if (((&mViewportStack[0]))[mViewportDepth].mProjectionType != 0) {
         float vz = mScreenMatrix.row[2].z * z + mScreenMatrix.row[3].z;
@@ -4270,10 +4268,10 @@ void cPS2GraphicsMan::DrawString3D(cFont& font, float x, float y, const char* te
                 cornerMin.y = (y + glyphRec->yoffset * sy) * mScreenMatrix.row[1].y + mScreenMatrix.row[3].y;
                 cornerMax.x = cornerMin.x + glyphRec->width * sx * mScreenMatrix.row[0].x;
                 cornerMax.y = cornerMin.y + glyphRec->height * sy * mScreenMatrix.row[1].y;
-                glyphOut[0] = Bits_CF0(uv0[0]) | ((long)Bits_CF0(uv0[1]) << 32);
-                glyphOut[1] = (int)cornerMin.x | ((long)(int)cornerMin.y << 16) | ((long)(int)cornerMin.z << 32);
-                glyphOut[2] = Bits_CF0(uv1[0]) | ((long)Bits_CF0(uv1[1]) << 32);
-                glyphOut[3] = (int)cornerMax.x | ((long)(int)cornerMax.y << 16) | ((long)(int)cornerMax.z << 32);
+                glyphOut[0] = Bits_CF0(uv0[0]) | ((int64_t)Bits_CF0(uv0[1]) << 32);
+                glyphOut[1] = (int)cornerMin.x | ((int64_t)(int)cornerMin.y << 16) | ((int64_t)(int)cornerMin.z << 32);
+                glyphOut[2] = Bits_CF0(uv1[0]) | ((int64_t)Bits_CF0(uv1[1]) << 32);
+                glyphOut[3] = (int)cornerMax.x | ((int64_t)(int)cornerMax.y << 16) | ((int64_t)(int)cornerMax.z << 32);
                 glyphOut += 4;
                 x += glyphRec->advance * sx;
             }
@@ -4301,10 +4299,12 @@ void cPS2GraphicsMan::DrawString3D(cFont& font, float x, float y, const char* te
                 t4VectorInit halfExtent(dx, dy, 0.0f, 0.0f);
                 t4VectorInit cornerMin = Sub_CF0(projCentre, halfExtent);
                 t4VectorInit cornerMax = Add7278(projCentre, halfExtent);
-                glyphOut[0] = Bits_CF0(uv0[0]) | ((long)Bits_CF0(uv0[1]) << 32);
-                glyphOut[1] = (int)cornerMin.x | ((long)(int)cornerMin.y << 16) | ((long)(int)(cornerMin.z * cornerMin.w) << 32);
-                glyphOut[2] = Bits_CF0(uv1[0]) | ((long)Bits_CF0(uv1[1]) << 32);
-                glyphOut[3] = (int)cornerMax.x | ((long)(int)cornerMax.y << 16) | ((long)(int)(cornerMax.z * cornerMax.w) << 32);
+                glyphOut[0] = Bits_CF0(uv0[0]) | ((int64_t)Bits_CF0(uv0[1]) << 32);
+                glyphOut[1] = (int)cornerMin.x | ((int64_t)(int)cornerMin.y << 16) |
+                              ((int64_t)(int)(cornerMin.z * cornerMin.w) << 32);
+                glyphOut[2] = Bits_CF0(uv1[0]) | ((int64_t)Bits_CF0(uv1[1]) << 32);
+                glyphOut[3] = (int)cornerMax.x | ((int64_t)(int)cornerMax.y << 16) |
+                              ((int64_t)(int)(cornerMax.z * cornerMax.w) << 32);
                 glyphOut += 4;
                 x += glyphRec->advance * sx;
             }
@@ -4313,14 +4313,14 @@ void cPS2GraphicsMan::DrawString3D(cFont& font, float x, float y, const char* te
     packetHead[0] = (nloop * 2 + 4) | 0x10000000;
     packetHead[1] = 0;
     packetHead[2] = 0;
-    packetHead[3] = (unsigned long)((nloop * 2 + 3) | 0x50000000U) << 32;
+    packetHead[3] = (ulong)((nloop * 2 + 3) | 0x50000000U) << 32;
     packetHead[4] = 0x2400000000000001UL;
     packetHead[5] = 0x10;
     packetHead[6] = 86;
-    packetHead[7] = (long)(int)(color.R * 204.0f) | ((long)(int)(color.G * 204.0f) << 8) |
-           ((long)(int)(color.B * 204.0f) << 16) | ((long)(int)(color.A * 128.0f) << 24) |
-           ((long)Bits_CF0(1.0f) << 32);
-    packetHead[8] = (unsigned long)(nloop | 0x8000) | ((unsigned long)34816 << 47);
+    packetHead[7] = (int64_t)(int)(color.R * 204.0f) | ((int64_t)(int)(color.G * 204.0f) << 8) |
+           ((int64_t)(int)(color.B * 204.0f) << 16) | ((int64_t)(int)(color.A * 128.0f) << 24) |
+           ((int64_t)Bits_CF0(1.0f) << 32);
+    packetHead[8] = (ulong)(nloop | 0x8000) | ((ulong)34816 << 47);
     packetHead[9] = 21074;
     unsigned int next = (unsigned int)glyphOut & 0x0FFFFFFF;
     cPS2DeferManager* ring = mpDeferMan;
@@ -4356,8 +4356,8 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_DrawString3D1);
 
 
 
-extern "C" unsigned long* cPS2ScratchPad_claimBuffer(int dma, unsigned int buf, int a2, int a3);
-extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, unsigned long* p, int a2);
+extern "C" ulong* cPS2ScratchPad_claimBuffer(int dma, unsigned int buf, int a2, int a3);
+extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, ulong* p, int a2);
 extern int SPRMan;
 typedef int cQuad128_CF0 __attribute__((mode(TI)));
 
@@ -4445,8 +4445,8 @@ void cPS2GraphicsMan::DrawString3D1(cFont& font, float x, float y, const unsigne
         computeMatrices();
     }
     unsigned int buf = mVifCursor;
-    unsigned long* packetHead = cPS2ScratchPad_claimBuffer(SPRMan, buf, -1, 0);
-    unsigned long* packetCursor = packetHead + 10;
+    ulong* packetHead = cPS2ScratchPad_claimBuffer(SPRMan, buf, -1, 0);
+    ulong* packetCursor = packetHead + 10;
     int nloop = 0;
     if (((&mViewportStack[0]))[mViewportDepth].mProjectionType != 0) {
         float vz = mScreenMatrix.row[2].z * z + mScreenMatrix.row[3].z;
@@ -4468,10 +4468,11 @@ void cPS2GraphicsMan::DrawString3D1(cFont& font, float x, float y, const unsigne
                 topLeft.y = (y + glyphInfo->yoffset * sy) * mScreenMatrix.row[1].y + mScreenMatrix.row[3].y;
                 bottomRight.x = topLeft.x + glyphInfo->width * sx * mScreenMatrix.row[0].x;
                 bottomRight.y = topLeft.y + glyphInfo->height * sy * mScreenMatrix.row[1].y;
-                packetCursor[0] = Bits_CF0(uv0[0]) | ((long)Bits_CF0(uv0[1]) << 32);
-                packetCursor[1] = (int)topLeft.x | ((long)(int)topLeft.y << 16) | ((long)(int)topLeft.z << 32);
-                packetCursor[2] = Bits_CF0(uv1[0]) | ((long)Bits_CF0(uv1[1]) << 32);
-                packetCursor[3] = (int)bottomRight.x | ((long)(int)bottomRight.y << 16) | ((long)(int)bottomRight.z << 32);
+                packetCursor[0] = Bits_CF0(uv0[0]) | ((int64_t)Bits_CF0(uv0[1]) << 32);
+                packetCursor[1] = (int)topLeft.x | ((int64_t)(int)topLeft.y << 16) | ((int64_t)(int)topLeft.z << 32);
+                packetCursor[2] = Bits_CF0(uv1[0]) | ((int64_t)Bits_CF0(uv1[1]) << 32);
+                packetCursor[3] = (int)bottomRight.x | ((int64_t)(int)bottomRight.y << 16) |
+                                  ((int64_t)(int)bottomRight.z << 32);
                 packetCursor += 4;
                 x += glyphInfo->advance * sx;
             }
@@ -4498,10 +4499,12 @@ void cPS2GraphicsMan::DrawString3D1(cFont& font, float x, float y, const unsigne
                 t4VectorInit halfExtent(dx, dy, 0.0f, 0.0f);
                 t4VectorInit topLeft = Sub_CF0(screenCentre, halfExtent);
                 t4VectorInit bottomRight = Add7278(screenCentre, halfExtent);
-                packetCursor[0] = Bits_CF0(uv0[0]) | ((long)Bits_CF0(uv0[1]) << 32);
-                packetCursor[1] = (int)topLeft.x | ((long)(int)topLeft.y << 16) | ((long)(int)(topLeft.z * topLeft.w) << 32);
-                packetCursor[2] = Bits_CF0(uv1[0]) | ((long)Bits_CF0(uv1[1]) << 32);
-                packetCursor[3] = (int)bottomRight.x | ((long)(int)bottomRight.y << 16) | ((long)(int)(bottomRight.z * bottomRight.w) << 32);
+                packetCursor[0] = Bits_CF0(uv0[0]) | ((int64_t)Bits_CF0(uv0[1]) << 32);
+                packetCursor[1] = (int)topLeft.x | ((int64_t)(int)topLeft.y << 16) |
+                                  ((int64_t)(int)(topLeft.z * topLeft.w) << 32);
+                packetCursor[2] = Bits_CF0(uv1[0]) | ((int64_t)Bits_CF0(uv1[1]) << 32);
+                packetCursor[3] = (int)bottomRight.x | ((int64_t)(int)bottomRight.y << 16) |
+                                  ((int64_t)(int)(bottomRight.z * bottomRight.w) << 32);
                 packetCursor += 4;
                 x += glyphInfo->advance * sx;
             }
@@ -4510,14 +4513,14 @@ void cPS2GraphicsMan::DrawString3D1(cFont& font, float x, float y, const unsigne
     packetHead[0] = (nloop * 2 + 4) | 0x10000000;
     packetHead[1] = 0;
     packetHead[2] = 0;
-    packetHead[3] = (unsigned long)((nloop * 2 + 3) | 0x50000000U) << 32;
+    packetHead[3] = (ulong)((nloop * 2 + 3) | 0x50000000U) << 32;
     packetHead[4] = 0x2400000000000001UL;
     packetHead[5] = 0x10;
     packetHead[6] = 86;
-    packetHead[7] = (long)(int)(color.R * 204.0f) | ((long)(int)(color.G * 204.0f) << 8) |
-           ((long)(int)(color.B * 204.0f) << 16) | ((long)(int)(color.A * 128.0f) << 24) |
-           ((long)Bits_CF0(1.0f) << 32);
-    packetHead[8] = (unsigned long)(nloop | 0x8000) | ((unsigned long)34816 << 47);
+    packetHead[7] = (int64_t)(int)(color.R * 204.0f) | ((int64_t)(int)(color.G * 204.0f) << 8) |
+           ((int64_t)(int)(color.B * 204.0f) << 16) | ((int64_t)(int)(color.A * 128.0f) << 24) |
+           ((int64_t)Bits_CF0(1.0f) << 32);
+    packetHead[8] = (ulong)(nloop | 0x8000) | ((ulong)34816 << 47);
     packetHead[9] = 21074;
     unsigned int next = cPS2ScratchPad_flushBufferTo(SPRMan, packetCursor, 4);
     cPS2DeferManager* ring = mpDeferMan;
@@ -4557,8 +4560,8 @@ extern int cPS2GraphicsMan_triStripFirstFlag;
 extern int SPRMan;
 extern char D_12B0[];
 extern char D_12B8[];
-extern "C" unsigned long* cPS2ScratchPad_claimBuffer(int dma, unsigned int buf, int a2, int a3);
-extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, unsigned long* p, int a2);
+extern "C" ulong* cPS2ScratchPad_claimBuffer(int dma, unsigned int buf, int a2, int a3);
+extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, ulong* p, int a2);
 extern "C" void cPS2GraphicsMan_computeMatrices(cPS2GraphicsMan* self);
 
 static inline void QueueRecord_9860(cPS2GraphicsMan* self, unsigned int buf, unsigned int next, int flag)
@@ -4604,7 +4607,7 @@ void cPS2GraphicsMan::RenderTriStrip(int numVerts, tBxVertex* src, int)
         this->computeMatrices();
     }
     int prim;
-    unsigned long regs;
+    ulong regs;
     if (m_pCurrentDrawState->m_textureState.m_texid[0] >= 0) {
         prim = 92;
         regs = 1042;
@@ -4614,9 +4617,9 @@ void cPS2GraphicsMan::RenderTriStrip(int numVerts, tBxVertex* src, int)
     }
     int dma = SPRMan;
     unsigned int buf = mVifCursor;
-    unsigned long* packet = cPS2ScratchPad_claimBuffer(dma, buf, -1, 0);
+    ulong* packet = cPS2ScratchPad_claimBuffer(dma, buf, -1, 0);
     int qwc = ((cPS2ScratchPad*)dma)->mBlockSize;
-    unsigned long* end = (unsigned long*)((char*)packet + qwc * 16);
+    ulong* end = (ulong*)((char*)packet + qwc * 16);
     for (; numVerts >= 3; ) {
         int k = numVerts < 73 ? numVerts : 72;
         int vertQwords = k * 3;
@@ -4626,15 +4629,15 @@ void cPS2GraphicsMan::RenderTriStrip(int numVerts, tBxVertex* src, int)
             unsigned int newBufAddr = cPS2ScratchPad_flushBufferTo(dma, packet, 4);
             mVifCursor = newBufAddr;
             packet = cPS2ScratchPad_claimBuffer(dma, newBufAddr, -1, 0);
-            end = (unsigned long*)((char*)packet + sz);
+            end = (ulong*)((char*)packet + sz);
         }
         packet[0] = (vertQwords + 4) | 0x10000000;
         packet[1] = 0;
         packet[2] = 0;
-        packet[3] = (unsigned long)(unsigned int)(((vertQwords + 2) << 16) | 0x6C008000) << 32;
-        packet[4] = (unsigned long)k | ((unsigned long)1 << 15) | ((unsigned long)1 << 46) | ((unsigned long)prim << 47) | ((unsigned long)3 << 60);
+        packet[3] = (ulong)(unsigned int)(((vertQwords + 2) << 16) | 0x6C008000) << 32;
+        packet[4] = (ulong)k | ((ulong)1 << 15) | ((ulong)1 << 46) | ((ulong)prim << 47) | ((ulong)3 << 60);
         packet[5] = regs;
-        packet[6] = (long)k * 3;
+        packet[6] = (int64_t)k * 3;
         packet[7] = 0;
         packet += 8;
         tBxVertex* dstVert = (tBxVertex*)packet;
@@ -4644,9 +4647,9 @@ void cPS2GraphicsMan::RenderTriStrip(int numVerts, tBxVertex* src, int)
         }
         numVerts += 2;
         src -= 2;
-        packet = (unsigned long*)((tBxVertex*)packet + k);
+        packet = (ulong*)((tBxVertex*)packet + k);
         packet[0] = 0;
-        packet[1] = (unsigned long)(prog | 0x14000000) << 32;
+        packet[1] = (ulong)(prog | 0x14000000) << 32;
         packet += 2;
     }
     unsigned int next = cPS2ScratchPad_flushBufferTo(dma, packet, 4);
@@ -4678,7 +4681,7 @@ struct sPtVtVP_A260 {
 };
 
 
-extern "C" unsigned long* cPS2ScratchPad_claimBuffer(int dma, unsigned int buf, int a2, int a3);
+extern "C" ulong* cPS2ScratchPad_claimBuffer(int dma, unsigned int buf, int a2, int a3);
 
 extern int SPRMan;
 
@@ -4686,9 +4689,9 @@ extern int cPS2GraphicsMan_triStripFirstFlag;
 extern char D_12B0[];
 extern char D_12B8[];
 
-static inline unsigned long gsPrim_A260(int prim)
+static inline ulong gsPrim_A260(int prim)
 {
-    return ((unsigned long)prim << 47) | ((unsigned long)0x8000 << 31);
+    return ((ulong)prim << 47) | ((ulong)0x8000 << 31);
 }
 
 /**
@@ -4706,11 +4709,11 @@ static inline unsigned long gsPrim_A260(int prim)
  * @return the vertex area: @p n entries of three quadwords (ST or unused, RGBAQ, XYZ2)
  */
 // PORT: PS2-only GS packet build (DMA tag + GIF tag + PRIM/TEX registers).
-unsigned long* cPS2GraphicsMan::beginTriStripPacket(int n)
+ulong* cPS2GraphicsMan::beginTriStripPacket(int n)
 {
     unsigned int addr = (cPS2GraphicsMan_triStripFirstFlag ? (unsigned int)D_12B0 : (unsigned int)D_12B8) >> 3;
     int primType;
-    long regList;
+    int64_t regList;
     cPS2GraphicsMan_triStripFirstFlag = 0;
     ((sPtRenderState*)m_pCurrentDrawState)->m_bitGroups[0]
             = (((sPtRenderState*)m_pCurrentDrawState)->m_bitGroups[0] & ~0x3C0) | 0xC0;
@@ -4727,21 +4730,21 @@ unsigned long* cPS2GraphicsMan::beginTriStripPacket(int n)
     }
     unsigned int buf = mVifCursor;
     mStripPacketStart = buf;
-    (*(unsigned long**)&mStripCursor) = cPS2ScratchPad_claimBuffer(SPRMan, buf, -1, 0);
-    ((unsigned long*)mStripCursor)[0] = (n * 3 + 4) | 0x10000000;
-    ((unsigned long*)mStripCursor)[1] = 0;
-    ((unsigned long*)mStripCursor)[2] = 0;
-    ((unsigned long*)mStripCursor)[3] = (unsigned long)((n * 3 + 2) << 16 | 0x6C008000U) << 32;
-    ((unsigned long*)mStripCursor)[4] = (unsigned long)(n | 0x8000) | gsPrim_A260(primType)
-            | ((unsigned long)0xC000 << 46);
-    ((unsigned long*)mStripCursor)[5] = regList;
-    ((unsigned long*)mStripCursor)[6] = (long)n * 3;
-    ((unsigned long*)mStripCursor)[7] = 0;
-    unsigned long* verts = ((unsigned long*)mStripCursor) + 8;
-    (*(unsigned long**)&mStripCursor) = verts + n * 6;
-    ((unsigned long*)mStripCursor)[0] = 0;
-    ((unsigned long*)mStripCursor)[1] = (unsigned long)(addr | 0x14000000) << 32;
-    (*(unsigned long**)&mStripCursor) += 2;
+    (*(ulong**)&mStripCursor) = cPS2ScratchPad_claimBuffer(SPRMan, buf, -1, 0);
+    ((ulong*)mStripCursor)[0] = (n * 3 + 4) | 0x10000000;
+    ((ulong*)mStripCursor)[1] = 0;
+    ((ulong*)mStripCursor)[2] = 0;
+    ((ulong*)mStripCursor)[3] = (ulong)((n * 3 + 2) << 16 | 0x6C008000U) << 32;
+    ((ulong*)mStripCursor)[4] = (ulong)(n | 0x8000) | gsPrim_A260(primType)
+            | ((ulong)0xC000 << 46);
+    ((ulong*)mStripCursor)[5] = regList;
+    ((ulong*)mStripCursor)[6] = (int64_t)n * 3;
+    ((ulong*)mStripCursor)[7] = 0;
+    ulong* verts = ((ulong*)mStripCursor) + 8;
+    (*(ulong**)&mStripCursor) = verts + n * 6;
+    ((ulong*)mStripCursor)[0] = 0;
+    ((ulong*)mStripCursor)[1] = (ulong)(addr | 0x14000000) << 32;
+    (*(ulong**)&mStripCursor) += 2;
     return verts;
 }
 #endif
@@ -4762,7 +4765,7 @@ struct sPtEnt_A430 {
 
 
 extern int SPRMan;
-extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, unsigned long* p, int a2);
+extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, ulong* p, int a2);
 
 /**
  * Closes the packet opened by cPS2GraphicsMan_beginTriStripPacket and queues it in the deferred draw list.
@@ -4777,7 +4780,7 @@ extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, unsigned long* p, 
 // PORT: uncached (0x30000000) pointers held in int.
 void cPS2GraphicsMan::endTriStripPacket()
 {
-    unsigned int next = cPS2ScratchPad_flushBufferTo(SPRMan, ((unsigned long*)mStripCursor), 4);
+    unsigned int next = cPS2ScratchPad_flushBufferTo(SPRMan, ((ulong*)mStripCursor), 4);
     mVifCursor = next;
     unsigned int buf = mStripPacketStart;
     cPS2DeferManager* ring = mpDeferMan;
@@ -4902,7 +4905,7 @@ extern "C" void cPS2GraphicsMan_setTextureFunction_A610(void* self, int tex, int
 // PORT: PS2-only VU0 inline asm (matrix * vector, clamp, depth read back from vi1).
 static inline int Depth_A610(cPS2GraphicsMan* self, t4Vector v)
 {
-    long r;
+    int64_t r;
     if (self->mMatricesValid == 0) {
         self->computeMatrices();
     }
@@ -4930,22 +4933,22 @@ static inline int Depth_A610(cPS2GraphicsMan* self, t4Vector v)
 }
 
 // Inline copy of cPS2GraphicsMan_SetBlendMatrices: uploads the list's matrices and calls the skinning program.
-static inline void UploadMtx_A610(sMtxList_A610* list, t4Matrix* mats, unsigned long** cur)
+static inline void UploadMtx_A610(sMtxList_A610* list, t4Matrix* mats, ulong** cur)
 {
     int n = list->count;
     int* idx = list->index;
-    unsigned long* p = *cur;
+    ulong* p = *cur;
     p[0] = (n * 4 + 2) | 0x10000000;
     p[1] = 0;
-    p[2] = (unsigned long)0x8000 << 45;
-    p[3] = ((unsigned long)(unsigned int)((n << 18) | 0x6C000011) << 32) | 0x1000101;
+    p[2] = (ulong)0x8000 << 45;
+    p[3] = ((ulong)(unsigned int)((n << 18) | 0x6C000011) << 32) | 0x1000101;
     p += 4;
     for (int i = 0; i < n; i++) {
         Mat4CopyVolatile(p, &mats[idx[i]]);
         p += 8;
     }
-    p[0] = ((unsigned long)n << 32) | 0x600103FF;
-    p[1] = (unsigned long)(((unsigned int)D_80 >> 3) | 0x14000000) | ((unsigned long)(((unsigned int)D_70 >> 3) | 0x14000000) << 32);
+    p[0] = ((ulong)n << 32) | 0x600103FF;
+    p[1] = (ulong)(((unsigned int)D_80 >> 3) | 0x14000000) | ((ulong)(((unsigned int)D_70 >> 3) | 0x14000000) << 32);
     p += 2;
     *cur = p;
 }
@@ -5043,12 +5046,12 @@ void cPS2GraphicsMan::DrawCharModel(const tMdfModelHeader* mdfheader, const char
             }
             if (chunk->flags & 1) {
                 unsigned int buf = mVifCursor;
-                unsigned long* packet = (unsigned long*)(buf | 0x30000000);
+                ulong* packet = (ulong*)(buf | 0x30000000);
                 sMtxList_A610* list = &mdl->lists[matIdx];
                 sSub_A610* send = chunk->subs + chunk->numSubs;
                 for (sSub_A610* subMesh = chunk->subs; subMesh != send; list++, subMesh++) {
                     UploadMtx_A610(list, bones, &packet);
-                    packet[0] = ((unsigned long)subMesh->refs->addr << 32) | 0x50000000;
+                    packet[0] = ((ulong)subMesh->refs->addr << 32) | 0x50000000;
                     packet[1] = 0;
                     packet += 2;
                 }
@@ -5071,7 +5074,7 @@ void cPS2GraphicsMan::DrawCharModel(const tMdfModelHeader* mdfheader, const char
             } else if (chunk->flags & 0x100) {
                 unsigned int buf = mVifCursor;
                 unsigned int prog = (unsigned int)D_398 >> 3;
-                unsigned long* packet = (unsigned long*)(buf | 0x30000000);
+                ulong* packet = (ulong*)(buf | 0x30000000);
                 int nlod = mdl->numLods;
                 float* w = mdl->lodW;
                 int found = 0;
@@ -5094,51 +5097,51 @@ void cPS2GraphicsMan::DrawCharModel(const tMdfModelHeader* mdfheader, const char
                         int even = (n & 1) == 0;
                         for (int k = 0; k < n; k += 2, dmaRef++) {
                             unsigned short* firstRefData = dmaRef->data;
-                            packet[0] = ((unsigned long)dmaRef->addr << 32) | 0x50000000;
+                            packet[0] = ((ulong)dmaRef->addr << 32) | 0x50000000;
                             packet[1] = 0;
-                            packet[2] = ((unsigned long)(unsigned int)firstRefData << 32) | 0x50000001;
+                            packet[2] = ((ulong)(unsigned int)firstRefData << 32) | 0x50000001;
                             packet[3] = 0;
-                            packet[4] = (unsigned long)0x640180B4 << 32;
+                            packet[4] = (ulong)0x640180B4 << 32;
                             if (w[0] < 0.0f) {
-                                packet[5] = (unsigned long)*(int*)&scale << 32;
+                                packet[5] = (ulong)*(int*)&scale << 32;
                             } else {
-                                packet[5] = (long)*(int*)&w[0] | ((unsigned long)*(int*)&scale << 32);
+                                packet[5] = (int64_t)*(int*)&w[0] | ((ulong)*(int*)&scale << 32);
                             }
                             packet += 6;
                             if (even || k < n - 1) {
                                 dmaRef++;
                             }
                             unsigned short* secondRefData = dmaRef->data;
-                            packet[0] = ((unsigned long)dmaRef->addr << 32) | 0x50000000;
+                            packet[0] = ((ulong)dmaRef->addr << 32) | 0x50000000;
                             packet[1] = 0;
-                            packet[2] = ((unsigned long)(unsigned int)secondRefData << 32) | 0x50000001;
+                            packet[2] = ((ulong)(unsigned int)secondRefData << 32) | 0x50000001;
                             packet[3] = 0;
-                            packet[4] = ((unsigned long)0x640180B4 << 32) | 0x11000000;
+                            packet[4] = ((ulong)0x640180B4 << 32) | 0x11000000;
                             if (w[0] < 0.0f) {
-                                packet[5] = (unsigned long)*(int*)&scale << 32;
+                                packet[5] = (ulong)*(int*)&scale << 32;
                             } else {
-                                packet[5] = (long)*(int*)&w[0] | ((unsigned long)*(int*)&scale << 32);
+                                packet[5] = (int64_t)*(int*)&w[0] | ((ulong)*(int*)&scale << 32);
                             }
                             packet += 6;
                             for (int j = 1; j < nlod; j++) {
                                 firstRefData += (*firstRefData + 1) * 8;
                                 secondRefData += (*secondRefData + 1) * 8;
                                 if (w[j] > 0.01f) {
-                                    packet[0] = ((unsigned long)(unsigned int)firstRefData << 32) | 0x50000001;
+                                    packet[0] = ((ulong)(unsigned int)firstRefData << 32) | 0x50000001;
                                     packet[1] = 0;
-                                    packet[2] = (unsigned long)0x640180B4 << 32;
-                                    packet[3] = (long)*(int*)&w[j] | ((unsigned long)*(int*)&scale << 32);
-                                    packet[4] = ((unsigned long)(unsigned int)secondRefData << 32) | 0x50000001;
+                                    packet[2] = (ulong)0x640180B4 << 32;
+                                    packet[3] = (int64_t)*(int*)&w[j] | ((ulong)*(int*)&scale << 32);
+                                    packet[4] = ((ulong)(unsigned int)secondRefData << 32) | 0x50000001;
                                     packet[5] = 0;
-                                    packet[6] = (unsigned long)0x640180B4 << 32;
-                                    packet[7] = (long)*(int*)&w[j] | ((unsigned long)*(int*)&scale << 32);
+                                    packet[6] = (ulong)0x640180B4 << 32;
+                                    packet[7] = (int64_t)*(int*)&w[j] | ((ulong)*(int*)&scale << 32);
                                     packet += 8;
                                 }
                             }
                             packet[0] = 0x10000001;
                             packet[1] = 0;
-                            packet[2] = ((unsigned long)(prog | 0x14000000) << 32) | 0x11000000;
-                            packet[3] = ((unsigned long)(prog | 0x14000000) << 32) | 0x11000000;
+                            packet[2] = ((ulong)(prog | 0x14000000) << 32) | 0x11000000;
+                            packet[3] = ((ulong)(prog | 0x14000000) << 32) | 0x11000000;
                             packet += 4;
                         }
                     }
@@ -5149,20 +5152,20 @@ void cPS2GraphicsMan::DrawCharModel(const tMdfModelHeader* mdfheader, const char
                         UploadMtx_A610(list, bones, &packet);
                         sDmaRef_A610* dmaRef = subMesh->refs;
                         sDmaRef_A610* end = dmaRef + subMesh->count;
-                        packet[0] = ((unsigned long)dmaRef->addr << 32) | 0x50000000;
+                        packet[0] = ((ulong)dmaRef->addr << 32) | 0x50000000;
                         packet[1] = 0;
                         packet += 2;
                         for (dmaRef++; dmaRef != end; dmaRef++) {
-                            packet[0] = ((unsigned long)dmaRef->addr << 32) | 0x50000001;
+                            packet[0] = ((ulong)dmaRef->addr << 32) | 0x50000001;
                             packet[1] = 0;
-                            packet[2] = (unsigned long)0x11000000 << 32;
-                            packet[3] = (unsigned long)(prog | 0x14000000) << 32;
+                            packet[2] = (ulong)0x11000000 << 32;
+                            packet[3] = (ulong)(prog | 0x14000000) << 32;
                             packet += 4;
                         }
                         packet[0] = 0x10000001;
                         packet[1] = 0;
-                        packet[2] = (unsigned long)0x11000000 << 32;
-                        packet[3] = (unsigned long)(prog | 0x14000000) << 32;
+                        packet[2] = (ulong)0x11000000 << 32;
+                        packet[3] = (ulong)(prog | 0x14000000) << 32;
                         packet += 4;
                     }
                 }
@@ -5265,36 +5268,36 @@ static inline void CopyMtx_B548(void* dst, const sMat_B548* src)
         : "memory");
 }
 
-static inline void AddMats_B548(unsigned long** pp, sMat_B548* mats, int n, int* idx)
+static inline void AddMats_B548(ulong** pp, sMat_B548* mats, int n, int* idx)
 {
-    unsigned long* q = *pp;
-    q[0] = (long)(((n << 2) + 2) | 0x10000000);
+    ulong* q = *pp;
+    q[0] = (int64_t)(((n << 2) + 2) | 0x10000000);
     q[1] = 0;
-    q[2] = (unsigned long)0x8000 << 45;
-    q[3] = ((unsigned long)(unsigned int)((n << 18) | 0x6C000011) << 32) | 0x1000101;
+    q[2] = (ulong)0x8000 << 45;
+    q[3] = ((ulong)(unsigned int)((n << 18) | 0x6C000011) << 32) | 0x1000101;
     q += 4;
     for (int k = 0; k < n; k++) {
         CopyMtx_B548(q, &mats[idx[k]]);
         q += 8;
     }
-    q[0] = ((unsigned long)n << 32) | 0x600103FF;
-    q[1] = (unsigned long)(((unsigned int)D_80 >> 3) | 0x14000000)
-           | ((unsigned long)(((unsigned int)D_70 >> 3) | 0x14000000) << 32);
+    q[0] = ((ulong)n << 32) | 0x600103FF;
+    q[1] = (ulong)(((unsigned int)D_80 >> 3) | 0x14000000)
+           | ((ulong)(((unsigned int)D_70 >> 3) | 0x14000000) << 32);
     q += 2;
     *pp = q;
 }
 
-static inline void BoneHeader_B548(unsigned long** pp, const tARGB& col)
+static inline void BoneHeader_B548(ulong** pp, const tARGB& col)
 {
     float one = 1.0f;
     (*pp)[1] = 0;
     (*pp)[2] = 0;
-    (*pp)[3] = (unsigned long)0x50000002 << 32 | 0x11000000;
-    (*pp)[4] = (unsigned long)0x10000000 << 32 | 0x8001;
+    (*pp)[3] = (ulong)0x50000002 << 32 | 0x11000000;
+    (*pp)[4] = (ulong)0x10000000 << 32 | 0x8001;
     (*pp)[5] = 0xE;
-    (*pp)[6] = (unsigned long)(int)(col.R * 128.0f) | ((unsigned long)(int)(col.G * 128.0f) << 8)
-             | ((unsigned long)(int)(col.B * 128.0f) << 16) | ((unsigned long)(int)(col.A * 128.0f) << 24)
-             | ((unsigned long)*(unsigned int*)&one << 32);
+    (*pp)[6] = (ulong)(int)(col.R * 128.0f) | ((ulong)(int)(col.G * 128.0f) << 8)
+             | ((ulong)(int)(col.B * 128.0f) << 16) | ((ulong)(int)(col.A * 128.0f) << 24)
+             | ((ulong)*(unsigned int*)&one << 32);
     (*pp)[7] = 1;
     *pp += 8;
 }
@@ -5329,7 +5332,7 @@ static inline void QueueRecord_B548(cPS2GraphicsMan* self, unsigned int buf, uns
 void cPS2GraphicsMan::DrawCharShadowModel(const tMdfModelHeader* baseModel, const char* base, const tARGB& col)
 {
     unsigned int buf = mVifCursor;
-    unsigned long* packet = (unsigned long*)(buf | 0x30000000);
+    ulong* packet = (ulong*)(buf | 0x30000000);
     ((sPtRS_B548*)m_pCurrentDrawState)->m_bitGroups[0] |= 0x30;
     ((sPtRS_B548*)m_pCurrentDrawState)->m_bitGroups[1]
             = (((sPtRS_B548*)m_pCurrentDrawState)->m_bitGroups[1] & ~0x7C) | 4;
@@ -5354,7 +5357,7 @@ void cPS2GraphicsMan::DrawCharShadowModel(const tMdfModelHeader* baseModel, cons
             sTrk_B548* tr = &((sMdl_B548*)baseModel)->tracks[cnt];
             for (int j = 0; j < bone->ntracks; j++, tr++) {
                 AddMats_B548(&packet, ((sMat_B548*)mpScratchpad), tr->n, tr->idx);
-                packet[0] = ((unsigned long)*bone->refs[j].p << 32) | 0x50000000;
+                packet[0] = ((ulong)*bone->refs[j].p << 32) | 0x50000000;
                 packet[1] = 0;
                 packet += 2;
             }
@@ -5394,10 +5397,10 @@ struct sRS_BA50 {
 void cPS2GraphicsMan::SetShadowCharMatrices(const t4Matrix& mat, const t4Vector& sscale, const t4Vector& strans)
 {
     unsigned int buf = mVifCursor;
-    unsigned long* packet = (unsigned long*)(buf | 0x30000000);
+    ulong* packet = (ulong*)(buf | 0x30000000);
     packet[0] = 0x60000007;
-    packet[2] = (unsigned long)0x8000 << 45;
-    packet[3] = (unsigned long)55308 << 47;
+    packet[2] = (ulong)0x8000 << 45;
+    packet[3] = (ulong)55308 << 47;
     packet[1] = 0;
     Mat4CopyVolatile(packet + 4, &mat);
     ((t4Vector*)packet)[6] = sscale;
@@ -5654,7 +5657,7 @@ bool cPS2GraphicsMan::applyDisplayMode(unsigned int displayWidth, unsigned int d
     mCurrentZBufferPage = cTextureMan_allocLockedPages(gs, mZBufferPages << 13);
 
     // PORT: reads psm and psm2 as one 64-bit word.
-    if (*(long*)(unsigned int*)&mDisplayFormat == ((long)kGS_PSMCT24 << 32 | kGS_PSMCT24))
+    if (*(int64_t*)(unsigned int*)&mDisplayFormat == ((int64_t)kGS_PSMCT24 << 32 | kGS_PSMCT24))
         cTextureMan_initTempHeap((void*)(int)mTexMan, mDrawBufferPage << 11,
                 (unsigned int)mDisplayWidth * (unsigned int)mDisplayHeight
                         + (unsigned int)mFBWidth * (unsigned int)mFBHeight * 2);
@@ -5666,10 +5669,10 @@ bool cPS2GraphicsMan::applyDisplayMode(unsigned int displayWidth, unsigned int d
         cTextureMan_initTempHeap((void*)(int)mTexMan, mCurrentZBufferPage << 11, (unsigned int)mFBWidth * (unsigned int)mFBHeight);
 
     FlushCache(0);
-    *(volatile long*)0x12001000 = 8;
-    while (!(*(volatile long*)0x12001000 & 8)) {
+    *(volatile int64_t*)0x12001000 = 8;
+    while (!(*(volatile int64_t*)0x12001000 & 8)) {
     }
-    *(volatile long*)0x12001000;
+    *(volatile int64_t*)0x12001000;
 
     sceGsResetGraph(resetMode, mInterlace, flag ? 80 : mOutputMode, mFieldMode);
     TIMER_setHblankRate(flag ? 3 : 1);
@@ -5683,38 +5686,38 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_setDitherMatrix);
 #ifdef SKIP_ASM
 // The GS DIMX register (names: the GS manual's DIMX fields DM00 .. DM33, each followed by a reserved bit).
 struct sPtBits_C198 {
-    unsigned long DM00 : 3;
-    unsigned long DM00Reserved : 1;
-    unsigned long DM01 : 3;
-    unsigned long DM01Reserved : 1;
-    unsigned long DM02 : 3;
-    unsigned long DM02Reserved : 1;
-    unsigned long DM03 : 3;
-    unsigned long DM03Reserved : 1;
-    unsigned long DM10 : 3;
-    unsigned long DM10Reserved : 1;
-    unsigned long DM11 : 3;
-    unsigned long DM11Reserved : 1;
-    unsigned long DM12 : 3;
-    unsigned long DM12Reserved : 1;
-    unsigned long DM13 : 3;
-    unsigned long DM13Reserved : 1;
-    unsigned long DM20 : 3;
-    unsigned long DM20Reserved : 1;
-    unsigned long DM21 : 3;
-    unsigned long DM21Reserved : 1;
-    unsigned long DM22 : 3;
-    unsigned long DM22Reserved : 1;
-    unsigned long DM23 : 3;
-    unsigned long DM23Reserved : 1;
-    unsigned long DM30 : 3;
-    unsigned long DM30Reserved : 1;
-    unsigned long DM31 : 3;
-    unsigned long DM31Reserved : 1;
-    unsigned long DM32 : 3;
-    unsigned long DM32Reserved : 1;
-    unsigned long DM33 : 3;
-    unsigned long DM33Reserved : 1;
+    ulong DM00 : 3;
+    ulong DM00Reserved : 1;
+    ulong DM01 : 3;
+    ulong DM01Reserved : 1;
+    ulong DM02 : 3;
+    ulong DM02Reserved : 1;
+    ulong DM03 : 3;
+    ulong DM03Reserved : 1;
+    ulong DM10 : 3;
+    ulong DM10Reserved : 1;
+    ulong DM11 : 3;
+    ulong DM11Reserved : 1;
+    ulong DM12 : 3;
+    ulong DM12Reserved : 1;
+    ulong DM13 : 3;
+    ulong DM13Reserved : 1;
+    ulong DM20 : 3;
+    ulong DM20Reserved : 1;
+    ulong DM21 : 3;
+    ulong DM21Reserved : 1;
+    ulong DM22 : 3;
+    ulong DM22Reserved : 1;
+    ulong DM23 : 3;
+    ulong DM23Reserved : 1;
+    ulong DM30 : 3;
+    ulong DM30Reserved : 1;
+    ulong DM31 : 3;
+    ulong DM31Reserved : 1;
+    ulong DM32 : 3;
+    ulong DM32Reserved : 1;
+    ulong DM33 : 3;
+    ulong DM33Reserved : 1;
 };
 
 struct sPtGfx_C198 {
@@ -5730,7 +5733,6 @@ struct sPtGfx_C198 {
  *
  * @param src  the 16 dither values, row by row (only the low 3 bits are kept)
  */
-// PORT: 64-bit `long` bitfields (the GS-style register word).
 void cPS2GraphicsMan::setDitherMatrix(int* src)
 {
     (*(sPtBits_C198*)&mDitherMatrix).DM00 = src[0];
@@ -6215,7 +6217,6 @@ void cPS2GraphicsMan::RemoveScreenGrabTexture(tScreenGrabHandle& item)
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_TakeScreenGrab);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
 
@@ -6228,8 +6229,8 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_TakeScreenGrab);
 
 
 
-extern "C" unsigned long* cPS2ScratchPad_claimBuffer(int dma, unsigned int buf, int a2, int a3);
-extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, unsigned long* p, int a2);
+extern "C" ulong* cPS2ScratchPad_claimBuffer(int dma, unsigned int buf, int a2, int a3);
+extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, ulong* p, int a2);
 extern int SPRMan;
 typedef int cQuad128_CC98 __attribute__((mode(TI)));
 
@@ -6289,16 +6290,16 @@ extern "C" void cPS2GraphicsMan_TakeScreenGrab(sPtGfxB_CC98* self, int* obj)
     int dispBlock = self->mDisplayBufferAddress << 5;
     int dispBufferWidth = self->mDisplayBufferWidth;
     unsigned int zbufPage = self->mCurrentZBufferPage;
-    unsigned long* packet = cPS2ScratchPad_claimBuffer(SPRMan, buf, -1, 0);
+    ulong* packet = cPS2ScratchPad_claimBuffer(SPRMan, buf, -1, 0);
     *(cQuad128_CC98*)packet = 0x10000013;
     packet[2] = 0;
     packet[3] = 0x5000001200000000UL;
     packet += 4;
     packet[0] = 0x1000000000008011UL;
     packet[1] = 0xE;
-    packet[2] = (long)sz | 0x40000;
+    packet[2] = (int64_t)sz | 0x40000;
     packet[3] = 76;
-    packet[4] = (unsigned long)(zbufPage | 0x1000000) | 0x100000000UL;
+    packet[4] = (ulong)(zbufPage | 0x1000000) | 0x100000000UL;
     packet[5] = 78;
     packet[6] = 0xff000000ff0000UL;
     packet[7] = 0x40;
@@ -6312,13 +6313,13 @@ extern "C" void cPS2GraphicsMan_TakeScreenGrab(sPtGfxB_CC98* self, int* obj)
     packet[15] = 59;
     packet[16] = 0;
     packet[17] = 20;
-    packet[18] = (long)dispBlock | (long)dispBufferWidth << 14 | 0x2a8000000L;
+    packet[18] = (int64_t)dispBlock | (int64_t)dispBufferWidth << 14 | 0x2a8000000L;
     packet[19] = 6;
     packet[20] = 278;
     packet[21] = 0;
     uPtFloatBits one;
     one.f = 1.0f;
-    packet[22] = ((unsigned long)one.i << 32) | 0x80808080UL;
+    packet[22] = ((ulong)one.i << 32) | 0x80808080UL;
     packet[23] = 1;
     packet += 24;
     int dispHeight = self->mDisplayHeight;
@@ -6327,14 +6328,15 @@ extern "C" void cPS2GraphicsMan_TakeScreenGrab(sPtGfxB_CC98* self, int* obj)
     packet[1] = 3;
     packet[2] = 0xffff00000000UL;
     packet[3] = 5;
-    packet[4] = (long)(dispWidth * 16 - 8) | (long)(dispHeight * 16 - 8) << 16;
+    packet[4] = (int64_t)(dispWidth * 16 - 8) | (int64_t)(dispHeight * 16 - 8) << 16;
     packet[5] = 3;
     packet[6] = 0xffff10001000UL;
     packet[7] = 5;
     packet += 8;
     packet[0] = 0;
     packet[1] = 0x3f;
-    packet[2] = (unsigned long)self->vx | (unsigned long)(self->vx + (self->vw - 1)) << 16 | (unsigned long)self->vy << 32 | (unsigned long)(self->vy + (self->vh - 1)) << 48;
+    packet[2] = (ulong)self->vx | (ulong)(self->vx + (self->vw - 1)) << 16 | (ulong)self->vy << 32 |
+                (ulong)(self->vy + (self->vh - 1)) << 48;
     packet[3] = 0x40;
     packet += 4;
     unsigned int next = cPS2ScratchPad_flushBufferTo(SPRMan, packet, 4);
@@ -6624,7 +6626,6 @@ bool cPS2GraphicsMan::RestoreFrameLock()
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_writeFrameRegPacket);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct sPtGfx_D668 {
     char pad_0x0[0x5A3C];
@@ -7338,7 +7339,6 @@ void cPS2GraphicsMan::GetMeshQuad(const tInstanceRecord* obj, int idx, t3Vector*
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_RenderParticleEmitter);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct sPtRS_0518 {
     int m_bitGroups[4];             // 0x00 [O] sDrawState::m_bitGroups (the draw state's bit words); [U] word 0
@@ -7372,11 +7372,11 @@ struct sPtGfx_0518 {
 extern int cRenderToggles_m_DisableStaticEmitters;
 extern int SPRMan;
 extern char D_0[];
-extern "C" unsigned long* cPS2ScratchPad_claimBuffer(int dma, unsigned int buf, int a2, int a3);
-extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, unsigned long* p, int a2);
+extern "C" ulong* cPS2ScratchPad_claimBuffer(int dma, unsigned int buf, int a2, int a3);
+extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, ulong* p, int a2);
 extern "C" void cPS2GraphicsMan_computeMatrices(cPS2GraphicsMan* self);
 
-static inline void CopyQuads_0518(unsigned long** pp, const void* srcp, int n)
+static inline void CopyQuads_0518(ulong** pp, const void* srcp, int n)
 {
     const t4Vector* src = (const t4Vector*)srcp;
     t4Vector* d = (t4Vector*)*pp;
@@ -7384,7 +7384,7 @@ static inline void CopyQuads_0518(unsigned long** pp, const void* srcp, int n)
     while (d != end) {
         *d++ = *src++;
     }
-    *pp = (unsigned long*)d;
+    *pp = (ulong*)d;
 }
 
 /**
@@ -7408,15 +7408,15 @@ extern "C" void cPS2GraphicsMan_RenderParticleEmitter(sPtGfx_0518* self, t4Vecto
     self->top->m_bitGroups[2] &= 0xE00003FF;
     self->top->m_bitGroups[2] = (self->top->m_bitGroups[2] & ~0x3E0) | 0xE0;
     unsigned int buf = self->bufAddr;
-    unsigned long* packet = cPS2ScratchPad_claimBuffer(SPRMan, buf, -1, 0);
+    ulong* packet = cPS2ScratchPad_claimBuffer(SPRMan, buf, -1, 0);
     packet[0] = 0x10000017;
     packet[1] = 0;
     packet[2] = 0;
-    packet[3] = (unsigned long)55339 << 47;
+    packet[3] = (ulong)55339 << 47;
     packet += 4;
     CopyQuads_0518(&packet, obj, 21);
-    packet[0] = (unsigned long)(((unsigned int)D_0 >> 3) | 0x14000000) << 32;
-    packet[1] = (unsigned long)34816 << 45;
+    packet[0] = (ulong)(((unsigned int)D_0 >> 3) | 0x14000000) << 32;
+    packet[1] = (ulong)34816 << 45;
     packet += 2;
     self->bufAddr = cPS2ScratchPad_flushBufferTo(SPRMan, packet, 4);
     if (self->texReady == 0) {
@@ -7470,8 +7470,8 @@ struct sHdr_07A0 {
 extern int cRenderToggles_m_DisableDynamicEmitters;
 extern int SPRMan;
 extern char D_510[];
-extern "C" unsigned long* cPS2ScratchPad_claimBuffer(int dma, unsigned int buf, int a2, int a3);
-extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, unsigned long* p, int a2);
+extern "C" ulong* cPS2ScratchPad_claimBuffer(int dma, unsigned int buf, int a2, int a3);
+extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, ulong* p, int a2);
 extern "C" void cPS2GraphicsMan_computeMatrices(cPS2GraphicsMan* self);
 
 static inline int Wrap_07A0(int i, int start, int m)
@@ -7479,7 +7479,7 @@ static inline int Wrap_07A0(int i, int start, int m)
     return (i + start) % m;
 }
 
-static inline void CopyQuads_07A0(unsigned long** pp, const void* srcp, int n)
+static inline void CopyQuads_07A0(ulong** pp, const void* srcp, int n)
 {
     const sQuad_07A0* src = (const sQuad_07A0*)srcp;
     sQuad_07A0* d = (sQuad_07A0*)*pp;
@@ -7487,7 +7487,7 @@ static inline void CopyQuads_07A0(unsigned long** pp, const void* srcp, int n)
     while (d != end) {
         *d++ = *src++;
     }
-    *pp = (unsigned long*)d;
+    *pp = (ulong*)d;
 }
 
 /**
@@ -7527,11 +7527,11 @@ void cPS2GraphicsMan::RenderDynamicParticleEmitter(const cDynamicEmitter* obj)
     int nb = n / 64 + 1;
     for (int i = 0; i < nb; i++) {
         unsigned int buf = mVifCursor;
-        unsigned long* writePtr = cPS2ScratchPad_claimBuffer(SPRMan, buf, -1, 0);
+        ulong* writePtr = cPS2ScratchPad_claimBuffer(SPRMan, buf, -1, 0);
         writePtr[0] = 0x1000009A;
         writePtr[1] = 0;
         writePtr[2] = 0;
-        writePtr[3] = (unsigned long)55601 << 47;
+        writePtr[3] = (ulong)55601 << 47;
         hdr.v = hdr.fstep * (float)(i * 64) * obj->m_emitter.TimeStep;
         int seg = obj->m_numSubEmitters - done;
         if (seg >= 65)
@@ -7566,14 +7566,14 @@ void cPS2GraphicsMan::RenderDynamicParticleEmitter(const cDynamicEmitter* obj)
         if (over > 0)
             CopyQuads_07A0(&writePtr, ((sQuad_07A0*)obj->m_positions), over);
         CopyQuads_07A0(&writePtr, lastA, 1);
-        writePtr = (unsigned long*)((sQuad_07A0*)writePtr + skipQuads);
+        writePtr = (ulong*)((sQuad_07A0*)writePtr + skipQuads);
         CopyQuads_07A0(&writePtr, ((sQuad_07A0*)obj->m_velocities) + firstIndex, first);
         if (over > 0)
             CopyQuads_07A0(&writePtr, ((sQuad_07A0*)obj->m_velocities), over);
         CopyQuads_07A0(&writePtr, lastB, 1);
-        writePtr = (unsigned long*)((sQuad_07A0*)writePtr + skipQuads);
-        writePtr[0] = (unsigned long)(((unsigned int)D_510 >> 3) | 0x14000000) << 32;
-        writePtr[1] = (unsigned long)34816 << 45;
+        writePtr = (ulong*)((sQuad_07A0*)writePtr + skipQuads);
+        writePtr[0] = (ulong)(((unsigned int)D_510 >> 3) | 0x14000000) << 32;
+        writePtr[1] = (ulong)34816 << 45;
         writePtr += 2;
         unsigned int next = cPS2ScratchPad_flushBufferTo(SPRMan, writePtr, 4);
         mVifCursor = next;
@@ -7634,8 +7634,8 @@ struct sPtSegHdr {
     float v;
 } __attribute__((aligned(16)));
 
-extern "C" unsigned long* cPS2ScratchPad_claimBuffer(int dma, unsigned int buf, int a2, int a3);
-extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, unsigned long* p, int a2);
+extern "C" ulong* cPS2ScratchPad_claimBuffer(int dma, unsigned int buf, int a2, int a3);
+extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, ulong* p, int a2);
 extern "C" void MEM_fill(void* dst, int c, int n);
 extern int SPRMan;
 extern int cRenderToggles_m_DisableDynamicEmitters;
@@ -7659,7 +7659,7 @@ struct sPS2GfxView_0CE0 {  // PORT: a view of cPS2GraphicsMan (render/ps2graphic
     unsigned int bufAddr;           // 0x5A00
     char pad_0x5A04[0x5A28 - 0x5A04];
     unsigned int pendBuf;           // 0x5A28
-    unsigned long* pend;            // 0x5A2C
+    ulong* pend;                    // 0x5A2C
     unsigned int width;             // 0x5A30
     unsigned int height;            // 0x5A34
     char pad_0x5A38[0x4];
@@ -7685,7 +7685,7 @@ struct sPS2GfxView_0CE0 {  // PORT: a view of cPS2GraphicsMan (render/ps2graphic
     int texReady;                   // 0x6B90
 };
 // Copies n packet quadwords to *pp and advances it.
-static inline void CopyQuads(unsigned long** pp, const void* srcp, int n)
+static inline void CopyQuads(ulong** pp, const void* srcp, int n)
 {
     const sGifQuad* src = (const sGifQuad*)srcp;
     sGifQuad* d = (sGifQuad*)*pp;
@@ -7693,7 +7693,7 @@ static inline void CopyQuads(unsigned long** pp, const void* srcp, int n)
     while (d != end) {
         *d++ = *src++;
     }
-    *pp = (unsigned long*)d;
+    *pp = (ulong*)d;
 }
 static inline int wrapIndex(int i, int start, int m)
 {
@@ -7758,11 +7758,11 @@ extern "C" void cPS2GraphicsMan_RenderDynamicParticleEmitter1(sPS2GfxView_0CE0* 
     unsigned int prog = (unsigned int)(obj->alt != 0 ? D_F10 : D_A00) >> 3;
     for (int i = 0; i < nb; i++) {
         unsigned int buf = self->bufAddr;
-        unsigned long* writePtr = cPS2ScratchPad_claimBuffer(SPRMan, buf, -1, 0);
+        ulong* writePtr = cPS2ScratchPad_claimBuffer(SPRMan, buf, -1, 0);
         writePtr[0] = 0x1000007C;
         writePtr[1] = 0;
         writePtr[2] = 0;
-        writePtr[3] = (unsigned long)55517 << 47;
+        writePtr[3] = (ulong)55517 << 47;
         hdr.v = hdr.fstep * (float)(i * 43) * ((cDynamicColourEmitter*)obj)->m_emitter.TimeStep;
         int seg = obj->count - done;
         if (seg >= 44)
@@ -7800,14 +7800,14 @@ extern "C" void cPS2GraphicsMan_RenderDynamicParticleEmitter1(sPS2GfxView_0CE0* 
         if (over > 0)
             CopyQuads(&writePtr, obj->posA, over);
         CopyQuads(&writePtr, lastA, 1);
-        writePtr = (unsigned long*)((sGifQuad*)writePtr + skipQuads);
+        writePtr = (ulong*)((sGifQuad*)writePtr + skipQuads);
         CopyQuads(&writePtr, obj->posB + firstIndex, first);
         if (over > 0)
             CopyQuads(&writePtr, obj->posB, over);
         CopyQuads(&writePtr, lastB, 1);
-        writePtr = (unsigned long*)((sGifQuad*)writePtr + skipQuads);
+        writePtr = (ulong*)((sGifQuad*)writePtr + skipQuads);
         writePtr[0] = 0;
-        writePtr[1] = (unsigned long)0x6E2CC06E << 32;
+        writePtr[1] = (ulong)0x6E2CC06E << 32;
         writePtr += 2;
         sCol_0CE0 cols[44];
         MEM_copy(cols, obj->cols + firstIndex, first * 4);
@@ -7815,8 +7815,8 @@ extern "C" void cPS2GraphicsMan_RenderDynamicParticleEmitter1(sPS2GfxView_0CE0* 
             MEM_copy(cols + first, obj->cols, over * 4);
         cols[first + over] = *lastC;
         CopyQuads(&writePtr, cols, 11);
-        writePtr[0] = (unsigned long)(prog | 0x14000000) << 32;
-        writePtr[1] = (unsigned long)34816 << 45;
+        writePtr[0] = (ulong)(prog | 0x14000000) << 32;
+        writePtr[1] = (ulong)34816 << 45;
         writePtr += 2;
         unsigned int next = cPS2ScratchPad_flushBufferTo(SPRMan, writePtr, 4);
         self->bufAddr = next;
@@ -7872,8 +7872,8 @@ struct sMat_1310 {
 
 extern int SPRMan;
 extern char D_0[];
-extern "C" unsigned long* cPS2ScratchPad_claimBuffer(int dma, unsigned int buf, int a2, int a3);
-extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, unsigned long* p, int a2);
+extern "C" ulong* cPS2ScratchPad_claimBuffer(int dma, unsigned int buf, int a2, int a3);
+extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, ulong* p, int a2);
 extern "C" void cPS2GraphicsMan_computeMatrices(cPS2GraphicsMan* self);
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix product).
@@ -7915,7 +7915,7 @@ static inline sMat_1310 MulMat_1310(const sMat_1310& a, const sMat_1310& b)
     return d;
 }
 
-static inline void CopyQuads_1310(unsigned long** pp, const void* srcp, int n)
+static inline void CopyQuads_1310(ulong** pp, const void* srcp, int n)
 {
     const sQuad_1310* src = (const sQuad_1310*)srcp;
     sQuad_1310* d = (sQuad_1310*)*pp;
@@ -7923,7 +7923,7 @@ static inline void CopyQuads_1310(unsigned long** pp, const void* srcp, int n)
     while (d != end) {
         *d++ = *src++;
     }
-    *pp = (unsigned long*)d;
+    *pp = (ulong*)d;
 }
 
 /**
@@ -7946,11 +7946,11 @@ void cPS2GraphicsMan::RenderSnowBoxFlakes(const tSnowBoxData& obj)
     }
     sMat_1310 xform = MulMat_1310(*(sMat_1310*)&mViewProj, (*(sMat_1310*)&obj.mSnowBoxToWorldMatrix));
     unsigned int buf = mVifCursor;
-    unsigned long* packet = cPS2ScratchPad_claimBuffer(SPRMan, buf, -1, 0);
+    ulong* packet = cPS2ScratchPad_claimBuffer(SPRMan, buf, -1, 0);
     packet[0] = 0x1000000D;
     packet[1] = 0;
     packet[2] = 0;
-    packet[3] = (unsigned long)55319 << 47;
+    packet[3] = (ulong)55319 << 47;
     packet += 4;
     t4Vector zeroVec;
     zeroVec.x = 0.0f;
@@ -7966,8 +7966,8 @@ void cPS2GraphicsMan::RenderSnowBoxFlakes(const tSnowBoxData& obj)
     CopyQuads_1310(&packet, (const sQuad_1310*)&zeroVec, 1);
     CopyQuads_1310(&packet, (const sQuad_1310*)&onesXY, 1);
     CopyQuads_1310(&packet, ((sQuad_1310*)&obj.mParticleOffset), 5);
-    packet[0] = (unsigned long)(((unsigned int)D_0 >> 3) | 0x14000000) << 32;
-    packet[1] = (unsigned long)34816 << 45;
+    packet[0] = (ulong)(((unsigned int)D_0 >> 3) | 0x14000000) << 32;
+    packet[1] = (ulong)34816 << 45;
     packet += 2;
     unsigned int next = cPS2ScratchPad_flushBufferTo(SPRMan, packet, 4);
     mVifCursor = next;
@@ -8023,8 +8023,8 @@ struct sMat_16F0 {
 
 extern int SPRMan;
 extern char D_408[];
-extern "C" unsigned long* cPS2ScratchPad_claimBuffer(int dma, unsigned int buf, int a2, int a3);
-extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, unsigned long* p, int a2);
+extern "C" ulong* cPS2ScratchPad_claimBuffer(int dma, unsigned int buf, int a2, int a3);
+extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, ulong* p, int a2);
 extern "C" void cPS2GraphicsMan_computeMatrices(cPS2GraphicsMan* self);
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix product).
@@ -8066,7 +8066,7 @@ static inline sMat_16F0 MulMat_16F0(const sMat_16F0& a, const sMat_16F0& b)
     return d;
 }
 
-static inline void CopyQuads_16F0(unsigned long** pp, const void* srcp, int n)
+static inline void CopyQuads_16F0(ulong** pp, const void* srcp, int n)
 {
     const sQuad_16F0* src = (const sQuad_16F0*)srcp;
     sQuad_16F0* d = (sQuad_16F0*)*pp;
@@ -8074,7 +8074,7 @@ static inline void CopyQuads_16F0(unsigned long** pp, const void* srcp, int n)
     while (d != end) {
         *d++ = *src++;
     }
-    *pp = (unsigned long*)d;
+    *pp = (ulong*)d;
 }
 
 /**
@@ -8097,11 +8097,11 @@ void cPS2GraphicsMan::RenderSnowBoxFluffs(const tSnowBoxData& obj)
     }
     sMat_16F0 xform = MulMat_16F0(*(sMat_16F0*)&mViewProj, (*(sMat_16F0*)&obj.mSnowBoxToWorldMatrix));
     unsigned int buf = mVifCursor;
-    unsigned long* packet = cPS2ScratchPad_claimBuffer(SPRMan, buf, -1, 0);
+    ulong* packet = cPS2ScratchPad_claimBuffer(SPRMan, buf, -1, 0);
     packet[0] = 0x1000000D;
     packet[1] = 0;
     packet[2] = 0;
-    packet[3] = (unsigned long)55319 << 47;
+    packet[3] = (ulong)55319 << 47;
     packet += 4;
     t4Vector zeroVec;
     zeroVec.x = 0.0f;
@@ -8117,8 +8117,8 @@ void cPS2GraphicsMan::RenderSnowBoxFluffs(const tSnowBoxData& obj)
     CopyQuads_16F0(&packet, (const sQuad_16F0*)&zeroVec, 1);
     CopyQuads_16F0(&packet, (const sQuad_16F0*)&onesXY, 1);
     CopyQuads_16F0(&packet, ((sQuad_16F0*)&obj.mParticleOffset), 5);
-    packet[0] = (unsigned long)(((unsigned int)D_408 >> 3) | 0x14000000) << 32;
-    packet[1] = (unsigned long)34816 << 45;
+    packet[0] = (ulong)(((unsigned int)D_408 >> 3) | 0x14000000) << 32;
+    packet[1] = (ulong)34816 << 45;
     packet += 2;
     unsigned int next = cPS2ScratchPad_flushBufferTo(SPRMan, packet, 4);
     mVifCursor = next;
@@ -8321,23 +8321,24 @@ void cPS2GraphicsMan::RenderSpline(const t4Matrix& BezMat, const tARGB& col, int
         computeMatrices();
     }
     unsigned int buf = mVifCursor;
-    unsigned long* packet = (unsigned long*)(buf | 0x30000000);
+    ulong* packet = (ulong*)(buf | 0x30000000);
     packet[0] = 0x1000000A;
     packet[1] = 0;
     packet[2] = 0;
-    packet[3] = (unsigned long)55313 << 47;
-    packet[4] = ((unsigned long)0x10014000 << 32) | 1;
+    packet[3] = (ulong)55313 << 47;
+    packet[4] = ((ulong)0x10014000 << 32) | 1;
     packet[5] = 0xE;
-    packet[6] = (long)(int)(col.R * 128.0f) | ((long)(int)(col.G * 128.0f) << 8) | ((long)(int)(col.B * 128.0f) << 16) |
-                ((long)(int)(col.A * 128.0f) << 24) | ((unsigned long)kFloatOneBits << 32);
+    packet[6] = (int64_t)(int)(col.R * 128.0f) | ((int64_t)(int)(col.G * 128.0f) << 8) |
+                ((int64_t)(int)(col.B * 128.0f) << 16) |
+                ((int64_t)(int)(col.A * 128.0f) << 24) | ((ulong)kFloatOneBits << 32);
     packet[7] = 1;
-    packet[8] = (unsigned long)(n | 0x8000) | ((unsigned long)32778 << 45);
+    packet[8] = (ulong)(n | 0x8000) | ((ulong)32778 << 45);
     packet[9] = 4;
     Mat4Copy((t4Matrix*)(packet + 10), &BezMat);
     packet[18] = n;
     packet[19] = 0;
     packet[20] = 0;
-    packet[21] = (unsigned long)(((unsigned int)D_3BF0 >> 3) | 0x14000000) << 32;
+    packet[21] = (ulong)(((unsigned int)D_3BF0 >> 3) | 0x14000000) << 32;
     packet += 22;
     mVifCursor = (unsigned int)packet & 0x0FFFFFFF;
     cPS2DeferManager* ring = mpDeferMan;
@@ -8716,7 +8717,7 @@ void* cPS2GraphicsMan::runDmaKickThread()
             }
             while (*(volatile int*)0x10003C00 & 0x1F000003) {
             }
-            while ((*(volatile long*)0x12001000 & kGS_CSR_FIFO_MASK) != kGS_CSR_FIFO_EMPTY) {
+            while ((*(volatile int64_t*)0x12001000 & kGS_CSR_FIFO_MASK) != kGS_CSR_FIFO_EMPTY) {
             }
             self->mInFlightIndex = self->mQueuedIndex;
             self->mBufState[self->mInFlightIndex] = cPS2GraphicsMan::kBuf_Sending;
@@ -8730,7 +8731,7 @@ void* cPS2GraphicsMan::runDmaKickThread()
             *(volatile int*)0x10003010 = 4;
             while (*(volatile int*)0x10003C00 & 0x1F000003) {
             }
-            while ((*(volatile long*)0x12001000 & kGS_CSR_FIFO_MASK) != kGS_CSR_FIFO_EMPTY) {
+            while ((*(volatile int64_t*)0x12001000 & kGS_CSR_FIFO_MASK) != kGS_CSR_FIFO_EMPTY) {
             }
             *(volatile int*)0x1000A030 = self->mQueuedGif1;
             *(volatile int*)0x1000A000 = 261;
@@ -8744,7 +8745,7 @@ void* cPS2GraphicsMan::runDmaKickThread()
             *(volatile int*)0x10003010 = 4;
             while (*(volatile int*)0x10003C00 & 0x1F000003) {
             }
-            while ((*(volatile long*)0x12001000 & kGS_CSR_FIFO_MASK) != kGS_CSR_FIFO_EMPTY) {
+            while ((*(volatile int64_t*)0x12001000 & kGS_CSR_FIFO_MASK) != kGS_CSR_FIFO_EMPTY) {
             }
             *(volatile int*)0x1000A030 = self->mInFlightGif2;
             *(volatile int*)0x1000A000 = 261;
@@ -9112,7 +9113,6 @@ int cPS2GraphicsMan::uploadImageToDrawBuffer(int destX, int destY, int width, in
 //100%
 INCLUDE_ASM("render/particle", gs_uploadImage);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // Uploads an image to GS memory: works out bytes per row from the pixel format, waits for DMA, then builds
 // GIF/DMA packets in scratchpad in chunks of at most 0x7FFF0 bytes and kicks the transfer.
@@ -9139,8 +9139,8 @@ extern "C" void dma_sendGifChain(unsigned int tadr, int flags);
 extern "C" void gs_uploadImage(void* self, int src, int dbp, int w, int height, int dbw, int psm, int dsax, int dsay)
 {
     int bpr = 0;
-    unsigned long* packet = (unsigned long*)0x70000000;
-    unsigned long bitbltbuf;
+    ulong* packet = (ulong*)0x70000000;
+    ulong bitbltbuf;
     int id = 3;
 
     switch (psm) {
@@ -9164,12 +9164,12 @@ extern "C" void gs_uploadImage(void* self, int src, int dbp, int w, int height, 
 
     while (*(volatile int*)0x1000A000 & 0x100) {
     }
-    bitbltbuf = ((unsigned long)dbp << 32) | ((unsigned long)(dbw >> 6) << 48) | ((unsigned long)psm << 56);
+    bitbltbuf = ((ulong)dbp << 32) | ((ulong)(dbw >> 6) << 48) | ((ulong)psm << 56);
 
     do {
         int rows;
         int qwc;
-        unsigned long* dmaTag = packet + 16;
+        ulong* dmaTag = packet + 16;
         rows = 0x7FFF0 / bpr;
         if (height < rows) {
             rows = height;
@@ -9180,20 +9180,20 @@ extern "C" void gs_uploadImage(void* self, int src, int dbp, int w, int height, 
         packet[3] = 0xE;
         packet[4] = bitbltbuf;
         packet[5] = 80;
-        packet[6] = ((unsigned long)dsax << 32) | ((unsigned long)dsay << 48);
+        packet[6] = ((ulong)dsax << 32) | ((ulong)dsay << 48);
         packet[7] = 81;
         packet[9] = 82;
         packet[10] = 0;
         packet[11] = 0x3F;
         packet[12] = 0;
         packet[13] = 83;
-        packet[8] = w | ((unsigned long)rows << 32);
+        packet[8] = w | ((ulong)rows << 32);
         height -= rows;
         qwc = (bpr * rows) >> 4;
         packet[14] = qwc | 0x8000 | 0x0800000000000000;
         packet[15] = 0;
-        unsigned long srcHi = (unsigned long)src << 32;
-        *dmaTag = qwc | (height != 0 ? srcHi | ((unsigned long)id << 28) : srcHi);
+        ulong srcHi = (ulong)src << 32;
+        *dmaTag = qwc | (height != 0 ? srcHi | ((ulong)id << 28) : srcHi);
         dsay += rows;
         packet[17] = 0;
         packet += 18;
@@ -9475,13 +9475,13 @@ extern "C" void lineStripPacket_close(sPktBuilder_4E50* self, int flags)
     if (self->start != 0) {
         if (self->open != 0)
             lineStripPacket_closeStrip(self);
-        unsigned long* tagWords = (unsigned long*)self->start;
-        int qwc = ((unsigned long*)self->cur - tagWords) / 2;
+        ulong* tagWords = (ulong*)self->start;
+        int qwc = ((ulong*)self->cur - tagWords) / 2;
         tagWords[0] = (qwc - 1) | 0x10000000;
-        ((unsigned long*)self->start)[1] = 0;
-        ((unsigned long*)self->start)[2] = 0;
+        ((ulong*)self->start)[1] = 0;
+        ((ulong*)self->start)[2] = 0;
         unsigned int n = qwc;
-        ((unsigned long*)self->start)[3] = (unsigned long)((n - 2) | 0x50000000) << 32;
+        ((ulong*)self->start)[3] = (ulong)((n - 2) | 0x50000000) << 32;
         unsigned int buf = self->start & 0x0FFFFFFF;
         unsigned int next = self->cur & 0x0FFFFFFF;
         self->cur = next;
@@ -10095,8 +10095,8 @@ static inline sMat_5C10 ScaleMat_5C10(const sMat_5C10& m, const t4Vector& v)
 }
 
 extern int SPRMan;
-extern "C" unsigned long* cPS2ScratchPad_claimBuffer(int dma, unsigned int buf, int a2, int a3);
-extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, unsigned long* p, int a2);
+extern "C" ulong* cPS2ScratchPad_claimBuffer(int dma, unsigned int buf, int a2, int a3);
+extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, ulong* p, int a2);
 extern "C" void cPS2GraphicsMan_computeMatrices(cPS2GraphicsMan* self);
 extern "C" void vif_appendObjectConstants_5C10(sPtGfx_5C10* gfx, sMat_5C10* m, sMat_5C10* hdr, t4Vector* scale, int flag, int a5, int prim, char** pp) __asm__("vif_appendObjectConstants");
 
@@ -10143,7 +10143,7 @@ extern "C" void cPS2GridMesh_Render1(sBez_5C10* self, sMat_5C10* mat, int tex, i
     *(ulong*)packetCursor = ((ulong)self->tags[self->buf] << 32) | 0x50000000;
     *(ulong*)(packetCursor + 8) = 0;
     packetCursor += 0x10;
-    addr = cPS2ScratchPad_flushBufferTo(SPRMan, (unsigned long*)packetCursor, 4);
+    addr = cPS2ScratchPad_flushBufferTo(SPRMan, (ulong*)packetCursor, 4);
     cPS2DeferManager* ring = self->gfx->ring;
     sPtRS_5C10* rs = self->gfx->top;
     unsigned int cur = self->gfx->bufAddr;
@@ -11089,7 +11089,7 @@ void cPS2GraphicsMan_sendTrailRibbon_impl(sPtGfx_7EC0* self, sVtx_7EC0** tbl, in
 {
     unsigned int addr = (cPS2GraphicsMan_trailRibbonFirstFlag ? (unsigned int)D_3A00 : (unsigned int)D_3A08) >> 3;
     int primBits;
-    long regList;
+    int64_t regList;
     cPS2GraphicsMan_trailRibbonFirstFlag = 0;
     if (flag) {
         primBits = 92;
@@ -11098,10 +11098,10 @@ void cPS2GraphicsMan_sendTrailRibbon_impl(sPtGfx_7EC0* self, sVtx_7EC0** tbl, in
         primBits = 4;
         regList = 1055;
     }
-    unsigned long* packetCursor = (unsigned long*)(self->bufAddr | 0x30000000);
+    ulong* packetCursor = (ulong*)(self->bufAddr | 0x30000000);
     if (n != 0) {
         do {
-            unsigned long prim = ((unsigned long)primBits << 47) | ((unsigned long)0x8000 << 31);
+            ulong prim = ((ulong)primBits << 47) | ((ulong)0x8000 << 31);
             int batchCount = n < 37 ? n : 36;
             int lim = 54 - start;
             int headCount = batchCount < lim ? batchCount : lim;
@@ -11123,23 +11123,24 @@ void cPS2GraphicsMan_sendTrailRibbon_impl(sPtGfx_7EC0* self, sVtx_7EC0** tbl, in
             }
             unsigned int unpackCmd = 0x6C000000;
             packetCursor[0] = 0x10000003;
-            packetCursor[3] = (unsigned long)55301 << 47;
-            packetCursor[4] = (unsigned long)((batchCount * 2) | 0x8000) | prim | ((unsigned long)0xC000 << 46);
-            packetCursor[6] = (long)(batchCount * 3) | ((long)batchCount << 32);
-            packetCursor[7] = *(unsigned int*)&fb | ((unsigned long)*(unsigned int*)&fa << 32);
+            packetCursor[3] = (ulong)55301 << 47;
+            packetCursor[4] = (ulong)((batchCount * 2) | 0x8000) | prim | ((ulong)0xC000 << 46);
+            packetCursor[6] = (int64_t)(batchCount * 3) | ((int64_t)batchCount << 32);
+            packetCursor[7] = *(unsigned int*)&fb | ((ulong)*(unsigned int*)&fa << 32);
             packetCursor[1] = 0;
-            packetCursor[2] = (unsigned long)0x1000101 << 32;
+            packetCursor[2] = (ulong)0x1000101 << 32;
             packetCursor[5] = regList;
             packetCursor += 8;
             unsigned int vuAddr = 2;
             if (headCount != 0) {
                 packetCursor[0] = 0x10000001;
                 packetCursor[1] = 0;
-                packetCursor[2] = (unsigned long)0x1000101 << 32;
+                packetCursor[2] = (ulong)0x1000101 << 32;
                 int headQwords = headCount * 3;
                 unsigned int hm = (headQwords << 16) | 0x8000;
-                packetCursor[3] = (unsigned long)((vuAddr | hm) | unpackCmd) << 32;
-                packetCursor[4] = (unsigned long)(headQwords | 0x30000000) | ((unsigned long)(unsigned int)((int)tbl[ia] + start * 0x30) << 32);
+                packetCursor[3] = (ulong)((vuAddr | hm) | unpackCmd) << 32;
+                packetCursor[4] = (ulong)(headQwords | 0x30000000) |
+                                  ((ulong)(unsigned int)((int)tbl[ia] + start * 0x30) << 32);
                 packetCursor[5] = 0;
                 vuAddr = headQwords + 2;
                 packetCursor += 6;
@@ -11147,11 +11148,11 @@ void cPS2GraphicsMan_sendTrailRibbon_impl(sPtGfx_7EC0* self, sVtx_7EC0** tbl, in
             if (wrapCount != 0) {
                 packetCursor[0] = 0x10000001;
                 packetCursor[1] = 0;
-                packetCursor[2] = (unsigned long)0x1000101 << 32;
+                packetCursor[2] = (ulong)0x1000101 << 32;
                 int wrapQwords = wrapCount * 3;
                 unsigned int hr = (wrapQwords << 16) | 0x8000;
-                packetCursor[3] = (unsigned long)((vuAddr | hr) | unpackCmd) << 32;
-                packetCursor[4] = (unsigned long)(wrapQwords | 0x30000000) | ((unsigned long)(unsigned int)tbl[ia] << 32);
+                packetCursor[3] = (ulong)((vuAddr | hr) | unpackCmd) << 32;
+                packetCursor[4] = (ulong)(wrapQwords | 0x30000000) | ((ulong)(unsigned int)tbl[ia] << 32);
                 packetCursor[5] = 0;
                 vuAddr += wrapQwords;
                 packetCursor += 6;
@@ -11159,9 +11160,9 @@ void cPS2GraphicsMan_sendTrailRibbon_impl(sPtGfx_7EC0* self, sVtx_7EC0** tbl, in
             if (lastPair.a >= 0) {
                 packetCursor[0] = 0x10000007;
                 packetCursor[1] = 0;
-                packetCursor[2] = (unsigned long)0x1000101 << 32;
+                packetCursor[2] = (ulong)0x1000101 << 32;
                 unsigned int lo = vuAddr | 0x68000;
-                packetCursor[3] = (unsigned long)(lo | unpackCmd) << 32;
+                packetCursor[3] = (ulong)(lo | unpackCmd) << 32;
                 vuAddr += 6;
                 packetCursor += 4;
                 *(sVtx_7EC0*)packetCursor = tbl[ia][lastPair.a];
@@ -11172,11 +11173,12 @@ void cPS2GraphicsMan_sendTrailRibbon_impl(sPtGfx_7EC0* self, sVtx_7EC0** tbl, in
             if (headCount != 0) {
                 packetCursor[0] = 0x10000001;
                 packetCursor[1] = 0;
-                packetCursor[2] = (unsigned long)0x1000101 << 32;
+                packetCursor[2] = (ulong)0x1000101 << 32;
                 int headQwords = headCount * 3;
                 unsigned int hm = (headQwords << 16) | 0x8000;
-                packetCursor[3] = (unsigned long)((vuAddr | hm) | unpackCmd) << 32;
-                packetCursor[4] = (unsigned long)(headQwords | 0x30000000) | ((unsigned long)(unsigned int)((int)tbl[ib] + start * 0x30) << 32);
+                packetCursor[3] = (ulong)((vuAddr | hm) | unpackCmd) << 32;
+                packetCursor[4] = (ulong)(headQwords | 0x30000000) |
+                                  ((ulong)(unsigned int)((int)tbl[ib] + start * 0x30) << 32);
                 packetCursor[5] = 0;
                 vuAddr += headQwords;
                 packetCursor += 6;
@@ -11184,11 +11186,11 @@ void cPS2GraphicsMan_sendTrailRibbon_impl(sPtGfx_7EC0* self, sVtx_7EC0** tbl, in
             if (wrapCount != 0) {
                 packetCursor[0] = 0x10000001;
                 packetCursor[1] = 0;
-                packetCursor[2] = (unsigned long)0x1000101 << 32;
+                packetCursor[2] = (ulong)0x1000101 << 32;
                 int wrapQwords = wrapCount * 3;
                 unsigned int hr = (wrapQwords << 16) | 0x8000;
-                packetCursor[3] = (unsigned long)((vuAddr | hr) | unpackCmd) << 32;
-                packetCursor[4] = (unsigned long)(wrapQwords | 0x30000000) | ((unsigned long)(unsigned int)tbl[ib] << 32);
+                packetCursor[3] = (ulong)((vuAddr | hr) | unpackCmd) << 32;
+                packetCursor[4] = (ulong)(wrapQwords | 0x30000000) | ((ulong)(unsigned int)tbl[ib] << 32);
                 packetCursor[5] = 0;
                 vuAddr += wrapQwords;
                 packetCursor += 6;
@@ -11196,9 +11198,9 @@ void cPS2GraphicsMan_sendTrailRibbon_impl(sPtGfx_7EC0* self, sVtx_7EC0** tbl, in
             if (lastPair.a >= 0) {
                 packetCursor[0] = 0x10000007;
                 packetCursor[1] = 0;
-                packetCursor[2] = (unsigned long)0x1000101 << 32;
+                packetCursor[2] = (ulong)0x1000101 << 32;
                 unsigned int lo2 = vuAddr | 0x68000;
-                packetCursor[3] = (unsigned long)(lo2 | unpackCmd) << 32;
+                packetCursor[3] = (ulong)(lo2 | unpackCmd) << 32;
                 packetCursor += 4;
                 *(sVtx_7EC0*)packetCursor = tbl[ib][lastPair.a];
                 packetCursor += 6;
@@ -11208,7 +11210,7 @@ void cPS2GraphicsMan_sendTrailRibbon_impl(sPtGfx_7EC0* self, sVtx_7EC0** tbl, in
             packetCursor[0] = 0x10000001;
             packetCursor[1] = 0;
             packetCursor[2] = 0;
-            packetCursor[3] = (unsigned long)(addr | 0x14000000) << 32;
+            packetCursor[3] = (ulong)(addr | 0x14000000) << 32;
             packetCursor += 4;
             fa += fb * (float)batchCount;
             n -= batchCount;
@@ -11332,9 +11334,9 @@ void cPS2GraphicsMan::sendWakeRibbon(tBxVertex** strips, int start, int ring, in
 {
     unsigned int prog = (unsigned int)(cPS2GraphicsMan_wakeRibbonFirstFlag ? D_3A00 : D_3A08) >> 3;
     int prim = 92;
-    unsigned long regs = 1042;
+    ulong regs = 1042;
     int first = 1;
-    unsigned long* packetCursor = (unsigned long*)(mVifCursor | 0x30000000);
+    ulong* packetCursor = (ulong*)(mVifCursor | 0x30000000);
     cPS2GraphicsMan_wakeRibbonFirstFlag = 0;
     while (count != 0) {
         int n = count < 37 ? count : 36;
@@ -11355,20 +11357,20 @@ void cPS2GraphicsMan::sendWakeRibbon(tBxVertex** strips, int start, int ring, in
         unsigned int unpack = 0x6C000000;
         packetCursor[0] = 0x10000003;
         packetCursor[1] = 0;
-        packetCursor[2] = (unsigned long)0x01000101 << 32;
-        packetCursor[3] = (unsigned long)Unpack_85E0(0, 2, 1, unpack) << 32;
-        packetCursor[4] = (unsigned long)(n * 2) | ((unsigned long)1 << 15) | ((unsigned long)1 << 46) | ((unsigned long)prim << 47) |
-               ((unsigned long)3 << 60);
+        packetCursor[2] = (ulong)0x01000101 << 32;
+        packetCursor[3] = (ulong)Unpack_85E0(0, 2, 1, unpack) << 32;
+        packetCursor[4] = (ulong)(n * 2) | ((ulong)1 << 15) | ((ulong)1 << 46) | ((ulong)prim << 47) |
+               ((ulong)3 << 60);
         packetCursor[5] = regs;
-        packetCursor[6] = (unsigned long)(n * 3) | ((unsigned long)n << 32);
-        packetCursor[7] = (unsigned long)*(unsigned int*)&dt | ((unsigned long)*(unsigned int*)&alphaStart << 32);
+        packetCursor[6] = (ulong)(n * 3) | ((ulong)n << 32);
+        packetCursor[7] = (ulong)*(unsigned int*)&dt | ((ulong)*(unsigned int*)&alphaStart << 32);
         packetCursor += 8;
         int addr = 2;
         if (k >= 0) {
             packetCursor[0] = 0x10000004;
             packetCursor[1] = 0;
-            packetCursor[2] = (unsigned long)0x01000101 << 32;
-            packetCursor[3] = (unsigned long)Unpack_85E0(addr, 3, 1, unpack) << 32;
+            packetCursor[2] = (ulong)0x01000101 << 32;
+            packetCursor[3] = (ulong)Unpack_85E0(addr, 3, 1, unpack) << 32;
             addr += 3;
             packetCursor += 4;
             *(tBxVertex*)packetCursor = strips[firstRow][k];
@@ -11378,10 +11380,10 @@ void cPS2GraphicsMan::sendWakeRibbon(tBxVertex** strips, int start, int ring, in
             int chunkQwords = headCount * 3;
             packetCursor[0] = 0x10000001;
             packetCursor[1] = 0;
-            packetCursor[2] = (unsigned long)0x01000101 << 32;
-            packetCursor[3] = (unsigned long)Unpack_85E0(addr, chunkQwords, 1, unpack) << 32;
+            packetCursor[2] = (ulong)0x01000101 << 32;
+            packetCursor[3] = (ulong)Unpack_85E0(addr, chunkQwords, 1, unpack) << 32;
             addr += chunkQwords;
-            packetCursor[4] = (unsigned long)(chunkQwords | 0x30000000) | ((unsigned long)(unsigned int)&strips[firstRow][start] << 32);
+            packetCursor[4] = (ulong)(chunkQwords | 0x30000000) | ((ulong)(unsigned int)&strips[firstRow][start] << 32);
             packetCursor[5] = 0;
             packetCursor += 6;
         }
@@ -11389,18 +11391,18 @@ void cPS2GraphicsMan::sendWakeRibbon(tBxVertex** strips, int start, int ring, in
             int chunkQwords = wrapCount * 3;
             packetCursor[0] = 0x10000001;
             packetCursor[1] = 0;
-            packetCursor[2] = (unsigned long)0x01000101 << 32;
-            packetCursor[3] = (unsigned long)Unpack_85E0(addr, chunkQwords, 1, unpack) << 32;
+            packetCursor[2] = (ulong)0x01000101 << 32;
+            packetCursor[3] = (ulong)Unpack_85E0(addr, chunkQwords, 1, unpack) << 32;
             addr += chunkQwords;
-            packetCursor[4] = (unsigned long)(chunkQwords | 0x30000000) | ((unsigned long)(unsigned int)strips[firstRow] << 32);
+            packetCursor[4] = (ulong)(chunkQwords | 0x30000000) | ((ulong)(unsigned int)strips[firstRow] << 32);
             packetCursor[5] = 0;
             packetCursor += 6;
         }
         if (k >= 0) {
             packetCursor[0] = 0x10000004;
             packetCursor[1] = 0;
-            packetCursor[2] = (unsigned long)0x01000101 << 32;
-            packetCursor[3] = (unsigned long)Unpack_85E0(addr, 3, 1, unpack) << 32;
+            packetCursor[2] = (ulong)0x01000101 << 32;
+            packetCursor[3] = (ulong)Unpack_85E0(addr, 3, 1, unpack) << 32;
             addr += 3;
             packetCursor += 4;
             *(tBxVertex*)packetCursor = strips[secondRow][k];
@@ -11410,10 +11412,11 @@ void cPS2GraphicsMan::sendWakeRibbon(tBxVertex** strips, int start, int ring, in
             int chunkQwords = headCount * 3;
             packetCursor[0] = 0x10000001;
             packetCursor[1] = 0;
-            packetCursor[2] = (unsigned long)0x01000101 << 32;
-            packetCursor[3] = (unsigned long)Unpack_85E0(addr, chunkQwords, 1, unpack) << 32;
+            packetCursor[2] = (ulong)0x01000101 << 32;
+            packetCursor[3] = (ulong)Unpack_85E0(addr, chunkQwords, 1, unpack) << 32;
             addr += chunkQwords;
-            packetCursor[4] = (unsigned long)(chunkQwords | 0x30000000) | ((unsigned long)(unsigned int)&strips[secondRow][start] << 32);
+            packetCursor[4] = (ulong)(chunkQwords | 0x30000000) |
+                              ((ulong)(unsigned int)&strips[secondRow][start] << 32);
             packetCursor[5] = 0;
             packetCursor += 6;
         }
@@ -11421,17 +11424,17 @@ void cPS2GraphicsMan::sendWakeRibbon(tBxVertex** strips, int start, int ring, in
             int chunkQwords = wrapCount * 3;
             packetCursor[0] = 0x10000001;
             packetCursor[1] = 0;
-            packetCursor[2] = (unsigned long)0x01000101 << 32;
-            packetCursor[3] = (unsigned long)Unpack_85E0(addr, chunkQwords, 1, unpack) << 32;
+            packetCursor[2] = (ulong)0x01000101 << 32;
+            packetCursor[3] = (ulong)Unpack_85E0(addr, chunkQwords, 1, unpack) << 32;
             addr += chunkQwords;
-            packetCursor[4] = (unsigned long)(chunkQwords | 0x30000000) | ((unsigned long)(unsigned int)strips[secondRow] << 32);
+            packetCursor[4] = (ulong)(chunkQwords | 0x30000000) | ((ulong)(unsigned int)strips[secondRow] << 32);
             packetCursor[5] = 0;
             packetCursor += 6;
         }
         packetCursor[0] = 0x10000001;
         packetCursor[1] = 0;
         packetCursor[2] = 0;
-        packetCursor[3] = (unsigned long)(prog | 0x14000000) << 32;
+        packetCursor[3] = (ulong)(prog | 0x14000000) << 32;
         packetCursor += 4;
         count -= n;
         alphaStart += dt * (float)n;

@@ -10,6 +10,7 @@
 // words (cAnimModel_addModelPartLOD, cAnimModel_compile). Every other name is ours, from usage, and the
 // comment says which function shows it. Unknown size; only the fields below are known.
 
+#include "common.h"
 #include "layout.h"
 #include "bx/math3d.h"
 
@@ -53,7 +54,7 @@ struct sAnimModelPart {
     int PartMorphOffset;        // 0x08 [O] tModelPartRef::PartMorphOffset
     int PartMorphIndex;         // 0x0C [O] tModelPartRef::PartMorphIndex; [U] the part's first morph channel bit
                                 //      (numBones + it); >= 0 when the part has one (cAnimModel_getGraftMask "morph")
-    unsigned long mask;         // 0x10 64-bit bone/channel mask OR'd into cAnimModel::mask (cAnimModel_enablePart)
+    ulong mask;                 // 0x10 64-bit bone/channel mask OR'd into cAnimModel::mask (cAnimModel_enablePart)
     sAnimModelLod lods[4];      // 0x18
     char* boneNames;            // 0x38 numBones names of 0x50 bytes (cAnimModel_getBoneSkelIndex, cAnimModel_getGraftMask)
     char* HotSpots;               // 0x3C data + src[0x1C] (addModelPartLOD)
@@ -110,8 +111,9 @@ struct cAnimModel {
     /* 0x130 */ tTextureRef* TextureRefs;   // [O] cAnimModel::TextureRefs (+0x790); [R] cAnimModel::cAnimModel clears it (see NumTextureRefs)
     /* 0x134 */ char unk_134[0xC];
     /* 0x140 */ t4Vector ScaleVect;           // = (a, b, b, 1) (cAnimModel_setScale); .y is the draw call's float (cAnimModel_render); .x scales rider lean (ai/rider)
-    /* 0x150 */ unsigned long mask;         // 64-bit mask of enabled parts (cAnimModel_enablePart, cAnimModel_disableAllParts)
-    /* 0x158 */ unsigned long AnimMinPartsMask;      // another such mask (cAnimModel_addAnimMinPart)
+    /* 0x150 */ ulong mask;                 // 64-bit mask of enabled parts (cAnimModel_enablePart,
+                                            //     cAnimModel_disableAllParts)
+    /* 0x158 */ ulong AnimMinPartsMask;              // another such mask (cAnimModel_addAnimMinPart)
 
     // Methods bound to their retail symbols by asm labels.
     void addModelPartLOD(int lod, char* part, int index) __asm__("cAnimModel_addModelPartLOD");

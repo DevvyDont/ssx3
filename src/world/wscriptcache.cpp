@@ -565,7 +565,6 @@ extern "C" void* func_003AD250(void* self, ...)
 //100%
 INCLUDE_ASM("world/wscriptcache", func_003AD290);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern float cfm_sav_Render_Halo_SUN_kSunColour_30[4];
@@ -640,9 +639,9 @@ extern int D_004A5AC8[2];
 extern int D_004A5AD0[2];
 extern int D_004A5AD8[2];
 extern int D_004A5AE0[2];
-extern long cPS2ChunkResolve_mscal2400Packet[2];
-extern long cPS2ChunkResolve_mscal2270Packet[2];
-extern long cPS2ChunkResolve_mscal22C8Packet[2];
+extern int64_t cPS2ChunkResolve_mscal2400Packet[2];
+extern int64_t cPS2ChunkResolve_mscal2270Packet[2];
+extern int64_t cPS2ChunkResolve_mscal22C8Packet[2];
 extern char D_2400[];
 extern char D_2270[];
 extern char D_22C8[];
@@ -651,10 +650,10 @@ static inline void initE(int* p, int n)
     *(char*)p = n;
     *p = (*p & 0xFF) | (n << 8);
 }
-static inline void initD(long* p, char* sz)
+static inline void initD(int64_t* p, char* sz)
 {
     p[0] = 0;
-    p[1] = (long)(((unsigned)sz >> 3) | 0x14000000) << 32;
+    p[1] = (int64_t)(((unsigned)sz >> 3) | 0x14000000) << 32;
 }
 void sti_003AD290(int init, int prio) __asm__("func_003AD290");
 /**

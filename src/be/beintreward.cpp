@@ -1799,7 +1799,6 @@ int cBERewardInterface::getRadioMode(int profileIndex, int characterId)
 //100%
 INCLUDE_ASM("be/beintreward", cBERewardInterface_getOwnedSongList);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t off-PS2.
 extern cBECharProfileDB cBELibrary_profileLib[][10];
 
 /**
@@ -1810,7 +1809,7 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @param characterId  character ID (On Tour iCharacterID)
  * @return the owned-song bits
  */
-long cBERewardInterface::getOwnedSongList(int profileIndex, int characterId)
+int64_t cBERewardInterface::getOwnedSongList(int profileIndex, int characterId)
 {
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
     return charRecord->mRewards.iOwnedSongList;
@@ -1820,7 +1819,6 @@ long cBERewardInterface::getOwnedSongList(int profileIndex, int characterId)
 //100%
 INCLUDE_ASM("be/beintreward", cBERewardInterface_getPlayList);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t off-PS2.
 extern cBECharProfileDB cBELibrary_profileLib[][10];
 
 /**
@@ -1831,7 +1829,7 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @param characterId  character ID (On Tour iCharacterID)
  * @return the playlist bits
  */
-long cBERewardInterface::getPlayList(int profileIndex, int characterId)
+int64_t cBERewardInterface::getPlayList(int profileIndex, int characterId)
 {
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
     return charRecord->mRewards.iPlayList;
@@ -1900,7 +1898,6 @@ void cBERewardInterface::setRadioMode(int profileIndex, int characterId, int val
 //100%
 INCLUDE_ASM("be/beintreward", cBERewardInterface_setOwnedSongList);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t off-PS2.
 extern cBECharProfileDB cBELibrary_profileLib[][10];
 
 /**
@@ -1911,7 +1908,7 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @param characterId  character ID (On Tour iCharacterID)
  * @param value  the owned-song bits (On Tour iOwnedSongList)
  */
-void cBERewardInterface::setOwnedSongList(int profileIndex, int characterId, long value)
+void cBERewardInterface::setOwnedSongList(int profileIndex, int characterId, int64_t value)
 {
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
     charRecord->mRewards.iOwnedSongList = value;
@@ -1921,7 +1918,6 @@ void cBERewardInterface::setOwnedSongList(int profileIndex, int characterId, lon
 //100%
 INCLUDE_ASM("be/beintreward", cBERewardInterface_setPlayList);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t off-PS2.
 extern cBECharProfileDB cBELibrary_profileLib[][10];
 
 /**
@@ -1932,7 +1928,7 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @param characterId  character ID (On Tour iCharacterID)
  * @param value  the playlist bits (On Tour iPlayList)
  */
-void cBERewardInterface::setPlayList(int profileIndex, int characterId, long value)
+void cBERewardInterface::setPlayList(int profileIndex, int characterId, int64_t value)
 {
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
     charRecord->mRewards.iPlayList = value;
@@ -2522,10 +2518,9 @@ extern "C" void flagForeshadowGroups(int group);
 extern "C" int cBERewardInterface_getTrackTrophyID(cBERewardInterface* self, int a, int b);
 extern "C" int cBERewardInterface_getTrackPeakID(cBERewardInterface* self, int a1);
 
-// PORT: 64-bit `long` flags word (ld/sd).
 struct sProfileChar_1591E8 {
     char pad0[0x278];
-    long flags;     // 0x278
+    int64_t flags;  // 0x278
     char pad280[0xF88 - 0x280];
 };
 extern sProfileChar_1591E8 cBELibrary_profileLib_1591E8[][10] __asm__("cBELibrary_profileLib");

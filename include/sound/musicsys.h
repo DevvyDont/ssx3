@@ -24,6 +24,7 @@
 // On Tour has no cMusicSys (its audio was restructured), so there is no [O] evidence. Member names are EA's accessor
 // names where [P] gives them; the others are named after the .ini key or allocation tag that fills them, or unk_.
 
+#include "common.h"
 #include "layout.h"
 #include "sound/streamsys.h"   // the virtual base
 struct cSongConfiguration;
@@ -61,8 +62,12 @@ struct cMusicSys : virtual cStreamSys {
     int mNumFESongs;                          // 0x03EC [P] MUSIC_GetNumFESongs (retail 0x2BAC70); [R] ctor counts ADDTOFE = 1; [U] cMusicSys_SetActiveSongs loop bound
     int mCurrentSongNum;                      // 0x03F0 [P] MUSIC_GetCurrentSongNum (retail 0x2BAC90); retail setter 0x2BACE0; [U] cMusicSys_PrevActiveSong/cMusicSys_NextActiveSong step it through mActiveMap
     char unk_3F4[0x4];                        // 0x03F4 padding (mActiveMap is 8-aligned)
-    unsigned long mActiveMap;                 // 0x03F8 PORT: 64-bit long on the EE. [P] MUSIC_StoreDefaultActiveMap (ld); [R] ctor sets bit n for song n; [U] cMusicSys_AddActiveSongByName/cMusicSys_AddActiveSong/cMusicSys_getActiveMap/cMusicSys_IsCurrentSongActive
-    unsigned long mDefaultActiveMap;          // 0x0400 [P] MUSIC_StoreDefaultActiveMap (sd) / MUSIC_GetDefaultActiveMap (retail 0x2BACD8)
+    ulong mActiveMap;                         // 0x03F8 [P] MUSIC_StoreDefaultActiveMap (ld); [R] ctor sets bit n for
+                                              //     song n; [U] cMusicSys_AddActiveSongByName /
+                                              //     cMusicSys_AddActiveSong / cMusicSys_getActiveMap /
+                                              //     cMusicSys_IsCurrentSongActive
+    ulong mDefaultActiveMap;                  // 0x0400 [P] MUSIC_StoreDefaultActiveMap (sd) / MUSIC_GetDefaultActiveMap
+                                              //     (retail 0x2BACD8)
     cSongInstance* mSongInstance;                  // 0x0408 [P] assert "mSongInstance" (musicsys.cpp:1487, this+0x408); MUSIC_Current (retail 0x2BAC30), MUSIC_GetStreamHandle, MUSIC_SetDelay; [U] cMusicSys_StartSong: cSongInstance_Create = cMemMan_alloc(0xC4, "SongInstance") + ctor cSongInstance_cSongInstance; dtor cSongInstance::~cSongInstance
     float mFadeStep;                          // 0x040C (our name) [U] cMusicSys_FadeBaseVolume: volume fade step per tick;
                                               //        cMusicSys_StepBaseVolumeFade (monitor callback) adds it
@@ -109,9 +114,9 @@ struct cMusicSys : virtual cStreamSys {
     void MUSIC_SetDelay() __asm__("cMusicSys_MUSIC_SetDelay");
     int IsSongPlaying() __asm__("cMusicSys_IsSongPlaying");
     void MUSIC_StoreDefaultActiveMap() __asm__("cMusicSys_MUSIC_StoreDefaultActiveMap");
-    long MUSIC_GetDefaultActiveMap() __asm__("cMusicSys_MUSIC_GetDefaultActiveMap");
+    int64_t MUSIC_GetDefaultActiveMap() __asm__("cMusicSys_MUSIC_GetDefaultActiveMap");
     void setCurrentSongNum(int songNum) __asm__("cMusicSys_setCurrentSongNum");
-    long getActiveMap() __asm__("cMusicSys_getActiveMap");
+    int64_t getActiveMap() __asm__("cMusicSys_getActiveMap");
     char* GetMPFFile() __asm__("cMusicSys_GetMPFFile__FPv");
     void clearSongPlaying() __asm__("cMusicSys_clearSongPlaying");
     int getMusicState() __asm__("cMusicSys_getMusicState");

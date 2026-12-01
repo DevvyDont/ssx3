@@ -12,6 +12,7 @@
 // clear retail use are named. Evidence tags: [R] the constructor RCMP_AV_PLAYER_Init / destructor RCMP_AV_PLAYER__AV_PLAYER; [U] how
 // retail code uses the field.
 
+#include "common.h"
 #include "layout.h"
 #include "ealib/rcmpbase.h"     // RCMP_DECODER, RCMP_STREAMER
 
@@ -24,8 +25,9 @@ struct RCMP_AV_MS_TIMER {
     unsigned int m_OldTime;         // 0x00 [O]; [R] RCMP_AV_PLAYER_GetFirstFrame = TIMER_gettick(); [U] RCMP_AV_PLAYER_SetSpeed stores the tick
                                     //      of its update
     int pad04;
-    unsigned long m_AccTime;        // 0x08 [O] (unsigned long long; EE long is 8 bytes); [R] RCMP_AV_PLAYER_GetFirstFrame 0; [U] the
-                                    //      accumulated ticks, read as ms by * 1000 / TIMER_getfrequency()
+    ulong m_AccTime;                // 0x08 [O] (unsigned long long; EE long is 8 bytes); [R]
+                                    //      RCMP_AV_PLAYER_GetFirstFrame 0; [U] the accumulated ticks, read as ms by
+                                    //      * 1000 / TIMER_getfrequency()
     unsigned int m_Speed;           // 0x10 [O]; [R] RCMP_AV_PLAYER_GetFirstFrame 0x1000 (normal speed); [U] RCMP_AV_PLAYER_SetSpeed
     int pad14;
 };

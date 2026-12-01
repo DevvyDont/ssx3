@@ -344,7 +344,6 @@ tNISList::~tNISList()
 //100%
 INCLUDE_ASM("scripter/datamanager", tNISList_AddByVideoCategory);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int tNISList_SetupNextScript(tNISList* self, int index, int a2);
 extern "C" void tNISList_WaitOnPendingNextScript(tNISList* self);
@@ -385,7 +384,7 @@ bool tNISList::AddByVideoCategory(int videoCategory, int controlBits)
     cmd.aiCharIndexMain = -1;
     cmd.aiCharIndexSupport0 = -1;
     // 64-bit "none" value compared against the pending index below; needed for the target's branch layout
-    long none = 0;
+    int64_t none = 0;
     cmd.aiCharIndexSupport1 = -1;
     void* list = (char*)&mList;
     cCircularBuffer_AddToTail(list, &cmd);

@@ -32,6 +32,7 @@
 //   [U] how retail code uses the field;
 //   [O] SSX On Tour's DWARF (class cFEStateRequestLine, cUIState, cListNode): names, types and order.
 
+#include "common.h"
 #include "layout.h"
 #include "ui/uistate.h"
 #include "fe/festate.h"
@@ -62,10 +63,10 @@ struct cFEStateRequestLine : public cFEState {
                                     //       [U] onCreateScreen passes its low byte (lbu) to cUIMenu_setScrollableMenu
     int mFirstVisibleSong;          // 0x150 [O]; [R] 0; [U] the top row (onWidgetMenu scrolls it)
     int mNumSongsInPlayList;        // 0x154 [O] only: no retail access (getNumSongsInPlaylist counts mPlaylist's bits)
-    unsigned long mPlaylist;        // 0x158 [O] PORT: 64-bit (long is 8 bytes on the EE); [R] 0, then
+    ulong mPlaylist;                // 0x158 [O]; [R] 0, then
                                     //       cBERewardInterface_getPlayList (ld/sd); [U] selectSong / unselectSong /
                                     //       isSongSelected / isEmptyPlaylist / isOnlySongInPlaylist
-    unsigned long mOwnedSong;       // 0x160 [O] PORT: 64-bit; [R] cBERewardInterface_getOwnedSongList (ld/sd);
+    ulong mOwnedSong;               // 0x160 [O]; [R] cBERewardInterface_getOwnedSongList (ld/sd);
                                     //       [U] isSongOwned / ownSong / getNumOwnedSongs, the free-song markers
     int mMoney;                     // 0x168 [O]; [R] cBEEconInterface_getMoney(.., mUserNum, mCharID);
                                     //       [U] "you_have_answer"
@@ -96,7 +97,7 @@ struct cFEStateRequestLine : public cFEState {
     // Methods bound to their retail symbols by asm labels.
     cFEStateRequestLine() __asm__("cFEStateRequestLine_cFEStateRequestLine1");
     int isInStore() __asm__("cFEStateRequestLine_isInStore");
-    int countBits(unsigned long bits) __asm__("cFEStateRequestLine_countBits");
+    int countBits(ulong bits) __asm__("cFEStateRequestLine_countBits");
     void selectSong(int bit) __asm__("cFEStateRequestLine_selectSong");
     void unselectSong(int bit) __asm__("cFEStateRequestLine_unselectSong");
     bool isEmptyPlaylist() __asm__("cFEStateRequestLine_isEmptyPlaylist");

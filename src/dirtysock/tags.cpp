@@ -1106,7 +1106,7 @@ struct sDsTmK2 {
 
 // ds_timeinsecs / ds_secstotime
 extern "C" unsigned int LobbyUtil_getCurrentTime();
-extern "C" sDsTmK2* LobbyApi_secondsToCalendar(sDsTmK2* tm, unsigned long secs);
+extern "C" sDsTmK2* LobbyApi_secondsToCalendar(sDsTmK2* tm, ulong secs);
 
 /**
  * Stores a time in a tag record as "year.month.day hour:mm:ss".
@@ -1123,7 +1123,7 @@ extern "C" int cDirtysock_tag_TagFieldSetEpoch(char* record, int len, char* name
     sDsTmK2 tm;
     char fieldBuf[256 + 32];
     sDsTmK2* timeParts;
-    unsigned long secs = epoch;
+    ulong secs = epoch;
 
     if (secs == 0)
         secs = LobbyUtil_getCurrentTime();
@@ -1141,7 +1141,7 @@ INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldSetDateTime);
 #ifdef SKIP_ASM
 extern "C" void* memset(void* dst, int value, int size);
 // PORT: ds_tmtosecs returns a 64-bit `unsigned long`.
-extern "C" unsigned long LobbyApi_calendarToSeconds(sDsTmK2* tm);
+extern "C" ulong LobbyApi_calendarToSeconds(sDsTmK2* tm);
 
 /**
  * Stores a calendar date and time in a tag record as epoch seconds.
@@ -1184,7 +1184,7 @@ INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldSetPackedDateTime);
 #ifdef SKIP_ASM
 extern "C" void* memset(void* dst, int value, int size);
 // PORT: ds_tmtosecs returns a 64-bit `unsigned long`.
-extern "C" unsigned long LobbyApi_calendarToSeconds(sDsTmK2* tm);
+extern "C" ulong LobbyApi_calendarToSeconds(sDsTmK2* tm);
 
 /**
  * Stores a packed date and time in a tag record as epoch seconds.
@@ -1965,7 +1965,7 @@ INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldGetTime);
 extern "C" char* LobbyApi_parseDecimal(const char* data, int* value);
 extern "C" void* memset(void* dst, int value, int size);
 // PORT: ds_tmtosecs returns a 64-bit `unsigned long`.
-extern "C" unsigned long LobbyApi_calendarToSeconds(sDsTmK2* tm);
+extern "C" ulong LobbyApi_calendarToSeconds(sDsTmK2* tm);
 
 /**
  * Parses a time from a tag field value, as seconds since 1970.

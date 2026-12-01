@@ -676,8 +676,8 @@ extern "C" void cSSXAudio_PickRandomSong(cSSXAudio* self);
 extern "C" int cMusicSys_GetSongTag(void* monitor);
 extern "C" int cMusicSys_IsCurrentSongActive(void* monitor);
 extern "C" void cSSXAudio_SetDJSpeech(void* self, int on);
-// PORT: cMusicSys_SetActiveSongs takes the 64-bit bank mask as a second argument (64-bit `long`).
-extern "C" void cMusicSys_SetActiveSongs_BF78(void* monitor, long mask) __asm__("cMusicSys_SetActiveSongs");
+// PORT: cMusicSys_SetActiveSongs takes the 64-bit bank mask as a second argument.
+extern "C" void cMusicSys_SetActiveSongs_BF78(void* monitor, int64_t mask) __asm__("cMusicSys_SetActiveSongs");
 
 struct sCfg_BF78 {
     int flags;
@@ -712,7 +712,7 @@ void cSSXAudio::SetRadioMode(int state)
     mRadioModeID = state;
     switch (state) {
     case kRADIOMODE_RADIO: {
-        cMusicSys_SetActiveSongs_BF78(static_cast<cMusicSys*>(this), *(long*)&mDefaultActiveMap);
+        cMusicSys_SetActiveSongs_BF78(static_cast<cMusicSys*>(this), *(int64_t*)&mDefaultActiveMap);
         cBE_getInterface_Fv(cBE_getBE(), 4);
         sCfg_BF78 cfg = cBEOptionInterface_mOption_BF78;
         cSSXAudio_SetDJSpeech(this, (cfg.flags >> 17) & 1);
@@ -728,11 +728,11 @@ void cSSXAudio::SetRadioMode(int state)
     }
     case kRADIOMODE_REQUESTLINE:
     case kRADIOMODE_PLAYLIST: {
-        cMusicSys_SetActiveSongs_BF78(static_cast<cMusicSys*>(this), *(long*)&mRadioPlayList);
+        cMusicSys_SetActiveSongs_BF78(static_cast<cMusicSys*>(this), *(int64_t*)&mRadioPlayList);
         cBE_getInterface_Fv(cBE_getBE(), 4);
         sCfg_BF78 cfg = cBEOptionInterface_mOption_BF78;
         cSSXAudio_SetDJSpeech(this, (cfg.flags >> 17) & 1);
-        if (*(long*)&mRadioPlayList == 0)
+        if (*(int64_t*)&mRadioPlayList == 0)
             return;
         if (cAudioInterface_isInGame() == 0)
             return;
@@ -805,11 +805,10 @@ static inline void bmRestartC2D0(cSSXAudio* self)
  *
  * @param key  the new playlist mask, one bit per song (64-bit)
  */
-// PORT: 64-bit `long` key.
-void cSSXAudio::SetRadioPlayList(long key)
+void cSSXAudio::SetRadioPlayList(int64_t key)
 {
-    if (*(long*)&mRadioPlayList != key) {
-        *(long*)&mRadioPlayList = key;
+    if (*(int64_t*)&mRadioPlayList != key) {
+        *(int64_t*)&mRadioPlayList = key;
         int state = mRadioModeID;
         if (state == kRADIOMODE_REQUESTLINE || state == kRADIOMODE_PLAYLIST) {
             cMusicSys_SetActiveSongs(static_cast<cMusicSys*>(this));

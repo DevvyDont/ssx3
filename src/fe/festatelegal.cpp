@@ -74,7 +74,7 @@ int cBERewardInterface_getTotalNumConceptArts(void* iface);
 int cBERewardInterface_getTotalNumToys(void* iface);
 int cBERewardInterface_getTotalNumVideos(void* iface);
 extern "C" int cBERewardInterface_buySong(void* iface, int a, int i, int j, int b);
-extern "C" void cBERewardInterface_setPlayList(void* iface, int a, int i, long mask);
+extern "C" void cBERewardInterface_setPlayList(void* iface, int a, int i, int64_t mask);
 extern "C" int cBERewardInterface_buyPoster(void* iface, int a, int i, int j, int b);
 extern "C" int cBERewardInterface_buyTradingCard(void* iface, int a, int i, int j, int b);
 extern "C" int cBERewardInterface_buyConceptArt(void* iface, int a, int i, int j, int b);
@@ -198,10 +198,10 @@ extern "C" bool applyCheatCode(char* code)
     } else if (GetHashValue32(buf) == 0x61F9F02) {
         int n = cBERewardInterface_getTotalNumSongs(unlocks);
         for (int i = 0; i < 10; i++) {
-            long mask = 0;
+            int64_t mask = 0;
             for (int j = 0; j < n; j++) {
                 cBERewardInterface_buySong(unlocks, 0, i, j, 0);
-                mask |= (long)1 << j;
+                mask |= (int64_t)1 << j;
             }
             cBERewardInterface_setPlayList(unlocks, 0, i, mask);
         }

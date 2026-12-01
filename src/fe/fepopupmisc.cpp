@@ -2492,8 +2492,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateRequestLine_countBits);
  * @param bits    the 64-bit mask
  * @return the number of bits set (0..64)
  */
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
-int cFEStateRequestLine::countBits(unsigned long bits)
+int cFEStateRequestLine::countBits(ulong bits)
 {
     int count;
     int i;
@@ -2517,10 +2516,9 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateRequestLine_selectSong);
  *
  * @param bit  the song index (0..63)
  */
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 void cFEStateRequestLine::selectSong(int bit)
 {
-    mPlaylist |= 1L << bit;
+    mPlaylist |= (int64_t)1 << bit;
 }
 #endif
 //100%
@@ -2531,10 +2529,9 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateRequestLine_unselectSong);
  *
  * @param bit  the song index (0..63)
  */
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 void cFEStateRequestLine::unselectSong(int bit)
 {
-    mPlaylist &= ~(1L << bit);
+    mPlaylist &= ~((int64_t)1 << bit);
 }
 #endif
 //100%
@@ -2546,10 +2543,9 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateRequestLine_isEmptyPlaylist);
  * @param requestLine  the request-line state
  * @return true when no song is selected, else false
  */
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 bool cFEStateRequestLine::isEmptyPlaylist()
 {
-    return ((long)mPlaylist) == 0;
+    return ((int64_t)mPlaylist) == 0;
 }
 #endif
 //100%
@@ -2563,10 +2559,9 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateRequestLine_isOnlySongInPlaylist);
  * @param bit  the song index (0..63)
  * @return true when no other song is selected, else false
  */
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 bool cFEStateRequestLine::isOnlySongInPlaylist(int bit)
 {
-    return ((long)mPlaylist & ~(1L << bit)) == 0;
+    return ((int64_t)mPlaylist & ~((int64_t)1 << bit)) == 0;
 }
 #endif
 //100%
@@ -2578,7 +2573,6 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateRequestLine_isSongSelected);
  * @param bit  the song index (0..63)
  * @return 1 when selected, else 0
  */
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 int cFEStateRequestLine::isSongSelected(int bit)
 {
     return (mPlaylist >> bit) & 1;
@@ -2593,7 +2587,6 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateRequestLine_getNumSongsInPlaylist);
  * @param requestLine  the request-line state
  * @return the number of selected songs
  */
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 int cFEStateRequestLine::getNumSongsInPlaylist()
 {
     int temp_2;
@@ -2603,7 +2596,7 @@ int cFEStateRequestLine::getNumSongsInPlaylist()
     var_5 = 0;
     var_4 = 0;
     do {
-        temp_2 = ((unsigned long) (mPlaylist) >> var_4) & 1;
+        temp_2 = ((ulong) (mPlaylist) >> var_4) & 1;
         var_4 += 1;
         var_5 += temp_2;
     } while (var_4 < 0x40);
@@ -2619,7 +2612,6 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateRequestLine_isSongOwned);
  * @param bit  the song index (0..63)
  * @return 1 when owned, else 0
  */
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 int cFEStateRequestLine::isSongOwned(int bit)
 {
     return (mOwnedSong >> bit) & 1;
@@ -2633,10 +2625,9 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateRequestLine_ownSong);
  *
  * @param bit  the song index (0..63)
  */
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 void cFEStateRequestLine::ownSong(int bit)
 {
-    mOwnedSong |= 1L << bit;
+    mOwnedSong |= (int64_t)1 << bit;
 }
 #endif
 //100%
@@ -2648,7 +2639,6 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateRequestLine_getNumOwnedSongs);
  * @param requestLine  the request-line state
  * @return the number of owned songs
  */
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 int cFEStateRequestLine::getNumOwnedSongs()
 {
     int temp_2;

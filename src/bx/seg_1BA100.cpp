@@ -1563,7 +1563,6 @@ INCLUDE_ASM("bx/seg_1BA100", cMusicSys_MUSIC_StoreDefaultActiveMap);
  *
  * @param musicSys  the cMusicSys
  */
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 void cMusicSys::MUSIC_StoreDefaultActiveMap()
 {
     mDefaultActiveMap = mActiveMap;
@@ -1579,8 +1578,7 @@ INCLUDE_ASM("bx/seg_1BA100", cMusicSys_MUSIC_GetDefaultActiveMap);
  * @param musicSys  the cMusicSys
  * @return mDefaultActiveMap
  */
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
-long cMusicSys::MUSIC_GetDefaultActiveMap()
+int64_t cMusicSys::MUSIC_GetDefaultActiveMap()
 {
     return mDefaultActiveMap;
 }
@@ -1769,10 +1767,9 @@ INCLUDE_ASM("bx/seg_1BA100", cSSXAudio_GetRadioPlayList);
  * @param audio  the cSSXAudio
  * @return mRadioPlayList
  */
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
-long cSSXAudio::GetRadioPlayList()
+int64_t cSSXAudio::GetRadioPlayList()
 {
-    return ((long)mRadioPlayList);
+    return ((int64_t)mRadioPlayList);
 }
 #endif
 

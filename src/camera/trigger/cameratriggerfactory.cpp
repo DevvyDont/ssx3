@@ -1767,7 +1767,7 @@ static inline float Atan2_1744B0(float y, float x)
     return a;
 }
 
-extern "C" void cTriggerAlgorithm_snap(void* self, long a1);
+extern "C" void cTriggerAlgorithm_snap(void* self, int64_t a1);
 
 /**
  * Snaps a bounded trigger camera into place for the rider @p subjectId names: the trigger camera snap, then the bound object
@@ -4053,7 +4053,7 @@ public:
 
 extern "C" void cLookAtChaseAlgorithm_setupInitialCamDir(void* self, float a, float b);
 
-extern "C" void f_166C60_1783E0(void* self, long id) __asm__("cLookAtChaseAlgorithm_snap");
+extern "C" void f_166C60_1783E0(void* self, int64_t id) __asm__("cLookAtChaseAlgorithm_snap");
 extern "C" t4Vector f_177FC0_1783E0(void* self, const t4Vector& v) __asm__("cSPOKEChaseAlgorithm_getDesiredPosition");
 extern "C" t4Vector f_177EF8_1783E0(void* self) __asm__("cSPOKEChaseAlgorithm_getRiderPosition");
 

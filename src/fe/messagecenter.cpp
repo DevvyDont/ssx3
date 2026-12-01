@@ -185,7 +185,6 @@ void cFEStateRequestLine::onWidgetCreate(cUIThing* w)
 //100%
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_onWidgetEvent);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cFEStateRequestLine_updatePlayListCheckMarks(cFEStateRequestLine* self);
 extern "C" void cFEStateRequestLine_updatePlayListCounter(cFEStateRequestLine* self);
@@ -195,24 +194,24 @@ extern "C" void cFEStateRequestLine_updateHelpText(cFEStateRequestLine* self, in
 extern "C" void cFEStateRequestLine_updateButtonsText(cFEStateRequestLine* self, int idx);
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cBERewardInterface_setPlayList(void* iface, int a, int b, unsigned long m);
-extern "C" void cBERewardInterface_setOwnedSongList(void* iface, int a, int b, unsigned long m);
+extern "C" void cBERewardInterface_setPlayList(void* iface, int a, int b, ulong m);
+extern "C" void cBERewardInterface_setOwnedSongList(void* iface, int a, int b, ulong m);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cSSXAudio_SetRadioPlayList(void* p, unsigned long m);
+extern "C" void cSSXAudio_SetRadioPlayList(void* p, ulong m);
 extern "C" void cUIStateStack_pop(void* list, int a);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFEStateAudioOptions_cFEStateAudioOptions(void* mem, void* engine, int a, int b);
 extern "C" void cUIStateStack_push(void* list, void* item);
 extern const char str_cFEStateAudioOptions[];
 
-static inline int isSet_7500(unsigned long m, int i)
+static inline int isSet_7500(ulong m, int i)
 {
     return (m >> i) & 1;
 }
 
-static inline int onlyBit_7500(unsigned long m, int i)
+static inline int onlyBit_7500(ulong m, int i)
 {
-    unsigned long rest = m & ~((unsigned long)1 << i);
+    ulong rest = m & ~((ulong)1 << i);
     return rest == 0;
 }
 
@@ -261,13 +260,13 @@ extern "C" void cFEStateRequestLine_onWidgetEvent(void* requestLine, cUIThing* i
                 }
             }
         } else {
-            unsigned long done = self->mPlaylist;
+            ulong done = self->mPlaylist;
             int empty = done == 0;
             if (empty || !onlyBit_7500(done, idx)) {
                 if (isSet_7500(done, idx)) {
-                    self->mPlaylist = done & ~((unsigned long)1 << idx);
+                    self->mPlaylist = done & ~((ulong)1 << idx);
                 } else {
-                    self->mPlaylist = done | ((unsigned long)1 << idx);
+                    self->mPlaylist = done | ((ulong)1 << idx);
                 }
                 self->updatePlayListCheckMarks();
                 self->updatePlayListCounter();
@@ -311,7 +310,6 @@ extern "C" void cFEStateRequestLine_onWidgetEvent(void* requestLine, cUIThing* i
 //100%
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_onWidgetMenu);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -320,7 +318,7 @@ extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cFEStateRequestLine_updatePlayList_77D0(void* self) __asm__("cFEStateRequestLine_updatePlayList");
 
 extern "C" void cFEStateRequestLine_updateCurrentlyPlaying_77D0(void* self) __asm__("cFEStateRequestLine_updateCurrentlyPlaying");
-extern "C" void cSSXAudio_StartLocationMusic(void* p, int a, int b, long c, int d);
+extern "C" void cSSXAudio_StartLocationMusic(void* p, int a, int b, int64_t c, int d);
 extern "C" void cMusicSys_PreviewSong(void* list, int idx);
 
 /**
@@ -532,7 +530,6 @@ static inline void setElement_97CA0(cUIIcon* icon, const cTextureElement* elem)
     icon->mpTextureElem = elem;
 }
 
-// PORT: 64-bit `long` masks (8 bytes on EE, 4 on Windows); use uint64_t off-PS2.
 static inline int isSongSelected_97CA0(cFEStateRequestLine* s, int id)
 {
     return (int)((s->mPlaylist >> id) & 1);
@@ -788,7 +785,6 @@ void cFEStateRequestLine::updateHelpText(int idx)
 //100%
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_updateButtonsText);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int GetHashValue32(char* str);
 struct cUIText;
@@ -811,8 +807,8 @@ public:
 // cFEStateRequestLine (fe/festatebigradio.h) under its [O] member names.
 struct sReqLine_UBT {
     char pad_0x0[0x158];
-    unsigned long mPlaylist;                // 0x158
-    unsigned long mOwnedSong;               // 0x160
+    ulong mPlaylist;                        // 0x158
+    ulong mOwnedSong;                       // 0x160
     int mMoney;                             // 0x168
     int mInStore;                           // 0x16C
     char pad_0x170[0x1F4 - 0x170];
@@ -826,7 +822,7 @@ struct sReqLine_UBT {
 // RTL, which is what keeps the done-mask copy scheduled where the target has it.
 #define ASSERT_UBT(cond) do { } while (0)
 
-static inline int isSet_UBT(unsigned long m, int i)
+static inline int isSet_UBT(ulong m, int i)
 {
     return (m >> i) & 1;
 }
@@ -862,9 +858,9 @@ void cFEStateRequestLine::updateButtonsText(int idx)
         self->mpSelectButtonIcon->setVisible(0);
         int on = (self->mOwnedSong >> idx) & 1;
         if (on) {
-            unsigned long rest = self->mPlaylist;
+            ulong rest = self->mPlaylist;
             ASSERT_UBT(idx < 64);
-            rest &= ~((unsigned long)1 << idx);
+            rest &= ~((ulong)1 << idx);
             int only = rest == 0;
             if (!only) {
                 if (isSet_UBT(self->mPlaylist, idx)) {

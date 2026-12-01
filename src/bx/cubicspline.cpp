@@ -412,8 +412,7 @@ void malloc_init_state(void* vself)
 INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_sYSMALLOc);
 #ifdef SKIP_ASM
 // dlmalloc 2.7 sYSMALLOc()
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
-extern "C" void* cDynamicMemMan_dlmorecore(cDynamicMemMan* self, long incr); // PORT: 64-bit long param
+extern "C" void* cDynamicMemMan_dlmorecore(cDynamicMemMan* self, int64_t incr);
 extern "C" void* cDynamicMemMan_dlmalloc(cDynamicMemMan* ms, unsigned int bytes);
 struct sMState_31EEE8;
 extern "C" void cDynamicMemMan_malloc_consolidate(cDynamicMemMan* ms, malloc_state* av);
@@ -445,9 +444,9 @@ void* cDynamicMemMan::sYSMALLOc(unsigned int nb, malloc_state* av)
     malloc_chunk* old_top;
     unsigned int old_size;
     char* old_end;
-    long size;
+    int64_t size;
     char* brk;
-    long correction;
+    int64_t correction;
     char* snd_brk;
     unsigned int front_misalign;
     unsigned int end_misalign;
@@ -570,11 +569,11 @@ void* cDynamicMemMan::sYSMALLOc(unsigned int nb, malloc_state* av)
 //100%
 INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_sYSTRIm);
 #ifdef SKIP_ASM
-extern "C" void* cDynamicMemMan_dlmorecore(cDynamicMemMan* self, long incr); // PORT: 64-bit long param
+extern "C" void* cDynamicMemMan_dlmorecore(cDynamicMemMan* self, int64_t incr);
 // PORT: libgcc 64-bit helpers called by name so the relocations match
 // (__divdi3 / __muldi3 in the retail ELF's unnamed libgcc copy).
-extern "C" long __divdi3(long a, long b);
-extern "C" long __muldi3(long a, long b);
+extern "C" int64_t __divdi3(int64_t a, int64_t b);
+extern "C" int64_t __muldi3(int64_t a, int64_t b);
 
 
 
@@ -593,9 +592,9 @@ bool cDynamicMemMan::sYSTRIm(unsigned int topPad, malloc_state* av)
 {
     // ORIGINAL-PTR: dlmalloc 2.7 addresses chunks by byte offsets in its heap (chunk_at_offset, mem2chunk /
     // chunk2mem, bin_at's fake chunk 8 bytes before each bins[] pair): a byte heap
-    long top_size;
-    long extra;
-    long released;
+    int64_t top_size;
+    int64_t extra;
+    int64_t released;
     char* current_brk;
     char* new_brk;
     unsigned int pagesz;
@@ -905,7 +904,7 @@ void cDynamicMemMan::dlfree(void* mem)
             {
                 prevsize = freedChunk->prev_size;
                 size += prevsize;
-                freedChunk = (malloc_chunk*)((char*)freedChunk - (long)prevsize);
+                freedChunk = (malloc_chunk*)((char*)freedChunk - (int64_t)prevsize);
                 fwd = freedChunk->fd;
                 bck = freedChunk->bk;
                 fwd->bk = bck;
@@ -952,7 +951,6 @@ void cDynamicMemMan::dlfree(void* mem)
 //100%
 INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_malloc_consolidate);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 void malloc_init_state(void* av);
 
 
@@ -999,7 +997,7 @@ void cDynamicMemMan::malloc_consolidate(malloc_state* av)
                     if (!(chunk->size & 1)) {
                         prevsize = chunk->prev_size;
                         size += prevsize;
-                        chunk = (malloc_chunk*)((char*)chunk - (long)prevsize);
+                        chunk = (malloc_chunk*)((char*)chunk - (int64_t)prevsize);
                         fwd = chunk->fd;
                         bck = chunk->bk;
                         fwd->bk = bck;
@@ -1872,7 +1870,7 @@ INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_dlmorecore);
  * @param incr  the number of bytes to add (negative to give back)
  * @return the old top (new top when shrinking), or -1 (0xFFFFFFFF)
  */
-void* cDynamicMemMan::dlmorecore(long incr)
+void* cDynamicMemMan::dlmorecore(int64_t incr)
 {
     if (incr >= 0) {
         char* old = CoreTop;

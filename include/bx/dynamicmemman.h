@@ -9,6 +9,7 @@
 // falls on a member start. Enums and bools are words; members of class type are byte arrays (type in
 // the comment).
 
+#include "common.h"
 #include "layout.h"
 #include "bx/memman.h"
 
@@ -151,7 +152,7 @@ struct cDynamicMemMan {
     int allocAlignHdr() __asm__("cDynamicMemMan_allocAlignHdr__FPv");
     int free() __asm__("cDynamicMemMan_free__FPv");
     void init(unsigned int base, unsigned int size) __asm__("cDynamicMemMan_init");
-    void* dlmorecore(long incr) __asm__("cDynamicMemMan_dlmorecore"); // [O] returns void*
+    void* dlmorecore(int64_t incr) __asm__("cDynamicMemMan_dlmorecore"); // [O] returns void*
     void dlfree(void* mem) __asm__("cDynamicMemMan_dlfree");
     mallinfo dlmallinfo() __asm__("cDynamicMemMan_dlmallinfo");
 

@@ -21,6 +21,7 @@
 // leaderBoard, the series records and more, and stores bools in 1 byte, so its offsets are not used.
 // No preview evidence (no accessors survive; layout_xlate has no observations).
 
+#include "common.h"
 #include "layout.h"
 
 // [O] struct tBEProfileCollectBits (0xC): one location's collectibles.
@@ -264,8 +265,8 @@ struct tRewardBits {
     char bOwnedSongList[8];         // 0x2A [O]
     char bPlayList[8];              // 0x32 [O]
     char pad_3A[0x6];               // 0x3A alignment of the 64-bit words
-    unsigned long iOwnedSongList;   // 0x40 [O] (unsigned long long: ee-gcc's long is 64-bit)
-    unsigned long iPlayList;        // 0x48 [O] (unsigned long long)
+    ulong iOwnedSongList;           // 0x40 [O] (unsigned long long: ee-gcc's long is 64-bit)
+    ulong iPlayList;                // 0x48 [O] (unsigned long long)
 };
 
 CHECK_OFFSET(tRewardBits, bPosters, 0x00);

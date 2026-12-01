@@ -1047,9 +1047,9 @@ struct sFontPkt_2E98 {
     int done;        // 0x2C
 };
 
-static inline long packWord_2E98(int y, int n, int x, int mode, int mask)
+static inline int64_t packWord_2E98(int y, int n, int x, int mode, int mask)
 {
-    return (long)(y | ((n << 16) | (x ? mask : 0)) | ((mode | 0x60) << 24)) << 32;
+    return (int64_t)(y | ((n << 16) | (x ? mask : 0)) | ((mode | 0x60) << 24)) << 32;
 }
 
 /**
@@ -1103,8 +1103,8 @@ extern "C" void vifPacket_closeUnpack(sFontPkt_2E98* self, int count)
     }
     n &= 0xFF;
     self->done = 0;
-    *(long*)self->start = (long)(self->w | (self->h << 8) | 0x1000000) << 32;
-    long* unpackWord = (long*)(self->start + 8);
+    *(int64_t*)self->start = (int64_t)(self->w | (self->h << 8) | 0x1000000) << 32;
+    int64_t* unpackWord = (int64_t*)(self->start + 8);
     *unpackWord = packWord_2E98(self->flagY, n, self->flagX, self->mode, 0x8000);
 }
 #endif
@@ -4314,10 +4314,10 @@ INCLUDE_ASM("render/font", cPS2GraphicsMan_GS_Revision);
  *
  * @return the revision byte
  */
-// PORT: 64-bit `long` (8 bytes on EE); GS CSR hardware register.
+// PORT: GS CSR hardware register.
 extern "C" int cPS2GraphicsMan_GS_Revision(void)
 {
-    return (int)((*(volatile unsigned long*)0x12001000 >> 16) & 0xFF);
+    return (int)((*(volatile ulong*)0x12001000 >> 16) & 0xFF);
 }
 #endif
 //100%
@@ -4328,10 +4328,10 @@ INCLUDE_ASM("render/font", cPS2GraphicsMan_GS_ID);
  *
  * @return the id byte
  */
-// PORT: 64-bit `long` (8 bytes on EE); GS CSR hardware register.
+// PORT: GS CSR hardware register.
 extern "C" int cPS2GraphicsMan_GS_ID(void)
 {
-    return (int)((*(volatile unsigned long*)0x12001000 >> 24) & 0xFF);
+    return (int)((*(volatile ulong*)0x12001000 >> 24) & 0xFF);
 }
 #endif
 
@@ -4728,7 +4728,7 @@ INCLUDE_ASM("render/font", cPS2GraphicsMan_CalcSortZ);
 // PORT: PS2-only VU0 inline asm (matrix * vector, clamp, clip flags read back from vi1).
 int cPS2GraphicsMan::CalcSortZ(void* vec)
 {
-    long sortZ;
+    int64_t sortZ;
     if (mMatricesValid == 0) {
         cPS2GraphicsMan_computeMatrices(this);
     }
@@ -4849,17 +4849,16 @@ INCLUDE_ASM("render/font", cPS2GraphicsMan_GetCurrentField);
  *
  * @return 0 or 1
  */
-// PORT: 64-bit `long` (8 bytes on EE); GS CSR hardware register.
+// PORT: GS CSR hardware register.
 extern "C" int cPS2GraphicsMan_GetCurrentField(void)
 {
-    return (int)((*(volatile unsigned long*)0x12001000 >> 13) & 1);
+    return (int)((*(volatile ulong*)0x12001000 >> 13) & 1);
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cPS2GraphicsMan_WaitVSync);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
-#define GS_CSR (*(volatile unsigned long*)0x12001000)
+#define GS_CSR (*(volatile ulong*)0x12001000)
 /**
  * Waits for the next vertical sync and returns the current field.
  *
@@ -7090,9 +7089,9 @@ void cPS2GraphicsMan::InitCharMatrices(float scale)
     rs->m_bitGroups[0] = (((int)rs->m_bitGroups[0]) & ~0x3C0) | 0x180;
     sDrawState* rs2 = m_pCurrentDrawState;
     rs2->m_bitGroups[3] = (((int)rs2->m_bitGroups[3]) & 0xC0000000) | (mVifCursor & addrMask);
-    unsigned long* packet = (unsigned long*)(mVifCursor | 0x30000000);
+    ulong* packet = (ulong*)(mVifCursor | 0x30000000);
     packet[0] = 0x6000000C;
-    packet[2] = (unsigned long)0x8000 << 45;
+    packet[2] = (ulong)0x8000 << 45;
     packet[3] = 0x6C0A000701000101;
     packet[1] = 0;
     packet += 4;
@@ -7101,7 +7100,7 @@ void cPS2GraphicsMan::InitCharMatrices(float scale)
         ((cQuad128_6B40*)packet)[i] = src[i];
     }
     packet[20] = 0;
-    packet[21] = (unsigned long)(((unsigned int)D_1150 >> 3) | 0x14000000) << 32;
+    packet[21] = (ulong)(((unsigned int)D_1150 >> 3) | 0x14000000) << 32;
     packet += 22;
     mVifCursor = (unsigned int)packet & 0x0FFFFFFF;
 }
@@ -7133,22 +7132,24 @@ struct sMtxList_6C30 {
  * @param mats  the matrix array
  * @param cur  the packet write pointer, advanced past the packet
  */
-extern "C" void cPS2GraphicsMan_SetBlendMatrices(cPS2GraphicsMan* self, sMtxList_6C30* list, t4Matrix* mats, unsigned long** cur)
+extern "C" void cPS2GraphicsMan_SetBlendMatrices(cPS2GraphicsMan* self, sMtxList_6C30* list, t4Matrix* mats,
+                                                 ulong** cur)
 {
     int n = list->count;
     int* idx = list->index;
-    unsigned long* packet = *cur;
+    ulong* packet = *cur;
     packet[0] = (n << 2) | 0x10000002;
-    packet[2] = (unsigned long)0x8000 << 45;
-    packet[3] = ((unsigned long)(unsigned int)((n << 18) | 0x6C000011) << 32) | 0x1000101;
+    packet[2] = (ulong)0x8000 << 45;
+    packet[3] = ((ulong)(unsigned int)((n << 18) | 0x6C000011) << 32) | 0x1000101;
     packet[1] = 0;
     packet += 4;
     for (int i = 0; i < n; i++) {
         Mat4CopyVolatile(packet, &mats[idx[i]]);
         packet += 8;
     }
-    packet[0] = ((unsigned long)n << 32) | 0x600103FF;
-    packet[1] = (unsigned long)(((unsigned int)D_80 >> 3) | 0x14000000) | ((unsigned long)(((unsigned int)D_70 >> 3) | 0x14000000) << 32);
+    packet[0] = ((ulong)n << 32) | 0x600103FF;
+    packet[1] = (ulong)(((unsigned int)D_80 >> 3) | 0x14000000) |
+                ((ulong)(((unsigned int)D_70 >> 3) | 0x14000000) << 32);
     packet += 2;
     *cur = packet;
 }

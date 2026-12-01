@@ -792,7 +792,7 @@ void cCameraTriggerMan::checkCollisions(cRider* rider)
         box.MinPoint = *riderPosMin;
         box.MaxPoint = *riderPosMax;
         // PORT: eight 1-byte hit flags kept in one 8-byte slot (relies on sizeof(long) == 8).
-        long hits;
+        int64_t hits;
         CameraCollisionCallback* pc = &ctx;
         nash_Octant* root0 = &w[0];
         if (((void*)w[0].rootcell)) collect_D320(root0, (char*)&hits, 0, pc, &box);

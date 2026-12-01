@@ -58,7 +58,6 @@ int GetHashValue32(char* param_1) {
 //100%
 INCLUDE_ASM("hashvalue", tHashName64_getHashValue__FPUlPc);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 struct md5_ctx {
     unsigned int lo;    // 0x0
     unsigned int hi;    // 0x4
@@ -116,7 +115,6 @@ ulong GetHashValue64(char* str) {
 //100%
 INCLUDE_ASM("hashvalue", tHashName128_getHashValue);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 struct sHash128_17710 {
     ulong lo;
     ulong hi;
@@ -151,7 +149,6 @@ sHash128_17710 tHashName128_getHashValue_impl(sHash128_17710* out, char* str)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("hashvalue", GetHashValue128);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 struct sHash128 {
     ulong lo;
     ulong hi;

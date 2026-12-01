@@ -55,9 +55,8 @@ INCLUDE_ASM("seg/seg_32F020", PS2_SONY_CODEC_INTERNAL_operator_new_array);
  * @param value  the address to construct at
  * @return @p value
  */
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-long PS2_SONY_CODEC_INTERNAL_operator_new_array(int allocSize, long value) {
+int64_t PS2_SONY_CODEC_INTERNAL_operator_new_array(int allocSize, int64_t value) {
     return value;
 }
 #endif
@@ -78,9 +77,8 @@ INCLUDE_ASM("seg/seg_32F020", PS2_SONY_CODEC_INTERNAL_operator_new);
  * @param value  the address to construct at
  * @return @p value
  */
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-long PS2_SONY_CODEC_INTERNAL_operator_new(int allocSize, long value) {
+int64_t PS2_SONY_CODEC_INTERNAL_operator_new(int allocSize, int64_t value) {
     return value;
 }
 #endif
@@ -319,9 +317,8 @@ INCLUDE_ASM("seg/seg_32F020", RCMP_DECODER_operator_new_array);
  * @param value  the address to construct at
  * @return @p value
  */
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-long RCMP_DECODER_operator_new_array(int allocSize, long value) {
+int64_t RCMP_DECODER_operator_new_array(int allocSize, int64_t value) {
     return value;
 }
 #endif
@@ -342,9 +339,8 @@ INCLUDE_ASM("seg/seg_32F020", RCMP_DECODER_operator_new);
  * @param value  the address to construct at
  * @return @p value
  */
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-long RCMP_DECODER_operator_new(int allocSize, long value) {
+int64_t RCMP_DECODER_operator_new(int allocSize, int64_t value) {
     return value;
 }
 #endif
@@ -525,9 +521,8 @@ int *__tfQ24RCMP11RCMP_SYSTEM(void) {
 //100%
 INCLUDE_ASM("seg/seg_32F020", RCMP_AV_MS_TIMER_Update);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-typedef struct { unsigned last; unsigned pad; unsigned long acc; unsigned rate; } sClk;
+typedef struct { unsigned last; unsigned pad; ulong acc; unsigned rate; } sClk;
 extern unsigned TIMER_gettick(void);
 /**
  * Advances a timer by the ticks elapsed since its last update, scaled by its rate.
@@ -543,7 +538,7 @@ void RCMP_AV_MS_TIMER_Update(sClk *clock) {
     if (clock->rate == 0x1000) {
         clock->acc += now - clock->last;
     } else {
-        clock->acc += ((unsigned long)clock->rate * (unsigned long)(now - clock->last)) >> 12;
+        clock->acc += ((ulong)clock->rate * (ulong)(now - clock->last)) >> 12;
     }
     clock->last = now;
 }

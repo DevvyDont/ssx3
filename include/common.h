@@ -5,7 +5,18 @@
 #include "include_asm.h"
 
 typedef unsigned int uint;
-typedef unsigned long ulong;
+
+// The game's 64-bit words. ee-gcc's `long` is 8 bytes, a 32-bit host's 4, so 64-bit data is spelled int64_t (signed)
+// or ulong / uint64_t (unsigned): `long` / `unsigned long` on the PS2 (the same types, so the same code and mangled
+// names), the host's own 64-bit types under HOST. The PS2 types are declared here rather than through <stdint.h>:
+// ee-gcc 2.95 has none of its own, and under Wine it would fall back to the host's glibc header.
+#if defined(HOST)
+#include <stdint.h>
+#elif !defined(_SSX3_LOCAL_STDINT_H)
+typedef long int64_t;
+typedef unsigned long uint64_t;
+#endif
+typedef uint64_t ulong;
 
 // g++ 2.95's default static-initialization priority (gcc's DEFAULT_INIT_PRIORITY): a unit's generated
 // __static_initialization_and_destruction_0(initialize, priority) builds and destroys its static objects only for it.

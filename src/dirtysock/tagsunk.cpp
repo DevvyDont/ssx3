@@ -4991,17 +4991,16 @@ void BuddyMan::disconnect()
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_isLoggedIn);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" long f_261460(void* p) __asm__("BuddyMan_isLoggedIn");
+extern "C" int64_t f_261460(void* p) __asm__("BuddyMan_isLoggedIn");
 /**
  * Tells whether the buddy manager is connected and logged in.
  *
  * @param buddyMan  the buddy manager
  * @return 1 when mpBuddyApi is set, mState is not 1 (connecting) and mbLoggedIn is set, otherwise 0
  */
-extern "C" long f_261460(void* buddyMan)
+extern "C" int64_t f_261460(void* buddyMan)
 {
     BuddyMan* buddyBytes = (BuddyMan*)buddyMan;
     return buddyBytes->mpBuddyApi != 0 && (buddyBytes->mState ^ 1) != 0 && buddyBytes->mbLoggedIn != 0;

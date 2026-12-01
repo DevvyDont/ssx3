@@ -5767,7 +5767,7 @@ INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_snap);
 // Global vectors and a matrix in .bss that the camera code reads (set up elsewhere at startup).
 
 
-extern "C" void f_6C60_def(void* self, long id) __asm__("cLookAtChaseAlgorithm_snap");
+extern "C" void f_6C60_def(void* self, int64_t id) __asm__("cLookAtChaseAlgorithm_snap");
 
 
 /**
@@ -5783,7 +5783,7 @@ extern "C" void f_6C60_def(void* self, long id) __asm__("cLookAtChaseAlgorithm_s
  * @param algorithm  the chase algorithm (this)
  * @param id  the subject id to snap to (On Tour snap(int subjectID))
  */
-extern "C" void f_6C60_def(void* algorithm, long id)
+extern "C" void f_6C60_def(void* algorithm, int64_t id)
 {
     cLookAtChaseAlgorithm* self = (cLookAtChaseAlgorithm*)algorithm;
     if (id == self->Target->Rider->getAIIndex()) {
@@ -7328,7 +7328,7 @@ INCLUDE_ASM("camera/camera", cLazyChaseAlgorithm_snap);
 
 extern "C" void cLookAtChaseAlgorithm_snap(void* self, int id);
 extern "C" void cLookAtChaseAlgorithm_setupInitialCamDir(cLookAtChaseAlgorithm* self, float a, float b);
-extern "C" void f_6C60_8508(void* self, long id) __asm__("cLookAtChaseAlgorithm_snap");
+extern "C" void f_6C60_8508(void* self, int64_t id) __asm__("cLookAtChaseAlgorithm_snap");
 
 /**
  * Snaps the lazy chase camera when @p id is the followed rider's subject id.

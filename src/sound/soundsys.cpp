@@ -9417,16 +9417,15 @@ void cSSXAudio::SpeakPALine8387()
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakPAPlace);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // The callback is read through its D_ constant: with the compiler's own literal (&cSSXAudio::SpeakPlaceCallback) the
 // rider and flag registers swap.
 // A sound callback key as the monitor functions take it: the 8-byte tSndCallback constant read as one 64-bit word,
 // unaligned (ldl/ldr), and passed in one register.
 struct sSndKey8 {
-    long v;
+    int64_t v;
 } __attribute__((packed));
-extern "C" int cMonitor_MONITOR_Create_i(void*, int, long, void*, int, int, int,
+extern "C" int cMonitor_MONITOR_Create_i(void*, int, int64_t, void*, int, int, int,
         int) __asm__("cMonitor_MONITOR_Create");
 extern sSndKey8 D_004A36E8_p[] __asm__("D_004A36E8");
 extern "C" int cSSXAudio_IsRivalEvent_p(void *) __asm__("cSSXAudio_IsRivalEvent");
@@ -11306,7 +11305,6 @@ struct sSnd5D08Sys {
 #define SND_5D08_MIN(a, b) ((a) < (b) ? (a) : (b))
 #define SND_5D08_MAX(a, b) ((a) > (b) ? (a) : (b))
 
-// PORT: 64-bit long sound key
 int cCrowdInstance_AddObject_5D08(cCrowdInstance* self, cBankMonitor* P, int key) __asm__("cCrowdInstance_AddObject");
 /**
  * Adds a crowd object to a crowd instance and starts or joins the ambient loop of its sample; returns its slot.

@@ -1844,7 +1844,6 @@ int cPS2ChunkResolve::fixupMesh(void* vitem, void* list)
 INCLUDE_ASM("world/worldview", cPS2ChunkResolve_patchSubMeshChain);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 extern char D_2270[];
 extern char D_22C8[];
 extern char cPS2ChunkResolve_mscal2400Packet[];
@@ -1876,9 +1875,9 @@ extern "C" int cPS2ChunkResolve_patchSubMeshChain_impl(void* vself, char* obj, c
     int split = 0;
     if (*(unsigned int*)obj & 0x60000) split = 1;
     char* tagPtr = (char*)(*(int*)(obj + 4) + *(int*)(ctx + 0x24));
-    long tag;
+    int64_t tag;
     do {
-        tag = *(long*)tagPtr;
+        tag = *(int64_t*)tagPtr;
         switch (((int)((tag << 4) >> 32)) & 7) {
         case kDMATag_REF: {
             if (*(unsigned int*)(tagPtr + 4) & 0x80000000) {
@@ -1887,7 +1886,7 @@ extern "C" int cPS2ChunkResolve_patchSubMeshChain_impl(void* vself, char* obj, c
             }
             *(int*)(tagPtr + 4) = *(int*)(ctx + 0x24) + *(int*)(tagPtr + 4);
             tagPtr += 0x10;
-            tag = *(long*)tagPtr;
+            tag = *(int64_t*)tagPtr;
             int* ap = (int*)(tagPtr + 4);
             *ap = *(int*)(ctx + 0x24) + *ap;
             int qwc = ((int)tag) & 0xFFFF;
@@ -1901,18 +1900,20 @@ extern "C" int cPS2ChunkResolve_patchSubMeshChain_impl(void* vself, char* obj, c
             }
             if (split) {
                 char* next = tagPtr + 0x10;
-                if ((((int)((*(long*)next << 4) >> 32)) & 7) == kDMATag_RET) {
-                    *(long*)(tagPtr + 0x8) = 0;
-                    *(long*)tagPtr = ((unsigned long)(unsigned int)cPS2ChunkResolve_mscal2400Packet << 32) | 0x30000001;
+                if ((((int)((*(int64_t*)next << 4) >> 32)) & 7) == kDMATag_RET) {
+                    *(int64_t*)(tagPtr + 0x8) = 0;
+                    *(int64_t*)tagPtr = ((ulong)(unsigned int)cPS2ChunkResolve_mscal2400Packet << 32) | 0x30000001;
                     if (first) {
-                        *(long*)(tagPtr + 0x10) = ((unsigned long)(unsigned int)cPS2ChunkResolve_mscal2270Packet << 32) | 0x30000001;
-                        *(long*)(tagPtr + 0x18) = 0;
+                        *(int64_t*)(tagPtr + 0x10) = ((ulong)(unsigned int)cPS2ChunkResolve_mscal2270Packet << 32) |
+                                                     0x30000001;
+                        *(int64_t*)(tagPtr + 0x18) = 0;
                     } else {
-                        *(long*)(tagPtr + 0x10) = ((unsigned long)(unsigned int)cPS2ChunkResolve_mscal22C8Packet << 32) | 0x30000001;
-                        *(long*)(tagPtr + 0x18) = 0;
+                        *(int64_t*)(tagPtr + 0x10) = ((ulong)(unsigned int)cPS2ChunkResolve_mscal22C8Packet << 32) |
+                                                     0x30000001;
+                        *(int64_t*)(tagPtr + 0x18) = 0;
                     }
-                    *(long*)(tagPtr + 0x20) = 0x60000000;
-                    *(long*)(tagPtr + 0x28) = 0;
+                    *(int64_t*)(tagPtr + 0x20) = 0x60000000;
+                    *(int64_t*)(tagPtr + 0x28) = 0;
                 } else {
                     if (*(unsigned int*)(tagPtr + 4) & 0x80000000) {
                         split = 1;
@@ -1920,7 +1921,7 @@ extern "C" int cPS2ChunkResolve_patchSubMeshChain_impl(void* vself, char* obj, c
                     }
                     *(int*)(tagPtr + 4) = *(int*)(ctx + 0x24) + *(int*)(tagPtr + 4);
                     tagPtr = next;
-                    tag = *(long*)tagPtr;
+                    tag = *(int64_t*)tagPtr;
                     ap = (int*)(tagPtr + 4);
                     *ap = *(int*)(ctx + 0x24) + *ap;
                     qwc = ((int)tag) & 0xFFFF;
@@ -1929,13 +1930,14 @@ extern "C" int cPS2ChunkResolve_patchSubMeshChain_impl(void* vself, char* obj, c
                     lastQword += (qwc - 1) * 0x10;
                     *(int*)(lastQword + 8) = ((unsigned int)D_22C8 >> 3) | 0x14000000;
                     if (first) {
-                        *(long*)tagPtr = ((unsigned long)(unsigned int)cPS2ChunkResolve_mscal2270Packet << 32) | 0x30000001;
+                        *(int64_t*)tagPtr = ((ulong)(unsigned int)cPS2ChunkResolve_mscal2270Packet << 32) | 0x30000001;
                     } else {
-                        *(long*)tagPtr = ((unsigned long)(unsigned int)cPS2ChunkResolve_mscal22C8Packet << 32) | 0x30000001;
+                        *(int64_t*)tagPtr = ((ulong)(unsigned int)cPS2ChunkResolve_mscal22C8Packet << 32) | 0x30000001;
                     }
-                    *(long*)(tagPtr + 0x8) = 0;
-                    *(long*)(tagPtr + 0x10) = ((unsigned long)(unsigned int)cPS2ChunkResolve_mscal22C8Packet << 32) | 0x30000001;
-                    *(long*)(tagPtr + 0x18) = 0;
+                    *(int64_t*)(tagPtr + 0x8) = 0;
+                    *(int64_t*)(tagPtr + 0x10) = ((ulong)(unsigned int)cPS2ChunkResolve_mscal22C8Packet << 32) |
+                                                 0x30000001;
+                    *(int64_t*)(tagPtr + 0x18) = 0;
                 }
                 tagPtr += 0x20;
             }
@@ -2051,7 +2053,6 @@ int cPS2ChunkResolve::resolveInstanceDma(tInstanceRecord* instance)
 //100%
 INCLUDE_ASM("world/worldview", patchDmaChainNoSplit);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 extern char D_2320[];
 extern char D_2358[];
 
@@ -2071,14 +2072,14 @@ extern "C" char* patchDmaChainNoSplit(int ignored0, int ignored1, char* ctx, cha
 {
     int done = 0;
     int first = 1;
-    long tag;
+    int64_t tag;
     do {
-        tag = *(long*)tagPtr;
+        tag = *(int64_t*)tagPtr;
         switch (((int)((tag << 4) >> 32)) & 7) {
         case kDMATag_REF: {
             *(int*)(tagPtr + 4) = *(int*)(ctx + 0x24) + *(int*)(tagPtr + 4);
             tagPtr += 0x10;
-            tag = *(long*)tagPtr;
+            tag = *(int64_t*)tagPtr;
             int* ap = (int*)(tagPtr + 4);
             *ap = *(int*)(ctx + 0x24) + *ap;
             int qwc = ((int)tag) & 0xFFFF;
@@ -2106,7 +2107,7 @@ extern "C" char* patchDmaChainNoSplit(int ignored0, int ignored1, char* ctx, cha
 //100%
 INCLUDE_ASM("world/worldview", cPS2ChunkResolve_patchInstanceChain);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); pointers held in int; VU microprogram addresses.
+// PORT: pointers held in int; VU microprogram addresses.
 extern char D_2270[];
 extern char D_22C8[];
 extern char cPS2ChunkResolve_mscal2400Packet[];
@@ -2131,9 +2132,9 @@ void* cPS2ChunkResolve::patchInstanceChain(tInstanceRecord* instance, tModelReco
     char* tagPtr = (char*)cur;
     int done = 0;
     int first = 1;
-    long tag;
+    int64_t tag;
     do {
-        tag = *(long*)tagPtr;
+        tag = *(int64_t*)tagPtr;
         switch (((int)((tag << 4) >> 32)) & 7) {
         case kDMATag_REF: {
             int flag = 0;
@@ -2143,7 +2144,7 @@ void* cPS2ChunkResolve::patchInstanceChain(tInstanceRecord* instance, tModelReco
             }
             *(int*)(tagPtr + 4) = (int)ctx->m_pDmaData + *(int*)(tagPtr + 4);
             tagPtr += 0x10;
-            tag = *(long*)tagPtr;
+            tag = *(int64_t*)tagPtr;
             int* ap = (int*)(tagPtr + 4);
             *ap = *(int*)((char*)instance + 0x98) + *ap;
             int qwc = ((int)tag) & 0xFFFF;
@@ -2157,8 +2158,8 @@ void* cPS2ChunkResolve::patchInstanceChain(tInstanceRecord* instance, tModelReco
             }
             if (flag) {
                 char* next = tagPtr + 0x10;
-                if ((((int)((*(long*)next << 4) >> 32)) & 7) == kDMATag_RET) {
-                    tag = *(long*)tagPtr;
+                if ((((int)((*(int64_t*)next << 4) >> 32)) & 7) == kDMATag_RET) {
+                    tag = *(int64_t*)tagPtr;
                     int addr = (int)ctx->m_pDmaData + *(int*)(tagPtr + 4);
                     qwc = ((int)tag) & 0xFFFF;
                     lastQword = (char*)addr + (qwc - 1) * 0x10;
@@ -2167,12 +2168,13 @@ void* cPS2ChunkResolve::patchInstanceChain(tInstanceRecord* instance, tModelReco
                     } else {
                         *(int*)(lastQword + 8) = ((unsigned int)D_22C8 >> 3) | 0x14000000;
                     }
-                    *(long*)(tagPtr + 0x20) = 0x60000000;
-                    *(long*)(tagPtr + 0x10) = (long)(0x30000000 | qwc) | ((long)addr << 32);
-                    *(long*)(tagPtr + 0x00) = ((unsigned long)(unsigned int)cPS2ChunkResolve_mscal2400Packet << 32) | 0x30000001;
-                    *(long*)(tagPtr + 0x08) = 0;
-                    *(long*)(tagPtr + 0x18) = 0;
-                    *(long*)(tagPtr + 0x28) = 0;
+                    *(int64_t*)(tagPtr + 0x20) = 0x60000000;
+                    *(int64_t*)(tagPtr + 0x10) = (int64_t)(0x30000000 | qwc) | ((int64_t)addr << 32);
+                    *(int64_t*)(tagPtr + 0x00) = ((ulong)(unsigned int)cPS2ChunkResolve_mscal2400Packet << 32) |
+                                                 0x30000001;
+                    *(int64_t*)(tagPtr + 0x08) = 0;
+                    *(int64_t*)(tagPtr + 0x18) = 0;
+                    *(int64_t*)(tagPtr + 0x28) = 0;
                     tagPtr += 0x20;
                 } else {
                     if (*(int*)(tagPtr + 4) & 0x80000000) {
@@ -2180,7 +2182,7 @@ void* cPS2ChunkResolve::patchInstanceChain(tInstanceRecord* instance, tModelReco
                     }
                     *(int*)(tagPtr + 4) = (int)ctx->m_pDmaData + *(int*)(tagPtr + 4);
                     tagPtr = next;
-                    tag = *(long*)tagPtr;
+                    tag = *(int64_t*)tagPtr;
                     ap = (int*)(tagPtr + 4);
                     *ap = *(int*)((char*)instance + 0x98) + *ap;
                     qwc = ((int)tag) & 0xFFFF;
@@ -2188,7 +2190,7 @@ void* cPS2ChunkResolve::patchInstanceChain(tInstanceRecord* instance, tModelReco
                     lastQword = *(char**)ap;
                     lastQword += (qwc - 1) * 0x10;
                     *(int*)(lastQword + 8) = ((unsigned int)D_22C8 >> 3) | 0x14000000;
-                    tag = *(long*)tagPtr;
+                    tag = *(int64_t*)tagPtr;
                     ap = (int*)(tagPtr + 4);
                     *ap = (int)ctx->m_pDmaData + *ap;
                     qwc = ((int)tag) & 0xFFFF;
@@ -2200,7 +2202,7 @@ void* cPS2ChunkResolve::patchInstanceChain(tInstanceRecord* instance, tModelReco
                     } else {
                         *(int*)(lastQword + 8) = ((unsigned int)D_22C8 >> 3) | 0x14000000;
                     }
-                    tag = *(long*)tagPtr;
+                    tag = *(int64_t*)tagPtr;
                     ap = (int*)(tagPtr + 4);
                     *ap = (int)ctx->m_pDmaData + *ap;
                     qwc = ((int)tag) & 0xFFFF;

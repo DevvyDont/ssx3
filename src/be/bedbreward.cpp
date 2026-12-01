@@ -970,10 +970,9 @@ INCLUDE_ASM("be/bedbreward", cBEOptionInterface_getCharacterVolume);
  *
  * @return the volume, 0-15
  */
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
-extern "C" unsigned long cBEOptionInterface_getCharacterVolume(void)
+extern "C" ulong cBEOptionInterface_getCharacterVolume(void)
 {
-    return (unsigned long)*(unsigned char*)&cBEOptionInterface_mOption >> 4;
+    return (ulong)*(unsigned char*)&cBEOptionInterface_mOption >> 4;
 }
 #endif
 //100%

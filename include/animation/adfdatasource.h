@@ -8,6 +8,7 @@
 // falls on a member start. Enums and bools are words; members of class type are byte arrays (type in
 // the comment).
 
+#include "common.h"
 #include "layout.h"
 
 struct tAdfAnimChunk;
@@ -180,7 +181,7 @@ struct cAdfDataSource {
 
     // Methods bound to their retail symbols by asm labels.
     void populateFromData(tAdfArchive* data) __asm__("cAdfDataSource_populateFromData");
-    void getFramePartData(void* dest, unsigned int* frame, int part, void* startChan, long numChans)
+    void getFramePartData(void* dest, unsigned int* frame, int part, void* startChan, int64_t numChans)
         __asm__("cAdfDataSource_getFramePartData");
 
     // Constructors (bound to their retail symbols) / destructor (g++ 2.95 names it _$_<n>cX).

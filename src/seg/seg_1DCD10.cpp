@@ -7,7 +7,6 @@
 //100%
 INCLUDE_ASM("seg/seg_1DCD10", cFXLoader_cFXLoader);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct Pre_BD10 { char pad0[0xF50]; int texmap[0x51]; char pad1[0x10B0 - 0x1094]; int dst[10]; };
@@ -64,11 +63,11 @@ public:
   virtual void v43();
   virtual void v44();
   virtual void v45();
-  virtual int AddTexture(long, char*, int, int, long);
+  virtual int AddTexture(int64_t, char*, int, int, int64_t);
 };
 extern Mgr_BD10 *D_BD10 __asm__("cGraphicsMan_TheGraphicsMan");
 extern "C" int FILE_load(char*, int);
-extern "C" long SHAPE_locatez(int, char*);
+extern "C" int64_t SHAPE_locatez(int, char*);
 extern "C" void MEM_free(int);
 extern char str_data_textures_particle_ssh[];
 extern char str_data_textures_effects_ssh[];
@@ -89,10 +88,10 @@ extern sFXShape_BD10 gFXShape_BD10[] __asm__("D_004891B0");
  * @param particlesOnly  non-zero to load only the particle shapes (On Tour ParticlesOnly)
  * @return @p loader
  */
-extern "C" int cFXLoader_cFXLoader(int loader, long particlesOnly) {
+extern "C" int cFXLoader_cFXLoader(int loader, int64_t particlesOnly) {
     int files[2];
     int texId;
-    long shape;
+    int64_t shape;
     int n = 2;
     if (particlesOnly)
         n = 1;
@@ -678,8 +677,10 @@ struct sSort_C7B0 { int idx; int key; };
 // GS packet words are 64-bit `unsigned long`, and uncached (0x30000000) pointers are held in int.
 extern sDma_C7B0* SPRMan_C7B0 __asm__("SPRMan");
 extern sGfx_C7B0* cGraphicsMan_TheGraphicsMan_C7B0 __asm__("cGraphicsMan_TheGraphicsMan");
-extern "C" unsigned long* cPS2ScratchPad_claimBuffer_C7B0(sDma_C7B0* dma, unsigned int buf, int a2, int a3) __asm__("cPS2ScratchPad_claimBuffer");
-extern "C" unsigned int cPS2ScratchPad_flushBufferTo_C7B0(sDma_C7B0* dma, unsigned long* p, int a2) __asm__("cPS2ScratchPad_flushBufferTo");
+extern "C" ulong* cPS2ScratchPad_claimBuffer_C7B0(sDma_C7B0* dma, unsigned int buf, int a2, int a3)
+    __asm__("cPS2ScratchPad_claimBuffer");
+extern "C" unsigned int cPS2ScratchPad_flushBufferTo_C7B0(sDma_C7B0* dma, ulong* p, int a2)
+    __asm__("cPS2ScratchPad_flushBufferTo");
 
 static inline int FBits_C7B0(float f) { return *(int*)&f; }
 
@@ -713,7 +714,7 @@ void cPS2FogParticleMan::platformrender()
         int n = max;
         unsigned int buf = graphicsMan->bufAddr;
         if (left < n) n = left;
-        unsigned long* packet = cPS2ScratchPad_claimBuffer_C7B0(SPRMan_C7B0, buf, -1, 0);
+        ulong* packet = cPS2ScratchPad_claimBuffer_C7B0(SPRMan_C7B0, buf, -1, 0);
         int oddCount;
         int qwc;
         float st0[2];
@@ -732,23 +733,27 @@ void cPS2FogParticleMan::platformrender()
         packet[0] = (qwc + 1) | 0x10000000;
         packet[1] = 0;
         packet[2] = 0;
-        packet[3] = (unsigned long)(qwc | 0x50000000) << 32;
-        packet[4] = ((unsigned long)0x14000000 << 32) | 0x8001;
+        packet[3] = (ulong)(qwc | 0x50000000) << 32;
+        packet[4] = ((ulong)0x14000000 << 32) | 0x8001;
         packet[5] = 0;
         packet[6] = 86;
         packet[7] = 0;
-        packet[8] = (n | 0x8000) | ((unsigned long)43008 << 47);
+        packet[8] = (n | 0x8000) | ((ulong)43008 << 47);
         packet[9] = 0x52512;
         int rest = left - n;
         packet += 10;
         for (int i = start; i < start + n; i++) {
             tFogSprite* fogSprite = &((&mSprites[0]))[((sSort_C7B0*)cFogParticleMan_mSortKey)[i].idx];
             float invW = fogSprite->mTopLeft.w;
-            packet[0] = FBits_C7B0(st0[0] * invW) | ((unsigned long)FBits_C7B0(st0[1] * invW) << 32);
-            packet[1] = (int)fogSprite->mColour[1] | ((unsigned long)(int)fogSprite->mColour[2] << 8) | ((unsigned long)(int)fogSprite->mColour[3] << 16) | ((unsigned long)(int)fogSprite->mColour[0] << 24) | ((unsigned long)FBits_C7B0(invW) << 32);
-            packet[2] = (int)fogSprite->mTopLeft.x | ((unsigned long)(int)fogSprite->mTopLeft.y << 16) | ((unsigned long)(int)(fogSprite->mTopLeft.z * invW) << 32);
-            packet[3] = FBits_C7B0(st1[0] * invW) | ((unsigned long)FBits_C7B0(st1[1] * invW) << 32);
-            packet[4] = (int)fogSprite->mBottomRight.x | ((unsigned long)(int)fogSprite->mBottomRight.y << 16) | ((unsigned long)(int)(fogSprite->mBottomRight.z * invW) << 32);
+            packet[0] = FBits_C7B0(st0[0] * invW) | ((ulong)FBits_C7B0(st0[1] * invW) << 32);
+            packet[1] = (int)fogSprite->mColour[1] | ((ulong)(int)fogSprite->mColour[2] << 8) |
+                        ((ulong)(int)fogSprite->mColour[3] << 16) | ((ulong)(int)fogSprite->mColour[0] << 24) |
+                        ((ulong)FBits_C7B0(invW) << 32);
+            packet[2] = (int)fogSprite->mTopLeft.x | ((ulong)(int)fogSprite->mTopLeft.y << 16) |
+                        ((ulong)(int)(fogSprite->mTopLeft.z * invW) << 32);
+            packet[3] = FBits_C7B0(st1[0] * invW) | ((ulong)FBits_C7B0(st1[1] * invW) << 32);
+            packet[4] = (int)fogSprite->mBottomRight.x | ((ulong)(int)fogSprite->mBottomRight.y << 16) |
+                        ((ulong)(int)(fogSprite->mBottomRight.z * invW) << 32);
             packet += 5;
         }
         if (oddCount) *packet++ = 0;

@@ -31,6 +31,7 @@
 //       Rider is our cRider: every named offset agrees). Only their high/med-confidence names are used.
 // Everything else is unk_XXX. Rename only with evidence, and say which kind.
 
+#include "common.h"
 #include "layout.h"
 #include "object/being.h"
 #include "scripter/scriptobjrider.h"
@@ -602,9 +603,16 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     /* 0x8B8 */ int RHandSkelIndex; // [O] cRider::RHandSkelIndex (+0x1468); [U] the other hand, same users as
                                     //     LHandSkelIndex
     /* 0x8BC */ char unk_8BC[0x4];
-    /* 0x8C0 */ long mUpperBodyBoneMask; // [X] 64-bit (PORT: long is 64-bit on the EE); copied to mRiderAnim+0x20 before each cRiderAnimBase_play, then reset to -1 (cRider_checkForPunch, cRider_checkForProximityAction)
-    /* 0x8C8 */ long GraftFromUpperSpine; // [O] cRider::GraftFromUpperSpine (unsigned long long, +0x1478, between GraftFromLowerSpine = mUpperBodyBoneMask and GraftFromClavicles = mHeadBoneMask); [U] 64-bit mask copied to mRiderAnim+0x20 before cRiderAnimBase_play in cRider_checkForReaction, as On Tour's checkForReaction does with +0x1478 (PORT: long is 64-bit on the EE)
-    /* 0x8D0 */ long mHeadBoneMask; // [X] 64-bit; same use for the wide-glance anims (cRider_checkForProximityAction)
+    /* 0x8C0 */ int64_t mUpperBodyBoneMask; // [X] 64-bit; copied to mRiderAnim+0x20 before each cRiderAnimBase_play,
+                                            //     then reset to -1 (cRider_checkForPunch,
+                                            //     cRider_checkForProximityAction)
+    /* 0x8C8 */ int64_t GraftFromUpperSpine; // [O] cRider::GraftFromUpperSpine (unsigned long long, +0x1478, between
+                                             //     GraftFromLowerSpine = mUpperBodyBoneMask and GraftFromClavicles =
+                                             //     mHeadBoneMask); [U] 64-bit mask copied to mRiderAnim+0x20 before
+                                             //     cRiderAnimBase_play in cRider_checkForReaction, as On Tour's
+                                             //     checkForReaction does with +0x1478
+    /* 0x8D0 */ int64_t mHeadBoneMask; // [X] 64-bit; same use for the wide-glance anims
+                                       //     (cRider_checkForProximityAction)
     /* 0x8D8 */ char unk_8D8[0x8];
     /* 0x8E0 */ tLegInfo RightLeg; // [O] cRider::RightLeg (+0x1490); [P] assert "RightLeg.FootSkelIndex >= 0"; [U] cRider_updateSkeleton: cRider_doLegIK(self, &RightLeg, board * RightLeg.BoardRelativePose (+0x8F0), LegIK), as On Tour's updateSkeleton (+0x1490 / +0x14A0, LegIK +0xF38)
                 // RightLeg.FootSkelIndex: a bone index (cRider_RenderShadow)

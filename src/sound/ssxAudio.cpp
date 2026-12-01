@@ -248,7 +248,7 @@ extern "C" char* cSSXAudio_cSSXAudio(cSSXAudio* self, int inchrg, int maxBanks, 
     self->mAvalancheInstanceCount = 0;
     self->mRadioModeID = 0;
     self->mFrontEndRadioModeID = 0;
-    *(long*)&self->mRadioPlayList = 0;
+    *(int64_t*)&self->mRadioPlayList = 0;
     self->mInTransport = 0;
     self->mRaceMusicOn = 1;
     self->mTransportTrack = 23;
@@ -3120,7 +3120,6 @@ extern char str_SONG[];
  *
  * @param name  the play list (section) name
  */
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t off-PS2.
 void cSSXAudio::SelectPlayList(const char* name)
 {
     char parser[2064];

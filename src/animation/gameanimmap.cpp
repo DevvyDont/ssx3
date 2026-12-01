@@ -360,10 +360,9 @@ INCLUDE_ASM("animation/gameanimmap", cRiderAnimBase_getGraftingMask);
  * @param riderAnim  the cRiderAnimBase
  * @return GraftMask
  */
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
-long cRiderAnimBase::getGraftingMask()
+int64_t cRiderAnimBase::getGraftingMask()
 {
-    return ((long)GraftMask);
+    return ((int64_t)GraftMask);
 }
 #endif
 //100%
@@ -478,8 +477,7 @@ INCLUDE_ASM("animation/gameanimmap", cRiderAnimBase_setGraftingMask);
  * @param riderAnim  the cRiderAnimBase
  * @param graftMask  the new mask
  */
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
-void cRiderAnimBase::setGraftingMask(long graftMask)
+void cRiderAnimBase::setGraftingMask(int64_t graftMask)
 {
     GraftMask = graftMask;
 }
@@ -492,7 +490,6 @@ INCLUDE_ASM("animation/gameanimmap", cRiderAnimBase_clearGraftingMask);
  *
  * @param riderAnim  the cRiderAnimBase
  */
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 void cRiderAnimBase::clearGraftingMask()
 {
     GraftMask = -1;
@@ -510,11 +507,10 @@ INCLUDE_ASM("animation/gameanimmap", tEventFlags_clear);
  * @param bits  the two 64-bit words
  * @param bit  the bit number, 0-63
  */
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
-extern "C" void tEventFlags_clear(long* bits, int bit)
+extern "C" void tEventFlags_clear(int64_t* bits, int bit)
 {
-    long old = bits[0];
-    long mask = (long)1 << bit;
+    int64_t old = bits[0];
+    int64_t mask = (int64_t)1 << bit;
     bits[0] = old & ~mask;
     bits[1] = bits[1] | (mask & old);
 }
@@ -529,10 +525,9 @@ INCLUDE_ASM("animation/gameanimmap", tEventFlags_isSet);
  * @param bit  the bit number, 0-63
  * @return true when the bit is set
  */
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
-extern "C" bool tEventFlags_isSet(long* bits, int bit)
+extern "C" bool tEventFlags_isSet(int64_t* bits, int bit)
 {
-    long mask = (long)1 << bit;
+    int64_t mask = (int64_t)1 << bit;
     return (*bits & mask) != 0;
 }
 #endif

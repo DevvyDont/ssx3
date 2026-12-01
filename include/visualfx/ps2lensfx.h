@@ -20,16 +20,17 @@
 // (cPS2LensFxMan_sampleZBuffer's asm; no C body yet); [O] SSX On Tour's DWARF (for the cLensFxMan base, see
 // visualfx/lensfx.h); [P] the preview's cLensFxMan accessors (base fields).
 
+#include "common.h"
 #include "layout.h"
 #include "visualfx/lensfx.h"
 
 struct cPS2LensFxMan : cLensFxMan {
     // inherited from cLensFxMan (0x0000-0x649F): mViewInfo, mNumHalo, mLightHalo, mSunHalo, mNumViews, mbLocked, the
     // vptr (0x649C: [R] cPS2LensFxMan_vtbl, stored by cPS2LensFxMan_cPS2LensFxMan and the dtor)
-    unsigned long mFinishPacket[4]; // 0x64A0 [U] sampleZBuffer builds a 2-qword GIF packet here (GIFtag NLOOP 1, EOP,
+    ulong mFinishPacket[4]; // 0x64A0 [U] sampleZBuffer builds a 2-qword GIF packet here (GIFtag NLOOP 1, EOP,
                                     //       A+D; then FINISH = 0) and sends it with dma_sendGifNormal(this+0x64A0, 2, 6)
                                     //       before the read-back (EE long = 8 bytes)
-    unsigned long mTransferPacket[10]; // 0x64C0 [U] sampleZBuffer's 5-qword GIF packet (GIFtag NLOOP 4, EOP, A+D;
+    ulong mTransferPacket[10]; // 0x64C0 [U] sampleZBuffer's 5-qword GIF packet (GIFtag NLOOP 4, EOP, A+D;
                                     //       BITBLTBUF 0x50 built from the graphics manager's current buffer, TRXPOS
                                     //       0x51 / TRXREG 0x52 from the halo's mZSRect, TRXDIR 0x53 = 1, local ->
                                     //       host); sent with dma_sendGifNormal(this+0x64C0, 5, 6)

@@ -5196,7 +5196,7 @@ extern "C" char* cMusicSys_cMusicSys(cMusicSys* self, int inchrg, int maxBanks, 
     VPTR_AT(self, MUSICSYS_VPTR) = cMusicSys_vtbl;
     self->mNumFESongs = 0;
     self->mCurrentSongNum = 0;
-    *(long*)&self->mActiveMap = 0;
+    *(int64_t*)&self->mActiveMap = 0;
     self->mSongInstance = 0;
     self->mSongPlaying = 0;
     self->mpMpfFile = 0;
@@ -5240,9 +5240,9 @@ extern "C" char* cMusicSys_cMusicSys(cMusicSys* self, int inchrg, int maxBanks, 
             continue;
         // The song's bit is built in a variable: the target keeps its li 1 in the loop while the
         // other constants (100) are hoisted.
-        long bit = 1;
+        int64_t bit = 1;
         bit <<= self->mNumSongs;
-        *(long*)&self->mActiveMap |= bit;
+        *(int64_t*)&self->mActiveMap |= bit;
         strcpy(self->mSongName[self->mNumSongs], tok);
         cSongConfiguration* songConfig = new (str_cSongConfiguration, 0, 0) cSongConfiguration;
         self->mSongConfig[self->mNumSongs] = songConfig;
@@ -5428,7 +5428,6 @@ struct sBankEntry64_3838 {
 };
 
 // The speech-bank monitor (_$_9cMusicSys dtor): up to 64 named banks, the selection mask and per-kind counts.
-// PORT: 64-bit `long` mask (8 bytes on EE, 4 on Windows); use uint64_t off-PS2.
 extern "C" void SNDSYS_leavecritical(void);
 extern "C" void SNDSYS_entercritical(void);
 extern "C" int strcmp(void*, void*);
@@ -5833,7 +5832,6 @@ INCLUDE_ASM("sound/bankmonitor", cMusicSys_ClearActiveSongs);
 /**
  * Empties the active song set: mActiveMap = 0, mNumActiveSongs = 0 and mCategoryCount cleared.
  */
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 void cMusicSys::ClearActiveSongs()
 {
     mActiveMap = 0;
@@ -5849,7 +5847,6 @@ INCLUDE_ASM("sound/bankmonitor", cMusicSys_AddActiveSongByName);
 #ifdef SKIP_ASM
 extern "C" int strstr(const char* a, const char* b);
 
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 struct sBankMonFind {
     char pad0[0x124];
     char names[64][11];         // 0x124
@@ -5935,17 +5932,15 @@ INCLUDE_ASM("sound/bankmonitor", cMusicSys_getActiveMap);
  * @param musicSys  the cMusicSys
  * @return the 64-bit active song mask
  */
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
-long cMusicSys::getActiveMap()
+int64_t cMusicSys::getActiveMap()
 {
-    return ((long)mActiveMap);
+    return ((int64_t)mActiveMap);
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmonitor", cMusicSys_SetActiveSongs);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` mask (8 bytes on EE); use uint64_t off-PS2.
 struct sBankMonUse;
 extern "C" void cMusicSys_ClearActiveSongs(cMusicSys* self);
 extern "C" void cMusicSys_AddActiveSong(cMusicSys* self, int idx);
@@ -6697,7 +6692,6 @@ INCLUDE_ASM("sound/bankmonitor", cMusicSys_IsCurrentSongActive);
  *
  * @return 1 or 0
  */
-// PORT: needs a 64-bit return (ulong); use uint64_t off-PS2.
 ulong cMusicSys::IsCurrentSongActive()
 {
     return (mActiveMap >> mCurrentSongNum) & 1;

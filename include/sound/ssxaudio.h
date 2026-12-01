@@ -26,6 +26,7 @@
 //       has On Tour's member order, with retail-only radio/playlist fields after mLastWipeoutRecoverPercent and before
 //       mAudioMode. On Tour's bools are 1 byte, retail's are words. cMusicSys/cSpeechSys internals are left raw here.
 
+#include "common.h"
 #include "layout.h"
 #include "sound/asyncsys.h" // cCircBuffer
 #include "sound/soundsys.h" // eSOUNDDEF_MODE, eSOUNDMANAGER_SETMODE
@@ -439,7 +440,8 @@ struct cSSXAudio : cController {
                                         //        into it, cSSXAudio_FrontEndPurge stops the stream (instead of a fade)
                                         //        when it or mRadioModeID is 2
     char unk_6094[0x4];                 // 0x6094 no retail access seen (or padding)
-    unsigned long mRadioPlayList;       // 0x6098 PORT: 64-bit long; [P] GetRadioPlayList (preview 0x6138, retail 0x2BAD70 ld 0x6098; layout_xlate pair-seen); [R] ctor sd 0
+    ulong mRadioPlayList;               // 0x6098 [P] GetRadioPlayList (preview 0x6138, retail 0x2BAD70 ld 0x6098;
+                                        //     layout_xlate pair-seen); [R] ctor sd 0
     float mOverlayLevel;                // 0x60A0 (name ours) [U] cSSXAudio_UpdateAirTimeVolume sets it every frame to the music volume,
                                         //        lowered during a long jump, and hands it to the song overlay
                                         //        (cMusicSys_SetOverlayLevel); cSSXAudio_PlayLoopBeat uses it as the volume control of the
@@ -578,7 +580,7 @@ struct cSSXAudio : cController {
     void SetRailSurface(int railType) __asm__("cSSXAudio_SetRailSurface");
     int GetSFXPaused() __asm__("cSSXAudio_GetSFXPaused");
     int GetRadioModeID() __asm__("cSSXAudio_GetRadioModeID");
-    long GetRadioPlayList() __asm__("cSSXAudio_GetRadioPlayList");
+    int64_t GetRadioPlayList() __asm__("cSSXAudio_GetRadioPlayList");
     int GetNumPlayLists() __asm__("cSSXAudio_GetNumPlayLists");
     char* GetPlayListName(int i) __asm__("cSSXAudio_GetPlayListName");
     int GetPlayListIndex() __asm__("cSSXAudio_GetPlayListIndex");
@@ -779,7 +781,7 @@ struct cSSXAudio : cController {
     int getPathfinderCanChangeVolume() __asm__("cSSXAudio_getPathfinderCanChangeVolume");
     int GetDJSpeech() __asm__("cSSXAudio_GetDJSpeech");
     void SetRadioMode(int state) __asm__("cSSXAudio_SetRadioMode");
-    void SetRadioPlayList(long key) __asm__("cSSXAudio_SetRadioPlayList");
+    void SetRadioPlayList(int64_t key) __asm__("cSSXAudio_SetRadioPlayList");
     void SetJumpCountdown(int val) __asm__("cSSXAudio_SetJumpCountdown__FPvi");
     void UpdateAirTimeVolume() __asm__("cSSXAudio_UpdateAirTimeVolume");
     void PlayPkTransSong() __asm__("cSSXAudio_PlayPkTransSong");

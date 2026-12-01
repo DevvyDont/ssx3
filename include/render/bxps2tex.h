@@ -37,6 +37,7 @@
 // 292 blocks of 0x1C bytes: address + flags VRB_USED 2 / VRB_LOCKED 0x20, size, owner id, address and size-list links)
 // are left as raw bytes here; their methods are vramHeap_init..vramHeap_freeTextureBlocks (object/railmodifier).
 
+#include "common.h"
 #include "layout.h"
 
 // sGsTex0Reg / sGsTex1Reg: the GS TEX0 / TEX1 register layouts (64-bit; field names from the GS register manual, the
@@ -106,19 +107,21 @@ struct tTexInfo {
                             //      (cTextureMan_unlockTexture / cTextureMan_RemoveTexture / cTextureMan_ensureContextTextures)
     int mCLUTBlock;         // 0x34 [P] "Tex.mCLUTBlock >= 0"; [U] the CLUT's block index (cTextureMan_RemoveTexture / cTextureMan_ensureContextTextures)
     union {
-        unsigned long mTEX0;    // 0x38 (our name; GS TEX0, 64-bit) [P] Tex.Width() / Tex.Height() decode its TW / TH;
+        ulong mTEX0;            // 0x38 (our name; GS TEX0, 64-bit) [P] Tex.Width() / Tex.Height() decode its TW / TH;
                                 //      [U] cTextureMan_AddTexture builds it, cTextureMan_selectContextTexture writes it
                                 //      (reg 0x06 / 0x07), cTextureMan_rearrangeMipLevels decodes it
         sGsTex0Reg mTEX0Bits;   // 0x38 the same word by field: setTextureFunction sets TFX, LockFrameToTexture /
                                 //      ShadowClearLockTexture read TW / TH / PSM
     };
     union {
-        unsigned long mTEX1;    // 0x40 (our name; GS TEX1) [U] cTextureMan_AddTexture, cTextureMan_selectContextTexture
+        ulong mTEX1;            // 0x40 (our name; GS TEX1) [U] cTextureMan_AddTexture, cTextureMan_selectContextTexture
                                 //      (reg 0x14 / 0x15)
         sGsTex1Reg mTEX1Bits;   // 0x40 the same word by field: setTextureFilter sets MMIN / MMAG / L / K
     };
-    unsigned long mMIPTBP1; // 0x48 (our name; GS MIPTBP1 level widths) [U] cTextureMan_AddTexture, cTextureMan_selectContextTexture (0x34 / 0x35)
-    unsigned long mMIPTBP2; // 0x50 (our name; GS MIPTBP2) [U] cTextureMan_AddTexture, cTextureMan_selectContextTexture (0x36 / 0x37, 4+ levels)
+    ulong mMIPTBP1; // 0x48 (our name; GS MIPTBP1 level widths) [U] cTextureMan_AddTexture,
+                    //     cTextureMan_selectContextTexture (0x34 / 0x35)
+    ulong mMIPTBP2; // 0x50 (our name; GS MIPTBP2) [U] cTextureMan_AddTexture, cTextureMan_selectContextTexture (0x36 /
+                    //     0x37, 4+ levels)
 };
 
 // An id slot (4 bytes [P] "sizeof(cLinkTexInfo)==4"; On Tour tLinkTexInfo, an anonymous union): a used id holds its

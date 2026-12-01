@@ -4277,8 +4277,7 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDFX_flagsToRenderKinds);
  * @param flags  the selector flags
  * @return the render-kind bits
  */
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
-int SNDFX_flagsToRenderKinds(unsigned long flags) {
+int SNDFX_flagsToRenderKinds(ulong flags) {
     int result = (flags & 0x40) >> 3;
     if (flags & 0x10) result |= 4;
     if (flags & 0x20) result |= 0x100;
@@ -11692,8 +11691,8 @@ struct sAD00SpuChan_19A8 {               /* 16 bytes, sAD00Spu_19A8.f1A0[] */
 };
 
 struct sAD00Spu_19A8 {                   /* 0x2A0, block 3 of the shared buffer (SNDDRV_state.fCB0) */
-    long f00;                       /* voice on bits */
-    unsigned long f08;
+    int64_t f00;                    /* voice on bits */
+    ulong f08;
     char f10;
     char f11;
     char f12;
@@ -11876,7 +11875,7 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_init);
 // PORT: PS2-only inline asm (EE di/ei interrupt mask); needs a C fallback off-PS2.
 typedef struct {
     char pad0[0x8];
-    unsigned long f8;
+    ulong f8;
     char pad10[0x3];
     unsigned char f13;
 } P_1B80;
@@ -12456,7 +12455,7 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_setfxlevel);
 #ifdef SKIP_ASM
 struct V_27E0 { char pad[0x1AC]; char v[1][16]; };
 struct G_27E0 { char pad[0x2F]; unsigned char base2; unsigned char base; char pad31[0x49 - 0x31]; unsigned char mode; char pad4A[0x1F0 - 0x4A]; struct CHANPUB *chans; };
-struct A_27E0 { char pad[0xCB0]; long *mask; };
+struct A_27E0 { char pad[0xCB0]; int64_t *mask; };
 extern struct A_27E0 SNDDRV_state_27E0 __asm__("SNDDRV_state");
 extern void f_8598_27E0(int, int, float) __asm__("SNDMIX_setwetgain");
 
@@ -12481,15 +12480,15 @@ int SNDPLATFORM_setfxlevel(int id, int k) {
     if (ch->rendermode & 8) {
         for (i = 0; i < ch->numchan; i++) {
             if (ch->fxsend[0] != 0) {
-                *SNDDRV_state_27E0.mask |= 1L << ch->voices[i];
+                *SNDDRV_state_27E0.mask |= (int64_t)1 << ch->voices[i];
             } else {
-                *SNDDRV_state_27E0.mask &= ~(1L << ch->voices[i]);
+                *SNDDRV_state_27E0.mask &= ~((int64_t)1 << ch->voices[i]);
             }
             if (sndgs.sso.set.outputspdifmode == kSNDSPDIF_Dts) {
                 if (ch->fxsend[0] != 0) {
-                    *SNDDRV_state_27E0.mask |= 1L << (ch->voices[i] + 0x18);
+                    *SNDDRV_state_27E0.mask |= (int64_t)1 << (ch->voices[i] + 0x18);
                 } else {
-                    *SNDDRV_state_27E0.mask &= ~(1L << (ch->voices[i] + 0x18));
+                    *SNDDRV_state_27E0.mask &= ~((int64_t)1 << (ch->voices[i] + 0x18));
                 }
             }
         }
@@ -12603,7 +12602,7 @@ void SNDDRV_applyVolume(int id) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_applyDryLevel);
 #ifdef SKIP_ASM
 struct G_2EC8 { char pad[0x49]; unsigned char mode; char pad2[0x1F0 - 0x4A]; struct CHANPUB *ents; };
-struct M_2EC8 { char pad[8]; long mask; };
+struct M_2EC8 { char pad[8]; int64_t mask; };
 struct H_2EC8 { char pad[0xCB0]; struct M_2EC8 *m; };
 extern struct H_2EC8 SNDDRV_state_2EC8 __asm__("SNDDRV_state");
 extern void f_2A50_2EC8(int) __asm__("SNDDRV_applyVolume");
@@ -12622,11 +12621,11 @@ void SNDDRV_applyDryLevel(int idx) {
     int i;
     if (channel->rendermode & 8) {
         for (i = 0; i < channel->numchan; i++) {
-            if (channel->drylevel) SNDDRV_state_2EC8.m->mask |= 1L << channel->voices[i];
-            else SNDDRV_state_2EC8.m->mask &= ~(1L << channel->voices[i]);
+            if (channel->drylevel) SNDDRV_state_2EC8.m->mask |= (int64_t)1 << channel->voices[i];
+            else SNDDRV_state_2EC8.m->mask &= ~((int64_t)1 << channel->voices[i]);
             if (sndgs.sso.set.outputspdifmode == kSNDSPDIF_Dts) {
-                if (channel->drylevel) SNDDRV_state_2EC8.m->mask |= 1L << (channel->voices[i] + 0x18);
-                else SNDDRV_state_2EC8.m->mask &= ~(1L << (channel->voices[i] + 0x18));
+                if (channel->drylevel) SNDDRV_state_2EC8.m->mask |= (int64_t)1 << (channel->voices[i] + 0x18);
+                else SNDDRV_state_2EC8.m->mask &= ~((int64_t)1 << (channel->voices[i] + 0x18));
             }
         }
     } else if (channel->rendermode & 0x100) {
@@ -12758,7 +12757,6 @@ void SNDPLATFORM_highpass(int channelIndex, int cutoff) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_mutexalloc);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* SNDDRV_state: the IOP sound side's state (RPC buffers, the shared voice block SNDDRV_buildIopCommandBuffer lays out, the transfer
@@ -12781,8 +12779,8 @@ struct sAD00SpuChan {               /* 16 bytes, sAD00Spu.f1A0[] */
 };
 
 struct sAD00Spu {                   /* 0x2A0, block 3 of the shared buffer (SNDDRV_state.fCB0) */
-    long f00;                       /* voice on bits */
-    unsigned long f08;
+    int64_t f00;                    /* voice on bits */
+    ulong f08;
     char f10;
     char f11;
     char f12;
@@ -14033,7 +14031,6 @@ int SNDPLATFORM_memfree(int playLoc, unsigned int address) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_memlimits);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* SNDDRV_state: the IOP sound side's state (RPC buffers, the shared voice block SNDDRV_buildIopCommandBuffer lays out, the transfer
    queue, speaker gains, sound-RAM segments, the recursive lock). Layout from every use in this unit; field names are
@@ -15679,11 +15676,10 @@ void SNDLINKI_remove(SNDLINKLIST* list, SNDLINKNODE* node) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_multiply64);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 typedef struct { unsigned int lo, hi; } L64_6380;
-extern unsigned long f14D0_6380(unsigned long, unsigned long) __asm__("__muldi3");
+extern ulong f14D0_6380(ulong, ulong) __asm__("__muldi3");
 
 /**
  * Multiplies two unsigned 32-bit values into a 64-bit result (low word, high word).
@@ -15696,11 +15692,11 @@ extern unsigned long f14D0_6380(unsigned long, unsigned long) __asm__("__muldi3"
  * @return the product as {low, high}
  */
 L64_6380 SNDI_multiply64(unsigned int lhs, unsigned int rhs) {
-    unsigned long al = lhs & 0xFFFF;
-    unsigned long bl = rhs & 0xFFFF;
-    unsigned long ah = (lhs >> 16) & 0xFFFF;
-    unsigned long bh = (rhs >> 16) & 0xFFFF;
-    unsigned long ll, lh, hl, hh, mid;
+    ulong al = lhs & 0xFFFF;
+    ulong bl = rhs & 0xFFFF;
+    ulong ah = (lhs >> 16) & 0xFFFF;
+    ulong bh = (rhs >> 16) & 0xFFFF;
+    ulong ll, lh, hl, hh, mid;
     L64_6380 product;
     L64_6380 result;
     ll = f14D0_6380(al, bl);
@@ -19690,12 +19686,11 @@ int stretchframesneeded(struct TIMESTRETCHSTATE *stretchState, int n) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", stretch);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int fADF0_AFD0(void *, int *, int *) __asm__("transferframes");
-extern void fAC88_AFD0(void *, char **, long) __asm__("applyaction");
-extern long fAB28_AFD0(float, int, void *, void *) __asm__("determineaction");
+extern void fAC88_AFD0(void *, char **, int64_t) __asm__("applyaction");
+extern int64_t fAB28_AFD0(float, int, void *, void *) __asm__("determineaction");
 extern void f51E8_AFD0(void *, void *, int) __asm__("Util_MemCpy");
 
 /**
@@ -19712,7 +19707,7 @@ extern void f51E8_AFD0(void *, void *, int) __asm__("Util_MemCpy");
  */
 int stretch(TIMESTRETCHSTATE* self, int cnt, char *buf, char *dst) {
     int total = fADF0_AFD0(self, &cnt, (int *)&dst);
-    long shift;
+    int64_t shift;
     if (cnt == 0) return total;
     shift = 0;
     while (cnt > 0) {
@@ -19746,8 +19741,8 @@ int stretch(TIMESTRETCHSTATE* self, int cnt, char *buf, char *dst) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_timestretchsetratio);
 #ifdef SKIP_ASM
-extern long fptodp_B110(float) __asm__("fptodp");
-extern int dpcmp_B110(long, long) __asm__("dpcmp");
+extern int64_t fptodp_B110(float) __asm__("fptodp");
+extern int dpcmp_B110(int64_t, int64_t) __asm__("dpcmp");
 /**
  * Sets the time-stretch ratio: timeMult / 4096, clamped to 0.5 .. 2.0 (+0x24). Called by MIX_settimemult.
  *
@@ -24934,7 +24929,6 @@ done:
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATH_getScaledSegmentRatio);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int PATHI_selectPlayer_2C20(int) __asm__("PATHI_selectPlayer");
 extern int PATHI_selectPlayerById_2C20(int) __asm__("PATHI_selectPlayerById");
@@ -24980,7 +24974,7 @@ int PATH_getScaledSegmentRatio(int pathId, int multiplier) {
         return 0;
     }
     i = 0;
-    while (i < 24 && bitclear_2C20((long)pathId >> i)) {
+    while (i < 24 && bitclear_2C20((int64_t)pathId >> i)) {
         i++;
     }
     pathPlayer = PATHI_selectedPlayer_2C20[0];
@@ -25533,7 +25527,6 @@ int PATHI_pickBranch(int node, int selector) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_followPath);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` bitfields (8 bytes on EE); use uint64_t off-PS2.
 struct E_3900 {
     short type;
     unsigned short h2;
@@ -25569,18 +25562,18 @@ struct Ev_3900 {
     unsigned char b9;
     short pad;
     unsigned char bC;
-    unsigned long f7 : 7;
-    unsigned long f1 : 1;
+    ulong f7 : 7;
+    ulong f1 : 1;
     unsigned short hE;
 };
 struct Q_3900 {
     int p0;
     int p1;
     int p2;
-    unsigned long lo : 12;
-    unsigned long b : 4;
-    unsigned long idx : 6;
-    unsigned long hi : 10;
+    ulong lo : 12;
+    ulong b : 4;
+    ulong idx : 6;
+    ulong hi : 10;
 };
 struct P_3900 { char pad[0x30]; unsigned int x30; char pad2[0x928 - 0x34]; };
 extern struct G_3900 *PATHI_selectedPlayer_3900 __asm__("PATHI_selectedPlayer");

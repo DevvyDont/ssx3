@@ -327,9 +327,8 @@ int GetHashValue32(char* str);
 extern "C" void MEM_fill(void* p, int c, int n);
 extern "C" int cUITextureBank_getElementByHashname(void* list, int hash);
 extern "C" int cBEEconInterface_getMoney(void* iface, int idx, int ch);
-// PORT: 64-bit results (long is 8 bytes on the EE).
-extern "C" long cBERewardInterface_getOwnedSongList(void* iface, int idx, int ch);
-extern "C" long cBERewardInterface_getPlayList(void* iface, int idx, int ch);
+extern "C" int64_t cBERewardInterface_getOwnedSongList(void* iface, int idx, int ch);
+extern "C" int64_t cBERewardInterface_getPlayList(void* iface, int idx, int ch);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cFEStateRequestLine_generatePlayList(void* self);
 extern void* cFEStateRequestLine_vtbl[];

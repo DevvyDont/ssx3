@@ -457,7 +457,6 @@ unsigned short *format_double(unsigned short *dst, int val, int prec) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", output_number);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern unsigned short *f068_C148(unsigned short *, double, int) __asm__("format_double");
@@ -574,11 +573,11 @@ int output_number_impl(unsigned short **pp, double val, int base, unsigned int f
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", USTR_vsprintf);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void USTR_copycstr(short *arg0, signed char *arg1);
-extern int output_number_C450(unsigned short **, long, int, int, int, int, unsigned short *) __asm__("output_number");
-extern long func_00412550_C450(int) __asm__("litodp");
+extern int output_number_C450(unsigned short **, int64_t, int, int, int, int, unsigned short *)
+    __asm__("output_number");
+extern int64_t func_00412550_C450(int) __asm__("litodp");
 extern signed char str_0123456789abcdef_C450[] __asm__("str_0123456789abcdef");
 extern signed char str_0123456789ABCDEF_C450[] __asm__("str_0123456789ABCDEF");
 
@@ -708,14 +707,14 @@ void USTR_vsprintf_impl(unsigned short *dst, unsigned short *fmt, char *ap) {
             break;
         case 'e':
         case 'E':
-            count += output_number_C450(&dst, VA_ARG_C450(ap, long), 10, flags | 0x80, width, prec, lower);
+            count += output_number_C450(&dst, VA_ARG_C450(ap, int64_t), 10, flags | 0x80, width, prec, lower);
             break;
         case 'g':
         case 'G':
-            count += output_number_C450(&dst, VA_ARG_C450(ap, long), 10, flags | 0x100, width, prec, lower);
+            count += output_number_C450(&dst, VA_ARG_C450(ap, int64_t), 10, flags | 0x100, width, prec, lower);
             break;
         case 'f':
-            count += output_number_C450(&dst, VA_ARG_C450(ap, long), 10, flags | 0x40, width, prec, lower);
+            count += output_number_C450(&dst, VA_ARG_C450(ap, int64_t), 10, flags | 0x40, width, prec, lower);
             break;
         case 'n':
             *VA_ARG_C450(ap, int *) = count;
@@ -6101,7 +6100,6 @@ int BIG_version(int bigFile) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", BIG_locateentryz);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int BIG_debuginfo_LOC(char *, int *, int *) __asm__("BIG_debuginfo");
@@ -6118,10 +6116,10 @@ static inline unsigned rd4_LOC(unsigned char *p, int n) {
     return 0;
 }
 
-static inline long rd8_LOC(unsigned char *p, int n) {
+static inline int64_t rd8_LOC(unsigned char *p, int n) {
     if (n < 5) return rd4_LOC(p, n);
     {
-        long hi = rd4_LOC(p, n - 4);
+        int64_t hi = rd4_LOC(p, n - 4);
         return (hi << 32) | rd4_LOC(p + n - 4, 4);
     }
 }
@@ -6931,7 +6929,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", func_003E3758);
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", fi_cmp);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int hashcollision_3968[] __asm__("hashcollision");
 
@@ -6944,7 +6941,7 @@ extern int hashcollision_3968[] __asm__("hashcollision");
  * @return -1, 0 or 1
  */
 int fi_cmp(unsigned int *lhs, unsigned int *rhs) {
-    long diff = (long)*lhs - (long)*rhs;
+    int64_t diff = (int64_t)*lhs - (int64_t)*rhs;
     if (diff < 0) return -1;
     if (diff > 0) return 1;
     hashcollision_3968[0]++;
@@ -9570,7 +9567,6 @@ void PRINT_debuggerfunc(int channel, int text) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", MEM_fill);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 void MEM_fill_memset(char *p, int c, int n) __asm__("MEM_fill");
@@ -9604,20 +9600,20 @@ void MEM_fill_memset(char *dest, int fillValue, int n) {
         dest += 4;
     }
     if (n >= 64) {
-        long fillWide;
+        int64_t fillWide;
         int *fillHalves = (int *)&fillWide;
         fillHalves[1] = fillValue;
         fillHalves[0] = fillValue;
         do {
-            ((long *)dest)[0] = fillWide;
+            ((int64_t *)dest)[0] = fillWide;
             n -= 64;
-            ((long *)dest)[1] = fillWide;
-            ((long *)dest)[2] = fillWide;
-            ((long *)dest)[3] = fillWide;
-            ((long *)dest)[4] = fillWide;
-            ((long *)dest)[5] = fillWide;
-            ((long *)dest)[6] = fillWide;
-            ((long *)dest)[7] = fillWide;
+            ((int64_t *)dest)[1] = fillWide;
+            ((int64_t *)dest)[2] = fillWide;
+            ((int64_t *)dest)[3] = fillWide;
+            ((int64_t *)dest)[4] = fillWide;
+            ((int64_t *)dest)[5] = fillWide;
+            ((int64_t *)dest)[6] = fillWide;
+            ((int64_t *)dest)[7] = fillWide;
             dest += 64;
         } while (n >= 64);
     }
@@ -12791,7 +12787,6 @@ unsigned char *LobbyApi_parseDecimal(unsigned char *str, int *out) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_secondsToCalendar);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 extern int LobbyApi_monthDaysTable[];
 
 struct sTm_3EAEB8 {
@@ -12819,7 +12814,7 @@ struct sTm_3EAEB8 {
  */
 // Seconds since 1970 -> broken-down time (no wday). LobbyApi_monthDaysTable holds two rows of month
 // lengths: row 0 is picked for a 366-day year, row 1 for a 365-day year.
-struct sTm_3EAEB8* LobbyApi_secondsToCalendar(struct sTm_3EAEB8* tm, long seconds)
+struct sTm_3EAEB8* LobbyApi_secondsToCalendar(struct sTm_3EAEB8* tm, int64_t seconds)
 {
     int days;
     int rem;
@@ -12866,10 +12861,9 @@ struct sTm_3EAEB8* LobbyApi_secondsToCalendar(struct sTm_3EAEB8* tm, long second
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_calendarToSeconds);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern void LobbyApi_secondsToCalendar_B090(int *, unsigned long) __asm__("LobbyApi_secondsToCalendar");
+extern void LobbyApi_secondsToCalendar_B090(int *, ulong) __asm__("LobbyApi_secondsToCalendar");
 /**
  * Converts calendar fields back into seconds since 1970 by binary search.
  *
@@ -12879,7 +12873,7 @@ extern void LobbyApi_secondsToCalendar_B090(int *, unsigned long) __asm__("Lobby
  * @param key  the time fields (as LobbyApi_secondsToCalendar fills them)
  * @return the matching seconds, or 0 when the fields name no exact time
  */
-unsigned long LobbyApi_calendarToSeconds(int *key) {
+ulong LobbyApi_calendarToSeconds(int *key) {
     int buf[12];
     unsigned int lo = 0;
     unsigned int hi = 0xFFFFFFFF;

@@ -139,7 +139,6 @@ INCLUDE_ASM("animation/animmodel", cAnimModel_enablePart);
  * @param i  the part number (index into partIndex)
  * @param channel  the LOD slot 0-3 to enable, or negative for all four
  */
-// PORT: ulong is 64-bit here
 void cAnimModel::enablePart(int i, int channel)
 {
     if (i > maxPartIndex)
@@ -184,7 +183,6 @@ INCLUDE_ASM("animation/animmodel", cAnimModel_disablePart);
  * @param i  the part number (index into partIndex)
  * @param channel  the LOD slot 0-3 to disable, or negative for all four
  */
-// PORT: ulong is 64-bit here
 void cAnimModel::disablePart(int i, int channel)
 {
     if (i > maxPartIndex)
@@ -230,7 +228,6 @@ INCLUDE_ASM("animation/animmodel", cAnimModel_disableAllParts);
 /**
  * Disables every part of the model: clears used on all four lods[] slots of each of the numParts parts and zeroes mask.
  */
-// PORT: ulong is 64-bit here
 void cAnimModel::disableAllParts()
 {
     for (int j = 0; j < numParts; j++)
@@ -278,7 +275,6 @@ INCLUDE_ASM("animation/animmodel", cAnimModel_setModelPartVariant);
  * @param i  the part id, looked up through partIndex (On Tour partID)
  * @param variant  the variant index (On Tour variant)
  */
-// PORT: ulong is 64-bit here
 void cAnimModel::setModelPartVariant(int i, int variant)
 {
     if (i > maxPartIndex)
@@ -315,7 +311,6 @@ INCLUDE_ASM("animation/animmodel", cAnimModel_addAnimMinPart);
  *
  * @param i  part number (On Tour: partID), mapped through partIndex
  */
-// PORT: ulong is 64-bit here
 void cAnimModel::addAnimMinPart(int i)
 {
     sAnimModelPart* animModelPart = &parts[partIndex[i]];
@@ -991,7 +986,6 @@ extern char str_morph[];
  * @param names  comma-separated bone names
  * @return the mask; unknown names add nothing
  */
-// PORT: returns a 64-bit mask (long is 8 bytes on the EE).
 ulong cAnimModel::getGraftMask(int idx, char* names)
 {
     if (maxPartIndex < idx)
@@ -1315,7 +1309,6 @@ cAdfDataSource::~cAdfDataSource()
 //100%
 INCLUDE_ASM("animation/animmodel", cAdfDataSource_getFramePartData);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct sSeqAM {
@@ -1346,9 +1339,9 @@ struct sNodeAM {
 };
 extern sNodeAM* D_pool_AM[] __asm__("gChanCache");
 extern sNodeAM* D_head_AM[] __asm__("gChanCacheLRU");
-sNodeAM* gGenCacheBucket_AM(int kind, long n) __asm__("gGenCacheBucket");
+sNodeAM* gGenCacheBucket_AM(int kind, int64_t n) __asm__("gGenCacheBucket");
 extern "C" void dcmpInitFrameAccessor(void* dst, void* src, int len);
-extern "C" void dcmpGetFrame(void* node, float t, void* a, long b, void* c);
+extern "C" void dcmpGetFrame(void* node, float t, void* a, int64_t b, void* c);
 
 /**
  * Decodes one animation frame's channels for a part, through a cache of unpacked channel blocks.
@@ -1366,7 +1359,7 @@ extern "C" void dcmpGetFrame(void* node, float t, void* a, long b, void* c);
  * @param startChan  first channel to decode (On Tour: start)
  * @param numChans  number of channels, clamped to the block's channel count (On Tour: len)
  */
-void cAdfDataSource::getFramePartData(void* dest, unsigned int* frame, int part, void* startChan, long numChans)
+void cAdfDataSource::getFramePartData(void* dest, unsigned int* frame, int part, void* startChan, int64_t numChans)
 {
     float findex = *(float*)(frame + 1) * 30.0f;
     sSeqAM* seq = (sSeqAM*)&Anims[frame[0] >> 8];
@@ -1387,7 +1380,7 @@ void cAdfDataSource::getFramePartData(void* dest, unsigned int* frame, int part,
     sNodeAM* node;
     sEntAM* ent = (sEntAM*)((char*)&Chunks[seq->base] + part * numChunks * 8 + idx * 8);
     findex = findex - (float)(idx * (chunkFrames - 1));
-    long chunkChans = *(unsigned char*)(((char*)ChannelData) + ent->off);
+    int64_t chunkChans = *(unsigned char*)(((char*)ChannelData) + ent->off);
     int kind = ent->kind;
     if (chunkChans < numChans) {
         numChans = chunkChans;

@@ -1688,7 +1688,6 @@ void cRider::checkForProximityAction()
                         float ad = __builtin_fabsf(diff);
                         if (ad > glance) {
                             mRelations[i].LastTauntTick = AITick();
-                            // PORT: 64-bit long
                             mRiderAnim->GraftMask = mUpperBodyBoneMask;
                             if (ad > behind) {
                                 cRiderAnimBase_play(mRiderAnim, 319, 0, -1.0f);
@@ -2128,23 +2127,22 @@ extern "C" void gGenTrickName_desc(char* out, sTrickDesc* nameDef, int)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_14B10", gGenMonsterTrickReqName);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 extern "C" void MEM_fill(void* p, int c, int n);
 
 // Packed trick id (64-bit EE `long` bitfields).
 struct sTrickBits_6E10 {
-    unsigned long pad0 : 10;
-    unsigned long kind : 2;     // 10
-    unsigned long dir : 4;      // 12
-    unsigned long spin : 3;     // 16
-    unsigned long flip : 3;     // 19
-    unsigned long pad22 : 6;
-    unsigned long grab : 4;     // 28
-    unsigned long pad32 : 3;
-    unsigned long mod : 7;      // 35
-    unsigned long hasExtra : 1; // 42
-    unsigned long extra : 7;    // 43
-    unsigned long pad50 : 14;
+    ulong pad0 : 10;
+    ulong kind : 2;             // 10
+    ulong dir : 4;              // 12
+    ulong spin : 3;             // 16
+    ulong flip : 3;             // 19
+    ulong pad22 : 6;
+    ulong grab : 4;             // 28
+    ulong pad32 : 3;
+    ulong mod : 7;              // 35
+    ulong hasExtra : 1; // 42
+    ulong extra : 7;            // 43
+    ulong pad50 : 14;
 };
 
 union sTrickId_6E10 {
