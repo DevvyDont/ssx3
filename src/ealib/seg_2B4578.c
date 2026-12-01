@@ -11194,7 +11194,7 @@ void SNDPLATFORM_getvoicerange(int renderMode, int *minVoice, int *maxVoice) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_outputcaps);
 #ifdef SKIP_ASM
-extern int D_0044DD3C_0C90[] __asm__("D_0044DD3C");
+extern char* D_0044DD3C_0C90[] __asm__("D_0044DD3C");
 /**
  * Fills the platform part of the default sound options in sndgs and returns 0.
  *
@@ -11237,7 +11237,7 @@ int SNDPLATFORM_outputcaps(void) {
     sndgs.sso.set.routemaincpufxtoiopcpu = 0;
     sndgs.sso.set.resamplequality = 25;
     sndgs.sso.set.loadiopmodules = 1;
-    ((int)sndgs.sso.set.iopmodulepath) = D_0044DD3C_0C90[0];
+    sndgs.sso.set.iopmodulepath = D_0044DD3C_0C90[0];
     sndgs.sso.set.iopcpuresamplequality = 25;
     sndgs.sso.set.virtualspkrcfg3d[0][0] = 0;
     sndgs.sso.set.virtualspkrcfg3d[1][0] = 0x4000;
@@ -15654,10 +15654,10 @@ void SNDLINKI_remove(SNDLINKLIST* list, SNDLINKNODE* node) {
     SNDLINKNODE* temp_3_2;
 
     if (((void*)node) == ((void*)list->phead)) {
-        ((void*)list->phead) = (void *) (node->pnext);
+        list->phead = node->pnext;
     }
     if (((void*)node) == ((void**)list->ptail)) {
-        ((void**)list->ptail) = (void **) ((void**)node->pprev);
+        list->ptail = node->pprev;
     }
     temp_3 = ((void**)node->pprev);
     if (temp_3 != 0) {
@@ -17680,8 +17680,8 @@ void MIX_filteradd(int voice, int channelIndex, SNDFILTERDEF* filterDesc) {
     temp_2 = (SFILTERNODE*)SNDMEMI_alloc_8E28(filterDesc->statesize);
     ((int (*)(void*, int, int))filterDesc->filterinit)(temp_2, filterDesc->id, channelIndex);
     temp_2->priority = (unsigned short) (*(unsigned short*)&filterDesc->priority);
-    ((int)temp_2->filterfn) = (int) ((int)filterDesc->filter);
-    ((int)temp_2->restorefn) = (int) ((int)filterDesc->filterrestore);
+    temp_2->filterfn = filterDesc->filter;
+    temp_2->restorefn = filterDesc->filterrestore;
     (temp_2->requester) = 0;
     SFILTER_add_8E28(voiceState + 0x40, temp_2);
 }
@@ -18369,13 +18369,14 @@ INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpackmtpfinit);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern int SFILTER_unpackmtpf_9960[] __asm__("SFILTER_unpackmtpf");
-extern int SFILTER_unpackmtpfrestore_9960[] __asm__("SFILTER_unpackmtpfrestore");
+extern int SFILTER_unpackmtpf_9960(void* pstate, int frames, void* psrc, void* pdst, int req)
+    __asm__("SFILTER_unpackmtpf");
+extern void SFILTER_unpackmtpfrestore_9960(void* pstate) __asm__("SFILTER_unpackmtpfrestore");
 extern int SNDDRV_getmastervoice_9960(int) __asm__("SNDDRV_getmastervoice");
 extern signed char SNDDRV_getsamplechan_9960(int) __asm__("SNDDRV_getsamplechan");
 extern int SNDPKTPLAYI_voicetopackethandle_9960(int) __asm__("SNDPKTPLAYI_voicetopackethandle");
-extern int CMTBLKDecf_operator_new_9960(int) __asm__("CMTBLKDecf_operator_new");
-extern int CMTBLKDecf_CMTBLKDecf_9960(int) __asm__("CMTBLKDecf_CMTBLKDecf");
+extern void* CMTBLKDecf_operator_new_9960(int size) __asm__("CMTBLKDecf_operator_new");
+extern CMTBLKDecf* CMTBLKDecf_CMTBLKDecf_9960(void* mem) __asm__("CMTBLKDecf_CMTBLKDecf");
 
 /**
  * Sets up a packet-fed MicroTalk decoder node (a filter factory).
@@ -18388,16 +18389,16 @@ extern int CMTBLKDecf_CMTBLKDecf_9960(int) __asm__("CMTBLKDecf_CMTBLKDecf");
  * @param source  the init block from MIX_playinit
  */
 void SFILTER_unpackmtpfinit(UNPACKMTPFSTATE* node, UNPACKINITPARAMS* source) {
-    (*(int**)&node->sfn) = SFILTER_unpackmtpf_9960;
+    node->sfn.filterfn = SFILTER_unpackmtpf_9960;
     node->packetinstancehandle = SNDPKTPLAYI_voicetopackethandle_9960(SNDDRV_getmastervoice_9960(source->voice));
     (node->samplechan) = SNDDRV_getsamplechan_9960(source->voice);
-    ((int)node->psample) = 0;
+    node->psample = 0;
     (node->curframe) = 0;
     node->platformver = source->platformver;
     node->totalframes = source->totalframes;
-    ((int*)node->sfn.restorefn) = SFILTER_unpackmtpfrestore_9960;
-    ((int)node->pDecoder) = CMTBLKDecf_CMTBLKDecf_9960(CMTBLKDecf_operator_new_9960(3432));
-    ((int)node->prevframesunpacked) = 0;
+    node->sfn.restorefn = SFILTER_unpackmtpfrestore_9960;
+    node->pDecoder = CMTBLKDecf_CMTBLKDecf_9960(CMTBLKDecf_operator_new_9960(3432));
+    node->prevframesunpacked = 0;
 }
 #endif
 
@@ -18641,10 +18642,10 @@ void SFILTER_unpackpfinit(UNPACKPFSTATE* node, UNPACKINITPARAMS* source) {
     node->packetinstancehandle = SNDPKTPLAYI_voicetopackethandle(SNDDRV_getmastervoice(source->voice));
     (node->samplechan) = SNDDRV_getsamplechan(source->voice);
     node->totalframes = -1;
-    ((int)node->psample) = 0;
+    node->psample = 0;
     node->curframe = 0;
     node->bits16 = (*(unsigned char*)&source->bits16);
-    ((int)node->prevframesunpacked) = 0;
+    node->prevframesunpacked = 0;
 }
 #endif
 
@@ -19155,13 +19156,14 @@ void SFILTER_unpackxapfrestore(UNPACKXAPFSTATE* node) {
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpackxapfinit);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern int CEAXABLKDecf_operator_new_A610(int) __asm__("CEAXABLKDecf_operator_new");
-extern int CEAXABLKDecf_CEAXABLKDecf_A610(int) __asm__("CEAXABLKDecf_CEAXABLKDecf");
+extern void* CEAXABLKDecf_operator_new_A610(int size) __asm__("CEAXABLKDecf_operator_new");
+extern struct CEAXABLKDecf* CEAXABLKDecf_CEAXABLKDecf_A610(void* mem) __asm__("CEAXABLKDecf_CEAXABLKDecf");
 extern int SNDDRV_getmastervoice_A610(int) __asm__("SNDDRV_getmastervoice");
 extern signed char SNDDRV_getsamplechan_A610(int) __asm__("SNDDRV_getsamplechan");
 extern int SNDPKTPLAYI_voicetopackethandle_A610(int) __asm__("SNDPKTPLAYI_voicetopackethandle");
-extern int SFILTER_unpackxapf_A610[] __asm__("SFILTER_unpackxapf");
-extern int SFILTER_unpackxapfrestore_A610[] __asm__("SFILTER_unpackxapfrestore");
+extern int SFILTER_unpackxapf_A610(void* pstate, int frames, void* psrc, void* pdst, int req)
+    __asm__("SFILTER_unpackxapf");
+extern void SFILTER_unpackxapfrestore_A610(void* pstate) __asm__("SFILTER_unpackxapfrestore");
 
 /**
  * Sets up a packet-fed EA-XA ADPCM decoder node (a filter factory).
@@ -19174,16 +19176,16 @@ extern int SFILTER_unpackxapfrestore_A610[] __asm__("SFILTER_unpackxapfrestore")
  * @param source  the init block from MIX_playinit
  */
 void SFILTER_unpackxapfinit(UNPACKXAPFSTATE* node, UNPACKINITPARAMS* source) {
-    (*(int**)&node->sfn) = SFILTER_unpackxapf_A610;
-    ((int*)node->sfn.restorefn) = SFILTER_unpackxapfrestore_A610;
+    node->sfn.filterfn = SFILTER_unpackxapf_A610;
+    node->sfn.restorefn = SFILTER_unpackxapfrestore_A610;
     node->packetinstancehandle = SNDPKTPLAYI_voicetopackethandle_A610(SNDDRV_getmastervoice_A610(source->voice));
     (node->samplechan) = SNDDRV_getsamplechan_A610(source->voice);
     node->platformver = (int) (source->platformver);
-    ((int)node->psample) = 0;
+    node->psample = 0;
     node->totalframes = (int) (source->totalframes);
     node->curframe = 0;
-    ((int)node->prevframesunpacked) = 0;
-    ((int)node->pDecoder) = CEAXABLKDecf_CEAXABLKDecf_A610(CEAXABLKDecf_operator_new_A610(168));
+    node->prevframesunpacked = 0;
+    node->pDecoder = CEAXABLKDecf_CEAXABLKDecf_A610(CEAXABLKDecf_operator_new_A610(168));
 }
 #endif
 
@@ -19802,7 +19804,8 @@ INCLUDE_ASM("ealib/seg_2B4578", SFILTER_timestretchinit);
 extern int SNDI_getb(int, int);
 extern int SNDDRV_getmastervoice(int);
 extern int SNDPKTPLAYI_voicetopackethandle(int);
-extern char SFILTER_timestretch_B280[] __asm__("SFILTER_timestretch");
+extern int SFILTER_timestretch_B280(void* pstate, int frames, void* psrc, void* pdst, int req)
+    __asm__("SFILTER_timestretch");
 
 /**
  * Sets up a time-stretch node from its side-band data.
@@ -19817,8 +19820,8 @@ extern char SFILTER_timestretch_B280[] __asm__("SFILTER_timestretch");
  * @return 0
  */
 int SFILTER_timestretchinit(TIMESTRETCHSTATE* node, unsigned char *header, int voice) {
-    (*(char**)&node->sfn) = SFILTER_timestretch_B280;
-    ((int)node->sfn.restorefn) = 0;
+    node->sfn.filterfn = SFILTER_timestretch_B280;
+    node->sfn.restorefn = 0;
     if (voice >= 0) {
         node->packetinstancehandle = SNDPKTPLAYI_voicetopackethandle(SNDDRV_getmastervoice(voice));
     } else {
@@ -21534,7 +21537,7 @@ INCLUDE_ASM("ealib/seg_2B4578", CMTBLKDecf_CMTBLKDecf);
  * @return the decoder
  */
 void *CMTBLKDecf_CMTBLKDecf(CMTBLKDecf* decoder) {
-    ((int)decoder->mbufframes) = 0;
+    decoder->mbufframes = 0;
     decoder->mCodecVersion = 1;
     decoder->mRemainingSamples = 0;
     decoder->mSampleDataSize = 0;
@@ -21705,9 +21708,9 @@ INCLUDE_ASM("ealib/seg_2B4578", CMTBLKDecf_SetState);
  * @param snapshot  the 12-byte state from CMTBLKDecf_GetState
  */
 void CMTBLKDecf_SetState(CMTBLKDecf* decoder, MTFSTATE* snapshot) {
-    ((int)decoder->mutstate.shiftreg) = (int) ((int)snapshot->shiftreg);
+    decoder->mutstate.shiftreg = snapshot->shiftreg;
     decoder->mdoWholeInit = (int) (snapshot->doWholeInit);
-    ((int)decoder->mbufframes) = (int) ((int)snapshot->bufframes);
+    decoder->mbufframes = snapshot->bufframes;
 }
 #endif
 
@@ -23400,9 +23403,9 @@ void SFILTER_modifyECHO(ECHOSTATE* effect, int *params) {
     temp_16_2 = temp_2 * 4;
     effect->bufsamples = temp_2;
     temp_2_2 = f_5C60_F9D8(temp_16_2 + 0x10);
-    ((char*)effect->punaligneddelaybuf) = temp_2_2;
+    effect->punaligneddelaybuf = (float*)temp_2_2;
     temp_3 = ((unsigned int) ((int)temp_2_2 + 0xF) >> 4) * 0x10;
-    ((int)effect->pdelaybuf) = temp_3;
+    effect->pdelaybuf = (float*)temp_3;
     f_6210_F9D8((char*)temp_3, 0, temp_16_2);
     effect->sampleindex = 0;
 }

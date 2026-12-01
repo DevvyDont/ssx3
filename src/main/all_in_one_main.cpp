@@ -1772,7 +1772,7 @@ INCLUDE_ASM("main/all_in_one_main", cFECustom_setProfileLaunchScreen);
  */
 void cFECustom::setProfileLaunchScreen(int launchScreen)
 {
-    ((int)mProfileLaunchScreen) = launchScreen;
+    mProfileLaunchScreen = launchScreen;
 }
 #endif
 
@@ -3121,7 +3121,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupMessage);
  */
 void cPopupInfo::setPopupMessage(int message)
 {
-    ((int)mtMessage.ui) = message;
+    mtMessage.ui = message;
     mtMessage.eType = 2;
 }
 #endif
@@ -3136,7 +3136,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupMessage1);
  */
 void cPopupInfo::setPopupMessage1(int message)
 {
-    ((int)mtMessage.ui) = message;
+    mtMessage.ui = message;
     mtMessage.eType = 1;
 }
 #endif
@@ -3151,7 +3151,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupMessage2);
  */
 void cPopupInfo::setPopupMessage2(int messageId)
 {
-    ((int)mtMessage.ui) = messageId;
+    mtMessage.ui = messageId;
     mtMessage.eType = 3;
 }
 #endif
@@ -3194,7 +3194,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupTitle);
  */
 void cPopupInfo::setPopupTitle(int title)
 {
-    ((int)mtTitle.ui) = title;
+    mtTitle.ui = title;
     mtTitle.eType = 2;
 }
 #endif
@@ -3209,7 +3209,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupTitle1);
  */
 void cPopupInfo::setPopupTitle1(int title)
 {
-    ((int)mtTitle.ui) = title;
+    mtTitle.ui = title;
     mtTitle.eType = 1;
 }
 #endif
@@ -3224,7 +3224,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupTitle2);
  */
 void cPopupInfo::setPopupTitle2(int titleId)
 {
-    ((int)mtTitle.ui) = titleId;
+    mtTitle.ui = titleId;
     mtTitle.eType = 3;
 }
 #endif
@@ -3267,7 +3267,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupEntryBoxTitle);
  */
 void cPopupInfo::setPopupEntryBoxTitle(int entryBoxTitle)
 {
-    ((int)mtEntryBoxTitle.ui) = entryBoxTitle;
+    mtEntryBoxTitle.ui = entryBoxTitle;
     mtEntryBoxTitle.eType = 2;
 }
 #endif
@@ -3282,7 +3282,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupEntryBoxTitle1);
  */
 void cPopupInfo::setPopupEntryBoxTitle1(int entryBoxTitle)
 {
-    ((int)mtEntryBoxTitle.ui) = entryBoxTitle;
+    mtEntryBoxTitle.ui = entryBoxTitle;
     mtEntryBoxTitle.eType = 1;
 }
 #endif
@@ -3297,7 +3297,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupEntryBoxTitle2);
  */
 void cPopupInfo::setPopupEntryBoxTitle2(int entryBoxTitleId)
 {
-    ((int)mtEntryBoxTitle.ui) = entryBoxTitleId;
+    mtEntryBoxTitle.ui = entryBoxTitleId;
     mtEntryBoxTitle.eType = 3;
 }
 #endif
@@ -3341,7 +3341,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupEntryBoxInitial);
  */
 void cPopupInfo::setPopupEntryBoxInitial(int entryBoxInitial)
 {
-    ((int)mtEntryBoxInitial.ui) = entryBoxInitial;
+    mtEntryBoxInitial.ui = entryBoxInitial;
     mtEntryBoxInitial.eType = 2;
 }
 #endif
@@ -3357,7 +3357,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupEntryBoxInitial1);
  */
 void cPopupInfo::setPopupEntryBoxInitial1(int entryBoxInitial)
 {
-    ((int)mtEntryBoxInitial.ui) = entryBoxInitial;
+    mtEntryBoxInitial.ui = entryBoxInitial;
     mtEntryBoxInitial.eType = 1;
 }
 #endif
@@ -3373,7 +3373,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupEntryBoxInitial2);
  */
 void cPopupInfo::setPopupEntryBoxInitial2(int entryBoxInitialId)
 {
-    ((int)mtEntryBoxInitial.ui) = entryBoxInitialId;
+    mtEntryBoxInitial.ui = entryBoxInitialId;
     mtEntryBoxInitial.eType = 3;
 }
 #endif
@@ -3418,7 +3418,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupPostPending);
  */
 void cPopupInfo::setPopupPostPending(int postPending)
 {
-    ((int)mtPostPending.ui) = postPending;
+    mtPostPending.ui = postPending;
     mtPostPending.eType = 2;
 }
 #endif
@@ -3434,7 +3434,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupPostPending1);
  */
 void cPopupInfo::setPopupPostPending1(int postPending)
 {
-    ((int)mtPostPending.ui) = postPending;
+    mtPostPending.ui = postPending;
     mtPostPending.eType = 1;
 }
 #endif
@@ -3449,7 +3449,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupPostPending2);
  */
 void cPopupInfo::setPopupPostPending2(int postPendingId)
 {
-    ((int)mtPostPending.ui) = postPendingId;
+    mtPostPending.ui = postPendingId;
     mtPostPending.eType = 3;
 }
 #endif

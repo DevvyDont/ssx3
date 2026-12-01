@@ -882,7 +882,7 @@ float cMonitor::MONITOR_Delta()
 
     temp_2 = (mCounter);
     temp_3 = ((int)mLastCounter);
-    ((int)mLastCounter) = temp_2;
+    mLastCounter = temp_2;
     return (float) (temp_2 - temp_3) * 0.01f;
 }
 #endif

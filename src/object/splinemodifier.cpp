@@ -692,7 +692,7 @@ extern "C" void cMultiSplineModifier_allocNodes(cMultiSplineModifier* self);
 extern "C" void cMultiSplineModifier_setupNodes(cMultiSplineModifier* self);
 extern "C" void cMultiSplineModifier_setupOverlapSystem(cMultiSplineModifier* self);
 cInstanceMan* cObjectInterface_getInstanceMan();
-extern "C" void* cInstanceMan_allocInstance(void* man, unsigned int id);
+extern "C" tInstanceRecord* cInstanceMan_allocInstance(void* man, unsigned int id);
 
 /**
  * Rebuilds a multi-spline modifier from a replay frame, re-creating its instance copies by id.
@@ -718,7 +718,7 @@ cMultiSplineModifier::cMultiSplineModifier(cBxReplayFrame* stream)
     unsigned int id = 0xFFFFFFFF;
     for (int i = 0; i < NumModels; i++) {
         stream->read((char*)&id, 4);
-        (void**)NodeInst[i] = cInstanceMan_allocInstance(cObjectInterface_getInstanceMan(), id);
+        NodeInst[i] = cInstanceMan_allocInstance(cObjectInterface_getInstanceMan(), id);
     }
     setupNodes();
     setupOverlapSystem();

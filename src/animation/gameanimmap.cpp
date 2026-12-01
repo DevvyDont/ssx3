@@ -481,7 +481,7 @@ INCLUDE_ASM("animation/gameanimmap", cRiderAnimBase_setGraftingMask);
 // PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 void cRiderAnimBase::setGraftingMask(long graftMask)
 {
-    ((long)GraftMask) = graftMask;
+    GraftMask = graftMask;
 }
 #endif
 //100%
@@ -495,7 +495,7 @@ INCLUDE_ASM("animation/gameanimmap", cRiderAnimBase_clearGraftingMask);
 // PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 void cRiderAnimBase::clearGraftingMask()
 {
-    ((long)GraftMask) = -1;
+    GraftMask = -1;
 }
 #endif
 //100%

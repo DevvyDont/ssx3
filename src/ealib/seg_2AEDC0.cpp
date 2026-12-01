@@ -1515,7 +1515,7 @@ INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_SUBTITLE_SetWidth);
  */
 void RCMP_AV_SUBTITLE::SetWidth(int value)
 {
-    ((int)mWidth) = value;
+    mWidth = value;
 }
 #endif
 //100%
@@ -1531,7 +1531,7 @@ INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_SUBTITLE_SetHeight);
  */
 void RCMP_AV_SUBTITLE::SetHeight(int value)
 {
-    ((int)mHeight) = value;
+    mHeight = value;
 }
 #endif
 //100%
@@ -1547,7 +1547,7 @@ INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_SUBTITLE_SetStrID);
  */
 void RCMP_AV_SUBTITLE::SetStrID(int index)
 {
-    ((int)mStrID) = index;
+    mStrID = index;
 }
 #endif
 //100%
@@ -1563,7 +1563,7 @@ INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_SUBTITLE_SetFrameNumber);
  */
 void RCMP_AV_SUBTITLE::SetFrameNumber(int value)
 {
-    ((int)mFrameNumber) = value;
+    mFrameNumber = value;
 }
 #endif
 //100%
@@ -1610,7 +1610,7 @@ INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_SUBTITLE_SetShapeIndex);
  */
 void RCMP_AV_SUBTITLE::SetShapeIndex(int value)
 {
-    ((int)mShapeIndex) = value;
+    mShapeIndex = value;
 }
 #endif
 //100%

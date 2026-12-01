@@ -3640,7 +3640,7 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_setLocalMissionId);
  */
 void cWScriptMan::setLocalMissionId(int missionId)
 {
-    ((int)LocalMissionId) = missionId;
+    LocalMissionId = missionId;
 }
 #endif
 //100%

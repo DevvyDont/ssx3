@@ -1247,7 +1247,7 @@ INCLUDE_ASM("worldpainter/worldpaintermanquery", tQuadTreeNode_init);
 void tQuadTreeNode::init()
 {
     (*(int*)&m_leaf) = 0;
-    ((int)m_leaf.m_key) = 0;
+    m_leaf.m_key = 0;
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name

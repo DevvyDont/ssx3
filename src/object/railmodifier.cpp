@@ -4523,7 +4523,7 @@ extern void* cPhysicsModifier_vtbl[];
  */
 void * cPhysicsModifier::cPhysicsModifier1()
 {
-    ((int*)VPTR_OF(cPhysicsModifier, this)) = (int*)&cPhysicsModifier_vtbl;
+    VPTR_OF(cPhysicsModifier, this) = cPhysicsModifier_vtbl;
     Active = 1;
     return ((void*)this);
 }

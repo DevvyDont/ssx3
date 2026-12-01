@@ -2050,7 +2050,7 @@ void cGraphicsMan::SetDrawLayer(int value)
     sDrawState* temp_6;
 
     temp_6 = (sDrawState*)((void*)m_pCurrentDrawState);
-    ((int)temp_6->m_bitGroups[2]) = (int) ((((int)temp_6->m_bitGroups[2]) & ~0x3E0) | ((value << 5) & 0x3E0));
+    temp_6->m_bitGroups[2] = ((int)temp_6->m_bitGroups[2] & ~0x3E0) | ((value << 5) & 0x3E0);
 }
 #endif
 //100%
@@ -2106,7 +2106,7 @@ void cGraphicsMan::SetBlendMode(int mode, int context)
     temp_7 = (sDrawState*)((void*)m_pCurrentDrawState);
     temp_2 = (context * 5) + 2;
     temp_4 = 0x1F << temp_2;
-    ((int)temp_7->m_bitGroups[1]) = (int) ((((int)temp_7->m_bitGroups[1]) & ~temp_4) | ((mode << temp_2) & temp_4));
+    temp_7->m_bitGroups[1] = ((int)temp_7->m_bitGroups[1] & ~temp_4) | ((mode << temp_2) & temp_4);
 }
 #endif
 //100%
@@ -2127,9 +2127,9 @@ void cGraphicsMan::SetAlphaSort(int alphaSort, int sortKey)
     sDrawState* temp_8;
 
     temp_8 = (sDrawState*)((void*)m_pCurrentDrawState);
-    ((int)temp_8->m_bitGroups[1]) = (int) ((((int)temp_8->m_bitGroups[1]) & ~3) | (alphaSort & 3));
+    temp_8->m_bitGroups[1] = ((int)temp_8->m_bitGroups[1] & ~3) | (alphaSort & 3);
     temp_3 = (sDrawState*)((void*)m_pCurrentDrawState);
-    ((int)temp_3->m_bitGroups[2]) = (int) ((((int)temp_3->m_bitGroups[2]) & 0xE00003FF) | ((sortKey << 0xA) & 0x1FFFFC00));
+    temp_3->m_bitGroups[2] = ((int)temp_3->m_bitGroups[2] & 0xE00003FF) | ((sortKey << 0xA) & 0x1FFFFC00);
 }
 #endif
 //100%

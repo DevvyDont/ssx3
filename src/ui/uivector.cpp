@@ -621,9 +621,9 @@ extern void* cListNode_vtbl[];
  * @return @p self
  */
 extern "C" void *cListNode_cListNode(cListNode* self) {
-    ((void*)self->mpNext) = ((void*)self);
-    ((int*)VPTR_OF(cListNode, self)) = (int*)&cListNode_vtbl;
-    ((void*)self->mpPrev) = ((void*)self);
+    self->mpNext = self;
+    VPTR_OF(cListNode, self) = cListNode_vtbl;
+    self->mpPrev = self;
     return ((void*)self);
 }
 #endif

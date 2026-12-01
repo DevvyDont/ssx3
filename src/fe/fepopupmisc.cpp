@@ -838,7 +838,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateNetHelpPopup_setScreenName);
  */
 void cFEStateNetHelpPopup::setScreenName(int value)
 {
-    ((int)muiScreenName) = value;
+    muiScreenName = value;
 }
 #endif
 //100%
@@ -854,7 +854,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateNetHelpPopup_setBottomText);
  */
 void cFEStateNetHelpPopup::setBottomText(int value)
 {
-    ((int)muiBottomText) = value;
+    muiBottomText = value;
 }
 #endif
 //100%
