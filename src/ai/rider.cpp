@@ -1225,6 +1225,7 @@ INCLUDE_ASM("ai/rider", cRider_updateOrientationImplicit);
 // (0x120), then builds mMatrix (0x1A0) from it (rows 0-2) and mPosition (0x110, row 3).
 void cRider::updateOrientationImplicit()
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set push\n"
         ".set noreorder\n"
@@ -1273,8 +1274,12 @@ void cRider::updateOrientationImplicit()
         "sqc2       $vf12, 0x20(%1)\n"
         ".set pop\n"
         :
-        : "r"(this), "r"(&mMatrix)
+        : "r"(static_cast<cRiderState*>(this)), "r"(&mMatrix)
         : "memory");
+#else
+    Vec4NormalizeInPlace(mRotation);
+    QuatPosToMat4Volatile(&mMatrix, mRotation, mPosition);
+#endif /* EE_INLINE_ASM */
 }
 #endif
 

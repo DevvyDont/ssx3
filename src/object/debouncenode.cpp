@@ -310,14 +310,12 @@ static inline t4MatrixVU mulMat3130(const t4MatrixVU& a, const t4MatrixVU& b)
 #endif /* EE_INLINE_ASM */
 }
 
+#if EE_INLINE_ASM
+// The helpers below pass a vector in VU0 register vf8: PS2-only (the host does their work in the caller).
 // PORT: PS2-only VU0 inline asm (load a vector into vf8).
 static inline void loadVf8_3130(const t4Vector& v)
 {
-#if EE_INLINE_ASM
     __asm__ __volatile__("lqc2      $vf8, 0x0(%0)\n" : : "r"(&v));
-#else
-
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix * vf8).
@@ -339,6 +337,7 @@ static inline t4Vector mulVec3130(const t4MatrixVU& m)
         : "memory");
     return r;
 }
+#endif /* EE_INLINE_ASM */
 
 static inline t4Vector pos3130(const t4MatrixVU& m)
 {
@@ -380,8 +379,12 @@ void cConveyorNode::updateIntersectInfo(tIntersectInfo& hit)
         Vec4AddInPlace((*(&hit.Ivel)), torque);
         Vec4AddInPlace((*(&hit.Iangvel)), impulse);
     } else {
+#if EE_INLINE_ASM
         loadVf8_3130(*(t4Vector*)&t4vect_YAxis);
         t4Vector n = Vec4Normalize(mulVec3130(boneMat));
+#else
+        t4Vector n = Vec4Normalize(Mat4MulVec(&boneMat, *(t4Vector*)&t4vect_YAxis));
+#endif /* EE_INLINE_ASM */
         t4Vector torque = Vec4Scale(Vec3Cross(n, (*(&hit.Inorm))), Vel);
         Vec4AddInPlace((*(&hit.Ivel)), torque);
     }

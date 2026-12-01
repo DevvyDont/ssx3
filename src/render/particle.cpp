@@ -10795,14 +10795,13 @@ struct sBlendEnt_6BD0 {
     int pad;
 };
 
+#if EE_INLINE_ASM
+// The helpers below keep their state in VU0 registers (I, vf1-vf4) between calls: PS2-only (the host does their
+// work in the caller).
 // PORT: PS2-only VU0 inline asm (set the I register).
 static inline void setI_6BD0(int bits)
 {
-#if EE_INLINE_ASM
     __asm__ volatile("ctc2.ni    %0, $vi21\n" : : "r"(bits) : "$21");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (first weighted matrix, kept in vf1-vf4).
@@ -10855,6 +10854,7 @@ static inline void blendStore_6BD0(sBlendMtx_6BD0* d)
         "sqc2       $vf4, %3\n"
         : "=m"(d->m[0]), "=m"(d->m[4]), "=m"(d->m[8]), "=m"(d->m[12]));
 }
+#endif /* EE_INLINE_ASM */
 
 /**
  * Builds skinning matrices as weighted sums of bone matrices.
@@ -10879,6 +10879,7 @@ void cPS2GraphicsMan::GenerateBlendedMatrices(const t4Matrix* matlist, int* part
     if (out == 0) {
         out = (sBlendMtx_6BD0*)mpScratchpad;
     }
+#if EE_INLINE_ASM
     setI_6BD0(0x3C23D70A);
     int i;
     for (i = 0; i < n; i++) {
@@ -10897,6 +10898,26 @@ void cPS2GraphicsMan::GenerateBlendedMatrices(const t4Matrix* matlist, int* part
         }
         blendStore_6BD0(dst);
     }
+#else
+    const float kWeightScale = 0.01f; // a link's weight is a percentage
+    for (int i = 0; i < n; i++) {
+        const sBlendEnt_6BD0* entry = &ents[i];
+        const sBlendLink_6BD0* link = entry->links;
+        sBlendMtx_6BD0 sum;
+        float weight = (float)link->w * kWeightScale;
+        for (int j = 0; j < 16; j++) {
+            sum.m[j] = mats[link->idx].m[j] * weight;
+        }
+        for (int k = 1; k < entry->count; k++) {
+            link++;
+            weight = (float)link->w * kWeightScale;
+            for (int j = 0; j < 16; j++) {
+                sum.m[j] += mats[link->idx].m[j] * weight;
+            }
+        }
+        *out++ = sum;
+    }
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
