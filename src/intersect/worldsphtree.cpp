@@ -1,6 +1,7 @@
 #include "vtable.h"
 #include "common.h"
 #include "minmax.h"
+#include "vu0.h"
 #include "object/being.h"
 #include "object/debouncenode.h"
 #include "object/movenode.h"
@@ -94,36 +95,6 @@ cWorldSphTree::~cWorldSphTree()
 INCLUDE_ASM("intersect/worldsphtree", cWorldSphTree_IsInBoxTransformed);
 #ifdef SKIP_ASM
 
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector add_330540(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector sub_330540(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
 extern "C" float SphereTree_GetRadius(void* self);
 
 /**
@@ -145,8 +116,8 @@ bool cWorldSphTree::IsInBoxTransformed(const t3Vector& lo, const t3Vector& hi) c
     ext.y = ry;
     ext.z = rz;
     ext.w = 0.0f;
-    t4Vector mx = add_330540(*(&st->transCenter), ext);
-    t4Vector mn = sub_330540(*(&st->transCenter), ext);
+    t4Vector mx = Vec4Add(*(&st->transCenter), ext);
+    t4Vector mn = Vec4Sub(*(&st->transCenter), ext);
     float lx = lo.x;
     float tx = mx.x;
     if (tx < lx && mn.x < lx) return false;
@@ -228,47 +199,6 @@ void cWorldSphTree::UnTransform()
 INCLUDE_ASM("intersect/worldsphtree", cWorldSphTree_IsTriInt);
 #ifdef SKIP_ASM
 
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float wsLength_330788(const t4Vector& v)
-{
-    float r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %0, $vi22\n"
-        : "=r"(r)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (v / s).
-static inline t4Vector wsDiv_330788(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "mfc1      %1, %3\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %2\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf4, $vf4, Q\n"
-        "sqc2      $vf4, %0\n"
-        ".set pop\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
 extern "C" bool SphereTree_IsTriCollision(void* tree, const t4Vector* point1, const t4Vector* point2,
                                           const t4Vector* point3, const t4Vector* uNorm, t4Vector* overlap,
                                           t4Vector* loc);
@@ -294,9 +224,9 @@ bool cWorldSphTree::IsTriInt(const t4Vector& vertA, const t4Vector& vertB, const
     t4Vector hitDir;
     bool hit = SphereTree_IsTriCollision(st, &vertA, &vertB, &vertC, &n, &hitDir, &ipos);
     if (hit) {
-        float len = wsLength_330788(hitDir);
+        float len = Vec4LengthGpr(hitDir);
         outLen = len;
-        outDir = wsDiv_330788(hitDir, len);
+        outDir = Vec4DivNoReorder(hitDir, len);
     }
     return hit;
 }
@@ -305,46 +235,6 @@ bool cWorldSphTree::IsTriInt(const t4Vector& vertA, const t4Vector& vertB, const
 //100%
 INCLUDE_ASM("intersect/worldsphtree", cWorldSphTree_Is2SidedTriInt);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float wsLength_330828(const t4Vector& v)
-{
-    float r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %0, $vi22\n"
-        : "=r"(r)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (v / s).
-static inline t4Vector wsDiv_330828(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "mfc1      %1, %3\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %2\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf4, $vf4, Q\n"
-        "sqc2      $vf4, %0\n"
-        ".set pop\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
 
 extern "C" bool bxSphereTree_Is2SidedTriCollision(void* tree, const t4Vector* point1, const t4Vector* point2,
                                                   const t4Vector* point3, const t4Vector* dir, t4Vector* overlap,
@@ -370,9 +260,9 @@ bool cWorldSphTree::Is2SidedTriInt(const t4Vector& vertA, const t4Vector& vertB,
     t4Vector hitDir;
     bool hit = bxSphereTree_Is2SidedTriCollision(st, &vertA, &vertB, &vertC, &n, &hitDir, &ipos);
     if (hit) {
-        float len = wsLength_330828(hitDir);
+        float len = Vec4LengthGpr(hitDir);
         outLen = len;
-        outDir = wsDiv_330828(hitDir, len);
+        outDir = Vec4DivNoReorder(hitDir, len);
     }
     return hit;
 }
@@ -381,43 +271,6 @@ bool cWorldSphTree::Is2SidedTriInt(const t4Vector& vertA, const t4Vector& vertB,
 //100%
 INCLUDE_ASM("intersect/worldsphtree", cWorldSphTree_IsSphTreeInt);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float wsLength_3308C8(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (in-place vector divided by scalar).
-static inline void wsDivEq_3308C8(t4Vector& v, float s)
-{
-    int t;
-    __asm__(
-        "mfc1      %1, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %0\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf4, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(v), "=&r"(t)
-        : "f"(s)
-        : "memory");
-}
 
 
 extern "C" int SphereTree_IsTreeCollision(void* self, bxSphereTree* other, t4Vector* outPush,
@@ -433,9 +286,9 @@ extern "C" int SphereTree_IsTreeCollision(void* self, bxSphereTree* other, t4Vec
 int cWorldSphTree::IsSphTreeInt(bxSphereTree* tree, tIntersectInfo* hit, int) const
 {
     if (SphereTree_IsTreeCollision(st, tree, &hit->Inorm, hit) != 0) {
-        float len = wsLength_3308C8(hit->Inorm);
+        float len = Vec4Length(hit->Inorm);
         hit->Iparam = len;
-        wsDivEq_3308C8(hit->Inorm, len);
+        Vec4DivInPlace(hit->Inorm, len);
         return 1;
     }
     return 0;
@@ -445,43 +298,6 @@ int cWorldSphTree::IsSphTreeInt(bxSphereTree* tree, tIntersectInfo* hit, int) co
 //100%
 INCLUDE_ASM("intersect/worldsphtree", cWorldSphTree_IsBoxInt);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float wsLength_330950(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (in-place vector divided by scalar).
-static inline void wsDivEq_330950(t4Vector& v, float s)
-{
-    int t;
-    __asm__(
-        "mfc1      %1, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %0\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf4, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(v), "=&r"(t)
-        : "f"(s)
-        : "memory");
-}
 
 
 extern "C" int SphereTree_IsBoxCollision(void* self, const t3Vector* boxMin, const t3Vector* boxMax, t4Vector* outPos,
@@ -498,9 +314,9 @@ extern "C" int SphereTree_IsBoxCollision(void* self, const t3Vector* boxMin, con
 int cWorldSphTree::IsBoxInt(const t3Vector& bMin, const t3Vector& bMax, tIntersectInfo* hit, int) const
 {
     if (SphereTree_IsBoxCollision(st, &bMin, &bMax, &hit->Inorm, hit) != 0) {
-        float len = wsLength_330950(hit->Inorm);
+        float len = Vec4Length(hit->Inorm);
         hit->Iparam = len;
-        wsDivEq_330950(hit->Inorm, len);
+        Vec4DivInPlace(hit->Inorm, len);
         return 1;
     }
     return 0;
@@ -1282,32 +1098,6 @@ extern "C" void cFlexRailNode_splineIntersect(void* a0, tBoundBox* box, tBoundBo
 extern "C" void intersect_staticSplineSegmentIntersect(void* obj, tBoundBox* box, t4Vector* pos, int* cnt, float* dist,
                                                        tIntersectInfo* intInfo);
 
-// PORT: PS2-only VU0 inline asm (in-place vector subtract).
-static inline void wsSubEq_334680(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %0\n"
-        "lqc2      $vf4, %1\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(a)
-        : "m"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (in-place vector add).
-static inline void wsAddEq_334680(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %0\n"
-        "lqc2      $vf4, %1\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(a)
-        : "m"(b)
-        : "memory");
-}
-
 /**
  * Finds the rails (splines) near a point among the objects in this overlap list.
  *
@@ -1337,8 +1127,8 @@ int cOverlapList::splineIntersect(t4Vector* pos, tIntersectInfo* intInfo, int ma
     ext.y = testRadius;
     ext.z = testRadius;
     ext.w = zero;
-    wsSubEq_334680(box.MinPoint, ext);
-    wsAddEq_334680(box.MaxPoint, ext);
+    Vec4SubInPlace(box.MinPoint, ext);
+    Vec4AddInPlace(box.MaxPoint, ext);
     for (unsigned int i = 0; i < numtyped; i++) {
         cTypedSpaceNode* spaceNode = (cTypedSpaceNode*)typed[i];
         int type = spaceNode->type;
@@ -1561,25 +1351,10 @@ static inline t4Vector vu0MtxMul_4888(const sWsMat_4888* m, const t4Vector& v)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm (d = v * s).
-static inline void vu0ScaleVector_4888(t4Vector& d, const t4Vector& v, float s)
-{
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(d), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-}
-
 // d = v * s
 static inline void ScaleTo_4888(t4Vector& d, const t4Vector& v, float s)
 {
-    vu0ScaleVector_4888(d, v, s);
+    Vec4ScaleOut(d, v, s);
 }
 
 // v * s
@@ -2872,8 +2647,8 @@ int cBXNash::splineIntersect(t4Vector* pos, tIntersectInfo* intInfo, int mask, f
     ext.y = testRadius;
     ext.z = testRadius;
     ext.w = 0.0f;
-    wsSubEq_334680(box.MinPoint, ext);
-    wsAddEq_334680(box.MaxPoint, ext);
+    Vec4SubInPlace(box.MinPoint, ext);
+    Vec4AddInPlace(box.MaxPoint, ext);
     tBoundBox* pbox = &box;
     splineQuery.intersectpos = pos;
     splineQuery.intersectinfo = intInfo;
@@ -5000,23 +4775,6 @@ void cBoostNode::update()
 INCLUDE_ASM("intersect/worldsphtree", cBoostNode_applyDrag);
 #ifdef SKIP_ASM
 
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0Scale_341770(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
 extern "C" float cObjectInterface_getUpdateTime();
 
 /**
@@ -5029,7 +4787,7 @@ extern "C" float cObjectInterface_getUpdateTime();
  */
 void cBoostNode::applyDrag(cBeing* obj)
 {
-    t4Vector newVel = vu0Scale_341770(vu0Scale_341770(*obj->getVelocity(), Drag + 1.0f),
+    t4Vector newVel = Vec4Scale(Vec4Scale(*obj->getVelocity(), Drag + 1.0f),
             cObjectInterface_getUpdateTime());
     obj->applyBoost(&newVel);
 }
@@ -5039,70 +4797,12 @@ void cBoostNode::applyDrag(cBeing* obj)
 INCLUDE_ASM("intersect/worldsphtree", cBoostNode_applyBoost);
 #ifdef SKIP_ASM
 
-// PORT: PS2-only VU0 inline asm (v / |v|).
-static inline t4Vector vu0Normalize_341818(const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float vu0Dot_341818(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0Scale_341818(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
 
 extern "C" float cObjectInterface_getUpdateTime();
 
 static inline void push_341818(cBoostNodeState* p, cBeing* obj, const t4Vector& dir, float amount)
 {
-    t4Vector u = vu0Scale_341818(vu0Scale_341818(vu0Scale_341818(dir, amount), p->Drag), cObjectInterface_getUpdateTime());
+    t4Vector u = Vec4Scale(Vec4Scale(Vec4Scale(dir, amount), p->Drag), cObjectInterface_getUpdateTime());
     obj->applyBoost(&u);
 }
 
@@ -5121,18 +4821,20 @@ void cBoostNode::applyBoost(cBeing* obj)
     t4Vector vel = *obj->getVelocity();
     t4Vector dir = *(&Boost);
     if (dir.x == 0.0f && dir.y == 0.0f && dir.z == 0.0f) {
-        dir = vu0Normalize_341818(vel);
+        dir = Vec4Normalize(vel);
     }
-    float alongSpeed = vu0Dot_341818(vel, dir);
+    float alongSpeed = Vec4Dot(vel, dir);
     float diff = MaxSpeed - alongSpeed;
     cBoostNodeState* boostParams = (cBoostNodeState*)&Boost;
     if (Type == kBoostType_Local) {
         if (alongSpeed >= 0.0f) {
-            t4Vector newVel = vu0Scale_341818(vu0Scale_341818(vu0Scale_341818(dir, boostParams->MaxSpeed), boostParams->Drag), cObjectInterface_getUpdateTime());
+            t4Vector newVel = Vec4Scale(Vec4Scale(Vec4Scale(dir, boostParams->MaxSpeed), boostParams->Drag),
+                                        cObjectInterface_getUpdateTime());
             obj->applyBoost(&newVel);
         }
     } else if (diff > 0.0f) {
-        t4Vector newVel = vu0Scale_341818(vu0Scale_341818(vu0Scale_341818(dir, diff), boostParams->Drag), cObjectInterface_getUpdateTime());
+        t4Vector newVel = Vec4Scale(Vec4Scale(Vec4Scale(dir, diff), boostParams->Drag),
+                                    cObjectInterface_getUpdateTime());
         obj->applyBoost(&newVel);
     }
 }
@@ -5835,55 +5537,6 @@ struct sSelf_342538 {
 
 extern t4Vector t4vect_YAxis_342538[] __asm__("t4vect_YAxis");
 
-// PORT: PS2-only VU0 inline asm (vector length via vsqrt).
-static inline float vu0Length_342538(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline void vu0Sub_342538(t4Vector& r, const t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline void vu0Scale_342538(t4Vector& r, const t4Vector& v, float s)
-{
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-}
-
 // PORT: PS2-only VU0 inline asm (matrix times vector).
 static inline void vu0Xform_342538(t4Vector& r, const t4Vector& v, const t4Matrix* m)
 {
@@ -5901,41 +5554,6 @@ static inline void vu0Xform_342538(t4Vector& r, const t4Vector& v, const t4Matri
         : "=m"(r)
         : "r"(m), "o"(v)
         : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (cross product xyz).
-static inline void vu0Cross_342538(t4Vector& r, const t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vsub.w    $vf6, $vf6, $vf6\n"
-        "sqc2      $vf6, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float vu0Dot_342538(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
 }
 
 /**
@@ -5962,29 +5580,29 @@ void cAnimTeeterNode::applyForce(const tIntersectInfo& intInfo, const t4Vector& 
         if (ents[idx].m_MeshAnim != 0) {
             const t4Matrix* animMat = getAnimMat(idx);
             const t4Matrix* pivotMat = animMat;
-            if (vu0Length_342538(force) > 100.0f) {
+            if (Vec4Length(force) > 100.0f) {
                 t4Vector leverArm;
                 t4Vector scratch;
                 t4Vector vuResult;
                 t4Vector torqueVec;
                 scratch = animMat->row[3];
-                vu0Sub_342538(vuResult, intInfo.Ipos, scratch);
+                Vec4SubOut(vuResult, intInfo.Ipos, scratch);
                 leverArm = vuResult;
                 if (TorqueScale < 0.0f) {
-                    vu0Scale_342538(vuResult, leverArm, -1.0f);
+                    Vec4ScaleOut(vuResult, leverArm, -1.0f);
                     scratch = vuResult;
                     leverArm = vuResult;
                 }
                 if ((AnimSign >> intInfo.Mesh) & 1) {
-                    vu0Scale_342538(vuResult, leverArm, -1.0f);
+                    Vec4ScaleOut(vuResult, leverArm, -1.0f);
                     scratch = vuResult;
                     leverArm = vuResult;
                 }
                 vu0Xform_342538(vuResult, t4vect_YAxis_342538[0], pivotMat);
                 scratch = vuResult;
-                vu0Cross_342538(torqueVec, leverArm, force);
+                Vec3CrossOut(torqueVec, leverArm, force);
                 vuResult = torqueVec;
-                TorqueSum += vu0Dot_342538(scratch, vuResult);
+                TorqueSum += Vec4Dot(scratch, vuResult);
             }
         }
     }
@@ -6118,23 +5736,6 @@ void cBoostModifier::update()
 INCLUDE_ASM("intersect/worldsphtree", cBoostModifier_applyDrag);
 #ifdef SKIP_ASM
 
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0Scale_3429E0(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
 extern "C" float cObjectInterface_getUpdateTime();
 
 /**
@@ -6147,7 +5748,7 @@ extern "C" float cObjectInterface_getUpdateTime();
  */
 void cBoostModifier::applyDrag(cBeing*obj)
 {
-    t4Vector newVelocity = vu0Scale_3429E0(vu0Scale_3429E0(*obj->getVelocity(), Drag + 1.0f),
+    t4Vector newVelocity = Vec4Scale(Vec4Scale(*obj->getVelocity(), Drag + 1.0f),
             cObjectInterface_getUpdateTime());
     obj->applyBoost(&newVelocity);
 }
@@ -6168,43 +5769,6 @@ public:
     virtual void v03();
     virtual void applyBoost(t4Vector* v);
 };
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0Scale(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float vu0Dot(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
 
 extern "C" float cObjectInterface_getUpdateTime();
 
@@ -6235,11 +5799,12 @@ struct sSelf_342A88 {
 void cBoostModifier::applyBoost(cBeing* pBeing)
 {
     cWsMover* obj = (cWsMover*)pBeing;
-    float speedDeficit = MaxSpeed - vu0Dot(*obj->getVelocity(), Boost);
+    float speedDeficit = MaxSpeed - Vec4Dot(*obj->getVelocity(), Boost);
     if (speedDeficit > 0.0f) {
         // PORT: takes the address of a temporary (g++ 2.95 accepts it).
         cBoostModifierState* pl = (cBoostModifierState*)&Boost;
-        setVel_342A88(obj, &vu0Scale(vu0Scale(vu0Scale(pl->Boost, speedDeficit), pl->Drag), cObjectInterface_getUpdateTime()));
+        setVel_342A88(obj, &Vec4Scale(Vec4Scale(Vec4Scale(pl->Boost, speedDeficit), pl->Drag),
+                                      cObjectInterface_getUpdateTime()));
     }
 }
 #endif

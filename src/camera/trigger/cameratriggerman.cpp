@@ -1,4 +1,5 @@
 #include "common.h"
+#include "vu0.h"
 #include "world/worldview.h"
 #include "camera/trigger/cameratriggervolumes.h"
 #include "vtable.h"
@@ -1404,71 +1405,6 @@ static inline t4Vector vu0MulVec2_F068(const sMtx_F068* m, const t4Vector& v)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector Sub_F068(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (d -= b).
-static inline void SubEq_F068(t4Vector& d, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %0\n"
-        "lqc2      $vf4, %1\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(d)
-        : "m"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector Scale_F068(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "o"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float Dot_F068(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 struct sXform_F068 {
     sVec3_F068 pos;     // 0x0
     float rot[3];       // 0xC
@@ -1549,8 +1485,8 @@ extern "C" void cCTBoundObjBox_limitPoint(const sXform_F068* t, t4Vector* point)
     vu0MulVecRow3_F068(&xform, sVec4_F068(sVec3_F068(-t->pos.x, -t->pos.y, -t->pos.z), 1.0f));
     t4Vector localPt = vu0MulVec2_F068(&xform, *point);
     localPt.w = 1.0f;
-    t4Vector dmin = Sub_F068(localPt, sVec4_F068(sVec3_F068(-t->size.x, -t->size.y, -t->size.z), 1.0f));
-    t4Vector dmax = Sub_F068(localPt, sVec4_F068(t->size.x, t->size.y, t->size.z, 1.0f));
+    t4Vector dmin = Vec4Sub(localPt, sVec4_F068(sVec3_F068(-t->size.x, -t->size.y, -t->size.z), 1.0f));
+    t4Vector dmax = Vec4Sub(localPt, sVec4_F068(t->size.x, t->size.y, t->size.z, 1.0f));
     if (cCTBoundObjBox_limitPoint_initFlag == 0) {
         D_004C5450[0] = t4vect_XAxis_F068;
         D_004C5450[1] = t4vect_YAxis_F068;
@@ -1558,14 +1494,14 @@ extern "C" void cCTBoundObjBox_limitPoint(const sXform_F068* t, t4Vector* point)
         cCTBoundObjBox_limitPoint_initFlag = 1;
     }
     for (int i = 0; i < 3; i++) {
-        t4Vector n = Scale_F068(D_004C5450[i], -1.0f);
-        float planeDist = Dot_F068(n, dmin);
+        t4Vector n = Vec4ScaleOffsettable(D_004C5450[i], -1.0f);
+        float planeDist = Vec4Dot(n, dmin);
         if (planeDist > 0.0f) {
-            SubEq_F068(localPt, Scale_F068(n, planeDist));
+            Vec4SubInPlace(localPt, Vec4ScaleOffsettable(n, planeDist));
         }
-        planeDist = Dot_F068(D_004C5450[i], dmax);
+        planeDist = Vec4Dot(D_004C5450[i], dmax);
         if (planeDist > 0.0f) {
-            SubEq_F068(localPt, Scale_F068(D_004C5450[i], planeDist));
+            Vec4SubInPlace(localPt, Vec4ScaleOffsettable(D_004C5450[i], planeDist));
         }
     }
     xform = (const sMtx_F068&)t4mat_Identity_F068;
@@ -1832,26 +1768,6 @@ static inline sCtmV_FBB8 ctmAdd_FBB8(const sCtmV_FBB8& a, const sCtmV_FBB8& b)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float ctmDot_FBB8(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline sCtmV_FBB8 ctmScale_FBB8(const sCtmV_FBB8& v, float s)
 {
@@ -1895,7 +1811,7 @@ void cCTBoundObjLine::limitPoint(t4Vector* point)
     pts[0] = ctmApplyMtx_FBB8(&xform, sCtmV_FBB8(Point[0].x, Point[0].y, Point[0].z, w1));
     pts[1] = ctmApplyMtx_FBB8(&xform, sCtmV_FBB8(Point[1].x, Point[1].y, Point[1].z, w1));
     sCtmV_FBB8 lineDir = ctmSub_FBB8(pts[1], pts[0]);
-    float lineParam = ctmDot_FBB8(ctmSub_FBB8(*point, pts[0]), lineDir) / ctmDot_FBB8(lineDir, lineDir);
+    float lineParam = Vec4Dot(ctmSub_FBB8(*point, pts[0]), lineDir) / Vec4Dot(lineDir, lineDir);
     *point = ctmAdd_FBB8(pts[0], ctmScale_FBB8(lineDir, lineParam));
 }
 #endif

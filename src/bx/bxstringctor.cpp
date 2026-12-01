@@ -1,6 +1,7 @@
 #include "vtable.h"
 #include "common.h"
 #include "minmax.h"
+#include "vu0.h"
 #include "bx/math3d.h"
 #include "ai/rider.h"
 #include "online/privatemessage.h"
@@ -2435,18 +2436,6 @@ static inline t4Vector bxVu0ScaleDir(const sBXPathSeg& seg, float s)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm (vector add-assign).
-static inline void bxVu0AddEq(t4Vector& dst, t4Vector b)
-{
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(dst)
-        : "m"(dst), "m"(b));
-}
-
 // PORT: PS2-only VU0 inline asm (vector add).
 static inline t4Vector bxVu0Add(const t4Vector& a, t4Vector b)
 {
@@ -2496,7 +2485,7 @@ t4Vector cPath::getPathPos(int* inRange, float pathParam)
         }
         pathParam -= len;
         i++;
-        bxVu0AddEq(pos, bxVu0ScaleDir(*seg, len));
+        Vec4AddInPlaceSplitByValue(pos, bxVu0ScaleDir(*seg, len));
     }
 }
 #endif

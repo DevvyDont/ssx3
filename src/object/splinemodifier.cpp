@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "vu0.h"
 #include "ai/rider.h"
 #include "object/movenode.h"
 #include "world/worldrecords.h"
@@ -173,27 +174,6 @@ static inline float fsqrt(float x)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm (normalize).
-static inline t4Vector vu0Normalize(const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2       $vf3, %1\n"
-        "vaddw.x    $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw  $vf4, $vf3, $vf3\n"
-        "vadday.x   ACC, $vf4, $vf4y\n"
-        "vmaddaz.x  ACC, $vf6, $vf4z\n"
-        "vmaddw.x   $vf4, $vf6, $vf4w\n"
-        "vrsqrt     Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2       $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-}
-
 extern "C" float func_0031C228(float);
 extern "C" void fSinCos(float* s, float* c, float angle);
 extern "C" void cSpline_getPos(void* follow, float t, void* pos, void* vel, void* acc);
@@ -295,7 +275,7 @@ void cSplineModifier::updateRootTransform()
     cSpline_getPos(((char*)&Spline), OffsetDistance, &Pos, &Dir, &DDir);
     X2 = Dir.x * Dir.x;
     Y2 = Dir.y * Dir.y;
-    t4Vector n = vu0Normalize(Dir);
+    t4Vector n = Vec4Normalize(Dir);
     if ((unsigned)(OrientType - kSplineOrient_Heading) < 2) {
         rz = ry - Atan2_9830(n.y, n.x);
     }
@@ -403,125 +383,6 @@ static inline float Sqrt_9CF8(float x)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm (normalize).
-static inline t4Vector vu0Normalize_9CF8(const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2       $vf3, %1\n"
-        "vaddw.x    $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw  $vf4, $vf3, $vf3\n"
-        "vadday.x   ACC, $vf4, $vf4y\n"
-        "vmaddaz.x  ACC, $vf6, $vf4z\n"
-        "vmaddw.x   $vf4, $vf6, $vf4w\n"
-        "vrsqrt     Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2       $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector * scalar).
-static inline t4Vector vu0Scale_9CF8(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix * vector).
-static inline t4Vector vu0MulMat_9CF8(const t4Matrix* m, const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf8, %2\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "sqc2      $vf12, %0\n"
-        : "=m"(r)
-        : "r"(m), "m"(v)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4Vector vu0Sub_9CF8(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4Vector vu0Add_9CF8(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (cross product, w = 0).
-static inline t4Vector vu0Cross_9CF8(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vsub.w    $vf6, $vf6, $vf6\n"
-        "sqc2      $vf6, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a += b).
-static inline void vu0AddTo_9CF8(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %0\n"
-        "lqc2      $vf4, %1\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(a)
-        : "m"(b)
-        : "memory");
-}
-
 /**
  * Adds the spline modifier's motion to an intersect info: the velocity at the hit point and the angular
  * velocity.
@@ -554,16 +415,16 @@ void cSplineModifier::updateIntersectInfo(tIntersectInfo& body)
         rateZ *= ddirY / dirX - Dir.y * ddirX / selfX2;
         rateY = (1.0f / Sqrt_9CF8(sum)) * (DDir.z - Dir.z * (ddirX + ddirY) / sum);
     }
-    t4Vector vel = vu0Scale_9CF8(vu0Normalize_9CF8(Dir), state->Velocity);
+    t4Vector vel = Vec4Scale(Vec4Normalize(Dir), state->Velocity);
     t4Vector w;
     w.x = 0.0f;
     w.z = rateZ * Velocity;
     w.y = rateY * Velocity;
     w.w = 0.0f;
-    w = vu0MulMat_9CF8(&(*(&Transform)), w);
-    t4Vector relPos = vu0Sub_9CF8(body.Ipos, Pos);
-    vu0AddTo_9CF8(body.Ivel, vu0Add_9CF8(vel, vu0Cross_9CF8(relPos, w)));
-    vu0AddTo_9CF8(body.Iangvel, w);
+    w = Mat4MulVec(&(*(&Transform)), w);
+    t4Vector relPos = Vec4Sub(body.Ipos, Pos);
+    Vec4AddInPlace(body.Ivel, Vec4Add(vel, Vec3Cross(relPos, w)));
+    Vec4AddInPlace(body.Iangvel, w);
 }
 #endif
 
@@ -1131,36 +992,6 @@ INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_updateOverlapSystem);
 extern "C" void* cObjectInterface_getNash();
 extern "C" void nash_Nash_movenode(void* world, int type, void* id, tBoundBox* box, tBoundBox* old);
 
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4Vector vu0Sub_A918(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4Vector vu0Add_A918(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
 static inline t4Vector instPos_A918(cMultiSplineModifier* self, int i)
 {
     return *(t4Vector*)&self->NodeInst[i]->m_fmTransform.m[3][0];
@@ -1202,8 +1033,8 @@ void cMultiSplineModifier::updateOverlapSystem()
         ext.y = halfSize;
         ext.z = halfSize;
         ext.w = 0.0f;
-        (*(&Nodes[i].BoundBox.MinPoint)) = vu0Sub_A918(instPos_A918(this, i), ext);
-        (*(&Nodes[i].BoundBox.MaxPoint)) = vu0Add_A918(instPos_A918(this, i), ext);
+        (*(&Nodes[i].BoundBox.MinPoint)) = Vec4Sub(instPos_A918(this, i), ext);
+        (*(&Nodes[i].BoundBox.MaxPoint)) = Vec4Add(instPos_A918(this, i), ext);
         void* id = ((char*)NodeInst[i]);
         nash_Nash_movenode(cObjectInterface_getNash(), 0, id, &Nodes[i].BoundBox, &old);
         setMin_A918((tInstanceRecord*)NodeInst[i], (*(&Nodes[i].BoundBox.MinPoint)));
@@ -1436,27 +1267,6 @@ static inline float Sqrt_AC20(float x)
 {
     float r;
     __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (normalize).
-static inline t4Vector vu0Normalize_AC20(const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2       $vf3, %1\n"
-        "vaddw.x    $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw  $vf4, $vf3, $vf3\n"
-        "vadday.x   ACC, $vf4, $vf4y\n"
-        "vmaddaz.x  ACC, $vf6, $vf4z\n"
-        "vmaddw.x   $vf4, $vf6, $vf4w\n"
-        "vrsqrt     Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2       $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
     return r;
 }
 
@@ -1894,30 +1704,6 @@ static inline tSplineRecord* splineRecord_B708(const unsigned int& id)
     return refToTrack_B708(*(unsigned int*)&table->m_pCacheTable[8].m_pDataTag[id >> 8]);
 }
 
-// PORT: PS2-only VU0 inline asm (a -= b).
-static inline void subEq_B708(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %0\n"
-        "lqc2      $vf4, %1\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(a)
-        : "m"(b));
-}
-
-// PORT: PS2-only VU0 inline asm (a += b).
-static inline void addEq_B708(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %0\n"
-        "lqc2      $vf4, %1\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(a)
-        : "m"(b));
-}
-
 static inline tBoundBox getBox_B708(const tInstanceRecord* m)
 {
     tBoundBox b;
@@ -1944,8 +1730,8 @@ static inline void grow_B708(tBoundBox& box, float d)
     pad.y = d;
     pad.z = d;
     pad.w = 0.0f;
-    subEq_B708(*(&box.MinPoint), pad);
-    addEq_B708(*(&box.MaxPoint), pad);
+    Vec4SubInPlaceNoClobber(*(&box.MinPoint), pad);
+    Vec4AddInPlaceNoClobber(*(&box.MaxPoint), pad);
 }
 
 /**
@@ -1989,8 +1775,8 @@ extern "C" char* cRailModifier_cRailModifier(cRailModifier* self, tAddRailData* 
         margin.y = 100.0f;
         margin.z = 100.0f;
         margin.w = 0.0f;
-        subEq_B708((*(&(((&self->BoundBox)))->MinPoint)), margin);
-        addEq_B708((*(&(((&self->BoundBox)))->MaxPoint)), margin);
+        Vec4SubInPlaceNoClobber((*(&(((&self->BoundBox)))->MinPoint)), margin);
+        Vec4AddInPlaceNoClobber((*(&(((&self->BoundBox)))->MaxPoint)), margin);
     }
     cRailModifier_buildXform(((char*)self));
     self->updateBoundBox();
@@ -2346,22 +2132,6 @@ static inline void vecSubEq_C040(t4Vector& a, const t4Vector& b)
         : "memory");
 }
 
-// PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (a += b, 4 floats).
-static inline void vecAddEq_C040(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        ".set pop\n"
-        : "=m"(a)
-        : "m"(a), "m"(b)
-        : "memory");
-}
-
 /**
  * Refreshes a rail modifier's bound box from its instance node's box, grown by 100 on each side.
  *
@@ -2382,7 +2152,7 @@ void cRailModifier::updateBoundBox()
         margin.z = 100.0f;
         margin.w = 0.0f;
         vecSubEq_C040((*(&(*(&BoundBox)).MinPoint)), margin);
-        vecAddEq_C040((*(&(*(&BoundBox)).MaxPoint)), margin);
+        Vec4AddInPlaceSplitNoReorder((*(&(*(&BoundBox)).MaxPoint)), margin);
     }
 }
 #endif

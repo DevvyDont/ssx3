@@ -1,6 +1,7 @@
 #include "vtable.h"
 #include "common.h"
 #include "minmax.h"
+#include "vu0.h"
 #include "ai/controlcmd.h"
 #include "world/instancerecord.h"
 #include "world/patchrecord.h"
@@ -829,169 +830,14 @@ static inline sQuatW AxisAngleL_D660(const t4Vector& axis, float angle)
     return q;
 }
 
-// PORT: PS2-only VU0 inline asm (vector * scalar).
-static inline t4Vector Scale_D660(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector Add_D660(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a += b).
-static inline void AddEq_D660(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %0\n"
-        "lqc2      $vf4, %1\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(a)
-        : "m"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector Sub_D660(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float Dot_D660(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 static inline float DotV_D660(t4Vector a, const t4Vector& b)
 {
-    return Dot_D660(a, b);
+    return Vec4Dot(a, b);
 }
 
 static inline t4Vector SubV_D660(sVecP_D660 a, const t4Vector& b)
 {
-    return Sub_D660(*(t4Vector*)&a, b);
-}
-
-// PORT: PS2-only VU0 inline asm (cross product, w = 0).
-static inline t4Vector Cross_D660(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vsub.w    $vf6, $vf6, $vf6\n"
-        "sqc2      $vf6, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector length).
-static inline float Length_D660(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (in-place vector divided by scalar).
-static inline void DivEq_D660(t4Vector& v, float s)
-{
-    int t;
-    __asm__(
-        "mfc1      %1, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %0\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf4, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(v), "=&r"(t)
-        : "f"(s));
-}
-
-// PORT: PS2-only VU0 inline asm (normalize via rsqrt).
-static inline t4Vector Normalize_D660(const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
+    return Vec4Sub(*(t4Vector*)&a, b);
 }
 
 // PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
@@ -1066,8 +912,8 @@ void cRider::putAt(const t4Vector* pos, const float* dir, float drop, int anim)
     mVisitedIds[0] = 0xFFFFFFFF;
     if (drop >= 0.0f)
     {
-        t4Vector lo = Add_D660(*pos, Scale_D660(t4vect_ZAxis_D660, -7000.0f));
-        t4Vector hi = Add_D660(*pos, Scale_D660(t4vect_ZAxis_D660, 200.0f));
+        t4Vector lo = Vec4Add(*pos, Vec4Scale(t4vect_ZAxis_D660, -7000.0f));
+        t4Vector hi = Vec4Add(*pos, Vec4Scale(t4vect_ZAxis_D660, 200.0f));
         tIntersectInfo hit;
         cWorldLine ray(lo, hi, 0.9791666865348816f, kIntPrecision_High);
         if (cBXNash_terrainIntersect1_D660(SSXApp->Game->BXNash, &ray, &hit, 0) >= 0.0f)
@@ -1075,25 +921,25 @@ void cRider::putAt(const t4Vector* pos, const float* dir, float drop, int anim)
             placePos = hit.Ipos;
             n = hit.Inorm;
         }
-        AddEq_D660(placePos, Scale_D660(t4vect_ZAxis_D660, drop));
+        Vec4AddInPlace(placePos, Vec4Scale(t4vect_ZAxis_D660, drop));
     }
     mPosition = placePos;
     *(sQuatW*)&mRotation = AxisAngle_D660(t4vect_ZAxis_D660, angle - 1.5707963705062866f);
     mUseRootPoseOverride = 0;
-    t4Vector axis = Cross_D660(t4vect_ZAxis_D660, n);
-    float len = Length_D660(axis);
+    t4Vector axis = Vec3Cross(t4vect_ZAxis_D660, n);
+    float len = Vec4Length(axis);
     if (len > 0.0010000000474974513f)
     {
-        DivEq_D660(axis, len);
+        Vec4DivInPlaceNoClobber(axis, len);
         sQuatW tiltRot = AxisAngleL_D660(axis, func_0031C128(MinOf(len, 1.0f)));
         mRotation = QuatMul_D660(tiltRot, mRotation);
     }
     updateOrientationImplicit();
     mGroundNormal = n;
     GroundVelocity = t4vect_Zero_D660;
-    mGroundForward = Normalize_D660(SubV_D660(mMatrix.row[1], Scale_D660(mGroundNormal, DotV_D660(mMatrix.row[1],
+    mGroundForward = Vec4Normalize(SubV_D660(mMatrix.row[1], Vec4Scale(mGroundNormal, DotV_D660(mMatrix.row[1],
             mGroundNormal))));
-    mGroundSide = Cross_D660(mGroundNormal, mGroundForward);
+    mGroundSide = Vec3Cross(mGroundNormal, mGroundForward);
     mVelocity = t4vect_Zero_D660;
     mGroundContactPoint = mPosition;
     mSurfaceType = 0;
@@ -1175,37 +1021,6 @@ extern "C" float cRider_getStartGateHorizOffset(void* self);
 // The unit declares cRider_putAt later with its own vector type; bind it by asm label.
 void cRider_putAt_11DD98(void* self, t4Vector* a, t4Vector* b, int n, float t) __asm__("cRider_putAt");
 
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0Scale_11DD98(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector add-assign).
-static inline void vu0AddEq_11DD98(t4Vector& dst, t4Vector b)
-{
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        ".set pop\n"
-        : "=m"(dst)
-        : "m"(dst), "m"(b));
-}
-
 /**
  * Places the rider at its backcountry drop-off point.
  *
@@ -1226,7 +1041,7 @@ void cRider::putAtDropOffBC()
     pos.y = startPoint[3];
     pos.z = startPoint[4];
     pos.w = 1.0f;
-    vu0AddEq_11DD98(pos, vu0Scale_11DD98(dir, cRider_getStartGateHorizOffset(this)));
+    Vec4AddInPlaceSplitByValueNoReorder(pos, Vec4ScaleNoClobber(dir, cRider_getStartGateHorizOffset(this)));
     cRider_putAt_11DD98(this, &pos, &dir, 287, 2999.942626953125f);
 }
 #endif
@@ -5304,51 +5119,6 @@ extern t4Vector t4vect_ZAxis_3F38 __asm__("t4vect_ZAxis");
 
 extern "C" float cBXNash_terrainIntersect1(void* self, cWorldLine* ray, tIntersectInfo* out, int a3);
 
-// PORT: PS2-only VU0 inline asm (vector * scalar).
-static inline t4Vector Scale_3F38(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector Add_3F38(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (in-place vector add).
-static inline void AddTo_3F38(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(a)
-        : "m"(a), "m"(b)
-        : "memory");
-}
-
 /**
  * Returns where the rider should end up after its NIS, snapped to the ground.
  *
@@ -5449,13 +5219,13 @@ t4Vector cRider::GetNISEndPosition()
         lift = 2999.942626953125f;
         break;
     }
-    t4Vector lo = Add_3F38(pos, Scale_3F38(t4vect_ZAxis_3F38, -7000.0f));
-    t4Vector hi = Add_3F38(pos, Scale_3F38(t4vect_ZAxis_3F38, 200.0f));
+    t4Vector lo = Vec4Add(pos, Vec4Scale(t4vect_ZAxis_3F38, -7000.0f));
+    t4Vector hi = Vec4Add(pos, Vec4Scale(t4vect_ZAxis_3F38, 200.0f));
     tIntersectInfo hit;
     cWorldLine ray(lo, hi, 0.9791666865348816f, kIntPrecision_High);
     if (cBXNash_terrainIntersect1(SSXApp->Game->BXNash, &ray, &hit, 0) >= 0.0f)
         pos = hit.Ipos;
-    AddTo_3F38(pos, Scale_3F38(t4vect_ZAxis_3F38, lift));
+    Vec4AddInPlaceSplit(pos, Vec4Scale(t4vect_ZAxis_3F38, lift));
     return pos;
 }
 #endif
@@ -5507,135 +5277,9 @@ extern t4Vector t4vect_ZAxis_42B0 __asm__("t4vect_ZAxis");
 extern "C" float cOverlapList_terrainIntersect1(void* coll, cWorldLine* ray, tIntersectInfo* hit, int flags);
 void cRiderHandler_recordSprayBurst_42B0(void* self, void* a, void* b, int c, float x) __asm__("cRiderHandler_recordSprayBurst__FPv");
 
-// PORT: PS2-only VU0 inline asm (vector length).
-static inline float Length_42B0(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float Dot_42B0(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector * scalar).
-static inline t4Vector Scale_42B0(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector Add_42B0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector Sub_42B0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (cross product, w = 0).
-static inline t4Vector Cross_42B0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vsub.w    $vf6, $vf6, $vf6\n"
-        "sqc2      $vf6, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (normalize via rsqrt).
-static inline t4Vector Normalize_42B0(const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-}
-
 static inline float DotV_42B0(t4Vector a, const t4Vector& b)
 {
-    return Dot_42B0(a, b);
+    return Vec4Dot(a, b);
 }
 
 
@@ -5648,7 +5292,7 @@ struct sVecP_42B0 {
 
 static inline t4Vector SubV_42B0(sVecP_42B0 a, const t4Vector& b)
 {
-    return Sub_42B0(*(t4Vector*)&a, b);
+    return Vec4Sub(*(t4Vector*)&a, b);
 }
 
 // PORT: the unit declares cRider_SetNISGroundVectors(void*, void*); this definition binds the cRider* view by asm
@@ -5675,11 +5319,11 @@ static inline t4Vector SubV_42B0(sVecP_42B0 a, const t4Vector& b)
  */
 void cRider::SetNISGroundVectors(void* pRiderPos)
 {
-    float speed = Length_42B0(*getVelocity());
+    float speed = Vec4Length(*getVelocity());
     float sideOffset = mAnimModel->ScaleVect.x * (mSlewed[0].cur * 45.0f);
-    t4Vector probeBase = Add_42B0(*(t4Vector*)pRiderPos, Scale_42B0(*(&mGroundSide), sideOffset));
-    t4Vector lo = Add_42B0(probeBase, Scale_42B0(*(&mGroundNormal), -100.0f));
-    t4Vector hi = Add_42B0(probeBase, Scale_42B0(*(&mGroundNormal), 200.0f));
+    t4Vector probeBase = Vec4Add(*(t4Vector*)pRiderPos, Vec4Scale(*(&mGroundSide), sideOffset));
+    t4Vector lo = Vec4Add(probeBase, Vec4Scale(*(&mGroundNormal), -100.0f));
+    t4Vector hi = Vec4Add(probeBase, Vec4Scale(*(&mGroundNormal), 200.0f));
     tIntersectInfo hit;
     cWorldLine ray(lo, hi, 0.5f, kIntPrecision_High);
     float hitDist = cOverlapList_terrainIntersect1(mOverlapList, &ray, &hit, 0);
@@ -5696,9 +5340,9 @@ void cRider::SetNISGroundVectors(void* pRiderPos)
         mOnGroundNIS = 0;
         *(&mGroundNormal) = t4vect_ZAxis_42B0;
         *(&GroundVelocity) = t4vect_Zero_42B0;
-        *(&mGroundForward) = Normalize_42B0(SubV_42B0(*(&mMatrix.row[1]), Scale_42B0(*(&mGroundNormal),
+        *(&mGroundForward) = Vec4Normalize(SubV_42B0(*(&mMatrix.row[1]), Vec4Scale(*(&mGroundNormal),
                 DotV_42B0(*(&mMatrix.row[1]), *(&mGroundNormal)))));
-        *(&mGroundSide) = Cross_42B0(*(&mGroundNormal), *(&mGroundForward));
+        *(&mGroundSide) = Vec3Cross(*(&mGroundNormal), *(&mGroundForward));
         mSurfaceType = 0;
         mAudioBraking = 0.0f;
         mAudioEdging = 0.0f;
@@ -5708,7 +5352,7 @@ void cRider::SetNISGroundVectors(void* pRiderPos)
         return;
     }
     if (mNISShowBoardVisualFX != 0 && mOnGroundNIS == 0) {
-        cRiderHandler_recordSprayBurst_42B0(mRiderHandler, &hit, &hit.Inorm, hit.Stype, Length_42B0(hit.Ivel));
+        cRiderHandler_recordSprayBurst_42B0(mRiderHandler, &hit, &hit.Inorm, hit.Stype, Vec4Length(hit.Ivel));
     }
     mOnGroundNIS = 1;
     mSurfaceType = hit.Stype;
@@ -5717,10 +5361,10 @@ void cRider::SetNISGroundVectors(void* pRiderPos)
     *(&mGroundNormal) = hit.Inorm;
     *(&mGroundContactPoint) = hit.Ipos;
     *(&GroundVelocity) = hit.Ivel;
-    *(&mGroundForward) = Normalize_42B0(SubV_42B0(*(&mMatrix.row[1]), Scale_42B0(*(&mGroundNormal),
+    *(&mGroundForward) = Vec4Normalize(SubV_42B0(*(&mMatrix.row[1]), Vec4Scale(*(&mGroundNormal),
             DotV_42B0(*(&mMatrix.row[1]), *(&mGroundNormal)))));
-    *(&mGroundSide) = Cross_42B0(*(&mGroundNormal), *(&mGroundForward));
-    SnowOffset = Dot_42B0(Sub_42B0(probeBase, hit.Ipos), *(&mGroundNormal));
+    *(&mGroundSide) = Vec3Cross(*(&mGroundNormal), *(&mGroundForward));
+    SnowOffset = Vec4Dot(Vec4Sub(probeBase, hit.Ipos), *(&mGroundNormal));
     float speedDrop = mLastSpeed - speed;
     mAudioBraking = 0.0f;
     if (speedDrop < mAudioBraking) {
@@ -6116,18 +5760,6 @@ INCLUDE_ASM("ai/rider", cRider_applyBoost);
 extern "C" void cAirPredictor_startLaunchIntoAir(void* self, void* a, void* b, float t);
 
 
-// PORT: PS2-only VU0 inline asm (a += b).
-static inline void riderAddEq_001250A8(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(a)
-        : "m"(a), "m"(b));
-}
-
 /**
  * Adds an impulse to the rider's velocity, relaunching its air prediction when airborne.
  *
@@ -6139,7 +5771,7 @@ static inline void riderAddEq_001250A8(t4Vector& a, const t4Vector& b)
 void cRider::applyBoost(t4Vector* impulse)
 {
     t4Vector* velocity = (&mVelocity);
-    riderAddEq_001250A8(*velocity, *impulse);
+    Vec4AddInPlaceSplitNoClobber(*velocity, *impulse);
     if (getMotionState() == MS_Air)
         cAirPredictor_startLaunchIntoAir(mAirPredictor, &mPosition, velocity, 3333.33349609375f);
 }
@@ -6428,43 +6060,6 @@ extern float cSinCosTable_gSinCosTable[];
 
 
 
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float Dot_125970(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (v * s).
-static inline t4Vector Scale_125970(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
 /**
  * Pushes a human rider along the wind of its environment.
  *
@@ -6490,10 +6085,10 @@ void cRider::updateWind()
         int idx = (int)(ang * 81.4873275756836f) & 0x1FF;
         dir.y = cSinCosTable_gSinCosTable[idx];
         dir.x = cSinCosTable_gSinCosTable[idx + 0x80];
-        float speedDeficit = speed - Dot_125970(*(&mVelocity), dir);
+        float speedDeficit = speed - Vec4Dot(*(&mVelocity), dir);
         if (speedDeficit > dir.z)
         {
-            t4Vector imp = Scale_125970(Scale_125970(dir, speedDeficit), 0.015000000596046448f);
+            t4Vector imp = Vec4Scale(Vec4Scale(dir, speedDeficit), 0.015000000596046448f);
             applyBoost(&imp);
         }
     }

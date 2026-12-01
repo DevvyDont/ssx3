@@ -1,4 +1,5 @@
 #include "common.h"
+#include "vu0.h"
 #include "render/particle.h"
 #include "be/beinterface.h"
 #include "visualfx/attachedemitterfx.h"
@@ -150,27 +151,6 @@ static inline t4VectorXYZW Add_5400(const t4Vector& a, const t4Vector& b)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float Length_5400(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
 // The translation row of a matrix. Same-layout cast: t4VectorXYZW only adds constructors to t4Vector.
 static inline t4VectorXYZW Trans_5400(const t4Matrix& m)
 {
@@ -282,7 +262,7 @@ cIrradiance* cWorldLightMan::getRealTimeLights(tInstanceRecord* obj, int force)
         } else {
             pos = ObjPos_5400(obj);
         }
-        float moveDist = Length_5400(Sub_5400(pos, node->pos));
+        float moveDist = Vec4Length(Sub_5400(pos, node->pos));
         if (10.0f < moveDist) moved = 1;
         if (500.0f < moveDist) reload = 1;
     }
@@ -781,95 +761,6 @@ struct sVE6518 {
 
 
 
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float len6518(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (normalize via rsqrt).
-static inline t4Vector norm6518(const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector * scalar).
-static inline t4Vector scale6518(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (in-place v *= s).
-static inline void scaleEq6518(t4Vector& v, float s)
-{
-    int t;
-    __asm__(
-        "mfc1      %1, %2\n"
-        "lqc2      $vf4, %0\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(v), "=&r"(t)
-        : "f"(s)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4Vector add6518(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
 
 /**
  * Runs the rider's cheat for a tick: reads the entered inputs and, while the cheat is on, applies its rider
@@ -920,26 +811,26 @@ void cCheatFX::update()
     if (!(0.0f < curRider->mBoostStrength)) {
         return;
     }
-    float len = len6518(curRider->mVelocity);
+    float len = Vec4Length(curRider->mVelocity);
     if (len < curRider->mBoostMaxSpeed && len != 0.0f) {
-        curRider->mVelocity = norm6518(curRider->mVelocity);
-        scaleEq6518(mVelocity,
+        curRider->mVelocity = Vec4Normalize(curRider->mVelocity);
+        Vec4ScaleInPlace(mVelocity,
                 mBoostMaxSpeed * mCheatSpeedLerp + len * (1.0f - mCheatSpeedLerp));
-        len = len6518(mVelocity);
+        len = Vec4Length(mVelocity);
     }
     curRider = this;
     if (curRider->mCheatSteerAlign == 0.0f) {
         return;
     }
-    if (!(0.0010000000474974513f < len6518(curRider->mGroundForward))) {
+    if (!(0.0010000000474974513f < Vec4Length(curRider->mGroundForward))) {
         return;
     }
-    if (!(9.999999747378752e-05f < len6518(curRider->mVelocity))) {
+    if (!(9.999999747378752e-05f < Vec4Length(curRider->mVelocity))) {
         return;
     }
-    curRider->mVelocity = add6518(scale6518(norm6518(curRider->mGroundForward),
+    curRider->mVelocity = Vec4Add(Vec4Scale(Vec4Normalize(curRider->mGroundForward),
             len * mCheatSteerAlign),
-                     scale6518(norm6518(mVelocity), len * (1.0f - mCheatSteerAlign)));
+                     Vec4Scale(Vec4Normalize(mVelocity), len * (1.0f - mCheatSteerAlign)));
     curRider = this;
     if (curRider->mVelocity.x < 0.0f && curRider->mVelocity.x >= 0.0f) {
         curRider->mVelocity = t4vect_Origin;

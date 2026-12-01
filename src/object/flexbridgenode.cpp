@@ -1,6 +1,7 @@
 #include "vtable.h"
 #include "common.h"
 #include "minmax.h"
+#include "vu0.h"
 #include "intersect/worldinttypes.h"
 #include "world/worldrecords.h"
 #include "world/worldcache.h"
@@ -257,21 +258,6 @@ INCLUDE_ASM("object/flexbridgenode", cFlexBridgeNode_applyForce);
 
 
 
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector vu0Sub_6E38(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline t4Vector vu0Scale_6E38(float s, const t4Vector& v)
 {
@@ -289,80 +275,6 @@ static inline t4Vector vu0Scale_6E38(float s, const t4Vector& v)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm (normalize via rsqrt).
-static inline t4Vector vu0Norm_6E38(const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix * vector).
-static inline t4Vector vu0MulMat_6E38(const t4Matrix* m, const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf8, %2\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "sqc2      $vf12, %0\n"
-        : "=m"(r)
-        : "r"(m), "m"(v)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float vu0Dot_6E38(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector add-assign).
-static inline void vu0AddEq_6E38(t4Vector& dst, t4Vector b)
-{
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(dst)
-        : "m"(dst), "m"(b));
-}
-
 static inline t4Vector Pos_6E38(const t4Matrix* m)
 {
     return m->row[3];
@@ -371,7 +283,7 @@ static inline t4Vector Pos_6E38(const t4Matrix* m)
 static inline t4Vector ToLocal_6E38(const t4Matrix* m, const t4Vector& v)
 {
     t4Vector r;
-    t4Vector f = vu0Sub_6E38(v, vu0Scale_6E38(v.w, Pos_6E38(m)));
+    t4Vector f = Vec4Sub(v, vu0Scale_6E38(v.w, Pos_6E38(m)));
     r.x = m->row[0].x * f.x + m->row[0].y * f.y + m->row[0].z * f.z;
     r.y = m->row[1].x * f.x + m->row[1].y * f.y + m->row[1].z * f.z;
     r.z = m->row[2].x * f.x + m->row[2].y * f.y + m->row[2].z * f.z;
@@ -381,7 +293,7 @@ static inline t4Vector ToLocal_6E38(const t4Matrix* m, const t4Vector& v)
 
 static inline float Torque_6E38(float k, const t4Vector& a, const t4Vector& b)
 {
-    return k * vu0Dot_6E38(a, b);
+    return k * Vec4Dot(a, b);
 }
 
 /**
@@ -401,13 +313,13 @@ void cFlexBridgeNode::applyForce(const tIntersectInfo& intInfo, const t4Vector& 
         return;
     }
     const t4Matrix* transform = getRootTransform();
-    t4Vector relPos = vu0Sub_6E38(intInfo.Ipos, Pos_6E38(transform));
-    t4Vector y = vu0MulMat_6E38(transform, vu0Norm_6E38(*(&data->BottomRightOffset)));
-    t4Vector n = vu0MulMat_6E38(transform, (data->FaceNorms)[intInfo.Face]);
-    float yoffset = vu0Dot_6E38(relPos, y);
+    t4Vector relPos = Vec4Sub(intInfo.Ipos, Pos_6E38(transform));
+    t4Vector y = Mat4MulVec(transform, Vec4Normalize(*(&data->BottomRightOffset)));
+    t4Vector n = Mat4MulVec(transform, (data->FaceNorms)[intInfo.Face]);
+    float yoffset = Vec4Dot(relPos, y);
     int seg = intInfo.Face / 2;
     tSpringNode* pNode = data->Mesh.Nodes;
-    vu0AddEq_6E38(pNode[seg].F, vu0Scale_6E38(data->Mesh.ForceScale, ToLocal_6E38(transform, force)));
+    Vec4AddInPlaceSplitByValue(pNode[seg].F, vu0Scale_6E38(data->Mesh.ForceScale, ToLocal_6E38(transform, force)));
     pNode[seg].T += Torque_6E38(data->Mesh.TorqueScale, n, force) * yoffset;
 }
 #endif
@@ -417,46 +329,6 @@ INCLUDE_ASM("object/flexbridgenode", cFlexBridgeNode_updateIntersectInfo);
 #ifdef SKIP_ASM
 
 extern t4Vector t4vect_XAxis_70D0 __asm__("t4vect_XAxis");
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4Vector vu0Sub_70D0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4Vector vu0Add_70D0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a += b).
-static inline void vu0AddEq_70D0(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %0\n"
-        "lqc2      $vf4, %1\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(a)
-        : "m"(b));
-}
 
 // PORT: PS2-only VU0 inline asm (*v * s).
 static inline t4Vector vu0ScaleP_70D0(const t4Vector* v, float s)
@@ -494,22 +366,6 @@ static inline t4Vector vu0MtxMul_70D0(const t4Vector* m, const t4Vector& v)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm (cross product, w = 0).
-static inline t4Vector vu0Cross_70D0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vsub.w    $vf6, $vf6, $vf6\n"
-        "sqc2      $vf6, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 struct sFlVE_70D0 {
     short delta;
     short index;
@@ -542,10 +398,10 @@ void cFlexBridgeNode::updateIntersectInfo(tIntersectInfo& intInfo)
         t4Vector* matrix = (t4Vector*)getRootTransform();
         tSpringNode* entry = (tSpringNode*)(pairIndex * 0x50 + (int)ents);
         t4Vector axisVec = vu0MtxMul_70D0(matrix, vu0ScaleP_70D0(&t4vect_XAxis_70D0, entry->W));
-        t4Vector arm = vu0Sub_70D0(intInfo.Ipos, vu0MtxMul_70D0(matrix, entry->P));
-        t4Vector pointVelocity = vu0Add_70D0(vu0MtxMul_70D0(matrix, entry->V), vu0Cross_70D0(arm, axisVec));
-        vu0AddEq_70D0(intInfo.Ivel, pointVelocity);
-        vu0AddEq_70D0(intInfo.Iangvel, axisVec);
+        t4Vector arm = Vec4SubNoClobber(intInfo.Ipos, vu0MtxMul_70D0(matrix, entry->P));
+        t4Vector pointVelocity = Vec4AddNoClobber(vu0MtxMul_70D0(matrix, entry->V), Vec3CrossNoClobber(arm, axisVec));
+        Vec4AddInPlaceNoClobber(intInfo.Ivel, pointVelocity);
+        Vec4AddInPlaceNoClobber(intInfo.Iangvel, axisVec);
     }
 }
 #endif
@@ -778,133 +634,6 @@ static inline float X_75D8(const t4Vector& v) { return v.x; }
 static inline float Y_75D8(const t4Vector& v) { return v.y; }
 static inline float Z_75D8(const t4Vector& v) { return v.z; }
 
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float Length_75D8(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (v * s).
-static inline t4Vector Scale_75D8(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4Vector Add_75D8(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4Vector Sub_75D8(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (cross product, w = 0).
-static inline t4Vector Cross_75D8(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vsub.w    $vf6, $vf6, $vf6\n"
-        "sqc2      $vf6, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (normalize via rsqrt).
-static inline t4Vector Normalize_75D8(const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix * vector).
-static inline t4Vector MulMat_75D8(const t4Matrix* m, const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf8, %2\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "sqc2      $vf12, %0\n"
-        : "=m"(r)
-        : "r"(m), "m"(v)
-        : "memory");
-    return r;
-}
-
 /**
  * Re-poses a flexible bridge's strip from its spring nodes and updates the mesh and the space hash.
  *
@@ -919,8 +648,8 @@ void cFlexBridgeNode::updateGrid()
 {
     cFlexBridgeNode* self = this;
     int n = self->Mesh.Width;
-    t4Vector upRef = Scale_75D8(t4vect_ZAxis, Length_75D8(self->BottomRightOffset));
-    t4Vector sideRef = Scale_75D8(t4vect_ZAxis, Length_75D8(self->BottomLeftOffset));
+    t4Vector upRef = Vec4Scale(t4vect_ZAxis, Vec4Length(self->BottomRightOffset));
+    t4Vector sideRef = Vec4Scale(t4vect_ZAxis, Vec4Length(self->BottomLeftOffset));
     int nverts = n * 2;
     int ntris = (n - 1) * 2;
     tSpringNode* node = self->Mesh.Nodes;
@@ -929,18 +658,18 @@ void cFlexBridgeNode::updateGrid()
         float sinAngle, cosAngle;
         fSinCos(&sinAngle, &cosAngle, node->O);
         self->Verts[i] =
-            Add_75D8(Add_75D8(node->P, Scale_75D8(self->BottomRightOffset, cosAngle)), Scale_75D8(upRef, sinAngle));
+            Vec4Add(Vec4Add(node->P, Vec4Scale(self->BottomRightOffset, cosAngle)), Vec4Scale(upRef, sinAngle));
         self->Verts[n + i] =
-            Sub_75D8(Add_75D8(node->P, Scale_75D8(self->BottomLeftOffset, cosAngle)), Scale_75D8(sideRef, sinAngle));
+            Vec4Sub(Vec4Add(node->P, Vec4Scale(self->BottomLeftOffset, cosAngle)), Vec4Scale(sideRef, sinAngle));
         node++;
     }
     int k;
     int j = 0;
     for (k = 0; k < ntris; k += 2) {
-        self->FaceNorms[k] = Normalize_75D8(Cross_75D8(Sub_75D8(self->Verts[n + j + 1], self->Verts[j]),
-                                                       Sub_75D8(self->Verts[n + j], self->Verts[j])));
-        self->FaceNorms[k + 1] = Normalize_75D8(Cross_75D8(Sub_75D8(self->Verts[j + 1], self->Verts[j]),
-                                                           Sub_75D8(self->Verts[n + j + 1], self->Verts[j])));
+        self->FaceNorms[k] = Vec4Normalize(Vec3Cross(Vec4Sub(self->Verts[n + j + 1], self->Verts[j]),
+                                                     Vec4Sub(self->Verts[n + j], self->Verts[j])));
+        self->FaceNorms[k + 1] = Vec4Normalize(Vec3Cross(Vec4Sub(self->Verts[j + 1], self->Verts[j]),
+                                                         Vec4Sub(self->Verts[n + j + 1], self->Verts[j])));
         j++;
     }
     tBoundBox* box = (&self->BoundBox);
@@ -950,7 +679,7 @@ void cFlexBridgeNode::updateGrid()
     t4Matrix* matrix = (t4Matrix*)self->getRootTransform();
     for (int vertexIndex = 0; vertexIndex < nverts; vertexIndex++) {
         pos[vertexIndex] = self->Verts[vertexIndex];
-        t4Vector w = MulMat_75D8(matrix, self->Verts[vertexIndex]);
+        t4Vector w = Mat4MulVec(matrix, self->Verts[vertexIndex]);
         minX = X_75D8(w) < minX ? X_75D8(w) : minX;
         maxX = maxX < X_75D8(w) ? X_75D8(w) : maxX;
         minY = Y_75D8(w) < minY ? Y_75D8(w) : minY;
@@ -1338,47 +1067,6 @@ static inline t4VectorCtor fbScale_8290(const t4Vector& v, float s)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float fbDot_8290(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float fbLength_8290(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
 // PORT: PS2-only VU0 inline asm (normalize via rsqrt).
 static inline t4VectorCtor fbNormalize_8290(const t4Vector& v)
 {
@@ -1507,15 +1195,15 @@ void cFlexRailNode::splineIntersect(const t4Vector* minBpos, const t4Vector* max
         t4VectorCtor tmp;
         const t4Matrix& mat = Mats[seg];
         lastp = splineEval_8290(mat, x0);
-        float cd = fbLength_8290(fbSub_8290(*bpos, lastp));
+        float cd = Vec4Length(fbSub_8290(*bpos, lastp));
         int ci = 0;
         for (i = 1; i < 5; i++) {
             nextp = splineEval_8290(mat, i * 0.25f);
             tmp = fbSub_8290(nextp, lastp);
-            float chordParam = fbDot_8290(fbSub_8290(*bpos, lastp), tmp) / fbDot_8290(tmp, tmp);
+            float chordParam = Vec4Dot(fbSub_8290(*bpos, lastp), tmp) / Vec4Dot(tmp, tmp);
             chordParam = bracket_8290(0.0f, chordParam, 1.0f);
             tmp = fbAdd_8290(lastp, fbScale_8290(tmp, chordParam));
-            float chordDist = fbLength_8290(fbSub_8290(*bpos, tmp));
+            float chordDist = Vec4Length(fbSub_8290(*bpos, tmp));
             if (chordDist < cd) {
                 ci = i;
                 cd = chordDist;
@@ -1532,13 +1220,13 @@ void cFlexRailNode::splineIntersect(const t4Vector* minBpos, const t4Vector* max
         float x2 = x0 + (x3 - x0) * kTopSplit;
         float lastd, lastt;
         lastp = splineEval_8290(mat, x0);
-        distLo = fbLength_8290(fbSub_8290(lastp, *bpos));
+        distLo = Vec4Length(fbSub_8290(lastp, *bpos));
         lastp = splineEval_8290(mat, x1);
-        distMidLo = fbLength_8290(fbSub_8290(lastp, *bpos));
+        distMidLo = Vec4Length(fbSub_8290(lastp, *bpos));
         lastp = splineEval_8290(mat, x2);
-        distMidHi = fbLength_8290(fbSub_8290(lastp, *bpos));
+        distMidHi = Vec4Length(fbSub_8290(lastp, *bpos));
         lastp = splineEval_8290(mat, x3);
-        distHi = fbLength_8290(fbSub_8290(lastp, *bpos));
+        distHi = Vec4Length(fbSub_8290(lastp, *bpos));
         lastd = distMidHi;
         lastt = x2;
         for (i = 0; i < 24; i++) {
@@ -1550,7 +1238,7 @@ void cFlexRailNode::splineIntersect(const t4Vector* minBpos, const t4Vector* max
                 x1 = x2;
                 x2 = kTopSplit * x1 + kBottomSplit * x3;
                 lastp = splineEval_8290(mat, x2);
-                float tmp = fbLength_8290(fbSub_8290(lastp, *bpos));
+                float tmp = Vec4Length(fbSub_8290(lastp, *bpos));
                 distLo = distMidLo;
                 distMidLo = distMidHi;
                 distMidHi = tmp;
@@ -1561,7 +1249,7 @@ void cFlexRailNode::splineIntersect(const t4Vector* minBpos, const t4Vector* max
                 x2 = x1;
                 x1 = kTopSplit * x2 + kBottomSplit * x0;
                 lastp = splineEval_8290(mat, x1);
-                float tmp = fbLength_8290(fbSub_8290(lastp, *bpos));
+                float tmp = Vec4Length(fbSub_8290(lastp, *bpos));
                 distHi = distMidHi;
                 distMidHi = distMidLo;
                 distMidLo = tmp;

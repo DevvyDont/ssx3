@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "vu0.h"
 #include "ai/rider.h"
 #include "world/instancerecord.h"
 #include "intersect/bxnash.h"
@@ -368,25 +369,6 @@ INCLUDE_ASM("object/flexrailnode", cFloatRailNode_updateMats);
 
 extern float CatmullRom[16];
 
-// PORT: PS2-only VU0 inline asm (vector * 4x4 basis matrix, row-vector convention).
-static inline void vu0BasisMul_92A8(t4Vector& dst, const t4Vector& g, const float* b)
-{
-    __asm__(
-        "lqc2         $vf8, %1\n"
-        "lqc2         $vf4, 0x0(%2)\n"
-        "lqc2         $vf5, 0x10(%2)\n"
-        "lqc2         $vf6, 0x20(%2)\n"
-        "lqc2         $vf7, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, %0\n"
-        : "=m"(dst)
-        : "m"(g), "r"(b)
-        : "memory");
-}
-
 typedef int tMmiQuad __attribute__((mode(TI)));
 
 // PORT: hand-written MMI 4x4 transpose in place (lq/pextlw/pextuw/pcpyld/pcpyud/sq: no gcc 2.95 pattern); a port
@@ -434,13 +416,13 @@ static inline void updateMat_92A8(t4Matrix& out, const t4Vector& a, const t4Vect
     t4Matrix L;
     t4Vector v;
     set4_92A8(L.row[1], component_92A8(a, 0), component_92A8(b, 0), component_92A8(c, 0), component_92A8(d, 0));
-    vu0BasisMul_92A8(L.row[2], L.row[1], CatmullRom);
+    Mat4MulVecOut(L.row[2], L.row[1], CatmullRom);
     L.row[0] = L.row[2];
     set4_92A8(L.row[2], component_92A8(a, 1), component_92A8(b, 1), component_92A8(c, 1), component_92A8(d, 1));
-    vu0BasisMul_92A8(L.row[3], L.row[2], CatmullRom);
+    Mat4MulVecOut(L.row[3], L.row[2], CatmullRom);
     L.row[1] = L.row[3];
     set4_92A8(L.row[3], component_92A8(a, 2), component_92A8(b, 2), component_92A8(c, 2), component_92A8(d, 2));
-    vu0BasisMul_92A8(v, L.row[3], CatmullRom);
+    Mat4MulVecOut(v, L.row[3], CatmullRom);
     L.row[2] = v;
     out.row[0] = L.row[0];
     out.row[1] = L.row[1];
@@ -482,35 +464,6 @@ void cFloatRailNode::updateMats()
 INCLUDE_ASM("object/flexrailnode", cFloatRailNode_applyForce);
 #ifdef SKIP_ASM
 
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0ScaleFR(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector add-assign).
-static inline void vu0AddFR(t4Vector& dst, t4Vector b)
-{
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(dst)
-        : "m"(dst), "m"(b));
-}
-
 /**
  * Adds a force at a hit point to the two float rail nodes around it.
  *
@@ -523,8 +476,8 @@ static inline void vu0AddFR(t4Vector& dst, t4Vector b)
 void cFloatRailNode::applyForce(const tIntersectInfo& node, const t4Vector& offset)
 {
     if (node.Seg >= 0) {
-        vu0AddFR(Nodes[node.Seg].Force, vu0ScaleFR(offset, 1.0f - node.T));
-        vu0AddFR(Nodes[node.Seg + 1].Force, vu0ScaleFR(offset, node.T));
+        Vec4AddInPlaceSplitByValue(Nodes[node.Seg].Force, Vec4Scale(offset, 1.0f - node.T));
+        Vec4AddInPlaceSplitByValue(Nodes[node.Seg + 1].Force, Vec4Scale(offset, node.T));
     }
 }
 #endif
@@ -547,8 +500,8 @@ INCLUDE_ASM("object/flexrailnode", cFloatRailNode_updateIntersectInfo);
 void cFloatRailNode::updateIntersectInfo(tIntersectInfo& node)
 {
     if (node.Seg >= 0) {
-        vu0AddFR(node.Ivel, vu0ScaleFR(Nodes[node.Seg].Vel, node.T));
-        vu0AddFR(node.Ivel, vu0ScaleFR(Nodes[node.Seg + 1].Vel, 1.0f - node.T));
+        Vec4AddInPlaceSplitByValue(node.Ivel, Vec4Scale(Nodes[node.Seg].Vel, node.T));
+        Vec4AddInPlaceSplitByValue(node.Ivel, Vec4Scale(Nodes[node.Seg + 1].Vel, 1.0f - node.T));
     }
 }
 #endif
@@ -562,65 +515,6 @@ extern "C" float cObjectInterface_getUpdateTime();
 extern "C" void cFloatRailNode_getPosition(cFloatRailNode* self, tFloatRailNode* node);
 // View (cFloatRailNode_cFloatRailNode earlier in this unit declares it with its own type).
 extern t4Vector t4vect_Zero_98E8 __asm__("t4vect_Zero");
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector vu0Sub_98E8(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0Scale_98E8(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector vu0Add_98E8(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector add-assign).
-static inline void vu0AddEq_98E8(t4Vector& dst, t4Vector b)
-{
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(dst)
-        : "m"(dst), "m"(b));
-}
 
 /**
  * Steps the float rail's spring simulation by one update.
@@ -640,11 +534,11 @@ void cFloatRailNode::updateNodes()
         // and reads ForceScale as its third word.
         float* state = &LSpring;
         float ks = -LSpring;
-        t4Vector acc = vu0Add_98E8(vu0Scale_98E8(vu0Sub_98E8((*(&n->Pos)), (*(&n->OPos))), ks),
-                                    vu0Scale_98E8((*(&n->Force)), state[2]));
-        vu0AddEq_98E8(acc, vu0Scale_98E8((*(&n->Vel)), -LDamp));
-        vu0AddEq_98E8((*(&n->Pos)), vu0Scale_98E8((*(&n->Vel)), dt));
-        vu0AddEq_98E8((*(&n->Vel)), vu0Scale_98E8(acc, dt));
+        t4Vector acc = Vec4Add(Vec4Scale(Vec4Sub((*(&n->Pos)), (*(&n->OPos))), ks),
+                                    Vec4Scale((*(&n->Force)), state[2]));
+        Vec4AddInPlaceSplitByValue(acc, Vec4Scale((*(&n->Vel)), -LDamp));
+        Vec4AddInPlaceSplitByValue((*(&n->Pos)), Vec4Scale((*(&n->Vel)), dt));
+        Vec4AddInPlaceSplitByValue((*(&n->Vel)), Vec4Scale(acc, dt));
         (*(&n->Force)) = t4vect_Zero_98E8;
     }
 }
@@ -685,20 +579,6 @@ struct sFrNodeA028;
 extern char str_SpringRailNodes[];
 
 extern t4Vector t4vect_Zero_9B48 __asm__("t4vect_Zero");
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4Vector Sub_9B48(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
 
 // tSpringRailNode with EA's inline constructor: a new node's InstId starts invalid (retail's new[] runs a constructor
 // loop storing -1 at +0x50).
@@ -749,7 +629,7 @@ cSpringRailNode::cSpringRailNode(tInstanceRecord* instRecord, tMakeSpringRailDat
         getPosition(&Nodes[j]);
     }
     for (int k = 0; k < NumNodes - 1; k++) {
-        Nodes[k].V = Sub_9B48(Nodes[k + 1].P, Nodes[k].P);
+        Nodes[k].V = Vec4SubNoClobber(Nodes[k + 1].P, Nodes[k].P);
     }
     cSpringRailNode::updateMats();
     cSpringRailNode::updateBoundBox();
@@ -892,25 +772,6 @@ INCLUDE_ASM("object/flexrailnode", cSpringRailNode_updateMats);
 
 extern float CatmullRom[16];
 
-// PORT: PS2-only VU0 inline asm (vector * 4x4 basis matrix, row-vector convention).
-static inline void vu0BasisMul_A0B0(t4Vector& dst, const t4Vector& g, const float* b)
-{
-    __asm__(
-        "lqc2         $vf8, %1\n"
-        "lqc2         $vf4, 0x0(%2)\n"
-        "lqc2         $vf5, 0x10(%2)\n"
-        "lqc2         $vf6, 0x20(%2)\n"
-        "lqc2         $vf7, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, %0\n"
-        : "=m"(dst)
-        : "m"(g), "r"(b)
-        : "memory");
-}
-
 typedef int tMmiQuad __attribute__((mode(TI)));
 
 // PORT: hand-written MMI 4x4 transpose in place (lq/pextlw/pextuw/pcpyld/pcpyud/sq: no gcc 2.95 pattern); a port
@@ -951,13 +812,13 @@ static inline void updateMatSeg_A0B0(t4Matrix& out, const t4Vector& a, const tSp
     t4Matrix L;
     t4Vector v;
     set4_A0B0(L.row[1], a.x, e[0].P.x, e[1].P.x, e[2].P.x);
-    vu0BasisMul_A0B0(L.row[2], L.row[1], CatmullRom);
+    Mat4MulVecOut(L.row[2], L.row[1], CatmullRom);
     L.row[0] = L.row[2];
     set4_A0B0(L.row[2], a.y, e[0].P.y, e[1].P.y, e[2].P.y);
-    vu0BasisMul_A0B0(L.row[3], L.row[2], CatmullRom);
+    Mat4MulVecOut(L.row[3], L.row[2], CatmullRom);
     L.row[1] = L.row[3];
     set4_A0B0(L.row[3], a.z, e[0].P.z, e[1].P.z, e[2].P.z);
-    vu0BasisMul_A0B0(v, L.row[3], CatmullRom);
+    Mat4MulVecOut(v, L.row[3], CatmullRom);
     L.row[2] = v;
     out.row[0] = L.row[0]; out.row[1] = L.row[1]; out.row[2] = L.row[2];
     L.row[3].x = 0.0f; L.row[3].y = 0.0f; L.row[3].z = 0.0f; L.row[3].w = 1.0f;
@@ -971,13 +832,13 @@ static inline void updateMatEnd_A0B0(t4Matrix& out, const t4Vector& a, const tSp
     t4Matrix L;
     t4Vector v;
     set4_A0B0(L.row[1], a.x, e[0].P.x, e[1].P.x, e[1].P.x);
-    vu0BasisMul_A0B0(L.row[2], L.row[1], CatmullRom);
+    Mat4MulVecOut(L.row[2], L.row[1], CatmullRom);
     L.row[0] = L.row[2];
     set4_A0B0(L.row[2], a.y, e[0].P.y, e[1].P.y, e[1].P.y);
-    vu0BasisMul_A0B0(L.row[3], L.row[2], CatmullRom);
+    Mat4MulVecOut(L.row[3], L.row[2], CatmullRom);
     L.row[1] = L.row[3];
     set4_A0B0(L.row[3], a.z, e[0].P.z, e[1].P.z, e[1].P.z);
-    vu0BasisMul_A0B0(v, L.row[3], CatmullRom);
+    Mat4MulVecOut(v, L.row[3], CatmullRom);
     L.row[2] = v;
     out.row[0] = L.row[0]; out.row[1] = L.row[1]; out.row[2] = L.row[2];
     L.row[3].x = 0.0f; L.row[3].y = 0.0f; L.row[3].z = 0.0f; L.row[3].w = 1.0f;
@@ -1015,103 +876,6 @@ INCLUDE_ASM("object/flexrailnode", cSpringRailNode_applyForce);
 
 
 
-// PORT: PS2-only VU0 inline asm (vector length).
-static inline float vu0Len_A568(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0Scale_A568(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar, in place).
-static inline void vu0ScaleEq_A568(t4Vector& v, float s)
-{
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(v), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector vu0Sub_A568(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (cross product).
-static inline t4Vector vu0Cross_A568(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vsub.w    $vf6, $vf6, $vf6\n"
-        "sqc2      $vf6, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector add-assign).
-static inline void vu0AddEq_A568(t4Vector& dst, t4Vector b)
-{
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(dst)
-        : "m"(dst), "m"(b));
-}
-
 /**
  * Turns a force at a hit point into torque on the spring rail's segments up to the hit.
  *
@@ -1126,29 +890,31 @@ static inline void vu0AddEq_A568(t4Vector& dst, t4Vector b)
  */
 void cSpringRailNode::applyForce(const tIntersectInfo& node, const t4Vector& dir)
 {
-    float len = vu0Len_A568(dir);
+    float len = Vec4Length(dir);
     t4Vector clamped;
     if (200.0f < len) {
-        clamped = vu0Scale_A568(dir, 200.0f / len);
+        clamped = Vec4Scale(dir, 200.0f / len);
     } else {
         clamped = dir;
     }
     if (node.Seg < 0) {
         return;
     }
-    t4Vector arm = vu0Sub_A568(node.Ipos, Nodes[0].P);
-    t4Vector torque = vu0Cross_A568(clamped, arm);
-    float alen = vu0Len_A568(arm);
+    t4Vector arm = Vec4Sub(node.Ipos, Nodes[0].P);
+    t4Vector torque = Vec3Cross(clamped, arm);
+    float alen = Vec4Length(arm);
     int i;
     for (i = 0; i < node.Seg; i++) {
         float* k = ((float*)&ASpring);
         t4Vector scaled = arm;
-        float lv = vu0Len_A568(Nodes[i].V);
-        vu0ScaleEq_A568(scaled, lv / vu0Len_A568(scaled));
-        vu0AddEq_A568(Nodes[i].T, vu0Scale_A568(vu0Scale_A568(torque, vu0Len_A568(Nodes[i].V) / alen), k[2]));
+        float lv = Vec4Length(Nodes[i].V);
+        Vec4ScaleInPlaceSplit(scaled, lv / Vec4Length(scaled));
+        Vec4AddInPlaceSplitByValue(Nodes[i].T, Vec4Scale(Vec4Scale(torque, Vec4Length(Nodes[i].V) / alen), k[2]));
     }
     float* k = ((float*)&ASpring);
-    vu0AddEq_A568(Nodes[node.Seg].T, vu0Scale_A568(vu0Scale_A568(torque, vu0Len_A568(vu0Sub_A568(node.Ipos, Nodes[node.Seg].P)) / alen), k[2]));
+    Vec4AddInPlaceSplitByValue(Nodes[node.Seg].T,
+                               Vec4Scale(Vec4Scale(torque, Vec4Length(Vec4Sub(node.Ipos, Nodes[node.Seg].P)) / alen),
+                                         k[2]));
 }
 #endif
 
@@ -1158,21 +924,6 @@ INCLUDE_ASM("object/flexrailnode", cSpringRailNode_updateIntersectInfo);
 
 
 
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector vu0Sub_A838(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
 
 // PORT: PS2-only VU0 inline asm (cross product into dst, w = 0).
 static inline void vu0CrossTo_A838(t4Vector& dst, const t4Vector& a, const t4Vector& b)
@@ -1191,19 +942,6 @@ static inline void vu0CrossTo_A838(t4Vector& dst, const t4Vector& a, const t4Vec
     dst = r;
 }
 
-// PORT: PS2-only VU0 inline asm (vector add-assign).
-static inline void vu0AddEq_A838(t4Vector& dst, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(dst)
-        : "m"(dst), "m"(b)
-        : "memory");
-}
-
 /**
  * Adds the spring rail's rotational motion at the hit point to an intersect info.
  *
@@ -1218,9 +956,9 @@ void cSpringRailNode::updateIntersectInfo(tIntersectInfo& node)
         return;
     for (int i = 0; i <= node.Seg; i++) {
         t4Vector cross;
-        t4Vector arm = vu0Sub_A838(node.Ipos, Nodes[i].P);
+        t4Vector arm = Vec4Sub(node.Ipos, Nodes[i].P);
         vu0CrossTo_A838(cross, arm, Nodes[i].W);
-        vu0AddEq_A838(node.Ivel, cross);
+        Vec4AddInPlaceSplit(node.Ivel, cross);
     }
 }
 #endif
@@ -1241,109 +979,6 @@ extern t4Vector t4vect_Zero_A8C8 __asm__("t4vect_Zero");
 
 
 
-// PORT: PS2-only VU0 inline asm (vector length).
-static inline float vu0Len_A8C8(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (normalize).
-static inline t4Vector vu0Norm_A8C8(const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0Scale_A8C8(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector vu0Add_A8C8(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (cross product).
-static inline t4Vector vu0Cross_A8C8(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vsub.w    $vf6, $vf6, $vf6\n"
-        "sqc2      $vf6, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector add-assign).
-static inline void vu0AddEq_A8C8(t4Vector& dst, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(dst)
-        : "m"(dst), "m"(b)
-        : "memory");
-}
-
 /**
  * Steps the spring rail's angular springs by one update and repositions its nodes.
  *
@@ -1356,24 +991,24 @@ void cSpringRailNode::updateNodes()
     float dt = cObjectInterface_getUpdateTime();
     sV4Slot_A8C8 segTorque[8];
     for (int i = 0; i < NumNodes - 1; i++) {
-        segTorque[i].v = vu0Scale_A8C8(Nodes[i].O, -ASpring);
-        vu0AddEq_A8C8(segTorque[i].v, vu0Scale_A8C8(Nodes[i].W, -ADamp));
+        segTorque[i].v = Vec4Scale(Nodes[i].O, -ASpring);
+        Vec4AddInPlaceSplit(segTorque[i].v, Vec4Scale(Nodes[i].W, -ADamp));
     }
     for (int i = 0; i < NumNodes - 1; i++) {
-        vu0AddEq_A8C8(segTorque[i].v, Nodes[i].T);
+        Vec4AddInPlaceSplit(segTorque[i].v, Nodes[i].T);
     }
     for (int i = 0; i < NumNodes - 1; i++) {
         t4Vector angVelStep;
-        angVelStep = vu0Scale_A8C8(segTorque[i].v, dt);
-        vu0AddEq_A8C8(Nodes[i].O, vu0Scale_A8C8(Nodes[i].W, dt));
-        vu0AddEq_A8C8(Nodes[i].W, angVelStep);
+        angVelStep = Vec4Scale(segTorque[i].v, dt);
+        Vec4AddInPlaceSplit(Nodes[i].O, Vec4Scale(Nodes[i].W, dt));
+        Vec4AddInPlaceSplit(Nodes[i].W, angVelStep);
     }
     t4Vector acc = t4vect_Zero_A8C8;
     for (int i = 0; i < NumNodes - 1; i++) {
-        vu0AddEq_A8C8(acc, Nodes[i].O);
-        float len = vu0Len_A8C8(Nodes[i].V);
-        t4Vector segVec = vu0Scale_A8C8(vu0Norm_A8C8(vu0Add_A8C8(Nodes[i].V, vu0Cross_A8C8(Nodes[i].V, acc))), len);
-        Nodes[i + 1].P = vu0Add_A8C8(Nodes[i].P, segVec);
+        Vec4AddInPlaceSplit(acc, Nodes[i].O);
+        float len = Vec4Length(Nodes[i].V);
+        t4Vector segVec = Vec4Scale(Vec4Normalize(Vec4AddNoClobber(Nodes[i].V, Vec3Cross(Nodes[i].V, acc))), len);
+        Nodes[i + 1].P = Vec4AddNoClobber(Nodes[i].P, segVec);
     }
     for (int i = 0; i < NumNodes; i++) {
         Nodes[i].T = t4vect_Zero_A8C8;

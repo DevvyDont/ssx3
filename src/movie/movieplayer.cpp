@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "vu0.h"
 #include "be/beinterface.h"
 #include "world/worldview.h"
 #include "bx/math3d.h"
@@ -4063,26 +4064,6 @@ static inline t4VectorInit vu0Scale_25C0(const t4VectorInit& v, float s)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float vu0Dot_25C0(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 // PORT: PS2-only VU0 inline asm (squared 3D distance).
 static inline float vu0DistSq_25C0(const t4Vector& a, const t4Vector& b)
 {
@@ -4170,7 +4151,7 @@ void cOcclusionMan::updateView(tBoundBox* bb)
             tClipBoundBoxSlot* vt = (tClipBoundBoxSlot*)VPTR_OF(cGraphicsMan, graphics);
             bool vis = !vt[93].fn(vthis(graphics, vt[93]), &box.MinPoint, &box.MaxPoint, &mtx); // slot 93: ClipBoundBox
             if (vis) {
-                if (!(0.0f < vu0Dot_25C0(eye, candidate->m_fvPlaneCoeffs))) {
+                if (!(0.0f < Vec4Dot(eye, candidate->m_fvPlaneCoeffs))) {
                     float distSq = vu0DistSq_25C0(eye, candidate->m_fvBSphere);
                     m_InView[m_iNumInView].pVis = candidate;
                     m_InView[m_iNumInView].fDist = distSq;
@@ -4223,89 +4204,16 @@ extern "C" int cOcclusionMan__VisSortFunc(const void* lhs, const void* rhs)
 INCLUDE_ASM("movie/movieplayer", cOcclusionMan_updateVisPlane);
 #ifdef SKIP_ASM
 
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector vu0Sub_29B0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (cross product, w = 0).
-static inline t4Vector vu0Cross_29B0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vsub.w    $vf6, $vf6, $vf6\n"
-        "sqc2      $vf6, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (normalize via rsqrt).
-static inline t4Vector vu0Normalize_29B0(const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float vu0Dot_29B0(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 static inline void makePlane_29B0(tVisCurtainRecord* f, int i, const t4Vector& eye, const t4Vector& c0,
                                   const t4Vector& c1)
 {
     t4Vector a;
     t4Vector b;
     t4Vector n;
-    a = vu0Sub_29B0(c1, eye);
-    b = vu0Sub_29B0(c0, eye);
-    n = vu0Normalize_29B0(vu0Cross_29B0(a, b));
-    n.w = -vu0Dot_29B0(eye, n);
+    a = Vec4Sub(c1, eye);
+    b = Vec4Sub(c0, eye);
+    n = Vec4Normalize(Vec3Cross(a, b));
+    n.w = -Vec4Dot(eye, n);
     f->m_fvVisFrustum[i].m[0] = n.x;
     f->m_fvVisFrustum[i].m[1] = n.y;
     f->m_fvVisFrustum[i].m[2] = n.z;

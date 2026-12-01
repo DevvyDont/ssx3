@@ -1,4 +1,5 @@
 #include "common.h"
+#include "vu0.h"
 #include "be/beinterface.h"
 #include "be/beintoption.h"
 #include "util/consoleconfig.h"
@@ -1529,38 +1530,6 @@ unsigned int BXrand();
 extern "C" int cCrowdSys_GetCurrentCheer(void* self, int a1);
 
 
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4Vector Add_229530(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (v * s).
-static inline t4Vector Scale_229530(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
 static inline float randf_229530()
 {
     union { int i; float f; } u;
@@ -1599,8 +1568,8 @@ void cCrowdMan2d::spawnMarkers()
             if (mQuad[i].mDelay <= 0) {
                 float dxScale = rands_229530(-1.0f, 1.0f);
                 float dyScale = rands_229530(-1.0f, 1.0f);
-                t4Vector spawnPos = Add_229530(Add_229530(mQuad[i].mCentre, Scale_229530(mQuad[i].mHalfX, dxScale)),
-                                            Scale_229530(mQuad[i].mHalfY, dyScale));
+                t4Vector spawnPos = Vec4Add(Vec4Add(mQuad[i].mCentre, Vec4Scale(mQuad[i].mHalfX, dxScale)),
+                                            Vec4Scale(mQuad[i].mHalfY, dyScale));
                 addMarker(&spawnPos, 3);
                 mQuad[i].mDelay = BXrand() % 300 + 300;
             }

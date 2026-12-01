@@ -1,6 +1,7 @@
 #include "vtable.h"
 #include "common.h"
 #include "minmax.h"
+#include "vu0.h"
 #include "bx/math3d.h"
 #include "be/beinterface.h"
 #include "be/bedbprofile.h"
@@ -388,25 +389,6 @@ extern "C" float AudioTable_evaluateByIndex(int i, float inputValue)
 INCLUDE_ASM("sound/soundsys", cSSXAudio_GetGruntVol);
 #ifdef SKIP_ASM
 
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float sndVu0Length(const t4Vector& v)
-{
-    float r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %0, $vi22\n"
-        : "=r"(r)
-        : "m"(v));
-    return r;
-}
-
 extern "C" float AudioTable_evaluateByIndex(int i, float v);
 
 /**
@@ -421,7 +403,7 @@ extern "C" float AudioTable_evaluateByIndex(int i, float v);
 int cSSXAudio::GetGruntVol(cRider* src)
 {
     t4Vector* velocity = (t4Vector*)src->getVelocity();
-    int level = (int)AudioTable_evaluateByIndex(3, sndVu0Length(*velocity));
+    int level = (int)AudioTable_evaluateByIndex(3, Vec4LengthGpr(*velocity));
     if (level > 127) {
         level = 127;
     }
@@ -2773,7 +2755,7 @@ void cSSXAudio::CollisionSound(cRider* rider, tInstanceRecord* evt, int idx)
     if (cSSXAudio_CameraInRange(this, rider->getPosition(), 100.0f) < 0) return;
     if (cSSXAudio_PlayHistoryExists_p(this, evt, idx) != 0) return;
     t4Vector* hitVel = (t4Vector*)rider->getVelocity();
-    int volume = (int)AudioTable_evaluateByIndex(0, sndVu0Length(*hitVel));
+    int volume = (int)AudioTable_evaluateByIndex(0, Vec4LengthGpr(*hitVel));
     if (volume > 127) volume = 127;
     if (volume < 0) volume = 0;
     int* tbl = *(int**)((char*)evt->m_pInstanceAudio + 0x10);
@@ -3857,42 +3839,6 @@ extern "C" void cSndPlayOpts_OPTS_Radius(void* self, float a, float b);
 extern "C" float AudioTable_evaluateByIndex(int i, float v);
 
 
-// PORT: PS2-only VU0 inline asm (4-component add).
-static inline t4Vector vu0Add_8488(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float vu0Length_8488(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
 
 
 static inline int snd8488Add(void* vself, cRider* obj, int a, int b, int c)
@@ -3963,8 +3909,8 @@ void cSSXAudio::RiderCollision(cRider* rider, cRider* opponent)
         if (!okB) return;
     }
     if (PlayHistoryExists(7, 0) != 0) return;
-    t4Vector sum = vu0Add_8488(*rider->getVelocity(), *opponent->getVelocity());
-    int volume = (int)AudioTable_evaluateByIndex(1, (float)(int)vu0Length_8488(sum));
+    t4Vector sum = Vec4Add(*rider->getVelocity(), *opponent->getVelocity());
+    int volume = (int)AudioTable_evaluateByIndex(1, (float)(int)Vec4Length(sum));
     int handle = snd8488Add(this, rider, 0, 54, volume);
     PlayHistoryAdd((void*)7, handle,
                              mCounter + 50, 0, 0);
@@ -7513,26 +7459,6 @@ static inline int sndA30Mode0560(int m)
 }
 
 
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float vu0Dot_0560(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 
 void cSSXAudio_SpeakOvertake_0560(cSSXAudio* self, cRider* a, cRider* b) __asm__("cSSXAudio_SpeakOvertake");
 /**
@@ -7581,8 +7507,8 @@ void cSSXAudio::SpeakOvertake(cRider* passer, cRider* passed)
     headingDir.y = headingSin;
     headingDir.z = 0;
     headingDir.w = 0;
-    float closingSpeed = vu0Dot_0560(headingDir, *passer->getVelocity());
-    closingSpeed -= vu0Dot_0560(headingDir, *passed->getVelocity());
+    float closingSpeed = Vec4Dot(headingDir, *passer->getVelocity());
+    closingSpeed -= Vec4Dot(headingDir, *passed->getVelocity());
     if (!(closingSpeed > 670.55999755859375f)) return;
     if (!(closingSpeed < 1788.159912109375f)) return;
     int mode = 1;

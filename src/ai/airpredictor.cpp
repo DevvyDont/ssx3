@@ -1,4 +1,5 @@
 #include "common.h"
+#include "vu0.h"
 #include "ai/rider.h"
 #include "intersect/worldline.h"
 #include "vtable.h"
@@ -317,37 +318,6 @@ extern "C" void cAirPredictor_simStep(cAirPredictor* self);
 // cAirPredictor_simOneTick is defined later in the unit (with its own vector type).
 float cAirPredictor_simOneTick_3648(char* self, t4Vector* pos, t4Vector* vel, t4Vector* outPos, t4Vector* outVel) __asm__("cAirPredictor_simOneTick");
 
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0Scale_3648(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector vu0Add_3648(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 /**
  * Advances the predicted flight by @p dt and returns the rider's position and velocity along it.
  *
@@ -407,8 +377,8 @@ void cAirPredictor::updateFlightPath(t4Vector* airPos, t4Vector* airVel, float d
         t4Vector nextSimVel;
         cAirPredictor_simOneTick_3648(((char*)this), ((&PrevTickPos)), ((&PrevTickVel)), &nextSimPos, &nextSimVel);
         float k = sinceLastTick * 59.999996185302734f;
-        *airPos = vu0Add_3648(vu0Scale_3648(nextSimPos, k), vu0Scale_3648(*(&PrevTickPos), 1.0f - k));
-        *airVel = vu0Add_3648(vu0Scale_3648(nextSimVel, k), vu0Scale_3648(*(&PrevTickVel), 1.0f - k));
+        *airPos = Vec4AddNoClobber(Vec4Scale(nextSimPos, k), Vec4Scale(*(&PrevTickPos), 1.0f - k));
+        *airVel = Vec4AddNoClobber(Vec4Scale(nextSimVel, k), Vec4Scale(*(&PrevTickVel), 1.0f - k));
         airPos->w = 1.0f;
     } else {
         *airPos = PrevTickPos;
@@ -472,41 +442,6 @@ static inline t4VectorXYZW vu0Add_1139A0(const t4Vector& a, const t4Vector& b)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm (vector times-assign scalar).
-static inline void vu0ScaleEq_1139A0(t4Vector& v, float s)
-{
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(v), "=&r"(t)
-        : "m"(v), "f"(s));
-}
-
-// PORT: PS2-only VU0 inline asm (4-component length).
-static inline float vu0Length_1139A0(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
 /**
  * Advances a flight by one 1/60 s tick and returns the new speed.
  *
@@ -528,10 +463,10 @@ float cAirPredictor::simOneTick(t4Vector* pos, t4Vector* vel, t4Vector* outPos, 
     float gravity = -31.666667938232422f;
     if (vel->z > 0.0f) gravity = -14.166666984558105f;
     *outVel = vu0Add_1139A0(*vel, t4VectorXYZW(dx, dy, gravity, 0.0f));
-    float len = vu0Length_1139A0(*outVel);
+    float len = Vec4Length(*outVel);
     if (TerminalVel < len)
     {
-        vu0ScaleEq_1139A0(*outVel, TerminalVel / len);
+        Vec4ScaleInPlaceSplitNoClobber(*outVel, TerminalVel / len);
         len = TerminalVel;
     }
     return len;

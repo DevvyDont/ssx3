@@ -1,4 +1,5 @@
 #include "common.h"
+#include "vu0.h"
 #include "bx/math3d.h"
 #include "world/worldrecords.h"
 #include "world/instancerecord.h"
@@ -556,39 +557,6 @@ void cInstanceNode::makeAnimMats(const t4Matrix*parent, t4Matrix*out)
 //100%
 INCLUDE_ASM("object/instancenode", cInstanceNode_getBoundBoxInfo);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector IbSub(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (dot product).
-static inline float IbDot(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
 
 // PORT: sqrt.s (sqrtf without errno check)
 static inline float IbSqrt(float v)
@@ -633,8 +601,8 @@ void cInstanceNode::getBoundBoxInfo(tBoundBox* box, float* radius)
         corner.y = y;
         corner.z = z;
         corner.w = 1.0f;
-        t4Vector delta = IbSub(corner, *ctr);
-        float distSq = IbDot(delta, delta);
+        t4Vector delta = Vec4SubNoClobber(corner, *ctr);
+        float distSq = Vec4Dot(delta, delta);
         if (best < distSq) best = distSq;
     }
     *radius = IbSqrt(best);

@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "vu0.h"
 #include "intersect/spheretree.h"
 #include "intersect/riderspheretree.h"
 #include "world/worldview.h"
@@ -387,56 +388,6 @@ extern "C" float SphereTree_GetRadius(void* self);
 extern "C" int SphereTree_IsTriCollision(void* self, void* a1, void* a2, void* a3, void* v, void* a5, void* a6);
 
 
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector vu0Sub_28030(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float vu0Dot_28030(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0Scale_28030(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-    return r;
-}
-
 /**
  * Tests the sphere tree against a triangle from either side.
  *
@@ -457,14 +408,14 @@ int bxSphereTree::Is2SidedTriCollision(t4Vector* point1, t4Vector* point2, t4Vec
 {
     float dot;
     {
-        t4Vector toCentre = vu0Sub_28030(*(&transCenter), *point1);
-        dot = vu0Dot_28030(*dir, toCentre);
+        t4Vector toCentre = Vec4SubNoClobber(*(&transCenter), *point1);
+        dot = Vec4Dot(*dir, toCentre);
     }
     if (SphereTree_GetRadius(this) < __builtin_fabsf(dot)) {
         return 0;
     }
     if (dot < 0.0f) {
-        t4Vector nd = vu0Scale_28030(*dir, -1.0f);
+        t4Vector nd = Vec4ScaleNoClobber(*dir, -1.0f);
         return SphereTree_IsTriCollision(this, point1, point2, point3, &nd, overlap, loc);
     }
     return SphereTree_IsTriCollision(this, point1, point2, point3, dir, overlap, loc);
@@ -884,50 +835,6 @@ INCLUDE_ASM("intersect/aifwddiff", nash_Nash_findkey);
 
 
 
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector vu0Sub_8F28(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector vu0Add_8F28(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0Scale_8F28(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-    return r;
-}
-
 // PORT: PS2 float->int->float round trip kept in the FPU (cvt.w.s / mfc1 / cvt.s.w).
 static inline int Floor_8F28(float f)
 {
@@ -961,8 +868,8 @@ static inline nash_CellKey Parent_8F28(const nash_CellKey& c)
  */
 extern "C" void nash_Nash_findkey(nash_CellKey* key, tBoundBox* box)
 {
-    t4Vector size = vu0Sub_8F28((*(&box->MaxPoint)), (*(&box->MinPoint)));
-    t4Vector center = vu0Add_8F28((*(&box->MinPoint)), vu0Scale_8F28(size, 0.5f));
+    t4Vector size = Vec4SubNoClobber((*(&box->MaxPoint)), (*(&box->MinPoint)));
+    t4Vector center = Vec4AddNoClobber((*(&box->MinPoint)), Vec4ScaleNoClobber(size, 0.5f));
     float maxExtent = size.x;
     if (maxExtent < size.y) {
         maxExtent = size.y;

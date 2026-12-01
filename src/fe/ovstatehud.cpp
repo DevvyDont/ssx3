@@ -1,6 +1,7 @@
 #include "vtable.h"
 #include "common.h"
 #include "minmax.h"
+#include "vu0.h"
 #include "be/beinterface.h"
 #include "render/font.h"
 #include "render/2drender.h"
@@ -1646,53 +1647,6 @@ INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_renderText1);
 
 
 
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector vu0Sub_1E28(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector vu0Add_1E28(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0Scale_1E28(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
 /**
  * Draws an 8-bit string blended between two HUD element definitions, interpolating position, scale and colour by @p blend.
  *
@@ -1798,7 +1752,7 @@ void cOVStateHUD1P::renderText1(float blend, cFont* font, tHUDDef* defs, int idx
         defs[idx1].getColour(startColour);
         defs[idx2].getColour(endColour);
         endColour.w = 0.0f;
-        t4Vector blendedColour = vu0Add_1E28(vu0Scale_1E28(vu0Sub_1E28(endColour, startColour), blend), startColour);
+        t4Vector blendedColour = Vec4Add(Vec4Scale(Vec4Sub(endColour, startColour), blend), startColour);
         col = tARGBInit(blendedColour.w, blendedColour.x, blendedColour.y, blendedColour.z);
     } else {
         col = *color;
@@ -1910,53 +1864,6 @@ INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_renderText3);
 
 
 
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector vu0Sub_25E0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector vu0Add_25E0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0Scale_25E0(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
 /**
  * Draws a 16-bit string blended between two HUD element definitions, interpolating position, scale and colour by @p blend.
  *
@@ -2059,7 +1966,7 @@ void cOVStateHUD1P::renderText3(float blend, cFont* font, tHUDDef* defs, int idx
         defs[idx1].getColour(startColour);
         defs[idx2].getColour(endColour);
         endColour.w = 0.0f;
-        t4Vector blendedColour = vu0Add_25E0(vu0Scale_25E0(vu0Sub_25E0(endColour, startColour), blend), startColour);
+        t4Vector blendedColour = Vec4Add(Vec4Scale(Vec4Sub(endColour, startColour), blend), startColour);
         col = tARGBInit(blendedColour.w, blendedColour.x, blendedColour.y, blendedColour.z);
     } else {
         col = *color;

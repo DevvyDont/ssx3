@@ -1,4 +1,5 @@
 #include "common.h"
+#include "vu0.h"
 #include "worldpainter/worldpainterquery.h"
 #include "visualfx/renderstateman.h"
 #include "render/2drender.h"
@@ -1134,74 +1135,6 @@ extern "C" int AITick();
 
 
 
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector Scale_EF6D0(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector Add_EF6D0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector Sub_EF6D0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float Length_EF6D0(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
 static inline int Approach_EF6D0(int n, int step)
 {
     return n > step ? n - step : (n > -step - 1 ? 0 : n + step);
@@ -1222,9 +1155,9 @@ void cAirStreamerFX::update()
         t4Vector bodyOff = *(t4Vector*)(*(char**)(*(char**)(riderPtr + 0x780) + 0x30) + (*(int*)(riderPtr + 0x89C) << 6) + 0x30);
         t4Vector boardOff = *(t4Vector*)(*(char**)(*(char**)(riderPtr + 0x780) + 0x30) + (*(int*)(riderPtr + 0x8A4) << 6) + 0x30);
         t4Vector boardDir = *(t4Vector*)(*(char**)(*(char**)(riderPtr + 0x780) + 0x34) + (*(int*)(riderPtr + 0x8A4) << 6));
-        t4Vector streamBase = Sub_EF6D0(boardOff, Scale_EF6D0(bodyOff, 0.699999988079071f));
-        StreamBuf[StreamBufHead].l = Add_EF6D0(streamBase, Scale_EF6D0(boardDir, 90.0f));
-        StreamBuf[StreamBufHead].r = Sub_EF6D0(streamBase, Scale_EF6D0(boardDir, 90.0f));
+        t4Vector streamBase = Vec4Sub(boardOff, Vec4Scale(bodyOff, 0.699999988079071f));
+        StreamBuf[StreamBufHead].l = Vec4Add(streamBase, Vec4Scale(boardDir, 90.0f));
+        StreamBuf[StreamBufHead].r = Vec4Sub(streamBase, Vec4Scale(boardDir, 90.0f));
         if ((AITick() & 1) == 0) {
             int old = StreamBufHead;
             StreamBufHead = old + 1;
@@ -1237,7 +1170,7 @@ void cAirStreamerFX::update()
         int n = StreamBufLen;
         StreamBufLen = Approach_EF6D0(n, 2);
     }
-    mVOffset -= Length_EF6D0(mVelocity) * 0.00016666666488163173f;
+    mVOffset -= Vec4Length(mVelocity) * 0.00016666666488163173f;
     if (mVOffset < 0.0f)
         mVOffset += 1.0f;
     if (mVOffset > 1.0f)
@@ -1276,53 +1209,6 @@ extern sRsCtx_EF950* GrMan_renderstateman __asm__("GrMan");
 extern sDrawState sDrawState_s_defaultDrawState[];
 extern int cPowerUpFXToggles_m_TestTrickBoost;
 extern float cAirStreamerFX_glowTint;
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector rsScale_EF950(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector rsAdd_EF950(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector rsSub_EF950(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
 
 static inline int rsTex1044_EF950(sRsCtx_EF950* ctx)
 {
@@ -1415,7 +1301,7 @@ void cAirStreamerFX::render()
     cRider* rider = this;
     float uvy = start;
     float invSq = 1.0f / (float)((mMaxStreamerSegments - 1) * (mMaxStreamerSegments - 1));
-    t4Vector off = rsScale_EF950(rsRow_EF950((char*)rider->mAnimModel->SkelMatrices, rider->mBoneHips, 0x30), 0.7f);
+    t4Vector off = Vec4Scale(rsRow_EF950((char*)rider->mAnimModel->SkelMatrices, rider->mBoneHips, 0x30), 0.7f);
     float dv = 1.0f / (float)StreamBufLen;
     float falloffT = 0.0f;
     int nverts = 0;
@@ -1434,7 +1320,7 @@ void cAirStreamerFX::render()
         color = sRsColor_EF950(1.0f, k, k, k);
         size = 37.5f;
     }
-    t4Vector half = rsScale_EF950(col, size * 0.5f);
+    t4Vector half = Vec4Scale(col, size * 0.5f);
     int j = StreamBufHead;
     int k = 0;
     for (int i = 0; i < StreamBufLen; i++) {
@@ -1445,13 +1331,13 @@ void cAirStreamerFX::render()
         if (color.x < 0.0f) {
             color.x = 0.0f;
         }
-        leftPos = rsAdd_EF950((*(&StreamBuf[j].l)), off);
-        rightPos = rsAdd_EF950((*(&StreamBuf[j].r)), off);
-        rsVert_EF950(&vertsL[k], 0.0f, uvy, color, rsSub_EF950(leftPos, half));
-        rsVert_EF950(&vertsR[k], 0.0f, uvy, color, rsSub_EF950(rightPos, half));
+        leftPos = Vec4Add((*(&StreamBuf[j].l)), off);
+        rightPos = Vec4Add((*(&StreamBuf[j].r)), off);
+        rsVert_EF950(&vertsL[k], 0.0f, uvy, color, Vec4Sub(leftPos, half));
+        rsVert_EF950(&vertsR[k], 0.0f, uvy, color, Vec4Sub(rightPos, half));
         k++;
-        rsVert_EF950(&vertsL[k], 1.0f, uvy, color, rsAdd_EF950(leftPos, half));
-        rsVert_EF950(&vertsR[k], 1.0f, uvy, color, rsAdd_EF950(rightPos, half));
+        rsVert_EF950(&vertsL[k], 1.0f, uvy, color, Vec4Add(leftPos, half));
+        rsVert_EF950(&vertsR[k], 1.0f, uvy, color, Vec4Add(rightPos, half));
         k++;
         uvy += dv;
         nverts += 2;

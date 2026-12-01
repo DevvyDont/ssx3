@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "vu0.h"
 #include "world/worldview.h"
 #include "world/worldcache.h"
 #include "world/worldrecords.h"
@@ -966,19 +967,6 @@ static inline t4VectorCtor Scale_352230(const t4Vector& v, float s)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm (vector add-assign).
-static inline void AddEq_352230(t4Vector& d, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(d)
-        : "m"(d), "m"(b)
-        : "memory");
-}
-
 /**
  * Randomises a mesh-anim node's per-mesh spin and velocity.
  *
@@ -1008,7 +996,7 @@ void cMeshAnimNode::init()
         }
         float vz = randScale_352230(self->Disperse.z) * (1.0f / (float)cAppMan_TheAppMan->TimerHz);
         self->Vel[j] = Scale_352230(self->InitVel, cAppMan_TheAppMan->TimerPeriod);
-        AddEq_352230(self->Vel[j], t4VectorCtor(vx, vy, vz, 0.0f));
+        Vec4AddInPlaceSplit(self->Vel[j], t4VectorCtor(vx, vy, vz, 0.0f));
     }
 }
 #endif
@@ -1052,38 +1040,6 @@ static inline t4VectorCtor QMul_352500(const t4Vector& a, const t4Vector& b)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm (in-place normalize via rsqrt).
-static inline void NormalizeEq_352500(t4Vector& v)
-{
-    __asm__(
-        "lqc2      $vf3, %0\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(v)
-        :
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (vector add-assign).
-static inline void AddEq_352500(t4Vector& d, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(d)
-        : "m"(d), "m"(b)
-        : "memory");
-}
-
 /**
  * Moves the flying meshes of a mesh-animation node and expires the node when its life runs out.
  *
@@ -1109,12 +1065,12 @@ void cMeshAnimNode::update()
             t4Vector* quat = &Qrot[i];
             *quat = QMul_352500(*quat, t4VectorWXYZ(cosHalf, sinHalf * Axis[i].x, sinHalf * Axis[i].y,
                                                     sinHalf * Axis[i].z));
-            NormalizeEq_352500(*quat);
+            Vec4NormalizeInPlace(*quat);
         }
         for (int i = 0; i < skel->m_iNumMeshes; i++) {
-            AddEq_352500(Pos[i], Vel[i]);
-            AddEq_352500(Vel[i],
-                         t4VectorCtor(0.0f, 0.0f, Drag * -980.0f * cAppMan_TheAppMan->TimerPeriod, 0.0f));
+            Vec4AddInPlaceSplit(Pos[i], Vel[i]);
+            Vec4AddInPlaceSplit(Vel[i],
+                                t4VectorCtor(0.0f, 0.0f, Drag * -980.0f * cAppMan_TheAppMan->TimerPeriod, 0.0f));
         }
     }
 }

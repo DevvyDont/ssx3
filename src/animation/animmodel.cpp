@@ -1,4 +1,5 @@
 #include "common.h"
+#include "vu0.h"
 #include "animation/mdfarchive.h"
 #include "animation/animdatabase.h"
 #include "vtable.h"
@@ -574,27 +575,6 @@ INCLUDE_ASM("animation/animmodel", cAnimModel_transformHotSpot);
 #ifdef SKIP_ASM
 extern t4Vector t4vect_Origin;
 
-// PORT: PS2-only VU0 inline asm (4x4 matrix * vector).
-static inline t4Vector amMulMat_0458(const t4Matrix* m, const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf8, %2\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "sqc2      $vf12, %0\n"
-        : "=m"(r)
-        : "r"(m), "m"(v)
-        : "memory");
-    return r;
-}
-
 
 /**
  * Returns point @p index of the part whose id is @p id, transformed by its bone matrix, or t4vect_Origin if none.
@@ -623,7 +603,7 @@ t4Vector cAnimModel::transformHotSpot(int id, int index)
             localPoint.y = pt->mOffset[1];
             localPoint.z = pt->mOffset[2];
             localPoint.w = 1.0f;
-            return amMulMat_0458(boneMatrix, localPoint);
+            return Mat4MulVec(boneMatrix, localPoint);
         }
     }
     return t4vect_Origin;

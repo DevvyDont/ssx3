@@ -1,4 +1,5 @@
 #include "common.h"
+#include "vu0.h"
 #include "bx/math3d.h"
 #include "bx/statscalc.h"
 
@@ -32,49 +33,12 @@ void cStatsCalc::add(float x)
 INCLUDE_ASM("seg/seg_218AE8", tSemiSpace_set);
 #ifdef SKIP_ASM
 
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float vu0Dot_7B50(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0Scale_7B50(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
 
 // Plane through p with normal n: w = -dot(n, p).
 static inline void setPlane_7B50(t4Vector* out, const t4Vector& n, const t4Vector& p)
 {
     *out = n;
-    out->w = vu0Dot_7B50(vu0Scale_7B50(n, -1.0f), p);
+    out->w = Vec4Dot(Vec4Scale(n, -1.0f), p);
 }
 
 /**
@@ -92,8 +56,8 @@ static inline void setPlane_7B50(t4Vector* out, const t4Vector& n, const t4Vecto
 extern "C" void tSemiSpace_set(t4Vector* out, t4Vector* n, t4Vector* point, t4Vector* frontPoint)
 {
     setPlane_7B50(out, *n, *point);
-    if (vu0Dot_7B50(*out, *frontPoint) < 0.0f) {
-        setPlane_7B50(out, vu0Scale_7B50(*n, -1.0f), *point);
+    if (Vec4Dot(*out, *frontPoint) < 0.0f) {
+        setPlane_7B50(out, Vec4Scale(*n, -1.0f), *point);
     }
 }
 #endif

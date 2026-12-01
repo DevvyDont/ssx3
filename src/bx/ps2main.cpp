@@ -1,4 +1,5 @@
 #include "common.h"
+#include "vu0.h"
 #include "bx/appman.h"
 #include "bx/execman.h"
 #include "bx/math3d.h"
@@ -460,79 +461,6 @@ struct sQuat_B9B0
     sQuat_B9B0(float ax, float ay, float az, float aw) { w = aw; x = ax; y = ay; z = az; }
 } __attribute__((aligned(16)));
 
-// PORT: PS2-only VU0 inline asm (cross product, w = 0).
-static inline t4Vector Cross_B9B0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vsub.w    $vf6, $vf6, $vf6\n"
-        "sqc2      $vf6, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (r = a x b, w = 0).
-static inline void CrossTo_B9B0(t4Vector& r, const t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vsub.w    $vf6, $vf6, $vf6\n"
-        "sqc2      $vf6, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (vector length).
-static inline float Length_B9B0(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float Dot_B9B0(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 // PORT: PS2-only VU0 inline asm (v /= s, in place, via vdiv).
 static inline void DivScalar_B9B0(t4Vector& v, float s)
 {
@@ -597,16 +525,16 @@ extern "C" void tquat_rotateto(t4Vector* quat, t4Vector* fromVec, t4Vector* toVe
 {
     t4Vector axis;
     t4Vector cr;
-    CrossTo_B9B0(cr, *fromVec, *toVec);
+    Vec3CrossOut(cr, *fromVec, *toVec);
     axis = cr;
-    float len = Length_B9B0(axis);
+    float len = Vec4Length(axis);
     if (len == 0.0f)
         return;
     DivScalar_B9B0(axis, len);
     if (len > 0.9999899864196777f)
         len = 0.9999899864196777f;
     float ang;
-    if (Dot_B9B0(*fromVec, *toVec) < 0.0f)
+    if (Vec4Dot(*fromVec, *toVec) < 0.0f)
         ang = 3.1415927410125732f - func_0031C128(len);
     else
         ang = func_0031C128(len);
@@ -626,79 +554,6 @@ struct t4VectorWXYZ : t4Vector {
     t4VectorWXYZ() {}
     t4VectorWXYZ(float ax, float ay, float az, float aw) { w = aw; x = ax; y = ay; z = az; }
 };
-
-// PORT: PS2-only VU0 inline asm (r = a x b, w = 0).
-static inline void CrossTo_31BB30(t4Vector& r, const t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vsub.w    $vf6, $vf6, $vf6\n"
-        "sqc2      $vf6, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float Length_31BB30(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (in-place vector divided by scalar).
-static inline void DivEq_31BB30(t4Vector& v, float s)
-{
-    int t;
-    __asm__(
-        "mfc1      %1, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %0\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf4, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(v), "=&r"(t)
-        : "f"(s)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float Dot_31BB30(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
 
 // PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
 static inline t4VectorWXYZ QuatMul_31BB30(const t4Vector& a, const t4Vector& b)
@@ -745,16 +600,16 @@ extern "C" void tquat_prerotateto(t4Vector* quat, const t4Vector* fromVec, const
 {
     t4VectorWXYZ axis;
     t4VectorWXYZ cr;
-    CrossTo_31BB30(cr, *fromVec, *toVec);
+    Vec3CrossOut(cr, *fromVec, *toVec);
     axis = cr;
-    float len = Length_31BB30(axis);
+    float len = Vec4Length(axis);
     if (len == 0.0f)
         return;
-    DivEq_31BB30(axis, len);
+    Vec4DivInPlace(axis, len);
     if (len > 0.9999899864196777f)
         len = 0.9999899864196777f;
     float ang;
-    if (Dot_31BB30(*fromVec, *toVec) < 0.0f)
+    if (Vec4Dot(*fromVec, *toVec) < 0.0f)
         ang = 3.1415927410125732f - func_0031C128(len);
     else
         ang = func_0031C128(len);

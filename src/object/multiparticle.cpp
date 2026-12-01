@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "vu0.h"
 #include "world/worldrecords.h"
 #include "ai/rider.h"
 #include "intersect/bxnash.h"
@@ -202,33 +203,6 @@ static inline t4Vector instancePos58260(const tInstanceRecord* inst)
     return *(const t4Vector*)inst->m_fmTransform.m[3];
 }
 
-// PORT: PS2-only VU0 inline asm (dst += b).
-static inline void vu0AddTo58260(t4Vector& dst, t4Vector b)
-{
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(dst)
-        : "m"(dst), "m"(b));
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4Vector vu0Add58260(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
 
 /**
  * Draws the multi-particle effect once at each loaded instance it is attached to.
@@ -243,9 +217,9 @@ void cMultiParticle::render()
         tInstanceRecord* inst = instanceRecord58260(InstIds[i], cObjectInterface_getWorld());
         if (inst != 0) {
             tBoundBox bounds = BoundBox;
-            vu0AddTo58260(bounds.MinPoint, instancePos58260(inst));
-            vu0AddTo58260(bounds.MaxPoint, instancePos58260(inst));
-            cStaticEmitter_render(((void*)Emitter), &bounds, vu0Add58260(instancePos58260(inst), Offset));
+            Vec4AddInPlaceSplitByValue(bounds.MinPoint, instancePos58260(inst));
+            Vec4AddInPlaceSplitByValue(bounds.MaxPoint, instancePos58260(inst));
+            cStaticEmitter_render(((void*)Emitter), &bounds, Vec4Add(instancePos58260(inst), Offset));
         }
     }
 }

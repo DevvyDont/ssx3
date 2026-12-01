@@ -1,6 +1,7 @@
 #include "vtable.h"
 #include "common.h"
 #include "minmax.h"
+#include "vu0.h"
 #include "ai/riderhandler.h"
 #include "be/beinterface.h"
 #include "be/beintoption.h"
@@ -35,77 +36,6 @@
 INCLUDE_ASM("seg/seg_1218", cComputer_calcTilt);
 #ifdef SKIP_ASM
 
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float vDot_0250(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vScale_0250(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector vSub_0250(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (normalize via rsqrt).
-static inline t4Vector vNorm_0250(const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-}
-
 /**
  * Returns how steeply a direction runs along the computer rider's slope, scaled by its accuracy setting.
  *
@@ -122,8 +52,8 @@ float cComputer::calcTilt(const t4Vector* direction)
     cRider* rider = this;
     t4Vector riderSide = rider->mMatrix.row[0];
     t4Vector riderUp = *(&rider->mMatrix.row[2]);
-    t4Vector planarDir = vSub_0250(*direction, vScale_0250(riderSide, vDot_0250(*direction, riderSide)));
-    float slope = -vDot_0250(vNorm_0250(planarDir), riderUp);
+    t4Vector planarDir = Vec4SubNoClobber(*direction, Vec4ScaleNoClobber(riderSide, Vec4Dot(*direction, riderSide)));
+    float slope = -Vec4Dot(Vec4Normalize(planarDir), riderUp);
     float accuracy = mAccuracy;
     if (accuracy == 1.0f)
         return slope;
@@ -137,96 +67,6 @@ INCLUDE_ASM("seg/seg_1218", cComputer_calcTurn);
 
 extern t4Vector t4vect_ZAxis_v0348 __asm__("t4vect_ZAxis");
 extern "C" float func_0031C228(float);
-
-// PORT: PS2-only VU0 inline asm (cross product, w = 0).
-static inline t4Vector Cross_0348(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vsub.w    $vf6, $vf6, $vf6\n"
-        "sqc2      $vf6, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector Sub_0348(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector Scale_0348(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (normalize via rsqrt).
-static inline t4Vector Norm_0348(const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float Dot_0348(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
 
 // PORT: PS2-only FPU asm (absolute value).
 static inline float Abs_0348(float x)
@@ -274,13 +114,13 @@ float cComputer::calcTurn(t4Vector* target)
     if (up.z <= 0.0f)
         up = t4vect_ZAxis_v0348;
     t4Vector fwd = *getVelocity();
-    t4Vector side = Cross_0348(fwd, up);
-    t4Vector toTarget = Sub_0348(*target, *getPosition());
+    t4Vector side = Vec3Cross(fwd, up);
+    t4Vector toTarget = Vec4Sub(*target, *getPosition());
     toTarget.z = 0.0f;
-    toTarget = Norm_0348(toTarget);
-    toTarget = Norm_0348(Sub_0348(toTarget, Scale_0348(up, Dot_0348(toTarget, up))));
-    float x = Dot_0348(toTarget, fwd);
-    float y = Dot_0348(toTarget, side);
+    toTarget = Vec4Normalize(toTarget);
+    toTarget = Vec4Normalize(Vec4Sub(toTarget, Vec4Scale(up, Vec4Dot(toTarget, up))));
+    float x = Vec4Dot(toTarget, fwd);
+    float y = Vec4Dot(toTarget, side);
     float turnAngle = Atan2_0348(y, x);
     float turnAmount = Abs_0348(turnAngle) * 6.289702415466309f;
     if (turnAmount < 0.019999999552965164f) {
@@ -299,51 +139,6 @@ float cComputer::calcTurn(t4Vector* target)
 INCLUDE_ASM("seg/seg_1218", cComputer_calculateTargetPos);
 #ifdef SKIP_ASM
 
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector Add_0610(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector Sub_0610(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector Scale_0610(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
 
 // PORT: the unit later declares cComputer_calculateTargetPos with the out-pointer spelled out; same symbol, by-value return here
 t4Vector cComputer_calculateTargetPos_0610(char* self) __asm__("cComputer_calculateTargetPos");
@@ -359,10 +154,10 @@ t4Vector cComputer_calculateTargetPos_0610(char* self) __asm__("cComputer_calcul
  */
 t4Vector cComputer::calculateTargetPos()
 {
-    t4Vector toTarget = Sub_0610(PathPos,
-                                 mPosition);
-    toTarget = Scale_0610(toTarget, 0.1f);
-    return Add_0610(AimTargetPos, toTarget);
+    t4Vector toTarget = Vec4SubNoClobber(PathPos,
+                                         mPosition);
+    toTarget = Vec4Scale(toTarget, 0.1f);
+    return Vec4AddNoClobber(AimTargetPos, toTarget);
 }
 #endif
 
@@ -381,27 +176,6 @@ extern "C" void cComputer_setupRecklessCrouch_0680(void*, void*) __asm__("cCompu
 extern "C" void cComputer_setupCrouch_0680(void*, void*) __asm__("cComputer_setupCrouch");
 extern "C" int cComputer_checkForJumpEvent_0680(char* self, float* speed, int* below, int* o3, int* o4, int* o5, int* o6) __asm__("cComputer_checkForJumpEvent");
 extern "C" int cComputer_checkForTargets_0680(char* self, int* out) __asm__("cComputer_checkForTargets");
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float Len_0680(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
 
 /**
  * Fills a cruise command that follows the path, and switches the computer rider's cruise logic when needed.
@@ -430,7 +204,7 @@ void cComputer::followPathCruise(tCruiseCmd* cruiseCmd)
     cruiseCmd->CruiseTurn = (int)(cComputer_calcTurn_0680(this, &targetPos) * 31.0f);
     if (cComputer_checkForSpeedZone_0680(this, &mDesiredSpeed, &x)) {
         float sp = mDesiredSpeed;
-        float len = Len_0680(mVelocity);
+        float len = Vec4Length(mVelocity);
         if (sp + 138.88890075683594f < len) {
             if (x)
                 cruiseCmd->CruiseBrake = 0x1F;
@@ -494,27 +268,6 @@ extern "C" float cComputer_calcTurn_09E0(void*, t4Vector*) __asm__("cComputer_ca
 extern "C" void cComputer_followPathCruise(void*, void*);
 extern "C" void cComputer_setupRecklessCrouch(cComputer*, void*);
 
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float vLen_09E0(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
 // PORT: PS2 abs.s helper (stands in for fabsf).
 static inline float vAbs_09E0(float x)
 {
@@ -548,7 +301,7 @@ void cComputer::jumpSetupCruise(tCruiseCmd* cmd)
     float steer = cComputer_calcTurn_09E0(((char*)this), &targetPos);
     cmd->CruiseTurn = (int)(steer * 31.0f);
     cRider* rider = this;
-    float len = vLen_09E0(*(&rider->mVelocity));
+    float len = Vec4Length(*(&rider->mVelocity));
     if (below && rider->PathDistXY < 10000.0f && vAbs_09E0(steer) < 1.0f) {
         cComputer_setupPrewindState_09E0(((char*)this), isSpin, isFlip, toRail, toPipe);
         cmd->JumpPressed = 1;
@@ -580,27 +333,6 @@ extern "C" int cComputer_checkForTargets_0B90(char* self, int* out) __asm__("cCo
 extern "C" float func_0031C228(float);
 extern "C" void cRider_checkAIPathSwitch(void*, int);
 
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float Len_0B90(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
 // PORT: PS2-only FPU asm (absolute value).
 static inline float Abs_0B90(float x)
 {
@@ -623,56 +355,6 @@ static inline float Floor_0B90(float x)
     if (x < t)
         t -= 1.0f;
     return t;
-}
-
-// PORT: PS2-only VU0 inline asm (normalize via rsqrt).
-static inline t4Vector Norm_0B90(const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector Add_0B90(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector Scale_0B90(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-    return r;
 }
 
 static inline sRiderPair* Rec_0B90(cComputer* self)
@@ -702,13 +384,13 @@ void cComputer::attackTargetCruise(tCruiseCmd* cmd)
     cRider* tgt = list->Riders[ctl->mTargetID];
     float diff = rec->mAngle - PathHeading;
     float ang = diff - Floor_0B90(diff * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
-    float mySpd = Len_0B90(*(&mVelocity));
+    float mySpd = Vec4Length(*(&mVelocity));
     float absAng = Abs_0B90(ang);
     // Angle thresholds: 90, 50 and 15 degrees in radians.
     float behindAng = 1.5707964897155762f;
     float wideAng = 0.8726646900177002f;
     float narrowAng = 0.2617994248867035f;
-    float hisSpd = Len_0B90(*tgt->getVelocity());
+    float hisSpd = Vec4Length(*tgt->getVelocity());
     float steer;
     if (absAng > behindAng) {
         t4Vector pathPos;
@@ -717,8 +399,8 @@ void cComputer::attackTargetCruise(tCruiseCmd* cmd)
         if (Rec_0B90(this)->mDistance > 200.0f && hisSpd < mySpd)
             cmd->CruiseBrake = 0x1F;
     } else {
-        t4Vector tgtDir = Norm_0B90(*tgt->getVelocity());
-        t4Vector aimPos = Add_0B90(*tgt->getPosition(), Scale_0B90(tgtDir, 300.0f));
+        t4Vector tgtDir = Vec4NormalizeNoClobber(*tgt->getVelocity());
+        t4Vector aimPos = Vec4AddNoClobber(*tgt->getPosition(), Vec4ScaleNoClobber(tgtDir, 300.0f));
         if (absAng < wideAng) {
             if (absAng < narrowAng)
                 cComputer_setupRecklessCrouch_0B90(((char*)this), cmd);
@@ -763,27 +445,6 @@ extern "C" int cComputer_checkForJumpEvent_0F88(char* self, float* speed, int* b
 extern "C" int cComputer_checkForTargets_0F88(char* self, int* out) __asm__("cComputer_checkForTargets");
 extern "C" float func_0031C228(float);
 extern "C" void cRider_checkAIPathSwitch(void*, int);
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float Len_0F88(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
 
 // PORT: PS2-only FPU asm (absolute value).
 static inline float Abs_0F88(float x)
@@ -837,8 +498,8 @@ void cComputer::avoidTargetCruise(tCruiseCmd* cmd)
     cRider* tgt = SSXApp->Game->AI->Riders[ctl->mTargetID];
     float diff = rec->mAngle - PathHeading;
     float ang = diff - Floor_0F88(diff * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
-    float mySpd = Len_0F88(*(&mVelocity));
-    float hisSpd = Len_0F88(*tgt->getVelocity());
+    float mySpd = Vec4Length(*(&mVelocity));
+    float hisSpd = Vec4Length(*tgt->getVelocity());
     float steer = 0.0f;
     if (Abs_0F88(ang) > 1.5707964897155762f) {
         cComputer_calculateTargetPos_0F88(&targetPos, ((char*)this));
@@ -1364,53 +1025,6 @@ void FocusQuery::addcell(nash_Cell* node, int recurse)
 //100%
 INCLUDE_ASM("seg/seg_1218", cFocusMan_update);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector Sub_1B60(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector Add_1B60(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float Len_1B60(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
 extern "C" int AITick();
 struct sNashTree;
 struct sGame_1B60 {
@@ -1588,9 +1202,9 @@ extern "C" void cFocusMan_update(sFocusBoxes* self)
     sFocusBox boxes[6];
     for (int i = 0; i < self->NumFocusInstances; i++) {
         t4Vector focusPos = *self->inst[i].pos;
-        boxes[i].min = Sub_1B60(focusPos, kRiderBoxOffset);
-        boxes[i].max = Add_1B60(focusPos, kRiderBoxOffset);
-        if (Len_1B60(Sub_1B60(self->inst[i].last, focusPos)) >= 2000.0f) {
+        boxes[i].min = Vec4SubNoClobber(focusPos, kRiderBoxOffset);
+        boxes[i].max = Vec4AddNoClobber(focusPos, kRiderBoxOffset);
+        if (Vec4Length(Vec4SubNoClobber(self->inst[i].last, focusPos)) >= 2000.0f) {
             moved = 1;
         }
     }
@@ -3346,91 +2960,6 @@ extern t4Vector t4vect_Zero_4E70 __asm__("t4vect_Zero");
 extern "C" int cOverlapList_staticObjectIntersect_4E70(void*, cWorldIntersectType*, tIntersectInfo*, int, int)
     __asm__("cOverlapList_staticObjectIntersect");
 
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float Dot_4E70(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float Len_4E70(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector Sub_4E70(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a += b).
-static inline void AddEq_4E70(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(a)
-        : "m"(a), "m"(b));
-}
-
-// PORT: PS2-only VU0 inline asm (vector divided by scalar).
-static inline t4Vector Div_4E70(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %2\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf4, $vf4, Q\n"
-        "sqc2      $vf4, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-    return r;
-}
-
 // PORT: PS2-only FPU asm (absolute value).
 static inline float Abs_4E70(float x)
 {
@@ -3451,7 +2980,7 @@ static inline int IsWall_4E70(const tIntersectInfo& h)
 static inline int Facing_4E70(cRider* self, const tIntersectInfo& h)
 {
     int r = 1;
-    if (!(Dot_4E70(Sub_4E70(h.Ipos, self->mSphereTree->boundCen), h.Inorm) < 0.0f))
+    if (!(Vec4Dot(Vec4SubNoClobber(h.Ipos, self->mSphereTree->boundCen), h.Inorm) < 0.0f))
         r = 0;
     return r;
 }
@@ -3551,11 +3080,11 @@ float cRider::objectIntersect(cWorldIntersectType* sc, tIntersectInfo* out)
         t4Vector sum = t4vect_Zero_4E70;
         for (int k = 0; k < n; k++) {
             if (IsWall_4E70(hits[k]))
-                AddEq_4E70(sum, hits[k].Inorm);
+                Vec4AddInPlaceSplitNoClobber(sum, hits[k].Inorm);
         }
-        float len = Len_4E70(sum);
+        float len = Vec4Length(sum);
         if (len > 0.0010000000474974513f)
-            out->Inorm = Div_4E70(sum, len);
+            out->Inorm = Vec4DivNoClobber(sum, len);
     }
     *(mVisitedIds + nIds) = 0xFFFFFFFF;
     if (out->Inst && out->Inst->m_pActiveNode)
@@ -3800,125 +3329,9 @@ extern "C" void cRider_flagEventLand(void* rider, int a, int b, int c, void* hit
 extern "C" void cRiderMetrix_evTakeoff(void* metrix, int a, int b);
 
 
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float Dot_57B8(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float Len_57B8(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector * scalar).
-static inline t4Vector Scale_57B8(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (in-place vector * scalar).
-static inline void ScaleEq_57B8(t4Vector& v, float s)
-{
-    int t;
-    __asm__(
-        "mfc1      %1, %2\n"
-        "lqc2      $vf4, %0\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(v), "=&r"(t)
-        : "f"(s)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector Add_57B8(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a += b).
-static inline void AddEq_57B8(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %0\n"
-        "lqc2      $vf4, %1\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(a)
-        : "m"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector Sub_57B8(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
 static inline float DotV_57B8(t4Vector a, const t4Vector& b)
 {
-    return Dot_57B8(a, b);
+    return Vec4Dot(a, b);
 }
 
 static inline float Clamp_57B8(float x, float lo, float hi)
@@ -3975,11 +3388,11 @@ void cRider::doObjectCollision(tInstanceRecord* obj, tCollideInfo* info, tInters
         doBump(info, 1);
         return;
     }
-    float vn = Dot_57B8(hit->Inorm, Sub_57B8(hit->Ivel, mVelocity)) >= 0.0f
-                   ? Dot_57B8(hit->Inorm, Sub_57B8(hit->Ivel, mVelocity)) : 0.0f;
+    float vn = Vec4Dot(hit->Inorm, Vec4Sub(hit->Ivel, mVelocity)) >= 0.0f
+                   ? Vec4Dot(hit->Inorm, Vec4Sub(hit->Ivel, mVelocity)) : 0.0f;
     cInstanceNode* handler = obj->m_pActiveNode;
     if (handler == 0 || handler->shouldRebound()) {
-        cRider_moveFromCollision(this, Scale_57B8(hit->Inorm, depth * 1.100000023841858f));
+        cRider_moveFromCollision(this, Vec4Scale(hit->Inorm, depth * 1.100000023841858f));
         if (vn < 0.0f)
             vn = 0.0f;
         bounce = vn + Clamp_57B8(grip * vn, 55.55555725097656f, 1388.888916015625f);
@@ -3996,7 +3409,7 @@ void cRider::doObjectCollision(tInstanceRecord* obj, tCollideInfo* info, tInters
     if (cRider_getMotionState(this) == MS_Air
         || (cRider_getMotionState(this) == MS_Wipeout
             && mRiderHandler->WipeoutMotionState == cWipeoutMotion::kWMS_Air)) {
-        if (Len_57B8(mVelocity) < 833.3333740234375f) {
+        if (Vec4Length(mVelocity) < 833.3333740234375f) {
             float* acc = &mImpactAccum2;
             *acc = *acc + (2.5f - facing) * (hit->Inorm.z >= 0.20000000298023224f ? hit->Inorm.z : 0.20000000298023224f);
         }
@@ -4006,16 +3419,16 @@ void cRider::doObjectCollision(tInstanceRecord* obj, tCollideInfo* info, tInters
     if (state == MS_Air
         && (anim == kANCAT_IntoAir || anim == kANCAT_AirCycle || anim == kANCAT_OutOfAir || anim == state)
         && facing > 0.30000001192092896f) {
-        t4Vector w = Add_57B8(Sub_57B8(mVelocity, hit->Ivel), Scale_57B8(hit->Inorm, vn));
-        float speed = Len_57B8(w);
+        t4Vector w = Vec4Add(Vec4Sub(mVelocity, hit->Ivel), Vec4Scale(hit->Inorm, vn));
+        float speed = Vec4Length(w);
         float out = Max_57B8(bounce - vn, 277.77777099609375f);
         float velScale = (speed + 555.5555419921875f) * 0.5f;
         if (speed <= 27.77777862548828f)
             velScale = velScale / 27.77777862548828f;
         else
             velScale = velScale / speed;
-        ScaleEq_57B8(w, velScale);
-        mVelocity = Add_57B8(w, Scale_57B8(hit->Inorm, out));
+        Vec4ScaleInPlace(w, velScale);
+        mVelocity = Vec4Add(w, Vec4Scale(hit->Inorm, out));
         vibrationBump(vn);
         if (cRiderAnimBase_getCurrentAnimID(mRiderAnim,
                 2) != kAID_IntoAir || cRiderAnimBase_getCurrentAnimFramePercent(mRiderAnim, 2) > 0.20000000298023224f) {
@@ -4031,7 +3444,7 @@ void cRider::doObjectCollision(tInstanceRecord* obj, tCollideInfo* info, tInters
         mAirPredictor->startLaunchIntoAir(*pos, *vel, TerminalVelocity);
         return;
     }
-    AddEq_57B8(mVelocity, Scale_57B8(hit->Inorm, bounce));
+    Vec4AddInPlace(mVelocity, Vec4Scale(hit->Inorm, bounce));
     cRider_reactToCollision(this, info, hit->Stype);
 }
 #endif
@@ -4065,62 +3478,6 @@ struct sGame_5D98 {
 extern sGame_5D98* SSXApp_5D98 __asm__("SSXApp");
 extern float kHighSpeedCollideThresh;
 
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float Dot_5D98(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float Len_5D98(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector Sub_5D98(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
 
 // PORT: PS2-only FPU asm (absolute value).
 static inline float Abs_5D98(float x)
@@ -4162,7 +3519,7 @@ void cRider::reactToCollision(tCollideInfo* info, int id)
 {
     if (cRider_getControlState_5D98(this) == CS_Reset)
         return;
-    mImpactAccum += 1.0f - MaxOf(Dot_5D98(info->Reflect, mImpulse), 0.0f);
+    mImpactAccum += 1.0f - MaxOf(Vec4Dot(info->Reflect, mImpulse), 0.0f);
     mImpulse = info->Reflect;
     if (id != eST_Undefined) {
         if (SSXApp_5D98->matList->getMat(id)->fatal != 0) {
@@ -4188,12 +3545,12 @@ void cRider::reactToCollision(tCollideInfo* info, int id)
         t4Vector* vel = being->getVelocity();
         mAirPredictor->startLaunchIntoAir(*pos, *vel, TerminalVelocity);
     }
-    float sideDot = Dot_5D98(Get_5D98((char*)&RiderRoot), info->Reflect);
-    float frontDot = Dot_5D98(Get_5D98((char*)&RiderRoot.row[1]), info->Reflect);
-    float upDot = Dot_5D98(Get_5D98((char*)&RiderRoot.row[2]), info->Reflect);
+    float sideDot = Vec4Dot(Get_5D98((char*)&RiderRoot), info->Reflect);
+    float frontDot = Vec4Dot(Get_5D98((char*)&RiderRoot.row[1]), info->Reflect);
+    float upDot = Vec4Dot(Get_5D98((char*)&RiderRoot.row[2]), info->Reflect);
     t4Vector origin = Get_5D98((char*)&RiderRoot.row[3]);
-    t4Vector rel = Sub_5D98(info->Pos, origin);
-    float contactHeight = Dot_5D98(rel, Get_5D98((char*)&RiderRoot.row[2]));
+    t4Vector rel = Vec4Sub(info->Pos, origin);
+    float contactHeight = Vec4Dot(rel, Get_5D98((char*)&RiderRoot.row[2]));
     int cur = cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 2);
     int anim = kAID_Invalid;
     if (cRider_getControlState_5D98(this) != CS_Handplant) {
@@ -4215,7 +3572,7 @@ void cRider::reactToCollision(tCollideInfo* info, int id)
                 float minSpeed = 416.5320129394531f;
                 if (minSpeed < info->Vel) {
                     if (frontDot < 0.0f) {
-                        float len = Len_5D98(mVelocity);
+                        float len = Vec4Length(mVelocity);
                         if (contactHeight < 60.0f && len > kHighSpeedCollideThresh) {
                             anim = kAID_WH_AirFromFrontLow2CartFwd;
                         } else {
@@ -4257,7 +3614,7 @@ void cRider::reactToCollision(tCollideInfo* info, int id)
             if (Abs_5D98(frontDot) > Abs_5D98(sideDot) && Abs_5D98(frontDot) > Abs_5D98(upDot)) {
                 if (info->Vel > k * 1388.880859375f) {
                     if (frontDot < 0.0f) {
-                        float len = Len_5D98(mVelocity);
+                        float len = Vec4Length(mVelocity);
                         if (contactHeight < 60.0f && len > kHighSpeedCollideThresh) {
                             anim = kAID_WH_GrndFromFrontLow2CartFwd;
                         } else {
@@ -4297,22 +3654,6 @@ void cRider::reactToCollision(tCollideInfo* info, int id)
 //100%
 INCLUDE_ASM("seg/seg_1218", cRider_moveFromCollision);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-// PORT: PS2-only VU0 inline asm (a += b).
-static inline void AddEq_6538(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        ".set pop\n"
-        : "=m"(a)
-        : "m"(a), "m"(b)
-        : "memory");
-}
 extern "C" void cRiderSphereTree_ApplyOffset(void* p, const t4Vector* d);
 
 /**
@@ -4325,11 +3666,11 @@ extern "C" void cRiderSphereTree_ApplyOffset(void* p, const t4Vector* d);
  */
 void cRider::moveFromCollision(const t4Vector* offset)
 {
-    AddEq_6538(mPosition, *offset);
-    AddEq_6538(mModelOffset, *offset);
+    Vec4AddInPlaceSplitNoReorder(mPosition, *offset);
+    Vec4AddInPlaceSplitNoReorder(mModelOffset, *offset);
     cRiderSphereTree_ApplyOffset(mSphereTree, offset);
-    AddEq_6538(mBoundsMin, *offset);
-    AddEq_6538(mBoundsMax, *offset);
+    Vec4AddInPlaceSplitNoReorder(mBoundsMin, *offset);
+    Vec4AddInPlaceSplitNoReorder(mBoundsMax, *offset);
 }
 #endif
 
@@ -4381,26 +3722,6 @@ static inline t4VectorInitW Norm_65B0(const t4VectorInitW& v)
         : "=m"(r)
         : "m"(v)
         : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float Dot_65B0(const t4VectorInitW& a, const t4VectorInitW& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
     return r;
 }
 
@@ -4480,8 +3801,8 @@ void cRider::turnFromCollision(tIntersectInfo* hitInfo)
 {
     t4VectorInitW n = Norm_65B0(Cross_65B0(Up_65B0(this), hitInfo->Inorm));
     t4VectorInitW inPlaneDir = Cross_65B0(Up_65B0(this), n);
-    float x = Dot_65B0(Fwd_65B0(this), inPlaneDir);
-    float y = Dot_65B0(Fwd_65B0(this), n);
+    float x = Vec4Dot(Fwd_65B0(this), inPlaneDir);
+    float y = Vec4Dot(Fwd_65B0(this), n);
     float angle = Atan2_65B0(y, x);
     float lim = 1.9198623895645142f;
     float step = 0.349065899848938f;
@@ -4548,94 +3869,6 @@ struct t4VectorInit : t4Vector {
 
 extern t4Vector t4vect_ZAxis_6848 __asm__("t4vect_ZAxis");
 
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float Dot_6848(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float Len_6848(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector * scalar).
-static inline t4Vector Scale_6848(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (in-place vector * scalar).
-static inline void ScaleEq_6848(t4Vector& v, float s)
-{
-    int t;
-    __asm__(
-        "mfc1      %1, %2\n"
-        "lqc2      $vf4, %0\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(v), "=&r"(t)
-        : "f"(s)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector Sub_6848(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
 
 // PORT: PS2 FPU abs.s via inline asm; use fabsf off-PS2.
 static inline float Abs_6848(float x)
@@ -4734,28 +3967,28 @@ bool cRider::checkRailBoardCollisions()
     tIntersectInfo land;
     if (!cRider_isRailLandSuccess_6848(this, &land))
         return false;
-    float vn = Dot_6848(mVelocity, land.Inorm);
+    float vn = Vec4Dot(mVelocity, land.Inorm);
     if (vn < 0.0f) {
         vn = -vn;
-        ScaleEq_6848(land.Inorm, -1.0f);
+        Vec4ScaleInPlace(land.Inorm, -1.0f);
     }
     vn = AtLeast_6848(vn, 555.5555419921875f);
-    float imp = AtMost_6848(Len_6848(mVelocity), vn);
+    float imp = AtMost_6848(Vec4Length(mVelocity), vn);
     t4Vector dv = mVelocity;
-    mVelocity = Scale_6848(land.Inorm, imp);
+    mVelocity = Vec4Scale(land.Inorm, imp);
     mVelocity.z = mVelocity.z * 0.10000000149011612f;
-    dv = Sub_6848(mVelocity, dv);
+    dv = Vec4Sub(mVelocity, dv);
     if (land.Inst != 0) {
         cInstanceNode* landInst = land.Inst->m_pActiveNode;
         if (landInst != 0) {
-            landInst->applyForce(land, Scale_6848(dv, -1.0f));
+            landInst->applyForce(land, Vec4Scale(dv, -1.0f));
         }
     }
     sAnimModelBone* bone = &mAnimModel->bones[mBoneBoardRoot];
     t4VectorInit side = Side_6848(bone);
     t4VectorInit up = Up_6848(bone);
-    float sideDot = Dot_6848(side, land.Inorm);
-    float upDot = Dot_6848(up, land.Inorm);
+    float sideDot = Vec4Dot(side, land.Inorm);
+    float upDot = Vec4Dot(up, land.Inorm);
     float angle = Atan2_6848(upDot, sideDot);
     int prev = RAIL_STYLE(this);
     if (cRider_getControlState_57B8(this) == CS_BoardPress) {
@@ -4852,160 +4085,6 @@ extern "C" int cOverlapList_splineIntersect_6F78(void*, t4Vector*, t4Vector*, in
 
 
 
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float Dot_6F78(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float Len_6F78(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (normalize via rsqrt).
-static inline t4Vector Norm_6F78(const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector * scalar).
-static inline t4Vector Scale_6F78(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (in-place vector * scalar).
-static inline void ScaleEq_6F78(t4Vector& v, float s)
-{
-    int t;
-    __asm__(
-        "mfc1      %1, %2\n"
-        "lqc2      $vf4, %0\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(v), "=&r"(t)
-        : "f"(s)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (in-place vector / scalar).
-static inline void DivEq_6F78(t4Vector& v, float s)
-{
-    int t;
-    __asm__(
-        "mfc1      %1, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %0\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf4, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(v), "=&r"(t)
-        : "f"(s)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector Add_6F78(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a += b).
-static inline void AddEq_6F78(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %0\n"
-        "lqc2      $vf4, %1\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(a)
-        : "m"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector Sub_6F78(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
 // PORT: PS2-only VU0 inline asm (a -= b).
 static inline void SubEq_6F78(t4Vector& a, const t4Vector& b)
 {
@@ -5066,26 +4145,26 @@ bool cRider::checkRailBodyCollisions()
     if (!cOverlapList_splineIntersect_6F78(mOverlapList, &animModelBone->pos, &hit.Ipos, 1, 300.0f)) {
         return false;
     }
-    float speed = Len_6F78(mVelocity);
+    float speed = Vec4Length(mVelocity);
     if (speed > 0.0010000000474974513f) {
-        float back = Dot_6F78(Sub_6F78(hit.Ipos, animModelBone->pos), mVelocity);
+        float back = Vec4Dot(Vec4Sub(hit.Ipos, animModelBone->pos), mVelocity);
         if (back < speed * -0.20000000298023224f) {
             return false;
         }
     }
-    float along = Clamp_6F78(Dot_6F78(dir, Sub_6F78(hit.Ipos, animModelBone->pos)), -50.0f, 50.0f);
-    t4Vector delta = Sub_6F78(Add_6F78(animModelBone->pos, Scale_6F78(dir, along)), hit.Ipos);
-    if (Len_6F78(delta) > 50.0f) {
+    float along = Clamp_6F78(Vec4Dot(dir, Vec4Sub(hit.Ipos, animModelBone->pos)), -50.0f, 50.0f);
+    t4Vector delta = Vec4Sub(Vec4Add(animModelBone->pos, Vec4Scale(dir, along)), hit.Ipos);
+    if (Vec4Length(delta) > 50.0f) {
         return false;
     }
     tIntersectInfo land;
     if (cRider_isRailLandSuccess_6F78(this, &land)) {
         return false;
     }
-    float vn = Dot_6F78(mVelocity, hit.Inorm);
+    float vn = Vec4Dot(mVelocity, hit.Inorm);
     if (vn < 0.0f) {
         vn = -vn;
-        ScaleEq_6F78(hit.Inorm, -1.0f);
+        Vec4ScaleInPlace(hit.Inorm, -1.0f);
     }
     if (hit.Inst != 0) {
         cInstanceNode* handler = hit.Inst->m_pActiveNode;
@@ -5095,28 +4174,28 @@ bool cRider::checkRailBodyCollisions()
     }
     tCollideInfo info;
     info.Pos = hit.Ipos;
-    info.Direct = Norm_6F78(mVelocity);
+    info.Direct = Vec4Normalize(mVelocity);
     info.Vel = vn;
-    t4Vector off = Sub_6F78(animModelBone->pos, hit.Ipos);
-    SubEq_6F78(off, Scale_6F78(hit.Inorm, Dot_6F78(off, hit.Inorm)));
+    t4Vector off = Vec4Sub(animModelBone->pos, hit.Ipos);
+    SubEq_6F78(off, Vec4Scale(hit.Inorm, Vec4Dot(off, hit.Inorm)));
     if (cRider_isGroundNormalValid(this)) {
-        SubEq_6F78(off, Scale_6F78(mGroundNormal, Dot_6F78(off, mGroundNormal)));
+        SubEq_6F78(off, Vec4Scale(mGroundNormal, Vec4Dot(off, mGroundNormal)));
     }
-    float offLen = Len_6F78(off);
+    float offLen = Vec4Length(off);
     if (offLen < 0.0010000000474974513f) {
         off = hit.Inorm;
     } else {
-        DivEq_6F78(off, offLen);
+        Vec4DivInPlace(off, offLen);
     }
     info.Reflect = off;
-    float clearance = Dot_6F78(delta, off);
+    float clearance = Vec4Dot(delta, off);
     if (clearance < 50.0f) {
-        cRider_moveFromCollision(this, Scale_6F78(off, 50.0f - clearance));
+        cRider_moveFromCollision(this, Vec4Scale(off, 50.0f - clearance));
     }
     t4Vector oldVel = mVelocity;
-    float push = MaxOf(Dot_6F78(off, Sub_6F78(hit.Ivel, mVelocity)), 0.0f) + 55.55555725097656f;
-    AddEq_6F78(mVelocity, Scale_6F78(off, push));
-    t4Vector imp = Scale_6F78(Sub_6F78(oldVel, mVelocity), (float)SSXApp->TimerHz);
+    float push = MaxOf(Vec4Dot(off, Vec4Sub(hit.Ivel, mVelocity)), 0.0f) + 55.55555725097656f;
+    Vec4AddInPlace(mVelocity, Vec4Scale(off, push));
+    t4Vector imp = Vec4Scale(Vec4Sub(oldVel, mVelocity), (float)SSXApp->TimerHz);
     if (hit.Inst != 0) {
         cInstanceNode* handler = hit.Inst->m_pActiveNode;
         if (handler != 0) {
@@ -5146,26 +4225,6 @@ struct sVec4 : t4Vector
     sVec4(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
 } __attribute__((aligned(16)));
 
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float Dot(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 // PORT: PS2-only VU0 inline asm (vector subtract; sVec4 operands).
 static inline sVec4 SubV(const t4Vector& a, const t4Vector& b)
 {
@@ -5185,27 +4244,6 @@ static inline float Abs(float x)
 {
     float r;
     __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float Len(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
     return r;
 }
 
@@ -5230,21 +4268,6 @@ static inline sVec4 DivV(const t4Vector& v, float s)
         : "=m"(r), "=&r"(t)
         : "m"(v), "f"(s));
     return r;
-}
-
-// PORT: PS2-only VU0 inline asm (in-place vector * scalar).
-static inline void ScaleEq(t4Vector& v, float s)
-{
-    int t;
-    __asm__(
-        "mfc1      %1, %2\n"
-        "lqc2      $vf4, %0\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(v), "=&r"(t)
-        : "f"(s)
-        : "memory");
 }
 
 int cRider_getMotionState(void*);
@@ -5327,7 +4350,7 @@ bool cRider::checkHandplantCollisions()
         if ((unsigned int)(cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 2) - 18) < 3)
             return false;
     }
-    float spd = Len(mVelocity);
+    float spd = Vec4Length(mVelocity);
     sVec4 dir;
     tIntersectInfo hit;
     if (spd > Kph_7578(100.0f))
@@ -5340,16 +4363,16 @@ bool cRider::checkHandplantCollisions()
     if (Abs(hit.Inorm.z) > 0.8999999761581421f)
         return false;
     sVec4 toHit = SubV(hit.Ipos, probePos);
-    if (Len(toHit) > 300.0f)
+    if (Vec4Length(toHit) > 300.0f)
         return false;
     toHit = SubV(hit.Ipos, mPosition);
-    if (Dot(mVelocity, toHit) < 0.0f)
+    if (Vec4Dot(mVelocity, toHit) < 0.0f)
         return false;
     spd = Max_7578(spd, Kph_7578(1000.0f));
     float speedRatio = Clamp(Kph_7578(5000.0f) / spd, 0.5f, 1.5f);
     float enterSec = speedRatio * 0.5f;
-    if (Dot(hit.Inorm, mVelocity) < 0.0f)
-        ScaleEq(hit.Inorm, -1.0f);
+    if (Vec4Dot(hit.Inorm, mVelocity) < 0.0f)
+        Vec4ScaleInPlace(hit.Inorm, -1.0f);
     cRider_setControlState_2(((char*)this), CS_Void);
     mRiderHandler->cHandplantMotion::init(enterSec, &hit);
     mRiderHandler->cHandplantControl::init(enterSec, &hit, mRiderHandler->IsToeside);
@@ -5362,26 +4385,6 @@ bool cRider::checkHandplantCollisions()
 //100%
 INCLUDE_ASM("seg/seg_1218", cRider_checkOpponentCollisions);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float Dot_7888(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline t4Vector Scale_7888(const t4Vector& v, float s)
 {
@@ -5395,72 +4398,6 @@ static inline t4Vector Scale_7888(const t4Vector& v, float s)
         "sqc2      $vf5, %0\n"
         : "=m"(r), "=&r"(t)
         : "m"(v), "f"(s));
-    return r;
-}
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector Sub_7888(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-// PORT: PS2-only VU0 inline asm (normalize via rsqrt).
-static inline t4Vector Norm_7888(const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-}
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector Add_7888(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float Len_7888(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
     return r;
 }
 extern "C" cAnimSequence* cRiderAnimBase_getCurrentAnimSequence(void*, int);
@@ -5507,24 +4444,6 @@ static inline void SubEq_7888(t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b));
 }
 
-// PORT: PS2-only VU0 inline asm (vector divided by scalar).
-static inline t4Vector Div_7888(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %2\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf4, $vf4, Q\n"
-        "sqc2      $vf4, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-    return r;
-}
-
 // Vector times scalar.
 static inline t4Vector operator*(const t4Vector& v, float s) { return Scale_7888(v, s); }
 
@@ -5563,14 +4482,14 @@ void cRider::checkOpponentCollisions()
                 t4Vector selfPush = dir * -0.550000011920929f;
                 t4Vector otherPush = dir * 0.550000011920929f;
                 if (cRider_isGroundNormalValid(this))
-                    SubEq_7888(selfPush, Scale_7888(mGroundNormal, Dot_7888(selfPush, mGroundNormal)));
+                    SubEq_7888(selfPush, Scale_7888(mGroundNormal, Vec4Dot(selfPush, mGroundNormal)));
                 if (cRider_isGroundNormalValid(other))
-                    SubEq_7888(otherPush, Scale_7888(other->mGroundNormal, Dot_7888(otherPush, other->mGroundNormal)));
+                    SubEq_7888(otherPush, Scale_7888(other->mGroundNormal, Vec4Dot(otherPush, other->mGroundNormal)));
                 cRider_moveFromCollision_m2537(this, selfPush);
                 cRider_moveFromCollision_m2537(other, otherPush);
                 if (srec->CollideTick < AITick() - 3) {
-                    t4Vector n = Norm_7888(dir);
-                    float impulse = (Dot_7888(other->mVelocity, n) - Dot_7888(mVelocity, n)) / (mass + omass);
+                    t4Vector n = Vec4Normalize(dir);
+                    float impulse = (Vec4Dot(other->mVelocity, n) - Vec4Dot(mVelocity, n)) / (mass + omass);
                     cRider_doOpponentCollision_7888(this, other, &n, 0, omass * impulse);
                     cRider_doOpponentCollision_7888(other, this, &n, 0, -mass * impulse);
                     srec->CollideTick = AITick();
@@ -5586,20 +4505,20 @@ void cRider::checkOpponentCollisions()
             tEventFlags_isSet1(&cRiderAnimBase_getCurrentAnimSequence(other->mRiderAnim, 1)->Events, 0) &&
             !tEventFlags_isSet1(&cRiderAnimBase_getCurrentAnimSequence(other->mRiderAnim, 1)->Events, 1))
             continue;
-        t4Vector toOther = Sub_7888(other->mPosition, mPosition);
-        float len = Len_7888(toOther);
+        t4Vector toOther = Vec4SubNoClobber(other->mPosition, mPosition);
+        float len = Vec4Length(toOther);
         if (len > 150.0f)
             continue;
         if (len < 0.001f)
             continue;
-        t4Vector n = Div_7888(toOther, len);
-        if (!(Dot_7888(n, PunchVect) > 0.0f))
+        t4Vector n = Vec4DivNoClobber(toOther, len);
+        if (!(Vec4Dot(n, PunchVect) > 0.0f))
             continue;
         float attr = cBEStatInterface_getStrikingAttrib(cBE_getInterface_C258(cBE_getBE(), 3), mAIIndex, mStatsIndex);
-        float spd = Len_7888(mVelocity);
+        float spd = Vec4Length(mVelocity);
         float k = (attr * 3.0001144409179688f + 1.0f) * (PunchStrength + 0.5f) * 599.9739990234375f;
         if (0.001f < spd)
-            n = Add_7888(Scale_7888(n, 0.5f), Scale_7888(mVelocity, 0.5f / spd));
+            n = Vec4AddNoClobber(Scale_7888(n, 0.5f), Scale_7888(mVelocity, 0.5f / spd));
         cRider_doOpponentCollision_7888(other, this, &n, 1, k);
         orec->PunchTick = AITick();
     }
@@ -5630,128 +4549,6 @@ extern "C" void cRider_flagEventBumpKnockdown(void*, void*);
 extern "C" void cRider_flagEventPunch(void*, void*);
 extern "C" void cRider_flagEventBump(void*, void*);
 extern float kHighSpeedCollideThresh_7E70 __asm__("kHighSpeedCollideThresh");
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float Dot_7E70(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float Len_7E70(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector Add_7E70(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a += b).
-static inline void AddEq_7E70(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        ".set pop\n"
-        : "=m"(a)
-        : "m"(a), "m"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector Sub_7E70(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector Scale_7E70(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (normalize via rsqrt).
-static inline t4Vector Norm_7E70(const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-}
 
 // PORT: PS2-only FPU asm (absolute value).
 static inline float Abs_7E70(float x)
@@ -5793,18 +4590,19 @@ void cRider::doOpponentCollision(cRider* other, t4Vector* n, int flag, float spe
     float absSpd = Abs_7E70(speed);
     float lim = 555.5555419921875f;
     float clampedSpeed = Clamp_7E70(speed, -lim, lim);
-    t4Vector imp = Scale_7E70(*n, clampedSpeed);
+    t4Vector imp = Vec4ScaleNoClobber(*n, clampedSpeed);
     if (cRider_isGroundNormalValid((char*)this)) {
-        AddEq_7E70(*(&mVelocity),
-                   Sub_7E70(imp, Scale_7E70(*(&mGroundNormal), Dot_7E70(imp, *(&mGroundNormal)))));
+        Vec4AddInPlaceSplitNoReorder(*(&mVelocity),
+                                     Vec4SubNoClobber(imp, Vec4ScaleNoClobber(*(&mGroundNormal),
+                                                                              Vec4Dot(imp, *(&mGroundNormal)))));
     } else {
-        AddEq_7E70(*(&mVelocity), imp);
+        Vec4AddInPlaceSplitNoReorder(*(&mVelocity), imp);
         if (cRider_getMotionState((char*)this) == MS_Air || (cRider_getMotionState((char*)this) == MS_Wipeout
             && mRiderHandler->WipeoutMotionState == cWipeoutMotion::kWMS_Air)) {
             cAI_7E70* ai = (cAI_7E70*)(&VPTR_AT(this, sizeof(cRiderState)));
             t4Vector* pos = ai->GetPos();
             mAirPredictor->startLaunchIntoAir(*pos, *ai->GetDir(), TerminalVelocity);
-            if (Dot_7E70(*n, Get_7E70((char*)&mMatrix.row[2])) * clampedSpeed > 0.0f)
+            if (Vec4Dot(*n, Get_7E70((char*)&mMatrix.row[2])) * clampedSpeed > 0.0f)
                 absSpd = 0.0f;
         }
     }
@@ -5816,21 +4614,21 @@ void cRider::doOpponentCollision(cRider* other, t4Vector* n, int flag, float spe
         return;
     float otherDist = mRelations[other->mAIIndex].mDistance;
     tCollideInfo info;
-    info.Pos = Add_7E70(*(&mPosition), Scale_7E70(*n, otherDist));
-    info.Direct = Norm_7E70(*(&mVelocity));
+    info.Pos = Vec4AddNoClobber(*(&mPosition), Vec4ScaleNoClobber(*n, otherDist));
+    info.Direct = Vec4Normalize(*(&mVelocity));
     info.Reflect = *n;
     info.Vel = clampedSpeed;
     if ((cBERules_mRules.MyRules.Flags >> 5) & 1)
         absSpd = 599.9739990234375f;
     if (absSpd > 599.9739990234375f) {
-        float dz = Dot_7E70(Get_7E70((char*)&RiderRoot), *n);
-        float dy = Dot_7E70(Get_7E70((char*)&RiderRoot.row[1]), *n);
-        float dx = Dot_7E70(Get_7E70((char*)&RiderRoot.row[2]), *n);
+        float dz = Vec4Dot(Get_7E70((char*)&RiderRoot), *n);
+        float dy = Vec4Dot(Get_7E70((char*)&RiderRoot.row[1]), *n);
+        float dx = Vec4Dot(Get_7E70((char*)&RiderRoot.row[2]), *n);
         int anim;
         if (Abs_7E70(dz) < Abs_7E70(dy) && Abs_7E70(dx) < Abs_7E70(dy)) {
             if (dy < 0.0f) {
                 unsigned int k;
-                if (Len_7E70(*(&mVelocity)) > kHighSpeedCollideThresh_7E70)
+                if (Vec4Length(*(&mVelocity)) > kHighSpeedCollideThresh_7E70)
                     k = (unsigned int)AIrand() % 6;
                 else
                     k = (unsigned int)AIrand() % 3;
@@ -5882,47 +4680,6 @@ extern "C" void cRiderAnimBase_play(void*, int, int, float);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_SpeakBump(void*, void*, int);
 
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float Len_8388(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float Dot_8388(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 // PORT: PS2-only FPU asm (absolute value).
 static inline float Abs_8388(float x)
 {
@@ -5958,16 +4715,16 @@ void cRider::doBump(tCollideInfo* info, int flag)
         return;
     }
     int played = 0;
-    float frontDot = Dot_8388(Get_8388((char*)&mMatrix.row[1]), ((const tCollideInfo*)info)->Reflect);
+    float frontDot = Vec4Dot(Get_8388((char*)&mMatrix.row[1]), ((const tCollideInfo*)info)->Reflect);
     if (frontDot > 0.7071067690849304f) {
         cRiderAnimBase_play(mRiderAnim, kAID_BumpFromBehind, 0, -1.0f);
     } else if (frontDot < -0.7071067690849304f) {
         cRiderAnimBase_play(mRiderAnim, kAID_BumpFromFront, 0, -1.0f);
     } else {
-        float side = Dot_8388(Get_8388((char*)&mMatrix), ((const tCollideInfo*)info)->Reflect);
+        float side = Vec4Dot(Get_8388((char*)&mMatrix), ((const tCollideInfo*)info)->Reflect);
         if (IsRidingFakie)
             side = -side;
-        if (((const tCollideInfo*)info)->Vel < 1111.111083984375f && Len_8388(*(&mVelocity)) > 1388.888916015625f &&
+        if (((const tCollideInfo*)info)->Vel < 1111.111083984375f && Vec4Length(*(&mVelocity)) > 1388.888916015625f &&
             cRider_getMotionState((char*)this) != MS_Railslide) {
             float spinRate = mSpinRate;
             if (Abs_8388(spinRate) < 6.2831854820251465f) {
@@ -6060,47 +4817,6 @@ static inline t4VectorInit Div_86B8(const t4Vector& v, float s)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float Len_86B8(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float Dot_86B8(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 static inline float Clamp_86B8(float v, float lo, float hi)
 {
     return (v >= lo) ? MinOf(v, hi) : lo;
@@ -6145,24 +4861,24 @@ bool cRider::isRailBoardIntersect(t4Vector* tgt, t4Vector* dir)
         farR = Lerp_86B8(170.0f, 100.0f, blend);
     else
         farR = Lerp_86B8(170.0f, 50.0f, blend);
-    float proj = Dot_86B8(fwd, Sub_86B8(*tgt, pos));
+    float proj = Vec4Dot(fwd, Sub_86B8(*tgt, pos));
     float lo = nearR - farR;
     float hi = farR - nearR;
     t4VectorInit diff = Sub_86B8(Add_86B8(pos, Scale_86B8(fwd, Clamp_86B8(proj, lo, hi))), *tgt);
-    if (Len_86B8(diff) <= nearR)
+    if (Vec4Length(diff) <= nearR)
         return true;
-    float dd = Dot_86B8(*dir, fwd);
+    float dd = Vec4Dot(*dir, fwd);
     float den = 1.0f - dd * dd;
     if (den < 0.0010000000474974513f)
         return false;
     t4VectorInit relScaled = Div_86B8(Sub_86B8(pos, *tgt), den);
-    float along = Dot_86B8(relScaled, Sub_86B8(Scale_86B8(*dir, dd), fwd));
+    float along = Vec4Dot(relScaled, Sub_86B8(Scale_86B8(*dir, dd), fwd));
     t4VectorInit probePos = Add_86B8(pos, Scale_86B8(fwd, Clamp_86B8(along, lo, hi)));
     tIntersectInfo hit;
     if (!cOverlapList_splineIntersect_86B8(mOverlapList, &probePos, &hit.Ipos, 1, 300.0f))
         return false;
     diff = Sub_86B8(probePos, hit.Ipos);
-    return Len_86B8(diff) <= nearR;
+    return Vec4Length(diff) <= nearR;
 }
 #endif
 
@@ -6171,76 +4887,6 @@ INCLUDE_ASM("seg/seg_1218", cRider_isRailLandSuccess);
 #ifdef SKIP_ASM
 
 
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector vAdd_8A48(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector vSub_8A48(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float vLen_8A48(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float vDot_8A48(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
 
 int cRider_getMotionState(void*);
 extern "C" int cOverlapList_splineIntersect(void*, t4Vector*, t4Vector*, int, float);
@@ -6266,13 +4912,13 @@ int cRider::isRailLandSuccess(tIntersectInfo* hit)
     if (cRider_getMotionState((char*)this) != MS_Ground && cRider_getMotionState((char*)this) != MS_Air)
         return 0;
     sAnimModelBone* boardRoot = &mAnimModel->bones[mBoneBoardRoot];
-    t4Vector boardCenter = vAdd_8A48(boardRoot->pos, *(&mModelOffset));
+    t4Vector boardCenter = Vec4Add(boardRoot->pos, *(&mModelOffset));
     if (!cOverlapList_splineIntersect(mOverlapList, &boardCenter, &hit->Ipos, 1, 300.0f))
         return 0;
-    float spd = vLen_8A48(*(&mVelocity));
+    float spd = Vec4Length(*(&mVelocity));
     if (0.001f < spd) {
-        t4Vector toRail = vSub_8A48(hit->Ipos, boardCenter);
-        if (vDot_8A48(toRail, *(&mVelocity)) < spd * -0.20000000298023224f)
+        t4Vector toRail = Vec4SubNoClobber(hit->Ipos, boardCenter);
+        if (Vec4Dot(toRail, *(&mVelocity)) < spd * -0.20000000298023224f)
             return 0;
     }
     if (cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 2) == kANCAT_Grab) {
@@ -6615,57 +5261,6 @@ public:
 extern "C" t4Vector cPath_getPathPos_AA70(cTrack_AA70*, int, float) __asm__("cPath_getPathPos");
 extern "C" float cComputer_calcTurn_AA70(void*, t4Vector*) __asm__("cComputer_calcTurn");
 
-// PORT: PS2-only VU0 inline asm (vector length via vsqrt).
-static inline float Len_AA70(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector Sub_AA70(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector Scale_AA70(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-    return r;
-}
-
 /**
  * Builds the prewind command: speed crouch, jump timing at the lip, steering at the jump and the trick axes.
  *
@@ -6684,13 +5279,13 @@ void cComputer::getPrewindCmd(tPrewindCmd* cmd)
     int n = trk->Query(buf, 12, rider->PrevPathParam, rider->PathParam + 50.0f);
     const int kNoJumpEvent = -1; // sel: no jump event in range
     int sel = kNoJumpEvent;
-    if (Len_AA70(mVelocity) < mDesiredSpeed - 138.88890075683594f)
+    if (Vec4Length(mVelocity) < mDesiredSpeed - 138.88890075683594f)
         cmd->BoostHeld = 1;
     if (mToPipe) {
-        t4Vector jumpSpan = Sub_AA70(mEndJumpPos, mStartJumpPos);
-        t4Vector fromJumpStart = Sub_AA70(mPosition,
+        t4Vector jumpSpan = Vec4SubNoClobber(mEndJumpPos, mStartJumpPos);
+        t4Vector fromJumpStart = Vec4SubNoClobber(mPosition,
                 mStartJumpPos);
-        if (Len_AA70(fromJumpStart) < Len_AA70(jumpSpan) - 50.0f)
+        if (Vec4Length(fromJumpStart) < Vec4Length(jumpSpan) - 50.0f)
             cmd->JumpHeld = 1;
         return;
     }
@@ -6704,10 +5299,10 @@ void cComputer::getPrewindCmd(tPrewindCmd* cmd)
     float* ctl = (float*)(&mDesiredSpeed);
     if (sel != kNoJumpEvent) {
         cRider* riderBytes = this;
-        t4Vector half = Sub_AA70(riderBytes->PathPos, riderBytes->mPosition);
-        half = Scale_AA70(half, 0.5f);
+        t4Vector half = Vec4SubNoClobber(riderBytes->PathPos, riderBytes->mPosition);
+        half = Vec4ScaleNoClobber(half, 0.5f);
         t4Vector pos = cPath_getPathPos_AA70(trk, 0, buf[sel].b);
-        t4Vector toTarget = Sub_AA70(pos, half);
+        t4Vector toTarget = Vec4SubNoClobber(pos, half);
         cmd->PrewindTurn = (int)(cComputer_calcTurn_AA70(((char*)this), &toTarget) * 31.0f);
     }
     cmd->PrewindSpin = (int)(ctl[18] * 31.0f);
@@ -6780,27 +5375,6 @@ extern "C" void cComputer_setupPrewindState_AED8(char*, int, int, int, int) __as
 extern "C" int cRiderAnimBase_getCurrentAnimCategory(void*, int);
 extern "C" int cComputer_checkForSpeedZone(cComputer*, float*, int*);
 
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float vLen_AED8(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
 // PORT: PS2 abs.s helper (stands in for fabsf).
 static inline float vAbs_AED8(float x)
 {
@@ -6848,7 +5422,7 @@ void cComputer::getRailslideCmd(tRailslideCmd* cmd)
         cmd->RailSpin = (int)(spinSign * 31.0f);
     }
     int speedMarkerFound = checkForSpeedZone((float*)(&mDesiredSpeed), &ok);
-    float len = vLen_AED8(mVelocity);
+    float len = Vec4Length(mVelocity);
     if (speedMarkerFound && ok && len < mDesiredSpeed - 138.88890075683594f)
         *(unsigned int*)cmd |= 0x10000;
 }
@@ -7439,26 +6013,6 @@ void cComputer::setupPrewindState(int isSpin, int isFlip, int toRail, int toPipe
 //100%
 INCLUDE_ASM("seg/seg_1218", cComputer_setupCrouch);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float vLen_C0A8(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
 /**
  * Sets the cruise command's crouch field (CruiseCrouch) unless the rider is weak (mRiderDifficulty under 20).
  *
@@ -7469,7 +6023,7 @@ static inline float vLen_C0A8(const t4Vector& v)
 void cComputer::setupCrouch(void* cmd)
 {
     tCruiseCmd* crouchCmd = (tCruiseCmd*)cmd;
-    float len = vLen_C0A8(mVelocity);
+    float len = Vec4Length(mVelocity);
     float pressAmount = 0.97f;
     if (len < 833.3334350585938f)
         pressAmount = 1.0f;
@@ -7482,26 +6036,6 @@ void cComputer::setupCrouch(void* cmd)
 //100%
 INCLUDE_ASM("seg/seg_1218", cComputer_setupRecklessCrouch);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float vLen_C140(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
 /**
  * Sets the cruise command's crouch field as setupCrouch() does but for every rider, and sets BoostPressed and
  * BoostHeld.
@@ -7511,7 +6045,7 @@ static inline float vLen_C140(const t4Vector& v)
 void cComputer::setupRecklessCrouch(void* cmd)
 {
     tCruiseCmd* crouchCmd = (tCruiseCmd*)cmd;
-    float len = vLen_C140(*(&mVelocity));
+    float len = Vec4Length(*(&mVelocity));
     float pressAmount = 0.97f;
     if (len < 833.3334350585938f)
         pressAmount = 1.0f;

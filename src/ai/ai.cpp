@@ -1,5 +1,6 @@
 #include "common.h"
 #include "minmax.h"
+#include "vu0.h"
 #include "be/beinterface.h"
 #include "be/beintoption.h"
 #include "ai/ubergrindanim.h"
@@ -1185,57 +1186,6 @@ void cRider_putAt_A560(cRider* self, t4Vector* pos, t4Vector* dir, int n, float 
 void cRider_setControlState_impl(void* self, int v) __asm__("cRider_setControlState__FPv");
 void cRider_setMotionState_impl(void* self, int v) __asm__("cRider_setMotionState__FPv");
 
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector vSub_A560(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float vLen_A560(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (in-place vector divided by scalar).
-static inline void vDivEq_A560(t4Vector& v, float s)
-{
-    int t;
-    __asm__(
-        "mfc1      %1, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %0\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf4, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(v), "=&r"(t)
-        : "f"(s));
-}
-
 static inline int NodeCount_A560(char* vtree)
 {
     cPathSys* tree = (cPathSys*)vtree;
@@ -1276,10 +1226,10 @@ void cAI::teleportRiderToEnd(int which)
                 if (which == kAllRiders || which == j) {
                     cRider_setControlState_impl(Riders[j], 0);
                     cRider_setMotionState_impl(Riders[j], 0);
-                    t4Vector dir = vSub_A560(ahead, pos);
-                    float len = vLen_A560(dir);
+                    t4Vector dir = Vec4SubNoClobber(ahead, pos);
+                    float len = Vec4Length(dir);
                     if (len > 1.0f)
-                        vDivEq_A560(dir, len);
+                        Vec4DivInPlaceNoClobber(dir, len);
                     else
                         dir = Front_A560(Riders[j]);
                     cRider_putAt_A560(Riders[j], &pos, &dir, 5, 0.0f);
@@ -1303,57 +1253,6 @@ void cRider_putAt_A768(cRider* self, t4Vector* pos, t4Vector* dir, int n, float 
 // mode in $a1.
 void cRider_setControlState_impl(void* self, int v) __asm__("cRider_setControlState__FPv");
 void cRider_setMotionState_impl(void* self, int v) __asm__("cRider_setMotionState__FPv");
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector vSub_A768(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float vLen_A768(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (in-place vector divided by scalar).
-static inline void vDivEq_A768(t4Vector& v, float s)
-{
-    int t;
-    __asm__(
-        "mfc1      %1, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %0\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf4, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(v), "=&r"(t)
-        : "f"(s));
-}
 
 static inline int NodeCount_A768(char* vtree)
 {
@@ -1397,10 +1296,10 @@ void cAI::teleportRiderToEndInPosition(int n)
                 cRider_setControlState_impl(Riders[j], 0);
                 cRider_setMotionState_impl(Riders[j], 0);
                 (Riders[j])->mPenaltyTicks = n * 3600 + 3600;
-                t4Vector dir = vSub_A768(ahead, pos);
-                float len = vLen_A768(dir);
+                t4Vector dir = Vec4SubNoClobber(ahead, pos);
+                float len = Vec4Length(dir);
                 if (len > 1.0f)
-                    vDivEq_A768(dir, len);
+                    Vec4DivInPlaceNoClobber(dir, len);
                 else
                     dir = Front_A768(Riders[j]);
                 cRider_putAt_A768(Riders[j], &pos, &dir, 5, 0.0f);
@@ -2735,27 +2634,6 @@ extern "C" float cRiderMetrix_evReset(void* self, int a1);
 extern float nFinishLineControl_kFinishStopThreshCPS;
 
 
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float aiLength_12C5C8(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
 /**
  * Enters the finish-line control: closes the rider's trick scoring and picks the first finish state.
  *
@@ -2767,7 +2645,7 @@ void cFinishLineControl::gainFocus()
 {
     cRiderMetrix_evReset(mMetrix, 1);
     cRider* rider = this;
-    if (nFinishLineControl_kFinishStopThreshCPS < aiLength_12C5C8(*(&rider->mVelocity)))
+    if (nFinishLineControl_kFinishStopThreshCPS < Vec4Length(*(&rider->mVelocity)))
     {
         FinishState = 0;
         return;
@@ -2802,41 +2680,6 @@ int cRiderAnimBase_getCurrentAnimID(void* self, int i);
 extern float nFinishLineControl_kFinishStopThreshCPS;
 extern char t4vect_Zero[];
 
-
-// PORT: PS2-only VU0 inline asm (vector *= scalar).
-static inline void vu0ScaleEq_12C678(t4Vector& v, float s)
-{
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(v), "=&r"(t)
-        : "m"(v), "f"(s));
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float aiLength_12C678(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
 
 // PORT: PS2-only inline asm (float absolute value).
 static inline float aiAbs_12C678(float x)
@@ -2893,9 +2736,9 @@ void cFinishLineControl::update(tFinishLineCmd* cmd)
             }
             else
             {
-                vu0ScaleEq_12C678(*(&mVelocity), 0.9700000286102295f);
+                Vec4ScaleInPlaceSplitNoClobber(*(&mVelocity), 0.9700000286102295f);
                 if (aiAbs_12C678(mSlewed[3].cur) == 1.0f ||
-                    aiLength_12C678(*(&mVelocity)) < nFinishLineControl_kFinishStopThreshCPS)
+                    Vec4Length(*(&mVelocity)) < nFinishLineControl_kFinishStopThreshCPS)
                 {
                     FinishState = kFINISH_IntoStance;
                 }
@@ -2911,7 +2754,7 @@ void cFinishLineControl::update(tFinishLineCmd* cmd)
         float floatZero = 0.0f;
         setupCrouchBrake(floatZero, floatZero);
         cRider_setupLean((char*)static_cast<cRider*>(this), floatZero);
-        vu0ScaleEq_12C678(*(&mVelocity), 0.9300000071525574f);
+        Vec4ScaleInPlaceSplitNoClobber(*(&mVelocity), 0.9300000071525574f);
         if (aiAbs_12C678(mSlewed[3].cur) < 0.20000000298023224f &&
             mSlewed[0].cur == floatZero)
         {
@@ -2989,18 +2832,6 @@ extern char t4vect_Zero[];
 
 
 
-// PORT: PS2-only VU0 inline asm (vector add-assign).
-static inline void vu0AddEq_12CA30(t4Vector& dst, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(dst)
-        : "m"(dst), "m"(b));
-}
-
 /**
  * Enters the wipeout control: clears the power-up timers and recovery, and snapshots the hip and board poses.
  *
@@ -3023,8 +2854,8 @@ void cWipeoutControl::gainFocus()
     // a bone (pos, rot) is a pose (P, Q): copied whole
     RiderPrevPose = *(tPose*)&rider->mAnimModel->bones[rider->mBoneHips];
     BoardPrevPose = *(tPose*)&rider->mAnimModel->bones[rider->mBoneBoardChild];
-    vu0AddEq_12CA30(RiderPrevPose.P, mModelOffset);
-    vu0AddEq_12CA30(BoardPrevPose.P, mModelOffset);
+    Vec4AddInPlaceSplitNoClobber(RiderPrevPose.P, mModelOffset);
+    Vec4AddInPlaceSplitNoClobber(BoardPrevPose.P, mModelOffset);
     RiderState = kRS_Launch;
     if (cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 2) == kANCAT_WHitNoBoard)
     {
@@ -3335,7 +3166,7 @@ static inline float aiRatio_12D160(float v, float hi)
 void cWipeoutControl::updateGround()
 {
     cRider* rider = this;
-    float speed = aiLength_12C5C8(*(&rider->mVelocity));
+    float speed = Vec4Length(*(&rider->mVelocity));
     if (rider->mViewIndex >= 0)
     {
         float speedScalar = speed * 0.035999998450279236f;
@@ -3355,7 +3186,7 @@ void cWipeoutControl::updateGround()
     {
         IsNewImpact = 0;
         cRider* rider4 = this;
-        rider4->vibrationBump(aiLength_12C5C8(*(&LatestImpact)));
+        rider4->vibrationBump(Vec4Length(*(&LatestImpact)));
         return;
     }
     if (aiIsOne_12D160((char*)static_cast<cRider*>(this)) && speed < 27.77777862548828f)
@@ -3437,42 +3268,6 @@ extern "C" int cRiderAnimBase_isCurrentAnimEndFlag(void* self, int i);
 extern "C" void cAnimSequence_setSubAnimTime(void* self, int idx, float v);
 
 
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float aiDot_12D4E8(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector aiScale_12D4E8(const t4Vector& in, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(in), "f"(s));
-    return r;
-}
-
 
 static inline bool aiOk_12D4E8(void* vself)
 {
@@ -3507,13 +3302,13 @@ void cWipeoutControl::updateAir()
         if (mRiderHandler->WipeoutMotionState == cWipeoutMotion::kWMS_Ground)
         {
             if (mGroundNormal.z > 0.8999999761581421f &&
-                aiDot_12D4E8(*(&LatestImpact), *(&mGroundNormal)) <
-                    aiLength_12C5C8(*(&LatestImpact)) * -0.8999999761581421f)
+                Vec4Dot(*(&LatestImpact), *(&mGroundNormal)) <
+                    Vec4Length(*(&LatestImpact)) * -0.8999999761581421f)
             {
                 playWipeoutStuckAnim();
                 cRider* rider2 = this;
-                t4Vector normalVel = aiScale_12D4E8(*(&rider2->mGroundNormal),
-                    aiDot_12D4E8(*(&rider2->mGroundNormal), *(&rider2->mVelocity)));
+                t4Vector normalVel = Vec4ScaleNoClobber(*(&rider2->mGroundNormal),
+                    Vec4Dot(*(&rider2->mGroundNormal), *(&rider2->mVelocity)));
                 *(&rider2->mVelocity) = normalVel;
                 *(int*)this = cWipeoutControl::kRS_Stuck;
             }
@@ -3541,7 +3336,7 @@ void cWipeoutControl::updateAir()
         }
         IsNewImpact = 0;
         cRider* rider3 = this;
-        rider3->vibrationBump(aiLength_12C5C8(*(&LatestImpact)));
+        rider3->vibrationBump(Vec4Length(*(&LatestImpact)));
         return;
     }
     if (cRiderAnimBase_isCurrentAnimEndFlag(mRiderAnim, 2) != 0 ||
@@ -3601,7 +3396,7 @@ void cWipeoutControl::updateRecover()
     {
         IsNewImpact = 0;
         cRider* rider = this;
-        rider->vibrationBump(aiLength_12C5C8(*(&LatestImpact)));
+        rider->vibrationBump(Vec4Length(*(&LatestImpact)));
         cSSXAudio_Land(cAudioInterface_bxAudio(), static_cast<cRider*>(this), 0.0f);
     }
     cRider* rider = this;
@@ -4252,7 +4047,7 @@ float cWipeoutControl::chooseTumbleAnimRate()
     cRiderHandler* handler = rider->mRiderHandler;
     cAnimSequence* animSeq = cRiderAnimBase_getCurrentAnimSequence(rider->mRiderAnim, 2);
     float rawRate =
-        aiLength_12C5C8(*(&handler->RiderAngVelocity)) * animSeq->SubAnims[0].TotalTime * 0.15915493667125702f;
+        Vec4Length(*(&handler->RiderAngVelocity)) * animSeq->SubAnims[0].TotalTime * 0.15915493667125702f;
     float res = aiClamp_12E528(rawRate, 0.5f, 2.0f);
     if (cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 2) == kANCAT_WSlide ||
         cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 2) == kANCAT_WSlideNoBoard)
@@ -4354,26 +4149,6 @@ extern "C" void cRailslideControl_playGainFocusAnim(cRailslideControl*, int);
 extern "C" void cRider_undoRailslideModeOrientation(void* rider);
 
 
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float aiDot_12E778(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 /**
  * Updates the soft-collision reaction control (CS_Bump): steers while the bump clip plays, then returns to
  * cruise, natural air or the rail.
@@ -4413,7 +4188,7 @@ void cBumpControl::update(tBumpCmd* in)
         {
             cRider* rider = this;
             float turn = in->CruiseTurn * 0.032258063554763794f;
-            if (aiDot_12E778(rider->mVelocity, rider->mGroundForward) < 0.0f)
+            if (Vec4Dot(rider->mVelocity, rider->mGroundForward) < 0.0f)
                 turn = -turn;
             cRider_setupLean(rider, turn);
         }
@@ -5850,26 +5625,6 @@ int cRiderAnimBase_getCurrentAnimID(void* self, int i);
 extern "C" float func_0031C228(float x);
 
 
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float aiDot_08D8(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 // PORT: PS2-only inline asm (float absolute value).
 static inline float aiAbs_08D8(float x)
 {
@@ -5943,7 +5698,7 @@ bool cBoardPressControl::checkForPivot(tBoardPressCmd* in)
     float ab = aiAbs_08D8(stickX);
     float stickMag = aa < ab ? ab : aa;
     cRider* rider0;
-    if (stickMag < 0.1f || aiDot_08D8((rider0 = this)->mVelocity, rider0->mGroundForward) < 0.0f ||
+    if (stickMag < 0.1f || Vec4Dot((rider0 = this)->mVelocity, rider0->mGroundForward) < 0.0f ||
         self->IsOllieHeld != 0)
     {
         self->autoCompletePivot();
@@ -6167,7 +5922,7 @@ bool cBoardPressControl::checkForWipeout(tBoardPressCmd* in)
     {
         tCollideInfo info;
         cRider* rider4 = this;
-        float speed = aiLength_12C5C8(*(&rider4->mVelocity));
+        float speed = Vec4Length(*(&rider4->mVelocity));
         info.Pos = rider4->mPosition;
         info.Reflect = Scale_130DD0(t4vect_ZAxis, -1.0f);
         info.Vel = speed;
@@ -6415,47 +6170,6 @@ int cRiderAnimBase_getCurrentAnimID(void* self, int i);
 unsigned int AIrand();
 
 
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float aiDot_1620(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float aiLength_1620(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
 // PORT: PS2-only inline asm (float absolute value).
 static inline float aiAbs_1620(float x)
 {
@@ -6491,7 +6205,7 @@ void cCruiseControl::update(tCruiseCmd* in)
     float y = in->CruiseCrouch * 0.032258063554763794f;
     float desBrake = in->CruiseBrake * 0.032258063554763794f;
     cRider* rider = this;
-    if (aiDot_1620(*(&rider->mVelocity), *(&rider->mGroundForward)) < floatZero)
+    if (Vec4Dot(*(&rider->mVelocity), *(&rider->mGroundForward)) < floatZero)
         desBrake = floatZero;
     if (cRider_checkForFinishLine(rider))
         return;
@@ -6573,7 +6287,7 @@ void cCruiseControl::update(tCruiseCmd* in)
     else
     {
         cRider* rider1 = this;
-        float spd = aiLength_1620(*(&rider1->mVelocity));
+        float spd = Vec4Length(*(&rider1->mVelocity));
         if (rider1->mSlewed[3].cur == 0.0f)
         {
             rider1->mSlewed[1].target = rider1->mSlewed[0].cur;
@@ -7153,27 +6867,6 @@ void cHandplantControl::gainFocus()
 INCLUDE_ASM("ai/ai", cHandplantControl_init);
 #ifdef SKIP_ASM
 
-// PORT: PS2-only VU0 inline asm (vector length via vsqrt).
-static inline float Length_29B0(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
 
 /**
  * Sets up a handplant from the intersection that started it: entry time, toeside, speed and a surface flag.
@@ -7191,7 +6884,7 @@ void cHandplantControl::init(float enterSec, tIntersectInfo* intersectInfo, int 
     int on = 1;
     EnterSec = enterSec;
     HandplantType = flag ? on : 0;
-    IsMissedHandplant = Length_29B0((*(&mVelocity))) > 2222.2222f;
+    IsMissedHandplant = Vec4Length((*(&mVelocity))) > 2222.2222f;
     bool surfaceFlag = false;
     tSplineRecord* hitSpline = intersectInfo->Spline;
     if (hitSpline != 0)
@@ -8435,21 +8128,6 @@ static inline sVec4 SubO_134DD0(const sVec4& a, const t4Vector& b)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm (dst = a - b).
-static inline void SubTo_134DD0(sVec4& dst, const sVec4& a, const sVec4& b)
-{
-    sVec4 r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    dst = r;
-}
-
 // PORT: PS2-only VU0 inline asm (dst = normalize via rsqrt).
 static inline void NormTo_134DD0(sVec4& dst, const sVec4& v)
 {
@@ -8469,19 +8147,6 @@ static inline void NormTo_134DD0(sVec4& dst, const sVec4& v)
         : "m"(v)
         : "memory");
     dst = r;
-}
-
-// PORT: PS2-only VU0 inline asm (dst += b).
-static inline void AddTo_134DD0(sVec4& dst, const sVec4& b)
-{
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(dst)
-        : "m"(dst), "m"(b)
-        : "memory");
 }
 
 // PORT: PS2-only VU0 inline asm (dst += b, label before a call).
@@ -8605,7 +8270,7 @@ extern "C" void cSpinControl_applyFlipSpinAngle_x(void* vself, sXf* xf)
     }
     sVec4 w = Scale_12E010_4DD0(pivot, -1.0f);
     sVec4 backOffset = Rot_12E010_4DD0(xf->rot, w);
-    AddTo_134DD0(xf->pos, backOffset);
+    Vec4AddInPlaceSplit(xf->pos, backOffset);
 }
 #endif
 

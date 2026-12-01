@@ -1,5 +1,6 @@
 #include "common.h"
 #include "minmax.h"
+#include "vu0.h"
 #include "world/worldrecords.h"
 #include "vtable.h"
 #include "world/instancerecord.h"
@@ -63,36 +64,6 @@ extern "C" void cMoveNode_updateOverlapSystem(void* self);
 
 
 
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4Vector vu0Sub_34EF40(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4Vector vu0Add_34EF40(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
 static inline t4Vector nodePos_34EF40(char* vself)
 {
     cFloatingNode* self = (cFloatingNode*)vself;
@@ -116,8 +87,8 @@ void cFloatingNode::updateOverlapSystem()
         ext.y = extent;
         ext.z = extent;
         ext.w = 0.0f;
-        nb.MinPoint = vu0Sub_34EF40(nodePos_34EF40(((char*)this)), ext);
-        nb.MaxPoint = vu0Add_34EF40(nodePos_34EF40(((char*)this)), ext);
+        nb.MinPoint = Vec4Sub(nodePos_34EF40(((char*)this)), ext);
+        nb.MaxPoint = Vec4Add(nodePos_34EF40(((char*)this)), ext);
         (*(&Info->BoundBox)) = nb;
         void* id = Instance;
         nash_Nash_movenode(cObjectInterface_getNash(), 0, id, (tBoundBox*)&nb, (tBoundBox*)&old);
@@ -357,21 +328,6 @@ INCLUDE_ASM("object/floatingnode", cFloatingNode_applyForce);
 extern t4Vector t4vect_XAxis_F600[] __asm__("t4vect_XAxis");
 extern t4Vector t4vect_YAxis_F600[] __asm__("t4vect_YAxis");
 
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4Vector vu0Sub_F600(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
 static inline t4Vector pos_F600(t4Vector* m)
 {
     return m[3];
@@ -395,43 +351,6 @@ static inline t4Vector vu0MtxMul_F600(const t4Vector* m, const t4Vector* v)
         : "=m"(r)
         : "o"(*v), "r"(m)
         : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (cross product, w = 0).
-static inline t4Vector vu0Cross_F600(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vsub.w    $vf6, $vf6, $vf6\n"
-        "sqc2      $vf6, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float vu0Dot_F600(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
     return r;
 }
 
@@ -464,13 +383,13 @@ struct sFloat_F600 {
 void cFloatingNode::applyForce(const tIntersectInfo& intInfo, const t4Vector& force)
 {
     t4Vector* transform = (t4Vector*)getRootTransform();
-    t4Vector arm = vu0Sub_F600(intInfo.Ipos, pos_F600(transform));
+    t4Vector arm = Vec4Sub(intInfo.Ipos, pos_F600(transform));
     t4Vector axisX = vu0MtxMul_F600(transform, &t4vect_XAxis_F600[0]);
     t4Vector axisY = vu0MtxMul_F600(transform, &t4vect_YAxis_F600[0]);
-    Force += vu0Dot_F600(force, intInfo.Inorm);
-    t4Vector torque = vu0Cross_F600(force, arm);
-    TX += vu0Dot_F600(torque, axisX);
-    TY += vu0Dot_F600(torque, axisY);
+    Force += Vec4Dot(force, intInfo.Inorm);
+    t4Vector torque = Vec3Cross(force, arm);
+    TX += Vec4Dot(torque, axisX);
+    TY += Vec4Dot(torque, axisY);
 }
 #endif
 

@@ -1,5 +1,6 @@
 #include "common.h"
 #include "minmax.h"
+#include "vu0.h"
 #include "vtable.h"
 #include "scripter/scriptentitycam.h"
 #include "bx/math3d.h"
@@ -575,21 +576,6 @@ static inline void vu0TransMtx_9828(t4Matrix* m, const t4Vector& v)
         : "memory");
 }
 
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector Add_9828(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
 static inline void SinCos_9828(float* s, float* c, float angle)
 {
     fSinCos(s, c, angle);
@@ -646,7 +632,8 @@ tPose cScriptManualAlgorithm::getPose()
 {
     t4Matrix mat;
     vu0CopyMtx_9828(&mat, &t4mat_Identity_9828);
-    vu0TransMtx_9828(&mat, Add_9828(*(&Position), cCameraJitterer_getPositionalJitter_9828((char*)&Jitterer, Heading, Pitch)));
+    vu0TransMtx_9828(&mat, Vec4Add(*(&Position),
+                                 cCameraJitterer_getPositionalJitter_9828((char*)&Jitterer, Heading, Pitch)));
     RotAxis_9828(&mat, t4vect_XAxis_9828, Roll + cCameraJitterer_getRollJitter(&Jitterer));
     RotAxis_9828(&mat, t4vect_YAxis_9828, -Pitch);
     RotAxis_9828(&mat, t4vect_ZAxis_9828, Heading);
@@ -906,21 +893,6 @@ static inline void vu0TransMtx_9F88(t4Matrix* m, const t4Vector& v)
         : "memory");
 }
 
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector Add_9F88(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
 static inline void SinCos_9F88(float* s, float* c, float angle)
 {
     fSinCos(s, c, angle);
@@ -977,7 +949,8 @@ tPose cScriptPointAlgorithm::getPose()
 {
     t4Matrix mat;
     vu0CopyMtx_9F88(&mat, &t4mat_Identity_9F88);
-    vu0TransMtx_9F88(&mat, Add_9F88(*(&Position), cCameraJitterer_getPositionalJitter_9F88((char*)&Jitterer, Heading, Pitch)));
+    vu0TransMtx_9F88(&mat, Vec4Add(*(&Position),
+                                 cCameraJitterer_getPositionalJitter_9F88((char*)&Jitterer, Heading, Pitch)));
     RotAxis_9F88(&mat, t4vect_XAxis_9F88, Roll + cCameraJitterer_getRollJitter(&Jitterer));
     RotAxis_9F88(&mat, t4vect_YAxis_9F88, -Pitch);
     RotAxis_9F88(&mat, t4vect_ZAxis_9F88, Heading);
@@ -1307,21 +1280,6 @@ static inline void vu0TransMtx_A868(t4Matrix* m, const t4Vector& v)
         : "memory");
 }
 
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector Add_A868(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
 static inline void SinCos_A868(float* s, float* c, float angle)
 {
     fSinCos(s, c, angle);
@@ -1378,7 +1336,8 @@ tPose cScriptTargetAlgorithm::getPose()
 {
     t4Matrix mat;
     vu0CopyMtx_A868(&mat, &t4mat_Identity_A868);
-    vu0TransMtx_A868(&mat, Add_A868(*(&Position), cCameraJitterer_getPositionalJitter_A868((char*)&Jitterer, Heading, Pitch)));
+    vu0TransMtx_A868(&mat, Vec4Add(*(&Position),
+                                 cCameraJitterer_getPositionalJitter_A868((char*)&Jitterer, Heading, Pitch)));
     RotAxis_A868(&mat, t4vect_XAxis_A868, Roll + cCameraJitterer_getRollJitter(&Jitterer));
     RotAxis_A868(&mat, t4vect_YAxis_A868, -Pitch);
     RotAxis_A868(&mat, t4vect_ZAxis_A868, Heading);
@@ -1738,27 +1697,6 @@ static inline t4VectorCtor Normalize_B180(const t4Vector& v)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float Length4_B180(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
 /**
  * Updates the relative script camera: follows the subject rider, easing towards its ideal place at a capped speed.
  *
@@ -1833,7 +1771,7 @@ void cScriptRelativeAlgorithm::update()
     nt.w = 1.0f;
     t4VectorCtor dv = Sub_B180(nt, self->Position);
     float maxd = header->maxSpeed;
-    if (maxd < Length4_B180(dv) * 59.999996185302734f) {
+    if (maxd < Vec4Length(dv) * 59.999996185302734f) {
         self->Position = Add_B180(self->Position, Scale_B180(Normalize_B180(dv), maxd * 0.01666666753590107f));
         self->Position.w = 1.0f;
     } else {
@@ -1949,21 +1887,6 @@ static inline void vu0TransMtx_B7B8(sM_B7B8* m, const t4Vector& v)
         : "memory");
 }
 
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector Add_B7B8(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
 static inline void SinCos_B7B8(float* s, float* c, float angle)
 {
     fSinCos(s, c, angle);
@@ -2021,7 +1944,7 @@ extern "C" sPair_B7B8 cScriptRelativeAlgorithm_getPose(cScriptRelativeAlgorithm*
 {
     sM_B7B8 mat;
     vu0CopyMtx_B7B8(&mat, &t4mat_Identity_B7B8);
-    vu0TransMtx_B7B8(&mat, Add_B7B8(algorithm->Position,
+    vu0TransMtx_B7B8(&mat, Vec4Add(algorithm->Position,
             cCameraJitterer_getPositionalJitter_B7B8((char*)&algorithm->Jitterer, algorithm->Heading,
             algorithm->Pitch)));
     RotAxis_B7B8(&mat, t4vect_XAxis_B7B8, algorithm->Roll + cCameraJitterer_getRollJitter(&algorithm->Jitterer));

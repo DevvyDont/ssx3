@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "vu0.h"
 #include "bx/math3d.h"
 #include "be/beinterface.h"
 #include "fe/feinput.h"
@@ -580,27 +581,6 @@ static inline int isMode_233CD8(sRace_233CD8* r, int m)
 }
 
 
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float vLen_233CD8(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
 struct sVEntry_233CD8 {
     short delta;
     short index;
@@ -691,7 +671,8 @@ void cGFFinishlineState::update()
                     *(float*)&cGFFinishlineState_update_kVelocityStopThresholdCPS = 277.77777099609375f;
                     cGFFinishlineState_update_initFlag = 1;
                 }
-                if (cGFFinishlineState_update_kVelocityStopThresholdCPS < vLen_233CD8(*riderPos_233CD8(*(char**)(((char*)gameAI->Players[i]) + 0x18)))) {
+                if (cGFFinishlineState_update_kVelocityStopThresholdCPS <
+                    Vec4Length(*riderPos_233CD8(*(char**)(((char*)gameAI->Players[i]) + 0x18)))) {
                     return;
                 }
             }

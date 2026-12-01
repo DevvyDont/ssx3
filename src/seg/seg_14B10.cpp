@@ -1,6 +1,7 @@
 #include "vtable.h"
 #include "common.h"
 #include "minmax.h"
+#include "vu0.h"
 #include "ai/rideranim.h"
 #include "ai/riderhandler.h"
 #include "animation/animsequencer.h"
@@ -411,27 +412,6 @@ void cShutdownHandler::OnLoseState(cAI&)
 INCLUDE_ASM("seg/seg_14B10", cRider_setupLean);
 #ifdef SKIP_ASM
 
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float Len_3E80(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
 // PORT: PS2-only FPU asm (absolute value).
 static inline float Abs_3E80(float x)
 {
@@ -457,7 +437,7 @@ static inline float Clamp_3E80(float v, float lo, float hi)
  */
 void cRider::setupLean(float desLean)
 {
-    float speedScale = Len_3E80(*(&mVelocity)) / 694.538818359375f;
+    float speedScale = Vec4Length(*(&mVelocity)) / 694.538818359375f;
     if (speedScale < 1.0f)
         desLean = desLean * speedScale;
     float rawRate = Abs_3E80(desLean - mSlewed[0].cur) * 12.002403259277344f;
@@ -522,26 +502,6 @@ static inline float Clamp_3F88(float v, float lo, float hi)
 }
 
 
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float vu0Dot_3F88(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 // Steering flips when the board points backwards: |dir| within th while tilting back, or dir < -th while tilt < th.
 static inline float flipBackwards_3F88(float b, char *vvself, float th)
 {
@@ -588,7 +548,7 @@ void cRider::setupCrouchBrake(float desCrouch, float desBrake)
     if (0.0f < desBrake) {
         if (0.0f < mSlewed[4].cur) {
             desBrake = 0.0f;
-        } else if (vu0Dot_3F88(*(&mVelocity), *(&mGroundForward)) < 0.0f) {
+        } else if (Vec4Dot(*(&mVelocity), *(&mGroundForward)) < 0.0f) {
             desBrake = 0.0f;
         }
     }
@@ -1036,26 +996,6 @@ static inline Q_4CC0 Make_4CC0(const V3_4CC0& t)
 extern "C" void cRider_updateOrientationImplicit_4CC0(void* self) __asm__("cRider_updateOrientationImplicit");
 extern "C" void cRider_doChangeFakie_4CC0(char* s) __asm__("cRider_doChangeFakie");
 
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float Dot_4CC0(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 // PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
 static inline t4Vector QuatMul_4CC0(const Q_4CC0& a, const t4Vector& b)
 {
@@ -1098,7 +1038,7 @@ extern "C" bool cRider_isChangeFakieGround_i(char* vrider)
     if (rider->mSlewed[3].cur != 0.0f) {
         return false;
     }
-    float fwdSpeed = Dot_4CC0(rider->mVelocity, rider->mGroundForward);
+    float fwdSpeed = Vec4Dot(rider->mVelocity, rider->mGroundForward);
     if (-k < fwdSpeed) {
         return false;
     }
@@ -1354,23 +1294,6 @@ static inline void SetHeading_5168(cRiderAnim* a, float angle)
     *(Q_5168*)&a->OrientationOffset.Q = AxisAngle_5168(t4vect_ZAxis, -angle);
 }
 
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector Scale_5168(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
 /**
  * Flips the rider between regular and fakie.
  *
@@ -1391,8 +1314,8 @@ void cRider::doChangeFakie()
         SetHeading_5168(mRiderAnim, 0.0f);
     }
     mRiderAnim->IsFlipped = IsRidingFakie;
-    mGroundForward = Scale_5168(mGroundForward, -1.0f);
-    mGroundSide = Scale_5168(mGroundSide, -1.0f);
+    mGroundForward = Vec4Scale(mGroundForward, -1.0f);
+    mGroundSide = Vec4Scale(mGroundSide, -1.0f);
     mSlewed[0].cur = -mSlewed[0].cur;
     mSlewed[0].target = -mSlewed[0].target;
     mSlewed[3].cur = -mSlewed[3].cur;
@@ -1917,26 +1840,6 @@ bool cRider::checkForReset(int isResetInput, int forceAutoReset)
 INCLUDE_ASM("seg/seg_14B10", cRider_checkForBoardPress);
 #ifdef SKIP_ASM
 
-// PORT: PS2-only VU0 inline asm (4D dot product).
-static inline float Dot4_61D0(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 // PORT: returns a value (target keeps the state in v1 across the call)
 extern "C" int cRiderAnimBase_play_61D0(void* self, int anim, int flags, float blend) __asm__("cRiderAnimBase_play");
 int cRider_getMotionState(void* self);
@@ -1960,7 +1863,7 @@ bool cRider::checkForBoardPress(float dir)
     if (dir == 0.0f) return false;
     if (RailslideMode == kRSM_FS || RailslideMode == kRSM_BS) return false;
     if (!cRider_getMotionState((char*)this)) {
-        if (Dot4_61D0(*(&mVelocity), *(&mGroundForward)) < 0.0f) return false;
+        if (Vec4Dot(*(&mVelocity), *(&mGroundForward)) < 0.0f) return false;
     }
     if (dir > 0.0f) {
         cRiderAnimBase_play_61D0(mRiderAnim, 0x18, 0, -1.0f);
@@ -2052,22 +1955,6 @@ static inline t4Vector GetSide_163B0(cRider* rider)
     return rider->mMatrix.row[0];
 }
 
-static inline t4Vector Scale_163B0(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
 static inline int seqDone_163B0(tEventFlags* p)
 {
     return tEventFlags_isSet1(p, 2) && tEventFlags_isJustChanged(p, 2);
@@ -2135,7 +2022,7 @@ bool cRider::checkForPunch(int isLeft, int isRight)
                 baseSeq->CurrentWeight = baseSeq->TargetWeight = PunchStrength;
             }
             if (match)
-                PunchVect = Scale_163B0(GetSide_163B0(this), -1.0f);
+                PunchVect = Vec4Scale(GetSide_163B0(this), -1.0f);
             else
                 PunchVect = GetSide_163B0(this);
         } else {
@@ -2166,7 +2053,7 @@ bool cRider::checkForPunch(int isLeft, int isRight)
         int anim;
         if (isLeft != 0) {
             anim = IsRidingFakie ? kAID_PunchTS : kAID_PunchHS;
-            PunchVect = Scale_163B0(GetSide_163B0(this), -1.0f);
+            PunchVect = Vec4Scale(GetSide_163B0(this), -1.0f);
         } else {
             PunchVect = GetSide_163B0(this);
             anim = IsRidingFakie ? kAID_PunchHS : kAID_PunchTS;

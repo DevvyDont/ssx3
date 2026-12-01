@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "vu0.h"
 #include "be/beinterface.h"
 #include "animation/mdfarchive.h"
 #include "be/bedbprofile.h"
@@ -605,46 +606,6 @@ INCLUDE_ASM("fe/feridermanager", cFERider_translate);
 extern "C" void cFERider_updateModelPose(cFERider* self);
 
 
-// PORT: PS2-only VU0 inline asm (v rotated by quaternion q).
-static inline t4Vector Rot_F418(const t4Vector& q, const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vsub.w    $vf8, $vf8, $vf8\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vopmula.xyz ACC, $vf4, $vf6\n"
-        "vopmsub.xyz $vf7, $vf6, $vf4\n"
-        "vmulaw.xyz ACC, $vf5, $vf0w\n"
-        "vmaddaw.xyz ACC, $vf6, $vf4w\n"
-        "vmaddaw.xyz ACC, $vf6, $vf4w\n"
-        "vmaddaw.xyz ACC, $vf7, $vf0w\n"
-        "vmaddw.xyz $vf8, $vf7, $vf0w\n"
-        "sqc2      $vf8, %0\n"
-        : "=m"(r)
-        : "m"(q), "m"(v)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (dst += b).
-static inline void AddTo_F418(t4Vector& dst, const t4Vector& b)
-{
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2      $vf3, %0\n"
-        "lqc2      $vf4, %1\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        ".set pop\n"
-        : "+m"(dst)
-        : "m"(b)
-        : "memory");
-}
-
 /**
  * Moves the front-end rider by a vector turned into its current rotation (+0xC40) and rebuilds the pose.
  *
@@ -654,7 +615,7 @@ void cFERider::translate(t4Vector* delta)
 {
     t4Vector* pos = (t4Vector*)&mPose;
     t4Vector* rot = ((&mPose.Q));
-    AddTo_F418(*pos, Rot_F418(*rot, *delta));
+    Vec4AddInPlaceNoReorder(*pos, QuatRotate(*rot, *delta));
     updateModelPose();
 }
 #endif
@@ -664,29 +625,6 @@ INCLUDE_ASM("fe/feridermanager", cFERider_rotate);
 extern "C" void cFERider_updateModelPose(cFERider* self);
 extern "C" void fSinCos(float* s, float* c, float angle);
 
-
-// PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
-static inline t4Vector QuatMul_F488(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2       $vf4, %1\n"
-        "lqc2       $vf5, %2\n"
-        "vmul.xyzw  $vf7, $vf4, $vf5\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vmulaw.xyz ACC, $vf4, $vf5w\n"
-        "vmaddaw.xyz ACC, $vf5, $vf4w\n"
-        "vsubax.w   ACC, $vf7, $vf7x\n"
-        "vmsubay.w  ACC, $vf0, $vf7y\n"
-        "vmsubz.w   $vf8, $vf0, $vf7z\n"
-        "vmaddw.xyz $vf8, $vf6, $vf0w\n"
-        "sqc2       $vf8, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
 
 /**
  * Turns the front-end rider about an axis by an angle (its rotation +0xC40 times the axis-angle quaternion) and
@@ -707,7 +645,7 @@ void cFERider::rotate(t4Vector* axis, float angle)
     rotQuat.y = sinHalf * axis->y;
     rotQuat.z = sinHalf * axis->z;
     turn = rotQuat;
-    *rot = QuatMul_F488(*rot, turn);
+    *rot = QuatMul(*rot, turn);
     updateModelPose();
 }
 #endif
@@ -736,46 +674,6 @@ INCLUDE_ASM("fe/feridermanager", cFERider_translateBoard);
 extern "C" void cFERider_updateModelPose(cFERider* self);
 
 
-// PORT: PS2-only VU0 inline asm (v rotated by quaternion q).
-static inline t4Vector Rot_F578(const t4Vector& q, const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vsub.w    $vf8, $vf8, $vf8\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vopmula.xyz ACC, $vf4, $vf6\n"
-        "vopmsub.xyz $vf7, $vf6, $vf4\n"
-        "vmulaw.xyz ACC, $vf5, $vf0w\n"
-        "vmaddaw.xyz ACC, $vf6, $vf4w\n"
-        "vmaddaw.xyz ACC, $vf6, $vf4w\n"
-        "vmaddaw.xyz ACC, $vf7, $vf0w\n"
-        "vmaddw.xyz $vf8, $vf7, $vf0w\n"
-        "sqc2      $vf8, %0\n"
-        : "=m"(r)
-        : "m"(q), "m"(v)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (dst += b).
-static inline void AddTo_F578(t4Vector& dst, const t4Vector& b)
-{
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2      $vf3, %0\n"
-        "lqc2      $vf4, %1\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        ".set pop\n"
-        : "+m"(dst)
-        : "m"(b)
-        : "memory");
-}
-
 /**
  * Moves the front-end rider's board by a vector turned into the board's rotation (+0xC60) and rebuilds the pose.
  *
@@ -785,7 +683,7 @@ void cFERider::translateBoard(t4Vector* delta)
 {
     t4Vector* pos = (t4Vector*)&mBoardPose;
     t4Vector* rot = ((&mBoardPose.Q));
-    AddTo_F578(*pos, Rot_F578(*rot, *delta));
+    Vec4AddInPlaceNoReorder(*pos, QuatRotate(*rot, *delta));
     updateModelPose();
 }
 #endif
@@ -795,29 +693,6 @@ INCLUDE_ASM("fe/feridermanager", cFERider_rotateBoard);
 extern "C" void cFERider_updateModelPose(cFERider* self);
 extern "C" void fSinCos(float* s, float* c, float angle);
 
-
-// PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
-static inline t4Vector QuatMul_F5E8(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2       $vf4, %1\n"
-        "lqc2       $vf5, %2\n"
-        "vmul.xyzw  $vf7, $vf4, $vf5\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vmulaw.xyz ACC, $vf4, $vf5w\n"
-        "vmaddaw.xyz ACC, $vf5, $vf4w\n"
-        "vsubax.w   ACC, $vf7, $vf7x\n"
-        "vmsubay.w  ACC, $vf0, $vf7y\n"
-        "vmsubz.w   $vf8, $vf0, $vf7z\n"
-        "vmaddw.xyz $vf8, $vf6, $vf0w\n"
-        "sqc2       $vf8, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
 
 /**
  * Turns the front-end rider's board about an axis by an angle (rotation +0xC60) and rebuilds the pose.
@@ -837,7 +712,7 @@ void cFERider::rotateBoard(t4Vector* axis, float angle)
     rotQuat.y = sinHalf * axis->y;
     rotQuat.z = sinHalf * axis->z;
     turn = rotQuat;
-    *rot = QuatMul_F5E8(*rot, turn);
+    *rot = QuatMul(*rot, turn);
     updateModelPose();
 }
 #endif

@@ -1,4 +1,5 @@
 #include "common.h"
+#include "vu0.h"
 #include "world/worldrecords.h"
 #include "world/worldview.h"
 #include "vtable.h"
@@ -460,79 +461,6 @@ void cRiderSphereTree::GetMaskBoundBox(t4Vector* mnp, t4Vector* mxp)
 //100%
 INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree_IsRiderCollision);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4Vector Sub_9F98(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (v * s).
-static inline t4Vector Scale_9F98(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float Dot_9F98(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (v / |v|).
-static inline t4Vector Normalize_9F98(const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-}
 
 // PORT: sqrt.s (sqrtf without errno check)
 static inline float Sqrt_9F98(float v)
@@ -564,28 +492,28 @@ bool cRiderSphereTree::IsRiderCollision(cRiderSphereTree* nodeB, t4Vector* outA,
     float ss;
     float dd;
     sum = nodeB->boundRad + boundRad;
-    delta = Sub_9F98(nodeB->boundCen, boundCen);
+    delta = Vec4Sub(nodeB->boundCen, boundCen);
     ss = sum * sum;
-    dd = Dot_9F98(delta, delta);
+    dd = Vec4Dot(delta, delta);
     if (ss < dd)
         return false;
     for (int i = 0; i < listLen; i++) {
         sum = nodeB->boundRad + sphList[i].rad;
-        delta = Sub_9F98(nodeB->boundCen, sphList[i].cen);
+        delta = Vec4Sub(nodeB->boundCen, sphList[i].cen);
         ss = sum * sum;
-        dd = Dot_9F98(delta, delta);
+        dd = Vec4Dot(delta, delta);
         if (ss < dd)
             continue;
         for (int j = 0; j < nodeB->listLen; j++) {
             sum = nodeB->sphList[j].rad + sphList[i].rad;
-            delta = Sub_9F98(nodeB->sphList[j].cen, sphList[i].cen);
+            delta = Vec4Sub(nodeB->sphList[j].cen, sphList[i].cen);
             ss = sum * sum;
-            dd = Dot_9F98(delta, delta);
+            dd = Vec4Dot(delta, delta);
             if (!(ss < dd)) {
-                t4Vector n = Normalize_9F98(delta);
+                t4Vector n = Vec4Normalize(delta);
                 float overlap = sum - Sqrt_9F98(dd);
-                *outA = Scale_9F98(n, overlap);
-                *outB = Sub_9F98(sphList[i].cen, Scale_9F98(n, sphList[i].rad - overlap));
+                *outA = Vec4Scale(n, overlap);
+                *outB = Vec4Sub(sphList[i].cen, Vec4Scale(n, sphList[i].rad - overlap));
                 return true;
             }
         }
@@ -1015,23 +943,6 @@ struct sSphereHit_B2B8 {
     int count;          // 0x2C
 };
 
-// PORT: PS2-only VU0 inline asm (v * s).
-static inline t4Vector Scale_B2B8(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
 struct sSphereHit_32FAC0;
 
 /**
@@ -1059,7 +970,7 @@ bool cRiderSphereTree::IsBoxCollision(t3Vector* boxMin, t3Vector* boxMax, t4Vect
         return false;
     }
     if (self->mask == 0) {
-        *outPos = Scale_B2B8(dir, dist);
+        *outPos = Vec4Scale(dir, dist);
         *outNormal = normal;
         return true;
     }
@@ -1067,7 +978,7 @@ bool cRiderSphereTree::IsBoxCollision(t3Vector* boxMin, t3Vector* boxMax, t4Vect
     for (int i = 0; i < self->count; i++) {
         if (self->mask & (1 << i)) {
             if (gIsBoxSphereInt(boxMin, boxMax, &self->center, &normal, &dir, &dist, self->radius) && best < dist) {
-                *outPos = Scale_B2B8(dir, dist);
+                *outPos = Vec4Scale(dir, dist);
                 *outNormal = normal;
                 best = dist;
             }
@@ -1516,26 +1427,6 @@ INCLUDE_ASM("intersect/riderspheretree", cWorldIntersectType_IsMeshInt);
 
 extern t4Vector t4vect_Zero;
 
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float vDot_C0F8(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 /**
  * Intersects the query with a polygon mesh and records the hits.
  *
@@ -1558,7 +1449,7 @@ int cWorldIntersectType::IsMeshInt(tPolyModelMesh* mesh, int flag, tIntersectInf
     if (mesh->NumFaces < 11) {
         for (int i = 0; i < mesh->NumFaces; i++) {
             t4Vector* nrm = &mesh->Normal[i];
-            if (useRejectNormal != 0 && vDot_C0F8(*nrm, rejectNormal) > 0.8f) {
+            if (useRejectNormal != 0 && Vec4Dot(*nrm, rejectNormal) > 0.8f) {
                 continue;
             }
             t4Vector* vertices = mesh->Vertex;
@@ -1605,7 +1496,7 @@ int cWorldIntersectType::IsMeshInt(tPolyModelMesh* mesh, int flag, tIntersectInf
             int end = (boxIndex + 1) * 10 < mesh->NumFaces ? (boxIndex + 1) * 10 : mesh->NumFaces;
             for (int i = boxIndex * 10; i < end; i++) {
                 t4Vector* nrm = &mesh->Normal[i];
-                if (useRejectNormal != 0 && vDot_C0F8(*nrm, rejectNormal) > 0.8f) {
+                if (useRejectNormal != 0 && Vec4Dot(*nrm, rejectNormal) > 0.8f) {
                     continue;
                 }
                 t4Vector* vertices = mesh->Vertex;
@@ -1825,22 +1716,6 @@ static inline t4Vector mtxMulVec_C648(t4Vector* m, const t4Vector& v)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector scale_C648(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-    return r;
-}
-
 // t3Vector with On Tour's (x, y, z) constructor.
 struct tVector3Init : t3Vector {
     tVector3Init(float a, float b, float c) { x = a; y = b; z = c; }
@@ -1867,8 +1742,8 @@ void SphereTree::TransformAbs(t4Vector* transMat, float scale)
     t4Vector* pos = axis;
     t4Vector* neg = &axis[7];
     for (int i = 0; i < 4; i++) {
-        pos[i] = mtxMulVec_C648(transMat, scale_C648(gSphTreeAlignAxis[i], scale));
-        neg[-i] = scale_C648(pos[i], -1.0f);
+        pos[i] = mtxMulVec_C648(transMat, Vec4ScaleNoClobber(gSphTreeAlignAxis[i], scale));
+        neg[-i] = Vec4ScaleNoClobber(pos[i], -1.0f);
     }
     tSphTreeInfo* info = treeInfo;
     transCenter = mtxMulVec_C648(transMat, tVector4FromVector3(tVector3Init(info->rootCenter[0] * scale,
@@ -1893,8 +1768,8 @@ INCLUDE_ASM("intersect/riderspheretree", SphereTree_TransformRel);
 void SphereTree::TransformRel(t4Vector* mat, float scale)
 {
     for (int i = 0; i < 4; i++) {
-        axis[i] = Scale_B2B8(mtxMulVec_9B90(mat, &axis[i]), scale);
-        axis[7 - i] = Scale_B2B8(axis[i], -1.0f);
+        axis[i] = Vec4Scale(mtxMulVec_9B90(mat, &axis[i]), scale);
+        axis[7 - i] = Vec4Scale(axis[i], -1.0f);
     }
     t4Vector scaledCenter;
     t4Vector transformedCenter = mtxMulVec_9B90(mat, (t4Vector*)&transCenter);
@@ -2112,38 +1987,6 @@ struct sSphereTreeInfo_CBF8 {
 };
 
 
-// PORT: PS2-only VU0 inline asm (v * s).
-static inline t4Vector Scale_CBF8(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4Vector Add_CBF8(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
 /**
  * Recursively tests one sphere tree's nodes against another sphere tree.
  *
@@ -2174,7 +2017,7 @@ bool SphereTree::isTreeCollision(SphereTree* other, t4Vector* posp, int depth, i
             float off = ((sSphereTreeInfo_CBF8*)self->treeInfo)->levels[depth + 1].offset;
             for (int i = 0; i < 8; i++) {
                 if ((mask >> i) & 1) {
-                    childPos = Add_CBF8(*(t4Vector*)posp, Scale_CBF8(self->axis[i], off));
+                    childPos = Vec4Add(*(t4Vector*)posp, Vec4Scale(self->axis[i], off));
                     if (other->isSphereCollision((t4Vector*)(&childPos),
                             ((sSphereTreeInfo_CBF8*)self->treeInfo)->levels[depth].radius * self->scale,
                             (t4Vector*)(&other->transCenter), 0, 0, outPush, outContact) &&
@@ -2211,94 +2054,6 @@ struct sSphereTreeInfo_CDB0 {
 };
 
 
-// PORT: PS2-only VU0 inline asm (v * s).
-static inline t4Vector Scale_CDB0(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4Vector Add_CDB0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4Vector Sub_CDB0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float Dot_CDB0(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (v / |v|).
-static inline t4Vector Normalize_CDB0(const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-}
-
 // PORT: sqrt.s (sqrtf without errno check)
 static inline float Sqrt_CDB0(float v)
 {
@@ -2330,8 +2085,8 @@ bool SphereTree::isSphereCollision(t4Vector* spherePos, float sphereRadius, t4Ve
 {
     SphereTree* self = this;
     float sum = sphereRadius + ((sSphereTreeInfo_CDB0*)self->treeInfo)->levels[depth].radius * self->scale;
-    t4Vector delta = Sub_CDB0(*(t4Vector*)spherePos, *(t4Vector*)pos);
-    float dd = Dot_CDB0(delta, delta);
+    t4Vector delta = Vec4Sub(*(t4Vector*)spherePos, *(t4Vector*)pos);
+    float dd = Vec4Dot(delta, delta);
     if (!(dd < sum * sum))
         return false;
     float distance;
@@ -2340,7 +2095,7 @@ bool SphereTree::isSphereCollision(t4Vector* spherePos, float sphereRadius, t4Ve
         distance = ((sSphereTreeInfo_CDB0*)self->treeInfo)->levels[depth + 1].offset;
         for (int i = 0; i < 8; i++) {
             if ((mask >> i) & 1) {
-                t4Vector childPos = Add_CDB0(*(t4Vector*)pos, Scale_CDB0(self->axis[i], distance));
+                t4Vector childPos = Vec4Add(*(t4Vector*)pos, Vec4Scale(self->axis[i], distance));
                 if (self->isSphereCollision(spherePos, sphereRadius, (t4Vector*)(&childPos), depth + 1,
                         (i + 1) * ((sSphereTreeInfo_CDB0*)self->treeInfo)->levels[depth].stride + base, outA, outB))
                     return true;
@@ -2348,10 +2103,10 @@ bool SphereTree::isSphereCollision(t4Vector* spherePos, float sphereRadius, t4Ve
         }
         return false;
     }
-    t4Vector n = Normalize_CDB0(delta);
+    t4Vector n = Vec4Normalize(delta);
     distance = sum - Sqrt_CDB0(dd);
-    *(t4Vector*)outA = Scale_CDB0(n, distance);
-    *(t4Vector*)outB = Sub_CDB0(*(t4Vector*)spherePos, Scale_CDB0(n, sphereRadius - distance));
+    *(t4Vector*)outA = Vec4Scale(n, distance);
+    *(t4Vector*)outB = Vec4Sub(*(t4Vector*)spherePos, Vec4Scale(n, sphereRadius - distance));
     return true;
 }
 #endif
@@ -2365,38 +2120,6 @@ extern "C" bool SphereTree_isBoxCollision(SphereTree* self, t3Vector* a1, t3Vect
 
 
 
-
-// PORT: PS2-only VU0 inline asm (v * s).
-static inline t4Vector Scale_D028(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4Vector Add_D028(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
 
 /**
  * Recursively tests a sphere tree node against an axis-aligned box.
@@ -2429,7 +2152,7 @@ bool SphereTree::isBoxCollision(t3Vector* boxMin, t3Vector* boxMax, t4Vector* po
         float off = (self->treeInfo->levels)[depth + 1].cenOffset;
         for (int i = 0; i < 8; i++) {
             if ((mask >> i) & 1) {
-                t4Vector childPos = Add_D028(*(t4Vector*)pos, Scale_D028(self->axis[i], off));
+                t4Vector childPos = Vec4Add(*(t4Vector*)pos, Vec4Scale(self->axis[i], off));
                 if (self->isBoxCollision(boxMin, boxMax, (t4Vector*)(&childPos), depth + 1,
                         (i + 1) * (self->treeInfo->levels)[depth].indexOffset + base, outPos, outNormal)) {
                     return true;
@@ -2439,7 +2162,7 @@ bool SphereTree::isBoxCollision(t3Vector* boxMin, t3Vector* boxMax, t4Vector* po
         return false;
     }
     *(t4Vector*)outNormal = normal;
-    *(t4Vector*)outPos = Scale_D028(dir, dist);
+    *(t4Vector*)outPos = Vec4Scale(dir, dist);
     return true;
 }
 #endif
@@ -2449,73 +2172,6 @@ INCLUDE_ASM("intersect/riderspheretree", SphereTree_checkPlaneCollision);
 #ifdef SKIP_ASM
 
 
-
-// PORT: PS2-only VU0 inline asm (v * s).
-static inline t4Vector Scale_D208(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4Vector Add_D208(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4Vector Sub_D208(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float Dot_D208(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
 
 static inline t4Vector ZeroW_D208(const t4Vector& in)
 {
@@ -2543,7 +2199,7 @@ static inline t4Vector ZeroW_D208(const t4Vector& in)
 void SphereTree::checkPlaneCollision(void* plane, t4Vector* pos, int depth, int base, t4Vector* outA, t4Vector* outB)
 {
     SphereTree* self = this;
-    float planeDist = Dot_D208(*(t4Vector*)plane, *(t4Vector*)pos);
+    float planeDist = Vec4Dot(*(t4Vector*)plane, *(t4Vector*)pos);
     float nodeRadius = (self->treeInfo->levels)[depth].radius * self->scale;
     if (!(planeDist < nodeRadius + self->worstCase))
         return;
@@ -2554,7 +2210,7 @@ void SphereTree::checkPlaneCollision(void* plane, t4Vector* pos, int depth, int 
         for (int i = 0; i < 8; i++) {
             int k = self->sortAxis[i];
             if ((mask >> k) & 1) {
-                t4Vector childPos = Add_D208(*(t4Vector*)pos, Scale_D208(self->axis[k], distance));
+                t4Vector childPos = Vec4Add(*(t4Vector*)pos, Vec4Scale(self->axis[k], distance));
                 self->checkPlaneCollision(plane, (t4Vector*)(&childPos), depth + 1,
                         (k + 1) * (self->treeInfo->levels)[depth].indexOffset + base, outA, outB);
             }
@@ -2564,8 +2220,8 @@ void SphereTree::checkPlaneCollision(void* plane, t4Vector* pos, int depth, int 
     distance = planeDist - nodeRadius;
     if (distance < self->worstCase) {
         t4Vector n = ZeroW_D208(*(t4Vector*)plane);
-        *(t4Vector*)outA = Scale_D208(n, distance);
-        *(t4Vector*)outB = Sub_D208(*(t4Vector*)pos, Scale_D208(n, planeDist));
+        *(t4Vector*)outA = Vec4Scale(n, distance);
+        *(t4Vector*)outB = Vec4Sub(*(t4Vector*)pos, Vec4Scale(n, planeDist));
         self->worstCase = distance;
     }
 }
@@ -2599,93 +2255,6 @@ int SphereTree::isSphereInsideTri(t4Vector* corner1, t4Vector* corner2, t4Vector
 //100%
 INCLUDE_ASM("intersect/riderspheretree", SphereTree_checkTriCollision);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm (v * s).
-static inline t4Vector Scale_D470(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4Vector Add_D470(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4Vector Sub_D470(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float Dot_D470(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float Length_D470(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
 
 // PORT: PS2-only FPU sqrt.s helper.
 static inline float Sqrt_D470(float x)
@@ -2698,8 +2267,8 @@ static inline float Sqrt_D470(float x)
 // Does the segment from the start point (e = center - start) along g pass within sqrt(rr) of the center?
 static inline bool SegHit_D470(const t4Vector& e, const t4Vector& g, float ee, float rr)
 {
-    float len = Length_D470(g);
-    float proj = Dot_D470(e, g) / len;
+    float len = Vec4Length(g);
+    float proj = Vec4Dot(e, g) / len;
     if (proj < 0.0f) {
         return false;
     }
@@ -2747,7 +2316,7 @@ extern "C" void SphereTree_checkTriCollision_v(void* selfp, t4Vector* a1, t4Vect
 extern "C" void SphereTree_checkTriCollision_v(void* selfp, t4Vector* point1, t4Vector* point2, t4Vector* point3, t4Vector* uNorm, t4Vector* pos, int depth, int base, t4Vector* outA, t4Vector* outB)
 {
     SphereTree* self = (SphereTree*)selfp;
-    float planeDist = Dot_D470(*uNorm, Sub_D470(*pos, *point1));
+    float planeDist = Vec4Dot(*uNorm, Vec4Sub(*pos, *point1));
     float levelRadius = self->treeInfo->levels[depth].radius * self->scale;
     if (depth == 0 && planeDist < 0.0f) {
         return;
@@ -2760,7 +2329,7 @@ extern "C" void SphereTree_checkTriCollision_v(void* selfp, t4Vector* point1, t4
     if (!(depth < self->treeInfo->depth && depth < 3 && mask != 0)) {
         leaf = 1;
     }
-    t4Vector planePoint = Sub_D470(*pos, Scale_D470(*uNorm, planeDist));
+    t4Vector planePoint = Vec4Sub(*pos, Vec4Scale(*uNorm, planeDist));
     if (SphereTree_isSphereInsideTri_r(self, point1, point2, point3, &planePoint, levelRadius) == 0) {
         if (leaf) {
             return;
@@ -2768,19 +2337,19 @@ extern "C" void SphereTree_checkTriCollision_v(void* selfp, t4Vector* point1, t4
         if (levelRadius < 20.0f) {
             return;
         }
-        t4Vector fromCorner1 = Sub_D470(*pos, *point1);
+        t4Vector fromCorner1 = Vec4Sub(*pos, *point1);
         float rr = levelRadius * levelRadius;
-        float ee = Dot_D470(fromCorner1, fromCorner1);
+        float ee = Vec4Dot(fromCorner1, fromCorner1);
         if (rr < ee) {
-            t4Vector edge12 = Sub_D470(*point2, *point1);
+            t4Vector edge12 = Vec4Sub(*point2, *point1);
             bool miss = !SegHit_D470(fromCorner1, edge12, ee, rr);
             if (miss) {
-                t4Vector edge13 = Sub_D470(*point3, *point1);
+                t4Vector edge13 = Vec4Sub(*point3, *point1);
                 miss = !SegHit_D470(fromCorner1, edge13, ee, rr);
                 if (miss) {
-                    t4Vector fromCorner2 = Sub_D470(*pos, *point2);
-                    float ee3 = Dot_D470(fromCorner2, fromCorner2);
-                    t4Vector edge23 = Sub_D470(*point3, *point2);
+                    t4Vector fromCorner2 = Vec4Sub(*pos, *point2);
+                    float ee3 = Vec4Dot(fromCorner2, fromCorner2);
+                    t4Vector edge23 = Vec4Sub(*point3, *point2);
                     miss = !SegHit_D470(fromCorner2, edge23, ee3, rr);
                     if (miss) {
                         return;
@@ -2794,7 +2363,7 @@ extern "C" void SphereTree_checkTriCollision_v(void* selfp, t4Vector* point1, t4
         for (int i = 0; i < 8; i++) {
             int k = self->sortAxis[i];
             if ((mask >> k) & 1) {
-                t4Vector childPos = Add_D470(*pos, Scale_D470(self->axis[k], offset));
+                t4Vector childPos = Vec4Add(*pos, Vec4Scale(self->axis[k], offset));
                 SphereTree_checkTriCollision_v(self, point1, point2, point3, uNorm, &childPos, depth + 1,
                     (k + 1) * self->treeInfo->levels[depth].indexOffset + base, outA, outB);
             }
@@ -2803,7 +2372,7 @@ extern "C" void SphereTree_checkTriCollision_v(void* selfp, t4Vector* point1, t4
     }
     float offset = planeDist - levelRadius;
     if (offset < self->worstCase) {
-        t4Vector n = Scale_D470(*uNorm, -offset);
+        t4Vector n = Vec4Scale(*uNorm, -offset);
         *outA = n;
         *outB = planePoint;
         self->worstCase = offset;
@@ -2861,42 +2430,6 @@ extern "C" void BXSORT_shell(int n, int* keys, int* vals)
 INCLUDE_ASM("intersect/riderspheretree", SphereTree_populateSortAxis);
 #ifdef SKIP_ASM
 
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float vu0Dot_DB40(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0Scale_DB40(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-    return r;
-}
-
 extern "C" void BXSORT_shell(int n, int* keys, int* idx);
 
 
@@ -2913,10 +2446,10 @@ void SphereTree::populateSortAxis(t4Vector* vdir)
     SphereTree* self = this;
     t4Vector* dir = (t4Vector*)vdir;
     int keys[8];
-    t4Vector scaledDir = vu0Scale_DB40(*dir, -1000.0f);
+    t4Vector scaledDir = Vec4ScaleNoClobber(*dir, -1000.0f);
     int i;
     for (i = 0; i < 4; i++) {
-        int n = (int)vu0Dot_DB40(self->axis[i], scaledDir);
+        int n = (int)Vec4Dot(self->axis[i], scaledDir);
         keys[i] = n;
         keys[7 - i] = -n;
         self->sortAxis[i] = i;
@@ -3156,28 +2689,6 @@ static inline t4Vector sphereCapsuleAdd(const t4Vector* a, const t4Vector* b)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (v / s).
-static inline t4Vector sphereCapsuleDiv(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "mfc1      %1, %3\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %2\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf4, $vf4, Q\n"
-        "sqc2      $vf4, %0\n"
-        ".set pop\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
 struct sSphereV4_E100 : t4Vector {
     sSphereV4_E100(float ax, float ay, float az, float aw)
     {
@@ -3216,7 +2727,7 @@ cWorldLine::cWorldLine(const t4Vector& ap0, const t4Vector& ap1, float aIdealPar
                             ap0.z > ap1.z ? ap0.z : ap1.z, 1.0f);
     boxMin = sSphereV4_E100(ap0.x < ap1.x ? ap0.x : ap1.x, ap0.y < ap1.y ? ap0.y : ap1.y,
                             ap0.z < ap1.z ? ap0.z : ap1.z, 1.0f);
-    boxCenter = sphereCapsuleDiv(sphereCapsuleAdd(&boxMin, &boxMax), 2.0f);
+    boxCenter = Vec4DivNoReorder(sphereCapsuleAdd(&boxMin, &boxMax), 2.0f);
 }
 #endif
 
@@ -3300,70 +2811,6 @@ INCLUDE_ASM("intersect/riderspheretree", cWorldLine_IsTriInt);
 extern "C" bool gIsPointInsideTri_tol(t4Vector* a, t4Vector* b, t4Vector* c, t4Vector* d,
         float tol) __asm__("gIsPointInsideTri");
 
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float vu0Dot_E4D0(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector vu0Sub_E4D0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector vu0Add_E4D0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0Scale_E4D0(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-    return r;
-}
-
 /**
  * Intersects the line's segment with a triangle's plane and tests whether the hit lies inside the triangle.
  *
@@ -3386,20 +2833,20 @@ bool cWorldLine::IsTriInt(const t4Vector& vertA, const t4Vector& vertB, const t4
 {
     const t4Vector* origin = &p0;
     const t4Vector* dir = &dp;
-    float denom = vu0Dot_E4D0(*dir, n);
+    float denom = Vec4Dot(*dir, n);
     if (__builtin_fabsf(denom) < 1.000000013351432e-10f) {
         return false;
     }
     float lineT;
     {
-        t4Vector toVertA = vu0Sub_E4D0(vertA, *origin);
-        lineT = vu0Dot_E4D0(toVertA, n) / denom;
+        t4Vector toVertA = Vec4SubNoClobber(vertA, *origin);
+        lineT = Vec4Dot(toVertA, n) / denom;
     }
     outT = lineT;
     if (lineT < 0.0f || 1.0f < lineT) {
         return false;
     }
-    hit = vu0Add_E4D0(*origin, vu0Scale_E4D0(*dir, lineT));
+    hit = Vec4AddNoClobber(*origin, Vec4ScaleNoClobber(*dir, lineT));
     outN = n;
     return gIsPointInsideTri_tol((t4Vector*)&vertA, (t4Vector*)&vertB, (t4Vector*)&vertC, &hit,
                                  9.999999747378752e-05f);
@@ -3432,12 +2879,12 @@ typedef sVEntry<bool(const void*, const t4Vector&, const t4Vector&, const t4Vect
 bool cWorldLine::Is2SidedTriInt(const t4Vector& vertA, const t4Vector& vertB, const t4Vector& vertC,
                                 const t4Vector& normal, t4Vector& ipos, t4Vector& inorm, float& hitParam) const
 {
-    float dp = vu0Dot_E4D0(this->dp, normal);
+    float dp = Vec4Dot(this->dp, normal);
     if (dp < 0.0f) {
         // Written out: retail loads the IsTriInt slot before it negates the normal; g++'s real call negates first.
         tIsTriIntSlot* vt = (tIsTriIntSlot*)VPTR_AT(this, WORLDINTERSECTTYPE_VPTR);
         const void* target = vthis(const_cast<cWorldLine*>(this), vt[4]);
-        t4Vector n = vu0Scale_E4D0(normal, -1.0f);
+        t4Vector n = Vec4ScaleNoClobber(normal, -1.0f);
         return vt[4].fn(target, vertA, vertB, vertC, n, ipos, inorm, hitParam);
     }
     return IsTriInt(vertA, vertB, vertC, normal, ipos, inorm, hitParam);
@@ -3574,14 +3021,14 @@ int cWorldLine::IsBoxInt(const t3Vector& bMin, const t3Vector& bMax, tIntersectI
         tIntersectInfo* entryHit = &hits[0];
         reset_E690(entryHit);
         (entryHit->Inorm) = cWorldLine_IsBoxInt_norms[fmin];
-        (entryHit->Ipos) = vu0Add_E4D0(p0, vu0Scale_E4D0(dp, tmin));
+        (entryHit->Ipos) = Vec4AddNoClobber(p0, Vec4ScaleNoClobber(dp, tmin));
         entryHit->Iparam = tmin;
         n = 1;
     }
     if (tmax < 1.0f) {
         reset_E690(&hits[n]);
         (hits[n].Inorm) = cWorldLine_IsBoxInt_norms[fmax];
-        (hits[n].Ipos) = vu0Add_E4D0(p0, vu0Scale_E4D0(dp, tmax));
+        (hits[n].Ipos) = Vec4AddNoClobber(p0, Vec4ScaleNoClobber(dp, tmax));
         hits[n].Iparam = tmax;
         n++;
     }
@@ -3661,57 +3108,6 @@ static inline sVec3_E9A0 operator*(const sMat3_E9A0& a, const sVec3_E9A0& v)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector vu0Sub_E9A0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (cross product, w = 0).
-static inline t4Vector vu0Cross_E9A0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vsub.w    $vf6, $vf6, $vf6\n"
-        "sqc2      $vf6, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (normalize via rsqrt).
-static inline t4Vector vu0Normalize_E9A0(const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v));
-    return r;
-}
-
 /**
  * Intersects the line with one bicubic patch by four Newton steps from a starting (u, v).
  *
@@ -3746,22 +3142,22 @@ void cWorldLine::IntersectSubPatch(const tPatchRecord* patch, float& patchU, flo
     rowVecs[1] = mtxMulVec_9B90(mat1, &uPowers);
     rowVecs[2] = mtxMulVec_9B90(mat2, &uPowers);
     rowVecs[3] = mtxMulVec_9B90(mat3, &uPowers);
-    surfPos = sVec4_E9A0(vu0Dot_E4D0(Column_E9A0(rowVecs, 0), vPowers), vu0Dot_E4D0(Column_E9A0(rowVecs, 1), vPowers),
-                   vu0Dot_E4D0(Column_E9A0(rowVecs, 2), vPowers), 1.0f);
+    surfPos = sVec4_E9A0(Vec4Dot(Column_E9A0(rowVecs, 0), vPowers), Vec4Dot(Column_E9A0(rowVecs, 1), vPowers),
+                   Vec4Dot(Column_E9A0(rowVecs, 2), vPowers), 1.0f);
     sVec4_E9A0 dV(3.0f * vSquared, 2.0f * patchV, 1.0f);
     sVec4_E9A0 dU(3.0f * uSquared, 2.0f * patchU, 1.0f);
-    float dvx = vu0Dot_E4D0(dV, Column_E9A0(rowVecs, 0));
-    float dvy = vu0Dot_E4D0(dV, Column_E9A0(rowVecs, 1));
-    float dvz = vu0Dot_E4D0(dV, Column_E9A0(rowVecs, 2));
+    float dvx = Vec4Dot(dV, Column_E9A0(rowVecs, 0));
+    float dvy = Vec4Dot(dV, Column_E9A0(rowVecs, 1));
+    float dvz = Vec4Dot(dV, Column_E9A0(rowVecs, 2));
     rowVecs[0] = mtxMulVec_9B90(mat0, &dU);
     rowVecs[1] = mtxMulVec_9B90(mat1, &dU);
     rowVecs[2] = mtxMulVec_9B90(mat2, &dU);
     rowVecs[3] = mtxMulVec_9B90(mat3, &dU);
-    float dux = vu0Dot_E4D0(vPowers, Column_E9A0(rowVecs, 0));
-    float duy = vu0Dot_E4D0(vPowers, Column_E9A0(rowVecs, 1));
-    float duz = vu0Dot_E4D0(vPowers, Column_E9A0(rowVecs, 2));
+    float dux = Vec4Dot(vPowers, Column_E9A0(rowVecs, 0));
+    float duy = Vec4Dot(vPowers, Column_E9A0(rowVecs, 1));
+    float duz = Vec4Dot(vPowers, Column_E9A0(rowVecs, 2));
     for (int i = 0; i < 4; i++) {
-        sVec3_E9A0 originDelta(vu0Sub_E9A0(p0, surfPos));
+        sVec3_E9A0 originDelta(Vec4Sub(p0, surfPos));
         // Jacobian [dP/du dP/dv -dir], filled row by row
         sMat3_E9A0 jacobian;
         jacobian.m[0] = dux;
@@ -3803,24 +3199,24 @@ void cWorldLine::IntersectSubPatch(const tPatchRecord* patch, float& patchU, flo
         rowVecs[1] = mtxMulVec_9B90(mat1, &uPowers);
         rowVecs[2] = mtxMulVec_9B90(mat2, &uPowers);
         rowVecs[3] = mtxMulVec_9B90(mat3, &uPowers);
-        surfPos = sVec4_E9A0(vu0Dot_E4D0(Column_E9A0(rowVecs, 0), vPowers), vu0Dot_E4D0(Column_E9A0(rowVecs, 1), vPowers),
-                       vu0Dot_E4D0(Column_E9A0(rowVecs, 2), vPowers), 1.0f);
+        surfPos = sVec4_E9A0(Vec4Dot(Column_E9A0(rowVecs, 0), vPowers), Vec4Dot(Column_E9A0(rowVecs, 1), vPowers),
+                       Vec4Dot(Column_E9A0(rowVecs, 2), vPowers), 1.0f);
         dV = sVec4_E9A0(3.0f * vSquared, 2.0f * patchV, 1.0f);
         dU = sVec4_E9A0(3.0f * uSquared, 2.0f * patchU, 1.0f);
-        dvx = vu0Dot_E4D0(dV, Column_E9A0(rowVecs, 0));
-        dvy = vu0Dot_E4D0(dV, Column_E9A0(rowVecs, 1));
-        dvz = vu0Dot_E4D0(dV, Column_E9A0(rowVecs, 2));
+        dvx = Vec4Dot(dV, Column_E9A0(rowVecs, 0));
+        dvy = Vec4Dot(dV, Column_E9A0(rowVecs, 1));
+        dvz = Vec4Dot(dV, Column_E9A0(rowVecs, 2));
         rowVecs[0] = mtxMulVec_9B90(mat0, &dU);
         rowVecs[1] = mtxMulVec_9B90(mat1, &dU);
         rowVecs[2] = mtxMulVec_9B90(mat2, &dU);
         rowVecs[3] = mtxMulVec_9B90(mat3, &dU);
-        dux = vu0Dot_E4D0(vPowers, Column_E9A0(rowVecs, 0));
-        duy = vu0Dot_E4D0(vPowers, Column_E9A0(rowVecs, 1));
-        duz = vu0Dot_E4D0(vPowers, Column_E9A0(rowVecs, 2));
+        dux = Vec4Dot(vPowers, Column_E9A0(rowVecs, 0));
+        duy = Vec4Dot(vPowers, Column_E9A0(rowVecs, 1));
+        duz = Vec4Dot(vPowers, Column_E9A0(rowVecs, 2));
     }
     sVec4_E9A0 du(dux, duy, duz);
     sVec4_E9A0 dv(dvx, dvy, dvz);
-    t4Vector n = vu0Normalize_E9A0(vu0Cross_E9A0(dv, du));
+    t4Vector n = Vec4NormalizeNoClobber(Vec3CrossNoClobber(dv, du));
     outPos = surfPos;
     outNrm = n;
 }
@@ -4037,24 +3433,6 @@ float cWorldRider::GetIdealParam() const
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("intersect/riderspheretree", cWorldRider_IsTriInt);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float sphereLength_32F8F0(const t4Vector& v)
-{
-    float r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %0, $vi22\n"
-        : "=r"(r)
-        : "m"(v));
-    return r;
-}
 
 extern "C" bool cRiderSphereTree_IsTriCollision(cRiderSphereTree* tree, const t4Vector* p1, const t4Vector* p2,
                                                 const t4Vector* p3, const t4Vector* uNorm, t4Vector* overlap,
@@ -4081,9 +3459,9 @@ bool cWorldRider::IsTriInt(const t4Vector& vertA, const t4Vector& vertB, const t
     t4Vector overlap;
     bool result = cRiderSphereTree_IsTriCollision(st, &vertA, &vertB, &vertC, &n, &overlap, &ipos);
     if (result) {
-        float len = sphereLength_32F8F0(overlap);
+        float len = Vec4LengthGpr(overlap);
         outLen = len;
-        outDir = sphereCapsuleDiv(overlap, len);
+        outDir = Vec4DivNoReorder(overlap, len);
     }
     return result;
 }
@@ -4092,24 +3470,6 @@ bool cWorldRider::IsTriInt(const t4Vector& vertA, const t4Vector& vertB, const t
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("intersect/riderspheretree", cWorldRider_Is2SidedTriInt);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float sphereLength_32F990(const t4Vector& v)
-{
-    float r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %0, $vi22\n"
-        : "=r"(r)
-        : "m"(v));
-    return r;
-}
 
 extern "C" bool cRiderSphereTree_Is2SidedTriCollision(cRiderSphereTree* tree, const t4Vector* p1, const t4Vector* p2,
                                                       const t4Vector* p3, const t4Vector* normal, t4Vector* overlap,
@@ -4135,9 +3495,9 @@ bool cWorldRider::Is2SidedTriInt(const t4Vector& vertA, const t4Vector& vertB, c
     t4Vector overlap;
     bool result = cRiderSphereTree_Is2SidedTriCollision(st, &vertA, &vertB, &vertC, &n, &overlap, &ipos);
     if (result) {
-        float len = sphereLength_32F990(overlap);
+        float len = Vec4LengthGpr(overlap);
         outLen = len;
-        outDir = sphereCapsuleDiv(overlap, len);
+        outDir = Vec4DivNoReorder(overlap, len);
     }
     return result;
 }
@@ -4146,43 +3506,6 @@ bool cWorldRider::Is2SidedTriInt(const t4Vector& vertA, const t4Vector& vertB, c
 //100%
 INCLUDE_ASM("intersect/riderspheretree", cWorldRider_IsSphTreeInt);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float sphereLength_32FA30(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (in-place vector divided by scalar).
-static inline void sphereDivEq_32FA30(t4Vector& v, float s)
-{
-    int t;
-    __asm__(
-        "mfc1      %1, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %0\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf4, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(v), "=&r"(t)
-        : "f"(s)
-        : "memory");
-}
 
 
 extern "C" bool bxSphereTree_IsRiderTreeCollision(bxSphereTree* self, cRiderSphereTree* tree, t4Vector* dir,
@@ -4200,9 +3523,9 @@ extern "C" bool bxSphereTree_IsRiderTreeCollision(bxSphereTree* self, cRiderSphe
 int cWorldRider::IsSphTreeInt(bxSphereTree* tree, tIntersectInfo* hit, int) const
 {
     if (bxSphereTree_IsRiderTreeCollision(tree, st, &(hit->Inorm), hit) != 0) {
-        float len = sphereLength_32FA30((hit->Inorm));
+        float len = Vec4Length((hit->Inorm));
         hit->Iparam = len;
-        sphereDivEq_32FA30((hit->Inorm), len);
+        Vec4DivInPlace((hit->Inorm), len);
         return 1;
     }
     return 0;
@@ -4212,43 +3535,6 @@ int cWorldRider::IsSphTreeInt(bxSphereTree* tree, tIntersectInfo* hit, int) cons
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("intersect/riderspheretree", cWorldRider_IsBoxInt);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float sphereLength_32FAC0(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (in-place vector divided by scalar).
-static inline void sphereDivEq_32FAC0(t4Vector& v, float s)
-{
-    int t;
-    __asm__(
-        "mfc1      %1, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %0\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf4, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(v), "=&r"(t)
-        : "f"(s)
-        : "memory");
-}
 
 
 extern "C" bool cRiderSphereTree_IsBoxCollision(cRiderSphereTree* tree, t3Vector* a1, t3Vector* a2, t4Vector* dir,
@@ -4265,9 +3551,9 @@ extern "C" bool cRiderSphereTree_IsBoxCollision(cRiderSphereTree* tree, t3Vector
 int cWorldRider::IsBoxInt(const t3Vector& bMin, const t3Vector& bMax, tIntersectInfo* hit, int) const
 {
     if (st->IsBoxCollision((t3Vector*)&bMin, (t3Vector*)&bMax, &(hit->Inorm), hit) != 0) {
-        float len = sphereLength_32FAC0((hit->Inorm));
+        float len = Vec4Length((hit->Inorm));
         hit->Iparam = len;
-        sphereDivEq_32FAC0((hit->Inorm), len);
+        Vec4DivInPlace((hit->Inorm), len);
         return 1;
     }
     return 0;
@@ -4410,43 +3696,6 @@ void cWorldSphere::UnTransform()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("intersect/riderspheretree", cWorldSphere_IsSphTreeInt);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float sphereLength_32FDB0(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (in-place vector divided by scalar).
-static inline void sphereDivEq_32FDB0(t4Vector& v, float s)
-{
-    int t;
-    __asm__(
-        "mfc1      %1, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %0\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf4, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(v), "=&r"(t)
-        : "f"(s)
-        : "memory");
-}
 
 
 extern "C" int SphereTree_IsSphereCollision(SphereTree* self, t4Vector* a1, float f, t4Vector* a2, t4Vector* a3);
@@ -4462,9 +3711,9 @@ int cWorldSphere::IsSphTreeInt(bxSphereTree* tree, tIntersectInfo* hit, int) con
 {
     if (((SphereTree*)tree)->IsSphereCollision((t4Vector*)&cen, rad, (t4Vector*)(&(hit->Inorm)),
             (t4Vector*)hit) != 0) {
-        float len = sphereLength_32FDB0((hit->Inorm));
+        float len = Vec4Length((hit->Inorm));
         hit->Iparam = len;
-        sphereDivEq_32FDB0((hit->Inorm), len);
+        Vec4DivInPlace((hit->Inorm), len);
         return 1;
     }
     return 0;
@@ -4497,36 +3746,6 @@ INCLUDE_ASM("intersect/riderspheretree", cWorldSphere_IsTriInt);
 extern "C" bool cWorldSphere_isIntersectingPlane(cWorldSphere* self, t4Vector* plane, t4Vector* p, float* out);
 extern "C" bool cWorldSphere_edgeSphereCollision(cWorldSphere* self, t4Vector* a, t4Vector* b, t4Vector* c);
 
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector sphereScale_32FE78(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector sphereSub_32FE78(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 /**
  * Collides the sphere with a one-sided triangle: the plane test, then the face or the edges.
  *
@@ -4552,7 +3771,7 @@ bool cWorldSphere::IsTriInt(const t4Vector& vertA, const t4Vector& vertB, const 
     if (isIntersectingPlane(&plane, &vertA, &dist) == 0) {
         return false;
     }
-    t4Vector hitPos = sphereSub_32FE78(cen, sphereScale_32FE78(plane, dist));
+    t4Vector hitPos = Vec4SubNoClobber(cen, Vec4ScaleNoClobber(plane, dist));
     outPos = hitPos;
     if (gIsPointInsideTri_tol((t4Vector*)&vertA, (t4Vector*)&vertB, (t4Vector*)&vertC, &outPos,
                               9.999999747378752e-05f) != 0) {
@@ -4573,50 +3792,6 @@ INCLUDE_ASM("intersect/riderspheretree", cWorldSphere_Is2SidedTriInt);
 #ifdef SKIP_ASM
 extern "C" bool cWorldSphere_isIntersectingPlane(cWorldSphere* self, t4Vector* plane, t4Vector* p, float* out);
 extern "C" bool cWorldSphere_edgeSphereCollision(cWorldSphere* self, t4Vector* a, t4Vector* b, t4Vector* c);
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector sphereScale_32FFA0(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (in-place vector times scalar).
-static inline void sphereScaleEq_32FFA0(t4Vector& v, float s)
-{
-    int t;
-    __asm__(
-        "mfc1      %1, %2\n"
-        "lqc2      $vf4, %0\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(v), "=&r"(t)
-        : "f"(s));
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector sphereSub_32FFA0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
 
 /**
  * Collides the sphere with a two-sided triangle: as cWorldSphere_IsTriInt, but a centre behind the plane uses the
@@ -4641,9 +3816,9 @@ bool cWorldSphere::Is2SidedTriInt(const t4Vector& vertA, const t4Vector& vertB, 
     }
     if (dist < 0.0f) {
         dist = -dist;
-        sphereScaleEq_32FFA0(newNorm, -1.0f);
+        Vec4ScaleInPlaceNoClobber(newNorm, -1.0f);
     }
-    t4Vector hitPos = sphereSub_32FFA0(cen, sphereScale_32FFA0(newNorm, dist));
+    t4Vector hitPos = Vec4SubNoClobber(cen, Vec4ScaleNoClobber(newNorm, dist));
     outPos = hitPos;
     if (gIsPointInsideTri_tol((t4Vector*)&vertA, (t4Vector*)&vertB, (t4Vector*)&vertC, &outPos,
                               9.999999747378752e-05f) != 0 || edgeSphereCollision(&vertA, &vertB, &vertC) != 0) {
@@ -4711,17 +3886,17 @@ t4Vector closestPointOnLine_def(t4Vector* a, t4Vector* b, t4Vector* p) __asm__("
  */
 t4Vector closestPointOnLine_def(t4Vector* lineStart, t4Vector* lineEnd, t4Vector* testPoint)
 {
-    t4Vector toPoint = Sub_CDB0(*testPoint, *lineStart);
-    t4Vector segment = Sub_CDB0(*lineEnd, *lineStart);
-    t4Vector n = Normalize_CDB0(segment);
-    float projLength = Dot_CDB0(n, toPoint);
-    float len = sphereLength_32FDB0(segment);
+    t4Vector toPoint = Vec4Sub(*testPoint, *lineStart);
+    t4Vector segment = Vec4Sub(*lineEnd, *lineStart);
+    t4Vector n = Vec4Normalize(segment);
+    float projLength = Vec4Dot(n, toPoint);
+    float len = Vec4Length(segment);
     if (projLength <= 0.0f) {
         return *lineStart;
     } else if (len <= projLength) {
         return *lineEnd;
     } else {
-        t4Vector projPoint = Add_CDB0(*lineStart, Scale_CDB0(n, projLength));
+        t4Vector projPoint = Vec4Add(*lineStart, Vec4Scale(n, projLength));
         return projPoint;
     }
 }
@@ -4748,27 +3923,6 @@ static inline t4Vector vu0Sub_30250(const t4Vector& a, const t4Vector& b)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float vu0Length_30250(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
 /**
  * Tells whether a world sphere query touches any edge of a triangle.
  *
@@ -4790,7 +3944,7 @@ bool cWorldSphere::edgeSphereCollision(const t4Vector* vert0, const t4Vector* ve
     tri[2] = *vert2;
     for (int i = 0; i < 3; i++) {
         pt = closestPointOnLine_v(&tri[i], &tri[(i + 1) % 3], (t4Vector*)&cen);
-        float dist = vu0Length_30250(vu0Sub_30250(cen, pt));
+        float dist = Vec4Length(vu0Sub_30250(cen, pt));
         if (dist < rad) {
             return true;
         }

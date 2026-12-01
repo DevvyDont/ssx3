@@ -1,5 +1,6 @@
 #include "common.h"
 #include "minmax.h"
+#include "vu0.h"
 #include "be/beinterface.h"
 #include "be/beintnewrace.h"
 #include "ai/riderhandler.h"
@@ -672,27 +673,6 @@ extern tHoldBonusDB kLongPlantBonusDB[];
 
 
 
-// PORT: PS2-only VU0 inline asm (vector length).
-static inline float len17C28(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
 /**
  * Per-frame update of a rider's scoring: combo timer, hold and air bonuses, speed statistics and HUD effects.
  *
@@ -707,7 +687,7 @@ static inline float len17C28(const t4Vector& v)
 void cRiderMetrix::update()
 {
     float dt = Rider->mTimeScale * 0.016666668f;
-    float speed = len17C28((*(&Rider->mVelocity)));
+    float speed = Vec4Length((*(&Rider->mVelocity)));
     if (ComboResetDelay >= 0.0f) {
         if (cRider_getMotionState((Rider)) == 0 && cRider_getControlState((Rider)) != CS_BoardPress) {
             ComboResetDelay = ComboResetDelay - dt;

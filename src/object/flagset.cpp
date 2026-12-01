@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "vu0.h"
 #include "object/flagnode.h"
 #include "world/worldcache.h"
 #include "object/movenode.h"
@@ -256,23 +257,6 @@ static inline int IsLoaded_34B9B0(tInstanceRecord* m)
     return ok ? wc->m_HullPages[m->m_SMap.m_iHullID].m_State == 3 : 0;
 }
 
-// PORT: PS2-only VU0 inline asm (4x4 matrix copy).
-static inline void MatCopy_34B9B0(t4Matrix* d, const t4Matrix* s)
-{
-    __asm__(
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        :
-        : "r"(d), "r"(s)
-        : "memory");
-}
-
 
 /**
  * Draws every instance of a flag set with its cloth mesh and scrolled texture.
@@ -319,7 +303,7 @@ void cFlagSet::render()
         {
             void* pos = &instRecord->m_fmTransform;
             t4Matrix mat;
-            MatCopy_34B9B0(&mat, &t4mat_Identity);
+            Mat4Copy(&mat, &t4mat_Identity);
             mat.row[3].x = mScrollU;
             mat.row[3].y = mScrollV;
             cGridMesh* gridMesh = mGridMesh;
@@ -843,47 +827,6 @@ static inline t4Vector MulMat_C8E8(const sMat_C8E8* m, const t4Vector* v)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm (normalize via rsqrt).
-static inline t4Vector Normalize_C8E8(const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float Dot_C8E8(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 // PORT: SN abs.s asm helper (PS2 FPU).
 static inline float fabs_C8E8(float x)
 {
@@ -931,12 +874,12 @@ cFenceNode* cFenceNode::cFenceNode1(int bucket, void* pInst, tMakeFenceData* tda
     NextPropTime = 0;
     PrevPropTime = 0;
     if (GridMesh != 0) {
-        t4Vector dir = Normalize_C8E8(MulMat_C8E8((sMat_C8E8*)(&Instance->m_fmTransform), &t4vect_XAxis));
+        t4Vector dir = Vec4Normalize(MulMat_C8E8((sMat_C8E8*)(&Instance->m_fmTransform), &t4vect_XAxis));
         float speed = fabs_C8E8(info->Vel);
-        force = Dot_C8E8(dir, info->Direct);
+        force = Vec4Dot(dir, info->Direct);
         force = speed * (force * 0.0010000000474974513f);
     } else {
-        force = Dot_C8E8(info->Reflect, info->Direct);
+        force = Vec4Dot(info->Reflect, info->Direct);
         force = force * 0.0010000000474974513f * fabs_C8E8(info->Vel);
     }
     setForce(force);
@@ -1406,26 +1349,6 @@ INCLUDE_ASM("object/flagset", cFenceNode_onCollide);
 extern "C" void cFenceNode_setForce(cFenceNode* self, float dt);
 
 
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float fsDot_D650(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 /**
  * Adds a collision's push to the fence's swing, unless it is already swinging fully, and arms both neighbour
  * timers.
@@ -1438,7 +1361,7 @@ void cFenceNode::onCollide(const tCollideInfo* obj, const tIntersectInfo*, cBein
 {
     tCollideInfo* hitInfo = (tCollideInfo*)obj;
     if (ForceMax >= 1.0f) return;
-    float dot = fsDot_D650(hitInfo->Reflect, hitInfo->Direct);
+    float dot = Vec4Dot(hitInfo->Reflect, hitInfo->Direct);
     setForce(dot * 0.0010000000474974513f * hitInfo->Vel);
     if (NextPropTime == 0) NextPropTime = 4;
     if (PrevPropTime == 0) PrevPropTime = 4;

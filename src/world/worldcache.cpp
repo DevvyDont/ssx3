@@ -1,5 +1,6 @@
 #include "common.h"
 #include "minmax.h"
+#include "vu0.h"
 #include "bx/math3d.h"
 #include "vtable.h"
 #include "world/chunkresolve.h"
@@ -1551,32 +1552,6 @@ void cWorldView::recursiveIsEmptyPages(tBxBSPNode* node, int* ok)
 INCLUDE_ASM("world/worldcache", cWorldView_setFocus);
 #ifdef SKIP_ASM
 
-// PORT: PS2-only VU0 inline asm (in-place vector subtract).
-static inline void vu0SubFromWC(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(a)
-        : "m"(a), "m"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (in-place vector add).
-static inline void vu0AddToWC(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(a)
-        : "m"(a), "m"(b)
-        : "memory");
-}
-
 // A tBoundBox built from its two corners (EA's inline constructor).
 struct tBoundBoxInit : tBoundBox {
     tBoundBoxInit(const t4Vector& a, const t4Vector& b)
@@ -1608,8 +1583,8 @@ void cWorldView::setFocus(int id, const t4Vector& pos, float fRadius)
         ext.y = fRadius;
         ext.z = fRadius;
         ext.w = 0.0f;
-        vu0SubFromWC(m_StreamFocus[id].m_FocusBox.MinPoint, ext);
-        vu0AddToWC(m_StreamFocus[id].m_FocusBox.MaxPoint, ext);
+        Vec4SubInPlaceSplit(m_StreamFocus[id].m_FocusBox.MinPoint, ext);
+        Vec4AddInPlaceSplit(m_StreamFocus[id].m_FocusBox.MaxPoint, ext);
     }
     m_StreamFocus[id].m_bFocusUpdate = 1;
     m_StreamFocus[id].m_fSafeRadius = 0.0f;

@@ -1,5 +1,6 @@
 #include "common.h"
 #include "minmax.h"
+#include "vu0.h"
 #include "render/bezierman.h"
 #include "visualfx/visualeffectsman.h"
 #include "render/garbageman.h"
@@ -4488,23 +4489,6 @@ struct sMat_5750 {
 } __attribute__((aligned(16)));
 
 
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector Scale_5750(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
 // PORT: PS2-only VU0 inline asm (lqc2/sqc2 matrix copy).
 static inline void LoadIdentity_5750(void* vvself)
 {
@@ -4644,7 +4628,7 @@ void cPS2GraphicsMan::SetView(float rx, float ry, float rz, const t4Vector& pos)
     Rotate_5750(this, t4vect_XAxis, -rx);
     Rotate_5750(this, t4vect_ZAxis, -ry);
     Rotate_5750(this, t4vect_YAxis, -rz);
-    t4Vector negPos = Scale_5750(pos, -1.0f);
+    t4Vector negPos = Vec4Scale(pos, -1.0f);
     negPos.w = -negPos.w;
     Translate_5750(this, &negPos);
     mMatricesValid = 0;

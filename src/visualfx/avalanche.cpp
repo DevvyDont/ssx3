@@ -1,6 +1,7 @@
 #include "vtable.h"
 #include "common.h"
 #include "minmax.h"
+#include "vu0.h"
 #include "be/beinterface.h"
 #include "bx/math3d.h"
 #include "ai/rider.h"
@@ -523,27 +524,6 @@ INCLUDE_ASM("visualfx/avalanche", tAvalancheNode_fixVelocity);
 #ifdef SKIP_ASM
 extern float cAvalanche_m_MaxVelocity;
 
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float vLen_64D8(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
 // PORT: PS2-only VU0 inline asm (normalize via rsqrt).
 static inline t4VectorCtor vNorm_64D8(const t4Vector& v)
 {
@@ -601,7 +581,7 @@ static inline int isBad_64D8(const float* f)
  */
 void tAvalancheNode::fixVelocity(t4Vector* velocity)
 {
-    if (cAvalanche_m_MaxVelocity < vLen_64D8(*velocity))
+    if (cAvalanche_m_MaxVelocity < Vec4Length(*velocity))
         *velocity = vScale_64D8(vNorm_64D8(*velocity), cAvalanche_m_MaxVelocity);
     int bad = isBad_64D8(&velocity->x) || isBad_64D8(&velocity->y) || isBad_64D8(&velocity->z) || isBad_64D8(&velocity->w);
     if (bad)
@@ -1316,19 +1296,6 @@ static inline void CopyMat_8A00(t4Matrix* d, const t4Matrix* s)
         : "memory");
 }
 
-// PORT: PS2-only VU0 inline asm (vector add in place).
-static inline void AddTo_8A00(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %0\n"
-        "lqc2      $vf4, %1\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(a)
-        : "m"(b)
-        : "memory");
-}
-
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply: a = a * b).
 static inline void MulMat_8A00(t4Matrix* a, const t4Matrix* b)
 {
@@ -1449,7 +1416,7 @@ void tActiveAvalancheNode::renderLines()
             t4VectorCtor scratchVec(((node->m_node)->m_history)[i].m_x * 2.0f,
                                     ((node->m_node)->m_history)[i].m_y * 2.0f,
                                     ((node->m_node)->m_history)[i].m_z * 2.0f, 0.0f);
-            AddTo_8A00(pos, scratchVec);
+            Vec4AddInPlace(pos, scratchVec);
             t3VectorCtor n = Normalize_8A00(t3VectorCtor(((node->m_node)->m_history)[i].m_rx * 0.007874015718698502f,
                                                          ((node->m_node)->m_history)[i].m_ry * 0.007874015718698502f,
                                                          ((node->m_node)->m_history)[i].m_rz * 0.007874015718698502f));
@@ -2341,55 +2308,6 @@ static inline sVec4_A1C0 vSub_A1C0(const t4Vector& a, const t4Vector& b)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float vLen_A1C0(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector add-assign).
-static inline void vAddEq_A1C0(t4Vector& dst, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(dst)
-        : "m"(dst), "m"(b));
-}
-
-// PORT: PS2-only VU0 inline asm (in-place vector divided by scalar).
-static inline void vDivEq_A1C0(t4Vector& v, float s)
-{
-    int t;
-    __asm__(
-        "mfc1      %1, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %0\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf4, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(v), "=&r"(t)
-        : "f"(s));
-}
-
 /**
  * Gathers the active avalanche nodes near a position: their average position and scale, the nearest distance, their
  * count and whether any is a type-2 node.
@@ -2423,9 +2341,9 @@ extern "C" sAvInfo_A1C0 cAvalanche_getAvalancheDataByPosition(t3Vector position)
             if (n->m_node == 0)
                 continue;
             sVec4_A1C0 offset = vSub_A1C0(sVec4_A1C0(position.x, position.y, position.z, 1.0f), n->m_position);
-            float dist = vLen_A1C0(offset);
+            float dist = Vec4Length(offset);
             if (dist < 225000000.0f) {
-                vAddEq_A1C0(posData.center, n->m_position);
+                Vec4AddInPlaceSplitNoClobber(posData.center, n->m_position);
                 posData.total += n->m_objectScale;
                 posData.minDist = MinOf(posData.minDist, dist);
                 posData.any |= n->m_node->m_baseType == tAvalancheNode::kBase_Permanent;
@@ -2433,7 +2351,7 @@ extern "C" sAvInfo_A1C0 cAvalanche_getAvalancheDataByPosition(t3Vector position)
             }
         }
     }
-    vDivEq_A1C0(posData.center, (float)posData.count);
+    Vec4DivInPlaceNoClobber(posData.center, (float)posData.count);
     posData.total = posData.total / (float)posData.count;
     return posData;
 }

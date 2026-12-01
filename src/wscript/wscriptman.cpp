@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "vu0.h"
 #include "intersect/bxnash.h"
 #include "bx/math3d.h"
 #include "be/beinterface.h"
@@ -2584,41 +2585,6 @@ static inline void* lookup_BFC0(unsigned int id)
 }
 
 
-// PORT: PS2-only VU0 inline asm (vector length).
-static inline float vu0Length_BFC0(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector vu0Sub_BFC0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 static inline t4Vector pos_BFC0(void* p)
 {
     return *(t4Vector*)((char*)p + 0x40);
@@ -2668,21 +2634,21 @@ extern "C" int cWScriptMan_checkGate(int* who, unsigned int id0, unsigned int id
     float dist;
     float seg;
     if (prevInst != 0) {
-        dist = vu0Length_BFC0(vu0Sub_BFC0(*pos, pos_BFC0(prevInst)));
-        seg = vu0Length_BFC0(vu0Sub_BFC0(pos_BFC0(inst), pos_BFC0(prevInst))) * 1.1f;
+        dist = Vec4Length(Vec4SubNoClobber(*pos, pos_BFC0(prevInst)));
+        seg = Vec4Length(Vec4SubNoClobber(pos_BFC0(inst), pos_BFC0(prevInst))) * 1.1f;
     } else {
-        dist = vu0Length_BFC0(vu0Sub_BFC0(*pos, pos_BFC0(inst)));
-        seg = vu0Length_BFC0(vu0Sub_BFC0(pos_BFC0(nextInst), pos_BFC0(inst))) * 1.5f;
+        dist = Vec4Length(Vec4SubNoClobber(*pos, pos_BFC0(inst)));
+        seg = Vec4Length(Vec4SubNoClobber(pos_BFC0(nextInst), pos_BFC0(inst))) * 1.5f;
     }
     if (dist <= seg) {
         return 0;
     }
     if (nextInst != 0) {
-        dist = vu0Length_BFC0(vu0Sub_BFC0(*pos, pos_BFC0(inst)));
-        seg = vu0Length_BFC0(vu0Sub_BFC0(pos_BFC0(nextInst), pos_BFC0(inst))) * 1.1f;
+        dist = Vec4Length(Vec4SubNoClobber(*pos, pos_BFC0(inst)));
+        seg = Vec4Length(Vec4SubNoClobber(pos_BFC0(nextInst), pos_BFC0(inst))) * 1.1f;
     } else {
-        dist = vu0Length_BFC0(vu0Sub_BFC0(*pos, pos_BFC0(inst)));
-        seg = vu0Length_BFC0(vu0Sub_BFC0(pos_BFC0(inst), pos_BFC0(prevInst))) * 1.5f;
+        dist = Vec4Length(Vec4SubNoClobber(*pos, pos_BFC0(inst)));
+        seg = Vec4Length(Vec4SubNoClobber(pos_BFC0(inst), pos_BFC0(prevInst))) * 1.5f;
     }
     if (dist <= seg) {
         return 0;

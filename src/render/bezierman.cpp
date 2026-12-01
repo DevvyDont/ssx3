@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "vu0.h"
 #include "ui/uithing.h"
 #include "bx/math3d.h"
 #include "render/2drender.h"
@@ -377,23 +378,6 @@ static inline sM4_B370 operator*(const sM4_B370& a, const sM4_B370& b)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector Scale_B370(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
 // PORT: PS2-only VU0 inline asm (matrix times vector).
 static inline t4Vector Xform_B370(const sM4_B370& m, const t4Vector& v)
 {
@@ -434,7 +418,7 @@ static inline void OrthoInverse_B370(sM4_B370& t)
     t.r[1].z = t.r[2].y;
     t.r[2].y = tmp;
     float neg = -1.0f;
-    t4Vector p = Scale_B370(Row3_B370(t), neg);
+    t4Vector p = Vec4Scale(Row3_B370(t), neg);
     p.w = 0.0f;
     p = Xform_B370(t, p);
     p.w = 1.0f;

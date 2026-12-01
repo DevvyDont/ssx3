@@ -1,5 +1,6 @@
 #include "common.h"
 #include "minmax.h"
+#include "vu0.h"
 #include "bx/floatbits.h"
 #include "world/instancerecord.h"
 #include "animation/animsequencer.h"
@@ -2237,27 +2238,6 @@ static inline void Sub_39E0(t4Vector* out, const t4Vector& a, const t4Vector& b)
     *out = r;
 }
 
-// PORT: PS2-only VU0 inline asm (vector length via vsqrt).
-static inline float Length_39E0(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
 /**
  * Updates this view's screen splashes: tracks the camera speed, spawns ice crystals and lets them shed drops.
  *
@@ -2278,7 +2258,7 @@ extern "C" void cSplashManager_update(sEmitter_39E0* self)
     if (self->hasPrev) {
         t4Vector moved;
         Sub_39E0(&moved, pos, self->prevPos);
-        self->speed = Length_39E0(moved) * 59.999996185302734f * 0.035999998450279236f;
+        self->speed = Vec4Length(moved) * 59.999996185302734f * 0.035999998450279236f;
     } else {
         self->speed = 0.0f;
         self->hasPrev = 1;
@@ -2452,42 +2432,6 @@ extern "C" void cSplashManager_CameraSnapped(cCamera* camera) {
 INCLUDE_ASM("seg/seg_1F1548", cSplashManager_ReportImpactLocal);
 #ifdef SKIP_ASM
 
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector Sub_4260(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector length via vsqrt).
-static inline float Length_4260(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
 extern float cSplashToggles_m_FarthestImpactDistance;
 extern float cSplashToggles_m_LowestImpactItensity;
 extern float cSplashToggles_m_MinimumSnowfallForImpacts;
@@ -2506,7 +2450,7 @@ extern float cSplashToggles_m_ImpactMultiplier;
  */
 void cSplashManager::ReportImpactLocal(t4Vector* impactPos, float speed)
 {
-    float k = 1.0f - Length_4260(Sub_4260(*(&mLastCameraPosition),
+    float k = 1.0f - Vec4Length(Vec4Sub(*(&mLastCameraPosition),
             *impactPos)) / cSplashToggles_m_FarthestImpactDistance;
     if (k > 0.0f && mLastSnowfallIntensity > cSplashToggles_m_MinimumSnowfallForImpacts) {
         float lo = cSplashToggles_m_LowestImpactItensity;

@@ -1,5 +1,6 @@
 #include "common.h"
 #include "minmax.h"
+#include "vu0.h"
 #include "render/graphicsman.h"
 #include "animation/animsequencer.h"
 #include "ai/rider.h"
@@ -131,42 +132,6 @@ INCLUDE_ASM("visualfx/boardtrailfx", cBoardTrailFX_shouldSample);
 #ifdef SKIP_ASM
 
 
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4Vector btSub_86F0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float btLength_86F0(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
 // Same test as cBoardTrailFX_shouldPlow's boardTrailCanDraw.
 static inline int boardTrailCanDraw_86F0(char* vvr)
 {
@@ -195,9 +160,9 @@ bool cBoardTrailFX::shouldSample(float dirDot)
         DelaySampling--;
         return false;
     }
-    t4Vector dist = btSub_86F0(mGroundContactPoint, (*(&LastCen)));
+    t4Vector dist = Vec4Sub(mGroundContactPoint, (*(&LastCen)));
     float maxLen = 110.0f;
-    float len = btLength_86F0(dist);
+    float len = Vec4Length(dist);
     if (boardTrailCanDraw_86F0(((char*)static_cast<cRider*>(this)))) {
         maxLen = 30.0f;
     }
@@ -348,168 +313,6 @@ extern "C" float func_0031C228(float);
 // Decides whether the trail starts a new segment this frame.
 extern "C" bool cBoardTrailFX_shouldSample_8938(sBTrail_8938* self, float d) __asm__("cBoardTrailFX_shouldSample");
 
-// PORT: PS2-only VU0 inline asm (vector * scalar).
-static inline t4Vector btScale(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4Vector btAdd(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4Vector btSub(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a += b). Assembled in noreorder mode: retail leaves the final sqc2 out of a
-// following branch delay slot.
-static inline void btAddEq(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        ".set pop\n"
-        : "=m"(a)
-        : "m"(a), "m"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float btLength(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float btDot(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector divided by scalar).
-static inline t4Vector btDiv(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %2\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf4, $vf4, Q\n"
-        "sqc2      $vf4, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (normalize).
-static inline t4Vector btNormalize(const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2       $vf3, %1\n"
-        "vaddw.x    $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw  $vf4, $vf3, $vf3\n"
-        "vadday.x   ACC, $vf4, $vf4y\n"
-        "vmaddaz.x  ACC, $vf6, $vf4z\n"
-        "vmaddw.x   $vf4, $vf6, $vf4w\n"
-        "vrsqrt     Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2       $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (cross product, w = 0).
-static inline t4Vector btCross(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vsub.w    $vf6, $vf6, $vf6\n"
-        "sqc2      $vf6, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
 // PORT: PS2-only inline asm (float absolute value).
 static inline float btAbs(float x)
 {
@@ -634,12 +437,12 @@ extern "C" void cBoardTrailFX_update(sBTrail_8938* self)
     const t4Vector& pos = btBoneRow(self->rider, self->rider->mBoneBoardChild, 3);
     const t4Vector& side = btBoneRow(self->rider, self->rider->mBoneBoardChild, 2);
     const t4Vector& fwd = btBoneRow(self->rider, self->rider->mBoneBoardChild, 0);
-    t4Vector halfLengthVec = btScale(fwd, 87.5f);
-    t4Vector halfWidthVec = btScale(side, 17.5f);
+    t4Vector halfLengthVec = Vec4Scale(fwd, 87.5f);
+    t4Vector halfWidthVec = Vec4Scale(side, 17.5f);
     if (cRider_getMotionState(self->rider) == 0 || (btCanDraw(self->rider) && self->rider->mOnGroundNIS != 0)) {
-        t4Vector left = btSub(pos, halfLengthVec);
+        t4Vector left = Vec4Sub(pos, halfLengthVec);
         float sideSign = 0.0f;
-        t4Vector right = btAdd(pos, halfLengthVec);
+        t4Vector right = Vec4Add(pos, halfLengthVec);
         if (self->rider->PressMode != 0) {
             int k = cRiderAnimBase_getCurrentAnimID(self->rider->mRiderAnim, 2);
             if (k >= 23 && k <= 0x1E) {
@@ -651,14 +454,14 @@ extern "C" void cBoardTrailFX_update(sBTrail_8938* self)
             }
         }
         if (0.0f < sideSign) {
-            btAddEq(left, btScale(fwd, MinOf(sideSign * 175.0f, 140.0f)));
+            Vec4AddInPlaceSplitNoReorder(left, Vec4Scale(fwd, MinOf(sideSign * 175.0f, 140.0f)));
         } else if (sideSign < 0.0f) {
-            btAddEq(right, btScale(fwd, MaxOf(sideSign * 175.0f, -140.0f)));
+            Vec4AddInPlaceSplitNoReorder(right, Vec4Scale(fwd, MaxOf(sideSign * 175.0f, -140.0f)));
         }
-        pts[0] = btAdd(right, halfWidthVec);
-        pts[2] = btAdd(left, halfWidthVec);
-        pts[1] = btSub(right, halfWidthVec);
-        pts[3] = btSub(left, halfWidthVec);
+        pts[0] = Vec4Add(right, halfWidthVec);
+        pts[2] = Vec4Add(left, halfWidthVec);
+        pts[1] = Vec4Sub(right, halfWidthVec);
+        pts[3] = Vec4Sub(left, halfWidthVec);
     } else {
         cRider* riderObj = self->rider;
         pts[0] = btBonePos(riderObj, riderObj->LHandSkelIndex);
@@ -667,70 +470,78 @@ extern "C" void cBoardTrailFX_update(sBTrail_8938* self)
             pts[2] = btBonePos(riderObj, riderObj->LeftLeg.FootSkelIndex);
             pts[3] = btBonePos(riderObj, riderObj->RightLeg.FootSkelIndex);
         } else {
-            t4Vector left = btSub(pos, halfLengthVec);
-            pts[2] = btAdd(left, halfWidthVec);
-            pts[3] = btSub(left, halfWidthVec);
+            t4Vector left = Vec4Sub(pos, halfLengthVec);
+            pts[2] = Vec4Add(left, halfWidthVec);
+            pts[3] = Vec4Sub(left, halfWidthVec);
         }
     }
-    float speed = btLength(self->rider->mVelocity);
+    float speed = Vec4Length(self->rider->mVelocity);
     t4Vector dir;
     if (speed < 0.01f) {
         dir = self->lastDir;
     } else {
-        dir = btDiv(self->rider->mVelocity, speed);
+        dir = Vec4Div(self->rider->mVelocity, speed);
     }
-    dir = btNormalize(btSub(dir, btScale(self->rider->mGroundNormal, btDot(dir, self->rider->mGroundNormal))));
-    t4Vector across = btCross(dir, self->rider->mGroundNormal);
-    if (btDot(across, self->side) < 0.0f) {
-        across = btScale(across, -1.0f);
+    dir = Vec4Normalize(Vec4Sub(dir, Vec4Scale(self->rider->mGroundNormal, Vec4Dot(dir, self->rider->mGroundNormal))));
+    t4Vector across = Vec3Cross(dir, self->rider->mGroundNormal);
+    if (Vec4Dot(across, self->side) < 0.0f) {
+        across = Vec4Scale(across, -1.0f);
     }
-    t4Vector contactToPt1 = btSub(pts[1], self->rider->mGroundContactPoint);
-    t4Vector contactToPt0 = btSub(pts[0], self->rider->mGroundContactPoint);
-    t4Vector contactToPt3 = btSub(pts[3], self->rider->mGroundContactPoint);
-    t4Vector contactToPt2 = btSub(pts[2], self->rider->mGroundContactPoint);
-    float sideDist1 = btDot(contactToPt1, across);
-    float sideDist0 = btDot(contactToPt0, across);
-    float sideDist3 = btDot(contactToPt3, across);
-    float sideDist2 = btDot(contactToPt2, across);
+    t4Vector contactToPt1 = Vec4Sub(pts[1], self->rider->mGroundContactPoint);
+    t4Vector contactToPt0 = Vec4Sub(pts[0], self->rider->mGroundContactPoint);
+    t4Vector contactToPt3 = Vec4Sub(pts[3], self->rider->mGroundContactPoint);
+    t4Vector contactToPt2 = Vec4Sub(pts[2], self->rider->mGroundContactPoint);
+    float sideDist1 = Vec4Dot(contactToPt1, across);
+    float sideDist0 = Vec4Dot(contactToPt0, across);
+    float sideDist3 = Vec4Dot(contactToPt3, across);
+    float sideDist2 = Vec4Dot(contactToPt2, across);
     t4Vector top;
     t4Vector bot;
     if (sideDist0 < sideDist1 && sideDist3 < sideDist1 && sideDist2 < sideDist1) {
-        top = btSub(pts[1], btScale(self->rider->mGroundNormal,
-                                    btDot(self->rider->mGroundNormal, contactToPt1) - cBoardTrailFX_groundOffset));
+        top = Vec4Sub(pts[1], Vec4Scale(self->rider->mGroundNormal,
+                                        Vec4Dot(self->rider->mGroundNormal, contactToPt1) -
+                                            cBoardTrailFX_groundOffset));
     } else if (sideDist1 < sideDist0 && sideDist3 < sideDist0 && sideDist2 < sideDist0) {
-        top = btSub(pts[0], btScale(self->rider->mGroundNormal,
-                                    btDot(self->rider->mGroundNormal, contactToPt0) - cBoardTrailFX_groundOffset));
+        top = Vec4Sub(pts[0], Vec4Scale(self->rider->mGroundNormal,
+                                        Vec4Dot(self->rider->mGroundNormal, contactToPt0) -
+                                            cBoardTrailFX_groundOffset));
     } else if (sideDist1 < sideDist3 && sideDist0 < sideDist3 && sideDist2 < sideDist3) {
-        top = btSub(pts[3], btScale(self->rider->mGroundNormal,
-                                    btDot(self->rider->mGroundNormal, contactToPt3) - cBoardTrailFX_groundOffset));
+        top = Vec4Sub(pts[3], Vec4Scale(self->rider->mGroundNormal,
+                                        Vec4Dot(self->rider->mGroundNormal, contactToPt3) -
+                                            cBoardTrailFX_groundOffset));
     } else {
-        top = btSub(pts[2], btScale(self->rider->mGroundNormal,
-                                    btDot(self->rider->mGroundNormal, contactToPt2) - cBoardTrailFX_groundOffset));
+        top = Vec4Sub(pts[2], Vec4Scale(self->rider->mGroundNormal,
+                                        Vec4Dot(self->rider->mGroundNormal, contactToPt2) -
+                                            cBoardTrailFX_groundOffset));
     }
     if (sideDist1 < sideDist0 && sideDist1 < sideDist3 && sideDist1 < sideDist2) {
-        bot = btSub(pts[1], btScale(self->rider->mGroundNormal,
-                                    btDot(self->rider->mGroundNormal, contactToPt1) - cBoardTrailFX_groundOffset));
+        bot = Vec4Sub(pts[1], Vec4Scale(self->rider->mGroundNormal,
+                                        Vec4Dot(self->rider->mGroundNormal, contactToPt1) -
+                                            cBoardTrailFX_groundOffset));
     } else if (sideDist0 < sideDist1 && sideDist0 < sideDist3 && sideDist0 < sideDist2) {
-        bot = btSub(pts[0], btScale(self->rider->mGroundNormal,
-                                    btDot(self->rider->mGroundNormal, contactToPt0) - cBoardTrailFX_groundOffset));
+        bot = Vec4Sub(pts[0], Vec4Scale(self->rider->mGroundNormal,
+                                        Vec4Dot(self->rider->mGroundNormal, contactToPt0) -
+                                            cBoardTrailFX_groundOffset));
     } else if (sideDist3 < sideDist1 && sideDist3 < sideDist0 && sideDist3 < sideDist2) {
-        bot = btSub(pts[3], btScale(self->rider->mGroundNormal,
-                                    btDot(self->rider->mGroundNormal, contactToPt3) - cBoardTrailFX_groundOffset));
+        bot = Vec4Sub(pts[3], Vec4Scale(self->rider->mGroundNormal,
+                                        Vec4Dot(self->rider->mGroundNormal, contactToPt3) -
+                                            cBoardTrailFX_groundOffset));
     } else {
-        bot = btSub(pts[2], btScale(self->rider->mGroundNormal,
-                                    btDot(self->rider->mGroundNormal, contactToPt2) - cBoardTrailFX_groundOffset));
+        bot = Vec4Sub(pts[2], Vec4Scale(self->rider->mGroundNormal,
+                                        Vec4Dot(self->rider->mGroundNormal, contactToPt2) -
+                                            cBoardTrailFX_groundOffset));
     }
-    t4Vector et = btSub(top, self->rider->mGroundContactPoint);
-    t4Vector eb = btSub(bot, self->rider->mGroundContactPoint);
-    float ft = btDot(et, dir);
-    float fb = btDot(eb, dir);
-    float st = btDot(et, across);
-    float sb = btDot(eb, across);
+    t4Vector et = Vec4Sub(top, self->rider->mGroundContactPoint);
+    t4Vector eb = Vec4Sub(bot, self->rider->mGroundContactPoint);
+    float ft = Vec4Dot(et, dir);
+    float fb = Vec4Dot(eb, dir);
+    float st = Vec4Dot(et, across);
+    float sb = Vec4Dot(eb, across);
     if (cRider_getMotionState(self->rider) == MS_Wipeout) {
-        top = btAdd(btAdd(self->rider->mGroundContactPoint, btScale(across, st * 0.75f)),
-                    btScale(self->rider->mGroundNormal, cBoardTrailFX_groundOffset));
-        bot = btAdd(btAdd(self->rider->mGroundContactPoint, btScale(across, sb * 0.75f)),
-                    btScale(self->rider->mGroundNormal, cBoardTrailFX_groundOffset));
+        top = Vec4Add(Vec4Add(self->rider->mGroundContactPoint, Vec4Scale(across, st * 0.75f)),
+                      Vec4Scale(self->rider->mGroundNormal, cBoardTrailFX_groundOffset));
+        bot = Vec4Add(Vec4Add(self->rider->mGroundContactPoint, Vec4Scale(across, sb * 0.75f)),
+                      Vec4Scale(self->rider->mGroundNormal, cBoardTrailFX_groundOffset));
     }
     self->strip[2][self->head].pos = top;
     self->strip[0][self->head].pos = top;
@@ -748,27 +559,28 @@ extern "C" void cBoardTrailFX_update(sBTrail_8938* self)
     if (speed * 0.0036000001709908247f <= 1.0f) {
         k *= speed * 0.0036000001709908247f;
     }
-    t4Vector ground = btAdd(self->rider->mGroundContactPoint, btScale(self->rider->mGroundNormal, cBoardTrailFX_groundOffset));
+    t4Vector ground = Vec4Add(self->rider->mGroundContactPoint,
+                              Vec4Scale(self->rider->mGroundNormal, cBoardTrailFX_groundOffset));
     t4Vector mid;
     if (ft < fb) {
-        mid = btAdd(ground, btScale(dir, k * ft));
+        mid = Vec4Add(ground, Vec4Scale(dir, k * ft));
     } else {
-        mid = btAdd(ground, btScale(dir, k * fb));
+        mid = Vec4Add(ground, Vec4Scale(dir, k * fb));
     }
-    t4Vector topEdge = btAdd(mid, btScale(across, st));
-    t4Vector botEdge = btAdd(mid, btScale(across, sb));
-    t4Vector n = btNormalize(btSub(botEdge, topEdge));
-    t4Vector innerWidth = btScale(n, cBoardTrail_m_InnerWidthScale);
-    t4Vector outerWidth = btScale(btScale(n, cBoardTrail_m_OuterWidthScale),
-                                  btAbs(MinOf(self->rider->SnowOffset, 0.0f)) + 10.0f);
-    t4Vector w = btScale(self->rider->mGroundNormal, self->lift);
-    t4Vector h = btScale(self->rider->mGroundNormal, MinOf(self->rider->SnowOffset, 0.0f));
-    self->strip[2][prev].pos = btAdd(btAdd(btSub(topEdge, outerWidth), h), h);
-    self->strip[0][prev].pos = btAdd(btSub(topEdge, btScale(innerWidth, self->w1)), w);
-    self->strip[3][prev].pos = btAdd(topEdge, h);
-    self->strip[4][prev].pos = btAdd(botEdge, h);
-    self->strip[1][prev].pos = btAdd(btAdd(botEdge, btScale(innerWidth, self->w2)), w);
-    self->strip[5][prev].pos = btAdd(btAdd(btAdd(botEdge, outerWidth), h), h);
+    t4Vector topEdge = Vec4Add(mid, Vec4Scale(across, st));
+    t4Vector botEdge = Vec4Add(mid, Vec4Scale(across, sb));
+    t4Vector n = Vec4Normalize(Vec4Sub(botEdge, topEdge));
+    t4Vector innerWidth = Vec4Scale(n, cBoardTrail_m_InnerWidthScale);
+    t4Vector outerWidth = Vec4Scale(Vec4Scale(n, cBoardTrail_m_OuterWidthScale),
+                                    btAbs(MinOf(self->rider->SnowOffset, 0.0f)) + 10.0f);
+    t4Vector w = Vec4Scale(self->rider->mGroundNormal, self->lift);
+    t4Vector h = Vec4Scale(self->rider->mGroundNormal, MinOf(self->rider->SnowOffset, 0.0f));
+    self->strip[2][prev].pos = Vec4Add(Vec4Add(Vec4Sub(topEdge, outerWidth), h), h);
+    self->strip[0][prev].pos = Vec4Add(Vec4Sub(topEdge, Vec4Scale(innerWidth, self->w1)), w);
+    self->strip[3][prev].pos = Vec4Add(topEdge, h);
+    self->strip[4][prev].pos = Vec4Add(botEdge, h);
+    self->strip[1][prev].pos = Vec4Add(Vec4Add(botEdge, Vec4Scale(innerWidth, self->w2)), w);
+    self->strip[5][prev].pos = Vec4Add(Vec4Add(Vec4Add(botEdge, outerWidth), h), h);
     cBeing& being = *self->rider;
     sBTCol_8938 c = ((sBTRSRow_8938*)(cRenderStateMan_m_state + 0x28))[being.getAIIndex()].col;
     for (int i = 0; i < 6; i++) {
@@ -780,16 +592,16 @@ extern "C" void cBoardTrailFX_update(sBTrail_8938* self)
     for (int i = 0; i < 6; i++) {
         self->strip[i][self->head].pos.w = 1.0f;
     }
-    t4Vector stripStep0 = btSub(self->strip[0][self->head].pos, self->strip[0][prev].pos);
-    t4Vector stripStep1 = btSub(self->strip[1][self->head].pos, self->strip[1][prev].pos);
-    int back0 = btDot(stripStep0, dir) < 0.0f;
-    int back1 = btDot(stripStep1, dir) < 0.0f;
+    t4Vector stripStep0 = Vec4Sub(self->strip[0][self->head].pos, self->strip[0][prev].pos);
+    t4Vector stripStep1 = Vec4Sub(self->strip[1][self->head].pos, self->strip[1][prev].pos);
+    int back0 = Vec4Dot(stripStep0, dir) < 0.0f;
+    int back1 = Vec4Dot(stripStep1, dir) < 0.0f;
     if (back0) {
         if (back1) {
             self->strip[0][self->head].pos = self->strip[2][self->head].pos = self->strip[3][self->head].pos =
-                btAdd(self->strip[0][prev].pos, btScale(dir, cBoardTrailFX_minStepLength));
+                Vec4Add(self->strip[0][prev].pos, Vec4Scale(dir, cBoardTrailFX_minStepLength));
             self->strip[1][self->head].pos = self->strip[5][self->head].pos = self->strip[4][self->head].pos =
-                btAdd(self->strip[1][prev].pos, btScale(dir, cBoardTrailFX_minStepLength));
+                Vec4Add(self->strip[1][prev].pos, Vec4Scale(dir, cBoardTrailFX_minStepLength));
         } else {
             self->strip[0][self->head].pos = self->strip[2][self->head].pos = self->strip[3][self->head].pos =
                 self->strip[1][self->head].pos;
@@ -814,7 +626,7 @@ extern "C" void cBoardTrailFX_update(sBTrail_8938* self)
         btGrow(self);
         self->state = cBoardTrailFX::eBTSLand;
     }
-    if (cBoardTrailFX_shouldSample_8938(self, btDot(dir, self->lastDir))) {
+    if (cBoardTrailFX_shouldSample_8938(self, Vec4Dot(dir, self->lastDir))) {
         int h = self->head;
         self->side = across;
         self->w1 = btRandScale(cBoardTrail_m_InnerPositionJitter) + 1.0f;

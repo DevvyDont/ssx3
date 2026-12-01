@@ -1,6 +1,7 @@
 #include "vtable.h"
 #include "common.h"
 #include "minmax.h"
+#include "vu0.h"
 #include "bx/floatbits.h"
 #include "render/bezierman.h"
 #include "world/patchrecord.h"
@@ -1302,104 +1303,6 @@ extern t4Vector t4vect_ZAxis;
 extern sDrawState sDrawState_s_defaultDrawState_rs26C8 __asm__("sDrawState_s_defaultDrawState");
 extern cPS2GraphicsMan* cGraphicsMan_TheGraphicsMan_ctx26C8 __asm__("cGraphicsMan_TheGraphicsMan");
 
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector Sub_26C8(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (in-place vector subtract).
-static inline void SubEq_26C8(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(a)
-        : "m"(a), "m"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector Add_26C8(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (normalize via rsqrt).
-static inline t4Vector Norm_26C8(const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (cross product, w = 0).
-static inline t4Vector Cross_26C8(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vsub.w    $vf6, $vf6, $vf6\n"
-        "sqc2      $vf6, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector Scale_26C8(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
 /**
  * Draws a segmented tube effect: a ribbon of two tilted sides along its points, then a line strip along the points.
  *
@@ -1420,16 +1323,16 @@ void cSimpleTube::render()
     if (cTube_m_Enable == 0) {
         return;
     }
-    t4Vector dir = Norm_26C8(Sub_26C8(m_positions[m_numSegments], m_positions[0]));
-    t4Vector sideOffset = Scale_26C8(Norm_26C8(Cross_26C8(dir, t4vect_ZAxis)), cTube_m_ScaleWidth);
-    t4Vector otherSideOffset = Scale_26C8(sideOffset, -1.0f);
-    SubEq_26C8(sideOffset, Scale_26C8(t4vect_ZAxis, cTube_m_ScaleHeight));
-    SubEq_26C8(otherSideOffset, Scale_26C8(t4vect_ZAxis, cTube_m_ScaleHeight));
+    t4Vector dir = Vec4Normalize(Vec4Sub(m_positions[m_numSegments], m_positions[0]));
+    t4Vector sideOffset = Vec4Scale(Vec4Normalize(Vec3Cross(dir, t4vect_ZAxis)), cTube_m_ScaleWidth);
+    t4Vector otherSideOffset = Vec4Scale(sideOffset, -1.0f);
+    Vec4SubInPlaceSplit(sideOffset, Vec4Scale(t4vect_ZAxis, cTube_m_ScaleHeight));
+    Vec4SubInPlaceSplit(otherSideOffset, Vec4Scale(t4vect_ZAxis, cTube_m_ScaleHeight));
     for (int i = 0; i < m_numSegments + 1; i++) {
-        cSimpleTube_m_vertices[2 * i].p = Add_26C8(m_positions[i], otherSideOffset);
+        cSimpleTube_m_vertices[2 * i].p = Vec4Add(m_positions[i], otherSideOffset);
         cSimpleTube_m_vertices[2 * i + 1].p = m_positions[i];
         cSimpleTube_m_vertices[2 * (i + m_numSegments + 2)].p = m_positions[i];
-        cSimpleTube_m_vertices[((m_numSegments + i) << 1) + 5].p = Add_26C8(m_positions[i], sideOffset);
+        cSimpleTube_m_vertices[((m_numSegments + i) << 1) + 5].p = Vec4Add(m_positions[i], sideOffset);
     }
     cSimpleTube_m_vertices[2 * m_numSegments + 2] = cSimpleTube_m_vertices[2 * m_numSegments + 1];
     cSimpleTube_m_vertices[2 * m_numSegments + 3] = cSimpleTube_m_vertices[2 * m_numSegments + 4];
@@ -3992,36 +3895,6 @@ static inline t4Vector mtxApply_7CF0(t4Matrix* m, const t4Vector& v)
     return out;
 }
 
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector Add_7CF0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector Sub_7CF0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
 // Guard-band outcode of a projected point (as cPS2GraphicsMan_GetOutCode).
 static inline int ClipCode_7CF0(cPS2GraphicsMan* self, const t4Vector& v)
 {
@@ -4086,8 +3959,8 @@ extern "C" void cPS2GraphicsMan_DrawSprite(cPS2GraphicsMan* self, t4Vector* pos,
     halfSize.y = sy * w;
     halfSize.z = 0.0f;
     halfSize.w = 0.0f;
-    t4Vector lo = Sub_7CF0(clipPos, halfSize);
-    t4Vector hi = Add_7CF0(clipPos, halfSize);
+    t4Vector lo = Vec4Sub(clipPos, halfSize);
+    t4Vector hi = Vec4Add(clipPos, halfSize);
     if (ClipCode_7CF0(self, lo) & ClipCode_7CF0(self, hi)) {
         return;
     }
@@ -8645,23 +8518,6 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_RenderSpline);
 
 extern char D_3BF0[];
 
-// PORT: PS2-only VU0 inline asm (matrix copy); the PC port needs a C fallback.
-static inline void CopyMat_1F10(t4Matrix* dst, const t4Matrix* src)
-{
-    __asm__(
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        :
-        : "r"(dst), "r"(src)
-        : "memory");
-}
-
 extern "C" void cPS2GraphicsMan_computeMatrices(cPS2GraphicsMan* self);
 
 /**
@@ -8693,7 +8549,7 @@ void cPS2GraphicsMan::RenderSpline(const t4Matrix& BezMat, const tARGB& col, int
     packet[7] = 1;
     packet[8] = (unsigned long)(n | 0x8000) | ((unsigned long)32778 << 45);
     packet[9] = 4;
-    CopyMat_1F10((t4Matrix*)(packet + 10), &BezMat);
+    Mat4Copy((t4Matrix*)(packet + 10), &BezMat);
     packet[18] = n;
     packet[19] = 0;
     packet[20] = 0;
@@ -8727,76 +8583,6 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_DrawSphere);
 extern t4Vector cPS2GraphicsMan_DrawSphere_circleTable[];
 extern int cPS2GraphicsMan_DrawSphere_initFlag;
 
-// PORT: PS2-only VU0 inline asm (matrix copy); the PC port needs a C fallback.
-static inline void CopyMat2170(t4Matrix* dst, const t4Matrix* src)
-{
-    __asm__(
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        :
-        : "r"(dst), "r"(src)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix * vector); the PC port needs a C fallback.
-static inline t4Vector MulMat2170(const t4Matrix* m, const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf8, %2\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "sqc2      $vf12, %0\n"
-        : "=m"(r)
-        : "r"(m), "m"(v)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector * scalar); the PC port needs a C fallback.
-static inline t4Vector Scale2170(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector add); the PC port needs a C fallback.
-static inline t4Vector Add2170(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
 /**
  * Draws a debug sphere as a camera-facing circle.
  *
@@ -8821,8 +8607,8 @@ void cPS2GraphicsMan::DrawSphere(t4Vector* pos, float* col, float radius, int se
     int i;
     int k;
 
-    CopyMat2170(&viewMat, (t4Matrix *)GetView());
-    t4Vector viewCenter = MulMat2170(&viewMat, *pos);
+    Mat4Copy(&viewMat, (t4Matrix *)GetView());
+    t4Vector viewCenter = Mat4MulVec(&viewMat, *pos);
     if (3000.0f < viewCenter.z) {
         return;
     }
@@ -8914,7 +8700,7 @@ void cPS2GraphicsMan::DrawSphere(t4Vector* pos, float* col, float radius, int se
         verts[i].g = (int)(col[2] * 128.0f);
         verts[i].b = (int)(col[3] * 128.0f);
         verts[i].a = (int)(col[0] * 128.0f);
-        t4Vector circlePoint = Add2170(viewCenter, Scale2170(cPS2GraphicsMan_DrawSphere_circleTable[k], radius));
+        t4Vector circlePoint = Vec4Add(viewCenter, Vec4Scale(cPS2GraphicsMan_DrawSphere_circleTable[k], radius));
         verts[i].p = circlePoint;
         i++;
     }
@@ -8922,7 +8708,7 @@ void cPS2GraphicsMan::DrawSphere(t4Vector* pos, float* col, float radius, int se
     verts[i].g = (int)(col[2] * 128.0f);
     verts[i].b = (int)(col[3] * 128.0f);
     verts[i].a = (int)(col[0] * 128.0f);
-    t4Vector circlePoint = Add2170(viewCenter, Scale2170(cPS2GraphicsMan_DrawSphere_circleTable[0], radius));
+    t4Vector circlePoint = Vec4Add(viewCenter, Vec4Scale(cPS2GraphicsMan_DrawSphere_circleTable[0], radius));
     verts[i].p = circlePoint;
     i++;
     RenderLineStrip(i, verts, 0);
@@ -12443,100 +12229,6 @@ static inline t4Vector GetPos_9CB8(const sMat_9CB8& m)
     return m.r[3];
 }
 
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector Scale_9CB8(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector Sub_9CB8(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (normalize via rsqrt).
-static inline t4Vector Norm_9CB8(const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float Len_9CB8(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float Dot_9CB8(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 // PORT: PS2-only VU0 inline asm (4x4 matrix * vector).
 static inline t4Vector MulVec_9CB8(const sMat_9CB8* m, const t4Vector& v)
 {
@@ -12790,22 +12482,23 @@ extern "C" void cIrradiance_addSunTerm(t4Vector* out, void* sunp, float scale)
     prm[9].w = 0.0f;
     cPS2GraphicsMan* mgr = (cPS2GraphicsMan*)cGraphicsMan_TheGraphicsMan_9CB8;
     sMat_9CB8 cam = *(sMat_9CB8*)mgr->GetView();
-    t4Vector eye = Scale_9CB8(GetPos_9CB8(cam), -1.0f);
+    t4Vector eye = Vec4Scale(GetPos_9CB8(cam), -1.0f);
     MMI_TRANSPOSE4(&cam);
     eye = MulVec_9CB8(&cam, eye);
     eye.w = 1.0f;
-    t4Vector sunDir = Norm_9CB8(Sub_9CB8(*sun, eye));
+    t4Vector sunDir = Vec4Normalize(Vec4Sub(*sun, eye));
     float z = sunDir.z;
     sunDir.z = 0.0f;
-    float len = Len_9CB8(sunDir);
+    float len = Vec4Length(sunDir);
     float elev = -func_0031C228(z / len);
     float azim;
     if (0.0f < len) {
-        float normProduct = Sqrt_9CB8(Dot_9CB8(sunDir, sunDir) * Dot_9CB8(t4vect_XAxis_9CB8, t4vect_XAxis_9CB8));
+        float normProduct = Sqrt_9CB8(Vec4Dot(sunDir, sunDir) * Vec4Dot(t4vect_XAxis_9CB8, t4vect_XAxis_9CB8));
         if (normProduct < 0.0010000000474974513f) {
             azim = 0.0f;
         } else {
-            azim = 1.5707963705062866f - func_0031C128(Clamp_9CB8(Dot_9CB8(sunDir, t4vect_XAxis_9CB8) / normProduct, -1.0f, 1.0f));
+            azim = 1.5707963705062866f -
+                   func_0031C128(Clamp_9CB8(Vec4Dot(sunDir, t4vect_XAxis_9CB8) / normProduct, -1.0f, 1.0f));
         }
         if (sunDir.y < 0.0f) {
             azim = 6.2831854820251465f - azim;

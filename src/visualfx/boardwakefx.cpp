@@ -1,6 +1,7 @@
 #include "vtable.h"
 #include "common.h"
 #include "minmax.h"
+#include "vu0.h"
 #include "be/beinterface.h"
 #include "render/2drender.h"
 #include "camera/camera.h"
@@ -198,145 +199,6 @@ static inline float wakeAbsD0B8(float x)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm (vector * scalar).
-static inline t4Vector wakeScaleD0B8(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4Vector wakeAddD0B8(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4Vector wakeSubD0B8(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a += b).
-static inline void wakeAddEqD0B8(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(a)
-        : "m"(a), "m"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (cross product, w = 0).
-static inline t4Vector wakeCrossD0B8(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vsub.w    $vf6, $vf6, $vf6\n"
-        "sqc2      $vf6, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float wakeLenD0B8(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (v / |v| via vrsqrt).
-static inline t4Vector wakeNormD0B8(const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float wakeDotD0B8(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 static inline float wakeClampD0B8(float v, float lo, float hi)
 {
     float r;
@@ -392,10 +254,10 @@ void cBoardWakeFX::update()
         float grow =
             ((1.0f - MinOf(elem->mAge * 20.0f, 1.0f)) * elem->mExtraInitalVelocityFactor + 1.0f) * 0.01666666753590107f;
         float fade = MaxOf(1.0f - elem->mAge * 3.3333332538604736f, 0.0f);
-        t4Vector drift = wakeScaleD0B8(wakeScaleD0B8(elem->mAngleCorrection, fade), 0.01666666753590107f);
-        wakeAddEqD0B8(mWakeVerts[0][idx].p, drift);
+        t4Vector drift = Vec4Scale(Vec4Scale(elem->mAngleCorrection, fade), 0.01666666753590107f);
+        Vec4AddInPlaceSplit(mWakeVerts[0][idx].p, drift);
         for (int j = 1; j < mWakeLineSegs; j++) {
-            wakeAddEqD0B8(mWakeVerts[j][idx].p, wakeAddD0B8(wakeScaleD0B8(elem->mVel[j], grow), drift));
+            Vec4AddInPlaceSplit(mWakeVerts[j][idx].p, Vec4Add(Vec4Scale(elem->mVel[j], grow), drift));
             elem->mVel[j].z += mPreCalculatedGravityMultiplier[j];
         }
     }
@@ -409,24 +271,24 @@ done:
     sWakeParamsD0B8 curParams;
     fwd = wakeRow34D0B8(static_cast<cRider*>(this), 0);
     if (IsRidingFakie != 0) {
-        fwd = wakeScaleD0B8(fwd, -1.0f);
+        fwd = Vec4Scale(fwd, -1.0f);
     }
-    t4Vector right = wakeCrossD0B8(fwd, normal);
-    side = lean < 0.0f ? wakeScaleD0B8(right, -1.0f) : right;
-    float speed = WAKE_MAX_D0B8(WAKE_MIN_D0B8(wakeMaxSpeedD0B8(), wakeLenD0B8(mVelocity)), 0.0f);
+    t4Vector right = Vec3Cross(fwd, normal);
+    side = lean < 0.0f ? Vec4Scale(right, -1.0f) : right;
+    float speed = WAKE_MAX_D0B8(WAKE_MIN_D0B8(wakeMaxSpeedD0B8(), Vec4Length(mVelocity)), 0.0f);
     curParams.grip = surf->WakeAlpha;
     float sign = 1.0f;
     if (IsRidingFakie != 0) {
         sign = -1.0f;
     }
     float off = wakeAbsD0B8(mSlewed[2].cur) * 118.0f + -40.0f;
-    t4Vector pos = wakeAddD0B8(
-        wakeAddD0B8(wakeRowD0B8(this, 3),
-                    wakeScaleD0B8(wakeScaleD0B8(wakeRowD0B8(this, 0), off), sign)),
-        wakeScaleD0B8(wakeScaleD0B8(wakeScaleD0B8(wakeRowD0B8(this, 2), 15.0f), lean < 0.0f ? -1.0f : 1.0f),
+    t4Vector pos = Vec4Add(
+        Vec4Add(wakeRowD0B8(this, 3),
+                Vec4Scale(Vec4Scale(wakeRowD0B8(this, 0), off), sign)),
+        Vec4Scale(Vec4Scale(Vec4Scale(wakeRowD0B8(this, 2), 15.0f), lean < 0.0f ? -1.0f : 1.0f),
             sign));
-    t4Vector dirn = wakeNormD0B8(mVelocity);
-    float bal = MinOf(wakeAbsD0B8(wakeDotD0B8(mGroundSide, dirn)) * 0.8f + amt * 0.5f, 1.0f);
+    t4Vector dirn = Vec4Normalize(mVelocity);
+    float bal = MinOf(wakeAbsD0B8(Vec4Dot(mGroundSide, dirn)) * 0.8f + amt * 0.5f, 1.0f);
     float baseStrength = wakeClampD0B8(bal + bal, 0.0f, 0.25f);
     float speedBonus = 0.0f;
     if (555.5555419921875f < speed) {
@@ -449,16 +311,16 @@ done:
             mWakeParams.mSpeed = 0.0f;
         }
         if (cRider_getMotionState(static_cast<cRider*>(this)) == 0) {
-            mWakeParams.mUp = wakeAddD0B8(wakeScaleD0B8(mWakeParams.mUp, 0.8f),
-                wakeScaleD0B8(normal, 0.19999998807907104f));
-            mWakeParams.mSide = wakeAddD0B8(wakeScaleD0B8(mWakeParams.mSide, 0.8f),
-                wakeScaleD0B8(side, 0.19999998807907104f));
-            mWakeParams.mForward = wakeAddD0B8(wakeScaleD0B8(mWakeParams.mForward, 0.8f),
-                wakeScaleD0B8(fwd, 0.19999998807907104f));
+            mWakeParams.mUp = Vec4Add(Vec4Scale(mWakeParams.mUp, 0.8f),
+                Vec4Scale(normal, 0.19999998807907104f));
+            mWakeParams.mSide = Vec4Add(Vec4Scale(mWakeParams.mSide, 0.8f),
+                Vec4Scale(side, 0.19999998807907104f));
+            mWakeParams.mForward = Vec4Add(Vec4Scale(mWakeParams.mForward, 0.8f),
+                Vec4Scale(fwd, 0.19999998807907104f));
             mWakeParams.mAlpha = mWakeParams.mAlpha * 0.7f + curParams.grip * 0.3f;
             mWakeParams.mSpeed = mWakeParams.mSpeed * 0.8f + curParams.strength * 0.19999998807907104f;
             if (mWakeParams.mAlpha > 0.05f && mWakeParams.mSpeed > 55.55555725097656f) {
-                if (wakeLenD0B8(wakeSubD0B8(pos, mLastWakePos)) > 50.0f) {
+                if (Vec4Length(Vec4Sub(pos, mLastWakePos)) > 50.0f) {
                     cBoardWakeFX_createSeg_D0B8(this, surf, &pos);
                     mLastWakePos = pos;
                 }
@@ -669,79 +531,11 @@ INCLUDE_ASM("visualfx/boardwakefx", cBoardWakeFX_fillCurrentSeg);
 extern t4Vector t4vect_Zero_DD30 __asm__("t4vect_Zero");
 extern "C" float perlinNoise(int n, float x);
 
-// PORT: PS2-only VU0 inline asm (vector * scalar).
-static inline t4Vector wakeScaleDD30(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4Vector wakeAddDD30(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4Vector wakeSubDD30(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float wakeLenDD30(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
 // Places a new segment's head vertex 5 units below @p pos along the ground normal. (Its address is formed before the
 // VU0 arithmetic, as in retail.)
 static inline void placeWakeHead(tBoardWakeVertex* head, const t4Vector& pos, const t4Vector& groundNormal)
 {
-    t4Vector x = wakeSubDD30(pos, wakeScaleDD30(groundNormal, 5.0f));
+    t4Vector x = Vec4Sub(pos, Vec4Scale(groundNormal, 5.0f));
     head->p = x;
 }
 
@@ -767,11 +561,11 @@ void cBoardWakeFX::fillCurrentSeg(t4Vector* pos, float width)
     tWakeLine* wakeLine = &mWakeLines[mCurrentWakeLine];
     wakeLine->mAge = 0.0f;
     wakeLine->mVel[0] = t4vect_Zero_DD30;
-    t4Vector dir = wakeScaleDD30(wakeScaleDD30(mWakeParams.mForward, -1.0f),
-        wakeLenDD30(mVelocity));
-    t4Vector neg = wakeScaleDD30(mVelocity, -1.0f);
+    t4Vector dir = Vec4Scale(Vec4Scale(mWakeParams.mForward, -1.0f),
+        Vec4Length(mVelocity));
+    t4Vector neg = Vec4Scale(mVelocity, -1.0f);
     {
-        t4Vector x = wakeScaleDD30(wakeSubDD30(dir, neg), 0.85f);
+        t4Vector x = Vec4Scale(Vec4Sub(dir, neg), 0.85f);
         wakeLine->mAngleCorrection = x;
     }
     for (int i = 0; i < mWakeLineSegs; i++) {
@@ -780,8 +574,8 @@ void cBoardWakeFX::fillCurrentSeg(t4Vector* pos, float width)
         if (i == mWakeLineSegs - 1) {
             rowFrac *= 0.9f;
         }
-        t4Vector x = wakeScaleDD30(wakeAddDD30(wakeScaleDD30(wakeScaleDD30(mWakeParams.mSide, rowFracSq), 0.75f),
-            wakeScaleDD30(mWakeParams.mUp, rowFrac)), w);
+        t4Vector x = Vec4Scale(Vec4Add(Vec4Scale(Vec4Scale(mWakeParams.mSide, rowFracSq), 0.75f),
+            Vec4Scale(mWakeParams.mUp, rowFrac)), w);
         wakeLine->mVel[i] = x;
     }
     placeWakeHead(&mWakeVerts[0][mCurrentWakeLine], *pos, mGroundNormal);
@@ -903,34 +697,6 @@ static inline float wakeRandE398()
     return *(float*)&D_004A3AFC - 1.0f;
 }
 
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline void wakeScaleE398(t4Vector& r, const t4Vector& v, float s)
-{
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (a += b).
-static inline void wakeAddE398(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(a)
-        : "m"(a), "m"(b)
-        : "memory");
-}
-
 extern "C" void cDynamicSprayFX_scatterEmitPosition(cDynamicSprayFX* self, t4Vector* out);
 
 /**
@@ -950,12 +716,12 @@ void cDynamicSprayFX::scatterEmitPosition(t4Vector* out)
     float lo = -spread;
     t4Vector offset;
     t4Vector scaled;
-    wakeScaleE398(scaled, mBoardForward, bias * 55.0f + (lo + (spread - lo) * wakeRandE398()));
+    Vec4ScaleOut(scaled, mBoardForward, bias * 55.0f + (lo + (spread - lo) * wakeRandE398()));
     offset = scaled;
-    wakeAddE398(*out, offset);
-    wakeScaleE398(scaled, mBoardSide, wakeRandE398() * 20.0f + -10.0f);
+    Vec4AddInPlaceSplit(*out, offset);
+    Vec4ScaleOut(scaled, mBoardSide, wakeRandE398() * 20.0f + -10.0f);
     offset = scaled;
-    wakeAddE398(*out, offset);
+    Vec4AddInPlaceSplit(*out, offset);
 }
 #endif
 
@@ -1881,75 +1647,6 @@ extern "C" void cDynamicSprayFX_reinitEmitters_F920(void*) __asm__("cDynamicSpra
 extern "C" void func_002E02B8_F920(void*) __asm__("func_002E02B8");
 extern "C" void cDynamicSprayFX_updateCarveSpray_F920(void*) __asm__("cDynamicSprayFX_updateCarveSpray");
 
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float wakeLenF920(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (in-place vector divided by scalar).
-static inline void wakeDivEqF920(t4Vector& v, float s)
-{
-    int t;
-    __asm__(
-        "mfc1      %1, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %0\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf4, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(v), "=&r"(t)
-        : "f"(s));
-}
-
-// PORT: PS2-only VU0 inline asm (vector * scalar).
-static inline t4Vector wakeScaleF920(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4Vector wakeAddF920(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
 static inline t4Vector wakeRowF920(cRider* o, int k)
 {
     // through a pointer to the bone's matrix: retail adds base first (SkelMatrices[b].row[k] puts the index first)
@@ -2001,12 +1698,12 @@ void cDynamicSprayFX::update()
         mEdgeLean = -mEdgeLean;
     }
     cBeing& being = *this;
-    float sp = wakeLenF920(*being.getVelocity());
+    float sp = Vec4Length(*being.getVelocity());
     mSpeed = sp;
     mAbsSpeed = wakeAbsE398(sp);
     mVelocityDir = mVelocity;
     if (0.0f < sp) {
-        wakeDivEqF920(mVelocityDir, wakeLenF920(mVelocityDir));
+        Vec4DivInPlaceNoClobber(mVelocityDir, Vec4Length(mVelocityDir));
     }
     mbSprayOn = 1;
     int st = getMotionState();
@@ -2044,7 +1741,7 @@ void cDynamicSprayFX::update()
         burstStrength = acc;
     }
     if (mbSprayOn != 0 && x) {
-        t4Vector burstPos = wakeAddF920(mBoardPos, wakeScaleF920(mGroundNormal, 10.0f));
+        t4Vector burstPos = Vec4Add(mBoardPos, Vec4Scale(mGroundNormal, 10.0f));
         recordBurst(&burstPos, &mGroundNormal, mSurfaceType, 1, burstStrength);
     }
     mLastSpeed = mSpeed;
@@ -2059,7 +1756,7 @@ void cDynamicSprayFX::update()
     groundColour.z = colourRow->B;
     groundColour.w = colourRow->A;
     mColour = groundColour;
-    wakeScaleE398(mColour, mColour, 2.0f);
+    Vec4ScaleOut(mColour, mColour, 2.0f);
     mColour.w = 1.0f;
     if (mEmitters[1].m_enabled) func_002E02B8_F920(this);
     if (mEmitters[3].m_enabled) cDynamicSprayFX_updateCarveSpray_F920(this);
@@ -2257,38 +1954,6 @@ INCLUDE_ASM("visualfx/boardwakefx", cDynamicSprayFX_updateBoardSpray);
 
 extern "C" void cDynamicColourEmitter_update(void* em, void* pos, void* d, void* vel, int alive, float dt);
 
-// PORT: PS2-only VU0 inline asm (vector * scalar).
-static inline t4Vector wakeScale0EE8(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4Vector wakeAdd0EE8(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
 static inline float wakeLimit0EE8()
 {
     return 222.22222900390625f;
@@ -2308,14 +1973,14 @@ void cDynamicSprayFX::updateBoardSpray()
     cDynamicColourEmitter* em = mEmitters;
     if (mbSprayOn != 0 && wakeLimit0EE8() < mAbsSpeed && mpSurfData->ParticleSnowTrailActive != 0 &&
         flag == 0) {
-        t4Vector pos = wakeAdd0EE8(mBoardPos, wakeScale0EE8(mBoardUp, 15.0f));
+        t4Vector pos = Vec4Add(mBoardPos, Vec4Scale(mBoardUp, 15.0f));
         scatterEmitPosition(&pos);
         cBeing& being = *this;
         t4Vector* riderVel = being.getVelocity();
-        t4Vector vel = wakeAdd0EE8(
-            wakeAdd0EE8(wakeScale0EE8(*riderVel, mSprayData[0].velocityScale),
-                        wakeScale0EE8(mGroundNormal, mSprayData[0].normalScale)),
-            wakeScale0EE8(wakeScale0EE8(mGroundNormal, mSprayData[0].normalSpeedScale), mAbsSpeed));
+        t4Vector vel = Vec4Add(
+            Vec4Add(Vec4Scale(*riderVel, mSprayData[0].velocityScale),
+                    Vec4Scale(mGroundNormal, mSprayData[0].normalScale)),
+            Vec4Scale(Vec4Scale(mGroundNormal, mSprayData[0].normalSpeedScale), mAbsSpeed));
         cDynamicColourEmitter_update(em, &pos, &vel, &mColour, 1, 0.01666666753590107f);
     } else {
         cDynamicColourEmitter_update(em, &mBoardPos, 0, 0, 0, 0.01666666753590107f);
@@ -2582,21 +2247,6 @@ static inline float wakeDot1598(const t4Vector& a, const t4Vector& b)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4Vector wakeSub1598(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
 
 static inline float wakeClamp1598(float v, float lo, float hi)
 {
@@ -2649,9 +2299,9 @@ void cDynamicSprayFX::updateBurst()
         float k = 1.0f;
         if (emitterIdx == cDynamicSprayFX::kEmitter_SmallBurst) {
             k = 0.5f;
-            wakeAddE398(pos, wakeScale0EE8(mBurstDir, 20.0f));
+            Vec4AddInPlaceSplit(pos, Vec4Scale(mBurstDir, 20.0f));
         } else {
-            wakeAddE398(pos, wakeScale0EE8(mBurstDir, 45.0f));
+            Vec4AddInPlaceSplit(pos, Vec4Scale(mBurstDir, 45.0f));
         }
         float lim = 3333.33349609375f;
         float strengthFrac = wakeClamp1598(mBurstStrength / lim, 0.0f, 1.0f);
@@ -2683,15 +2333,15 @@ void cDynamicSprayFX::updateBurst()
             jitter.w = 0.0f;
             jitter.x = lo + (j - lo) * wakeRandE398();
             jitter.y = lo + (j - lo) * wakeRandE398();
-            wakeAddE398(pos, jitter);
+            Vec4AddInPlaceSplit(pos, jitter);
         }
         t4Vector* va = wakeVel1598(this);
         t4Vector* vb = wakeVel1598(this);
         t4Vector* up = &mGroundNormal;
-        t4Vector flatVel = wakeSub1598(*va, wakeScale0EE8(*up, wakeDot1598(*vb, *up) * 0.75f));
+        t4Vector flatVel = Vec4Sub(*va, Vec4Scale(*up, wakeDot1598(*vb, *up) * 0.75f));
         float velScale = 0.30000001192092896f;
         if (mbBurstIsSlowdown == 0) velScale = 0.4000000059604645f;
-        t4Vector vel = wakeScale0EE8(flatVel, velScale);
+        t4Vector vel = Vec4Scale(flatVel, velScale);
         float al = 0.5f;
         if (mbBurstIsSlowdown == 0) al = 1.0f;
         if (mBurstAlpha < al) {
@@ -2731,53 +2381,6 @@ INCLUDE_ASM("visualfx/boardwakefx", cDynamicSprayFX_updateSkidSpray);
 
 extern int D_004A3AFC;
 
-// PORT: PS2-only VU0 inline asm (vector * scalar).
-static inline t4Vector vu0Scale_1A80(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4Vector vu0Add(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4Vector vu0Sub_1A80(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
 // PORT: PS2-only inline asm (float absolute value).
 static inline float fsAbs(float x)
 {
@@ -2793,57 +2396,7 @@ static inline float wakeRand()
     return *(float*)&D_004A3AFC - 1.0f;
 }
 
-// PORT: PS2-only VU0 inline asm (a += b).
-static inline void vu0AddEq_1A80(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(a)
-        : "m"(a), "m"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float vu0Dot_1A80(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 extern "C" void cDynamicColourEmitter_update(void* em, void* pos, void* d, void* vel, int alive, float dt);
-
-// PORT: PS2-only VU0 inline asm (cross product, w = 0).
-static inline t4Vector wakeCross1A80(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vsub.w    $vf6, $vf6, $vf6\n"
-        "sqc2      $vf6, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
 
 static inline float wakeRamp1A80(float lo, float range, float v)
 {
@@ -2868,7 +2421,7 @@ static inline t4Vector* wakeVel1A80(cDynamicSprayFX* spray)
  */
 void cDynamicSprayFX::updateSkidSpray()
 {
-    float facing = fsAbs(vu0Dot_1A80(mGroundSide, mVelocityDir));
+    float facing = fsAbs(Vec4Dot(mGroundSide, mVelocityDir));
     facing = facing + facing;
     cDynamicColourEmitter* em = &mEmitters[7];
     float k = 1.0f;
@@ -2888,22 +2441,22 @@ void cDynamicSprayFX::updateSkidSpray()
         t4Vector pos = mBoardPos;
         float spd = mpSurfData->CloudySprayMaxHeight;
         float lift = wakeRand() + 0.5f;
-        vu0AddEq_1A80(pos, vu0Sub_1A80(vu0Scale_1A80(mGroundNormal, lift * spd),
-                             vu0Scale_1A80(vu0Scale_1A80(vu0Scale_1A80(mVelocity, 3.0f),
-                                                         0.01666666753590107f), lift)));
-        t4Vector side = wakeCross1A80(mBoardForward, mGroundNormal);
+        Vec4AddInPlaceSplit(pos, Vec4Sub(Vec4Scale(mGroundNormal, lift * spd),
+                             Vec4Scale(Vec4Scale(Vec4Scale(mVelocity, 3.0f),
+                                                 0.01666666753590107f), lift)));
+        t4Vector side = Vec3Cross(mBoardForward, mGroundNormal);
         if (mEdgeLean < 0.0f)
-            side = vu0Scale_1A80(side, -1.0f);
-        t4Vector n = IsRidingFakie != 0 ? vu0Scale_1A80(mBoardForward, -1.0f) : mBoardForward;
-        t4Vector boardBack = vu0Scale_1A80(vu0Scale_1A80(n, -1.0f), mSpeed);
-        t4Vector negVel = vu0Scale_1A80(mVelocity, -1.0f);
-        t4Vector w = vu0Scale_1A80(vu0Sub_1A80(boardBack, negVel), 0.30000001192092896f);
+            side = Vec4Scale(side, -1.0f);
+        t4Vector n = IsRidingFakie != 0 ? Vec4Scale(mBoardForward, -1.0f) : mBoardForward;
+        t4Vector boardBack = Vec4Scale(Vec4Scale(n, -1.0f), mSpeed);
+        t4Vector negVel = Vec4Scale(mVelocity, -1.0f);
+        t4Vector w = Vec4Scale(Vec4Sub(boardBack, negVel), 0.30000001192092896f);
         t4Vector* riderVel = wakeVel1A80(this);
-        t4Vector vel = vu0Add(
-            vu0Add(vu0Add(vu0Add(vu0Scale_1A80(*riderVel, mSprayData[7].velocityScale),
-                                 vu0Scale_1A80(vu0Scale_1A80(side, mSpeed), 0.0f)),
-                          vu0Scale_1A80(mGroundNormal, mSprayData[7].normalScale)),
-                   vu0Scale_1A80(vu0Scale_1A80(mGroundNormal, mSprayData[7].normalSpeedScale), mAbsSpeed)),
+        t4Vector vel = Vec4Add(
+            Vec4Add(Vec4Add(Vec4Add(Vec4Scale(*riderVel, mSprayData[7].velocityScale),
+                                    Vec4Scale(Vec4Scale(side, mSpeed), 0.0f)),
+                            Vec4Scale(mGroundNormal, mSprayData[7].normalScale)),
+                    Vec4Scale(Vec4Scale(mGroundNormal, mSprayData[7].normalSpeedScale), mAbsSpeed)),
             w);
         cDynamicColourEmitter_update(em, &pos, &vel, &mColour, 1, 0.01666666753590107f);
     } else {
@@ -2969,10 +2522,10 @@ void cDynamicSprayFX::updatePowderTrail()
         t4Vector col = mColour;
         col.w = alpha;
         t4Vector* riderVel = wakeVel1F70(this);
-        t4Vector vel = wakeAdd0EE8(
-            wakeAdd0EE8(wakeScale0EE8(*riderVel, mSprayData[8].velocityScale),
-                        wakeScale0EE8(mBoardUp, mSprayData[8].normalScale)),
-            wakeScale0EE8(wakeScale0EE8(mBoardUp, mSprayData[8].normalSpeedScale), mAbsSpeed));
+        t4Vector vel = Vec4Add(
+            Vec4Add(Vec4Scale(*riderVel, mSprayData[8].velocityScale),
+                    Vec4Scale(mBoardUp, mSprayData[8].normalScale)),
+            Vec4Scale(Vec4Scale(mBoardUp, mSprayData[8].normalSpeedScale), mAbsSpeed));
         scatterEmitPosition(&pos);
         cDynamicColourEmitter_update(em, &pos, &vel, &col, 1, 0.01666666753590107f);
     } else {
@@ -3030,7 +2583,7 @@ void cDynamicSprayFX::updateBodyShed()
         k = mBoneIndicies[mShedBone];
         boneMats = obj->mAnimModel->SkelMatrices;
         pos = ((t4Vector*)&((t4Matrix*)((char*)boneMats + (k << 6)))->row[0])[3];
-        wakeScaleE398(scaledVel, obj->mVelocity, mSprayData[9].velocityScale);
+        Vec4ScaleOut(scaledVel, obj->mVelocity, mSprayData[9].velocityScale);
         vel = scaledVel;
         cDynamicColourEmitter_update(em, &pos, &vel, &col, 1, dt);
         mShedBone++;
@@ -3062,41 +2615,6 @@ static inline float Abs_23E0(float x)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector Sub_23E0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector length via vsqrt).
-static inline float Length_23E0(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
 static inline int Carving_23E0(cRider* r)
 {
     return r->mIsInNIS != 0 && r->mHiddenNIS == 0 && r->mNISShowBoardVisualFX != 0;
@@ -3121,7 +2639,7 @@ static inline int Carving_23E0(cRider* r)
 void cDynamicSprayFX::recordBurst(t4Vector* pos, t4Vector* dir, int surfaceType, int isSlowdown, float speed)
 {
     float absSpeed = Abs_23E0(speed);
-    float distance = Abs_23E0(Length_23E0(Sub_23E0(mBurstPos, *pos)));
+    float distance = Abs_23E0(Vec4Length(Vec4SubNoClobber(mBurstPos, *pos)));
     float maxd = 180.0f;
     if (mIsPlayer != 0)
         maxd = 100.0f;
@@ -3451,20 +2969,6 @@ struct t3VectorInit : t3Vector {
 };
 
 
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector Sub_2B00(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 static inline int clampI_2B00(int v, int lo, int hi)
 {
     return v < lo ? lo : (v > hi ? hi : v);
@@ -3536,7 +3040,7 @@ void cLightHalo::Process(tViewInfo* viewInfo)
             viewDir.x = viewInfo->mViewMat.row[0].z;
             viewDir.y = viewInfo->mViewMat.row[1].z;
             viewDir.z = viewInfo->mViewMat.row[2].z;
-            t4Vector lp = Sub_2B00(pos, t4VectorInit(t3VectorInit(viewDir.x * pullBack, viewDir.y * pullBack,
+            t4Vector lp = Vec4SubNoClobber(pos, t4VectorInit(t3VectorInit(viewDir.x * pullBack, viewDir.y * pullBack,
                                                               viewDir.z * pullBack), 0.0f));
             t4Vector sc = obj->GetScreenCoord(lp);
             self->mZDist = sc.z;
@@ -4192,53 +3696,6 @@ struct sRCtx_3AF8 {
     virtual void RenderTriStrip(int n, sVtx_3AF8* v, int a);
 };
 
-// PORT: PS2-only VU0 inline asm (vector * scalar).
-static inline t4Vector Scale_3AF8(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4Vector Add_3AF8(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4Vector Sub_3AF8(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
 static inline void Set4_3AF8(t4Vector& v, float x, float y, float z, float w)
 {
     v.x = x;
@@ -4324,10 +3781,10 @@ void cPlayerIndicatorFX::render()
     const t4Matrix& headBone = mAnimModel->SkelMatrices[mBoneHead];
     t4Vector pos = headBone.row[3];
     const t4Vector* base = &pos;
-    t4Vector beamTip = Add_3AF8(*base, Scale_3AF8(up, 20260.0f));
-    t4Vector beamUpper = Add_3AF8(*base, Scale_3AF8(up, 20130.0f));
-    t4Vector beamLower = Add_3AF8(*base, Scale_3AF8(up, 130.0f));
-    t4Vector off = Scale_3AF8(side, 85.0f);
+    t4Vector beamTip = Vec4Add(*base, Vec4Scale(up, 20260.0f));
+    t4Vector beamUpper = Vec4Add(*base, Vec4Scale(up, 20130.0f));
+    t4Vector beamLower = Vec4Add(*base, Vec4Scale(up, 130.0f));
+    t4Vector off = Vec4Scale(side, 85.0f);
     tARGB fade;
     fade.A = 0.0f;
     fade.R = CurColor.R;
@@ -4335,7 +3792,7 @@ void cPlayerIndicatorFX::render()
     fade.B = CurColor.B;
     sVtx_3AF8 verts[8];
     {
-        t4Vector vertPos = Sub_3AF8(*base, off);
+        t4Vector vertPos = Vec4Sub(*base, off);
         verts[0].r = (int)(fade.R * 255.0f);
         verts[0].g = (int)(fade.G * 255.0f);
         verts[0].b = (int)(fade.B * 255.0f);
@@ -4346,7 +3803,7 @@ void cPlayerIndicatorFX::render()
         verts[0].t = 1.0f;
     }
     {
-        t4Vector vertPos = Add_3AF8(*base, off);
+        t4Vector vertPos = Vec4Add(*base, off);
         verts[1].r = (int)(fade.R * 255.0f);
         verts[1].g = (int)(fade.G * 255.0f);
         verts[1].b = (int)(fade.B * 255.0f);
@@ -4357,7 +3814,7 @@ void cPlayerIndicatorFX::render()
         verts[1].t = 1.0f;
     }
     {
-        t4Vector vertPos = Sub_3AF8(beamLower, off);
+        t4Vector vertPos = Vec4Sub(beamLower, off);
         verts[2].r = (int)(CurColor.R * 255.0f);
         verts[2].g = (int)(CurColor.G * 255.0f);
         verts[2].b = (int)(CurColor.B * 255.0f);
@@ -4368,7 +3825,7 @@ void cPlayerIndicatorFX::render()
         verts[2].t = 0.0f;
     }
     {
-        t4Vector vertPos = Add_3AF8(beamLower, off);
+        t4Vector vertPos = Vec4Add(beamLower, off);
         verts[3].r = (int)(CurColor.R * 255.0f);
         verts[3].g = (int)(CurColor.G * 255.0f);
         verts[3].b = (int)(CurColor.B * 255.0f);
@@ -4379,7 +3836,7 @@ void cPlayerIndicatorFX::render()
         verts[3].t = 0.0f;
     }
     {
-        t4Vector vertPos = Sub_3AF8(beamUpper, off);
+        t4Vector vertPos = Vec4Sub(beamUpper, off);
         verts[4].r = (int)(CurColor.R * 255.0f);
         verts[4].g = (int)(CurColor.G * 255.0f);
         verts[4].b = (int)(CurColor.B * 255.0f);
@@ -4390,7 +3847,7 @@ void cPlayerIndicatorFX::render()
         verts[4].t = 1.0f;
     }
     {
-        t4Vector vertPos = Add_3AF8(beamUpper, off);
+        t4Vector vertPos = Vec4Add(beamUpper, off);
         verts[5].r = (int)(CurColor.R * 255.0f);
         verts[5].g = (int)(CurColor.G * 255.0f);
         verts[5].b = (int)(CurColor.B * 255.0f);
@@ -4401,7 +3858,7 @@ void cPlayerIndicatorFX::render()
         verts[5].t = 1.0f;
     }
     {
-        t4Vector vertPos = Sub_3AF8(beamTip, off);
+        t4Vector vertPos = Vec4Sub(beamTip, off);
         verts[6].r = (int)(fade.R * 255.0f);
         verts[6].g = (int)(fade.G * 255.0f);
         verts[6].b = (int)(fade.B * 255.0f);
@@ -4412,7 +3869,7 @@ void cPlayerIndicatorFX::render()
         verts[6].t = 0.0f;
     }
     {
-        t4Vector vertPos = Add_3AF8(beamTip, off);
+        t4Vector vertPos = Vec4Add(beamTip, off);
         verts[7].r = (int)(fade.R * 255.0f);
         verts[7].g = (int)(fade.G * 255.0f);
         verts[7].b = (int)(fade.B * 255.0f);
@@ -5315,10 +4772,10 @@ void cSnowBox::update(const tWorldPainterSnowfallParameters* params)
         }
     }
     windBlend = mCurrentTimeToWindChange / mTotalTimeToWindChange;
-    wakeAddE398(mOffset, wakeScale0EE8(wakeAdd0EE8(wakeScale0EE8(mWindNext, 1.0f - windBlend),
-                                                         wakeScale0EE8(mWindLast, windBlend)),
+    Vec4AddInPlaceSplit(mOffset, Vec4Scale(Vec4Add(Vec4Scale(mWindNext, 1.0f - windBlend),
+                                                         Vec4Scale(mWindLast, windBlend)),
                                              kTimeDiff));
-    wakeAddE398(mOffset, Scale_4F50(mGravity * params->mGravityMultiplier * kTimeDiff, t4vect_ZAxis_4F50));
+    Vec4AddInPlaceSplit(mOffset, Scale_4F50(mGravity * params->mGravityMultiplier * kTimeDiff, t4vect_ZAxis_4F50));
     x = mOffset.x;
     y = mOffset.y;
     z = mOffset.z;
@@ -5346,19 +4803,6 @@ struct t4VectorCtor : t4Vector {
     void* operator new[](unsigned int, void* p) { return p; }
 };
 
-// PORT: PS2-only VU0 inline asm (a -= b).
-static inline void wakeSub5430(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %0\n"
-        "lqc2      $vf4, %1\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(a)
-        : "m"(b)
-        : "memory");
-}
-
 static inline void wakeWrap5430(float& r, float v, float s)
 {
     if (v > s * 0.5f) {
@@ -5380,7 +4824,7 @@ static inline void wakeWrap5430(float& r, float v, float s)
  */
 void cSnowBox::updateForCameraPosition(const t4Vector* delta)
 {
-    wakeSub5430(mOffset, *delta);
+    Vec4SubInPlace(mOffset, *delta);
     float x = mOffset.x;
     float y = mOffset.y;
     float z = mOffset.z;
@@ -5485,25 +4929,6 @@ static inline t4MatrixVu0 wakeMulMat55D8(const t4Matrix& a, const t4Matrix& b)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm (v / s).
-static inline t4Vector wakeDiv55D8(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %2\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf4, $vf4, Q\n"
-        "sqc2      $vf4, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
 // PORT: PS2-only VU0 inline asm (a += b).
 static inline void wakeAddEq55D8(t4Vector& a, const cQuad128& b)
 {
@@ -5519,19 +4944,6 @@ static inline void wakeAddEq55D8(t4Vector& a, const cQuad128& b)
 
 // PORT: PS2-only VU0 inline asm (a -= b).
 static inline void wakeSubEq55D8(t4Vector& a, const cQuad128& b)
-{
-    __asm__(
-        "lqc2      $vf3, %0\n"
-        "lqc2      $vf4, %1\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(a)
-        : "m"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (a -= b).
-static inline void wakeSubV55D8(t4Vector& a, const t4Vector& b)
 {
     __asm__(
         "lqc2      $vf3, %0\n"
@@ -5567,7 +4979,7 @@ void cSnowBox::render(const t4Matrix* snowMatrix, float x, float y, float z)
     float z1 = z + 1.0f;
     tSnowBoxData info;
     vu0SetMatrix55D8(info.mSnowBoxToWorldMatrix, wakeMulMat55D8(*snowMatrix, mBoxMatrix));
-    t4Vector tempVec = wakeDiv55D8(mOffset, mBoxScale);
+    t4Vector tempVec = Vec4Div(mOffset, mBoxScale);
     info.mParticleOffset = tempVec;
     float red = mColourR * 128.0f;
     float green = mColourG * 128.0f;
@@ -5612,7 +5024,7 @@ void cSnowBox::render(const t4Matrix* snowMatrix, float x, float y, float z)
     tempVec.y = 1.5f;
     tempVec.z = 1.5f;
     tempVec.w = 0.0f;
-    wakeSubV55D8(info.mParticleOffset, tempVec);
+    Vec4SubInPlace(info.mParticleOffset, tempVec);
     switch (mSnowBoxType) {
     case 0: {
         GrMan->RenderSnowBoxFlakes(info);
@@ -5828,21 +5240,6 @@ static inline cGameViewMan* riders_6008()
     return SSXApp->Game->ViewMan;
 }
 
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector sub_6008(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
 static inline void rsSetA_6008(cPS2GraphicsMan* ctx, int mask, int shift, int v)
 {
     ctx->m_pCurrentDrawState->m_bitGroups[1] = ((int)ctx->m_pCurrentDrawState->m_bitGroups[1] & ~mask)
@@ -5870,7 +5267,7 @@ void cSnowFall::render()
     cGameViewMan* views = riders_6008();
     int k = views->m_uiCurrentView;
     t4Vector camPos = views->PlayerCamera[k]->Pose.P;
-    t4Vector camDiff = sub_6008(camPos, mLastCameraPosition[k]);
+    t4Vector camDiff = Vec4Sub(camPos, mLastCameraPosition[k]);
     mLastCameraPosition[k] = camPos;
     cPS2GraphicsMan* ctx = cGraphicsMan_TheGraphicsMan;
     ctx->m_pCurrentDrawState[1] = ctx->m_pCurrentDrawState[0];
@@ -6020,92 +5417,6 @@ INCLUDE_ASM("visualfx/boardwakefx", cSpeedBoostFX_update);
 #include "object/being.h"
 #include "render/graphicsman.h"
 
-// PORT: PS2-only VU0 inline asm (vector * scalar).
-static inline t4Vector vu0Scale(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float vu0Length(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4Vector vu0Sub(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a += b).
-static inline void vu0AddEq(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(a)
-        : "m"(a), "m"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float vu0Dot(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 int cRider_getMotionState(void*);
 
 
@@ -6144,19 +5455,6 @@ static inline int Approach_66B8(int x, int target, int step)
 
 
 
-// PORT: PS2-only VU0 inline asm (a -= b).
-static inline void SubEq_66B8(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(a)
-        : "m"(a), "m"(b)
-        : "memory");
-}
-
 
 static inline t4Vector BonePos_66B8(cRider* o, int bone)
 {
@@ -6181,10 +5479,10 @@ static inline void Trail_66B8(cSpeedBoostFX* self, const t4Vector& pos, int on, 
             self->mStreamBufLen++;
         }
         self->mStreamBuf[self->mStreamBufHead] = self->mStreamBuf[prev];
-        t4Vector d = vu0Scale(pos, 1.4f);
+        t4Vector d = Vec4Scale(pos, 1.4f);
         for (int i = 0; i < 20; i++) {
-            SubEq_66B8(self->mStreamBuf[i].l, d);
-            vu0AddEq(self->mStreamBuf[i].r, d);
+            Vec4SubInPlaceSplit(self->mStreamBuf[i].l, d);
+            Vec4AddInPlaceSplit(self->mStreamBuf[i].r, d);
         }
     } else {
         self->mStreamBufLen = Approach_66B8(self->mStreamBufLen, 0, 1);
@@ -6194,12 +5492,12 @@ static inline void Trail_66B8(cSpeedBoostFX* self, const t4Vector& pos, int on, 
         t4Vector a = BonePos_66B8(&o, o.mBoneHips);
         t4Vector b = BonePos_66B8(&o, o.LHandSkelIndex);
         t4Vector c = BonePos_66B8(&o, o.RHandSkelIndex);
-        if (vu0Dot(b, pos) < vu0Dot(c, pos)) {
-            self->mStreamBuf[self->mStreamBufHead].l = vu0Sub(b, vu0Scale(a, 0.7f));
-            self->mStreamBuf[self->mStreamBufHead].r = vu0Sub(c, vu0Scale(a, 0.7f));
+        if (Vec4Dot(b, pos) < Vec4Dot(c, pos)) {
+            self->mStreamBuf[self->mStreamBufHead].l = Vec4Sub(b, Vec4Scale(a, 0.7f));
+            self->mStreamBuf[self->mStreamBufHead].r = Vec4Sub(c, Vec4Scale(a, 0.7f));
         } else {
-            self->mStreamBuf[self->mStreamBufHead].l = vu0Sub(c, vu0Scale(a, 0.7f));
-            self->mStreamBuf[self->mStreamBufHead].r = vu0Sub(b, vu0Scale(a, 0.7f));
+            self->mStreamBuf[self->mStreamBufHead].l = Vec4Sub(c, Vec4Scale(a, 0.7f));
+            self->mStreamBuf[self->mStreamBufHead].r = Vec4Sub(b, Vec4Scale(a, 0.7f));
         }
         self->mVOffset -= k * (speed * 0.016666668f);
         if (self->mVOffset < 0.0f) {
@@ -6253,7 +5551,7 @@ void cSpeedBoostFX::update()
         mCurrentTexture = 57;
     }
     riderPtr = this;
-    float speed = vu0Length(riderPtr->mVelocity);
+    float speed = Vec4Length(riderPtr->mVelocity);
     if (on) {
         float boostAmt = Clamp_66B8(Max_66B8(riderPtr->mPowerUpBoostTimer, riderPtr->mBoostStrength), 0.0f, 1.0f);
         mTrailLength = (boostAmt * 400.0f + 400.0f) * (speed / 3333.3335f);
@@ -6291,124 +5589,6 @@ static inline float wakeAbsE6C08(float x)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm (vector * scalar).
-static inline t4Vector wakeScaleE6C08(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4Vector wakeAddE6C08(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4Vector wakeSubE6C08(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a += b).
-static inline void wakeAddEqE6C08(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(a)
-        : "m"(a), "m"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (cross product, w = 0).
-static inline t4Vector wakeCrossE6C08(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vsub.w    $vf6, $vf6, $vf6\n"
-        "sqc2      $vf6, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float wakeLenE6C08(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float wakeDotE6C08(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 static inline t4Vector wakeRowE6C08(cRider* rider, int k)
 {
     return ((t4Vector*)((char*)rider->mAnimModel->SkelMatrices + (rider->mBoneBoardChild << 6)))[k];
@@ -6417,7 +5597,7 @@ static inline t4Vector wakeRowE6C08(cRider* rider, int k)
 // Pull a corner down onto the ground plane, 10 units below.
 static inline t4Vector wakeDropE6C08(cSpeedBoostFX* self, const t4Vector& c, const t4Vector& d)
 {
-    return wakeSubE6C08(c, wakeScaleE6C08(self->mGroundNormal, wakeDotE6C08(self->mGroundNormal, d) - 10.0f));
+    return Vec4Sub(c, Vec4Scale(self->mGroundNormal, Vec4Dot(self->mGroundNormal, d) - 10.0f));
 }
 
 /**
@@ -6435,7 +5615,7 @@ static inline t4Vector wakeDropE6C08(cSpeedBoostFX* self, const t4Vector& c, con
 void cSpeedBoostFX::UpdateSpeedBoostTrail()
 {
     if (0.0f < mTrailLength || 0.0f < mSpeedBoostTrailCurrentLength) {
-        if (0.0f < wakeLenE6C08(mVelocity)) {
+        if (0.0f < Vec4Length(mVelocity)) {
             tSpeedBoostTrailSeg* ring;
             if (mSpeedBoostTrailNumSegs == kMaxTrailSegs) {
                 mSpeedBoostTrailCurrentLength -= mSpeedBoostTrail[(mSpeedBoostTrailCurrentSeg + 29) % 30].mLength;
@@ -6450,11 +5630,11 @@ void cSpeedBoostFX::UpdateSpeedBoostTrail()
             t4Vector boardSide = wakeRowE6C08(static_cast<cRider*>(this), 2);
             t4Vector boardFwd = wakeRowE6C08(static_cast<cRider*>(this), 0);
             if (IsRidingFakie != 0) {
-                boardFwd = wakeScaleE6C08(boardFwd, -1.0f);
+                boardFwd = Vec4Scale(boardFwd, -1.0f);
             }
             float dist;
             if (mSpeedBoostTrailNumSegs >= 2) {
-                dist = wakeLenE6C08(wakeSubE6C08(pos, mSpeedBoostTrailLastPos));
+                dist = Vec4Length(Vec4Sub(pos, mSpeedBoostTrailLastPos));
             } else {
                 dist = 0.0f;
             }
@@ -6462,10 +5642,10 @@ void cSpeedBoostFX::UpdateSpeedBoostTrail()
             ring[mSpeedBoostTrailCurrentSeg].mLength = 0.0f;
             ring[(mSpeedBoostTrailCurrentSeg + 1) % 30].mLength = dist;
             mSpeedBoostTrailCurrentLength += dist;
-            t4Vector noseNeg = wakeSubE6C08(wakeAddE6C08(boardPos, wakeScaleE6C08(boardFwd, 75.0f)), wakeScaleE6C08(boardSide, 17.5f));
-            t4Vector nosePos = wakeAddE6C08(wakeAddE6C08(boardPos, wakeScaleE6C08(boardFwd, 75.0f)), wakeScaleE6C08(boardSide, 17.5f));
-            t4Vector tailNeg = wakeSubE6C08(wakeSubE6C08(boardPos, wakeScaleE6C08(boardFwd, 75.0f)), wakeScaleE6C08(boardSide, 17.5f));
-            t4Vector tailPos = wakeAddE6C08(wakeSubE6C08(boardPos, wakeScaleE6C08(boardFwd, 75.0f)), wakeScaleE6C08(boardSide, 17.5f));
+            t4Vector noseNeg = Vec4Sub(Vec4Add(boardPos, Vec4Scale(boardFwd, 75.0f)), Vec4Scale(boardSide, 17.5f));
+            t4Vector nosePos = Vec4Add(Vec4Add(boardPos, Vec4Scale(boardFwd, 75.0f)), Vec4Scale(boardSide, 17.5f));
+            t4Vector tailNeg = Vec4Sub(Vec4Sub(boardPos, Vec4Scale(boardFwd, 75.0f)), Vec4Scale(boardSide, 17.5f));
+            t4Vector tailPos = Vec4Add(Vec4Sub(boardPos, Vec4Scale(boardFwd, 75.0f)), Vec4Scale(boardSide, 17.5f));
             float lean = 0.0f;
             if (PressMode != 0) {
                 int curID = cRiderAnimBase_getCurrentAnimID(mRiderAnim, 2);
@@ -6477,25 +5657,25 @@ void cSpeedBoostFX::UpdateSpeedBoostTrail()
                 }
             }
             if (0.0f < lean) {
-                wakeAddEqE6C08(tailNeg, wakeScaleE6C08(wakeScaleE6C08(boardFwd, 150.0f), lean));
-                wakeAddEqE6C08(tailPos, wakeScaleE6C08(wakeScaleE6C08(boardFwd, 150.0f), lean));
+                Vec4AddInPlaceSplit(tailNeg, Vec4Scale(Vec4Scale(boardFwd, 150.0f), lean));
+                Vec4AddInPlaceSplit(tailPos, Vec4Scale(Vec4Scale(boardFwd, 150.0f), lean));
             } else if (lean < 0.0f) {
-                wakeAddEqE6C08(noseNeg, wakeScaleE6C08(wakeScaleE6C08(boardFwd, 150.0f), lean));
-                wakeAddEqE6C08(nosePos, wakeScaleE6C08(wakeScaleE6C08(boardFwd, 150.0f), lean));
+                Vec4AddInPlaceSplit(noseNeg, Vec4Scale(Vec4Scale(boardFwd, 150.0f), lean));
+                Vec4AddInPlaceSplit(nosePos, Vec4Scale(Vec4Scale(boardFwd, 150.0f), lean));
             }
-            t4Vector n = wakeCrossE6C08(mVelocity, mGroundNormal);
-            if (wakeDotE6C08(n, mLastSide) < 0.0f) {
-                n = wakeScaleE6C08(n, -1.0f);
+            t4Vector n = Vec3Cross(mVelocity, mGroundNormal);
+            if (Vec4Dot(n, mLastSide) < 0.0f) {
+                n = Vec4Scale(n, -1.0f);
             }
             mLastSide = n;
-            t4Vector noseNegOff = wakeSubE6C08(noseNeg, mGroundContactPoint);
-            t4Vector nosePosOff = wakeSubE6C08(nosePos, mGroundContactPoint);
-            t4Vector tailNegOff = wakeSubE6C08(tailNeg, mGroundContactPoint);
-            t4Vector tailPosOff = wakeSubE6C08(tailPos, mGroundContactPoint);
-            float noseNegDist = wakeDotE6C08(noseNegOff, n);
-            float nosePosDist = wakeDotE6C08(nosePosOff, n);
-            float tailNegDist = wakeDotE6C08(tailNegOff, n);
-            float tailPosDist = wakeDotE6C08(tailPosOff, n);
+            t4Vector noseNegOff = Vec4Sub(noseNeg, mGroundContactPoint);
+            t4Vector nosePosOff = Vec4Sub(nosePos, mGroundContactPoint);
+            t4Vector tailNegOff = Vec4Sub(tailNeg, mGroundContactPoint);
+            t4Vector tailPosOff = Vec4Sub(tailPos, mGroundContactPoint);
+            float noseNegDist = Vec4Dot(noseNegOff, n);
+            float nosePosDist = Vec4Dot(nosePosOff, n);
+            float tailNegDist = Vec4Dot(tailNegOff, n);
+            float tailPosDist = Vec4Dot(tailPosOff, n);
             float invMaxD = 1.0f / WAKE_MAX_E6C08(wakeAbsE6C08(noseNegDist), WAKE_MAX_E6C08(wakeAbsE6C08(nosePosDist), WAKE_MAX_E6C08(wakeAbsE6C08(tailNegDist), wakeAbsE6C08(tailPosDist))));
             float noseNegNorm = noseNegDist * invMaxD;
             float nosePosNorm = nosePosDist * invMaxD;

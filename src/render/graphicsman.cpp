@@ -1,6 +1,7 @@
 #include "vtable.h"
 #include "common.h"
 #include "minmax.h"
+#include "vu0.h"
 #include "render/bxps2tex.h"
 #include "visualfx/transitionman.h"
 #include "world/instancerecord.h"
@@ -1504,25 +1505,6 @@ INCLUDE_ASM("render/graphicsman", tParticleEmitter_init);
 
 extern t4Vector t4vect_Zero;
 
-// PORT: PS2-only VU0 inline asm (vector divided by scalar).
-static inline t4Vector vu0DivGM(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %2\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf4, $vf4, Q\n"
-        "sqc2      $vf4, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
 /**
  * Initialises a particle emitter's counts, time step, force and blur (On Tour init(num, numblur, duration, blurstep,
  * force, damp), with damp and force swapped).
@@ -1542,7 +1524,7 @@ void tParticleEmitter::init(int w, int numblur, float x, float y, float damp, t4
     NumParticles = w;
     NumBlur = numblur;
     TimeStep = x * damp / (float)w;
-    Force = vu0DivGM(vu0DivGM(*force, damp), damp);
+    Force = Vec4Div(Vec4Div(*force, damp), damp);
     Damp = damp;
     BlurAlpha = 1.0f / (float)NumBlur;
     BlurStep = y * damp;
@@ -1661,37 +1643,6 @@ void tParticleEmitter::setPoint(const t4Vector *point)
 //100%
 INCLUDE_ASM("render/graphicsman", tParticleEmitter_setLine);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm (a - b). Same body as vu0SubGM (defined later in the unit).
-static inline t4Vector vu0Sub_CE80(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (v * s). Same body as vu0ScaleGM (defined later in the unit).
-static inline t4Vector vu0Scale_CE80(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
 
 /**
  * Makes particles start along a line segment.
@@ -1704,8 +1655,8 @@ static inline t4Vector vu0Scale_CE80(const t4Vector& v, float s)
  */
 void tParticleEmitter::setLine(t4Vector* start, t4Vector* end)
 {
-    X0 = vu0Sub_CE80(vu0Scale_CE80(*start, 2.0f), *end);
-    Xr0 = vu0Sub_CE80(*end, *start);
+    X0 = Vec4Sub(Vec4Scale(*start, 2.0f), *end);
+    Xr0 = Vec4Sub(*end, *start);
     Xr1 = t4vect_Zero;
 }
 #endif
@@ -1713,52 +1664,6 @@ void tParticleEmitter::setLine(t4Vector* start, t4Vector* end)
 //100%
 INCLUDE_ASM("render/graphicsman", tParticleEmitter_setPlane);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector vu0AddGM(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector vu0SubGM(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0ScaleGM(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
 
 /**
  * Makes particles start on a parallelogram given by a centre and two axes.
@@ -1772,9 +1677,9 @@ static inline t4Vector vu0ScaleGM(const t4Vector& v, float s)
  */
 void tParticleEmitter::setPlane(t4Vector* center, t4Vector* axis0, t4Vector* axis1)
 {
-    X0 = vu0SubGM(*center, vu0ScaleGM(vu0AddGM(*axis0, *axis1), 3.0f));
-    Xr0 = vu0ScaleGM(*axis0, 2.0f);
-    Xr1 = vu0ScaleGM(*axis1, 2.0f);
+    X0 = Vec4Sub(*center, Vec4Scale(Vec4Add(*axis0, *axis1), 3.0f));
+    Xr0 = Vec4Scale(*axis0, 2.0f);
+    Xr1 = Vec4Scale(*axis1, 2.0f);
 }
 #endif
 
@@ -1794,7 +1699,7 @@ INCLUDE_ASM("render/graphicsman", tParticleEmitter_setMotion);
  */
 void tParticleEmitter::setMotion(t4Vector* delta, float time)
 {
-    Xi = vu0DivGM(vu0ScaleGM(*delta, TimeStep), time * Damp);
+    Xi = Vec4Div(Vec4Scale(*delta, TimeStep), time * Damp);
 }
 #endif
 
@@ -1826,117 +1731,6 @@ struct sGmFrustum_D020 {
 
 extern t4Vector t4vect_XAxis;
 extern t4Vector t4vect_YAxis;
-
-// PORT: PS2-only VU0 inline asm (v / s).
-static inline t4Vector gmDivD020(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %2\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf4, $vf4, Q\n"
-        "sqc2      $vf4, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4Vector gmAddD020(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4Vector gmSubD020(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (v * s).
-static inline t4Vector gmScaleD020(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float gmLengthD020(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a -= b).
-static inline void gmSubFromD020(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %0\n"
-        "lqc2      $vf4, %1\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(a)
-        : "m"(b));
-}
-
-// PORT: PS2-only VU0 inline asm (cross product, w = 0).
-static inline t4Vector gmCrossD020(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vsub.w    $vf6, $vf6, $vf6\n"
-        "sqc2      $vf6, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
 
 // PORT: PS2-only VU0 inline asm (normalize via rsqrt; the result stays in $vf5).
 static inline t4Vector gmNormalizeD020(const t4Vector& v)
@@ -1971,14 +1765,15 @@ static inline t4Vector gmNormalizeD020(const t4Vector& v)
  */
 void tParticleEmitter::setVelocity(const t4Vector* dir, float spread)
 {
-    *(&V0) = gmDivD020(*dir, Damp);
-    float len = gmLengthD020(*(&V0));
+    *(&V0) = Vec4DivNoClobber(*dir, Damp);
+    float len = Vec4Length(*(&V0));
     const t4Vector* axis = (dir->x != 0.0f) ? &t4vect_YAxis : &t4vect_XAxis;
-    t4Vector norm = gmNormalizeD020(gmCrossD020(*dir, *axis));
-    *(&Vr0) = gmScaleD020(gmScaleD020(norm, spread), len);
-    *(&Vr1) = gmScaleD020(gmCrossD020(*(&V0), norm), spread);
+    t4Vector norm = gmNormalizeD020(Vec3CrossNoClobber(*dir, *axis));
+    *(&Vr0) = Vec4ScaleNoClobber(Vec4ScaleNoClobber(norm, spread), len);
+    *(&Vr1) = Vec4ScaleNoClobber(Vec3CrossNoClobber(*(&V0), norm), spread);
     Vr2 = t4vect_Zero;
-    gmSubFromD020(*(&V0), gmScaleD020(gmAddD020(gmAddD020(*(&Vr0), *(&Vr1)), *(&Vr2)), 1.5f));
+    Vec4SubInPlaceNoClobber(*(&V0),
+                            Vec4ScaleNoClobber(Vec4AddNoClobber(Vec4AddNoClobber(*(&Vr0), *(&Vr1)), *(&Vr2)), 1.5f));
 }
 #endif
 
@@ -1996,69 +1791,6 @@ struct sGmFrustum {
     t4Vector vA0;        // 0xA0
 };
 
-// PORT: PS2-only VU0 inline asm (v / s).
-static inline t4Vector gmDivD1F0(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %2\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf4, $vf4, Q\n"
-        "sqc2      $vf4, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4Vector gmAddD1F0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4Vector gmSubD1F0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (v * s).
-static inline t4Vector gmScaleD1F0(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-    return r;
-}
-
 /**
  * Sets the emitter's base velocity and its three random velocity terms.
  *
@@ -2073,10 +1805,11 @@ static inline t4Vector gmScaleD1F0(const t4Vector& v, float s)
 void tParticleEmitter::setVelocity1(const t4Vector* baseVel, const t4Vector* randVel0, const t4Vector* randVel1,
                                     const t4Vector* randVel2)
 {
-    Vr0 = gmDivD1F0(*randVel0, Damp);
-    Vr1 = gmDivD1F0(*randVel1, Damp);
-    Vr2 = gmDivD1F0(*randVel2, Damp);
-    V0 = gmSubD1F0(gmDivD1F0(*baseVel, Damp), gmScaleD1F0(gmAddD1F0(gmAddD1F0(Vr0, Vr1), Vr2), 1.5f));
+    Vr0 = Vec4Div(*randVel0, Damp);
+    Vr1 = Vec4Div(*randVel1, Damp);
+    Vr2 = Vec4Div(*randVel2, Damp);
+    V0 = Vec4SubNoClobber(Vec4Div(*baseVel, Damp),
+                          Vec4ScaleNoClobber(Vec4AddNoClobber(Vec4AddNoClobber(Vr0, Vr1), Vr2), 1.5f));
 }
 #endif
 
@@ -2102,8 +1835,8 @@ INCLUDE_ASM("render/graphicsman", tParticleEmitter_setColour);
 void tParticleEmitter::setColour(t4Vector* colStart, t4Vector* colEnd, t4Vector* colRand0, t4Vector* colRand1,
                                  float time)
 {
-    C0 = vu0SubGM(*colStart, vu0ScaleGM(vu0AddGM(*colRand0, *colRand1), 1.5f));
-    Ct = vu0DivGM(vu0SubGM(*colEnd, *colStart), time * Damp);
+    C0 = Vec4Sub(*colStart, Vec4Scale(Vec4Add(*colRand0, *colRand1), 1.5f));
+    Ct = Vec4Div(Vec4Sub(*colEnd, *colStart), time * Damp);
     Cr0 = *colRand0;
     Cr1 = *colRand1;
 }
@@ -2176,22 +1909,6 @@ extern "C" void tParticleEmitter_step(tParticleEmitter* self, float val);
 // duplicated exit test.
 extern "C" float vu0_advanceRandom_f(float* seed) __asm__("vu0_advanceRandom");
 
-// PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (a += b, 4 floats).
-static inline void gmVecAddEq_D428(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        ".set pop\n"
-        : "=m"(a)
-        : "m"(a), "m"(b)
-        : "memory");
-}
-
 /**
  * Steps a particle emitter by @p dt, then moves its emission point along its motion for each whole time step that has
  * passed.
@@ -2212,7 +1929,7 @@ void tParticleEmitter::stepContinous(float dt)
             break;
         }
         EndTime = time - step;
-        gmVecAddEq_D428(*(&X0), *(&Xi));
+        Vec4AddInPlaceSplitNoReorder(*(&X0), *(&Xi));
         vu0_advanceRandom_f(&SeedX0);
         vu0_advanceRandom_f(&SeedX1);
         vu0_advanceRandom_f(&SeedV0);
@@ -2251,10 +1968,10 @@ static inline void boxInit_D500(tBoundBox& b, const t4Vector& p)
 #define ADD_TRAJECTORY_D500(b, start, v, d1, d2, t, td) \
     { \
         float drag = (td) * ((td) * DRAG_A_D500 + DRAG_B_D500); \
-        boxAdd_D500(b, vu0AddGM(vu0AddGM(start.MinPoint, vu0ScaleGM(v, t)), vu0ScaleGM(d1, drag))); \
-        boxAdd_D500(b, vu0AddGM(vu0AddGM(start.MinPoint, vu0ScaleGM(v, t)), vu0ScaleGM(d2, drag))); \
-        boxAdd_D500(b, vu0AddGM(vu0AddGM(start.MaxPoint, vu0ScaleGM(v, t)), vu0ScaleGM(d1, drag))); \
-        boxAdd_D500(b, vu0AddGM(vu0AddGM(start.MaxPoint, vu0ScaleGM(v, t)), vu0ScaleGM(d2, drag))); \
+        boxAdd_D500(b, Vec4Add(Vec4Add(start.MinPoint, Vec4Scale(v, t)), Vec4Scale(d1, drag))); \
+        boxAdd_D500(b, Vec4Add(Vec4Add(start.MinPoint, Vec4Scale(v, t)), Vec4Scale(d2, drag))); \
+        boxAdd_D500(b, Vec4Add(Vec4Add(start.MaxPoint, Vec4Scale(v, t)), Vec4Scale(d1, drag))); \
+        boxAdd_D500(b, Vec4Add(Vec4Add(start.MaxPoint, Vec4Scale(v, t)), Vec4Scale(d2, drag))); \
     }
 
 #define DRAG_TMAX_D500 2.7f
@@ -2283,36 +2000,36 @@ void tParticleEmitter::calcBoundBox(tBoundBox* bb)
     float life = lifeA > lifeB ? lifeA : lifeB;
 
     // spawn positions: B0 + C0 * r1 + D0 * r2 (+ E0 * count), r in [1, 2]
-    boxInit_D500(*bb, vu0AddGM(vu0AddGM(X0, Xr0), Xr1));
-    boxAdd_D500(*bb, vu0AddGM(vu0AddGM(X0, vu0ScaleGM(Xr0, 2.0f)), Xr1));
-    boxAdd_D500(*bb, vu0AddGM(vu0AddGM(X0, Xr0), vu0ScaleGM(Xr1, 2.0f)));
-    boxAdd_D500(*bb, vu0AddGM(vu0AddGM(X0, vu0ScaleGM(Xr0, 2.0f)), vu0ScaleGM(Xr1, 2.0f)));
-    boxAdd_D500(*bb, vu0AddGM(vu0AddGM(vu0AddGM(X0, vu0ScaleGM(Xr0, 2.0f)), Xr1),
-        vu0ScaleGM(Xi, (float)NumParticles)));
-    boxAdd_D500(*bb, vu0AddGM(vu0AddGM(vu0AddGM(X0, Xr0), vu0ScaleGM(Xr1, 2.0f)),
-        vu0ScaleGM(Xi, (float)NumParticles)));
-    boxAdd_D500(*bb, vu0AddGM(vu0AddGM(vu0AddGM(X0, vu0ScaleGM(Xr0, 2.0f)), vu0ScaleGM(Xr1, 2.0f)),
-        vu0ScaleGM(Xi, (float)NumParticles)));
+    boxInit_D500(*bb, Vec4Add(Vec4Add(X0, Xr0), Xr1));
+    boxAdd_D500(*bb, Vec4Add(Vec4Add(X0, Vec4Scale(Xr0, 2.0f)), Xr1));
+    boxAdd_D500(*bb, Vec4Add(Vec4Add(X0, Xr0), Vec4Scale(Xr1, 2.0f)));
+    boxAdd_D500(*bb, Vec4Add(Vec4Add(X0, Vec4Scale(Xr0, 2.0f)), Vec4Scale(Xr1, 2.0f)));
+    boxAdd_D500(*bb, Vec4Add(Vec4Add(Vec4Add(X0, Vec4Scale(Xr0, 2.0f)), Xr1),
+        Vec4Scale(Xi, (float)NumParticles)));
+    boxAdd_D500(*bb, Vec4Add(Vec4Add(Vec4Add(X0, Xr0), Vec4Scale(Xr1, 2.0f)),
+        Vec4Scale(Xi, (float)NumParticles)));
+    boxAdd_D500(*bb, Vec4Add(Vec4Add(Vec4Add(X0, Vec4Scale(Xr0, 2.0f)), Vec4Scale(Xr1, 2.0f)),
+        Vec4Scale(Xi, (float)NumParticles)));
 
     tBoundBox start = *bb;
 
     // velocities: 70 + 80 * r1 + 90 * r2 + A0 * r3, r in [1, 2]
     tBoundBox vel;
-    boxInit_D500(vel, vu0AddGM(vu0AddGM(vu0AddGM(V0, Vr0), Vr1), Vr2));
-    boxAdd_D500(vel, vu0AddGM(vu0AddGM(vu0AddGM(V0, vu0ScaleGM(Vr0, 2.0f)), Vr1), Vr2));
-    boxAdd_D500(vel, vu0AddGM(vu0AddGM(vu0AddGM(V0, Vr0), vu0ScaleGM(Vr1, 2.0f)), Vr2));
-    boxAdd_D500(vel, vu0AddGM(vu0AddGM(vu0AddGM(V0, Vr0), Vr1), vu0ScaleGM(Vr2, 2.0f)));
-    boxAdd_D500(vel, vu0AddGM(vu0AddGM(vu0AddGM(V0, vu0ScaleGM(Vr0, 2.0f)), vu0ScaleGM(Vr1, 2.0f)),
+    boxInit_D500(vel, Vec4Add(Vec4Add(Vec4Add(V0, Vr0), Vr1), Vr2));
+    boxAdd_D500(vel, Vec4Add(Vec4Add(Vec4Add(V0, Vec4Scale(Vr0, 2.0f)), Vr1), Vr2));
+    boxAdd_D500(vel, Vec4Add(Vec4Add(Vec4Add(V0, Vr0), Vec4Scale(Vr1, 2.0f)), Vr2));
+    boxAdd_D500(vel, Vec4Add(Vec4Add(Vec4Add(V0, Vr0), Vr1), Vec4Scale(Vr2, 2.0f)));
+    boxAdd_D500(vel, Vec4Add(Vec4Add(Vec4Add(V0, Vec4Scale(Vr0, 2.0f)), Vec4Scale(Vr1, 2.0f)),
         Vr2));
-    boxAdd_D500(vel, vu0AddGM(vu0AddGM(vu0AddGM(V0, vu0ScaleGM(Vr0, 2.0f)), Vr1),
-        vu0ScaleGM(Vr2, 2.0f)));
-    boxAdd_D500(vel, vu0AddGM(vu0AddGM(vu0AddGM(V0, Vr0), vu0ScaleGM(Vr1, 2.0f)),
-        vu0ScaleGM(Vr2, 2.0f)));
-    boxAdd_D500(vel, vu0AddGM(vu0AddGM(vu0AddGM(V0, vu0ScaleGM(Vr0, 2.0f)), vu0ScaleGM(Vr1, 2.0f)),
-        vu0ScaleGM(Vr2, 2.0f)));
+    boxAdd_D500(vel, Vec4Add(Vec4Add(Vec4Add(V0, Vec4Scale(Vr0, 2.0f)), Vr1),
+        Vec4Scale(Vr2, 2.0f)));
+    boxAdd_D500(vel, Vec4Add(Vec4Add(Vec4Add(V0, Vr0), Vec4Scale(Vr1, 2.0f)),
+        Vec4Scale(Vr2, 2.0f)));
+    boxAdd_D500(vel, Vec4Add(Vec4Add(Vec4Add(V0, Vec4Scale(Vr0, 2.0f)), Vec4Scale(Vr1, 2.0f)),
+        Vec4Scale(Vr2, 2.0f)));
 
-    t4Vector deltaMax = vu0SubGM(Force, vel.MaxPoint);
-    t4Vector deltaMin = vu0SubGM(Force, vel.MinPoint);
+    t4Vector deltaMax = Vec4Sub(Force, vel.MaxPoint);
+    t4Vector deltaMin = Vec4Sub(Force, vel.MinPoint);
 
     ADD_TRAJECTORY_D500(*bb, start, Force, deltaMax, deltaMin, life, MinOf(life, DRAG_TMAX_D500));
 
@@ -2466,19 +2183,6 @@ static inline t4VectorCtor vu0ApplyGM_0058(const t4Matrix* m, const t4Vector& v)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm (d -= b).
-static inline void vu0SubInGM_0058(t4Vector& d, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(d)
-        : "m"(d), "m"(b)
-        : "memory");
-}
-
 /**
  * Sets a particle emitter up from particle data placed by a transform (On Tour setupEmitter(transform, particleData,
  * boundBox, seed)).
@@ -2512,7 +2216,7 @@ void tParticleEmitter::setupEmitter(t4Matrix* transform, tParticleData* particle
         1.0f));
     Xr0 = vu0ApplyGM_0058(transform, t4VectorCtor(particleData->R0X, particleData->R0Y, particleData->R0Z, 0.0f));
     Xr1 = vu0ApplyGM_0058(transform, t4VectorCtor(particleData->R1X, particleData->R1Y, particleData->R1Z, 0.0f));
-    vu0SubInGM_0058(X0, vu0Scale_0058(vu0Add_0058(Xr0, Xr1), 1.5f));
+    Vec4SubInPlaceSplit(X0, vu0Scale_0058(vu0Add_0058(Xr0, Xr1), 1.5f));
     V0 = vu0Div_0058(vu0ApplyGM_0058(transform, t4VectorCtor(particleData->VelX, particleData->VelY,
         particleData->VelZ, 0.0f)), particleData->Damp);
     Vr0 = vu0Div_0058(vu0ApplyGM_0058(transform, t4VectorCtor(particleData->R0VX, particleData->R0VY,
@@ -2521,7 +2225,7 @@ void tParticleEmitter::setupEmitter(t4Matrix* transform, tParticleData* particle
         particleData->R1VZ, 0.0f)), particleData->Damp);
     Vr2 = vu0Div_0058(vu0ApplyGM_0058(transform, t4VectorCtor(particleData->R2VX, particleData->R2VY,
         particleData->R2VZ, 0.0f)), particleData->Damp);
-    vu0SubInGM_0058(V0, vu0Scale_0058(vu0Add_0058(vu0Add_0058(Vr0, Vr1), Vr2), 1.5f));
+    Vec4SubInPlaceSplit(V0, vu0Scale_0058(vu0Add_0058(vu0Add_0058(Vr0, Vr1), Vr2), 1.5f));
     tParticleEmitter_setColour_0058(this,
                        vu0Scale_0058(t4VectorCtor(particleData->StartColR, particleData->StartColG,
                            particleData->StartColB, particleData->StartColA), 128.0f),

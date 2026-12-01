@@ -1,4 +1,5 @@
 #include "common.h"
+#include "vu0.h"
 #include "vtable.h"
 #include "be/beinterface.h"
 #include "bx/bigfile.h"
@@ -574,77 +575,9 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cCTVolume_getBoundaryPointClo
 
 extern "C" float logf(float x);
 
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4Vector Add_171FA8(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4Vector Sub_171FA8(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (v * s).
-static inline t4Vector Scale_171FA8(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float Length_171FA8(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
 static inline t4Vector Center_171FA8(const tBoundBox& b)
 {
-    return Scale_171FA8(Add_171FA8(b.MinPoint, b.MaxPoint), 0.5f);
+    return Vec4Scale(Vec4Add(b.MinPoint, b.MaxPoint), 0.5f);
 }
 
 /**
@@ -667,20 +600,20 @@ static inline t4Vector Center_171FA8(const tBoundBox& b)
 t4Vector cCTVolume::getBoundaryPointClosestTo(t4Vector* pos, float step)
 {
     t4Vector center = Center_171FA8(boundBox());
-    t4Vector dir = Sub_171FA8(*pos, center);
+    t4Vector dir = Vec4Sub(*pos, center);
     t4Vector outsidePos = *pos;
     t4Vector lastInsidePos = center;
     float k = 2.0f;
     while (containsPoint(&outsidePos)) {
         lastInsidePos = outsidePos;
-        t4Vector off = Scale_171FA8(dir, k);
-        outsidePos = Add_171FA8(center, off);
+        t4Vector off = Vec4Scale(dir, k);
+        outsidePos = Vec4Add(center, off);
         k += k;
     }
-    float len = Length_171FA8(Sub_171FA8(outsidePos, lastInsidePos));
+    float len = Vec4Length(Vec4Sub(outsidePos, lastInsidePos));
     int n = (int)logf(len / step) + 1;
     for (int i = 0; i < n; i++) {
-        t4Vector testPos = Scale_171FA8(Add_171FA8(outsidePos, lastInsidePos), 0.5f);
+        t4Vector testPos = Vec4Scale(Vec4Add(outsidePos, lastInsidePos), 0.5f);
         if (containsPoint(&testPos)) {
             lastInsidePos = testPos;
         } else {
@@ -1210,58 +1143,6 @@ struct sXform_28F8 {
         R.m[3][3] = 1.0f; \
     }
 
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector Sub_28F8(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector Scale_28F8(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "o"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float Dot_28F8(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 extern int cCTVolumeBox_containsPoint_initFlag;              // guard of the static axis table below
 extern t4Vector D_004C5480[3];      // static local: the three box axes
 
@@ -1299,8 +1180,8 @@ extern "C" bool cCTVolumeBox_containsPoint(const sXform_28F8* t, const t4Vector*
     vu0MulVecRow3_28F8(&toLocal, sVec4_28F8(sVec3_28F8(-t->pos.x, -t->pos.y, -t->pos.z), 1.0f));
     t4Vector localPt = vu0MulVec2_28F8(&toLocal, *pt);
     localPt.w = 1.0f;
-    t4Vector dmin = Sub_28F8(localPt, sVec4_28F8(sVec3_28F8(-t->size.x, -t->size.y, -t->size.z), 1.0f));
-    t4Vector dmax = Sub_28F8(localPt, sVec4_28F8(t->size.x, t->size.y, t->size.z, 1.0f));
+    t4Vector dmin = Vec4Sub(localPt, sVec4_28F8(sVec3_28F8(-t->size.x, -t->size.y, -t->size.z), 1.0f));
+    t4Vector dmax = Vec4Sub(localPt, sVec4_28F8(t->size.x, t->size.y, t->size.z, 1.0f));
     if (cCTVolumeBox_containsPoint_initFlag == 0) {
         D_004C5480[0] = t4vect_XAxis;
         D_004C5480[1] = t4vect_YAxis_28F8;
@@ -1308,12 +1189,12 @@ extern "C" bool cCTVolumeBox_containsPoint(const sXform_28F8* t, const t4Vector*
         cCTVolumeBox_containsPoint_initFlag = 1;
     }
     for (int i = 0; i < 3; i++) {
-        t4Vector n = Scale_28F8(D_004C5480[i], -1.0f);
-        float planeDist = Dot_28F8(n, dmin);
+        t4Vector n = Vec4ScaleOffsettable(D_004C5480[i], -1.0f);
+        float planeDist = Vec4Dot(n, dmin);
         if (planeDist > 0.0f) {
             return false;
         }
-        planeDist = Dot_28F8(D_004C5480[i], dmax);
+        planeDist = Vec4Dot(D_004C5480[i], dmax);
         if (planeDist > 0.0f) {
             return false;
         }
@@ -1528,51 +1409,6 @@ extern t4Vector t4vect_ZAxis_32E8 __asm__("t4vect_ZAxis");
 extern "C" float func_0031C228(float x);
 extern "C" void fSinCos(float* sout, float* cout, float x);
 
-// PORT: PS2-only VU0 inline asm (dst += b).
-static inline void AddEq_1732E8(t4Vector& dst, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(dst)
-        : "m"(dst), "m"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4Vector Sub_1732E8(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (v * s).
-static inline t4Vector Scale_1732E8(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "o"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
 // PORT: sqrt.s (sqrtf without errno check)
 static inline float Sqrt_1732E8(float x)
 {
@@ -1646,8 +1482,8 @@ void cTriggerAlgorithm::snap(int key)
         cCameraTarget* frontTarget = Target;
         riderFront = frontTarget->getFront();
     }
-    AddEq_1732E8(focusPos, Scale_1732E8(t4vect_ZAxis_32E8, HeightOffset));
-    AddEq_1732E8(focusPos, Scale_1732E8(riderFront, LeadDistance));
+    Vec4AddInPlaceSplit(focusPos, Vec4ScaleOffsettable(t4vect_ZAxis_32E8, HeightOffset));
+    Vec4AddInPlaceSplit(focusPos, Vec4ScaleOffsettable(riderFront, LeadDistance));
     Heading = wrap_1732E8(Atan2_1732E8(riderFront.y, riderFront.x));
     float frontPitch = Atan2_1732E8(riderFront.z, Len2_1732E8(sVec2(riderFront.x, riderFront.y)));
     float mm = -PitchOffset * 0.01745329424738884f;
@@ -1659,7 +1495,7 @@ void cTriggerAlgorithm::snap(int key)
     dir.y = cosPitch * sinHeading;
     dir.z = -sinPitch;
     dir.w = 0.0f;
-    Position = Sub_1732E8(focusPos, Scale_1732E8(dir, IdealDist));
+    Position = Vec4Sub(focusPos, Vec4ScaleOffsettable(dir, IdealDist));
     update();
 }
 #endif
@@ -1700,51 +1536,6 @@ extern t4Vector t4vect_ZAxis_36E0 __asm__("t4vect_ZAxis");
 extern "C" float func_0031C228(float x);
 extern "C" void fSinCos(float* s, float* c, float angle);
 
-// PORT: PS2-only VU0 inline asm (d += b).
-static inline void AddEq_1736E0(t4Vector& d, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %0\n"
-        "lqc2      $vf4, %1\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(d)
-        : "m"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (d = v * s).
-static inline void ScaleTo_1736E0(t4Vector& d, const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "o"(v), "f"(s)
-        : "memory");
-    d = r;
-}
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4Vector Sub_1736E0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
 // PORT: PS2-only VU0 inline asm (a - b); g++ named-return-value extension.
 static inline t4Vector SubN_1736E0(const t4Vector& a, const t4Vector& b) return r
 {
@@ -1756,27 +1547,6 @@ static inline t4Vector SubN_1736E0(const t4Vector& a, const t4Vector& b) return 
         : "=m"(r)
         : "m"(a), "m"(b)
         : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float Length_1736E0(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
 }
 
 // PORT: sqrt.s (sqrtf without errno check)
@@ -1856,25 +1626,25 @@ void cTriggerAlgorithm::update()
     t4Vector riderFront = Target->getFront();
     {
         t4Vector scaledVec;
-        ScaleTo_1736E0(scaledVec, t4vect_ZAxis_36E0, HeightOffset);
-        AddEq_1736E0(focusPos, scaledVec);
-        ScaleTo_1736E0(scaledVec, riderFront, LeadDistance);
-        AddEq_1736E0(focusPos, scaledVec);
+        Vec4ScaleOffsettableOutCopy(scaledVec, t4vect_ZAxis_36E0, HeightOffset);
+        Vec4AddInPlace(focusPos, scaledVec);
+        Vec4ScaleOffsettableOutCopy(scaledVec, riderFront, LeadDistance);
+        Vec4AddInPlace(focusPos, scaledVec);
     }
     CamTargetPos = focusPos;
-    t4Vector toFocus = Sub_1736E0(focusPos, Position);
+    t4Vector toFocus = Vec4Sub(focusPos, Position);
     float yawD = Atan2_1736E0(toFocus.y, toFocus.x);
     float yawC = Atan2_1736E0(riderFront.y, riderFront.x);
     float diff = Wrap_1736E0(yawC) - yawD;
     float wd = Wrap_1736E0(diff);
-    float len3 = Length_1736E0(toFocus);
+    float len3 = Vec4Length(toFocus);
     float dd = IdealDist - len3;
     float yawN = yawD + wd * HeadingAdjustRate * 0.01666666753590107f;
     float dist;
     if (Abs_1736E0(dd) > 5000.0f) {
         dist = len3 + dd;
     } else {
-        float k = Length_1736E0(riderVel) * 0.007199999410659075f + 8.0f;
+        float k = Vec4Length(riderVel) * 0.007199999410659075f + 8.0f;
         float x;
         if (k >= 20.0f) {
             x = dd * k * 0.01666666753590107f;
@@ -1898,7 +1668,7 @@ void cTriggerAlgorithm::update()
     dir.w = 0.0f;
     {
         t4Vector scaledVec;
-        ScaleTo_1736E0(scaledVec, dir, dist);
+        Vec4ScaleOffsettableOutCopy(scaledVec, dir, dist);
         n = SubN_1736E0(focusPos, scaledVec);
     }
     Position = n;
@@ -2111,85 +1881,6 @@ extern t4Vector t4vect_ZAxis_4200 __asm__("t4vect_ZAxis");
 
 extern "C" float func_0031C228(float x);
 
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4Vector Add_174200(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (d = a + b).
-static inline void AddTo_174200(t4Vector& d, const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    d = r;
-}
-
-// PORT: PS2-only VU0 inline asm (d = v * s).
-static inline void ScaleTo_174200(t4Vector& d, const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "o"(v), "f"(s)
-        : "memory");
-    d = r;
-}
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4Vector Sub_174200(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (v * s).
-static inline t4Vector Scale_174200(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "o"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
 // PORT: sqrt.s (sqrtf without errno check)
 static inline float Sqrt_174200(float x)
 {
@@ -2253,17 +1944,17 @@ void cBoundedAlgorithm::update()
         float k = LeadDistance;
         t4Vector leadOffset;
         t4Vector riderFront = Target->getFront();
-        ScaleTo_174200(leadOffset, riderFront, k);
-        AddTo_174200(leadPos, riderPos, leadOffset);
+        Vec4ScaleOffsettableOutCopy(leadOffset, riderFront, k);
+        Vec4AddOutCopy(leadPos, riderPos, leadOffset);
         t4Vector heightLift;
-        ScaleTo_174200(heightLift, t4vect_ZAxis_4200, HeightOffset);
-        AddTo_174200(lookTarget, leadPos, heightLift);
+        Vec4ScaleOffsettableOutCopy(heightLift, t4vect_ZAxis_4200, HeightOffset);
+        Vec4AddOutCopy(lookTarget, leadPos, heightLift);
     }
     CamTargetPos = lookTarget;
     {
         BoundAction->BoundObj->limitPoint(&Position);
     }
-    t4Vector toTarget = Sub_174200(lookTarget, Position);
+    t4Vector toTarget = Vec4Sub(lookTarget, Position);
     Heading = Atan2_174200(toTarget.y, toTarget.x);
     Pitch = Atan2_174200(toTarget.z, Len2_174200(sVec2(toTarget.x, toTarget.y)));
 }
@@ -2285,85 +1976,6 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cBoundedAlgorithm_snap);
 extern t4Vector t4vect_ZAxis_44B0 __asm__("t4vect_ZAxis");
 
 extern "C" float func_0031C228(float x);
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4Vector Add_1744B0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (d = a + b).
-static inline void AddTo_1744B0(t4Vector& d, const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    d = r;
-}
-
-// PORT: PS2-only VU0 inline asm (d = v * s).
-static inline void ScaleTo_1744B0(t4Vector& d, const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "o"(v), "f"(s)
-        : "memory");
-    d = r;
-}
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4Vector Sub_1744B0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (v * s).
-static inline t4Vector Scale_1744B0(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "o"(v), "f"(s)
-        : "memory");
-    return r;
-}
 
 // PORT: sqrt.s (sqrtf without errno check)
 static inline float Sqrt_1744B0(float x)
@@ -2431,11 +2043,11 @@ void cBoundedAlgorithm::snap(int subjectId)
         float k = LeadDistance;
         t4Vector leadOffset;
         t4Vector riderFront = Target->getFront();
-        ScaleTo_1744B0(leadOffset, riderFront, k);
-        AddTo_1744B0(leadPos, riderPos, leadOffset);
+        Vec4ScaleOffsettableOutCopy(leadOffset, riderFront, k);
+        Vec4AddOutCopy(leadPos, riderPos, leadOffset);
         t4Vector heightLift;
-        ScaleTo_1744B0(heightLift, t4vect_ZAxis_44B0, HeightOffset);
-        AddTo_1744B0(lookTarget, leadPos, heightLift);
+        Vec4ScaleOffsettableOutCopy(heightLift, t4vect_ZAxis_44B0, HeightOffset);
+        Vec4AddOutCopy(lookTarget, leadPos, heightLift);
     }
     cCTActionBoundedCam* act2 = BoundAction;
     IdealDist = act2->IdealDist;
@@ -2447,7 +2059,7 @@ void cBoundedAlgorithm::snap(int subjectId)
     {
         BoundAction->BoundObj->limitPoint(&Position);
     }
-    t4Vector toTarget = Sub_1744B0(lookTarget, Position);
+    t4Vector toTarget = Vec4Sub(lookTarget, Position);
     Heading = Atan2_1744B0(toTarget.y, toTarget.x);
     Pitch = Atan2_1744B0(toTarget.z, Len2_1744B0(sVec2(toTarget.x, toTarget.y)));
 }
@@ -4489,38 +4101,6 @@ void cSPOKEChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* out)
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cSPOKEChaseAlgorithm_getRiderPosition);
 #ifdef SKIP_ASM
 
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector ctScale_00177EF8(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector ctAdd_00177EF8(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
 /**
  * Returns the point the SPOKE camera follows: 20 % of the rider's slot-5 vector and 80 % of the target position.
  *
@@ -4532,8 +4112,8 @@ static inline t4Vector ctAdd_00177EF8(const t4Vector& a, const t4Vector& b)
 t4Vector cSPOKEChaseAlgorithm::getRiderPosition()
 {
     t4Vector* riderPos = Target->Rider->getPosition();
-    return ctAdd_00177EF8(ctScale_00177EF8(*riderPos, 0.19999998807907104f),
-                          ctScale_00177EF8(Target->getPosition(), 0.800000011920929f));
+    return Vec4Add(Vec4Scale(*riderPos, 0.19999998807907104f),
+                   Vec4Scale(Target->getPosition(), 0.800000011920929f));
 }
 #endif
 
@@ -4549,78 +4129,10 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cSPOKEChaseAlgorithm_getDesir
 
 extern t4Vector t4vect_ZAxis_7FC0 __asm__("t4vect_ZAxis");
 
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector ctScale_00177EF8_7FC0(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector ctAdd_00177EF8_7FC0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
 // (prototype from their definition at line 4013)
 extern "C" t4Vector cSPOKEChaseAlgorithm_getRiderPosition_7FC0(void* self) __asm__("cSPOKEChaseAlgorithm_getRiderPosition");
 
 int cRider_getMotionState_7FC0(void*) __asm__("cRider_getMotionState__FPv");
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector ctSub_7FC0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float ctLength_7FC0(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
 
 // PORT: PS2-only VU0 inline asm (vector *= 1/len).
 static inline void ctDivEq_7FC0(t4Vector& v, float len)
@@ -4636,23 +4148,6 @@ static inline void ctDivEq_7FC0(t4Vector& v, float len)
         "sqc2      $vf5, %0\n"
         : "=m"(v), "=&r"(t)
         : "m"(v), "f"(len));
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar, vector by address).
-static inline t4Vector ctScaleP_7FC0(const t4Vector* v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "o"(*v), "f"(s)
-        : "memory");
-    return r;
 }
 
 /**
@@ -4674,22 +4169,22 @@ t4Vector cSPOKEChaseAlgorithm::getDesiredPosition(const t4Vector& in)
         dir = Target->getHandplantSplineTangent();
     else
         dir = in;
-    float len = ctLength_7FC0(dir);
+    float len = Vec4Length(dir);
     if (len < 0.009999999776482582f)
         dir = Target->getFront();
     else
         ctDivEq_7FC0(dir, len);
-    t4Vector lookDir = ctAdd_00177EF8_7FC0(ctScale_00177EF8_7FC0(LastLookDir, 0.9599999785423279f),
-                                           ctScale_00177EF8_7FC0(dir, 0.04000002145767212f));
-    len = ctLength_7FC0(lookDir);
+    t4Vector lookDir = Vec4Add(Vec4Scale(LastLookDir, 0.9599999785423279f),
+                               Vec4Scale(dir, 0.04000002145767212f));
+    len = Vec4Length(lookDir);
     if (len < 0.019999999552965164f)
         lookDir = dir;
     else
         ctDivEq_7FC0(lookDir, len);
     LastLookDir = lookDir;
-    t4Vector desiredPos = ctSub_7FC0(ctAdd_00177EF8_7FC0(cSPOKEChaseAlgorithm_getRiderPosition_7FC0(this),
-                                                         ctScaleP_7FC0(&t4vect_ZAxis_7FC0, 30.0f)),
-                                     ctScale_00177EF8_7FC0(lookDir, 250.0f));
+    t4Vector desiredPos = Vec4Sub(Vec4Add(cSPOKEChaseAlgorithm_getRiderPosition_7FC0(this),
+                                          Vec4ScaleOffsettable(&t4vect_ZAxis_7FC0, 30.0f)),
+                                  Vec4Scale(lookDir, 250.0f));
     return desiredPos;
 }
 #endif
@@ -4723,104 +4218,6 @@ struct sCamInfo {
 extern "C" void cLookAtChaseAlgorithm_setupChaseData_8208(void* self, sCamInfo* out, float a, float b, float c, float d,
                               float e, float f, float g, float h) __asm__("cLookAtChaseAlgorithm_setupChaseData");
 
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4Vector Sub_8208(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (*v * s).
-static inline t4Vector ScaleP_8208(const t4Vector* v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "o"(*v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float Length_8208(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4Vector Add_8208(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (v * s).
-static inline t4Vector Scale_8208(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (dst = a + b).
-static inline void AddD_8208(t4Vector& dst, const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    dst = r;
-}
 
 // PORT: PS2 sqrt.s asm helper; use sqrtf on PC.
 static inline float Sqrt_8208(float x)
@@ -4850,8 +4247,8 @@ void cSPOKEChaseAlgorithm::update()
                   0.8513929843902588f, 0.8500000238418579f, 0.9700000286102295f, 0.10000000149011612f,
                   0.6000000238418579f);
     *(float*)this = 0.7853981852531433f;
-    t4Vector scratchVec = Sub_8208(CamTargetPos, Position);
-    float len = Length_8208(scratchVec);
+    t4Vector scratchVec = Vec4Sub(CamTargetPos, Position);
+    float len = Vec4Length(scratchVec);
     float distFrac;
     if (len >= 150.0f) {
         if (len <= 1500.0f) {
@@ -4867,12 +4264,12 @@ void cSPOKEChaseAlgorithm::update()
         keepWeight = Sqrt_8208(keepWeight);
     }
     {
-        t4Vector keptEye = Scale_8208(Position, keepWeight);
+        t4Vector keptEye = Vec4Scale(Position, keepWeight);
         float newWeight = 1.0f - keepWeight;
-        AddD_8208(scratchVec, keptEye, Scale_8208(f_177FC0_8208(this, info.dir), newWeight));
+        Vec4AddOutCopy(scratchVec, keptEye, Vec4Scale(f_177FC0_8208(this, info.dir), newWeight));
         Position = scratchVec;
     }
-    AddD_8208(scratchVec, f_177EF8_8208(this), ScaleP_8208(&t4vect_ZAxis_8208, 37.0f));
+    Vec4AddOutCopy(scratchVec, f_177EF8_8208(this), Vec4ScaleOffsettable(&t4vect_ZAxis_8208, 37.0f));
     CamTargetPos = scratchVec;
 }
 #endif
@@ -4911,38 +4308,6 @@ extern "C" t4Vector f_177FC0_1783E0(void* self, const t4Vector& v) __asm__("cSPO
 extern "C" t4Vector f_177EF8_1783E0(void* self) __asm__("cSPOKEChaseAlgorithm_getRiderPosition");
 
 
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4Vector Add_1783E0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (*v * s).
-static inline t4Vector ScaleP_1783E0(const t4Vector* v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "o"(*v), "f"(s)
-        : "memory");
-    return r;
-}
-
 /**
  * Snaps the SPOKE chase camera straight to its subject when @p id is the AI index of the rider it follows.
  *
@@ -4961,8 +4326,8 @@ void cSPOKEChaseAlgorithm::snap(int id)
         LastLookDir = subject->getFront();
         subject = Target;
         Position = f_177FC0_1783E0(((cCameraAlgorithm_cVirt*)this), subject->getVelocity());
-        CamTargetPos = Add_1783E0(f_177EF8_1783E0(((cCameraAlgorithm_cVirt*)this)), ScaleP_1783E0(&t4vect_ZAxis_83E0,
-                37.0f));
+        CamTargetPos = Vec4Add(f_177EF8_1783E0(((cCameraAlgorithm_cVirt*)this)),
+                               Vec4ScaleOffsettable(&t4vect_ZAxis_83E0, 37.0f));
         f_166C60_1783E0(((cCameraAlgorithm_cVirt*)this), id);
         cLookAtChaseAlgorithm_setupInitialCamDir(((cCameraAlgorithm_cVirt*)this), 559.7440185546875f, 300.0f);
         ((cCameraAlgorithm_cVirt*)this)->update();
@@ -5038,94 +4403,6 @@ void cSUPERPIPEChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* 
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cSUPERPIPEChaseAlgorithm_getIdealPosition);
 #ifdef SKIP_ASM
 
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4Vector Sub_1785F0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4Vector Add_1785F0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (v * s).
-static inline t4Vector Scale_1785F0(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (normalize via rsqrt).
-static inline t4Vector Normalize_1785F0(const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float Dot_1785F0(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 // The unit declares cSUPERPIPEChaseAlgorithm_getIdealPosition later with its own vector type; bind this body by asm label.
 extern "C" t4Vector cSUPERPIPEChaseAlgorithm_getIdealPosition_impl(char* self) __asm__("cSUPERPIPEChaseAlgorithm_getIdealPosition");
 
@@ -5139,10 +4416,10 @@ extern "C" t4Vector cSUPERPIPEChaseAlgorithm_getIdealPosition_impl(char* self) _
  */
 t4Vector cSUPERPIPEChaseAlgorithm::getIdealPosition()
 {
-    t4Vector dir = Normalize_1785F0(Sub_1785F0(Point1, Point2));
-    t4Vector rel = Sub_1785F0(Target->getPosition(), Point1);
-    t4Vector off = Scale_1785F0(dir, Dot_1785F0(rel, dir) / Dot_1785F0(dir, dir));
-    t4Vector res = Sub_1785F0(Add_1785F0(Point1, off), Scale_1785F0(dir, 1500.0f));
+    t4Vector dir = Vec4Normalize(Vec4Sub(Point1, Point2));
+    t4Vector rel = Vec4Sub(Target->getPosition(), Point1);
+    t4Vector off = Vec4Scale(dir, Vec4Dot(rel, dir) / Vec4Dot(dir, dir));
+    t4Vector res = Vec4Sub(Vec4Add(Point1, off), Vec4Scale(dir, 1500.0f));
     return res;
 }
 #endif
@@ -5160,38 +4437,6 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cSUPERPIPEChaseAlgorithm_getI
 extern t4Vector t4vect_ZAxis_8758 __asm__("t4vect_ZAxis");
 
 
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4Vector Add_178758(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (*v * s).
-static inline t4Vector ScaleP_178758(const t4Vector* v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "o"(*v), "f"(s)
-        : "memory");
-    return r;
-}
-
 /**
  * Returns the SUPERPIPE camera's ideal look-at point: the target position (slot 1) 100 units lower.
  *
@@ -5199,7 +4444,7 @@ static inline t4Vector ScaleP_178758(const t4Vector* v, float s)
  */
 t4Vector cSUPERPIPEChaseAlgorithm::getIdealTargetPos()
 {
-    return Add_178758(Target->getPosition(), ScaleP_178758(&t4vect_ZAxis_8758, -100.0f));
+    return Vec4Add(Target->getPosition(), Vec4ScaleOffsettable(&t4vect_ZAxis_8758, -100.0f));
 }
 #endif
 
@@ -5215,74 +4460,6 @@ extern t4Vector t4vect_XAxis;
 // The per-frame camera input record (0x70 bytes) that cLookAtChaseAlgorithm_setupChaseData_87E0 (camera/camera) fills from the target.
 extern "C" void cLookAtChaseAlgorithm_setupChaseData_87E0(void* self, sCamInfo* out, float a, float b, float c, float d,
                               float e, float f, float g, float h) __asm__("cLookAtChaseAlgorithm_setupChaseData");
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4Vector Sub_1787E0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (*v * s).
-static inline t4Vector ScaleP_1787E0(const t4Vector* v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "o"(*v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (in-place vector times scalar).
-static inline void ScaleEq_1787E0(t4Vector& v, float s)
-{
-    int t;
-    __asm__(
-        "mfc1      %1, %2\n"
-        "lqc2      $vf4, %0\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(v), "=&r"(t)
-        : "f"(s)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float Length_1787E0(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
 
 /**
  * Runs one frame of the SUPERPIPE camera: eye on the pipe's axis, aimed just below the rider, at most 600 away.
@@ -5301,13 +4478,13 @@ void cSUPERPIPEChaseAlgorithm::update()
     *(float*)this = 0.7853981852531433f;
     Position = getIdealPosition();
     CamTargetPos = getIdealTargetPos();
-    t4Vector look = Sub_1787E0(CamTargetPos, Position);
-    float len = Length_1787E0(look);
+    t4Vector look = Vec4Sub(CamTargetPos, Position);
+    float len = Vec4Length(look);
     if (len < 1.0f) {
-        look = ScaleP_1787E0(&t4vect_XAxis, 600.0f);
+        look = Vec4ScaleOffsettable(&t4vect_XAxis, 600.0f);
     } else if (len > 600.0f) {
-        ScaleEq_1787E0(look, 600.0f / len);
-        Position = Sub_1787E0(CamTargetPos, look);
+        Vec4ScaleInPlace(look, 600.0f / len);
+        Position = Vec4Sub(CamTargetPos, look);
     }
 }
 #endif
@@ -5348,132 +4525,6 @@ void cSUPERPIPEChaseAlgorithm::snap(int id)
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cPOST_RACE_1ChaseAlgorithm_cPOST_RACE_1ChaseAlgorithm);
 #ifdef SKIP_ASM
 
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4Vector Sub_1789E8(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4Vector Add_1789E8(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (v * s).
-static inline t4Vector Scale_1789E8(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (normalize via rsqrt).
-static inline t4Vector Normalize_1789E8(const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float Length_1789E8(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (in-place vector divided by scalar).
-static inline void DivEq_1789E8(t4Vector& v, float s)
-{
-    int t;
-    __asm__(
-        "mfc1      %1, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %0\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf4, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(v), "=&r"(t)
-        : "f"(s)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float Dot_1789E8(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 extern t4Vector t4vect_XAxis_v1789E8 __asm__("t4vect_XAxis");
 
 /**
@@ -5490,13 +4541,13 @@ cPOST_RACE_1ChaseAlgorithm::cPOST_RACE_1ChaseAlgorithm(cRiderCameraTarget* src)
     t4Vector* startDir = ((&StartDir));
     AlgorithmType = CAMERA_ALGORITHM_CHASE_POST_RACE_1;
     AgeInFrames = 0;
-    t4Vector dir = (Length_1789E8(src->getVelocity()) > 1.0f) ? Normalize_1789E8(src->getVelocity())
+    t4Vector dir = (Vec4Length(src->getVelocity()) > 1.0f) ? Vec4Normalize(src->getVelocity())
                                                               : src->getFront();
     *startDir = dir;
     StartDir.z = 0.0f;
-    float len = Length_1789E8(*(&StartDir));
+    float len = Vec4Length(*(&StartDir));
     if (len > 0.009999999776482582f)
-        DivEq_1789E8(*(&StartDir), len);
+        Vec4DivInPlace(*(&StartDir), len);
     else
         *(&StartDir) = t4vect_XAxis_v1789E8;
 }
@@ -5556,77 +4607,6 @@ extern t4Vector t4vect_ZAxis;
 extern "C" void cLookAtChaseAlgorithm_setupChaseData(void* self, cChaseSetup* out, float a, float b, float c, float d,
                               float e, float f, float g, float h);
 
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector ctScale_00178BB0(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector ctAdd_00178BB0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector ctSub_00178BB0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (v rotated by quaternion q).
-static inline t4Vector ctRot_00178BB0(const t4Vector& q, const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vsub.w    $vf8, $vf8, $vf8\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vopmula.xyz ACC, $vf4, $vf6\n"
-        "vopmsub.xyz $vf7, $vf6, $vf4\n"
-        "vmulaw.xyz ACC, $vf5, $vf0w\n"
-        "vmaddaw.xyz ACC, $vf6, $vf4w\n"
-        "vmaddaw.xyz ACC, $vf6, $vf4w\n"
-        "vmaddaw.xyz ACC, $vf7, $vf0w\n"
-        "vmaddw.xyz $vf8, $vf7, $vf0w\n"
-        "sqc2      $vf8, %0\n"
-        : "=m"(r)
-        : "m"(q), "m"(v)
-        : "memory");
-    return r;
-}
-
 // PORT: PS2-only inline asm (EE cvt.w.s truncates in the FPU; the C cast goes through a GPR).
 static inline float ffloor_00178BB0(float x)
 {
@@ -5676,8 +4656,8 @@ void cPOST_RACE_1ChaseAlgorithm::update()
     float angle = (1.0f - fCos(ang)) * 0.7482788562774658f + -0.7482788562774658f;
     angle -= ffloor_00178BB0(angle * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
     t4Vector rotation = AxisAngle_00178BB0(t4vect_ZAxis, angle);
-    t4Vector look = ctRot_00178BB0(rotation, *(&StartDir));
-    *(&CamTargetPos) = ctAdd_00178BB0(Target->getPosition(), ctScale_00178BB0(t4vect_ZAxis, -3.0f));
+    t4Vector look = QuatRotate(rotation, *(&StartDir));
+    *(&CamTargetPos) = Vec4Add(Target->getPosition(), Vec4Scale(t4vect_ZAxis, -3.0f));
     int multi = SSXApp->Game->AI->NumberOfRidersAllocated >= 2;
     float multiplayerHeight = 0.0f;
     if (multi) {
@@ -5688,8 +4668,8 @@ void cPOST_RACE_1ChaseAlgorithm::update()
         multiplayerDistance = 200.0f;
     }
     *(&Position) =
-        ctAdd_00178BB0(ctSub_00178BB0(*(&CamTargetPos), ctScale_00178BB0(look, multiplayerDistance + 126.0f)),
-                       ctScale_00178BB0(t4vect_ZAxis, multiplayerHeight + -27.0f));
+        Vec4Add(Vec4Sub(*(&CamTargetPos), Vec4Scale(look, multiplayerDistance + 126.0f)),
+                Vec4Scale(t4vect_ZAxis, multiplayerHeight + -27.0f));
 }
 #endif
 

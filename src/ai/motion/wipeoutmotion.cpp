@@ -1,5 +1,6 @@
 #include "common.h"
 #include "minmax.h"
+#include "vu0.h"
 #include "world/instancerecord.h"
 #include "intersect/worldrider.h"
 #include "bx/math3d.h"
@@ -321,72 +322,6 @@ INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_stepThrownBoard);
 #ifdef SKIP_ASM
 
 
-// PORT: PS2-only VU0 inline asm (vector * scalar).
-static inline void vu0Scale_6F30(t4Vector& out, const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    out = r;
-}
-
-// PORT: PS2-only VU0 inline asm (in-place vector * scalar).
-static inline void vu0ScaleEq_6F30(t4Vector& v, float s)
-{
-    int t;
-    __asm__(
-        "mfc1      %1, %2\n"
-        "lqc2      $vf4, %0\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(v), "=&r"(t)
-        : "f"(s)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (a += b).
-static inline void vu0AddEq_6F30(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %0\n"
-        "lqc2      $vf4, %1\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(a)
-        : "m"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float vu0Length_6F30(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
 // PORT: PS2-only VU0 inline asm (quaternion derivative 0.5 * (0, w) * q).
 static inline void vu0QuatDeriv_6F30(t4Vector& out, const t4Vector& q, const t4Vector& w)
 {
@@ -413,25 +348,6 @@ static inline void vu0QuatDeriv_6F30(t4Vector& out, const t4Vector& q, const t4V
     out = r;
 }
 
-// PORT: PS2-only VU0 inline asm (in-place normalize).
-static inline void vu0NormalizeEq_6F30(t4Vector& v)
-{
-    __asm__(
-        "lqc2      $vf3, %0\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(v)
-        :
-        : "memory");
-}
-
 /**
  * Moves the thrown board one tick while the rider's root pose override is on (mUseRootPoseOverride).
  *
@@ -447,28 +363,28 @@ void cWipeoutMotion::stepThrownBoard()
     }
     float dt = mTimeScale * 0.01666666753590107f;
     t4Vector tmp;
-    vu0Scale_6F30(tmp, BoardVelocity, dt);
-    vu0AddEq_6F30(mRootPoseOverridePos, tmp);
+    Vec4ScaleOutCopy(tmp, BoardVelocity, dt);
+    Vec4AddInPlace(mRootPoseOverridePos, tmp);
     t4Vector v2;
     v2.x = BoardVelocity.x * -0.20000000298023224f;
     v2.y = BoardVelocity.y * -0.20000000298023224f;
     v2.z = -1800.0f;
     v2.w = 0.0f;
-    vu0Scale_6F30(tmp, v2, dt);
-    vu0AddEq_6F30(BoardVelocity, tmp);
-    float len = vu0Length_6F30(BoardVelocity);
+    Vec4ScaleOutCopy(tmp, v2, dt);
+    Vec4AddInPlace(BoardVelocity, tmp);
+    float len = Vec4Length(BoardVelocity);
     if (3333.33349609375f < len) {
-        vu0ScaleEq_6F30(BoardVelocity, 3333.33349609375f / len);
+        Vec4ScaleInPlace(BoardVelocity, 3333.33349609375f / len);
     }
-    vu0ScaleEq_6F30(BoardAngVelocity, 1.0f - dt * 0.5f);
+    Vec4ScaleInPlace(BoardAngVelocity, 1.0f - dt * 0.5f);
     vu0QuatDeriv_6F30(v2, mRootPoseOverrideRot, BoardAngVelocity);
-    vu0Scale_6F30(tmp, v2, dt);
+    Vec4ScaleOutCopy(tmp, v2, dt);
     cRider* r = this;
     r->mRootPoseOverrideRot.x += tmp.x;
     r->mRootPoseOverrideRot.y += tmp.y;
     r->mRootPoseOverrideRot.z += tmp.z;
     r->mRootPoseOverrideRot.w += tmp.w;
-    vu0NormalizeEq_6F30(mRootPoseOverrideRot);
+    Vec4NormalizeInPlace(mRootPoseOverrideRot);
 }
 #endif
 
@@ -482,47 +398,6 @@ extern "C" void cRiderSphereTree_ApplyOffset_137138(void* tree, const t4Vector* 
 extern "C" void fSinCos(float* s, float* c, float angle);
 float AIrandf(float lo, float hi);
 extern t4Vector t4vect_Zero_137138 __asm__("t4vect_Zero");
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float vu0Dot_137138(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float vu0Length_137138(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
 
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline t4Vector vu0Scale_137138(const t4Vector& v, const float& s)
@@ -539,33 +414,6 @@ static inline t4Vector vu0Scale_137138(const t4Vector& v, const float& s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a += b).
-static inline void vu0AddEq_137138(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %0\n"
-        "lqc2      $vf4, %1\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(a)
-        : "m"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (v *= s).
-static inline void vu0ScaleEq_137138(t4Vector& v, float s)
-{
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(v), "=&r"(t)
-        : "m"(v), "f"(s));
 }
 
 // t4Vector built from its four components.
@@ -611,35 +459,35 @@ void cWipeoutMotion::resolveThrownBoard()
         return;
     }
     t4Vector push = vu0Scale_137138(vu0Scale_137138(hit.Inorm, 1.100000023841858f), d);
-    vu0AddEq_137138(self->mRootPoseOverridePos, push);
+    Vec4AddInPlace(self->mRootPoseOverridePos, push);
     cRiderSphereTree_ApplyOffset_137138(((void*)self->BoardSphereTree), &push);
     // The binary copies the segment back into the local before moving it (the copy is never read).
     seg = self->BoardIntersectBox;
-    vu0AddEq_137138(self->BoardIntersectBox.MinPoint, push);
-    vu0AddEq_137138(self->BoardIntersectBox.MaxPoint, push);
-    float v = vu0Dot_137138(vu0Scale_137138(hit.Inorm, -1.0f), self->BoardVelocity);
+    Vec4AddInPlace(self->BoardIntersectBox.MinPoint, push);
+    Vec4AddInPlace(self->BoardIntersectBox.MaxPoint, push);
+    float v = Vec4Dot(vu0Scale_137138(hit.Inorm, -1.0f), self->BoardVelocity);
     if (555.5555419921875f <= v || hit.Inorm.z < 0.800000011920929f) {
         float k = v * 0.5f;
         if (k < 27.77777862548828f)
             k = 27.77777862548828f;
         t4Vector impulse = vu0Scale_137138(hit.Inorm, v + k);
-        vu0AddEq_137138(self->BoardVelocity, impulse);
+        Vec4AddInPlace(self->BoardVelocity, impulse);
         if (hit.Inst != 0) {
             cInstanceNode* o = hit.Inst->m_pActiveNode;
             if (o != 0) {
                 o->applyForce(hit, vu0Scale_137138(impulse, (float)SSXApp->TimerHz * -0.05000000074505806f));
             }
         }
-        vu0ScaleEq_137138(self->BoardAngVelocity, 0.8500000238418579f);
-        if (vu0Length_137138(self->BoardAngVelocity) < 12.56637191772461f) {
+        Vec4ScaleInPlaceSplitNoClobber(self->BoardAngVelocity, 0.8500000238418579f);
+        if (Vec4Length(self->BoardAngVelocity) < 12.56637191772461f) {
             float pitch = AIrandf(-1.5707963705062866f, 1.5707963705062866f);
             float yaw = AIrandf(-3.1415927410125732f, 3.1415927410125732f);
             float sp, cp, sy, cy;
             fSinCos(&sp, &cp, pitch);
             fSinCos(&sy, &cy, yaw);
             float deg = AIrandf(45.0f, 180.0f);
-            vu0AddEq_137138(self->BoardAngVelocity,
-                            vu0Scale_137138(t4VectorCtor(cp * sy, cp * cy, sp, 0.0f), deg * 0.01745329424738884f));
+            Vec4AddInPlace(self->BoardAngVelocity,
+                           vu0Scale_137138(t4VectorCtor(cp * sy, cp * cy, sp, 0.0f), deg * 0.01745329424738884f));
         }
     } else {
         if (hit.Inst != 0) {
@@ -819,82 +667,6 @@ extern "C" void cRider_updateBoundBox(void* rider, int a1);
 extern "C" void cRider_checkObjectCollisions(void* rider, int a1);
 extern "C" void cRider_checkOpponentCollisions(void* rider);
 
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float vu0Dot_137860(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0Scale_137860(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector vu0Sub_137860(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a += b).
-static inline void vu0AddEq_137860(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %0\n"
-        "lqc2      $vf4, %1\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(a)
-        : "m"(b));
-}
-
-// PORT: PS2-only VU0 inline asm (a -= b).
-static inline void vu0SubEq_137860(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %0\n"
-        "lqc2      $vf4, %1\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(a)
-        : "m"(b));
-}
-
 static inline bool isHuman_137860(cRider* rider)
 {
     return rider->isHuman();
@@ -932,8 +704,8 @@ void cWipeoutMotion::resolveAirMotion()
         float height = 0.0f;
         if (groundParam >= 0.4000000059604645f)
         {
-            vn = vu0Dot_137860(mVelocity, hitB.Inorm);
-            height = vu0Dot_137860(vu0Sub_137860(mPosition, hitB.Ipos), hitB.Inorm);
+            vn = Vec4Dot(mVelocity, hitB.Inorm);
+            height = Vec4Dot(Vec4Sub(mPosition, hitB.Ipos), hitB.Inorm);
         }
         if (groundParam >= 0.4000000059604645f && vn <= 0.0f && height <= 10.0f)
         {
@@ -947,34 +719,34 @@ void cWipeoutMotion::resolveAirMotion()
             mGroundNormal = hitB.Inorm;
             mSurfaceType = hitB.Stype;
             mGroundContactPoint = hitB.Ipos;
-            SnowOffset = vu0Dot_137860(vu0Sub_137860(mPosition, hitB.Ipos), mGroundNormal);
-            t4Vector impulse = vu0Scale_137860(mGroundNormal, -vn);
-            vu0AddEq_137860(mVelocity, impulse);
+            SnowOffset = Vec4Dot(Vec4Sub(mPosition, hitB.Ipos), mGroundNormal);
+            t4Vector impulse = Vec4Scale(mGroundNormal, -vn);
+            Vec4AddInPlaceNoClobber(mVelocity, impulse);
             if (hitB.Inst != 0)
             {
                 cInstanceNode* hitOwner = hitB.Inst->m_pActiveNode;
                 if (((char*)hitOwner) != 0)
                 {
-                    hitOwner->applyForce(hitB, vu0Scale_137860(vu0Scale_137860(impulse, -1.0f), (float)SSXApp->TimerHz));
+                    hitOwner->applyForce(hitB, Vec4Scale(Vec4Scale(impulse, -1.0f), (float)SSXApp->TimerHz));
                 }
             }
-            float pen = vu0Dot_137860(vu0Sub_137860(mPosition, hitB.Ipos), hitB.Inorm);
+            float pen = Vec4Dot(Vec4Sub(mPosition, hitB.Ipos), hitB.Inorm);
             if (pen < 0.0f)
             {
-                cRider_moveFromCollision(static_cast<cRider*>(this), vu0Scale_137860(hitB.Inorm, -pen));
+                cRider_moveFromCollision(static_cast<cRider*>(this), Vec4Scale(hitB.Inorm, -pen));
             }
             *(int*)this = 0;
         }
         else
         {
-            t4Vector push = vu0Scale_137860(vu0Scale_137860(hitA.Inorm, 1.100000023841858f), depth);
+            t4Vector push = Vec4Scale(Vec4Scale(hitA.Inorm, 1.100000023841858f), depth);
             cRider_moveFromCollision(static_cast<cRider*>(this), push);
-            if (groundParam < 0.0f || vu0Dot_137860(hitB.Inorm, hitA.Inorm) < 0.8999999761581421f)
+            if (groundParam < 0.0f || Vec4Dot(hitB.Inorm, hitA.Inorm) < 0.8999999761581421f)
             {
-                float normSpeed = vu0Dot_137860(hitA.Inorm, mVelocity);
+                float normSpeed = Vec4Dot(hitA.Inorm, mVelocity);
                 if (normSpeed < 0.0f)
                 {
-                    vu0SubEq_137860(mVelocity, vu0Scale_137860(hitA.Inorm, normSpeed));
+                    Vec4SubInPlaceNoClobber(mVelocity, Vec4Scale(hitA.Inorm, normSpeed));
                 }
             }
             cAirPredictor_startLaunchIntoAir(mAirPredictor, &mPosition, &mVelocity,
@@ -1002,172 +774,6 @@ void cRiderHandler_recordSprayBurst_137D18(void* self, void* a, void* b, int c, 
 extern "C" int cRider_checkForReset(void* rider, int a, int b);
 extern "C" void cRider_updateOrientationImplicit(void*);
 extern t4Vector t4vect_ZAxis;
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float vu0Length_137D18(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float vu0Dot_137D18(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0Scale_137D18(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "o"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector divided by scalar).
-static inline t4Vector vu0Div_137D18(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %2\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf4, $vf4, Q\n"
-        "sqc2      $vf4, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector vu0Sub_137D18(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector vu0Add_137D18(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (normalize via rsqrt).
-static inline t4Vector vu0Normalize_137D18(const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a += b).
-static inline void vu0AddEq_137D18(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %0\n"
-        "lqc2      $vf4, %1\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(a)
-        : "m"(b));
-}
-
-// PORT: PS2-only VU0 inline asm (a -= b).
-static inline void vu0SubEq_137D18(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %0\n"
-        "lqc2      $vf4, %1\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(a)
-        : "m"(b));
-}
-
-// PORT: PS2-only VU0 inline asm (v *= s).
-static inline void vu0ScaleEq_137D18(t4Vector& v, float s)
-{
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(v), "=&r"(t)
-        : "m"(v), "f"(s));
-}
 
 static inline float lerp_137D18(const sCurvePt_137D18& a, const sCurvePt_137D18& b, float x)
 {
@@ -1235,18 +841,18 @@ static inline t4Vector getFront_137D18(cRider* rider)
 // Wipeout tumble: damps the spin, slides along the ground with surface friction, then re-probes the ground.
 void cWipeoutMotion::stepGroundMotion()
 {
-    float len = vu0Length_137D18(RiderAngVelocity);
-    float vl = vu0Length_137D18(mVelocity) * 0.012500000186264515f;
+    float len = Vec4Length(RiderAngVelocity);
+    float vl = Vec4Length(mVelocity) * 0.012500000186264515f;
     float dt = mTimeScale * 0.01666666753590107f;
     float nl = len + (vl - len) * 5.0f * dt;
     if (0.0010000000474974513f < len)
-        vu0ScaleEq_137D18(RiderAngVelocity, nl / len);
+        Vec4ScaleInPlaceSplitNoClobber(RiderAngVelocity, nl / len);
     tSurfData* mat = &materials_137D18()[mSurfaceType];
-    t4Vector netVelocity = vu0Sub_137D18(mVelocity, GroundVelocity);
-    float vn = vu0Dot_137D18(netVelocity, mGroundNormal);
-    t4Vector n = vu0Scale_137D18(mGroundNormal, vn);
-    t4Vector tang = vu0Sub_137D18(netVelocity, n);
-    float tl = vu0Length_137D18(tang);
+    t4Vector netVelocity = Vec4Sub(mVelocity, GroundVelocity);
+    float vn = Vec4Dot(netVelocity, mGroundNormal);
+    t4Vector n = Vec4ScaleOffsettable(mGroundNormal, vn);
+    t4Vector tang = Vec4Sub(netVelocity, n);
+    float tl = Vec4Length(tang);
     float fric = curve_137D18(mat, tl * 0.035999998450279236f) * 3.0f + 1.5f;
     if (tl < 1111.111083984375f
         && (mUseRootPoseOverride != 0
@@ -1260,15 +866,15 @@ void cWipeoutMotion::stepGroundMotion()
     fric *= clamp_137D18(mGroundNormal.z + 0.30000001192092896f, 0.0f, 1.0f);
     if (1.0f / dt < fric)
         fric = 1.0f / dt;
-    t4Vector grav = vu0Scale_137D18(t4vect_ZAxis, -1800.0f);
-    t4Vector drag = vu0Scale_137D18(tang, -fric);
-    t4Vector acc = vu0Add_137D18(grav, drag);
-    vu0AddEq_137D18(mPosition, vu0Scale_137D18(mVelocity, dt));
-    vu0AddEq_137D18(mVelocity, vu0Scale_137D18(acc, dt));
-    float sp = vu0Length_137D18(mVelocity);
+    t4Vector grav = Vec4ScaleOffsettable(t4vect_ZAxis, -1800.0f);
+    t4Vector drag = Vec4ScaleOffsettable(tang, -fric);
+    t4Vector acc = Vec4Add(grav, drag);
+    Vec4AddInPlaceNoClobber(mPosition, Vec4ScaleOffsettable(mVelocity, dt));
+    Vec4AddInPlaceNoClobber(mVelocity, Vec4ScaleOffsettable(acc, dt));
+    float sp = Vec4Length(mVelocity);
     if (3333.33349609375f < sp)
-        vu0ScaleEq_137D18(mVelocity, 3333.33349609375f / sp);
-    t4Vector dir = vu0Normalize_137D18(vu0Add_137D18(getFront_137D18(this), vu0Scale_137D18(mVelocity,
+        Vec4ScaleInPlaceSplitNoClobber(mVelocity, 3333.33349609375f / sp);
+    t4Vector dir = Vec4Normalize(Vec4Add(getFront_137D18(this), Vec4ScaleOffsettable(mVelocity,
             0.0036000001709908247f)));
     static_cast<cRider*>(this)->alignRiderAxis(mGroundNormal, dir, mTimeScale * 2.0f,
                                                mTimeScale * 6.632251739501953f);
@@ -1279,25 +885,25 @@ void cWipeoutMotion::stepGroundMotion()
         mGroundNormal = hit.Inorm;
         mSurfaceType = hit.Stype;
         mGroundContactPoint = hit.Ipos;
-        SnowOffset = vu0Dot_137D18(vu0Sub_137D18(mPosition, hit.Ipos), mGroundNormal);
+        SnowOffset = Vec4Dot(Vec4Sub(mPosition, hit.Ipos), mGroundNormal);
         float lim = mAnimModel->ScaleVect.x * mat->PowderDepth3G;
-        float pen = vu0Dot_137D18(vu0Sub_137D18(mPosition, hit.Ipos), hit.Inorm);
+        float pen = Vec4Dot(Vec4Sub(mPosition, hit.Ipos), hit.Inorm);
         if (pen < -lim) {
-            float spd = vu0Length_137D18(hit.Ivel);
-            float vn2 = vu0Dot_137D18(mVelocity, hit.Inorm);
+            float spd = Vec4Length(hit.Ivel);
+            float vn2 = Vec4Dot(mVelocity, hit.Inorm);
             if (vn2 < 0.0f)
-                vu0SubEq_137D18(mVelocity, vu0Scale_137D18(hit.Inorm, vn2));
-            vu0SubEq_137D18(mPosition, vu0Scale_137D18(hit.Inorm, pen + lim));
+                Vec4SubInPlaceNoClobber(mVelocity, Vec4ScaleOffsettable(hit.Inorm, vn2));
+            Vec4SubInPlaceNoClobber(mPosition, Vec4ScaleOffsettable(hit.Inorm, pen + lim));
             cRiderHandler_recordSprayBurst_137D18(mRiderHandler, &hit, &hit.Inorm, hit.Stype, spd);
         } else if (pen < 0.0f) {
-            float spd = vu0Length_137D18(mVelocity);
-            vu0AddEq_137D18(mVelocity, vu0Scale_137D18(mGroundNormal,
-                    dt * (pen * -2700.0f / lim - vu0Dot_137D18(mVelocity, mGroundNormal))));
+            float spd = Vec4Length(mVelocity);
+            Vec4AddInPlaceNoClobber(mVelocity, Vec4ScaleOffsettable(mGroundNormal,
+                    dt * (pen * -2700.0f / lim - Vec4Dot(mVelocity, mGroundNormal))));
             cRiderHandler_recordSprayBurst_137D18(mRiderHandler, &hit, &hit.Inorm, hit.Stype, spd);
         } else if (10.0f < pen) {
-            float vn3 = vu0Dot_137D18(mVelocity, mGroundNormal);
+            float vn3 = Vec4Dot(mVelocity, mGroundNormal);
             if (vn3 < 0.0f)
-                vu0SubEq_137D18(mVelocity, vu0Scale_137D18(mGroundNormal, vn3));
+                Vec4SubInPlaceNoClobber(mVelocity, Vec4ScaleOffsettable(mGroundNormal, vn3));
             cAirPredictor_startLaunchIntoAir(mAirPredictor, &mPosition, &mVelocity,
                     3333.33349609375f);
             ForceNaturalAir = 1;
@@ -1305,7 +911,7 @@ void cWipeoutMotion::stepGroundMotion()
         if (hit.Inst != 0) {
             cInstanceNode* hitOwner = hit.Inst->m_pActiveNode;
             if (hitOwner != 0) {
-                hitOwner->applyForce(hit, vu0Div_137D18(vu0Add_137D18(vu0Sub_137D18(netVelocity, mVelocity),
+                hitOwner->applyForce(hit, Vec4Div(Vec4Add(Vec4Sub(netVelocity, mVelocity),
                         GroundVelocity), dt));
             }
         }
@@ -1334,112 +940,6 @@ extern "C" void cRider_checkObjectCollisions(void* rider, int a1);
 extern "C" void cRider_checkOpponentCollisions(void* rider);
 extern t4Vector t4vect_Zero_138640 __asm__("t4vect_Zero");
 
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float vu0Dot_138640(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float vu0Length_138640(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0Scale_138640(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector vu0Sub_138640(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (normalize via rsqrt).
-static inline t4Vector vu0Normalize_138640(const t4Vector& v)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (a += b).
-static inline void vu0AddEq_138640(t4Vector& a, const t4Vector& b)
-{
-    __asm__(
-        "lqc2      $vf3, %0\n"
-        "lqc2      $vf4, %1\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(a)
-        : "m"(b));
-}
-
 static inline float clamp_138640(float v, float lo, float hi)
 {
     return lo <= v ? MinOf(v, hi) : lo;
@@ -1467,23 +967,23 @@ void cWipeoutMotion::resolveGroundMotion()
     sph.rejectNormal = mGroundNormal;
     float depth = cOverlapList_terrainIntersect1(mOverlapList, &sph, &hit, mWallHint);
     if (0.0f <= depth) {
-        float dot = vu0Dot_138640(mGroundNormal, hit.Inorm);
+        float dot = Vec4Dot(mGroundNormal, hit.Inorm);
         if (-0.9998999834060669f < dot) {
             if (dot < 0.0f)
-                hit.Inorm = vu0Normalize_138640(vu0Sub_138640(hit.Inorm, vu0Scale_138640(mGroundNormal, dot)));
+                hit.Inorm = Vec4Normalize(Vec4Sub(hit.Inorm, Vec4Scale(mGroundNormal, dot)));
             if (hit.Inst != 0) {
                 cInstanceNode* hitOwner = hit.Inst->m_pActiveNode;
                 if (hitOwner != 0) {
                     hitOwner->updateIntersectInfo(hit);
                 }
             }
-            t4Vector push = vu0Scale_138640(vu0Scale_138640(hit.Inorm, 1.100000023841858f), depth);
+            t4Vector push = Vec4Scale(Vec4Scale(hit.Inorm, 1.100000023841858f), depth);
             cRider_moveFromCollision(static_cast<cRider*>(this), push);
-            t4Vector netVelocity = vu0Sub_138640(mVelocity, hit.Ivel);
-            float dot2 = vu0Dot_138640(vu0Scale_138640(hit.Inorm, -1.0f), netVelocity);
+            t4Vector netVelocity = Vec4Sub(mVelocity, hit.Ivel);
+            float dot2 = Vec4Dot(Vec4Scale(hit.Inorm, -1.0f), netVelocity);
             if (0.0f <= dot2) {
                 float k = clamp_138640(dot2 * 0.5f, 27.77777862548828f, 555.5555419921875f);
-                vu0AddEq_138640(mVelocity, vu0Scale_138640(hit.Inorm, dot2 + k));
+                Vec4AddInPlaceNoClobber(mVelocity, Vec4Scale(hit.Inorm, dot2 + k));
             }
         }
     }
@@ -1494,7 +994,7 @@ void cWipeoutMotion::resolveGroundMotion()
         ForceNaturalAir = 0;
         *(int*)this = 1;
     }
-    if (vu0Length_138640(mVelocity) < 50.0f)
+    if (Vec4Length(mVelocity) < 50.0f)
         mVelocity = t4vect_Zero_138640;
 }
 
@@ -1504,51 +1004,6 @@ void cWipeoutMotion::resolveGroundMotion()
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_intersectGround);
 #ifdef SKIP_ASM
 extern "C" float cOverlapList_terrainIntersect1(void* world, void* seg, void* hit, tIntHint* hint);
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0Scale_138960(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector vu0Sub_138960(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector vu0Add_138960(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
 
 
 /**
@@ -1566,7 +1021,7 @@ static inline t4Vector vu0Add_138960(const t4Vector& a, const t4Vector& b)
 float cWipeoutMotion::intersectGround(tIntersectInfo* hit, t4Vector* dir)
 {
     t4Vector* pt = &mPosition;
-    cWorldLine seg(vu0Sub_138960(*pt, vu0Scale_138960(*dir, 200.0f)), vu0Add_138960(*pt, vu0Scale_138960(*dir, 200.0f)),
+    cWorldLine seg(Vec4SubNoClobber(*pt, Vec4Scale(*dir, 200.0f)), Vec4AddNoClobber(*pt, Vec4Scale(*dir, 200.0f)),
                    0.574999988079071f, kIntPrecision_High);
     cRider* probeRider = this;
     float hitDist = cOverlapList_terrainIntersect1(probeRider->mOverlapList, &seg, hit, probeRider->mLineHint);

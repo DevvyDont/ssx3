@@ -1,4 +1,5 @@
 #include "common.h"
+#include "vu0.h"
 #include "world/world.h"
 #include "vtable.h"
 #include "worldpainter/quadtree.h"
@@ -2531,39 +2532,6 @@ extern "C" void cWorldPainterMan_render_impl(cWorldPainterMan_B6E0* self) {
 //100%
 INCLUDE_ASM("bx/seg_1BA100", cWorldPainterMan_render1);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4Vector qtAdd_B928(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (v / s).
-static inline t4Vector qtDiv_B928(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %2\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf4, $vf4, Q\n"
-        "sqc2      $vf4, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
 
 /**
  * Draws a world-painter quad tree recursively: each leaf's rectangle as a five-point outline.
@@ -2586,7 +2554,7 @@ static inline t4Vector qtDiv_B928(const t4Vector& v, float s)
 void cWorldPainterMan::render1(cQuadTree* tree, tQuadTreeNode* node, tBxVertex* verts, t4Vector* lo, t4Vector* hi)
 {
     if (node->m_bits.m_flags[0] & 1) {
-        t4Vector mid = qtDiv_B928(qtAdd_B928(*lo, *hi), 2.0f);
+        t4Vector mid = Vec4Div(Vec4Add(*lo, *hi), 2.0f);
         t4Vector leftEdgeMid;
         leftEdgeMid.x = lo->x;
         leftEdgeMid.y = mid.y;

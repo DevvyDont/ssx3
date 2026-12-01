@@ -1,4 +1,5 @@
 #include "common.h"
+#include "vu0.h"
 #include "main/gameviewman.h"
 #include "camera/trigger/cameratriggeractions.h"
 #include "bx/math3d.h"
@@ -356,27 +357,6 @@ INCLUDE_ASM("camera/cameraalgorithms", cSimpleCamera_getPitch);
 
 extern "C" float func_0031C128(float x);
 
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float cSimpleCamera_getPitch_Length(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
 /**
  * Returns the camera's pitch: the arcsine (func_0031C128) of z over the length of the axis Pose's quaternion turns y
  * onto.
@@ -390,7 +370,7 @@ float cSimpleCamera::getPitch()
     look.y = 1.0f - 2.0f * (Pose.Q.z * Pose.Q.z + Pose.Q.x * Pose.Q.x);
     look.z = 2.0f * (Pose.Q.y * Pose.Q.z + Pose.Q.w * Pose.Q.x);
     look.w = 0;
-    return func_0031C128(look.z / cSimpleCamera_getPitch_Length(look));
+    return func_0031C128(look.z / Vec4Length(look));
 }
 #endif
 

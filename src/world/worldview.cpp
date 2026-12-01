@@ -1,4 +1,5 @@
 #include "common.h"
+#include "vu0.h"
 #include "bx/math3d.h"
 #include "be/beinterface.h"
 #include "visualfx/lensfx.h"
@@ -309,26 +310,6 @@ struct sSecInfo_9BB8 {
 
 struct sSection_9BB8;
 
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float Dot_9BB8(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 static inline int overlap_9BB8(const t4Vector* c, const tBxBSPNode* s)
 {
     int r = 0;
@@ -364,14 +345,14 @@ void cWorldView::recursiveIsValid(tBxBSPNode* sec, t4Vector* box, int* ok)
         }
     }
     if (sec->m_pInChild != 0) {
-        if (Dot_9BB8((*(t4Vector*)&sec->m_v4SplitPlaneIn), box[0]) < 0.0f) {
+        if (Vec4Dot((*(t4Vector*)&sec->m_v4SplitPlaneIn), box[0]) < 0.0f) {
             recursiveIsValid(sec->m_pInChild, box, ok);
             if (*ok == 0)
                 return;
         }
     }
     if (sec->m_pOutChild != 0) {
-        if (Dot_9BB8((*(t4Vector*)&sec->m_v4SplitPlaneOut), box[1]) < 0.0f)
+        if (Vec4Dot((*(t4Vector*)&sec->m_v4SplitPlaneOut), box[1]) < 0.0f)
             recursiveIsValid(sec->m_pOutChild, box, ok);
     }
 }
@@ -532,26 +513,6 @@ extern "C" bool cWorldCache_isPageLoaded(void* self, int a1);
 extern "C" void cWorldCache_touchPage(void* self, int i, float f);
 
 
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float Dot_A028(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 static inline int overlap_A028(const t4Vector* c, const tBxBSPNode* s)
 {
     int r = 0;
@@ -606,11 +567,11 @@ void cWorldView::recursiveTreeFocus(tBxBSPNode* sec_, int cam, int loaded)
         cWorldCache_touchPage(mp_WorldCache, sec_->m_pHull->m_uiHullIndex, w);
     }
     if (sec_->m_pInChild != 0) {
-        if (Dot_A028((*(t4Vector*)&sec_->m_v4SplitPlaneIn), m_StreamFocus[cam].m_FocusBox.MinPoint) < 0.0f)
+        if (Vec4Dot((*(t4Vector*)&sec_->m_v4SplitPlaneIn), m_StreamFocus[cam].m_FocusBox.MinPoint) < 0.0f)
             recursiveTreeFocus(sec_->m_pInChild, cam, loaded);
     }
     if (sec_->m_pOutChild != 0) {
-        if (Dot_A028((*(t4Vector*)&sec_->m_v4SplitPlaneOut), m_StreamFocus[cam].m_FocusBox.MaxPoint) < 0.0f)
+        if (Vec4Dot((*(t4Vector*)&sec_->m_v4SplitPlaneOut), m_StreamFocus[cam].m_FocusBox.MaxPoint) < 0.0f)
             recursiveTreeFocus(sec_->m_pOutChild, cam, loaded);
     }
 }

@@ -1,5 +1,6 @@
 #include "common.h"
 #include "minmax.h"
+#include "vu0.h"
 #include "be/beinterface.h"
 #include "be/beintoption.h"
 #include "path/basepath.h"
@@ -664,58 +665,6 @@ extern "C" float cRider_calculateAheadDist(cRider* self, int arg1);
 extern "C" float cPath_intersectPath(void* path, void* a1, void* a2, void* a3, int n);
 
 
-// PORT: PS2-only VU0 inline asm (vector length).
-static inline float vu0Length_10D410(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0Scale_10D410(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector vu0Add_10D410(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 static inline int speedLimit_10D410(int kind)
 {
     if (kind == 1) {
@@ -773,7 +722,7 @@ float cComputer::scorePath(cAIPath* tgt)
     if (mShouldTakeShortcuts == 0 && solo != 0) {
         return 0.0f;
     }
-    float speed = vu0Length_10D410(*(&this->cGroundMotion::mVelocity)) * 0.035999998450279236f;
+    float speed = Vec4Length(*(&this->cGroundMotion::mVelocity)) * 0.035999998450279236f;
     if (lvl == cAIPath::PS_SpeedLimit) {
         if ((float)speedLimit_10D410(kind) < speed) {
             return 0.0f;
@@ -784,11 +733,11 @@ float cComputer::scorePath(cAIPath* tgt)
         }
     }
     cRider* rider = this;
-    float len = vu0Length_10D410(*(&rider->mVelocity));
+    float len = Vec4Length(*(&rider->mVelocity));
     float total = 22.0f;
     float lookAheadSec = rider->calculateAheadDist(1) / len;
-    t4Vector pos = vu0Add_10D410(*(&this->cGroundMotion::mPosition),
-            vu0Scale_10D410(*(&this->cGroundMotion::mVelocity), lookAheadSec));
+    t4Vector pos = Vec4AddNoClobber(*(&this->cGroundMotion::mPosition),
+            Vec4Scale(*(&this->cGroundMotion::mVelocity), lookAheadSec));
     t4Vector out;
     float distOut;
     cPath_intersectPath(tgt, &pos, &out, &distOut, 1);
@@ -2172,21 +2121,6 @@ extern "C" void cAI_UpdateAggression(cAI* self);
 extern "C" void cAI_UpdateRankingPlacement(cAI* self);
 
 
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector sub_0010F560(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
 static inline float atan2_0010F560(float y, float x)
 {
     if (x == 0.0f) {
@@ -2254,7 +2188,7 @@ void cAI::UpdateGroupAI()
             if (Riders[i]->mRelations[j].mValid == 0) {
                 continue;
             }
-            t4Vector delta = sub_0010F560(*Riders[i]->getPosition(), *Riders[j]->getPosition());
+            t4Vector delta = Vec4Sub(*Riders[i]->getPosition(), *Riders[j]->getPosition());
             float dist;
             float dx = delta.x;
             float dy = delta.y;
@@ -3270,37 +3204,6 @@ void cRider_putAt_112180(void* self, t4Vector* a, t4Vector* b, int n, float t) _
 extern "C" float cPath_intersectPath1(void* path, void* a1, void* a2, void* a3, void* hint, int n);
 t4Vector cPath_getPathPos_112180(void* path, int* inRange, float t) __asm__("cPath_getPathPos");
 
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0Scale_112180(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector add-assign).
-static inline void vu0AddEq_112180(t4Vector& dst, t4Vector b)
-{
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        ".set pop\n"
-        : "=m"(dst)
-        : "m"(dst), "m"(b));
-}
-
 /**
  * Attaches the rider to its start point's track and AI paths, optionally placing it at the start gate first.
  *
@@ -3330,7 +3233,7 @@ void cRider::initPath(int flag)
         pos.y = startPoint->Pos.y;
         pos.z = startPoint->Pos.z;
         pos.w = 1.0f;
-        vu0AddEq_112180(pos, vu0Scale_112180(dir, cRider_getStartGateHorizOffset((char*)this)));
+        Vec4AddInPlaceSplitByValueNoReorder(pos, Vec4ScaleNoClobber(dir, cRider_getStartGateHorizOffset((char*)this)));
         cRider_putAt_112180(((char*)this), &pos, &dir, 5, 0.0f);
     }
     mAIPathHint->NodeID = -1;
@@ -3573,91 +3476,6 @@ extern "C" int cPathSys_getNearTrackPaths(void* tree, void* pos, cTrackPath** ou
 extern "C" float cPath_intersectPath(void* path, void* a1, void* a2, void* a3, int n);
 t4Vector cPath_getPathPos_1127F0(void* path, int* inRange, float t) __asm__("cPath_getPathPos");
 
-// PORT: PS2-only VU0 inline asm (vector length).
-static inline float vu0Length_1127F0(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0Scale_1127F0(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector vu0Add_1127F0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector vu0Sub_1127F0(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float vu0Dot_1127F0(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 /**
  * Picks the best track path near the rider, optionally ignoring the current one.
  *
@@ -3677,14 +3495,14 @@ void cRider::checkTrackPathSwitch(int skipCur)
     cTrackPath* paths[3];
     t4Vector out;
     t4Vector pos;
-    float len = vu0Length_1127F0(*(&mVelocity));
+    float len = Vec4Length(*(&mVelocity));
     void* best = TrackPath;
     float bestD = 9.999999933815813e+36f;
     if (len == 0.0f) {
         pos = *(&mPosition);
     } else {
         float aheadScale = calculateAheadDist(1) / len;
-        pos = vu0Add_1127F0(*(&mPosition), vu0Scale_1127F0(*(&mVelocity), aheadScale));
+        pos = Vec4AddNoClobber(*(&mPosition), Vec4ScaleNoClobber(*(&mVelocity), aheadScale));
     }
     int n = cPathSys_getNearTrackPaths(gPaths, &pos, paths, 3);
     for (int i = 0; i < n; i++) {
@@ -3699,9 +3517,9 @@ void cRider::checkTrackPathSwitch(int skipCur)
             }
         }
         nearParam += 796.0f;
-        t4Vector aheadDelta = vu0Sub_1127F0(pos, cPath_getPathPos_1127F0(paths[i], 0, nearParam));
-        t4Vector nearDelta = vu0Sub_1127F0(*(&mPosition), out);
-        float dist = vu0Dot_1127F0(nearDelta, nearDelta) + vu0Dot_1127F0(aheadDelta, aheadDelta);
+        t4Vector aheadDelta = Vec4SubNoClobber(pos, cPath_getPathPos_1127F0(paths[i], 0, nearParam));
+        t4Vector nearDelta = Vec4SubNoClobber(*(&mPosition), out);
+        float dist = Vec4Dot(nearDelta, nearDelta) + Vec4Dot(aheadDelta, aheadDelta);
         if (dist < bestD) {
             best = paths[i];
             bestD = dist;
@@ -3722,57 +3540,6 @@ extern "C" float cPath_intersectPath1(void* path, void* a1, void* a2, void* a3, 
 extern "C" float cPath_intersectPath(void* path, void* a1, void* a2, void* a3, int n);
 t4Vector cPath_getPathPos_112A50(void* path, int* inRange, float t) __asm__("cPath_getPathPos");
 
-// PORT: PS2-only VU0 inline asm (vector length).
-static inline float vu0Length_112A50(const t4Vector& v)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0Scale_112A50(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector vu0Add_112A50(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 // PORT: PS2-only VU0 inline asm (vector subtract).
 static inline t4Vector vu0Sub_112A50(const t4Vector& a, const t4Vector& b)
 {
@@ -3783,26 +3550,6 @@ static inline t4Vector vu0Sub_112A50(const t4Vector& a, const t4Vector& b)
         "vsub.xyzw $vf5, $vf3, $vf4\n"
         "sqc2      $vf5, %0\n"
         : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float vu0Dot_112A50(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
         : "m"(a), "m"(b));
     return r;
 }
@@ -3827,14 +3574,14 @@ void cRider::checkAIPathSwitch(int keep)
     cAIPath* paths[6];
     t4Vector out;
     t4Vector pos;
-    float len = vu0Length_112A50(*(&mVelocity));
+    float len = Vec4Length(*(&mVelocity));
     cAIPath* best = 0;
     float bestD = 9.999999933815813e+36f;
     float bestW = -1.0f;
     if (len == 0.0f) {
         pos = *(&mPosition);
     } else {
-        pos = vu0Add_112A50(*(&mPosition), vu0Scale_112A50(*(&mVelocity), 796.0f / len));
+        pos = Vec4AddNoClobber(*(&mPosition), Vec4ScaleNoClobber(*(&mVelocity), 796.0f / len));
     }
     int n = cPathSys_getNearAIPaths(gPaths, &pos, paths, 6, 0);
     for (int i = 0; i < n; i++) {
@@ -3848,7 +3595,7 @@ void cRider::checkAIPathSwitch(int keep)
         }
         t4Vector aheadDelta = vu0Sub_112A50(pos, cPath_getPathPos_112A50(paths[i], 0, nearParam + 796.0f));
         t4Vector nearDelta = vu0Sub_112A50(*(&mPosition), out);
-        float dist = vu0Dot_112A50(nearDelta, nearDelta) + vu0Dot_112A50(aheadDelta, aheadDelta);
+        float dist = Vec4Dot(nearDelta, nearDelta) + Vec4Dot(aheadDelta, aheadDelta);
         if (isComputer() == true) {
             dist = scorePath(paths[i]);
             if (bestW < dist) {
@@ -3891,40 +3638,6 @@ extern "C" float cPath_intersectPath1(void* path, void* a1, void* a2, void* a3, 
 extern "C" float cPath_getLength(void* self);
 t4Vector cAIPath_getResetPos_112D58(void* path, float* t) __asm__("cAIPath_getResetPos");
 
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector vu0Sub_112D58(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float vu0Dot_112D58(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 /**
  * Moves the rider onto the nearest reset path, ready to be put back on the course.
  *
@@ -3953,9 +3666,9 @@ void cRider::switchToResetPath()
         if (isHuman() == 0 && len - 200.0f < nearParam)
             continue;
         float aheadParam = nearParam + 796.0f;
-        t4Vector aheadDelta = vu0Sub_112D58(*(&mPosition), cAIPath_getResetPos_112D58(paths[i], &aheadParam));
-        t4Vector nearDelta = vu0Sub_112D58(*(&mPosition), pos);
-        float dist = vu0Dot_112D58(nearDelta, nearDelta) + vu0Dot_112D58(aheadDelta, aheadDelta);
+        t4Vector aheadDelta = Vec4SubNoClobber(*(&mPosition), cAIPath_getResetPos_112D58(paths[i], &aheadParam));
+        t4Vector nearDelta = Vec4SubNoClobber(*(&mPosition), pos);
+        float dist = Vec4Dot(nearDelta, nearDelta) + Vec4Dot(aheadDelta, aheadDelta);
         if (dist < bestD)
         {
             best = paths[i];
