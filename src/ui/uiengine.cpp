@@ -448,7 +448,7 @@ void cUITextureBank::setData(const char* pShapeName, void* vdata)
     self->mpTextureTableHeader = (tUITextureTableHeader*)data;
     int n = data->count;
     self->mNumElements = n;
-    sUITexElem8138*& slot = ((sUITexElem8138*)self->mpElements);
+    sUITexElem8138*& slot = ((sUITexElem8138*&)self->mpElements);
     slot = new (str_UITextureELs, 0, 0) sUITexElem8138[n];
     memset(((sUITexElem8138*)self->mpElements), 0xFF, self->mNumElements * 4);
     int j;

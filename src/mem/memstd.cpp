@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "eevarargs.h"
 #include "bx/math3d.h"
 #include "ealib/shape.h"
 #include "mem/memstd.h"
@@ -473,13 +474,7 @@ extern "C" int MEMCLASS_link(int id, char* mem, int size)
 //100%
 INCLUDE_ASM("mem/memstd", DEBUG_trace);
 #ifdef SKIP_ASM
-// PORT: hand-rolled EE EABI va_start (gcc 2.95 va-mips.h form); use <stdarg.h> off-PS2.
-typedef char* DEBUG_trace_va_list;
-#define DEBUG_trace_va_start(ap)                                       \
-    (ap = (char*)__builtin_next_arg()                                    \
-          - (__builtin_args_info(2) < 8 ? (8 - __builtin_args_info(2)) * 8 : 0))
-
-extern "C" int vsprintf(char* dst, const char* fmt, char* ap);
+extern "C" int vsprintf(char* dst, const char* fmt, va_list ap);
 extern "C" void PRINT_string(int, char*);
 
 /**
@@ -493,9 +488,10 @@ extern "C" void PRINT_string(int, char*);
 extern "C" void DEBUG_trace(const char* fmt, ...)
 {
     char buf[0x200];
-    DEBUG_trace_va_list ap;
-    DEBUG_trace_va_start(ap);
+    va_list ap;
+    va_start(ap, fmt);
     vsprintf(buf, fmt, ap);
+    va_end(ap);
     PRINT_string(2, buf);
 }
 #endif

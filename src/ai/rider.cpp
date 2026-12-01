@@ -4483,8 +4483,9 @@ void cRider_setMotionState_impl(void* self, int v) __asm__("cRider_setMotionStat
 
 void cRider_putAt_34D0(void* self, t4Vector* a, t4Vector* b, int n, float t) __asm__("cRider_putAt");
 
-// PORT: PS2-only VU0 macro-mode asm (4x4 matrix times vector).
-// PORT: g++ named-return-value extension.
+// m (16 floats, rows 0-3) times v, as Mat4MulVec. The PS2 build's form is g++'s named return value: the asm
+// stores straight into the caller's result.
+#if EE_INLINE_ASM
 static inline t4Vector MatMulV_34D0(const char* m, const t4Vector& v) return r
 {
     __asm__(
@@ -4502,6 +4503,12 @@ static inline t4Vector MatMulV_34D0(const char* m, const t4Vector& v) return r
         : "r"(m), "o"(v)
         : "memory");
 }
+#else
+static inline t4Vector MatMulV_34D0(const char* m, const t4Vector& v)
+{
+    return Mat4MulVec((const t4Matrix*)m, v);
+}
+#endif /* EE_INLINE_ASM */
 
 
 /**
@@ -4592,8 +4599,9 @@ static inline sVec4 AxisAngle_3640(const sVec4& axis, float angle)
     return sVec4(s * axis.x, s * axis.y, s * axis.z, c);
 }
 
-// PORT: PS2-only VU0 macro-mode asm (4x4 matrix times vector).
-// PORT: g++ named-return-value extension.
+// m (16 floats, rows 0-3) times v, as Mat4MulVec. The PS2 build's form is g++'s named return value: the asm
+// stores straight into the caller's result.
+#if EE_INLINE_ASM
 static inline sVec4 MatMulV_3640(const char* m, const sVec4& v) return r
 {
     __asm__(
@@ -4611,6 +4619,13 @@ static inline sVec4 MatMulV_3640(const char* m, const sVec4& v) return r
         : "r"(m), "m"(v)
         : "memory");
 }
+#else
+static inline sVec4 MatMulV_3640(const char* m, const sVec4& v)
+{
+    t4Vector r = Mat4MulVec((const t4Matrix*)m, v);
+    return sVec4(r.x, r.y, r.z, r.w);
+}
+#endif /* EE_INLINE_ASM */
 
 // PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
 static inline sVec4 QuatMul_3640(const sVec4& a, const sVec4& b)

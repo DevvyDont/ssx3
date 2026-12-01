@@ -1,6 +1,8 @@
 #ifndef BX_BXSTRING_H
 #define BX_BXSTRING_H
 
+#include "eevarargs.h"
+
 // cBXString: EA's reference-counted string (an MFC CString clone: On Tour's method list has getBuffer/releaseBuffer,
 // lockBuffer/unlockBuffer, allocCopy, concatCopy, concatInPlace, copyBeforeWrite, allocBeforeWrite, spanIncluding ...).
 //
@@ -111,7 +113,7 @@ struct cBXString {
     cBXString* mid1(cBXString* other, int start, int count) __asm__("cBXString_mid1");
     cBXString* spanIncluding(cBXString* other, int ch) __asm__("cBXString_spanIncluding");
     cBXString* spanExcluding(cBXString* other, int ch) __asm__("cBXString_spanExcluding");
-    void vprintf(const char* fmt, char* args) __asm__("cBXString_vprintf");
+    void vprintf(const char* fmt, va_list args) __asm__("cBXString_vprintf");
     void trimRight() __asm__("cBXString_trimRight");
     void trimLeft() __asm__("cBXString_trimLeft");
     cBXString* operatorPlus(cBXString* left, cBXString* right) __asm__("cBXString_operatorPlus");

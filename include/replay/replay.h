@@ -253,6 +253,7 @@ struct cReplay {
     void setCurrentReplayCamera() __asm__("cReplay_setCurrentReplayCamera");
     void setupReplayCameras() __asm__("cReplay_setupReplayCameras");
     void setupGameCamerasOnExitReplay() __asm__("cReplay_setupGameCamerasOnExitReplay");
+    void setupGameCamerasOnExitInstantReplay() __asm__("cReplay_setupGameCamerasOnExitInstantReplay");
     void setupInstantReplayCameras() __asm__("cReplay_setupInstantReplayCameras");
     void init() __asm__("cReplay_init");
     void reset() __asm__("cReplay_reset");

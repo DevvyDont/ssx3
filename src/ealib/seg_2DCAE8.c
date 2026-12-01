@@ -1,4 +1,5 @@
 #include "common.h"
+#include "eevarargs.h"
 #include "ealib/hlafile.h"
 #include "ealib/filesys.h"
 #include "ealib/hlsfile.h"
@@ -581,9 +582,7 @@ extern int64_t func_00412550_C450(int) __asm__("litodp");
 extern signed char str_0123456789abcdef_C450[] __asm__("str_0123456789abcdef");
 extern signed char str_0123456789ABCDEF_C450[] __asm__("str_0123456789ABCDEF");
 
-#define VA_ARG_C450(ap, T) (*(T *)((ap += 8) - 8))
-
-void USTR_vsprintf_impl(unsigned short *dst, unsigned short *fmt, char *ap) __asm__("USTR_vsprintf");
+void USTR_vsprintf_impl(unsigned short *dst, unsigned short *fmt, va_list ap) __asm__("USTR_vsprintf");
 /**
  * Formats a wide-character (UTF-16) string printf-style into @p dst, with no length limit.
  *
@@ -595,7 +594,7 @@ void USTR_vsprintf_impl(unsigned short *dst, unsigned short *fmt, char *ap) __as
  * @param fmt  wide-character format
  * @param ap  the arguments (va_list)
  */
-void USTR_vsprintf_impl(unsigned short *dst, unsigned short *fmt, char *ap) {
+void USTR_vsprintf_impl(unsigned short *dst, unsigned short *fmt, va_list ap) {
     unsigned short lower[24];
     unsigned short upper[24];
     unsigned short fmtChar;
@@ -652,7 +651,7 @@ void USTR_vsprintf_impl(unsigned short *dst, unsigned short *fmt, char *ap) {
         }
         switch (fmtChar) {
         case '*':
-            width = VA_ARG_C450(ap, int);
+            width = va_arg(ap, int);
             fmtChar = *fmt++;
             break;
         case '1' ... '9':
@@ -667,7 +666,7 @@ void USTR_vsprintf_impl(unsigned short *dst, unsigned short *fmt, char *ap) {
             fmtChar = *fmt++;
             switch (fmtChar) {
             case '*':
-                prec = VA_ARG_C450(ap, int);
+                prec = va_arg(ap, int);
                 fmtChar = *fmt++;
                 break;
             case '1' ... '9':
@@ -682,50 +681,52 @@ void USTR_vsprintf_impl(unsigned short *dst, unsigned short *fmt, char *ap) {
         switch (fmtChar) {
         case 'c':
             count++;
-            *dst++ = (unsigned short)VA_ARG_C450(ap, int);
+            *dst++ = va_arg(ap, int);
             break;
         case 'C':
             count++;
-            { char ch = VA_ARG_C450(ap, char); *dst++ = ch; }
+            { char ch = va_arg(ap, int); *dst++ = ch; }
             break;
         case 'd':
         case 'i':
-            count += output_number_C450(&dst, func_00412550_C450(VA_ARG_C450(ap, int)), 10, flags, width, prec, lower);
+            count += output_number_C450(&dst, func_00412550_C450(va_arg(ap, int)), 10, flags, width, prec, lower);
             break;
         case 'o':
             flags |= 0x20;
-            count += output_number_C450(&dst, func_00412550_C450(VA_ARG_C450(ap, int)), 8, flags, width, prec, lower);
+            count += output_number_C450(&dst, func_00412550_C450(va_arg(ap, int)), 8, flags, width, prec, lower);
             break;
         case 'u':
             flags |= 0x20;
-            count += output_number_C450(&dst, func_00412550_C450(VA_ARG_C450(ap, int)), 10, flags, width, prec, lower);
+            count += output_number_C450(&dst, func_00412550_C450(va_arg(ap, int)), 10, flags, width, prec, lower);
             break;
         case 'x':
         case 'X':
             flags |= 0x20;
-            count += output_number_C450(&dst, func_00412550_C450(VA_ARG_C450(ap, int)), 16, flags, width, prec, fmtChar == 'x' ? lower : upper);
+            count += output_number_C450(&dst, func_00412550_C450(va_arg(ap, int)), 16, flags, width, prec,
+                                        fmtChar == 'x' ? lower : upper);
             break;
         case 'e':
         case 'E':
-            count += output_number_C450(&dst, VA_ARG_C450(ap, int64_t), 10, flags | 0x80, width, prec, lower);
+            count += output_number_C450(&dst, va_arg(ap, int64_t), 10, flags | 0x80, width, prec, lower);
             break;
         case 'g':
         case 'G':
-            count += output_number_C450(&dst, VA_ARG_C450(ap, int64_t), 10, flags | 0x100, width, prec, lower);
+            count += output_number_C450(&dst, va_arg(ap, int64_t), 10, flags | 0x100, width, prec, lower);
             break;
         case 'f':
-            count += output_number_C450(&dst, VA_ARG_C450(ap, int64_t), 10, flags | 0x40, width, prec, lower);
+            count += output_number_C450(&dst, va_arg(ap, int64_t), 10, flags | 0x40, width, prec, lower);
             break;
         case 'n':
-            *VA_ARG_C450(ap, int *) = count;
+            *va_arg(ap, int *) = count;
             break;
         case 'p':
         case 'P':
             flags |= 0x28;
-            count += output_number_C450(&dst, func_00412550_C450(VA_ARG_C450(ap, int)), 16, flags, 8, prec, fmtChar == 'p' ? lower : upper);
+            count += output_number_C450(&dst, func_00412550_C450(va_arg(ap, int)), 16, flags, 8, prec,
+                                        fmtChar == 'p' ? lower : upper);
             break;
         case 's': {
-            unsigned short *strArg = VA_ARG_C450(ap, unsigned short *);
+            unsigned short *strArg = va_arg(ap, unsigned short *);
             if (strArg != 0) {
                 unsigned short ch;
                 while ((ch = *strArg++) != 0) {
@@ -744,7 +745,7 @@ void USTR_vsprintf_impl(unsigned short *dst, unsigned short *fmt, char *ap) {
             break;
         }
         case 'S': {
-            char *strArg = VA_ARG_C450(ap, char *);
+            char *strArg = va_arg(ap, char *);
             if (strArg != 0) {
                 char ch;
                 while ((ch = *strArg++) != 0) {
@@ -776,12 +777,7 @@ void USTR_vsprintf_impl(unsigned short *dst, unsigned short *fmt, char *ap) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", USTR_sprintf);
 #ifdef SKIP_ASM
-extern void USTR_vsprintf(char *, const char *, char *);
-
-// PORT: hand-rolled EE EABI va_start (gcc 2.95 va-mips.h form); use <stdarg.h> off-PS2.
-#define USTR_sprintf_va_start(ap)                                        \
-    (ap = (char*)__builtin_next_arg()                                    \
-          - (__builtin_args_info(2) < 8 ? (8 - __builtin_args_info(2)) * 8 : 0))
+extern void USTR_vsprintf(char *, const char *, va_list);
 
 /**
  * Formats a 16-bit string printf-style.
@@ -792,9 +788,10 @@ extern void USTR_vsprintf(char *, const char *, char *);
  * @param fmt  the format string
  */
 void USTR_sprintf(char *dst, const char *fmt, ...) {
-    char *ap;
-    USTR_sprintf_va_start(ap);
+    va_list ap;
+    va_start(ap, fmt);
     USTR_vsprintf(dst, fmt, ap);
+    va_end(ap);
 }
 #endif
 
@@ -2385,7 +2382,7 @@ struct A_E928 { int size, malloc, free, cdMediaMode, cdNameLen, useDisc, cdRoot,
 struct B_E928 { int root, namelen, mmode, useDisc; };
 extern struct B_E928 FILESYS_cdSettings_E928 __asm__("FILESYS_cdSettings");
 extern int REAL_filedevice_E928[] __asm__("REAL_filedevice");
-extern void MEM_clear_E928(int, int) __asm__("MEM_clear");
+extern void MEM_clear_E928(void *, int) __asm__("MEM_clear");
 extern void MEM_copy_E928(int *, void *, int) __asm__("MEM_copy");
 
 extern struct A_E928 gFileSysOpts_E928 __asm__("gFileSysOpts");
@@ -3284,7 +3281,7 @@ extern int freequeue_F748[] __asm__("freequeue");
  * @param maxSize  the destination size
  * @return the request id, or 0
  */
-int ASYNCFILE_loadat(int fileName, int address, int maxSize) {
+int ASYNCFILE_loadat(char *fileName, int address, int maxSize) {
     struct REQUESTSTRUCTtag *request = (struct REQUESTSTRUCTtag *)queuefetch((void **)freequeue_F748);
     if (request == 0) return 0;
     newrequestid(request);
@@ -6311,19 +6308,17 @@ int BIG_pointerz(int base, int x) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", BIG_locate);
 #ifdef SKIP_ASM
-extern int BIG_locateoffset();
-
 /**
- * Returns a pointer to a named entry of a BIG archive (header + BIG_locateoffset's offset), or 0. Declared with one
- * parameter; the name passes through in the second argument register.
+ * Returns a pointer to a named entry of a BIG archive (header + BIG_locateoffset's offset), or 0.
  *
  * @param bigBase  the archive (its header first)
+ * @param name  the entry name
  * @return the entry data, or 0
  */
-int BIG_locate(int bigBase) {
+int BIG_locate(int bigBase, int name) {
     int temp_2;
 
-    temp_2 = BIG_locateoffset();
+    temp_2 = BIG_locateoffset(bigBase, name);
     return (temp_2 == 0) ? 0 : (bigBase + temp_2);
 }
 #endif
@@ -6331,19 +6326,17 @@ int BIG_locate(int bigBase) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", BIG_locatez);
 #ifdef SKIP_ASM
-extern int BIG_locateoffsetz();
-
 /**
- * Returns a pointer to a named entry of a BIG archive (header + BIG_locateoffsetz's offset), or 0. Declared with one
- * parameter; the name passes through in the second argument register.
+ * Returns a pointer to a named entry of a BIG archive (header + BIG_locateoffsetz's offset), or 0.
  *
  * @param bigBase  the archive (its header first)
+ * @param name  the entry name
  * @return the entry data, or 0
  */
-int BIG_locatez(int bigBase) {
+int BIG_locatez(int bigBase, int name) {
     int temp_2;
 
-    temp_2 = BIG_locateoffsetz();
+    temp_2 = BIG_locateoffsetz(bigBase, name);
     return (temp_2 == 0) ? 0 : (bigBase + temp_2);
 }
 #endif
@@ -6759,7 +6752,7 @@ int FILEDEV_write(int handle, int buffer, int offset, int size) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILEDEV_getsize);
 #ifdef SKIP_ASM
-extern void CDVD_readFileEntry(int, int, int, int);
+extern int CDVD_readFileEntry(int, char *, int *, int *);
 extern void sceLseek(int, int, int);
 
 /**
@@ -9011,7 +9004,7 @@ INCLUDE_ASM("ealib/seg_2DCAE8", PRINT_vstring);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int PRINTinitialized_5C78[] __asm__("PRINTinitialized");
 
-void PRINT_vstring_5C78(int, char *, char *) __asm__("PRINT_vstring");
+void PRINT_vstring_5C78(int, char *, va_list) __asm__("PRINT_vstring");
 /**
  * Formats a message into an 8 KB buffer and passes it to every enabled print handler, if the channel is
  * enabled.
@@ -9022,7 +9015,7 @@ void PRINT_vstring_5C78(int, char *, char *) __asm__("PRINT_vstring");
  * @param fmt  printf-style format
  * @param ap  the arguments (va_list)
  */
-void PRINT_vstring_5C78(int idx, char *fmt, char *ap) {
+void PRINT_vstring_5C78(int idx, char *fmt, va_list ap) {
     char buf[0x2000];
     int i;
     if (PRINTinitialized_5C78[0] == 0) {
@@ -9045,12 +9038,7 @@ void PRINT_vstring_5C78(int idx, char *fmt, char *ap) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", PRINT_string);
 #ifdef SKIP_ASM
-extern void PRINT_vstring(char *, const char *, char *);
-
-// PORT: hand-rolled EE EABI va_start (gcc 2.95 va-mips.h form); use <stdarg.h> off-PS2.
-#define PRINT_string_va_start(ap)                                        \
-    (ap = (char*)__builtin_next_arg()                                    \
-          - (__builtin_args_info(2) < 8 ? (8 - __builtin_args_info(2)) * 8 : 0))
+extern void PRINT_vstring(char *, const char *, va_list);
 
 /**
  * Formats a message and sends it to the debug print outputs.
@@ -9063,21 +9051,17 @@ extern void PRINT_vstring(char *, const char *, char *);
  * @param fmt  printf-style format; the arguments follow
  */
 void PRINT_string(char *dst, const char *fmt, ...) {
-    char *ap;
-    PRINT_string_va_start(ap);
+    va_list ap;
+    va_start(ap, fmt);
     PRINT_vstring(dst, fmt, ap);
+    va_end(ap);
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", PRINT_string1);
 #ifdef SKIP_ASM
-extern void PRINT_vstring_5D78(int, int, char *) __asm__("PRINT_vstring");
-
-// PORT: hand-rolled EE EABI va_start (gcc 2.95 va-mips.h form); use <stdarg.h> off-PS2.
-#define PRINT_string1_va_start(ap)                                       \
-    (ap = (char*)__builtin_next_arg()                                    \
-          - (__builtin_args_info(2) < 8 ? (8 - __builtin_args_info(2)) * 8 : 0))
+extern void PRINT_vstring_5D78(int, int, va_list) __asm__("PRINT_vstring");
 
 /**
  * Prints a printf-style message on print channel 2.
@@ -9085,9 +9069,10 @@ extern void PRINT_vstring_5D78(int, int, char *) __asm__("PRINT_vstring");
  * @param format  the format (const char*, passed as int; On Tour format)
  */
 void PRINT_string1(int format, ...) {
-    char *ap;
-    PRINT_string1_va_start(ap);
+    va_list ap;
+    va_start(ap, format);
     PRINT_vstring_5D78(2, format, ap);
+    va_end(ap);
 }
 #endif
 
@@ -9281,11 +9266,7 @@ void PRINT_todevice(int i, int channel, int text) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", REAL_abortmessage);
 #ifdef SKIP_ASM
-// PORT: hand-rolled EE EABI va_start (gcc 2.95 va-mips.h form); use <stdarg.h> off-PS2.
-#define REAL_abortmessage_va_start(ap)                                   \
-    (ap = (char*)__builtin_next_arg()                                    \
-          - (__builtin_args_info(2) < 8 ? (8 - __builtin_args_info(2)) * 8 : 0))
-extern int vsprintf(char *dst, const char *fmt, char *ap);
+extern int vsprintf(char *dst, const char *fmt, va_list ap);
 extern void (*REALabortmessage_6070[])(char *, char *) __asm__("REALabortmessage");
 extern char str_pct_s_b_6070[] __asm__("str_pct_s_b");
 
@@ -9300,9 +9281,10 @@ extern char str_pct_s_b_6070[] __asm__("str_pct_s_b");
 void REAL_abortmessage(const char *fmt, ...) {
     char buf[0x200];
     if (fmt) {
-        char *ap;
-        REAL_abortmessage_va_start(ap);
+        va_list ap;
+        va_start(ap, fmt);
         vsprintf(buf, fmt, ap);
+        va_end(ap);
     } else {
         buf[0] = 0;
     }
@@ -9315,16 +9297,11 @@ INCLUDE_ASM("ealib/seg_2DCAE8", SYSTEM_abortmessage);
 #ifdef SKIP_ASM
 extern void REAL_exit(void);
 extern void PRINT_string_60E8(int, char *, ...) __asm__("PRINT_string");
-extern int vsprintf_60E8(char *, char *, char *) __asm__("vsprintf");
+extern int vsprintf_60E8(char *, char *, va_list) __asm__("vsprintf");
 extern char str_ERROR_pct_s[];
 extern char str_FILE_pct_s_LINE_pct_d[];
 extern char *REALabortfilename_100C[] __asm__("REALabortfilename");
 extern int REALabortlinenum_1010[] __asm__("REALabortlinenum");
-
-// PORT: hand-rolled EE EABI va_start (gcc 2.95 va-mips.h form); use <stdarg.h> off-PS2.
-#define SYSTEM_abortmessage_va_start(ap)                                 \
-    (ap = (char*)__builtin_next_arg()                                    \
-          - (__builtin_args_info(2) < 8 ? (8 - __builtin_args_info(2)) * 8 : 0))
 
 /**
  * Prints "ERROR: " and a formatted message, plus the recorded source file and line when set, then exits the
@@ -9335,9 +9312,10 @@ extern int REALabortlinenum_1010[] __asm__("REALabortlinenum");
 void SYSTEM_abortmessage(char *fmt, ...) {
     char buf[512];
     if (fmt != 0) {
-        char *ap;
-        SYSTEM_abortmessage_va_start(ap);
+        va_list ap;
+        va_start(ap, fmt);
         vsprintf_60E8(buf, fmt, ap);
+        va_end(ap);
     } else {
         buf[0] = 0;
     }
@@ -10596,7 +10574,7 @@ int PingRpc_pollResponse_impl(struct S_7500 *self, char *buf, int *bufLen, int *
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_debugPrintf);
 #ifdef SKIP_ASM
-extern void vsprintf_76A8(char *, const char *, char *) __asm__("vsprintf");
+extern void vsprintf_76A8(char *, const char *, va_list) __asm__("vsprintf");
 
 /**
  * Formats a debug message for the lobby and hands it to the lobby's debug routine.
@@ -10607,13 +10585,13 @@ extern void vsprintf_76A8(char *, const char *, char *) __asm__("vsprintf");
  *
  * @param fmt  printf-style format; the arguments follow
  */
-// PORT: SN-specific va_start
 void LobbyApi_debugPrintf(char *self, const char *fmt, ...) {
     char buf[0x1000];
-    char *ap;
+    va_list ap;
     void (*cb)(int, char *);
-    ap = (char*)__builtin_next_arg() - (__builtin_args_info(2) < 8 ? (8 - __builtin_args_info(2)) * 8 : 0);
+    va_start(ap, fmt);
     vsprintf_76A8(buf, fmt, ap);
+    va_end(ap);
     cb = *(void (**)(int, char *))(self + 0x548);
     if (cb != 0) {
         cb(*(int *)(self + 0x544), buf);

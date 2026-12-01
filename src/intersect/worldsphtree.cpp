@@ -5742,10 +5742,10 @@ void cBoostModifier::applyBoost(cBeing* pBeing)
     cWsMover* obj = (cWsMover*)pBeing;
     float speedDeficit = MaxSpeed - Vec4Dot(*obj->getVelocity(), Boost);
     if (speedDeficit > 0.0f) {
-        // PORT: takes the address of a temporary (g++ 2.95 accepts it).
         cBoostModifierState* pl = (cBoostModifierState*)&Boost;
-        setVel_342A88(obj, &Vec4Scale(Vec4Scale(Vec4Scale(pl->Boost, speedDeficit), pl->Drag),
-                                      cObjectInterface_getUpdateTime()));
+        t4Vector impulse = Vec4Scale(Vec4Scale(Vec4Scale(pl->Boost, speedDeficit), pl->Drag),
+                                     cObjectInterface_getUpdateTime());
+        setVel_342A88(obj, &impulse);
     }
 }
 #endif

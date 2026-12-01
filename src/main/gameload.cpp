@@ -527,7 +527,7 @@ void cGame::loadTrack()
         name = str_data_worlds_c + cBXString(cBENewRaceInterface_getLocation(iface) + 0x34);
     }
     cBigFile_open(mpTrackBigFile, (name + str_big_b).Str, 0);
-    sTbl_F6B0*& tbl = (sTbl_F6B0*)SurfPropCache;
+    sTbl_F6B0*& tbl = (sTbl_F6B0*&)SurfPropCache;
     cFogParticleMan*& fogMan = FogMan;
     cWorld_load(World, name.Str, BXNash);
     SkyBox = cSkyBox_cSkyBox(cMemMan_alloc(0x18, str_SkyBox, 0, 0));

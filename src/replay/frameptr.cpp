@@ -561,7 +561,7 @@ extern "C" void cCamera_setCurrentController(void* self, int mode);
  * controller of the view manager's first camera (+0x4) to 2. cReplay_stopReplay calls it instead of
  * cReplay_setupGameCamerasOnExitReplay when InstantReplay is set after the save frame is restored.
  */
-extern "C" void cReplay_setupGameCamerasOnExitInstantReplay()
+void cReplay::setupGameCamerasOnExitInstantReplay()
 {
     cCameraTriggerMan_setInGameTriggers(((void**)&gCamTriggerMan));
     cCamera_setCurrentController(SSXApp->Game->ViewMan->PlayerCamera[0], 2);
@@ -1085,7 +1085,6 @@ void cReplay::startReplay(void* frame, int instantReplay, int autoReplay)
 INCLUDE_ASM("replay/frameptr", cReplay_stopReplay);
 #ifdef SKIP_ASM
 extern "C" void cReplay_setupGameCamerasOnExitReplay(cReplay* self);
-extern "C" void cReplay_setupGameCamerasOnExitInstantReplay(void* self);
 void cReplay_setReplayState(void* self, int state);
 extern "C" void cReplay_popReplaySaveFrame(cReplay* self);
 extern "C" void cReplay_cancelMarkInstantReplay(void* self);
@@ -1116,7 +1115,7 @@ void cReplay::stopReplay()
         if (Loaded == 0) {
             popReplaySaveFrame();
             if (InstantReplay) {
-                cReplay_setupGameCamerasOnExitInstantReplay((this));
+                setupGameCamerasOnExitInstantReplay();
             } else {
                 setupGameCamerasOnExitReplay();
             }

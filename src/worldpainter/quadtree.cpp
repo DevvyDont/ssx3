@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "eevarargs.h"
 #include "minmax.h"
 #include "util/surfprop.h"
 #include "util/localefile.h"
@@ -670,13 +671,7 @@ extern "C" unsigned short* strcat1(unsigned short* dst, unsigned short* src)
 //100%
 INCLUDE_ASM("worldpainter/quadtree", sprintf1);
 #ifdef SKIP_ASM
-// PORT: hand-rolled EE EABI va_start (gcc 2.95 va-mips.h form); use <stdarg.h> off-PS2.
-typedef char* sprintf1_va_list;
-#define sprintf1_va_start(ap)                                       \
-    (ap = (char*)__builtin_next_arg()                                    \
-          - (__builtin_args_info(2) < 8 ? (8 - __builtin_args_info(2)) * 8 : 0))
-
-extern "C" int USTR_vsprintf(unsigned short* dst, const unsigned short* fmt, char* ap);
+extern "C" int USTR_vsprintf(unsigned short* dst, const unsigned short* fmt, va_list ap);
 
 /**
  * Formats a 16-bit-character string, like sprintf(), through USTR_vsprintf().
@@ -687,9 +682,11 @@ extern "C" int USTR_vsprintf(unsigned short* dst, const unsigned short* fmt, cha
  */
 extern "C" int sprintf1(unsigned short* dst, const unsigned short* fmt, ...)
 {
-    sprintf1_va_list ap;
-    sprintf1_va_start(ap);
-    return USTR_vsprintf(dst, fmt, ap);
+    va_list ap;
+    va_start(ap, fmt);
+    int written = USTR_vsprintf(dst, fmt, ap);
+    va_end(ap);
+    return written;
 }
 #endif
 
@@ -708,10 +705,9 @@ extern "C" int strlen(const char* s);
  * @param fmt  printf-style format, 8-bit characters
  * @return USTR_vsprintf's result
  */
-// PORT: hand-rolled EE EABI va_start (sprintf1_va_start, defined above); use <stdarg.h> off-PS2.
 extern "C" int usprintf(unsigned short* dst, const char* fmt, ...)
 {
-    sprintf1_va_list ap;
+    va_list ap;
     unsigned short buf[0x400];
     unsigned short* bufPos;
     int n;
@@ -722,8 +718,10 @@ extern "C" int usprintf(unsigned short* dst, const char* fmt, ...)
         *bufPos++ = *fmt++;
     }
     *bufPos = 0;
-    sprintf1_va_start(ap);
-    return USTR_vsprintf(dst, buf, ap);
+    va_start(ap, fmt);
+    int written = USTR_vsprintf(dst, buf, ap);
+    va_end(ap);
+    return written;
 }
 #endif
 
@@ -741,10 +739,9 @@ extern "C" int strlen(const char* s);
  * @param fmt  the 8-bit format string
  * @return USTR_vsprintf()'s result
  */
-// PORT: hand-rolled EE EABI va_start (sprintf1_va_start, defined above); use <stdarg.h> off-PS2.
 extern "C" int sprintf2(unsigned short* dst, const char* fmt, ...)
 {
-    sprintf1_va_list ap;
+    va_list ap;
     unsigned short buf[0x400];
     unsigned short* bufPos;
     int n;
@@ -755,8 +752,10 @@ extern "C" int sprintf2(unsigned short* dst, const char* fmt, ...)
         *bufPos++ = *fmt++;
     }
     *bufPos = 0;
-    sprintf1_va_start(ap);
-    return USTR_vsprintf(dst, buf, ap);
+    va_start(ap, fmt);
+    int written = USTR_vsprintf(dst, buf, ap);
+    va_end(ap);
+    return written;
 }
 #endif
 
@@ -1060,14 +1059,12 @@ INCLUDE_ASM("worldpainter/quadtree", gameLink_initPlatformFuncs);
 extern "C" void strcmp();
 extern "C" char* strcpy(char* dst, const char* src);
 extern "C" void gameLink_createThread();
-extern "C" void gameLink_destroyThread();
 extern "C" void gameLink_yield();
 extern "C" void gameLink_createMutex();
 extern void gameLink_alloc_2BD8() __asm__("gameLink_alloc");
 extern void gameLink_realloc_2BD8() __asm__("gameLink_realloc");
 extern "C" void func_0041610C();
 extern "C" void memcmp();
-extern "C" void func_0041605C();
 extern "C" void gameLink_getTick();
 extern "C" void atof();
 extern "C" void atoi();
@@ -1284,7 +1281,6 @@ INCLUDE_ASM("worldpainter/quadtree", istr_initFuncs);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void istr_alloc_2E78() __asm__("istr_alloc");
-extern "C" void istr_free();
 extern void istr_realloc_2E78() __asm__("istr_realloc");
 extern "C" void istr_strlen16();
 extern "C" void memcmp();

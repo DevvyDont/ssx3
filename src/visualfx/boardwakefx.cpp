@@ -89,7 +89,7 @@ struct sWakeElemBW {
  */
 cBoardWakeFX::cBoardWakeFX()
 {
-    sWakeStripBW*& strips = (sWakeStripBW*)mWakeLines;
+    sWakeStripBW*& strips = (sWakeStripBW*&)mWakeLines;
     strips = new (str_WakeLines_cBoardWakeFX, 0, 0) sWakeStripBW[32];
     sWakeElemBW** rows = (sWakeElemBW**)(&mWakeVerts[0]);
     rows[0] = new (str_WakeVerts_cBoardWakeFX, 0, 0) sWakeElemBW[160];
@@ -5215,7 +5215,7 @@ struct sWakePt_6320 {
 cSpeedBoostFX::cSpeedBoostFX()
 {
     new ((char*)&mSpeedBoostTrail[0]) sWakeSeg_6320[30];
-    sWakePt_6320*& pts = (sWakePt_6320*)mStreamBuf;
+    sWakePt_6320*& pts = (sWakePt_6320*&)mStreamBuf;
     pts = new (str_cSpeedBoostStreamerFX, 0, 0) sWakePt_6320[20];
     reset();
 }

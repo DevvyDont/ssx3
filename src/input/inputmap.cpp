@@ -1,4 +1,5 @@
 #include "common.h"
+#include "eevarargs.h"
 #include "input/inputpad.h"
 #include "input/inputmap.h"
 #include "input/inputparse.h"
@@ -425,14 +426,8 @@ cInputMapParser::cInputMapParser(void* file, void* length)
 //100%
 INCLUDE_ASM("input/inputmap", cInputMapParser_error);
 #ifdef SKIP_ASM
-// PORT: hand-rolled EE EABI va_start (gcc 2.95 va-mips.h form); use <stdarg.h> off-PS2.
-typedef char* cInputMapParser_error_va_list;
-#define cInputMapParser_error_va_start(ap)                                       \
-    (ap = (char*)__builtin_next_arg()                                    \
-          - (__builtin_args_info(2) < 8 ? (8 - __builtin_args_info(2)) * 8 : 0))
-
 extern "C" int sprintf(char* dst, const char* fmt, ...);
-extern "C" int vsprintf(char* dst, const char* fmt, char* ap);
+extern "C" int vsprintf(char* dst, const char* fmt, va_list ap);
 extern char str_pct_s_pct_d[];
 
 /**
@@ -446,9 +441,10 @@ extern char str_pct_s_pct_d[];
 void cInputMapParser::error(const char* fmt, ...)
 {
     char buf[0x400];
-    cInputMapParser_error_va_list ap;
-    cInputMapParser_error_va_start(ap);
+    va_list ap;
+    va_start(ap, fmt);
     vsprintf(buf + sprintf(buf, str_pct_s_pct_d, (char*)&FileName, LineNumber), fmt, ap);
+    va_end(ap);
     ErrorFlag = 1;
 }
 #endif

@@ -1,4 +1,5 @@
 #include "common.h"
+#include "eevarargs.h"
 #include "bx/appman.h"
 #include "fe/festatereadmessagepopup.h"
 #include "fe/festatenetmessenger.h"
@@ -1334,18 +1335,13 @@ void cDebugFE::startlobby()
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFont_textf);
 #ifdef SKIP_ASM
-// PORT: hand-rolled EE EABI va_start (gcc 2.95 va-mips.h form); use <stdarg.h> off-PS2.
-typedef char* cFont_textf_va_list;
-#define cFont_textf_va_start(ap)                                                \
-    (ap = (char*)__builtin_next_arg()                                    \
-          - (__builtin_args_info(2) < 8 ? (8 - __builtin_args_info(2)) * 8 : 0))
-
-extern "C" void cFont_vtextf_C990(int, int, char*) __asm__("cFont_vtextf");
+// PORT: x and y reach cFont_vtextf only in the EE's float argument registers; pass them off-PS2.
+extern "C" void cFont_vtextf_C990(int, int, va_list) __asm__("cFont_vtextf");
 
 /**
  * Prints formatted text with a font at a position: a printf-style wrapper around cFont_vtextf.
  *
- * Builds the variable-argument list (EE EABI va_start) and passes the font, the format and the list to cFont_vtextf;
+ * Builds the variable-argument list and passes the font, the format and the list to cFont_vtextf;
  * the x and y floats stay in their FPU argument registers. The debug menu screen and the 1-player HUD's time display
  * use it.
  *
@@ -1356,21 +1352,18 @@ extern "C" void cFont_vtextf_C990(int, int, char*) __asm__("cFont_vtextf");
  */
 extern "C" void cFont_textf(float x, float y, int font, int fmt, ...)
 {
-    cFont_textf_va_list ap;
-    cFont_textf_va_start(ap);
+    va_list ap;
+    va_start(ap, fmt);
     cFont_vtextf_C990(font, fmt, ap);
+    va_end(ap);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFont_textf1);
 #ifdef SKIP_ASM
-// PORT: hand-rolled EE EABI va_start (gcc 2.95 va-mips.h form); use <stdarg.h> off-PS2.
-#define cFont_textf1_va_start(ap)                                       \
-    (ap = (char*)__builtin_next_arg()                                    \
-          - (__builtin_args_info(2) < 8 ? (8 - __builtin_args_info(2)) * 8 : 0))
-
-extern "C" void cFont_vtextf_C9D0(void *, int, char *) __asm__("cFont_vtextf");
+// PORT: posX and posY reach cFont_vtextf only in the EE's float argument registers; pass them off-PS2.
+extern "C" void cFont_vtextf_C9D0(void *, int, va_list) __asm__("cFont_vtextf");
 
 struct V2_C9D0 { float x, y; };
 
@@ -1391,25 +1384,21 @@ struct V2_C9D0 { float x, y; };
  */
 void cFont::textf1(int fmt, float posX, float posY, float sx, float sy, ...)
 {
-    char *ap;
-    cFont_textf1_va_start(ap);
+    va_list ap;
+    va_start(ap, sy);
     Scale.x = BaseScale.x * sx;
     Scale.y = BaseScale.y * sy;
     cFont_vtextf_C9D0(this, fmt, ap);
     Scale = BaseScale;
+    va_end(ap);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFont_centertextf);
 #ifdef SKIP_ASM
-// PORT: hand-rolled EE EABI va_start (gcc 2.95 va-mips.h form); use <stdarg.h> off-PS2.
-typedef char* cFont_centertextf_va_list;
-#define cFont_centertextf_va_start(ap)                                                \
-    (ap = (char*)__builtin_next_arg()                                    \
-          - (__builtin_args_info(2) < 8 ? (8 - __builtin_args_info(2)) * 8 : 0))
-
-extern "C" void cFont_vcentertextf_CA40(int, int, char*) __asm__("cFont_vcentertextf");
+// PORT: x and y reach cFont_vcentertextf only in the EE's float argument registers; pass them off-PS2.
+extern "C" void cFont_vcentertextf_CA40(int, int, va_list) __asm__("cFont_vcentertextf");
 
 /**
  * Prints horizontally centred formatted text with a font: a printf-style wrapper around cFont_vcentertextf.
@@ -1424,22 +1413,18 @@ extern "C" void cFont_vcentertextf_CA40(int, int, char*) __asm__("cFont_vcentert
  */
 extern "C" void cFont_centertextf(float x, float y, int font, int fmt, ...)
 {
-    cFont_centertextf_va_list ap;
-    cFont_centertextf_va_start(ap);
+    va_list ap;
+    va_start(ap, fmt);
     cFont_vcentertextf_CA40(font, fmt, ap);
+    va_end(ap);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFont_righttextf);
 #ifdef SKIP_ASM
-// PORT: hand-rolled EE EABI va_start (gcc 2.95 va-mips.h form); use <stdarg.h> off-PS2.
-typedef char* cFont_righttextf_va_list;
-#define cFont_righttextf_va_start(ap)                                                \
-    (ap = (char*)__builtin_next_arg()                                    \
-          - (__builtin_args_info(2) < 8 ? (8 - __builtin_args_info(2)) * 8 : 0))
-
-extern "C" void cFont_vrighttextf_CA80(int, int, char*) __asm__("cFont_vrighttextf");
+// PORT: x and y reach cFont_vrighttextf only in the EE's float argument registers; pass them off-PS2.
+extern "C" void cFont_vrighttextf_CA80(int, int, va_list) __asm__("cFont_vrighttextf");
 
 /**
  * Prints right-aligned formatted text with a font: a printf-style wrapper around cFont_vrighttextf.
@@ -1454,9 +1439,10 @@ extern "C" void cFont_vrighttextf_CA80(int, int, char*) __asm__("cFont_vrighttex
  */
 extern "C" void cFont_righttextf(float x, float y, int font, int fmt, ...)
 {
-    cFont_righttextf_va_list ap;
-    cFont_righttextf_va_start(ap);
+    va_list ap;
+    va_start(ap, fmt);
     cFont_vrighttextf_CA80(font, fmt, ap);
+    va_end(ap);
 }
 #endif
 

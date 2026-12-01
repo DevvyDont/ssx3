@@ -1416,7 +1416,9 @@ extern t4Vector t4vect_ZAxis_36E0 __asm__("t4vect_ZAxis");
 extern "C" float func_0031C228(float x);
 extern "C" void fSinCos(float* s, float* c, float angle);
 
-// PORT: PS2-only VU0 inline asm (a - b); g++ named-return-value extension.
+// a - b, as Vec4Sub. The PS2 build's form is g++'s named return value: the asm stores straight into the caller's
+// result.
+#if EE_INLINE_ASM
 static inline t4Vector SubN_1736E0(const t4Vector& a, const t4Vector& b) return r
 {
     __asm__(
@@ -1428,6 +1430,12 @@ static inline t4Vector SubN_1736E0(const t4Vector& a, const t4Vector& b) return 
         : "m"(a), "m"(b)
         : "memory");
 }
+#else
+static inline t4Vector SubN_1736E0(const t4Vector& a, const t4Vector& b)
+{
+    return Vec4Sub(a, b);
+}
+#endif /* EE_INLINE_ASM */
 
 static inline float Len2_1736E0(const sVec2& v)
 {

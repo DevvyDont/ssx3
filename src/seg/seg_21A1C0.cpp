@@ -1,4 +1,5 @@
 #include "common.h"
+#include "eevarargs.h"
 #include "bx/bxstring.h"
 #include "bx/dynamicmemman.h"
 
@@ -8,7 +9,7 @@ INCLUDE_ASM("seg/seg_21A1C0", cBXString_vprintf);
 extern "C" long strtol(const char* s, char** end, int base);
 extern "C" int strlen(const char* s);
 extern "C" void cBXString_getBuffer(cBXString* self, int len);
-extern "C" int vsprintf(char* buf, const char* fmt, char* ap);
+extern "C" int vsprintf(char* buf, const char* fmt, va_list ap);
 extern "C" void cBXString_releaseBuffer(cBXString* self, int len);
 
 #define MAX_91C0(a, b) (((a) > (b)) ? (a) : (b))
@@ -22,18 +23,17 @@ extern "C" void cBXString_releaseBuffer(cBXString* self, int len);
  * integer and pointer conversions, limited by width and precision. It reserves that much (cBXString_getBuffer), formats
  * with vsprintf (vsprintf) and lets cBXString_releaseBuffer(-1) take the length from the text.
  *
- * Each argument is taken as 8 bytes (the EE's va_list slots).
- *
  * @param self_  the string (cBXString)
  * @param fmt  the printf format
  * @param args  the argument list
  */
 // vsprintf into a cBXString: estimates the formatted length first (the MFC CString::FormatV
 // scheme), reserves it, then formats in place.
-void cBXString::vprintf(const char* fmt, char* args)
+void cBXString::vprintf(const char* fmt, va_list args)
 {
     cBXString* self = (cBXString*)this;
-    char* ap = args;
+    va_list ap;
+    va_copy(ap, args);
     int maxLen = 1;
     const char* fmtPos;
     for (fmtPos = fmt; *fmtPos != 0; fmtPos++) {
@@ -47,9 +47,8 @@ void cBXString::vprintf(const char* fmt, char* args)
             if (*fmtPos == '#')
                 maxLen += 2;
             else if (*fmtPos == '*') {
-                ap += 8;
                 widthArg = 1;
-                width = *(int*)(ap - 8);
+                width = va_arg(ap, int);
             } else if (*fmtPos == '-' || *fmtPos == '+' || *fmtPos == '0' || *fmtPos == ' ')
                 ;
             else
@@ -64,8 +63,7 @@ void cBXString::vprintf(const char* fmt, char* args)
         if (*fmtPos == '.') {
             fmtPos++;
             if (*fmtPos == '*') {
-                ap += 8;
-                precision = *(int*)(ap - 8);
+                precision = va_arg(ap, int);
                 fmtPos++;
             } else {
                 char* end;
@@ -87,12 +85,11 @@ void cBXString::vprintf(const char* fmt, char* args)
         case 'c':
         case 'C':
             itemLen = 2;
-            ap += 8;
+            (void)va_arg(ap, int);
             break;
         case 's':
         case 'S':
-            ap += 8;
-            itemLen = strlen(*(char**)(ap - 8));
+            itemLen = strlen(va_arg(ap, char*));
             itemLen = MAX_91C0(1, itemLen);
             break;
         }
@@ -106,7 +103,7 @@ void cBXString::vprintf(const char* fmt, char* args)
             case 'f':
             case 'g':
             case 'G':
-                ap += 8;
+                (void)va_arg(ap, double);
                 itemLen = 128;
                 itemLen = MAX_91C0(itemLen, width + precision);
                 break;
@@ -116,22 +113,23 @@ void cBXString::vprintf(const char* fmt, char* args)
             case 'x':
             case 'X':
             case 'o':
-                ap += 8;
+                (void)va_arg(ap, int);
                 itemLen = 32;
                 itemLen = MAX_91C0(itemLen, width + precision);
                 break;
             case 'p':
-                ap += 8;
+                (void)va_arg(ap, void*);
                 itemLen = 32;
                 itemLen = MAX_91C0(itemLen, width + precision);
                 break;
             case 'n':
-                ap += 8;
+                (void)va_arg(ap, int*);
                 break;
             }
         }
         maxLen += itemLen;
     }
+    va_end(ap);
     cBXString_getBuffer(self, maxLen);
     vsprintf(self->Str, fmt, args);
     cBXString_releaseBuffer(self, -1);
@@ -142,7 +140,7 @@ void cBXString::vprintf(const char* fmt, char* args)
 INCLUDE_ASM("seg/seg_21A1C0", cBXString_printf);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cBXString_vprintf(cBXString* str, const char* fmt, char* ap);
+extern "C" void cBXString_vprintf(cBXString* str, const char* fmt, va_list ap);
 
 /**
  * Formats text into a string, printf style (sprintf into a cBXString).
@@ -153,12 +151,12 @@ extern "C" void cBXString_vprintf(cBXString* str, const char* fmt, char* ap);
  * @param fmt  the printf format, followed by its arguments
  */
 // sprintf into a cBXString.
-// PORT: SN-specific va_start (gcc 2.95 EE EABI form); use <stdarg.h> off-PS2.
 extern "C" void cBXString_printf(void* str, const char* fmt, ...)
 {
-    char* ap;
-    ap = (char*)__builtin_next_arg() - (__builtin_args_info(2) < 8 ? (8 - __builtin_args_info(2)) * 8 : 0);
+    va_list ap;
+    va_start(ap, fmt);
     ((cBXString*)str)->vprintf(fmt, ap);
+    va_end(ap);
 }
 #endif
 

@@ -1,4 +1,5 @@
 #include "common.h"
+#include "eevarargs.h"
 #include "seg/buddyapi.h"
 
 /* The Lobby library's sorted list and hash table (names ours, from use). */
@@ -1781,12 +1782,8 @@ short LobbyUtil_findCodeName(void* self, int key, short* list, int n, char* x, i
 INCLUDE_ASM("seg/seg_2EEF50", BuddyApi_debugPrintf);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int vsprintf(char* dst, const char* fmt, char* ap);
+extern int vsprintf(char* dst, const char* fmt, va_list ap);
 
-// PORT: hand-rolled EE EABI va_start (gcc 2.95 va-mips.h form); use <stdarg.h> off-PS2.
-#define BuddyApi_trace_va_start(ap)                                      \
-    (ap = (char*)__builtin_next_arg()                                    \
-          - (__builtin_args_info(2) < 8 ? (8 - __builtin_args_info(2)) * 8 : 0))
 /**
  * Formats a debug line for a buddy-API object and passes it to its log callback.
  *
@@ -1798,9 +1795,10 @@ extern int vsprintf(char* dst, const char* fmt, char* ap);
  */
 void BuddyApi_debugPrintf(BuddyApiRefT* buddyApi, const char* fmt, ...) {
     char buf[0x1000];
-    char* ap;
-    BuddyApi_trace_va_start(ap);
+    va_list ap;
+    va_start(ap, fmt);
     vsprintf(buf, fmt, ap);
+    va_end(ap);
     if (buddyApi->mpDebugProc) {
         buddyApi->mpDebugProc(buddyApi->mpDebugData, buf);
     }

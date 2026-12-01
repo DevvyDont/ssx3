@@ -6516,12 +6516,17 @@ INCLUDE_ASM("seg/seg_2F41F8", mcReq_computeNewSaveSize);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int func_3FB280(void);
+void mcHook_computeNewSaveSize(sMcSaveParam *saveDesc, int *out, int *kind);
 /**
  * Forwards to mcHook_computeNewSaveSize (the space a new save needs) with the caller's arguments.
  *
- * @return no meaningful value (mcHook_computeNewSaveSize returns nothing)
+ * @param saveDesc  the save description
+ * @param out  receives the byte count
+ * @param kind  receives the kind of space query
  */
-int mcReq_computeNewSaveSize(void) { return mcHook_computeNewSaveSize(); }
+void mcReq_computeNewSaveSize(sMcSaveParam *saveDesc, int *out, int *kind) {
+    mcHook_computeNewSaveSize(saveDesc, out, kind);
+}
 #endif
 
 //100%
@@ -6529,12 +6534,13 @@ INCLUDE_ASM("seg/seg_2F41F8", mcReq_getCrcInterface);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int func_3FB2C8(void);
+void mcHook_getCrcInterface(char **out);
 /**
  * Forwards to mcHook_getCrcInterface (fetch the CRC interface) with the caller's argument.
  *
- * @return no meaningful value (mcHook_getCrcInterface returns nothing)
+ * @param out  receives the CRC interface
  */
-int mcReq_getCrcInterface(void) { return mcHook_getCrcInterface(); }
+void mcReq_getCrcInterface(char **out) { mcHook_getCrcInterface(out); }
 #endif
 
 //100%

@@ -1,4 +1,5 @@
 #include "common.h"
+#include "eevarargs.h"
 #include "ealib/locale.h"
 
 /* EA's speech driver (names ours, from use: the library's own names are not known). Its banks and tables are
@@ -1204,12 +1205,6 @@ INCLUDE_ASM("ealib/seg_2D7498", SPCH_postRequest);
 #ifdef SKIP_ASM
 int func_003D7418(unsigned char *arg0);
 
-// PORT: SN-specific va_start (gcc 2.95 EE EABI form); use <stdarg.h> off-PS2.
-#define SPCH_post_va_start(ap)                                           \
-    (ap = (char *)__builtin_next_arg()                                   \
-          - (__builtin_args_info(2) < 8 ? (8 - __builtin_args_info(2)) * 8 : 0))
-#define SPCH_post_va_arg_int(ap) (*(int *)((ap += 8) - 8))
-
 /**
  * Posts a speech request: copies the packed key @p speechKey (SPCH_makeKey) and @p n further int arguments into a 20-word
  * buffer and hands it to func_003D7418, the request queue. SPCH_initDriver installs it as SPCH_postRequestHook, the game's speech
@@ -1221,15 +1216,16 @@ int func_003D7418(unsigned char *arg0);
 void SPCH_postRequest(int speechKey, int n, ...) {
     int buf[20];
     int *cursor;
-    char *ap;
-    SPCH_post_va_start(ap);
+    va_list ap;
+    va_start(ap, n);
     buf[0] = speechKey;
     if (n > 0) {
         cursor = &buf[1];
         do {
-            *cursor++ = SPCH_post_va_arg_int(ap);
+            *cursor++ = va_arg(ap, int);
         } while (--n != 0);
     }
+    va_end(ap);
     func_003D7418((unsigned char *)buf);
 }
 #endif

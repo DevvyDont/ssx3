@@ -2763,7 +2763,7 @@ int SNDSTRMI_destroyall(void) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRMI_getstreamptr);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern int sndss[];
+extern SNDSTREAMCHANNEL *sndss[];
 
 /**
  * Returns the stream for a stream slot number.
@@ -2773,7 +2773,7 @@ extern int sndss[];
  * @param slotNum  the slot number (low byte of a stream handle)
  * @return the stream, or 0 when out of range
  */
-int SNDSTRMI_getstreamptr(int slotNum) {
+SNDSTREAMCHANNEL *SNDSTRMI_getstreamptr(int slotNum) {
     if (slotNum >= sndgs.sso.set.maxstreams || slotNum < 0) {
         return 0;
     }
@@ -7981,7 +7981,7 @@ void DTSENC_packScaleFactors40(void) {
     void *var_6;
 
     var_7 = 0;
-    var_6 = (*(int *)((char*)(DTSENC_state) + 8)) + 141;
+    var_6 = (*(char **)((char*)(DTSENC_state) + 8)) + 141;
     if ((*(unsigned char *)((char*)(DTSENC_state) + 1)) != 0) {
         var_8 = 4;
         do {
@@ -18088,7 +18088,7 @@ void SFILTER_unpackmtfrestore(UNPACKMTFSTATE* node) {
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpackmtfinit);
 #ifdef SKIP_ASM
 extern void SFILTER_unpackmtf_9420(void) __asm__("SFILTER_unpackmtf");
-extern void SFILTER_unpackmtfrestore_9420(void) __asm__("SFILTER_unpackmtfrestore");
+extern void SFILTER_unpackmtfrestore_9420(void *) __asm__("SFILTER_unpackmtfrestore");
 extern void SFILTER_unpackgetframemtf_9420(void) __asm__("SFILTER_unpackgetframemtf");
 extern int CMTBLKDecf_operator_new_9420(int) __asm__("CMTBLKDecf_operator_new");
 extern int CMTBLKDecf_CMTBLKDecf_9420(int) __asm__("CMTBLKDecf_CMTBLKDecf");
@@ -18216,7 +18216,7 @@ void SFILTER_unpackmtlfrestore(UNPACKMTLFSTATE* node) {
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpackmtlfinit);
 #ifdef SKIP_ASM
 extern void SFILTER_unpackmtlf_9618(void) __asm__("SFILTER_unpackmtlf");
-extern void SFILTER_unpackmtlfrestore_9618(void) __asm__("SFILTER_unpackmtlfrestore");
+extern void SFILTER_unpackmtlfrestore_9618(void *) __asm__("SFILTER_unpackmtlfrestore");
 extern void SFILTER_unpackgetframemtlf_9618(void) __asm__("SFILTER_unpackgetframemtlf");
 extern int CMTBLKDecf_operator_new_9618(int) __asm__("CMTBLKDecf_operator_new");
 extern int CMTBLKDecf_CMTBLKDecf_9618(int) __asm__("CMTBLKDecf_CMTBLKDecf");
@@ -19802,7 +19802,7 @@ int SFILTER_timestretch(struct TIMESTRETCHSTATE *self, int n, int srcBuffer, int
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_timestretchinit);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern int SNDI_getb(int, int);
+extern int SNDI_getb(unsigned char *, int);
 extern int SNDDRV_getmastervoice(int);
 extern int SNDPKTPLAYI_voicetopackethandle(int);
 extern int SFILTER_timestretch_B280(void* pstate, int frames, void* psrc, void* pdst, int req)
@@ -24125,7 +24125,7 @@ INCLUDE_ASM("ealib/seg_2B4578", PATHI_debugPrintf);
  *
  * @param fmt  the printf format (ignored)
  */
-void PATHI_debugPrintf(int fmt, ...) {
+void PATHI_debugPrintf(const char *fmt, ...) {
 }
 #endif
 

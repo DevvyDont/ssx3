@@ -1,4 +1,5 @@
 #include "common.h"
+#include "eevarargs.h"
 
 //100%
 INCLUDE_ASM("dirtysock/tags", cDirtysock_tag__TagFieldSetupAppend__FPcN20);
@@ -1301,13 +1302,6 @@ extern "C" int cDirtysock_tag_TagFieldMerge(char* record, int len, unsigned char
 INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldPrintf);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-// PORT: hand-rolled EE EABI va_start (gcc 2.95 va-mips.h form); use <stdarg.h> off-PS2.
-typedef char* cDirtysock_tag_TagFieldPrintf_va_list;
-#define cDirtysock_tag_TagFieldPrintf_va_start(ap)                                       \
-    (ap = (char*)__builtin_next_arg()                                    \
-          - (__builtin_args_info(2) < 8 ? (8 - __builtin_args_info(2)) * 8 : 0))
-#define cDirtysock_tag_TagFieldPrintf_va_arg(ap, T) (ap += 8, *(T*)(ap - 8))
-
 extern "C" int cDirtysock_tag_TagFieldSetString(char* buf, int size, const char* key, const char* value);
 extern char str_empty_u[];
 
@@ -1319,8 +1313,7 @@ extern char str_empty_u[];
  * "=value"): %s cDirtysock_tag_TagFieldSetString(), %d cDirtysock_tag_TagFieldSetNumber(), %a
  * cDirtysock_tag_TagFieldSetAddress(), %f cDirtysock_tag_TagFieldSetFlags(), %e cDirtysock_tag_TagFieldSetEpoch(); %r
  * copies a string argument as-is. Any other letter writes nothing (and the '=' is still dropped). Stops when fewer than
- * 2 bytes remain. Quirk: a '%' at the very start reads the byte before @p buf. Arguments are read with a hand-rolled EE
- * va_list.
+ * 2 bytes remain. Quirk: a '%' at the very start reads the byte before @p buf.
  *
  * @param buf  receives the record
  * @param len  size of @p buf in bytes
@@ -1331,8 +1324,8 @@ extern char str_empty_u[];
 // field separator and %s/%d/%a/%f/%e/%r into tag fields from the arguments.
 extern "C" int cDirtysock_tag_TagFieldPrintf(char* buf, int len, const char* fmt, ...)
 {
-    cDirtysock_tag_TagFieldPrintf_va_list args;
-    cDirtysock_tag_TagFieldPrintf_va_start(args);
+    va_list args;
+    va_start(args, fmt);
     int size = len;
     unsigned char fmtChar = *fmt++;
     while (fmtChar != 0 && len >= 2) {
@@ -1353,17 +1346,17 @@ extern "C" int cDirtysock_tag_TagFieldPrintf(char* buf, int len, const char* fmt
             }
             *buf = 0;
             if (fmtChar == 's') {
-                n = cDirtysock_tag_TagFieldSetString(buf, len, str_empty_u, cDirtysock_tag_TagFieldPrintf_va_arg(args, char*));
+                n = cDirtysock_tag_TagFieldSetString(buf, len, str_empty_u, va_arg(args, char*));
             } else if (fmtChar == 'd') {
-                n = cDirtysock_tag_TagFieldSetNumber(buf, len, str_empty_u, cDirtysock_tag_TagFieldPrintf_va_arg(args, int));
+                n = cDirtysock_tag_TagFieldSetNumber(buf, len, str_empty_u, va_arg(args, int));
             } else if (fmtChar == 'a') {
-                n = cDirtysock_tag_TagFieldSetAddress(buf, len, str_empty_u, cDirtysock_tag_TagFieldPrintf_va_arg(args, unsigned int));
+                n = cDirtysock_tag_TagFieldSetAddress(buf, len, str_empty_u, va_arg(args, unsigned int));
             } else if (fmtChar == 'f') {
-                n = cDirtysock_tag_TagFieldSetFlags(buf, len, str_empty_u, cDirtysock_tag_TagFieldPrintf_va_arg(args, int));
+                n = cDirtysock_tag_TagFieldSetFlags(buf, len, str_empty_u, va_arg(args, int));
             } else if (fmtChar == 'e') {
-                n = cDirtysock_tag_TagFieldSetEpoch(buf, len, str_empty_u, cDirtysock_tag_TagFieldPrintf_va_arg(args, unsigned int));
+                n = cDirtysock_tag_TagFieldSetEpoch(buf, len, str_empty_u, va_arg(args, unsigned int));
             } else if (fmtChar == 'r') {
-                const char* rawText = cDirtysock_tag_TagFieldPrintf_va_arg(args, char*);
+                const char* rawText = va_arg(args, char*);
                 while (*rawText != 0 && len > 0) {
                     *buf++ = *rawText++;
                     len--;
@@ -1378,6 +1371,7 @@ extern "C" int cDirtysock_tag_TagFieldPrintf(char* buf, int len, const char* fmt
     }
     if (len > 0)
         *buf = 0;
+    va_end(args);
     return size - len;
 }
 #endif

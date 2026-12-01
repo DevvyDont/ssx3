@@ -1,4 +1,5 @@
 #include "common.h"
+#include "eevarargs.h"
 #include "vtable.h"
 #include "be/beinterface.h"
 #include "ui/uithing.h"
@@ -405,16 +406,16 @@ cOVState_SAVEPROMPT::~cOVState_SAVEPROMPT()
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cPDATemplate__cPDATemplate);
 #ifdef SKIP_ASM
-extern "C" void cUIState__cUIState() __asm__("_$_8cUIState");
+extern "C" void cUIState__cUIState(void *, int) __asm__("_$_8cUIState");
 
 /**
- * Destroys the PDA template through the UI-screen destructor cUIState__cUIState().
+ * Destroys the PDA template through the UI-screen destructor cUIState__cUIState(), with the same object and flags.
  *
- * Declared without parameters: the object and the destructor flags reach cUIState__cUIState() unchanged in their
- * registers.
+ * @param pdaTemplate  the PDA template
+ * @param flags  g++ destructor flags, passed on (bit 0: free the memory)
  */
-extern "C" void cPDATemplate__cPDATemplate(void) {
-    cUIState__cUIState();
+extern "C" void cPDATemplate__cPDATemplate(void* pdaTemplate, int flags) {
+    cUIState__cUIState(pdaTemplate, flags);
 }
 #endif
 
@@ -849,16 +850,13 @@ cOVStateHiScoreList::~cOVStateHiScoreList()
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cFont_textf2);
 #ifdef SKIP_ASM
-// PORT: hand-rolled EE EABI va_start (gcc 2.95 va-mips.h form); use <stdarg.h> off-PS2.
-#define cFont_textf2_va_start(ap) \
-    (ap = (char*)__builtin_next_arg() \
-          - (__builtin_args_info(2) < 8 ? (8 - __builtin_args_info(2)) * 8 : 0))
-extern "C" void cFont_vtextf(int, int, char*);
+// PORT: x and y reach cFont_vtextf only in the EE's float argument registers; pass them off-PS2.
+extern "C" void cFont_vtextf(int, int, va_list);
 
 /**
  * Prints formatted text with a font at a position: a second, identical copy of the printf-style wrapper cFont_textf.
  *
- * Builds the variable-argument list (EE EABI va_start) and passes the font, the format and the list to cFont_vtextf;
+ * Builds the variable-argument list and passes the font, the format and the list to cFont_vtextf;
  * the x and y floats stay in their FPU argument registers. The body is the same as cFont_textf's
  * (main/all_in_one_main); no jal to this copy and no data reference to it appear in the retail code.
  *
@@ -868,9 +866,10 @@ extern "C" void cFont_vtextf(int, int, char*);
  * @param fmt  printf-style format string
  */
 extern "C" void cFont_textf2(float x, float y, int font, int fmt, ...) {
-    char* ap;
-    cFont_textf2_va_start(ap);
+    va_list ap;
+    va_start(ap, fmt);
     cFont_vtextf(font, fmt, ap);
+    va_end(ap);
 }
 #endif
 
@@ -3865,18 +3864,14 @@ cOVStateTrophy::~cOVStateTrophy()
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cFont_centertextf_2);
 #ifdef SKIP_ASM
-// PORT: hand-rolled EE EABI va_start (gcc 2.95 va-mips.h form); use <stdarg.h> off-PS2.
-#define cFont_centertextf_2_va_start(ap) \
-    (ap = (char*)__builtin_next_arg() \
-          - (__builtin_args_info(2) < 8 ? (8 - __builtin_args_info(2)) * 8 : 0))
-extern "C" void cFont_vcentertextf(int, int, char*);
+// PORT: x and y reach cFont_vcentertextf only in the EE's float argument registers; pass them off-PS2.
+extern "C" void cFont_vcentertextf(int, int, va_list);
 
 /**
  * Draws printf-style text centred at a position: forwards the font, format and variable arguments to
  * cFont_vcentertextf.
  *
- * The position floats arrive in the float argument registers and are passed on untouched; the va_list is built by hand
- * (gcc 2.95's EE va_start). No callers.
+ * The position floats arrive in the float argument registers and are passed on untouched. No callers.
  *
  * @param x  horizontal position (passed through in a float register)
  * @param y  vertical position (passed through in a float register)
@@ -3884,9 +3879,10 @@ extern "C" void cFont_vcentertextf(int, int, char*);
  * @param fmt  the printf format
  */
 extern "C" void cFont_centertextf_2(float x, float y, int font, int fmt, ...) {
-    char* ap;
-    cFont_centertextf_2_va_start(ap);
+    va_list ap;
+    va_start(ap, fmt);
     cFont_vcentertextf(font, fmt, ap);
+    va_end(ap);
 }
 #endif
 

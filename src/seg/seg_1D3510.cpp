@@ -799,16 +799,18 @@ cFont* cMenuItem::getFont()
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cBoolMenuItem__cBoolMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem() __asm__("_$_9cMenuItem");
+extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
 
 /**
- * Destroys an on/off menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem (they stay in
- * their registers; the C declares no parameters).
+ * Destroys an on/off menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem.
  *
  * It is word 3 (slot 1) of cBoolMenuItem_vtbl.
+ *
+ * @param menuItem  the item
+ * @param flags  g++ destructor flags, passed on (bit 0: free the memory)
  */
-extern "C" void cBoolMenuItem__cBoolMenuItem(void) {
-    cMenuItem__cMenuItem();
+extern "C" void cBoolMenuItem__cBoolMenuItem(int menuItem, int flags) {
+    cMenuItem__cMenuItem(menuItem, flags);
 }
 #endif
 
@@ -843,16 +845,18 @@ void cBoolMenuItem::setCaption(const char* value)
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cEnumMenuItem__cEnumMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem() __asm__("_$_9cMenuItem");
+extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
 
 /**
- * Destroys a list-choice menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem (they stay in
- * their registers; the C declares no parameters).
+ * Destroys a list-choice menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem.
  *
  * It is word 3 (slot 1) of cEnumMenuItem_vtbl.
+ *
+ * @param menuItem  the item
+ * @param flags  g++ destructor flags, passed on (bit 0: free the memory)
  */
-extern "C" void cEnumMenuItem__cEnumMenuItem(void) {
-    cMenuItem__cMenuItem();
+extern "C" void cEnumMenuItem__cEnumMenuItem(int menuItem, int flags) {
+    cMenuItem__cMenuItem(menuItem, flags);
 }
 #endif
 
@@ -918,16 +922,18 @@ const char* cEnumMenuItem::getCaption()
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cSubMenuItem__cSubMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem() __asm__("_$_9cMenuItem");
+extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
 
 /**
  * Destroys a sub-menu item (a menu entry that opens another menu) through the base cMenuItem destructor.
  *
- * Declared without parameters: the object and the destructor flags reach cMenuItem__cMenuItem() unchanged in
- * their registers. It restores cMenuItem's vtable and frees the object when bit 0 of the flags is set.
+ * It restores cMenuItem's vtable and frees the object when bit 0 of the flags is set.
+ *
+ * @param menuItem  the item
+ * @param flags  g++ destructor flags, passed on (bit 0: free the memory)
  */
-extern "C" void cSubMenuItem__cSubMenuItem(void) {
-    cMenuItem__cMenuItem();
+extern "C" void cSubMenuItem__cSubMenuItem(int menuItem, int flags) {
+    cMenuItem__cMenuItem(menuItem, flags);
 }
 #endif
 
@@ -962,16 +968,18 @@ cMenu* cSubMenuItem::getSubMenu()
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cPopMenuItem__cPopMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem() __asm__("_$_9cMenuItem");
+extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
 
 /**
- * Destroys a "back" menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem (they stay in
- * their registers; the C declares no parameters).
+ * Destroys a "back" menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem.
  *
  * It is word 3 (slot 1) of cPopMenuItem_vtbl.
+ *
+ * @param menuItem  the item
+ * @param flags  g++ destructor flags, passed on (bit 0: free the memory)
  */
-extern "C" void cPopMenuItem__cPopMenuItem(void) {
-    cMenuItem__cMenuItem();
+extern "C" void cPopMenuItem__cPopMenuItem(int menuItem, int flags) {
+    cMenuItem__cMenuItem(menuItem, flags);
 }
 #endif
 
@@ -992,16 +1000,18 @@ void cPopMenuItem::setCaption(const char* value)
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cCommandMenuItem__cCommandMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem() __asm__("_$_9cMenuItem");
+extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
 
 /**
- * Destroys a command menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem (they stay in
- * their registers; the C declares no parameters).
+ * Destroys a command menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem.
  *
  * It is word 3 (slot 1) of cCommandMenuItem_vtbl.
+ *
+ * @param menuItem  the item
+ * @param flags  g++ destructor flags, passed on (bit 0: free the memory)
  */
-extern "C" void cCommandMenuItem__cCommandMenuItem(void) {
-    cMenuItem__cMenuItem();
+extern "C" void cCommandMenuItem__cCommandMenuItem(int menuItem, int flags) {
+    cMenuItem__cMenuItem(menuItem, flags);
 }
 #endif
 
@@ -1078,16 +1088,18 @@ void* cCommandMenuItem::getData()
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cCallbackMenuItem__cCallbackMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem() __asm__("_$_9cMenuItem");
+extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
 
 /**
- * Destroys a callback menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem (they stay in
- * their registers; the C declares no parameters).
+ * Destroys a callback menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem.
  *
  * It is word 3 (slot 1) of cCallbackMenuItem_vtbl.
+ *
+ * @param menuItem  the item
+ * @param flags  g++ destructor flags, passed on (bit 0: free the memory)
  */
-extern "C" void cCallbackMenuItem__cCallbackMenuItem(void) {
-    cMenuItem__cMenuItem();
+extern "C" void cCallbackMenuItem__cCallbackMenuItem(int menuItem, int flags) {
+    cMenuItem__cMenuItem(menuItem, flags);
 }
 #endif
 
@@ -1122,14 +1134,16 @@ const char* cCallbackMenuItem::getCaption()
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cNullMenuItem__cNullMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem() __asm__("_$_9cMenuItem");
+extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
 
 /**
- * Destroys a null (empty) debug menu item: only the cMenuItem destructor, which receives the object and flags in
- * the untouched argument registers.
+ * Destroys a null (empty) debug menu item: only the cMenuItem destructor, called with the same object and flags.
+ *
+ * @param menuItem  the item
+ * @param flags  g++ destructor flags, passed on (bit 0: free the memory)
  */
-extern "C" void cNullMenuItem__cNullMenuItem(void) {
-    cMenuItem__cMenuItem();
+extern "C" void cNullMenuItem__cNullMenuItem(int menuItem, int flags) {
+    cMenuItem__cMenuItem(menuItem, flags);
 }
 #endif
 
@@ -1164,30 +1178,34 @@ void cNullMenuItem::setStateText(const char* value)
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cSpaceMenuItem__cSpaceMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem() __asm__("_$_9cMenuItem");
+extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
 
 /**
- * Destroys a spacer debug menu item: only the cMenuItem destructor, which receives the object and flags in the
- * untouched argument registers.
+ * Destroys a spacer debug menu item: only the cMenuItem destructor, called with the same object and flags.
+ *
+ * @param menuItem  the item
+ * @param flags  g++ destructor flags, passed on (bit 0: free the memory)
  */
-extern "C" void cSpaceMenuItem__cSpaceMenuItem(void) {
-    cMenuItem__cMenuItem();
+extern "C" void cSpaceMenuItem__cSpaceMenuItem(int menuItem, int flags) {
+    cMenuItem__cMenuItem(menuItem, flags);
 }
 #endif
 
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cCharMenuItem__cCharMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem() __asm__("_$_9cMenuItem");
+extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
 
 /**
- * Destroys a signed-byte menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem (they stay in
- * their registers; the C declares no parameters).
+ * Destroys a signed-byte menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem.
  *
  * It is word 3 (slot 1) of cCharMenuItem_vtbl.
+ *
+ * @param menuItem  the item
+ * @param flags  g++ destructor flags, passed on (bit 0: free the memory)
  */
-extern "C" void cCharMenuItem__cCharMenuItem(void) {
-    cMenuItem__cMenuItem();
+extern "C" void cCharMenuItem__cCharMenuItem(int menuItem, int flags) {
+    cMenuItem__cMenuItem(menuItem, flags);
 }
 #endif
 
@@ -1222,16 +1240,18 @@ void cCharMenuItem::setCaption(const char* value)
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cIntMenuItem__cIntMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem() __asm__("_$_9cMenuItem");
+extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
 
 /**
  * Destroys an integer menu item through the base cMenuItem destructor.
  *
- * Declared without parameters: the object and the destructor flags reach cMenuItem__cMenuItem() unchanged in
- * their registers. It restores cMenuItem's vtable and frees the object when bit 0 of the flags is set.
+ * It restores cMenuItem's vtable and frees the object when bit 0 of the flags is set.
+ *
+ * @param menuItem  the item
+ * @param flags  g++ destructor flags, passed on (bit 0: free the memory)
  */
-extern "C" void cIntMenuItem__cIntMenuItem(void) {
-    cMenuItem__cMenuItem();
+extern "C" void cIntMenuItem__cIntMenuItem(int menuItem, int flags) {
+    cMenuItem__cMenuItem(menuItem, flags);
 }
 #endif
 
@@ -1266,16 +1286,18 @@ void cIntMenuItem::setCaption(const char* value)
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cFloatMenuItem__cFloatMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem() __asm__("_$_9cMenuItem");
+extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
 
 /**
  * Destroys a float menu item through the base cMenuItem destructor.
  *
- * Declared without parameters: the object and the destructor flags reach cMenuItem__cMenuItem() unchanged in
- * their registers. It restores cMenuItem's vtable and frees the object when bit 0 of the flags is set.
+ * It restores cMenuItem's vtable and frees the object when bit 0 of the flags is set.
+ *
+ * @param menuItem  the item
+ * @param flags  g++ destructor flags, passed on (bit 0: free the memory)
  */
-extern "C" void cFloatMenuItem__cFloatMenuItem(void) {
-    cMenuItem__cMenuItem();
+extern "C" void cFloatMenuItem__cFloatMenuItem(int menuItem, int flags) {
+    cMenuItem__cMenuItem(menuItem, flags);
 }
 #endif
 
@@ -1373,16 +1395,18 @@ float cFloatMenuItem::getValue()
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cAngleMenuItem__cAngleMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem() __asm__("_$_9cMenuItem");
+extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
 
 /**
  * Destroys an angle menu item through the base cMenuItem destructor.
  *
- * Declared without parameters: the object and the destructor flags reach cMenuItem__cMenuItem() unchanged in
- * their registers. It restores cMenuItem's vtable and frees the object when bit 0 of the flags is set.
+ * It restores cMenuItem's vtable and frees the object when bit 0 of the flags is set.
+ *
+ * @param menuItem  the item
+ * @param flags  g++ destructor flags, passed on (bit 0: free the memory)
  */
-extern "C" void cAngleMenuItem__cAngleMenuItem(void) {
-    cMenuItem__cMenuItem();
+extern "C" void cAngleMenuItem__cAngleMenuItem(int menuItem, int flags) {
+    cMenuItem__cMenuItem(menuItem, flags);
 }
 #endif
 
@@ -1433,16 +1457,18 @@ void cAngleMenuItem::setCaption(const char* value)
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cTextMenuItem__cTextMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem() __asm__("_$_9cMenuItem");
+extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
 
 /**
- * Destroys a text-entry menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem (they stay in
- * their registers; the C declares no parameters).
+ * Destroys a text-entry menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem.
  *
  * It is word 3 (slot 1) of cTextMenuItem_vtbl.
+ *
+ * @param menuItem  the item
+ * @param flags  g++ destructor flags, passed on (bit 0: free the memory)
  */
-extern "C" void cTextMenuItem__cTextMenuItem(void) {
-    cMenuItem__cMenuItem();
+extern "C" void cTextMenuItem__cTextMenuItem(int menuItem, int flags) {
+    cMenuItem__cMenuItem(menuItem, flags);
 }
 #endif
 
@@ -1483,30 +1509,32 @@ int cTextMenuItem::settext(int text)
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cColorMenuItem__cColorMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem() __asm__("_$_9cMenuItem");
+extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
 
 /**
- * Destroys a colour-channel menu item through the base cMenuItem destructor (a tail call that passes its arguments
- * through).
+ * Destroys a colour-channel menu item through the base cMenuItem destructor, called with the same object and flags.
+ *
+ * @param menuItem  the item
+ * @param flags  g++ destructor flags, passed on (bit 0: free the memory)
  */
-extern "C" void cColorMenuItem__cColorMenuItem(void) {
-    cMenuItem__cMenuItem();
+extern "C" void cColorMenuItem__cColorMenuItem(int menuItem, int flags) {
+    cMenuItem__cMenuItem(menuItem, flags);
 }
 #endif
 
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cExpandMenuItemMenu__cExpandMenuItemMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenu__cMenu() __asm__("_$_5cMenu");
+extern "C" void cMenu__cMenu(int, int) __asm__("_$_5cMenu");
 
 /**
  * Destroys an expand-menu-item menu through the base cMenu destructor.
  *
- * Declared without parameters: the object and the destructor flags reach cMenu__cMenu() unchanged in their
- * registers.
+ * @param menu  the menu
+ * @param flags  g++ destructor flags, passed on (bit 0: free the memory)
  */
-extern "C" void cExpandMenuItemMenu__cExpandMenuItemMenu(void) {
-    cMenu__cMenu();
+extern "C" void cExpandMenuItemMenu__cExpandMenuItemMenu(int menu, int flags) {
+    cMenu__cMenu(menu, flags);
 }
 #endif
 
@@ -1534,14 +1562,16 @@ extern "C" void cExpandMenuItem__cExpandMenuItem(int menuItem, int flags) {
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cRGBTitleMenuItem__cRGBTitleMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem() __asm__("_$_9cMenuItem");
+extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
 
 /**
- * Destroys a coloured-title debug menu item: only the cMenuItem destructor, which receives the object and flags in
- * the untouched argument registers.
+ * Destroys a coloured-title debug menu item: only the cMenuItem destructor, called with the same object and flags.
+ *
+ * @param menuItem  the item
+ * @param flags  g++ destructor flags, passed on (bit 0: free the memory)
  */
-extern "C" void cRGBTitleMenuItem__cRGBTitleMenuItem(void) {
-    cMenuItem__cMenuItem();
+extern "C" void cRGBTitleMenuItem__cRGBTitleMenuItem(int menuItem, int flags) {
+    cMenuItem__cMenuItem(menuItem, flags);
 }
 #endif
 
@@ -1601,16 +1631,18 @@ void cARGBMenuItem::setCaption(const char* value)
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cVectorTitleMenuItem__cVectorTitleMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem() __asm__("_$_9cMenuItem");
+extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
 
 /**
- * Destroys a vector title menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem (they stay
- * in their registers; the C declares no parameters).
+ * Destroys a vector title menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem.
  *
  * It is word 3 (slot 1) of cVectorTitleMenuItem_vtbl.
+ *
+ * @param menuItem  the item
+ * @param flags  g++ destructor flags, passed on (bit 0: free the memory)
  */
-extern "C" void cVectorTitleMenuItem__cVectorTitleMenuItem(void) {
-    cMenuItem__cMenuItem();
+extern "C" void cVectorTitleMenuItem__cVectorTitleMenuItem(int menuItem, int flags) {
+    cMenuItem__cMenuItem(menuItem, flags);
 }
 #endif
 
@@ -1668,16 +1700,18 @@ void cVectorMenuItem::setCaption(const char* value)
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cGraphMenuItem__cGraphMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem() __asm__("_$_9cMenuItem");
+extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
 
 /**
- * Destroys a graph menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem (they stay in their
- * registers; the C declares no parameters).
+ * Destroys a graph menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem.
  *
  * It is word 3 (slot 1) of cGraphMenuItem_vtbl.
+ *
+ * @param menuItem  the item
+ * @param flags  g++ destructor flags, passed on (bit 0: free the memory)
  */
-extern "C" void cGraphMenuItem__cGraphMenuItem(void) {
-    cMenuItem__cMenuItem();
+extern "C" void cGraphMenuItem__cGraphMenuItem(int menuItem, int flags) {
+    cMenuItem__cMenuItem(menuItem, flags);
 }
 #endif
 

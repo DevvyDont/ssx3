@@ -8037,6 +8037,9 @@ static inline sVec4 Norm_134DD0(const sVec4& v)
     return r;
 }
 
+// The quaternion turning by angle about axis. The PS2 build's form is g++'s named return value (r is the caller's
+// result, stored w first); other compilers return a constructed value.
+#if EE_INLINE_ASM
 static inline sVec4 AxisAngleB_134DD0(const sVec4& axis, float angle) return r
 {
     float s, c;
@@ -8046,6 +8049,14 @@ static inline sVec4 AxisAngleB_134DD0(const sVec4& axis, float angle) return r
     r.y = s * axis.y;
     r.z = s * axis.z;
 }
+#else
+static inline sVec4 AxisAngleB_134DD0(const sVec4& axis, float angle)
+{
+    float s, c;
+    fSinCos(&s, &c, angle * 0.5f);
+    return sVec4(s * axis.x, s * axis.y, s * axis.z, c);
+}
+#endif /* EE_INLINE_ASM */
 
 static inline void SetAA_134DD0(sVec4& q, const t4Vector& axis, float angle)
 {
