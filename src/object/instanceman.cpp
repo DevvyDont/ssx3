@@ -1216,10 +1216,6 @@ static inline bool cacheValid_352810(cWorldCache* c, int type, tResourceID rid)
     return false;
 }
 
-// The graphics manager's RenderModel (slot 95 of render/graphicsman.h) as this caller makes it: the opacity, the one
-// float argument, travels in $f12 wherever it is listed.
-typedef sVEntry<void(void*, const tInstanceRecord*, const tMaterialBlockRecord*, const t4Matrix*, const t4Matrix*,
-                     const t4Matrix*, int, float)> tRenderModelSlot;
 extern t4Matrix t4mat_Identity;
 
 // PORT: PS2-only VU0 inline asm (quaternion to rotation matrix, row 3 = (0,0,0,1)).
@@ -1301,9 +1297,7 @@ void cMeshAnimNode::render()
         fade = Life;
     }
     cPS2GraphicsMan* ps2GraphicsMan = cGraphicsMan_TheGraphicsMan;
-    tRenderModelSlot* vt = (tRenderModelSlot*)VPTR_OF(cGraphicsMan, ps2GraphicsMan);
-    vt[95].fn(vthis(ps2GraphicsMan, vt[95]), Instance, Instance->m_MaterialBlock, &t4mat_Identity, animMats,
-              0, 1056, fade);
+    ps2GraphicsMan->RenderModel(Instance, Instance->m_MaterialBlock, t4mat_Identity, fade, animMats, 0, 1056);
 }
 #endif
 

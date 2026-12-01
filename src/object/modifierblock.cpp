@@ -401,10 +401,10 @@ INCLUDE_ASM("object/modifierblock", tModifierBlock_applyForce);
  * Asks the root transform modifier (+0x0) for its parent (getParent, slot 25) and calls that node's
  * applyForce (slot 43); does nothing without either.
  *
- * @param intInfo  the intersect info, passed through (On Tour const tIntersectInfo&)
- * @param force    the force vector, passed through (On Tour const t4Vector&)
+ * @param intInfo  the intersect info, passed through
+ * @param force    the force vector, passed through
  */
-void tModifierBlock::applyForce(int intInfo, int force)
+void tModifierBlock::applyForce(const tIntersectInfo& intInfo, const t4Vector& force)
 {
     cTransformModifier* node = RootTransform;
     cMoveNode* obj;
@@ -414,8 +414,7 @@ void tModifierBlock::applyForce(int intInfo, int force)
         obj = 0;
     }
     if (((void*)obj) != 0) {
-        sVEntry<void(void*, int, int)>* vt2 = (sVEntry<void (void*, int, int)>*)VPTR_OF(cObjNode, obj);
-        vt2[43].fn(vthis(obj, vt2[43]), intInfo, force);
+        obj->applyForce(intInfo, force);
     }
 }
 #endif

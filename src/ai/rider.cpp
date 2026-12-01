@@ -3922,8 +3922,6 @@ INCLUDE_ASM("ai/rider", cRider_renderBody);
 extern "C" void cRider_updateLOD(cRider* self);
 extern "C" void cAnimModel_render(void* model, int lod, int a, int b);
 
-struct sVec4_122448 { float v[4]; };
-extern sVec4_122448 t4vect_Zero_v122448 __asm__("t4vect_Zero");
 
 
 /**
@@ -3955,8 +3953,7 @@ void cRider::renderBody()
         graphicsMan->SetViewportZBias(0.0f, mPosition);
         cAnimModel_render(mAnimModel, mLOD, additiveBoard, additivePlayer);
         cPS2GraphicsMan* grManReset = GrMan;
-        sVEntry<void(void*, float, void*)>* vt3 = (sVEntry<void(void*, float, void*)>*)VPTR_OF(cGraphicsMan, grManReset);
-        vt3[27].fn(vthis(grManReset, vt3[27]), 0.0f, &t4vect_Zero_v122448);
+        grManReset->SetViewportZBias(0.0f, t4vect_Zero_D660);
     }
     if ((int)SSXApp->Game->ViewMan->m_uiCurrentView == 0 || mUpdateMinAnimOnly)
     {

@@ -53,7 +53,7 @@ public:
                                     //       isPathInBox read it
     // 0x034: the vptr. [R] cTrackPath_vtbl / cAIPath_vtbl from the inlined array ctors; [U] initPath calls
     // populateDataWithDefaults / populateData through it (lw 0x34). Slots [R] (cPath's table), names [O]:
-    virtual int getEventsInRange(tPathEventNode* out, int maxOut, float ldist, float hdist)
+    virtual int getEventsInRange(float ldist, float hdist, tPathEventNode* out, int maxOut)
         __asm__("cPath_getEventsInRange");                                    // 1
     virtual bool isForkInPath(float ldist, float hdist) __asm__("cPath_isForkInPath");   // 2
     // 3 / 4: empty inline defaults (retail's out-of-line copies func_0026C410__FPv / func_0026C418__FPv in path/pathsys

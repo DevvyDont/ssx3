@@ -186,10 +186,11 @@ INCLUDE_ASM("render/graphicsman", cGraphicsMan_RenderModel);
  * @param texMat  passed through to slot 95 (texture matrix)
  * @param renderFlags  passed through to slot 95 (render flags)
  */
-void cGraphicsMan::RenderModel(tInstanceRecord* obj, int animMats, int texMat, int renderFlags)
+void cGraphicsMan::RenderModel(const tInstanceRecord* obj, const t4Matrix* animMats, const t4Matrix* texMat,
+                               int renderFlags)
 {
-    RenderModel(obj, obj->m_MaterialBlock, *(const t4Matrix*)&obj->m_fmTransform, 1.0f, (const t4Matrix*)animMats,
-                (const t4Matrix*)texMat, renderFlags);
+    RenderModel(obj, obj->m_MaterialBlock, *(const t4Matrix*)&obj->m_fmTransform, 1.0f, animMats, texMat,
+                renderFlags);
 }
 #endif
 

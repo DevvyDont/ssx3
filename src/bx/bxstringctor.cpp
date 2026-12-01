@@ -1685,16 +1685,16 @@ INCLUDE_ASM("bx/bxstringctor", cTrackPath_getEventsInRange);
  * Calls cPath::getEventsInRange with base - @p ldist and base - @p hdist, where base is the path's distance left at
  * its start (+0x38).
  *
- * @param out  receives the events (On Tour events)
- * @param maxOut  the most events to return (On Tour maxEvents)
  * @param ldist  the first distance from the finish (On Tour ldist)
  * @param hdist  the second distance from the finish (On Tour hdist)
+ * @param out  receives the events (On Tour events)
+ * @param maxOut  the most events to return (On Tour maxEvents)
  * @return the number of events written
  */
-int cTrackPath::getEventsInRange(tPathEventNode* out, int maxOut, float ldist, float hdist)
+int cTrackPath::getEventsInRange(float ldist, float hdist, tPathEventNode* out, int maxOut)
 {
     float base = BaseDistanceLeft;
-    return cPath::getEventsInRange(out, maxOut, base - ldist, base - hdist);
+    return cPath::getEventsInRange(base - ldist, base - hdist, out, maxOut);
 }
 #endif
 
@@ -2377,13 +2377,13 @@ INCLUDE_ASM("bx/bxstringctor", cPath_getEventsInRange);
  * Returns 0 when @p hi < @p lo; otherwise copies each 16-byte event whose [min, max] overlaps [@p lo, @p hi] from the
  * list (count +0x0, entries +0x4), stopping at @p maxOut.
  *
- * @param out  receives the events (On Tour events)
- * @param maxOut  the most events to return (On Tour maxEvents)
  * @param lo  the start of the stretch (On Tour l)
  * @param hi  the end of the stretch (On Tour h)
+ * @param out  receives the events (On Tour events)
+ * @param maxOut  the most events to return (On Tour maxEvents)
  * @return the number of events written
  */
-int cPath::getEventsInRange(tPathEventNode* out, int maxOut, float lo, float hi)
+int cPath::getEventsInRange(float lo, float hi, tPathEventNode* out, int maxOut)
 {
     int n;
     int i;

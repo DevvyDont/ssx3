@@ -38,7 +38,7 @@ public:
     // Methods bound to their retail symbols by asm labels.
     cTrackPath() {}                 // inline ([R] cPathSys_loadTrackPaths' array new)
     // Overrides, slots [R] cTrackPath_vtbl:
-    virtual int getEventsInRange(tPathEventNode* out, int maxOut, float ldist, float hdist)
+    virtual int getEventsInRange(float ldist, float hdist, tPathEventNode* out, int maxOut)
         __asm__("cTrackPath_getEventsInRange");                               // 1
     virtual bool isForkInPath(float ldist, float hdist) __asm__("cTrackPath_isForkInPath");   // 2
     virtual void populateDataWithDefaults() __asm__("cTrackPath_populateDataWithDefaults__FPv");   // 3

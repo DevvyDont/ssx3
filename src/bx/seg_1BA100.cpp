@@ -5361,10 +5361,6 @@ void tWPInGameData_Camera::readFromReplayFrame(cReplayFramePtr* frame)
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Fog_readFromReplayFrame);
 #ifdef SKIP_ASM
-static inline void Wr_E518(cReplayFramePtr* s, void* p, int n) {
-    s->read((char*)p, n);
-}
-
 /**
  * Restores the six fog values from a replay frame.
  *
@@ -5375,28 +5371,24 @@ static inline void Wr_E518(cReplayFramePtr* s, void* p, int n) {
  */
 void tWPInGameData_Fog::readFromReplayFrame(cReplayFramePtr* frame)
 {
-    Wr_E518(frame, &m_FogDensity, 4);
-    Wr_E518(frame, ((char*)this), 4);
-    Wr_E518(frame, &m_FogNear, 4);
-    Wr_E518(frame, ((char*)this), 4);
-    Wr_E518(frame, &m_FogFar, 4);
-    Wr_E518(frame, ((char*)this), 4);
-    Wr_E518(frame, &m_FogColourR, 4);
-    Wr_E518(frame, ((char*)this), 4);
-    Wr_E518(frame, &m_FogColourG, 4);
-    Wr_E518(frame, ((char*)this), 4);
-    Wr_E518(frame, &m_FogColourB, 4);
-    Wr_E518(frame, ((char*)this), 4);
+    frame->read((char*)&m_FogDensity, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_FogNear, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_FogFar, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_FogColourR, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_FogColourG, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_FogColourB, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_LightGlow_readFromReplayFrame);
 #ifdef SKIP_ASM
-static inline void Wr_E698(cReplayFramePtr* s, void* p, int n) {
-    s->read((char*)p, n);
-}
-
 /**
  * Restores the seven light-glow values from a replay frame.
  *
@@ -5407,30 +5399,26 @@ static inline void Wr_E698(cReplayFramePtr* s, void* p, int n) {
  */
 void tWPInGameData_LightGlow::readFromReplayFrame(cReplayFramePtr* frame)
 {
-    Wr_E698(frame, &m_LightGlowCutoff, 4);
-    Wr_E698(frame, ((char*)this), 4);
-    Wr_E698(frame, &m_LightGlowCutoffScale, 4);
-    Wr_E698(frame, ((char*)this), 4);
-    Wr_E698(frame, &m_LightGlowCopyIntensity, 4);
-    Wr_E698(frame, ((char*)this), 4);
-    Wr_E698(frame, &m_LightGlowSourceIntensity, 4);
-    Wr_E698(frame, ((char*)this), 4);
-    Wr_E698(frame, &m_LightGlowFrameIntensity, 4);
-    Wr_E698(frame, ((char*)this), 4);
-    Wr_E698(frame, &m_LightGlowBlend2, 4);
-    Wr_E698(frame, ((char*)this), 4);
-    Wr_E698(frame, &m_LightGlowBlend3, 4);
-    Wr_E698(frame, ((char*)this), 4);
+    frame->read((char*)&m_LightGlowCutoff, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_LightGlowCutoffScale, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_LightGlowCopyIntensity, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_LightGlowSourceIntensity, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_LightGlowFrameIntensity, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_LightGlowBlend2, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_LightGlowBlend3, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_ScreenTint_readFromReplayFrame);
 #ifdef SKIP_ASM
-static inline void Wr_E850(cReplayFramePtr* s, void* p, int n) {
-    s->read((char*)p, n);
-}
-
 /**
  * Restores the six screen-tint values from a replay frame.
  *
@@ -5441,18 +5429,18 @@ static inline void Wr_E850(cReplayFramePtr* s, void* p, int n) {
  */
 void tWPInGameData_ScreenTint::readFromReplayFrame(cReplayFramePtr* frame)
 {
-    Wr_E850(frame, &m_ScreenTintScaleR, 4);
-    Wr_E850(frame, ((char*)this), 4);
-    Wr_E850(frame, &m_ScreenTintScaleG, 4);
-    Wr_E850(frame, ((char*)this), 4);
-    Wr_E850(frame, &m_ScreenTintScaleB, 4);
-    Wr_E850(frame, ((char*)this), 4);
-    Wr_E850(frame, &m_ScreenTintOffsetR, 4);
-    Wr_E850(frame, ((char*)this), 4);
-    Wr_E850(frame, &m_ScreenTintOffsetG, 4);
-    Wr_E850(frame, ((char*)this), 4);
-    Wr_E850(frame, &m_ScreenTintOffsetB, 4);
-    Wr_E850(frame, ((char*)this), 4);
+    frame->read((char*)&m_ScreenTintScaleR, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_ScreenTintScaleG, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_ScreenTintScaleB, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_ScreenTintOffsetR, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_ScreenTintOffsetG, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_ScreenTintOffsetB, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
 }
 #endif
 
@@ -5478,13 +5466,6 @@ void tWPInGameData_SkyBox::readFromReplayFrame(cReplayFramePtr* frame)
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Sun_readFromReplayFrame);
 #ifdef SKIP_ASM
-struct VEnt_EA38 { short delta; short idx; void (*fn)(void*, void*, int); };
-struct Stream_EA38 { char* vt; };
-
-static inline void Wr_EA38(Stream_EA38* s, void* p, int n) {
-    VEnt_EA38* e = (VEnt_EA38*)(s->vt + 0x10);
-    e->fn(vthis(s, *e), p, n);
-}
 
 /**
  * Restores the nine sun values from a replay frame.
@@ -5492,29 +5473,28 @@ static inline void Wr_EA38(Stream_EA38* s, void* p, int n) {
  * For pitch, yaw, colour R/G/B, intensity, type, lens intensity and radius in turn, reads 4 bytes into the value and
  * 4 into m_wpTravelDistance (+0x0), through the frame's slot 2 (read); the m_last targets are not restored.
  *
- * @param baseFrame  the replay frame to read from (On Tour cReplayFramePtr* data)
+ * @param frame  the replay frame to read from (On Tour cReplayFramePtr* data)
  */
-void tWPInGameData_Sun::readFromReplayFrame(cReplayFramePtr* baseFrame)
+void tWPInGameData_Sun::readFromReplayFrame(cReplayFramePtr* frame)
 {
-    Stream_EA38* frame = (Stream_EA38*)baseFrame;
-    Wr_EA38(frame, &m_SunPitchOffset, 4);
-    Wr_EA38(frame, ((char*)this), 4);
-    Wr_EA38(frame, &m_SunYawOffset, 4);
-    Wr_EA38(frame, ((char*)this), 4);
-    Wr_EA38(frame, &m_SunColorR, 4);
-    Wr_EA38(frame, ((char*)this), 4);
-    Wr_EA38(frame, &m_SunColorG, 4);
-    Wr_EA38(frame, ((char*)this), 4);
-    Wr_EA38(frame, &m_SunColorB, 4);
-    Wr_EA38(frame, ((char*)this), 4);
-    Wr_EA38(frame, &m_SunIntensity, 4);
-    Wr_EA38(frame, ((char*)this), 4);
-    Wr_EA38(frame, &m_SunType, 4);
-    Wr_EA38(frame, ((char*)this), 4);
-    Wr_EA38(frame, &m_LensIntensity, 4);
-    Wr_EA38(frame, ((char*)this), 4);
-    Wr_EA38(frame, &m_SunRadius, 4);
-    Wr_EA38(frame, ((char*)this), 4);
+    frame->read((char*)&m_SunPitchOffset, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_SunYawOffset, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_SunColorR, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_SunColorG, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_SunColorB, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_SunIntensity, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_SunType, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_LensIntensity, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_SunRadius, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
 }
 #endif
 
@@ -5540,13 +5520,6 @@ void tWPInGameData_Surface::readFromReplayFrame(cReplayFramePtr* frame)
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Lighting_readFromReplayFrame);
 #ifdef SKIP_ASM
-struct VEnt_ECC8 { short delta; short idx; void (*fn)(void*, void*, int); };
-struct Stream_ECC8 { char* vt; };
-
-static inline void Wr_ECC8(Stream_ECC8* s, void* p, int n) {
-    VEnt_ECC8* e = (VEnt_ECC8*)(s->vt + 0x10);
-    e->fn(vthis(s, *e), p, n);
-}
 
 /**
  * Restores the lighting values from a replay frame.
@@ -5555,85 +5528,76 @@ static inline void Wr_ECC8(Stream_ECC8* s, void* p, int n) {
  * (+0x48, +0x50), each followed by 4 bytes into m_wpTravelDistance (+0x0), through the frame's slot 2 (read); the
  * m_last targets are not restored.
  *
- * @param baseFrame  the replay frame to read from (On Tour cReplayFramePtr* data)
+ * @param frame  the replay frame to read from (On Tour cReplayFramePtr* data)
  */
-void tWPInGameData_Lighting::readFromReplayFrame(cReplayFramePtr* baseFrame)
+void tWPInGameData_Lighting::readFromReplayFrame(cReplayFramePtr* frame)
 {
-    Stream_ECC8* frame = (Stream_ECC8*)baseFrame;
-    Wr_ECC8(frame, &m_LightIrradianceName, 8);
-    Wr_ECC8(frame, ((char*)this), 4);
-    Wr_ECC8(frame, &m_ShadowIrradianceName, 8);
-    Wr_ECC8(frame, ((char*)this), 4);
-    Wr_ECC8(frame, &m_TunnelIrradianceName, 8);
-    Wr_ECC8(frame, ((char*)this), 4);
-    Wr_ECC8(frame, &m_ObjectIrradianceName, 8);
-    Wr_ECC8(frame, ((char*)this), 4);
-    Wr_ECC8(frame, &m_AmbientLightIntensityOffset, 4);
-    Wr_ECC8(frame, ((char*)this), 4);
-    Wr_ECC8(frame, &m_RimLightIntensityOffset, 4);
-    Wr_ECC8(frame, ((char*)this), 4);
+    frame->read((char*)&m_LightIrradianceName, 8);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_ShadowIrradianceName, 8);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_TunnelIrradianceName, 8);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_ObjectIrradianceName, 8);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_AmbientLightIntensityOffset, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_RimLightIntensityOffset, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Weather_readFromReplayFrame);
 #ifdef SKIP_ASM
-class cStream_EE48 {
-public:
-    virtual void v01();
-    virtual int write(void* p, int n);
-};
-
 /**
  * Restores the 19 weather values from a replay frame.
  *
  * For each value (+0x8 to +0x98 in steps of 8) reads 4 bytes into it and 4 into m_wpTravelDistance (+0x0), through
- * the frame's slot 2 (read; the local class calls that slot "write"); the m_last targets are not restored.
+ * the frame's slot 2 (read); the m_last targets are not restored.
  *
- * @param baseFrame  the replay frame to read from (On Tour cReplayFramePtr* data), viewed as frame
+ * @param frame  the replay frame to read from (On Tour cReplayFramePtr* data)
  */
-// Streams 19 words of the object (at +0x8 .. +0x98), each followed by the word at +0x0.
-void tWPInGameData_Weather::readFromReplayFrame(cReplayFramePtr* baseFrame)
+void tWPInGameData_Weather::readFromReplayFrame(cReplayFramePtr* frame)
 {
-    cStream_EE48* frame = (cStream_EE48*)baseFrame;
-    frame->write(&m_SnowIntensity, 4);
-    frame->write(((char*)this), 4);
-    frame->write(&m_FlakeSize, 4);
-    frame->write(((char*)this), 4);
-    frame->write(&m_WindIntensity, 4);
-    frame->write(((char*)this), 4);
-    frame->write(&m_WindRotation, 4);
-    frame->write(((char*)this), 4);
-    frame->write(&m_PlayerWindIntensity, 4);
-    frame->write(((char*)this), 4);
-    frame->write(&m_Temperature, 4);
-    frame->write(((char*)this), 4);
-    frame->write(&m_SnowFlurries, 4);
-    frame->write(((char*)this), 4);
-    frame->write(&m_SnowGravityMultiplier, 4);
-    frame->write(((char*)this), 4);
-    frame->write(&m_SnowFluffItensity, 4);
-    frame->write(((char*)this), 4);
-    frame->write(&m_SnowFluffWindIntensity, 4);
-    frame->write(((char*)this), 4);
-    frame->write(&m_LightningChance, 4);
-    frame->write(((char*)this), 4);
-    frame->write(&m_SnowFlakeColourA, 4);
-    frame->write(((char*)this), 4);
-    frame->write(&m_SnowFlakeColourR, 4);
-    frame->write(((char*)this), 4);
-    frame->write(&m_SnowFlakeColourG, 4);
-    frame->write(((char*)this), 4);
-    frame->write(&m_SnowFlakeColourB, 4);
-    frame->write(((char*)this), 4);
-    frame->write(&m_SnowFluffColourA, 4);
-    frame->write(((char*)this), 4);
-    frame->write(&m_SnowFluffColourR, 4);
-    frame->write(((char*)this), 4);
-    frame->write(&m_SnowFluffColourG, 4);
-    frame->write(((char*)this), 4);
-    frame->write(&m_SnowFluffColourB, 4);
-    frame->write(((char*)this), 4);
+    frame->read((char*)&m_SnowIntensity, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_FlakeSize, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_WindIntensity, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_WindRotation, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_PlayerWindIntensity, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_Temperature, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_SnowFlurries, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_SnowGravityMultiplier, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_SnowFluffItensity, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_SnowFluffWindIntensity, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_LightningChance, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_SnowFlakeColourA, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_SnowFlakeColourR, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_SnowFlakeColourG, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_SnowFlakeColourB, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_SnowFluffColourA, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_SnowFluffColourR, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_SnowFluffColourG, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
+    frame->read((char*)&m_SnowFluffColourB, 4);
+    frame->read((char*)&m_wpTravelDistance, 4);
 }
 #endif
 
@@ -5753,10 +5717,6 @@ void tWPInGameData_Camera::writeToReplayFrame(cReplayFramePtr* frame) const
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Fog_writeToReplayFrame);
 #ifdef SKIP_ASM
-static inline void Wr_F580(cReplayFramePtr* s, const void* p, int n) {
-    s->write((const char*)p, n);
-}
-
 /**
  * Saves the six fog values to a replay frame.
  *
@@ -5767,28 +5727,24 @@ static inline void Wr_F580(cReplayFramePtr* s, const void* p, int n) {
  */
 void tWPInGameData_Fog::writeToReplayFrame(cReplayFramePtr* frame) const
 {
-    Wr_F580(frame, &m_FogDensity, 4);
-    Wr_F580(frame, ((char*)this), 4);
-    Wr_F580(frame, &m_FogNear, 4);
-    Wr_F580(frame, ((char*)this), 4);
-    Wr_F580(frame, &m_FogFar, 4);
-    Wr_F580(frame, ((char*)this), 4);
-    Wr_F580(frame, &m_FogColourR, 4);
-    Wr_F580(frame, ((char*)this), 4);
-    Wr_F580(frame, &m_FogColourG, 4);
-    Wr_F580(frame, ((char*)this), 4);
-    Wr_F580(frame, &m_FogColourB, 4);
-    Wr_F580(frame, ((char*)this), 4);
+    frame->write((const char*)&m_FogDensity, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_FogNear, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_FogFar, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_FogColourR, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_FogColourG, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_FogColourB, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_LightGlow_writeToReplayFrame);
 #ifdef SKIP_ASM
-static inline void Wr_F700(cReplayFramePtr* s, const void* p, int n) {
-    s->write((const char*)p, n);
-}
-
 /**
  * Saves the seven light-glow values to a replay frame.
  *
@@ -5799,33 +5755,26 @@ static inline void Wr_F700(cReplayFramePtr* s, const void* p, int n) {
  */
 void tWPInGameData_LightGlow::writeToReplayFrame(cReplayFramePtr* frame) const
 {
-    Wr_F700(frame, &m_LightGlowCutoff, 4);
-    Wr_F700(frame, ((char*)this), 4);
-    Wr_F700(frame, &m_LightGlowCutoffScale, 4);
-    Wr_F700(frame, ((char*)this), 4);
-    Wr_F700(frame, &m_LightGlowCopyIntensity, 4);
-    Wr_F700(frame, ((char*)this), 4);
-    Wr_F700(frame, &m_LightGlowSourceIntensity, 4);
-    Wr_F700(frame, ((char*)this), 4);
-    Wr_F700(frame, &m_LightGlowFrameIntensity, 4);
-    Wr_F700(frame, ((char*)this), 4);
-    Wr_F700(frame, &m_LightGlowBlend2, 4);
-    Wr_F700(frame, ((char*)this), 4);
-    Wr_F700(frame, &m_LightGlowBlend3, 4);
-    Wr_F700(frame, ((char*)this), 4);
+    frame->write((const char*)&m_LightGlowCutoff, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_LightGlowCutoffScale, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_LightGlowCopyIntensity, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_LightGlowSourceIntensity, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_LightGlowFrameIntensity, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_LightGlowBlend2, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_LightGlowBlend3, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_ScreenTint_writeToReplayFrame);
 #ifdef SKIP_ASM
-struct VEnt_F8B8 { short delta; short idx; void (*fn)(void*, const void*, int); };
-struct Stream_F8B8 { char* vt; };
-
-static inline void Wr_F8B8(Stream_F8B8* s, const void* p, int n) {
-    VEnt_F8B8* e = (VEnt_F8B8*)(s->vt + 0x8);
-    e->fn(vthis(s, *e), p, n);
-}
 
 /**
  * Saves the six screen-tint values to a replay frame.
@@ -5833,23 +5782,22 @@ static inline void Wr_F8B8(Stream_F8B8* s, const void* p, int n) {
  * For scale R/G/B and offset R/G/B in turn, writes the value and then m_wpTravelDistance (+0x0), 4 bytes each,
  * through the frame's slot 1 (write); the m_last targets are not saved.
  *
- * @param baseFrame  the replay frame to write to (On Tour cReplayFramePtr* data)
+ * @param frame  the replay frame to write to (On Tour cReplayFramePtr* data)
  */
-void tWPInGameData_ScreenTint::writeToReplayFrame(cReplayFramePtr* baseFrame) const
+void tWPInGameData_ScreenTint::writeToReplayFrame(cReplayFramePtr* frame) const
 {
-    Stream_F8B8* frame = (Stream_F8B8*)baseFrame;
-    Wr_F8B8(frame, &m_ScreenTintScaleR, 4);
-    Wr_F8B8(frame, ((char*)this), 4);
-    Wr_F8B8(frame, &m_ScreenTintScaleG, 4);
-    Wr_F8B8(frame, ((char*)this), 4);
-    Wr_F8B8(frame, &m_ScreenTintScaleB, 4);
-    Wr_F8B8(frame, ((char*)this), 4);
-    Wr_F8B8(frame, &m_ScreenTintOffsetR, 4);
-    Wr_F8B8(frame, ((char*)this), 4);
-    Wr_F8B8(frame, &m_ScreenTintOffsetG, 4);
-    Wr_F8B8(frame, ((char*)this), 4);
-    Wr_F8B8(frame, &m_ScreenTintOffsetB, 4);
-    Wr_F8B8(frame, ((char*)this), 4);
+    frame->write((const char*)&m_ScreenTintScaleR, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_ScreenTintScaleG, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_ScreenTintScaleB, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_ScreenTintOffsetR, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_ScreenTintOffsetG, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_ScreenTintOffsetB, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
 }
 #endif
 
@@ -5874,13 +5822,6 @@ void tWPInGameData_SkyBox::writeToReplayFrame(cReplayFramePtr* frame) const
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Sun_writeToReplayFrame);
 #ifdef SKIP_ASM
-struct VEnt_FAA0 { short delta; short idx; void (*fn)(void*, const void*, int); };
-struct Stream_FAA0 { char* vt; };
-
-static inline void Wr_FAA0(Stream_FAA0* s, const void* p, int n) {
-    VEnt_FAA0* e = (VEnt_FAA0*)(s->vt + 0x8);
-    e->fn(vthis(s, *e), p, n);
-}
 
 /**
  * Saves the nine sun values to a replay frame.
@@ -5888,29 +5829,28 @@ static inline void Wr_FAA0(Stream_FAA0* s, const void* p, int n) {
  * For pitch, yaw, colour R/G/B, intensity, type, lens intensity and radius in turn, writes the value and then
  * m_wpTravelDistance (+0x0), 4 bytes each, through the frame's slot 1 (write); the m_last targets are not saved.
  *
- * @param baseFrame  the replay frame to write to (On Tour cReplayFramePtr* data)
+ * @param frame  the replay frame to write to (On Tour cReplayFramePtr* data)
  */
-void tWPInGameData_Sun::writeToReplayFrame(cReplayFramePtr* baseFrame) const
+void tWPInGameData_Sun::writeToReplayFrame(cReplayFramePtr* frame) const
 {
-    Stream_FAA0* frame = (Stream_FAA0*)baseFrame;
-    Wr_FAA0(frame, &m_SunPitchOffset, 4);
-    Wr_FAA0(frame, ((char*)this), 4);
-    Wr_FAA0(frame, &m_SunYawOffset, 4);
-    Wr_FAA0(frame, ((char*)this), 4);
-    Wr_FAA0(frame, &m_SunColorR, 4);
-    Wr_FAA0(frame, ((char*)this), 4);
-    Wr_FAA0(frame, &m_SunColorG, 4);
-    Wr_FAA0(frame, ((char*)this), 4);
-    Wr_FAA0(frame, &m_SunColorB, 4);
-    Wr_FAA0(frame, ((char*)this), 4);
-    Wr_FAA0(frame, &m_SunIntensity, 4);
-    Wr_FAA0(frame, ((char*)this), 4);
-    Wr_FAA0(frame, &m_SunType, 4);
-    Wr_FAA0(frame, ((char*)this), 4);
-    Wr_FAA0(frame, &m_LensIntensity, 4);
-    Wr_FAA0(frame, ((char*)this), 4);
-    Wr_FAA0(frame, &m_SunRadius, 4);
-    Wr_FAA0(frame, ((char*)this), 4);
+    frame->write((const char*)&m_SunPitchOffset, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_SunYawOffset, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_SunColorR, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_SunColorG, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_SunColorB, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_SunIntensity, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_SunType, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_LensIntensity, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_SunRadius, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
 }
 #endif
 
@@ -5935,13 +5875,6 @@ void tWPInGameData_Surface::writeToReplayFrame(cReplayFramePtr* frame) const
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Lighting_writeToReplayFrame);
 #ifdef SKIP_ASM
-struct VEnt_FD30 { short delta; short idx; void (*fn)(void*, const void*, int); };
-struct Stream_FD30 { char* vt; };
-
-static inline void Wr_FD30(Stream_FD30* s, const void* p, int n) {
-    VEnt_FD30* e = (VEnt_FD30*)(s->vt + 0x8);
-    e->fn(vthis(s, *e), p, n);
-}
 
 /**
  * Saves the lighting values to a replay frame.
@@ -5950,87 +5883,76 @@ static inline void Wr_FD30(Stream_FD30* s, const void* p, int n) {
  * (+0x48, +0x50), each followed by the 4-byte m_wpTravelDistance (+0x0), through the frame's slot 1 (write); the
  * m_last targets are not saved.
  *
- * @param baseFrame  the replay frame to write to (On Tour cReplayFramePtr* data)
+ * @param frame  the replay frame to write to (On Tour cReplayFramePtr* data)
  */
-void tWPInGameData_Lighting::writeToReplayFrame(cReplayFramePtr* baseFrame) const
+void tWPInGameData_Lighting::writeToReplayFrame(cReplayFramePtr* frame) const
 {
-    Stream_FD30* frame = (Stream_FD30*)baseFrame;
-    Wr_FD30(frame, &m_LightIrradianceName, 8);
-    Wr_FD30(frame, ((char*)this), 4);
-    Wr_FD30(frame, &m_ShadowIrradianceName, 8);
-    Wr_FD30(frame, ((char*)this), 4);
-    Wr_FD30(frame, &m_TunnelIrradianceName, 8);
-    Wr_FD30(frame, ((char*)this), 4);
-    Wr_FD30(frame, &m_ObjectIrradianceName, 8);
-    Wr_FD30(frame, ((char*)this), 4);
-    Wr_FD30(frame, &m_AmbientLightIntensityOffset, 4);
-    Wr_FD30(frame, ((char*)this), 4);
-    Wr_FD30(frame, &m_RimLightIntensityOffset, 4);
-    Wr_FD30(frame, ((char*)this), 4);
+    frame->write((const char*)&m_LightIrradianceName, 8);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_ShadowIrradianceName, 8);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_TunnelIrradianceName, 8);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_ObjectIrradianceName, 8);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_AmbientLightIntensityOffset, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_RimLightIntensityOffset, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Weather_writeToReplayFrame);
 #ifdef SKIP_ASM
-class cStream_FEB0 {
-public:
-    virtual int read(const void* p, int n);
-    virtual int write(void* p, int n);
-};
-
 /**
  * Saves the 19 weather values to a replay frame.
  *
  * For each value (+0x8 to +0x98 in steps of 8) writes it and then m_wpTravelDistance (+0x0), 4 bytes each, through
- * the frame's slot 1 (write). The local class names that slot "read" and the comment above says "Reads"; slot 1 of
- * cReplayFramePtr is write. The m_last targets are not saved.
+ * the frame's slot 1 (write). The m_last targets are not saved.
  *
- * @param baseFrame  the replay frame to write to (On Tour cReplayFramePtr* data)
+ * @param frame  the replay frame to write to (On Tour cReplayFramePtr* data)
  */
-// Reads 19 words into this object (at +0x8 .. +0x98), each followed by one into +0x0
-// (the read-side twin of tWPInGameData_Weather_readFromReplayFrame).
-void tWPInGameData_Weather::writeToReplayFrame(cReplayFramePtr* baseFrame) const
+void tWPInGameData_Weather::writeToReplayFrame(cReplayFramePtr* frame) const
 {
-    cStream_FEB0* frame = (cStream_FEB0*)baseFrame;
-    frame->read(&m_SnowIntensity, 4);
-    frame->read(((char*)this), 4);
-    frame->read(&m_FlakeSize, 4);
-    frame->read(((char*)this), 4);
-    frame->read(&m_WindIntensity, 4);
-    frame->read(((char*)this), 4);
-    frame->read(&m_WindRotation, 4);
-    frame->read(((char*)this), 4);
-    frame->read(&m_PlayerWindIntensity, 4);
-    frame->read(((char*)this), 4);
-    frame->read(&m_Temperature, 4);
-    frame->read(((char*)this), 4);
-    frame->read(&m_SnowFlurries, 4);
-    frame->read(((char*)this), 4);
-    frame->read(&m_SnowGravityMultiplier, 4);
-    frame->read(((char*)this), 4);
-    frame->read(&m_SnowFluffItensity, 4);
-    frame->read(((char*)this), 4);
-    frame->read(&m_SnowFluffWindIntensity, 4);
-    frame->read(((char*)this), 4);
-    frame->read(&m_LightningChance, 4);
-    frame->read(((char*)this), 4);
-    frame->read(&m_SnowFlakeColourA, 4);
-    frame->read(((char*)this), 4);
-    frame->read(&m_SnowFlakeColourR, 4);
-    frame->read(((char*)this), 4);
-    frame->read(&m_SnowFlakeColourG, 4);
-    frame->read(((char*)this), 4);
-    frame->read(&m_SnowFlakeColourB, 4);
-    frame->read(((char*)this), 4);
-    frame->read(&m_SnowFluffColourA, 4);
-    frame->read(((char*)this), 4);
-    frame->read(&m_SnowFluffColourR, 4);
-    frame->read(((char*)this), 4);
-    frame->read(&m_SnowFluffColourG, 4);
-    frame->read(((char*)this), 4);
-    frame->read(&m_SnowFluffColourB, 4);
-    frame->read(((char*)this), 4);
+    frame->write((const char*)&m_SnowIntensity, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_FlakeSize, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_WindIntensity, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_WindRotation, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_PlayerWindIntensity, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_Temperature, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_SnowFlurries, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_SnowGravityMultiplier, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_SnowFluffItensity, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_SnowFluffWindIntensity, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_LightningChance, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_SnowFlakeColourA, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_SnowFlakeColourR, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_SnowFlakeColourG, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_SnowFlakeColourB, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_SnowFluffColourA, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_SnowFluffColourR, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_SnowFluffColourG, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
+    frame->write((const char*)&m_SnowFluffColourB, 4);
+    frame->write((const char*)&m_wpTravelDistance, 4);
 }
 #endif
 

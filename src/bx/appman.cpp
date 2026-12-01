@@ -67,14 +67,7 @@ extern "C" void cAppMan_mainLoop(void* self);
 struct cAppMan;
 int cAppMan_checkHalt(cAppMan* self);
 
-struct sVt0_6D60 { short delta; short index; int (*fn)(void*); };
 struct sVt1_6D60 { short delta; short index; void (*fn)(void*, int); };
-
-static inline int call0_6D60(char* o, int vtoff, int slot)
-{
-    sVt0_6D60* vt = *(sVt0_6D60**)(o + vtoff);
-    return vt[slot].fn(vthis(o, vt[slot]));
-}
 
 struct sVtV_6D60 { short delta; short index; void (*fn)(void*); };
 
@@ -88,15 +81,6 @@ static inline void call1_6D60(char* o, int vtoff, int slot, int a)
 {
     sVt1_6D60* vt = *(sVt1_6D60**)(o + vtoff);
     vt[slot].fn(vthis(o, vt[slot]), a);
-}
-
-struct sVtM_6D60 { short delta; short index; void (*fn)(void*, cAppModule*); };
-
-// The execution manager's load (slot 9) takes the module to load.
-static inline void callm_6D60(char* o, int vtoff, int slot, cAppModule* module)
-{
-    sVtM_6D60* vt = *(sVtM_6D60**)(o + vtoff);
-    vt[slot].fn(vthis(o, vt[slot]), module);
 }
 
 /**
@@ -119,12 +103,12 @@ int cAppMan::run(cExecutionMan* exec, int ac, char** av)
     call1_6D60((char*)exec, 8, 2, 60);
     sVEntry<void(void*, int, char**)>* vt = (sVEntry<void(void*, int, char**)>*)mVtbl;
     vt[3].fn(vthis(this, vt[3]), ac, av);
-    callm_6D60((char*)ExecutionMan, 8, 9, LoadingModule);
-    while (call0_6D60((char*)ExecutionMan, 8, 10) == 0) {
-        callv_6D60((char*)ExecutionMan, 8, 11);
+    ExecutionMan->load(LoadingModule);
+    while (!ExecutionMan->isLoadDone()) {
+        ExecutionMan->prepause();
         SYNCTASK_run(0);
-        callv_6D60((char*)ExecutionMan, 8, 12);
-        callv_6D60((char*)ExecutionMan, 8, 4);
+        ExecutionMan->postpause();
+        ExecutionMan->wait();
         checkHalt();
     }
     cAppModule* next = LoadingModule;
@@ -134,10 +118,8 @@ int cAppMan::run(cExecutionMan* exec, int ac, char** av)
     LoadState = 0;
     cAppMan_mainLoop(this);
     callv_6D60(((char*)this), 92, 4);
-    callv_6D60((char*)ExecutionMan, 8, 3);
-    char* execMan = (char*)ExecutionMan;
-    if (execMan)
-        call1_6D60(execMan, 8, 1, 3);
+    ExecutionMan->purge();
+    delete ExecutionMan;
     return 0;
 }
 #endif
@@ -196,12 +178,12 @@ extern "C" void cAppMan_mainLoop(void* appMan)
     int count = 0;
     calli_6F00((char*)self, 92, 5);
     for (;;) {
-        callv_6D60((char*)self->ExecutionMan, 8, 11);
+        self->ExecutionMan->prepause();
         SYNCTASK_run(0);
-        callv_6D60((char*)self->ExecutionMan, 8, 12);
+        self->ExecutionMan->postpause();
         switch (*(volatile int*)&self->LoadState) {
         case cAppMan::kLoadActive:
-            if (calli_6F00((char*)self->ExecutionMan, 8, 10)) {
+            if (self->ExecutionMan->isLoadDone()) {
                 *(volatile int*)&self->LoadState = cAppMan::kLoadFinished;
                 self->LoadTimer.endload();
             } else {
@@ -240,7 +222,7 @@ extern "C" void cAppMan_mainLoop(void* appMan)
         case cAppMan::kLoadIdle:
             if (self->LoadingModule) {
                 self->LoadTimer.startload(10.0f);
-                callm_6D60((char*)self->ExecutionMan, 8, 9, self->LoadingModule);
+                self->ExecutionMan->load(self->LoadingModule);
                 *(volatile int*)&self->LoadState = cAppMan::kLoadActive;
             }
             break;
@@ -268,7 +250,7 @@ extern "C" void cAppMan_mainLoop(void* appMan)
             }
             count = 0;
         } else {
-            callv_6D60((char*)self->ExecutionMan, 8, 4);
+            self->ExecutionMan->wait();
             cAppMan_checkHalt_v(self);
         }
     }

@@ -18,6 +18,7 @@
 #include "object/transformmodifier.h"
 #include "bx/math3d.h"
 #include "object/particlenode.h"
+#include "replay/bxreplayframe.h"
 #include "object/multiparticle.h"
 #include "object/positionmodifier.h"
 #include "object/parentmodifier.h"
@@ -56,14 +57,10 @@ cMoveNode::cMoveNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(bucket,
 {
     int flag;
     ModifierBlock = 0;
-    sVEntry<void(void*, void*, int)>* readEntry = &(*(sVEntry<void(void*, void*, int)>**)stream)[2];
-    readEntry->fn(vthis(stream, *readEntry), (char*)&Debounce, 4);
-    readEntry = &(*(sVEntry<void(void*, void*, int)>**)stream)[2];
-    readEntry->fn(vthis(stream, *readEntry), (char*)&Fade, 4);
-    readEntry = &(*(sVEntry<void(void*, void*, int)>**)stream)[2];
-    readEntry->fn(vthis(stream, *readEntry), (char*)&TransferHack, 4);
-    readEntry = &(*(sVEntry<void(void*, void*, int)>**)stream)[2];
-    readEntry->fn(vthis(stream, *readEntry), &flag, 4);
+    stream->read((char*)&Debounce, 4);
+    stream->read((char*)&Fade, 4);
+    stream->read((char*)&TransferHack, 4);
+    stream->read((char*)&flag, 4);
     if (flag) {
         addModifierBlock();
         tModifierBlock_readFromReplayFrame(ModifierBlock, stream);
@@ -1521,17 +1518,16 @@ int cMoveNode::intersect(cWorldIntersectType& w, tIntersectInfo* intInfo, int nu
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_applyForce);
 #ifdef SKIP_ASM
-extern "C" void tModifierBlock_applyForce(void*);
-
 /**
- * Passes a force to the node's modifier block through tModifierBlock_applyForce(), when it has one.
+ * Passes a force to the node's modifier block (tModifierBlock::applyForce), when it has one.
  *
- * The intersect info and force (On Tour applyForce(intInfo, force)) pass through in their registers.
+ * @param intInfo  the intersect info, passed through
+ * @param force    the force vector, passed through
  */
-void cMoveNode::applyForce(const tIntersectInfo&, const t4Vector&)
+void cMoveNode::applyForce(const tIntersectInfo& intInfo, const t4Vector& force)
 {
-    if (((void*)ModifierBlock) != 0) {
-        tModifierBlock_applyForce(((void*)ModifierBlock));
+    if (ModifierBlock != 0) {
+        ModifierBlock->applyForce(intInfo, force);
     }
 }
 #endif
@@ -1609,28 +1605,17 @@ void cMoveNode::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_hasFocusCount);
 #ifdef SKIP_ASM
-struct sMnVEntryI_6BF0 {
-    short delta;
-    short index;
-    int (*fn)(void*);
-};
-static inline int VCall_6BF0(char* o, int i)
-{
-    sMnVEntryI_6BF0* vt = *(sMnVEntryI_6BF0**)o;
-    return vt[i].fn(vthis(o, vt[i]));
-}
 /**
  * Tells whether the node keeps a focus count, which only a kTransform_MultiSpline root transform modifier does.
  *
  * @return true when it does
  */
-// Does the modifier object's virtual slot 26 report state 2?
 bool cMoveNode::hasFocusCount() const
 {
-    char** modBlock = (char**)ModifierBlock;
-    if (modBlock != 0) {
-        char* transformModifier = *modBlock;
-        if (transformModifier != 0 && VCall_6BF0(transformModifier, 26) == cTransformModifier::kTransform_MultiSpline)
+    if (ModifierBlock != 0) {
+        cTransformModifier* transformModifier = ModifierBlock->RootTransform;
+        if (transformModifier != 0
+            && transformModifier->getTransformType() == cTransformModifier::kTransform_MultiSpline)
             return true;
     }
     return false;

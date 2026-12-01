@@ -530,10 +530,9 @@ void cConveyorNode::update()
 INCLUDE_ASM("object/debouncenode", cConveyorNode_render);
 #ifdef SKIP_ASM
 
-// cGraphicsMan slots 93 (ClipBoundBox) and 96 (RenderModel), for the hand-made calls that keep the vtable in a
-// register across them
+// cGraphicsMan slot 93 (ClipBoundBox), for the hand-made call that keeps the vtable in a register across its
+// GetNetMatrix argument
 typedef int tClipBoundBoxFn(void* self, t4Vector* minp, t4Vector* maxp, const t4Matrix& mat);
-typedef void tRenderModelFn(void* self, tInstanceRecord* obj, void* animMats, t4Matrix* texMat, int renderFlags);
 
 extern t4Matrix t4mat_Identity;
 
@@ -611,7 +610,7 @@ void cConveyorNode::render()
     xf.row[3].x = UV.x;
     xf.row[3].y = UV.y;
     sVEntry<void>* vt = (sVEntry<void>*)VPTR_OF(cGraphicsMan, gfx);
-    ((tRenderModelFn*)vt[96].fn)(vthis(gfx, vt[96]), Instance, 0, &xf, 2);
+    gfx->RenderModel(Instance, 0, &xf, 2);
 }
 #endif
 
@@ -1833,7 +1832,7 @@ void tCrowdBlock3d::render()
         }
         else
         {
-            ps2GraphicsMan->RenderModel(model, (int)*(void**)((char*)this + 0x1E8), 0, 0);
+            ps2GraphicsMan->RenderModel(model, (const t4Matrix*)*(void**)((char*)this + 0x1E8), 0, 0);
         }
     }
 }

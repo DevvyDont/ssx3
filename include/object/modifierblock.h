@@ -17,6 +17,8 @@
 #include "object/raillink.h"
 
 struct cTransformModifier;
+struct tIntersectInfo;
+struct t4Vector;
 struct cUVScrollModifier;
 struct cTexFlipModifier;
 struct cPhysicsModifier;
@@ -68,7 +70,7 @@ struct tModifierBlock {
     int isComplete() __asm__("tModifierBlock_isComplete");
     void clearComplete() __asm__("tModifierBlock_clearComplete");
     void signal(int id, float value) __asm__("tModifierBlock_signal");
-    void applyForce(int intInfo, int force) __asm__("tModifierBlock_applyForce");
+    void applyForce(const tIntersectInfo& intInfo, const t4Vector& force) __asm__("tModifierBlock_applyForce");
     void updateIntersectInfo(void* intInfo) __asm__("tModifierBlock_updateIntersectInfo");
     void remTransformModifier() __asm__("tModifierBlock_remTransformModifier");
     void remUVScrollModifier() __asm__("tModifierBlock_remUVScrollModifier");

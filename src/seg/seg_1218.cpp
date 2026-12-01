@@ -7168,7 +7168,7 @@ bool cComputer::checkForJumpEvent(float* approachSpeed, int* below, int* toPipe,
     tPathEventNode buf[12];
     cRider* rider = this;
     cAIPath* trk = rider->AIPath;
-    int n = trk->getEventsInRange(buf, 12, rider->PrevPathParam, rider->PathParam + 300.0f);
+    int n = trk->getEventsInRange(rider->PrevPathParam, rider->PathParam + 300.0f, buf, 12);
     for (int i = 0; i < n; i++) {
         if (buf[i].Type == PE_Jump) {
             int fl = buf[i].Arg;
@@ -7206,7 +7206,7 @@ bool cComputer::checkForSpeedZone(float* out, int* ok)
     tPathEventNode buf[12];
     cRider* rider = this;
     cAIPath* track = rider->AIPath;
-    int n = track->getEventsInRange(buf, 12, rider->PrevPathParam, rider->PathParam + 600.0f);
+    int n = track->getEventsInRange(rider->PrevPathParam, rider->PathParam + 600.0f, buf, 12);
     for (int i = 0; i < n; i++) {
         if (buf[i].Type == PE_SpeedZone) {
             *out = (float)buf[i].Arg * 27.777780532836914f;
@@ -7236,7 +7236,7 @@ bool cComputer::checkForBoardPress(int* out)
     tPathEventNode buf[12];
     cRider* rider = this;
     cAIPath* track = rider->AIPath;
-    int n = track->getEventsInRange(buf, 12, rider->PrevPathParam, rider->PathParam + 50.0f);
+    int n = track->getEventsInRange(rider->PrevPathParam, rider->PathParam + 50.0f, buf, 12);
     *out = 0;
     for (int i = 0; i < n; i++) {
         if (buf[i].Type == PE_BoardPress) {
@@ -7264,7 +7264,7 @@ bool cComputer::checkForRail()
     tPathEventNode buf[12];
     cRider* rider = this;
     cAIPath* track = rider->AIPath;
-    int n = track->getEventsInRange(buf, 12, rider->PrevPathParam, rider->PathParam);
+    int n = track->getEventsInRange(rider->PrevPathParam, rider->PathParam, buf, 12);
     for (int i = 0; i < n; i++) {
         if (buf[i].Type == PE_Railslide) return true;
     }

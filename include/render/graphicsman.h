@@ -320,8 +320,9 @@ public:
     // slot 94: [O] reference parameters as On Tour; [R] cGraphicsMan_DeformMeshMatrix
     virtual void DeformMeshMatrix(t4Matrix& mat) __asm__("cGraphicsMan_DeformMeshMatrix");
     virtual void RenderModel(const tInstanceRecord* pInstance, const tMaterialBlockRecord* material, const t4Matrix& BMat, float opacity, const t4Matrix* animmats, const t4Matrix* TexMat, int flags) = 0; // slot 95: [O] reference parameters as On Tour; [R] cPS2GraphicsMan_RenderModel
-    virtual void RenderModel(tInstanceRecord* obj, int animMats, int texMat, int renderFlags)
-        __asm__("cGraphicsMan_RenderModel");                                                             // slot 96
+    // slot 96: [R] cGraphicsMan_RenderModel; [O] On Tour's parameter types (the matrices are pointers)
+    virtual void RenderModel(const tInstanceRecord* obj, const t4Matrix* animMats, const t4Matrix* texMat,
+                             int renderFlags) __asm__("cGraphicsMan_RenderModel");
     virtual void GetMeshQuad(const tInstanceRecord* pInstance, int mesh, t3Vector* vert, t2Vector* uv, tARGB* rgb) = 0; // slot 97: [R] cPS2GraphicsMan_GetMeshQuad
     // slot 98: [R] cPS2GraphicsMan_SetShinyBoarder__FPvi; parameters [O]
     virtual void SetShinyBoarder(int State) __asm__("cGraphicsMan_SetShinyBoarder__FPv");
