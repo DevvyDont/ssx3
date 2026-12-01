@@ -8563,9 +8563,9 @@ INCLUDE_ASM("ealib/seg_2B4578", DTSENC_copyBlock);
 #include "fakematch.h"
 typedef struct { int w[4]; } __attribute__((aligned(16))) V4_F3E0;
 
+#if EE_INLINE_ASM
 // PORT: PS2-only VU0 inline asm (load eight consecutive vec4 rows into vf1..vf8).
 static inline void vu0Load8_F3E0(const V4_F3E0 *p) {
-#if EE_INLINE_ASM
     __asm__ volatile(
         "lqc2       $vf1, 0x0(%0)\n"
         "lqc2       $vf2, 0x10(%0)\n"
@@ -8576,9 +8576,6 @@ static inline void vu0Load8_F3E0(const V4_F3E0 *p) {
         "lqc2       $vf7, 0x60(%0)\n"
         "lqc2       $vf8, 0x70(%0)\n"
         : : "r"(p) : "memory");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (store vf1..vf6 to rows 0..5).
@@ -8602,6 +8599,7 @@ static inline void vu0StoreV7_F3E0(V4_F3E0 *d) {
 static inline void vu0StoreV8_F3E0(V4_F3E0 *d) {
     __asm__ volatile("sqc2       $vf8, 0x70(%0)\n" : : "r"(d) : "memory");
 }
+#endif /* EE_INLINE_ASM */
 
 // FAKEMATCH: FM_REG("$2") pin on the block counter i (global.c's set_preference ties `i = n >> 5` to n's a2;
 // retail counts in v0); plain form 99.13%.
@@ -8621,6 +8619,7 @@ static inline void vu0StoreV8_F3E0(V4_F3E0 *d) {
  * @param n  the number of 32-bit words (a multiple of 32)
  */
 void DTSENC_copyBlock(V4_F3E0 *src, V4_F3E0 *dst, unsigned int n) {
+#if EE_INLINE_ASM
     register int i FM_REG("$2") = n >> 5;
 top:
     vu0Load8_F3E0(src);
@@ -8631,6 +8630,17 @@ top:
     vu0StoreV8_F3E0(dst);
     dst += 8;
     if (i != 0) goto top;
+#else
+    int passes = n >> 5; /* the loop tests at the bottom: one pass at least */
+
+    do {
+        int row;
+        for (row = 0; row < 8; row++)
+            dst[row] = src[row];
+        src += 8;
+        dst += 8;
+    } while (--passes != 0);
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
@@ -8639,8 +8649,9 @@ INCLUDE_ASM("ealib/seg_2B4578", DTSENC_convertPcmToFloat);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "fakematch.h"
-typedef struct { int w[4]; } __attribute__((aligned(16))) V4_F440;
+typedef struct { float lanes[4]; } __attribute__((aligned(16))) V4_F440;
 
+#if EE_INLINE_ASM
 // PORT: hand-written MMI + VU0 asm (pextlh/psraw have no gcc 2.95 pattern; the fixed $7..$10 are registers no
 // allocator picks here: gcc's own choice was v1/a0..a2, 87.74): loads 16 16-bit samples, widens each to a 32-bit
 // lane as sample << 8 (pextlh with $0, then psraw 8), moves them to vf1..vf4 and converts them to float. A port
@@ -8687,6 +8698,7 @@ static inline void vu0StoreV3_F440(V4_F440 *d) {
 static inline void vu0StoreV4_F440(V4_F440 *d) {
     __asm__ volatile("sqc2       $vf4, 0x30(%0)\n" : : "r"(d) : "memory");
 }
+#endif /* EE_INLINE_ASM */
 
 // PORT: hand-written MMI sample conversion (mmiSamplesToFloat_F440 above: pextlh/psraw, fixed $7..$10); a port
 // replaces it with a C int16-to-float loop.
@@ -8706,6 +8718,7 @@ static inline void vu0StoreV4_F440(V4_F440 *d) {
  * @param n  the number of samples (a multiple of 16)
  */
 void DTSENC_convertPcmToFloat(long *src, V4_F440 *dst, unsigned int n) {
+#if EE_INLINE_ASM
     register int i FM_REG("$2") = n >> 4;
 top:
     mmiSamplesToFloat_F440(src);
@@ -8716,6 +8729,18 @@ top:
     vu0StoreV4_F440(dst);
     dst += 4;
     if (i != 0) goto top;
+#else
+    const short *samples = (const short *)src;
+    int passes = n >> 4; /* the loop tests at the bottom: one pass at least */
+
+    do {
+        int sample;
+        for (sample = 0; sample < 16; sample++)
+            dst[sample / 4].lanes[sample % 4] = (float)(samples[sample] * 256);
+        samples += 16;
+        dst += 4;
+    } while (--passes != 0);
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
@@ -8725,7 +8750,7 @@ INCLUDE_ASM("ealib/seg_2B4578", DTSENC_windowBlock4Tap);
 // From peak3project's fork (github.com/peak3project/ssx3).
 // NOTE: retail pads this function's object with two nops up to the next 16-byte boundary; that padding is a pad
 // segment in the yaml (seg_2B4578 split), not code, so nothing here emits it.
-typedef struct { int w[4]; } __attribute__((aligned(16))) V4_F4C0;
+typedef struct { float lanes[4]; } __attribute__((aligned(16))) V4_F4C0;
 
 /**
  * Windows one block for the DTS analysis filterbank with the 0xE0-length prototype filter (4 taps per output).
@@ -8744,6 +8769,7 @@ typedef struct { int w[4]; } __attribute__((aligned(16))) V4_F4C0;
 // statements behind gcc's back, so the loop stays one block. A port replaces it with a C multiply-accumulate
 // loop and a 4x4 transpose.
 void DTSENC_windowBlock4Tap(V4_F4C0 *input, V4_F4C0 *weights, V4_F4C0 *out) {
+#if EE_INLINE_ASM
     int i = 16; /* 16 passes, four outputs each */
     __asm__ volatile(
         ".set noreorder\n"
@@ -8803,6 +8829,21 @@ void DTSENC_windowBlock4Tap(V4_F4C0 *input, V4_F4C0 *weights, V4_F4C0 *out) {
         : "+r"(i), "+r"(input), "+r"(weights), "+r"(out)
         :
         : "$7", "$8", "$9", "$10", "$11", "$12", "memory");
+#else
+    int pass, output, lane, tap;
+
+    /* pass p: output j is the sum over the taps t of weights[p + 16 t] * input[p + 8 j + 16 t], stored transposed */
+    for (pass = 0; pass < 16; pass++) {
+        for (output = 0; output < 4; output++) {
+            for (lane = 0; lane < 4; lane++) {
+                float total = weights[pass].lanes[lane] * input[pass + 8 * output].lanes[lane];
+                for (tap = 1; tap < 4; tap++)
+                    total += weights[pass + 16 * tap].lanes[lane] * input[pass + 8 * output + 16 * tap].lanes[lane];
+                out[4 * pass + lane].lanes[output] = total;
+            }
+        }
+    }
+#endif /* EE_INLINE_ASM */
 }
 
 // Retail pads two nops after this function (the next EA object file's .text starts 16-byte aligned);
@@ -8813,7 +8854,7 @@ void DTSENC_windowBlock4Tap(V4_F4C0 *input, V4_F4C0 *weights, V4_F4C0 *out) {
 INCLUDE_ASM("ealib/seg_2B4578", DTSENC_windowBlock6Tap);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-typedef struct { int w[4]; } __attribute__((aligned(16))) V4_F5A0;
+typedef struct { float lanes[4]; } __attribute__((aligned(16))) V4_F5A0;
 
 /**
  * Windows one block for the DTS analysis filterbank with the 0x160-length prototype filter (6 taps per output).
@@ -8832,6 +8873,7 @@ typedef struct { int w[4]; } __attribute__((aligned(16))) V4_F5A0;
 // statements behind gcc's back, so the loop stays one block. A port replaces it with a C multiply-accumulate
 // loop and a 4x4 transpose.
 void DTSENC_windowBlock6Tap(V4_F5A0 *input, V4_F5A0 *weights, V4_F5A0 *out) {
+#if EE_INLINE_ASM
     int i = 16; /* 16 passes, four outputs each */
     __asm__ volatile(
         ".set noreorder\n"
@@ -8905,6 +8947,21 @@ void DTSENC_windowBlock6Tap(V4_F5A0 *input, V4_F5A0 *weights, V4_F5A0 *out) {
         : "+r"(i), "+r"(input), "+r"(weights), "+r"(out)
         :
         : "$7", "$8", "$9", "$10", "$11", "$12", "memory");
+#else
+    int pass, output, lane, tap;
+
+    /* pass p: output j is the sum over the taps t of weights[p + 16 t] * input[p + 8 j + 16 t], stored transposed */
+    for (pass = 0; pass < 16; pass++) {
+        for (output = 0; output < 4; output++) {
+            for (lane = 0; lane < 4; lane++) {
+                float total = weights[pass].lanes[lane] * input[pass + 8 * output].lanes[lane];
+                for (tap = 1; tap < 6; tap++)
+                    total += weights[pass + 16 * tap].lanes[lane] * input[pass + 8 * output + 16 * tap].lanes[lane];
+                out[4 * pass + lane].lanes[output] = total;
+            }
+        }
+    }
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
@@ -8914,7 +8971,7 @@ INCLUDE_ASM("ealib/seg_2B4578", DTSENC_windowBlock8Tap);
 // From peak3project's fork (github.com/peak3project/ssx3).
 // NOTE: retail pads this function's object with two nops up to the next 16-byte boundary; that padding is a pad
 // segment in the yaml (seg_2B4578 split), not code, so nothing here emits it.
-typedef struct { int w[4]; } __attribute__((aligned(16))) V4_F6B0;
+typedef struct { float lanes[4]; } __attribute__((aligned(16))) V4_F6B0;
 
 /**
  * Windows one block for the DTS analysis filterbank with the 0x1E0-length prototype filter (8 taps per output).
@@ -8933,6 +8990,7 @@ typedef struct { int w[4]; } __attribute__((aligned(16))) V4_F6B0;
 // statements behind gcc's back, so the loop stays one block. A port replaces it with a C multiply-accumulate
 // loop and a 4x4 transpose.
 void DTSENC_windowBlock8Tap(V4_F6B0 *input, V4_F6B0 *weights, V4_F6B0 *out) {
+#if EE_INLINE_ASM
     int i = 16; /* 16 passes, four outputs each */
     __asm__ volatile(
         ".set noreorder\n"
@@ -9020,6 +9078,21 @@ void DTSENC_windowBlock8Tap(V4_F6B0 *input, V4_F6B0 *weights, V4_F6B0 *out) {
         : "+r"(i), "+r"(input), "+r"(weights), "+r"(out)
         :
         : "$7", "$8", "$9", "$10", "$11", "$12", "memory");
+#else
+    int pass, output, lane, tap;
+
+    /* pass p: output j is the sum over the taps t of weights[p + 16 t] * input[p + 8 j + 16 t], stored transposed */
+    for (pass = 0; pass < 16; pass++) {
+        for (output = 0; output < 4; output++) {
+            for (lane = 0; lane < 4; lane++) {
+                float total = weights[pass].lanes[lane] * input[pass + 8 * output].lanes[lane];
+                for (tap = 1; tap < 8; tap++)
+                    total += weights[pass + 16 * tap].lanes[lane] * input[pass + 8 * output + 16 * tap].lanes[lane];
+                out[4 * pass + lane].lanes[output] = total;
+            }
+        }
+    }
+#endif /* EE_INLINE_ASM */
 }
 
 // Retail pads two nops after this function (the next EA object file's .text starts 16-byte aligned);
@@ -9031,8 +9104,9 @@ INCLUDE_ASM("ealib/seg_2B4578", DTSENC_transformStage1);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "fakematch.h"
-typedef struct { int w[4]; } __attribute__((aligned(16))) V4_F800;
+typedef struct { float lanes[4]; } __attribute__((aligned(16))) V4_F800;
 
+#if EE_INLINE_ASM
 // PORT: PS2-only VU0 inline asm (lo: rows 0..3 to vf1..vf4 and rows 32..35 to vf9..vf12; hi = lo + 31: rows 28..31
 // to vf5..vf8 and rows 60..63 to vf13..vf16).
 static inline void vu0LoadButterfly_F800(const V4_F800 *lo, const V4_F800 *hi) {
@@ -9058,7 +9132,6 @@ static inline void vu0LoadButterfly_F800(const V4_F800 *lo, const V4_F800 *hi) {
 
 // PORT: PS2-only VU0 inline asm (butterfly: sums and differences of the mirrored rows).
 static inline void vu0Butterfly_F800(void) {
-#if EE_INLINE_ASM
     __asm__ volatile(
         "vadd.xyzw  $vf16, $vf9, $vf16\n"
         "vadd.xyzw  $vf15, $vf10, $vf15\n"
@@ -9080,9 +9153,6 @@ static inline void vu0Butterfly_F800(void) {
         "vsub.xyzw  $vf7, $vf7, $vf15\n"
         "vsub.xyzw  $vf6, $vf6, $vf14\n"
         "vsub.xyzw  $vf5, $vf5, $vf13\n");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (store vf1..vf4 to the front rows, vf5 and vf6 to the back rows).
@@ -9106,6 +9176,7 @@ static inline void vu0StoreV7_F800(V4_F800 *hi) {
 static inline void vu0StoreV8_F800(V4_F800 *hi) {
     __asm__ volatile("sqc2       $vf8, 0x0(%0)\n" : : "r"(hi) : "memory");
 }
+#endif /* EE_INLINE_ASM */
 
 // FAKEMATCH: FM_REG("$5") pin on the back pointer q (global-alloc gives it v0, the highest-priority free register,
 // and the counter v1; retail keeps q in a1 and the counter in v0); plain form 98.17%.
@@ -9122,6 +9193,7 @@ static inline void vu0StoreV8_F800(V4_F800 *hi) {
  * @param front  the 64-row block (16-byte aligned quadwords)
  */
 void DTSENC_transformStage1(V4_F800 *front) {
+#if EE_INLINE_ASM
     int i = 4;
     register V4_F800 *back FM_REG("$5") = front + 31;
 top:
@@ -9134,6 +9206,20 @@ top:
     vu0StoreV8_F800(back);
     back -= 4;
     if (i != 0) goto top;
+#else
+    int row, lane;
+
+    /* rows 0..15 against their mirrors 31..16, less the sum of rows 32 + row and 63 - row */
+    for (row = 0; row < 16; row++) {
+        for (lane = 0; lane < 4; lane++) {
+            float head = front[row].lanes[lane];
+            float tail = front[31 - row].lanes[lane];
+            float farSum = front[32 + row].lanes[lane] + front[63 - row].lanes[lane];
+            front[row].lanes[lane] = (head - tail) - farSum;
+            front[31 - row].lanes[lane] = (tail - head) - farSum;
+        }
+    }
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
@@ -9147,20 +9233,16 @@ INCLUDE_ASM("ealib/seg_2B4578", DTSENC_transformStage2);
    routines). Kept in one unguarded block so that no function's block depends on another's (types and unused
    static inline helpers emit no code when the functions are built from asm). */
 /* --- used by DTSENC_transformStage2 and later family members --- */
-typedef struct { int w[4]; } __attribute__((aligned(16))) V4_F8D0;
+typedef struct { float lanes[4]; } __attribute__((aligned(16))) V4_F8D0;
 
+#if EE_INLINE_ASM
 // PORT: PS2-only VU0 inline asm (clear running-sum register vf1).
 static inline void vu0ClearSum(void) {
-#if EE_INLINE_ASM
     __asm__ volatile("vsub.xyzw  $vf1, $vf0, $vf0\n");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (load eight vec4 rows into vf2..vf9).
 static inline void vu0LoadRows2to9(const V4_F8D0 *p) {
-#if EE_INLINE_ASM
     __asm__ volatile(
         "lqc2       $vf2, 0x0(%0)\n"
         "lqc2       $vf3, 0x10(%0)\n"
@@ -9171,14 +9253,10 @@ static inline void vu0LoadRows2to9(const V4_F8D0 *p) {
         "lqc2       $vf8, 0x60(%0)\n"
         "lqc2       $vf9, 0x70(%0)\n"
         : : "r"(p) : "memory");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (add each row to its successor: vf1..vf8 += vf2..vf9).
 static inline void vu0AddNext1to8(void) {
-#if EE_INLINE_ASM
     __asm__ volatile(
         "vadd.xyzw  $vf1, $vf1, $vf2\n"
         "vadd.xyzw  $vf2, $vf2, $vf3\n"
@@ -9188,9 +9266,6 @@ static inline void vu0AddNext1to8(void) {
         "vadd.xyzw  $vf6, $vf6, $vf7\n"
         "vadd.xyzw  $vf7, $vf7, $vf8\n"
         "vadd.xyzw  $vf8, $vf8, $vf9\n");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (store first six sums).
@@ -9214,6 +9289,7 @@ static inline void vu0StoreSum5(V4_F8D0 *d) {
 static inline void vu0StoreSum7Carry(V4_F8D0 *d) {
     __asm__ volatile("sqc2       $vf7, 0x130(%0)\n" "vmove.xyzw $vf1, $vf9\n" : : "r"(d) : "memory");
 }
+#endif /* EE_INLINE_ASM */
 
 /**
  * Transform stage of the DTS filterbank: running sums of adjacent rows.
@@ -9225,6 +9301,7 @@ static inline void vu0StoreSum7Carry(V4_F8D0 *d) {
  * @param dst  the output rows
  */
 void DTSENC_transformStage2(V4_F8D0 *src, V4_F8D0 *dst) {
+#if EE_INLINE_ASM
     int i = 4;
     vu0ClearSum();
     do {
@@ -9237,6 +9314,18 @@ void DTSENC_transformStage2(V4_F8D0 *src, V4_F8D0 *dst) {
         vu0StoreSum7Carry(dst);
         dst += 4;
     } while (i != 0);
+#else
+    int pair, lane;
+
+    /* dst[k]: the sum of rows 2k and 2k + 1; dst[16 + k]: of rows 2k - 1 and 2k (row -1 is zero) */
+    for (pair = 0; pair < 16; pair++) {
+        for (lane = 0; lane < 4; lane++) {
+            float previous = pair > 0 ? src[2 * pair - 1].lanes[lane] : 0.0f;
+            dst[pair].lanes[lane] = src[2 * pair].lanes[lane] + src[2 * pair + 1].lanes[lane];
+            dst[16 + pair].lanes[lane] = previous + src[2 * pair].lanes[lane];
+        }
+    }
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
@@ -9244,11 +9333,11 @@ void DTSENC_transformStage2(V4_F8D0 *src, V4_F8D0 *dst) {
 INCLUDE_ASM("ealib/seg_2B4578", DTSENC_transformStage3);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-typedef struct { int w[4]; } __attribute__((aligned(16))) V4_F960;
+typedef struct { float lanes[4]; } __attribute__((aligned(16))) V4_F960;
 
+#if EE_INLINE_ASM
 // PORT: PS2-only VU0 inline asm (load sixteen consecutive vec4 rows into vf1..vf16).
 static inline void vu0LoadRows16(const V4_F960 *p) {
-#if EE_INLINE_ASM
     __asm__ volatile(
         "lqc2       $vf1, 0x0(%0)\n"
         "lqc2       $vf2, 0x10(%0)\n"
@@ -9267,9 +9356,6 @@ static inline void vu0LoadRows16(const V4_F960 *p) {
         "lqc2       $vf15, 0xE0(%0)\n"
         "lqc2       $vf16, 0xF0(%0)\n"
         : : "r"(p) : "memory");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (store the first row unchanged to the middle of the output).
@@ -9279,7 +9365,6 @@ static inline void vu0StoreFirstRow(V4_F960 *d) {
 
 // PORT: PS2-only VU0 inline asm (add each row to its successor: vf1..vf15 += vf2..vf16).
 static inline void vu0AddNext1to15(void) {
-#if EE_INLINE_ASM
     __asm__ volatile(
         "vadd.xyzw  $vf1, $vf1, $vf2\n"
         "vadd.xyzw  $vf2, $vf2, $vf3\n"
@@ -9296,9 +9381,6 @@ static inline void vu0AddNext1to15(void) {
         "vadd.xyzw  $vf13, $vf13, $vf14\n"
         "vadd.xyzw  $vf14, $vf14, $vf15\n"
         "vadd.xyzw  $vf15, $vf15, $vf16\n");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (store the odd-numbered sums to the low half of the output).
@@ -9330,7 +9412,6 @@ static inline void vu0StoreEvenSums(V4_F960 *d) {
 
 // PORT: PS2-only VU0 inline asm (load every other row of the second block, vf1..vf8).
 static inline void vu0LoadEvenRows(const V4_F960 *p) {
-#if EE_INLINE_ASM
     __asm__ volatile(
         "lqc2       $vf1, 0x100(%0)\n"
         "lqc2       $vf2, 0x120(%0)\n"
@@ -9341,9 +9422,6 @@ static inline void vu0LoadEvenRows(const V4_F960 *p) {
         "lqc2       $vf7, 0x1C0(%0)\n"
         "lqc2       $vf8, 0x1E0(%0)\n"
         : : "r"(p) : "memory");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (copy vf1..vf8 to eight consecutive output rows).
@@ -9362,7 +9440,6 @@ static inline void vu0StoreCopy8(V4_F960 *d) {
 
 // PORT: PS2-only VU0 inline asm (load the other interleaved rows of the second block, vf1..vf8).
 static inline void vu0LoadOddRows(const V4_F960 *p) {
-#if EE_INLINE_ASM
     __asm__ volatile(
         "lqc2       $vf1, 0x110(%0)\n"
         "lqc2       $vf2, 0x130(%0)\n"
@@ -9373,9 +9450,6 @@ static inline void vu0LoadOddRows(const V4_F960 *p) {
         "lqc2       $vf7, 0x1D0(%0)\n"
         "lqc2       $vf8, 0x1F0(%0)\n"
         : : "r"(p) : "memory");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (store the first row unchanged).
@@ -9385,7 +9459,6 @@ static inline void vu0StoreFirstRow2(V4_F960 *d) {
 
 // PORT: PS2-only VU0 inline asm (add each row to its successor: vf1..vf7 += vf2..vf8).
 static inline void vu0AddNext1to7(void) {
-#if EE_INLINE_ASM
     __asm__ volatile(
         "vadd.xyzw  $vf1, $vf1, $vf2\n"
         "vadd.xyzw  $vf2, $vf2, $vf3\n"
@@ -9394,9 +9467,6 @@ static inline void vu0AddNext1to7(void) {
         "vadd.xyzw  $vf5, $vf5, $vf6\n"
         "vadd.xyzw  $vf6, $vf6, $vf7\n"
         "vadd.xyzw  $vf7, $vf7, $vf8\n");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (store sums vf1..vf7; trailing label keeps gas from filling a delay slot).
@@ -9413,6 +9483,7 @@ static inline void vu0StoreSums7(V4_F960 *d) {
         ".set reorder\n"
         : : "r"(d) : "memory");
 }
+#endif /* EE_INLINE_ASM */
 
 /**
  * Transform stage of the DTS filterbank: sums of adjacent rows reordered into even and odd halves.
@@ -9424,6 +9495,7 @@ static inline void vu0StoreSums7(V4_F960 *d) {
  * @param dst  the output rows
  */
 void DTSENC_transformStage3(V4_F960 *src, V4_F960 *dst) {
+#if EE_INLINE_ASM
     vu0LoadRows16(src);
     vu0StoreFirstRow(dst);
     vu0AddNext1to15();
@@ -9435,6 +9507,24 @@ void DTSENC_transformStage3(V4_F960 *src, V4_F960 *dst) {
     vu0StoreFirstRow2(dst);
     vu0AddNext1to7();
     vu0StoreSums7(dst);
+#else
+    int k, lane;
+
+    for (lane = 0; lane < 4; lane++) {
+        /* first half: pairwise sums of rows 0..15, then row 0 and the sums across each pair boundary */
+        for (k = 0; k < 8; k++)
+            dst[k].lanes[lane] = src[2 * k].lanes[lane] + src[2 * k + 1].lanes[lane];
+        dst[8].lanes[lane] = src[0].lanes[lane];
+        for (k = 1; k < 8; k++)
+            dst[8 + k].lanes[lane] = src[2 * k - 1].lanes[lane] + src[2 * k].lanes[lane];
+        /* second half: the even rows of 16..31 copied, then row 17 and the sums of neighbouring odd rows */
+        for (k = 0; k < 8; k++)
+            dst[16 + k].lanes[lane] = src[16 + 2 * k].lanes[lane];
+        dst[24].lanes[lane] = src[17].lanes[lane];
+        for (k = 1; k < 8; k++)
+            dst[24 + k].lanes[lane] = src[15 + 2 * k].lanes[lane] + src[17 + 2 * k].lanes[lane];
+    }
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
@@ -9442,13 +9532,13 @@ void DTSENC_transformStage3(V4_F960 *src, V4_F960 *dst) {
 INCLUDE_ASM("ealib/seg_2B4578", DTSENC_transformStage4);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-typedef struct { int w[4]; } __attribute__((aligned(16))) V4_FAC0;
+typedef struct { float lanes[4]; } __attribute__((aligned(16))) V4_FAC0;
 
 // PORT: PS2-only VU0 inline asm (add each row to its successor: vf1..vf7 += vf2..vf8).
 
+#if EE_INLINE_ASM
 // PORT: PS2-only VU0 inline asm (load eight vec4 rows into vf1..vf8).
 static inline void vu0LoadRows1to8(const void *p) {
-#if EE_INLINE_ASM
     __asm__ volatile(
         "lqc2       $vf1, 0x0(%0)\n"
         "lqc2       $vf2, 0x10(%0)\n"
@@ -9459,9 +9549,6 @@ static inline void vu0LoadRows1to8(const void *p) {
         "lqc2       $vf7, 0x60(%0)\n"
         "lqc2       $vf8, 0x70(%0)\n"
         : : "r"(p) : "memory");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (store row vf1 unchanged).
@@ -9502,14 +9589,10 @@ static inline void vu0StoreOddRows(V4_FAC0 *d) {
 
 // PORT: PS2-only VU0 inline asm (pairwise sums of even rows: vf3 = vf2+vf4, vf4 = vf4+vf6, vf5 = vf6+vf8).
 static inline void vu0AddEvenPairs(void) {
-#if EE_INLINE_ASM
     __asm__ volatile(
         "vadd.xyzw  $vf3, $vf2, $vf4\n"
         "vadd.xyzw  $vf4, $vf4, $vf6\n"
         "vadd.xyzw  $vf5, $vf6, $vf8\n");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (store vf2 and vf3 to rows 4 and 5).
@@ -9524,6 +9607,7 @@ static inline void vu0StoreV2V3(V4_FAC0 *d) {
 static inline void vu0StoreV5At70(V4_FAC0 *d) {
     __asm__ volatile("sqc2       $vf5, 0x70(%0)\n" : : "r"(d) : "memory");
 }
+#endif /* EE_INLINE_ASM */
 
 /**
  * Transform stage of the DTS filterbank: adjacent and even-row pairwise sums over four blocks of eight rows.
@@ -9535,6 +9619,7 @@ static inline void vu0StoreV5At70(V4_FAC0 *d) {
  * @param dst  the output rows
  */
 void DTSENC_transformStage4(V4_FAC0 *src, V4_FAC0 *dst) {
+#if EE_INLINE_ASM
     int i;
     vu0LoadRows1to8(src);
     vu0StoreRow1At40(dst);
@@ -9556,6 +9641,27 @@ void DTSENC_transformStage4(V4_FAC0 *src, V4_FAC0 *dst) {
         vu0StoreV5At70(dst);
         dst += 8;
     } while (i != 0);
+#else
+    int block, k, lane;
+
+    for (lane = 0; lane < 4; lane++) {
+        /* first block of 8: pairwise sums, then row 0 and the sums across each pair boundary */
+        for (k = 0; k < 4; k++)
+            dst[k].lanes[lane] = src[2 * k].lanes[lane] + src[2 * k + 1].lanes[lane];
+        dst[4].lanes[lane] = src[0].lanes[lane];
+        for (k = 1; k < 4; k++)
+            dst[4 + k].lanes[lane] = src[2 * k - 1].lanes[lane] + src[2 * k].lanes[lane];
+        /* the other three blocks: even rows copied, then row 1 and the sums of neighbouring odd rows */
+        for (block = 8; block < 32; block += 8) {
+            for (k = 0; k < 4; k++)
+                dst[block + k].lanes[lane] = src[block + 2 * k].lanes[lane];
+            dst[block + 4].lanes[lane] = src[block + 1].lanes[lane];
+            for (k = 1; k < 4; k++)
+                dst[block + 4 + k].lanes[lane] =
+                    src[block + 2 * k - 1].lanes[lane] + src[block + 2 * k + 1].lanes[lane];
+        }
+    }
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
@@ -9563,20 +9669,17 @@ void DTSENC_transformStage4(V4_FAC0 *src, V4_FAC0 *dst) {
 INCLUDE_ASM("ealib/seg_2B4578", DTSENC_transformStage5);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-typedef struct { int w[4]; } __attribute__((aligned(16))) V4_FB90;
+typedef struct { float lanes[4]; } __attribute__((aligned(16))) V4_FB90;
 
+#if EE_INLINE_ASM
 // PORT: PS2-only VU0 inline asm (load eight vec4 rows into vf1..vf8).
 // PORT: PS2-only VU0 inline asm (first-block sums: vf9 = vf1+vf2, vf10 = vf3+vf4, vf11 = vf2+vf3, vf12 = vf6+vf8).
 static inline void vu0AddHeadSums(void) {
-#if EE_INLINE_ASM
     __asm__ volatile(
         "vadd.xyzw  $vf9, $vf1, $vf2\n"
         "vadd.xyzw  $vf10, $vf3, $vf4\n"
         "vadd.xyzw  $vf11, $vf2, $vf3\n"
         "vadd.xyzw  $vf12, $vf6, $vf8\n");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (store first-block results to rows 0..5).
@@ -9603,13 +9706,9 @@ static inline void vu0StoreV12At70(V4_FB90 *d) {
 
 // PORT: PS2-only VU0 inline asm (loop sums: vf9 = vf2+vf4, vf10 = vf6+vf8).
 static inline void vu0AddLoopSums(void) {
-#if EE_INLINE_ASM
     __asm__ volatile(
         "vadd.xyzw  $vf9, $vf2, $vf4\n"
         "vadd.xyzw  $vf10, $vf6, $vf8\n");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (store loop results to rows 0..5).
@@ -9628,6 +9727,7 @@ static inline void vu0StoreLoopRows(V4_FB90 *d) {
 static inline void vu0StoreV10At70(V4_FB90 *d) {
     __asm__ volatile("sqc2       $vf10, 0x70(%0)\n" : : "r"(d) : "memory");
 }
+#endif /* EE_INLINE_ASM */
 
 /**
  * Transform stage of the DTS filterbank: pairwise row sums over four blocks of eight rows.
@@ -9639,6 +9739,7 @@ static inline void vu0StoreV10At70(V4_FB90 *d) {
  * @param dst  the output rows
  */
 void DTSENC_transformStage5(V4_FB90 *src, V4_FB90 *dst) {
+#if EE_INLINE_ASM
     int i;
     vu0LoadRows1to8(src);
     vu0AddHeadSums();
@@ -9658,6 +9759,31 @@ top:
     vu0StoreV10At70(dst);
     dst += 8;
     if (i != 0) goto top;
+#else
+    int block, lane;
+
+    for (block = 0; block < 32; block += 8) {
+        for (lane = 0; lane < 4; lane++) {
+            const float row0 = src[block].lanes[lane], row1 = src[block + 1].lanes[lane];
+            const float row2 = src[block + 2].lanes[lane], row3 = src[block + 3].lanes[lane];
+            if (block > 0) {
+                dst[block].lanes[lane] = row0;
+                dst[block + 1].lanes[lane] = row2;
+                dst[block + 2].lanes[lane] = row1;
+                dst[block + 3].lanes[lane] = row1 + row3;
+            } else {
+                dst[0].lanes[lane] = row0 + row1;
+                dst[1].lanes[lane] = row2 + row3;
+                dst[2].lanes[lane] = row0;
+                dst[3].lanes[lane] = row1 + row2;
+            }
+            dst[block + 4].lanes[lane] = src[block + 4].lanes[lane];
+            dst[block + 5].lanes[lane] = src[block + 6].lanes[lane];
+            dst[block + 6].lanes[lane] = src[block + 5].lanes[lane];
+            dst[block + 7].lanes[lane] = src[block + 5].lanes[lane] + src[block + 7].lanes[lane];
+        }
+    }
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
@@ -9665,35 +9791,27 @@ top:
 INCLUDE_ASM("ealib/seg_2B4578", DTSENC_transformStage6);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-typedef struct { int w[4]; } __attribute__((aligned(16))) V4_FC50;
+typedef struct { float lanes[4]; } __attribute__((aligned(16))) V4_FC50;
 
+#if EE_INLINE_ASM
 // PORT: PS2-only VU0 inline asm (load eight vec4 rows into vf1..vf8).
 // PORT: PS2-only VU0 inline asm (load the twiddle vector into vf16).
 static inline void vu0LoadTwiddle(const V4_FC50 *p) {
-#if EE_INLINE_ASM
     __asm__ volatile("lqc2       $vf16, 0x0(%0)\n" : : "r"(p) : "memory");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (head: vf9 = (vf1+vf2)*w.x, vf10/vf11/vf12 = vf4/vf6/vf8 * w.x).
 static inline void vu0ScaleHead(void) {
-#if EE_INLINE_ASM
     __asm__ volatile(
         "vadd.xyzw  $vf9, $vf1, $vf2\n"
         "vmulx.xyzw $vf10, $vf4, $vf16x\n"
         "vmulx.xyzw $vf11, $vf6, $vf16x\n"
         "vmulx.xyzw $vf12, $vf8, $vf16x\n"
         "vmulx.xyzw $vf9, $vf9, $vf16x\n");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (head butterfly: sub/add of rows against the scaled terms).
 static inline void vu0ButterflyHead(void) {
-#if EE_INLINE_ASM
     __asm__ volatile(
         "vsub.xyzw  $vf4, $vf3, $vf10\n"
         "vadd.xyzw  $vf3, $vf3, $vf10\n"
@@ -9703,20 +9821,13 @@ static inline void vu0ButterflyHead(void) {
         "vadd.xyzw  $vf1, $vf1, $vf9\n"
         "vsub.xyzw  $vf8, $vf7, $vf12\n"
         "vadd.xyzw  $vf7, $vf7, $vf12\n");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (scale vf2 by w.y and vf1 by w.z).
 static inline void vu0ScaleY2Z1(void) {
-#if EE_INLINE_ASM
     __asm__ volatile(
         "vmuly.xyzw $vf2, $vf2, $vf16y\n"
         "vmulz.xyzw $vf1, $vf1, $vf16z\n");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (store head results in place, vf3..vf8 then vf1).
@@ -9739,20 +9850,15 @@ static inline void vu0StoreV2At10(void *p) {
 
 // PORT: PS2-only VU0 inline asm (scale even rows vf2/vf4/vf6/vf8 by w.x).
 static inline void vu0ScaleEvenRows(void) {
-#if EE_INLINE_ASM
     __asm__ volatile(
         "vmulx.xyzw $vf9, $vf2, $vf16x\n"
         "vmulx.xyzw $vf10, $vf4, $vf16x\n"
         "vmulx.xyzw $vf11, $vf6, $vf16x\n"
         "vmulx.xyzw $vf12, $vf8, $vf16x\n");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (butterfly of row pairs against the scaled terms).
 static inline void vu0ButterflyPairs(void) {
-#if EE_INLINE_ASM
     __asm__ volatile(
         "vsub.xyzw  $vf2, $vf1, $vf9\n"
         "vadd.xyzw  $vf1, $vf1, $vf9\n"
@@ -9762,9 +9868,6 @@ static inline void vu0ButterflyPairs(void) {
         "vadd.xyzw  $vf5, $vf5, $vf11\n"
         "vsub.xyzw  $vf8, $vf7, $vf12\n"
         "vadd.xyzw  $vf7, $vf7, $vf12\n");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (store butterfly rows vf1..vf7 in place).
@@ -9784,6 +9887,7 @@ static inline void vu0StoreRows1to7(void *p) {
 static inline void vu0StoreV8At70(void *p) {
     __asm__ volatile("sqc2       $vf8, 0x70(%0)\n" : : "r"(p) : "memory");
 }
+#endif /* EE_INLINE_ASM */
 
 /**
  * Transform stage of the DTS filterbank: twiddle-scaled butterflies done in place over four blocks of eight rows.
@@ -9795,6 +9899,7 @@ static inline void vu0StoreV8At70(void *p) {
  * @param dst  the twiddle-factor table (misnamed: nothing is stored there)
  */
 void DTSENC_transformStage6(V4_FC50 *src, V4_FC50 *dst) {
+#if EE_INLINE_ASM
     int i;
     vu0LoadTwiddle(dst);
     vu0LoadRows1to8(src);
@@ -9814,6 +9919,28 @@ top:
     vu0StoreV8At70(src);
     src += 8;
     if (i != 0) goto top;
+#else
+    const float rotation = dst[0].lanes[0];
+    const float differenceScale = dst[0].lanes[1];
+    const float sumScale = dst[0].lanes[2];
+    int row, lane;
+
+    /* in place: rows 0 and 1 get the scaled butterfly, every other pair (2k, 2k + 1) a rotated one */
+    for (lane = 0; lane < 4; lane++) {
+        float head = src[0].lanes[lane];
+        float mixed = (head + src[1].lanes[lane]) * rotation;
+        src[0].lanes[lane] = (head + mixed) * sumScale;
+        src[1].lanes[lane] = (head - mixed) * differenceScale;
+    }
+    for (row = 2; row < 32; row += 2) {
+        for (lane = 0; lane < 4; lane++) {
+            float even = src[row].lanes[lane];
+            float odd = src[row + 1].lanes[lane] * rotation;
+            src[row].lanes[lane] = even + odd;
+            src[row + 1].lanes[lane] = even - odd;
+        }
+    }
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
@@ -9824,36 +9951,28 @@ INCLUDE_ASM("ealib/seg_2B4578", DTSENC_transformStage7);
 // NOTE: retail pads this function's object with nops up to the next 16-byte boundary; that padding comes from the build
 // (a file-boundary .align 4 after the body, or a pad segment in the seg_2B4578 split), not from code: nothing here emits it.
 /* --- used by DTSENC_transformStage7 and later family members --- */
-typedef struct { int w[4]; } __attribute__((aligned(16))) V4_FD60_FD60;
+typedef struct { float lanes[4]; } __attribute__((aligned(16))) V4_FD60_FD60;
 
+#if EE_INLINE_ASM
 // PORT: PS2-only VU0 inline asm (load two twiddle vectors into vf15 and vf16).
 static inline void vu0LoadTwiddles15and16_FD60(const V4_FD60_FD60 *p) {
-#if EE_INLINE_ASM
     __asm__ volatile(
         "lqc2       $vf15, 0x0(%0)\n"
         "lqc2       $vf16, 0x10(%0)\n"
         : : "r"(p) : "memory");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (head sums and differences of rows 1..4).
 static inline void vu0AddSubRows1to4Head(void) {
-#if EE_INLINE_ASM
     __asm__ volatile(
         "vadd.xyzw  $vf9, $vf1, $vf3\n"
         "vadd.xyzw  $vf10, $vf2, $vf4\n"
         "vsub.xyzw  $vf11, $vf4, $vf2\n"
         "vsub.xyzw  $vf12, $vf3, $vf1\n");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (scale vf9..vf12 per lane by vf15 and vf7/vf8 by vf16.x/y).
 static inline void vu0ScaleHeadLanes(void) {
-#if EE_INLINE_ASM
     __asm__ volatile(
         "vmulx.xyzw $vf9, $vf9, $vf15x\n"
         "vmuly.xyzw $vf10, $vf10, $vf15y\n"
@@ -9861,9 +9980,6 @@ static inline void vu0ScaleHeadLanes(void) {
         "vmulw.xyzw $vf12, $vf12, $vf15w\n"
         "vmulx.xyzw $vf7, $vf7, $vf16x\n"
         "vmuly.xyzw $vf8, $vf8, $vf16y\n");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (store vf9..vf12 to rows 0..3).
@@ -9878,15 +9994,11 @@ static inline void vu0StoreResults4_FD60(void *p) {
 
 // PORT: PS2-only VU0 inline asm (sums and differences of rows 5..8).
 static inline void vu0AddSubRows5to8(void) {
-#if EE_INLINE_ASM
     __asm__ volatile(
         "vadd.xyzw  $vf9, $vf5, $vf7\n"
         "vadd.xyzw  $vf10, $vf6, $vf8\n"
         "vsub.xyzw  $vf11, $vf6, $vf8\n"
         "vsub.xyzw  $vf12, $vf5, $vf7\n");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (store vf9 and vf10 to rows 4 and 5).
@@ -9909,29 +10021,22 @@ static inline void vu0StoreV12At70Of_FD60(void *p) {
 
 // PORT: PS2-only VU0 inline asm (loop: scale rows 3, 4, 7, 8 by vf16.x/y).
 static inline void vu0ScaleLoopRows(void) {
-#if EE_INLINE_ASM
     __asm__ volatile(
         "vmulx.xyzw $vf3, $vf3, $vf16x\n"
         "vmuly.xyzw $vf4, $vf4, $vf16y\n"
         "vmulx.xyzw $vf7, $vf7, $vf16x\n"
         "vmuly.xyzw $vf8, $vf8, $vf16y\n");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (loop sums and differences of rows 1..4).
 static inline void vu0AddSubRows1to4Loop(void) {
-#if EE_INLINE_ASM
     __asm__ volatile(
         "vadd.xyzw  $vf9, $vf1, $vf3\n"
         "vadd.xyzw  $vf10, $vf2, $vf4\n"
         "vsub.xyzw  $vf11, $vf2, $vf4\n"
         "vsub.xyzw  $vf12, $vf1, $vf3\n");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
+#endif /* EE_INLINE_ASM */
 
 /**
  * Transform stage of the DTS filterbank: sums and differences of row halves scaled by two twiddle vectors.
@@ -9944,6 +10049,7 @@ static inline void vu0AddSubRows1to4Loop(void) {
  * @param output  the output rows
  */
 void DTSENC_transformStage7(V4_FD60_FD60 *src, V4_FD60_FD60 *dst, V4_FD60_FD60 *output) {
+#if EE_INLINE_ASM
     int i;
     vu0LoadTwiddles15and16_FD60(dst);
     vu0LoadRows1to8(src);
@@ -9970,6 +10076,30 @@ top:
     vu0StoreV12At70Of_FD60(output);
     output += 8;
     if (i != 0) goto top;
+#else
+    int group, lane;
+
+    /* rows 0..3: sums and differences scaled lane by lane with dst[0]; every other group of four rotated by dst[1] */
+    for (lane = 0; lane < 4; lane++) {
+        float row0 = src[0].lanes[lane], row1 = src[1].lanes[lane];
+        float row2 = src[2].lanes[lane], row3 = src[3].lanes[lane];
+        output[0].lanes[lane] = (row0 + row2) * dst[0].lanes[0];
+        output[1].lanes[lane] = (row1 + row3) * dst[0].lanes[1];
+        output[2].lanes[lane] = (row3 - row1) * dst[0].lanes[2];
+        output[3].lanes[lane] = (row2 - row0) * dst[0].lanes[3];
+    }
+    for (group = 4; group < 32; group += 4) {
+        for (lane = 0; lane < 4; lane++) {
+            float row0 = src[group].lanes[lane], row1 = src[group + 1].lanes[lane];
+            float rotatedX = src[group + 2].lanes[lane] * dst[1].lanes[0];
+            float rotatedY = src[group + 3].lanes[lane] * dst[1].lanes[1];
+            output[group].lanes[lane] = row0 + rotatedX;
+            output[group + 1].lanes[lane] = row1 + rotatedY;
+            output[group + 2].lanes[lane] = row1 - rotatedY;
+            output[group + 3].lanes[lane] = row0 - rotatedX;
+        }
+    }
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
@@ -9981,16 +10111,13 @@ INCLUDE_ASM("ealib/seg_2B4578", DTSENC_transformStage8);
 /* --- used by DTSENC_transformStage7 and later family members --- */
 typedef struct { int w[4]; } __attribute__((aligned(16))) V4_FD60;
 
+#if EE_INLINE_ASM
 // PORT: PS2-only VU0 inline asm (load two twiddle vectors into vf15 and vf16).
 static inline void vu0LoadTwiddles15and16(const V4_FD60 *p) {
-#if EE_INLINE_ASM
     __asm__ volatile(
         "lqc2       $vf15, 0x0(%0)\n"
         "lqc2       $vf16, 0x10(%0)\n"
         : : "r"(p) : "memory");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (store vf9..vf12 to rows 0..3).
@@ -10020,96 +10147,71 @@ static inline void vu0StoreV11At60(void *p) {
 static inline void vu0StoreV12At70Of(void *p) {
     __asm__ volatile("sqc2       $vf12, 0x70(%0)\n" : : "r"(p) : "memory");
 }
+#endif /* EE_INLINE_ASM */
 
 /* --- used by DTSENC_transformStage8 and later family members --- */
-typedef struct { int w[4]; } __attribute__((aligned(16))) V4_FE80;
+typedef struct { float lanes[4]; } __attribute__((aligned(16))) V4_FE80;
 
+#if EE_INLINE_ASM
 // PORT: PS2-only VU0 inline asm (add the upper four rows to the lower four: vf9..vf12 = vf1..vf4 + vf5..vf8).
 static inline void vu0AddRowHalves(void) {
-#if EE_INLINE_ASM
     __asm__ volatile(
         "vadd.xyzw  $vf9, $vf1, $vf5\n"
         "vadd.xyzw  $vf10, $vf2, $vf6\n"
         "vadd.xyzw  $vf11, $vf3, $vf7\n"
         "vadd.xyzw  $vf12, $vf4, $vf8\n");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (scale vf9..vf12 per lane by vf15).
 static inline void vu0ScaleResultsBy15(void) {
-#if EE_INLINE_ASM
     __asm__ volatile(
         "vmulx.xyzw $vf9, $vf9, $vf15x\n"
         "vmuly.xyzw $vf10, $vf10, $vf15y\n"
         "vmulz.xyzw $vf11, $vf11, $vf15z\n"
         "vmulw.xyzw $vf12, $vf12, $vf15w\n");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (subtract lower four rows from the upper four, reversed order).
 static inline void vu0SubRowHalvesRev(void) {
-#if EE_INLINE_ASM
     __asm__ volatile(
         "vsub.xyzw  $vf9, $vf8, $vf4\n"
         "vsub.xyzw  $vf10, $vf7, $vf3\n"
         "vsub.xyzw  $vf11, $vf6, $vf2\n"
         "vsub.xyzw  $vf12, $vf5, $vf1\n");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (scale vf9..vf12 per lane by vf16).
 static inline void vu0ScaleResultsBy16(void) {
-#if EE_INLINE_ASM
     __asm__ volatile(
         "vmulx.xyzw $vf9, $vf9, $vf16x\n"
         "vmuly.xyzw $vf10, $vf10, $vf16y\n"
         "vmulz.xyzw $vf11, $vf11, $vf16z\n"
         "vmulw.xyzw $vf12, $vf12, $vf16w\n");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (load the third twiddle vector into vf16).
 static inline void vu0LoadTwiddle16At20(const V4_FE80 *p) {
-#if EE_INLINE_ASM
     __asm__ volatile("lqc2       $vf16, 0x20(%0)\n" : : "r"(p) : "memory");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (loop: scale rows 5..8 per lane by vf16).
 static inline void vu0ScaleRows5to8By16(void) {
-#if EE_INLINE_ASM
     __asm__ volatile(
         "vmulx.xyzw $vf5, $vf5, $vf16x\n"
         "vmuly.xyzw $vf6, $vf6, $vf16y\n"
         "vmulz.xyzw $vf7, $vf7, $vf16z\n"
         "vmulw.xyzw $vf8, $vf8, $vf16w\n");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (loop: subtract scaled upper rows from lower rows).
 static inline void vu0SubRowHalves(void) {
-#if EE_INLINE_ASM
     __asm__ volatile(
         "vsub.xyzw  $vf9, $vf4, $vf8\n"
         "vsub.xyzw  $vf10, $vf3, $vf7\n"
         "vsub.xyzw  $vf11, $vf2, $vf6\n"
         "vsub.xyzw  $vf12, $vf1, $vf5\n");
-#else
-
-#endif /* EE_INLINE_ASM */
 }
+#endif /* EE_INLINE_ASM */
 
 /**
  * Transform stage of the DTS filterbank: butterflies of upper and lower row halves scaled per lane.
@@ -10122,6 +10224,7 @@ static inline void vu0SubRowHalves(void) {
  * @param output  the output rows
  */
 void DTSENC_transformStage8(V4_FE80 *src, V4_FE80 *dst, V4_FE80 *output) {
+#if EE_INLINE_ASM
     int i;
     vu0LoadTwiddles15and16(dst);
     vu0LoadRows1to8(src);
@@ -10150,6 +10253,32 @@ top:
     vu0StoreV12At70Of(output);
     output += 8;
     if (i != 0) goto top;
+#else
+    float values[8]; /* one lane of a block, read before output is written */
+    int block, k, lane;
+
+    /* first block: halves summed and scaled by dst[0], mirrored differences scaled by dst[1] */
+    for (lane = 0; lane < 4; lane++) {
+        for (k = 0; k < 8; k++)
+            values[k] = src[k].lanes[lane];
+        for (k = 0; k < 4; k++) {
+            output[k].lanes[lane] = (values[k] + values[4 + k]) * dst[0].lanes[k];
+            output[4 + k].lanes[lane] = (values[7 - k] - values[3 - k]) * dst[1].lanes[k];
+        }
+    }
+    /* the other blocks: the second half rotated by dst[2], then a mirrored butterfly */
+    for (block = 8; block < 32; block += 8) {
+        for (lane = 0; lane < 4; lane++) {
+            for (k = 0; k < 8; k++)
+                values[k] = src[block + k].lanes[lane];
+            for (k = 0; k < 4; k++) {
+                float rotated = values[4 + k] * dst[2].lanes[k];
+                output[block + k].lanes[lane] = values[k] + rotated;
+                output[block + 7 - k].lanes[lane] = values[k] - rotated;
+            }
+        }
+    }
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
@@ -10167,6 +10296,7 @@ INCLUDE_ASM("ealib/seg_2B4578", DTSENC_transformStage9);
  */
 // PORT: PS2-only VU0 inline asm (butterfly add/sub of matrix rows, scaled per lane).
 void DTSENC_transformStage9(void *in, void *scale, void *out) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         ".set push\n"
         ".set noreorder\n"
@@ -10300,6 +10430,34 @@ void DTSENC_transformStage9(void *in, void *scale, void *out) {
         :
         : "r"(in), "r"(scale), "r"(out)
         : "memory");
+#else
+    const float (*rows)[4] = in;
+    const float (*scales)[4] = scale;
+    float (*result)[4] = out;
+    int half, k, lane;
+
+    /* rows 0..15, two halves: sums of rows base + k and base + 8 + k scaled by scale[half], and the mirrored
+       differences of rows base + 11 - k and base + 3 - k scaled by scale[3 - half] */
+    for (half = 0; half < 2; half++) {
+        int base = 4 * half;
+        for (k = 0; k < 4; k++) {
+            for (lane = 0; lane < 4; lane++) {
+                float sum = rows[base + k][lane] + rows[base + 8 + k][lane];
+                float difference = rows[base + 11 - k][lane] - rows[base + 3 - k][lane];
+                result[base + k][lane] = sum * scales[half][k];
+                result[12 - base + k][lane] = difference * scales[3 - half][k];
+            }
+        }
+    }
+    /* rows 16..31: rows 24..31 rotated by scale[4] and scale[5], then a mirrored butterfly with rows 16..23 */
+    for (k = 0; k < 8; k++) {
+        for (lane = 0; lane < 4; lane++) {
+            float rotated = rows[24 + k][lane] * scales[4 + k / 4][k % 4];
+            result[16 + k][lane] = rows[16 + k][lane] + rotated;
+            result[31 - k][lane] = rows[16 + k][lane] - rotated;
+        }
+    }
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
@@ -10319,6 +10477,7 @@ INCLUDE_ASM("ealib/seg_2B4578", DTSENC_transformStage10);
  */
 // PORT: PS2-only VU0 inline asm (8 vec4 pairs: sums and differences scaled per lane, strided stores).
 void DTSENC_transformStage10(void *in, void *scale, void *out, int stride) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "lqc2       $vf16, 0x0(%2)\n"
         "lqc2       $vf1, 0x0(%1)\n"
@@ -10466,6 +10625,33 @@ void DTSENC_transformStage10(void *in, void *scale, void *out, int stride) {
         : "+r"(out)
         : "r"(in), "r"(scale), "r"(stride)
         : "memory");
+#else
+    const float (*rows)[4] = in;
+    const float (*scales)[4] = scale;
+    float (*band)[4] = out;
+    int rowStride = stride / (int)sizeof(*band); /* stride is in bytes, a multiple of 16 (sqc2 stores) */
+    int group, k, lane;
+
+    /* band samples 0..15: sums of rows 4g + k and 16 + 4g + k, scaled by scale[g] lane k */
+    for (group = 0; group < 4; group++) {
+        for (k = 0; k < 4; k++) {
+            for (lane = 0; lane < 4; lane++) {
+                float sum = rows[4 * group + k][lane] + rows[16 + 4 * group + k][lane];
+                band[(4 * group + k) * rowStride][lane] = sum * scales[group][k];
+            }
+        }
+    }
+    /* band samples 16..23: differences of rows 31 - k and 15 - k, then of 27 - k and 11 - k, scaled by scale[4], [5] */
+    for (group = 4; group < 6; group++) {
+        for (k = 0; k < 4; k++) {
+            int top = 47 - 4 * group - k;
+            for (lane = 0; lane < 4; lane++) {
+                float difference = rows[top][lane] - rows[top - 16][lane];
+                band[(4 * group + k) * rowStride][lane] = difference * scales[group][k];
+            }
+        }
+    }
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
@@ -10488,6 +10674,7 @@ INCLUDE_ASM("ealib/seg_2B4578", DTSENC_findBandPeaks);
 // sign-masked bits); only the final `jr $31; nop` is the compiler's. A port replaces it with
 // `for (b = 0; b < 6; b++) for (r = 0; r < 4; r++) dst[b*4+r] = max over k < 16 of fabsf(src[b*64 + r*16 + k]);`.
 void DTSENC_findBandPeaks(void *src, float *dst) {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n\t"
         "pnor $14, $0, $0\n\t"
@@ -10558,6 +10745,20 @@ void DTSENC_findBandPeaks(void *src, float *dst) {
         : "+r"(src), "+r"(dst)
         :
         : "$2", "$6", "$7", "$8", "$9", "$10", "$11", "$12", "$13", "$14", "memory");
+#else
+    const float *samples = src;
+    int band, k;
+
+    for (band = 0; band < 24; band++) {
+        float peak = 0.0f;
+        for (k = 0; k < 16; k++) {
+            float magnitude = __builtin_fabsf(samples[16 * band + k]);
+            if (magnitude > peak)
+                peak = magnitude;
+        }
+        dst[band] = peak;
+    }
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
@@ -10577,6 +10778,7 @@ INCLUDE_ASM("ealib/seg_2B4578", DTSENC_quantize12Bit);
  */
 // PORT: PS2-only VU0 inline asm (scale 4x4 float matrix, convert to packed halfwords).
 void DTSENC_quantize12Bit(void *in, void *out, float scale) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "mfc1      $6, %2\n"
         "qmtc2.ni  $6, $vf5\n"
@@ -10608,6 +10810,14 @@ void DTSENC_quantize12Bit(void *in, void *out, float scale) {
         :
         : "r"(in), "r"(out), "f"(scale)
         : "$6", "$7", "$8", "$9", "$10", "memory");
+#else
+    const float *samples = in;
+    unsigned short *codes = out;
+    int i;
+
+    for (i = 0; i < 16; i++)
+        codes[i] = (int)(samples[i] * scale) & 0xFFF;
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
@@ -10626,6 +10836,7 @@ INCLUDE_ASM("ealib/seg_2B4578", DTSENC_quantize10Bit);
  */
 // PORT: PS2-only VU0 inline asm (scale 4x4 float matrix, convert to packed halfwords).
 void DTSENC_quantize10Bit(void *in, void *out, float scale) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "mfc1      $6, %2\n"
         "qmtc2.ni  $6, $vf5\n"
@@ -10657,6 +10868,14 @@ void DTSENC_quantize10Bit(void *in, void *out, float scale) {
         :
         : "r"(in), "r"(out), "f"(scale)
         : "$6", "$7", "$8", "$9", "$10", "memory");
+#else
+    const float *samples = in;
+    unsigned short *codes = out;
+    int i;
+
+    for (i = 0; i < 16; i++)
+        codes[i] = (int)(samples[i] * scale) & 0x3FF;
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
@@ -10674,6 +10893,7 @@ INCLUDE_ASM("ealib/seg_2B4578", DTSENC_quantize8Bit);
  */
 // PORT: PS2-only VU0 inline asm (scale 4x4 float matrix, convert to packed bytes).
 void DTSENC_quantize8Bit(void *in, void *out, float scale) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "mfc1      $6, %2\n"
         "qmtc2.ni  $6, $vf5\n"
@@ -10700,6 +10920,14 @@ void DTSENC_quantize8Bit(void *in, void *out, float scale) {
         :
         : "r"(in), "r"(out), "f"(scale)
         : "$6", "$7", "$8", "$9", "memory");
+#else
+    const float *samples = in;
+    unsigned char *codes = out;
+    int i;
+
+    for (i = 0; i < 16; i++)
+        codes[i] = (unsigned char)(int)(samples[i] * scale);
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
@@ -10717,6 +10945,7 @@ INCLUDE_ASM("ealib/seg_2B4578", DTSENC_quantize5Bit);
  */
 // PORT: PS2-only VU0 inline asm (scale 4x4 float matrix, convert to packed bytes).
 void DTSENC_quantize5Bit(void *in, void *out, float scale) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "mfc1      $6, %2\n"
         "qmtc2.ni  $6, $vf5\n"
@@ -10747,6 +10976,14 @@ void DTSENC_quantize5Bit(void *in, void *out, float scale) {
         :
         : "r"(in), "r"(out), "f"(scale)
         : "$6", "$7", "$8", "$9", "$10", "memory");
+#else
+    const float *samples = in;
+    unsigned char *codes = out;
+    int i;
+
+    for (i = 0; i < 16; i++)
+        codes[i] = (int)(samples[i] * scale) & 0x1F;
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
@@ -10771,6 +11008,7 @@ INCLUDE_ASM("ealib/seg_2B4578", DTSENC_decimateLfe);
 // of the clobber list). For each of 8 outputs it runs 64 input samples through a three-stage filter whose state is
 // read from and written back to state[0..5]. A port replaces the block with the same filter in C.
 void DTSENC_decimateLfe(short *in, float *out, float *state, const float *coef) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         ".set noreorder\n"
         "addi       $8, %1, 0x20\n"
@@ -10839,6 +11077,32 @@ void DTSENC_decimateLfe(short *in, float *out, float *state, const float *coef) 
         : "r"(state), "r"(coef)
         : "$8", "$9", "$12", "$f0", "$f1", "$f2", "$f3", "$f4", "$f5", "$f6", "$f7", "$f8", "$f9", "$f10", "$f11",
           "$f12", "$f13", "memory");
+#else
+    float history[6]; /* state[2s], state[2s + 1]: the last two outputs of section s */
+    int output, sample, section;
+
+    for (section = 0; section < 6; section++)
+        history[section] = state[section];
+    for (output = 0; output < 8; output++) {
+        float total = 0.0f;
+        /* each input sample runs through three two-pole sections; one sum carries from section to section */
+        for (sample = 0; sample < 64; sample++) {
+            total = coef[0] * (float)*in++;
+            for (section = 0; section < 3; section++) {
+                float older = history[2 * section], newer = history[2 * section + 1];
+                total += older * coef[1 + 4 * section];
+                total += newer * coef[2 + 4 * section];
+                history[2 * section] = newer;
+                history[2 * section + 1] = total;
+                total += older * coef[3 + 4 * section];
+                total += newer * coef[4 + 4 * section];
+            }
+        }
+        out[output] = total;
+    }
+    for (section = 0; section < 6; section++)
+        state[section] = history[section];
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
