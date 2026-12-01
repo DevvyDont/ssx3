@@ -53,6 +53,7 @@ static inline tEventListIter EventList_insert(tEventListIter pos, online_Event* 
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cDirtysock_tag_TagFieldSetUnk);
 #ifdef SKIP_ASM
+extern "C" char* strcpy(char* dst, const char* src);
 extern "C" int cDirtysock_tag_TagFieldSetString(char* buf, int size, const char* key, const char* value);
 
 /**

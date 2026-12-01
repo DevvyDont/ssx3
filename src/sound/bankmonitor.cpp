@@ -2895,6 +2895,7 @@ INCLUDE_ASM("sound/bankmonitor", cSpeechInstance_LoadEventFile);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern char str_pct_spct_s_c[];
 extern "C" char* strncpy(char* dst, const char* src, unsigned int n);
+extern "C" unsigned int strlen(const char* s);
 extern "C" void* FILE_loadz(const char* name, int flags);
 extern "C" void* BIG_locate(void* big, char* name);
 extern "C" int BIG_count(void* big);

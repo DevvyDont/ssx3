@@ -1380,6 +1380,8 @@ int FILESYS_exists(char *fileName, int priority, void *userData) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_open);
 #ifdef SKIP_ASM
+extern int *reserveop();
+extern void iFILESYS_ExecCommand();
 extern struct HANDLE_def *reservehandle();
 extern void iFILE_perror();
 
@@ -1611,6 +1613,7 @@ INCLUDE_ASM("ealib/seg_2DCAE8", iFILE_addbigreadcallback);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
+extern void FILESYS_callbackop();
 /* gFileSysOpts: the file system's settings (0x24 bytes: FILESYS_getopts hands out a copy, FILESYS_setopts takes one).
    Field names are their offsets; f04 / f08 are also reached through their own splat symbols. */
 struct sC10File { char *name; int a; int b; char *path; };   /* built-in file table entry (f20) */
@@ -2247,6 +2250,7 @@ INCLUDE_ASM("ealib/seg_2DCAE8", reserveop);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
+extern void MUTEX_lock(void *);
 extern int opcount_E670 __asm__("opcount");
 extern void MUTEX_unlock_E670(void *) __asm__("MUTEX_unlock");
 
@@ -2287,6 +2291,7 @@ struct FILEOPERATION_def *reserveop_impl(void) {
 INCLUDE_ASM("ealib/seg_2DCAE8", freeop);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
+extern void MEM_fill(int, int, int);
 extern void MUTEX_unlock(void *);
 
 /**
@@ -6697,6 +6702,7 @@ INCLUDE_ASM("ealib/seg_2DCAE8", FILEDEV_readexec);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
+extern void sceLseek(int, int, int);
 extern int FILEDEV_lasthandle_33B0 __asm__("FILEDEV_lasthandle");
 extern int FILEDEV_lastReadEnd_33B0 __asm__("FILEDEV_lastReadEnd");
 extern int sceRead_33B0(int, int, int) __asm__("sceRead");
@@ -6820,6 +6826,8 @@ void CDVD_signalAlarmSema(int alarmId, int alarmTime, int semaId) {
 INCLUDE_ASM("ealib/seg_2DCAE8", CDVD_sleepHsyncs);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
+extern void WaitSema(int);
+extern void DeleteSema(int);
 /* The kernel's semaphore parameters (Sony's SemaParam; the field names are CDVD_initFileSystem's SemaParam_4040's). */
 typedef struct Cfg_35B0 { int count, max_count, init_count, wait_threads, attr, option; } Cfg_35B0;
 extern void cb_35B0(void) __asm__("CDVD_signalAlarmSema");
@@ -7298,7 +7306,7 @@ extern int sceCdCallback_4040(void *) __asm__("sceCdCallback");
 extern void CDVD_readerThread_4040(void) __asm__("CDVD_readerThread");
 extern void CDVD_wakeReader_4040(void) __asm__("CDVD_wakeReader");
 extern void CDVD_checkFailedRead_4040(void) __asm__("CDVD_checkFailedRead");
-extern int strlen(char *);
+extern int strlen(const char *);
 
 /* ISO 9660 directory record (byte-packed) */
 struct IsoDirRec_4040 {
@@ -8250,6 +8258,8 @@ int THREAD_createparam_a(int *self, int entryProc, int startParam, int stackAddr
 INCLUDE_ASM("ealib/seg_2DCAE8", THREAD_destroy);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
+extern void iReferThreadStatus(int, void *);
+extern void ReferThreadStatus(int, void *);
 extern void iTerminateThread_51A0(int) __asm__("iTerminateThread");
 extern int bInTimerSubroutine_51A0[] __asm__("bInTimerSubroutine");
 

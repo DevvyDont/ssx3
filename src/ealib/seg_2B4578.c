@@ -1737,6 +1737,7 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDSYSI_100hzserver);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
+extern void iSNDcalcpitch(int idx);
 
 extern void iSNDserve(void);
 extern void f_89E0_55F0(int) __asm__("SNDstop");
@@ -2561,6 +2562,7 @@ int SNDbankinuse(int id) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDBANK_readPatchHeader);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
+extern void SNDMEMI_free();
 extern int SNDBANKI_valid_6670() __asm__("SNDBANKI_valid");
 extern void SNDI_patchtohdr_6670(struct BANKVER5 *, unsigned char *, SNDSAMPLEFORMAT *, SNDSAMPLEATTR *, int, int)
     __asm__("SNDI_patchtohdr");
@@ -3447,6 +3449,7 @@ int SNDSTRMI_queue_76E8(int streamHandle, int holdTime, int source, int offsetOr
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_create);
 #ifdef SKIP_ASM
+extern void SNDSTRMI_create(int, int, int, int, int, int, int);
 /**
  * Creates a stream that reads its own file queue (SNDSTRMI_create with no tap stream).
  *
@@ -4507,6 +4510,7 @@ int SNDvol_impl(int soundHandle, int volume) {
 INCLUDE_ASM("ealib/seg_2B4578", SND_getVolume);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
+extern unsigned int SNDVOICEI_get();
 
 /**
  * Returns a sound's current volume.
@@ -5751,6 +5755,7 @@ out:
 INCLUDE_ASM("ealib/seg_2B4578", SNDseqpause);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
+extern signed char SNDseqstatus();
 extern void SNDstop_9D00(int) __asm__("SNDstop");
 extern SNDMIDISTATE sndms_9D00 __asm__("sndms");
 
@@ -18420,6 +18425,7 @@ int SFILTER_unpackfgetframe(UNPACKFSTATE* node) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpackf);
 #ifdef SKIP_ASM
+extern void MIXI_convert16ToFloat(int n, short *src, float *dst);
 
 /**
  * Converts frames of a one-shot 16-bit PCM sample to floats (a filter node's process function).

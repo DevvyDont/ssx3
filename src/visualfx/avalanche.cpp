@@ -1419,9 +1419,9 @@ static inline void PushRS_8A00(cPS2GraphicsMan* ctx)
     ctx->m_pCurrentDrawState++;
 }
 
-static inline void SetBits_8A00(int& w, int mask, int shift, int v)
+static inline void SetBits_8A00(unsigned int& w, int mask, int shift, int v)
 {
-    w = (w & ~mask) | ((v << shift) & mask);
+    w = ((int)w & ~mask) | ((v << shift) & mask);
 }
 
 /**
@@ -1441,7 +1441,7 @@ void tActiveAvalancheNode::renderLines()
     t4Matrix matrix;
     CopyMat_8A00(&matrix, &t4mat_Identity_8A00);
     PushRS_8A00(GrMan);
-    SetBits_8A00(((int)(GrMan->m_pCurrentDrawState)->m_bitGroups[1]), 0x7C, 2, 1);
+    SetBits_8A00(GrMan->m_pCurrentDrawState->m_bitGroups[1], 0x7C, 2, 1);
     if (cAvalanche_m_RenderLines != 0) {
         int i = 0;
         t4Vector pos = node->m_node->m_start;

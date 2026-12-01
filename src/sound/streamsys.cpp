@@ -139,6 +139,7 @@ cStreamInstance::~cStreamInstance()
 INCLUDE_ASM("sound/streamsys", cStreamInstance_SetBigFile);
 #ifdef SKIP_ASM
 extern "C" int BXFILE_exists(const char* name);
+extern "C" char* strcpy(char* dst, const char* src);
 extern "C" char* FILE_loadbigheader(const char* name, int a1);
 
 /**

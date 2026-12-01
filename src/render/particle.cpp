@@ -5155,18 +5155,18 @@ static inline void UploadMtx_A610(sMtxList_A610* list, t4Matrix* mats, unsigned 
 }
 
 // Sets the width-bit field at shift in a render-state word.
-static inline void SetField_A610(int& w, int shift, int width, int v)
+static inline void SetField_A610(unsigned int& w, int shift, int width, int v)
 {
     int mask = ((1 << width) - 1) << shift;
-    w = (w & ~mask) | ((v << shift) & mask);
+    w = ((int)w & ~mask) | ((v << shift) & mask);
 }
 
 static inline void SetTest_A610(cPS2GraphicsMan* self)
 {
     if (cRenderToggles_m_DisableCharacterSpecular == 0) {
-        SetField_A610(((int)(self->m_pCurrentDrawState)->m_bitGroups[1]), 7, 5, 0x11);
+        SetField_A610(self->m_pCurrentDrawState->m_bitGroups[1], 7, 5, 0x11);
     } else {
-        SetField_A610(((int)(self->m_pCurrentDrawState)->m_bitGroups[1]), 7, 5, 3);
+        SetField_A610(self->m_pCurrentDrawState->m_bitGroups[1], 7, 5, 3);
     }
 }
 
@@ -5209,40 +5209,40 @@ void cPS2GraphicsMan::DrawCharModel(const tMdfModelHeader* mdfheader, const char
         sChunk_A610* chunk = (sChunk_A610*)(base + mdl->chunkOfs);
         t4Matrix* bones = ((t4Matrix*)mpScratchpad);
         SetTex2_A610(this, mCharSpecTexID[chunk->texSlot]);
-        SetField_A610(((int)(m_pCurrentDrawState)->m_bitGroups[0]), 4, 2, 3);
+        SetField_A610(m_pCurrentDrawState->m_bitGroups[0], 4, 2, 3);
         int z = MIN_A610(0x400, Depth_A610(this, bones->row[3]) + 0x10);
         if (shadow) {
-            SetField_A610(((int)(m_pCurrentDrawState)->m_bitGroups[0]), 20, 8, 0);
-            SetField_A610(((int)(m_pCurrentDrawState)->m_bitGroups[1]), 2, 5, 7);
+            SetField_A610(m_pCurrentDrawState->m_bitGroups[0], 20, 8, 0);
+            SetField_A610(m_pCurrentDrawState->m_bitGroups[1], 2, 5, 7);
             SetTest_A610(this);
-            SetField_A610(((int)(m_pCurrentDrawState)->m_bitGroups[1]), 0, 2, 2);
-            SetField_A610(((int)(m_pCurrentDrawState)->m_bitGroups[2]), 10, 19, z);
-            SetField_A610(((int)(m_pCurrentDrawState)->m_bitGroups[1]), 23, 2, 1);
-            SetField_A610(((int)(m_pCurrentDrawState)->m_bitGroups[1]), 20, 2, 0);
-            SetField_A610(((int)(m_pCurrentDrawState)->m_bitGroups[1]), 12, 8, 20);
+            SetField_A610(m_pCurrentDrawState->m_bitGroups[1], 0, 2, 2);
+            SetField_A610(m_pCurrentDrawState->m_bitGroups[2], 10, 19, z);
+            SetField_A610(m_pCurrentDrawState->m_bitGroups[1], 23, 2, 1);
+            SetField_A610(m_pCurrentDrawState->m_bitGroups[1], 20, 2, 0);
+            SetField_A610(m_pCurrentDrawState->m_bitGroups[1], 12, 8, 20);
         }
         for (int i = 0; i < mdl->numChunks; i++) {
             cPS2GraphicsMan_setTextureFunction_A610(this, chunk->tex, 3);
             SetTex_A610(this, chunk->tex);
             if (!shadow) {
                 if (chunk->flags & 0x8000) {
-                    SetField_A610(((int)(m_pCurrentDrawState)->m_bitGroups[1]), 2, 5, 5);
-                    SetField_A610(((int)(m_pCurrentDrawState)->m_bitGroups[0]), 20, 8, chunk->alpha);
-                    SetField_A610(((int)(m_pCurrentDrawState)->m_bitGroups[1]), 7, 5, 0xC);
-                    SetField_A610(((int)(m_pCurrentDrawState)->m_bitGroups[1]), 0, 2, 2);
-                    SetField_A610(((int)(m_pCurrentDrawState)->m_bitGroups[2]), 10, 19, z);
-                    SetField_A610(((int)(m_pCurrentDrawState)->m_bitGroups[1]), 23, 2, 1);
-                    SetField_A610(((int)(m_pCurrentDrawState)->m_bitGroups[1]), 20, 2, 3);
-                    SetField_A610(((int)(m_pCurrentDrawState)->m_bitGroups[1]), 12, 8, 92);
+                    SetField_A610(m_pCurrentDrawState->m_bitGroups[1], 2, 5, 5);
+                    SetField_A610(m_pCurrentDrawState->m_bitGroups[0], 20, 8, chunk->alpha);
+                    SetField_A610(m_pCurrentDrawState->m_bitGroups[1], 7, 5, 0xC);
+                    SetField_A610(m_pCurrentDrawState->m_bitGroups[1], 0, 2, 2);
+                    SetField_A610(m_pCurrentDrawState->m_bitGroups[2], 10, 19, z);
+                    SetField_A610(m_pCurrentDrawState->m_bitGroups[1], 23, 2, 1);
+                    SetField_A610(m_pCurrentDrawState->m_bitGroups[1], 20, 2, 3);
+                    SetField_A610(m_pCurrentDrawState->m_bitGroups[1], 12, 8, 92);
                 } else {
-                    SetField_A610(((int)(m_pCurrentDrawState)->m_bitGroups[1]), 2, 5, 1);
-                    SetField_A610(((int)(m_pCurrentDrawState)->m_bitGroups[0]), 20, 8, 0);
+                    SetField_A610(m_pCurrentDrawState->m_bitGroups[1], 2, 5, 1);
+                    SetField_A610(m_pCurrentDrawState->m_bitGroups[0], 20, 8, 0);
                     SetTest_A610(this);
-                    SetField_A610(((int)(m_pCurrentDrawState)->m_bitGroups[1]), 0, 2, 0);
-                    SetField_A610(((int)(m_pCurrentDrawState)->m_bitGroups[2]), 10, 19, 0);
-                    SetField_A610(((int)(m_pCurrentDrawState)->m_bitGroups[1]), 23, 2, 1);
-                    SetField_A610(((int)(m_pCurrentDrawState)->m_bitGroups[1]), 20, 2, 0);
-                    SetField_A610(((int)(m_pCurrentDrawState)->m_bitGroups[1]), 12, 8, 20);
+                    SetField_A610(m_pCurrentDrawState->m_bitGroups[1], 0, 2, 0);
+                    SetField_A610(m_pCurrentDrawState->m_bitGroups[2], 10, 19, 0);
+                    SetField_A610(m_pCurrentDrawState->m_bitGroups[1], 23, 2, 1);
+                    SetField_A610(m_pCurrentDrawState->m_bitGroups[1], 20, 2, 0);
+                    SetField_A610(m_pCurrentDrawState->m_bitGroups[1], 12, 8, 20);
                 }
             }
             if (chunk->flags & 1) {
@@ -5391,8 +5391,8 @@ void cPS2GraphicsMan::DrawCharModel(const tMdfModelHeader* mdfheader, const char
             chunk++;
         }
         (m_pCurrentDrawState)--;
-        SetField_A610(((int)(m_pCurrentDrawState)->m_bitGroups[0]), 6, 4, 0);
-        SetField_A610(((int)(m_pCurrentDrawState)->m_bitGroups[3]), 0, 30, 0);
+        SetField_A610(m_pCurrentDrawState->m_bitGroups[0], 6, 4, 0);
+        SetField_A610(m_pCurrentDrawState->m_bitGroups[3], 0, 30, 0);
     }
 }
 #endif
