@@ -29,53 +29,6 @@ cRiderSphereTree* cRiderSphereTree_cRiderSphereTree(cRiderSphereTree* self);
 extern char str_BoardSphereTree[];
 
 
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float vu0DotWG(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    __asm__ __volatile__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %0, $vf4\n"
-        : "=r"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0ScaleMemWG(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__ __volatile__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline void vu0SubWG(t4Vector& dst, const t4Vector& a, const t4Vector& b)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(dst)
-        : "m"(a), "m"(b));
-}
-
 /**
  * Enters the wipeout motion: sets up the board's collision and starts the rider's tumble on the ground or in
  * the air.
@@ -101,10 +54,10 @@ void cWipeoutMotion::gainFocus(int prev)
     if (prev == 0)
     {
         t4Vector* n = (t4Vector*)(&rider->mGroundNormal);
-        float normalSpeed = vu0DotWG(rider->mVelocity, *n);
-        t4Vector normalPart = vu0ScaleMemWG(*n, normalSpeed);
+        float normalSpeed = Vec4DotGprVolatile(rider->mVelocity, *n);
+        t4Vector normalPart = Vec4ScaleVolatile(*n, normalSpeed);
         t4Vector* velocity = (t4Vector*)(&mVelocity);
-        vu0SubWG(*velocity, *velocity, normalPart);
+        Vec4SubOutNoClobberVolatile(*velocity, *velocity, normalPart);
         *(int*)this = 0;
     }
     else
@@ -121,52 +74,6 @@ void cWipeoutMotion::gainFocus(int prev)
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_throwItem);
 #ifdef SKIP_ASM
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float vu0DotWM(const t4Vector& a, const t4Vector& b)
-{
-    float r;
-    __asm__ __volatile__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %0, $vf4\n"
-        : "=r"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0ScaleWM(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__ __volatile__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline void vu0SubWM(t4Vector& dst, const t4Vector& a, const t4Vector& b)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(dst)
-        : "m"(a), "m"(b));
-}
 
 /**
  * Throws the rider's board free with a given velocity and spin.
@@ -188,9 +95,9 @@ void cWipeoutMotion::throwItem(t4Vector* initVel, t4Vector* initAngVel, tPose* i
     if (*(int*)this == 0)
     {
         t4Vector* n = (t4Vector*)(&mGroundNormal);
-        float normalSpeed = vu0DotWM(*n, *initVel);
-        t4Vector normalPart = vu0ScaleWM(*n, normalSpeed);
-        vu0SubWM(BoardVelocity, BoardVelocity, normalPart);
+        float normalSpeed = Vec4DotGprVolatile(*n, *initVel);
+        t4Vector normalPart = Vec4ScaleNoClobberVolatile(*n, normalSpeed);
+        Vec4SubOutNoClobberVolatile(BoardVelocity, BoardVelocity, normalPart);
     }
 }
 #endif
@@ -199,23 +106,6 @@ void cWipeoutMotion::throwItem(t4Vector* initVel, t4Vector* initAngVel, tPose* i
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_throwRider);
 #ifdef SKIP_ASM
 extern "C" void cAirPredictor_startLaunchIntoAir(void* self, void* a, void* b, float t);
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0ScaleMemWM_136DE0(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__ __volatile__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-}
 
 /**
  * Throws the rider with a given velocity and spin during a wipeout.
@@ -234,10 +124,10 @@ void cWipeoutMotion::throwRider(t4Vector* initVel, t4Vector* initAngVel)
     if (*(int*)this == 0)
     {
         t4Vector* n = (t4Vector*)(&mGroundNormal);
-        float normalSpeed = vu0DotWM(*n, *initVel);
-        t4Vector normalPart = vu0ScaleMemWM_136DE0(*n, normalSpeed);
+        float normalSpeed = Vec4DotGprVolatile(*n, *initVel);
+        t4Vector normalPart = Vec4ScaleVolatile(*n, normalSpeed);
         t4Vector* velocity = (t4Vector*)(&mVelocity);
-        vu0SubWM(*velocity, *velocity, normalPart);
+        Vec4SubOutNoClobberVolatile(*velocity, *velocity, normalPart);
     }
     else
     {
@@ -600,20 +490,6 @@ extern "C" void cRider_updateOrientationImplicit(void*);
 extern "C" void cAirPredictor_updateFlightPath(void* ap, void* pos, void* vel, float dt);
 
 
-// PORT: PS2-only VU0 inline asm (vector times-assign scalar).
-static inline void vu0ScaleEqW7(t4Vector& v, float s)
-{
-    int t;
-    __asm__ __volatile__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(v), "=&r"(t)
-        : "m"(v), "f"(s));
-}
-
 /**
  * Moves the wiped-out rider through the air one tick with the air predictor.
  *
@@ -647,7 +523,7 @@ void cWipeoutMotion::stepAirMotion()
         alignRider->alignRiderAxis(alignRider->mAirPredictor->GuessLandNormal,
                                    alignRider->mAirPredictor->GuessLandVelocity, x, alignRider->mTimeScale * k);
     }
-    vu0ScaleEqW7(RiderAngVelocity, 1.0f - dt * 1.5f);
+    Vec4ScaleInPlaceSplitNoClobberVolatile(RiderAngVelocity, 1.0f - dt * 1.5f);
     updateOrientationImplicit();
 }
 #endif

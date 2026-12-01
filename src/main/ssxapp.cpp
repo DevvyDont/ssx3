@@ -3011,23 +3011,6 @@ extern "C" void FrustumIntersector_AddAllInstancesInside(FrustumIntersector* sel
 
 
 
-// PORT: PS2-only VU0 inline asm (4x4 matrix copy through vf1..vf4).
-static inline void MatCopy_22ADD8(t4Matrix* dst, const t4Matrix* src)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        :
-        : "r"(dst), "r"(src)
-        : "memory");
-}
-
 static inline void Load_22ADD8(FrustumCallback* callback, nash_Cell* root, nash_Octant* octant)
 {
     if (root) {
@@ -3080,9 +3063,9 @@ FrustumIntersector::FrustumIntersector(cBXNash* nash, cOcclusionMan* occlusionMa
     {
         cPS2GraphicsMan* ps2GraphicsMan = GrMan;
         t4Matrix gfxMatrix = ps2GraphicsMan->GetNetMatrix();
-        MatCopy_22ADD8(&VFIntersect, &gfxMatrix);
+        Mat4CopyVolatile(&VFIntersect, &gfxMatrix);
     }
-    MatCopy_22ADD8(&GFIntersect, ((&GrMan->mGuardBandMatrix)));
+    Mat4CopyVolatile(&GFIntersect, ((&GrMan->mGuardBandMatrix)));
     cOcclusionMan_updateView(occlusionman, (void*)camerabox);
     vu0_storeTwoMatrices(&VFIntersect, &GFIntersect);
     func_00229F80((void*)camerabox);
@@ -3231,25 +3214,6 @@ struct sWorld_22B008 {
     char data[0x81D0];
 } __attribute__((aligned(16)));
 
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix copy through vf1..vf4).
-static inline void MatCopy_22B008(t4Matrix* dst, const t4Matrix* src)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(src)
-        : "memory");
-}
 
 // PORT: PS2-only VU0 inline asm (vector add).
 static inline t4Vector operator+(const t4Vector& a, const t4Vector& b)
@@ -3409,7 +3373,7 @@ bool cGame::render()
         float nearClip = cam->nearClip;
         float farClip = cam->farClip;
         t4Matrix inv;
-        MatCopy_22B008(&inv, &view);
+        Mat4CopySetReorderVolatile(&inv, &view);
         t4mat_invert(&inv);
         t4Matrix invView = inv;
         sBox_22B008& bounds = box;

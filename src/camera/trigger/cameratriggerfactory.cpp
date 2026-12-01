@@ -698,31 +698,12 @@ static inline t3VectorXYZ operator-(const t3Vector& a)
     return t3VectorXYZ(-a.x, -a.y, -a.z);
 }
 
-// PORT: PS2-only VU0 inline asm (64-byte matrix copy).
-static inline void vu0CopyMtx_172278(void* dst, const void* src)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(src)
-        : "memory");
-}
-
 
 struct t4MatrixVU0 : t4Matrix {
     t4MatrixVU0() {}
-    t4MatrixVU0(const t4Matrix& o) { vu0CopyMtx_172278(this, &o); }
-    t4MatrixVU0(const t4MatrixVU0& o) { vu0CopyMtx_172278(this, &o); }
-    t4MatrixVU0& operator=(const t4MatrixVU0& o) { vu0CopyMtx_172278(this, &o); return *this; }
+    t4MatrixVU0(const t4Matrix& o) { Mat4CopySetReorderVolatile(this, &o); }
+    t4MatrixVU0(const t4MatrixVU0& o) { Mat4CopySetReorderVolatile(this, &o); }
+    t4MatrixVU0& operator=(const t4MatrixVU0& o) { Mat4CopySetReorderVolatile(this, &o); return *this; }
 };
 
 extern t4Matrix t4mat_Identity_v172278 __asm__("t4mat_Identity");
@@ -753,89 +734,6 @@ static inline t4MatrixVU0 vu0ScaleMtx_172278(const t4Matrix& m, const t4Vector& 
         ".set reorder\n"
         :
         : "r"(&r), "r"(&m), "m"(s)
-        : "memory");
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
-static inline void vu0MulMtx_172278(t4Matrix* dst, const t4Matrix* a, const t4Matrix* b)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "lqc2      $vf8, 0x0(%2)\n"
-        "lqc2      $vf9, 0x10(%2)\n"
-        "lqc2      $vf10, 0x20(%2)\n"
-        "lqc2      $vf11, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw  $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw  $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw  $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(a), "r"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (row 3 of m = m * v).
-static inline void vu0TransMtx_172278(t4Matrix* m, const t4Vector& v)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2         $vf4, 0x0(%0)\n"
-        "lqc2         $vf5, 0x10(%0)\n"
-        "lqc2         $vf6, 0x20(%0)\n"
-        "lqc2         $vf7, 0x30(%0)\n"
-        "lqc2         $vf8, %1\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(m), "m"(v)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (r = m * v).
-static inline t4Vector vu0MulVec_172278(const t4Matrix& m, const t4Vector& v)
-{
-    t4Vector r;
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2         $vf8, %2\n"
-        "lqc2         $vf4, 0x0(%1)\n"
-        "lqc2         $vf5, 0x10(%1)\n"
-        "lqc2         $vf6, 0x20(%1)\n"
-        "lqc2         $vf7, 0x30(%1)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, %0\n"
-        ".set reorder\n"
-        : "=m"(r)
-        : "r"(&m), "m"(v)
         : "memory");
     return r;
 }
@@ -878,7 +776,7 @@ static inline void RotAxis_172278(t4Matrix* m, const t4Vector& axis, float angle
     r.row[1].w = 0.0f;
     r.row[2].w = 0.0f;
     r.row[3].w = one;
-    vu0MulMtx_172278(m, m, &r);
+    Mat4MulSetReorderVolatile(m, m, &r);
 }
 
 /**
@@ -902,8 +800,8 @@ bool cCTVolumeEllipse::containsPoint(t4Vector* point)
     RotAxis_172278(&toLocal, t4vect_ZAxis_v172278, -Heading);
     RotAxis_172278(&toLocal, t4vect_YAxis_v172278, -Roll);
     RotAxis_172278(&toLocal, t4vect_XAxis_v172278, -Pitch);
-    vu0TransMtx_172278(&toLocal, t4VectorXYZW(-Pos, one));
-    t4Vector localPt = vu0MulVec_172278(toLocal, *point);
+    Mat4TranslateLocalSetReorderVolatile(&toLocal, t4VectorXYZW(-Pos, one));
+    t4Vector localPt = Mat4MulVecSetReorderVolatile(toLocal, *point);
     return localPt.x * localPt.x + localPt.y * localPt.y + localPt.z * localPt.z <= one;
 }
 #endif
@@ -1694,85 +1592,6 @@ extern t4Vector t4vect_ZAxis_v173E40 __asm__("t4vect_ZAxis");
 extern "C" void fSinCos(float* sout, float* cout, float x);
 extern "C" tPose tPose_tPose(t4Matrix* m);
 
-// PORT: PS2-only VU0 inline asm (64-byte matrix copy).
-static inline void vu0CopyMtx_173E40(t4Matrix* dst, const t4Matrix* src)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(src)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
-static inline void vu0MulMtx_173E40(t4Matrix* dst, const t4Matrix* a, const t4Matrix* b)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "lqc2      $vf8, 0x0(%2)\n"
-        "lqc2      $vf9, 0x10(%2)\n"
-        "lqc2      $vf10, 0x20(%2)\n"
-        "lqc2      $vf11, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw  $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw  $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw  $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(a), "r"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (row 3 of m = m * v).
-static inline void vu0TransMtx_173E40(t4Matrix* m, const t4Vector& v)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2         $vf4, 0x0(%0)\n"
-        "lqc2         $vf5, 0x10(%0)\n"
-        "lqc2         $vf6, 0x20(%0)\n"
-        "lqc2         $vf7, 0x30(%0)\n"
-        "lqc2         $vf8, %1\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(m), "m"(v)
-        : "memory");
-}
-
 static inline void SinCos_173E40(float* s, float* c, float angle)
 {
     fSinCos(s, c, angle);
@@ -1811,7 +1630,7 @@ static inline void RotAxis_173E40(t4Matrix* m, const t4Vector& axis, float angle
     ((float (*)[4])&r.row[0])[1][3] = 0.0f;
     ((float (*)[4])&r.row[0])[2][3] = 0.0f;
     ((float (*)[4])&r.row[0])[3][3] = one;
-    vu0MulMtx_173E40(m, m, &r);
+    Mat4MulSetReorderVolatile(m, m, &r);
 }
 
 /**
@@ -1826,8 +1645,8 @@ static inline void RotAxis_173E40(t4Matrix* m, const t4Vector& axis, float angle
 tPose cTriggerAlgorithm::getPose()
 {
     t4Matrix poseMtx;
-    vu0CopyMtx_173E40(&poseMtx, &t4mat_Identity);
-    vu0TransMtx_173E40(&poseMtx, *(&Position));
+    Mat4CopySetReorderVolatile(&poseMtx, &t4mat_Identity);
+    Mat4TranslateLocalSetReorderVolatile(&poseMtx, *(&Position));
     RotAxis_173E40(&poseMtx, t4vect_YAxis, -Pitch);
     RotAxis_173E40(&poseMtx, t4vect_ZAxis_v173E40, Heading);
     return tPose_tPose(&poseMtx);

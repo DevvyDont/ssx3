@@ -205,60 +205,6 @@ static inline float Atan2_9830(float y, float x)
 }
 
 
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply, d = b * a).
-static inline void vu0MulMat_9830(t4Matrix* d, const t4Matrix* a, const t4Matrix* b)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "lqc2      $vf8, 0x0(%2)\n"
-        "lqc2      $vf9, 0x10(%2)\n"
-        "lqc2      $vf10, 0x20(%2)\n"
-        "lqc2      $vf11, 0x30(%2)\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        :
-        : "r"(d), "r"(a), "r"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix copy through VU0 registers).
-static inline void vu0CopyMat_9830(t4Matrix* d, const t4Matrix* s)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        :
-        : "r"(d), "r"(s)
-        : "memory");
-}
-
 /**
  * Rebuilds the spline modifier's transform from the spline's position and direction at its current distance.
  *
@@ -352,9 +298,9 @@ void cSplineModifier::updateRootTransform()
         rotMat.row[2].w = 0.0f;
         rotMat.row[3].w = 1.0f;
         t4Matrix* tp = &copyMat;
-        vu0MulMat_9830(&product, rootMat, &rotMat);
-        vu0CopyMat_9830(tp, &product);
-        vu0CopyMat_9830(rootMat, tp);
+        Mat4MulVolatile(&product, rootMat, &rotMat);
+        Mat4CopyVolatile(tp, &product);
+        Mat4CopyVolatile(rootMat, tp);
     }
     RootTransformDirty = false;
 }

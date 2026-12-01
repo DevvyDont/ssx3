@@ -168,64 +168,6 @@ struct sFloatingNode_F120 {
     float pos1;             // 0x50
 };
 
-// PORT: PS2-only VU0 inline asm (lqc2/sqc2 matrix copy); the PC port needs a plain 64-byte copy.
-static inline void Copy_F120(void* dst, const void* src)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(src)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply); the PC port needs a plain matrix multiply.
-static inline void Mul_F120(void* out, const void* a, const void* b)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "lqc2      $vf8, 0x0(%2)\n"
-        "lqc2      $vf9, 0x10(%2)\n"
-        "lqc2      $vf10, 0x20(%2)\n"
-        "lqc2      $vf11, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw  $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw  $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw  $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(out), "r"(a), "r"(b)
-        : "memory");
-}
-
 static inline t4Vector Row_F120(const t4Matrix* m, int k)
 {
     return m->row[k];
@@ -246,8 +188,8 @@ static inline void Pose_F120(t4Matrix* dst, const t4Matrix* parent, const t4Matr
     sVec4_F120 v = CompMul_F120(Row_F120(local, 3), s);
     l.row[3] = *(t4Vector*)&v;
     t4Matrix t;
-    Mul_F120(&t, parent, &l);
-    Copy_F120(dst, &t);
+    Mat4MulSetReorderVolatile(&t, parent, &l);
+    Mat4CopySetReorderVolatile(dst, &t);
 }
 
 /**
@@ -307,14 +249,14 @@ void cFloatingNode::makeAnimMats(const t4Matrix* mat, t4Matrix* out)
         t4Matrix boneMat;
         if (bone->m_iParentID != tMeshHeirarchyRecord::kNoParent) {
             Pose_F120(&boneMat, &out[bone->m_iParentID], ((t4Matrix*)bone->m_pMeshMatrix), scale);
-            Copy_F120(&out[i], &boneMat);
+            Mat4CopySetReorderVolatile(&out[i], &boneMat);
         } else {
             t4Matrix w;
             t4Matrix rootMat;
-            Mul_F120(&rootMat, mat, &tiltMat);
-            Copy_F120(&w, &rootMat);
+            Mat4MulSetReorderVolatile(&rootMat, mat, &tiltMat);
+            Mat4CopySetReorderVolatile(&w, &rootMat);
             Pose_F120(&boneMat, &w, ((t4Matrix*)bone->m_pMeshMatrix), scale);
-            Copy_F120(&out[i], &boneMat);
+            Mat4CopySetReorderVolatile(&out[i], &boneMat);
         }
     }
     Flags &= 0xFFFE;

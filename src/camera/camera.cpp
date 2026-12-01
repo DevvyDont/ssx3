@@ -241,25 +241,6 @@ extern "C" tPose cLookAtChaseAlgorithm_getPose_E050(void* a1) __asm__("cLookAtCh
 void cDEFAULT_3ChaseAlgorithm__cDEFAULT_3ChaseAlgorithm_E050(void* self, int flags)
     __asm__("_$_24cDEFAULT_3ChaseAlgorithm");
 
-// PORT: PS2-only VU0 inline asm (64-byte matrix copy).
-static inline void vu0CopyMtx_E050(t4Matrix* dst, const t4Matrix* src)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(src)
-        : "memory");
-}
-
 // PORT: PS2-only VU0 inline asm (unit quaternion -> 3x3 rotation, row 3 = (0,0,0,1)).
 static inline void vu0QuatToMtx_E050(t4Matrix* m, const t4Vector* q)
 {
@@ -303,66 +284,6 @@ static inline void vu0QuatToMtx_E050(t4Matrix* m, const t4Vector* q)
         : "memory");
 }
 
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply in place, m = m * b).
-static inline void vu0MulEqMtx_E050(t4Matrix* m, const t4Matrix* b)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf4, 0x0(%0)\n"
-        "lqc2      $vf5, 0x10(%0)\n"
-        "lqc2      $vf6, 0x20(%0)\n"
-        "lqc2      $vf7, 0x30(%0)\n"
-        "lqc2      $vf8, 0x0(%1)\n"
-        "lqc2      $vf9, 0x10(%1)\n"
-        "lqc2      $vf10, 0x20(%1)\n"
-        "lqc2      $vf11, 0x30(%1)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw  $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw  $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw  $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(m), "r"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (row 3 of m = m * v).
-static inline void vu0TransMtx_E050(t4Matrix* m, const t4Vector& v)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2         $vf4, 0x0(%0)\n"
-        "lqc2         $vf5, 0x10(%0)\n"
-        "lqc2         $vf6, 0x20(%0)\n"
-        "lqc2         $vf7, 0x30(%0)\n"
-        "lqc2         $vf8, %1\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(m), "m"(v)
-        : "memory");
-}
-
 /**
  * Points a camera from a position at a target point.
  *
@@ -392,10 +313,10 @@ void cSimpleCamera::setupCamWithPosAndTarget(const t4Vector* camPos, const t4Vec
     t4Vector* poseQuat = &Pose.Q;
     t4Matrix* camMatrix = &CamMat;
     Pose = out;
-    vu0CopyMtx_E050(camMatrix, &CamAxisFlip_E050);
+    Mat4CopySetReorderVolatile(camMatrix, &CamAxisFlip_E050);
     t4Matrix rot;
     vu0QuatToMtx_E050(&rot, poseQuat);
-    vu0MulEqMtx_E050(camMatrix, &rot);
+    Mat4MulInPlaceSetReorderVolatile(camMatrix, &rot);
     t4Vector posePos;
     posePos.x = Pose.P.x;
     posePos.y = Pose.P.y;
@@ -407,7 +328,7 @@ void cSimpleCamera::setupCamWithPosAndTarget(const t4Vector* camPos, const t4Vec
     out.P.y = -posePos.y;
     out.P.z = -posePos.z;
     out.P.w = 1.0f;
-    vu0TransMtx_E050(camMatrix, out.P);
+    Mat4TranslateLocalSetReorderVolatile(camMatrix, out.P);
     out.P.x = CamMat.row[0].z;
     out.P.y = CamMat.row[1].z;
     out.P.z = CamMat.row[2].z;
@@ -667,64 +588,6 @@ static inline t4Vector operator+(const t4Vector& a, const t4Vector& b)
     return r;
 }
 
-// PORT: PS2-only VU0 inline asm (64-byte matrix copy).
-static inline void CopyMtx_E668(t4Matrix* dst, const t4Matrix* src)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(src)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply in place, m = m * b).
-static inline void MulEqMtx_E668(t4Matrix* m, const t4Matrix* b)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf4, 0x0(%0)\n"
-        "lqc2      $vf5, 0x10(%0)\n"
-        "lqc2      $vf6, 0x20(%0)\n"
-        "lqc2      $vf7, 0x30(%0)\n"
-        "lqc2      $vf8, 0x0(%1)\n"
-        "lqc2      $vf9, 0x10(%1)\n"
-        "lqc2      $vf10, 0x20(%1)\n"
-        "lqc2      $vf11, 0x30(%1)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw  $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw  $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw  $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(m), "r"(b)
-        : "memory");
-}
-
 // PORT: PS2-only VU0 inline asm (unit quaternion -> rotation matrix, row 3 = identity).
 static inline void QuatToMtx_E668(const t4Vector* q, t4Matrix* m)
 {
@@ -765,27 +628,6 @@ static inline void QuatToMtx_E668(const t4Vector* q, t4Matrix* m)
         ".set reorder\n"
         :
         : "r"(m), "r"(q)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (row 3 of m = m * v).
-static inline void Translate_E668(t4Matrix* m, const t4Vector& v)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2         $vf4, 0x0(%0)\n"
-        "lqc2         $vf5, 0x10(%0)\n"
-        "lqc2         $vf6, 0x20(%0)\n"
-        "lqc2         $vf7, 0x30(%0)\n"
-        "lqc2         $vf8, %1\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(m), "m"(v)
         : "memory");
 }
 
@@ -857,11 +699,11 @@ void cCamera::updateCamMat()
         cLookAtChaseAlgorithm_calcPose(((char*)&ResultAlgorithm));
         Pose = cLookAtChaseAlgorithm_getPose_E668(((char*)&ResultAlgorithm));
     }
-    CopyMtx_E668(&CamMat, &CamAxisFlip_E668);
+    Mat4CopySetReorderVolatile(&CamMat, &CamAxisFlip_E668);
     t4Matrix quaternionMat;
     QuatToMtx_E668(&Pose.Q, &quaternionMat);
-    MulEqMtx_E668(&CamMat, &quaternionMat);
-    Translate_E668(&CamMat, t4VectorInit(-t3VectorOps(Pose.P.x, Pose.P.y, Pose.P.z), 1.0f));
+    Mat4MulInPlaceSetReorderVolatile(&CamMat, &quaternionMat);
+    Mat4TranslateLocalSetReorderVolatile(&CamMat, t4VectorInit(-t3VectorOps(Pose.P.x, Pose.P.y, Pose.P.z), 1.0f));
     Direction = t4VectorInit(CamMat.row[0].z, CamMat.row[1].z, CamMat.row[2].z, 0.0f);
     View = 0.0f;
     Near = 0.0f;
@@ -1623,85 +1465,6 @@ extern t4Matrix t4mat_Identity_15F9B8 __asm__("t4mat_Identity");
 extern "C" void fSinCos(float* sout, float* cout, float x);
 extern "C" tPose tPose_tPose_15F9B8(t4Matrix* m) __asm__("tPose_tPose");
 
-// PORT: PS2-only VU0 inline asm (64-byte matrix copy).
-static inline void vu0CopyMtx_15F9B8(t4Matrix* dst, const t4Matrix* src)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(src)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
-static inline void vu0MulMtx_15F9B8(t4Matrix* dst, const t4Matrix* a, const t4Matrix* b)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "lqc2      $vf8, 0x0(%2)\n"
-        "lqc2      $vf9, 0x10(%2)\n"
-        "lqc2      $vf10, 0x20(%2)\n"
-        "lqc2      $vf11, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw  $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw  $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw  $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(a), "r"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (row 3 of m = m * v).
-static inline void vu0TransMtx_15F9B8(t4Matrix* m, const t4Vector& v)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2         $vf4, 0x0(%0)\n"
-        "lqc2         $vf5, 0x10(%0)\n"
-        "lqc2         $vf6, 0x20(%0)\n"
-        "lqc2         $vf7, 0x30(%0)\n"
-        "lqc2         $vf8, %1\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(m), "m"(v)
-        : "memory");
-}
-
 static inline void SinCos_15F9B8(float* s, float* c, float angle)
 {
     fSinCos(s, c, angle);
@@ -1740,7 +1503,7 @@ static inline void RotAxis_15F9B8(t4Matrix* m, const t4Vector& axis, float angle
     ((float (*)[4])&r.row[0])[1][3] = 0.0f;
     ((float (*)[4])&r.row[0])[2][3] = 0.0f;
     ((float (*)[4])&r.row[0])[3][3] = one;
-    vu0MulMtx_15F9B8(m, m, &r);
+    Mat4MulSetReorderVolatile(m, m, &r);
 }
 
 /**
@@ -1752,8 +1515,8 @@ static inline void RotAxis_15F9B8(t4Matrix* m, const t4Vector& axis, float angle
 tPose cBasicCameraAlgorithm::getPose()
 {
     t4Matrix poseMatrix;
-    vu0CopyMtx_15F9B8(&poseMatrix, &t4mat_Identity_15F9B8);
-    vu0TransMtx_15F9B8(&poseMatrix, *(&Position));
+    Mat4CopySetReorderVolatile(&poseMatrix, &t4mat_Identity_15F9B8);
+    Mat4TranslateLocalSetReorderVolatile(&poseMatrix, *(&Position));
     RotAxis_15F9B8(&poseMatrix, t4vect_YAxis, -Pitch);
     RotAxis_15F9B8(&poseMatrix, t4vect_ZAxis, Heading);
     return tPose_tPose_15F9B8(&poseMatrix);
@@ -4986,21 +4749,6 @@ extern "C" void cLookAtChaseAlgorithm_updateRailCam_def(cLookAtChaseAlgorithm* s
     __asm__("cLookAtChaseAlgorithm_updateRailCam");
 extern "C" void* cLookAtChaseAlgorithm_verify(void* self);
 
-// PORT: PS2-only VU0 inline asm (v *= s).
-static inline void cmScaleEq_1646A0(t4Vector& v, float s)
-{
-    int t;
-    __asm__ __volatile__(
-        "mfc1      %1, %2\n"
-        "lqc2      $vf4, %0\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(v), "=&r"(t)
-        : "f"(s)
-        : "memory");
-}
-
 static inline t4Vector cmLerp_1646A0(const t4Vector& a, const t4Vector& b, float t)
 {
     t4Vector r = Vec4Add(Vec4Scale(a, t), Vec4Scale(b, 1.0f - t));
@@ -5035,7 +4783,7 @@ void cLookAtChaseAlgorithm::updateRailCam(cChaseSetup* src, float rise, float sm
         float velocityLen = Vec4LengthByValue(src->TVel);
         float scale = eyeDist / velocityLen;
         t4Vector sv = src->TVel;
-        cmScaleEq_1646A0(sv, scale);
+        Vec4ScaleInPlaceVolatile(sv, scale);
         Vec4SubInPlaceByValue(sv, Vec4ScaleOffsettable(&t4vect_ZAxis, rise));
         wantedEye = Vec4Sub(CamTargetPos, sv);
     } else {
@@ -6090,124 +5838,6 @@ INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_calcLookVectorFromPitchAndHea
 extern t4Matrix t4mat_Identity_1668B8 __asm__("t4mat_Identity");
 extern "C" void fSinCos(float* sout, float* cout, float x);
 
-// PORT: PS2-only VU0 inline asm (64-byte matrix copy).
-static inline void vu0CopyMtx_1668B8(t4Matrix* dst, const t4Matrix* src)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(src)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
-static inline void vu0MulMtx_1668B8(t4Matrix* dst, const t4Matrix* a, const t4Matrix* b)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "lqc2      $vf8, 0x0(%2)\n"
-        "lqc2      $vf9, 0x10(%2)\n"
-        "lqc2      $vf10, 0x20(%2)\n"
-        "lqc2      $vf11, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw  $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw  $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw  $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(a), "r"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply in place, m = m * b).
-static inline void vu0MulEqMtx_1668B8(t4Matrix* m, const t4Matrix* b)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf4, 0x0(%0)\n"
-        "lqc2      $vf5, 0x10(%0)\n"
-        "lqc2      $vf6, 0x20(%0)\n"
-        "lqc2      $vf7, 0x30(%0)\n"
-        "lqc2      $vf8, 0x0(%1)\n"
-        "lqc2      $vf9, 0x10(%1)\n"
-        "lqc2      $vf10, 0x20(%1)\n"
-        "lqc2      $vf11, 0x30(%1)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw  $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw  $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw  $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(m), "r"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (row 3 of m = m * v).
-static inline void vu0TransMtx_1668B8(t4Matrix* m, const t4Vector& v)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2         $vf4, 0x0(%0)\n"
-        "lqc2         $vf5, 0x10(%0)\n"
-        "lqc2         $vf6, 0x20(%0)\n"
-        "lqc2         $vf7, 0x30(%0)\n"
-        "lqc2         $vf8, %1\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(m), "m"(v)
-        : "memory");
-}
-
 static inline void SinCos_1668B8(float* s, float* c, float angle)
 {
     fSinCos(s, c, angle);
@@ -6216,7 +5846,7 @@ static inline void SinCos_1668B8(float* s, float* c, float angle)
 static inline void Rotate_1668B8(t4Matrix* m, const t4Vector& axis, float angle)
 {
     t4Matrix tm;
-    vu0CopyMtx_1668B8(&tm, m);
+    Mat4CopySetReorderVolatile(&tm, m);
     t4Vector pos = *(t4Vector*)((float (*)[4])&tm.row[0])[3];
     *(t4Vector*)((float (*)[4])&tm.row[0])[3] = t4vect_Origin;
     float s;
@@ -6250,7 +5880,7 @@ static inline void Rotate_1668B8(t4Matrix* m, const t4Vector& axis, float angle)
     ((float (*)[4])&m->row[0])[1][3] = 0.0f;
     ((float (*)[4])&m->row[0])[2][3] = 0.0f;
     *(t4Vector*)((float (*)[4])&m->row[0])[3] = pos;
-    vu0MulEqMtx_1668B8(m, &tm);
+    Mat4MulInPlaceSetReorderVolatile(m, &tm);
 }
 
 static inline t4Vector Row_1668B8(const t4Matrix& m, int i)
@@ -6267,7 +5897,7 @@ static inline t4Vector Row_1668B8(const t4Matrix& m, int i)
 void cLookAtChaseAlgorithm::calcLookVectorFromPitchAndHeading(t4Vector* out)
 {
     t4Matrix lookMatrix;
-    vu0CopyMtx_1668B8(&lookMatrix, &t4mat_Identity_1668B8);
+    Mat4CopySetReorderVolatile(&lookMatrix, &t4mat_Identity_1668B8);
     Rotate_1668B8(&lookMatrix, t4vect_YAxis, -Pitch);
     Rotate_1668B8(&lookMatrix, t4vect_ZAxis, -Heading);
     *out = Row_1668B8(lookMatrix, 0);
@@ -6429,124 +6059,6 @@ extern "C" void fSinCos(float* sout, float* cout, float x);
 // tPose_tPose (bx/ps2main) fills *out from the matrix and returns out.
 extern "C" tPose* tPose_tPose_166F90(tPose* out, t4Matrix* m) __asm__("tPose_tPose");
 
-// PORT: PS2-only VU0 inline asm (64-byte matrix copy).
-static inline void vu0CopyMtx_166F90(t4Matrix* dst, const t4Matrix* src)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(src)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
-static inline void vu0MulMtx_166F90(t4Matrix* dst, const t4Matrix* a, const t4Matrix* b)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "lqc2      $vf8, 0x0(%2)\n"
-        "lqc2      $vf9, 0x10(%2)\n"
-        "lqc2      $vf10, 0x20(%2)\n"
-        "lqc2      $vf11, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw  $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw  $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw  $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(a), "r"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply in place, m = m * b).
-static inline void vu0MulEqMtx_166F90(t4Matrix* m, const t4Matrix* b)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf4, 0x0(%0)\n"
-        "lqc2      $vf5, 0x10(%0)\n"
-        "lqc2      $vf6, 0x20(%0)\n"
-        "lqc2      $vf7, 0x30(%0)\n"
-        "lqc2      $vf8, 0x0(%1)\n"
-        "lqc2      $vf9, 0x10(%1)\n"
-        "lqc2      $vf10, 0x20(%1)\n"
-        "lqc2      $vf11, 0x30(%1)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw  $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw  $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw  $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(m), "r"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (row 3 of m = m * v).
-static inline void vu0TransMtx_166F90(t4Matrix* m, const t4Vector* v)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2         $vf4, 0x0(%0)\n"
-        "lqc2         $vf5, 0x10(%0)\n"
-        "lqc2         $vf6, 0x20(%0)\n"
-        "lqc2         $vf7, 0x30(%0)\n"
-        "lqc2         $vf8, 0x0(%1)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(m), "r"(v)
-        : "memory");
-}
-
 static inline void SinCos_166F90(float* s, float* c, float angle)
 {
     fSinCos(s, c, angle);
@@ -6555,7 +6067,7 @@ static inline void SinCos_166F90(float* s, float* c, float angle)
 static inline void Rotate_166F90(t4Matrix* m, const t4Vector& axis, float angle)
 {
     t4Matrix tm;
-    vu0CopyMtx_166F90(&tm, m);
+    Mat4CopySetReorderVolatile(&tm, m);
     t4Vector pos = *(t4Vector*)((float (*)[4])&tm.row[0])[3];
     *(t4Vector*)((float (*)[4])&tm.row[0])[3] = t4vect_Origin;
     float s;
@@ -6589,7 +6101,7 @@ static inline void Rotate_166F90(t4Matrix* m, const t4Vector& axis, float angle)
     ((float (*)[4])&m->row[0])[1][3] = 0.0f;
     ((float (*)[4])&m->row[0])[2][3] = 0.0f;
     *(t4Vector*)((float (*)[4])&m->row[0])[3] = pos;
-    vu0MulEqMtx_166F90(m, &tm);
+    Mat4MulInPlaceSetReorderVolatile(m, &tm);
 }
 
 static inline t4Vector ConjF_166F90(float x, float y, float z, float w)
@@ -6614,8 +6126,8 @@ void cLookAtChaseAlgorithm::calcPose()
     Position.w = 1.0f;
     t4Vector* pos = &Position;
     t4Matrix poseMatrix;
-    vu0CopyMtx_166F90(&poseMatrix, &t4mat_Identity_166F90);
-    vu0TransMtx_166F90(&poseMatrix, pos);
+    Mat4CopySetReorderVolatile(&poseMatrix, &t4mat_Identity_166F90);
+    Mat4TranslateLocalSetReorderVolatile(&poseMatrix, pos);
     Rotate_166F90(&poseMatrix, t4vect_YAxis, -Pitch);
     Rotate_166F90(&poseMatrix, t4vect_ZAxis, -Heading);
     {
@@ -7801,21 +7313,6 @@ INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_verify);
 // PORT: the unit declares cLookAtChaseAlgorithm_verify as returning void*; this is the real (void) definition.
 extern "C" void cLookAtChaseAlgorithm_verify_def(cLookAtChaseAlgorithm* self) __asm__("cLookAtChaseAlgorithm_verify");
 
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector cmSub2_168150(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__ __volatile__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-}
-
 /**
  * Puts the eye back behind the target when it is too close to or too far from it.
  *
@@ -7835,7 +7332,7 @@ void cLookAtChaseAlgorithm::verify()
         t4Vector targetPos = riderTarget->getPosition();
         int one = 1;
         float liftHeight = 50.0f;
-        t4Vector np = Vec4Add(cmSub2_168150(targetPos, Vec4Scale(x, 200.0f)), Vec4ScaleOffsettable(&t4vect_ZAxis,
+        t4Vector np = Vec4Add(Vec4SubVolatile(targetPos, Vec4Scale(x, 200.0f)), Vec4ScaleOffsettable(&t4vect_ZAxis,
                 liftHeight));
         Position = np;
         CamTargetPos = targetPos;

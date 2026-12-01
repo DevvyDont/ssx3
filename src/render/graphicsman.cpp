@@ -491,64 +491,6 @@ INCLUDE_ASM("render/graphicsman", cGraphicsMan_DeformMeshMatrix);
 
 extern "C" t4Matrix* cPlants_getDeformationMatrix(t4Vector* pos);
 
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply out = a * b); the PC port needs a plain multiply.
-static inline void gmMtxMul_A2C0(t4Matrix* out, t4Matrix* a, t4Matrix* b)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "lqc2      $vf8, 0x0(%2)\n"
-        "lqc2      $vf9, 0x10(%2)\n"
-        "lqc2      $vf10, 0x20(%2)\n"
-        "lqc2      $vf11, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw  $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw  $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw  $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(out), "r"(a), "r"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (64-byte matrix copy); the PC port needs a plain copy.
-static inline void gmMtxCopy_A2C0(t4Matrix* dst, t4Matrix* src)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(src)
-        : "memory");
-}
-
 /**
  * Applies the NIS deformation to a mesh matrix: when m_isInNIS[6] is set, multiplies @p mat by the deformation matrix
  * that cPlants_getDeformationMatrix returns for the matrix's translation.
@@ -562,9 +504,9 @@ void cGraphicsMan::DeformMeshMatrix(t4Matrix& mat)
         t4Vector pos = mat.row[3];
         t4Matrix product;
         t4Matrix* deform = cPlants_getDeformationMatrix(&pos);
-        gmMtxMul_A2C0(&product, &mat, deform);
-        gmMtxCopy_A2C0(&result, &product);
-        gmMtxCopy_A2C0(&mat, &result);
+        Mat4MulSetReorderVolatile(&product, &mat, deform);
+        Mat4CopySetReorderVolatile(&result, &product);
+        Mat4CopySetReorderVolatile(&mat, &result);
     }
 }
 #endif

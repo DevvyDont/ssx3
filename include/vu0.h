@@ -30,8 +30,11 @@
 //   Clobber      adds a "memory" clobber (to a helper whose plain form has none)
 //   First, Second, Both  the vector input(s) that an Offsettable or ByValue next to it applies to
 //   Ref          returns a reference to its first argument
-// A few helpers are overloaded on a pointer argument, or on the factor coming first (Vec4Scale(s, v)): the same
-// math, with the operand the unit copy had.
+//   Swapped      the asm operands come the other way round (%0 is the source)
+//   Volatile     the asm is an __asm__ __volatile__ statement: the compiler may not delete it or move it across
+//                other volatile statements
+// A few helpers are overloaded on a pointer argument, on references, on void* (for units passing their own matrix
+// types), or on the factor coming first (Vec4Scale(s, v)): the same math, with the operands the unit copy had.
 #if defined(__GNUC__) && __GNUC__ < 3 && !defined(__clang__)
 #define VU0_INLINE_ASM 1
 #else
@@ -177,6 +180,55 @@ static inline float Vec4DotBothByValue(t4Vector a, t4Vector b)
         "qmfc2.ni  %1, $vf4\n"
         "mtc1      %1, %0\n"
         : "=f"(r), "=&r"(t)
+        : "m"(a), "m"(b));
+    return r;
+#else
+    return Vec4Dot(a, b);
+#endif
+}
+
+/** Vec4Dot, as a Volatile asm statement. */
+static inline float Vec4DotVolatile(const t4Vector& a, const t4Vector& b)
+{
+#if VU0_INLINE_ASM
+    float r;
+    int t;
+    __asm__ __volatile__(
+        "lqc2      $vf3, %2\n"
+        "lqc2      $vf5, %3\n"
+        "vaddw.x   $vf6, $vf0, $vf0w\n"
+        "vmul.xyzw $vf4, $vf3, $vf5\n"
+        "vadday.x  ACC, $vf4, $vf4y\n"
+        "vmaddaz.x ACC, $vf6, $vf4z\n"
+        "vmaddw.x  $vf4, $vf6, $vf4w\n"
+        "qmfc2.ni  %1, $vf4\n"
+        "mtc1      %1, %0\n"
+        : "=f"(r), "=&r"(t)
+        : "m"(a), "m"(b));
+    return r;
+#else
+    return Vec4Dot(a, b);
+#endif
+}
+
+/**
+ * Vec4Dot with the sum read straight into the result's general register (no mtc1),
+ * as a Volatile asm statement.
+ */
+static inline float Vec4DotGprVolatile(const t4Vector& a, const t4Vector& b)
+{
+#if VU0_INLINE_ASM
+    float r;
+    __asm__ __volatile__(
+        "lqc2      $vf3, %1\n"
+        "lqc2      $vf5, %2\n"
+        "vaddw.x   $vf6, $vf0, $vf0w\n"
+        "vmul.xyzw $vf4, $vf3, $vf5\n"
+        "vadday.x  ACC, $vf4, $vf4y\n"
+        "vmaddaz.x ACC, $vf6, $vf4z\n"
+        "vmaddw.x  $vf4, $vf6, $vf4w\n"
+        "qmfc2.ni  %0, $vf4\n"
+        : "=r"(r)
         : "m"(a), "m"(b));
     return r;
 #else
@@ -984,6 +1036,59 @@ static inline void Vec4SubInPlaceSplitNoClobberSetReorder(t4Vector& a, const t4V
 #endif
 }
 
+/** Vec4Sub, as a Volatile asm statement. */
+static inline t4Vector Vec4SubVolatile(const t4Vector& a, const t4Vector& b)
+{
+#if VU0_INLINE_ASM
+    t4Vector r;
+    __asm__ __volatile__(
+        "lqc2      $vf3, %1\n"
+        "lqc2      $vf4, %2\n"
+        "vsub.xyzw $vf5, $vf3, $vf4\n"
+        "sqc2      $vf5, %0\n"
+        : "=m"(r)
+        : "m"(a), "m"(b)
+        : "memory");
+    return r;
+#else
+    return Vec4Sub(a, b);
+#endif
+}
+
+/** Vec4SubNoClobber, as a Volatile asm statement. */
+static inline t4Vector Vec4SubNoClobberVolatile(const t4Vector& a, const t4Vector& b)
+{
+#if VU0_INLINE_ASM
+    t4Vector r;
+    __asm__ __volatile__(
+        "lqc2      $vf3, %1\n"
+        "lqc2      $vf4, %2\n"
+        "vsub.xyzw $vf5, $vf3, $vf4\n"
+        "sqc2      $vf5, %0\n"
+        : "=m"(r)
+        : "m"(a), "m"(b));
+    return r;
+#else
+    return Vec4Sub(a, b);
+#endif
+}
+
+/** Vec4SubOut without the "memory" clobber, as a Volatile asm statement. */
+static inline void Vec4SubOutNoClobberVolatile(t4Vector& r, const t4Vector& a, const t4Vector& b)
+{
+#if VU0_INLINE_ASM
+    __asm__ __volatile__(
+        "lqc2      $vf3, %1\n"
+        "lqc2      $vf4, %2\n"
+        "vsub.xyzw $vf5, $vf3, $vf4\n"
+        "sqc2      $vf5, %0\n"
+        : "=m"(r)
+        : "m"(a), "m"(b));
+#else
+    r = Vec4Sub(a, b);
+#endif
+}
+
 /** v times s, all four components. */
 static inline t4Vector Vec4Scale(const t4Vector& v, float s)
 {
@@ -1345,6 +1450,84 @@ static inline void Vec4ScaleInPlaceSplitNoClobber(t4Vector* v, float s)
 #endif
 }
 
+/** Vec4Scale, as a Volatile asm statement. */
+static inline t4Vector Vec4ScaleVolatile(const t4Vector& v, float s)
+{
+#if VU0_INLINE_ASM
+    t4Vector r;
+    int t;
+    __asm__ __volatile__(
+        "mfc1      %1, %3\n"
+        "lqc2      $vf4, %2\n"
+        "qmtc2.ni  %1, $vf3\n"
+        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
+        "sqc2      $vf5, %0\n"
+        : "=m"(r), "=&r"(t)
+        : "m"(v), "f"(s)
+        : "memory");
+    return r;
+#else
+    return Vec4Scale(v, s);
+#endif
+}
+
+/** Vec4ScaleNoClobber, as a Volatile asm statement. */
+static inline t4Vector Vec4ScaleNoClobberVolatile(const t4Vector& v, float s)
+{
+#if VU0_INLINE_ASM
+    t4Vector r;
+    int t;
+    __asm__ __volatile__(
+        "mfc1      %1, %3\n"
+        "lqc2      $vf4, %2\n"
+        "qmtc2.ni  %1, $vf3\n"
+        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
+        "sqc2      $vf5, %0\n"
+        : "=m"(r), "=&r"(t)
+        : "m"(v), "f"(s));
+    return r;
+#else
+    return Vec4Scale(v, s);
+#endif
+}
+
+/** Vec4ScaleInPlace, as a Volatile asm statement. */
+static inline void Vec4ScaleInPlaceVolatile(t4Vector& v, float s)
+{
+#if VU0_INLINE_ASM
+    int t;
+    __asm__ __volatile__(
+        "mfc1      %1, %2\n"
+        "lqc2      $vf4, %0\n"
+        "qmtc2.ni  %1, $vf3\n"
+        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
+        "sqc2      $vf5, %0\n"
+        : "+m"(v), "=&r"(t)
+        : "f"(s)
+        : "memory");
+#else
+    v = Vec4Scale(v, s);
+#endif
+}
+
+/** Vec4ScaleInPlaceSplitNoClobber, as a Volatile asm statement. */
+static inline void Vec4ScaleInPlaceSplitNoClobberVolatile(t4Vector& v, float s)
+{
+#if VU0_INLINE_ASM
+    int t;
+    __asm__ __volatile__(
+        "mfc1      %1, %3\n"
+        "lqc2      $vf4, %2\n"
+        "qmtc2.ni  %1, $vf3\n"
+        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
+        "sqc2      $vf5, %0\n"
+        : "=m"(v), "=&r"(t)
+        : "m"(v), "f"(s));
+#else
+    v = Vec4Scale(v, s);
+#endif
+}
+
 /** v times 1 / s, all four components (the reciprocal through Q). */
 static inline t4Vector Vec4Div(const t4Vector& v, float s)
 {
@@ -1454,6 +1637,28 @@ static inline void Vec4DivInPlaceNoClobber(t4Vector& v, float s)
         : "f"(s));
 #else
     v = Vec4Div(v, s);
+#endif
+}
+
+/** Vec4DivNoClobber, as a Volatile asm statement. */
+static inline t4Vector Vec4DivNoClobberVolatile(const t4Vector& v, float s)
+{
+#if VU0_INLINE_ASM
+    t4Vector r;
+    int t;
+    __asm__ __volatile__(
+        "mfc1      %1, %3\n"
+        "qmtc2.ni  %1, $vf3\n"
+        "vdiv      Q, $vf0w, $vf3x\n"
+        "lqc2      $vf4, %2\n"
+        "vwaitq\n"
+        "vmulq.xyzw $vf4, $vf4, Q\n"
+        "sqc2      $vf4, %0\n"
+        : "=m"(r), "=&r"(t)
+        : "m"(v), "f"(s));
+    return r;
+#else
+    return Vec4Div(v, s);
 #endif
 }
 
@@ -1759,6 +1964,589 @@ static inline void Mat4MulVecOut(t4Vector& r, const t4Vector& v, const float* m)
         : "memory");
 #else
     r = Mat4MulVec((const t4Matrix*)m, v);
+#endif
+}
+
+/** Mat4Copy, as a Volatile asm statement. */
+static inline void Mat4CopyVolatile(t4Matrix* dst, const t4Matrix* src)
+{
+#if VU0_INLINE_ASM
+    __asm__ __volatile__(
+        "lqc2      $vf1, 0x0(%1)\n"
+        "lqc2      $vf2, 0x10(%1)\n"
+        "lqc2      $vf3, 0x20(%1)\n"
+        "lqc2      $vf4, 0x30(%1)\n"
+        "sqc2      $vf1, 0x0(%0)\n"
+        "sqc2      $vf2, 0x10(%0)\n"
+        "sqc2      $vf3, 0x20(%0)\n"
+        "sqc2      $vf4, 0x30(%0)\n"
+        :
+        : "r"(dst), "r"(src)
+        : "memory");
+#else
+    *dst = *src;
+#endif
+}
+
+/** Mat4CopyVolatile on untyped pointers (the unit passes its own matrix types). */
+static inline void Mat4CopyVolatile(void* dst, const void* src)
+{
+#if VU0_INLINE_ASM
+    __asm__ __volatile__(
+        "lqc2      $vf1, 0x0(%1)\n"
+        "lqc2      $vf2, 0x10(%1)\n"
+        "lqc2      $vf3, 0x20(%1)\n"
+        "lqc2      $vf4, 0x30(%1)\n"
+        "sqc2      $vf1, 0x0(%0)\n"
+        "sqc2      $vf2, 0x10(%0)\n"
+        "sqc2      $vf3, 0x20(%0)\n"
+        "sqc2      $vf4, 0x30(%0)\n"
+        :
+        : "r"(dst), "r"(src)
+        : "memory");
+#else
+    *(t4Matrix*)dst = *(const t4Matrix*)src;
+#endif
+}
+
+/** Mat4CopyVolatile on references. */
+static inline void Mat4CopyVolatile(t4Matrix& dst, const t4Matrix& src)
+{
+#if VU0_INLINE_ASM
+    __asm__ __volatile__(
+        "lqc2      $vf1, 0x0(%1)\n"
+        "lqc2      $vf2, 0x10(%1)\n"
+        "lqc2      $vf3, 0x20(%1)\n"
+        "lqc2      $vf4, 0x30(%1)\n"
+        "sqc2      $vf1, 0x0(%0)\n"
+        "sqc2      $vf2, 0x10(%0)\n"
+        "sqc2      $vf3, 0x20(%0)\n"
+        "sqc2      $vf4, 0x30(%0)\n"
+        :
+        : "r"(&dst), "r"(&src)
+        : "memory");
+#else
+    dst = src;
+#endif
+}
+
+/** Mat4Copy inside .set noreorder / .set reorder, as a Volatile asm statement. */
+static inline void Mat4CopySetReorderVolatile(t4Matrix* dst, const t4Matrix* src)
+{
+#if VU0_INLINE_ASM
+    __asm__ __volatile__(
+        ".set noreorder\n"
+        "lqc2      $vf1, 0x0(%1)\n"
+        "lqc2      $vf2, 0x10(%1)\n"
+        "lqc2      $vf3, 0x20(%1)\n"
+        "lqc2      $vf4, 0x30(%1)\n"
+        "sqc2      $vf1, 0x0(%0)\n"
+        "sqc2      $vf2, 0x10(%0)\n"
+        "sqc2      $vf3, 0x20(%0)\n"
+        "sqc2      $vf4, 0x30(%0)\n"
+        ".set reorder\n"
+        :
+        : "r"(dst), "r"(src)
+        : "memory");
+#else
+    *dst = *src;
+#endif
+}
+
+/** Mat4CopySetReorderVolatile on untyped pointers (the unit passes its own matrix types). */
+static inline void Mat4CopySetReorderVolatile(void* dst, const void* src)
+{
+#if VU0_INLINE_ASM
+    __asm__ __volatile__(
+        ".set noreorder\n"
+        "lqc2      $vf1, 0x0(%1)\n"
+        "lqc2      $vf2, 0x10(%1)\n"
+        "lqc2      $vf3, 0x20(%1)\n"
+        "lqc2      $vf4, 0x30(%1)\n"
+        "sqc2      $vf1, 0x0(%0)\n"
+        "sqc2      $vf2, 0x10(%0)\n"
+        "sqc2      $vf3, 0x20(%0)\n"
+        "sqc2      $vf4, 0x30(%0)\n"
+        ".set reorder\n"
+        :
+        : "r"(dst), "r"(src)
+        : "memory");
+#else
+    *(t4Matrix*)dst = *(const t4Matrix*)src;
+#endif
+}
+
+/** Mat4CopyVolatile with the asm operands the other way round (%0 = src). */
+static inline void Mat4CopySwappedVolatile(t4Matrix* dst, const t4Matrix* src)
+{
+#if VU0_INLINE_ASM
+    __asm__ __volatile__(
+        "lqc2      $vf1, 0x0(%0)\n"
+        "lqc2      $vf2, 0x10(%0)\n"
+        "lqc2      $vf3, 0x20(%0)\n"
+        "lqc2      $vf4, 0x30(%0)\n"
+        "sqc2      $vf1, 0x0(%1)\n"
+        "sqc2      $vf2, 0x10(%1)\n"
+        "sqc2      $vf3, 0x20(%1)\n"
+        "sqc2      $vf4, 0x30(%1)\n"
+        :
+        : "r"(src), "r"(dst)
+        : "memory");
+#else
+    *dst = *src;
+#endif
+}
+
+/**
+ * d = b * a for row vectors: each row of b transformed by a (Mat4MulVec), all eight rows loaded first;
+ * a Volatile asm statement.
+ */
+static inline void Mat4MulVolatile(t4Matrix* d, const t4Matrix* a, const t4Matrix* b)
+{
+#if VU0_INLINE_ASM
+    __asm__ __volatile__(
+        "lqc2      $vf4, 0x0(%1)\n"
+        "lqc2      $vf5, 0x10(%1)\n"
+        "lqc2      $vf6, 0x20(%1)\n"
+        "lqc2      $vf7, 0x30(%1)\n"
+        "lqc2      $vf8, 0x0(%2)\n"
+        "lqc2      $vf9, 0x10(%2)\n"
+        "lqc2      $vf10, 0x20(%2)\n"
+        "lqc2      $vf11, 0x30(%2)\n"
+        "vmulax.xyzw ACC, $vf4, $vf8x\n"
+        "vmadday.xyzw ACC, $vf5, $vf8y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
+        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
+        "vmulax.xyzw ACC, $vf4, $vf9x\n"
+        "vmadday.xyzw ACC, $vf5, $vf9y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
+        "vmaddw.xyzw $vf13, $vf7, $vf9w\n"
+        "vmulax.xyzw ACC, $vf4, $vf10x\n"
+        "vmadday.xyzw ACC, $vf5, $vf10y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
+        "vmaddw.xyzw $vf14, $vf7, $vf10w\n"
+        "vmulax.xyzw ACC, $vf4, $vf11x\n"
+        "vmadday.xyzw ACC, $vf5, $vf11y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
+        "vmaddw.xyzw $vf15, $vf7, $vf11w\n"
+        "sqc2      $vf12, 0x0(%0)\n"
+        "sqc2      $vf13, 0x10(%0)\n"
+        "sqc2      $vf14, 0x20(%0)\n"
+        "sqc2      $vf15, 0x30(%0)\n"
+        :
+        : "r"(d), "r"(a), "r"(b)
+        : "memory");
+#else
+    t4Matrix r;
+    for (int i = 0; i < 4; i++)
+        r.row[i] = Mat4MulVec(a, b->row[i]);
+    *d = r;
+#endif
+}
+
+/** Mat4MulVolatile on untyped pointers (the unit passes its own matrix types). */
+static inline void Mat4MulVolatile(void* d, const void* a, const void* b)
+{
+#if VU0_INLINE_ASM
+    __asm__ __volatile__(
+        "lqc2      $vf4, 0x0(%1)\n"
+        "lqc2      $vf5, 0x10(%1)\n"
+        "lqc2      $vf6, 0x20(%1)\n"
+        "lqc2      $vf7, 0x30(%1)\n"
+        "lqc2      $vf8, 0x0(%2)\n"
+        "lqc2      $vf9, 0x10(%2)\n"
+        "lqc2      $vf10, 0x20(%2)\n"
+        "lqc2      $vf11, 0x30(%2)\n"
+        "vmulax.xyzw ACC, $vf4, $vf8x\n"
+        "vmadday.xyzw ACC, $vf5, $vf8y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
+        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
+        "vmulax.xyzw ACC, $vf4, $vf9x\n"
+        "vmadday.xyzw ACC, $vf5, $vf9y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
+        "vmaddw.xyzw $vf13, $vf7, $vf9w\n"
+        "vmulax.xyzw ACC, $vf4, $vf10x\n"
+        "vmadday.xyzw ACC, $vf5, $vf10y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
+        "vmaddw.xyzw $vf14, $vf7, $vf10w\n"
+        "vmulax.xyzw ACC, $vf4, $vf11x\n"
+        "vmadday.xyzw ACC, $vf5, $vf11y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
+        "vmaddw.xyzw $vf15, $vf7, $vf11w\n"
+        "sqc2      $vf12, 0x0(%0)\n"
+        "sqc2      $vf13, 0x10(%0)\n"
+        "sqc2      $vf14, 0x20(%0)\n"
+        "sqc2      $vf15, 0x30(%0)\n"
+        :
+        : "r"(d), "r"(a), "r"(b)
+        : "memory");
+#else
+    t4Matrix r;
+    for (int i = 0; i < 4; i++)
+        r.row[i] = Mat4MulVec((const t4Matrix*)a, ((const t4Matrix*)b)->row[i]);
+    *(t4Matrix*)d = r;
+#endif
+}
+
+/** Mat4MulVolatile inside .set noreorder / .set reorder. */
+static inline void Mat4MulSetReorderVolatile(t4Matrix* d, const t4Matrix* a, const t4Matrix* b)
+{
+#if VU0_INLINE_ASM
+    __asm__ __volatile__(
+        ".set noreorder\n"
+        "lqc2      $vf4, 0x0(%1)\n"
+        "lqc2      $vf5, 0x10(%1)\n"
+        "lqc2      $vf6, 0x20(%1)\n"
+        "lqc2      $vf7, 0x30(%1)\n"
+        "lqc2      $vf8, 0x0(%2)\n"
+        "lqc2      $vf9, 0x10(%2)\n"
+        "lqc2      $vf10, 0x20(%2)\n"
+        "lqc2      $vf11, 0x30(%2)\n"
+        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
+        "vmadday.xyzw ACC, $vf5, $vf8y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
+        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
+        "vmulax.xyzw  ACC, $vf4, $vf9x\n"
+        "vmadday.xyzw ACC, $vf5, $vf9y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
+        "vmaddw.xyzw  $vf13, $vf7, $vf9w\n"
+        "vmulax.xyzw  ACC, $vf4, $vf10x\n"
+        "vmadday.xyzw ACC, $vf5, $vf10y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
+        "vmaddw.xyzw  $vf14, $vf7, $vf10w\n"
+        "vmulax.xyzw  ACC, $vf4, $vf11x\n"
+        "vmadday.xyzw ACC, $vf5, $vf11y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
+        "vmaddw.xyzw  $vf15, $vf7, $vf11w\n"
+        "sqc2      $vf12, 0x0(%0)\n"
+        "sqc2      $vf13, 0x10(%0)\n"
+        "sqc2      $vf14, 0x20(%0)\n"
+        "sqc2      $vf15, 0x30(%0)\n"
+        ".set reorder\n"
+        :
+        : "r"(d), "r"(a), "r"(b)
+        : "memory");
+#else
+    t4Matrix r;
+    for (int i = 0; i < 4; i++)
+        r.row[i] = Mat4MulVec(a, b->row[i]);
+    *d = r;
+#endif
+}
+
+/** Mat4MulSetReorderVolatile on untyped pointers (the unit passes its own matrix types). */
+static inline void Mat4MulSetReorderVolatile(void* d, const void* a, const void* b)
+{
+#if VU0_INLINE_ASM
+    __asm__ __volatile__(
+        ".set noreorder\n"
+        "lqc2      $vf4, 0x0(%1)\n"
+        "lqc2      $vf5, 0x10(%1)\n"
+        "lqc2      $vf6, 0x20(%1)\n"
+        "lqc2      $vf7, 0x30(%1)\n"
+        "lqc2      $vf8, 0x0(%2)\n"
+        "lqc2      $vf9, 0x10(%2)\n"
+        "lqc2      $vf10, 0x20(%2)\n"
+        "lqc2      $vf11, 0x30(%2)\n"
+        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
+        "vmadday.xyzw ACC, $vf5, $vf8y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
+        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
+        "vmulax.xyzw  ACC, $vf4, $vf9x\n"
+        "vmadday.xyzw ACC, $vf5, $vf9y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
+        "vmaddw.xyzw  $vf13, $vf7, $vf9w\n"
+        "vmulax.xyzw  ACC, $vf4, $vf10x\n"
+        "vmadday.xyzw ACC, $vf5, $vf10y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
+        "vmaddw.xyzw  $vf14, $vf7, $vf10w\n"
+        "vmulax.xyzw  ACC, $vf4, $vf11x\n"
+        "vmadday.xyzw ACC, $vf5, $vf11y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
+        "vmaddw.xyzw  $vf15, $vf7, $vf11w\n"
+        "sqc2      $vf12, 0x0(%0)\n"
+        "sqc2      $vf13, 0x10(%0)\n"
+        "sqc2      $vf14, 0x20(%0)\n"
+        "sqc2      $vf15, 0x30(%0)\n"
+        ".set reorder\n"
+        :
+        : "r"(d), "r"(a), "r"(b)
+        : "memory");
+#else
+    t4Matrix r;
+    for (int i = 0; i < 4; i++)
+        r.row[i] = Mat4MulVec((const t4Matrix*)a, ((const t4Matrix*)b)->row[i]);
+    *(t4Matrix*)d = r;
+#endif
+}
+
+/** m = b * m for row vectors: Mat4MulVolatile(m, m, b). */
+static inline void Mat4MulInPlaceVolatile(t4Matrix* m, const t4Matrix* b)
+{
+#if VU0_INLINE_ASM
+    __asm__ __volatile__(
+        "lqc2      $vf4, 0x0(%0)\n"
+        "lqc2      $vf5, 0x10(%0)\n"
+        "lqc2      $vf6, 0x20(%0)\n"
+        "lqc2      $vf7, 0x30(%0)\n"
+        "lqc2      $vf8, 0x0(%1)\n"
+        "lqc2      $vf9, 0x10(%1)\n"
+        "lqc2      $vf10, 0x20(%1)\n"
+        "lqc2      $vf11, 0x30(%1)\n"
+        "vmulax.xyzw ACC, $vf4, $vf8x\n"
+        "vmadday.xyzw ACC, $vf5, $vf8y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
+        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
+        "vmulax.xyzw ACC, $vf4, $vf9x\n"
+        "vmadday.xyzw ACC, $vf5, $vf9y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
+        "vmaddw.xyzw $vf13, $vf7, $vf9w\n"
+        "vmulax.xyzw ACC, $vf4, $vf10x\n"
+        "vmadday.xyzw ACC, $vf5, $vf10y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
+        "vmaddw.xyzw $vf14, $vf7, $vf10w\n"
+        "vmulax.xyzw ACC, $vf4, $vf11x\n"
+        "vmadday.xyzw ACC, $vf5, $vf11y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
+        "vmaddw.xyzw $vf15, $vf7, $vf11w\n"
+        "sqc2      $vf12, 0x0(%0)\n"
+        "sqc2      $vf13, 0x10(%0)\n"
+        "sqc2      $vf14, 0x20(%0)\n"
+        "sqc2      $vf15, 0x30(%0)\n"
+        :
+        : "r"(m), "r"(b)
+        : "memory");
+#else
+    t4Matrix r;
+    for (int i = 0; i < 4; i++)
+        r.row[i] = Mat4MulVec(m, b->row[i]);
+    *m = r;
+#endif
+}
+
+/** Mat4MulInPlaceVolatile inside .set noreorder / .set reorder. */
+static inline void Mat4MulInPlaceSetReorderVolatile(t4Matrix* m, const t4Matrix* b)
+{
+#if VU0_INLINE_ASM
+    __asm__ __volatile__(
+        ".set noreorder\n"
+        "lqc2      $vf4, 0x0(%0)\n"
+        "lqc2      $vf5, 0x10(%0)\n"
+        "lqc2      $vf6, 0x20(%0)\n"
+        "lqc2      $vf7, 0x30(%0)\n"
+        "lqc2      $vf8, 0x0(%1)\n"
+        "lqc2      $vf9, 0x10(%1)\n"
+        "lqc2      $vf10, 0x20(%1)\n"
+        "lqc2      $vf11, 0x30(%1)\n"
+        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
+        "vmadday.xyzw ACC, $vf5, $vf8y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
+        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
+        "vmulax.xyzw  ACC, $vf4, $vf9x\n"
+        "vmadday.xyzw ACC, $vf5, $vf9y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
+        "vmaddw.xyzw  $vf13, $vf7, $vf9w\n"
+        "vmulax.xyzw  ACC, $vf4, $vf10x\n"
+        "vmadday.xyzw ACC, $vf5, $vf10y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
+        "vmaddw.xyzw  $vf14, $vf7, $vf10w\n"
+        "vmulax.xyzw  ACC, $vf4, $vf11x\n"
+        "vmadday.xyzw ACC, $vf5, $vf11y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
+        "vmaddw.xyzw  $vf15, $vf7, $vf11w\n"
+        "sqc2      $vf12, 0x0(%0)\n"
+        "sqc2      $vf13, 0x10(%0)\n"
+        "sqc2      $vf14, 0x20(%0)\n"
+        "sqc2      $vf15, 0x30(%0)\n"
+        ".set reorder\n"
+        :
+        : "r"(m), "r"(b)
+        : "memory");
+#else
+    t4Matrix r;
+    for (int i = 0; i < 4; i++)
+        r.row[i] = Mat4MulVec(m, b->row[i]);
+    *m = r;
+#endif
+}
+
+/** Mat4MulInPlaceSetReorderVolatile on untyped pointers (the unit passes its own matrix types). */
+static inline void Mat4MulInPlaceSetReorderVolatile(void* m, const void* b)
+{
+#if VU0_INLINE_ASM
+    __asm__ __volatile__(
+        ".set noreorder\n"
+        "lqc2      $vf4, 0x0(%0)\n"
+        "lqc2      $vf5, 0x10(%0)\n"
+        "lqc2      $vf6, 0x20(%0)\n"
+        "lqc2      $vf7, 0x30(%0)\n"
+        "lqc2      $vf8, 0x0(%1)\n"
+        "lqc2      $vf9, 0x10(%1)\n"
+        "lqc2      $vf10, 0x20(%1)\n"
+        "lqc2      $vf11, 0x30(%1)\n"
+        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
+        "vmadday.xyzw ACC, $vf5, $vf8y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
+        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
+        "vmulax.xyzw  ACC, $vf4, $vf9x\n"
+        "vmadday.xyzw ACC, $vf5, $vf9y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
+        "vmaddw.xyzw  $vf13, $vf7, $vf9w\n"
+        "vmulax.xyzw  ACC, $vf4, $vf10x\n"
+        "vmadday.xyzw ACC, $vf5, $vf10y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
+        "vmaddw.xyzw  $vf14, $vf7, $vf10w\n"
+        "vmulax.xyzw  ACC, $vf4, $vf11x\n"
+        "vmadday.xyzw ACC, $vf5, $vf11y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
+        "vmaddw.xyzw  $vf15, $vf7, $vf11w\n"
+        "sqc2      $vf12, 0x0(%0)\n"
+        "sqc2      $vf13, 0x10(%0)\n"
+        "sqc2      $vf14, 0x20(%0)\n"
+        "sqc2      $vf15, 0x30(%0)\n"
+        ".set reorder\n"
+        :
+        : "r"(m), "r"(b)
+        : "memory");
+#else
+    t4Matrix r;
+    for (int i = 0; i < 4; i++)
+        r.row[i] = Mat4MulVec((const t4Matrix*)m, ((const t4Matrix*)b)->row[i]);
+    *(t4Matrix*)m = r;
+#endif
+}
+
+/** Mat4MulVec on a matrix reference, inside .set noreorder / .set reorder, as a Volatile asm statement. */
+static inline t4Vector Mat4MulVecSetReorderVolatile(const t4Matrix& m, const t4Vector& v)
+{
+#if VU0_INLINE_ASM
+    t4Vector r;
+    __asm__ __volatile__(
+        ".set noreorder\n"
+        "lqc2         $vf8, %2\n"
+        "lqc2         $vf4, 0x0(%1)\n"
+        "lqc2         $vf5, 0x10(%1)\n"
+        "lqc2         $vf6, 0x20(%1)\n"
+        "lqc2         $vf7, 0x30(%1)\n"
+        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
+        "vmadday.xyzw ACC, $vf5, $vf8y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
+        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
+        "sqc2         $vf12, %0\n"
+        ".set reorder\n"
+        : "=m"(r)
+        : "r"(&m), "m"(v)
+        : "memory");
+    return r;
+#else
+    return Mat4MulVec(&m, v);
+#endif
+}
+
+/**
+ * m's position row (row 3) becomes Mat4MulVec(m, v): with v.w = 1, a move by v along m's own axes.
+ * Inside .set noreorder / .set reorder, as a Volatile asm statement.
+ */
+static inline void Mat4TranslateLocalSetReorderVolatile(t4Matrix* m, const t4Vector& v)
+{
+#if VU0_INLINE_ASM
+    __asm__ __volatile__(
+        ".set noreorder\n"
+        "lqc2         $vf4, 0x0(%0)\n"
+        "lqc2         $vf5, 0x10(%0)\n"
+        "lqc2         $vf6, 0x20(%0)\n"
+        "lqc2         $vf7, 0x30(%0)\n"
+        "lqc2         $vf8, %1\n"
+        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
+        "vmadday.xyzw ACC, $vf5, $vf8y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
+        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
+        "sqc2         $vf12, 0x30(%0)\n"
+        ".set reorder\n"
+        :
+        : "r"(m), "m"(v)
+        : "memory");
+#else
+    m->row[3] = Mat4MulVec(m, v);
+#endif
+}
+
+/** Mat4TranslateLocalSetReorderVolatile on untyped pointers (the unit passes its own matrix types). */
+static inline void Mat4TranslateLocalSetReorderVolatile(void* m, const t4Vector& v)
+{
+#if VU0_INLINE_ASM
+    __asm__ __volatile__(
+        ".set noreorder\n"
+        "lqc2         $vf4, 0x0(%0)\n"
+        "lqc2         $vf5, 0x10(%0)\n"
+        "lqc2         $vf6, 0x20(%0)\n"
+        "lqc2         $vf7, 0x30(%0)\n"
+        "lqc2         $vf8, %1\n"
+        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
+        "vmadday.xyzw ACC, $vf5, $vf8y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
+        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
+        "sqc2         $vf12, 0x30(%0)\n"
+        ".set reorder\n"
+        :
+        : "r"(m), "m"(v)
+        : "memory");
+#else
+    ((t4Matrix*)m)->row[3] = Mat4MulVec((const t4Matrix*)m, v);
+#endif
+}
+
+/** Mat4TranslateLocalSetReorderVolatile taking v by pointer. */
+static inline void Mat4TranslateLocalSetReorderVolatile(t4Matrix* m, const t4Vector* v)
+{
+#if VU0_INLINE_ASM
+    __asm__ __volatile__(
+        ".set noreorder\n"
+        "lqc2         $vf4, 0x0(%0)\n"
+        "lqc2         $vf5, 0x10(%0)\n"
+        "lqc2         $vf6, 0x20(%0)\n"
+        "lqc2         $vf7, 0x30(%0)\n"
+        "lqc2         $vf8, 0x0(%1)\n"
+        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
+        "vmadday.xyzw ACC, $vf5, $vf8y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
+        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
+        "sqc2         $vf12, 0x30(%0)\n"
+        ".set reorder\n"
+        :
+        : "r"(m), "r"(v)
+        : "memory");
+#else
+    m->row[3] = Mat4MulVec(m, *v);
+#endif
+}
+
+/** dst = src with every row scaled by s (all four fields), as a Volatile asm statement. */
+static inline void Mat4ScaleVolatile(t4Matrix* dst, t4Matrix* src, float s)
+{
+#if VU0_INLINE_ASM
+    int t;
+    __asm__ __volatile__(
+        "mfc1      %0, %3\n"
+        "lqc2      $vf4, 0x0(%2)\n"
+        "qmtc2.ni  %0, $vf3\n"
+        "lqc2      $vf5, 0x10(%2)\n"
+        "lqc2      $vf6, 0x20(%2)\n"
+        "lqc2      $vf7, 0x30(%2)\n"
+        "vmulx.xyzw $vf8, $vf4, $vf3x\n"
+        "vmulx.xyzw $vf9, $vf5, $vf3x\n"
+        "vmulx.xyzw $vf10, $vf6, $vf3x\n"
+        "vmulx.xyzw $vf11, $vf7, $vf3x\n"
+        "sqc2      $vf8, 0x0(%1)\n"
+        "sqc2      $vf9, 0x10(%1)\n"
+        "sqc2      $vf10, 0x20(%1)\n"
+        "sqc2      $vf11, 0x30(%1)\n"
+        : "=&r"(t)
+        : "r"(dst), "r"(src), "f"(s)
+        : "memory");
+#else
+    for (int i = 0; i < 4; i++)
+        dst->row[i] = Vec4Scale(src->row[i], s);
 #endif
 }
 

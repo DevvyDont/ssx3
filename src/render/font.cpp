@@ -7290,23 +7290,6 @@ struct sMtxList_6C30 {
     int* index;
 };
 
-// PORT: PS2-only VU0 inline asm (4x4 matrix copy).
-static inline void vu0CopyMtx_6C30(void* dst, const void* src)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        :
-        : "r"(dst), "r"(src)
-        : "memory");
-}
-
 /**
  * Appends a VIF packet that uploads selected 4x4 matrices to the packet at *@p cur, and advances *@p cur.
  *
@@ -7331,7 +7314,7 @@ extern "C" void cPS2GraphicsMan_SetBlendMatrices(cPS2GraphicsMan* self, sMtxList
     packet[1] = 0;
     packet += 4;
     for (int i = 0; i < n; i++) {
-        vu0CopyMtx_6C30(packet, &mats[idx[i]]);
+        Mat4CopyVolatile(packet, &mats[idx[i]]);
         packet += 8;
     }
     packet[0] = ((unsigned long)n << 32) | 0x600103FF;

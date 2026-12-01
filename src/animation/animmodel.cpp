@@ -672,30 +672,14 @@ void cAnimModel::applyOffset(t4Vector* offset)
 INCLUDE_ASM("animation/animmodel", cAnimModel_render);
 #ifdef SKIP_ASM
 struct sAmMat_0640;
-// PORT: PS2-only VU0 inline asm (4x4 matrix copy through VU0 registers).
-static inline void vu0CopyMat_0640(void* d, const void* s)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        :
-        : "r"(d), "r"(s)
-        : "memory");
-}
 
 struct sAmMat_0640 {
     float m[16];
     sAmMat_0640() {}
-    sAmMat_0640(const sAmMat_0640& s) { vu0CopyMat_0640(this, &s); }
+    sAmMat_0640(const sAmMat_0640& s) { Mat4CopyVolatile(this, &s); }
     sAmMat_0640& operator=(const sAmMat_0640& s)
     {
-        vu0CopyMat_0640(this, &s);
+        Mat4CopyVolatile(this, &s);
         return *this;
     }
     // placement array new for the one-time construction of the matrix palette.
@@ -825,30 +809,14 @@ void cAnimModel::render(int lod, int x, int y)
 INCLUDE_ASM("animation/animmodel", cAnimModel_rendershadow);
 #ifdef SKIP_ASM
 struct sAmMat_0948;
-// PORT: PS2-only VU0 inline asm (4x4 matrix copy through VU0 registers).
-static inline void vu0CopyMat_0948(void* d, const void* s)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        :
-        : "r"(d), "r"(s)
-        : "memory");
-}
 
 struct sAmMat_0948 {
     float m[16];
     sAmMat_0948() {}
-    sAmMat_0948(const sAmMat_0948& s) { vu0CopyMat_0948(this, &s); }
+    sAmMat_0948(const sAmMat_0948& s) { Mat4CopyVolatile(this, &s); }
     sAmMat_0948& operator=(const sAmMat_0948& s)
     {
-        vu0CopyMat_0948(this, &s);
+        Mat4CopyVolatile(this, &s);
         return *this;
     }
     // placement array new for the one-time construction of the matrix palette.

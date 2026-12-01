@@ -387,23 +387,6 @@ typedef void (*VoidFn_7268)(void*);
 
 extern "C" int cWorldIntersectType_IsMeshInt(cWorldIntersectType* t, tPolyModelMesh* mesh, int flag, tIntersectInfo* out, int cap);
 
-// PORT: PS2-only VU0 inline asm (4x4 matrix copy through VU0 registers).
-static inline void Copy_7268(t4Matrix* d, const t4Matrix* s)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        :
-        : "r"(d), "r"(s)
-        : "memory");
-}
-
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline t4VectorCtor Scale_7268(float s, const t4VectorCtor& v)
 {
@@ -509,7 +492,7 @@ int cFlexBridgeNode::intersect(cWorldIntersectType& tester, tIntersectInfo* out,
     mesh.Normal = FaceNorms;
     t4Matrix* matrix = (t4Matrix*)getRootTransform();
     t4Matrix inv;
-    Copy_7268(&inv, matrix);
+    Mat4CopyVolatile(&inv, matrix);
     TransposeInverse_7268(&inv);
     tester.Transform(inv, 1.0f / Instance->m_fScale);
     int n = cWorldIntersectType_IsMeshInt(&tester, &mesh, 1, out, cap);

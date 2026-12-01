@@ -1107,22 +1107,6 @@ extern void* cWScriptMan_TheWScriptMan;
 
 
 
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0Scale_11DF18(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__ __volatile__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-    return r;
-}
-
 /**
  * Finishes a placement: gives the rider a starting speed along its heading and resets its FX.
  *
@@ -1137,7 +1121,7 @@ void cRider::cleanupAfterPutAt(int notify)
 {
     t4Vector forwardAxis = *(&mMatrix.row[1]);
     cRiderAnimBase_getCurrentAnimSequence(mRiderAnim, 2)->TimeScale = 0;
-    t4Vector launchVelocity = vu0Scale_11DF18(forwardAxis, 833.3333740234375f);
+    t4Vector launchVelocity = Vec4ScaleNoClobberVolatile(forwardAxis, 833.3333740234375f);
     *(&mVelocity) = launchVelocity;
     mVelocity.z = 0.0f;
     cRiderHandler_resetRiderFX(mRiderHandler);

@@ -2878,23 +2878,6 @@ struct sPtGfx65B8 {
     sViewportStack views[1];           // 0x6D20
 };
 
-// PORT: PS2-only VU0 asm (lqc2/sqc2 4x4 matrix copy).
-static inline void vu0CopyMtx65B8(t4Matrix* dst, t4Matrix* src)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf1, 0x0(%0)\n"
-        "lqc2      $vf2, 0x10(%0)\n"
-        "lqc2      $vf3, 0x20(%0)\n"
-        "lqc2      $vf4, 0x30(%0)\n"
-        "sqc2      $vf1, 0x0(%1)\n"
-        "sqc2      $vf2, 0x10(%1)\n"
-        "sqc2      $vf3, 0x20(%1)\n"
-        "sqc2      $vf4, 0x30(%1)\n"
-        :
-        : "r"(src), "r"(dst)
-        : "memory");
-}
-
 extern "C" void cPS2GraphicsMan_sViewportStack_operatorE(sViewportStack* dst, sViewportStack* src);
 
 /**
@@ -2910,16 +2893,16 @@ void cPS2GraphicsMan::PushViewport()
     viewportStack->mDeferScissorIndex = mpDeferMan->mActivePortIndex;
     viewportStack->mPerspFar = mPerspFar;
     viewportStack->mPerspFov = mPerspFov;
-    vu0CopyMtx65B8((&viewportStack->mScreenMatrix), (&mScreenMatrix));
+    Mat4CopySwappedVolatile((&viewportStack->mScreenMatrix), (&mScreenMatrix));
     *(&viewportStack->mClipMin) = *(&mClipMin);
     *(&viewportStack->mClipMax) = *(&mClipMax);
-    vu0CopyMtx65B8((&viewportStack->mWorld), (&mWorld));
-    vu0CopyMtx65B8((&viewportStack->mView), (&mView));
-    vu0CopyMtx65B8((&viewportStack->mGuardBandMatrix), (&mGuardBandMatrix));
+    Mat4CopySwappedVolatile((&viewportStack->mWorld), (&mWorld));
+    Mat4CopySwappedVolatile((&viewportStack->mView), (&mView));
+    Mat4CopySwappedVolatile((&viewportStack->mGuardBandMatrix), (&mGuardBandMatrix));
     *(&viewportStack->mGuardScale) = *(&mGuardScale);
     *(&viewportStack->mGuardOffset) = *(&mGuardOffset);
-    vu0CopyMtx65B8((&viewportStack->mViewProj), (&mViewProj));
-    vu0CopyMtx65B8((&viewportStack->mNetMatrix), (&mNetMatrix));
+    Mat4CopySwappedVolatile((&viewportStack->mViewProj), (&mViewProj));
+    Mat4CopySwappedVolatile((&viewportStack->mNetMatrix), (&mNetMatrix));
     *(&viewportStack->mScreenScale) = *(&mScreenScale);
     *(&viewportStack->mScreenOffset) = *(&mScreenOffset);
     viewportStack->mSortZFar = mSortZFar;
@@ -2967,23 +2950,6 @@ struct sPtGfx6768 {
     sViewportStack views[1];           // 0x6D20
 };
 
-// PORT: PS2-only VU0 asm (lqc2/sqc2 4x4 matrix copy).
-static inline void vu0CopyMtx6768(t4Matrix* dst, t4Matrix* src)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf1, 0x0(%0)\n"
-        "lqc2      $vf2, 0x10(%0)\n"
-        "lqc2      $vf3, 0x20(%0)\n"
-        "lqc2      $vf4, 0x30(%0)\n"
-        "sqc2      $vf1, 0x0(%1)\n"
-        "sqc2      $vf2, 0x10(%1)\n"
-        "sqc2      $vf3, 0x20(%1)\n"
-        "sqc2      $vf4, 0x30(%1)\n"
-        :
-        : "r"(src), "r"(dst)
-        : "memory");
-}
-
 extern "C" void cPS2DeferManager_findOrAddScissor(void* table, void* key);
 
 /**
@@ -3004,16 +2970,16 @@ void cPS2GraphicsMan::PopViewport()
     }
     mPerspFar = viewportStack->mPerspFar;
     mPerspFov = viewportStack->mPerspFov;
-    vu0CopyMtx6768((&mScreenMatrix), (&viewportStack->mScreenMatrix));
+    Mat4CopySwappedVolatile((&mScreenMatrix), (&viewportStack->mScreenMatrix));
     *(&mClipMin) = *(&viewportStack->mClipMin);
     *(&mClipMax) = *(&viewportStack->mClipMax);
-    vu0CopyMtx6768((&mWorld), (&viewportStack->mWorld));
-    vu0CopyMtx6768((&mView), (&viewportStack->mView));
-    vu0CopyMtx6768((&mGuardBandMatrix), (&viewportStack->mGuardBandMatrix));
+    Mat4CopySwappedVolatile((&mWorld), (&viewportStack->mWorld));
+    Mat4CopySwappedVolatile((&mView), (&viewportStack->mView));
+    Mat4CopySwappedVolatile((&mGuardBandMatrix), (&viewportStack->mGuardBandMatrix));
     *(&mGuardScale) = *(&viewportStack->mGuardScale);
     *(&mGuardOffset) = *(&viewportStack->mGuardOffset);
-    vu0CopyMtx6768((&mViewProj), (&viewportStack->mViewProj));
-    vu0CopyMtx6768((&mNetMatrix), (&viewportStack->mNetMatrix));
+    Mat4CopySwappedVolatile((&mViewProj), (&viewportStack->mViewProj));
+    Mat4CopySwappedVolatile((&mNetMatrix), (&viewportStack->mNetMatrix));
     *(&mScreenScale) = *(&viewportStack->mScreenScale);
     *(&mScreenOffset) = *(&viewportStack->mScreenOffset);
     mSortZFar = viewportStack->mSortZFar;
@@ -4982,23 +4948,6 @@ static inline int Depth_A610(cPS2GraphicsMan* self, t4Vector v)
     return (int)r;
 }
 
-// PORT: PS2-only VU0 inline asm (4x4 matrix copy).
-static inline void CopyMtx_A610(void* dst, const void* src)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        :
-        : "r"(dst), "r"(src)
-        : "memory");
-}
-
 // Inline copy of cPS2GraphicsMan_SetBlendMatrices: uploads the list's matrices and calls the skinning program.
 static inline void UploadMtx_A610(sMtxList_A610* list, t4Matrix* mats, unsigned long** cur)
 {
@@ -5011,7 +4960,7 @@ static inline void UploadMtx_A610(sMtxList_A610* list, t4Matrix* mats, unsigned 
     p[3] = ((unsigned long)(unsigned int)((n << 18) | 0x6C000011) << 32) | 0x1000101;
     p += 4;
     for (int i = 0; i < n; i++) {
-        CopyMtx_A610(p, &mats[idx[i]]);
+        Mat4CopyVolatile(p, &mats[idx[i]]);
         p += 8;
     }
     p[0] = ((unsigned long)n << 32) | 0x600103FF;
@@ -5451,23 +5400,6 @@ struct sRS_BA50 {
     int m_bitGroups[4];             // 0x00 [O] sDrawState::m_bitGroups (the draw state's bit words)
 };
 
-// PORT: PS2-only VU0 inline asm (4x4 matrix copy).
-static inline void CopyMat_BA50(void* dst, const void* src)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        :
-        : "r"(dst), "r"(src)
-        : "memory");
-}
-
 /**
  * Sends the shadow projection matrix plus its scale and translation to VU1.
  *
@@ -5486,7 +5418,7 @@ void cPS2GraphicsMan::SetShadowCharMatrices(const t4Matrix& mat, const t4Vector&
     packet[2] = (unsigned long)0x8000 << 45;
     packet[3] = (unsigned long)55308 << 47;
     packet[1] = 0;
-    CopyMat_BA50(packet + 4, &mat);
+    Mat4CopyVolatile(packet + 4, &mat);
     ((t4Vector*)packet)[6] = sscale;
     ((t4Vector*)packet)[7] = strans;
     packet += 16;
@@ -6797,23 +6729,6 @@ struct sPartDrawList {
     tProjTexInfo entries[1];    // 0x13F0
 };
 
-// PORT: PS2-only VU0 asm (lqc2/sqc2 4x4 matrix copy).
-static inline void vu0CopyMtxP(t4Matrix* dst, const t4Matrix* src)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf1, 0x0(%0)\n"
-        "lqc2      $vf2, 0x10(%0)\n"
-        "lqc2      $vf3, 0x20(%0)\n"
-        "lqc2      $vf4, 0x30(%0)\n"
-        "sqc2      $vf1, 0x0(%1)\n"
-        "sqc2      $vf2, 0x10(%1)\n"
-        "sqc2      $vf3, 0x20(%1)\n"
-        "sqc2      $vf4, 0x30(%1)\n"
-        :
-        : "r"(src), "r"(dst)
-        : "memory");
-}
-
 /**
  * Appends a projected texture to mProjTextures and increments mNumShdw (On Tour AddProjectiveTexture(pos,
  * clipMat, projMat, intensity, texid)). There is no bound check on the 8-entry array.
@@ -6828,8 +6743,8 @@ void cPS2GraphicsMan::AddProjectiveTexture(const t4Vector& pos, const t4Matrix& 
                                            float intensity, int i)
 {
     ((&mProjTextures[0]))[mNumShdw].mShdwProjPos = pos;
-    vu0CopyMtxP(&((&mProjTextures[0]))[mNumShdw].mShdwClipMat, &clipMat);
-    vu0CopyMtxP(&((&mProjTextures[0]))[mNumShdw].mShdwProjMat, &projMat);
+    Mat4CopySwappedVolatile(&((&mProjTextures[0]))[mNumShdw].mShdwClipMat, &clipMat);
+    Mat4CopySwappedVolatile(&((&mProjTextures[0]))[mNumShdw].mShdwProjMat, &projMat);
     ((&mProjTextures[0]))[mNumShdw].mShdwIntensity = intensity;
     ((&mProjTextures[0]))[mNumShdw].mShdwTexID = i;
     mNumShdw++;
@@ -6925,60 +6840,6 @@ int cPS2GraphicsMan::GetTextureHeight(int idx)
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_computeMatrices);
 #ifdef SKIP_ASM
 
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply, d = b * a).
-static inline void vu0MulMat_D968(t4Matrix* d, const t4Matrix* a, const t4Matrix* b)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "lqc2      $vf8, 0x0(%2)\n"
-        "lqc2      $vf9, 0x10(%2)\n"
-        "lqc2      $vf10, 0x20(%2)\n"
-        "lqc2      $vf11, 0x30(%2)\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        :
-        : "r"(d), "r"(a), "r"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix copy through VU0 registers).
-static inline void vu0CopyMat_D968(t4Matrix* d, const t4Matrix* s)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        :
-        : "r"(d), "r"(s)
-        : "memory");
-}
-
 extern "C" void cPS2DeferManager_findOrAddViewState(void* ring, t4Matrix* m);
 
 /**
@@ -6995,16 +6856,16 @@ void cPS2GraphicsMan::computeMatrices()
     mMatricesValid = 1;
     t4Matrix copy;
     t4Matrix product;
-    vu0MulMat_D968(&product, ((&mScreenMatrix)), mCurrentView);
-    vu0CopyMat_D968(&copy, &product);
-    vu0CopyMat_D968(((&mScreenWorld)), &copy);
-    vu0CopyMat_D968(((&mWorld)), mCurrentView);
-    vu0MulMat_D968(&product, ((&mView)), ((&mWorld)));
-    vu0CopyMat_D968(&copy, &product);
-    vu0CopyMat_D968(((&mGuardBandMatrix)), &copy);
-    vu0MulMat_D968(&product, ((&mViewProj)), ((&mWorld)));
-    vu0CopyMat_D968(&copy, &product);
-    vu0CopyMat_D968(((&mNetMatrix)), &copy);
+    Mat4MulVolatile(&product, ((&mScreenMatrix)), mCurrentView);
+    Mat4CopyVolatile(&copy, &product);
+    Mat4CopyVolatile(((&mScreenWorld)), &copy);
+    Mat4CopyVolatile(((&mWorld)), mCurrentView);
+    Mat4MulVolatile(&product, ((&mView)), ((&mWorld)));
+    Mat4CopyVolatile(&copy, &product);
+    Mat4CopyVolatile(((&mGuardBandMatrix)), &copy);
+    Mat4MulVolatile(&product, ((&mViewProj)), ((&mWorld)));
+    Mat4CopyVolatile(&copy, &product);
+    Mat4CopyVolatile(((&mNetMatrix)), &copy);
     cPS2DeferManager_findOrAddViewState(mpDeferMan, ((&mWorld)));
 }
 #endif

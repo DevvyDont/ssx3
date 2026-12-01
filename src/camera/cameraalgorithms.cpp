@@ -381,64 +381,6 @@ INCLUDE_ASM("camera/cameraalgorithms", cSimpleCamera_updateCamMat);
 
 extern char CamAxisFlip[];
 
-// PORT: PS2-only VU0 inline asm (64-byte matrix copy).
-static inline void vu0CopyMtx_D928(void* dst, void* src)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(src)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
-static inline void vu0MulMtx_D928(void* dst, void* a, void* b)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "lqc2      $vf8, 0x0(%2)\n"
-        "lqc2      $vf9, 0x10(%2)\n"
-        "lqc2      $vf10, 0x20(%2)\n"
-        "lqc2      $vf11, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw  $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw  $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw  $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(a), "r"(b)
-        : "memory");
-}
-
 // PORT: PS2-only VU0 inline asm (unit quaternion -> rotation matrix, row 3 = identity).
 static inline void vu0QuatToMtx_D928(void* m, const t4Vector& q)
 {
@@ -482,27 +424,6 @@ static inline void vu0QuatToMtx_D928(void* m, const t4Vector& q)
         : "memory");
 }
 
-// PORT: PS2-only VU0 inline asm (row 3 of m = m * v).
-static inline void vu0TransMtx_D928(void* m, const t4Vector& v)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2         $vf4, 0x0(%0)\n"
-        "lqc2         $vf5, 0x10(%0)\n"
-        "lqc2         $vf6, 0x20(%0)\n"
-        "lqc2         $vf7, 0x30(%0)\n"
-        "lqc2         $vf8, %1\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(m), "m"(v)
-        : "memory");
-}
-
 /**
  * Rebuilds CamMat from Pose: the axis-flip matrix CamAxisFlip times the rotation of Pose's quaternion, translated by
  * minus Pose's position (w = 1). Direction is not updated.
@@ -510,10 +431,10 @@ static inline void vu0TransMtx_D928(void* m, const t4Vector& v)
 void cSimpleCamera::updateCamMat()
 {
     char* view = (char*)&CamMat;
-    vu0CopyMtx_D928(view, CamAxisFlip);
+    Mat4CopySetReorderVolatile(view, CamAxisFlip);
     t4Matrix rot;
     vu0QuatToMtx_D928(&rot, Pose.Q);
-    vu0MulMtx_D928(view, view, &rot);
+    Mat4MulSetReorderVolatile(view, view, &rot);
     t4Vector invTranslation;
     t4Vector neg;
     t4Vector pos;
@@ -527,7 +448,7 @@ void cSimpleCamera::updateCamMat()
     invTranslation.y = neg.y;
     invTranslation.z = neg.z;
     invTranslation.w = 1.0f;
-    vu0TransMtx_D928(view, invTranslation);
+    Mat4TranslateLocalSetReorderVolatile(view, invTranslation);
 }
 #endif
 

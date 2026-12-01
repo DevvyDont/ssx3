@@ -3889,20 +3889,6 @@ INCLUDE_ASM("intersect/riderspheretree", cWorldSphere_edgeSphereCollision);
 // struct return (hidden out pointer in $4), so bind that view to the same symbol.
 t4Vector closestPointOnLine_v(t4Vector* a, t4Vector* b, t4Vector* p) __asm__("closestPointOnLine");
 
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector vu0Sub_30250(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__ __volatile__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 /**
  * Tells whether a world sphere query touches any edge of a triangle.
  *
@@ -3924,7 +3910,7 @@ bool cWorldSphere::edgeSphereCollision(const t4Vector* vert0, const t4Vector* ve
     tri[2] = *vert2;
     for (int i = 0; i < 3; i++) {
         pt = closestPointOnLine_v(&tri[i], &tri[(i + 1) % 3], (t4Vector*)&cen);
-        float dist = Vec4Length(vu0Sub_30250(cen, pt));
+        float dist = Vec4Length(Vec4SubNoClobberVolatile(cen, pt));
         if (dist < rad) {
             return true;
         }

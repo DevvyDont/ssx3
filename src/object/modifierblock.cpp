@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "vu0.h"
 #include "object/railmodifier.h"
 #include "object/effectmodifier.h"
 #include "bx/math3d.h"
@@ -959,23 +960,6 @@ struct sCtx_53B10 {
 };
 
 
-// PORT: PS2-only VU0 inline asm (4x4 matrix copy).
-static inline void vu0CopyMatrix_53B10(t4Matrix* dst, void* src)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        :
-        : "r"(dst), "r"(src)
-        : "memory");
-}
-
 static inline void SetZOn_53B10(sRS_53B10* r, int v) { r->zon = v; }
 static inline void SetBlendM_53B10(sRS_53B10* r, int v) { r->blendm = v; }
 static inline void SetZMode_53B10(sRS_53B10* r, int v) { r->zmode = v; }
@@ -998,7 +982,7 @@ void cSkyBox::render()
     if (m_pInstanceSky == 0)
         return;
     t4Matrix skyMatrix;
-    vu0CopyMatrix_53B10(&skyMatrix, &t4mat_Identity);
+    Mat4CopyVolatile(&skyMatrix, &t4mat_Identity);
     t4Vector pos = *(t4Vector*)cObjectInterface_getCameraPosition(cObjectInterface_getCurrentCameraNum_i());
     *(t4Vector*)&((float*)&skyMatrix.row[0])[12] = pos;
     ctx->m_pCurrentDrawState[1] = ctx->m_pCurrentDrawState[0];

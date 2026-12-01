@@ -1,4 +1,5 @@
 #include "common.h"
+#include "vu0.h"
 #include "bx/math3d.h"
 #include "object/instancenode.h"
 #include "world/instancerecord.h"
@@ -88,23 +89,6 @@ static inline void vu0MulMat_0750(sDfMat_0750* d, const void* a, const sDfMat_07
         : "memory");
 }
 
-// PORT: PS2-only VU0 inline asm (4x4 matrix copy through VU0 registers).
-static inline void vu0CopyMat_0750(void* d, const void* s)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        :
-        : "r"(d), "r"(s)
-        : "memory");
-}
-
 static inline t4Vector row_0750(const sDfMat_0750* m, int i)
 {
     return m->r[i];
@@ -131,7 +115,7 @@ static inline void partMat_0750(sDfMat_0750* dst, const void* parentMat, const s
     l.r[3] = t;
     sDfMat_0750 tt;
     vu0MulMat_0750(&tt, parentMat, &l);
-    vu0CopyMat_0750(dst, &tt);
+    Mat4CopyVolatile(dst, &tt);
 }
 
 typedef int (*DfBoolFn_0750)(void*);
@@ -184,10 +168,10 @@ cDeadFadeNode::cDeadFadeNode(int bucket, tInstanceRecord* obj, tMakeDeadFadeData
             int parent = part->parent;
             if (parent != tMeshHeirarchyRecord::kNoParent) {
                 partMat_0750(&partMatrix, &((sDfMatElem_0750*)AnimMats)[parent], part->mat, scaleVec);
-                vu0CopyMat_0750(&((sDfMatElem_0750*)AnimMats)[i], &partMatrix);
+                Mat4CopyVolatile(&((sDfMatElem_0750*)AnimMats)[i], &partMatrix);
             } else {
                 partMat_0750(&partMatrix, base, part->mat, scaleVec);
-                vu0CopyMat_0750(&((sDfMatElem_0750*)AnimMats)[i], &partMatrix);
+                Mat4CopyVolatile(&((sDfMatElem_0750*)AnimMats)[i], &partMatrix);
             }
         }
     }

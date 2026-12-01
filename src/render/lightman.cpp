@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "vu0.h"
 #include "render/bxps2tex.h"
 #include "visualfx/worldlightman.h"
 #include "render/ps2scratchpad.h"
@@ -790,103 +791,6 @@ extern float cPlants_m_BranchFrequency2;
 extern float cPlants_m_SwayDirection;
 extern float cPlants_m_BranchDirection;
 
-// PORT: PS2-only VU0 inline asm (lqc2/sqc2 matrix copy); the PC port needs a plain 64-byte copy.
-static inline void lmCopy_EE78(void* dst, const void* src)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(src)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply); the PC port needs a plain matrix multiply.
-static inline void lmMul_EE78(void* out, const void* a, const void* b)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "lqc2      $vf8, 0x0(%2)\n"
-        "lqc2      $vf9, 0x10(%2)\n"
-        "lqc2      $vf10, 0x20(%2)\n"
-        "lqc2      $vf11, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw  $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw  $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw  $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(out), "r"(a), "r"(b)
-        : "memory");
-}
-
-
-// PORT: PS2-only VU0 inline asm (in-place 4x4 matrix multiply m = m * b); the PC port needs a plain matrix multiply.
-static inline void lmMulIn_EE78(void* m, const void* b)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf4, 0x0(%0)\n"
-        "lqc2      $vf5, 0x10(%0)\n"
-        "lqc2      $vf6, 0x20(%0)\n"
-        "lqc2      $vf7, 0x30(%0)\n"
-        "lqc2      $vf8, 0x0(%1)\n"
-        "lqc2      $vf9, 0x10(%1)\n"
-        "lqc2      $vf10, 0x20(%1)\n"
-        "lqc2      $vf11, 0x30(%1)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw  $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw  $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw  $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(m), "r"(b)
-        : "memory");
-}
 
 /**
  * Rebuilds the eight plant sway matrices cPlants_m_meshDeformationMatrixList[0..7] from the cPlants tweak values and the frame count.
@@ -918,7 +822,7 @@ extern "C" void cPlants_update(void)
         float branchPhase = fSin(fi + frameClock * cPlants_m_BranchFrequency * 0.0016666667f);
         float amp2 = cPlants_m_BranchAmplitude * fSin(fi * cPlants_m_BranchFrequency2 * 0.0016666667f + branchPhase);
         float angle = cPlants_m_RotationAmplitude * fSin(fi + frameClock * cPlants_m_RotationFrequency * 0.0016666667f);
-        lmCopy_EE78(&branchMat, &t4mat_Identity);
+        Mat4CopySetReorderVolatile(&branchMat, &t4mat_Identity);
         fSinCos(&sinAngle, &cosAngle, angle);
         float tc = 1.0f - cosAngle;
         float x = t4vect_ZAxis[0];
@@ -946,16 +850,16 @@ extern "C" void cPlants_update(void)
         rotMat.row[1].w = 0.0f;
         rotMat.row[2].w = 0.0f;
         rotMat.row[3].w = 1.0f;
-        lmMulIn_EE78(pm, &rotMat);
+        Mat4MulInPlaceSetReorderVolatile(pm, &rotMat);
         t4Matrix* cell = &cPlants_m_meshDeformationMatrixList[i];
-        lmCopy_EE78(cell, &t4mat_Identity);
+        Mat4CopySetReorderVolatile(cell, &t4mat_Identity);
         cell->row[2].x += fSin(cPlants_m_SwayDirection * 0.017453294f) * amp;
         cell->row[2].y += fCos(cPlants_m_SwayDirection * 0.017453294f) * amp;
         branchMat.row[0].z += amp2 * fSin(cPlants_m_BranchDirection * 0.017453294f);
         branchMat.row[1].z += amp2 * fCos(cPlants_m_BranchDirection * 0.017453294f);
-        lmMul_EE78(&product, cell, &branchMat);
-        lmCopy_EE78(&rotMat, &product);
-        lmCopy_EE78(cell, &rotMat);
+        Mat4MulSetReorderVolatile(&product, cell, &branchMat);
+        Mat4CopySetReorderVolatile(&rotMat, &product);
+        Mat4CopySetReorderVolatile(cell, &rotMat);
     }
 }
 #endif

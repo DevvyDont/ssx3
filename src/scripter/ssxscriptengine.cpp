@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "vu0.h"
 #include "be/beinterface.h"
 #include "scripter/scriptentity.h"
 #include "scripter/scriptobjtransition.h"
@@ -5124,86 +5125,6 @@ static inline void MakeRot_F9F8(sMat_F9F8* r, float* axis, float s, float c)
     r->m[2][2] = tz * z + c;
 }
 
-// out = a * b.
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply).
-static inline void MulMat_F9F8(void* out, const void* a, const void* b)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "lqc2      $vf8, 0x0(%2)\n"
-        "lqc2      $vf9, 0x10(%2)\n"
-        "lqc2      $vf10, 0x20(%2)\n"
-        "lqc2      $vf11, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw  $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw  $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw  $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(out), "r"(a), "r"(b)
-        : "memory");
-}
-
-// m = m * b.
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply).
-static inline void MulIn_F9F8(void* m, const void* b)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf4, 0x0(%0)\n"
-        "lqc2      $vf5, 0x10(%0)\n"
-        "lqc2      $vf6, 0x20(%0)\n"
-        "lqc2      $vf7, 0x30(%0)\n"
-        "lqc2      $vf8, 0x0(%1)\n"
-        "lqc2      $vf9, 0x10(%1)\n"
-        "lqc2      $vf10, 0x20(%1)\n"
-        "lqc2      $vf11, 0x30(%1)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw  $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw  $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw  $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(m), "r"(b)
-        : "memory");
-}
-
 #define ROTATE2_F9F8(mat, axis, angle) \
     { \
         float sinA; \
@@ -5212,7 +5133,7 @@ static inline void MulIn_F9F8(void* m, const void* b)
         sMat_F9F8 rot; \
         MakeRot_F9F8(&rot, axis, sinA, cosA); \
         rot.m[3][3] = 1.0f; \
-        MulIn_F9F8(mat, &rot); \
+        Mat4MulInPlaceSetReorderVolatile(mat, &rot); \
     }
 
 // Each rotation matrix is a block-scoped temporary of the caller.
@@ -5224,7 +5145,7 @@ static inline void MulIn_F9F8(void* m, const void* b)
         sMat_F9F8 rot; \
         MakeRot_F9F8(&rot, axis, sinA, cosA); \
         rot.m[3][3] = 1.0f; \
-        MulMat_F9F8(mat, mat, &rot); \
+        Mat4MulSetReorderVolatile(mat, mat, &rot); \
     }
 
 // PORT: PS2-only VU0 inline asm (matrix-vector product into row 3).
@@ -5290,7 +5211,7 @@ void cScriptObjRider::OnStartObjectUse(int playerID)
     ROTATE2_F9F8(mat, t4vect_ZAxis, -rz);
     ROTATE2_F9F8(mat, t4vect_YAxis, ry);
     ROTATE2_F9F8(mat, t4vect_XAxis, rx);
-    MulMat_F9F8(mat, mat, &localBaseTransform);
+    Mat4MulSetReorderVolatile(mat, mat, &localBaseTransform);
     mBaseRotX += rx;
     mBaseRotY += ry;
     mBaseRotZ += rz;

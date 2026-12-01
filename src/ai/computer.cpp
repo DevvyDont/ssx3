@@ -3540,20 +3540,6 @@ extern "C" float cPath_intersectPath1(void* path, void* a1, void* a2, void* a3, 
 extern "C" float cPath_intersectPath(void* path, void* a1, void* a2, void* a3, int n);
 t4Vector cPath_getPathPos_112A50(void* path, int* inRange, float t) __asm__("cPath_getPathPos");
 
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector vu0Sub_112A50(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__ __volatile__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
 
 /**
  * Picks a better AI path near the rider and moves the rider onto it.
@@ -3593,8 +3579,8 @@ void cRider::checkAIPathSwitch(int keep)
         if (cPath_getLength(paths[i]) - 200.0f < nearParam) {
             continue;
         }
-        t4Vector aheadDelta = vu0Sub_112A50(pos, cPath_getPathPos_112A50(paths[i], 0, nearParam + 796.0f));
-        t4Vector nearDelta = vu0Sub_112A50(*(&mPosition), out);
+        t4Vector aheadDelta = Vec4SubNoClobberVolatile(pos, cPath_getPathPos_112A50(paths[i], 0, nearParam + 796.0f));
+        t4Vector nearDelta = Vec4SubNoClobberVolatile(*(&mPosition), out);
         float dist = Vec4Dot(nearDelta, nearDelta) + Vec4Dot(aheadDelta, aheadDelta);
         if (isComputer() == true) {
             dist = scorePath(paths[i]);

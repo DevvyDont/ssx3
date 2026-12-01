@@ -33,38 +33,6 @@
 INCLUDE_ASM("ai/control/handplantcontrol", cHandplantMotion_gainFocus);
 #ifdef SKIP_ASM
 
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector vu0SubHP(const t4Vector& a, const t4Vector& b)
-{
-    t4Vector r;
-    __asm__ __volatile__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-}
-
-// PORT: PS2-only VU0 inline asm (vector divided by scalar).
-static inline t4Vector vu0DivHP(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__ __volatile__(
-        "mfc1      %1, %3\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %2\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf4, $vf4, Q\n"
-        "sqc2      $vf4, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-    return r;
-}
-
 /**
  * Sets the rider's velocity so it reaches the handplant's spline position in the entry time.
  *
@@ -74,7 +42,7 @@ static inline t4Vector vu0DivHP(const t4Vector& v, float s)
 void cHandplantMotion::gainFocus()
 {
     cRider* rider = this;
-    rider->mVelocity = vu0DivHP(vu0SubHP(SplinePos, rider->mPosition), EnterSec);
+    rider->mVelocity = Vec4DivNoClobberVolatile(Vec4SubNoClobberVolatile(SplinePos, rider->mPosition), EnterSec);
 }
 #endif
 
@@ -4181,24 +4149,6 @@ void cRider::setVelocity(const t4Vector* velocity)
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cRider_getRoot);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm (lqc2/sqc2 matrix copy); the PC port needs a plain 64-byte copy.
-static inline void hpCopyMat(void* dst, const void* src)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(src)
-        : "memory");
-}
 
 /**
  * Copies the rider's 4x4 matrix at +0x160 (0x40 bytes) into @p out.
@@ -4208,7 +4158,7 @@ static inline void hpCopyMat(void* dst, const void* src)
  */
 extern "C" void* cRider_getRoot(void* out, cRider* self)
 {
-    hpCopyMat(out, &self->RiderRoot);
+    Mat4CopySetReorderVolatile(out, &self->RiderRoot);
     return out;
 }
 #endif

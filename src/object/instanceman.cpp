@@ -171,23 +171,6 @@ void cAnimFrame::readFromReplayFrame(cBxReplayFrame* sink)
 INCLUDE_ASM("object/instanceman", cMeshAnimFrame_cMeshAnimFrame);
 #ifdef SKIP_ASM
 
-// PORT: PS2-only VU0 inline asm (4x4 matrix copy through VU0 registers).
-static inline void vu0CopyMat_351480(t4Matrix* d, const t4Matrix* s)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        :
-        : "r"(d), "r"(s)
-        : "memory");
-}
-
 extern t4Matrix t4mat_Identity;
 
 /**
@@ -202,7 +185,7 @@ extern t4Matrix t4mat_Identity;
 cMeshAnimFrame::cMeshAnimFrame(float* src, float time)
     : cAnimFrame(src, time)
 {
-    vu0CopyMat_351480(&FrameMatrix, &t4mat_Identity);
+    Mat4CopyVolatile(&FrameMatrix, &t4mat_Identity);
     AnimRecord = (const tAnimRecord*)src;
     cMeshAnimFrame::update(time);
 }
@@ -390,59 +373,6 @@ void cMeshAnimFrame::update(float time)
 //100%
 INCLUDE_ASM("object/instanceman", cMeshAnimFrame_transform);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply, d = b * a).
-static inline void vu0MulMatIM(t4Matrix* d, const t4Matrix* a, const t4Matrix* b)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "lqc2      $vf8, 0x0(%2)\n"
-        "lqc2      $vf9, 0x10(%2)\n"
-        "lqc2      $vf10, 0x20(%2)\n"
-        "lqc2      $vf11, 0x30(%2)\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        :
-        : "r"(d), "r"(a), "r"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix copy through VU0 registers).
-static inline void vu0CopyMatIM(t4Matrix* d, const t4Matrix* s)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        :
-        : "r"(d), "r"(s)
-        : "memory");
-}
 
 /**
  * Transforms a mesh animation frame's matrix by another matrix.
@@ -456,9 +386,9 @@ void cMeshAnimFrame::transform(t4Matrix* xform)
     t4Matrix* dst = &FrameMatrix;
     t4Matrix productCopy;
     t4Matrix product;
-    vu0MulMatIM(&product, xform, dst);
-    vu0CopyMatIM(&productCopy, &product);
-    vu0CopyMatIM(dst, &productCopy);
+    Mat4MulVolatile(&product, xform, dst);
+    Mat4CopyVolatile(&productCopy, &product);
+    Mat4CopyVolatile(dst, &productCopy);
 }
 #endif
 
@@ -626,11 +556,11 @@ static inline float absIM(float x)
 struct sImMtx {
     float m[4][4];
     sImMtx() {}
-    sImMtx(const sImMtx& o) { vu0CopyMatIM((t4Matrix*)this, (const t4Matrix*)&o); }
+    sImMtx(const sImMtx& o) { Mat4CopyVolatile((t4Matrix*)this, (const t4Matrix*)&o); }
     sImV4 getRow(int i) const { return *(const sImV4*)m[i]; }
     sImMtx& operator=(const sImMtx& o)
     {
-        vu0CopyMatIM((t4Matrix*)this, (const t4Matrix*)&o);
+        Mat4CopyVolatile((t4Matrix*)this, (const t4Matrix*)&o);
         return *this;
     }
 } __attribute__((aligned(16)));
@@ -644,7 +574,7 @@ static inline sImMtx mulScaledIM(const sImMtx& parent, const sImMtx& src, const 
     *(sImV4*)m.m[2] = src.getRow(2);
     *(sImV4*)m.m[3] = src.getRow(3) * s;
     sImMtx r;
-    vu0MulMatIM((t4Matrix*)&r, (const t4Matrix*)&parent, (const t4Matrix*)&m);
+    Mat4MulVolatile((t4Matrix*)&r, (const t4Matrix*)&parent, (const t4Matrix*)&m);
     return r;
 }
 

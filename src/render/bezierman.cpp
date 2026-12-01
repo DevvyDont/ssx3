@@ -308,32 +308,13 @@ struct sGfx_B370 {
 typedef int cQuad_B370 __attribute__((mode(TI)));
 
 
-// PORT: PS2-only VU0 inline asm (lqc2/sqc2 matrix copy).
-static inline void Copy_B370(void* dst, const void* src)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(src)
-        : "memory");
-}
-
 struct sM4_B370 {
     t4Vector r[4];
     sM4_B370() {}
-    sM4_B370(const sM4_B370& o) { Copy_B370(this, &o); }
+    sM4_B370(const sM4_B370& o) { Mat4CopySetReorderVolatile(this, &o); }
     sM4_B370& operator=(const sM4_B370& o)
     {
-        Copy_B370(this, &o);
+        Mat4CopySetReorderVolatile(this, &o);
         return *this;
     }
 };
@@ -441,45 +422,6 @@ static inline int Hash8_B370(int k)
         ^ ((((k >> 24) << 5) + k) >> 24);
 }
 
-// PORT: PS2-only VU0 inline asm (in-place 4x4 matrix multiply m = m * b).
-static inline void MulIn_B370(void* m, const void* b)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf4, 0x0(%0)\n"
-        "lqc2      $vf5, 0x10(%0)\n"
-        "lqc2      $vf6, 0x20(%0)\n"
-        "lqc2      $vf7, 0x30(%0)\n"
-        "lqc2      $vf8, 0x0(%1)\n"
-        "lqc2      $vf9, 0x10(%1)\n"
-        "lqc2      $vf10, 0x20(%1)\n"
-        "lqc2      $vf11, 0x30(%1)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw  $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw  $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw  $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(m), "r"(b)
-        : "memory");
-}
-
 // Multiply m by a rotation of `angle` about `axis`, built in the local matrix r.
 #define ROTATE_B370(m, r, axis, angle)          \
     {                                           \
@@ -514,7 +456,7 @@ static inline void MulIn_B370(void* m, const void* b)
         r.r[1].w = 0.0f;                        \
         r.r[2].w = 0.0f;                        \
         r.r[3].w = 1.0f;                        \
-        MulIn_B370(mm, &r);                     \
+        Mat4MulInPlaceSetReorderVolatile(mm, &r);                     \
     }
 
 struct sPatch_B370 {
@@ -1499,23 +1441,6 @@ struct sTex_D448 {
 };
 extern cPS2GraphicsMan* cGraphicsMan_TheGraphicsMan_D448 __asm__("cGraphicsMan_TheGraphicsMan");
 
-// PORT: PS2-only VU0 inline asm (4x4 matrix copy).
-static inline void CopyMat_D448(void* d, const void* s)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        :
-        : "r"(d), "r"(s)
-        : "memory");
-}
-
 static inline int Tex_D448(tProjTexInfo* l)
 {
     return l->mShdwTexID;
@@ -1571,7 +1496,7 @@ void cPS2BezierMan::addProjectorPasses(int kind, void* tbl, void* patch, int mas
             packetCursor[1] = 0;
             packetCursor[2] = 0x20000000;
             packetCursor[3] = (long)0x6C048080 << 32;
-            CopyMat_D448(packetCursor + 4, &(*(&projTex->mShdwProjMat)));
+            Mat4CopyVolatile(packetCursor + 4, &(*(&projTex->mShdwProjMat)));
             packetCursor[12] = 0;
             packetCursor[13] = (long)(programTable[extra + 6].addr | 0x14000000) << 32;
             packetCursor += 14;

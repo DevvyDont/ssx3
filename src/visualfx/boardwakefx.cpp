@@ -3286,23 +3286,6 @@ INCLUDE_ASM("visualfx/boardwakefx", cLensFxMan_ProcessLens);
 extern "C" void cLightHalo_Process(cLightHalo* part, tViewInfo* viewInfo);
 extern "C" void cSunHalo_Process(void* emit, void* owner, int idx);
 
-// PORT: PS2-only VU0 inline asm (4x4 matrix copy).
-static inline void vu0CopyMatrix3338(t4Matrix* dst, t4Matrix* src)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        :
-        : "r"(dst), "r"(src)
-        : "memory");
-}
-
 /**
  * Prepares one view's halos: stores the view's rectangle, matrix and projection values, then processes the sun and each
  * halo.
@@ -3320,7 +3303,7 @@ void cLensFxMan::ProcessLens(int idx)
     tRect viewRect = ctx->GetViewportWindow();
     self->mViewInfo.mViewRect = viewRect;
     {
-        vu0CopyMatrix3338(&self->mViewInfo.mViewMat, (t4Matrix*)ctx->GetView());
+        Mat4CopyVolatile(&self->mViewInfo.mViewMat, (t4Matrix*)ctx->GetView());
     }
     int i = 0;
     {
@@ -4830,23 +4813,6 @@ struct t4MatrixVu0 : t4Matrix {
 
 
 
-// PORT: PS2-only VU0 inline asm (lqc2/sqc2 matrix copy); the PC port needs a plain 64-byte copy.
-static inline void vu0SetMatrix55D8(t4Matrix& dst, const t4Matrix& o)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        :
-        : "r"(&dst), "r"(&o)
-        : "memory");
-}
-
 // PORT: 128-bit TImode quadword (the PC port needs a 16-byte struct); retail takes the axes' addresses into a register
 // (lui/addiu) before the lqc2, as for a TImode object.
 typedef int cQuad128 __attribute__((mode(TI)));
@@ -4942,7 +4908,7 @@ void cSnowBox::render(const t4Matrix* snowMatrix, float x, float y, float z)
     float y1 = y + 1.0f;
     float z1 = z + 1.0f;
     tSnowBoxData info;
-    vu0SetMatrix55D8(info.mSnowBoxToWorldMatrix, wakeMulMat55D8(*snowMatrix, mBoxMatrix));
+    Mat4CopyVolatile(info.mSnowBoxToWorldMatrix, wakeMulMat55D8(*snowMatrix, mBoxMatrix));
     t4Vector tempVec = Vec4Div(mOffset, mBoxScale);
     info.mParticleOffset = tempVec;
     float red = mColourR * 128.0f;

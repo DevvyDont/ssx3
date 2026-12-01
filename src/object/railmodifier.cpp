@@ -84,60 +84,6 @@ struct sVecK_C0E8 : public t4Vector {
 };
 
 
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply, d = b * a).
-static inline void vu0MulMat_C0E8(t4Matrix* d, const t4Matrix* a, const t4Matrix* b)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "lqc2      $vf8, 0x0(%2)\n"
-        "lqc2      $vf9, 0x10(%2)\n"
-        "lqc2      $vf10, 0x20(%2)\n"
-        "lqc2      $vf11, 0x30(%2)\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        :
-        : "r"(d), "r"(a), "r"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix copy through VU0 registers).
-static inline void vu0CopyMat_C0E8(t4Matrix* d, const t4Matrix* s)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        :
-        : "r"(d), "r"(s)
-        : "memory");
-}
-
 // PORT: PS2-only VU0 inline asm (vector * matrix, row-vector convention).
 static inline t4Vector vu0MtxMul_C0E8(const t4Matrix* m, const t4Vector& v)
 {
@@ -221,7 +167,7 @@ void cRailModifier::buildXform()
     t4Matrix* xform;
     if (Mesh < 0) {
         t4Matrix* selfMat = &XForm;
-        vu0CopyMat_C0E8(selfMat, &model->mat);
+        Mat4CopyVolatile(selfMat, &model->mat);
         xform = selfMat;
     } else {
         float modelScale = model->scale;
@@ -233,7 +179,7 @@ void cRailModifier::buildXform()
         t4Matrix* selfMat = &XForm;
         // links[k].mat / .next read straight off the subscript, k in a local: retail's index-first add, formed once
         int mesh = Mesh;
-        vu0CopyMat_C0E8(selfMat, links[mesh].mat);
+        Mat4CopyVolatile(selfMat, links[mesh].mat);
         xform = selfMat;
         {
         t4Vector rr;
@@ -266,9 +212,9 @@ void cRailModifier::buildXform()
             t4Matrix product;
             t4Matrix* pt2 = &productCopy;
             t4Matrix* pt = &product;
-            vu0MulMat_C0E8(pt, &linkMat, mm);
-            vu0CopyMat_C0E8(pt2, pt);
-            vu0CopyMat_C0E8(mm, pt2);
+            Mat4MulVolatile(pt, &linkMat, mm);
+            Mat4CopyVolatile(pt2, pt);
+            Mat4CopyVolatile(mm, pt2);
             i = links[i].next;
         }
         }
@@ -276,9 +222,9 @@ void cRailModifier::buildXform()
         t4Matrix worldProduct;
         t4Matrix* pt3 = &worldProduct;
         t4Matrix* pt4 = &worldCopy;
-        vu0MulMat_C0E8(pt3, &((sModel_C0E8*)Instance)->mat, xform);
-        vu0CopyMat_C0E8(pt4, &worldProduct);
-        vu0CopyMat_C0E8(xform, pt4);
+        Mat4MulVolatile(pt3, &((sModel_C0E8*)Instance)->mat, xform);
+        Mat4CopyVolatile(pt4, &worldProduct);
+        Mat4CopyVolatile(xform, pt4);
     }
     float swapValue;
     swapValue = XForm.row[0].y;
@@ -346,60 +292,6 @@ void cRailModifier::writeToReplayFrame(cBxReplayFrame* stream)
 INCLUDE_ASM("object/railmodifier", cRailModifier_getInvMat);
 #ifdef SKIP_ASM
 
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply, d = b * a).
-static inline void vu0MulMatC5A0(t4Matrix* d, const t4Matrix* a, const t4Matrix* b)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "lqc2      $vf8, 0x0(%2)\n"
-        "lqc2      $vf9, 0x10(%2)\n"
-        "lqc2      $vf10, 0x20(%2)\n"
-        "lqc2      $vf11, 0x30(%2)\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        :
-        : "r"(d), "r"(a), "r"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix copy through VU0 registers).
-static inline void vu0CopyMatC5A0(t4Matrix* d, const t4Matrix* s)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        :
-        : "r"(d), "r"(s)
-        : "memory");
-}
-
 extern "C" void cInstanceNode_buildMeshMat(void* model, int bone, t4Matrix* out);
 
 /**
@@ -414,9 +306,9 @@ void cRailModifier::getInvMat(t4Matrix* mat)
     t4Matrix* src = (&XForm);
     t4Matrix copy;
     t4Matrix product;
-    vu0MulMatC5A0(&product, mat, src);
-    vu0CopyMatC5A0(&copy, &product);
-    vu0CopyMatC5A0(mat, &copy);
+    Mat4MulVolatile(&product, mat, src);
+    Mat4CopyVolatile(&copy, &product);
+    Mat4CopyVolatile(mat, &copy);
 }
 #endif
 
@@ -840,22 +732,6 @@ void cRigidBody::setW(const t4Vector* newPos)
 INCLUDE_ASM("object/railmodifier", cRigidBody_updateImplicit);
 #ifdef SKIP_ASM
 
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0ScaleRM(const t4Vector& v, float s)
-{
-    t4Vector r;
-    int t;
-    __asm__ __volatile__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-    return r;
-}
-
 
 // InvMOI * L, keeping L's w.
 static inline t4Vector xformRM(cRigidBody* b)
@@ -882,7 +758,7 @@ extern "C" void cRigidBody_updateImplicit(cRigidBody* self);
  */
 void cRigidBody::updateImplicit()
 {
-    V = vu0ScaleRM(P, InvM);
+    V = Vec4ScaleNoClobberVolatile(P, InvM);
     W = xformRM(this);
 }
 #endif
@@ -8216,26 +8092,10 @@ void cPS2DeferManager::writeDefaultState(ulong** pp)
 //100%
 INCLUDE_ASM("object/railmodifier", cPS2DeferManager_findOrAddViewState);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm (64-byte matrix copy).
-static inline void vu0CopyMtx_45B8(void* dst, const void* src)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        :
-        : "r"(dst), "r"(src)
-        : "memory");
-}
 
 struct sM44_45B8 {
     float m[16];
-    sM44_45B8& operator=(const sM44_45B8& o) { vu0CopyMtx_45B8(this, &o); return *this; }
+    sM44_45B8& operator=(const sM44_45B8& o) { Mat4CopyVolatile(this, &o); return *this; }
 } __attribute__((aligned(16)));
 
 struct sV4_45B8 {
@@ -8381,66 +8241,12 @@ extern char vu1_deferProgram1Constants[];
 extern char vu1_deferProgram3Constants[];
 extern int cPS2DeferManager_writeVu1ProgramSetup_initFlag;
 
-// PORT: PS2-only VU0 inline asm (64-byte matrix copy).
-static inline void vu0CopyMtx_4CD0(void* dst, const void* src)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        :
-        : "r"(dst), "r"(src)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply, r = a x b in Sony's sceVu0MulMatrix order).
-static inline void vu0MulMtx_4CD0(void* r, const void* a, const void* b)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "lqc2      $vf8, 0x0(%2)\n"
-        "lqc2      $vf9, 0x10(%2)\n"
-        "lqc2      $vf10, 0x20(%2)\n"
-        "lqc2      $vf11, 0x30(%2)\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        :
-        : "r"(r), "r"(a), "r"(b)
-        : "memory");
-}
-
 // 4x4 matrix whose copies go through VU0.
 struct sMtx_4CD0 {
     float m[16];
     sMtx_4CD0() {}
-    sMtx_4CD0(const sMtx_4CD0& o) { vu0CopyMtx_4CD0(this, &o); }
-    sMtx_4CD0& operator=(const sMtx_4CD0& o) { vu0CopyMtx_4CD0(this, &o); return *this; }
+    sMtx_4CD0(const sMtx_4CD0& o) { Mat4CopyVolatile(this, &o); }
+    sMtx_4CD0& operator=(const sMtx_4CD0& o) { Mat4CopyVolatile(this, &o); return *this; }
     void set(float a0, float a1, float a2, float a3, float b0, float b1, float b2, float b3,
              float c0, float c1, float c2, float c3, float d0, float d1, float d2, float d3)
     {
@@ -8454,7 +8260,7 @@ struct sMtx_4CD0 {
 static inline sMtx_4CD0 operator*(const sMtx_4CD0& a, const sMtx_4CD0& b)
 {
     sMtx_4CD0 r;
-    vu0MulMtx_4CD0(&r, &a, &b);
+    Mat4MulVolatile(&r, &a, &b);
     return r;
 }
 

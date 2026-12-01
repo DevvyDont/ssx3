@@ -647,23 +647,6 @@ extern "C" void tActiveAvalancheNode_end(tActiveAvalancheNode* self, int force);
 extern "C" void cDynamicColourEmitter_update(void* em, void* pos, void* d, void* vel, int alive, float dt);
 extern t4Vector t4vect_Zero_7CA8 __asm__("t4vect_Zero");
 
-// PORT: PS2-only VU0 inline asm (4x4 matrix copy).
-static inline void vu0CopyMatrixCA8(t4Matrix* dst, t4Matrix* src)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        :
-        : "r"(dst), "r"(src)
-        : "memory");
-}
-
 /**
  * Advances one avalanche chunk to a given time.
  *
@@ -685,7 +668,7 @@ bool tActiveAvalancheNode::update(float currTime)
     if (currTime * 30.0f < m_node->m_life) {
         t4Vector* pos = &m_position;
         m_position = fd.pos;
-        vu0CopyMatrixCA8(&m_rotation, &fd.rot);
+        Mat4CopyVolatile(&m_rotation, &fd.rot);
         m_colour = fd.colour;
         tAvalancheNode* nodeData = m_node;
         t4Vector* colour = &m_colour;
@@ -1279,65 +1262,11 @@ extern t4Matrix t4mat_Identity_8A00 __asm__("t4mat_Identity");
 extern t4Vector t4vect_Origin_8A00 __asm__("t4vect_Origin");
 extern "C" void fSinCos(float* s, float* c, float angle);
 
-// PORT: PS2-only VU0 inline asm (matrix copy).
-static inline void CopyMat_8A00(t4Matrix* d, const t4Matrix* s)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        :
-        : "r"(d), "r"(s)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply: a = a * b).
-static inline void MulMat_8A00(t4Matrix* a, const t4Matrix* b)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf4, 0x0(%0)\n"
-        "lqc2      $vf5, 0x10(%0)\n"
-        "lqc2      $vf6, 0x20(%0)\n"
-        "lqc2      $vf7, 0x30(%0)\n"
-        "lqc2      $vf8, 0x0(%1)\n"
-        "lqc2      $vf9, 0x10(%1)\n"
-        "lqc2      $vf10, 0x20(%1)\n"
-        "lqc2      $vf11, 0x30(%1)\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        :
-        : "r"(a), "r"(b)
-        : "memory");
-}
-
 // matrix *= matrix through VU0. Declared to return the matrix by value but there is no return statement (g++ 2.95
 // accepts it); the ignored by-value result is the unwritten 64-byte call temp in the retail frame.
 static inline t4Matrix operator*=(t4Matrix& a, const t4Matrix& b)
 {
-    MulMat_8A00(&a, &b);
+    Mat4MulInPlaceVolatile(&a, &b);
 }
 
 // Rotate m about axis by angle, keeping its translation.
@@ -1346,7 +1275,7 @@ static inline void Rotate_8A00(t4Matrix& m, const t4Vector& axis, float angle)
     t4Matrix old;
     float s;
     float c;
-    CopyMat_8A00(&old, &m);
+    Mat4CopyVolatile(&old, &m);
     t4Vector trans = old.row[3];
     old.row[3] = t4vect_Origin_8A00;
     fSinCos(&s, &c, angle);
@@ -1406,7 +1335,7 @@ void tActiveAvalancheNode::renderLines()
         return;
     }
     t4Matrix matrix;
-    CopyMat_8A00(&matrix, &t4mat_Identity_8A00);
+    Mat4CopyVolatile(&matrix, &t4mat_Identity_8A00);
     PushRS_8A00(GrMan);
     SetBits_8A00(GrMan->m_pCurrentDrawState->m_bitGroups[1], 0x7C, 2, 1);
     if (cAvalanche_m_RenderLines != 0) {
@@ -1792,23 +1721,6 @@ extern tAvalanche* cAvalanche_m_avalancheList;
 
 extern t4Matrix t4mat_Identity_D97A8 __asm__("t4mat_Identity");
 
-// PORT: PS2-only VU0 inline asm (4x4 matrix copy).
-static inline void CopyMatrix_D97A8(t4Matrix* dst, t4Matrix* src)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        :
-        : "r"(dst), "r"(src)
-        : "memory");
-}
-
 extern tActiveAvalancheNode D_act_D97A8[] __asm__("cAvalanche_m_activeNodes");
 
 extern tActiveAvalanche D_slots_D97A8[] __asm__("cAvalanche_m_activeAvalanches");
@@ -1854,14 +1766,14 @@ extern "C" int cAvalanche_triggerAvalanche(int id)
                         slot->m_activeNodeList = act;
                         act->m_lastKeyFrame = 0;
                         act->m_lastKeyFramePosition = n->m_start;
-                        CopyMatrix_D97A8(&act->m_lastKeyFrameRotation, &t4mat_Identity_D97A8);
+                        Mat4CopyVolatile(&act->m_lastKeyFrameRotation, &t4mat_Identity_D97A8);
                         act->m_updateEmitters = 0;
                         {
                             // the instance transform's translation row
                             t4Vector objPosition = *(t4Vector*)&n->m_instance->m_fmTransform.m[3][0];
                             act->m_position = objPosition;
                         }
-                        CopyMatrix_D97A8(&act->m_rotation, &t4mat_Identity_D97A8);
+                        Mat4CopyVolatile(&act->m_rotation, &t4mat_Identity_D97A8);
                         act->m_colour = t4VectorCtor(1.0f, 1.0f, 1.0f, 1.0f);
                         act->calculateScale(0.0f);
                         if (n->m_hasEmitter) {
@@ -1988,47 +1900,6 @@ INCLUDE_ASM("visualfx/avalanche", cAvalanche_getTransform);
 
 extern tActiveAvalancheNode cAvalanche_m_activeNodes[64];
 
-// PORT: PS2-only VU0 inline asm (4x4 matrix copy).
-static inline void vu0CopyMatrixAV(t4Matrix* dst, t4Matrix* src)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        :
-        : "r"(dst), "r"(src)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix times scalar).
-static inline void vu0ScaleMatrixAV(t4Matrix* dst, t4Matrix* src, float s)
-{
-    int t;
-    __asm__ __volatile__(
-        "mfc1      %0, %3\n"
-        "lqc2      $vf4, 0x0(%2)\n"
-        "qmtc2.ni  %0, $vf3\n"
-        "lqc2      $vf5, 0x10(%2)\n"
-        "lqc2      $vf6, 0x20(%2)\n"
-        "lqc2      $vf7, 0x30(%2)\n"
-        "vmulx.xyzw $vf8, $vf4, $vf3x\n"
-        "vmulx.xyzw $vf9, $vf5, $vf3x\n"
-        "vmulx.xyzw $vf10, $vf6, $vf3x\n"
-        "vmulx.xyzw $vf11, $vf7, $vf3x\n"
-        "sqc2      $vf8, 0x0(%1)\n"
-        "sqc2      $vf9, 0x10(%1)\n"
-        "sqc2      $vf10, 0x20(%1)\n"
-        "sqc2      $vf11, 0x30(%1)\n"
-        : "=&r"(t)
-        : "r"(dst), "r"(src), "f"(s)
-        : "memory");
-}
-
 /**
  * Builds the world transform of the active avalanche node bound to an instance.
  *
@@ -2045,8 +1916,8 @@ extern "C" void cAvalanche_getTransform(tInstanceRecord* id, t4Matrix* out)
     for (i = 0; i < 64; i++) {
         tActiveAvalancheNode* node = &cAvalanche_m_activeNodes[i];
         if (node->m_node != 0 && node->m_node->m_instance == id) {
-            vu0CopyMatrixAV(out, &node->m_rotation);
-            vu0ScaleMatrixAV(out, out, node->m_objectScale);
+            Mat4CopyVolatile(out, &node->m_rotation);
+            Mat4ScaleVolatile(out, out, node->m_objectScale);
             out->row[3] = node->m_position;
             return;
         }

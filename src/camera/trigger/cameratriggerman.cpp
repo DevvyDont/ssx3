@@ -1017,37 +1017,18 @@ struct t4VectorCtor : public t4Vector {
     }
 };
 
-// PORT: PS2-only VU0 inline asm (64-byte matrix copy).
-static inline void vu0CopyMtx(t4Matrix* dst, const t4Matrix* src)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(src)
-        : "memory");
-}
-
 struct t4MatrixVU : public t4Matrix {
     t4MatrixVU() {}
-    t4MatrixVU(const t4Matrix& s) { vu0CopyMtx(this, &s); }
-    t4MatrixVU(const t4MatrixVU& s) { vu0CopyMtx(this, &s); }
+    t4MatrixVU(const t4Matrix& s) { Mat4CopySetReorderVolatile(this, &s); }
+    t4MatrixVU(const t4MatrixVU& s) { Mat4CopySetReorderVolatile(this, &s); }
     t4MatrixVU& operator=(const t4Matrix& s)
     {
-        vu0CopyMtx(this, &s);
+        Mat4CopySetReorderVolatile(this, &s);
         return *this;
     }
     t4MatrixVU& operator=(const t4MatrixVU& s)
     {
-        vu0CopyMtx(this, &s);
+        Mat4CopySetReorderVolatile(this, &s);
         return *this;
     }
 } __attribute__((aligned(16)));

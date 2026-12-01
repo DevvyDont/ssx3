@@ -497,25 +497,6 @@ extern "C" tPose tPose_tPose_9828(t4Matrix* m) __asm__("tPose_tPose");
 extern "C" t4Vector cCameraJitterer_getPositionalJitter_9828(char* p, float a, float b) __asm__("cCameraJitterer_getPositionalJitter");
 extern "C" float cCameraJitterer_getRollJitter(void* self);
 
-// PORT: PS2-only VU0 inline asm (64-byte matrix copy).
-static inline void vu0CopyMtx_9828(t4Matrix* dst, const t4Matrix* src)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(src)
-        : "memory");
-}
-
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
 static inline void vu0MulMtx_9828(t4Matrix* dst, const t4Matrix* a, const t4Matrix* b)
 {
@@ -552,27 +533,6 @@ static inline void vu0MulMtx_9828(t4Matrix* dst, const t4Matrix* a, const t4Matr
         ".set reorder\n"
         :
         : "r"(dst), "r"(a), "r"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (row 3 of m = m * v).
-static inline void vu0TransMtx_9828(t4Matrix* m, const t4Vector& v)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2         $vf4, 0x0(%0)\n"
-        "lqc2         $vf5, 0x10(%0)\n"
-        "lqc2         $vf6, 0x20(%0)\n"
-        "lqc2         $vf7, 0x30(%0)\n"
-        "lqc2         $vf8, %1\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(m), "m"(v)
         : "memory");
 }
 
@@ -631,8 +591,8 @@ static inline void RotAxis_9828(t4Matrix* m, const t4Vector& axis, float angle)
 tPose cScriptManualAlgorithm::getPose()
 {
     t4Matrix mat;
-    vu0CopyMtx_9828(&mat, &t4mat_Identity_9828);
-    vu0TransMtx_9828(&mat, Vec4Add(*(&Position),
+    Mat4CopySetReorderVolatile(&mat, &t4mat_Identity_9828);
+    Mat4TranslateLocalSetReorderVolatile(&mat, Vec4Add(*(&Position),
                                  cCameraJitterer_getPositionalJitter_9828((char*)&Jitterer, Heading, Pitch)));
     RotAxis_9828(&mat, t4vect_XAxis_9828, Roll + cCameraJitterer_getRollJitter(&Jitterer));
     RotAxis_9828(&mat, t4vect_YAxis_9828, -Pitch);
@@ -814,25 +774,6 @@ extern "C" tPose tPose_tPose_9F88(t4Matrix* m) __asm__("tPose_tPose");
 extern "C" t4Vector cCameraJitterer_getPositionalJitter_9F88(char* p, float a, float b) __asm__("cCameraJitterer_getPositionalJitter");
 extern "C" float cCameraJitterer_getRollJitter(void* self);
 
-// PORT: PS2-only VU0 inline asm (64-byte matrix copy).
-static inline void vu0CopyMtx_9F88(t4Matrix* dst, const t4Matrix* src)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(src)
-        : "memory");
-}
-
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
 static inline void vu0MulMtx_9F88(t4Matrix* dst, const t4Matrix* a, const t4Matrix* b)
 {
@@ -869,27 +810,6 @@ static inline void vu0MulMtx_9F88(t4Matrix* dst, const t4Matrix* a, const t4Matr
         ".set reorder\n"
         :
         : "r"(dst), "r"(a), "r"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (row 3 of m = m * v).
-static inline void vu0TransMtx_9F88(t4Matrix* m, const t4Vector& v)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2         $vf4, 0x0(%0)\n"
-        "lqc2         $vf5, 0x10(%0)\n"
-        "lqc2         $vf6, 0x20(%0)\n"
-        "lqc2         $vf7, 0x30(%0)\n"
-        "lqc2         $vf8, %1\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(m), "m"(v)
         : "memory");
 }
 
@@ -948,8 +868,8 @@ static inline void RotAxis_9F88(t4Matrix* m, const t4Vector& axis, float angle)
 tPose cScriptPointAlgorithm::getPose()
 {
     t4Matrix mat;
-    vu0CopyMtx_9F88(&mat, &t4mat_Identity_9F88);
-    vu0TransMtx_9F88(&mat, Vec4Add(*(&Position),
+    Mat4CopySetReorderVolatile(&mat, &t4mat_Identity_9F88);
+    Mat4TranslateLocalSetReorderVolatile(&mat, Vec4Add(*(&Position),
                                  cCameraJitterer_getPositionalJitter_9F88((char*)&Jitterer, Heading, Pitch)));
     RotAxis_9F88(&mat, t4vect_XAxis_9F88, Roll + cCameraJitterer_getRollJitter(&Jitterer));
     RotAxis_9F88(&mat, t4vect_YAxis_9F88, -Pitch);
@@ -1201,25 +1121,6 @@ extern "C" tPose tPose_tPose_A868(t4Matrix* m) __asm__("tPose_tPose");
 extern "C" t4Vector cCameraJitterer_getPositionalJitter_A868(char* p, float a, float b) __asm__("cCameraJitterer_getPositionalJitter");
 extern "C" float cCameraJitterer_getRollJitter(void* self);
 
-// PORT: PS2-only VU0 inline asm (64-byte matrix copy).
-static inline void vu0CopyMtx_A868(t4Matrix* dst, const t4Matrix* src)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(src)
-        : "memory");
-}
-
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
 static inline void vu0MulMtx_A868(t4Matrix* dst, const t4Matrix* a, const t4Matrix* b)
 {
@@ -1256,27 +1157,6 @@ static inline void vu0MulMtx_A868(t4Matrix* dst, const t4Matrix* a, const t4Matr
         ".set reorder\n"
         :
         : "r"(dst), "r"(a), "r"(b)
-        : "memory");
-}
-
-// PORT: PS2-only VU0 inline asm (row 3 of m = m * v).
-static inline void vu0TransMtx_A868(t4Matrix* m, const t4Vector& v)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2         $vf4, 0x0(%0)\n"
-        "lqc2         $vf5, 0x10(%0)\n"
-        "lqc2         $vf6, 0x20(%0)\n"
-        "lqc2         $vf7, 0x30(%0)\n"
-        "lqc2         $vf8, %1\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(m), "m"(v)
         : "memory");
 }
 
@@ -1335,8 +1215,8 @@ static inline void RotAxis_A868(t4Matrix* m, const t4Vector& axis, float angle)
 tPose cScriptTargetAlgorithm::getPose()
 {
     t4Matrix mat;
-    vu0CopyMtx_A868(&mat, &t4mat_Identity_A868);
-    vu0TransMtx_A868(&mat, Vec4Add(*(&Position),
+    Mat4CopySetReorderVolatile(&mat, &t4mat_Identity_A868);
+    Mat4TranslateLocalSetReorderVolatile(&mat, Vec4Add(*(&Position),
                                  cCameraJitterer_getPositionalJitter_A868((char*)&Jitterer, Heading, Pitch)));
     RotAxis_A868(&mat, t4vect_XAxis_A868, Roll + cCameraJitterer_getRollJitter(&Jitterer));
     RotAxis_A868(&mat, t4vect_YAxis_A868, -Pitch);

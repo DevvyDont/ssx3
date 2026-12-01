@@ -730,23 +730,6 @@ INCLUDE_ASM("object/movenode", cMoveNode_transferFromOld);
 extern "C" void cMoveNode_transferEffectModifier(cMoveNode* self, cMoveNode* other);
 
 
-// PORT: PS2-only VU0 inline asm (4x4 matrix copy).
-static inline void vu0CopyMatrix_355F10(void* dst, void* src)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        :
-        : "r"(dst), "r"(src)
-        : "memory");
-}
-
 
 /**
  * Takes over an old instance node's effects and transform, then deletes the old node.
@@ -772,7 +755,7 @@ void cMoveNode::transferFromOld(cInstanceNode* srcv)
         return;
     }
     t4Matrix copy;
-    vu0CopyMatrix_355F10(&copy, transform);
+    Mat4CopyVolatile(&copy, transform);
     int keep = Instance->m_iFlags;
     delete srcv;
     Instance->m_iFlags = keep;
@@ -1929,23 +1912,6 @@ INCLUDE_ASM("object/movenode", cParentModifier_updateRootTransform);
 
 extern "C" void cInstanceNode_buildMeshMat(void* model, int bone, t4Matrix* out);
 
-// PORT: PS2-only VU0 inline asm (4x4 matrix copy).
-static inline void vu0CopyMtx_357108(void* dst, void* src)
-{
-    __asm__ __volatile__(
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        :
-        : "r"(dst), "r"(src)
-        : "memory");
-}
-
 // PORT: PS2-only VU0 inline asm (matrix * vector).
 static inline t4Vector vu0MtxApply_357108(t4Matrix* m, t4Vector* v)
 {
@@ -1990,7 +1956,7 @@ void cParentModifier::updateRootTransform()
     cInstanceNode* parentNode = (cInstanceNode*)ParentInst->m_pActiveNode;
     if (((char*)parentNode) != 0) {
         if (parentNode->hasAnimMats() != 0) {
-            vu0CopyMtx_357108(&Transform, (t4Matrix*)parentNode->getAnimMat(Mesh));
+            Mat4CopyVolatile(&Transform, (t4Matrix*)parentNode->getAnimMat(Mesh));
         } else {
             cInstanceNode_buildMeshMat(ParentInst, Mesh, ((&Transform)));
         }
