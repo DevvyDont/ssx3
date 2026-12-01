@@ -87,29 +87,6 @@ extern char str_kT_TITLEFSTrophy[];
 extern char* cFEStateTrophyRoom_eventWidgetNameTable[];
 extern char* cFEStateTrophyRoom_textBlockWidgetNameTable[];
 
-struct sVEntry_43F0 {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
-
-struct sTrophy_43F0 {
-    char pad0[0x48];
-    void* f48;          // 0x48
-    void* f4C;          // 0x4C
-    char pad50[4];
-    int f54;            // 0x54
-    int f58;            // 0x58
-    char pad5C[0x40];
-    int f9C;            // 0x9C
-};
-
-static inline void vcall_43F0(void* o, int slot, int arg)
-{
-    sVEntry_43F0* vt = *(sVEntry_43F0**)((char*)o + 8);
-    vt[slot].fn(vthis(o, vt[slot]), arg);
-}
-
 /**
  * Sets up the trophy room's widgets: the big icon, the stats text, the title and the trophy and event rows.
  *
@@ -131,7 +108,7 @@ void cFEStateTrophyRoom::onWidgetCreate(cUIThing* w)
     }
     if (hashName == GetHashValue32(str_stats)) {
         mpStats = (cUIText*)((void*)w);
-        vcall_43F0(w, 9, 0);
+        w->setVisible(0);
         return;
     }
     if (hashName == GetHashValue32(str_screentitle)) {
@@ -158,8 +135,8 @@ void cFEStateTrophyRoom::onWidgetCreate(cUIThing* w)
             int n = countPeakEvents(mPeakNum, mTrophyType);
             w->mMiscData = i;
             if (n < i) {
-                vcall_43F0(w, 9, 0);
-                vcall_43F0(w, 8, 1);
+                w->setVisible(0);
+                w->setStatic(1);
             } else if (i == 0) {
                 cUIText_setAsciiString((cUIText*)w, cBERewardInterface_getTrophy(cBE_getInterface_Fv(cBE_getBE(), 13),
                                        mPeakNum, mTrophyType)->mNameStringID);
@@ -168,8 +145,8 @@ void cFEStateTrophyRoom::onWidgetCreate(cUIThing* w)
             }
         } else if (hashName == GetHashValue32(cFEStateTrophyRoom_textBlockWidgetNameTable[i])) {
             if (countPeakEvents(mPeakNum, mTrophyType) < i) {
-                vcall_43F0(w, 9, 0);
-                vcall_43F0(w, 8, 1);
+                w->setVisible(0);
+                w->setStatic(1);
             }
         }
     }

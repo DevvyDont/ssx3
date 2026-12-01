@@ -761,8 +761,6 @@ extern "C" bool cBraggingRightsMenu_isItemEnable(cBraggingRightsMenu* self, int 
 struct tARGBInit : tARGB {
     tARGBInit(float a, float r, float g, float b) { A = a; R = r; G = g; B = b; }
 };
-// cUIThing's setColour slot (11), called by hand with the colour as a reference (the slot takes const tARGB*)
-typedef sVEntry<void(void*, const tARGB&)> tSetColourEntry;
 
 /**
  * Colours a bragging-rights panel's rows: the selected row white, the others by their current value.
@@ -788,20 +786,13 @@ void cBraggingRightsMenu::setMenuItemColor()
         }
         if (i == sel) {
             cUIThing* item = mpListBox[i];
-            tSetColourEntry* vt = (tSetColourEntry*)VPTR_OF(cListNode, item);
-            tSetColourEntry* colorEntry = &vt[11];
-            colorEntry->fn(vthis(item, *colorEntry), tARGBInit(1.0f, 1.0f, 1.0f, 1.0f));
+            item->setColour(tARGBInit(1.0f, 1.0f, 1.0f, 1.0f));
         } else if (cUIListBox_getCurrentEntryData(mpListBox[i])) {
             cUIThing* item = mpListBox[i];
-            tSetColourEntry* vt = (tSetColourEntry*)VPTR_OF(cListNode, item);
-            tSetColourEntry* colorEntry = &vt[11];
-            colorEntry->fn(vthis(item, *colorEntry), tARGBInit(1.0f, 0.5921568870544434f, 0.04313725605607033f, 0.0f));
+            item->setColour(tARGBInit(1.0f, 0.5921568870544434f, 0.04313725605607033f, 0.0f));
         } else {
             cUIThing* item = mpListBox[i];
-            tSetColourEntry* vt = (tSetColourEntry*)VPTR_OF(cListNode, item);
-            tSetColourEntry* colorEntry = &vt[11];
-            colorEntry->fn(vthis(item, *colorEntry),
-                           tARGBInit(1.0f, 0.14509804546833038f, 0.027450982481241226f, 0.019607843831181526f));
+            item->setColour(tARGBInit(1.0f, 0.14509804546833038f, 0.027450982481241226f, 0.019607843831181526f));
         }
     }
 }

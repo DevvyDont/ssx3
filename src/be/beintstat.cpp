@@ -445,13 +445,13 @@ INCLUDE_ASM("be/beintstat", cBELibrary_cBELibrary);
 #ifdef SKIP_ASM
 extern "C" void cBELibrary_loadData();
 extern "C" void* cBECharacterInterface_getThis();
-extern "C" void* cBEStatInterface_getThis(void);
+extern "C" cBEStatInterface* cBEStatInterface_getThis(void);
 extern "C" void* cBEBoltInterface_getThis();
 void* cBENewRaceInterface_getThis();
-void* cBENewPlayerInterface_getThis();
+cBENewPlayerInterface* cBENewPlayerInterface_getThis();
 void* cBEOptionInterface_getThis();
 void* cBESaveInterface_getThis();
-void* cBEBAGTInterface_getThis();
+cBEBAGTInterface* cBEBAGTInterface_getThis();
 void* cBENetworkInterface_getThis();
 void* cBEScoreInterface_getThis();
 void* cBEMissionInterface_getThis();
@@ -545,10 +545,10 @@ extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* strcpy2(char* buf, int id);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void cBEProfileLib_init(void* p, int v);
-extern "C" void* cBEStatInterface_getThis(void);
+extern "C" cBEStatInterface* cBEStatInterface_getThis(void);
 int GetHashValue32(char*);
-void* cBENewPlayerInterface_getThis();
-void* cBEBAGTInterface_getThis();
+cBENewPlayerInterface* cBENewPlayerInterface_getThis();
+cBEBAGTInterface* cBEBAGTInterface_getThis();
 extern char str_kT_MEMPlayerName[];
 extern cBECharProfileDB cBELibrary_profileLib[][10];
 
@@ -560,11 +560,6 @@ struct sVEntry_149A88
 };
 
 
-static inline void vreset_149A88(char* o)
-{
-    sVEntry_149A88* vt = *(sVEntry_149A88**)(o + 0xC);
-    vt[2].fn(vthis(o, vt[2]));
-}
 
 /**
  * Resets a player profile to a new one: clears its player entry, names it "Player n", re-initialises its character
@@ -590,9 +585,9 @@ void cBELibrary::newProfile(char idx)
     strcpy2(buf, vt[4].fn(vthis(locale, vt[4]), GetHashValue32(str_kT_MEMPlayerName)));
     sprintf(playerEntry->strUserName, buf, idx + 1);
     cBEProfileLib_init(cBELibrary_profileLib[idx], 1);
-    vreset_149A88((char*)cBENewPlayerInterface_getThis());
-    vreset_149A88((char*)cBEStatInterface_getThis());
-    vreset_149A88((char*)cBEBAGTInterface_getThis());
+    cBENewPlayerInterface_getThis()->discard();
+    cBEStatInterface_getThis()->discard();
+    cBEBAGTInterface_getThis()->discard();
 }
 #endif
 

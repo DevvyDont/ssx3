@@ -273,7 +273,7 @@ void cFEStateMainMenu::onCreateScreen()
     cUIInput* input = mpEngine->mpInput;
     mNumOfCtrl = 0;
     for (int i = 0; i < 2; i++) {
-        input->setPadNum((unsigned char)i); // the original passes the pad number as a byte
+        input->setPadNum(i);
         if (input->isActive()) {
             (*(unsigned char*)&mNumOfCtrl)++;
         }
@@ -420,7 +420,7 @@ void cFEStateMainMenu::onUpdate()
     cUIInput* input = mpEngine->mpInput;
     mNumOfCtrl = 0;
     for (; i < 2; i++) {
-        input->setPadNum((unsigned char)i); // the original passes the pad number as a byte
+        input->setPadNum(i);
         if (input->isActive()) {
             (mNumOfCtrl)++;
         }

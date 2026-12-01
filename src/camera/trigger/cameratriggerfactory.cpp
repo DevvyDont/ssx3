@@ -1851,16 +1851,9 @@ static inline float Wrap_1736E0(float v)
  */
 void cTriggerAlgorithm::update()
 {
-    t4Vector focusPos, riderVel, riderFront;
-    char* riderTarget = (char*)Target;
-    sVEntry<t4Vector(void*)>* vEntry = &(*(sVEntry<t4Vector(void*)>**)riderTarget)[1];
-    ((void (*)(void*, void*))vEntry->fn)(&focusPos, vthis(riderTarget, *vEntry));
-    riderTarget = (char*)Target;
-    vEntry = &(*(sVEntry<t4Vector(void*)>**)riderTarget)[3];
-    ((void (*)(void*, void*))vEntry->fn)(&riderVel, vthis(riderTarget, *vEntry));
-    riderTarget = (char*)Target;
-    vEntry = &(*(sVEntry<t4Vector(void*)>**)riderTarget)[4];
-    ((void (*)(void*, void*))vEntry->fn)(&riderFront, vthis(riderTarget, *vEntry));
+    t4Vector focusPos = Target->getPosition();
+    t4Vector riderVel = Target->getVelocity();
+    t4Vector riderFront = Target->getFront();
     {
         t4Vector scaledVec;
         ScaleTo_1736E0(scaledVec, t4vect_ZAxis_36E0, HeightOffset);
@@ -2255,15 +2248,11 @@ void cBoundedAlgorithm::update()
         lookTarget.z = act->TargetPoint.z;
         lookTarget.w = 1.0f;
     } else {
-        t4Vector leadPos, riderPos, leadOffset, riderFront;
-        // Target's getPosition (slot 1) and getFront (slot 4), called by hand with the result pointer first
-        cCameraTarget* target = Target;
-        sVEntry<void(t4Vector*, void*)>* vEntry = &(*(sVEntry<void(t4Vector*, void*)>**)target)[1];
-        vEntry->fn(&riderPos, vthis(target, *vEntry));
+        t4Vector leadPos;
+        t4Vector riderPos = Target->getPosition();
         float k = LeadDistance;
-        target = Target;
-        vEntry = &(*(sVEntry<void(t4Vector*, void*)>**)target)[4];
-        vEntry->fn(&riderFront, vthis(target, *vEntry));
+        t4Vector leadOffset;
+        t4Vector riderFront = Target->getFront();
         ScaleTo_174200(leadOffset, riderFront, k);
         AddTo_174200(leadPos, riderPos, leadOffset);
         t4Vector heightLift;
@@ -2437,15 +2426,11 @@ void cBoundedAlgorithm::snap(int subjectId)
         lookTarget.z = act->TargetPoint.z;
         lookTarget.w = 1.0f;
     } else {
-        t4Vector leadPos, riderPos, leadOffset, riderFront;
-        // Target's getPosition (slot 1) and getFront (slot 4), called by hand with the result pointer first
-        cCameraTarget* target = Target;
-        sVEntry<void(t4Vector*, void*)>* vEntry = &(*(sVEntry<void(t4Vector*, void*)>**)target)[1];
-        vEntry->fn(&riderPos, vthis(target, *vEntry));
+        t4Vector leadPos;
+        t4Vector riderPos = Target->getPosition();
         float k = LeadDistance;
-        target = Target;
-        vEntry = &(*(sVEntry<void(t4Vector*, void*)>**)target)[4];
-        vEntry->fn(&riderFront, vthis(target, *vEntry));
+        t4Vector leadOffset;
+        t4Vector riderFront = Target->getFront();
         ScaleTo_1744B0(leadOffset, riderFront, k);
         AddTo_1744B0(leadPos, riderPos, leadOffset);
         t4Vector heightLift;
@@ -4504,12 +4489,6 @@ void cSPOKEChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* out)
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cSPOKEChaseAlgorithm_getRiderPosition);
 #ifdef SKIP_ASM
 
-struct sVEb_00177EF8 {
-    short delta;
-    short index;
-    t4Vector (*fn)(void*);
-};
-
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline t4Vector ctScale_00177EF8(const t4Vector& v, float s)
 {
@@ -4542,13 +4521,6 @@ static inline t4Vector ctAdd_00177EF8(const t4Vector& a, const t4Vector& b)
     return r;
 }
 
-static inline t4Vector ctGetB_00177EF8(void* self)
-{
-    char* o2 = *(char**)((char*)self + 0x30);
-    sVEb_00177EF8* e2 = &(*(sVEb_00177EF8**)o2)[1];
-    return e2->fn(vthis(o2, *e2));
-}
-
 /**
  * Returns the point the SPOKE camera follows: 20 % of the rider's slot-5 vector and 80 % of the target position.
  *
@@ -4561,7 +4533,7 @@ t4Vector cSPOKEChaseAlgorithm::getRiderPosition()
 {
     t4Vector* riderPos = Target->Rider->getPosition();
     return ctAdd_00177EF8(ctScale_00177EF8(*riderPos, 0.19999998807907104f),
-                          ctScale_00177EF8(ctGetB_00177EF8(this), 0.800000011920929f));
+                          ctScale_00177EF8(Target->getPosition(), 0.800000011920929f));
 }
 #endif
 
@@ -4666,20 +4638,6 @@ static inline void ctDivEq_7FC0(t4Vector& v, float len)
         : "m"(v), "f"(len));
 }
 
-static inline t4Vector* ctGetA_7FC0(void* self)
-{
-    char* o = *(char**)((char*)self + 0x30);
-    sVEntry<t4Vector*(void*)>* vEntry = &(*(sVEntry<t4Vector*(void*)>**)o)[10];
-    return vEntry->fn(vthis(o, *vEntry));
-}
-
-static inline t4Vector ctGetC_7FC0(void* self)
-{
-    char* o = *(char**)((char*)self + 0x30);
-    sVEntry<t4Vector(void*)>* vEntry = &(*(sVEntry<t4Vector(void*)>**)o)[4];
-    return vEntry->fn(vthis(o, *vEntry));
-}
-
 // PORT: PS2-only VU0 inline asm (vector times scalar, vector by address).
 static inline t4Vector ctScaleP_7FC0(const t4Vector* v, float s)
 {
@@ -4713,12 +4671,12 @@ t4Vector cSPOKEChaseAlgorithm::getDesiredPosition(const t4Vector& in)
 {
     t4Vector dir;
     if (cRider_getMotionState_7FC0(Target->Rider) == MS_Handplant)
-        dir = *ctGetA_7FC0(this);
+        dir = Target->getHandplantSplineTangent();
     else
         dir = in;
     float len = ctLength_7FC0(dir);
     if (len < 0.009999999776482582f)
-        dir = ctGetC_7FC0(this);
+        dir = Target->getFront();
     else
         ctDivEq_7FC0(dir, len);
     t4Vector lookDir = ctAdd_00177EF8_7FC0(ctScale_00177EF8_7FC0(LastLookDir, 0.9599999785423279f),
@@ -5080,9 +5038,6 @@ void cSUPERPIPEChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* 
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cSUPERPIPEChaseAlgorithm_getIdealPosition);
 #ifdef SKIP_ASM
 
-
-struct sVEntry_1785F0 { short delta; short index; t4Vector (*fn)(void*); };
-
 // PORT: PS2-only VU0 inline asm (a - b).
 static inline t4Vector Sub_1785F0(const t4Vector& a, const t4Vector& b)
 {
@@ -5171,13 +5126,6 @@ static inline float Dot_1785F0(const t4Vector& a, const t4Vector& b)
     return r;
 }
 
-static inline t4Vector GetPos_1785F0(char* self)
-{
-    char* o = *(char**)(self + 0x30);
-    sVEntry_1785F0* e = &(*(sVEntry_1785F0**)o)[1];
-    return e->fn(vthis(o, *e));
-}
-
 // The unit declares cSUPERPIPEChaseAlgorithm_getIdealPosition later with its own vector type; bind this body by asm label.
 extern "C" t4Vector cSUPERPIPEChaseAlgorithm_getIdealPosition_impl(char* self) __asm__("cSUPERPIPEChaseAlgorithm_getIdealPosition");
 
@@ -5192,7 +5140,7 @@ extern "C" t4Vector cSUPERPIPEChaseAlgorithm_getIdealPosition_impl(char* self) _
 t4Vector cSUPERPIPEChaseAlgorithm::getIdealPosition()
 {
     t4Vector dir = Normalize_1785F0(Sub_1785F0(Point1, Point2));
-    t4Vector rel = Sub_1785F0(GetPos_1785F0(((char*)this)), Point1);
+    t4Vector rel = Sub_1785F0(Target->getPosition(), Point1);
     t4Vector off = Scale_1785F0(dir, Dot_1785F0(rel, dir) / Dot_1785F0(dir, dir));
     t4Vector res = Sub_1785F0(Add_1785F0(Point1, off), Scale_1785F0(dir, 1500.0f));
     return res;
@@ -5244,12 +5192,6 @@ static inline t4Vector ScaleP_178758(const t4Vector* v, float s)
     return r;
 }
 
-static inline t4Vector CallA_178758(char* self)
-{
-    char* o = *(char**)(self + 0x30);
-    sVEntry<t4Vector(void*)>* vEntry = &(*(sVEntry<t4Vector(void*)>**)o)[1];
-    return vEntry->fn(vthis(o, *vEntry));
-}
 /**
  * Returns the SUPERPIPE camera's ideal look-at point: the target position (slot 1) 100 units lower.
  *
@@ -5257,7 +5199,7 @@ static inline t4Vector CallA_178758(char* self)
  */
 t4Vector cSUPERPIPEChaseAlgorithm::getIdealTargetPos()
 {
-    return Add_178758(CallA_178758((char*)this), ScaleP_178758(&t4vect_ZAxis_8758, -100.0f));
+    return Add_178758(Target->getPosition(), ScaleP_178758(&t4vect_ZAxis_8758, -100.0f));
 }
 #endif
 
@@ -5406,9 +5348,6 @@ void cSUPERPIPEChaseAlgorithm::snap(int id)
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cPOST_RACE_1ChaseAlgorithm_cPOST_RACE_1ChaseAlgorithm);
 #ifdef SKIP_ASM
 
-
-struct sVEntry_1789E8 { short delta; short index; t4Vector (*fn)(void*); };
-
 // PORT: PS2-only VU0 inline asm (a - b).
 static inline t4Vector Sub_1789E8(const t4Vector& a, const t4Vector& b)
 {
@@ -5537,12 +5476,6 @@ static inline float Dot_1789E8(const t4Vector& a, const t4Vector& b)
 
 extern t4Vector t4vect_XAxis_v1789E8 __asm__("t4vect_XAxis");
 
-static inline t4Vector Get_1789E8(char* o, int slot)
-{
-    sVEntry_1789E8* e = &(*(sVEntry_1789E8**)o)[slot];
-    return e->fn(vthis(o, *e));
-}
-
 /**
  * Constructs the post-race chase camera, fixing its start direction from the rider's motion.
  *
@@ -5557,8 +5490,8 @@ cPOST_RACE_1ChaseAlgorithm::cPOST_RACE_1ChaseAlgorithm(cRiderCameraTarget* src)
     t4Vector* startDir = ((&StartDir));
     AlgorithmType = CAMERA_ALGORITHM_CHASE_POST_RACE_1;
     AgeInFrames = 0;
-    t4Vector dir = (Length_1789E8(Get_1789E8(((char*)src), 3)) > 1.0f) ? Normalize_1789E8(Get_1789E8(((char*)src), 3))
-                                                                        : Get_1789E8(((char*)src), 4);
+    t4Vector dir = (Length_1789E8(src->getVelocity()) > 1.0f) ? Normalize_1789E8(src->getVelocity())
+                                                              : src->getFront();
     *startDir = dir;
     StartDir.z = 0.0f;
     float len = Length_1789E8(*(&StartDir));
@@ -5622,12 +5555,6 @@ extern "C" void fSinCos(float* s, float* c, float angle);
 extern t4Vector t4vect_ZAxis;
 extern "C" void cLookAtChaseAlgorithm_setupChaseData(void* self, cChaseSetup* out, float a, float b, float c, float d,
                               float e, float f, float g, float h);
-
-struct sVEv_00178BB0 {
-    short delta;
-    short index;
-    t4Vector (*fn)(void*);
-};
 
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline t4Vector ctScale_00178BB0(const t4Vector& v, float s)
@@ -5728,13 +5655,6 @@ static inline t4Vector AxisAngle_00178BB0(const t4Vector& axis, float angle)
     return q;
 }
 
-static inline t4Vector getPos_00178BB0(char* self)
-{
-    char* o = *(char**)(self + 0x30);
-    sVEv_00178BB0* e = &(*(sVEv_00178BB0**)o)[1];
-    return e->fn(vthis(o, *e));
-}
-
 /**
  * Runs one frame of the post-race camera: a slow side-to-side swing of the eye behind the rider's start direction.
  *
@@ -5757,7 +5677,7 @@ void cPOST_RACE_1ChaseAlgorithm::update()
     angle -= ffloor_00178BB0(angle * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
     t4Vector rotation = AxisAngle_00178BB0(t4vect_ZAxis, angle);
     t4Vector look = ctRot_00178BB0(rotation, *(&StartDir));
-    *(&CamTargetPos) = ctAdd_00178BB0(getPos_00178BB0(((char*)this)), ctScale_00178BB0(t4vect_ZAxis, -3.0f));
+    *(&CamTargetPos) = ctAdd_00178BB0(Target->getPosition(), ctScale_00178BB0(t4vect_ZAxis, -3.0f));
     int multi = SSXApp->Game->AI->NumberOfRidersAllocated >= 2;
     float multiplayerHeight = 0.0f;
     if (multi) {

@@ -126,8 +126,8 @@ void cGameViewMan::updateViewState()
     if (m_uiNumPlayers == 1) {
         return;
     }
-    float w = (float)(unsigned int)GrMan->GetScreenWidth();
-    float screenHeight = (float)(unsigned int)GrMan->GetScreenHeight();
+    float w = (float)GrMan->GetScreenWidth();
+    float screenHeight = (float)GrMan->GetScreenHeight();
     switch (m_GFState) {
     case kGFSM_Gate:
     case kGFSM_Riding:

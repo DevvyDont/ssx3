@@ -2930,12 +2930,11 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_SetDTV);
  * Switches the digital TV output: calls the virtual SetDisplayMode with a 512 x 448 mode (0x200, 0x1C0, 0x18, 0x20,
  * 0x18) and @p enable as the mode id.
  *
- * @param enable  non-zero to enable DTV output (On Tour Enable)
- * @return SetDisplayMode's result
+ * @param enable  true to enable DTV output (On Tour: void SetDTV(bool Enable))
  */
-int cPS2GraphicsMan::SetDTV(int enable)
+void cPS2GraphicsMan::SetDTV(bool enable)
 {
-    return SetDisplayMode(0x200, 0x1C0, 0x18, 0x20, 0x18, enable);
+    SetDisplayMode(0x200, 0x1C0, 0x18, 0x20, 0x18, enable);
 }
 #endif
 
@@ -3310,15 +3309,6 @@ struct sPtMatrix_6C58 {
     float m[4][4];
 } __attribute__((aligned(16)));
 
-
-
-struct sPtVtU6C58 {
-    short delta;
-    short index;
-    unsigned (*fn)(void*);
-};
-
-
 // PORT: the unit declares fSinCos as (s, c, angle); its real parameter order is (angle, s, c).
 extern void SinCos_6C58(float angle, float* s, float* c) __asm__("fSinCos");
 extern "C" float tanf(float x);
@@ -3388,20 +3378,16 @@ void cPS2GraphicsMan::SetViewportPerspective(float fov, float zNear, float zFar)
     }
     mPerspFar = zFar;
     mPerspFov = fov;
-    sPtVtU6C58* vtEntry = &((sPtVtU6C58*)VPTR_OF(cGraphicsMan, this))[11];
-    unsigned height = vtEntry->fn(vthis(this, *vtEntry));
-    vtEntry = &((sPtVtU6C58*)VPTR_OF(cGraphicsMan, this))[10];
-    unsigned width = vtEntry->fn(vthis(this, *vtEntry));
+    unsigned height = GetScreenHeight();
+    unsigned width = GetScreenWidth();
     float aspect = (float)height * 1.3333334f / (float)width;
     float sinFov, cosFov;
     SinCos_6C58(fov, &sinFov, &cosFov);
     float sx = (w * 0.5f) / (sinFov / cosFov);
     float sy = sx * aspect;
     ClampScale6C58(this, sx, sy);
-    vtEntry = &((sPtVtU6C58*)VPTR_OF(cGraphicsMan, this))[10];
-    float offX = 32768.0f - (float)(vtEntry->fn(vthis(this, *vtEntry)) * 8);
-    vtEntry = &((sPtVtU6C58*)VPTR_OF(cGraphicsMan, this))[11];
-    float offY = 32768.0f - (float)(vtEntry->fn(vthis(this, *vtEntry)) * 8);
+    float offX = 32768.0f - (float)(GetScreenWidth() * 8);
+    float offY = 32768.0f - (float)(GetScreenHeight() * 8);
     float zA = (-zscale * zNear) / (zFar - zNear);
     (*(sPtMatrix_6C58*)&mScreenMatrix).m[0][0] = sx * 16.0f;
     (*(sPtMatrix_6C58*)&mScreenMatrix).m[1][0] = 0.0f;
@@ -3433,11 +3419,9 @@ void cPS2GraphicsMan::SetViewportPerspective(float fov, float zNear, float zFar)
     float px = 1.0f / tanf(fov);
     float py = 1.0f / tanf(fov) * aspect2;
     ClampScale6C58(this, px, py);
-    vtEntry = &((sPtVtU6C58*)VPTR_OF(cGraphicsMan, this))[10];
-    float sw = (float)vtEntry->fn(vthis(this, *vtEntry));
+    float sw = (float)GetScreenWidth();
     float cx = (w * 0.5f - sw * 0.5f) + x;
-    vtEntry = &((sPtVtU6C58*)VPTR_OF(cGraphicsMan, this))[11];
-    float sh = (float)vtEntry->fn(vthis(this, *vtEntry));
+    float sh = (float)GetScreenHeight();
     float cy = (viewHeight * 0.5f - sh * 0.5f) + y;
     float zz = (zFar + zNear) / (zFar - zNear);
     float zw = -(2.0f * zFar * zNear) / (zFar - zNear);
@@ -3669,10 +3653,8 @@ void cPS2GraphicsMan::SetViewportOrthographic(float cx, float cy, float fx, floa
     float viewHeight = *(float*)(viewBase + 0x6D2C);
     float zscale;
     ZScale7458(this, zscale);
-    sPtVtU6C58* vtEntry = &((sPtVtU6C58*)VPTR_OF(cGraphicsMan, this))[10];
-    float offX = 32768.0f - (float)(vtEntry->fn(vthis(this, *vtEntry)) * 8);
-    vtEntry = &((sPtVtU6C58*)VPTR_OF(cGraphicsMan, this))[11];
-    float offY = 32768.0f - (float)(vtEntry->fn(vthis(this, *vtEntry)) * 8);
+    float offX = 32768.0f - (float)(GetScreenWidth() * 8);
+    float offY = 32768.0f - (float)(GetScreenHeight() * 8);
     float sx = w / fx * 16.0f;
     float sy = viewHeight / fy * 16.0f;
 
@@ -3713,11 +3695,9 @@ void cPS2GraphicsMan::SetViewportOrthographic(float cx, float cy, float fx, floa
     }
     float px = 2.0f / fx;
     float py = 2.0f / fy;
-    vtEntry = &((sPtVtU6C58*)VPTR_OF(cGraphicsMan, this))[10];
-    float sw = (float)vtEntry->fn(vthis(this, *vtEntry));
+    float sw = (float)GetScreenWidth();
     float ox = (w * 0.5f - sw * 0.5f) + x;
-    vtEntry = &((sPtVtU6C58*)VPTR_OF(cGraphicsMan, this))[11];
-    float sh = (float)vtEntry->fn(vthis(this, *vtEntry));
+    float sh = (float)GetScreenHeight();
     float oy = (viewHeight * 0.5f - sh * 0.5f) + y;
     float zz = 2.0f / (zFar - zNear);
     float zw = -(zFar + zNear) / (zFar - zNear);
@@ -5221,7 +5201,7 @@ void cPS2GraphicsMan::DrawCharModel(const tMdfModelHeader* mdfheader, const char
     if (cRenderToggles_m_DisablePlayerStrips == 0) {
         m_pCurrentDrawState[1] = *(m_pCurrentDrawState);
         (m_pCurrentDrawState)++;
-        ((sVEntry<void(void*, float)>*)VPTR_OF(cGraphicsMan, this))[124].fn(vthis(this, ((sVEntry<void(void*, float)>*)VPTR_OF(cGraphicsMan, this))[124]), 1.0f);
+        InitCharMatrices(1.0f);
         if (mMatricesValid == 0) {
             computeMatrices();
         }
@@ -6626,12 +6606,6 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_SetNewTextureData);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-struct sVE_D0B0 {
-    short delta;
-    short index;
-    void (*fn)(void*, int, void*, int, int, unsigned int, int, int, void*, int);
-};
-
 
 extern char str_unpack[];
 void* operator_new_D0B0(unsigned int, char*, unsigned int, int) __asm__("operator_new__FUi");
@@ -6728,9 +6702,7 @@ void cPS2GraphicsMan::SetNewTextureData(int textureId, const SHAPE* objp, int co
             data = afterHeader;
         fC = obj->flags;
     }
-    sVE_D0B0* slotEntry = &((sVE_D0B0*)VPTR_OF(cGraphicsMan, self))[49];
-    slotEntry->fn(vthis(self, *slotEntry), textureId, data, obj->width, obj->height, fC >> 28, mode, flagB, extra,
-        copyMem);
+    self->SetNewTextureData1(textureId, data, obj->width, obj->height, fC >> 28, mode, flagB, extra, copyMem);
     if (allocated) {
         MEM_free(unpackedCopy);
     }

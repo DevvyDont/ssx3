@@ -376,8 +376,8 @@ public:
         __asm__("cPS2GraphicsMan_SetDisplayMode");
     virtual int GetDisplayMode(int width, int height, unsigned int bpp, unsigned int clutBpp, int fmt, int id)
         __asm__("cPS2GraphicsMan_GetDisplayMode"); // slot 123: [R] cPS2GraphicsMan_GetDisplayMode
-    // slot 124: [R] cPS2GraphicsMan_InitCharMatrices
-    virtual void InitCharMatrices() __asm__("cPS2GraphicsMan_InitCharMatrices");
+    // slot 124: [R] cPS2GraphicsMan_InitCharMatrices; [U] its one caller (DrawCharModel) passes 1.0f in $f12
+    virtual void InitCharMatrices(float scale) __asm__("cPS2GraphicsMan_InitCharMatrices");
 
     // Methods bound to their retail symbols by asm labels.
     tARGB getConstantColour(tARGB v, int idx) __asm__("cPS2GraphicsMan_getConstantColour"); // v unused
@@ -410,7 +410,7 @@ public:
     virtual void Purge() __asm__("cPS2GraphicsMan_Purge");
     virtual bool SetDisplayMode1(int idx) __asm__("cPS2GraphicsMan_SetDisplayMode1");
     virtual const char* GetDisplayModeName(int mode) __asm__("cPS2GraphicsMan_GetDisplayModeName");
-    virtual int SetDTV(int enable) __asm__("cPS2GraphicsMan_SetDTV");
+    virtual void SetDTV(bool enable) __asm__("cPS2GraphicsMan_SetDTV");
     virtual void PushViewport() __asm__("cPS2GraphicsMan_PushViewport");
     virtual void PopViewport() __asm__("cPS2GraphicsMan_PopViewport");
     virtual float GetViewportFOV() __asm__("cPS2GraphicsMan_GetViewportFOV");
@@ -434,8 +434,8 @@ public:
     virtual void loadexecpurge() __asm__("cPS2GraphicsMan_loadexecpurge");
     virtual int GetNumDisplayModes() __asm__("cPS2GraphicsMan_GetNumDisplayModes__FPv");
     virtual int GetDisplayMode1() __asm__("cPS2GraphicsMan_GetDisplayMode1__FPv");
-    virtual int GetScreenWidth() __asm__("cPS2GraphicsMan_GetScreenWidth");
-    virtual int GetScreenHeight() __asm__("cPS2GraphicsMan_GetScreenHeight");
+    virtual unsigned int GetScreenWidth() __asm__("cPS2GraphicsMan_GetScreenWidth");
+    virtual unsigned int GetScreenHeight() __asm__("cPS2GraphicsMan_GetScreenHeight");
     virtual const tTVDisplayFormat* GetTVDisplayFormat() __asm__("cPS2GraphicsMan_GetTVDisplayFormat__FPv");
     virtual void* GetIrradiance() __asm__("cPS2GraphicsMan_GetIrradiance__FPv");
     virtual int getCurrentFrameCount() __asm__("cPS2GraphicsMan_getCurrentFrameCount__FPv");

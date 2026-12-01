@@ -365,8 +365,7 @@ void cOVState_MAP::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
             mSelectedSessionPoint = pWidget->mMiscData;
             setupPopup();
             cUIThing* confirmNo = cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32(str_ConfirmMenu_No));
-            tSetColourSlot* vt = (tSetColourSlot*)VPTR_OF(cListNode, confirmNo);
-            vt[11].fn(vthis(confirmNo, vt[11]), tMapColour(1.0f, 0.0f, 0.0f, 0.0f));
+            confirmNo->setColour(tMapColour(1.0f, 0.0f, 0.0f, 0.0f));
         }
         break;
     case cUIState::kONPREV:

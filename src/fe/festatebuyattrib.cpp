@@ -793,19 +793,6 @@ extern char str_high_down[];
 extern char str_race_down[];
 extern char str_free_down[];
 
-struct sVEi_56C8 {
-    short delta;
-    short index;
-    int (*fn)(void*);
-};
-
-
-static inline int wantCall_56C8(char* w, int slot)
-{
-    sVEi_56C8* vt = *(sVEi_56C8**)(w + 8);
-    return vt[slot].fn(vthis(w, vt[slot]));
-}
-
 static inline void playFrame_56C8(cFEStateCareerStats* s, char* name)
 {
     unsigned short frame = cUIScreen_getFrameByLabel((cUIScreen*)((void*)s->mpScreen), GetHashValue32(name));
@@ -829,14 +816,14 @@ bool cFEStateCareerStats::onInputBegin(cUIInput* w)
 {
     int msg = 0;
     int handled = 0;
-    if (wantCall_56C8(((char*)w), 19)) {
+    if (w->isLeft()) {
         playFrame_56C8((this), str_hll);
         msg = 1;
         handled = 1;
         if (--mStatsState < 0) {
             mStatsState = cFEStateCareerStats::kCareerStats_RidersBest;
         }
-    } else if (wantCall_56C8(((char*)w), 20)) {
+    } else if (w->isRight()) {
         playFrame_56C8((this), str_hlr);
         msg = 1;
         handled = 1;
@@ -849,7 +836,7 @@ bool cFEStateCareerStats::onInputBegin(cUIInput* w)
         setupLayout();
     }
     if (mStatsState == cFEStateCareerStats::kCareerStats_Highlights) {
-        if (wantCall_56C8(((char*)w), 17)) {
+        if (w->isUp()) {
             if (mTopHighlightNumber > 0) {
                 mTopHighlightNumber--;
                 setupHighlightsList();
@@ -859,7 +846,7 @@ bool cFEStateCareerStats::onInputBegin(cUIInput* w)
             } else {
                 msg = 4;
             }
-        } else if (wantCall_56C8(((char*)w), 18)) {
+        } else if (w->isDown()) {
             if (mTopHighlightNumber + 3 < 0x18) {
                 mTopHighlightNumber++;
                 setupHighlightsList();
@@ -871,7 +858,7 @@ bool cFEStateCareerStats::onInputBegin(cUIInput* w)
             }
         }
     } else if (mStatsState == cFEStateCareerStats::kCareerStats_Race_PlatMedals) {
-        if (wantCall_56C8(((char*)w), 17)) {
+        if (w->isUp()) {
             if (mTopRaceEvent > 0) {
                 mTopRaceEvent--;
                 setupRacePlatinumMedalsList();
@@ -881,7 +868,7 @@ bool cFEStateCareerStats::onInputBegin(cUIInput* w)
             } else {
                 msg = 4;
             }
-        } else if (wantCall_56C8(((char*)w), 18)) {
+        } else if (w->isDown()) {
             if (mTopRaceEvent + 5 < mTotalRaceEvent) {
                 handled = 1;
                 mTopRaceEvent++;
@@ -893,7 +880,7 @@ bool cFEStateCareerStats::onInputBegin(cUIInput* w)
             }
         }
     } else if (mStatsState == cFEStateCareerStats::kCareerStats_FS_PlatMedals) {
-        if (wantCall_56C8(((char*)w), 17)) {
+        if (w->isUp()) {
             if (mTopFreestyleEvent > 0) {
                 mTopFreestyleEvent--;
                 setupFSPlatinumMedalsList();
@@ -903,7 +890,7 @@ bool cFEStateCareerStats::onInputBegin(cUIInput* w)
             } else {
                 msg = 4;
             }
-        } else if (wantCall_56C8(((char*)w), 18)) {
+        } else if (w->isDown()) {
             if (mTopFreestyleEvent + 5 < mTotalFreestyleEvent) {
                 handled = 1;
                 mTopFreestyleEvent++;

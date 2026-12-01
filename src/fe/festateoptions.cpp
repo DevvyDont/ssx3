@@ -593,22 +593,12 @@ extern int cFEStateOptions_gameChangedFlag;
 
 extern tBEOptionDB cBEOptionInterface_mOption; // [O] cBEOptionInterface::mOption (be/beintoption.h)
 
-struct sVE_189610a {
-    short delta;
-    short index;
-    int (*fn)(void*, int);
-};
 
 static inline int Is_189610(int id, char* s)
 {
     return id == GetHashValue32(s);
 }
 
-static inline int GetOpt_189610(char* w, int i)
-{
-    sVE_189610a* vt = *(sVE_189610a**)(w + 8);
-    return vt[23].fn(vthis(w, vt[23]), i);
-}
 
 static inline tBEOptionDB Cfg_189610()
 {
@@ -641,16 +631,16 @@ void cFEStateOptionsGame::onPopupEvent(cUIState* popup, unsigned int event)
         break;
     case cUIState::kONPOPUPDESTROY:
         if (Is_189610(popup->mHashName, str_111resetopts)) {
-            if (GetOpt_189610(((char*)popup), 2)) {
+            if (popup->getData(2)) {
                 cBEOptionInterface_defaultGame(iface);
                 cFEStateOptions_gameChangedFlag = 1;
                 updateWidget();
                 cSSXAudio_OpenSpeechLanguage(cAudioInterface_bxAudio(), 1);
             }
         } else if (Is_189610(popup->mHashName, str_24screen_position)) {
-            if (GetOpt_189610(((char*)popup), 2)) {
-                int hzOffset = GetOpt_189610(((char*)popup), 0);
-                int vtOffset = GetOpt_189610(((char*)popup), 1);
+            if (popup->getData(2)) {
+                int hzOffset = (int)popup->getData(0);
+                int vtOffset = (int)popup->getData(1);
                 tBEOptionDB* gameOptions = &cBEOptionInterface_mOption;
                 cFEStateOptions_gameChangedFlag = 1;
                 gameOptions->iHzDelta = hzOffset;
@@ -663,7 +653,7 @@ void cFEStateOptionsGame::onPopupEvent(cUIState* popup, unsigned int event)
                 (*pf)(thisp, Cfg_189610().iHzDelta, Cfg_189610().iVtDelta);
             }
         } else if (popup->mHashName == cFEPopupVideoCalibration::kStateID) {
-            if (GetOpt_189610(((char*)popup), 2)) {
+            if (popup->getData(2)) {
                 cBEOptionInterface_defaultGame(iface);
                 cFEStateOptions_gameChangedFlag = 1;
                 updateWidget();
@@ -1046,22 +1036,11 @@ struct sSndCfg_18A3D8 {
 // PORT: cBEOptionInterface_mOption is viewed with different types across the unit; view bound by asm label
 extern sSndCfg_18A3D8 cBEOptionInterface_mOption_18A3D8 __asm__("cBEOptionInterface_mOption");
 
-struct sVE_18A3D8 {
-    short delta;
-    short index;
-    int (*fn)(void*, int);
-};
-
 static inline int Is_18A3D8(int id, char* s)
 {
     return id == GetHashValue32(s);
 }
 
-static inline int GetOpt_18A3D8(char* w, int i)
-{
-    sVE_18A3D8* vt = *(sVE_18A3D8**)(w + 8);
-    return vt[23].fn(vthis(w, vt[23]), i);
-}
 
 static inline sSndCfg_18A3D8 Cfg_18A3D8()
 {
@@ -1092,7 +1071,7 @@ void cFEStateOptionsSound::onPopupEvent(cUIState* popup, unsigned int event)
         break;
     case cUIState::kONPOPUPDESTROY:
         if (Is_18A3D8(popup->mHashName, str_111resetopts)) {
-            if (GetOpt_18A3D8(((char*)popup), 2)) {
+            if (popup->getData(2)) {
                 cBEOptionInterface_defaultSound(iface);
                 setSoundMode(cBEOptionInterface_mOption_18A3D8.output);
                 cSSXAudio_ApplyMusicVolume(cAudioInterface_bxAudio(), Cfg_18A3D8().sfxVol);

@@ -326,8 +326,7 @@ void cFEPopupScreenPos::onUpdate()
 {
     cUIInput* in = (cUIInput*)((char*)mpEngine->mpInput);
     for (int i = 0; i < 2; i++) {
-        sVEntry<void(void*, unsigned char)>* vt = (sVEntry<void (void*, unsigned char)>*)VPTR_OF(cUIInput, in);
-        vt[44].fn(vthis(in, vt[44]), i);
+        in->setPadNum(i);
         if (in->keyPressed() == 0) {
             continue;
         }
@@ -4352,11 +4351,11 @@ INCLUDE_ASM("fe/fepopupmisc", cUIInput_setPadNum__FPvi);
 /**
  * Sets the controller pad number of a UI input object.
  *
- * @param val  pad number, stored as a byte at offset 4
+ * @param val  pad number (On Tour: unsigned char num)
  */
-void cUIInput::setPadNum(int val)
+void cUIInput::setPadNum(unsigned char val)
 {
-    mPadNum = (char)val;
+    mPadNum = val;
 }
 #endif
 

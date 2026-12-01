@@ -67,8 +67,7 @@ void cFEStateProfileSelect::onWidgetEvent(cUIThing* menu, unsigned int msg)
         return;
     switch (msg) {
     case cUIState::kONNEXT: {
-        tSetColourSlot* vt = (tSetColourSlot*)VPTR_OF(cListNode, menu);
-        vt[11].fn(vthis(menu, vt[11]), tARGBInit(1.0f, 1.0f, 0.0f, 0.0f));
+        menu->setColour(tARGBInit(1.0f, 1.0f, 0.0f, 0.0f));
         cUICustomInterface* custom = mpEngine->mpCustom;
         void* nextState = custom->getNextState((cUIState*)this, menu->mMiscData);
         if (nextState != 0)
@@ -83,13 +82,11 @@ void cFEStateProfileSelect::onWidgetEvent(cUIThing* menu, unsigned int msg)
         break;
     }
     case cUIState::kONGAINFOCUS: {
-        tSetColourSlot* vt = (tSetColourSlot*)VPTR_OF(cListNode, menu);
-        vt[11].fn(vthis(menu, vt[11]), tARGBInit(1.0f, 0.0f, 1.0f, 0.0f));
+        menu->setColour(tARGBInit(1.0f, 0.0f, 1.0f, 0.0f));
         break;
     }
     case cUIState::kONLOSEFOCUS: {
-        tSetColourSlot* vt = (tSetColourSlot*)VPTR_OF(cListNode, menu);
-        vt[11].fn(vthis(menu, vt[11]), tARGBInit(1.0f, 1.0f, 1.0f, 1.0f));
+        menu->setColour(tARGBInit(1.0f, 1.0f, 1.0f, 1.0f));
         break;
     }
     }

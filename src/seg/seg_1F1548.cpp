@@ -2693,7 +2693,7 @@ struct t4VectorRef : t4Vector {
 void cSunHalo::RenderLens()
 {
     // the screen size converts as unsigned (cvt with the 2^32 fix-up), as retail does
-    float cx = (float)(unsigned int)GrMan->GetScreenWidth() * 0.5f;
+    float cx = (float)GrMan->GetScreenWidth() * 0.5f;
     float cy = (float)(unsigned int)GrMan->GetScreenHeight() * 0.5f;
     t2Vector center(cx, cy);
     t2Vector sun(mScreenPosition.x, mScreenPosition.y);

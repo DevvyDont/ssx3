@@ -3028,16 +3028,6 @@ struct sUIObj_2452D8 {
     char pad49[7];
 };
 
-struct sRVEntry_2452D8 {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
-struct sRCtx_2452D8 {
-    char pad[0x10D8];
-    sRVEntry_2452D8* vt;
-};
-
 static inline int isHash_2452D8(int id, char* s)
 {
     return id == GetHashValue32(s);
@@ -3074,7 +3064,7 @@ extern "C" void cFEStateProgressive_onWidgetEvent(cUIState* self, char* msg, int
     if (isHash_2452D8(*(int*)(msg + 0x38), str_yes_c)) {
         sUIObj_2452D8* newState = newUIObj_2452D8(self, 0);
         cUIStateStack_push(&self->mpEngine->mStateStack, newState);
-        ((sRVEntry_2452D8*)VPTR_OF(cGraphicsMan, cGraphicsMan_TheGraphicsMan))[8].fn(vthis(cGraphicsMan_TheGraphicsMan, ((sRVEntry_2452D8*)VPTR_OF(cGraphicsMan, cGraphicsMan_TheGraphicsMan))[8]), 1);
+        cGraphicsMan_TheGraphicsMan->SetDTV(1);
     } else {
         sUIObj_2452D8* newState = newUIObj_2452D8(self, 1);
         cUIStateStack_push(&self->mpEngine->mStateStack, newState);

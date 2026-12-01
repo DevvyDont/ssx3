@@ -207,8 +207,7 @@ void cFEStateUberTrick::updateTrickMenu()
     btnPos0 = *(t3Vector*)&instBtn0->mPosition;
     btnPos1 = *(t3Vector*)(instBtn1 + 0x44);
     btnPos2 = *(t3Vector*)&instBtn2->mPosition;
-    sUIVtP_3DE0* vt0 = (sUIVtP_3DE0*)VPTR_OF(cListNode, instBtn0);
-    vt0[20].fn(vthis(instBtn0, vt0[20]), &btnSize0);
+    instBtn0->getSize(&btnSize0);
     sUIVtP_3DE0* vt1 = *(sUIVtP_3DE0**)(instBtn1 + 8);
     vt1[20].fn(vthis(instBtn1, vt1[20]), &btnSize1);
     sUIVtP_3DE0* vt2 = (sUIVtP_3DE0*)VPTR_OF(cListNode, instBtn2);

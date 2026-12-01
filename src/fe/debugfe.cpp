@@ -2699,13 +2699,12 @@ INCLUDE_ASM("fe/debugfe", cFEInput_setPadNum);
  *
  * Stores @p idx (+0x4) and SSXApp's cInput for that pad (SSXApp +0xB0 + 4 * idx) in the input pointer (+0x18).
  *
- * @param idx  the pad number (used as a byte)
+ * @param idx  the pad number
  */
-void cFEInput::setPadNum(int idx)
+void cFEInput::setPadNum(unsigned char idx)
 {
-    unsigned char controllerNum = idx;
-    int controllerInput = (int)SSXApp->Inputs[controllerNum];
-    mPadNum = controllerNum;
+    int controllerInput = (int)SSXApp->Inputs[idx];
+    mPadNum = idx;
     mpInput = (cInput*)controllerInput;
 }
 #endif

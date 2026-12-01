@@ -533,8 +533,7 @@ extern "C" void cUIStateDisplayModePopup_onUpdate(cUIStateDisplayModePopup* self
                     noButton->setStatic(1);
                 }
                 cPS2GraphicsMan* ps2GraphicsMan = cGraphicsMan_TheGraphicsMan;
-                sVEntry<void(void*, int)>* vt3 = (sVEntry<void(void*, int)>*)VPTR_OF(cGraphicsMan, ps2GraphicsMan);
-                vt3[8].fn(vthis(ps2GraphicsMan, vt3[8]), 0);
+                ps2GraphicsMan->SetDTV(0);
             }
         }
     }

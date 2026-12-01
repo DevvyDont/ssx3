@@ -201,21 +201,6 @@ void cFEStateCharSelect::onUpdate()
 //100%
 INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_onInputBegin);
 #ifdef SKIP_ASM
-struct sPadVtI_1450 { short delta; short index; int (*fn)(void*); };
-struct sPadVtF_1450 { short delta; short index; float (*fn)(void*); };
-
-static inline int padBtn_1450(char* pad, int slot)
-{
-    sPadVtI_1450* vt = *(sPadVtI_1450**)(pad + 8);
-    return vt[slot].fn(vthis(pad, vt[slot]));
-}
-
-static inline float padAxis_1450(char* pad, int slot)
-{
-    sPadVtF_1450* vt = *(sPadVtF_1450**)(pad + 8);
-    return vt[slot].fn(vthis(pad, vt[slot]));
-}
-
 static inline float wrapHi_1450(float a)
 {
     while (a >= 360.0f)
@@ -249,8 +234,8 @@ static inline float clamp_1450(float v, float lo, float hi)
 bool cFEStateCharSelect::onInputBegin(cUIInput* pInput)
 {
     int changed = 0;
-    if (padBtn_1450(((char*)pInput), 35)) {
-        mPlayerRotation += padAxis_1450(((char*)pInput), 38) * 3.0f;
+    if (pInput->isCamRotate()) {
+        mPlayerRotation += pInput->getCamRotate() * 3.0f;
         if (mPlayerRotation >= 360.0f) {
             float angle = mPlayerRotation;
             do
@@ -270,12 +255,12 @@ bool cFEStateCharSelect::onInputBegin(cUIInput* pInput)
         }
         changed = 1;
     }
-    if (padBtn_1450(((char*)pInput), 33)) {
-        mZoom = clamp_1450(mZoom + padAxis_1450(((char*)pInput), 36) * -0.10000000149011612f, 0.0f, 1.0f);
+    if (pInput->isCamZoom()) {
+        mZoom = clamp_1450(mZoom + pInput->getCamZoom() * -0.10000000149011612f, 0.0f, 1.0f);
         changed = 1;
     }
-    if (padBtn_1450(((char*)pInput), 34)) {
-        mPan = clamp_1450(mPan + padAxis_1450(((char*)pInput), 37) * -0.10000000149011612f, -1.0f, 1.0f);
+    if (pInput->isCamPan()) {
+        mPan = clamp_1450(mPan + pInput->getCamPan() * -0.10000000149011612f, -1.0f, 1.0f);
         changed = 1;
     }
     return changed;
@@ -830,32 +815,8 @@ extern char str_arrowright[];
 extern char str_nametext[];
 extern char str_empty_d[];
 extern char* cFEStateCheatCharSelect_picWidgetNameTable[];
-extern char gBigSize[];
+extern t3Vector gBigSize;
 extern "C" void cUIMenu_setScrollableMenu(void* w, unsigned char n);
-
-struct sCWVt_2460 { short delta; short index; void (*fn)(void*, int); };
-// A widget as this function reads it: member names cUIThing's (ui/uithing.h) and, for the picture slots, cUIIcon's
-// (ui/uiicon.h); a view because the calls go through the widget's vtable by slot.
-struct sCW_2460 {
-    int f0;
-    int f4;
-    sCWVt_2460* vt;             // 0x8
-    int fC;
-    int f10;
-    unsigned mOrientation : 1;  // 0x14 tAttrThing::mOrientation
-    unsigned b1 : 31;
-    int mMiscData;              // 0x18
-    char pad1C[0x38 - 0x1C];
-    int mHashName;              // 0x38
-    char pad3C[0x78 - 0x3C];
-    int mTextureID;             // 0x78
-    int mpTextureElem;          // 0x7C
-};
-
-static inline void vcall_2460(sCW_2460* w, int k, int v)
-{
-    w->vt[k].fn(vthis(w, w->vt[k]), v);
-}
 
 /**
  * Binds the cheat-character select widgets: picture menu, arrows, name text and picture slots.
@@ -868,48 +829,45 @@ static inline void vcall_2460(sCW_2460* w, int k, int v)
  */
 void cFEStateCheatCharSelect::onWidgetCreate(cUIThing* pWidget)
 {
-    sCW_2460* w = (sCW_2460*)pWidget;
-    int hashName = w->mHashName;
+    int hashName = pWidget->mHashName;
     if (hashName == GetHashValue32(str_6pics)) {
-        mpMenu = (cUIMenu*)w;
-        w->mMiscData = 0;
-        ((sCW_2460*)mpMenu)->mOrientation = 0;
-        if (mNumCharacters >= 6) cUIMenu_setScrollableMenu(((sCW_2460*)mpMenu), mNumCharacters);
+        mpMenu = (cUIMenu*)pWidget;
+        pWidget->mMiscData = 0;
+        mpMenu->mAttr.mOrientation = 0;
+        if (mNumCharacters >= 6) cUIMenu_setScrollableMenu(mpMenu, mNumCharacters);
         return;
     }
     if (hashName == GetHashValue32(str_arrowleft)) {
-        mpArrowPrev = (cUIThing*)w;
-        vcall_2460(w, 9, mNumCharacters >= 7);
+        mpArrowPrev = pWidget;
+        pWidget->setVisible(mNumCharacters >= 7);
         return;
     }
     if (hashName == GetHashValue32(str_arrowright)) {
-        mpArrowNext = (cUIThing*)w;
-        vcall_2460(w, 9, mNumCharacters >= 7);
+        mpArrowNext = pWidget;
+        pWidget->setVisible(mNumCharacters >= 7);
         return;
     }
     if (hashName == GetHashValue32(str_nametext)) {
-        mpNameWidget = (cUIText*)w;
-        cUIText_setAsciiString((cUIText*)w, str_empty_d);
+        mpNameWidget = (cUIText*)pWidget;
+        cUIText_setAsciiString((cUIText*)pWidget, str_empty_d);
         return;
     }
     int i = 0;
     char** tb = cFEStateCheatCharSelect_picWidgetNameTable;
-    sCW_2460** sp = ((sCW_2460**)&mpCharWidget[0]);
+    cUIIcon** sp = &mpCharWidget[0];
     for (; i < 6; sp++, tb++, i++) {
         if (hashName == GetHashValue32(*tb)) {
-            *sp = w;
-            w->mMiscData = i;
+            *sp = (cUIIcon*)pWidget;
+            pWidget->mMiscData = i;
             if (i == 0) {
-                sVEntry<void(void*, void*)>* vtEntry = &((sVEntry<void(void*,
-                        void*)>*)((sCW_2460*)mpCharWidget[0])->vt)[21];
-                vtEntry->fn((char*)mpCharWidget[0] + vtEntry->delta, gBigSize);
+                mpCharWidget[0]->setSize(&gBigSize);
             }
             if (i >= mNumCharacters) {
-                vcall_2460(*sp, 9, 0);
-                vcall_2460(*sp, 8, 1);
+                (*sp)->setVisible(0);
+                (*sp)->setStatic(1);
             } else {
-                sCW_2460* sl = *sp;
-                sl->mpTextureElem = (&((int*)&mpCharElem[0])[0])[i];
+                cUIIcon* sl = *sp;
+                sl->mpTextureElem = (&mpCharElem[0])[i];
                 sl->mTextureID = -1;
             }
         }
@@ -928,7 +886,6 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" void cBENewPlayerInterface_setPlayerCheatCharID(void* iface, int rider, int id);
 extern "C" void cUIStateStack_pop(void*, int);
 extern char gSmallSize[];
-extern char gBigSize[];
 
 
 /**
@@ -952,7 +909,7 @@ void cFEStateCheatCharSelect::onWidgetEvent(cUIThing* menu, unsigned int msg)
     }
     case cUIState::kONGAINFOCUS: {
         int sel = menu->mMiscData + mpMenu->mScrollItemOffset;
-        menu->setSize((const t3Vector*)gBigSize);
+        menu->setSize(&gBigSize);
         cUIText_setAsciiString(mpNameWidget, mpCharNames[sel]);
         break;
     }

@@ -98,41 +98,12 @@ struct sRS_AE00 {
     short pad12;
 };
 
-struct sVEnt_AE00 {
-    short delta;
-    short index;
-    void (*fn)(void*, int, void*, int);
-};
-
 struct sCtx_AE00 {
     char pad[0xE84];
     sRS_AE00* top;              // 0xE84
-    char pad_E88[0x10D8 - 0xE88];
-    sVEnt_AE00* vt;             // 0x10D8
 };
-
-
-struct sVert_AE00 {
-    float u, v, q, f0C;         // 0x00
-    int r, g, b, a;             // 0x10
-    t4Vector pos;              // 0x20
-    sVert_AE00() {}
-};
-
-
-
-typedef void (*fnV_AE00)(void*);
-typedef void (*fnRect_AE00)(void*, int, int, float, float, float, float, float, float);
-typedef void (*fnP_AE00)(void*, void*);
 
 static inline sCtx_AE00* ctx_AE00() { return (sCtx_AE00*)GrMan; }
-
-static inline void call0_AE00(int slot)
-{
-    sCtx_AE00* g = ctx_AE00();
-    sVEnt_AE00* e = &g->vt[slot];
-    ((fnV_AE00)e->fn)(vthis(g, *e));
-}
 
 static inline void setAlpha_AE00(sRS_AE00* rs, int v) { rs->alpha = v; }
 static inline void setBlend_AE00(sRS_AE00* rs, int v) { rs->blend = v; }
@@ -165,52 +136,44 @@ void cBackgroundMan::renderImage()
     if (miActiveImage < 0 || miActiveImage >= miNumImage) {
         return;
     }
-    call0_AE00(21);
-    call0_AE00(31);
+    GrMan->PushViewport();
+    GrMan->PushView();
     sCtx_AE00* graphicsMan = ctx_AE00();
     graphicsMan->top[1] = graphicsMan->top[0];
     graphicsMan->top++;
     setState_AE00();
-    {
-        sCtx_AE00* graphics = ctx_AE00();
-        sVEnt_AE00* vtEntry = &graphics->vt[26];
-        ((fnRect_AE00)vtEntry->fn)(vthis(graphics, *vtEntry), 0, 0, 0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f);
-    }
-    {
-        sCtx_AE00* graphics = ctx_AE00();
-        sVEnt_AE00* vtEntry = &graphics->vt[34];
-        ((fnP_AE00)vtEntry->fn)(vthis(graphics, *vtEntry), &t4mat_Identity);
-    }
+    GrMan->SetViewportOrthographic(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f, 0, 0);
+    GrMan->SetView1(t4mat_Identity);
     setState_AE00();
-    sVert_AE00 verts[4];
+    tBxVertex verts[4];
     for (int i = 0; i < 4; i++) {
         verts[i].a = 0x80;
         verts[i].r = 0x80;
         verts[i].g = 0x80;
         verts[i].b = 0x80;
-        verts[i].q = 1.0f;
+        verts[i].one = 1.0f;
     }
     t4Vector cornerPos;
     cornerPos.x = 0.0f;
     cornerPos.y = 0.0f;
     cornerPos.z = 0.0f;
     cornerPos.w = 1.0f;
-    verts[0].pos = cornerPos;
+    verts[0].p = cornerPos;
     cornerPos.x = 640.0f;
     cornerPos.y = 0.0f;
     cornerPos.z = 0.0f;
     cornerPos.w = 1.0f;
-    verts[1].pos = cornerPos;
+    verts[1].p = cornerPos;
     cornerPos.x = 0.0f;
     cornerPos.y = 480.0f;
     cornerPos.z = 0.0f;
     cornerPos.w = 1.0f;
-    verts[2].pos = cornerPos;
+    verts[2].p = cornerPos;
     cornerPos.x = 640.0f;
     cornerPos.y = 480.0f;
     cornerPos.z = 0.0f;
     cornerPos.w = 1.0f;
-    verts[3].pos = cornerPos;
+    verts[3].p = cornerPos;
     verts[0].u = 0.0f;
     verts[0].v = 0.0f;
     verts[1].u = 1.0f;
@@ -221,14 +184,10 @@ void cBackgroundMan::renderImage()
     verts[3].v = 1.0f;
     setAlpha_AE00(ctx_AE00()->top, 0x18);
     *(short*)((char*)ctx_AE00()->top + 0x10) = imageOf_AE00((this));
-    {
-        sCtx_AE00* graphics = ctx_AE00();
-        sVEnt_AE00* vtEntry = &graphics->vt[71];
-        vtEntry->fn(vthis(graphics, *vtEntry), 4, verts, 0);
-    }
+    GrMan->RenderTriStrip(4, verts, 0);
     ctx_AE00()->top--;
-    call0_AE00(32);
-    call0_AE00(22);
+    GrMan->PopView();
+    GrMan->PopViewport();
 }
 #endif
 

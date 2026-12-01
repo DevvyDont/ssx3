@@ -23,7 +23,7 @@ struct cUIInput {
     unsigned char mPadNum;          // 0x4 [O]; [U] cUIInput_setPadNum
     char unk_5[0x3];                // 0x5 padding
     // 0x8: the vptr. [U] the destructor restores cUIInput's vtable. Slots: [R] cUIInput_vtbl's 46 entries; [O] On Tour's
-    //   virtuals, same names and order (setPadNum takes an int in retail: cUIInput_setPadNum__FPvi).
+    //   virtuals, same names and order (setPadNum's unsigned char too: retail callers pass the pad number as a byte).
     // 1; inline and empty: cFEInput's destructor inlines it (retail's out-of-line copy cUIInput__cUIInput stays a
     // C function)
     virtual ~cUIInput() {}
@@ -69,7 +69,7 @@ struct cUIInput {
     virtual bool getKeyReady() const __asm__("cUIInput_getKeyReady__FPv");                           // 41
     virtual int getVKey() const __asm__("cUIInput_getVKey__FPv");                                // 42
     virtual int getAsciiKey() const __asm__("cUIInput_getAsciiKey__FPv");                            // 43
-    virtual void setPadNum(int num) __asm__("cUIInput_setPadNum__FPvi");                            // 44
+    virtual void setPadNum(unsigned char num) __asm__("cUIInput_setPadNum__FPvi"); // 44
     virtual bool isActive() __asm__("cUIInput_isActive__FPv");                                    // 45
     virtual void update() __asm__("cUIInput_update__FPv");                                      // 46
 };

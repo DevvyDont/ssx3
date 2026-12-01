@@ -143,37 +143,8 @@ unsigned short cUIScreen_getFrameByLabel(cUIScreen* self, int label);
 extern "C" void cUIStateStack_push(void* self, void* a1);
 extern char str_TransitionOut[];
 
-// g++ 2.95 vtable entries: this-adjust, index, function.
-struct sVEi_F270 {
-    short delta;
-    short index;
-    int (*fn)(void*);
-};
-struct sVEii_F270 {
-    short delta;
-    short index;
-    int (*fn)(void*, int);
-};
 // The engine's fallback UI sound interface (gp-relative).
 extern cUISoundInterface gUISoundNull;
-
-static inline int Test_F270(char* o, int slot)
-{
-    sVEi_F270* vt = *(sVEi_F270**)(o + 8);
-    return vt[slot].fn(vthis(o, vt[slot]));
-}
-
-static inline int Call_F270(char* o, int slot, int a)
-{
-    sVEii_F270* vt = *(sVEii_F270**)(o + 8);
-    return vt[slot].fn(vthis(o, vt[slot]), a);
-}
-
-static inline void CallV_F270(char* o, int slot, int a)
-{
-    sVEntry<void(void*, int)>* vt = *(sVEntry<void(void*, int)>**)(o + 8);
-    vt[slot].fn(vthis(o, vt[slot]), a);
-}
 
 static inline void Play_F270(cUISoundInterface* snd, int id)
 {
@@ -204,7 +175,7 @@ static inline void Play_F270(cUISoundInterface* snd, int id)
  * matching cell current (mpSelected), refreshes the grid (updateList) and the help text (slot 33) for the new index,
  * and plays sound 2 for up/down or sound 1 otherwise; if nothing changed it plays sound 4.
  *
- * @param in  the input object; its vtable slots are the button tests
+ * @param in  the input object (its button tests)
  * @return true when the input was handled (every back, accept and move input)
  */
 bool cFEStateRewardGalleryBase::onInputBegin(cUIInput* in)
@@ -213,7 +184,7 @@ bool cFEStateRewardGalleryBase::onInputBegin(cUIInput* in)
     if (mpEngine->mpSound != 0) {
         snd = mpEngine->mpSound;
     }
-    if (Test_F270(((char*)in), 6)) {
+    if (in->isPrevious()) {
         Play_F270(snd, 3);
         int i;
         for (i = 0; i < 4; i++) {
@@ -240,23 +211,23 @@ bool cFEStateRewardGalleryBase::onInputBegin(cUIInput* in)
     int row = curIdx / mMaxRewardColumns;
     int col = curIdx % mMaxRewardColumns;
     int scroll = mFirstVisibleRow;
-    if (Test_F270(((char*)in), 5)) {
+    if (in->isNext()) {
         int idx = mFirstVisibleRow * mMaxRewardColumns + curIdx;
         if (mNumTotalRewards > 0) {
-            if (Call_F270(((char*)this), 38, idx)) {
+            if (isRewardOwned(idx)) {
                 if (mRewardType != kRewardCheatChar) {
                     Play_F270(snd, 6);
-                    CallV_F270(((char*)this), 31, idx);
+                    showReward(idx);
                 } else {
                     Play_F270(snd, 4);
                 }
             } else {
                 if (mStoreNum >= 0) {
-                    int item = Call_F270(((char*)this), 34, idx);
+                    const void* item = getReward(idx);
                     int kind = mStoreNum;
-                    if (kind == Call_F270(((char*)this), 36, item) && Call_F270(((char*)this), 35, item) <= mMoney) {
+                    if (kind == getRewardStoreNum(item) && getRewardCost(item) <= mMoney) {
                         Play_F270(snd, 6);
-                        CallV_F270(((char*)this), 32, idx);
+                        showBuyPopup(idx);
                     } else {
                         Play_F270(snd, 4);
                     }
@@ -269,27 +240,27 @@ bool cFEStateRewardGalleryBase::onInputBegin(cUIInput* in)
         Play_F270(snd, 4);
         return true;
     } else {
-        if (Test_F270(((char*)in), 19)) {
+        if (in->isLeft()) {
             col--;
             if (col < 0) col = mMaxRewardColumns - 1;
             changed = 1;
-        } else if (Test_F270(((char*)in), 20)) {
+        } else if (in->isRight()) {
             col++;
             if (col >= mMaxRewardColumns || (mFirstVisibleRow + row) * mMaxRewardColumns + col >= mNumTotalRewards) col = 0;
             changed = 1;
-        } else if (Test_F270(((char*)in), 17)) {
+        } else if (in->isUp()) {
             row--;
             if (row < 0) row = mMaxRewardRows - 1;
             changed = 1;
-        } else if (Test_F270(((char*)in), 18)) {
+        } else if (in->isDown()) {
             row++;
             if (row >= mMaxRewardRows || mNumRows < mFirstVisibleRow + row) row = 0;
             changed = 1;
-        } else if (Test_F270(((char*)in), 27)) {
+        } else if (in->isLShift1()) {
             scroll -= mMaxRewardRows;
             if (scroll < 0) scroll = (mNumRows - 1) / mMaxRewardRows * mMaxRewardRows;
             changed = 1;
-        } else if (Test_F270(((char*)in), 25)) {
+        } else if (in->isRShift1()) {
             changed = 1;
             scroll += mMaxRewardRows;
             if (scroll >= mNumRows) scroll = 0;
@@ -304,8 +275,8 @@ bool cFEStateRewardGalleryBase::onInputBegin(cUIInput* in)
             mFirstVisibleRow = scroll;
             mpSelected = mpIcons[local / cols][local % cols];
             updateList();
-            Call_F270(((char*)this), 33, idx);
-            if (Test_F270(((char*)in), 17) || Test_F270(((char*)in), 18)) {
+            updateHelpText(idx);
+            if (in->isUp() || in->isDown()) {
                 Play_F270(snd, 2);
             } else {
                 Play_F270(snd, 1);
@@ -860,15 +831,15 @@ extern char str_cFEStateVideoPlayer[];
  * Opens the viewer for the selected reward as a popup: a preview for posters, cards, art and toys, a video
  * player for videos.
  *
- * The reward comes from vtable slot 34 (probably getReward). Types 3, 4, 5 and 7 push a
- * cFEStatePreviewReward; type
- * 6 pushes a cFEStateVideoPlayer playing the reward's file. Other types show nothing.
+ * The reward comes from getReward (vtable slot 34). Types 3, 4, 5 and 7 push a cFEStatePreviewReward; type 6 pushes a
+ * cFEStateVideoPlayer playing the reward's file. Other types show nothing.
+ *
+ * @param rIndex  the reward index
  */
-void cFEStateRewardGalleryBase::showReward(int)
+void cFEStateRewardGalleryBase::showReward(int rIndex)
 {
     void* nextState = 0;
-    sVEntry<void*(void*)>* vt = (sVEntry<void*(void*)>*)VPTR_OF(cListNode, this);
-    tVideoInfo* data = (tVideoInfo*)vt[34].fn(vthis(this, vt[34]));
+    tVideoInfo* data = (tVideoInfo*)getReward(rIndex);
     switch (mRewardType) {
     case kRewardPoster:
     case kRewardCard:
@@ -897,7 +868,7 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_showBuyPopup);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cUIStateBuyPopup_cUIStateBuyPopup(void* self, void* engine, void* owner, signed char idx);
-extern "C" void cBuyPopupInfo_initBuyReward(void* self, int a1, int a2, int a3, int a4);
+extern "C" void cBuyPopupInfo_initBuyReward(void* self, int type, const char* name, int cost, int money);
 extern "C" void cUIStateStack_pushPopup(void* stack, void* state);
 extern char str_cUIStateBuyPopup[];
 
@@ -905,23 +876,22 @@ extern char str_cUIStateBuyPopup[];
  * Opens the buy popup for a reward: a 0x70-byte cUIStateBuyPopup holding the reward's name and cost and the player's
  * cash.
  *
- * Vtable slot 32 of the gallery vtables; cFEStateRewardGalleryBase_onInputBegin calls it with the reward index, which this C view does not
- * declare: the index stays in the second argument register and reaches vtable slot 34 (the per-gallery reward getter)
- * unchanged. The popup is built by cUIStateBuyPopup_cUIStateBuyPopup() (the engine, this gallery as parent, mUserNum);
+ * Vtable slot 32 of the gallery vtables; cFEStateRewardGalleryBase_onInputBegin calls it with the reward index. The
+ * reward comes from getReward (slot 34, the per-gallery reward getter). The popup is built by
+ * cUIStateBuyPopup_cUIStateBuyPopup() (the engine, this gallery as parent, mUserNum);
  * cBuyPopupInfo_initBuyReward() fills its mInfo (+0x48) with the reward type (+0x4C), the reward's name (slot 37), its cost (slot 35)
  * and the cash (+0x54); cUIStateStack_pushPopup() pushes it on the engine's state stack (mpEngine + 0x18).
+ *
+ * @param rIndex  the reward index
  */
-void cFEStateRewardGalleryBase::showBuyPopup(int)
+void cFEStateRewardGalleryBase::showBuyPopup(int rIndex)
 {
-    sVEntry<int(void*)>* vt = (sVEntry<int(void*)>*)VPTR_OF(cListNode, this);
-    int sel = vt[34].fn(vthis(this, vt[34]));
+    const void* reward = getReward(rIndex);
     char* popup = (char*)cUIStateBuyPopup_cUIStateBuyPopup(cMemMan_alloc(0x70, str_cUIStateBuyPopup, 0, 0), mpEngine,
             this,
                                        mUserNum);
-    sVEntry<int(void*, int)>* vt2 = (sVEntry<int(void*, int)>*)VPTR_OF(cListNode, this);
-    int rewardName = vt2[37].fn(vthis(this, vt2[37]), sel);
-    sVEntry<int(void*, int)>* vt3 = (sVEntry<int(void*, int)>*)VPTR_OF(cListNode, this);
-    int cost = vt3[35].fn(vthis(this, vt3[35]), sel);
+    const char* rewardName = getRewardName(reward);
+    int cost = getRewardCost(reward);
     cBuyPopupInfo_initBuyReward(popup + 0x48, mRewardType, rewardName, cost, mMoney);
     cUIStateStack_pushPopup(&mpEngine->mStateStack, popup);
 }
@@ -2644,20 +2614,8 @@ void cFEStateVideoPlayer::onUpdate()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateVideoPlayer_onInputBegin);
 #ifdef SKIP_ASM
-struct sVEntry001D2518 {
-    short delta;
-    short index;
-    int (*fn)(void*);
-};
-
-static inline int vcall001D2518(void* obj, int slot)
-{
-    sVEntry001D2518* vt = *(sVEntry001D2518**)((char*)obj + 8);
-    return vt[slot].fn(vthis(obj, vt[slot]));
-}
-
 /**
- * Requests a stop of the video when the accept or back input (tests 5 and 6, vtable slots of @p obj) fires while input
+ * Requests a stop of the video when the accept or back input (isNext / isPrevious of @p obj) fires while input
  * is enabled (+0x270).
  *
  * Vtable slot 8 of cFEStateVideoPlayer_vtbl. Sets the stop request (+0x27C); cFEStateVideoPlayer_onUpdate acts on it.
@@ -2668,7 +2626,7 @@ static inline int vcall001D2518(void* obj, int slot)
 bool cFEStateVideoPlayer::onInputBegin(cUIInput* obj)
 {
     if (mInterruptible != 0) {
-        if (vcall001D2518(obj, 5) != 0 || vcall001D2518(obj, 6) != 0) {
+        if (obj->isNext() || obj->isPrevious()) {
             mStopPending = 1;
             return true;
         }

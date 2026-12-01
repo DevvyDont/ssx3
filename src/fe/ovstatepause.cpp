@@ -1124,11 +1124,9 @@ void cOVState_PAUSE_ONLINE_ERROR::setContinueHighLight(int on)
     cUIThing* buttonIcon = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Continueps2X));
     cUIThing* buttonBack = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ContinueButtonBack));
     if (on) {
-        tSetColourSlot* vt = (tSetColourSlot*)VPTR_OF(cListNode, continueText);
-        vt[11].fn(vthis(continueText, vt[11]), tARGBInit(1.0f, 1.0f, 1.0f, 1.0f));
+        continueText->setColour(tARGBInit(1.0f, 1.0f, 1.0f, 1.0f));
     } else {
-        tSetColourSlot* vt = (tSetColourSlot*)VPTR_OF(cListNode, continueText);
-        vt[11].fn(vthis(continueText, vt[11]), tARGBInit(1.0f, 0.0f, 0.0f, 0.0f));
+        continueText->setColour(tARGBInit(1.0f, 0.0f, 0.0f, 0.0f));
     }
     buttonIcon->setVisible(on);
     buttonBack->setVisible(on);
@@ -1158,11 +1156,9 @@ void cOVState_PAUSE_ONLINE_ERROR::setCancelHighLight(int on)
     cUIThing* buttonIcon = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Cancelps2X));
     cUIThing* buttonBack = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_CancelButtonBack));
     if (on) {
-        tSetColourSlot* vt = (tSetColourSlot*)VPTR_OF(cListNode, cancelText);
-        vt[11].fn(vthis(cancelText, vt[11]), tARGBInit(1.0f, 1.0f, 1.0f, 1.0f));
+        cancelText->setColour(tARGBInit(1.0f, 1.0f, 1.0f, 1.0f));
     } else {
-        tSetColourSlot* vt = (tSetColourSlot*)VPTR_OF(cListNode, cancelText);
-        vt[11].fn(vthis(cancelText, vt[11]), tARGBInit(1.0f, 0.0f, 0.0f, 0.0f));
+        cancelText->setColour(tARGBInit(1.0f, 0.0f, 0.0f, 0.0f));
     }
     buttonIcon->setVisible(on);
     buttonBack->setVisible(on);

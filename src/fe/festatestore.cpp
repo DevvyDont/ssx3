@@ -598,8 +598,6 @@ extern cUISoundInterface gUISoundNull;
 struct tARGBInit : tARGB {
     tARGBInit(float a, float r, float g, float b) { A = a; R = r; G = g; B = b; }
 };
-// cUIThing's setColour slot (11), called by hand with the colour as a reference (the slot takes const tARGB*)
-typedef sVEntry<void(void*, const tARGB&)> tSetColourEntry;
 
 static inline int Is_185268(int id, char* s)
 {
@@ -719,9 +717,7 @@ void cFEStateUberTrick::onWidgetEvent(cUIThing* item, unsigned int msg)
             {
                 cUIThing* trickSelection = mpTrickMenu->mpSelected;
                 if (trickSelection != 0) {
-                    tSetColourEntry* vt = (tSetColourEntry*)VPTR_OF(cListNode, trickSelection);
-                    tSetColourEntry* colorEntry = &vt[11];
-                    colorEntry->fn(vthis(trickSelection, *colorEntry), tARGBInit(1.0f, 0.0f, 0.0f, 0.0f));
+                    trickSelection->setColour(tARGBInit(1.0f, 0.0f, 0.0f, 0.0f));
                 }
             }
             cUIMenu_setSelectedByIndex(mpTrickMenu, 0xFF);

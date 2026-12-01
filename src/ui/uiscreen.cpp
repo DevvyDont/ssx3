@@ -1653,7 +1653,7 @@ void cUIState::onUpdate()
     cUIInput* input = (cUIInput*)((char*)mpEngine->mpInput);
     mCurrentCtrl = 0;
     do {
-        input->setPadNum((unsigned char)mCurrentCtrl);
+        input->setPadNum(mCurrentCtrl);
         if (input->isActive()) {
             if (input->getKeyReady() || (input->keyPressed() && (mask & 1))) {
                 if (!onInputBegin(input)) {

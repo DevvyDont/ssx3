@@ -3843,7 +3843,7 @@ INCLUDE_ASM("render/font", cPS2GraphicsMan_GetScreenWidth);
  *
  * @return the screen width in pixels
  */
-int cPS2GraphicsMan::GetScreenWidth()
+unsigned int cPS2GraphicsMan::GetScreenWidth()
 {
     int i = CurrentDisplayMode;
     tDisplayMode* modes = DisplayModes;
@@ -3859,7 +3859,7 @@ INCLUDE_ASM("render/font", cPS2GraphicsMan_GetScreenHeight);
  *
  * @return the screen height in pixels
  */
-int cPS2GraphicsMan::GetScreenHeight()
+unsigned int cPS2GraphicsMan::GetScreenHeight()
 {
     int i = CurrentDisplayMode;
     tDisplayMode* modes = DisplayModes;
@@ -7267,10 +7267,12 @@ extern char D_1150[];
  *
  * Sets the top render state's mode bits to 6 (0x180) and points it at the current packet address (+0x5A00), then writes
  * a 12-qword DMA packet: a GIF/VIF header, the 10 qwords of mIrradianceInfo (+0x6BB0) and a VIF call of the
- * microprogram at D_1150. cPS2GraphicsMan_DrawCharModel calls it through slot 124 with a scale of 1.0, which this code
+ * microprogram at D_1150. cPS2GraphicsMan_DrawCharModel calls it with a scale of 1.0, which this code
  * ignores.
+ *
+ * @param scale  unused (the one caller passes 1.0)
  */
-void cPS2GraphicsMan::InitCharMatrices()
+void cPS2GraphicsMan::InitCharMatrices(float scale)
 {
     sDrawState* rs = m_pCurrentDrawState;
     unsigned int addrMask = 0x3FFFFFFF;
