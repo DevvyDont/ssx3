@@ -4050,6 +4050,7 @@ typedef sVEntry<bool(void*, t4Vector*, t4Vector*, t4Matrix*)> tClipBoundBoxSlot;
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline t4VectorInit vu0Scale_25C0(const t4VectorInit& v, float s)
 {
+#if EE_INLINE_ASM
     t4VectorInit r;
     int t;
     __asm__(
@@ -4062,6 +4063,9 @@ static inline t4VectorInit vu0Scale_25C0(const t4VectorInit& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    return t4VectorInit(v.x * s, v.y * s, v.z * s, v.w * s);
+#endif /* EE_INLINE_ASM */
 }
 
 static inline t4VectorInit rowPos_25C0(const t4Matrix* m)

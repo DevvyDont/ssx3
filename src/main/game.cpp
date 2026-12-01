@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "eeasm.h"
 #include "minmax.h"
 #include "bx/math3d.h"
 #include "be/beinterface.h"
@@ -95,6 +96,7 @@ struct sRenderCam_C1B0 {
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline sVec_C1B0 Scale_C1B0(const sVec_C1B0& v, float s)
 {
+#if EE_INLINE_ASM
     sVec_C1B0 r;
     int t;
     __asm__(
@@ -107,6 +109,9 @@ static inline sVec_C1B0 Scale_C1B0(const sVec_C1B0& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    return sVec_C1B0(v.x * s, v.y * s, v.z * s, v.w * s);
+#endif /* EE_INLINE_ASM */
 }
 
 static inline sVec_C1B0 MulVec_C1B0(const sMat_C1B0* m, const sVec_C1B0& v)

@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "eeasm.h"
 #include "bx/appman.h"
 #include "object/flexbridgenode.h"
 #include "object/objnode.h"
@@ -178,6 +179,7 @@ static inline sSpVec_53FC0 spDiv_53FC0(const sSpVec_53FC0& v, float s)
 // PORT: PS2-only VU0 inline asm (4-component vector length).
 static inline float spLength_53FC0(const sSpVec_53FC0& v)
 {
+#if EE_INLINE_ASM
     float r;
     int t;
     __asm__(
@@ -194,6 +196,9 @@ static inline float spLength_53FC0(const sSpVec_53FC0& v)
         : "=f"(r), "=&r"(t)
         : "m"(v));
     return r;
+#else
+    return __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
+#endif /* EE_INLINE_ASM */
 }
 
 /**
