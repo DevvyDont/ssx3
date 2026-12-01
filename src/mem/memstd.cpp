@@ -3116,7 +3116,7 @@ extern void* cCommChannel_vtbl[];
 INCLUDE_ASM("mem/memstd", cCommChannel_cCommChannel__FPv);
 #ifdef SKIP_ASM
 /**
- * Constructs a comm channel: clears mChannelOpen and mError and installs cCommChannel_vtbl in mVtbl.
+ * Constructs a comm channel: clears mChannelOpen and mError and installs cCommChannel_vtbl in its vptr.
  *
  * @return @p self
  */
@@ -3125,7 +3125,7 @@ void* cCommChannel_cCommChannel(void* vself)
     cCommChannel* self = (cCommChannel*)vself;
     int zero = 0;
     self->mChannelOpen = zero;
-    self->mVtbl = cCommChannel_vtbl;
+    VPTR_OF(cCommChannel, self) = cCommChannel_vtbl;
     self->mError = zero;
     return ((void*)self);
 }
@@ -3143,7 +3143,7 @@ void operator_delete(int*);
  */
 extern "C" void cCommChannel__cCommChannel(cCommChannel* self, int flags)
 {
-    self->mVtbl = cCommChannel_vtbl;
+    VPTR_OF(cCommChannel, self) = cCommChannel_vtbl;
     if (flags & 1) {
         operator_delete((int*)self);
     }

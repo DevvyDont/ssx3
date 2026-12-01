@@ -1,5 +1,6 @@
 #ifndef ONLINE_COMMCHANNEL_H
 #define ONLINE_COMMCHANNEL_H
+#pragma interface
 
 // cCommChannel: the abstract peer-to-peer channel of the online code; cDSockChannel (online/dsockchannel.h) is the
 // only implementation. cCommSystem::mChannels holds them. EA's source: d:/ssx/code/source/online/commchannel.cpp
@@ -18,43 +19,36 @@
 
 #include "layout.h"
 
-// Virtual slots of cCommChannel (retail D_00481320, preview _vt$12cCommChannel; entry 0 is the empty RTTI entry).
-// Names from the preview's slot functions (disconnect__12cCommChannel ... writePacket__12cCommChannelPCvi); a call
-// through slot N reads the delta at vtbl + 8*N and the function at vtbl + 8*N + 4.
-enum {
-    kCommChannelVt_dtor = 1,            // cCommChannel__cCommChannel (cDSockChannel: cDSockChannel__cDSockChannel)
-    kCommChannelVt_disconnect = 2,      // cCommChannel_disconnect (cDSockChannel: cDSockChannel_disconnect)
-    kCommChannelVt_update = 3,          // cCommChannel_update (cDSockChannel: cDSockChannel_update)
-    kCommChannelVt_isConnected = 4,     // cCommChannel_isConnected (cDSockChannel_isConnected)
-    kCommChannelVt_getLatency = 5,      // cCommChannel_getLatency (cDSockChannel: cDSockChannel_getLatency)
-    kCommChannelVt_getChannelType = 6,  // cCommChannel_getChannelType (cDSockChannel_getChannelType: 1)
-    kCommChannelVt_readPacket = 7,      // cCommChannel_readPacket (cDSockChannel: cDSockChannel_readPacket)
-    kCommChannelVt_writePacket = 8      // cCommChannel_writePacket (cDSockChannel: cDSockChannel_writePacket)
-};
-
 struct cCommChannel {
     int mChannelOpen;   // 0x0 [O]; [P] isChannelOpen__C12cCommChannel = lw 0x0; [R] ctor 0; [U] channelOpen sets 1,
                         //     channelClose clears it; cCommSystem's closeChannel tests it before disconnecting
     int mError;         // 0x4 [O]; [P] getError = lw 0x4, setError = sw 1 at 0x4; [R] ctor 0; [U] channelOpen /
                         //     channelClose clear it; cCommSystem getError (cCommSystem_getError) returns it
-    void** mVtbl;       // 0x8 [R] D_00481320 (cCommChannel), D_004812D0 (cDSockChannel)
+    // the vptr (0x8): [R] D_00481320 cCommChannel_vtbl (cCommChannel), D_004812D0 cDSockChannel_vtbl (cDSockChannel)
+
+    // The virtuals in retail's slot order (cCommChannel_vtbl, preview _vt$12cCommChannel). Names from the preview's
+    // slot functions (disconnect__12cCommChannel ... writePacket__12cCommChannelPCvi, isConnected__C13cDSockChannel);
+    // isConnected / writePacket are yes/no answers (bool, 0 / 1 as the preview's cDSockChannel_isConnected); readPacket
+    // returns the payload length.
+    virtual ~cCommChannel();   // 1 (retail cCommChannel__cCommChannel, a C function in mem/memstd)
+    virtual void disconnect() __asm__("cCommChannel_disconnect__FPv");                                      // 2
+    virtual void update() __asm__("cCommChannel_update__FPv");                                              // 3
+    virtual bool isConnected() const __asm__("cCommChannel_isConnected__FPv");                             // 4
+    virtual float getLatency() __asm__("cCommChannel_getLatency");                                          // 5
+    virtual int getChannelType() __asm__("cCommChannel_getChannelType__FPv");                              // 6
+    virtual int readPacket(void* data, int maxSize) __asm__("cCommChannel_readPacket__FPv");               // 7
+    virtual bool writePacket(const void* data, int size) __asm__("cCommChannel_writePacket__FPv");         // 8
 
     // Methods bound to their retail symbols by asm labels.
     void setError() __asm__("cCommChannel_setError");
     int getError() __asm__("cCommChannel_getError");
-    void* disconnect() __asm__("cCommChannel_disconnect__FPv");
-    void update() __asm__("cCommChannel_update__FPv");
-    int isConnected() __asm__("cCommChannel_isConnected__FPv");
-    int getChannelType() __asm__("cCommChannel_getChannelType__FPv");
-    int readPacket() __asm__("cCommChannel_readPacket__FPv");
-    int writePacket() __asm__("cCommChannel_writePacket__FPv");
     int channelOpen() __asm__("cCommChannel_channelOpen__FPv");
     void channelClose() __asm__("cCommChannel_channelClose");
 };
 
 CHECK_OFFSET(cCommChannel, mChannelOpen, 0x0);
 CHECK_OFFSET(cCommChannel, mError, 0x4);
-CHECK_OFFSET(cCommChannel, mVtbl, 0x8);
 CHECK_SIZE(cCommChannel, 0xC);
+__asm__("_vt$12cCommChannel = cCommChannel_vtbl");   // g++'s name for the retail vtable
 
 #endif /* ONLINE_COMMCHANNEL_H */

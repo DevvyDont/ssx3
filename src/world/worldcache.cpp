@@ -495,17 +495,6 @@ extern "C" int cWorldView_isSectionUnLoaded(void* view, int i);
 extern "C" void cWorldCache_deactivateSectionMem(cWorldCache* self, int i);
 extern "C" void _$_16cWorldCacheTable(cWorldCacheTable* self, int flags);
 
-struct cWorldCache_purge_sVEntry {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
-
-struct cWorldCache_purge_sObj {
-    int f0;
-    int f4;
-    cWorldCache_purge_sVEntry* vt;
-};
 
 
 
@@ -518,10 +507,7 @@ void cWorldCache::purge()
 {
     cWorldCache* self = this;
     self->resetPageMap();
-    cWorldCache_purge_sObj* chunkResolve = ((cWorldCache_purge_sObj*)self->mp_ChunkResolve);
-    if (chunkResolve != 0) {
-        chunkResolve->vt[1].fn(vthis(chunkResolve, chunkResolve->vt[1]), 3);
-    }
+    delete self->mp_ChunkResolve;
     delete (cWorldCacheTable*)((int*)self->m_pSharedCacheTable);
     if (((void*)self->m_pSectionCacheTable) != 0) {
         unsigned int i;

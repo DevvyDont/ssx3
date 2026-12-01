@@ -167,11 +167,6 @@ cRider::cRider()
 //100%
 INCLUDE_ASM("ai/rider", _$_6cRider);
 #ifdef SKIP_ASM
-struct sVE_11B978 {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 // PORT: cSSXAudio_RiderDeleted takes (mgr, rider); the mangled name says one void* param.
 void cSSXAudio_RiderDeleted_impl(void* mgr, void* rider) __asm__("cSSXAudio_RiderDeleted__FPv");
@@ -190,11 +185,6 @@ extern void* cScriptObjRider_cScriptObject_vtbl[];
 extern void* cScriptObjRider_vtbl[];
 extern void* cBeing_vtbl[];
 
-static inline void vdel_11B978(char* o, int off)
-{
-    sVE_11B978* vt = *(sVE_11B978**)(o + off);
-    vt[1].fn(vthis(o, vt[1]), 3);
-}
 
 /**
  * Destroys a rider: frees the helper objects it owns, then unwinds its base classes.
@@ -216,9 +206,7 @@ extern "C" void cRider__cRider(cRider* self, int flags)
     VPTR_AT(self, sizeof(cRiderState)) = cRider_vtbl;
     cSSXAudio_RiderDeleted_impl(cAudioInterface_bxAudio(), self);
     self->DeInitScriptObject();
-    char* polyMember = (char*)self->mRiderAnim;
-    if (polyMember != 0)
-        vdel_11B978(polyMember, 88);
+    delete self->mRiderAnim;
     void* member = self->mAnimModel;
     if (member != 0)
         cAnimModel__cAnimModel(member, 3);

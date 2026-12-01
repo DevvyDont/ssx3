@@ -5,6 +5,7 @@
 #include "visualfx/aivisualeffectsman.h"
 #include "visualfx/visualeffectsman.h"
 #include "ui/uiengine.h"
+#include "ui/uiinput.h"
 #include "wscript/missionmenuqueue.h"
 #include "wscript/wscriptman.h"
 #include "ui/uimenu.h"
@@ -2648,17 +2649,6 @@ struct sScript_4B48 {
     tMissionMenuQueueEntry* popMessage() { return tMissionMenuQueue_getNextEntry(&queue); }
 };
 
-struct sVSlot_4B48 {
-    short delta;
-    short index;
-    void (*fn)(void*, ...);
-};
-
-struct sUIObj_4B48 {
-    char pad0[0x8];
-    sVSlot_4B48* vt;                // 0x8
-};
-
 struct sStateStack_4B48 {
     void* top;
 };
@@ -2748,8 +2738,7 @@ bool cGame::updateUI()
         cOVStateManager_triggerPauseMenu();
         cPauseState_Stack[++cPauseState_StackIdx] = 2;
         cPauseState_Flags = cPauseState_FlagsTable[2];
-        sUIObj_4B48* uiObject = ((sUIObj_4B48*)(UI)->mpInput);
-        uiObject->vt[44].fn(vthis(uiObject, uiObject->vt[44]), *(unsigned char*)&PauseOwner);
+        UI->mpInput->setPadNum(*(unsigned char*)&PauseOwner);
         cSSXAudio_PauseAudio(cAudioInterface_bxAudio());
         cSSXAudio_PlayPauseSound(cAudioInterface_bxAudio());
         return false;

@@ -10574,11 +10574,10 @@ INCLUDE_ASM("dirtysock/tagsunk", cCommChannel_disconnect__FPv);
 /**
  * Disconnects the channel by clearing its first two words, if the first is set (cCommChannel_channelClose).
  *
- * @return no meaningful value (cCommChannel_channelClose() returns nothing)
  */
-void* cCommChannel::disconnect()
+void cCommChannel::disconnect()
 {
-    return cCommChannel_channelClose(this);
+    cCommChannel_channelClose(this);
 }
 #endif
 
@@ -10599,11 +10598,11 @@ INCLUDE_ASM("dirtysock/tagsunk", cCommChannel_isConnected__FPv);
 /**
  * Reports the base comm channel as never connected.
  *
- * @return always 0
+ * @return always false
  */
-int cCommChannel::isConnected()
+bool cCommChannel::isConnected() const
 {
-    return 0;
+    return false;
 }
 #endif
 
@@ -10615,7 +10614,7 @@ INCLUDE_ASM("dirtysock/tagsunk", cCommChannel_getLatency);
  *
  * @return 1/60 (about 0.0167)
  */
-extern "C" float cCommChannel_getLatency(void)
+float cCommChannel::getLatency()
 {
     return 0.01666666753590107f;
 }
@@ -10631,7 +10630,7 @@ INCLUDE_ASM("dirtysock/tagsunk", cCommChannel_getChannelType__FPv);
  */
 int cCommChannel::getChannelType()
 {
-    return 0;
+    return 0;   // the base channel type (cDSockChannel: 1)
 }
 #endif
 
@@ -10641,11 +10640,13 @@ INCLUDE_ASM("dirtysock/tagsunk", cCommChannel_readPacket__FPv);
 /**
  * Reads no packet: the base comm channel always reports nothing read.
  *
- * @return always 0
+ * @param data     buffer for the payload (unused)
+ * @param maxSize  size of @p data in bytes (unused)
+ * @return always 0 (the payload length)
  */
-int cCommChannel::readPacket()
+int cCommChannel::readPacket(void* data, int maxSize)
 {
-    return 0;
+    return 0;   // nothing read
 }
 #endif
 
@@ -10655,11 +10656,13 @@ INCLUDE_ASM("dirtysock/tagsunk", cCommChannel_writePacket__FPv);
 /**
  * Writes no packet: the base comm channel always reports nothing written.
  *
- * @return always 0
+ * @param data  payload to send (unused)
+ * @param size  payload size in bytes (unused)
+ * @return always false
  */
-int cCommChannel::writePacket()
+bool cCommChannel::writePacket(const void* data, int size)
 {
-    return 0;
+    return false;
 }
 #endif
 
@@ -10671,7 +10674,7 @@ INCLUDE_ASM("dirtysock/tagsunk", cDSockChannel_isConnected);
  *
  * @return true when mState is kState_Connected
  */
-bool cDSockChannel::isConnected()
+bool cDSockChannel::isConnected() const
 {
     return mState == kState_Connected;
 }

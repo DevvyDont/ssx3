@@ -2654,12 +2654,6 @@ extern "C" float fCos(float x);
 extern "C" void cLookAtChaseAlgorithm_setupChaseData(void* self, cChaseSetup* out, float a, float b, float c, float d,
                               float e, float f, float g, float h);
 
-struct sVEv_001607E0 {
-    short delta;
-    short index;
-    t4Vector (*fn)(void*);
-};
-
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline t4Vector cmScale_001607E0(const t4Vector& v, float s)
 {
@@ -4260,12 +4254,11 @@ static inline t4Vector cmLerp_162568(const t4Vector& a, const t4Vector& b, float
     return r;
 }
 
-static inline t4Vector cmGetR_162568(cLookAtChaseAlgorithm* self, int slot)
+// The chase target's position (a copy of its getPosition()).
+static inline t4Vector TargetPosition_162568(const cCameraTarget* target)
 {
-    char* o = (char*)self->Target;
-    sVEv_001607E0* e = &(*(sVEv_001607E0**)o)[slot];
-    t4Vector r = e->fn(vthis(o, *e));
-    return r;
+    t4Vector pos = target->getPosition();
+    return pos;
 }
 
 static inline void SetFrame_162568(cChaseSetup* out, const t4Vector& savedPos, t4Vector tVel, t4Vector tPos)
@@ -4358,7 +4351,7 @@ void cLookAtChaseAlgorithm::setupChaseData(cChaseSetup* out, float normalVelMinS
     out->MotionState = mode;
     out->Boost = Target->getBoostWarp();
     out->Crouch = Target->getCrouch();
-    SetFrame_162568(out, Position, chaseVelocity, cmGetR_162568(this, 1));
+    SetFrame_162568(out, Position, chaseVelocity, TargetPosition_162568(Target));
     out->TargetSpeed = cmLength_001607E0(out->TVel);
     float visualBoost;
     if (out->Boost > 0.0f) {
@@ -6296,12 +6289,6 @@ struct sVec_164878 {
     sVec_164878(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
 } __attribute__((aligned(16)));
 
-struct sVE_164878 {
-    short delta;
-    short index;
-    void* fn;
-};
-
 extern sVec_164878 t4vect_ZAxis_v164878 __asm__("t4vect_ZAxis");
 extern int cLookAtChaseAlgorithm_halfPipeSplineActiveFlag;
 // PORT: cCubicSplineInterpolant_initAsClamped takes (spline, knot count, x, y); its mangled name says (void*, float, float).
@@ -6576,12 +6563,6 @@ static inline float Smooth_164878(float t)
 
 #define MAX_164878(a, b) ((b) <= (a) ? (a) : (b))
 
-static inline sVec_164878* CallV_164878(char* self, int slot)
-{
-    char* o = *(char**)(self + 0x30);
-    sVE_164878* e = &(*(sVE_164878**)o)[slot];
-    return ((sVec_164878* (*)(void*))e->fn)(vthis(o, *e));
-}
 
 #define S_164878 ((char*)this)
 #define I_164878 ((char*)info)
@@ -6625,14 +6606,14 @@ void cLookAtChaseAlgorithm::updateHalfPipeCam(cChaseSetup* info, float blendOut)
                 *dur = MAX_164878(Target->getTotalAirTime() - F_164878(556), 2.299999952316284f);
                 F_164878(572) = blendOut;
                 F_164878(564) = 0.0f;
-                sVec_164878* up = CallV_164878(S_164878, 16);
-                sVec_164878 side = Cross_164878(t4vect_ZAxis_v164878, *up);
+                const sVec_164878& up = (const sVec_164878&)Target->getHalfPipeNormal();
+                sVec_164878 side = Cross_164878(t4vect_ZAxis_v164878, up);
                 Normalize_164878(side);
                 if (Dot_164878(side, *(sVec_164878*)&info->TVel) < 0.0f) {
                     ScaleEq_164878(side, -1.0f);
                 }
                 ScaleEq_164878(side, dist / Length_164878(side));
-                V_164878(288) = Sub_164878(V_164878(272), Scale_164878(Project_164878(V_164878(272), *up), 2.0f));
+                V_164878(288) = Sub_164878(V_164878(272), Scale_164878(Project_164878(V_164878(272), up), 2.0f));
                 V_164878(288).z = -V_164878(288).z;
                 if (Dot_164878(V_164878(288), V_164878(288)) <= 0.0f) {
                     V_164878(288) = side;
@@ -6640,7 +6621,7 @@ void cLookAtChaseAlgorithm::updateHalfPipeCam(cChaseSetup* info, float blendOut)
                 ScaleEq_164878(V_164878(288), 0.800000011920929f);
                 AddEq_164878(V_164878(288), Scale_164878(side, 0.20000000298023224f));
                 ScaleEq_164878(V_164878(288), dist / Length_164878(V_164878(288)));
-                V_164878(336) = Project_164878(V_164878(288), *up);
+                V_164878(336) = Project_164878(V_164878(288), up);
                 sVec_164878 lat = Sub_164878(V_164878(288), V_164878(336));
                 if (Dot_164878(lat, lat) < 40000.0f) {
                     lat.z = 0.0f;

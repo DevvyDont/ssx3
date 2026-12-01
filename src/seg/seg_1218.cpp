@@ -4171,13 +4171,11 @@ void cRider::reactToCollision(tCollideInfo* info, int id)
         }
     }
     vibrationBump(info->Vel);
-    char* sub = (char*)&VPTR_AT(this, sizeof(cRiderState));
+    cBeing* being = this;
     if (cRider_getMotionState(this) == MS_Wipeout) {
         if (mRiderHandler->WipeoutMotionState == cWipeoutMotion::kWMS_Air) {
-            sVEntry<t4Vector*(void*)>* vt2 = *(sVEntry<t4Vector*(void*)>**)sub;
-            t4Vector* pos = vt2[kRiderVt_getPosition].fn(vthis(sub, vt2[kRiderVt_getPosition]));
-            sVEntry<t4Vector*(void*)>* vt3 = *(sVEntry<t4Vector*(void*)>**)sub;
-            t4Vector* vel = vt3[kRiderVt_getVelocity].fn(vthis(sub, vt3[kRiderVt_getVelocity]));
+            t4Vector* pos = being->getPosition();
+            t4Vector* vel = being->getVelocity();
             mAirPredictor->startLaunchIntoAir(*pos, *vel, TerminalVelocity);
         }
         cRiderHandler* handler = mRiderHandler;
@@ -4186,10 +4184,8 @@ void cRider::reactToCollision(tCollideInfo* info, int id)
         return;
     }
     if (cRider_getMotionState(this) == MS_Air) {
-        sVEntry<t4Vector*(void*)>* vt2 = *(sVEntry<t4Vector*(void*)>**)sub;
-        t4Vector* pos = vt2[kRiderVt_getPosition].fn(vthis(sub, vt2[kRiderVt_getPosition]));
-        sVEntry<t4Vector*(void*)>* vt3 = *(sVEntry<t4Vector*(void*)>**)sub;
-        t4Vector* vel = vt3[kRiderVt_getVelocity].fn(vthis(sub, vt3[kRiderVt_getVelocity]));
+        t4Vector* pos = being->getPosition();
+        t4Vector* vel = being->getVelocity();
         mAirPredictor->startLaunchIntoAir(*pos, *vel, TerminalVelocity);
     }
     float sideDot = Dot_5D98(Get_5D98((char*)&RiderRoot), info->Reflect);

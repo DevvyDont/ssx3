@@ -1701,9 +1701,7 @@ void cRider::flagEventLand(int isPipe, int rsm, int pressMode, tIntersectInfo* e
     cRider_flagEventBoostPowerUp_fi(((char*)this), powerUp, 1);
     if (0.0f < powerUp)
         mPowerUpTrickTimer = 0.0f;
-    sVEntry<void(void*, float)>* vtable = (sVEntry<void(void*, float)>*)VPTR_AT(this, sizeof(cRiderState));
-    sVEntry<void(void*, float)>* vf = &vtable[17];
-    vf->fn(vthis(this, *vf), speed * 0.5f);
+    vibrationBump(speed * 0.5f);
     cSSXAudio_Land(gSSXAudio, ((char*)this), powerUp);
 }
 #endif
@@ -1968,25 +1966,18 @@ INCLUDE_ASM("ai/computer", cRider_flagEventWorld);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-struct sVE_0010F1C0 { short delta; short index; int (*fn)(void*); };
 extern "C" void cRider_flagEventBoostPowerUp(cRider*, int, float);
 extern "C" void cRider_flagEventAddPoints_i(void* self, int v) __asm__("cRider_flagEventAddPoints");
 extern "C" void cRider_checkForReset(void* rider, int a, int b);
 
-static inline void computerV_0010F1C0(char* self, int i)
-{
-    char* obj = self + 0x6C0;
-    sVE_0010F1C0* vt = *(sVE_0010F1C0**)obj;
-    vt[i].fn(vthis(obj, vt[i]));
-}
 
 /**
  * Handles a world (script) event on the rider.
  *
- * @p kind 1-3 call the rider's virtual slots 13, 14 and 15; 4 adds @p amt to the boost meter
- * (cRider_flagEventBoostPowerUp, source mask 8); 5 forces an automatic reset of kind 4 (cRider_checkForReset with 0,
- * 4); 6 adds (int) @p amt points (cRider_flagEventAddPoints); 0 and 7 do nothing. Called by AIEventFunc with a rider from the
- * AI's list.
+ * @p kind 1-3 pass @p amt to flagEventSpeedBoost, flagEventTrickBoost and flagEventTrickMultiplier; 4 adds @p amt to
+ * the boost meter (cRider_flagEventBoostPowerUp, source mask 8); 5 forces an automatic reset of kind 4
+ * (cRider_checkForReset with 0, 4); 6 adds (int) @p amt points (cRider_flagEventAddPoints); 0 and 7 do nothing.
+ * Called by AIEventFunc with a rider from the AI's list.
  *
  * @param kind  the event id
  * @param amt  the event's value
@@ -1997,13 +1988,13 @@ void cRider::flagEventWorld(int kind, float amt)
     case 0:
         break;
     case 1:
-        computerV_0010F1C0(((char*)this), 13);
+        flagEventSpeedBoost(amt);
         break;
     case 2:
-        computerV_0010F1C0(((char*)this), 14);
+        flagEventTrickBoost(amt);
         break;
     case 3:
-        computerV_0010F1C0(((char*)this), 15);
+        flagEventTrickMultiplier(amt);
         break;
     case 4:
         flagEventBoostPowerUp(8, amt);
@@ -3725,7 +3716,7 @@ INCLUDE_ASM("ai/computer", cRider_checkAIPathSwitch);
 #ifdef SKIP_ASM
 
 extern char gPaths[];
-extern "C" int cPathSys_getNearAIPaths(void* tree, void* pos, void** out, int maxOut, int a4);
+extern "C" int cPathSys_getNearAIPaths(void* tree, void* pos, cAIPath** out, int maxOut, int a4);
 extern "C" float cPath_getLength(void* self);
 extern "C" float cPath_intersectPath1(void* path, void* a1, void* a2, void* a3, void* hint, int n);
 extern "C" float cPath_intersectPath(void* path, void* a1, void* a2, void* a3, int n);
@@ -3833,11 +3824,11 @@ static inline float vu0Dot_112A50(const t4Vector& a, const t4Vector& b)
  */
 void cRider::checkAIPathSwitch(int keep)
 {
-    void* paths[6];
+    cAIPath* paths[6];
     t4Vector out;
     t4Vector pos;
     float len = vu0Length_112A50(*(&mVelocity));
-    void* best = 0;
+    cAIPath* best = 0;
     float bestD = 9.999999933815813e+36f;
     float bestW = -1.0f;
     if (len == 0.0f) {
@@ -3847,7 +3838,7 @@ void cRider::checkAIPathSwitch(int keep)
     }
     int n = cPathSys_getNearAIPaths(gPaths, &pos, paths, 6, 0);
     for (int i = 0; i < n; i++) {
-        if (paths[i] == (void*)AIPath && keep) {
+        if (paths[i] == AIPath && keep) {
             continue;
         }
         float tOut;
@@ -3859,13 +3850,11 @@ void cRider::checkAIPathSwitch(int keep)
         t4Vector nearDelta = vu0Sub_112A50(*(&mPosition), out);
         float dist = vu0Dot_112A50(nearDelta, nearDelta) + vu0Dot_112A50(aheadDelta, aheadDelta);
         if (isComputer() == true) {
-            sVEntry<float(void*, void*)>* vtable = (sVEntry<float(void*, void*)>*)VPTR_AT(this, sizeof(cRiderState));
-            sVEntry<float(void*, void*)>* vf = &vtable[20];
-            dist = vf->fn(vthis(this, *vf), paths[i]);
+            dist = scorePath(paths[i]);
             if (bestW < dist) {
                 best = paths[i];
                 bestW = dist;
-                if (best == (void*)AIPath) {
+                if (best == AIPath) {
                     best = 0;
                 }
             }
@@ -3873,14 +3862,14 @@ void cRider::checkAIPathSwitch(int keep)
             if (dist < bestD) {
                 best = paths[i];
                 bestD = dist;
-                if (best == (void*)AIPath) {
+                if (best == AIPath) {
                     best = 0;
                 }
             }
         }
     }
     if (best != 0) {
-        AIPath = (cAIPath*)best;
+        AIPath = best;
         mAIPathHint->NodeID = -1;
         float pathParam = cPath_intersectPath1(AIPath, &mPosition, &PathPos, &PathDistXY, mAIPathHint, 1);
         PathParam = pathParam;

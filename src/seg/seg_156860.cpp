@@ -211,8 +211,7 @@ void cCommSystem::update()
         for (i = 0; i < 1; i++) {
             cCommChannel* channel = mChannels[i];
             if (channel != 0) {
-                sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)channel->mVtbl;
-                vt[kCommChannelVt_update].fn(vthis(channel, vt[kCommChannelVt_update]));
+                channel->update();
             }
         }
         break;
@@ -285,14 +284,9 @@ void cCommSystem::closeChannel(int channelIndex)
     cCommChannel **slot = &mChannels[channelIndex];
     cCommChannel *channel = *slot;
     if (channel->mChannelOpen != 0) {
-        sVEntry<void(void *)> *vt = (sVEntry<void(void *)> *)channel->mVtbl;
-        vt[kCommChannelVt_disconnect].fn(vthis(channel, vt[kCommChannelVt_disconnect]));
+        channel->disconnect();
     }
-    cCommChannel *channelToFree = *slot;
-    if (channelToFree != 0) {
-        sVEntry<void(void *, int)> *vt = (sVEntry<void(void *, int)> *)channelToFree->mVtbl;
-        vt[kCommChannelVt_dtor].fn(vthis(channelToFree, vt[kCommChannelVt_dtor]), 3);
-    }
+    delete *slot;
     *slot = 0;
 }
 #endif
@@ -326,8 +320,7 @@ INCLUDE_ASM("seg/seg_156860", cCommSystem_isChannelConnected);
 int cCommSystem::isChannelConnected(int channelIndex)
 {
     cCommChannel* obj = mChannels[channelIndex];
-    sVEntry<int(void *)> *vt = (sVEntry<int(void *)> *)obj->mVtbl;
-    return vt[kCommChannelVt_isConnected].fn(vthis(obj, vt[kCommChannelVt_isConnected]));
+    return obj->isConnected();
 }
 #endif
 
@@ -345,8 +338,7 @@ INCLUDE_ASM("seg/seg_156860", cCommSystem_getLatency);
 float cCommSystem::getLatency(int channelIndex)
 {
     cCommChannel* obj = mChannels[channelIndex];
-    sVEntry<float(void *)> *vt = (sVEntry<float(void *)> *)obj->mVtbl;
-    return vt[kCommChannelVt_getLatency].fn(vthis(obj, vt[kCommChannelVt_getLatency]));
+    return obj->getLatency();
 }
 #endif
 
@@ -366,8 +358,7 @@ INCLUDE_ASM("seg/seg_156860", cCommSystem_readPacket);
 int cCommSystem::readPacket(int channelIndex, void *data, int maxSize)
 {
     cCommChannel* obj = mChannels[channelIndex];
-    sVEntry<int(void *, void *, int)> *vt = (sVEntry<int(void *, void *, int)> *)obj->mVtbl;
-    return vt[kCommChannelVt_readPacket].fn(vthis(obj, vt[kCommChannelVt_readPacket]), data, maxSize);
+    return obj->readPacket(data, maxSize);
 }
 #endif
 
@@ -387,8 +378,7 @@ INCLUDE_ASM("seg/seg_156860", cCommSystem_writePacket);
 int cCommSystem::writePacket(int channelIndex, const void *data, int size)
 {
     cCommChannel* obj = mChannels[channelIndex];
-    sVEntry<int(void *, const void *, int)> *vt = (sVEntry<int(void *, const void *, int)> *)obj->mVtbl;
-    return vt[kCommChannelVt_writePacket].fn(vthis(obj, vt[kCommChannelVt_writePacket]), data, size);
+    return obj->writePacket(data, size);
 }
 #endif
 
@@ -990,7 +980,7 @@ extern char cDSockChannel_vtbl[];
  */
 extern "C" void *cDSockChannel_cDSockChannel(cDSockChannel* channel) {
     cCommChannel_cCommChannel(channel);
-    channel->mVtbl = (void**)cDSockChannel_vtbl;
+    VPTR_OF(cCommChannel, channel) = (void**)cDSockChannel_vtbl;
     channel->mLatency = 0.10000000149011612f;
     channel->mState = cDSockChannel::kState_Closed;
     channel->mGameUtil = 0;
@@ -1011,16 +1001,16 @@ extern char cDSockChannel_vtbl[];
 /**
  * Destroys a DirtySock comm channel: closes its link, then destroys the cCommChannel base.
  *
- * Stores cDSockChannel_vtbl in mVtbl (+0x08), calls cDSockChannel_disconnect (disconnect: closes the channel and destroys its
- * NetGameLink and NetGameUtil), then cCommChannel__cCommChannel, which frees the object when bit 0 of @p flags is set.
- * It is the destructor slot (kCommChannelVt_dtor) of the channel's vtable.
+ * Stores cDSockChannel_vtbl in the vptr (+0x08), calls cDSockChannel_disconnect (disconnect: closes the channel and
+ * destroys its NetGameLink and NetGameUtil), then cCommChannel__cCommChannel, which frees the object when bit 0 of
+ * @p flags is set. It is the destructor slot (1) of the channel's vtable.
  *
  * @param dSockChannel  the channel (this)
  * @param flags          g++ destructor flags; bit 0 set frees the object's memory
  */
 extern "C" void cDSockChannel__cDSockChannel(cDSockChannel* dSockChannel, int flags) {
-    dSockChannel->mVtbl = (void**)cDSockChannel_vtbl;
-    dSockChannel->disconnect();
+    VPTR_OF(cCommChannel, dSockChannel) = (void**)cDSockChannel_vtbl;
+    dSockChannel->cDSockChannel::disconnect();
     cCommChannel__cCommChannel_66E8(dSockChannel, flags);
 }
 #endif
@@ -1029,7 +1019,7 @@ extern "C" void cDSockChannel__cDSockChannel(cDSockChannel* dSockChannel, int fl
 INCLUDE_ASM("seg/seg_156860", cDSockChannel_readPacket);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void MEM_copy_6730(char *, const void *, int) __asm__("MEM_copy");
+extern "C" void MEM_copy_6730(void *, const void *, int) __asm__("MEM_copy");
 extern "C" int NetGameLinkRecv_6730(NetGameLinkRefT *, char *, int) __asm__("NetGameLinkRecv");
 
 /**
@@ -1039,19 +1029,19 @@ extern "C" int NetGameLinkRecv_6730(NetGameLinkRefT *, char *, int) __asm__("Net
  * a kind-5 packet (byte 2) whose length (byte 3) is nonzero and fits is copied, other kind-5 packets are
  * dropped, and any other kind sets mPacketError (state 4 on the next updateConnected).
  *
- * @param dst     buffer for the payload
- * @param maxlen  size of @p dst in bytes
+ * @param data     buffer for the payload
+ * @param maxSize  size of @p data in bytes
  * @return the payload length (1-255), or 0 when not connected, when nothing usable arrived or on a bad packet
  */
-unsigned char cDSockChannel::readPacket(char *dst, int maxlen)
+int cDSockChannel::readPacket(void* data, int maxSize)
 {
     unsigned char buf[264];
     if (mState == kState_Connected) {
         while (NetGameLinkRecv_6730(mGameLink, (char *)buf, 1) > 0) {
             if (buf[2] == 5) {
-                if (buf[3] != 0 && maxlen >= (int)buf[3]) {
+                if (buf[3] != 0 && maxSize >= (int)buf[3]) {
                     unsigned char n = buf[3];
-                    MEM_copy_6730(dst, buf + 4, n);
+                    MEM_copy_6730(data, buf + 4, n);
                     return buf[3];
                 }
             } else {
@@ -1074,23 +1064,23 @@ extern "C" int NetGameLinkSend(NetGameLinkRefT *, void *, int);
  * Sends one game packet over the channel's NetGameLink.
  *
  * Only while connected (mState 2) with no channel error: wraps the payload in a kind-5 packet whose length
- * byte (byte 3) holds the low 8 bits of @p len. Nothing checks that @p len fits the 0x104 bytes after the
+ * byte (byte 3) holds the low 8 bits of @p size. Nothing checks that @p size fits the 0x104 bytes after the
  * header of the stack packet.
  *
  * @param data  payload to send
- * @param len   payload size in bytes; 0 or less sends nothing
+ * @param size  payload size in bytes; 0 or less sends nothing
  * @return true when NetGameLinkSend reports a positive result
  */
-bool cDSockChannel::writePacket(const void *data, int len)
+bool cDSockChannel::writePacket(const void* data, int size)
 {
     char buf[264];
     if (mState != kState_Connected) return false;
     int error = mError;
     if (error != 0) return false;
-    if (len > 0) {
+    if (size > 0) {
         buf[2] = 5;
-        buf[3] = len;
-        MEM_copy(buf + 4, data, len);
+        buf[3] = size;
+        MEM_copy(buf + 4, data, size);
         return error < NetGameLinkSend(mGameLink, buf, 1);
     }
     return false;
@@ -1121,8 +1111,7 @@ void cDSockChannel::listen(int addr, int port)
 {
     int n = port & 0xFFFF;
     char buf[0x100];
-    sVEntry<void(void *)> *vt = (sVEntry<void(void *)> *)mVtbl;
-    vt[kCommChannelVt_disconnect].fn(vthis(this, vt[kCommChannelVt_disconnect]));
+    disconnect();
     cCommChannel_channelOpen__FPv_6860(((char*)this));
     NetGameUtilRefT *gameUtil = NetGameUtilCreate_6860();
     mGameUtil = gameUtil;
@@ -1159,8 +1148,7 @@ void cDSockChannel::connect(int addr, int port)
     int n = port & 0xFFFF;
     char buf[0x100];
     mError = 0;
-    sVEntry<void(void *)> *vt = (sVEntry<void(void *)> *)mVtbl;
-    vt[kCommChannelVt_disconnect].fn(vthis(this, vt[kCommChannelVt_disconnect]));
+    disconnect();
     cCommChannel_channelOpen__FPv_68F8(((char*)this));
     NetGameUtilRefT *gameUtil = NetGameUtilCreate_68F8();
     mGameUtil = gameUtil;
@@ -1185,7 +1173,7 @@ extern "C" void NetGameUtilDestroy(NetGameUtilRefT *);
  * Does nothing unless mState (+0x0C) is non-zero (connecting, connected or failed). Then cCommChannel_channelClose
  * clears mChannelOpen, mGameLink (+0x1C) is destroyed with NetGameLinkDestroy (NetGameLinkDestroy) and mGameUtil (+0x18)
  * with NetGameUtilDestroy (NetGameUtilDestroy), each set to 0 if present, and mState returns to 0 (closed). The disconnect
- * slot (kCommChannelVt_disconnect) of the channel's vtable.
+ * slot (2) of the channel's vtable.
  *
  */
 void cDSockChannel::disconnect()
@@ -1287,8 +1275,7 @@ void cDSockChannel::updateConnected()
             return;
         }
         if (st->isopen == 0) {
-            sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)mVtbl;
-            vt[kCommChannelVt_disconnect].fn(vthis(this, vt[kCommChannelVt_disconnect]));
+            disconnect();
             mError = 1;
             return;
         }
@@ -1310,7 +1297,7 @@ INCLUDE_ASM("seg/seg_156860", cDSockChannel_getLatency);
  * Returns the channel's smoothed link latency.
  *
  * Reads mLatency (+0x10), which cDSockChannel_updateConnected averages from the link's ping ((4 * old + new) / 5,
- * capped at 1 s; 0.1 after construction). The getLatency slot (kCommChannelVt_getLatency) of the channel's vtable.
+ * capped at 1 s; 0.1 after construction). The getLatency slot (5) of the channel's vtable.
  *
  * @return the latency in seconds
  */

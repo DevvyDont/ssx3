@@ -20,6 +20,8 @@
 #include "object/flagset.h"
 #include "visualfx/snowfall.h"
 #include "ui/uiengine.h"
+#include "object/skybox.h"
+#include "ui/uiinput.h"
 #include "bx/appman.h"
 #include "main/gamestate.h"
 #include "sound/icepick/worldtriggermanager.h"
@@ -608,14 +610,6 @@ struct sVEnt1_FA98 {
     void (*fn)(void*, void*);
 };
 
-// Deletes an object through its virtual destructor (vtable pointer at vptr, slot entry at ent).
-static inline void VDelete_FA98(char* p, int vptr, int ent)
-{
-    if (p != 0) {
-        sVEnt_FA98* e = (sVEnt_FA98*)(*(char**)(p + vptr) + ent);
-        e->fn(vthis(p, *e), 3);
-    }
-}
 
 // 0xAC-byte record copied out of each rider before the game is torn down.
 struct sRec_FA98 {
@@ -691,7 +685,7 @@ void cGame::purge()
     cCutSceneTransitionMan_ForceToRegularMode(CutSceneTransitionMan);
     cSurfPropCache_purge(SurfPropCache);
     operator_delete((int*)SurfPropCache);
-    VDelete_FA98((char*)SkyBox, 0xC, 8);
+    delete SkyBox;
     delete FogMan;
     delete LensFxMan;
     cPathSys_purgePaths(gPaths);
@@ -1227,17 +1221,6 @@ extern unsigned int cOVState_MESSAGECENTER_openRequest;
 extern char str_90bc_fail_b[];
 
 
-struct sVEntryI_2306B8 {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
-
-struct sObjC_2306B8 {
-    char pad0[0x8];
-    sVEntryI_2306B8* vtbl;
-};
-
 
 
 static inline void pushState_2306B8(int state)
@@ -1381,9 +1364,7 @@ static inline int updateState_2306B8(cGame* self)
         cOVStateManager_triggerPauseMenu();
         pushState_2306B8(2);
         {
-            sObjC_2306B8* o = ((sObjC_2306B8*)((cUIEngine*)self->UI)->mpInput);
-            sVEntryI_2306B8* vt = o->vtbl;
-            vt[44].fn(vthis(o, vt[44]), (*(unsigned char*)&self->PauseOwner));
+            ((cUIEngine*)self->UI)->mpInput->setPadNum(*(unsigned char*)&self->PauseOwner);
         }
         cSSXAudio_PauseAudio(cAudioInterface_bxAudio());
         cSSXAudio_PlayPauseSound(cAudioInterface_bxAudio());
