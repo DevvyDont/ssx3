@@ -1,6 +1,7 @@
 #include "vtable.h"
 #include "common.h"
 #include "minmax.h"
+#include "eefpu.h"
 #include "vu0.h"
 #include "bx/math3d.h"
 #include "be/beinterface.h"
@@ -2780,14 +2781,6 @@ extern "C" void func_0028F108(void* self, void* rider);
 // cSSXAudio_GetFocusRider returns a rider pointer here (the unit declares it int).
 cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
 
-// PORT: PS2-only inline asm (float absolute value).
-static inline float absf_961F0(float x)
-{
-    float r;
-    __asm__("abs.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 /**
  * Makes the crowd react to a rider's wipeout by the size of its boost loss, then calls func_0028F108.
  *
@@ -2813,7 +2806,7 @@ void cSSXAudio::Wipeout(cRider* rider, float intensity)
     if (cSSXAudio_GetFocusRider_p(this, idx) != rider) {
         return;
     }
-    float magnitude = absf_961F0(intensity);
+    float magnitude = AbsF(intensity);
     if (magnitude <= 0.0f) {
         ((cCrowdSys*)this)->CancelAnticipation(idx);
     } else if (magnitude < 0.25f) {
@@ -4777,17 +4770,6 @@ extern int cPauseState_Flags;
 #define SND_AB40_MIN(a, b) ((a) < (b) ? (a) : (b))
 #define SND_AB40_MAX(a, b) ((a) > (b) ? (a) : (b))
 
-// PORT: PS2-only inline asm (EE cvt.w.s truncates in the FPU; the C cast goes through a GPR).
-static inline float ffloor_AB40(float x)
-{
-    float t;
-    __asm__("cvt.w.s %0,%1\n\tcvt.s.w %0,%0" : "=f"(t) : "f"(x));
-    if (x < t) {
-        t -= 1.0f;
-    }
-    return t;
-}
-
 // Views of the rider's HUD effects: cRiderMetrix::HUDfx (0x1B0) points at its cHUDFX array (0x9C each), and the
 // boost bar reads entry 6 (+0x3A8). MaxDecay / CurDecay are cHUDFX's [O] names at the same offsets (ai/hudfx.h).
 struct sMon_AB40 {
@@ -4872,7 +4854,7 @@ void cSSXAudio::UpdateBoostBar()
         cRider* rider = ((cAI*)cAudioInterface_getAI())->Riders[i];
         sMon1B0_AB40* mon = ((sMon790_AB40*)rider->mMetrix)->HUDfx;
         sMon_AB40* mp = mon ? &mon->m : 0;
-        int barTenths = (int)ffloor_AB40(mp->CurDecay / mp->MaxDecay * 10.0f);
+        int barTenths = (int)FloorF(mp->CurDecay / mp->MaxDecay * 10.0f);
         if (self->mBoostBarPreviousValue[i] < barTenths && barTenths > 0) {
             cBankMonitor* sub = this;
             float* volControl = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, 9, 0);
@@ -4881,7 +4863,7 @@ void cSSXAudio::UpdateBoostBar()
             self->mBoostBarPitchMult[rider->mViewIndex] += 0x100;
         }
         self->mBoostBarPreviousValue[i] = barTenths;
-        int w = (int)ffloor_AB40(rider->mUberTimer * 2.0f);
+        int w = (int)FloorF(rider->mUberTimer * 2.0f);
         if (w > 0) {
             if (w == self->mUberSecPreviousValue[i] - 1) {
                 if (w >= 13) {

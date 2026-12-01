@@ -1,6 +1,7 @@
 #include "vtable.h"
 #include "common.h"
 #include "minmax.h"
+#include "eefpu.h"
 #include "vu0.h"
 #include "bx/floatbits.h"
 #include "render/bezierman.h"
@@ -138,17 +139,6 @@ static inline float randf_00370DC8()
     return u.f - 1.0f;
 }
 
-// PORT: PS2-only inline asm (EE cvt.w.s truncates in the FPU; the C cast goes through a GPR).
-static inline float fceil_00370DC8(float x)
-{
-    float t;
-    __asm__("cvt.w.s %0,%1\n\tcvt.s.w %0,%0" : "=f"(t) : "f"(x));
-    if (t < x) {
-        t += 1.0f;
-    }
-    return t;
-}
-
 static inline float life_00370DC8(char* vdef)
 {
     tParticleData* def = (tParticleData*)vdef;
@@ -201,8 +191,8 @@ void cBaseClass_DynamicEmitter::setupEmitter(tParticleData* def, float seed)
     Duration = start_00370DC8(((char*)def));
     int changed = 0;
     float frames = life_00370DC8(((char*)def)) * 60.0f;
-    if (m_numSubEmitters != (int)fceil_00370DC8(frames)) {
-        m_numSubEmitters = (int)fceil_00370DC8(frames);
+    if (m_numSubEmitters != (int)CeilF(frames)) {
+        m_numSubEmitters = (int)CeilF(frames);
         changed = 1;
     }
     m_currPosition = t4vect_Zero;
@@ -3183,14 +3173,6 @@ extern void SinCos_6C58(float angle, float* s, float* c) __asm__("fSinCos");
 extern "C" float tanf(float x);
 extern "C" void cPS2GraphicsMan_setClippedScissor_6C58(void* self, float x, float y, float w, float h) __asm__("cPS2GraphicsMan_setClippedScissor");
 
-// PORT: SN abs.s asm helper (PS2 FPU).
-static inline float fsAbs_6C58(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 // Scales a projection pair by the active letterbox mode's factors.
 static inline void ClampScale6C58(cPS2GraphicsMan* self, float& x, float& y)
 {
@@ -3318,8 +3300,8 @@ void cPS2GraphicsMan::SetViewportPerspective(float fov, float zNear, float zFar)
     ((float*)&(*(&mScreenOffset)).x)[1] = cy + 2047.5f;
     ((float*)&(*(&mScreenOffset)).x)[2] = zhi + viewEntry->mZBias;
     ((float*)&(*(&mScreenOffset)).x)[3] = 0.0f;
-    float gw = 2048.0f - 2.0f * fsAbs_6C58(cx);
-    float gh = 2048.0f - 2.0f * fsAbs_6C58(cy);
+    float gw = 2048.0f - 2.0f * AbsF(cx);
+    float gh = 2048.0f - 2.0f * AbsF(cy);
     (*(sPtMatrix_6C58*)&mView).m[0][0] = (w / gw) * px;
     (*(sPtMatrix_6C58*)&mView).m[0][1] = 0.0f;
     (*(sPtMatrix_6C58*)&mView).m[0][2] = 0.0f;
@@ -3596,8 +3578,8 @@ void cPS2GraphicsMan::SetViewportOrthographic(float cx, float cy, float fx, floa
     ((float*)&(*(&mScreenOffset)).x)[1] = ty;
     ((float*)&(*(&mScreenOffset)).x)[2] = zhi;
     ((float*)&(*(&mScreenOffset)).x)[3] = 0.0f;
-    float gw = 2048.0f - 2.0f * fsAbs_6C58(ox);
-    float gh = 2048.0f - 2.0f * fsAbs_6C58(oy);
+    float gw = 2048.0f - 2.0f * AbsF(ox);
+    float gh = 2048.0f - 2.0f * AbsF(oy);
     float gx = w / gw;
     float gy = viewHeight / gh;
     (*(sPtMatrix_6C58*)&mView).m[0][0] = gx * px;
@@ -12130,14 +12112,6 @@ typedef int tMmiQuad __attribute__((mode(TI)));
             : "memory");                                                                                               \
     }
 
-// PORT: sqrt.s (sqrtf without errno check)
-static inline float Sqrt_9CB8(float v)
-{
-    float r;
-    __asm__("sqrt.s %0, %1" : "=f"(r) : "f"(v));
-    return r;
-}
-
 // PORT: PS2-only VU0 inline asm (row 3 = m * v: translate in the matrix's own frame).
 static inline void Translate_9CB8(sMat_9CB8* m, const t4Vector& v)
 {
@@ -12260,7 +12234,7 @@ extern "C" void cIrradiance_addSunTerm(t4Vector* out, void* sunp, float scale)
     float elev = -func_0031C228(z / len);
     float azim;
     if (0.0f < len) {
-        float normProduct = Sqrt_9CB8(Vec4Dot(sunDir, sunDir) * Vec4Dot(t4vect_XAxis_9CB8, t4vect_XAxis_9CB8));
+        float normProduct = SqrtF(Vec4Dot(sunDir, sunDir) * Vec4Dot(t4vect_XAxis_9CB8, t4vect_XAxis_9CB8));
         if (normProduct < 0.0010000000474974513f) {
             azim = 0.0f;
         } else {

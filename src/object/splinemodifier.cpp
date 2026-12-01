@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "eefpu.h"
 #include "vu0.h"
 #include "ai/rider.h"
 #include "object/movenode.h"
@@ -166,14 +167,6 @@ INCLUDE_ASM("object/splinemodifier", cSplineModifier_updateRootTransform);
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
 
-// PORT: PS2 sqrt.s asm helper; use sqrtf on PC.
-static inline float fsqrt(float x)
-{
-    float r;
-    __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 extern "C" float func_0031C228(float);
 extern "C" void fSinCos(float* s, float* c, float angle);
 extern "C" void cSpline_getPos(void* follow, float t, void* pos, void* vel, void* acc);
@@ -226,7 +219,7 @@ void cSplineModifier::updateRootTransform()
         rz = ry - Atan2_9830(n.y, n.x);
     }
     if (OrientType == kSplineOrient_Pitch || OrientType == kSplineOrient_HeadingPitch) {
-        float len = fsqrt(X2 + Y2);
+        float len = SqrtF(X2 + Y2);
         ry += Atan2_9830(Dir.z, len);
     }
     t3Vector rot;
@@ -313,22 +306,6 @@ INCLUDE_ASM("object/splinemodifier", cSplineModifier_updateIntersectInfo);
 
 
 
-// PORT: PS2 abs.s asm helper; use fabsf on PC.
-static inline float Abs_9CF8(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
-// PORT: PS2 sqrt.s asm helper; use sqrtf on PC.
-static inline float Sqrt_9CF8(float x)
-{
-    float r;
-    __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 /**
  * Adds the spline modifier's motion to an intersect info: the velocity at the hit point and the angular
  * velocity.
@@ -352,14 +329,14 @@ void cSplineModifier::updateIntersectInfo(tIntersectInfo& body)
     float rateY = 0.0f;
     float rateZ = rateY;
     float dirX = Dir.x;
-    if (9.999999747378752e-06f < Abs_9CF8(dirX)) {
+    if (9.999999747378752e-06f < AbsF(dirX)) {
         float ddirY = DDir.y;
         float ddirX = DDir.x;
         float selfX2 = X2;
         float sum = selfX2 + Y2;
         rateZ = -selfX2 / sum;
         rateZ *= ddirY / dirX - Dir.y * ddirX / selfX2;
-        rateY = (1.0f / Sqrt_9CF8(sum)) * (DDir.z - Dir.z * (ddirX + ddirY) / sum);
+        rateY = (1.0f / SqrtF(sum)) * (DDir.z - Dir.z * (ddirX + ddirY) / sum);
     }
     t4Vector vel = Vec4Scale(Vec4Normalize(Dir), state->Velocity);
     t4Vector w;
@@ -1156,14 +1133,6 @@ extern void cSpline_getPos_AC20(void* out, t4Vector* pos, t4Vector* dir, t4Vecto
 extern "C" float func_0031C228(float);
 extern "C" void fSinCos(float* s, float* c, float angle);
 
-// PORT: PS2 sqrt.s asm helper; use sqrtf on PC.
-static inline float Sqrt_AC20(float x)
-{
-    float r;
-    __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 // PORT: PS2-only VU0 inline asm (4x4 matrix * matrix).
 static inline sSmMat_AC20 mulMat_AC20(const sSmMat_AC20& a, const sSmMat_AC20& b)
 {
@@ -1321,7 +1290,7 @@ void* cMultiSplineModifier::updateNodes()
             rz -= atan2_AC20(pt->Dir.y, pt->Dir.x);
         }
         if (self->OrientType == kSplineOrient_Pitch || self->OrientType == kSplineOrient_HeadingPitch) {
-            ry += atan2_AC20(pt->Dir.z, Sqrt_AC20(pt->X2 + pt->Y2));
+            ry += atan2_AC20(pt->Dir.z, SqrtF(pt->X2 + pt->Y2));
         }
         ang.x = rx;
         ang.y = ry;

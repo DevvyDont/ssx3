@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "eefpu.h"
 #include "vu0.h"
 #include "intersect/spheretree.h"
 #include "intersect/riderspheretree.h"
@@ -808,18 +809,6 @@ INCLUDE_ASM("intersect/aifwddiff", nash_Nash_findkey);
 
 
 
-// PORT: PS2 float->int->float round trip kept in the FPU (cvt.w.s / mfc1 / cvt.s.w).
-static inline int Floor_8F28(float f)
-{
-    float t;
-    int q;
-    __asm__("cvt.w.s %0, %2\n\tmfc1 %1, %0\n\tcvt.s.w %0, %0" : "=&f"(t), "=r"(q) : "f"(f));
-    if (f < t) {
-        q--;
-    }
-    return q;
-}
-
 static inline nash_CellKey Parent_8F28(const nash_CellKey& c)
 {
     nash_CellKey r;
@@ -865,9 +854,9 @@ extern "C" void nash_Nash_findkey(nash_CellKey* key, tBoundBox* box)
     } scaleBits;
     scaleBits.i = (key->level + 0x7F) << 23;
     float scale = scaleBits.f;
-    key->x = Floor_8F28(center.x / scale);
-    key->y = Floor_8F28(center.y / scale);
-    key->z = Floor_8F28(center.z / scale);
+    key->x = FloorToInt(center.x / scale);
+    key->y = FloorToInt(center.y / scale);
+    key->z = FloorToInt(center.z / scale);
     for (;;) {
         scaleBits.i = (key->level + 0x7F) << 23;
         scale = scaleBits.f;

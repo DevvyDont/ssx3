@@ -1,6 +1,7 @@
 #include "vtable.h"
 #include "common.h"
 #include "minmax.h"
+#include "eefpu.h"
 #include "vu0.h"
 #include "bx/floatbits.h"
 #include "object/effectmodifier.h"
@@ -480,14 +481,6 @@ static inline t4Vector evalSeg_C698(const sRmMat44* c, float param)
     return vu0MtxMul_C698(c, v);
 }
 
-// PORT: SN abs.s asm helper (PS2 FPU).
-static inline float fsAbs_C698(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 // Tangent of a cubic segment at parameter param.
 static inline t4Vector evalTan_C698(const sRmMat44* c, float param)
 {
@@ -593,7 +586,7 @@ void cRailModifier::splineIntersect(t4Vector* box, t4Vector* box2, const t4Vecto
         pos = evalSeg_C698(&segMat, tHi);
         fb = Vec4Length(Vec4Sub(pos, *point));
         for (k = 0; k < 24; k++) {
-            if (fsAbs_C698(tHi - tLo) <= 0.0005f) {
+            if (AbsF(tHi - tLo) <= 0.0005f) {
                 break;
             }
             if (fd < fc) {
@@ -1489,14 +1482,6 @@ int BXrand();
 extern "C" void cTexFlipModifier_setupTexFlip(cTexFlipModifier* self);
 
 
-// PORT: PS2-only inline asm (EE cvt.w.s truncates in the FPU; the C cast goes through a GPR).
-static inline float ftrunc_0035F0B8(float x)
-{
-    float t;
-    __asm__("cvt.w.s %0,%1\n\tcvt.s.w %0,%0" : "=f"(t) : "f"(x));
-    return t;
-}
-
 /**
  * Constructs a texture-flip modifier for an instance from tex-flip make-data.
  *
@@ -1526,7 +1511,7 @@ cTexFlipModifier::cTexFlipModifier(void* def, tInstanceRecord* owner)
         union { int i; float f; } randBits;
         randBits.i = (BXrand() & 0x7FFFFF) | kFloatOneBits;
         float x = (randBits.f - one) * 8.0f;
-        float rounded = ftrunc_0035F0B8(x);
+        float rounded = TruncF(x);
         if (rounded < x) {
             rounded += one;
         }
@@ -1754,14 +1739,6 @@ struct sRailModSel_F598 {
     int count;          // 0x20
 };
 
-// PORT: R5900 truncate-to-integer-valued float, kept in FPU registers (no GPR round trip).
-static inline float fTrunc_F598(float x)
-{
-    float r;
-    __asm__("cvt.w.s %0,%1\n\tcvt.s.w %0,%0" : "=&f"(r) : "f"(x));
-    return r;
-}
-
 /**
  * Handles a script signal for the tex-flip modifier: set its speed, pick a texture or step to the next one.
  *
@@ -1781,7 +1758,7 @@ void cTexFlipModifier::signal(int id, float value)
         break;
     case kTexFlipSignal_SetTexture:
         if (value >= 0.0f && value < 9.0f) {
-            float ceilVal = fTrunc_F598(value);
+            float ceilVal = TruncFEarlyClobber(value);
             if (ceilVal < value) {
                 ceilVal += 1.0f;
             }

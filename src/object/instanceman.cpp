@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "eefpu.h"
 #include "vu0.h"
 #include "world/worldview.h"
 #include "world/worldcache.h"
@@ -545,14 +546,6 @@ static inline void vu0AddIM(sImV4& d, const sImV4& b)
         : "memory");
 }
 
-// PORT: abs.s helper
-static inline float absIM(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 struct sImMtx {
     float m[4][4];
     sImMtx() {}
@@ -780,7 +773,7 @@ extern "C" sImInst* cMeshAnimNode_cMeshAnimNode1(sImInst* self, void* bucket, vo
     self->Disperse = sImV4(def->Disperse[0], def->Disperse[1], def->Disperse[2]);
     self->InitVel = sImV4(def->Vel[0], def->Vel[1], def->Vel[2]);
     if (src != 0) {
-        vu0AddIM(self->InitVel, vu0ScaleIM(vu0ScaleIM(src->v, absIM(src->s)), def->VelScale));
+        vu0AddIM(self->InitVel, vu0ScaleIM(vu0ScaleIM(src->v, AbsF(src->s)), def->VelScale));
     }
     self->model->flags = (self->model->flags & ~2u) | 4u;
     self->model->flags &= ~0x60u;

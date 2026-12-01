@@ -1,6 +1,7 @@
 #include "vtable.h"
 #include "common.h"
 #include "minmax.h"
+#include "eefpu.h"
 #include "vu0.h"
 #include "be/beinterface.h"
 #include "bx/math3d.h"
@@ -1222,17 +1223,9 @@ struct t3VectorCtor : public t3Vector {
     }
 };
 
-static inline float Sqrt_8A00(float x)
-{
-    float r;
-    // PORT: sqrt.s (sqrtf without errno check)
-    __asm__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline t3VectorCtor Normalize_8A00(const t3VectorCtor& a)
 {
-    float len = Sqrt_8A00(a.x * a.x + a.y * a.y + a.z * a.z);
+    float len = SqrtF(a.x * a.x + a.y * a.y + a.z * a.z);
     if (len != 0.0f) {
         float inv = 1.0f / len;
         return t3VectorCtor(a.x * inv, a.y * inv, a.z * inv);
@@ -1500,14 +1493,6 @@ extern tAvalancheNode* cAvalanche_m_nodeList[];
 extern int cAvalanche_m_numNodes;
 extern int cAvalanche_m_resolved;
 
-// PORT: abs.s via inline asm (as an SDK math-header fabsf would).
-static inline float Abs_D92D0(float x)
-{
-    float r;
-    __asm__("abs.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 #define AV_MIN_D92D0(a, b) ((a) < (b) ? (a) : (b))
 
 /**
@@ -1553,9 +1538,9 @@ extern "C" void cAvalanche_addAvalancheNode(int id, tInstanceRecord* obj, int ty
     n->m_instance = obj;
     // The target materialises &n->radius (addiu v1,a0,0x110; swc1 0(v1)): the source bound the field by reference.
     float& radius = n->m_radius;
-    radius = AV_MIN_D92D0(AV_MIN_D92D0(Abs_D92D0(obj->m_fvMax.m[0] - obj->m_fvMin.m[0]),
-                                       Abs_D92D0(obj->m_fvMax.m[1] - obj->m_fvMin.m[1])),
-                          Abs_D92D0(obj->m_fvMax.m[2] - obj->m_fvMin.m[2])) *
+    radius = AV_MIN_D92D0(AV_MIN_D92D0(AbsF(obj->m_fvMax.m[0] - obj->m_fvMin.m[0]),
+                                       AbsF(obj->m_fvMax.m[1] - obj->m_fvMin.m[1])),
+                          AbsF(obj->m_fvMax.m[2] - obj->m_fvMin.m[2])) *
              0.20000000298023224f;
     n->m_history = 0;
     n->m_historyDeleteable = 0;

@@ -1,6 +1,7 @@
 #include "vtable.h"
 #include "common.h"
 #include "minmax.h"
+#include "eefpu.h"
 #include "vu0.h"
 #include "object/being.h"
 #include "be/beinterface.h"
@@ -699,14 +700,6 @@ extern "C" void cRider_updateWind(char* self);
 int cRider_getControlState(void* rider);
 extern t4Vector t4vect_Zero;
 
-// PORT: PS2 FPU abs.s via inline asm; use fabsf off-PS2.
-static inline float absf_139A20(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 /**
  * Moves the rider one frame along the air predictor's path and turns it to meet the predicted landing.
  *
@@ -756,7 +749,7 @@ void cAirMotion::step()
             if (cRider_getControlState(static_cast<cRider*>(this)) == CS_Spin) {
                 cRider* rider3 = this;
                 int big = 1;
-                if (!(0.0872664749622345f < absf_139A20(rider3->mRiderHandler->AirAdjSpin))) big = 0;
+                if (!(0.0872664749622345f < AbsF(rider3->mRiderHandler->AirAdjSpin))) big = 0;
                 if (big) {
                     cRider_alignRiderAxis(rider3, &rider3->mAirPredictor->GuessLandNormal, &t4vect_Zero, x, y);
                     goto done;
@@ -817,14 +810,6 @@ void cRider_setControlState_9C88(void* rider, int v) __asm__("cRider_setControlS
 void cRider_setMotionState_9C88(void* rider, int v) __asm__("cRider_setMotionState__FPv");
 void cAirPredictor_land_9C88(void* ap, void* pos, void* vel) __asm__("cAirPredictor_land__FPv");
 int AIrand();
-
-// PORT: PS2 FPU abs.s via inline asm; use fabsf off-PS2.
-static inline float absf_139C88(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
 
 static inline float clamp_139C88(float v, float lo, float hi)
 {
@@ -944,9 +929,9 @@ void cAirMotion::resolve()
                 float sideDot = Vec4Dot(row_139C88(rider, 0), rider->mGroundNormal);
                 float frontDot = Vec4Dot(row_139C88(rider, 1), rider->mGroundNormal);
                 float upDot = Vec4Dot(row_139C88(rider, 2), rider->mGroundNormal);
-                if (absf_139C88(frontDot) > absf_139C88(sideDot) && absf_139C88(frontDot) > absf_139C88(upDot)) {
+                if (AbsF(frontDot) > AbsF(sideDot) && AbsF(frontDot) > AbsF(upDot)) {
                     anim = frontDot < 0.0f ? 354 : 355;
-                } else if (absf_139C88(upDot) > absf_139C88(sideDot) && absf_139C88(upDot) > absf_139C88(frontDot)) {
+                } else if (AbsF(upDot) > AbsF(sideDot) && AbsF(upDot) > AbsF(frontDot)) {
                     if (upDot < 0.0f) {
                         anim = 350;
                     } else {
@@ -981,7 +966,7 @@ void cAirMotion::resolve()
             info.Pos = hit.Ipos;
             info.Direct = Vec4Normalize(mVelocity);
             info.Reflect = hit.Inorm;
-            info.Vel = absf_139C88(vn);
+            info.Vel = AbsF(vn);
             cRider_flagEventWipeout_9C88(((char*)static_cast<cRider*>(this)), anim, 0, mSurfaceType, &info);
         } else {
             cRider* rider5 = (cRider*)(((char*)static_cast<cRider*>(this)));
@@ -1014,7 +999,7 @@ void cAirMotion::resolve()
             }
             cRider* rider = this;
             float k = clamp_139C88(
-                absf_139C88(Vec4Dot(row_139C88(rider, 1), Vec4Normalize(rider->mVelocity))), 1.0f, 1.0f);
+                AbsF(Vec4Dot(row_139C88(rider, 1), Vec4Normalize(rider->mVelocity))), 1.0f, 1.0f);
             Vec4ScaleInPlaceSplit(mVelocity, k);
             cWScriptMan_eventLand(cWScriptMan_TheWScriptMan);
         }
@@ -1357,14 +1342,6 @@ int cRider_getControlState(void* rider);
 extern int D_004A4C04;
 extern t4Vector cRailslideMotion_step_kRailGravity;
 
-// PORT: PS2 FPU abs.s via inline asm; use fabsf off-PS2.
-static inline float Abs_AF28(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline float Clamp_AF28(float v, float lo, float hi)
 {
     return (v >= lo) ? MinOf(v, hi) : lo;
@@ -1515,7 +1492,7 @@ void cRailslideMotion::step()
             Vec4AddInPlaceSplit(mPosition, Vec4Scale(mVelocity, dt));
             float ang = Clamp_AF28(spd, 0.5f, 2.0f) * 180.0f;
             float turn = (up_AF28(this).z < 0.0f ? -mSlewed[5].cur : mSlewed[5].cur) * ang;
-            int steep = Abs_AF28(hit.Inorm.z) > 0.92f;
+            int steep = AbsF(hit.Inorm.z) > 0.92f;
             float k;
             if (RailTime < 0.6000000238418579f || steep) {
                 k = -5.0f;
@@ -1527,7 +1504,7 @@ void cRailslideMotion::step()
                 int grab = hit.Spline && (hit.Spline->m_iFlags & 4);
                 if (grab)
                     k = k + k;
-                else if (Abs_AF28(side) < 2.5f)
+                else if (AbsF(side) < 2.5f)
                     k = Min_AF28(k, -1.0f);
                 k *= 1.0f / (cBEStatInterface_getBalanceAttrib(cBE_getInterface__Fv(cBE_getBE(), 3),
                                                                mAIIndex, mStatsIndex)
@@ -1537,7 +1514,7 @@ void cRailslideMotion::step()
             if (k >= 0.0f)
                 clampedSide = Clamp_AF28(side, -20.0f, 20.0f);
             turn -= clampedSide * (k * Clamp_AF28(1.0f / speedSq, 1.0f, 4.0f));
-            int flip = up_AF28(this).z < 0.0f && Abs_AF28(side) < 20.0f;
+            int flip = up_AF28(this).z < 0.0f && AbsF(side) < 20.0f;
             if (flip) {
                 if (side > 0.0f)
                     turn = Min_AF28(turn, -360.0f);
@@ -1585,7 +1562,7 @@ void cRailslideMotion::step()
                 dirn = hit.Inorm;
             } else {
                 dirn = Vec4DivNoClobber(fromHit, dl);
-                if (Abs_AF28(Vec4Dot(dirn, hit.Inorm)) > 0.5f)
+                if (AbsF(Vec4Dot(dirn, hit.Inorm)) > 0.5f)
                     dirn = hit.Inorm;
             }
             float vd = Vec4Dot(mVelocity, dirn);
@@ -1618,14 +1595,6 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRailslideMotion_getRailUpNorm);
 extern t4Vector t4vect_ZAxis_BD80 __asm__("t4vect_ZAxis");
 extern "C" void fSinCos(float* s, float* c, float angle);
 
-// PORT: PS2 FPU abs.s via inline asm; use fabsf off-PS2.
-static inline float absf_BD80(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline t4Vector up_BD80(cRailslideMotion* p) { return p->mMatrix.row[2]; }
 
 // PORT: the unit declares cRailslideMotion_getRailUpNorm earlier as returning t4Vector; same symbol.
@@ -1645,7 +1614,7 @@ t4Vector cRailslideMotion::getRailUpNorm(const t4Vector& n)
 {
     float sinLean, cosLean;
     fSinCos(&sinLean, &cosLean, RailLeanAngle);
-    bool steep = absf_BD80(n.z) > 0.92f;
+    bool steep = AbsF(n.z) > 0.92f;
     t4Vector railUp;
     if (!steep) {
         railUp = Vec4Normalize(Vec4SubOffsettableFirst(t4vect_ZAxis_BD80, Vec4Scale(n, n.z)));
@@ -1964,25 +1933,9 @@ extern "C" float cBEStatInterface_getAccelerationAttrib(void* self, int rider, i
 extern "C" float func_0031C228(float x);
 int cRiderAnimBase_getCurrentAnimID(void* anim, int n);
 
-// PORT: PS2 FPU abs.s via inline asm; use fabsf off-PS2.
-static inline float hpAbs_13C948(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
-// PORT: PS2 FPU float->int->float round trip (truncate) via inline asm.
-static inline float hpTrunc_13C948(float x)
-{
-    float t;
-    __asm__("cvt.w.s %0,%1\n\tcvt.s.w %0,%0" : "=f"(t) : "f"(x));
-    return t;
-}
-
 static inline float hpFloor_13C948(float x)
 {
-    float t = hpTrunc_13C948(x);
+    float t = TruncF(x);
     if (x < t)
         t -= 1.0f;
     return t;
@@ -2052,7 +2005,8 @@ float cGroundMotion::getBoostForce(tSurfData* snow)
         float kAngleLimit = 1.5707964897155762f;
         float heading = hpAtan2_13C948(hpVY_13C948(mMatrix.row[1]), hpVX_13C948(mMatrix.row[1]));
         float headingDiff = heading - PathHeading;
-        float offPathAngle = hpAbs_13C948(headingDiff - hpFloor_13C948(headingDiff * 0.15915493667125702f + 0.5f) * 6.2831854820251465f);
+        float offPathAngle =
+            AbsF(headingDiff - hpFloor_13C948(headingDiff * 0.15915493667125702f + 0.5f) * 6.2831854820251465f);
         if (offPathAngle < kAngleLimit)
             pathFactor = 1.0f - offPathAngle * (1.0f / kAngleLimit);
     }
@@ -2064,7 +2018,7 @@ float cGroundMotion::getBoostForce(tSurfData* snow)
         boostWarp = MaxOf(pathFactor * 5.5f, boostWarp);
     if (0.0f < boostWarp)
     {
-        float delta = 0.07999998331069946f - hpAbs_13C948(mSlewed[0].cur);
+        float delta = 0.07999998331069946f - AbsF(mSlewed[0].cur);
         if (0.0f < delta)
             totalBoost += boostWarp * delta *
                           (1052.7747802734375f * (mGroundForward.z >= 0.0f ? mGroundForward.z : 0.0f) + 2350.0f);
@@ -2079,7 +2033,7 @@ float cGroundMotion::getBoostForce(tSurfData* snow)
                 2) == kAID_GetGoing ? 0.20000000298023224f : 0.0f;
         int st = mGroundMaterial;
         if (st == kLOCATION_BHP1 || st == kLOCATION_CHP2 || st == kLOCATION_EHP3)
-            boostDelta *= hpAbs_13C948(mGroundNormal.z);
+            boostDelta *= AbsF(mGroundNormal.z);
         totalBoost += MaxOf(pathFactor, getGoingFactor * 1.0004451274871826f) * boostDelta;
     }
     return backwardsInSpokePenalty *
@@ -2098,14 +2052,6 @@ extern "C" float cBEStatInterface_getAccelerationAttrib(void* self, int rider, i
 extern "C" float cBEStatInterface_getBrakingAttrib(void* self, int rider, int value);
 
 struct sCurvePt_13CCF0 { float x, y; };
-
-// PORT: PS2-only inline asm (float absolute value), as an SDK math-header fabsf would.
-static inline float hpAbs_13CCF0(float x)
-{
-    float r;
-    __asm__("abs.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
 
 static inline float hpLerp_13CCF0(const sCurvePt_13CCF0& a, const sCurvePt_13CCF0& b, float x)
 {
@@ -2168,14 +2114,14 @@ static inline float hpRamp_13CCF0(float v, float lo, float hi)
 float cGroundMotion::getSlipForce(tSurfData* cfg, float forwardVel)
 {
     float one = 1.0f;
-    float spd = hpAbs_13CCF0(mSlewed[3].cur);
+    float spd = AbsF(mSlewed[3].cur);
     cBEStatInterface_getSpeedAttrib(cBE_getInterface_Fv(cBE_getBE(), 3), mAIIndex, mStatsIndex);
     float accelFactor = one / (cBEStatInterface_getAccelerationAttrib(cBE_getInterface_Fv(cBE_getBE(), 3),
             mAIIndex, mStatsIndex) * 0.31941401958465576f + one);
     float brakeFactor = cBEStatInterface_getBrakingAttrib(cBE_getInterface_Fv(cBE_getBE(), 3), mAIIndex,
             mStatsIndex) * 0.46218693256378174f + one;
-    float slipCurve = hpCurve_13CCF0(cfg, hpAbs_13CCF0(forwardVel) * 0.035999998450279236f);
-    float speedBlend = hpClamp_13CCF0(hpAbs_13CCF0(forwardVel) / 1666.666748046875f, 0.0f, 1.0f);
+    float slipCurve = hpCurve_13CCF0(cfg, AbsF(forwardVel) * 0.035999998450279236f);
+    float speedBlend = hpClamp_13CCF0(AbsF(forwardVel) / 1666.666748046875f, 0.0f, 1.0f);
     slipCurve = slipCurve * (one * (accelFactor * (1.0f - speedBlend) + one * speedBlend));
     float ramp = hpRamp_13CCF0(mGroundNormal.z, 0.10000000149011612f, 0.20000000298023224f);
     float lift = ramp * (spd * 3.0004208087921143f) * spd * brakeFactor;
@@ -2208,14 +2154,6 @@ extern "C" void cBEStatInterface_getEdgingAttrib(void* iface, int rider, int b);
 
 struct sCurvePt_13D028 { float x, y; };
 extern sCurvePt_13D028* kDigMult;
-
-// PORT: PS2-only inline asm (float absolute value), as an SDK math-header fabsf would.
-static inline float hpAbs_13D028(float x)
-{
-    float r;
-    __asm__("abs.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
 
 static inline float hpLerp_13D028(const sCurvePt_13D028& a, const sCurvePt_13D028& b, float x)
 {
@@ -2269,7 +2207,7 @@ float cGroundMotion::getDigForce(float* snow, float dv, float sv, float lean)
     {
         return 0.0f;
     }
-    dv = dv * hpCurve_13D028(kDigMult, hpAbs_13D028(sv) * 0.035999998450279236f);
+    dv = dv * hpCurve_13D028(kDigMult, AbsF(sv) * 0.035999998450279236f);
     dv = dv * -snow[2];
     cBEStatInterface_getEdgingAttrib(cBE_getInterface_Fv(cBE_getBE(), 3), mAIIndex, mStatsIndex);
     float boostStrength = mBoostStrength;
@@ -2294,14 +2232,6 @@ struct tIntersectInfoInit : tIntersectInfo {
 extern "C" int cOverlapList_terrainIntersect(void* world, void* seg, tIntersectInfo* hits, int max, tIntHint* hint);
 extern t4Vector t4vect_ZAxis;
 extern t4Vector t4vect_Zero_v __asm__("t4vect_Zero");
-
-// PORT: PS2 FPU abs.s via inline asm; use fabsf off-PS2.
-static inline float absf_13D1B8(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
 
 
 // Non-POD by-value vector (user copy ctor => passed by invisible reference, no callee copy).
@@ -2369,10 +2299,10 @@ bool cGroundMotion::setupGroundVectors(tIntersectInfo* out, float* dist)
     }
     int best = 0;
     float up0 = Vec4Dot(hits[0].Inorm, mGroundNormal);
-    float bestDiff = absf_13D1B8(hits[0].Iparam - 0.5f);
+    float bestDiff = AbsF(hits[0].Iparam - 0.5f);
     int ok = up0 >= 0.3f;
     for (int i = 1; i < n; i++) {
-        float paramDiff = absf_13D1B8(hits[i].Iparam - 0.5f);
+        float paramDiff = AbsF(hits[i].Iparam - 0.5f);
         float up = Vec4Dot(hits[i].Inorm, mGroundNormal);
         if (!ok) {
             if (up >= 0.3f) {
@@ -2454,29 +2384,10 @@ extern t4Vector t4vect_Zero_13D818 __asm__("t4vect_Zero");
 extern t4Vector t4vect_ZAxis_13D818 __asm__("t4vect_ZAxis");
 
 
-// PORT: PS2 FPU abs.s via inline asm; use fabsf off-PS2.
-static inline float absf_13D818(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
-// PORT: PS2 FPU float->int->float round trip (truncate) via inline asm.
-static inline float ffloor_13D818(float x)
-{
-    float t;
-    __asm__("cvt.w.s %0,%1\n\tcvt.s.w %0,%0" : "=f"(t) : "f"(x));
-    if (x < t) {
-        t -= 1.0f;
-    }
-    return t;
-}
-
 // Wrap an angle to [-pi, pi).
 static inline float wrap_13D818(float x)
 {
-    return x - ffloor_13D818(x * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
+    return x - FloorF(x * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
 }
 
 static inline float clamp_13D818(float v, float lo, float hi)
@@ -2650,7 +2561,7 @@ void cGroundMotion::step()
 
     float vv = Vec4Dot(rel, rel);
     float heightBefore = Vec4Dot(mPosition, DampGroundNormal);
-    if (0.5f < absf_13D818(mSlewed[3].cur) && vv < 250026.640625f) {
+    if (0.5f < AbsF(mSlewed[3].cur) && vv < 250026.640625f) {
         t4Vector n = mGroundNormal;
         if (0.866100013256073f < n.z) {
             float damp = 0.8999999761581421f;
@@ -2708,7 +2619,7 @@ void cGroundMotion::step()
         } else {
             dir = front_13D818(static_cast<cRider*>(this));
         }
-        float fallLineAlign = absf_13D818(Vec4Dot(rel, dir)) / relSpeed;
+        float fallLineAlign = AbsF(Vec4Dot(rel, dir)) / relSpeed;
         float speedRatio = MinOf(relSpeed / lowSpd, 1.0f);
         float c =
             MaxOf(speedRatio * (0.5f - fallLineAlign) * (snow->SlopeFactorHeadMult + snow->SlopeFactorHeadMult), 0.0f);
@@ -2737,7 +2648,7 @@ void cGroundMotion::step()
             ang = wrap_13D818(3.1415927410125732f - ang);
         else
             ang = -ang;
-        if (3.1415927410125732f < absf_13D818(mSpinRate)) {
+        if (3.1415927410125732f < AbsF(mSpinRate)) {
             ang += (ang < 0.0f) ? -3.1415927410125732f : 3.1415927410125732f;
             float step = spinDecay * dt;
             float sr = mSpinRate;
@@ -2750,7 +2661,7 @@ void cGroundMotion::step()
                 nsr = 0.0f;
             mSpinRate = nsr;
         }
-        if (absf_13D818(ang) < spinEndAng) {
+        if (AbsF(ang) < spinEndAng) {
             mSpinRate = 0.0f;
         } else {
             float spinYaw = -dt * clamp_13D818(ang * (spinDecay / spinDecelAng), -spinDecay, spinDecay);
@@ -2824,7 +2735,7 @@ void cGroundMotion::step()
             float tgt = curve_13D818(kPowderTiltBwd, Vec4Length(rel) * 0.035999998450279236f);
             cRider* rider2 = this;
             rider2->mSlewed[2].target = tgt;
-            rider2->mSlewed[2].rate = absf_13D818(rider2->mSlewed[2].cur - tgt) * (dt * 3.0f);
+            rider2->mSlewed[2].rate = AbsF(rider2->mSlewed[2].cur - tgt) * (dt * 3.0f);
         } else {
             cRider* rider2 = this;
             rider2->mSlewed[2].target = 0.0f;
@@ -2839,7 +2750,7 @@ void cGroundMotion::step()
             rider3->mSlewed[17].target = 0.0f;
             rider3->mSlewed[17].rate = dt * 3.0f;
         }
-        float base = absf_13D818(lean) + absf_13D818(mSlewed[3].cur) + 0.10000000149011612f;
+        float base = AbsF(lean) + AbsF(mSlewed[3].cur) + 0.10000000149011612f;
         float amt = Vec4Length(rel) * 0.0003600000054575503f;
         if (1.0f < amt)
             amt = 1.0f;
@@ -2871,14 +2782,6 @@ extern int kOnGroundSphereMask;
 
 
 extern "C" void cRider_flagEventWipeout(void* rider, int a1, int a2, int a3, tCollideInfo* info);
-
-// PORT: PS2 FPU abs.s via inline asm; use fabsf off-PS2.
-static inline float absf_13F178(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
 
 
 /**
@@ -2939,9 +2842,9 @@ void cGroundMotion::resolve()
     }
     mAudioSpeed = k;
     cRider* rider4 = (cRider*)(((char*)static_cast<cRider*>(this)));
-    rider4->mAudioEdging = absf_13F178(rider4->mSlewed[0].cur);
+    rider4->mAudioEdging = AbsF(rider4->mSlewed[0].cur);
     cRider* rider5 = (cRider*)(((char*)static_cast<cRider*>(this)));
-    rider5->mAudioBraking = absf_13F178(rider5->mSlewed[3].cur);
+    rider5->mAudioBraking = AbsF(rider5->mSlewed[3].cur);
 }
 #endif
 
@@ -2990,14 +2893,6 @@ extern "C" void cSSXAudio_WallCollision(void* snd, void* rider);
 
 
 
-// PORT: PS2 FPU abs.s via inline asm; use fabsf off-PS2.
-static inline float absf_13F488(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 
 /**
  * Pushes the grounded rider out of walls and bounces its velocity off them.
@@ -3015,7 +2910,7 @@ void cGroundMotion::checkWallCollisions()
         return;
     if (!isHuman()) {
         cRider* rider = (cRider*)(((char*)static_cast<cRider*>(this)));
-        if (rider->PathDistXY < 50.0f && absf_13F488(rider->PathPos.z - rider->mPosition.z) < 50.0f)
+        if (rider->PathDistXY < 50.0f && AbsF(rider->PathPos.z - rider->mPosition.z) < 50.0f)
             return;
     }
     tIntersectInfo hit;

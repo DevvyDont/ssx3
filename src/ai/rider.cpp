@@ -1,6 +1,7 @@
 #include "vtable.h"
 #include "common.h"
 #include "minmax.h"
+#include "eefpu.h"
 #include "vu0.h"
 #include "ai/controlcmd.h"
 #include "world/instancerecord.h"
@@ -1997,14 +1998,6 @@ static inline void AddTo_LP(sVec4XW& dst, const sVec4XW& b)
         : "memory");
 }
 
-// PORT: PS2 FPU abs.s via inline asm; use fabsf off-PS2.
-static inline float absf_LP(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline void SetAA_LP(sVec4XW& q, const t4Vector& axis, float angle)
 {
     float s, c;
@@ -2037,7 +2030,7 @@ static inline sVec4XW operator*=(sVec4XW& a, const sVec4XW& b)
 
 static inline float deadzone_LP(float v, float k)
 {
-    float d = absf_LP(v) - (absf_LP(k) + absf_LP(k));
+    float d = AbsF(v) - (AbsF(k) + AbsF(k));
     if (d < 0.0f)
         d = 0.0f;
     else if (v < 0.0f)
@@ -2497,14 +2490,6 @@ static inline sV_120378 QuatMul_120378(const t4Vector& a, const sV_120378& b)
     return r;
 }
 
-// PORT: abs.s
-static inline float Abs_120378(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 // Rotation-matrix rows of a unit quaternion.
 static inline sV_120378 Front_120378(const sV_120378& q)
 {
@@ -2544,13 +2529,13 @@ static inline float Clamp_120378(float v, float lo, float hi)
             }                                                                                       \
             float fwd = Dot_120378(v, Front_120378(q));                                             \
             float up = Dot_120378(v, Up_120378(q));                                                 \
-            if (upLimit < Abs_120378(up) && Abs_120378(fwd) < Abs_120378(up)) {                     \
+            if (upLimit < AbsF(up) && AbsF(fwd) < AbsF(up)) {                     \
                 if (0.0f < up) {                                                                    \
                     anim = (base) + 1;                                                              \
                 } else {                                                                            \
                     anim = (base) + 2;                                                              \
                 }                                                                                   \
-            } else if (sideLimit < Abs_120378(fwd)) {                                               \
+            } else if (sideLimit < AbsF(fwd)) {                                               \
                 if (fwd < 0.0f) {                                                                   \
                     anim = (base) + 4;                                                              \
                 } else {                                                                            \
@@ -3126,17 +3111,9 @@ extern "C" float func_0031C228(float x);
 extern "C" void cRider_updateDangerLevel(cRider* self);
 
 
-// PORT: PS2 sqrt.s asm helper; use sqrtf on PC.
-static inline float Sqrt_121950(float x)
-{
-    float r;
-    __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline float Length_121950(const t2Vector& v)
 {
-    return Sqrt_121950(v.x * v.x + v.y * v.y);
+    return SqrtF(v.x * v.x + v.y * v.y);
 }
 
 static inline float Atan2_121950(float y, float x)

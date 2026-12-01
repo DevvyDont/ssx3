@@ -1,4 +1,5 @@
 #include "common.h"
+#include "eefpu.h"
 #include "worldpainter/worldpainterman.h"
 #include "vtable.h"
 #include "worldpainter/worldpainterquery.h"
@@ -130,14 +131,6 @@ INCLUDE_ASM("worldpainter/worldpainterqueryctor", cWorldPainterQuery_queryPositi
 #ifdef SKIP_ASM
 extern int cWorldPainterMan_m_iCurrSection;
 
-// PORT: PS2 sqrt.s asm helper; use sqrtf on PC.
-static inline float Sqrt_0778(float x)
-{
-    float r;
-    __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 struct sHit_0778 {
     unsigned int key;
     float* data;
@@ -207,7 +200,7 @@ const tWPInGameData* cWorldPainterQuery::queryPosition(float x, float z, float b
     if (!first) {
         float dx = m_x - x;
         float dz = m_y - z;
-        m_data->m_wpTravelDistance += Sqrt_0778(dx * dx + dz * dz);
+        m_data->m_wpTravelDistance += SqrtF(dx * dx + dz * dz);
     }
     int idx = cWorldPainterMan_m_iCurrSection;
     m_x = x;

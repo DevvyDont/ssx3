@@ -2,6 +2,7 @@
 #define VU0_H
 
 #include "bx/math3d.h"
+#include "eeasm.h"
 
 // Vector and matrix math on t4Vector / t4Matrix, written once for every unit.
 //
@@ -35,17 +36,12 @@
 //                other volatile statements
 // A few helpers are overloaded on a pointer argument, on references, on void* (for units passing their own matrix
 // types), or on the factor coming first (Vec4Scale(s, v)): the same math, with the operands the unit copy had.
-#if defined(__GNUC__) && __GNUC__ < 3 && !defined(__clang__)
-#define VU0_INLINE_ASM 1
-#else
-#define VU0_INLINE_ASM 0
-#endif
 
 
 /** The dot product of a and b over all four components (x, y, z and w). */
 static inline float Vec4Dot(const t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     float r;
     int t;
     __asm__(
@@ -69,7 +65,7 @@ static inline float Vec4Dot(const t4Vector& a, const t4Vector& b)
 /** Vec4Dot taking a by value (a copy at the call site). */
 static inline float Vec4DotByValue(t4Vector a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     float r;
     int t;
     __asm__(
@@ -93,7 +89,7 @@ static inline float Vec4DotByValue(t4Vector a, const t4Vector& b)
 /** Vec4Dot with a "memory" clobber. */
 static inline float Vec4DotClobber(const t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     float r;
     int t;
     __asm__(
@@ -118,7 +114,7 @@ static inline float Vec4DotClobber(const t4Vector& a, const t4Vector& b)
 /** Vec4Dot with b as an "o" (offsettable memory) operand. */
 static inline float Vec4DotOffsettableSecond(const t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     float r;
     int t;
     __asm__(
@@ -142,7 +138,7 @@ static inline float Vec4DotOffsettableSecond(const t4Vector& a, const t4Vector& 
 /** Vec4Dot taking b by value (a copy at the call site). */
 static inline float Vec4DotSecondByValue(const t4Vector& a, t4Vector b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     float r;
     int t;
     __asm__(
@@ -166,7 +162,7 @@ static inline float Vec4DotSecondByValue(const t4Vector& a, t4Vector b)
 /** Vec4Dot taking a and b by value (copies at the call site). */
 static inline float Vec4DotBothByValue(t4Vector a, t4Vector b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     float r;
     int t;
     __asm__(
@@ -190,7 +186,7 @@ static inline float Vec4DotBothByValue(t4Vector a, t4Vector b)
 /** Vec4Dot, as a Volatile asm statement. */
 static inline float Vec4DotVolatile(const t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     float r;
     int t;
     __asm__ __volatile__(
@@ -217,7 +213,7 @@ static inline float Vec4DotVolatile(const t4Vector& a, const t4Vector& b)
  */
 static inline float Vec4DotGprVolatile(const t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     float r;
     __asm__ __volatile__(
         "lqc2      $vf3, %1\n"
@@ -239,7 +235,7 @@ static inline float Vec4DotGprVolatile(const t4Vector& a, const t4Vector& b)
 /** The length of v over all four components: the square root of Vec4Dot(v, v), through Q. */
 static inline float Vec4Length(const t4Vector& v)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     float r;
     int t;
     __asm__(
@@ -264,7 +260,7 @@ static inline float Vec4Length(const t4Vector& v)
 /** Vec4Length with Q read straight into the result's general register (no mtc1). */
 static inline float Vec4LengthGpr(const t4Vector& v)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     float r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -287,7 +283,7 @@ static inline float Vec4LengthGpr(const t4Vector& v)
 /** Vec4Length with a "memory" clobber. */
 static inline float Vec4LengthClobber(const t4Vector& v)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     float r;
     int t;
     __asm__(
@@ -313,7 +309,7 @@ static inline float Vec4LengthClobber(const t4Vector& v)
 /** Vec4Length taking v by value (a copy at the call site). */
 static inline float Vec4LengthByValue(t4Vector v)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     float r;
     int t;
     __asm__(
@@ -338,7 +334,7 @@ static inline float Vec4LengthByValue(t4Vector v)
 /** The squared distance between a and b over x, y and z (the x, y, z of a - b dotted with itself). */
 static inline float Vec3DistanceSquared(const t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     float r;
     int t;
     __asm__(
@@ -365,7 +361,7 @@ static inline float Vec3DistanceSquared(const t4Vector& a, const t4Vector& b)
 /** v times 1 / Vec4Length(v), all four components (vrsqrt through Q). */
 static inline t4Vector Vec4Normalize(const t4Vector& v)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -392,7 +388,7 @@ static inline t4Vector Vec4Normalize(const t4Vector& v)
 /** Vec4Normalize without the "memory" clobber. */
 static inline t4Vector Vec4NormalizeNoClobber(const t4Vector& v)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -416,7 +412,7 @@ static inline t4Vector Vec4NormalizeNoClobber(const t4Vector& v)
 /** v = Vec4Normalize(v). */
 static inline void Vec4NormalizeInPlace(t4Vector& v)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf3, %0\n"
         "vaddw.x   $vf6, $vf0, $vf0w\n"
@@ -439,7 +435,7 @@ static inline void Vec4NormalizeInPlace(t4Vector& v)
 /** a + b, all four components. */
 static inline t4Vector Vec4Add(const t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -459,7 +455,7 @@ static inline t4Vector Vec4Add(const t4Vector& a, const t4Vector& b)
 /** Vec4Add without the "memory" clobber. */
 static inline t4Vector Vec4AddNoClobber(const t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -477,7 +473,7 @@ static inline t4Vector Vec4AddNoClobber(const t4Vector& a, const t4Vector& b)
 /** d = Vec4Add(a, b), the asm writing a local that is then copied to d. */
 static inline void Vec4AddOutCopy(t4Vector& d, const t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -496,7 +492,7 @@ static inline void Vec4AddOutCopy(t4Vector& d, const t4Vector& a, const t4Vector
 /** a += b, all four components (a is one "+m" operand). */
 static inline void Vec4AddInPlace(t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf3, %0\n"
         "lqc2      $vf4, %1\n"
@@ -513,7 +509,7 @@ static inline void Vec4AddInPlace(t4Vector& a, const t4Vector& b)
 /** Vec4AddInPlace without the "memory" clobber. */
 static inline void Vec4AddInPlaceNoClobber(t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf3, %0\n"
         "lqc2      $vf4, %1\n"
@@ -529,7 +525,7 @@ static inline void Vec4AddInPlaceNoClobber(t4Vector& a, const t4Vector& b)
 /** Vec4AddInPlace inside .set push / .set noreorder / .set pop. */
 static inline void Vec4AddInPlaceNoReorder(t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__(
         ".set push\n"
         ".set noreorder\n"
@@ -549,7 +545,7 @@ static inline void Vec4AddInPlaceNoReorder(t4Vector& a, const t4Vector& b)
 /** Vec4AddInPlace inside .set noreorder / .set reorder (the assembler is left in reorder mode). */
 static inline void Vec4AddInPlaceSetReorder(t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__(
         ".set noreorder\n"
         "lqc2      $vf3, %0\n"
@@ -568,7 +564,7 @@ static inline void Vec4AddInPlaceSetReorder(t4Vector& a, const t4Vector& b)
 /** a += b, with a passed as a separate "=m" output and "m" input. */
 static inline void Vec4AddInPlaceSplit(t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf3, %1\n"
         "lqc2      $vf4, %2\n"
@@ -585,7 +581,7 @@ static inline void Vec4AddInPlaceSplit(t4Vector& a, const t4Vector& b)
 /** Vec4AddInPlaceSplit inside .set push / .set noreorder / .set pop. */
 static inline void Vec4AddInPlaceSplitNoReorder(t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__(
         ".set push\n"
         ".set noreorder\n"
@@ -605,7 +601,7 @@ static inline void Vec4AddInPlaceSplitNoReorder(t4Vector& a, const t4Vector& b)
 /** Vec4AddInPlaceSplit without the "memory" clobber. */
 static inline void Vec4AddInPlaceSplitNoClobber(t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf3, %1\n"
         "lqc2      $vf4, %2\n"
@@ -621,7 +617,7 @@ static inline void Vec4AddInPlaceSplitNoClobber(t4Vector& a, const t4Vector& b)
 /** Vec4AddInPlaceSplit without the "memory" clobber, taking b by value (a copy at the call site). */
 static inline void Vec4AddInPlaceSplitByValue(t4Vector& a, t4Vector b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf3, %1\n"
         "lqc2      $vf4, %2\n"
@@ -637,7 +633,7 @@ static inline void Vec4AddInPlaceSplitByValue(t4Vector& a, t4Vector b)
 /** Vec4AddInPlaceSplitByValue inside .set push / .set noreorder / .set pop. */
 static inline void Vec4AddInPlaceSplitByValueNoReorder(t4Vector& a, t4Vector b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__(
         ".set push\n"
         ".set noreorder\n"
@@ -656,7 +652,7 @@ static inline void Vec4AddInPlaceSplitByValueNoReorder(t4Vector& a, t4Vector b)
 /** r = Vec4Add(a, b), the asm writing r directly. */
 static inline void Vec4AddOut(t4Vector& r, const t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf3, %1\n"
         "lqc2      $vf4, %2\n"
@@ -673,7 +669,7 @@ static inline void Vec4AddOut(t4Vector& r, const t4Vector& a, const t4Vector& b)
 /** Vec4AddOutCopy without the "memory" clobber. */
 static inline void Vec4AddOutCopyNoClobber(t4Vector& d, const t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -691,7 +687,7 @@ static inline void Vec4AddOutCopyNoClobber(t4Vector& d, const t4Vector& a, const
 /** Vec4AddOutCopy writing through a pointer. */
 static inline void Vec4AddOutCopy(t4Vector* d, const t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -710,7 +706,7 @@ static inline void Vec4AddOutCopy(t4Vector* d, const t4Vector& a, const t4Vector
 /** Vec4AddInPlaceSplitNoReorder without the "memory" clobber. */
 static inline void Vec4AddInPlaceSplitNoClobberNoReorder(t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__(
         ".set push\n"
         ".set noreorder\n"
@@ -729,7 +725,7 @@ static inline void Vec4AddInPlaceSplitNoClobberNoReorder(t4Vector& a, const t4Ve
 /** Vec4AddInPlaceSplitNoClobber inside .set noreorder / .set reorder. */
 static inline void Vec4AddInPlaceSplitNoClobberSetReorder(t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__(
         ".set noreorder\n"
         "lqc2      $vf3, %1\n"
@@ -747,7 +743,7 @@ static inline void Vec4AddInPlaceSplitNoClobberSetReorder(t4Vector& a, const t4V
 /** Vec4AddInPlaceSplit returning a reference to a. */
 static inline t4Vector& Vec4AddInPlaceSplitRef(t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf3, %1\n"
         "lqc2      $vf4, %2\n"
@@ -766,7 +762,7 @@ static inline t4Vector& Vec4AddInPlaceSplitRef(t4Vector& a, const t4Vector& b)
 /** a - b, all four components. */
 static inline t4Vector Vec4Sub(const t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -786,7 +782,7 @@ static inline t4Vector Vec4Sub(const t4Vector& a, const t4Vector& b)
 /** Vec4Sub without the "memory" clobber. */
 static inline t4Vector Vec4SubNoClobber(const t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -804,7 +800,7 @@ static inline t4Vector Vec4SubNoClobber(const t4Vector& a, const t4Vector& b)
 /** r = Vec4Sub(a, b), the asm writing r directly. */
 static inline void Vec4SubOut(t4Vector& r, const t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf3, %1\n"
         "lqc2      $vf4, %2\n"
@@ -821,7 +817,7 @@ static inline void Vec4SubOut(t4Vector& r, const t4Vector& a, const t4Vector& b)
 /** d = Vec4Sub(a, b), the asm writing a local that is then copied to d. */
 static inline void Vec4SubOutCopy(t4Vector& d, const t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -840,7 +836,7 @@ static inline void Vec4SubOutCopy(t4Vector& d, const t4Vector& a, const t4Vector
 /** a -= b, all four components (a is one "+m" operand). */
 static inline void Vec4SubInPlace(t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf3, %0\n"
         "lqc2      $vf4, %1\n"
@@ -857,7 +853,7 @@ static inline void Vec4SubInPlace(t4Vector& a, const t4Vector& b)
 /** Vec4SubInPlace without the "memory" clobber. */
 static inline void Vec4SubInPlaceNoClobber(t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf3, %0\n"
         "lqc2      $vf4, %1\n"
@@ -873,7 +869,7 @@ static inline void Vec4SubInPlaceNoClobber(t4Vector& a, const t4Vector& b)
 /** a -= b, with a passed as a separate "=m" output and "m" input. */
 static inline void Vec4SubInPlaceSplit(t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf3, %1\n"
         "lqc2      $vf4, %2\n"
@@ -890,7 +886,7 @@ static inline void Vec4SubInPlaceSplit(t4Vector& a, const t4Vector& b)
 /** Vec4Sub with a as an "o" (offsettable memory) operand. */
 static inline t4Vector Vec4SubOffsettableFirst(const t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -909,7 +905,7 @@ static inline t4Vector Vec4SubOffsettableFirst(const t4Vector& a, const t4Vector
 /** Vec4SubOutCopy without the "memory" clobber. */
 static inline void Vec4SubOutCopyNoClobber(t4Vector& d, const t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -927,7 +923,7 @@ static inline void Vec4SubOutCopyNoClobber(t4Vector& d, const t4Vector& a, const
 /** Vec4SubOutCopy writing through a pointer. */
 static inline void Vec4SubOutCopy(t4Vector* d, const t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -946,7 +942,7 @@ static inline void Vec4SubOutCopy(t4Vector* d, const t4Vector& a, const t4Vector
 /** Vec4SubInPlace taking b by value (a copy at the call site). */
 static inline void Vec4SubInPlaceByValue(t4Vector& a, t4Vector b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf3, %0\n"
         "lqc2      $vf4, %1\n"
@@ -963,7 +959,7 @@ static inline void Vec4SubInPlaceByValue(t4Vector& a, t4Vector b)
 /** Vec4SubInPlace inside .set noreorder / .set reorder. */
 static inline void Vec4SubInPlaceSetReorder(t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__(
         ".set noreorder\n"
         "lqc2      $vf3, %0\n"
@@ -982,7 +978,7 @@ static inline void Vec4SubInPlaceSetReorder(t4Vector& a, const t4Vector& b)
 /** Vec4SubInPlaceSplit inside .set push / .set noreorder / .set pop. */
 static inline void Vec4SubInPlaceSplitNoReorder(t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__(
         ".set push\n"
         ".set noreorder\n"
@@ -1002,7 +998,7 @@ static inline void Vec4SubInPlaceSplitNoReorder(t4Vector& a, const t4Vector& b)
 /** Vec4SubInPlaceSplitNoReorder without the "memory" clobber. */
 static inline void Vec4SubInPlaceSplitNoClobberNoReorder(t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__(
         ".set push\n"
         ".set noreorder\n"
@@ -1021,7 +1017,7 @@ static inline void Vec4SubInPlaceSplitNoClobberNoReorder(t4Vector& a, const t4Ve
 /** Vec4SubInPlaceSplit without the "memory" clobber, inside .set noreorder / .set reorder. */
 static inline void Vec4SubInPlaceSplitNoClobberSetReorder(t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__(
         ".set noreorder\n"
         "lqc2      $vf3, %1\n"
@@ -1039,7 +1035,7 @@ static inline void Vec4SubInPlaceSplitNoClobberSetReorder(t4Vector& a, const t4V
 /** Vec4Sub, as a Volatile asm statement. */
 static inline t4Vector Vec4SubVolatile(const t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__ __volatile__(
         "lqc2      $vf3, %1\n"
@@ -1058,7 +1054,7 @@ static inline t4Vector Vec4SubVolatile(const t4Vector& a, const t4Vector& b)
 /** Vec4SubNoClobber, as a Volatile asm statement. */
 static inline t4Vector Vec4SubNoClobberVolatile(const t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__ __volatile__(
         "lqc2      $vf3, %1\n"
@@ -1076,7 +1072,7 @@ static inline t4Vector Vec4SubNoClobberVolatile(const t4Vector& a, const t4Vecto
 /** Vec4SubOut without the "memory" clobber, as a Volatile asm statement. */
 static inline void Vec4SubOutNoClobberVolatile(t4Vector& r, const t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf3, %1\n"
         "lqc2      $vf4, %2\n"
@@ -1092,7 +1088,7 @@ static inline void Vec4SubOutNoClobberVolatile(t4Vector& r, const t4Vector& a, c
 /** v times s, all four components. */
 static inline t4Vector Vec4Scale(const t4Vector& v, float s)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     int t;
     __asm__(
@@ -1114,7 +1110,7 @@ static inline t4Vector Vec4Scale(const t4Vector& v, float s)
 /** Vec4Scale without the "memory" clobber. */
 static inline t4Vector Vec4ScaleNoClobber(const t4Vector& v, float s)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     int t;
     __asm__(
@@ -1134,7 +1130,7 @@ static inline t4Vector Vec4ScaleNoClobber(const t4Vector& v, float s)
 /** Vec4Scale with v as an "o" (offsettable memory) operand instead of "m". */
 static inline t4Vector Vec4ScaleOffsettable(const t4Vector& v, float s)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     int t;
     __asm__(
@@ -1155,7 +1151,7 @@ static inline t4Vector Vec4ScaleOffsettable(const t4Vector& v, float s)
 /** Vec4ScaleOffsettable taking v by pointer. */
 static inline t4Vector Vec4ScaleOffsettable(const t4Vector* v, float s)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     int t;
     __asm__(
@@ -1176,7 +1172,7 @@ static inline t4Vector Vec4ScaleOffsettable(const t4Vector* v, float s)
 /** r = Vec4Scale(v, s), the asm writing r directly. */
 static inline void Vec4ScaleOut(t4Vector& r, const t4Vector& v, float s)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     int t;
     __asm__(
         "mfc1      %1, %3\n"
@@ -1195,7 +1191,7 @@ static inline void Vec4ScaleOut(t4Vector& r, const t4Vector& v, float s)
 /** d = Vec4Scale(v, s), the asm writing a local that is then copied to d. */
 static inline void Vec4ScaleOutCopy(t4Vector& d, const t4Vector& v, float s)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     int t;
     __asm__(
@@ -1216,7 +1212,7 @@ static inline void Vec4ScaleOutCopy(t4Vector& d, const t4Vector& v, float s)
 /** Vec4ScaleOutCopy with v as an "o" (offsettable memory) operand. */
 static inline void Vec4ScaleOffsettableOutCopy(t4Vector& d, const t4Vector& v, float s)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     int t;
     __asm__(
@@ -1237,7 +1233,7 @@ static inline void Vec4ScaleOffsettableOutCopy(t4Vector& d, const t4Vector& v, f
 /** v *= s, all four components (v is one "+m" operand). */
 static inline void Vec4ScaleInPlace(t4Vector& v, float s)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     int t;
     __asm__(
         "mfc1      %1, %2\n"
@@ -1256,7 +1252,7 @@ static inline void Vec4ScaleInPlace(t4Vector& v, float s)
 /** Vec4ScaleInPlace without the "memory" clobber. */
 static inline void Vec4ScaleInPlaceNoClobber(t4Vector& v, float s)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     int t;
     __asm__(
         "mfc1      %1, %2\n"
@@ -1274,7 +1270,7 @@ static inline void Vec4ScaleInPlaceNoClobber(t4Vector& v, float s)
 /** v *= s, with v passed as a separate "=m" output and "m" input. */
 static inline void Vec4ScaleInPlaceSplit(t4Vector& v, float s)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     int t;
     __asm__(
         "mfc1      %1, %3\n"
@@ -1293,7 +1289,7 @@ static inline void Vec4ScaleInPlaceSplit(t4Vector& v, float s)
 /** Vec4ScaleInPlaceSplit without the "memory" clobber. */
 static inline void Vec4ScaleInPlaceSplitNoClobber(t4Vector& v, float s)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     int t;
     __asm__(
         "mfc1      %1, %3\n"
@@ -1311,7 +1307,7 @@ static inline void Vec4ScaleInPlaceSplitNoClobber(t4Vector& v, float s)
 /** Vec4Scale with the factor first. */
 static inline t4Vector Vec4Scale(float s, const t4Vector& v)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     int t;
     __asm__(
@@ -1332,7 +1328,7 @@ static inline t4Vector Vec4Scale(float s, const t4Vector& v)
 /** Vec4ScaleOffsettable with the factor first. */
 static inline t4Vector Vec4ScaleOffsettable(float s, const t4Vector& v)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     int t;
     __asm__(
@@ -1353,7 +1349,7 @@ static inline t4Vector Vec4ScaleOffsettable(float s, const t4Vector& v)
 /** Vec4ScaleOffsettable without the "memory" clobber. */
 static inline t4Vector Vec4ScaleOffsettableNoClobber(const t4Vector& v, float s)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     int t;
     __asm__(
@@ -1373,7 +1369,7 @@ static inline t4Vector Vec4ScaleOffsettableNoClobber(const t4Vector& v, float s)
 /** Vec4ScaleOffsettableNoClobber taking v by pointer. */
 static inline t4Vector Vec4ScaleOffsettableNoClobber(const t4Vector* v, float s)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     int t;
     __asm__(
@@ -1393,7 +1389,7 @@ static inline t4Vector Vec4ScaleOffsettableNoClobber(const t4Vector* v, float s)
 /** Vec4Scale inside .set push / .set noreorder / .set pop. */
 static inline t4Vector Vec4ScaleNoReorder(const t4Vector& v, float s)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     int t;
     __asm__(
@@ -1417,7 +1413,7 @@ static inline t4Vector Vec4ScaleNoReorder(const t4Vector& v, float s)
 /** Vec4ScaleOut without the "memory" clobber. */
 static inline void Vec4ScaleOutNoClobber(t4Vector& r, const t4Vector& v, float s)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     int t;
     __asm__(
         "mfc1      %1, %3\n"
@@ -1435,7 +1431,7 @@ static inline void Vec4ScaleOutNoClobber(t4Vector& r, const t4Vector& v, float s
 /** Vec4ScaleInPlaceSplitNoClobber taking v by pointer. */
 static inline void Vec4ScaleInPlaceSplitNoClobber(t4Vector* v, float s)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     int t;
     __asm__(
         "mfc1      %1, %3\n"
@@ -1453,7 +1449,7 @@ static inline void Vec4ScaleInPlaceSplitNoClobber(t4Vector* v, float s)
 /** Vec4Scale, as a Volatile asm statement. */
 static inline t4Vector Vec4ScaleVolatile(const t4Vector& v, float s)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     int t;
     __asm__ __volatile__(
@@ -1474,7 +1470,7 @@ static inline t4Vector Vec4ScaleVolatile(const t4Vector& v, float s)
 /** Vec4ScaleNoClobber, as a Volatile asm statement. */
 static inline t4Vector Vec4ScaleNoClobberVolatile(const t4Vector& v, float s)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     int t;
     __asm__ __volatile__(
@@ -1494,7 +1490,7 @@ static inline t4Vector Vec4ScaleNoClobberVolatile(const t4Vector& v, float s)
 /** Vec4ScaleInPlace, as a Volatile asm statement. */
 static inline void Vec4ScaleInPlaceVolatile(t4Vector& v, float s)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     int t;
     __asm__ __volatile__(
         "mfc1      %1, %2\n"
@@ -1513,7 +1509,7 @@ static inline void Vec4ScaleInPlaceVolatile(t4Vector& v, float s)
 /** Vec4ScaleInPlaceSplitNoClobber, as a Volatile asm statement. */
 static inline void Vec4ScaleInPlaceSplitNoClobberVolatile(t4Vector& v, float s)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     int t;
     __asm__ __volatile__(
         "mfc1      %1, %3\n"
@@ -1531,7 +1527,7 @@ static inline void Vec4ScaleInPlaceSplitNoClobberVolatile(t4Vector& v, float s)
 /** v times 1 / s, all four components (the reciprocal through Q). */
 static inline t4Vector Vec4Div(const t4Vector& v, float s)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     int t;
     __asm__(
@@ -1554,7 +1550,7 @@ static inline t4Vector Vec4Div(const t4Vector& v, float s)
 /** Vec4Div without the "memory" clobber. */
 static inline t4Vector Vec4DivNoClobber(const t4Vector& v, float s)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     int t;
     __asm__(
@@ -1576,7 +1572,7 @@ static inline t4Vector Vec4DivNoClobber(const t4Vector& v, float s)
 /** Vec4Div inside .set push / .set noreorder / .set pop. */
 static inline t4Vector Vec4DivNoReorder(const t4Vector& v, float s)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     int t;
     __asm__(
@@ -1602,7 +1598,7 @@ static inline t4Vector Vec4DivNoReorder(const t4Vector& v, float s)
 /** v = Vec4Div(v, s) (v is one "+m" operand). */
 static inline void Vec4DivInPlace(t4Vector& v, float s)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     int t;
     __asm__(
         "mfc1      %1, %2\n"
@@ -1623,7 +1619,7 @@ static inline void Vec4DivInPlace(t4Vector& v, float s)
 /** Vec4DivInPlace without the "memory" clobber. */
 static inline void Vec4DivInPlaceNoClobber(t4Vector& v, float s)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     int t;
     __asm__(
         "mfc1      %1, %2\n"
@@ -1643,7 +1639,7 @@ static inline void Vec4DivInPlaceNoClobber(t4Vector& v, float s)
 /** Vec4DivNoClobber, as a Volatile asm statement. */
 static inline t4Vector Vec4DivNoClobberVolatile(const t4Vector& v, float s)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     int t;
     __asm__ __volatile__(
@@ -1665,7 +1661,7 @@ static inline t4Vector Vec4DivNoClobberVolatile(const t4Vector& v, float s)
 /** The cross product a x b of the x, y, z fields; w = 0 (the asm subtracts the register's own w from itself). */
 static inline t4Vector Vec3Cross(const t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2      $vf4, %1\n"
@@ -1687,7 +1683,7 @@ static inline t4Vector Vec3Cross(const t4Vector& a, const t4Vector& b)
 /** Vec3Cross without the "memory" clobber. */
 static inline t4Vector Vec3CrossNoClobber(const t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2      $vf4, %1\n"
@@ -1707,7 +1703,7 @@ static inline t4Vector Vec3CrossNoClobber(const t4Vector& a, const t4Vector& b)
 /** r = Vec3Cross(a, b), the asm writing r directly. */
 static inline void Vec3CrossOut(t4Vector& r, const t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf4, %1\n"
         "lqc2      $vf5, %2\n"
@@ -1726,7 +1722,7 @@ static inline void Vec3CrossOut(t4Vector& r, const t4Vector& a, const t4Vector& 
 /** Vec3Cross with b as an "o" (offsettable memory) operand. */
 static inline t4Vector Vec3CrossOffsettableSecond(const t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2      $vf4, %1\n"
@@ -1747,7 +1743,7 @@ static inline t4Vector Vec3CrossOffsettableSecond(const t4Vector& a, const t4Vec
 /** Vec3CrossOut with a as an "o" (offsettable memory) operand. */
 static inline void Vec3CrossOutOffsettableFirst(t4Vector& r, const t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf4, %1\n"
         "lqc2      $vf5, %2\n"
@@ -1766,7 +1762,7 @@ static inline void Vec3CrossOutOffsettableFirst(t4Vector& r, const t4Vector& a, 
 /** d = Vec3Cross(a, b), the asm writing a local that is then copied to d. */
 static inline void Vec3CrossOutCopy(t4Vector& d, const t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2      $vf4, %1\n"
@@ -1787,7 +1783,7 @@ static inline void Vec3CrossOutCopy(t4Vector& d, const t4Vector& a, const t4Vect
 /** Vec3CrossOutCopy with a and b as an "o" (offsettable memory) operand. */
 static inline void Vec3CrossOffsettableOutCopy(t4Vector& d, const t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2      $vf4, %1\n"
@@ -1808,7 +1804,7 @@ static inline void Vec3CrossOffsettableOutCopy(t4Vector& d, const t4Vector& a, c
 /** The quaternion product a * b (x, y, z the vector part, w the scalar part). */
 static inline t4Vector QuatMul(const t4Vector& a, const t4Vector& b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2       $vf4, %1\n"
@@ -1838,7 +1834,7 @@ static inline t4Vector QuatMul(const t4Vector& a, const t4Vector& b)
 /** v rotated by the unit quaternion q: v + 2 q.w (q x v) + 2 q x (q x v) on x, y, z; w = 0 (as in Vec3Cross). */
 static inline t4Vector QuatRotate(const t4Vector& q, const t4Vector& v)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2      $vf4, %1\n"
@@ -1870,7 +1866,7 @@ static inline t4Vector QuatRotate(const t4Vector& q, const t4Vector& v)
 /** r = QuatRotate(q, v), the asm writing r directly. */
 static inline void QuatRotateOut(t4Vector& r, const t4Vector& q, const t4Vector& v)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf4, %1\n"
         "lqc2      $vf5, %2\n"
@@ -1899,7 +1895,7 @@ static inline void QuatRotateOut(t4Vector& r, const t4Vector& q, const t4Vector&
  */
 static inline void QuatToMat4Volatile(t4Matrix* m, const t4Vector& q)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2       $vf4, %1\n"
         "vaddw.xyz  $vf1, $vf0, $vf0w\n"
@@ -1955,7 +1951,7 @@ static inline void QuatToMat4Volatile(t4Matrix* m, const t4Vector& q)
 /** QuatToMat4Volatile on a matrix reference. */
 static inline void QuatToMat4Volatile(t4Matrix& m, const t4Vector& q)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2       $vf4, %1\n"
         "vaddw.xyz  $vf1, $vf0, $vf0w\n"
@@ -2000,7 +1996,7 @@ static inline void QuatToMat4Volatile(t4Matrix& m, const t4Vector& q)
 /** QuatToMat4Volatile inside .set noreorder / .set reorder, on an untyped m. */
 static inline void QuatToMat4SetReorderVolatile(void* m, const t4Vector& q)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2       $vf4, %1\n"
@@ -2047,7 +2043,7 @@ static inline void QuatToMat4SetReorderVolatile(void* m, const t4Vector& q)
 /** QuatToMat4SetReorderVolatile taking q by pointer. */
 static inline void QuatToMat4SetReorderVolatile(t4Matrix* m, const t4Vector* q)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2       $vf4, 0x0(%1)\n"
@@ -2094,7 +2090,7 @@ static inline void QuatToMat4SetReorderVolatile(t4Matrix* m, const t4Vector* q)
 /** QuatToMat4Volatile with row 3 = p (all four fields), on an untyped m. */
 static inline void QuatPosToMat4Volatile(void* m, const t4Vector& q, const t4Vector& p)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2       $vf4, %1\n"
         "lqc2       $vf3, %2\n"
@@ -2141,7 +2137,7 @@ static inline void QuatPosToMat4Volatile(void* m, const t4Vector& q, const t4Vec
 /** *dst = *src (four quadword moves through $vf1-$vf4). */
 static inline void Mat4Copy(t4Matrix* dst, const t4Matrix* src)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf1, 0x0(%1)\n"
         "lqc2      $vf2, 0x10(%1)\n"
@@ -2162,7 +2158,7 @@ static inline void Mat4Copy(t4Matrix* dst, const t4Matrix* src)
 /** v transformed by m: v.x * row 0 + v.y * row 1 + v.z * row 2 + v.w * row 3. */
 static inline t4Vector Mat4MulVec(const t4Matrix* m, const t4Vector& v)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2      $vf8, %2\n"
@@ -2192,7 +2188,7 @@ static inline t4Vector Mat4MulVec(const t4Matrix* m, const t4Vector& v)
 /** dst = Mat4MulVec(m, v) for a matrix given as its 16 floats (rows). */
 static inline void Mat4MulVecOut(t4Vector& r, const t4Vector& v, const float* m)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__(
         "lqc2         $vf8, %1\n"
         "lqc2         $vf4, 0x0(%2)\n"
@@ -2215,7 +2211,7 @@ static inline void Mat4MulVecOut(t4Vector& r, const t4Vector& v, const float* m)
 /** Mat4Copy, as a Volatile asm statement. */
 static inline void Mat4CopyVolatile(t4Matrix* dst, const t4Matrix* src)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf1, 0x0(%1)\n"
         "lqc2      $vf2, 0x10(%1)\n"
@@ -2236,7 +2232,7 @@ static inline void Mat4CopyVolatile(t4Matrix* dst, const t4Matrix* src)
 /** Mat4CopyVolatile on untyped pointers (the unit passes its own matrix types). */
 static inline void Mat4CopyVolatile(void* dst, const void* src)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf1, 0x0(%1)\n"
         "lqc2      $vf2, 0x10(%1)\n"
@@ -2257,7 +2253,7 @@ static inline void Mat4CopyVolatile(void* dst, const void* src)
 /** Mat4CopyVolatile on references. */
 static inline void Mat4CopyVolatile(t4Matrix& dst, const t4Matrix& src)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf1, 0x0(%1)\n"
         "lqc2      $vf2, 0x10(%1)\n"
@@ -2278,7 +2274,7 @@ static inline void Mat4CopyVolatile(t4Matrix& dst, const t4Matrix& src)
 /** Mat4Copy inside .set noreorder / .set reorder, as a Volatile asm statement. */
 static inline void Mat4CopySetReorderVolatile(t4Matrix* dst, const t4Matrix* src)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2      $vf1, 0x0(%1)\n"
@@ -2301,7 +2297,7 @@ static inline void Mat4CopySetReorderVolatile(t4Matrix* dst, const t4Matrix* src
 /** Mat4CopySetReorderVolatile on untyped pointers (the unit passes its own matrix types). */
 static inline void Mat4CopySetReorderVolatile(void* dst, const void* src)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2      $vf1, 0x0(%1)\n"
@@ -2324,7 +2320,7 @@ static inline void Mat4CopySetReorderVolatile(void* dst, const void* src)
 /** Mat4CopyVolatile with the asm operands the other way round (%0 = src). */
 static inline void Mat4CopySwappedVolatile(t4Matrix* dst, const t4Matrix* src)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf1, 0x0(%0)\n"
         "lqc2      $vf2, 0x10(%0)\n"
@@ -2348,7 +2344,7 @@ static inline void Mat4CopySwappedVolatile(t4Matrix* dst, const t4Matrix* src)
  */
 static inline void Mat4MulVolatile(t4Matrix* d, const t4Matrix* a, const t4Matrix* b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf4, 0x0(%1)\n"
         "lqc2      $vf5, 0x10(%1)\n"
@@ -2392,7 +2388,7 @@ static inline void Mat4MulVolatile(t4Matrix* d, const t4Matrix* a, const t4Matri
 /** Mat4MulVolatile on untyped pointers (the unit passes its own matrix types). */
 static inline void Mat4MulVolatile(void* d, const void* a, const void* b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf4, 0x0(%1)\n"
         "lqc2      $vf5, 0x10(%1)\n"
@@ -2436,7 +2432,7 @@ static inline void Mat4MulVolatile(void* d, const void* a, const void* b)
 /** Mat4MulVolatile inside .set noreorder / .set reorder. */
 static inline void Mat4MulSetReorderVolatile(t4Matrix* d, const t4Matrix* a, const t4Matrix* b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2      $vf4, 0x0(%1)\n"
@@ -2482,7 +2478,7 @@ static inline void Mat4MulSetReorderVolatile(t4Matrix* d, const t4Matrix* a, con
 /** Mat4MulSetReorderVolatile on untyped pointers (the unit passes its own matrix types). */
 static inline void Mat4MulSetReorderVolatile(void* d, const void* a, const void* b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2      $vf4, 0x0(%1)\n"
@@ -2528,7 +2524,7 @@ static inline void Mat4MulSetReorderVolatile(void* d, const void* a, const void*
 /** m = b * m for row vectors: Mat4MulVolatile(m, m, b). */
 static inline void Mat4MulInPlaceVolatile(t4Matrix* m, const t4Matrix* b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf4, 0x0(%0)\n"
         "lqc2      $vf5, 0x10(%0)\n"
@@ -2572,7 +2568,7 @@ static inline void Mat4MulInPlaceVolatile(t4Matrix* m, const t4Matrix* b)
 /** Mat4MulInPlaceVolatile inside .set noreorder / .set reorder. */
 static inline void Mat4MulInPlaceSetReorderVolatile(t4Matrix* m, const t4Matrix* b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2      $vf4, 0x0(%0)\n"
@@ -2618,7 +2614,7 @@ static inline void Mat4MulInPlaceSetReorderVolatile(t4Matrix* m, const t4Matrix*
 /** Mat4MulInPlaceSetReorderVolatile on untyped pointers (the unit passes its own matrix types). */
 static inline void Mat4MulInPlaceSetReorderVolatile(void* m, const void* b)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2      $vf4, 0x0(%0)\n"
@@ -2664,7 +2660,7 @@ static inline void Mat4MulInPlaceSetReorderVolatile(void* m, const void* b)
 /** Mat4MulVec on a matrix reference, inside .set noreorder / .set reorder, as a Volatile asm statement. */
 static inline t4Vector Mat4MulVecSetReorderVolatile(const t4Matrix& m, const t4Vector& v)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__ __volatile__(
         ".set noreorder\n"
@@ -2694,7 +2690,7 @@ static inline t4Vector Mat4MulVecSetReorderVolatile(const t4Matrix& m, const t4V
  */
 static inline void Mat4TranslateLocalSetReorderVolatile(t4Matrix* m, const t4Vector& v)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2         $vf4, 0x0(%0)\n"
@@ -2719,7 +2715,7 @@ static inline void Mat4TranslateLocalSetReorderVolatile(t4Matrix* m, const t4Vec
 /** Mat4TranslateLocalSetReorderVolatile on untyped pointers (the unit passes its own matrix types). */
 static inline void Mat4TranslateLocalSetReorderVolatile(void* m, const t4Vector& v)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2         $vf4, 0x0(%0)\n"
@@ -2744,7 +2740,7 @@ static inline void Mat4TranslateLocalSetReorderVolatile(void* m, const t4Vector&
 /** Mat4TranslateLocalSetReorderVolatile taking v by pointer. */
 static inline void Mat4TranslateLocalSetReorderVolatile(t4Matrix* m, const t4Vector* v)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2         $vf4, 0x0(%0)\n"
@@ -2769,7 +2765,7 @@ static inline void Mat4TranslateLocalSetReorderVolatile(t4Matrix* m, const t4Vec
 /** dst = src with every row scaled by s (all four fields), as a Volatile asm statement. */
 static inline void Mat4ScaleVolatile(t4Matrix* dst, t4Matrix* src, float s)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     int t;
     __asm__ __volatile__(
         "mfc1      %0, %3\n"
@@ -2798,7 +2794,7 @@ static inline void Mat4ScaleVolatile(t4Matrix* dst, t4Matrix* src, float s)
 /** Mat4CopySwappedVolatile on untyped pointers. */
 static inline void Mat4CopySwappedVolatile(void* dst, const void* src)
 {
-#if VU0_INLINE_ASM
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf1, 0x0(%0)\n"
         "lqc2      $vf2, 0x10(%0)\n"

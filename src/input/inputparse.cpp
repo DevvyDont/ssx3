@@ -1,6 +1,7 @@
 #include "vtable.h"
 #include "common.h"
 #include "minmax.h"
+#include "eefpu.h"
 #include "input/inputpad.h"
 #include "input/ps2pad.h"
 #include "input/padcache.h"
@@ -1420,17 +1421,9 @@ INCLUDE_ASM("input/inputparse", cInputMapParser_parseUnaryFunc);
 extern "C" float fSin(float x);
 extern "C" float fCos(float x);
 
-// PORT: PS2-only inline asm (EE cvt.w.s truncates in the FPU; the C cast goes through a GPR).
-static inline float trunc_43A0(float x)
-{
-    float t;
-    __asm__("cvt.w.s %0, %1\n\tcvt.s.w %0, %0" : "=f"(t) : "f"(x));
-    return t;
-}
-
 static inline float floor_43A0(float x)
 {
-    float t = trunc_43A0(x);
+    float t = TruncF(x);
     if (x < t) {
         t -= 1.0f;
     }
@@ -1439,27 +1432,11 @@ static inline float floor_43A0(float x)
 
 static inline float ceil_43A0(float x)
 {
-    float t = trunc_43A0(x);
+    float t = TruncF(x);
     if (t < x) {
         t += 1.0f;
     }
     return t;
-}
-
-// PORT: PS2-only inline asm (EE sqrt.s).
-static inline float sqrt_43A0(float x)
-{
-    float r;
-    __asm__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
-// PORT: PS2-only inline asm (abs.s).
-static inline float abs_43A0(float x)
-{
-    float r;
-    __asm__("abs.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
 }
 
 /**
@@ -1513,10 +1490,10 @@ void* cInputMapParser::parseUnaryFunc(int op)
             operand->Value = ceil_43A0(operand->Value);
             break;
         case kNodeAbs:
-            operand->Value = abs_43A0(operand->Value);
+            operand->Value = AbsF(operand->Value);
             break;
         case kNodeSqrt:
-            operand->Value = sqrt_43A0(operand->Value);
+            operand->Value = SqrtF(operand->Value);
             break;
         case kNodeMinRadian: {
             float x = operand->Value;
@@ -2243,12 +2220,12 @@ float cInputExec::execute(cInputPad* list, const tInputOpCode* code)
         }
         case kInputOpCodeAbs: {
             float* destSlot = (float*)getTempReg(ins->Unary.dest);
-            *destSlot = abs_43A0(cInputExec_getRegister_vm((this), ins->Unary.operand));
+            *destSlot = AbsF(cInputExec_getRegister_vm((this), ins->Unary.operand));
             break;
         }
         case kInputOpCodeSqrt: {
             float* destSlot = (float*)getTempReg(ins->Unary.dest);
-            *destSlot = sqrt_43A0(cInputExec_getRegister_vm((this), ins->Unary.operand));
+            *destSlot = SqrtF(cInputExec_getRegister_vm((this), ins->Unary.operand));
             break;
         }
         case kInputOpCodeMinRadian: {

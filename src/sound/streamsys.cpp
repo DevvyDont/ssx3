@@ -1,4 +1,5 @@
 #include "common.h"
+#include "eefpu.h"
 #include "sound/bankmanager.h"
 #include "vtable.h"
 #include "sound/controller.h"
@@ -2265,14 +2266,6 @@ int cBankMonitorInstance_Dist2Vol_4(void* self, int vol, float dist, float range
 float cBankMonitorInstance_Doppler_3(void* self, float a, float b) __asm__("cBankMonitorInstance_Doppler");
 int cBankMonitorInstance_CheckActive_3(void* self, void* bm, float t) __asm__("cBankMonitorInstance_CheckActive");
 
-// PORT: PS2 sqrt.s asm helper; use sqrtf on PC.
-static inline float Sqrt_C868(float x)
-{
-    float r;
-    __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 /**
  * Updates the 3D audio of an instance: Doppler pitch, position and distance volume.
  *
@@ -2310,7 +2303,7 @@ void cBankMonitorInstance::Update3D(cBankMonitor* bm, float time)
         }
     }
     if (bm->mPositionalEnable != 0 && mPosition != 0) {
-        float dist = Sqrt_C868(bm->Calc3DPos(this, &pos));
+        float dist = SqrtF(bm->Calc3DPos(this, &pos));
         if (mExternalVol != 0 || cBankMonitorInstance_CheckActive_3(this, bm, dist) != 0) {
             float prevDist = mLastDist;
             if (prevDist != -1.0f && bm->mDopplerEnable != 0) {

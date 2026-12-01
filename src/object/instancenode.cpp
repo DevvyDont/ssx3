@@ -1,4 +1,5 @@
 #include "common.h"
+#include "eefpu.h"
 #include "vu0.h"
 #include "bx/math3d.h"
 #include "world/worldrecords.h"
@@ -504,14 +505,6 @@ void cInstanceNode::makeAnimMats(const t4Matrix*parent, t4Matrix*out)
 INCLUDE_ASM("object/instancenode", cInstanceNode_getBoundBoxInfo);
 #ifdef SKIP_ASM
 
-// PORT: sqrt.s (sqrtf without errno check)
-static inline float IbSqrt(float v)
-{
-    float r;
-    __asm__("sqrt.s %0, %1" : "=f"(r) : "f"(v));
-    return r;
-}
-
 /**
  * Reports the instance's bound box and the radius around the instance's position that holds all of it.
  *
@@ -551,7 +544,7 @@ void cInstanceNode::getBoundBoxInfo(tBoundBox* box, float* radius)
         float distSq = Vec4Dot(delta, delta);
         if (best < distSq) best = distSq;
     }
-    *radius = IbSqrt(best);
+    *radius = SqrtF(best);
 }
 #endif
 

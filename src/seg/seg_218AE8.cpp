@@ -1,4 +1,5 @@
 #include "common.h"
+#include "eefpu.h"
 #include "vu0.h"
 #include "bx/math3d.h"
 #include "bx/statscalc.h"
@@ -73,14 +74,6 @@ static inline t4Vector mk_7C48(char *p)
     return v;
 }
 
-// PORT: abs.s asm helper
-static inline float fabs_7C48(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 /**
  * Returns whether two planes are nearly the same.
  *
@@ -95,7 +88,7 @@ static inline float fabs_7C48(float x)
 extern "C" bool tSemiSpace_isSimilar(char *planeA, char *planeB) {
     float distA = *(float*)(planeA + 0xC);
     if (distA == 0.0f) {
-        if (fabs_7C48(*(float*)(planeB + 0xC)) > 0.1f) return false;
+        if (AbsF(*(float*)(planeB + 0xC)) > 0.1f) return false;
     } else {
         float distRatio = *(float*)(planeB + 0xC) / distA;
         if (distRatio > 1.001f) return false;

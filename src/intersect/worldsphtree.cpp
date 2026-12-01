@@ -1,6 +1,7 @@
 #include "vtable.h"
 #include "common.h"
 #include "minmax.h"
+#include "eefpu.h"
 #include "vu0.h"
 #include "object/being.h"
 #include "object/debouncenode.h"
@@ -956,14 +957,6 @@ struct tIntersectInfoElem : tIntersectInfo {
 extern "C" int cOverlapList_terrainIntersect(cOverlapList* self, void* q, tIntersectInfo* hits, int max,
         tIntHint* hint);
 
-// PORT: PS2 FPU abs.s via inline asm; use fabsf off-PS2.
-static inline float absf_003342D0(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline int isBetter_003342D0(tIntersectInfo* a, tIntersectInfo* b)
 {
     if (a->Inst != 0) {
@@ -1002,9 +995,9 @@ float cOverlapList::terrainIntersect1(cWorldIntersectType* query, tIntersectInfo
     }
     int best = 0;
     float ref = query->GetIdealParam();
-    float bestDiff = absf_003342D0(hits[0].Iparam - ref);
+    float bestDiff = AbsF(hits[0].Iparam - ref);
     for (int i = 1; i < n; i++) {
-        float diff = absf_003342D0(hits[i].Iparam - ref);
+        float diff = AbsF(hits[i].Iparam - ref);
         if (diff < bestDiff) {
             bestDiff = diff;
             best = i;
@@ -1726,14 +1719,6 @@ static inline sV_335128 Normalize_335128(const sV_335128& v)
     return r;
 }
 
-// PORT: PS2 abs.s asm helper; use fabsf on PC.
-static inline float Abs_335128(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline float Clamp_335128(float x, float hi)
 {
     return x >= 0.0f ? MinOf(x, hi) : 0.0f;
@@ -1851,7 +1836,7 @@ extern "C" void intersect_staticSplineSegmentIntersect_typed(tSplineSegmentRecor
     dist3 = Length_335128(Sub_335128(lastp, *intersectpos));
     float lastd = dist2;
     float lastt = x2;
-    for (i = 0; i < 24 && !(Abs_335128(x3 - x0) <= 0.0005000000237487257f); i++) {
+    for (i = 0; i < 24 && !(AbsF(x3 - x0) <= 0.0005000000237487257f); i++) {
         if (dist2 < dist1) {
             x0 = x1;
             x1 = x2;
@@ -2136,14 +2121,6 @@ INCLUDE_ASM("intersect/worldsphtree", cBXNash_terrainIntersect1);
 extern "C" int cBXNash_terrainIntersect(cBXNash* self, cWorldIntersectType* q, tIntersectInfo* hits, int max,
         tIntHint* hint);
 
-// PORT: PS2 FPU abs.s via inline asm; use fabsf off-PS2.
-static inline float absf_00336850(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline int isBetter_00336850(tIntersectInfo* a, tIntersectInfo* b)
 {
     if (a->Inst != 0) {
@@ -2181,9 +2158,9 @@ float cBXNash::terrainIntersect1(cWorldIntersectType* intersectType, tIntersectI
     }
     int best = 0;
     float ref = intersectType->GetIdealParam();
-    float bestDiff = absf_00336850(hits[0].Iparam - ref);
+    float bestDiff = AbsF(hits[0].Iparam - ref);
     for (int i = 1; i < n; i++) {
-        float paramDiff = absf_00336850(hits[i].Iparam - ref);
+        float paramDiff = AbsF(hits[i].Iparam - ref);
         if (paramDiff < bestDiff) {
             bestDiff = paramDiff;
             best = i;
@@ -2206,14 +2183,6 @@ INCLUDE_ASM("intersect/worldsphtree", cBXNash_getGroundHeight);
 inline void* operator new(unsigned int, void* p) { return p; }
 extern "C" void nash_privy_QueryHelper_help(nash_privy_QueryHelper* helper, TerrainCallback* q, TerrainCallback* q2,
                                             VerticalLineProximityTest* test, nash_Cell* node, nash_CellKey* cell);
-
-// PORT: PS2 FPU abs.s via inline asm; use fabsf off-PS2.
-static inline float absf_003369D8(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
 
 static inline float clamp_003369D8(float v, float lo, float hi)
 {
@@ -2313,9 +2282,9 @@ bool cBXNash::getGroundHeight(float* pos, t4Vector* outP, t4Vector* outN)
     }
     float ref = pos[2];
     int best = 0;
-    float bestDiff = absf_003369D8(hits[0].Ipos.z - ref);
+    float bestDiff = AbsF(hits[0].Ipos.z - ref);
     for (int i = 1; i < walk.count; i++) {
-        float heightDiff = absf_003369D8((hits + i)->Ipos.z - ref);
+        float heightDiff = AbsF((hits + i)->Ipos.z - ref);
         if (heightDiff < bestDiff) {
             bestDiff = heightDiff;
             best = i;
@@ -2489,14 +2458,6 @@ INCLUDE_ASM("intersect/worldsphtree", cBXNash_staticObjectIntersect1);
 extern "C" int cBXNash_staticObjectIntersect(cBXNash* self, cWorldIntersectType* q, tIntersectInfo* hits, int max,
                                              int a4);
 
-// PORT: PS2 FPU abs.s via inline asm; use fabsf off-PS2.
-static inline float absf_003378C0(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline int isBetter_003378C0(tIntersectInfo* a, tIntersectInfo* b)
 {
     if (a->Inst != 0) {
@@ -2533,9 +2494,9 @@ float cBXNash::staticObjectIntersect1(cWorldIntersectType* query, tIntersectInfo
     }
     int best = 0;
     float ref = query->GetIdealParam();
-    float bestDiff = absf_003378C0(hits[0].Iparam - ref);
+    float bestDiff = AbsF(hits[0].Iparam - ref);
     for (int i = 1; i < n; i++) {
-        float diff = absf_003378C0(hits[i].Iparam - ref);
+        float diff = AbsF(hits[i].Iparam - ref);
         if (diff < bestDiff) {
             bestDiff = diff;
             best = i;
@@ -5406,14 +5367,6 @@ struct sSphCtl_00342358 {
     unsigned short flags; // 0x56
 };
 
-// PORT: PS2 FPU abs.s via inline asm; use fabsf off-PS2.
-static inline float absf_00342358(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 /**
  * Advances a teeter by one step: a damped spring that turns the accumulated torque into animation-frame motion.
  *
@@ -5443,7 +5396,7 @@ bool cAnimTeeterNode::updateNode()
     acc += force;
     acc += -Damp * vel;
     AnimSpeed = step;
-    if (maxStep < absf_00342358(step)) {
+    if (maxStep < AbsF(step)) {
         if (step < 0.0f) {
             AnimSpeed = -maxStep;
         } else {
@@ -5457,7 +5410,7 @@ bool cAnimTeeterNode::updateNode()
     W = nv;
     if (pos < FromTime) {
         CurrTime = FromTime;
-        if (absf_00342358(nv) > 0.1f) {
+        if (AbsF(nv) > 0.1f) {
             W = nv * BounceFactor;
         } else {
             AnimSpeed = 0.0f;
@@ -5465,7 +5418,7 @@ bool cAnimTeeterNode::updateNode()
         }
     } else if (ToTime < pos) {
         CurrTime = ToTime;
-        if (absf_00342358(nv) > 0.1f) {
+        if (AbsF(nv) > 0.1f) {
             W = nv * BounceFactor;
         } else {
             AnimSpeed = 0.0f;

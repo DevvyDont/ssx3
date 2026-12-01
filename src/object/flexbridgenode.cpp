@@ -1,6 +1,7 @@
 #include "vtable.h"
 #include "common.h"
 #include "minmax.h"
+#include "eefpu.h"
 #include "vu0.h"
 #include "intersect/worldinttypes.h"
 #include "world/worldrecords.h"
@@ -1018,14 +1019,6 @@ static inline t4VectorCtor fbNormalize_8290(const t4Vector& v)
     return r;
 }
 
-// PORT: abs.s helper (PS2 FPU).
-static inline float fbAbs_8290(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 // splineEval / splineSlope (On Tour names): the cubic segment and its derivative at t.
 // On Tour: splineEval_8290(const t4Matrix&, float): the point at t, (t^3, t^2, t, 1) through the coefficient rows.
 static inline t4VectorCtor splineEval_8290(const t4Matrix& mat, float t)
@@ -1160,7 +1153,7 @@ void cFlexRailNode::splineIntersect(const t4Vector* minBpos, const t4Vector* max
         lastd = distMidHi;
         lastt = x2;
         for (i = 0; i < 24; i++) {
-            if (fbAbs_8290(x3 - x0) <= 0.0005000000237487257f) {
+            if (AbsF(x3 - x0) <= 0.0005000000237487257f) {
                 break;
             }
             if (distMidHi < distMidLo) {

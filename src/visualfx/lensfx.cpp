@@ -1,5 +1,6 @@
 #include "common.h"
 #include "minmax.h"
+#include "eefpu.h"
 #include "be/bedbprofile.h"
 #include "ui/uiengine.h"
 #include "world/worldcache.h"
@@ -668,14 +669,6 @@ INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_calculateIrradianceBlend);
 extern "C" float logf(float x);
 extern "C" float expf(float x);
 
-// PORT: abs.s via inline asm (as an SDK math-header fabsf would); gcc folds __builtin_fabsf of a constant.
-static inline float absf_DF00(float x)
-{
-    float r;
-    __asm__("abs.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline float clamp_DF00(float f, float lo, float hi)
 {
     if (f >= lo) {
@@ -705,7 +698,7 @@ float cRenderStateMan::calculateIrradianceBlend(const tARGB& colour)
         return 1.0f;
     }
     float k = 0.600117564201355f;
-    float norm = (lum - 0.10000000149011612f) / absf_DF00(0.3499999940395355f);
+    float norm = (lum - 0.10000000149011612f) / AbsF(0.3499999940395355f);
     return clamp_DF00(expf(logf(norm) * k), 0.0f, 1.0f);
 }
 #endif

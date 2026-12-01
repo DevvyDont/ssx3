@@ -1,4 +1,5 @@
 #include "common.h"
+#include "eefpu.h"
 #include "be/beinterface.h"
 #include "main/sectionman.h"
 #include "path/trackpath.h"
@@ -252,17 +253,9 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int cBEMissionInterface_isSessionPoint(void* self, int value, int id);
 
-// PORT: sqrt.s helper
-static inline float pathSqrt(float x)
-{
-    float r;
-    __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline float pathLen(const sPathVec3& v)
 {
-    return pathSqrt(v.x * v.x + v.y * v.y + v.z * v.z);
+    return SqrtF(v.x * v.x + v.y * v.y + v.z * v.z);
 }
 
 /**

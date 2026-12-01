@@ -1,6 +1,7 @@
 #include "vtable.h"
 #include "common.h"
 #include "minmax.h"
+#include "eefpu.h"
 #include "be/beinterface.h"
 #include "main/gameviewman.h"
 #include "render/font.h"
@@ -2717,17 +2718,6 @@ float cMenuItem_getLeft_f(void* self) __asm__("cMenuItem_getLeft__FPv");
 float cMenuItem_getRight_f(void* self) __asm__("cMenuItem_getRight__FPv");
 
 
-// PORT: PS2-only inline asm (EE cvt.w.s truncates in the FPU; the C cast goes through a GPR).
-static inline float ffloor_002CD5A0(float x)
-{
-    float t;
-    __asm__("cvt.w.s %0,%1\n\tcvt.s.w %0,%0" : "=f"(t) : "f"(x));
-    if (x < t) {
-        t -= 1.0f;
-    }
-    return t;
-}
-
 /**
  * Handles input for a signed-byte item: left and right step the value, faster the longer one direction is held.
  *
@@ -2783,7 +2773,7 @@ int cCharMenuItem::input()
         step = Fraction;
         signed char* valuePtr = Value;
         int cur = *valuePtr;
-        int newValue = (int)ffloor_002CD5A0((float)cur + step);
+        int newValue = (int)FloorF((float)cur + step);
         int lo = Min;
         int hi = Max;
         if (newValue < lo) {
@@ -2961,17 +2951,6 @@ float cMenuItem_getLeft_f(void* self) __asm__("cMenuItem_getLeft__FPv");
 float cMenuItem_getRight_f(void* self) __asm__("cMenuItem_getRight__FPv");
 
 
-// PORT: PS2-only inline asm (EE cvt.w.s truncates in the FPU; the C cast goes through a GPR).
-static inline float ffloor_002CD9D8(float x)
-{
-    float t;
-    __asm__("cvt.w.s %0,%1\n\tcvt.s.w %0,%0" : "=f"(t) : "f"(x));
-    if (x < t) {
-        t -= 1.0f;
-    }
-    return t;
-}
-
 /**
  * Handles input for an int item: left and right step the value, faster the longer the direction is held.
  *
@@ -3029,7 +3008,7 @@ int cIntMenuItem::input()
         side = Fraction;
         int* valuePtr = Value;
         int cur = *valuePtr;
-        int newValue = (int)ffloor_002CD9D8((float)cur + side);
+        int newValue = (int)FloorF((float)cur + side);
         int lo = Min;
         int hi = Max;
         if (newValue < lo) {

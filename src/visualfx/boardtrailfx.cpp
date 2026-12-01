@@ -1,5 +1,6 @@
 #include "common.h"
 #include "minmax.h"
+#include "eefpu.h"
 #include "vu0.h"
 #include "render/graphicsman.h"
 #include "animation/animsequencer.h"
@@ -313,14 +314,6 @@ extern "C" float func_0031C228(float);
 // Decides whether the trail starts a new segment this frame.
 extern "C" bool cBoardTrailFX_shouldSample_8938(sBTrail_8938* self, float d) __asm__("cBoardTrailFX_shouldSample");
 
-// PORT: PS2-only inline asm (float absolute value).
-static inline float btAbs(float x)
-{
-    float r;
-    __asm__("abs.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline float btClamp(float v, float lo, float hi)
 {
     float r;
@@ -549,7 +542,7 @@ extern "C" void cBoardTrailFX_update(sBTrail_8938* self)
     self->strip[4][self->head].pos = bot;
     self->strip[1][self->head].pos = bot;
     self->strip[5][self->head].pos = bot;
-    float ang = btAtan2(btAbs(ft), btAbs(st));
+    float ang = btAtan2(AbsF(ft), AbsF(st));
     float k;
     if (0.7853982448577881f < ang) {
         k = btClamp(2.0f - ang * 1.2732393741607666f, 0.0f, 1.0f);
@@ -572,7 +565,7 @@ extern "C" void cBoardTrailFX_update(sBTrail_8938* self)
     t4Vector n = Vec4Normalize(Vec4Sub(botEdge, topEdge));
     t4Vector innerWidth = Vec4Scale(n, cBoardTrail_m_InnerWidthScale);
     t4Vector outerWidth = Vec4Scale(Vec4Scale(n, cBoardTrail_m_OuterWidthScale),
-                                    btAbs(MinOf(self->rider->SnowOffset, 0.0f)) + 10.0f);
+                                    AbsF(MinOf(self->rider->SnowOffset, 0.0f)) + 10.0f);
     t4Vector w = Vec4Scale(self->rider->mGroundNormal, self->lift);
     t4Vector h = Vec4Scale(self->rider->mGroundNormal, MinOf(self->rider->SnowOffset, 0.0f));
     self->strip[2][prev].pos = Vec4Add(Vec4Add(Vec4Sub(topEdge, outerWidth), h), h);

@@ -1,4 +1,5 @@
 #include "common.h"
+#include "eefpu.h"
 #include "vu0.h"
 #include "vtable.h"
 #include "be/beinterface.h"
@@ -1307,33 +1308,14 @@ extern t4Vector t4vect_ZAxis_32E8 __asm__("t4vect_ZAxis");
 extern "C" float func_0031C228(float x);
 extern "C" void fSinCos(float* sout, float* cout, float x);
 
-// PORT: sqrt.s (sqrtf without errno check)
-static inline float Sqrt_1732E8(float x)
-{
-    float r;
-    __asm__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
-// PORT: PS2-only inline asm (EE cvt.w.s truncates in the FPU; the C cast goes through a GPR).
-static inline float ffloor_1732E8(float x)
-{
-    float t;
-    __asm__("cvt.w.s %0,%1\n\tcvt.s.w %0,%0" : "=f"(t) : "f"(x));
-    if (x < t) {
-        t -= 1.0f;
-    }
-    return t;
-}
-
 static inline float wrap_1732E8(float x)
 {
-    return x - ffloor_1732E8(x * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
+    return x - FloorF(x * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
 }
 
 static inline float Len2_1732E8(const sVec2& v)
 {
-    return Sqrt_1732E8(v.x * v.x + v.y * v.y);
+    return SqrtF(v.x * v.x + v.y * v.y);
 }
 
 static inline float Atan2_1732E8(float y, float x)
@@ -1447,36 +1429,9 @@ static inline t4Vector SubN_1736E0(const t4Vector& a, const t4Vector& b) return 
         : "memory");
 }
 
-// PORT: sqrt.s (sqrtf without errno check)
-static inline float Sqrt_1736E0(float x)
-{
-    float r;
-    __asm__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
-// PORT: PS2-only inline asm (float absolute value).
-static inline float Abs_1736E0(float x)
-{
-    float r;
-    __asm__("abs.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
-// PORT: PS2-only inline asm (EE cvt.w.s truncates in the FPU; the C cast goes through a GPR).
-static inline float ffloor_1736E0(float x)
-{
-    float t;
-    __asm__("cvt.w.s %0,%1\n\tcvt.s.w %0,%0" : "=f"(t) : "f"(x));
-    if (x < t) {
-        t -= 1.0f;
-    }
-    return t;
-}
-
 static inline float Len2_1736E0(const sVec2& v)
 {
-    return Sqrt_1736E0(v.x * v.x + v.y * v.y);
+    return SqrtF(v.x * v.x + v.y * v.y);
 }
 
 static inline float Atan2_1736E0(float y, float x)
@@ -1500,7 +1455,7 @@ static inline float Atan2_1736E0(float y, float x)
 
 static inline float Wrap_1736E0(float v)
 {
-    return v - ffloor_1736E0(v * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
+    return v - FloorF(v * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
 }
 
 /**
@@ -1539,7 +1494,7 @@ void cTriggerAlgorithm::update()
     float dd = IdealDist - len3;
     float yawN = yawD + wd * HeadingAdjustRate * 0.01666666753590107f;
     float dist;
-    if (Abs_1736E0(dd) > 5000.0f) {
+    if (AbsF(dd) > 5000.0f) {
         dist = len3 + dd;
     } else {
         float k = Vec4Length(riderVel) * 0.007199999410659075f + 8.0f;
@@ -1700,17 +1655,9 @@ extern t4Vector t4vect_ZAxis_4200 __asm__("t4vect_ZAxis");
 
 extern "C" float func_0031C228(float x);
 
-// PORT: sqrt.s (sqrtf without errno check)
-static inline float Sqrt_174200(float x)
-{
-    float r;
-    __asm__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline float Len2_174200(const sVec2& v)
 {
-    return Sqrt_174200(v.x * v.x + v.y * v.y);
+    return SqrtF(v.x * v.x + v.y * v.y);
 }
 
 static inline float Atan2_174200(float y, float x)
@@ -1796,17 +1743,9 @@ extern t4Vector t4vect_ZAxis_44B0 __asm__("t4vect_ZAxis");
 
 extern "C" float func_0031C228(float x);
 
-// PORT: sqrt.s (sqrtf without errno check)
-static inline float Sqrt_1744B0(float x)
-{
-    float r;
-    __asm__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline float Len2_1744B0(const sVec2& v)
 {
-    return Sqrt_1744B0(v.x * v.x + v.y * v.y);
+    return SqrtF(v.x * v.x + v.y * v.y);
 }
 
 static inline float Atan2_1744B0(float y, float x)
@@ -4038,14 +3977,6 @@ extern "C" void cLookAtChaseAlgorithm_setupChaseData_8208(void* self, sCamInfo* 
                               float e, float f, float g, float h) __asm__("cLookAtChaseAlgorithm_setupChaseData");
 
 
-// PORT: PS2 sqrt.s asm helper; use sqrtf on PC.
-static inline float Sqrt_8208(float x)
-{
-    float r;
-    __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 extern "C" t4Vector f_177FC0_8208(void* self, const t4Vector& v) __asm__("cSPOKEChaseAlgorithm_getDesiredPosition");
 extern "C" t4Vector f_177EF8_8208(void* self) __asm__("cSPOKEChaseAlgorithm_getRiderPosition");
 int cRider_getMotionState(void* self);
@@ -4080,7 +4011,7 @@ void cSPOKEChaseAlgorithm::update()
     }
     float keepWeight = (1.0f - distFrac) * 0.9879999756813049f;
     if (cRider_getMotionState(Target->Rider) == MS_Handplant) {
-        keepWeight = Sqrt_8208(keepWeight);
+        keepWeight = SqrtF(keepWeight);
     }
     {
         t4Vector keptEye = Vec4Scale(Position, keepWeight);
@@ -4426,20 +4357,9 @@ extern t4Vector t4vect_ZAxis;
 extern "C" void cLookAtChaseAlgorithm_setupChaseData(void* self, cChaseSetup* out, float a, float b, float c, float d,
                               float e, float f, float g, float h);
 
-// PORT: PS2-only inline asm (EE cvt.w.s truncates in the FPU; the C cast goes through a GPR).
-static inline float ffloor_00178BB0(float x)
-{
-    float t;
-    __asm__("cvt.w.s %0,%1\n\tcvt.s.w %0,%0" : "=f"(t) : "f"(x));
-    if (x < t) {
-        t -= 1.0f;
-    }
-    return t;
-}
-
 static inline float wrap_00178BB0(float x)
 {
-    return x - ffloor_00178BB0(x * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
+    return x - FloorF(x * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
 }
 
 static inline t4Vector AxisAngle_00178BB0(const t4Vector& axis, float angle)
@@ -4473,7 +4393,7 @@ void cPOST_RACE_1ChaseAlgorithm::update()
     AgeInFrames %= 1100;
     float ang = wrap_00178BB0((float)AgeInFrames * 0.0009090909152291715f * 6.2831854820251465f);
     float angle = (1.0f - fCos(ang)) * 0.7482788562774658f + -0.7482788562774658f;
-    angle -= ffloor_00178BB0(angle * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
+    angle -= FloorF(angle * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
     t4Vector rotation = AxisAngle_00178BB0(t4vect_ZAxis, angle);
     t4Vector look = QuatRotate(rotation, *(&StartDir));
     *(&CamTargetPos) = Vec4Add(Target->getPosition(), Vec4Scale(t4vect_ZAxis, -3.0f));

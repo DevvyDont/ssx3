@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "eefpu.h"
 #include "ui/uistate.h"
 #include "be/beinterface.h"
 #include "camera/camera.h"
@@ -140,17 +141,6 @@ extern char str_StartgateOpen[];
 extern char str_hud_c[];
 
 
-// PORT: PS2-only inline asm (EE cvt.w.s truncates in the FPU; the C cast goes through a GPR).
-static inline float ffloor_00234C68(float x)
-{
-    float t;
-    __asm__("cvt.w.s %0,%1\n\tcvt.s.w %0,%0" : "=f"(t) : "f"(x));
-    if (x < t) {
-        t -= 1.0f;
-    }
-    return t;
-}
-
 /**
  * Runs the start-gate countdown: announces each second, and at zero opens the gate ("StartgateOpen") and
  * moves on.
@@ -180,7 +170,7 @@ void cGFGateState::update()
     int frames = cGameState_mpGame->AI->CountdownTicksLeft;
     float secs = frames / 60;
     if (frames % 60 == 0) {
-        cSSXAudio_CountdownBeep(cAudioInterface_bxAudio(), (int)ffloor_00234C68(secs));
+        cSSXAudio_CountdownBeep(cAudioInterface_bxAudio(), (int)FloorF(secs));
     }
 }
 #endif

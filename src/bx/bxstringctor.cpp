@@ -1,6 +1,7 @@
 #include "vtable.h"
 #include "common.h"
 #include "minmax.h"
+#include "eefpu.h"
 #include "vu0.h"
 #include "bx/math3d.h"
 #include "ai/rider.h"
@@ -1973,14 +1974,6 @@ static inline void bxVu0AddEq_A428(sBXVec4_A428& dst, sBXVec4_A428 b)
         : "memory");
 }
 
-// PORT: PS2-only FPU square root (sqrt.s; __builtin_sqrtf emits the errno-checked call).
-static inline float bxSqrt_A428(float x)
-{
-    float r;
-    __asm__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline float bxClamp_A428(float v, float lo, float hi)
 {
     return lo <= v ? MinOf(v, hi) : lo;
@@ -2042,7 +2035,7 @@ extern "C" float cPath_intersectPath(cPath* self, const sBXVec4_A428& cursor, sB
         along += len;
         bxVu0AddEq_A428(pos, bxVu0Scale_A428(dir, len));
     }
-    *outDist = bxSqrt_A428(bestDist);
+    *outDist = SqrtF(bestDist);
     return bestT;
 }
 #endif
@@ -2137,14 +2130,6 @@ static inline void bxVu0AddEq_A638(sBXVec4_A638& dst, sBXVec4_A638 b)
         : "memory");
 }
 
-// PORT: PS2-only FPU square root (sqrt.s; __builtin_sqrtf emits the errno-checked call).
-static inline float bxSqrt_A638(float x)
-{
-    float r;
-    __asm__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline float bxClamp_A638(float v, float lo, float hi)
 {
     return lo <= v ? MinOf(v, hi) : lo;
@@ -2231,7 +2216,7 @@ extern "C" float cPath_intersectPath1(cPath* self, const sBXVec4_A638& cursor, s
         along += len;
         bxVu0AddEq_A638(pos, bxVu0Scale_A638(dir, len));
     }
-    *outDist = bxSqrt_A638(bestDist);
+    *outDist = SqrtF(bestDist);
     return bestT;
 }
 #endif

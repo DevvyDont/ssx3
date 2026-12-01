@@ -1,6 +1,7 @@
 #include "vtable.h"
 #include "common.h"
 #include "minmax.h"
+#include "eefpu.h"
 #include "vu0.h"
 #include "ai/riderhandler.h"
 #include "be/beinterface.h"
@@ -68,14 +69,6 @@ INCLUDE_ASM("seg/seg_1218", cComputer_calcTurn);
 extern t4Vector t4vect_ZAxis_v0348 __asm__("t4vect_ZAxis");
 extern "C" float func_0031C228(float);
 
-// PORT: PS2-only FPU asm (absolute value).
-static inline float Abs_0348(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline float Atan2_0348(float y, float x)
 {
     if (x == 0.0f) {
@@ -122,7 +115,7 @@ float cComputer::calcTurn(t4Vector* target)
     float x = Vec4Dot(toTarget, fwd);
     float y = Vec4Dot(toTarget, side);
     float turnAngle = Atan2_0348(y, x);
-    float turnAmount = Abs_0348(turnAngle) * 6.289702415466309f;
+    float turnAmount = AbsF(turnAngle) * 6.289702415466309f;
     if (turnAmount < 0.019999999552965164f) {
         turnAmount = 0.0f;
     } else {
@@ -268,14 +261,6 @@ extern "C" float cComputer_calcTurn_09E0(void*, t4Vector*) __asm__("cComputer_ca
 extern "C" void cComputer_followPathCruise(void*, void*);
 extern "C" void cComputer_setupRecklessCrouch(cComputer*, void*);
 
-// PORT: PS2 abs.s helper (stands in for fabsf).
-static inline float vAbs_09E0(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 /**
  * Cruise logic 0: lines the computer rider up for the jump ahead and starts the prewind once it gets there.
  *
@@ -302,7 +287,7 @@ void cComputer::jumpSetupCruise(tCruiseCmd* cmd)
     cmd->CruiseTurn = (int)(steer * 31.0f);
     cRider* rider = this;
     float len = Vec4Length(*(&rider->mVelocity));
-    if (below && rider->PathDistXY < 10000.0f && vAbs_09E0(steer) < 1.0f) {
+    if (below && rider->PathDistXY < 10000.0f && AbsF(steer) < 1.0f) {
         cComputer_setupPrewindState_09E0(((char*)this), isSpin, isFlip, toRail, toPipe);
         cmd->JumpPressed = 1;
         cmd->JumpHeld = 1;
@@ -333,25 +318,9 @@ extern "C" int cComputer_checkForTargets_0B90(char* self, int* out) __asm__("cCo
 extern "C" float func_0031C228(float);
 extern "C" void cRider_checkAIPathSwitch(void*, int);
 
-// PORT: PS2-only FPU asm (absolute value).
-static inline float Abs_0B90(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
-// PORT: PS2-only FPU asm (float -> int -> float truncation).
-static inline float Trunc_0B90(float x)
-{
-    float t;
-    __asm__("cvt.w.s %0,%1\n\tcvt.s.w %0,%0" : "=f"(t) : "f"(x));
-    return t;
-}
-
 static inline float Floor_0B90(float x)
 {
-    float t = Trunc_0B90(x);
+    float t = TruncF(x);
     if (x < t)
         t -= 1.0f;
     return t;
@@ -385,7 +354,7 @@ void cComputer::attackTargetCruise(tCruiseCmd* cmd)
     float diff = rec->mAngle - PathHeading;
     float ang = diff - Floor_0B90(diff * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
     float mySpd = Vec4Length(*(&mVelocity));
-    float absAng = Abs_0B90(ang);
+    float absAng = AbsF(ang);
     // Angle thresholds: 90, 50 and 15 degrees in radians.
     float behindAng = 1.5707964897155762f;
     float wideAng = 0.8726646900177002f;
@@ -446,25 +415,9 @@ extern "C" int cComputer_checkForTargets_0F88(char* self, int* out) __asm__("cCo
 extern "C" float func_0031C228(float);
 extern "C" void cRider_checkAIPathSwitch(void*, int);
 
-// PORT: PS2-only FPU asm (absolute value).
-static inline float Abs_0F88(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
-// PORT: PS2-only FPU asm (float -> int -> float truncation).
-static inline float Trunc_0F88(float x)
-{
-    float t;
-    __asm__("cvt.w.s %0,%1\n\tcvt.s.w %0,%0" : "=f"(t) : "f"(x));
-    return t;
-}
-
 static inline float Floor_0F88(float x)
 {
-    float t = Trunc_0F88(x);
+    float t = TruncF(x);
     if (x < t)
         t -= 1.0f;
     return t;
@@ -501,7 +454,7 @@ void cComputer::avoidTargetCruise(tCruiseCmd* cmd)
     float mySpd = Vec4Length(*(&mVelocity));
     float hisSpd = Vec4Length(*tgt->getVelocity());
     float steer = 0.0f;
-    if (Abs_0F88(ang) > 1.5707964897155762f) {
+    if (AbsF(ang) > 1.5707964897155762f) {
         cComputer_calculateTargetPos_0F88(&targetPos, ((char*)this));
         steer = cComputer_calcTurn_0F88(((char*)this), &targetPos);
         if (mySpd < hisSpd)
@@ -518,7 +471,7 @@ void cComputer::avoidTargetCruise(tCruiseCmd* cmd)
             if (targetDist < 0.0f)
                 lim += 3.1415927410125732f;
         }
-        if (Abs_0F88(ang) > lim || mySpd <= hisSpd) {
+        if (AbsF(ang) > lim || mySpd <= hisSpd) {
             cComputer_calculateTargetPos_0F88(&targetPos, ((char*)this));
             steer = cComputer_calcTurn_0F88(((char*)this), &targetPos);
             cComputer_setupCrouch_0F88(((char*)this), cmd);
@@ -2136,13 +2089,6 @@ int cRiderAnim::onUpdateASYNC_UBERGRIND(void *sequencer, int *sequence, float de
 //100%
 INCLUDE_ASM("seg/seg_1218", cRiderAnim_onUpdateASYNC_PREWIND);
 #ifdef SKIP_ASM
-// PORT: PS2 abs.s helper (stands in for fabsf).
-static inline float vAbs_4358(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
 /**
  * Update rule 7 of cRiderAnim_updateRule: sets the animation's frame from the rider's prewind amounts.
  *
@@ -2157,8 +2103,8 @@ static inline float vAbs_4358(float x)
 bool cRiderAnim::onUpdateASYNC_PREWIND(void* x, cAnimSequence* anim, float dt)
 {
     cRider* rider = Rider;
-    float absSlew15 = vAbs_4358(rider->mSlewed[15].cur);
-    float absSlew16 = vAbs_4358(rider->mSlewed[16].cur);
+    float absSlew15 = AbsF(rider->mSlewed[15].cur);
+    float absSlew16 = AbsF(rider->mSlewed[16].cur);
     float framePercent = (absSlew16 < absSlew15) ? absSlew15 : absSlew16;
     cAnimSequence_setSubAnimTime(anim, 0, framePercent * anim->SubAnims[0].TotalTime);
     if (cAnimSequence_updateWeight(anim, dt * 0.01666666753590107f) != 0) {
@@ -2172,14 +2118,6 @@ bool cRiderAnim::onUpdateASYNC_PREWIND(void* x, cAnimSequence* anim, float dt)
 //100%
 INCLUDE_ASM("seg/seg_1218", cRiderAnim_onUpdateASYNC_AIR_ADJ);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-// PORT: PS2 abs.s helper (stands in for fabsf).
-static inline float vAbs_43F8(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
 static inline float clamp_43F8(float v, float lo, float hi)
 {
     return (v >= lo) ? MinOf(v, hi) : lo;
@@ -2215,8 +2153,8 @@ bool cRiderAnim::onUpdateASYNC_AIR_ADJ(void* x, cAnimSequence* anim, float dt)
     cAnimSequence_setSubAnim(anim, 1, *(cGameAnimMap_TheGameAnimMap->GameAnimMap + slot));
     cAnimSequence_setSubAnimType(anim, 1, 1);
     cRider* rider = Rider;
-    float absSlew14 = vAbs_43F8(rider->mSlewed[14].cur);
-    float absSlew13 = vAbs_43F8(rider->mSlewed[13].cur);
+    float absSlew14 = AbsF(rider->mSlewed[14].cur);
+    float absSlew13 = AbsF(rider->mSlewed[13].cur);
     float framePercent = (absSlew13 < absSlew14) ? absSlew14 : absSlew13;
     framePercent = clamp_43F8(framePercent, 0.0f, 1.0f);
     float w = framePercent * 0.75f + 0.25f;
@@ -2385,13 +2323,6 @@ bool cRiderAnim::onUpdateASYNC_BP_INTO(void* x, cAnimSequence* anim, float dt)
 //100%
 INCLUDE_ASM("seg/seg_1218", cRiderAnim_onUpdateASYNC_BP_PIVOT);
 #ifdef SKIP_ASM
-// PORT: PS2 abs.s helper (stands in for fabsf).
-static inline float vAbs_47F0(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
 static inline float clamp_47F0(float v, float lo, float hi)
 {
     return (v >= lo) ? MinOf(v, hi) : lo;
@@ -2413,11 +2344,11 @@ bool cRiderAnim::onUpdateASYNC_BP_PIVOT(void* x, cAnimSequence* anim, float dt)
     float framePercent;
     int animId = anim->SequenceID;
     if (animId == kAID_TailPivotL) {
-        framePercent = 1.0f - vAbs_47F0(Rider->mSlewed[12].cur);
+        framePercent = 1.0f - AbsF(Rider->mSlewed[12].cur);
     } else if (animId == kAID_TailPivotR) {
-        framePercent = 1.0f - vAbs_47F0(Rider->mSlewed[12].cur);
+        framePercent = 1.0f - AbsF(Rider->mSlewed[12].cur);
     } else {
-        framePercent = vAbs_47F0(Rider->mSlewed[12].cur);
+        framePercent = AbsF(Rider->mSlewed[12].cur);
     }
     cAnimSequence_setSubAnimTime(anim, 0, clamp_47F0(framePercent, 0.0f, 1.0f) * anim->SubAnims[0].TotalTime);
     if (cAnimSequence_updateWeight(anim, dt * 0.01666666753590107f) != 0) {
@@ -2960,14 +2891,6 @@ extern t4Vector t4vect_Zero_4E70 __asm__("t4vect_Zero");
 extern "C" int cOverlapList_staticObjectIntersect_4E70(void*, cWorldIntersectType*, tIntersectInfo*, int, int)
     __asm__("cOverlapList_staticObjectIntersect");
 
-// PORT: PS2-only FPU asm (absolute value).
-static inline float Abs_4E70(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline int IsWall_4E70(const tIntersectInfo& h)
 {
     tCollideSurface* t = &h.Inst->m_pCollideRecord->Surfaces[h.Mesh];
@@ -3033,7 +2956,7 @@ float cRider::objectIntersect(cWorldIntersectType* sc, tIntersectInfo* out)
         *(mVisitedIds + nIds++) = hits[0].Inst->m_RID;
     int best = 0;
     float hgt = sc->GetIdealParam();
-    float bestD = Abs_4E70(hits[0].Iparam - hgt);
+    float bestD = AbsF(hits[0].Iparam - hgt);
     int bestWall = IsWall_4E70(hits[0]);
     int bestFacing = Facing_4E70(this, hits[0]);
     for (int i = 1; i < n; i++) {
@@ -3046,7 +2969,7 @@ float cRider::objectIntersect(cWorldIntersectType* sc, tIntersectInfo* out)
             if (j >= nIds)
                 *(mVisitedIds + nIds++) = hits[i].Inst->m_RID;
         }
-        float dd = Abs_4E70(hits[i].Iparam - hgt);
+        float dd = AbsF(hits[i].Iparam - hgt);
         int wall = IsWall_4E70(hits[i]);
         if (wall && !bestWall) {
             best = i;
@@ -3348,14 +3271,6 @@ static inline float Max_57B8(float x, float lo)
     return lo;
 }
 
-// PORT: PS2 FPU sqrt.s via inline asm; use sqrtf off-PS2.
-static inline float Sqrt_57B8(float x)
-{
-    float r;
-    __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 /**
  * Responds to the rider hitting a world object: pushes it out, rebounds it and picks a reaction.
  *
@@ -3403,7 +3318,7 @@ void cRider::doObjectCollision(tInstanceRecord* obj, tCollideInfo* info, tInters
         float inv = 1.0f / (100.0f / bounce + 1.0f);
         float linearTerm = vn * inv;
         float constTerm = (1.0f - grip) * inv;
-        bounce = Sqrt_57B8(MaxOf(linearTerm * linearTerm - constTerm, 0.0f)) - linearTerm;
+        bounce = SqrtF(MaxOf(linearTerm * linearTerm - constTerm, 0.0f)) - linearTerm;
     }
     float facing = DotV_57B8(RiderRoot.row[2], hit->Inorm);
     if (cRider_getMotionState(this) == MS_Air
@@ -3479,14 +3394,6 @@ extern sGame_5D98* SSXApp_5D98 __asm__("SSXApp");
 extern float kHighSpeedCollideThresh;
 
 
-// PORT: PS2-only FPU asm (absolute value).
-static inline float Abs_5D98(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline float Clamp_5D98(float v, float lo, float hi)
 {
     return (v >= lo) ? MinOf(v, hi) : lo;
@@ -3557,9 +3464,9 @@ void cRider::reactToCollision(tCollideInfo* info, int id)
         if (cRider_getMotionState(this) == MS_Air && info->Reflect.z > 0.800000011920929f) {
             if (cur == kANCAT_Uber || cur == kANCAT_UberGrind) {
                 anim = kAID_WH_NB_LandOnFace2FwdFaceDown;
-            } else if (Abs_5D98(frontDot) > Abs_5D98(sideDot) && Abs_5D98(frontDot) > Abs_5D98(upDot)) {
+            } else if (AbsF(frontDot) > AbsF(sideDot) && AbsF(frontDot) > AbsF(upDot)) {
                 anim = frontDot < 0.0f ? kAID_WH_LandOnFace2FwdFaceDown : kAID_WH_LandOnBack2FwdFaceUp;
-            } else if (Abs_5D98(upDot) > Abs_5D98(sideDot) && Abs_5D98(upDot) > Abs_5D98(frontDot)) {
+            } else if (AbsF(upDot) > AbsF(sideDot) && AbsF(upDot) > AbsF(frontDot)) {
                 if (upDot < 0.0f)
                     anim = kAID_WH_LandOnHead2RollFwd;
                 else if (cur == kANCAT_Grab || cur == kANCAT_Tweak)
@@ -3568,7 +3475,7 @@ void cRider::reactToCollision(tCollideInfo* info, int id)
                 anim = sideDot < 0.0f ? kAID_WH_LandOnRight2RollRight : kAID_WH_LandOnLeft2RollLeft;
             }
         } else if (cRider_getMotionState(this) == MS_Air) {
-            if (Abs_5D98(frontDot) > Abs_5D98(sideDot) && Abs_5D98(frontDot) > Abs_5D98(upDot)) {
+            if (AbsF(frontDot) > AbsF(sideDot) && AbsF(frontDot) > AbsF(upDot)) {
                 float minSpeed = 416.5320129394531f;
                 if (minSpeed < info->Vel) {
                     if (frontDot < 0.0f) {
@@ -3596,7 +3503,7 @@ void cRider::reactToCollision(tCollideInfo* info, int id)
                         anim = (AIrand() & 1) == 0 ? kAID_WH_AirFromBack2RollFwd : kAID_WH_AirFromBack2FwdFaceDown;
                     }
                 }
-            } else if (Abs_5D98(upDot) > Abs_5D98(sideDot) && Abs_5D98(upDot) > Abs_5D98(frontDot)) {
+            } else if (AbsF(upDot) > AbsF(sideDot) && AbsF(upDot) > AbsF(frontDot)) {
                 if (upDot < 0.0f)
                     anim = kAID_WH_LandOnHead2RollFwd;
                 else if (cur >= kANCAT_Grab && cur <= kANCAT_UberGrind)
@@ -3609,9 +3516,9 @@ void cRider::reactToCollision(tCollideInfo* info, int id)
             if (anim != kAID_Invalid && (cur == kANCAT_Uber || cur == kANCAT_UberGrind))
                 anim = kAID_WH_NB_LandOnFace2FwdFaceDown;
         } else {
-            float k = Clamp_5D98(Get_5D98((char*)&mMatrix.row[2]).z + 1.0f - Abs_5D98(info->Reflect.z),
+            float k = Clamp_5D98(Get_5D98((char*)&mMatrix.row[2]).z + 1.0f - AbsF(info->Reflect.z),
                                  0.20000000298023224f, 1.399999976158142f);
-            if (Abs_5D98(frontDot) > Abs_5D98(sideDot) && Abs_5D98(frontDot) > Abs_5D98(upDot)) {
+            if (AbsF(frontDot) > AbsF(sideDot) && AbsF(frontDot) > AbsF(upDot)) {
                 if (info->Vel > k * 1388.880859375f) {
                     if (frontDot < 0.0f) {
                         float len = Vec4Length(mVelocity);
@@ -3638,7 +3545,7 @@ void cRider::reactToCollision(tCollideInfo* info, int id)
                         anim = (AIrand() & 1) == 0 ? kAID_WH_GrndFromBack2RollFwd : kAID_WH_GrndFromBack2FwdFaceDown;
                     }
                 }
-            } else if (Abs_5D98(upDot) > Abs_5D98(sideDot) && Abs_5D98(upDot) > Abs_5D98(frontDot)) {
+            } else if (AbsF(upDot) > AbsF(sideDot) && AbsF(upDot) > AbsF(frontDot)) {
             } else if (info->Vel > k * 2083.227294921875f) {
                 anim = sideDot < 0.0f ? kAID_WH_GrndFromRight2RollLeft : kAID_WH_GrndFromLeft2RollRight;
             }
@@ -3870,14 +3777,6 @@ struct t4VectorInit : t4Vector {
 extern t4Vector t4vect_ZAxis_6848 __asm__("t4vect_ZAxis");
 
 
-// PORT: PS2 FPU abs.s via inline asm; use fabsf off-PS2.
-static inline float Abs_6848(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline float Atan2_6848(float y, float x)
 {
     if (x == 0.0f) {
@@ -3997,7 +3896,7 @@ bool cRider::checkRailBoardCollisions()
         else
             RAIL_STYLE(this) = kRSM_Fakie;
     } else if (PRESS_TYPE(this) != 0) {
-        if (Abs_6848(angle) > 1.5707964897155762f)
+        if (AbsF(angle) > 1.5707964897155762f)
             RAIL_STYLE(this) = kRSM_Fakie;
         else
             RAIL_STYLE(this) = kRSM_Riding;
@@ -4010,9 +3909,9 @@ bool cRider::checkRailBoardCollisions()
                 RAIL_STYLE(this) = kRSM_BS;
             else
                 RAIL_STYLE(this) = kRSM_FS;
-        } else if (Abs_6848(angle) > 2.6179940700531006f) {
+        } else if (AbsF(angle) > 2.6179940700531006f) {
             RAIL_STYLE(this) = kRSM_Fakie;
-        } else if (Abs_6848(angle) < 0.523598849773407f) {
+        } else if (AbsF(angle) < 0.523598849773407f) {
             RAIL_STYLE(this) = kRSM_Riding;
         } else if (angle < -0.523598849773407f) {
             RAIL_STYLE(this) = kRSM_BS;
@@ -4224,14 +4123,6 @@ static inline sVec4 SubV(const t4Vector& a, const t4Vector& b)
     return r;
 }
 
-// PORT: PS2-only FPU asm (absolute value).
-static inline float Abs(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline float Clamp(float v, float lo, float hi)
 {
     return (v >= lo) ? MinOf(v, hi) : lo;
@@ -4345,7 +4236,7 @@ bool cRider::checkHandplantCollisions()
     sVec4 probePos = AddV_7578(mPosition, ScaleV_7578(dir, 300.0f));
     if (!cOverlapList_splineIntersect_7578(mOverlapList, &probePos, &hit, 2, 300.0f))
         return false;
-    if (Abs(hit.Inorm.z) > 0.8999999761581421f)
+    if (AbsF(hit.Inorm.z) > 0.8999999761581421f)
         return false;
     sVec4 toHit = SubV(hit.Ipos, probePos);
     if (Vec4Length(toHit) > 300.0f)
@@ -4523,14 +4414,6 @@ extern "C" void cRider_flagEventPunch(void*, void*);
 extern "C" void cRider_flagEventBump(void*, void*);
 extern float kHighSpeedCollideThresh_7E70 __asm__("kHighSpeedCollideThresh");
 
-// PORT: PS2-only FPU asm (absolute value).
-static inline float Abs_7E70(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline float Clamp_7E70(float v, float lo, float hi)
 {
     return (v >= lo) ? MinOf(v, hi) : lo;
@@ -4560,7 +4443,7 @@ void cRider::doOpponentCollision(cRider* other, t4Vector* n, int flag, float spe
 {
     if (cRider_getControlState_7E70((char*)this) == CS_FinishLine)
         return;
-    float absSpd = Abs_7E70(speed);
+    float absSpd = AbsF(speed);
     float lim = 555.5555419921875f;
     float clampedSpeed = Clamp_7E70(speed, -lim, lim);
     t4Vector imp = Vec4ScaleNoClobber(*n, clampedSpeed);
@@ -4598,7 +4481,7 @@ void cRider::doOpponentCollision(cRider* other, t4Vector* n, int flag, float spe
         float dy = Vec4Dot(Get_7E70((char*)&RiderRoot.row[1]), *n);
         float dx = Vec4Dot(Get_7E70((char*)&RiderRoot.row[2]), *n);
         int anim;
-        if (Abs_7E70(dz) < Abs_7E70(dy) && Abs_7E70(dx) < Abs_7E70(dy)) {
+        if (AbsF(dz) < AbsF(dy) && AbsF(dx) < AbsF(dy)) {
             if (dy < 0.0f) {
                 unsigned int k;
                 if (Vec4Length(*(&mVelocity)) > kHighSpeedCollideThresh_7E70)
@@ -4618,7 +4501,7 @@ void cRider::doOpponentCollision(cRider* other, t4Vector* n, int flag, float spe
             } else {
                 anim = (AIrand() & 1) == 0 ? kAID_WH_GrndFromBack2RollFwd : kAID_WH_GrndFromBack2FwdFaceDown;
             }
-        } else if (Abs_7E70(dz) < Abs_7E70(dx) && Abs_7E70(dy) < Abs_7E70(dx)) {
+        } else if (AbsF(dz) < AbsF(dx) && AbsF(dy) < AbsF(dx)) {
             anim = kAID_WH_GrndFromBack2FwdFaceDown;
         } else if (dz < 0.0f) {
             anim = kAID_WH_GrndFromRight2RollLeft;
@@ -4652,14 +4535,6 @@ extern "C" void cBoardPressControl_forceExit(void*);
 extern "C" void cRiderAnimBase_play(void*, int, int, float);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_SpeakBump(void*, void*, int);
-
-// PORT: PS2-only FPU asm (absolute value).
-static inline float Abs_8388(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
 
 static inline t4Vector Get_8388(char* p) { return *(t4Vector*)p; }
 
@@ -4700,7 +4575,7 @@ void cRider::doBump(tCollideInfo* info, int flag)
         if (((const tCollideInfo*)info)->Vel < 1111.111083984375f && Vec4Length(*(&mVelocity)) > 1388.888916015625f &&
             cRider_getMotionState((char*)this) != MS_Railslide) {
             float spinRate = mSpinRate;
-            if (Abs_8388(spinRate) < 6.2831854820251465f) {
+            if (AbsF(spinRate) < 6.2831854820251465f) {
                 if (spinRate < 0.0f)
                     mSpinRate += (int)((unsigned int)AIrand() % 3) * -3.1415927410125732f;
                 else if (spinRate > 0.0f)
@@ -5291,14 +5166,6 @@ extern "C" int cComputer_checkForBoardPress(cComputer*, int*);
 extern "C" void cComputer_calculateTargetPos(t4Vector*, void*);
 extern "C" float cComputer_calcTurn(void*, t4Vector*);
 
-// PORT: PS2 abs.s helper (stands in for fabsf).
-static inline float vAbs_AD78(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline float clamp_AD78(float v, float lo, float hi)
 {
     return (v >= lo) ? MinOf(v, hi) : lo;
@@ -5331,7 +5198,7 @@ void cComputer::getBoardPressCmd(tBoardPressCmd* cmd)
         t4Vector sideAxis = mMatrix.row[0];
         float z = sideAxis.z + sideAxis.z;
         float y = clamp_AD78(z, -1.0f, 1.0f);
-        if (vAbs_AD78(y) > 0.1f)
+        if (AbsF(y) > 0.1f)
             cmd->RailBalance = (int)(y * 31.0f);
     } else {
         cmd->BoardPress = 0;
@@ -5347,14 +5214,6 @@ extern "C" int cComputer_checkForJumpEvent(cComputer* self, float* speed, int* b
 extern "C" void cComputer_setupPrewindState_AED8(char*, int, int, int, int) __asm__("cComputer_setupPrewindState");
 extern "C" int cRiderAnimBase_getCurrentAnimCategory(void*, int);
 extern "C" int cComputer_checkForSpeedZone(cComputer*, float*, int*);
-
-// PORT: PS2 abs.s helper (stands in for fabsf).
-static inline float vAbs_AED8(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
 
 static inline float clamp_AED8(float v, float lo, float hi)
 {
@@ -5386,7 +5245,7 @@ void cComputer::getRailslideCmd(tRailslideCmd* cmd)
     t4Vector sideAxis = mMatrix.row[0];
     float z = sideAxis.z + sideAxis.z;
     float y = clamp_AED8(z, -1.0f, 1.0f);
-    if (vAbs_AED8(y) > 0.1f)
+    if (AbsF(y) > 0.1f)
         cmd->RailBalance = (int)(y * 31.0f);
     cRider* rider = this;
     if ((unsigned int)(rider->RailslideMode - kRSM_FS) >= 2 &&
@@ -5833,25 +5692,9 @@ extern "C" int cComputer_checkForAttack(char* self, int i);
 extern "C" float fCos(float);
 extern "C" float func_0031C228(float);
 
-// PORT: PS2-only FPU asm (absolute value).
-static inline float Abs_BD10(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
-// PORT: PS2-only FPU asm (float -> int -> float truncation).
-static inline float Trunc_BD10(float x)
-{
-    float t;
-    __asm__("cvt.w.s %0,%1\n\tcvt.s.w %0,%0" : "=f"(t) : "f"(x));
-    return t;
-}
-
 static inline float Floor_BD10(float x)
 {
-    float t = Trunc_BD10(x);
+    float t = TruncF(x);
     if (x < t)
         t -= 1.0f;
     return t;
@@ -5918,7 +5761,7 @@ bool cComputer::checkForTargets(int* isAttack)
                                    Fwd_BD10((sRiderT_BD10*)static_cast<cRider*>(this)).x);
             float cosDelta = fCos(del - Floor_BD10(del * 0.15915493667125702f + 0.5f) * 6.2831854820251465f);
             if (shouldAttack)
-                aScore *= Abs_BD10(cosDelta) + 1.0f;
+                aScore *= AbsF(cosDelta) + 1.0f;
             else
                 aScore *= 1.0f - cosDelta;
             if (aScore <= bestScore) {

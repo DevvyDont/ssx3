@@ -1,6 +1,7 @@
 #include "vtable.h"
 #include "common.h"
 #include "minmax.h"
+#include "eefpu.h"
 #include "main/loadindicator.h"
 #include "bx/bxstring.h"
 #include "be/beinterface.h"
@@ -2421,16 +2422,6 @@ bool cFadeScreen::drawFade()
 //100%
 INCLUDE_ASM("main/gameload", cLoadIndicator_update);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm (EE cvt.w.s truncates in the FPU; the C cast goes through a GPR).
-static inline float floorf_231F80(float x)
-{
-    float f;
-    __asm__("cvt.w.s %0,%1\n\tcvt.s.w %0,%0" : "=f"(f) : "f"(x));
-    if (x < f) {
-        f -= 1.0f;
-    }
-    return f;
-}
 
 /**
  * Advances the load indicator's animation phase by one frame (1/60), wrapping it to [0, 1).
@@ -2438,7 +2429,7 @@ static inline float floorf_231F80(float x)
 void cLoadIndicator::update()
 {
     phase += 0.01666666753590107f;
-    phase -= floorf_231F80(phase);
+    phase -= FloorF(phase);
 }
 #endif
 

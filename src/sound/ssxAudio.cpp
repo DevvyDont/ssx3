@@ -1,6 +1,7 @@
 #include "vtable.h"
 #include "common.h"
 #include "minmax.h"
+#include "eefpu.h"
 #include "vu0.h"
 #include "be/beinterface.h"
 #include "main/gamemode.h"
@@ -579,14 +580,6 @@ static inline t4VectorInit vu0MtxApply_5930(const t4Matrix* m, const t4Vector& v
     return out;
 }
 
-// PORT: PS2 sqrt.s asm helper.
-static inline float sqrt_5930(float x)
-{
-    float r;
-    __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline float Atan2_5930(float y, float x)
 {
     if (x == 0.0f) {
@@ -647,7 +640,7 @@ float cSSXAudio::Calc3DPos(cBankMonitorInstance* source, SNDPLAYOPTS* outAngles)
         } else {
             outAngles->azimuth = (int)(Atan2_5930(relPos.x, relPos.z) * 10430.3779296875f);
         }
-        float len = sqrt_5930(relPos.x * relPos.x + relPos.z * relPos.z);
+        float len = SqrtF(relPos.x * relPos.x + relPos.z * relPos.z);
         outAngles->elevation = (int)(Atan2_5930(relPos.y, len) * 10430.3779296875f);
     }
     return relPos.x * relPos.x + relPos.y * relPos.y + relPos.z * relPos.z;

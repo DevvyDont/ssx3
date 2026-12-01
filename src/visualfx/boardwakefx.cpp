@@ -1,6 +1,7 @@
 #include "vtable.h"
 #include "common.h"
 #include "minmax.h"
+#include "eefpu.h"
 #include "vu0.h"
 #include "be/beinterface.h"
 #include "render/2drender.h"
@@ -191,14 +192,6 @@ extern "C" void cBoardWakeFX_fillCurrentSeg_D0B8(void* self, t4Vector* pos, t4Ve
 #define WAKE_MIN_D0B8(a, b) ((a) < (b) ? (a) : (b))
 #define WAKE_MAX_D0B8(a, b) ((a) >= (b) ? (a) : (b))
 
-// PORT: PS2-only inline asm (float absolute value).
-static inline float wakeAbsD0B8(float x)
-{
-    float r;
-    __asm__("abs.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline float wakeClampD0B8(float v, float lo, float hi)
 {
     float r;
@@ -263,9 +256,9 @@ void cBoardWakeFX::update()
     }
 done:
     float lean = -mSlewed[0].cur;
-    float k = 1.0f - wakeAbsD0B8(mSlewed[3].cur);
+    float k = 1.0f - AbsF(mSlewed[3].cur);
     t4Vector normal = mGroundNormal;
-    float amt = wakeAbsD0B8(lean) * k;
+    float amt = AbsF(lean) * k;
     t4Vector side;
     t4Vector fwd;
     sWakeParamsD0B8 curParams;
@@ -281,14 +274,14 @@ done:
     if (IsRidingFakie != 0) {
         sign = -1.0f;
     }
-    float off = wakeAbsD0B8(mSlewed[2].cur) * 118.0f + -40.0f;
+    float off = AbsF(mSlewed[2].cur) * 118.0f + -40.0f;
     t4Vector pos = Vec4Add(
         Vec4Add(wakeRowD0B8(this, 3),
                 Vec4Scale(Vec4Scale(wakeRowD0B8(this, 0), off), sign)),
         Vec4Scale(Vec4Scale(Vec4Scale(wakeRowD0B8(this, 2), 15.0f), lean < 0.0f ? -1.0f : 1.0f),
             sign));
     t4Vector dirn = Vec4Normalize(mVelocity);
-    float bal = MinOf(wakeAbsD0B8(Vec4Dot(mGroundSide, dirn)) * 0.8f + amt * 0.5f, 1.0f);
+    float bal = MinOf(AbsF(Vec4Dot(mGroundSide, dirn)) * 0.8f + amt * 0.5f, 1.0f);
     float baseStrength = wakeClampD0B8(bal + bal, 0.0f, 0.25f);
     float speedBonus = 0.0f;
     if (555.5555419921875f < speed) {
@@ -300,7 +293,7 @@ done:
     }
     curParams.strength = speed * (baseStrength + speedBonus) * surf->WakeSpeed;
     int ok = 1;
-    if (cRider_getMotionState(static_cast<cRider*>(this)) != 0 || wakeAbsD0B8(mSlewed[11].cur) > 0.15f ||
+    if (cRider_getMotionState(static_cast<cRider*>(this)) != 0 || AbsF(mSlewed[11].cur) > 0.15f ||
         wakeMinStrengthD0B8() > curParams.strength || amt < 0.15f || curParams.grip < 0.05f) {
         curParams.strength = 0.0f;
         ok = 0;
@@ -2349,14 +2342,6 @@ INCLUDE_ASM("visualfx/boardwakefx", cDynamicSprayFX_updateSkidSpray);
 
 extern int D_004A3AFC;
 
-// PORT: PS2-only inline asm (float absolute value).
-static inline float fsAbs(float x)
-{
-    float r;
-    __asm__("abs.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 // PORT: the seed is reinterpreted as a float in [1,2) through memory (type pun).
 static inline float wakeRand()
 {
@@ -2389,15 +2374,15 @@ static inline t4Vector* wakeVel1A80(cDynamicSprayFX* spray)
  */
 void cDynamicSprayFX::updateSkidSpray()
 {
-    float facing = fsAbs(Vec4Dot(mGroundSide, mVelocityDir));
+    float facing = AbsF(Vec4Dot(mGroundSide, mVelocityDir));
     facing = facing + facing;
     cDynamicColourEmitter* em = &mEmitters[7];
     float k = 1.0f;
     if (facing <= 1.0f)
         k = facing;
-    float ak = fsAbs(k);
+    float ak = AbsF(k);
     float speedRamp = wakeRamp1A80(416.66668701171875f, 1250.0f, mSpeed);
-    float leanSum = fsAbs(mSlewed[0].cur) + ak - 0.10000000149011612f;
+    float leanSum = AbsF(mSlewed[0].cur) + ak - 0.10000000149011612f;
     float rampSq = 1.0f;
     if (speedRamp < 1.0f)
         rampSq = speedRamp;
@@ -2405,7 +2390,7 @@ void cDynamicSprayFX::updateSkidSpray()
     float thr = leanSum * rampSq;
     float roll = wakeRand() * 0.4000000059604645f;
     if (mbSprayOn != 0 && roll <= thr && mpSurfData->CloudySprayActive != 0 &&
-        fsAbs(mLeanSide) < 0.20000000298023224f) {
+        AbsF(mLeanSide) < 0.20000000298023224f) {
         t4Vector pos = mBoardPos;
         float spd = mpSurfData->CloudySprayMaxHeight;
         float lift = wakeRand() + 0.5f;
@@ -2575,14 +2560,6 @@ void cDynamicSprayFX::updateBodyShed()
 INCLUDE_ASM("visualfx/boardwakefx", cDynamicSprayFX_recordBurst);
 #ifdef SKIP_ASM
 
-// PORT: PS2-only inline asm (float absolute value).
-static inline float Abs_23E0(float x)
-{
-    float r;
-    __asm__("abs.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline int Carving_23E0(cRider* r)
 {
     return r->mIsInNIS != 0 && r->mHiddenNIS == 0 && r->mNISShowBoardVisualFX != 0;
@@ -2606,8 +2583,8 @@ static inline int Carving_23E0(cRider* r)
  */
 void cDynamicSprayFX::recordBurst(t4Vector* pos, t4Vector* dir, int surfaceType, int isSlowdown, float speed)
 {
-    float absSpeed = Abs_23E0(speed);
-    float distance = Abs_23E0(Vec4Length(Vec4SubNoClobber(mBurstPos, *pos)));
+    float absSpeed = AbsF(speed);
+    float distance = AbsF(Vec4Length(Vec4SubNoClobber(mBurstPos, *pos)));
     float maxd = 180.0f;
     if (mIsPlayer != 0)
         maxd = 100.0f;
@@ -2827,14 +2804,6 @@ struct t4VectorInit : t4Vector {
     }
 };
 
-// PORT: PS2 sqrt.s asm helper; use sqrtf on PC.
-static inline float Sqrt_2868(float x)
-{
-    float r;
-    __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 // Sets one field of the current draw state's second state word.
 static inline void rsSetA_2868(cPS2GraphicsMan* ctx, int mask, int shift, int v)
 {
@@ -2867,7 +2836,7 @@ void cLightHalo::Render(int idx)
     float x = haloRecord->m_fvColor[0];
     float y = haloRecord->m_fvColor[1];
     float z = haloRecord->m_fvColor[2];
-    float len = Sqrt_2868(x * x + y * y + z * z);
+    float len = SqrtF(x * x + y * y + z * z);
     if (len != 0.0f) {
         float inv = 1.0f / len;
         n.x = x * inv;
@@ -5473,14 +5442,6 @@ int cRiderAnimBase_getCurrentAnimID(void*, int);
 
 #define WAKE_MAX_E6C08(a, b) ((a) > (b) ? (a) : (b))
 
-// PORT: PS2-only inline asm (float absolute value).
-static inline float wakeAbsE6C08(float x)
-{
-    float r;
-    __asm__("abs.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline t4Vector wakeRowE6C08(cRider* rider, int k)
 {
     return ((t4Vector*)((char*)rider->mAnimModel->SkelMatrices + (rider->mBoneBoardChild << 6)))[k];
@@ -5568,7 +5529,9 @@ void cSpeedBoostFX::UpdateSpeedBoostTrail()
             float nosePosDist = Vec4Dot(nosePosOff, n);
             float tailNegDist = Vec4Dot(tailNegOff, n);
             float tailPosDist = Vec4Dot(tailPosOff, n);
-            float invMaxD = 1.0f / WAKE_MAX_E6C08(wakeAbsE6C08(noseNegDist), WAKE_MAX_E6C08(wakeAbsE6C08(nosePosDist), WAKE_MAX_E6C08(wakeAbsE6C08(tailNegDist), wakeAbsE6C08(tailPosDist))));
+            float invMaxD = 1.0f / WAKE_MAX_E6C08(AbsF(noseNegDist),
+                                                  WAKE_MAX_E6C08(AbsF(nosePosDist),
+                                                                 WAKE_MAX_E6C08(AbsF(tailNegDist), AbsF(tailPosDist))));
             float noseNegNorm = noseNegDist * invMaxD;
             float nosePosNorm = nosePosDist * invMaxD;
             float tailNegNorm = tailNegDist * invMaxD;

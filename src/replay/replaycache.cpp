@@ -1,4 +1,5 @@
 #include "common.h"
+#include "eefpu.h"
 #include "replay/replaycache.h"
 #include "ai/ridermetrix.h"
 #include "vtable.h"
@@ -4717,14 +4718,6 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerMain_GetNumUpdatesToEndLeft);
 #ifdef SKIP_ASM
 extern "C" int cScriptPlayerMain_GetScriptLength(cScriptPlayerMain* self);
 
-// PORT: PS2-only inline asm (EE cvt.w.s truncates in the FPU; the C cast goes through a GPR).
-static inline float ftrunc_00274D08(float x)
-{
-    float t;
-    __asm__("cvt.w.s %0,%1\n\tcvt.s.w %0,%0" : "=f"(t) : "f"(x));
-    return t;
-}
-
 /**
  * Returns how many more updates the script needs to reach its end at the current play speed.
  *
@@ -4735,7 +4728,7 @@ static inline float ftrunc_00274D08(float x)
 int cScriptPlayerMain::GetNumUpdatesToEndLeft()
 {
     float x = ((float)GetScriptLength() - mCurrFrame) / mPlaySpeed;
-    float ceilVal = ftrunc_00274D08(x);
+    float ceilVal = TruncF(x);
     if (ceilVal < x) {
         ceilVal += 1.0f;
     }

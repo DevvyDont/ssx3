@@ -1,6 +1,7 @@
 #include "vtable.h"
 #include "common.h"
 #include "minmax.h"
+#include "eefpu.h"
 #include "vu0.h"
 #include "ai/riderhandler.h"
 #include "ai/airpredictor.h"
@@ -767,22 +768,6 @@ static inline const t4Vector& Forward_EE00()
     return t4vect_XAxis;
 }
 
-// PORT: sqrt.s via inline asm.
-static inline float Sqrt_EE00(float x)
-{
-    float r;
-    __asm__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
-// PORT: abs.s via inline asm.
-static inline float Abs_EE00(float x)
-{
-    float r;
-    __asm__("abs.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 // Third-person follow camera: probes beside the look-at line to raise/lower the camera height
 // (self+0x460), keeps the eye-target distance, then probes eye->target and moves the eye (ResultAlgorithm's Position,
 // +0x100) relative to the target (+0xE0) when it would end up inside geometry.
@@ -815,7 +800,7 @@ void cCamera::avoidGround()
     t4Vector levelLook = look;
     levelLook.z = 0.0f;
     float levelLookLen = Vec4Length(levelLook);
-    float sinSlopeRaw = levelLookLen / Sqrt_EE00(levelLookLen * levelLookLen + lookLen * lookLen);
+    float sinSlopeRaw = levelLookLen / SqrtF(levelLookLen * levelLookLen + lookLen * lookLen);
     float originalLookLen = Vec4Length(Vec4Sub(ResultAlgorithm.CamTargetPos, ResultAlgorithm.Position));
     t4Vector testRoot = Vec4Add(ResultAlgorithm.Position, Vec4ScaleOffsettable(t4vect_ZAxis, LastGroundMove));
     float slopeScalar = 1.0f / MaxOf(sinSlopeRaw, 0.05000000074505806f);
@@ -883,7 +868,7 @@ void cCamera::avoidGround()
                 Vec4AddInPlace(ResultAlgorithm.Position, Vec4ScaleOffsettable(info2.normal, 50.0f));
             UsingSafePositionLastFrame = 1;
             t4Vector look2 = Vec4Sub(ResultAlgorithm.CamTargetPos, ResultAlgorithm.Position);
-            if (Vec4Length(look2) < 2.0f || (Abs_EE00(look2.x) < 1.0f && Abs_EE00(look2.y) < 1.0f))
+            if (Vec4Length(look2) < 2.0f || (AbsF(look2.x) < 1.0f && AbsF(look2.y) < 1.0f))
                 ResultAlgorithm.Position = Vec4Add(Vec4Add(ResultAlgorithm.CamTargetPos,
                         Vec4ScaleOffsettable(t4vect_ZAxis, 150.0f)), Vec4ScaleOffsettable(Forward_EE00(), 100.0f));
         } else {
@@ -1302,14 +1287,6 @@ INCLUDE_ASM("camera/camera", cRiderCameraTarget_getLandingAngle);
 
 extern "C" float func_0031C128(float x);
 
-// PORT: PS2 sqrt.s asm helper; use sqrtf on PC.
-static inline float Sqrt_15F780(float x)
-{
-    float r;
-    __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 /**
  * Returns the angle at which the target rider's predicted landing meets the ground.
  *
@@ -1331,7 +1308,7 @@ float cRiderCameraTarget::getLandingAngle() const
     }
     if (ok) {
         t4Vector n = Vec4Scale(landVelocity, -1.0f);
-        float lengthProduct = Sqrt_15F780(Vec4Dot(landNormal, landNormal) * Vec4Dot(n, n));
+        float lengthProduct = SqrtF(Vec4Dot(landNormal, landNormal) * Vec4Dot(n, n));
         if (lengthProduct < 0.0010000000474974513f)
             return 0.0f;
         float cosAngle = Vec4Dot(landNormal, n) / lengthProduct;
@@ -1563,17 +1540,6 @@ static inline float fcClamp_0015FD50(float v, float lo, float hi)
     return lo;
 }
 
-// PORT: PS2-only inline asm (EE cvt.w.s truncates in the FPU; the C cast goes through a GPR).
-static inline float ffloor_0015FD50(float x)
-{
-    float t;
-    __asm__("cvt.w.s %0,%1\n\tcvt.s.w %0,%0" : "=f"(t) : "f"(x));
-    if (x < t) {
-        t -= 1.0f;
-    }
-    return t;
-}
-
 /**
  * Moves the free-flying manual camera one frame from the analogue inputs of the viewing player's pad.
  *
@@ -1596,7 +1562,7 @@ void cManualCameraAlgorithm::update()
     float pitch = fcClamp_0015FD50(Pitch + rs * (ry * 0.6283185482025146f) * 0.01666666753590107f,
                                    -1.5707963705062866f, 1.5707963705062866f);
     float yaw = Heading + rs * (rx * 0.6283185482025146f) * 0.01666666753590107f;
-    yaw -= ffloor_0015FD50(yaw * 0.15915493667125702f) * 6.2831854820251465f;
+    yaw -= FloorF(yaw * 0.15915493667125702f) * 6.2831854820251465f;
     t4VectorSum fwd(fCos(pitch) * fCos(yaw), fCos(pitch) * fSin(yaw),
                       fSin(pitch), 0.0f);
     t4VectorSum right(fSin(yaw), -fCos(yaw), 0.0f, 0.0f);
@@ -1735,14 +1701,6 @@ static inline float randf_160130()
     return u.f - 1.0f;
 }
 
-// PORT: abs.s via inline asm (as an SDK math-header fabsf would).
-static inline float fabs_160130(float x)
-{
-    float r;
-    __asm__("abs.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 /**
  * Advances the roll jitter one frame: stores @p amount and picks a new random roll every RollJitterTime seconds.
  *
@@ -1758,7 +1716,7 @@ void cCameraJitterer::updateRollJitter(float amount)
     if (amount != 0.0f) {
         if (CurrRollJitterTime > RollJitterTime) {
             OldRandomRollJitter = RandomRollJitter;
-            while (fabs_160130(OldRandomRollJitter - RandomRollJitter) < 0.5f)
+            while (AbsF(OldRandomRollJitter - RandomRollJitter) < 0.5f)
                 RandomRollJitter = (randf_160130() - 0.5f) * 2.0f;
             CurrRollJitterTime = 0.0f;
         } else {
@@ -1950,14 +1908,6 @@ extern float cManualChaseAlgorithm_update_distance;
 
 
 
-// PORT: PS2-only inline asm (float absolute value).
-static inline float Abs_1604B8(float x)
-{
-    float r;
-    __asm__("abs.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline float Clamp_1604B8(float v, float lo, float hi)
 {
     if (v >= lo) {
@@ -1988,9 +1938,9 @@ void cManualChaseAlgorithm::update()
     float ax = inputPad->getValue(190);
     float ay = inputPad->getValue(191);
     float az = -inputPad->getValue(0xC0);
-    ax *= Abs_1604B8(ax);
-    ay *= Abs_1604B8(ay);
-    az *= Abs_1604B8(az);
+    ax *= AbsF(ax);
+    ay *= AbsF(ay);
+    az *= AbsF(az);
     ax *= 0.05000000074505806f;
     cManualChaseAlgorithm_update_heading += ax;
     if (cManualChaseAlgorithm_update_heading > 6.2831854820251465f) {
@@ -2111,17 +2061,6 @@ static inline void cmNormalize_001607E0(t4Vector& v)
     Vec4DivInPlace(v, Vec4Length(v));
 }
 
-// PORT: PS2-only inline asm (EE cvt.w.s truncates in the FPU; the C cast goes through a GPR).
-static inline float ffloor_001607E0(float x)
-{
-    float t;
-    __asm__("cvt.w.s %0,%1\n\tcvt.s.w %0,%0" : "=f"(t) : "f"(x));
-    if (x < t) {
-        t -= 1.0f;
-    }
-    return t;
-}
-
 /**
  * Runs one frame of the matrix camera: circles the rider at a fixed radius of 216.2, advancing LastAngle each frame.
  *
@@ -2154,7 +2093,7 @@ void cMatrixChaseAlgorithm::update()
     cmNormalize_001607E0(side);
     float* ang = (float*)(&LastAngle);
     *ang += 0.061352409422397614f;
-    *ang -= ffloor_001607E0(*ang * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
+    *ang -= FloorF(*ang * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
     float radius = 216.23182678222656f;
     *(&CamTargetPos) = Vec4Add(Target->getPosition(), Vec4Scale(t4vect_ZAxis, 0.0f));
     *(&Position) = Vec4Add(
@@ -3684,14 +3623,6 @@ static inline void Normalize_162C78(t4Vector& v)
     Vec4DivInPlace(v, Vec4Length(v));
 }
 
-// PORT: sqrt.s (sqrtf without errno check)
-static inline float Sqrt_162C78(float x)
-{
-    float r;
-    __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline float Clamp_162C78(float v, float lo, float hi)
 {
     if (v >= lo) {
@@ -3734,8 +3665,8 @@ void cLookAtChaseAlgorithm::setupCamDirection(cChaseSetup* info)
         }
         LastDirectionVel = velocity;
         float ang;
-        float len = Sqrt_162C78(Vec4Dot(LastCamDir, LastCamDir) *
-                                Vec4Dot(LastDirectionVel, LastDirectionVel));
+        float len = SqrtF(Vec4Dot(LastCamDir, LastCamDir) *
+                          Vec4Dot(LastDirectionVel, LastDirectionVel));
         if (len < 0.0010000000474974513f) {
             ang = 0.0f;
         } else {
@@ -3760,7 +3691,7 @@ void cLookAtChaseAlgorithm::setupCamDirection(cChaseSetup* info)
                   0.95552659034729f;
         pidFilter->NextFreeIndex = (pidFilter->NextFreeIndex + 1) % 5;
         if ((unsigned)(Target->Rider->mGroundMaterial - 11) < 3) {
-            smoothing = Sqrt_162C78(Sqrt_162C78(smoothing));
+            smoothing = SqrtF(SqrtF(smoothing));
         }
         LerpTo_162C78(n, LastCamDir, Vec4Scale((*(&info->TVel)), 1.0f / info->TargetSpeed), smoothing);
         LastCamDir = n;
@@ -4037,14 +3968,6 @@ INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_updateDropWithSpeed);
 // The per-frame camera input record (0x70 bytes) that cLookAtChaseAlgorithm_setupChaseData fills from the target for the chase algorithms.
 extern "C" void cLookAtChaseAlgorithm_verify_v(void* self) __asm__("cLookAtChaseAlgorithm_verify");
 
-// PORT: sqrt.s (sqrtf without errno check)
-static inline float Sqrt_163270(float x)
-{
-    float r;
-    __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 
 
 extern "C" void cLookAtChaseAlgorithm_updateDropWithSpeed_i(float a, float b, float c, float d, float e,
@@ -4083,8 +4006,8 @@ extern "C" void cLookAtChaseAlgorithm_updateDropWithSpeed_i(float dropPerSpeed, 
     else x = tt * crouchDrop * (src->Crouch - 0.5f);
     self->LastCrouchFactor = x;
     float smoothedDrop = smoothness * self->LastDrop
-            + (1.0f - smoothness) * (dropPerSpeed * (dist * 9.999999747378752e-05f) * Sqrt_163270(dist) - defaultRise
-                    + MaxOf(x, boostDrop * Sqrt_163270(src->Boost)));
+            + (1.0f - smoothness) * (dropPerSpeed * (dist * 9.999999747378752e-05f) * SqrtF(dist) - defaultRise
+                    + MaxOf(x, boostDrop * SqrtF(src->Boost)));
     self->LastDrop = smoothedDrop;
     Vec4SubInPlaceSplitNoClobberSetReorder(self->Position, Vec4ScaleOffsettable(t4vect_ZAxis, smoothedDrop));
     cLookAtChaseAlgorithm_verify_v(self);
@@ -4977,14 +4900,6 @@ static inline sVec_164878 Rot_164878(const sVec_164878& q, const sVec_164878& v)
     return r;
 }
 
-// PORT: sqrt.s (sqrtf without errno check)
-static inline float Sqrt_164878(float x)
-{
-    float r;
-    __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline void Normalize_164878(sVec_164878& v)
 {
     DivEq_164878(v, Length_164878(v));
@@ -5132,7 +5047,7 @@ void cLookAtChaseAlgorithm::updateHalfPipeCam(cChaseSetup* info, float blendOut)
                 Normalize_164878(V_164878(304));
                 float ang;
                 float len = Dot_164878(V_164878(272), V_164878(272)) * Dot_164878(V_164878(288), V_164878(288));
-                len = Sqrt_164878(len);
+                len = SqrtF(len);
                 if (len < 0.0010000000474974513f) {
                     ang = 0.0f;
                 } else {
@@ -5602,14 +5517,6 @@ INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_updatePitchBlending);
 extern "C" float func_0031C128(float x);
 
 
-// PORT: PS2 sqrt.s asm helper; use sqrtf on PC.
-static inline float Sqrt_1662A0(float x)
-{
-    float r;
-    __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline float Clamp_1662A0(float v, float lo, float hi)
 {
     if (v >= lo)
@@ -5619,7 +5526,7 @@ static inline float Clamp_1662A0(float v, float lo, float hi)
 
 static inline float Angle_1662A0(const t4Vector& a, const t4Vector& b)
 {
-    float l = Sqrt_1662A0(Vec4Dot(a, a) * Vec4Dot(b, b));
+    float l = SqrtF(Vec4Dot(a, a) * Vec4Dot(b, b));
     if (l < 0.0010000000474974513f)
         return 0.0f;
     return 1.5707963705062866f - func_0031C128(Clamp_1662A0(Vec4Dot(a, b) / l, -1.0f, 1.0f));
@@ -5730,17 +5637,9 @@ extern "C" float func_0031C228(float x);
 extern "C" float func_0031C128(float x);
 
 
-// PORT: PS2 sqrt.s asm helper; use sqrtf on PC.
-static inline float Sqrt_166640(float x)
-{
-    float r;
-    __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline float Angle_166640(const t4Vector& a, const t4Vector& b)
 {
-    float l = Sqrt_166640(Vec4Dot(a, a) * Vec4Dot(b, b));
+    float l = SqrtF(Vec4Dot(a, a) * Vec4Dot(b, b));
     if (l < 0.0010000000474974513f)
         return 0.0f;
     float c = Vec4Dot(a, b) / l;

@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "eefpu.h"
 #include "be/beinterface.h"
 #include "fe/backgroundman.h"
 #include "ealib/shape.h"
@@ -1691,20 +1692,9 @@ struct sVec2_17F2D0 {
 };
 
 
-// PORT: PS2-only inline asm (EE cvt.w.s truncates in the FPU; the C cast goes through a GPR).
-static inline float ffloor_17F2D0(float x)
-{
-    float t;
-    __asm__("cvt.w.s %0,%1\n\tcvt.s.w %0,%0" : "=f"(t) : "f"(x));
-    if (x < t) {
-        t -= 1.0f;
-    }
-    return t;
-}
-
 static inline float wrap_17F2D0(float x)
 {
-    return x - ffloor_17F2D0(x * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
+    return x - FloorF(x * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
 }
 
 /**

@@ -1,5 +1,6 @@
 #include "common.h"
 #include "minmax.h"
+#include "eefpu.h"
 #include "vu0.h"
 #include "be/beinterface.h"
 #include "be/beintnewrace.h"
@@ -807,25 +808,9 @@ static inline bool subStateIs_117FE0(cRiderHandler* s, int st)
     return s->RiderState == st;
 }
 
-// PORT: abs.s helper.
-static inline float abs_117FE0(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 // Same function as cHUDFX_setAsync(slot, type, value, arg, f): the float travels in $f12 either way.
 extern "C" void cHUDFX_setAsync(void* self, int type, int value, int arg, float f);
 extern "C" void cHUDFX_setAsync_f(void* slot, int type, int value, float f, int arg) __asm__("cHUDFX_setAsync");
-
-// PORT: float to int to float in FPU registers.
-static inline float trunc_117FE0(float x)
-{
-    float r;
-    __asm__("cvt.w.s %0,%1\n\tcvt.s.w %0,%0" : "=f"(r) : "f"(x));
-    return r;
-}
 
 /**
  * Refreshes the rider's on-screen trick HUD: current trick points, recovery meter and the spin/flip direction
@@ -916,7 +901,7 @@ void cRiderMetrix::updateStaticHUD()
                 int offAxisZone1 = kHFX_Null;
                 int offAxisZone2 = kHFX_Null;
                 int main;
-                                if (abs_117FE0(yaw) > 2.7488937377929688f) {
+                                if (AbsF(yaw) > 2.7488937377929688f) {
                     main = 0x10;
                 } else if (yaw > 1.9634956121444702f) {
                     main = 23;
@@ -967,25 +952,26 @@ void cRiderMetrix::updateStaticHUD()
                 if (fail == 0) {
                     float diff = yaw - angle;
                     float wrapTurns = diff * 0.15915493667125702f + 0.5f;
-                    float fl = trunc_117FE0(wrapTurns);
+                    float fl = TruncF(wrapTurns);
                     if (wrapTurns < fl)
                         fl -= 1.0f;
                     diff -= fl * 6.2831854820251465f;
                     float styleMult = 0.0f;
-                    float ad = abs_117FE0(diff);
+                    float ad = AbsF(diff);
                     if (ad > 2.7488937377929688f) {
                         cRiderMetrix_addHUDfx(self, 0xE, str_STALLED, -1.0f, 1);
                         kind = 1;
-                        if (abs_117FE0(yaw) > 2.7488937377929688f || abs_117FE0(yaw) < 0.39269912242889404f) {
+                        if (AbsF(yaw) > 2.7488937377929688f || AbsF(yaw) < 0.39269912242889404f) {
                             styleMult = 1.0f;
                         } else {
                             styleMult = 2.0f;
-                            if (abs_117FE0(yaw) > 1.1780973672866821f && abs_117FE0(yaw) < 1.9634956121444702f)
+                            if (AbsF(yaw) > 1.1780973672866821f && AbsF(yaw) < 1.9634956121444702f)
                                 styleMult = 5.0f;
                         }
                     } else if (ad > 1.1780973672866821f) {
                         float delSign = diff * yaw;
-                        if ((delSign > 0.0f && abs_117FE0(yaw) > 1.5707964897155762f) || (delSign < 0.0f && abs_117FE0(yaw) < 1.5707964897155762f)) {
+                        if ((delSign > 0.0f && AbsF(yaw) > 1.5707964897155762f) ||
+                            (delSign < 0.0f && AbsF(yaw) < 1.5707964897155762f)) {
                             if (w2 > 0.10000000149011612f) {
                                 cRiderMetrix_addHUDfx(self, 0xE, str_OFF_AXIS, -1.0f, 2);
                                 styleMult = 3.0f;
@@ -997,7 +983,7 @@ void cRiderMetrix::updateStaticHUD()
                             kind = 3;
                         }
                     } else if (ad > 0.39269912242889404f) {
-                        float aa = abs_117FE0(angle);
+                        float aa = AbsF(angle);
                         if (aa < 0.7853982448577881f || aa > 2.3561947345733643f) {
                             cRiderMetrix_addHUDfx(self, 0xE, str_LATE_SPIN, -1.0f, 4);
                             styleMult = 1.0f;
@@ -1643,13 +1629,6 @@ float cRiderMetrix::evReleaseGrab(int grabID)
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evSpin);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm (float absolute value).
-static inline float metrixAbs_00119898(float x)
-{
-    float r;
-    __asm__("abs.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
 
 // PORT: Prototype mismatch: the unit declares
 // `void* cRiderMetrix_evSpin(void*)` for an existing caller, but the body takes a float in $f12.
@@ -1667,9 +1646,9 @@ float cRiderMetrix_evSpin_impl(void* self, float x) __asm__("cRiderMetrix_evSpin
  */
 float cRiderMetrix::evSpin(float x)
 {
-    CurTrickPower -= metrixAbs_00119898(CurTrickSpinAng) * 0.015915492549538612f;
+    CurTrickPower -= AbsF(CurTrickSpinAng) * 0.015915492549538612f;
     CurTrickSpinAng = x;
-    CurTrickPower += metrixAbs_00119898(x) * 0.015915492549538612f;
+    CurTrickPower += AbsF(x) * 0.015915492549538612f;
     CurTrickPower = MaxOf(CurTrickPower, 0.0f);
     return 0.0f;
 }
@@ -1678,13 +1657,6 @@ float cRiderMetrix::evSpin(float x)
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evFlip);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm (float absolute value).
-static inline float metrixAbs_001198D8(float x)
-{
-    float r;
-    __asm__("abs.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
 
 /**
  * Scores the trick's flip: the flip angle so far is worth 0.18 trick power per full flip.
@@ -1697,9 +1669,9 @@ static inline float metrixAbs_001198D8(float x)
  */
 float cRiderMetrix::evFlip(float x)
 {
-    CurTrickPower -= metrixAbs_001198D8(CurTrickFlipAng) * 0.028647884726524353f;
+    CurTrickPower -= AbsF(CurTrickFlipAng) * 0.028647884726524353f;
     CurTrickFlipAng = x;
-    CurTrickPower += metrixAbs_001198D8(x) * 0.028647884726524353f;
+    CurTrickPower += AbsF(x) * 0.028647884726524353f;
     CurTrickPower = MaxOf(CurTrickPower, 0.0f);
     return 0.0f;
 }

@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "eefpu.h"
 #include "vu0.h"
 #include "object/flagnode.h"
 #include "world/worldcache.h"
@@ -827,14 +828,6 @@ static inline t4Vector MulMat_C8E8(const sMat_C8E8* m, const t4Vector* v)
     return r;
 }
 
-// PORT: SN abs.s asm helper (PS2 FPU).
-static inline float fabs_C8E8(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 extern void* cFenceNode_vtbl[];
 extern t4Vector t4vect_XAxis;
 extern "C" void* cInstanceNode_cInstanceNode1(void* self, int a1, int type, void* obj);
@@ -875,12 +868,12 @@ cFenceNode* cFenceNode::cFenceNode1(int bucket, void* pInst, tMakeFenceData* tda
     PrevPropTime = 0;
     if (GridMesh != 0) {
         t4Vector dir = Vec4Normalize(MulMat_C8E8((sMat_C8E8*)(&Instance->m_fmTransform), &t4vect_XAxis));
-        float speed = fabs_C8E8(info->Vel);
+        float speed = AbsF(info->Vel);
         force = Vec4Dot(dir, info->Direct);
         force = speed * (force * 0.0010000000474974513f);
     } else {
         force = Vec4Dot(info->Reflect, info->Direct);
-        force = force * 0.0010000000474974513f * fabs_C8E8(info->Vel);
+        force = force * 0.0010000000474974513f * AbsF(info->Vel);
     }
     setForce(force);
     if ((char*)NextInstance != 0)
@@ -1016,14 +1009,6 @@ extern "C" void cFenceNode_cFenceNode2(void* self, int a1, void* obj, void* pos,
 extern "C" void cFenceNode_neighbourCollide(cFenceNode* self, int flag, float force);
 extern char str_Fence_b[];
 
-// PORT: SN abs.s asm helper (PS2 FPU).
-static inline float fabs_34CC80(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 /**
  * Passes a fence's swing on to one neighbouring fence instance.
  *
@@ -1055,7 +1040,7 @@ void cFenceNode::makeNeighbour(tInstanceRecord* obj, int flag)
         if (node->isA(9) == 0) {
             return;
         }
-        if (!(0.25f <= fabs_34CC80(force))) {
+        if (!(0.25f <= AbsF(force))) {
             return;
         }
         if (flag != 0) {
@@ -1079,7 +1064,7 @@ void cFenceNode::makeNeighbour(tInstanceRecord* obj, int flag)
             }
             ((cFenceNode*)neighborNode)->neighbourCollide(0, force);
         }
-    } else if (0.25f <= fabs_34CC80(force)) {
+    } else if (0.25f <= AbsF(force)) {
         void* fence = cMemMan_alloc(268, str_Fence_b, 0x20000000, 0);
         cFenceNode_cFenceNode2(fence, 1, obj, &FenceData, flag, force);
     }
@@ -1122,14 +1107,6 @@ extern "C" void cFenceNode_makeNeighbour(cFenceNode* self, tInstanceRecord* obj,
 extern "C" void cFenceNode_updateGrid(cFenceNode* self);
 
 
-// PORT: SN abs.s asm helper (PS2 FPU).
-static inline float fabs_34CE48(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 /**
  * Swings a hit fence section back and forth with a decaying amplitude and passes the swing on to its
  * neighbours.
@@ -1152,7 +1129,7 @@ void cFenceNode::update()
     }
     cFenceNodeState* state = (cFenceNodeState*)&FenceData; // the cFenceNodeState part (+0x1C)
     Force += ForceStep;
-    if (ForceMax < 0.01f && fabs_34CE48(state->Force) < 0.01f) {
+    if (ForceMax < 0.01f && AbsF(state->Force) < 0.01f) {
         expire(1);
         return;
     }
@@ -1372,14 +1349,6 @@ void cFenceNode::onCollide(const tCollideInfo* obj, const tIntersectInfo*, cBein
 INCLUDE_ASM("object/flagset", cFenceNode_setForce);
 #ifdef SKIP_ASM
 
-// PORT: SN abs.s asm helper (PS2 FPU).
-static inline float fabs_34D6F0(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 /**
  * Adds a hit force to a fence's swing.
  *
@@ -1391,7 +1360,7 @@ static inline float fabs_34D6F0(float x)
 void cFenceNode::setForce(float force)
 {
     cFenceNode* self = this;
-    self->ForceMax += fabs_34D6F0(force);
+    self->ForceMax += AbsF(force);
     if (self->ForceMax > 1.0f) {
         self->ForceMax = 1.0f;
     }

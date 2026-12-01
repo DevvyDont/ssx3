@@ -1,4 +1,5 @@
 #include "common.h"
+#include "eefpu.h"
 #include "vu0.h"
 #include "bx/math3d.h"
 #include "be/beinterface.h"
@@ -397,13 +398,6 @@ void cWorldView::refreshStreamFocus(int cam)
 //100%
 INCLUDE_ASM("world/worldview", cWorldView_getDistanceToBox);
 #ifdef SKIP_ASM
-// PORT: sqrt.s via inline asm (as an SDK math-header sqrtf would).
-static inline float sqrtf_3A9E50(float x)
-{
-    float r;
-    __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
 
 // cWorldView::getDistanceToBox(const t4Vector& pos, const t4Vector& boxMin, const t4Vector& boxMax)
 extern "C" float cWorldView_getDistanceToBox_impl(void* self, const t4Vector& pos, const t4Vector& boxMin,
@@ -499,7 +493,7 @@ float cWorldView::getDistanceToBox(const t4Vector& pos, const t4Vector& boxMin, 
         }
     }
     if (bSqrt) {
-        fDist = sqrtf_3A9E50(fDist);
+        fDist = SqrtF(fDist);
     }
     return fDist;
 }

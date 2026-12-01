@@ -1,4 +1,5 @@
 #include "common.h"
+#include "eefpu.h"
 #include "vu0.h"
 #include "bx/appman.h"
 #include "bx/execman.h"
@@ -386,14 +387,6 @@ struct sQuat_B7A8 {
     float x, y, z, w;
 };
 
-// PORT: sqrt.s (sqrtf without errno check)
-static inline float sqrtB7A8(float v)
-{
-    float r;
-    __asm__("sqrt.s %0, %1" : "=f"(r) : "f"(v));
-    return r;
-}
-
 /**
  * Converts the rotation part of a 4x4 matrix to a quaternion (x, y, z, w).
  *
@@ -412,7 +405,7 @@ extern "C" sQuat_B7A8* tQuaternion_tQuaternion(sQuat_B7A8* qu, sMtx_B7A8* mat)
 {
     float tr = mat->m[0][0] + mat->m[1][1] + mat->m[2][2];
     if (0.0f < tr) {
-        float scale = sqrtB7A8(tr + 1.0f);
+        float scale = SqrtF(tr + 1.0f);
         qu->w = scale * 0.5f;
         scale = 0.5f / scale;
         qu->x = (mat->m[1][2] - mat->m[2][1]) * scale;
@@ -429,7 +422,7 @@ extern "C" sQuat_B7A8* tQuaternion_tQuaternion(sQuat_B7A8* qu, sMtx_B7A8* mat)
         }
         int j = (i + 1) % 3;
         int k = (j + 1) % 3;
-        float scale = sqrtB7A8(mat->m[i][i] - mat->m[j][j] - mat->m[k][k] + 1.0f);
+        float scale = SqrtF(mat->m[i][i] - mat->m[j][j] - mat->m[k][k] + 1.0f);
         quat[i] = scale * 0.5f;
         if (scale != 0.0f) {
             scale = 0.5f / scale;

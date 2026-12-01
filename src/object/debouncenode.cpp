@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "eefpu.h"
 #include "vu0.h"
 #include "world/instancerecord.h"
 #include "object/animframe.h"
@@ -1836,14 +1837,6 @@ void cSpline::init(unsigned int id)
 INCLUDE_ASM("object/debouncenode", cSpline_getPos);
 #ifdef SKIP_ASM
 
-// PORT: PS2-only inline asm (EE cvt.w.s truncates in the FPU; the C cast goes through a GPR).
-static inline float ftrunc_00345248(float x)
-{
-    float t;
-    __asm__("cvt.w.s %0,%1\n\tcvt.s.w %0,%0" : "=f"(t) : "f"(x));
-    return t;
-}
-
 /**
  * Evaluates the spline at a distance: position, direction and the direction's change, wrapping around its length.
  *
@@ -1861,7 +1854,7 @@ void cSpline::getPos(float distance, t4Vector* pos, t4Vector* vel, t4Vector* acc
 {
     float len = Length;
     float laps = distance / len;
-    float wholeLaps = ftrunc_00345248(laps);
+    float wholeLaps = TruncF(laps);
     if (laps < wholeLaps) {
         wholeLaps -= 1.0f;
     }

@@ -1,5 +1,6 @@
 #include "common.h"
 #include "minmax.h"
+#include "eefpu.h"
 #include "vu0.h"
 #include "be/beinterface.h"
 #include "be/beintoption.h"
@@ -588,20 +589,9 @@ static inline float atan2_0010D1A0(float y, float x)
     return a;
 }
 
-// PORT: PS2-only inline asm (EE cvt.w.s truncates in the FPU; the C cast goes through a GPR).
-static inline float ffloor_0010D1A0(float x)
-{
-    float t;
-    __asm__("cvt.w.s %0,%1\n\tcvt.s.w %0,%0" : "=f"(t) : "f"(x));
-    if (x < t) {
-        t -= 1.0f;
-    }
-    return t;
-}
-
 static inline float wrap_0010D1A0(float x)
 {
-    return x - ffloor_0010D1A0(x * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
+    return x - FloorF(x * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
 }
 
 /**
@@ -1023,20 +1013,9 @@ static inline float atan2_0010DBF0(float y, float x, float pi)
     return a;
 }
 
-// PORT: PS2-only inline asm (EE cvt.w.s truncates in the FPU; the C cast goes through a GPR).
-static inline float ffloor_0010DBF0(float x)
-{
-    float t;
-    __asm__("cvt.w.s %0,%1\n\tcvt.s.w %0,%0" : "=f"(t) : "f"(x));
-    if (x < t) {
-        t -= 1.0f;
-    }
-    return t;
-}
-
 static inline float wrap_0010DBF0(float x)
 {
-    return x - ffloor_0010DBF0(x * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
+    return x - FloorF(x * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
 }
 
 static inline bool isAggr_0010DBF0(void* agg, int a, int b)
@@ -2143,20 +2122,9 @@ static inline float atan2_0010F560(float y, float x)
     return a;
 }
 
-// PORT: PS2-only inline asm (EE cvt.w.s truncates in the FPU; the C cast goes through a GPR).
-static inline float ffloor_0010F560(float x)
-{
-    float t;
-    __asm__("cvt.w.s %0,%1\n\tcvt.s.w %0,%0" : "=f"(t) : "f"(x));
-    if (x < t) {
-        t -= 1.0f;
-    }
-    return t;
-}
-
 static inline float wrap_0010F560(float x)
 {
-    return x - ffloor_0010F560(x * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
+    return x - FloorF(x * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
 }
 
 /**

@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "eefpu.h"
 #include "render/particle.h"
 #include "object/instancenode.h"
 #include "world/instancerecord.h"
@@ -787,14 +788,6 @@ struct tARGBCtor : tARGB {
 
 extern "C" void cSpring_setupSpring(void* self, int a1, float len);
 
-// PORT: SN sqrt.s asm helper (PS2 FPU).
-static inline float sqrtf_346350(float x)
-{
-    float r;
-    __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 struct sEffFlags_346350 {
     unsigned int b0 : 1;
     unsigned int b1 : 1;
@@ -829,7 +822,7 @@ cFlexBridgeNode::cFlexBridgeNode(int bucket, tInstanceRecord* pInst, int tdata)
     span.x = pts[1].x - pts[0].x;
     span.y = pts[1].y - pts[0].y;
     span.z = pts[1].z - pts[0].z;
-    cSpring_setupSpring((char*)&Mesh, tdata, sqrtf_346350(span.x * span.x + span.y * span.y + span.z * span.z));
+    cSpring_setupSpring((char*)&Mesh, tdata, SqrtF(span.x * span.x + span.y * span.y + span.z * span.z));
     setupGrid();
     initSpringNodes();
     updateGrid();

@@ -1,5 +1,6 @@
 #include "common.h"
 #include "minmax.h"
+#include "eefpu.h"
 #include "vu0.h"
 #include "vtable.h"
 #include "scripter/scriptentitycam.h"
@@ -411,14 +412,6 @@ static inline t4VectorCtor Sub_169570(const t4Vector& a, const t4Vector& b)
     return r;
 }
 
-// PORT: sqrt.s (sqrtf without errno check)
-static inline float Sqrt_169570(float v)
-{
-    float r;
-    __asm__("sqrt.s %0, %1" : "=f"(r) : "f"(v));
-    return r;
-}
-
 static inline float Atan2_169570(float y, float x)
 {
     if (x == 0.0f)
@@ -439,7 +432,7 @@ static inline float Atan2_169570(float y, float x)
 
 static inline float Length_169570(const t2Vector& v)
 {
-    return Sqrt_169570(v.x * v.x + v.y * v.y);
+    return SqrtF(v.x * v.x + v.y * v.y);
 }
 
 
@@ -1011,14 +1004,6 @@ static inline sVec4_16A510 Sub_16A510(const sVec4_16A510& a, const sVec4_16A510&
     return r;
 }
 
-// PORT: sqrt.s (sqrtf without errno check)
-static inline float Sqrt_16A510(float v)
-{
-    float r;
-    __asm__("sqrt.s %0, %1" : "=f"(r) : "f"(v));
-    return r;
-}
-
 static inline float Atan2_16A510(float y, float x)
 {
     if (x == 0.0f)
@@ -1048,7 +1033,7 @@ struct sVec2_16A510 {
 
 static inline float Length_16A510(const sVec2_16A510& v)
 {
-    return Sqrt_16A510(v.x * v.x + v.y * v.y);
+    return SqrtF(v.x * v.x + v.y * v.y);
 }
 
 
@@ -1324,14 +1309,6 @@ static inline t4VectorCtor Sub_16AD98(const t4Vector& a, const t4Vector& b)
     return r;
 }
 
-// PORT: sqrt.s (sqrtf without errno check)
-static inline float Sqrt_16AD98(float v)
-{
-    float r;
-    __asm__("sqrt.s %0, %1" : "=f"(r) : "f"(v));
-    return r;
-}
-
 static inline float Atan2_16AD98(float y, float x)
 {
     if (x == 0.0f)
@@ -1356,7 +1333,7 @@ static inline t4Vector vec_16AD98(const t4Vector& p)
 
 static inline float Length_16AD98(const t2Vector& v)
 {
-    return Sqrt_16AD98(v.x * v.x + v.y * v.y);
+    return SqrtF(v.x * v.x + v.y * v.y);
 }
 
 
@@ -1519,14 +1496,6 @@ static inline t4VectorCtor Sub_B180(const t4Vector& a, const t4Vector& b)
     return r;
 }
 
-// PORT: sqrt.s (sqrtf without errno check)
-static inline float Sqrt_B180(float v)
-{
-    float r;
-    __asm__("sqrt.s %0, %1" : "=f"(r) : "f"(v));
-    return r;
-}
-
 static inline float Atan2_B180(float y, float x)
 {
     if (x == 0.0f)
@@ -1551,7 +1520,7 @@ static inline t4Vector vec_B180(const t4Vector& p)
 
 static inline float Length_B180(const t2Vector& v)
 {
-    return Sqrt_B180(v.x * v.x + v.y * v.y);
+    return SqrtF(v.x * v.x + v.y * v.y);
 }
 
 
@@ -1879,16 +1848,6 @@ extern "C" void BracketLeadDist(float* lead)
 //100%
 INCLUDE_ASM("camera/script/scriptcontroller", BracketHeadingRadians);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm (EE cvt.w.s truncates in the FPU; the C cast goes through a GPR).
-static inline float ffloor_BCE0(float x)
-{
-    float t;
-    __asm__("cvt.w.s %0,%1\n\tcvt.s.w %0,%0" : "=f"(t) : "f"(x));
-    if (x < t) {
-        t -= 1.0f;
-    }
-    return t;
-}
 
 /**
  * Wraps an angle in radians into [-pi, pi) in place (subtracts the nearest multiple of 2 pi, rounding halves up).
@@ -1898,23 +1857,13 @@ static inline float ffloor_BCE0(float x)
 extern "C" void BracketHeadingRadians(float* angle)
 {
     float radians = *angle;
-    float n = ffloor_BCE0(radians * 0.15915493667125702f + 0.5f);
+    float n = FloorF(radians * 0.15915493667125702f + 0.5f);
     *angle = radians - n * 6.2831854820251465f;
 }
 #endif
 //100%
 INCLUDE_ASM("camera/script/scriptcontroller", BracketPitchRadians);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm (EE cvt.w.s truncates in the FPU; the C cast goes through a GPR).
-static inline float ffloor_BD30(float x)
-{
-    float t;
-    __asm__("cvt.w.s %0,%1\n\tcvt.s.w %0,%0" : "=f"(t) : "f"(x));
-    if (x < t) {
-        t -= 1.0f;
-    }
-    return t;
-}
 
 static inline float Clamp_BD30(float v, float lo, float hi)
 {
@@ -1926,7 +1875,7 @@ static inline float Clamp_BD30(float v, float lo, float hi)
 
 static inline float Wrap_BD30(float a)
 {
-    float n = ffloor_BD30(a * 0.15915493667125702f + 0.5f);
+    float n = FloorF(a * 0.15915493667125702f + 0.5f);
     return a - n * 6.2831854820251465f;
 }
 

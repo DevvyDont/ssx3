@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "eefpu.h"
 #include "vu0.h"
 #include "be/beinterface.h"
 #include "scripter/scriptentity.h"
@@ -2850,17 +2851,9 @@ struct t4VectorXYZW : t4Vector {
     t4VectorXYZW(float x_, float y_, float z_, float w_) { x = x_; y = y_; z = z_; w = w_; }
 };
 
-// PORT: PS2 sqrt.s asm helper; use sqrtf on PC.
-static inline float Sqrt_27B750(float x)
-{
-    float r;
-    __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline float Length_27B750(const t2Vector& v)
 {
-    return Sqrt_27B750(v.x * v.x + v.y * v.y);
+    return SqrtF(v.x * v.x + v.y * v.y);
 }
 
 static inline float Atan2_27B750(float y, float x)
@@ -2917,17 +2910,9 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_FillOrientationFromRide
 extern "C" float func_0031C228(float x);
 
 
-// PORT: PS2 sqrt.s asm helper; use sqrtf on PC.
-static inline float Sqrt_27B948(float x)
-{
-    float r;
-    __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline float Length_27B948(const t2Vector& v)
 {
-    return Sqrt_27B948(v.x * v.x + v.y * v.y);
+    return SqrtF(v.x * v.x + v.y * v.y);
 }
 
 static inline float Atan2_27B948(float y, float x)

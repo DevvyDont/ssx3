@@ -1,5 +1,6 @@
 #include "common.h"
 #include "minmax.h"
+#include "eefpu.h"
 #include "vu0.h"
 #include "render/bezierman.h"
 #include "visualfx/visualeffectsman.h"
@@ -529,14 +530,6 @@ static inline tGlyph* sFontRes2430_find(cFont* font, int c)
     return (font->MissingGlyph);
 }
 
-// PORT: PS2-only abs.s asm helper (fabsf off-PS2).
-static inline float fabs_2430(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 /**
  * Copies as much of a string as fits in a width, breaking at a word boundary, and returns where the rest starts.
  *
@@ -557,7 +550,7 @@ static inline float fabs_2430(float x)
 char* cFont::textSmartLimit(const char* str, char* dst, int max, float sx, float width)
 {
     cFont* font = this;
-    width -= fabs_2430(font->ShadowOffset.x);
+    width -= AbsF(font->ShadowOffset.x);
     if (width < 0.0f)
         width = 0.0f;
     const char* start = str;
@@ -638,14 +631,6 @@ static inline tGlyph* sFontRes2680_find(cFont* font, int c)
     return (font->MissingGlyph);
 }
 
-// PORT: PS2-only abs.s asm helper (fabsf off-PS2).
-static inline float fabs_2680(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 /**
  * Copies as much of a 16-bit (Unicode) string as fits in a width, breaking at a word boundary, and returns where the
  * rest starts.
@@ -664,7 +649,7 @@ static inline float fabs_2680(float x)
 unsigned short* cFont::textSmartLimit1(float sx, float width, const unsigned short* str, unsigned short* dst, int max)
 {
     cFont* font = this;
-    width -= fabs_2680(font->ShadowOffset.x);
+    width -= AbsF(font->ShadowOffset.x);
     if (width < 0.0f)
         width = 0.0f;
     const unsigned short* start = str;

@@ -1,6 +1,7 @@
 #include "vtable.h"
 #include "common.h"
 #include "minmax.h"
+#include "eefpu.h"
 #include "vu0.h"
 #include "ai/rideranim.h"
 #include "ai/riderhandler.h"
@@ -412,14 +413,6 @@ void cShutdownHandler::OnLoseState(cAI&)
 INCLUDE_ASM("seg/seg_14B10", cRider_setupLean);
 #ifdef SKIP_ASM
 
-// PORT: PS2-only FPU asm (absolute value).
-static inline float Abs_3E80(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline float Clamp_3E80(float v, float lo, float hi)
 {
     return (v >= lo) ? MinOf(v, hi) : lo;
@@ -440,7 +433,7 @@ void cRider::setupLean(float desLean)
     float speedScale = Vec4Length(*(&mVelocity)) / 694.538818359375f;
     if (speedScale < 1.0f)
         desLean = desLean * speedScale;
-    float rawRate = Abs_3E80(desLean - mSlewed[0].cur) * 12.002403259277344f;
+    float rawRate = AbsF(desLean - mSlewed[0].cur) * 12.002403259277344f;
     float leanRate = Clamp_3E80(rawRate, 0.10000000149011612f, 14.001209259033203f);
     int st = mSurfaceType;
     if (st == eST_Snow_Powder || st == eST_Snow_DeepPowder || st == eST_Impassable)
@@ -453,13 +446,6 @@ void cRider::setupLean(float desLean)
 //100%
 INCLUDE_ASM("seg/seg_14B10", cRider_setupRailBalance);
 #ifdef SKIP_ASM
-// PORT: PS2-only FPU asm (absolute value).
-static inline float Abs_3F38(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
 
 static inline float Clamp_3F38(float v, float lo, float hi)
 {
@@ -477,7 +463,7 @@ static inline float Clamp_3F38(float v, float lo, float hi)
  */
 void cRider::setupRailBalance(float desBal)
 {
-    float rawRate = Abs_3F38(desBal - mSlewed[5].cur) * 7.0f;
+    float rawRate = AbsF(desBal - mSlewed[5].cur) * 7.0f;
     float desRate = Clamp_3F38(rawRate, 0.1f, 8.0f);
     mSlewed[5].target = desBal;
     mSlewed[5].rate = desRate * 0.01666666753590107f;
@@ -487,14 +473,6 @@ void cRider::setupRailBalance(float desBal)
 //100%
 INCLUDE_ASM("seg/seg_14B10", cRider_setupCrouchBrake);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-// PORT: PS2-only FPU asm (absolute value).
-static inline float Abs_3F88(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
 
 static inline float Clamp_3F88(float v, float lo, float hi)
 {
@@ -507,7 +485,7 @@ static inline float flipBackwards_3F88(float b, char *vvself, float th)
 {
     cRider* vself = (cRider*)vvself;
     cRider* self = (cRider*)vself;
-    if (Abs_3F88(self->mSlewed[3].cur) <= th && self->mSlewed[0].cur < 0.0f)
+    if (AbsF(self->mSlewed[3].cur) <= th && self->mSlewed[0].cur < 0.0f)
         return -b;
     if (self->mSlewed[3].cur < -th && self->mSlewed[0].cur < th)
         return -b;
@@ -541,7 +519,7 @@ void cRider::setupCrouchBrake(float desCrouch, float desBrake)
     if (0.0f < desCrouch && mSlewed[3].cur != 0.0f) {
         desCrouch = 0.0f;
     }
-    float crouchDelta = Abs_3F88(desCrouch - mSlewed[4].cur);
+    float crouchDelta = AbsF(desCrouch - mSlewed[4].cur);
     float crouchRate = (0.1f <= crouchDelta) ? crouchDelta * 0.10000182688236237f : 0.010000183247029781f;
     mSlewed[4].target = desCrouch;
     mSlewed[4].rate = crouchRate;
@@ -553,7 +531,7 @@ void cRider::setupCrouchBrake(float desCrouch, float desBrake)
         }
     }
     desBrake = flipBackwards_3F88(desBrake, ((char*)this), 0.1f);
-    float brakeDelta = Clamp_3F88(Abs_3F88(desBrake - mSlewed[3].cur), 0.1f, 1.0f);
+    float brakeDelta = Clamp_3F88(AbsF(desBrake - mSlewed[3].cur), 0.1f, 1.0f);
     mSlewed[3].target = desBrake;
     mSlewed[3].rate = brakeDelta * 0.04166241362690926f;
 }
@@ -818,14 +796,6 @@ static inline sV4_4298 Normalize_4298(const sV4_4298& v)
     return r;
 }
 
-// PORT: PS2-only FPU asm (absolute value).
-static inline float Abs_4298(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline float Clamp_4298(float v, float lo, float hi)
 {
     return (v >= lo) ? MinOf(v, hi) : lo;
@@ -926,7 +896,7 @@ void cRider::applyJumpPop(float speedFactor)
     float slope = LastGroundNormal.z;
     sV4_4298 headingDir = *(sV4_4298*)&LastGroundNormal;
     headingDir.z = 0.0f;
-    if (Abs_4298(headingDir.x) > 0.0f || Abs_4298(headingDir.y) > 0.0f)
+    if (AbsF(headingDir.x) > 0.0f || AbsF(headingDir.y) > 0.0f)
         DivEq_4298(headingDir, Len_4298(headingDir));
     else
         headingDir = t4vect_XAxis_4298;
@@ -1493,14 +1463,6 @@ INCLUDE_ASM("seg/seg_14B10", cRider_snapAxisIncrement);
 extern "C" float func_0031C228(float x);
 extern "C" void fSinCos(float* s, float* c, float angle);
 
-// PORT: sqrt.s (sqrtf without errno check)
-static inline float Sqrt_58B8(float x)
-{
-    float r;
-    __asm__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 static inline float Atan2_58B8(float y, float x)
 {
     if (x == 0.0f)
@@ -1520,14 +1482,6 @@ static inline float Atan2_58B8(float y, float x)
             a -= 3.1415927410125732f;
     }
     return a;
-}
-
-// PORT: PS2-only abs.s asm helper (fabsf off-PS2).
-static inline float Abs_58B8(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
 }
 
 static inline float Clamp_58B8(float v, float lo, float hi)
@@ -1552,11 +1506,11 @@ void cRider::snapAxisIncrement(float* y, float* x, float step, float eps)
 {
     float px, py, len, ang, steps, rounded;
     float sc[2];
-    if (Abs_58B8(*x) <= eps) *x = 0.0f;
-    if (Abs_58B8(*y) <= eps) *y = 0.0f;
+    if (AbsF(*x) <= eps) *x = 0.0f;
+    if (AbsF(*y) <= eps) *y = 0.0f;
     px = *x;
     py = *y;
-    len = Sqrt_58B8(px * px + py * py);
+    len = SqrtF(px * px + py * py);
     if (len == 0.0f) return;
     ang = Atan2_58B8(py, px);
     steps = ang / step;
@@ -1619,14 +1573,6 @@ extern "C" void cRiderAnimBase_play(void* self, int anim, int flags, float blend
 extern "C" void cSSXAudio_SpeakCheer(int snd, void* rider, int side);
 int cRider_getControlState(void* self);
 
-// PORT: PS2-only abs.s asm helper (fabsf off-PS2).
-static inline float vAbs_115B58(float x)
-{
-    float r;
-    __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 /**
  * Plays a queued reaction animation (cheer or sulk) and clears the reaction.
  *
@@ -1681,7 +1627,7 @@ void cRider::checkForReaction()
             break;
         case kREACT_UberOn:
         case kREACT_UberOff:
-            if (vAbs_115B58(mSlewed[1].cur) < 0.75f && cRider_getControlState((char*)this) == 0) {
+            if (AbsF(mSlewed[1].cur) < 0.75f && cRider_getControlState((char*)this) == 0) {
                 cRiderAnimBase_play(mRiderAnim, 318, 0, -1.0f);
             }
             break;
@@ -1697,21 +1643,10 @@ INCLUDE_ASM("seg/seg_14B10", cRider_checkForProximityAction);
 #ifdef SKIP_ASM
 unsigned int AIrand();
 
-// PORT: PS2-only inline asm (EE cvt.w.s truncates in the FPU; the C cast goes through a GPR).
-static inline float Floor_5D48(float x)
-{
-    float t;
-    __asm__("cvt.w.s %0,%1\n\tcvt.s.w %0,%0" : "=f"(t) : "f"(x));
-    if (x < t) {
-        t -= 1.0f;
-    }
-    return t;
-}
-
 // Wraps an angle into [-pi, pi).
 static inline float Wrap_5D48(float x)
 {
-    return x - Floor_5D48(x * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
+    return x - FloorF(x * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
 }
 
 static inline t4Vector GetFront_5D48(cRider* rider)

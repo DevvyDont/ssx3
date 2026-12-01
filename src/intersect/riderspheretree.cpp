@@ -1,4 +1,5 @@
 #include "common.h"
+#include "eefpu.h"
 #include "vu0.h"
 #include "world/worldrecords.h"
 #include "world/worldview.h"
@@ -462,14 +463,6 @@ void cRiderSphereTree::GetMaskBoundBox(t4Vector* mnp, t4Vector* mxp)
 INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree_IsRiderCollision);
 #ifdef SKIP_ASM
 
-// PORT: sqrt.s (sqrtf without errno check)
-static inline float Sqrt_9F98(float v)
-{
-    float r;
-    __asm__("sqrt.s %0, %1" : "=f"(r) : "f"(v));
-    return r;
-}
-
 /**
  * Tests two rider sphere trees against each other and returns the first overlapping pair of spheres.
  *
@@ -511,7 +504,7 @@ bool cRiderSphereTree::IsRiderCollision(cRiderSphereTree* nodeB, t4Vector* outA,
             dd = Vec4Dot(delta, delta);
             if (!(ss < dd)) {
                 t4Vector n = Vec4Normalize(delta);
-                float overlap = sum - Sqrt_9F98(dd);
+                float overlap = sum - SqrtF(dd);
                 *outA = Vec4Scale(n, overlap);
                 *outB = Vec4Sub(sphList[i].cen, Vec4Scale(n, sphList[i].rad - overlap));
                 return true;
@@ -620,14 +613,6 @@ static inline float Length_A1C0(const sV_A1C0& v)
     return r;
 }
 
-// PORT: PS2-only sqrt.s.
-static inline float Sqrt_A1C0(float x)
-{
-    float r;
-    __asm__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 // Does the segment from the point v is measured from along e come within sqrt(rr)?
 static inline int SegHit_A1C0(const sV_A1C0& v, float d2, const sV_A1C0& e, float rr)
 {
@@ -640,7 +625,7 @@ static inline int SegHit_A1C0(const sV_A1C0& v, float d2, const sV_A1C0& e, floa
     if (rr < h) {
         return 0;
     }
-    if (len < t - Sqrt_A1C0(rr - h)) {
+    if (len < t - SqrtF(rr - h)) {
         return 0;
     }
     return 1;
@@ -822,14 +807,6 @@ static inline float Length_AA28(const sV_AA28& v)
     return r;
 }
 
-// PORT: PS2-only sqrt.s.
-static inline float Sqrt_AA28(float x)
-{
-    float r;
-    __asm__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 // Does the segment from the point v is measured from along e come within sqrt(rr)?
 static inline int SegHit_AA28(const sV_AA28& v, float d2, const sV_AA28& e, float rr)
 {
@@ -842,7 +819,7 @@ static inline int SegHit_AA28(const sV_AA28& v, float d2, const sV_AA28& e, floa
     if (rr < h) {
         return 0;
     }
-    if (len < t - Sqrt_AA28(rr - h)) {
+    if (len < t - SqrtF(rr - h)) {
         return 0;
     }
     return 1;
@@ -2054,14 +2031,6 @@ struct sSphereTreeInfo_CDB0 {
 };
 
 
-// PORT: sqrt.s (sqrtf without errno check)
-static inline float Sqrt_CDB0(float v)
-{
-    float r;
-    __asm__("sqrt.s %0, %1" : "=f"(r) : "f"(v));
-    return r;
-}
-
 /**
  * Recursively tests a sphere tree node against a sphere.
  *
@@ -2104,7 +2073,7 @@ bool SphereTree::isSphereCollision(t4Vector* spherePos, float sphereRadius, t4Ve
         return false;
     }
     t4Vector n = Vec4Normalize(delta);
-    distance = sum - Sqrt_CDB0(dd);
+    distance = sum - SqrtF(dd);
     *(t4Vector*)outA = Vec4Scale(n, distance);
     *(t4Vector*)outB = Vec4Sub(*(t4Vector*)spherePos, Vec4Scale(n, sphereRadius - distance));
     return true;
@@ -2256,14 +2225,6 @@ int SphereTree::isSphereInsideTri(t4Vector* corner1, t4Vector* corner2, t4Vector
 INCLUDE_ASM("intersect/riderspheretree", SphereTree_checkTriCollision);
 #ifdef SKIP_ASM
 
-// PORT: PS2-only FPU sqrt.s helper.
-static inline float Sqrt_D470(float x)
-{
-    float r;
-    __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 // Does the segment from the start point (e = center - start) along g pass within sqrt(rr) of the center?
 static inline bool SegHit_D470(const t4Vector& e, const t4Vector& g, float ee, float rr)
 {
@@ -2276,7 +2237,7 @@ static inline bool SegHit_D470(const t4Vector& e, const t4Vector& g, float ee, f
     if (rr < t) {
         return false;
     }
-    if (len < proj - Sqrt_D470(rr - t)) {
+    if (len < proj - SqrtF(rr - t)) {
         return false;
     }
     return true;
@@ -3923,14 +3884,6 @@ bool cWorldSphere::edgeSphereCollision(const t4Vector* vert0, const t4Vector* ve
 INCLUDE_ASM("intersect/riderspheretree", cWorldSphere_isIntersectingPlane);
 #ifdef SKIP_ASM
 
-// PORT: PS2-only inline asm (float absolute value).
-static inline float sphereAbs_330360(float x)
-{
-    float r;
-    __asm__("abs.s %0, %1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 /**
  * Tells whether a world sphere query crosses a plane, and returns its signed distance.
  *
@@ -3947,7 +3900,7 @@ bool cWorldSphere::isIntersectingPlane(const t4Vector* plane, const t4Vector* po
     float planeConst = planeDistance((t4Vector*)plane, (t4Vector*)point);
     float signedDist = Vec4Dot(*plane, cen) + planeConst;
     *out = signedDist;
-    return sphereAbs_330360(signedDist) < rad;
+    return AbsF(signedDist) < rad;
 }
 #endif
 

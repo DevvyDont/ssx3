@@ -1,5 +1,6 @@
 #include "common.h"
 #include "minmax.h"
+#include "eefpu.h"
 #include "vu0.h"
 #include "bx/floatbits.h"
 #include "world/instancerecord.h"
@@ -1286,20 +1287,12 @@ extern sTun_2810 cSplashToggles_m_DropMinVelocityUsage_2810 __asm__("cSplashTogg
 extern sTun_2810 cSplashToggles_m_DropMaxVelocityUsage_2810 __asm__("cSplashToggles_m_DropMaxVelocityUsage");
 extern t2Vector kSplashScreenCenter;
 
-// PORT: sqrt.s (sqrtf without errno check)
-static inline float sqrtf_2810(float x)
-{
-    float r;
-    __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 struct sV2_2810 {
     float x, y;
     sV2_2810() {}
     sV2_2810(float ax, float ay) : x(ax), y(ay) {}
     sV2_2810(const sV2_2810& o) : x(o.x), y(o.y) {}
-    float Length() const { return sqrtf_2810(x * x + y * y); }
+    float Length() const { return SqrtF(x * x + y * y); }
 };
 
 struct sPart_2810 {
@@ -1339,7 +1332,7 @@ static inline sV2_2810 operator*(const sV2_2810& a, float s)
 
 static inline float Length2_2810(const float& x, const float& y)
 {
-    return sqrtf_2810(x * x + y * y);
+    return SqrtF(x * x + y * y);
 }
 
 static inline sV2_2810 Normalize_2810(const sV2_2810& v)
@@ -1712,20 +1705,12 @@ extern sTun_3030 cSplashToggles_m_CrystalMaxPushOffSpeed_3030 __asm__("cSplashTo
 extern sTun_3030 cSplashToggles_m_CrystalMaxVelocity_3030 __asm__("cSplashToggles_m_CrystalMaxVelocity");
 extern t2Vector kSplashScreenCenter;
 
-// PORT: sqrt.s (sqrtf without errno check)
-static inline float sqrtf_3030(float x)
-{
-    float r;
-    __asm__("sqrt.s %0,%1" : "=f"(r) : "f"(x));
-    return r;
-}
-
 struct sV2_3030 {
     float x, y;
     sV2_3030() {}
     sV2_3030(float ax, float ay) : x(ax), y(ay) {}
     sV2_3030(const sV2_3030& o) : x(o.x), y(o.y) {}
-    float Length() const { return sqrtf_3030(x * x + y * y); }
+    float Length() const { return SqrtF(x * x + y * y); }
 };
 
 struct sPart_3030 {
@@ -1765,7 +1750,7 @@ static inline sV2_3030 operator*(const sV2_3030& a, float s)
 
 static inline float Length2_3030(const float& x, const float& y)
 {
-    return sqrtf_3030(x * x + y * y);
+    return SqrtF(x * x + y * y);
 }
 
 static inline sV2_3030 Normalize_3030(const sV2_3030& v)

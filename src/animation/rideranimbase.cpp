@@ -1,4 +1,5 @@
 #include "common.h"
+#include "eefpu.h"
 #include "animation/animdatabase.h"
 #include "animation/adfdatasource.h"
 #include "bx/math3d.h"
@@ -1292,18 +1293,6 @@ extern "C" void cAnimSequence_checkTriggers(cAnimSequence* self, float from, flo
 extern "C" void cAnimSequence_checkTriggersAtTime(cAnimSequence* self, float time);
 extern "C" void cAnimSequence_setEndTriggers(cAnimSequence* self);
 
-// PORT: PS2-only inline asm (EE cvt.w.s truncates in the FPU; the C cast goes through a GPR).
-
-static inline float ffloor_003135B0(float x)
-{
-    float t;
-    __asm__("cvt.w.s %0,%1\n\tcvt.s.w %0,%0" : "=f"(t) : "f"(x));
-    if (x < t) {
-        t -= 1.0f;
-    }
-    return t;
-}
-
 static inline void fire_003135B0(cAnimSequence* self, float from, float to)
 {
     self->checkTriggers(from, to);
@@ -1352,7 +1341,7 @@ int cAnimSequence::updateSubAnim(int i, float dt)
             fire_003135B0(this, startTime, newTime);
         }
     } else if (newTime < 0.0f || len <= newTime) {
-        int n = (int)ffloor_003135B0(newTime / len);
+        int n = (int)FloorF(newTime / len);
         newTime -= len * (float)n;
         if (i == 0) {
             setEndTriggers();
