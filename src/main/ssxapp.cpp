@@ -64,7 +64,7 @@ extern void* cSSXApp_vtbl[];
 extern "C" cSSXApp* cSSXApp_cSSXApp(cSSXApp* self)
 {
     cAppMan_cAppMan((self));
-    self->mVtbl = cSSXApp_vtbl;
+    VPTR_OF(cAppMan, self) = cSSXApp_vtbl;
     self->UserName.Str = cBXString_EmptyString;
     self->Password.Str = cBXString_EmptyString;
     self->CommandLineTrack.Str = cBXString_EmptyString;

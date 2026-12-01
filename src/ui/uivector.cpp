@@ -359,19 +359,19 @@ INCLUDE_ASM("ui/uivector", cUIVector_setSize);
  *
  * @param off  new width and height (x, y); z is only copied into mSize
  */
-void cUIVector::setSize(const t3Vector* off)
+void cUIVector::setSize(const t3Vector& off)
 {
     if (mAttrVector.mNumVertices == cUIVector::kQuadVertices) {
         signed char i;
         for (i = 1; i < cUIVector::kQuadVertices; i++) {
             mpVertexPosition[i] = mpVertexPosition[0];
         }
-        mpVertexPosition[1].x += off->x;
-        mpVertexPosition[3].y += off->y;
-        mpVertexPosition[2].x += off->x;
-        mpVertexPosition[2].y += off->y;
+        mpVertexPosition[1].x += off.x;
+        mpVertexPosition[3].y += off.y;
+        mpVertexPosition[2].x += off.x;
+        mpVertexPosition[2].y += off.y;
     }
-    *(&mSize) = *off;
+    mSize = off;
 }
 #endif
 
@@ -1368,11 +1368,11 @@ INCLUDE_ASM("ui/uivector", cUIThing_setSize);
 /**
  * Sets the UI thing's size by copying a vector into mSize.
  *
- * @param in  new size
+ * @param size  new size
  */
-void cUIThing::setSize(const t3Vector*in)
+void cUIThing::setSize(const t3Vector& size)
 {
-    *(&mSize) = *in;
+    mSize = size;
 }
 #endif
 

@@ -473,7 +473,7 @@ void cFEStateBuyAttrib::updateExperienceDisplay()
             barSize.y = 12.0f;
             barSize.x = (float)self->mExperience[i] * 3.3636362552642822f;
             barSize.z = 0.0f;
-            bar->setSize(&barSize);
+            bar->setSize(barSize);
             bar->setVisible(1);
         }
         sprintf(name, str_underpct_d, i);
@@ -483,7 +483,7 @@ void cFEStateBuyAttrib::updateExperienceDisplay()
             barSize.x = (float)(self->mPotentialExperience[i] + self->mExperience[i]) * 3.3636362552642822f;
             barSize.y = 12.0f;
             barSize.z = 0.0f;
-            bar->setSize(&barSize);
+            bar->setSize(barSize);
             bar->setVisible(1);
         }
     }

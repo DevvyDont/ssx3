@@ -56,8 +56,17 @@ struct cAppMan {
     // loading the next module from kLoadIdle (-> kLoadActive), swaps it in once the execution manager's load is done
     // (kLoadFinished -> kLoadIdle), and shuts the active module down and returns in kLoadEnd.
     enum eLoadState { kLoadIdle = 0, kLoadActive = 1, kLoadFinished = 2, kLoadEnd = 3 };
-    void** mVtbl;                   // 0x05C [R] ctor / dtor store cAppMan_vtbl (g++ 2.95 puts the vptr after the
-                                    //       members)
+    // the vptr (0x05C): [R] ctor / dtor store cAppMan_vtbl (g++ 2.95 puts it after the members)
+
+    // The virtuals in retail's slot order ([R] cAppMan_vtbl: 1 dtor, 2 cAppMan_loadexecpurge, 3-7 pure; cSSXApp_vtbl
+    // fills them with cSSXApp_init, cSSXApp_purge, cSSXApp_flush__Fv, cSSXApp_preUpdate, cSSXApp_timerCallback__Fv).
+    virtual ~cAppMan();                                                     // 1 (retail cAppMan__cAppMan__FPvi, C)
+    virtual void loadexecpurge() __asm__("cAppMan_loadexecpurge");         // 2
+    virtual void init(int argc, char** argv) = 0;                           // 3 [U] run passes (ac, av)
+    virtual void purge() = 0;                                               // 4 [U] run, after the main loop
+    virtual int flush() = 0;                                                // 5 [U] mainLoop adds its result
+    virtual bool preUpdate() = 0;                                           // 6 [U] mainLoop updates while true
+    virtual void timerCallback() = 0;                                       // 7
 
     // Methods bound to their retail symbols by asm labels.
     int checkHalt() __asm__("cAppMan_checkHalt__FP7cAppMan");
@@ -80,7 +89,6 @@ struct cAppMan {
     int run(cExecutionMan* exec, int ac, char** av) __asm__("cAppMan_run");
     void setNextModule(cAppModule* next) __asm__("cAppMan_setNextModule__FP7cAppManUi");   // [O] signature
     void halt() __asm__("cAppMan_halt");
-    void loadexecpurge() __asm__("cAppMan_loadexecpurge");
 };
 
 CHECK_OFFSET(cAppMan, ActiveModule, 0x000);
@@ -99,8 +107,8 @@ CHECK_OFFSET(cAppMan, FrameRateDamp, 0x030);
 CHECK_OFFSET(cAppMan, mLock30Fps, 0x034);
 CHECK_OFFSET(cAppMan, LoadTimer, 0x038);
 CHECK_OFFSET(cAppMan, LoadState, 0x058);
-CHECK_OFFSET(cAppMan, mVtbl, 0x05C);
 CHECK_SIZE(cAppMan, 0x60);
+__asm__("_vt$7cAppMan = cAppMan_vtbl");   // g++'s name for the retail vtable
 
 // cAppMan::TheAppMan, the one instance ([O] static cAppMan* TheAppMan; [U] every module reads the timer / tick here)
 extern cAppMan* cAppMan_TheAppMan;

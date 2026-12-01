@@ -1,11 +1,12 @@
 #ifndef MAIN_SSXAPP_H
 #define MAIN_SSXAPP_H
+#pragma interface
 
 // cSSXApp: the application object. There is one instance (constructed by cSSXApp_cSSXApp); the global SSXApp points
 // at it, and most subsystems are reached through it (SSXApp->Game, SSXApp->FELocale, ...).
 //
 // cSSXApp derives from cAppMan ([O] base cAppMan at offset 0; [R] the constructor calls cAppMan_cAppMan first), and
-// its own members follow at their retail offsets; no virtuals are declared yet (the vptr is cAppMan::mVtbl).
+// its own members follow at their retail offsets; the vptr is cAppMan's (0x5C), its virtuals cAppMan's slots.
 //
 // Member names are EA's, from SSX On Tour's PSP dev-build DWARF (class cSSXApp), placed at their retail offsets by:
 //   [P] the July 2003 preview's inline accessors (getBE = lw 0x54 ... getFELocale = lw 0x68; Inputs 0x80,
@@ -122,7 +123,6 @@ CHECK_OFFSET(cSSXApp, TimerPeriod, 0x14);
 CHECK_OFFSET(cSSXApp, TimerTick, 0x18);
 CHECK_OFFSET(cSSXApp, Tick, 0x1C);
 CHECK_OFFSET(cSSXApp, LoadState, 0x58);
-CHECK_OFFSET(cSSXApp, mVtbl, 0x5C);
 CHECK_OFFSET(cSSXApp, EnableAudioTool, 0x68);
 CHECK_OFFSET(cSSXApp, EnableScreenShot, 0x6C);
 CHECK_OFFSET(cSSXApp, EnableSpeechEvents, 0x70);
@@ -140,6 +140,7 @@ CHECK_OFFSET(cSSXApp, mModelBigFile, 0xE8);
 CHECK_OFFSET(cSSXApp, mTextureBigFile, 0xEC);
 CHECK_OFFSET(cSSXApp, mRewardsBigFile, 0x118);
 CHECK_OFFSET(cSSXApp, mFEAsyncManager, 0x11C);
+__asm__("_vt$7cSSXApp = cSSXApp_vtbl");   // g++'s name for the retail vtable
 
 // The application object (On Tour: SSXApp, a cSSXApp * in its linker map; retail D_004A28A8).
 extern cSSXApp* SSXApp;

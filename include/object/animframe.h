@@ -45,6 +45,8 @@
 #include "layout.h"
 #include "bx/math3d.h"
 
+void cMemMan_free(void* p);         // bx/memman (cMemMan_free__FPv)
+
 struct tAnimRecord;
 
 struct cBxReplayFrame;
@@ -138,6 +140,9 @@ struct cMeshAnimFrame : public cAnimFrame {
     void* cMeshAnimFrame1() __asm__("cMeshAnimFrame_cMeshAnimFrame1");
     void init() __asm__("cMeshAnimFrame_init");
     void transform(t4Matrix* xform) __asm__("cMeshAnimFrame_transform");
+    // [R] cAnimNode's destructor and tCrowdBlock3d_freeAnimation free the new[] block (count cookie 0x10 bytes
+    // before the array) with cMemMan_free.
+    static void operator delete[](void* p) { cMemMan_free(p); }
 };
 
 CHECK_OFFSET(cMeshAnimFrame, FrameMatrix, 0x090);

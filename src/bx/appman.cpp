@@ -19,7 +19,7 @@ extern void* cAppMan_vtbl[16];
  */
 extern "C" void* cAppMan_cAppMan(cAppMan* self)
 {
-    self->mVtbl = (void**)cAppMan_vtbl;
+    VPTR_OF(cAppMan, self) = (void**)cAppMan_vtbl;
     self->MaxUpdateSteps = 0xC;
     self->GameRate = 1.0f;
     self->FrameRateDamp = 0.8999999761581421f;
@@ -51,7 +51,7 @@ INCLUDE_ASM("bx/appman", cAppMan__cAppMan__FPvi);
 void cAppMan__cAppMan(void* vself, int flags)
 {
     cAppMan* self = (cAppMan*)vself;
-    self->mVtbl = (void**)cAppMan_vtbl;
+    VPTR_OF(cAppMan, self) = (void**)cAppMan_vtbl;
     cAppMan_TheAppMan = 0;
     if (flags & 1) {
         operator_delete((int*)self);
@@ -68,14 +68,6 @@ struct cAppMan;
 int cAppMan_checkHalt(cAppMan* self);
 
 struct sVt1_6D60 { short delta; short index; void (*fn)(void*, int); };
-
-struct sVtV_6D60 { short delta; short index; void (*fn)(void*); };
-
-static inline void callv_6D60(char* o, int vtoff, int slot)
-{
-    sVtV_6D60* vt = *(sVtV_6D60**)(o + vtoff);
-    vt[slot].fn(vthis(o, vt[slot]));
-}
 
 static inline void call1_6D60(char* o, int vtoff, int slot, int a)
 {
@@ -101,8 +93,7 @@ int cAppMan::run(cExecutionMan* exec, int ac, char** av)
     ExecutionMan = exec;
     TimerHz = 60;
     call1_6D60((char*)exec, 8, 2, 60);
-    sVEntry<void(void*, int, char**)>* vt = (sVEntry<void(void*, int, char**)>*)mVtbl;
-    vt[3].fn(vthis(this, vt[3]), ac, av);
+    init(ac, av);
     ExecutionMan->load(LoadingModule);
     while (!ExecutionMan->isLoadDone()) {
         ExecutionMan->prepause();
@@ -117,7 +108,7 @@ int cAppMan::run(cExecutionMan* exec, int ac, char** av)
     next->gainFocus();
     LoadState = 0;
     cAppMan_mainLoop(this);
-    callv_6D60(((char*)this), 92, 4);
+    purge();
     ExecutionMan->purge();
     delete ExecutionMan;
     return 0;
@@ -153,14 +144,6 @@ int func_00319D18(void* self);
 // PORT: func_00319D18 is called with (1, 1) here.
 int func_00319D18_2(int a, int b) __asm__("func_00319D18__FPv");
 
-struct sVtI_6F00 { short delta; short index; int (*fn)(void*); };
-
-static inline int calli_6F00(char* o, int vtoff, int slot)
-{
-    sVtI_6F00* vt = *(sVtI_6F00**)(o + vtoff);
-    return vt[slot].fn(vthis(o, vt[slot]));
-}
-
 /**
  * Runs the frame loop: fixed-rate module updates, rendering, frame-rate tracking and module switching.
  *
@@ -176,7 +159,7 @@ extern "C" void cAppMan_mainLoop(void* appMan)
 {
     cAppMan* self = (cAppMan*)appMan;
     int count = 0;
-    calli_6F00((char*)self, 92, 5);
+    self->flush();
     for (;;) {
         self->ExecutionMan->prepause();
         SYNCTASK_run(0);
@@ -204,7 +187,7 @@ extern "C" void cAppMan_mainLoop(void* appMan)
                 self->ActiveModule = next;
                 next->gainFocus();
                 cAppMan_checkHalt_v(self);
-                calli_6F00((char*)self, 92, 5);
+                self->flush();
                 self->FrameRate = 0.0f;
                 *(volatile int*)&self->LoadState = cAppMan::kLoadIdle;
             }
@@ -227,17 +210,18 @@ extern "C" void cAppMan_mainLoop(void* appMan)
             }
             break;
         }
-        while (calli_6F00((char*)self, 92, 6)) {
+        while (self->preUpdate()) {
             cAppMan_checkHalt_v(self);
             count++;
             if (self->MaxUpdateSteps < count) {
-                count += calli_6F00((char*)self, 92, 5);
-                break;
+                count += self->flush();
+                goto updated;
             }
             self->Tick++;
             self->ActiveModule->update();
             cAppMan_checkHalt_v(self);
         }
+    updated:
         if ((self->mLock30Fps == true && count > 1 && self->ActiveModule->render())
             || (self->mLock30Fps == 0 && count != 0 && self->ActiveModule->render())) {
             cAppMan_checkHalt_v(self);

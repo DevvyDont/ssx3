@@ -1231,16 +1231,11 @@ extern "C" void cSSXAudio_MixVolume(cSSXAudio* self, int id);
 extern "C" void cMonitor_MONITOR_DestroyAll(void*);
 extern "C" void cSpeechSys_PurgeInstance(void*, int);
 
-struct sSaDelVt6A80 { short delta; short index; void (*fn)(void*, int); };
-
-static inline void saDeleteObj(void** slot)
+// Deletes a world-painter query (its virtual destructor) and clears the pointer.
+static inline void DeleteQuery(tWorldPainterQuery*& query)
 {
-    char* p = (char*)*slot;
-    if (p) {
-        sSaDelVt6A80* vt = *(sSaDelVt6A80**)(p + 4);
-        vt[1].fn(vthis(p, vt[1]), 3);
-    }
-    *slot = 0;
+    delete query;
+    query = 0;
 }
 
 /**
@@ -1259,12 +1254,12 @@ void cSSXAudio::InGameDeInit()
     cSSXAudio_StopTone(this, 0.0f);
     cSSXAudio_ClearPendingLines(this);
     cSSXAudio_StopAllRiderSounds(this);
-    saDeleteObj((void**)(&mpMusicTriggerQuery[0]));
-    saDeleteObj((void**)(&mpMusicTriggerQuery[1]));
-    saDeleteObj((void**)&mpAmbienceQuery);
-    saDeleteObj((void**)(&mpAmbienceQuery[1]));
-    saDeleteObj((void**)&mpMixQuery);
-    saDeleteObj((void**)(&mpMixQuery[1]));
+    DeleteQuery(mpMusicTriggerQuery[0]);
+    DeleteQuery(mpMusicTriggerQuery[1]);
+    DeleteQuery(mpAmbienceQuery[0]);
+    DeleteQuery(mpAmbienceQuery[1]);
+    DeleteQuery(mpMixQuery[0]);
+    DeleteQuery(mpMixQuery[1]);
     cSSXAudio_ResetAttachedSounds(this);
     MixVolume(0);
     cMonitor_MONITOR_DestroyAll(static_cast<cBankMonitor*>(this));

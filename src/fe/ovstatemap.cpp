@@ -609,9 +609,6 @@ struct tMapVector3 : t3Vector {
     tMapVector3(const float& ax, const float& ay) { x = ax; y = ay; z = 0.0f; }
 };
 
-// cUIThing_vtbl slot 21 (setSize). On Tour's takes the size by reference (const t3Vector&) and the call passes a
-// temporary; the header's pointer form makes the caller build it first (another schedule), so the call is by hand.
-typedef sVEntry<void(void*, const t3Vector&)> tSetSizeSlot;
 
 struct cFEAsyncManager;
 int cFEAsyncManager_GetFileStatus(cFEAsyncManager* self, int index);
@@ -677,9 +674,7 @@ void cOVState_MAP::onUpdate()
             placedPos.x = bp->x - halfGrowth;
             placedPos.y = bp->y - halfGrowth;
             feObj->mPosition = placedPos;
-            tSetSizeSlot* vt = (tSetSizeSlot*)VPTR_OF(cListNode, mpSessionHighlights[i]);
-            vt[21].fn(vthis(mpSessionHighlights[i], vt[21]),
-                tMapVector3(mIndicatorSize, mIndicatorSize, 0.0f));
+            mpSessionHighlights[i]->setSize(tMapVector3(mIndicatorSize, mIndicatorSize, 0.0f));
         }
     }
 }
@@ -791,8 +786,7 @@ void cOVState_MAP::setupPlayerIndicator()
             mapPos.z);
         self->mpPlayerIcon->mPosition = indicatorPos;
     }
-    tSetSizeSlot* vt = (tSetSizeSlot*)VPTR_OF(cListNode, self->mpPlayerIcon);
-    vt[21].fn(vthis(self->mpPlayerIcon, vt[21]), tMapVector3(17.0f, 17.0f));
+    self->mpPlayerIcon->setSize(tMapVector3(17.0f, 17.0f));
     cUIIcon_setTextureByHashValue(self->mpPlayerIcon, GetHashValue32(str_location));
     self->mpPlayerIcon->setVisible(0);
     cUIThing* indicatorData = self->mpPlayerIcon;
@@ -878,8 +872,7 @@ void cOVState_MAP::setupLocalSessionList()
             (cUIIcon*)new (str_Map_Indicator_Icon, 0x20000000, 0) cUIIcon_9970(self->mpMapScreen);
         setThingPosition(self->mpSessionIcons[i],
             tMapVector3((float)(sessionPoint_x + 0xFC) - 5.0f, (float)(sessionPoint_y + 97) - 5.0f, mapPos.z));
-        tSetSizeSlot* vt = (tSetSizeSlot*)VPTR_OF(cListNode, self->mpSessionIcons[i]);
-        vt[21].fn(vthis(self->mpSessionIcons[i], vt[21]), tMapVector3(18.0f, 18.0f));
+        self->mpSessionIcons[i]->setSize(tMapVector3(18.0f, 18.0f));
         cUIIcon_setTextureByHashValue(self->mpSessionIcons[i], GetHashValue32(str_dot_visited));
         self->mpSessionIcons[i]->setVisible(0);
         cUIThing* da = self->mpSessionIcons[i];
@@ -891,8 +884,7 @@ void cOVState_MAP::setupLocalSessionList()
         self->mHighlightOriginalPos[i] =
             tMapVector3((float)(sessionPoint_x + 0xFC) - 5.0f, (float)(sessionPoint_y + 97) - 5.0f, mapPos.z);
         setThingPosition(self->mpSessionHighlights[i], self->mHighlightOriginalPos[i]);
-        vt = (tSetSizeSlot*)VPTR_OF(cListNode, self->mpSessionHighlights[i]);
-        vt[21].fn(vthis(self->mpSessionHighlights[i], vt[21]), tMapVector3(18.0f, 18.0f));
+        self->mpSessionHighlights[i]->setSize(tMapVector3(18.0f, 18.0f));
         cUIIcon_setTextureByHashValue(self->mpSessionHighlights[i], GetHashValue32(str_indicator));
         self->mpSessionHighlights[i]->setVisible(0);
         cUIThing* db = self->mpSessionHighlights[i];

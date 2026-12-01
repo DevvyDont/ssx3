@@ -1643,18 +1643,7 @@ cAnimNode::~cAnimNode()
     if (AnimMats != 0) {
         cMemMan_free(AnimMats);
     }
-    // ORIGINAL-PTR: delete[] AnimFrames as g++ 2.95 inlines it: the element count sits in the 16-byte new[] cookie
-    // before the array (a heap block header), and the block itself starts at the cookie
-    cMeshAnimFrame* items = AnimFrames;
-    if (items != 0) {
-        cMeshAnimFrame* frameIter = items + ((int*)items)[-4];
-        while (AnimFrames != frameIter) {
-            frameIter--;
-            sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)VPTR_OF(cAnimFrame, frameIter);
-            vt[1].fn(vthis(frameIter, vt[1]), 0);
-        }
-        cMemMan_free((char*)AnimFrames - 0x10);
-    }
+    delete[] AnimFrames;
     if (MeshVelocity != 0) {
         cMemMan_free(MeshVelocity);
     }

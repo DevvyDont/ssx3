@@ -1271,7 +1271,7 @@ void cUIScrollBar::setValues(int pos, int visible, int total)
         mpObjBackground->setVisible(1);
     }
     mpObjKnob->mPosition = npos;
-    mpObjKnob->setSize(&nsize);
+    mpObjKnob->setSize(nsize);
 }
 #endif
 

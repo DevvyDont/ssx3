@@ -609,7 +609,6 @@ void cConveyorNode::render()
     MatCopy_343588(&xf, &t4mat_Identity);
     xf.row[3].x = UV.x;
     xf.row[3].y = UV.y;
-    sVEntry<void>* vt = (sVEntry<void>*)VPTR_OF(cGraphicsMan, gfx);
     gfx->RenderModel(Instance, 0, &xf, 2);
 }
 #endif
@@ -1471,13 +1470,6 @@ INCLUDE_ASM("object/debouncenode", tCrowdBlock3d_freeAnimation);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void cMemMan_free(void*);
 
-struct sDebounceVEntry4800 {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
-
-
 struct sDebounceOwner4800 {
     char pad_0x0[0x1E8];
     void* buf;                  // 0x1E8
@@ -1496,16 +1488,7 @@ void tCrowdBlock3d_freeAnimation_v(sDebounceOwner4800* self) __asm__("tCrowdBloc
  */
 void tCrowdBlock3d_freeAnimation_v(sDebounceOwner4800* self)
 {
-    cMeshAnimFrame* items = self->items;
-    if (items != 0) {
-        cMeshAnimFrame* item = items + ((int*)items)[-4];
-        while (self->items != item) {
-            item--;
-            sDebounceVEntry4800* vt = (sDebounceVEntry4800*)VPTR_OF(cAnimFrame, item);
-            vt[1].fn(vthis(item, vt[1]), 0);
-        }
-        cMemMan_free((char*)self->items - 0x10);
-    }
+    delete[] self->items;
     if (self->buf != 0) {
         cMemMan_free(self->buf);
     }

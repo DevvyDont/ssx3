@@ -1517,7 +1517,7 @@ void cGraphicsMan::SetTextureRefs(int count, tTextureRef* src)
 INCLUDE_ASM("render/ps2graphicsman", cGraphicsMan_GetTextureID);
 #ifdef SKIP_ASM
 extern "C" int strcmp(const void* a, const void* b);
-extern "C" void* SHAPE_locatez(void* src, const char* name);
+extern "C" SHAPE* SHAPE_locatez(void* src, const char* name);
 extern "C" char* strcpy(char* dst, const char* src);
 extern char str_charshp_b[];
 
@@ -1554,12 +1554,9 @@ int cGraphicsMan::GetTextureID(const char* name)
     }
     strcpy(self->mTexRefs[self->mNumTexRefs].Name, buf);
     for (int j = 0; j < self->mNumTextureFiles; j++) {
-        void* shape = SHAPE_locatez(self->mTextureFiles[j], self->mTexRefs[self->mNumTexRefs].Name);
+        SHAPE* shape = SHAPE_locatez(self->mTextureFiles[j], self->mTexRefs[self->mNumTexRefs].Name);
         if (shape != 0) {
-            sVEntry<int(void*, void*, const char*, int, int, int)>* vt =
-                (sVEntry<int(void*, void*, const char*, int, int, int)>*)VPTR_OF(cGraphicsMan, self);
-            self->mTexRefs[self->mNumTexRefs].TextureID =
-                vt[46].fn(vthis(self, vt[46]), shape, str_charshp_b, 0, 1, -1);
+            self->mTexRefs[self->mNumTexRefs].TextureID = self->AddTexture(shape, str_charshp_b, 0, 1, -1);
             return self->mTexRefs[self->mNumTexRefs++].TextureID;
         }
     }

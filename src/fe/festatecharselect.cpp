@@ -859,7 +859,7 @@ void cFEStateCheatCharSelect::onWidgetCreate(cUIThing* pWidget)
             *sp = (cUIIcon*)pWidget;
             pWidget->mMiscData = i;
             if (i == 0) {
-                mpCharWidget[0]->setSize(&gBigSize);
+                mpCharWidget[0]->setSize(gBigSize);
             }
             if (i >= mNumCharacters) {
                 (*sp)->setVisible(0);
@@ -884,7 +884,7 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cBENewPlayerInterface_setPlayerCheatCharID(void* iface, int rider, int id);
 extern "C" void cUIStateStack_pop(void*, int);
-extern char gSmallSize[];
+extern t3Vector gSmallSize;
 
 
 /**
@@ -903,12 +903,12 @@ void cFEStateCheatCharSelect::onWidgetEvent(cUIThing* menu, unsigned int msg)
         return;
     switch (msg) {
     case cUIState::kONLOSEFOCUS: {
-        menu->setSize((const t3Vector*)gSmallSize);
+        menu->setSize(gSmallSize);
         break;
     }
     case cUIState::kONGAINFOCUS: {
         int sel = menu->mMiscData + mpMenu->mScrollItemOffset;
-        menu->setSize(&gBigSize);
+        menu->setSize(gBigSize);
         cUIText_setAsciiString(mpNameWidget, mpCharNames[sel]);
         break;
     }

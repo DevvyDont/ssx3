@@ -903,39 +903,7 @@ void cUIProgress::update(unsigned short ev)
 //100%
 INCLUDE_ASM("ui/uimenu", cUIProgress_setValue);
 #ifdef SKIP_ASM
-struct cUIProgress_setValue_sVec3 {
-    float x;
-    float y;
-    float z;
-};
-extern cUIProgress_setValue_sVec3 t3vect_Zero;
-
-class cUIProgress_setValue_cWidget {
-public:
-    char pad[0x8];
-    // vptr at 0x8; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void getSize(cUIProgress_setValue_sVec3*);
-    virtual void setSize(cUIProgress_setValue_sVec3*);
-};
+extern t3Vector t3vect_Zero;
 
 /**
  * Sets the progress value and resizes the knob to match (On Tour setValue(int value)).
@@ -949,8 +917,8 @@ public:
 void cUIProgress::setValue(int pos)
 {
     mValue = pos;
-    cUIProgress_setValue_cWidget* background = (cUIProgress_setValue_cWidget*)mpObjBackground;
-    cUIProgress_setValue_sVec3 newSize = t3vect_Zero;
+    cUIThing* background = mpObjBackground;
+    t3Vector newSize = t3vect_Zero;
     if (background != 0) {
         background->getSize(&newSize);
     }
@@ -962,7 +930,7 @@ void cUIProgress::setValue(int pos)
             } else {
                 newSize.y *= (float)mValue / (float)n;
             }
-            ((cUIProgress_setValue_cWidget*)mpObjKnob)->setSize(&newSize);
+            mpObjKnob->setSize(newSize);
         }
     }
 }

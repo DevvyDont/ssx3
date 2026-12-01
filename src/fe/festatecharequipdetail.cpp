@@ -211,18 +211,11 @@ INCLUDE_ASM("fe/festatecharequipdetail", _$_17cFEStateCharEquip);
 extern "C" void cFEBoltFileManager_releaseFile(cFEBoltFileManager* self, int bank, int i);
 extern "C" void cFEStateCharEquip_cancelLargePreviewLoad(cFEStateCharEquip* self);
 
-struct sVEntryK199148 {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
 
 static inline void releaseK199148(int id)
 {
     if (id >= 0) {
-        cPS2GraphicsMan* ps2GraphicsMan = GrMan;
-        sVEntryK199148* vt = (sVEntryK199148*)VPTR_OF(cGraphicsMan, ps2GraphicsMan);
-        vt[50].fn((char*)ps2GraphicsMan + vt[50].delta, id);
+        GrMan->RemoveTexture(id);
     }
 }
 

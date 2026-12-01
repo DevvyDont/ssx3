@@ -821,7 +821,7 @@ void cScreenPopup::setTextObjectSize(t3Vector* vp)
         textObj->getSize(&curSize);
         if (size->x != 0.0f) curSize.x = size->x;
         if (size->y != 0.0f) curSize.y = size->y;
-        mpMessageText->setSize(size);
+        mpMessageText->setSize(*size);
     }
     textObj = mpPostText;
     if (textObj != 0) {
@@ -829,7 +829,7 @@ void cScreenPopup::setTextObjectSize(t3Vector* vp)
         textObj->getSize(&curSize);
         if (size->x != 0.0f) curSize.x = size->x;
         if (size->y != 0.0f) curSize.y = size->y;
-        mpPostText->setSize(&curSize);
+        mpPostText->setSize(curSize);
     }
     textObj = mpTitleText;
     if (textObj != 0) {
@@ -837,7 +837,7 @@ void cScreenPopup::setTextObjectSize(t3Vector* vp)
         textObj->getSize(&curSize);
         if (size->x != 0.0f) curSize.x = size->x;
         if (size->y != 0.0f) curSize.y = size->y;
-        mpTitleText->setSize(size);
+        mpTitleText->setSize(*size);
     }
 }
 #endif
@@ -1259,8 +1259,6 @@ void cScreenPopup::centerPopup()
 //100%
 INCLUDE_ASM("fe/fepopup", cScreenPopup_FillTextEntryBox);
 #ifdef SKIP_ASM
-struct sVec2_7EB0 { float x, y; };
-
 /**
  * Stretches the popup's text-entry box and its background to the popup's current width.
  *
@@ -1275,10 +1273,10 @@ void cScreenPopup::FillTextEntryBox()
     t3Vector staticPos;
     t3Vector menuPos = mpMenu->mPosition;
     staticPos = mpStaticBox->mPosition;
-    sVec2_7EB0 size;
-    enterBox->getSize((t3Vector*)&size);
+    t3Vector size;
+    enterBox->getSize(&size);
     size.x = mvCurSize.x - (enterPos.x - staticPos.x) - 10.0f;
-    mpEnterBox->setSize((t3Vector*)&size);
+    mpEnterBox->setSize(size);
     t3Vector scale;
     scale.x = (size.x + 6.0f) / mvSizeBackEnterBox.x;
     scale.y = 1.0f;
@@ -4791,7 +4789,7 @@ void cKeyboardPopup::updateCursor()
         pos.x = size.w;
     }
     uiObj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_CharacterCursor));
-    uiObj->setSize(&pos);
+    uiObj->setSize(pos);
     char buf[0x40];
     if (mbPassword != 0) {
         setPasswordText(mszViewableString);

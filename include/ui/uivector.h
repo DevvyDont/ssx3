@@ -102,7 +102,7 @@ struct cUIVector : public cUIThing {
     virtual void update(unsigned short ev) __asm__("cUIVector_update");
     virtual void getSize(t3Vector* out) __asm__("cUIVector_getSize");
     virtual void setUIData(tUIBaseObject* pUIBase) __asm__("cUIVector_setUIData");
-    virtual void setSize(const t3Vector* off) __asm__("cUIVector_setSize");
+    virtual void setSize(const t3Vector& off) __asm__("cUIVector_setSize");
 };
 
 CHECK_OFFSET(cUIVector, mAttrVector, 0x074);

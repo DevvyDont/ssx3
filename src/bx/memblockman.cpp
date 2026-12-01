@@ -1319,26 +1319,20 @@ void cPS2ExecutionMan::runTimerThread()
 //100%
 INCLUDE_ASM("bx/memblockman", cPS2ExecutionMan_runLoaderThread);
 #ifdef SKIP_ASM
-struct sMemJobVEntry {
-    short delta;
-    short index;
-    void (*fn)(void*);
-};
 
 /**
  * Runs the PS2 execution manager's loader thread (its entry point).
  *
  * Each time the loader semaphore (+0x14044, signalled by cPS2ExecutionMan_load) is released and the quit flag (+0x20) is
- * still clear, calls virtual slot 2 of the pending job object (+0x14048) and then clears the job pointer, which
+ * still clear, runs the pending module's load() (+0x14048) and then clears the job pointer, which
  * cPS2ExecutionMan_isLoadDone reports as done. Once the quit flag is set, wakes the main thread (+0x10) and sleeps.
  */
 void cPS2ExecutionMan::runLoaderThread()
 {
     while (WaitSema((this)->mLoadSema), *(volatile int*)&(this)->mQuit == 0)
     {
-        void* obj = *(void*volatile*)&(this)->mpLoadModule;
-        sMemJobVEntry* vt = *(sMemJobVEntry**)obj;
-        vt[2].fn(vthis(obj, vt[2]));
+        cAppModule* module = *(cAppModule* volatile*)&(this)->mpLoadModule;
+        module->load();
         *(void*volatile*)&(this)->mpLoadModule = 0;
     }
     WakeupThread((this)->mMainThreadId);

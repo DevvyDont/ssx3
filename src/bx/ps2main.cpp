@@ -130,14 +130,6 @@ int main_impl(int argc, char** argv)
 INCLUDE_ASM("bx/ps2main", shutdownAndLoadExec);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-class cAppManB008 {
-public:
-    char pad_0x00[0x5C];
-    virtual void v01();
-    virtual void loadexecpurge();
-};
-// Typed view of cAppMan_TheAppMan (main() in this unit declares it as void*).
-extern cAppManB008* cAppMan_TheAppMan_B008 __asm__("cAppMan_TheAppMan");
 extern "C" void sceCdMmode(int);
 extern "C" void sceCdInit(int);
 extern "C" void sceSifExitCmd(void);
@@ -157,7 +149,7 @@ extern "C" void LoadExecPS2(int, int, int);
  */
 extern "C" void shutdownAndLoadExec(int path, int argc, int argv)
 {
-    cAppMan_TheAppMan_B008->loadexecpurge();
+    cAppMan_TheAppMan->loadexecpurge();
     sceCdMmode(2);
     sceCdInit(0);
     sceCdInit(5);

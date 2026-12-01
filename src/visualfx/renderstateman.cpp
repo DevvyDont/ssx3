@@ -1261,12 +1261,6 @@ struct sRsVertUV_EF950 {
 } __attribute__((aligned(16)));
 
 
-struct sRsVEnt_EF950 {
-    short delta;
-    short index;
-    void (*fn)(void*, int, tBxVertex*, int);
-};
-
 struct sRsCtx_EF950 {
     char pad0[0xE84];
     sDrawState* top;            // 0xE84 cGraphicsMan::m_pCurrentDrawState
@@ -1274,8 +1268,6 @@ struct sRsCtx_EF950 {
     int tex1044;                // 0x1044
     int pad1048;
     int tex104C;                // 0x104C
-    char pad2[0x10D8 - 0x1050];
-    sRsVEnt_EF950* vtable;      // 0x10D8
 };
 
 
@@ -1466,10 +1458,8 @@ void cAirStreamerFX::render()
         j--;
         falloffT += 1.0f;
     }
-    sRsCtx_EF950* grMan = GrMan_renderstateman;
-    grMan->vtable[71].fn(vthis(grMan, grMan->vtable[71]), nverts, vertsL, 0);
-    grMan = GrMan_renderstateman;
-    grMan->vtable[71].fn(vthis(grMan, grMan->vtable[71]), nverts, vertsR, 0);
+    GrMan->RenderTriStrip(nverts, vertsL, 0);
+    GrMan->RenderTriStrip(nverts, vertsR, 0);
     rsPop_EF950(GrMan_renderstateman);
 }
 #endif

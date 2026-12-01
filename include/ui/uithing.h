@@ -194,7 +194,7 @@ struct cUIThing : public cListNode {
         __asm__("cUIThing_update");                         // 19 cUIThing_update
     virtual void getSize(t3Vector* vec)
         __asm__("cUIThing_getSize");                                  // 20 cUIThing_getSize
-    virtual void setSize(const t3Vector* vec)
+    virtual void setSize(const t3Vector& size)
         __asm__("cUIThing_setSize");                            // 21 cUIThing_setSize
     virtual char getType() = 0;                                           // 22 __pure_virtual
 

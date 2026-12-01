@@ -440,7 +440,7 @@ extern "C" void fitThingToTexture(cUIThing* self, cTextureElement* rect, float s
         float k = scale * 256.0f;
         pos.x = (rect->mRight - rect->mLeft) * k;
         pos.y = (rect->mBottom - rect->mTop) * k;
-        self->setSize(&pos);
+        self->setSize(pos);
         self->setVisible(1);
     } else {
         self->setVisible(0);

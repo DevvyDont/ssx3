@@ -4133,8 +4133,6 @@ extern "C" void cPS2GraphicsMan_DrawSprite(cPS2GraphicsMan* self, t4Vector* pos,
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_DrawRotatedSprite);
 #ifdef SKIP_ASM
-// GrMan slot 92, GetScreenCoord (the projected position, returned by value).
-typedef sVEntry<t4VectorInit(void*, const t4Vector*)> tScreenCoordSlot;
 
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline t4VectorInit Scale_81A0(const t4Vector& v, float s)
@@ -4195,11 +4193,6 @@ static inline void Rot_81A0(t4Vector* out, const t4Matrix* m, const t4Vector& v)
     out->w = w;
 }
 
-static inline t4VectorInit Project_81A0(cPS2GraphicsMan* self, const t4Vector* v)
-{
-    tScreenCoordSlot* vt = (tScreenCoordSlot*)VPTR_OF(cGraphicsMan, self);
-    return vt[92].fn(vthis(self, vt[92]), v);
-}
 
 extern "C" void cPS2GraphicsMan_computeMatrices(cPS2GraphicsMan* self);
 extern "C" void fSinCos(float* s, float* c, float angle);
@@ -4228,7 +4221,7 @@ extern "C" void cPS2GraphicsMan_DrawRotatedSprite(cPS2GraphicsMan* self, const t
         self->computeMatrices();
     }
     float gsQ = 1.0f;
-    t4VectorInit center = Project_81A0(self, pos);
+    t4Vector center = self->GetScreenCoord(*pos);
     float sinAngle, cosAngle;
     fSinCos(&sinAngle, &cosAngle, angle);
     t4VectorInit axisU;
@@ -4239,8 +4232,8 @@ extern "C" void cPS2GraphicsMan_DrawRotatedSprite(cPS2GraphicsMan* self, const t
     t4VectorInit edgeV = Add_81A0(*pos, Scale_81A0(axisV, size[1]));
     edgeU.w = gsQ;
     edgeV.w = gsQ;
-    t4VectorInit halfU = Sub_81A0(Project_81A0(self, &edgeU), center);
-    t4VectorInit halfV = Sub_81A0(Project_81A0(self, &edgeV), center);
+    t4VectorInit halfU = Sub_81A0(self->GetScreenCoord(edgeU), center);
+    t4VectorInit halfV = Sub_81A0(self->GetScreenCoord(edgeV), center);
     t4VectorInit corner0 = Sub_81A0(Sub_81A0(center, halfU), halfV);
     t4VectorInit corner1 = Sub_81A0(Add_81A0(center, halfU), halfV);
     t4VectorInit corner2 = Add_81A0(Sub_81A0(center, halfU), halfV);

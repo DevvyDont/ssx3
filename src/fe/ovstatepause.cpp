@@ -451,16 +451,8 @@ struct sOptions_A238 {
 // PORT: cBEOptionInterface_mOption is viewed with different types across the program; view bound by asm label
 extern sOptions_A238 cBEOptionInterface_mOption_A238 __asm__("cBEOptionInterface_mOption");
 
-struct sVE_A238 {
-    short delta;
-    short index;
-    void (*fn)(void*);
-};
-
 // The options interface (kind 4).
-struct cBEOptionInterface_A238 {
-    char pad[0xC];
-    sVE_A238* vtbl;
+struct cBEOptionInterface_A238 : cBEInterface {
     sOptions_A238 getOptions() { return cBEOptionInterface_mOption_A238; }
 };
 
@@ -554,7 +546,7 @@ void cOVState_PAUSE_OPTIONS::onWidgetEvent(cUIThing* obj, unsigned int msg)
                 cVoipMan_turnVoiceOn(VoipMan);
             }
         }
-        iface->vtbl[1].fn(vthis(iface, iface->vtbl[1]));
+        iface->submit();
         break;
     }
 }
