@@ -2066,8 +2066,7 @@ static inline sPatchOut4518 Normalize4518(const sPatchOut4518& v)
 {
     float d2 = v.x * v.x + v.y * v.y + v.z * v.z;
     float d;
-    // PORT: sqrt.s (sqrtf without errno check)
-    __asm__("sqrt.s %0, %1" : "=f"(d) : "f"(d2));
+    d = SqrtF(d2);
     if (d != 0.0f) {
         float k = 1.0f / d;
         return sPatchOut4518(v.x * k, v.y * k, v.z * k);
@@ -12298,8 +12297,7 @@ extern "C" bool testSpotLightReach(float* point, float* n, tLightRecord* forceSr
         return false;
     }
     if (distSq != 0.0f) {
-        // PORT: sqrt.s (sqrtf without errno check)
-        __asm__("sqrt.s %0, %1" : "=f"(length) : "f"(distSq));
+        length = SqrtF(distSq);
         k = 1.0f / length;
     } else {
         k = 1.0f;
@@ -12347,8 +12345,7 @@ extern "C" bool testPointLightReach(float* point, float* n, tLightRecord* forceS
         return false;
     }
     float length;
-    // PORT: sqrt.s (sqrtf without errno check)
-    __asm__("sqrt.s %0, %1" : "=f"(length) : "f"(distSq));
+    length = SqrtF(distSq);
     *dist = length;
     float k = 1.0f / length;
     *inv = k;

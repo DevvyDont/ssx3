@@ -624,8 +624,7 @@ void tActiveAvalancheNode::calculateScale(float currTime)
         m_emitterAlphaScale = fadeOut;
         m_objectScale = fadeOut;
         if (fadeOut > 0.0f) {
-            // PORT: sqrt.s (sqrtf without errno check)
-            __asm__("sqrt.s %0, %1" : "=f"(fadeOut) : "f"(fadeOut));
+            fadeOut = SqrtF(fadeOut);
             m_objectScale = fadeOut;
         }
     }

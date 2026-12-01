@@ -3506,8 +3506,7 @@ void cPlayerIndicatorFX::update()
     float newPhase = PulseAng + kBeamPulseRate * 0.01666666753590107f;
     float turns = newPhase * 0.15915493667125702f + half;
     float wholeTurns;
-    // PORT: FPU-only float->int->float round trip (floor helper); no C cast reproduces it.
-    __asm__("cvt.w.s %0,%1\n\tcvt.s.w %0,%0" : "=f"(wholeTurns) : "f"(turns));
+    wholeTurns = TruncF(turns);
     if (turns < wholeTurns) wholeTurns -= 1.0f;
     float wrapped = newPhase - wholeTurns * 6.2831854820251465f;
     PulseAng = wrapped;

@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "eefpu.h"
 #include "vu0.h"
 #include "render/bxps2tex.h"
 #include "visualfx/worldlightman.h"
@@ -150,8 +151,7 @@ static inline sV3_DC70 Normalize_DC70(float x, float y, float z)
 {
     float d2 = x * x + y * y + z * z;
     float d;
-    // PORT: sqrt.s (sqrtf without errno check)
-    __asm__("sqrt.s %0, %1" : "=f"(d) : "f"(d2));
+    d = SqrtF(d2);
     if (d != 0.0f) {
         float k = 1.0f / d;
         return sV3_DC70(x * k, y * k, z * k);
@@ -881,8 +881,7 @@ extern "C" t4Matrix* cPlants_getDeformationMatrix(float* pos)
 {
     float distSq = pos[0] * pos[0] + pos[1] * pos[1];
     float dist;
-    // PORT: sqrt.s (sqrtf without errno check)
-    __asm__("sqrt.s %0, %1" : "=f"(dist) : "f"(distSq));
+    dist = SqrtF(distSq);
     int i = (int)(cPlants_m_PositionScale * dist);
     return &cPlants_m_meshDeformationMatrixList[i % 8];
 }

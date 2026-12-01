@@ -1,4 +1,5 @@
 #include "common.h"
+#include "eefpu.h"
 #include "vu0.h"
 #include "render/particle.h"
 #include "be/beinterface.h"
@@ -668,8 +669,7 @@ bool cWorldLightMan::CalcLightDist(const t4Vector* point, tLightRecord* light, f
         return false;
     }
     if (distSq != 0.0f) {
-        // PORT: sqrt.s (sqrtf without errno check)
-        __asm__("sqrt.s %0, %1" : "=f"(dist) : "f"(distSq));
+        dist = SqrtF(distSq);
         inv = 1.0f / dist;
     } else {
         inv = 1.0f;

@@ -696,8 +696,7 @@ extern "C" void fSinCos(float* sout, float* cout, float x)
         quadrantF += 0.5f;
     int quadrant;
     float fq;
-    // PORT: PS2 float->int->float round trip kept in the FPU (cvt.w.s / mfc1 / cvt.s.w).
-    __asm__("cvt.w.s %0, %0\n\tmfc1 %1, %0\n\tcvt.s.w %0, %0" : "+f"(quadrantF), "=r"(quadrant));
+    quadrant = TruncFInPlace(quadrantF);
     fq = quadrantF;
     x = x - fq * 1.5707963705062866f;
     float x2 = x * x;
@@ -709,8 +708,7 @@ extern "C" void fSinCos(float* sout, float* cout, float x)
     sinPart = (sinPart + 1.0f) * x;
     float cosSq = 1.0f - sinPart * sinPart;
     float cosPart;
-    // PORT: sqrt.s (sqrtf without errno check)
-    __asm__("sqrt.s %0, %1" : "=f"(cosPart) : "f"(cosSq));
+    cosPart = SqrtF(cosSq);
     switch (quadrant & 3)
     {
     case kNoTurn:
@@ -755,8 +753,7 @@ extern "C" float fSin(float x)
         quadrantF += 0.5f;
     int quadrant;
     float fq;
-    // PORT: PS2 float->int->float round trip kept in the FPU (cvt.w.s / mfc1 / cvt.s.w).
-    __asm__("cvt.w.s %0, %0\n\tmfc1 %1, %0\n\tcvt.s.w %0, %0" : "+f"(quadrantF), "=r"(quadrant));
+    quadrant = TruncFInPlace(quadrantF);
     fq = quadrantF;
     x = x - fq * 1.5707963705062866f;
     float x2 = x * x;
@@ -805,8 +802,7 @@ extern "C" float fCos(float x)
         quadrantF += 0.5f;
     int quadrant;
     float fq;
-    // PORT: PS2 float->int->float round trip kept in the FPU (cvt.w.s / mfc1 / cvt.s.w).
-    __asm__("cvt.w.s %0, %0\n\tmfc1 %1, %0\n\tcvt.s.w %0, %0" : "+f"(quadrantF), "=r"(quadrant));
+    quadrant = TruncFInPlace(quadrantF);
     fq = quadrantF;
     x = x - fq * 1.5707963705062866f;
     float x2 = x * x;

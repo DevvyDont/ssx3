@@ -1220,8 +1220,7 @@ float cChunkResolve::calcMaxLightDistance(tLightRecord* light, float divisor)
         return ratio * 100.0f;
     case DECAY_EXPONENTIAL2: {
         float root;
-        // PORT: sqrt.s (sqrtf without errno check)
-        __asm__("sqrt.s %0, %1" : "=f"(root) : "f"(ratio));
+        root = SqrtF(ratio);
         return root * 100.0f;
     }
     case DECAY_EXPONENTIAL3:

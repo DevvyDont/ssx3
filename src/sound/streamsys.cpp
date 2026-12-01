@@ -1858,8 +1858,7 @@ void cBankMonitorInstance::SetLastDistance(cBankMonitor* Monitor)
     SNDPLAYOPTS opts;
     float distance;
     float distSq = Monitor->Calc3DPos(this, &opts);
-    // PORT: sqrt.s (sqrtf without errno check)
-    __asm__("sqrt.s %0, %1" : "=f"(distance) : "f"(distSq));
+    distance = SqrtF(distSq);
     mLastDist = distance;
 }
 #endif

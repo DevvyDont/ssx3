@@ -2161,8 +2161,7 @@ void cAI::UpdateGroupAI()
             float dx = delta.x;
             float dy = delta.y;
             float sq = dx * dx + dy * dy;
-            // PORT: sqrt.s (sqrtf without errno check)
-            __asm__("sqrt.s %0, %1" : "=f"(dist) : "f"(sq));
+            dist = SqrtF(sq);
             float ang = atan2_0010F560(dy, dx);
             Riders[i]->mRelations[j].mDistance = dist;
             Riders[j]->mRelations[i].mDistance = dist;

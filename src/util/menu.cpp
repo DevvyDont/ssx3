@@ -3272,8 +3272,7 @@ cBXString prettyFloat(float value)
 {
     float logValue = logf(value) / logf(10.0f) + 4.3431620724732056e-05f;
     float logFloor;
-    // PORT: FPU-only float->int->float round trip (floor helper); no C cast reproduces it.
-    __asm__("cvt.w.s %0,%1\n\tcvt.s.w %0,%0" : "=f"(logFloor) : "f"(logValue));
+    logFloor = TruncF(logValue);
     if (logValue < logFloor) logFloor -= 1.0f;
     int n = (int)logFloor;
     const char* fmt;
@@ -4737,8 +4736,7 @@ static inline void normalize(t3Vector& out, const t3Vector& v)
 {
     float d = v.x * v.x + v.y * v.y + v.z * v.z;
     float len;
-    // PORT: sqrt.s (sqrtf without errno check)
-    __asm__("sqrt.s %0, %1" : "=f"(len) : "f"(d));
+    len = SqrtF(d);
     if (len != 0.0f) {
         float inv = 1.0f / len;
         out.x = v.x * inv;

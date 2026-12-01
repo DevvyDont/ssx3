@@ -16,6 +16,7 @@
 //
 // Variant suffixes:
 //   EarlyClobber  the result is an early-clobber output ("=&f"): it never shares a register with the input
+//   InPlace       updates its argument, passed as one "+f" operand
 
 
 /** The absolute value of x. */
@@ -63,6 +64,20 @@ static inline float TruncFEarlyClobber(float x)
     return r;
 #else
     return (float)(int)x;
+#endif
+}
+
+/** x = TruncF(x), in place; returns the truncated value as an int as well. */
+static inline int TruncFInPlace(float& x)
+{
+#if EE_INLINE_ASM
+    int q;
+    __asm__("cvt.w.s %0, %0\n\tmfc1 %1, %0\n\tcvt.s.w %0, %0" : "+f"(x), "=r"(q));
+    return q;
+#else
+    int q = (int)x;
+    x = (float)q;
+    return q;
 #endif
 }
 
