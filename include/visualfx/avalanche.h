@@ -273,6 +273,7 @@ struct tActiveAvalancheNode {
     static void operator delete(void* p) { operator_delete((int*)p); }
 };
 
+HOST_OWN_LAYOUT(tActiveAvalancheNode); // runtime-only (the replay saves ids / times); polymorphic m_emitter
 CHECK_OFFSET(tActiveAvalancheNode, m_lastKeyFrame, 0x000);
 CHECK_OFFSET(tActiveAvalancheNode, unk_004, 0x004);
 CHECK_OFFSET(tActiveAvalancheNode, m_lastKeyFramePosition, 0x010);

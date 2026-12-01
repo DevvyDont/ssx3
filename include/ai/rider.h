@@ -489,6 +489,7 @@ struct cRiderState {
     /* 0x6B8 */ char unk_6B8[0x8];
 };
 
+HOST_OWN_LAYOUT(cRiderState); // runtime-only (cRider's base); adjacent bools DidPop / RidingFlexRail
 CHECK_SIZE(cRiderState, 0x6C0);
 
 struct tQuaternion;

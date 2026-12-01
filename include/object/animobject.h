@@ -32,6 +32,7 @@
 //       for the cAnimNode part also cAnimNode_* with this = +0x1C);
 //   [O] SSX On Tour's DWARF (cAnimObjectNodeState, cAnimNodeState, cAnimNode, cMoveNode chain, tMakeAnimObjectData).
 
+#include "common.h"
 #include "layout.h"
 #include "wscript/wscriptnull.h"
 #include "bx/math3d.h"
@@ -47,12 +48,13 @@ struct tMakeAnimObjectData;
 
 // The animated object's play state, in front of its cAnimNode (On Tour class cAnimObjectNodeState: 0x14 with byte
 // bools; retail 0x1C, its bools are words). [R] the replay ctor reads these 0x1C bytes, getNodeState returns them.
+// The replay stream copies them raw (and replays can be saved), so its bools are bool32: the PS2 layout on the host.
 struct cAnimObjectNodeState {
     short AnimType;                 // 0x00 [O]; [R] ctor1 sh the make-data Type (lhu +0x4); [U] updateNode switches on
                                     //      it (lh: 1 cycle, 2 oscillate, else once)
     char unk_002[0x2];              // 0x02 padding (On Tour keeps its two byte bools here)
-    bool AnimActive;                // 0x04 [O] bool (a word here); [R] ctor1 true (sw); [U] updateNode tests it (lw)
-    bool AnimComplete;              // 0x08 [O] bool (a word here); [R] ctor1 false (sw $0); [U] isComplete returns it,
+    bool32 AnimActive;              // 0x04 [O] bool (a word here); [R] ctor1 true (sw); [U] updateNode tests it (lw)
+    bool32 AnimComplete;            // 0x08 [O] bool (a word here); [R] ctor1 false (sw $0); [U] isComplete returns it,
                                     //      getAnimSpeed / updateNode test it, updateOnce sets it at the end
     int Delay;                      // 0x0C [O]; [R] ctor1 0; [U] updateNode counts it down (lw/sw); signal 100 stores
                                     //      (int)(arg * frame rate) (cvt.w.s + swc1: an int through the FPU)
