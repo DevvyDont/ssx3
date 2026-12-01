@@ -7186,25 +7186,14 @@ typedef int cPartQuad128 __attribute__((mode(TI)));
  * @param mat  the matrix to send (16-byte aligned)
  * @param pp  the packet cursor
  */
-// PORT: 64-bit `ulong` packet words and PS2-only VU0 asm (lqc2/sqc2 copy).
+// PORT: 64-bit `ulong` packet words.
 extern "C" void vif_appendMatrixUpload(void* mat, char** pp)
 {
     char* packet = *pp;
     *(cPartQuad128*)packet = 0x10000005;
     *(ulong*)(packet + 0x18) = (ulong)0x6C048005 << 32;
     *(ulong*)(packet + 0x10) = 0;
-    __asm__ __volatile__(
-        "lqc2      $vf1, 0x0(%0)\n"
-        "lqc2      $vf2, 0x10(%0)\n"
-        "lqc2      $vf3, 0x20(%0)\n"
-        "lqc2      $vf4, 0x30(%0)\n"
-        "sqc2      $vf1, 0x0(%1)\n"
-        "sqc2      $vf2, 0x10(%1)\n"
-        "sqc2      $vf3, 0x20(%1)\n"
-        "sqc2      $vf4, 0x30(%1)\n"
-        :
-        : "r"(mat), "r"(packet + 0x20)
-        : "memory");
+    Mat4CopySwappedVolatile(packet + 0x20, mat);
     *pp = packet + 0x60;
 }
 #endif
@@ -7270,7 +7259,7 @@ INCLUDE_ASM("render/particle", vif_appendObjectConstants);
  * @param flags  the flags word sent to the VU; bit 0 adds the vif_appendHeaderAndDataUpload upload
  * @param pp  the packet cursor
  */
-// PORT: 64-bit `ulong` packet words and PS2-only VU0 asm (lqc2/sqc2 copy).
+// PORT: 64-bit `ulong` packet words.
 extern "C" void vif_appendObjectConstants(void* self, sPartPktQuad* mat, sPartPktQuad* hdr, int scale, void* extraMat,
                               sPartPktQuad* src, int flags, char** pp)
 {
@@ -7278,18 +7267,7 @@ extern "C" void vif_appendObjectConstants(void* self, sPartPktQuad* mat, sPartPk
     *(cPartQuad128*)packet = 0x10000006;
     *(ulong*)(packet + 0x10) = 0x20000000;
     *(ulong*)(packet + 0x18) = 0x6C05800001000101;
-    __asm__ __volatile__(
-        "lqc2      $vf1, 0x0(%0)\n"
-        "lqc2      $vf2, 0x10(%0)\n"
-        "lqc2      $vf3, 0x20(%0)\n"
-        "lqc2      $vf4, 0x30(%0)\n"
-        "sqc2      $vf1, 0x0(%1)\n"
-        "sqc2      $vf2, 0x10(%1)\n"
-        "sqc2      $vf3, 0x20(%1)\n"
-        "sqc2      $vf4, 0x30(%1)\n"
-        :
-        : "r"(mat), "r"(packet + 0x20)
-        : "memory");
+    Mat4CopySwappedVolatile(packet + 0x20, mat);
     *(ulong*)(packet + 0x60) = 0;
     *(ulong*)(packet + 0x68) = (ulong)flags << 32;
     packet += 0x70;
@@ -7655,21 +7633,9 @@ struct sPtMatrix {
 struct sPtMatrixV {
     float m[4][4];
     sPtMatrixV() {}
-    // PORT: PS2-only VU0 inline asm (4x4 matrix copy through VU0 registers).
     sPtMatrixV(const sPtMatrixV& s)
     {
-        __asm__ __volatile__(
-            "lqc2      $vf1, 0x0(%1)\n"
-            "lqc2      $vf2, 0x10(%1)\n"
-            "lqc2      $vf3, 0x20(%1)\n"
-            "lqc2      $vf4, 0x30(%1)\n"
-            "sqc2      $vf1, 0x0(%0)\n"
-            "sqc2      $vf2, 0x10(%0)\n"
-            "sqc2      $vf3, 0x20(%0)\n"
-            "sqc2      $vf4, 0x30(%0)\n"
-            :
-            : "r"(this), "r"(&s)
-            : "memory");
+        Mat4CopyVolatile(this, &s);
     }
 } __attribute__((aligned(16)));
 
@@ -7914,21 +7880,9 @@ struct sQuad_1310 {
 struct sMat_1310 {
     float m[4][4];
     sMat_1310() {}
-    // PORT: PS2-only VU0 inline asm (4x4 matrix copy through VU0 registers).
     sMat_1310(const sMat_1310& s)
     {
-        __asm__ __volatile__(
-            "lqc2      $vf1, 0x0(%1)\n"
-            "lqc2      $vf2, 0x10(%1)\n"
-            "lqc2      $vf3, 0x20(%1)\n"
-            "lqc2      $vf4, 0x30(%1)\n"
-            "sqc2      $vf1, 0x0(%0)\n"
-            "sqc2      $vf2, 0x10(%0)\n"
-            "sqc2      $vf3, 0x20(%0)\n"
-            "sqc2      $vf4, 0x30(%0)\n"
-            :
-            : "r"(this), "r"(&s)
-            : "memory");
+        Mat4CopyVolatile(this, &s);
     }
 } __attribute__((aligned(16)));
 
@@ -8077,21 +8031,9 @@ struct sQuad_16F0 {
 struct sMat_16F0 {
     float m[4][4];
     sMat_16F0() {}
-    // PORT: PS2-only VU0 inline asm (4x4 matrix copy through VU0 registers).
     sMat_16F0(const sMat_16F0& s)
     {
-        __asm__ __volatile__(
-            "lqc2      $vf1, 0x0(%1)\n"
-            "lqc2      $vf2, 0x10(%1)\n"
-            "lqc2      $vf3, 0x20(%1)\n"
-            "lqc2      $vf4, 0x30(%1)\n"
-            "sqc2      $vf1, 0x0(%0)\n"
-            "sqc2      $vf2, 0x10(%0)\n"
-            "sqc2      $vf3, 0x20(%0)\n"
-            "sqc2      $vf4, 0x30(%0)\n"
-            :
-            : "r"(this), "r"(&s)
-            : "memory");
+        Mat4CopyVolatile(this, &s);
     }
 } __attribute__((aligned(16)));
 
@@ -10128,21 +10070,9 @@ struct sPtGfx_5C10 {
 struct sMat_5C10 {
     float m[4][4];
     sMat_5C10() {}
-    // PORT: PS2-only VU0 inline asm (4x4 matrix copy through VU0 registers).
     sMat_5C10(const sMat_5C10& s)
     {
-        __asm__ __volatile__(
-            "lqc2      $vf1, 0x0(%1)\n"
-            "lqc2      $vf2, 0x10(%1)\n"
-            "lqc2      $vf3, 0x20(%1)\n"
-            "lqc2      $vf4, 0x30(%1)\n"
-            "sqc2      $vf1, 0x0(%0)\n"
-            "sqc2      $vf2, 0x10(%0)\n"
-            "sqc2      $vf3, 0x20(%0)\n"
-            "sqc2      $vf4, 0x30(%0)\n"
-            :
-            : "r"(this), "r"(&s)
-            : "memory");
+        Mat4CopyVolatile(this, &s);
     }
 } __attribute__((aligned(16)));
 
@@ -12024,37 +11954,13 @@ INCLUDE_ASM("render/particle", cIrradiance_addSunTerm);
 struct sMat_9CB8 {
     t4Vector r[4];
     sMat_9CB8() {}
-    // PORT: PS2-only VU0 inline asm (4x4 matrix copy through VU0 registers).
     sMat_9CB8(const sMat_9CB8& s)
     {
-        __asm__ __volatile__(
-            "lqc2      $vf1, 0x0(%1)\n"
-            "lqc2      $vf2, 0x10(%1)\n"
-            "lqc2      $vf3, 0x20(%1)\n"
-            "lqc2      $vf4, 0x30(%1)\n"
-            "sqc2      $vf1, 0x0(%0)\n"
-            "sqc2      $vf2, 0x10(%0)\n"
-            "sqc2      $vf3, 0x20(%0)\n"
-            "sqc2      $vf4, 0x30(%0)\n"
-            :
-            : "r"(this), "r"(&s)
-            : "memory");
+        Mat4CopyVolatile(this, &s);
     }
-    // PORT: PS2-only VU0 inline asm (4x4 matrix copy through VU0 registers).
     sMat_9CB8& operator=(const sMat_9CB8& s)
     {
-        __asm__ __volatile__(
-            "lqc2      $vf1, 0x0(%1)\n"
-            "lqc2      $vf2, 0x10(%1)\n"
-            "lqc2      $vf3, 0x20(%1)\n"
-            "lqc2      $vf4, 0x30(%1)\n"
-            "sqc2      $vf1, 0x0(%0)\n"
-            "sqc2      $vf2, 0x10(%0)\n"
-            "sqc2      $vf3, 0x20(%0)\n"
-            "sqc2      $vf4, 0x30(%0)\n"
-            :
-            : "r"(this), "r"(&s)
-            : "memory");
+        Mat4CopyVolatile(this, &s);
         return *this;
     }
 };

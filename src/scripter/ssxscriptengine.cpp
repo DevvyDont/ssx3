@@ -2987,21 +2987,9 @@ struct sVec_27BB08 {
 
 struct sMat_27BB08 {
     float m[16];
-    // PORT: PS2-only VU0 inline asm (lqc2/sqc2 matrix copy); the PC port needs a plain 64-byte copy.
     sMat_27BB08& operator=(const sMat_27BB08& o)
     {
-        __asm__ __volatile__(
-            "lqc2      $vf1, 0x0(%1)\n"
-            "lqc2      $vf2, 0x10(%1)\n"
-            "lqc2      $vf3, 0x20(%1)\n"
-            "lqc2      $vf4, 0x30(%1)\n"
-            "sqc2      $vf1, 0x0(%0)\n"
-            "sqc2      $vf2, 0x10(%0)\n"
-            "sqc2      $vf3, 0x20(%0)\n"
-            "sqc2      $vf4, 0x30(%0)\n"
-            :
-            : "r"(this), "r"(&o)
-            : "memory");
+        Mat4CopyVolatile(this, &o);
         return *this;
     }
 } __attribute__((aligned(16)));
@@ -4476,28 +4464,13 @@ extern t4Matrix t4mat_Identity;
  *
  * @param viewIndex  the view (viewport) index
  */
-// PORT: PS2-only VU0 inline asm (lqc2/sqc2 matrix copy of t4mat_Identity, likely identity);
-// the PC port needs a plain 64-byte copy.
 cScriptObjCamera::cScriptObjCamera(int viewIndex) : cScriptObject(keScriptObjectType_Camera)
 {
     mPlayerID = -1;
     mpCameraManager = 0;
     mpCameraEntity = 0;
     mWeight = 0.0f;
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"((char*)&mBaseTransform), "r"(&t4mat_Identity)
-        : "memory");
+    Mat4CopySetReorderVolatile(&mBaseTransform, &t4mat_Identity);
     mViewIndex = viewIndex;
     mBaseRotX = 0.0f;
     mBaseRotY = 0.0f;
@@ -4535,8 +4508,6 @@ extern t4Matrix t4mat_Identity;
  *
  * @param anim  the camera entity (cScriptEntityCamera), or 0
  */
-// PORT: PS2-only VU0 inline asm (lqc2/sqc2 matrix copy of t4mat_Identity, likely identity);
-// the PC port needs a plain 64-byte copy.
 void cScriptObjCamera::SetCameraEntity(void* anim)
 {
     if (anim != 0) {
@@ -4548,20 +4519,7 @@ void cScriptObjCamera::SetCameraEntity(void* anim)
         mPlayerID = id;
         OnStartObjectUse(id);
     } else if (mpCameraEntity != 0) {
-        __asm__ __volatile__(
-            ".set noreorder\n"
-            "lqc2      $vf1, 0x0(%1)\n"
-            "lqc2      $vf2, 0x10(%1)\n"
-            "lqc2      $vf3, 0x20(%1)\n"
-            "lqc2      $vf4, 0x30(%1)\n"
-            "sqc2      $vf1, 0x0(%0)\n"
-            "sqc2      $vf2, 0x10(%0)\n"
-            "sqc2      $vf3, 0x20(%0)\n"
-            "sqc2      $vf4, 0x30(%0)\n"
-            ".set reorder\n"
-            :
-            : "r"((char*)&mBaseTransform), "r"(&t4mat_Identity)
-            : "memory");
+        Mat4CopySetReorderVolatile(&mBaseTransform, &t4mat_Identity);
         mBaseRotX = 0.0f;
         mBaseRotY = 0.0f;
         mBaseRotZ = 0.0f;
@@ -5025,26 +4983,11 @@ extern t4Matrix t4mat_Identity;
  * Clears mpAnimBankInfo and mpSoundBankInfo, copies t4mat_Identity into mBaseTransform and zeroes mBaseRotX/Y/Z.
  * cRider_cRider builds the rider's embedded one with it.
  */
-// PORT: PS2-only VU0 inline asm (lqc2/sqc2 matrix copy of t4mat_Identity, likely identity);
-// the PC port needs a plain 64-byte copy.
 cScriptObjRider::cScriptObjRider() : cScriptObject(keScriptObjectType_Rider)
 {
     mpAnimBankInfo = 0;
     mpSoundBankInfo = 0;
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(&mBaseTransform), "r"(&t4mat_Identity)
-        : "memory");
+    Mat4CopySetReorderVolatile(&mBaseTransform, &t4mat_Identity);
     mBaseRotX = 0.0f;
     mBaseRotY = 0.0f;
     mBaseRotZ = 0.0f;
@@ -5234,25 +5177,10 @@ extern t4Matrix t4mat_Identity;
  *
  * @param playerID  the player that stops using the object
  */
-// PORT: PS2-only VU0 inline asm (lqc2/sqc2 matrix copy of t4mat_Identity, likely identity);
-// the PC port needs a plain 64-byte copy.
 void cScriptObjRider::OnEndObjectUse(int playerID)
 {
     cScriptObject::OnEndObjectUse(playerID);
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"((char*)&mBaseTransform), "r"(&t4mat_Identity)
-        : "memory");
+    Mat4CopySetReorderVolatile(&mBaseTransform, &t4mat_Identity);
     mBaseRotX = 0.0f;
     mBaseRotY = 0.0f;
     mBaseRotZ = 0.0f;

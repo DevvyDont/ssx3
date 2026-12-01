@@ -1209,21 +1209,9 @@ struct t4Vector;
 struct sWsMat_4888 {
     t4Vector row[4];
     sWsMat_4888() {}
-    // PORT: PS2-only VU0 inline asm (4x4 matrix copy through VU0 registers).
     sWsMat_4888(const sWsMat_4888& s)
     {
-        __asm__ __volatile__(
-            "lqc2      $vf1, 0x0(%1)\n"
-            "lqc2      $vf2, 0x10(%1)\n"
-            "lqc2      $vf3, 0x20(%1)\n"
-            "lqc2      $vf4, 0x30(%1)\n"
-            "sqc2      $vf1, 0x0(%0)\n"
-            "sqc2      $vf2, 0x10(%0)\n"
-            "sqc2      $vf3, 0x20(%0)\n"
-            "sqc2      $vf4, 0x30(%0)\n"
-            :
-            : "r"(this), "r"(&s)
-            : "memory");
+        Mat4CopyVolatile(this, &s);
     }
 };
 

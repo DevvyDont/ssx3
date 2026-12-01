@@ -1140,37 +1140,13 @@ struct sSmMat_AC20 {
                  const float& a01, const float& a11, const float& a21, const float& a31,
                  const float& a02, const float& a12, const float& a22, const float& a32,
                  const float& a03, const float& a13, const float& a23, const float& a33);
-    // PORT: PS2-only VU0 inline asm (lqc2/sqc2 matrix copy); the PC port needs a plain 64-byte copy.
     sSmMat_AC20(const sSmMat_AC20& o)
     {
-        __asm__ __volatile__(
-            "lqc2      $vf1, 0x0(%1)\n"
-            "lqc2      $vf2, 0x10(%1)\n"
-            "lqc2      $vf3, 0x20(%1)\n"
-            "lqc2      $vf4, 0x30(%1)\n"
-            "sqc2      $vf1, 0x0(%0)\n"
-            "sqc2      $vf2, 0x10(%0)\n"
-            "sqc2      $vf3, 0x20(%0)\n"
-            "sqc2      $vf4, 0x30(%0)\n"
-            :
-            : "r"(this), "r"(&o)
-            : "memory");
+        Mat4CopyVolatile(this, &o);
     }
-    // PORT: PS2-only VU0 inline asm (lqc2/sqc2 matrix copy); the PC port needs a plain 64-byte copy.
     sSmMat_AC20& operator=(const sSmMat_AC20& o)
     {
-        __asm__ __volatile__(
-            "lqc2      $vf1, 0x0(%1)\n"
-            "lqc2      $vf2, 0x10(%1)\n"
-            "lqc2      $vf3, 0x20(%1)\n"
-            "lqc2      $vf4, 0x30(%1)\n"
-            "sqc2      $vf1, 0x0(%0)\n"
-            "sqc2      $vf2, 0x10(%0)\n"
-            "sqc2      $vf3, 0x20(%0)\n"
-            "sqc2      $vf4, 0x30(%0)\n"
-            :
-            : "r"(this), "r"(&o)
-            : "memory");
+        Mat4CopyVolatile(this, &o);
         return *this;
     }
 } __attribute__((aligned(16)));

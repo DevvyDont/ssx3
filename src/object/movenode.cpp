@@ -1746,21 +1746,7 @@ extern sMoveQuad t4mat_Identity[];
 cPositionModifier::cPositionModifier(const t4Vector* pos)
 {
     Offset = *pos;
-    // PORT: PS2-only VU0 inline asm (4x4 matrix copy, t4mat_Identity -> this+0x50).
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"((char*)&Transform), "r"(t4mat_Identity)
-        : "memory");
+    Mat4CopySetReorderVolatile(&Transform, t4mat_Identity);
     RootTransformDirty = true;
     Transform.row[3] = Offset;
 }
@@ -1781,21 +1767,7 @@ cPositionModifier::cPositionModifier(t4Matrix* src)
 {
     t4Vector translation = src->row[3];
     Offset = translation;
-    // PORT: PS2-only VU0 inline asm (4x4 matrix copy, src -> this+0x50).
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"((char*)&Transform), "r"(((void*)src))
-        : "memory");
+    Mat4CopySetReorderVolatile(&Transform, src);
     RootTransformDirty = true;
 }
 #endif
@@ -1814,21 +1786,7 @@ INCLUDE_ASM("object/movenode", cPositionModifier_cPositionModifier2);
 cPositionModifier::cPositionModifier(cBxReplayFrame* stream)
 {
     stream->read((char*)&BoundBox, 0x40);
-    // PORT: PS2-only VU0 inline asm (4x4 matrix copy, t4mat_Identity -> this+0x50).
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"((char*)&Transform), "r"(t4mat_Identity)
-        : "memory");
+    Mat4CopySetReorderVolatile(&Transform, t4mat_Identity);
     RootTransformDirty = true;
 }
 #endif
@@ -2038,21 +1996,7 @@ cMagnetModifier::cMagnetModifier(tInstanceRecord* inst, t4Matrix* mat, float rad
     Being = -1;
     Time = 0.0f;
     AllowCollide = false;
-    // PORT: PS2-only VU0 inline asm (4x4 matrix copy, mat -> this+0x60).
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"((char*)&Transform), "r"(((void*)mat))
-        : "memory");
+    Mat4CopySetReorderVolatile(&Transform, mat);
     RootTransformDirty = 1;
     t4Vector translation = Transform.row[3];
     Offset = translation;
@@ -2205,26 +2149,11 @@ INCLUDE_ASM("object/movenode", cAvaSplineModifier_cAvaSplineModifier);
  *
  * @param src  instance record
  */
-// PORT: PS2-only VU0 inline asm (4x4 matrix copy, src+0x10 -> self+0x40); the PC
-// port needs a plain 64-byte copy.
 cAvaSplineModifier::cAvaSplineModifier(tInstanceRecord* src)
 {
     Instance = (tInstanceRecord*)src;
     Radius = 0.0f;
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"((char*)&Transform), "r"((char*)&src->m_fmTransform)
-        : "memory");
+    Mat4CopySetReorderVolatile(&Transform, &src->m_fmTransform);
 }
 #endif
 

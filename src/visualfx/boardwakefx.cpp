@@ -2030,21 +2030,9 @@ struct sVec1120 {
 
 struct sMat1120 {
     t4Vector v[4];
-    // PORT: PS2-only VU0 inline asm (lqc2/sqc2 matrix copy); the PC port needs a plain 64-byte copy.
     sMat1120(const sMat1120& o)
     {
-        __asm__ __volatile__(
-            "lqc2      $vf1, 0x0(%1)\n"
-            "lqc2      $vf2, 0x10(%1)\n"
-            "lqc2      $vf3, 0x20(%1)\n"
-            "lqc2      $vf4, 0x30(%1)\n"
-            "sqc2      $vf1, 0x0(%0)\n"
-            "sqc2      $vf2, 0x10(%0)\n"
-            "sqc2      $vf3, 0x20(%0)\n"
-            "sqc2      $vf4, 0x30(%0)\n"
-            :
-            : "r"(this), "r"(&o)
-            : "memory");
+        Mat4CopyVolatile(this, &o);
     }
 } __attribute__((aligned(16)));
 
@@ -4791,21 +4779,9 @@ INCLUDE_ASM("visualfx/boardwakefx", cSnowBox_render);
 // t4Matrix copied through the VU0 registers (lqc2/sqc2), as retail's inlined matrix copies.
 struct t4MatrixVu0 : t4Matrix {
     t4MatrixVu0() {}
-    // PORT: PS2-only VU0 inline asm (lqc2/sqc2 matrix copy); the PC port needs a plain 64-byte copy.
     t4MatrixVu0(const t4MatrixVu0& o)
     {
-        __asm__ __volatile__(
-            "lqc2      $vf1, 0x0(%1)\n"
-            "lqc2      $vf2, 0x10(%1)\n"
-            "lqc2      $vf3, 0x20(%1)\n"
-            "lqc2      $vf4, 0x30(%1)\n"
-            "sqc2      $vf1, 0x0(%0)\n"
-            "sqc2      $vf2, 0x10(%0)\n"
-            "sqc2      $vf3, 0x20(%0)\n"
-            "sqc2      $vf4, 0x30(%0)\n"
-            :
-            : "r"(this), "r"(&o)
-            : "memory");
+        Mat4CopyVolatile(this, &o);
     }
 };
 
@@ -5138,23 +5114,9 @@ INCLUDE_ASM("visualfx/boardwakefx", cSnowFall_render);
 
 // The view matrix copy: a t4Matrix assigned through the VU0 registers (lqc2/sqc2), as retail's inlined copy.
 struct t4MatrixVu0Set : t4Matrix {
-    // PORT: PS2-only VU0 inline asm (lqc2/sqc2 matrix copy); the PC port needs a plain 64-byte copy.
     t4MatrixVu0Set& operator=(const t4Matrix& o)
     {
-        __asm__ __volatile__(
-            ".set noreorder\n"
-            "lqc2      $vf1, 0x0(%1)\n"
-            "lqc2      $vf2, 0x10(%1)\n"
-            "lqc2      $vf3, 0x20(%1)\n"
-            "lqc2      $vf4, 0x30(%1)\n"
-            "sqc2      $vf1, 0x0(%0)\n"
-            "sqc2      $vf2, 0x10(%0)\n"
-            "sqc2      $vf3, 0x20(%0)\n"
-            "sqc2      $vf4, 0x30(%0)\n"
-            ".set reorder\n"
-            :
-            : "r"(this), "r"(&o)
-            : "memory");
+        Mat4CopySetReorderVolatile(this, &o);
         return *this;
     }
 };

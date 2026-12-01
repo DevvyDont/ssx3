@@ -1527,41 +1527,13 @@ struct sCtmV_FBB8 : t4Vector {
 struct sCtmM_FBB8 {
     float m[4][4];
     sCtmM_FBB8() {}
-    // PORT: PS2-only VU0 inline asm (64-byte matrix copy).
     sCtmM_FBB8(const sCtmM_FBB8& s)
     {
-        __asm__ __volatile__(
-            ".set noreorder\n"
-            "lqc2      $vf1, 0x0(%1)\n"
-            "lqc2      $vf2, 0x10(%1)\n"
-            "lqc2      $vf3, 0x20(%1)\n"
-            "lqc2      $vf4, 0x30(%1)\n"
-            "sqc2      $vf1, 0x0(%0)\n"
-            "sqc2      $vf2, 0x10(%0)\n"
-            "sqc2      $vf3, 0x20(%0)\n"
-            "sqc2      $vf4, 0x30(%0)\n"
-            ".set reorder\n"
-            :
-            : "r"(this), "r"(&s)
-            : "memory");
+        Mat4CopySetReorderVolatile(this, &s);
     }
-    // PORT: PS2-only VU0 inline asm (64-byte matrix copy).
     sCtmM_FBB8& operator=(const sCtmM_FBB8& s)
     {
-        __asm__ __volatile__(
-            ".set noreorder\n"
-            "lqc2      $vf1, 0x0(%1)\n"
-            "lqc2      $vf2, 0x10(%1)\n"
-            "lqc2      $vf3, 0x20(%1)\n"
-            "lqc2      $vf4, 0x30(%1)\n"
-            "sqc2      $vf1, 0x0(%0)\n"
-            "sqc2      $vf2, 0x10(%0)\n"
-            "sqc2      $vf3, 0x20(%0)\n"
-            "sqc2      $vf4, 0x30(%0)\n"
-            ".set reorder\n"
-            :
-            : "r"(this), "r"(&s)
-            : "memory");
+        Mat4CopySetReorderVolatile(this, &s);
         return *this;
     }
 } __attribute__((aligned(16)));
@@ -1809,41 +1781,13 @@ struct sCtmV {
 struct sCtmM {
     float m[4][4];
     sCtmM() {}
-    // PORT: PS2-only VU0 inline asm (64-byte matrix copy).
     sCtmM(const sCtmM& s)
     {
-        __asm__ __volatile__(
-            ".set noreorder\n"
-            "lqc2      $vf1, 0x0(%1)\n"
-            "lqc2      $vf2, 0x10(%1)\n"
-            "lqc2      $vf3, 0x20(%1)\n"
-            "lqc2      $vf4, 0x30(%1)\n"
-            "sqc2      $vf1, 0x0(%0)\n"
-            "sqc2      $vf2, 0x10(%0)\n"
-            "sqc2      $vf3, 0x20(%0)\n"
-            "sqc2      $vf4, 0x30(%0)\n"
-            ".set reorder\n"
-            :
-            : "r"(this), "r"(&s)
-            : "memory");
+        Mat4CopySetReorderVolatile(this, &s);
     }
-    // PORT: PS2-only VU0 inline asm (64-byte matrix copy).
     sCtmM& operator=(const sCtmM& s)
     {
-        __asm__ __volatile__(
-            ".set noreorder\n"
-            "lqc2      $vf1, 0x0(%1)\n"
-            "lqc2      $vf2, 0x10(%1)\n"
-            "lqc2      $vf3, 0x20(%1)\n"
-            "lqc2      $vf4, 0x30(%1)\n"
-            "sqc2      $vf1, 0x0(%0)\n"
-            "sqc2      $vf2, 0x10(%0)\n"
-            "sqc2      $vf3, 0x20(%0)\n"
-            "sqc2      $vf4, 0x30(%0)\n"
-            ".set reorder\n"
-            :
-            : "r"(this), "r"(&s)
-            : "memory");
+        Mat4CopySetReorderVolatile(this, &s);
         return *this;
     }
 } __attribute__((aligned(16)));

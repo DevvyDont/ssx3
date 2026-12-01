@@ -959,48 +959,6 @@ struct sV4c_DA70 {
     sV4c_DA70(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
 } __attribute__((aligned(16)));
 
-// PORT: PS2-only VU0 inline asm (unit quaternion + position -> 4x4 matrix).
-static inline void QuatPosToMtx_DA70(void* m, const t4Vector& q, const t4Vector& p)
-{
-    __asm__ __volatile__(
-        "lqc2       $vf4, %1\n"
-        "lqc2       $vf3, %2\n"
-        "vaddw.xyz  $vf1, $vf0, $vf0w\n"
-        "vadd.xyz   $vf5, $vf4, $vf4\n"
-        "vsub.w     $vf10, $vf10, $vf10\n"
-        "vsub.w     $vf11, $vf11, $vf11\n"
-        "vsub.w     $vf12, $vf12, $vf12\n"
-        "vmul.xyz   $vf6, $vf5, $vf4\n"
-        "vmulw.xyz  $vf7, $vf5, $vf4w\n"
-        "vopmula.xyz ACC, $vf5, $vf4\n"
-        "vmadd.xyz  $vf8, $vf0, $vf0\n"
-        "vsubay.x   ACC, $vf1, $vf6y\n"
-        "vmsubz.x   $vf10, $vf1, $vf6z\n"
-        "vsubaz.y   ACC, $vf1, $vf6z\n"
-        "vmsubx.y   $vf11, $vf1, $vf6x\n"
-        "vsubax.z   ACC, $vf1, $vf6x\n"
-        "vmsuby.z   $vf12, $vf1, $vf6y\n"
-        "vaddaz.y   ACC, $vf0, $vf8z\n"
-        "vmaddz.y   $vf10, $vf1, $vf7z\n"
-        "vaddax.z   ACC, $vf0, $vf8x\n"
-        "vmaddx.z   $vf11, $vf1, $vf7x\n"
-        "vaddax.y   ACC, $vf0, $vf8x\n"
-        "vmsubx.y   $vf12, $vf1, $vf7x\n"
-        "vadday.z   ACC, $vf0, $vf8y\n"
-        "vmsuby.z   $vf10, $vf1, $vf7y\n"
-        "vaddaz.x   ACC, $vf0, $vf8z\n"
-        "vmsubz.x   $vf11, $vf1, $vf7z\n"
-        "vadday.x   ACC, $vf0, $vf8y\n"
-        "vmaddy.x   $vf12, $vf1, $vf7y\n"
-        "sqc2       $vf3, 0x30(%0)\n"
-        "sqc2       $vf10, 0x0(%0)\n"
-        "sqc2       $vf11, 0x10(%0)\n"
-        "sqc2       $vf12, 0x20(%0)\n"
-        :
-        : "r"(m), "m"(q), "m"(p)
-        : "memory");
-}
-
 struct sFlags_DA70 {
     char pad0[0x8];
     unsigned int b0 : 1;
@@ -1073,7 +1031,7 @@ extern "C" char* cRollerModifier_cRollerModifier(cRollerModifier* self, tAddRoll
     }
     *(&self->Pose) = x;
     tPose y = cRollerModifier_getBodyPose_DA70(((char*)self));
-    QuatPosToMtx_DA70(&self->Transform, y.Q, y.P);
+    QuatPosToMat4Volatile(&self->Transform, y.Q, y.P);
     self->updateMOI();
     cRigidBody_updateImplicit((cRigidBody*)&self->Pose);
     self->ContactElastic = 0.10000000149011612f;
@@ -1238,7 +1196,7 @@ cRollerModifier* cRollerModifier::cRollerModifier1(cBxReplayFrame* stream)
     InvBodyMOI.m[7] *= 0.5f;
     InvBodyMOI.m[8] *= 0.5f;
     tPose x = cRollerModifier_getBodyPose_DA70(this);
-    QuatPosToMtx_DA70(&Transform, x.Q, x.P);
+    QuatPosToMat4Volatile(&Transform, x.Q, x.P);
     SphereTree_TransformAbs(((char*)&SphTree), &Transform, 1.0f);
     updateMOI();
     cRigidBody_updateImplicit((cRigidBody*)&Pose);
@@ -1269,47 +1227,6 @@ void cRollerModifier::writeToReplayFrame(cBxReplayFrame* obj)
 //100%
 INCLUDE_ASM("object/railmodifier", cRollerModifier_updateMOI);
 #ifdef SKIP_ASM
-
-// PORT: PS2-only VU0 inline asm (unit quaternion -> 4x4 rotation matrix, row 3 = (0,0,0,1)).
-static inline void QuatToMtx_E248(t4Matrix& m, const t4Vector& q)
-{
-    __asm__ __volatile__(
-        "lqc2       $vf4, %1\n"
-        "vaddw.xyz  $vf1, $vf0, $vf0w\n"
-        "vadd.xyz   $vf5, $vf4, $vf4\n"
-        "vsub.w     $vf10, $vf10, $vf10\n"
-        "vsub.w     $vf11, $vf11, $vf11\n"
-        "vsub.w     $vf12, $vf12, $vf12\n"
-        "vmul.xyz   $vf6, $vf5, $vf4\n"
-        "vmulw.xyz  $vf7, $vf5, $vf4w\n"
-        "vopmula.xyz ACC, $vf5, $vf4\n"
-        "vmadd.xyz  $vf8, $vf0, $vf0\n"
-        "vsubay.x   ACC, $vf1, $vf6y\n"
-        "vmsubz.x   $vf10, $vf1, $vf6z\n"
-        "vsubaz.y   ACC, $vf1, $vf6z\n"
-        "vmsubx.y   $vf11, $vf1, $vf6x\n"
-        "vsubax.z   ACC, $vf1, $vf6x\n"
-        "vmsuby.z   $vf12, $vf1, $vf6y\n"
-        "vaddaz.y   ACC, $vf0, $vf8z\n"
-        "vmaddz.y   $vf10, $vf1, $vf7z\n"
-        "vaddax.z   ACC, $vf0, $vf8x\n"
-        "vmaddx.z   $vf11, $vf1, $vf7x\n"
-        "vaddax.y   ACC, $vf0, $vf8x\n"
-        "vmsubx.y   $vf12, $vf1, $vf7x\n"
-        "vadday.z   ACC, $vf0, $vf8y\n"
-        "vmsuby.z   $vf10, $vf1, $vf7y\n"
-        "vaddaz.x   ACC, $vf0, $vf8z\n"
-        "vmsubz.x   $vf11, $vf1, $vf7z\n"
-        "vadday.x   ACC, $vf0, $vf8y\n"
-        "vmaddy.x   $vf12, $vf1, $vf7y\n"
-        "sqc2       $vf0, 0x30(%0)\n"
-        "sqc2       $vf10, 0x0(%0)\n"
-        "sqc2       $vf11, 0x10(%0)\n"
-        "sqc2       $vf12, 0x20(%0)\n"
-        :
-        : "r"(&m), "m"(q)
-        : "memory");
-}
 
 // The 3x3 rotation part of a 4x4 matrix.
 static inline t3Matrix Get33_E248(const t4Matrix& m)
@@ -1377,7 +1294,7 @@ static inline t3Matrix MulI_E248(const t3Matrix& a, const cRollerModifier* body)
 void cRollerModifier::updateMOI()
 {
     t4Matrix rotMat4;
-    QuatToMtx_E248(rotMat4, Pose.Q);
+    QuatToMat4Volatile(rotMat4, Pose.Q);
     t3Matrix rot;
     t3Matrix rotT;
     rotT = Get33_E248(rotMat4);
@@ -2142,21 +2059,7 @@ t4Matrix* cUVScrollModifier::getTextureMat(t4Matrix* mat)
         mat->row[2].w = zeroF;
         mat->row[3].w = one;
         } else {
-        // PORT: PS2-only VU0 inline asm (4x4 matrix copy, identity -> m).
-        __asm__ __volatile__(
-            ".set noreorder\n"
-            "lqc2      $vf1, 0x0(%1)\n"
-            "lqc2      $vf2, 0x10(%1)\n"
-            "lqc2      $vf3, 0x20(%1)\n"
-            "lqc2      $vf4, 0x30(%1)\n"
-            "sqc2      $vf1, 0x0(%0)\n"
-            "sqc2      $vf2, 0x10(%0)\n"
-            "sqc2      $vf3, 0x20(%0)\n"
-            "sqc2      $vf4, 0x30(%0)\n"
-            ".set reorder\n"
-            :
-            : "r"(mat), "r"(t4mat_Identity_35FC20)
-            : "memory");
+        Mat4CopySetReorderVolatile(mat, t4mat_Identity_35FC20);
     }
     mat->row[3].x = UV.x;
     mat->row[3].y = UV.y;
@@ -4768,23 +4671,9 @@ extern t4Matrix t4mat_Identity;
 /**
  * Resets a mesh animation frame's FrameMatrix (+0x90) to t4mat_Identity.
  */
-// PORT: PS2-only VU0 inline asm (lqc2/sqc2 matrix copy); the PC port needs a plain 64-byte copy.
 void cMeshAnimFrame::init()
 {
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"((char*)&FrameMatrix), "r"(&t4mat_Identity)
-        : "memory");
+    Mat4CopySetReorderVolatile(&FrameMatrix, &t4mat_Identity);
 }
 #endif
 

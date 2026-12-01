@@ -381,49 +381,6 @@ INCLUDE_ASM("camera/cameraalgorithms", cSimpleCamera_updateCamMat);
 
 extern char CamAxisFlip[];
 
-// PORT: PS2-only VU0 inline asm (unit quaternion -> rotation matrix, row 3 = identity).
-static inline void vu0QuatToMtx_D928(void* m, const t4Vector& q)
-{
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2       $vf4, %1\n"
-        "vaddw.xyz  $vf1, $vf0, $vf0w\n"
-        "vadd.xyz   $vf5, $vf4, $vf4\n"
-        "vsub.w     $vf10, $vf10, $vf10\n"
-        "vsub.w     $vf11, $vf11, $vf11\n"
-        "vsub.w     $vf12, $vf12, $vf12\n"
-        "vmul.xyz   $vf6, $vf5, $vf4\n"
-        "vmulw.xyz  $vf7, $vf5, $vf4w\n"
-        "vopmula.xyz ACC, $vf5, $vf4\n"
-        "vmadd.xyz  $vf8, $vf0, $vf0\n"
-        "vsubay.x   ACC, $vf1, $vf6y\n"
-        "vmsubz.x   $vf10, $vf1, $vf6z\n"
-        "vsubaz.y   ACC, $vf1, $vf6z\n"
-        "vmsubx.y   $vf11, $vf1, $vf6x\n"
-        "vsubax.z   ACC, $vf1, $vf6x\n"
-        "vmsuby.z   $vf12, $vf1, $vf6y\n"
-        "vaddaz.y   ACC, $vf0, $vf8z\n"
-        "vmaddz.y   $vf10, $vf1, $vf7z\n"
-        "vaddax.z   ACC, $vf0, $vf8x\n"
-        "vmaddx.z   $vf11, $vf1, $vf7x\n"
-        "vaddax.y   ACC, $vf0, $vf8x\n"
-        "vmsubx.y   $vf12, $vf1, $vf7x\n"
-        "vadday.z   ACC, $vf0, $vf8y\n"
-        "vmsuby.z   $vf10, $vf1, $vf7y\n"
-        "vaddaz.x   ACC, $vf0, $vf8z\n"
-        "vmsubz.x   $vf11, $vf1, $vf7z\n"
-        "vadday.x   ACC, $vf0, $vf8y\n"
-        "vmaddy.x   $vf12, $vf1, $vf7y\n"
-        "sqc2       $vf0, 0x30(%0)\n"
-        "sqc2       $vf10, 0x0(%0)\n"
-        "sqc2       $vf11, 0x10(%0)\n"
-        "sqc2       $vf12, 0x20(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(m), "m"(q)
-        : "memory");
-}
-
 /**
  * Rebuilds CamMat from Pose: the axis-flip matrix CamAxisFlip times the rotation of Pose's quaternion, translated by
  * minus Pose's position (w = 1). Direction is not updated.
@@ -433,7 +390,7 @@ void cSimpleCamera::updateCamMat()
     char* view = (char*)&CamMat;
     Mat4CopySetReorderVolatile(view, CamAxisFlip);
     t4Matrix rot;
-    vu0QuatToMtx_D928(&rot, Pose.Q);
+    QuatToMat4SetReorderVolatile(&rot, Pose.Q);
     Mat4MulSetReorderVolatile(view, view, &rot);
     t4Vector invTranslation;
     t4Vector neg;

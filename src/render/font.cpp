@@ -3679,23 +3679,9 @@ INCLUDE_ASM("render/font", cPS2GraphicsMan_sViewportStack_operatorE);
 
 struct sMat50C0 {
     float m[16];
-    // PORT: PS2-only VU0 inline asm (lqc2/sqc2 matrix copy); the PC port needs a plain 64-byte copy.
     sMat50C0& operator=(const sMat50C0& o)
     {
-        __asm__ __volatile__(
-            ".set noreorder\n"
-            "lqc2      $vf1, 0x0(%1)\n"
-            "lqc2      $vf2, 0x10(%1)\n"
-            "lqc2      $vf3, 0x20(%1)\n"
-            "lqc2      $vf4, 0x30(%1)\n"
-            "sqc2      $vf1, 0x0(%0)\n"
-            "sqc2      $vf2, 0x10(%0)\n"
-            "sqc2      $vf3, 0x20(%0)\n"
-            "sqc2      $vf4, 0x30(%0)\n"
-            ".set reorder\n"
-            :
-            : "r"(this), "r"(&o)
-            : "memory");
+        Mat4CopySetReorderVolatile(this, &o);
         return *this;
     }
 } __attribute__((aligned(16)));
@@ -3912,24 +3898,10 @@ extern "C" void cPS2GraphicsMan_updateNetMat(cPS2GraphicsMan* self);
  * @param out  receives the matrix
  * @return @p out
  */
-// PORT: PS2-only VU0 inline asm (lqc2/sqc2 matrix copy); the PC port needs a plain 64-byte copy.
 extern "C" void* cPS2GraphicsMan_GetNetMatrix(void* out, cPS2GraphicsMan* self)
 {
     self->updateNetMat();
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(out), "r"((char*)&self->mNetMatrix)
-        : "memory");
+    Mat4CopySetReorderVolatile(out, &self->mNetMatrix);
     return out;
 }
 #endif
@@ -4435,24 +4407,10 @@ INCLUDE_ASM("render/font", cPS2GraphicsMan_PushView);
  * Pushes the view matrix stack: copies the top matrix (mCurrentView) into the next 0x40-byte slot with VU0, advances
  * mCurrentView to it and increments mViewStackIdx. No overflow check.
  */
-// PORT: PS2-only VU0 inline asm (lqc2/sqc2 matrix copy); the PC port needs a plain 64-byte copy.
 void cPS2GraphicsMan::PushView()
 {
     t4Matrix* top = mCurrentView;
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(top + 1), "r"(top)
-        : "memory");
+    Mat4CopySetReorderVolatile(top + 1, top);
     mCurrentView++;
     mViewStackIdx += 1;
 }
@@ -4643,23 +4601,9 @@ INCLUDE_ASM("render/font", cPS2GraphicsMan_SetView1);
  *
  * @param viewMat  the view matrix to load
  */
-// PORT: PS2-only VU0 inline asm (lqc2/sqc2 matrix copy); the PC port needs a plain 64-byte copy.
 void cPS2GraphicsMan::SetView1(const t4Matrix& viewMat)
 {
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"((char*)mCurrentView), "r"(&viewMat)
-        : "memory");
+    Mat4CopySetReorderVolatile(mCurrentView, &viewMat);
     mMatricesValid = 0;
 }
 #endif
@@ -4689,43 +4633,9 @@ INCLUDE_ASM("render/font", cPS2GraphicsMan_AppendView);
  *
  * @param mat  the 4x4 matrix to append (On Tour m)
  */
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply); the PC port needs a plain matrix multiply.
 void cPS2GraphicsMan::AppendView(const t4Matrix& mat)
 {
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf4, 0x0(%0)\n"
-        "lqc2      $vf5, 0x10(%0)\n"
-        "lqc2      $vf6, 0x20(%0)\n"
-        "lqc2      $vf7, 0x30(%0)\n"
-        "lqc2      $vf8, 0x0(%1)\n"
-        "lqc2      $vf9, 0x10(%1)\n"
-        "lqc2      $vf10, 0x20(%1)\n"
-        "lqc2      $vf11, 0x30(%1)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw  $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw  $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw  $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"((char*)mCurrentView), "r"(&mat)
-        : "memory");
+    Mat4MulInPlaceSetReorderVolatile(mCurrentView, &mat);
     mMatricesValid = 0;
 }
 #endif
@@ -4738,23 +4648,9 @@ extern t4Matrix t4mat_Identity;
 /**
  * Sets the top view matrix (mCurrentView) to t4mat_Identity.
  */
-// PORT: PS2-only VU0 inline asm (lqc2/sqc2 matrix copy); the PC port needs a plain 64-byte copy.
 void cPS2GraphicsMan::IdentityView()
 {
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"((char*)mCurrentView), "r"(&t4mat_Identity)
-        : "memory");
+    Mat4CopySetReorderVolatile(mCurrentView, &t4mat_Identity);
     mMatricesValid = 0;
 }
 #endif
@@ -4768,26 +4664,9 @@ INCLUDE_ASM("render/font", cPS2GraphicsMan_TranslateView);
  *
  * @param pos  the translation as a 4-vector (On Tour pos)
  */
-// PORT: PS2-only VU0 inline asm (vmula/vmadd matrix-vector product); the PC port
-// needs a C fallback.
 void cPS2GraphicsMan::TranslateView(const t4Vector& pos)
 {
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2         $vf4, 0x0(%0)\n"
-        "lqc2         $vf5, 0x10(%0)\n"
-        "lqc2         $vf6, 0x20(%0)\n"
-        "lqc2         $vf7, 0x30(%0)\n"
-        "lqc2         $vf8, 0x0(%1)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"((char*)mCurrentView), "r"(&pos)
-        : "memory");
+    Mat4TranslateLocalSetReorderVolatile(mCurrentView, &pos);
     mMatricesValid = 0;
 }
 #endif
@@ -4811,7 +4690,6 @@ extern "C" void fSinCos(float* s, float* c, float angle);
  * @param angle  the rotation angle
  * @param axis  the rotation axis (x, y, z; assumed unit length)
  */
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply); the PC port needs a plain matrix multiply.
 void cPS2GraphicsMan::RotateView(float angle, const t4Vector& axis)
 {
     sFontRotMat rot;
@@ -4845,40 +4723,7 @@ void cPS2GraphicsMan::RotateView(float angle, const t4Vector& axis)
     rot.m[0][3] = 0.0f;
     rot.m[1][3] = 0.0f;
     rot.m[2][3] = 0.0f;
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf4, 0x0(%0)\n"
-        "lqc2      $vf5, 0x10(%0)\n"
-        "lqc2      $vf6, 0x20(%0)\n"
-        "lqc2      $vf7, 0x30(%0)\n"
-        "lqc2      $vf8, 0x0(%1)\n"
-        "lqc2      $vf9, 0x10(%1)\n"
-        "lqc2      $vf10, 0x20(%1)\n"
-        "lqc2      $vf11, 0x30(%1)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw  $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw  $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw  $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(top), "r"(&rot)
-        : "memory");
+    Mat4MulInPlaceSetReorderVolatile(top, &rot);
     mMatricesValid = 0;
 }
 #endif
